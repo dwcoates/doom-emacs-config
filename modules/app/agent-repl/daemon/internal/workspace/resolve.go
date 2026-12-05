@@ -100,7 +100,7 @@ func sidebarRegistry(log dlog.Logger, arrangement wsm.Arrangement, tasks []wsm.T
 // answer, and dropping a repository on it would hide a whole tree behind a
 // transient filesystem error.
 func withoutGoneRepositories(log dlog.Logger, arrangement wsm.Arrangement, sessions []wsm.Session) ([]wsm.Repository, []wsm.Workspace, []wsm.Subsection, []wsm.Session) {
-	repositories, workspaces, subsections := arrangement.Repositories, arrangement.Workspaces, arrangement.Subsections
+	repositories, workspaces, subsections := arrangement.Repositories, arrangement.RosterWorkspaces(), arrangement.Subsections
 	gone := map[ids.RepoID]bool{}
 	kept := make([]wsm.Repository, 0, len(repositories))
 	for _, repo := range repositories {

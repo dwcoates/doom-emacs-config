@@ -40,7 +40,10 @@ type ArrangedWorkspace struct {
 func Arranged(reg Registry, log dlog.Logger) []ArrangedRepository {
 	var listed []wsm.Workspace
 	for _, ws := range reg.Workspaces {
-		if ws.MergedAt == nil {
+		// A SUBSECTION'S LEAD IS ITS SUBSECTION here (ArrangedSubsection),
+		// never an entry of its own: the arrangement names a subsection by
+		// its id, which is its lead's.
+		if ws.MergedAt == nil && ws.Leads != wsm.SpaceSubsection && ws.Leads != wsm.SpaceOneShots {
 			listed = append(listed, ws)
 		}
 	}

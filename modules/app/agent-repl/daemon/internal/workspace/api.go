@@ -711,19 +711,13 @@ type Verbs interface {
 	// Move puts workspace ws onto target's tab in the arrangement's walk,
 	// the tabs between shifting over; the two must be siblings there.
 	Move(ctx context.Context, ws, target ids.WorkspaceID) error
-	// FoldRepository records whether a repository's roster section is
-	// collapsed and republishes the roster. An unknown repository is refused
-	// with ArmUnknownRepository.
-	FoldRepository(ctx context.Context, repo ids.RepoID, folded bool, requester FoldRequester) error
-	// FoldSubsection records whether a subsection is collapsed, republishes
-	// the roster, and on a collapse hides its open workspaces, standing down
-	// those it does not spare.
-	FoldSubsection(ctx context.Context, sub ids.SubsectionID, folded bool, requester FoldRequester) error
-	// FoldChildren records whether a workspace's children are collapsed,
-	// republishes the roster, and on a collapse hides the open workspaces
-	// below it as FoldSubsection does. A collapse over the current workspace
-	// is refused holds_current, an unknown workspace unknown_workspace.
-	FoldChildren(ctx context.Context, ws ids.WorkspaceID, folded bool, requester FoldRequester) error
+	// FoldSpace records whether the space workspace lead leads (a
+	// repository's, a subsection's, the one-shots', the merge queue's, or a
+	// parent's children) is collapsed, republishes the roster, and on a
+	// collapse hides the space's open workspaces, standing down those it does
+	// not spare. A collapse over the current workspace selects the lead; an
+	// unknown workspace is refused unknown_workspace.
+	FoldSpace(ctx context.Context, lead ids.WorkspaceID, folded bool, requester FoldRequester) error
 	// FoldMergedSection records whether the Recently Merged section is
 	// collapsed and republishes the roster.
 	FoldMergedSection(ctx context.Context, folded bool) error

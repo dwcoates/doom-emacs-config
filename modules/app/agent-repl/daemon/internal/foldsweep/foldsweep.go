@@ -46,13 +46,11 @@ type DB interface {
 	ListUserAttention(ctx context.Context) ([]wsm.UserAttention, error)
 }
 
-// Folder is the verbs the sweep collapses with: the same ones the sidebar's
-// own collapse reaches, so a swept fold hides tabs and stands sessions down
-// exactly as the user's would.
+// Folder is the verb the sweep collapses with: the same one the sidebar's own
+// collapse reaches, naming the space's lead, so a swept fold hides tabs and
+// stands sessions down exactly as the user's would.
 type Folder interface {
-	FoldRepository(ctx context.Context, repo ids.RepoID, folded bool, requester workspace.FoldRequester) error
-	FoldSubsection(ctx context.Context, sub ids.SubsectionID, folded bool, requester workspace.FoldRequester) error
-	FoldChildren(ctx context.Context, ws ids.WorkspaceID, folded bool, requester workspace.FoldRequester) error
+	FoldSpace(ctx context.Context, lead ids.WorkspaceID, folded bool, requester workspace.FoldRequester) error
 }
 
 // Deps are the sweeper's collaborators. All are required except Now, which is
@@ -148,15 +146,26 @@ func (s *Sweeper) candidates(ctx context.Context, arr wsm.Arrangement) []candida
 	requester := workspace.FoldRequester{RPC: RequesterRPC}
 	var out []candidate
 	section := wsm.SectionRepos(arr.Workspaces)
+	leads := map[ids.RepoID]ids.WorkspaceID{}
+	for _, ws := range arr.Workspaces {
+		if ws.LeadsRepository() {
+			leads[ws.Repo] = ws.ID
+		}
+	}
 	for _, repo := range arr.Repositories {
 		if repo.Folded {
 			continue
 		}
-		repo := repo
+		lead, ok := leads[repo.ID]
+		if !ok {
+			s.log.Error(opSweep, "a repository has no lead of its own space, so its space is not swept", dlog.Context{
+				"repo_id": string(repo.ID), "invariant_violation": "every repository has a lead (wsm.ErrNoRepositoryLead)"})
+			continue
+		}
 		out = append(out, candidate{
 			what: "repository section", target: string(repo.ID), members: wsm.RepositoryMembers(section, repo.ID),
 			opened: wsm.UserAttention{Kind: wsm.AttentionOpenedRepository},
-			fold:   func(ctx context.Context) error { return s.deps.Folder.FoldRepository(ctx, repo.ID, true, requester) },
+			fold:   func(ctx context.Context) error { return s.deps.Folder.FoldSpace(ctx, lead, true, requester) },
 		})
 	}
 	for _, sub := range arr.Subsections {
@@ -167,7 +176,7 @@ func (s *Sweeper) candidates(ctx context.Context, arr wsm.Arrangement) []candida
 		out = append(out, candidate{
 			what: "subsection", target: string(sub.ID), members: wsm.SubsectionMembers(sub.ID),
 			opened: wsm.UserAttention{Kind: wsm.AttentionOpenedSubsection},
-			fold:   func(ctx context.Context) error { return s.deps.Folder.FoldSubsection(ctx, sub.ID, true, requester) },
+			fold:   func(ctx context.Context) error { return s.deps.Folder.FoldSpace(ctx, ids.WorkspaceID(sub.ID), true, requester) },
 		})
 	}
 	for _, ws := range arr.Workspaces {
@@ -178,7 +187,7 @@ func (s *Sweeper) candidates(ctx context.Context, arr wsm.Arrangement) []candida
 		out = append(out, candidate{
 			what: "workspace's children", target: string(ws.ID), members: wsm.DescendantMembers(arr.Workspaces, ws.ID),
 			opened: wsm.UserAttention{Kind: wsm.AttentionOpenedChildren},
-			fold:   func(ctx context.Context) error { return s.deps.Folder.FoldChildren(ctx, ws.ID, true, requester) },
+			fold:   func(ctx context.Context) error { return s.deps.Folder.FoldSpace(ctx, ws.ID, true, requester) },
 		})
 	}
 	return out

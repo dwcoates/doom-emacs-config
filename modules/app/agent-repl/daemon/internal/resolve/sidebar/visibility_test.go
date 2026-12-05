@@ -255,7 +255,7 @@ func TestAVisibleRowUnderAFoldHasANumberedSurfacedTab(t *testing.T) {
 	working(r, theWS)
 
 	// Assert
-	row := rosterwalk.FlattenOpen(rosterwalk.UnsectionedRows(latest(t, r).GetRepository().GetSections()[0]))[0]
+	row := rosterwalk.FlattenOpen(unsectionedRows(latest(t, r).GetRepository().GetSpaces()[0]))[0]
 	_, surfaced := row.GetFoldCover().GetCover().(*frontendv1.RosterOpenRowFoldCover_Surfaced)
 	if _, numbered := row.GetTab().GetTab().(*frontendv1.RosterOpenRowTab_Numbered); !numbered || !surfaced {
 		t.Fatalf("tab = %v fold cover = %v, want a numbered tab drawn inside the fold", row.GetTab(), row.GetFoldCover())
@@ -939,7 +939,7 @@ func TestEveryOpenRowStatesItsFoldCover(t *testing.T) {
 			}
 
 			// Assert
-			row := rosterwalk.FlattenOpen(rosterwalk.UnsectionedRows(latest(t, r).GetRepository().GetSections()[0]))[0]
+			row := rosterwalk.FlattenOpen(unsectionedRows(latest(t, r).GetRepository().GetSpaces()[0]))[0]
 			if got := foldCoverName(row); got != tt.wantArm {
 				t.Fatalf("fold cover = %s, want %s", got, tt.wantArm)
 			}
@@ -952,7 +952,6 @@ func TestAnAlwaysShownWorkspaceIsVisibleUnderAFold(t *testing.T) {
 		name string
 		mark func(ws *wsm.Workspace)
 	}{
-		{name: "a deploy mediator", mark: func(ws *wsm.Workspace) { ws.Leads = wsm.SpaceMergeQueue }},
 		{name: "a queue-bypass holder", mark: func(ws *wsm.Workspace) { ws.QueueBypassHeld = true }},
 	}
 	for _, tt := range tests {

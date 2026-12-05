@@ -4,6 +4,7 @@ import (
 	"agent-repld/internal/clock/clocktest"
 	"agentrepl/protohelpers/rosterwalk"
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -133,14 +134,84 @@ type fanned struct {
 // SetRegistry binds every registered workspace on the footer, as registration
 // does (SetWorkspaceDir), with its two client hops held.
 func (f *fanned) SetRegistry(reg sidebar.Registry) {
+	reg = withSpaceLeads(reg)
 	f.bindRegistry(reg)
 	f.Resolver.SetRegistry(reg)
 }
 
 // SetRegistrySelected binds the registry exactly as SetRegistry does.
 func (f *fanned) SetRegistrySelected(reg sidebar.Registry, ws ids.WorkspaceID, stamp sidebar.SelectStamp) {
+	reg = withSpaceLeads(reg)
 	f.bindRegistry(reg)
 	f.Resolver.SetRegistrySelected(reg, ws, stamp)
+}
+
+// withSpaceLeads answers REG holding every space's lead, as the store always
+// does (wsm's spaces.go): each repository the registry carries without its
+// lead gains one (repositoryLead), and each subsection without its lead gains
+// one whose id is the subsection's (subsectionLead), each folded as its space
+// is, so a fixture names only the workspaces its case is about.
+func withSpaceLeads(reg sidebar.Registry) sidebar.Registry {
+	led := map[ids.WorkspaceID]bool{}
+	ledRepo := map[ids.RepoID]bool{}
+	for _, ws := range reg.Workspaces {
+		led[ws.ID] = true
+		if ws.Leads == wsm.SpaceRepository {
+			ledRepo[ws.Repo] = true
+		}
+	}
+	workspaces := slices.Clone(reg.Workspaces)
+	// A FIXTURE LEAD FOLLOWS ITS REPOSITORY'S FOLD, which a case may set after
+	// building its registry, as the store reads a repository's fold off its
+	// lead (wsm's repositoryColumns).
+	folded := map[ids.WorkspaceID]bool{}
+	for _, r := range reg.Repositories {
+		folded[repositoryLeadID(r)] = r.Folded
+	}
+	for i, ws := range workspaces {
+		if f, ok := folded[ws.ID]; ok {
+			workspaces[i].ChildrenFolded = f
+		}
+	}
+	for _, r := range reg.Repositories {
+		if !ledRepo[r.ID] {
+			workspaces = append(workspaces, repositoryLead(r))
+		}
+	}
+	for _, sub := range reg.Subsections {
+		if !led[ids.WorkspaceID(sub.ID)] {
+			workspaces = append(workspaces, subsectionLead(sub))
+		}
+	}
+	reg.Workspaces = workspaces
+	return reg
+}
+
+// repositoryLead is REPO's lead: the workspace on its main checkout, its
+// children fold the repository's.
+func repositoryLead(r wsm.Repository) wsm.Workspace {
+	return wsm.Workspace{
+		ID: repositoryLeadID(r), Repo: r.ID, Dir: r.Dir, Name: "main (" + r.Name + ")", Branch: r.DefaultBranch,
+		CreatedAt: epoch, Leads: wsm.SpaceRepository, ChildrenFolded: r.Folded,
+	}
+}
+
+// repositoryLeadID is the id of REPO's fixture lead (repositoryLead).
+func repositoryLeadID(r wsm.Repository) ids.WorkspaceID {
+	return ids.WorkspaceID("lead-" + string(r.ID))
+}
+
+// subsectionLead is SUB's lead: its id the subsection's, its name and its
+// children fold the subsection's.
+func subsectionLead(sub wsm.Subsection) wsm.Workspace {
+	kind := wsm.SpaceSubsection
+	if sub.OneShots {
+		kind = wsm.SpaceOneShots
+	}
+	return wsm.Workspace{
+		ID: ids.WorkspaceID(sub.ID), Repo: sub.Repo, Dir: "/repos/leads/" + string(sub.ID), Name: sub.Name,
+		Branch: "space-" + string(sub.ID), CreatedAt: epoch, Leads: kind, ChildrenFolded: sub.Folded,
+	}
 }
 
 // bindFooter binds one workspace's directory on the footer once, as its
@@ -402,13 +473,14 @@ func workspace(id, name string) wsm.Workspace {
 	}
 }
 
-// registry builds a snapshot carrying one repository and the given workspaces.
+// registry builds a snapshot carrying one repository, its lead
+// (withSpaceLeads) and the given workspaces.
 func registry(workspaces ...wsm.Workspace) sidebar.Registry {
-	return sidebar.Registry{
+	return withSpaceLeads(sidebar.Registry{
 		Workspaces:   workspaces,
 		Repositories: []wsm.Repository{repo},
 		View:         wsm.DefaultSidebarView,
-	}
+	})
 }
 
 // placed stamps a roster place on a workspace.
@@ -424,27 +496,82 @@ func prioritized(ws wsm.Workspace, p wsm.Priority) wsm.Workspace {
 }
 
 // repoOpen reads the top-level open rows of the repository grouping's only
-// section.
+// repository in no subsection: its lead's children that are not a space's
+// header.
 func repoOpen(t *testing.T, roster *frontendv1.WorkspaceRoster) []*frontendv1.RosterOpenRow {
 	t.Helper()
-	sections := roster.GetRepository().GetSections()
-	if len(sections) != 1 {
-		t.Fatalf("the repository view carried %d sections, want exactly 1", len(sections))
+	spaces := roster.GetRepository().GetSpaces()
+	if len(spaces) != 1 {
+		t.Fatalf("the repository view carried %d spaces, want exactly 1", len(spaces))
 	}
-	return rosterwalk.UnsectionedRows(sections[0])
+	return unsectionedRows(spaces[0])
 }
 
-// entryShape spells SECTION's entries in drawn order: a row by its name, a
-// named subsection as [label: row row].
-func entryShape(section *frontendv1.RosterRepoSection) []string {
+// unsectionedRows lists SPACE's members that are rows, not a space's header,
+// in drawn order: a repository's rows in no subsection.
+func unsectionedRows(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
+	var out []*frontendv1.RosterOpenRow
+	for _, child := range space.GetChildren() {
+		if child.GetSpace() == nil {
+			out = append(out, child)
+		}
+	}
+	return out
+}
+
+// subsectionsOf lists SPACE's members that are a subsection's header (a
+// subsection, the one-shots or the merge queue), in drawn order.
+func subsectionsOf(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
+	var out []*frontendv1.RosterOpenRow
+	for _, child := range space.GetChildren() {
+		if child.GetSpace() != nil {
+			out = append(out, child)
+		}
+	}
+	return out
+}
+
+// spaceRows lists every row SPACE holds, depth-first in drawn order, no
+// header among them.
+func spaceRows(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
+	var out []*frontendv1.RosterOpenRow
+	for _, row := range rosterwalk.FlattenOpen(space.GetChildren()) {
+		if row.GetSpace() == nil {
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
+// spaceCount counts SPACE's rows as the Open heading counts its own
+// (frontend.v1.RosterOpenCount): every workspace row beneath it, at every
+// depth, and the ones among them whose tab is numbered.
+func spaceCount(space *frontendv1.RosterOpenRow) *frontendv1.RosterOpenCount {
+	return sidebar.OpenCount(space.GetChildren())
+}
+
+// workspaceRows lists every open row of ROSTER that is a workspace's own row,
+// no space's header among them, in the Open section's walk.
+func workspaceRows(roster *frontendv1.WorkspaceRoster) []*frontendv1.RosterOpenRow {
+	var out []*frontendv1.RosterOpenRow
+	for _, row := range rosterwalk.OpenRows(roster) {
+		if row.GetSpace() == nil {
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
+// entryShape spells SPACE's members in drawn order: a row by its name, a
+// subsection as [label: row row].
+func entryShape(space *frontendv1.RosterOpenRow) []string {
 	var out []string
-	for _, entry := range section.GetEntries() {
-		if row := entry.GetRow(); row != nil {
-			out = append(out, rowNames(innerRows([]*frontendv1.RosterOpenRow{row}))...)
+	for _, child := range space.GetChildren() {
+		if child.GetSpace() == nil {
+			out = append(out, rowNames(innerRows([]*frontendv1.RosterOpenRow{child}))...)
 			continue
 		}
-		sub := entry.GetSubsection()
-		parts := append([]string{sub.GetHeader().GetLabel().GetText() + ":"}, rowNames(innerRows(sub.GetOpenRows().GetRows()))...)
+		parts := append([]string{child.GetSpace().GetName().GetText() + ":"}, rowNames(innerRows(child.GetChildren()))...)
 		out = append(out, "["+strings.Join(parts, " ")+"]")
 	}
 	return out
@@ -499,10 +626,23 @@ func rowFor(rows []*frontendv1.RosterRow, id string) *frontendv1.RosterRow {
 	return nil
 }
 
-// onlyRow reads the roster's single row, in whichever list it is.
+// onlyRow reads the roster's single workspace row, in whichever list it is,
+// no space's header among them.
 func onlyRow(t *testing.T, r sidebar.Resolver) *frontendv1.RosterRow {
 	t.Helper()
-	rows := append(rosterwalk.AllRows(latestPush(t, r)), mergedRows(t, r)...)
+	push := latestPush(t, r)
+	headers := map[string]bool{}
+	for _, open := range rosterwalk.OpenRows(push.GetWorkspaces()) {
+		if open.GetSpace() != nil {
+			headers[rosterwalk.RowID(open.GetRow())] = true
+		}
+	}
+	var rows []*frontendv1.RosterRow
+	for _, row := range append(rosterwalk.AllRows(push), mergedRows(t, r)...) {
+		if !headers[rosterwalk.RowID(row)] {
+			rows = append(rows, row)
+		}
+	}
 	if len(rows) != 1 {
 		t.Fatalf("the section carried %d rows, want exactly 1", len(rows))
 	}

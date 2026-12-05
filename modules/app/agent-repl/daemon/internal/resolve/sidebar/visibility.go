@@ -158,10 +158,11 @@ func (r *resolver) resolveArms(rc rowContext) (arms, judged map[ids.WorkspaceID]
 // visibilityInputs states every registry workspace's visibility inputs. An
 // Open section row's parent is the row it is drawn under (the Open tree's
 // nesting, transparent ancestors and repository blocks included), and it is
-// covered when its region is folded or an ancestor's children are; every
-// other workspace (backlogged, closed, a thread) is not
-// open. The caller holds r.mu.
-func (r *resolver) visibilityInputs(repos []openRepo, rc rowContext, arms map[ids.WorkspaceID]string) []wsm.VisibilityInput {
+// covered when a fold above it covers it (walkOpen); a lead that takes no tab
+// (leadTakesTab) and every other workspace (backlogged, closed, a thread) is
+// not open, so it is visible only while it is the selection. The caller
+// holds r.mu.
+func (r *resolver) visibilityInputs(spaces []openNode, rc rowContext, arms map[ids.WorkspaceID]string) []wsm.VisibilityInput {
 	inputs := make([]wsm.VisibilityInput, 0, len(r.state.reg.Workspaces))
 	seen := make(map[ids.WorkspaceID]bool, len(r.state.reg.Workspaces))
 	topPriority := make(map[ids.WorkspaceID]bool, len(r.state.reg.Workspaces))
@@ -184,22 +185,19 @@ func (r *resolver) visibilityInputs(repos []openRepo, rc rowContext, arms map[id
 			Selected:     rc.selected != nil && *rc.selected == id,
 		}
 	}
-	var walk func(nodes []openNode, parent *ids.WorkspaceID, covered bool)
-	walk = func(nodes []openNode, parent *ids.WorkspaceID, covered bool) {
+	var walk func(nodes []openNode, parent *ids.WorkspaceID, fold *Fold)
+	walk = func(nodes []openNode, parent *ids.WorkspaceID, fold *Fold) {
 		for _, node := range nodes {
+			own := headerFold(node, fold)
 			in := input(node.ws.ID)
-			in.Open, in.Covered, in.Parent = true, covered, parent
+			in.Open, in.Covered, in.Parent = leadTakesTab(node), own != nil, parent
 			inputs = append(inputs, in)
 			seen[node.ws.ID] = true
 			id := node.ws.ID
-			walk(flatten(node.children, node.blocks), &id, childrenFolded(node, covered))
+			walk(flatten(node.children, node.blocks), &id, familyFold(node, own))
 		}
 	}
-	for _, repo := range repos {
-		for _, region := range repo.regions {
-			walk(region.rows, nil, region.folded(repo.repo))
-		}
-	}
+	walk(spaces, nil, nil)
 	for _, ws := range r.state.reg.Workspaces {
 		if !seen[ws.ID] {
 			inputs = append(inputs, input(ws.ID))
@@ -214,8 +212,8 @@ func (r *resolver) visibilityInputs(repos []openRepo, rc rowContext, arms map[id
 // value last handed to the sink (seeded from the registry's persisted one),
 // so only a real change is written. Each change is recorded once the commit
 // knows the roster it reaches (recordVisibilityMoves). The caller holds r.mu.
-func (r *resolver) resolveVisibility(repos []openRepo, rc rowContext, arms map[ids.WorkspaceID]string) {
-	inputs := r.visibilityInputs(repos, rc, arms)
+func (r *resolver) resolveVisibility(spaces []openNode, rc rowContext, arms map[ids.WorkspaceID]string) {
+	inputs := r.visibilityInputs(spaces, rc, arms)
 	reasons := wsm.VisibilityReasons(inputs)
 	derived := make(map[ids.WorkspaceID]wsm.Visibility, len(reasons))
 	for id, reason := range reasons {
@@ -226,7 +224,7 @@ func (r *resolver) resolveVisibility(repos []openRepo, rc rowContext, arms map[i
 		inputOf[in.ID] = in
 	}
 	r.state.visibility = derived
-	r.state.folds = CollapsedFolds(tabsOf(repos))
+	r.state.folds = CollapsedFolds(tabsOf(spaces))
 	r.countReasons(reasons)
 	if r.state.visibilityKept == nil {
 		r.state.visibilityKept = map[ids.WorkspaceID]wsm.Visibility{}

@@ -21,7 +21,7 @@ func foldRequester(rpc string, header http.Header) workspace.FoldRequester {
 }
 
 // UpdateSidebarView changes one piece of the sidebar's view state — a
-// section's fold, or the band sections' heights — which the roster push carries to every page. A change to what the view already holds is success.
+// section's or a space's fold, or the band sections' heights — which the roster push carries to every page. A change to what the view already holds is success.
 func (s *server) UpdateSidebarView(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.UpdateSidebarViewRequest],
@@ -34,14 +34,7 @@ func (s *server) UpdateSidebarView(
 	var err error
 	switch change := req.Msg.GetChange().(type) {
 	case *agentreplv1.UpdateSidebarViewRequest_FoldSection:
-		var (
-			answered bool
-			cerr     *connect.Error
-		)
-		answered, cerr, err = s.foldSection(ctx, rpc, resp, change.FoldSection, foldRequester(rpc, req.Header()))
-		if answered {
-			return answer(resp, cerr)
-		}
+		err = s.foldSection(ctx, change.FoldSection, foldRequester(rpc, req.Header()))
 	case *agentreplv1.UpdateSidebarViewRequest_SizeSections:
 		err = s.deps.Verbs.SizeSections(ctx, sectionHeightChanges(change.SizeSections))
 	default:
@@ -57,37 +50,25 @@ func (s *server) UpdateSidebarView(
 	return connect.NewResponse(resp), nil
 }
 
-// foldSection folds one section. A repository is resolved first, so an
-// unknown one is refused before anything is written: `answered` then says the
-// caller answers at once, with the refusal on resp or the Connect error. The
-// verb's own outcome comes back as err for the caller to map.
+// foldSection folds one section or one space. The verb's outcome comes back
+// as err for the caller to map; nothing is answered before it.
 func (s *server) foldSection(
 	ctx context.Context,
-	rpc string,
-	resp *agentreplv1.UpdateSidebarViewResponse,
 	fold *agentreplv1.SidebarViewFoldSection,
 	requester workspace.FoldRequester,
-) (answered bool, cerr *connect.Error, err error) {
+) error {
 	folded := fold.GetCollapse() != nil
 	switch section := fold.GetSection().(type) {
-	case *agentreplv1.SidebarViewFoldSection_Repository:
-		repository, refused, done := s.resolveRepository(ctx, rpc, resp, section.Repository)
-		if done {
-			return true, refused, nil
-		}
-		return false, nil, s.deps.Verbs.FoldRepository(ctx, repository.ID, folded, requester)
 	case *agentreplv1.SidebarViewFoldSection_RecentlyMerged:
-		return false, nil, s.deps.Verbs.FoldMergedSection(ctx, folded)
+		return s.deps.Verbs.FoldMergedSection(ctx, folded)
 	case *agentreplv1.SidebarViewFoldSection_MergeQueue:
-		return false, nil, s.deps.Verbs.FoldMergeQueueSection(ctx, folded)
+		return s.deps.Verbs.FoldMergeQueueSection(ctx, folded)
 	case *agentreplv1.SidebarViewFoldSection_Backlog:
-		return false, nil, s.deps.Verbs.FoldBacklog(ctx, folded)
+		return s.deps.Verbs.FoldBacklog(ctx, folded)
 	case *agentreplv1.SidebarViewFoldSection_Open:
-		return false, nil, s.deps.Verbs.FoldOpenSection(ctx, folded)
-	case *agentreplv1.SidebarViewFoldSection_Subsection:
-		return false, nil, s.deps.Verbs.FoldSubsection(ctx, ids.SubsectionID(section.Subsection.GetId()), folded, requester)
-	case *agentreplv1.SidebarViewFoldSection_Workspace:
-		return false, nil, s.deps.Verbs.FoldChildren(ctx, ids.WorkspaceID(section.Workspace.GetId()), folded, requester)
+		return s.deps.Verbs.FoldOpenSection(ctx, folded)
+	case *agentreplv1.SidebarViewFoldSection_Space:
+		return s.deps.Verbs.FoldSpace(ctx, ids.WorkspaceID(section.Space.GetId()), folded, requester)
 	default:
 		panic(fmt.Sprintf("UpdateSidebarView: section arm %T passed validation that no case handles", section))
 	}

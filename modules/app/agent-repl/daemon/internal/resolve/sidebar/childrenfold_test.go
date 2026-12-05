@@ -5,7 +5,6 @@ import (
 
 	frontendv1 "agentrepl/proto/frontend/v1"
 
-	"agentrepl/protohelpers/rosterwalk"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
@@ -28,7 +27,7 @@ func childrenFoldedRegistry() sidebar.Registry {
 // childrenFoldArm names the fold arm on workspace ID's open row.
 func childrenFoldArm(t *testing.T, r sidebar.Resolver, id ids.WorkspaceID) string {
 	t.Helper()
-	for _, open := range rosterwalk.OpenRows(latest(t, r)) {
+	for _, open := range workspaceRows(latest(t, r)) {
 		if open.GetRow().GetWorkspace().GetWorkspace().GetId() != string(id) {
 			continue
 		}
@@ -38,10 +37,8 @@ func childrenFoldArm(t *testing.T, r sidebar.Resolver, id ids.WorkspaceID) strin
 			return "none"
 		case fold.GetCollapsed() != nil:
 			return "collapsed"
-		case fold.GetExpanded().GetHoldsCurrent() != nil:
-			return "holds_current"
-		case fold.GetExpanded().GetCollapsible() != nil:
-			return "collapsible"
+		case fold.GetExpanded() != nil:
+			return "expanded"
 		default:
 			return "unset"
 		}
@@ -71,7 +68,7 @@ func TestAFoldedParentsChildRowHasAFoldedTabAndTheRestRunUnbroken(t *testing.T) 
 
 func TestAFoldedParentsChildTabIsWithheldCollapsed(t *testing.T) {
 	// Act.
-	tabs := sidebar.Tabs(childrenFoldedRegistry(), dlog.NewTestLogger())
+	tabs := sidebar.Tabs(withSpaceLeads(childrenFoldedRegistry()), dlog.NewTestLogger())
 
 	// Assert.
 	for _, tab := range tabs {
@@ -99,7 +96,7 @@ func TestAFoldedAncestorFoldsEveryDescendantsTab(t *testing.T) {
 	reg.Workspaces = append(reg.Workspaces, grand)
 
 	// Act.
-	tabs := sidebar.Tabs(reg, dlog.NewTestLogger())
+	tabs := sidebar.Tabs(withSpaceLeads(reg), dlog.NewTestLogger())
 
 	// Assert.
 	for _, tab := range tabs {
@@ -116,7 +113,7 @@ func TestARowsChildrenFoldIsStatedOnlyWhenItHasChildren(t *testing.T) {
 		row      ids.WorkspaceID
 		want     string
 	}{
-		{name: "a parent with expanded children is collapsible", registry: numberingRegistry, row: "p", want: "collapsible"},
+		{name: "a parent with expanded children is collapsible", registry: numberingRegistry, row: "p", want: "expanded"},
 		{name: "a parent with folded children is collapsed", registry: childrenFoldedRegistry, row: "p", want: "collapsed"},
 		{name: "a row with no children states no fold", registry: numberingRegistry, row: "a1", want: "none"},
 	}
@@ -136,31 +133,6 @@ func TestARowsChildrenFoldIsStatedOnlyWhenItHasChildren(t *testing.T) {
 	}
 }
 
-func TestAParentWhoseChildIsCurrentHoldsTheSelection(t *testing.T) {
-	tests := []struct {
-		name     string
-		selected ids.WorkspaceID
-		want     string
-	}{
-		{name: "the current child holds its parent's fold open", selected: "k", want: "holds_current"},
-		{name: "the current parent does not", selected: "p", want: "collapsible"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange.
-			r, _ := newResolver(t)
-
-			// Act.
-			r.SetRegistrySelected(numberingRegistry(), tt.selected, sidebar.SelectStamp{})
-
-			// Assert.
-			if got := childrenFoldArm(t, r, "p"); got != tt.want {
-				t.Fatalf("children fold of p = %s, want %s", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestAColdGatedParentsChildrenAreFoldedWhileItsGateStands(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -170,7 +142,7 @@ func TestAColdGatedParentsChildrenAreFoldedWhileItsGateStands(t *testing.T) {
 	}{
 		{name: "a gated parent with expanded children is collapsed", registry: numberingRegistry, gated: true, want: "collapsed"},
 		{name: "a gated parent with folded children stays collapsed", registry: childrenFoldedRegistry, gated: true, want: "collapsed"},
-		{name: "an answered gate restores the expanded children", registry: numberingRegistry, gated: false, want: "collapsible"},
+		{name: "an answered gate restores the expanded children", registry: numberingRegistry, gated: false, want: "expanded"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

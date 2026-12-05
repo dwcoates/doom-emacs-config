@@ -699,14 +699,14 @@ func (r *resolver) render(log dlog.Logger, cause string) (*frontendv1.RosterPush
 	// and the Open tree's folds (visibility.go).
 	reg := r.coldGatedFolded(r.state.reg)
 	reg.Current = r.state.selected
-	repos, orphans := openTree(reg, log)
+	spaces, orphans := r.openTree(reg, log)
 	var judged map[ids.WorkspaceID]string
 	rc.arms, judged = r.resolveArms(rc)
-	r.resolveVisibility(repos, rc, judged)
+	r.resolveVisibility(spaces, rc, judged)
 	r.resolvePages(rc, rc.arms)
 
 	workspaces := &frontendv1.WorkspaceRoster{
-		Repository: r.repositoryView(repos, orphans, rc, log),
+		Repository: r.repositoryView(spaces, orphans, rc, log),
 		Backlog:    r.backlogSection(lists.backlogged, rc, log),
 		Open:       r.openSection(),
 	}
@@ -722,7 +722,7 @@ func (r *resolver) render(log dlog.Logger, cause string) (*frontendv1.RosterPush
 	workspaces.AppSwitcher = r.appSwitcher()
 	workspaces.Threads = r.threadSection(lists.threads)
 	workspaces.ColdGates = r.coldGates()
-	if cur := r.currentWorkspace(reg, tabsOf(repos)); cur != nil {
+	if cur := r.currentWorkspace(reg, tabsOf(spaces)); cur != nil {
 		workspaces.Current = cur
 	}
 	if v := r.state.version; v != nil {

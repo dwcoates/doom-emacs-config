@@ -7,7 +7,6 @@ import (
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
-	"agentrepl/protohelpers/rosterwalk"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
@@ -1089,12 +1088,12 @@ func watchStatusWalk(t *testing.T, r sidebar.Resolver) *statusWalk {
 	// subscribe's own cleanup guarantees.
 	go func() {
 		for roster := range rosters {
-			sections := roster.GetWorkspaces().GetRepository().GetSections()
-			if len(sections) == 0 || len(innerRows(rosterwalk.UnsectionedRows(sections[0]))) == 0 {
+			sections := roster.GetWorkspaces().GetRepository().GetSpaces()
+			if len(sections) == 0 || len(innerRows(unsectionedRows(sections[0]))) == 0 {
 				continue
 			}
 			w.mu.Lock()
-			w.seen = append(w.seen, statusName(innerRows(rosterwalk.UnsectionedRows(sections[0]))[0]))
+			w.seen = append(w.seen, statusName(innerRows(unsectionedRows(sections[0]))[0]))
 			w.mu.Unlock()
 			select {
 			case w.woke <- struct{}{}:

@@ -28,8 +28,8 @@ func newerGutter(presses uint32) *frontendv1.RosterOpenRowRecencyGutter {
 func gutters(t *testing.T, r sidebar.Resolver) map[ids.WorkspaceID]*frontendv1.RosterOpenRowRecencyGutter {
 	t.Helper()
 	out := map[ids.WorkspaceID]*frontendv1.RosterOpenRowRecencyGutter{}
-	for _, section := range latest(t, r).GetRepository().GetSections() {
-		for _, row := range rosterwalk.FlattenOpen(rosterwalk.UnsectionedRows(section)) {
+	for _, section := range latest(t, r).GetRepository().GetSpaces() {
+		for _, row := range rosterwalk.FlattenOpen(unsectionedRows(section)) {
 			if g := row.GetRecencyGutter(); g != nil {
 				out[ids.WorkspaceID(row.GetRow().GetWorkspace().GetWorkspace().GetId())] = g
 			}

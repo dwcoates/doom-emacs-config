@@ -31,7 +31,7 @@ func TestRowNamesItsRepository(t *testing.T) {
 			name: "an open row names its section's repository",
 			reg:  registry(workspace("w1", "one")),
 			rows: func(roster *frontendv1.WorkspaceRoster) []*frontendv1.RosterRow {
-				return innerRows(rosterwalk.UnsectionedRows(roster.GetRepository().GetSections()[0]))
+				return innerRows(unsectionedRows(roster.GetRepository().GetSpaces()[0]))
 			},
 			want: []string{"alpha"},
 		},
@@ -39,7 +39,7 @@ func TestRowNamesItsRepository(t *testing.T) {
 			name: "an open child names its own repository, not its section's",
 			reg:  crossRepositoryFamily(),
 			rows: func(roster *frontendv1.WorkspaceRoster) []*frontendv1.RosterRow {
-				return innerRows(rosterwalk.OpenFamily(rosterwalk.UnsectionedRows(roster.GetRepository().GetSections()[0])[0]))
+				return innerRows(rosterwalk.OpenFamily(unsectionedRows(roster.GetRepository().GetSpaces()[0])[0]))
 			},
 			// The parent's own-repository child first, then beta's block.
 			want: []string{"alpha", "beta", "beta"},

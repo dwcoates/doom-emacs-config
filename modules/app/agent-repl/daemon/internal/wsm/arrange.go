@@ -765,9 +765,22 @@ type Arrangement struct {
 	Workspaces   []Workspace
 	Repositories []Repository
 	Subsections  []Subsection
+	// SpaceLeads are the open leads of the subsections and the one-shots
+	// spaces, which no listing of workspaces carries (listWorkspaces): the
+	// roster draws each as its space's header (RosterWorkspaces).
+	SpaceLeads []Workspace
 	// RepositoryBlocks are every parent's arranged block order
 	// (repositoryblocks.go).
 	RepositoryBlocks []RepositoryBlock
+}
+
+// RosterWorkspaces answers every workspace the roster draws: the listed
+// workspaces and the leads of the subsections and the one-shots spaces, each
+// drawn as its space's header. It is THE ONE composition of the roster's
+// workspaces from an arrangement, so every reader of the roster's tree (the
+// roster itself, the tab bar's folds at boot) builds it over the same set.
+func (a Arrangement) RosterWorkspaces() []Workspace {
+	return append(slices.Clone(a.Workspaces), a.SpaceLeads...)
 }
 
 // ReadArrangement reads the workspaces, the repositories and the subsections
@@ -787,6 +800,9 @@ func (s *store) ReadArrangement(ctx context.Context) (Arrangement, error) {
 			return err
 		}
 		if read.RepositoryBlocks, err = listRepositoryBlocks(ctx, tx); err != nil {
+			return err
+		}
+		if read.SpaceLeads, err = listSpaceLeads(ctx, tx); err != nil {
 			return err
 		}
 		out = read

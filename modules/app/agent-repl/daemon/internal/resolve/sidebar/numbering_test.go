@@ -18,7 +18,7 @@ import (
 // out), and each one's tab number.
 func openRowsAndNumbers(roster *frontendv1.WorkspaceRoster) (rows, numbers []string) {
 	rows, numbers = []string{}, []string{}
-	for _, open := range rosterwalk.OpenRows(roster) {
+	for _, open := range workspaceRows(roster) {
 		if open.GetTab().GetFolded() != nil {
 			continue
 		}
@@ -80,7 +80,7 @@ func TestAFoldedRepositorysOpenRowsHaveAFoldedTab(t *testing.T) {
 	liveRegistry(r, numberingRegistry())
 
 	// Assert.
-	for _, open := range rosterwalk.OpenRows(latest(t, r)) {
+	for _, open := range workspaceRows(latest(t, r)) {
 		if open.GetRow().GetWorkspace().GetWorkspace().GetId() == "c1" && open.GetTab().GetFolded() == nil {
 			t.Fatalf("c1's tab = %v, want folded", open.GetTab())
 		}
@@ -157,7 +157,7 @@ func TestAFoldedSubsectionsOpenRowsHaveAFoldedTabAndTheRestRunUnbroken(t *testin
 		t.Fatalf("numbers = %v, want %v", numbers, want)
 	}
 	folded := false
-	for _, open := range rosterwalk.OpenRows(latest(t, r)) {
+	for _, open := range workspaceRows(latest(t, r)) {
 		if open.GetRow().GetWorkspace().GetWorkspace().GetId() == "a2" {
 			folded = open.GetTab().GetFolded() != nil
 		}
@@ -186,12 +186,12 @@ func TestASubsectionStatesItsOwnFold(t *testing.T) {
 
 			// Assert.
 			var got []string
-			for _, section := range latest(t, r).GetRepository().GetSections() {
-				for _, sub := range rosterwalk.Subsections(section) {
+			for _, section := range latest(t, r).GetRepository().GetSpaces() {
+				for _, sub := range subsectionsOf(section) {
 					switch {
-					case sub.GetExpanded() != nil:
+					case sub.GetChildrenFold().GetExpanded() != nil:
 						got = append(got, "expanded")
-					case sub.GetCollapsed() != nil:
+					case sub.GetChildrenFold().GetCollapsed() != nil:
 						got = append(got, "collapsed")
 					default:
 						got = append(got, "unset")
@@ -210,7 +210,7 @@ func TestAFoldedSubsectionsTabsAreWithheldCollapsed(t *testing.T) {
 	reg := foldedSubsectionRegistry()
 
 	// Act.
-	tabs := sidebar.Tabs(reg, dlog.NewTestLogger())
+	tabs := sidebar.Tabs(withSpaceLeads(reg), dlog.NewTestLogger())
 
 	// Assert.
 	for _, tab := range tabs {

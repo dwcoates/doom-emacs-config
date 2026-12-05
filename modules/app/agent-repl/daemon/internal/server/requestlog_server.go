@@ -401,13 +401,6 @@ func (s *requestLoggingServer) RestartWorkspace(
 	return serveUnary(s, ctx, "RestartWorkspace", req, s.server.RestartWorkspace)
 }
 
-func (s *requestLoggingServer) FoldRepository(
-	ctx context.Context,
-	req *connect.Request[agentreplv1.FoldRepositoryRequest],
-) (*connect.Response[agentreplv1.FoldRepositoryResponse], error) {
-	return serveUnary(s, ctx, "FoldRepository", req, s.server.FoldRepository)
-}
-
 func (s *requestLoggingServer) UpdateSidebarView(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.UpdateSidebarViewRequest],

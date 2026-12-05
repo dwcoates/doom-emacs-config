@@ -2129,29 +2129,6 @@ func (s *server) resolveAllNaming(
 	return subjects, nil, false
 }
 
-// FoldRepository expands or collapses one repository's roster section. The
-// new fold arrives on the roster stream.
-func (s *server) FoldRepository(
-	ctx context.Context,
-	req *connect.Request[agentreplv1.FoldRepositoryRequest],
-) (*connect.Response[agentreplv1.FoldRepositoryResponse], error) {
-	const rpc = "FoldRepository"
-	if err := validateFoldRepositoryRequest(req.Msg); err != nil {
-		return nil, err
-	}
-	resp := &agentreplv1.FoldRepositoryResponse{}
-	repository, cerr, done := s.resolveRepository(ctx, rpc, resp, req.Msg.GetRepository())
-	if done {
-		return answer(resp, cerr)
-	}
-	folded := req.Msg.GetCollapse() != nil
-	if err := s.deps.Verbs.FoldRepository(ctx, repository.ID, folded, foldRequester(rpc, req.Header())); err != nil {
-		return answer(resp, s.answerRefusal(s.log, rpc, resp, err, nil))
-	}
-	resp.Result = &agentreplv1.FoldRepositoryResponse_Success{Success: &agentreplv1.FoldRepositorySuccess{}}
-	return connect.NewResponse(resp), nil
-}
-
 // subjectFor validates a bare {workspace} request, resolves the ref and refuses
 // an unowned workspace. `done` reports that the caller must answer at once —
 // with the refusal already encoded onto resp, or with the Connect error.
