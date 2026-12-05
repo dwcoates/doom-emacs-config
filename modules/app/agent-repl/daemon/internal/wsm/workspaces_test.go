@@ -1307,6 +1307,78 @@ func TestForgetRefusesTheMainWorktreeWhileTheRepositoryHasOtherWorkspaces(t *tes
 	}
 }
 
+func TestForgetTakesTheRepositorysMemberlessLeadsWithItsLead(t *testing.T) {
+	// Arrange: a repository with its one-shots space and an empty subsection,
+	// and nothing else registered.
+	s, _ := testStore(t)
+	repoDir := arrangeRepo(t, "repo")
+	linked := registerIn(t, s, repoDir, "linked", nil)
+	sub := mustSubsection(t, s, linked.Repo, "Empty")
+	if _, err := s.Forget(context.Background(), linked.ID); err != nil {
+		t.Fatalf("Forget(linked): %v", err)
+	}
+	main, err := s.WorkspaceByDir(context.Background(), repoDir)
+	if err != nil {
+		t.Fatalf("WorkspaceByDir(main): %v", err)
+	}
+
+	// Act
+	report, err := s.Forget(context.Background(), main.ID)
+
+	// Assert
+	if err != nil || report.Repository != main.Repo {
+		t.Fatalf("Forget(main) = %+v, %v; want the repository forgotten with it", report, err)
+	}
+	if n := scalar[int](t, s, `SELECT count(*) FROM workspaces WHERE repo_id = ?`, main.Repo); n != 0 {
+		t.Fatalf("%d workspace rows survive, want the one-shots and %s leads gone too", n, sub.Name)
+	}
+}
+
+func TestForgetRefusesTheRepositorysLeadWhileASpaceHoldsAMember(t *testing.T) {
+	tests := []struct {
+		name string
+		// file puts MEMBER in one of the repository's spaces.
+		file func(t *testing.T, s *store, member Workspace)
+	}{
+		{name: "a subsection's member", file: func(t *testing.T, s *store, member Workspace) {
+			sub := mustSubsection(t, s, member.Repo, "Held")
+			mustPlace(t, s, member.ID, &sub.ID, AtEnd{})
+		}},
+		{name: "a one-shot in the one-shots space", file: func(t *testing.T, s *store, member Workspace) {
+			shots, err := oneShotsSubsection(context.Background(), s.db(), member.Repo)
+			if err != nil {
+				t.Fatalf("oneShotsSubsection: %v", err)
+			}
+			mustPlace(t, s, member.ID, &shots.ID, AtEnd{})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s, _ := testStore(t)
+			repoDir := arrangeRepo(t, "repo")
+			member := registerIn(t, s, repoDir, "member", nil)
+			tt.file(t, s, member)
+			main, err := s.WorkspaceByDir(context.Background(), repoDir)
+			if err != nil {
+				t.Fatalf("WorkspaceByDir(main): %v", err)
+			}
+			before := scalar[int](t, s, `SELECT count(*) FROM workspaces WHERE repo_id = ?`, main.Repo)
+
+			// Act
+			_, err = s.Forget(context.Background(), main.ID)
+
+			// Assert: refused, and nothing deleted, the memberless leads included.
+			if !errors.Is(err, ErrMainWorktreeInUse) {
+				t.Fatalf("Forget(main) = %v, want ErrMainWorktreeInUse", err)
+			}
+			if after := scalar[int](t, s, `SELECT count(*) FROM workspaces WHERE repo_id = ?`, main.Repo); after != before {
+				t.Fatalf("workspace rows = %d after the refusal, want the %d before it", after, before)
+			}
+		})
+	}
+}
+
 func TestForgetReportsTheForgottenRepositoryDir(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
