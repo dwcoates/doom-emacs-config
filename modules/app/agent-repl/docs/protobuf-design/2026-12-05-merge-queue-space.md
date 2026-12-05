@@ -1,0 +1,109 @@
+# The merge queue as a space (stage 6 of the sidebar spaces plan)
+
+The merge queue was drawn in a section of its own, out of credits naming
+workspaces (`frontend.v1.RosterMergeQueueSection` and the messages under it),
+by a drawer of its own (`webapp/src/sidebar/merge-queue-view.ts`). Stage 6
+(`docs/PLAN-sidebar-spaces-and-leads.md`, rulings A3, A4, A5, A7 to A10, A12 to
+A16, A18, B5, B15, B22, B27, B29, B30) makes it a repository's space like any
+other: its lead is the merge queue lead, its members are the lead's children,
+a queued workspace is drawn in the queue only, and every member is the one
+standard row. The only things the queue has that other spaces lack are the
+one purple word, the place beside a waiting member's name, the re-enqueue
+control of an evicted member, its order, its ring and its pause. The design
+was delegated and made autonomously.
+
+## Assumptions
+
+- ASSUMPTION: the frontends of the roster are the webapp's sidebar, Emacs's
+  roster reader and the daemon's own readers, as stage 2's record verified.
+- ASSUMPTION: Emacs never meets a daemon of another build (stage 2's record,
+  entry 9), so only the webapp page needs the old queue stream through a
+  handover.
+- ASSUMPTION: the agentrepl.v1 requests the queue's controls send
+  (`UpdateMergeQueueRequest` pause, resume and move_to, `RequeueMerge`,
+  `DiscardMerge`) already name a repository or a workspace, so no request
+  changes. Verified by reading their endpoint files.
+
+## Iteration sequence
+
+Autonomous default: the row's queue standing, then the merge queue header,
+then the head's stages, then the old section's banner.
+
+## Landed changes
+
+### 1. A row's standing in a merge queue (`RosterRow.queue`)
+
+- WHAT: `frontend.v1.RosterRow` gains `queue` (85), a `RosterRowQueue` whose
+  arm is the standing: `waiting` (its place), `active` (its one word),
+  `evicted` (the word "evicted", the re-enqueue control and the row menu's
+  discard item), and `github` (the GitHub merge queue's "#3 of 5").
+- WHY: A3 and A9 put the word and the control on the standard row; A18 puts a
+  waiting member's place beside its name and none on an active member or one
+  the lead made; A16 keeps an evicted member drawn.
+- The words are one closed list the daemon owns: rebasing, building,
+  testing, fixing, committing, deploying, checking, paused, evicted. The
+  mock's list lacked "committing"; the committing step is drawn in its own
+  word, since it is one word and no other word names it. Multi-word steps
+  collapse: resolving conflicts and fixing tests are "fixing", pre-deploy is
+  "building", post-deploy is "deploying", a merge held for its deploy check
+  is "checking", the head of a paused queue is "paused". Every off-queue
+  cause ("evicted", "failed", "restart failed") is drawn "evicted".
+- The word is drawn text, not a oneof of states: the client draws it
+  verbatim in one style, and the paused ink comes from the space's own
+  paused arm.
+- The GitHub arm: such a workspace never joins agent-repl's queue (B29 is
+  about agent-repl's queue), so it is not the queue lead's child and stays
+  where it is filed. Its place moved from the retired section onto its row,
+  so nothing it showed is lost. Put to the coordinator as the default; the
+  alternative (drawing it inside the queue's space without reparenting) would
+  break "a member is its lead's child" (B18).
+- Consequences:
+  - Queue position now lives on the row, so a queue that moves resends the
+    rows whose place changed, not one stream. Accepted: a move changes a
+    handful of rows.
+  - The order of the space's members is the daemon's (A15), so the client
+    sorts nothing.
+
+### 2. The merge queue space's header (`RosterOpenRowSpaceMergeQueue`)
+
+- WHAT: the empty arm gains `key` (the repository a pause names), `run`
+  (`running`, or `paused` with when, by whom and whether hard) and
+  `head_word` (the first active member's word, drawn while folded).
+- WHY: section 4 of the plan: the glyph on the queue's header is the pause
+  control, the ring and label turn orange while paused, and a folded queue
+  shows the head's word.
+- The deploy check's purple label (`RosterMergeQueueMediation`) has no
+  successor: the merge queue lead is the space's header, and its own status
+  mark and feed say what it is doing (B3, B9). A merge held for the check
+  draws the word "checking".
+- `RosterMergeQueuePauser` is reused for `paused.by`: it is the pauser's
+  vocabulary, not a drawing path, and survives the old section's retirement.
+
+### 3. The head's stages in the detail panel
+
+- WHAT: `RosterRowDetail.merge_stages` (6), each a `RosterRowDetailMergeStage`
+  with its label, its round and its state arm.
+- WHY: section 4 of the plan: "Its stage history moves to the row's detail
+  panel". The stage is re-declared under the row rather than reusing
+  `RosterMergeQueueStage`, because that message is the old section's and goes
+  with it.
+
+### 4. The old section, served for one release
+
+- WHAT: `RosterPush.merge_queue` and every message it reads stay, under a
+  banner naming them the previous build's shape. The daemon keeps filling
+  the stream.
+- WHY: the standing rule after the 2026-12-05 outage: every landing's
+  incumbent keeps working through a handover of any length. A page of the
+  previous build reads only this stream for the queue.
+- Consequences:
+  - A page of the previous build, served by this daemon, draws a queued
+    workspace twice: in its Merge Queue section and under the merge queue's
+    header, where the reparent files it. Accepted: the window closes at the
+    page's reload.
+  - A page of this build served by the incumbent draws no queue words and no
+    Merge Queue section, and draws queued workspaces under their own parents.
+    Accepted for the same window; it is degraded, never broken.
+  - The landing after this one removes the stream, the section's messages,
+    `RosterMergeQueueSection`'s fold and size arms of
+    `agentrepl.v1.UpdateSidebarView`, and every reader of them.
