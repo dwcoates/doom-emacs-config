@@ -10,12 +10,11 @@ import (
 
 // The operations UpdateSidebarView's records carry, one per change.
 const (
-	opFoldMergedSection     = "daemon.workspace.fold_merged_section"
-	opFoldMergeQueueSection = "daemon.workspace.fold_merge_queue_section"
-	opFoldBacklog           = "daemon.workspace.fold_backlog"
-	opFoldOpenSection       = "daemon.workspace.fold_open_section"
-	opShowSection           = "daemon.workspace.show_section"
-	opSizeSections          = "daemon.workspace.size_sections"
+	opFoldMergedSection = "daemon.workspace.fold_merged_section"
+	opFoldBacklog       = "daemon.workspace.fold_backlog"
+	opFoldOpenSection   = "daemon.workspace.fold_open_section"
+	opShowSection       = "daemon.workspace.show_section"
+	opSizeSections      = "daemon.workspace.size_sections"
 )
 
 // FoldMergedSection records whether the Recently Merged section is
@@ -23,13 +22,6 @@ const (
 // refuse: the roster carries exactly one.
 func (v *verbs) FoldMergedSection(ctx context.Context, folded bool) error {
 	return v.foldSingletonSection(ctx, opFoldMergedSection, "recently merged section", v.deps.DB.SetMergedSectionFolded, folded)
-}
-
-// FoldMergeQueueSection records whether the Merge Queue section is
-// collapsed, then republishes the roster to every page. There is nothing to
-// refuse: the roster carries exactly one.
-func (v *verbs) FoldMergeQueueSection(ctx context.Context, folded bool) error {
-	return v.foldSingletonSection(ctx, opFoldMergeQueueSection, "merge queue section", v.deps.DB.SetMergeQueueSectionFolded, folded)
 }
 
 // FoldBacklog records whether the backlog is

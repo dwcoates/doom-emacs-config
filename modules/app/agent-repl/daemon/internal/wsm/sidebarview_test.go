@@ -65,21 +65,6 @@ func TestSidebarViewWritesAreReadBack(t *testing.T) {
 			want: SidebarView{},
 		},
 		{
-			name:  "folding the merge queue section keeps the band",
-			write: func(s *store) error { return s.SetMergeQueueSectionFolded(context.Background(), true) },
-			want:  SidebarView{MergeQueueFolded: true},
-		},
-		{
-			name: "unfolding the merge queue section again replaces its fold",
-			write: func(s *store) error {
-				if err := s.SetMergeQueueSectionFolded(context.Background(), true); err != nil {
-					return err
-				}
-				return s.SetMergeQueueSectionFolded(context.Background(), false)
-			},
-			want: SidebarView{},
-		},
-		{
 			name:  "folding the backlog keeps the band",
 			write: func(s *store) error { return s.SetBacklogFolded(context.Background(), true) },
 			want:  SidebarView{BacklogFolded: true},
@@ -116,11 +101,11 @@ func TestSidebarViewWritesAreReadBack(t *testing.T) {
 					return err
 				}
 				return s.SetSectionHeights(context.Background(), []SectionHeightChange{
-					{Section: BandMergeQueue, Height: SizedHeight(4)},
+					{Section: BandMerged, Height: SizedHeight(4)},
 					{Section: BandBacklog, Height: SizedHeight(0)},
 				})
 			},
-			want: SidebarView{BacklogFolded: true, MergeQueueHeight: SizedHeight(4), BacklogHeight: SizedHeight(0)},
+			want: SidebarView{BacklogFolded: true, MergedHeight: SizedHeight(4), BacklogHeight: SizedHeight(0)},
 		},
 		{
 			name: "sizing the recently merged section before anything else mints the view",
@@ -314,8 +299,8 @@ func TestAMigratedViewKeepsItsFoldsWhenTheShowsColumnLands(t *testing.T) {
 }
 
 // TestTheMigrationAddsTheMergeQueueSectionFold pins the layout-97 step: a
-// view someone had already changed keeps its folds, and the Merge Queue
-// section lands expanded.
+// view someone had already changed keeps its folds. The column it adds is
+// read by nothing since the Merge Queue section was retired.
 func TestTheMigrationAddsTheMergeQueueSectionFold(t *testing.T) {
 	// Arrange
 	path := fixtureAt(t, 96)
@@ -333,12 +318,6 @@ func TestTheMigrationAddsTheMergeQueueSectionFold(t *testing.T) {
 	want := SidebarView{MergedFolded: true, BacklogFolded: true}
 	if err != nil || view != want {
 		t.Fatalf("SidebarView after the migration = %+v, %v; want %+v", view, err, want)
-	}
-}
-
-func TestTheDefaultViewExpandsTheMergeQueueSection(t *testing.T) {
-	if DefaultSidebarView.MergeQueueFolded {
-		t.Fatal("the default view folds the Merge Queue section; a merge in flight must be in sight")
 	}
 }
 
@@ -400,7 +379,7 @@ func TestSetSectionHeightsRefusesAnUnknownSection(t *testing.T) {
 func TestSectionHeightFieldsNamesEachSectionsHeight(t *testing.T) {
 	// Arrange
 	changes := []SectionHeightChange{
-		{Section: BandMergeQueue, Height: SizedHeight(3)},
+		{Section: BandMerged, Height: SizedHeight(3)},
 		{Section: BandBacklog, Height: FittedHeight()},
 	}
 
@@ -408,8 +387,8 @@ func TestSectionHeightFieldsNamesEachSectionsHeight(t *testing.T) {
 	got := SectionHeightFields(changes)
 
 	// Assert
-	if len(got) != 2 || got["merge_queue_lines"] != uint32(3) || got["backlog_section_lines"] != "fitted" {
-		t.Fatalf("fields = %v, want the queue's 3 lines and backlogged fitted", got)
+	if len(got) != 2 || got["merged_lines"] != uint32(3) || got["backlog_section_lines"] != "fitted" {
+		t.Fatalf("fields = %v, want the merged section's 3 lines and backlogged fitted", got)
 	}
 }
 

@@ -375,7 +375,7 @@ func (o *orchestrator) bubbleHeadID(ws ids.WorkspaceID, lease ids.LeaseID) *fron
 // ledgerStages answers the stages of the merge running in WS under LEASE, read
 // from its ledger and drawn held when QUEUEHELD (stagesOf). A ledger not
 // opened yet has no stages.
-func (o *orchestrator) ledgerStages(ctx context.Context, ws ids.WorkspaceID, lease ids.LeaseID, queueHeld bool) ([]*frontendv1.RosterMergeQueueStage, error) {
+func (o *orchestrator) ledgerStages(ctx context.Context, ws ids.WorkspaceID, lease ids.LeaseID, queueHeld bool) ([]*frontendv1.RosterRowDetailMergeStage, error) {
 	ledgers, err := o.deps.DB.MergeLedger(ctx, ws)
 	if err != nil {
 		return nil, fmt.Errorf("merge: read the ledger of %s: %w", ws, err)

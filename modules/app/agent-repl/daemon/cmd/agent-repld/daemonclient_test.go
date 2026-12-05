@@ -95,7 +95,7 @@ type standingDaemon struct {
 func (d *standingDaemon) WatchWorkspaceRoster(ctx context.Context, _ *connect.Request[agentreplv1.WatchWorkspaceRosterRequest], out *connect.ServerStream[agentreplv1.WatchWorkspaceRosterResponse]) error {
 	if err := out.Send(&agentreplv1.WatchWorkspaceRosterResponse{
 		Push: &agentreplv1.WatchWorkspaceRosterResponse_Streams{Streams: &frontendv1.RosterPush{
-			Revision: 1, Workspaces: d.roster, MergeQueue: &frontendv1.RosterMergeQueueSection{},
+			Revision: 1, Workspaces: d.roster,
 			RecentlyMerged: &frontendv1.RosterMergedSection{}, Closed: &frontendv1.RosterClosedRows{}}},
 	}); err != nil {
 		return err

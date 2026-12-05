@@ -83,7 +83,7 @@ var offQueueCauses = map[string]func() *agentreplv1.MergeQueueStatusOffQueueCaus
 }
 
 // offQueueWords is the sidebar's one word for every merge off its queue
-// (frontend.v1.RosterMergeQueueOffQueueCause), whatever its cause (owner
+// (sidebar.OffQueueEntry.Cause), whatever its cause (owner
 // request, 2026-11-12): the typed cause stays on the wire and in
 // `merge-queue status` (OffQueueCause), and the rail says only "evicted".
 const offQueueWords = "evicted"

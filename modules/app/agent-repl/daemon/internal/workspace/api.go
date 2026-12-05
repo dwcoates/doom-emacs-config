@@ -721,9 +721,6 @@ type Verbs interface {
 	// FoldMergedSection records whether the Recently Merged section is
 	// collapsed and republishes the roster.
 	FoldMergedSection(ctx context.Context, folded bool) error
-	// FoldMergeQueueSection records whether the Merge Queue section is
-	// collapsed and republishes the roster.
-	FoldMergeQueueSection(ctx context.Context, folded bool) error
 	// FoldBacklog records whether the backlog is
 	// collapsed and republishes the roster.
 	FoldBacklog(ctx context.Context, folded bool) error

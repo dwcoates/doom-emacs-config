@@ -485,7 +485,7 @@ func TestOnlyTheFrontOfTheRosterLineCarriesItsStages(t *testing.T) {
 
 	// Assert
 	line := h.sidebar.queueOf(h.repoKey()).Line
-	if len(line[0].Stages) != 1 || line[0].Stages[0].GetLabel() != "waiting" || line[0].Stages[0].GetLive().GetStartedAtMs() != started.UnixMilli() {
+	if len(line[0].Stages) != 1 || line[0].Stages[0].GetLabel().GetText() != "waiting" || line[0].Stages[0].GetLive().GetStartedAtMs() != started.UnixMilli() {
 		t.Fatalf("front stages = %v, want its live queue stage", line[0].Stages)
 	}
 	if len(line[1].Stages) != 0 {

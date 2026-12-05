@@ -507,7 +507,7 @@ func (r *resolver) applyBatch(batch []*mutation) batchOutcome {
 	return out
 }
 
-// resolvePush renders the roster's four streams and answers the push to
+// resolvePush renders the roster's three streams and answers the push to
 // publish: every stream set, each one whose snapshot is equal to the last
 // push's REUSING THAT PUSH'S MESSAGE, and the next revision when any stream
 // differs. A render identical to the last one answers the last push itself,
@@ -530,9 +530,6 @@ func (r *resolver) resolvePush(log dlog.Logger, cause string) *frontendv1.Roster
 	}
 	if reuse(streams.Workspaces, r.last.Workspaces) {
 		streams.Workspaces = r.last.Workspaces
-	}
-	if reuse(streams.MergeQueue, r.last.MergeQueue) {
-		streams.MergeQueue = r.last.MergeQueue
 	}
 	if reuse(streams.RecentlyMerged, r.last.RecentlyMerged) {
 		streams.RecentlyMerged = r.last.RecentlyMerged
@@ -722,7 +719,6 @@ func (r *resolver) render(log dlog.Logger, cause string) (*frontendv1.RosterPush
 	out := &frontendv1.RosterPush{
 		Workspaces:     workspaces,
 		RecentlyMerged: r.mergedSection(lists.merged, token, log),
-		MergeQueue:     r.mergeQueueSection(log),
 		Closed:         r.closedRows(r.state.index.closed, rc, log),
 	}
 	workspaces.AppSwitcher = r.appSwitcher()

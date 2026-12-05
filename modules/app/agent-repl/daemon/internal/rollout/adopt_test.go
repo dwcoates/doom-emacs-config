@@ -3049,7 +3049,6 @@ func incumbentRoster(ws ids.WorkspaceID) *agentreplv1.WatchWorkspaceRosterRespon
 			Revision:       1,
 			Basis:          &frontendv1.RosterPush_Whole{Whole: &frontendv1.RosterPushWhole{}},
 			Workspaces:     &frontendv1.WorkspaceRoster{},
-			MergeQueue:     &frontendv1.RosterMergeQueueSection{},
 			RecentlyMerged: &frontendv1.RosterMergedSection{},
 			Closed: &frontendv1.RosterClosedRows{Rows: []*frontendv1.RosterClosedRow{{
 				Row: &frontendv1.RosterRow{

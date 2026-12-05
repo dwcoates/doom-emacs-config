@@ -82,7 +82,7 @@ VALUES (1, 1, 'repository', 1, 0, 1, 1)`)
 	view, err := handle.(*store).SidebarView(context.Background())
 
 	// Assert
-	want := SidebarView{MergedFolded: true, BacklogFolded: true, MergeQueueFolded: true}
+	want := SidebarView{MergedFolded: true, BacklogFolded: true}
 	if err != nil || view != want {
 		t.Fatalf("SidebarView after the migration = %+v, %v; want %+v", view, err, want)
 	}

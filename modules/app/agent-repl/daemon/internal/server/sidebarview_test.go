@@ -33,10 +33,6 @@ func mergedSection() *agentreplv1.SidebarViewFoldSection_RecentlyMerged {
 	return &agentreplv1.SidebarViewFoldSection_RecentlyMerged{RecentlyMerged: &agentreplv1.SidebarViewRecentlyMerged{}}
 }
 
-func mergeQueueSection() *agentreplv1.SidebarViewFoldSection_MergeQueue {
-	return &agentreplv1.SidebarViewFoldSection_MergeQueue{MergeQueue: &agentreplv1.SidebarViewMergeQueue{}}
-}
-
 func backlogSection() *agentreplv1.SidebarViewFoldSection_Backlog {
 	return &agentreplv1.SidebarViewFoldSection_Backlog{Backlog: &agentreplv1.SidebarViewBacklog{}}
 }
@@ -65,8 +61,6 @@ func TestUpdateSidebarViewHandsASectionFoldToTheVerb(t *testing.T) {
 	}{
 		{"expand the merged band", &agentreplv1.SidebarViewFoldSection{Section: mergedSection(), Fold: expandFold()}, sectionFold{merged: true, folded: false}},
 		{"collapse the merged band", &agentreplv1.SidebarViewFoldSection{Section: mergedSection(), Fold: collapseFold()}, sectionFold{merged: true, folded: true}},
-		{"expand the merge queue section", &agentreplv1.SidebarViewFoldSection{Section: mergeQueueSection(), Fold: expandFold()}, sectionFold{mergeQueue: true, folded: false}},
-		{"collapse the merge queue section", &agentreplv1.SidebarViewFoldSection{Section: mergeQueueSection(), Fold: collapseFold()}, sectionFold{mergeQueue: true, folded: true}},
 		{"collapse the backlog", &agentreplv1.SidebarViewFoldSection{Section: backlogSection(), Fold: collapseFold()}, sectionFold{backlogged: true, folded: true}},
 		{"expand the backlog", &agentreplv1.SidebarViewFoldSection{Section: backlogSection(), Fold: expandFold()}, sectionFold{backlogged: true, folded: false}},
 		{"collapse the open section", &agentreplv1.SidebarViewFoldSection{Section: openSection(), Fold: collapseFold()}, sectionFold{open: true, folded: true}},
@@ -237,10 +231,6 @@ func fittedHeight() *agentreplv1.SidebarViewSectionSize_Fitted {
 	return &agentreplv1.SidebarViewSectionSize_Fitted{Fitted: &agentreplv1.SidebarViewSectionFitted{}}
 }
 
-func sizeQueue() *agentreplv1.SidebarViewSectionSize_MergeQueue {
-	return &agentreplv1.SidebarViewSectionSize_MergeQueue{MergeQueue: &agentreplv1.SidebarViewMergeQueue{}}
-}
-
 func sizeMerged() *agentreplv1.SidebarViewSectionSize_RecentlyMerged {
 	return &agentreplv1.SidebarViewSectionSize_RecentlyMerged{RecentlyMerged: &agentreplv1.SidebarViewRecentlyMerged{}}
 }
@@ -255,11 +245,6 @@ func TestUpdateSidebarViewHandsTheSectionSizesToTheVerb(t *testing.T) {
 		req  *agentreplv1.UpdateSidebarViewRequest
 		want []wsm.SectionHeightChange
 	}{
-		{
-			name: "the merge queue section sized",
-			req:  sizeChange(&agentreplv1.SidebarViewSectionSize{Section: sizeQueue(), Height: sizedLines(6)}),
-			want: []wsm.SectionHeightChange{{Section: wsm.BandMergeQueue, Height: wsm.SizedHeight(6)}},
-		},
 		{
 			name: "two bands sized in one request, in order",
 			req: sizeChange(
@@ -309,7 +294,7 @@ func TestValidateUpdateSidebarViewRequestRefusesAnIncompleteSize(t *testing.T) {
 	}{
 		{"no size at all", sizeChange()},
 		{"a size with no section arm", sizeChange(&agentreplv1.SidebarViewSectionSize{Height: sizedLines(1)})},
-		{"a size with no height arm", sizeChange(&agentreplv1.SidebarViewSectionSize{Section: sizeQueue()})},
+		{"a size with no height arm", sizeChange(&agentreplv1.SidebarViewSectionSize{Section: sizeBacklog()})},
 		{"a section sized twice", sizeChange(
 			&agentreplv1.SidebarViewSectionSize{Section: sizeBacklog(), Height: sizedLines(1)},
 			&agentreplv1.SidebarViewSectionSize{Section: sizeBacklog(), Height: fittedHeight()},
@@ -351,7 +336,7 @@ func TestUpdateSidebarViewFailsASizeVerbError(t *testing.T) {
 
 	// Act
 	_, err := h.Client.UpdateSidebarView(context.Background(), connect.NewRequest(
-		sizeChange(&agentreplv1.SidebarViewSectionSize{Section: sizeQueue(), Height: sizedLines(3)})))
+		sizeChange(&agentreplv1.SidebarViewSectionSize{Section: sizeBacklog(), Height: sizedLines(3)})))
 
 	// Assert
 	if connect.CodeOf(err) != connect.CodeInternal {

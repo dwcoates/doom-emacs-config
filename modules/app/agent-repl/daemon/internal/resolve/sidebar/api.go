@@ -119,16 +119,15 @@ type Resolver interface {
 	// of its pause.
 	SetMergeQueue(repo wsm.RepoKey, queue MergeQueue)
 	// SetGithubQueue installs, WHOLE, every workspace whose owned pull request
-	// stands in a GitHub merge queue, in queue order: each is drawn in its
-	// repository's Merge Queue group at its GitHub place
-	// (frontend.v1.RosterRepoMergeQueue.github). The merge orchestrator is
-	// the one caller (merge.GithubDeployment).
+	// stands in a GitHub merge queue, in queue order: each row is drawn where
+	// it is filed, carrying its GitHub place (frontend.v1.RosterRowQueueGithub).
+	// The merge orchestrator is the one caller (merge.GithubDeployment).
 	SetGithubQueue(entries []GithubQueueEntry)
 	// SetOffQueue installs, WHOLE, every merge that left its queue without
 	// landing and whose request still stands, oldest departure first: each is
-	// drawn in its workspace's repository's Merge Queue group, with its
-	// requeue and discard controls (frontend.v1.RosterRepoMergeQueue
-	// .off_queue). The merge orchestrator is the one caller.
+	// drawn in its repository's merge queue space, evicted, with its requeue
+	// and discard controls (frontend.v1.RosterRowQueueEvicted). The merge
+	// orchestrator is the one caller.
 	SetOffQueue(entries []OffQueueEntry)
 	// SetColdGate installs WS's shown cold gate as the webhost's dock draws
 	// it (WorkspaceRoster.cold_gates): its feed row id and standing card, or
@@ -350,12 +349,13 @@ type MergeQueue struct {
 	// Pause is the queue's standing pause, nil while it runs. A row whose
 	// merge is on a paused queue carries the `merge_paused` marker beside its
 	// merge indicator (frontend.v1.RosterRowMergePaused), and the queue's
-	// group in the Merge Queue section draws it (frontend.v1.RosterMergeQueuePaused).
+	// space header draws it (frontend.v1.RosterOpenRowSpaceMergeQueuePaused).
 	Pause *wsm.MergeQueuePause
 	// DeployCheck is the queue's hold for its deploy check, nil while none
 	// holds it: from a deploy's start until the merge queue lead approves a
 	// deploy, a remediation's finish included (merge.deployHold). It is drawn
-	// as the queue's pause (frontend.v1.RosterMergeQueuePauserDeployCheck)
+	// as the queue's pause by its deploy check
+	// (frontend.v1.RosterMergeQueuePauserDeployCheck)
 	// and marks its rows as Pause does; a real Pause is drawn over it.
 	DeployCheck *DeployCheckHold
 	// Workspaces are the workspaces with a row on the queue, in queue order:
@@ -363,18 +363,19 @@ type MergeQueue struct {
 	Workspaces []ids.WorkspaceID
 	// Line is the merges IN LINE, front first: the running merge (when one
 	// runs) first, then every waiting merge in the order it will run --
-	// Workspaces less the merges only requested. A repository section
-	// showing its merge queue draws the first as its head and the rest as
-	// its waiting merges (frontend.v1.RosterRepoMergeQueue).
+	// Workspaces less the merges only requested. The queue's space draws an
+	// admitted merge at active work and every other one waiting at its place
+	// (frontend.v1.RosterRowQueue).
 	Line []QueueEntry
 	// Remediating are the merges OUT OF LINE (owner rulings, 2026-10-31 and
 	// 2026-11-11), in the order they stepped aside, each carrying the repair
-	// slot it holds or awaits (QueueEntry.Repair): drawn as the queue's two
-	// repair slots and the merges awaiting each
-	// (frontend.v1.RosterRepoMergeQueue.fixing_tests and its siblings).
+	// slot it holds or awaits (QueueEntry.Repair): each drawn in the queue's
+	// space at active work, fixing (frontend.v1.RosterRowQueueActive).
 	Remediating []QueueEntry
 	// Mediation is the deploy check the queue waits on, nil while no
-	// deploy owes one (frontend.v1.RosterRepoMergeQueue.mediation).
+	// deploy owes one: its escalation is released from the queue's space
+	// header (frontend.v1.RosterOpenRowSpaceMergeQueueEscalation), and its
+	// standing names the deploying merge's word.
 	Mediation *QueueDeployCheck
 	// Deploying is the queue's landed merge whose deploy's check is still
 	// owed, nil while none stands: drawn as the head, being worked on, until
@@ -405,20 +406,20 @@ type GithubQueueEntry struct {
 	QueuedAt time.Time
 }
 
-// OffQueueEntry is one merge off its queue, as its repository's Merge Queue
-// group draws it.
+// OffQueueEntry is one merge off its queue, as its repository's merge queue
+// space draws it.
 type OffQueueEntry struct {
 	// Workspace is the merge's own workspace: what its requeue and discard
 	// controls name, what a click on its name selects, and the workspace
 	// whose repository places it.
 	Workspace ids.WorkspaceID
-	// Cause is the sidebar's words for why it left
-	// (frontend.v1.RosterMergeQueueOffQueueCause).
+	// Cause is the sidebar's words for why it left. The queue's space draws
+	// every merge off its queue "evicted", whatever its cause.
 	Cause string
 }
 
-// QueueEntry is one merge in line, as a repository section showing its merge
-// queue draws it.
+// QueueEntry is one merge in line, as its repository's merge queue space
+// draws it.
 type QueueEntry struct {
 	// Workspace is the workspace landing its own branch, which a click on the
 	// merge selects. The roster reads its merge facts.
@@ -429,14 +430,12 @@ type QueueEntry struct {
 	// Admitted reports that the merge's run was admitted: it is being worked
 	// on rather than waiting.
 	Admitted bool
-	// Stages are the merge's stages so far, read from its ledger
-	// (frontend.v1.RosterMergeQueueHead.stages). Only the front of the line
-	// carries them.
-	Stages []*frontendv1.RosterMergeQueueStage
+	// Stages are the merge's stages so far, read from its ledger, as the
+	// row's detail panel draws them (frontend.v1.RosterRowDetail.merge_stages).
+	// Only a merge at active work carries them.
+	Stages []*frontendv1.RosterRowDetailMergeStage
 	// Clock is how long the merge has been active, or has waited, durable on
-	// its queue entry (wsm.MergeQueueEntry.Clock): every line's clock is
-	// drawn from it (frontend.v1.RosterMergeQueueHead.clock and its
-	// siblings).
+	// its queue entry (wsm.MergeQueueEntry.Clock).
 	Clock wsm.MergeClock
 	// Repair is the repair slot a merge out of line holds or awaits. Every
 	// merge out of line carries one; a merge in line carries RepairNone.

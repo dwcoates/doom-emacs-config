@@ -64,8 +64,6 @@ func (s *server) foldSection(
 	switch section := fold.GetSection().(type) {
 	case *agentreplv1.SidebarViewFoldSection_RecentlyMerged:
 		return s.deps.Verbs.FoldMergedSection(ctx, folded)
-	case *agentreplv1.SidebarViewFoldSection_MergeQueue:
-		return s.deps.Verbs.FoldMergeQueueSection(ctx, folded)
 	case *agentreplv1.SidebarViewFoldSection_Backlog:
 		return s.deps.Verbs.FoldBacklog(ctx, folded)
 	case *agentreplv1.SidebarViewFoldSection_Open:
@@ -90,8 +88,6 @@ func sectionHeightChanges(size *agentreplv1.SidebarViewSizeSections) []wsm.Secti
 // bandSection is the band section ENTRY names.
 func bandSection(entry *agentreplv1.SidebarViewSectionSize) wsm.BandSection {
 	switch section := entry.GetSection().(type) {
-	case *agentreplv1.SidebarViewSectionSize_MergeQueue:
-		return wsm.BandMergeQueue
 	case *agentreplv1.SidebarViewSectionSize_RecentlyMerged:
 		return wsm.BandMerged
 	case *agentreplv1.SidebarViewSectionSize_Backlog:

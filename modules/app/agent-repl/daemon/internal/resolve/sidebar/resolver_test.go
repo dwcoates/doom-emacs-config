@@ -154,8 +154,6 @@ func TestRosterPublishesTheWholeRosterOnEveryPush(t *testing.T) {
 		t.Fatal("the push carried no repository grouping")
 	case push.GetRecentlyMerged() == nil:
 		t.Fatal("the push carried no recently-merged stream")
-	case push.GetMergeQueue() == nil:
-		t.Fatal("the push carried no merge queue stream")
 	case push.GetClosed() == nil:
 		t.Fatal("the push carried no closed stream")
 	}
@@ -1058,15 +1056,13 @@ func TestARegisteredWorkspaceWhoseSinkCannotResolveLogsCentrallyAsOrdinary(t *te
 	}
 }
 
-// ---- the four snapshot streams on one push ----
+// ---- the three snapshot streams on one push ----
 
 func TestEachStreamCarriesItsOwnSnapshot(t *testing.T) {
-	// Arrange: one workspace of each standing, and a queue holding the open
-	// one.
+	// Arrange: one workspace of each standing.
 	r, _ := newResolver(t)
 	closed := workspace("c", "closed")
 	closed.Closed = true
-	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"o"}, Line: inLine("o")})
 
 	// Act.
 	r.SetRegistry(queueView(workspace("o", "open"), backloggedWorkspace("h", "hidden"), closed, mergedAt("m", time.Hour)))
@@ -1080,7 +1076,6 @@ func TestEachStreamCarriesItsOwnSnapshot(t *testing.T) {
 	}{
 		{name: "workspaces holds the open and backlogged rows", got: rowNames(rosterwalk.AllRows(&frontendv1.RosterPush{Workspaces: push.GetWorkspaces()})), want: []string{"main (alpha)", "deploy-mediator", "open", "main (beta)", "hidden"}},
 		{name: "closed holds the closed row", got: rowNames(rosterwalk.ClosedRows(push.GetClosed())), want: []string{"closed"}},
-		{name: "the merge queue holds the queued workspace", got: queueSubjectIDs(queueGroup(push, repo)), want: []string{"o"}},
 		{name: "recently merged holds the merge's summary", got: []string{fmt.Sprint(push.GetRecentlyMerged().GetHeader().GetCount().GetWorkspaces())}, want: []string{"1"}},
 	}
 	for _, tt := range tests {
@@ -1126,14 +1121,13 @@ func TestARetiredIntakeWorkspaceIsListedNowhere(t *testing.T) {
 }
 
 // streamPointers names the message each stream of PUSH is.
-func streamPointers(push *frontendv1.RosterPush) [4]proto.Message {
-	return [4]proto.Message{push.GetWorkspaces(), push.GetMergeQueue(), push.GetRecentlyMerged(), push.GetClosed()}
+func streamPointers(push *frontendv1.RosterPush) [3]proto.Message {
+	return [3]proto.Message{push.GetWorkspaces(), push.GetRecentlyMerged(), push.GetClosed()}
 }
 
 func TestAnUnchangedStreamKeepsTheLastPushsMessage(t *testing.T) {
 	const (
 		workspaces = iota
-		mergeQueue
 		recentlyMerged
 		closedRows
 	)
@@ -1148,11 +1142,10 @@ func TestAnUnchangedStreamKeepsTheLastPushsMessage(t *testing.T) {
 		{name: "an open row's change resends the workspaces stream alone", act: func(r sidebar.Resolver) { r.SetSummary("o", "a prompt") }, changed: []int{workspaces}},
 		{name: "a closed row's change resends the closed stream alone", act: func(r sidebar.Resolver) { r.SetSummary("c", "a prompt") }, changed: []int{closedRows}},
 		// THE QUEUE'S STANDINGS ARE ON THE ROWS (RosterRow.queue), so a queue's
-		// change resends the workspaces stream beside the old merge queue
-		// stream, served for one release.
-		{name: "a queue's change resends the workspaces and the merge queue", act: func(r sidebar.Resolver) {
+		// change resends the workspaces stream.
+		{name: "a queue's change resends the workspaces", act: func(r sidebar.Resolver) {
 			r.SetMergeQueue(theRepo, sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"o"}, Line: inLine("o")})
-		}, changed: []int{workspaces, mergeQueue}},
+		}, changed: []int{workspaces}},
 		{name: "a merge landing resends the workspaces and the summary", act: func(r sidebar.Resolver) {
 			r.SetRegistry(queueView(mergedAt("o", 0), closed, mergedAt("m", time.Hour)))
 		}, changed: []int{workspaces, recentlyMerged}},
