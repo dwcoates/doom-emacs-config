@@ -1586,6 +1586,40 @@ like an improvement still needs that conversation. Code:
   only in the daemon that serves the workspace (`run.excludedUnderLease`); a
   handover's hold never takes back a workspace its transfer already handed on
   (`lockMove`, `errAlreadyHandedOn`).
+- **Once the suites pass, the handover check runs** (owner request,
+  2026-12-05; `daemon/internal/merge/handovergate.go`,
+  `daemon/internal/handovercheck`). Every deploy is a handover in which the
+  successor applies its additive wsm steps while the incumbent still serves,
+  and no test can prove the two builds agree: each runs one build's reader on
+  both sides. On 2026-12-05 layout 245 (additive) wrote a row the layout-244
+  build refused, and every workspace read failed until a forced bounce. So
+  for every landing whose changed paths select the `daemon` suite (a queued
+  merge's and a merge queue lead's direct remediation), the gate builds the
+  target tip's state probe (the incumbent, since every landing deploys) and
+  the branch's (`daemon/cmd/agent-repl-wsm-probe`), and against one fresh
+  file runs: the tip seeding its corpus, the branch joining with its additive
+  steps, the tip reading, writing and reading again on the handle it opened
+  before the join, and the branch reading what the tip wrote.
+  - The probe's three entry points (`wsm.SeedCorpus`, `wsm.ProbeEveryRead`,
+    `wsm.ProbeEveryWrite`) and its command line are a contract between
+    builds: they change only by adding. Rule tests keep them complete: the
+    corpus fills every table (`TestTheCorpusFillsEveryTable`), and every row
+    decoder of `wsm` is reached from the probe
+    (`TestEveryRowDecoderIsReachedFromTheHandoverProbe`). A new table or a
+    new read is added to the corpus and the probe in the same change.
+  - An incompatible branch FAILS ITS MERGE with no fixing attempt (a
+    remediation is sent back to work): the repair is a migration's design,
+    such as splitting it into an additive step and a contract step. A check
+    that could not run fails the merge as the check's own failure. A tip
+    with no probe yet is skipped, and a chain with a breaking step is exempt,
+    since its deploy restarts rather than hands over. Its log is
+    `<state>/merge-logs/<key>-handover-<head>.log`.
+  - Considered and not chosen: running no migration before the handover is
+    accepted. The successor reads the file to adopt each workspace before
+    the handover is accepted, so it would have to read the old layout, and
+    the incumbent keeps serving busy turns after acceptance, so it would
+    still read the migrated file. It moves the window rather than closing
+    it, and makes every build read both layouts.
 - **After remediation, the selected suites run again**, selected afresh from
   the branch's whole diff, fixing commits included.
 - **Four fixing attempts, five consecutive conflict failures, and

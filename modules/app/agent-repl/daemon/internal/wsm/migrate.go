@@ -69,6 +69,12 @@ type migration struct {
 // exits (MigrationContract). Neither is a restart: every deploy is a handover,
 // and the two daemons serve side by side for as long as a busy turn holds the
 // old one.
+//
+// "ADDITIVE" IS PROVED, NOT DECLARED: the merge queue's handover check runs
+// the serving build's probe against a file this build joined, and the
+// landing fails when the serving build cannot read or write it
+// (handoverprobe.go, daemon/internal/handovercheck). Layout 245, declared
+// additive, wrote a row the layout-244 build refused (2026-12-05).
 type MigrationKind int
 
 // The migration kinds. The zero value is no kind at all, which the guard test
