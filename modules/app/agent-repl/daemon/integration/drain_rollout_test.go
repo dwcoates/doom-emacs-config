@@ -1041,10 +1041,10 @@ func TestAHandoverStartsNoSessionThatWasNotRunning(t *testing.T) {
 		ExpectWarnings: []string{"daemon.shimclient.redial", "daemon.sessionwatcher.reopen", "daemon.health.open_fault", "daemon.sessionwatcher.link_fault", "daemon.sessionwatcher.watch_agent", "daemon.sessionwatcher.watch_session", "daemon.shimclient.exit", "daemon.shimclient.kill_session", "daemon.workspace.bring_up"}})
 	parked.remoteControlOff()
 	d := parked.d
-	d.AwaitShimLoggedRequest(parked.repo.Dir, harness.RPCStartSession, &shimv1.StartSessionRequest{})
-	d.AwaitShimLoggedRequest(parked.repo.Dir, harness.RPCKillSession, &shimv1.KillSessionRequest{})
+	d.AwaitShimLoggedRequest(parked.ws.GetDir(), harness.RPCStartSession, &shimv1.StartSessionRequest{})
+	d.AwaitShimLoggedRequest(parked.ws.GetDir(), harness.RPCKillSession, &shimv1.KillSessionRequest{})
 	parked.shim.AwaitGone()
-	d.AwaitWorkspaceLogRecord(parked.repo.Dir, "the sweep's own park record", func(r harness.LogRecord) bool {
+	d.AwaitWorkspaceLogRecord(parked.ws.GetDir(), "the sweep's own park record", func(r harness.LogRecord) bool {
 		return r.Operation == "daemon.drain.sweep" && strings.Contains(r.Message, "parked a session idle past the cutoff")
 	})
 	// THE STORE HOLDS THE PARKED CONVERSATION, as the real store holds every
@@ -1102,7 +1102,7 @@ func TestAHandoverStartsNoSessionThatWasNotRunning(t *testing.T) {
 		// The shim's durable log spans every shim of the workspace: one start,
 		// the arrangement's, and none from the successor.
 		starts := 0
-		for _, r := range harness.ReadLog(t, harness.WorkspaceLogPath(parked.repo.Dir, "shim")) {
+		for _, r := range harness.ReadLog(t, harness.WorkspaceLogPath(parked.ws.GetDir(), "shim")) {
 			if r.Operation == "shim.fake."+harness.RPCStartSession {
 				starts++
 			}

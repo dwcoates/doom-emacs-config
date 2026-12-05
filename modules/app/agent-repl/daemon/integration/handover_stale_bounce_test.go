@@ -45,7 +45,8 @@ func TestAHandoverWithANewerShimBuildBouncesTheAdoptedShimCleanly(t *testing.T) 
 	// so the cold boot below SPAWNS the session afresh -- the live
 	// incumbent's own shims were its cold boot's spawns.
 	first := newDaemon(t, harness.Opts{DurableState: true})
-	f := drainOpenWorkspace(t, first)
+	repo := harness.NewRepo(t)
+	f := drainOpen(t, first, repo, repo.Dir)
 	f.shim.ExpectStartSession()
 	f.shim.ExpectWatchSession()
 	expectSessionKillRecords(first)
