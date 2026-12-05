@@ -33,7 +33,7 @@ import (
 // line first, and the merge's hold then kept the switch from the session
 // until the merge was evicted or began rebasing (2026-11-30). The restore is
 // a set-model act on the workspace's prompt queue too, delivered ahead of
-// every prompt queued after it (workspace.verbs.SetModel), so the handback
+// every prompt queued after it (workspace.verbs.RestoreModel), so the handback
 // runs on the model restored.
 //
 // A merge that lands directly (a deploy remediation's, FinishRemediation)
@@ -134,7 +134,7 @@ func (o *orchestrator) restoreModel(ctx context.Context, ws ids.WorkspaceID) {
 		return
 	}
 	fields["model"] = model
-	if err := o.deps.SetModel(ctx, ws, model); err != nil {
+	if err := o.deps.RestoreModel(ctx, ws, model); err != nil {
 		log.Error(opEnqueueCompaction, "could not switch the handed-back workspace back to its model", withField(fields, "error", err.Error()))
 		return
 	}

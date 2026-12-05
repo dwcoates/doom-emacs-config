@@ -50,10 +50,10 @@ func (v *verbs) close(ctx context.Context, ws ids.WorkspaceID, by wsm.CloseCause
 	}
 
 	// A RUNNING TURN IS INTERRUPTED AHEAD OF THE CLOSE (owner ruling,
-	// 2026-11-24), so the close is never refused for it.
+	// 2026-11-24), so the close is never refused for it alone.
 	interrupted := false
 	if interrupt {
-		interrupted, err = v.interruptBeforeLeaving(ctx, log, ws, opClose, "close")
+		interrupted, err = v.interruptAheadOfClose(ctx, log, record, by)
 		if err != nil {
 			return err
 		}
@@ -147,6 +147,33 @@ func (v *verbs) refuseBlockedClose(log dlog.Logger, ws ids.WorkspaceID, blocked 
 		Reason: blocked.Detail,
 		Fields: messageFields(closeBlockedProto(blocked)),
 	}
+}
+
+// interruptAheadOfClose interrupts RECORD's running turn ahead of a close by
+// BY, only when that turn is all that stands in the close's way, answering
+// whether a turn was interrupted.
+//
+// A CLOSE SOMETHING ELSE BLOCKS LEAVES THE TURN ALONE. The interrupt is there
+// so the close can go ahead (interruptBeforeLeaving); a close that waits on a
+// merge, live work or held prompts cannot, so the workspace stays open and the
+// turn is not left running unseen, and an interrupt would only cut it short.
+// The turn so spared may be the merge's own: a close asked while a finish's
+// enqueue compaction ran aborted that compaction, and the merge went in line
+// on the context it was meant to leave behind (2026-12-05,
+// quiet-subscription-landing-2).
+func (v *verbs) interruptAheadOfClose(ctx context.Context, log dlog.Logger, record wsm.Workspace, by wsm.CloseCause) (bool, error) {
+	waits, err := v.closeWaits(ctx, log, record, by, true)
+	if err != nil {
+		return false, err
+	}
+	if !waits.None() {
+		if running, live := v.deps.Freeness(record.ID); live && running.Turn != nil {
+			log.Info(opClose, "left the running turn alone: the close waits on more than the turn, so an interrupt would only cut it short", dlog.Context{
+				"turn_id": string(*running.Turn), "waits_on": waitsOn(waits)})
+		}
+		return false, nil
+	}
+	return v.interruptBeforeLeaving(ctx, log, record.ID, opClose, "close")
 }
 
 // interruptBeforeLeaving interrupts WS's running turn ahead of a close or a

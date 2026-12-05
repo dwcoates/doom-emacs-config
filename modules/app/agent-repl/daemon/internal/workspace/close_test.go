@@ -88,6 +88,44 @@ func TestCloseInterruptsATurnInFlightThenCloses(t *testing.T) {
 	}
 }
 
+// TestCloseLeavesATurnAloneWhenSomethingElseBlocksIt covers a close that
+// cannot go ahead whatever the turn does: the turn, which may be a merge's own
+// enqueue compaction, runs on rather than being cut short for nothing.
+func TestCloseLeavesATurnAloneWhenSomethingElseBlocksIt(t *testing.T) {
+	for _, tt := range blockers {
+		if tt.name == "a turn in flight" {
+			continue // the turn alone is what a close interrupts.
+		}
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			f.workspace("w1", t.TempDir())
+			tt.arrange(f)
+			turn := wsm.TurnID("t1")
+			f.running.Turn = &turn
+
+			// Act.
+			err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+
+			// Assert.
+			if err == nil || !isCloseRefusal(err) {
+				t.Fatalf("Close() = %v, want it refused", err)
+			}
+			if len(f.shim.killedTurns) != 0 {
+				t.Fatalf("killed turns = %+v, want the turn left running", f.shim.killedTurns)
+			}
+			if f.db.closedFlags["w1"] {
+				t.Fatal("the workspace was closed although something else blocks it")
+			}
+			rec, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "info", Operation: opClose,
+				Message: "left the running turn alone: the close waits on more than the turn, so an interrupt would only cut it short"})
+			if !ok || rec.Context["turn_id"] != "t1" || rec.Context["waits_on"] == "" {
+				t.Fatalf("records = %+v, want the spared turn recorded with what the close waits on", f.log.logger.Records())
+			}
+		})
+	}
+}
+
 func TestACloseWhoseInterruptFailsClosesNothing(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)

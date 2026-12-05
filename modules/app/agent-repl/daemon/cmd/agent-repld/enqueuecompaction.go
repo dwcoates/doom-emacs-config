@@ -46,14 +46,14 @@ func (p *enqueuePrompts) compactForQueue(ctx context.Context, ws ids.WorkspaceID
 	return nil
 }
 
-// setModel is the workspace verbs' queued model switch for the merge
-// orchestrator, which is built before the verbs.
-func (f *verbsForwarder) setModel(ctx context.Context, ws ids.WorkspaceID, model string) error {
-	verbs, err := f.bound("a merge switched a workspace's model")
+// restoreModel is the workspace verbs' queued switch back to a recorded model,
+// for the merge orchestrator, which is built before the verbs.
+func (f *verbsForwarder) restoreModel(ctx context.Context, ws ids.WorkspaceID, model string) error {
+	verbs, err := f.bound("a merge restored a workspace's model")
 	if err != nil {
 		return err
 	}
-	return verbs.SetModel(ctx, ws, model)
+	return verbs.RestoreModel(ctx, ws, model)
 }
 
 // applyModel is the workspace verbs' model switch answered once applied, for

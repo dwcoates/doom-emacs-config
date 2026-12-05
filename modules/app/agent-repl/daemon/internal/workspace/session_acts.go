@@ -24,23 +24,44 @@ const (
 // overtake a prompt the user already queued: a model change that jumped the
 // queue would run the queued prompt on a model the user did not choose for it.
 func (v *verbs) SetModel(ctx context.Context, ws ids.WorkspaceID, model string) error {
-	return v.switchModel(ctx, ws, model, false)
+	return v.switchModel(ctx, "SetModel", ws, model, modelSwitch{servedOnly: true})
 }
 
 // ApplyModel switches the session's model through the queue as SetModel does,
 // and answers only once the session runs on it: a switch held behind work
 // ahead of it is waited out (promptqueue.Act.AwaitApplied).
 func (v *verbs) ApplyModel(ctx context.Context, ws ids.WorkspaceID, model string) error {
-	return v.switchModel(ctx, ws, model, true)
+	return v.switchModel(ctx, "ApplyModel", ws, model, modelSwitch{servedOnly: true, await: true})
 }
 
-// switchModel is SetModel and ApplyModel's one body: AWAIT says whether it
-// answers once the switch is applied rather than once it is queued.
-func (v *verbs) switchModel(ctx context.Context, ws ids.WorkspaceID, model string, await bool) error {
-	verb := "SetModel"
-	if await {
-		verb = "ApplyModel"
-	}
+// RestoreModel switches the session back, through the queue as SetModel does,
+// to MODEL: the model the session's own record named before something else
+// switched it (a merge's handback restores the model the workspace ran on
+// before its merge entered the queue).
+//
+// THE SELECTOR'S CATALOG DOES NOT GATE IT. The catalog is the contract of a
+// model somebody picks from the selector; a restored model was picked by
+// nobody now, it is the one the session already ran on, and every start
+// names the recorded model the same way unchecked (StartSessionResume.model).
+// A recorded model is often the transcript's resolved id (a fork records the
+// model its start read back, recordedModel), such as `claude-opus-5-5`, which
+// the served catalog's aliases never list, so a catalog check refused every
+// such restore (2026-12-05).
+func (v *verbs) RestoreModel(ctx context.Context, ws ids.WorkspaceID, model string) error {
+	return v.switchModel(ctx, "RestoreModel", ws, model, modelSwitch{})
+}
+
+// modelSwitch is how a switchModel call is checked and answered.
+type modelSwitch struct {
+	// servedOnly refuses a model the workspace's selector did not serve.
+	servedOnly bool
+	// await answers once the switch is applied rather than once it is queued.
+	await bool
+}
+
+// switchModel is SetModel, ApplyModel and RestoreModel's one body, VERB naming
+// the caller in its refusals.
+func (v *verbs) switchModel(ctx context.Context, verb string, ws ids.WorkspaceID, model string, how modelSwitch) error {
 	_, log, err := v.owned(ctx, verb, ws)
 	if err != nil {
 		return err
@@ -52,12 +73,14 @@ func (v *verbs) switchModel(ctx context.Context, ws ids.WorkspaceID, model strin
 	// daemon accepts only what it offered, exactly as SetPermissionMode does
 	// with the picker. Forwarding an unoffered token would hand the vendor a
 	// model nobody chose.
-	if err := v.requireServedModel(log, verb, ws, model, ArmNotInCatalog); err != nil {
-		return err
+	if how.servedOnly {
+		if err := v.requireServedModel(log, verb, ws, model, ArmNotInCatalog); err != nil {
+			return err
+		}
 	}
-	act := promptqueue.Act{Kind: actSetModel, Value: model, AwaitApplied: await}
+	act := promptqueue.Act{Kind: actSetModel, Value: model, AwaitApplied: how.await}
 	if err := v.deps.Queue.SubmitSessionAct(ctx, ws, act); err != nil {
-		fields := dlog.Context{"model": model, "awaited": await, "cause": err.Error()}
+		fields := dlog.Context{"model": model, "awaited": how.await, "cause": err.Error()}
 		if ctx.Err() != nil {
 			// A WITHDRAWN CALLER is its own record's to say (merge.enqueueFailed).
 			log.Info(opSetModel, "the model change was withdrawn before it was applied", fields)
@@ -71,7 +94,7 @@ func (v *verbs) switchModel(ctx context.Context, ws ids.WorkspaceID, model strin
 		}
 		return fmt.Errorf("set model on %q: %w", ws, err)
 	}
-	if await {
+	if how.await {
 		log.Info(opSetModel, "the model change was applied", dlog.Context{"model": model})
 		return nil
 	}
