@@ -222,3 +222,19 @@ sweep.
   alone: the webapp dist is installed before the handover, so a page booting
   against the incumbent loads the new script, and the webapp's mid-deploy
   state covers it.
+
+### 10. The old shape retired (landing two)
+
+- WHAT: everything entry 8 restored is removed again and reserved:
+  `frontend.v1.RosterRepositoryView.sections` and its messages,
+  `RosterOpenRowChildrenExpanded.collapse`, `agentrepl.v1.FoldRepository`
+  and its endpoint file, `SidebarViewFoldSection`'s `repository` and
+  `subsection` arms, and `UpdateSidebarViewError`'s `unknown_repository`
+  and `unknown_subsection` arms. The daemon's projection
+  (`legacy_sections.go`) and the verbs `FoldRepositorySpace` and
+  `FoldSubsectionSpace` are deleted with them.
+- WHY: landing two's incumbent is the stage 2 build, whose every client
+  reads `spaces`, so nothing that build serves needs the old shape.
+- The webapp's mid-deploy state now detects a daemon of an earlier build
+  by the absence of `WorkspaceRoster.section_menu`, which this build always
+  sets (`2026-12-05-section-heading-menu.md`), instead of by `sections`.

@@ -460,19 +460,15 @@ func (x *SidebarViewSectionLines) GetLines() uint32 {
 // `task` (2) and `maturity` (6) are RETIRED and reserved: the task and stage
 // groupings whose sections they folded are gone (owner ruling, 2026-10-15).
 //
-// `repository` (1) and `subsection` (10) are the folds THE BUILD BEFORE
-// SPACES asks (frontend.v1.RosterRepositoryView.sections), served for one
-// release so a client of that build folds through a handover: each folds the
-// space the repository or the subsection is, exactly as `space` naming its
-// lead does. A client of the spaces build asks only `space`.
+// `repository` (1) and `subsection` (10) are RETIRED and reserved: a
+// repository and a subsection are spaces, each folded by naming its lead
+// (`space`).
 type SidebarViewFoldSection struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// WHICH SECTION. THE ARM IS THE SECTION; unset is malformed.
 	//
 	// Types that are valid to be assigned to Section:
 	//
-	//	*SidebarViewFoldSection_Repository
-	//	*SidebarViewFoldSection_Subsection
 	//	*SidebarViewFoldSection_RecentlyMerged
 	//	*SidebarViewFoldSection_MergeQueue
 	//	*SidebarViewFoldSection_Backlog
@@ -523,24 +519,6 @@ func (*SidebarViewFoldSection) Descriptor() ([]byte, []int) {
 func (x *SidebarViewFoldSection) GetSection() isSidebarViewFoldSection_Section {
 	if x != nil {
 		return x.Section
-	}
-	return nil
-}
-
-func (x *SidebarViewFoldSection) GetRepository() *v1.RepositoryRef {
-	if x != nil {
-		if x, ok := x.Section.(*SidebarViewFoldSection_Repository); ok {
-			return x.Repository
-		}
-	}
-	return nil
-}
-
-func (x *SidebarViewFoldSection) GetSubsection() *SubsectionRef {
-	if x != nil {
-		if x, ok := x.Section.(*SidebarViewFoldSection_Subsection); ok {
-			return x.Subsection
-		}
 	}
 	return nil
 }
@@ -619,22 +597,6 @@ type isSidebarViewFoldSection_Section interface {
 	isSidebarViewFoldSection_Section()
 }
 
-type SidebarViewFoldSection_Repository struct {
-	// A repository's space, named by the repository, echoed from
-	// frontend.v1.RosterRepoKey: the build before spaces' fold of a
-	// repository section. It folds what `space` naming the repository's lead
-	// folds.
-	Repository *v1.RepositoryRef `protobuf:"bytes,1,opt,name=repository,proto3,oneof"`
-}
-
-type SidebarViewFoldSection_Subsection struct {
-	// A subsection's space, named by the subsection, echoed from
-	// frontend.v1.RosterSubsectionKey: the build before spaces' fold of a
-	// subsection. Its id is its lead's workspace id, so it folds what `space`
-	// naming that lead folds.
-	Subsection *SubsectionRef `protobuf:"bytes,10,opt,name=subsection,proto3,oneof"`
-}
-
 type SidebarViewFoldSection_RecentlyMerged struct {
 	// The Recently Merged section (frontend.v1.RosterMergedSection); the
 	// roster carries exactly one.
@@ -680,10 +642,6 @@ type SidebarViewFoldSection_Space struct {
 	// workspace, or one starting work, draws it surfaced inside the fold.
 	Space *v1.WorkspaceRef `protobuf:"bytes,12,opt,name=space,proto3,oneof"`
 }
-
-func (*SidebarViewFoldSection_Repository) isSidebarViewFoldSection_Section() {}
-
-func (*SidebarViewFoldSection_Subsection) isSidebarViewFoldSection_Section() {}
 
 func (*SidebarViewFoldSection_RecentlyMerged) isSidebarViewFoldSection_Section() {}
 
@@ -1061,13 +1019,13 @@ func (*UpdateSidebarViewSuccess) Descriptor() ([]byte, []int) {
 // `unknown_task` (2) is RETIRED and reserved with the task sections it
 // refused folds of (owner ruling, 2026-10-15).
 //
-// `holds_current` (4) is RETIRED and reserved: no collapse is refused.
+// `unknown_repository` (1), `unknown_subsection` (3) and `holds_current` (4)
+// are RETIRED and reserved with the repository and subsection fold arms: a
+// space is named by its lead's workspace, and no collapse is refused.
 type UpdateSidebarViewError struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Cause:
 	//
-	//	*UpdateSidebarViewError_UnknownRepository
-	//	*UpdateSidebarViewError_UnknownSubsection
 	//	*UpdateSidebarViewError_UnknownWorkspace
 	Cause         isUpdateSidebarViewError_Cause `protobuf_oneof:"cause"`
 	unknownFields protoimpl.UnknownFields
@@ -1111,24 +1069,6 @@ func (x *UpdateSidebarViewError) GetCause() isUpdateSidebarViewError_Cause {
 	return nil
 }
 
-func (x *UpdateSidebarViewError) GetUnknownRepository() *UpdateSidebarViewUnknownRepository {
-	if x != nil {
-		if x, ok := x.Cause.(*UpdateSidebarViewError_UnknownRepository); ok {
-			return x.UnknownRepository
-		}
-	}
-	return nil
-}
-
-func (x *UpdateSidebarViewError) GetUnknownSubsection() *UpdateSidebarViewUnknownSubsection {
-	if x != nil {
-		if x, ok := x.Cause.(*UpdateSidebarViewError_UnknownSubsection); ok {
-			return x.UnknownSubsection
-		}
-	}
-	return nil
-}
-
 func (x *UpdateSidebarViewError) GetUnknownWorkspace() *UpdateSidebarViewUnknownWorkspace {
 	if x != nil {
 		if x, ok := x.Cause.(*UpdateSidebarViewError_UnknownWorkspace); ok {
@@ -1142,25 +1082,10 @@ type isUpdateSidebarViewError_Cause interface {
 	isUpdateSidebarViewError_Cause()
 }
 
-type UpdateSidebarViewError_UnknownRepository struct {
-	// No registered repository matches the `repository` arm's ref.
-	UnknownRepository *UpdateSidebarViewUnknownRepository `protobuf:"bytes,1,opt,name=unknown_repository,json=unknownRepository,proto3,oneof"`
-}
-
-type UpdateSidebarViewError_UnknownSubsection struct {
-	// No subsection matches the `subsection` arm's ref: it was deleted, or
-	// never existed.
-	UnknownSubsection *UpdateSidebarViewUnknownSubsection `protobuf:"bytes,3,opt,name=unknown_subsection,json=unknownSubsection,proto3,oneof"`
-}
-
 type UpdateSidebarViewError_UnknownWorkspace struct {
 	// No workspace matches the ref: it was forgotten, or never existed.
 	UnknownWorkspace *UpdateSidebarViewUnknownWorkspace `protobuf:"bytes,5,opt,name=unknown_workspace,json=unknownWorkspace,proto3,oneof"`
 }
-
-func (*UpdateSidebarViewError_UnknownRepository) isUpdateSidebarViewError_Cause() {}
-
-func (*UpdateSidebarViewError_UnknownSubsection) isUpdateSidebarViewError_Cause() {}
 
 func (*UpdateSidebarViewError_UnknownWorkspace) isUpdateSidebarViewError_Cause() {}
 
@@ -1202,82 +1127,6 @@ func (*UpdateSidebarViewUnknownWorkspace) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDescGZIP(), []int{15}
 }
 
-// No registered repository matches the ref. DELIBERATELY EMPTY: the arm is
-// the cause, and the request names the repository.
-type UpdateSidebarViewUnknownRepository struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UpdateSidebarViewUnknownRepository) Reset() {
-	*x = UpdateSidebarViewUnknownRepository{}
-	mi := &file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes[16]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpdateSidebarViewUnknownRepository) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpdateSidebarViewUnknownRepository) ProtoMessage() {}
-
-func (x *UpdateSidebarViewUnknownRepository) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes[16]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpdateSidebarViewUnknownRepository.ProtoReflect.Descriptor instead.
-func (*UpdateSidebarViewUnknownRepository) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDescGZIP(), []int{16}
-}
-
-// No subsection matches the ref. DELIBERATELY EMPTY: the arm is the cause,
-// and the request names the subsection.
-type UpdateSidebarViewUnknownSubsection struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UpdateSidebarViewUnknownSubsection) Reset() {
-	*x = UpdateSidebarViewUnknownSubsection{}
-	mi := &file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes[17]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpdateSidebarViewUnknownSubsection) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpdateSidebarViewUnknownSubsection) ProtoMessage() {}
-
-func (x *UpdateSidebarViewUnknownSubsection) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes[17]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpdateSidebarViewUnknownSubsection.ProtoReflect.Descriptor instead.
-func (*UpdateSidebarViewUnknownSubsection) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDescGZIP(), []int{17}
-}
-
 // The section heading menu's pick: show SECTION, the others drawn not at all.
 // Showing the section already shown is success.
 type SidebarViewShowSection struct {
@@ -1291,7 +1140,7 @@ type SidebarViewShowSection struct {
 
 func (x *SidebarViewShowSection) Reset() {
 	*x = SidebarViewShowSection{}
-	mi := &file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1303,7 +1152,7 @@ func (x *SidebarViewShowSection) String() string {
 func (*SidebarViewShowSection) ProtoMessage() {}
 
 func (x *SidebarViewShowSection) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1316,7 +1165,7 @@ func (x *SidebarViewShowSection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SidebarViewShowSection.ProtoReflect.Descriptor instead.
 func (*SidebarViewShowSection) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDescGZIP(), []int{18}
+	return file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SidebarViewShowSection) GetSection() *v11.RosterShownSection {
@@ -1330,7 +1179,7 @@ var File_agentrepl_v1_endpoint_update_sidebar_view_proto protoreflect.FileDescri
 
 const file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDesc = "" +
 	"\n" +
-	"/agentrepl/v1/endpoint_update_sidebar_view.proto\x12\fagentrepl.v1\x1a\x1dagentrepl/v1/subsection.proto\x1a\x19frontend/v1/sidebar.proto\x1a\x1cworkspace/v1/workspace.proto\"\xae\x02\n" +
+	"/agentrepl/v1/endpoint_update_sidebar_view.proto\x12\fagentrepl.v1\x1a\x19frontend/v1/sidebar.proto\x1a\x1cworkspace/v1/workspace.proto\"\xae\x02\n" +
 	"\x18UpdateSidebarViewRequest\x12I\n" +
 	"\ffold_section\x18\x01 \x01(\v2$.agentrepl.v1.SidebarViewFoldSectionH\x00R\vfoldSection\x12L\n" +
 	"\rsize_sections\x18\x04 \x01(\v2%.agentrepl.v1.SidebarViewSizeSectionsH\x00R\fsizeSections\x12I\n" +
@@ -1349,15 +1198,8 @@ const file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDesc = "" +
 	"\x06height\"\x1a\n" +
 	"\x18SidebarViewSectionFitted\"/\n" +
 	"\x17SidebarViewSectionLines\x12\x14\n" +
-	"\x05lines\x18\x01 \x01(\rR\x05lines\"\x92\x05\n" +
-	"\x16SidebarViewFoldSection\x12=\n" +
-	"\n" +
-	"repository\x18\x01 \x01(\v2\x1b.workspace.v1.RepositoryRefH\x00R\n" +
-	"repository\x12=\n" +
-	"\n" +
-	"subsection\x18\n" +
-	" \x01(\v2\x1b.agentrepl.v1.SubsectionRefH\x00R\n" +
-	"subsection\x12R\n" +
+	"\x05lines\x18\x01 \x01(\rR\x05lines\"\xb8\x04\n" +
+	"\x16SidebarViewFoldSection\x12R\n" +
 	"\x0frecently_merged\x18\x03 \x01(\v2'.agentrepl.v1.SidebarViewRecentlyMergedH\x00R\x0erecentlyMerged\x12F\n" +
 	"\vmerge_queue\x18\v \x01(\v2#.agentrepl.v1.SidebarViewMergeQueueH\x00R\n" +
 	"mergeQueue\x12<\n" +
@@ -1367,7 +1209,10 @@ const file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDesc = "" +
 	"\x06expand\x18\x04 \x01(\v2\x1f.agentrepl.v1.SidebarViewExpandH\x01R\x06expand\x12?\n" +
 	"\bcollapse\x18\x05 \x01(\v2!.agentrepl.v1.SidebarViewCollapseH\x01R\bcollapseB\t\n" +
 	"\asectionB\x06\n" +
-	"\x04foldJ\x04\b\x02\x10\x03J\x04\b\x06\x10\aJ\x04\b\b\x10\tR\x06viewedR\x04taskR\bmaturity\"\x1b\n" +
+	"\x04foldJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03J\x04\b\x06\x10\aJ\x04\b\b\x10\tJ\x04\b\n" +
+	"\x10\vR\x06viewedR\x04taskR\bmaturityR\n" +
+	"repositoryR\n" +
+	"subsection\"\x1b\n" +
 	"\x19SidebarViewRecentlyMerged\"\x17\n" +
 	"\x15SidebarViewMergeQueue\"\x14\n" +
 	"\x12SidebarViewBacklog\"\x11\n" +
@@ -1378,15 +1223,11 @@ const file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDesc = "" +
 	"\asuccess\x18\x01 \x01(\v2&.agentrepl.v1.UpdateSidebarViewSuccessH\x00R\asuccess\x12<\n" +
 	"\x05error\x18\x02 \x01(\v2$.agentrepl.v1.UpdateSidebarViewErrorH\x00R\x05errorB\b\n" +
 	"\x06result\"\x1a\n" +
-	"\x18UpdateSidebarViewSuccess\"\xf0\x02\n" +
-	"\x16UpdateSidebarViewError\x12a\n" +
-	"\x12unknown_repository\x18\x01 \x01(\v20.agentrepl.v1.UpdateSidebarViewUnknownRepositoryH\x00R\x11unknownRepository\x12a\n" +
-	"\x12unknown_subsection\x18\x03 \x01(\v20.agentrepl.v1.UpdateSidebarViewUnknownSubsectionH\x00R\x11unknownSubsection\x12^\n" +
+	"\x18UpdateSidebarViewSuccess\"\xde\x01\n" +
+	"\x16UpdateSidebarViewError\x12^\n" +
 	"\x11unknown_workspace\x18\x05 \x01(\v2/.agentrepl.v1.UpdateSidebarViewUnknownWorkspaceH\x00R\x10unknownWorkspaceB\a\n" +
-	"\x05causeJ\x04\b\x02\x10\x03J\x04\b\x04\x10\x05R\funknown_taskR\rholds_current\"#\n" +
-	"!UpdateSidebarViewUnknownWorkspace\"$\n" +
-	"\"UpdateSidebarViewUnknownRepository\"$\n" +
-	"\"UpdateSidebarViewUnknownSubsection\"S\n" +
+	"\x05causeJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03J\x04\b\x03\x10\x04J\x04\b\x04\x10\x05R\funknown_taskR\x12unknown_repositoryR\x12unknown_subsectionR\rholds_current\"#\n" +
+	"!UpdateSidebarViewUnknownWorkspace\"S\n" +
 	"\x16SidebarViewShowSection\x129\n" +
 	"\asection\x18\x01 \x01(\v2\x1f.frontend.v1.RosterShownSectionR\asectionB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
 
@@ -1402,62 +1243,54 @@ func file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDescGZIP() []byte {
 	return file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDescData
 }
 
-var file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_agentrepl_v1_endpoint_update_sidebar_view_proto_goTypes = []any{
-	(*UpdateSidebarViewRequest)(nil),           // 0: agentrepl.v1.UpdateSidebarViewRequest
-	(*SidebarViewSizeSections)(nil),            // 1: agentrepl.v1.SidebarViewSizeSections
-	(*SidebarViewSectionSize)(nil),             // 2: agentrepl.v1.SidebarViewSectionSize
-	(*SidebarViewSectionFitted)(nil),           // 3: agentrepl.v1.SidebarViewSectionFitted
-	(*SidebarViewSectionLines)(nil),            // 4: agentrepl.v1.SidebarViewSectionLines
-	(*SidebarViewFoldSection)(nil),             // 5: agentrepl.v1.SidebarViewFoldSection
-	(*SidebarViewRecentlyMerged)(nil),          // 6: agentrepl.v1.SidebarViewRecentlyMerged
-	(*SidebarViewMergeQueue)(nil),              // 7: agentrepl.v1.SidebarViewMergeQueue
-	(*SidebarViewBacklog)(nil),                 // 8: agentrepl.v1.SidebarViewBacklog
-	(*SidebarViewOpen)(nil),                    // 9: agentrepl.v1.SidebarViewOpen
-	(*SidebarViewExpand)(nil),                  // 10: agentrepl.v1.SidebarViewExpand
-	(*SidebarViewCollapse)(nil),                // 11: agentrepl.v1.SidebarViewCollapse
-	(*UpdateSidebarViewResponse)(nil),          // 12: agentrepl.v1.UpdateSidebarViewResponse
-	(*UpdateSidebarViewSuccess)(nil),           // 13: agentrepl.v1.UpdateSidebarViewSuccess
-	(*UpdateSidebarViewError)(nil),             // 14: agentrepl.v1.UpdateSidebarViewError
-	(*UpdateSidebarViewUnknownWorkspace)(nil),  // 15: agentrepl.v1.UpdateSidebarViewUnknownWorkspace
-	(*UpdateSidebarViewUnknownRepository)(nil), // 16: agentrepl.v1.UpdateSidebarViewUnknownRepository
-	(*UpdateSidebarViewUnknownSubsection)(nil), // 17: agentrepl.v1.UpdateSidebarViewUnknownSubsection
-	(*SidebarViewShowSection)(nil),             // 18: agentrepl.v1.SidebarViewShowSection
-	(*v1.RepositoryRef)(nil),                   // 19: workspace.v1.RepositoryRef
-	(*SubsectionRef)(nil),                      // 20: agentrepl.v1.SubsectionRef
-	(*v1.WorkspaceRef)(nil),                    // 21: workspace.v1.WorkspaceRef
-	(*v11.RosterShownSection)(nil),             // 22: frontend.v1.RosterShownSection
+	(*UpdateSidebarViewRequest)(nil),          // 0: agentrepl.v1.UpdateSidebarViewRequest
+	(*SidebarViewSizeSections)(nil),           // 1: agentrepl.v1.SidebarViewSizeSections
+	(*SidebarViewSectionSize)(nil),            // 2: agentrepl.v1.SidebarViewSectionSize
+	(*SidebarViewSectionFitted)(nil),          // 3: agentrepl.v1.SidebarViewSectionFitted
+	(*SidebarViewSectionLines)(nil),           // 4: agentrepl.v1.SidebarViewSectionLines
+	(*SidebarViewFoldSection)(nil),            // 5: agentrepl.v1.SidebarViewFoldSection
+	(*SidebarViewRecentlyMerged)(nil),         // 6: agentrepl.v1.SidebarViewRecentlyMerged
+	(*SidebarViewMergeQueue)(nil),             // 7: agentrepl.v1.SidebarViewMergeQueue
+	(*SidebarViewBacklog)(nil),                // 8: agentrepl.v1.SidebarViewBacklog
+	(*SidebarViewOpen)(nil),                   // 9: agentrepl.v1.SidebarViewOpen
+	(*SidebarViewExpand)(nil),                 // 10: agentrepl.v1.SidebarViewExpand
+	(*SidebarViewCollapse)(nil),               // 11: agentrepl.v1.SidebarViewCollapse
+	(*UpdateSidebarViewResponse)(nil),         // 12: agentrepl.v1.UpdateSidebarViewResponse
+	(*UpdateSidebarViewSuccess)(nil),          // 13: agentrepl.v1.UpdateSidebarViewSuccess
+	(*UpdateSidebarViewError)(nil),            // 14: agentrepl.v1.UpdateSidebarViewError
+	(*UpdateSidebarViewUnknownWorkspace)(nil), // 15: agentrepl.v1.UpdateSidebarViewUnknownWorkspace
+	(*SidebarViewShowSection)(nil),            // 16: agentrepl.v1.SidebarViewShowSection
+	(*v1.WorkspaceRef)(nil),                   // 17: workspace.v1.WorkspaceRef
+	(*v11.RosterShownSection)(nil),            // 18: frontend.v1.RosterShownSection
 }
 var file_agentrepl_v1_endpoint_update_sidebar_view_proto_depIdxs = []int32{
 	5,  // 0: agentrepl.v1.UpdateSidebarViewRequest.fold_section:type_name -> agentrepl.v1.SidebarViewFoldSection
 	1,  // 1: agentrepl.v1.UpdateSidebarViewRequest.size_sections:type_name -> agentrepl.v1.SidebarViewSizeSections
-	18, // 2: agentrepl.v1.UpdateSidebarViewRequest.show_section:type_name -> agentrepl.v1.SidebarViewShowSection
+	16, // 2: agentrepl.v1.UpdateSidebarViewRequest.show_section:type_name -> agentrepl.v1.SidebarViewShowSection
 	2,  // 3: agentrepl.v1.SidebarViewSizeSections.sizes:type_name -> agentrepl.v1.SidebarViewSectionSize
 	7,  // 4: agentrepl.v1.SidebarViewSectionSize.merge_queue:type_name -> agentrepl.v1.SidebarViewMergeQueue
 	6,  // 5: agentrepl.v1.SidebarViewSectionSize.recently_merged:type_name -> agentrepl.v1.SidebarViewRecentlyMerged
 	8,  // 6: agentrepl.v1.SidebarViewSectionSize.backlog:type_name -> agentrepl.v1.SidebarViewBacklog
 	3,  // 7: agentrepl.v1.SidebarViewSectionSize.fitted:type_name -> agentrepl.v1.SidebarViewSectionFitted
 	4,  // 8: agentrepl.v1.SidebarViewSectionSize.lines:type_name -> agentrepl.v1.SidebarViewSectionLines
-	19, // 9: agentrepl.v1.SidebarViewFoldSection.repository:type_name -> workspace.v1.RepositoryRef
-	20, // 10: agentrepl.v1.SidebarViewFoldSection.subsection:type_name -> agentrepl.v1.SubsectionRef
-	6,  // 11: agentrepl.v1.SidebarViewFoldSection.recently_merged:type_name -> agentrepl.v1.SidebarViewRecentlyMerged
-	7,  // 12: agentrepl.v1.SidebarViewFoldSection.merge_queue:type_name -> agentrepl.v1.SidebarViewMergeQueue
-	8,  // 13: agentrepl.v1.SidebarViewFoldSection.backlog:type_name -> agentrepl.v1.SidebarViewBacklog
-	9,  // 14: agentrepl.v1.SidebarViewFoldSection.open:type_name -> agentrepl.v1.SidebarViewOpen
-	21, // 15: agentrepl.v1.SidebarViewFoldSection.space:type_name -> workspace.v1.WorkspaceRef
-	10, // 16: agentrepl.v1.SidebarViewFoldSection.expand:type_name -> agentrepl.v1.SidebarViewExpand
-	11, // 17: agentrepl.v1.SidebarViewFoldSection.collapse:type_name -> agentrepl.v1.SidebarViewCollapse
-	13, // 18: agentrepl.v1.UpdateSidebarViewResponse.success:type_name -> agentrepl.v1.UpdateSidebarViewSuccess
-	14, // 19: agentrepl.v1.UpdateSidebarViewResponse.error:type_name -> agentrepl.v1.UpdateSidebarViewError
-	16, // 20: agentrepl.v1.UpdateSidebarViewError.unknown_repository:type_name -> agentrepl.v1.UpdateSidebarViewUnknownRepository
-	17, // 21: agentrepl.v1.UpdateSidebarViewError.unknown_subsection:type_name -> agentrepl.v1.UpdateSidebarViewUnknownSubsection
-	15, // 22: agentrepl.v1.UpdateSidebarViewError.unknown_workspace:type_name -> agentrepl.v1.UpdateSidebarViewUnknownWorkspace
-	22, // 23: agentrepl.v1.SidebarViewShowSection.section:type_name -> frontend.v1.RosterShownSection
-	24, // [24:24] is the sub-list for method output_type
-	24, // [24:24] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	6,  // 9: agentrepl.v1.SidebarViewFoldSection.recently_merged:type_name -> agentrepl.v1.SidebarViewRecentlyMerged
+	7,  // 10: agentrepl.v1.SidebarViewFoldSection.merge_queue:type_name -> agentrepl.v1.SidebarViewMergeQueue
+	8,  // 11: agentrepl.v1.SidebarViewFoldSection.backlog:type_name -> agentrepl.v1.SidebarViewBacklog
+	9,  // 12: agentrepl.v1.SidebarViewFoldSection.open:type_name -> agentrepl.v1.SidebarViewOpen
+	17, // 13: agentrepl.v1.SidebarViewFoldSection.space:type_name -> workspace.v1.WorkspaceRef
+	10, // 14: agentrepl.v1.SidebarViewFoldSection.expand:type_name -> agentrepl.v1.SidebarViewExpand
+	11, // 15: agentrepl.v1.SidebarViewFoldSection.collapse:type_name -> agentrepl.v1.SidebarViewCollapse
+	13, // 16: agentrepl.v1.UpdateSidebarViewResponse.success:type_name -> agentrepl.v1.UpdateSidebarViewSuccess
+	14, // 17: agentrepl.v1.UpdateSidebarViewResponse.error:type_name -> agentrepl.v1.UpdateSidebarViewError
+	15, // 18: agentrepl.v1.UpdateSidebarViewError.unknown_workspace:type_name -> agentrepl.v1.UpdateSidebarViewUnknownWorkspace
+	18, // 19: agentrepl.v1.SidebarViewShowSection.section:type_name -> frontend.v1.RosterShownSection
+	20, // [20:20] is the sub-list for method output_type
+	20, // [20:20] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_update_sidebar_view_proto_init() }
@@ -1465,7 +1298,6 @@ func file_agentrepl_v1_endpoint_update_sidebar_view_proto_init() {
 	if File_agentrepl_v1_endpoint_update_sidebar_view_proto != nil {
 		return
 	}
-	file_agentrepl_v1_subsection_proto_init()
 	file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes[0].OneofWrappers = []any{
 		(*UpdateSidebarViewRequest_FoldSection)(nil),
 		(*UpdateSidebarViewRequest_SizeSections)(nil),
@@ -1479,8 +1311,6 @@ func file_agentrepl_v1_endpoint_update_sidebar_view_proto_init() {
 		(*SidebarViewSectionSize_Lines)(nil),
 	}
 	file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes[5].OneofWrappers = []any{
-		(*SidebarViewFoldSection_Repository)(nil),
-		(*SidebarViewFoldSection_Subsection)(nil),
 		(*SidebarViewFoldSection_RecentlyMerged)(nil),
 		(*SidebarViewFoldSection_MergeQueue)(nil),
 		(*SidebarViewFoldSection_Backlog)(nil),
@@ -1494,8 +1324,6 @@ func file_agentrepl_v1_endpoint_update_sidebar_view_proto_init() {
 		(*UpdateSidebarViewResponse_Error)(nil),
 	}
 	file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes[14].OneofWrappers = []any{
-		(*UpdateSidebarViewError_UnknownRepository)(nil),
-		(*UpdateSidebarViewError_UnknownSubsection)(nil),
 		(*UpdateSidebarViewError_UnknownWorkspace)(nil),
 	}
 	type x struct{}
@@ -1504,7 +1332,7 @@ func file_agentrepl_v1_endpoint_update_sidebar_view_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDesc), len(file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   19,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

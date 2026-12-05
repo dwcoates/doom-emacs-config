@@ -54,50 +54,6 @@ func (v *verbs) FoldSpace(ctx context.Context, lead ids.WorkspaceID, folded bool
 	return v.foldTabs(ctx, log, v.spaceFold(ctx, record, folded))
 }
 
-// FoldRepositorySpace folds the space REPO's lead leads, exactly as FoldSpace
-// naming that lead does. It is the fold THE BUILD BEFORE SPACES asks by naming
-// the repository (agentrepl.v1.SidebarViewFoldSection.repository,
-// agentrepl.v1.FoldRepository), served for one release so that build folds
-// through a handover. The caller has resolved REPO as registered, and a
-// registered repository always holds its lead (wsm's spaces.go), so one
-// without is a broken store: recorded at ERROR and answered as a failure.
-func (v *verbs) FoldRepositorySpace(ctx context.Context, repo ids.RepoID, folded bool, requester FoldRequester) error {
-	log := v.deps.Log.Global().With(dlog.Merge(dlog.Context{"repository": string(repo), "folded": folded}, requester.context()))
-	lead, found, err := v.deps.DB.LeadOf(ctx, wsm.SpaceRepository, repo)
-	if err != nil {
-		log.Error(opFoldRepository, "could not read the repository's lead; nothing was recorded", dlog.Context{"cause": err.Error()})
-		return fmt.Errorf("fold the space of repository %q: read its lead: %w", repo, err)
-	}
-	if !found {
-		log.Error(opFoldRepository, "a registered repository holds no lead of its own space; nothing was recorded", dlog.Context{
-			"invariant_violation": "every registered repository holds its lead"})
-		return fmt.Errorf("fold the space of repository %q: %w", repo, wsm.ErrNoRepositoryLead)
-	}
-	return v.FoldSpace(ctx, lead.Workspace, folded, requester)
-}
-
-// FoldSubsectionSpace folds the space subsection SUB is, exactly as FoldSpace
-// naming its lead does: a subsection's id is its lead's workspace id. It is
-// the fold THE BUILD BEFORE SPACES asks by naming the subsection
-// (agentrepl.v1.SidebarViewFoldSection.subsection), served for one release.
-// An id that names no subsection's or one-shots' lead is refused
-// unknown_subsection, so the arm never folds another kind of space.
-func (v *verbs) FoldSubsectionSpace(ctx context.Context, sub ids.SubsectionID, folded bool, requester FoldRequester) error {
-	log := v.deps.Log.Global().With(dlog.Merge(dlog.Context{"subsection": string(sub), "folded": folded}, requester.context()))
-	record, err := v.deps.DB.Workspace(ctx, ids.WorkspaceID(sub))
-	switch {
-	case errors.Is(err, wsm.ErrNotFound):
-		return refuse(log, "UpdateSidebarView", ArmUnknownSubsection, fmt.Sprintf("no subsection %q is registered", sub), true)
-	case err != nil:
-		log.Error(opFoldSubsection, "could not read the subsection's lead; nothing was recorded", dlog.Context{"cause": err.Error()})
-		return fmt.Errorf("fold subsection %q: read its lead: %w", sub, err)
-	case record.Leads != wsm.SpaceSubsection && record.Leads != wsm.SpaceOneShots:
-		return refuse(log, "UpdateSidebarView", ArmUnknownSubsection,
-			fmt.Sprintf("workspace %q leads no subsection (it leads %q)", sub, record.Leads), true)
-	}
-	return v.FoldSpace(ctx, record.ID, folded, requester)
-}
-
 // spaceFold is the fold of the space LEAD leads as a foldTabsSpec, by the kind
 // of space it leads: each kind's fold is the lead's children fold, its write
 // the kind's own, and its members and open stamp the space's

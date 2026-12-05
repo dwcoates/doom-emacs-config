@@ -1,6 +1,7 @@
 package sidebar_test
 
 import (
+	"fmt"
 	"testing"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
@@ -27,9 +28,18 @@ func narrowedRegistry(narrowed *ids.WorkspaceID, folded bool) sidebar.Registry {
 	return reg
 }
 
-// openTabs draws every open row's tab in walk order as "name#tab".
+// openTabs draws every open row's tab in walk order as "name#tab": its
+// number, or the arm it carries.
 func openTabs(roster *frontendv1.WorkspaceRoster) []string {
-	return legacyRows(roster.GetRepository().GetSpaces())
+	var out []string
+	for _, row := range rosterwalk.FlattenOpen(roster.GetRepository().GetSpaces()) {
+		tab := fmt.Sprintf("%T", row.GetTab().GetTab())
+		if n := row.GetTab().GetNumbered(); n != nil {
+			tab = fmt.Sprint(n.GetNumber())
+		}
+		out = append(out, row.GetRow().GetName().GetText()+"#"+tab)
+	}
+	return out
 }
 
 // rowWorkspace is the row's workspace element for ID.
@@ -99,24 +109,6 @@ func TestTheNarrowingAppliesOnlyWhileItHoldsTheSelectionUnfoldedWithMembers(t *t
 				t.Fatalf("one's number = %d, want 1 in the whole walk", got)
 			}
 		})
-	}
-}
-
-func TestTheNarrowedNumberingLeavesTheOldShapeNumberedWhole(t *testing.T) {
-	// Arrange
-	r, _ := newResolver(t)
-	reg := narrowedRegistry(narrowedTo("sub-1"), false)
-
-	// Act
-	r.SetRegistrySelected(reg, "w2", sidebar.SelectStamp{})
-	liveRegistry(r, reg)
-
-	// Assert: the build before spaces knows no narrowing.
-	roster := latest(t, r)
-	lead := roster.GetRepository().GetSpaces()[0].GetRow().GetName().GetText()
-	want := []string{lead + "#1", "one#2", "[later(sub-1): two#3 three#4]"}
-	if got := legacyShape(onlySection(t, roster)); !equal(got, want) {
-		t.Fatalf("the old shape = %v, want %v", got, want)
 	}
 }
 

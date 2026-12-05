@@ -718,13 +718,6 @@ type Verbs interface {
 	// not spare. A collapse over the current workspace selects the lead; an
 	// unknown workspace is refused unknown_workspace.
 	FoldSpace(ctx context.Context, lead ids.WorkspaceID, folded bool, requester FoldRequester) error
-	// FoldRepositorySpace folds the space REPO's lead leads, as FoldSpace
-	// naming that lead does: the build before spaces' repository fold.
-	FoldRepositorySpace(ctx context.Context, repo ids.RepoID, folded bool, requester FoldRequester) error
-	// FoldSubsectionSpace folds the space subsection SUB is, as FoldSpace
-	// naming its lead does: the build before spaces' subsection fold. An id
-	// leading no subsection is refused unknown_subsection.
-	FoldSubsectionSpace(ctx context.Context, sub ids.SubsectionID, folded bool, requester FoldRequester) error
 	// FoldMergedSection records whether the Recently Merged section is
 	// collapsed and republishes the roster.
 	FoldMergedSection(ctx context.Context, folded bool) error

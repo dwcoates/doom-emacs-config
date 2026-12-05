@@ -247,8 +247,6 @@ type fakeDB struct {
 	viewErr              error
 	// workspaceErr fails the one-workspace read, which the map cannot.
 	workspaceErr error
-	// leadOfErr fails LeadOf, the read of a repository's lead of a kind.
-	leadOfErr error
 	// setShownErr fails SetShownSection.
 	setShownErr error
 	// narrowings records the keys' narrowing each Select wrote, in order.
@@ -764,19 +762,6 @@ func (d *fakeDB) Workspace(_ context.Context, id ids.WorkspaceID) (wsm.Workspace
 		return wsm.Workspace{}, fmt.Errorf("fake: no such workspace %s: %w", id, wsm.ErrNotFound)
 	}
 	return ws, nil
-}
-
-// LeadOf answers REPO's lead of KIND among the fixture's workspaces.
-func (d *fakeDB) LeadOf(_ context.Context, kind wsm.SpaceKind, repo ids.RepoID) (wsm.Lead, bool, error) {
-	if d.leadOfErr != nil {
-		return wsm.Lead{}, false, d.leadOfErr
-	}
-	for _, ws := range d.workspaces {
-		if ws.Repo == repo && ws.Leads == kind {
-			return wsm.Lead{Workspace: ws.ID}, true, nil
-		}
-	}
-	return wsm.Lead{}, false, nil
 }
 
 func (d *fakeDB) WorkspaceByDir(_ context.Context, dir string) (wsm.Workspace, error) {

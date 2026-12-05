@@ -1356,17 +1356,11 @@ The row is uncovered: no fold covers it, and it carries its identity alone."
                           (agent-repl-test-wire-roster--open-row "\"numbered\":{\"number\":1}"))
                          :children-fold)))
 
-(ert-deftest agent-repl-test-wire-roster-an-expanded-children-fold-accepts-the-build-before-spaces-collapse ()
-  "The `collapsible' arm the build before spaces reads decodes as a plain expanded fold."
-  (should (equal (agent-repl-test-wire-roster--decode
-                  #'agent-repl-wire-decode-roster-open-row-children-fold "{\"expanded\":{\"collapsible\":{}}}")
-                 '(:fold (:arm :expanded :value nil)))))
-
-(ert-deftest agent-repl-test-wire-roster-an-expanded-children-fold-refuses-an-unknown-collapse ()
-  "A collapse arm no build names is an unknown field."
+(ert-deftest agent-repl-test-wire-roster-an-expanded-children-fold-refuses-the-retired-collapse ()
+  "No collapse is refused any more: the retired `collapsible' arm is an unknown field."
   (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-open-row-children-fold "{\"expanded\":{\"pinned\":{}}}")
-                 '("RosterOpenRowChildrenExpanded" pinned "unknown field"))))
+                  #'agent-repl-wire-decode-roster-open-row-children-fold "{\"expanded\":{\"collapsible\":{}}}")
+                 '("RosterOpenRowChildrenExpanded" collapsible "unknown field"))))
 
 (ert-deftest agent-repl-test-wire-roster-an-unset-children-fold-is-a-breach ()
   "A children fold with no arm is a breach."
@@ -1653,13 +1647,12 @@ TAB is the tab's JSON member, untabbed by default."
                            ",\"subsection\":{\"key\":{\"subsectionId\":\"s1\"}}"))))))
     (should (equal (list (nth 0 breach) (nth 1 breach)) '("RosterRepositoryView" spaces)))))
 
-(ert-deftest agent-repl-test-wire-roster-repository-view-accepts-and-ignores-the-build-before-spaces-sections ()
-  "The `sections' the build before spaces reads are accepted and never decoded."
-  (let ((view (agent-repl-test-wire-roster--decode
-               #'agent-repl-wire-decode-roster-repository-view
-               "{\"sections\":[{\"anything\":1}],\"openCount\":{}}")))
-    (should-not (plist-member view :sections))
-    (should-not (plist-get view :spaces))))
+(ert-deftest agent-repl-test-wire-roster-repository-view-refuses-the-retired-sections ()
+  "The retired `sections' field is refused as unknown."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-repository-view
+                  "{\"sections\":[],\"openCount\":{}}")
+                 '("RosterRepositoryView" sections "unknown field"))))
 
 (ert-deftest agent-repl-test-wire-roster-repo-divergence-decodes-a-count ()
   "A counted divergence carries the branch, its upstream and both counts."

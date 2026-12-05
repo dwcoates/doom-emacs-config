@@ -57,7 +57,6 @@ func (r *resolver) repositoryView(spaces []openNode, orphans map[ids.RepoID][]ws
 	}
 	r.state.spaces = out.Spaces
 	out.OpenCount = openCount(out.Spaces)
-	out.Sections = legacySections(out.Spaces)
 	return out
 }
 
@@ -653,16 +652,14 @@ func repoKey(repo wsm.Repository) *frontendv1.RosterRepoKey {
 
 // childrenFold states a row's children's fold, the fold of the space the
 // row's workspace leads: the ONE arm the sidebar and the Emacs tab bar both
-// draw from. An expanded fold is always `collapsible`, as the build before
-// spaces reads it: no collapse is refused.
+// draw from.
 func childrenFold(folded bool) *frontendv1.RosterOpenRowChildrenFold {
 	if folded {
 		return &frontendv1.RosterOpenRowChildrenFold{Fold: &frontendv1.RosterOpenRowChildrenFold_Collapsed{
 			Collapsed: &frontendv1.RosterOpenRowChildrenCollapsed{}}}
 	}
 	return &frontendv1.RosterOpenRowChildrenFold{Fold: &frontendv1.RosterOpenRowChildrenFold_Expanded{
-		Expanded: &frontendv1.RosterOpenRowChildrenExpanded{Collapse: &frontendv1.RosterOpenRowChildrenExpanded_Collapsible{
-			Collapsible: &frontendv1.RosterOpenRowChildrenCollapsible{}}}}}
+		Expanded: &frontendv1.RosterOpenRowChildrenExpanded{}}}
 }
 
 // untabbed is the tab of a header whose lead takes no tab (leadTakesTab).
