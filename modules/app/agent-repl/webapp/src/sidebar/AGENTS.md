@@ -18,6 +18,12 @@ The settled rulings and their reasons are in
   of the standard row (`space-header.ts`); every other row is the standard row
   (`row.ts`). `entries.ts` is the one walk of the tree and holds where a space
   may stand; `roster.ts` is the one drawer.
+- `RosterRepositoryView.sections` is the shape the build before spaces reads,
+  served beside `spaces` for one release, and no module draws from it.
+  `mid-deploy.ts` is its one reader, for presence alone: a roster whose
+  `sections` lists a repository and whose `spaces` lists none comes from a
+  daemon of that build still serving mid-deploy, and the Open section says so
+  in place of its rows and asks no space fold until `spaces` return.
 - ONE INDENTATION RULE (B19): a child stands one step in from its parent along
   a guide, except a repository's members, which stand at the header's own
   depth, level with its subsections' headers.
