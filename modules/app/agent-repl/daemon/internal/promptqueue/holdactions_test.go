@@ -872,3 +872,101 @@ func refusedFor(t *testing.T, h *harness, err error, cause ReleaseRefusal) {
 		t.Fatalf("records = %+v, want the refusal on disk", h.log.Records())
 	}
 }
+
+// heldActTurn answers the turn of the one held act standing for WS in the
+// fake store, tombstoned or not.
+func heldActTurn(t *testing.T, h *harness, ws ids.WorkspaceID) ids.TurnID {
+	t.Helper()
+	h.db.mu.Lock()
+	defer h.db.mu.Unlock()
+	var found []ids.TurnID
+	for turn, held := range h.db.held {
+		if held.Workspace == ws && held.Act != nil {
+			found = append(found, turn)
+		}
+	}
+	if len(found) != 1 {
+		t.Fatalf("held acts = %v, want exactly one", found)
+	}
+	return found[0]
+}
+
+// TestAHeldActTheShimRefusesIsRetiredAndTheEntriesBehindItGo pins that a held
+// act the shim refuses is retired as refused, delivered no second time, and
+// holds nothing back: a handback's restore of a model the shim's catalog did
+// not carry stood at the head of three merge workspaces' queues, refused on
+// every pop across two daemons (2026-12-05).
+func TestAHeldActTheShimRefusesIsRetiredAndTheEntriesBehindItGo(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.sender.setModelErr = errors.New("shim SetSessionModel refused: model_not_in_catalog")
+	attempts := 0
+	h.sender.callHook = func(what string) {
+		if what == "SetModel" {
+			attempts++
+		}
+	}
+	running(t, h, "running-turn", "the running work")
+	if err := h.q.SubmitSessionAct(context.Background(), theWorkspace, Act{Kind: ActSetModel, Value: "claude-opus-5-5"}); err != nil {
+		t.Fatalf("SubmitSessionAct: %v", err)
+	}
+	heldPrompt(t, h, "t1", classifier.Verdict{Route: classifier.RouteQueue, Reason: "independent"})
+	act := heldActTurn(t, h, theWorkspace)
+
+	// Act
+	h.watcher.idle()
+	h.q.OnTurnEnded(theWorkspace, "running-turn", wsm.CloseCompleted)
+
+	// Assert
+	if attempts != 1 {
+		t.Fatalf("SetModel attempts = %d, want the act tried exactly once", attempts)
+	}
+	h.db.mu.Lock()
+	tomb := h.db.held[act].Tombstone
+	h.db.mu.Unlock()
+	if tomb == nil || tomb.Kind != tombstoneRefused {
+		t.Fatalf("tombstone = %+v, want the refused act retired as %q", tomb, tombstoneRefused)
+	}
+	if started := h.sender.started(); len(started) != 1 || started[0] != "t1" {
+		t.Fatalf("started = %v, want the prompt behind the refused act delivered", started)
+	}
+	if !logged(h.log.Records(), "info", opDeliver, "the refused act is retired; the entries behind it are delivered") {
+		t.Fatalf("records = %+v, want the retirement recorded", h.log.Records())
+	}
+}
+
+// TestAHeldActCutByAStandDownOrAGoneShimStaysHeld pins the two failures that
+// are no refusal: the shim that comes next takes the act.
+func TestAHeldActCutByAStandDownOrAGoneShimStaysHeld(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+	}{
+		{name: "a stand-down under the call", err: stoodDownUnderTheCall},
+		{name: "a shim gone before the act", err: noSession(causeShimGone)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			h.sender.setModelErr = tt.err
+			running(t, h, "running-turn", "the running work")
+			if err := h.q.SubmitSessionAct(context.Background(), theWorkspace, Act{Kind: ActSetModel, Value: "claude-opus-5-5"}); err != nil {
+				t.Fatalf("SubmitSessionAct: %v", err)
+			}
+			act := heldActTurn(t, h, theWorkspace)
+
+			// Act
+			h.watcher.idle()
+			h.q.OnTurnEnded(theWorkspace, "running-turn", wsm.CloseCompleted)
+
+			// Assert
+			h.db.mu.Lock()
+			tomb := h.db.held[act].Tombstone
+			h.db.mu.Unlock()
+			if tomb != nil {
+				t.Fatalf("tombstone = %+v, want the act still held for the next shim", tomb)
+			}
+		})
+	}
+}

@@ -8027,6 +8027,11 @@ export function createEngine(deps: EngineDeps): SessionEngine {
 
   // -- the remaining session verbs ------------------------------------------
 
+  /** Whether NAME names OPTION: its selectable token, or the id it resolves to. */
+  function namesOption(option: conversationv1.ModelOption, name: string): boolean {
+    return option.model?.name === name || option.capabilities?.resolvedModel?.name === name;
+  }
+
   async function setSessionModel(
     request: shimv1.SetSessionModelRequest,
   ): Promise<shimv1.SetSessionModelResponse> {
@@ -8035,7 +8040,12 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     }
     const model = request.model;
     if (model === undefined) throw new Error("shim session: SetSessionModel reached the engine with no model");
-    if (modelCatalog.length > 0 && !modelCatalog.some((option) => option.model?.name === model.name)) {
+    // AN OPTION IS NAMED BY ITS TOKEN OR BY ITS RESOLVED ID. The daemon records
+    // a session's model as the id the vendor resolved the token to (a fork's
+    // start reads `claude-opus-5-5` back from the transcript), and a handback
+    // restores that recorded id, so a check on the token alone refused every
+    // such restore (2026-12-05).
+    if (modelCatalog.length > 0 && !modelCatalog.some((option) => namesOption(option, model.name))) {
       return setSessionModelRefused(
         { kind: "modelNotInCatalog" },
         `${JSON.stringify(model.name)} is not in this session's model catalog`,

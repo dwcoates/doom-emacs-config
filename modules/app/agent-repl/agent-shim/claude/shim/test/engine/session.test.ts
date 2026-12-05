@@ -5576,6 +5576,31 @@ describe("SetSessionModel", () => {
     );
   });
 
+  it("applies a model the catalog names by its resolved id", async () => {
+    const h = harness({
+      onQueryCreated: (query) => {
+        query.models = [
+          { value: "opus", displayName: "O", description: "d", resolvedModel: "claude-opus-5-5" },
+        ];
+      },
+    });
+    const pending = h.engine.startSession(freshRequest());
+    const first = await untilQuery(h, 0);
+    first.query.emit(
+      initMessage({ sessionId: first.spec.binding.kind === "fresh" ? first.spec.binding.sessionId : "" }),
+    );
+    await pending;
+
+    const response = await h.engine.setSessionModel(
+      create(shimv1.SetSessionModelRequestSchema, {
+        model: create(conversationv1.AgentModelSchema, { name: "claude-opus-5-5" }),
+      }),
+    );
+
+    expect(response.result.case).toBe("success");
+    expect(h.queries[0]?.query.calls).toContain("setModel:claude-opus-5-5");
+  });
+
   it("applies the model immediately when no turn is open", async () => {
     const h = harness();
     await started(h);

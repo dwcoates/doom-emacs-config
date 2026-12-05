@@ -20,6 +20,9 @@ import (
 const (
 	tombstoneDelivered = "delivered"
 	tombstoneDropped   = "dropped"
+	// tombstoneRefused retires a held act the shim refused: the refusal is its
+	// answer, and the act is never delivered a second time (deliverHeld).
+	tombstoneRefused = "refused"
 	// tombstoneRolledBack retires a held prompt a rollback dropped: it was
 	// queued after the prompt the conversation was rolled back to.
 	tombstoneRolledBack = "rolled_back"
@@ -505,6 +508,23 @@ func (q *queue) deliverHeld(ctx context.Context, d *delivery, held wsm.HeldPromp
 		disposition, derr = q.deliver(ctx, d, sub, sender, watcher, log)
 	}
 	if derr != nil {
+		// A HELD ACT THE SHIM REFUSED IS RETIRED, never delivered again: the
+		// refusal is the shim's answer to this act, so a redelivery meets it
+		// again, and the entry would stand at the head forever, refused on
+		// every pop and holding back everything behind it (a handback's
+		// restore of a model the shim's catalog did not carry was refused five
+		// times across two daemons, 2026-12-05). runAct recorded the refusal;
+		// the pop goes on to the entry behind it. A stand-down or a gone shim
+		// is no refusal: the shim that replaces it takes the act.
+		if held.Act != nil && !actStaysHeld(derr) {
+			if err := q.retireHeld(ctx, ws, held.Turn, tombstoneRefused, log); err != nil {
+				return false, errors.Join(derr, err)
+			}
+			log.Info(opDeliver, "the refused act is retired; the entries behind it are delivered", dlog.Context{
+				"session_act": held.Act.Kind, "value": held.Act.Value, "cause": derr.Error(),
+			})
+			return true, nil
+		}
 		return false, derr
 	}
 	if !disposition.Delivered {
@@ -513,7 +533,14 @@ func (q *queue) deliverHeld(ctx context.Context, d *delivery, held wsm.HeldPromp
 		return false, nil
 	}
 
-	return true, q.retireDelivered(ctx, ws, held.Turn, log)
+	return true, q.retireHeld(ctx, ws, held.Turn, tombstoneDelivered, log)
+}
+
+// actStaysHeld reports whether ERR, a held act's failure, leaves the act
+// held for the shim that comes next: this daemon stood the shim down under
+// the call, or the shim went away before the act reached it.
+func actStaysHeld(err error) bool {
+	return errors.Is(err, ErrShimStoodDown) || errors.Is(err, ErrNoSession)
 }
 
 // undelivered answers CAUSE for an entry no session could take, after putting
@@ -532,9 +559,16 @@ func (q *queue) undelivered(ctx context.Context, ws ids.WorkspaceID, turn ids.Tu
 // dropped as the semantic head, and the tray re-pushed. Shared by a started
 // hold and a joining one.
 func (q *queue) retireDelivered(ctx context.Context, ws ids.WorkspaceID, turn ids.TurnID, log dlog.Logger) error {
-	if err := q.retireHold(ctx, turn, wsm.Tombstone{Kind: tombstoneDelivered, At: q.deps.Now()}); err != nil {
-		log.Error(opDeliver, "the hold was delivered but not retired", dlog.Context{"cause": err.Error()})
-		return fmt.Errorf("retire delivered hold %q on %q: %w", turn, ws, err)
+	return q.retireHeld(ctx, ws, turn, tombstoneDelivered, log)
+}
+
+// retireHeld retires a hold the pop is done with, WHY naming the retirement
+// (delivered, or refused): tombstoned WHY, dropped as the semantic head, and
+// the tray re-pushed. It is the one shape every retirement at delivery takes.
+func (q *queue) retireHeld(ctx context.Context, ws ids.WorkspaceID, turn ids.TurnID, why string, log dlog.Logger) error {
+	if err := q.retireHold(ctx, turn, wsm.Tombstone{Kind: why, At: q.deps.Now()}); err != nil {
+		log.Error(opDeliver, "the hold the pop was done with was not retired", dlog.Context{"cause": err.Error(), "why": why})
+		return fmt.Errorf("retire %s hold %q on %q: %w", why, turn, ws, err)
 	}
 	q.clearHeadIf(ws, turn)
 	return q.pushTray(ctx, ws, log)
