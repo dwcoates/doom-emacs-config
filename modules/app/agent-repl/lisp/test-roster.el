@@ -362,8 +362,8 @@ children, its rows that lead's children."
                                                     (agent-repl-roster-walk roster))))
                    '("alpha")))))
 
-(ert-deftest agent-repl-test-roster-walk-marks-an-untabbed-header-off-the-bar ()
-  "A space's header whose lead takes no tab is walked, collapsed off the bar."
+(ert-deftest agent-repl-test-roster-walk-marks-an-untabbed-header-untabbed-never-collapsed ()
+  "A space's header whose lead takes no tab is walked untabbed, and is no folded tab."
   ;; Arrange
   (let ((roster (agent-repl-test-roster--roster
                  :spaces (list (agent-repl-test-roster--space
@@ -371,8 +371,9 @@ children, its rows that lead's children."
     ;; Act
     (let ((lead (car (agent-repl-roster-walk roster))))
       ;; Assert
-      (should (equal (list (agent-repl-roster-row-id (plist-get lead :row)) (plist-get lead :collapsed))
-                     '("lead-alpha" t))))))
+      (should (equal (list (agent-repl-roster-row-id (plist-get lead :row))
+                           (plist-get lead :collapsed) (plist-get lead :untabbed))
+                     '("lead-alpha" nil t))))))
 
 (ert-deftest agent-repl-test-roster-walk-keeps-a-numbered-header-on-the-bar ()
   "A space's header whose lead takes a tab is a tab exactly as any row is."
@@ -419,7 +420,7 @@ children, its rows that lead's children."
                    '("a")))))
 
 (ert-deftest agent-repl-test-roster-desired-tabs-hold-a-selected-untabbed-header-off-the-bar ()
-  "A selected header whose lead takes no tab is held, collapsed off the bar, never numbered."
+  "A selected header whose lead takes no tab is held untabbed, never collapsed, never numbered."
   ;; Arrange
   (let* ((space (agent-repl-test--repository-space
                  (agent-repl-test-roster--row "lead-alpha" "lead-alpha" :ready :current t)
@@ -427,10 +428,11 @@ children, its rows that lead's children."
                  (agent-repl-test--open-rows (list (agent-repl-test-roster--row "a" "a" :ready)))))
          (roster (agent-repl-test-roster--roster :spaces (list space))))
     ;; Act
-    (let ((tabs (mapcar (lambda (tab) (list (plist-get tab :id) (plist-get tab :number) (plist-get tab :collapsed)))
+    (let ((tabs (mapcar (lambda (tab) (list (plist-get tab :id) (plist-get tab :number)
+                                            (plist-get tab :collapsed) (plist-get tab :untabbed)))
                         (agent-repl-roster-desired-tabs roster))))
       ;; Assert
-      (should (equal tabs '(("lead-alpha" nil t) ("a" 1 nil)))))))
+      (should (equal tabs '(("lead-alpha" nil nil t) ("a" 1 nil nil)))))))
 
 (ert-deftest agent-repl-test-roster-open-entries-reach-an-untabbed-header ()
   "The recency walk's open entries hold an untabbed header, though it is no tab."
@@ -4015,8 +4017,8 @@ saying the roster had been asked for one and declined."
                                    "open" (list (agent-repl-test-roster--row "w1" "one" :ready)))
                                   (agent-repl-test-roster--space
                                    "shut" (list (agent-repl-test-roster--row "w2" "two" :ready)) t))))))
-    ;; Each repository's untabbed lead walks collapsed too.
-    (should (equal (mapcar (lambda (entry) (plist-get entry :collapsed)) walked) '(t nil t t)))))
+    ;; Each repository's untabbed lead is no folded tab, whatever its fold.
+    (should (equal (mapcar (lambda (entry) (plist-get entry :collapsed)) walked) '(nil nil nil t)))))
 
 (ert-deftest agent-repl-test-roster-reconcile-opens-no-tab-for-a-collapsed-repository ()
   "A collapsed repository's workspaces the user is not looking at get no tabs."
@@ -4279,8 +4281,8 @@ Its own fold is EXPANDED here: that fold is the sidebar's, never the bar's."
                                    "open" (list (agent-repl-test-roster--row "w1" "one" :ready))))
                   :backlog (list (agent-repl-test-roster--row "w2" "two" :ready)
                                  (agent-repl-test-roster--row "w3" "three" :ready))))))
-    ;; The repository's untabbed lead walks collapsed too.
-    (should (equal (mapcar (lambda (entry) (plist-get entry :collapsed)) walked) '(t nil t t)))))
+    ;; The repository's untabbed lead is no folded tab.
+    (should (equal (mapcar (lambda (entry) (plist-get entry :collapsed)) walked) '(nil nil t t)))))
 
 (ert-deftest agent-repl-test-roster-walk-puts-the-backlog-before-the-closed-stream ()
   "The walk is repositories, then backlogged, then the closed stream."

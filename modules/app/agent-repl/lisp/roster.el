@@ -483,12 +483,14 @@ ROWS are one list's own row type (`RosterOpenRow', `RosterBacklogRow',
 `RosterMergedRow', `RosterClosedRow'), each a plist carrying the shared
 `:row' and, for the lists that nest, its family (`agent-repl-roster-row-kin').
 Each entry is `(:row ROW :label LABEL :section SECTION :collapsed C
-:tab TAB :space SPACE)'.
+:untabbed U :tab TAB :space SPACE)'.
 SECTION names which list the row sits in -- `:repository' (the Open
 section), `:backlog', `:merged' or `:closed' -- so a reader that treats them
 differently asks the walk rather than re-deriving membership from a row's
 own fields.  COLLAPSED is called with each list row and answers whether its
-workspace is off the bar's drawing, numbering and navigation.  TAB is an
+workspace is folded off the bar's drawing, numbering and navigation.
+UNTABBED is whether an open row is a space's header whose lead takes no tab
+\(`agent-repl-roster--open-row-untabbed-p'), nil in the other lists.  TAB is an
 open row's own tab, nil in the other lists.  SPACE is the space an open
 row's workspace leads (`frontend.v1.RosterOpenRow.space'), nil for every
 other row: a reader that draws a lead as its space reads it here.  A row
@@ -496,7 +498,9 @@ precedes its children, which is the render order the contract's nesting
 states."
   (dolist (wrapped rows)
     (push (list :row (plist-get wrapped :row) :label label :section section
-                :collapsed (funcall collapsed wrapped) :tab (plist-get wrapped :tab)
+                :collapsed (funcall collapsed wrapped)
+                :untabbed (and (eq section :repository) (agent-repl-roster--open-row-untabbed-p wrapped))
+                :tab (plist-get wrapped :tab)
                 :space (plist-get wrapped :space))
           (car acc))
     (agent-repl-roster--walk-rows (agent-repl-roster-row-kin wrapped) label section acc collapsed))
@@ -564,13 +568,24 @@ takes no tab): neither is drawn on the bar, so neither takes a number."
       (plist-get (plist-get arm :value) :number))))
 
 (defun agent-repl-roster--open-row-folded-p (open)
-  "Return non-nil when open row OPEN is off the bar.
+  "Return non-nil when open row OPEN is folded off the bar.
 THE DAEMON DECIDES IT (`frontend.v1.RosterOpenRow.tab'): a collapsed
-space's rows carry a folded tab, and a space's header whose lead takes no
-tab an untabbed one.  Either is off the bar's drawing, numbering and
-navigation; neither leaves the walk, so the recency walk and the selection
-still reach it."
-  (null (agent-repl-roster-tab-number (plist-get open :tab))))
+space's rows carry a folded tab, off the bar's drawing, numbering and
+navigation; it never leaves the walk, so the recency walk and the selection
+still reach it.  A space's header whose lead takes no tab is NOT folded
+\(`agent-repl-roster--open-row-untabbed-p'): it is no tab to fold, and the
+editor holds its page while the daemon draws it as the selection."
+  (eq (plist-get (plist-get (plist-get open :tab) :tab) :arm) :folded))
+
+(defun agent-repl-roster--open-row-untabbed-p (open)
+  "Return non-nil when open row OPEN is a space's header whose lead takes no tab.
+A LEAD TAKES NO TAB (B36 of docs/PLAN-sidebar-spaces-and-leads.md;
+`frontend.v1.RosterOpenRowTabUntabbed'): the bar never draws it and it
+takes no number, but it is no folded tab either.  While the daemon draws it
+visible (it is the selection) the editor holds its page as it holds a
+thread's, hidden from the bar (`agent-repl-roster-reconcile'); once it is
+not, it leaves the held rows and its page goes with them."
+  (eq (plist-get (plist-get (plist-get open :tab) :tab) :arm) :untabbed))
 
 (defun agent-repl-roster-walk (roster)
   "Return ROSTER's rows in tab order, as `agent-repl-roster--walk-rows' entries.
@@ -989,6 +1004,7 @@ Once per push over every closed row, which is why it is DEBUG."
                       :ref (agent-repl-roster-row-ref row)
                       :availability (agent-repl-roster-row-availability row)
                       :collapsed (plist-get entry :collapsed)
+                      :untabbed (plist-get entry :untabbed)
                       :backlogged (eq (plist-get entry :section) :backlog))))
             (seq-filter (lambda (entry) (agent-repl-roster-row-visible-p (plist-get entry :row)))
                         entries))))
@@ -1550,11 +1566,13 @@ LISTED-OPEN are the ids ROSTER lists open.  The whole of
               (push (cons name (plist-get want :number)) numbers))
             (push (list :id (plist-get want :id) :name name :ref (plist-get want :ref)
                         :collapsed (plist-get want :collapsed)
+                        :untabbed (plist-get want :untabbed)
                         :backlogged (plist-get want :backlogged))
                   rows)
-            ;; A THREAD IS NEVER DRAWN, but its page loads: it is hidden
-            ;; from the bar while open-tabs asks for it like any shown tab.
-            (when (or (plist-get want :collapsed) (plist-get want :thread))
+            ;; A THREAD AND A LEAD THAT TAKES NO TAB ARE NEVER DRAWN, but
+            ;; their pages load: each is hidden from the bar while open-tabs
+            ;; asks for it like any shown tab.
+            (when (or (plist-get want :collapsed) (plist-get want :thread) (plist-get want :untabbed))
               (push name hidden)))
           ;; A row that FAILED opened no tab, so it does not count towards
           ;; the bring-up.
