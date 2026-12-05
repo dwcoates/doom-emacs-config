@@ -118,6 +118,17 @@ the proposals built on these, and the open questions.
 - B17. A lead is told only of the workspaces it dispatched itself. A member
   of its space that it did not dispatch never notifies the lead by default:
   only when the user asks for it, or a subscription is made by hand.
+- B28. "The workspaces a lead dispatched" means the members it created. The
+  model keeps one relationship (a member is its lead's child), and B17 and
+  B26 read the record of who created each workspace.
+- B29. Joining the merge queue changes a workspace's parent from its own
+  parent to the merge queue lead. The original parent is persisted in the
+  daemon's workspace store, and an evicted workspace regains it.
+- B30. The merge queue lead is not told when a queued workspace lands, ends a
+  turn or anything else: it did not create them, so B17 applies.
+- B31. While the keys are narrowed to a space, the numbers drawn restart at 1
+  at the space's first member. Narrowing exists so that workspaces numbered
+  past 9, which no `M-<number>` reaches, become reachable.
 - B26. The workspaces a space's lead dispatched are always drawn above the
   space's other members.
 - B27. In the merge queue space, the workspaces its lead dispatched (its
@@ -239,20 +250,17 @@ Consequences, proposed:
   `workspace set -parent` become one verb, and a space is named as a parent
   by its own name.
 - Deleting a subsection retargets its members to the repository's lead.
-- B17 and B26 speak of members a lead dispatched and members it did not,
-  while B18 says members and children are one set. Proposed reconciliation,
-  awaiting the owner: one relation still (a member is its lead's child), and
-  the two rules read a fact the daemon already records about every
-  workspace, who created it. A lead is told of, and draws first, the members
-  it created. No second relationship enters the model.
-- The merge queue. A queued workspace is drawn only in the queue (A12), so by
-  B18 it is the queue lead's child while it is queued. Its own parent still
-  needs it: the parent's footer lists it (A12), the parent is told when it
-  lands, and the parent may not close under it. Proposed: entering the queue
-  retargets the workspace to the queue lead and records the parent it
-  returns to; the footer, the landing notice and the close rule read that
-  record. This is the one place the model needs a second relation. Open, for
-  the owner.
+- The merge queue (B29). While a workspace is queued, its original parent
+  still lists it in its footer (A12), is told when it lands, and may not
+  close under it. Proposed: those three read the persisted original parent.
+- An evicted workspace regains its original parent (B29), so it is drawn back
+  in its own place, carrying the "evicted" word and the re-enqueue control on
+  its standard row there. The approved mock draws it inside the queue; to
+  confirm with the owner.
+- The numbers (B31, B24). The daemon numbers the narrowed space's members
+  from 1, and the sidebar and the tab bar paint that one numbering as they do
+  today: the tab bar keeps every tab, and only the narrowed space's tabs
+  carry a number.
 
 ## 3. What the two mediators share
 
@@ -372,11 +380,7 @@ queue's lines onto the row.
 
 For the owner:
 
-1. Whether "the members a lead created" is the right reading of B17 and
-   B26 beside B18, and how a queued workspace keeps its tie to its own
-   parent (section 2a).
-2. Which numbers the sidebar and the tab bar draw while the keys are narrowed,
-   given that the tab bar keeps every tab (B24).
+1. Whether an evicted workspace is drawn back in its own place (section 2a).
 
 To design, then put to the owner:
 
