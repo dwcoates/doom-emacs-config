@@ -638,6 +638,21 @@ Needs stage 5.
   (A14).
 - The number keys select the rows of the section shown (B25).
 
+### Stage 10: check the running sidebar against the mocks
+
+Needs every other stage landed and deployed. Asked for by the owner on
+2026-12-04.
+
+- The coordinator takes screenshots of the running sidebar: Open with a
+  repository, a subsection, a parent and its children, the one-shots ring,
+  and the merge queue space running, paused, folded and holding an evicted
+  member.
+- It sends them to the workspace `merge-queue-row-mocks`, which made the
+  approved mock (`docs/mocks/sidebar-overhaul/merge-queue-options.html`), and
+  asks it to say where the running sidebar differs from the mock.
+- Every difference is either fixed by the workspace whose stage drew it, or
+  put to the owner when the mock and a later ruling disagree.
+
 ## 8. Progress
 
 The workspace `container-sidebar-overhaul` coordinates. Each stage is built
@@ -648,6 +663,7 @@ by a child workspace of its own and landed piecemeal through the merge queue.
 | 1 space storage | `space-storage-stage-1` | started 2026-12-04, landing in three parts: the space kind, the quiet subscription, the tree |
 | 5 one standard row | `standard-row-stage-5` | started 2026-12-04 |
 | 2, 3, 4, 6, 7, 8, 9 | | waiting on the stages they need |
+| 10 check against the mocks | `container-sidebar-overhaul` with `merge-queue-row-mocks` | waiting on every other stage's deploy |
 
 The contract's shape (stage 2) and the single filing command (stage 3) are
 the coordinator's to decide; the owner delegated them.
