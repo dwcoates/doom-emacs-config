@@ -29,7 +29,9 @@
 
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
-import type { WorkspaceRef } from "../../workspace/v1/workspace_pb";
+import type { SubsectionRef } from "./subsection_pb";
+import { file_agentrepl_v1_subsection } from "./subsection_pb";
+import type { RepositoryRef, WorkspaceRef } from "../../workspace/v1/workspace_pb";
 import { file_workspace_v1_workspace } from "../../workspace/v1/workspace_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -37,7 +39,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_update_sidebar_view.proto.
  */
 export const file_agentrepl_v1_endpoint_update_sidebar_view: GenFile = /*@__PURE__*/
-  fileDesc("Ci9hZ2VudHJlcGwvdjEvZW5kcG9pbnRfdXBkYXRlX3NpZGViYXJfdmlldy5wcm90bxIMYWdlbnRyZXBsLnYxIsgBChhVcGRhdGVTaWRlYmFyVmlld1JlcXVlc3QSPAoMZm9sZF9zZWN0aW9uGAEgASgLMiQuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3Rm9sZFNlY3Rpb25IABI+Cg1zaXplX3NlY3Rpb25zGAQgASgLMiUuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3U2l6ZVNlY3Rpb25zSABCCAoGY2hhbmdlSgQIAhADSgQIAxAEUg1zaG93X2dyb3VwaW5nUglzaG93X29wZW4iTgoXU2lkZWJhclZpZXdTaXplU2VjdGlvbnMSMwoFc2l6ZXMYASADKAsyJC5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdTZWN0aW9uU2l6ZSLUAgoWU2lkZWJhclZpZXdTZWN0aW9uU2l6ZRI6CgttZXJnZV9xdWV1ZRgBIAEoCzIjLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld01lcmdlUXVldWVIABJCCg9yZWNlbnRseV9tZXJnZWQYAiABKAsyJy5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdSZWNlbnRseU1lcmdlZEgAEjMKB2JhY2tsb2cYAyABKAsyIC5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdCYWNrbG9nSAASOAoGZml0dGVkGAQgASgLMiYuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3U2VjdGlvbkZpdHRlZEgBEjYKBWxpbmVzGAUgASgLMiUuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3U2VjdGlvbkxpbmVzSAFCCQoHc2VjdGlvbkIICgZoZWlnaHQiGgoYU2lkZWJhclZpZXdTZWN0aW9uRml0dGVkIigKF1NpZGViYXJWaWV3U2VjdGlvbkxpbmVzEg0KBWxpbmVzGAEgASgNIvQDChZTaWRlYmFyVmlld0ZvbGRTZWN0aW9uEkIKD3JlY2VudGx5X21lcmdlZBgDIAEoCzInLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld1JlY2VudGx5TWVyZ2VkSAASOgoLbWVyZ2VfcXVldWUYCyABKAsyIy5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdNZXJnZVF1ZXVlSAASMwoHYmFja2xvZxgHIAEoCzIgLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld0JhY2tsb2dIABItCgRvcGVuGAkgASgLMh0uYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3T3BlbkgAEisKBXNwYWNlGAwgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZkgAEjEKBmV4cGFuZBgEIAEoCzIfLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld0V4cGFuZEgBEjUKCGNvbGxhcHNlGAUgASgLMiEuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3Q29sbGFwc2VIAUIJCgdzZWN0aW9uQgYKBGZvbGRKBAgBEAJKBAgCEANKBAgGEAdKBAgIEAlKBAgKEAtSBnZpZXdlZFIEdGFza1IIbWF0dXJpdHlSCnJlcG9zaXRvcnlSCnN1YnNlY3Rpb24iGwoZU2lkZWJhclZpZXdSZWNlbnRseU1lcmdlZCIXChVTaWRlYmFyVmlld01lcmdlUXVldWUiFAoSU2lkZWJhclZpZXdCYWNrbG9nIhEKD1NpZGViYXJWaWV3T3BlbiITChFTaWRlYmFyVmlld0V4cGFuZCIVChNTaWRlYmFyVmlld0NvbGxhcHNlIpcBChlVcGRhdGVTaWRlYmFyVmlld1Jlc3BvbnNlEjkKB3N1Y2Nlc3MYASABKAsyJi5hZ2VudHJlcGwudjEuVXBkYXRlU2lkZWJhclZpZXdTdWNjZXNzSAASNQoFZXJyb3IYAiABKAsyJC5hZ2VudHJlcGwudjEuVXBkYXRlU2lkZWJhclZpZXdFcnJvckgAQggKBnJlc3VsdCIaChhVcGRhdGVTaWRlYmFyVmlld1N1Y2Nlc3MizAEKFlVwZGF0ZVNpZGViYXJWaWV3RXJyb3ISTAoRdW5rbm93bl93b3Jrc3BhY2UYBSABKAsyLy5hZ2VudHJlcGwudjEuVXBkYXRlU2lkZWJhclZpZXdVbmtub3duV29ya3NwYWNlSABCBwoFY2F1c2VKBAgBEAJKBAgCEANKBAgDEARKBAgEEAVSDHVua25vd25fdGFza1ISdW5rbm93bl9yZXBvc2l0b3J5UhJ1bmtub3duX3N1YnNlY3Rpb25SDWhvbGRzX2N1cnJlbnQiIwohVXBkYXRlU2lkZWJhclZpZXdVbmtub3duV29ya3NwYWNlQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_workspace_v1_workspace]);
+  fileDesc("Ci9hZ2VudHJlcGwvdjEvZW5kcG9pbnRfdXBkYXRlX3NpZGViYXJfdmlldy5wcm90bxIMYWdlbnRyZXBsLnYxIsgBChhVcGRhdGVTaWRlYmFyVmlld1JlcXVlc3QSPAoMZm9sZF9zZWN0aW9uGAEgASgLMiQuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3Rm9sZFNlY3Rpb25IABI+Cg1zaXplX3NlY3Rpb25zGAQgASgLMiUuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3U2l6ZVNlY3Rpb25zSABCCAoGY2hhbmdlSgQIAhADSgQIAxAEUg1zaG93X2dyb3VwaW5nUglzaG93X29wZW4iTgoXU2lkZWJhclZpZXdTaXplU2VjdGlvbnMSMwoFc2l6ZXMYASADKAsyJC5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdTZWN0aW9uU2l6ZSLUAgoWU2lkZWJhclZpZXdTZWN0aW9uU2l6ZRI6CgttZXJnZV9xdWV1ZRgBIAEoCzIjLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld01lcmdlUXVldWVIABJCCg9yZWNlbnRseV9tZXJnZWQYAiABKAsyJy5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdSZWNlbnRseU1lcmdlZEgAEjMKB2JhY2tsb2cYAyABKAsyIC5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdCYWNrbG9nSAASOAoGZml0dGVkGAQgASgLMiYuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3U2VjdGlvbkZpdHRlZEgBEjYKBWxpbmVzGAUgASgLMiUuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3U2VjdGlvbkxpbmVzSAFCCQoHc2VjdGlvbkIICgZoZWlnaHQiGgoYU2lkZWJhclZpZXdTZWN0aW9uRml0dGVkIigKF1NpZGViYXJWaWV3U2VjdGlvbkxpbmVzEg0KBWxpbmVzGAEgASgNIrYEChZTaWRlYmFyVmlld0ZvbGRTZWN0aW9uEjEKCnJlcG9zaXRvcnkYASABKAsyGy53b3Jrc3BhY2UudjEuUmVwb3NpdG9yeVJlZkgAEjEKCnN1YnNlY3Rpb24YCiABKAsyGy5hZ2VudHJlcGwudjEuU3Vic2VjdGlvblJlZkgAEkIKD3JlY2VudGx5X21lcmdlZBgDIAEoCzInLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld1JlY2VudGx5TWVyZ2VkSAASOgoLbWVyZ2VfcXVldWUYCyABKAsyIy5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdNZXJnZVF1ZXVlSAASMwoHYmFja2xvZxgHIAEoCzIgLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld0JhY2tsb2dIABItCgRvcGVuGAkgASgLMh0uYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3T3BlbkgAEisKBXNwYWNlGAwgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZkgAEjEKBmV4cGFuZBgEIAEoCzIfLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld0V4cGFuZEgBEjUKCGNvbGxhcHNlGAUgASgLMiEuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3Q29sbGFwc2VIAUIJCgdzZWN0aW9uQgYKBGZvbGRKBAgCEANKBAgGEAdKBAgIEAlSBnZpZXdlZFIEdGFza1IIbWF0dXJpdHkiGwoZU2lkZWJhclZpZXdSZWNlbnRseU1lcmdlZCIXChVTaWRlYmFyVmlld01lcmdlUXVldWUiFAoSU2lkZWJhclZpZXdCYWNrbG9nIhEKD1NpZGViYXJWaWV3T3BlbiITChFTaWRlYmFyVmlld0V4cGFuZCIVChNTaWRlYmFyVmlld0NvbGxhcHNlIpcBChlVcGRhdGVTaWRlYmFyVmlld1Jlc3BvbnNlEjkKB3N1Y2Nlc3MYASABKAsyJi5hZ2VudHJlcGwudjEuVXBkYXRlU2lkZWJhclZpZXdTdWNjZXNzSAASNQoFZXJyb3IYAiABKAsyJC5hZ2VudHJlcGwudjEuVXBkYXRlU2lkZWJhclZpZXdFcnJvckgAQggKBnJlc3VsdCIaChhVcGRhdGVTaWRlYmFyVmlld1N1Y2Nlc3MiuAIKFlVwZGF0ZVNpZGViYXJWaWV3RXJyb3ISTgoSdW5rbm93bl9yZXBvc2l0b3J5GAEgASgLMjAuYWdlbnRyZXBsLnYxLlVwZGF0ZVNpZGViYXJWaWV3VW5rbm93blJlcG9zaXRvcnlIABJOChJ1bmtub3duX3N1YnNlY3Rpb24YAyABKAsyMC5hZ2VudHJlcGwudjEuVXBkYXRlU2lkZWJhclZpZXdVbmtub3duU3Vic2VjdGlvbkgAEkwKEXVua25vd25fd29ya3NwYWNlGAUgASgLMi8uYWdlbnRyZXBsLnYxLlVwZGF0ZVNpZGViYXJWaWV3VW5rbm93bldvcmtzcGFjZUgAQgcKBWNhdXNlSgQIAhADSgQIBBAFUgx1bmtub3duX3Rhc2tSDWhvbGRzX2N1cnJlbnQiIwohVXBkYXRlU2lkZWJhclZpZXdVbmtub3duV29ya3NwYWNlIiQKIlVwZGF0ZVNpZGViYXJWaWV3VW5rbm93blJlcG9zaXRvcnkiJAoiVXBkYXRlU2lkZWJhclZpZXdVbmtub3duU3Vic2VjdGlvbkIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_agentrepl_v1_subsection, file_workspace_v1_workspace]);
 
 /**
  * @generated from message agentrepl.v1.UpdateSidebarViewRequest
@@ -225,9 +227,11 @@ export const SidebarViewSectionLinesSchema: GenMessage<SidebarViewSectionLines> 
  * `task` (2) and `maturity` (6) are RETIRED and reserved: the task and stage
  * groupings whose sections they folded are gone (owner ruling, 2026-10-15).
  *
- * `repository` (1) and `subsection` (10) are RETIRED and reserved: a
- * repository and a subsection are spaces, each folded by naming its lead
- * (`space`).
+ * `repository` (1) and `subsection` (10) are the folds THE BUILD BEFORE
+ * SPACES asks (frontend.v1.RosterRepositoryView.sections), served for one
+ * release so a client of that build folds through a handover: each folds the
+ * space the repository or the subsection is, exactly as `space` naming its
+ * lead does. A client of the spaces build asks only `space`.
  *
  * @generated from message agentrepl.v1.SidebarViewFoldSection
  */
@@ -238,6 +242,28 @@ export type SidebarViewFoldSection = Message<"agentrepl.v1.SidebarViewFoldSectio
    * @generated from oneof agentrepl.v1.SidebarViewFoldSection.section
    */
   section: {
+    /**
+     * A repository's space, named by the repository, echoed from
+     * frontend.v1.RosterRepoKey: the build before spaces' fold of a
+     * repository section. It folds what `space` naming the repository's lead
+     * folds.
+     *
+     * @generated from field: workspace.v1.RepositoryRef repository = 1;
+     */
+    value: RepositoryRef;
+    case: "repository";
+  } | {
+    /**
+     * A subsection's space, named by the subsection, echoed from
+     * frontend.v1.RosterSubsectionKey: the build before spaces' fold of a
+     * subsection. Its id is its lead's workspace id, so it folds what `space`
+     * naming that lead folds.
+     *
+     * @generated from field: agentrepl.v1.SubsectionRef subsection = 10;
+     */
+    value: SubsectionRef;
+    case: "subsection";
+  } | {
     /**
      * The Recently Merged section (frontend.v1.RosterMergedSection); the
      * roster carries exactly one.
@@ -472,9 +498,7 @@ export const UpdateSidebarViewSuccessSchema: GenMessage<UpdateSidebarViewSuccess
  * `unknown_task` (2) is RETIRED and reserved with the task sections it
  * refused folds of (owner ruling, 2026-10-15).
  *
- * `unknown_repository` (1), `unknown_subsection` (3) and `holds_current` (4)
- * are RETIRED and reserved with the repository and subsection fold arms: a
- * space is named by its lead's workspace, and no collapse is refused.
+ * `holds_current` (4) is RETIRED and reserved: no collapse is refused.
  *
  * @generated from message agentrepl.v1.UpdateSidebarViewError
  */
@@ -483,6 +507,23 @@ export type UpdateSidebarViewError = Message<"agentrepl.v1.UpdateSidebarViewErro
    * @generated from oneof agentrepl.v1.UpdateSidebarViewError.cause
    */
   cause: {
+    /**
+     * No registered repository matches the `repository` arm's ref.
+     *
+     * @generated from field: agentrepl.v1.UpdateSidebarViewUnknownRepository unknown_repository = 1;
+     */
+    value: UpdateSidebarViewUnknownRepository;
+    case: "unknownRepository";
+  } | {
+    /**
+     * No subsection matches the `subsection` arm's ref: it was deleted, or
+     * never existed.
+     *
+     * @generated from field: agentrepl.v1.UpdateSidebarViewUnknownSubsection unknown_subsection = 3;
+     */
+    value: UpdateSidebarViewUnknownSubsection;
+    case: "unknownSubsection";
+  } | {
     /**
      * No workspace matches the ref: it was forgotten, or never existed.
      *
@@ -515,4 +556,36 @@ export type UpdateSidebarViewUnknownWorkspace = Message<"agentrepl.v1.UpdateSide
  */
 export const UpdateSidebarViewUnknownWorkspaceSchema: GenMessage<UpdateSidebarViewUnknownWorkspace> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 15);
+
+/**
+ * No registered repository matches the ref. DELIBERATELY EMPTY: the arm is
+ * the cause, and the request names the repository.
+ *
+ * @generated from message agentrepl.v1.UpdateSidebarViewUnknownRepository
+ */
+export type UpdateSidebarViewUnknownRepository = Message<"agentrepl.v1.UpdateSidebarViewUnknownRepository"> & {
+};
+
+/**
+ * Describes the message agentrepl.v1.UpdateSidebarViewUnknownRepository.
+ * Use `create(UpdateSidebarViewUnknownRepositorySchema)` to create a new message.
+ */
+export const UpdateSidebarViewUnknownRepositorySchema: GenMessage<UpdateSidebarViewUnknownRepository> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 16);
+
+/**
+ * No subsection matches the ref. DELIBERATELY EMPTY: the arm is the cause,
+ * and the request names the subsection.
+ *
+ * @generated from message agentrepl.v1.UpdateSidebarViewUnknownSubsection
+ */
+export type UpdateSidebarViewUnknownSubsection = Message<"agentrepl.v1.UpdateSidebarViewUnknownSubsection"> & {
+};
+
+/**
+ * Describes the message agentrepl.v1.UpdateSidebarViewUnknownSubsection.
+ * Use `create(UpdateSidebarViewUnknownSubsectionSchema)` to create a new message.
+ */
+export const UpdateSidebarViewUnknownSubsectionSchema: GenMessage<UpdateSidebarViewUnknownSubsection> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 17);
 

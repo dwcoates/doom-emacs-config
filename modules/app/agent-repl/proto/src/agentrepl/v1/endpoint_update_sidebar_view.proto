@@ -27,6 +27,7 @@ syntax = "proto3";
 
 package agentrepl.v1;
 
+import "agentrepl/v1/subsection.proto";
 import "workspace/v1/workspace.proto";
 
 option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
@@ -113,14 +114,26 @@ message SidebarViewSectionLines {
 // `task` (2) and `maturity` (6) are RETIRED and reserved: the task and stage
 // groupings whose sections they folded are gone (owner ruling, 2026-10-15).
 //
-// `repository` (1) and `subsection` (10) are RETIRED and reserved: a
-// repository and a subsection are spaces, each folded by naming its lead
-// (`space`).
+// `repository` (1) and `subsection` (10) are the folds THE BUILD BEFORE
+// SPACES asks (frontend.v1.RosterRepositoryView.sections), served for one
+// release so a client of that build folds through a handover: each folds the
+// space the repository or the subsection is, exactly as `space` naming its
+// lead does. A client of the spaces build asks only `space`.
 message SidebarViewFoldSection {
-  reserved 1, 2, 6, 8, 10;
-  reserved "viewed", "task", "maturity", "repository", "subsection";
+  reserved 2, 6, 8;
+  reserved "viewed", "task", "maturity";
   // WHICH SECTION. THE ARM IS THE SECTION; unset is malformed.
   oneof section {
+    // A repository's space, named by the repository, echoed from
+    // frontend.v1.RosterRepoKey: the build before spaces' fold of a
+    // repository section. It folds what `space` naming the repository's lead
+    // folds.
+    workspace.v1.RepositoryRef repository = 1;
+    // A subsection's space, named by the subsection, echoed from
+    // frontend.v1.RosterSubsectionKey: the build before spaces' fold of a
+    // subsection. Its id is its lead's workspace id, so it folds what `space`
+    // naming that lead folds.
+    SubsectionRef subsection = 10;
     // The Recently Merged section (frontend.v1.RosterMergedSection); the
     // roster carries exactly one.
     SidebarViewRecentlyMerged recently_merged = 3;
@@ -197,13 +210,16 @@ message UpdateSidebarViewSuccess {}
 // `unknown_task` (2) is RETIRED and reserved with the task sections it
 // refused folds of (owner ruling, 2026-10-15).
 //
-// `unknown_repository` (1), `unknown_subsection` (3) and `holds_current` (4)
-// are RETIRED and reserved with the repository and subsection fold arms: a
-// space is named by its lead's workspace, and no collapse is refused.
+// `holds_current` (4) is RETIRED and reserved: no collapse is refused.
 message UpdateSidebarViewError {
-  reserved 1, 2, 3, 4;
-  reserved "unknown_task", "unknown_repository", "unknown_subsection", "holds_current";
+  reserved 2, 4;
+  reserved "unknown_task", "holds_current";
   oneof cause {
+    // No registered repository matches the `repository` arm's ref.
+    UpdateSidebarViewUnknownRepository unknown_repository = 1;
+    // No subsection matches the `subsection` arm's ref: it was deleted, or
+    // never existed.
+    UpdateSidebarViewUnknownSubsection unknown_subsection = 3;
     // No workspace matches the ref: it was forgotten, or never existed.
     UpdateSidebarViewUnknownWorkspace unknown_workspace = 5;
   }
@@ -212,3 +228,11 @@ message UpdateSidebarViewError {
 // No workspace matches the ref. DELIBERATELY EMPTY: the arm is the cause, and
 // the request names the workspace.
 message UpdateSidebarViewUnknownWorkspace {}
+
+// No registered repository matches the ref. DELIBERATELY EMPTY: the arm is
+// the cause, and the request names the repository.
+message UpdateSidebarViewUnknownRepository {}
+
+// No subsection matches the ref. DELIBERATELY EMPTY: the arm is the cause,
+// and the request names the subsection.
+message UpdateSidebarViewUnknownSubsection {}

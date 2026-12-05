@@ -772,14 +772,26 @@ message RosterOpenRowChildrenFold {
 }
 
 // Expanded children. A collapse may always be asked: one over the selection
-// selects the space's lead as it folds. DELIBERATELY EMPTY: the arm is the
-// fact.
+// selects the space's lead as it folds.
 message RosterOpenRowChildrenExpanded {
-  // `collapsible` (1) and `holds_current` (2), the `collapse` oneof, are
-  // RETIRED and reserved: no collapse is refused.
-  reserved 1, 2;
-  reserved "collapsible", "holds_current";
+  // WHETHER A COLLAPSE MAY BE ASKED, as the build before spaces reads it
+  // (RosterRepositoryView.sections): a daemon that draws spaces always sets
+  // `collapsible`, since no collapse is refused, and a client of the spaces
+  // build never reads the arm.
+  oneof collapse {
+    // The gesture may ask for the collapse.
+    RosterOpenRowChildrenCollapsible collapsible = 1;
+    // Never set by a daemon that draws spaces; read only by the build before
+    // spaces, which asked nothing while it was set.
+    RosterOpenRowChildrenHoldsCurrent holds_current = 2;
+  }
 }
+
+// A collapse may be asked. DELIBERATELY EMPTY: the arm is the fact.
+message RosterOpenRowChildrenCollapsible {}
+
+// A collapse would be refused. DELIBERATELY EMPTY: the arm is the fact.
+message RosterOpenRowChildrenHoldsCurrent {}
 
 // DELIBERATELY EMPTY: the arm is the fact.
 message RosterOpenRowChildrenCollapsed {}
@@ -1350,11 +1362,15 @@ message RosterCurrentWorkspace {
 // The rail's one grouping: the open workspaces, one SPACE per repository, in
 // the order they render.
 message RosterRepositoryView {
-  // `sections` (1) is RETIRED and reserved: a repository section, its
-  // subsections and a parent's children were three messages, and they are
-  // one now: a space is its lead's row (`spaces`).
-  reserved 1;
-  reserved "sections";
+  // THE SAME OPEN SECTION IN THE SHAPE THE BUILD BEFORE SPACES READS: one
+  // section per repository (RosterRepoSection), projected from `spaces` by the
+  // daemon on every push, so a client of that build keeps drawing and folding
+  // through a handover. A client of the spaces build draws only `spaces`, and
+  // reads this field for one fact alone: a roster whose `sections` lists a
+  // repository while `spaces` lists none comes from a daemon of the build
+  // before spaces, an incumbent still serving mid-deploy, and the client says
+  // so in place of drawing the Open section.
+  repeated RosterRepoSection sections = 1;
   // ONE ROW PER REPOSITORY: the repository's LEAD, the workspace on its main
   // checkout, drawn as its repository's header (RosterOpenRow.space, the
   // repository arm), its members its children. In the repositories' stored
@@ -1438,6 +1454,235 @@ message RosterFoldHides {
   // carries no indicator.
   uint32 workspaces = 1;
 }
+
+// ---- The build before spaces: the repository sections, served for one release ----
+//
+// THE SHAPE THE BUILD BEFORE SPACES READS (RosterRepositoryView.sections). A
+// daemon that draws spaces serves it beside `spaces`, projected from the same
+// tree, so a page or an Emacs still running the build before spaces draws the
+// Open section and folds it through a handover of any length: a repository's
+// lead is an ordinary row of its section, numbered on the tab bar as that
+// build numbers it; a subsection's and the one-shots' leads are drawn as
+// their subsection's header, their members its rows; the merge queue's lead
+// is an ordinary row holding its children. Tab numbers here are this shape's
+// own walk, independent of the numbers on `spaces`. Every `collapse` arm is
+// `collapsible`: no collapse is refused, so no daemon that draws spaces sets
+// a `holds_current` arm. A client of the spaces build never reads these
+// messages to draw. They are retired together with `sections` once no build
+// before spaces can be an incumbent.
+
+// The top-level open rows of one region of the Open section (a repository's
+// own rows, or one subsection's), in drawn order.
+message RosterOpenRows {
+  // Each top-level open row, carrying its open family nested.
+  repeated RosterOpenRow rows = 1;
+}
+
+// A header inside the Open section, as a repository section and a subsection
+// draw it: the label and, while the part's fold hides a workspace, its fold
+// indicator.
+message RosterOpenHeader {
+  RosterLabel label = 1;
+  // The rows the part lists and how many of them are not folded. Always set.
+  // Not drawn: the header's fold indicator is `fold_hides`.
+  RosterOpenCount count = 2;
+  // THE PART'S FOLD INDICATOR (RosterFoldHides). SET exactly when the part
+  // (the repository section or the subsection) is collapsed and at least one
+  // workspace it lists, at any depth, is hidden; UNSET otherwise.
+  optional RosterFoldHides fold_hides = 3;
+}
+
+// One repository's section: identity, header, rows.
+message RosterRepoSection {
+  // The repository's stable identity — the fold key and the join key; a
+  // section can be relabelled without becoming a different section.
+  RosterRepoKey key = 1;
+  // The header box: label and the count of every entry's rows. Wire
+  // compatible with the RosterSectionHeader it was until 2026-11-19.
+  RosterOpenHeader header = 2;
+  // `rows` (field 3) is RETIRED and reserved: rows of every state shared one
+  // type. `open_rows` (field 8) and `subsections` (field 7) are RETIRED and
+  // reserved: they carried the unsectioned rows and the subsections as two
+  // lists, which could only say "the rows, then the subsections". The
+  // section's body is `entries`, one list in drawn order.
+  reserved 3, 7, 8;
+  reserved "rows", "open_rows", "subsections";
+  // THE SECTION'S BODY, IN DRAWN ORDER, below the header: the repository's
+  // top-level open rows in no subsection and its subsections, INTERLEAVED as
+  // the user arranged them (agentrepl.v1.ArrangeSidebar), so a subsection may
+  // sit between two unsectioned rows. Every subsection is listed, one with no
+  // rows included, so a workspace can be dragged into it. The Emacs tab bar
+  // walks the same order: entry by entry, a subsection's rows where the
+  // subsection stands. The section's header count covers every entry's rows,
+  // and its fold folds them all.
+  repeated RosterRepoEntry entries = 9;
+  // `workspaces` (10) and `merge_queue` (11), the `shows` oneof, are RETIRED
+  // and reserved: the section's body was its entries or, while the retired
+  // toggle stood (RosterOpenSection), its merge queue. The body is always
+  // its entries, and the queue is drawn in the repository's Merge Queue
+  // group (RosterMergeQueueRepoGroup).
+  reserved 10, 11;
+  reserved "workspaces", "merge_queue";
+  // WHETHER THE SECTION IS FOLDED. DAEMON-HELD (UpdateSidebarView), because two
+  // surfaces draw it: the sidebar hides a collapsed section's rows, and the
+  // Emacs tab bar hides that repository's workspaces from its tabs, numbering
+  // and navigation. Never unset on a wire section.
+  oneof fold {
+    // The rows are shown, and the repository's workspaces have tabs.
+    RosterRepoSectionExpanded expanded = 4;
+    // The rows are hidden, and the repository's workspaces have no tabs on
+    // the bar (their sessions are untouched).
+    RosterRepoSectionCollapsed collapsed = 5;
+  }
+  // How far the repository's primary branch stands from its upstream, drawn
+  // as the hover text over the header's label. The daemon measures it in the
+  // background (a fetch of the upstream's remote, then a count), once at
+  // startup and every five minutes after, so it may be up to that old. Always
+  // set: a repository not yet measured carries the pending arm.
+  RosterRepoDivergence divergence = 6;
+}
+
+// One entry of a repository section's body: a top-level row in no
+// subsection, or a subsection with its own rows below its header.
+message RosterRepoEntry {
+  // THE ARM IS WHAT STANDS AT THIS POINT OF THE SECTION. Unset is malformed.
+  oneof entry {
+    // One top-level open workspace in no subsection, its family nested
+    // under it.
+    RosterOpenRow row = 1;
+    // One subsection.
+    RosterSubsection subsection = 2;
+  }
+}
+
+// One subsection of a repository's section: what kind it is, header, rows.
+// Its rows nest by lineage among the subsection's own workspaces, as a
+// section's rows do among its own.
+message RosterSubsection {
+  // `key` (field 1) is RETIRED and reserved: only a named subsection has a
+  // stored identity, so the key lives on that arm (kind.named).
+  reserved 1;
+  reserved "key";
+  // `one_shot` (field 8) is RETIRED and reserved with RosterSubsectionOneShot
+  // (owner request, 2026-11-03): one-shots file themselves into named
+  // subsections like any other workspace, so no subsection is derived from
+  // the one-shot mark.
+  reserved 8;
+  reserved "one_shot";
+  // WHAT KIND OF SUBSECTION THIS IS. THE ARM IS THE KIND; unset is malformed.
+  // A named subsection is the only kind: it can be named in
+  // agentrepl.v1.ArrangeSidebar (renamed, moved, deleted, a destination or an
+  // anchor) and folded through agentrepl.v1.UpdateSidebarView.
+  oneof kind {
+    // A subsection the user created and named (ArrangeSidebar), with its
+    // stored identity.
+    RosterSubsectionNamed named = 7;
+  }
+  // The header box: the user's name for it, and the count of the rows it
+  // lists (RosterOpenCount, counted as a repository section's is).
+  RosterOpenHeader header = 2;
+  // `rows` (field 3) is RETIRED and reserved, as RosterRepoSection's is.
+  reserved 3;
+  reserved "rows";
+  // The subsection's open workspaces below the header, in drawn order. A
+  // collapsed subsection still lists them, each with a folded tab.
+  RosterOpenRows open_rows = 4;
+  // WHETHER THE SUBSECTION IS FOLDED. DAEMON-HELD (UpdateSidebarView), for
+  // the same two readers as a repository section's fold: the sidebar hides a
+  // collapsed subsection's rows, and the Emacs tab bar hides its workspaces
+  // from its tabs, numbering and navigation (each open row's tab is folded).
+  // A collapsed repository folds its subsections' rows whatever each
+  // subsection's own fold says. Never unset on a wire subsection.
+  oneof fold {
+    // The rows are shown, and the subsection's workspaces have tabs (unless
+    // the repository is collapsed).
+    RosterSubsectionExpanded expanded = 5;
+    // The rows are hidden, and the subsection's workspaces have no tabs on
+    // the bar.
+    RosterSubsectionCollapsed collapsed = 6;
+  }
+}
+
+// An expanded subsection, and whether its header's fold gesture may collapse
+// it.
+message RosterSubsectionExpanded {
+  // `never_collapses` (field 3) is RETIRED and reserved with
+  // RosterSubsectionNeverCollapses: only the retired one-shot subsection
+  // carried it.
+  reserved 3;
+  reserved "never_collapses";
+  // WHETHER A COLLAPSE MAY BE ASKED FOR. A collapse stands down the sessions
+  // of the workspaces the subsection holds and hides their tabs, and a
+  // collapse of the subsection holding the CURRENT workspace moves the
+  // selection to the workspace selected before, among the open sections. Only
+  // when no other open workspace is drawn outside the subsection does it
+  // never collapse: the daemon refuses the ask
+  // (agentrepl.v1.UpdateSidebarViewError.holds_current), and the sidebar's
+  // fold gesture asks nothing while this arm says so. The daemon resolves the
+  // arm on every push from its own selection, so it follows every switch.
+  // Never unset on a wire subsection.
+  oneof collapse {
+    // The gesture collapses the subsection: no current workspace sits in it,
+    // or one does and the collapse has another open workspace to land on.
+    RosterSubsectionCollapsible collapsible = 1;
+    // The current workspace sits in the subsection with nowhere else to
+    // land: the gesture does nothing.
+    RosterSubsectionHoldsCurrent holds_current = 2;
+  }
+}
+
+// An expanded subsection the fold gesture may collapse. DELIBERATELY EMPTY:
+// the arm is the fact.
+message RosterSubsectionCollapsible {}
+
+// An expanded subsection holding the current workspace with nowhere else to
+// land, which the fold gesture leaves expanded. DELIBERATELY EMPTY: the arm is the fact.
+message RosterSubsectionHoldsCurrent {}
+
+// A collapsed subsection. DELIBERATELY EMPTY: the arm is the fact.
+message RosterSubsectionCollapsed {}
+
+// A named subsection: one the user created through
+// agentrepl.v1.ArrangeSidebar and can rename, move, fold and delete.
+message RosterSubsectionNamed {
+  // The subsection's stable identity: the id, never the name, so a rename
+  // keeps the subsection.
+  RosterSubsectionKey key = 1;
+}
+
+// An expanded repository section, and whether its header's fold gesture may
+// collapse it.
+message RosterRepoSectionExpanded {
+  // WHETHER A COLLAPSE MAY BE ASKED FOR. A collapse stands down the sessions
+  // of the repository's open workspaces and hides their tabs, and a collapse
+  // of the repository holding the CURRENT workspace moves the selection to
+  // the workspace selected before, among the open sections. Only when no
+  // other open workspace is drawn outside the repository does it never
+  // collapse: the daemon refuses the ask
+  // (agentrepl.v1.UpdateSidebarViewError.holds_current), and the sidebar's
+  // fold gesture asks nothing while this arm says so. The daemon resolves the
+  // arm on every push from its own selection, so it follows every switch.
+  // Never unset on a wire section.
+  oneof collapse {
+    // The gesture collapses the repository: no current workspace sits in it,
+    // or one does and the collapse has another open workspace to land on.
+    RosterRepoSectionCollapsible collapsible = 1;
+    // The current workspace sits in the repository, in a subsection or not,
+    // with nowhere else to land: the gesture does nothing.
+    RosterRepoSectionHoldsCurrent holds_current = 2;
+  }
+}
+
+// An expanded repository section the fold gesture may collapse. DELIBERATELY
+// EMPTY: the arm is the fact.
+message RosterRepoSectionCollapsible {}
+
+// An expanded repository section holding the current workspace with nowhere
+// else to land, which the fold gesture leaves expanded. DELIBERATELY EMPTY: the arm is the fact.
+message RosterRepoSectionHoldsCurrent {}
+
+// A collapsed repository section. DELIBERATELY EMPTY: the arm is the fact.
+message RosterRepoSectionCollapsed {}
 
 // ONE REPOSITORY'S MERGE QUEUE as its Merge Queue group draws it (owner
 // requests, 2026-10-25 and 2026-10-26): a small merge bubble for the merge at

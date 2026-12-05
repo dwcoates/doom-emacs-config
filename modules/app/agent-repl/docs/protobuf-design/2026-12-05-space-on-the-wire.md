@@ -144,3 +144,61 @@ sweep.
 - Test fixtures complete the leads the store always holds through one helper,
   `wsm/wsmtest.SpaceLeads`, pinned by
   `reposcans/daemonrules/internal_wsm_wsmtest_rules_test.go`.
+
+### 8. Both shapes served for one release (coordinator ruling, 2026-12-05)
+
+- WHAT: `frontend.v1.RosterRepositoryView.sections` (1) and every message it
+  reads (`RosterRepoSection` and its fold arms, `RosterRepoEntry`,
+  `RosterSubsection` and its arms, `RosterOpenRows`, `RosterOpenHeader`) are
+  restored, verbatim from the build before spaces, under a banner naming them
+  that build's shape. `frontend.v1.RosterOpenRowChildrenExpanded.collapse`
+  (`collapsible`, `holds_current`) is restored. `agentrepl.v1.FoldRepository`
+  and its endpoint file are restored. `agentrepl.v1.SidebarViewFoldSection`'s
+  `repository` (1) and `subsection` (10) arms and
+  `agentrepl.v1.UpdateSidebarViewError`'s `unknown_repository` (1) and
+  `unknown_subsection` (3) arms are restored; `holds_current` (4) stays
+  reserved, since no daemon that draws spaces refuses a collapse and the
+  build before spaces decodes a response arm it never receives without harm.
+- WHY: the coordinator's rule after the 2026-12-05 outage, in its words:
+  every landing's incumbent keeps working through a handover of any length,
+  on the wire as in storage; a window that "ends on its own" is what the
+  failed handover turned into forty minutes. Stage 2 is the landing whose
+  incumbent reads `sections`, so stage 2 serves both shapes and landing two
+  (stages 7, 8 and 9, whose incumbent is stage 2) retires the old one.
+- How the old shape is filled (one projection, one author: the resolver,
+  from the space tree it already built, on every push):
+  - A repository's lead is an ordinary row of its section, ahead of its
+    members, numbered on the tab bar as the build before spaces numbers it.
+    Every row of the old shape is renumbered in that shape's own walk, so the
+    numbers on `sections` and on `spaces` are two independent walks over the
+    same rows (the old shape has one more numbered row per repository).
+  - A subsection's and the one-shots' leads are their subsection's header:
+    a `RosterSubsection` keyed by the lead's id (stage 1 stores a subsection's
+    id as its lead's), its rows the lead's children.
+  - The merge queue's lead is an ordinary row holding its children, as the
+    build before spaces drew the deploy mediator.
+  - Every `collapse` arm is `collapsible`.
+  - Rejected: keeping the old builder code beside the new one. It reads the
+    retired section regions, so two resolvers would draw the Open section
+    and could disagree; a projection of the one tree cannot.
+- The mismatch left: a client of the spaces build against an incumbent of
+  the build before spaces (a page booting from the installed dist on the
+  incumbent mid-handover, or Emacs running new elisp against it). Such a
+  client sees `sections` listing a repository and `spaces` listing none, and
+  states that the daemon is mid-deploy in place of drawing the Open section,
+  logs it once per entry into the state, and asks no fold while in it. It is
+  one explicit state, never a silent blank. The detection reads `sections`
+  for presence only.
+- Consequences:
+  - Old clients' folds reach the one fold verb: `repository` and
+    `FoldRepository` fold the repository's lead's space, `subsection` folds
+    the space its lead (the subsection's id) leads, and `workspace`/`space`
+    (field 12) is unchanged.
+  - The old shape's open count is the shared `open_count`, which excludes the
+    untabbed headers, so a client of the build before spaces draws an Open
+    heading count lower by the number of repositories during the window.
+    Accepted: the count is not a fold or a selection, and the window closes
+    at the reload.
+  - Landing two removes everything this entry restores, together with the
+    mid-deploy state's detection (whose incumbent, stage 2, always sends
+    `spaces`).
