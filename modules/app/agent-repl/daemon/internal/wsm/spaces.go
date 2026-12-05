@@ -100,7 +100,7 @@ func plannedLeadWorktree(repoDir, name string, id WorkspaceID) (branch, dir stri
 // lead's quiet child, placed after every other workspace. It answers the
 // lead's id, which is its space's.
 func insertLead(ctx context.Context, tx *sql.Tx, repo RepoID, kind SpaceKind, name string, creator *WorkspaceID, at time.Time) (WorkspaceID, error) {
-	if kind != SpaceSubsection && kind != SpaceOneShots {
+	if kind != SpaceSubsection && kind != SpaceOneShots && kind != SpaceMergeQueue {
 		return "", fmt.Errorf("wsm: a %q space's lead is not made with its space", kind)
 	}
 	var repoDir, defaultBranch string

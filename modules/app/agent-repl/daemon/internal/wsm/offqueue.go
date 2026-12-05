@@ -333,15 +333,20 @@ func (s *store) RequeueOffQueueMerge(ctx context.Context, repo RepoKey, id Works
 		if err := source.validate(); err != nil {
 			return fmt.Errorf("wsm: requeue of workspace %s: %w", id, err)
 		}
+		// THE REQUEST ROW IS WRITTEN BEFORE THE RECORD GOES, so the merge
+		// stands on its queue at every statement and its workspace never
+		// leaves the merge queue's space between the two
+		// (merge_queue_member_leaves_off_the_queue, queuemembers.go).
+		if err := insertRequest(ctx, tx, key, id, source, rec.RequestedAt); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM off_queue_merges WHERE workspace_id = ?`, id); err != nil {
 			return err
 		}
 		if model != "" {
-			if err := setSessionModelInTx(ctx, tx, id, model); err != nil {
-				return err
-			}
+			return setSessionModelInTx(ctx, tx, id, model)
 		}
-		return insertRequest(ctx, tx, key, id, source, rec.RequestedAt)
+		return nil
 	})
 	if err != nil {
 		return MergeSource{}, err

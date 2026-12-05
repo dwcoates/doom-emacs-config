@@ -536,6 +536,9 @@ var migrations = []migration{
 	{To: 253, Name: "sidebar_view_keys_narrowed_to", Kind: MigrationAdditive, DDL: keysNarrowedToDDL},
 	// IT IS ADDITIVE: one column with a default the previous build never names.
 	{To: 254, Name: "sidebar_view_shown_section", Kind: MigrationAdditive, DDL: shownSectionDDL},
+	// IT IS ADDITIVE: defaulted columns and triggers that move a parent the
+	// previous build reads as any parent (queuemembers.go).
+	{To: 255, Name: "merge_queue_members", Kind: MigrationAdditive, DDL: mergeQueueMembersDDL, Rewrite: fileMergeQueueMembers},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

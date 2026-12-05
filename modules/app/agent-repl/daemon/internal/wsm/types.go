@@ -75,6 +75,12 @@ type Workspace struct {
 	// update and its derived-workspace notices (parentfollows.go). Never set
 	// without a Parent.
 	ParentFollows bool
+	// QueueJoined is whether the workspace's merge stands on its queue and
+	// the workspace is drawn in the merge queue's space, its lead's quiet
+	// child (queuemembers.go). Parent and ParentFollows still read the edge
+	// it had before it joined, which its family (the parent's footer, its
+	// notices, the close rule) goes on reading; only where it is drawn moves.
+	QueueJoined bool
 	// ContextFrom is the workspace whose conversation was forked into this
 	// one at its creation, nil for a fresh context or a registered workspace.
 	ContextFrom *WorkspaceID

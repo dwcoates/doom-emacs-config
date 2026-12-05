@@ -215,7 +215,12 @@ func (s *store) RecordMergeQueueLead(ctx context.Context, key RepoKey, ws Worksp
 		if _, err := tx.ExecContext(ctx, `UPDATE workspaces SET leads = '', lead_briefed = 0 WHERE repo_id = ? AND leads = 'merge_queue' AND id <> ?`, repo, string(ws)); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE workspaces SET leads = 'merge_queue', lead_briefed = 0 WHERE id = ?`, string(ws))
+		if _, err := tx.ExecContext(ctx, `UPDATE workspaces SET leads = 'merge_queue', lead_briefed = 0 WHERE id = ?`, string(ws)); err != nil {
+			return err
+		}
+		// THE QUEUE'S MEMBERS MOVE WITH ITS LEAD: every merge standing on the
+		// queue sits in the new lead's space (queuemembers.go).
+		_, err := tx.ExecContext(ctx, `UPDATE workspaces SET parent_id = ? WHERE repo_id = ? AND queue_joined AND id <> ?`, string(ws), repo, string(ws))
 		return err
 	})
 }

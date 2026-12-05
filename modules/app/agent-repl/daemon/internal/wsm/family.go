@@ -176,9 +176,9 @@ func scanFamilyRef(row interface{ Scan(...any) error }) (FamilyRef, error) {
 // rule is about the parent's whole family, legacy rows included.
 func openDescendants(ctx context.Context, q sqlrows.Querier, id WorkspaceID) ([]FamilyRef, error) {
 	return sqlrows.ListRows(ctx, q, `WITH RECURSIVE family(id) AS (
-			SELECT id FROM workspaces WHERE parent_id = ?
+			SELECT w.id FROM workspaces AS w WHERE `+familyParentW+` = ?
 			UNION
-			SELECT c.id FROM workspaces c JOIN family f ON c.parent_id = f.id
+			SELECT w.id FROM workspaces AS w JOIN family f ON `+familyParentW+` = f.id
 		)
 		SELECT `+familyRefColumns+` FROM workspaces w JOIN family f ON w.id = f.id
 		WHERE `+openChildSQL+` ORDER BY w.place`,
@@ -212,7 +212,7 @@ func (s *store) OpenChildren(ctx context.Context, parent WorkspaceID) ([]FamilyR
 	var out []FamilyRef
 	err := s.read(ctx, "daemon.wsm.open_children", dlog.Context{"parent": string(parent)}, func(ctx context.Context) error {
 		var err error
-		out, err = sqlrows.ListRows(ctx, s.q(ctx), `SELECT `+familyRefColumns+` FROM workspaces w WHERE w.parent_id = ? AND w.id != w.parent_id AND `+openChildSQL+` ORDER BY w.place`,
+		out, err = sqlrows.ListRows(ctx, s.q(ctx), `SELECT `+familyRefColumns+` FROM workspaces w WHERE `+familyParentW+` = ? AND w.id != `+familyParentW+` AND `+openChildSQL+` ORDER BY w.place`,
 			scanFamilyRef, parent)
 		return err
 	})

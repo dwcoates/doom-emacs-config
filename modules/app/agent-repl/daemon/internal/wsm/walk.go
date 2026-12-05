@@ -259,8 +259,7 @@ func writeWalk(ctx context.Context, tx *sql.Tx, repo RepoID, w repoWalk) error {
 		return err
 	}
 	file := func(id, space WorkspaceID) error {
-		_, err := tx.ExecContext(ctx, `UPDATE workspaces SET parent_id = ?, parent_follows = 0 WHERE id = ?`, space, id)
-		return err
+		return writeFamilyEdge(ctx, tx, id, sql.NullString{String: string(space), Valid: true}, false)
 	}
 	for _, step := range w {
 		if step.sub == nil {
