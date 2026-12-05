@@ -130,6 +130,11 @@ type fakeDB struct {
 	// fails the read of one workspace only.
 	workspaceErr    error
 	workspaceErrFor map[ids.WorkspaceID]error
+	// workspaceReads counts the workspace reads, and workspaceErrAfter, when
+	// set, fails every read past that many with workspaceErrLate.
+	workspaceReads    int
+	workspaceErrAfter int
+	workspaceErrLate  error
 	// sessions is each workspace's recorded session, and sessionErr fails
 	// every session read when set.
 	sessions   map[ids.WorkspaceID]wsm.Session
@@ -179,6 +184,10 @@ func (d *fakeDB) RecordWork(ctx context.Context, _ ids.WorkspaceID, _ time.Time,
 func (d *fakeDB) Workspace(_ context.Context, id ids.WorkspaceID) (wsm.Workspace, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	d.workspaceReads++
+	if d.workspaceErrAfter > 0 && d.workspaceReads > d.workspaceErrAfter {
+		return wsm.Workspace{}, d.workspaceErrLate
+	}
 	if d.workspaceErr != nil {
 		return wsm.Workspace{}, d.workspaceErr
 	}

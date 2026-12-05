@@ -1176,3 +1176,83 @@ func TestOnLeaseChangedUnderAMergeLeaseDeliversOnlyTheMergesOwnEntry(t *testing.
 		})
 	}
 }
+
+// sessionlessHoldWhoseLeaseEnds arranges a hold that outlived a session: a
+// prompt held behind a running turn, the session then gone with its lease.
+func sessionlessHoldWhoseLeaseEnds(t *testing.T) *harness {
+	t.Helper()
+	h := newHarness(t)
+	running(t, h, "running-turn", "the running work")
+	heldPrompt(t, h, "t1", classifier.Verdict{Route: classifier.RouteQueue, Reason: "independent"})
+	h.noSession = true
+	return h
+}
+
+func TestALeaseEndingOnAnOpenWorkspaceWithNoSessionRevivesItForItsHolds(t *testing.T) {
+	// Arrange
+	h := sessionlessHoldWhoseLeaseEnds(t)
+
+	// Act
+	h.q.OnLeaseChanged(theWorkspace)
+	h.waitRevivals()
+
+	// Assert
+	if len(h.reviveCauses) != 1 {
+		t.Fatalf("revival causes = %v, want one revival for the hold that outlived the session", h.reviveCauses)
+	}
+}
+
+func TestALeaseEndingOnAClosedWorkspaceRevivesNothing(t *testing.T) {
+	// Arrange: the workspace was killed, which closes it, as its lease drops.
+	h := sessionlessHoldWhoseLeaseEnds(t)
+	closed := h.db.workspaces[theWorkspace]
+	closed.Closed = true
+	h.db.workspaces[theWorkspace] = closed
+
+	// Act
+	h.q.OnLeaseChanged(theWorkspace)
+	h.waitRevivals()
+
+	// Assert
+	if len(h.reviveCauses) != 0 {
+		t.Fatalf("revival causes = %v, want none: a closed workspace's holds wait for it to be opened", h.reviveCauses)
+	}
+	if held := h.db.hold("t1"); held.Turn != "t1" || held.Tombstone != nil {
+		t.Fatalf("held prompt = %+v, want it standing: it waits for the workspace to be opened again", held)
+	}
+	var recorded bool
+	for _, r := range h.log.Records() {
+		if r.Operation == opLeaseChange && r.Level == "info" && strings.Contains(r.Message, "closed workspace") {
+			recorded = true
+		}
+	}
+	if !recorded {
+		t.Fatal("no record said the lease ended on a closed workspace and no revival started")
+	}
+}
+
+func TestALeaseEndingWhoseWorkspaceReadFailsRevivesNothingAndRecordsTheError(t *testing.T) {
+	// Arrange: the registry read that decides the revival fails after the
+	// logger resolved.
+	h := sessionlessHoldWhoseLeaseEnds(t)
+	h.db.workspaceErrAfter = h.db.workspaceReads + 1
+	h.db.workspaceErrLate = errors.New("the registry read failed")
+
+	// Act
+	h.q.OnLeaseChanged(theWorkspace)
+	h.waitRevivals()
+
+	// Assert
+	if len(h.reviveCauses) != 0 {
+		t.Fatalf("revival causes = %v, want none when the workspace cannot be read", h.reviveCauses)
+	}
+	var recorded bool
+	for _, r := range h.log.Records() {
+		if r.Operation == opLeaseChange && r.Level == "error" && r.Context["cause"] != nil {
+			recorded = true
+		}
+	}
+	if !recorded {
+		t.Fatal("no ERROR record carried the failed workspace read")
+	}
+}
