@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"testing"
 
 	"agent-repld/internal/dlog"
@@ -211,17 +212,33 @@ func TestAParentGoingAwayTakesItsFollowingWithIt(t *testing.T) {
 	f.moveAskedBy(t, s, "child", "parent", "parent")
 	parent := *f.id("parent")
 
-	// Act: the parent's row goes, and its ON DELETE SET NULL clears parent_id.
-	corrupt(t, s, `DELETE FROM creation_jobs WHERE workspace_id = ?`, parent)
-	corrupt(t, s, `DELETE FROM workspaces WHERE id = ?`, parent)
-	got, err := s.Workspace(context.Background(), *f.id("child"))
+	// Act: the parent is forgotten, which files the child into its space.
+	_, err := s.Forget(context.Background(), parent)
+	got, readErr := s.Workspace(context.Background(), *f.id("child"))
 
 	// Assert
-	if err != nil {
-		t.Fatalf("Workspace: %v", err)
+	if err != nil || readErr != nil {
+		t.Fatalf("Forget = %v, Workspace = %v", err, readErr)
 	}
 	if got.Parent != nil || got.ParentFollows {
 		t.Fatalf("parent %v following %v, want neither", got.Parent, got.ParentFollows)
+	}
+}
+
+func TestAParentsRowNeverGoesAheadOfItsChild(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	f := newParentFamily(t, s, "child", "parent")
+	f.moveAskedBy(t, s, "child", "parent", "parent")
+	parent := *f.id("parent")
+	corrupt(t, s, `DELETE FROM creation_jobs WHERE workspace_id = ?`, parent)
+
+	// Act: a raw delete, whose ON DELETE SET NULL would orphan the child.
+	_, err := s.db().ExecContext(context.Background(), `DELETE FROM workspaces WHERE id = ?`, parent)
+
+	// Assert: the space tree refuses it.
+	if err == nil || !strings.Contains(err.Error(), "sits in a space") {
+		t.Fatalf("delete = %v, want the space tree to refuse orphaning the child", err)
 	}
 }
 

@@ -116,7 +116,7 @@ func (s *store) deleteRepository(ctx context.Context, op string, id RepoID, chec
 		if _, err := tx.ExecContext(ctx, `DELETE FROM creation_jobs WHERE workspace_id IN (SELECT id FROM workspaces WHERE repo_id = ?)`, id); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM workspaces WHERE repo_id = ?`, id); err != nil {
+		if err := deleteWorkspacesOf(ctx, tx, id); err != nil {
 			return err
 		}
 		if err := deleteRepositoryRows(ctx, tx, id, repoDir); err != nil {
