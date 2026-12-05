@@ -1205,7 +1205,7 @@ asks for the workspaces it wants open with the `OpenTabs` server stream.
   keeper records it like any projection, so the countdown moves on the
   roster with no second path.
 - **Collapse stands the session down** (`drain.StandDownWithheld`, called by
-  `FoldSpace(collapse)`, which `UpdateSidebarView`'s space fold reaches, and by the cache keeper at a backlogged workspace's lapse): the
+  `FoldSpace(collapse)`, which `UpdateSidebarView`'s space fold reaches, as do the build before spaces' repository and subsection folds and `FoldRepository` through `FoldRepositorySpace` and `FoldSubsectionSpace`, served for one release, and by the cache keeper at a backlogged workspace's lapse): the
   idle sweep's own gate and park, on the fleet's detached lifetime. A
   busy workspace stays pending and is retried on the daemon's own edges, the
   free edge a turn's end raises (`lifecycleSink.OnFree`) and a session coming
