@@ -151,7 +151,8 @@ func (v *verbs) closeWaits(ctx context.Context, log dlog.Logger, record wsm.Work
 
 // CloseStanding is a close that STANDS when something that clears on its own
 // blocks it (agentrepl.v1.CloseWorkspaceRequest.stand): the running turn is
-// interrupted first, as every close's is, then a quiet workspace with no open
+// interrupted first when it is all the close waits on, as every close's is
+// (interruptAheadOfClose), then a quiet workspace with no open
 // children closes now (answering nil), and any other is registered as the
 // workspace's standing close request by BY, answering what it waits on.
 func (v *verbs) CloseStanding(ctx context.Context, ws ids.WorkspaceID, by wsm.CloseCause) (*CloseWaits, error) {
@@ -159,7 +160,7 @@ func (v *verbs) CloseStanding(ctx context.Context, ws ids.WorkspaceID, by wsm.Cl
 	if err != nil {
 		return nil, err
 	}
-	interrupted, err := v.interruptBeforeLeaving(ctx, log, ws, opClose, "close")
+	interrupted, err := v.interruptAheadOfClose(ctx, log, record, by)
 	if err != nil {
 		return nil, err
 	}

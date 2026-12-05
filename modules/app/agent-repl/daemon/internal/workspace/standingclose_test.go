@@ -100,6 +100,34 @@ func TestCloseStandingStandsOnEachBlockerThatClearsOnItsOwn(t *testing.T) {
 	}
 }
 
+// TestCloseStandingLeavesTheMergesTurnRunning covers the close an agent asks
+// while its finish's enqueue compaction runs: the merge blocks the close, so
+// the compaction is never interrupted, and the close stands on both.
+func TestCloseStandingLeavesTheMergesTurnRunning(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	runningTurn(f, 0)
+	f.merge.facts["w1"] = footer.MergeFacts{State: "enqueuing"}
+
+	// Act
+	waits, err := f.verbs.CloseStanding(context.Background(), "w1", wsm.CloseByAgent)
+
+	// Assert
+	if err != nil || waits == nil || waits.Blocked == nil {
+		t.Fatalf("CloseStanding = %+v, %v; want it to stand", waits, err)
+	}
+	if !waits.Blocked.TurnInFlight || !waits.Blocked.MergeQueued {
+		t.Fatalf("blocked = %+v, want it to wait on the turn and the merge", waits.Blocked)
+	}
+	if len(f.shim.killedTurns) != 0 {
+		t.Fatalf("killed turns = %+v, want the merge's turn left running", f.shim.killedTurns)
+	}
+	if request := f.db.workspaces["w1"].CloseRequest; f.db.closedFlags["w1"] || request == nil {
+		t.Fatalf("closed %v, request %+v; want open with the request standing", f.db.closedFlags["w1"], request)
+	}
+}
+
 func TestCloseStandingWhoseRequestCannotBeRegisteredStandsNothing(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
