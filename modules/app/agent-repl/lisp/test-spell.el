@@ -506,6 +506,48 @@ The global queue is bound afresh, and a timer it arms is cancelled after."
                    (cons 1 (point-max))))
     (should (equal agent-repl--spell-pending-buffers (list (current-buffer))))))
 
+;; THE QUEUE ITSELF
+
+(ert-deftest agent-repl-test-spell-queue-holds-a-span-and-arms-the-check ()
+  (agent-repl-test-spell--queueing
+    ;; Arrange
+    (let ((inhibit-modification-hooks t)) (insert "hello world"))
+    ;; Act
+    (agent-repl--spell-queue 7 12)
+    ;; Assert
+    (should (equal (cons (marker-position (car agent-repl--spell-pending))
+                         (marker-position (cdr agent-repl--spell-pending)))
+                   '(7 . 12)))
+    (should (equal agent-repl--spell-pending-buffers (list (current-buffer))))
+    (should (timerp agent-repl--spell-check-timer))))
+
+(ert-deftest agent-repl-test-spell-queue-widens-the-span-under-one-timer ()
+  (agent-repl-test-spell--queueing
+    ;; Arrange
+    (let ((inhibit-modification-hooks t)) (insert "hello world again"))
+    (agent-repl--spell-queue 7 12)
+    (let ((timer agent-repl--spell-check-timer))
+      ;; Act
+      (agent-repl--spell-queue 1 6)
+      (agent-repl--spell-queue 13 18)
+      ;; Assert
+      (should (eq agent-repl--spell-check-timer timer)))
+    (should (equal (cons (marker-position (car agent-repl--spell-pending))
+                         (marker-position (cdr agent-repl--spell-pending)))
+                   '(1 . 18)))
+    (should (equal agent-repl--spell-pending-buffers (list (current-buffer))))))
+
+(ert-deftest agent-repl-test-spell-an-insertion-goes-through-the-one-queue ()
+  ;; Arrange: every way text joins the queue shares `agent-repl--spell-queue'
+  (let ((queued nil))
+    (cl-letf (((symbol-function 'agent-repl--spell-queue)
+               (lambda (beg end) (push (cons beg end) queued))))
+      (with-temp-buffer
+        ;; Act
+        (agent-repl--spell-on-change 1 6 0)
+        ;; Assert
+        (should (equal queued '((1 . 6))))))))
+
 (ert-deftest agent-repl-test-spell-the-check-sends-the-span-and-forgets ()
   "The timer's run sends the queued span to hunspell once, then disarms."
   (agent-repl-test-spell--queueing
@@ -763,6 +805,10 @@ stub returns."
 (defun agent-repl-test-spell--bounded (process &optional seconds)
   "Call the bounded wait on PROCESS (and SECONDS) over the recording stub."
   (agent-repl--spell-bounded-accept #'agent-repl-test-spell--accept process seconds))
+
+(ert-deftest agent-repl-test-spell-the-reply-bound-covers-the-measured-tail ()
+  ;; Assert: two to three times the worst live reply measured, 217 ms (2026-12-04)
+  (should (<= (* 2 0.217) agent-repl--spell-reply-bound (* 3 0.217))))
 
 (ert-deftest agent-repl-test-spell-a-wait-outside-flyspell-passes-through ()
   ;; Arrange
@@ -1044,6 +1090,243 @@ Logging records as the other cases' do."
   ;; Assert: the guards are installed on the two functions the exchange runs through
   (should (advice-member-p #'agent-repl--spell-bounded-accept 'accept-process-output))
   (should (advice-member-p #'agent-repl--spell-guarded-word 'flyspell-word)))
+
+;; A COMPOSER'S WORD GOES TO THE QUEUE
+
+(defmacro agent-repl-test-spell--checking-later (text flyspell-answer &rest body)
+  "Run BODY in a composer holding TEXT, point after its first word, \"wrold\".
+`flyspell-word' is the stub `agent-repl-test-spell--flyspell-word', which
+answers FLYSPELL-ANSWER (a form, run with the cache already primed); every
+span queued is recorded into `queued', oldest first."
+  (declare (indent 2))
+  `(let ((queued nil))
+     (cl-letf (((symbol-function 'agent-repl-test-spell--flyspell-word)
+                (lambda (&rest _) ,flyspell-answer))
+               ((symbol-function 'flyspell-get-word)
+                (lambda (&rest _) (list "wrold" 1 6)))
+               ((symbol-function 'agent-repl--spell-queue)
+                (lambda (beg end) (setq queued (append queued (list (cons beg end)))))))
+       (agent-repl-test--with-temp-buffer " *test-spell-composer*"
+         (insert ,text)
+         (goto-char 6)
+         (setq-local agent-repl--spell-composer t)
+         ,@body))))
+
+(defun agent-repl-test-spell--mark (beg end face)
+  "Mark BEG..END with a flyspell overlay of FACE, as flyspell's highlight does.
+A plain overlay: `make-flyspell-overlay' refuses a second overlay over one
+span in batch Emacs (a cyclic keymap)."
+  (let ((overlay (make-overlay beg end nil t nil)))
+    (overlay-put overlay 'face face)
+    (overlay-put overlay 'flyspell-overlay t)
+    overlay))
+
+(defun agent-repl-test-spell--overlay-faces ()
+  "Return the face of each flyspell overlay in the buffer, in buffer order."
+  (mapcar (lambda (o) (overlay-get o 'face))
+          (sort (seq-filter #'flyspell-overlay-p (overlays-in (point-min) (point-max)))
+                (lambda (a b) (< (overlay-start a) (overlay-start b))))))
+
+(ert-deftest agent-repl-test-spell-a-composers-word-is-queued-not-exchanged ()
+  (agent-repl-test-spell--checking-later "wrold here" flyspell-word-cache-result
+    ;; Act
+    (let ((answer (agent-repl--spell-guarded-word #'agent-repl-test-spell--flyspell-word)))
+      ;; Assert
+      (should (eq answer t))
+      (should (equal queued '((1 . 6)))))))
+
+(ert-deftest agent-repl-test-spell-a-composers-word-primes-flyspells-cache ()
+  (agent-repl-test-spell--checking-later "wrold here"
+      (list flyspell-word-cache-start flyspell-word-cache-end
+            flyspell-word-cache-word flyspell-word-cache-result)
+    ;; Act
+    (let ((seen (agent-repl--spell-check-word-later #'agent-repl-test-spell--flyspell-word nil)))
+      ;; Assert: flyspell saw its cache hold the word, so it asks no hunspell
+      (should (equal seen '(1 6 "wrold" agent-repl--spell-later)))
+      (should-not queued))))
+
+(ert-deftest agent-repl-test-spell-a-queued-word-leaves-a-true-cache-result ()
+  (agent-repl-test-spell--checking-later "wrold here" flyspell-word-cache-result
+    ;; Act
+    (agent-repl--spell-check-word-later #'agent-repl-test-spell--flyspell-word nil)
+    ;; Assert
+    (should (eq flyspell-word-cache-result t))))
+
+(ert-deftest agent-repl-test-spell-a-doubled-word-is-flyspells-and-not-queued ()
+  (agent-repl-test-spell--checking-later "wrold here" nil
+    ;; Act / Assert: flyspell marked the doubled word and answered nil
+    (should-not (agent-repl--spell-check-word-later #'agent-repl-test-spell--flyspell-word nil))
+    (should-not queued)))
+
+(ert-deftest agent-repl-test-spell-a-word-flyspell-skips-is-not-queued ()
+  (agent-repl-test-spell--checking-later "wrold here" t
+    ;; Act / Assert: not prose, so flyspell answered t before its cache
+    (should (eq (agent-repl--spell-check-word-later #'agent-repl-test-spell--flyspell-word nil) t))
+    (should-not queued)))
+
+(ert-deftest agent-repl-test-spell-a-queued-word-loses-its-doubled-mark-only ()
+  (agent-repl-test-spell--checking-later "wrold here" flyspell-word-cache-result
+    ;; Arrange
+    (agent-repl-test-spell--mark 1 6 'flyspell-duplicate)
+    (agent-repl-test-spell--mark 1 6 'flyspell-incorrect)
+    ;; Act
+    (agent-repl--spell-check-word-later #'agent-repl-test-spell--flyspell-word nil)
+    ;; Assert: the misspelling's mark is the answer's to clear
+    (should (equal (agent-repl-test-spell--overlay-faces) '(flyspell-incorrect)))))
+
+(ert-deftest agent-repl-test-spell-a-known-misspelling-is-flyspells-own ()
+  (agent-repl-test-spell--checking-later "wrold here" 'marked
+    ;; Act / Assert: KNOWN-MISSPELLING needs no exchange, so flyspell marks it
+    (should (eq (agent-repl--spell-guarded-word #'agent-repl-test-spell--flyspell-word nil t)
+                'marked))
+    (should-not queued)))
+
+(ert-deftest agent-repl-test-spell-a-word-outside-a-composer-is-exchanged ()
+  (agent-repl-test-spell--checking-later "wrold here" agent-repl--spell-exchange-word
+    ;; Arrange
+    (setq-local agent-repl--spell-composer nil)
+    ;; Act / Assert: the bounded exchange ran, naming the word
+    (should (equal (agent-repl--spell-guarded-word #'agent-repl-test-spell--flyspell-word) "wrold"))
+    (should-not queued)))
+
+(ert-deftest agent-repl-test-spell-a-wait-while-queueing-a-word-is-fatal ()
+  (agent-repl-test-spell--with-logging
+    (let* ((proc (agent-repl-test-spell--fake-process))
+           (ispell-process proc))
+      (unwind-protect
+          (agent-repl-test-spell--with-accept calls t
+            (agent-repl-test-spell--checking-later "wrold here"
+                (agent-repl-test-spell--bounded proc)
+              ;; Act / Assert
+              (should-error (agent-repl--spell-check-word-later
+                             #'agent-repl-test-spell--flyspell-word nil))
+              (should-not calls)
+              (should-not queued)
+              (let ((record (car (agent-repl-test-spell--records 'fatal))))
+                (should (string-match-p "elisp.spell.later-waited .*word=\"wrold\" outcome=invariant-broken"
+                                        (nth 1 record))))))
+        (delete-process proc)))))
+
+(ert-deftest agent-repl-test-spell-a-composers-word-goes-through-the-one-queue ()
+  ;; Arrange: the typed word and the insertion share `agent-repl--spell-queue'
+  (agent-repl-test-spell--checking-later "wrold here" flyspell-word-cache-result
+    ;; Act
+    (agent-repl--spell-guarded-word #'agent-repl-test-spell--flyspell-word)
+    ;; Assert
+    (should (= (length queued) 1))))
+
+;; AN ANSWER CLEARS WHAT IT JUDGED CORRECT
+
+(ert-deftest agent-repl-test-spell-marks-keeps-flyspell-overlays-of-the-face ()
+  (with-temp-buffer
+    ;; Arrange
+    (insert "wrold here")
+    (let ((incorrect (agent-repl-test-spell--mark 1 6 'flyspell-incorrect))
+          (duplicate (agent-repl-test-spell--mark 1 6 'flyspell-duplicate))
+          (other (make-overlay 1 6)))
+      (overlay-put other 'face 'flyspell-incorrect)
+      ;; Act / Assert: another overlay in the same face is not flyspell's
+      (should (equal (agent-repl--spell-marks (list incorrect duplicate other) 'flyspell-incorrect)
+                     (list incorrect)))
+      (should (equal (agent-repl--spell-marks (list incorrect duplicate other) 'flyspell-duplicate)
+                     (list duplicate))))))
+
+(ert-deftest agent-repl-test-spell-both-mark-clearings-share-the-one-filter ()
+  ;; Arrange: the word check and the answer both pick marks through the helper
+  (let ((asked nil))
+    (cl-letf (((symbol-function 'agent-repl--spell-marks)
+               (lambda (_overlays face) (push face asked) nil)))
+      (agent-repl-test-spell--checking-later "wrold here" flyspell-word-cache-result
+        ;; Act
+        (agent-repl--spell-check-word-later #'agent-repl-test-spell--flyspell-word nil)
+        (agent-repl--spell-unmark-correct 1 11 "wrold here" nil)
+        ;; Assert
+        (should (equal (reverse asked) '(flyspell-duplicate flyspell-incorrect)))))))
+
+(ert-deftest agent-repl-test-spell-checked-p-finds-a-whole-word ()
+  (should (agent-repl--spell-checked-p "the" "say the word")))
+
+(ert-deftest agent-repl-test-spell-checked-p-finds-a-word-at-either-end ()
+  (should (agent-repl--spell-checked-p "the" "the"))
+  (should (agent-repl--spell-checked-p "word" "the word")))
+
+(ert-deftest agent-repl-test-spell-checked-p-ignores-a-word-inside-another ()
+  (should-not (agent-repl--spell-checked-p "the" "other theme")))
+
+(ert-deftest agent-repl-test-spell-checked-p-quotes-the-word ()
+  (should-not (agent-repl--spell-checked-p "a.c" "abc")))
+
+(ert-deftest agent-repl-test-spell-an-answer-clears-a-corrected-words-mark ()
+  (agent-repl-test-spell--answering "say the word"
+    ;; Arrange: the mark a misspelling left before it was corrected
+    (agent-repl-test-spell--mark 5 8 'flyspell-incorrect)
+    ;; Act
+    (funcall answer t "\n")
+    ;; Assert
+    (should-not (funcall marks))))
+
+(ert-deftest agent-repl-test-spell-an-answer-clears-a-mark-narrower-than-its-word ()
+  (agent-repl-test-spell--answering "say the word"
+    ;; Arrange: a mark that kept to \"th\" while the word was edited
+    (agent-repl-test-spell--mark 5 7 'flyspell-incorrect)
+    ;; Act
+    (funcall answer t "\n")
+    ;; Assert
+    (should-not (funcall marks))))
+
+(ert-deftest agent-repl-test-spell-an-answer-keeps-a-mark-on-a-word-it-did-not-check ()
+  (agent-repl-test-spell--answering "say the word"
+    ;; Arrange: the word became \"teh\" after the answered check was sent
+    (goto-char 5) (delete-char 3) (insert "teh")
+    (agent-repl-test-spell--mark 5 8 'flyspell-incorrect)
+    ;; Act
+    (funcall answer t "\n")
+    ;; Assert
+    (should (equal (funcall marks) '("teh")))))
+
+(ert-deftest agent-repl-test-spell-an-answer-keeps-a-doubled-words-mark ()
+  (agent-repl-test-spell--answering "the the word"
+    ;; Arrange
+    (agent-repl-test-spell--mark 5 8 'flyspell-duplicate)
+    ;; Act
+    (funcall answer t "\n")
+    ;; Assert
+    (should (equal (funcall marks) '("the")))))
+
+(ert-deftest agent-repl-test-spell-an-answer-keeps-a-mark-outside-its-span ()
+  (agent-repl-test-spell--answering "say the word"
+    ;; Arrange
+    (set-marker (cdr span) 4)
+    (agent-repl-test-spell--mark 5 8 'flyspell-incorrect)
+    ;; Act
+    (funcall answer t "\n")
+    ;; Assert
+    (should (equal (funcall marks) '("the")))))
+
+(ert-deftest agent-repl-test-spell-answers-in-either-order-agree ()
+  (agent-repl-test-spell--answering "say teh"
+    ;; Arrange: an older check saw \"teh\"; a newer one saw it corrected
+    (let ((older answer))
+      (goto-char 5) (delete-char 3) (insert "the")
+      (agent-repl--spell-queue 5 8)
+      (agent-repl--spell-check-pending-buffers)
+      (let ((newer (cdr (nth 1 ran))))
+        ;; Act: the newer answer lands first
+        (funcall newer t "\n")
+        (funcall older t "& teh 1 4: the\n\n")
+        ;; Assert: \"teh\" no longer stands, so nothing is marked
+        (should-not (funcall marks))))))
+
+(ert-deftest agent-repl-test-spell-enable-routes-flyspells-words-to-the-queue ()
+  (agent-repl-test-spell--with-cache cache
+    (agent-repl-test-spell--install cache)
+    (agent-repl-test-spell--with-logging
+      (agent-repl-test-spell--enabling "/opt/bin/hunspell"
+        (agent-repl-test--with-temp-buffer " *test-spell-composer*"
+          ;; Act
+          (agent-repl-spell-enable "ws")
+          ;; Assert
+          (should agent-repl--spell-composer))))))
 
 (provide 'test-spell)
 

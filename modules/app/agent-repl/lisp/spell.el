@@ -49,6 +49,20 @@
 ;; one.  A misspelling is a property of the word, not of where it stands, so
 ;; an edit made while hunspell works moves nothing the answer is applied to.
 ;; Being a process of its own, it never shares an exchange with flyspell's.
+;;
+;; A TYPED WORD TAKES THE SAME PATH.  flyspell's own check of a word sends it
+;; to its long-lived hunspell and waits for the reply inside the command, so
+;; every keystroke that ends a word held the command loop for the exchange.
+;; And the wait is Emacs's, not hunspell's: measured on the live editor
+;; (2026-12-04) hunspell answers in 10-40 us, yet Emacs saw the reply after
+;; 17 ms at the median and 217 ms at worst over 300 exchanges, and in
+;; production four waits in a row ran out a 100 ms bound with the host idle
+;; (container-sidebar-overhaul, 2026-12-05).  So in a composer `flyspell-word'
+;; never talks to hunspell (`agent-repl--spell-check-word-later'): flyspell
+;; still decides which word, whether it is prose and whether it doubles the
+;; one before it, and the word's span joins the queue above, whose answer
+;; highlights it, or clears the highlight of a word it judged correct.  With
+;; no wait there is nothing to time out.
 ;; CODE IS NOT PROSE.  A fenced block, an inline `code' span and a token that
 ;; reads as a path, a URL, an identifier or an address are skipped
 ;; (`agent-repl--spell-prose-at-p').
@@ -75,6 +89,7 @@
 (declare-function flyspell-mode "flyspell" (&optional arg))
 (declare-function flyspell-highlight-incorrect-region "flyspell" (beg end poss))
 (declare-function flyspell-get-word "flyspell" (&optional following extra-otherchars))
+(declare-function flyspell-overlay-p "flyspell" (overlay))
 (declare-function ispell-kill-ispell "ispell" (&optional no-error clear))
 
 (defvar flyspell-mode)
@@ -84,6 +99,10 @@
 (defvar ispell-local-dictionary)
 (defvar ispell-local-dictionary-alist)
 (defvar ispell-filter-continue)
+(defvar flyspell-word-cache-start)
+(defvar flyspell-word-cache-end)
+(defvar flyspell-word-cache-word)
+(defvar flyspell-word-cache-result)
 
 
 (defcustom agent-repl-input-spellcheck t
@@ -247,6 +266,10 @@ the workspace is renamed (`agent-repl--ws-of-composer').  Nil, which routes a
 record to the global sink, when no live workspace owns the composer."
   (agent-repl--ws-of-composer (current-buffer)))
 
+(defvar-local agent-repl--spell-composer nil
+  "Non-nil in a composer `agent-repl-spell-enable' spellchecks.
+flyspell's word checks there go to the queue, never to its own hunspell.")
+
 (defvar-local agent-repl--spell-pending nil
   "(BEG . END) markers spanning insertions not yet checked, or nil.")
 
@@ -262,17 +285,25 @@ The composer's `after-change-functions' entry.  A typed character is
 flyspell's own to check; anything longer arrived whole.  Intentionally
 unlogged: it runs on every keystroke."
   (when (> (- end beg) 1)
-    (if agent-repl--spell-pending
-        (progn
-          (when (< beg (car agent-repl--spell-pending))
-            (set-marker (car agent-repl--spell-pending) beg))
-          (when (> end (cdr agent-repl--spell-pending))
-            (set-marker (cdr agent-repl--spell-pending) end)))
-      (setq agent-repl--spell-pending (cons (copy-marker beg) (copy-marker end t))))
-    (cl-pushnew (current-buffer) agent-repl--spell-pending-buffers)
-    (unless agent-repl--spell-check-timer
-      (setq agent-repl--spell-check-timer
-            (run-at-time 0 nil #'agent-repl--spell-check-pending-buffers)))))
+    (agent-repl--spell-queue beg end)))
+
+(defun agent-repl--spell-queue (beg end)
+  "Queue BEG..END of the current composer for the next loop turn's check.
+The span widens the composer's queued one, so a composer holds one span;
+the composer joins the queue's buffers; and the queue's zero-second timer
+is armed unless it already is.  Intentionally unlogged: it runs on every
+keystroke."
+  (if agent-repl--spell-pending
+      (progn
+        (when (< beg (car agent-repl--spell-pending))
+          (set-marker (car agent-repl--spell-pending) beg))
+        (when (> end (cdr agent-repl--spell-pending))
+          (set-marker (cdr agent-repl--spell-pending) end)))
+    (setq agent-repl--spell-pending (cons (copy-marker beg) (copy-marker end t))))
+  (cl-pushnew (current-buffer) agent-repl--spell-pending-buffers)
+  (unless agent-repl--spell-check-timer
+    (setq agent-repl--spell-check-timer
+          (run-at-time 0 nil #'agent-repl--spell-check-pending-buffers))))
 
 (defun agent-repl--spell-check-pending-buffers ()
   "Check every composer's queued insertions, oldest queued first.
@@ -298,7 +329,7 @@ applied (`agent-repl--spell-apply')."
             (agent-repl--spell-run-hunspell
              (agent-repl--spell-hunspell-input text)
              (lambda (ok output)
-               (agent-repl--spell-answered ws buffer pending ok output)))))))))
+               (agent-repl--spell-answered ws buffer pending text ok output)))))))))
 
 (defun agent-repl--spell-release (span)
   "Point SPAN's two markers nowhere."
@@ -325,8 +356,8 @@ line closing each input line) names none."
         (cl-pushnew (match-string 1 line) words :test #'equal)))
     (nreverse words)))
 
-(defun agent-repl--spell-answered (ws buffer span ok output)
-  "Apply hunspell's OUTPUT for BUFFER's SPAN, the check queued for WS.
+(defun agent-repl--spell-answered (ws buffer span text ok output)
+  "Apply hunspell's OUTPUT for BUFFER's SPAN, the check of TEXT queued for WS.
 OK nil is a hunspell that failed: recorded at WARN with what it said, and
 nothing is highlighted.  A BUFFER killed, or no longer spellchecked, while
 hunspell worked takes nothing."
@@ -340,16 +371,23 @@ hunspell worked takes nothing."
        ((buffer-live-p buffer)
         (with-current-buffer buffer
           (when flyspell-mode
-            (agent-repl--spell-apply (car span) (cdr span)
+            (agent-repl--spell-apply (car span) (cdr span) text
                                      (agent-repl--spell-misspelled-words output))))))
     (agent-repl--spell-release span)))
 
-(defun agent-repl--spell-apply (beg end words)
-  "Highlight each of WORDS wherever it stands as a prose word in BEG..END.
-A match counts only where flyspell reads the same whole word starting
-there (`flyspell-get-word'), so a misspelling inside a longer word is not
-one, and only where it is prose (`agent-repl--spell-prose-at-p'), so code
-stays unmarked as the as-you-type check leaves it."
+(defun agent-repl--spell-apply (beg end text words)
+  "Apply to BEG..END the answer to the check of TEXT, naming WORDS.
+WORDS are the ones it names misspelled.  First a misspelling's highlight
+inside BEG..END is cleared where the word now standing there was checked
+in TEXT and is not one of WORDS (`agent-repl--spell-unmark-correct').
+Then each of WORDS is highlighted wherever it stands as a prose word in
+BEG..END.  A match counts only where
+flyspell reads the same whole word starting there (`flyspell-get-word'),
+so a misspelling inside a longer word is not one, and only where it is
+prose (`agent-repl--spell-prose-at-p'), so code stays unmarked as the
+as-you-type check leaves it.  Both judge a word by its text, never by
+when it was checked, so answers applied in any order agree."
+  (agent-repl--spell-unmark-correct beg end text words)
   (save-excursion
     (let ((case-fold-search nil))
       (dolist (word words)
@@ -363,6 +401,35 @@ stays unmarked as the as-you-type check leaves it."
                 (when (and at (equal (car at) word) (= (nth 1 at) wbeg)
                            (agent-repl--spell-prose-at-p wbeg))
                   (flyspell-highlight-incorrect-region wbeg wend nil))))))))))
+
+(defun agent-repl--spell-marks (overlays face)
+  "Return the flyspell marks among OVERLAYS drawn in FACE."
+  (seq-filter (lambda (overlay)
+                (and (flyspell-overlay-p overlay)
+                     (eq (overlay-get overlay 'face) face)))
+              overlays))
+
+(defun agent-repl--spell-checked-p (word text)
+  "Return non-nil when WORD stands in TEXT as a whole word."
+  (string-match-p (concat "\\(?:\\`\\|[^[:alpha:]]\\)" (regexp-quote word)
+                          "\\(?:\\'\\|[^[:alpha:]]\\)")
+                  text))
+
+(defun agent-repl--spell-unmark-correct (beg end text words)
+  "Clear each misspelling's mark in BEG..END on a word TEXT held correct.
+The word is the one flyspell reads at the highlight's start now, so a word
+corrected since it was marked loses its mark.  A doubled word's highlight
+is flyspell's own (`agent-repl--spell-check-word-later'), so it stays."
+  (save-excursion
+    (dolist (overlay (agent-repl--spell-marks (overlays-in beg end) 'flyspell-incorrect))
+      (when (and (>= (overlay-start overlay) beg)
+                 (<= (overlay-end overlay) end))
+        (goto-char (overlay-start overlay))
+        (let ((at (flyspell-get-word)))
+          (when (and at
+                     (not (member (car at) words))
+                     (agent-repl--spell-checked-p (car at) text))
+            (delete-overlay overlay)))))))
 
 ;;;; ---- flyspell's exchange with hunspell -----------------------------------
 
@@ -396,14 +463,23 @@ stays unmarked as the as-you-type check leaves it."
 ;; it, in the order hunspell wrote it, so an owed reply can never reach a
 ;; later exchange, whenever it arrives.
 
-(defconst agent-repl--spell-reply-bound 0.1
+(defconst agent-repl--spell-reply-bound 0.5
   "Seconds one flyspell exchange may wait for hunspell's reply.
-Measured 2026-11-10 over 3500 words against the composer's dictionary on a
-host at load 8.6: p50 18 ms, p99 30 ms, worst 35 ms.  About three times the
-worst.")
+Measured 2026-12-04 in the live editor (Emacs 30.2) over 300 exchanges
+with its long-lived hunspell: p50 17 ms, p99 25 ms, worst 217 ms, while
+hunspell itself answers in 10-40 us, so the time is Emacs's reading of
+the reply.  About two and a half times the worst.  The 2026-11-10
+measurement (worst 35 ms) missed that tail, and production overran the
+100 ms bound it chose.  A composer never waits on hunspell at all
+\(`agent-repl--spell-check-word-later').")
 
 (defvar agent-repl--spell-exchange-word nil
   "The word `flyspell-word' is checking, while its exchange is in flight.")
+
+(defvar agent-repl--spell-later-word nil
+  "The word a composer's `flyspell-word' queues, while it runs.
+It never waits on hunspell (`agent-repl--spell-check-word-later'), so a
+wait while this is set is a broken invariant.")
 
 (define-error 'agent-repl-spell-no-reply "hunspell did not answer flyspell")
 (define-error 'agent-repl-spell-not-running "the spell process is not running")
@@ -415,7 +491,16 @@ is changed: it takes output from that process alone, runs no timer, and
 gives up after `agent-repl--spell-reply-bound', signalling
 `agent-repl-spell-no-reply' (`agent-repl-spell-not-running', without
 waiting, when the process is not running).  Every other call passes
-through untouched."
+through untouched.  Such a wait while a composer's word is being queued
+\(`agent-repl--spell-later-word') breaks that path's invariant, and is
+fatal."
+  (when (and agent-repl--spell-later-word
+             process (eq process (bound-and-true-p ispell-process))
+             (null seconds) (null millisec))
+    (let ((ws (agent-repl--spell-ws)))
+      (agent-repl--fatal ws "elisp.spell.later-waited ws={ws} buffer={buffer} word={word} outcome=invariant-broken"
+                         :ws ws :buffer (buffer-name)
+                         :word (prin1-to-string agent-repl--spell-later-word))))
   (if (not (and agent-repl--spell-exchange-word
                 process (eq process (bound-and-true-p ispell-process))
                 (null seconds) (null millisec)))
@@ -488,13 +573,50 @@ PROCESS's filter once, and lives and dies with PROCESS."
         (add-function :around (process-filter process) #'agent-repl--spell-drain-filter)))
     (agent-repl--spell-owed-replies process)))
 
+(defun agent-repl--spell-check-word-later (flyspell-word args)
+  "Check the word FLYSPELL-WORD would, with ARGS, through the queue instead.
+flyspell's cache is primed with the word and a marker result, so
+FLYSPELL-WORD decides everything but the spelling (no word, not prose, a
+doubled word, each handled as flyspell does) and answers the marker
+rather than asking hunspell.  The word then loses a doubled-word mark it
+no longer earns, and its span is queued (`agent-repl--spell-queue'), whose
+answer marks or clears it.  Answers t for a queued word, else
+FLYSPELL-WORD's own answer.  It never waits on hunspell: a wait inside it
+is fatal (`agent-repl--spell-bounded-accept')."
+  (let ((at (save-excursion (flyspell-get-word (car args)))))
+    (when at
+      (setq flyspell-word-cache-start (nth 1 at)
+            flyspell-word-cache-end (nth 2 at)
+            flyspell-word-cache-word (car at)
+            flyspell-word-cache-result 'agent-repl--spell-later))
+    (let ((answer (let ((agent-repl--spell-later-word (or (car at) 'unknown)))
+                    (apply flyspell-word args))))
+      (if (not (eq answer 'agent-repl--spell-later))
+          answer
+        (setq flyspell-word-cache-result t)
+        (mapc #'delete-overlay
+              (agent-repl--spell-marks (overlays-at (nth 1 at)) 'flyspell-duplicate))
+        (agent-repl--spell-queue (nth 1 at) (nth 2 at))
+        t))))
+
 (defun agent-repl--spell-guarded-word (flyspell-word &rest args)
-  "Around FLYSPELL-WORD: run its exchange atomically, and survive no reply.
-A tripped wait is recorded at ERROR naming the word and the process, said
-in the echo area, and the process is kept: it owes the word's reply, which
+  "Around FLYSPELL-WORD: queue a composer's check, guard any other.
+In a composer (`agent-repl--spell-composer') a word to check goes to the
+queue (`agent-repl--spell-check-word-later'); one flyspell already knows is
+misspelled needs no exchange, so FLYSPELL-WORD marks it itself.  Elsewhere
+the exchange runs atomically and survives no reply: a tripped wait is
+recorded at ERROR naming the word and the process, said in the echo area,
+and the process is kept: it owes the word's reply, which
 `agent-repl--spell-owe-reply' drains.  A process that is not running is
 reset, so the next check starts on a fresh one.  Either way the word itself
 is left unchecked."
+  (if (and agent-repl--spell-composer (not (nth 1 args)))
+      (agent-repl--spell-check-word-later flyspell-word args)
+    (agent-repl--spell-exchange flyspell-word args)))
+
+(defun agent-repl--spell-exchange (flyspell-word args)
+  "Run FLYSPELL-WORD with ARGS, its exchange with hunspell bounded.
+See `agent-repl--spell-guarded-word'."
   (let ((agent-repl--spell-exchange-word (agent-repl--spell-word-of-point)))
     (condition-case err
         (apply flyspell-word args)
@@ -591,6 +713,7 @@ log says what is missing and how to install it, once per Emacs."
           (agent-repl--spell-configure-ispell ws program name dir)
           (setq-local ispell-local-dictionary name)
           (setq-local flyspell-generic-check-word-predicate #'agent-repl--spell-check-word-p)
+          (setq-local agent-repl--spell-composer t)
           (setq-local minor-mode-overriding-map-alist
                       (cons (cons 'flyspell-mode (agent-repl--spell-keymap))
                             minor-mode-overriding-map-alist))
