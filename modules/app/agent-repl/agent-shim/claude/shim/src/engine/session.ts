@@ -192,6 +192,7 @@ import {
 } from "./cold.js";
 import { TranscriptTitleTail } from "./title.js";
 import { sessionTitleUpdate } from "../convert/session-title.js";
+import { catalogOption } from "../convert/model-catalog.js";
 import { commandCatalogOf, commandCatalogUpdate, sameSkillFiles, skillFilesOf, type SkillFiles } from "../convert/command-catalog.js";
 import { ForegroundUnitTable, activitySettled } from "./foreground.js";
 import { OpenActivity } from "./open-activity.js";
@@ -8177,11 +8178,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    * may guess either way, and the vendor's own answer decides.
    */
   function effortRefusal(effort: conversationv1.AgentEffortLevel): string | undefined {
-    const option = modelCatalog.find(
-      (candidate) =>
-        candidate.model?.name === effectiveModel ||
-        candidate.capabilities?.resolvedModel?.name === effectiveModel,
-    );
+    const option = catalogOption(modelCatalog, effectiveModel);
     const support = option?.capabilities?.effortSupport;
     switch (support?.case) {
       case "effortUnsupported":
