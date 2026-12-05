@@ -7,6 +7,7 @@ import (
 	"agentrepl/logging/logsite"
 
 	"fmt"
+	"math"
 	"path/filepath"
 	"strings"
 
@@ -308,6 +309,17 @@ func validateSelectFeedRowStep(field string, step *agentreplv1.SelectFeedRowStep
 func validateAdjustFeedTextScaleRequest(req *agentreplv1.AdjustFeedTextScaleRequest) *connect.Error {
 	if req.GetDirection() == agentreplv1.AdjustFeedTextScaleDirection_ADJUST_FEED_TEXT_SCALE_DIRECTION_UNSPECIFIED {
 		return invalid("direction", "a feed-text-scale direction is required")
+	}
+	return nil
+}
+
+// validateSetFeedTextScaleRequest is SetFeedTextScaleRequest's base function.
+// The scale is daemon-global, so there is no workspace ref; the scale itself
+// must be a finite number above zero (an out-of-range one is clamped, not
+// refused).
+func validateSetFeedTextScaleRequest(req *agentreplv1.SetFeedTextScaleRequest) *connect.Error {
+	if scale := req.GetScale(); math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
+		return invalid("scale", "a feed text scale must be a finite number above zero")
 	}
 	return nil
 }

@@ -35,6 +35,14 @@
  * (`feedTextScaleToMeasure`), so no line it wraps is ever wider than the
  * budget while the glide runs; and whatever drew to the scale is told again
  * when the glide ends, to wrap to the size it settled at.
+ *
+ * A TRACKPAD PINCH DRAWS THE SCALE LIVE (feed/pinch-zoom.ts). While fingers
+ * move, the page draws every scale they pass through itself (`beginLive`), at
+ * once and without the glide (`FEED_TEXT_LIVE_ATTRIBUTE`, which styles.css
+ * maps to no transition), clamped to the range the daemon pushes with every
+ * scale (`setRange`). A push that lands mid-pinch is kept, not drawn: the pinch
+ * owns what is drawn until it ends and its own scale is set. A pinch whose set
+ * fails falls back to the scale the daemon last pushed (`LiveScale.revert`).
  */
 import { createLogger } from "../log.js";
 import { perDocument } from "../per-document.js";
@@ -46,6 +54,9 @@ const log = createLogger("webapp.feed.feed-text-scale");
 
 /** The custom property every feed font-size multiplies into. */
 export const FEED_TEXT_SCALE_PROPERTY = "--feed-text-scale";
+
+/** The attribute the document element wears while a pinch draws the scale live. */
+export const FEED_TEXT_LIVE_ATTRIBUTE = "data-feed-text-live";
 
 /** The operation every scale this page lands is recorded under. */
 export const FEED_TEXT_SCALE_APPLIED = "feed.text-scale.applied";
@@ -59,10 +70,34 @@ export interface FeedTextScaleEnv {
   readonly now: () => number;
 }
 
+/** The range the daemon clamps the scale to, pushed with every scale. */
+export interface FeedTextScaleRange {
+  readonly min: number;
+  readonly max: number;
+}
+
+/** One pinch's hold on the drawn scale (`FeedTextScale.beginLive`). */
+export interface LiveScale {
+  /** The scale drawn when the pinch began. */
+  readonly base: number;
+  /** The scale drawn now. */
+  current(): number;
+  /** Draw SCALE now, clamped to the range; answers the scale drawn. */
+  draw(scale: number): number;
+  /** The pinch is over: answers the scale it settled at, which the page keeps drawn. */
+  end(): number;
+  /** The settled scale could not be set: draw the scale the daemon last pushed. */
+  revert(): void;
+}
+
 /** A page's feed text scale. */
 export interface FeedTextScale {
   /** Take SCALE, pushed by a feed watch. */
   apply(scale: number): void;
+  /** Take the daemon's clamp range, pushed with every scale. */
+  setRange(range: FeedTextScaleRange): void;
+  /** Hold the drawn scale for a pinch, or null while no range is known yet or one is already held. */
+  beginLive(): LiveScale | null;
   /** Tell LISTENER each time a scale lands, after it lands; answers the unsubscribe. */
   onApplied(listener: () => void): () => void;
 }
@@ -73,6 +108,10 @@ export function createFeedTextScale(env: FeedTextScaleEnv): FeedTextScale {
   const listeners = createListeners<[]>();
   const shownValue = (): string => doc.documentElement.style.getPropertyValue(FEED_TEXT_SCALE_PROPERTY);
   let pending: number | null = null;
+  let range: FeedTextScaleRange | null = null;
+  // The scale the daemon last pushed, which a failed pinch falls back to.
+  let pushed: number | null = null;
+  let live: LiveScale | null = null;
 
   /** Land SCALE now, and record how long the page took to take it. */
   const land = (scale: number, when: "shown" | "turn" | "on-show"): void => {
@@ -107,12 +146,84 @@ export function createFeedTextScale(env: FeedTextScaleEnv): FeedTextScale {
     land(scale, "on-show");
   });
 
+  /**
+   * The scale the page draws or glides to, as a number. A page that knows the
+   * range has had a push land, on top of the scale the daemon stamped into the
+   * served page, so a value that reads as no scale is a defect in the page.
+   */
+  const drawnTarget = (): number => {
+    const value = Number.parseFloat(shownValue());
+    if (!Number.isFinite(value) || value <= 0) {
+      log.error("a pinch began on a page whose feed text scale reads as no number", {
+        operation: "feed.text-scale.live-unreadable",
+        context: { shown: shownValue() },
+      });
+      throw new Error("feed text scale: the page's scale reads as no number");
+    }
+    return value;
+  };
+
+  /** Hold the drawn scale for one pinch over RANGE_NOW. */
+  const holdLive = (rangeNow: FeedTextScaleRange): LiveScale => {
+    const base = drawnTarget();
+    let drawn = base;
+    let over = false;
+    doc.documentElement.setAttribute(FEED_TEXT_LIVE_ATTRIBUTE, "");
+    const release = (): void => {
+      if (over) {
+        log.error("a pinch's hold on the feed text scale was released twice", {
+          operation: "feed.text-scale.live-unbalanced",
+          context: { base, drawn },
+        });
+        throw new Error("feed text scale: a live hold was released twice");
+      }
+      over = true;
+      live = null;
+      doc.documentElement.removeAttribute(FEED_TEXT_LIVE_ATTRIBUTE);
+    };
+    return {
+      base,
+      current: () => drawn,
+      draw(scale) {
+        if (over) {
+          log.error("a pinch drew the feed text scale after its hold ended", {
+            operation: "feed.text-scale.live-ended",
+            context: { scale: String(scale) },
+          });
+          throw new Error("feed text scale: drew after the live hold ended");
+        }
+        const next = clampScale(scale, rangeNow);
+        if (next === drawn) return drawn;
+        drawn = next;
+        doc.documentElement.style.setProperty(FEED_TEXT_SCALE_PROPERTY, String(next));
+        listeners.notify();
+        return drawn;
+      },
+      end() {
+        release();
+        return drawn;
+      },
+      revert() {
+        if (!over) release();
+        if (pushed !== null) land(pushed, "shown");
+      },
+    };
+  };
+
   return {
     apply(scale) {
       if (!Number.isFinite(scale) || scale <= 0) {
         log.warn("ignored a non-finite or non-positive feed text scale", {
           operation: "feed.text-scale.invalid",
           context: { scale: String(scale) },
+        });
+        return;
+      }
+      pushed = scale;
+      if (live !== null) {
+        log.debug("kept a feed text scale pushed mid-pinch; the pinch's own scale is set when it ends", {
+          operation: "feed.text-scale.kept-mid-pinch",
+          context: { scale },
         });
         return;
       }
@@ -130,14 +241,43 @@ export function createFeedTextScale(env: FeedTextScaleEnv): FeedTextScale {
         land(next, "turn");
       });
     },
+    setRange(next) {
+      if (!Number.isFinite(next.min) || !Number.isFinite(next.max) || next.min <= 0 || next.max < next.min) {
+        log.error("the daemon pushed a feed text scale range that is no range", {
+          operation: "feed.text-scale.range-invalid",
+          context: { min: String(next.min), max: String(next.max) },
+        });
+        throw new Error(`feed text scale: [${next.min}, ${next.max}] is no range`);
+      }
+      range = next;
+    },
+    beginLive() {
+      if (range === null) {
+        log.debug("a pinch began before the daemon pushed the scale's range; it draws nothing", {
+          operation: "feed.text-scale.live-no-range",
+          context: {},
+        });
+        return null;
+      }
+      if (live !== null) return null;
+      pending = null;
+      live = holdLive(range);
+      return live;
+    },
     onApplied(listener) {
       return listeners.add(listener);
     },
   };
 }
 
+/** SCALE held inside RANGE, to the thousandth, so the set value reads tidily. */
+export function clampScale(scale: number, range: FeedTextScaleRange): number {
+  const rounded = Math.round(scale * 1000) / 1000;
+  return Math.min(range.max, Math.max(range.min, rounded));
+}
+
 /** The page's own scale: one per document, made on first use. */
-const pageFeedTextScale = perDocument(
+export const pageFeedTextScale = perDocument(
   (doc): FeedTextScale =>
     createFeedTextScale({ doc, presence: pagePresence(), turns: pageRestyleTurns(doc), now: () => performance.now() }),
 );
@@ -145,6 +285,12 @@ const pageFeedTextScale = perDocument(
 /** Take SCALE, pushed by one of the page's feed watches. */
 export function applyFeedTextScale(scale: number): void {
   pageFeedTextScale(document).apply(scale);
+}
+
+/** Take a feed watch's FeedTextScale push: its range, then its scale. */
+export function applyFeedTextScalePush(push: { scale: number; minScale: number; maxScale: number }): void {
+  pageFeedTextScale(document).setRange({ min: push.minScale, max: push.maxScale });
+  applyFeedTextScale(push.scale);
 }
 
 /** Tell LISTENER each time this page lands a new scale, and each time its glide ends; answers the unsubscribe. */

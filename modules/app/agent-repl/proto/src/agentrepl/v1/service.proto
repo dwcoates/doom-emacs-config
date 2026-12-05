@@ -34,6 +34,7 @@ import "agentrepl/v1/endpoint_post_to_slack_thread.proto";
 import "agentrepl/v1/endpoint_get_slack_status.proto";
 import "agentrepl/v1/endpoint_update_slack_reaction_settings.proto";
 import "agentrepl/v1/endpoint_adjust_feed_text_scale.proto";
+import "agentrepl/v1/endpoint_set_feed_text_scale.proto";
 import "agentrepl/v1/endpoint_accept_handed_workspace.proto";
 import "agentrepl/v1/endpoint_adopt_host_workspace.proto";
 import "agentrepl/v1/endpoint_adopt_web_workspace.proto";
@@ -239,6 +240,11 @@ service AgentRepl {
   // persisted, pushed to every open feed's watch as a FeedTextScale frame. See
   // endpoint_adjust_feed_text_scale.proto.
   rpc AdjustFeedTextScale(AdjustFeedTextScaleRequest) returns (AdjustFeedTextScaleResponse);
+
+  // Set the feed text zoom to an exact scale, where a trackpad pinch settled.
+  // Daemon-global, clamped, persisted, pushed to every open feed's watch as a
+  // FeedTextScale frame. See endpoint_set_feed_text_scale.proto.
+  rpc SetFeedTextScale(SetFeedTextScaleRequest) returns (SetFeedTextScaleResponse);
 
   // Open one image large over the workspace's feed, from a click on it in the
   // Emacs input window or the webapp. Daemon-held per workspace, pushed on the

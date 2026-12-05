@@ -904,10 +904,10 @@ export function push(row: FeedRow): WatchFeedResponse {
 /**
  * A tail push carrying the daemon-global FEED TEXT SCALE (and no row): pushed
  * on EVERY open feed's watch, sub-feeds included, and replayed the instant a
- * tail is accepted.
+ * tail is accepted. Like the daemon's, it carries the clamp range (0.5 to 3).
  */
 export function pushScale(scale: number): WatchFeedResponse {
-  return create(WatchFeedResponseSchema, { feedTextScale: { scale } });
+  return create(WatchFeedResponseSchema, { feedTextScale: { scale, minScale: 0.5, maxScale: 3 } });
 }
 
 /**

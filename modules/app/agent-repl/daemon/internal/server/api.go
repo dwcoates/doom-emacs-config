@@ -608,7 +608,7 @@ type server struct {
 	// feedTextScale is the single daemon-global feed text zoom multiplier — one
 	// value for every feed, not per-workspace, because "the feed text size" is
 	// one setting. Seeded from the state store at boot (SeedFeedTextScale) and
-	// moved by AdjustFeedTextScale, which persists each change. Guarded by
+	// moved by AdjustFeedTextScale and SetFeedTextScale, which persist each change. Guarded by
 	// feedTextScaleMu.
 	feedTextScale float64
 	// feedTextScaleTopic is the one global FeedTextScale push topic. EVERY open

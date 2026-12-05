@@ -1,0 +1,37 @@
+// endpoint_set_feed_text_scale.proto — SetFeedTextScale: set the feed text
+// zoom to an exact scale. FEED section.
+//
+// The trackpad pinch (macOS and Linux) zooms the FEED TEXT continuously: the
+// webapp follows the fingers itself, drawing every in-between scale on its own
+// page, and when the pinch ends it sends the scale it settled at here. The
+// DAEMON still owns the scale exactly as it does for AdjustFeedTextScale's
+// nudges: it clamps the requested value to its range (the bounds every
+// frontend.v1.FeedTextScale push carries, so the webapp clamps the live pinch
+// the same way), PERSISTS it, PUSHES it to every open feed's watch, and ACKS
+// it here.
+//
+// Like AdjustFeedTextScale, the scale is one daemon-global preference, so the
+// request carries no WorkspaceRef and the response has no refusal arms. A
+// scale that is not a finite positive number is a Connect InvalidArgument.
+
+syntax = "proto3";
+
+package agentrepl.v1;
+
+option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
+
+message SetFeedTextScaleRequest {
+  // The scale wanted (e.g. 1.25 = 125%). Required: a finite number above
+  // zero, else InvalidArgument. Outside the daemon's range it is clamped, not
+  // refused.
+  double scale = 1;
+}
+
+// The scale in force after the set (already clamped). The webapp learns the
+// same value on the feed watch's FeedTextScale push; this response is the
+// caller's own echo.
+message SetFeedTextScaleResponse {
+  // The feed text scale multiplier now in force. Bounded to the daemon's
+  // clamp range.
+  double scale = 1;
+}

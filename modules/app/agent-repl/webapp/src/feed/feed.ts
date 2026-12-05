@@ -61,7 +61,8 @@ import { foldMergeBubble } from "./fold-merge-bubble.js";
 import { mergeQueueOfferOverlay } from "./merge/queue-offer.js";
 import { refreshHasMore } from "./bubble-more.js";
 import { refreshTitleFolds } from "./title-fold.js";
-import { applyFeedTextScale } from "./feed-text-scale.js";
+import { applyFeedTextScalePush } from "./feed-text-scale.js";
+import { installFeedPinchZoom } from "./pinch-zoom.js";
 import {
   TailFollow,
   createWalkHold,
@@ -231,6 +232,8 @@ export function mountFeed(
   // WORKSPACE, which views it and orders the editor's recency walk
   // (interaction-report.ts).
   const unreportInteraction = scrollBox === null ? null : installFeedInteractionReport(ctx, scrollBox);
+  // THE TRACKPAD PINCH ZOOMS THE FEED TEXT (pinch-zoom.ts).
+  const uninstallPinch = scrollBox === null ? null : installFeedPinchZoom(ctx, scrollBox);
   // THE WALK'S HOLD: the box stands still while an older page loads, and until
   // the gesture that asked for it is over (scroll.ts createWalkHold).
   const walkHold = scrollBox === null ? null : createWalkHold(scrollBox);
@@ -521,7 +524,7 @@ export function mountFeed(
         // well-formed push as a malformed row. A frame with none still fails
         // loudly there, as before.
         if (response.feedTextScale !== undefined) {
-          applyFeedTextScale(response.feedTextScale.scale);
+          applyFeedTextScalePush(response.feedTextScale);
           return;
         }
         if (response.selection !== undefined) {
@@ -1244,6 +1247,7 @@ export function mountFeed(
     uninstallTrim();
     unobserve?.();
     unreportInteraction?.();
+    uninstallPinch?.();
     for (const unhold of unholdZones) unhold();
     unmountJump?.();
     intentScroll?.uninstall();

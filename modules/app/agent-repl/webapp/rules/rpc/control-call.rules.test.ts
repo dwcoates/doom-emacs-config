@@ -34,3 +34,12 @@ describe("the control call's call sites", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe("reportedUnary's callers", () => {
+  it.each(["rpc/control-call.ts", "feed/pinch-zoom.ts"])("%s calls through reportedUnary", (file) => {
+    // Arrange
+    const code = codeUnder(SRC).get(file);
+    // Assert
+    expect(code).toContain("reportedUnary(");
+  });
+});

@@ -63,16 +63,8 @@ export async function controlCall<Res extends Message, Success>(
   ctx: AppContext,
   call: ControlCall<Res, Success>,
 ): Promise<Success | undefined> {
-  let response: Res;
-  try {
-    response = await callUnary(ctx, call.rpc, call.send, call.schema);
-  } catch (err) {
-    // `callUnary` already logged the transport failure; the chip is told here.
-    if (!(err instanceof ConnectError)) throw err;
-    if (isPlannedRefusal(err)) return undefined;
-    ctx.failures.report(controlPlaneFailed(call.what, callFailure(err).text));
-    return undefined;
-  }
+  const response = await reportedUnary(ctx, call.what, call.rpc, call.send, call.schema);
+  if (response === undefined) return undefined;
   const resultPath = `${call.rpc}Response.result`;
   const result = requireCase(call.result(response), resultPath);
   switch (result.case) {
@@ -91,5 +83,30 @@ export async function controlCall<Res extends Message, Success>(
       const other: { case: string } = result;
       return unreachableArm(resultPath, other.case);
     }
+  }
+}
+
+/**
+ * Make the unary call RPC for what the reader asked for (WHAT, in their words).
+ * Answers the response, or undefined once its transport failure has been filed
+ * on the chip: `callUnary` logs it, once, and a planned refusal (a deploy
+ * handover's quiet window, a move) files nothing. A failure that is no
+ * transport failure travels up as thrown.
+ */
+export async function reportedUnary<Res extends Message>(
+  ctx: AppContext,
+  what: string,
+  rpc: string,
+  send: (client: AgentReplClient) => Promise<Res>,
+  schema: DescMessage,
+): Promise<Res | undefined> {
+  try {
+    return await callUnary(ctx, rpc, send, schema);
+  } catch (err) {
+    // `callUnary` already logged the transport failure; the chip is told here.
+    if (!(err instanceof ConnectError)) throw err;
+    if (isPlannedRefusal(err)) return undefined;
+    ctx.failures.report(controlPlaneFailed(what, callFailure(err).text));
+    return undefined;
   }
 }

@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  FEED_TEXT_LIVE_ATTRIBUTE,
   FEED_TEXT_SCALE_APPLIED,
   FEED_TEXT_SCALE_PROPERTY,
   applyFeedTextScale,
+  applyFeedTextScalePush,
+  clampScale,
   createFeedTextScale,
   feedTextScaleToMeasure,
+  pageFeedTextScale,
 } from "../../src/feed/feed-text-scale.js";
 import { captureLogRecords, forwardedRecord } from "../log-capture.js";
 import type { PresenceCause } from "../../src/presence.js";
@@ -289,5 +293,238 @@ describe("feedTextScaleToMeasure", () => {
     // Assert
     const record = await forwardedRecord(capture, "feed.text-scale.unreadable");
     expect(record.level.case).toBe("error");
+  });
+});
+
+// A TRACKPAD PINCH DRAWS THE SCALE LIVE (feed/pinch-zoom.ts): the page draws
+// every scale the fingers pass through, clamped to the daemon's range, without
+// the glide, and keeps a push that lands mid-pinch rather than drawing it.
+describe("createFeedTextScale's live hold", () => {
+  afterEach(() => {
+    document.documentElement.style.removeProperty(FEED_TEXT_SCALE_PROPERTY);
+    document.documentElement.removeAttribute(FEED_TEXT_LIVE_ATTRIBUTE);
+  });
+
+  const RANGE = { min: 0.5, max: 3 };
+
+  /** A shown page's scale at 1.2, with the daemon's range when RANGED. */
+  function shownScale(ranged = true) {
+    const scale = createFeedTextScale({ doc: document, presence: fakePresence(true, true), turns: fakeTurns(), now: () => 0 });
+    scale.apply(1.2);
+    if (ranged) scale.setRange(RANGE);
+    return scale;
+  }
+
+  it("holds nothing while no range is known yet", () => {
+    // Arrange
+    const scale = shownScale(false);
+    // Act
+    const hold = scale.beginLive();
+    // Assert
+    expect([hold, document.documentElement.hasAttribute(FEED_TEXT_LIVE_ATTRIBUTE)]).toEqual([null, false]);
+  });
+
+  it("records a pinch that began before the range at debug", async () => {
+    // Arrange
+    const capture = captureLogRecords("debug");
+    const scale = shownScale(false);
+    // Act
+    scale.beginLive();
+    // Assert
+    const record = await forwardedRecord(capture, "feed.text-scale.live-no-range");
+    expect(record.level.case).toBe("debug");
+  });
+
+  it("holds from the scale drawn, turning the glide off", () => {
+    // Arrange
+    const scale = shownScale();
+    // Act
+    const hold = scale.beginLive();
+    // Assert
+    expect([hold?.base, hold?.current(), document.documentElement.hasAttribute(FEED_TEXT_LIVE_ATTRIBUTE)]).toEqual([1.2, 1.2, true]);
+  });
+
+  it("holds once at a time", () => {
+    // Arrange
+    const scale = shownScale();
+    scale.beginLive();
+    // Act
+    const second = scale.beginLive();
+    // Assert
+    expect(second).toBeNull();
+  });
+
+  it("draws a live scale at once and tells the listeners", () => {
+    // Arrange
+    const scale = shownScale();
+    const told = vi.fn();
+    scale.onApplied(told);
+    const hold = scale.beginLive()!;
+    // Act
+    const drawn = hold.draw(1.5);
+    // Assert
+    expect([drawn, currentScale(), told.mock.calls.length]).toEqual([1.5, "1.5", 1]);
+  });
+
+  it.each([
+    { name: "above the max to the max", want: 3, ask: 7 },
+    { name: "below the min to the min", want: 0.5, ask: 0.1 },
+    { name: "to the thousandth", want: 1.235, ask: 1.23456 },
+  ])("clamps a live scale $name", ({ ask, want }) => {
+    // Arrange
+    const hold = shownScale().beginLive()!;
+    // Act
+    const drawn = hold.draw(ask);
+    // Assert
+    expect([drawn, currentScale()]).toEqual([want, String(want)]);
+  });
+
+  it("tells nobody for a live scale it already draws", () => {
+    // Arrange
+    const scale = shownScale();
+    const hold = scale.beginLive()!;
+    hold.draw(1.5);
+    const told = vi.fn();
+    scale.onApplied(told);
+    // Act
+    hold.draw(1.5);
+    // Assert
+    expect(told).not.toHaveBeenCalled();
+  });
+
+  it("keeps a scale pushed mid-pinch rather than drawing it", () => {
+    // Arrange
+    const scale = shownScale();
+    const hold = scale.beginLive()!;
+    hold.draw(1.5);
+    // Act
+    scale.apply(2);
+    // Assert
+    expect(currentScale()).toBe("1.5");
+  });
+
+  it("ends at the scale it settled at, keeping it drawn and the glide back on", () => {
+    // Arrange
+    const scale = shownScale();
+    const hold = scale.beginLive()!;
+    hold.draw(1.7);
+    // Act
+    const settled = hold.end();
+    // Assert
+    expect([settled, currentScale(), document.documentElement.hasAttribute(FEED_TEXT_LIVE_ATTRIBUTE)]).toEqual([1.7, "1.7", false]);
+  });
+
+  it("lets a new pinch hold once the last has ended", () => {
+    // Arrange
+    const scale = shownScale();
+    scale.beginLive()!.end();
+    // Act
+    const next = scale.beginLive();
+    // Assert
+    expect(next).not.toBeNull();
+  });
+
+  it("draws the daemon's last pushed scale again on a revert", () => {
+    // Arrange
+    const scale = shownScale();
+    const hold = scale.beginLive()!;
+    hold.draw(1.7);
+    scale.apply(1.3);
+    hold.end();
+    // Act
+    hold.revert();
+    // Assert
+    expect(currentScale()).toBe("1.3");
+  });
+
+  it("releases the hold on a revert made before the end", () => {
+    // Arrange
+    const scale = shownScale();
+    const hold = scale.beginLive()!;
+    hold.draw(1.7);
+    // Act
+    hold.revert();
+    // Assert
+    expect([currentScale(), document.documentElement.hasAttribute(FEED_TEXT_LIVE_ATTRIBUTE)]).toEqual(["1.2", false]);
+  });
+
+  it("refuses a draw after the hold ended, recording it at error", async () => {
+    // Arrange
+    const capture = captureLogRecords();
+    const hold = shownScale().beginLive()!;
+    hold.end();
+    // Act
+    const act = () => hold.draw(1.5);
+    // Assert
+    expect(act).toThrow(/after the live hold ended/);
+    const record = await forwardedRecord(capture, "feed.text-scale.live-ended");
+    expect([record.level.case, currentScale()]).toEqual(["error", "1.2"]);
+  });
+
+  it("refuses a hold ended twice, recording it at error", async () => {
+    // Arrange
+    const capture = captureLogRecords();
+    const hold = shownScale().beginLive()!;
+    hold.end();
+    // Act
+    const act = () => hold.end();
+    // Assert
+    expect(act).toThrow(/released twice/);
+    const record = await forwardedRecord(capture, "feed.text-scale.live-unbalanced");
+    expect(record.level.case).toBe("error");
+  });
+
+  it("refuses a range that is no range, recording it at error and keeping the last", async () => {
+    // Arrange
+    const capture = captureLogRecords();
+    const scale = shownScale();
+    // Act
+    const act = () => scale.setRange({ min: 2, max: 1 });
+    // Assert
+    expect(act).toThrow(/is no range/);
+    const record = await forwardedRecord(capture, "feed.text-scale.range-invalid");
+    expect(record.level.case).toBe("error");
+    expect(scale.beginLive()!.draw(5)).toBe(RANGE.max);
+  });
+
+  it("refuses a pinch on a page whose scale reads as no number, recording it at error", async () => {
+    // Arrange
+    const capture = captureLogRecords();
+    const scale = shownScale();
+    document.documentElement.style.removeProperty(FEED_TEXT_SCALE_PROPERTY);
+    // Act
+    const act = () => scale.beginLive();
+    // Assert
+    expect(act).toThrow(/reads as no number/);
+    const record = await forwardedRecord(capture, "feed.text-scale.live-unreadable");
+    expect(record.level.case).toBe("error");
+  });
+});
+
+describe("applyFeedTextScalePush", () => {
+  afterEach(() => {
+    document.documentElement.style.removeProperty(FEED_TEXT_SCALE_PROPERTY);
+    document.documentElement.removeAttribute(FEED_TEXT_LIVE_ATTRIBUTE);
+  });
+
+  it("lands the push's scale and gives the page's pinch its range", () => {
+    // Act
+    applyFeedTextScalePush({ scale: 1.4, minScale: 0.5, maxScale: 2 });
+    const hold = pageFeedTextScale(document).beginLive();
+    const drawn = hold?.draw(9);
+    hold?.end();
+    // Assert
+    expect([hold?.base, drawn]).toEqual([1.4, 2]);
+  });
+});
+
+describe("clampScale", () => {
+  it.each([
+    { name: "inside the range is kept", scale: 1.25, want: 1.25 },
+    { name: "above the max is the max", scale: 4, want: 3 },
+    { name: "below the min is the min", scale: 0.2, want: 0.5 },
+    { name: "is rounded to the thousandth", scale: 1.0004, want: 1 },
+  ])("$name", ({ scale, want }) => {
+    expect(clampScale(scale, { min: 0.5, max: 3 })).toBe(want);
   });
 });

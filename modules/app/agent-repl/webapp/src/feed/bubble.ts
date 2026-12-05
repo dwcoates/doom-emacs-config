@@ -43,7 +43,7 @@ import { armButtonRole, CONTROL_SELECTOR } from "../control.js";
 import { createConnectHookElement } from "../connect-hook.js";
 import { createLogger } from "../log.js";
 import { announceReaderToggle } from "../expand.js";
-import { applyFeedTextScale } from "./feed-text-scale.js";
+import { applyFeedTextScalePush } from "./feed-text-scale.js";
 import { reportClientFailure } from "../rpc/link.js";
 import { requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
 import { callUnary } from "../rpc/unary.js";
@@ -667,7 +667,7 @@ export function mountBubble(opts: BubbleOptions): BubbleLike {
         // `WatchFeedResponse.row` for exactly that frame. A selection push is
         // root-only by contract, so one here still fails loudly below.
         if (response.feedTextScale !== undefined) {
-          applyFeedTextScale(response.feedTextScale.scale);
+          applyFeedTextScalePush(response.feedTextScale);
           return;
         }
         child?.upsert(requireMessage(response.row, "WatchFeedResponse.row"));
