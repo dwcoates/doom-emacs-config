@@ -974,9 +974,9 @@ workspace the user cannot see, and every merged or closed row, gets none,
 and costs this editor nothing (owner ruling, 2026-11-21).
 
 `:collapsed' is a tab off the bar, and `:backlogged' the user\='s hide.  A
-visible row is collapsed only when it is backlogged and the selection: a
-folded one is visible only while the daemon draws it inside its fold,
-numbered.
+visible row is collapsed when it is backlogged and the selection, a space's
+untabbed lead, or folded while it is working or unviewed: only the first is
+hidden, and the others stay open with their tabs off the bar.
 
 THE ROWS IT REFUSES A TAB ARE RECORDED.  This predicate is the whole
 answer to \"why is there no tab for that workspace\", and it used to give
