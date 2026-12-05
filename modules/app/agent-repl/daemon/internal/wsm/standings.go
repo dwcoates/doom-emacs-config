@@ -67,7 +67,7 @@ func refuseMainWorkspaceOneShot(ctx context.Context, tx *sql.Tx, id WorkspaceID,
 		return nil
 	}
 	leads, err := workspaceLeads(ctx, tx, id)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return nil
 	}
 	if err != nil {

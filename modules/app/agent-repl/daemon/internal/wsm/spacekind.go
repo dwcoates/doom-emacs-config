@@ -66,14 +66,13 @@ const (
 
 // workspaceLeads reads the kind of space workspace ID leads, for the writes
 // that decide on it inside their own transaction. A workspace the registry
-// does not hold answers sql.ErrNoRows.
+// does not hold answers ErrNotFound.
 func workspaceLeads(ctx context.Context, q rowQuerier, id WorkspaceID) (SpaceKind, error) {
 	var (
 		dir, repoDir string
 		deploy       bool
 	)
-	err := q.QueryRowContext(ctx,
-		`SELECT dir, `+leadsRepositoryDirColumn+`, `+leadsDeployMediatorColumn+` FROM workspaces WHERE id = ?`, id).Scan(&dir, &repoDir, &deploy)
+	err := scanWorkspaceRow(ctx, q, id, `dir, `+leadsRepositoryDirColumn+`, `+leadsDeployMediatorColumn, &dir, &repoDir, &deploy)
 	if err != nil {
 		return LeadsNothing, err
 	}

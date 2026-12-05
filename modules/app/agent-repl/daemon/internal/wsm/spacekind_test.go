@@ -2,7 +2,6 @@ package wsm
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"testing"
 
@@ -122,8 +121,8 @@ func TestWorkspaceLeadsOfAnUnknownWorkspace(t *testing.T) {
 	_, err := workspaceLeads(ctx, s.q(ctx), "ws-unknown")
 
 	// Assert
-	if !errors.Is(err, sql.ErrNoRows) {
-		t.Fatalf("workspaceLeads = %v, want no row", err)
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("workspaceLeads = %v, want ErrNotFound", err)
 	}
 }
 

@@ -177,9 +177,6 @@ func readRemoteControl(ctx context.Context, q remoteControlQuerier, id Workspace
 		lifted  sql.NullBool
 	)
 	leads, err := workspaceLeads(ctx, q, id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return RemoteControl{}, fmt.Errorf("wsm: workspace %s: %w", id, ErrNotFound)
-	}
 	if err != nil {
 		return RemoteControl{}, err
 	}

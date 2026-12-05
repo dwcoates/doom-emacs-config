@@ -1615,9 +1615,6 @@ func (s *store) Forget(ctx context.Context, id WorkspaceID) (ForgetReport, error
 		// deleted. As the repository's last workspace it takes the repository
 		// with it below, exactly as any last workspace does.
 		leads, err := workspaceLeads(ctx, tx, id)
-		if errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("wsm: workspace %s: %w", id, ErrNotFound)
-		}
 		if err != nil {
 			return err
 		}
