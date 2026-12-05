@@ -305,6 +305,26 @@ func (e *Error) Error() string {
 		strings.Join(e.Args, " "), e.Dir, e.ExitCode, strings.TrimSpace(e.Stderr))
 }
 
+// RemoteRefused is a remote that answered and refused the repository: it does
+// not exist there, or these credentials may not read it (`ERROR: Repository
+// not found.` and `fatal: Could not read from remote repository.`). It is a
+// state of the remote, not a fault of one call: every later call answers the
+// same until the remote or the access to it changes, so the leaf records it
+// at DEBUG only and the caller that keeps the remote's state records the
+// refusal once (2026-12-02: seven ChessCom remotes refused for sixteen hours,
+// and the divergence sweep recorded 5660 errors, one a minute per remote).
+//
+// It unwraps to the *Error git's exit made, so its words stay the evidence.
+type RemoteRefused struct {
+	Err *Error
+}
+
+// Error is git's own failure.
+func (r *RemoteRefused) Error() string { return r.Err.Error() }
+
+// Unwrap exposes git's own failure.
+func (r *RemoteRefused) Unwrap() error { return r.Err }
+
 // Cancelled is a git invocation THE DAEMON ITSELF ended: its context was
 // cancelled or its deadline passed, and the process was killed as a result. It
 // is deliberately NOT an *Error, because there is no honest exit status to

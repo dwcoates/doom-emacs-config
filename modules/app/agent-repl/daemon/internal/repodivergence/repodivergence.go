@@ -28,7 +28,10 @@ import (
 	"agent-repld/internal/gitclient"
 	"agent-repld/internal/hotspotpace"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/textline"
 	"agent-repld/internal/wsm"
+
+	"agentrepl/logging/causelog"
 )
 
 // DefaultCadence is the cadence between sweeps: a minute, because the
@@ -50,6 +53,7 @@ const (
 	opRun     = "daemon.repodivergence.run"
 	opSweep   = "daemon.repodivergence.sweep"
 	opMeasure = "daemon.repodivergence.measure"
+	opRemote  = "daemon.repodivergence.remote"
 )
 
 // Measure is one repository's outcome: exactly one of Counted, NoUpstream and
@@ -128,6 +132,13 @@ type Deps struct {
 // Measurer is the background ahead/behind measurer.
 type Measurer struct {
 	deps Deps
+	// refusals is each repository's standing refusal by its remote, keyed by
+	// repository: A REFUSING REMOTE IS A STATE, recorded once when it starts
+	// and once when it clears, never on every sweep (2026-12-02: seven
+	// ChessCom remotes refused for sixteen hours and the sweep recorded 5660
+	// errors, then answered again with nothing changed here, so the sweep
+	// goes on asking at its cadence).
+	refusals causelog.Tracker
 }
 
 // New builds the measurer, refusing a missing collaborator or a non-positive
@@ -217,7 +228,13 @@ func (m *Measurer) measure(parent context.Context, repo wsm.Repository) (measure
 	// moved it (pgngen, 2026-11-13: `master` to `staging`) left the cached
 	// one naming a branch the remote no longer has.
 	if err := m.deps.Git.RefreshPrimaryBranch(ctx, repo.Dir); err != nil {
+		if refused := (*gitclient.RemoteRefused)(nil); errors.As(err, &refused) {
+			return m.refused(repo, refused, fields), false
+		}
 		return fail("reading the primary branch from the remote", err)
+	}
+	if m.refusals.Succeeded(string(repo.ID)) {
+		m.deps.Log.Info(opRemote, "the repository's remote answers again; its divergence is measured", fields)
 	}
 	branch, err := m.deps.Git.DefaultBranch(ctx, repo.Dir)
 	if err != nil {
@@ -246,4 +263,15 @@ func (m *Measurer) measure(parent context.Context, repo wsm.Repository) (measure
 	fields["behind"] = behind
 	m.deps.Log.Debug(opMeasure, "measured the repository's divergence", fields)
 	return Counted{Branch: branch, Upstream: upstream.Ref, Fetched: fetched, Ahead: ahead, Behind: behind}, false
+}
+
+// refused is the measure of a repository whose remote refused it: the hover
+// says so, and the refusal is recorded at ERROR only when it is new for the
+// repository or its words changed.
+func (m *Measurer) refused(repo wsm.Repository, refused *gitclient.RemoteRefused, fields dlog.Context) Measure {
+	if m.refusals.Failed(string(repo.ID), refused.Err.Stderr) {
+		m.deps.Log.Error(opRemote, "the repository's remote refuses it: it does not exist there or these credentials may not read it; the divergence is not measured until it answers, and this is recorded again only when that changes",
+			dlog.Merge(fields, dlog.Context{"cause": refused.Error(), "exit_code": refused.Err.ExitCode}))
+	}
+	return Failed{Reason: "the remote refuses the repository: " + textline.FirstNonBlank(refused.Err.Stderr)}
 }

@@ -29,10 +29,26 @@ const (
 // directory is counted under "other".
 var logRuntimes = map[string]bool{"daemon": true, "shim": true, "webapp": true, "sidecar": true, "emacs": true}
 
-// stateReadBound bounds each state database read a scrape makes: the
-// workspaces (collectWorkspaces) and the loaded pages' session records
-// (pagesCollector.countUnheld).
-const stateReadBound = 2 * time.Second
+// workspacesReadBound bounds the scrape's two state database reads of the
+// registry (collectWorkspaces): the repositories, then the workspaces, on the
+// state database's one connection. Measured 2026-12-05 from the daemon's own
+// `daemon.wsm.conn_hold` records of 2026-12-02 to 2026-12-05 (a hold past
+// 250ms or a wait past 1s is recorded): the workspaces read held the
+// connection for up to 1300ms (1270 records), the repositories read never
+// passed 250ms, and the scrape's reads waited at most 15ms, except behind the
+// loaded pages' read that Prometheus gathers beside them (under 250ms). The
+// healthy worst case is about 1.8s, so the bound is two and a half times it;
+// the 2s bound it replaces fired twice, once behind a 7.6s
+// `daemon.wsm.forget_repository` hold on 2026-12-03.
+const workspacesReadBound = 4500 * time.Millisecond
+
+// pageSessionsReadBound bounds the scrape's one read of the loaded pages'
+// session records (pagesCollector.countUnheld). Measured 2026-12-05 from the
+// same `daemon.wsm.conn_hold` records: the read itself never held the
+// connection past 250ms, and it may wait behind the workspaces read Prometheus
+// gathers beside it, which held it for up to 1300ms. The healthy worst case is
+// about 1.55s, so the bound is two and a half times it.
+const pageSessionsReadBound = 4 * time.Second
 
 // WorkspaceLister reads the registry's workspaces and repositories. wsm.DB
 // is the production one.
@@ -123,7 +139,7 @@ func (c *stateCollector) collectLogs(ch chan<- prometheus.Metric) {
 }
 
 func (c *stateCollector) collectWorkspaces(ch chan<- prometheus.Metric) {
-	ctx, cancel := context.WithTimeout(context.Background(), stateReadBound)
+	ctx, cancel := context.WithTimeout(context.Background(), workspacesReadBound)
 	defer cancel()
 	repos, err := c.lister.ListRepositories(ctx)
 	if !c.note("repositories", err) {

@@ -483,3 +483,103 @@ func TestTheScheduleEndsWithItsContext(t *testing.T) {
 		t.Fatalf("Run = %v, want context.Canceled", run.err)
 	}
 }
+
+// refusal is what the git leaf answers for a remote that refuses the
+// repository, carrying STDERR as git's words.
+func refusal(stderr string) error {
+	return &gitclient.RemoteRefused{Err: &gitclient.Error{Args: []string{"ls-remote", "--symref", "origin", "HEAD"}, Dir: "/src/a", ExitCode: 128, Stderr: stderr}}
+}
+
+const notFound = "ERROR: Repository not found.\nfatal: Could not read from remote repository.\n"
+
+func TestARefusingRemoteIsRecordedOnceAcrossSweeps(t *testing.T) {
+	// Arrange.
+	git := tracking()
+	git.refreshErr = refusal(notFound)
+	w := newWorld(t, git, repo("a"))
+	m := w.measurer()
+
+	// Act.
+	m.Sweep(context.Background())
+	m.Sweep(context.Background())
+	m.Sweep(context.Background())
+
+	// Assert.
+	if got := w.records("error", opRemote); len(got) != 1 {
+		t.Fatalf("refusal records = %d, want one for the standing refusal", len(got))
+	}
+	if got := w.records("info", opMeasure); len(got) != 0 {
+		t.Fatalf("per-sweep failure records = %d, want none for a standing refusal", len(got))
+	}
+	want := Failed{Reason: "the remote refuses the repository: ERROR: Repository not found."}
+	for _, told := range w.told() {
+		if told.measure != want {
+			t.Fatalf("sink told %+v, want %+v", told.measure, want)
+		}
+	}
+	for _, call := range git.calls {
+		if strings.HasPrefix(call, "fetch_branch") {
+			t.Fatalf("a refused repository was fetched: %v", git.calls)
+		}
+	}
+}
+
+func TestARemoteThatAnswersAgainIsRecordedOnceAndMeasured(t *testing.T) {
+	// Arrange.
+	git := tracking()
+	git.refreshErr = refusal(notFound)
+	w := newWorld(t, git, repo("a"))
+	m := w.measurer()
+	m.Sweep(context.Background())
+	git.refreshErr = nil
+
+	// Act.
+	m.Sweep(context.Background())
+	m.Sweep(context.Background())
+
+	// Assert.
+	if got := w.records("info", opRemote); len(got) != 1 {
+		t.Fatalf("recovery records = %d, want one", len(got))
+	}
+	told := w.told()
+	if _, ok := told[len(told)-1].measure.(Counted); !ok {
+		t.Fatalf("the last measure is %+v, want the repository counted", told[len(told)-1].measure)
+	}
+}
+
+func TestARefusalInOtherWordsIsRecordedAgain(t *testing.T) {
+	// Arrange.
+	git := tracking()
+	git.refreshErr = refusal(notFound)
+	w := newWorld(t, git, repo("a"))
+	m := w.measurer()
+	m.Sweep(context.Background())
+	git.refreshErr = refusal("fatal: Could not read from remote repository.\n")
+
+	// Act.
+	m.Sweep(context.Background())
+
+	// Assert.
+	if got := w.records("error", opRemote); len(got) != 2 {
+		t.Fatalf("refusal records = %d, want one per distinct refusal", len(got))
+	}
+}
+
+func TestEachRefusingRepositoryIsRecordedOnItsOwn(t *testing.T) {
+	// Arrange.
+	git := tracking()
+	git.refreshErr = refusal(notFound)
+	w := newWorld(t, git, repo("a"), repo("b"))
+
+	// Act.
+	w.measurer().Sweep(context.Background())
+
+	// Assert.
+	got := w.records("error", opRemote)
+	if len(got) != 2 {
+		t.Fatalf("refusal records = %d, want one per repository", len(got))
+	}
+	if got[0].Context["repo_id"] == got[1].Context["repo_id"] {
+		t.Fatalf("both records name %v, want each repository's own", got[0].Context["repo_id"])
+	}
+}

@@ -520,6 +520,29 @@ func (q *queue) nextDeliverable(ctx context.Context, ws ids.WorkspaceID, holding
 	return free[0], true, withheld, nil
 }
 
+// reviveForLease drives the background revival a lease's end owes the holds
+// that outlived it, for a workspace that is OPEN.
+//
+// A CLOSED WORKSPACE IS NEVER REVIVED BY A LEASE'S END. A kill closes the
+// workspace and ends its session whatever it was doing, and the lease its
+// teardown drops is exactly such an end: reviving there started a new shim and
+// a turn on a workspace just killed, which a forget then refused as live state
+// (the harness's retirement of a workspace holding prompts held after
+// reconnect). Its holds stay held for the workspace to be opened again.
+func (q *queue) reviveForLease(ctx context.Context, ws ids.WorkspaceID, log dlog.Logger) {
+	record, err := q.deps.DB.Workspace(ctx, ws)
+	if err != nil {
+		log.Error(opLeaseChange, "could not read the workspace to decide whether its holds' revival starts",
+			dlog.Context{"cause": err.Error()})
+		return
+	}
+	if record.Closed {
+		log.Info(opLeaseChange, "the lease ended on a closed workspace; its holds wait for it to be opened again, and no revival starts", nil)
+		return
+	}
+	q.reviveInBackground(ctx, ws, revivalLoad, log)
+}
+
 // OnLeaseChanged re-evaluates every standing hold against the workspace's new
 // lease policy: a hold the lease no longer projects is released, and a hold a
 // new lease projects is stamped.
@@ -643,7 +666,7 @@ func (q *queue) OnLeaseChanged(ws ids.WorkspaceID) {
 		log.Debug(opLeaseChange, "no standing hold changed under the new lease",
 			dlog.Context{"holds": len(standing)})
 		if revivalPending {
-			q.reviveInBackground(ctx, ws, revivalLoad, log)
+			q.reviveForLease(ctx, ws, log)
 			return
 		}
 		// AN UNCHANGED TRAY CAN STILL HOLD AN ENTRY NOTHING DRIVES: a free
@@ -663,7 +686,7 @@ func (q *queue) OnLeaseChanged(ws ids.WorkspaceID) {
 	if revivalPending {
 		log.Debug(opLeaseChange, "the lease ended with no session up; the holds wait on a revival",
 			dlog.Context{"holds": len(standing)})
-		q.reviveInBackground(ctx, ws, revivalLoad, log)
+		q.reviveForLease(ctx, ws, log)
 		return
 	}
 
