@@ -125,8 +125,7 @@ func releaseQueueBypassInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID) (bo
 	if err != nil {
 		return false, err
 	}
-	n, err := res.RowsAffected()
-	return n > 0, err
+	return sqlrows.TouchedRow(res)
 }
 
 // liftedRemoteControlDDL is the layout-137 addition: whether a queue bypass
