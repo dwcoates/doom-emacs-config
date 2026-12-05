@@ -976,14 +976,19 @@ close never asks, so that outcome answering it is a contract breach."
                    '(:arm :success :value nil)))))
 
 (ert-deftest agent-repl-test-wire-verbs-update-sidebar-view-response-error ()
-  "Each refusal decodes to its own empty cause arm."
+  "The one refusal, an unknown workspace, decodes to its empty cause arm."
   (agent-repl-test-wire-verbs--with-common
-    (dolist (case '(("unknownRepository" . :unknown-repository)
-                    ("unknownSubsection" . :unknown-subsection)
-                    ("holdsCurrent" . :holds-current)))
-      (should (equal (agent-repl-wire-decode-update-sidebar-view-response
-                      (agent-repl-test-wire-verbs--parse (format "{\"error\":{\"%s\":{}}}" (car case))))
-                     (list :arm :error :value (list :cause (list :arm (cdr case) :value nil))))))))
+    (should (equal (agent-repl-wire-decode-update-sidebar-view-response
+                    (agent-repl-test-wire-verbs--parse "{\"error\":{\"unknownWorkspace\":{}}}"))
+                   '(:arm :error :value (:cause (:arm :unknown-workspace :value nil)))))))
+
+(ert-deftest agent-repl-test-wire-verbs-update-sidebar-view-error-refuses-the-retired-arms ()
+  "The retired refusals (an unknown repository or subsection, a held current) are unknown fields."
+  (agent-repl-test-wire-verbs--with-common
+    (dolist (arm '("unknownRepository" "unknownSubsection" "holdsCurrent"))
+      (should-error (agent-repl-wire-decode-update-sidebar-view-error
+                     (agent-repl-test-wire-verbs--parse (format "{\"%s\":{}}" arm)))
+                    :type 'agent-repl-wire-error))))
 
 (ert-deftest agent-repl-test-wire-verbs-update-sidebar-view-error-refuses-an-unknown-arm ()
   "A refusal arm this codec does not know is refused as an unknown field."
