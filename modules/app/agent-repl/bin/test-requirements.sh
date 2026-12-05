@@ -2396,6 +2396,121 @@ test_index_fields_fails_on_entries_it_cannot_decode() {
   else fail "undecodable entries" "rc=$rc" "$out"; fi
 }
 
+# ---------------------------------------------------------------------------
+# Features: an entry's enabled_by.
+# ---------------------------------------------------------------------------
+
+# OFF_PROGRAM: a program of the chesscom feature.
+OFF_PROGRAM='{"id": "tool", "enabled_by": ["chesscom"], "kind": "program", "why": "the case needs it", "profile": "run", "platforms": ["darwin"], "command": "tool", "install": {"brew": "tool"}}'
+
+test_enabled_by_naming_an_unknown_feature_is_refused() {
+  new_case
+  manifest "[${OFF_PROGRAM/\"chesscom\"/\"chess\"}]"
+  run list
+  if [ "$RC" -eq 2 ] && has 'tool: enabled_by is a list of the features chesscom, slack, not ["chess"]'; then
+    pass "an enabled_by naming no known feature is refused"
+  else fail "unknown feature" "rc=$RC" "$OUT"; fi
+}
+
+test_an_empty_enabled_by_is_refused() {
+  new_case
+  manifest "[${OFF_PROGRAM/\[\"chesscom\"\]/[]}]"
+  run list
+  if [ "$RC" -eq 2 ] && has 'tool: enabled_by is a list of the features chesscom, slack, not []'; then
+    pass "an empty enabled_by is refused"
+  else fail "empty enabled_by" "rc=$RC" "$OUT"; fi
+}
+
+test_a_feature_variable_neither_on_nor_off_refuses_the_run() {
+  new_case
+  manifest "[$PROGRAM]"
+  EXTRA_ENV="AGENT_REPL_SLACK=yes" run check
+  if [ "$RC" -eq 2 ] && has 'load: AGENT_REPL_SLACK is "yes", but only on or off turn the slack feature on or off'; then
+    pass "a feature variable that is neither on nor off refuses the run"
+  else fail "bad feature value" "rc=$RC" "$OUT"; fi
+}
+
+test_an_entry_whose_feature_is_off_is_met_without_being_checked() {
+  new_case
+  manifest "[$OFF_PROGRAM]"
+  run install
+  if [ "$RC" -eq 0 ] && has "ok          tool: off: AGENT_REPL_CHESSCOM is not on" && ! ran "brew"; then
+    pass "an entry whose feature is off is met as off, and nothing of it is installed"
+  else fail "off entry" "rc=$RC" "$OUT" "$(cat "$CASE/transcript")"; fi
+}
+
+test_an_entry_whose_feature_is_on_is_checked_as_itself() {
+  new_case
+  manifest "[$OFF_PROGRAM]"
+  EXTRA_ENV="AGENT_REPL_CHESSCOM=on" run check
+  if [ "$RC" -eq 1 ] && has "missing     tool: tool is not on PATH"; then
+    pass "an entry whose feature is on is checked as itself"
+  else fail "on entry" "rc=$RC" "$OUT"; fi
+}
+
+test_an_entry_of_two_features_is_checked_when_either_is_on() {
+  new_case
+  manifest "[${OFF_PROGRAM/\[\"chesscom\"\]/[\"chesscom\", \"slack\"]}]"
+  EXTRA_ENV="AGENT_REPL_SLACK=on" run check
+  if [ "$RC" -eq 1 ] && has "missing     tool: tool is not on PATH"; then
+    pass "an entry of two features is checked when either one is on"
+  else fail "either feature" "rc=$RC" "$OUT"; fi
+}
+
+test_install_removes_the_service_of_a_feature_turned_off() {
+  service_case
+  run install
+  manifest "[${SVC_ENTRY/\"kind\"/\"enabled_by\": [\"chesscom\"], \"kind\"}]"
+  : >"$CASE/transcript"
+  run install
+  local plist="$CASE/home/Library/LaunchAgents/com.example.svc.plist"
+  if [ "$RC" -eq 0 ] && has "install: svc is outdated (com.example.svc is still installed, but AGENT_REPL_CHESSCOM is not on)" \
+     && ran "launchctl bootout gui/$(id -u) $plist" && [ ! -e "$plist" ] && [ ! -e "$CASE/home/.cache/agent-repl/bin/svc" ] \
+     && has "ok          svc: off: AGENT_REPL_CHESSCOM is not on"; then
+    pass "install boots out and deletes the service of a feature turned off"
+  else fail "off service" "rc=$RC" "$OUT" "$(cat "$CASE/transcript")"; fi
+}
+
+test_install_removes_the_socket_holder_of_a_feature_turned_off() {
+  holder_case
+  run install
+  manifest "[${HOLDER_ENTRY/\"kind\"/\"enabled_by\": [\"chesscom\"], \"kind\"}]"
+  : >"$CASE/transcript"
+  run install
+  local plist="$CASE/home/Library/LaunchAgents/com.example.hold.plist"
+  if [ "$RC" -eq 0 ] && ran "launchctl bootout gui/$(id -u) $plist" && [ ! -e "$plist" ] \
+     && has "ok          holder: off: AGENT_REPL_CHESSCOM is not on"; then
+    pass "install unloads and deletes the socket holder of a feature turned off"
+  else fail "off holder" "rc=$RC" "$OUT" "$(cat "$CASE/transcript")"; fi
+}
+
+test_install_unlinks_the_skill_of_a_feature_turned_off() {
+  new_case
+  mkdir -p "$CASE/module/skills/a" "$CASE/home/.claude/skills"
+  ln -s "$CASE/module/skills/a" "$CASE/home/.claude/skills/a"
+  manifest '[{"id": "skill-a", "enabled_by": ["slack"], "kind": "skill_link", "why": "w", "profile": "run", "name": "a", "source": {"repo": "skills/a"}}]'
+  run install
+  if [ "$RC" -eq 0 ] && [ ! -e "$CASE/home/.claude/skills/a" ] && [ ! -L "$CASE/home/.claude/skills/a" ] \
+     && has "ok          skill-a:"; then
+    pass "install removes our link to the skill of a feature turned off"
+  else fail "off skill" "rc=$RC" "$OUT"; fi
+}
+
+test_the_ensure_verbs_refuse_an_entry_whose_feature_is_off() {
+  new_case
+  manifest "[${SVC_ENTRY/\"kind\"/\"enabled_by\": [\"chesscom\"], \"kind\"}, ${HOLDER_ENTRY/\"kind\"/\"enabled_by\": [\"chesscom\"], \"kind\"}]"
+  local bad=""
+  run ensure-service com.example.svc
+  { [ "$RC" -eq 1 ] && has "ensure-service: svc is off: AGENT_REPL_CHESSCOM is not on"; } || bad="$bad [ensure-service rc=$RC $OUT]"
+  run define-service com.example.svc
+  { [ "$RC" -eq 1 ] && has "define-service: svc is off: AGENT_REPL_CHESSCOM is not on"; } || bad="$bad [define-service rc=$RC $OUT]"
+  run ensure-holder holder
+  { [ "$RC" -eq 1 ] && has "ensure-holder: holder is off: AGENT_REPL_CHESSCOM is not on"; } || bad="$bad [ensure-holder rc=$RC $OUT]"
+  if [ -z "$bad" ] && ! ran "launchctl" && ! ran "build"; then
+    pass "ensure-service, define-service and ensure-holder refuse an entry whose feature is off"
+  else fail "ensure verbs on an off entry:$bad" "$(cat "$CASE/transcript")"; fi
+}
+
 for t in $(declare -F | awk '{print $3}' | grep '^test_'); do
   "$t"
 done

@@ -95,6 +95,14 @@
 # Profiles: `run` entries are needed to use agent-repl, `dev` entries to build
 # and test it. `--profile all` (the default) selects both.
 #
+# Features: an entry with `enabled_by` (a list of FEATURES) belongs to the
+# optional features it names, and is needed only while one of them is on. A
+# feature is on when its variable (AGENT_REPL_<FEATURE>, upper-cased) is `on`;
+# unset or `off` is off, and any other value refuses the run. An entry whose
+# features are all off is never checked or installed as itself: what of it
+# agent-repl put on the machine comes out instead (its skill links, its
+# service, its socket holder), and anything else of it is reported off.
+#
 # Statuses: ok, missing and outdated (install acts on these), needs-user (only
 # the user can supply it: a value, or a file of theirs in the way, which is
 # never overwritten), failed (a broken entry: fix the manifest). An entry marked `optional` never fails
@@ -383,6 +391,7 @@ $MODULE_DIR/$rel"
   all="$(while IFS= read -r f; do
     jq -c --arg file "$f" '.system as $s | .requirements[] | . + {_system: $s, _file: $file}' "$f"
   done <<<"$files")"
+  validate_features
   validate_entries "$all"
   # Keep the first declaration of each id; validate_entries proved the rest equal.
   ENTRIES="$(printf '%s\n' "$all" | jq -sc 'reduce .[] as $e ({seen: {}, out: []};
@@ -396,14 +405,59 @@ prepare_entries() {
   index_fields
 }
 
+# FEATURES are the optional features an entry may name in `enabled_by`; the
+# daemon reads the same ones (daemon/internal/features).
+FEATURES="chesscom slack"
+
+# features_json: FEATURES as a JSON array.
+features_json() { jq -nc --arg f "$FEATURES" '$f | split(" ")'; }
+
+# feature_var FEATURE: the variable that turns FEATURE on.
+feature_var() { printf 'AGENT_REPL_%s\n' "$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')"; }
+
+# validate_features: every feature's variable is on, off or unset; any other
+# value is a mistake of the user's, never a feature guessed off.
+validate_features() {
+  local f var value
+  for f in $FEATURES; do
+    var="$(feature_var "$f")"
+    value="$(printenv "$var" || true)"
+    case "$value" in
+      on|off|"") ;;
+      *) err "load: $var is \"$value\", but only on or off turn the $f feature on or off"; exit 2 ;;
+    esac
+  done
+}
+
+# entry_enabled ENTRY: 0 when the entry belongs to no feature, or to one that
+# is on.
+entry_enabled() {
+  local f
+  for f in $(printf '%s\n' "$1" | jq -r '(.enabled_by // ["-"])[]'); do
+    [ "$f" = - ] && return 0
+    [ "$(printenv "$(feature_var "$f")" || true)" = on ] && return 0
+  done
+  return 1
+}
+
+# entry_features_off ENTRY: the words saying which variables an off entry waits on.
+entry_features_off() {
+  local f vars=""
+  for f in $(printf '%s\n' "$1" | jq -r '.enabled_by[]'); do vars="${vars:+$vars or }$(feature_var "$f")"; done
+  printf '%s is not on\n' "$vars"
+}
+
 # The manifest contract, checked before anything runs.
 validate_entries() {
   local problems
-  problems="$(printf '%s\n' "$1" | jq -rs '
+  problems="$(printf '%s\n' "$1" | jq -rs --argjson features "$(features_json)" '
     def need($e; $fields): $fields[] as $f | select($e[$f] == null) | "\($e._file): \($e.id // "?"): \($e.kind) needs \"\($f)\"";
     (.[] | . as $e |
       (["id", "kind", "why", "profile"][] as $f | select($e[$f] == null) | "\($e._file): \($e.id // "?"): every entry needs \"\($f)\""),
       (select(($e.profile != "run") and ($e.profile != "dev")) | "\($e._file): \($e.id): profile must be run or dev, not \($e.profile)"),
+      (select($e.enabled_by != null and (($e.enabled_by | type) != "array" or ($e.enabled_by | length) == 0
+              or ($e.enabled_by | any(. as $f | $features | index($f) | not))))
+        | "\($e._file): \($e.id): enabled_by is a list of the features \($features | join(", ")), not \($e.enabled_by | tojson)"),
       (if $e.kind == "program" then need($e; ["command", "install", "platforms"]),
          (select($e.install.release != null) | $e.install.release
            | (select(.file == null) | "\($e._file): \($e.id): an install.release needs \"file\""),
@@ -1379,6 +1433,23 @@ install_socket_holder() {
   fi
 }
 
+# uninstall_socket_holder ENTRY: unload the holder and delete every
+# definition it renders, so the sockets it held are gone with it.
+uninstall_socket_holder() {
+  local e="$1" label path name
+  label="$(field "$e" .label)"
+  if [ "$(platform)" = linux ]; then
+    while IFS= read -r name; do
+      service_step systemctl "$SERVICE_SYSTEMCTL" --user disable --now "$label-$name.socket" || return 1
+    done < <(holder_names "$e")
+  fi
+  service_unload "$label" || { err "install: $(field "$e" .id): $SERVICE_FAILED_STEP failed"; return 1; }
+  while IFS=$'\t' read -r path name; do
+    if [ -f "$path" ]; then rm -f "$path"; say "install: removed $path"; fi
+  done < <(holder_definitions "$e")
+  service_forget || { err "install: $(field "$e" .id): $SERVICE_FAILED_STEP failed"; return 1; }
+}
+
 # service_files ENTRY: one "FROM<tab>TO" line per file a service copies from
 # the module into the cache.
 service_files() { printf '%s\n' "$1" | jq -r '(.files // [])[] | "\(.from)\t\(.to)"'; }
@@ -1457,7 +1528,53 @@ check_download() {
 
 check_entry() {
   STATUS=""; DETAIL=""; FIX=""
-  "check_$(field "$1" .kind)" "$1"
+  if entry_enabled "$1"; then
+    "check_$(field "$1" .kind)" "$1"
+  else
+    check_off "$1"
+  fi
+}
+
+# check_off ENTRY: an entry whose features are all off is met once nothing of
+# it that agent-repl put on the machine is left: no link of ours at its skill,
+# no definition or running copy of its service or socket holder. Every other
+# kind is never removed, so it is met as it stands.
+check_off() {
+  local e="$1" off dir label path name left=""
+  off="$(entry_features_off "$e")"
+  case "$(field "$e" .kind)" in
+    skill_link)
+      while IFS= read -r dir; do
+        check_retired_skill_link "$e" "$dir"
+        if [ "$STATUS" != ok ]; then DETAIL="$DETAIL, but $off"; FIX="re-run install to remove it"; return; fi
+      done < <(skills_dirs) ;;
+    service)
+      label="$(field "$e" .label)"
+      path="$(service_definition "$e")"
+      if [ -f "$path" ] || service_held "$label"; then
+        STATUS=outdated; DETAIL="$label is still installed, but $off"; FIX="re-run install to remove it"; return
+      fi ;;
+    socket_holder)
+      label="$(field "$e" .label)"
+      while IFS=$'\t' read -r path name; do
+        [ -f "$path" ] && left="$left $path"
+      done < <(holder_definitions "$e")
+      if [ -n "$left" ] || service_held "$label"; then
+        STATUS=outdated; DETAIL="$label is still installed, but $off"; FIX="re-run install to remove it"; return
+      fi ;;
+  esac
+  STATUS=ok; DETAIL="off: $off"
+}
+
+# install_off ENTRY: remove what check_off found left of an off entry.
+install_off() {
+  local e="$1"
+  case "$(field "$e" .kind)" in
+    skill_link) unlink_our_skill "$e" ;;
+    service) uninstall_entry "$e" ;;
+    socket_holder) uninstall_socket_holder "$e" ;;
+    *) return 1 ;;
+  esac
 }
 
 # ---------------------------------------------------------------------------
@@ -1752,17 +1869,24 @@ install_signing_identity() {
 # A grant needs the user's password, which install never asks for.
 install_sudo_grant() { return 1; }
 
+# unlink_our_skill ENTRY: remove the entry's link from every skills directory.
+# Only a link of ours comes out; a file or a foreign link is the user's.
+unlink_our_skill() {
+  local e="$1" src dir name
+  name="$(field "$e" .name)"
+  src="$(link_source "$e")"
+  while IFS= read -r dir; do
+    if [ -L "$dir/$name" ] && { [ "$(readlink "$dir/$name")" = "$src" ] || [ ! -e "$dir/$name" ]; }; then
+      rm -f "$dir/$name"
+    fi
+  done < <(skills_dirs)
+}
+
 install_skill_link() {
   local e="$1" src dir name
   name="$(field "$e" .name)"
   if [ "$(field "$e" .retired)" = true ]; then
-    src="$(link_source "$e")"
-    while IFS= read -r dir; do
-      # Only a link of ours comes out; a file or a foreign link is the user's.
-      if [ -L "$dir/$name" ] && { [ "$(readlink "$dir/$name")" = "$src" ] || [ ! -e "$dir/$name" ]; }; then
-        rm -f "$dir/$name"
-      fi
-    done < <(skills_dirs)
+    unlink_our_skill "$e"
     return
   fi
   src="$(link_source "$e")"
@@ -1821,6 +1945,9 @@ cmd_define_service() {
   if [ -z "$e" ]; then
     err "define-service: no service entry on $(platform) is labelled $label"; return 1
   fi
+  if ! entry_enabled "$e"; then
+    err "define-service: $(field "$e" .id) is off: $(entry_features_off "$e")"; return 1
+  fi
   write_service_definition "$e"
   say "define-service: wrote $(service_definition "$e")"
 }
@@ -1836,6 +1963,9 @@ cmd_ensure_holder() {
     | select((.platforms == null) or (.platforms | index($p)))')"
   if [ -z "$e" ]; then
     err "ensure-holder: no socket_holder entry on $(platform) has the id $id"; return 1
+  fi
+  if ! entry_enabled "$e"; then
+    err "ensure-holder: $(field "$e" .id) is off: $(entry_features_off "$e")"; return 1
   fi
   # A HOLDER ALREADY UP TO DATE AND LOADED IS LEFT ALONE: a reload is the one
   # moment its sockets close, and its probe failing is then the holder's own
@@ -1864,6 +1994,9 @@ cmd_ensure_service() {
     | select((.platforms == null) or (.platforms | index($p)))')"
   if [ -z "$e" ]; then
     err "ensure-service: no service entry on $(platform) is labelled $label"; return 1
+  fi
+  if ! entry_enabled "$e"; then
+    err "ensure-service: $(field "$e" .id) is off: $(entry_features_off "$e")"; return 1
   fi
   # THE SERVICES ARE EVERY WORKSPACE'S: built and installed from the main
   # checkout only, as install_service is.
@@ -2097,7 +2230,7 @@ cmd_check() {
 }
 
 cmd_install() {
-  local e unmet=0 kind
+  local e unmet=0 kind install
   while IFS= read -r e; do
     [ -n "$e" ] || continue
     check_entry "$e"
@@ -2107,7 +2240,8 @@ cmd_install() {
     if [ "$STATUS" = missing ] || [ "$STATUS" = outdated ]; then
       kind="$(field "$e" .kind)"
       say "install: $(field "$e" .id) is $STATUS ($DETAIL); installing"
-      if "install_$kind" "$e"; then
+      if entry_enabled "$e"; then install="install_$kind"; else install=install_off; fi
+      if "$install" "$e"; then
         check_entry "$e"
       else
         say "install: $(field "$e" .id) was not installed; it needs you: $FIX"

@@ -684,6 +684,7 @@
     },
     {
       "id": "skill-show-chess-game",
+      "enabled_by": ["chesscom"],
       "kind": "skill_link",
       "why": "the /show-chess-game skill, which CEE sessions use to draw a game in the feed",
       "profile": "run",
@@ -694,6 +695,7 @@
     },
     {
       "id": "skill-gns-auth-renew",
+      "enabled_by": ["chesscom", "slack"],
       "kind": "skill_link",
       "why": "the /gns-auth-renew skill, which renews an expired GNS token through the work account's Chrome profile from any repository",
       "profile": "run",
@@ -805,6 +807,7 @@
     },
     {
       "id": "skill-create-or-update-skill",
+      "enabled_by": ["chesscom"],
       "kind": "skill_link",
       "why": "the /create-or-update-skill skill, which lives in the explanation-engine repository",
       "profile": "run",

@@ -127,6 +127,9 @@
         "darwin",
         "linux"
       ],
+      "env_passthrough": [
+        "AGENT_REPL_SLACK"
+      ],
       "label": "com.agentrepl.watcher",
       "args": [
         "--socket",
@@ -217,6 +220,7 @@
     },
     {
       "id": "socket-holder-chessboard",
+      "enabled_by": ["chesscom"],
       "kind": "socket_holder",
       "why": "keeps the chess board service's socket open across every restart of the service, so the daemon's connect queues instead of failing while no service accepts (docs/investigations/2026-11-18-stable-sockets-design.md)",
       "profile": "run",
@@ -236,6 +240,7 @@
     },
     {
       "id": "service-chessboard",
+      "enabled_by": ["chesscom"],
       "kind": "service",
       "why": "the chess board service, which builds and runs the CEE CLI webapp and keeps each feed chess board's state, kept running by the platform's service manager so a daemon deploy never interrupts it",
       "profile": "run",
@@ -411,10 +416,10 @@
     },
     {
       "id": "gns",
+      "enabled_by": ["slack"],
       "kind": "program",
-      "why": "the daemon follows and posts in Slack threads, and runs the Slack reaction initiator, through the user's own gns command line (internal/gnsclient); without it those verbs answer unreachable and nothing else is affected",
+      "why": "the Slack features read and follow Slack, and run the Slack reaction initiator, through the user's own gns command line (internal/gnsclient)",
       "profile": "run",
-      "optional": true,
       "platforms": [
         "darwin",
         "linux"
