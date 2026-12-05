@@ -2,12 +2,13 @@ import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import { profileFromProto } from "../../src/engine/profile.js";
 import { shimv1 } from "../../src/proto.js";
+import { agentProfile } from "../service/requests.js";
 
 describe("profileFromProto", () => {
   it.each([
     {
       name: "an agent profile",
-      wire: create(shimv1.SessionProfileSchema, { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } }),
+      wire: agentProfile(),
       want: { kind: "agent", standing: "linked_workspace", landing: "through_queue", tools: { chessBoard: false } },
     },
     {
