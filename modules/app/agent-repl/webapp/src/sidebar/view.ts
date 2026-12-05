@@ -4,13 +4,11 @@
  * page".
  *
  * Every workspace has its own page, and each page draws the view the roster
- * push carries — a section's fold (`RosterRepoSection.fold`,
- * `RosterMergedSection.fold`, `RosterBacklogSection.fold`,
- * `RosterOpenSection.fold`), a band section's height
- * (`RosterBacklogSection.height` and its siblings, `section-resize.ts`), and whether the open section's repository
- * sections show their merge queues (`RosterOpenSection.shows`,
- * `merge-queue-view.ts`) — so a change asked for in one page reaches every
- * page on the same push.
+ * push carries — a space's fold (`RosterOpenRow.children_fold`, on the
+ * space's lead), a band section's fold (`RosterMergedSection.fold`,
+ * `RosterBacklogSection.fold`, `RosterOpenSection.fold`) and a band section's
+ * height (`RosterBacklogSection.height` and its siblings, `section-resize.ts`)
+ * — so a change asked for in one page reaches every page on the same push.
  *
  * THE GESTURE IS INSTANT. A change the user asks for is painted on this page
  * at once and HELD until the wire agrees: a push drawn while the ask is in
@@ -52,7 +50,7 @@ export function heightViewKey(sectionKey: string): string {
   return `height:${sectionKey}`;
 }
 
-/** The attribute a section's fold control, its header, carries (`section-fold.ts`). */
+/** The attribute a section's fold control, its header, carries (`fold.ts`). */
 export const FOLD_CONTROL_ATTRIBUTE = "data-section-fold";
 
 /**

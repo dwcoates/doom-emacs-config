@@ -8,13 +8,14 @@ import { SelectInEditorResponseSchema } from "../../../proto/gen/ts/agentrepl/v1
 import { SetWorkspaceBackloggedResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_set_workspace_backlogged_pb";
 import { UpdateSidebarViewResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_sidebar_view_pb";
 import {
+  RosterOpenRowChildrenCollapsedSchema,
   RosterOpenRowRepositoryBlockSchema,
   RosterOpenRowRepositoryDividerSchema,
   RosterRowSchema,
   type RosterOpenRow,
   type RosterRowWhenSchema,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
-import { withCover, withRepositoryBlocks } from "../roster-families.js";
+import { spaceRow, withCover, withRepositoryBlocks } from "../roster-families.js";
 import { liveElapsedClock, liveElapsedReading } from "../../src/elapsed-clock.js";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import { drawNamePrefix } from "../../src/name-prefix.js";
@@ -52,6 +53,12 @@ import {
   REPOSITORY_DIVIDER_CLASS,
   drawRosterOpenRowRepositoryBlock,
   drawRosterOpenRowRepositoryDivider,
+  CURRENT_ATTRIBUTE,
+  CURRENT_CLASS,
+  drawnHighlight,
+  paintCurrent,
+  selectOrFold,
+  swallowMarkClick,
 } from "../../src/sidebar/row.js";
 import { REVEAL_MARGIN_PX } from "../../src/topbar/clamp.js";
 import { drawStatusMark } from "../../src/status-mark.js";
@@ -1634,6 +1641,230 @@ describe("the row click", () => {
     expect(drawn.querySelector(":scope > .sb-refusal")?.getAttribute("data-arm")).toBe(
       "unknownWorkspace",
     );
+  });
+});
+
+/**
+ * A sidebar whose daemon records every select and fold it is asked for, in
+ * order; `first` settles with the first of either.
+ */
+function clickRecording(): { calls: string[]; first: Promise<string>; sc: ReturnType<typeof sidebarContext> } {
+  const calls: string[] = [];
+  let heard: (call: string) => void = () => undefined;
+  const first = new Promise<string>((resolve) => (heard = resolve));
+  const note = (call: string): void => {
+    calls.push(call);
+    heard(call);
+  };
+  const sc = sidebarContext(
+    appContext({
+      selectInEditor: (request) => {
+        note(`select ${request.workspace?.id ?? ""}`);
+        return SELECT_OK;
+      },
+      updateSidebarView: (request) => {
+        const change = request.change;
+        note(
+          change.case === "foldSection" && change.value.section.case === "space"
+            ? `${change.value.fold.case ?? "?"} ${change.value.section.value.id}`
+            : `view ${change.case ?? "?"}`,
+        );
+        return create(UpdateSidebarViewResponseSchema, { result: { case: "success", value: {} } });
+      },
+    }),
+  );
+  return { calls, first, sc };
+}
+
+/** A parent ws-1, the selection when CURRENT, with one child ws-2, its children folded when COLLAPSED. */
+function parent(current: boolean, collapsed = false): RosterOpenRow {
+  const open = openRow(row({ id: "ws-1", current, children: [row({ id: "ws-2" })] }));
+  if (collapsed && open.childrenFold !== undefined) open.childrenFold.fold = { case: "collapsed", value: create(RosterOpenRowChildrenCollapsedSchema, {}) };
+  return open;
+}
+
+describe("the row's click rule", () => {
+  afterEach(() => document.body.replaceChildren());
+
+  it("selects a parent row that is not the selection", async () => {
+    // Arrange
+    const { first, sc } = clickRecording();
+    const drawn = drawRosterFamily(parent(false), sc, "R");
+    document.body.appendChild(drawn);
+    // Act
+    lineOf(drawn).click();
+    // Assert
+    expect(await first).toBe("select ws-1");
+  });
+
+  it("collapses the children of an expanded parent row that is the selection", async () => {
+    // Arrange
+    const { first, sc } = clickRecording();
+    const drawn = drawRosterFamily(parent(true), sc, "R");
+    document.body.appendChild(drawn);
+    // Act
+    lineOf(drawn).click();
+    // Assert
+    expect(await first).toBe("collapse ws-1");
+  });
+
+  it("expands the children of a collapsed parent row that is the selection", async () => {
+    // Arrange
+    const { first, sc } = clickRecording();
+    const drawn = drawRosterFamily(parent(true, true), sc, "R");
+    document.body.appendChild(drawn);
+    // Act
+    lineOf(drawn).click();
+    // Assert
+    expect(await first).toBe("expand ws-1");
+  });
+
+  it("paints the collapse of the selected parent at once", () => {
+    // Arrange
+    const { sc } = clickRecording();
+    const drawn = drawRosterFamily(parent(true), sc, "R");
+    document.body.appendChild(drawn);
+    // Act
+    lineOf(drawn).click();
+    // Assert
+    expect(drawn.classList.contains("folded")).toBe(true);
+  });
+
+  it("selects again a row with no children that is the selection", async () => {
+    // Arrange
+    const { first, sc } = clickRecording();
+    const drawn = drawRosterFamily(openRow(row({ id: "ws-1", current: true })), sc, "R");
+    document.body.appendChild(drawn);
+    // Act
+    lineOf(drawn).click();
+    // Assert
+    expect(await first).toBe("select ws-1");
+  });
+
+  it("folds the row the page shows ahead of the roster, as drawn", async () => {
+    // Arrange
+    const { first, sc } = clickRecording();
+    sc.shownAhead = () => "ws-1";
+    const drawn = drawRosterFamily(parent(false), sc, "R");
+    document.body.appendChild(drawn);
+    // Act
+    lineOf(drawn).click();
+    // Assert
+    expect(await first).toBe("collapse ws-1");
+  });
+
+  it("folds the collapsed children's row from the wire", () => {
+    expect(drawRosterFamily(parent(false, true), sidebarContext(), "R").classList.contains("folded")).toBe(true);
+  });
+});
+
+describe("the status mark", () => {
+  afterEach(() => document.body.replaceChildren());
+
+  it.each([
+    { name: "a selected parent", open: () => parent(true) },
+    { name: "a parent not selected", open: () => parent(false) },
+    { name: "a childless row", open: () => openRow(row({ id: "ws-1" })) },
+  ])("neither folds nor selects on a click of $name's mark", ({ open }) => {
+    // Arrange
+    const { calls, sc } = clickRecording();
+    const drawn = drawRosterFamily(open(), sc, "R");
+    document.body.appendChild(drawn);
+    // Act
+    dotOf(drawn).click();
+    // Assert
+    expect([calls, drawn.classList.contains("folded")]).toEqual([[], false]);
+  });
+
+  it("is never a fold control", () => {
+    expect(dotOf(drawRosterFamily(parent(true), sidebarContext(), "R")).hasAttribute("data-section-fold")).toBe(false);
+  });
+});
+
+describe("swallowMarkClick", () => {
+  it("keeps a click on the mark from reaching the row", () => {
+    // Arrange
+    const line = document.createElement("div");
+    const mark = document.createElement("span");
+    line.appendChild(mark);
+    let reached = 0;
+    line.addEventListener("click", () => (reached += 1));
+    swallowMarkClick(mark);
+    // Act
+    mark.click();
+    // Assert
+    expect(reached).toBe(0);
+  });
+});
+
+describe("paintCurrent", () => {
+  it.each([true, false])("paints the class and the attribute together (%s)", (highlighted) => {
+    // Arrange
+    const el = document.createElement("div");
+    paintCurrent(el, !highlighted);
+    // Act
+    paintCurrent(el, highlighted);
+    // Assert
+    expect([el.classList.contains(CURRENT_CLASS), el.hasAttribute(CURRENT_ATTRIBUTE)]).toEqual([highlighted, highlighted]);
+  });
+});
+
+describe("drawnHighlight", () => {
+  const ws1 = create(WorkspaceRefSchema, { id: "ws-1", dir: "/w/ws-1" });
+
+  it.each([true, false])("follows the wire's current (%s) while no page is shown ahead", (current) => {
+    expect(drawnHighlight(sidebarContext(), ws1, current)).toBe(current);
+  });
+
+  it("follows the page shown ahead over the wire", () => {
+    // Arrange
+    const sc = sidebarContext();
+    sc.shownAhead = () => "ws-2";
+    // Act / Assert
+    expect([drawnHighlight(sc, ws1, true), drawnHighlight(sc, create(WorkspaceRefSchema, { id: "ws-2" }), false)]).toEqual([false, true]);
+  });
+});
+
+describe("selectOrFold", () => {
+  afterEach(() => document.body.replaceChildren());
+
+  /** A drawn element, current when CURRENT, and a fold gesture that records its calls. */
+  function arrange(current: boolean, withFold: boolean) {
+    const { calls, first, sc } = clickRecording();
+    const drawn = document.createElement("div");
+    paintCurrent(drawn, current);
+    document.body.appendChild(drawn);
+    const folds: HTMLElement[] = [];
+    const fold = withFold ? { foldKey: "space:ws-1", gesture: (box: HTMLElement) => void folds.push(box) } : undefined;
+    return { calls, first, sc, drawn, folds, fold };
+  }
+
+  it("selects an element not drawn as the selection, even one leading a space", async () => {
+    const { first, sc, drawn, folds, fold } = arrange(false, true);
+    selectOrFold({ drawn, box: drawn, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold });
+    expect([await first, folds]).toEqual(["select ws-1", []]);
+  });
+
+  it("folds the box of the selection leading a space, selecting nothing", () => {
+    const { calls, sc, drawn, folds, fold } = arrange(true, true);
+    const box = document.createElement("section");
+    selectOrFold({ drawn, box, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold });
+    expect([folds, calls]).toEqual([[box], []]);
+  });
+
+  it("selects again the selection leading no space", async () => {
+    const { first, sc, drawn, fold } = arrange(true, false);
+    selectOrFold({ drawn, box: drawn, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold });
+    expect(await first).toBe("select ws-1");
+  });
+});
+
+describe("drawRosterFamily on a space's header", () => {
+  it("refuses a row leading a space as a malformed view", () => {
+    // Arrange
+    const open = spaceRow(row({ id: "lead" }), { name: "s", kind: { case: "mergeQueue", value: {} } }, []);
+    // Act / Assert
+    expect(() => drawRosterFamily(open, sidebarContext(), "R")).toThrow(/R\.space/);
   });
 });
 

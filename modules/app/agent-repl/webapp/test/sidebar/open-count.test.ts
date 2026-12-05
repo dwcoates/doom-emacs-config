@@ -52,7 +52,7 @@ describe("tabUnfolded", () => {
 describe("the Open heading's count", () => {
   it("is spelled unfolded over total", () => {
     // Arrange
-    const wire = roster({ repos: [repoSection({ id: "repo-1", rows: [row({ id: "p" })], count: 9, unfolded: 8 })] });
+    const wire = roster({ repos: [repoSection({ id: "repo-1", rows: [row({ id: "p" })] })], openCount: 9, openUnfolded: 8 });
 
     // Act
     const drawn = drawWorkspaceRoster(wire, sidebarContext());

@@ -1,0 +1,389 @@
+// @vitest-environment jsdom
+// The header of a space, drawn in place of its lead's row. See src/sidebar/space-header.ts.
+import { create } from "@bufbuild/protobuf";
+import { afterEach, describe, expect, it } from "vitest";
+import { SelectInEditorResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_select_in_editor_pb";
+import { UpdateSidebarViewResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_sidebar_view_pb";
+import {
+  RosterFoldHidesSchema,
+  RosterOpenRowTabSchema,
+  RosterRepoDivergenceSchema,
+  type RosterOpenRow,
+} from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
+import { MalformedView } from "../../src/rpc/malformed.js";
+import { spaceOf, type RepositorySpace, type Space } from "../../src/sidebar/entries.js";
+import { FOLD_HIDES_CLASS } from "../../src/sidebar/fold-hides.js";
+import {
+  drawRepositorySpace,
+  drawRosterRepoDivergence,
+  drawSpaceBlocks,
+  drawSubsectionSpace,
+  headerTakesTab,
+  repaintSpaceHeader,
+  spaceHeadOf,
+  spaceKindName,
+} from "../../src/sidebar/space-header.js";
+import { withRepositoryBlocks } from "../roster-families.js";
+import { appContext, repoSection, row, sidebarContext } from "./harness.js";
+
+/**
+ * A sidebar whose daemon records every select and space fold, in order;
+ * `first` settles with the first.
+ */
+function recording(): { calls: string[]; first: Promise<string>; sc: ReturnType<typeof sidebarContext> } {
+  const calls: string[] = [];
+  let heard: (call: string) => void = () => undefined;
+  const first = new Promise<string>((resolve) => (heard = resolve));
+  const note = (call: string): void => {
+    calls.push(call);
+    heard(call);
+  };
+  const sc = sidebarContext(
+    appContext({
+      selectInEditor: (request) => {
+        note(`select ${request.workspace?.id ?? ""}`);
+        return create(SelectInEditorResponseSchema, { result: { case: "success", value: { route: { case: "relayed", value: {} } } } });
+      },
+      updateSidebarView: (request) => {
+        const change = request.change;
+        note(
+          change.case === "foldSection" && change.value.section.case === "space"
+            ? `${change.value.fold.case ?? "?"} ${change.value.section.value.id}`
+            : `view ${change.case ?? "?"}`,
+        );
+        return create(UpdateSidebarViewResponseSchema, { result: { case: "success", value: {} } });
+      },
+    }),
+  );
+  return { calls, first, sc };
+}
+
+/** Repository repo-1's lead, with the init's members, and its space as read. */
+function repository(init: Parameters<typeof repoSection>[0] = { id: "repo-1" }): { lead: RosterOpenRow; space: RepositorySpace } {
+  const lead = repoSection(init);
+  return { lead, space: spaceOf(lead, "R") as RepositorySpace };
+}
+
+/** Subsection-kind KIND's header from a repository holding it, and its space as read. */
+function subsection(
+  kind: "subsection" | "oneShots" | "mergeQueue",
+  init: { collapsed?: boolean; current?: boolean; rows?: ReturnType<typeof row>[]; foldHides?: number; tabbed?: boolean } = {},
+): { lead: RosterOpenRow; space: Space } {
+  const lead = repoSection({ id: "repo-1", subsections: [{ id: "s1", kind, ...init }] }).children[0];
+  return { lead, space: spaceOf(lead, "S") as Space };
+}
+
+/** The parts of a header, by class, in order. */
+const parts = (head: HTMLElement): string[] => [...head.children].map((el) => el.className);
+
+describe("spaceKindName", () => {
+  it.each([
+    [{ case: "repository" as const, repository: { id: "r" } as never, divergence: {} as never }, "repository"],
+    [{ case: "subsection" as const, id: "s" }, "subsection"],
+    [{ case: "oneShots" as const, id: "o" }, "one-shots"],
+    [{ case: "mergeQueue" as const }, "merge-queue"],
+  ])("names %o", (kind, want) => {
+    expect(spaceKindName(kind)).toBe(want);
+  });
+});
+
+describe("drawRosterRepoDivergence", () => {
+  it.each([
+    [{ state: { case: "pending" as const, value: {} } }, "ahead/behind not measured yet"],
+    [{ state: { case: "counted" as const, value: { branch: "master", upstream: "origin/master", ahead: 2, behind: 7 } } }, "master: 2 ahead, 7 behind origin/master"],
+    [{ state: { case: "noUpstream" as const, value: { branch: "main" } } }, "main tracks no upstream"],
+    [{ state: { case: "failed" as const, value: { reason: "offline" } } }, "ahead/behind unknown: offline"],
+  ])("words %o", (divergence, want) => {
+    expect(drawRosterRepoDivergence(create(RosterRepoDivergenceSchema, divergence), "d")).toBe(want);
+  });
+
+  it("refuses an unset measurement arm as a malformed view", () => {
+    expect(() => drawRosterRepoDivergence(create(RosterRepoDivergenceSchema, {}), "divergence")).toThrow(MalformedView);
+  });
+});
+
+describe("headerTakesTab", () => {
+  it.each([
+    [{ case: "numbered" as const, value: { number: 3 } }, true],
+    [{ case: "folded" as const, value: {} }, true],
+    [{ case: "untabbed" as const, value: {} }, false],
+  ])("reads %o", (tab, want) => {
+    // Arrange
+    const { lead } = repository();
+    lead.tab = create(RosterOpenRowTabSchema, { tab });
+    // Act / Assert
+    expect(headerTakesTab(lead, "R")).toBe(want);
+  });
+
+  it("refuses a header with no tab", () => {
+    const { lead } = repository();
+    lead.tab = undefined;
+    expect(() => headerTakesTab(lead, "R")).toThrow(/R\.tab/);
+  });
+});
+
+describe("drawRepositorySpace", () => {
+  afterEach(() => document.body.replaceChildren());
+
+  it("draws today's repository section box, naming its repository and its fold", () => {
+    // Act
+    const drawn = drawRepositorySpace(repository().lead, repository().space, sidebarContext(), "R");
+    // Assert
+    expect([drawn.element.className, drawn.element.getAttribute("data-repository"), drawn.element.getAttribute("data-section")]).toEqual([
+      "repo repo-section",
+      "repo-1",
+      "space:lead-repo-1",
+    ]);
+  });
+
+  it("draws the header as the lead's row of kind repository", () => {
+    const drawn = drawRepositorySpace(repository().lead, repository().space, sidebarContext(), "R");
+    expect([drawn.head.className, drawn.head.getAttribute("data-space-lead"), drawn.head.getAttribute("data-space-kind")]).toEqual([
+      "repo-head",
+      "lead-repo-1",
+      "repository",
+    ]);
+  });
+
+  it("labels the header with the space's name, the divergence its hover", () => {
+    const { lead, space } = repository({ id: "repo-1", label: "Doom", divergence: { state: { case: "noUpstream", value: { branch: "main" } } } });
+    const drawn = drawRepositorySpace(lead, space, sidebarContext(), "R");
+    expect([drawn.label.className, drawn.label.textContent, drawn.label.title]).toEqual(["sb-label", "Doom", "main tracks no upstream"]);
+  });
+
+  it("draws an untabbed header as today's: its label and its new-subsection control", () => {
+    const drawn = drawRepositorySpace(repository().lead, repository().space, sidebarContext(), "R");
+    expect(parts(drawn.head)).toEqual(["sb-label", "sb-add"]);
+  });
+
+  it("draws a tab slot before the label of a header whose lead takes a tab", () => {
+    const { lead, space } = repository({ id: "repo-1", lead: { tabbed: true } });
+    expect(parts(drawRepositorySpace(lead, space, sidebarContext(), "R").head)).toEqual(["sb-num", "sb-label", "sb-add"]);
+  });
+
+  it("stamps its rows list as the repository's own", () => {
+    const drawn = drawRepositorySpace(repository().lead, repository().space, sidebarContext(), "R");
+    expect([drawn.body.className, drawn.body.getAttribute("data-subsection")]).toEqual(["rows", ""]);
+  });
+
+  it.each([true, false])("draws the header selected while its lead is the selection (%s)", (current) => {
+    const { lead, space } = repository({ id: "repo-1", lead: { current } });
+    const head = drawRepositorySpace(lead, space, sidebarContext(), "R").head;
+    expect([head.classList.contains("current"), head.hasAttribute("data-current")]).toEqual([current, current]);
+  });
+
+  it("draws the header selected while its lead's page is shown ahead of the roster", () => {
+    const sc = sidebarContext();
+    sc.shownAhead = () => "lead-repo-1";
+    expect(drawRepositorySpace(repository().lead, repository().space, sc, "R").head.classList.contains("current")).toBe(true);
+  });
+
+  it.each([true, false])("folds the box as the wire says (%s)", (collapsed) => {
+    const { lead, space } = repository({ id: "repo-1", collapsed, rows: [row({ id: "ws-1" })] });
+    expect(drawRepositorySpace(lead, space, sidebarContext(), "R").element.classList.contains("folded")).toBe(collapsed);
+  });
+
+  it("makes the header a fold control only while the space has members", () => {
+    const empty = drawRepositorySpace(repository().lead, repository().space, sidebarContext(), "R").head;
+    const { lead, space } = repository({ id: "repo-1", rows: [row({ id: "ws-1" })] });
+    const full = drawRepositorySpace(lead, space, sidebarContext(), "R").head;
+    expect([empty.hasAttribute("data-section-fold"), full.getAttribute("data-folded")]).toEqual([false, "false"]);
+  });
+
+  it("draws the fold indicator after the label", () => {
+    const { lead, space } = repository({ id: "repo-1", collapsed: true, foldHides: 3, rows: [row({ id: "ws-1" })] });
+    const drawn = drawRepositorySpace(lead, space, sidebarContext(), "R");
+    expect([parts(drawn.head), drawn.element.hasAttribute("data-fold-hides")]).toEqual([["sb-label", FOLD_HIDES_CLASS, "sb-add"], true]);
+  });
+});
+
+describe("drawSubsectionSpace", () => {
+  it.each([
+    ["subsection", "s1", "s1"],
+    ["oneShots", "s1", "s1"],
+    ["mergeQueue", null, null],
+  ] as const)("stamps a %s space's box and rows list with its key (%s)", (kind, box, rows) => {
+    const { lead, space } = subsection(kind);
+    const drawn = drawSubsectionSpace(lead, space, sidebarContext(), "S");
+    expect([drawn.element.getAttribute("data-subsection"), drawn.body.getAttribute("data-subsection")]).toEqual([box, rows]);
+  });
+
+  it.each([
+    ["subsection", "subsection"],
+    ["oneShots", "one-shots"],
+    ["mergeQueue", "merge-queue"],
+  ] as const)("draws today's subsection box for a %s space", (kind, name) => {
+    const { lead, space } = subsection(kind);
+    const drawn = drawSubsectionSpace(lead, space, sidebarContext(), "S");
+    expect([drawn.element.className, drawn.head.className, drawn.label.className, drawn.element.getAttribute("data-space-kind")]).toEqual([
+      "sb-subsection",
+      "sb-subsection-head",
+      "sb-subsection-label",
+      name,
+    ]);
+  });
+
+  it.each([
+    ["subsection", ["sb-subsection-label", "sb-subsection-delete"]],
+    ["oneShots", ["sb-subsection-label"]],
+    ["mergeQueue", ["sb-subsection-label"]],
+  ] as const)("draws only a subsection the user made with its ×: %s", (kind, want) => {
+    const { lead, space } = subsection(kind);
+    expect(parts(drawSubsectionSpace(lead, space, sidebarContext(), "S").head)).toEqual(want);
+  });
+
+  it.each([
+    ["subsection", "double-click to rename"],
+    ["oneShots", ""],
+  ] as const)("offers the rename on the name of a %s space: %s", (kind, title) => {
+    const { lead, space } = subsection(kind);
+    expect(drawSubsectionSpace(lead, space, sidebarContext(), "S").label.title).toBe(title);
+  });
+
+  it("draws a tab slot before the name of a header whose lead takes a tab", () => {
+    const { lead, space } = subsection("oneShots", { tabbed: true });
+    expect(parts(drawSubsectionSpace(lead, space, sidebarContext(), "S").head)).toEqual(["sb-num", "sb-subsection-label"]);
+  });
+
+  it("draws the fold indicator after the name", () => {
+    const { lead, space } = subsection("subsection", { collapsed: true, foldHides: 2, rows: [row({ id: "ws-1" })] });
+    const drawn = drawSubsectionSpace(lead, space, sidebarContext(), "S");
+    expect(drawn.label.nextElementSibling?.textContent).toBe("(2)");
+  });
+
+  it("refuses a repository's space", () => {
+    const { lead, space } = repository();
+    expect(() => drawSubsectionSpace(lead, space, sidebarContext(), "S")).toThrow(/drawn as a subsection/);
+  });
+});
+
+describe("the header's click rule", () => {
+  afterEach(() => document.body.replaceChildren());
+
+  it("selects the lead of a repository whose lead is not the selection", async () => {
+    // Arrange
+    const { first, sc } = recording();
+    const { lead, space } = repository({ id: "repo-1", rows: [row({ id: "ws-1" })] });
+    const drawn = drawRepositorySpace(lead, space, sc, "R");
+    document.body.appendChild(drawn.element);
+    // Act
+    drawn.label.click();
+    // Assert
+    expect(await first).toBe("select lead-repo-1");
+  });
+
+  it.each([
+    { collapsed: false, ask: "collapse" },
+    { collapsed: true, ask: "expand" },
+  ])("asks the other fold of a selected repository by naming its lead ($ask)", async ({ collapsed, ask }) => {
+    // Arrange
+    const { first, sc } = recording();
+    const { lead, space } = repository({ id: "repo-1", collapsed, lead: { current: true }, rows: [row({ id: "ws-1" })] });
+    const drawn = drawRepositorySpace(lead, space, sc, "R");
+    document.body.appendChild(drawn.element);
+    // Act
+    drawn.head.click();
+    // Assert
+    expect(await first).toBe(`${ask} lead-repo-1`);
+  });
+
+  it("selects again a selected space with no members", async () => {
+    const { first, sc } = recording();
+    const { lead, space } = repository({ id: "repo-1", lead: { current: true } });
+    const drawn = drawRepositorySpace(lead, space, sc, "R");
+    document.body.appendChild(drawn.element);
+    drawn.head.click();
+    expect(await first).toBe("select lead-repo-1");
+  });
+
+  it("selects the merge queue space's lead while it is not the selection", async () => {
+    const { first, sc } = recording();
+    const { lead, space } = subsection("mergeQueue", { rows: [row({ id: "ws-1" })] });
+    const drawn = drawSubsectionSpace(lead, space, sc, "S");
+    document.body.appendChild(drawn.element);
+    drawn.head.click();
+    expect(await first).toBe("select s1");
+  });
+
+  it("folds the one-shots space while its lead is the selection", async () => {
+    const { first, sc } = recording();
+    const { lead, space } = subsection("oneShots", { current: true, rows: [row({ id: "ws-1" })] });
+    const drawn = drawSubsectionSpace(lead, space, sc, "S");
+    document.body.appendChild(drawn.element);
+    drawn.head.click();
+    expect(await first).toBe("collapse s1");
+  });
+
+  it("neither selects nor folds on a click of a subsection's ×", () => {
+    // Arrange
+    const { calls, sc } = recording();
+    const { lead, space } = subsection("subsection", { current: true, rows: [row({ id: "ws-1" })] });
+    const drawn = drawSubsectionSpace(lead, space, sc, "S");
+    document.body.appendChild(drawn.element);
+    // Act
+    (drawn.head.querySelector(".sb-subsection-delete") as HTMLElement).click();
+    // Assert
+    expect([calls.filter((call) => !call.startsWith("view")), drawn.element.classList.contains("folded")]).toEqual([[], false]);
+  });
+});
+
+describe("drawSpaceBlocks", () => {
+  it("draws one block per repository the lead holds workspaces of, in order", () => {
+    const lead = withRepositoryBlocks(repoSection({ id: "repo-1" }), [
+      { repo: "repo-2", rows: [row({ id: "x" })] },
+      { repo: "repo-3", rows: [row({ id: "y" })] },
+    ]);
+    expect(drawSpaceBlocks(lead, sidebarContext(), "R").map((block) => block.getAttribute("data-repository-block"))).toEqual(["repo-2", "repo-3"]);
+  });
+
+  it("draws none for a lead with no other repository's workspace", () => {
+    expect(drawSpaceBlocks(repoSection({ id: "repo-1" }), sidebarContext(), "R")).toEqual([]);
+  });
+});
+
+describe("spaceHeadOf", () => {
+  it("answers the box's one header", () => {
+    const drawn = drawRepositorySpace(repository().lead, repository().space, sidebarContext(), "R");
+    expect(spaceHeadOf(drawn.element, "R")).toBe(drawn.head);
+  });
+
+  it("refuses a box drawn with no header", () => {
+    expect(() => spaceHeadOf(document.createElement("div"), "R")).toThrow(/drawn with 0 headers/);
+  });
+});
+
+describe("repaintSpaceHeader", () => {
+  it("repaints the highlight a switch moved, in place", () => {
+    // Arrange
+    const drawn = drawRepositorySpace(repository().lead, repository().space, sidebarContext(), "R");
+    const { lead, space } = repository({ id: "repo-1", lead: { current: true } });
+    // Act
+    const repainted = repaintSpaceHeader(drawn.element, lead, space, sidebarContext(), "R");
+    // Assert
+    expect([repainted, drawn.head.classList.contains("current")]).toEqual([1, true]);
+  });
+
+  it("repaints the fold indicator, in place", () => {
+    // Arrange
+    const { lead: before, space } = repository({ id: "repo-1", collapsed: true, rows: [row({ id: "ws-1" })] });
+    const drawn = drawRepositorySpace(before, space, sidebarContext(), "R");
+    const { lead } = repository({ id: "repo-1", collapsed: true, rows: [row({ id: "ws-1" })] });
+    lead.foldHides = create(RosterFoldHidesSchema, { workspaces: 1 });
+    // Act
+    const repainted = repaintSpaceHeader(drawn.element, lead, space, sidebarContext(), "R");
+    // Assert
+    expect([repainted, drawn.label.nextElementSibling?.textContent]).toEqual([1, "(1)"]);
+  });
+
+  it("repaints nothing for the wire it was drawn from", () => {
+    const { lead, space } = repository();
+    const drawn = drawRepositorySpace(lead, space, sidebarContext(), "R");
+    expect(repaintSpaceHeader(drawn.element, lead, space, sidebarContext(), "R")).toBe(0);
+  });
+
+  it("refuses a header drawn for another lead", () => {
+    const drawn = drawRepositorySpace(repository().lead, repository().space, sidebarContext(), "R");
+    const { lead, space } = repository({ id: "repo-1", lead: { id: "other" } });
+    expect(() => repaintSpaceHeader(drawn.element, lead, space, sidebarContext(), "R")).toThrow(/drawn for another lead/);
+  });
+});

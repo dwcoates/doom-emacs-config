@@ -17,6 +17,7 @@ import {
   recencyGutters,
 } from "../../src/sidebar/recency-gutters.js";
 import { captureLogRecords } from "../log-capture.js";
+import { repositoryLead, subsectionLead } from "../roster-families.js";
 
 type Reach = { direction: "older" | "newer"; presses: number } | null;
 
@@ -34,14 +35,7 @@ function open(id: string, reach: Reach, ...children: RosterOpenRow[]): RosterOpe
 /** An Open section of one repository: OWN rows, then one subsection per SUBS. */
 function view(own: RosterOpenRow[], ...subs: RosterOpenRow[][]): RosterRepositoryView {
   return create(RosterRepositoryViewSchema, {
-    sections: [
-      {
-        entries: [
-          ...own.map((row) => ({ entry: { case: "row" as const, value: row } })),
-          ...subs.map((rows) => ({ entry: { case: "subsection" as const, value: { openRows: { rows } } } })),
-        ],
-      },
-    ],
+    spaces: [repositoryLead("r", [...own, ...subs.map((rows, index) => subsectionLead(`sub-${index}`, rows))])],
   });
 }
 

@@ -46,7 +46,7 @@ const OPEN_FIT: FittedSection = { stops: stops(10), lines: 6 };
 
 const OK = create(UpdateSidebarViewResponseSchema, { result: { case: "success", value: {} } });
 const REFUSED = create(UpdateSidebarViewResponseSchema, {
-  result: { case: "error", value: { cause: { case: "unknownRepository", value: {} } } },
+  result: { case: "error", value: { cause: { case: "unknownWorkspace", value: {} } } },
 });
 
 /** The four sections a pane draws: class, fold key, whether folded, the lines the wire sized it to. */

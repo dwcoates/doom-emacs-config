@@ -23,13 +23,12 @@ import {
   type RosterBacklogRow,
   type RosterBacklogRows,
   type RosterOpenRow,
-  type RosterOpenRows,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import type { AttentionMarks, RailContext } from "./context.js";
 import { openScope, type DrawScope } from "./scope.js";
 import { drawRosterFamily, drawRosterRowWorkspace } from "./row.js";
 import { requireMessage } from "../rpc/strict.js";
-import { familyRows, pathedOpenRows, type PathedOpenRow } from "./entries.js";
+import { familyRows, type PathedOpenRow } from "./entries.js";
 import { pathedFamilies, type RowFamily } from "./family.js";
 import { placeChildren } from "../dom.js";
 
@@ -60,7 +59,8 @@ export interface RowKind<R extends RowFamily> {
 /**
  * ROW with every tab of its family cleared: what an open row DRAWS. A tab's
  * number is painted after every draw (`tab-numbers.ts`), so a push that only
- * renumbers tabs redraws no row.
+ * renumbers tabs redraws no row. A member row's family holds no space's
+ * header (`entries.ts`), so no header's tab slot is cleared here.
  */
 function withoutTabs(row: RosterOpenRow): RosterOpenRow {
   const out = clone(RosterOpenRowSchema, row);
@@ -98,8 +98,8 @@ function drawKeyed<R extends RowFamily>(entry: PathedRow<R> & { id: string }, ra
 
 /**
  * Draw ROWS, each under a scope of its own, recording each into INTO, and
- * answer their elements in order for the caller to place: a section's top
- * list stands its subsections among them.
+ * answer their elements in order for the caller to place: a repository
+ * space's list stands its subsections among them.
  */
 export function drawKeyedEntries<R extends RowFamily>(
   rows: ReadonlyArray<PathedRow<R>>,
@@ -110,14 +110,9 @@ export function drawKeyedEntries<R extends RowFamily>(
   return into.entries.map((entry) => entry.element);
 }
 
-/** Draw U's open rows into a fresh box, recording each into INTO. */
-export function drawKeyedRows(
-  u: RosterOpenRows,
-  rail: RailContext,
-  path: string,
-  into: KeyedRows,
-): HTMLElement {
-  return drawKeyedBox(pathedOpenRows(u, path), rail, into);
+/** Draw ROWS, open rows with their paths, into a fresh box, recording each into INTO. */
+export function drawKeyedRows(rows: readonly PathedOpenRow[], rail: RailContext, into: KeyedRows): HTMLElement {
+  return drawKeyedBox(rows, rail, into);
 }
 
 /** Draw U's backlogged rows into a fresh box, recording each into INTO. */
@@ -239,17 +234,11 @@ export function placeKeyedRows<R extends RowFamily>(box: HTMLElement, rows: Keye
 }
 
 /**
- * Bring KEPT, drawn into BOX, to U's open rows in place: the one-region form
- * of `reconcileKeyedRegions`.
+ * Bring KEPT, drawn into BOX, to ROWS, open rows with their paths, in place:
+ * the one-region form of `reconcileKeyedRegions`.
  */
-export function patchKeyedRows(
-  box: HTMLElement,
-  kept: KeyedRows,
-  u: RosterOpenRows,
-  rail: RailContext,
-  path: string,
-): Reconciled {
-  const result = reconcileKeyedRegions([{ kept, rows: pathedOpenRows(u, path) }], rail, OPEN_ROW);
+export function patchKeyedRows(box: HTMLElement, kept: KeyedRows, rows: readonly PathedOpenRow[], rail: RailContext): Reconciled {
+  const result = reconcileKeyedRegions([{ kept, rows }], rail, OPEN_ROW);
   placeKeyedRows(box, kept);
   return result;
 }

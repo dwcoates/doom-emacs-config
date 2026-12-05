@@ -35,10 +35,8 @@ import type { RailContext, SidebarContext } from "../../src/sidebar/context.js";
 import { frameQueue } from "../frame-queue.js";
 import { queryAll } from "../../src/dom.js";
 import { spyLog } from "../log-spy.js";
-import {
-  UpdateSidebarViewResponseSchema,
-  type UpdateSidebarViewRequest,
-} from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_sidebar_view_pb";
+import { UpdateSidebarViewResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_sidebar_view_pb";
+import { SelectInEditorResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_select_in_editor_pb";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import { cascadedValue, inRail } from "../stylesheet.js";
 import {
@@ -792,6 +790,78 @@ describe("dragging a subsection or a repository", () => {
   });
 });
 
+describe("dragging in the spaces the daemon places", () => {
+  it("lifts no row of the merge queue's space", () => {
+    // Arrange
+    const { sc } = arranged();
+    const pane = mount(roster({ repos: [repoSection({ id: "repo-1", subsections: [{ id: "mq", kind: "mergeQueue", rows: [row({ id: "m" })] }] })] }), sc);
+    layOut(sectionList(pane), 0);
+
+    // Act
+    pointer("pointerdown", rowLine(pane, "m"), 25);
+    pointer("pointermove", window, 45);
+
+    // Assert
+    expect([sc.arrange.layer.querySelector(`.${DRAG_GHOST_CLASS}`), sc.arrange.hold.holding()]).toEqual([null, false]);
+    pointer("pointerup", window, 45);
+  });
+
+  it("lifts no one-shots space by its header", () => {
+    // Arrange
+    const { sc } = arranged();
+    const pane = mount(roster({ repos: [repoSection({ id: "repo-1", subsections: [{ id: "sub-a" }, { id: "os", kind: "oneShots" }] })] }), sc);
+    layOut(sectionList(pane), 0);
+
+    // Act
+    pointer("pointerdown", pane.querySelector("[data-subsection='os'] > .sb-subsection-head") as Element, 25);
+    pointer("pointermove", window, 2);
+
+    // Assert
+    expect(sc.arrange.hold.holding()).toBe(false);
+    pointer("pointerup", window, 2);
+  });
+
+  it("offers the one-shots space's rows list to a dragged row", async () => {
+    // Arrange
+    const { sc, sent } = arranged();
+    const pane = mount(roster({ repos: [repoSection({ id: "repo-1", rows: [row({ id: "a" })], subsections: [{ id: "os", kind: "oneShots" }] })] }), sc);
+    layOut(sectionList(pane), 0);
+
+    // Act -- a (0 to 20) onto the empty one-shots space's header (20 to 40).
+    await drag(rowLine(pane, "a"), 5, 30);
+
+    // Assert
+    const change = sent[0]?.change;
+    expect(change?.case === "placeWorkspace" && change.value.into.case === "subsection" ? change.value.into.value.id : change?.case).toBe("os");
+  });
+
+  it("moves a block a repository's lead holds by naming the lead as its parent", async () => {
+    // Arrange
+    const { sc, sent } = arranged();
+    const lead = repoSection({
+      id: "repo-1",
+      blocks: [
+        { repo: "repo-2", rows: [row({ id: "b1" })] },
+        { repo: "repo-3", rows: [row({ id: "g1" })] },
+      ],
+    });
+    const pane = mount(roster({ repos: [lead, repoSection({ id: "repo-2" }), repoSection({ id: "repo-3" })] }), sc);
+    const blocks = [...sectionList(pane).querySelectorAll<HTMLElement>(`:scope > .${REPOSITORY_BLOCK_CLASS}`)];
+    boxAt(blocks[0], 0, 30);
+    boxAt(blocks[1], 30, 30);
+
+    // Act
+    await drag(blocks[1].querySelector(".sb-repo-divider")!, 35, 5);
+
+    // Assert
+    const change = sent[0]?.change;
+    expect(change?.case === "moveRepositoryBlock" ? [change.value.parent?.id, change.value.repository?.id] : change?.case).toEqual([
+      "lead-repo-1",
+      "repo-3",
+    ]);
+  });
+});
+
 describe("dragging a repository block", () => {
   /**
    * Repository repo-1's parents P (own child o, then a repo-2 block of b1 and
@@ -804,9 +874,9 @@ describe("dragging a repository block", () => {
       rows: [row({ id: "p", children: [row({ id: "o" })] }), ...(two ? [row({ id: "q" })] : [])],
     });
     const top = (index: number): RosterOpenRow => {
-      const entry = section.entries[index]?.entry;
-      if (entry?.case !== "row") throw new Error("test: a top-level row entry");
-      return entry.value;
+      const member = section.children[index];
+      if (member === undefined) throw new Error("test: a member row");
+      return member;
     };
     withRepositoryBlocks(top(0), [
       { repo: "repo-2", rows: [row({ id: "b1" })] },
@@ -1171,9 +1241,9 @@ describe("a nested row", () => {
     // Arrange -- repo-1's p (0 to 60) holds a repo-2 block (20 to 60) of b1 (40 to 60); repo-2's section holds z at 200.
     const { sc, sent, nested } = arranged();
     const section = repoSection({ id: "repo-1", rows: [row({ id: "p" })] });
-    const top = section.entries[0]?.entry;
-    if (top?.case !== "row") throw new Error("test: a top-level row entry");
-    withRepositoryBlocks(top.value, [{ repo: "repo-2", rows: [row({ id: "b1" })] }]);
+    const top = section.children[0];
+    if (top === undefined) throw new Error("test: a member row");
+    withRepositoryBlocks(top, [{ repo: "repo-2", rows: [row({ id: "b1" })] }]);
     const pane = mount(roster({ repos: [section, repoSection({ id: "repo-2", rows: [row({ id: "z" })] })] }), sc);
     boxAt(sectionList(pane), 0, 60);
     boxAt(pane.querySelector("[data-roster-row='p']")!, 0, 60);
@@ -1598,18 +1668,36 @@ describe("a drag stays inside its repository", () => {
 });
 
 describe("a subsection's fold", () => {
-  /** A context whose daemon records every UpdateSidebarView and answers success. */
-  function viewing(): { sc: RailContext & SidebarContext; asked: UpdateSidebarViewRequest[] } {
-    const asked: UpdateSidebarViewRequest[] = [];
+  /**
+   * A context whose daemon records every UpdateSidebarView and SelectInEditor,
+   * in order, and answers success; `first` settles with the first.
+   */
+  function viewing(): { sc: RailContext & SidebarContext; asked: string[]; first: Promise<string> } {
+    const asked: string[] = [];
+    let heard: (call: string) => void = () => undefined;
+    const first = new Promise<string>((resolve) => (heard = resolve));
+    const note = (call: string): void => {
+      asked.push(call);
+      heard(call);
+    };
     const sc = sidebarContext(
       appContext({
         updateSidebarView: (request) => {
-          asked.push(request);
+          const change = request.change;
+          note(
+            change.case === "foldSection" && change.value.section.case === "space"
+              ? `${change.value.fold.case ?? "?"} ${change.value.section.value.id}`
+              : `view ${change.case ?? "?"}`,
+          );
           return create(UpdateSidebarViewResponseSchema, { result: { case: "success", value: {} } });
+        },
+        selectInEditor: (request) => {
+          note(`select ${request.workspace?.id ?? ""}`);
+          return create(SelectInEditorResponseSchema, { result: { case: "success", value: { route: { case: "relayed", value: {} } } } });
         },
       }),
     );
-    return { sc, asked };
+    return { sc, asked, first };
   }
 
   /** Click EL as a pointer does: pressed and released first. */
@@ -1619,8 +1707,9 @@ describe("a subsection's fold", () => {
     el.click();
   };
 
-  const subsectionOf = (collapsed: boolean) =>
-    roster({ repos: [repoSection({ id: "repo-1", subsections: [{ id: "sub-1", rows: [row({ id: "ws-1" })], collapsed }] })] });
+  /** Repository repo-1 with subsection sub-1 holding ws-1, collapsed when COLLAPSED, its lead the selection when CURRENT. */
+  const subsectionOf = (collapsed: boolean, current = false) =>
+    roster({ repos: [repoSection({ id: "repo-1", subsections: [{ id: "sub-1", rows: [row({ id: "ws-1" })], collapsed, current }] })] });
 
   it.each([true, false])("draws the subsection folded as the daemon says (%s)", (collapsed) => {
     // Act
@@ -1634,51 +1723,50 @@ describe("a subsection's fold", () => {
     ]);
   });
 
-  it.each([
-    { collapsed: false, fold: "collapse" },
-    { collapsed: true, fold: "expand" },
-  ])("asks for the other fold from its triangle ($fold)", async ({ collapsed, fold }) => {
+  it("selects the subsection's lead from a click on its header while it is not the selection", async () => {
     // Arrange
-    const { sc, asked } = viewing();
-    const pane = mount(subsectionOf(collapsed), sc);
-
-    // Act
-    click(pane.querySelector(".sb-subsection [data-section-fold]") as HTMLElement);
-    await new Promise((resolve) => globalThis.setTimeout(resolve, 0));
-
-    // Assert
-    const change = asked[0]?.change;
-    expect(
-      change?.case === "foldSection" && change.value.section.case === "subsection"
-        ? [change.value.section.value.id, change.value.fold.case]
-        : change,
-    ).toEqual(["sub-1", fold]);
-  });
-
-  it("is folded by a click on its name, the whole header folding it", async () => {
-    // Arrange
-    const { sc, asked } = viewing();
+    const { sc, first } = viewing();
     const pane = mount(subsectionOf(false), sc);
 
     // Act
-    click(pane.querySelector(".sb-subsection-label") as HTMLElement);
-    await new Promise((resolve) => globalThis.setTimeout(resolve, 0));
+    click(pane.querySelector(".sb-subsection-head") as HTMLElement);
 
     // Assert
-    const change = asked[0]?.change;
-    expect(
-      change?.case === "foldSection" && change.value.section.case === "subsection"
-        ? [change.value.section.value.id, change.value.fold.case]
-        : change,
-    ).toEqual(["sub-1", "collapse"]);
+    expect(await first).toBe("select sub-1");
   });
 
-  it("refuses a subsection with no fold as a malformed view", () => {
+  it.each([
+    { collapsed: false, fold: "collapse" },
+    { collapsed: true, fold: "expand" },
+  ])("asks for the other fold, naming its lead, from a click on its header while it is the selection ($fold)", async ({ collapsed, fold }) => {
+    // Arrange
+    const { sc, first } = viewing();
+    const pane = mount(subsectionOf(collapsed, true), sc);
+
+    // Act
+    click(pane.querySelector(".sb-subsection-head") as HTMLElement);
+
+    // Assert
+    expect(await first).toBe(`${fold} sub-1`);
+  });
+
+  it("is folded by a click on its name while it is the selection, the whole header folding it", async () => {
+    // Arrange
+    const { sc, first } = viewing();
+    const pane = mount(subsectionOf(false, true), sc);
+
+    // Act
+    click(pane.querySelector(".sb-subsection-label") as HTMLElement);
+
+    // Assert
+    expect(await first).toBe("collapse sub-1");
+  });
+
+  it("refuses a subsection with no fold arm as a malformed view", () => {
     // Arrange
     const made = subsectionOf(false);
-    const entry = made.workspaces.repository!.sections[0].entries.find((e) => e.entry.case === "subsection")!.entry;
-    if (entry.case !== "subsection") throw new Error("the fixture has its subsection");
-    entry.value.fold = { case: undefined };
+    const header = made.workspaces.repository!.spaces[0].children.find((member) => member.space !== undefined)!;
+    if (header.childrenFold !== undefined) header.childrenFold.fold = { case: undefined };
 
     // Act / Assert
     expect(() => drawWorkspaceRoster(made, sidebarContext())).toThrow(MalformedView);

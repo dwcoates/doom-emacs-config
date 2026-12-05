@@ -65,7 +65,7 @@ describe("changeView", () => {
   it("repaints from the wire when the daemon refuses", async () => {
     const { sc } = daemon(() =>
       create(UpdateSidebarViewResponseSchema, {
-        result: { case: "error", value: { cause: { case: "unknownRepository", value: {} } } },
+        result: { case: "error", value: { cause: { case: "unknownWorkspace", value: {} } } },
       }),
     );
     const painted: boolean[] = [];
@@ -77,7 +77,7 @@ describe("changeView", () => {
   it("draws the refusal beside the control", async () => {
     const { sc } = daemon(() =>
       create(UpdateSidebarViewResponseSchema, {
-        result: { case: "error", value: { cause: { case: "unknownRepository", value: {} } } },
+        result: { case: "error", value: { cause: { case: "unknownWorkspace", value: {} } } },
       }),
     );
     const host = document.createElement("div");
@@ -85,7 +85,7 @@ describe("changeView", () => {
     host.appendChild(control);
     sc.view.track(KEY, false, () => undefined);
     await changeView(sc, { key: KEY, value: true, control, change: COLLAPSE_MERGED });
-    expect(host.querySelector(".refusal")?.getAttribute("data-arm")).toBe("unknownRepository");
+    expect(host.querySelector(".refusal")?.getAttribute("data-arm")).toBe("unknownWorkspace");
   });
 
   it("repaints from the wire when the daemon cannot be reached", async () => {
@@ -133,7 +133,7 @@ describe("changeViews", () => {
   it("repaints every piece from the wire when the daemon refuses", async () => {
     const { sc } = daemon(() =>
       create(UpdateSidebarViewResponseSchema, {
-        result: { case: "error", value: { cause: { case: "unknownRepository", value: {} } } },
+        result: { case: "error", value: { cause: { case: "unknownWorkspace", value: {} } } },
       }),
     );
     const painted: Array<number | null> = [];
@@ -154,13 +154,6 @@ describe("changeViews", () => {
 });
 
 describe("updateSidebarViewRefusal", () => {
-  it.each([
-    ["unknownRepository", "the daemon no longer has that repository"],
-    ["unknownSubsection", "the daemon no longer has that subsection"],
-  ] as const)("words %s", (arm, sentence) => {
-    expect(updateSidebarViewRefusal({ case: arm, value: {} } as never)).toBe(sentence);
-  });
-
   it("refuses an arm it does not know as a malformed view", () => {
     expect(() => updateSidebarViewRefusal({ case: "somethingNew" } as never)).toThrow(MalformedView);
   });

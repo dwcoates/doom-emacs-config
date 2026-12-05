@@ -1,26 +1,28 @@
 /**
- * roster-families — how a test roster carries its rows' families and tabs, in
- * the one shape the daemon sends (frontend.v1.WorkspaceRoster): the shared
- * `frontend.v1.RosterRow` holds no family, so each list wraps it in its own row
- * type with the children nested there, and each open row states its own tab.
+ * roster-families — how a test roster carries its rows' families, its spaces
+ * and its tabs, in the one shape the daemon sends (frontend.v1.WorkspaceRoster):
+ * the shared `frontend.v1.RosterRow` holds no family, so each list wraps it in
+ * its own row type with the children nested there, each open row states its
+ * own tab, and a space is its lead's open row carrying the space's header
+ * (frontend.v1.RosterOpenRow.space), its members its children.
  *
- * THE ONE PLACE TEST ROSTERS GET THEIR FAMILIES AND TABS, for the sidebar unit
- * harness (`test/sidebar/harness.ts`) and the integration fixtures
- * (`test/integration/fixtures.ts`) alike, so the two cannot build a family or
- * number a tab two ways.
+ * THE ONE PLACE TEST ROSTERS GET THEIR FAMILIES, SPACES AND TABS, for the
+ * sidebar unit harness (`test/sidebar/harness.ts`) and the integration
+ * fixtures (`test/integration/fixtures.ts`) alike, so the two cannot build a
+ * family or number a tab two ways.
  */
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import {
   RosterBacklogRowSchema,
+  RosterOpenRowChildrenFoldSchema,
   RosterOpenRowRepositoryBlockSchema,
   RosterOpenRowSchema,
   RosterOpenRowFoldCoverSchema,
+  RosterOpenRowSpaceSchema,
   RosterOpenRowTabSchema,
-  RosterRepoEntrySchema,
+  RosterRowSchema,
   type RosterBacklogRow,
   type RosterOpenRow,
-  type RosterRepoEntry,
-  type RosterRepoSection,
   type RosterRow,
 } from "../../proto/gen/ts/frontend/v1/sidebar_pb";
 
@@ -37,13 +39,17 @@ export function withFamily(row: RosterRow, children: readonly RosterRow[]): Rost
  * ROW as an open row, its family nested as open rows. Its tab is FOLDED until
  * `numberTabs` numbers it, as the daemon does, in the Open section's walk. No
  * fold covers it (frontend.v1.RosterOpenRow.fold_cover) until a test says so.
+ * A row with children carries their fold, expanded, as the daemon sets it on
+ * every row with a child (frontend.v1.RosterOpenRow.children_fold).
  */
 export function openRow(row: RosterRow): RosterOpenRow {
+  const children = (familyOf.get(row) ?? []).map(openRow);
   return create(RosterOpenRowSchema, {
     row,
     tab: { tab: { case: "folded", value: {} } },
     foldCover: { cover: { case: "uncovered", value: {} } },
-    children: (familyOf.get(row) ?? []).map(openRow),
+    children,
+    ...(children.length === 0 ? {} : { childrenFold: { fold: { case: "expanded", value: {} } } }),
   });
 }
 
@@ -62,7 +68,8 @@ export interface TestRepositoryBlock {
 
 /**
  * OPEN with BLOCKS appended as its repository blocks, in order, each its
- * rows as open rows (frontend.v1.RosterOpenRow.repository_blocks). Answers
+ * rows as open rows (frontend.v1.RosterOpenRow.repository_blocks). A row that
+ * gains its first child this way gains its children fold, expanded. Answers
  * OPEN.
  */
 export function withRepositoryBlocks(open: RosterOpenRow, blocks: readonly TestRepositoryBlock[]): RosterOpenRow {
@@ -75,7 +82,47 @@ export function withRepositoryBlocks(open: RosterOpenRow, blocks: readonly TestR
       }),
     );
   }
+  if (open.childrenFold === undefined && blocks.length > 0) {
+    open.childrenFold = create(RosterOpenRowChildrenFoldSchema, { fold: { case: "expanded", value: {} } });
+  }
   return open;
+}
+
+/** The kind of space a test space is, as frontend.v1.RosterOpenRowSpace.kind spells it. */
+export type TestSpaceKind = MessageInitShape<typeof RosterOpenRowSpaceSchema>["kind"];
+
+/** What a test space's header is: its name, its kind, and how its lead's tab and fold stand. */
+export interface TestSpace {
+  name: string;
+  kind: TestSpaceKind;
+  /** The space's fold is collapsed; expanded unless said. Carried only by a lead with a member. */
+  collapsed?: boolean;
+  /** The fold indicator: how many workspaces the collapsed fold hides; none unless said. */
+  foldHides?: number;
+  /** The lead takes a tab, numbered like a row's; untabbed unless said. */
+  tabbed?: boolean;
+}
+
+/**
+ * LEAD as the header of SPACE, its members MEMBERS (open rows, which may be
+ * other spaces' headers) as its children (frontend.v1.RosterOpenRow.space).
+ * It carries its fold exactly when it has a member, as the daemon sets it,
+ * and its tab is UNTABBED unless SPACE says its lead takes one. Answers the
+ * lead's open row.
+ */
+export function spaceRow(lead: RosterRow, space: TestSpace, members: readonly RosterOpenRow[]): RosterOpenRow {
+  if ((familyOf.get(lead) ?? []).length > 0) throw new Error("a space's lead takes its members as its children, not a recorded family");
+  return create(RosterOpenRowSchema, {
+    row: lead,
+    tab: { tab: space.tabbed === true ? { case: "folded", value: {} } : { case: "untabbed", value: {} } },
+    foldCover: { cover: { case: "uncovered", value: {} } },
+    children: [...members],
+    space: { name: { text: space.name }, kind: space.kind },
+    ...(members.length === 0
+      ? {}
+      : { childrenFold: { fold: space.collapsed === true ? { case: "collapsed", value: {} } : { case: "expanded", value: {} } } }),
+    ...(space.foldHides === undefined ? {} : { foldHides: { workspaces: space.foldHides } }),
+  });
 }
 
 /**
@@ -87,50 +134,76 @@ export function backlogRow(row: RosterRow): RosterBacklogRow {
   return create(RosterBacklogRowSchema, { row });
 }
 
-/** ROWS as a repository section's row entries, one each, in order (frontend.v1.RosterRepoEntry). */
-export function rowEntries(rows: readonly RosterRow[]): RosterRepoEntry[] {
-  return rows.map((row) => create(RosterRepoEntrySchema, { entry: { case: "row", value: openRow(row) } }));
+/** Whether OPEN's children fold is collapsed. */
+function collapsed(open: RosterOpenRow): boolean {
+  return open.childrenFold?.fold.case === "collapsed";
 }
 
-/** One repository's open-row regions, in drawn order, and whether its fold withholds them. */
-export interface TabRegions {
-  regions: ReadonlyArray<{ readonly rows: readonly RosterOpenRow[] } | undefined>;
-  folded: boolean;
-}
-
-/**
- * SECTION's tab regions in drawn order, entry by entry: a row in no
- * subsection alone, a subsection's rows where it stands.
- */
-export function sectionTabRegions(section: RosterRepoSection): TabRegions {
-  return {
-    regions: section.entries.map((entry) =>
-      entry.entry.case === "row" ? { rows: [entry.entry.value] } : entry.entry.case === "subsection" ? entry.entry.value.openRows : undefined,
-    ),
-    folded: section.fold.case === "collapsed",
-  };
+/** Whether OPEN is a subsection-kind space's header, which no fold above it covers. */
+function subsectionHeader(open: RosterOpenRow): boolean {
+  const kind = open.space?.kind.case;
+  return kind !== undefined && kind !== "repository";
 }
 
 /**
- * Number the tabs of REPOS' open rows in the Open section's walk: repository
- * by repository, region by region, each row before its family. LISTED, when
- * given, names the drawn tabs first to last, each numbered by its place there
- * and every other row folded; otherwise every row of an unfolded repository is
- * numbered 1, 2, ... and a folded one's are folded, as the daemon numbers them.
+ * Number the tabs of the Open section's tree, its repositories' leads SPACES,
+ * in the Open section's walk: each row before its family, every space's
+ * header in its place. A header whose lead takes no tab stays UNTABBED.
+ * LISTED, when given, names the drawn tabs first to last, each numbered by its
+ * place there and every other row folded; otherwise every row no collapsed
+ * fold covers is numbered 1, 2, ... and a covered one is folded, as the daemon
+ * numbers them: a collapsed fold covers every row beneath it but a
+ * subsection's header, whose own rows answer only to its own fold.
  */
-export function numberTabs(repos: readonly TabRegions[], listed?: readonly string[]): void {
+export function numberTabs(spaces: readonly RosterOpenRow[], listed?: readonly string[]): void {
   let next = 0;
   const visit = (open: RosterOpenRow, folded: boolean): void => {
-    const id = open.row?.workspace?.workspace?.id ?? "";
-    const at = listed === undefined ? (folded ? -1 : next++) : listed.indexOf(id);
-    open.tab = create(
-      RosterOpenRowTabSchema,
-      at < 0 ? { tab: { case: "folded", value: {} } } : { tab: { case: "numbered", value: { number: at + 1 } } },
-    );
-    open.children.forEach((child) => visit(child, folded));
-    for (const block of open.repositoryBlocks) block.rows.forEach((child) => visit(child, folded));
+    if (open.tab?.tab.case !== "untabbed") {
+      const id = open.row?.workspace?.workspace?.id ?? "";
+      const at = listed === undefined ? (folded ? -1 : next++) : listed.indexOf(id);
+      open.tab = create(
+        RosterOpenRowTabSchema,
+        at < 0 ? { tab: { case: "folded", value: {} } } : { tab: { case: "numbered", value: { number: at + 1 } } },
+      );
+    }
+    const below = folded || collapsed(open);
+    for (const child of open.children) {
+      if (subsectionHeader(child)) {
+        visit(child, false);
+        continue;
+      }
+      visit(child, below);
+    }
+    for (const block of open.repositoryBlocks) block.rows.forEach((child) => visit(child, below));
   };
-  for (const repo of repos) {
-    for (const region of repo.regions) region?.rows.forEach((open) => visit(open, repo.folded));
-  }
+  for (const space of spaces) visit(space, false);
+}
+
+/** A bare lead's row: its workspace ID, and nothing a header draws. */
+function leadRow(id: string): RosterRow {
+  return create(RosterRowSchema, { workspace: { workspace: { id, dir: `/w/${id}` } }, current: { current: false } });
+}
+
+/**
+ * Repository REPO's space, its lead `lead-<repo>` with a bare row, its
+ * members MEMBERS (open rows, subsection headers among them), for a test that
+ * reads the tree rather than draws it.
+ */
+export function repositoryLead(repo: string, members: readonly RosterOpenRow[]): RosterOpenRow {
+  return spaceRow(
+    leadRow(`lead-${repo}`),
+    {
+      name: repo,
+      kind: {
+        case: "repository",
+        value: { key: { repository: { id: repo, dir: `/repo/${repo}` } }, divergence: { state: { case: "pending", value: {} } } },
+      },
+    },
+    members,
+  );
+}
+
+/** Subsection ID's space, its lead ID with a bare row, its members MEMBERS. */
+export function subsectionLead(id: string, members: readonly RosterOpenRow[]): RosterOpenRow {
+  return spaceRow(leadRow(id), { name: id, kind: { case: "subsection", value: { key: { subsectionId: id } } } }, members);
 }

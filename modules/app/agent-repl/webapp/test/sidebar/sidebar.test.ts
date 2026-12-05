@@ -1744,12 +1744,12 @@ describe("mounting the rail: a roster its frame cannot draw", () => {
     return { host, reports: failures.cases };
   }
 
-  /** A roster whose repository section names no repository. */
+  /** A roster whose repository's space names no repository. */
   const malformed = (): RosterStreams => {
     const bad = roster({ repos: [repoSection({ id: "repo-1" })] });
-    const section = bad.workspaces.repository?.sections[0];
-    if (section === undefined) throw new Error("the fixture drew no section");
-    section.key = undefined;
+    const kind = bad.workspaces.repository?.spaces[0]?.space?.kind;
+    if (kind?.case !== "repository") throw new Error("the fixture drew no repository's space");
+    kind.value.key = undefined;
     return bad;
   };
 

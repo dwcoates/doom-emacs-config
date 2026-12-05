@@ -13,6 +13,7 @@ import type {
   RosterOpenRowChildrenFold,
   RosterOpenRowFoldCover,
   RosterOpenRowRepositoryBlock,
+  RosterOpenRowSpace,
   RosterOpenRowTab,
   RosterRow,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
@@ -56,8 +57,14 @@ export interface RowFamily {
    * Always set on an open row; the other lists carry none.
    */
   foldCover?: RosterOpenRowFoldCover;
-  /** An open row's tab: its number, or folded (frontend.v1.RosterOpenRow.tab). */
+  /** An open row's tab: its number, folded, or untabbed (frontend.v1.RosterOpenRow.tab). */
   tab?: RosterOpenRowTab;
+  /**
+   * The space an open row's workspace leads, drawn as the space's header in
+   * place of the standard row (frontend.v1.RosterOpenRow.space); a standard
+   * row carries none.
+   */
+  space?: RosterOpenRowSpace;
 }
 
 /** A row's kin: its own children and its repository blocks, as `RowFamily` carries them. */

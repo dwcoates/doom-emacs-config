@@ -121,7 +121,6 @@ import { UpdateHeldPromptResponseSchema } from "../../../proto/gen/ts/agentrepl/
 import { EditHeldPromptResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_edit_held_prompt_pb";
 import { FoldHeldPromptResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_fold_held_prompt_pb";
 import { UpdateClassifierPromptResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_classifier_prompt_pb";
-import { FoldRepositoryResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_fold_repository_pb";
 import { UpdateSidebarViewResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_sidebar_view_pb";
 import { AnswerMergeQueueOfferResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_answer_merge_queue_offer_pb";
 import { UpdateShutdownScheduleResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_shutdown_schedule_pb";
@@ -1357,14 +1356,6 @@ export function createFakeDaemon(): FakeDaemon {
                   : { case: "last", value: { rows: { rows: slice } } },
             },
           },
-        });
-      },
-      // The fold lands on the NEXT roster push, as the daemon's does; a test
-      // states that push with `setRoster`, like every other roster change.
-      foldRepository(request) {
-        record("foldRepository", request);
-        return answerFor("foldRepository", FoldRepositoryResponseSchema, {
-          result: { case: "success", value: {} },
         });
       },
       // A view change lands on the NEXT roster push, as the daemon's does; a

@@ -1,18 +1,34 @@
 /**
- * section-fold — THE ONE FOLD every daemon-held sidebar fold draws: its ▸/▾
- * triangle, the gesture that asks for the other fold, and the tracking that
- * paints the wire's fold unless this page's own ask is still in flight
- * (`view.ts`).
+ * fold — THE ONE FOLD every daemon-held sidebar fold draws: the gesture that
+ * asks for the other fold, and the tracking that paints the wire's fold
+ * unless this page's own ask is still in flight (`view.ts`).
  *
- * Every section box (`roster.ts`) and every subsection (`subsections.ts`)
- * folds through here, so no two of them can disagree on how a fold is asked
- * for or painted.
+ * TWO KINDS OF THING FOLD, through the one gesture (`sectionFold`):
+ *
+ *   - A SPACE (frontend.v1.RosterOpenRow.children_fold): a repository, a
+ *     subsection, the one-shots, the merge queue's space, or a parent
+ *     workspace, each folded by naming its lead (`spaceFold`, the
+ *     UpdateSidebarView `fold_section.space` arm). A collapsed space's rows
+ *     are hidden by their own fold cover (frontend.v1.RosterOpenRow.fold_cover),
+ *     their tabs are folded off the Emacs tab bar, and the daemon stands their
+ *     sessions down. NO COLLAPSE IS REFUSED: one that covers the selection
+ *     selects the space's lead as it folds.
+ *   - A BAND SECTION of the rail (Open, Merge Queue, Recently Merged,
+ *     Backlog), each by its own arm (`FoldTarget`), whose header is its fold
+ *     control (`foldOnClick`).
+ *
+ * A space is folded by a click on its header or row while its lead is the
+ * selection (owner rulings B8 and B9, `docs/PLAN-sidebar-spaces-and-leads.md`);
+ * the drawers (`row.ts`, `roster.ts`, `subsections.ts`) apply that click rule
+ * and ask the fold through here.
  */
 import { FOLDED_CLASS } from "./folded-class.js";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { SidebarViewFoldSectionSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_sidebar_view_pb";
+import type { RosterOpenRowChildrenFold } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
+import type { WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import type { SidebarContext } from "./context.js";
-import { BACKLOG_FOLD_KEY, MERGED_FOLD_KEY } from "./context.js";
+import { BACKLOG_FOLD_KEY, MERGED_FOLD_KEY, spaceFoldKey } from "./context.js";
 import { BACKLOG_SECTION_CLASS, MERGED_SECTION_CLASS } from "./section-classes.js";
 import { queryAll } from "../dom.js";
 import type { FocusLeft } from "../focus-left.js";
@@ -21,75 +37,31 @@ import { requireCase, unreachableArm } from "../rpc/strict.js";
 import { changeView } from "./view-change.js";
 import { FOLD_CONTROL_ATTRIBUTE, foldViewKey, paintFoldControl, paintSectionFold } from "./view.js";
 
-const log = createLogger("webapp.sidebar.section-fold");
+const log = createLogger("webapp.sidebar.fold");
 
 /**
- * What a section header's fold gesture does, handed the section and the
- * control the gesture landed on.
+ * What a fold gesture does, handed the box that folds and the control the
+ * gesture landed on.
  */
 export type FoldGesture = (section: HTMLElement, control: HTMLElement) => void;
 
-/** Which section an UpdateSidebarView fold names. */
+/** Which section or space an UpdateSidebarView fold names. */
 export type FoldTarget = MessageInitShape<typeof SidebarViewFoldSectionSchema>["section"];
 
 /**
- * The attribute a repository section or subsection box carries while the
- * daemon says its expanded fold holds the current workspace
- * (`frontend.v1.RosterRepoSectionExpanded.collapse`,
- * `frontend.v1.RosterSubsectionExpanded.collapse`). It lives on the box
- * rather than in the gesture, so a push that moves the selection repaints it
- * without redrawing the section (`roster.ts`'s row patch).
- */
-export const HOLDS_CURRENT_ATTRIBUTE = "data-holds-current";
-
-/** The class that plays the selected row's flash (`ws-current-flash`, styles.css), one 0.7s run. */
-export const CURRENT_FLASH_CLASS = "current-flash";
-
-/**
- * THE REFUSED COLLAPSE FLASHES THE SELECTED ROW (owner request, 2026-10-27):
- * the highlight of the current workspace inside SECTION flashes once, so the
- * user sees which selection keeps the section open. A flash already running
- * restarts.
- */
-function flashCurrentRow(section: HTMLElement): void {
-  for (const row of queryAll<HTMLElement>(section, ".ws.current")) {
-    row.classList.remove(CURRENT_FLASH_CLASS);
-    void row.offsetWidth;
-    row.classList.add(CURRENT_FLASH_CLASS);
-    row.addEventListener("animationend", () => row.classList.remove(CURRENT_FLASH_CLASS), { once: true });
-  }
-}
-
-/**
- * A section's fold gesture: the other fold, painted on every copy of the
- * section at once and asked of the daemon, whose push carries it to every
- * page (`view-change.ts`).
- *
- * A SECTION HOLDING THE CURRENT WORKSPACE COLLAPSES, AND THE DAEMON MOVES THE
- * SELECTION (owner request, 2026-11-09, superseding 2026-10-20): the
- * workspace selected before, among the open sections, becomes current as the
- * fold lands. Only a section whose collapse leaves nowhere to land carries
- * `HOLDS_CURRENT_ATTRIBUTE` (the daemon's `holds_current` arm), and its
- * gesture asks nothing and flashes the selected row, as the daemon refuses
- * such a collapse too. Selecting a workspace in a collapsed section opens
+ * A fold's gesture: the other fold, painted on every copy of the box at once
+ * and asked of the daemon, whose push carries it to every page
+ * (`view-change.ts`). Selecting a workspace inside a collapsed fold opens
  * nothing: the roster draws that workspace alone inside the fold while it is
  * the selection (`frontend.v1.RosterOpenRow.fold_cover`).
  */
 export function sectionFold(sc: SidebarContext, foldKey: string, target: FoldTarget): FoldGesture {
   return (section, control) => {
     const collapse = !section.classList.contains(FOLDED_CLASS);
-    if (collapse && section.hasAttribute(HOLDS_CURRENT_ATTRIBUTE)) {
-      log.debug("the section holds the current workspace; its fold gesture asks nothing", {
-        operation: "sidebar.fold.holds-current",
-        context: { section: foldKey },
-      });
-      flashCurrentRow(section);
-      return;
-    }
-    // A FOLD THAT ASKS IS RECORDED at info: a collapse hides a section's
+    // A FOLD THAT ASKS IS RECORDED at info: a collapse hides a space's
     // workspaces and stands down the ones it does not spare, so the daemon's
-    // fold record (`daemon.workspace.fold_repository`, named by this
-    // connection's request id) is matched to the gesture that asked for it.
+    // fold record (named by this connection's request id) is matched to the
+    // gesture that asked for it.
     log.info(collapse ? "the section's fold gesture asks the daemon to collapse it" : "the section's fold gesture asks the daemon to expand it", {
       operation: "sidebar.fold.asked",
       context: { section: foldKey, collapse },
@@ -128,9 +100,19 @@ export function trackDaemonFold(section: HTMLElement, foldKey: string, wireFolde
  * inside the header stops its own click.
  */
 export function foldOnClick(header: HTMLElement, section: HTMLElement, gesture: FoldGesture): void {
-  header.setAttribute(FOLD_CONTROL_ATTRIBUTE, "");
+  markFoldControl(header, section);
   header.addEventListener("click", () => gesture(section, header));
-  paintFoldControl(header, section.classList.contains(FOLDED_CLASS));
+}
+
+/**
+ * Make CONTROL report SECTION's fold as its fold control does
+ * (`[data-section-fold][data-folded]`, `view.ts`), without wiring a click: a
+ * space's header folds only while its lead is the selection, so its own click
+ * rule asks the gesture (`spaceFold`).
+ */
+export function markFoldControl(control: HTMLElement, section: HTMLElement): void {
+  control.setAttribute(FOLD_CONTROL_ATTRIBUTE, "");
+  paintFoldControl(control, section.classList.contains(FOLDED_CLASS));
 }
 
 /**
@@ -158,52 +140,37 @@ export function drawRosterSectionFold(fold: RosterSectionFold, path: string): bo
 }
 
 /**
- * Whether an expanded repository section or subsection may collapse, as the
- * daemon resolved it. Both carry the same two arms in their own messages.
+ * Whether the space fold U at PATH (frontend.v1.RosterOpenRow.children_fold)
+ * is collapsed. EVERY arm is named; unset is malformed.
  */
-export type RosterExpandedCollapse =
-  | { case: "collapsible"; value: unknown }
-  | { case: "holdsCurrent"; value: unknown }
-  | { case: undefined; value?: undefined };
-
-/** A repository section's or subsection's fold, whose expanded arm says whether it may collapse. */
-export type CollapsibleSectionFold =
-  | { case: "expanded"; value: { collapse: RosterExpandedCollapse } }
-  | { case: "collapsed"; value: unknown }
-  | { case: undefined; value?: undefined };
-
-/**
- * Whether FOLD holds the current workspace: only an expanded fold can, and
- * it says so. EVERY arm is named; an unset fold or collapse is malformed.
- */
-export function drawRosterHoldsCurrent(fold: CollapsibleSectionFold, path: string): boolean {
-  const arm = requireCase(fold, path);
-  switch (arm.case) {
-    case "collapsed":
-      return false;
-    case "expanded": {
-      const collapse = requireCase(arm.value.collapse, `${path}.expanded.collapse`);
-      switch (collapse.case) {
-        case "collapsible":
-          return false;
-        case "holdsCurrent":
-          return true;
-        default: {
-          const other: { case: string } = collapse;
-          return unreachableArm(`${path}.expanded.collapse`, other.case);
-        }
-      }
-    }
-    default: {
-      const other: { case: string } = arm;
-      return unreachableArm(path, other.case);
-    }
-  }
+export function drawRosterChildrenFold(u: RosterOpenRowChildrenFold, path: string): boolean {
+  return drawRosterSectionFold(u.fold, `${path}.fold`);
 }
 
-/** Say on SECTION's box whether it holds the current workspace. */
-export function paintHoldsCurrent(section: HTMLElement, holdsCurrent: boolean): void {
-  section.toggleAttribute(HOLDS_CURRENT_ATTRIBUTE, holdsCurrent);
+/** A space's fold as drawn: its page key, and the gesture that asks for its other fold. */
+export interface SpaceFold {
+  foldKey: string;
+  gesture: FoldGesture;
+}
+
+/**
+ * The fold of the space LEAD leads, drawn on BOX as FOLD (at PATH) says unless
+ * this page's own ask is in flight (`trackDaemonFold`), and its gesture, which
+ * asks UpdateSidebarView to fold the space by naming its lead
+ * (`fold_section.space`). Every kind of space folds through here: a
+ * repository, a subsection, the one-shots, the merge queue's space and a
+ * parent workspace's children.
+ */
+export function spaceFold(
+  box: HTMLElement,
+  sc: SidebarContext,
+  lead: WorkspaceRef,
+  fold: RosterOpenRowChildrenFold,
+  path: string,
+): SpaceFold {
+  const foldKey = spaceFoldKey(lead.id);
+  trackDaemonFold(box, foldKey, drawRosterChildrenFold(fold, path), sc);
+  return { foldKey, gesture: sectionFold(sc, foldKey, { case: "space", value: lead }) };
 }
 
 /** One section that folds itself when the focus leaves the page. */

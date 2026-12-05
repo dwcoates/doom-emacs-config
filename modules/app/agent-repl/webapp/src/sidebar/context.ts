@@ -191,19 +191,13 @@ export interface SidebarContext extends Omit<RailContext, "view"> {
   onDispose(fn: () => void): void;
 }
 
-/** The key a repository section is identified by on this page. */
-export function repoFoldKey(repositoryId: string): string {
-  return `repo:${repositoryId}`;
-}
-
-/** The key a subsection is identified by on this page. */
-export function subsectionFoldKey(subsectionId: string): string {
-  return `subsection:${subsectionId}`;
-}
-
-/** The key one workspace's children fold is identified by on this page. */
-export function workspaceChildrenFoldKey(workspaceId: string): string {
-  return `children:${workspaceId}`;
+/**
+ * The key a space's fold is identified by on this page: the space's LEAD, the
+ * workspace the fold request names (agentrepl.v1.SidebarViewFoldSection.space),
+ * for every kind of space alike.
+ */
+export function spaceFoldKey(leadId: string): string {
+  return `space:${leadId}`;
 }
 
 /**

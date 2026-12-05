@@ -3,7 +3,7 @@
  * "(unfolded/total)", where the total is every workspace the Open section
  * lists, folded or not, and unfolded is how many of them no fold hides.
  *
- * A repository section, a subsection and a row draw no count of their own:
+ * A space's header and a row draw no count of their own:
  * each draws its fold indicator instead (`fold-hides.ts`, owner ruling
  * 2026-12-01).
  */

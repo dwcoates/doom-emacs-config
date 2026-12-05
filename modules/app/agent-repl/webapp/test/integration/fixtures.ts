@@ -67,8 +67,8 @@ import {
   type RosterMergedRepoGroup,
   type RosterMergedRow,
   type RosterPush,
+  type RosterOpenRow,
   type RosterRow,
-  RosterRepoSectionSchema,
   type RosterRowWhenSchema,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import {
@@ -103,7 +103,7 @@ import {
 import { orderFor } from "../feed-order.js";
 import { ROSTER_STATUS_CASES, type RosterStatusCase } from "../../src/sidebar/tones.js";
 import { enduringLine } from "../footer/enduring-line.js";
-import { backlogRow, numberTabs, rowEntries, sectionTabRegions, withFamily } from "../roster-families.js";
+import { backlogRow, numberTabs, openRow, spaceRow, withFamily } from "../roster-families.js";
 import { sentTo } from "../feed/addresses.js";
 import { drawnBodyOf } from "../held/drawn-body.js";
 import { plainProse, servedProse } from "../prose.js";
@@ -2491,22 +2491,27 @@ export const ROSTER_STATUS_ARMS = ROSTER_STATUS_CASES;
 export type RosterStatusArm = RosterStatusCase;
 
 /**
- * A repository section's `fold` arm. The wire never leaves the oneof unset
- * (`frontend.v1.RosterRepoSection.fold`), so every fixture section names one.
+ * Repository ID's space as the daemon sends it: its lead's open row
+ * (`lead-<id>`), drawn as the repository's header under LABEL, its members
+ * ROWS, each with its family, folded when COLLAPSED, its lead the selection
+ * when LEAD_CURRENT (frontend.v1.RosterRepositoryView.spaces). The lead takes
+ * no tab, and its divergence is the one before the daemon's first
+ * measurement.
  */
-function repositoryFold(collapsed: boolean): MessageInitShape<typeof RosterRepoSectionSchema>["fold"] {
-  return collapsed
-    ? { case: "collapsed", value: {} }
-    : { case: "expanded", value: { collapse: { case: "collapsible", value: {} } } };
+function repositorySpace(id: string, label: string, rows: readonly RosterRow[], collapsed: boolean, leadCurrent = false): RosterOpenRow {
+  return spaceRow(
+    rosterRow({ id: `lead-${id}`, name: label, current: leadCurrent }),
+    {
+      name: label,
+      kind: {
+        case: "repository",
+        value: { key: { repository: repositoryRef(id) }, divergence: { state: { case: "pending", value: {} } } },
+      },
+      collapsed,
+    },
+    rows.map(openRow),
+  );
 }
-
-/**
- * A repository section's divergence before the daemon's first measurement
- * (`frontend.v1.RosterRepoSection.divergence`, always set on the wire).
- */
-const PENDING_DIVERGENCE: MessageInitShape<typeof RosterRepoSectionSchema>["divergence"] = {
-  state: { case: "pending", value: {} },
-};
 
 /**
  * The merge arms the vocabulary paints with the one merge glyph. Every one
@@ -2593,8 +2598,12 @@ export function roster(init?: {
    * and never a reason to highlight a row (the row's own flag decides that).
    */
   currentUnset?: boolean;
-  /** Replace the repository grouping's sections, IN WIRE ORDER; a section is expanded unless `collapsed`. */
-  repositorySections?: { repositoryId: string; label: string; rows: RosterRow[]; collapsed?: boolean }[];
+  /**
+   * Replace the repository grouping's spaces, IN WIRE ORDER; a space is
+   * expanded unless `collapsed`, and its lead is the selection when
+   * `leadCurrent`.
+   */
+  repositorySections?: { repositoryId: string; label: string; rows: RosterRow[]; collapsed?: boolean; leadCurrent?: boolean }[];
   /** The merged band's daemon-held fold; collapsed unless said, as the daemon's default is. */
   mergedCollapsed?: boolean;
   /** The backlog's rows; none unless said, so the section is not drawn. */
@@ -2609,21 +2618,9 @@ export function roster(init?: {
   const mergedAt = (m: RosterMergedRow): bigint => (m.row?.when?.shown.case === "merged" ? m.row.when.shown.value.atMs : 0n);
   const workspaces = create(WorkspaceRosterSchema, {
     repository: {
-      sections: init?.repositorySections?.map((section) => ({
-        key: { repository: repositoryRef(section.repositoryId) },
-        header: { label: { text: section.label }, count: { workspaces: section.rows.length } },
-        entries: rowEntries(section.rows),
-        fold: repositoryFold(section.collapsed === true),
-        divergence: PENDING_DIVERGENCE,
-      })) ?? [
-        {
-          key: { repository: repositoryRef() },
-          header: { label: { text: "doom" }, count: { workspaces: rows.length } },
-          entries: rowEntries(rows),
-          fold: repositoryFold(false),
-          divergence: PENDING_DIVERGENCE,
-        },
-      ],
+      spaces: init?.repositorySections?.map((section) =>
+        repositorySpace(section.repositoryId, section.label, section.rows, section.collapsed === true, section.leadCurrent === true),
+      ) ?? [repositorySpace(repositoryRef().id, "doom", rows, false)],
       openCount: { workspaces: rows.length },
     },
     open: { label: { text: "Open" }, fold: { case: "expanded", value: {} } },
@@ -2640,9 +2637,7 @@ export function roster(init?: {
         : { workspace: workspaceRef(init?.current ?? WORKSPACE_ID) },
   });
   // THE DAEMON NUMBERS EVERY OPEN ROW'S TAB, in the Open section's walk.
-  numberTabs(
-    (workspaces.repository?.sections ?? []).map(sectionTabRegions),
-  );
+  numberTabs(workspaces.repository?.spaces ?? []);
   // THE FIRST PUSH OF A SUBSCRIPTION CARRIES EVERY STREAM, and the fake
   // serves every push whole, so each one is a first push it could send.
   const built = create(RosterPushSchema, {
