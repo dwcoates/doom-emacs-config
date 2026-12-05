@@ -11,11 +11,18 @@ import (
 // build's write API, each with why. Every other table must hold a row once
 // the corpus is seeded (TestTheCorpusFillsEveryTable).
 var corpusUnwrittenTables = map[string]string{
-	"persistent_wifi_lid_dim":  "retired: no statement of this build writes it (the display sleeps for a closed lid instead of dimming); kept so a row an earlier build left is restored once at boot and cleared (lid_dim.go)",
-	"reveal_burst_gaps":        "retired at layout 31: no statement of this build writes it; kept for the previous build's reads until its contract step (revealspeeds.go)",
-	"reveal_gaps":              "retired at layout 30: no statement of this build writes it; kept for the previous build's reads until its contract step (revealspeeds.go)",
-	"workspace_page_residency": "retired: no statement of this build reads or writes it (a page is loaded exactly while its workspace is visible); kept because a fresh file and a migrated one hold the same tables (pageresidency.go)",
-	"merge_rollout_hold":       "retired: no statement of this build writes it; layout 67 (deployHoldDDL) carried its hold onto each repository's merge_queue_repos row, and it stays only until a breaking step drops it",
+	"persistent_wifi_lid_dim":            "retired: no statement of this build writes it (the display sleeps for a closed lid instead of dimming); kept so a row an earlier build left is restored once at boot and cleared (lid_dim.go)",
+	"reveal_burst_gaps":                  "retired at layout 31: no statement of this build writes it; kept for the previous build's reads until its contract step (revealspeeds.go)",
+	"reveal_gaps":                        "retired at layout 30: no statement of this build writes it; kept for the previous build's reads until its contract step (revealspeeds.go)",
+	"workspace_page_residency":           "retired: no statement of this build reads or writes it (a page is loaded exactly while its workspace is visible); kept because a fresh file and a migrated one hold the same tables (pageresidency.go)",
+	"merge_rollout_hold":                 "retired: no statement of this build writes it; layout 67 (deployHoldDDL) carried its hold onto each repository's merge_queue_repos row, and it stays only until a breaking step drops it",
+	"pull_request_states":                "retired: the Watcher's own file holds the states (watcherservice.go); only the layout-176 rewrite ever wrote this one, and no statement of this build writes it",
+	"pull_request_subscriptions":         "retired: the Watcher's own file holds the subscriptions (watcherservice.go); only migration rewrites touch this one, and no statement of this build writes it",
+	"pull_request_untold_notices":        "retired: the Watcher's own file holds the owed notices (watcherservice.go); no statement of this build writes this one",
+	"github_merge_queue_subscriptions":   "retired: the Watcher's own file holds the subscriptions (watcherservice.go); no statement of this build writes this one",
+	"github_merge_queue_untold_notices":  "retired: the Watcher's own file holds the owed notices (watcherservice.go); no statement of this build writes this one",
+	"github_workflow_run_subscriptions":  "retired: the Watcher's own file holds the subscriptions (watcherservice.go); no statement of this build writes this one",
+	"github_workflow_run_untold_notices": "retired: the Watcher's own file holds the owed notices (watcherservice.go); no statement of this build writes this one",
 }
 
 // tableNames lists every table of the store's file.
