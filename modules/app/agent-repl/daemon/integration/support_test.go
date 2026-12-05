@@ -79,7 +79,7 @@ func newRegistered(t *testing.T, opts harness.Opts) *fixture {
 	t.Helper()
 	d := harness.StartDaemon(t, opts)
 	repo := harness.NewRepo(t)
-	ws := harness.Register(t, d, repo.Dir)
+	ws := harness.Register(t, d, worktreeOf(t, repo, "ws"))
 	return &fixture{d: d, repo: repo, ws: ws, t: t}
 }
 
@@ -113,7 +113,7 @@ func newOpenedOn(t *testing.T, owner *harness.Daemon) *fixture {
 	t.Helper()
 	d := owner.View(t)
 	repo := harness.NewRepo(t)
-	ws := harness.Register(t, d, repo.Dir)
+	ws := harness.Register(t, d, worktreeOf(t, repo, "ws"))
 	f := &fixture{d: d, repo: repo, ws: ws, t: t}
 	f.openWatched()
 	return f
@@ -126,7 +126,7 @@ func newOpenedOn(t *testing.T, owner *harness.Daemon) *fixture {
 func newOpenedWithProfile(t *testing.T, opts harness.Opts, profile harness.ShimProfile) *fixture {
 	t.Helper()
 	f := newRegistered(t, opts)
-	f.d.WriteShimProfile(f.repo.Dir, profile)
+	f.d.WriteShimProfile(f.ws.GetDir(), profile)
 	f.openWatched()
 	return f
 }
@@ -392,7 +392,7 @@ func detachedWorkFrame(agent string, work *conversationv1.AgentDetachedWork) *co
 // detached items, which is the daemon-side fact the interrupt verbs read.
 func awaitLiveWork(t *testing.T, f *fixture, want int) {
 	t.Helper()
-	f.d.AwaitLogRecord(harness.WorkspaceLogPath(f.repo.Dir, "daemon"), "the live-work set", func(r harness.LogRecord) bool {
+	f.d.AwaitLogRecord(harness.WorkspaceLogPath(f.ws.GetDir(), "daemon"), "the live-work set", func(r harness.LogRecord) bool {
 		if r.Operation != "daemon.sessionwatcher.live_work" {
 			return false
 		}

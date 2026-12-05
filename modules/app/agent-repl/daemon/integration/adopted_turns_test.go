@@ -56,7 +56,7 @@ func openTurnOn(t *testing.T, f *fixture, key string) ids.TurnID {
 		t.Fatalf("SubmitPrompt = %v, want a minted TurnId", resp)
 	}
 	f.shim.ExpectStartTurn()
-	f.d.AwaitWorkspaceLogOperationCount(f.repo.Dir, harness.OpTurnOpened, 1)
+	f.d.AwaitWorkspaceLogOperationCount(f.ws.GetDir(), harness.OpTurnOpened, 1)
 	return ids.TurnID(turn)
 }
 
@@ -66,13 +66,13 @@ func openTurnOn(t *testing.T, f *fixture, key string) ids.TurnID {
 func awaitAdoptedTurnOutcome(t *testing.T, d *harness.Daemon, f *fixture, turn ids.TurnID, tc adoptedTurnCase) {
 	t.Helper()
 	if tc.finishUnwatched {
-		d.AwaitWorkspaceLogRecord(f.repo.Dir, "the queue's INFO close of the unobserved turn", func(r harness.LogRecord) bool {
+		d.AwaitWorkspaceLogRecord(f.ws.GetDir(), "the queue's INFO close of the unobserved turn", func(r harness.LogRecord) bool {
 			return r.Operation == harness.OpTurnEnded && r.Level == "info" &&
 				r.Context["turn"] == string(turn) && r.Context["close"] == "orphaned"
 		})
 		return
 	}
-	kept := d.AwaitWorkspaceLogRecord(f.repo.Dir, "the INFO record keeping the running turn open", func(r harness.LogRecord) bool {
+	kept := d.AwaitWorkspaceLogRecord(f.ws.GetDir(), "the INFO record keeping the running turn open", func(r harness.LogRecord) bool {
 		return r.Operation == "daemon.sessionwatcher.turn_open_at_attach" && r.Level == "info" && r.Context["turn_id"] == string(turn)
 	})
 	// THE ADOPTER'S MAIN WATCH MUST BE SUBSCRIBED BEFORE THE TURN ENDS. The
@@ -81,14 +81,14 @@ func awaitAdoptedTurnOutcome(t *testing.T, d *harness.Daemon, f *fixture, turn i
 	// pushed frame to the streams subscribed at that moment and replays
 	// nothing. It subscribes before it sends a stream's opening page, so the
 	// page's record from the same daemon proves the end will be delivered.
-	d.AwaitWorkspaceLogRecord(f.repo.Dir, "the adopter's main watch opening page", func(r harness.LogRecord) bool {
+	d.AwaitWorkspaceLogRecord(f.ws.GetDir(), "the adopter's main watch opening page", func(r harness.LogRecord) bool {
 		return r.Operation == "daemon.sessionwatcher.history_page" && r.PID == kept.PID
 	})
 	f.shim.PushAgentFrame(mainAgent, successFrame(mainAgent, nil))
-	d.AwaitWorkspaceLogRecord(f.repo.Dir, "the kept turn's own completed close", func(r harness.LogRecord) bool {
+	d.AwaitWorkspaceLogRecord(f.ws.GetDir(), "the kept turn's own completed close", func(r harness.LogRecord) bool {
 		return r.Operation == harness.OpTurnEnded && r.Context["turn"] == string(turn) && r.Context["close"] == "completed"
 	})
-	for _, r := range harness.ReadCumulativeWorkspaceLog(t, f.repo.Dir, "daemon") {
+	for _, r := range harness.ReadCumulativeWorkspaceLog(t, f.ws.GetDir(), "daemon") {
 		if r.Operation == "daemon.sessionwatcher.turn_ended_unobserved" && r.Context["turn_id"] == string(turn) {
 			t.Fatalf("the running turn %s was closed as unobserved: %v", turn, r)
 		}
@@ -100,7 +100,7 @@ func awaitAdoptedTurnOutcome(t *testing.T, d *harness.Daemon, f *fixture, turn i
 // whose run log no sweep reads.
 func expectNoWorkspaceWarnings(t *testing.T, f *fixture) {
 	t.Helper()
-	for _, r := range harness.ReadCumulativeWorkspaceLog(t, f.repo.Dir, "daemon") {
+	for _, r := range harness.ReadCumulativeWorkspaceLog(t, f.ws.GetDir(), "daemon") {
 		if r.Level == "warn" || r.Level == "error" {
 			t.Fatalf("the workspace sink carries %s %s: %s %v", r.Level, r.Operation, r.Message, r.Context)
 		}
@@ -122,7 +122,7 @@ func TestTheBootAdoptionOfASurvivorReconcilesItsOpenTurn(t *testing.T) {
 			// The outgoing daemon meant to preserve the session, so the
 			// reconciliation records it PRESERVED rather than unaccounted for.
 			writeIntentManifest(t, f.d, rollout.ManifestSession{
-				Workspace: ids.WorkspaceID(f.ws.GetId()), Dir: f.repo.Dir, ShimPID: info.PID,
+				Workspace: ids.WorkspaceID(f.ws.GetId()), Dir: f.ws.GetDir(), ShimPID: info.PID,
 				VendorSessionID: info.VendorSessionID, Intent: rollout.IntentPreserve,
 			})
 
@@ -192,7 +192,7 @@ func TestTheBootAdoptionStandsTheGateTheSurvivorHoldsOpen(t *testing.T) {
 			info := f.shim.Info()
 			f.d.Kill()
 			writeIntentManifest(t, f.d, rollout.ManifestSession{
-				Workspace: ids.WorkspaceID(f.ws.GetId()), Dir: f.repo.Dir, ShimPID: info.PID,
+				Workspace: ids.WorkspaceID(f.ws.GetId()), Dir: f.ws.GetDir(), ShimPID: info.PID,
 				VendorSessionID: info.VendorSessionID, Intent: rollout.IntentPreserve,
 			})
 

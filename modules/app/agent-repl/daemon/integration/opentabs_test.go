@@ -93,7 +93,7 @@ var standDownWarnings = []string{
 func collapseRepository(t *testing.T, f *fixture) {
 	t.Helper()
 	if _, err := f.d.Client().UpdateSidebarView(f.d.Ctx(), connect.NewRequest(foldSection(&agentreplv1.SidebarViewFoldSection{
-		Section: &agentreplv1.SidebarViewFoldSection_Space{Space: repositoryLeadOf(t, f.d, f.repo.Dir)},
+		Section: &agentreplv1.SidebarViewFoldSection_Space{Space: repositoryLeadOf(t, f.d, f.ws.GetDir())},
 		Fold:    &agentreplv1.SidebarViewFoldSection_Collapse{Collapse: &agentreplv1.SidebarViewCollapse{}},
 	}))); err != nil {
 		t.Fatalf("UpdateSidebarView(collapse) = error %v", err)
@@ -173,7 +173,7 @@ func TestABackloggedWorkspacesCutTurnIsResumedByTheSuccessorsBoot(t *testing.T) 
 	st := &shimv1.StartTurnRequest{}
 
 	// Assert: the successor's shim is asked to start the resumption.
-	f.d.AwaitShimLoggedRequestMatching(f.repo.Dir, harness.RPCStartTurn, "the resumption's StartTurn", st, func() bool {
+	f.d.AwaitShimLoggedRequestMatching(f.ws.GetDir(), harness.RPCStartTurn, "the resumption's StartTurn", st, func() bool {
 		return st.GetOrigin() == conversationv1.PromptOrigin_PROMPT_ORIGIN_RESUME_AFTER_RESTART
 	})
 }

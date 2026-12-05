@@ -240,7 +240,7 @@ func TestBringUpDeathLeavesTheRosterRowStartFailed(t *testing.T) {
 	// The sweep covers every test; the declared records are evidence of a bring-up the test blocks or kills, the shim death the test drives.
 	f.d.ExpectWarnings("daemon.shimclient.redial", "daemon.shimclient.exit", "daemon.shimclient.spawn",
 		"daemon.workspace.bring_up", "daemon.workspace.restart")
-	f.d.WriteShimProfile(f.repo.Dir, harness.ShimProfile{ExitOn: harness.ExitOnStartup, ExitCode: 7, Stderr: "boom: fake bring-up death"})
+	f.d.WriteShimProfile(f.ws.GetDir(), harness.ShimProfile{ExitOn: harness.ExitOnStartup, ExitCode: 7, Stderr: "boom: fake bring-up death"})
 	roster := f.d.WatchRoster()
 
 	// Act

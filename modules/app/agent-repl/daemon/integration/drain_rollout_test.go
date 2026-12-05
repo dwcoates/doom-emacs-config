@@ -168,7 +168,7 @@ func TestUpdateShutdownScheduleNowLeavesNoShimBehindThatIsStillBringingUp(t *tes
 		"daemon.workspace.bring_up", "daemon.workspace.restart",
 		"daemon.health.session", "daemon.health.open_fault",
 	)
-	f.d.WriteShimProfile(f.repo.Dir, harness.ShimProfile{DelayDiagnostics: true})
+	f.d.WriteShimProfile(f.ws.GetDir(), harness.ShimProfile{DelayDiagnostics: true})
 	// AN OPEN STARTS NO SHIM (owner ruling, 2026-10-28): the start under test
 	// is the restart's.
 	if opened, err := f.d.Client().OpenWorkspace(f.d.Ctx(), connect.NewRequest(&agentreplv1.OpenWorkspaceRequest{Workspace: f.ws})); err != nil || opened.Msg.GetSuccess() == nil {
@@ -981,11 +981,11 @@ func TestASessionlessWorkspaceHandedOverDrawsItsFeedWithNoPrompt(t *testing.T) {
 	killShim(t, f, f.shim)
 	revived := f.d.ShimAt(f.d.SocketPath(f.ws) + ".ctl")
 	revived.ExpectStartSession()
-	f.d.AwaitWorkspaceLogRecord(f.repo.Dir, "the first revival's resumed opening", func(r harness.LogRecord) bool {
+	f.d.AwaitWorkspaceLogRecord(f.ws.GetDir(), "the first revival's resumed opening", func(r harness.LogRecord) bool {
 		return r.Operation == "daemon.workspace.bring_up" && r.Context["opening"] == "resumed"
 	})
 	killShim(t, f, revived)
-	f.d.AwaitWorkspaceLogRecord(f.repo.Dir, "the loop guard leaving the session down", func(r harness.LogRecord) bool {
+	f.d.AwaitWorkspaceLogRecord(f.ws.GetDir(), "the loop guard leaving the session down", func(r harness.LogRecord) bool {
 		return r.Operation == "daemon.promptqueue.revive" && r.Level == "warn"
 	})
 	// THE STORE HOLDS THE CONVERSATION, as the real store holds every

@@ -39,7 +39,7 @@ func TestAHungShellsConclusionFreesTheWorkspace(t *testing.T) {
 	f.shim.SilenceBash("work-hung-1")
 	pushDetachedShell(f.shim, "work-hung-1", "sleep 100")
 	f.shim.ExpectWatchBash()
-	daemonLog := harness.WorkspaceLogPath(f.repo.Dir, "daemon")
+	daemonLog := harness.WorkspaceLogPath(f.ws.GetDir(), "daemon")
 
 	// Act: the shim concludes the shell -- its live membership no longer
 	// names it -- and re-announces that membership on the daemon's next
@@ -79,7 +79,7 @@ func TestAShellWhoseRowsAreAllTheSidecarsIsRetiredAtItsSpoolsTerminal(t *testing
 	}})
 
 	// Assert: the daemon retires the shell at its terminal.
-	f.d.AwaitLogRecord(harness.WorkspaceLogPath(f.repo.Dir, "daemon"), "the shell retired at its terminal", func(r harness.LogRecord) bool {
+	f.d.AwaitLogRecord(harness.WorkspaceLogPath(f.ws.GetDir(), "daemon"), "the shell retired at its terminal", func(r harness.LogRecord) bool {
 		return r.Operation == "daemon.sessionwatcher.live_work_retired" &&
 			r.Context["work_id"] == "work-claimed-1" && r.Context["conclusion"] == "bash_terminal"
 	})

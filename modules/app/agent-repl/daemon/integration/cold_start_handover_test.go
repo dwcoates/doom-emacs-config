@@ -83,7 +83,7 @@ func TestAColdStartedDaemonHandsOverTheSessionsItBroughtUp(t *testing.T) {
 			// by the cold daemon. An open starts and waits on nothing (owner
 			// ruling, 2026-10-28), so it can no longer stand in.
 			if tt.spawns {
-				cold.AwaitWorkspaceLogRecord(f.repo.Dir, "the cold daemon's session up", func(r harness.LogRecord) bool {
+				cold.AwaitWorkspaceLogRecord(f.ws.GetDir(), "the cold daemon's session up", func(r harness.LogRecord) bool {
 					return r.PID == cold.PID() && r.Operation == "daemon.workspace.bring_up" && r.Message == "the session is up"
 				})
 			}

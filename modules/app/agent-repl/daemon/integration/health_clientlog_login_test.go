@@ -132,7 +132,7 @@ func TestSessionHealthRelaysAnUnhealthyDiagnosticsPush(t *testing.T) {
 	// The fault's own record is the daemon's evidence that it absorbed the
 	// push: the health reporter records it before any view is drawn, so the
 	// health probe below is not racing the push.
-	f.d.AwaitWorkspaceLogRecord(f.repo.Dir, "the session fault recorded", func(r harness.LogRecord) bool {
+	f.d.AwaitWorkspaceLogRecord(f.ws.GetDir(), "the session fault recorded", func(r harness.LogRecord) bool {
 		return r.Operation == "daemon.health.open_fault"
 	})
 
@@ -179,7 +179,7 @@ func TestSessionHealthAfterTheShimExitsReportsShimDied(t *testing.T) {
 	// looks at it. Holding StartSession instead left it standing only until
 	// the attach: under a full run the revival attached between the footer's
 	// "dead" and the SessionHealth call, which then answered link_severed.
-	f.d.WriteShimProfile(f.repo.Dir, harness.ShimProfile{DelayDiagnostics: true})
+	f.d.WriteShimProfile(f.ws.GetDir(), harness.ShimProfile{DelayDiagnostics: true})
 
 	// Act: the fake shim process exits outright, mid-session.
 	f.shim.Exit(1, "simulated crash")

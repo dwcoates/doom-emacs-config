@@ -47,14 +47,14 @@ func concludeFirstTurn(t *testing.T, f *fixture) {
 	t.Helper()
 	f.submit("do the thing", "k-dead-shim-first", conversationv1.PromptOrigin_PROMPT_ORIGIN_WEBAPP_USER_SENT)
 	f.shim.ExpectStartTurn()
-	f.d.AwaitWorkspaceLogOperationCount(f.repo.Dir, harness.OpTurnOpened, 1)
+	f.d.AwaitWorkspaceLogOperationCount(f.ws.GetDir(), harness.OpTurnOpened, 1)
 	f.shim.PushAgentFrame(mainAgent, successFrame(mainAgent, nil))
 	// THE DURABLE CLOSE, not the routing: the session watcher's `turn_ended`
 	// is written before the prompt queue stamps the row, and a SIGKILL landing
 	// between the two left the turn open for the next boot to close as an
 	// orphan at WARN (`closed the in-flight turns of a workspace with no
 	// session`).
-	f.d.AwaitWorkspaceLogRecord(f.repo.Dir, "the first turn's durable close", func(r harness.LogRecord) bool {
+	f.d.AwaitWorkspaceLogRecord(f.ws.GetDir(), "the first turn's durable close", func(r harness.LogRecord) bool {
 		return r.Operation == harness.OpTurnEnded && r.Message == harness.TurnCloseStamped
 	})
 }
@@ -122,7 +122,7 @@ func TestAShimThatDiesOnItsOwnIsBroughtBackUnasked(t *testing.T) {
 	// periodic pass: the record is the decision, written as the departure is
 	// handled. A wall-clock bound from the kill to the settled footer stood in
 	// for this and failed whenever the host was saturated.
-	f.d.AwaitWorkspaceLogRecord(f.repo.Dir, "the revival taken on the death", func(r harness.LogRecord) bool {
+	f.d.AwaitWorkspaceLogRecord(f.ws.GetDir(), "the revival taken on the death", func(r harness.LogRecord) bool {
 		return r.Operation == "daemon.promptqueue.revive" && r.Message == "the shim died on its own; its session is brought back now"
 	})
 	resume := revived.ExpectStartSession()
@@ -130,7 +130,7 @@ func TestAShimThatDiesOnItsOwnIsBroughtBackUnasked(t *testing.T) {
 		t.Fatalf("the revival's StartSession = %v, want a resume of the original vendor session %q", resume, vendor)
 	}
 	// Assert: the revived watcher RESUMES the feed it had, never replays it.
-	f.d.AwaitWorkspaceLogRecord(f.repo.Dir, "the revival's resumed opening", func(r harness.LogRecord) bool {
+	f.d.AwaitWorkspaceLogRecord(f.ws.GetDir(), "the revival's resumed opening", func(r harness.LogRecord) bool {
 		return r.Operation == "daemon.workspace.bring_up" && r.Context["opening"] == "resumed" && r.Context["replays_history"] == false
 	})
 	// Assert: every surface settles with nothing standing on it, once the
@@ -221,7 +221,7 @@ func TestATurnCutBeforeABootReplaysAsEnded(t *testing.T) {
 	resp := f.submit(cutText, "k-dead-shim-replay", conversationv1.PromptOrigin_PROMPT_ORIGIN_WEBAPP_USER_SENT)
 	cut := resp.GetSuccess().GetTurn().GetTurn().GetValue()
 	f.shim.ExpectStartTurn()
-	f.d.AwaitWorkspaceLogOperationCount(f.repo.Dir, harness.OpTurnOpened, 1)
+	f.d.AwaitWorkspaceLogOperationCount(f.ws.GetDir(), harness.OpTurnOpened, 1)
 	pid := f.shim.Info().PID
 	f.d.Kill()
 	if err := syscall.Kill(pid, syscall.SIGKILL); err != nil {
@@ -241,7 +241,7 @@ func TestATurnCutBeforeABootReplaysAsEnded(t *testing.T) {
 			}},
 		}),
 	}
-	f.d.WriteShimProfile(f.repo.Dir, resumed)
+	f.d.WriteShimProfile(f.ws.GetDir(), resumed)
 	f.d.KeepResumedBook(f.ws.GetId(), resumed)
 
 	// Act: a successor boots on the same machine.
