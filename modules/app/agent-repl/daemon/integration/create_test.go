@@ -3,13 +3,13 @@
 package integration
 
 import (
-	"agentrepl/protohelpers/rosterwalk"
 	"testing"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 	workspacev1 "agentrepl/proto/workspace/v1"
+	"agentrepl/protohelpers/rosterwalk"
 
 	"agent-repld/integration/harness"
 
@@ -106,10 +106,10 @@ func createRepositoryRef(t *testing.T, d *harness.Daemon, repo *harness.Repo) *w
 	got := harness.AwaitView(t, d.Ctx(), roster, "the repository section", func(r *frontendv1.RosterPush) bool {
 		return rosterRepoRow(r, ws.GetId()) != nil
 	})
-	for _, s := range got.GetWorkspaces().GetRepository().GetSections() {
-		for _, open := range rosterwalk.SectionOpenRows(s) {
+	for _, s := range got.GetWorkspaces().GetRepository().GetSpaces() {
+		for _, open := range rosterwalk.FlattenOpen([]*frontendv1.RosterOpenRow{s}) {
 			if open.GetRow().GetWorkspace().GetWorkspace().GetId() == ws.GetId() {
-				return s.GetKey().GetRepository()
+				return spaceKey(s)
 			}
 		}
 	}

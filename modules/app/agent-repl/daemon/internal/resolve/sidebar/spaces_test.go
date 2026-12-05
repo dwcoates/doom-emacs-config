@@ -1,0 +1,360 @@
+package sidebar_test
+
+import (
+	"testing"
+
+	frontendv1 "agentrepl/proto/frontend/v1"
+	"agentrepl/protohelpers/rosterwalk"
+
+	"agent-repld/internal/dlog"
+	"agent-repld/internal/ids"
+	"agent-repld/internal/resolve/sidebar"
+	"agent-repld/internal/wsm"
+)
+
+// The space tree (taborder.go's openTree): every space is its lead's row,
+// drawn as its header, its members its children.
+
+// leadOf is WS leading a space of KIND.
+func leadOf(ws wsm.Workspace, kind wsm.SpaceKind) wsm.Workspace {
+	ws.Leads = kind
+	return ws
+}
+
+// openRowOf finds workspace ID's open row in ROSTER, failing when it has none.
+func openRowOf(t *testing.T, roster *frontendv1.WorkspaceRoster, id ids.WorkspaceID) *frontendv1.RosterOpenRow {
+	t.Helper()
+	for _, row := range rosterwalk.OpenRows(roster) {
+		if rosterwalk.RowID(row.GetRow()) == string(id) {
+			return row
+		}
+	}
+	t.Fatalf("workspace %s has no open row", id)
+	return nil
+}
+
+// spaceKindName names a header's kind arm, "none" for a standard row.
+func spaceKindName(row *frontendv1.RosterOpenRow) string {
+	switch row.GetSpace().GetKind().(type) {
+	case nil:
+		if row.GetSpace() == nil {
+			return "none"
+		}
+		return "unset"
+	case *frontendv1.RosterOpenRowSpace_Repository:
+		return "repository"
+	case *frontendv1.RosterOpenRowSpace_Subsection:
+		return "subsection"
+	case *frontendv1.RosterOpenRowSpace_OneShots:
+		return "one_shots"
+	case *frontendv1.RosterOpenRowSpace_MergeQueue:
+		return "merge_queue"
+	default:
+		return "unknown"
+	}
+}
+
+func TestTheRepositorysLeadIsDrawnAsItsHeader(t *testing.T) {
+	// Arrange
+	r, _ := newResolver(t)
+
+	// Act
+	r.SetRegistry(registry(workspace("w1", "one")))
+
+	// Assert
+	space := latest(t, r).GetRepository().GetSpaces()[0]
+	if got := rosterwalk.RowID(space.GetRow()); got != string(repositoryLeadID(repo)) {
+		t.Fatalf("the repository's row is %q's, want its lead's", got)
+	}
+	if got := spaceKindName(space); got != "repository" {
+		t.Fatalf("the header's kind = %s, want repository", got)
+	}
+	if got := space.GetSpace().GetName().GetText(); got != repo.Name {
+		t.Fatalf("the header's name = %q, want the repository's %q, never the lead's own", got, repo.Name)
+	}
+	if got := space.GetSpace().GetRepository().GetKey().GetRepository().GetId(); got != string(repo.ID) {
+		t.Fatalf("the header's key = %q, want %q", got, repo.ID)
+	}
+	if space.GetSpace().GetRepository().GetDivergence() == nil {
+		t.Fatal("the repository's header carries no divergence, want the pending arm at least")
+	}
+}
+
+func TestASpacesHeaderTakesNoTab(t *testing.T) {
+	// Arrange
+	r, _ := newResolver(t)
+	later := subsection("sub-later", "later", 1)
+	reg := registry(placed(workspace("w1", "one"), 1), in(placed(workspace("w2", "two"), 2), later))
+	reg.Subsections = []wsm.Subsection{later}
+
+	// Act
+	r.SetRegistry(reg)
+
+	// Assert: both headers are untabbed and uncovered, and the members number
+	// from 1 with no gap.
+	roster := latest(t, r)
+	for _, id := range []ids.WorkspaceID{repositoryLeadID(repo), "sub-later"} {
+		header := openRowOf(t, roster, id)
+		if header.GetTab().GetUntabbed() == nil {
+			t.Errorf("%s's header tab = %v, want untabbed", id, header.GetTab())
+		}
+		if got := foldCoverName(header); got != "uncovered" {
+			t.Errorf("%s's header cover = %s, want uncovered", id, got)
+		}
+	}
+	for id, want := range map[ids.WorkspaceID]uint32{"w1": 1, "w2": 2} {
+		if got := openRowOf(t, roster, id).GetTab().GetNumbered().GetNumber(); got != want {
+			t.Errorf("%s's tab = %d, want %d", id, got, want)
+		}
+	}
+}
+
+func TestTheTabBarHoldsNoLead(t *testing.T) {
+	// Arrange
+	later := subsection("sub-later", "later", 1)
+	reg := registry(in(workspace("w1", "one"), later))
+	reg.Subsections = []wsm.Subsection{later}
+
+	// Act
+	tabs := sidebar.Tabs(withSpaceLeads(reg), dlog.NewTestLogger())
+
+	// Assert
+	if len(tabs) != 1 || tabs[0].Workspace.ID != "w1" {
+		t.Fatalf("tabs = %v, want w1's alone", tabs)
+	}
+}
+
+func TestASubsectionsLeadIsDrawnAsItsHeaderHoldingItsMembers(t *testing.T) {
+	tests := []struct {
+		name     string
+		oneShots bool
+		want     string
+	}{
+		{name: "a subsection", want: "subsection"},
+		{name: "the one-shots space", oneShots: true, want: "one_shots"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			sub := subsection("sub-1", "Release notes", 1)
+			sub.OneShots = tt.oneShots
+			reg := registry(in(workspace("w1", "one"), sub))
+			reg.Subsections = []wsm.Subsection{sub}
+
+			// Act
+			r.SetRegistry(reg)
+
+			// Assert
+			header := openRowOf(t, latest(t, r), "sub-1")
+			if got := spaceKindName(header); got != tt.want {
+				t.Fatalf("the header's kind = %s, want %s", got, tt.want)
+			}
+			if got := header.GetSpace().GetName().GetText(); got != "Release notes" {
+				t.Fatalf("the header's name = %q, want the subsection's", got)
+			}
+			key := header.GetSpace().GetSubsection().GetKey()
+			if tt.oneShots {
+				key = header.GetSpace().GetOneShots().GetKey()
+			}
+			if got := key.GetSubsectionId(); got != "sub-1" {
+				t.Fatalf("the header's key = %q, want the lead's id sub-1", got)
+			}
+			if got := rowNames(innerRows(header.GetChildren())); !equal(got, []string{"one"}) {
+				t.Fatalf("the header's members = %v, want [one]", got)
+			}
+		})
+	}
+}
+
+func TestTheWorkspacesALeadCreatedComeFirstInItsSpace(t *testing.T) {
+	// Arrange: the repository's lead created w-own; w-loose was filed there.
+	r, _ := newResolver(t)
+	lead := leadOf(placed(workspace("w-lead", "main"), 1), wsm.SpaceRepository)
+	reg := registry(lead, placed(workspace("w-loose", "loose"), 2), childOf(placed(workspace("w-own", "own"), 3), lead))
+
+	// Act
+	r.SetRegistry(reg)
+
+	// Assert
+	if got := entryShape(latest(t, r).GetRepository().GetSpaces()[0]); !equal(got, []string{"own", "loose"}) {
+		t.Fatalf("the repository's members = %v, want [own loose]: the lead's own first", got)
+	}
+}
+
+func TestTheMergeQueuesLeadIsDrawnOnlyWhileItHoldsAMember(t *testing.T) {
+	tests := []struct {
+		name      string
+		withFix   bool
+		wantShape []string
+	}{
+		{name: "with a fix it dispatched, at the bottom of its repository", withFix: true, wantShape: []string{"one", "[Merge Queue: fix]"}},
+		{name: "with no member, nowhere", wantShape: []string{"one"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			mediator := leadOf(placed(workspace("w-mq", "deploy-mediator"), 1), wsm.SpaceMergeQueue)
+			workspaces := []wsm.Workspace{mediator, placed(workspace("w1", "one"), 2)}
+			if tt.withFix {
+				workspaces = append(workspaces, childOf(placed(workspace("w-fix", "fix"), 3), mediator))
+			}
+
+			// Act
+			r.SetRegistry(registry(workspaces...))
+
+			// Assert
+			space := latest(t, r).GetRepository().GetSpaces()[0]
+			if got := entryShape(space); !equal(got, tt.wantShape) {
+				t.Fatalf("the repository's members = %v, want %v", got, tt.wantShape)
+			}
+			if tt.withFix {
+				if got := spaceKindName(openRowOf(t, latest(t, r), "w-mq")); got != "merge_queue" {
+					t.Fatalf("the mediator's header kind = %s, want merge_queue", got)
+				}
+			}
+		})
+	}
+}
+
+func TestASubsectionsHeaderIsDrawnUnderAFoldedRepository(t *testing.T) {
+	// Arrange
+	r, _ := newResolver(t)
+	later := subsection("sub-later", "later", 2)
+	reg := registry(placed(workspace("w1", "one"), 1), in(placed(workspace("w2", "two"), 3), later))
+	reg.Subsections = []wsm.Subsection{later}
+	reg.Repositories[0].Folded = true
+	r.SetRegistry(reg)
+
+	// Act
+	liveRegistry(r, withSpaceLeads(reg))
+
+	// Assert: the folded repository hides w1, and neither the header nor its
+	// member answers to the repository's fold.
+	roster := latest(t, r)
+	for id, want := range map[ids.WorkspaceID]string{"w1": "hidden", "sub-later": "uncovered", "w2": "uncovered"} {
+		if got := foldCoverName(openRowOf(t, roster, id)); got != want {
+			t.Errorf("%s's cover = %s, want %s", id, got, want)
+		}
+	}
+}
+
+func TestAFoldedSubsectionHidesItsMembers(t *testing.T) {
+	// Arrange
+	r, _ := newResolver(t)
+	later := subsection("sub-later", "later", 1)
+	later.Folded = true
+	reg := registry(in(workspace("w1", "one"), later))
+	reg.Subsections = []wsm.Subsection{later}
+	r.SetRegistry(reg)
+
+	// Act
+	liveRegistry(r, withSpaceLeads(reg))
+
+	// Assert
+	header := openRowOf(t, latest(t, r), "sub-later")
+	if header.GetChildrenFold().GetCollapsed() == nil {
+		t.Fatalf("the header's fold = %v, want collapsed", header.GetChildrenFold())
+	}
+	if got := header.GetFoldHides().GetWorkspaces(); got != 1 {
+		t.Fatalf("the header's fold indicator = %d, want 1", got)
+	}
+	if got := foldCoverName(openRowOf(t, latest(t, r), "w1")); got != "hidden" {
+		t.Fatalf("w1's cover = %s, want hidden", got)
+	}
+}
+
+func TestAnUnselectedLeadIsNotVisibleAndASelectedOneIsSelected(t *testing.T) {
+	tests := []struct {
+		name     string
+		selected ids.WorkspaceID
+		want     string
+	}{
+		{name: "unselected", selected: "w1", want: "not_visible"},
+		{name: "selected", selected: repositoryLeadID(repo), want: "selected"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			reg := registry(workspace("w1", "one"))
+
+			// Act
+			r.SetRegistrySelected(reg, tt.selected, sidebar.SelectStamp{})
+			liveRegistry(r, reg)
+
+			// Assert
+			if got := visibilities(t, r)[string(repositoryLeadID(repo))]; got != tt.want {
+				t.Fatalf("the lead's visibility = %s, want %s", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestARepositoryLeadIsDrawnAsItsHeaderWhateverItsOwnState(t *testing.T) {
+	tests := []struct {
+		name string
+		mark func(ws *wsm.Workspace)
+	}{
+		{name: "backlogged", mark: func(ws *wsm.Workspace) { ws.Backlogged = true }},
+		{name: "closed", mark: func(ws *wsm.Workspace) { ws.Closed = true }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			lead := leadOf(workspace("w-lead", "main"), wsm.SpaceRepository)
+			tt.mark(&lead)
+
+			// Act
+			r.SetRegistry(registry(lead, workspace("w1", "one")))
+
+			// Assert
+			push := latestPush(t, r)
+			if got := spaceKindName(openRowOf(t, push.GetWorkspaces(), "w-lead")); got != "repository" {
+				t.Fatalf("the lead's row kind = %s, want the repository's header", got)
+			}
+			if rowFor(backlogRows(push.GetWorkspaces()), "w-lead") != nil {
+				t.Fatal("the lead is listed in the backlog too")
+			}
+			if rowFor(rosterwalk.ClosedRows(push.GetClosed()), "w-lead") != nil {
+				t.Fatal("the lead is listed in the closed stream too")
+			}
+		})
+	}
+}
+
+func TestARepositoryWithNoLeadFailsHard(t *testing.T) {
+	// Arrange: a registry the store can never hold, its repository leaderless.
+	reg := sidebar.Registry{Workspaces: []wsm.Workspace{workspace("w1", "one")}, Repositories: []wsm.Repository{repo}}
+	log := dlog.NewTestSurfaces()
+	defer func() {
+		// Assert
+		if recover() == nil {
+			t.Fatal("Tabs drew a repository with no lead, want a panic")
+		}
+		if !hasError(log.Records(), "daemon.sidebar.tabs") {
+			t.Fatal("the broken tree was not recorded at error")
+		}
+	}()
+
+	// Act
+	sidebar.Tabs(reg, log.Global())
+}
+
+func TestTheOpenCountLeavesOutTheHeaders(t *testing.T) {
+	// Arrange
+	r, _ := newResolver(t)
+	later := subsection("sub-later", "later", 1)
+	reg := registry(workspace("w1", "one"), in(workspace("w2", "two"), later))
+	reg.Subsections = []wsm.Subsection{later}
+
+	// Act
+	r.SetRegistry(reg)
+
+	// Assert
+	if got := latest(t, r).GetRepository().GetOpenCount().GetWorkspaces(); got != 2 {
+		t.Fatalf("open count = %d, want 2 workspaces, no header among them", got)
+	}
+}

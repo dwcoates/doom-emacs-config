@@ -46,7 +46,7 @@ func cacheLapse(at time.Time, gatedTokens uint64) *conversationv1.SessionUpdate 
 func backloggedAndHeld(t *testing.T) *fixture {
 	t.Helper()
 	f := newInGroup(t, groupBackloggedKeepalives)
-	f.d.AwaitShimLoggedRequest(f.repo.Dir, harness.RPCStartSession, &shimv1.StartSessionRequest{})
+	f.d.AwaitShimLoggedRequest(f.ws.GetDir(), harness.RPCStartSession, &shimv1.StartSessionRequest{})
 	hide(t, f.d, f.ws)
 	return f
 }
@@ -63,9 +63,9 @@ func TestABackloggedWorkspaceIsStoodDownAndStruckThroughWhenItsGatedCacheLapses(
 	f.d.OpenedShim(f.ws).PushSessionUpdate(cacheLapse(time.Now().Add(-time.Minute), 120_000))
 
 	// Assert: the idle sweep's stand-down, graceful, and the row struck through.
-	f.d.AwaitShimLoggedRequest(f.repo.Dir, harness.RPCHibernate, &shimv1.HibernateRequest{})
+	f.d.AwaitShimLoggedRequest(f.ws.GetDir(), harness.RPCHibernate, &shimv1.HibernateRequest{})
 	killed := &shimv1.KillSessionRequest{}
-	f.d.AwaitShimLoggedRequest(f.repo.Dir, harness.RPCKillSession, killed)
+	f.d.AwaitShimLoggedRequest(f.ws.GetDir(), harness.RPCKillSession, killed)
 	if killed.GetForce() {
 		t.Fatal("the lapsed workspace's KillSession was forced, want a graceful stand-down")
 	}

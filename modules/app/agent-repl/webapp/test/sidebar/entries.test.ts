@@ -1,27 +1,32 @@
-// The one read of a repository section's body. See src/sidebar/entries.ts.
+// The one walk of the Open section's tree. See src/sidebar/entries.ts.
 import { describe, expect, it } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import {
-  RosterRepoSectionSchema,
+  RosterOpenRowFoldCoverSchema,
   RosterRepositoryViewSchema,
-  type RosterRepoSection,
+  RosterSubsectionKeySchema,
+  type RosterOpenRow,
+  type RosterRepositoryView,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import {
   familyRows,
+  isSubsectionKind,
+  openBlockRows,
+  openChildren,
   openKin,
+  openRowWorkspace,
   openRowWorkspaces,
-  repoEntries,
-  repoSectionRegions,
-  sectionOpenRows,
-  sectionSubsections,
-  unsectionedRows,
+  repositorySpaceRegions,
+  repositorySpaces,
+  spaceEntries,
+  spaceOf,
 } from "../../src/sidebar/entries.js";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import { openRow, repoSection, row } from "./harness.js";
-import { withRepositoryBlocks } from "../roster-families.js";
+import { repositoryLead, subsectionLead, withRepositoryBlocks } from "../roster-families.js";
 
 /** The owner's example: a, [foo: d e], b, c, with b nesting its child k. */
-function example(): RosterRepoSection {
+function example(): RosterOpenRow {
   return repoSection({
     id: "repo-1",
     rows: [row({ id: "a" }), row({ id: "b", children: [row({ id: "k" })] }), row({ id: "c" })],
@@ -29,57 +34,163 @@ function example(): RosterRepoSection {
   });
 }
 
+/** The Open section holding SPACES. */
+const view = (...spaces: RosterOpenRow[]): RosterRepositoryView => create(RosterRepositoryViewSchema, { spaces });
+
 /** The workspace ids of pathed open rows, in order. */
 const ids = (rows: Array<{ row: { row?: { workspace?: { workspace?: { id: string } } } } }>): string[] =>
   rows.map((open) => open.row.row?.workspace?.workspace?.id ?? "?");
 
-describe("repoEntries", () => {
-  it("reads every entry in drawn order with its path", () => {
-    // Act
-    const got = repoEntries(example(), "s").map((entry) => [entry.case, entry.path]);
+describe("spaceOf", () => {
+  it("answers nothing for a workspace's row", () => {
+    expect(spaceOf(openRow(row({ id: "a" })), "r")).toBeUndefined();
+  });
 
+  it("reads a repository's space: its name, its repository and its lead", () => {
+    // Act
+    const space = spaceOf(repoSection({ id: "repo-1", label: "Doom" }), "r");
     // Assert
-    expect(got).toEqual([
-      ["row", "s.entries[0].row"],
-      ["subsection", "s.entries[1].subsection"],
-      ["row", "s.entries[2].row"],
-      ["row", "s.entries[3].row"],
+    expect([space?.name, space?.kind.case === "repository" ? space.kind.repository.id : null, space?.lead.id]).toEqual([
+      "Doom",
+      "repo-1",
+      "lead-repo-1",
     ]);
   });
 
-  it("refuses an entry on no arm as a malformed view", () => {
+  it.each([
+    ["subsection", "subsection"],
+    ["oneShots", "oneShots"],
+  ] as const)("reads a %s space's key", (kind, want) => {
     // Arrange
-    const section = create(RosterRepoSectionSchema, { entries: [{}] });
-
+    const sub = repoSection({ id: "r", subsections: [{ id: "s1", kind }] }).children[0];
     // Act
-    const read = (): unknown => repoEntries(section, "s");
-
+    const space = spaceOf(sub, "r");
     // Assert
-    expect(read).toThrow(MalformedView);
-    expect(read).toThrow(/s\.entries\[0\]\.entry/);
+    expect(space?.kind).toEqual({ case: want, id: "s1" });
+  });
+
+  it("reads the merge queue's space", () => {
+    const sub = repoSection({ id: "r", subsections: [{ id: "mq", kind: "mergeQueue" }] }).children[0];
+    expect(spaceOf(sub, "r")?.kind).toEqual({ case: "mergeQueue" });
+  });
+
+  it("refuses a space with no kind", () => {
+    // Arrange
+    const lead = repoSection({ id: "r" });
+    if (lead.space !== undefined) lead.space.kind = { case: undefined };
+    // Act / Assert
+    expect(() => spaceOf(lead, "r")).toThrow(/r\.space\.kind/);
+  });
+
+  it("refuses a space with no name", () => {
+    // Arrange
+    const lead = repoSection({ id: "r" });
+    if (lead.space?.name !== undefined) lead.space.name.text = "";
+    // Act / Assert
+    expect(() => spaceOf(lead, "r")).toThrow(MalformedView);
+  });
+
+  it("refuses a repository's space naming no repository", () => {
+    // Arrange
+    const lead = repoSection({ id: "r" });
+    if (lead.space?.kind.case === "repository") lead.space.kind.value.key = undefined;
+    // Act / Assert
+    expect(() => spaceOf(lead, "r")).toThrow(/kind\.repository\.key/);
+  });
+
+  it("refuses a subsection naming no subsection", () => {
+    // Arrange
+    const sub = repoSection({ id: "r", subsections: [{ id: "s1" }] }).children[0];
+    if (sub.space?.kind.case === "subsection") sub.space.kind.value.key = create(RosterSubsectionKeySchema, { subsectionId: "" });
+    // Act / Assert
+    expect(() => spaceOf(sub, "r")).toThrow(MalformedView);
   });
 });
 
-describe("the section's lists", () => {
-  it("reads the rows in no subsection, skipping where a subsection stands", () => {
-    expect(ids(unsectionedRows(example(), "s"))).toEqual(["a", "b", "c"]);
+describe("isSubsectionKind", () => {
+  it.each([
+    [{ case: "repository" as const, repository: { id: "r" } as never, divergence: {} as never }, false],
+    [{ case: "subsection" as const, id: "s" }, true],
+    [{ case: "oneShots" as const, id: "o" }, true],
+    [{ case: "mergeQueue" as const }, true],
+  ])("says whether %o is drawn as a subsection", (kind, want) => {
+    expect(isSubsectionKind(kind)).toBe(want);
+  });
+});
+
+describe("openRowWorkspace", () => {
+  it("answers the row's workspace", () => {
+    expect(openRowWorkspace(openRow(row({ id: "a" })), "r").id).toBe("a");
   });
 
-  it("reads the subsections in drawn order", () => {
-    expect(sectionSubsections(example(), "s").map(({ subsection, path }) => [(subsection.kind.case === "named" ? subsection.kind.value.key?.subsectionId : subsection.kind.case), path])).toEqual([
-      ["foo", "s.entries[1].subsection"],
+  it("refuses a row naming no workspace", () => {
+    const open = openRow(row({ id: "a" }));
+    open.row = { ...open.row!, workspace: undefined };
+    expect(() => openRowWorkspace(open, "r")).toThrow(/r\.row\.workspace/);
+  });
+});
+
+describe("repositorySpaces", () => {
+  it("reads each root with its path and its repository's space", () => {
+    // Act
+    const got = repositorySpaces(view(example(), repoSection({ id: "repo-2" })), "v").map((s) => [s.path, s.space.kind.repository.id]);
+    // Assert
+    expect(got).toEqual([
+      ["v.spaces[0]", "repo-1"],
+      ["v.spaces[1]", "repo-2"],
     ]);
   });
 
-  it("reads the regions, the rows in no subsection first, then each subsection's", () => {
-    expect(repoSectionRegions(example(), "s").map(ids)).toEqual([
-      ["a", "b", "c"],
-      ["d", "e"],
+  it("refuses a root leading no space", () => {
+    expect(() => repositorySpaces(view(openRow(row({ id: "a" }))), "v")).toThrow(/a root of the Open section leads no repository's space/);
+  });
+
+  it("refuses a root leading a subsection", () => {
+    expect(() => repositorySpaces(view(subsectionLead("s", [])), "v")).toThrow(MalformedView);
+  });
+});
+
+describe("spaceEntries", () => {
+  it("reads the lead's members in drawn order, rows and subsections interleaved", () => {
+    // Act
+    const got = spaceEntries(example(), "s").map((entry) => [entry.case, entry.path]);
+    // Assert
+    expect(got).toEqual([
+      ["row", "s.children[0]"],
+      ["subsection", "s.children[1]"],
+      ["row", "s.children[2]"],
+      ["row", "s.children[3]"],
     ]);
   });
 
-  it("reads every open row in drawn order, a subsection's where it stands and each family under its row", () => {
-    expect(ids(sectionOpenRows(example(), "s"))).toEqual(["a", "d", "e", "b", "k", "c"]);
+  it("refuses a repository's space standing inside another", () => {
+    // Arrange
+    const outer = repositoryLead("outer", [repositoryLead("inner", [])]);
+    // Act / Assert
+    expect(() => spaceEntries(outer, "s")).toThrow(/a repository's space stands inside another space/);
+  });
+});
+
+describe("repositorySpaceRegions", () => {
+  it("reads the lead's own members first, then each subsection's members", () => {
+    expect(repositorySpaceRegions(example(), "s").map(ids)).toEqual([["a", "b", "c"], ["d", "e"]]);
+  });
+
+  it("paths a subsection's members under its header", () => {
+    expect(repositorySpaceRegions(example(), "s")[1].map((open) => open.path)).toEqual(["s.children[1].children[0]", "s.children[1].children[1]"]);
+  });
+});
+
+describe("openChildren and openBlockRows", () => {
+  /** P with own child o, then a repo-2 block of x. */
+  const kin = () => withRepositoryBlocks(openRow(row({ id: "p", children: [row({ id: "o" })] })), [{ repo: "repo-2", rows: [row({ id: "x" })] }]);
+
+  it("reads the own-repository children alone", () => {
+    expect(ids(openChildren(kin(), "r"))).toEqual(["o"]);
+  });
+
+  it("reads the blocks' rows alone", () => {
+    expect(ids(openBlockRows(kin(), "r"))).toEqual(["x"]);
   });
 });
 
@@ -107,80 +218,81 @@ describe("openKin", () => {
       "r.repositoryBlocks[1].rows[0]",
     ]);
   });
-
-  it("reads a section's block rows in drawn order, each under its parent", () => {
-    const section = repoSection({ id: "repo-1", rows: [row({ id: "p", children: [row({ id: "o" })] }), row({ id: "q" })] });
-    const entry = section.entries[0]?.entry;
-    if (entry?.case !== "row") throw new Error("test: a row entry");
-    withRepositoryBlocks(entry.value, [{ repo: "repo-2", rows: [row({ id: "x" })] }]);
-    expect(ids(sectionOpenRows(section, "s"))).toEqual(["p", "o", "x", "q"]);
-  });
 });
 
 describe("openRowWorkspaces", () => {
-  it("reads every section's open rows with their workspace ids, in drawn order", () => {
-    // Arrange
-    const u = create(RosterRepositoryViewSchema, { sections: [example(), repoSection({ id: "repo-2", rows: [row({ id: "z" })] })] });
-
+  it("reads every space's rows with their workspace ids, each lead before its members", () => {
     // Act
-    const got = openRowWorkspaces(u, "v").map((open) => open.id);
-
+    const got = openRowWorkspaces(view(example(), repoSection({ id: "repo-2", rows: [row({ id: "z" })] })), "v").map((open) => open.id);
     // Assert
-    expect(got).toEqual(["a", "d", "e", "b", "k", "c", "z"]);
+    expect(got).toEqual(["lead-repo-1", "a", "foo", "d", "e", "b", "k", "c", "lead-repo-2", "z"]);
   });
 
-  it("paths each row under its section", () => {
+  it("reads a lead's block rows after its members", () => {
     // Arrange
-    const u = create(RosterRepositoryViewSchema, { sections: [example()] });
-
+    const lead = repoSection({ id: "repo-1", rows: [row({ id: "a" })], blocks: [{ repo: "repo-2", rows: [row({ id: "x" })] }] });
     // Act
-    const first = openRowWorkspaces(u, "v")[0];
-
+    const got = openRowWorkspaces(view(lead), "v").map((open) => open.id);
     // Assert
-    expect(first.path).toBe("v.sections[0].entries[0].row");
+    expect(got).toEqual(["lead-repo-1", "a", "x"]);
+  });
+
+  it("paths each row under its space", () => {
+    expect(openRowWorkspaces(view(example()), "v").map((open) => open.path).slice(0, 3)).toEqual([
+      "v.spaces[0]",
+      "v.spaces[0].children[0]",
+      "v.spaces[0].children[1]",
+    ]);
   });
 
   it("refuses a workspace with two open rows", () => {
     // Arrange
-    const u = create(RosterRepositoryViewSchema, {
-      sections: [repoSection({ id: "repo-1", rows: [row({ id: "a" }), row({ id: "a" })] })],
-    });
-
+    const u = view(repoSection({ id: "repo-1", rows: [row({ id: "a" }), row({ id: "a" })] }));
     // Act
     const read = (): unknown => openRowWorkspaces(u, "v");
-
     // Assert
-    expect(read).toThrow(MalformedView);
     expect(read).toThrow(/workspace a has two open rows/);
   });
 
-  it("refuses an open row naming no workspace", () => {
+  it("refuses a space nested under a workspace's row", () => {
     // Arrange
-    const u = create(RosterRepositoryViewSchema, {
-      sections: [{ entries: [{ entry: { case: "row", value: { row: { workspace: {} } } } }] }],
-    });
-
-    // Act
-    const read = (): unknown => openRowWorkspaces(u, "v");
-
-    // Assert
-    expect(read).toThrow(/an open row names no workspace/);
+    const parent = openRow(row({ id: "p" }));
+    parent.children.push(subsectionLead("s", []));
+    // Act / Assert
+    expect(() => openRowWorkspaces(view(repositoryLead("r", [parent])), "v")).toThrow(/a space stands where only a workspace's row may/);
   });
+
+  it("refuses a space among a subsection's members", () => {
+    expect(() => openRowWorkspaces(view(repositoryLead("r", [subsectionLead("s", [subsectionLead("t", [])])])), "v")).toThrow(
+      /v\.spaces\[0\]\.children\[0\]\.children\[0\]\.space/,
+    );
+  });
+
+  it("refuses a space among a repository lead's block rows", () => {
+    // Arrange
+    const lead = repositoryLead("r", []);
+    withRepositoryBlocks(lead, [{ repo: "r2", rows: [row({ id: "x" })] }]);
+    lead.repositoryBlocks[0].rows[0] = subsectionLead("s", []);
+    // Act / Assert
+    expect(() => openRowWorkspaces(view(lead), "v")).toThrow(MalformedView);
+  });
+
+  it("refuses a covered subsection header", () => {
+    // Arrange
+    const sub = subsectionLead("s", []);
+    sub.foldCover = create(RosterOpenRowFoldCoverSchema, { cover: { case: "hidden", value: {} } });
+    // Act / Assert
+    expect(() => openRowWorkspaces(view(repositoryLead("r", [sub])), "v")).toThrow(/a fold covers a space's header/);
+  });
+
   // THE FOLD COVER IS REQUIRED HERE, where the open rows are read: the drawer
   // reads an absent cover as no fold over the row, whatever list it draws.
   it("refuses an open row with no fold cover", () => {
     // Arrange
-    const u = create(RosterRepositoryViewSchema, { sections: [repoSection({ id: "repo-1", rows: [row({ id: "a" })] })] });
-    const entry = u.sections[0].entries[0].entry;
-    if (entry.case !== "row") throw new Error("the fixture's entry is a row");
-    entry.value.foldCover = undefined;
-
-    // Act
-    const read = (): unknown => openRowWorkspaces(u, "v");
-
-    // Assert
-    expect(read).toThrow(MalformedView);
-    expect(read).toThrow(/v\.sections\[0\]\.entries\[0\]\.row\.fold_cover/);
+    const lead = repoSection({ id: "repo-1", rows: [row({ id: "a" })] });
+    lead.children[0].foldCover = undefined;
+    // Act / Assert
+    expect(() => openRowWorkspaces(view(lead), "v")).toThrow(/v\.spaces\[0\]\.children\[0\]\.fold_cover/);
   });
 });
 
@@ -192,29 +304,14 @@ describe("familyRows", () => {
     ]);
 
   it("answers a row with no kin alone", () => {
-    // Arrange
-    const lone = openRow(row({ id: "p" }));
-
-    // Act
-    const rows = familyRows(lone, "r");
-
-    // Assert
-    expect(rows.map((at) => at.path)).toEqual(["r"]);
+    expect(familyRows(openRow(row({ id: "p" })), "r").map((at) => at.path)).toEqual(["r"]);
   });
 
   it("walks the family depth-first, each row before its kin", () => {
-    // Arrange / Act
-    const rows = familyRows(family(), "r");
-
-    // Assert
-    expect(ids(rows)).toEqual(["p", "o", "g", "x"]);
+    expect(ids(familyRows(family(), "r"))).toEqual(["p", "o", "g", "x"]);
   });
 
   it("paths every nested row under its parent's path", () => {
-    // Arrange / Act
-    const rows = familyRows(family(), "r");
-
-    // Assert
-    expect(rows.map((at) => at.path)).toEqual(["r", "r.children[0]", "r.children[0].children[0]", "r.repositoryBlocks[0].rows[0]"]);
+    expect(familyRows(family(), "r").map((at) => at.path)).toEqual(["r", "r.children[0]", "r.children[0].children[0]", "r.repositoryBlocks[0].rows[0]"]);
   });
 });

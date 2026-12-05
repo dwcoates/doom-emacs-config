@@ -107,9 +107,9 @@ describe("applySearch", () => {
 
   it("keeps a parent whose block row matches, and hides the block's row that does not", () => {
     const section = repoSection({ id: "repo-1", rows: [row({ id: "ws-p", name: "parent" })] });
-    const entry = section.entries[0]?.entry;
-    if (entry?.case !== "row") throw new Error("test: a row entry");
-    withRepositoryBlocks(entry.value, [{ repo: "repo-2", rows: [row({ id: "ws-x", name: "extra" }), row({ id: "ws-y", name: "other" })] }]);
+    const member = section.children[0];
+    if (member === undefined) throw new Error("test: a member row");
+    withRepositoryBlocks(member, [{ repo: "repo-2", rows: [row({ id: "ws-x", name: "extra" }), row({ id: "ws-y", name: "other" })] }]);
     const root = drawn({ repos: [section] });
     applySearch(root, "extra");
     const pane = root.querySelector(".sb-pane") as Element;

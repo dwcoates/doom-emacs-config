@@ -28,17 +28,15 @@ func openNamed(id, name string, children ...*frontendv1.RosterOpenRow) *frontend
 	}
 }
 
-// tree is a workspaces tree: one repository section holding ROWS as top-level
-// rows and one subsection holding SUB, and a backlog of BACKLOG.
+// tree is a workspaces tree: one repository's lead holding ROWS as its
+// members and one subsection's lead holding SUB, and a backlog of BACKLOG.
 func tree(rows []*frontendv1.RosterOpenRow, sub []*frontendv1.RosterOpenRow, backlog ...*frontendv1.RosterBacklogRow) *frontendv1.WorkspaceRoster {
-	entries := RowEntries(rows)
+	members := append([]*frontendv1.RosterOpenRow(nil), rows...)
 	if len(sub) > 0 {
-		entries = append(entries, &frontendv1.RosterRepoEntry{Entry: &frontendv1.RosterRepoEntry_Subsection{
-			Subsection: &frontendv1.RosterSubsection{OpenRows: &frontendv1.RosterOpenRows{Rows: sub}},
-		}})
+		members = append(members, openNamed("sub", "Sub", sub...))
 	}
 	return &frontendv1.WorkspaceRoster{
-		Repository: &frontendv1.RosterRepositoryView{Sections: []*frontendv1.RosterRepoSection{{Entries: entries}}},
+		Repository: &frontendv1.RosterRepositoryView{Spaces: []*frontendv1.RosterOpenRow{openNamed("repo", "Repo", members...)}},
 		Backlog:    &frontendv1.RosterBacklogSection{BacklogRows: &frontendv1.RosterBacklogRows{Rows: backlog}},
 		Current:    &frontendv1.RosterCurrentWorkspace{},
 	}
@@ -68,7 +66,7 @@ func TestSplitReducesEveryRowToItsIdentityAndKeepsTheContentInTreeOrder(t *testi
 	stripped, rows := Split(whole)
 
 	// Assert
-	if got, want := ids(rows), []string{"a", "a1", "b", "s", "k", "k1"}; !slices.Equal(got, want) {
+	if got, want := ids(rows), []string{"repo", "a", "a1", "b", "sub", "s", "k", "k1"}; !slices.Equal(got, want) {
 		t.Fatalf("Split rows = %v, want %v", got, want)
 	}
 	for _, r := range Rows(stripped) {
@@ -79,7 +77,7 @@ func TestSplitReducesEveryRowToItsIdentityAndKeepsTheContentInTreeOrder(t *testi
 			t.Errorf("a stripped row lost its identity: %v", r)
 		}
 	}
-	if whole.GetRepository().GetSections()[0].GetEntries()[0].GetRow().GetRow().Name == nil {
+	if whole.GetRepository().GetSpaces()[0].GetChildren()[0].GetRow().Name == nil {
 		t.Errorf("Split changed the tree it was given")
 	}
 	if stripped.GetCurrent() != whole.GetCurrent() {
@@ -247,7 +245,7 @@ func TestHoldAStructureChangeTakesTheNewTreeAndKeepsTheRowsItDoesNotCarry(t *tes
 	if err != nil {
 		t.Fatalf("Hold: %v", err)
 	}
-	if got, want := ids(Rows(next.Workspaces)), []string{"b", "n"}; !slices.Equal(got, want) {
+	if got, want := ids(Rows(next.Workspaces)), []string{"repo", "b", "n"}; !slices.Equal(got, want) {
 		t.Errorf("tree rows = %v, want %v", got, want)
 	}
 	if nameOf(next, "b") != "B" || nameOf(next, "n") != "N" {

@@ -100,10 +100,10 @@ func mqRepositoryRef(t *testing.T, w *stack.World, repo *harness.Repo) *workspac
 // repository is keyed by its COMMON DIR, which for an ordinary checkout is
 // `<worktree>/.git`, so a worktree's section is found under either spelling.
 func mqFindRepoKey(r *frontendv1.RosterPush, dir string) *workspacev1.RepositoryRef {
-	for _, s := range r.GetWorkspaces().GetRepository().GetSections() {
-		switch s.GetKey().GetRepository().GetDir() {
+	for _, s := range r.GetWorkspaces().GetRepository().GetSpaces() {
+		switch s.GetSpace().GetRepository().GetKey().GetRepository().GetDir() {
 		case dir, filepath.Join(dir, ".git"):
-			return s.GetKey().GetRepository()
+			return s.GetSpace().GetRepository().GetKey().GetRepository()
 		}
 	}
 	return nil

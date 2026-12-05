@@ -14,16 +14,16 @@ func namedRow(name string) *frontendv1.RosterRow {
 // rosterOf is a workspaces stream drawing OPEN in the open section and
 // BACKLOGGED in the backlog. A merged workspace is in no stream.
 func rosterOf(open, backlog []string) *frontendv1.WorkspaceRoster {
-	var openRows []*frontendv1.RosterRepoEntry
+	var openRows []*frontendv1.RosterOpenRow
 	for _, name := range open {
-		openRows = append(openRows, &frontendv1.RosterRepoEntry{Entry: &frontendv1.RosterRepoEntry_Row{Row: &frontendv1.RosterOpenRow{Row: namedRow(name)}}})
+		openRows = append(openRows, &frontendv1.RosterOpenRow{Row: namedRow(name)})
 	}
 	var backlogRows []*frontendv1.RosterBacklogRow
 	for _, name := range backlog {
 		backlogRows = append(backlogRows, &frontendv1.RosterBacklogRow{Row: namedRow(name)})
 	}
 	return &frontendv1.WorkspaceRoster{
-		Repository: &frontendv1.RosterRepositoryView{Sections: []*frontendv1.RosterRepoSection{{Entries: openRows}}},
+		Repository: &frontendv1.RosterRepositoryView{Spaces: openRows},
 		Backlog:    &frontendv1.RosterBacklogSection{BacklogRows: &frontendv1.RosterBacklogRows{Rows: backlogRows}},
 	}
 }

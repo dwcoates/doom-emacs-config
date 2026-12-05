@@ -11,6 +11,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/wsm"
 )
 
@@ -314,8 +315,11 @@ func TestSidebarArrangementReadsTheRegistrysArrangement(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SidebarArrangement: %v", err)
 	}
-	if len(got) != 1 || len(got[0].Entries) != 1 || got[0].Entries[0].Workspace.Workspace.ID != "w1" {
-		t.Fatalf("arrangement = %+v, want the one workspace in its repository", got)
+	// The repository's lead is among its entries, as the store holds it.
+	if len(got) != 1 || len(got[0].Entries) != 2 || !slices.ContainsFunc(got[0].Entries, func(e sidebar.ArrangedEntry) bool {
+		return e.Subsection == nil && e.Workspace.Workspace.ID == "w1"
+	}) {
+		t.Fatalf("arrangement = %+v, want the repository's lead and the one workspace in its repository", got)
 	}
 }
 

@@ -7,8 +7,9 @@
 // the roster push every page already watches carries it, each piece on the
 // box it styles:
 //
-//   - a section's fold: RosterRepoSection.fold, RosterMergedSection.fold,
-//     RosterBacklogSection.fold, RosterOpenSection.fold.
+//   - a section's fold: RosterMergedSection.fold, RosterBacklogSection.fold,
+//     RosterOpenSection.fold;
+//   - a space's fold: RosterOpenRow.children_fold on the space's lead.
 //   - a band section's height: RosterMergeQueueSection.height,
 //     RosterMergedSection.height, RosterBacklogSection.height.
 //
@@ -38,7 +39,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_update_sidebar_view.proto.
  */
 export const file_agentrepl_v1_endpoint_update_sidebar_view: GenFile = /*@__PURE__*/
-  fileDesc("Ci9hZ2VudHJlcGwvdjEvZW5kcG9pbnRfdXBkYXRlX3NpZGViYXJfdmlldy5wcm90bxIMYWdlbnRyZXBsLnYxIsgBChhVcGRhdGVTaWRlYmFyVmlld1JlcXVlc3QSPAoMZm9sZF9zZWN0aW9uGAEgASgLMiQuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3Rm9sZFNlY3Rpb25IABI+Cg1zaXplX3NlY3Rpb25zGAQgASgLMiUuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3U2l6ZVNlY3Rpb25zSABCCAoGY2hhbmdlSgQIAhADSgQIAxAEUg1zaG93X2dyb3VwaW5nUglzaG93X29wZW4iTgoXU2lkZWJhclZpZXdTaXplU2VjdGlvbnMSMwoFc2l6ZXMYASADKAsyJC5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdTZWN0aW9uU2l6ZSLUAgoWU2lkZWJhclZpZXdTZWN0aW9uU2l6ZRI6CgttZXJnZV9xdWV1ZRgBIAEoCzIjLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld01lcmdlUXVldWVIABJCCg9yZWNlbnRseV9tZXJnZWQYAiABKAsyJy5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdSZWNlbnRseU1lcmdlZEgAEjMKB2JhY2tsb2cYAyABKAsyIC5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdCYWNrbG9nSAASOAoGZml0dGVkGAQgASgLMiYuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3U2VjdGlvbkZpdHRlZEgBEjYKBWxpbmVzGAUgASgLMiUuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3U2VjdGlvbkxpbmVzSAFCCQoHc2VjdGlvbkIICgZoZWlnaHQiGgoYU2lkZWJhclZpZXdTZWN0aW9uRml0dGVkIigKF1NpZGViYXJWaWV3U2VjdGlvbkxpbmVzEg0KBWxpbmVzGAEgASgNIroEChZTaWRlYmFyVmlld0ZvbGRTZWN0aW9uEjEKCnJlcG9zaXRvcnkYASABKAsyGy53b3Jrc3BhY2UudjEuUmVwb3NpdG9yeVJlZkgAEkIKD3JlY2VudGx5X21lcmdlZBgDIAEoCzInLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld1JlY2VudGx5TWVyZ2VkSAASOgoLbWVyZ2VfcXVldWUYCyABKAsyIy5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdNZXJnZVF1ZXVlSAASMwoHYmFja2xvZxgHIAEoCzIgLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld0JhY2tsb2dIABItCgRvcGVuGAkgASgLMh0uYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3T3BlbkgAEjEKCnN1YnNlY3Rpb24YCiABKAsyGy5hZ2VudHJlcGwudjEuU3Vic2VjdGlvblJlZkgAEi8KCXdvcmtzcGFjZRgMIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWZIABIxCgZleHBhbmQYBCABKAsyHy5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdFeHBhbmRIARI1Cghjb2xsYXBzZRgFIAEoCzIhLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld0NvbGxhcHNlSAFCCQoHc2VjdGlvbkIGCgRmb2xkSgQIAhADSgQIBhAHSgQICBAJUgZ2aWV3ZWRSBHRhc2tSCG1hdHVyaXR5IhsKGVNpZGViYXJWaWV3UmVjZW50bHlNZXJnZWQiFwoVU2lkZWJhclZpZXdNZXJnZVF1ZXVlIhQKElNpZGViYXJWaWV3QmFja2xvZyIRCg9TaWRlYmFyVmlld09wZW4iEwoRU2lkZWJhclZpZXdFeHBhbmQiFQoTU2lkZWJhclZpZXdDb2xsYXBzZSKXAQoZVXBkYXRlU2lkZWJhclZpZXdSZXNwb25zZRI5CgdzdWNjZXNzGAEgASgLMiYuYWdlbnRyZXBsLnYxLlVwZGF0ZVNpZGViYXJWaWV3U3VjY2Vzc0gAEjUKBWVycm9yGAIgASgLMiQuYWdlbnRyZXBsLnYxLlVwZGF0ZVNpZGViYXJWaWV3RXJyb3JIAEIICgZyZXN1bHQiGgoYVXBkYXRlU2lkZWJhclZpZXdTdWNjZXNzIukCChZVcGRhdGVTaWRlYmFyVmlld0Vycm9yEk4KEnVua25vd25fcmVwb3NpdG9yeRgBIAEoCzIwLmFnZW50cmVwbC52MS5VcGRhdGVTaWRlYmFyVmlld1Vua25vd25SZXBvc2l0b3J5SAASTgoSdW5rbm93bl9zdWJzZWN0aW9uGAMgASgLMjAuYWdlbnRyZXBsLnYxLlVwZGF0ZVNpZGViYXJWaWV3VW5rbm93blN1YnNlY3Rpb25IABJECg1ob2xkc19jdXJyZW50GAQgASgLMisuYWdlbnRyZXBsLnYxLlVwZGF0ZVNpZGViYXJWaWV3SG9sZHNDdXJyZW50SAASTAoRdW5rbm93bl93b3Jrc3BhY2UYBSABKAsyLy5hZ2VudHJlcGwudjEuVXBkYXRlU2lkZWJhclZpZXdVbmtub3duV29ya3NwYWNlSABCBwoFY2F1c2VKBAgCEANSDHVua25vd25fdGFzayIkCiJVcGRhdGVTaWRlYmFyVmlld1Vua25vd25TdWJzZWN0aW9uIiQKIlVwZGF0ZVNpZGViYXJWaWV3VW5rbm93blJlcG9zaXRvcnkiIwohVXBkYXRlU2lkZWJhclZpZXdVbmtub3duV29ya3NwYWNlIh8KHVVwZGF0ZVNpZGViYXJWaWV3SG9sZHNDdXJyZW50QipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_agentrepl_v1_subsection, file_workspace_v1_workspace]);
+  fileDesc("Ci9hZ2VudHJlcGwvdjEvZW5kcG9pbnRfdXBkYXRlX3NpZGViYXJfdmlldy5wcm90bxIMYWdlbnRyZXBsLnYxIsgBChhVcGRhdGVTaWRlYmFyVmlld1JlcXVlc3QSPAoMZm9sZF9zZWN0aW9uGAEgASgLMiQuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3Rm9sZFNlY3Rpb25IABI+Cg1zaXplX3NlY3Rpb25zGAQgASgLMiUuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3U2l6ZVNlY3Rpb25zSABCCAoGY2hhbmdlSgQIAhADSgQIAxAEUg1zaG93X2dyb3VwaW5nUglzaG93X29wZW4iTgoXU2lkZWJhclZpZXdTaXplU2VjdGlvbnMSMwoFc2l6ZXMYASADKAsyJC5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdTZWN0aW9uU2l6ZSLUAgoWU2lkZWJhclZpZXdTZWN0aW9uU2l6ZRI6CgttZXJnZV9xdWV1ZRgBIAEoCzIjLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld01lcmdlUXVldWVIABJCCg9yZWNlbnRseV9tZXJnZWQYAiABKAsyJy5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdSZWNlbnRseU1lcmdlZEgAEjMKB2JhY2tsb2cYAyABKAsyIC5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdCYWNrbG9nSAASOAoGZml0dGVkGAQgASgLMiYuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3U2VjdGlvbkZpdHRlZEgBEjYKBWxpbmVzGAUgASgLMiUuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3U2VjdGlvbkxpbmVzSAFCCQoHc2VjdGlvbkIICgZoZWlnaHQiGgoYU2lkZWJhclZpZXdTZWN0aW9uRml0dGVkIigKF1NpZGViYXJWaWV3U2VjdGlvbkxpbmVzEg0KBWxpbmVzGAEgASgNIrYEChZTaWRlYmFyVmlld0ZvbGRTZWN0aW9uEjEKCnJlcG9zaXRvcnkYASABKAsyGy53b3Jrc3BhY2UudjEuUmVwb3NpdG9yeVJlZkgAEjEKCnN1YnNlY3Rpb24YCiABKAsyGy5hZ2VudHJlcGwudjEuU3Vic2VjdGlvblJlZkgAEkIKD3JlY2VudGx5X21lcmdlZBgDIAEoCzInLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld1JlY2VudGx5TWVyZ2VkSAASOgoLbWVyZ2VfcXVldWUYCyABKAsyIy5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdNZXJnZVF1ZXVlSAASMwoHYmFja2xvZxgHIAEoCzIgLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld0JhY2tsb2dIABItCgRvcGVuGAkgASgLMh0uYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3T3BlbkgAEisKBXNwYWNlGAwgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZkgAEjEKBmV4cGFuZBgEIAEoCzIfLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld0V4cGFuZEgBEjUKCGNvbGxhcHNlGAUgASgLMiEuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3Q29sbGFwc2VIAUIJCgdzZWN0aW9uQgYKBGZvbGRKBAgCEANKBAgGEAdKBAgIEAlSBnZpZXdlZFIEdGFza1IIbWF0dXJpdHkiGwoZU2lkZWJhclZpZXdSZWNlbnRseU1lcmdlZCIXChVTaWRlYmFyVmlld01lcmdlUXVldWUiFAoSU2lkZWJhclZpZXdCYWNrbG9nIhEKD1NpZGViYXJWaWV3T3BlbiITChFTaWRlYmFyVmlld0V4cGFuZCIVChNTaWRlYmFyVmlld0NvbGxhcHNlIpcBChlVcGRhdGVTaWRlYmFyVmlld1Jlc3BvbnNlEjkKB3N1Y2Nlc3MYASABKAsyJi5hZ2VudHJlcGwudjEuVXBkYXRlU2lkZWJhclZpZXdTdWNjZXNzSAASNQoFZXJyb3IYAiABKAsyJC5hZ2VudHJlcGwudjEuVXBkYXRlU2lkZWJhclZpZXdFcnJvckgAQggKBnJlc3VsdCIaChhVcGRhdGVTaWRlYmFyVmlld1N1Y2Nlc3MiuAIKFlVwZGF0ZVNpZGViYXJWaWV3RXJyb3ISTgoSdW5rbm93bl9yZXBvc2l0b3J5GAEgASgLMjAuYWdlbnRyZXBsLnYxLlVwZGF0ZVNpZGViYXJWaWV3VW5rbm93blJlcG9zaXRvcnlIABJOChJ1bmtub3duX3N1YnNlY3Rpb24YAyABKAsyMC5hZ2VudHJlcGwudjEuVXBkYXRlU2lkZWJhclZpZXdVbmtub3duU3Vic2VjdGlvbkgAEkwKEXVua25vd25fd29ya3NwYWNlGAUgASgLMi8uYWdlbnRyZXBsLnYxLlVwZGF0ZVNpZGViYXJWaWV3VW5rbm93bldvcmtzcGFjZUgAQgcKBWNhdXNlSgQIAhADSgQIBBAFUgx1bmtub3duX3Rhc2tSDWhvbGRzX2N1cnJlbnQiIwohVXBkYXRlU2lkZWJhclZpZXdVbmtub3duV29ya3NwYWNlIiQKIlVwZGF0ZVNpZGViYXJWaWV3VW5rbm93blJlcG9zaXRvcnkiJAoiVXBkYXRlU2lkZWJhclZpZXdVbmtub3duU3Vic2VjdGlvbkIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_agentrepl_v1_subsection, file_workspace_v1_workspace]);
 
 /**
  * @generated from message agentrepl.v1.UpdateSidebarViewRequest
@@ -226,6 +227,12 @@ export const SidebarViewSectionLinesSchema: GenMessage<SidebarViewSectionLines> 
  * `task` (2) and `maturity` (6) are RETIRED and reserved: the task and stage
  * groupings whose sections they folded are gone (owner ruling, 2026-10-15).
  *
+ * `repository` (1) and `subsection` (10) are the folds THE BUILD BEFORE
+ * SPACES asks (frontend.v1.RosterRepositoryView.sections), served for one
+ * release so a client of that build folds through a handover: each folds the
+ * space the repository or the subsection is, exactly as `space` naming its
+ * lead does. A client of the spaces build asks only `space`.
+ *
  * @generated from message agentrepl.v1.SidebarViewFoldSection
  */
 export type SidebarViewFoldSection = Message<"agentrepl.v1.SidebarViewFoldSection"> & {
@@ -236,22 +243,26 @@ export type SidebarViewFoldSection = Message<"agentrepl.v1.SidebarViewFoldSectio
    */
   section: {
     /**
-     * A repository's section, echoed from RosterRepoKey. Its fold has a
-     * second reader: the Emacs tab bar hides a collapsed repository's
-     * workspaces. COLLAPSING UNLOADS THEIR PAGES AT ONCE AND STANDS THEIR
-     * SESSIONS DOWN FIVE MINUTES LATER (owner request, 2026-10-30): the
-     * editor drops each page the moment the fold arrives, keeping its slot,
-     * and the daemon stands each session down five minutes after the latest
-     * collapse that folded it, once the running turn ends if one runs then.
-     * A workspace the collapse spares (a one-shot, a merge pending) keeps
-     * its session. EXPANDING starts nothing by itself: the editor asks for
-     * the workspaces with OpenTabs, and an expand within the five minutes
-     * finds their sessions still up.
+     * A repository's space, named by the repository, echoed from
+     * frontend.v1.RosterRepoKey: the build before spaces' fold of a
+     * repository section. It folds what `space` naming the repository's lead
+     * folds.
      *
      * @generated from field: workspace.v1.RepositoryRef repository = 1;
      */
     value: RepositoryRef;
     case: "repository";
+  } | {
+    /**
+     * A subsection's space, named by the subsection, echoed from
+     * frontend.v1.RosterSubsectionKey: the build before spaces' fold of a
+     * subsection. Its id is its lead's workspace id, so it folds what `space`
+     * naming that lead folds.
+     *
+     * @generated from field: agentrepl.v1.SubsectionRef subsection = 10;
+     */
+    value: SubsectionRef;
+    case: "subsection";
   } | {
     /**
      * The Recently Merged section (frontend.v1.RosterMergedSection); the
@@ -292,31 +303,27 @@ export type SidebarViewFoldSection = Message<"agentrepl.v1.SidebarViewFoldSectio
     case: "open";
   } | {
     /**
-     * One subsection of a repository's section, echoed from
-     * frontend.v1.RosterSubsectionKey. Its fold has the repository fold's two
-     * readers and the same effect on its workspaces: the Emacs tab bar hides
-     * them, and COLLAPSING UNLOADS THEIR PAGES AT ONCE AND STANDS THEIR
-     * SESSIONS DOWN FIVE MINUTES LATER as a repository's collapse does.
-     * EXPANDING starts nothing by itself.
+     * ONE SPACE, named by its LEAD's workspace, echoed from the lead's row
+     * (frontend.v1.RosterOpenRow): a repository, a subsection, the one-shots,
+     * the merge queue's space, or a parent workspace's children. Its fold is
+     * the lead's children fold (frontend.v1.RosterOpenRow.children_fold): the
+     * sidebar hides the rows it covers, the Emacs tab bar folds their tabs,
+     * and COLLAPSING UNLOADS THEIR PAGES AT ONCE AND STANDS THEIR SESSIONS
+     * DOWN FIVE MINUTES LATER (owner request, 2026-10-30): the editor drops
+     * each page the moment the fold arrives, keeping its slot, and the daemon
+     * stands each session down five minutes after the latest collapse that
+     * folded it, once the running turn ends if one runs then. A workspace the
+     * collapse spares (a one-shot, a merge pending) keeps its session.
+     * EXPANDING starts nothing by itself: the editor asks for the workspaces
+     * with OpenTabs, and an expand within the five minutes finds their
+     * sessions still up. A COLLAPSE IS NEVER REFUSED: one that covers the
+     * selection selects the space's lead as it folds. Selecting a covered
+     * workspace, or one starting work, draws it surfaced inside the fold.
      *
-     * @generated from field: agentrepl.v1.SubsectionRef subsection = 10;
-     */
-    value: SubsectionRef;
-    case: "subsection";
-  } | {
-    /**
-     * One open workspace's CHILDREN, echoed from the workspace's own row. Its
-     * fold has a subsection fold's effects on the workspace's open
-     * descendants: the sidebar hides their rows, the Emacs tab bar folds
-     * their tabs, and COLLAPSING UNLOADS THEIR PAGES AT ONCE AND STANDS THEIR
-     * SESSIONS DOWN FIVE MINUTES LATER, sparing the ones a fold spares.
-     * EXPANDING starts nothing by itself. Selecting a descendant, or a
-     * descendant starting work, expands it.
-     *
-     * @generated from field: workspace.v1.WorkspaceRef workspace = 12;
+     * @generated from field: workspace.v1.WorkspaceRef space = 12;
      */
     value: WorkspaceRef;
-    case: "workspace";
+    case: "space";
   } | { case: undefined; value?: undefined };
 
   /**
@@ -491,6 +498,8 @@ export const UpdateSidebarViewSuccessSchema: GenMessage<UpdateSidebarViewSuccess
  * `unknown_task` (2) is RETIRED and reserved with the task sections it
  * refused folds of (owner ruling, 2026-10-15).
  *
+ * `holds_current` (4) is RETIRED and reserved: no collapse is refused.
+ *
  * @generated from message agentrepl.v1.UpdateSidebarViewError
  */
 export type UpdateSidebarViewError = Message<"agentrepl.v1.UpdateSidebarViewError"> & {
@@ -499,7 +508,7 @@ export type UpdateSidebarViewError = Message<"agentrepl.v1.UpdateSidebarViewErro
    */
   cause: {
     /**
-     * No registered repository matches the ref.
+     * No registered repository matches the `repository` arm's ref.
      *
      * @generated from field: agentrepl.v1.UpdateSidebarViewUnknownRepository unknown_repository = 1;
      */
@@ -507,21 +516,13 @@ export type UpdateSidebarViewError = Message<"agentrepl.v1.UpdateSidebarViewErro
     case: "unknownRepository";
   } | {
     /**
-     * No subsection matches the ref: it was deleted, or never existed.
+     * No subsection matches the `subsection` arm's ref: it was deleted, or
+     * never existed.
      *
      * @generated from field: agentrepl.v1.UpdateSidebarViewUnknownSubsection unknown_subsection = 3;
      */
     value: UpdateSidebarViewUnknownSubsection;
     case: "unknownSubsection";
-  } | {
-    /**
-     * A collapse of a repository or subsection that holds the current
-     * workspace.
-     *
-     * @generated from field: agentrepl.v1.UpdateSidebarViewHoldsCurrent holds_current = 4;
-     */
-    value: UpdateSidebarViewHoldsCurrent;
-    case: "holdsCurrent";
   } | {
     /**
      * No workspace matches the ref: it was forgotten, or never existed.
@@ -541,24 +542,24 @@ export const UpdateSidebarViewErrorSchema: GenMessage<UpdateSidebarViewError> = 
   messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 14);
 
 /**
- * No subsection matches the ref. DELIBERATELY EMPTY: the arm is the cause,
- * and the request names the subsection.
+ * No workspace matches the ref. DELIBERATELY EMPTY: the arm is the cause, and
+ * the request names the workspace.
  *
- * @generated from message agentrepl.v1.UpdateSidebarViewUnknownSubsection
+ * @generated from message agentrepl.v1.UpdateSidebarViewUnknownWorkspace
  */
-export type UpdateSidebarViewUnknownSubsection = Message<"agentrepl.v1.UpdateSidebarViewUnknownSubsection"> & {
+export type UpdateSidebarViewUnknownWorkspace = Message<"agentrepl.v1.UpdateSidebarViewUnknownWorkspace"> & {
 };
 
 /**
- * Describes the message agentrepl.v1.UpdateSidebarViewUnknownSubsection.
- * Use `create(UpdateSidebarViewUnknownSubsectionSchema)` to create a new message.
+ * Describes the message agentrepl.v1.UpdateSidebarViewUnknownWorkspace.
+ * Use `create(UpdateSidebarViewUnknownWorkspaceSchema)` to create a new message.
  */
-export const UpdateSidebarViewUnknownSubsectionSchema: GenMessage<UpdateSidebarViewUnknownSubsection> = /*@__PURE__*/
+export const UpdateSidebarViewUnknownWorkspaceSchema: GenMessage<UpdateSidebarViewUnknownWorkspace> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 15);
 
 /**
  * No registered repository matches the ref. DELIBERATELY EMPTY: the arm is
- * the cause.
+ * the cause, and the request names the repository.
  *
  * @generated from message agentrepl.v1.UpdateSidebarViewUnknownRepository
  */
@@ -573,45 +574,18 @@ export const UpdateSidebarViewUnknownRepositorySchema: GenMessage<UpdateSidebarV
   messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 16);
 
 /**
- * No workspace matches the ref. DELIBERATELY EMPTY: the arm is the cause, and
- * the request names the workspace.
+ * No subsection matches the ref. DELIBERATELY EMPTY: the arm is the cause,
+ * and the request names the subsection.
  *
- * @generated from message agentrepl.v1.UpdateSidebarViewUnknownWorkspace
+ * @generated from message agentrepl.v1.UpdateSidebarViewUnknownSubsection
  */
-export type UpdateSidebarViewUnknownWorkspace = Message<"agentrepl.v1.UpdateSidebarViewUnknownWorkspace"> & {
+export type UpdateSidebarViewUnknownSubsection = Message<"agentrepl.v1.UpdateSidebarViewUnknownSubsection"> & {
 };
 
 /**
- * Describes the message agentrepl.v1.UpdateSidebarViewUnknownWorkspace.
- * Use `create(UpdateSidebarViewUnknownWorkspaceSchema)` to create a new message.
+ * Describes the message agentrepl.v1.UpdateSidebarViewUnknownSubsection.
+ * Use `create(UpdateSidebarViewUnknownSubsectionSchema)` to create a new message.
  */
-export const UpdateSidebarViewUnknownWorkspaceSchema: GenMessage<UpdateSidebarViewUnknownWorkspace> = /*@__PURE__*/
+export const UpdateSidebarViewUnknownSubsectionSchema: GenMessage<UpdateSidebarViewUnknownSubsection> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 17);
-
-/**
- * A collapse asked of the repository, subsection or workspace's children the
- * current workspace sits in, when no other open workspace is drawn outside it
- * to land the user on. A collapse with somewhere to land is NOT refused: the
- * daemon selects the workspace the user was on before, among the open
- * sections, as the fold is recorded. Without one, collapsing would stand down
- * the session the user is looking at and hide its tab, so nothing is recorded
- * and the fold stands expanded. The check, the landing and the fold are
- * serialized in the daemon, so a switch racing the ask is either wholly before
- * it or wholly after it. The roster already says so
- * (frontend.v1.RosterRepoSectionExpanded.collapse and
- * frontend.v1.RosterSubsectionExpanded.collapse), so a page reaches this arm
- * only when its roster is a push behind a switch. DELIBERATELY EMPTY: the arm
- * is the cause, and the request names the section.
- *
- * @generated from message agentrepl.v1.UpdateSidebarViewHoldsCurrent
- */
-export type UpdateSidebarViewHoldsCurrent = Message<"agentrepl.v1.UpdateSidebarViewHoldsCurrent"> & {
-};
-
-/**
- * Describes the message agentrepl.v1.UpdateSidebarViewHoldsCurrent.
- * Use `create(UpdateSidebarViewHoldsCurrentSchema)` to create a new message.
- */
-export const UpdateSidebarViewHoldsCurrentSchema: GenMessage<UpdateSidebarViewHoldsCurrent> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 18);
 

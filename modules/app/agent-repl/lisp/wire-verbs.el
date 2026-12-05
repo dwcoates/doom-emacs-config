@@ -6887,9 +6887,9 @@ Every field is accepted; only the standing is decoded."
 ;;;; ---- UpdateSidebarView --------------------------------------------
 ;;
 ;; The editor folds the sidebar's one-of-a-kind sections: the backlog at every
-;; startup (owner request, 2026-10-27).  A repository's or a subsection's
-;; fold is the sidebar's own ask, never the editor's, so those arms are not
-;; encoded here.  See endpoint_update_sidebar_view.proto.
+;; startup (owner request, 2026-10-27).  A space's fold (the `space' arm,
+;; naming its lead) is the sidebar's own ask, never the editor's, so that arm
+;; is not encoded here.  See endpoint_update_sidebar_view.proto.
 
 (defun agent-repl-wire-encode-sidebar-view-empty (message)
   "Return an encoder for the empty message MESSAGE."
@@ -6928,19 +6928,17 @@ Empty: the roster push carries the new fold."
 
 (defun agent-repl-wire-decode-update-sidebar-view-error (json)
   "Decode UpdateSidebarViewError from JSON into (:cause (:arm ARM :value V)).
-THE ARM IS THE REFUSAL, each empty: an unknown repository or subsection,
-or a collapse of the section holding the current workspace."
+THE ARM IS THE REFUSAL, and the one cause is `:unknown-workspace', empty:
+no workspace matches the space's lead the request named.  The editor folds
+no space, so it never provokes it, but the codec refuses unknown fields,
+so the whole response is decoded."
   (let ((message "UpdateSidebarViewError"))
-    (agent-repl-wire-verbs--check-keys message json '(unknownRepository unknownSubsection holdsCurrent))
+    (agent-repl-wire-verbs--check-keys message json '(unknownWorkspace))
     (list :cause
           (agent-repl-wire-verbs--decode-oneof
            message "cause" json
-           (list (list 'unknownRepository :unknown-repository
-                       (agent-repl-wire-verbs--empty-arm "UpdateSidebarViewUnknownRepository"))
-                 (list 'unknownSubsection :unknown-subsection
-                       (agent-repl-wire-verbs--empty-arm "UpdateSidebarViewUnknownSubsection"))
-                 (list 'holdsCurrent :holds-current
-                       (agent-repl-wire-verbs--empty-arm "UpdateSidebarViewHoldsCurrent")))))))
+           (list (list 'unknownWorkspace :unknown-workspace
+                       (agent-repl-wire-verbs--empty-arm "UpdateSidebarViewUnknownWorkspace")))))))
 
 (defun agent-repl-wire-decode-update-sidebar-view-response (json)
   "Decode UpdateSidebarViewResponse from JSON into (:arm ARM :value V)."

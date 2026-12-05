@@ -94,6 +94,8 @@
 (declare-function agent-repl-workspace-progress-report "mutation-progress" (kind phase &rest details))
 (declare-function agent-repl-verbs--all-rows "agent-repl-verbs" (&optional roster))
 (declare-function agent-repl-roster-thread-p "agent-repl-roster" (ws))
+(declare-function agent-repl-roster-space-name "agent-repl-roster" (open))
+(declare-function agent-repl-roster-space-repository "agent-repl-roster" (lead))
 (declare-function agent-repl-roster-tab-order "agent-repl-roster" ())
 (declare-function agent-repl-roster-drawn-tab-order "agent-repl-roster" ())
 (declare-function agent-repl-roster-family-of "agent-repl-roster" (name &optional roster))
@@ -811,6 +813,30 @@ A dotted ring: the workspace is there but kept out of sight.  It is inked
 with the row's status color, so the switcher still says what the sidebar
 says about the workspace's status.")
 
+(defconst agent-repl--switch-repository-glyph "◆"
+  "The mark a REPOSITORY'S LEAD draws in the switcher in place of its dot.
+The lead is offered as its repository (owner ruling B3): under its
+space's name, this mark beside it.  Drawn the way the backlogged mark is
+\(`agent-repl--switch-backlogged-glyph'), inked with the row's status
+color, so the switcher still says the workspace's status.")
+
+(defun agent-repl--switch-space-kind (entry)
+  "Return the kind arm of the space ENTRY's workspace leads, or nil.
+`:repository', `:subsection', `:one-shots' or `:merge-queue', read off the
+open row's space decoration (`frontend.v1.RosterOpenRow.space'); nil for a
+workspace that leads no space."
+  (plist-get (plist-get (plist-get entry :space) :kind) :arm))
+
+(defun agent-repl--switch-entry-name (row space ref id)
+  "Return the name the switcher offers ROW under.
+A row that leads a SPACE is offered under the space's name, never its own
+(owner ruling B3: a lead is its space to the user); every other row under
+its own name, else REF's directory, else ID."
+  (or (and space (agent-repl-roster-space-name (list :space space)))
+      (agent-repl-roster-row-name row)
+      (plist-get ref :dir)
+      id))
+
 (defun agent-repl--switch-merged-pages (all)
   "Return how many merged pages the switcher reads: nil (every page) when ALL.
 `SPC p p' offers the `agent-repl--switch-recent-limit' most recently
@@ -855,6 +881,9 @@ Each entry is a plist:
   :section  the roster section the row sits in (`:repository',
           `:backlog', `:closed' (`agent-repl-roster-walk') or `:merged'
           (a merged page), nil without a row
+  :space  the space the row's workspace leads, nil for every other row:
+          a lead is offered under its space's name
+          (`agent-repl--switch-entry-name')
 
 A LIVE LOCAL WORKSPACE THE ROSTER DOES NOT CARRY IS STILL OFFERED: the
 roster push and the registry are reconciled asynchronously, and the
@@ -875,9 +904,8 @@ excludes them at its source."
         (when id
           (let ((ws (agent-repl--ws-by-ref-id id)))
             (when ws (push ws claimed))
-            (push (list :name (or (agent-repl-roster-row-name row)
-                                  (plist-get ref :dir)
-                                  id)
+            (push (list :name (agent-repl--switch-entry-name
+                               row (plist-get walked :space) ref id)
                         :dir (plist-get ref :dir)
                         :ref ref
                         :ws ws
@@ -885,7 +913,8 @@ excludes them at its source."
                                      ((agent-repl-roster-row-closed-p row) :closed)
                                      (t :not-here))
                         :row row
-                        :section (plist-get walked :section))
+                        :section (plist-get walked :section)
+                        :space (plist-get walked :space))
                   entries)))))
     (dolist (ws (agent-repl--live-ws-names))
       ;; A zettel chat thread's workspace (`chat/ID') is live here but is no
@@ -1067,15 +1096,20 @@ by the caller."
 
 (defun agent-repl--switch-repository-main (alist ws)
   "Return ALIST's display name for WS's repository's main workspace, or nil.
-ALIST is `agent-repl--switch-display-alist''s.  A MAIN WORKSPACE IS THE
-ONE WHOSE DIRECTORY IS ITS REPOSITORY'S (the daemon's `IsMainWorktree'),
-and the repository is the roster section holding WS
-\(`agent-repl-roster-ws-repository').  Nil when WS is no workspace (a
-persp-mode placeholder), when no roster section holds it yet, or when
-ALIST does not offer that main workspace."
-  (let ((dir (plist-get (agent-repl-roster-ws-repository ws) :dir)))
-    (and dir
-         (car (seq-find (lambda (cell) (equal (plist-get (cdr cell) :dir) dir))
+ALIST is `agent-repl--switch-display-alist''s.  THE MAIN WORKSPACE IS THE
+REPOSITORY'S LEAD, the entry whose space is that repository's
+\(`frontend.v1.RosterOpenRowSpaceRepository.key'), read off the space
+decoration and never off a directory; the repository is the roster space
+holding WS (`agent-repl-roster-ws-repository').  Nil when WS is no
+workspace (a persp-mode placeholder), when no roster space holds it yet,
+or when ALIST does not offer that repository's lead."
+  (let ((repository (agent-repl-roster-ws-repository ws)))
+    (and repository
+         (car (seq-find (lambda (cell)
+                          (let ((entry (cdr cell)))
+                            (and (eq (agent-repl--switch-space-kind entry) :repository)
+                                 (equal (agent-repl-roster-space-repository (cdr cell))
+                                        repository))))
                         alist)))))
 
 (defconst agent-repl--switch-ranked-logged 17
@@ -1151,7 +1185,8 @@ ranking logs the read's narrowed top candidates at debug."
 (defun agent-repl--switch-mark (entry)
   "Return the mark ENTRY's line opens with: its status as the sidebar shows it.
 A closed or merged workspace is the sidebar's grey dot; a backlogged one
-draws `agent-repl--switch-backlogged-glyph' in its status color; every other
+draws `agent-repl--switch-backlogged-glyph' in its status color, a
+repository's lead `agent-repl--switch-repository-glyph'; every other
 row draws the sidebar's own mark for its status arm
 \(`agent-repl-status-roster-mark').  A live local workspace no roster push
 carries yet has no status to show, and draws the default glyph, grey."
@@ -1166,6 +1201,9 @@ carries yet has no status to show, and draws the default glyph, grey."
      ((eq (plist-get entry :section) :backlog)
       (agent-repl-status-roster-mark (agent-repl-roster-row-status row)
                                      agent-repl--switch-backlogged-glyph))
+     ((eq (agent-repl--switch-space-kind entry) :repository)
+      (agent-repl-status-roster-mark (agent-repl-roster-row-status row)
+                                     agent-repl--switch-repository-glyph))
      (t
       (agent-repl-status-roster-mark (agent-repl-roster-row-status row))))))
 

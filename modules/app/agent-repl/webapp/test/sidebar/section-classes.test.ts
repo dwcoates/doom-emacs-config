@@ -5,7 +5,7 @@ import {
   MERGE_QUEUE_SECTION_CLASS,
   OPEN_SECTION_CLASS,
 } from "../../src/sidebar/section-classes.js";
-import { FOCUS_FOLDED_SECTIONS } from "../../src/sidebar/section-fold.js";
+import { FOCUS_FOLDED_SECTIONS } from "../../src/sidebar/fold.js";
 
 describe("the sections' classes", () => {
   it("are the four the stylesheet draws the sections with", () => {

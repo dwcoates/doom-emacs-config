@@ -27,11 +27,11 @@ func TestRegisterWorkspaceAfterARestartIsIdempotent(t *testing.T) {
 	d2 := harness.StartDaemon(t, harness.Opts{StateDir: f.d.StateDir})
 
 	// Act: register the SAME directory again, post-restart.
-	again := harness.Register(t, d2, f.repo.Dir)
+	again := harness.Register(t, d2, f.ws.GetDir())
 
 	// Assert: the same id, minted once by the first boot.
 	if again.GetId() != firstID {
-		t.Fatalf("RegisterWorkspace(%s) after a restart = id %q, want the same id %q the first boot minted", f.repo.Dir, again.GetId(), firstID)
+		t.Fatalf("RegisterWorkspace(%s) after a restart = id %q, want the same id %q the first boot minted", f.ws.GetDir(), again.GetId(), firstID)
 	}
 
 	// Assert: no second roster row for it.
@@ -59,7 +59,7 @@ func TestSwitchingWorkspacesIsOneRosterPush(t *testing.T) {
 	// Arrange: two opened workspaces, both ready, A selected.
 	d := viewInGroup(t, groupSelection)
 	opened := func(repo *harness.Repo) *fixture {
-		f := &fixture{d: d, repo: repo, ws: harness.Register(t, d, repo.Dir), t: t}
+		f := &fixture{d: d, repo: repo, ws: harness.Register(t, d, worktreeOf(t, repo, "ws")), t: t}
 		f.open()
 		f.host = d.WatchHost(f.ws)
 		f.web = d.WatchWeb(f.ws)
@@ -118,7 +118,7 @@ func TestRegisterWorkspaceAnswersWhileTheBootsOwnBringUpIsStuck(t *testing.T) {
 	// A shim profile that never answers StartSession, filed BEFORE the
 	// successor starts: its own boot bring-up is what spawns the shim that
 	// reads it, which is exactly the race a control-socket script would lose.
-	f.d.WriteShimProfile(f.repo.Dir, harness.ShimProfile{HangStartSession: true})
+	f.d.WriteShimProfile(f.ws.GetDir(), harness.ShimProfile{HangStartSession: true})
 	opts := f.d.SuccessorOpts()
 	opts.ExtraArgs = append(opts.ExtraArgs, "--multi-repo-config-dir", f.d.MultiRepoConfigDir)
 	successor := harness.StartDaemon(t, opts)
@@ -133,15 +133,15 @@ func TestRegisterWorkspaceAnswersWhileTheBootsOwnBringUpIsStuck(t *testing.T) {
 	// bound -- rather than the whole run budget.
 	ctx, cancel := grantedclock.WithBound(successor.Ctx(), harness.DefaultTimeout)
 	defer cancel()
-	resp, err := successor.Client().RegisterWorkspace(ctx, connect.NewRequest(&agentreplv1.RegisterWorkspaceRequest{Dir: f.repo.Dir}))
+	resp, err := successor.Client().RegisterWorkspace(ctx, connect.NewRequest(&agentreplv1.RegisterWorkspaceRequest{Dir: f.ws.GetDir()}))
 
 	// Assert: it answers, naming the same workspace, well inside the bound --
 	// even though the boot's own bring-up of this same workspace is stuck in
 	// a StartSession the shim will never answer.
 	if err != nil {
-		t.Fatalf("RegisterWorkspace(%s) = error %v, want a success within %s", f.repo.Dir, err, harness.DefaultTimeout)
+		t.Fatalf("RegisterWorkspace(%s) = error %v, want a success within %s", f.ws.GetDir(), err, harness.DefaultTimeout)
 	}
 	if got := resp.Msg.GetSuccess().GetWorkspace().GetId(); got != f.ws.GetId() {
-		t.Fatalf("RegisterWorkspace(%s) = workspace %q, want the same workspace %q", f.repo.Dir, got, f.ws.GetId())
+		t.Fatalf("RegisterWorkspace(%s) = workspace %q, want the same workspace %q", f.ws.GetDir(), got, f.ws.GetId())
 	}
 }

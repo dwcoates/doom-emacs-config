@@ -28,7 +28,7 @@
 import { addRowMemory, showRowMemory } from "./memory.js";
 import { createControl } from "../control.js";
 import { renameOnDoubleClick } from "./rename.js";
-import { swallowChildlessMarkClick, wireChildrenFold } from "./children-fold.js";
+import { spaceFold, type SpaceFold } from "./fold.js";
 import { paintFoldHides } from "./fold-hides.js";
 import { pathedFamilies, type RowFamily, type RowKin } from "./family.js";
 import type {
@@ -126,6 +126,11 @@ const log = createLogger("webapp.sidebar.row");
 
 /** Draw FAMILY, a row of one list and its family, at PATH (`drawRosterRow`). */
 export function drawRosterFamily(family: RowFamily, sc: SidebarContext, path: string): HTMLElement {
+  // A SPACE'S HEADER IS NO STANDARD ROW: it is drawn in place of its lead's
+  // row by the Open section's drawer (`roster.ts`, `subsections.ts`), and a
+  // family that reaches one here holds a space where only a workspace's row
+  // may stand.
+  if (family.space !== undefined) throw new MalformedView(`${path}.space`, "a space's header is drawn as a standard row");
   const drawn = drawRosterRow(requireMessage(family.row, `${path}.row`), sc, `${path}.row`, family, path, family.childrenFold, family.foldHides);
   const cover = foldCoverOf(family, path);
   if (cover !== "uncovered") drawn.classList.add(COVERED_ROW_CLASS);
@@ -249,11 +254,9 @@ export function drawRosterRow(
   // THE PAGE ON SCREEN LEADS THE ROSTER (sidebar.ts `markShown`): a row the
   // webhost has just shown is highlighted before the daemon's push names it
   // current, and no push from before that moment moves the highlight back.
-  const ahead = sc.shownAhead();
-  const highlighted = ahead === null ? current : ahead === workspace.id;
-  if (highlighted) ws.setAttribute("data-current", "true");
+  const highlighted = drawnHighlight(sc, workspace, current);
+  paintCurrent(ws, highlighted);
   if (closed) ws.setAttribute("data-closed", "true");
-  if (highlighted) ws.classList.add("current");
   // A CLOSED ROW RECEDES (owner request, 2026-10-13).
   if (closed) ws.classList.add("receded");
   // THE HIGHLIGHTED ROW'S NUMBER IS WHITE (selection-fade.ts): a row drawn
@@ -274,6 +277,10 @@ export function drawRosterRow(
   line.className = "row";
   if (opening) line.setAttribute("aria-disabled", "true");
   else line.setAttribute("data-select", "");
+  // THE SPACE A PARENT ROW LEADS FOLDS ON A CLICK OF THE ROW WHILE IT IS THE
+  // SELECTION (owner rulings B8 and B9): the row's own children fold, held by
+  // the daemon (`fold.ts`). A row with no children has no fold.
+  const fold = childrenFold === undefined ? undefined : spaceFold(ws, sc, workspace, childrenFold, `${familyPath}.childrenFold`);
   line.addEventListener("click", (event) => {
     event.preventDefault();
     if (opening) {
@@ -287,7 +294,7 @@ export function drawRosterRow(
       clickReturningRow(returns, ws, line, sc, workspace);
       return;
     }
-    void guardMalformed(sc.ctx, "sidebar.row.select", selectWorkspace(line, sc, workspace));
+    selectOrFold({ drawn: ws, box: ws, control: line, sc, workspace, fold });
   });
   line.addEventListener("contextmenu", (event) => {
     event.preventDefault();
@@ -421,16 +428,84 @@ export function drawRosterRow(
   appendRowKids(ws, kin, familyPath, (child, childPath) => drawRosterFamily(child, sc, childPath), (label, main) =>
     void guardMalformed(sc.ctx, "sidebar.repo-divider.select", selectWorkspace(label, sc, main)),
   );
-  // THE STATUS MARK OF A ROW WITH CHILDREN FOLDS THEM (owner request,
-  // 2026-11-09): one more access point to a fold the daemon holds. The fold
+  // THE STATUS MARK IS NO CONTROL (owner request, 2026-11-21, held for every
+  // row since the space's click rule took the children fold from it): a
+  // click on it neither folds nor reaches the row's select click. The fold
   // hides the whole `.kids` box, so a block's rows fold with the rest.
-  if (childrenFold !== undefined) {
-    wireChildrenFold(ws, statusMark, sc, workspace, childrenFold, `${familyPath}.childrenFold`);
-  } else {
-    // A row with no children has nothing to fold, and the mark never selects.
-    swallowChildlessMarkClick(statusMark);
-  }
+  swallowMarkClick(statusMark);
   return ws;
+}
+
+/**
+ * Make MARK, a row's status mark, a no-op: a click on it neither folds nor
+ * reaches the row's click.
+ */
+export function swallowMarkClick(mark: HTMLElement): void {
+  mark.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  });
+}
+
+/** The attribute a drawn row or space header wears while it is drawn as the selection. */
+export const CURRENT_ATTRIBUTE = "data-current";
+
+/** The class a drawn row or space header wears while it is drawn as the selection. */
+export const CURRENT_CLASS = "current";
+
+/**
+ * Whether the row of WORKSPACE, whose wire says CURRENT, is drawn as the
+ * selection. THE PAGE ON SCREEN LEADS THE ROSTER (sidebar.ts `markShown`): a
+ * row the webhost has just shown is highlighted before the daemon's push
+ * names it current, and no push from before that moment moves the highlight
+ * back.
+ */
+export function drawnHighlight(sc: SidebarContext, workspace: WorkspaceRef, current: boolean): boolean {
+  const ahead = sc.shownAhead();
+  return ahead === null ? current : ahead === workspace.id;
+}
+
+/** Paint on DRAWN, a row's box or a space's header, whether it is drawn as the selection. */
+export function paintCurrent(drawn: HTMLElement, highlighted: boolean): void {
+  drawn.classList.toggle(CURRENT_CLASS, highlighted);
+  if (highlighted) drawn.setAttribute(CURRENT_ATTRIBUTE, "true");
+  else drawn.removeAttribute(CURRENT_ATTRIBUTE);
+}
+
+/** What a click on a row or a space's header acts on. */
+export interface SelectOrFold {
+  /** The element drawn as the selection or not: a row's box, or a space's header. */
+  drawn: HTMLElement;
+  /** The box the fold folds: a row's box, or a space's box. */
+  box: HTMLElement;
+  /** The control a refusal is drawn beside, and the fold's control. */
+  control: HTMLElement;
+  sc: SidebarContext;
+  /** The row's workspace: the lead of the space it folds. */
+  workspace: WorkspaceRef;
+  /** The space's fold; undefined for a row or header with no children. */
+  fold: SpaceFold | undefined;
+}
+
+/**
+ * THE ONE CLICK RULE of a row and of a space's header (owner rulings B8 and
+ * B9, `docs/PLAN-sidebar-spaces-and-leads.md`): a click on one not drawn as
+ * the selection selects its workspace (SelectInEditor), so a click on a
+ * space's header selects its lead and its feed shows; a click on the one
+ * drawn as the selection asks for the other fold of the space it leads, when
+ * it leads one with members, and otherwise selects it again, as a click on
+ * the selected row always has.
+ */
+export function selectOrFold(u: SelectOrFold): void {
+  if (u.drawn.hasAttribute(CURRENT_ATTRIBUTE) && u.fold !== undefined) {
+    log.debug("a click on the selection folds the space it leads", {
+      operation: "sidebar.row.click-fold",
+      context: { workspace: u.workspace.id },
+    });
+    u.fold.gesture(u.box, u.control);
+    return;
+  }
+  void guardMalformed(u.sc.ctx, "sidebar.row.select", selectWorkspace(u.control, u.sc, u.workspace));
 }
 
 /**

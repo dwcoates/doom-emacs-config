@@ -1017,15 +1017,24 @@ The top bar's phone chip, on the left after the account and just left of the wif
   - A backlogged workspace's cache is otherwise left to lapse, and its session stops when it does.
   - The keep-alive moves each lapse later, so the "BACKLOG" countdowns grow back.
   - The echo area counts the keep-alives sent and names each workspace that got none, with why.
-- **Each heading folds its section with the chevron beside it.**
+- **A click on a section's heading ("OPEN", "DEPLOYS", "BACKLOG") folds or unfolds it.**
   - Every workspace's page shows the same folds.
-  - The repository or subsection holding the workspace you are in does not fold.
-    - Folding it would stand that workspace's session down and hide its tab.
-    - Unfolding it always works.
+- **A repository, a subsection and a workspace with children are each a space, and one click rule selects and folds every one.**
+  - A click on a repository's or a subsection's header that is not selected selects it: its agent's feed shows, and the header takes the selected row's highlight.
+  - A click on the selected header folds the space, and a second click unfolds it.
+  - A workspace with children folds the same way: click it once to select it, then again to fold or unfold its children.
+  - A space with nothing in it does not fold: a click on it while it is selected selects it again.
+  - Any space folds, the one holding the workspace you are in included: folding it selects the space itself.
+    - Folding stands the hidden workspaces' sessions down and hides their tabs.
+  - A workspace's status dot is not a control: clicking it neither selects nor folds.
+  - A repository's own workspaces stand at its left edge, level with its subsections' headers; a subsection's workspaces, and a workspace's children, stand one step in under it, along a line.
   - A folded repository, subsection or workspace has its name struck through, with "(N)" beside it, only while the fold hides a workspace.
     - N counts the workspaces the fold hides, at every depth: a hidden child's own hidden children count too.
     - A workspace the fold still shows (working, unread, selected, or above one of those) is not counted.
     - A folded box that hides nothing, empty or with every workspace shown, shows neither.
+- **While a deploy hands over from a daemon of an older build, "OPEN" says so in place of its workspaces.**
+  - It reads that the daemon is mid-deploy and that the open workspaces return when the new build takes over.
+  - No repository, subsection or workspace folds until then.
 - **"OPEN" shows how many workspaces it lists, folded or not.**
   - The number counts every row, children of other workspaces included, and the rows of a folded repository too.
 - **"DEPLOYS", below "OPEN", shows every repository's merge queue, then what recently deployed.**
@@ -1092,6 +1101,8 @@ The top bar's phone chip, on the left after the account and just left of the wif
 - **Drag a workspace's row to move it.**
   - Drop it among the repository's own rows, just above a subsection included, or into any of its subsections, an empty one included.
   - While the row is over a subsection, the subsection lights up: dropping there files the workspace into it.
+  - A row in a repository's merge queue subsection does not drag, and nothing is dropped into it: the queue's order is changed in "DEPLOYS".
+  - The "One-shots" and merge queue subsections stay where the daemon draws them: their headers do not drag.
   - Drop it on the middle of another workspace's row to make it that workspace's child.
     - The row it would join lights up the same way, and the dragged row stands among that row's children.
     - The top and bottom edges of a row's line still place the dragged row just above or below it.
@@ -1166,6 +1177,11 @@ The top bar's phone chip, on the left after the account and just left of the wif
 - **Each line shows the workspace's status mark as the sidebar draws it.**
   - A closed or merged workspace has the grey dot.
   - A backlogged workspace has a dotted ring, `◌`, in its status color.
+  - A repository's main workspace has a diamond, `◆`, in its status color.
+- **A repository's main workspace is listed as its repository.**
+  - Its line is the repository's name, such as `doom`, never the workspace's own name, `main (doom)`.
+  - Picking it switches to that workspace, as picking any open workspace does.
+  - A subsection or the one-shots space is listed the same way, under its own name, with its status mark.
 - **After the name, five columns.**
   - The repository it belongs to.
   - Whether it is closed, backlogged, merged or not open in this Emacs.

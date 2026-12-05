@@ -28,7 +28,7 @@ func TestRepoSectionCarriesTheRepositoryJoinKey(t *testing.T) {
 	r.SetRegistry(registry(workspace("w1", "one")))
 
 	// Assert.
-	key := latest(t, r).GetRepository().GetSections()[0].GetKey().GetRepository()
+	key := latest(t, r).GetRepository().GetSpaces()[0].GetSpace().GetRepository().GetKey().GetRepository()
 	if key.GetId() != string(repo.ID) || key.GetDir() != repo.Dir {
 		t.Fatalf("repo key = %v, want the registry's identity and dir", key)
 	}
@@ -45,8 +45,8 @@ func TestRepoSectionDrawsEvenWithNoRows(t *testing.T) {
 	r.SetRegistry(registry(merged))
 
 	// Assert: a section that vanished would make the grouping flicker.
-	sections := latest(t, r).GetRepository().GetSections()
-	if len(sections) != 1 || len(innerRows(rosterwalk.UnsectionedRows(sections[0]))) != 0 {
+	sections := latest(t, r).GetRepository().GetSpaces()
+	if len(sections) != 1 || len(innerRows(rosterwalk.MemberRows(sections[0]))) != 0 {
 		t.Fatal("a repository section with no rows did not draw")
 	}
 }
@@ -64,14 +64,14 @@ func TestRepoSectionDrawsForARepositoryWithNoWorkspaceAtAll(t *testing.T) {
 	r.SetRegistry(registry())
 
 	// Assert.
-	sections := latest(t, r).GetRepository().GetSections()
+	sections := latest(t, r).GetRepository().GetSpaces()
 	if len(sections) != 1 {
 		t.Fatalf("the repository view carried %d sections, want the registered repository's own", len(sections))
 	}
-	if got := sections[0].GetKey().GetRepository().GetId(); got != string(repo.ID) {
+	if got := sections[0].GetSpace().GetRepository().GetKey().GetRepository().GetId(); got != string(repo.ID) {
 		t.Fatalf("section key = %q, want the registered repository %q", got, repo.ID)
 	}
-	if rows := innerRows(rosterwalk.UnsectionedRows(sections[0])); len(rows) != 0 {
+	if rows := innerRows(rosterwalk.MemberRows(sections[0])); len(rows) != 0 {
 		t.Fatalf("the section drew %d rows, want none", len(rows))
 	}
 }
@@ -296,9 +296,9 @@ func TestRepositorySectionStatesItsFold(t *testing.T) {
 			r.SetRegistry(reg)
 
 			// Assert: the arm is always set, and it is the recorded fold.
-			section := latest(t, r).GetRepository().GetSections()[0]
-			if (section.GetCollapsed() != nil) != tt.wantCollapsed || (section.GetExpanded() != nil) == tt.wantCollapsed {
-				t.Fatalf("fold = %v, want collapsed=%v", section.GetFold(), tt.wantCollapsed)
+			section := latest(t, r).GetRepository().GetSpaces()[0]
+			if (section.GetChildrenFold().GetCollapsed() != nil) != tt.wantCollapsed || (section.GetChildrenFold().GetExpanded() != nil) == tt.wantCollapsed {
+				t.Fatalf("fold = %v, want collapsed=%v", section.GetChildrenFold(), tt.wantCollapsed)
 			}
 		})
 	}
@@ -385,7 +385,7 @@ func TestRepoSectionCountsEveryRowItsRegionCarries(t *testing.T) {
 	r.SetRegistry(registry(workspace("w1", "one"), workspace("w2", "two")))
 
 	// Assert.
-	got := latest(t, r).GetRepository().GetSections()[0].GetHeader().GetCount().GetWorkspaces()
+	got := latest(t, r).GetRepository().GetOpenCount().GetWorkspaces()
 	if got != 2 {
 		t.Fatalf("count = %d, want 2", got)
 	}
@@ -402,11 +402,11 @@ func TestRepoSectionCountIncludesANestedFamilyRow(t *testing.T) {
 	r.SetRegistry(registry(parent, child))
 
 	// Assert: one top-level row, two workspaces.
-	section := latest(t, r).GetRepository().GetSections()[0]
-	if top := len(rosterwalk.UnsectionedRows(section)); top != 1 {
+	section := latest(t, r).GetRepository().GetSpaces()[0]
+	if top := len(rosterwalk.MemberRows(section)); top != 1 {
 		t.Fatalf("top-level rows = %d, want the child nested under its parent", top)
 	}
-	got := section.GetHeader().GetCount().GetWorkspaces()
+	got := spaceCount(section).GetWorkspaces()
 	if got != 2 {
 		t.Fatalf("count = %d, want 2 (the nested child counted)", got)
 	}
@@ -423,7 +423,7 @@ func TestRepoSectionCountLeavesOutAClosedRow(t *testing.T) {
 	r.SetRegistry(registry(workspace("w-live", "live"), closed))
 
 	// Assert: the count is the rows the unfolded section shows.
-	got := latest(t, r).GetRepository().GetSections()[0].GetHeader().GetCount().GetWorkspaces()
+	got := latest(t, r).GetRepository().GetOpenCount().GetWorkspaces()
 	if got != 1 {
 		t.Fatalf("count = %d, want 1 (the closed row is not drawn)", got)
 	}
@@ -442,7 +442,7 @@ func TestRepoSectionCountKeepsALiveChildOfAClosedParent(t *testing.T) {
 	r.SetRegistry(registry(parent, child))
 
 	// Assert.
-	got := latest(t, r).GetRepository().GetSections()[0].GetHeader().GetCount().GetWorkspaces()
+	got := latest(t, r).GetRepository().GetOpenCount().GetWorkspaces()
 	if got != 1 {
 		t.Fatalf("count = %d, want 1 (the hoisted live child)", got)
 	}
@@ -456,7 +456,7 @@ func TestAnEmptyRepoSectionStatesACountOfZero(t *testing.T) {
 	r.SetRegistry(registry())
 
 	// Assert: always set, even at zero.
-	count := latest(t, r).GetRepository().GetSections()[0].GetHeader().GetCount()
+	count := latest(t, r).GetRepository().GetOpenCount()
 	if count == nil || count.GetWorkspaces() != 0 {
 		t.Fatalf("count = %v, want set to 0", count)
 	}
@@ -677,9 +677,9 @@ func TestRecentlyMergedGroupKeepsTheRepositoryDir(t *testing.T) {
 
 	// Assert: the key is the repository section's own join key.
 	group := latestPush(t, r).GetRecentlyMerged().GetGroups()[0]
-	section := latest(t, r).GetRepository().GetSections()[0]
-	if !proto.Equal(group.GetKey(), section.GetKey()) {
-		t.Fatalf("group key = %v, want the repository section's %v", group.GetKey(), section.GetKey())
+	section := latest(t, r).GetRepository().GetSpaces()[0]
+	if !proto.Equal(group.GetKey(), section.GetSpace().GetRepository().GetKey()) {
+		t.Fatalf("group key = %v, want the repository section's %v", group.GetKey(), section.GetSpace().GetRepository().GetKey())
 	}
 }
 
@@ -813,7 +813,7 @@ func TestRepoSectionNeverMeasuredIsPending(t *testing.T) {
 	r.SetRegistry(registry())
 
 	// Assert.
-	divergence := latest(t, r).GetRepository().GetSections()[0].GetDivergence()
+	divergence := latest(t, r).GetRepository().GetSpaces()[0].GetSpace().GetRepository().GetDivergence()
 	if divergence.GetPending() == nil {
 		t.Fatalf("divergence = %v, want the pending arm", divergence)
 	}
@@ -854,7 +854,7 @@ func TestRepoSectionDrawsItsDivergenceMeasure(t *testing.T) {
 			r.SetRepoDivergence(repo.ID, tc.measure)
 
 			// Assert: the measure is pushed on its own, not on the next registry.
-			got := latest(t, r).GetRepository().GetSections()[0].GetDivergence()
+			got := latest(t, r).GetRepository().GetSpaces()[0].GetSpace().GetRepository().GetDivergence()
 			if !proto.Equal(got, tc.want) {
 				t.Fatalf("divergence = %v, want %v", got, tc.want)
 			}
@@ -871,7 +871,7 @@ func TestRepoDivergenceMeasuredBeforeTheRegistryIsDrawnOnceItArrives(t *testing.
 	r.SetRegistry(registry())
 
 	// Assert.
-	if got := latest(t, r).GetRepository().GetSections()[0].GetDivergence().GetNoUpstream().GetBranch(); got != "main" {
+	if got := latest(t, r).GetRepository().GetSpaces()[0].GetSpace().GetRepository().GetDivergence().GetNoUpstream().GetBranch(); got != "main" {
 		t.Fatalf("no-upstream branch = %q, want the measure taken before the registry", got)
 	}
 }
@@ -1017,8 +1017,8 @@ func TestTheOpenCountIsTheSumOfTheSectionCounts(t *testing.T) {
 	// Assert.
 	view := latest(t, r).GetRepository()
 	var sum uint32
-	for _, section := range view.GetSections() {
-		sum += section.GetHeader().GetCount().GetWorkspaces()
+	for _, section := range view.GetSpaces() {
+		sum += spaceCount(section).GetWorkspaces()
 	}
 	if got := view.GetOpenCount().GetWorkspaces(); got != sum || got != 2 {
 		t.Fatalf("open count = %d, want the sections' sum %d (2)", got, sum)
@@ -1042,8 +1042,8 @@ func TestTheOpenCountsUnfoldedIsTheSumOfTheSectionsUnfolded(t *testing.T) {
 	// Assert.
 	view := latest(t, r).GetRepository()
 	var sum uint32
-	for _, section := range view.GetSections() {
-		sum += section.GetHeader().GetCount().GetUnfolded()
+	for _, section := range view.GetSpaces() {
+		sum += spaceCount(section).GetUnfolded()
 	}
 	if got := view.GetOpenCount().GetUnfolded(); got != sum || got != 1 {
 		t.Fatalf("open unfolded = %d, want the sections' sum %d (1)", got, sum)
@@ -1137,11 +1137,11 @@ func TestAnOpenHeadersUnfoldedCountsTheRowsNoFoldHides(t *testing.T) {
 			liveRegistry(r, tt.reg())
 
 			// Assert.
-			section := latest(t, r).GetRepository().GetSections()[0]
-			if got := countText(section.GetHeader().GetCount()); got != tt.wantRepo {
+			section := latest(t, r).GetRepository().GetSpaces()[0]
+			if got := countText(spaceCount(section)); got != tt.wantRepo {
 				t.Errorf("repository count = %s, want %s", got, tt.wantRepo)
 			}
-			subs := rosterwalk.Subsections(section)
+			subs := rosterwalk.MemberSpaces(section)
 			if tt.wantSub == "" {
 				if len(subs) != 0 {
 					t.Fatalf("subsections = %d, want none", len(subs))
@@ -1151,7 +1151,7 @@ func TestAnOpenHeadersUnfoldedCountsTheRowsNoFoldHides(t *testing.T) {
 			if len(subs) != 1 {
 				t.Fatalf("subsections = %d, want 1", len(subs))
 			}
-			if got := countText(subs[0].GetHeader().GetCount()); got != tt.wantSub {
+			if got := countText(spaceCount(subs[0])); got != tt.wantSub {
 				t.Errorf("subsection count = %s, want %s", got, tt.wantSub)
 			}
 		})
@@ -1273,16 +1273,16 @@ func TestAFoldIndicatorCountsOnlyTheWorkspacesItsFoldHides(t *testing.T) {
 			}
 
 			// Assert.
-			section := latest(t, r).GetRepository().GetSections()[0]
-			if got := section.GetHeader().GetFoldHides().GetWorkspaces(); got != tt.wantRepo {
+			section := latest(t, r).GetRepository().GetSpaces()[0]
+			if got := section.GetFoldHides().GetWorkspaces(); got != tt.wantRepo {
 				t.Errorf("repository fold indicator = %d, want %d", got, tt.wantRepo)
 			}
-			for _, sub := range rosterwalk.Subsections(section) {
-				if got := sub.GetHeader().GetFoldHides().GetWorkspaces(); got != tt.wantSub {
+			for _, sub := range rosterwalk.MemberSpaces(section) {
+				if got := sub.GetFoldHides().GetWorkspaces(); got != tt.wantSub {
 					t.Errorf("subsection fold indicator = %d, want %d", got, tt.wantSub)
 				}
 			}
-			for _, row := range rosterwalk.FlattenOpen(rosterwalk.SectionOpenRows(section)) {
+			for _, row := range rosterwalk.WorkspaceRows(section.GetChildren()) {
 				want := uint32(0)
 				if row.GetRow().GetWorkspace().GetWorkspace().GetId() == "w-p" {
 					want = tt.wantParent
@@ -1314,66 +1314,50 @@ func TestOpenCountPanicsOnARowWithNoTabArm(t *testing.T) {
 	sidebar.OpenCount([]*frontendv1.RosterOpenRow{row})
 }
 
-// collapseArms is SECTION's own collapse arm, then each subsection's, as
-// "collapsible" or "holds_current" ("collapsed" for a collapsed one).
-func collapseArms(section *frontendv1.RosterRepoSection) []string {
-	var out []string
-	switch {
-	case section.GetCollapsed() != nil:
-		out = append(out, "collapsed")
-	case section.GetExpanded().GetHoldsCurrent() != nil:
-		out = append(out, "holds_current")
-	case section.GetExpanded().GetCollapsible() != nil:
-		out = append(out, "collapsible")
-	default:
-		out = append(out, "unset")
-	}
-	for _, sub := range rosterwalk.Subsections(section) {
-		switch {
-		case sub.GetCollapsed() != nil:
-			out = append(out, "collapsed")
-		case sub.GetExpanded().GetHoldsCurrent() != nil:
-			out = append(out, "holds_current")
-		case sub.GetExpanded().GetCollapsible() != nil:
-			out = append(out, "collapsible")
+// foldArms is SPACE's own fold arm, then each subsection's, as "expanded",
+// "collapsed", or "none" for a space with no member.
+func foldArms(space *frontendv1.RosterOpenRow) []string {
+	arm := func(row *frontendv1.RosterOpenRow) string {
+		switch fold := row.GetChildrenFold(); {
+		case fold == nil:
+			return "none"
+		case fold.GetCollapsed() != nil:
+			return "collapsed"
+		case fold.GetExpanded() != nil:
+			return "expanded"
 		default:
-			out = append(out, "unset")
+			return "unset"
 		}
+	}
+	out := []string{arm(space)}
+	for _, sub := range rosterwalk.MemberSpaces(space) {
+		out = append(out, arm(sub))
 	}
 	return out
 }
 
-func TestAnExpandedSectionSaysWhetherItHoldsTheCurrentWorkspace(t *testing.T) {
+func TestEverySpacesFoldIsItsLeadsChildrenFoldWhateverIsCurrent(t *testing.T) {
 	tests := []struct {
 		name    string
 		arrange func(reg *sidebar.Registry)
 		// want is the repository's arm, then the empty subsection's, then later's.
 		want []string
 	}{
-		{
-			name:    "nothing is current",
-			arrange: func(*sidebar.Registry) {},
-			want:    []string{"collapsible", "collapsible", "collapsible"},
-		},
+		{name: "nothing is current", arrange: func(*sidebar.Registry) {}, want: []string{"expanded", "none", "expanded"}},
 		{
 			name:    "the current workspace sits in no subsection",
 			arrange: func(reg *sidebar.Registry) { current := ids.WorkspaceID("w2"); reg.Current = &current },
-			want:    []string{"holds_current", "collapsible", "collapsible"},
+			want:    []string{"expanded", "none", "expanded"},
 		},
 		{
 			name:    "the current workspace sits in a subsection",
 			arrange: func(reg *sidebar.Registry) { current := ids.WorkspaceID("w1"); reg.Current = &current },
-			// w2 stays selectable outside the subsection, so its collapse lands there.
-			want: []string{"holds_current", "collapsible", "collapsible"},
+			want:    []string{"expanded", "none", "expanded"},
 		},
 		{
-			name: "a collapsed section states no collapse arm",
-			arrange: func(reg *sidebar.Registry) {
-				current := ids.WorkspaceID("w2")
-				reg.Current = &current
-				reg.Repositories[0].Folded = true
-			},
-			want: []string{"collapsed", "collapsible", "collapsible"},
+			name:    "a folded repository's own fold is collapsed and its subsections keep theirs",
+			arrange: func(reg *sidebar.Registry) { reg.Repositories[0].Folded = true },
+			want:    []string{"collapsed", "none", "expanded"},
 		},
 	}
 	for _, tt := range tests {
@@ -1387,27 +1371,10 @@ func TestAnExpandedSectionSaysWhetherItHoldsTheCurrentWorkspace(t *testing.T) {
 			r.SetRegistry(reg)
 
 			// Assert
-			if got := collapseArms(latest(t, r).GetRepository().GetSections()[0]); !equal(got, tt.want) {
-				t.Fatalf("collapse arms = %v, want %v", got, tt.want)
+			if got := foldArms(latest(t, r).GetRepository().GetSpaces()[0]); !equal(got, tt.want) {
+				t.Fatalf("fold arms = %v, want %v", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestASectionsCollapseArmFollowsASwitch(t *testing.T) {
-	// Arrange
-	r, _ := newResolver(t)
-	reg := arrangedRegistry()
-	current := ids.WorkspaceID("w2")
-	reg.Current = &current
-	r.SetRegistry(reg)
-
-	// Act
-	r.SetSelected("w1")
-
-	// Assert
-	if got := collapseArms(latest(t, r).GetRepository().GetSections()[0]); !equal(got, []string{"holds_current", "collapsible", "collapsible"}) {
-		t.Fatalf("collapse arms = %v, want later to stay collapsible because w2 is a landing target", got)
 	}
 }
 
@@ -1687,8 +1654,8 @@ func TestAQueuedMergeLeavesTheOpenCountsAlone(t *testing.T) {
 	if got := roster.GetRecentlyMerged().GetHeader().GetCount(); got.GetWorkspaces() != 0 || got == nil {
 		t.Fatalf("merged header count = %v, want set to 0", got)
 	}
-	if got := roster.GetWorkspaces().GetRepository().GetSections()[0].GetHeader().GetCount().GetWorkspaces(); got != 3 {
-		t.Fatalf("repository header count = %d, want its 3 open workspaces", got)
+	if got := spaceCount(roster.GetWorkspaces().GetRepository().GetSpaces()[0]).GetWorkspaces(); got != 3 {
+		t.Fatalf("repository's count = %d, want its 3 open workspaces", got)
 	}
 	if got := roster.GetWorkspaces().GetRepository().GetOpenCount().GetWorkspaces(); got != 4 {
 		t.Fatalf("open count = %d, want the 4 open workspaces", got)

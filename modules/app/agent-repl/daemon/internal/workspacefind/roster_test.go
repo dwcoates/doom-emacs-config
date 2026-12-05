@@ -24,16 +24,16 @@ func rosterRow(id string, thinking bool) *frontendv1.RosterRow {
 // pushOf is a push whose workspaces stream draws OPEN in the open section
 // and BACKLOGGED in the backlog.
 func pushOf(open, backlog []*frontendv1.RosterRow) *frontendv1.RosterPush {
-	var openRows []*frontendv1.RosterRepoEntry
+	var openRows []*frontendv1.RosterOpenRow
 	for _, row := range open {
-		openRows = append(openRows, &frontendv1.RosterRepoEntry{Entry: &frontendv1.RosterRepoEntry_Row{Row: &frontendv1.RosterOpenRow{Row: row}}})
+		openRows = append(openRows, &frontendv1.RosterOpenRow{Row: row})
 	}
 	var backlogRows []*frontendv1.RosterBacklogRow
 	for _, row := range backlog {
 		backlogRows = append(backlogRows, &frontendv1.RosterBacklogRow{Row: row})
 	}
 	return &frontendv1.RosterPush{Workspaces: &frontendv1.WorkspaceRoster{
-		Repository: &frontendv1.RosterRepositoryView{Sections: []*frontendv1.RosterRepoSection{{Entries: openRows}}},
+		Repository: &frontendv1.RosterRepositoryView{Spaces: openRows},
 		Backlog:    &frontendv1.RosterBacklogSection{BacklogRows: &frontendv1.RosterBacklogRows{Rows: backlogRows}},
 	}}
 }

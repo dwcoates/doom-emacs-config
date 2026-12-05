@@ -35,11 +35,9 @@ afterEach(() => {
 /** Every stream as of revision 1. */
 const first = () => roster({ revision: 1n, repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1" })] })] });
 
-/** The names of every open row of STREAMS' first section, in order. */
+/** The names of every member row of STREAMS' first repository's space, in order. */
 const namesOf = (streams: RosterStreams): string[] =>
-  (streams.workspaces.repository?.sections[0]?.entries ?? []).map((entry) =>
-    entry.entry.case === "row" ? (entry.entry.value.row?.name?.text ?? "") : "",
-  );
+  (streams.workspaces.repository?.spaces[0]?.children ?? []).map((member) => member.row?.name?.text ?? "");
 
 /** A change at REVISION to the push at BASE carrying ROWS and, when given, a new TREE. */
 const changeOf = (revision: bigint, base: bigint, rows: RosterRow[], tree?: RosterStreams["workspaces"]) =>
@@ -101,7 +99,7 @@ describe("createRosterIntake", () => {
     const held = intake.apply(changeOf(2n, 1n, [row({ id: "ws-2", name: "two renamed" })]));
     // Assert
     expect(namesOf(held)).toEqual(["one", "two renamed"]);
-    const entries = (s: RosterStreams) => s.workspaces.repository?.sections[0]?.entries ?? [];
+    const entries = (s: RosterStreams) => s.workspaces.repository?.spaces[0]?.children ?? [];
     expect(entries(held)[0]).toBe(entries(before)[0]);
     expect(held.mergeQueue).toBe(before.mergeQueue);
   });
@@ -146,7 +144,7 @@ describe("createRosterIntake", () => {
     // Arrange
     const intake = createRosterIntake();
     const whole = pushOf(firstOfTwo());
-    const short = create(RosterPushSchema, { ...whole, rows: whole.rows.slice(1) });
+    const short = create(RosterPushSchema, { ...whole, rows: whole.rows.filter((one) => one.workspace?.workspace?.id !== "ws-1") });
     // Act
     const act = () => intake.apply(short);
     // Assert

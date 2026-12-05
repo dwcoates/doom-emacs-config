@@ -8,32 +8,33 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/wsm"
+	"agentrepl/logging/logsite"
 )
 
 // THE OPEN SECTION IS THE TAB BAR. One tree, built here (openTree), is drawn
 // by the sidebar's Open section (repositoryView) and walked by the editor's
 // tab bar (each RosterOpenRow states its own tab), and the daemon's own tab
-// reading (Tabs) walks the very same tree, so none of them can disagree. The
-// conditions it holds, each by construction:
+// reading (Tabs) walks the very same tree, so none of them can disagree.
+//
+// EVERY SPACE IS ITS LEAD'S NODE (docs/PLAN-sidebar-spaces-and-leads.md, B3,
+// B18): the tree's roots are the repositories' leads, each drawn as its
+// repository's header, and a subsection, the one-shots space and the merge
+// queue's space are their leads' nodes beneath it, each drawn as its header,
+// their members their children. The conditions the tree holds, each by
+// construction:
 //
 //   - EVERY WORKSPACE IS IN ONE LIST. A workspace is OPEN (here), BACKLOGGED
-//     (backlogSection) or MERGED (mergedSection), never two: open is neither
-//     closed nor backlogged, and OPEN BEATS MERGED, so a merged workspace that was
-//     reopened is open and listed here.
-//   - IN OPEN IF AND ONLY IF IT HAS A TAB. Every open row carries a tab, and
-//     nothing else does. A folded repository's rows, and a folded
-//     subsection's, keep a FOLDED tab: open, but drawn by neither surface and
-//     given no number (openRegion.folded).
+//     (backlogSection) or MERGED (mergedSection), never two (listOf).
+//   - IN OPEN IF AND ONLY IF IT HAS A TAB, save the leads drawn as headers
+//     whose lead takes no tab (leadTakesTab). A folded space's rows keep a
+//     FOLDED tab: open, but drawn by neither surface and given no number.
 //   - NUMBERS MATCH POSITION. Tabs are numbered 1..N with no gap in the
 //     tree's depth-first walk, numbered tabs only, so tab N is always the row
 //     drawn immediately before tab N+1, in the sidebar and on the bar.
-//   - THE ORDER RUNS UNBROKEN across repositories (repository by repository),
-//     subsections (a repository's walk, its unsectioned runs and its
-//     subsections interleaved: one subsection never spans repositories,
-//     arrange) and families (a subtree is
-//     one run at every depth: a child follows its parent, its siblings in their
-//     order, and a family never splits across subsections, because a child sits
-//     in its root's subsection).
+//   - A SPACE'S MEMBERS: the workspaces its lead created (its followed
+//     children) first, then the others in its repository's walk (wsm.Walk):
+//     its rows in no subsection and its subsections' headers, interleaved as
+//     arranged, the merge queue's space last.
 //   - A WORKSPACE WHOSE PARENT IS NOT OPEN TAKES ITS PARENT'S PLACE. The rules
 //     against hiding or closing a parent with open children keep this from
 //     arising; a family that predates them is still drawn, its open members
@@ -41,58 +42,89 @@ import (
 
 // openNode is one open workspace of the Open section and its open family:
 // its children of its own repository, then one block per other repository
-// (blocks.go).
+// (blocks.go). A node whose workspace leads a space is drawn as that space's
+// header (space).
 type openNode struct {
 	ws       wsm.Workspace
+	space    *openSpace
 	children []openNode
 	blocks   []repoGroup[openNode]
 }
 
-// openRegion is one rows region of a repository's Open section: a run of its
-// rows in no subsection (subsection nil), or one named subsection's.
-type openRegion struct {
-	subsection *wsm.Subsection
-	rows       []openNode
+// openSpace is the space a node's workspace leads, drawn as its header: the
+// kind, its name, and the repository it is a space of.
+type openSpace struct {
+	kind wsm.SpaceKind
+	name string
+	repo wsm.Repository
 }
 
-// folded reports whether the region's tabs are folded off the tab bar. The
-// one statement of a folded tab, which the sidebar's numbering and the tab bar
-// read alike.
-func (r openRegion) folded(repo wsm.Repository) bool {
-	return r.fold(repo) != nil
+// alwaysDrawn reports whether the header is drawn whatever folds the rows
+// above it: a subsection's header, the one-shots' and the merge queue's,
+// since a header is how its own rows are unfolded again. Its rows answer to
+// its own fold and the folds beneath it, never to the folds above it
+// (frontend.v1.RosterOpenRowFoldCover). A repository's header is a root, so
+// nothing is above it.
+func (s *openSpace) alwaysDrawn() bool {
+	return s != nil && s.kind != wsm.SpaceRepository
 }
 
-// fold names what folds the region's tabs off the tab bar, nil when nothing
-// does. ONLY THE NEAREST CONTAINER'S FOLD COUNTS (owner ruling, 2026-11-24):
-// a named subsection's rows are folded by the subsection's own collapse and
-// by nothing above it, so an unfolded subsection inside a collapsed
-// repository section shows every one of its top-level rows; the rows in no
-// subsection are folded by their repository's collapse.
-func (r openRegion) fold(repo wsm.Repository) *Fold {
-	if r.subsection != nil {
-		if r.subsection.Folded {
-			return &Fold{By: FoldedBySubsection, Repository: repo.Name, Subsection: r.subsection.Name}
-		}
-		return nil
+// leadTakesTab is THE ONE ANSWER to whether a space's lead takes a tab: a
+// number in the sidebar, a tab on the Emacs tab bar and the visibility that
+// goes with one. A lead drawn as its space's header takes none, so its header
+// draws no number (frontend.v1.RosterOpenRowTabUntabbed), the tab bar never
+// draws it, and it is visible only while it is the selection: the approved
+// sidebar draws a header without a number. An ordinary workspace always
+// takes a tab.
+func leadTakesTab(node openNode) bool {
+	return node.space == nil
+}
+
+// listedOpen reports whether WS is drawn in the Open section (listOf).
+func listedOpen(ws wsm.Workspace) bool {
+	return listOf(ws) == listOpen
+}
+
+// leadAlwaysListed is THE ONE ANSWER to how the roster takes a repository's
+// lead that is backlogged or closed: a repository's header is its lead's
+// row, and a repository's space never ends, so its lead is drawn as its
+// header in the Open section, and in no other list, whatever its own
+// backlogged or closed state. Every other lead is listed as any workspace is:
+// a subsection's space ends by closing its lead (wsm's closeLead).
+func leadAlwaysListed(ws wsm.Workspace) bool {
+	return ws.Leads == wsm.SpaceRepository
+}
+
+// openTree builds the Open section from REG: one tree per repository, rooted
+// at its lead, every open workspace filed by the arrangement and nested by
+// family, and the workspaces REG's open ones descend from that are not open
+// themselves, which are TRANSPARENT (their open descendants take their
+// place). Open workspaces of a repository REG does not carry are answered as
+// orphans. A repository without its lead, or a subsection whose lead REG does
+// not carry, is a broken store, recorded on LOG and failing hard
+// (failSpaceTree).
+func (r *resolver) openTree(reg Registry, log dlog.Logger) ([]openNode, map[ids.RepoID][]wsm.Workspace) {
+	return openTree(reg, log, failSpaceTree(log, "daemon.sidebar.open_tree"))
+}
+
+// failSpaceTree records a broken space tree on LOG under OP, once, at ERROR,
+// and panics with its message: THE ONE FAILURE of every reader of the Open
+// tree (the roster, the tab bar's Tabs). The store holds every repository's
+// lead and every subsection's (wsm's spaces.go) and reads them in one
+// snapshot (wsm.ReadArrangement), so reaching here is a defect in one of
+// those, never a tree to draw around.
+func failSpaceTree(log dlog.Logger, op string) func(logsite.Message, dlog.Context) {
+	return func(message logsite.Message, ctx dlog.Context) {
+		ctx["invariant_violation"] = "every repository's walk holds its lead, and every subsection's lead"
+		ctx["remediation"] = "compose the registry from one wsm.ReadArrangement, with its space leads (wsm.Arrangement.RosterWorkspaces)"
+		log.Log(dlog.LevelError, op, message, ctx)
+		panic(fmt.Sprintf("sidebar: %s: %v", message.Template(), ctx))
 	}
-	if repo.Folded {
-		return &Fold{By: FoldedByRepository, Repository: repo.Name}
-	}
-	return nil
 }
 
-// openRepo is one repository's Open section, its regions in its walk's order.
-type openRepo struct {
-	repo    wsm.Repository
-	regions []openRegion
-}
-
-// openTree builds the Open section from REG: every open workspace, filed by
-// the arrangement and nested by family, and the workspaces REG's open ones
-// descend from that are not open themselves, which are TRANSPARENT (their open
-// descendants take their place). Open workspaces of a repository REG does not
-// carry are answered as orphans.
-func openTree(reg Registry, log dlog.Logger) ([]openRepo, map[ids.RepoID][]wsm.Workspace) {
+// openTree is the resolver's openTree for any reader holding a registry
+// (Tabs), FAIL recording and refusing a broken store.
+func openTree(reg Registry, log dlog.Logger, fail func(logsite.Message, dlog.Context)) ([]openNode, map[ids.RepoID][]wsm.Workspace) {
 	byID := map[ids.WorkspaceID]wsm.Workspace{}
 	for _, ws := range reg.Workspaces {
 		byID[ws.ID] = ws
@@ -105,7 +137,7 @@ func openTree(reg Registry, log dlog.Logger) ([]openRepo, map[ids.RepoID][]wsm.W
 	for _, ws := range reg.Workspaces {
 		// A chat thread is in no repository section and has no tab: threads
 		// are not in workspace cycling (owner ruling, 2026-10-24).
-		if !ws.ListedOpen() || ws.IsThread() {
+		if !listedOpen(ws) {
 			continue
 		}
 		placed[ws.ID] = true
@@ -130,24 +162,92 @@ func openTree(reg Registry, log dlog.Logger) ([]openRepo, map[ids.RepoID][]wsm.W
 	}
 	arranged, orphaned := arrange(reg, members)
 	order := newBlockOrder(reg)
-	var out []openRepo
+	var out []openNode
 	for _, placedRepo := range arranged {
-		repo := openRepo{repo: placedRepo.repo}
-		for _, b := range placedRepo.buckets {
-			tree := nest(b.workspaces, log)
-			repo.regions = append(repo.regions, openRegion{subsection: b.subsection, rows: openNodes(tree, order, tree.roots)})
-		}
-		out = append(out, repo)
+		out = append(out, repositorySpace(placedRepo, order, log, fail))
 	}
 	orphans := map[ids.RepoID][]wsm.Workspace{}
 	for repo, workspaces := range orphaned {
 		for _, ws := range workspaces {
-			if ws.ListedOpen() {
+			if listedOpen(ws) {
 				orphans[repo] = append(orphans[repo], ws)
 			}
 		}
 	}
 	return out, orphans
+}
+
+// repositorySpace builds one repository's tree from its arrangement PLACED:
+// its lead's node, drawn as the repository's header, holding first the
+// workspaces the lead created, then the repository's walk (its rows in no
+// subsection and its subsections' headers, each holding the workspaces its
+// lead created and then its members), and last the merge queue's space,
+// drawn only while it holds a member.
+func repositorySpace(placed repoArrangement, order blockOrder, log dlog.Logger, fail func(logsite.Message, dlog.Context)) openNode {
+	repo := placed.repo
+	// The leads are roots of the repository's runs (a space's member reads as
+	// having no parent, wsm's readParentColumn), or the repository lead's own
+	// children, each with the workspaces it created nested under it; they are
+	// drawn where their space stands, never where they sit in a run.
+	var lead, mergeQueue *openNode
+	leads := map[ids.WorkspaceID]openNode{}
+	take := func(nodes []openNode) []openNode {
+		var rest []openNode
+		for _, node := range nodes {
+			switch node.ws.Leads {
+			case wsm.SpaceRepository:
+				if node.ws.Repo != repo.ID || lead != nil {
+					fail(logsite.Msg("a repository's walk holds a second lead of a repository's space"),
+						dlog.Context{"repo_id": string(repo.ID), "row_workspace": string(node.ws.ID)})
+				}
+				lead = &node
+			case wsm.SpaceSubsection, wsm.SpaceOneShots:
+				leads[node.ws.ID] = node
+			case wsm.SpaceMergeQueue:
+				mergeQueue = &node
+			default:
+				rest = append(rest, node)
+			}
+		}
+		return rest
+	}
+	runs := make([][]openNode, len(placed.buckets))
+	for i, b := range placed.buckets {
+		tree := nest(b.workspaces, log)
+		runs[i] = take(openNodes(tree, order, tree.roots))
+	}
+	if lead == nil {
+		fail(logsite.Msg("a repository has no lead of its own space drawn in its walk"), dlog.Context{"repo_id": string(repo.ID), "repository": repo.Name})
+	}
+	lead.children = take(lead.children)
+	space := *lead
+	space.space = &openSpace{kind: wsm.SpaceRepository, name: repo.Name, repo: repo}
+	for i, b := range placed.buckets {
+		if b.subsection == nil {
+			space.children = append(space.children, runs[i]...)
+			continue
+		}
+		head, ok := leads[ids.WorkspaceID(b.subsection.ID)]
+		if !ok {
+			fail(logsite.Msg("a subsection's lead is not drawn in its repository's walk"),
+				dlog.Context{"repo_id": string(repo.ID), "subsection": string(b.subsection.ID), "subsection_name": b.subsection.Name})
+		}
+		kind := wsm.SpaceSubsection
+		if b.subsection.OneShots {
+			kind = wsm.SpaceOneShots
+		}
+		head.space = &openSpace{kind: kind, name: b.subsection.Name, repo: repo}
+		head.children = append(head.children, runs[i]...)
+		space.children = append(space.children, head)
+	}
+	// THE MERGE QUEUE'S SPACE IS BUILT IN (wsm.SpaceKind.BuiltIn): drawn at
+	// the bottom of its repository, and only while it holds a member.
+	if mergeQueue != nil && len(mergeQueue.children)+len(mergeQueue.blocks) > 0 {
+		head := *mergeQueue
+		head.space = &openSpace{kind: wsm.SpaceMergeQueue, name: MergeQueueSectionLabel, repo: repo}
+		space.children = append(space.children, head)
+	}
+	return space
 }
 
 // openNodes answers the open nodes of LIST and their families in TREE, each
@@ -159,7 +259,7 @@ func openNodes(tree forest, order blockOrder, list []wsm.Workspace) []openNode {
 	var out []openNode
 	for _, ws := range list {
 		children := openNodes(tree, order, tree.children[ws.ID])
-		if !ws.ListedOpen() {
+		if !listedOpen(ws) {
 			out = append(out, children...)
 			continue
 		}
@@ -169,37 +269,48 @@ func openNodes(tree forest, order blockOrder, list []wsm.Workspace) []openNode {
 	return out
 }
 
+// headerFold is the fold over NODE's own row given the FOLD over the rows
+// above it: none for a header drawn whatever folds it (openSpace.alwaysDrawn).
+func headerFold(node openNode, fold *Fold) *Fold {
+	if node.space.alwaysDrawn() {
+		return nil
+	}
+	return fold
+}
+
 // walkOpen visits every open workspace of NODES depth-first, in drawn order,
 // each before its family (its own-repository children, then its blocks'),
-// saying whether the tab is FOLDED: FOLDED is the region's own fold, and a
-// workspace whose children are folded folds every tab below it, block rows
-// included (childrenFolded). It is the sections' own reading: which of the
-// covered workspaces are drawn anyway is the visibility (visibility.go).
-func walkOpen(nodes []openNode, fold *Fold, visit func(ws wsm.Workspace, fold *Fold)) {
+// with the FOLD covering it: the folds above it (headerFold), and a node
+// whose children are folded folds every row below it, block rows included
+// (familyFold). It is the sections' own reading: which of the covered
+// workspaces are drawn anyway is the visibility (visibility.go).
+func walkOpen(nodes []openNode, fold *Fold, visit func(node openNode, fold *Fold)) {
 	for _, node := range nodes {
-		visit(node.ws, fold)
-		walkOpen(flatten(node.children, node.blocks), familyFold(node, fold), visit)
+		own := headerFold(node, fold)
+		visit(node, own)
+		walkOpen(flatten(node.children, node.blocks), familyFold(node, own), visit)
 	}
 }
 
-// childrenFolded reports whether NODE's family is folded off the tab bar,
-// given whether NODE's own tab is FOLDED: familyFold's answer, as the roster's
-// rows read it.
-func childrenFolded(node openNode, folded bool) bool {
-	return folded || familyFold(node, nil) != nil
-}
-
 // familyFold names what folds NODE's family off the tab bar, given the FOLD
-// over NODE's own tab: a folded tab folds all below it under the same fold,
-// and a workspace whose children are folded folds its children's.
+// over NODE's own row: a covered row covers all below it under the same fold,
+// and a node whose children are folded folds its children's, named by the
+// kind of space it leads.
 func familyFold(node openNode, fold *Fold) *Fold {
 	if fold != nil {
 		return fold
 	}
-	if node.ws.ChildrenFolded {
-		return &Fold{By: FoldedByParent, Parent: node.ws.ID, ParentName: node.ws.Name}
+	if !node.ws.ChildrenFolded {
+		return nil
 	}
-	return nil
+	switch kind := node.space; {
+	case kind == nil || kind.kind == wsm.SpaceMergeQueue:
+		return &Fold{By: FoldedByParent, Parent: node.ws.ID, ParentName: node.ws.Name}
+	case kind.kind == wsm.SpaceRepository:
+		return &Fold{By: FoldedByRepository, Repository: kind.repo.Name}
+	default:
+		return &Fold{By: FoldedBySubsection, Repository: kind.repo.Name, Subsection: kind.name}
+	}
 }
 
 // FoldedBy is which collapse folds a tab off the tab bar.
@@ -259,8 +370,8 @@ func (f Fold) Fields() dlog.Context {
 	return fields
 }
 
-// Tab is one tab of the editor's tab bar: an open workspace, and whether its
-// repository's fold keeps it from being drawn.
+// Tab is one tab of the editor's tab bar: an open workspace, and whether a
+// fold keeps it from being drawn.
 type Tab struct {
 	Workspace wsm.Workspace
 	Withheld  wsm.Withholding
@@ -268,31 +379,31 @@ type Tab struct {
 	Fold *Fold
 }
 
-// Tabs answers the editor's tab bar: every open workspace in the Open
-// section's walk (openTree), a folded region's withheld as collapsed. It
-// is the same walk the roster numbers its open rows by, so hiding the current
-// workspace lands the user on the neighbour the bar actually draws.
+// Tabs answers the editor's tab bar: every open workspace that takes a tab,
+// in the Open section's walk (openTree), a folded one's withheld as
+// collapsed. It is the same walk the roster numbers its open rows by, so
+// hiding the current workspace lands the user on the neighbour the bar
+// actually draws. A broken store is recorded on LOG and fails hard.
 func Tabs(reg Registry, log dlog.Logger) []Tab {
-	repos, _ := openTree(reg, log)
-	return tabsOf(repos)
+	spaces, _ := openTree(reg, log, failSpaceTree(log, "daemon.sidebar.tabs"))
+	return tabsOf(spaces)
 }
 
 // tabsOf is Tabs over an Open tree already built (openTree), so the roster
 // asks the tab bar's reading of the tree it is drawing rather than building
-// the tree twice.
-func tabsOf(repos []openRepo) []Tab {
+// the tree twice. A lead that takes no tab (leadTakesTab) is no tab.
+func tabsOf(spaces []openNode) []Tab {
 	var out []Tab
-	for _, repo := range repos {
-		for _, region := range repo.regions {
-			// THE TAB'S WITHHOLDING IS wsm.Workspace.Withheld, the one statement
-			// the daemon's Runs and Holds read, so the bar and the daemon cannot
-			// disagree about a tab. An open row is never in the backlog,
-			// so it is Drawn or WithheldCollapsed.
-			walkOpen(region.rows, region.fold(repo.repo), func(ws wsm.Workspace, fold *Fold) {
-				out = append(out, Tab{Workspace: ws, Withheld: ws.Withheld(fold != nil), Fold: fold})
-			})
+	// THE TAB'S WITHHOLDING IS wsm.Workspace.Withheld, the one statement
+	// the daemon's Runs and Holds read, so the bar and the daemon cannot
+	// disagree about a tab. An open row is never in the backlog, so it is
+	// Drawn or WithheldCollapsed.
+	walkOpen(spaces, nil, func(node openNode, fold *Fold) {
+		if !leadTakesTab(node) {
+			return
 		}
-	}
+		out = append(out, Tab{Workspace: node.ws, Withheld: node.ws.Withheld(fold != nil), Fold: fold})
+	})
 	return out
 }
 

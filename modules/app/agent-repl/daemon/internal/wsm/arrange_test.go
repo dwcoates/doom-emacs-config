@@ -1854,3 +1854,69 @@ func TestMoveChildRefusesAMalformedMoveAndLogsIt(t *testing.T) {
 		t.Fatalf("no error record: %v", log.Records())
 	}
 }
+
+func TestReadArrangementReadsTheOpenSubsectionsLeadsApart(t *testing.T) {
+	tests := []struct {
+		name    string
+		deleted bool
+		want    int
+	}{
+		{name: "an open subsection's lead is read", want: 1},
+		{name: "a deleted subsection's closed lead is not", deleted: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s, _ := testStore(t)
+			ws := registerIn(t, s, arrangeRepo(t, "repo"), "w", nil)
+			later := mustSubsection(t, s, ws.Repo, "later")
+			if tt.deleted {
+				if err := s.DeleteSubsection(context.Background(), later.ID); err != nil {
+					t.Fatalf("DeleteSubsection: %v", err)
+				}
+			}
+
+			// Act
+			got, err := s.ReadArrangement(context.Background())
+
+			// Assert
+			if err != nil {
+				t.Fatalf("ReadArrangement: %v", err)
+			}
+			// The repository's built-in one-shots lead is read beside it.
+			var subsectionLeads []Workspace
+			for _, lead := range got.SpaceLeads {
+				if lead.Leads == SpaceSubsection {
+					subsectionLeads = append(subsectionLeads, lead)
+				}
+			}
+			if len(subsectionLeads) != tt.want {
+				t.Fatalf("subsection leads = %+v, want %d", subsectionLeads, tt.want)
+			}
+			if tt.want == 1 && subsectionLeads[0].ID != WorkspaceID(later.ID) {
+				t.Fatalf("subsection lead = %+v, want the lead of %q", subsectionLeads[0], later.ID)
+			}
+			for _, listed := range got.Workspaces {
+				if listed.ID == WorkspaceID(later.ID) {
+					t.Fatalf("the listing carries the subsection's lead %q, want it read apart", later.ID)
+				}
+			}
+		})
+	}
+}
+
+func TestRosterWorkspacesAreTheListingThenTheSpaceLeads(t *testing.T) {
+	// Arrange
+	arrangement := Arrangement{Workspaces: []Workspace{{ID: "w"}}, SpaceLeads: []Workspace{{ID: "lead"}}}
+
+	// Act
+	got := arrangement.RosterWorkspaces()
+
+	// Assert
+	if len(got) != 2 || got[0].ID != "w" || got[1].ID != "lead" {
+		t.Fatalf("roster workspaces = %+v, want w then lead", got)
+	}
+	if got[0].ID = "changed"; arrangement.Workspaces[0].ID != "w" {
+		t.Fatal("RosterWorkspaces shares its listing with the arrangement")
+	}
+}

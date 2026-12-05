@@ -84,7 +84,7 @@ func newCombineFixture(t *testing.T, opts ...sidebar.Option) *combineFixture {
 	if err != nil {
 		t.Fatalf("sidebar.New: %v", err)
 	}
-	r.SetRegistry(registry(workspace(string(wsA), "a"), workspace(string(wsB), "b"), workspace(string(wsC), "c")))
+	r.SetRegistry(withSpaceLeads(registry(workspace(string(wsA), "a"), workspace(string(wsB), "b"), workspace(string(wsC), "c"))))
 	// READ BEFORE THE HOOK: a read settles the roster, whose barrier joins
 	// the queue too.
 	revision := latestPush(t, r).GetRevision()

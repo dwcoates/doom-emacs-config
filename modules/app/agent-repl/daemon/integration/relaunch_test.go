@@ -112,14 +112,14 @@ func TestARelaunchedDaemonRehydratesAnAnnouncedWorkspacesConversation(t *testing
 	// open workspaces' sessions up during its own boot: a profile written
 	// afterwards would be read by nothing, and the resumed shim would serve
 	// the empty floor a fresh one serves.
-	f.d.WriteShimProfile(f.repo.Dir, harness.ShimProfile{
+	f.d.WriteShimProfile(f.ws.GetDir(), harness.ShimProfile{
 		ResumeHistory: harness.EncodeHistory(t, relaunchAnswerEntry(), relaunchPromptEntry()),
 	})
 	d2 := harness.StartDaemon(t, f.d.SuccessorOpts())
 	f2 := &fixture{d: d2, repo: f.repo, ws: f.ws, t: t}
 
 	// Act: Emacs announces the workspace it still holds.
-	again := harness.Register(t, d2, f.repo.Dir)
+	again := harness.Register(t, d2, f.ws.GetDir())
 	if again.GetId() != f.ws.GetId() {
 		t.Fatalf("RegisterWorkspace after the relaunch = %q, want the same workspace %q", again.GetId(), f.ws.GetId())
 	}

@@ -25,7 +25,7 @@ func skillsChangedUpdate(paths ...string) *conversationv1.SessionUpdate {
 func TestAStaleSkillSetReplacesAnIdleSessionsShim(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	f := newCanonical(t)
+	f := newCanonicalMain(t)
 	// The sweep covers every test; the declared records are evidence of the
 	// graceful stand-down the fake shim ends by exiting, and the shim link it
 	// severs, exactly as a restart's.

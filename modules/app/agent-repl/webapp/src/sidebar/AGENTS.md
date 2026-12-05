@@ -8,18 +8,40 @@ The settled rulings and their reasons are in
 
 ## Folds
 
-- A fold means "what is under this is not pertinent right now". Folded
-  containers are repository sections, subsections and parent workspaces.
-- Only a row's NEAREST container's fold covers it.
-  - A top-level row in a subsection is covered by the subsection's fold alone,
-    never by its repository section's: an unfolded subsection inside a
-    collapsed section shows every one of its top-level rows.
-  - A top-level row in no subsection is covered by its section's fold.
-  - A parent's children fold covers every row beneath it, at every depth, and
-    a child of a covered row is covered too.
-  - The one statement is `openRegion.fold` and `childrenFolded`
-    (`daemon/internal/resolve/sidebar/taborder.go`); the tab bar, the
-    visibility and the rows all read it.
+- A fold means "what is under this is not pertinent right now". What folds
+  is a SPACE: a repository, a subsection, the one-shots space, the merge
+  queue's space, or a parent workspace (`docs/PLAN-sidebar-spaces-and-leads.md`,
+  B1 and B18).
+- THE OPEN SECTION IS ONE TREE (`frontend.v1.RosterRepositoryView.spaces`):
+  each repository's LEAD at a root, a space's members its lead's children. A
+  row carrying `RosterOpenRow.space` is drawn as that space's header in place
+  of the standard row (`space-header.ts`); every other row is the standard row
+  (`row.ts`). `entries.ts` is the one walk of the tree and holds where a space
+  may stand; `roster.ts` is the one drawer.
+- `RosterRepositoryView.sections` is the shape the build before spaces reads,
+  served beside `spaces` for one release, and no module draws from it.
+  `mid-deploy.ts` is its one reader, for presence alone: a roster whose
+  `sections` lists a repository and whose `spaces` lists none comes from a
+  daemon of that build still serving mid-deploy, and the Open section says so
+  in place of its rows and asks no space fold until `spaces` return.
+- ONE INDENTATION RULE (B19): a child stands one step in from its parent along
+  a guide, except a repository's members, which stand at the header's own
+  depth, level with its subsections' headers.
+- ONE FOLD (`fold.ts`): a space's fold is its lead's
+  `RosterOpenRow.children_fold`, asked through `UpdateSidebarView`'s
+  `fold_section.space` naming the lead. No collapse is refused: one over the
+  selection selects the space's lead. The band sections (Open, Merge Queue,
+  Recently Merged, Backlog) fold through the same gesture, each by its own arm.
+- ONE CLICK RULE (B8, B9; `row.ts` `selectOrFold`): a click on a row or a
+  header not drawn as the selection selects its workspace; a click on the one
+  drawn as the selection folds the space it leads, when it leads one with
+  members, and otherwise selects it again. The status mark is no control.
+- A fold covers every row beneath it, at every depth, except a subsection's
+  header, which is always drawn: an unfolded subsection inside a collapsed
+  repository shows every one of its rows. The daemon states it
+  (`RosterOpenRowFoldCover`), and the one statement is
+  `daemon/internal/resolve/sidebar/taborder.go`; the tab bar, the visibility
+  and the rows all read it.
 - A covered row stays visible (surfaced) while it is selected, working,
   unread, starting, of priority P0.5 or P1, a standing mediator or a
   queue-bypass holder. The rows above a surfaced row stay visible too.

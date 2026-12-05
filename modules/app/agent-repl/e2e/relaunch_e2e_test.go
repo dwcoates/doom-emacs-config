@@ -111,13 +111,13 @@ func testARelaunchedDaemonKeepsTheConversationItStoodDown(t *testing.T) {
 	// the conversation's own rows.
 	w := stack.ScenarioLifecycleWorld(t, harness.Opts{DurableState: true})
 	w.ExpectWarnings("daemon.rollout.reconcile")
-	repo, ws := w.NewRepoWorkspace(t)
+	_, ws := w.NewRepoWorkspace(t)
 	turn := stack.DriveScenarioToCompletion(t, w, ws, w.DefaultConfigDir, "prose-streamed")
 
 	// Act: the host's stop, a fresh daemon, and the announcement Emacs makes
 	// when the link comes back.
 	successor := rlStopAndRelaunch(t, w)
-	again := harness.Register(t, successor, repo.Dir)
+	again := harness.Register(t, successor, ws.GetDir())
 	if again.GetId() != ws.GetId() {
 		t.Fatalf("RegisterWorkspace after the relaunch = %q, want the same workspace %q", again.GetId(), ws.GetId())
 	}

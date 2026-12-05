@@ -5,7 +5,9 @@
  * daemon numbers every open row's tab (`frontend.v1.RosterOpenRow.tab`) in the
  * Open section's walk, which IS the tab bar, so `M-1`… reach exactly the rows
  * these numbers sit beside, and the numbers read 1, 2, 3… down the section. A
- * folded repository's rows take no number.
+ * row a fold hides takes no number, and neither does a space's header whose
+ * lead takes no tab (`untabbed`); a header whose lead takes one draws its
+ * number in its own slot, as a row does.
  *
  * PAINTED AFTER EVERY DRAW, NOT DRAWN WITH THE ROW. A number belongs to the
  * whole bar, not to one row's drawing: a tab opened in another repository
@@ -42,7 +44,8 @@ export function tabNumbers(u: RosterRepositoryView, path: string): Map<string, n
 
 /**
  * An open row's TAB (at PATH) as the daemon resolved it: its number, or
- * undefined when a fold hides the row. A missing tab or arm is malformed.
+ * undefined when a fold hides the row or the row is a space's header whose
+ * lead takes no tab. A missing tab or arm is malformed.
  */
 export function tabNumber(tab: RosterOpenRowTab | undefined, path: string): number | undefined {
   const arm = requireCase(requireMessage(tab, path).tab, `${path}.tab`);
@@ -50,6 +53,7 @@ export function tabNumber(tab: RosterOpenRowTab | undefined, path: string): numb
     case "numbered":
       return arm.value.number;
     case "folded":
+    case "untabbed":
       return undefined;
     default: {
       const other: { case: string } = arm;
@@ -58,7 +62,7 @@ export function tabNumber(tab: RosterOpenRowTab | undefined, path: string): numb
   }
 }
 
-/** The empty slot a row draws its number into. */
+/** The empty slot a row, or a space's header whose lead takes a tab, draws its number into. */
 export function drawTabNumberSlot(): HTMLElement {
   return decorativeElement("span", TAB_NUMBER_CLASS);
 }

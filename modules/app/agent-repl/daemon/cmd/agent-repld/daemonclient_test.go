@@ -173,7 +173,7 @@ func roster(rows ...*frontendv1.RosterRow) *frontendv1.WorkspaceRoster {
 		open = append(open, &frontendv1.RosterOpenRow{Row: row})
 	}
 	return &frontendv1.WorkspaceRoster{Repository: &frontendv1.RosterRepositoryView{
-		Sections: []*frontendv1.RosterRepoSection{{Entries: rosterwalk.RowEntries(open)}},
+		Spaces: open,
 	}}
 }
 

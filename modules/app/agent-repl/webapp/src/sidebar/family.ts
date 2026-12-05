@@ -13,6 +13,7 @@ import type {
   RosterOpenRowChildrenFold,
   RosterOpenRowFoldCover,
   RosterOpenRowRepositoryBlock,
+  RosterOpenRowSpace,
   RosterOpenRowTab,
   RosterRow,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
@@ -56,8 +57,14 @@ export interface RowFamily {
    * Always set on an open row; the other lists carry none.
    */
   foldCover?: RosterOpenRowFoldCover;
-  /** An open row's tab: its number, or folded (frontend.v1.RosterOpenRow.tab). */
+  /** An open row's tab: its number, folded, or untabbed (frontend.v1.RosterOpenRow.tab). */
   tab?: RosterOpenRowTab;
+  /**
+   * The space an open row's workspace leads, drawn as the space's header in
+   * place of the standard row (frontend.v1.RosterOpenRow.space); a standard
+   * row carries none.
+   */
+  space?: RosterOpenRowSpace;
 }
 
 /** A row's kin: its own children and its repository blocks, as `RowFamily` carries them. */
@@ -69,7 +76,11 @@ export interface PathedFamily {
   path: string;
 }
 
-/** The families of a rows region ROWS at PATH, in drawn order, each with its message path. */
-export function pathedFamilies(rows: readonly RowFamily[], path: string): PathedFamily[] {
+/**
+ * The families of a rows region ROWS at PATH, in drawn order, each with its
+ * message path. ROWS are a list's rows (`RowFamily`), or an open row's
+ * children read as the wire's own type.
+ */
+export function pathedFamilies<T = RowFamily>(rows: readonly T[], path: string): Array<{ family: T; path: string }> {
   return rows.map((family, index) => ({ family, path: `${path}[${index}]` }));
 }

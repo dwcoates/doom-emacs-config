@@ -1194,9 +1194,10 @@ body {
    2026-11-21): they nest one generation step in, beside a family guide, as
    a parent's children do (see "THE ROW INDENT" below). */
 #ws-sidebar .sb-subsection-head {
-  /* THE SIDEBAR DRAWS NO FOLD TRIANGLE (owner request, 2026-10-31;
-     src/sidebar/section-fold.ts foldOnClick): a click anywhere on the header
-     folds or opens the subsection, so the whole header shows the pointer. */
+  /* THE SIDEBAR DRAWS NO FOLD TRIANGLE (owner request, 2026-10-31): a click
+     anywhere on the header selects the subsection or, while it is selected,
+     folds or opens it (src/sidebar/space-header.ts), so the whole header
+     shows the pointer. */
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1975,13 +1976,13 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
 #ws-sidebar .kids,
 #ws-sidebar .sb-subsection > .rows { --row-indent-parent: var(--row-indent); position: relative; }
 /* A row whose children are folded draws none of them, its repository blocks
-   included; the status mark of a row that has children is the control that
-   folds them (children-fold.ts). */
+   included; a click on the row while it is the selection folds them
+   (src/sidebar/row.ts `selectOrFold`). */
 #ws-sidebar .ws.folded > .kids:not(:has(.surfaced)) { display: none; }
-#ws-sidebar .row > .st[data-children-fold] { cursor: pointer; }
 #ws-sidebar .kids > .ws,
 #ws-sidebar .kids > .sb-repo-block > .ws,
-#ws-sidebar .sb-subsection > .rows > .ws { --row-indent: calc(var(--row-indent-parent) + var(--row-indent-step)); }
+#ws-sidebar .sb-subsection > .rows > .ws,
+#ws-sidebar .sb-subsection > .rows > .sb-repo-block > .ws { --row-indent: calc(var(--row-indent-parent) + var(--row-indent-step)); }
 /* A REPOSITORY BLOCK IN A FAMILY (owner ruling, 2026-11-09;
    frontend.v1.RosterOpenRow.repository_blocks): a parent's children of one
    other repository, drawn after its own-repository children under ONE
@@ -1992,7 +1993,12 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
    divider starts at that same indent and ends where the rows' durations
    begin. */
 #ws-sidebar { --when-col-w: 2.2rem; }
-#ws-sidebar .kids > .sb-repo-block > .sb-repo-divider {
+/* A SPACE'S LEAD'S BLOCKS (src/sidebar/space-header.ts `drawSpaceBlocks`)
+   stand after its members, at its members' depth: a subsection's one step in,
+   a repository's at the rail's left edge. */
+#ws-sidebar .kids > .sb-repo-block > .sb-repo-divider,
+#ws-sidebar .sb-subsection > .rows > .sb-repo-block > .sb-repo-divider,
+#ws-sidebar .repo-section > .rows > .sb-repo-block > .sb-repo-divider {
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -2000,15 +2006,16 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
   color: var(--muted);
   font-size: 0.68rem;
 }
-#ws-sidebar .kids > .sb-repo-block > .sb-repo-divider::before,
-#ws-sidebar .kids > .sb-repo-block > .sb-repo-divider::after {
+#ws-sidebar .repo-section > .rows > .sb-repo-block > .sb-repo-divider { margin-left: 0.9rem; }
+#ws-sidebar :is(.kids, .sb-subsection > .rows, .repo-section > .rows) > .sb-repo-block > .sb-repo-divider::before,
+#ws-sidebar :is(.kids, .sb-subsection > .rows, .repo-section > .rows) > .sb-repo-block > .sb-repo-divider::after {
   content: "";
   height: 1px;
   background: var(--border);
 }
-#ws-sidebar .kids > .sb-repo-block > .sb-repo-divider::before { flex: 0 0 0.65rem; }
-#ws-sidebar .kids > .sb-repo-block > .sb-repo-divider::after { flex: 1 1 0; min-width: 0.65rem; }
-#ws-sidebar .kids > .sb-repo-block > .sb-repo-divider > .sb-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ws-sidebar :is(.kids, .sb-subsection > .rows, .repo-section > .rows) > .sb-repo-block > .sb-repo-divider::before { flex: 0 0 0.65rem; }
+#ws-sidebar :is(.kids, .sb-subsection > .rows, .repo-section > .rows) > .sb-repo-block > .sb-repo-divider::after { flex: 1 1 0; min-width: 0.65rem; }
+#ws-sidebar :is(.kids, .sb-subsection > .rows, .repo-section > .rows) > .sb-repo-block > .sb-repo-divider > .sb-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #ws-sidebar .kids::before,
 #ws-sidebar .sb-subsection > .rows::before {
   content: "";
@@ -2046,19 +2053,16 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
   --row-highlight-tint: var(--highlight-grey);
 }
 #ws-sidebar .ws.current > .row { background-color: var(--row-highlight-tint); }
+/* A SPACE'S HEADER IS ITS LEAD'S ROW (src/sidebar/space-header.ts; owner
+   rulings B8 and B9, docs/PLAN-sidebar-spaces-and-leads.md): while its lead
+   is the selection it wears the selected row's fill, as the approved mock's
+   selected header does, and its tab number, when its lead takes one, is the
+   selected row's white. */
+#ws-sidebar :is(.repo-head, .sb-subsection-head).current { background-color: var(--row-highlight-tint); }
+#ws-sidebar :is(.repo-head, .sb-subsection-head).current > .sb-num { color: white; }
 /* THE SELECTED WORKSPACE'S MERGES IN THE MERGE QUEUE wear the same fill
    (owner request, 2026-11-17; src/sidebar/queue-selection.ts). */
 #ws-sidebar .sb-mq-subject.current { background-color: var(--row-highlight-tint); }
-/* A REFUSED COLLAPSE FLASHES THE SELECTED ROW (owner request, 2026-10-27): the
-   highlight fades out and back over 0.7s. The class is set by
-   src/sidebar/section-fold.ts and removed when the animation ends. */
-#ws-sidebar .ws.current.current-flash > .row {
-  animation: ws-current-flash 0.7s ease-in-out 1;
-}
-@keyframes ws-current-flash {
-  0%, 100% { background-color: var(--row-highlight-tint); }
-  50% { background-color: var(--card); }
-}
 /* THE HIGHLIGHTED ROW'S TAB NUMBER IS WHITE (owner request, 2026-10-18): it
    rises from its own grey into white over half a second (owner request,
    2026-10-20: twice as fast as the second it first took) when the highlight
@@ -10402,7 +10406,10 @@ html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="st
    the same "+" a repository's header carries (owner request, 2026-10-25). */
 #ws-sidebar .sb-threads-heading.sb-threads-open { display: flex; align-items: center; margin-top: 4px; }
 #ws-sidebar .sb-threads-open .sb-add { margin-left: auto; text-transform: none; letter-spacing: 0; }
-#ws-sidebar .sb-new-thread-note { margin: 0 14px 6px; font-size: 12px; color: var(--muted); }
+/* The Open section's line while the daemon is mid-deploy (src/sidebar/mid-deploy.ts)
+   is drawn as the Chat app's new-thread note is. */
+#ws-sidebar .sb-new-thread-note,
+#ws-sidebar .sb-open-mid-deploy { margin: 0 14px 6px; font-size: 12px; color: var(--muted); }
 #ws-sidebar .sb-thread > .row { cursor: pointer; }
 /* THE CURRENT THREAD'S BRANCHES (src/sidebar/threads.ts drawOutline; owner
    ruling, 2026-10-25): the folded levels' breadcrumb, then a row per run,

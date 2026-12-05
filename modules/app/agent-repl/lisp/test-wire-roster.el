@@ -1342,10 +1342,7 @@ The row is uncovered: no fold covers it, and it carries its identity alone."
 (ert-deftest agent-repl-test-wire-roster-open-row-decodes-its-children-fold ()
   "An open row with children carries its children's fold on the arm it names."
   (dolist (case '(("{\"collapsed\":{}}" (:fold (:arm :collapsed :value nil)))
-                  ("{\"expanded\":{\"collapsible\":{}}}"
-                   (:fold (:arm :expanded :value (:collapse (:arm :collapsible :value nil)))))
-                  ("{\"expanded\":{\"holdsCurrent\":{}}}"
-                   (:fold (:arm :expanded :value (:collapse (:arm :holds-current :value nil)))))))
+                  ("{\"expanded\":{}}" (:fold (:arm :expanded :value nil)))))
     (let ((decoded (agent-repl-test-wire-roster--decode
                     #'agent-repl-wire-decode-roster-open-row
                     (format "{\"row\":%s,\"tab\":{\"numbered\":{\"number\":1}},\"foldCover\":{\"uncovered\":{}},\"childrenFold\":%s}"
@@ -1358,6 +1355,18 @@ The row is uncovered: no fold covers it, and it carries its identity alone."
                           #'agent-repl-wire-decode-roster-open-row
                           (agent-repl-test-wire-roster--open-row "\"numbered\":{\"number\":1}"))
                          :children-fold)))
+
+(ert-deftest agent-repl-test-wire-roster-an-expanded-children-fold-accepts-the-build-before-spaces-collapse ()
+  "The `collapsible' arm the build before spaces reads decodes as a plain expanded fold."
+  (should (equal (agent-repl-test-wire-roster--decode
+                  #'agent-repl-wire-decode-roster-open-row-children-fold "{\"expanded\":{\"collapsible\":{}}}")
+                 '(:fold (:arm :expanded :value nil)))))
+
+(ert-deftest agent-repl-test-wire-roster-an-expanded-children-fold-refuses-an-unknown-collapse ()
+  "A collapse arm no build names is an unknown field."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-open-row-children-fold "{\"expanded\":{\"pinned\":{}}}")
+                 '("RosterOpenRowChildrenExpanded" pinned "unknown field"))))
 
 (ert-deftest agent-repl-test-wire-roster-an-unset-children-fold-is-a-breach ()
   "A children fold with no arm is a breach."
@@ -1400,9 +1409,7 @@ The row is uncovered: no fold covers it, and it carries its identity alone."
 
 (ert-deftest agent-repl-test-wire-roster-every-list-decodes-its-rows-in-order ()
   "Each list's rows decode in the resolver's order through the one list decoder."
-  (dolist (spec (list (list #'agent-repl-wire-decode-roster-open-rows
-                            (agent-repl-test-wire-roster--open-row "\"folded\":{}"))
-                      (list #'agent-repl-wire-decode-roster-backlog-rows
+  (dolist (spec (list (list #'agent-repl-wire-decode-roster-backlog-rows
                             (format "{\"row\":%s}" agent-repl-test-wire-roster--identity-row))
                       (list #'agent-repl-wire-decode-roster-merged-rows
                             (format "{\"row\":%s}" (agent-repl-test-wire-roster--row "\"ready\":{}")))
@@ -1417,7 +1424,7 @@ The row is uncovered: no fold covers it, and it carries its identity alone."
 (ert-deftest agent-repl-test-wire-roster-every-list-shares-one-decoder ()
   "Every list's rows decode through `agent-repl-wire--decode-row-list'.
 A hand-rolled list decoder would skip the shared helper and fail here."
-  (dolist (decoder '(agent-repl-wire-decode-roster-open-rows agent-repl-wire-decode-roster-backlog-rows
+  (dolist (decoder '(agent-repl-wire-decode-roster-backlog-rows
                      agent-repl-wire-decode-roster-merged-rows agent-repl-wire-decode-roster-closed-rows))
     (let ((calls 0))
       (cl-letf* ((shared (symbol-function 'agent-repl-wire--decode-row-list))
@@ -1426,270 +1433,211 @@ A hand-rolled list decoder would skip the shared helper and fail here."
         (agent-repl-test-wire-roster--decode decoder "{\"rows\":[]}"))
       (should (= calls 1)))))
 
-;;;; ---- Sections ----
+;;;; ---- Spaces ----
 
-(ert-deftest agent-repl-test-wire-roster-repo-section-decodes-key-header-rows ()
-  "A repo section carries its stable key, its header, its rows and its fold."
+(defconst agent-repl-test-wire-roster--repository-kind
+  "\"repository\":{\"key\":{\"repository\":{\"id\":\"r1\",\"dir\":\"/src\"}},\"divergence\":{\"pending\":{}}}"
+  "A repository space kind's JSON member: repository r1 at /src, divergence pending.")
+
+(defun agent-repl-test-wire-roster--space (members)
+  "Return a `RosterOpenRowSpace' JSON named doom carrying MEMBERS, JSON members."
+  (format "{\"name\":{\"text\":\"doom\"}%s}" members))
+
+(defun agent-repl-test-wire-roster--lead (space &optional tab)
+  "Return a `RosterOpenRow' JSON leading SPACE, a space JSON or nil.
+TAB is the tab's JSON member, untabbed by default."
+  (format "{\"row\":%s,\"tab\":{%s},\"foldCover\":{\"uncovered\":{}}%s}"
+          agent-repl-test-wire-roster--identity-row (or tab "\"untabbed\":{}")
+          (if space (concat ",\"space\":" space) "")))
+
+(ert-deftest agent-repl-test-wire-roster-space-decodes-a-repository ()
+  "A repository's space decodes its name, its key and its divergence."
   (should (equal (agent-repl-test-wire-roster--decode
-                  #'agent-repl-wire-decode-roster-repo-section
-                  (concat "{\"key\":{\"repository\":{\"id\":\"r1\",\"dir\":\"/src\"}},\"divergence\":{\"pending\":{}},"
-                          "\"header\":{\"label\":{\"text\":\"doom\"},\"count\":{\"workspaces\":2}},"
-                          "\"expanded\":{\"collapsible\":{}}}"))
-                 '(:key (:repository (:id "r1" :dir "/src"))
-                   :header (:label (:text "doom") :count (:workspaces 2 :unfolded 0) :fold-hides nil)
-                   :fold (:arm :expanded :value (:collapse (:arm :collapsible :value nil)))
-                   :divergence (:state (:arm :pending :value nil))
-                   :entries nil))))
+                  #'agent-repl-wire-decode-roster-open-row-space
+                  (agent-repl-test-wire-roster--space
+                   (concat "," agent-repl-test-wire-roster--repository-kind)))
+                 '(:name (:text "doom")
+                   :kind (:arm :repository
+                          :value (:key (:repository (:id "r1" :dir "/src"))
+                                  :divergence (:state (:arm :pending :value nil))))))))
 
-(defconst agent-repl-test-wire-roster--subsection
-  (concat "{\"named\":{\"key\":{\"subsectionId\":\"s1\"}},"
-          "\"header\":{\"label\":{\"text\":\"later\"},\"count\":{\"workspaces\":0}},"
-          "\"openRows\":{\"rows\":[]},\"expanded\":{\"collapsible\":{}}}")
-  "One empty subsection named later, expanded.")
-
-(defun agent-repl-test-wire-roster--section-with-entries (&rest entries)
-  "Return a repository section JSON whose body is ENTRIES, each a JSON object."
-  (concat "{\"key\":{\"repository\":{\"id\":\"r1\",\"dir\":\"/src\"}},\"divergence\":{\"pending\":{}},"
-          "\"header\":{\"label\":{\"text\":\"doom\"},\"count\":{\"workspaces\":0}},"
-          "\"expanded\":{\"collapsible\":{}},"
-          (format "\"entries\":[%s]}" (mapconcat #'identity entries ","))))
-
-(ert-deftest agent-repl-test-wire-roster-repo-section-decodes-its-entries-in-order ()
-  "A section's entries decode in drawn order, each on its own arm."
-  (let ((entries (plist-get
-                  (agent-repl-test-wire-roster--decode
-                   #'agent-repl-wire-decode-roster-repo-section
-                   (agent-repl-test-wire-roster--section-with-entries
-                    (format "{\"row\":%s}" (agent-repl-test-wire-roster--open-row "\"numbered\":{\"number\":1}"))
-                    (format "{\"subsection\":%s}" agent-repl-test-wire-roster--subsection)
-                    (format "{\"row\":%s}" (agent-repl-test-wire-roster--open-row "\"numbered\":{\"number\":2}"))))
-                  :entries)))
-    (should (equal (mapcar (lambda (entry) (plist-get (plist-get entry :entry) :arm)) entries)
-                   '(:row :subsection :row)))))
-
-(ert-deftest agent-repl-test-wire-roster-repo-section-decodes-a-subsection-entry ()
-  "A subsection entry carries the subsection's key, header, rows and fold."
-  (should (equal (plist-get
-                  (car (plist-get
-                        (agent-repl-test-wire-roster--decode
-                         #'agent-repl-wire-decode-roster-repo-section
-                         (agent-repl-test-wire-roster--section-with-entries
-                          (format "{\"subsection\":%s}" agent-repl-test-wire-roster--subsection)))
-                        :entries))
-                  :entry)
-                 '(:arm :subsection
-                   :value (:kind (:arm :named :value (:key (:subsection-id "s1")))
-                           :header (:label (:text "later") :count (:workspaces 0 :unfolded 0) :fold-hides nil)
-                           :open-rows (:rows nil)
-                           :fold (:arm :expanded :value (:collapse (:arm :collapsible :value nil))))))))
-
-(ert-deftest agent-repl-test-wire-roster-a-repo-entry-with-no-arm-is-a-breach ()
-  "Every entry stands for something; an unset arm is a breach."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-repo-entry "{}")
-                 '("RosterRepoEntry" entry "oneof is unset"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-repo-entry-with-two-arms-is-a-breach ()
-  "An entry is a row or a subsection, never both."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-repo-entry
-                  (format "{\"row\":%s,\"subsection\":%s}"
-                          (agent-repl-test-wire-roster--open-row "\"numbered\":{\"number\":1}")
-                          agent-repl-test-wire-roster--subsection))
-                 '("RosterRepoEntry" entry "oneof has more than one arm set"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-repo-section-with-retired-open-rows-is-a-breach ()
-  "The retired `openRows' body is refused as an unknown field, never read."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-repo-section
-                  (concat "{\"key\":{\"repository\":{\"id\":\"r1\",\"dir\":\"/src\"}},\"divergence\":{\"pending\":{}},"
-                          "\"header\":{\"label\":{\"text\":\"doom\"},\"count\":{\"workspaces\":0}},"
-                          "\"openRows\":{\"rows\":[]},\"expanded\":{\"collapsible\":{}}}"))
-                 '("RosterRepoSection" openRows "unknown field"))))
-
-(ert-deftest agent-repl-test-wire-roster-subsection-decodes-a-collapsed-fold ()
-  "A collapsed subsection decodes its fold arm as `:collapsed'."
+(ert-deftest agent-repl-test-wire-roster-space-decodes-a-subsection ()
+  "A subsection's space decodes its key."
   (should (equal (plist-get (agent-repl-test-wire-roster--decode
-                             #'agent-repl-wire-decode-roster-subsection
-                             (replace-regexp-in-string "\"expanded\":{\"collapsible\":{}}" "\"collapsed\":{}" agent-repl-test-wire-roster--subsection t t))
-                            :fold)
-                 '(:arm :collapsed :value nil))))
+                             #'agent-repl-wire-decode-roster-open-row-space
+                             (agent-repl-test-wire-roster--space
+                              ",\"subsection\":{\"key\":{\"subsectionId\":\"s1\"}}"))
+                            :kind)
+                 '(:arm :subsection :value (:key (:subsection-id "s1"))))))
 
-(ert-deftest agent-repl-test-wire-roster-subsection-without-a-fold-is-a-breach ()
-  "A subsection's fold is never unset on the wire."
+(ert-deftest agent-repl-test-wire-roster-space-decodes-the-one-shots ()
+  "The one-shots space decodes its key."
+  (should (equal (plist-get (agent-repl-test-wire-roster--decode
+                             #'agent-repl-wire-decode-roster-open-row-space
+                             (agent-repl-test-wire-roster--space
+                              ",\"oneShots\":{\"key\":{\"subsectionId\":\"o1\"}}"))
+                            :kind)
+                 '(:arm :one-shots :value (:key (:subsection-id "o1"))))))
+
+(ert-deftest agent-repl-test-wire-roster-space-decodes-the-merge-queue ()
+  "The merge queue's space is its empty arm."
+  (should (equal (plist-get (agent-repl-test-wire-roster--decode
+                             #'agent-repl-wire-decode-roster-open-row-space
+                             (agent-repl-test-wire-roster--space ",\"mergeQueue\":{}"))
+                            :kind)
+                 '(:arm :merge-queue :value nil))))
+
+(ert-deftest agent-repl-test-wire-roster-space-without-a-kind-is-a-breach ()
+  "A space states its kind; an unset one is malformed."
   (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-subsection
-                  (replace-regexp-in-string ",\"expanded\":{\"collapsible\":{}}" "" agent-repl-test-wire-roster--subsection t t))
-                 '("RosterSubsection" fold "oneof is unset"))))
+                  #'agent-repl-wire-decode-roster-open-row-space
+                  (agent-repl-test-wire-roster--space ""))
+                 '("RosterOpenRowSpace" kind "oneof is unset"))))
 
-(ert-deftest agent-repl-test-wire-roster-subsection-without-a-kind-is-a-breach ()
-  "A subsection is named, never kindless."
+(ert-deftest agent-repl-test-wire-roster-space-with-two-kinds-is-a-breach ()
+  "A space is of exactly one kind."
   (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-subsection
-                  "{\"header\":{\"label\":{\"text\":\"later\"},\"count\":{\"workspaces\":0}},\"openRows\":{\"rows\":[]},\"expanded\":{\"collapsible\":{}}}")
-                 '("RosterSubsection" kind "oneof is unset"))))
+                  #'agent-repl-wire-decode-roster-open-row-space
+                  (agent-repl-test-wire-roster--space ",\"mergeQueue\":{},\"oneShots\":{\"key\":{}}"))
+                 '("RosterOpenRowSpace" kind "oneof has more than one arm set"))))
 
-(ert-deftest agent-repl-test-wire-roster-subsection-with-the-retired-one-shot-kind-is-a-breach ()
-  "The retired `oneShot' kind is refused as an unknown field, never read."
+(ert-deftest agent-repl-test-wire-roster-space-of-an-unknown-kind-is-refused ()
+  "A kind this editor does not hold is refused as an unknown field, never guessed."
   (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-subsection
-                  (replace-regexp-in-string "^{" "{\"oneShot\":{}," agent-repl-test-wire-roster--subsection t t))
-                 '("RosterSubsection" oneShot "unknown field"))))
+                  #'agent-repl-wire-decode-roster-open-row-space
+                  (agent-repl-test-wire-roster--space ",\"folder\":{}"))
+                 '("RosterOpenRowSpace" folder "unknown field"))))
 
-(ert-deftest agent-repl-test-wire-roster-subsection-with-the-retired-key-is-a-breach ()
-  "The retired top-level `key' is refused as an unknown field, never read."
+(ert-deftest agent-repl-test-wire-roster-space-without-a-name-is-a-breach ()
+  "Every space carries its name."
   (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-subsection
-                  (replace-regexp-in-string "^{" "{\"key\":{\"subsectionId\":\"s1\"}," agent-repl-test-wire-roster--subsection t t))
-                 '("RosterSubsection" key "unknown field"))))
+                  #'agent-repl-wire-decode-roster-open-row-space "{\"mergeQueue\":{}}")
+                 '("RosterOpenRowSpace" name "required message field is absent"))))
 
-(ert-deftest agent-repl-test-wire-roster-subsection-named-without-a-key-is-a-breach ()
-  "A named subsection's identity is required."
+(ert-deftest agent-repl-test-wire-roster-space-with-an-empty-name-is-a-breach ()
+  "A space's name is never empty."
   (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-subsection-named "{}")
-                 '("RosterSubsectionNamed" key "required message field is absent"))))
+                  #'agent-repl-wire-decode-roster-open-row-space "{\"name\":{},\"mergeQueue\":{}}")
+                 '("RosterOpenRowSpaceName" text "required string is empty"))))
 
-(ert-deftest agent-repl-test-wire-roster-a-repository-section-never-collapses-is-a-breach ()
-  "A repository section's fold refuses the never-collapses arm as unknown."
+(ert-deftest agent-repl-test-wire-roster-space-name-refuses-an-unknown-field ()
+  "An unknown key on a space's name is refused at the name."
   (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-repo-section-expanded
-                  "{\"neverCollapses\":{}}")
-                 '("RosterRepoSectionExpanded" neverCollapses "unknown field"))))
+                  #'agent-repl-wire-decode-roster-open-row-space-name "{\"text\":\"doom\",\"icon\":\"x\"}")
+                 '("RosterOpenRowSpaceName" icon "unknown field"))))
 
-(ert-deftest agent-repl-test-wire-roster-a-subsection-never-collapses-is-a-breach ()
-  "The retired never-collapses arm is refused as unknown on a subsection too."
+(ert-deftest agent-repl-test-wire-roster-repository-space-without-a-key-is-a-breach ()
+  "A repository's space carries its key."
   (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-subsection-expanded
-                  "{\"neverCollapses\":{}}")
-                 '("RosterSubsectionExpanded" neverCollapses "unknown field"))))
+                  #'agent-repl-wire-decode-roster-open-row-space-repository "{\"divergence\":{\"pending\":{}}}")
+                 '("RosterOpenRowSpaceRepository" key "required message field is absent"))))
 
-(ert-deftest agent-repl-test-wire-roster-subsection-with-an-unknown-field-is-a-breach ()
-  "The codec refuses a field the contract does not spell."
-  (should (agent-repl-test-wire-roster--breach
-           #'agent-repl-wire-decode-roster-subsection
-           "{\"named\":{\"key\":{\"subsectionId\":\"s1\"}},\"header\":{\"label\":{\"text\":\"x\"},\"count\":{\"workspaces\":0}},\"openRows\":{\"rows\":[]},\"fold\":{}}")))
-
-(ert-deftest agent-repl-test-wire-roster-repo-section-decodes-a-collapsed-fold ()
-  "A collapsed section decodes its fold arm as `:collapsed'."
-  (should (eq (plist-get
-               (plist-get (agent-repl-test-wire-roster--decode
-                           #'agent-repl-wire-decode-roster-repo-section
-                           (concat "{\"key\":{\"repository\":{\"id\":\"r1\",\"dir\":\"/src\"}},\"divergence\":{\"pending\":{}},"
-                                   "\"header\":{\"label\":{\"text\":\"doom\"},\"count\":{\"workspaces\":2}},"
-                                   "\"entries\":[],\"collapsed\":{}}"))
-                          :fold)
-               :arm)
-              :collapsed)))
-
-(ert-deftest agent-repl-test-wire-roster-repo-section-without-a-fold-is-a-breach ()
-  "The fold is never unset on a wire section."
-  (should (agent-repl-test-wire-roster--breach
-           #'agent-repl-wire-decode-roster-repo-section
-           (concat "{\"key\":{\"repository\":{\"id\":\"r1\",\"dir\":\"/src\"}},\"divergence\":{\"pending\":{}},"
-                   "\"header\":{\"label\":{\"text\":\"doom\"},\"count\":{\"workspaces\":2}},"
-                   "\"entries\":[]}"))))
-
-(ert-deftest agent-repl-test-wire-roster-repo-section-with-both-folds-is-a-breach ()
-  "Expanded and collapsed at once is a malformed frame."
-  (should (agent-repl-test-wire-roster--breach
-           #'agent-repl-wire-decode-roster-repo-section
-           (concat "{\"key\":{\"repository\":{\"id\":\"r1\",\"dir\":\"/src\"}},\"divergence\":{\"pending\":{}},"
-                   "\"header\":{\"label\":{\"text\":\"doom\"},\"count\":{\"workspaces\":2}},"
-                   "\"entries\":[],\"expanded\":{\"collapsible\":{}},\"collapsed\":{}}"))))
-
-(ert-deftest agent-repl-test-wire-roster-repo-section-without-a-key-is-a-breach ()
-  "The section's fold and join key is required."
+(ert-deftest agent-repl-test-wire-roster-repository-space-without-a-divergence-is-a-breach ()
+  "A repository's space always carries its divergence, pending until measured."
   (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-repo-section
-                  "{\"header\":{\"label\":{\"text\":\"doom\"},\"count\":{\"workspaces\":2}},\"entries\":[]}")
-                 '("RosterRepoSection" key "required message field is absent"))))
+                  #'agent-repl-wire-decode-roster-open-row-space-repository
+                  "{\"key\":{\"repository\":{\"id\":\"r1\",\"dir\":\"/src\"}}}")
+                 '("RosterOpenRowSpaceRepository" divergence "required message field is absent"))))
 
-;;;; ---- Whether an expanded section may collapse ----
-
-(ert-deftest agent-repl-test-wire-roster-repo-expanded-decodes-holds-current ()
-  "An expanded section holding the current workspace decodes `:holds-current'."
-  (should (equal (agent-repl-test-wire-roster--decode
-                  #'agent-repl-wire-decode-roster-repo-section-expanded
-                  "{\"holdsCurrent\":{}}")
-                 '(:collapse (:arm :holds-current :value nil)))))
-
-(ert-deftest agent-repl-test-wire-roster-repo-expanded-without-a-collapse-is-a-breach ()
-  "An expanded section always says whether it may collapse."
+(ert-deftest agent-repl-test-wire-roster-repository-space-refuses-an-unknown-field ()
+  "An unknown key on a repository's space is refused there."
   (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-repo-section-expanded "{}")
-                 '("RosterRepoSectionExpanded" collapse "oneof is unset"))))
+                  #'agent-repl-wire-decode-roster-open-row-space-repository
+                  "{\"key\":{\"repository\":{}},\"divergence\":{\"pending\":{}},\"header\":{}}")
+                 '("RosterOpenRowSpaceRepository" header "unknown field"))))
 
-(ert-deftest agent-repl-test-wire-roster-repo-expanded-with-both-arms-is-a-breach ()
-  "Collapsible and holding the current workspace at once is a malformed frame."
-  (should (agent-repl-test-wire-roster--breach
-           #'agent-repl-wire-decode-roster-repo-section-expanded
-           "{\"collapsible\":{},\"holdsCurrent\":{}}")))
-
-(ert-deftest agent-repl-test-wire-roster-subsection-expanded-decodes-holds-current ()
-  "An expanded subsection holding the current workspace decodes `:holds-current'."
-  (should (equal (agent-repl-test-wire-roster--decode
-                  #'agent-repl-wire-decode-roster-subsection-expanded
-                  "{\"holdsCurrent\":{}}")
-                 '(:collapse (:arm :holds-current :value nil)))))
-
-(ert-deftest agent-repl-test-wire-roster-subsection-expanded-without-a-collapse-is-a-breach ()
-  "An expanded subsection always says whether it may collapse."
+(ert-deftest agent-repl-test-wire-roster-subsection-space-without-a-key-is-a-breach ()
+  "A subsection's space carries its key."
   (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-subsection-expanded "{}")
-                 '("RosterSubsectionExpanded" collapse "oneof is unset"))))
+                  #'agent-repl-wire-decode-roster-open-row-space-subsection "{}")
+                 '("RosterOpenRowSpaceSubsection" key "required message field is absent"))))
 
-(ert-deftest agent-repl-test-wire-roster-subsection-expanded-with-an-unknown-field-is-a-breach ()
-  "The codec refuses a field the contract does not spell."
-  (should (agent-repl-test-wire-roster--breach
-           #'agent-repl-wire-decode-roster-subsection-expanded
-           "{\"collapsible\":{},\"pinned\":{}}")))
-
-;;;; ---- The shared expanded-fold decoder ----
-
-(ert-deftest agent-repl-test-wire-roster-expanded-collapse-hands-each-arm-its-decoder ()
-  "Each set arm is decoded by the decoder handed for it, under its keyword."
-  (should (equal (list (agent-repl-test-wire-roster--decode
-                        (lambda (v) (agent-repl-wire--decode-expanded-collapse
-                                     "Probe" v (lambda (_) 'c) (lambda (_) 'h)))
-                        "{\"collapsible\":{}}")
-                       (agent-repl-test-wire-roster--decode
-                        (lambda (v) (agent-repl-wire--decode-expanded-collapse
-                                     "Probe" v (lambda (_) 'c) (lambda (_) 'h)))
-                        "{\"holdsCurrent\":{}}"))
-                 '((:collapse (:arm :collapsible :value c))
-                   (:collapse (:arm :holds-current :value h))))))
-
-(ert-deftest agent-repl-test-wire-roster-expanded-collapse-names-its-message-in-a-breach ()
-  "A breach names the message the helper was handed."
+(ert-deftest agent-repl-test-wire-roster-one-shots-space-without-a-key-is-a-breach ()
+  "The one-shots space carries its key."
   (should (equal (agent-repl-test-wire-roster--breach
-                  (lambda (v) (agent-repl-wire--decode-expanded-collapse "Probe" v #'ignore #'ignore))
-                  "{}")
-                 '("Probe" collapse "oneof is unset"))))
+                  #'agent-repl-wire-decode-roster-open-row-space-one-shots "{}")
+                 '("RosterOpenRowSpaceOneShots" key "required message field is absent"))))
 
-(ert-deftest agent-repl-test-wire-roster-every-expanded-fold-decodes-through-the-helper ()
-  "Both expanded folds share the one decoder, so neither can drift."
-  (let (names)
-    (cl-letf* ((shared (symbol-function 'agent-repl-wire--decode-expanded-collapse))
-               ((symbol-function 'agent-repl-wire--decode-expanded-collapse)
-                (lambda (name &rest args) (push name names) (apply shared name args))))
-      (agent-repl-test-wire-roster--decode #'agent-repl-wire-decode-roster-repo-section-expanded "{\"collapsible\":{}}")
-      (agent-repl-test-wire-roster--decode #'agent-repl-wire-decode-roster-subsection-expanded "{\"collapsible\":{}}"))
-    (should (equal (nreverse names) '("RosterRepoSectionExpanded" "RosterSubsectionExpanded")))))
-
-;;;; ---- Repository divergence ----
-
-(defconst agent-repl-test-wire-roster--section-without-divergence
-  (concat "{\"key\":{\"repository\":{\"id\":\"r1\",\"dir\":\"/src\"}},"
-          "\"header\":{\"label\":{\"text\":\"doom\"},\"count\":{\"workspaces\":2}},"
-          "\"expanded\":{\"collapsible\":{}}}")
-  "A repository section with every field but its divergence.")
-
-(ert-deftest agent-repl-test-wire-roster-repo-section-without-a-divergence-is-a-breach ()
-  "The divergence is always set on a wire section, pending until measured."
+(ert-deftest agent-repl-test-wire-roster-merge-queue-space-refuses-a-field ()
+  "The merge queue's space is empty: any field on it is refused."
   (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-repo-section
-                  agent-repl-test-wire-roster--section-without-divergence)
-                 '("RosterRepoSection" divergence "required message field is absent"))))
+                  #'agent-repl-wire-decode-roster-open-row-space-merge-queue "{\"key\":{}}")
+                 '("RosterOpenRowSpaceMergeQueue" key "unknown field"))))
+
+(ert-deftest agent-repl-test-wire-roster-open-row-decodes-the-space-it-leads ()
+  "A lead's open row carries its space."
+  (should (equal (plist-get (plist-get (agent-repl-test-wire-roster--decode
+                                        #'agent-repl-wire-decode-roster-open-row
+                                        (agent-repl-test-wire-roster--lead
+                                         (agent-repl-test-wire-roster--space ",\"mergeQueue\":{}")))
+                                       :space)
+                            :name)
+                 '(:text "doom"))))
+
+(ert-deftest agent-repl-test-wire-roster-open-row-leading-no-space-decodes-none ()
+  "An ordinary open row leads no space."
+  (should-not (plist-get (agent-repl-test-wire-roster--decode
+                          #'agent-repl-wire-decode-roster-open-row
+                          (agent-repl-test-wire-roster--open-row "\"numbered\":{\"number\":1}"))
+                         :space)))
+
+(ert-deftest agent-repl-test-wire-roster-open-row-decodes-an-untabbed-tab ()
+  "A header whose lead takes no tab decodes onto the untabbed arm."
+  (should (equal (plist-get (agent-repl-test-wire-roster--decode
+                             #'agent-repl-wire-decode-roster-open-row
+                             (agent-repl-test-wire-roster--open-row "\"untabbed\":{}"))
+                            :tab)
+                 '(:tab (:arm :untabbed :value nil)))))
+
+(ert-deftest agent-repl-test-wire-roster-an-untabbed-tab-refuses-a-field ()
+  "The untabbed arm is empty: any field on it is refused."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-open-row-tab "{\"untabbed\":{\"number\":1}}")
+                 '("RosterOpenRowTabUntabbed" number "unknown field"))))
+
+(ert-deftest agent-repl-test-wire-roster-a-tab-on-an-unknown-arm-is-refused ()
+  "A tab arm this editor does not hold is refused as an unknown field."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-open-row-tab "{\"pinned\":{}}")
+                 '("RosterOpenRowTab" pinned "unknown field"))))
+
+(ert-deftest agent-repl-test-wire-roster-repository-view-decodes-its-spaces ()
+  "The repository view's spaces are its repositories' leads, in order."
+  (let ((view (agent-repl-test-wire-roster--decode
+               #'agent-repl-wire-decode-roster-repository-view
+               (format "{\"spaces\":[%s],\"openCount\":{\"workspaces\":1}}"
+                       (agent-repl-test-wire-roster--lead
+                        (agent-repl-test-wire-roster--space
+                         (concat "," agent-repl-test-wire-roster--repository-kind)))))))
+    (should (equal (mapcar (lambda (lead) (plist-get (plist-get (plist-get lead :space) :kind) :arm))
+                           (plist-get view :spaces))
+                   '(:repository)))))
+
+(ert-deftest agent-repl-test-wire-roster-repository-view-refuses-a-top-level-row-leading-no-space ()
+  "Every top-level row leads its repository's space; an ordinary one is a breach."
+  (let ((breach (agent-repl-test-wire-roster--breach
+                 #'agent-repl-wire-decode-roster-repository-view
+                 (format "{\"spaces\":[%s],\"openCount\":{}}"
+                         (agent-repl-test-wire-roster--lead nil)))))
+    (should (equal (list (nth 0 breach) (nth 1 breach)) '("RosterRepositoryView" spaces)))))
+
+(ert-deftest agent-repl-test-wire-roster-repository-view-refuses-a-top-level-subsection ()
+  "A subsection's lead stands beneath a repository's, never at the top."
+  (let ((breach (agent-repl-test-wire-roster--breach
+                 #'agent-repl-wire-decode-roster-repository-view
+                 (format "{\"spaces\":[%s],\"openCount\":{}}"
+                         (agent-repl-test-wire-roster--lead
+                          (agent-repl-test-wire-roster--space
+                           ",\"subsection\":{\"key\":{\"subsectionId\":\"s1\"}}"))))))
+    (should (equal (list (nth 0 breach) (nth 1 breach)) '("RosterRepositoryView" spaces)))))
+
+(ert-deftest agent-repl-test-wire-roster-repository-view-accepts-and-ignores-the-build-before-spaces-sections ()
+  "The `sections' the build before spaces reads are accepted and never decoded."
+  (let ((view (agent-repl-test-wire-roster--decode
+               #'agent-repl-wire-decode-roster-repository-view
+               "{\"sections\":[{\"anything\":1}],\"openCount\":{}}")))
+    (should-not (plist-member view :sections))
+    (should-not (plist-get view :spaces))))
 
 (ert-deftest agent-repl-test-wire-roster-repo-divergence-decodes-a-count ()
   "A counted divergence carries the branch, its upstream and both counts."
@@ -1794,27 +1742,36 @@ A hand-rolled list decoder would skip the shared helper and fail here."
 ;;;; ---- The roster ----
 
 (defconst agent-repl-test-wire-roster--roster-json
-  (concat "{\"repository\":{\"sections\":[{"
-          "\"key\":{\"repository\":{\"id\":\"r1\",\"dir\":\"/src\"}},\"divergence\":{\"pending\":{}},"
-          "\"header\":{\"label\":{\"text\":\"doom\"},\"count\":{\"workspaces\":2}},"
-          "\"expanded\":{\"collapsible\":{}}}],\"openCount\":{\"workspaces\":2}},"
+  (concat "{\"repository\":{\"spaces\":[{"
+          "\"row\":{\"workspace\":{\"workspace\":{\"id\":\"lead-1\",\"dir\":\"/src\"}}},"
+          "\"tab\":{\"untabbed\":{}},\"foldCover\":{\"uncovered\":{}},"
+          "\"space\":{\"name\":{\"text\":\"doom\"},\"repository\":{"
+          "\"key\":{\"repository\":{\"id\":\"r1\",\"dir\":\"/src\"}},\"divergence\":{\"pending\":{}}}}}],"
+          "\"openCount\":{\"workspaces\":2}},"
           "\"open\":{\"label\":{\"text\":\"Open\"},\"collapsed\":{}},"
           "\"backlog\":{\"header\":{\"label\":{\"text\":\"Backlog\"},\"count\":{\"workspaces\":0}},"
           "\"backlogRows\":{\"rows\":[]},\"expanded\":{}},"
           "\"appSwitcher\":{\"title\":{\"text\":\"Workspaces\"},\"shown\":{\"workspaces\":{}},\"options\":[]},\"threads\":{\"newThread\":{\"label\":\"New thread\"},\"rows\":[]},"
           "\"current\":{\"workspace\":{\"id\":\"ws-1\",\"dir\":\"/w/1\"}}}")
-  "A whole workspaces stream: the repository sections, the open and backlogs, and current.")
+  "A whole workspaces stream: the repositories' spaces, the open and backlogs, and current.")
 
 (ert-deftest agent-repl-test-wire-roster-decodes-the-whole-roster ()
   "The workspaces tree decodes as one picture."
   (should (equal (agent-repl-test-wire-roster--decode
                   #'agent-repl-wire-decode-workspace-roster
                   agent-repl-test-wire-roster--roster-json)
-                 '(:repository (:sections ((:key (:repository (:id "r1" :dir "/src"))
-                                            :header (:label (:text "doom") :count (:workspaces 2 :unfolded 0) :fold-hides nil)
-                                            :fold (:arm :expanded :value (:collapse (:arm :collapsible :value nil)))
-                                            :divergence (:state (:arm :pending :value nil))
-                                            :entries nil))
+                 '(:repository (:spaces ((:row (:workspace (:workspace (:id "lead-1" :dir "/src")))
+                                          :tab (:tab (:arm :untabbed :value nil))
+                                          :children nil
+                                          :repository-blocks nil
+                                          :children-fold nil
+                                          :fold-cover (:cover (:arm :uncovered :value nil))
+                                          :recency-gutter nil
+                                          :fold-hides nil
+                                          :space (:name (:text "doom")
+                                                  :kind (:arm :repository
+                                                         :value (:key (:repository (:id "r1" :dir "/src"))
+                                                                 :divergence (:state (:arm :pending :value nil)))))))
                                :open-count (:workspaces 2 :unfolded 0))
                    :open (:label (:text "Open") :fold (:arm :collapsed :value nil))
                    :backlog (:header (:label (:text "Backlog") :count (:workspaces 0))
@@ -1943,7 +1900,7 @@ A hand-rolled list decoder would skip the shared helper and fail here."
   "UNSET current means there is no selected workspace."
   (should (equal (plist-get (agent-repl-test-wire-roster--decode
                              #'agent-repl-wire-decode-workspace-roster
-                             (concat "{\"repository\":{\"sections\":[],\"openCount\":{}},"
+                             (concat "{\"repository\":{\"spaces\":[],\"openCount\":{}},"
                                      "\"open\":{\"label\":{},\"expanded\":{}},"
                                      "\"backlog\":{\"header\":{\"label\":{},\"count\":{}},\"backlogRows\":{},\"expanded\":{}},"
                                      "\"appSwitcher\":{\"title\":{\"text\":\"Workspaces\"},\"shown\":{\"workspaces\":{}},\"options\":[]},\"threads\":{\"newThread\":{\"label\":\"New thread\"},\"rows\":[]}}"))
@@ -1963,7 +1920,7 @@ A hand-rolled list decoder would skip the shared helper and fail here."
   "The backlog is on every roster, empty when nothing is backlogged."
   (should (equal (agent-repl-test-wire-roster--breach
                   #'agent-repl-wire-decode-workspace-roster
-                  (concat "{\"repository\":{\"sections\":[],\"openCount\":{}},\"open\":{\"label\":{},\"expanded\":{}},"
+                  (concat "{\"repository\":{\"spaces\":[],\"openCount\":{}},\"open\":{\"label\":{},\"expanded\":{}},"
                           "\"appSwitcher\":{\"title\":{\"text\":\"Workspaces\"},\"shown\":{\"workspaces\":{}},\"options\":[]},\"threads\":{\"newThread\":{\"label\":\"New thread\"},\"rows\":[]}}"))
                  '("WorkspaceRoster" backlog "required message field is absent"))))
 
@@ -1995,7 +1952,7 @@ A hand-rolled list decoder would skip the shared helper and fail here."
   "An unknown key on the roster is refused at the roster."
   (should (equal (agent-repl-test-wire-roster--breach
                   #'agent-repl-wire-decode-workspace-roster
-                  (concat "{\"repository\":{\"sections\":[],\"openCount\":{}},\"open\":{\"label\":{},\"expanded\":{}},"
+                  (concat "{\"repository\":{\"spaces\":[],\"openCount\":{}},\"open\":{\"label\":{},\"expanded\":{}},"
                           "\"backlog\":{\"header\":{\"label\":{},\"count\":{}},\"backlogRows\":{},\"expanded\":{}},"
                           "\"appSwitcher\":{\"title\":{\"text\":\"Workspaces\"},\"shown\":{\"workspaces\":{}},\"options\":[]},\"threads\":{\"newThread\":{\"label\":\"New thread\"},\"rows\":[]},"
                           "\"hibernating\":{}}"))
@@ -2504,23 +2461,23 @@ for its keys and its decode, through the shared helper."
 ;;;; ---- The repository view ----
 
 (ert-deftest agent-repl-test-wire-roster-repository-view-decodes-its-open-count ()
-  "The repository view carries the open section's count beside its sections."
+  "The repository view carries the open section's count beside its spaces."
   (should (equal (agent-repl-test-wire-roster--decode
                   #'agent-repl-wire-decode-roster-repository-view
-                  "{\"sections\":[],\"openCount\":{\"workspaces\":2}}")
-                 '(:sections nil :open-count (:workspaces 2 :unfolded 0)))))
+                  "{\"spaces\":[],\"openCount\":{\"workspaces\":2}}")
+                 '(:spaces nil :open-count (:workspaces 2 :unfolded 0)))))
 
 (ert-deftest agent-repl-test-wire-roster-repository-view-refuses-an-unknown-field ()
   "An unknown key on the repository view is refused under its name."
   (should (equal (agent-repl-test-wire-roster--breach
                   #'agent-repl-wire-decode-roster-repository-view
-                  "{\"sections\":[],\"openCount\":{},\"extra\":{}}")
+                  "{\"spaces\":[],\"openCount\":{},\"extra\":{}}")
                  '("RosterRepositoryView" extra "unknown field"))))
 
 (ert-deftest agent-repl-test-wire-roster-repository-view-without-its-open-count-is-a-breach ()
   "The repository view carries the open section's count."
   (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-repository-view "{\"sections\":[]}")
+                  #'agent-repl-wire-decode-roster-repository-view "{\"spaces\":[]}")
                  '("RosterRepositoryView" openCount "required message field is absent"))))
 
 ;;;; ---- The open-workspaces section ----
@@ -2554,12 +2511,6 @@ for its keys and its decode, through the shared helper."
                   #'agent-repl-wire-decode-roster-open-section
                   "{\"label\":{},\"expanded\":{},\"header\":{}}")
                  '("RosterOpenSection" header "unknown field"))))
-
-(defun agent-repl-test-wire-roster--section-with (member)
-  "Return a repository section JSON carrying MEMBER, a JSON member or \"\"."
-  (concat "{\"key\":{\"repository\":{\"id\":\"r1\",\"dir\":\"/src\"}},\"divergence\":{\"pending\":{}},"
-          "\"header\":{\"label\":{\"text\":\"doom\"},\"count\":{\"workspaces\":1}},"
-          "\"expanded\":{\"collapsible\":{}}" member "}"))
 
 (defconst agent-repl-test-wire-roster--subject
   "{\"workspace\":{\"id\":\"w1\",\"dir\":\"/src\"},\"name\":\"one\",\"reveal\":{\"value\":\"b1\"}}"
@@ -2962,13 +2913,6 @@ are retired with the async merge: a subject carrying either is refused."
                   "{\"workspace\":{\"id\":\"w1\"},\"name\":\"one\",\"mode\":{\"sync\":{}}}")
                  '("RosterMergeQueueSubject" mode "unknown field"))))
 
-(ert-deftest agent-repl-test-wire-roster-repo-section-refuses-a-retired-merge-queue ()
-  "A repository section no longer carries a merge queue; one is refused as unknown."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-repo-section
-                  (agent-repl-test-wire-roster--section-with ",\"mergeQueue\":{}"))
-                 '("RosterRepoSection" mergeQueue "unknown field"))))
-
 (ert-deftest agent-repl-test-wire-roster-a-merge-queue-refuses-an-unknown-field ()
   "An unknown key on a merge queue is refused at the queue."
   (should (equal (agent-repl-test-wire-roster--breach
@@ -2982,22 +2926,6 @@ are retired with the async merge: a subject carrying either is refused."
                   "{\"workspaces\":5,\"unfolded\":3}")
                  '(:workspaces 5 :unfolded 3))))
 
-(ert-deftest agent-repl-test-wire-roster-open-header-decodes-its-open-count ()
-  "A repository section's or subsection's header carries an open count."
-  (should (equal (agent-repl-test-wire-roster--decode
-                  #'agent-repl-wire-decode-roster-open-header
-                  "{\"label\":{\"text\":\"doom\"},\"count\":{\"workspaces\":4,\"unfolded\":1}}")
-                 '(:label (:text "doom") :count (:workspaces 4 :unfolded 1) :fold-hides nil))))
-
-(ert-deftest agent-repl-test-wire-roster-open-header-decodes-its-fold-indicator ()
-  "A header whose collapsed fold hides workspaces carries how many."
-  (should (equal (plist-get (agent-repl-test-wire-roster--decode
-                             #'agent-repl-wire-decode-roster-open-header
-                             (concat "{\"label\":{\"text\":\"doom\"},\"count\":{\"workspaces\":4,\"unfolded\":1},"
-                                     "\"foldHides\":{\"workspaces\":3}}"))
-                            :fold-hides)
-                 '(:workspaces 3))))
-
 (ert-deftest agent-repl-test-wire-roster-a-fold-indicator-hiding-none-is-a-breach ()
   "A fold that hides nothing carries no indicator, so one of 0 is a breach."
   (should (equal (agent-repl-test-wire-roster--breach
@@ -3009,13 +2937,6 @@ are retired with the async merge: a subject carrying either is refused."
   (should (equal (agent-repl-test-wire-roster--breach
                   #'agent-repl-wire-decode-roster-fold-hides "{\"workspaces\":1,\"rows\":2}")
                  '("RosterFoldHides" rows "unknown field"))))
-
-(ert-deftest agent-repl-test-wire-roster-open-header-without-a-count-is-a-breach ()
-  "The open header's count is always set, so its absence is a contract breach."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-open-header
-                  "{\"label\":{\"text\":\"doom\"}}")
-                 '("RosterOpenHeader" count "required message field is absent"))))
 
 (ert-deftest agent-repl-test-wire-roster-an-open-count-refuses-an-unknown-field ()
   "An unknown key on the open count is refused at the count."

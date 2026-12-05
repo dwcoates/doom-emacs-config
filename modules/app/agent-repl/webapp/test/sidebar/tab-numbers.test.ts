@@ -19,6 +19,7 @@ import {
   tabNumbers,
 } from "../../src/sidebar/tab-numbers.js";
 import { captureLogRecords } from "../log-capture.js";
+import { repositoryLead, subsectionLead } from "../roster-families.js";
 
 /** An open row for ID: numbered N, or folded when N is null; with CHILDREN. */
 function open(id: string, n: number | null, ...children: RosterOpenRow[]): RosterOpenRow {
@@ -41,15 +42,14 @@ function withBlocks(parent: RosterOpenRow, ...blocks: RosterOpenRow[][]): Roster
 /** An Open section of one repository: OWN rows, then one subsection per SUBS. */
 function view(own: RosterOpenRow[], ...subs: RosterOpenRow[][]): RosterRepositoryView {
   return create(RosterRepositoryViewSchema, {
-    sections: [
-      {
-        entries: [
-          ...own.map((row) => ({ entry: { case: "row" as const, value: row } })),
-          ...subs.map((rows) => ({ entry: { case: "subsection" as const, value: { openRows: { rows } } } })),
-        ],
-      },
-    ],
+    spaces: [repositoryLead("r", [...own, ...subs.map((rows, index) => subsectionLead(`sub-${index}`, rows))])],
   });
+}
+
+/** HEADER with its lead's tab numbered N. Answers HEADER. */
+function numbered(header: RosterOpenRow, n: number): RosterOpenRow {
+  header.tab = create(RosterOpenRowTabSchema, { tab: { case: "numbered", value: { number: n } } });
+  return header;
 }
 
 /** A roster row box for ID holding one number slot, under ROOT. */
@@ -87,15 +87,7 @@ describe("tabNumbers", () => {
   it("reads a subsection's rows where it stands between two rows", () => {
     // Arrange
     const v = create(RosterRepositoryViewSchema, {
-      sections: [
-        {
-          entries: [
-            { entry: { case: "row", value: open("a", 1) } },
-            { entry: { case: "subsection", value: { openRows: { rows: [open("x", 2)] } } } },
-            { entry: { case: "row", value: open("b", 3) } },
-          ],
-        },
-      ],
+      spaces: [repositoryLead("r", [open("a", 1), subsectionLead("sub", [open("x", 2)]), open("b", 3)])],
     });
 
     // Act
@@ -109,15 +101,33 @@ describe("tabNumbers", () => {
     ]);
   });
 
-  it("refuses a section entry with no arm as a malformed view", () => {
+  it("gives an untabbed space's header no number", () => {
     // Arrange
-    const v = create(RosterRepositoryViewSchema, { sections: [{ entries: [{}] }] });
+    const v = view([open("a", 1)], [open("s", 2)]);
 
     // Act
-    const read = (): unknown => tabNumbers(v, "WorkspaceRoster.repository");
+    const numbers = tabNumbers(v, "WorkspaceRoster.repository");
 
     // Assert
-    expect(read).toThrow(/entries\[0\]\.entry/);
+    expect([numbers.has("lead-r"), numbers.has("sub-0")]).toEqual([false, false]);
+  });
+
+  it("reads a numbered space's header's number where it stands", () => {
+    // Arrange
+    const v = create(RosterRepositoryViewSchema, {
+      spaces: [numbered(repositoryLead("r", [open("a", 2), numbered(subsectionLead("sub", [open("x", 4)]), 3)]), 1)],
+    });
+
+    // Act
+    const numbers = tabNumbers(v, "WorkspaceRoster.repository");
+
+    // Assert
+    expect([...numbers.entries()]).toEqual([
+      ["lead-r", 1],
+      ["a", 2],
+      ["sub", 3],
+      ["x", 4],
+    ]);
   });
 
   it("refuses an open row with no tab as a malformed view", () => {
@@ -129,7 +139,7 @@ describe("tabNumbers", () => {
 
     // Assert
     expect(read).toThrow(MalformedView);
-    expect(read).toThrow(/entries\[0\]\.row\.tab/);
+    expect(read).toThrow(/spaces\[0\]\.children\[0\]\.tab/);
   });
 
   it("refuses an open row with no tab arm as a malformed view", () => {
@@ -140,7 +150,7 @@ describe("tabNumbers", () => {
     const read = (): unknown => tabNumbers(v, "WorkspaceRoster.repository");
 
     // Assert
-    expect(read).toThrow(/entries\[0\]\.row\.tab\.tab/);
+    expect(read).toThrow(/spaces\[0\]\.children\[0\]\.tab\.tab/);
   });
 
   it("refuses a workspace with two open rows as a malformed view", () => {
@@ -161,6 +171,9 @@ describe("tabNumber", () => {
   });
   it("answers nothing for a folded tab", () => {
     expect(tabNumber(create(RosterOpenRowTabSchema, { tab: { case: "folded", value: {} } }), "t")).toBeUndefined();
+  });
+  it("answers nothing for an untabbed header's tab", () => {
+    expect(tabNumber(create(RosterOpenRowTabSchema, { tab: { case: "untabbed", value: {} } }), "t")).toBeUndefined();
   });
   it("refuses a missing tab", () => {
     expect(() => tabNumber(undefined, "t")).toThrow(MalformedView);

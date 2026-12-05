@@ -13,9 +13,15 @@ describe("the test rosters that build families", () => {
     expect(source).not.toMatch(/RosterOpenRowTabSchema/);
   });
 
-  it.each(["sidebar/harness.ts", "integration/fixtures.ts"])("%s numbers a section's tabs through sectionTabRegions", (file) => {
-    // A hand-rolled walk of a section's entries could number them out of drawn order.
+  it.each(["sidebar/harness.ts", "integration/fixtures.ts"])("%s numbers the Open section's tree through numberTabs", (file) => {
+    // A hand-rolled walk of the tree could number it out of drawn order.
     const source = readFileSync(path.join(testDir, file), "utf8");
-    expect(source).toMatch(/\.map\(sectionTabRegions\)/);
+    expect(source).toMatch(/numberTabs\(/);
+  });
+
+  it.each(["sidebar/harness.ts", "integration/fixtures.ts"])("%s builds a space through spaceRow", (file) => {
+    // A space hand-built here could carry a fold or a tab the daemon never sends.
+    const source = readFileSync(path.join(testDir, file), "utf8");
+    expect([source.includes("spaceRow("), source.includes("RosterOpenRowSpaceSchema")]).toEqual([true, false]);
   });
 });

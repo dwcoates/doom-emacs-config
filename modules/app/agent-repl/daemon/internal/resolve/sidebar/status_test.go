@@ -1089,12 +1089,12 @@ func watchStatusWalk(t *testing.T, r sidebar.Resolver) *statusWalk {
 	// subscribe's own cleanup guarantees.
 	go func() {
 		for roster := range rosters {
-			sections := roster.GetWorkspaces().GetRepository().GetSections()
-			if len(sections) == 0 || len(innerRows(rosterwalk.UnsectionedRows(sections[0]))) == 0 {
+			sections := roster.GetWorkspaces().GetRepository().GetSpaces()
+			if len(sections) == 0 || len(innerRows(rosterwalk.MemberRows(sections[0]))) == 0 {
 				continue
 			}
 			w.mu.Lock()
-			w.seen = append(w.seen, statusName(innerRows(rosterwalk.UnsectionedRows(sections[0]))[0]))
+			w.seen = append(w.seen, statusName(innerRows(rosterwalk.MemberRows(sections[0]))[0]))
 			w.mu.Unlock()
 			select {
 			case w.woke <- struct{}{}:

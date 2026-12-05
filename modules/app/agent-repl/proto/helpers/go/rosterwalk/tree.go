@@ -83,30 +83,7 @@ func mapRows(tree *frontendv1.WorkspaceRoster, f func(*frontendv1.RosterRow) *fr
 	out := shallow(tree)
 	if repository := tree.GetRepository(); repository != nil {
 		view := shallow(repository)
-		view.Sections = nil
-		for _, section := range repository.GetSections() {
-			next := shallow(section)
-			next.Entries = nil
-			for _, entry := range section.GetEntries() {
-				switch e := entry.GetEntry().(type) {
-				case *frontendv1.RosterRepoEntry_Row:
-					next.Entries = append(next.Entries, &frontendv1.RosterRepoEntry{
-						Entry: &frontendv1.RosterRepoEntry_Row{Row: mapOpenRow(e.Row, f)},
-					})
-				case *frontendv1.RosterRepoEntry_Subsection:
-					sub := shallow(e.Subsection)
-					rows := shallow(e.Subsection.GetOpenRows())
-					rows.Rows = mapOpenRows(e.Subsection.GetOpenRows().GetRows(), f)
-					sub.OpenRows = rows
-					next.Entries = append(next.Entries, &frontendv1.RosterRepoEntry{
-						Entry: &frontendv1.RosterRepoEntry_Subsection{Subsection: sub},
-					})
-				default:
-					panic(fmt.Sprintf("rosterwalk: a repository section entry has no arm (%T)", e))
-				}
-			}
-			view.Sections = append(view.Sections, next)
-		}
+		view.Spaces = mapOpenRows(repository.GetSpaces(), f)
 		out.Repository = view
 	}
 	if backlog := tree.GetBacklog(); backlog != nil {

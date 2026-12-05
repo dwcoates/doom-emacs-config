@@ -79,7 +79,7 @@ func newRegistered(t *testing.T, opts harness.Opts) *fixture {
 	t.Helper()
 	d := harness.StartDaemon(t, opts)
 	repo := harness.NewRepo(t)
-	ws := harness.Register(t, d, repo.Dir)
+	ws := harness.Register(t, d, worktreeOf(t, repo, "ws"))
 	return &fixture{d: d, repo: repo, ws: ws, t: t}
 }
 
@@ -113,7 +113,7 @@ func newOpenedOn(t *testing.T, owner *harness.Daemon) *fixture {
 	t.Helper()
 	d := owner.View(t)
 	repo := harness.NewRepo(t)
-	ws := harness.Register(t, d, repo.Dir)
+	ws := harness.Register(t, d, worktreeOf(t, repo, "ws"))
 	f := &fixture{d: d, repo: repo, ws: ws, t: t}
 	f.openWatched()
 	return f
@@ -126,7 +126,7 @@ func newOpenedOn(t *testing.T, owner *harness.Daemon) *fixture {
 func newOpenedWithProfile(t *testing.T, opts harness.Opts, profile harness.ShimProfile) *fixture {
 	t.Helper()
 	f := newRegistered(t, opts)
-	f.d.WriteShimProfile(f.repo.Dir, profile)
+	f.d.WriteShimProfile(f.ws.GetDir(), profile)
 	f.openWatched()
 	return f
 }
@@ -392,7 +392,7 @@ func detachedWorkFrame(agent string, work *conversationv1.AgentDetachedWork) *co
 // detached items, which is the daemon-side fact the interrupt verbs read.
 func awaitLiveWork(t *testing.T, f *fixture, want int) {
 	t.Helper()
-	f.d.AwaitLogRecord(harness.WorkspaceLogPath(f.repo.Dir, "daemon"), "the live-work set", func(r harness.LogRecord) bool {
+	f.d.AwaitLogRecord(harness.WorkspaceLogPath(f.ws.GetDir(), "daemon"), "the live-work set", func(r harness.LogRecord) bool {
 		if r.Operation != "daemon.sessionwatcher.live_work" {
 			return false
 		}
@@ -643,11 +643,12 @@ func reportScrolled(t *testing.T, d *harness.Daemon, ws *workspacev1.WorkspaceRe
 	}
 }
 
-// repoRowIDs lists the workspace ids under the repository grouping, in order.
+// repoRowIDs lists the workspace ids under the repository grouping, in order:
+// each repository's lead, then its rows in no subsection.
 func repoRowIDs(r *frontendv1.RosterPush) []string {
 	var out []string
-	for _, s := range r.GetWorkspaces().GetRepository().GetSections() {
-		for _, open := range rosterwalk.UnsectionedRows(s) {
+	for _, s := range r.GetWorkspaces().GetRepository().GetSpaces() {
+		for _, open := range append([]*frontendv1.RosterOpenRow{s}, rosterwalk.MemberRows(s)...) {
 			out = append(out, open.GetRow().GetWorkspace().GetWorkspace().GetId())
 		}
 	}
@@ -821,4 +822,31 @@ func TestScriptedClaudeEnvPointsAtAnExecutableScript(t *testing.T) {
 	if body, _ := os.ReadFile(path); string(body) != "#!/bin/sh\necho hi\n" {
 		t.Fatalf("script = %q, want the one given", body)
 	}
+}
+
+// spaceKey answers the repository a repository's space header names.
+func spaceKey(space *frontendv1.RosterOpenRow) *workspacev1.RepositoryRef {
+	return space.GetSpace().GetRepository().GetKey().GetRepository()
+}
+
+// repositorySpaceOf answers R's space of the repository at DIR (its worktree
+// or its common dir, `<worktree>/.git`), nil when R draws none.
+func repositorySpaceOf(r *frontendv1.RosterPush, dir string) *frontendv1.RosterOpenRow {
+	for _, space := range r.GetWorkspaces().GetRepository().GetSpaces() {
+		switch spaceKey(space).GetDir() {
+		case dir, filepath.Join(dir, ".git"):
+			return space
+		}
+	}
+	return nil
+}
+
+// repositoryLeadOf waits for D's roster to draw the repository at DIR and
+// answers its lead's ref: the workspace a fold of the repository names.
+func repositoryLeadOf(t *testing.T, d *harness.Daemon, dir string) *workspacev1.WorkspaceRef {
+	t.Helper()
+	got := awaitRoster(t, d, d.WatchRoster(), "the repository's space", func(r *frontendv1.RosterPush) bool {
+		return repositorySpaceOf(r, dir) != nil
+	})
+	return repositorySpaceOf(got, dir).GetRow().GetWorkspace().GetWorkspace()
 }

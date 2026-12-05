@@ -93,7 +93,7 @@ func (d *daemonDriver) Workspace() string { return d.f.ws.GetId() }
 func (d *daemonDriver) Records(t *testing.T) []scenariogolden.Record {
 	t.Helper()
 	var out []scenariogolden.Record
-	for _, r := range d.f.d.WorkspaceLog(d.f.repo.Dir, "daemon") {
+	for _, r := range d.f.d.WorkspaceLog(d.f.ws.GetDir(), "daemon") {
 		out = append(out, scenariogolden.Record{Operation: r.Operation, Context: r.Context})
 	}
 	return out
@@ -102,7 +102,7 @@ func (d *daemonDriver) Records(t *testing.T) []scenariogolden.Record {
 // AwaitRecords implements scenariogolden.Driver.
 func (d *daemonDriver) AwaitRecords(t *testing.T, what string, match func(scenariogolden.Record) bool, n int) {
 	t.Helper()
-	d.f.d.AwaitWorkspaceLogRecordCount(d.f.repo.Dir, what, n, func(r harness.LogRecord) bool {
+	d.f.d.AwaitWorkspaceLogRecordCount(d.f.ws.GetDir(), what, n, func(r harness.LogRecord) bool {
 		return match(scenariogolden.Record{Operation: r.Operation, Context: r.Context})
 	})
 }

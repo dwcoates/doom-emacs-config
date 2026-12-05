@@ -23,10 +23,10 @@ func TestAWorkspacesDaemonAndShimRecordsCarryTheSameWorkspaceID(t *testing.T) {
 	// Act: wait until each runtime has attributed at least one record, then
 	// read both sinks whole.
 	stamped := func(r harness.LogRecord) bool { return r.WorkspaceID != "" }
-	f.d.AwaitLogRecord(harness.WorkspaceLogPath(f.repo.Dir, "daemon"), "a daemon record carrying a workspace_id", stamped)
-	f.d.AwaitLogRecord(harness.WorkspaceLogPath(f.repo.Dir, "shim"), "a shim record carrying a workspace_id", stamped)
-	daemonRecords := f.d.WorkspaceLog(f.repo.Dir, "daemon")
-	shimRecords := f.d.WorkspaceLog(f.repo.Dir, "shim")
+	f.d.AwaitLogRecord(harness.WorkspaceLogPath(f.ws.GetDir(), "daemon"), "a daemon record carrying a workspace_id", stamped)
+	f.d.AwaitLogRecord(harness.WorkspaceLogPath(f.ws.GetDir(), "shim"), "a shim record carrying a workspace_id", stamped)
+	daemonRecords := f.d.WorkspaceLog(f.ws.GetDir(), "daemon")
+	shimRecords := f.d.WorkspaceLog(f.ws.GetDir(), "shim")
 
 	// Assert: the same minted id on both sides, and nothing else anywhere.
 	for _, group := range []struct {

@@ -274,7 +274,7 @@ func (v *verbs) readRegistry(ctx context.Context, log dlog.Logger, operation str
 		log.Error(operation, "could not read the sidebar's view state for the roster", dlog.Context{"cause": err.Error()})
 		return sidebar.Registry{}, fmt.Errorf("read the sidebar's view state: %w", err)
 	}
-	sessions, err := sessionRecords(ctx, v.deps.DB, arrangement.Workspaces)
+	sessions, err := sessionRecords(ctx, v.deps.DB, arrangement.RosterWorkspaces())
 	if err != nil {
 		log.Error(operation, "could not read the session records for the roster", dlog.Context{"cause": err.Error()})
 		return sidebar.Registry{}, fmt.Errorf("read the session records: %w", err)

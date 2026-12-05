@@ -46,7 +46,7 @@ func Folds(ctx context.Context, repos RepositoryLister, log dlog.Logger) (map[id
 	if err != nil {
 		return nil, fmt.Errorf("bringup: read the arrangement to read its folds: %w", err)
 	}
-	reg := sidebar.Registry{Workspaces: arrangement.Workspaces, Repositories: arrangement.Repositories, Subsections: arrangement.Subsections, RepositoryBlocks: arrangement.RepositoryBlocks}
+	reg := sidebar.Registry{Workspaces: arrangement.RosterWorkspaces(), Repositories: arrangement.Repositories, Subsections: arrangement.Subsections, RepositoryBlocks: arrangement.RepositoryBlocks}
 	return sidebar.CollapsedFolds(sidebar.Tabs(reg, log)), nil
 }
 

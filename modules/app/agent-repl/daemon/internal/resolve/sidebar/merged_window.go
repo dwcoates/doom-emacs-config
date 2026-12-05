@@ -162,6 +162,8 @@ func listOf(ws wsm.Workspace) list {
 	switch {
 	case ws.IsThread():
 		return listThreads
+	case leadAlwaysListed(ws):
+		return listOpen
 	case ws.Closed && ws.Intake:
 		return listNone
 	case ws.InMergedBand():

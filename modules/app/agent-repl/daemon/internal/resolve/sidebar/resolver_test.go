@@ -1078,7 +1078,7 @@ func TestEachStreamCarriesItsOwnSnapshot(t *testing.T) {
 		got  []string
 		want []string
 	}{
-		{name: "workspaces holds the open and backlogged rows", got: rowNames(rosterwalk.AllRows(&frontendv1.RosterPush{Workspaces: push.GetWorkspaces()})), want: []string{"open", "hidden"}},
+		{name: "workspaces holds the open and backlogged rows", got: rowNames(rosterwalk.AllRows(&frontendv1.RosterPush{Workspaces: push.GetWorkspaces()})), want: []string{"main (alpha)", "open", "main (beta)", "hidden"}},
 		{name: "closed holds the closed row", got: rowNames(rosterwalk.ClosedRows(push.GetClosed())), want: []string{"closed"}},
 		{name: "the merge queue holds the queued workspace", got: queueSubjectIDs(queueGroup(push, repo)), want: []string{"o"}},
 		{name: "recently merged holds the merge's summary", got: []string{fmt.Sprint(push.GetRecentlyMerged().GetHeader().GetCount().GetWorkspaces())}, want: []string{"1"}},
@@ -1114,7 +1114,7 @@ func TestARetiredIntakeWorkspaceIsListedNowhere(t *testing.T) {
 		want []string
 	}{
 		{name: "the closed list leaves the retired intake out", got: rowNames(rosterwalk.ClosedRows(push.GetClosed())), want: []string{"closed"}},
-		{name: "the open intake is still in the backlog", got: rowNames(rosterwalk.AllRows(&frontendv1.RosterPush{Workspaces: push.GetWorkspaces()})), want: []string{"intake-open"}},
+		{name: "the open intake is still in the backlog", got: rowNames(rosterwalk.AllRows(&frontendv1.RosterPush{Workspaces: push.GetWorkspaces()})), want: []string{"main (alpha)", "intake-open"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1217,7 +1217,7 @@ func TestAMergeQueueReStampThatChangesNothingPublishesNothing(t *testing.T) {
 
 	// Assert: the next push is the sentinel's, one revision on.
 	next := <-ch
-	if next.GetRevision() != before+1 || rowFor(innerRows(rosterwalk.OpenRows(next.GetWorkspaces())), "w1").GetDetail().GetSummary().GetText() != "a sentinel" {
+	if next.GetRevision() != before+1 || rowFor(innerRows(rosterwalk.WorkspaceRows(next.GetWorkspaces().GetRepository().GetSpaces())), "w1").GetDetail().GetSummary().GetText() != "a sentinel" {
 		t.Fatalf("next push = revision %d, want the sentinel's at %d: a re-stamp that changes nothing was published", next.GetRevision(), before+1)
 	}
 }
@@ -1302,7 +1302,8 @@ func TestARenderRecordsItsCauseAndWhatItWalked(t *testing.T) {
 	if !ok {
 		t.Fatalf("no render record names the link edge as its cause: %v", surfaces.Records()[mark:])
 	}
-	for key, want := range map[string]int{"workspaces": 2, "arms_derived": 1, "arms_kept": 1, "rows_built": 1, "rows_kept": 1} {
+	// The repository lead's row is the third the render walked, kept as two's is.
+	for key, want := range map[string]int{"workspaces": 3, "arms_derived": 1, "arms_kept": 2, "rows_built": 1, "rows_kept": 2} {
 		if got := rec.Context[key]; got != want {
 			t.Errorf("the render record's %s = %v, want %d", key, got, want)
 		}
@@ -1379,7 +1380,8 @@ func TestTheMarkSinkIsToldAWorkspacesFirstMark(t *testing.T) {
 	r.SetRegistry(registry(workspace(string(theWS), "one")))
 
 	// Assert
-	if reports := marks.recorded(); len(reports) == 0 || reports[0].ws != theWS {
+	// The repository lead's row is drawn first, as its header.
+	if reports := marks.recorded(); len(reports) < 2 || reports[1].ws != theWS {
 		t.Fatalf("reports = %+v, want the workspace's first mark reported", reports)
 	}
 }
@@ -1448,7 +1450,7 @@ func TestTheRegistrySinkIsToldEveryWholeRegistryInstalled(t *testing.T) {
 			tt.install(r, reg)
 
 			// Assert
-			if len(told) != 1 || len(told[0].Workspaces) != 1 || told[0].Workspaces[0].ID != theWS {
+			if len(told) != 1 || len(told[0].Workspaces) != 2 || told[0].Workspaces[0].ID != theWS {
 				t.Fatalf("told = %+v, want the one registry installed", told)
 			}
 		})
@@ -1467,8 +1469,8 @@ func TestTheMarkRecorderRecordsInOrderAndResets(t *testing.T) {
 	after := marks.recorded()
 
 	// Assert
-	if len(before) != 2 || before[0].ws != "ws-a" || before[1].ws != "ws-b" {
-		t.Fatalf("recorded = %+v, want ws-a then ws-b", before)
+	if len(before) != 3 || before[0].ws != repositoryLeadID(repo) || before[1].ws != "ws-a" || before[2].ws != "ws-b" {
+		t.Fatalf("recorded = %+v, want the repository's lead, ws-a, then ws-b", before)
 	}
 	if len(after) != 0 {
 		t.Fatalf("recorded after reset = %+v, want none", after)

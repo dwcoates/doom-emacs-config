@@ -395,7 +395,7 @@ func TestBootRefusesACorruptCreationJobOfAnAdmittedMerge(t *testing.T) {
 		if _, err := db.Exec(
 			`INSERT INTO creation_jobs (workspace_id, source_branch, source_dir, target_dir, layout_origin, pre_deploy_hooks, post_deploy_hooks, base_ref, materialized, one_shot, initial_prompt, consented_ungated_mode, created_at)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			f.ws.GetId(), "feature/x", f.repo.Dir, f.repo.Dir, "create", "[]", "[]", "main", 1, 0, "", "", now); err != nil {
+			f.ws.GetId(), "feature/x", f.ws.GetDir(), f.ws.GetDir(), "create", "[]", "[]", "main", 1, 0, "", "", now); err != nil {
 			t.Fatalf("seed a creation_jobs row: %v", err)
 		}
 		if _, err := db.Exec(
@@ -561,7 +561,7 @@ func TestAnUnhealthySurvivorIsAdoptedWithinTheBound(t *testing.T) {
 	// is killed so the shim survives holding the workspace lock.
 	f := newRegistered(t, harness.Opts{DurableState: true})
 	f.d.ExpectWarnings("daemon.shimclient.ready", "daemon.health.open_fault", "daemon.health.session")
-	f.d.WriteShimProfile(f.repo.Dir, harness.ShimProfile{OpeningFault: "the store is unreachable"})
+	f.d.WriteShimProfile(f.ws.GetDir(), harness.ShimProfile{OpeningFault: "the store is unreachable"})
 	f.open()
 	f.d.Kill()
 
@@ -579,11 +579,11 @@ func TestAnUnhealthySurvivorIsAdoptedWithinTheBound(t *testing.T) {
 	// reached the workspace health path rather than being a boot blocker.
 	// The adoption record is WORKSPACE-BOUND, as every record an adopted
 	// client writes is.
-	nd.AwaitLogRecord(harness.WorkspaceLogPath(f.repo.Dir, "daemon"), "the adopted unhealthy shim's record", func(r harness.LogRecord) bool {
+	nd.AwaitLogRecord(harness.WorkspaceLogPath(f.ws.GetDir(), "daemon"), "the adopted unhealthy shim's record", func(r harness.LogRecord) bool {
 		return r.Operation == "daemon.shimclient.ready" &&
 			strings.Contains(r.Message, "adopted an unhealthy shim")
 	})
-	awaitSessionFault(t, nd, f.ws, f.repo.Dir)
+	awaitSessionFault(t, nd, f.ws, f.ws.GetDir())
 }
 
 // awaitSessionFault asserts that SessionHealth answers with a shim-reported
@@ -693,7 +693,7 @@ func TestBootAnswersHealthWhileTheOpenWorkspacesSessionsComeUp(t *testing.T) {
 	// session start its boot runs does not finish on its own. The profile is
 	// written BEFORE the successor starts, because the successor's own boot is
 	// what spawns the shim that reads it.
-	f.d.WriteShimProfile(f.repo.Dir, harness.ShimProfile{DelayDiagnostics: true})
+	f.d.WriteShimProfile(f.ws.GetDir(), harness.ShimProfile{DelayDiagnostics: true})
 	d2 := harness.StartDaemon(t, f.d.SuccessorOpts())
 
 	// Act: the identity query Emacs recognizes a replacement by, under the

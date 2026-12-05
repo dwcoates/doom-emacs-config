@@ -46,13 +46,11 @@ type DB interface {
 	ListUserAttention(ctx context.Context) ([]wsm.UserAttention, error)
 }
 
-// Folder is the verbs the sweep collapses with: the same ones the sidebar's
-// own collapse reaches, so a swept fold hides tabs and stands sessions down
-// exactly as the user's would.
+// Folder is the verb the sweep collapses with: the same one the sidebar's own
+// collapse reaches, naming the space's lead, so a swept fold hides tabs and
+// stands sessions down exactly as the user's would.
 type Folder interface {
-	FoldRepository(ctx context.Context, repo ids.RepoID, folded bool, requester workspace.FoldRequester) error
-	FoldSubsection(ctx context.Context, sub ids.SubsectionID, folded bool, requester workspace.FoldRequester) error
-	FoldChildren(ctx context.Context, ws ids.WorkspaceID, folded bool, requester workspace.FoldRequester) error
+	FoldSpace(ctx context.Context, lead ids.WorkspaceID, folded bool, requester workspace.FoldRequester) error
 }
 
 // Deps are the sweeper's collaborators. All are required except Now, which is
@@ -142,46 +140,45 @@ func (s *Sweeper) Sweep(ctx context.Context) error {
 	return errors.Join(failures...)
 }
 
-// candidates lists every unfolded repository section, subsection and
-// workspace's children.
+// candidates lists every unfolded space: each repository's, each
+// subsection's and the one-shots', and every other workspace's children, each
+// with what its fold covers (wsm.SpaceFoldOf). A repository's lead is found by
+// its record; one with none is a broken store, recorded and left unswept.
 func (s *Sweeper) candidates(ctx context.Context, arr wsm.Arrangement) []candidate {
 	requester := workspace.FoldRequester{RPC: RequesterRPC}
-	var out []candidate
-	section := wsm.SectionRepos(arr.Workspaces)
-	for _, repo := range arr.Repositories {
-		if repo.Folded {
-			continue
-		}
-		repo := repo
-		out = append(out, candidate{
-			what: "repository section", target: string(repo.ID), members: wsm.RepositoryMembers(section, repo.ID),
-			opened: wsm.UserAttention{Kind: wsm.AttentionOpenedRepository},
-			fold:   func(ctx context.Context) error { return s.deps.Folder.FoldRepository(ctx, repo.ID, true, requester) },
-		})
-	}
-	for _, sub := range arr.Subsections {
-		if sub.Folded {
-			continue
-		}
-		sub := sub
-		out = append(out, candidate{
-			what: "subsection", target: string(sub.ID), members: wsm.SubsectionMembers(sub.ID),
-			opened: wsm.UserAttention{Kind: wsm.AttentionOpenedSubsection},
-			fold:   func(ctx context.Context) error { return s.deps.Folder.FoldSubsection(ctx, sub.ID, true, requester) },
-		})
-	}
+	led := map[ids.RepoID]bool{}
 	for _, ws := range arr.Workspaces {
-		if ws.ChildrenFolded {
+		if ws.LeadsRepository() {
+			led[ws.Repo] = true
+		}
+	}
+	for _, repo := range arr.Repositories {
+		if !led[repo.ID] {
+			s.log.Error(opSweep, "a repository has no lead of its own space, so its space is not swept", dlog.Context{
+				"repo_id": string(repo.ID), "invariant_violation": "every repository has a lead (wsm.ErrNoRepositoryLead)"})
+		}
+	}
+	var out []candidate
+	for _, lead := range arr.RosterWorkspaces() {
+		if lead.ChildrenFolded {
 			continue
 		}
-		ws := ws
+		fold := wsm.SpaceFoldOf(lead, arr.Workspaces)
 		out = append(out, candidate{
-			what: "workspace's children", target: string(ws.ID), members: wsm.DescendantMembers(arr.Workspaces, ws.ID),
-			opened: wsm.UserAttention{Kind: wsm.AttentionOpenedChildren},
-			fold:   func(ctx context.Context) error { return s.deps.Folder.FoldChildren(ctx, ws.ID, true, requester) },
+			what: sweptWhat[fold.Opened.Kind], target: fold.Opened.Target, members: fold.Members,
+			opened: wsm.UserAttention{Kind: fold.Opened.Kind},
+			fold:   func(ctx context.Context) error { return s.deps.Folder.FoldSpace(ctx, lead.ID, true, requester) },
 		})
 	}
 	return out
+}
+
+// sweptWhat names each kind of swept space in the sweep's records, by the
+// stamp its open leaves.
+var sweptWhat = map[wsm.AttentionKind]string{
+	wsm.AttentionOpenedRepository: "repository section",
+	wsm.AttentionOpenedSubsection: "subsection",
+	wsm.AttentionOpenedChildren:   "workspace's children",
 }
 
 // spareReason answers why C stays unfolded, "" when the sweep folds it.

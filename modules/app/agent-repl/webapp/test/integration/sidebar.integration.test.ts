@@ -112,43 +112,59 @@ describe("arm coverage", () => {
   });
 });
 
-/** A repository section's fold triangle. */
+/** A repository's header, the fold control of its space. */
 const REPOSITORY_FOLD = '.sb-pane .repo-section > .repo-head[data-section-fold]';
 
-/** The fold the one recorded UpdateSidebarView asked for, and of which section. */
-function askedFold(): { section: string | undefined; fold: string | undefined } {
+/** The fold the one recorded UpdateSidebarView asked for, and of which space or section. */
+function askedFold(): { section: string | undefined; space: string | undefined; fold: string | undefined } {
   const [request] = harness.fake.calls<UpdateSidebarViewRequest>("updateSidebarView");
-  if (request?.change.case !== "foldSection") return { section: undefined, fold: undefined };
-  return { section: request.change.value.section.case, fold: request.change.value.fold.case };
+  if (request?.change.case !== "foldSection") return { section: undefined, space: undefined, fold: undefined };
+  const section = request.change.value.section;
+  return { section: section.case, space: section.case === "space" ? section.value.id : undefined, fold: request.change.value.fold.case };
 }
 
-/** The one repository section, as the daemon pushes it collapsed. */
-const COLLAPSED_REPOSITORY = [{ repositoryId: "repo-1", label: "doom", rows: [rosterRow()], collapsed: true }];
+/** The one repository's space, its lead the selection, collapsed when COLLAPSED. */
+const SELECTED_REPOSITORY = (collapsed: boolean) => [
+  { repositoryId: "repo-1", label: "doom", rows: [rosterRow()], collapsed, leadCurrent: true },
+];
 
 describe("repository folds", () => {
-  it("asks the daemon to collapse an expanded repository on click", async () => {
+  it("selects the repository's lead on a click of its header while it is not the selection", async () => {
     // Arrange
     await withRoster({});
     harness.fake.clearCalls();
     // Act
     await harness.click(REPOSITORY_FOLD);
     // Assert
-    expect(askedFold()).toEqual({ section: "repository", fold: "collapse" });
+    expect([
+      harness.fake.calls<{ workspace?: { id: string } }>("selectInEditor").map((request) => request.workspace?.id),
+      harness.fake.calls("updateSidebarView"),
+    ]).toEqual([["lead-repo-1"], []]);
   });
 
-  it("asks the daemon to expand a collapsed repository on click", async () => {
+  it("asks the daemon to collapse an expanded repository, naming its lead, on a click while it is the selection", async () => {
     // Arrange
-    await withRoster({ repositorySections: COLLAPSED_REPOSITORY });
+    await withRoster({ repositorySections: SELECTED_REPOSITORY(false) });
     harness.fake.clearCalls();
     // Act
     await harness.click(REPOSITORY_FOLD);
     // Assert
-    expect(askedFold()).toEqual({ section: "repository", fold: "expand" });
+    expect(askedFold()).toEqual({ section: "space", space: "lead-repo-1", fold: "collapse" });
   });
 
-  it("folds the section at once, ahead of the daemon's push", async () => {
+  it("asks the daemon to expand a collapsed repository, naming its lead, on a click while it is the selection", async () => {
     // Arrange
-    await withRoster({});
+    await withRoster({ repositorySections: SELECTED_REPOSITORY(true) });
+    harness.fake.clearCalls();
+    // Act
+    await harness.click(REPOSITORY_FOLD);
+    // Assert
+    expect(askedFold()).toEqual({ section: "space", space: "lead-repo-1", fold: "expand" });
+  });
+
+  it("folds the space at once, ahead of the daemon's push", async () => {
+    // Arrange
+    await withRoster({ repositorySections: SELECTED_REPOSITORY(false) });
     // Act
     await harness.click(REPOSITORY_FOLD);
     // Assert
@@ -159,10 +175,17 @@ describe("repository folds", () => {
     // Arrange
     await withRoster({});
     // Act
-    harness.fake.setRoster(roster({ repositorySections: COLLAPSED_REPOSITORY }));
+    harness.fake.setRoster(roster({ repositorySections: SELECTED_REPOSITORY(true) }));
     await harness.settle();
     // Assert
     expect(harness.$(REPOSITORY_FOLD)?.dataset.folded).toBe("true");
+  });
+
+  it("draws the header selected while its lead is the selection", async () => {
+    // Arrange / Act
+    await withRoster({ repositorySections: SELECTED_REPOSITORY(false) });
+    // Assert
+    expect(harness.$(REPOSITORY_FOLD)?.dataset.current).toBe("true");
   });
 });
 

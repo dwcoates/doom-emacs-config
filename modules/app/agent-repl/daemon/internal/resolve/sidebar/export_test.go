@@ -81,3 +81,7 @@ func IndexedRecord(reg Registry, ws ids.WorkspaceID) (*wsm.Workspace, bool) {
 
 // ClickOf exports clickOf, what a click on a workspace's row does.
 var ClickOf = clickOf
+
+// LegacySections exposes legacySections, the old shape's projection of the
+// space tree, so its invariant failures are tested on a hand-built tree.
+var LegacySections = legacySections

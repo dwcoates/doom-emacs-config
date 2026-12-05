@@ -1109,6 +1109,9 @@ export const AgentRepl: GenService<{
     output: typeof MoveWorkspaceResponseSchema;
   },
   /**
+   * Fold one repository's space by naming the repository, for the build
+   * before spaces. See endpoint_fold_repository.proto.
+   *
    * @generated from rpc agentrepl.v1.AgentRepl.FoldRepository
    */
   foldRepository: {

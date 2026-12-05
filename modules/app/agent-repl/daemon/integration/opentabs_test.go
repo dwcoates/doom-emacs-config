@@ -35,7 +35,8 @@ func TestOpenTabsWaitsForTheWorkspacesPageToDraw(t *testing.T) {
 	t.Parallel()
 	// Arrange: an open whose editor is loading the workspace's page.
 	d := canonicalView(t)
-	ws := harness.Register(t, d, harness.NewRepo(t).Dir)
+	repo := harness.NewRepo(t)
+	ws := harness.Register(t, d, worktreeOf(t, repo, "ws"))
 	ctx := d.Ctx()
 	pageStream, err := d.Client().WatchPage(ctx, connect.NewRequest(&agentreplv1.WatchPageRequest{Page: "page-1"}))
 	if err != nil {
@@ -88,12 +89,12 @@ var standDownWarnings = []string{
 	"daemon.shimclient.exit", "daemon.shimclient.kill_session", "daemon.workspace.bring_up",
 }
 
-// collapseRepository collapses F's repository section, as the sidebar's fold
-// gesture asks it.
+// collapseRepository collapses F's repository's space, naming its lead, as the
+// sidebar's fold gesture asks it.
 func collapseRepository(t *testing.T, f *fixture) {
 	t.Helper()
 	if _, err := f.d.Client().UpdateSidebarView(f.d.Ctx(), connect.NewRequest(foldSection(&agentreplv1.SidebarViewFoldSection{
-		Section: &agentreplv1.SidebarViewFoldSection_Repository{Repository: &workspacev1.RepositoryRef{Dir: f.repo.Dir}},
+		Section: &agentreplv1.SidebarViewFoldSection_Space{Space: repositoryLeadOf(t, f.d, f.repo.Dir)},
 		Fold:    &agentreplv1.SidebarViewFoldSection_Collapse{Collapse: &agentreplv1.SidebarViewCollapse{}},
 	}))); err != nil {
 		t.Fatalf("UpdateSidebarView(collapse) = error %v", err)
@@ -103,17 +104,19 @@ func collapseRepository(t *testing.T, f *fixture) {
 func TestCollapsingARepositoryStandsItsWorkspacesSessionDown(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	f := newOpened(t, harness.Opts{FoldStandDownDelay: time.Millisecond})
+	// The collapsed workspace is an ordinary member on a linked worktree: the
+	// main checkout is the repository's lead, which its own fold never covers.
+	f := newOpenedWorktree(t, harness.Opts{FoldStandDownDelay: time.Millisecond}, "ws")
 	f.d.ExpectWarnings(standDownWarnings...)
 	f.remoteControlOff()
-	f.d.AwaitShimLoggedRequest(f.repo.Dir, harness.RPCStartSession, &shimv1.StartSessionRequest{})
+	f.d.AwaitShimLoggedRequest(f.ws.GetDir(), harness.RPCStartSession, &shimv1.StartSessionRequest{})
 
 	// Act
 	collapseRepository(t, f)
 
 	// Assert
-	f.d.AwaitShimLoggedRequest(f.repo.Dir, harness.RPCHibernate, &shimv1.HibernateRequest{})
-	f.d.AwaitShimLoggedRequest(f.repo.Dir, harness.RPCKillSession, &shimv1.KillSessionRequest{})
+	f.d.AwaitShimLoggedRequest(f.ws.GetDir(), harness.RPCHibernate, &shimv1.HibernateRequest{})
+	f.d.AwaitShimLoggedRequest(f.ws.GetDir(), harness.RPCKillSession, &shimv1.KillSessionRequest{})
 }
 
 func TestANetworkTheShimCannotReachIsANetworkFaultOnTheFooterAndTheRoster(t *testing.T) {
@@ -171,7 +174,7 @@ func TestABackloggedWorkspacesCutTurnIsResumedByTheSuccessorsBoot(t *testing.T) 
 	st := &shimv1.StartTurnRequest{}
 
 	// Assert: the successor's shim is asked to start the resumption.
-	f.d.AwaitShimLoggedRequestMatching(f.repo.Dir, harness.RPCStartTurn, "the resumption's StartTurn", st, func() bool {
+	f.d.AwaitShimLoggedRequestMatching(f.ws.GetDir(), harness.RPCStartTurn, "the resumption's StartTurn", st, func() bool {
 		return st.GetOrigin() == conversationv1.PromptOrigin_PROMPT_ORIGIN_RESUME_AFTER_RESTART
 	})
 }

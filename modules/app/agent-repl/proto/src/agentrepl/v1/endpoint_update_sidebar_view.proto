@@ -7,8 +7,9 @@
 // the roster push every page already watches carries it, each piece on the
 // box it styles:
 //
-//   - a section's fold: RosterRepoSection.fold, RosterMergedSection.fold,
-//     RosterBacklogSection.fold, RosterOpenSection.fold.
+//   - a section's fold: RosterMergedSection.fold, RosterBacklogSection.fold,
+//     RosterOpenSection.fold;
+//   - a space's fold: RosterOpenRow.children_fold on the space's lead.
 //   - a band section's height: RosterMergeQueueSection.height,
 //     RosterMergedSection.height, RosterBacklogSection.height.
 //
@@ -112,23 +113,27 @@ message SidebarViewSectionLines {
 //
 // `task` (2) and `maturity` (6) are RETIRED and reserved: the task and stage
 // groupings whose sections they folded are gone (owner ruling, 2026-10-15).
+//
+// `repository` (1) and `subsection` (10) are the folds THE BUILD BEFORE
+// SPACES asks (frontend.v1.RosterRepositoryView.sections), served for one
+// release so a client of that build folds through a handover: each folds the
+// space the repository or the subsection is, exactly as `space` naming its
+// lead does. A client of the spaces build asks only `space`.
 message SidebarViewFoldSection {
   reserved 2, 6, 8;
   reserved "viewed", "task", "maturity";
   // WHICH SECTION. THE ARM IS THE SECTION; unset is malformed.
   oneof section {
-    // A repository's section, echoed from RosterRepoKey. Its fold has a
-    // second reader: the Emacs tab bar hides a collapsed repository's
-    // workspaces. COLLAPSING UNLOADS THEIR PAGES AT ONCE AND STANDS THEIR
-    // SESSIONS DOWN FIVE MINUTES LATER (owner request, 2026-10-30): the
-    // editor drops each page the moment the fold arrives, keeping its slot,
-    // and the daemon stands each session down five minutes after the latest
-    // collapse that folded it, once the running turn ends if one runs then.
-    // A workspace the collapse spares (a one-shot, a merge pending) keeps
-    // its session. EXPANDING starts nothing by itself: the editor asks for
-    // the workspaces with OpenTabs, and an expand within the five minutes
-    // finds their sessions still up.
+    // A repository's space, named by the repository, echoed from
+    // frontend.v1.RosterRepoKey: the build before spaces' fold of a
+    // repository section. It folds what `space` naming the repository's lead
+    // folds.
     workspace.v1.RepositoryRef repository = 1;
+    // A subsection's space, named by the subsection, echoed from
+    // frontend.v1.RosterSubsectionKey: the build before spaces' fold of a
+    // subsection. Its id is its lead's workspace id, so it folds what `space`
+    // naming that lead folds.
+    SubsectionRef subsection = 10;
     // The Recently Merged section (frontend.v1.RosterMergedSection); the
     // roster carries exactly one.
     SidebarViewRecentlyMerged recently_merged = 3;
@@ -143,21 +148,23 @@ message SidebarViewFoldSection {
     // hides rows in the sidebar only: the Emacs tab bar draws an open
     // workspace whether the section is folded or not.
     SidebarViewOpen open = 9;
-    // One subsection of a repository's section, echoed from
-    // frontend.v1.RosterSubsectionKey. Its fold has the repository fold's two
-    // readers and the same effect on its workspaces: the Emacs tab bar hides
-    // them, and COLLAPSING UNLOADS THEIR PAGES AT ONCE AND STANDS THEIR
-    // SESSIONS DOWN FIVE MINUTES LATER as a repository's collapse does.
-    // EXPANDING starts nothing by itself.
-    SubsectionRef subsection = 10;
-    // One open workspace's CHILDREN, echoed from the workspace's own row. Its
-    // fold has a subsection fold's effects on the workspace's open
-    // descendants: the sidebar hides their rows, the Emacs tab bar folds
-    // their tabs, and COLLAPSING UNLOADS THEIR PAGES AT ONCE AND STANDS THEIR
-    // SESSIONS DOWN FIVE MINUTES LATER, sparing the ones a fold spares.
-    // EXPANDING starts nothing by itself. Selecting a descendant, or a
-    // descendant starting work, expands it.
-    workspace.v1.WorkspaceRef workspace = 12;
+    // ONE SPACE, named by its LEAD's workspace, echoed from the lead's row
+    // (frontend.v1.RosterOpenRow): a repository, a subsection, the one-shots,
+    // the merge queue's space, or a parent workspace's children. Its fold is
+    // the lead's children fold (frontend.v1.RosterOpenRow.children_fold): the
+    // sidebar hides the rows it covers, the Emacs tab bar folds their tabs,
+    // and COLLAPSING UNLOADS THEIR PAGES AT ONCE AND STANDS THEIR SESSIONS
+    // DOWN FIVE MINUTES LATER (owner request, 2026-10-30): the editor drops
+    // each page the moment the fold arrives, keeping its slot, and the daemon
+    // stands each session down five minutes after the latest collapse that
+    // folded it, once the running turn ends if one runs then. A workspace the
+    // collapse spares (a one-shot, a merge pending) keeps its session.
+    // EXPANDING starts nothing by itself: the editor asks for the workspaces
+    // with OpenTabs, and an expand within the five minutes finds their
+    // sessions still up. A COLLAPSE IS NEVER REFUSED: one that covers the
+    // selection selects the space's lead as it folds. Selecting a covered
+    // workspace, or one starting work, draws it surfaced inside the fold.
+    workspace.v1.WorkspaceRef space = 12;
   }
   // THE ARM IS THE FOLD ASKED FOR. Unset is malformed.
   oneof fold {
@@ -202,45 +209,30 @@ message UpdateSidebarViewSuccess {}
 //
 // `unknown_task` (2) is RETIRED and reserved with the task sections it
 // refused folds of (owner ruling, 2026-10-15).
+//
+// `holds_current` (4) is RETIRED and reserved: no collapse is refused.
 message UpdateSidebarViewError {
-  reserved 2;
-  reserved "unknown_task";
+  reserved 2, 4;
+  reserved "unknown_task", "holds_current";
   oneof cause {
-    // No registered repository matches the ref.
+    // No registered repository matches the `repository` arm's ref.
     UpdateSidebarViewUnknownRepository unknown_repository = 1;
-    // No subsection matches the ref: it was deleted, or never existed.
+    // No subsection matches the `subsection` arm's ref: it was deleted, or
+    // never existed.
     UpdateSidebarViewUnknownSubsection unknown_subsection = 3;
-    // A collapse of a repository or subsection that holds the current
-    // workspace.
-    UpdateSidebarViewHoldsCurrent holds_current = 4;
     // No workspace matches the ref: it was forgotten, or never existed.
     UpdateSidebarViewUnknownWorkspace unknown_workspace = 5;
   }
 }
 
-// No subsection matches the ref. DELIBERATELY EMPTY: the arm is the cause,
-// and the request names the subsection.
-message UpdateSidebarViewUnknownSubsection {}
-
-// No registered repository matches the ref. DELIBERATELY EMPTY: the arm is
-// the cause.
-message UpdateSidebarViewUnknownRepository {}
-
 // No workspace matches the ref. DELIBERATELY EMPTY: the arm is the cause, and
 // the request names the workspace.
 message UpdateSidebarViewUnknownWorkspace {}
 
-// A collapse asked of the repository, subsection or workspace's children the
-// current workspace sits in, when no other open workspace is drawn outside it
-// to land the user on. A collapse with somewhere to land is NOT refused: the
-// daemon selects the workspace the user was on before, among the open
-// sections, as the fold is recorded. Without one, collapsing would stand down
-// the session the user is looking at and hide its tab, so nothing is recorded
-// and the fold stands expanded. The check, the landing and the fold are
-// serialized in the daemon, so a switch racing the ask is either wholly before
-// it or wholly after it. The roster already says so
-// (frontend.v1.RosterRepoSectionExpanded.collapse and
-// frontend.v1.RosterSubsectionExpanded.collapse), so a page reaches this arm
-// only when its roster is a push behind a switch. DELIBERATELY EMPTY: the arm
-// is the cause, and the request names the section.
-message UpdateSidebarViewHoldsCurrent {}
+// No registered repository matches the ref. DELIBERATELY EMPTY: the arm is
+// the cause, and the request names the repository.
+message UpdateSidebarViewUnknownRepository {}
+
+// No subsection matches the ref. DELIBERATELY EMPTY: the arm is the cause,
+// and the request names the subsection.
+message UpdateSidebarViewUnknownSubsection {}

@@ -225,7 +225,7 @@ func TestARegistryInstallRendersWhatItChanged(t *testing.T) {
 		}, wantArms: 2},
 		{name: "a repository change derives every arm", change: func(reg *sidebar.Registry) {
 			reg.Repositories[0].Name = "renamed-repository"
-		}, wantArms: len(base)},
+		}, wantArms: len(base) + 1}, // the repository lead's arm among them
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -264,8 +264,9 @@ func TestAChangeAboutNoWorkspaceDerivesEveryArm(t *testing.T) {
 	r.Settle()
 
 	// Assert
-	if got := rendersSince(t, surfaces.Records(), mark).armsDerived; got != len(all) {
-		t.Fatalf("the change derived %d arms, want every one of %d", got, len(all))
+	// Every arm, the repository lead's among them.
+	if got := rendersSince(t, surfaces.Records(), mark).armsDerived; got != len(all)+1 {
+		t.Fatalf("the change derived %d arms, want every one of %d", got, len(all)+1)
 	}
 }
 

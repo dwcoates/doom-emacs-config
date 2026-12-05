@@ -1297,17 +1297,21 @@ normal workspace written with the subsection and owing its worktree until
 repository, standing only while it holds a member. A root in no subsection is
 its repository lead's QUIET child (`parent_follows` 0), and a subsection's
 member its lead's; the store reads such a member as top-level
-(`wsm/spacetree.go`), and no listing of workspaces carries a subsection's
-lead, so the roster draws today's picture. A repository's lead never sits in
-a subsection.
+(`wsm/spacetree.go`). No listing of workspaces carries a subsection's
+lead: the arrangement reads them apart (`wsm.Arrangement.SpaceLeads`), and
+only the roster's composition takes them in (`RosterWorkspaces`), drawing
+each as its space's header. A repository's lead never sits in a subsection.
 
 - The sidebar and the Emacs tab bar walk ONE order (`resolve/sidebar/arrangement.go`):
   repository by repository, its walk's entries in order (a subsection's
   families where the subsection stands), each family depth-first, so a child
-  always sits right of its parent. The roster carries the walk as
-  `frontend.v1.RosterRepoSection.entries`; every reader walks it through one
-  helper per language (`rosterwalk`, `webapp/src/sidebar/entries.ts`,
-  `agent-repl-roster-section-rows`).
+  always sits right of its parent. The roster carries the walk as ONE TREE
+  OF SPACES (`frontend.v1.RosterRepositoryView.spaces`): each repository's
+  lead drawn as its header, its members its children, a subsection's lead
+  drawn as the subsection's header (`frontend.v1.RosterOpenRow.space`,
+  `resolve/sidebar/taborder.go`'s `openTree`); every reader walks it through
+  one helper per language (`rosterwalk`, `webapp/src/sidebar/entries.ts`,
+  `agent-repl-roster-spaces`).
 - A subsection's point in the walk is its lead's place in the workspaces'
   place space, so a row leaving moves no subsection and a landing that shifts
   places shifts the lead with them. Every arrangement write goes through
@@ -3281,8 +3285,8 @@ The rules that keep this true:
   it, as it did when the impaired daemon stood on the agent-repl fault rung.
 - **The sidebar's view state is the daemon's, so the sidebar looks the same
   in every workspace's page** (owner rulings, 2026-10-06). Every section's
-  fold (`RosterRepoSection.fold`, `RosterTaskSection.fold`,
-  `RosterMergedSection.fold`) and the grouping shown (`WorkspaceRoster.shown`)
+  fold (a space's `RosterOpenRow.children_fold`, `RosterMergedSection.fold`,
+  `RosterBacklogSection.fold`) and the grouping shown (`WorkspaceRoster.shown`)
   ride the roster push, change through ONE verb,
   `agentrepl.v1.UpdateSidebarView`, and are durable (`wsm` layout 23). The
   webapp paints a gesture at once and holds it until the push agrees

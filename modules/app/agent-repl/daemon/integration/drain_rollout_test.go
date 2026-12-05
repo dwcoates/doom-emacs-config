@@ -168,7 +168,7 @@ func TestUpdateShutdownScheduleNowLeavesNoShimBehindThatIsStillBringingUp(t *tes
 		"daemon.workspace.bring_up", "daemon.workspace.restart",
 		"daemon.health.session", "daemon.health.open_fault",
 	)
-	f.d.WriteShimProfile(f.repo.Dir, harness.ShimProfile{DelayDiagnostics: true})
+	f.d.WriteShimProfile(f.ws.GetDir(), harness.ShimProfile{DelayDiagnostics: true})
 	// AN OPEN STARTS NO SHIM (owner ruling, 2026-10-28): the start under test
 	// is the restart's.
 	if opened, err := f.d.Client().OpenWorkspace(f.d.Ctx(), connect.NewRequest(&agentreplv1.OpenWorkspaceRequest{Workspace: f.ws})); err != nil || opened.Msg.GetSuccess() == nil {
@@ -981,11 +981,11 @@ func TestASessionlessWorkspaceHandedOverDrawsItsFeedWithNoPrompt(t *testing.T) {
 	killShim(t, f, f.shim)
 	revived := f.d.ShimAt(f.d.SocketPath(f.ws) + ".ctl")
 	revived.ExpectStartSession()
-	f.d.AwaitWorkspaceLogRecord(f.repo.Dir, "the first revival's resumed opening", func(r harness.LogRecord) bool {
+	f.d.AwaitWorkspaceLogRecord(f.ws.GetDir(), "the first revival's resumed opening", func(r harness.LogRecord) bool {
 		return r.Operation == "daemon.workspace.bring_up" && r.Context["opening"] == "resumed"
 	})
 	killShim(t, f, revived)
-	f.d.AwaitWorkspaceLogRecord(f.repo.Dir, "the loop guard leaving the session down", func(r harness.LogRecord) bool {
+	f.d.AwaitWorkspaceLogRecord(f.ws.GetDir(), "the loop guard leaving the session down", func(r harness.LogRecord) bool {
 		return r.Operation == "daemon.promptqueue.revive" && r.Level == "warn"
 	})
 	// THE STORE HOLDS THE CONVERSATION, as the real store holds every
@@ -1041,10 +1041,10 @@ func TestAHandoverStartsNoSessionThatWasNotRunning(t *testing.T) {
 		ExpectWarnings: []string{"daemon.shimclient.redial", "daemon.sessionwatcher.reopen", "daemon.health.open_fault", "daemon.sessionwatcher.link_fault", "daemon.sessionwatcher.watch_agent", "daemon.sessionwatcher.watch_session", "daemon.shimclient.exit", "daemon.shimclient.kill_session", "daemon.workspace.bring_up"}})
 	parked.remoteControlOff()
 	d := parked.d
-	d.AwaitShimLoggedRequest(parked.repo.Dir, harness.RPCStartSession, &shimv1.StartSessionRequest{})
-	d.AwaitShimLoggedRequest(parked.repo.Dir, harness.RPCKillSession, &shimv1.KillSessionRequest{})
+	d.AwaitShimLoggedRequest(parked.ws.GetDir(), harness.RPCStartSession, &shimv1.StartSessionRequest{})
+	d.AwaitShimLoggedRequest(parked.ws.GetDir(), harness.RPCKillSession, &shimv1.KillSessionRequest{})
 	parked.shim.AwaitGone()
-	d.AwaitWorkspaceLogRecord(parked.repo.Dir, "the sweep's own park record", func(r harness.LogRecord) bool {
+	d.AwaitWorkspaceLogRecord(parked.ws.GetDir(), "the sweep's own park record", func(r harness.LogRecord) bool {
 		return r.Operation == "daemon.drain.sweep" && strings.Contains(r.Message, "parked a session idle past the cutoff")
 	})
 	// THE STORE HOLDS THE PARKED CONVERSATION, as the real store holds every
@@ -1102,7 +1102,7 @@ func TestAHandoverStartsNoSessionThatWasNotRunning(t *testing.T) {
 		// The shim's durable log spans every shim of the workspace: one start,
 		// the arrangement's, and none from the successor.
 		starts := 0
-		for _, r := range harness.ReadLog(t, harness.WorkspaceLogPath(parked.repo.Dir, "shim")) {
+		for _, r := range harness.ReadLog(t, harness.WorkspaceLogPath(parked.ws.GetDir(), "shim")) {
 			if r.Operation == "shim.fake."+harness.RPCStartSession {
 				starts++
 			}
@@ -1278,11 +1278,19 @@ func drainReasonOperator(note string) *agentreplv1.DrainReason {
 
 // drainOpenWorkspace registers and opens a fresh repository's workspace on an
 // already-running daemon, mirroring newOpened without minting a new daemon.
+// The workspace is on a linked worktree, never the main checkout: the main
+// checkout is the repository's lead, which takes no tab and is visible only
+// while it is the selection.
 func drainOpenWorkspace(t *testing.T, d *harness.Daemon) *fixture {
 	t.Helper()
 	repo := harness.NewRepo(t)
-	ws := harness.Register(t, d, repo.Dir)
-	f := &fixture{d: d, repo: repo, ws: ws, t: t}
+	return drainOpen(t, d, repo, worktreeOf(t, repo, "ws"))
+}
+
+// drainOpen registers DIR of REPO on D and opens it.
+func drainOpen(t *testing.T, d *harness.Daemon, repo *harness.Repo, dir string) *fixture {
+	t.Helper()
+	f := &fixture{d: d, repo: repo, ws: harness.Register(t, d, dir), t: t}
 	f.open()
 	return f
 }

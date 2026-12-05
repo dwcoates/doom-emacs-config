@@ -959,6 +959,8 @@ type AgentReplClient interface {
 	// Move one workspace onto another's tab, the tabs between shifting over. See
 	// endpoint_move_workspace.proto.
 	MoveWorkspace(context.Context, *connect.Request[v1.MoveWorkspaceRequest]) (*connect.Response[v1.MoveWorkspaceResponse], error)
+	// Fold one repository's space by naming the repository, for the build
+	// before spaces. See endpoint_fold_repository.proto.
 	FoldRepository(context.Context, *connect.Request[v1.FoldRepositoryRequest]) (*connect.Response[v1.FoldRepositoryResponse], error)
 	// Change one piece of the sidebar's view state (a fold, the grouping),
 	// pushed to every page on the roster stream. See
@@ -3861,6 +3863,8 @@ type AgentReplHandler interface {
 	// Move one workspace onto another's tab, the tabs between shifting over. See
 	// endpoint_move_workspace.proto.
 	MoveWorkspace(context.Context, *connect.Request[v1.MoveWorkspaceRequest]) (*connect.Response[v1.MoveWorkspaceResponse], error)
+	// Fold one repository's space by naming the repository, for the build
+	// before spaces. See endpoint_fold_repository.proto.
 	FoldRepository(context.Context, *connect.Request[v1.FoldRepositoryRequest]) (*connect.Response[v1.FoldRepositoryResponse], error)
 	// Change one piece of the sidebar's view state (a fold, the grouping),
 	// pushed to every page on the roster stream. See

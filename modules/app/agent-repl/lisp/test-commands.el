@@ -615,18 +615,25 @@ AT-MS, or 0 when neither is given: every row states one."
         :closed (list :closed (and closed t))))
 
 (defun agent-repl-test-commands--roster (rows &optional backlogged merged)
-  "Return a decoded roster carrying ROWS: the open ones in one repo section.
-A closed one of ROWS is listed in the closed stream, as the daemon lists
-it.  BACKLOGGED is the backlog's rows.  MERGED are merged rows, which
-no stream carries: the Recently Merged summary only counts them, and
-their rows are paged (`agent-repl-test-commands--with-merged-pages')."
-  (let ((open (seq-remove #'agent-repl-roster-row-closed-p rows))
-        (closed (seq-filter #'agent-repl-roster-row-closed-p rows)))
+  "Return a decoded roster carrying ROWS: the open ones in one repo space.
+The space's lead is the repository's main workspace: the open row of ROWS
+whose directory is the repository's (`agent-repl-test-commands--main-row'),
+else one never selected, named `main (repo)' and offered as its
+repository, `repo'.  A closed one of ROWS is listed in
+the closed stream, as the daemon lists it.  BACKLOGGED is the backlog's
+rows.  MERGED are merged rows, which no stream carries: the Recently
+Merged summary only counts them, and their rows are paged
+\(`agent-repl-test-commands--with-merged-pages')."
+  (let* ((open (seq-remove #'agent-repl-roster-row-closed-p rows))
+         (closed (seq-filter #'agent-repl-roster-row-closed-p rows))
+         (main (seq-find (lambda (row) (equal (plist-get (agent-repl-roster-row-ref row) :dir) "/tmp"))
+                         open))
+         (lead (or main (agent-repl-test-commands--main-row "id-repo-main" nil))))
     (list :repository
-          (list :sections (agent-repl-test--number-tabs
-                           (list (list :key (list :repository (list :id "r" :dir "/tmp"))
-                                       :header (list :label (list :text "repo"))
-                                       :entries (agent-repl-test--row-entries open)))))
+          (list :spaces (agent-repl-test--number-tabs
+                         (list (agent-repl-test--repository-space
+                                lead "repo" (list :id "r" :dir "/tmp")
+                                (agent-repl-test--open-rows (remq main open))))))
           :backlog (list :header (list :label (list :text "Backlog"))
                         :backlog-rows (agent-repl-test--backlog-rows backlogged))
           :recently-merged (list :header (list :label (list :text "m")
@@ -2366,7 +2373,7 @@ and `--switched' to the workspace whose switch was requested of the daemon."
       ;; Act
       (agent-repl-switch-to-project)
       ;; Assert
-      (should (equal agent-repl-test-commands--offered '("shut"))))))
+      (should (equal agent-repl-test-commands--offered '("shut" "repo"))))))
 
 (ert-deftest agent-repl-test-commands-switcher-offers-a-workspace-with-no-tab-here ()
   "The daemon knows it and this Emacs has not reconciled it: still offered."
@@ -2379,7 +2386,7 @@ and `--switched' to the workspace whose switch was requested of the daemon."
       ;; Act
       (agent-repl-switch-to-project)
       ;; Assert
-      (should (equal agent-repl-test-commands--offered '("fresh"))))))
+      (should (equal agent-repl-test-commands--offered '("fresh" "repo"))))))
 
 (ert-deftest agent-repl-test-commands-switcher-selects-an-open-workspace-with-no-tab-here ()
   "Picking an open workspace this editor does not hold selects it by its ref, never reopens it."
@@ -2423,7 +2430,7 @@ and `--switched' to the workspace whose switch was requested of the daemon."
       ;; Act
       (agent-repl-switch-to-project)
       ;; Assert
-      (should (equal agent-repl-test-commands--offered '("local"))))))
+      (should (equal agent-repl-test-commands--offered '("local" "repo"))))))
 
 (ert-deftest agent-repl-test-commands-switcher-offers-a-local-workspace-off-the-roster ()
   "A live local workspace no roster push carries yet is never dropped."
@@ -2436,7 +2443,7 @@ and `--switched' to the workspace whose switch was requested of the daemon."
       ;; Act
       (agent-repl-switch-to-project)
       ;; Assert
-      (should (equal agent-repl-test-commands--offered '("local"))))))
+      (should (equal agent-repl-test-commands--offered '("local" "repo"))))))
 
 (ert-deftest agent-repl-test-commands-switcher-lists-an-open-workspace-once ()
   "A roster row whose tab is standing here is ONE candidate, not two."
@@ -2449,7 +2456,7 @@ and `--switched' to the workspace whose switch was requested of the daemon."
       ;; Act
       (agent-repl-switch-to-project)
       ;; Assert
-      (should (equal agent-repl-test-commands--offered '("here"))))))
+      (should (equal agent-repl-test-commands--offered '("here" "repo"))))))
 
 (ert-deftest agent-repl-test-commands-switcher-leaves-an-open-workspace-unaffixed ()
   "An open workspace carries no affix: it is the ordinary case."
@@ -2608,7 +2615,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
                     #'agent-repl-switch-to-project rows backlogged merged)))
       ;; Assert
       (should (equal (sort (copy-sequence offered) #'string<)
-                     '("landed" "mine" "open" "tucked"))))))
+                     '("landed" "mine" "open" "repo" "tucked"))))))
 
 (ert-deftest agent-repl-test-commands-switcher-offers-the-most-recently-selected-first ()
   "`SPC p p' offers every section's workspaces most recently selected first."
@@ -2622,7 +2629,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
     (let ((offered (agent-repl-test-commands--offered-by
                     #'agent-repl-switch-to-project rows backlogged merged)))
       ;; Assert
-      (should (equal offered '("fresh" "tucked" "landed" "mine" "stale"))))))
+      (should (equal offered '("fresh" "tucked" "landed" "mine" "stale" "repo"))))))
 
 (ert-deftest agent-repl-test-commands-switcher-ranks-a-never-selected-workspace-last ()
   "A workspace with no last-selected instant sits below every selected one."
@@ -2633,7 +2640,8 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
     (let ((offered (agent-repl-test-commands--offered-by
                     #'agent-repl-switch-to-project rows)))
       ;; Assert
-      (should (equal offered '("once" "never"))))))
+      ;; The never-selected lead walks before the never-selected member.
+      (should (equal offered '("once" "repo" "never"))))))
 
 (ert-deftest agent-repl-test-commands-switcher-keeps-roster-order-between-ties ()
   "Workspaces selected at the same instant keep the roster's own order."
@@ -2644,7 +2652,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
     (let ((offered (agent-repl-test-commands--offered-by
                     #'agent-repl-switch-to-project rows)))
       ;; Assert
-      (should (equal offered '("first" "second"))))))
+      (should (equal offered '("first" "second" "repo"))))))
 
 (ert-deftest agent-repl-test-commands-switch-to-any-offers-the-most-recently-selected-first ()
   "`SPC p P' orders every known workspace most recently selected first too."
@@ -2656,7 +2664,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
     (let ((offered (agent-repl-test-commands--offered-by
                     #'agent-repl-switch-to-any-workspace rows nil merged)))
       ;; Assert
-      (should (equal offered '("open" "landed" "by-daemon"))))))
+      (should (equal offered '("open" "landed" "by-daemon" "repo"))))))
 
 (ert-deftest agent-repl-test-commands-switch-by-recency-ranks-a-rowless-workspace-first ()
   "A live local workspace no roster push carries yet is the newest there is."
@@ -2680,7 +2688,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
     (let ((offered (agent-repl-test-commands--offered-by
                     #'agent-repl-switch-to-project rows)))
       ;; Assert
-      (should (equal offered '("mine"))))))
+      (should (equal offered '("mine" "repo"))))))
 
 (ert-deftest agent-repl-test-commands-switcher-leaves-out-a-close-with-no-record ()
   "A close that predates the daemon's record says nothing of who closed it."
@@ -2691,7 +2699,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
     (let ((offered (agent-repl-test-commands--offered-by
                     #'agent-repl-switch-to-project rows)))
       ;; Assert
-      (should (equal offered '("open"))))))
+      (should (equal offered '("open" "repo"))))))
 
 (ert-deftest agent-repl-test-commands-switcher-offers-the-25-most-recently-merged ()
   "Only the most recently merged are offered, newest first."
@@ -2703,9 +2711,10 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
     (let ((offered (agent-repl-test-commands--offered-by
                     #'agent-repl-switch-to-project nil nil merged)))
       ;; Assert
-      (should (= (length offered) agent-repl--switch-recent-limit))
+      ;; The limit, and the repository's never-selected lead after them.
+      (should (= (length offered) (1+ agent-repl--switch-recent-limit)))
       (should (equal (car offered) "m30"))
-      (should (equal (car (last offered)) "m06")))))
+      (should (equal (last offered 2) '("m06" "repo"))))))
 
 (ert-deftest agent-repl-test-commands-switcher-reads-the-three-pages-of-the-recent-merges ()
   "`SPC p p' reads just the pages holding the 25 most recently merged."
@@ -2731,7 +2740,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
                      #'agent-repl-switch-to-any-workspace nil nil merged)))
       ;; Assert
       (should (equal (list agent-repl-test-commands--pages-read (length offered))
-                     '((0 1 2 3 4) 45))))))
+                     '((0 1 2 3 4) 46))))))
 
 (ert-deftest agent-repl-test-commands-switcher-marks-a-paged-workspace-merged ()
   "A paged merged workspace keeps the merged section, so its line says merged."
@@ -2742,7 +2751,8 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
       (agent-repl-test-commands--with-merged-pages
           (list (agent-repl-test-commands--merged-row "landed" 700))
         ;; Act
-        (let ((entry (car (agent-repl--switch-candidates))))
+        (let ((entry (seq-find (lambda (entry) (equal (plist-get entry :name) "landed"))
+                               (agent-repl--switch-candidates))))
           ;; Assert
           (should (equal (list (plist-get entry :name) (plist-get entry :section)
                                (agent-repl--switch-state-label entry))
@@ -2781,9 +2791,10 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
     (let ((offered (agent-repl-test-commands--offered-by
                     #'agent-repl-switch-to-project rows)))
       ;; Assert
-      (should (= (length offered) agent-repl--switch-recent-limit))
+      ;; The limit, and the repository's never-selected lead after them.
+      (should (= (length offered) (1+ agent-repl--switch-recent-limit)))
       (should (equal (car offered) "c30"))
-      (should (equal (car (last offered)) "c06")))))
+      (should (equal (last offered 2) '("c06" "repo"))))))
 
 ;;;; ---- `SPC p p' offers a recently closed workspace for a while ----
 
@@ -2809,7 +2820,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
   (let ((rows (list (agent-repl-test-commands--closed-row
                      "by-agent" :agent (agent-repl-test-commands--ago (* 71 agent-repl-test-commands--hour-ms))))))
     ;; Act / Assert
-    (should (equal (agent-repl-test-commands--offered-at rows) '("by-agent")))))
+    (should (equal (agent-repl-test-commands--offered-at rows) '("by-agent" "repo")))))
 
 (ert-deftest agent-repl-test-commands-switcher-offers-what-the-daemon-closed-within-three-days ()
   "A workspace the daemon closed under three days ago is offered."
@@ -2817,7 +2828,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
   (let ((rows (list (agent-repl-test-commands--closed-row
                      "by-daemon" :daemon (agent-repl-test-commands--ago agent-repl-test-commands--hour-ms)))))
     ;; Act / Assert
-    (should (equal (agent-repl-test-commands--offered-at rows) '("by-daemon")))))
+    (should (equal (agent-repl-test-commands--offered-at rows) '("by-daemon" "repo")))))
 
 (ert-deftest agent-repl-test-commands-switcher-leaves-out-what-an-agent-closed-three-days-ago ()
   "A workspace an agent closed three days ago or more is left to `SPC p P'."
@@ -2826,7 +2837,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
                     (agent-repl-test-commands--closed-row
                      "by-agent" :agent (agent-repl-test-commands--ago agent-repl--switch-closed-window-ms)))))
     ;; Act / Assert
-    (should (equal (agent-repl-test-commands--offered-at rows) '("open")))))
+    (should (equal (agent-repl-test-commands--offered-at rows) '("open" "repo")))))
 
 (ert-deftest agent-repl-test-commands-switcher-offers-what-a-merge-closed-within-a-day ()
   "A workspace a merge closed under a day ago is offered."
@@ -2834,7 +2845,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
   (let ((rows (list (agent-repl-test-commands--closed-row
                      "by-merge" :merge (agent-repl-test-commands--ago (* 23 agent-repl-test-commands--hour-ms))))))
     ;; Act / Assert
-    (should (equal (agent-repl-test-commands--offered-at rows) '("by-merge")))))
+    (should (equal (agent-repl-test-commands--offered-at rows) '("by-merge" "repo")))))
 
 (ert-deftest agent-repl-test-commands-switcher-leaves-out-what-a-merge-closed-a-day-ago ()
   "A workspace a merge closed a day ago or more is left to `SPC p P'."
@@ -2843,7 +2854,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
                     (agent-repl-test-commands--closed-row
                      "by-merge" :merge (agent-repl-test-commands--ago agent-repl--switch-merged-window-ms)))))
     ;; Act / Assert
-    (should (equal (agent-repl-test-commands--offered-at rows) '("open")))))
+    (should (equal (agent-repl-test-commands--offered-at rows) '("open" "repo")))))
 
 (ert-deftest agent-repl-test-commands-switcher-offers-every-merge-within-a-day-past-the-limit ()
   "Every workspace merged under a day ago is offered, however many there are."
@@ -2854,7 +2865,8 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
     ;; Act
     (let ((offered (agent-repl-test-commands--offered-at nil merged)))
       ;; Assert
-      (should (= (length offered) 30)))))
+      ;; Every merge, and the repository's lead.
+      (should (= (length offered) 31)))))
 
 (ert-deftest agent-repl-test-commands-switcher-still-offers-the-limit-of-older-merges ()
   "Past a day, the most recently merged are still offered up to the limit."
@@ -2866,7 +2878,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
     ;; Act
     (let ((offered (agent-repl-test-commands--offered-at nil merged)))
       ;; Assert
-      (should (= (length offered) agent-repl--switch-recent-limit))
+      (should (= (length offered) (1+ agent-repl--switch-recent-limit)))
       (should (member "m01" offered))
       (should-not (member "m26" offered)))))
 
@@ -2876,7 +2888,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
   (let ((rows (list (agent-repl-test-commands--closed-row
                      "mine" :user (agent-repl-test-commands--ago (* 2 agent-repl--switch-closed-window-ms))))))
     ;; Act / Assert
-    (should (equal (agent-repl-test-commands--offered-at rows) '("mine")))))
+    (should (equal (agent-repl-test-commands--offered-at rows) '("mine" "repo")))))
 
 (ert-deftest agent-repl-test-commands-switch-to-any-offers-every-known-workspace ()
   "`SPC p P' offers every known workspace, however it was closed."
@@ -2891,7 +2903,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
     (let ((offered (agent-repl-test-commands--offered-by
                     #'agent-repl-switch-to-any-workspace rows nil merged)))
       ;; Assert
-      (should (= (length offered) 33))
+      (should (= (length offered) 34))
       (should (member "by-daemon" offered))
       (should (member "old" offered)))))
 
@@ -3232,7 +3244,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
       ;; Act
       (agent-repl-switch-to-project)
       ;; Assert
-      (should (equal agent-repl-test-commands--offered '("here Fix it")))
+      (should (equal agent-repl-test-commands--offered '("here Fix it" "repo")))
       (should (equal agent-repl-test-commands--switched "here")))))
 
 (ert-deftest agent-repl-test-commands-switch-affixation-draws-mark-and-columns ()
@@ -3395,7 +3407,8 @@ when a main workspace is named."
 (defun agent-repl-test-commands--main-row (id updated-ms)
   "Return the decoded row of the fixture repository's MAIN workspace.
 Its directory is the repository's own (`agent-repl-test-commands--roster'
-keys its section by \"/tmp\"), which is what makes it the main one."
+keys its space by \"/tmp\"), which is what makes it the main one, and so
+the space's lead."
   (let ((row (agent-repl-test-commands--row "main (repo)" id updated-ms)))
     (plist-put (plist-get row :workspace) :workspace (list :id id :dir "/tmp"))
     row))
@@ -3419,19 +3432,114 @@ keys its section by \"/tmp\"), which is what makes it the main one."
   ;; Arrange / Act / Assert
   (should (equal (agent-repl--switch-hoist-main (list "b" "a") nil) '("b" "a"))))
 
-(ert-deftest agent-repl-test-commands-switch-repository-main-finds-the-sections-main ()
-  "The main workspace is the offered one whose directory is the repository's."
+(defun agent-repl-test-commands--repo-space (&optional kind)
+  "Return the fixture repository's space decoration, of KIND (`:repository' by default)."
+  (list :name (list :text "repo")
+        :kind (pcase (or kind :repository)
+                (:repository (list :arm :repository
+                                   :value (list :key (list :repository (list :id "r" :dir "/tmp"))
+                                                :divergence (list :state (list :arm :pending :value nil)))))
+                (:subsection (list :arm :subsection
+                                   :value (list :key (list :subsection-id "s")))))))
+
+(ert-deftest agent-repl-test-commands-switch-repository-main-finds-the-spaces-main ()
+  "The main workspace is the offered entry leading the repository's space."
   ;; Arrange
   (let* ((rows (list (agent-repl-test-commands--row "feature" "id-feature" 200)
                      (agent-repl-test-commands--main-row "id-main" 100)))
          (agent-repl-roster-view (agent-repl-test-commands--roster rows))
          (alist (list (cons "feature" (list :dir "/tmp/feature"))
-                      (cons "main (repo)" (list :dir "/tmp")))))
+                      (cons "repo" (list :dir "/tmp" :space (agent-repl-test-commands--repo-space))))))
     (cl-letf (((symbol-function 'agent-repl--ws-get)
                (lambda (ws key) (and (equal ws "feature") (eq key :ref)
                                      (list :id "id-feature" :dir "/tmp/feature")))))
       ;; Act / Assert
-      (should (equal (agent-repl--switch-repository-main alist "feature") "main (repo)")))))
+      (should (equal (agent-repl--switch-repository-main alist "feature") "repo")))))
+
+(ert-deftest agent-repl-test-commands-switch-repository-main-ignores-an-entry-at-the-repository-directory ()
+  "An entry on the repository's directory that leads no space is no main: the space decides."
+  ;; Arrange
+  (let* ((rows (list (agent-repl-test-commands--row "feature" "id-feature" 200)))
+         (agent-repl-roster-view (agent-repl-test-commands--roster rows))
+         (alist (list (cons "feature" (list :dir "/tmp/feature"))
+                      (cons "impostor" (list :dir "/tmp")))))
+    (cl-letf (((symbol-function 'agent-repl--ws-get)
+               (lambda (ws key) (and (equal ws "feature") (eq key :ref)
+                                     (list :id "id-feature" :dir "/tmp/feature")))))
+      ;; Act / Assert
+      (should-not (agent-repl--switch-repository-main alist "feature")))))
+
+(ert-deftest agent-repl-test-commands-switcher-offers-a-repository-lead-under-its-repository-name ()
+  "A repository's lead is offered under its space's name, never its own workspace name."
+  ;; Arrange
+  (let ((rows (list (agent-repl-test-commands--main-row "id-main" 100))))
+    ;; Act
+    (let ((offered (agent-repl-test-commands--offered-by #'agent-repl-switch-to-project rows)))
+      ;; Assert
+      (should (equal offered '("repo"))))))
+
+(ert-deftest agent-repl-test-commands-switcher-candidate-carries-the-space-it-leads ()
+  "A lead's switcher entry carries its space, the one the label and mark are read from."
+  ;; Arrange
+  (let ((agent-repl-roster-view (agent-repl-test-commands--roster nil)))
+    (cl-letf (((symbol-function 'agent-repl--live-ws-names) (lambda () nil))
+              ((symbol-function 'agent-repl--ws-by-ref-id) (lambda (_id) nil)))
+      (agent-repl-test-commands--with-merged-pages nil
+        ;; Act
+        (let ((entry (car (agent-repl--switch-candidates))))
+          ;; Assert
+          (should (equal (list (plist-get entry :name)
+                               (agent-repl--switch-space-kind entry)
+                               (agent-repl-roster-row-name (plist-get entry :row)))
+                         '("repo" :repository "main (repo)"))))))))
+
+(ert-deftest agent-repl-test-commands-switcher-selecting-a-repository-selects-its-lead ()
+  "Choosing a repository's line selects its lead workspace by ref, as any open workspace."
+  ;; Arrange
+  (agent-repl-test-commands--switcher nil nil
+    (cl-letf (((symbol-function 'agent-repl--ws-by-ref-id) (lambda (_id) nil))
+              ((symbol-function 'completing-read)
+               (agent-repl-test-commands--pick "repo")))
+      ;; Act
+      (agent-repl-switch-to-project)
+      ;; Assert
+      (should (equal (plist-get agent-repl-test-commands--switched-ref :id) "id-repo-main")))))
+
+(ert-deftest agent-repl-test-commands-switch-entry-name-of-a-subsection-lead-is-its-space-name ()
+  "A subsection's lead is listed under its subsection's name too."
+  ;; Arrange
+  (let ((row (agent-repl-test-commands--row "sub-lead" "id-sub" 100))
+        (space (list :name (list :text "Reviews")
+                     :kind (list :arm :subsection :value (list :key (list :subsection-id "id-sub"))))))
+    ;; Act / Assert
+    (should (equal (agent-repl--switch-entry-name row space nil "id-sub") "Reviews"))))
+
+(ert-deftest agent-repl-test-commands-switch-entry-name-of-an-ordinary-row-is-its-own ()
+  "A row that leads no space keeps its own name."
+  ;; Arrange
+  (let ((row (agent-repl-test-commands--row "feature" "id-feature" 100)))
+    ;; Act / Assert
+    (should (equal (agent-repl--switch-entry-name row nil nil "id-feature") "feature"))))
+
+(ert-deftest agent-repl-test-commands-switch-mark-of-a-repository-lead-is-the-repository-glyph ()
+  "A repository's lead draws the repository mark in its status color."
+  ;; Arrange
+  (let ((entry (list :row (agent-repl-test-commands--main-row "id-main" 100)
+                     :section :repository
+                     :space (agent-repl-test-commands--repo-space))))
+    ;; Act / Assert
+    (should (equal (substring-no-properties (agent-repl--switch-mark entry))
+                   agent-repl--switch-repository-glyph))))
+
+(ert-deftest agent-repl-test-commands-switch-mark-of-a-subsection-lead-is-its-status-mark ()
+  "Only a repository's lead takes the repository mark; a subsection's draws its status."
+  ;; Arrange
+  (let ((entry (list :row (agent-repl-test-commands--row "sub-lead" "id-sub" 100)
+                     :section :repository
+                     :space (agent-repl-test-commands--repo-space :subsection))))
+    ;; Act / Assert
+    (should-not (equal (substring-no-properties (agent-repl--switch-mark entry))
+                       agent-repl--switch-repository-glyph))))
 
 (ert-deftest agent-repl-test-commands-switch-repository-main-nil-off-the-roster ()
   "A workspace no roster section holds names no repository, so no main."
@@ -3674,7 +3782,8 @@ and its own UI's name matcher, so the two UIs cannot drift."
       (should-not (boundp 'ivy-sort-matches-functions-alist)))))
 
 (ert-deftest agent-repl-test-commands-switcher-hands-the-main-to-the-table ()
-  "`SPC p p' finds the current repository's main and tops narrowed matches with it."
+  "`SPC p p' finds the current repository's main and tops narrowed matches with it.
+The main is the repository's lead, offered under the repository's name."
   ;; Arrange
   (let ((sorted nil))
     (agent-repl-test-commands--switcher
@@ -3690,13 +3799,13 @@ and its own UI's name matcher, so the two UIs cannot drift."
                 ((symbol-function 'completing-read)
                  (lambda (_prompt table &rest _)
                    (setq sorted (funcall (alist-get 'display-sort-function
-                                                    (cdr (funcall table "main" nil 'metadata)))
-                                         (list "main-guard" "main (repo)")))
+                                                    (cdr (funcall table "r" nil 'metadata)))
+                                         (list "main-guard" "repo")))
                    "feature")))
         ;; Act
         (agent-repl-switch-to-project)
         ;; Assert
-        (should (equal sorted '("main (repo)" "main-guard")))))))
+        (should (equal sorted '("repo" "main-guard")))))))
 
 ;;;; ---- A project switch lands on the workspace's own panel ----
 

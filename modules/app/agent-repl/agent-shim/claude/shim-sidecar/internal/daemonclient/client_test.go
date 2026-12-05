@@ -18,7 +18,6 @@ import (
 	"agentrepl/proto/agentrepl/v1/agentreplv1connect"
 	frontendv1 "agentrepl/proto/frontend/v1"
 	workspacev1 "agentrepl/proto/workspace/v1"
-	"agentrepl/protohelpers/rosterwalk"
 	"agentrepl/shim-claude-sidecar/internal/logging"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -435,11 +434,9 @@ func TestForwardTakesTransportPathWhenRosterStreamErrors(t *testing.T) {
 
 func rosterResponse(ref *workspacev1.WorkspaceRef) *agentreplv1.WatchWorkspaceRosterResponse {
 	return &agentreplv1.WatchWorkspaceRosterResponse{Push: &agentreplv1.WatchWorkspaceRosterResponse_Streams{Streams: firstPush(&frontendv1.WorkspaceRoster{
-		Repository: &frontendv1.RosterRepositoryView{Sections: []*frontendv1.RosterRepoSection{{
-			Entries: rosterwalk.RowEntries([]*frontendv1.RosterOpenRow{{Row: &frontendv1.RosterRow{
-				Workspace: &frontendv1.RosterRowWorkspace{Workspace: copyWorkspaceRef(ref)},
-			}}}),
-		}}},
+		Repository: &frontendv1.RosterRepositoryView{Spaces: []*frontendv1.RosterOpenRow{{Row: &frontendv1.RosterRow{
+			Workspace: &frontendv1.RosterRowWorkspace{Workspace: copyWorkspaceRef(ref)},
+		}}}},
 	})}}
 }
 
@@ -985,9 +982,7 @@ func rosterResponseFor(refs []*workspacev1.WorkspaceRef) *agentreplv1.WatchWorks
 		}})
 	}
 	return &agentreplv1.WatchWorkspaceRosterResponse{Push: &agentreplv1.WatchWorkspaceRosterResponse_Streams{Streams: firstPush(&frontendv1.WorkspaceRoster{
-		Repository: &frontendv1.RosterRepositoryView{Sections: []*frontendv1.RosterRepoSection{{
-			Entries: rosterwalk.RowEntries(rows),
-		}}},
+		Repository: &frontendv1.RosterRepositoryView{Spaces: rows},
 	})}}
 }
 
@@ -1239,11 +1234,11 @@ func TestWorkspaceRefInRosterReadsEveryStreamOfTheFirstPush(t *testing.T) {
 	}
 	push := func(open, backlog, closed *frontendv1.RosterRow) *frontendv1.RosterPush {
 		out := firstPush(&frontendv1.WorkspaceRoster{
-			Repository: &frontendv1.RosterRepositoryView{Sections: []*frontendv1.RosterRepoSection{{}}},
+			Repository: &frontendv1.RosterRepositoryView{},
 			Backlog:    &frontendv1.RosterBacklogSection{BacklogRows: &frontendv1.RosterBacklogRows{}},
 		})
 		if open != nil {
-			out.Workspaces.Repository.Sections[0].Entries = rosterwalk.RowEntries([]*frontendv1.RosterOpenRow{{Row: open}})
+			out.Workspaces.Repository.Spaces = []*frontendv1.RosterOpenRow{{Row: open}}
 		}
 		if backlog != nil {
 			out.Workspaces.Backlog.BacklogRows.Rows = []*frontendv1.RosterBacklogRow{{Row: backlog}}

@@ -11,6 +11,7 @@ import (
 	"agent-repld/internal/ids"
 	"agent-repld/internal/workspace"
 	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsm/wsmtest"
 )
 
 var now = time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
@@ -27,18 +28,18 @@ func (d *fakeDB) ListUserAttention(context.Context) ([]wsm.UserAttention, error)
 	return d.stamps, d.stampErr
 }
 
-// fakeFolder records each fold as "kind:target" and fails the ones in failing.
+// fakeFolder records each fold as "space:lead" and fails the ones in failing.
 type fakeFolder struct {
 	folds     []string
 	requester []workspace.FoldRequester
 	failing   map[string]error
 }
 
-func (f *fakeFolder) record(kind, target string, folded bool, r workspace.FoldRequester) error {
+func (f *fakeFolder) FoldSpace(_ context.Context, lead ids.WorkspaceID, folded bool, r workspace.FoldRequester) error {
 	if !folded {
 		panic("the sweep never expands")
 	}
-	key := kind + ":" + target
+	key := "space:" + string(lead)
 	if err := f.failing[key]; err != nil {
 		return err
 	}
@@ -46,16 +47,6 @@ func (f *fakeFolder) record(kind, target string, folded bool, r workspace.FoldRe
 	f.requester = append(f.requester, r)
 	return nil
 }
-func (f *fakeFolder) FoldRepository(_ context.Context, id ids.RepoID, folded bool, r workspace.FoldRequester) error {
-	return f.record("repository", string(id), folded, r)
-}
-func (f *fakeFolder) FoldSubsection(_ context.Context, id ids.SubsectionID, folded bool, r workspace.FoldRequester) error {
-	return f.record("subsection", string(id), folded, r)
-}
-func (f *fakeFolder) FoldChildren(_ context.Context, id ids.WorkspaceID, folded bool, r workspace.FoldRequester) error {
-	return f.record("children", string(id), folded, r)
-}
-
 func prompt(ws string, ago time.Duration) wsm.UserAttention {
 	return wsm.UserAttention{Kind: wsm.AttentionPrompt, Target: ws, At: now.Add(-ago)}
 }
@@ -70,15 +61,18 @@ func parent(id string) *wsm.WorkspaceID { w := wsm.WorkspaceID(id); return &w }
 // world is one repository with a subsection holding a family (root > child)
 // and a loner in no subsection.
 func world() wsm.Arrangement {
-	return wsm.Arrangement{
+	arr := wsm.Arrangement{
 		Repositories: []wsm.Repository{{ID: "repo"}},
 		Subsections:  []wsm.Subsection{{ID: "sub", Repo: "repo"}},
 		Workspaces: []wsm.Workspace{
 			{ID: "root", Repo: "repo", Subsection: sub("sub")},
 			{ID: "child", Repo: "repo", Parent: parent("root"), Subsection: sub("sub")},
 			{ID: "loner", Repo: "repo"},
+			{ID: "main", Repo: "repo", Leads: wsm.SpaceRepository},
 		},
 	}
+	arr.SpaceLeads = wsmtest.SpaceLeads(arr.Workspaces, arr.Repositories, arr.Subsections)
+	return arr
 }
 
 func run(t *testing.T, db *fakeDB, folder *fakeFolder) (*dlog.TestSurfaces, error) {
@@ -100,17 +94,17 @@ func TestSweepFoldsWhatNoMemberWasPromptedInSixHours(t *testing.T) {
 	}{
 		{
 			name: "no prompt ever folds every section",
-			want: []string{"repository:repo", "subsection:sub", "children:root"},
+			want: []string{"space:main", "space:sub", "space:root"},
 		},
 		{
 			name:   "a prompt just under six hours old to the loner spares the repository section only",
 			stamps: []wsm.UserAttention{prompt("loner", IdleAfter-time.Minute)},
-			want:   []string{"subsection:sub", "children:root"},
+			want:   []string{"space:sub", "space:root"},
 		},
 		{
 			name:   "a prompt exactly six hours old no longer spares",
 			stamps: []wsm.UserAttention{prompt("loner", IdleAfter)},
-			want:   []string{"repository:repo", "subsection:sub", "children:root"},
+			want:   []string{"space:main", "space:sub", "space:root"},
 		},
 		{
 			name:   "a recent prompt to the child spares its parent's children, the subsection and the repository",
@@ -119,38 +113,39 @@ func TestSweepFoldsWhatNoMemberWasPromptedInSixHours(t *testing.T) {
 		{
 			name:   "a recent prompt to the root spares the subsection and repository but not the root's own children",
 			stamps: []wsm.UserAttention{prompt("root", time.Minute)},
-			want:   []string{"children:root"},
+			want:   []string{"space:root"},
 		},
 		{
 			name:   "an open of the subsection under an hour ago spares it",
 			stamps: []wsm.UserAttention{open(wsm.AttentionOpenedSubsection, "sub", 59*time.Minute)},
-			want:   []string{"repository:repo", "children:root"},
+			want:   []string{"space:main", "space:root"},
 		},
 		{
 			name:   "an open of the subsection an hour ago no longer spares it",
 			stamps: []wsm.UserAttention{open(wsm.AttentionOpenedSubsection, "sub", time.Hour)},
-			want:   []string{"repository:repo", "subsection:sub", "children:root"},
+			want:   []string{"space:main", "space:sub", "space:root"},
 		},
 		{
 			name:   "an open of the repository under an hour ago spares it",
 			stamps: []wsm.UserAttention{open(wsm.AttentionOpenedRepository, "repo", time.Minute)},
-			want:   []string{"subsection:sub", "children:root"},
+			want:   []string{"space:sub", "space:root"},
 		},
 		{
 			name:   "an open of root's children under an hour ago spares them",
 			stamps: []wsm.UserAttention{open(wsm.AttentionOpenedChildren, "root", time.Minute)},
-			want:   []string{"repository:repo", "subsection:sub"},
+			want:   []string{"space:main", "space:sub"},
 		},
 		{
 			name:   "an open stamp of another target spares nothing",
 			stamps: []wsm.UserAttention{open(wsm.AttentionOpenedSubsection, "elsewhere", time.Minute)},
-			want:   []string{"repository:repo", "subsection:sub", "children:root"},
+			want:   []string{"space:main", "space:sub", "space:root"},
 		},
 		{
 			name: "folds already folded are left alone",
 			mutate: func(db *fakeDB) {
-				db.arr.Repositories[0].Folded = true
-				db.arr.Subsections[0].Folded = true
+				// Each space's fold is its lead's children fold.
+				db.arr.Workspaces[3].ChildrenFolded = true
+				db.arr.SpaceLeads[0].ChildrenFolded = true
 				db.arr.Workspaces[0].ChildrenFolded = true
 			},
 		},
@@ -215,7 +210,7 @@ func TestSweepFoldsCarryTheSweepAsRequester(t *testing.T) {
 func TestSweepRecordsAFailedFoldAndStillRunsTheRest(t *testing.T) {
 	// Arrange
 	boom := errors.New("holds_current")
-	folder := &fakeFolder{failing: map[string]error{"subsection:sub": boom}}
+	folder := &fakeFolder{failing: map[string]error{"space:sub": boom}}
 
 	// Act
 	log, err := run(t, &fakeDB{arr: world()}, folder)
@@ -224,7 +219,7 @@ func TestSweepRecordsAFailedFoldAndStillRunsTheRest(t *testing.T) {
 	if !errors.Is(err, boom) {
 		t.Fatalf("err = %v, want the failed fold surfaced", err)
 	}
-	if want := []string{"repository:repo", "children:root"}; !slices.Equal(folder.folds, want) {
+	if want := []string{"space:main", "space:root"}; !slices.Equal(slices.Sorted(slices.Values(folder.folds)), want) {
 		t.Fatalf("folds = %v, want the others still run: %v", folder.folds, want)
 	}
 	rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opSweep})
@@ -283,5 +278,27 @@ func TestNewRefusesEachMissingCollaborator(t *testing.T) {
 				t.Fatal("New accepted a missing collaborator")
 			}
 		})
+	}
+}
+
+func TestSweepRecordsARepositoryWithNoLeadAndSweepsTheRest(t *testing.T) {
+	// Arrange: a store the tree's triggers never allow, its repository leaderless.
+	db := &fakeDB{arr: world()}
+	db.arr.Workspaces = db.arr.Workspaces[:3]
+	folder := &fakeFolder{}
+
+	// Act
+	log, err := run(t, db, folder)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("Sweep: %v", err)
+	}
+	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Operation: opSweep, Level: dlog.LevelError,
+		Match: func(rec dlog.Record) bool { return rec.Context["repo_id"] == "repo" }}); !ok {
+		t.Fatalf("records = %v, want the leaderless repository recorded at error", log.Records())
+	}
+	if want := []string{"space:root", "space:sub"}; !slices.Equal(slices.Sorted(slices.Values(folder.folds)), want) {
+		t.Fatalf("folds = %v, want %v: the rest still swept", folder.folds, want)
 	}
 }

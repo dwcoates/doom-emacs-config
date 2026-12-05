@@ -49,6 +49,7 @@ import (
 	"agent-repld/internal/unconfigured"
 	"agent-repld/internal/unconfigured/unconfiguredtest"
 	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsm/wsmtest"
 )
 
 // fixedNow is the instant every stamping assertion is made against.
@@ -246,6 +247,8 @@ type fakeDB struct {
 	viewErr              error
 	// workspaceErr fails the one-workspace read, which the map cannot.
 	workspaceErr error
+	// leadOfErr fails LeadOf, the read of a repository's lead of a kind.
+	leadOfErr error
 	// setBackloggedErr fails the backlogged-flag write.
 	setBackloggedErr error
 	// familyBackloggedErr fails HideFamily and ShowFamily.
@@ -759,6 +762,19 @@ func (d *fakeDB) Workspace(_ context.Context, id ids.WorkspaceID) (wsm.Workspace
 	return ws, nil
 }
 
+// LeadOf answers REPO's lead of KIND among the fixture's workspaces.
+func (d *fakeDB) LeadOf(_ context.Context, kind wsm.SpaceKind, repo ids.RepoID) (wsm.Lead, bool, error) {
+	if d.leadOfErr != nil {
+		return wsm.Lead{}, false, d.leadOfErr
+	}
+	for _, ws := range d.workspaces {
+		if ws.Repo == repo && ws.Leads == kind {
+			return wsm.Lead{Workspace: ws.ID}, true, nil
+		}
+	}
+	return wsm.Lead{}, false, nil
+}
+
 func (d *fakeDB) WorkspaceByDir(_ context.Context, dir string) (wsm.Workspace, error) {
 	if d.workspaceByDirErr != nil && (d.workspaceByDirErrAt == "" || d.workspaceByDirErrAt == dir) {
 		return wsm.Workspace{}, d.workspaceByDirErr
@@ -945,7 +961,8 @@ func (d *fakeDB) ReadArrangement(ctx context.Context) (wsm.Arrangement, error) {
 	if err != nil {
 		return wsm.Arrangement{}, err
 	}
-	return wsm.Arrangement{Workspaces: workspaces, Repositories: repositories, Subsections: d.subsections}, nil
+	return wsm.Arrangement{Workspaces: workspaces, Repositories: repositories, Subsections: d.subsections,
+		SpaceLeads: wsmtest.SpaceLeads(workspaces, repositories, d.subsections)}, nil
 }
 
 // arrange records one arrangement write, or fails it with arrangeErr.
@@ -4779,8 +4796,11 @@ func (f *fixture) workspace(id ids.WorkspaceID, dir string) wsm.Workspace {
 	f.db.with(ws)
 	// A REAL DIRECTORY, because the roster no longer publishes a repository
 	// whose main worktree is gone (`withoutGoneRepositories'). The workspace's
-	// own parent is one the caller's `t.TempDir()' already made.
-	f.db.repositories = append(f.db.repositories, wsm.Repository{ID: "repo-1", Dir: filepath.Dir(dir)})
+	// own parent is one the caller's `t.TempDir()' already made. The
+	// repository is registered once, as the store holds it.
+	if !slices.ContainsFunc(f.db.repositories, func(r wsm.Repository) bool { return r.ID == "repo-1" }) {
+		f.db.repositories = append(f.db.repositories, wsm.Repository{ID: "repo-1", Dir: filepath.Dir(dir)})
+	}
 	return ws
 }
 

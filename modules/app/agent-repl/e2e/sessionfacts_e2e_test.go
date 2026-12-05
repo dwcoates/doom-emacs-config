@@ -65,8 +65,8 @@ func sfNewWorkspace(t *testing.T) (*stack.World, *workspacev1.WorkspaceRef, stri
 	// rate-limit event any case provokes moves, so these steps take a group
 	// World of their own rather than the shared one.
 	w := stack.GroupWorld(t, "weekly-allowance", stack.WorldOpts{})
-	repo, ws := w.NewRepoWorkspace(t)
-	return w, ws, repo.Dir
+	_, ws := w.NewRepoWorkspace(t)
+	return w, ws, ws.GetDir()
 }
 
 // sfAwaitConclusion waits for the turn's settled response bubble and asserts

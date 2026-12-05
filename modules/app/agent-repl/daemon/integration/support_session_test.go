@@ -107,7 +107,7 @@ func shortTimeout(t *testing.T, parent context.Context, d time.Duration) context
 // answered, and the answer spawns the one it resumes through (answerShim).
 func (f *fixture) awaitGateShimStoodDown() {
 	f.t.Helper()
-	f.d.AwaitWorkspaceLogRecord(f.repo.Dir, "the cold gate's shim stood down", func(r harness.LogRecord) bool {
+	f.d.AwaitWorkspaceLogRecord(f.ws.GetDir(), "the cold gate's shim stood down", func(r harness.LogRecord) bool {
 		return r.Message == "stood the cold gate's shim down; the gate stands until it is answered"
 	})
 }
@@ -139,7 +139,7 @@ func (f *fixture) answerShim() *harness.ShimControl {
 func (f *fixture) gateAttempt() *shimv1.StartSessionRequest {
 	f.t.Helper()
 	req := &shimv1.StartSessionRequest{}
-	f.d.AwaitShimLoggedRequestMatching(f.repo.Dir, harness.RPCStartSession, "the resume the cold gate was raised on", req, func() bool {
+	f.d.AwaitShimLoggedRequestMatching(f.ws.GetDir(), harness.RPCStartSession, "the resume the cold gate was raised on", req, func() bool {
 		return req.GetResume() != nil
 	})
 	return req

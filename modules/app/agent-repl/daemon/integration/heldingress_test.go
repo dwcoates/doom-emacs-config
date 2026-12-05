@@ -101,8 +101,8 @@ func TestIngestedHeldPromptsWaitBehindTheRunningTurnInOrderInTheHeldTray(t *test
 	holds := f.d.WatchHolds(f.ws)
 
 	// Act
-	heldWrite(t, f.d.StateDir, "held_20260928T120001.000000001_aaaaaaaa_k-h1.json", f.repo.Dir, "k-h1", "the first held prompt")
-	heldWrite(t, f.d.StateDir, "held_20260928T120001.000000002_aaaaaaaa_k-h2.json", f.repo.Dir, "k-h2", "the second held prompt")
+	heldWrite(t, f.d.StateDir, "held_20260928T120001.000000001_aaaaaaaa_k-h1.json", f.ws.GetDir(), "k-h1", "the first held prompt")
+	heldWrite(t, f.d.StateDir, "held_20260928T120001.000000002_aaaaaaaa_k-h2.json", f.ws.GetDir(), "k-h2", "the second held prompt")
 
 	// Assert: the tray shows both, in the order they were written.
 	got := awaitView(t, f, holds, "both ingested prompts in the held tray", func(tray *frontendv1.FeedHeld) bool {
@@ -111,7 +111,7 @@ func TestIngestedHeldPromptsWaitBehindTheRunningTurnInOrderInTheHeldTray(t *test
 	if texts := heldTexts(got); texts[0] != "the first held prompt" || texts[1] != "the second held prompt" {
 		t.Fatalf("held tray = %v, want the two prompts in written order", texts)
 	}
-	awaitHeldRecord(t, f.d, f.repo.Dir, "daemon.heldingress.ingest", "k-h2")
+	awaitHeldRecord(t, f.d, f.ws.GetDir(), "daemon.heldingress.ingest", "k-h2")
 	assertIngressEmpty(t, f.d.StateDir)
 
 	// Act: the running turn ends.
@@ -128,8 +128,8 @@ func TestADaemonStartIngestsHeldPromptsWrittenWhileNoDaemonServed(t *testing.T) 
 	// Arrange: the daemon is gone, and the client writes two prompts.
 	f := newOpened(t, harness.Opts{DurableState: true})
 	f.d.Stop()
-	heldWrite(t, f.d.StateDir, "held_20260928T120001.000000001_aaaaaaaa_k-d1.json", f.repo.Dir, "k-d1", "written while down, first")
-	heldWrite(t, f.d.StateDir, "held_20260928T120001.000000002_aaaaaaaa_k-d2.json", f.repo.Dir, "k-d2", "written while down, second")
+	heldWrite(t, f.d.StateDir, "held_20260928T120001.000000001_aaaaaaaa_k-d1.json", f.ws.GetDir(), "k-d1", "written while down, first")
+	heldWrite(t, f.d.StateDir, "held_20260928T120001.000000002_aaaaaaaa_k-d2.json", f.ws.GetDir(), "k-d2", "written while down, second")
 
 	// Act
 	nd := harness.StartDaemon(t, harness.Opts{StateDir: f.d.StateDir})
@@ -147,7 +147,7 @@ func TestADaemonStartIngestsHeldPromptsWrittenWhileNoDaemonServed(t *testing.T) 
 	if texts := heldTexts(got); texts[0] != "written while down, second" {
 		t.Fatalf("held tray = %v, want the second-written prompt", texts)
 	}
-	awaitHeldRecord(t, nd, f.repo.Dir, "daemon.heldingress.ingest", "k-d2")
+	awaitHeldRecord(t, nd, f.ws.GetDir(), "daemon.heldingress.ingest", "k-d2")
 	assertIngressEmpty(t, nd.StateDir)
 }
 
@@ -186,7 +186,7 @@ func TestDuringAHandoverOnlyTheServingDaemonIngestsAHeldPrompt(t *testing.T) {
 	})
 
 	// Act: the client writes a prompt while neither daemon serves the workspace.
-	path := heldWrite(t, d.StateDir, "held_20260928T120001.000000001_aaaaaaaa_k-handover.json", f.repo.Dir, "k-handover", "written mid-handover")
+	path := heldWrite(t, d.StateDir, "held_20260928T120001.000000001_aaaaaaaa_k-handover.json", f.ws.GetDir(), "k-handover", "written mid-handover")
 	body, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read the entry: %v", err)
@@ -205,7 +205,7 @@ func TestDuringAHandoverOnlyTheServingDaemonIngestsAHeldPrompt(t *testing.T) {
 	}
 
 	// Assert: the successor, and only the successor, ingested it.
-	ingested := d.AwaitLogRecord(harness.WorkspaceLogPath(f.repo.Dir, "daemon"), "the successor's ingest", func(r harness.LogRecord) bool {
+	ingested := d.AwaitLogRecord(harness.WorkspaceLogPath(f.ws.GetDir(), "daemon"), "the successor's ingest", func(r harness.LogRecord) bool {
 		return r.Operation == "daemon.heldingress.ingest" && r.Level == "info" && r.Context["idempotency_key"] == "k-handover"
 	})
 	if ingested.PID == d.PID() {
@@ -238,7 +238,7 @@ func TestAPromptHeldAcrossAShutdownIsDeliveredWhenTheNextSessionComesUp(t *testi
 	f := newOpened(t, harness.Opts{DurableState: true})
 	f.shim.ExpectStartSession()
 	shutdownNow(t, f.d)
-	heldWrite(t, f.d.StateDir, "held_20261012T120001.000000001_aaaaaaaa_k-across.json", f.repo.Dir, "k-across", "written across the restart")
+	heldWrite(t, f.d.StateDir, "held_20261012T120001.000000001_aaaaaaaa_k-across.json", f.ws.GetDir(), "k-across", "written across the restart")
 
 	// Act
 	f.d = harness.StartDaemon(t, harness.Opts{StateDir: f.d.StateDir})

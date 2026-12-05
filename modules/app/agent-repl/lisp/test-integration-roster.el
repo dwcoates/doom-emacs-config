@@ -94,17 +94,16 @@ presence itself is the fact for RosterRowDetail's three lines."
             (visibility . ((unselectedVisible . ()))))))
 
 (defun agent-repl-itest-roster--roster (rows &rest overrides)
-  "Return a WorkspaceRoster protojson alist carrying ROWS in one repo section.
+  "Return a WorkspaceRoster protojson alist carrying ROWS in one repository's space.
+The space's lead is `lead-itest-repo' (`agent-repl-itest--space-lead').
 OVERRIDES replaces top-level entries (notably `current')."
   (append
    overrides
    `((repository
-      . ((sections
-          . [((key . ((repository . ((id . "repo-itest")
-                                     (dir . ,agent-repl-itest-roster--repo-dir)))))
-              (header . ((label . ((text . "itest-repo"))) (count . ((workspaces . 1)))))
-              (rows . ((rows . ,(vconcat rows))))
-             (divergence . ((pending . ()))) (expanded . ((collapsible . ()))))])
+      . ((spaces
+          . ,(vector (agent-repl-itest--space-lead
+                      `((id . "repo-itest") (dir . ,agent-repl-itest-roster--repo-dir))
+                      "itest-repo" rows)))
          (openCount . ((workspaces . 1)))))
      (open . ((label . ((text . "Open"))) (expanded . ())))
      (backlog . ((header . ((label . ((text . "Backlog"))) (count . ((workspaces . 0)))))
@@ -147,21 +146,19 @@ counts into the group's summary: a merged workspace is in no stream."
                                 "a roster push to reach the view")
   (ignore daemon))
 
-(defun agent-repl-itest-roster--roster-two-sections (rows-a rows-b)
-  "Return a WorkspaceRoster carrying TWO repo sections, A then B, in order.
-`--roster' only ever builds one section; the section-order findings need
+(defun agent-repl-itest-roster--roster-two-spaces (rows-a rows-b)
+  "Return a WorkspaceRoster carrying TWO repositories' spaces, A then B, in order.
+`--roster' only ever builds one space; the space-order findings need
 a second one, with its own distinct repo key and label, to tell walk
 order apart from declaration order."
   `((repository
-     . ((sections
-         . [((key . ((repository . ((id . "repo-a") (dir . ,(agent-repl-itest--fixture-dir "itest-repo-a"))))))
-             (header . ((label . ((text . "repo-a"))) (count . ((workspaces . 1)))))
-             (rows . ((rows . ,(vconcat rows-a))))
-             (divergence . ((pending . ()))) (expanded . ((collapsible . ()))))
-            ((key . ((repository . ((id . "repo-b") (dir . ,(agent-repl-itest--fixture-dir "itest-repo-b"))))))
-             (header . ((label . ((text . "repo-b"))) (count . ((workspaces . 1)))))
-             (rows . ((rows . ,(vconcat rows-b))))
-             (divergence . ((pending . ()))) (expanded . ((collapsible . ()))))])
+     . ((spaces
+         . ,(vector (agent-repl-itest--space-lead
+                     `((id . "repo-a") (dir . ,(agent-repl-itest--fixture-dir "itest-repo-a")))
+                     "repo-a" rows-a)
+                    (agent-repl-itest--space-lead
+                     `((id . "repo-b") (dir . ,(agent-repl-itest--fixture-dir "itest-repo-b")))
+                     "repo-b" rows-b)))
          (openCount . ((workspaces . 1)))))
     (open . ((label . ((text . "Open"))) (expanded . ())))
     (backlog . ((header . ((label . ((text . "Backlog"))) (count . ((workspaces . 0)))))
@@ -786,19 +783,18 @@ the repo section's row alone, and only that row is on the bar."
                                                               :header)
                                                    :count)
                                         :workspaces))
-                       '(("ws-repo") 1)))))))
+                       '(("lead-itest-repo" "ws-repo") 1)))))))
 
-(ert-deftest agent-repl-itest-roster-two-repo-sections-walk-in-the-resolver-order ()
-  "Two repository sections walk in the resolver's order, A before B.
-Fanout §8: \"walk `repository.sections' in order\" (sidebar.proto: \"Order
-is the resolver's; clients do not re-sort\") — Emacs must never re-sort
-sections by, say, label."
+(ert-deftest agent-repl-itest-roster-two-repo-spaces-walk-in-the-resolver-order ()
+  "Two repositories' spaces walk in the resolver's order, A before B.
+sidebar.proto: \"In the repositories' stored order; clients do not
+re-sort\" — Emacs must never re-sort spaces by, say, label."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon
     (agent-repl-itest-roster--with-subscription daemon
       ;; Act.
       (agent-repl-itest-roster--push
-       daemon (agent-repl-itest-roster--roster-two-sections
+       daemon (agent-repl-itest-roster--roster-two-spaces
                (list (agent-repl-itest-roster--row "ws-a1" "ws-a1" 'ready))
                (list (agent-repl-itest-roster--row "ws-b1" "ws-b1" 'ready))))
       ;; Assert.
@@ -817,7 +813,7 @@ tabs."
     (agent-repl-itest-roster--with-subscription daemon
       ;; Act.
       (agent-repl-itest-roster--push
-       daemon (agent-repl-itest-roster--roster-two-sections
+       daemon (agent-repl-itest-roster--roster-two-spaces
                (list (agent-repl-itest-roster--row "ws-fix-a" "fix" 'ready))
                (list (agent-repl-itest-roster--row "ws-fix-b" "fix" 'ready))))
       ;; Assert.
@@ -2012,7 +2008,7 @@ backlogged, so its absence is a malformed push, dropped at ERROR."
   "A backlogged row the daemon shows gets a tab the bar does not draw.
 The daemon shows a backlogged row only while it is the selection
 \(wsm.Visibility).  The backlog walks after the repository
-sections, as a collapsed repository's rows do: in the tab order, out of
+spaces, as a collapsed repository's rows do: in the tab order, out of
 the drawn order."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon

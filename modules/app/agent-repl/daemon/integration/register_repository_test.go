@@ -7,7 +7,6 @@ import (
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
-	"agentrepl/protohelpers/rosterwalk"
 
 	"agent-repld/integration/harness"
 
@@ -41,20 +40,21 @@ func TestRegisterRepositoryPutsTheMainWorktreeRowOnTheRoster(t *testing.T) {
 	id := registerRepository(t, d, repo.Dir).GetSuccess().GetRepository().GetId()
 
 	// Assert
-	got := awaitRoster(t, d, roster, "a roster carrying the newly registered repository's workspace row",
+	// The main worktree's row is the repository's header: its lead's row.
+	got := awaitRoster(t, d, roster, "a roster carrying the newly registered repository's lead row",
 		func(r *frontendv1.RosterPush) bool {
-			return len(rosterwalk.UnsectionedRows(repoSectionByID(r, id))) == 1
+			return repoSectionByID(r, id).GetRow().GetWorkspace().GetWorkspace().GetId() != ""
 		})
 	section := repoSectionByID(got, id)
-	if section.GetHeader().GetLabel().GetText() == "" {
+	if section.GetSpace().GetName().GetText() == "" {
 		t.Fatalf("the new repository's section has no header label: %v", section)
 	}
 }
 
 // repoSectionByID answers the repository grouping's section for one repository.
-func repoSectionByID(r *frontendv1.RosterPush, id string) *frontendv1.RosterRepoSection {
-	for _, section := range r.GetWorkspaces().GetRepository().GetSections() {
-		if section.GetKey().GetRepository().GetId() == id {
+func repoSectionByID(r *frontendv1.RosterPush, id string) *frontendv1.RosterOpenRow {
+	for _, section := range r.GetWorkspaces().GetRepository().GetSpaces() {
+		if spaceKey(section).GetId() == id {
 			return section
 		}
 	}

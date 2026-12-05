@@ -985,17 +985,19 @@ Returns non-nil when GROUP is folded after the toggle."
 (defun agent-repl--ws-tabline-names ()
   "Return the workspace names the tab-bar shows, in ROSTER ORDER.
 The roster is the tab bar's one source: `roster.el' walks the pushed
-view (repository sections in order, rows depth-first, then recently
-merged) and records that order, and this function follows it strictly.
+view (the repositories' spaces in order, each lead's row before its
+children, depth-first, then recently merged) and records that order,
+and this function follows it strictly.
 
 CLIENT-AUTHORED ORDERING AND HIDING ARE DEAD.  The resolver orders the
 roster — priority included — so a local re-sort would be a second answer
 to a question the daemon already answered, and a local filter (the old
 merged-tab hiding) would hide a workspace the daemon says is open.  The
-one hiding left is the DAEMON'S: a repository it holds collapsed
-\(frontend.v1.RosterRepoSection.fold, owner ruling 2026-10-01) keeps its
-workspaces' tabs but draws none of them, which is
-`agent-repl-roster-drawn-tab-order'.
+one hiding left is the DAEMON'S: a space it holds collapsed
+\(frontend.v1.RosterOpenRow.children_fold on the space's lead, owner
+ruling 2026-10-01) keeps its workspaces' tabs but draws none of them, and a
+space's header whose lead takes no tab (RosterOpenRowTabUntabbed) is never
+drawn, which is `agent-repl-roster-drawn-tab-order'.
 
 Names the roster lists but the perspective layer has not caught up with
 are dropped: the tab bar can only render tabs that exist.  Before the

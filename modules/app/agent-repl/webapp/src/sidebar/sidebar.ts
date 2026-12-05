@@ -43,7 +43,8 @@ import { createDeploysFold, installDeploysFoldReset } from "./deploys-fold.js";
 import { createMergedPages } from "./merged-pages.js";
 import { applyOrReopen, createRosterIntake, rosterPushOf, type RosterStreams } from "./roster-streams.js";
 import { openScope } from "./scope.js";
-import { installFocusFold } from "./section-fold.js";
+import { installFocusFold } from "./fold.js";
+import { createMidDeploy } from "./mid-deploy.js";
 import { installSectionResize } from "./section-resize.js";
 import { pageFocusLeft, type FocusLeft } from "../focus-left.js";
 import { installTransients } from "./transients.js";
@@ -53,7 +54,8 @@ import type { RailContext } from "./context.js";
 import { disposeWorkspaceRoster, drawWorkspaceRosterCounted, rosterDrawChanged } from "./roster.js";
 import { nextFrame } from "../frame.js";
 import { guardMalformedNow } from "../rpc/guard.js";
-import { placeOpenRowDetails } from "./row.js";
+import { paintCurrent, placeOpenRowDetails } from "./row.js";
+import { SPACE_LEAD_ATTRIBUTE } from "./row-slots.js";
 import { installBandFit } from "./band-fit.js";
 import { createAppSwitcher, disposeThreadList, drawThreadList, showsChat, type AppSwitcher } from "./threads.js";
 import { applySearch, createRailSearch, type RailSearch } from "./search.js";
@@ -283,6 +285,7 @@ function mountSidebarIn(
     selectionFade: createSelectionFade(body),
     foldFade: createFoldFade(body),
     shownAhead: () => shownAhead,
+    midDeploy: createMidDeploy(),
     arrange: { hold: createArrangeHold((streams) => drawRoster(streams)), layer: arrangeLayer, status: arrangeStatus },
     // A CHANGE IS FITTED AT ONCE: the rows shown or let go are the Deploys
     // band's lines (band-fit.ts). A Recently Merged group folded lets its
@@ -392,7 +395,7 @@ function mountSidebarIn(
   // page, or a workspace outside the groups clicked.
   const removeDeploysFoldReset = installDeploysFoldReset(host, rail.deploysFold, focusLeft);
   // RECENTLY MERGED AND THE BACKLOG FOLD THEMSELVES as the focus leaves the page
-  // (section-fold.ts, owner request 2026-11-01), through a scope of their own
+  // (fold.ts, owner request 2026-11-01), through a scope of their own
   // that lives as long as the rail.
   const focusFoldScope = openScope(rail);
   const removeFocusFold = installFocusFold(host, focusFoldScope.context, focusLeft);
@@ -622,15 +625,12 @@ function mountSidebarIn(
       shownAhead = id;
       transients.selected(id);
       let rows = 0;
-      for (const row of queryAll<HTMLElement>(body, "[data-roster-row]")) {
-        const highlighted = row.getAttribute("data-roster-row") === id;
-        row.classList.toggle("current", highlighted);
-        if (highlighted) {
-          row.setAttribute("data-current", "true");
-          rows += 1;
-        } else {
-          row.removeAttribute("data-current");
-        }
+      // A SPACE'S HEADER IS ITS LEAD'S ROW (`space-header.ts`): the page of a
+      // lead shown highlights its header as a row's highlights the row.
+      for (const row of queryAll<HTMLElement>(body, `[data-roster-row], [${SPACE_LEAD_ATTRIBUTE}]`)) {
+        const highlighted = (row.getAttribute("data-roster-row") ?? row.getAttribute(SPACE_LEAD_ATTRIBUTE)) === id;
+        paintCurrent(row, highlighted);
+        if (highlighted) rows += 1;
       }
       rail.selectionFade.highlight(id);
       selectionScroll.follow(body);

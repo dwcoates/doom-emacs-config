@@ -1,23 +1,25 @@
 // @vitest-environment jsdom
-// The one fold every daemon-held sidebar fold draws. See src/sidebar/section-fold.ts.
-import { create } from "@bufbuild/protobuf";
+// The one fold every daemon-held sidebar fold draws. See src/sidebar/fold.ts.
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   UpdateSidebarViewResponseSchema,
   type UpdateSidebarViewRequest,
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_sidebar_view_pb";
+import { RosterOpenRowChildrenFoldSchema } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
+import { WorkspaceRefSchema } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import {
-  CURRENT_FLASH_CLASS,
   FOCUS_FOLDED_SECTIONS,
-  HOLDS_CURRENT_ATTRIBUTE,
   installFocusFold,
   foldOnClick,
-  drawRosterHoldsCurrent,
+  markFoldControl,
+  drawRosterChildrenFold,
   drawRosterSectionFold,
-  paintHoldsCurrent,
   sectionFold,
+  spaceFold,
   trackDaemonFold,
-} from "../../src/sidebar/section-fold.js";
+} from "../../src/sidebar/fold.js";
+import { spaceFoldKey } from "../../src/sidebar/context.js";
 import { spyLog } from "../log-spy.js";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import { createFocusLeft } from "../../src/focus-left.js";
@@ -37,19 +39,42 @@ import {
   sidebarContext,
 } from "./harness.js";
 
-/** A sidebar whose daemon records every UpdateSidebarView and answers success. */
-function recording(): { asked: UpdateSidebarViewRequest[]; sc: ReturnType<typeof sidebarContext> } {
+type FoldInit = MessageInitShape<typeof RosterOpenRowChildrenFoldSchema>;
+
+const COLLAPSED: FoldInit = { fold: { case: "collapsed", value: {} } };
+const EXPANDED: FoldInit = { fold: { case: "expanded", value: {} } };
+
+const LEAD = create(WorkspaceRefSchema, { id: "lead-1", dir: "/w/lead-1" });
+
+/**
+ * A sidebar whose daemon records every UpdateSidebarView and answers success;
+ * `first` settles with the first request the daemon receives.
+ */
+function recording(): { asked: UpdateSidebarViewRequest[]; first: Promise<UpdateSidebarViewRequest>; sc: ReturnType<typeof sidebarContext> } {
   const asked: UpdateSidebarViewRequest[] = [];
+  let received: (request: UpdateSidebarViewRequest) => void = () => undefined;
+  const first = new Promise<UpdateSidebarViewRequest>((resolve) => (received = resolve));
   const sc = sidebarContext(
     appContext({
       updateSidebarView: (request) => {
         asked.push(request);
+        received(request);
         return create(UpdateSidebarViewResponseSchema, { result: { case: "success", value: {} } });
       },
     }),
   );
-  return { asked, sc };
+  return { asked, first, sc };
 }
+
+/** The section and fold a fold request names. */
+const foldOf = (request: UpdateSidebarViewRequest): unknown[] =>
+  request.change.case === "foldSection"
+    ? [
+        request.change.value.section.case,
+        request.change.value.section.case === "space" ? request.change.value.section.value.id : null,
+        request.change.value.fold.case,
+      ]
+    : [request.change.case];
 
 describe("foldOnClick", () => {
   it.each([true, false])("marks the header as the fold control of a section folded %s", (folded) => {
@@ -103,6 +128,34 @@ describe("foldOnClick", () => {
   });
 });
 
+describe("markFoldControl", () => {
+  it.each([true, false])("marks the control as reporting a box folded %s", (folded) => {
+    // Arrange
+    const section = document.createElement("div");
+    section.classList.toggle("folded", folded);
+    const control = document.createElement("div");
+
+    // Act
+    markFoldControl(control, section);
+
+    // Assert
+    expect([control.hasAttribute("data-section-fold"), control.getAttribute("data-folded")]).toEqual([true, String(folded)]);
+  });
+
+  it("wires no click", () => {
+    // Arrange
+    const control = document.createElement("div");
+    const section = document.createElement("div");
+    markFoldControl(control, section);
+
+    // Act
+    control.click();
+
+    // Assert
+    expect(section.classList.contains("folded")).toBe(false);
+  });
+});
+
 describe("trackDaemonFold", () => {
   it.each([true, false])("folds the section as the wire says (%s)", (wireFolded) => {
     // Arrange
@@ -117,12 +170,17 @@ describe("trackDaemonFold", () => {
 });
 
 describe("sectionFold", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+  });
+
   it.each([
     { folded: false, fold: "collapse" },
     { folded: true, fold: "expand" },
   ])("asks for the other fold of a section folded $folded", async ({ folded, fold }) => {
     // Arrange
-    const { asked, sc } = recording();
+    const { first, sc } = recording();
     const section = document.createElement("div");
     section.classList.toggle("folded", folded);
     const control = document.createElement("span");
@@ -130,22 +188,26 @@ describe("sectionFold", () => {
     document.body.appendChild(section);
 
     // Act
-    sectionFold(sc, "sub:1", { case: "subsection", value: { id: "sub-1" } })(section, control);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    sectionFold(sc, "backlog", { case: "backlog", value: {} })(section, control);
 
     // Assert
-    const change = asked[0]?.change;
-    expect(change?.case === "foldSection" ? [change.value.section.case, change.value.fold.case] : change?.case).toEqual([
-      "subsection",
-      fold,
-    ]);
+    expect(foldOf(await first)).toEqual(["backlog", null, fold]);
   });
-});
 
-describe("sectionFold's record of a fold it asks", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-    document.body.replaceChildren();
+  it("asks a collapse of a section holding the current row, as no collapse is refused", async () => {
+    // Arrange
+    const { first, sc } = recording();
+    const section = document.createElement("div");
+    const current = document.createElement("div");
+    current.className = "ws current";
+    section.appendChild(current);
+    document.body.appendChild(section);
+
+    // Act
+    sectionFold(sc, spaceFoldKey(LEAD.id), { case: "space", value: LEAD })(section, section);
+
+    // Assert
+    expect(foldOf(await first)).toEqual(["space", "lead-1", "collapse"]);
   });
 
   it.each([
@@ -162,136 +224,10 @@ describe("sectionFold's record of a fold it asks", () => {
     const info = spyLog("info");
 
     // Act
-    sectionFold(sc, "repo:r1", { case: "repository", value: { id: "r1", dir: "/r1" } })(section, control);
+    sectionFold(sc, "space:lead-1", { case: "space", value: LEAD })(section, control);
 
     // Assert
-    expect(info).toHaveBeenCalledWith(message, { operation: "sidebar.fold.asked", context: { section: "repo:r1", collapse } });
-  });
-});
-
-describe("sectionFold on a section holding the current workspace", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-    document.body.replaceChildren();
-  });
-
-  /** An expanded or FOLDED section holding the current workspace, and its control. */
-  function holding(folded: boolean): { section: HTMLElement; control: HTMLElement } {
-    const section = document.createElement("div");
-    section.classList.toggle("folded", folded);
-    paintHoldsCurrent(section, true);
-    const control = document.createElement("span");
-    section.appendChild(control);
-    document.body.appendChild(section);
-    return { section, control };
-  }
-
-  it("asks no collapse and stays expanded", async () => {
-    // Arrange
-    const { asked, sc } = recording();
-    const { section, control } = holding(false);
-
-    // Act
-    sectionFold(sc, "repo:r1", { case: "repository", value: { id: "r1", dir: "/r1" } })(section, control);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    // Assert
-    expect([asked.length, section.classList.contains("folded")]).toEqual([0, false]);
-  });
-
-  it("logs that the gesture asked nothing", () => {
-    // Arrange
-    const { sc } = recording();
-    const { section, control } = holding(false);
-    const debug = spyLog("debug");
-
-    // Act
-    sectionFold(sc, "repo:r1", { case: "repository", value: { id: "r1", dir: "/r1" } })(section, control);
-
-    // Assert
-    expect(debug).toHaveBeenCalledWith("the section holds the current workspace; its fold gesture asks nothing", {
-      operation: "sidebar.fold.holds-current",
-      context: { section: "repo:r1" },
-    });
-  });
-
-  it("flashes the selected row inside the section", () => {
-    // Arrange
-    const { sc } = recording();
-    const { section, control } = holding(false);
-    const row = document.createElement("div");
-    row.className = "ws current";
-    section.appendChild(row);
-
-    // Act
-    sectionFold(sc, "repo:r1", { case: "repository", value: { id: "r1", dir: "/r1" } })(section, control);
-
-    // Assert
-    expect(row.classList.contains(CURRENT_FLASH_CLASS)).toBe(true);
-  });
-
-  it("stops flashing when the animation ends", () => {
-    // Arrange
-    const { sc } = recording();
-    const { section, control } = holding(false);
-    const row = document.createElement("div");
-    row.className = "ws current";
-    section.appendChild(row);
-    sectionFold(sc, "repo:r1", { case: "repository", value: { id: "r1", dir: "/r1" } })(section, control);
-
-    // Act
-    row.dispatchEvent(new Event("animationend"));
-
-    // Assert
-    expect(row.classList.contains(CURRENT_FLASH_CLASS)).toBe(false);
-  });
-
-  it("still asks to expand a folded one", async () => {
-    // Arrange
-    const { asked, sc } = recording();
-    const { section, control } = holding(true);
-
-    // Act
-    sectionFold(sc, "repo:r1", { case: "repository", value: { id: "r1", dir: "/r1" } })(section, control);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    // Assert
-    const change = asked[0]?.change;
-    expect(change?.case === "foldSection" ? change.value.fold.case : change?.case).toBe("expand");
-  });
-});
-
-describe("paintHoldsCurrent", () => {
-  it.each([true, false])("says on the box whether it holds the current workspace (%s)", (holds) => {
-    // Arrange
-    const section = document.createElement("div");
-    paintHoldsCurrent(section, !holds);
-
-    // Act
-    paintHoldsCurrent(section, holds);
-
-    // Assert
-    expect(section.hasAttribute(HOLDS_CURRENT_ATTRIBUTE)).toBe(holds);
-  });
-});
-
-describe("drawRosterHoldsCurrent", () => {
-  it.each([
-    ["a collapsed fold", { case: "collapsed", value: {} }, false],
-    ["a collapsible expanded fold", { case: "expanded", value: { collapse: { case: "collapsible", value: {} } } }, false],
-    ["an expanded fold holding the current workspace", { case: "expanded", value: { collapse: { case: "holdsCurrent", value: {} } } }, true],
-  ] as const)("reads %s", (_name, fold, holds) => {
-    expect(drawRosterHoldsCurrent(fold, "fold")).toBe(holds);
-  });
-
-  it("refuses an unset fold as a malformed view", () => {
-    expect(() => drawRosterHoldsCurrent({ case: undefined }, "fold")).toThrow(MalformedView);
-  });
-
-  it("refuses an expanded fold with no collapse arm as a malformed view", () => {
-    expect(() => drawRosterHoldsCurrent({ case: "expanded", value: { collapse: { case: undefined } } }, "fold")).toThrow(
-      MalformedView,
-    );
+    expect(info).toHaveBeenCalledWith(message, { operation: "sidebar.fold.asked", context: { section: "space:lead-1", collapse } });
   });
 });
 
@@ -305,6 +241,74 @@ describe("drawRosterSectionFold", () => {
 
   it("refuses an unset fold as a malformed view", () => {
     expect(() => drawRosterSectionFold({ case: undefined }, "fold")).toThrow(MalformedView);
+  });
+});
+
+describe("drawRosterChildrenFold", () => {
+  it.each([
+    { name: "collapsed", fold: COLLAPSED, want: true },
+    { name: "expanded", fold: EXPANDED, want: false },
+  ])("reads $name", ({ fold, want }) => {
+    expect(drawRosterChildrenFold(create(RosterOpenRowChildrenFoldSchema, fold), "R.childrenFold")).toBe(want);
+  });
+
+  it("refuses an unset fold as a malformed view", () => {
+    expect(() => drawRosterChildrenFold(create(RosterOpenRowChildrenFoldSchema, {}), "R.childrenFold")).toThrow(/R\.childrenFold\.fold/);
+  });
+});
+
+describe("spaceFold", () => {
+  afterEach(() => document.body.replaceChildren());
+
+  it.each([
+    { name: "collapsed", fold: COLLAPSED, folded: true },
+    { name: "expanded", fold: EXPANDED, folded: false },
+  ])("folds the box as the $name wire says", ({ fold, folded }) => {
+    // Arrange
+    const box = document.createElement("div");
+
+    // Act
+    spaceFold(box, sidebarContext(), LEAD, create(RosterOpenRowChildrenFoldSchema, fold), "R");
+
+    // Assert
+    expect(box.classList.contains("folded")).toBe(folded);
+  });
+
+  it("holds the fold under the lead's space key", () => {
+    expect(spaceFold(document.createElement("div"), sidebarContext(), LEAD, create(RosterOpenRowChildrenFoldSchema, EXPANDED), "R").foldKey).toBe(
+      "space:lead-1",
+    );
+  });
+
+  it.each([
+    { name: "expanded", fold: EXPANDED, ask: "collapse" },
+    { name: "collapsed", fold: COLLAPSED, ask: "expand" },
+  ])("asks the other fold of the $name space by naming its lead", async ({ fold, ask }) => {
+    // Arrange
+    const { first, sc } = recording();
+    const box = document.createElement("div");
+    document.body.appendChild(box);
+    const drawn = spaceFold(box, sc, LEAD, create(RosterOpenRowChildrenFoldSchema, fold), "R");
+
+    // Act
+    drawn.gesture(box, box);
+
+    // Assert
+    expect(foldOf(await first)).toEqual(["space", "lead-1", ask]);
+  });
+
+  it("paints the collapse at once, before the daemon answers", () => {
+    // Arrange
+    const { sc } = recording();
+    const box = document.createElement("div");
+    document.body.appendChild(box);
+    const drawn = spaceFold(box, sc, LEAD, create(RosterOpenRowChildrenFoldSchema, EXPANDED), "R");
+
+    // Act
+    drawn.gesture(box, box);
+
+    // Assert
+    expect([box.classList.contains("folded"), sc.view.track(`fold:${spaceFoldKey("lead-1")}`, false, () => undefined)]).toEqual([true, true]);
   });
 });
 

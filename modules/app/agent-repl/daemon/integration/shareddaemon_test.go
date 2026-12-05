@@ -69,13 +69,25 @@ func newCanonical(t *testing.T) *fixture {
 	return newOpenedOn(t, canonicalOwner(t))
 }
 
+// newCanonicalMain is newCanonical for the repository's main checkout, the
+// repository's lead: the subject of a case about what a main worktree's
+// workspace gets by default (its remote control on).
+func newCanonicalMain(t *testing.T) *fixture {
+	t.Helper()
+	d := canonicalOwner(t).View(t)
+	repo := harness.NewRepo(t)
+	f := &fixture{d: d, repo: repo, ws: harness.Register(t, d, repo.Dir), t: t}
+	f.openWatched()
+	return f
+}
+
 // newCanonicalRegistered is newRegistered on the canonical daemon: a fresh
 // repository's worktree registered as t's own, with no session opened.
 func newCanonicalRegistered(t *testing.T) *fixture {
 	t.Helper()
 	d := canonicalView(t)
 	repo := harness.NewRepo(t)
-	ws := harness.Register(t, d, repo.Dir)
+	ws := harness.Register(t, d, worktreeOf(t, repo, "ws"))
 	return &fixture{d: d, repo: repo, ws: ws, t: t}
 }
 
@@ -152,7 +164,7 @@ func newRegisteredInGroup(t *testing.T, group daemonGroup) *fixture {
 	t.Helper()
 	d := viewInGroup(t, group)
 	repo := harness.NewRepo(t)
-	ws := harness.Register(t, d, repo.Dir)
+	ws := harness.Register(t, d, worktreeOf(t, repo, "ws"))
 	return &fixture{d: d, repo: repo, ws: ws, t: t}
 }
 

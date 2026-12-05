@@ -36,8 +36,9 @@ import {
   RosterBacklogSectionSchema,
   RosterMergedSectionSchema,
   RosterMergeQueueSectionSchema,
+  RosterOpenRowSchema,
   RosterOpenSectionSchema,
-  RosterRepoSectionSchema,
+  RosterRowSchema,
   type RosterCurrentWorkspace,
   type RosterBacklogRow,
   type RosterBacklogRows,
@@ -49,26 +50,20 @@ import {
   type RosterMergeQueueRepoGroup,
   type RosterMergeQueueSection,
   type RosterMergedRepoGroupSummary,
-  type RosterOpenCount,
+  type RosterOpenRow,
   type RosterOpenSection,
-  type RosterRepoDivergence,
   type RosterRepoKey,
-  type RosterRepoSection,
-  type RosterOpenRows,
   type RosterSectionCount,
   type RosterSectionHeader,
-  type RosterOpenHeader,
-  type WorkspaceRoster,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { changedStreams, type RosterStreamName, type RosterStreams } from "./roster-streams.js";
 import type { RepositoryRef, WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
-import { clone, equals } from "@bufbuild/protobuf";
+import { clone, create, equals } from "@bufbuild/protobuf";
 import { childrenMatching, decorativeElement, placeChildren, queryAll } from "../dom.js";
 import {
   disposeKeyedRows,
   drawKeyedEntries,
   drawKeyedBacklogRows,
-  drawKeyedRows,
   BACKLOG_ROW,
   OPEN_ROW,
   pathedBacklogRows,
@@ -78,45 +73,46 @@ import {
   type KeyedRows,
   type Reconciled,
 } from "./keyed-rows.js";
-import { repoEntries, repoSectionRegions, sectionOpenRows, sectionSubsections, unsectionedRows, type PathedOpenRow } from "./entries.js";
+import {
+  familyRows,
+  openChildren,
+  repositorySpaceRegions,
+  repositorySpaces,
+  spaceEntries,
+  type PathedOpenRow,
+  type RepositorySpace,
+} from "./entries.js";
 import { createLogger } from "../log.js";
-import { msOf, requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
+import { msOf, requireMessage } from "../rpc/strict.js";
 import { MalformedView } from "../rpc/malformed.js";
 import {
   BACKLOG_FOLD_KEY,
   MERGED_FOLD_KEY,
   MERGE_QUEUE_FOLD_KEY,
   OPEN_FOLD_KEY,
-  repoFoldKey,
   type MergedGroupPages,
   type MergedPages,
   type RailContext,
   type SidebarContext,
 } from "./context.js";
 import { REARRANGED_ATTRIBUTE } from "../drag.js";
-import {
-  drawCreateSubsectionControl,
-  drawRosterSubsection,
-  installArrangeDrag,
-  paintSubsectionFoldHides,
-  REPOSITORY_ATTRIBUTE,
-  requireDrawnBucket,
-  stampBucket,
-  SUBSECTION_CLASS,
-  subsectionBucket,
-  type ArrangeRefs,
-} from "./subsections.js";
+import { installArrangeDrag, SUBSECTION_CLASS, type ArrangeRefs } from "./subsections.js";
 import {
   foldOnClick,
-  drawRosterHoldsCurrent,
   drawRosterSectionFold,
-  paintHoldsCurrent,
   sectionFold,
   trackDaemonFold,
   type FoldGesture,
   type FoldTarget,
   type RosterSectionFold,
-} from "./section-fold.js";
+} from "./fold.js";
+import {
+  drawRepositorySpace,
+  drawSpaceBlocks,
+  drawSubsectionSpace,
+  repaintSpaceHeader,
+} from "./space-header.js";
+import { REPOSITORY_BLOCK_CLASS } from "./row.js";
 import { openScope, type DrawScope } from "./scope.js";
 import {
   DEPLOYS_GROUP_CLASS,
@@ -137,9 +133,11 @@ import {
 import { countNoun } from "../count-noun.js";
 import { formatAge } from "../duration.js";
 import { paintRecencyGutters, recencyGutters } from "./recency-gutters.js";
+import { drawMidDeployNotice } from "./mid-deploy.js";
 import { paintTabNumbers, tabNumbers } from "./tab-numbers.js";
 import { drawRosterOpenCount, openCountText } from "./open-count.js";
-import { paintFoldHides } from "./fold-hides.js";
+
+export { drawRosterRepoDivergence } from "./space-header.js";
 
 const log = createLogger("webapp.sidebar.roster");
 
@@ -254,7 +252,7 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
   const pane = document.createElement("div");
   pane.className = "sb-pane";
   roster.appendChild(pane);
-  let repos = new Map<string, DrawnSection<RosterRepoSection, DrawnRepoSection>>();
+  let repos = new Map<string, DrawnSection<RosterOpenRow, DrawnRepoSection>>();
   // THE GROUPING'S DRAGS (subsections.ts) are found from the press, under one
   // listener for the drawer's life, and name the refs of the roster drawn.
   const dragScope = openScope(rail);
@@ -264,6 +262,8 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
   let backlog: DrawnSection<RosterBacklogSection, DrawnBacklogSection> | null = null;
   let merged: DrawnSection<{ summary: RosterMergedSection; pages: number }> | null = null;
   let mergeQueue: DrawnSection<{ queue: RosterMergeQueueSection; coldGated: ColdGated }> | null = null;
+  /** The line the Open section draws while the daemon is mid-deploy, drawn once (`mid-deploy.ts`). */
+  let midDeployNotice: HTMLElement | null = null;
   /** The streams last drawn, null before the first draw. */
   let drawnStreams: RosterStreams | null = null;
   /** The sections the draw under way drew anew, each with every row it holds drawn. */
@@ -307,6 +307,9 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
   const drawWorkspaces = (u: RosterStreams["workspaces"], discarded: Array<DrawnSection<unknown>>): WorkspacesDrawn => {
     const path = "WorkspaceRoster";
     const repository = requireMessage(u.repository, `${path}.repository`);
+    // A DAEMON OF THE BUILD BEFORE SPACES, STILL SERVING MID-DEPLOY, sends no
+    // space (`mid-deploy.ts`): the Open section says so in place of its rows.
+    const midDeploy = rail.midDeploy.drawn(repository);
     const backlogWire = requireMessage(u.backlog, `${path}.backlog`);
     const openWire = requireMessage(u.open, `${path}.open`);
     const openCount = openCountText(
@@ -316,7 +319,7 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
       ),
     );
 
-    const nextRepos = new Map<string, DrawnSection<RosterRepoSection, DrawnRepoSection>>();
+    const nextRepos = new Map<string, DrawnSection<RosterOpenRow, DrawnRepoSection>>();
     const kept_: Reconciled = { drawn: 0, removed: 0, moved: 0 };
     const tally = (r: Reconciled): void => {
       kept_.drawn += r.drawn;
@@ -324,50 +327,48 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
       kept_.moved += r.moved;
     };
     let repainted = 0;
-    for (const [index, section] of repository.sections.entries()) {
-      const sectionPath = `${path}.repository.sections[${index}]`;
-      const key = drawRosterRepoKey(requireMessage(section.key, `${sectionPath}.key`), `${sectionPath}.key`).id;
+    for (const { row: lead, path: spacePath, space } of repositorySpaces(repository, `${path}.repository`)) {
+      const key = space.kind.repository.id;
       if (nextRepos.has(key)) {
-        throw new MalformedView(`${sectionPath}.key`, `repository ${key} has two sections`);
+        throw new MalformedView(`${spacePath}.space.kind.repository.key`, `repository ${key} has two spaces`);
       }
       let kept = repos.get(key) ?? null;
       repos.delete(key);
-      // A SECTION A DRAG REARRANGED IS DRAWN ANEW (drag.ts): its DOM no
+      // A SPACE A DRAG REARRANGED IS DRAWN ANEW (drag.ts): its DOM no
       // longer matches the wire it was drawn from.
       if (kept !== null && kept.drawn.element.hasAttribute(REARRANGED_ATTRIBUTE)) {
         discarded.push(kept);
         kept = null;
       }
-      // A SECTION WHOSE ROWS ALONE CHANGED KEEPS ITS BOX and redraws only
-      // the rows that changed (`keyed-rows.ts`): a switch changes the two
-      // rows it moves the highlight between, never their sections, and a
-      // row that moved within the section is moved, never drawn.
-      if (kept !== null && !equals(RosterRepoSectionSchema, kept.wire, section) && sameButRows(kept.wire, section)) {
+      // A SPACE WHOSE ROWS ALONE CHANGED KEEPS ITS BOX and redraws only the
+      // rows that changed (`keyed-rows.ts`): a switch changes the two rows
+      // (or headers) it moves the highlight between, never their spaces, and
+      // a row that moved within the space is moved, never drawn.
+      if (kept !== null && !equals(RosterOpenRowSchema, kept.wire, lead) && sameButRows(kept.wire, lead)) {
         const regions = kept.drawn.regions;
-        const wires = repoSectionRegions(section, sectionPath);
+        const wires = repositorySpaceRegions(lead, spacePath);
         tally(reconcileKeyedRegions(regions.map((rows, r) => ({ kept: rows, rows: wires[r] })), rail, OPEN_ROW));
-        placeRepoSectionRows(kept.drawn, section, sectionPath);
+        placeRepositorySpaceRows(kept.drawn, lead, spacePath);
         regions.forEach((rows) => remarkKeyedRows(rows, rail.attention));
-        kept.wire = section;
-        repainted += paintRepoSection(kept.drawn.element, section, sectionPath);
+        kept.wire = lead;
+        repainted += paintRepositorySpace(kept.drawn.element, lead, space, kept.scope.context, spacePath);
         kept.scope.remark(rail.attention);
         nextRepos.set(key, kept);
         continue;
       }
       const drawnSection = keepOrDraw(
         kept,
-        section,
-        (a, b) => equals(RosterRepoSectionSchema, a, b),
+        lead,
+        (a, b) => equals(RosterOpenRowSchema, a, b),
         (scoped) => {
-          // The section's rows in no subsection, then each subsection's.
-          const regions: KeyedRows[] = repoSectionRegions(section, sectionPath).map(() => ({ entries: [] }));
-          // The rows' scopes go down with the section's.
+          // The space's own members' rows, then each subsection's.
+          const regions: KeyedRows[] = repositorySpaceRegions(lead, spacePath).map(() => ({ entries: [] }));
+          // The rows' scopes go down with the space's.
           scoped.onDispose(() => regions.forEach(disposeKeyedRows));
-          const element = drawRosterRepoSection(section, scoped, sectionPath, {
-            own: (rows) => drawKeyedEntries(rows, rail, regions[0]),
-            subsection: (rows, p, region) => drawKeyedRows(rows, rail, p, regions[region]),
-          });
-          return { element, regions, body: sectionBody(element, sectionPath) };
+          const element = drawRosterRepositorySpace(lead, space, scoped, spacePath, (rows, region) =>
+            drawKeyedEntries(rows, rail, regions[region]),
+          );
+          return { element, regions, body: sectionBody(element, spacePath) };
         },
         discarded,
       );
@@ -403,7 +404,11 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
       },
       discarded,
     );
-    repainted += placeChildren(open.drawn.body, [...repos.values()].map((section) => section.drawn.element));
+    if (midDeploy) midDeployNotice ??= drawMidDeployNotice();
+    repainted += placeChildren(
+      open.drawn.body,
+      midDeploy && midDeployNotice !== null ? [midDeployNotice] : [...repos.values()].map((section) => section.drawn.element),
+    );
     // EVERY PUSH RENUMBERS EVERY OPEN ROW, kept sections too: a tab opened
     // anywhere shifts the numbers of rows whose own wire did not change.
     // Each paints only the slots whose value changed, and says how many.
@@ -581,10 +586,10 @@ function requireDrawn<T>(section: T | null, what: string): T {
   return section;
 }
 
-/** A drawn repository section: its element, and its rows, its own first, then each subsection's. */
+/** A drawn repository space: its element, and its rows, its own members' first, then each subsection's. */
 interface DrawnRepoSection extends Drawn {
   regions: KeyedRows[];
-  /** The section's rows box, which its own rows and its subsections stand in. */
+  /** The space's rows box, which its own members and its subsections stand in. */
   body: HTMLElement;
 }
 
@@ -601,63 +606,75 @@ function sectionBody(element: HTMLElement, path: string): HTMLElement {
 }
 
 /**
- * Place a kept repository section's reconciled rows: its own rows among its
- * subsections as U's entries interleave them, and each subsection's rows in
- * its own box, moving only what is out of place. The section's subsections
- * are the ones U names, in its order (`sameButRows`).
+ * Place a kept repository space's reconciled rows: its own members among its
+ * subsections as LEAD's children interleave them, then its repository
+ * blocks, and each subsection's members in its own box before its blocks,
+ * moving only what is out of place. The space's subsections are the ones
+ * LEAD names, in its order (`sameButRows`).
  */
-function placeRepoSectionRows(drawn: DrawnRepoSection, u: RosterRepoSection, path: string): void {
+function placeRepositorySpaceRows(drawn: DrawnRepoSection, lead: RosterOpenRow, path: string): void {
   const subsections = childrenMatching<HTMLElement>(drawn.body, `.${SUBSECTION_CLASS}`);
   const own = drawn.regions[0].entries;
   let rows = 0;
   let subs = 0;
-  const desired: HTMLElement[] = repoEntries(u, path).map((entry) => {
+  const desired: HTMLElement[] = spaceEntries(lead, path).map((entry) => {
     if (entry.case === "row") return requireDrawn(own[rows++]?.element ?? null, `${entry.path}'s row`);
     return requireDrawn(subsections[subs++] ?? null, `${entry.path}'s subsection`);
   });
   if (rows !== own.length || subs !== subsections.length) {
     throw new Error(`invariant: ${path} places ${rows} of ${own.length} rows and ${subs} of ${subsections.length} subsections`);
   }
-  placeChildren(drawn.body, desired);
+  placeChildren(drawn.body, [...desired, ...childrenMatching<HTMLElement>(drawn.body, `.${REPOSITORY_BLOCK_CLASS}`)]);
   subsections.forEach((element, index) => {
-    const region = drawn.regions[1 + index];
-    placeKeyedRows(sectionBody(element, `${path} subsection ${index}`), region);
-    element.toggleAttribute(EMPTY_SUBSECTION_ATTRIBUTE, region.entries.length === 0);
+    const body = sectionBody(element, `${path} subsection ${index}`);
+    placeChildren(body, [
+      ...drawn.regions[1 + index].entries.map((entry) => entry.element),
+      ...childrenMatching<HTMLElement>(body, `.${REPOSITORY_BLOCK_CLASS}`),
+    ]);
+    element.toggleAttribute(EMPTY_SUBSECTION_ATTRIBUTE, body.children.length === 0);
   });
 }
 
 /**
- * Whether two repository sections differ in their rows at most: the same
- * subsections in the same order under the same labels, only the rows (which
- * workspaces, in what order, drawn how) and the counts they make changed. A
- * row patch keeps the section box, reconciles its rows by workspace
- * (`keyed-rows.ts`) and repaints its counts (`paintRepoSection`).
+ * LEAD as its space's header draws it, with nothing a row patch repaints in
+ * place: its row but for its workspace (a header draws its space's name, and
+ * its highlight is repainted), its tab's arm but not its number (painted
+ * after every draw), no fold indicator or recency gutter, and its fold only
+ * while collapsed.
  */
-function sameButRows(a: RosterRepoSection, b: RosterRepoSection): boolean {
-  const left = clone(RosterRepoSectionSchema, a);
-  const right = clone(RosterRepoSectionSchema, b);
-  for (const section of [left, right]) {
-    // WHETHER A SECTION HOLDS THE CURRENT WORKSPACE moves with every switch
-    // between repositories, and the patch repaints it
-    // (`paintRepoSection`), so it is no reason to redraw the section.
-    if (section.fold.case === "expanded") section.fold.value.collapse = { case: undefined };
-    if (section.header !== undefined) {
-      section.header.count = undefined;
-      section.header.foldHides = undefined;
+function headerSkeleton(lead: RosterOpenRow): void {
+  lead.row = create(RosterRowSchema, { workspace: lead.row?.workspace });
+  // A space's first member brings its fold, expanded, and its last takes it
+  // away: the header is rewired in place (`repaintSpaceHeader`), so only a
+  // collapsed fold is a reason to draw the space anew.
+  if (lead.childrenFold?.fold.case !== "collapsed") lead.childrenFold = undefined;
+  if (lead.tab?.tab.case === "numbered") lead.tab.tab.value.number = 0;
+  lead.foldHides = undefined;
+  lead.recencyGutter = undefined;
+  // A block's rows are drawn with the space, but their tabs are painted.
+  for (const block of lead.repositoryBlocks) for (const row of block.rows) for (const { row: r } of familyRows(row, "")) r.tab = undefined;
+}
+
+/**
+ * Whether two repository spaces differ in their rows at most: the same
+ * subsections in the same order under the same headers, folded alike, only
+ * the members' rows (which workspaces, in what order, drawn how), the
+ * headers' highlights and the fold indicators changed. A row patch keeps the
+ * space's box, reconciles its rows by workspace (`keyed-rows.ts`) and
+ * repaints its headers (`paintRepositorySpace`).
+ */
+function sameButRows(a: RosterOpenRow, b: RosterOpenRow): boolean {
+  const skeleton = (lead: RosterOpenRow): RosterOpenRow => {
+    const out = clone(RosterOpenRowSchema, lead);
+    headerSkeleton(out);
+    out.children = out.children.filter((child) => child.space !== undefined);
+    for (const sub of out.children) {
+      headerSkeleton(sub);
+      sub.children = [];
     }
-    section.entries = section.entries.filter((entry) => entry.entry.case === "subsection");
-    for (const entry of section.entries) {
-      if (entry.entry.case !== "subsection") continue;
-      const sub = entry.entry.value;
-      sub.openRows = undefined;
-      if (sub.header !== undefined) {
-        sub.header.count = undefined;
-        sub.header.foldHides = undefined;
-      }
-      if (sub.fold.case === "expanded") sub.fold.value.collapse = { case: undefined };
-    }
-  }
-  return equals(RosterRepoSectionSchema, left, right);
+    return out;
+  };
+  return equals(RosterOpenRowSchema, skeleton(a), skeleton(b));
 }
 
 /** Whether two backlogs differ in their rows at most: the same header, fold and height. */
@@ -676,24 +693,22 @@ function sameButBacklogRows(a: RosterBacklogSection, b: RosterBacklogSection): b
 }
 
 /**
- * Paint on a drawn repository section ELEMENT what the wire U changes on the
- * boxes a row patch keeps: on the section and each of its subsections,
- * whether it holds the current workspace, and the counts their headers draw.
- * A drawn section whose subsections differ from U's is a broken invariant: a
- * section whose subsections changed is drawn anew, never patched.
+ * Repaint on a drawn repository space ELEMENT, led by LEAD (at PATH), what a
+ * row patch changes on the headers it keeps: on the repository's header and
+ * each of its subsections', whether its lead is drawn as the selection, and
+ * its fold indicator (`space-header.ts`). A drawn space whose subsections
+ * differ from LEAD's is a broken invariant: a space whose subsections changed
+ * is drawn anew, never patched. Answers how many it repainted.
  */
-export function paintRepoSection(element: HTMLElement, u: RosterRepoSection, path: string): number {
-  paintHoldsCurrent(element, drawRosterHoldsCurrent(u.fold, `${path}.fold`));
-  let repainted = paintSectionCount(element, requireMessage(u.header, `${path}.header`), `${path}.header`) ? 1 : 0;
-  const drawn = queryAll<HTMLElement>(element, `.${SUBSECTION_CLASS}`);
-  const wire = sectionSubsections(u, path);
+export function paintRepositorySpace(element: HTMLElement, lead: RosterOpenRow, space: RepositorySpace, sc: SidebarContext, path: string): number {
+  let repainted = repaintSpaceHeader(element, lead, space, sc, path);
+  const drawn = childrenMatching<HTMLElement>(sectionBody(element, path), `.${SUBSECTION_CLASS}`);
+  const wire = spaceEntries(lead, path).flatMap((entry) => (entry.case === "subsection" ? [entry] : []));
   if (drawn.length !== wire.length) {
     throw new Error(`${path}: ${drawn.length} subsections drawn for ${wire.length} on the wire`);
   }
-  wire.forEach(({ subsection: sub, path: subPath }, index) => {
-    requireDrawnBucket(drawn[index], subsectionBucket(sub, subPath), subPath);
-    paintHoldsCurrent(drawn[index], drawRosterHoldsCurrent(sub.fold, `${subPath}.fold`));
-    if (paintSubsectionFoldHides(drawn[index], sub, subPath)) repainted += 1;
+  wire.forEach((entry, index) => {
+    repainted += repaintSpaceHeader(drawn[index], entry.row, entry.space, sc, entry.path);
   });
   return repainted;
 }
@@ -705,11 +720,6 @@ export function paintRepoSection(element: HTMLElement, u: RosterRepoSection, pat
  * count changed.
  */
 function paintSectionCount(section: HTMLElement, u: SectionHeader, path: string): boolean {
-  if (u.$typeName === "frontend.v1.RosterOpenHeader") {
-    const label = section.querySelector<HTMLElement>(`:scope > .repo-head > .${SECTION_LABEL_CLASS}`);
-    if (label === null) throw new Error(`invariant: ${path}'s section is drawn with no label`);
-    return paintFoldHides(section, label, u.foldHides, `${path}.foldHides`);
-  }
   const count = section.querySelector<HTMLElement>(":scope > .repo-head > [data-section-count]");
   if (count === null) throw new Error(`invariant: ${path}'s section is drawn with no count`);
   const text = sectionCountText(u, path);
@@ -719,15 +729,15 @@ function paintSectionCount(section: HTMLElement, u: SectionHeader, path: string)
 }
 
 /**
- * The refs a drag names, read from SECTIONS, the repository sections drawn.
- * A drag holds the drawing (`arrange.ts`), so the sections drawn are the ones
+ * The refs a drag names, read from SECTIONS, the repository spaces drawn.
+ * A drag holds the drawing (`arrange.ts`), so the spaces drawn are the ones
  * the press found its rows in.
  */
-function drawnRefs(sections: () => Iterable<DrawnSection<RosterRepoSection, DrawnRepoSection>>): ArrangeRefs {
+function drawnRefs(sections: () => Iterable<DrawnSection<RosterOpenRow, DrawnRepoSection>>): ArrangeRefs {
   return {
     workspace(id: string): WorkspaceRef {
       for (const { wire } of sections()) {
-        for (const open of sectionOpenRows(wire, "WorkspaceRoster.repository.sections[]")) {
+        for (const open of familyRows(wire, "WorkspaceRoster.repository.spaces[]")) {
           const workspace = open.row.row?.workspace?.workspace;
           if (workspace?.id === id) return workspace;
         }
@@ -736,8 +746,8 @@ function drawnRefs(sections: () => Iterable<DrawnSection<RosterRepoSection, Draw
     },
     repository(id: string): RepositoryRef {
       for (const { wire } of sections()) {
-        const repository = wire.key?.repository;
-        if (repository?.id === id) return repository;
+        const space = wire.space?.kind;
+        if (space?.case === "repository" && space.value.key?.repository?.id === id) return space.value.key.repository;
       }
       throw new Error(`invariant: a dragged section's repository ${id} is in the roster drawn`);
     },
@@ -811,116 +821,55 @@ export function paintOpenCount(section: HTMLElement, openCount: string): void {
 }
 
 /**
- * How a repository section's rows are drawn: OWN draws its rows in no
- * subsection (region 0) as elements, in order, for the section to stand its
- * subsections among; SUBSECTION draws one subsection's rows box (REGION is 1
- * + the subsection's index).
+ * Draw ROWS, the members' rows of one rows region of a repository space (its
+ * own members, REGION 0, or a subsection's, 1 + its index), as elements in
+ * order, for the space to stand among its subsections or in a subsection's
+ * box.
  */
-export interface DrawRepoRows {
-  own: (rows: readonly PathedOpenRow[]) => HTMLElement[];
-  subsection: (rows: RosterOpenRows, path: string, region: number) => HTMLElement;
-}
+type DrawSpaceRows = (rows: readonly PathedOpenRow[], region: number) => HTMLElement[];
 
 /**
- * One repository's section: its key, its header, and its body, ONE LIST of
- * its entries in drawn order (`entries.ts`): its rows in no subsection and
- * its subsections (`subsections.ts`), interleaved as arranged, each rows
- * region drawn by DRAW_ROWS (`drawRosterRows` under the section's scope
- * unless said).
+ * THE ONE DRAWER OF A REPOSITORY'S SPACE: its header (`space-header.ts`), and
+ * its body, ONE LIST of its lead's children in drawn order (`entries.ts`):
+ * its members' rows at the rail's left edge and its subsections' spaces, each
+ * a header over its own members, interleaved as arranged, then its
+ * repository blocks. Each rows region is drawn by DRAW_ROWS
+ * (`drawRosterFamily` under the space's scope unless said).
  */
-export function drawRosterRepoSection(
-  u: RosterRepoSection,
+function drawRosterRepositorySpace(
+  lead: RosterOpenRow,
+  space: RepositorySpace,
   sc: SidebarContext,
   path: string,
-  drawRows: DrawRepoRows = {
-    own: (rows) => rows.map((open) => drawRosterFamily(open.row, sc, open.path)),
-    subsection: (r, p) => drawRosterRows(r, sc, p),
-  },
+  drawRows: DrawSpaceRows = (rows) => rows.map((open) => drawRosterFamily(open.row, sc, open.path)),
 ): HTMLElement {
-  const key = drawRosterRepoKey(requireMessage(u.key, `${path}.key`), `${path}.key`);
-  const divergence = drawRosterRepoDivergence(
-    requireMessage(u.divergence, `${path}.divergence`),
-    `${path}.divergence`,
+  const drawn = drawRepositorySpace(lead, space, sc, path);
+  const entries = spaceEntries(lead, path);
+  const own = drawRows(
+    entries.flatMap((entry) => (entry.case === "row" ? [{ row: entry.row, path: entry.path }] : [])),
+    0,
   );
-  // THE FOLD IS THE DAEMON'S: the Emacs tab bar hides a collapsed
-  // repository's workspaces off the same pushed arm, so the two can never
-  // disagree.
-  const section = drawHeadedBox(
-    u,
-    sc,
-    path,
-    {
-      foldKey: repoFoldKey(key.id),
-      className: "repo-section",
-      target: { case: "repository", value: key },
-      decorateHeader: (header) => {
-        headerLabel(header).title = divergence;
-        header.appendChild(drawCreateSubsectionControl(key, sc));
-      },
-    },
-    () => {
-      const body = document.createElement("div");
-      body.className = "rows";
-      stampBucket(body, { case: "none" });
-      const own = drawRows.own(unsectionedRows(u, path));
-      let rows = 0;
-      let subsections = 0;
-      for (const entry of repoEntries(u, path)) {
-        if (entry.case === "row") {
-          body.appendChild(own[rows++]);
-          continue;
-        }
-        const region = 1 + subsections++;
-        body.appendChild(
-          drawRosterSubsection(entry.subsection, sc, entry.path, (r, p) => drawRows.subsection(r, p, region)).element,
-        );
-      }
-      return body;
-    },
-  );
-  section.setAttribute(REPOSITORY_ATTRIBUTE, key.id);
-  paintRepoSection(section, u, path);
-  return section;
-}
-
-/**
- * The repository label's hover: its primary branch against its upstream, as
- * the daemon last measured it. EVERY arm is named; unset is malformed.
- */
-export function drawRosterRepoDivergence(u: RosterRepoDivergence, path: string): string {
-  const arm = requireCase(u.state, `${path}.state`);
-  switch (arm.case) {
-    case "pending":
-      return "ahead/behind not measured yet";
-    case "counted":
-      return `${arm.value.branch}: ${arm.value.ahead} ahead, ${arm.value.behind} behind ${arm.value.upstream}`;
-    case "noUpstream":
-      return `${arm.value.branch} tracks no upstream`;
-    case "failed":
-      return `ahead/behind unknown: ${arm.value.reason}`;
-    default: {
-      const other: { case: string } = arm;
-      return unreachableArm(`${path}.state`, other.case);
+  let rows = 0;
+  let subsections = 0;
+  for (const entry of entries) {
+    if (entry.case === "row") {
+      drawn.body.appendChild(own[rows++]);
+      continue;
     }
+    const region = 1 + subsections++;
+    const sub = drawSubsectionSpace(entry.row, entry.space, sc, entry.path);
+    sub.body.append(...drawRows(openChildren(entry.row, entry.path), region), ...drawSpaceBlocks(entry.row, sc, entry.path));
+    if (sub.body.children.length === 0) sub.element.setAttribute(EMPTY_SUBSECTION_ATTRIBUTE, "");
+    drawn.body.appendChild(sub.element);
   }
+  drawn.body.append(...drawSpaceBlocks(lead, sc, path));
+  return drawn.element;
 }
 
-/** The label a section header draws (`drawRosterSectionHeader`). */
-function headerLabel(header: HTMLElement): HTMLElement {
-  const label = header.querySelector<HTMLElement>(`:scope > .${SECTION_LABEL_CLASS}`);
-  if (label === null) {
-    throw new Error("a section header was drawn without its label");
-  }
-  return label;
-}
+/** A headed band section's header: its label and its count. */
+export type SectionHeader = RosterSectionHeader;
 
 /** What every headed section shares on the wire: its header and its fold. */
-/**
- * A headed section's header: a section's outside the Open section, or a
- * repository section's inside it, whose count is an Open-section count.
- */
-export type SectionHeader = RosterSectionHeader | RosterOpenHeader;
-
 export interface HeadedBoxWire<H extends SectionHeader = SectionHeader> {
   header?: H;
   fold: RosterSectionFold;
@@ -1475,13 +1424,6 @@ export function drawRosterSectionHeader(
   const header = drawFoldHeader(label, section, gesture);
   if (countless) {
     if (u.count !== undefined) throw new MalformedView(`${path}.count`, "this section's header carries no count");
-    return header;
-  }
-  // A REPOSITORY SECTION'S HEADER DRAWS ITS FOLD INDICATOR (`fold-hides.ts`)
-  // after the label, and no count: "(N)" only while its fold hides a
-  // workspace.
-  if (u.$typeName === "frontend.v1.RosterOpenHeader") {
-    paintFoldHides(section, label, u.foldHides, `${path}.foldHides`);
     return header;
   }
   // THE FOLDED COUNT sits between the label and the add control the section

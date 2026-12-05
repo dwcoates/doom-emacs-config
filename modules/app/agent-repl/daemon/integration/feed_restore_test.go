@@ -55,7 +55,7 @@ func restarted(f *fixture, profile harness.ShimProfile, expect ...string) *fixtu
 
 	// WRITTEN BEFORE THE SUCCESSOR STARTS: its boot spawns the shim that reads
 	// it, and the store holds the book before any shim of it is up.
-	f.d.WriteShimProfile(f.repo.Dir, profile)
+	f.d.WriteShimProfile(f.ws.GetDir(), profile)
 	f.d.KeepResumedBook(f.ws.GetId(), profile)
 	opts := f.d.SuccessorOpts()
 	opts.ExpectWarnings = expect
@@ -67,7 +67,7 @@ func restarted(f *fixture, profile harness.ShimProfile, expect ...string) *fixtu
 	// on a FRESH conversation instead of resuming this one.
 	d2.DefaultConfigDir = f.d.DefaultConfigDir
 	f2 := &fixture{d: d2, repo: f.repo, ws: f.ws, t: t}
-	again := harness.Register(t, d2, f.repo.Dir)
+	again := harness.Register(t, d2, f.ws.GetDir())
 	if again.GetId() != f.ws.GetId() {
 		t.Fatalf("RegisterWorkspace after the restart = %q, want the same workspace %q", again.GetId(), f.ws.GetId())
 	}

@@ -44,7 +44,7 @@ func cutByCrashAndReopen(t *testing.T) (*fixture, *harness.ShimControl) {
 	f.shim.ExpectStartSession()
 	f.submit("do the long thing", "k-crash-cut", conversationv1.PromptOrigin_PROMPT_ORIGIN_WEBAPP_USER_SENT)
 	f.shim.ExpectStartTurn()
-	f.d.AwaitWorkspaceLogOperationCount(f.repo.Dir, harness.OpTurnOpened, 1)
+	f.d.AwaitWorkspaceLogOperationCount(f.ws.GetDir(), harness.OpTurnOpened, 1)
 	pid := f.shim.Info().PID
 	f.d.Kill()
 	if err := syscall.Kill(pid, syscall.SIGKILL); err != nil {

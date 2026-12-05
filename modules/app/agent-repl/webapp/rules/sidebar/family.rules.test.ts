@@ -10,7 +10,7 @@ import { codeOf, functionBody } from "../../test/source-text.js";
 describe("pathedFamilies", () => {
   it.each([
     ["roster.ts", "drawRosterRows"],
-    ["entries.ts", "pathedOpenRows"],
+    ["entries.ts", "repositorySpaces"],
     ["row.ts", "appendRowKids"],
   ])("is how %s walks a list's rows", (file, fn) => {
     // Arrange

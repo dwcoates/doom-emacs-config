@@ -39,7 +39,7 @@ func TestTheOwnersWorkedExampleOfTheHeldQueue(t *testing.T) {
 		if !t.Failed() {
 			return
 		}
-		for _, r := range f.d.WorkspaceLog(f.repo.Dir, "daemon") {
+		for _, r := range f.d.WorkspaceLog(f.ws.GetDir(), "daemon") {
 			if strings.HasPrefix(r.Operation, "daemon.promptqueue") || strings.HasPrefix(r.Operation, "daemon.prompthandler") || strings.HasPrefix(r.Operation, "daemon.classifier") || strings.HasPrefix(r.Operation, "daemon.shimclient.start_turn") {
 				t.Logf("queue record: %s %s %s %s %v", r.Timestamp, r.Level, r.Operation, r.Message, r.Context)
 			}

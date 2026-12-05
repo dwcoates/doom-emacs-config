@@ -31,75 +31,44 @@ const BacklogSectionLabel = "Backlog"
 const OpenSectionLabel = "Open"
 
 // repositoryView resolves the Open section from the Open tree (openTree):
-// ONE SECTION PER REPOSITORY in the arrangement's order, its body its walk's
-// entries (its rows in no subsection and its subsections, interleaved as
-// arranged), each open row carrying its tab
-// numbered in this very walk (tabNumberer), so the sidebar's numbers and the
-// tab bar's are one fact.
+// ONE ROW PER REPOSITORY, its lead drawn as its header, in the arrangement's
+// order, every space beneath it its lead's row, each open row carrying its
+// tab numbered in this very walk (tabNumberer), so the sidebar's numbers and
+// the tab bar's are one fact.
 //
-// A repository with no rows still draws a section, and a subsection with no
-// rows still draws: both are registered, and a section that vanished when its
+// A repository with no rows still draws its header, and a subsection with no
+// rows still draws: both are registered, and a space that vanished when its
 // last workspace left would make the grouping flicker (and leave an empty
 // subsection nowhere to drag a workspace into).
-func (r *resolver) repositoryView(repos []openRepo, orphans map[ids.RepoID][]wsm.Workspace, rc rowContext, log dlog.Logger) *frontendv1.RosterRepositoryView {
-	current := r.selectedWorkspace()
-	tabs := tabsOf(repos)
-	filed := wsm.SectionRepos(r.state.reg.Workspaces)
+func (r *resolver) repositoryView(spaces []openNode, orphans map[ids.RepoID][]wsm.Workspace, rc rowContext, log dlog.Logger) *frontendv1.RosterRepositoryView {
 	out := &frontendv1.RosterRepositoryView{}
 	numbers := &tabNumberer{}
-	shown := &frontendv1.RosterOpenCount{}
-	for _, placed := range repos {
-		repoLog := log.With(dlog.Context{"repo_id": string(placed.repo.ID)})
-		section := &frontendv1.RosterRepoSection{
-			Key:        repoKey(placed.repo),
-			Divergence: repoDivergence(r.state.divergence[placed.repo.ID]),
-		}
-		count := &frontendv1.RosterOpenCount{}
-		for _, region := range placed.regions {
-			regionLog := repoLog
-			if region.subsection != nil {
-				regionLog = repoLog.With(dlog.Context{"subsection": string(region.subsection.ID)})
-			}
-			rows := r.openRows(region.rows, region.folded(placed.repo), numbers, rc, regionLog)
-			regionCount := openCount(rows.GetRows())
-			addOpenCount(count, regionCount)
-			if region.subsection == nil {
-				section.Entries = append(section.Entries, rosterwalk.RowEntries(rows.GetRows())...)
-				continue
-			}
-			sub := &frontendv1.RosterSubsection{
-				Kind: &frontendv1.RosterSubsection_Named{Named: &frontendv1.RosterSubsectionNamed{
-					Key: &frontendv1.RosterSubsectionKey{SubsectionId: string(region.subsection.ID)},
-				}},
-				Header:   openHeader(region.subsection.Name, regionCount, region.subsection.Folded),
-				OpenRows: rows,
-			}
-			setSubsectionFold(sub, region.subsection.Folded, holdsCurrent(r.state.reg, tabs, current, wsm.SubsectionMembers(region.subsection.ID)))
-			section.Entries = append(section.Entries, &frontendv1.RosterRepoEntry{Entry: &frontendv1.RosterRepoEntry_Subsection{Subsection: sub}})
-		}
-		addOpenCount(shown, count)
-		section.Header = openHeader(placed.repo.Name, count, placed.repo.Folded)
-		setRepoFold(section, placed.repo.Folded, holdsCurrent(r.state.reg, tabs, current, wsm.RepositoryMembers(filed, placed.repo.ID)))
-		out.Sections = append(out.Sections, section)
+	for _, space := range spaces {
+		repoLog := log.With(dlog.Context{"repo_id": string(space.space.repo.ID)})
+		out.Spaces = append(out.Spaces, r.openRow(space, nil, numbers, rc, repoLog))
 	}
 	r.assertRepositoryInvariant(orphans, "daemon.sidebar.repository_view", "the repo grouping", log)
-	out.OpenCount = shown
+	out.OpenCount = openCount(out.Spaces)
+	out.Sections = legacySections(out.Spaces)
 	return out
 }
 
-// openCount counts ROWS, a rows region's top-level open rows, as every count
-// in the Open section does (frontendv1.RosterOpenCount): every row of their
-// walk, nested family rows included, and the ones among them no fold hides,
-// which are exactly the rows whose tab this walk numbered. A row without a
-// tab arm is a resolver that skipped its numbering, and panics.
+// openCount counts ROWS, open rows of the Open section, as the Open heading
+// does (frontendv1.RosterOpenCount): every row of their walk, nested family
+// rows included, and the ones among them no fold hides, which are exactly the
+// rows whose tab this walk numbered. A header whose lead takes no tab is no
+// workspace row of the count. A row without a tab arm is a resolver that
+// skipped its numbering, and panics.
 func openCount(rows []*frontendv1.RosterOpenRow) *frontendv1.RosterOpenCount {
 	count := &frontendv1.RosterOpenCount{}
 	for _, row := range rosterwalk.FlattenOpen(rows) {
-		count.Workspaces++
 		switch tab := row.GetTab().GetTab().(type) {
 		case *frontendv1.RosterOpenRowTab_Numbered:
+			count.Workspaces++
 			count.Unfolded++
 		case *frontendv1.RosterOpenRowTab_Folded:
+			count.Workspaces++
+		case *frontendv1.RosterOpenRowTab_Untabbed:
 		default:
 			panic(fmt.Sprintf("sidebar: open row %s carries no tab arm (%T)", row.GetRow().GetWorkspace().GetWorkspace().GetId(), tab))
 		}
@@ -107,32 +76,13 @@ func openCount(rows []*frontendv1.RosterOpenRow) *frontendv1.RosterOpenCount {
 	return count
 }
 
-// addOpenCount adds PART, a region's or a repository's count, into TOTAL.
-func addOpenCount(total, part *frontendv1.RosterOpenCount) {
-	total.Workspaces += part.GetWorkspaces()
-	total.Unfolded += part.GetUnfolded()
-}
-
-// openHeader composes a repository section's or a subsection's header: its
-// label, its count, which its caller reads off the very rows the part
-// carries (openCount), so it can never disagree with them, and the fold
-// indicator the part's own fold, FOLDED, draws over those rows (foldHides).
-// No client counts rows for itself.
-func openHeader(label string, count *frontendv1.RosterOpenCount, folded bool) *frontendv1.RosterOpenHeader {
-	return &frontendv1.RosterOpenHeader{
-		Label:     &frontendv1.RosterLabel{Text: label},
-		Count:     count,
-		FoldHides: foldHides(folded, count),
-	}
-}
-
 // foldHides states the fold indicator (frontendv1.RosterFoldHides, owner
-// ruling 2026-12-01) of a box whose own fold is FOLDED over the rows COUNT
-// counts (openCount), at every depth: how many of them are hidden, their tab
-// folded. It is THE ONE count of a fold indicator, for a repository section,
-// a subsection and a row's children alike, and it is nil while the box is
-// expanded or its fold hides nothing (empty, or every row surfaced), so a
-// fold that hides nothing draws neither the strike nor the count.
+// ruling 2026-12-01) of a row whose own children fold is FOLDED over the rows
+// COUNT counts (openCount), at every depth: how many of them are hidden, their
+// tab folded. It is THE ONE count of a fold indicator, for every kind of
+// space alike, and it is nil while the space is expanded or its fold hides
+// nothing (empty, or every row surfaced), so a fold that hides nothing draws
+// neither the strike nor the count.
 func foldHides(folded bool, count *frontendv1.RosterOpenCount) *frontendv1.RosterFoldHides {
 	hidden := count.GetWorkspaces() - count.GetUnfolded()
 	if !folded || hidden == 0 {
@@ -580,39 +530,34 @@ func (r *resolver) repoQueues(log dlog.Logger) map[ids.RepoID]repoQueue {
 	return out
 }
 
-// openRows composes one region's open rows, depth-first, each taking the next
-// tab of NUMBERS before its family does, so a parent's number precedes its
-// children's.
-func (r *resolver) openRows(nodes []openNode, folded bool, numbers *tabNumberer, rc rowContext, log dlog.Logger) *frontendv1.RosterOpenRows {
-	out := &frontendv1.RosterOpenRows{}
-	for _, node := range nodes {
-		out.Rows = append(out.Rows, r.openRow(node, folded, numbers, rc, log))
-	}
-	return out
-}
-
 // openRow composes one open row, its tab, and its open family below it: its
 // own-repository children, then one repository block per other repository,
 // each headed by one divider naming its repository
 // (frontend.v1.RosterOpenRow.repository_blocks). Tabs are numbered in that
 // same order, so a block's rows take their tabs after the own-repository
-// children's.
-func (r *resolver) openRow(node openNode, folded bool, numbers *tabNumberer, rc rowContext, log dlog.Logger) *frontendv1.RosterOpenRow {
+// children's. FOLD is the fold over the rows above NODE (walkOpen's).
+func (r *resolver) openRow(node openNode, fold *Fold, numbers *tabNumberer, rc rowContext, log dlog.Logger) *frontendv1.RosterOpenRow {
+	own := headerFold(node, fold)
+	out := &frontendv1.RosterOpenRow{
+		Row: r.row(node.ws, rc, log), RecencyGutter: r.recencyGutter(node.ws.ID),
+		Space: r.spaceHeader(node),
+	}
 	// A VISIBLE ROW'S TAB IS NUMBERED, whatever folds cover it, and one a fold
 	// covers is drawn inside the fold (wsm.Visibilities): the bar and the
-	// sidebar draw exactly the workspaces the editor holds.
-	drawn := r.state.visibility[node.ws.ID].Visible()
-	out := &frontendv1.RosterOpenRow{
-		Row: r.row(node.ws, rc, log), Tab: numbers.tab(!drawn), FoldCover: foldCoverOf(folded, drawn),
-		RecencyGutter: r.recencyGutter(node.ws.ID),
+	// sidebar draw exactly the workspaces the editor holds. A lead that takes
+	// no tab is drawn as its header, which no fold covers.
+	if leadTakesTab(node) {
+		drawn := r.state.visibility[node.ws.ID].Visible()
+		out.Tab, out.FoldCover = numbers.tab(!drawn), foldCoverOf(own != nil, drawn)
+	} else {
+		out.Tab, out.FoldCover = untabbed(), foldCoverOf(own != nil, true)
 	}
 	// THE CHILDREN FOLD COVERS EVERY CHILD, the own-repository ones and every
 	// repository block's rows alike (frontend.v1.RosterOpenRow.children_fold).
 	if len(node.children) > 0 || len(node.blocks) > 0 {
-		out.ChildrenFold = childrenFold(node.ws.ChildrenFolded,
-			wsm.DescendantMembers(r.state.reg.Workspaces, node.ws.ID).HoldsCurrent(r.selectedWorkspace()))
+		out.ChildrenFold = childrenFold(node.ws.ChildrenFolded)
 	}
-	kin := childrenFolded(node, folded)
+	kin := familyFold(node, own)
 	for _, child := range node.children {
 		out.Children = append(out.Children, r.openRow(child, kin, numbers, rc, log))
 	}
@@ -634,12 +579,25 @@ func (r *resolver) openRow(node openNode, folded bool, numbers *tabNumberer, rc 
 	return out
 }
 
-// mainWorkspace answers REPO's main workspace (wsm.Workspace.LeadsRepository) as the
-// ref a click on a block divider's name selects, nil when the registry holds
-// none for it or it is closed.
+// spaceHeader states the header NODE is drawn as (frontend.v1.RosterOpenRow.space),
+// nil for an ordinary workspace's row. A repository's header carries its key
+// and its divergence, a subsection's and the one-shots' their key, the lead's
+// id (frontend.v1.RosterOpenRowSpaceSubsection.key).
+func (r *resolver) spaceHeader(node openNode) *frontendv1.RosterOpenRowSpace {
+	if node.space == nil {
+		return nil
+	}
+	out := &frontendv1.RosterOpenRowSpace{Name: &frontendv1.RosterOpenRowSpaceName{Text: node.space.name}}
+	return withSpaceKind(out, node.space, node.ws.ID, r.state.divergence[node.space.repo.ID])
+}
+
+// mainWorkspace answers REPO's lead (wsm.Workspace.LeadsRepository) as the
+// ref a click on a block divider's name selects, as a click on its space's
+// header does: its header is drawn whatever its own closed state
+// (leadAlwaysListed). Nil when the registry holds none for it.
 func (r *resolver) mainWorkspace(repo wsm.Repository) *workspacev1.WorkspaceRef {
 	for _, ws := range r.state.reg.Workspaces {
-		if ws.Repo == repo.ID && ws.LeadsRepository() && !ws.Closed {
+		if ws.Repo == repo.ID && ws.LeadsRepository() {
 			return ws.Ref()
 		}
 	}
@@ -685,70 +643,46 @@ func repoKey(repo wsm.Repository) *frontendv1.RosterRepoKey {
 		Repository: &workspacev1.RepositoryRef{Id: string(repo.ID), Dir: repo.Dir}}
 }
 
-// holdsCurrent reports whether a collapse of the section MEMBERS names must be
-// refused: it holds the current workspace AND no other drawn tab remains to
-// land the user on (LandingTarget). A collapse of a section holding the
-// current workspace is otherwise allowed, and the daemon's fold verb moves the
-// selection to that landing, asking LandingTarget the same question by the
-// same membership (wsm.FoldMembers).
-func holdsCurrent(reg Registry, tabs []Tab, current *wsm.Workspace, members wsm.FoldMembers) bool {
-	if !members.HoldsCurrent(current) {
-		return false
-	}
-	_, _, lands := LandingTarget(reg, tabs, *current, members)
-	return !lands
-}
-
-// setRepoFold states the repository's fold on its section: the ONE arm the
-// sidebar and the Emacs tab bar both draw from. An expanded section says
-// whether a collapse may be asked: never while it HOLDS_CURRENT, the current
-// workspace with nowhere else to land (holdsCurrent), which the daemon's fold
-// verb refuses too.
-func setRepoFold(section *frontendv1.RosterRepoSection, folded, holdsCurrent bool) {
-	if folded {
-		section.Fold = &frontendv1.RosterRepoSection_Collapsed{Collapsed: &frontendv1.RosterRepoSectionCollapsed{}}
-		return
-	}
-	expanded := &frontendv1.RosterRepoSectionExpanded{
-		Collapse: &frontendv1.RosterRepoSectionExpanded_Collapsible{Collapsible: &frontendv1.RosterRepoSectionCollapsible{}}}
-	if holdsCurrent {
-		expanded.Collapse = &frontendv1.RosterRepoSectionExpanded_HoldsCurrent{HoldsCurrent: &frontendv1.RosterRepoSectionHoldsCurrent{}}
-	}
-	section.Fold = &frontendv1.RosterRepoSection_Expanded{Expanded: expanded}
-}
-
-// setSubsectionFold sets a subsection's fold arm: its OWN fold, which the
-// sidebar draws. Its tabs are folded by its repository's collapse as well
-// (openRegion.folded).
-// An expanded subsection says whether a collapse may be asked, as a
-// repository's section does (setRepoFold).
-func setSubsectionFold(sub *frontendv1.RosterSubsection, folded, holdsCurrent bool) {
-	if folded {
-		sub.Fold = &frontendv1.RosterSubsection_Collapsed{Collapsed: &frontendv1.RosterSubsectionCollapsed{}}
-		return
-	}
-	expanded := &frontendv1.RosterSubsectionExpanded{
-		Collapse: &frontendv1.RosterSubsectionExpanded_Collapsible{Collapsible: &frontendv1.RosterSubsectionCollapsible{}}}
-	if holdsCurrent {
-		expanded.Collapse = &frontendv1.RosterSubsectionExpanded_HoldsCurrent{HoldsCurrent: &frontendv1.RosterSubsectionHoldsCurrent{}}
-	}
-	sub.Fold = &frontendv1.RosterSubsection_Expanded{Expanded: expanded}
-}
-
-// childrenFold states a row's children's fold: the ONE arm the sidebar and the
-// Emacs tab bar both draw from. Expanded children say whether a collapse may
-// be asked, as a subsection's do (setSubsectionFold).
-func childrenFold(folded, holdsCurrent bool) *frontendv1.RosterOpenRowChildrenFold {
+// childrenFold states a row's children's fold, the fold of the space the
+// row's workspace leads: the ONE arm the sidebar and the Emacs tab bar both
+// draw from. An expanded fold is always `collapsible`, as the build before
+// spaces reads it: no collapse is refused.
+func childrenFold(folded bool) *frontendv1.RosterOpenRowChildrenFold {
 	if folded {
 		return &frontendv1.RosterOpenRowChildrenFold{Fold: &frontendv1.RosterOpenRowChildrenFold_Collapsed{
 			Collapsed: &frontendv1.RosterOpenRowChildrenCollapsed{}}}
 	}
-	expanded := &frontendv1.RosterOpenRowChildrenExpanded{
-		Collapse: &frontendv1.RosterOpenRowChildrenExpanded_Collapsible{Collapsible: &frontendv1.RosterOpenRowChildrenCollapsible{}}}
-	if holdsCurrent {
-		expanded.Collapse = &frontendv1.RosterOpenRowChildrenExpanded_HoldsCurrent{HoldsCurrent: &frontendv1.RosterOpenRowChildrenHoldsCurrent{}}
+	return &frontendv1.RosterOpenRowChildrenFold{Fold: &frontendv1.RosterOpenRowChildrenFold_Expanded{
+		Expanded: &frontendv1.RosterOpenRowChildrenExpanded{Collapse: &frontendv1.RosterOpenRowChildrenExpanded_Collapsible{
+			Collapsible: &frontendv1.RosterOpenRowChildrenCollapsible{}}}}}
+}
+
+// untabbed is the tab of a header whose lead takes no tab (leadTakesTab).
+func untabbed() *frontendv1.RosterOpenRowTab {
+	return &frontendv1.RosterOpenRowTab{Tab: &frontendv1.RosterOpenRowTab_Untabbed{Untabbed: &frontendv1.RosterOpenRowTabUntabbed{}}}
+}
+
+// withSpaceKind sets OUT's kind arm from SPACE, led by LEAD: a repository's
+// carrying its key and MEASURE, its divergence, a subsection's and the
+// one-shots' the lead's id as their key. Every kind a node is drawn as a header for
+// (openTree) is an arm; any other is a resolver defect, and panics.
+func withSpaceKind(out *frontendv1.RosterOpenRowSpace, space *openSpace, lead ids.WorkspaceID, measure repodivergence.Measure) *frontendv1.RosterOpenRowSpace {
+	switch space.kind {
+	case wsm.SpaceRepository:
+		out.Kind = &frontendv1.RosterOpenRowSpace_Repository{Repository: &frontendv1.RosterOpenRowSpaceRepository{
+			Key: repoKey(space.repo), Divergence: repoDivergence(measure)}}
+	case wsm.SpaceSubsection:
+		out.Kind = &frontendv1.RosterOpenRowSpace_Subsection{Subsection: &frontendv1.RosterOpenRowSpaceSubsection{
+			Key: &frontendv1.RosterSubsectionKey{SubsectionId: string(lead)}}}
+	case wsm.SpaceOneShots:
+		out.Kind = &frontendv1.RosterOpenRowSpace_OneShots{OneShots: &frontendv1.RosterOpenRowSpaceOneShots{
+			Key: &frontendv1.RosterSubsectionKey{SubsectionId: string(lead)}}}
+	case wsm.SpaceMergeQueue:
+		out.Kind = &frontendv1.RosterOpenRowSpace_MergeQueue{MergeQueue: &frontendv1.RosterOpenRowSpaceMergeQueue{}}
+	default:
+		panic(fmt.Sprintf("sidebar: a header drawn for a space of kind %q", space.kind))
 	}
-	return &frontendv1.RosterOpenRowChildrenFold{Fold: &frontendv1.RosterOpenRowChildrenFold_Expanded{Expanded: expanded}}
+	return out
 }
 
 // repoDivergence projects a repository's measure onto its section's label

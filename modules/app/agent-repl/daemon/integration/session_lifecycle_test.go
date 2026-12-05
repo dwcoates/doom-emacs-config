@@ -90,8 +90,8 @@ func TestOpenWorkspaceSpawnsTheFakeShimWithTheContractedArgvAndEnv(t *testing.T)
 	}
 
 	// Assert: cwd.
-	if info.Cwd != f.repo.Dir {
-		t.Fatalf("shim cwd = %q, want the workspace dir %q", info.Cwd, f.repo.Dir)
+	if info.Cwd != f.ws.GetDir() {
+		t.Fatalf("shim cwd = %q, want the workspace dir %q", info.Cwd, f.ws.GetDir())
 	}
 }
 
@@ -102,7 +102,7 @@ func TestFakeShimExitingDuringBringUpEndsBringUpImmediately(t *testing.T) {
 	// The sweep covers every test; the declared records are evidence of a bring-up the test blocks or kills, a session fault the test opens, the shim death the test drives.
 	f.d.ExpectWarnings("daemon.shimclient.redial", "daemon.health.session", "daemon.shimclient.exit", "daemon.shimclient.spawn",
 		"daemon.workspace.bring_up", "daemon.workspace.restart")
-	f.d.WriteShimProfile(f.repo.Dir, harness.ShimProfile{ExitOn: harness.ExitOnStartup, ExitCode: 7, Stderr: "boom: fake bring-up death"})
+	f.d.WriteShimProfile(f.ws.GetDir(), harness.ShimProfile{ExitOn: harness.ExitOnStartup, ExitCode: 7, Stderr: "boom: fake bring-up death"})
 	footer := f.d.WatchFooter(f.ws)
 
 	// Act
@@ -204,7 +204,7 @@ func TestStartSessionResumeColdStandsAGateBlockingReopenUntilAnswered(t *testing
 		t.Fatalf("KillWorkspace = error %v, want a success", err)
 	}
 	f.shim.AwaitGone()
-	f.d.WriteShimProfile(f.repo.Dir, harness.ShimProfile{ColdOnResume: &harness.ShimColdFacts{
+	f.d.WriteShimProfile(f.ws.GetDir(), harness.ShimProfile{ColdOnResume: &harness.ShimColdFacts{
 		ContextTokens:   123456,
 		LastRequestAtMS: 1_700_000_000_000,
 		RequestedModel:  "sonnet",
@@ -284,9 +284,9 @@ func TestAccountSwitchPortsTheTranscriptAcrossADaemonBoot(t *testing.T) {
 	if vendorID == "" {
 		t.Fatal("the fake shim reports no vendor session id after StartSession(fresh)")
 	}
-	if !harness.HasTranscript(f.d.DefaultConfigDir, f.repo.Dir, vendorID) {
+	if !harness.HasTranscript(f.d.DefaultConfigDir, f.ws.GetDir(), vendorID) {
 		t.Fatalf("no transcript filed under the default root at %s, want the fake shim to have laid one down at StartSession",
-			harness.TranscriptPath(f.d.DefaultConfigDir, f.repo.Dir, vendorID))
+			harness.TranscriptPath(f.d.DefaultConfigDir, f.ws.GetDir(), vendorID))
 	}
 	if _, err := f.d.Client().KillWorkspace(f.d.Ctx(), connect.NewRequest(&agentreplv1.KillWorkspaceRequest{Workspace: f.ws})); err != nil {
 		t.Fatalf("KillWorkspace = error %v, want a success", err)
@@ -305,17 +305,17 @@ func TestAccountSwitchPortsTheTranscriptAcrossADaemonBoot(t *testing.T) {
 		},
 		ExtraEnv: []string{
 			"AGENT_REPL_LOCK_DIR=" + f.d.LockDir,
-			"MULTI_REPO_ROOT=" + filepath.Dir(f.repo.Dir),
+			"MULTI_REPO_ROOT=" + filepath.Dir(f.ws.GetDir()),
 		},
 	})
 	harness.OpenAndStart(t, successor, f.ws)
 
 	// Assert: the transcript was MOVED into the newly routed root before the
 	// resume, and gone from the old one.
-	if harness.HasTranscript(f.d.DefaultConfigDir, f.repo.Dir, vendorID) {
+	if harness.HasTranscript(f.d.DefaultConfigDir, f.ws.GetDir(), vendorID) {
 		t.Fatalf("the transcript is still under the old root %s after the account switch, want it moved", f.d.DefaultConfigDir)
 	}
-	if !harness.HasTranscript(f.d.MultiRepoConfigDir, f.repo.Dir, vendorID) {
+	if !harness.HasTranscript(f.d.MultiRepoConfigDir, f.ws.GetDir(), vendorID) {
 		t.Fatalf("the transcript was not found under the newly routed root %s after the account switch", f.d.MultiRepoConfigDir)
 	}
 
@@ -353,7 +353,7 @@ func TestKillWorkspaceForceKillsTheSessionAndReapsTheShim(t *testing.T) {
 	// LOG, not its control socket: KillWorkspace reaps the process before it
 	// answers, and the fake's in-memory recorder dies with it.
 	killed := &shimv1.KillSessionRequest{}
-	f.d.AwaitShimLoggedRequest(f.repo.Dir, harness.RPCKillSession, killed)
+	f.d.AwaitShimLoggedRequest(f.ws.GetDir(), harness.RPCKillSession, killed)
 	if !killed.GetForce() {
 		t.Fatalf("KillSession.force = false, want true (KillWorkspace is the forced tear-down)")
 	}
@@ -389,16 +389,16 @@ func TestHibernationParksAnIdleSessionAndRevivesOnPrompt(t *testing.T) {
 	// 50ms cutoff the sweep can hibernate the shim, which then exits, before
 	// this line runs, and a live pop then met a closed control socket
 	// ("broken pipe") on a loaded host.
-	f.d.AwaitShimLoggedRequest(f.repo.Dir, harness.RPCStartSession, &shimv1.StartSessionRequest{})
+	f.d.AwaitShimLoggedRequest(f.ws.GetDir(), harness.RPCStartSession, &shimv1.StartSessionRequest{})
 	roster := f.d.WatchRoster()
 
 	// Assert: Hibernate then KillSession fire once the session goes idle. Both
 	// are read from the shim's LOG rather than its control socket: the fake
 	// exits on the accepted KillSession, so the socket is gone before a second
 	// control round trip can complete.
-	f.d.AwaitShimLoggedRequest(f.repo.Dir, harness.RPCHibernate, &shimv1.HibernateRequest{})
+	f.d.AwaitShimLoggedRequest(f.ws.GetDir(), harness.RPCHibernate, &shimv1.HibernateRequest{})
 	killed := &shimv1.KillSessionRequest{}
-	f.d.AwaitShimLoggedRequest(f.repo.Dir, harness.RPCKillSession, killed)
+	f.d.AwaitShimLoggedRequest(f.ws.GetDir(), harness.RPCKillSession, killed)
 	if killed.GetForce() {
 		t.Fatalf("hibernation's KillSession.force = true, want a quiet close (the session is already compacted and idle)")
 	}
@@ -469,7 +469,7 @@ func TestBuildStalenessBounceRelaunchesAStaleShimAtFreeness(t *testing.T) {
 	f.d.AwaitLogRecord(f.d.RunLogPath(), "the completed build-staleness bounce", func(r harness.LogRecord) bool {
 		return r.Operation == "daemon.rollout.relaunch" && r.Message == "relaunched the workspace's shim"
 	})
-	spawns := f.d.WorkspaceLogOperationCount(f.repo.Dir, "daemon.shimclient.spawn")
+	spawns := f.d.WorkspaceLogOperationCount(f.ws.GetDir(), "daemon.shimclient.spawn")
 	if spawns < 2 {
 		t.Fatalf("shim spawns = %d, want the original plus the bounce's replacement", spawns)
 	}
@@ -482,7 +482,7 @@ func TestBuildStalenessBounceRelaunchesAStaleShimAtFreeness(t *testing.T) {
 	// Assert: THE BOUNCE FIRES ONCE PER STAMP. A check that did not remember
 	// what it had already bounced for would bounce again on every mount,
 	// spawning a process per round forever.
-	if got := f.d.WorkspaceLogOperationCount(f.repo.Dir, "daemon.shimclient.spawn"); got != spawns {
+	if got := f.d.WorkspaceLogOperationCount(f.ws.GetDir(), "daemon.shimclient.spawn"); got != spawns {
 		t.Fatalf("shim spawns = %d after a second mount, want the %d already made: the stamp was already bounced for", got, spawns)
 	}
 }
@@ -513,7 +513,7 @@ func TestCrashBootAdoptsARunningShimWithoutASecondSpawn(t *testing.T) {
 	// Assert: the fake sees a NEW WatchSession from the successor. The daemon's
 	// own record of re-opening it is the synchronization point — the adoption
 	// runs at boot, off the rpc path, so there is nothing else to wait on.
-	successor.AwaitWorkspaceLogOperationCount(f.repo.Dir, "daemon.sessionwatcher.watch_session", 1)
+	successor.AwaitWorkspaceLogOperationCount(f.ws.GetDir(), "daemon.sessionwatcher.watch_session", 1)
 	// The daemon's own record and the fake's counter are two observers of the
 	// same open, and neither orders the other; the fake's recorder answers
 	// once it has taken the successor's open.
@@ -530,7 +530,7 @@ func TestCrashBootAdoptsARunningShimWithoutASecondSpawn(t *testing.T) {
 func TestRestartWorkspaceReapsTheOldShimBeforeResumingOnTheNew(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	f := newCanonical(t)
+	f := newCanonicalMain(t)
 	// The sweep covers every test; the declared records are evidence of a KillSession the fake shim answers by exiting, the shim death the stand-down drives, the shim link it severs.
 	f.d.ExpectWorkspaceRestartWarnings()
 	f.shim.ExpectStartSession()
@@ -623,7 +623,7 @@ func TestCrashBootWithADeadManifestPidTakesTheOrdinaryDeadShimPath(t *testing.T)
 	// PRESERVE, whose pid is now gone: disposition(preserve, free) = DIED.
 	writeIntentManifest(t, f.d, rollout.ManifestSession{
 		Workspace:       ids.WorkspaceID(f.ws.GetId()),
-		Dir:             f.repo.Dir,
+		Dir:             f.ws.GetDir(),
 		ShimPID:         oldPID,
 		VendorSessionID: vendorID,
 		Intent:          rollout.IntentPreserve,
@@ -653,7 +653,7 @@ func TestCrashBootWithADeadManifestPidTakesTheOrdinaryDeadShimPath(t *testing.T)
 func assertShimRequestOrder(t *testing.T, f *fixture, first, second string) {
 	t.Helper()
 	firstAt, secondAt := -1, -1
-	for i, r := range f.d.WorkspaceLog(f.repo.Dir, "shim") {
+	for i, r := range f.d.WorkspaceLog(f.ws.GetDir(), "shim") {
 		switch r.Operation {
 		case "shim.fake." + first:
 			if firstAt < 0 {
@@ -701,7 +701,7 @@ func TestAVendorStartFailureIsRelayedByNameAndNeverEscapesAsInternal(t *testing.
 	f := newCanonicalRegistered(t)
 	f.d.ExpectWarnings("daemon.workspace.bring_up", "daemon.workspace.open",
 		"daemon.health.session", "daemon.shimclient.exit", "daemon.shimclient.redial", "daemon.shimclient.spawn")
-	f.d.WriteShimProfile(f.repo.Dir, harness.ShimProfile{VendorStartFailed: shimDetail})
+	f.d.WriteShimProfile(f.ws.GetDir(), harness.ShimProfile{VendorStartFailed: shimDetail})
 
 	// Act
 	resp, err := f.startRaw()
@@ -728,7 +728,7 @@ func TestARetriedVendorStartDeliversThePromptHeldWhileItRetried(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	f := newCanonicalRegistered(t)
-	f.d.WriteShimProfile(f.repo.Dir, harness.ShimProfile{
+	f.d.WriteShimProfile(f.ws.GetDir(), harness.ShimProfile{
 		VendorStartFailTimes:  2,
 		VendorStartFailDetail: "supportedModels did not answer in 3s",
 	})
@@ -776,7 +776,7 @@ func TestAParkedWorkspaceKeepsAnOpenComposerOnItsHostView(t *testing.T) {
 	// 50ms cutoff the sweep can hibernate the shim, which then exits, before
 	// this line runs, and a live pop then met a closed control socket
 	// ("broken pipe") on a loaded host.
-	f.d.AwaitShimLoggedRequest(f.repo.Dir, harness.RPCStartSession, &shimv1.StartSessionRequest{})
+	f.d.AwaitShimLoggedRequest(f.ws.GetDir(), harness.RPCStartSession, &shimv1.StartSessionRequest{})
 	// THE STREAM IS OPENED BEFORE THE PARK, which is what makes this a
 	// regression guard rather than a re-resolution. WatchHostWorkspace
 	// composes a fresh view for each new subscriber, so a client that
@@ -784,8 +784,8 @@ func TestAParkedWorkspaceKeepsAnOpenComposerOnItsHostView(t *testing.T) {
 	// anything republished; the client this defect was reported against had
 	// been streaming since the mount, and its last push was the stale one.
 	host := f.d.WatchHost(f.ws)
-	f.d.AwaitShimLoggedRequest(f.repo.Dir, harness.RPCHibernate, &shimv1.HibernateRequest{})
-	f.d.AwaitShimLoggedRequest(f.repo.Dir, harness.RPCKillSession, &shimv1.KillSessionRequest{})
+	f.d.AwaitShimLoggedRequest(f.ws.GetDir(), harness.RPCHibernate, &shimv1.HibernateRequest{})
+	f.d.AwaitShimLoggedRequest(f.ws.GetDir(), harness.RPCKillSession, &shimv1.KillSessionRequest{})
 
 	// Act
 	f.shim.AwaitGone()
@@ -832,7 +832,7 @@ func TestAPromptRevivesAWorkspaceWhoseShimWasKilled(t *testing.T) {
 	f.shim.ExpectStartTurn()
 	// The daemon's own opening of the turn, not merely the shim's receipt of
 	// it: see the note on the parked-footer test above.
-	f.d.AwaitWorkspaceLogOperationCount(f.repo.Dir, harness.OpTurnOpened, 1)
+	f.d.AwaitWorkspaceLogOperationCount(f.ws.GetDir(), harness.OpTurnOpened, 1)
 	f.shim.PushAgentFrame(mainAgent, successFrame(mainAgent, nil))
 	awaitRoster(t, f.d, roster, "done after the first turn", statusIs(func(row *frontendv1.RosterRow) bool {
 		return row.GetDone() != nil
@@ -860,7 +860,7 @@ func TestAPromptRevivesAWorkspaceWhoseShimWasKilled(t *testing.T) {
 
 	// Assert: the held prompt is delivered once the revived session is ready.
 	revived.ExpectStartTurn()
-	f.d.AwaitWorkspaceLogOperationCount(f.repo.Dir, harness.OpTurnOpened, 2)
+	f.d.AwaitWorkspaceLogOperationCount(f.ws.GetDir(), harness.OpTurnOpened, 2)
 
 	// Assert: the roster row LEAVES dead and settles on the revived turn.
 	revived.PushAgentFrame(mainAgent, successFrame(mainAgent, nil))
@@ -878,7 +878,7 @@ func TestTheStartAfterARejectedVendorStartReusesItsShim(t *testing.T) {
 	// Arrange
 	f := newCanonicalRegistered(t)
 	f.d.ExpectWarnings("daemon.workspace.bring_up", "daemon.workspace.restart")
-	f.d.WriteShimProfile(f.repo.Dir, harness.ShimProfile{VendorStartRejectTimes: 1, VendorStartFailDetail: "invalid api key"})
+	f.d.WriteShimProfile(f.ws.GetDir(), harness.ShimProfile{VendorStartRejectTimes: 1, VendorStartFailDetail: "invalid api key"})
 	if resp, err := f.startRaw(); err != nil || resp.GetError().GetRelaunchFailed() == nil {
 		t.Fatalf("the start = (%v, %v), want the vendor's rejection", resp, err)
 	}

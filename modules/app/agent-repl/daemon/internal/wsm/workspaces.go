@@ -697,6 +697,13 @@ func listWorkspaces(ctx context.Context, q sqlrows.Querier) ([]Workspace, error)
 	return sqlrows.ListRows(ctx, q, `SELECT `+workspaceColumns+` FROM workspaces WHERE leads NOT IN ('subsection', 'one_shots') ORDER BY created_at, id`, scanWorkspace)
 }
 
+// listSpaceLeads loads the open leads of the subsections and the one-shots
+// spaces through Q, which listWorkspaces leaves out, in the order it lists
+// workspaces, all-or-nothing.
+func listSpaceLeads(ctx context.Context, q sqlrows.Querier) ([]Workspace, error) {
+	return sqlrows.ListRows(ctx, q, `SELECT `+workspaceColumns+` FROM workspaces WHERE leads IN ('subsection', 'one_shots') AND NOT closed ORDER BY created_at, id`, scanWorkspace)
+}
+
 // repositoryColumns is every column a Repository is read from, in
 // scanRepository's order: the ONE column list both reads share.
 // The repository's fold is its lead's children fold (spaces.go); a repository

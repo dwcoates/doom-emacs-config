@@ -1,6 +1,9 @@
 package wsm
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestFoldMembers(t *testing.T) {
 	sub := SubsectionID("sub-1")
@@ -82,6 +85,63 @@ func TestWorkspaceFoldSpare(t *testing.T) {
 			// Assert
 			if got != tt.want || spared != tt.spared {
 				t.Fatalf("FoldSpare = %q, %v; want %q, %v", got, spared, tt.want, tt.spared)
+			}
+		})
+	}
+}
+
+func TestSpaceFoldOf(t *testing.T) {
+	sub := SubsectionID("s1")
+	all := []Workspace{
+		{ID: "main", Repo: "r1", Leads: SpaceRepository},
+		{ID: "loose", Repo: "r1"},
+		{ID: "filed", Repo: "r1", Subsection: &sub},
+		child("kid", "r1", "loose"),
+	}
+	tests := []struct {
+		name        string
+		lead        Workspace
+		wantMembers []WorkspaceID
+		wantOpened  OpenedFold
+	}{
+		{
+			name: "a repository's space folds its workspaces, never its lead", lead: all[0],
+			wantMembers: []WorkspaceID{"loose", "filed", "kid"},
+			wantOpened:  OpenedFold{Kind: AttentionOpenedRepository, Target: "r1"},
+		},
+		{
+			name: "a subsection's space folds its members", lead: Workspace{ID: "s1", Repo: "r1", Leads: SpaceSubsection},
+			wantMembers: []WorkspaceID{"filed"},
+			wantOpened:  OpenedFold{Kind: AttentionOpenedSubsection, Target: "s1"},
+		},
+		{
+			name: "the one-shots' space folds its members", lead: Workspace{ID: "s1", Repo: "r1", Leads: SpaceOneShots},
+			wantMembers: []WorkspaceID{"filed"},
+			wantOpened:  OpenedFold{Kind: AttentionOpenedSubsection, Target: "s1"},
+		},
+		{
+			name: "a parent's space folds its descendants", lead: all[1],
+			wantMembers: []WorkspaceID{"kid"},
+			wantOpened:  OpenedFold{Kind: AttentionOpenedChildren, Target: "loose"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			fold := SpaceFoldOf(tt.lead, all)
+
+			// Assert
+			var got []WorkspaceID
+			for _, ws := range all {
+				if fold.Members(ws) {
+					got = append(got, ws.ID)
+				}
+			}
+			if !slices.Equal(got, tt.wantMembers) {
+				t.Fatalf("members = %v, want %v", got, tt.wantMembers)
+			}
+			if fold.Opened != tt.wantOpened {
+				t.Fatalf("opened = %+v, want %+v", fold.Opened, tt.wantOpened)
 			}
 		})
 	}

@@ -262,7 +262,7 @@ func TestADeployHandoverShowsTheWaitingWorkspaceAndItsSuccessorSaysUpdated(t *te
 	d.AwaitRunLogRecordFromAnyProcess("the successor's updated line", func(r harness.LogRecord) bool {
 		return r.PID != d.PID() && r.Operation == "daemon.footer.deploy_progress" && r.Context["phase"] == "updated"
 	})
-	d.AwaitWorkspaceLogRecord(f.repo.Dir, "the updated transient on this workspace's strip", func(r harness.LogRecord) bool {
+	d.AwaitWorkspaceLogRecord(f.ws.GetDir(), "the updated transient on this workspace's strip", func(r harness.LogRecord) bool {
 		return r.PID != d.PID() && r.Operation == "daemon.footer.transient_raised" && r.Context["kind"] == "updated"
 	})
 }

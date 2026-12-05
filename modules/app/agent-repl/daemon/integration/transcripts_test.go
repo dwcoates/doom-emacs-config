@@ -106,7 +106,7 @@ func TestARestartIsAPlainResumeAndLeavesTheWorkspacesBookWhereItIs(t *testing.T)
 
 	// Assert.
 	req := &shimv1.StartSessionRequest{}
-	f.d.AwaitShimLoggedRequestMatching(f.repo.Dir, harness.RPCStartSession,
+	f.d.AwaitShimLoggedRequestMatching(f.ws.GetDir(), harness.RPCStartSession,
 		"the restart's own StartSession", req,
 		func() bool { return req.GetResume() != nil })
 

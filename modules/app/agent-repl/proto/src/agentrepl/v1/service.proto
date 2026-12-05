@@ -475,6 +475,8 @@ service AgentRepl {
   // Move one workspace onto another's tab, the tabs between shifting over. See
   // endpoint_move_workspace.proto.
   rpc MoveWorkspace(MoveWorkspaceRequest) returns (MoveWorkspaceResponse);
+  // Fold one repository's space by naming the repository, for the build
+  // before spaces. See endpoint_fold_repository.proto.
   rpc FoldRepository(FoldRepositoryRequest) returns (FoldRepositoryResponse);
   // Change one piece of the sidebar's view state (a fold, the grouping),
   // pushed to every page on the roster stream. See

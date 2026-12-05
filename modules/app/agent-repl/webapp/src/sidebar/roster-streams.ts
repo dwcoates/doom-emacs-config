@@ -183,39 +183,15 @@ function mapBacklogRow(node: RosterBacklogRow, f: RowMap): RosterBacklogRow {
  */
 export function mapTreeRows(tree: WorkspaceRoster, f: RowMap): WorkspaceRoster {
   const repository = tree.repository;
-  const sections =
-    repository === undefined
-      ? undefined
-      : mapAll(repository.sections, (section) => {
-          const entries = mapAll(section.entries, (entry) => {
-            switch (entry.entry.case) {
-              case "row": {
-                const row = mapOpenRow(entry.entry.value, f);
-                return row === entry.entry.value ? entry : { ...entry, entry: { case: "row" as const, value: row } };
-              }
-              case "subsection": {
-                const sub = entry.entry.value;
-                const rows = mapAll(sub.openRows?.rows ?? [], (node) => mapOpenRow(node, f));
-                if (sub.openRows === undefined || rows === sub.openRows.rows) return entry;
-                return {
-                  ...entry,
-                  entry: { case: "subsection" as const, value: { ...sub, openRows: { ...sub.openRows, rows } } },
-                };
-              }
-              default:
-                return entry;
-            }
-          });
-          return entries === section.entries ? section : { ...section, entries };
-        });
+  const spaces = repository === undefined ? undefined : mapAll(repository.spaces, (lead) => mapOpenRow(lead, f));
   const backlogRows = tree.backlog?.backlogRows;
   const backlogNodes = backlogRows === undefined ? undefined : mapAll(backlogRows.rows, (node) => mapBacklogRow(node, f));
-  const repositoryChanged = repository !== undefined && sections !== repository.sections;
+  const repositoryChanged = repository !== undefined && spaces !== repository.spaces;
   const backlogChanged = backlogRows !== undefined && backlogNodes !== backlogRows.rows;
   if (!repositoryChanged && !backlogChanged) return tree;
   return {
     ...tree,
-    ...(repositoryChanged ? { repository: { ...repository, sections } } : {}),
+    ...(repositoryChanged ? { repository: { ...repository, spaces } } : {}),
     ...(backlogChanged && tree.backlog !== undefined
       ? { backlog: { ...tree.backlog, backlogRows: { ...backlogRows, rows: backlogNodes } } }
       : {}),

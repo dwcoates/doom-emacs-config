@@ -7,8 +7,9 @@
 // the roster push every page already watches carries it, each piece on the
 // box it styles:
 //
-//   - a section's fold: RosterRepoSection.fold, RosterMergedSection.fold,
-//     RosterBacklogSection.fold, RosterOpenSection.fold.
+//   - a section's fold: RosterMergedSection.fold, RosterBacklogSection.fold,
+//     RosterOpenSection.fold;
+//   - a space's fold: RosterOpenRow.children_fold on the space's lead.
 //   - a band section's height: RosterMergeQueueSection.height,
 //     RosterMergedSection.height, RosterBacklogSection.height.
 //
@@ -439,6 +440,12 @@ func (x *SidebarViewSectionLines) GetLines() uint32 {
 //
 // `task` (2) and `maturity` (6) are RETIRED and reserved: the task and stage
 // groupings whose sections they folded are gone (owner ruling, 2026-10-15).
+//
+// `repository` (1) and `subsection` (10) are the folds THE BUILD BEFORE
+// SPACES asks (frontend.v1.RosterRepositoryView.sections), served for one
+// release so a client of that build folds through a handover: each folds the
+// space the repository or the subsection is, exactly as `space` naming its
+// lead does. A client of the spaces build asks only `space`.
 type SidebarViewFoldSection struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// WHICH SECTION. THE ARM IS THE SECTION; unset is malformed.
@@ -446,12 +453,12 @@ type SidebarViewFoldSection struct {
 	// Types that are valid to be assigned to Section:
 	//
 	//	*SidebarViewFoldSection_Repository
+	//	*SidebarViewFoldSection_Subsection
 	//	*SidebarViewFoldSection_RecentlyMerged
 	//	*SidebarViewFoldSection_MergeQueue
 	//	*SidebarViewFoldSection_Backlog
 	//	*SidebarViewFoldSection_Open
-	//	*SidebarViewFoldSection_Subsection
-	//	*SidebarViewFoldSection_Workspace
+	//	*SidebarViewFoldSection_Space
 	Section isSidebarViewFoldSection_Section `protobuf_oneof:"section"`
 	// THE ARM IS THE FOLD ASKED FOR. Unset is malformed.
 	//
@@ -510,6 +517,15 @@ func (x *SidebarViewFoldSection) GetRepository() *v1.RepositoryRef {
 	return nil
 }
 
+func (x *SidebarViewFoldSection) GetSubsection() *SubsectionRef {
+	if x != nil {
+		if x, ok := x.Section.(*SidebarViewFoldSection_Subsection); ok {
+			return x.Subsection
+		}
+	}
+	return nil
+}
+
 func (x *SidebarViewFoldSection) GetRecentlyMerged() *SidebarViewRecentlyMerged {
 	if x != nil {
 		if x, ok := x.Section.(*SidebarViewFoldSection_RecentlyMerged); ok {
@@ -546,19 +562,10 @@ func (x *SidebarViewFoldSection) GetOpen() *SidebarViewOpen {
 	return nil
 }
 
-func (x *SidebarViewFoldSection) GetSubsection() *SubsectionRef {
+func (x *SidebarViewFoldSection) GetSpace() *v1.WorkspaceRef {
 	if x != nil {
-		if x, ok := x.Section.(*SidebarViewFoldSection_Subsection); ok {
-			return x.Subsection
-		}
-	}
-	return nil
-}
-
-func (x *SidebarViewFoldSection) GetWorkspace() *v1.WorkspaceRef {
-	if x != nil {
-		if x, ok := x.Section.(*SidebarViewFoldSection_Workspace); ok {
-			return x.Workspace
+		if x, ok := x.Section.(*SidebarViewFoldSection_Space); ok {
+			return x.Space
 		}
 	}
 	return nil
@@ -594,18 +601,19 @@ type isSidebarViewFoldSection_Section interface {
 }
 
 type SidebarViewFoldSection_Repository struct {
-	// A repository's section, echoed from RosterRepoKey. Its fold has a
-	// second reader: the Emacs tab bar hides a collapsed repository's
-	// workspaces. COLLAPSING UNLOADS THEIR PAGES AT ONCE AND STANDS THEIR
-	// SESSIONS DOWN FIVE MINUTES LATER (owner request, 2026-10-30): the
-	// editor drops each page the moment the fold arrives, keeping its slot,
-	// and the daemon stands each session down five minutes after the latest
-	// collapse that folded it, once the running turn ends if one runs then.
-	// A workspace the collapse spares (a one-shot, a merge pending) keeps
-	// its session. EXPANDING starts nothing by itself: the editor asks for
-	// the workspaces with OpenTabs, and an expand within the five minutes
-	// finds their sessions still up.
+	// A repository's space, named by the repository, echoed from
+	// frontend.v1.RosterRepoKey: the build before spaces' fold of a
+	// repository section. It folds what `space` naming the repository's lead
+	// folds.
 	Repository *v1.RepositoryRef `protobuf:"bytes,1,opt,name=repository,proto3,oneof"`
+}
+
+type SidebarViewFoldSection_Subsection struct {
+	// A subsection's space, named by the subsection, echoed from
+	// frontend.v1.RosterSubsectionKey: the build before spaces' fold of a
+	// subsection. Its id is its lead's workspace id, so it folds what `space`
+	// naming that lead folds.
+	Subsection *SubsectionRef `protobuf:"bytes,10,opt,name=subsection,proto3,oneof"`
 }
 
 type SidebarViewFoldSection_RecentlyMerged struct {
@@ -634,28 +642,29 @@ type SidebarViewFoldSection_Open struct {
 	Open *SidebarViewOpen `protobuf:"bytes,9,opt,name=open,proto3,oneof"`
 }
 
-type SidebarViewFoldSection_Subsection struct {
-	// One subsection of a repository's section, echoed from
-	// frontend.v1.RosterSubsectionKey. Its fold has the repository fold's two
-	// readers and the same effect on its workspaces: the Emacs tab bar hides
-	// them, and COLLAPSING UNLOADS THEIR PAGES AT ONCE AND STANDS THEIR
-	// SESSIONS DOWN FIVE MINUTES LATER as a repository's collapse does.
-	// EXPANDING starts nothing by itself.
-	Subsection *SubsectionRef `protobuf:"bytes,10,opt,name=subsection,proto3,oneof"`
-}
-
-type SidebarViewFoldSection_Workspace struct {
-	// One open workspace's CHILDREN, echoed from the workspace's own row. Its
-	// fold has a subsection fold's effects on the workspace's open
-	// descendants: the sidebar hides their rows, the Emacs tab bar folds
-	// their tabs, and COLLAPSING UNLOADS THEIR PAGES AT ONCE AND STANDS THEIR
-	// SESSIONS DOWN FIVE MINUTES LATER, sparing the ones a fold spares.
-	// EXPANDING starts nothing by itself. Selecting a descendant, or a
-	// descendant starting work, expands it.
-	Workspace *v1.WorkspaceRef `protobuf:"bytes,12,opt,name=workspace,proto3,oneof"`
+type SidebarViewFoldSection_Space struct {
+	// ONE SPACE, named by its LEAD's workspace, echoed from the lead's row
+	// (frontend.v1.RosterOpenRow): a repository, a subsection, the one-shots,
+	// the merge queue's space, or a parent workspace's children. Its fold is
+	// the lead's children fold (frontend.v1.RosterOpenRow.children_fold): the
+	// sidebar hides the rows it covers, the Emacs tab bar folds their tabs,
+	// and COLLAPSING UNLOADS THEIR PAGES AT ONCE AND STANDS THEIR SESSIONS
+	// DOWN FIVE MINUTES LATER (owner request, 2026-10-30): the editor drops
+	// each page the moment the fold arrives, keeping its slot, and the daemon
+	// stands each session down five minutes after the latest collapse that
+	// folded it, once the running turn ends if one runs then. A workspace the
+	// collapse spares (a one-shot, a merge pending) keeps its session.
+	// EXPANDING starts nothing by itself: the editor asks for the workspaces
+	// with OpenTabs, and an expand within the five minutes finds their
+	// sessions still up. A COLLAPSE IS NEVER REFUSED: one that covers the
+	// selection selects the space's lead as it folds. Selecting a covered
+	// workspace, or one starting work, draws it surfaced inside the fold.
+	Space *v1.WorkspaceRef `protobuf:"bytes,12,opt,name=space,proto3,oneof"`
 }
 
 func (*SidebarViewFoldSection_Repository) isSidebarViewFoldSection_Section() {}
+
+func (*SidebarViewFoldSection_Subsection) isSidebarViewFoldSection_Section() {}
 
 func (*SidebarViewFoldSection_RecentlyMerged) isSidebarViewFoldSection_Section() {}
 
@@ -665,9 +674,7 @@ func (*SidebarViewFoldSection_Backlog) isSidebarViewFoldSection_Section() {}
 
 func (*SidebarViewFoldSection_Open) isSidebarViewFoldSection_Section() {}
 
-func (*SidebarViewFoldSection_Subsection) isSidebarViewFoldSection_Section() {}
-
-func (*SidebarViewFoldSection_Workspace) isSidebarViewFoldSection_Section() {}
+func (*SidebarViewFoldSection_Space) isSidebarViewFoldSection_Section() {}
 
 type isSidebarViewFoldSection_Fold interface {
 	isSidebarViewFoldSection_Fold()
@@ -1034,13 +1041,14 @@ func (*UpdateSidebarViewSuccess) Descriptor() ([]byte, []int) {
 //
 // `unknown_task` (2) is RETIRED and reserved with the task sections it
 // refused folds of (owner ruling, 2026-10-15).
+//
+// `holds_current` (4) is RETIRED and reserved: no collapse is refused.
 type UpdateSidebarViewError struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Cause:
 	//
 	//	*UpdateSidebarViewError_UnknownRepository
 	//	*UpdateSidebarViewError_UnknownSubsection
-	//	*UpdateSidebarViewError_HoldsCurrent
 	//	*UpdateSidebarViewError_UnknownWorkspace
 	Cause         isUpdateSidebarViewError_Cause `protobuf_oneof:"cause"`
 	unknownFields protoimpl.UnknownFields
@@ -1102,15 +1110,6 @@ func (x *UpdateSidebarViewError) GetUnknownSubsection() *UpdateSidebarViewUnknow
 	return nil
 }
 
-func (x *UpdateSidebarViewError) GetHoldsCurrent() *UpdateSidebarViewHoldsCurrent {
-	if x != nil {
-		if x, ok := x.Cause.(*UpdateSidebarViewError_HoldsCurrent); ok {
-			return x.HoldsCurrent
-		}
-	}
-	return nil
-}
-
 func (x *UpdateSidebarViewError) GetUnknownWorkspace() *UpdateSidebarViewUnknownWorkspace {
 	if x != nil {
 		if x, ok := x.Cause.(*UpdateSidebarViewError_UnknownWorkspace); ok {
@@ -1125,19 +1124,14 @@ type isUpdateSidebarViewError_Cause interface {
 }
 
 type UpdateSidebarViewError_UnknownRepository struct {
-	// No registered repository matches the ref.
+	// No registered repository matches the `repository` arm's ref.
 	UnknownRepository *UpdateSidebarViewUnknownRepository `protobuf:"bytes,1,opt,name=unknown_repository,json=unknownRepository,proto3,oneof"`
 }
 
 type UpdateSidebarViewError_UnknownSubsection struct {
-	// No subsection matches the ref: it was deleted, or never existed.
+	// No subsection matches the `subsection` arm's ref: it was deleted, or
+	// never existed.
 	UnknownSubsection *UpdateSidebarViewUnknownSubsection `protobuf:"bytes,3,opt,name=unknown_subsection,json=unknownSubsection,proto3,oneof"`
-}
-
-type UpdateSidebarViewError_HoldsCurrent struct {
-	// A collapse of a repository or subsection that holds the current
-	// workspace.
-	HoldsCurrent *UpdateSidebarViewHoldsCurrent `protobuf:"bytes,4,opt,name=holds_current,json=holdsCurrent,proto3,oneof"`
 }
 
 type UpdateSidebarViewError_UnknownWorkspace struct {
@@ -1149,32 +1143,30 @@ func (*UpdateSidebarViewError_UnknownRepository) isUpdateSidebarViewError_Cause(
 
 func (*UpdateSidebarViewError_UnknownSubsection) isUpdateSidebarViewError_Cause() {}
 
-func (*UpdateSidebarViewError_HoldsCurrent) isUpdateSidebarViewError_Cause() {}
-
 func (*UpdateSidebarViewError_UnknownWorkspace) isUpdateSidebarViewError_Cause() {}
 
-// No subsection matches the ref. DELIBERATELY EMPTY: the arm is the cause,
-// and the request names the subsection.
-type UpdateSidebarViewUnknownSubsection struct {
+// No workspace matches the ref. DELIBERATELY EMPTY: the arm is the cause, and
+// the request names the workspace.
+type UpdateSidebarViewUnknownWorkspace struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *UpdateSidebarViewUnknownSubsection) Reset() {
-	*x = UpdateSidebarViewUnknownSubsection{}
+func (x *UpdateSidebarViewUnknownWorkspace) Reset() {
+	*x = UpdateSidebarViewUnknownWorkspace{}
 	mi := &file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *UpdateSidebarViewUnknownSubsection) String() string {
+func (x *UpdateSidebarViewUnknownWorkspace) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*UpdateSidebarViewUnknownSubsection) ProtoMessage() {}
+func (*UpdateSidebarViewUnknownWorkspace) ProtoMessage() {}
 
-func (x *UpdateSidebarViewUnknownSubsection) ProtoReflect() protoreflect.Message {
+func (x *UpdateSidebarViewUnknownWorkspace) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1186,13 +1178,13 @@ func (x *UpdateSidebarViewUnknownSubsection) ProtoReflect() protoreflect.Message
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use UpdateSidebarViewUnknownSubsection.ProtoReflect.Descriptor instead.
-func (*UpdateSidebarViewUnknownSubsection) Descriptor() ([]byte, []int) {
+// Deprecated: Use UpdateSidebarViewUnknownWorkspace.ProtoReflect.Descriptor instead.
+func (*UpdateSidebarViewUnknownWorkspace) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDescGZIP(), []int{15}
 }
 
 // No registered repository matches the ref. DELIBERATELY EMPTY: the arm is
-// the cause.
+// the cause, and the request names the repository.
 type UpdateSidebarViewUnknownRepository struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1229,28 +1221,28 @@ func (*UpdateSidebarViewUnknownRepository) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDescGZIP(), []int{16}
 }
 
-// No workspace matches the ref. DELIBERATELY EMPTY: the arm is the cause, and
-// the request names the workspace.
-type UpdateSidebarViewUnknownWorkspace struct {
+// No subsection matches the ref. DELIBERATELY EMPTY: the arm is the cause,
+// and the request names the subsection.
+type UpdateSidebarViewUnknownSubsection struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *UpdateSidebarViewUnknownWorkspace) Reset() {
-	*x = UpdateSidebarViewUnknownWorkspace{}
+func (x *UpdateSidebarViewUnknownSubsection) Reset() {
+	*x = UpdateSidebarViewUnknownSubsection{}
 	mi := &file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *UpdateSidebarViewUnknownWorkspace) String() string {
+func (x *UpdateSidebarViewUnknownSubsection) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*UpdateSidebarViewUnknownWorkspace) ProtoMessage() {}
+func (*UpdateSidebarViewUnknownSubsection) ProtoMessage() {}
 
-func (x *UpdateSidebarViewUnknownWorkspace) ProtoReflect() protoreflect.Message {
+func (x *UpdateSidebarViewUnknownSubsection) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1262,58 +1254,9 @@ func (x *UpdateSidebarViewUnknownWorkspace) ProtoReflect() protoreflect.Message 
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use UpdateSidebarViewUnknownWorkspace.ProtoReflect.Descriptor instead.
-func (*UpdateSidebarViewUnknownWorkspace) Descriptor() ([]byte, []int) {
+// Deprecated: Use UpdateSidebarViewUnknownSubsection.ProtoReflect.Descriptor instead.
+func (*UpdateSidebarViewUnknownSubsection) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDescGZIP(), []int{17}
-}
-
-// A collapse asked of the repository, subsection or workspace's children the
-// current workspace sits in, when no other open workspace is drawn outside it
-// to land the user on. A collapse with somewhere to land is NOT refused: the
-// daemon selects the workspace the user was on before, among the open
-// sections, as the fold is recorded. Without one, collapsing would stand down
-// the session the user is looking at and hide its tab, so nothing is recorded
-// and the fold stands expanded. The check, the landing and the fold are
-// serialized in the daemon, so a switch racing the ask is either wholly before
-// it or wholly after it. The roster already says so
-// (frontend.v1.RosterRepoSectionExpanded.collapse and
-// frontend.v1.RosterSubsectionExpanded.collapse), so a page reaches this arm
-// only when its roster is a push behind a switch. DELIBERATELY EMPTY: the arm
-// is the cause, and the request names the section.
-type UpdateSidebarViewHoldsCurrent struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UpdateSidebarViewHoldsCurrent) Reset() {
-	*x = UpdateSidebarViewHoldsCurrent{}
-	mi := &file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes[18]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpdateSidebarViewHoldsCurrent) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpdateSidebarViewHoldsCurrent) ProtoMessage() {}
-
-func (x *UpdateSidebarViewHoldsCurrent) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes[18]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpdateSidebarViewHoldsCurrent.ProtoReflect.Descriptor instead.
-func (*UpdateSidebarViewHoldsCurrent) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDescGZIP(), []int{18}
 }
 
 var File_agentrepl_v1_endpoint_update_sidebar_view_proto protoreflect.FileDescriptor
@@ -1338,21 +1281,21 @@ const file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDesc = "" +
 	"\x06height\"\x1a\n" +
 	"\x18SidebarViewSectionFitted\"/\n" +
 	"\x17SidebarViewSectionLines\x12\x14\n" +
-	"\x05lines\x18\x01 \x01(\rR\x05lines\"\x9a\x05\n" +
+	"\x05lines\x18\x01 \x01(\rR\x05lines\"\x92\x05\n" +
 	"\x16SidebarViewFoldSection\x12=\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\v2\x1b.workspace.v1.RepositoryRefH\x00R\n" +
-	"repository\x12R\n" +
+	"repository\x12=\n" +
+	"\n" +
+	"subsection\x18\n" +
+	" \x01(\v2\x1b.agentrepl.v1.SubsectionRefH\x00R\n" +
+	"subsection\x12R\n" +
 	"\x0frecently_merged\x18\x03 \x01(\v2'.agentrepl.v1.SidebarViewRecentlyMergedH\x00R\x0erecentlyMerged\x12F\n" +
 	"\vmerge_queue\x18\v \x01(\v2#.agentrepl.v1.SidebarViewMergeQueueH\x00R\n" +
 	"mergeQueue\x12<\n" +
 	"\abacklog\x18\a \x01(\v2 .agentrepl.v1.SidebarViewBacklogH\x00R\abacklog\x123\n" +
-	"\x04open\x18\t \x01(\v2\x1d.agentrepl.v1.SidebarViewOpenH\x00R\x04open\x12=\n" +
-	"\n" +
-	"subsection\x18\n" +
-	" \x01(\v2\x1b.agentrepl.v1.SubsectionRefH\x00R\n" +
-	"subsection\x12:\n" +
-	"\tworkspace\x18\f \x01(\v2\x1a.workspace.v1.WorkspaceRefH\x00R\tworkspace\x129\n" +
+	"\x04open\x18\t \x01(\v2\x1d.agentrepl.v1.SidebarViewOpenH\x00R\x04open\x122\n" +
+	"\x05space\x18\f \x01(\v2\x1a.workspace.v1.WorkspaceRefH\x00R\x05space\x129\n" +
 	"\x06expand\x18\x04 \x01(\v2\x1f.agentrepl.v1.SidebarViewExpandH\x01R\x06expand\x12?\n" +
 	"\bcollapse\x18\x05 \x01(\v2!.agentrepl.v1.SidebarViewCollapseH\x01R\bcollapseB\t\n" +
 	"\asectionB\x06\n" +
@@ -1367,17 +1310,15 @@ const file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDesc = "" +
 	"\asuccess\x18\x01 \x01(\v2&.agentrepl.v1.UpdateSidebarViewSuccessH\x00R\asuccess\x12<\n" +
 	"\x05error\x18\x02 \x01(\v2$.agentrepl.v1.UpdateSidebarViewErrorH\x00R\x05errorB\b\n" +
 	"\x06result\"\x1a\n" +
-	"\x18UpdateSidebarViewSuccess\"\xaf\x03\n" +
+	"\x18UpdateSidebarViewSuccess\"\xf0\x02\n" +
 	"\x16UpdateSidebarViewError\x12a\n" +
 	"\x12unknown_repository\x18\x01 \x01(\v20.agentrepl.v1.UpdateSidebarViewUnknownRepositoryH\x00R\x11unknownRepository\x12a\n" +
-	"\x12unknown_subsection\x18\x03 \x01(\v20.agentrepl.v1.UpdateSidebarViewUnknownSubsectionH\x00R\x11unknownSubsection\x12R\n" +
-	"\rholds_current\x18\x04 \x01(\v2+.agentrepl.v1.UpdateSidebarViewHoldsCurrentH\x00R\fholdsCurrent\x12^\n" +
+	"\x12unknown_subsection\x18\x03 \x01(\v20.agentrepl.v1.UpdateSidebarViewUnknownSubsectionH\x00R\x11unknownSubsection\x12^\n" +
 	"\x11unknown_workspace\x18\x05 \x01(\v2/.agentrepl.v1.UpdateSidebarViewUnknownWorkspaceH\x00R\x10unknownWorkspaceB\a\n" +
-	"\x05causeJ\x04\b\x02\x10\x03R\funknown_task\"$\n" +
-	"\"UpdateSidebarViewUnknownSubsection\"$\n" +
-	"\"UpdateSidebarViewUnknownRepository\"#\n" +
-	"!UpdateSidebarViewUnknownWorkspace\"\x1f\n" +
-	"\x1dUpdateSidebarViewHoldsCurrentB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
+	"\x05causeJ\x04\b\x02\x10\x03J\x04\b\x04\x10\x05R\funknown_taskR\rholds_current\"#\n" +
+	"!UpdateSidebarViewUnknownWorkspace\"$\n" +
+	"\"UpdateSidebarViewUnknownRepository\"$\n" +
+	"\"UpdateSidebarViewUnknownSubsectionB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
 
 var (
 	file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDescOnce sync.Once
@@ -1391,7 +1332,7 @@ func file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDescGZIP() []byte {
 	return file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDescData
 }
 
-var file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_agentrepl_v1_endpoint_update_sidebar_view_proto_goTypes = []any{
 	(*UpdateSidebarViewRequest)(nil),           // 0: agentrepl.v1.UpdateSidebarViewRequest
 	(*SidebarViewSizeSections)(nil),            // 1: agentrepl.v1.SidebarViewSizeSections
@@ -1408,13 +1349,12 @@ var file_agentrepl_v1_endpoint_update_sidebar_view_proto_goTypes = []any{
 	(*UpdateSidebarViewResponse)(nil),          // 12: agentrepl.v1.UpdateSidebarViewResponse
 	(*UpdateSidebarViewSuccess)(nil),           // 13: agentrepl.v1.UpdateSidebarViewSuccess
 	(*UpdateSidebarViewError)(nil),             // 14: agentrepl.v1.UpdateSidebarViewError
-	(*UpdateSidebarViewUnknownSubsection)(nil), // 15: agentrepl.v1.UpdateSidebarViewUnknownSubsection
+	(*UpdateSidebarViewUnknownWorkspace)(nil),  // 15: agentrepl.v1.UpdateSidebarViewUnknownWorkspace
 	(*UpdateSidebarViewUnknownRepository)(nil), // 16: agentrepl.v1.UpdateSidebarViewUnknownRepository
-	(*UpdateSidebarViewUnknownWorkspace)(nil),  // 17: agentrepl.v1.UpdateSidebarViewUnknownWorkspace
-	(*UpdateSidebarViewHoldsCurrent)(nil),      // 18: agentrepl.v1.UpdateSidebarViewHoldsCurrent
-	(*v1.RepositoryRef)(nil),                   // 19: workspace.v1.RepositoryRef
-	(*SubsectionRef)(nil),                      // 20: agentrepl.v1.SubsectionRef
-	(*v1.WorkspaceRef)(nil),                    // 21: workspace.v1.WorkspaceRef
+	(*UpdateSidebarViewUnknownSubsection)(nil), // 17: agentrepl.v1.UpdateSidebarViewUnknownSubsection
+	(*v1.RepositoryRef)(nil),                   // 18: workspace.v1.RepositoryRef
+	(*SubsectionRef)(nil),                      // 19: agentrepl.v1.SubsectionRef
+	(*v1.WorkspaceRef)(nil),                    // 20: workspace.v1.WorkspaceRef
 }
 var file_agentrepl_v1_endpoint_update_sidebar_view_proto_depIdxs = []int32{
 	5,  // 0: agentrepl.v1.UpdateSidebarViewRequest.fold_section:type_name -> agentrepl.v1.SidebarViewFoldSection
@@ -1425,26 +1365,25 @@ var file_agentrepl_v1_endpoint_update_sidebar_view_proto_depIdxs = []int32{
 	8,  // 5: agentrepl.v1.SidebarViewSectionSize.backlog:type_name -> agentrepl.v1.SidebarViewBacklog
 	3,  // 6: agentrepl.v1.SidebarViewSectionSize.fitted:type_name -> agentrepl.v1.SidebarViewSectionFitted
 	4,  // 7: agentrepl.v1.SidebarViewSectionSize.lines:type_name -> agentrepl.v1.SidebarViewSectionLines
-	19, // 8: agentrepl.v1.SidebarViewFoldSection.repository:type_name -> workspace.v1.RepositoryRef
-	6,  // 9: agentrepl.v1.SidebarViewFoldSection.recently_merged:type_name -> agentrepl.v1.SidebarViewRecentlyMerged
-	7,  // 10: agentrepl.v1.SidebarViewFoldSection.merge_queue:type_name -> agentrepl.v1.SidebarViewMergeQueue
-	8,  // 11: agentrepl.v1.SidebarViewFoldSection.backlog:type_name -> agentrepl.v1.SidebarViewBacklog
-	9,  // 12: agentrepl.v1.SidebarViewFoldSection.open:type_name -> agentrepl.v1.SidebarViewOpen
-	20, // 13: agentrepl.v1.SidebarViewFoldSection.subsection:type_name -> agentrepl.v1.SubsectionRef
-	21, // 14: agentrepl.v1.SidebarViewFoldSection.workspace:type_name -> workspace.v1.WorkspaceRef
+	18, // 8: agentrepl.v1.SidebarViewFoldSection.repository:type_name -> workspace.v1.RepositoryRef
+	19, // 9: agentrepl.v1.SidebarViewFoldSection.subsection:type_name -> agentrepl.v1.SubsectionRef
+	6,  // 10: agentrepl.v1.SidebarViewFoldSection.recently_merged:type_name -> agentrepl.v1.SidebarViewRecentlyMerged
+	7,  // 11: agentrepl.v1.SidebarViewFoldSection.merge_queue:type_name -> agentrepl.v1.SidebarViewMergeQueue
+	8,  // 12: agentrepl.v1.SidebarViewFoldSection.backlog:type_name -> agentrepl.v1.SidebarViewBacklog
+	9,  // 13: agentrepl.v1.SidebarViewFoldSection.open:type_name -> agentrepl.v1.SidebarViewOpen
+	20, // 14: agentrepl.v1.SidebarViewFoldSection.space:type_name -> workspace.v1.WorkspaceRef
 	10, // 15: agentrepl.v1.SidebarViewFoldSection.expand:type_name -> agentrepl.v1.SidebarViewExpand
 	11, // 16: agentrepl.v1.SidebarViewFoldSection.collapse:type_name -> agentrepl.v1.SidebarViewCollapse
 	13, // 17: agentrepl.v1.UpdateSidebarViewResponse.success:type_name -> agentrepl.v1.UpdateSidebarViewSuccess
 	14, // 18: agentrepl.v1.UpdateSidebarViewResponse.error:type_name -> agentrepl.v1.UpdateSidebarViewError
 	16, // 19: agentrepl.v1.UpdateSidebarViewError.unknown_repository:type_name -> agentrepl.v1.UpdateSidebarViewUnknownRepository
-	15, // 20: agentrepl.v1.UpdateSidebarViewError.unknown_subsection:type_name -> agentrepl.v1.UpdateSidebarViewUnknownSubsection
-	18, // 21: agentrepl.v1.UpdateSidebarViewError.holds_current:type_name -> agentrepl.v1.UpdateSidebarViewHoldsCurrent
-	17, // 22: agentrepl.v1.UpdateSidebarViewError.unknown_workspace:type_name -> agentrepl.v1.UpdateSidebarViewUnknownWorkspace
-	23, // [23:23] is the sub-list for method output_type
-	23, // [23:23] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	17, // 20: agentrepl.v1.UpdateSidebarViewError.unknown_subsection:type_name -> agentrepl.v1.UpdateSidebarViewUnknownSubsection
+	15, // 21: agentrepl.v1.UpdateSidebarViewError.unknown_workspace:type_name -> agentrepl.v1.UpdateSidebarViewUnknownWorkspace
+	22, // [22:22] is the sub-list for method output_type
+	22, // [22:22] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_update_sidebar_view_proto_init() }
@@ -1466,12 +1405,12 @@ func file_agentrepl_v1_endpoint_update_sidebar_view_proto_init() {
 	}
 	file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes[5].OneofWrappers = []any{
 		(*SidebarViewFoldSection_Repository)(nil),
+		(*SidebarViewFoldSection_Subsection)(nil),
 		(*SidebarViewFoldSection_RecentlyMerged)(nil),
 		(*SidebarViewFoldSection_MergeQueue)(nil),
 		(*SidebarViewFoldSection_Backlog)(nil),
 		(*SidebarViewFoldSection_Open)(nil),
-		(*SidebarViewFoldSection_Subsection)(nil),
-		(*SidebarViewFoldSection_Workspace)(nil),
+		(*SidebarViewFoldSection_Space)(nil),
 		(*SidebarViewFoldSection_Expand)(nil),
 		(*SidebarViewFoldSection_Collapse)(nil),
 	}
@@ -1482,7 +1421,6 @@ func file_agentrepl_v1_endpoint_update_sidebar_view_proto_init() {
 	file_agentrepl_v1_endpoint_update_sidebar_view_proto_msgTypes[14].OneofWrappers = []any{
 		(*UpdateSidebarViewError_UnknownRepository)(nil),
 		(*UpdateSidebarViewError_UnknownSubsection)(nil),
-		(*UpdateSidebarViewError_HoldsCurrent)(nil),
 		(*UpdateSidebarViewError_UnknownWorkspace)(nil),
 	}
 	type x struct{}
@@ -1491,7 +1429,7 @@ func file_agentrepl_v1_endpoint_update_sidebar_view_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDesc), len(file_agentrepl_v1_endpoint_update_sidebar_view_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   19,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

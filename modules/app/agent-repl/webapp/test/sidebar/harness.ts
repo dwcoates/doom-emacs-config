@@ -31,7 +31,6 @@ import {
   RosterMergeQueueRepoGroupSchema,
   RosterMergeQueueSectionSchema,
   RosterClosedRowsSchema,
-  RosterRepoEntrySchema,
   RosterMergeQueueActiveClockSchema,
   RosterMergeQueueHeadClockSchema,
   RosterMergeQueueHeadSchema,
@@ -42,8 +41,6 @@ import {
   RosterMergeQueueResolvingConflictsSchema,
   RosterMergeQueueAwaitingFixingTestsSchema,
   RosterRepoMergeQueueSchema,
-  RosterRepoSectionSchema,
-  RosterSubsectionSchema,
   WorkspaceRosterSchema,
   type RosterBacklogSection,
   type RosterMergeQueueHead,
@@ -57,14 +54,24 @@ import {
   type RosterPush,
   type RosterMergeQueueRepoGroup,
   type RosterMergeQueueSection,
-  type RosterRepoSection,
+  type RosterOpenRow,
+  RosterRepoDivergenceSchema,
   type RosterRow,
   type WorkspaceRoster,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { WorkspaceRefSchema } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
-import { backlogRow, numberTabs, openRow, rowEntries, sectionTabRegions, withFamily } from "../roster-families.js";
+import {
+  backlogRow,
+  numberTabs,
+  openRow,
+  spaceRow,
+  withFamily,
+  withRepositoryBlocks,
+  type TestRepositoryBlock,
+  type TestSpaceKind,
+} from "../roster-families.js";
 
-export { backlogRow, openRow };
+export { backlogRow, openRow, spaceRow };
 import type { Ticker } from "../../src/clock.js";
 import { createDrawnStatusLog } from "../../src/drawn-status.js";
 import type { FailureSink } from "../../src/failure/sink.js";
@@ -81,6 +88,7 @@ import { createRowMenus } from "../../src/sidebar/row-menu.js";
 import { createArrangeHold } from "../../src/sidebar/arrange.js";
 import { createSelectionFade } from "../../src/sidebar/selection-fade.js";
 import { createFoldFade } from "../../src/sidebar/fold-fade.js";
+import { createMidDeploy } from "../../src/sidebar/mid-deploy.js";
 import { rosterApps, type TestThread } from "../roster-apps.js";
 import type { PriorityArm } from "../../src/name-prefix.js";
 
@@ -230,6 +238,7 @@ export function sidebarContext(
     },
     deploysFold,
     mergedPages,
+    midDeploy: createMidDeploy(),
     disposers,
     onDispose: (fn) => {
       disposers.push(fn);
@@ -349,89 +358,112 @@ export function row(init: {
   return withFamily(built, init.children ?? []);
 }
 
-/** One repository section. */
+/** The workspace id of the lead of repository ID's space, as `repoSection` makes it unless told. */
+export function repoLeadId(id: string): string {
+  return `lead-${id}`;
+}
+
+/** One subsection-kind space of a test repository: its lead's id is the subsection's key. */
+export interface TestSubsection {
+  id: string;
+  label?: string;
+  rows?: RosterRow[];
+  /** The space's kind; a subsection the user made unless said. */
+  kind?: "subsection" | "oneShots" | "mergeQueue";
+  collapsed?: boolean;
+  /** Its lead is the selection; not unless said. */
+  current?: boolean;
+  /** Its lead takes a tab; untabbed unless said. */
+  tabbed?: boolean;
+  /** Its header stands just before the row BEFORE names; after every row unless said. */
+  before?: string;
+  /** The daemon's fold indicator: how many workspaces the fold hides; none unless said. */
+  foldHides?: number;
+}
+
+/** The space kind a test subsection's KIND and ID make. */
+function subsectionKind(kind: TestSubsection["kind"], id: string): TestSpaceKind {
+  switch (kind ?? "subsection") {
+    case "subsection":
+      return { case: "subsection", value: { key: { subsectionId: id } } };
+    case "oneShots":
+      return { case: "oneShots", value: { key: { subsectionId: id } } };
+    case "mergeQueue":
+      return { case: "mergeQueue", value: {} };
+  }
+}
+
+/**
+ * One repository's space: its lead's open row, drawn as the repository's
+ * header (frontend.v1.RosterOpenRow.space), its members its children: ROWS,
+ * each a workspace's row with its family, and SUBSECTIONS, each a
+ * subsection-kind space's header over its own rows, standing where BEFORE
+ * says. The lead is `repoLeadId(id)` unless said, and takes no tab.
+ */
 export function repoSection(init: {
   id: string;
   label?: string;
   rows?: RosterRow[];
   /** The daemon-held fold; expanded unless said. */
   collapsed?: boolean;
-  /** The daemon-resolved folded count; the row count unless said. */
-  count?: number;
-  /** The daemon-resolved count of rows no fold hides; the count unless said. */
-  unfolded?: number;
   /** The label hover's measurement; pending unless said. */
-  divergence?: MessageInitShape<typeof RosterRepoSectionSchema>["divergence"];
-  /** Whether the expanded section holds the current workspace; not unless said. */
-  holdsCurrent?: boolean;
-  /**
-   * The repository's subsections, in order; none unless said. Each stands
-   * just before the row BEFORE names, or after every row unless said.
-   */
-  subsections?: Array<{
-    id: string;
-    label?: string;
-    rows?: RosterRow[];
-    collapsed?: boolean;
-    holdsCurrent?: boolean;
-    before?: string;
-    /** The daemon-resolved count of rows no fold hides; every row unless said. */
-    unfolded?: number;
-    /** The daemon's fold indicator: how many workspaces the fold hides; none unless said. */
-    foldHides?: number;
-  }>;
+  divergence?: MessageInitShape<typeof RosterRepoDivergenceSchema>;
+  /** The repository's lead: its workspace id, whether it is the selection, whether it takes a tab. */
+  lead?: { id?: string; current?: boolean; tabbed?: boolean };
+  /** The lead's workspaces of other repositories, drawn after its members. */
+  blocks?: readonly TestRepositoryBlock[];
+  /** The repository's subsection-kind spaces, in order; none unless said. */
+  subsections?: TestSubsection[];
   /** The daemon's fold indicator: how many workspaces the fold hides; none unless said. */
   foldHides?: number;
-}): RosterRepoSection {
-  const rows = init.rows ?? [];
-  const entries = rowEntries(rows);
+}): RosterOpenRow {
+  const members = (init.rows ?? []).map(openRow);
   for (const sub of init.subsections ?? []) {
-    const entry = create(RosterRepoEntrySchema, {
-      entry: {
-        case: "subsection",
+    const header = spaceRow(
+      row({ id: sub.id, current: sub.current }),
+      {
+        name: sub.label ?? sub.id,
+        kind: subsectionKind(sub.kind, sub.id),
+        collapsed: sub.collapsed,
+        foldHides: sub.foldHides,
+        tabbed: sub.tabbed,
+      },
+      (sub.rows ?? []).map(openRow),
+    );
+    const at = sub.before === undefined ? -1 : members.findIndex((m) => m.space === undefined && m.row?.workspace?.workspace?.id === sub.before);
+    if (sub.before !== undefined && at < 0) throw new Error(`harness: no row ${sub.before} for subsection ${sub.id} to stand before`);
+    members.splice(at < 0 ? members.length : at, 0, header);
+  }
+  const lead = spaceRow(
+    row({ id: init.lead?.id ?? repoLeadId(init.id), current: init.lead?.current }),
+    {
+      name: init.label ?? init.id,
+      kind: {
+        case: "repository",
         value: {
-          kind: { case: "named", value: { key: { subsectionId: sub.id } } },
-          header: {
-            label: { text: sub.label ?? sub.id },
-            count: { workspaces: sub.rows?.length ?? 0, unfolded: sub.unfolded ?? sub.rows?.length ?? 0 },
-            ...(sub.foldHides === undefined ? {} : { foldHides: { workspaces: sub.foldHides } }),
-          },
-          openRows: { rows: (sub.rows ?? []).map(openRow) },
-          fold: sectionFold(sub.collapsed, sub.holdsCurrent),
+          key: { repository: { id: init.id, dir: `/repo/${init.id}` } },
+          divergence: init.divergence ?? { state: { case: "pending", value: {} } },
         },
       },
-    });
-    const at = sub.before === undefined ? -1 : entries.findIndex((e) => e.entry.case === "row" && e.entry.value.row?.workspace?.workspace?.id === sub.before);
-    if (sub.before !== undefined && at < 0) throw new Error(`harness: no row ${sub.before} for subsection ${sub.id} to stand before`);
-    entries.splice(at < 0 ? entries.length : at, 0, entry);
-  }
-  return create(RosterRepoSectionSchema, {
-    key: { repository: { id: init.id, dir: `/repo/${init.id}` } },
-    header: {
-      label: { text: init.label ?? init.id },
-      count: { workspaces: init.count ?? rows.length, unfolded: init.unfolded ?? init.count ?? rows.length },
-      ...(init.foldHides === undefined ? {} : { foldHides: { workspaces: init.foldHides } }),
+      collapsed: init.collapsed,
+      foldHides: init.foldHides,
+      tabbed: init.lead?.tabbed,
     },
-    fold: sectionFold(init.collapsed, init.holdsCurrent),
-    divergence: init.divergence ?? { state: { case: "pending", value: {} } },
-    entries,
-  });
+    members,
+  );
+  return init.blocks === undefined ? lead : withRepositoryBlocks(lead, init.blocks);
 }
 
-/**
- * A repository section's or subsection's fold: collapsed when COLLAPSED, or
- * expanded and holding the current workspace when HOLDS_CURRENT. The two
- * messages spell the fold alike, so one shape builds both.
- */
-function sectionFold(
-  collapsed = false,
-  holdsCurrent = false,
-): MessageInitShape<typeof RosterRepoSectionSchema>["fold"] & MessageInitShape<typeof RosterSubsectionSchema>["fold"] {
-  if (collapsed) return { case: "collapsed", value: {} };
-  return {
-    case: "expanded",
-    value: { collapse: holdsCurrent ? { case: "holdsCurrent", value: {} } : { case: "collapsible", value: {} } },
+/** Every workspace row (no space's header) of the repository spaces SPACES, at every depth. */
+function memberRows(spaces: readonly RosterOpenRow[]): RosterOpenRow[] {
+  const out: RosterOpenRow[] = [];
+  const visit = (open: RosterOpenRow): void => {
+    if (open.space === undefined) out.push(open);
+    open.children.forEach(visit);
+    for (const block of open.repositoryBlocks) block.rows.forEach(visit);
   };
+  spaces.forEach(visit);
+  return out;
 }
 
 /**
@@ -659,14 +691,14 @@ export function openSection(collapsed: boolean = false): RosterOpenSection {
  */
 export function roster(init: {
   revision?: bigint;
-  repos?: RosterRepoSection[];
+  repos?: RosterOpenRow[];
   merged?: RosterMergedSection;
   mergeQueue?: RosterMergeQueueSection;
   backlog?: RosterBacklogSection;
   open?: RosterOpenSection;
-  /** The daemon-resolved open count; unless said, the sum of the sections' counts. */
+  /** The daemon-resolved open count; unless said, every workspace row the spaces hold. */
   openCount?: number;
-  /** The daemon-resolved open count's unfolded rows; unless said, the sum of the sections'. */
+  /** The daemon-resolved open count's unfolded rows; unless said, the count. */
   openUnfolded?: number;
   current?: string;
   /** The daemon-resolved agent-repl version; omitted = unset. */
@@ -674,7 +706,7 @@ export function roster(init: {
   /**
    * Which open rows have a numbered tab, first tab first: each listed DRAWN
    * row is numbered by its place among them, and every other open row is
-   * folded. Unless said, every open row of an unfolded repository is
+   * folded. Unless said, every open row no collapsed fold covers is
    * numbered in the Open section's walk, as the daemon numbers it.
    */
   tabs?: Array<{ id: string; drawn?: "drawn" | "withheldCollapsed" }>;
@@ -682,14 +714,13 @@ export function roster(init: {
   chat?: TestThread[];
 } = {}): RosterStreams {
   const repos = init.repos ?? [];
-  const counted = repos.reduce((sum, section) => sum + (section.header?.count?.workspaces ?? 0), 0);
-  const unfolded = repos.reduce((sum, section) => sum + (section.header?.count?.unfolded ?? 0), 0);
+  const counted = memberRows(repos).length;
   numberTabs(
-    repos.map(sectionTabRegions),
+    repos,
     init.tabs?.filter((tab) => (tab.drawn ?? "drawn") === "drawn").map((tab) => tab.id),
   );
   const workspaces: WorkspaceRoster = create(WorkspaceRosterSchema, {
-    repository: { sections: repos, openCount: { workspaces: init.openCount ?? counted, unfolded: init.openUnfolded ?? init.openCount ?? unfolded } },
+    repository: { spaces: repos, openCount: { workspaces: init.openCount ?? counted, unfolded: init.openUnfolded ?? init.openCount ?? counted } },
     open: init.open ?? openSection(),
     backlog: init.backlog ?? backlogSection(),
     ...rosterApps(init.chat),
@@ -709,12 +740,12 @@ export function roster(init: {
 
 export { primaryPointer, settleOwedDragClick } from "../drag-pointer.js";
 
-/** The drawn entries of a repository section's list, in order: a row by its id, a named subsection as [id], the one-shot subsection as <one-shot>. */
+/** The drawn entries of a repository space's list, in order: a row by its id, a subsection-kind space as [id], the merge queue's as <merge-queue>. */
 export function drawnEntries(list: Element): string[] {
   return [...list.children].map((el) =>
     el.classList.contains("sb-subsection")
-      ? el.hasAttribute("data-one-shot")
-        ? "<one-shot>"
+      ? el.getAttribute("data-space-kind") === "merge-queue"
+        ? "<merge-queue>"
         : `[${el.getAttribute("data-subsection")}]`
       : (el.getAttribute("data-roster-row") ?? "?"),
   );

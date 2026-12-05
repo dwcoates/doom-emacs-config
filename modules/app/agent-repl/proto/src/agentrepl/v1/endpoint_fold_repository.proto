@@ -1,12 +1,12 @@
 // endpoint_fold_repository.proto — FoldRepository: expand or collapse one
-// repository's section. SIDEBAR section. The fold is daemon-held because two
-// surfaces draw it: the sidebar's section and the Emacs tab bar, which hides a
-// collapsed repository's workspaces. The new state arrives on the roster
-// stream (frontend.v1.RosterRepoSection.fold).
+// repository's space, named by the repository. SIDEBAR section. It folds what
+// UpdateSidebarView's fold_section naming the repository's lead folds, and
+// the new state arrives on the roster stream.
 //
-// SUPERSEDED by UpdateSidebarView's fold_section.repository arm, which every
-// sidebar view change now travels through; no client calls this. It stays
-// until its retirement is ruled, because removing an rpc is a breaking change.
+// SERVED FOR THE BUILD BEFORE SPACES, for one release: no client of the
+// spaces build calls it, and it is retired with
+// frontend.v1.RosterRepositoryView.sections once no build before spaces can
+// be an incumbent.
 
 syntax = "proto3";
 
@@ -53,11 +53,12 @@ message FoldRepositoryError {
     FoldRepositoryHoldsCurrent holds_current = 2;
   }
 }
+// No registered repository matches the ref. DELIBERATELY EMPTY: the arm is
+// the cause.
 message FoldRepositoryUnknownRepository {}
 
-// A collapse asked of the repository the current workspace sits in when no
-// other open workspace is drawn outside it to land on, refused as
-// agentrepl.v1.UpdateSidebarViewError.holds_current refuses it: nothing is
-// recorded and the section stands expanded. DELIBERATELY EMPTY: the arm is
-// the cause, and the request names the repository.
+// A refused collapse of the repository the current workspace sits in, as
+// the build before spaces reads it. A daemon that draws spaces never answers
+// it: no collapse is refused, and one over the selection selects the
+// repository's lead. DELIBERATELY EMPTY: the arm is the cause.
 message FoldRepositoryHoldsCurrent {}

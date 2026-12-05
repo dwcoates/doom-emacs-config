@@ -1,56 +1,53 @@
 /**
- * subsections — a repository section's user-named subsections, the "+" that
+ * subsections — a repository's subsections as a drag sees them, the "+" that
  * adds one, and the drags that arrange the repository grouping.
  *
- * A SUBSECTION IS A SEPARATION INSIDE ONE REPOSITORY'S SECTION
- * (frontend.v1.RosterSubsection), standing among the section's rows wherever
- * it was arranged: the section's body is ONE LIST of its rows in no
- * subsection and its subsections, in the daemon's order (`entries.ts`). A
- * workspace is put in one by dragging its row there, and the Emacs tab bar
- * follows: entry by entry, a subsection's workspaces where it stands
- * (`arrange.ts`). Its top-level rows are not indented under its header. An empty
- * subsection still draws its header, and a row dropped onto it lands in its
- * (empty) rows list.
+ * A SUBSECTION IS A SPACE INSIDE ONE REPOSITORY'S SPACE: its lead is a child
+ * of the repository's lead, and its members are its lead's children
+ * (frontend.v1.RosterOpenRow.space). Its header is drawn by the one drawer's
+ * header decoration (`space-header.ts`); this module holds what a drag reads
+ * off the drawing: each rows list a row may stand in (`Bucket`), a
+ * subsection's box and header classes, and the drags themselves. A workspace
+ * is put in a subsection, or the one-shots space, by dragging its row there,
+ * and the Emacs tab bar follows (`arrange.ts`). The merge queue's space is no
+ * destination: its members are the queue's.
  *
  * A ONE-SHOT IS FILED LIKE ANY OTHER WORKSPACE (owner request, 2026-11-03):
- * no subsection is derived from the one-shot mark, and a drag places it
- * without touching the mark.
+ * a drag places it without touching the mark.
  *
- * A SUBSECTION FOLDS AS A REPOSITORY SECTION DOES (`section-fold.ts`): its
- * triangle asks UpdateSidebarView for the other fold, a collapsed
- * subsection's rows are hidden, and the daemon folds its workspaces' tabs off
- * the Emacs tab bar. Only the triangle folds it: the header's label renames
- * on a double-click, which a fold on every click would undo.
- *
- * WHAT DRAGS. In the open workspaces' repository sections only, which are the
+ * WHAT DRAGS. In the open workspaces' repository spaces only, which are the
  * ones whose order the tab bar walks:
  *
  *   - a nested row, with its own descendants (`childDrag`): among its
  *     parent's children it reorders the siblings; over the middle of another
  *     row's line it becomes that row's child; anywhere among its own
- *     repository's top-level rows and subsections it leaves its parent and
- *     stands there, top-level;
- *   - a top-level workspace row's whole family among its own
- *     repository's lists: the section's list, where
- *     it may stand just above a subsection, and each subsection's rows. Over
- *     a subsection (its header or its rows) it lands in that subsection,
- *     which lights up (`DROP_TARGET_CLASS`) while it would. A folded or
- *     empty subsection shows none of its rows, so over one the drag also
- *     draws the row going inside it (`DragSpec.intoUnseen`, `drag.ts`).
- *     Over the middle of another row's line it lands among that row's
- *     children, and the row lights up the same way: the drop makes the
+ *     repository's members and subsections it leaves its parent and stands
+ *     there, a member of that space;
+ *   - a member row's whole family among its own repository's lists: the
+ *     repository's own list, where it may stand just above a subsection, and
+ *     each subsection's rows. Over a subsection (its header or its rows) it
+ *     lands in that subsection, which lights up (`DROP_TARGET_CLASS`) while it
+ *     would. A folded or empty subsection shows none of its rows, so over one
+ *     the drag also draws the row going inside it (`DragSpec.intoUnseen`,
+ *     `drag.ts`). Over the middle of another row's line it lands among that
+ *     row's children, and the row lights up the same way: the drop makes the
  *     dragged workspace that row's child (`nest.ts`). The line's top and
  *     bottom quarters still place it before or after the row, as a drop
  *     between rows does;
- *   - a subsection, by its header, among its repository's rows and
- *     subsections: dropped onto a row's line it stands just above that row;
+ *   - a subsection the user made, by its header, among its repository's rows
+ *     and subsections: dropped onto a row's line it stands just above that
+ *     row. The one-shots and merge queue spaces stand where the daemon draws
+ *     them;
  *   - a repository block (a parent's children of one other repository), by
  *     its divider, among that parent's blocks only, always after the parent's
  *     own-repository children; the rows inside it move with it;
  *   - a repository, by its header, among the repositories.
  *
+ * A row of the merge queue's space does not drag: the queue's own order is
+ * arranged in the Merge Queue section.
+ *
  * ONE LISTENER FOR EVERY DRAG (`installArrangeDrag`). A push redraws only the
- * rows and sections it changed, so a handle drawn by an earlier push may stand
+ * rows and spaces it changed, so a handle drawn by an earlier push may stand
  * beside one drawn by this push. The drag is found from the press's target at
  * the moment of the press, through the DOM's own attributes, so whatever the
  * drawer kept or redrew is draggable the same way.
@@ -60,18 +57,14 @@
  * so a status change elsewhere cannot throw away what is being typed.
  */
 import { FOLDED_CLASS } from "./folded-class.js";
-import { CONTROL_SELECTOR, createControl, type Control } from "../control.js";
-import type { RosterOpenRows, RosterSubsection } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
+import { CONTROL_SELECTOR, type Control } from "../control.js";
 import type { RepositoryRef, WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import { childrenMatching, queryAll } from "../dom.js";
 import { EMPTY_SUBSECTION_ATTRIBUTE, OPEN_REGION_CLASS } from "./band-fit.js";
-import { requireMessage } from "../rpc/strict.js";
-import { requireCase, unreachableArm } from "../rpc/strict.js";
 import { sendArrangement, type ArrangeChange } from "./arrange.js";
 import { openNamePopup } from "./name-popup.js";
 import { drawAddControl } from "./add-control.js";
-import { subsectionFoldKey, type SidebarContext } from "./context.js";
-import { drawRosterSectionFold, foldOnClick, sectionFold, trackDaemonFold } from "./section-fold.js";
+import type { SidebarContext } from "./context.js";
 import { pressToDrag, type DragSpec, type Zone } from "../drag.js";
 import { sendNest, sendUnnest } from "./nest.js";
 import {
@@ -81,13 +74,21 @@ import {
   REPOSITORY_BLOCK_CLASS,
   REPOSITORY_DIVIDER_CLASS,
 } from "./row.js";
-import { paintFoldHides } from "./fold-hides.js";
 
-/** The class of one subsection. */
+/** The class of one subsection-kind space's box: a subsection, the one-shots or the merge queue's space. */
 export const SUBSECTION_CLASS = "sb-subsection";
 
-/** The class of a subsection's header: its drag handle. */
+/** The class of a subsection-kind space's header: a subsection's drag handle. */
 export const SUBSECTION_HEAD_CLASS = "sb-subsection-head";
+
+/**
+ * The attribute a space's box and header name its kind on (`space-header.ts`):
+ * `repository`, `subsection`, `one-shots` or `merge-queue`.
+ */
+export const SPACE_KIND_ATTRIBUTE = "data-space-kind";
+
+/** The merge queue's space, whose rows do not drag. */
+const MERGE_QUEUE_SPACE_SELECTOR = `.sb-subsection[${SPACE_KIND_ATTRIBUTE}="merge-queue"]`;
 
 /** The attribute a rows list states its subsection on; empty for the section's own. */
 export const BUCKET_ATTRIBUTE = "data-subsection";
@@ -96,8 +97,9 @@ export const BUCKET_ATTRIBUTE = "data-subsection";
 export const BUCKET_LIST_SELECTOR = `.rows[${BUCKET_ATTRIBUTE}]`;
 
 /**
- * Which list of a repository's section a rows list or subsection element is:
- * the section's own (`none`), or a subsection the user named.
+ * Which list of a repository's space a rows list or subsection element is:
+ * the repository's own (`none`), or a subsection's or the one-shots space's,
+ * by its key (`named`).
  */
 export type Bucket = { case: "none" } | { case: "named"; id: string };
 
@@ -125,120 +127,13 @@ function isBucketed(element: Element | null): boolean {
   return element !== null && element.hasAttribute(BUCKET_ATTRIBUTE);
 }
 
-/** The bucket subsection U is: named by its id. EVERY kind is named; unset is malformed. */
-export function subsectionBucket(u: RosterSubsection, path: string): Bucket {
-  const kind = requireCase(u.kind, `${path}.kind`);
-  switch (kind.case) {
-    case "named":
-      return { case: "named", id: requireMessage(kind.value.key, `${path}.kind.named.key`).subsectionId };
-    default: {
-      const other: { case: string } = kind;
-      return unreachableArm(`${path}.kind`, other.case);
-    }
-  }
-}
-
-/** BUCKET as the records name it: a named subsection by its id. */
-function bucketName(bucket: Bucket): string {
-  switch (bucket.case) {
-    case "none":
-      return "the section's own rows";
-    case "named":
-      return bucket.id;
-  }
-}
-
 /** Whether A and B are the same bucket. */
 export function sameBucket(a: Bucket, b: Bucket): boolean {
   return a.case === b.case && (a.case !== "named" || (b.case === "named" && a.id === b.id));
 }
 
-/** Throw unless the subsection drawn as DRAWN is WIRE, the one the wire stands at PATH. */
-export function requireDrawnBucket(drawn: HTMLElement, wire: Bucket, path: string): void {
-  if (!sameBucket(bucketOf(drawn), wire)) throw new Error(`${path}: subsection ${bucketName(wire)} is not the one drawn in its place`);
-}
-
 /** The attribute a repository section states its repository's id on. */
 export const REPOSITORY_ATTRIBUTE = "data-repository";
-
-/** One subsection as drawn: its element and its rows list. */
-export interface DrawnSubsection {
-  element: HTMLElement;
-  rows: HTMLElement;
-}
-
-/**
- * One subsection: its header (fold, name, fold indicator and delete) and its rows. It
- * renames on a double-click of its name.
- */
-export function drawRosterSubsection(
-  u: RosterSubsection,
-  sc: SidebarContext,
-  path: string,
-  drawRows: (rows: RosterOpenRows, path: string) => HTMLElement,
-): DrawnSubsection {
-  const bucket = subsectionBucket(u, path);
-  const header = requireMessage(u.header, `${path}.header`);
-  const name = requireMessage(header.label, `${path}.header.label`).text;
-  const element = document.createElement("div");
-  element.className = SUBSECTION_CLASS;
-  stampBucket(element, bucket);
-
-  const head = document.createElement("div");
-  head.className = SUBSECTION_HEAD_CLASS;
-  const label = document.createElement("span");
-  label.className = SUBSECTION_LABEL_CLASS;
-  label.textContent = name;
-  if (bucket.case !== "named") throw new Error("invariant: a drawn subsection is a named one");
-  const id = bucket.id;
-  const foldKey = subsectionFoldKey(id);
-  trackDaemonFold(element, foldKey, drawRosterSectionFold(u.fold, `${path}.fold`), sc);
-  foldOnClick(head, element, sectionFold(sc, foldKey, { case: "subsection", value: { id } }));
-  label.title = "double-click to rename";
-  label.addEventListener("dblclick", (event) => {
-    event.preventDefault();
-    openNamePopup(sc, label, {
-      subject: "subsection",
-      placeholder: "subsection name",
-      value: name,
-      submitLabel: "Rename",
-      send: (newName, control) =>
-        sendArrangement(sc, control, { case: "renameSubsection", value: { subsection: { id }, name: newName } }),
-    });
-  });
-  const remove = createControl();
-  remove.className = "sb-subsection-delete";
-  remove.setAttribute("data-subsection-delete", id);
-  remove.textContent = "×";
-  remove.title = "remove this subsection; its workspaces return to the repository";
-  remove.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    void sendArrangement(sc, sc.arrange.status, { case: "deleteSubsection", value: { subsection: { id } } });
-  });
-  head.append(label, remove);
-  paintFoldHides(element, label, header.foldHides, `${path}.header.foldHides`);
-  element.appendChild(head);
-
-  const rows = drawRows(requireMessage(u.openRows, `${path}.open_rows`), `${path}.open_rows`);
-  stampBucket(rows, bucket);
-  element.appendChild(rows);
-  if (rows.children.length === 0) element.setAttribute(EMPTY_SUBSECTION_ATTRIBUTE, "");
-  return { element, rows };
-}
-
-/**
- * Repaint on ELEMENT, the drawn subsection U, its fold indicator
- * (`fold-hides.ts`), in place: a row patch keeps the subsection's box while
- * its rows, and so what its fold hides, change. Answers whether the indicator
- * drawn changed; an unchanged one is left untouched.
- */
-export function paintSubsectionFoldHides(element: HTMLElement, u: RosterSubsection, path: string): boolean {
-  const label = element.querySelector<HTMLElement>(`:scope > .${SUBSECTION_HEAD_CLASS} > .${SUBSECTION_LABEL_CLASS}`);
-  if (label === null) throw new Error(`invariant: ${path} is drawn with no label`);
-  const header = requireMessage(u.header, `${path}.header`);
-  return paintFoldHides(element, label, header.foldHides, `${path}.header.foldHides`);
-}
 
 /** The class of a subsection's name. */
 export const SUBSECTION_LABEL_CLASS = "sb-subsection-label";
@@ -311,9 +206,11 @@ function subsectionDrag(sc: SidebarContext, target: Element, refs: ArrangeRefs):
   if (sub === null || list === null || section === null) {
     throw new Error("invariant: a subsection's header sits in its subsection, in its repository's list");
   }
+  // THE ONE-SHOTS AND MERGE QUEUE SPACES STAND WHERE THE DAEMON DRAWS THEM,
+  // last; only a subsection the user made is moved.
+  if (sub.getAttribute(SPACE_KIND_ATTRIBUTE) !== "subsection") return null;
   const bucket = bucketOf(sub);
-  // THE ONE-SHOT SUBSECTION STANDS WHERE THE DAEMON DRAWS IT, last.
-  if (bucket.case !== "named") return null;
+  if (bucket.case !== "named") throw new Error("invariant: a subsection the user made is a named one");
   return {
     kind: "subsection",
     item: sub,
@@ -349,6 +246,7 @@ function rowDrag(sc: SidebarContext, target: Element, refs: ArrangeRefs): DragSp
   const line = target.closest<HTMLElement>(".row");
   const pressed = line?.parentElement ?? null;
   if (pressed === null || !pressed.hasAttribute("data-roster-row")) return null;
+  if (pressed.closest(MERGE_QUEUE_SPACE_SELECTOR) !== null) return null;
   if (!isBucketed(pressed.parentElement)) return childDrag(sc, pressed, refs);
   const row = pressed;
   const section = row.closest<HTMLElement>(`[${REPOSITORY_ATTRIBUTE}]`);
@@ -424,9 +322,11 @@ function childDrag(sc: SidebarContext, row: HTMLElement, refs: ArrangeRefs): Dra
   }
   const section = row.closest<HTMLElement>(`[${REPOSITORY_ATTRIBUTE}]`);
   if (section === null) throw new Error("invariant: a nested row sits in its repository's section");
-  const parentRow = box.closest<HTMLElement>("[data-roster-row]");
-  if (parentRow === null) throw new Error("invariant: a nested row's box sits in its parent's row");
-  const parentKids = kidsBoxOf(parentRow);
+  // A NESTED ROW'S PARENT is a row, or, for a row in a block a space's lead
+  // holds, that space's box, whose header is the lead's row.
+  const parentRow = box.closest<HTMLElement>(`[data-roster-row], .${REPOSITORY_SPACE_BOX_CLASS}, .${SUBSECTION_CLASS}`);
+  if (parentRow === null) throw new Error("invariant: a nested row's box sits in its parent's row or space");
+  const parentKids = parentRow.hasAttribute("data-roster-row") ? kidsBoxOf(parentRow) : null;
   const home = ownSection(section, row);
   const workspace = refs.workspace(rowId(row));
   return {
@@ -550,12 +450,12 @@ function repositoryBlockDrag(sc: SidebarContext, target: Element, refs: ArrangeR
   if (block === null || !block.classList.contains(REPOSITORY_BLOCK_CLASS)) return null;
   const kids = block.parentElement;
   const parentRow = kids?.parentElement ?? null;
-  if (kids === null || parentRow === null || !parentRow.hasAttribute("data-roster-row")) {
+  if (kids === null || parentRow === null) {
     throw new Error("invariant: a repository block sits in its parent row's family box");
   }
   const section = block.closest<HTMLElement>(`[${REPOSITORY_ATTRIBUTE}]`);
   if (section === null) throw new Error("invariant: a repository block sits in its repository's section");
-  const parent = refs.workspace(rowId(parentRow));
+  const parent = refs.workspace(parentRow.hasAttribute("data-roster-row") ? rowId(parentRow) : spaceLeadId(parentRow));
   const repository = refs.repository(blockRepositoryId(block));
   return {
     kind: "repository-block",
@@ -658,6 +558,23 @@ function openRegion(section: HTMLElement): HTMLElement {
   const region = section.closest<HTMLElement>(`.${OPEN_REGION_CLASS}`);
   if (region === null) throw new Error("invariant: a repository section sits in the Open section's rows region");
   return region;
+}
+
+/** The class of a repository's space box (`space-header.ts`), beside `repo`. */
+const REPOSITORY_SPACE_BOX_CLASS = "repo-section";
+
+/**
+ * The lead of a drawn space's box BOX, by its header (`data-space-lead`): the
+ * parent of the rows its lead's repository blocks hold.
+ */
+function spaceLeadId(box: HTMLElement): string {
+  if (!box.classList.contains(REPOSITORY_SPACE_BOX_CLASS) && !box.classList.contains(SUBSECTION_CLASS)) {
+    throw new Error("invariant: a repository block sits in its parent row's family box or its space's rows");
+  }
+  const head = [...box.children].find((el) => el.hasAttribute("data-space-lead"));
+  const id = head?.getAttribute("data-space-lead");
+  if (id === undefined || id === null) throw new Error("invariant: a space's box draws its header, its lead's row");
+  return id;
 }
 
 /** The workspace a drawn row is. */

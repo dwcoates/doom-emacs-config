@@ -86,17 +86,15 @@ export async function changeViews(sc: SidebarContext, spec: ViewChanges): Promis
 }
 
 /**
- * UpdateSidebarView's arms of its own. `unknown_workspace` is one of the
- * cross-cutting four, worded once in `rpc/refusal.ts`.
+ * UpdateSidebarView's arms of its own: none. Its one arm, `unknown_workspace`
+ * (a space's lead the daemon no longer has), is one of the cross-cutting
+ * four, worded once in `rpc/refusal.ts`, so any arm reaching here is one
+ * neither knows.
  */
 export function updateSidebarViewRefusal(
   cause: NonNullable<UpdateSidebarViewError["cause"]> & { case: string },
 ): string {
   switch (cause.case) {
-    case "unknownRepository":
-      return "the daemon no longer has that repository";
-    case "unknownSubsection":
-      return "the daemon no longer has that subsection";
     default: {
       const other: { case: string } = cause;
       return unreachableArm("UpdateSidebarViewError.cause", other.case);

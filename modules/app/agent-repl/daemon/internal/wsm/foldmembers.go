@@ -97,3 +97,36 @@ func (ws Workspace) FoldSpare() (FoldSpare, bool) {
 		return "", false
 	}
 }
+
+// SpaceFold is what the fold of one space covers: the workspaces it folds,
+// and the stamp the user's own open of it leaves (OpenedFold), which the
+// deploy's fold sweep reads to spare it.
+type SpaceFold struct {
+	Members FoldMembers
+	Opened  OpenedFold
+}
+
+// SpaceFoldOf answers the fold of the space LEAD leads, given every workspace
+// ALL: THE ONE READING of a space's fold by the kind of space LEAD leads, for
+// the fold verb and the fold sweep alike. A repository's folds the
+// repository's workspaces (RepositoryMembers), a subsection's and the
+// one-shots' their members (SubsectionMembers), and any other workspace's
+// (the merge queue's lead, a parent) its descendants (DescendantMembers). The
+// lead itself is never its own space's member: its row is the space's
+// header, which its own fold never covers.
+func SpaceFoldOf(lead Workspace, all []Workspace) SpaceFold {
+	var members FoldMembers
+	var opened OpenedFold
+	switch lead.Leads {
+	case SpaceRepository:
+		members = RepositoryMembers(SectionRepos(all), lead.Repo)
+		opened = OpenedFold{Kind: AttentionOpenedRepository, Target: string(lead.Repo)}
+	case SpaceSubsection, SpaceOneShots:
+		members = SubsectionMembers(SubsectionID(lead.ID))
+		opened = OpenedFold{Kind: AttentionOpenedSubsection, Target: string(lead.ID)}
+	default:
+		members = DescendantMembers(all, lead.ID)
+		opened = OpenedFold{Kind: AttentionOpenedChildren, Target: string(lead.ID)}
+	}
+	return SpaceFold{Members: func(ws Workspace) bool { return ws.ID != lead.ID && members(ws) }, Opened: opened}
+}

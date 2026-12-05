@@ -15,7 +15,7 @@ import (
 // foldOf answers the fold the tab bar names on workspace ID's tab.
 func foldOf(t *testing.T, reg sidebar.Registry, id ids.WorkspaceID) *sidebar.Fold {
 	t.Helper()
-	for _, tab := range sidebar.Tabs(reg, dlog.NewTestLogger()) {
+	for _, tab := range sidebar.Tabs(withSpaceLeads(reg), dlog.NewTestLogger()) {
 		if tab.Workspace.ID == id {
 			if (tab.Fold != nil) != (tab.Withheld == wsm.WithheldCollapsed) {
 				t.Fatalf("%s's tab: withheld %v with fold %+v, want a fold exactly when collapsed", id, tab.Withheld, tab.Fold)

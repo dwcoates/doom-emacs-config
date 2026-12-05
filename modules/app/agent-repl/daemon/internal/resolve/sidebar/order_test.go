@@ -1,11 +1,11 @@
 package sidebar_test
 
 import (
-	"agentrepl/protohelpers/rosterwalk"
 	"testing"
 	"time"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
+	"agentrepl/protohelpers/rosterwalk"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
@@ -316,8 +316,8 @@ func TestRosterOrdersRepositorySectionsByPlace(t *testing.T) {
 	r.SetRegistry(reg)
 
 	// Assert.
-	sections := latest(t, r).GetRepository().GetSections()
-	if len(sections) != 2 || sections[0].GetHeader().GetLabel().GetText() != "beta" {
+	sections := latest(t, r).GetRepository().GetSpaces()
+	if len(sections) != 2 || sections[0].GetSpace().GetName().GetText() != "beta" {
 		t.Fatal("repository sections did not order by place")
 	}
 }
@@ -338,7 +338,7 @@ func equal(a, b []string) bool {
 // tabIDsOf is the published tab bar's workspace ids and their visibility arm.
 func tabIDsOf(roster *frontendv1.WorkspaceRoster) []string {
 	out := []string{}
-	for _, open := range rosterwalk.OpenRows(roster) {
+	for _, open := range rosterwalk.WorkspaceRows(roster.GetRepository().GetSpaces()) {
 		arm := "drawn"
 		switch {
 		case open.GetTab().GetFolded() != nil:
@@ -485,7 +485,7 @@ func TestTabs(t *testing.T) {
 	reg := tabsRegistry()
 
 	// Act
-	got := sidebar.Tabs(reg, dlog.NewTestLogger())
+	got := sidebar.Tabs(withSpaceLeads(reg), dlog.NewTestLogger())
 
 	// Assert: repository by repository; a folded repository's tab withheld as
 	// collapsed; hidden and closed workspaces have no tab.
@@ -508,7 +508,7 @@ func TestTheTabBarIsDrawnFromTabs(t *testing.T) {
 	r, _ := newResolver(t)
 	reg := tabsRegistry()
 	var want []string
-	for _, tab := range sidebar.Tabs(reg, dlog.NewTestLogger()) {
+	for _, tab := range sidebar.Tabs(withSpaceLeads(reg), dlog.NewTestLogger()) {
 		want = append(want, string(tab.Workspace.ID)+":"+tab.Withheld.String())
 	}
 

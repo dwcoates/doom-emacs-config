@@ -2,7 +2,7 @@
 // The fold indicator a folded box draws. See src/sidebar/fold-hides.ts.
 import { describe, expect, it } from "vitest";
 import { create } from "@bufbuild/protobuf";
-import { RosterFoldHidesSchema, RosterOpenRowChildrenFoldSchema, RosterRepoEntrySchema } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
+import { RosterFoldHidesSchema, RosterOpenRowChildrenFoldSchema } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import { FOLD_HIDES_ATTRIBUTE, FOLD_HIDES_CLASS, drawRosterFoldHides, paintFoldHides } from "../../src/sidebar/fold-hides.js";
 import { drawRosterFamily } from "../../src/sidebar/row.js";
@@ -135,7 +135,7 @@ describe("a row's fold indicator", () => {
 });
 
 describe("every fold indicator", () => {
-  // ONE SHAPE: a repository section, a subsection and a row each paint theirs
+  // ONE SHAPE: a repository's space, a subsection's and a row each paint theirs
   // through paintFoldHides, so a hand-rolled site that drew its own count
   // would differ here.
   it("is the one shape a repository section, a subsection and a row all draw", () => {
@@ -149,7 +149,7 @@ describe("every fold indicator", () => {
       foldHides: 4,
       subsections: [{ id: "sub-1", rows: [row({ id: "s" })], collapsed: true, foldHides: 2 }],
     });
-    section.entries = [create(RosterRepoEntrySchema, { entry: { case: "row", value: folded } }), ...section.entries];
+    section.children = [folded, ...section.children];
 
     // Act
     const drawn = drawWorkspaceRoster(roster({ repos: [section] }), sidebarContext());

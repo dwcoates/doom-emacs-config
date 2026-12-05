@@ -179,11 +179,11 @@ func TestARevivalTimeHeldPromptCarriesTheReconnectHoldAndItsReleaseWaits(t *test
 	// 50ms cutoff the sweep can hibernate the shim, which then exits, before
 	// this line runs, and a live pop then met a closed control socket
 	// ("broken pipe") on a loaded host.
-	f.d.AwaitShimLoggedRequest(f.repo.Dir, harness.RPCStartSession, &shimv1.StartSessionRequest{})
-	f.d.AwaitShimLoggedRequest(f.repo.Dir, harness.RPCHibernate, &shimv1.HibernateRequest{})
-	f.d.AwaitShimLoggedRequest(f.repo.Dir, harness.RPCKillSession, &shimv1.KillSessionRequest{})
+	f.d.AwaitShimLoggedRequest(f.ws.GetDir(), harness.RPCStartSession, &shimv1.StartSessionRequest{})
+	f.d.AwaitShimLoggedRequest(f.ws.GetDir(), harness.RPCHibernate, &shimv1.HibernateRequest{})
+	f.d.AwaitShimLoggedRequest(f.ws.GetDir(), harness.RPCKillSession, &shimv1.KillSessionRequest{})
 	f.shim.AwaitGone()
-	f.d.WriteShimProfile(f.repo.Dir, harness.ShimProfile{DelayDiagnostics: true})
+	f.d.WriteShimProfile(f.ws.GetDir(), harness.ShimProfile{DelayDiagnostics: true})
 	holds := f.d.WatchHolds(f.ws)
 
 	held := f.submit("wake up", "k-session-starting-hold", origin)
@@ -729,7 +729,7 @@ func TestAModelSwitchSurvivesAWorkspaceRestart(t *testing.T) {
 	// DURABLE LOG: the restart answers once it happened, and a live dial of
 	// the new shim races its bring-up.
 	started := &shimv1.StartSessionRequest{}
-	f.d.AwaitShimLoggedRequestMatching(f.repo.Dir, harness.RPCStartSession,
+	f.d.AwaitShimLoggedRequestMatching(f.ws.GetDir(), harness.RPCStartSession,
 		"the restarted session's StartSession naming sonnet", started,
 		func() bool { return started.GetResume().GetModel().GetName() == "sonnet" })
 }

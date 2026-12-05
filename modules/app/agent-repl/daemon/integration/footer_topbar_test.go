@@ -333,7 +333,7 @@ func TestFooterShimExitFlipsToDeadAndStopsRedials(t *testing.T) {
 	// The daemon brings a shim that died on its own straight back; the
 	// revived shim HOLDS its StartSession, so the dead state this test is
 	// about stands for as long as the test looks at it.
-	f.d.WriteShimProfile(f.repo.Dir, harness.ShimProfile{HangStartSession: true})
+	f.d.WriteShimProfile(f.ws.GetDir(), harness.ShimProfile{HangStartSession: true})
 
 	// Act: the fake shim process exits outright.
 	f.shim.Exit(1, "simulated crash")
