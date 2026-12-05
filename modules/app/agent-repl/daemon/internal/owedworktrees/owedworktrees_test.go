@@ -289,6 +289,25 @@ func TestADaemonStandingDownDuringTheReadIsNoFailure(t *testing.T) {
 	}
 }
 
+func TestADaemonStandingDownDuringTheSettleIsNoFailure(t *testing.T) {
+	// Arrange: git succeeds, then the daemon's end cuts the settle short.
+	ctx, cancel := context.WithCancel(context.Background())
+	h := newHarness(t, func(context.Context) error { cancel(); return nil })
+	h.db.settleErr = context.Canceled
+
+	// Act
+	h.s.makeAll(ctx)
+
+	// Assert
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: op}); ok {
+		t.Fatalf("records = %+v, want no error for a settle the stand-down cut short", h.logs.Records())
+	}
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: op,
+		Message: "the daemon stood down before a lead's worktree was settled; the next daemon settles it"}); !ok {
+		t.Fatalf("records = %+v, want the stand-down recorded", h.logs.Records())
+	}
+}
+
 func TestADaemonStandingDownLeavesTheDebtForTheNext(t *testing.T) {
 	// Arrange: git is cut short by the daemon's own end.
 	ctx, cancel := context.WithCancel(context.Background())

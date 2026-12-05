@@ -190,7 +190,10 @@ func (s *Service) make(ctx context.Context, lead wsm.Workspace, repos []wsm.Repo
 	if cause != nil {
 		failure = cause.Error()
 	}
-	if err := s.deps.DB.SettleOwedWorktree(ctx, lead.ID, failure); err != nil {
+	if err := s.deps.DB.SettleOwedWorktree(ctx, lead.ID, failure); err != nil && ctx.Err() != nil {
+		log.Info(op, "the daemon stood down before a lead's worktree was settled; the next daemon settles it", dlog.WithCause(fields, err))
+		return
+	} else if err != nil {
 		log.Error(op, "could not record how making a lead's worktree ended; the debt stands", dlog.WithCause(fields, err))
 		return
 	}
