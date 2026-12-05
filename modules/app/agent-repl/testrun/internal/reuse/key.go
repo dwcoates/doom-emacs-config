@@ -3,6 +3,7 @@ package reuse
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -53,8 +54,9 @@ func (k Key) Short() string {
 }
 
 // ComputeKey hashes facts and every entry of set under repo. A placed path
-// that does not exist is an error: a declared input that is not there is a
-// roster that has drifted from the tree, never something to hash around.
+// that does not exist is an error (MissingInputError): a declared input that
+// is not there is a roster that has drifted from the tree, never something to
+// hash around.
 func ComputeKey(repo string, set *InputSet, facts Facts) (Key, error) {
 	return ComputeKeyCached(repo, set, facts, KeyEnv{})
 }
@@ -236,10 +238,40 @@ func (h hasher) digest(p string, info fs.FileInfo) (string, error) {
 
 func (h hasher) abs(p string) string { return filepath.Join(h.repo, filepath.FromSlash(p)) }
 
+// MissingInputError is a placed path the checkout does not hold. It is the
+// checkout's defect, never the runner's: its roster or its imports name a
+// file its tree lacks (on 2026-12-05 a branch deleted
+// metaprompt-deploy-mediator.md before its roster stopped naming it). So the
+// suite that declares it fails as one that cannot be planned while the rest of
+// the run goes on, and a re-key after a run reads it as an input that moved
+// while the suite ran.
+type MissingInputError struct {
+	// Path is the repository-relative path that is placed but absent.
+	Path string
+	// Err is the file system's own error.
+	Err error
+}
+
+func (e *MissingInputError) Error() string {
+	return fmt.Sprintf("reuse: input %s is declared, but the checkout does not hold it (the roster or an import names a path the tree lacks): %v", e.Path, e.Err)
+}
+
+func (e *MissingInputError) Unwrap() error { return e.Err }
+
+// placedErr is the error reading the placed path p failed with: a
+// MissingInputError when p does not exist, else err wrapped as what (a verb
+// phrase such as "input" or "list").
+func placedErr(what, p string, err error) error {
+	if errors.Is(err, fs.ErrNotExist) {
+		return &MissingInputError{Path: p, Err: err}
+	}
+	return fmt.Errorf("reuse: %s %s: %w", what, p, err)
+}
+
 func (h hasher) file(p string) error {
 	info, err := os.Lstat(h.abs(p))
 	if err != nil {
-		return fmt.Errorf("reuse: input %s: %w", p, err)
+		return placedErr("input", p, err)
 	}
 	return h.entry(p, info)
 }
@@ -283,7 +315,7 @@ func (h hasher) entry(p string, info fs.FileInfo) error {
 func (h hasher) listing(p string) error {
 	entries, err := os.ReadDir(h.abs(p))
 	if err != nil {
-		return fmt.Errorf("reuse: list %s: %w", p, err)
+		return placedErr("list", p, err)
 	}
 	names := make([]string, 0, len(entries))
 	for _, e := range entries {
@@ -350,7 +382,7 @@ func (h hasher) flat(p string) error {
 func (h hasher) tree(p string) error {
 	info, err := os.Lstat(h.abs(p))
 	if err != nil {
-		return fmt.Errorf("reuse: input tree %s: %w", p, err)
+		return placedErr("input tree", p, err)
 	}
 	if !info.IsDir() {
 		return fmt.Errorf("reuse: input tree %s is not a directory", p)

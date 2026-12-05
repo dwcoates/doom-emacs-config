@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -428,6 +429,8 @@ type fakeReuser struct {
 	mode     *reuse.Mode
 	// decideErr fails every decision.
 	decideErr error
+	// suiteDecideErrs fails the decision of each suite named.
+	suiteDecideErrs map[string]error
 	// recordErr fails Record.
 	recordErr error
 	// recordedUnits are the unit IDs Record was handed.
@@ -440,6 +443,9 @@ func (f fakeReuser) Decide(s roster.Suite, u suites.Units, mode reuse.Mode, _ er
 	*f.mode = mode
 	if f.decideErr != nil {
 		return reuse.SuiteVerdict{}, f.decideErr
+	}
+	if err := f.suiteDecideErrs[s.Name]; err != nil {
+		return reuse.SuiteVerdict{}, err
 	}
 	v := reuse.SuiteVerdict{SuiteUnits: reuse.SuiteUnits{Suite: s}}
 	add := func(id string) {
@@ -877,6 +883,39 @@ func TestRunASuiteThatCannotBePlannedFailsAloneAndTheRestRun(t *testing.T) {
 	} {
 		if !strings.Contains(h.errOut.String(), want) {
 			t.Errorf("stderr lacks %q:\n%s", want, h.errOut)
+		}
+	}
+	if len(h.exec.ran) != fullRunSize()-1 {
+		t.Fatalf("ran %d units, want every other suite", len(h.exec.ran))
+	}
+}
+
+func TestRunASuiteDeclaringAnInputTheCheckoutLacksFailsAloneAndTheRestRun(t *testing.T) {
+	// Arrange
+	h := newHarness(t, nil, nil)
+	var stream bytes.Buffer
+	h.deps.Events = events.New(&stream, h.deps.Log)
+	missing := &reuse.MissingInputError{Path: "modules/app/agent-repl/metaprompt-gone.md", Err: fs.ErrNotExist}
+	h.reuser.suiteDecideErrs = map[string]error{"webapp": fmt.Errorf("reuse: key webapp@file: %w", missing)}
+
+	// Act
+	code := h.run(t)
+
+	// Assert
+	if code != 1 {
+		t.Fatalf("exit = %d, want 1", code)
+	}
+	for _, want := range []string{
+		"webapp could not be planned: reuse: key webapp@file: reuse: input modules/app/agent-repl/metaprompt-gone.md is declared, but the checkout does not hold it",
+		"webapp failed after 0.000s with exit code 1",
+	} {
+		if !strings.Contains(h.errOut.String(), want) {
+			t.Errorf("stderr lacks %q:\n%s", want, h.errOut)
+		}
+	}
+	for _, ev := range eventsOf(t, &stream) {
+		if ev.GetAborted() != nil {
+			t.Fatalf("the run aborted: %v", ev.GetAborted())
 		}
 	}
 	if len(h.exec.ran) != fullRunSize()-1 {

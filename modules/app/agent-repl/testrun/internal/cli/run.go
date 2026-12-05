@@ -255,6 +255,14 @@ func Run(ctx context.Context, d Deps, a Args) int {
 			// Reuse after the narrowing (a targeted run reuses nothing) and
 			// before confinement, which wraps each unit in its own profile.
 			decided[i], decideErrs[i] = d.Reuse.Decide(s, built[i], mode, sandboxErr)
+			// A DECLARED INPUT THE CHECKOUT LACKS FAILS ITS SUITE ALONE: it
+			// is the checkout's defect, as a suite that will not build is,
+			// never the runner's own failure that stops the whole run.
+			var missing *reuse.MissingInputError
+			if errors.As(decideErrs[i], &missing) {
+				buildErrs[i], decideErrs[i] = decideErrs[i], nil
+				return
+			}
 			if decideErrs[i] != nil || decided[i].AllReused() {
 				return
 			}

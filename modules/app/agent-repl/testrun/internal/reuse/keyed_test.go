@@ -285,6 +285,33 @@ func TestTheRecorderRecordsNothingForInputsThatMoved(t *testing.T) {
 	}
 }
 
+func TestTheRecorderRecordsNothingForAnInputRemovedWhileItRan(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	set, facts := keyedSubject(t, f)
+	dec, err := decideKeyed(f.d, "subject", set, facts, NoReuse)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(f.d.Repo, fixtureModule, "prompts")); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	ok, err := newRecorder(f.d).record("subject", "the subject", set, facts, dec.Key, 1, false)
+
+	// Assert
+	if err != nil || ok {
+		t.Fatalf("record = %v, %v; want nothing recorded and no error", ok, err)
+	}
+	if want := "the subject: not recorded, its inputs changed while it ran: " + fixtureModule + "/prompts was removed"; !slices.Contains(f.log.errs, want) {
+		t.Fatalf("errors = %q, want %q", f.log.errs, want)
+	}
+	if _, found, _ := f.d.Store.Last("subject"); found {
+		t.Fatal("a last outcome was stored for an input that was removed")
+	}
+}
+
 // A path git ignores that a unit made while the run ran (an npm install's
 // node_modules inside an input tree) is no input, so the pass is recorded
 // (2026-11-14: tree-sitter-tldr/node_modules/ refused a testrun unit's pass).

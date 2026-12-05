@@ -1,6 +1,7 @@
 package reuse
 
 import (
+	"errors"
 	"fmt"
 )
 
@@ -119,6 +120,12 @@ func (r *recorder) record(name, label string, set *InputSet, facts Facts, key Ke
 	env := r.d.keyEnv(r.cache)
 	env.Ignored = r.ignored
 	after, err := ComputeKeyCached(r.d.Repo, set, facts, env)
+	// An input removed while the subject ran moved like any other.
+	var missing *MissingInputError
+	if errors.As(err, &missing) {
+		r.d.Log.Errorf("%s: not recorded, its inputs changed while it ran: %s was removed", label, missing.Path)
+		return false, nil
+	}
 	if err != nil {
 		return false, fmt.Errorf("reuse: re-key %s after its run: %w", name, err)
 	}
