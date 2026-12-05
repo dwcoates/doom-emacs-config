@@ -72,15 +72,6 @@ the proposals built on these, and the open questions.
 - A13. The final design of the queue in the sidebar is the one the owner
   settled with the workspace `merge-queue-row-mocks`.
 
-Suggested and awaiting a ruling (sent to `merge-queue-row-mocks` to draw):
-discard lives in the row's menu; a paused queue shows on the space's header
-and as the head's word; the head's stage history moves to the row's detail
-panel; the head's clock uses the when-column
-(`frontend.v1.RosterRowWhenSyncMerging`); the word comes from a closed list
-the daemon owns; the queue sits at the top of its repository and is drawn only
-with members; when the queue space itself is selected, `M-<n>` selects the
-member at place n (reconciling A9 with B12); the deploy mediator has no row.
-
 ### Workstream B: one space model
 
 - B1. What constitutes a space, and how it behaves, is unified across
@@ -273,12 +264,62 @@ Consequences, proposed:
   landings), in whether the queue is held for the decision (deploy only), and
   in their verbs (`approve` against `decide`, and production's `fold`).
 
-## 4. Mocks
+## 4. The approved sidebar design
 
-- The merge queue's settled design, the options for telling a lead's children
-  from a space's members, and the one-shots space are drawn in
-  `docs/mocks/sidebar-overhaul/merge-queue-options.html`, on the branch
-  `merge-queue-row-mocks`.
+The owner approved this design in the workspace `merge-queue-row-mocks`. The
+reference is `docs/mocks/sidebar-overhaul/merge-queue-options.html` on the
+branch `merge-queue-row-mocks`, at commit 141aa457c4.
+
+Where the mock and section 0 differ, section 0 holds: the mock's notes say a
+click outside the sidebar deselects a space, which B11 replaced.
+
+### Indentation
+
+- A repository's own members (its workspaces in no subsection) stand at the
+  left edge, level with its subsections' headers.
+- A subsection's members stand one step in under its header, along a guide.
+  The one-shots space and the merge queue space are subsections in this.
+- A parent workspace's children stand one step in under it, along a guide,
+  as today.
+
+### Rows
+
+- Every workspace is the one standard Open row on one line: tab number,
+  status mark, name, when-column. Recently Merged and Backlog draw the same
+  row.
+- A merge queue member waiting in line has a grey dot, a grey name and no
+  word. An active member has its normal status mark and one purple word,
+  drawn as today's queue label.
+- The words are: rebasing, building, testing, fixing, deploying, checking,
+  paused, evicted. There is no "waiting" word.
+- An evicted member has a re-enqueue control. Discard is in the row's menu.
+- A queue member's number sits in the tab number's slot and looks like one,
+  but is its place in the queue. Dragging a member reorders the real queue.
+- No member draws the merge glyph. The glyph stays on the queue's header,
+  where it is the pause control.
+- The head's clock uses the when-column's merging arm
+  (`frontend.v1.RosterRowWhenSyncMerging`). Its stage history moves to the
+  row's detail panel.
+
+### Spaces
+
+- The merge queue is a subsection at the bottom of its repository, drawn only
+  while it has members. A 0.5px ring surrounds it, the feed's
+  selected-bubble outline: the canonical purple while it runs, the canonical
+  orange while paused. While paused, its header label and the head's word
+  turn orange too.
+- The one-shots space is a subsection with the same ring in grey, just above
+  the queue.
+- A folded space shows its header and count only. A folded queue also shows
+  the head's word.
+
+### Section heading
+
+- One heading names the section shown (Open, Recently Merged or Backlog), in
+  normal capitals, with today's parenthetical: "Open (14/20)", "Recently
+  Merged (2 today, last 2h ago)", "Backlog (3)".
+- A click on the heading drops a menu of the three, with the caret and the
+  checkmark, exactly as the Workspaces title at the top of the sidebar does.
 
 ## 5. How far each abstraction is one model today
 
@@ -326,6 +367,10 @@ For the owner:
 
 1. Whether a notice alone may start a lead's turn, and how a queued
    workspace keeps its tie to its own parent (section 2a).
+   - Also whether the queue's ring holds merges only, or the queue lead's
+     other children too. The mock draws a fix the queue lead dispatched
+     inside the ring, after the merges, with a tab number. By B18 a lead's
+     child is a member, so the unified answer is that it is inside.
 2. Which numbers the sidebar and the tab bar draw while the keys are narrowed,
    given that the tab bar keeps every tab (B24).
 
