@@ -24,6 +24,7 @@ import { captureLogRecords } from "../log-capture.js";
 function open(id: string, n: number | null, ...children: RosterOpenRow[]): RosterOpenRow {
   return create(RosterOpenRowSchema, {
     row: { workspace: { workspace: { id, dir: `/w/${id}` } } },
+    foldCover: { cover: { case: "uncovered", value: {} } },
     tab: { tab: n === null ? { case: "folded", value: {} } : { case: "numbered", value: { number: n } } },
     children,
   });
@@ -121,7 +122,7 @@ describe("tabNumbers", () => {
 
   it("refuses an open row with no tab as a malformed view", () => {
     // Arrange
-    const v = view([create(RosterOpenRowSchema, { row: { workspace: { workspace: { id: "a", dir: "/w/a" } } } })]);
+    const v = view([create(RosterOpenRowSchema, { row: { workspace: { workspace: { id: "a", dir: "/w/a" } } }, foldCover: { cover: { case: "uncovered", value: {} } } })]);
 
     // Act
     const read = (): unknown => tabNumbers(v, "WorkspaceRoster.repository");
@@ -133,7 +134,7 @@ describe("tabNumbers", () => {
 
   it("refuses an open row with no tab arm as a malformed view", () => {
     // Arrange
-    const v = view([create(RosterOpenRowSchema, { row: { workspace: { workspace: { id: "a", dir: "/w/a" } } }, tab: {} })]);
+    const v = view([create(RosterOpenRowSchema, { row: { workspace: { workspace: { id: "a", dir: "/w/a" } } }, foldCover: { cover: { case: "uncovered", value: {} } }, tab: {} })]);
 
     // Act
     const read = (): unknown => tabNumbers(v, "WorkspaceRoster.repository");
