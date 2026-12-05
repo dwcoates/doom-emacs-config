@@ -658,7 +658,7 @@ func TestANoticeHeadlineSaysHowACloseEndedAndWhetherADeployFailed(t *testing.T) 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Act
-			got := NoticeValues(tt.event, tt.detail, []string{"s"}, idleStatus(), false)["label"]
+			got := NoticeValues(tt.event, tt.detail, []string{"s"}, idleStatus(), wsm.WorkspaceSubscription{})["label"]
 
 			// Assert
 			if got != tt.want {
@@ -1043,6 +1043,29 @@ func TestALandingsRequesterIsCompactedBehindTheParentsNoticeWhicheverEdgeToldIt(
 			if len(f.prompts.got) != 2 || !strings.HasPrefix(f.prompts.got[0].text, tt.wantNote) ||
 				f.prompts.got[1].text != prompthandler.CompactionText("") {
 				t.Fatalf("submitted = %+v, want the notice %q then one deferred /compact", f.prompts.got, tt.wantNote)
+			}
+		})
+	}
+}
+
+func TestANoticeSaysWhyItsSubscriberIsTold(t *testing.T) {
+	tests := []struct {
+		name    string
+		sub     wsm.WorkspaceSubscription
+		wantWhy string
+	}{
+		{name: "a subscription", wantWhy: "A workspace you subscribed to changed."},
+		{name: "a parent's one update", sub: wsm.WorkspaceSubscription{ParentFollows: true}, wantWhy: "its conclusion"},
+		{name: "the merge queue lead's eviction notice", sub: wsm.WorkspaceSubscription{QueueLeadFollows: true}, wantWhy: "a member of the merge queue you lead, left the queue without landing"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := NoticeValues(wsm.WorkspaceEventEvicted, "dequeued", []string{"s"}, idleStatus(), tt.sub)["why"]
+
+			// Assert
+			if !strings.Contains(got, tt.wantWhy) {
+				t.Errorf("why = %q, want it to say %q", got, tt.wantWhy)
 			}
 		})
 	}

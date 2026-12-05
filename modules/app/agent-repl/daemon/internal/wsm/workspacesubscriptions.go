@@ -172,6 +172,9 @@ type WorkspaceSubscription struct {
 	// ParentFollows marks the subscription as the followed workspace's open
 	// parent's implicit following: its one update (ParentFollowedEvents).
 	ParentFollows bool
+	// QueueLeadFollows marks the subscription as the merge queue lead's
+	// implicit following of a member of its space (QueueLeadFollowedEvents).
+	QueueLeadFollows bool
 }
 
 // parentUpdateDDL is the layout-118 addition: when a child's open parent was
@@ -204,6 +207,16 @@ func ParentFollowedEvents(oneShot, updated bool) WorkspaceEvents {
 	default:
 		return NewWorkspaceEvents(WorkspaceEventTurnEnded)
 	}
+}
+
+// QueueLeadFollowedEvents are the edges the merge queue's lead is told of a
+// member of its space without subscribing (owner rulings B30 and B32): its
+// merge's EVICTION alone, every time it is evicted, and nothing else of it.
+// The lead created none of its members, so it is told nothing of their turns
+// or their landings; an eviction is the queue's own business, since the
+// merge waits on it, or on its owner, to be put back in line or discarded.
+func QueueLeadFollowedEvents() WorkspaceEvents {
+	return NewWorkspaceEvents(WorkspaceEventEvicted)
 }
 
 // MarkParentUpdated records that workspace CHILD's open parent was given the
@@ -377,16 +390,33 @@ func (s *store) WorkspaceSubscribers(ctx context.Context, followed WorkspaceID) 
 			updated sql.NullInt64
 			oneShot bool
 		)
-		err = s.q(ctx).QueryRowContext(ctx, `SELECT parent.id, child.parent_updated_at,
-			EXISTS (SELECT 1 FROM creation_jobs WHERE creation_jobs.workspace_id = child.id AND creation_jobs.one_shot = 1)
-			FROM workspaces child JOIN workspaces parent ON parent.id = child.parent_id
-			WHERE child.id = ? AND child.parent_follows = 1 AND parent.closed = 0 AND parent.id != child.id`, followed).Scan(&parent, &updated, &oneShot)
+		// THE PARENT IS THE FAMILY'S (familyParentW): a workspace in its merge
+		// queue's space is still followed by the parent it had before it
+		// joined.
+		err = s.q(ctx).QueryRowContext(ctx, `SELECT parent.id, w.parent_updated_at,
+			EXISTS (SELECT 1 FROM creation_jobs WHERE creation_jobs.workspace_id = w.id AND creation_jobs.one_shot = 1)
+			FROM workspaces w JOIN workspaces parent ON parent.id = `+familyParentW+`
+			WHERE w.id = ? AND `+familyFollowsW+` = 1 AND parent.closed = 0 AND parent.id != w.id`, followed).Scan(&parent, &updated, &oneShot)
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 		case err != nil:
 			return err
 		default:
-			loaded = withParentFollowing(loaded, followed, WorkspaceID(parent.String), ParentFollowedEvents(oneShot, updated.Valid))
+			loaded = withImplicitFollowing(loaded, WorkspaceSubscription{Subscriber: WorkspaceID(parent.String), Followed: followed,
+				Events: ParentFollowedEvents(oneShot, updated.Valid), ParentFollows: true})
+		}
+		// A MEMBER OF A MERGE QUEUE'S SPACE IS FOLLOWED BY THE QUEUE'S OPEN
+		// LEAD for its eviction (QueueLeadFollowedEvents).
+		var lead sql.NullString
+		err = s.q(ctx).QueryRowContext(ctx, `SELECT lead.id FROM workspaces w JOIN workspaces lead ON lead.id = w.parent_id
+			WHERE w.id = ? AND w.queue_joined AND lead.leads = 'merge_queue' AND lead.closed = 0`, followed).Scan(&lead)
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+		case err != nil:
+			return err
+		default:
+			loaded = withImplicitFollowing(loaded, WorkspaceSubscription{Subscriber: WorkspaceID(lead.String), Followed: followed,
+				Events: QueueLeadFollowedEvents(), QueueLeadFollows: true})
 		}
 		out = loaded
 		return nil
@@ -394,24 +424,24 @@ func (s *store) WorkspaceSubscribers(ctx context.Context, followed WorkspaceID) 
 	return out, err
 }
 
-// withParentFollowing adds PARENT's implicit following of FOLLOWED, for
-// EVENTS, to SUBS, kept in subscriber order. A parent that subscribed
-// explicitly follows by its subscription alone, continually, and one whose
-// update is spent (no EVENTS) follows nothing.
-func withParentFollowing(subs []WorkspaceSubscription, followed, parent WorkspaceID, events WorkspaceEvents) []WorkspaceSubscription {
-	if events == 0 {
+// withImplicitFollowing adds IMPLICIT, a following its subscriber holds
+// without a row (a parent's, a merge queue lead's), to SUBS, kept in
+// subscriber order. A subscriber that subscribed explicitly follows by its
+// subscription alone, continually, and an implicit following of no events (a
+// parent whose update is spent) follows nothing.
+func withImplicitFollowing(subs []WorkspaceSubscription, implicit WorkspaceSubscription) []WorkspaceSubscription {
+	if implicit.Events == 0 {
 		return subs
 	}
 	for i := range subs {
-		if subs[i].Subscriber == parent {
+		if subs[i].Subscriber == implicit.Subscriber {
 			return subs
 		}
 	}
 	at := 0
-	for at < len(subs) && subs[at].Subscriber < parent {
+	for at < len(subs) && subs[at].Subscriber < implicit.Subscriber {
 		at++
 	}
-	implicit := WorkspaceSubscription{Subscriber: parent, Followed: followed, Events: events, ParentFollows: true}
 	return append(subs[:at], append([]WorkspaceSubscription{implicit}, subs[at:]...)...)
 }
 

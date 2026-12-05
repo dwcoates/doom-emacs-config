@@ -320,7 +320,7 @@ func (s *Service) notify(ctx context.Context, prompts prompthandler.Submitter, s
 // workspace standing STATUS, and submits it to SUBSCRIBER, answering the turn
 // it was submitted as, or the record a failure is written with and why.
 func (s *Service) submit(ctx context.Context, prompts prompthandler.Submitter, sub wsm.WorkspaceSubscription, e edge, sentences []string, status *agentreplv1.WorkspaceStatus) (ids.TurnID, logsite.Message, error) {
-	brief, values := BriefNotice, NoticeValues(e.event, e.detail, sentences, status, sub.ParentFollows)
+	brief, values := BriefNotice, NoticeValues(e.event, e.detail, sentences, status, sub)
 	if sub.ParentFollows && e.event == wsm.WorkspaceEventDeployed && e.detail == "" {
 		brief, values = BriefChildDeployed, map[string]string{"child": status.GetName()}
 	}
@@ -357,11 +357,15 @@ func (s *Service) carried(ctx context.Context, subscriber, followed ids.Workspac
 // A PARENT IS TOLD AS THE PARENT (PARENTFOLLOWS): it follows its child without
 // subscribing, coordinates the child's work, and cannot unsubscribe from it --
 // the notices end when the child closes or stops being its child.
-func NoticeValues(event wsm.WorkspaceEvent, detail string, sentences []string, status *agentreplv1.WorkspaceStatus, parentFollows bool) map[string]string {
+func NoticeValues(event wsm.WorkspaceEvent, detail string, sentences []string, status *agentreplv1.WorkspaceStatus, sub wsm.WorkspaceSubscription) map[string]string {
 	name := status.GetName()
 	why := "A workspace you subscribed to changed."
 	stop := "Act on it only as far as the work you subscribed for calls for, and otherwise carry on with whatever you were doing. To stop these notices, unsubscribe through `agent-repld workspace unsubscribe`."
-	if parentFollows {
+	switch {
+	case sub.QueueLeadFollows:
+		why = "The merge of `" + name + "`, a member of the merge queue you lead, left the queue without landing; you are told of every eviction from your queue and of nothing else its members do."
+		stop = "Read why it left, as your prescription's section on evictions says, and otherwise carry on with whatever you were doing."
+	case sub.ParentFollows:
 		why = "This is your child workspace `" + name + "`'s one update to you, its conclusion; its later turns, questions and answers are not reported to you."
 		stop = "Act on the conclusion as your own work calls for, and otherwise carry on with whatever you were doing. Only if you drive the child's work turn by turn, follow it continually with `agent-repld workspace subscribe " + name + " -events turn_ended,needs_input`."
 	}

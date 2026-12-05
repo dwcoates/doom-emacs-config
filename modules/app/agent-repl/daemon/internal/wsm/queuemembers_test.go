@@ -2,6 +2,7 @@ package wsm
 
 import (
 	"context"
+	"reflect"
 	"errors"
 	"strings"
 	"testing"
@@ -340,5 +341,49 @@ func TestTheMigrationGivesEveryRepositoryItsLeadAndFilesItsMembers(t *testing.T)
 	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: dlog.LevelInfo,
 		Message: "gave every repository its merge queue lead and filed the merges standing on each queue into its space"}); !ok {
 		t.Fatalf("the filing was not recorded: %v", log.Records())
+	}
+}
+
+func TestAQueuedWorkspaceIsFollowedByItsParentAndForItsEvictionByTheLead(t *testing.T) {
+	tests := []struct {
+		name      string
+		evict     bool
+		wantLead  bool
+		closeLead bool
+	}{
+		{name: "in line, its parent and the lead follow it", wantLead: true},
+		{name: "evicted, its parent and the lead still follow it", evict: true, wantLead: true},
+		{name: "a closed lead follows nothing", closeLead: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s, _ := testStore(t)
+			f := newQueueFamily(t, s)
+			queuedWith(t, s, f.repo, f.child.ID, MergeSource{Kind: MergeSourceOwnBranch})
+			if tt.evict {
+				if err := s.RemoveMergeQueueEntry(context.Background(), f.repo, f.child.ID, "evicted"); err != nil {
+					t.Fatalf("RemoveMergeQueueEntry: %v", err)
+				}
+			}
+			if tt.closeLead {
+				if _, err := s.db().Exec(`UPDATE workspaces SET closed = 1 WHERE id = ?`, f.lead); err != nil {
+					t.Fatalf("close the lead: %v", err)
+				}
+			}
+
+			// Act
+			got := subscribersOf(t, s, f.child.ID)
+
+			// Assert
+			want := []WorkspaceSubscription{{Subscriber: f.parent.ID, Followed: f.child.ID, Events: NewWorkspaceEvents(WorkspaceEventTurnEnded), ParentFollows: true}}
+			if tt.wantLead {
+				want = withImplicitFollowing(want, WorkspaceSubscription{Subscriber: f.lead, Followed: f.child.ID,
+					Events: NewWorkspaceEvents(WorkspaceEventEvicted), QueueLeadFollows: true})
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("subscribers = %+v, want %+v", got, want)
+			}
+		})
 	}
 }
