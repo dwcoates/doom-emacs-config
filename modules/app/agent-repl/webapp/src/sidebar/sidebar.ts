@@ -303,12 +303,12 @@ function mountSidebarIn(
       changed: () => redraw(),
     }),
   };
-  // THE BAND FIT (band-fit.ts): the Open, Backlog and Recently
-  // Merged viewports, re-fitted after every draw, on every resize of the rail
-  // or a pane, and when the local date turns over.
+  // THE BAND FIT (band-fit.ts): the viewports of the section shown and of
+  // the Merge Queue band, re-fitted after every draw and on every resize of
+  // the rail or a pane.
   // A RESIZE KEEPS THE SELECTED ROW IN VIEW (selection-scroll.ts): the
   // window resizing shrinks its sections with no push and no switch.
-  const bandFit = installBandFit(body, ctx.ticker, {
+  const bandFit = installBandFit(body, {
     onResized: () => selectionScroll.resized(body),
   });
   // Every viewport's scroll, the reader's or the rail's, notes whether the
