@@ -122,19 +122,56 @@ func (r *resolver) partition() partition {
 func partitionOf(workspaces []wsm.Workspace) partition {
 	var out partition
 	for _, ws := range workspaces {
-		switch {
-		case ws.IsThread():
+		switch listOf(ws) {
+		case listThreads:
 			out.threads = append(out.threads, ws)
-		case ws.Closed && ws.Intake:
-		case ws.InMergedBand():
+		case listMerged:
 			out.merged = append(out.merged, ws)
-		case ws.Closed:
+		case listClosed:
 			out.closed = append(out.closed, ws)
-		case ws.Backlogged:
+		case listBacklog:
 			out.backlogged = append(out.backlogged, ws)
+		case listOpen, listNone:
 		}
 	}
 	return out
+}
+
+// list is the one list a workspace is drawn in (partition).
+type list int
+
+const (
+	// listOpen is the open rows: neither closed nor backlogged.
+	listOpen list = iota
+	// listBacklog is the backlog: open but backlogged.
+	listBacklog
+	// listMerged is the merged set: merged and closed.
+	listMerged
+	// listClosed is the closed list: closed and never merged.
+	listClosed
+	// listThreads is the thread section: a chat thread.
+	listThreads
+	// listNone is a retired intake workspace, listed nowhere.
+	listNone
+)
+
+// listOf answers the one list WS is drawn in. It is the ONE reading of a
+// workspace's record that sorts it (partitionOf) and that says what a click
+// on its row does (clickOf), so the two cannot disagree.
+func listOf(ws wsm.Workspace) list {
+	switch {
+	case ws.IsThread():
+		return listThreads
+	case ws.Closed && ws.Intake:
+		return listNone
+	case ws.InMergedBand():
+		return listMerged
+	case ws.Closed:
+		return listClosed
+	case ws.Backlogged:
+		return listBacklog
+	}
+	return listOpen
 }
 
 // mergedSetOf is the set of merged workspaces' ids, in registry order.

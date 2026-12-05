@@ -181,6 +181,9 @@ func (r *resolver) row(rec wsm.Workspace, rc rowContext, log dlog.Logger) *front
 		// ALWAYS SET: an editor opens the workspace only once this leaves
 		// `pending`, so a row without it would never be opened.
 		Availability: availability(s),
+		// ALWAYS SET: what a click on the row does, read off the record as
+		// the lists are (listOf).
+		Click: clickOf(rec, rowLog),
 	}
 	// THE ROW'S VISIBILITY, as this render derived it (resolveVisibility).
 	out.Visibility = visibilityOf(r.state.visibility[rec.ID])
@@ -267,6 +270,31 @@ func (r *resolver) row(rec wsm.Workspace, rc rowContext, log dlog.Logger) *front
 		k.row, k.rowKey = out, key
 	}
 	return out
+}
+
+// clickOf resolves what a click on REC's row does
+// (frontend.v1.RosterRowClick), from the list the record sorts it into
+// (listOf): an open workspace is selected, a backlogged one shown again, and
+// a closed one reopened, with its merge's revert offered when it merged. A
+// chat thread and a retired intake workspace are drawn as no row, so a row
+// built for one is a defect.
+func clickOf(rec wsm.Workspace, log dlog.Logger) *frontendv1.RosterRowClick {
+	switch l := listOf(rec); l {
+	case listOpen:
+		return &frontendv1.RosterRowClick{Click: &frontendv1.RosterRowClick_Select{Select: &frontendv1.RosterRowClickSelect{}}}
+	case listBacklog:
+		return &frontendv1.RosterRowClick{Click: &frontendv1.RosterRowClick_Show{Show: &frontendv1.RosterRowClickShow{}}}
+	case listMerged:
+		return &frontendv1.RosterRowClick{Click: &frontendv1.RosterRowClick_Reopen{
+			Reopen: &frontendv1.RosterRowClickReopen{Revert: &frontendv1.RosterRowClickReopenRevert{}}}}
+	case listClosed:
+		return &frontendv1.RosterRowClick{Click: &frontendv1.RosterRowClick_Reopen{Reopen: &frontendv1.RosterRowClickReopen{}}}
+	default:
+		log.Error("daemon.sidebar.row", "a row was built for a workspace that no row list draws", dlog.Context{
+			"workspace_id": string(rec.ID), "list": int(l), "thread": rec.IsThread(), "closed": rec.Closed, "intake": rec.Intake,
+			"invariant_violation": "only an open, backlogged, merged or closed workspace has a row"})
+		panic(fmt.Sprintf("sidebar: a row was built for workspace %s, which is drawn in no row list (list %d)", rec.ID, l))
+	}
 }
 
 // availability resolves whether an editor may open the workspace yet

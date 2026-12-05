@@ -2241,3 +2241,94 @@ func TestARepeatedInteractionPublishesOnlyWhenItReordersTheRecency(t *testing.T)
 		})
 	}
 }
+
+func TestRowStatesWhatAClickOnItDoes(t *testing.T) {
+	reopened := mergedAt("w-reopened", time.Hour)
+	reopened.Closed = false
+	cases := []struct {
+		name string
+		ws   wsm.Workspace
+		// want names the click's arm, and whether a reopen offers the revert.
+		want string
+	}{
+		{name: "an open workspace is selected", ws: workspace("w-open", "open"), want: "select"},
+		{name: "a backlogged workspace is shown again", ws: backloggedAt(workspace("w-backlogged", "backlogged"), time.Minute), want: "show"},
+		{name: "a merged workspace is reopened, with its merge's revert offered", ws: mergedAt("w-merged", time.Hour), want: "reopen+revert"},
+		{name: "a workspace closed without merging is reopened, with nothing to revert", ws: closedWorkspace(workspace("w-closed", "closed")), want: "reopen"},
+		{name: "a merged workspace that was reopened is selected, as open beats merged", ws: reopened, want: "select"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			r, _ := newResolver(t)
+
+			// Act.
+			r.SetRegistry(registry(tc.ws))
+
+			// Assert.
+			id := string(tc.ws.ID)
+			row := rowFor(rosterwalk.AllRows(latestPush(t, r)), id)
+			if row == nil {
+				row = rowFor(mergedRows(t, r), id)
+			}
+			if row == nil {
+				t.Fatalf("no list carries a row for %s", id)
+			}
+			if got := clickName(row.GetClick()); got != tc.want {
+				t.Fatalf("click = %q (%v), want %q", got, row.GetClick(), tc.want)
+			}
+		})
+	}
+}
+
+// clickName spells CLICK's arm, and whether a reopen offers the revert.
+func clickName(click *frontendv1.RosterRowClick) string {
+	switch arm := click.GetClick().(type) {
+	case *frontendv1.RosterRowClick_Select:
+		return "select"
+	case *frontendv1.RosterRowClick_Show:
+		return "show"
+	case *frontendv1.RosterRowClick_Reopen:
+		if arm.Reopen.GetRevert() != nil {
+			return "reopen+revert"
+		}
+		return "reopen"
+	}
+	return "unset"
+}
+
+func TestAClickForAWorkspaceNoRowListDrawsIsRecordedAndFails(t *testing.T) {
+	retired := closedWorkspace(workspace("w-intake", "intake"))
+	retired.Intake = true
+	thread := workspace("w-thread", "thread")
+	thread.Kind = wsm.WorkspaceKindThread
+	cases := []struct {
+		name string
+		ws   wsm.Workspace
+	}{
+		{name: "a chat thread", ws: thread},
+		{name: "a retired intake workspace", ws: retired},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			surfaces := dlog.NewTestSurfaces()
+
+			// Act.
+			var failed any
+			func() {
+				defer func() { failed = recover() }()
+				sidebar.ClickOf(tc.ws, surfaces.Global())
+			}()
+
+			// Assert: it fails hard, and the record names the workspace.
+			if failed == nil {
+				t.Fatalf("clickOf answered a click for %s, want a panic", tc.ws.ID)
+			}
+			rec, ok := dlog.FindRecord(surfaces.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: "daemon.sidebar.row"})
+			if !ok || rec.Context["workspace_id"] != string(tc.ws.ID) {
+				t.Fatalf("record = %v (found %v), want an error naming %s", rec, ok, tc.ws.ID)
+			}
+		})
+	}
+}
