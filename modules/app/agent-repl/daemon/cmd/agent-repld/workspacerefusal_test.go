@@ -201,7 +201,6 @@ var workspaceSettingRefusals = func() []describedRefusal {
 	activity := &agentreplv1.SetWorkspaceActivityError{}
 	links := &agentreplv1.ChangeWorkspaceLinksError{}
 	find := &agentreplv1.FindWorkspacesError{}
-	arrange := &agentreplv1.ArrangeSidebarError{}
 	return []describedRefusal{
 		{name: "backlogged", empty: backlogged, oneof: "cause",
 			cases: append(append(sharedWorkspaceCases(backlogged, "set it again", theFourWorkspaceArms...),
@@ -341,36 +340,6 @@ var workspaceSettingRefusals = func() []describedRefusal {
 			},
 			describe: func(e proto.Message) (string, error) {
 				return describeFindRefusal(e.(*agentreplv1.FindWorkspacesError))
-			}},
-		{name: "arrange", empty: arrange, oneof: "cause",
-			cases: []refusalCase{
-				{name: "unknown_repository", err: armed(arrange, "unknown_repository", nil), want: "the daemon has no repository by the one the change named"},
-				{name: "unknown_subsection", err: armed(arrange, "unknown_subsection", &agentreplv1.ArrangeSidebarUnknownSubsection{Subsection: &agentreplv1.SubsectionRef{Id: "s1"}}),
-					want: "the repository has no subsection s1"},
-				{name: "unknown_workspace", err: armed(arrange, "unknown_workspace", &agentreplv1.ArrangeSidebarUnknownWorkspace{Workspace: &workspacev1.WorkspaceRef{Dir: "/w/ws"}}),
-					want: "the daemon has no workspace /w/ws"},
-				{name: "workspace_ref_mismatch", err: armed(arrange, "workspace_ref_mismatch", &agentreplv1.ArrangeSidebarWorkspaceRefMismatch{Workspace: &workspacev1.WorkspaceRef{Id: "ws-1"}, RegistryDir: "/w/ws"}),
-					want: "ws-1 lives at /w/ws, not at the directory the change named"},
-				{name: "transferring_away", err: armedWith(arrange, "transferring_away", map[string]any{"address": "127.0.0.1:9"}),
-					want: "the daemon is restarting and handed a workspace the change named to its successor at 127.0.0.1:9; place it again"},
-				{name: "not_yet_adopted", err: armed(arrange, "not_yet_adopted", nil),
-					want: "the daemon is restarting and has not taken a workspace the change named over yet; place it again once the restart finishes"},
-				{name: "blank_name", err: armed(arrange, "blank_name", nil), want: "a subsection's name is blank"},
-				{name: "other_repository", err: armed(arrange, "other_repository", nil), want: "the change relates workspaces or subsections of different repositories"},
-				{name: "anchor_elsewhere", err: armed(arrange, "anchor_elsewhere", nil),
-					want: "what the change placed things before moved since the sidebar was read; read it again and place them again"},
-				{name: "no_open_workspace", err: armed(arrange, "no_open_workspace", nil),
-					want: "the new subsection would hold no open workspace, so the change that created it would delete it"},
-				{name: "main_workspace_not_sortable", err: armed(arrange, "main_workspace_not_sortable", nil),
-					want: "the change would move a repository's main workspace, or the family it roots, which agents never sort"},
-				{name: "not_a_child", err: armed(arrange, "not_a_child", nil),
-					want: "the workspace is top-level, so it has no parent whose children it could be reordered among"},
-				{name: "not_siblings", err: armed(arrange, "not_siblings", nil),
-					want: "the workspace to move before is not a child of the moved child's parent"},
-				{name: "no_repository_block", err: armed(arrange, "no_repository_block", nil), want: "the change named a repository block the parent does not have"},
-			},
-			describe: func(e proto.Message) (string, error) {
-				return describeArrangeRefusal(e.(*agentreplv1.ArrangeSidebarError))
 			}},
 	}
 }()

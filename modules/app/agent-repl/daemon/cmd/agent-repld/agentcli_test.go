@@ -423,6 +423,8 @@ type cliFixture struct {
 	unrostered []*frontendv1.RosterRow
 	// locateErr fails every locate.
 	locateErr error
+	// located records every locate asked, in order.
+	located []*agentreplv1.LocateWorkspaceRequest
 	// stdin is what the command reads from standard input.
 	stdin string
 	// sessionDir is the session's AGENT_REPL_WORKSPACE_DIR, empty for none.
@@ -465,7 +467,7 @@ func locateOver(rows ...*frontendv1.RosterRow) func(context.Context, agentreplv1
 		}
 		by := workspacefind.LocateBy{Name: req.GetNamed().GetName(), At: req.GetAt().GetDir(), Containing: req.GetContaining().GetDir()}
 		var refs []*workspacev1.WorkspaceRef
-		for _, ws := range workspacefind.Locate(records, &frontendv1.RosterPush{}, by) {
+		for _, ws := range workspacefind.Locate(workspacefind.Candidates{Workspaces: records}, &frontendv1.RosterPush{}, by) {
 			refs = append(refs, ws.Ref())
 		}
 		return refs, nil
@@ -500,6 +502,7 @@ func (f *cliFixture) run(noun string, args ...string) int {
 			return roster(cliRows()...), nil
 		},
 		locate: func(ctx context.Context, client agentreplv1connect.AgentReplClient, req *agentreplv1.LocateWorkspaceRequest) ([]*workspacev1.WorkspaceRef, error) {
+			f.located = append(f.located, req)
 			if f.locateErr != nil {
 				return nil, f.locateErr
 			}
@@ -522,6 +525,18 @@ func (f *cliFixture) run(noun string, args ...string) int {
 }
 
 // only answers the one request the client was sent, of type T.
+// requestsOf answers every request of type T the fixture's client received,
+// in order.
+func requestsOf[T proto.Message](f *cliFixture) []T {
+	var found []T
+	for _, req := range f.client.requests {
+		if typed, ok := req.(T); ok {
+			found = append(found, typed)
+		}
+	}
+	return found
+}
+
 func only[T proto.Message](t *testing.T, f *cliFixture) T {
 	t.Helper()
 	var found []T
@@ -804,14 +819,15 @@ func TestCreateSendsThePlacementItNames(t *testing.T) {
 		name string
 		args []string
 		want *agentreplv1.CreateWorkspacePlacement
+		// wantPeer is whether the create is a member of its repository's
+		// space, filed by the placement.
+		wantPeer bool
 	}{
-		{name: "an existing subsection", args: []string{"-subsection", "auth"},
-			want: &agentreplv1.CreateWorkspacePlacement{Target: &agentreplv1.CreateWorkspacePlacement_Subsection{Subsection: "auth"}}},
-		{name: "a new subsection of its own", args: []string{"-new-subsection", "auth"},
-			want: &agentreplv1.CreateWorkspacePlacement{Target: &agentreplv1.CreateWorkspacePlacement_NewSubsection{NewSubsection: &agentreplv1.CreateWorkspaceNewSubsection{Name: "auth"}}}},
-		{name: "a new subsection gathering workspaces", args: []string{"-new-subsection", "auth", "-gather", "a, b,c"},
-			want: &agentreplv1.CreateWorkspacePlacement{Target: &agentreplv1.CreateWorkspacePlacement_NewSubsection{NewSubsection: &agentreplv1.CreateWorkspaceNewSubsection{Name: "auth", Gather: []string{"a", "b", "c"}}}}},
-		{name: "no placement", args: nil, want: nil},
+		{name: "a new subsection, made with the workspace in it", args: []string{"-relationship", "child", "-parent", "auth", "-new-subsection"},
+			want:     &agentreplv1.CreateWorkspacePlacement{Target: &agentreplv1.CreateWorkspacePlacement_NewSubsection{NewSubsection: &agentreplv1.CreateWorkspaceNewSubsection{Name: "auth"}}},
+			wantPeer: true},
+		{name: "a peer, placed nowhere", args: []string{"-relationship", "peer"}, wantPeer: true},
+		{name: "a child of a space or a workspace, placed nowhere", args: []string{"-relationship", "child", "-parent", "peer"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -819,14 +835,18 @@ func TestCreateSendsThePlacementItNames(t *testing.T) {
 			f := newCLIFixture()
 
 			// Act
-			code := f.run(workspaceNoun, append([]string{"create", "-repository", "here", "-relationship", "peer", "-context", "fresh"}, tt.args...)...)
+			code := f.run(workspaceNoun, append([]string{"create", "-repository", "here", "-context", "fresh"}, tt.args...)...)
 
 			// Assert
 			if code != exitSuccess {
 				t.Fatalf("exit %d, stderr %q", code, f.errOut.String())
 			}
-			if got := only[*agentreplv1.CreateWorkspaceRequest](t, f).GetPlacement(); !proto.Equal(got, tt.want) {
+			req := only[*agentreplv1.CreateWorkspaceRequest](t, f)
+			if got := req.GetPlacement(); !proto.Equal(got, tt.want) {
 				t.Fatalf("placement = %v, want %v", got, tt.want)
+			}
+			if peer := req.GetStandard().GetRelationship().GetPeer() != nil; peer != tt.wantPeer {
+				t.Fatalf("relationship = %v, want peer %v", req.GetStandard().GetRelationship(), tt.wantPeer)
 			}
 		})
 	}
@@ -838,10 +858,8 @@ func TestCreateRefusesAPlacementFlagMisuse(t *testing.T) {
 		args    []string
 		wantErr string
 	}{
-		{name: "both subsection flags", args: []string{"-subsection", "a", "-new-subsection", "b"}, wantErr: "-subsection and -new-subsection are alternatives"},
-		{name: "gather beside an existing subsection", args: []string{"-subsection", "a", "-gather", "x"}, wantErr: "-gather goes with -new-subsection"},
-		{name: "gather alone", args: []string{"-gather", "x"}, wantErr: "-gather goes with -new-subsection"},
-		{name: "an empty gathered name", args: []string{"-new-subsection", "a", "-gather", "x,,y"}, wantErr: "-gather names workspaces separated by commas"},
+		{name: "a new subsection for a peer", args: []string{"-relationship", "peer", "-new-subsection"}, wantErr: "a peer has no -parent"},
+		{name: "a new subsection with no name", args: []string{"-relationship", "child", "-new-subsection"}, wantErr: "a child names its -parent"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -849,11 +867,11 @@ func TestCreateRefusesAPlacementFlagMisuse(t *testing.T) {
 			f := newCLIFixture()
 
 			// Act
-			code := f.run(workspaceNoun, append([]string{"create", "-repository", "here", "-relationship", "peer", "-context", "fresh"}, tt.args...)...)
+			code := f.run(workspaceNoun, append([]string{"create", "-repository", "here", "-context", "fresh"}, tt.args...)...)
 
 			// Assert
-			if code != exitFailure || len(f.client.requests) != 0 || !strings.Contains(f.errOut.String(), tt.wantErr) {
-				t.Fatalf("exit %d, requests %v, stderr %q; want a usage failure saying %q", code, f.client.requests, f.errOut.String(), tt.wantErr)
+			if code != exitFailure || len(requestsOf[*agentreplv1.CreateWorkspaceRequest](f)) != 0 || !strings.Contains(f.errOut.String(), tt.wantErr) {
+				t.Fatalf("exit %d, stderr %q; want a usage failure saying %q and no create", code, f.errOut.String(), tt.wantErr)
 			}
 		})
 	}
@@ -1440,7 +1458,7 @@ func TestSetRemoteControlFailsOnAWorkspaceTheRosterLacks(t *testing.T) {
 	code := f.run(workspaceNoun, "set", "nobody", "-remote-control", "on")
 
 	// Assert
-	if code != exitFailure || len(f.client.requests) != 0 || !strings.Contains(f.errOut.String(), `no workspace named "nobody"`) {
+	if code != exitFailure || len(f.client.requests) != 0 || !strings.Contains(f.errOut.String(), `no workspace or space named "nobody"`) {
 		t.Fatalf("exit %d, requests %v, stderr %q; want the unknown name and nothing sent", code, f.client.requests, f.errOut.String())
 	}
 }
@@ -2708,9 +2726,9 @@ func TestSetSendsTheRetargetItNames(t *testing.T) {
 			want: func(r *agentreplv1.SetWorkspaceParentRequest) bool {
 				return r.GetRequester().GetUser() != nil
 			}},
-		{name: "a top-level peer landing into a workspace", args: []string{"-top-level", "-lands-into", "peer"},
+		{name: "a new subsection named by -parent", args: []string{"-parent", "auth work", "-new-subsection"},
 			want: func(r *agentreplv1.SetWorkspaceParentRequest) bool {
-				return r.GetTopLevel() != nil && r.GetLandingTarget().GetWorkspace().GetWorkspace().GetId() == "ws-peer"
+				return r.GetIntoNewSubsection().GetName() == "auth work" && r.GetChildOf() == nil
 			}},
 		{name: "the landing alone moved onto main", args: []string{"-lands-into", "main"},
 			want: func(r *agentreplv1.SetWorkspaceParentRequest) bool {
@@ -3268,13 +3286,13 @@ func subsectionsArrangement() *agentreplv1.GetSidebarArrangementResponse {
 	}}
 }
 
-func TestSubsectionsPrintsTheArrangementOfTheWorkspacesRepository(t *testing.T) {
+func TestSpacesPrintsTheArrangementOfTheWorkspacesRepository(t *testing.T) {
 	// Arrange
 	f := newCLIFixture()
 	f.client.arrangement = subsectionsArrangement()
 
 	// Act
-	code := f.run(workspaceNoun, "subsections", "here")
+	code := f.run(workspaceNoun, "spaces", "here")
 
 	// Assert
 	if code != exitSuccess {
@@ -3292,13 +3310,13 @@ func TestSubsectionsPrintsTheArrangementOfTheWorkspacesRepository(t *testing.T) 
 	}
 }
 
-func TestSubsectionsFailsARepositoryTheArrangementDoesNotHold(t *testing.T) {
+func TestSpacesFailsARepositoryTheArrangementDoesNotHold(t *testing.T) {
 	// Arrange
 	f := newCLIFixture()
 	f.client.arrangement = &agentreplv1.GetSidebarArrangementResponse{}
 
 	// Act
-	code := f.run(workspaceNoun, "subsections", "here")
+	code := f.run(workspaceNoun, "spaces", "here")
 
 	// Assert
 	if code != exitFailure || !strings.Contains(f.errOut.String(), "holds no repository repo-1") {
@@ -3306,13 +3324,13 @@ func TestSubsectionsFailsARepositoryTheArrangementDoesNotHold(t *testing.T) {
 	}
 }
 
-func TestSubsectionsReadsANamedWorkspacesRepository(t *testing.T) {
+func TestSpacesReadsANamedWorkspacesRepository(t *testing.T) {
 	// Arrange
 	f := newCLIFixture()
 	f.client.arrangement = subsectionsArrangement()
 
 	// Act
-	code := f.run(workspaceNoun, "subsections", "peer")
+	code := f.run(workspaceNoun, "spaces", "peer")
 
 	// Assert
 	if code != exitSuccess {
@@ -3320,127 +3338,6 @@ func TestSubsectionsReadsANamedWorkspacesRepository(t *testing.T) {
 	}
 	if status := only[*agentreplv1.GetWorkspaceStatusRequest](t, f); status.GetWorkspace().GetId() != "ws-peer" {
 		t.Fatalf("status read of %v, want the peer's", status.GetWorkspace())
-	}
-}
-
-func TestPlaceFilesTheWorkspacesAtTheSubsectionsEnd(t *testing.T) {
-	// Arrange
-	f := newCLIFixture()
-	f.client.arrangement = subsectionsArrangement()
-
-	// Act
-	code := f.run(workspaceNoun, "place", "here", "peer", "-subsection", " later ")
-
-	// Assert
-	if code != exitSuccess {
-		t.Fatalf("exit %d, stderr %q; want success", code, f.errOut.String())
-	}
-	place := only[*agentreplv1.ArrangeSidebarRequest](t, f).GetPlaceWorkspaces()
-	want := &agentreplv1.ArrangePlaceWorkspaces{
-		Workspaces: []*workspacev1.WorkspaceRef{{Id: "ws-caller", Dir: "/wt/caller"}, {Id: "ws-peer", Dir: "/wt/peer"}},
-		Into:       &agentreplv1.ArrangePlaceWorkspaces_Subsection{Subsection: &agentreplv1.SubsectionRef{Id: "sub-later"}},
-		At:         &agentreplv1.ArrangePlaceWorkspaces_End{End: &agentreplv1.ArrangeEnd{}},
-	}
-	if !proto.Equal(place, want) {
-		t.Fatalf("placement = %v, want %v", place, want)
-	}
-}
-
-func TestPlaceIntoANewSubsectionCreatesItAsTheCallingWorkspacesAgent(t *testing.T) {
-	// Arrange
-	f := newCLIFixture()
-
-	// Act
-	code := f.run(workspaceNoun, "place", "here", "peer", "-new-subsection", "auth work")
-
-	// Assert
-	if code != exitSuccess {
-		t.Fatalf("exit %d, stderr %q; want success", code, f.errOut.String())
-	}
-	create := only[*agentreplv1.ArrangeSidebarRequest](t, f).GetCreateAgentSubsection()
-	want := &agentreplv1.ArrangeCreateAgentSubsection{
-		CreatedBy:  &workspacev1.WorkspaceRef{Id: "ws-caller", Dir: "/wt/caller"},
-		Name:       "auth work",
-		Workspaces: []*workspacev1.WorkspaceRef{{Id: "ws-caller", Dir: "/wt/caller"}, {Id: "ws-peer", Dir: "/wt/peer"}},
-	}
-	if !proto.Equal(create, want) {
-		t.Fatalf("creation = %v, want %v", create, want)
-	}
-}
-
-func TestPlaceIntoANewSubsectionFromNoWorkspaceSendsNothing(t *testing.T) {
-	// Arrange
-	f := newCLIFixture()
-	f.cwd = "/elsewhere"
-
-	// Act
-	code := f.run(workspaceNoun, "place", "peer", "-new-subsection", "auth work")
-
-	// Assert
-	if code != exitFailure || !strings.Contains(f.errOut.String(), "inside no workspace") {
-		t.Fatalf("exit %d, stderr %q; want the missing calling workspace named", code, f.errOut.String())
-	}
-	for _, req := range f.client.requests {
-		if _, ok := req.(*agentreplv1.ArrangeSidebarRequest); ok {
-			t.Fatalf("requests = %v, want no change sent", f.client.requests)
-		}
-	}
-}
-
-func TestPlaceRefusesASubsectionItCannotPick(t *testing.T) {
-	tests := []struct {
-		name    string
-		args    []string
-		wantErr string
-	}{
-		{name: "no subsection named", args: []string{"place", "here"}, wantErr: "-subsection NAME or -new-subsection NAME"},
-		{name: "a blank subsection", args: []string{"place", "here", "-subsection", "  "}, wantErr: "-subsection NAME or -new-subsection NAME"},
-		{name: "both destinations", args: []string{"place", "here", "-subsection", "later", "-new-subsection", "auth"},
-			wantErr: "-subsection NAME or -new-subsection NAME"},
-		{name: "no workspace", args: []string{"place", "-subsection", "later"}, wantErr: "names its workspace"},
-		{name: "an unknown workspace", args: []string{"place", "here", "nobody", "-subsection", "later"}, wantErr: `no workspace named "nobody"`},
-		{name: "an unknown subsection", args: []string{"place", "here", "-subsection", "sooner"},
-			wantErr: `no subsection named "sooner"; its subsections are ["later", "twin", "twin"]`},
-		{name: "another repository's subsection", args: []string{"place", "here", "-subsection", "sub-elsewhere"},
-			wantErr: `no subsection named "sub-elsewhere"`},
-		{name: "an ambiguous subsection", args: []string{"place", "here", "-subsection", "twin"},
-			wantErr: `2 subsections named "twin"`},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			f := newCLIFixture()
-			f.client.arrangement = subsectionsArrangement()
-
-			// Act
-			code := f.run(workspaceNoun, tt.args...)
-
-			// Assert
-			if code != exitFailure || !strings.Contains(f.errOut.String(), tt.wantErr) {
-				t.Fatalf("exit %d, stderr %q; want a failure saying %q", code, f.errOut.String(), tt.wantErr)
-			}
-			for _, req := range f.client.requests {
-				if _, ok := req.(*agentreplv1.ArrangeSidebarRequest); ok {
-					t.Fatalf("requests = %v, want no placement sent", f.client.requests)
-				}
-			}
-		})
-	}
-}
-
-func TestPlaceExitsRefusedOnTheDaemonsRefusal(t *testing.T) {
-	// Arrange
-	f := newCLIFixture()
-	f.client.arrangement = subsectionsArrangement()
-	f.client.arrange = &agentreplv1.ArrangeSidebarResponse{Result: &agentreplv1.ArrangeSidebarResponse_Error{Error: &agentreplv1.ArrangeSidebarError{
-		Cause: &agentreplv1.ArrangeSidebarError_UnknownSubsection{UnknownSubsection: &agentreplv1.ArrangeSidebarUnknownSubsection{}}}}}
-
-	// Act
-	code := f.run(workspaceNoun, "place", "here", "-subsection", "later")
-
-	// Assert
-	if code != exitRefused {
-		t.Fatalf("exit %d, stderr %q; want refused", code, f.errOut.String())
 	}
 }
 
@@ -4216,10 +4113,10 @@ func TestWorkspaceVerbsSayTheMissingGeometrysRefusalInPlainEnglish(t *testing.T)
 				Cause: &agentreplv1.SetWorkspaceOneShotError_NoCreationJob{NoCreationJob: &agentreplv1.SetWorkspaceOneShotNoCreationJob{}}}}}
 		}, args: []string{"set", "peer", "-one-shot"},
 			want: "peer records no creation job to mark; record it by restating where the workspace lands"},
-		{name: "set -top-level", arrange: func(c *cliClient) {
+		{name: "set -parent", arrange: func(c *cliClient) {
 			c.retargeted = &agentreplv1.SetWorkspaceParentResponse{Result: &agentreplv1.SetWorkspaceParentResponse_Error{Error: &agentreplv1.SetWorkspaceParentError{
 				Cause: &agentreplv1.SetWorkspaceParentError_NoMergeLayout{NoMergeLayout: &agentreplv1.SetWorkspaceParentNoMergeLayout{}}}}}
-		}, args: []string{"set", "peer", "-top-level"},
+		}, args: []string{"set", "peer", "-parent", "caller"},
 			want: "peer records no merge geometry to keep; restate where it lands with -lands-into main"},
 	}
 	for _, tt := range tests {
@@ -4234,34 +4131,6 @@ func TestWorkspaceVerbsSayTheMissingGeometrysRefusalInPlainEnglish(t *testing.T)
 			// Assert
 			if code != exitRefused || !strings.Contains(f.errOut.String(), tt.want) {
 				t.Fatalf("exit %d, stderr %q; want refused saying %q", code, f.errOut.String(), tt.want)
-			}
-		})
-	}
-}
-
-func TestPlaceMarksEveryArrangementItSendsAsTheAgents(t *testing.T) {
-	tests := []struct {
-		name string
-		args []string
-	}{
-		{name: "into an existing subsection", args: []string{"-subsection", "later"}},
-		{name: "into a new subsection", args: []string{"-new-subsection", "auth work"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			f := newCLIFixture()
-			f.client.arrangement = subsectionsArrangement()
-
-			// Act
-			code := f.run(workspaceNoun, append([]string{"place", "here", "peer"}, tt.args...)...)
-
-			// Assert
-			if code != exitSuccess {
-				t.Fatalf("exit %d, stderr %q; want success", code, f.errOut.String())
-			}
-			if !only[*agentreplv1.ArrangeSidebarRequest](t, f).GetByAgent() {
-				t.Fatal("the request did not say it came from an agent, so the daemon cannot refuse a main workspace")
 			}
 		})
 	}
@@ -5248,5 +5117,61 @@ func TestMergeQueueSummaryFailsWhenTheDaemonFailsTheCall(t *testing.T) {
 	// Assert
 	if code != exitFailure || !strings.Contains(f.errOut.String(), "the daemon failed the call") {
 		t.Fatalf("exit %d, stderr %q; want the daemon's failure said", code, f.errOut.String())
+	}
+}
+
+func TestANameIsLocatedWithinTheRepositoryItsSpacesAreOf(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		// wantWithin is the repository the name's locate is within, empty for
+		// none.
+		wantWithin string
+	}{
+		{name: "a name a verb takes is within the calling workspace's repository", args: []string{"prompt", "peer", "hello"}, wantWithin: "ws-caller"},
+		{name: "set -parent is within the filed workspace's repository", args: []string{"set", "peer", "-parent", "caller"}, wantWithin: "ws-peer"},
+		{name: "create -parent is within the create's repository", args: []string{"create", "-repository", "here", "-relationship", "child", "-parent", "peer", "-context", "fresh"}, wantWithin: "repo-1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newCLIFixture()
+
+			// Act
+			code := f.run(workspaceNoun, tt.args...)
+
+			// Assert
+			if code != exitSuccess {
+				t.Fatalf("exit %d, stderr %q", code, f.errOut.String())
+			}
+			var within []string
+			for _, req := range f.located {
+				if named := req.GetNamed(); named != nil {
+					within = append(within, named.GetRepositoryOf().GetId()+named.GetRepository().GetId())
+				}
+			}
+			if len(within) == 0 || within[len(within)-1] != tt.wantWithin {
+				t.Fatalf("named locates within %q, want the last within %q", within, tt.wantWithin)
+			}
+		})
+	}
+}
+
+func TestANameFromOutsideEveryWorkspaceIsWithinNoRepository(t *testing.T) {
+	// Arrange
+	f := newCLIFixture()
+	f.cwd = "/elsewhere"
+
+	// Act
+	code := f.run(workspaceNoun, "status", "peer")
+
+	// Assert
+	if code != exitSuccess {
+		t.Fatalf("exit %d, stderr %q", code, f.errOut.String())
+	}
+	for _, req := range f.located {
+		if named := req.GetNamed(); named != nil && named.Within != nil {
+			t.Fatalf("named locate within %v, want none", named.GetWithin())
+		}
 	}
 }

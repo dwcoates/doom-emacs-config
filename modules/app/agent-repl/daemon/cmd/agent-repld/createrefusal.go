@@ -113,6 +113,8 @@ func describeCreateRefusal(e *agentreplv1.CreateWorkspaceError) (string, error) 
 	case *agentreplv1.CreateWorkspaceError_RequestedByProductionMediator:
 		return fmt.Sprintf("the requester at %s is its repository's production mediator, which creates its children only by dispatching them: %s",
 			r.RequestedByProductionMediator.GetWorkspace().GetDir(), r.RequestedByProductionMediator.GetDetail()), nil
+	case *agentreplv1.CreateWorkspaceError_MergeQueueSpace:
+		return "a workspace joins the merge queue's space only by joining the queue, never by a create", nil
 	}
 	return "", undescribed("creating a workspace", e)
 }

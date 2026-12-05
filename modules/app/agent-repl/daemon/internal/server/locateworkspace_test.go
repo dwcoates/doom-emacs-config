@@ -162,22 +162,29 @@ func TestLocateWorkspaceFailsAndRecordsAFailedRead(t *testing.T) {
 func TestLocateWorkspaceNamesASpaceWithinTheRequestsRepository(t *testing.T) {
 	tests := []struct {
 		name       string
-		within     *workspacev1.RepositoryRef
+		named      *agentreplv1.LocateWorkspaceNamed
 		wantWithin *wsm.RepoID
 		want       []string
 	}{
 		{name: "a repository the daemon holds scopes the space names",
-			within: &workspacev1.RepositoryRef{Id: "repo-1"}, wantWithin: ptrTo(wsm.RepoID("repo-1")), want: []string{"ws-sidebar"}},
+			named:      &agentreplv1.LocateWorkspaceNamed{Within: &agentreplv1.LocateWorkspaceNamed_Repository{Repository: &workspacev1.RepositoryRef{Id: "repo-1"}}},
+			wantWithin: ptrTo(wsm.RepoID("repo-1")), want: []string{"ws-sidebar"}},
+		{name: "a workspace's repository scopes the space names",
+			named:      &agentreplv1.LocateWorkspaceNamed{Within: &agentreplv1.LocateWorkspaceNamed_RepositoryOf{RepositoryOf: &workspacev1.WorkspaceRef{Id: "ws-open"}}},
+			wantWithin: ptrTo(wsm.RepoID("repo-1")), want: []string{"ws-sidebar"}},
 		{name: "a repository the daemon does not hold matches no space",
-			within: &workspacev1.RepositoryRef{Id: "repo-unknown"}},
-		{name: "no repository matches no space"},
+			named: &agentreplv1.LocateWorkspaceNamed{Within: &agentreplv1.LocateWorkspaceNamed_Repository{Repository: &workspacev1.RepositoryRef{Id: "repo-unknown"}}}},
+		{name: "a workspace the daemon does not hold matches no space",
+			named: &agentreplv1.LocateWorkspaceNamed{Within: &agentreplv1.LocateWorkspaceNamed_RepositoryOf{RepositoryOf: &workspacev1.WorkspaceRef{Id: "ws-unknown"}}}},
+		{name: "no repository matches no space", named: &agentreplv1.LocateWorkspaceNamed{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange: the subsection Sidebar's lead.
 			h := locateHarness(t)
 			h.DB.workspaces["ws-sidebar"] = wsm.Workspace{ID: "ws-sidebar", Repo: "repo-1", Dir: "/src/sidebar", Name: "Sidebar", Leads: wsm.SpaceSubsection}
-			req := &agentreplv1.LocateWorkspaceRequest{By: &agentreplv1.LocateWorkspaceRequest_Named{Named: &agentreplv1.LocateWorkspaceNamed{Name: "Sidebar", Within: tt.within}}}
+			tt.named.Name = "Sidebar"
+			req := &agentreplv1.LocateWorkspaceRequest{By: &agentreplv1.LocateWorkspaceRequest_Named{Named: tt.named}}
 
 			// Act
 			resp, err := h.Client.LocateWorkspace(context.Background(), connect.NewRequest(req))

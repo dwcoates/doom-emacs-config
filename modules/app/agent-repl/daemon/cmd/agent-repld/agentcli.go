@@ -190,11 +190,11 @@ type cliCommand struct {
 // cliNouns are every noun's subcommands.
 var cliNouns = map[string]map[string]cliCommand{
 	workspaceNoun: {
-		"create":                 {usage: "create -repository here|DIR -relationship child|peer [-parent WS] [-lands-into WS|main] [-origin-master] [-source-branch BRANCH] -context fresh|fork|subagent|transcript [-fork WS] [-subagent ID] [-transcript PATH] [-one-shot [-close-after WS] [-cleanup-source-worktree] [-compact-requester-after] [-profile-gate]] [-prompt TEXT] [-name NAME] [-model M] [-priority p05|p1|p2|p3] [-pre-deploy-prompt TEXT] [-pre-deploy-script PATH:SECONDS] [-post-deploy-prompt TEXT] [-post-deploy-script PATH:SECONDS] [-slack-thread URL [-slack-subscribe " + slackModes + "]] [-originator emoji-ack|user-or-workspace] [-as-user]", run: workspaceCreate},
+		"create":                 {usage: "create -repository here|DIR -relationship child|peer [-parent SPACE|WS [-new-subsection]] [-lands-into WS|main] [-origin-master] [-source-branch BRANCH] -context fresh|fork|subagent|transcript [-fork WS] [-subagent ID] [-transcript PATH] [-one-shot [-close-after WS] [-cleanup-source-worktree] [-compact-requester-after] [-profile-gate]] [-prompt TEXT] [-name NAME] [-model M] [-priority p05|p1|p2|p3] [-pre-deploy-prompt TEXT] [-pre-deploy-script PATH:SECONDS] [-post-deploy-prompt TEXT] [-post-deploy-script PATH:SECONDS] [-slack-thread URL [-slack-subscribe " + slackModes + "]] [-originator emoji-ack|user-or-workspace] [-as-user]", run: workspaceCreate},
 		"prompt":                 {usage: "prompt [-as-user] [-slack-forward URL] WS TEXT", run: workspacePrompt},
 		"gather":                 {usage: "gather -workspaces A,B,C -prompt TEXT [-as-user]", run: workspaceGather},
 		"gather-status":          {usage: "gather-status GATHER", run: workspaceGatherStatus},
-		"set":                    {usage: "set WS [-backlogged|-shown] [-priority p05|p1|p2|p3|none] [-parent WS|-top-level] [-lands-into WS|main] [-one-shot|-not-one-shot] [-await WS|-not-awaiting] [-name NAME] [-remote-control on|off] [-tree-wrap auto|COLUMNS] [-permission-mode MODE] [-effort low|medium|high|xhigh|max] [-account LOGIN_ROOT] [-default-model M] [-queue-bypass on|off [-context full|compacted|existing|existing-plus-compacted]] [-as-user]", run: workspaceSet},
+		"set":                    {usage: "set WS [-backlogged|-shown] [-priority p05|p1|p2|p3|none] [-parent SPACE|WS [-new-subsection]] [-lands-into WS|main] [-one-shot|-not-one-shot] [-await WS|-not-awaiting] [-name NAME] [-remote-control on|off] [-tree-wrap auto|COLUMNS] [-permission-mode MODE] [-effort low|medium|high|xhigh|max] [-account LOGIN_ROOT] [-default-model M] [-queue-bypass on|off [-context full|compacted|existing|existing-plus-compacted]] [-as-user]", run: workspaceSet},
 		"summary":                {usage: "summary WS -long LONG_SUMMARY -short SHORT_SUMMARY", run: workspaceSummary},
 		"activity":               {usage: "activity WS -text ACTIVITY", run: workspaceActivity},
 		"link":                   {usage: "link WS (-url URL -label TEXT -owned [-announces URL]|-reference | -relabel URL -to TEXT [-relabel URL -to TEXT]... | -remove URL | -show URL [-show URL]... | -clear)", run: workspaceLink},
@@ -234,8 +234,7 @@ var cliNouns = map[string]map[string]cliCommand{
 		"open-link":              {usage: "open-link WS URL", run: workspaceOpenLink},
 		"pass-gate":              {usage: "pass-gate WS", run: workspacePassGate},
 		"keep-live":              {usage: "keep-live WS", run: workspaceKeepLive},
-		"subsections":            {usage: "subsections WS", run: workspaceSubsections},
-		"place":                  {usage: "place WS... -subsection NAME|-new-subsection NAME", run: workspacePlace},
+		"spaces":                 {usage: "spaces WS", run: workspaceSpaces},
 	},
 	mergeQueueNoun: {
 		"status":             {usage: "status [-repository here|DIR]", run: queueStatus},
@@ -505,9 +504,31 @@ func (c *cliCall) locateOne(req *agentreplv1.LocateWorkspaceRequest, matched str
 }
 
 // named answers the workspace NAME names: `here`, a directory, or a name,
-// which must name exactly one workspace. The registry answers (locate), so an
-// unrostered workspace is named by its directory or its name.
+// which must name exactly one workspace or space. The registry answers
+// (locate), so an unrostered workspace is named by its directory or its name.
+// A name may be a space's, which names the space's lead: a repository's of
+// any repository, and the merge queue's, the one-shots' and a subsection's of
+// the calling workspace's repository, which the daemon reads off the caller
+// (namedWithin).
 func (c *cliCall) named(name string) (*workspacev1.WorkspaceRef, bool) {
+	if name == here || strings.Contains(name, "/") {
+		return c.namedWithin(name, nil)
+	}
+	caller, ok := c.callerIfAny()
+	if !ok {
+		return nil, false
+	}
+	if caller == nil {
+		return c.namedWithin(name, nil)
+	}
+	return c.namedWithin(name, &agentreplv1.LocateWorkspaceNamed{Within: &agentreplv1.LocateWorkspaceNamed_RepositoryOf{RepositoryOf: caller}})
+}
+
+// namedWithin is named, its space names those of the repository SCOPE's
+// within names (nil: none but repositories' names): the repository a command
+// files a workspace into a space of, since a space holds only workspaces of
+// its own.
+func (c *cliCall) namedWithin(name string, scope *agentreplv1.LocateWorkspaceNamed) (*workspacev1.WorkspaceRef, bool) {
 	if name == here {
 		return c.calling()
 	}
@@ -519,10 +540,14 @@ func (c *cliCall) named(name string) (*workspacev1.WorkspaceRef, bool) {
 		}
 		return ref, ok
 	}
-	ref, ok := c.locateOne(&agentreplv1.LocateWorkspaceRequest{By: &agentreplv1.LocateWorkspaceRequest_Named{Named: &agentreplv1.LocateWorkspaceNamed{Name: name}}},
-		fmt.Sprintf("are named %q; name one by its directory", name))
+	named := &agentreplv1.LocateWorkspaceNamed{Name: name}
+	if scope != nil {
+		named.Within = scope.Within
+	}
+	ref, ok := c.locateOne(&agentreplv1.LocateWorkspaceRequest{By: &agentreplv1.LocateWorkspaceRequest_Named{Named: named}},
+		fmt.Sprintf("or spaces are named %q; name one by its directory", name))
 	if ok && ref == nil {
-		return nil, c.failed("the daemon holds no workspace named %q", name)
+		return nil, c.failed("the daemon holds no workspace or space named %q", name)
 	}
 	return ref, ok
 }
@@ -810,7 +835,7 @@ func workspaceCreate(c *cliCall, args []string) int {
 	fs, stateDir := c.flags()
 	repository := fs.String("repository", "", "here, or the repository's main checkout")
 	relationship := fs.String("relationship", "", "child of -parent, or peer")
-	parent := fs.String("parent", "", "the parent that owns and coordinates a child")
+	parent := fs.String("parent", "", "a child's space (a repository, a subsection, the one-shots, by its name), or the workspace that owns and coordinates it")
 	landsInto := fs.String("lands-into", "", "main, or the workspace whose branch the work is cut from and lands into; unset is the relationship's default")
 	originMaster := fs.Bool("origin-master", false, "cut a workspace landing on main from origin's primary branch, fetched now")
 	sourceBranch := fs.String("source-branch", "", "an existing branch the workspace is cut from, in place of its landing target's tip: a snapshot of its tip now")
@@ -833,17 +858,11 @@ func workspaceCreate(c *cliCall, args []string) int {
 	slackSubscribe := fs.String("slack-subscribe", "", "subscribe the workspace to its -slack-thread at creation, in this mode: "+slackModes)
 	originator := fs.String("originator", originatorUserOrWorkspace, "who creates the workspace: emoji-ack (the Slack emoji-ack system, with -slack-thread) or user-or-workspace")
 	backlogged := fs.Bool("backlogged", false, "born backlogged: the workspace is drawn only in the sidebar's backlog until it is shown")
-	subsection := fs.String("subsection", "", "file the workspace into this existing subsection of its repository, by name")
-	newSubsection := fs.String("new-subsection", "", "file the workspace into a new subsection of this name, with -gather's workspaces")
-	gather := fs.String("gather", "", "comma-separated names of open, unsectioned, top-level workspaces gathered into -new-subsection")
+	newSubsection := fs.Bool("new-subsection", false, "make a child's -parent a new subsection of its repository, filing the workspace into it")
 	asUser := fs.Bool("as-user", false, "the user asks, not the calling workspace")
 	positionals, ok := c.parse(fs, args)
 	if !ok {
 		return exitFailure
-	}
-	placed, err := createPlacement(*subsection, *newSubsection, *gather)
-	if err != nil {
-		return c.usageFailed("%v", err)
 	}
 	if len(positionals) != 0 || *repository == "" || *relationship == "" || *contextOrigin == "" {
 		return c.usageFailed("-repository, -relationship and -context are required, and nothing is positional")
@@ -876,19 +895,26 @@ func workspaceCreate(c *cliCall, args []string) int {
 		return exitFailure
 	}
 	kind := &agentreplv1.WorkspaceRelationship{}
-	switch *relationship {
-	case "peer":
-		if *parent != "" {
+	switch {
+	case *relationship == "peer":
+		if *parent != "" || *newSubsection {
 			return c.usageFailed("a peer has no -parent")
 		}
 		kind.Kind = &agentreplv1.WorkspaceRelationship_Peer{Peer: &agentreplv1.WorkspaceRelationshipPeer{}}
-	case "child":
-		if *parent == "" {
-			return c.usageFailed("a child names its -parent")
-		}
-		parentRef, ok := c.named(*parent)
+	case *relationship == "child" && *parent == "":
+		return c.usageFailed("a child names its -parent")
+	case *relationship == "child" && *newSubsection:
+		// A NEW SUBSECTION IS MADE WITH THE WORKSPACE IN IT: the workspace is
+		// a member of its repository's space, filed into the subsection the
+		// create makes (agentrepl.v1.CreateWorkspacePlacement).
+		kind.Kind = &agentreplv1.WorkspaceRelationship_Peer{Peer: &agentreplv1.WorkspaceRelationshipPeer{}}
+		req.Placement = &agentreplv1.CreateWorkspacePlacement{Target: &agentreplv1.CreateWorkspacePlacement_NewSubsection{NewSubsection: &agentreplv1.CreateWorkspaceNewSubsection{Name: *parent}}}
+	case *relationship == "child":
+		// A SPACE IS NAMED WITHIN THE CREATE'S REPOSITORY, the only one whose
+		// spaces the workspace may sit in.
+		parentRef, ok := c.namedWithin(*parent, &agentreplv1.LocateWorkspaceNamed{Within: &agentreplv1.LocateWorkspaceNamed_Repository{Repository: req.Repository}})
 		if !ok {
-			return c.usageFailed("a child names its -parent")
+			return exitFailure
 		}
 		kind.Kind = &agentreplv1.WorkspaceRelationship_Child{Child: &agentreplv1.WorkspaceRelationshipChild{Parent: parentRef}}
 	default:
@@ -991,38 +1017,10 @@ func workspaceCreate(c *cliCall, args []string) int {
 	if *backlogged {
 		req.Backlogged = backlogged
 	}
-	req.Placement = placed
 	resp, err := c.client.CreateWorkspace(c.ctx, connect.NewRequest(req))
 	return answerDescribed(c, resp, err, func(msg *agentreplv1.CreateWorkspaceResponse) (string, error) {
 		return describeCreateRefusal(msg.GetError())
 	})
-}
-
-// createPlacement reads -subsection, -new-subsection and -gather: nil when
-// none is given, an existing subsection for -subsection, and a new one
-// gathering -gather's comma-separated names for -new-subsection. The two
-// subsection flags are alternatives, and -gather belongs to the new one.
-func createPlacement(subsection, newSubsection, gather string) (*agentreplv1.CreateWorkspacePlacement, error) {
-	switch {
-	case subsection != "" && newSubsection != "":
-		return nil, errors.New("-subsection and -new-subsection are alternatives")
-	case gather != "" && newSubsection == "":
-		return nil, errors.New("-gather goes with -new-subsection")
-	case subsection != "":
-		return &agentreplv1.CreateWorkspacePlacement{Target: &agentreplv1.CreateWorkspacePlacement_Subsection{Subsection: subsection}}, nil
-	case newSubsection != "":
-		fresh := &agentreplv1.CreateWorkspaceNewSubsection{Name: newSubsection}
-		if gather != "" {
-			for _, name := range strings.Split(gather, ",") {
-				if name = strings.TrimSpace(name); name == "" {
-					return nil, fmt.Errorf("-gather names workspaces separated by commas, not %q", gather)
-				}
-				fresh.Gather = append(fresh.Gather, name)
-			}
-		}
-		return &agentreplv1.CreateWorkspacePlacement{Target: &agentreplv1.CreateWorkspacePlacement_NewSubsection{NewSubsection: fresh}}, nil
-	}
-	return nil, nil
 }
 
 // landsIntoMain is -lands-into's spelling of the primary branch.
@@ -1123,9 +1121,9 @@ func workspaceSet(c *cliCall, args []string) int {
 	backlogged := fs.Bool("backlogged", false, "move the workspace into the sidebar's backlog")
 	shown := fs.Bool("shown", false, "move the workspace out of the sidebar's backlog")
 	priority := fs.String("priority", "", "p05, p1, p2, p3, or none")
-	parent := fs.String("parent", "", "make the workspace a child of this parent")
-	topLevel := fs.Bool("top-level", false, "make the workspace a top-level peer")
-	landsInto := fs.String("lands-into", "", "main, or the workspace its merge lands into; unset with -parent or -top-level re-applies the default")
+	parent := fs.String("parent", "", "file the workspace into this space (a repository, a subsection, the one-shots, by its name), or make it this workspace's child")
+	newSubsection := fs.Bool("new-subsection", false, "make -parent a new subsection of the workspace's repository, filing the workspace into it")
+	landsInto := fs.String("lands-into", "", "main, or the workspace its merge lands into; unset keeps where it lands")
 	oneShot := fs.Bool("one-shot", false, "mark the workspace a one-shot")
 	notOneShot := fs.Bool("not-one-shot", false, "unmark the workspace a one-shot")
 	await := fs.String("await", "", "mark the workspace awaiting this workspace")
@@ -1144,8 +1142,11 @@ func workspaceSet(c *cliCall, args []string) int {
 	if !ok {
 		return exitFailure
 	}
-	if len(rest) != 0 || (*backlogged && *shown) || (*parent != "" && *topLevel) || (*oneShot && *notOneShot) || (*await != "" && *notAwaiting) {
+	if len(rest) != 0 || (*backlogged && *shown) || (*oneShot && *notOneShot) || (*await != "" && *notAwaiting) {
 		return c.usageFailed("each setting is set one way, and nothing else is positional")
+	}
+	if *newSubsection && *parent == "" {
+		return c.usageFailed("-new-subsection makes -parent a new subsection, and names it")
 	}
 	var calls []func() int
 	switch {
@@ -1178,7 +1179,7 @@ func workspaceSet(c *cliCall, args []string) int {
 			})
 		})
 	}
-	if *parent != "" || *topLevel || *landsInto != "" {
+	if *parent != "" || *landsInto != "" {
 		// WHO ASKED decides whether the new parent follows the workspace: an
 		// agent naming itself adopts it (agentrepl.v1.SetWorkspaceParentRequest.requester).
 		requester, ok := c.requester(*asUser)
@@ -1188,14 +1189,16 @@ func workspaceSet(c *cliCall, args []string) int {
 		retarget := &agentreplv1.SetWorkspaceParentRequest{Workspace: ref, Requester: requester,
 			Parent: &agentreplv1.SetWorkspaceParentRequest_Unchanged{Unchanged: &agentreplv1.SetWorkspaceParentUnchanged{}}}
 		switch {
+		case *newSubsection:
+			retarget.Parent = &agentreplv1.SetWorkspaceParentRequest_IntoNewSubsection{IntoNewSubsection: &agentreplv1.SetWorkspaceParentNewSubsection{Name: *parent}}
 		case *parent != "":
-			owner, ok := c.named(*parent)
+			// A SPACE IS NAMED WITHIN THE WORKSPACE'S OWN REPOSITORY, the only
+			// one whose spaces it may sit in.
+			owner, ok := c.namedWithin(*parent, &agentreplv1.LocateWorkspaceNamed{Within: &agentreplv1.LocateWorkspaceNamed_RepositoryOf{RepositoryOf: ref}})
 			if !ok {
 				return exitFailure
 			}
 			retarget.Parent = &agentreplv1.SetWorkspaceParentRequest_ChildOf{ChildOf: &agentreplv1.SetWorkspaceParentChild{Parent: owner}}
-		case *topLevel:
-			retarget.Parent = &agentreplv1.SetWorkspaceParentRequest_TopLevel{TopLevel: &agentreplv1.SetWorkspaceParentTopLevel{}}
 		}
 		if retarget.LandingTarget, ok = c.landingTarget(*landsInto, false); !ok {
 			return exitFailure
@@ -2103,11 +2106,12 @@ func parseWhen(value string, now time.Time) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("%q is no age (90m, 36h, 7d), date (2006-01-02) or RFC 3339 instant", value)
 }
 
-// workspaceSubsections prints the sidebar arrangement of the repository WS
-// sits in (agentrepl.v1.ArrangedRepository): its subsections by name, each
-// with the workspaces in it, and its unsectioned workspaces, in drawn order.
-// It is what a new workspace reads to choose the subsection it belongs in.
-func workspaceSubsections(c *cliCall, args []string) int {
+// workspaceSpaces prints the sidebar arrangement of the repository WS sits in
+// (agentrepl.v1.ArrangedRepository): its subsections and its one-shots by
+// name, each with the workspaces in it, and the workspaces of the
+// repository's own space, in drawn order. It is what a new workspace reads to
+// choose the space it belongs in, which `set -parent SPACE` files it into.
+func workspaceSpaces(c *cliCall, args []string) int {
 	fs, stateDir := c.flags()
 	ref, rest, ok := c.workspaceArg(fs, stateDir, args)
 	if !ok {
@@ -2121,97 +2125,6 @@ func workspaceSubsections(c *cliCall, args []string) int {
 		return exitFailure
 	}
 	return exitSuccess
-}
-
-// workspacePlace files the families of the workspaces it names, in order, at
-// the bottom of a subsection of their repository: the one named -subsection
-// (ArrangeSidebar's place_workspaces), or a new one named -new-subsection
-// that the calling workspace's agent creates for them
-// (create_agent_subsection), which the daemon deletes once it holds no open
-// workspace.
-func workspacePlace(c *cliCall, args []string) int {
-	fs, stateDir := c.flags()
-	name := fs.String("subsection", "", "the existing subsection's name, as `subsections` prints it")
-	newName := fs.String("new-subsection", "", "the name of a subsection to create for the workspaces")
-	first, rest, ok := c.workspaceArg(fs, stateDir, args)
-	if !ok {
-		return exitFailure
-	}
-	existing, created := strings.TrimSpace(*name) != "", strings.TrimSpace(*newName) != ""
-	if existing == created {
-		return c.usageFailed("the command names one destination, with -subsection NAME or -new-subsection NAME")
-	}
-	refs := []*workspacev1.WorkspaceRef{first}
-	for _, positional := range rest {
-		ref, ok := c.named(positional)
-		if !ok {
-			return exitFailure
-		}
-		refs = append(refs, ref)
-	}
-	if created {
-		creator, ok := c.calling()
-		if !ok {
-			return exitFailure
-		}
-		resp, err := c.client.ArrangeSidebar(c.ctx, connect.NewRequest(&agentreplv1.ArrangeSidebarRequest{
-			ByAgent: true,
-			Change: &agentreplv1.ArrangeSidebarRequest_CreateAgentSubsection{CreateAgentSubsection: &agentreplv1.ArrangeCreateAgentSubsection{
-				CreatedBy: creator, Name: *newName, Workspaces: refs,
-			}}}))
-		return answerDescribed(c, resp, err, func(msg *agentreplv1.ArrangeSidebarResponse) (string, error) {
-			return describeArrangeRefusal(msg.GetError())
-		})
-	}
-	arranged, ok := c.arrangedRepositoryOf(refs[0])
-	if !ok {
-		return exitFailure
-	}
-	subsection, ok := c.subsectionNamed(arranged, *name)
-	if !ok {
-		return exitFailure
-	}
-	resp, err := c.client.ArrangeSidebar(c.ctx, connect.NewRequest(&agentreplv1.ArrangeSidebarRequest{
-		ByAgent: true,
-		Change: &agentreplv1.ArrangeSidebarRequest_PlaceWorkspaces{PlaceWorkspaces: &agentreplv1.ArrangePlaceWorkspaces{
-			Workspaces: refs,
-			Into:       &agentreplv1.ArrangePlaceWorkspaces_Subsection{Subsection: subsection},
-			At:         &agentreplv1.ArrangePlaceWorkspaces_End{End: &agentreplv1.ArrangeEnd{}},
-		}}}))
-	return answerDescribed(c, resp, err, func(msg *agentreplv1.ArrangeSidebarResponse) (string, error) {
-		return describeArrangeRefusal(msg.GetError())
-	})
-}
-
-// subsectionNamed answers the ref of ARRANGED's one subsection named NAME,
-// compared after trimming as the daemon trims a subsection's name. No
-// subsection, or two, by that name is refused, naming the ones there are.
-func (c *cliCall) subsectionNamed(arranged *agentreplv1.ArrangedRepository, name string) (*agentreplv1.SubsectionRef, bool) {
-	name = strings.TrimSpace(name)
-	var (
-		found *agentreplv1.SubsectionRef
-		count int
-		names []string
-	)
-	for _, entry := range arranged.GetEntries() {
-		sub := entry.GetSubsection()
-		if sub == nil {
-			continue
-		}
-		names = append(names, strconv.Quote(sub.GetName()))
-		if sub.GetName() == name {
-			found = sub.GetSubsection()
-			count++
-		}
-	}
-	switch count {
-	case 0:
-		return nil, c.failed("repository %s has no subsection named %q; its subsections are [%s]",
-			arranged.GetName(), name, strings.Join(names, ", "))
-	case 1:
-		return found, true
-	}
-	return nil, c.failed("repository %s has %d subsections named %q; rename one so the name picks one", arranged.GetName(), count, name)
 }
 
 // workspaceList prints every workspace the sidebar roster draws, in every

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -30,16 +31,12 @@ func (s *server) LocateWorkspace(
 	if err != nil {
 		return nil, err
 	}
-	if within := req.Msg.GetNamed().GetWithin(); within != nil {
-		repos, rerr := s.deps.DB.ListRepositories(ctx)
-		if rerr != nil {
-			return nil, fail(s.log, rpc, fmt.Errorf("read the repositories a name's spaces are within: %w", rerr))
+	if named := req.Msg.GetNamed(); named.GetWithin() != nil {
+		within, werr := s.locateWithin(ctx, named)
+		if werr != nil {
+			return nil, fail(s.log, rpc, fmt.Errorf("read the repository a name's spaces are within: %w", werr))
 		}
-		// A REPOSITORY THE DAEMON DOES NOT HOLD MATCHES NO SPACE, as the
-		// contract says, so the name is still matched as a workspace's.
-		if repo, found := wsm.RepositoryNamed(repos, wsm.RepoID(within.GetId()), within.GetDir()); found {
-			by.Within = &repo.ID
-		}
+		by.Within = within
 	}
 	records, lerr := workspacefind.ReadCandidates(ctx, s.deps.DB, by)
 	if lerr != nil {
@@ -90,4 +87,30 @@ func withinField(within *wsm.RepoID) string {
 		return ""
 	}
 	return string(*within)
+}
+
+// locateWithin answers the repository NAMED's spaces are within, nil when
+// the daemon holds none by it: a repository or workspace the daemon does not
+// hold matches no space, as the contract says, so the name is still matched
+// as a workspace's.
+func (s *server) locateWithin(ctx context.Context, named *agentreplv1.LocateWorkspaceNamed) (*wsm.RepoID, error) {
+	if of := named.GetRepositoryOf(); of != nil {
+		head, err := s.deps.DB.WorkspaceHead(ctx, wsm.WorkspaceID(of.GetId()))
+		if errors.Is(err, wsm.ErrNotFound) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		return &head.Repo, nil
+	}
+	repos, err := s.deps.DB.ListRepositories(ctx)
+	if err != nil {
+		return nil, err
+	}
+	repository := named.GetRepository()
+	if repo, found := wsm.RepositoryNamed(repos, wsm.RepoID(repository.GetId()), repository.GetDir()); found {
+		return &repo.ID, nil
+	}
+	return nil, nil
 }
