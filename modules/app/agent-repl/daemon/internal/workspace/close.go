@@ -225,12 +225,7 @@ func (v *verbs) TellOwnedPullRequestsMerged(ctx context.Context, ws ids.Workspac
 	if record.Closed {
 		return nil
 	}
-	main, err := isMainWorkspace(ctx, v.deps.DB, record)
-	if err != nil {
-		log.Error(opClose, "could not read whether the workspace is its repository's main workspace; it is not told its pull requests merged", dlog.Context{"cause": err.Error()})
-		return fmt.Errorf("tell %q its pull requests merged: %w", ws, err)
-	}
-	if main {
+	if record.LeadsRepository() {
 		return nil
 	}
 	links, err := v.deps.DB.WorkspaceLinks(ctx, ws)

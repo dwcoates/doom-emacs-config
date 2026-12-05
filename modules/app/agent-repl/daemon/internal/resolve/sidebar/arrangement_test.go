@@ -715,8 +715,10 @@ func TestArrangedListsAOneShotWhereItIsArranged(t *testing.T) {
 }
 
 // mainWorkspace makes WS its repository's main workspace: the worktree whose
-// directory is the repository's (wsm.IsMainWorktree).
+// directory is the repository's, which leads the repository's own space
+// (wsm.Workspace.LeadsRepository).
 func mainWorkspace(ws wsm.Workspace) wsm.Workspace {
 	ws.Dir = repo.Dir
+	ws.Leads = wsm.SpaceRepository
 	return ws
 }

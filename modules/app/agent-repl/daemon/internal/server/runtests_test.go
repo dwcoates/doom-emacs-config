@@ -836,6 +836,9 @@ func mainTestsWorkspace(t *testing.T, h *harness) *workspacev1.WorkspaceRef {
 		t.Fatal(err)
 	}
 	h.DB.repositories = append(h.DB.repositories, wsm.Repository{ID: "repo-tests", Dir: ref.GetDir()})
+	record := h.DB.workspaces[ids.WorkspaceID(ref.GetId())]
+	record.Leads = wsm.SpaceRepository
+	h.DB.workspaces[record.ID] = record
 	return ref
 }
 
@@ -951,12 +954,12 @@ func TestRunTestsAnswersAHandCutWorktreeWithNoTestScript(t *testing.T) {
 	}
 }
 
-func TestRunTestsFailsWhenTheRepositoryRegistryCannotBeRead(t *testing.T) {
+func TestRunTestsFailsWhenItsWorkspaceCannotBeRead(t *testing.T) {
 	// Arrange
 	log := dlog.NewTestLogger()
 	h := newHarness(t, func(deps *Deps) { deps.Log = &fakeSurfaces{global: log, workspace: log} })
 	ref := mainTestsWorkspace(t, h)
-	h.DB.listRepositoriesErr = errors.New("disk I/O error")
+	h.DB.rowErr = errors.New("disk I/O error")
 
 	// Act
 	stream, err := h.Client.RunTests(context.Background(), connect.NewRequest(&agentreplv1.RunTestsRequest{Workspace: ref, Run: oneHarness(), Requester: agent(),

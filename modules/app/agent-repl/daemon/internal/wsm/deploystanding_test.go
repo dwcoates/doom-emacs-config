@@ -193,7 +193,9 @@ func TestAWorkspaceReadsWhetherItIsADeployMediator(t *testing.T) {
 	// Arrange
 	s, repo := owingQueue(t)
 	ctx := context.Background()
-	standing, other := testWorkspace(t, s), testWorkspace(t, s)
+	// A linked worktree: a deploy mediator is never its repository's main
+	// workspace, which leads the repository's own space.
+	standing, other := testLinkedWorkspace(t, s), testWorkspace(t, s)
 	if err := s.RecordDeployMediator(ctx, repo, standing.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -203,8 +205,8 @@ func TestAWorkspaceReadsWhetherItIsADeployMediator(t *testing.T) {
 	gotOther, err2 := s.Workspace(ctx, other.ID)
 
 	// Assert
-	if err1 != nil || err2 != nil || gotStanding.Mediator != MediatorDeploy || gotOther.IsMediator() {
-		t.Fatalf("DeployMediator = (%v, %v), errors (%v, %v); want only the recorded one", gotStanding.Mediator, gotOther.Mediator, err1, err2)
+	if err1 != nil || err2 != nil || gotStanding.MediatorRole() != MediatorDeploy || gotOther.IsMediator() {
+		t.Fatalf("DeployMediator = (%v, %v), errors (%v, %v); want only the recorded one", gotStanding.MediatorRole(), gotOther.MediatorRole(), err1, err2)
 	}
 }
 

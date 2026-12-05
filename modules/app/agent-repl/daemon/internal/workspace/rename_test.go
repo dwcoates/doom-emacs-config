@@ -210,7 +210,7 @@ func TestSetNameGivesAMediatorItsOwnRolesName(t *testing.T) {
 			f := renameFixture(t)
 			t.Setenv(PrefixEnv, "ABC")
 			ws := f.db.workspaces["w1"]
-			ws.Mediator = tc.role
+			ws.Leads, ws.ProductionMediator = leadsOfRole(tc.role), tc.role == wsm.MediatorProduction
 			f.db.workspaces["w1"] = ws
 
 			// Act.
@@ -538,6 +538,8 @@ func TestSetNameOfAMainCheckoutMovesNothing(t *testing.T) {
 	f := renameFixture(t)
 	ws := f.db.workspaces["w1"]
 	f.db.repositories = []wsm.Repository{{ID: ws.Repo, Dir: ws.Dir}}
+	ws.Leads = wsm.SpaceRepository
+	f.db.workspaces["w1"] = ws
 
 	// Act
 	renamed, err := f.verbs.SetName(context.Background(), "w1", "better-name")
@@ -872,4 +874,13 @@ func TestSetNameMovesAWorkspaceWhoseForkedMergeLandsAnotherBranch(t *testing.T) 
 	if err != nil || renamed.Move != MoveOwed {
 		t.Fatalf("SetName = (%+v, %v), want the move owed: the merge names another branch", renamed, err)
 	}
+}
+
+// leadsOfRole is the kind of space a workspace standing in ROLE leads: the
+// merge queue for its deploy mediator, none for any other.
+func leadsOfRole(role wsm.MediatorRole) wsm.SpaceKind {
+	if role == wsm.MediatorDeploy {
+		return wsm.SpaceMergeQueue
+	}
+	return wsm.LeadsNothing
 }

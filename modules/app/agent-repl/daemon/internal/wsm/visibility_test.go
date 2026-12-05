@@ -165,7 +165,7 @@ func TestEveryVisibleWorkspaceRuns(t *testing.T) {
 		bit := func(i int) bool { return mask&(1<<i) != 0 }
 		ws := Workspace{Backlogged: bit(0), Closed: bit(1), Current: bit(2), OneShot: bit(3)}
 		if bit(4) {
-			ws.Mediator = MediatorDeploy
+			ws.Leads = SpaceMergeQueue
 		}
 		if bit(5) {
 			ws.MergedAt = &merged
@@ -201,8 +201,8 @@ func TestRuns(t *testing.T) {
 		{name: "a collapsed workspace with a merge pending runs, as the fold spares it", ws: Workspace{MergePending: true}, repoFolded: true, want: true},
 		{name: "a backlogged one-shot does not run, as only a fold spares", ws: Workspace{OneShot: true, Backlogged: true}, want: false},
 		{name: "an unfolded one-shot that is not visible does not run", ws: Workspace{OneShot: true}, want: false},
-		{name: "a backlogged standing deploy check runs", ws: Workspace{Backlogged: true, Mediator: MediatorDeploy}, want: true},
-		{name: "a backlogged production mediator runs", ws: Workspace{Backlogged: true, Mediator: MediatorProduction}, want: true},
+		{name: "a backlogged standing deploy check runs", ws: Workspace{Backlogged: true, Leads: SpaceMergeQueue}, want: true},
+		{name: "a backlogged production mediator runs", ws: Workspace{Backlogged: true, ProductionMediator: true}, want: true},
 		{name: "a thread that is not visible does not run", ws: Workspace{Kind: WorkspaceKindThread}, want: false},
 	}
 	for _, tc := range cases {
@@ -229,8 +229,8 @@ func TestKeepaliveHeld(t *testing.T) {
 		{name: "a backlogged workspace lets its cache lapse", ws: Workspace{Backlogged: true}, want: true},
 		{name: "a backlogged workspace the user is looking at keeps its cache warm", ws: Workspace{Backlogged: true, Current: true}, want: false},
 		{name: "a reopened merged backlogged workspace lets its cache lapse", ws: Workspace{Backlogged: true, MergedAt: &merged}, want: true},
-		{name: "a backlogged standing deploy check keeps its cache warm", ws: Workspace{Backlogged: true, Mediator: MediatorDeploy}, want: false},
-		{name: "a backlogged production mediator keeps its cache warm", ws: Workspace{Backlogged: true, Mediator: MediatorProduction}, want: false},
+		{name: "a backlogged standing deploy check keeps its cache warm", ws: Workspace{Backlogged: true, Leads: SpaceMergeQueue}, want: false},
+		{name: "a backlogged production mediator keeps its cache warm", ws: Workspace{Backlogged: true, ProductionMediator: true}, want: false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

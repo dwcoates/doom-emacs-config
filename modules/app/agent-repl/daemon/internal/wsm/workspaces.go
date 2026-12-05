@@ -57,18 +57,11 @@ const workspaceColumns = `id, repo_id, dir, name, branch, parent_branch, parent_
 	`(SELECT MAX(turns.started_at) FROM turns WHERE turns.workspace_id = workspaces.id AND turns.thread_question IS NOT NULL), ` +
 	mergeTurnStartedColumn + `, ` +
 	landsIntoColumn + `, children_folded, ` + keepaliveRunColumn + `, visibility, ` +
-	mediatorRoleColumn + `, ` +
+	leadsRepositoryDirColumn + `, ` + leadsDeployMediatorColumn + `, ` + productionMediatorColumn + `, ` +
 	emojiAckColumn + `, ` +
 	`COALESCE((SELECT creation_jobs.finish_placement FROM creation_jobs WHERE creation_jobs.workspace_id = workspaces.id), ''), ` +
 	`EXISTS (SELECT 1 FROM queue_bypass_holders WHERE queue_bypass_holders.workspace_id = workspaces.id), ` +
 	`EXISTS (SELECT 1 FROM intake_workspaces WHERE intake_workspaces.workspace_id = workspaces.id), life`
-
-// mediatorRoleColumn derives Mediator: the standing mediator the workspace is
-// recorded as, spelled as a MediatorRole.
-const mediatorRoleColumn = `CASE ` +
-	`WHEN EXISTS (SELECT 1 FROM deploy_mediators WHERE deploy_mediators.workspace_id = workspaces.id) THEN 'deploy' ` +
-	`WHEN EXISTS (SELECT 1 FROM production_mediators WHERE production_mediators.workspace_id = workspaces.id) THEN 'production' ` +
-	`ELSE '' END`
 
 // emojiAckColumn derives EmojiAck: whether the workspace's recorded originator
 // (workspace_originators, keyed by its primary key) is the Slack emoji-ack
@@ -136,10 +129,18 @@ func scanWorkspace(row interface{ Scan(...any) error }) (Workspace, error) {
 		landsInto     sql.NullString
 		spawnedStart  sql.NullInt64
 		visibility    string
+		// The two facts Leads is derived from (leadsOf).
+		leadsRepoDir        string
+		leadsDeployMediator bool
 	)
-	if err := row.Scan(&ws.ID, &ws.Repo, &ws.Dir, &ws.Name, &ws.Branch, &ws.ParentBranch, &parent, &ws.Closed, &ws.Attention, &priority, &task, &selected, &activity, &merged, &spawned, &spawnedStart, &created, &end, &ws.Backlogged, &backloggedAt, &compact, &closes, &cleanDir, &profileGate, &commits, &ws.Place, &lapsesAt, &gated, &closedAt, &closedBy, &closedHow, &statusChanged, &ws.Current, &subsection, &contextFrom, &requestedBy, &closeAt, &closeBy, &awaiting, &kind, &lastKeepalive, &cacheCold, &boundAt, &nukeOwed, &owedNone, &owedFrom, &visitAt, &lastWork, &viewedStatus, &interacted, &ws.OneShot, &ws.MergePending, &ended, &started, &asked, &mergeTurn, &landsInto, &ws.ChildrenFolded, &ws.KeepaliveRunBeats, &visibility, &ws.Mediator, &ws.EmojiAck, &ws.FinishPlacement, &ws.QueueBypassHeld, &ws.Intake, &ws.Life); err != nil {
+	if err := row.Scan(&ws.ID, &ws.Repo, &ws.Dir, &ws.Name, &ws.Branch, &ws.ParentBranch, &parent, &ws.Closed, &ws.Attention, &priority, &task, &selected, &activity, &merged, &spawned, &spawnedStart, &created, &end, &ws.Backlogged, &backloggedAt, &compact, &closes, &cleanDir, &profileGate, &commits, &ws.Place, &lapsesAt, &gated, &closedAt, &closedBy, &closedHow, &statusChanged, &ws.Current, &subsection, &contextFrom, &requestedBy, &closeAt, &closeBy, &awaiting, &kind, &lastKeepalive, &cacheCold, &boundAt, &nukeOwed, &owedNone, &owedFrom, &visitAt, &lastWork, &viewedStatus, &interacted, &ws.OneShot, &ws.MergePending, &ended, &started, &asked, &mergeTurn, &landsInto, &ws.ChildrenFolded, &ws.KeepaliveRunBeats, &visibility, &leadsRepoDir, &leadsDeployMediator, &ws.ProductionMediator, &ws.EmojiAck, &ws.FinishPlacement, &ws.QueueBypassHeld, &ws.Intake, &ws.Life); err != nil {
 		return Workspace{}, err
 	}
+	leads, err := leadsOf(ws.Dir, leadsRepoDir, leadsDeployMediator)
+	if err != nil {
+		return Workspace{}, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "leads", Err: err}
+	}
+	ws.Leads = leads
 	v, err := parseVisibility(visibility)
 	if err != nil {
 		return Workspace{}, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "visibility", Err: err}
@@ -1613,11 +1614,11 @@ func (s *store) Forget(ctx context.Context, id WorkspaceID) (ForgetReport, error
 		// workspace is registered under the repository it is refused, nothing
 		// deleted. As the repository's last workspace it takes the repository
 		// with it below, exactly as any last workspace does.
-		var dir string
-		if err := scanWorkspaceRow(ctx, tx, id, "dir", &dir); err != nil {
+		leads, err := workspaceLeads(ctx, tx, id)
+		if err != nil {
 			return err
 		}
-		if IsMainWorktree(dir, repoDir) {
+		if leads == SpaceRepository {
 			var others int
 			if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM workspaces WHERE repo_id = ? AND id != ?`, repo, id).Scan(&others); err != nil {
 				return err

@@ -172,24 +172,26 @@ type remoteControlQuerier interface {
 // bypass mode and remote control are coupled.
 func readRemoteControl(ctx context.Context, q remoteControlQuerier, id WorkspaceID) (RemoteControl, error) {
 	var (
-		dir, repoDir string
-		enabled      sql.NullBool
-		bridge       sql.NullString
-		lifted       sql.NullBool
+		enabled sql.NullBool
+		bridge  sql.NullString
+		lifted  sql.NullBool
 	)
-	err := q.QueryRowContext(ctx, `SELECT w.dir, r.dir, rc.enabled, rc.bridge_session_id, h.lifted_remote_control
+	leads, err := workspaceLeads(ctx, q, id)
+	if err != nil {
+		return RemoteControl{}, err
+	}
+	err = q.QueryRowContext(ctx, `SELECT rc.enabled, rc.bridge_session_id, h.lifted_remote_control
 		FROM workspaces AS w
-		JOIN repositories AS r ON r.id = w.repo_id
 		LEFT JOIN workspace_remote_control AS rc ON rc.workspace_id = w.id
 		LEFT JOIN queue_bypass_holders AS h ON h.workspace_id = w.id
-		WHERE w.id = ?`, id).Scan(&dir, &repoDir, &enabled, &bridge, &lifted)
+		WHERE w.id = ?`, id).Scan(&enabled, &bridge, &lifted)
 	if errors.Is(err, sql.ErrNoRows) {
 		return RemoteControl{}, fmt.Errorf("wsm: workspace %s: %w", id, ErrNotFound)
 	}
 	if err != nil {
 		return RemoteControl{}, err
 	}
-	out := RemoteControl{On: IsMainWorktree(dir, repoDir), BridgeSessionID: bridge.String}
+	out := RemoteControl{On: leads == SpaceRepository, BridgeSessionID: bridge.String}
 	if enabled.Valid {
 		out.On, out.Recorded = enabled.Bool, true
 	}

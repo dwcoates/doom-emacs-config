@@ -82,8 +82,9 @@ The mode belongs to the daemon and is kept per workspace in wsm
 (`workspace_remote_control`, which also keeps the bridge's claude.ai session
 id).
 
-- **Defaults.** An unset mode is on for a repository's main worktree
-  (`wsm.IsMainWorktree`) and off for every other workspace. A toggle records the
+- **Defaults.** An unset mode is on for the workspace that leads its
+  repository (`wsm.SpaceRepository`, its main worktree's) and off for every
+  other workspace. A toggle records the
   mode it leaves, so it holds across shims and daemons (owner ruling,
   2026-10-31).
 - **Changing it.** `agentrepl.v1.UpdateRemoteControlMode` takes `on`, `off` or

@@ -4254,7 +4254,7 @@ func mediatorHarness(t *testing.T) *harness {
 	h := newHarness(t)
 	ws := h.DB.workspaces[testWorkspaceID]
 	ws.Repo = "repo-1"
-	ws.Mediator = wsm.MediatorDeploy
+	ws.Leads = wsm.SpaceMergeQueue
 	h.DB.workspaces[testWorkspaceID] = ws
 	return h
 }
@@ -4297,7 +4297,7 @@ func TestCreateWorkspaceRefusesTheProductionMediatorsDirectCreate(t *testing.T) 
 	// Arrange
 	h := mediatorHarness(t)
 	ws := h.DB.workspaces[testWorkspaceID]
-	ws.Mediator = wsm.MediatorProduction
+	ws.Leads, ws.ProductionMediator = wsm.LeadsNothing, true
 	h.DB.workspaces[testWorkspaceID] = ws
 	req := standardCreate(registeredRepoRef(h), "")
 	req.Requester = workspaceRequester(&workspacev1.WorkspaceRef{Id: string(testWorkspaceID)})
@@ -4335,7 +4335,7 @@ func TestCreateWorkspaceFailsWhenTheRequestersStandingCannotBeRead(t *testing.T)
 	log := &recordingLogger{}
 	h := newHarness(t, func(deps *Deps) { deps.Log = &fakeSurfaces{global: log, workspace: log} })
 	ws := h.DB.workspaces[testWorkspaceID]
-	ws.Mediator = wsm.MediatorDeploy
+	ws.Leads = wsm.SpaceMergeQueue
 	h.DB.workspaces[testWorkspaceID] = ws
 	h.DB.workspaceErrs = map[ids.WorkspaceID]error{testWorkspaceID: errors.New("database is locked")}
 	req := standardCreate(registeredRepoRef(h), "")

@@ -28,7 +28,6 @@ import (
 	"agent-repld/internal/merge"
 	"agent-repld/internal/scriptrunner"
 	"agent-repld/internal/workspace"
-	"agent-repld/internal/wsm"
 )
 
 // runtests.go — RunTests: the daemon is the one runner of tests on the host.
@@ -542,16 +541,14 @@ type handCutWorktree struct {
 // worktree of that repository, and an error only when the registry cannot be
 // read.
 func (s *server) handCutWorktreeOf(ctx context.Context, own testWorktree, dir string) (handCutWorktree, string, error) {
-	repositories, err := s.deps.DB.ListRepositories(ctx)
+	// The head a run is resolved by carries no derived fact, so the kind of
+	// space the workspace leads is read off its whole row here.
+	record, err := s.deps.DB.Workspace(ctx, own.id)
 	if err != nil {
-		own.log.Error(opRunTests, "could not read the repository registry to judge a test run's worktree", dlog.WithCause(dlog.Context{"worktree": dir}, err))
-		return handCutWorktree{}, "", connect.NewError(connect.CodeInternal, fmt.Errorf("run tests in %s: read the repository registry: %w", dir, err))
+		own.log.Error(opRunTests, "could not read the workspace to judge a test run's worktree", dlog.WithCause(dlog.Context{"worktree": dir}, err))
+		return handCutWorktree{}, "", connect.NewError(connect.CodeInternal, fmt.Errorf("run tests in %s: read the workspace: %w", dir, err))
 	}
-	main := false
-	for _, repository := range repositories {
-		main = main || wsm.IsMainWorktree(own.dir, repository.Dir)
-	}
-	if !main {
+	if !record.LeadsRepository() {
 		return handCutWorktree{}, fmt.Sprintf("the workspace at %s is not its repository's main workspace; only a main workspace runs tests in a worktree it cut by hand", own.dir), nil
 	}
 	if !filepath.IsAbs(dir) {

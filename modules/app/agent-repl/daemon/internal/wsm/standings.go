@@ -66,17 +66,15 @@ func refuseMainWorkspaceOneShot(ctx context.Context, tx *sql.Tx, id WorkspaceID,
 	if !oneShot {
 		return nil
 	}
-	var dir, repoDir string
-	err := tx.QueryRowContext(ctx,
-		`SELECT w.dir, r.dir FROM workspaces w JOIN repositories r ON r.id = w.repo_id WHERE w.id = ?`, id).Scan(&dir, &repoDir)
-	if errors.Is(err, sql.ErrNoRows) {
+	leads, err := workspaceLeads(ctx, tx, id)
+	if errors.Is(err, ErrNotFound) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if IsMainWorktree(dir, repoDir) {
-		return fmt.Errorf("wsm: workspace %s is the main workspace of %s: %w", id, repoDir, ErrMainWorkspaceOneShot)
+	if leads == SpaceRepository {
+		return fmt.Errorf("wsm: workspace %s is the main workspace of its repository: %w", id, ErrMainWorkspaceOneShot)
 	}
 	return nil
 }

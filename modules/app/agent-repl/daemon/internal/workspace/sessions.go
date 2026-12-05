@@ -2793,7 +2793,7 @@ func (f *Fleet) sessionProfile(ctx context.Context, log dlog.Logger, ws ids.Work
 		// recorded before its first prompt brought this session up
 		// (deploychecks.go), so every turn of it runs under its role's one
 		// system prompt.
-		switch record.Mediator {
+		switch record.MediatorRole() {
 		case wsm.MediatorDeploy:
 			return agentProfileLanding(standing, deployMediatorLanding()), nil
 		case wsm.MediatorProduction:
@@ -2873,12 +2873,7 @@ func (f *Fleet) ParkedKeepalive(ctx context.Context, ws ids.WorkspaceID) (*shimv
 // the session's system prompt states it last (shim.v1.SessionProfileAgent):
 // its repository's main workspace, or a linked worktree.
 func (f *Fleet) agentStanding(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, record wsm.Workspace) (*shimv1.SessionProfileAgentStanding, error) {
-	main, err := isMainWorkspace(ctx, f.deps.DB, record)
-	if err != nil {
-		log.Error(opBringUp, "could not resolve whether the workspace is its repository's main workspace; the session was not started", dlog.Context{"cause": err.Error(), "dir": record.Dir})
-		return nil, fmt.Errorf("start session for %q: the workspace's standing: %w", ws, err)
-	}
-	if main {
+	if record.LeadsRepository() {
 		log.Debug(opBringUp, "the session starts in its repository's main workspace", dlog.Context{"dir": record.Dir})
 		return &shimv1.SessionProfileAgentStanding{Kind: &shimv1.SessionProfileAgentStanding_MainWorkspace{MainWorkspace: &shimv1.SessionProfileAgentMainWorkspace{}}}, nil
 	}
