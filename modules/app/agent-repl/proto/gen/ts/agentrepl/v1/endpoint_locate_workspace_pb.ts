@@ -26,7 +26,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_locate_workspace.proto.
  */
 export const file_agentrepl_v1_endpoint_locate_workspace: GenFile = /*@__PURE__*/
-  fileDesc("CixhZ2VudHJlcGwvdjEvZW5kcG9pbnRfbG9jYXRlX3dvcmtzcGFjZS5wcm90bxIMYWdlbnRyZXBsLnYxIsEBChZMb2NhdGVXb3Jrc3BhY2VSZXF1ZXN0EjMKBW5hbWVkGAEgASgLMiIuYWdlbnRyZXBsLnYxLkxvY2F0ZVdvcmtzcGFjZU5hbWVkSAASLQoCYXQYAiABKAsyHy5hZ2VudHJlcGwudjEuTG9jYXRlV29ya3NwYWNlQXRIABI9Cgpjb250YWluaW5nGAMgASgLMicuYWdlbnRyZXBsLnYxLkxvY2F0ZVdvcmtzcGFjZUNvbnRhaW5pbmdIAEIECgJieSJhChRMb2NhdGVXb3Jrc3BhY2VOYW1lZBIMCgRuYW1lGAEgASgJEjAKBndpdGhpbhgCIAEoCzIbLndvcmtzcGFjZS52MS5SZXBvc2l0b3J5UmVmSACIAQFCCQoHX3dpdGhpbiIgChFMb2NhdGVXb3Jrc3BhY2VBdBILCgNkaXIYASABKAkiKAoZTG9jYXRlV29ya3NwYWNlQ29udGFpbmluZxILCgNkaXIYASABKAkiXAoXTG9jYXRlV29ya3NwYWNlUmVzcG9uc2USNwoHc3VjY2VzcxgBIAEoCzIkLmFnZW50cmVwbC52MS5Mb2NhdGVXb3Jrc3BhY2VTdWNjZXNzSABCCAoGcmVzdWx0IkgKFkxvY2F0ZVdvcmtzcGFjZVN1Y2Nlc3MSLgoKd29ya3NwYWNlcxgBIAMoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWZCKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z", [file_workspace_v1_workspace]);
+  fileDesc("CixhZ2VudHJlcGwvdjEvZW5kcG9pbnRfbG9jYXRlX3dvcmtzcGFjZS5wcm90bxIMYWdlbnRyZXBsLnYxIsEBChZMb2NhdGVXb3Jrc3BhY2VSZXF1ZXN0EjMKBW5hbWVkGAEgASgLMiIuYWdlbnRyZXBsLnYxLkxvY2F0ZVdvcmtzcGFjZU5hbWVkSAASLQoCYXQYAiABKAsyHy5hZ2VudHJlcGwudjEuTG9jYXRlV29ya3NwYWNlQXRIABI9Cgpjb250YWluaW5nGAMgASgLMicuYWdlbnRyZXBsLnYxLkxvY2F0ZVdvcmtzcGFjZUNvbnRhaW5pbmdIAEIECgJieSKWAQoUTG9jYXRlV29ya3NwYWNlTmFtZWQSDAoEbmFtZRgBIAEoCRIxCgpyZXBvc2l0b3J5GAIgASgLMhsud29ya3NwYWNlLnYxLlJlcG9zaXRvcnlSZWZIABIzCg1yZXBvc2l0b3J5X29mGAMgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZkgAQggKBndpdGhpbiIgChFMb2NhdGVXb3Jrc3BhY2VBdBILCgNkaXIYASABKAkiKAoZTG9jYXRlV29ya3NwYWNlQ29udGFpbmluZxILCgNkaXIYASABKAkiXAoXTG9jYXRlV29ya3NwYWNlUmVzcG9uc2USNwoHc3VjY2VzcxgBIAEoCzIkLmFnZW50cmVwbC52MS5Mb2NhdGVXb3Jrc3BhY2VTdWNjZXNzSABCCAoGcmVzdWx0IkgKFkxvY2F0ZVdvcmtzcGFjZVN1Y2Nlc3MSLgoKd29ya3NwYWNlcxgBIAMoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWZCKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z", [file_workspace_v1_workspace]);
 
 /**
  * @generated from message agentrepl.v1.LocateWorkspaceRequest
@@ -105,15 +105,33 @@ export type LocateWorkspaceNamed = Message<"agentrepl.v1.LocateWorkspaceNamed"> 
 
   /**
    * The repository whose subsections, merge queue and one-shots the name may
-   * name: the calling workspace's, or the repository of the workspace a
-   * command files into a space, since a space holds only workspaces of its
-   * own repository. UNSET: the name matches no subsection, merge queue or
+   * name: the calling workspace's, or the repository a command files a
+   * workspace into a space of, since a space holds only workspaces of its own
+   * repository. UNSET: the name matches no subsection, merge queue or
    * one-shots space, only workspaces and repositories. A repository the
-   * daemon does not hold matches no space.
+   * daemon does not hold, or a workspace it does not hold, matches no space.
    *
-   * @generated from field: optional workspace.v1.RepositoryRef within = 2;
+   * @generated from oneof agentrepl.v1.LocateWorkspaceNamed.within
    */
-  within?: RepositoryRef | undefined;
+  within: {
+    /**
+     * The repository itself, as a create names it.
+     *
+     * @generated from field: workspace.v1.RepositoryRef repository = 2;
+     */
+    value: RepositoryRef;
+    case: "repository";
+  } | {
+    /**
+     * The repository a workspace sits in, which the daemon reads: the calling
+     * workspace's, or the workspace being filed's, so the caller reads no
+     * status to scope a name.
+     *
+     * @generated from field: workspace.v1.WorkspaceRef repository_of = 3;
+     */
+    value: WorkspaceRef;
+    case: "repositoryOf";
+  } | { case: undefined; value?: undefined };
 };
 
 /**

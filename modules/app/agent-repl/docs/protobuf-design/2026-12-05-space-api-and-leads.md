@@ -47,9 +47,11 @@ landing of its own (C), recorded here when it lands.
   ruling 2). Every repository has a merge queue and a one-shots space, so
   those names mean nothing without a repository.
 - Consequences:
-  - The CLI sends `within` as the calling workspace's repository, or for
-    `set -parent` and `create -parent` the repository of the workspace being
-    filed. A name matching a space and a workspace is refused as ambiguous,
+  - `within` is a oneof: a repository (`repository`, as a create names it) or
+    a workspace whose repository the daemon reads (`repository_of`). The CLI
+    names the calling workspace, or for `set -parent` the workspace being
+    filed, so scoping a name costs the caller no status read, and a command
+    still refuses its own malformed flags before it sends anything. A name matching a space and a workspace is refused as ambiguous,
     naming both, as two workspaces of one name already are.
   - The repository's lead stays stored as `main (<repository>)` (coordinator
     ruling 7: renaming onto a name another workspace holds would fail the

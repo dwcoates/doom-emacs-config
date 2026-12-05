@@ -55,12 +55,19 @@ message LocateWorkspaceNamed {
   // spaces` shows it. Not blank.
   string name = 1;
   // The repository whose subsections, merge queue and one-shots the name may
-  // name: the calling workspace's, or the repository of the workspace a
-  // command files into a space, since a space holds only workspaces of its
-  // own repository. UNSET: the name matches no subsection, merge queue or
+  // name: the calling workspace's, or the repository a command files a
+  // workspace into a space of, since a space holds only workspaces of its own
+  // repository. UNSET: the name matches no subsection, merge queue or
   // one-shots space, only workspaces and repositories. A repository the
-  // daemon does not hold matches no space.
-  optional workspace.v1.RepositoryRef within = 2;
+  // daemon does not hold, or a workspace it does not hold, matches no space.
+  oneof within {
+    // The repository itself, as a create names it.
+    workspace.v1.RepositoryRef repository = 2;
+    // The repository a workspace sits in, which the daemon reads: the calling
+    // workspace's, or the workspace being filed's, so the caller reads no
+    // status to scope a name.
+    workspace.v1.WorkspaceRef repository_of = 3;
+  }
 }
 message LocateWorkspaceAt {
   // An absolute directory, symlinks resolved by the caller.
