@@ -546,6 +546,9 @@ func (v *fakeVerbs) PassColdGate(_ context.Context, ws ids.WorkspaceID) error {
 
 // fakeVerbs answers whatever the test wired, and records the calls made.
 type fakeVerbs struct {
+	// filings records every FileIntoSpace, and fileErr fails it.
+	filings []filedCall
+	fileErr error
 	// restatedProduction records every RestateProductionChecks, and
 	// restateErr fails it.
 	restatedProduction []merge.RepositoryScope
@@ -1795,6 +1798,18 @@ func (f *fakeMerge) Enqueue(_ context.Context, req merge.Request) error {
 	f.enqueuedBy = append(f.enqueuedBy, req.By)
 	f.requests = append(f.requests, req)
 	return f.enqueueErr
+}
+
+// FileIntoSpace records the filing and answers fileErr.
+func (v *fakeVerbs) FileIntoSpace(_ context.Context, ws ids.WorkspaceID, filing wsm.Filing) error {
+	v.filings = append(v.filings, filedCall{ws: ws, filing: filing})
+	return v.fileErr
+}
+
+// filedCall is one FileIntoSpace a fakeVerbs recorded.
+type filedCall struct {
+	ws     ids.WorkspaceID
+	filing wsm.Filing
 }
 
 func (v *fakeVerbs) OpenInEditor(_ context.Context, _ ids.WorkspaceID, path string, _ *uint32) error {

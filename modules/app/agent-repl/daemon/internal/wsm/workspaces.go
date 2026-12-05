@@ -333,9 +333,19 @@ func (s *store) RegisterWorkspace(ctx context.Context, dir string, facts Registe
 			return err
 		}
 		// A NEW CHILD IS ONLY EVER MADE UNDER AN OPEN PARENT (family.go).
+		edge := createdEdge(facts.Parent, facts.RequestedBy)
 		if facts.Parent != nil {
 			if err := requireOpenParent(ctx, tx, *facts.Parent); err != nil {
 				return err
+			}
+			// A CREATE STRAIGHT INTO A SPACE IS A FILING (filing.go): the
+			// space's lead follows only the members it created itself (B17).
+			leads, err := workspaceLeads(ctx, tx, *facts.Parent)
+			if err != nil {
+				return err
+			}
+			if leads != LeadsNothing && (facts.RequestedBy == nil || *facts.RequestedBy != *facts.Parent) {
+				edge.Follows = false
 			}
 		}
 		repoDir, err := normalizeDir(facts.RepoDir)
@@ -377,7 +387,7 @@ func (s *store) RegisterWorkspace(ctx context.Context, dir string, facts Registe
 			Priority:     facts.Priority,
 			// A CREATE'S PARENT FOLLOWS the child an agent asked for, never
 			// one the user made (parentfollows.go).
-			ParentFollows: createdEdge(facts.Parent, facts.RequestedBy).Follows,
+			ParentFollows: edge.Follows,
 			CreatedAt:     time.Now().UTC(),
 			Effects:       facts.Effects,
 			OneShot:       facts.OneShot,

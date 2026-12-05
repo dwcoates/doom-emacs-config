@@ -1433,6 +1433,96 @@ func TestSetWorkspaceParentHandsTheTargetToTheRetarget(t *testing.T) {
 	}
 }
 
+func TestSetWorkspaceParentIntoASpaceIsAFiling(t *testing.T) {
+	sidebar := ids.WorkspaceID("ws-sidebar")
+	primary := &agentreplv1.WorkspaceLandingTarget{Target: &agentreplv1.WorkspaceLandingTarget_Primary{Primary: &agentreplv1.WorkspaceLandingTargetPrimary{}}}
+	tests := []struct {
+		name string
+		req  *agentreplv1.SetWorkspaceParentRequest
+		// wantSpace and wantNew are the filing asked for.
+		wantSpace *ids.WorkspaceID
+		wantNew   string
+		// wantRetargets are the landing-only retargets that follow it.
+		wantRetargets []retargetCall
+	}{
+		{name: "a space's lead as the parent files the workspace, telling nobody",
+			req:       &agentreplv1.SetWorkspaceParentRequest{Workspace: ref(), Parent: childOf(&workspacev1.WorkspaceRef{Id: string(sidebar), Dir: "/tmp/agent-repl-sidebar"})},
+			wantSpace: &sidebar},
+		{name: "a new subsection files the workspace into it",
+			req: &agentreplv1.SetWorkspaceParentRequest{Workspace: ref(),
+				Parent: &agentreplv1.SetWorkspaceParentRequest_IntoNewSubsection{IntoNewSubsection: &agentreplv1.SetWorkspaceParentNewSubsection{Name: "Spaces"}}},
+			wantNew: "Spaces"},
+		{name: "a landing named with a filing follows it as a landing-only retarget",
+			req: &agentreplv1.SetWorkspaceParentRequest{Workspace: ref(), Parent: childOf(&workspacev1.WorkspaceRef{Id: string(sidebar), Dir: "/tmp/agent-repl-sidebar"}),
+				LandingTarget: primary},
+			wantSpace: &sidebar, wantRetargets: []retargetCall{{ws: testWorkspaceID, keep: true, landing: "primary"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			h.DB.workspaces[sidebar] = wsm.Workspace{ID: sidebar, Dir: "/tmp/agent-repl-sidebar", Name: "Sidebar", Leads: wsm.SpaceSubsection}
+
+			// Act
+			resp, err := h.Client.SetWorkspaceParent(context.Background(), connect.NewRequest(tt.req))
+
+			// Assert
+			if err != nil || resp.Msg.GetSuccess() == nil {
+				t.Fatalf("SetWorkspaceParent = %v, %v; want success", resp, err)
+			}
+			filings := h.Verbs.filings
+			if len(filings) != 1 || filings[0].ws != testWorkspaceID || ids.Optional(filings[0].filing.Space) != ids.Optional(tt.wantSpace) || filings[0].filing.NewSubsection != tt.wantNew {
+				t.Fatalf("filings = %+v, want one filing into %v or new %q", filings, ids.Optional(tt.wantSpace), tt.wantNew)
+			}
+			if !slices.Equal(h.Retarget.calls, tt.wantRetargets) {
+				t.Fatalf("retargets = %+v, want %+v", h.Retarget.calls, tt.wantRetargets)
+			}
+		})
+	}
+}
+
+func TestSetWorkspaceParentMapsTheFilingsRefusals(t *testing.T) {
+	tests := []struct {
+		name string
+		arm  string
+		want func(*agentreplv1.SetWorkspaceParentError) bool
+	}{
+		{name: "a lead", arm: workspace.ArmLeadsASpace, want: func(e *agentreplv1.SetWorkspaceParentError) bool { return e.GetLeadsASpace() != nil }},
+		{name: "the merge queue's space", arm: workspace.ArmMergeQueueSpace, want: func(e *agentreplv1.SetWorkspaceParentError) bool { return e.GetMergeQueueSpace() != nil }},
+		{name: "a subsection's name taken", arm: workspace.ArmSubsectionExists, want: func(e *agentreplv1.SetWorkspaceParentError) bool { return e.GetSubsectionExists() != nil }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			h.Verbs.fileErr = &workspace.Refusal{Rpc: "SetWorkspaceParent", Arm: tt.arm, Reason: "refused"}
+
+			// Act
+			resp, err := h.Client.SetWorkspaceParent(context.Background(), connect.NewRequest(&agentreplv1.SetWorkspaceParentRequest{Workspace: ref(),
+				Parent: &agentreplv1.SetWorkspaceParentRequest_IntoNewSubsection{IntoNewSubsection: &agentreplv1.SetWorkspaceParentNewSubsection{Name: "Spaces"}}}))
+
+			// Assert
+			if err != nil || !tt.want(resp.Msg.GetError()) {
+				t.Fatalf("SetWorkspaceParent = %v, %v; want the %s arm", resp, err, tt.arm)
+			}
+		})
+	}
+}
+
+func TestSetWorkspaceParentRefusesANewSubsectionWithNoName(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+
+	// Act
+	_, err := h.Client.SetWorkspaceParent(context.Background(), connect.NewRequest(&agentreplv1.SetWorkspaceParentRequest{Workspace: ref(),
+		Parent: &agentreplv1.SetWorkspaceParentRequest_IntoNewSubsection{IntoNewSubsection: &agentreplv1.SetWorkspaceParentNewSubsection{Name: " "}}}))
+
+	// Assert
+	if connect.CodeOf(err) != connect.CodeInvalidArgument || len(h.Verbs.filings) != 0 {
+		t.Fatalf("SetWorkspaceParent = %v, filings %+v; want InvalidArgument and nothing filed", err, h.Verbs.filings)
+	}
+}
+
 // TestSetWorkspaceParentAnswersTheRosterRevisionThatCarriesTheNesting pins
 // the revision a sidebar that dropped a row onto its new parent holds its
 // drawing until.

@@ -199,6 +199,11 @@ type fakeDB struct {
 
 	// autoCompactionErr fails SetAutoCompactionOff.
 	autoCompactionErr error
+	// filings records each FileIntoSpace; fileLead answers it, fileErr fails
+	// it.
+	filings  []wsm.Filing
+	fileLead ids.WorkspaceID
+	fileErr  error
 
 	workspaces map[ids.WorkspaceID]wsm.Workspace
 	byDir      map[string]wsm.Workspace
@@ -566,6 +571,12 @@ func (d *fakeDB) SetSpawnedShim(_ context.Context, id ids.WorkspaceID, spawn *id
 	ws.SpawnedShim = spawn
 	d.workspaces[id] = ws
 	return nil
+}
+
+// FileIntoSpace records the filing and answers fileLead, or fileErr.
+func (d *fakeDB) FileIntoSpace(_ context.Context, ws ids.WorkspaceID, filing wsm.Filing) (ids.WorkspaceID, error) {
+	d.filings = append(d.filings, filing)
+	return d.fileLead, d.fileErr
 }
 
 // SetAutoCompactionOff records a workspace's auto-compaction and answers

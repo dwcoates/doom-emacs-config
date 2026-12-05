@@ -71,6 +71,9 @@ type DB interface {
 	// WorkspaceHeadsNamed loads the heads of every workspace of a name, in
 	// registry order.
 	WorkspaceHeadsNamed(ctx context.Context, name string) ([]WorkspaceHead, error)
+	// FileIntoSpace files a workspace into a space, or into a new subsection
+	// made with it (filing.go).
+	FileIntoSpace(ctx context.Context, ws WorkspaceID, filing Filing) (WorkspaceID, error)
 	// SpaceLeadHeadsNamed loads the heads of every lead whose space is of a
 	// name, a repository's of any repository and the rest of one repository
 	// (workspacehead.go).

@@ -1952,12 +1952,40 @@ func (s *server) SetWorkspaceParent(
 		}
 		id := resolvedParent.Record.ID
 		retarget.Parent = &id
+		// A SPACE'S LEAD AS THE PARENT IS A FILING (wsm.FileIntoSpace): the
+		// workspace becomes a member of its space, and nobody is told.
+		if resolvedParent.Record.Leads != wsm.LeadsNothing {
+			return s.fileIntoSpace(ctx, rpc, resp, subject, wsm.Filing{Space: &id, Creator: retarget.Asker}, retarget)
+		}
+	}
+	if fresh := req.Msg.GetIntoNewSubsection(); fresh != nil {
+		return s.fileIntoSpace(ctx, rpc, resp, subject, wsm.Filing{NewSubsection: fresh.GetName(), Creator: retarget.Asker}, retarget)
 	}
 	if err := s.deps.Retarget.Retarget(ctx, subject.Record.ID, retarget); err != nil {
 		return answer(resp, s.answerRefusal(subject.Log, rpc, resp, err, nil))
 	}
 	// THE VERB REPUBLISHED BEFORE ANSWERING (workspace.SetParent), so the
 	// roster resolved now nests the workspace as asked.
+	resp.Result = &agentreplv1.SetWorkspaceParentResponse_Success{
+		Success: &agentreplv1.SetWorkspaceParentSuccess{RosterRevision: s.deps.Sidebar.Revision()},
+	}
+	return connect.NewResponse(resp), nil
+}
+
+// fileIntoSpace answers a SetWorkspaceParent that files SUBJECT into a space
+// (FILING): the filing, then, when RETARGET names where the merge lands, that
+// landing through the retarget, which tells the workspace of it, keeping the
+// space it was filed into.
+func (s *server) fileIntoSpace(ctx context.Context, rpc string, resp *agentreplv1.SetWorkspaceParentResponse, subject resolved, filing wsm.Filing, retarget wsm.Retarget) (*connect.Response[agentreplv1.SetWorkspaceParentResponse], error) {
+	if err := s.deps.Verbs.FileIntoSpace(ctx, subject.Record.ID, filing); err != nil {
+		return answer(resp, s.answerRefusal(subject.Log, rpc, resp, err, nil))
+	}
+	if retarget.Landing != nil {
+		landing := wsm.Retarget{KeepParent: true, Asker: retarget.Asker, Landing: retarget.Landing}
+		if err := s.deps.Retarget.Retarget(ctx, subject.Record.ID, landing); err != nil {
+			return answer(resp, s.answerRefusal(subject.Log, rpc, resp, err, nil))
+		}
+	}
 	resp.Result = &agentreplv1.SetWorkspaceParentResponse_Success{
 		Success: &agentreplv1.SetWorkspaceParentSuccess{RosterRevision: s.deps.Sidebar.Revision()},
 	}

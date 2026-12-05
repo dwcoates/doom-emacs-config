@@ -1069,6 +1069,11 @@ func validateSetWorkspaceParentRequest(req *agentreplv1.SetWorkspaceParentReques
 		return validateWorkspaceRef("child_of.parent", target.ChildOf.GetParent())
 	case *agentreplv1.SetWorkspaceParentRequest_TopLevel:
 		return nil
+	case *agentreplv1.SetWorkspaceParentRequest_IntoNewSubsection:
+		if strings.TrimSpace(target.IntoNewSubsection.GetName()) == "" {
+			return invalid("into_new_subsection.name", "a new subsection is named")
+		}
+		return nil
 	case *agentreplv1.SetWorkspaceParentRequest_Unchanged:
 		if req.LandingTarget == nil {
 			return invalid("landing_target", "a retarget that keeps the relationship names where the merge lands")

@@ -700,6 +700,9 @@ type Verbs interface {
 	// and republishes the roster. It tells the workspace's session NOTHING:
 	// internal/retarget, its only caller, pairs it with the notice.
 	SetParent(ctx context.Context, ws ids.WorkspaceID, retarget wsm.Retarget) (wsm.ParentChange, error)
+	// FileIntoSpace files a workspace into a space, or into a new subsection
+	// made with it, telling nobody (filing.go).
+	FileIntoSpace(ctx context.Context, ws ids.WorkspaceID, filing wsm.Filing) error
 	// RestoreParent undoes change unless a later retarget superseded it.
 	RestoreParent(ctx context.Context, change wsm.ParentChange) error
 	// Swap exchanges the places of workspaces ws and target in the registry
