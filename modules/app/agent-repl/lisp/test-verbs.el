@@ -3795,6 +3795,34 @@ The one request it sends tells the current workspace of the unset root
           (should (member "elisp.verbs.report-unconfigured-feature-skipped feature=multi_repo_root cause=no-current-workspace"
                           logged)))))))
 
+(ert-deftest agent-repl-verbs-report-unconfigured-sends-the-arm-and-what-was-refused ()
+  "A gap is sent for the current workspace as its arm and what it refused."
+  ;; Arrange.
+  (agent-repl-test-verbs--with nil
+    (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "ws-one")))
+      ;; Act.
+      (agent-repl-verbs--report-unconfigured :chesscom-features "chesscom_features" "SPC TAB N")
+      ;; Assert.
+      (let ((request (cdr (car agent-repl-test-verbs--sent))))
+        (should (equal (mapcar #'car agent-repl-test-verbs--sent) '(:report-unconfigured-feature)))
+        (should (equal (plist-get request :feature)
+                       '(:arm :chesscom-features :value (:refused "SPC TAB N"))))))))
+
+(ert-deftest agent-repl-verbs-report-unconfigured-with-no-workspace-names-the-feature ()
+  "With no current workspace nothing is sent, and the skip names the feature."
+  ;; Arrange.
+  (agent-repl-test-verbs--with nil
+    (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () nil)))
+      (let ((logged nil))
+        (cl-letf (((symbol-function 'agent-repl--emit-info)
+                   (agent-repl-test--record-into logged)))
+          ;; Act.
+          (agent-repl-verbs--report-unconfigured :chesscom-features "chesscom_features" "SPC TAB N")
+          ;; Assert.
+          (should-not agent-repl-test-verbs--sent)
+          (should (member "elisp.verbs.report-unconfigured-feature-skipped feature=chesscom_features cause=no-current-workspace"
+                          logged)))))))
+
 (ert-deftest agent-repl-verbs-create-workspace-in-repository-sends-repository-prompt-and-model ()
   "`SPC TAB C-n\=' sends the picked repository, the prompt and the picked model."
   ;; Arrange.

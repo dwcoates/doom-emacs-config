@@ -3239,23 +3239,32 @@ the directory holding this checkout.")
 
 (declare-function agent-repl-rpc-report-unconfigured-feature "rpc")
 
-(defun agent-repl-verbs--report-multi-repo-root-unset (refused)
-  "Tell the daemon the current workspace met `MULTI_REPO_ROOT\=' unset.
-REFUSED says what was refused for want of it.  The daemon\='s
-Configuration Monitor tells that workspace once: a red-bordered notice in
-its feed that its agent reads too.  With no current workspace there is
-nothing to tell, and the refusal alone says so."
+(defun agent-repl-verbs--report-unconfigured (arm key refused)
+  "Tell the daemon the current workspace met the unconfigured feature ARM.
+ARM is the `UnconfiguredFeature\=' arm (`:multi-repo-root\='), KEY its
+name in the log (`multi_repo_root\='), and REFUSED what was refused for
+want of it.  The daemon\='s Configuration Monitor tells that workspace
+once: a red-bordered notice in its feed that its agent reads too.  With
+no current workspace there is nothing to tell, and the refusal alone says
+so."
   (let ((ws (agent-repl--ws-current-name)))
     (if (null ws)
         (agent-repl--info agent-repl-verbs--create-log-scope
-                          "elisp.verbs.report-unconfigured-feature-skipped feature=multi_repo_root cause=no-current-workspace")
+                          "elisp.verbs.report-unconfigured-feature-skipped feature={feature} cause=no-current-workspace"
+                          :feature key)
       (agent-repl-verbs--send
        #'agent-repl-rpc-report-unconfigured-feature (agent-repl-verbs--conn)
        (list :workspace (agent-repl-verbs--ref ws)
-             :feature (list :arm :multi-repo-root :value (list :refused refused)))
+             :feature (list :arm arm :value (list :refused refused)))
        :ws ws
        :op "report-unconfigured-feature"
        :on-success #'ignore))))
+
+(defun agent-repl-verbs--report-multi-repo-root-unset (refused)
+  "Tell the daemon the current workspace met `MULTI_REPO_ROOT\=' unset.
+REFUSED says what was refused for want of it
+\(`agent-repl-verbs--report-unconfigured\=')."
+  (agent-repl-verbs--report-unconfigured :multi-repo-root "multi_repo_root" refused))
 
 (defun agent-repl-verbs--explanation-engine-repository ()
   "Return the `RepositoryRef\=' of the explanation-engine checkout.
