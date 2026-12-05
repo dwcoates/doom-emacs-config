@@ -339,6 +339,57 @@ loaded after this one silently reached the real `git' / `gh' / daemon."
         (should (equal agent-repl--elisp-module-builds
                        (list (cons "probe" (agent-repl--elisp-file-sha256 file)))))))))
 
+(ert-deftest agent-repl-config-test-loader-loads-the-source-beside-a-compiled-file ()
+  "`agent-repl--load-module' loads `lisp/FILE.el' even where a `lisp/FILE.elc' sits beside it.
+A compiled file beside the source would otherwise be preferred by `load',
+and its log sites, expanded at compile time, would be missing from the
+load's expansions (the ert log-site scan, 2026-12-05)."
+  (agent-repl-config-test--with-root root
+    ;; Arrange: the source and a file named as its compiled form disagree.
+    (agent-repl-config-test--write-bytes (expand-file-name "lisp/probe.el" root)
+                                         "(setq agent-repl-config-test--probe-loaded 'source)\n")
+    (agent-repl-config-test--write-bytes (expand-file-name "lisp/probe.elc" root)
+                                         "(setq agent-repl-config-test--probe-loaded 'compiled)\n")
+    (defvar agent-repl-config-test--probe-loaded nil)
+    (let ((agent-repl-config-test--probe-loaded nil)
+          (agent-repl--elisp-module-builds nil)
+          (agent-repl--load-errors nil)
+          (load-file-name (expand-file-name "config.el" root)))
+      ;; Act
+      (cl-letf (((symbol-function 'agent-repl--boot-emit) #'ignore))
+        (eval '(agent-repl--load-module "probe") t))
+      ;; Assert
+      (should (eq agent-repl-config-test--probe-loaded 'source))
+      (should (null agent-repl--load-errors)))))
+
+(ert-deftest agent-repl-config-test-every-load-in-config-names-its-source-with-no-suffix-search ()
+  "Every `load' form in config.el names a `.el' file and passes NOSUFFIX.
+The loader macro and the hand load of log-site.el both load a module
+source; a `load' of a bare name would prefer a stray `.elc' beside it."
+  ;; Arrange
+  (let ((loads nil))
+    (with-temp-buffer
+      (insert-file-contents (expand-file-name "config.el" agent-repl-test--module-root))
+      (goto-char (point-min))
+      (while (re-search-forward "([[:space:]]*load[[:space:]]" nil t)
+        (let ((start (match-beginning 0)))
+          (goto-char start)
+          (push (read (current-buffer)) loads))))
+    ;; Act
+    (let ((bare (seq-remove
+                 (lambda (form)
+                   (and (>= (length form) 5)
+                        (eq (nth 4 form) t)
+                        (let ((file (nth 1 form)))
+                          (or (and (consp file) (memq (car file) '(agent-repl--elisp-module-file)))
+                              (and (consp file) (eq (car file) 'expand-file-name)
+                                   (stringp (nth 1 file))
+                                   (string-suffix-p ".el" (nth 1 file)))))))
+                 loads)))
+      ;; Assert
+      (should (= (length loads) 2))
+      (should-not bare))))
+
 (ert-deftest agent-repl-config-test-loader-reports-a-module-whose-load-signals ()
   "A module whose load signals is recorded and reported loudly, never as loaded."
   (agent-repl-config-test--with-root root
