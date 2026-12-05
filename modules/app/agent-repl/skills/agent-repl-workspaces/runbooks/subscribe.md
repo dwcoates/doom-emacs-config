@@ -38,6 +38,9 @@
   it is. `workspace unsubscribe WS` does not end the follows already taken;
   `pr-unsubscribe` ends one.
 
+- ONE-WAY COMMUNICATION IS THE DEFAULT: a turn-end subscription is two-way
+  communication, taken only when the user suggests it or the work needs it.
+
 - TURN-END SUBSCRIPTIONS (`-events turn_ended`) ARE THE TIGHTEST LEVEL, and
   nothing grants one automatically, not even `create -relationship child`:
   each notice wakes this workspace's agent at the end of every turn of WS.

@@ -94,6 +94,13 @@ here.
 - **CRITICAL: A workspace talks to another WORKSPACE only through
   `workspace prompt`, never `SendMessage`, and NEVER broadcasts to the
   fleet.** Read `prompt` first.
+- **CRITICAL: Communication between workspaces is ONE-WAY by default.** Send
+  one complete `workspace prompt` (or a `create -prompt`) carrying everything the
+  work needs, and take the one update a parent is given. Take two-way
+  communication (a `-events turn_ended,needs_input` subscription, follow-up
+  prompts, awaiting answers) only when the user suggests it or the work needs
+  it, and recommend one-way when advising on how to split work. Read `prompt`
+  and `subscribe`.
 - **CRITICAL: Never poll for what a subscription tells.** A pull request, a
   merge queue, a workflow run or another workspace's landing is followed with
   its subscribe verb (`pull-requests`, `github-merge-queues`, `run-subscribe`,

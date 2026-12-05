@@ -1,5 +1,10 @@
 # Prompting a workspace
 
+- **Default to one-way communication.** Put everything the recipient needs in
+  one complete prompt and take the one update the daemon gives a parent. Open a
+  two-way exchange (follow-up prompts, a `turn_ended` subscription per
+  `subscribe.md`) only when the user suggests it or the work needs it.
+
 - **CRITICAL: A workspace talks to another WORKSPACE only through
   `workspace prompt`, never `SendMessage`.** `SendMessage` stays the way to
   talk to this workspace's own subagents. `workspace prompt` goes through
