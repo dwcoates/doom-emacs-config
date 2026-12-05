@@ -822,6 +822,8 @@ The input window underlines misspelled words as you type.
 - It appears in its repository's "One-shots" subsection, already filed there when it first shows in the sidebar.
   - The daemon creates the subsection with the first such one-shot, and removes it once its last workspace is closed, killed, nuked, landed or dragged out.
   - Only one-shots you start with `SPC TAB o`, `SPC TAB M-o` or `SPC TAB O` join it, never a one-shot a workspace's agent creates.
+  - It is drawn inside a thin grey ring, around its header and its workspaces, at the bottom of its repository.
+  - Its name is led by the one-shot mark, the same target a working one-shot's row shows in place of its dot.
 - What happens when the work is done is the repository's own deploy, in `.agent-repl/lifecycle.yaml` at its main checkout.
   - agent-repl's deploy tests the branch, lands it on master one deploy at a time, and rolls out what landed.
 
@@ -992,11 +994,14 @@ The top bar's phone chip, on the left after the account and just left of the wif
 
 ## The sidebar's sections
 
-- **The sidebar lists workspaces in three sections, top to bottom.**
-  - The open workspaces section, headed "OPEN", holds the grouping you picked (repositories, tasks or stages).
-  - "DEPLOYS" holds the deploy queue and the merges of the last week.
-  - "BACKLOG" holds the workspaces you moved into the backlog.
-    - It starts folded every time agent-repl starts in Emacs.
+- **One section of workspaces is shown at a time: Open, Recently Merged or Backlog.**
+  - Its heading names it with its count, in normal capitals: "Open (14/20)", "Recently Merged (2 today, last 2h ago)", "Backlog (3)".
+  - A click on the heading drops a menu of the three, with a check mark on the one shown, drawn and behaving as the "Workspaces" title's menu.
+  - Picking one shows it in every workspace's page; the other two are not drawn at all.
+  - Nothing switches back to Open on its own, not even when the focus leaves the sidebar.
+  - The heading never folds.
+  - The merge queue stays drawn below whichever section is shown.
+  - While Recently Merged or Backlog is shown, its rows carry the numbers `M-<number>` selects them by, in the tab number's place; the open workspaces then show no number, and their tabs stay on the tab bar.
 - **Every section draws a workspace the same way.**
   - Its status mark, its name and its duration, with the markers its state carries.
   - A closed or merged workspace's row is greyed.
@@ -1005,19 +1010,13 @@ The top bar's phone chip, on the left after the account and just left of the wif
     - in "BACKLOG" it shows the workspace again, then selects it;
     - on a merged workspace it offers "Reopen" and "Reopen and revert the merge".
 - **The sidebar itself never scrolls; a section too long for its room scrolls its own rows.**
-  - "OPEN" takes the room first, down to three rows each for "DEPLOYS" and "BACKLOG".
-  - "DEPLOYS" and "BACKLOG" share those six rows, so a "DEPLOYS" of one row leaves "BACKLOG" five.
-  - "DEPLOYS" claims that room only for its queue and today's merges.
-    - Older merges show only in room the other sections leave.
-  - An expanded "RECENTLY DEPLOYED" keeps room for at least five workspaces.
-    - It takes that room from "BACKLOG" first, then from "OPEN".
-  - A sidebar too short for those six rows shrinks "BACKLOG" first.
-    - "DEPLOYS" gives up rows only once "BACKLOG" shows none.
+  - The section shown takes the room first, down to the merge queue's share below it.
+  - Dragging the rule above the merge queue moves room between the two; the section shown is never sized itself.
 - **`SPC j R` sends every backlogged workspace one keep-alive.**
   - A backlogged workspace's cache is otherwise left to lapse, and its session stops when it does.
   - The keep-alive moves each lapse later, so the "BACKLOG" countdowns grow back.
   - The echo area counts the keep-alives sent and names each workspace that got none, with why.
-- **A click on a section's heading ("OPEN", "DEPLOYS", "BACKLOG") folds or unfolds it.**
+- **A click on the merge queue's heading folds or unfolds it.**
   - Every workspace's page shows the same folds.
 - **A repository, a subsection and a workspace with children are each a space, and one click rule selects and folds every one.**
   - A click on a repository's or a subsection's header that is not selected selects it: its agent's feed shows, and the header takes the selected row's highlight.
@@ -1027,6 +1026,10 @@ The top bar's phone chip, on the left after the account and just left of the wif
   - Any space folds, the one holding the workspace you are in included: folding it selects the space itself.
     - Folding stands the hidden workspaces' sessions down and hides their tabs.
   - A workspace's status dot is not a control: clicking it neither selects nor folds.
+- **Shift-click a space's header or a workspace to narrow the number keys to it.**
+  - It selects that space, and the numbers restart at 1 at its first workspace, so `M-<number>` reaches every workspace in it.
+  - The rows outside it show no number while the keys are narrowed; their tabs stay on the tab bar.
+  - Shift-clicking the selected space narrows to it too, and never folds it.
   - A repository's own workspaces stand at its left edge, level with its subsections' headers; a subsection's workspaces, and a workspace's children, stand one step in under it, along a line.
   - A folded repository, subsection or workspace has its name struck through, with "(N)" beside it, only while the fold hides a workspace.
     - N counts the workspaces the fold hides, at every depth: a hidden child's own hidden children count too.
@@ -1034,7 +1037,7 @@ The top bar's phone chip, on the left after the account and just left of the wif
     - A folded box that hides nothing, empty or with every workspace shown, shows neither.
 - **While a deploy hands over from a daemon of an older build, "OPEN" says so in place of its workspaces.**
   - It reads that the daemon is mid-deploy and that the open workspaces return when the new build takes over.
-  - No repository, subsection or workspace folds until then.
+  - Its heading opens no section menu, and nothing in the rail folds, until then.
 - **"OPEN" shows how many workspaces it lists, folded or not.**
   - The number counts every row, children of other workspaces included, and the rows of a folded repository too.
 - **"DEPLOYS", below "OPEN", shows every repository's merge queue, then what recently deployed.**
@@ -1061,9 +1064,7 @@ The top bar's phone chip, on the left after the account and just left of the wif
     - Clicking the name resumes the queue.
   - The workspaces that merged recently are listed below a grey rule, under "RECENTLY DEPLOYED".
     - The number beside "RECENTLY DEPLOYED" counts today's merges.
-    - Its workspaces show only after you click the heading, and a second click hides them again.
-    - They hide again by themselves when the focus leaves the sidebar, for the feed or another Emacs window.
-    - They also hide when you click a workspace outside them, or reopen one of them.
+    - Its workspaces show while it is the section shown, picked from the section heading's menu.
   - The "DEPLOYS" heading is always purple.
 - **The time at the right of an open workspace's row is its running turn's duration.**
   - It reads the same number as the footer's turn clock.

@@ -103,7 +103,7 @@ import {
 import { orderFor } from "../feed-order.js";
 import { ROSTER_STATUS_CASES, type RosterStatusCase } from "../../src/sidebar/tones.js";
 import { enduringLine } from "../footer/enduring-line.js";
-import { backlogRow, numberTabs, openRow, spaceRow, withFamily } from "../roster-families.js";
+import { backlogRow, numberTabs, openRow, sectionMenu, spaceRow, withFamily } from "../roster-families.js";
 import { sentTo } from "../feed/addresses.js";
 import { drawnBodyOf } from "../held/drawn-body.js";
 import { plainProse, servedProse } from "../prose.js";
@@ -2610,6 +2610,8 @@ export function roster(init?: {
   backlog?: RosterRow[];
   /** The push's revision; 1 unless said. */
   revision?: bigint;
+  /** The section the heading's menu shows; Open unless said. */
+  shown?: "open" | "recentlyMerged" | "backlog";
 }): RosterPush {
   const rows = init?.rows ?? [rosterRow()];
   const merged = (init?.merged ?? [rosterRow({ id: "ws-merged", status: "merged", when: "merged" })]).map((row) =>
@@ -2624,6 +2626,7 @@ export function roster(init?: {
       openCount: { workspaces: rows.length },
     },
     open: { label: { text: "Open" }, fold: { case: "expanded", value: {} } },
+    sectionMenu: sectionMenu(init?.shown),
     backlog: {
       header: { label: { text: "Backlog" }, count: { workspaces: (init?.backlog ?? []).length } },
       backlogRows: { rows: (init?.backlog ?? []).map(backlogRow) },

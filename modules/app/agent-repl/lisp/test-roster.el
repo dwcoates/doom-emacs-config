@@ -4270,6 +4270,153 @@ saying the roster had been asked for one and declined."
   (let ((agent-repl-roster--tab-numbers '(("one" . 1))))
     (should-error (agent-repl-roster-drawn-tab-numbers '("one" "stray")))))
 
+;;;; ---- Narrowed number keys: an unnumbered tab is drawn with no number ----
+
+(defun agent-repl-test-roster--narrow (roster ids)
+  "Narrow ROSTER's number keys to the rows IDS, as the daemon numbers a narrowed space.
+Every NUMBERED open row whose id is in IDS is renumbered from 1 in the
+walk's order, and every other numbered row turns UNNUMBERED: drawn, with
+no number (`frontend.v1.RosterOpenRowTab.unnumbered').  Folded and
+untabbed rows keep their arms.  Answers ROSTER."
+  (let ((next 0))
+    (cl-labels ((visit (open)
+                  (when (eq (plist-get (plist-get (plist-get open :tab) :tab) :arm) :numbered)
+                    (plist-put open :tab
+                               (list :tab (if (member (agent-repl-roster-row-id (plist-get open :row)) ids)
+                                              (list :arm :numbered :value (list :number (cl-incf next)))
+                                            (list :arm :unnumbered :value nil)))))
+                  (mapc #'visit (agent-repl-roster-row-kin open))))
+      (mapc #'visit (agent-repl-roster-spaces roster))))
+  roster)
+
+(defun agent-repl-test-roster--narrowed-three ()
+  "A roster of tabs one, two and three in one repository, the keys narrowed to two and three."
+  (agent-repl-test-roster--narrow
+   (agent-repl-test-roster--one-section
+    (agent-repl-test-roster--row "w1" "one" :ready)
+    (agent-repl-test-roster--row "w2" "two" :ready)
+    (agent-repl-test-roster--row "w3" "three" :ready))
+   '("w2" "w3")))
+
+(ert-deftest agent-repl-test-roster-tab-number-of-an-unnumbered-tab-is-nil ()
+  "An unnumbered tab is drawn at no number."
+  ;; Act / Assert
+  (should (null (agent-repl-roster-tab-number (list :tab (list :arm :unnumbered :value nil))))))
+
+(ert-deftest agent-repl-test-roster-tab-unnumbered-p-answers-only-the-unnumbered-arm ()
+  "Only the unnumbered arm reads as drawn without a number."
+  ;; Act
+  (let ((answers (mapcar (lambda (arm)
+                           (and (agent-repl-roster-tab-unnumbered-p
+                                 (list :tab (list :arm arm :value (and (eq arm :numbered) '(:number 1)))))
+                                t))
+                         '(:numbered :unnumbered :folded :untabbed))))
+    ;; Assert
+    (should (equal answers '(nil t nil nil)))))
+
+(ert-deftest agent-repl-test-roster-walk-keeps-an-unnumbered-row-on-the-bar ()
+  "A row outside the narrowed space is walked ON the bar, not collapsed."
+  ;; Arrange
+  (let ((roster (agent-repl-test-roster--narrowed-three)))
+    ;; Act
+    (let ((walked (mapcar (lambda (e) (list (agent-repl-roster-row-id (plist-get e :row))
+                                            (agent-repl-roster-tab-number (plist-get e :tab))
+                                            (plist-get e :collapsed)))
+                          (cdr (agent-repl-roster-walk roster)))))
+      ;; Assert
+      (should (equal walked '(("w1" nil nil) ("w2" 1 nil) ("w3" 2 nil)))))))
+
+(ert-deftest agent-repl-test-roster-walk-refuses-an-unknown-tab-arm ()
+  "An open row whose tab arm this editor does not know is signalled, never placed."
+  ;; Arrange
+  (let* ((roster (agent-repl-test-roster--one-section
+                  (agent-repl-test-roster--row "w1" "one" :ready)))
+         (row (car (plist-get (car (agent-repl-roster-spaces roster)) :children)))
+         (errors nil))
+    (plist-put row :tab (list :tab (list :arm :pinned :value nil)))
+    (cl-letf (((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
+      ;; Act / Assert
+      (should-error (agent-repl-roster-walk roster))
+      (should (member "elisp.roster.unknown-tab-arm: id=w1 arm=:pinned" errors)))))
+
+(ert-deftest agent-repl-test-roster-misnumbered-counts-only-numbered-tabs ()
+  "A narrowed numbering, 1 and 2 after an unnumbered tab, is in place."
+  ;; Arrange
+  (let ((roster (agent-repl-test-roster--narrowed-three)))
+    ;; Act / Assert
+    (should (null (agent-repl-roster--misnumbered (agent-repl-roster-walk roster))))))
+
+(ert-deftest agent-repl-test-roster-misnumbered-catches-a-narrowed-number-counting-the-unnumbered ()
+  "A narrowed member numbered as though the unnumbered tab counted is misnumbered."
+  ;; Arrange
+  (let* ((roster (agent-repl-test-roster--narrowed-three))
+         (second (cadr (plist-get (car (agent-repl-roster-spaces roster)) :children))))
+    (plist-put second :tab (list :tab (list :arm :numbered :value (list :number 2))))
+    ;; Act
+    (let ((found (agent-repl-roster--misnumbered (agent-repl-roster-walk roster))))
+      ;; Assert
+      (should (equal (agent-repl-roster-row-id (plist-get found :row)) "w2")))))
+
+(ert-deftest agent-repl-test-roster-desired-tabs-mark-an-unnumbered-row-drawn-without-a-number ()
+  "An unnumbered row's tab is asked for on the bar, numberless and marked unnumbered."
+  ;; Arrange
+  (let ((roster (agent-repl-test-roster--narrowed-three)))
+    ;; Act
+    (let ((tabs (mapcar (lambda (tab) (list (plist-get tab :id) (plist-get tab :number)
+                                            (plist-get tab :unnumbered) (plist-get tab :collapsed)))
+                        (agent-repl-roster-desired-tabs roster))))
+      ;; Assert
+      (should (equal tabs '(("w1" nil t nil) ("w2" 1 nil nil) ("w3" 2 nil nil)))))))
+
+(ert-deftest agent-repl-test-roster-reconcile-draws-an-unnumbered-tab ()
+  "A narrowed push keeps the unnumbered tab on the drawn bar (B24)."
+  (agent-repl-test-roster--with-editor
+    ;; Act
+    (agent-repl-roster-reconcile (agent-repl-test-roster--narrowed-three))
+    ;; Assert
+    (should (equal (agent-repl-roster-drawn-tab-order) '("one" "two" "three")))))
+
+(ert-deftest agent-repl-test-roster-reconcile-records-the-unnumbered-tabs ()
+  "A narrowed push records its unnumbered tabs, and numbers only the narrowed members."
+  (agent-repl-test-roster--with-editor
+    ;; Act
+    (agent-repl-roster-reconcile (agent-repl-test-roster--narrowed-three))
+    ;; Assert
+    (should (equal (list agent-repl-roster--unnumbered-tabs agent-repl-roster--tab-numbers)
+                   '(("one") (("two" . 1) ("three" . 2)))))))
+
+(ert-deftest agent-repl-test-roster-narrowed-numbered-tab-names-the-member-at-one ()
+  "With the keys narrowed to two and three, number 1 names two, not the unnumbered one."
+  (agent-repl-test-roster--with-editor
+    ;; Act
+    (agent-repl-roster-reconcile (agent-repl-test-roster--narrowed-three))
+    ;; Assert
+    (should (equal (agent-repl-roster-numbered-tab 1) "two"))))
+
+(ert-deftest agent-repl-test-roster-narrowed-numbered-tab-is-nil-past-the-narrowed-members ()
+  "No number reaches past the narrowed space's members, though more tabs are drawn."
+  (agent-repl-test-roster--with-editor
+    ;; Act
+    (agent-repl-roster-reconcile (agent-repl-test-roster--narrowed-three))
+    ;; Assert
+    (should-not (agent-repl-roster-numbered-tab 3))))
+
+(ert-deftest agent-repl-test-roster-drawn-tab-numbers-leave-an-unnumbered-tab-nil ()
+  "The bar paints a drawn unnumbered tab no number, and every other its own."
+  ;; Arrange
+  (let ((agent-repl-roster--tab-numbers '(("two" . 1) ("three" . 2)))
+        (agent-repl-roster--unnumbered-tabs '("one")))
+    ;; Act / Assert
+    (should (equal (agent-repl-roster-drawn-tab-numbers '("one" "two" "three")) '(nil 1 2)))))
+
+(ert-deftest agent-repl-test-roster-drawn-tab-numbers-still-refuse-a-stray-beside-unnumbered ()
+  "A drawn tab neither numbered nor unnumbered is still an error while the keys are narrowed."
+  ;; Arrange
+  (let ((agent-repl-roster--tab-numbers '(("two" . 1)))
+        (agent-repl-roster--unnumbered-tabs '("one")))
+    ;; Act / Assert
+    (should-error (agent-repl-roster-drawn-tab-numbers '("one" "two" "stray")))))
+
 ;;;; ---- A backlogged workspace's tab is off the bar ----
 
 (ert-deftest agent-repl-test-roster-walk-marks-every-backlogged-row-collapsed ()
@@ -5683,6 +5830,76 @@ a thread not selected has no workspace here (`agent-repl-threads--open')."
   "A roster passed in is read instead of the accepted one."
   (let ((agent-repl-roster-view '(:app-switcher (:shown :chat))))
     (should (eq (agent-repl-roster-shown-app '(:app-switcher (:shown :workspaces))) :workspaces))))
+
+(ert-deftest agent-repl-test-roster-shown-section-reads-the-menu ()
+  "The shown section is the accepted roster's section menu's `:shown'."
+  (let ((agent-repl-roster-view '(:section-menu (:shown :backlog :options nil))))
+    (should (eq (agent-repl-roster-shown-section) :backlog))))
+
+(ert-deftest agent-repl-test-roster-shown-section-reads-a-given-roster ()
+  "A roster passed in is read instead of the accepted one."
+  (let ((agent-repl-roster-view '(:section-menu (:shown :backlog))))
+    (should (eq (agent-repl-roster-shown-section '(:section-menu (:shown :recently-merged)))
+                :recently-merged))))
+
+(ert-deftest agent-repl-test-roster-shown-section-is-nil-before-a-roster ()
+  "Before any roster has arrived no section is shown."
+  (let ((agent-repl-roster-view nil))
+    (should-not (agent-repl-roster-shown-section))))
+
+(defun agent-repl-test-roster--backlog-wrapped (id number click)
+  "Return a `RosterBacklogRow' plist for workspace ID, numbered NUMBER, clicked CLICK."
+  (list :row (list :workspace (list :workspace (list :id id :dir (concat "/w/" id)))
+                   :click (list :arm click :value nil))
+        :key-number number))
+
+(defconst agent-repl-test-roster--section-roster
+  (list :backlog (list :backlog-rows
+                       (list :rows (list (agent-repl-test-roster--backlog-wrapped "b1" 1 :show)
+                                         (agent-repl-test-roster--backlog-wrapped "b2" 2 :show))))
+        :recently-merged (list :key-targets
+                               (list (list :number 1 :workspace (list :id "m1" :dir "/m/1"))
+                                     (list :number 2 :workspace (list :id "m2" :dir "/m/2"))
+                                     (list :number 3 :workspace (list :id "m3" :dir "/m/3")))))
+  "A roster whose Backlog numbers two rows and whose Recently Merged names three targets.")
+
+(ert-deftest agent-repl-test-roster-section-key-target-finds-the-backlog-row ()
+  "A backlog number reaches the row carrying it, with its ref and click arm."
+  (should (equal (agent-repl-roster-section-key-target
+                  :backlog 2 agent-repl-test-roster--section-roster)
+                 '(:number 2 :ref (:id "b2" :dir "/w/b2") :click :show))))
+
+(ert-deftest agent-repl-test-roster-section-key-target-skips-an-unnumbered-backlog-row ()
+  "A backlogged row with no number is no target."
+  (let ((roster (list :backlog (list :backlog-rows
+                                     (list :rows (list (agent-repl-test-roster--backlog-wrapped "b1" nil :show)))))))
+    (should-not (agent-repl-roster-section-key-target :backlog 1 roster))))
+
+(ert-deftest agent-repl-test-roster-section-key-target-finds-the-merged-target ()
+  "A merged number reaches the section's stated target, whose click reopens."
+  (should (equal (agent-repl-roster-section-key-target
+                  :recently-merged 3 agent-repl-test-roster--section-roster)
+                 '(:number 3 :ref (:id "m3" :dir "/m/3") :click :reopen))))
+
+(ert-deftest agent-repl-test-roster-section-key-target-misses-an-unnumbered-number ()
+  "A number no row carries answers nil."
+  (should-not (agent-repl-roster-section-key-target
+               :backlog 7 agent-repl-test-roster--section-roster)))
+
+(ert-deftest agent-repl-test-roster-section-key-target-refuses-the-open-section ()
+  "The Open section numbers its tabs, not targets: asking it is an error."
+  (should-error (agent-repl-roster-section-key-target
+                 :open 1 agent-repl-test-roster--section-roster)))
+
+(ert-deftest agent-repl-test-roster-section-last-key-number-is-the-highest ()
+  "The section's last number is the highest any target carries."
+  (should (eql (agent-repl-roster-section-last-key-number
+                :recently-merged agent-repl-test-roster--section-roster)
+               3)))
+
+(ert-deftest agent-repl-test-roster-section-last-key-number-of-an-empty-section-is-nil ()
+  "A section with no numbered row has no last number."
+  (should-not (agent-repl-roster-section-last-key-number :recently-merged '(:recently-merged (:key-targets nil)))))
 
 (ert-deftest agent-repl-test-roster-shown-app-is-nil-before-a-roster ()
   "Before any roster has arrived no app is shown."

@@ -96,6 +96,10 @@ type Resolver interface {
 
 	// SetRegistry installs the durable half, called on any WSM change.
 	SetRegistry(reg Registry)
+	// KeysNarrowedAfter answers the space the number keys are narrowed to
+	// once SELECTED is selected, over the Open tree the last render drew
+	// (keysnarrowing.go); NARROW is a shift-click's ask.
+	KeysNarrowedAfter(selected ids.WorkspaceID, narrow bool) *ids.WorkspaceID
 	// Visibility answers a workspace's visibility as the last render derived
 	// it (visibility.go): the value the roster just published.
 	Visibility(ws ids.WorkspaceID) wsm.Visibility

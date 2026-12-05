@@ -34,7 +34,7 @@ import (
 //   - A SPACE'S MEMBERS: the workspaces its lead created (its followed
 //     children) first, then the others in its repository's walk (wsm.Walk):
 //     its rows in no subsection and its subsections' headers, interleaved as
-//     arranged, the merge queue's space last.
+//     arranged, then the one-shots space, and the merge queue's space last.
 //   - A WORKSPACE WHOSE PARENT IS NOT OPEN TAKES ITS PARENT'S PLACE. The rules
 //     against hiding or closing a parent with open children keep this from
 //     arising; a family that predates them is still drawn, its open members
@@ -222,6 +222,7 @@ func repositorySpace(placed repoArrangement, order blockOrder, log dlog.Logger, 
 	lead.children = take(lead.children)
 	space := *lead
 	space.space = &openSpace{kind: wsm.SpaceRepository, name: repo.Name, repo: repo}
+	var oneShots *openNode
 	for i, b := range placed.buckets {
 		if b.subsection == nil {
 			space.children = append(space.children, runs[i]...)
@@ -238,10 +239,20 @@ func repositorySpace(placed repoArrangement, order blockOrder, log dlog.Logger, 
 		}
 		head.space = &openSpace{kind: kind, name: b.subsection.Name, repo: repo}
 		head.children = append(head.children, runs[i]...)
+		if kind == wsm.SpaceOneShots {
+			oneShots = &head
+			continue
+		}
 		space.children = append(space.children, head)
 	}
-	// THE MERGE QUEUE'S SPACE IS BUILT IN (wsm.SpaceKind.BuiltIn): drawn at
-	// the bottom of its repository, and only while it holds a member.
+	// THE BUILT-IN SPACES STAND AT THE BOTTOM OF THEIR REPOSITORY
+	// (wsm.SpaceKind.BuiltIn; docs/PLAN-sidebar-spaces-and-leads.md section 4):
+	// the one-shots space, and below it the merge queue's, each drawn only
+	// while it holds a member. The one-shots space stands only then
+	// (wsm's openSubsectionLeadW).
+	if oneShots != nil {
+		space.children = append(space.children, *oneShots)
+	}
 	if mergeQueue != nil && len(mergeQueue.children)+len(mergeQueue.blocks) > 0 {
 		head := *mergeQueue
 		head.space = &openSpace{kind: wsm.SpaceMergeQueue, name: MergeQueueSectionLabel, repo: repo}

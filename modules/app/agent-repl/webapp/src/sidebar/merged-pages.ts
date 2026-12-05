@@ -8,9 +8,10 @@
  * repository's group at a time. This module holds the pages this page has
  * loaded, and loads and lets go of them as the reader moves:
  *
- *   - the section folded (or Chat shown in its place): NOTHING is loaded, and
- *     every page held is let go;
- *   - unfolded: each group's page 0 is fetched;
+ *   - the section not drawn (another section shown under the section
+ *     heading, `section-heading.ts`, or Chat shown in its place): NOTHING is
+ *     loaded, and every page held is let go;
+ *   - drawn: each group's page 0 is fetched;
  *   - a group's end (the loading spinner, `feed/walk-control.ts`) scrolled
  *     into view while its last answer was `more`: its next page is fetched;
  *   - a page past a group's first lying wholly below the band's viewport: let
@@ -40,7 +41,7 @@
  * by comparing the two.
  */
 import { ListMergedWorkspacesResponseSchema, type ListMergedWorkspacesResponse } from "../../../proto/gen/ts/agentrepl/v1/endpoint_list_merged_workspaces_pb";
-import type { RosterMergedRepoGroup, RosterMergedRow, RosterMergedSection } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
+import type { RosterMergedRow } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import type { RepositoryRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import { queryAll } from "../dom.js";
 import { errorCause } from "../error-cause.js";
@@ -50,7 +51,7 @@ import { requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
 import { callUnary, type UnaryContext } from "../rpc/unary.js";
 import { RECENTLY_MERGED_GROUP_SELECTOR, deploysGroupRepository } from "./deploys-fold.js";
 import { FOLDED_CLASS } from "./folded-class.js";
-import type { MergedGroupPages, MergedPages, MergedVerdict } from "./context.js";
+import type { MergedGroupPages, MergedPages } from "./context.js";
 import { drawRosterRowWhenMerged } from "./row.js";
 
 const log = createLogger("webapp.sidebar.merged-pages");
@@ -357,11 +358,11 @@ export function createMergedPages(deps: MergedPagesDeps): MergedPages {
 
   return {
     agree(section, path) {
-      if (section === null || section.fold.case !== "expanded") {
-        // A FOLDED BAND LOADS NOTHING, and lets go of all it held at the fold.
-        if (section !== null) requireCase(section.fold, `${path}.fold`);
-        const why = section === null ? "the band is not drawn" : "the band was folded";
-        releaseAll(why);
+      if (section === null) {
+        // A BAND NOT DRAWN LOADS NOTHING, and lets go of all it held. It
+        // never folds (owner ruling A6): its wire fold is the build before
+        // this one's, and is not read.
+        releaseAll("the band is not drawn");
         open = false;
         token = null;
         latched = null;

@@ -52,9 +52,6 @@ export const DEPLOYS_REPOSITORY_ATTRIBUTE = "data-repository";
  */
 export const DEPLOYS_LINE_ATTRIBUTE = "data-line";
 
-/** How many merged rows an open group's band keeps room for (owner request, 2026-10-27). */
-export const DEPLOYS_FLOOR = 5;
-
 /** What a workspace outside the groups is drawn as, which a click on resets every choice. */
 const OTHER_WORKSPACE_SELECTOR = "[data-roster-row]";
 

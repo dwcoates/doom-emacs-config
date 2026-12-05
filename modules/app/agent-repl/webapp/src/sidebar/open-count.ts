@@ -9,7 +9,7 @@
  */
 import type { RosterOpenCount, RosterOpenRowTab } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { MalformedView } from "../rpc/malformed.js";
-import { tabNumber } from "./tab-numbers.js";
+import { requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
 
 /** An Open-section count: every workspace a part lists, and the ones no fold hides. */
 export interface OpenCount {
@@ -34,9 +34,23 @@ export function drawRosterOpenCount(u: RosterOpenCount, path: string): OpenCount
 }
 
 /**
- * Whether an open row's TAB (at PATH) is numbered (`tabNumber`): no fold
- * hides the row, or one does and the row is surfaced.
+ * Whether an open row's TAB (at PATH) is unfolded: numbered, or drawn
+ * unnumbered outside the space the number keys are narrowed to, as the
+ * daemon counts it. A folded tab, and a header's untabbed one, is not. EVERY
+ * arm is named; a missing tab or arm is malformed.
  */
 export function tabUnfolded(tab: RosterOpenRowTab | undefined, path: string): boolean {
-  return tabNumber(tab, path) !== undefined;
+  const arm = requireCase(requireMessage(tab, path).tab, `${path}.tab`);
+  switch (arm.case) {
+    case "numbered":
+    case "unnumbered":
+      return true;
+    case "folded":
+    case "untabbed":
+      return false;
+    default: {
+      const other: { case: string } = arm;
+      return unreachableArm(`${path}.tab`, other.case);
+    }
+  }
 }

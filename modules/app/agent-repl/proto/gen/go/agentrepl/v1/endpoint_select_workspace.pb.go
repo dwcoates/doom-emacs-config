@@ -49,8 +49,15 @@ type SelectWorkspaceRequest struct {
 	// the sidebar measures the switch to its paint. Unset for a select no
 	// keystroke of the user's began.
 	SwitchStartedAtMs *int64 `protobuf:"varint,4,opt,name=switch_started_at_ms,json=switchStartedAtMs,proto3,oneof" json:"switch_started_at_ms,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// NARROW THE NUMBER KEYS TO THE SELECTED SPACE whatever they are narrowed
+	// to now (NarrowKeysToSelection): set when the select comes from a
+	// shift-click on a rail row (DaemonWorkspaceSelectRequested.narrow_keys).
+	// Unset, the select narrows by the selection's one rule. The daemon records
+	// the narrowing in the select's own write, so the roster numbers the keys
+	// from the same decision that made the workspace current.
+	NarrowKeys    *NarrowKeysToSelection `protobuf:"bytes,5,opt,name=narrow_keys,json=narrowKeys,proto3,oneof" json:"narrow_keys,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SelectWorkspaceRequest) Reset() {
@@ -109,6 +116,13 @@ func (x *SelectWorkspaceRequest) GetSwitchStartedAtMs() int64 {
 		return *x.SwitchStartedAtMs
 	}
 	return 0
+}
+
+func (x *SelectWorkspaceRequest) GetNarrowKeys() *NarrowKeysToSelection {
+	if x != nil {
+		return x.NarrowKeys
+	}
+	return nil
 }
 
 // THE ARM IS THE OUTCOME.
@@ -606,14 +620,17 @@ var File_agentrepl_v1_endpoint_select_workspace_proto protoreflect.FileDescripto
 
 const file_agentrepl_v1_endpoint_select_workspace_proto_rawDesc = "" +
 	"\n" +
-	",agentrepl/v1/endpoint_select_workspace.proto\x12\fagentrepl.v1\x1a\x16frontend/v1/feed.proto\x1a\x1cworkspace/v1/workspace.proto\"\x94\x02\n" +
+	",agentrepl/v1/endpoint_select_workspace.proto\x12\fagentrepl.v1\x1a!agentrepl/v1/keys_narrowing.proto\x1a\x16frontend/v1/feed.proto\x1a\x1cworkspace/v1/workspace.proto\"\xef\x02\n" +
 	"\x16SelectWorkspaceRequest\x128\n" +
 	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\x120\n" +
 	"\x06reveal\x18\x02 \x01(\v2\x13.frontend.v1.FeedIdH\x00R\x06reveal\x88\x01\x01\x124\n" +
 	"\x16keep_selection_history\x18\x03 \x01(\bR\x14keepSelectionHistory\x124\n" +
-	"\x14switch_started_at_ms\x18\x04 \x01(\x03H\x01R\x11switchStartedAtMs\x88\x01\x01B\t\n" +
+	"\x14switch_started_at_ms\x18\x04 \x01(\x03H\x01R\x11switchStartedAtMs\x88\x01\x01\x12I\n" +
+	"\vnarrow_keys\x18\x05 \x01(\v2#.agentrepl.v1.NarrowKeysToSelectionH\x02R\n" +
+	"narrowKeys\x88\x01\x01B\t\n" +
 	"\a_revealB\x17\n" +
-	"\x15_switch_started_at_ms\"\xa1\x01\n" +
+	"\x15_switch_started_at_msB\x0e\n" +
+	"\f_narrow_keys\"\xa1\x01\n" +
 	"\x17SelectWorkspaceResponse\x12@\n" +
 	"\asuccess\x18\x01 \x01(\v2$.agentrepl.v1.SelectWorkspaceSuccessH\x00R\asuccess\x12:\n" +
 	"\x05error\x18\x02 \x01(\v2\".agentrepl.v1.SelectWorkspaceErrorH\x00R\x05errorB\b\n" +
@@ -663,22 +680,24 @@ var file_agentrepl_v1_endpoint_select_workspace_proto_goTypes = []any{
 	(*SelectWorkspaceStandingDown)(nil),         // 8: agentrepl.v1.SelectWorkspaceStandingDown
 	(*v1.WorkspaceRef)(nil),                     // 9: workspace.v1.WorkspaceRef
 	(*v11.FeedId)(nil),                          // 10: frontend.v1.FeedId
+	(*NarrowKeysToSelection)(nil),               // 11: agentrepl.v1.NarrowKeysToSelection
 }
 var file_agentrepl_v1_endpoint_select_workspace_proto_depIdxs = []int32{
 	9,  // 0: agentrepl.v1.SelectWorkspaceRequest.workspace:type_name -> workspace.v1.WorkspaceRef
 	10, // 1: agentrepl.v1.SelectWorkspaceRequest.reveal:type_name -> frontend.v1.FeedId
-	2,  // 2: agentrepl.v1.SelectWorkspaceResponse.success:type_name -> agentrepl.v1.SelectWorkspaceSuccess
-	3,  // 3: agentrepl.v1.SelectWorkspaceResponse.error:type_name -> agentrepl.v1.SelectWorkspaceError
-	4,  // 4: agentrepl.v1.SelectWorkspaceError.unknown_workspace:type_name -> agentrepl.v1.SelectWorkspaceUnknownWorkspace
-	5,  // 5: agentrepl.v1.SelectWorkspaceError.workspace_ref_mismatch:type_name -> agentrepl.v1.SelectWorkspaceWorkspaceRefMismatch
-	6,  // 6: agentrepl.v1.SelectWorkspaceError.transferring_away:type_name -> agentrepl.v1.SelectWorkspaceTransferringAway
-	7,  // 7: agentrepl.v1.SelectWorkspaceError.not_yet_adopted:type_name -> agentrepl.v1.SelectWorkspaceNotYetAdopted
-	8,  // 8: agentrepl.v1.SelectWorkspaceError.standing_down:type_name -> agentrepl.v1.SelectWorkspaceStandingDown
-	9,  // [9:9] is the sub-list for method output_type
-	9,  // [9:9] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	11, // 2: agentrepl.v1.SelectWorkspaceRequest.narrow_keys:type_name -> agentrepl.v1.NarrowKeysToSelection
+	2,  // 3: agentrepl.v1.SelectWorkspaceResponse.success:type_name -> agentrepl.v1.SelectWorkspaceSuccess
+	3,  // 4: agentrepl.v1.SelectWorkspaceResponse.error:type_name -> agentrepl.v1.SelectWorkspaceError
+	4,  // 5: agentrepl.v1.SelectWorkspaceError.unknown_workspace:type_name -> agentrepl.v1.SelectWorkspaceUnknownWorkspace
+	5,  // 6: agentrepl.v1.SelectWorkspaceError.workspace_ref_mismatch:type_name -> agentrepl.v1.SelectWorkspaceWorkspaceRefMismatch
+	6,  // 7: agentrepl.v1.SelectWorkspaceError.transferring_away:type_name -> agentrepl.v1.SelectWorkspaceTransferringAway
+	7,  // 8: agentrepl.v1.SelectWorkspaceError.not_yet_adopted:type_name -> agentrepl.v1.SelectWorkspaceNotYetAdopted
+	8,  // 9: agentrepl.v1.SelectWorkspaceError.standing_down:type_name -> agentrepl.v1.SelectWorkspaceStandingDown
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_select_workspace_proto_init() }
@@ -686,6 +705,7 @@ func file_agentrepl_v1_endpoint_select_workspace_proto_init() {
 	if File_agentrepl_v1_endpoint_select_workspace_proto != nil {
 		return
 	}
+	file_agentrepl_v1_keys_narrowing_proto_init()
 	file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[0].OneofWrappers = []any{}
 	file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[1].OneofWrappers = []any{
 		(*SelectWorkspaceResponse_Success)(nil),

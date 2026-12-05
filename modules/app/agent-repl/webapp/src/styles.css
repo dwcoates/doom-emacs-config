@@ -1235,6 +1235,25 @@ body {
 }
 #ws-sidebar:not(.sb-hover-suspended) .sb-subsection-head:hover .sb-subsection-delete { visibility: visible; }
 #ws-sidebar:not(.sb-hover-suspended) .sb-subsection-delete:hover { color: var(--fg); }
+/* THE ONE-SHOTS RING (owner ruling B22, docs/PLAN-sidebar-spaces-and-leads.md
+   section 4; src/sidebar/space-header.ts): the one-shots space is drawn
+   inside the feed's selected-bubble ring (.bubble.entry-selected, a 0.5px
+   inset outline) in the muted grey, around its header and its rows. The ring
+   is a layer over the space, inset from the rail's edges, so no row moves and
+   nothing under it stops taking the pointer. */
+#ws-sidebar .sb-subsection.sb-space-ring { position: relative; }
+#ws-sidebar .sb-subsection.sb-space-ring::after {
+  content: "";
+  position: absolute;
+  inset: 0 0.25rem;
+  pointer-events: none;
+  border-radius: 6px;
+  outline: 0.5px solid var(--muted);
+  outline-offset: -0.5px;
+}
+/* THE ONE-SHOT MARK BEFORE THE ONE-SHOTS SPACE'S NAME (owner ruling B22): the
+   glyph a working one-shot's row draws, in the header's own ink. */
+#ws-sidebar .sb-subsection-head > .st[data-space-icon] { flex: none; color: inherit; }
 /* A COLLAPSED SUBSECTION (its header's click, src/sidebar/subsections.ts) shows its
    header alone: its rows are hidden, and its header greys as a collapsed
    repository's does. An empty subsection's header greys the same way. */
@@ -10401,6 +10420,27 @@ html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="st
 }
 #ws-sidebar:not(.sb-hover-suspended) .sb-apps-menu ar-button:hover { background: var(--card); }
 #ws-sidebar .sb-app-check { width: 12px; color: var(--muted); }
+/* THE SECTION HEADING (owner ruling A6, docs/PLAN-sidebar-spaces-and-leads.md
+   section 4; src/sidebar/section-heading.ts): the shown section's own header,
+   in the rail's one title menu, drawn as the approved mock draws it: today's
+   purple, in normal capitals, its parenthetical after the name, and its menu
+   hung under it. The header itself no longer folds, so it takes no hover. */
+#ws-sidebar .repo-head > .sb-section-heading > ar-button.sb-title {
+  font-size: 0.8rem; font-weight: 700; color: var(--blocked); text-transform: none; letter-spacing: normal;
+}
+#ws-sidebar .sb-section-heading > .sb-apps-menu {
+  top: calc(100% + 4px); left: -6px; transform: none;
+  text-transform: none; letter-spacing: normal; font-weight: 400;
+}
+#ws-sidebar .repo:is(.open-section, .merged-section, .backlog-section) > .repo-head { cursor: default; }
+#ws-sidebar:not(.sb-hover-suspended) .repo:is(.open-section, .merged-section, .backlog-section) > .repo-head:hover { background: none; }
+/* THE SECTION SHOWN STANDS WHERE THE OPEN SECTION STANDS: Recently Merged or
+   the Backlog shown is the pane's first section, with no rule above it and
+   the Open header's top padding. */
+#ws-sidebar .sb-pane > .repo:is(.merged-section, .backlog-section):first-child { border-top: 0; margin-top: 0; }
+#ws-sidebar .sb-pane > .repo:is(.merged-section, .backlog-section):first-child > .repo-head {
+  padding-top: calc(var(--repo-head-pad-top) + var(--rail-body-pad-top));
+}
 #ws-sidebar .sb-threads { display: flex; flex-direction: column; padding: 4px 0 12px; }
 /* THE OPEN THREADS' HEADING carries the new-thread "+" at its right edge,
    the same "+" a repository's header carries (owner request, 2026-10-25). */

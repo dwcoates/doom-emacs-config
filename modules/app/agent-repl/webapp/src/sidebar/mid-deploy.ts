@@ -1,29 +1,29 @@
 /**
- * mid-deploy — THE OPEN SECTION WHILE THE DAEMON SERVING IS THE BUILD BEFORE
- * SPACES, an incumbent still serving mid-deploy (coordinator ruling,
- * 2026-12-05; `docs/protobuf-design/2026-12-05-space-on-the-wire.md`, entry 8).
+ * mid-deploy — THE OPEN SECTION WHILE THE DAEMON SERVING IS OF AN EARLIER
+ * BUILD, an incumbent still serving mid-deploy (coordinator ruling,
+ * 2026-12-05; `docs/protobuf-design/2026-12-05-space-on-the-wire.md`, entry 8,
+ * and `2026-12-05-section-heading-menu.md`).
  *
- * The daemon of the spaces build fills both shapes of the Open section on
- * every push: `frontend.v1.RosterRepositoryView.spaces`, which this build
- * draws, and `sections`, the shape the build before spaces reads. A daemon of
- * that earlier build fills `sections` alone. So a roster whose `sections`
- * lists a repository while `spaces` lists none comes from that incumbent,
- * mid-handover, and the rail says so in place of the Open section's rows,
- * rather than drawing a silently empty section. A roster with neither is a
- * daemon with no repository, drawn as an empty section.
+ * This build's daemon always sets `frontend.v1.WorkspaceRoster.section_menu`
+ * (the section heading's menu, `section-heading.ts`). The daemon of the build
+ * before it, the incumbent a deploy of this build hands over from, sets none.
+ * So a roster with no `section_menu` comes from that incumbent, mid-handover,
+ * and the rail says so in place of the Open section's rows, rather than
+ * failing on the missing menu or drawing a silently empty section.
  *
- * `incumbentSections` is THE ONE READER of `sections` in this build
- * (rules/sidebar/mid-deploy.rules.test.ts), and reads it for presence alone:
- * how many repositories it lists, for the record.
+ * `incumbentRoster` is THE ONE READER of the menu's absence
+ * (rules/sidebar/mid-deploy.rules.test.ts): every reader of the menu runs only
+ * once it has said the roster is this build's.
  *
- * WHILE IN THE STATE NO SPACE IS FOLDED (`fold.ts`): the `space` arm sent to
- * the incumbent would fold the wrong thing, so a space's fold gesture asks
- * nothing and says so in the log.
+ * WHILE IN THE STATE the Open section draws its plain heading (no menu) and
+ * this line in place of its rows, draws none of the roster's spaces, and no
+ * fold is asked (`fold.ts`): the incumbent reads a fold of this build as
+ * another fold, or not at all.
  *
  * The state is an expected handover state: its entry and its exit are each
  * recorded once, at INFO, never as a warning.
  */
-import type { RosterRepositoryView } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
+import type { WorkspaceRoster } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { createLogger } from "../log.js";
 
 const log = createLogger("webapp.sidebar.mid-deploy");
@@ -35,13 +35,11 @@ export const MID_DEPLOY_CLASS = "sb-open-mid-deploy";
 export const MID_DEPLOY_TEXT = "The daemon is mid-deploy: the open workspaces return when the new build takes over.";
 
 /**
- * THE ONE PREDICATE: how many repositories U's `sections` lists when U comes
- * from an incumbent of the build before spaces (`sections` lists one,
- * `spaces` none), or null when it does not.
+ * THE ONE PREDICATE: whether U comes from a daemon of an earlier build, still
+ * serving mid-deploy (it sets no `section_menu`).
  */
-export function incumbentSections(u: RosterRepositoryView): number | null {
-  const sections = u.sections.length;
-  return sections > 0 && u.spaces.length === 0 ? sections : null;
+export function incumbentRoster(u: WorkspaceRoster): boolean {
+  return u.sectionMenu === undefined;
 }
 
 /** One rail's mid-deploy state, across its pushes. */
@@ -52,7 +50,7 @@ export interface MidDeploy {
    * The rail is drawing U: enter or leave the state as it says, recording
    * each change once. Answers whether the state stands.
    */
-  drawn(u: RosterRepositoryView): boolean;
+  drawn(u: WorkspaceRoster): boolean;
 }
 
 /** A rail's mid-deploy state, out of it until a roster says otherwise. */
@@ -61,19 +59,19 @@ export function createMidDeploy(): MidDeploy {
   return {
     active: () => active,
     drawn(u) {
-      const sections = incumbentSections(u);
-      const now = sections !== null;
+      const now = incumbentRoster(u);
       if (now === active) return active;
       active = now;
-      if (sections !== null) {
-        log.info("the daemon serving is the build before spaces, mid-deploy; the Open section waits for the new build", {
+      const spaces = u.repository?.spaces.length ?? 0;
+      if (now) {
+        log.info("the daemon serving is of an earlier build, mid-deploy; the Open section waits for the new build", {
           operation: "sidebar.mid-deploy.entered",
-          context: { repositories: sections },
+          context: { spaces },
         });
       } else {
-        log.info("the daemon serving draws spaces again; the Open section is drawn", {
+        log.info("the daemon serving is this build's again; the Open section is drawn", {
           operation: "sidebar.mid-deploy.left",
-          context: { spaces: u.spaces.length },
+          context: { spaces },
         });
       }
       return active;

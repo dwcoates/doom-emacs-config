@@ -7,7 +7,9 @@
  * these numbers sit beside, and the numbers read 1, 2, 3… down the section. A
  * row a fold hides takes no number, and neither does a space's header whose
  * lead takes no tab (`untabbed`); a header whose lead takes one draws its
- * number in its own slot, as a row does.
+ * number in its own slot, as a row does. While the number keys are narrowed
+ * to a space (stage 8), a drawn row outside it is `unnumbered`: its slot
+ * stands empty, and the numbers restart at 1 inside the space.
  *
  * PAINTED AFTER EVERY DRAW, NOT DRAWN WITH THE ROW. A number belongs to the
  * whole bar, not to one row's drawing: a tab opened in another repository
@@ -54,6 +56,7 @@ export function tabNumber(tab: RosterOpenRowTab | undefined, path: string): numb
       return arm.value.number;
     case "folded":
     case "untabbed":
+    case "unnumbered":
       return undefined;
     default: {
       const other: { case: string } = arm;
@@ -76,13 +79,23 @@ export function drawTabNumberSlot(): HTMLElement {
 export function paintTabNumbers(root: ParentNode, numbers: ReadonlyMap<string, number>): number {
   let painted = 0;
   for (const { slot, id } of rowSlots(root, TAB_NUMBER_CLASS, "sidebar.tab-numbers.orphan-slot", { slots: numbers.size })) {
-    const number = numbers.get(id);
-    const text = number === undefined ? "" : String(number);
-    if (slot.textContent === text) continue;
-    slot.textContent = text;
-    if (number === undefined) slot.removeAttribute(TAB_NUMBER_ATTRIBUTE);
-    else slot.setAttribute(TAB_NUMBER_ATTRIBUTE, text);
-    painted += 1;
+    if (fillNumberSlot(slot, numbers.get(id))) painted += 1;
   }
   return painted;
+}
+
+/**
+ * Paint NUMBER in SLOT, a row's number slot, or leave it empty when there is
+ * none. Answers whether the slot changed. THE ONE PAINT of a slot's number:
+ * an open row's tab number, and a backlogged or merged row's key number
+ * (`frontend.v1.RosterBacklogRow.key_number`, `RosterMergedRow.key_number`)
+ * while its section is the one shown, painted as given.
+ */
+export function fillNumberSlot(slot: HTMLElement, number: number | undefined): boolean {
+  const text = number === undefined ? "" : String(number);
+  if (slot.textContent === text) return false;
+  slot.textContent = text;
+  if (number === undefined) slot.removeAttribute(TAB_NUMBER_ATTRIBUTE);
+  else slot.setAttribute(TAB_NUMBER_ATTRIBUTE, text);
+  return true;
 }

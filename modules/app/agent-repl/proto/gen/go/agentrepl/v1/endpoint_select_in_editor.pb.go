@@ -69,7 +69,13 @@ type SelectInEditorRequest struct {
 	// most recent. Unset for a rail row or a thread, which are no
 	// workspace's page. Resolved as `workspace` is, and refused with the same
 	// arms.
-	FollowedFrom  *v1.WorkspaceRef `protobuf:"bytes,3,opt,name=followed_from,json=followedFrom,proto3,oneof" json:"followed_from,omitempty"`
+	FollowedFrom *v1.WorkspaceRef `protobuf:"bytes,3,opt,name=followed_from,json=followedFrom,proto3,oneof" json:"followed_from,omitempty"`
+	// THE CLICK WAS A SHIFT-CLICK on a rail row: the select narrows the number
+	// keys to the clicked workspace's space (NarrowKeysToSelection). Carried on
+	// to the editor's switch (DaemonWorkspaceSelectRequested.narrow_keys) on
+	// the relayed route, and onto the select on the daemon's own. Unset for
+	// every other click.
+	NarrowKeys    *NarrowKeysToSelection `protobuf:"bytes,4,opt,name=narrow_keys,json=narrowKeys,proto3,oneof" json:"narrow_keys,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -121,6 +127,13 @@ func (x *SelectInEditorRequest) GetReveal() *v11.FeedId {
 func (x *SelectInEditorRequest) GetFollowedFrom() *v1.WorkspaceRef {
 	if x != nil {
 		return x.FollowedFrom
+	}
+	return nil
+}
+
+func (x *SelectInEditorRequest) GetNarrowKeys() *NarrowKeysToSelection {
+	if x != nil {
+		return x.NarrowKeys
 	}
 	return nil
 }
@@ -476,13 +489,16 @@ var File_agentrepl_v1_endpoint_select_in_editor_proto protoreflect.FileDescripto
 
 const file_agentrepl_v1_endpoint_select_in_editor_proto_rawDesc = "" +
 	"\n" +
-	",agentrepl/v1/endpoint_select_in_editor.proto\x12\fagentrepl.v1\x1a,agentrepl/v1/endpoint_select_workspace.proto\x1a\x16frontend/v1/feed.proto\x1a\x1cworkspace/v1/workspace.proto\"\xe6\x01\n" +
+	",agentrepl/v1/endpoint_select_in_editor.proto\x12\fagentrepl.v1\x1a!agentrepl/v1/keys_narrowing.proto\x1a,agentrepl/v1/endpoint_select_workspace.proto\x1a\x16frontend/v1/feed.proto\x1a\x1cworkspace/v1/workspace.proto\"\xc1\x02\n" +
 	"\x15SelectInEditorRequest\x128\n" +
 	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\x120\n" +
 	"\x06reveal\x18\x02 \x01(\v2\x13.frontend.v1.FeedIdH\x00R\x06reveal\x88\x01\x01\x12D\n" +
-	"\rfollowed_from\x18\x03 \x01(\v2\x1a.workspace.v1.WorkspaceRefH\x01R\ffollowedFrom\x88\x01\x01B\t\n" +
+	"\rfollowed_from\x18\x03 \x01(\v2\x1a.workspace.v1.WorkspaceRefH\x01R\ffollowedFrom\x88\x01\x01\x12I\n" +
+	"\vnarrow_keys\x18\x04 \x01(\v2#.agentrepl.v1.NarrowKeysToSelectionH\x02R\n" +
+	"narrowKeys\x88\x01\x01B\t\n" +
 	"\a_revealB\x10\n" +
-	"\x0e_followed_from\"\x9e\x01\n" +
+	"\x0e_followed_fromB\x0e\n" +
+	"\f_narrow_keys\"\x9e\x01\n" +
 	"\x16SelectInEditorResponse\x12?\n" +
 	"\asuccess\x18\x01 \x01(\v2#.agentrepl.v1.SelectInEditorSuccessH\x00R\asuccess\x129\n" +
 	"\x05error\x18\x02 \x01(\v2!.agentrepl.v1.SelectInEditorErrorH\x00R\x05errorB\b\n" +
@@ -521,31 +537,33 @@ var file_agentrepl_v1_endpoint_select_in_editor_proto_goTypes = []any{
 	(*SelectInEditorError)(nil),                 // 4: agentrepl.v1.SelectInEditorError
 	(*v1.WorkspaceRef)(nil),                     // 5: workspace.v1.WorkspaceRef
 	(*v11.FeedId)(nil),                          // 6: frontend.v1.FeedId
-	(*SelectWorkspaceSuccess)(nil),              // 7: agentrepl.v1.SelectWorkspaceSuccess
-	(*SelectWorkspaceUnknownWorkspace)(nil),     // 8: agentrepl.v1.SelectWorkspaceUnknownWorkspace
-	(*SelectWorkspaceWorkspaceRefMismatch)(nil), // 9: agentrepl.v1.SelectWorkspaceWorkspaceRefMismatch
-	(*SelectWorkspaceTransferringAway)(nil),     // 10: agentrepl.v1.SelectWorkspaceTransferringAway
-	(*SelectWorkspaceNotYetAdopted)(nil),        // 11: agentrepl.v1.SelectWorkspaceNotYetAdopted
-	(*SelectWorkspaceStandingDown)(nil),         // 12: agentrepl.v1.SelectWorkspaceStandingDown
+	(*NarrowKeysToSelection)(nil),               // 7: agentrepl.v1.NarrowKeysToSelection
+	(*SelectWorkspaceSuccess)(nil),              // 8: agentrepl.v1.SelectWorkspaceSuccess
+	(*SelectWorkspaceUnknownWorkspace)(nil),     // 9: agentrepl.v1.SelectWorkspaceUnknownWorkspace
+	(*SelectWorkspaceWorkspaceRefMismatch)(nil), // 10: agentrepl.v1.SelectWorkspaceWorkspaceRefMismatch
+	(*SelectWorkspaceTransferringAway)(nil),     // 11: agentrepl.v1.SelectWorkspaceTransferringAway
+	(*SelectWorkspaceNotYetAdopted)(nil),        // 12: agentrepl.v1.SelectWorkspaceNotYetAdopted
+	(*SelectWorkspaceStandingDown)(nil),         // 13: agentrepl.v1.SelectWorkspaceStandingDown
 }
 var file_agentrepl_v1_endpoint_select_in_editor_proto_depIdxs = []int32{
 	5,  // 0: agentrepl.v1.SelectInEditorRequest.workspace:type_name -> workspace.v1.WorkspaceRef
 	6,  // 1: agentrepl.v1.SelectInEditorRequest.reveal:type_name -> frontend.v1.FeedId
 	5,  // 2: agentrepl.v1.SelectInEditorRequest.followed_from:type_name -> workspace.v1.WorkspaceRef
-	2,  // 3: agentrepl.v1.SelectInEditorResponse.success:type_name -> agentrepl.v1.SelectInEditorSuccess
-	4,  // 4: agentrepl.v1.SelectInEditorResponse.error:type_name -> agentrepl.v1.SelectInEditorError
-	3,  // 5: agentrepl.v1.SelectInEditorSuccess.relayed:type_name -> agentrepl.v1.SelectInEditorRelayed
-	7,  // 6: agentrepl.v1.SelectInEditorSuccess.selected:type_name -> agentrepl.v1.SelectWorkspaceSuccess
-	8,  // 7: agentrepl.v1.SelectInEditorError.unknown_workspace:type_name -> agentrepl.v1.SelectWorkspaceUnknownWorkspace
-	9,  // 8: agentrepl.v1.SelectInEditorError.workspace_ref_mismatch:type_name -> agentrepl.v1.SelectWorkspaceWorkspaceRefMismatch
-	10, // 9: agentrepl.v1.SelectInEditorError.transferring_away:type_name -> agentrepl.v1.SelectWorkspaceTransferringAway
-	11, // 10: agentrepl.v1.SelectInEditorError.not_yet_adopted:type_name -> agentrepl.v1.SelectWorkspaceNotYetAdopted
-	12, // 11: agentrepl.v1.SelectInEditorError.standing_down:type_name -> agentrepl.v1.SelectWorkspaceStandingDown
-	12, // [12:12] is the sub-list for method output_type
-	12, // [12:12] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	7,  // 3: agentrepl.v1.SelectInEditorRequest.narrow_keys:type_name -> agentrepl.v1.NarrowKeysToSelection
+	2,  // 4: agentrepl.v1.SelectInEditorResponse.success:type_name -> agentrepl.v1.SelectInEditorSuccess
+	4,  // 5: agentrepl.v1.SelectInEditorResponse.error:type_name -> agentrepl.v1.SelectInEditorError
+	3,  // 6: agentrepl.v1.SelectInEditorSuccess.relayed:type_name -> agentrepl.v1.SelectInEditorRelayed
+	8,  // 7: agentrepl.v1.SelectInEditorSuccess.selected:type_name -> agentrepl.v1.SelectWorkspaceSuccess
+	9,  // 8: agentrepl.v1.SelectInEditorError.unknown_workspace:type_name -> agentrepl.v1.SelectWorkspaceUnknownWorkspace
+	10, // 9: agentrepl.v1.SelectInEditorError.workspace_ref_mismatch:type_name -> agentrepl.v1.SelectWorkspaceWorkspaceRefMismatch
+	11, // 10: agentrepl.v1.SelectInEditorError.transferring_away:type_name -> agentrepl.v1.SelectWorkspaceTransferringAway
+	12, // 11: agentrepl.v1.SelectInEditorError.not_yet_adopted:type_name -> agentrepl.v1.SelectWorkspaceNotYetAdopted
+	13, // 12: agentrepl.v1.SelectInEditorError.standing_down:type_name -> agentrepl.v1.SelectWorkspaceStandingDown
+	13, // [13:13] is the sub-list for method output_type
+	13, // [13:13] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_select_in_editor_proto_init() }
@@ -553,6 +571,7 @@ func file_agentrepl_v1_endpoint_select_in_editor_proto_init() {
 	if File_agentrepl_v1_endpoint_select_in_editor_proto != nil {
 		return
 	}
+	file_agentrepl_v1_keys_narrowing_proto_init()
 	file_agentrepl_v1_endpoint_select_workspace_proto_init()
 	file_agentrepl_v1_endpoint_select_in_editor_proto_msgTypes[0].OneofWrappers = []any{}
 	file_agentrepl_v1_endpoint_select_in_editor_proto_msgTypes[1].OneofWrappers = []any{

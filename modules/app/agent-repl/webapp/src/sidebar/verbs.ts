@@ -937,11 +937,15 @@ export function buildSelectInEditorRequest(
   workspace: WorkspaceRef,
   reveal?: FeedId,
   followedFrom?: WorkspaceRef,
+  narrowKeys = false,
 ): SelectInEditorRequest {
   return create(SelectInEditorRequestSchema, {
     workspace,
     ...(reveal === undefined ? {} : { reveal }),
     ...(followedFrom === undefined ? {} : { followedFrom }),
+    // A SHIFT-CLICK NARROWS THE NUMBER KEYS to the workspace's space
+    // (agentrepl.v1.NarrowKeysToSelection, owner ruling B21).
+    ...(narrowKeys ? { narrowKeys: {} } : {}),
   });
 }
 

@@ -850,7 +850,11 @@ func (x *DaemonProjectCreated) GetWorkspace() *v1.WorkspaceRef {
 type DaemonWorkspaceSelectRequested struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The clicked workspace, which Emacs switches to.
-	Workspace     *v1.WorkspaceRef `protobuf:"bytes,1,opt,name=workspace,proto3" json:"workspace,omitempty"`
+	Workspace *v1.WorkspaceRef `protobuf:"bytes,1,opt,name=workspace,proto3" json:"workspace,omitempty"`
+	// The click was a shift-click: Emacs's switch carries it on its select
+	// (SelectWorkspaceRequest.narrow_keys), narrowing the number keys to the
+	// clicked workspace's space. Unset for a plain click.
+	NarrowKeys    *NarrowKeysToSelection `protobuf:"bytes,2,opt,name=narrow_keys,json=narrowKeys,proto3,oneof" json:"narrow_keys,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -888,6 +892,13 @@ func (*DaemonWorkspaceSelectRequested) Descriptor() ([]byte, []int) {
 func (x *DaemonWorkspaceSelectRequested) GetWorkspace() *v1.WorkspaceRef {
 	if x != nil {
 		return x.Workspace
+	}
+	return nil
+}
+
+func (x *DaemonWorkspaceSelectRequested) GetNarrowKeys() *NarrowKeysToSelection {
+	if x != nil {
+		return x.NarrowKeys
 	}
 	return nil
 }
@@ -1802,7 +1813,7 @@ var File_agentrepl_v1_endpoint_watch_daemon_proto protoreflect.FileDescriptor
 
 const file_agentrepl_v1_endpoint_watch_daemon_proto_rawDesc = "" +
 	"\n" +
-	"(agentrepl/v1/endpoint_watch_daemon.proto\x12\fagentrepl.v1\x1a\x1dfrontend/v1/news_digest.proto\x1a'agentrepl/v1/daemon_stream_ending.proto\x1a)agentrepl/v1/endpoint_daemon_health.proto\x1a\x1fagentrepl/v1/drain_reason.proto\x1a$agentrepl/v1/editor_evaluation.proto\x1a\x1fagentrepl/v1/editor_focus.proto\x1a\"agentrepl/v1/persistent_wifi.proto\x1a.agentrepl/v1/workspace_mutation_progress.proto\x1a\x1cworkspace/v1/workspace.proto\"\x94\x01\n" +
+	"(agentrepl/v1/endpoint_watch_daemon.proto\x12\fagentrepl.v1\x1a!agentrepl/v1/keys_narrowing.proto\x1a\x1dfrontend/v1/news_digest.proto\x1a'agentrepl/v1/daemon_stream_ending.proto\x1a)agentrepl/v1/endpoint_daemon_health.proto\x1a\x1fagentrepl/v1/drain_reason.proto\x1a$agentrepl/v1/editor_evaluation.proto\x1a\x1fagentrepl/v1/editor_focus.proto\x1a\"agentrepl/v1/persistent_wifi.proto\x1a.agentrepl/v1/workspace_mutation_progress.proto\x1a\x1cworkspace/v1/workspace.proto\"\x94\x01\n" +
 	"\x12WatchDaemonRequest\x126\n" +
 	"\x05emacs\x18\x01 \x01(\v2\x1e.agentrepl.v1.WatchDaemonEmacsH\x00R\x05emacs\x12<\n" +
 	"\awebview\x18\x02 \x01(\v2 .agentrepl.v1.WatchDaemonWebviewH\x00R\awebviewB\b\n" +
@@ -1844,9 +1855,12 @@ const file_agentrepl_v1_endpoint_watch_daemon_proto_rawDesc = "" +
 	"\"DaemonWorkspaceNotificationClicked\x128\n" +
 	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\"P\n" +
 	"\x14DaemonProjectCreated\x128\n" +
-	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\"Z\n" +
+	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\"\xb5\x01\n" +
 	"\x1eDaemonWorkspaceSelectRequested\x128\n" +
-	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\"\x99\x01\n" +
+	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\x12I\n" +
+	"\vnarrow_keys\x18\x02 \x01(\v2#.agentrepl.v1.NarrowKeysToSelectionH\x00R\n" +
+	"narrowKeys\x88\x01\x01B\x0e\n" +
+	"\f_narrow_keys\"\x99\x01\n" +
 	"\x0eDaemonEvaluate\x128\n" +
 	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\x129\n" +
 	"\x05token\x18\x02 \x01(\v2#.agentrepl.v1.EditorEvaluationTokenR\x05token\x12\x12\n" +
@@ -1941,10 +1955,11 @@ var file_agentrepl_v1_endpoint_watch_daemon_proto_goTypes = []any{
 	(*DaemonStreamEnding)(nil),                 // 27: agentrepl.v1.DaemonStreamEnding
 	(*PersistentWifiState)(nil),                // 28: agentrepl.v1.PersistentWifiState
 	(*v1.WorkspaceRef)(nil),                    // 29: workspace.v1.WorkspaceRef
-	(*EditorEvaluationToken)(nil),              // 30: agentrepl.v1.EditorEvaluationToken
-	(*v11.NewsDigestOverlay)(nil),              // 31: frontend.v1.NewsDigestOverlay
-	(*DaemonFault)(nil),                        // 32: agentrepl.v1.DaemonFault
-	(*DrainReason)(nil),                        // 33: agentrepl.v1.DrainReason
+	(*NarrowKeysToSelection)(nil),              // 30: agentrepl.v1.NarrowKeysToSelection
+	(*EditorEvaluationToken)(nil),              // 31: agentrepl.v1.EditorEvaluationToken
+	(*v11.NewsDigestOverlay)(nil),              // 32: frontend.v1.NewsDigestOverlay
+	(*DaemonFault)(nil),                        // 33: agentrepl.v1.DaemonFault
+	(*DrainReason)(nil),                        // 34: agentrepl.v1.DrainReason
 }
 var file_agentrepl_v1_endpoint_watch_daemon_proto_depIdxs = []int32{
 	1,  // 0: agentrepl.v1.WatchDaemonRequest.emacs:type_name -> agentrepl.v1.WatchDaemonEmacs
@@ -1971,24 +1986,25 @@ var file_agentrepl_v1_endpoint_watch_daemon_proto_depIdxs = []int32{
 	29, // 21: agentrepl.v1.DaemonWorkspaceNotificationClicked.workspace:type_name -> workspace.v1.WorkspaceRef
 	29, // 22: agentrepl.v1.DaemonProjectCreated.workspace:type_name -> workspace.v1.WorkspaceRef
 	29, // 23: agentrepl.v1.DaemonWorkspaceSelectRequested.workspace:type_name -> workspace.v1.WorkspaceRef
-	29, // 24: agentrepl.v1.DaemonEvaluate.workspace:type_name -> workspace.v1.WorkspaceRef
-	30, // 25: agentrepl.v1.DaemonEvaluate.token:type_name -> agentrepl.v1.EditorEvaluationToken
-	31, // 26: agentrepl.v1.NewsDigestStanding.shown:type_name -> frontend.v1.NewsDigestOverlay
-	11, // 27: agentrepl.v1.NewsDigestStanding.none:type_name -> agentrepl.v1.NewsDigestNone
-	13, // 28: agentrepl.v1.DaemonFaultsStanding.faults:type_name -> agentrepl.v1.DaemonStandingFault
-	32, // 29: agentrepl.v1.DaemonStandingFault.fault:type_name -> agentrepl.v1.DaemonFault
-	18, // 30: agentrepl.v1.DaemonShutdownAnnounced.cause:type_name -> agentrepl.v1.DaemonShutdownCause
-	19, // 31: agentrepl.v1.DaemonShutdownCause.self_merge_rollout:type_name -> agentrepl.v1.DaemonShutdownSelfMergeRollout
-	20, // 32: agentrepl.v1.DaemonShutdownCause.scheduled_drain:type_name -> agentrepl.v1.DaemonShutdownScheduledDrain
-	21, // 33: agentrepl.v1.DaemonShutdownCause.immediate:type_name -> agentrepl.v1.DaemonShutdownImmediate
-	33, // 34: agentrepl.v1.DaemonShutdownScheduledDrain.reason:type_name -> agentrepl.v1.DrainReason
-	33, // 35: agentrepl.v1.DaemonShutdownImmediate.reason:type_name -> agentrepl.v1.DrainReason
-	33, // 36: agentrepl.v1.DaemonDrainScheduled.reason:type_name -> agentrepl.v1.DrainReason
-	37, // [37:37] is the sub-list for method output_type
-	37, // [37:37] is the sub-list for method input_type
-	37, // [37:37] is the sub-list for extension type_name
-	37, // [37:37] is the sub-list for extension extendee
-	0,  // [0:37] is the sub-list for field type_name
+	30, // 24: agentrepl.v1.DaemonWorkspaceSelectRequested.narrow_keys:type_name -> agentrepl.v1.NarrowKeysToSelection
+	29, // 25: agentrepl.v1.DaemonEvaluate.workspace:type_name -> workspace.v1.WorkspaceRef
+	31, // 26: agentrepl.v1.DaemonEvaluate.token:type_name -> agentrepl.v1.EditorEvaluationToken
+	32, // 27: agentrepl.v1.NewsDigestStanding.shown:type_name -> frontend.v1.NewsDigestOverlay
+	11, // 28: agentrepl.v1.NewsDigestStanding.none:type_name -> agentrepl.v1.NewsDigestNone
+	13, // 29: agentrepl.v1.DaemonFaultsStanding.faults:type_name -> agentrepl.v1.DaemonStandingFault
+	33, // 30: agentrepl.v1.DaemonStandingFault.fault:type_name -> agentrepl.v1.DaemonFault
+	18, // 31: agentrepl.v1.DaemonShutdownAnnounced.cause:type_name -> agentrepl.v1.DaemonShutdownCause
+	19, // 32: agentrepl.v1.DaemonShutdownCause.self_merge_rollout:type_name -> agentrepl.v1.DaemonShutdownSelfMergeRollout
+	20, // 33: agentrepl.v1.DaemonShutdownCause.scheduled_drain:type_name -> agentrepl.v1.DaemonShutdownScheduledDrain
+	21, // 34: agentrepl.v1.DaemonShutdownCause.immediate:type_name -> agentrepl.v1.DaemonShutdownImmediate
+	34, // 35: agentrepl.v1.DaemonShutdownScheduledDrain.reason:type_name -> agentrepl.v1.DrainReason
+	34, // 36: agentrepl.v1.DaemonShutdownImmediate.reason:type_name -> agentrepl.v1.DrainReason
+	34, // 37: agentrepl.v1.DaemonDrainScheduled.reason:type_name -> agentrepl.v1.DrainReason
+	38, // [38:38] is the sub-list for method output_type
+	38, // [38:38] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_watch_daemon_proto_init() }
@@ -1996,6 +2012,7 @@ func file_agentrepl_v1_endpoint_watch_daemon_proto_init() {
 	if File_agentrepl_v1_endpoint_watch_daemon_proto != nil {
 		return
 	}
+	file_agentrepl_v1_keys_narrowing_proto_init()
 	file_agentrepl_v1_daemon_stream_ending_proto_init()
 	file_agentrepl_v1_endpoint_daemon_health_proto_init()
 	file_agentrepl_v1_drain_reason_proto_init()
@@ -2026,6 +2043,7 @@ func file_agentrepl_v1_endpoint_watch_daemon_proto_init() {
 		(*WatchDaemonResponse_Evaluate)(nil),
 		(*WatchDaemonResponse_ProjectCreated)(nil),
 	}
+	file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[8].OneofWrappers = []any{}
 	file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[10].OneofWrappers = []any{
 		(*NewsDigestStanding_Shown)(nil),
 		(*NewsDigestStanding_None)(nil),

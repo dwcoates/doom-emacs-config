@@ -176,6 +176,22 @@
                      '(:workspace (:id "ws-7" :dir "/w/fix") :switch-started-at-ms 1700000000123))))
                  "{\"workspace\":{\"id\":\"ws-7\",\"dir\":\"/w/fix\"},\"switchStartedAtMs\":1700000000123}")))
 
+(ert-deftest agent-repl-test-wire-host-select-request-carries-narrow-keys ()
+  "A shift-click's select spells `narrowKeys' as the empty message."
+  (should (equal (agent-repl-test-wire-host--quiet
+                   (json-serialize
+                    (agent-repl-wire-encode-select-workspace-request
+                     '(:workspace (:id "ws-7" :dir "/w/fix") :narrow-keys t))))
+                 "{\"workspace\":{\"id\":\"ws-7\",\"dir\":\"/w/fix\"},\"narrowKeys\":{}}")))
+
+(ert-deftest agent-repl-test-wire-host-select-request-omits-narrow-keys-when-unasked ()
+  "A plain select leaves `narrowKeys' unset."
+  (should (equal (agent-repl-test-wire-host--quiet
+                   (json-serialize
+                    (agent-repl-wire-encode-select-workspace-request
+                     '(:workspace (:id "ws-7" :dir "/w/fix") :narrow-keys nil))))
+                 "{\"workspace\":{\"id\":\"ws-7\",\"dir\":\"/w/fix\"}}")))
+
 (ert-deftest agent-repl-test-wire-host-select-request-refuses-a-non-integer-instant ()
   "A switch instant that is not an integer errors before send."
   (should (equal (agent-repl-test-wire-host--quiet
@@ -937,6 +953,35 @@ A hand-rolled copy of either would drift from the shared shape and fail here."
                   #'agent-repl-wire-decode-daemon-workspace-select-requested
                   (concat "{\"workspace\":" agent-repl-test-wire-host--ref-json ",\"row\":\"r\"}"))
                  '("DaemonWorkspaceSelectRequested" row "unknown field"))))
+
+(ert-deftest agent-repl-test-wire-host-select-requested-decodes-a-shift-clicks-narrow-keys ()
+  "A shift-click's `narrowKeys' decodes as `:narrow-keys t' beside the workspace."
+  (should (equal (agent-repl-test-wire-host--decode
+                  #'agent-repl-wire-decode-daemon-workspace-select-requested
+                  (concat "{\"workspace\":" agent-repl-test-wire-host--ref-json ",\"narrowKeys\":{}}"))
+                 '(:workspace (:id "w1" :dir "/t/w1") :narrow-keys t))))
+
+(ert-deftest agent-repl-test-wire-host-select-requested-without-narrow-keys-decodes-none ()
+  "A plain click carries no `:narrow-keys'."
+  (should-not (plist-member (agent-repl-test-wire-host--decode
+                             #'agent-repl-wire-decode-daemon-workspace-select-requested
+                             (concat "{\"workspace\":" agent-repl-test-wire-host--ref-json "}"))
+                            :narrow-keys)))
+
+(ert-deftest agent-repl-test-wire-host-select-requested-refuses-a-non-object-narrow-keys ()
+  "`narrowKeys' is a message: a non-object value is a breach."
+  (should (equal (agent-repl-test-wire-host--breach
+                  #'agent-repl-wire-decode-daemon-workspace-select-requested
+                  (concat "{\"workspace\":" agent-repl-test-wire-host--ref-json ",\"narrowKeys\":true}"))
+                 '("NarrowKeysToSelection" - "expected a JSON object"))))
+
+(ert-deftest agent-repl-test-wire-host-select-requested-refuses-a-field-on-narrow-keys ()
+  "`NarrowKeysToSelection' is empty: any field on it is refused."
+  (should (equal (agent-repl-test-wire-host--breach
+                  #'agent-repl-wire-decode-daemon-workspace-select-requested
+                  (concat "{\"workspace\":" agent-repl-test-wire-host--ref-json
+                          ",\"narrowKeys\":{\"space\":\"s\"}}"))
+                 '("NarrowKeysToSelection" space "unknown field"))))
 
 ;;;; ---- The made project push ----
 

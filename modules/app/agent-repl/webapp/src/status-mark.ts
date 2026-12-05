@@ -18,7 +18,14 @@
  */
 import { createLogger } from "./log.js";
 import { nameTint } from "./sidebar/name-tint.js";
-import { rosterRowMark, rosterStatusCaseOf, type RosterStatusCase, type RowMarkers } from "./sidebar/tones.js";
+import {
+  oneShotMark,
+  rosterRowMark,
+  rosterStatusCaseOf,
+  type RosterArmMark,
+  type RosterStatusCase,
+  type RowMarkers,
+} from "./sidebar/tones.js";
 import { requireMessage } from "./rpc/strict.js";
 import type { FeedChildMark } from "../../proto/gen/ts/frontend/v1/feed_pb";
 
@@ -43,14 +50,29 @@ export function drawStatusMark(arm: RosterStatusCase, path: string, markers: Row
       ink: mark.ink ?? "",
     },
   });
+  return drawMark(mark);
+}
+
+/** THE ONE ELEMENT a mark is drawn as: its box, its glyph's picture, its tone and its ink. */
+function drawMark(mark: RosterArmMark): HTMLElement {
   const dot = document.createElement("span");
-  dot.className = `${STATUS_MARK_CLASS} ${mark.toneClass}`;
+  dot.className = STATUS_MARK_CLASS;
+  if (mark.toneClass !== "") dot.classList.add(mark.toneClass);
   dot.setAttribute("data-glyph", mark.glyph);
   // The picture is bundled markup from images/glyphs/, never data off the wire.
   if (mark.image !== "") dot.innerHTML = mark.image;
   if (mark.glyph !== "dot") dot.classList.add("st-glyph");
   if (mark.ink !== undefined) dot.classList.add(`ink-${mark.ink}`);
   return dot;
+}
+
+/**
+ * THE ONE-SHOTS SPACE'S ICON (owner ruling B22): the one-shot mark a working
+ * one-shot's row draws (`tones.ts` `oneShotMark`), drawn as that row's mark is
+ * but in no workspace's tone, so it wears its header's ink.
+ */
+export function drawOneShotIcon(): HTMLElement {
+  return drawMark(oneShotMark(""));
 }
 
 /** The arm and markers a workspace's status mark is drawn from. */

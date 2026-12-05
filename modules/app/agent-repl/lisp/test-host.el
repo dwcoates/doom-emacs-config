@@ -3034,6 +3034,66 @@ answers `:unknown' and records the breach rather than opening."
     ;; Assert
     (should (agent-repl-test-host--logged-p :info "elisp.host.select-requested id=ws-id-1"))))
 
+(ert-deftest agent-repl-test-host-select-requested-with-narrow-keys-sends-them-on-the-select ()
+  "A shift-click's push sends its select carrying the narrowing ask."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe-three)
+    ;; Act
+    (agent-repl-host-select-requested (agent-repl-test-host--ref "ws-id-2" "/tmp/ws-2") t)
+    ;; Assert
+    (should (equal (mapcar (lambda (request) (plist-get request :narrow-keys))
+                           (agent-repl-test-host--select-requests))
+                   '(t)))))
+
+(ert-deftest agent-repl-test-host-select-requested-without-narrow-keys-sends-a-plain-select ()
+  "A plain click's select carries no narrowing ask."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe-three)
+    ;; Act
+    (agent-repl-host-select-requested (agent-repl-test-host--ref "ws-id-2" "/tmp/ws-2"))
+    ;; Assert
+    (should-not (plist-member (car (agent-repl-test-host--select-requests)) :narrow-keys))))
+
+(ert-deftest agent-repl-test-host-select-requested-with-narrow-keys-for-an-unheld-workspace-sends-them ()
+  "A shift-click on a workspace this editor does not hold selects it by ref, carrying the ask."
+  (agent-repl-test-host--with-harness
+    (agent-repl-test-host--stand-primary)
+    ;; Arrange
+    (agent-repl-test-host--subscribe-three)
+    ;; Act
+    (agent-repl-host-select-requested (agent-repl-test-host--ref "ws-id-folded" "/tmp/folded") t)
+    ;; Assert
+    (should (equal (mapcar (lambda (request) (list (plist-get (plist-get request :workspace) :id)
+                                                   (plist-get request :narrow-keys)))
+                           (agent-repl-test-host--select-requests))
+                   '(("ws-id-folded" t))))))
+
+(ert-deftest agent-repl-test-host-select-requested-logs-its-narrow-keys ()
+  "The shift-click reaching Emacs is recorded with its narrowing ask."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe "ws-1")
+    ;; Act
+    (agent-repl-host-select-requested (agent-repl-test-host--ref) t)
+    ;; Assert
+    (should (agent-repl-test-host--logged-p :info "elisp.host.select-requested id=ws-id-1 narrow-keys=t"))))
+
+(ert-deftest agent-repl-test-host-a-queued-select-keeps-its-narrow-keys ()
+  "A shift-click's select waiting behind the one in flight is sent with its ask."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe-three)
+    (setq agent-repl-host--select-in-flight (agent-repl-host-ref "ws-1"))
+    (agent-repl-host-select "ws-2" nil nil nil t)
+    ;; Act
+    (agent-repl-host--select-settled (agent-repl-host-ref "ws-1") #'ignore)
+    ;; Assert
+    (should (equal (mapcar (lambda (request) (plist-get request :narrow-keys))
+                           (agent-repl-test-host--select-requests))
+                   '(t)))))
+
 ;;;; ---- The final-response click ----
 
 (ert-deftest agent-repl-test-host-final-response-click-focuses-this-workspaces-composer ()

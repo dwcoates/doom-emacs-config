@@ -13,9 +13,10 @@
  *     their tabs are folded off the Emacs tab bar, and the daemon stands their
  *     sessions down. NO COLLAPSE IS REFUSED: one that covers the selection
  *     selects the space's lead as it folds.
- *   - A BAND SECTION of the rail (Open, Merge Queue, Recently Merged,
- *     Backlog), each by its own arm (`FoldTarget`), whose header is its fold
- *     control (`foldOnClick`).
+ *   - The Merge Queue band, by its own arm (`FoldTarget`), whose header is
+ *     its fold control (`foldOnClick`). Open, Recently Merged and Backlog
+ *     never fold: the section shown is picked from the section heading's
+ *     menu (`section-heading.ts`, owner ruling A6).
  *
  * A space is folded by a click on its header or row while its lead is the
  * selection (owner rulings B8 and B9, `docs/PLAN-sidebar-spaces-and-leads.md`);
@@ -28,10 +29,7 @@ import type { SidebarViewFoldSectionSchema } from "../../../proto/gen/ts/agentre
 import type { RosterOpenRowChildrenFold } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import type { WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import type { SidebarContext } from "./context.js";
-import { BACKLOG_FOLD_KEY, MERGED_FOLD_KEY, spaceFoldKey } from "./context.js";
-import { BACKLOG_SECTION_CLASS, MERGED_SECTION_CLASS } from "./section-classes.js";
-import { queryAll } from "../dom.js";
-import type { FocusLeft } from "../focus-left.js";
+import { spaceFoldKey } from "./context.js";
 import { createLogger } from "../log.js";
 import { requireCase, unreachableArm } from "../rpc/strict.js";
 import { changeView } from "./view-change.js";
@@ -58,10 +56,10 @@ export type FoldTarget = MessageInitShape<typeof SidebarViewFoldSectionSchema>["
 export function sectionFold(sc: SidebarContext, foldKey: string, target: FoldTarget): FoldGesture {
   return (section, control) => {
     const collapse = !section.classList.contains(FOLDED_CLASS);
-    // NO SPACE IS FOLDED MID-DEPLOY (`mid-deploy.ts`): the daemon serving is
-    // the build before spaces, which reads the `space` arm as another fold.
-    if (target?.case === "space" && sc.midDeploy.active()) {
-      log.info("the daemon serving is mid-deploy; a space's fold gesture asks nothing", {
+    // NO FOLD IS ASKED MID-DEPLOY (`mid-deploy.ts`): the daemon serving is of
+    // an earlier build, which reads a fold of this build as another, or not at all.
+    if (sc.midDeploy.active()) {
+      log.info("the daemon serving is mid-deploy; a fold gesture asks nothing", {
         operation: "sidebar.fold.mid-deploy",
         context: { section: foldKey, collapse },
       });
@@ -180,59 +178,4 @@ export function spaceFold(
   const foldKey = spaceFoldKey(lead.id);
   trackDaemonFold(box, foldKey, drawRosterChildrenFold(fold, path), sc);
   return { foldKey, gesture: sectionFold(sc, foldKey, { case: "space", value: lead }) };
-}
-
-/** One section that folds itself when the focus leaves the page. */
-export interface FocusFoldedSection {
-  /** The class the section is drawn with (`band-fit.ts`). */
-  className: string;
-  /** The page key its fold is held under (`context.ts`). */
-  foldKey: string;
-  /** The section UpdateSidebarView folds. */
-  target: FoldTarget;
-}
-
-/**
- * THE SECTIONS THAT FOLD THEMSELVES WHEN THE FOCUS LEAVES THE PAGE (owner
- * request, 2026-11-01): Recently Merged, as its groups did while they sat in
- * the Deploys section, and the Backlog. Each is a glance at settled or put-away
- * workspaces, opened by a click on its header and folded again once the
- * user is done with the rail.
- */
-export const FOCUS_FOLDED_SECTIONS: readonly FocusFoldedSection[] = [
-  { className: MERGED_SECTION_CLASS, foldKey: MERGED_FOLD_KEY, target: { case: "recentlyMerged", value: {} } },
-  { className: BACKLOG_SECTION_CLASS, foldKey: BACKLOG_FOLD_KEY, target: { case: "backlog", value: {} } },
-];
-
-/**
- * Fold every `FOCUS_FOLDED_SECTIONS` section drawn open under HOST whenever
- * FOCUS leaves the page, through the section's own fold gesture
- * (`sectionFold`), so the collapse is painted at once and asked of the
- * daemon as a click on its header would be. A section folded already, or
- * left out of the rail, asks nothing. Answers the uninstall.
- *
- * A drawn section always carries its header as its fold control; one that
- * does not is a broken invariant, logged and thrown.
- */
-export function installFocusFold(host: HTMLElement, sc: SidebarContext, focus: FocusLeft): () => void {
-  return focus.onLeft((why) => {
-    for (const shape of FOCUS_FOLDED_SECTIONS) {
-      for (const section of queryAll<HTMLElement>(host, `.sb-pane > .${shape.className}`)) {
-        if (section.hidden || section.classList.contains(FOLDED_CLASS)) continue;
-        const control = section.querySelector<HTMLElement>(`:scope > [${FOLD_CONTROL_ATTRIBUTE}]`);
-        if (control === null) {
-          log.error("a section cannot fold itself as the focus leaves: it is drawn without its fold control", {
-            operation: "sidebar.fold.focus-left",
-            context: { section: shape.foldKey, why },
-          });
-          throw new Error(`section fold: the ${shape.foldKey} section has no fold control`);
-        }
-        log.debug("folding a section as the focus left the page", {
-          operation: "sidebar.fold.focus-left",
-          context: { section: shape.foldKey, why },
-        });
-        sectionFold(sc, shape.foldKey, shape.target)(section, control);
-      }
-    }
-  });
 }

@@ -1502,14 +1502,19 @@ type Selection struct {
 	// Subsection is the subsection Current's family sits in, expanded; nil
 	// when it sits in none.
 	Subsection *Subsection
+	// KeysNarrowedTo is the narrowing the write recorded beside the selection
+	// (SidebarView.KeysNarrowedTo), nil for none.
+	KeysNarrowedTo *WorkspaceID
 }
 
 // Select records the user's selection of workspace ID at AT as WRITE says,
-// clears its attention marker, and answers the rows the write changed
-// (Selection), all in ONE transaction. A workspace already current is a
-// RE-SELECTION, decided in the same transaction: the current flag and every
-// instant stand.
-func (s *store) Select(ctx context.Context, id WorkspaceID, write SelectionWrite, at time.Time) (Selection, error) {
+// clears its attention marker, records NARROWED as the space the number keys
+// are narrowed to (SidebarView.KeysNarrowedTo, nil for none), and answers the
+// rows the write changed (Selection), all in ONE transaction. A workspace
+// already current is a RE-SELECTION, decided in the same transaction: the
+// current flag and every instant stand, and the narrowing is still recorded,
+// since a shift-click on the selection narrows to it.
+func (s *store) Select(ctx context.Context, id WorkspaceID, write SelectionWrite, narrowed *WorkspaceID, at time.Time) (Selection, error) {
 	var stamp, walked *time.Time
 	switch write {
 	case SelectRecording:
@@ -1522,6 +1527,7 @@ func (s *store) Select(ctx context.Context, id WorkspaceID, write SelectionWrite
 	const op = "daemon.wsm.select"
 	fields := selectionFields(id, stamp, walked)
 	fields["write"] = write.String()
+	fields["keys_narrowed_to"] = nullWorkspace(narrowed)
 	var (
 		out    Selection
 		change currentChange
@@ -1540,7 +1546,14 @@ func (s *store) Select(ctx context.Context, id WorkspaceID, write SelectionWrite
 		if err := updateWorkspaceColumns(ctx, tx, id, workspaceColumn{name: "attention", value: false}); err != nil {
 			return err
 		}
+		if err := mintSidebarView(ctx, tx); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE sidebar_view SET keys_narrowed_to = ? WHERE id = 1`, nullWorkspace(narrowed)); err != nil {
+			return fmt.Errorf("wsm: record the keys' narrowing: %w", err)
+		}
 		out, err = readSelection(ctx, tx, id, change)
+		out.KeysNarrowedTo = narrowed
 		return err
 	})
 	if err != nil {

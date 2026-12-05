@@ -2158,6 +2158,125 @@ of the daemon, nil when none was."
   (agent-repl-test-commands--with-bar nil "first"
     (should (= (agent-repl--last-tab-slot) 1))))
 
+;;;; ---- The numerals select the shown section's rows (B25) ----
+
+(defvar agent-repl-test-commands--section-calls nil
+  "The switch, show and reopen calls a section key made, oldest first.")
+
+(defun agent-repl-test-commands--section-roster (section)
+  "Return a roster showing SECTION, its Backlog and Recently Merged numbered.
+The backlog's row 1 is clicked by `show', its row 2 by `select'; Recently
+Merged names two targets."
+  (list :section-menu (list :shown section :options nil)
+        :backlog (list :backlog-rows
+                       (list :rows
+                             (list (list :row '(:workspace (:workspace (:id "b1" :dir "/w/b1"))
+                                                :click (:arm :show :value nil))
+                                         :key-number 1)
+                                   (list :row '(:workspace (:workspace (:id "b2" :dir "/w/b2"))
+                                                :click (:arm :select :value nil))
+                                         :key-number 2))))
+        :recently-merged (list :key-targets
+                               '((:number 1 :workspace (:id "m1" :dir "/m/1"))
+                                 (:number 2 :workspace (:id "m2" :dir "/m/2"))))))
+
+(defun agent-repl-test-commands--note-section-call (call)
+  "Append CALL to `agent-repl-test-commands--section-calls', keeping the order made."
+  (setq agent-repl-test-commands--section-calls
+        (append agent-repl-test-commands--section-calls (list call))))
+
+(defmacro agent-repl-test-commands--with-section (section &rest body)
+  "Run BODY on a three-tab bar with SECTION shown, recording every selection.
+The bar's tabs are numbered only while SECTION is `:open' (B25); the
+switch, show and reopen boundaries record onto
+`agent-repl-test-commands--section-calls'."
+  (declare (indent 1))
+  `(let ((agent-repl-roster-view (agent-repl-test-commands--section-roster ,section))
+         (agent-repl-test-commands--section-calls nil))
+     (agent-repl-test-commands--with-bar '("first" "second" "third") "first"
+       (let ((agent-repl-roster--tab-numbers
+              (and (eq ,section :open) agent-repl-roster--tab-numbers)))
+         (cl-letf (((symbol-function 'agent-repl-host-request-switch-ref)
+                    (lambda (ref trigger &rest _)
+                      (agent-repl-test-commands--note-section-call (list :switch-ref (plist-get ref :id) trigger))))
+                   ((symbol-function 'agent-repl-verb-show-ref)
+                    (lambda (ref) (agent-repl-test-commands--note-section-call (list :show (plist-get ref :id)))))
+                   ((symbol-function 'agent-repl-host-editor-switch-count) (lambda () 4))
+                   ((symbol-function 'agent-repl-verb-open)
+                    (lambda (ref) (agent-repl-test-commands--note-section-call (list :open (plist-get ref :id)))))
+                   ((symbol-function 'agent-repl-verbs-select-minted)
+                    (lambda (ref dispatched-at &rest _)
+                      (agent-repl-test-commands--note-section-call (list :land (plist-get ref :id) dispatched-at)))))
+           ,@body)))))
+
+(ert-deftest agent-repl-test-commands-switch-to-workspace-with-backlog-shown-runs-the-rows-show ()
+  "With the Backlog shown, `M-1' shows the backlog row numbered 1, as its click does."
+  (agent-repl-test-commands--with-section :backlog
+    (agent-repl-switch-to-workspace 1)
+    (should (equal agent-repl-test-commands--section-calls '((:show "b1"))))
+    (should-not agent-repl-test-commands--switched)))
+
+(ert-deftest agent-repl-test-commands-switch-to-workspace-with-backlog-shown-selects-a-select-row ()
+  "With the Backlog shown, `M-2' selects the row numbered 2 by its ref."
+  (agent-repl-test-commands--with-section :backlog
+    (agent-repl-switch-to-workspace 2)
+    (should (equal agent-repl-test-commands--section-calls '((:switch-ref "b2" slot))))))
+
+(ert-deftest agent-repl-test-commands-switch-to-workspace-with-merged-shown-reopens-the-target ()
+  "With Recently Merged shown, `M-2' reopens the target numbered 2 and lands on it."
+  (agent-repl-test-commands--with-section :recently-merged
+    (agent-repl-switch-to-workspace 2)
+    (should (equal agent-repl-test-commands--section-calls '((:open "m2") (:land "m2" 4))))))
+
+(ert-deftest agent-repl-test-commands-switch-to-workspace-with-open-shown-is-unchanged ()
+  "With Open shown, `M-2' lands on the bar's second tab as it always has."
+  (agent-repl-test-commands--with-section :open
+    (agent-repl-switch-to-workspace 2)
+    (should (equal agent-repl-test-commands--switched "second"))
+    (should-not agent-repl-test-commands--section-calls)))
+
+(ert-deftest agent-repl-test-commands-switch-to-workspace-with-backlog-shown-past-its-rows-is-a-no-op ()
+  "A number no backlog row carries selects nothing, as a press past the bar does."
+  (agent-repl-test-commands--with-section :backlog
+    (agent-repl-switch-to-workspace 3)
+    (should-not agent-repl-test-commands--section-calls)
+    (should-not agent-repl-test-commands--switched)))
+
+(ert-deftest agent-repl-test-commands-switch-to-workspace-with-merged-shown-past-its-targets-records-out-of-range ()
+  "A number no merged target carries records the out-of-range miss with the section's last."
+  ;; Arrange / Act
+  (agent-repl-test-commands--capturing-info
+    (agent-repl-test-commands--with-section :recently-merged
+      (agent-repl-switch-to-workspace 5))
+    ;; Assert
+    (should (member "elisp.commands.switch-to-workspace-out-of-range n=5 last=2 section=:recently-merged"
+                    (agent-repl-test-commands--info-messages)))))
+
+(ert-deftest agent-repl-test-commands-switch-to-workspace-with-an-unknown-click-is-an-error ()
+  "A target whose click arm is unknown is refused loudly, logged at ERROR."
+  (let ((errors nil))
+    (agent-repl-test-commands--with-section :backlog
+      (cl-letf (((symbol-function 'agent-repl-roster-section-key-target)
+                 (lambda (&rest _) '(:number 1 :ref (:id "b1") :click :teleport)))
+                ((symbol-function 'agent-repl--emit-error)
+                 (lambda (_ws fmt &rest args) (push (agent-repl-log-site-render fmt args) errors))))
+        (should-error (agent-repl-switch-to-workspace 1))
+        (should-not agent-repl-test-commands--section-calls)))
+    (should (equal errors
+                   '("elisp.commands.switch-to-workspace-unknown-click n=1 section=:backlog id=b1 click=:teleport")))))
+
+(ert-deftest agent-repl-test-commands-last-numeral-with-backlog-shown-is-its-last-row ()
+  "`M-9' with the Backlog shown lands on its last numbered row, not the bar's."
+  (agent-repl-test-commands--with-section :backlog
+    (agent-repl-switch-to-workspace-9)
+    (should (equal agent-repl-test-commands--section-calls '((:switch-ref "b2" slot))))))
+
+(ert-deftest agent-repl-test-commands-last-tab-slot-with-an-empty-section-shown-is-one ()
+  "A shown section with no numbered row still answers slot 1, never 0."
+  (agent-repl-test-commands--with-section :recently-merged
+    (setf (plist-get (plist-get agent-repl-roster-view :recently-merged) :key-targets) nil)
+    (should (= (agent-repl--last-tab-slot) 1))))
+
 (ert-deftest agent-repl-test-commands-switch-to-workspace-records-its-target ()
   "A numeral chord writes `elisp.commands.switch-to-workspace n=N target=<ws>'."
   ;; Arrange / Act
@@ -2240,6 +2359,37 @@ of the daemon, nil when none was."
   "An empty bar has no last number."
   (let ((agent-repl-roster--tab-numbers '(("a" . 1))))
     (should-not (agent-repl--last-drawn-tab-number nil))))
+
+(defmacro agent-repl-test-commands--with-narrowed-bar (&rest body)
+  "Run BODY on a bar drawing one, two and three, the keys narrowed to two and three.
+One is UNNUMBERED: drawn, with no number; two is 1 and three is 2."
+  (declare (indent 0))
+  `(agent-repl-test-commands--with-numbered-bar '("one" "two" "three") nil nil "one"
+     (let ((agent-repl-roster--tab-numbers '(("two" . 1) ("three" . 2))))
+       ,@body)))
+
+(ert-deftest agent-repl-test-commands-narrowed-m-1-reaches-the-member-numbered-1 ()
+  "`M-1' on a narrowed bar lands on the tab the daemon numbers 1, past an unnumbered one."
+  (agent-repl-test-commands--with-narrowed-bar
+    (agent-repl-switch-to-workspace 1)
+    (should (equal agent-repl-test-commands--switched "two"))))
+
+(ert-deftest agent-repl-test-commands-narrowed-m-3-reaches-no-unnumbered-tab ()
+  "A slot past the narrowed members is a miss, though an unnumbered tab is drawn."
+  (agent-repl-test-commands--with-narrowed-bar
+    (agent-repl-switch-to-workspace 3)
+    (should-not agent-repl-test-commands--switched)))
+
+(ert-deftest agent-repl-test-commands-last-tab-slot-skips-an-unnumbered-trailing-tab ()
+  "The last slot is the last NUMBERED drawn tab's, an unnumbered tab after it skipped."
+  (agent-repl-test-commands--with-numbered-bar '("one" "two" "three") nil nil "one"
+    (let ((agent-repl-roster--tab-numbers '(("one" . 1) ("two" . 2))))
+      (should (= (agent-repl--last-tab-slot) 2)))))
+
+(ert-deftest agent-repl-test-commands-last-drawn-tab-number-of-an-all-unnumbered-bar-is-nil ()
+  "A bar whose drawn tabs all carry no number has no last number."
+  (let ((agent-repl-roster--tab-numbers '(("elsewhere" . 1))))
+    (should-not (agent-repl--last-drawn-tab-number '("a" "b")))))
 
 (ert-deftest agent-repl-test-commands-every-slot-gesture-resolves-through-numbered-tab ()
   "The chords and the swap both read a slot through `agent-repl--numbered-tab'."

@@ -906,7 +906,8 @@ re-routes their frontend resolution instead."
          (agent-repl-roster--walked nil)
          (agent-repl-roster--walked-hidden nil)
          (agent-repl-roster--reconciled nil)
-         (agent-repl-roster--tab-numbers nil))
+         (agent-repl-roster--tab-numbers nil)
+         (agent-repl-roster--unnumbered-tabs nil))
      (unwind-protect
          (progn ,@body)
        (maphash (lambda (_ws entry)

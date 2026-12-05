@@ -217,3 +217,55 @@ func TestWorkspaceRowsWalksEveryRowButTheHeaders(t *testing.T) {
 		t.Fatalf("WorkspaceRows = %v, want %v", got, want)
 	}
 }
+
+func TestFindOpenFindsARowAtAnyDepth(t *testing.T) {
+	tree := []*frontendv1.RosterOpenRow{open("lead", withBlocks(open("sub", open("deep")), []*frontendv1.RosterOpenRow{open("x")}))}
+	tests := []struct {
+		name string
+		id   string
+		want string
+	}{
+		{"a root", "lead", "lead"},
+		{"a child", "sub", "sub"},
+		{"a grandchild", "deep", "deep"},
+		{"a block's row", "x", "x"},
+		{"no such row", "gone", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act.
+			got := FindOpen(tree, tt.id)
+
+			// Assert.
+			if RowID(got.GetRow()) != tt.want {
+				t.Fatalf("FindOpen(%q) = %q, want %q", tt.id, RowID(got.GetRow()), tt.want)
+			}
+		})
+	}
+}
+
+func TestSpaceHoldsItsLeadAndItsFamilyAtAnyDepth(t *testing.T) {
+	space := withBlocks(open("sub", open("member", open("child"))), []*frontendv1.RosterOpenRow{open("x")})
+	tests := []struct {
+		name string
+		id   string
+		want bool
+	}{
+		{"its lead", "sub", true},
+		{"a member", "member", true},
+		{"a member's child", "child", true},
+		{"a block's row", "x", true},
+		{"a row outside", "outside", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act.
+			got := SpaceHolds(space, tt.id)
+
+			// Assert.
+			if got != tt.want {
+				t.Fatalf("SpaceHolds(%q) = %v, want %v", tt.id, got, tt.want)
+			}
+		})
+	}
+}

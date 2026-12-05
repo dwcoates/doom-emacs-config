@@ -678,8 +678,9 @@ type fakeVerbs struct {
 	// two verbs that bring a workspace up.
 	opens, selects atomic.Int32
 	// lastSelectHistory is the workspace.SelectionHistory the newest Select
-	// was asked for.
+	// was asked for, and lastSelectNarrows whether it narrowed the keys.
 	lastSelectHistory atomic.Int32
+	lastSelectNarrows atomic.Bool
 	// lastSelectStartedAt is the switch instant the newest Select was
 	// handed, nil for none; guarded by selectedMu.
 	lastSelectStartedAt *time.Time
@@ -1099,6 +1100,7 @@ func (f *fakeVerbs) CreateTask(context.Context, string) (wsm.Task, error) {
 func (f *fakeVerbs) Select(ctx context.Context, ws ids.WorkspaceID, sw workspace.Switch) error {
 	f.selects.Add(1)
 	f.lastSelectHistory.Store(int32(sw.History))
+	f.lastSelectNarrows.Store(sw.NarrowKeys)
 	f.selectedMu.Lock()
 	f.selected = append(f.selected, ws)
 	f.lastSelectStartedAt = sw.StartedAt
@@ -3550,6 +3552,12 @@ func (v *fakeVerbs) SizeSections(_ context.Context, changes []wsm.SectionHeightC
 	return v.sectionSizeErr
 }
 
+// ShowSection records the section shown as an arrangement call and answers
+// arrangeErr.
+func (v *fakeVerbs) ShowSection(_ context.Context, section wsm.ShownSection) error {
+	return v.arrange("ShowSection " + section.String())
+}
+
 func (v *fakeVerbs) FoldOpenSection(_ context.Context, folded bool) error {
 	v.sectionFolds = append(v.sectionFolds, sectionFold{open: true, folded: folded})
 	return v.sectionFoldErr
@@ -3984,18 +3992,6 @@ func (f *fakeDB) UnsubscribeWorkspace(_ context.Context, subscriber, followed id
 // arrangeErr, so a test can refuse it.
 func (v *fakeVerbs) FoldSpace(_ context.Context, lead ids.WorkspaceID, folded bool, requester workspace.FoldRequester) error {
 	return v.arrange(fmt.Sprintf("FoldSpace %s %v by %s %q", lead, folded, requester.RPC, requester.RequestID))
-}
-
-// FoldRepositorySpace records the repository space's fold as an
-// arrangement call and answers arrangeErr, so a test can refuse it.
-func (v *fakeVerbs) FoldRepositorySpace(_ context.Context, repo ids.RepoID, folded bool, requester workspace.FoldRequester) error {
-	return v.arrange(fmt.Sprintf("FoldRepositorySpace %s %v by %s %q", repo, folded, requester.RPC, requester.RequestID))
-}
-
-// FoldSubsectionSpace records the subsection space's fold as an arrangement
-// call and answers arrangeErr, so a test can refuse it.
-func (v *fakeVerbs) FoldSubsectionSpace(_ context.Context, sub ids.SubsectionID, folded bool, requester workspace.FoldRequester) error {
-	return v.arrange(fmt.Sprintf("FoldSubsectionSpace %s %v by %s %q", sub, folded, requester.RPC, requester.RequestID))
 }
 
 // reconnects answers the harness's reconnect tracker, building it on first

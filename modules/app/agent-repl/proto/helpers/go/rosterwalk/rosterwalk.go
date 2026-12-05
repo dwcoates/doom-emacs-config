@@ -121,3 +121,23 @@ func AllRows(push *frontendv1.RosterPush) []*frontendv1.RosterRow {
 	out = append(out, BacklogRows(push.GetWorkspaces())...)
 	return append(out, ClosedRows(push.GetClosed())...)
 }
+
+// FindOpen answers the open row of workspace ID among ROWS and their
+// families, at any depth, nil when none is drawn.
+func FindOpen(rows []*frontendv1.RosterOpenRow, id string) *frontendv1.RosterOpenRow {
+	for _, row := range FlattenOpen(rows) {
+		if RowID(row.GetRow()) == id {
+			return row
+		}
+	}
+	return nil
+}
+
+// SpaceHolds reports whether workspace ID stands in SPACE: it is the row
+// itself (the space's lead) or a row of its family at any depth, its
+// repository blocks' rows included. It is THE ONE reading of "inside a
+// space" for the number keys' narrowing, at the select and at the roster's
+// numbering alike.
+func SpaceHolds(space *frontendv1.RosterOpenRow, id string) bool {
+	return RowID(space.GetRow()) == id || FindOpen(OpenFamily(space), id) != nil
+}

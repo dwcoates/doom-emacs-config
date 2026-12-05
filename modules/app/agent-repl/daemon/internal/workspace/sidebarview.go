@@ -14,6 +14,7 @@ const (
 	opFoldMergeQueueSection = "daemon.workspace.fold_merge_queue_section"
 	opFoldBacklog           = "daemon.workspace.fold_backlog"
 	opFoldOpenSection       = "daemon.workspace.fold_open_section"
+	opShowSection           = "daemon.workspace.show_section"
 	opSizeSections          = "daemon.workspace.size_sections"
 )
 
@@ -43,6 +44,14 @@ func (v *verbs) FoldBacklog(ctx context.Context, folded bool) error {
 // roster carries exactly one open section.
 func (v *verbs) FoldOpenSection(ctx context.Context, folded bool) error {
 	return v.foldSingletonSection(ctx, opFoldOpenSection, "open section", v.deps.DB.SetOpenSectionFolded, folded)
+}
+
+// ShowSection records SECTION as the one the section heading shows, then
+// republishes the roster to every page. There is nothing to refuse: the
+// heading shows exactly one of three, and showing the one shown is success.
+func (v *verbs) ShowSection(ctx context.Context, section wsm.ShownSection) error {
+	return v.recordView(ctx, opShowSection, "the section the heading shows", dlog.Context{"section": section.String()},
+		func(ctx context.Context) error { return v.deps.DB.SetShownSection(ctx, section) })
 }
 
 // SizeSections records the heights of the band sections CHANGES names, in

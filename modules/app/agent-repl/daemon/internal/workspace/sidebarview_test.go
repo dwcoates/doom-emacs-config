@@ -488,3 +488,50 @@ func TestSizeSectionsSurfacesAFailedWriteAtError(t *testing.T) {
 		t.Fatalf("roster republications = %d, want none for a failed write", len(f.sidebar.registries))
 	}
 }
+
+func TestShowSectionRecordsTheSectionAndRepublishesTheRoster(t *testing.T) {
+	tests := []struct {
+		name    string
+		section wsm.ShownSection
+	}{{"open", wsm.ShowsOpen}, {"recently merged", wsm.ShowsRecentlyMerged}, {"backlog", wsm.ShowsBacklog}}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture(t)
+
+			// Act
+			err := f.verbs.ShowSection(context.Background(), tt.section)
+
+			// Assert
+			if err != nil {
+				t.Fatalf("ShowSection: %v", err)
+			}
+			if len(f.sidebar.registries) != 1 {
+				t.Fatalf("roster republications = %d, want exactly one", len(f.sidebar.registries))
+			}
+			if got := f.sidebar.registries[0].View.Shown; got != tt.section {
+				t.Fatalf("republished shown section = %v, want %v", got, tt.section)
+			}
+		})
+	}
+}
+
+func TestShowSectionSurfacesAFailedWriteAtError(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	f.db.setShownErr = errors.New("disk I/O error")
+
+	// Act
+	err := f.verbs.ShowSection(context.Background(), wsm.ShowsBacklog)
+
+	// Assert
+	if err == nil {
+		t.Fatal("a failed write was answered as success")
+	}
+	if !loggedAtError(f, opShowSection) {
+		t.Fatal("the failed write was not recorded at error")
+	}
+	if len(f.sidebar.registries) != 0 {
+		t.Fatalf("roster republications = %d, want none for a failed write", len(f.sidebar.registries))
+	}
+}

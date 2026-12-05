@@ -718,13 +718,6 @@ type Verbs interface {
 	// not spare. A collapse over the current workspace selects the lead; an
 	// unknown workspace is refused unknown_workspace.
 	FoldSpace(ctx context.Context, lead ids.WorkspaceID, folded bool, requester FoldRequester) error
-	// FoldRepositorySpace folds the space REPO's lead leads, as FoldSpace
-	// naming that lead does: the build before spaces' repository fold.
-	FoldRepositorySpace(ctx context.Context, repo ids.RepoID, folded bool, requester FoldRequester) error
-	// FoldSubsectionSpace folds the space subsection SUB is, as FoldSpace
-	// naming its lead does: the build before spaces' subsection fold. An id
-	// leading no subsection is refused unknown_subsection.
-	FoldSubsectionSpace(ctx context.Context, sub ids.SubsectionID, folded bool, requester FoldRequester) error
 	// FoldMergedSection records whether the Recently Merged section is
 	// collapsed and republishes the roster.
 	FoldMergedSection(ctx context.Context, folded bool) error
@@ -737,6 +730,9 @@ type Verbs interface {
 	// FoldOpenSection records whether the open-workspaces section is
 	// collapsed and republishes the roster.
 	FoldOpenSection(ctx context.Context, folded bool) error
+	// ShowSection records which of Open, Recently Merged and Backlog the
+	// section heading shows, and republishes the roster.
+	ShowSection(ctx context.Context, section wsm.ShownSection) error
 	// SizeSections records the heights of the band sections a drag of the
 	// rules between them changed, in one write, and republishes the roster.
 	SizeSections(ctx context.Context, changes []wsm.SectionHeightChange) error
@@ -1667,6 +1663,11 @@ type Switch struct {
 	// SelectWorkspaceRequest.switch_started_at_ms), nil when the request
 	// carried none.
 	StartedAt *time.Time
+	// NarrowKeys is a shift-click's ask to narrow the number keys to the
+	// selected space whatever they are narrowed to now (agentrepl.v1
+	// SelectWorkspaceRequest.narrow_keys); unset, the select narrows by the
+	// selection's one rule (sidebar.Resolver.KeysNarrowedAfter).
+	NarrowKeys bool
 }
 
 // String names the history for the log.

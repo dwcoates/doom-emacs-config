@@ -216,9 +216,6 @@ const (
 	AgentReplSwapWorkspacesProcedure = "/agentrepl.v1.AgentRepl/SwapWorkspaces"
 	// AgentReplMoveWorkspaceProcedure is the fully-qualified name of the AgentRepl's MoveWorkspace RPC.
 	AgentReplMoveWorkspaceProcedure = "/agentrepl.v1.AgentRepl/MoveWorkspace"
-	// AgentReplFoldRepositoryProcedure is the fully-qualified name of the AgentRepl's FoldRepository
-	// RPC.
-	AgentReplFoldRepositoryProcedure = "/agentrepl.v1.AgentRepl/FoldRepository"
 	// AgentReplUpdateSidebarViewProcedure is the fully-qualified name of the AgentRepl's
 	// UpdateSidebarView RPC.
 	AgentReplUpdateSidebarViewProcedure = "/agentrepl.v1.AgentRepl/UpdateSidebarView"
@@ -621,7 +618,6 @@ var (
 	agentReplSetWorkspaceParentMethodDescriptor                 = agentReplServiceDescriptor.Methods().ByName("SetWorkspaceParent")
 	agentReplSwapWorkspacesMethodDescriptor                     = agentReplServiceDescriptor.Methods().ByName("SwapWorkspaces")
 	agentReplMoveWorkspaceMethodDescriptor                      = agentReplServiceDescriptor.Methods().ByName("MoveWorkspace")
-	agentReplFoldRepositoryMethodDescriptor                     = agentReplServiceDescriptor.Methods().ByName("FoldRepository")
 	agentReplUpdateSidebarViewMethodDescriptor                  = agentReplServiceDescriptor.Methods().ByName("UpdateSidebarView")
 	agentReplArrangeSidebarMethodDescriptor                     = agentReplServiceDescriptor.Methods().ByName("ArrangeSidebar")
 	agentReplGetSidebarArrangementMethodDescriptor              = agentReplServiceDescriptor.Methods().ByName("GetSidebarArrangement")
@@ -959,9 +955,6 @@ type AgentReplClient interface {
 	// Move one workspace onto another's tab, the tabs between shifting over. See
 	// endpoint_move_workspace.proto.
 	MoveWorkspace(context.Context, *connect.Request[v1.MoveWorkspaceRequest]) (*connect.Response[v1.MoveWorkspaceResponse], error)
-	// Fold one repository's space by naming the repository, for the build
-	// before spaces. See endpoint_fold_repository.proto.
-	FoldRepository(context.Context, *connect.Request[v1.FoldRepositoryRequest]) (*connect.Response[v1.FoldRepositoryResponse], error)
 	// Change one piece of the sidebar's view state (a fold, the grouping),
 	// pushed to every page on the roster stream. See
 	// endpoint_update_sidebar_view.proto.
@@ -1765,12 +1758,6 @@ func NewAgentReplClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			httpClient,
 			baseURL+AgentReplMoveWorkspaceProcedure,
 			connect.WithSchema(agentReplMoveWorkspaceMethodDescriptor),
-			connect.WithClientOptions(opts...),
-		),
-		foldRepository: connect.NewClient[v1.FoldRepositoryRequest, v1.FoldRepositoryResponse](
-			httpClient,
-			baseURL+AgentReplFoldRepositoryProcedure,
-			connect.WithSchema(agentReplFoldRepositoryMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
 		updateSidebarView: connect.NewClient[v1.UpdateSidebarViewRequest, v1.UpdateSidebarViewResponse](
@@ -2594,7 +2581,6 @@ type agentReplClient struct {
 	setWorkspaceParent                 *connect.Client[v1.SetWorkspaceParentRequest, v1.SetWorkspaceParentResponse]
 	swapWorkspaces                     *connect.Client[v1.SwapWorkspacesRequest, v1.SwapWorkspacesResponse]
 	moveWorkspace                      *connect.Client[v1.MoveWorkspaceRequest, v1.MoveWorkspaceResponse]
-	foldRepository                     *connect.Client[v1.FoldRepositoryRequest, v1.FoldRepositoryResponse]
 	updateSidebarView                  *connect.Client[v1.UpdateSidebarViewRequest, v1.UpdateSidebarViewResponse]
 	arrangeSidebar                     *connect.Client[v1.ArrangeSidebarRequest, v1.ArrangeSidebarResponse]
 	getSidebarArrangement              *connect.Client[v1.GetSidebarArrangementRequest, v1.GetSidebarArrangementResponse]
@@ -3032,11 +3018,6 @@ func (c *agentReplClient) SwapWorkspaces(ctx context.Context, req *connect.Reque
 // MoveWorkspace calls agentrepl.v1.AgentRepl.MoveWorkspace.
 func (c *agentReplClient) MoveWorkspace(ctx context.Context, req *connect.Request[v1.MoveWorkspaceRequest]) (*connect.Response[v1.MoveWorkspaceResponse], error) {
 	return c.moveWorkspace.CallUnary(ctx, req)
-}
-
-// FoldRepository calls agentrepl.v1.AgentRepl.FoldRepository.
-func (c *agentReplClient) FoldRepository(ctx context.Context, req *connect.Request[v1.FoldRepositoryRequest]) (*connect.Response[v1.FoldRepositoryResponse], error) {
-	return c.foldRepository.CallUnary(ctx, req)
 }
 
 // UpdateSidebarView calls agentrepl.v1.AgentRepl.UpdateSidebarView.
@@ -3863,9 +3844,6 @@ type AgentReplHandler interface {
 	// Move one workspace onto another's tab, the tabs between shifting over. See
 	// endpoint_move_workspace.proto.
 	MoveWorkspace(context.Context, *connect.Request[v1.MoveWorkspaceRequest]) (*connect.Response[v1.MoveWorkspaceResponse], error)
-	// Fold one repository's space by naming the repository, for the build
-	// before spaces. See endpoint_fold_repository.proto.
-	FoldRepository(context.Context, *connect.Request[v1.FoldRepositoryRequest]) (*connect.Response[v1.FoldRepositoryResponse], error)
 	// Change one piece of the sidebar's view state (a fold, the grouping),
 	// pushed to every page on the roster stream. See
 	// endpoint_update_sidebar_view.proto.
@@ -4665,12 +4643,6 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 		AgentReplMoveWorkspaceProcedure,
 		svc.MoveWorkspace,
 		connect.WithSchema(agentReplMoveWorkspaceMethodDescriptor),
-		connect.WithHandlerOptions(opts...),
-	)
-	agentReplFoldRepositoryHandler := connect.NewUnaryHandler(
-		AgentReplFoldRepositoryProcedure,
-		svc.FoldRepository,
-		connect.WithSchema(agentReplFoldRepositoryMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
 	agentReplUpdateSidebarViewHandler := connect.NewUnaryHandler(
@@ -5554,8 +5526,6 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 			agentReplSwapWorkspacesHandler.ServeHTTP(w, r)
 		case AgentReplMoveWorkspaceProcedure:
 			agentReplMoveWorkspaceHandler.ServeHTTP(w, r)
-		case AgentReplFoldRepositoryProcedure:
-			agentReplFoldRepositoryHandler.ServeHTTP(w, r)
 		case AgentReplUpdateSidebarViewProcedure:
 			agentReplUpdateSidebarViewHandler.ServeHTTP(w, r)
 		case AgentReplArrangeSidebarProcedure:
@@ -6059,10 +6029,6 @@ func (UnimplementedAgentReplHandler) SwapWorkspaces(context.Context, *connect.Re
 
 func (UnimplementedAgentReplHandler) MoveWorkspace(context.Context, *connect.Request[v1.MoveWorkspaceRequest]) (*connect.Response[v1.MoveWorkspaceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.MoveWorkspace is not implemented"))
-}
-
-func (UnimplementedAgentReplHandler) FoldRepository(context.Context, *connect.Request[v1.FoldRepositoryRequest]) (*connect.Response[v1.FoldRepositoryResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.FoldRepository is not implemented"))
 }
 
 func (UnimplementedAgentReplHandler) UpdateSidebarView(context.Context, *connect.Request[v1.UpdateSidebarViewRequest]) (*connect.Response[v1.UpdateSidebarViewResponse], error) {

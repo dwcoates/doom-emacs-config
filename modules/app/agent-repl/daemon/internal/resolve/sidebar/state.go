@@ -496,6 +496,10 @@ func (s *wsState) live(session *wsm.Session) bool {
 type rosterState struct {
 	// reg is the last registry snapshot, whole.
 	reg Registry
+	// spaces is the Open tree the last render drew
+	// (frontend.v1.RosterRepositoryView.spaces), which a select reads to
+	// narrow the number keys (KeysNarrowedAfter); nil before the first render.
+	spaces []*frontendv1.RosterOpenRow
 	// visibility is every workspace's visibility as the last render derived
 	// it (resolveVisibility); visibilityKept is the value last handed to the
 	// visibility sink, or read from the registry, per workspace.

@@ -2148,7 +2148,10 @@ changes nothing there."
 (defun agent-repl--render-tab-entry (name current-name index)
   "Render a single tab entry for workspace NAME.
 CURRENT-NAME is the active workspace name.  INDEX is the tab's number,
-the daemon's (`agent-repl-roster-drawn-tab-numbers').  The display
+the daemon's (`agent-repl-roster-drawn-tab-numbers'), or nil for a tab the
+daemon draws UNNUMBERED: while the number keys are narrowed to a space, a
+tab outside it stays on the bar (ruling B24) with an empty bracket, since
+no `M-<number>' reaches it.  The display
 state (from `agent-repl--ws-display-state') drives the name face.  The
 appearance spec is resolved via `agent-repl--tab-spec' when
 display-state is non-nil; when display-state is nil but
@@ -2183,7 +2186,7 @@ the selection highlight and the next step brings it back."
                             (agent-repl--tab-spec-bracket-only
                              bracket-state selected)
                           (agent-repl--tab-spec display-state selected)))
-         (label         (number-to-string index))
+         (label         (if index (number-to-string index) ""))
          (face          (agent-repl--tab-face
                          (agent-repl--tab-name-state name display-state)
                          selected))

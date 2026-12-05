@@ -1112,17 +1112,6 @@ func validateWorkspacePair(workspace, target *workspacev1.WorkspaceRef, same str
 	return nil
 }
 
-// validateFoldRepositoryRequest is FoldRepositoryRequest's base function.
-func validateFoldRepositoryRequest(req *agentreplv1.FoldRepositoryRequest) *connect.Error {
-	if err := validateRepositoryRef("repository", req.GetRepository()); err != nil {
-		return err
-	}
-	if req.GetFold() == nil {
-		return invalid("fold", "a fold arm is required")
-	}
-	return nil
-}
-
 // validateUpdateSidebarViewRequest is UpdateSidebarViewRequest's base
 // function: a change arm, and within it every arm and ref it names.
 func validateUpdateSidebarViewRequest(req *agentreplv1.UpdateSidebarViewRequest) *connect.Error {
@@ -1133,6 +1122,10 @@ func validateUpdateSidebarViewRequest(req *agentreplv1.UpdateSidebarViewRequest)
 		return validateSidebarViewFoldSection(change.FoldSection)
 	case *agentreplv1.UpdateSidebarViewRequest_SizeSections:
 		return validateSidebarViewSizeSections(change.SizeSections)
+	case *agentreplv1.UpdateSidebarViewRequest_ShowSection:
+		if change.ShowSection.GetSection().GetSection() == nil {
+			return invalid("show_section.section", "a section arm is required")
+		}
 	}
 	return nil
 }
@@ -1164,22 +1157,13 @@ func validateSidebarViewSizeSections(size *agentreplv1.SidebarViewSizeSections) 
 }
 
 // validateSidebarViewFoldSection is SidebarViewFoldSection's base function: a
-// section arm (a space's carrying its lead's ref, a repository's or a
-// subsection's its own) and a fold arm.
+// section arm (a space's carrying its lead's ref) and a fold arm.
 func validateSidebarViewFoldSection(fold *agentreplv1.SidebarViewFoldSection) *connect.Error {
 	switch section := fold.GetSection().(type) {
 	case nil:
 		return invalid("fold_section.section", "a section arm is required")
 	case *agentreplv1.SidebarViewFoldSection_Space:
 		if err := validateWorkspaceRef("fold_section.space", section.Space); err != nil {
-			return err
-		}
-	case *agentreplv1.SidebarViewFoldSection_Repository:
-		if err := validateRepositoryRef("fold_section.repository", section.Repository); err != nil {
-			return err
-		}
-	case *agentreplv1.SidebarViewFoldSection_Subsection:
-		if err := validateSubsectionRef("fold_section.subsection", section.Subsection); err != nil {
 			return err
 		}
 	}

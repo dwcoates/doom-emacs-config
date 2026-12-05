@@ -216,8 +216,8 @@ group. Added `RosterMergedSection.merged_revision` (12; tags 10 and 11 are the s
 
 - `webapp/src/sidebar/roster.ts` `mergedGroupFacts`, `drawMergedTodayCount`,
   `tickGroupHover` read the summary, not rows.
-- `webapp/src/sidebar/band-fit.ts` `mergedTodayLines` keeps reading the
-  loaded rows' `data-merged-at`: the band fit sizes what is drawn.
+- `webapp/src/sidebar/band-fit.ts` sizes what is drawn, the loaded rows,
+  never the summary.
 - `daemon/internal/resolve/sidebar/sections.go` `mergedSection` stops
   building rows; `merged_window.go` `recentMerges` serves the pages and the
   summary.

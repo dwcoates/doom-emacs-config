@@ -14,6 +14,7 @@ import {
   TAB_NUMBER_ATTRIBUTE,
   TAB_NUMBER_CLASS,
   drawTabNumberSlot,
+  fillNumberSlot,
   paintTabNumbers,
   tabNumber,
   tabNumbers,
@@ -172,6 +173,9 @@ describe("tabNumber", () => {
   it("answers nothing for a folded tab", () => {
     expect(tabNumber(create(RosterOpenRowTabSchema, { tab: { case: "folded", value: {} } }), "t")).toBeUndefined();
   });
+  it("answers nothing for an unnumbered tab outside the narrowed space", () => {
+    expect(tabNumber(create(RosterOpenRowTabSchema, { tab: { case: "unnumbered", value: {} } }), "t")).toBeUndefined();
+  });
   it("answers nothing for an untabbed header's tab", () => {
     expect(tabNumber(create(RosterOpenRowTabSchema, { tab: { case: "untabbed", value: {} } }), "t")).toBeUndefined();
   });
@@ -265,5 +269,38 @@ describe("paintTabNumbers", () => {
     capture.logger.flush();
     await Promise.resolve();
     expect(capture.sent.find((r) => r.operation === "sidebar.tab-numbers.orphan-slot")?.level.case).toBe("error");
+  });
+});
+
+describe("an unnumbered row", () => {
+  it("paints no number in its slot, as a numbered row's slot without its number", () => {
+    // Arrange
+    const root = document.createElement("div");
+    const numbered = slotFor(root, "a");
+    const unnumbered = slotFor(root, "b");
+    const v = view([open("a", 1), create(RosterOpenRowSchema, { row: { workspace: { workspace: { id: "b", dir: "/w/b" } } }, foldCover: { cover: { case: "uncovered", value: {} } }, tab: { tab: { case: "unnumbered", value: {} } } })]);
+    // Act
+    paintTabNumbers(root, tabNumbers(v, "WorkspaceRoster.repository"));
+    // Assert
+    expect([numbered.textContent, unnumbered.textContent, unnumbered.hasAttribute(TAB_NUMBER_ATTRIBUTE), unnumbered.className]).toEqual(["1", "", false, numbered.className]);
+  });
+});
+
+describe("fillNumberSlot", () => {
+  it("paints the number and names it on the slot", () => {
+    const slot = drawTabNumberSlot();
+    expect([fillNumberSlot(slot, 4), slot.textContent, slot.getAttribute(TAB_NUMBER_ATTRIBUTE)]).toEqual([true, "4", "4"]);
+  });
+
+  it("empties the slot for no number", () => {
+    const slot = drawTabNumberSlot();
+    fillNumberSlot(slot, 4);
+    expect([fillNumberSlot(slot, undefined), slot.textContent, slot.hasAttribute(TAB_NUMBER_ATTRIBUTE)]).toEqual([true, "", false]);
+  });
+
+  it("answers no change for the number it already shows", () => {
+    const slot = drawTabNumberSlot();
+    fillNumberSlot(slot, 4);
+    expect(fillNumberSlot(slot, 4)).toBe(false);
   });
 });

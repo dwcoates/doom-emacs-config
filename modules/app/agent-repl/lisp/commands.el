@@ -107,6 +107,11 @@
 (declare-function agent-repl-host-request-switch-ref "host" (ref trigger))
 (declare-function agent-repl-verb-show-ref "verbs" (ref))
 (declare-function agent-repl-roster-shown-app "agent-repl-roster" (&optional roster))
+(declare-function agent-repl-roster-shown-section "agent-repl-roster" (&optional roster))
+(declare-function agent-repl-roster-section-key-target "agent-repl-roster"
+                  (section number &optional roster))
+(declare-function agent-repl-roster-section-last-key-number "agent-repl-roster"
+                  (section &optional roster))
 (declare-function agent-repl-thread-new "threads" ())
 (declare-function agent-repl-roster-last-finished-name "agent-repl-roster" (names))
 (declare-function agent-repl-roster-last-turn-ended-ms "agent-repl-roster" (ws))
@@ -2020,8 +2025,63 @@ and landed on the sidebar's 8)."
     (and name (cons name (and (member name drawn) t)))))
 
 (defun agent-repl--last-drawn-tab-number (drawn)
-  "Return the daemon's number of the last tab in DRAWN, or nil."
-  (and drawn (agent-repl-roster-tab-number-of (car (last drawn)))))
+  "Return the daemon's number of the last NUMBERED tab in DRAWN, or nil.
+While the number keys are narrowed to a space, the drawn tabs outside it
+carry no number (ruling B24) and no slot reaches them, so the last slot is
+the last tab that has one.  Nil when DRAWN is empty or numbers none."
+  (seq-some #'agent-repl-roster-tab-number-of (reverse drawn)))
+
+(defun agent-repl--select-section-key (n section log-ws)
+  "Select the row of the shown SECTION that the number keys number N.
+SECTION is `:backlog' or `:recently-merged' (`agent-repl-roster-shown-section'):
+WHILE EITHER IS SHOWN THE KEYS NUMBER ITS ROWS (B25), and every open tab is
+unnumbered, still on the bar (B24).  The press does what a click on the
+row does (`frontend.v1.RosterRowClick'), and every one of those ends by
+selecting the workspace: `:select' switches to it by its ref, which
+reaches a workspace this editor does not hold
+\(`agent-repl-host-request-switch-ref'); `:show' shows a backlogged one
+again and lands on it (`agent-repl-verb-show-ref'); `:reopen' reopens a
+closed or merged one and lands on its tab, as the switcher does.  A
+merged workspace\='s reopen is the plain one: reverting its merge is a
+choice the rail offers, never a key press.  A number no row carries is a
+REPORTED no-op, as a press past the bar\='s end is.  LOG-WS is the record\='s
+workspace."
+  (let* ((target (agent-repl-roster-section-key-target section n))
+         (ref (plist-get target :ref))
+         (click (plist-get target :click)))
+    (cond
+     ((null target)
+      (let ((last (agent-repl-roster-section-last-key-number section)))
+        (agent-repl--info log-ws
+                          "elisp.commands.switch-to-workspace-out-of-range n={n} last={last} section={section}"
+                          :n n :last (prin1-to-string last) :section section)
+        (message "[agent-repl] No workspace %d in %s -- its last is %S"
+                 n (agent-repl--section-name section) last)))
+     ((eq click :select)
+      (agent-repl--info log-ws "elisp.commands.switch-to-workspace-section-select n={n} section={section} id={id} click={click}"
+                        :n n :section section :id (plist-get ref :id) :click click)
+      (agent-repl-host-request-switch-ref ref 'slot))
+     ((eq click :show)
+      (agent-repl--info log-ws "elisp.commands.switch-to-workspace-section-show n={n} section={section} id={id} click={click}"
+                        :n n :section section :id (plist-get ref :id) :click click)
+      (agent-repl-verb-show-ref ref))
+     ((eq click :reopen)
+      (agent-repl--info log-ws "elisp.commands.switch-to-workspace-section-reopen n={n} section={section} id={id} click={click}"
+                        :n n :section section :id (plist-get ref :id) :click click)
+      (let ((dispatched-at (agent-repl-host-editor-switch-count)))
+        (agent-repl-verb-open ref)
+        (agent-repl-verbs-select-minted ref dispatched-at #'agent-repl-verbs--land-on-tab)))
+     (t
+      (agent-repl--error log-ws "elisp.commands.switch-to-workspace-unknown-click n={n} section={section} id={id} click={click}"
+                         :n n :section section :id (plist-get ref :id) :click (prin1-to-string click))
+      (error "agent-repl: %s row %d carries an unknown click arm %S" section n click)))))
+
+(defun agent-repl--section-name (section)
+  "Return SECTION\='s name as the heading\='s menu draws it."
+  (pcase section
+    (:backlog "the Backlog")
+    (:recently-merged "Recently Merged")
+    (_ (error "agent-repl: section %S has no name" section))))
 
 (defun agent-repl-switch-to-workspace (&optional n)
   "Switch to the workspace in the Nth slot of the tab bar, counting from 1.
@@ -2042,6 +2102,11 @@ An empty bar and a slot the bar does not draw are REPORTED no-ops rather
 than errors: the numerals are a glance-and-press gesture, and a press
 past the end of the bar is a miss, not a fault.
 
+WHILE THE BACKLOG OR RECENTLY MERGED IS THE SECTION SHOWN
+\(`agent-repl-roster-shown-section'), N selects that section\='s row the
+daemon numbers N instead (`agent-repl--select-section-key', B25); the bar
+is unchanged, its tabs unnumbered.
+
 Every outcome records at `info' for the reason `agent-repl--workspace-cycle'
 gives: the numerals are a user action, and an action nobody can read back
 afterwards is a logging defect."
@@ -2049,8 +2114,11 @@ afterwards is a logging defect."
   (let* ((names (agent-repl--drawn-tab-names))
          (log-ws (agent-repl--ws-current-log-name))
          (index (and n (prefix-numeric-value n)))
+         (section (agent-repl-roster-shown-section))
          (tab (and index (agent-repl--numbered-tab index names))))
     (cond
+     ((and index (memq section '(:backlog :recently-merged)))
+      (agent-repl--select-section-key index section log-ws))
      ((null names)
       (agent-repl--info log-ws "elisp.commands.switch-to-workspace-no-tabs n={n}" :n (prin1-to-string n))
       (message "[agent-repl] No workspace tabs on the bar"))
@@ -2159,8 +2227,14 @@ the bar redraws from the next roster push."
 
 (defun agent-repl--last-tab-slot ()
   "The daemon's number of the LAST tab on the drawn bar, never below 1.
-An empty bar still answers 1, so the switch reports its own no-tabs miss."
-  (or (agent-repl--last-drawn-tab-number (agent-repl--drawn-tab-names)) 1))
+An empty bar still answers 1, so the switch reports its own no-tabs miss.
+WHILE THE BACKLOG OR RECENTLY MERGED IS SHOWN the keys number that
+section\='s rows (B25), so the last slot is its last numbered row's."
+  (let ((section (agent-repl-roster-shown-section)))
+    (or (if (memq section '(:backlog :recently-merged))
+            (agent-repl-roster-section-last-key-number section)
+          (agent-repl--last-drawn-tab-number (agent-repl--drawn-tab-names)))
+        1)))
 
 (defun agent-repl-switch-to-last-workspace ()
   "Switch to the LAST tab on the drawn bar, however many it draws.

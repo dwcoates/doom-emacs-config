@@ -61,6 +61,7 @@ import {
   SUBSECTION_LABEL_CLASS,
 } from "./subsections.js";
 import { drawTabNumberSlot } from "./tab-numbers.js";
+import { drawOneShotIcon } from "../status-mark.js";
 
 const log = createLogger("webapp.sidebar.space-header");
 
@@ -72,6 +73,12 @@ const REPOSITORY_HEAD_CLASS = "repo-head";
 
 /** The class of a repository header's label. */
 const REPOSITORY_LABEL_CLASS = "sb-label";
+
+/** The class of a space drawn inside a ring (`styles.css`): the one-shots space. */
+export const SPACE_RING_CLASS = "sb-space-ring";
+
+/** The attribute a header's icon names its space's kind on. */
+export const SPACE_ICON_ATTRIBUTE = "data-space-icon";
 
 /** One space as drawn: its box, its header (its lead's row), its header's label, and the rows list its members stand in. */
 export interface DrawnSpace {
@@ -127,6 +134,7 @@ export function headerTakesTab(lead: RosterOpenRow, path: string): boolean {
   switch (arm.case) {
     case "numbered":
     case "folded":
+    case "unnumbered":
       return true;
     case "untabbed":
       return false;
@@ -185,8 +193,8 @@ function decorateHeader(
   // A CONTROL IN THE HEADER KEEPS ITS OWN CLICK: the "+" and the × stop
   // theirs, so the header's click is the header's alone. A drag from the
   // header is no click (`drag.ts` swallows the click a drag leaves).
-  head.addEventListener("click", () =>
-    selectOrFold({ drawn: head, box, control: head, sc, workspace: space.lead, fold: headerFolds.get(head) }),
+  head.addEventListener("click", (event) =>
+    selectOrFold({ drawn: head, box, control: head, sc, workspace: space.lead, fold: headerFolds.get(head), narrow: event.shiftKey }),
   );
   paintFoldHides(box, label, lead.foldHides, `${path}.fold_hides`);
 }
@@ -238,7 +246,6 @@ export function drawSubsectionSpace(lead: RosterOpenRow, space: Space, sc: Sideb
   label.className = SUBSECTION_LABEL_CLASS;
   label.textContent = space.name;
   head.appendChild(label);
-  decorateHeader(element, head, label, lead, space, sc, path);
   const body = document.createElement("div");
   body.className = "rows";
   const kind = space.kind;
@@ -247,6 +254,16 @@ export function drawSubsectionSpace(lead: RosterOpenRow, space: Space, sc: Sideb
     stampBucket(body, { case: "named", id: kind.id });
   }
   if (kind.case === "subsection") decorateNamedSubsection(head, label, kind.id, space.name, sc);
+  // THE ONE-SHOTS SPACE IS RINGED, AND ITS NAME LED BY THE ONE-SHOT MARK
+  // (owner ruling B22): a grey ring drawn over the space, its header and its
+  // rows, which moves no row, and the glyph a working one-shot's row draws.
+  if (kind.case === "oneShots") {
+    element.classList.add(SPACE_RING_CLASS);
+    const icon = drawOneShotIcon();
+    icon.setAttribute(SPACE_ICON_ATTRIBUTE, "one-shots");
+    label.before(icon);
+  }
+  decorateHeader(element, head, label, lead, space, sc, path);
   element.append(head, body);
   return { element, head, label, body };
 }

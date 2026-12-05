@@ -7344,3 +7344,23 @@ describe("a page the webhost is not showing gives up its graphics layers", () =>
     expect(rule).toMatch(/(?:^|;|\n)\s*height:\s*100vh/);
   });
 });
+
+describe("the one-shots ring (owner ruling B22)", () => {
+  const RING = "#ws-sidebar .sb-subsection.sb-space-ring::after";
+
+  it("draws a 0.5px inset outline in the muted grey", () => {
+    expect(declarationsOf(RING)).toMatch(/outline:\s*0\.5px solid var\(--muted\)[\s\S]*outline-offset:\s*-0\.5px/);
+  });
+
+  it("rounds the ring as the feed's selected bubble is rounded", () => {
+    expect(declarationsOf(RING)).toMatch(/border-radius:\s*6px/);
+  });
+
+  it("draws the ring on a layer inset from the rail's edges, taking no pointer", () => {
+    expect(declarationsOf(RING)).toMatch(/position:\s*absolute[\s\S]*inset:\s*0 0\.25rem[\s\S]*pointer-events:\s*none/);
+  });
+
+  it("gives the ringed space no margin or padding, so no row moves", () => {
+    expect(declarationsOf("#ws-sidebar .sb-subsection.sb-space-ring")).not.toMatch(/margin|padding/);
+  });
+});

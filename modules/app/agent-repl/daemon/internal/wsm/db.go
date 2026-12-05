@@ -153,7 +153,7 @@ type DB interface {
 	// write changed, read back in the same transaction (Selection). A
 	// workspace already current is a re-selection: only its attention
 	// marker is cleared.
-	Select(ctx context.Context, id WorkspaceID, write SelectionWrite, at time.Time) (Selection, error)
+	Select(ctx context.Context, id WorkspaceID, write SelectionWrite, narrowed *WorkspaceID, at time.Time) (Selection, error)
 	// Current reports the currently selected workspace, nil when none is.
 	Current(ctx context.Context) (*WorkspaceID, error)
 	// DataVersion answers SQLite's `PRAGMA data_version` on this handle's one
@@ -591,6 +591,9 @@ type DB interface {
 	// SetOpenSectionFolded records whether the open-workspaces section is
 	// collapsed.
 	SetOpenSectionFolded(ctx context.Context, folded bool) error
+	// SetShownSection records which of Open, Recently Merged and Backlog the
+	// section heading shows.
+	SetShownSection(ctx context.Context, section ShownSection) error
 	// SetSectionHeights records the band section heights in one write.
 	SetSectionHeights(ctx context.Context, changes []SectionHeightChange) error
 	// SidebarView loads the sidebar's view state that belongs to no row, or

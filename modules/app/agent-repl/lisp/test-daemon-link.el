@@ -1522,11 +1522,40 @@ as if it were understood."
     ;; Arrange
     (let ((conn (agent-repl-test-link--connect "127.0.0.1:9001"))
           (clicked nil))
-      (cl-letf (((symbol-function 'agent-repl-host-select-requested) (lambda (ref) (push ref clicked))))
+      (cl-letf (((symbol-function 'agent-repl-host-select-requested)
+                 (lambda (ref &optional _narrow-keys) (push ref clicked))))
         ;; Act
         (agent-repl-test-link--push conn (list :arm :select-requested :value '(:workspace (:id "w1" :dir "/w/1")))))
       ;; Assert
       (should (equal clicked '((:id "w1" :dir "/w/1")))))))
+
+(ert-deftest agent-repl-test-link-a-rail-shift-click-hands-the-host-its-narrow-keys ()
+  "A `select_requested' push carrying `narrow_keys' hands host.el the ask."
+  (agent-repl-test-link--with-harness
+    ;; Arrange
+    (let ((conn (agent-repl-test-link--connect "127.0.0.1:9001"))
+          (asked nil))
+      (cl-letf (((symbol-function 'agent-repl-host-select-requested)
+                 (lambda (_ref &optional narrow-keys) (push narrow-keys asked))))
+        ;; Act
+        (agent-repl-test-link--push conn (list :arm :select-requested
+                                               :value '(:workspace (:id "w1" :dir "/w/1") :narrow-keys t))))
+      ;; Assert
+      (should (equal asked '(t))))))
+
+(ert-deftest agent-repl-test-link-a-rail-plain-click-hands-the-host-no-narrow-keys ()
+  "A `select_requested' push without `narrow_keys' hands host.el no ask."
+  (agent-repl-test-link--with-harness
+    ;; Arrange
+    (let ((conn (agent-repl-test-link--connect "127.0.0.1:9001"))
+          (asked :unset))
+      (cl-letf (((symbol-function 'agent-repl-host-select-requested)
+                 (lambda (_ref &optional narrow-keys) (setq asked narrow-keys))))
+        ;; Act
+        (agent-repl-test-link--push conn (list :arm :select-requested
+                                               :value '(:workspace (:id "w1" :dir "/w/1")))))
+      ;; Assert
+      (should (null asked)))))
 
 (ert-deftest agent-repl-test-link-a-made-project-reaches-the-verbs-with-its-ref ()
   "A `project_created' push hands verbs.el the workspace it names."

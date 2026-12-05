@@ -1,0 +1,18 @@
+// keys_narrowing.proto — the shift-click that narrows the number keys to a
+// space, carried from the page's click through the editor to the select.
+
+syntax = "proto3";
+
+package agentrepl.v1;
+
+option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
+
+// NARROW THE NUMBER KEYS TO THE SELECTED SPACE, whatever space they are
+// narrowed to now: a shift-click on a member that is itself a space (B21 of
+// docs/PLAN-sidebar-spaces-and-leads.md). Without it a select narrows by the
+// one rule of the selection: a selection inside the narrowed space keeps the
+// narrowing, and any other narrows the keys to the selected workspace, which
+// numbers its members from 1 while it is an unfolded space with members and
+// lifts the narrowing otherwise. DELIBERATELY EMPTY: the field's presence is
+// the ask.
+message NarrowKeysToSelection {}

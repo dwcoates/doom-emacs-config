@@ -48,8 +48,15 @@ func (r *resolver) repositoryView(spaces []openNode, orphans map[ids.RepoID][]ws
 		out.Spaces = append(out.Spaces, r.openRow(space, nil, numbers, rc, repoLog))
 	}
 	r.assertRepositoryInvariant(orphans, "daemon.sidebar.repository_view", "the repo grouping", log)
+	// THE KEYS NUMBER THE SECTION SHOWN: Open's tabs, narrowed or not, or
+	// none of them while another section is shown (shownsection.go).
+	if r.state.reg.View.Shown == wsm.ShowsOpen {
+		narrowTabs(out.Spaces, r.state.reg.View.KeysNarrowedTo, r.state.selected, log)
+	} else {
+		unnumberOpen(out.Spaces)
+	}
+	r.state.spaces = out.Spaces
 	out.OpenCount = openCount(out.Spaces)
-	out.Sections = legacySections(out.Spaces)
 	return out
 }
 
@@ -63,7 +70,7 @@ func openCount(rows []*frontendv1.RosterOpenRow) *frontendv1.RosterOpenCount {
 	count := &frontendv1.RosterOpenCount{}
 	for _, row := range rosterwalk.FlattenOpen(rows) {
 		switch tab := row.GetTab().GetTab().(type) {
-		case *frontendv1.RosterOpenRowTab_Numbered:
+		case *frontendv1.RosterOpenRowTab_Numbered, *frontendv1.RosterOpenRowTab_Unnumbered:
 			count.Workspaces++
 			count.Unfolded++
 		case *frontendv1.RosterOpenRowTab_Folded:
@@ -645,16 +652,14 @@ func repoKey(repo wsm.Repository) *frontendv1.RosterRepoKey {
 
 // childrenFold states a row's children's fold, the fold of the space the
 // row's workspace leads: the ONE arm the sidebar and the Emacs tab bar both
-// draw from. An expanded fold is always `collapsible`, as the build before
-// spaces reads it: no collapse is refused.
+// draw from.
 func childrenFold(folded bool) *frontendv1.RosterOpenRowChildrenFold {
 	if folded {
 		return &frontendv1.RosterOpenRowChildrenFold{Fold: &frontendv1.RosterOpenRowChildrenFold_Collapsed{
 			Collapsed: &frontendv1.RosterOpenRowChildrenCollapsed{}}}
 	}
 	return &frontendv1.RosterOpenRowChildrenFold{Fold: &frontendv1.RosterOpenRowChildrenFold_Expanded{
-		Expanded: &frontendv1.RosterOpenRowChildrenExpanded{Collapse: &frontendv1.RosterOpenRowChildrenExpanded_Collapsible{
-			Collapsible: &frontendv1.RosterOpenRowChildrenCollapsible{}}}}}
+		Expanded: &frontendv1.RosterOpenRowChildrenExpanded{}}}
 }
 
 // untabbed is the tab of a header whose lead takes no tab (leadTakesTab).
@@ -783,6 +788,9 @@ func (r *resolver) backlogSection(backlogged []wsm.Workspace, rc rowContext, log
 	rows := &frontendv1.RosterBacklogRows{}
 	for _, ws := range sortBackloggedNewestFirst(backlogged) {
 		rows.Rows = append(rows.Rows, &frontendv1.RosterBacklogRow{Row: r.row(ws, rc, log)})
+	}
+	if r.state.reg.View.Shown == wsm.ShowsBacklog {
+		numberBacklog(rows.Rows)
 	}
 	section := &frontendv1.RosterBacklogSection{
 		Header:      sectionHeader(BacklogSectionLabel, len(rows.GetRows())),

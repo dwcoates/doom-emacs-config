@@ -98,12 +98,16 @@ func (v *verbs) selectLocked(ctx context.Context, log dlog.Logger, ws ids.Worksp
 		}
 	}
 	stamp := sidebar.SelectStamp{ID: v.mintSelection(), SwitchStartedAt: sw.StartedAt}
-	fields := dlog.Context{"history": sw.History.String(), "selection_id": stamp.ID}
+	// THE NARROWING IS DECIDED UNDER THE SELECTION LOCK and written in the
+	// select's own transaction, so the roster numbers the keys from the same
+	// decision that made the workspace current.
+	narrowed := v.deps.Sidebar.KeysNarrowedAfter(ws, sw.NarrowKeys)
+	fields := dlog.Context{"history": sw.History.String(), "selection_id": stamp.ID, "narrow_keys": sw.NarrowKeys, "keys_narrowed_to": string(*narrowed)}
 	if sw.StartedAt != nil {
 		fields["switch_started_at"] = sw.StartedAt.UTC()
 	}
 	at := v.now()
-	sel, err := v.deps.DB.Select(ctx, ws, sw.History.write(), at)
+	sel, err := v.deps.DB.Select(ctx, ws, sw.History.write(), narrowed, at)
 	if err != nil {
 		log.Error(opSelect, "could not record the selection", dlog.WithCause(fields, err))
 		return false, fmt.Errorf("select %q: %w", ws, err)

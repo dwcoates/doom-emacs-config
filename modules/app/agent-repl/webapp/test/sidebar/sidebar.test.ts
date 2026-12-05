@@ -72,6 +72,7 @@ import { recordingFailures } from "../failure-sink.js";
 import { boxRect } from "../dom-rect.js";
 import { MERGE_QUEUE_SUBJECT_CLASS } from "../../src/sidebar/merge-queue-view.js";
 import { QUEUE_CURRENT_CLASS } from "../../src/sidebar/queue-selection.js";
+import { MID_DEPLOY_CLASS } from "../../src/sidebar/mid-deploy.js";
 
 /** A storage a test can inspect, and one that throws on every access. */
 function memoryStorage(seed: Record<string, string> = {}): Storage {
@@ -214,13 +215,15 @@ describe("the preferences a page stored before the view was the daemon's", () =>
 
   it("never reach the view: a page with stored folds draws the daemon's", async () => {
     const host = document.createElement("nav");
-    mountSidebar(host, ctxFor([roster({ merged: mergedSection([row({ id: "ws-9" })], true) })]), {
-      storage: memoryStorage({ [PREFS_KEY]: JSON.stringify({ grouping: "task", folded: { merged: false } }) }),
+    const queue = mergeQueueBand([queueGroup({ id: "repo-1", queue: { head: mergingHead("w1") } })], true);
+    mountSidebar(host, ctxFor([roster({ mergeQueue: queue })]), {
+      storage: memoryStorage({ [PREFS_KEY]: JSON.stringify({ grouping: "task", folded: { "merge-queue": false } }) }),
       timers: fakeTimers(),
     });
     await settle();
-    expect(host.querySelector(".merged-section")?.classList.contains("folded")).toBe(true);
+    expect(host.querySelector(".merge-queue-section")?.classList.contains("folded")).toBe(true);
   });
+
 });
 
 describe("the rail's Recently Merged groups and section", () => {
@@ -241,7 +244,7 @@ describe("the rail's Recently Merged groups and section", () => {
     const host = document.createElement("nav");
     document.body.replaceChildren(host);
     const focus = manualFocus();
-    mountSidebar(host, ctxFor([roster({ merged: mergedSection([row({ id: "ws-9", closed: true })], false) })]), {
+    mountSidebar(host, ctxFor([roster({ shown: "recentlyMerged", merged: mergedSection([row({ id: "ws-9", closed: true })], false) })]), {
       timers: fakeTimers(),
       focusLeft: focus,
     });
@@ -253,23 +256,25 @@ describe("the rail's Recently Merged groups and section", () => {
     expect(group(host).classList.contains("folded")).toBe(want);
   });
   it.each([
-    { name: "folds the Recently Merged section once the focus leaves the page", leave: true, want: true },
-    { name: "leaves the Recently Merged section open while the focus stays", leave: false, want: false },
-  ])("$name", async ({ leave, want }) => {
+    { name: "keeps the Recently Merged section shown and unfolded once the focus leaves the page", leave: true },
+    { name: "keeps the Recently Merged section shown and unfolded while the focus stays", leave: false },
+  ])("$name", async ({ leave }) => {
     // Arrange
     const host = document.createElement("nav");
     document.body.replaceChildren(host);
     const focus = manualFocus();
-    mountSidebar(host, ctxFor([roster({ merged: mergedSection([row({ id: "ws-9", closed: true })], false) })]), {
+    mountSidebar(host, ctxFor([roster({ shown: "recentlyMerged", merged: mergedSection([row({ id: "ws-9", closed: true })], false) })]), {
       timers: fakeTimers(),
       focusLeft: focus,
     });
     await settle();
     // Act
     if (leave) focus.left("the page lost focus");
-    // Assert
-    expect(host.querySelector(".merged-section")?.classList.contains("folded")).toBe(want);
+    // Assert: NOTHING RETURNS THE RAIL TO OPEN, OR FOLDS IT, ON ITS OWN (A14).
+    const section = host.querySelector(".sb-pane > .merged-section");
+    expect([section !== null, section?.classList.contains("folded"), host.querySelector(".sb-pane > .open-section")]).toEqual([true, false, null]);
   });
+
 });
 
 /** The rail's header, with a search no test here types into. */
@@ -364,17 +369,12 @@ describe("mounting the rail: the view is the daemon's", () => {
 
   it("draws in one page a fold another page asked for, once the push carries it", async () => {
     const host = document.createElement("nav");
-    mountSidebar(
-      host,
-      ctxFor([
-        roster({ merged: mergedSection([row({ id: "ws-9" })], true) }),
-        roster({ merged: mergedSection([row({ id: "ws-9" })], false) }),
-      ]),
-      { timers: fakeTimers() },
-    );
+    const band = (collapsed: boolean) => mergeQueueBand([queueGroup({ id: "repo-1", queue: { head: mergingHead("w1") } })], collapsed);
+    mountSidebar(host, ctxFor([roster({ mergeQueue: band(true) }), roster({ mergeQueue: band(false) })]), { timers: fakeTimers() });
     await settle();
-    expect(host.querySelector(".merged-section")?.classList.contains("folded")).toBe(false);
+    expect(host.querySelector(".merge-queue-section")?.classList.contains("folded")).toBe(false);
   });
+
 });
 
 describe("mounting the rail: the search", () => {
@@ -1690,7 +1690,7 @@ describe("mounting the rail: a push that changes nothing draws nothing", () => {
 
     // Assert
     expect(await drawRecords(capture)).toEqual([
-      { operation: "sidebar.roster-draw-skipped", context: expect.objectContaining({ pushes: 1, local_causes: [] }) },
+      { operation: "sidebar.roster-draw-skipped", context: expect.objectContaining({ pushes: 1, local_causes: [] }) as unknown },
     ]);
   });
 
@@ -1728,7 +1728,12 @@ describe("mounting the rail: a push that changes nothing draws nothing", () => {
       [
         {
           operation: "sidebar.roster-draw",
-          context: expect.objectContaining({ pushes: 1, changed_streams: expect.arrayContaining(["workspaces"]), rows_drawn: 2, sections_drawn: 0 }),
+          context: expect.objectContaining({
+            pushes: 1,
+            changed_streams: expect.arrayContaining(["workspaces"]) as unknown,
+            rows_drawn: 2,
+            sections_drawn: 0,
+          }) as unknown,
         },
       ],
     ]);
@@ -2193,12 +2198,14 @@ describe("mounting the rail: the roster's four streams", () => {
   const beforeMerge = (): RosterStreams =>
     roster({
       revision: 1n,
+      shown: "recentlyMerged",
       repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1" })] })],
       merged: mergedBand([mergedGroup({ id: "repo-1", rows: [merged("ws-old")] })], false, null, 1n),
     });
   const afterMerge = (): RosterStreams =>
     roster({
       revision: 2n,
+      shown: "recentlyMerged",
       repos: [repoSection({ id: "repo-1", rows: [] })],
       merged: mergedBand([mergedGroup({ id: "repo-1", rows: [merged("ws-1"), merged("ws-old")] })], false, null, 2n),
     });
@@ -2225,8 +2232,9 @@ describe("mounting the rail: the roster's four streams", () => {
   it("holds a push that moves the merged set while pages are loaded, every stream of it", async () => {
     // Arrange / Act
     const { rail } = await heldMerge();
-    // Assert: ws-1 is still drawn open, and only there.
-    expect(whereIs(rail.host)).toEqual([true, false]);
+    // Assert: ws-1 is not yet drawn merged; Recently Merged is the section
+    // shown, so the Open section is not drawn at all.
+    expect(whereIs(rail.host)).toEqual([false, false]);
     rail.dispose();
   });
 
@@ -2257,25 +2265,6 @@ describe("mounting the rail: the roster's four streams", () => {
     rail.dispose();
   });
 
-  it("draws a page that lands while a drag holds the drawing only once the hold lets go", async () => {
-    // Arrange: the band's page 0 is asked, and a drag lifts ws-1 before it lands.
-    const pages = deferredPages();
-    const rail = mountStreams(pages.impl);
-    await rail.push(beforeMerge());
-    const first = await pages.next();
-    primaryPointer("pointerdown", rail.host.querySelector("[data-roster-row='ws-1'] > .row") as Element, 10);
-    primaryPointer("pointermove", window, 40);
-    first.answer(mergedPageAnswer(mergedRowsOf(beforeMerge().recentlyMerged.groups[0]), 0, 1n));
-    await settle();
-    const whileHeld = rail.host.querySelector(".merged-section [data-roster-row='ws-old']");
-    // Act
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    await settle();
-    // Assert
-    expect([whileHeld, rail.host.querySelector(".merged-section [data-roster-row='ws-old']") !== null]).toEqual([null, true]);
-    rail.dispose();
-  });
-
   it("logs the failed refetch with its repository and the summary's token", async () => {
     // Arrange
     const { rail, refetch } = await heldMerge();
@@ -2287,5 +2276,37 @@ describe("mounting the rail: the roster's four streams", () => {
     const record = await forwardedRecord(capture, "sidebar.merged-pages.fetch-failed");
     expect(record.context).toMatchObject({ repository: "repo-1", page: 0, kind: "transport", summary_token: "2", held: true });
     rail.dispose();
+  });
+});
+
+describe("a page of this build booting against an incumbent mid-deploy", () => {
+  /** A roster as the incumbent of an earlier build sends it: spaces, but no section menu. */
+  function incumbent(): ReturnType<typeof roster> {
+    const made = roster({ repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1" })] })] });
+    made.workspaces.sectionMenu = undefined;
+    return made;
+  }
+
+  it("draws the mid-deploy line in the Open section", async () => {
+    // Arrange
+    const host = document.createElement("nav");
+    document.body.replaceChildren(host);
+    // Act
+    mountSidebar(host, ctxFor([incumbent()]));
+    await settle();
+    // Assert
+    expect(host.querySelector(`.sb-pane > .open-section .${MID_DEPLOY_CLASS}`) !== null).toBe(true);
+  });
+
+  it("records no failure", async () => {
+    // Arrange
+    const host = document.createElement("nav");
+    document.body.replaceChildren(host);
+    const failures = recordingFailures();
+    // Act
+    mountSidebar(host, ctxFor([incumbent()], {}, failures));
+    await settle();
+    // Assert
+    expect(failures.cases).toEqual([]);
   });
 });

@@ -38,6 +38,7 @@ import {
   RosterMergeQueueSectionSchema,
   RosterOpenRowSchema,
   RosterOpenSectionSchema,
+  RosterOpenRowTabSchema,
   RosterRowSchema,
   type RosterCurrentWorkspace,
   type RosterBacklogRow,
@@ -55,6 +56,7 @@ import {
   type RosterRepoKey,
   type RosterSectionCount,
   type RosterSectionHeader,
+  type WorkspaceRoster,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { changedStreams, type RosterStreamName, type RosterStreams } from "./roster-streams.js";
 import type { RepositoryRef, WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
@@ -134,6 +136,7 @@ import { countNoun } from "../count-noun.js";
 import { formatAge } from "../duration.js";
 import { paintRecencyGutters, recencyGutters } from "./recency-gutters.js";
 import { drawMidDeployNotice } from "./mid-deploy.js";
+import { drawRosterShownSection, drawSectionMenu, makeSectionHeading, type ShownSection } from "./section-heading.js";
 import { paintTabNumbers, tabNumbers } from "./tab-numbers.js";
 import { drawRosterOpenCount, openCountText } from "./open-count.js";
 
@@ -258,7 +261,7 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
   const dragScope = openScope(rail);
   const removeDrag = installArrangeDrag(dragScope.context, roster, drawnRefs(() => repos.values()));
   /** The open section, and the box its repository sections are placed in. */
-  let open: DrawnSection<{ open: RosterOpenSection; count: string }, Drawn & { body: HTMLElement }> | null = null;
+  let open: DrawnSection<{ open: RosterOpenSection; count: string; plain: boolean }, Drawn & { body: HTMLElement }> | null = null;
   let backlog: DrawnSection<RosterBacklogSection, DrawnBacklogSection> | null = null;
   let merged: DrawnSection<{ summary: RosterMergedSection; pages: number }> | null = null;
   let mergeQueue: DrawnSection<{ queue: RosterMergeQueueSection; coldGated: ColdGated }> | null = null;
@@ -304,12 +307,14 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
    * answers what the rows kept in their sections changed, and how many
    * slots and counts were repainted.
    */
-  const drawWorkspaces = (u: RosterStreams["workspaces"], discarded: Array<DrawnSection<unknown>>): WorkspacesDrawn => {
+  const drawWorkspaces = (
+    u: RosterStreams["workspaces"],
+    discarded: Array<DrawnSection<unknown>>,
+    shown: ShownSection,
+    midDeploy: boolean,
+  ): WorkspacesDrawn => {
     const path = "WorkspaceRoster";
     const repository = requireMessage(u.repository, `${path}.repository`);
-    // A DAEMON OF THE BUILD BEFORE SPACES, STILL SERVING MID-DEPLOY, sends no
-    // space (`mid-deploy.ts`): the Open section says so in place of its rows.
-    const midDeploy = rail.midDeploy.drawn(repository);
     const backlogWire = requireMessage(u.backlog, `${path}.backlog`);
     const openWire = requireMessage(u.open, `${path}.open`);
     const openCount = openCountText(
@@ -327,7 +332,9 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
       kept_.moved += r.moved;
     };
     let repainted = 0;
-    for (const { row: lead, path: spacePath, space } of repositorySpaces(repository, `${path}.repository`)) {
+    // A DAEMON OF AN EARLIER BUILD, STILL SERVING MID-DEPLOY (`mid-deploy.ts`),
+    // has none of its spaces drawn: the Open section says so in their place.
+    for (const { row: lead, path: spacePath, space } of midDeploy ? [] : repositorySpaces(repository, `${path}.repository`)) {
       const key = space.kind.repository.id;
       if (nextRepos.has(key)) {
         throw new MalformedView(`${spacePath}.space.kind.repository.key`, `repository ${key} has two spaces`);
@@ -385,22 +392,23 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
     // flashed its bar. The section keeps its box and its scroll position.
     if (
       open !== null &&
+      open.wire.plain === midDeploy &&
       open.wire.count !== openCount &&
       !open.drawn.element.hasAttribute(REARRANGED_ATTRIBUTE) &&
       equals(RosterOpenSectionSchema, open.wire.open, openWire)
     ) {
       paintOpenCount(open.drawn.element, openCount);
-      open.wire = { open: openWire, count: openCount };
+      open.wire = { open: openWire, count: openCount, plain: midDeploy };
       repainted += 1;
     }
     open = keepOrDraw(
       open,
-      { open: openWire, count: openCount },
-      (a, b) => a.count === b.count && equals(RosterOpenSectionSchema, a.open, b.open),
+      { open: openWire, count: openCount, plain: midDeploy },
+      (a, b) => a.plain === b.plain && a.count === b.count && equals(RosterOpenSectionSchema, a.open, b.open),
       (scoped) => {
         const body = document.createElement("div");
         body.className = OPEN_REGION_CLASS;
-        return { element: drawRosterOpenSection(openWire, { body, openCount }, scoped, `${path}.open`), body };
+        return { element: drawRosterOpenSection(openWire, { body, openCount }, scoped, `${path}.open`, !midDeploy), body };
       },
       discarded,
     );
@@ -412,14 +420,21 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
     // EVERY PUSH RENUMBERS EVERY OPEN ROW, kept sections too: a tab opened
     // anywhere shifts the numbers of rows whose own wire did not change.
     // Each paints only the slots whose value changed, and says how many.
-    repainted += paintTabNumbers(open.drawn.body, tabNumbers(repository, `${path}.repository`));
-    // Every switch moves every reach, so every push repaints every gutter too.
-    repainted += paintRecencyGutters(open.drawn.body, recencyGutters(repository, `${path}.repository`));
+    if (!midDeploy) {
+      repainted += paintTabNumbers(open.drawn.body, tabNumbers(repository, `${path}.repository`));
+      // Every switch moves every reach, so every push repaints every gutter too.
+      repainted += paintRecencyGutters(open.drawn.body, recencyGutters(repository, `${path}.repository`));
+    }
 
+    // THE BACKLOG IS DRAWN ONLY WHILE IT IS THE SECTION SHOWN
+    // (`section-heading.ts`, owner ruling A6); otherwise it is let go.
     // THE BACKLOG'S ROWS ARE KEYED as a repository's are: a push that
     // changed only its rows keeps the section and draws the rows it changed.
     const backlogPath = `${path}.backlog`;
-    if (backlog !== null && untouched(backlog) && !equals(RosterBacklogSectionSchema, backlog.wire, backlogWire) && sameButBacklogRows(backlog.wire, backlogWire)) {
+    if (shown !== "backlog") {
+      if (backlog !== null) discarded.push(backlog);
+      backlog = null;
+    } else if (backlog !== null && untouched(backlog) && !equals(RosterBacklogSectionSchema, backlog.wire, backlogWire) && sameButBacklogRows(backlog.wire, backlogWire)) {
       tally(
         reconcileKeyedRegions(
           [{ kept: backlog.drawn.rows, rows: pathedBacklogRows(requireMessage(backlogWire.backlogRows, `${backlogPath}.backlog_rows`), `${backlogPath}.backlog_rows`) }],
@@ -459,33 +474,43 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
       const discarded: Array<DrawnSection<unknown>> = [];
       fresh = [];
       let workspacesDrawn: WorkspacesDrawn = { rows: { drawn: 0, removed: 0, moved: 0 }, repainted: 0 };
+      // THE MID-DEPLOY STATE IS DECIDED FIRST (`mid-deploy.ts`): nothing reads
+      // the section menu of a roster the incumbent of an earlier build sent,
+      // which carries none. In the state, Open is the section shown.
+      const midDeploy = rail.midDeploy.drawn(u.workspaces);
+      const shown: ShownSection = midDeploy ? "open" : shownOf(u.workspaces);
       // A STREAM THE PUSH DID NOT REPLACE IS THE SNAPSHOT ALREADY DRAWN: its
       // sections are kept as they stand, uncompared.
-      if (open === null || backlog === null || changed.includes("workspaces") || workspacesRearranged()) {
-        workspacesDrawn = drawWorkspaces(u.workspaces, discarded);
+      if (open === null || (shown === "backlog" && backlog === null) || changed.includes("workspaces") || workspacesRearranged()) {
+        workspacesDrawn = drawWorkspaces(u.workspaces, discarded, shown, midDeploy);
       } else {
         for (const section of repos.values()) {
           keep(section).drawn.regions.forEach((rows) => remarkKeyedRows(rows, rail.attention));
         }
         keep(open);
-        remarkKeyedRows(keep(backlog).drawn.rows, rail.attention);
+        if (backlog !== null) remarkKeyedRows(keep(backlog).drawn.rows, rail.attention);
       }
       const openDrawn = requireDrawn(open, "the open section");
-      const backlogDrawn = requireDrawn(backlog, "the backlog");
       // THE RECENTLY MERGED SECTION is the summary and the pages loaded beside
-      // it (`merged-pages.ts`), drawn anew when either moved.
+      // it (`merged-pages.ts`), drawn anew when either moved, and DRAWN ONLY
+      // WHILE IT IS THE SECTION SHOWN (`section-heading.ts`).
       const mergedWire = u.recentlyMerged;
       const pages = rail.mergedPages.version();
-      merged =
-        merged !== null && untouched(merged) && merged.wire.summary === mergedWire && merged.wire.pages === pages
-          ? keep(merged)
-          : keepOrDraw(
-              merged,
-              { summary: mergedWire, pages },
-              (a, b) => a.pages === b.pages && equals(RosterMergedSectionSchema, a.summary, b.summary),
-              (scoped) => ({ element: drawRosterMergedSection(mergedWire, rail.mergedPages, scoped, "RosterPush.recently_merged") }),
-              discarded,
-            );
+      if (shown !== "recentlyMerged") {
+        if (merged !== null) discarded.push(merged);
+        merged = null;
+      } else {
+        merged =
+          merged !== null && untouched(merged) && merged.wire.summary === mergedWire && merged.wire.pages === pages
+            ? keep(merged)
+            : keepOrDraw(
+                merged,
+                { summary: mergedWire, pages },
+                (a, b) => a.pages === b.pages && equals(RosterMergedSectionSchema, a.summary, b.summary),
+                (scoped) => ({ element: drawRosterMergedSection(mergedWire, rail.mergedPages, scoped, "RosterPush.recently_merged") }),
+                discarded,
+              );
+      }
       // THE QUEUE'S LINES READ THE STANDING COLD GATES (cold-gate-name.ts),
       // which ride the workspaces stream, so a gate raised or answered draws
       // the section anew though the queue's own stream is unchanged.
@@ -511,14 +536,26 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
         workspaces.current === undefined
           ? null
           : drawRosterCurrentWorkspace(workspaces.current, "WorkspaceRoster.current");
-      // A SECTION LEFT OUT OF THE RAIL (`HeadedBoxShape.leftOut`) is not
-      // placed, so each section placed stands beside the one drawn next to
-      // it, which the stylesheet's rules between sections read.
+      // ONE OF OPEN, RECENTLY MERGED AND BACKLOG IS PLACED (owner ruling A6,
+      // `section-heading.ts`): the section the menu shows, where the Open
+      // section stands, its header the heading whose menu picks among the
+      // three; the other two are not placed at all. A SECTION LEFT OUT OF
+      // THE RAIL (`HeadedBoxShape.leftOut`, the Merge Queue with no group) is
+      // not placed either, so each section placed stands beside the one drawn
+      // next to it, which the stylesheet's rules between sections read.
+      const shownSection = requireDrawn(
+        { open: openDrawn, recentlyMerged: merged, backlog }[shown],
+        `the ${shown} section, the one shown`,
+      ).drawn.element;
+      // MID-DEPLOY THE OPEN SECTION'S HEADING IS PLAIN: no menu, so no
+      // show_section is asked of the incumbent.
+      if (!midDeploy) {
+        const menuPath = "WorkspaceRoster.section_menu";
+        drawSectionMenu(shownSection, requireMessage(workspaces.sectionMenu, menuPath), menuPath, rail.ctx);
+      }
       const placedSections = placeChildren(
         pane,
-        [openDrawn.drawn.element, mergeQueue.drawn.element, merged.drawn.element, backlogDrawn.drawn.element].filter(
-          (element) => !element.hidden,
-        ),
+        [shownSection, mergeQueue.drawn.element].filter((element) => !element.hidden),
       );
 
       // Disposed only once every kept section has moved into the new drawing,
@@ -551,7 +588,8 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
           repo_sections: repos.size,
           merged_groups: mergedWire.groups.length,
           merge_queue_groups: mergeQueueWire.groups.length,
-          backlog_rows: backlogDrawn.wire.backlogRows?.rows.length ?? 0,
+          shown_section: shown,
+          backlog_rows: backlog?.wire.backlogRows?.rows.length ?? 0,
           redrawn_sections: draw.sectionsDrawn,
           redrawn_rows: draw.rowsDrawn,
           removed_rows: draw.rowsRemoved,
@@ -578,6 +616,12 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
       pane.replaceChildren();
     },
   };
+}
+
+/** Which section U's heading shows (`section-heading.ts`): Open, Recently Merged or Backlog. */
+function shownOf(u: WorkspaceRoster): ShownSection {
+  const path = "WorkspaceRoster.section_menu";
+  return drawRosterShownSection(requireMessage(u.sectionMenu, path).shown, `${path}.shown`);
 }
 
 /** SECTION, which every draw has drawn by the time it is read; WHAT names it for the invariant. */
@@ -648,7 +692,9 @@ function headerSkeleton(lead: RosterOpenRow): void {
   // away: the header is rewired in place (`repaintSpaceHeader`), so only a
   // collapsed fold is a reason to draw the space anew.
   if (lead.childrenFold?.fold.case !== "collapsed") lead.childrenFold = undefined;
-  if (lead.tab?.tab.case === "numbered") lead.tab.tab.value.number = 0;
+  // A header's slot is drawn for every tab arm but `untabbed`; its number
+  // (or none, `unnumbered`) is painted after every draw.
+  if (lead.tab !== undefined && lead.tab.tab.case !== "untabbed") lead.tab = create(RosterOpenRowTabSchema, { tab: { case: "folded", value: {} } });
   lead.foldHides = undefined;
   lead.recencyGutter = undefined;
   // A block's rows are drawn with the space, but their tabs are painted.
@@ -679,10 +725,6 @@ function sameButRows(a: RosterOpenRow, b: RosterOpenRow): boolean {
 
 /** Whether two backlogs differ in their rows at most: the same header, fold and height. */
 function sameButBacklogRows(a: RosterBacklogSection, b: RosterBacklogSection): boolean {
-  // AN EMPTY BACKLOG IS LEFT OUT of the rail (`drawRosterBacklogSection`),
-  // so a count that reaches or leaves zero draws the section anew.
-  const empty = (u: RosterBacklogSection): boolean => (u.header?.count?.workspaces ?? 0) === 0;
-  if (empty(a) || empty(b)) return false;
   const left = clone(RosterBacklogSectionSchema, a);
   const right = clone(RosterBacklogSectionSchema, b);
   for (const section of [left, right]) {
@@ -720,7 +762,7 @@ export function paintRepositorySpace(element: HTMLElement, lead: RosterOpenRow, 
  * count changed.
  */
 function paintSectionCount(section: HTMLElement, u: SectionHeader, path: string): boolean {
-  const count = section.querySelector<HTMLElement>(":scope > .repo-head > [data-section-count]");
+  const count = section.querySelector<HTMLElement>(":scope > .repo-head [data-section-count]");
   if (count === null) throw new Error(`invariant: ${path}'s section is drawn with no count`);
   const text = sectionCountText(u, path);
   if (count.textContent === text) return false;
@@ -785,25 +827,26 @@ export const OPEN_COUNT_CLASS = "sb-open-count";
  * new-project "+" (`new-project.ts`), where a repository's header carries its
  * new-subsection "+".
  *
- * Its fold is the daemon's, like every section's.
+ * IT NEVER FOLDS (owner ruling A6): its header, while it is the section shown,
+ * is the section heading (`section-heading.ts`), whose click drops the menu
+ * of the three sections.
  */
 export function drawRosterOpenSection(
   u: RosterOpenSection,
   view: DrawnGroupingView,
   sc: SidebarContext,
   path: string,
+  heading = true,
 ): HTMLElement {
-  const section = daemonFoldedBox(OPEN_FOLD_KEY, drawRosterSectionFold(u.fold, `${path}.fold`), sc);
+  const section = foldedBox(OPEN_FOLD_KEY, false);
   section.classList.add(OPEN_SECTION_CLASS);
-  const header = drawFoldHeader(
-    drawSectionLabel(requireMessage(u.label, `${path}.label`), `${path}.label`),
-    section,
-    sectionFold(sc, OPEN_FOLD_KEY, { case: "open", value: {} }),
-  );
+  const header = drawPlainHeader(drawSectionLabel(requireMessage(u.label, `${path}.label`), `${path}.label`));
   const count = document.createElement("span");
   count.className = OPEN_COUNT_CLASS;
   paintOpenCountText(count, view.openCount);
   header.append(count, drawNewProjectControl(sc));
+  // MID-DEPLOY (`mid-deploy.ts`) THE HEADING IS PLAIN: its label and count, no menu.
+  if (heading) makeSectionHeading(section, header, sc.dropdowns);
   section.appendChild(header);
   section.appendChild(view.body);
   return section;
@@ -903,6 +946,12 @@ export interface HeadedBoxShape<H extends SectionHeader = SectionHeader> {
    * a drag of its rule sets (section-resize.ts): its wire carries `height`.
    */
   resizable?: true;
+  /**
+   * One of the three sections the heading's menu picks among (Recently
+   * Merged, Backlog; `section-heading.ts`): its header is the section
+   * heading, and it NEVER FOLDS, so its wire's fold is not read.
+   */
+  heading?: true;
 }
 
 /**
@@ -942,13 +991,16 @@ export function drawHeadedBox<H extends SectionHeader>(
   shape: HeadedBoxShape<H>,
   body: () => HTMLElement,
 ): HTMLElement {
-  const section = daemonFoldedBox(shape.foldKey, drawRosterSectionFold(u.fold, `${path}.fold`), sc);
+  const section =
+    shape.heading === true
+      ? foldedBox(shape.foldKey, false)
+      : daemonFoldedBox(shape.foldKey, drawRosterSectionFold(u.fold, `${path}.fold`), sc);
   section.classList.add(shape.className);
   const header = requireMessage(u.header, `${path}.header`);
   const head = drawRosterSectionHeader(
     header,
     section,
-    sectionFold(sc, shape.foldKey, shape.target),
+    shape.heading === true ? null : sectionFold(sc, shape.foldKey, shape.target),
     `${path}.header`,
     shape.countless === true,
   );
@@ -963,6 +1015,7 @@ export function drawHeadedBox<H extends SectionHeader>(
     return section;
   }
   shape.decorateHeader?.(head, section);
+  if (shape.heading === true) makeSectionHeading(section, head, sc.dropdowns);
   section.appendChild(head);
   section.appendChild(drawnBody);
   return section;
@@ -1020,7 +1073,7 @@ export function drawRosterMergedSection(
         header.appendChild(drawMergedTodayCount(mergedSectionFacts(facts), sc));
         section.toggleAttribute(MERGED_PARTLY_LOADED_ATTRIBUTE, partly);
       },
-      resizable: true,
+      heading: true,
     },
     groups,
     true,
@@ -1047,7 +1100,7 @@ export function drawGroupedSection(
   u: HeadedBoxWire,
   sc: SidebarContext,
   path: string,
-  shape: Pick<HeadedBoxShape, "foldKey" | "className" | "target" | "decorateHeader" | "resizable">,
+  shape: Pick<HeadedBoxShape, "foldKey" | "className" | "target" | "decorateHeader" | "resizable" | "heading">,
   groups: HTMLElement[],
   counted = false,
 ): HTMLElement {
@@ -1058,7 +1111,9 @@ export function drawGroupedSection(
     {
       ...shape,
       ...(counted ? {} : { countless: true as const }),
-      leftOut: { when: () => groups.length === 0, attribute: GROUPLESS_ATTRIBUTE },
+      // THE SECTION SHOWN IS NEVER LEFT OUT: its heading is how another
+      // section is picked.
+      ...(shape.heading === true ? {} : { leftOut: { when: () => groups.length === 0, attribute: GROUPLESS_ATTRIBUTE } }),
     },
     () => {
       const region = document.createElement("div");
@@ -1401,12 +1456,7 @@ export function drawRosterBacklogSection(
       foldKey: BACKLOG_FOLD_KEY,
       className: BACKLOG_SECTION_CLASS,
       target: { case: "backlog", value: {} },
-      resizable: true,
-      leftOut: {
-        when: (header, headerPath) =>
-          drawRosterSectionCount(requireMessage(header.count, `${headerPath}.count`), `${headerPath}.count`) === 0,
-        attribute: "data-backlog-empty",
-      },
+      heading: true,
     },
     () => drawRows(rows, `${path}.backlog_rows`),
   );
@@ -1416,12 +1466,13 @@ export function drawRosterBacklogSection(
 export function drawRosterSectionHeader(
   u: SectionHeader,
   section: HTMLElement,
-  gesture: FoldGesture,
+  gesture: FoldGesture | null,
   path: string,
   countless = false,
 ): HTMLElement {
   const label = drawSectionLabel(requireMessage(u.label, `${path}.label`), `${path}.label`);
-  const header = drawFoldHeader(label, section, gesture);
+  // A HEADING'S HEADER NEVER FOLDS (`section-heading.ts`): GESTURE is null.
+  const header = gesture === null ? drawPlainHeader(label) : drawFoldHeader(label, section, gesture);
   if (countless) {
     if (u.count !== undefined) throw new MalformedView(`${path}.count`, "this section's header carries no count");
     return header;
@@ -1447,10 +1498,16 @@ export function drawRosterSectionHeader(
  * after.
  */
 export function drawFoldHeader(label: HTMLElement, section: HTMLElement, gesture: FoldGesture): HTMLElement {
+  const header = drawPlainHeader(label);
+  foldOnClick(header, section, gesture);
+  return header;
+}
+
+/** A `repo-head` holding LABEL, which folds nothing: the section heading's (`section-heading.ts`). */
+function drawPlainHeader(label: HTMLElement): HTMLElement {
   const header = document.createElement("div");
   header.className = "repo-head";
   header.appendChild(label);
-  foldOnClick(header, section, gesture);
   return header;
 }
 

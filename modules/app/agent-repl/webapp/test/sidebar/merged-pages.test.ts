@@ -229,14 +229,14 @@ describe("mergedRowAtMs", () => {
   });
 });
 
-describe("loading as the band folds and opens", () => {
-  it("loads nothing while the section is folded", () => {
+describe("loading as the band is drawn and let go", () => {
+  it("loads the drawn band's pages whatever its wire fold, which this build never reads", () => {
     // Arrange
     const h = harness();
     // Act
     const verdict = h.pages.agree(mergedBand([groupOf("r1", 3)], true), "s");
     // Assert
-    expect([verdict, h.asks.length]).toEqual(["draw", 0]);
+    expect([verdict, h.asks.length]).toEqual(["draw", 1]);
   });
 
   it("loads nothing while the band is not drawn", () => {
@@ -298,25 +298,25 @@ describe("loading as the band folds and opens", () => {
     expect([loadedIds(h.pages, group), h.pages.version() > before, h.changes()]).toEqual([[["ws-r1-0", "ws-r1-1", "ws-r1-2"]], true, 1]);
   });
 
-  it("lets every loaded page go when the section folds", async () => {
+  it("lets every loaded page go once the band is not drawn", async () => {
     // Arrange
     const h = harness();
     const group = groupOf("r1", 3);
     h.pages.agree(openBand([group]), "s");
     await h.answer("r1", 0, mergedRowsOf(group), 1n);
     // Act
-    h.pages.agree(mergedBand([group], true), "s");
+    h.pages.agree(null, "s");
     // Assert
     expect(h.pages.loaded(group, "g").rows).toBe(0);
   });
 
-  it("drops a page that lands after the section folded", async () => {
+  it("drops a page that lands after the band stopped being drawn", async () => {
     // Arrange
     const h = harness();
     const group = groupOf("r1", 3);
     h.pages.agree(openBand([group]), "s");
     const [ask] = h.asks;
-    h.pages.agree(mergedBand([group], true), "s");
+    h.pages.agree(null, "s");
     const capture = captureLogRecords("debug");
     // Act
     ask.answer(mergedPageAnswer(mergedRowsOf(group), 0, 1n));
@@ -580,9 +580,9 @@ describe("the draw rule: pages are drawn only beside the summary they agree with
     expect(h.pages.agree(openBand([group], 2n), "s")).toBe("draw");
   });
 
-  it("holds nothing while the section is folded, whatever the token", async () => {
-    const { h, group } = await loadedAt1();
-    expect([h.pages.agree(mergedBand([group], true, null, 2n), "s"), h.asks.length]).toEqual(["draw", 0]);
+  it("holds nothing while the band is not drawn, whatever the token", async () => {
+    const { h } = await loadedAt1();
+    expect([h.pages.agree(null, "s"), h.asks.length]).toEqual(["draw", 0]);
   });
 
   it("logs the hold with the summary's token and every page that disagrees", async () => {

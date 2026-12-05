@@ -2401,7 +2401,7 @@ func TestSelectAnswersTheRowsItChangedAsTheStoreHoldsThem(t *testing.T) {
 			}
 
 			// Act
-			got, err := s.Select(context.Background(), id, write, instant.Add(2*time.Hour))
+			got, err := s.Select(context.Background(), id, write, nil, instant.Add(2*time.Hour))
 
 			// Assert
 			if err != nil {
@@ -2436,7 +2436,7 @@ func TestSelectAnswersTheFoldsAsTheyStand(t *testing.T) {
 	w := newSelectionFoldWorld(t, s)
 
 	// Act
-	got, err := s.Select(context.Background(), w.child.ID, SelectRecording, instant)
+	got, err := s.Select(context.Background(), w.child.ID, SelectRecording, nil, instant)
 
 	// Assert
 	if err != nil {
@@ -2459,7 +2459,7 @@ func TestSelectAnswersOnlyTheSelectedRowWhenAParentsChildrenFoldStands(t *testin
 	}
 
 	// Act
-	got, err := s.Select(context.Background(), w.child.ID, SelectRecording, instant)
+	got, err := s.Select(context.Background(), w.child.ID, SelectRecording, nil, instant)
 
 	// Assert
 	if err != nil {
@@ -2486,7 +2486,7 @@ func TestSelectAnswersNoSubsectionForAWorkspaceInNone(t *testing.T) {
 	ws := testWorkspace(t, s)
 
 	// Act
-	got, err := s.Select(context.Background(), ws.ID, SelectRecording, instant)
+	got, err := s.Select(context.Background(), ws.ID, SelectRecording, nil, instant)
 
 	// Assert
 	if err != nil {
@@ -2502,7 +2502,7 @@ func TestSelectRefusesAnUnknownWorkspace(t *testing.T) {
 	s, log := testStore(t)
 
 	// Act
-	_, err := s.Select(context.Background(), "nobody", SelectRecording, instant)
+	_, err := s.Select(context.Background(), "nobody", SelectRecording, nil, instant)
 
 	// Assert -- a refusal the caller answers, recorded as every write
 	// naming no record is.
@@ -2524,7 +2524,7 @@ func TestSelectIsAtomicWithItsAttentionClear(t *testing.T) {
 		BEGIN SELECT RAISE(ABORT, 'the clear failed'); END`)
 
 	// Act
-	_, err := s.Select(context.Background(), w.root.ID, SelectRecording, instant.Add(time.Hour))
+	_, err := s.Select(context.Background(), w.root.ID, SelectRecording, nil, instant.Add(time.Hour))
 
 	// Assert -- the failed clear rolls the selection back with it.
 	if err == nil {
@@ -2557,7 +2557,7 @@ func TestSelectingAnotherWorkspaceLeavesTheFirstsAttentionSet(t *testing.T) {
 	}
 
 	// Act
-	if _, err := s.Select(context.Background(), w.other.ID, SelectRecording, instant); err != nil {
+	if _, err := s.Select(context.Background(), w.other.ID, SelectRecording, nil, instant); err != nil {
 		t.Fatalf("Select: %v", err)
 	}
 
@@ -2618,7 +2618,7 @@ func TestSelectPanicsOnAnUnknownWrite(t *testing.T) {
 	}()
 
 	// Act
-	_, _ = s.Select(context.Background(), ws.ID, SelectionWrite(99), instant)
+	_, _ = s.Select(context.Background(), ws.ID, SelectionWrite(99), nil, instant)
 }
 
 // mustSetCurrent makes ID current at AT.
@@ -2936,5 +2936,65 @@ func TestABackloggingThatFailsWritesAndRecordsNoUnparenting(t *testing.T) {
 	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.wsm.set_backlogged",
 		Match: func(r dlog.Record) bool { return r.Context["workspace"] == string(child.ID) }}); !ok {
 		t.Fatalf("records = %v, want the failed write recorded at error with its workspace", log.Records())
+	}
+}
+
+func TestSelectRecordsTheKeysNarrowingBesideTheSelection(t *testing.T) {
+	tests := []struct {
+		name     string
+		before   *WorkspaceID
+		narrowed func(w selectionFoldWorld) *WorkspaceID
+	}{
+		{name: "a narrowing", narrowed: func(w selectionFoldWorld) *WorkspaceID { return &w.root.ID }},
+		{name: "no narrowing clears the last", narrowed: func(selectionFoldWorld) *WorkspaceID { return nil }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s, _ := testStore(t)
+			w := newSelectionFoldWorld(t, s)
+			if _, err := s.Select(context.Background(), w.other.ID, SelectRecording, &w.other.ID, instant); err != nil {
+				t.Fatalf("Select: %v", err)
+			}
+			want := tt.narrowed(w)
+
+			// Act
+			got, err := s.Select(context.Background(), w.child.ID, SelectRecording, want, instant.Add(time.Minute))
+
+			// Assert
+			if err != nil {
+				t.Fatalf("Select: %v", err)
+			}
+			if !reflect.DeepEqual(got.KeysNarrowedTo, want) {
+				t.Fatalf("Selection.KeysNarrowedTo = %v, want %v", got.KeysNarrowedTo, want)
+			}
+			view, err := s.SidebarView(context.Background())
+			if err != nil {
+				t.Fatalf("SidebarView: %v", err)
+			}
+			if !reflect.DeepEqual(view.KeysNarrowedTo, want) {
+				t.Fatalf("the stored narrowing = %v, want %v", view.KeysNarrowedTo, want)
+			}
+		})
+	}
+}
+
+func TestAReselectionStillRecordsTheKeysNarrowing(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	w := newSelectionFoldWorld(t, s)
+	if _, err := s.Select(context.Background(), w.child.ID, SelectRecording, nil, instant); err != nil {
+		t.Fatalf("Select: %v", err)
+	}
+
+	// Act: a shift-click on the selection narrows to it.
+	got, err := s.Select(context.Background(), w.child.ID, SelectRecording, &w.child.ID, instant.Add(time.Minute))
+
+	// Assert
+	if err != nil {
+		t.Fatalf("Select: %v", err)
+	}
+	if !got.Again || got.KeysNarrowedTo == nil || *got.KeysNarrowedTo != w.child.ID {
+		t.Fatalf("Selection = again %v, narrowed %v, want a re-selection narrowed to %s", got.Again, got.KeysNarrowedTo, w.child.ID)
 	}
 }

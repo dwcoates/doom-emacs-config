@@ -93,6 +93,14 @@ export function drawSectionHeight(section: HTMLElement, foldKey: string, wire: n
 /** The four sections top to bottom, as the pane draws them. */
 const SECTION_ORDER = [OPEN_SECTION_CLASS, MERGE_QUEUE_SECTION_CLASS, MERGED_SECTION_CLASS, BACKLOG_SECTION_CLASS] as const;
 
+/**
+ * Whether SECTION is the section the heading shows (Open, Recently Merged or
+ * Backlog; `section-heading.ts`), which stands where the Open section stands
+ * and, like it, is never sized: it fills what the bands below leave.
+ */
+const isShownSection = (section: Element): boolean =>
+  [OPEN_SECTION_CLASS, MERGED_SECTION_CLASS, BACKLOG_SECTION_CLASS].some((className) => section.classList.contains(className));
+
 /** Whether SECTION is drawn open in its pane. */
 const isOpen = (section: Element): boolean => !(section as HTMLElement).hidden && !section.classList.contains(FOLDED_CLASS);
 
@@ -113,7 +121,11 @@ export function resizePair(lower: HTMLElement): ResizePair | null {
   if (!isOpen(lower)) return null;
   const pane = lower.parentElement;
   if (pane === null) return null;
-  const sections = SECTION_ORDER.map((cls) => pane.querySelector<HTMLElement>(`:scope > .${cls}`));
+  // THE PANE'S OWN ORDER: the section shown stands first, where the Open
+  // section stands, whichever of the three it is (`section-heading.ts`).
+  const sections = [...pane.children].filter(
+    (el): el is HTMLElement => el instanceof HTMLElement && SECTION_ORDER.some((cls) => el.classList.contains(cls)),
+  );
   const at = sections.indexOf(lower);
   const upper = sections.slice(0, Math.max(at, 0)).reverse().find((section) => section !== null && isOpen(section)) ?? null;
   return upper === null ? null : { upper, lower };
@@ -254,7 +266,7 @@ export function installSectionResize(
     if (pressed === null) return;
     const { grip, pair } = pressed;
     event.preventDefault();
-    const sizing = pair.upper.classList.contains(OPEN_SECTION_CLASS) ? [pair.lower] : [pair.upper, pair.lower];
+    const sizing = isShownSection(pair.upper) ? [pair.lower] : [pair.upper, pair.lower];
     const upperFit = measuredSection(pair.upper, fitOf);
     const lowerFit = measuredSection(pair.lower, fitOf);
     const startY = event.clientY;
@@ -341,7 +353,7 @@ export function installSectionResize(
     if (pressed === null) return;
     const { grip, pair } = pressed;
     event.preventDefault();
-    const bands = pair.upper.classList.contains(OPEN_SECTION_CLASS) ? [pair.lower] : [pair.upper, pair.lower];
+    const bands = isShownSection(pair.upper) ? [pair.lower] : [pair.upper, pair.lower];
     const { pieces, change } = sizedPieces(bands.map((section) => ({ section, lines: null })));
     log.info("a sidebar rule was double clicked: asking the daemon to fit the sections beside it", {
       operation: "sidebar.section-resize.fit",

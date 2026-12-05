@@ -15,15 +15,23 @@ The settled rulings and their reasons are in
 - THE OPEN SECTION IS ONE TREE (`frontend.v1.RosterRepositoryView.spaces`):
   each repository's LEAD at a root, a space's members its lead's children. A
   row carrying `RosterOpenRow.space` is drawn as that space's header in place
-  of the standard row (`space-header.ts`); every other row is the standard row
+  of the standard row (`space-header.ts`: a repository's header, or a
+  subsection's; the one-shots space adds the grey ring, `sb-space-ring`, and
+  the one-shot mark before its name, drawn by `status-mark.ts`
+  `drawOneShotIcon`); every other row is the standard row
   (`row.ts`). `entries.ts` is the one walk of the tree and holds where a space
   may stand; `roster.ts` is the one drawer.
-- `RosterRepositoryView.sections` is the shape the build before spaces reads,
-  served beside `spaces` for one release, and no module draws from it.
-  `mid-deploy.ts` is its one reader, for presence alone: a roster whose
-  `sections` lists a repository and whose `spaces` lists none comes from a
-  daemon of that build still serving mid-deploy, and the Open section says so
-  in place of its rows and asks no space fold until `spaces` return.
+- `WorkspaceRoster.section_menu` is always set by this build's daemon, and
+  never by the incumbent of an earlier build a deploy hands over from.
+  `mid-deploy.ts` `incumbentRoster` is the one reader of its absence: a roster
+  with no `section_menu` comes from that incumbent, still serving mid-deploy,
+  and the predicate runs on each push before anything reads the menu
+  (`roster.ts` `drawCounted`, `sidebar.ts`'s merged pages). While in the
+  state the Open section draws its plain heading with no menu and the
+  mid-deploy line in place of its rows, draws none of the roster's spaces,
+  and no fold or `show_section` is asked until a roster carries the menu
+  again. The retired `RosterRepositoryView.sections` is read by no source
+  (`rules/sidebar/mid-deploy.rules.test.ts`).
 - ONE INDENTATION RULE (B19): a child stands one step in from its parent along
   a guide, except a repository's members, which stand at the header's own
   depth, level with its subsections' headers.
@@ -36,6 +44,13 @@ The settled rulings and their reasons are in
   header not drawn as the selection selects its workspace; a click on the one
   drawn as the selection folds the space it leads, when it leads one with
   members, and otherwise selects it again. The status mark is no control.
+- A SHIFT-CLICK NARROWS THE NUMBER KEYS (B21, stage 8;
+  `docs/protobuf-design/2026-12-05-narrowed-keys.md`): `selectOrFold` takes the
+  modifier as an input, and a shift-click on a row or a header always selects,
+  with `SelectInEditorRequest.narrow_keys` set, the selection included, never
+  folding. The daemon decides the narrowing and states it in the tabs: the
+  narrowed space's members are `numbered` from 1, every other drawn row
+  `unnumbered` (its slot stands empty, and it counts as unfolded).
 - A fold covers every row beneath it, at every depth, except a subsection's
   header, which is always drawn: an unfolded subsection inside a collapsed
   repository shows every one of its rows. The daemon states it
@@ -51,6 +66,23 @@ The settled rulings and their reasons are in
   selectors that walk the folds around it.
 - A subsection with members always draws its header, whatever folds it: its
   header is how its hidden rows are unfolded again.
+
+## The section heading
+
+- Open, Recently Merged and Backlog are mutually exclusive (owner rulings A6,
+  A14, B25; `docs/protobuf-design/2026-12-05-section-heading-menu.md`): the
+  rail draws only the section `WorkspaceRoster.section_menu.shown` names,
+  first in the pane where Open stands, above the Merge Queue band. The other
+  two are not drawn (`roster.ts`), and Recently Merged loads its pages only
+  while it is drawn (`merged-pages.ts`).
+- The shown section's own header is the heading (`section-heading.ts`),
+  wrapped in the rail's one title menu (`title-menu.ts`), the app switcher's
+  too: a click drops the menu of `section_menu.options`, and a pick asks
+  UpdateSidebarView `show_section`. The heading never folds, and nothing
+  returns the rail to Open on its own: the three sections' wire folds and
+  heights are the build before this one's, and are not read.
+- A backlogged or merged row's `key_number` is painted as given in the slot
+  an open row's tab number takes (`tab-numbers.ts` `fillNumberSlot`).
 
 ## Visibility
 
