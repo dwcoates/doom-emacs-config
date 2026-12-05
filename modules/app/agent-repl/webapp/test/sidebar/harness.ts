@@ -88,6 +88,7 @@ import { createRowMenus } from "../../src/sidebar/row-menu.js";
 import { createArrangeHold } from "../../src/sidebar/arrange.js";
 import { createSelectionFade } from "../../src/sidebar/selection-fade.js";
 import { createFoldFade } from "../../src/sidebar/fold-fade.js";
+import { createMidDeploy } from "../../src/sidebar/mid-deploy.js";
 import { rosterApps, type TestThread } from "../roster-apps.js";
 import type { PriorityArm } from "../../src/name-prefix.js";
 
@@ -237,6 +238,7 @@ export function sidebarContext(
     },
     deploysFold,
     mergedPages,
+    midDeploy: createMidDeploy(),
     disposers,
     onDispose: (fn) => {
       disposers.push(fn);

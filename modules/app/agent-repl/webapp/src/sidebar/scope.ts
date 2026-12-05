@@ -44,6 +44,7 @@ export function openScope(rail: RailContext): DrawScope {
     arrange: rail.arrange,
     deploysFold: rail.deploysFold,
     mergedPages: rail.mergedPages,
+    midDeploy: rail.midDeploy,
     view: {
       track: (key, wire, paint) => viewScope.track(key, wire, paint),
       ask: (key, value) => rail.view.ask(key, value),

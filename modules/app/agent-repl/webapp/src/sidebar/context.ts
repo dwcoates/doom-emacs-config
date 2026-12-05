@@ -14,6 +14,7 @@
  * (test/import-cycles.test.ts).
  */
 import type { DeploysFold } from "./deploys-fold.js";
+import type { MidDeploy } from "./mid-deploy.js";
 import type { DrawnStatusLog } from "../drawn-status.js";
 import type { RosterMergedRepoGroup, RosterMergedRow, RosterMergedSection } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import type { DaemonContext } from "../rpc/context.js";
@@ -167,6 +168,8 @@ export interface RailContext {
   deploysFold: DeploysFold;
   /** The Recently Merged groups' pages of rows this page has loaded (`merged-pages.ts`). */
   mergedPages: MergedPages;
+  /** Whether the daemon serving is an incumbent of the build before spaces, mid-deploy (`mid-deploy.ts`). */
+  midDeploy: MidDeploy;
 }
 
 /**

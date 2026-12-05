@@ -44,6 +44,7 @@ import { createMergedPages } from "./merged-pages.js";
 import { applyOrReopen, createRosterIntake, rosterPushOf, type RosterStreams } from "./roster-streams.js";
 import { openScope } from "./scope.js";
 import { installFocusFold } from "./fold.js";
+import { createMidDeploy } from "./mid-deploy.js";
 import { installSectionResize } from "./section-resize.js";
 import { pageFocusLeft, type FocusLeft } from "../focus-left.js";
 import { installTransients } from "./transients.js";
@@ -284,6 +285,7 @@ function mountSidebarIn(
     selectionFade: createSelectionFade(body),
     foldFade: createFoldFade(body),
     shownAhead: () => shownAhead,
+    midDeploy: createMidDeploy(),
     arrange: { hold: createArrangeHold((streams) => drawRoster(streams)), layer: arrangeLayer, status: arrangeStatus },
     // A CHANGE IS FITTED AT ONCE: the rows shown or let go are the Deploys
     // band's lines (band-fit.ts). A Recently Merged group folded lets its

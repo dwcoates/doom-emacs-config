@@ -133,6 +133,7 @@ import {
 import { countNoun } from "../count-noun.js";
 import { formatAge } from "../duration.js";
 import { paintRecencyGutters, recencyGutters } from "./recency-gutters.js";
+import { drawMidDeployNotice } from "./mid-deploy.js";
 import { paintTabNumbers, tabNumbers } from "./tab-numbers.js";
 import { drawRosterOpenCount, openCountText } from "./open-count.js";
 
@@ -261,6 +262,8 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
   let backlog: DrawnSection<RosterBacklogSection, DrawnBacklogSection> | null = null;
   let merged: DrawnSection<{ summary: RosterMergedSection; pages: number }> | null = null;
   let mergeQueue: DrawnSection<{ queue: RosterMergeQueueSection; coldGated: ColdGated }> | null = null;
+  /** The line the Open section draws while the daemon is mid-deploy, drawn once (`mid-deploy.ts`). */
+  let midDeployNotice: HTMLElement | null = null;
   /** The streams last drawn, null before the first draw. */
   let drawnStreams: RosterStreams | null = null;
   /** The sections the draw under way drew anew, each with every row it holds drawn. */
@@ -304,6 +307,9 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
   const drawWorkspaces = (u: RosterStreams["workspaces"], discarded: Array<DrawnSection<unknown>>): WorkspacesDrawn => {
     const path = "WorkspaceRoster";
     const repository = requireMessage(u.repository, `${path}.repository`);
+    // A DAEMON OF THE BUILD BEFORE SPACES, STILL SERVING MID-DEPLOY, sends no
+    // space (`mid-deploy.ts`): the Open section says so in place of its rows.
+    const midDeploy = rail.midDeploy.drawn(repository);
     const backlogWire = requireMessage(u.backlog, `${path}.backlog`);
     const openWire = requireMessage(u.open, `${path}.open`);
     const openCount = openCountText(
@@ -398,7 +404,11 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
       },
       discarded,
     );
-    repainted += placeChildren(open.drawn.body, [...repos.values()].map((section) => section.drawn.element));
+    if (midDeploy) midDeployNotice ??= drawMidDeployNotice();
+    repainted += placeChildren(
+      open.drawn.body,
+      midDeploy && midDeployNotice !== null ? [midDeployNotice] : [...repos.values()].map((section) => section.drawn.element),
+    );
     // EVERY PUSH RENUMBERS EVERY OPEN ROW, kept sections too: a tab opened
     // anywhere shifts the numbers of rows whose own wire did not change.
     // Each paints only the slots whose value changed, and says how many.

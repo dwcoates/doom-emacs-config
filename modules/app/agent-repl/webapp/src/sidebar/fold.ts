@@ -58,6 +58,15 @@ export type FoldTarget = MessageInitShape<typeof SidebarViewFoldSectionSchema>["
 export function sectionFold(sc: SidebarContext, foldKey: string, target: FoldTarget): FoldGesture {
   return (section, control) => {
     const collapse = !section.classList.contains(FOLDED_CLASS);
+    // NO SPACE IS FOLDED MID-DEPLOY (`mid-deploy.ts`): the daemon serving is
+    // the build before spaces, which reads the `space` arm as another fold.
+    if (target?.case === "space" && sc.midDeploy.active()) {
+      log.info("the daemon serving is mid-deploy; a space's fold gesture asks nothing", {
+        operation: "sidebar.fold.mid-deploy",
+        context: { section: foldKey, collapse },
+      });
+      return;
+    }
     // A FOLD THAT ASKS IS RECORDED at info: a collapse hides a space's
     // workspaces and stands down the ones it does not spare, so the daemon's
     // fold record (named by this connection's request id) is matched to the

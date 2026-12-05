@@ -1032,6 +1032,9 @@ The top bar's phone chip, on the left after the account and just left of the wif
     - N counts the workspaces the fold hides, at every depth: a hidden child's own hidden children count too.
     - A workspace the fold still shows (working, unread, selected, or above one of those) is not counted.
     - A folded box that hides nothing, empty or with every workspace shown, shows neither.
+- **While a deploy hands over from a daemon of an older build, "OPEN" says so in place of its workspaces.**
+  - It reads that the daemon is mid-deploy and that the open workspaces return when the new build takes over.
+  - No repository, subsection or workspace folds until then.
 - **"OPEN" shows how many workspaces it lists, folded or not.**
   - The number counts every row, children of other workspaces included, and the rows of a folded repository too.
 - **"DEPLOYS", below "OPEN", shows every repository's merge queue, then what recently deployed.**
