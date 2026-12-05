@@ -3512,14 +3512,13 @@ func TestTheTakeoverTellsTheMergeQueueOfWhatItMadeOwnedOnceItIsOwned(t *testing.
 				// follower keeps looking until the elders end, and the
 				// takeover's own writes wake it to adopt FIRST headless, so
 				// whether that adoption finished before the takeover's tell
-				// was the scheduler's call. Holding the shim's adoption until
-				// the elder ends makes the not_yet_adopted the takeover tells
-				// the arrangement's, not the race's.
-				h.fleet.onAdopt = func(ws ids.WorkspaceID) {
-					if ws == first {
-						<-release
-					}
-				}
+				// was the scheduler's call. Its adoption is refused until
+				// the elder ends, which makes the not_yet_adopted the
+				// takeover tells the arrangement's, not the race's. A hold
+				// inside the adoption would be waited on by the takeover
+				// itself whenever the adoption was claimed first, and the
+				// takeover this test waits for would never come.
+				setAdoptErr(h.fleet, first, fmt.Errorf("rollout: adopt %q: %w", first, ErrMidWorkRefused))
 			}
 			var mu sync.Mutex
 			var told [][2]Standing
@@ -3533,6 +3532,7 @@ func TestTheTakeoverTellsTheMergeQueueOfWhatItMadeOwnedOnceItIsOwned(t *testing.
 			h.incumbentExits()
 			<-h.c.tookOverSignal()
 			if tt.elder {
+				setAdoptErr(h.fleet, first, nil)
 				close(release)
 				<-h.c.eldersGoneSignal()
 			}
