@@ -179,4 +179,3 @@ func TestTheNarrowingNumbersNothingWhileAnotherSectionIsShown(t *testing.T) {
 		}
 	}
 }
-
