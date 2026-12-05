@@ -51,7 +51,7 @@ status arm and whatever else the case is about.  Its page verdict is
   (concat "{\"workspace\":{\"workspace\":{\"id\":\"ws-1\",\"dir\":\"/w/1\"}},"
           "\"name\":{\"text\":\"fix-flaky\"},"
           "\"current\":{},\"when\":{\"noTurnRunning\":{}},\"detail\":{},\"closed\":{},"
-          "\"availability\":{\"available\":{}}"
+          "\"availability\":{\"available\":{}},\"click\":{\"select\":{}}"
           (if last-updated (concat ",\"lastUpdated\":" last-updated) "")
           (if (seq-some (lambda (f) (string-prefix-p "\"visibility\":" f)) fragments)
               ""
@@ -83,6 +83,7 @@ See `agent-repl-test-wire-roster--row-json'."
                    :detached-live nil
                    :one-shot nil
                    :opening nil
+                   :click (:arm :select :value t)
                    :merge-paused nil
                    :merge-turn nil
                    :open-owned-pull-request nil
@@ -739,7 +740,7 @@ reserved."
   "The row's join key is not optional."
   (should (equal (agent-repl-test-wire-roster--breach
                   #'agent-repl-wire-decode-roster-row
-                  (concat "{\"name\":{\"text\":\"n\"},\"ready\":{},\"availability\":{\"available\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},\"current\":{},"
+                  (concat "{\"name\":{\"text\":\"n\"},\"ready\":{},\"availability\":{\"available\":{}},\"click\":{\"select\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},\"current\":{},"
                           "\"when\":{\"noTurnRunning\":{}},\"detail\":{},\"closed\":{}}"))
                  '("RosterRow" workspace "required message field is absent"))))
 
@@ -747,7 +748,7 @@ reserved."
   "Every row has a display name element."
   (should (equal (agent-repl-test-wire-roster--breach
                   #'agent-repl-wire-decode-roster-row
-                  (concat "{\"workspace\":{\"workspace\":{\"id\":\"w\"}},\"ready\":{},\"availability\":{\"available\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},"
+                  (concat "{\"workspace\":{\"workspace\":{\"id\":\"w\"}},\"ready\":{},\"availability\":{\"available\":{}},\"click\":{\"select\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},"
                           "\"current\":{},\"when\":{\"noTurnRunning\":{}},\"detail\":{},\"closed\":{}}"))
                  '("RosterRow" name "required message field is absent"))))
 
@@ -756,7 +757,7 @@ reserved."
   (should (equal (agent-repl-test-wire-roster--breach
                   #'agent-repl-wire-decode-roster-row
                   (concat "{\"workspace\":{\"workspace\":{\"id\":\"w\"}},"
-                          "\"name\":{\"text\":\"n\"},\"ready\":{},\"availability\":{\"available\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},\"current\":{},"
+                          "\"name\":{\"text\":\"n\"},\"ready\":{},\"availability\":{\"available\":{}},\"click\":{\"select\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},\"current\":{},"
                           "\"when\":{\"noTurnRunning\":{}},\"detail\":{}}"))
                  '("RosterRow" closed "required message field is absent"))))
 
@@ -765,7 +766,7 @@ reserved."
   (should (equal (plist-get (agent-repl-test-wire-roster--decode
                              #'agent-repl-wire-decode-roster-row
                              (concat "{\"workspace\":{\"workspace\":{\"id\":\"w\"}},"
-                                     "\"name\":{\"text\":\"n\"},\"ready\":{},\"availability\":{\"available\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},"
+                                     "\"name\":{\"text\":\"n\"},\"ready\":{},\"availability\":{\"available\":{}},\"click\":{\"select\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},"
                                      "\"current\":{},\"when\":{\"noTurnRunning\":{}},\"detail\":{},"
                                      "\"closed\":{\"closed\":true}}"))
                             :closed)
@@ -1025,7 +1026,7 @@ message."
   (should (equal (agent-repl-test-wire-roster--breach
                   #'agent-repl-wire-decode-roster-row
                   (concat "{\"workspace\":{\"workspace\":{\"id\":\"w\"}},"
-                          "\"name\":{\"text\":\"n\"},\"ready\":{},\"availability\":{\"available\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},\"current\":{},"
+                          "\"name\":{\"text\":\"n\"},\"ready\":{},\"availability\":{\"available\":{}},\"click\":{\"select\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},\"current\":{},"
                           "\"detail\":{},\"closed\":{}}"))
                  '("RosterRow" when "required message field is absent"))))
 
@@ -1142,7 +1143,7 @@ message."
   (should (equal (agent-repl-test-wire-roster--breach
                   #'agent-repl-wire-decode-roster-row
                   (concat "{\"workspace\":{\"workspace\":{\"id\":\"w\"}},"
-                          "\"name\":{\"text\":\"n\"},\"ready\":{},\"availability\":{\"available\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},\"current\":{},"
+                          "\"name\":{\"text\":\"n\"},\"ready\":{},\"availability\":{\"available\":{}},\"click\":{\"select\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},\"current\":{},"
                           "\"when\":{\"noTurnRunning\":{}},\"closed\":{}}"))
                  '("RosterRow" detail "required message field is absent"))))
 
@@ -1374,15 +1375,19 @@ The row is uncovered: no fold covers it, and it carries its identity alone."
     (should (equal (plist-get (car (plist-get (car (plist-get decoded :children)) :children)) :tab)
                    '(:tab (:arm :numbered :value (:number 3)))))))
 
-(ert-deftest agent-repl-test-wire-roster-backlog-row-decodes-its-family ()
-  "A backlogged row nests its backlogged family."
-  (let ((decoded (agent-repl-test-wire-roster--decode
+(ert-deftest agent-repl-test-wire-roster-backlog-row-decodes-its-row ()
+  "A backlogged row carries its row's identity."
+  (should (equal (agent-repl-test-wire-roster--decode
                   #'agent-repl-wire-decode-roster-backlog-row
-                  (format "{\"row\":%s,\"children\":[{\"row\":%s}]}"
-                          agent-repl-test-wire-roster--identity-row
-                          agent-repl-test-wire-roster--identity-row))))
-    (should (equal (plist-get (car (plist-get decoded :children)) :row)
-                   '(:workspace (:workspace (:id "ws-1" :dir "/w/1")))))))
+                  (format "{\"row\":%s}" agent-repl-test-wire-roster--identity-row))
+                 '(:row (:workspace (:workspace (:id "ws-1" :dir "/w/1")))))))
+
+(ert-deftest agent-repl-test-wire-roster-backlog-row-nests-nothing ()
+  "A backlogged row stands alone: a family on it is an unknown field."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-backlog-row
+                  (format "{\"row\":%s,\"children\":[]}" agent-repl-test-wire-roster--identity-row))
+                 '("RosterBacklogRow" children "unknown field"))))
 
 (ert-deftest agent-repl-test-wire-roster-merged-and-closed-rows-nest-nothing ()
   "A merged or a closed row stands alone: a family on it is an unknown field."
@@ -2390,15 +2395,62 @@ shared helper refuses, so no valid sample is needed."
 for its keys and its decode, through the shared helper."
   (should (equal (agent-repl-test-wire-roster--oneof-message-callers
                   '(agent-repl-wire-decode-roster-row-visibility
+                    agent-repl-wire-decode-roster-row-click
                     agent-repl-wire-decode-roster-row-availability
                     agent-repl-wire-decode-roster-thread-outline-breadcrumb
                     agent-repl-wire-decode-roster-thread-outline-place))
-                 '("RosterRowVisibility" "RosterRowAvailability"
+                 '("RosterRowVisibility" "RosterRowClick" "RosterRowAvailability"
                    "RosterThreadOutlineBreadcrumb" "RosterThreadOutlinePlace"))))
 
 (provide 'test-wire-roster)
 
 
+
+;;;; ---- RosterRow.click ----
+
+(ert-deftest agent-repl-test-wire-roster-click-decodes-select ()
+  "The click of an open workspace's row selects it."
+  (should (equal (agent-repl-test-wire-roster--decode
+                  #'agent-repl-wire-decode-roster-row-click "{\"select\":{}}")
+                 '(:arm :select :value t))))
+
+(ert-deftest agent-repl-test-wire-roster-click-decodes-show ()
+  "The click of a backlogged workspace's row shows it again."
+  (should (equal (agent-repl-test-wire-roster--decode
+                  #'agent-repl-wire-decode-roster-row-click "{\"show\":{}}")
+                 '(:arm :show :value t))))
+
+(ert-deftest agent-repl-test-wire-roster-click-decodes-a-reopen-with-nothing-to-revert ()
+  "The click of a workspace closed without merging reopens it."
+  (should (equal (agent-repl-test-wire-roster--decode
+                  #'agent-repl-wire-decode-roster-row-click "{\"reopen\":{}}")
+                 '(:arm :reopen :value (:revert nil)))))
+
+(ert-deftest agent-repl-test-wire-roster-click-decodes-a-reopen-offering-the-revert ()
+  "The click of a merged workspace's row may reopen it to revert its merge."
+  (should (equal (agent-repl-test-wire-roster--decode
+                  #'agent-repl-wire-decode-roster-row-click "{\"reopen\":{\"revert\":{}}}")
+                 '(:arm :reopen :value (:revert t)))))
+
+(ert-deftest agent-repl-test-wire-roster-click-unset-is-a-breach ()
+  "An unset click oneof is a contract breach, never a default."
+  (should (agent-repl-test-wire-roster--breach
+           #'agent-repl-wire-decode-roster-row-click "{}")))
+
+(ert-deftest agent-repl-test-wire-roster-click-of-an-unknown-arm-is-a-breach ()
+  "A click arm this build does not know is refused as an unknown field."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-row-click "{\"teleport\":{}}")
+                 '("RosterRowClick" teleport "unknown field"))))
+
+(ert-deftest agent-repl-test-wire-roster-row-without-a-click-is-a-breach ()
+  "Every row states what a click on it does."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-row
+                  (concat "{\"workspace\":{\"workspace\":{\"id\":\"w\"}},"
+                          "\"name\":{\"text\":\"n\"},\"ready\":{},\"availability\":{\"available\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},\"current\":{},"
+                          "\"when\":{\"noTurnRunning\":{}},\"detail\":{},\"closed\":{}}"))
+                 '("RosterRow" click "required message field is absent"))))
 
 ;;;; ---- RosterRow.availability ----
 
@@ -2432,7 +2484,7 @@ for its keys and its decode, through the shared helper."
                   #'agent-repl-wire-decode-roster-row
                   (concat "{\"workspace\":{\"workspace\":{\"id\":\"w\"}},"
                           "\"name\":{\"text\":\"n\"},\"ready\":{},\"current\":{},"
-                          "\"when\":{\"noTurnRunning\":{}},\"detail\":{},\"closed\":{},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}}}"))
+                          "\"when\":{\"noTurnRunning\":{}},\"detail\":{},\"closed\":{},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},\"click\":{\"select\":{}}}"))
                  '("RosterRow" availability "required message field is absent"))))
 
 (ert-deftest agent-repl-test-wire-roster-section-header-decodes-its-count ()

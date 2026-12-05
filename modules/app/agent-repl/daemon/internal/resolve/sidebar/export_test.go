@@ -78,3 +78,6 @@ func IndexedRecord(reg Registry, ws ids.WorkspaceID) (*wsm.Workspace, bool) {
 	state.reg, state.index = reg, indexRegistry(reg)
 	return state.record(ws)
 }
+
+// ClickOf exports clickOf, what a click on a workspace's row does.
+var ClickOf = clickOf

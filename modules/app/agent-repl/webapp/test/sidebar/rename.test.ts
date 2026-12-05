@@ -90,9 +90,9 @@ describe("renaming a workspace from its row", () => {
   });
 
   it.each([
-    ["the Recently Merged band", () => roster({ repos: [repoSection({ id: "repo-1" })], merged: mergedSection([row({ id: "ws-1" })]) })],
-    ["the Backlog", () => roster({ repos: [repoSection({ id: "repo-1" })], backlog: backlogSection([row({ id: "ws-1" })]) })],
-  ])("offers no rename in %s, whose click is the band's own gesture", (_where, made) => {
+    ["a merged row", () => roster({ repos: [repoSection({ id: "repo-1" })], merged: mergedSection([row({ id: "ws-1", click: { click: { case: "reopen", value: { revert: {} } } } })]) })],
+    ["a backlogged row", () => roster({ repos: [repoSection({ id: "repo-1" })], backlog: backlogSection([row({ id: "ws-1", click: { click: { case: "show", value: {} } } })]) })],
+  ])("offers no rename on %s, whose click moves it to another list", (_where, made) => {
     const { sc } = renamed(taken);
     const pane = mount(made(), sc);
 

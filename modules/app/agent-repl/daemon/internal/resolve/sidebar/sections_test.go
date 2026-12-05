@@ -544,15 +544,10 @@ func TestEveryBacklogRowIsTopLevel(t *testing.T) {
 	// Act.
 	r.SetRegistry(registry(parent, child))
 
-	// Assert: both rows are top-level, the latest hide first, and none nests.
-	rows := latest(t, r).GetBacklog().GetBacklogRows().GetRows()
+	// Assert: both rows are listed, the latest hide first; the backlog's
+	// rows cannot nest (frontend.v1.RosterBacklogRow is a row alone).
 	if got := rowNames(topBacklog(latest(t, r))); !equal(got, []string{"child", "parent"}) {
 		t.Fatalf("backlog rows = %v, want child then parent, both top-level", got)
-	}
-	for _, row := range rows {
-		if len(row.GetChildren()) != 0 {
-			t.Fatalf("backlog row %q nests %d rows, want none", row.GetRow().GetName(), len(row.GetChildren()))
-		}
 	}
 	if got := latest(t, r).GetBacklog().GetHeader().GetCount().GetWorkspaces(); got != 2 {
 		t.Fatalf("backlog count = %d, want 2", got)

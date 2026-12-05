@@ -409,6 +409,49 @@ fields."
   (agent-repl-wire--decode-empty "RosterRowOpening" value)
   t)
 
+(defun agent-repl-wire-decode-roster-row-click-select (value)
+  "Decode VALUE as the empty `RosterRowClickSelect' and return t."
+  (agent-repl-wire--decode-empty "RosterRowClickSelect" value)
+  t)
+
+(defun agent-repl-wire-decode-roster-row-click-show (value)
+  "Decode VALUE as the empty `RosterRowClickShow' and return t."
+  (agent-repl-wire--decode-empty "RosterRowClickShow" value)
+  t)
+
+(defun agent-repl-wire-decode-roster-row-click-reopen-revert (value)
+  "Decode VALUE as the empty `RosterRowClickReopenRevert' and return t."
+  (agent-repl-wire--decode-empty "RosterRowClickReopenRevert" value)
+  t)
+
+(defun agent-repl-wire-decode-roster-row-click-reopen (value)
+  "Decode VALUE as `RosterRowClickReopen', a plist `(:revert REVERT)'.
+REVERT is t for a workspace whose merge landed, which the click may
+reopen to revert that merge, and nil for one that closed without merging."
+  (let ((object (agent-repl-wire--object "RosterRowClickReopen" value)))
+    (agent-repl-wire--check-keys "RosterRowClickReopen" object '(revert))
+    (agent-repl-wire--decoded
+     "RosterRowClickReopen"
+     (list :revert (agent-repl-wire--decode-optional-message
+                    "RosterRowClickReopen" 'revert object
+                    #'agent-repl-wire-decode-roster-row-click-reopen-revert)))))
+
+(defconst agent-repl-wire--roster-row-click-arms
+  '((select :select agent-repl-wire-decode-roster-row-click-select)
+    (show :show agent-repl-wire-decode-roster-row-click-show)
+    (reopen :reopen agent-repl-wire-decode-roster-row-click-reopen))
+  "The arms of `RosterRowClick.click', as (WIRE ARM DECODER).")
+
+(defun agent-repl-wire-decode-roster-row-click (value)
+  "Decode VALUE as `RosterRowClick', a plist `(:arm ARM :value VALUE)'.
+What a click on the row does in the webapp sidebar: ARM is `:select',
+`:show' or `:reopen', and VALUE that arm's decoded message.  EMACS
+DECODES IT AND DRAWS NOTHING FROM IT: it is decoded because the codec
+refuses unknown fields, and refusing this one would drop every roster
+push.  An unset arm is a contract breach, never a default."
+  (agent-repl-wire--decode-oneof-message
+   "RosterRowClick" 'click value agent-repl-wire--roster-row-click-arms))
+
 (defun agent-repl-wire-decode-roster-row-availability-pending (value)
   "Decode VALUE as the empty `RosterRowAvailabilityPending'.
 The daemon is still bringing the session up: the workspace is not opened."
@@ -973,7 +1016,7 @@ unknown field by the row's key check."
    "RosterRow" 'status value agent-repl-wire-roster-row-status-arms))
 
 (defconst agent-repl-wire--roster-row-keys
-  (append '(workspace attention viewed idleAsyncUnread reviving page detachedLive oneShot opening mergePaused mergeTurn openOwnedPullRequest contextHeat visibility lastSelected lastInteracted lastTurnEnded lastTurnBoundary lastTurnStarted closure lastUpdated availability name repository current when detail closed)
+  (append '(workspace attention viewed idleAsyncUnread reviving page detachedLive oneShot opening click mergePaused mergeTurn openOwnedPullRequest contextHeat visibility lastSelected lastInteracted lastTurnEnded lastTurnBoundary lastTurnStarted closure lastUpdated availability name repository current when detail closed)
           (mapcar #'car agent-repl-wire-roster-row-status-arms))
   "Every key `RosterRow' may carry: its own fields plus the 22 status arms.")
 
@@ -1002,7 +1045,7 @@ row is a breach, never ignored."
   "Decode VALUE as `RosterRow'.
 Returns `(:workspace W :attention A :viewed V
 :idle-async-unread IU :reviving R :page PAGE
-:detached-live DL :one-shot OS :opening O
+:detached-live DL :one-shot OS :opening O :click CLICK
 :merge-paused MP :merge-turn MT :open-owned-pull-request OP
 :context-heat CH :visibility VIS
 :last-selected L :last-interacted LI :last-turn-ended LT
@@ -1012,7 +1055,7 @@ Returns `(:workspace W :attention A :viewed V
 :name N :repository REPO :status
 S :current C :when WHEN :detail D :closed CLOSED)', with the message tree
 preserved as the contract spells it.  A row carries no family: each list
-nests its rows in its own row type (`RosterOpenRow', `RosterBacklogRow')."
+nests its rows in its own row type (`RosterOpenRow')."
   (let ((object (agent-repl-wire--object "RosterRow" value)))
     (agent-repl-wire--check-keys "RosterRow" object agent-repl-wire--roster-row-keys)
     (agent-repl-wire--decoded
@@ -1045,6 +1088,9 @@ nests its rows in its own row type (`RosterOpenRow', `RosterBacklogRow')."
            :opening (agent-repl-wire--decode-optional-message
                      "RosterRow" 'opening object
                      #'agent-repl-wire-decode-roster-row-opening)
+           :click (agent-repl-wire--decode-message
+                   "RosterRow" 'click object
+                   #'agent-repl-wire-decode-roster-row-click)
            :merge-paused (agent-repl-wire--decode-optional-message
                           "RosterRow" 'mergePaused object
                           #'agent-repl-wire-decode-roster-row-merge-paused)
@@ -1122,8 +1168,8 @@ other arm is a contract breach, refused loudly rather than drawn."
 ;;;; ---- The lists' rows ----
 ;;
 ;; EACH LIST WRAPS THE SHARED ROW IN ITS OWN ROW TYPE: an open row states its
-;; tab and nests its open family, a backlogged row nests its backlogged family, and a
-;; merged or a closed row stands alone.  The roster lists every workspace in
+;; tab and nests its open family, and a backlogged, a merged or a closed row
+;; stands alone.  The roster lists every workspace in
 ;; exactly one of them.
 
 (defun agent-repl-wire--decode-row-list (message-name value decode-row)
@@ -1340,17 +1386,16 @@ unless its collapsed children fold hides a workspace."
   (agent-repl-wire--decode-row-list "RosterOpenRows" value #'agent-repl-wire-decode-roster-open-row))
 
 (defun agent-repl-wire-decode-roster-backlog-row (value)
-  "Decode VALUE as `RosterBacklogRow', a plist `(:row ROW :children ROWS)'.
+  "Decode VALUE as `RosterBacklogRow', a plist `(:row ROW)'.
 ROW carries its identity alone (`agent-repl-wire-decode-roster-row-identity').
-CHILDREN are the row's backlogged family, each itself a backlogged row."
+A backlogged row stands alone: a move into the backlog clears the
+workspace's parent, so it has no family to nest."
   (let ((object (agent-repl-wire--object "RosterBacklogRow" value)))
-    (agent-repl-wire--check-keys "RosterBacklogRow" object '(row children))
+    (agent-repl-wire--check-keys "RosterBacklogRow" object '(row))
     (agent-repl-wire--decoded
      "RosterBacklogRow"
      (list :row (agent-repl-wire--decode-message
-                 "RosterBacklogRow" 'row object #'agent-repl-wire-decode-roster-row-identity)
-           :children (agent-repl-wire--decode-repeated
-                      "RosterBacklogRow" 'children object #'agent-repl-wire-decode-roster-backlog-row)))))
+                 "RosterBacklogRow" 'row object #'agent-repl-wire-decode-roster-row-identity)))))
 
 (defun agent-repl-wire-decode-roster-backlog-rows (value)
   "Decode VALUE as `RosterBacklogRows', a plist `(:rows BACKLOG-ROWS)'."

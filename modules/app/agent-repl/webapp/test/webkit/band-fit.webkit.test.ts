@@ -29,7 +29,7 @@ const OLDER = "older";
 /** One rail row, as the sidebar draws its line; a merged one stamped with MERGED's instant. */
 function wsRow(id: string, merged: typeof TODAY | typeof OLDER | null): string {
   const stamp = merged === null ? "" : ` data-merged-at="${merged === TODAY ? Date.now() : Date.now() - 7 * 86_400_000}"`;
-  return `<div class="ws${merged === null ? "" : " receded"}" data-roster-row="${id}"${stamp}><div class="row"><span class="st st-ready tone-green" data-glyph="dot"></span><span class="name${merged ? " band-name" : ""}">${id}</span></div></div>`;
+  return `<div class="ws${merged === null ? "" : " receded"}" data-roster-row="${id}"${stamp}><div class="row"><span class="st st-ready tone-green" data-glyph="dot"></span><span class="name">${id}</span></div></div>`;
 }
 
 /** One band's section around its rows region's INNER markup, drawn as roster.ts draws it. */

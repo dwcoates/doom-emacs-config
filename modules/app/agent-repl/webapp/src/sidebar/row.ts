@@ -33,6 +33,7 @@ import { paintFoldHides } from "./fold-hides.js";
 import { pathedFamilies, type RowFamily, type RowKin } from "./family.js";
 import type {
   RosterRow,
+  RosterRowClick,
   RosterRowAttention,
   RosterRowClosed,
   RosterRowCurrent,
@@ -90,8 +91,7 @@ import { rosterRowMark, type RosterStatusCase, type RowMarkers } from "./tones.j
 import { drawStatusMark } from "../status-mark.js";
 import { drawRecencyGutterSlot } from "./recency-gutters.js";
 import { drawTabNumberSlot } from "./tab-numbers.js";
-import { toneClass } from "../vocab.js";
-import { NAME_VIEWED_CLASS, applyNameTint, nameTint } from "./name-tint.js";
+import { applyNameTint, nameTint } from "./name-tint.js";
 import { markColdGatedName } from "./cold-gate-name.js";
 import { drawNameInk } from "./name-ink.js";
 import { drawNamePrefix } from "../name-prefix.js";
@@ -125,9 +125,9 @@ import { childrenMatching, queryAll } from "../dom.js";
 const log = createLogger("webapp.sidebar.row");
 
 /** Draw FAMILY, a row of one list and its family, at PATH (`drawRosterRow`). */
-export function drawRosterFamily(family: RowFamily, sc: SidebarContext, path: string, place: RowPlace = "grouping"): HTMLElement {
-  const drawn = drawRosterRow(requireMessage(family.row, `${path}.row`), sc, `${path}.row`, place, family, path, family.childrenFold, family.foldHides);
-  const cover = foldCoverOf(family, place, path);
+export function drawRosterFamily(family: RowFamily, sc: SidebarContext, path: string): HTMLElement {
+  const drawn = drawRosterRow(requireMessage(family.row, `${path}.row`), sc, `${path}.row`, family, path, family.childrenFold, family.foldHides);
+  const cover = foldCoverOf(family, path);
   if (cover !== "uncovered") drawn.classList.add(COVERED_ROW_CLASS);
   if (cover === "surfaced") drawn.classList.add(SURFACED_ROW_CLASS);
   const id = drawn.getAttribute("data-roster-row");
@@ -140,15 +140,16 @@ export function drawRosterFamily(family: RowFamily, sc: SidebarContext, path: st
 export type FoldCover = "uncovered" | "hidden" | "surfaced";
 
 /**
- * FAMILY's standing under the folds, drawn in PLACE at PATH. THE DAEMON
- * DECIDES IT (frontend.v1.RosterOpenRow.fold_cover): the sidebar never
- * re-derives which fold covers a row from the folds it draws. Every open row
- * carries it, so an open row without one is malformed; a row of another list
- * has no fold over it.
+ * FAMILY's standing under the folds, at PATH. THE DAEMON DECIDES IT
+ * (frontend.v1.RosterOpenRow.fold_cover): the sidebar never re-derives which
+ * fold covers a row from the folds it draws. A row that carries no cover has
+ * no fold over it; that every open row carries one is held where the open rows
+ * are read (`entries.ts`, `openRowWorkspaces`), never by asking here which
+ * list the row is in.
  */
-export function foldCoverOf(family: RowFamily, place: RowPlace, path: string): FoldCover {
-  if (place !== "grouping") return "uncovered";
-  const arm = requireCase(requireMessage(family.foldCover, `${path}.fold_cover`).cover, `${path}.fold_cover.cover`);
+export function foldCoverOf(family: RowFamily, path: string): FoldCover {
+  if (family.foldCover === undefined) return "uncovered";
+  const arm = requireCase(family.foldCover.cover, `${path}.fold_cover.cover`);
   switch (arm.case) {
     case "uncovered":
     case "hidden":
@@ -176,23 +177,15 @@ export const COVERED_ROW_CLASS = "covered";
 export const SURFACED_ROW_CLASS = "surfaced";
 
 /**
- * Which kind of section a row is drawn in, which decides what it looks like
- * and what a click on it does:
- *
- *   - `grouping`: a live grouping's section. Drawn whole; a click selects it.
- *   - `merged`: the recently-merged band. Drawn plain; a click REOPENS the
- *     workspace and then selects it (`OpenWorkspace`, owner request
- *     2026-10-14): a merged workspace is taken back to revise what it landed.
- *   - `backlog`: the backlog. Drawn with NO STATE (owner
- *     request, 2026-10-13): no status color, no status mark, no read greying,
- *     no reviving shimmer and no attention marker; its name is in the
- *     Recently Merged band's grey, struck through only at a cold gate. A click SHOWS it again (`SetWorkspaceBacklogged`), which
- *     is the section's one gesture.
- */
-export type RowPlace = "grouping" | "merged" | "backlog";
-
-/**
  * One roster row, with KIN, its family in its list, nested under it.
+ *
+ * A ROW IS DRAWN FROM WHAT IT CARRIES, NEVER FROM WHERE IT SITS (owner rulings
+ * A1 and A2, 2026-12-04, `docs/PLAN-sidebar-spaces-and-leads.md`): the Open,
+ * Recently Merged and Backlog lists draw a workspace the one way, and this
+ * drawer is never told which list it draws for. Where a list's workspaces
+ * have less to show, the daemon leaves the marker off the row, and the slot
+ * stays empty; what a click does is the row's own `click`
+ * (frontend.v1.RosterRowClick, `rowReturns`).
  *
  * Returns the WHOLE subtree — the row line, the detail panel and the children
  * — because a row IS its family in this view: a child is drawn by this same
@@ -203,14 +196,11 @@ export function drawRosterRow(
   u: RosterRow,
   sc: SidebarContext,
   path: string,
-  place: RowPlace = "grouping",
   kin: RowKin = {},
   familyPath: string = path,
   childrenFold?: RosterOpenRowChildrenFold,
   foldHides?: RosterFoldHides,
 ): HTMLElement {
-  const merged = place === "merged";
-  const backlog = place === "backlog";
   const workspace = drawRosterRowWorkspace(
     requireMessage(u.workspace, `${path}.workspace`),
     `${path}.workspace`,
@@ -225,6 +215,7 @@ export function drawRosterRow(
     requireMessage(u.closed, `${path}.closed`),
     `${path}.closed`,
   );
+  const returns = rowReturns(u.click, `${path}.click`);
   log.debug("drawing a roster row", {
     operation: "sidebar.row",
     context: {
@@ -251,10 +242,7 @@ export function drawRosterRow(
   };
   const mark = rosterRowMark(status.case, markers);
   const ws = document.createElement("div");
-  // A BACKLOGGED ROW WEARS NO STATUS COLOR (owner request, 2026-10-13): its name
-  // takes the rail's plain text; `data-arm` still carries the arm, and the
-  // name still draws a cold gate's strike.
-  ws.className = `ws ${backlog ? toneClass("none") : mark.toneClass}`;
+  ws.className = `ws ${mark.toneClass}`;
   ws.setAttribute("data-roster-row", workspace.id);
   ws.setAttribute("data-arm", status.case);
   sc.drawnStatus.note(workspace.id, { arm: status.case, source: "daemon" });
@@ -266,10 +254,8 @@ export function drawRosterRow(
   if (highlighted) ws.setAttribute("data-current", "true");
   if (closed) ws.setAttribute("data-closed", "true");
   if (highlighted) ws.classList.add("current");
-  // A CLOSED OR BACKLOGGED ROW RECEDES (owner request, 2026-10-13): a backlogged
-  // row's name reads in the Recently Merged band's grey, which is the band
-  // name colour at the receded opacity.
-  if (closed || backlog) ws.classList.add("receded");
+  // A CLOSED ROW RECEDES (owner request, 2026-10-13).
+  if (closed) ws.classList.add("receded");
   // THE HIGHLIGHTED ROW'S NUMBER IS WHITE (selection-fade.ts): a row drawn
   // highlighted moves the highlight to it, and a redraw mid-fade joins the
   // fade where the clock says it has got to.
@@ -297,8 +283,8 @@ export function drawRosterRow(
       });
       return;
     }
-    if (place !== "grouping") {
-      clickBandRow(BAND_RETURNS[place], ws, line, sc, workspace);
+    if (returns.length > 0) {
+      clickReturningRow(returns, ws, line, sc, workspace);
       return;
     }
     void guardMalformed(sc.ctx, "sidebar.row.select", selectWorkspace(line, sc, workspace));
@@ -308,20 +294,14 @@ export function drawRosterRow(
     toggleRowMenu(ws, { sc, workspace, name, kind: "workspace" });
   });
 
-  // THE BANDS DRAW NO STATUS MARK (owner requests, 2026-10-02 and
-  // 2026-10-13): a recently-merged row and a backlogged row show no dot or glyph.
-  // Both bands' names are in the repository names' grey; a backlogged row's is
-  // struck through only at a cold gate.
-  // AN OPEN ROW LEADS WITH ITS EMACS TAB NUMBER (owner request, 2026-10-17),
-  // filled in by the roster drawer once the push is drawn (`tab-numbers.ts`),
-  // and left of it the recency walk's gutter (`recency-gutters.ts`).
-  let statusMark: HTMLElement | undefined;
-  if (place === "grouping") {
-    line.appendChild(drawRecencyGutterSlot());
-    line.appendChild(drawTabNumberSlot());
-    statusMark = drawStatusMark(status.case, `${path}.status`, markers);
-    line.appendChild(statusMark);
-  }
+  // A ROW LEADS WITH ITS EMACS TAB NUMBER (owner request, 2026-10-17), filled
+  // in by the roster drawer once the push is drawn (`tab-numbers.ts`), and
+  // left of it the recency walk's gutter (`recency-gutters.ts`). A row with no
+  // tab keeps both slots empty, so every list's names align.
+  line.appendChild(drawRecencyGutterSlot());
+  line.appendChild(drawTabNumberSlot());
+  const statusMark = drawStatusMark(status.case, `${path}.status`, markers);
+  line.appendChild(statusMark);
 
   // THE NAME'S PREFIX STANDS BEFORE IT (`name-prefix.ts`): the priority icon,
   // then the emoji-ack glyph, each mark its own element, so nothing drawn on the name below
@@ -341,55 +321,47 @@ export function drawRosterRow(
     status.case,
     u.viewed !== undefined && drawRosterRowViewed(u.viewed, `${path}.viewed`),
   );
-  if (mode === "partial" && !backlog) {
-    ws.setAttribute("data-viewed", "true");
-    // An open row's name ink is `name-tint.ts`'s (below), which keeps a
-    // working or merging name in its color; a band row's name greys here.
-    if (place !== "grouping") label.classList.add(NAME_VIEWED_CLASS);
-  }
+  // The name's ink is `name-tint.ts`'s (below), which keeps a working or
+  // merging name in its color.
+  if (mode === "partial") ws.setAttribute("data-viewed", "true");
   // THE UNREAD TURN END UNDER A BACKGROUND ROW inks its name (owner ruling,
   // 2026-11-25, `name-tint.ts`), and tags the row.
   let unreadTurnEnd: string | undefined;
-  if (u.idleAsyncUnread !== undefined && !backlog) {
+  if (u.idleAsyncUnread !== undefined) {
     unreadTurnEnd = drawRosterRowIdleAsyncUnread(u.idleAsyncUnread, status.case, `${path}.idleAsyncUnread`);
     ws.setAttribute("data-unread-turn-end", unreadTurnEnd);
   }
-  // A BAND ROW'S NAME TAKES THE REPOSITORY NAMES' COLOUR, Recently Merged and
-  // the Backlog alike (owner requests, 2026-10-03 and 2026-10-13); a merged row's
-  // timestamp keeps the secondary grey.
-  if (merged || backlog) label.classList.add("band-name");
   // THE REVIVING SHIMMER IS THE NAME'S TOO, and only while the wire carries
   // the marker: the daemon lowers it when the revival ends, whichever way.
-  if (!backlog && u.reviving !== undefined && drawRosterRowReviving(u.reviving, `${path}.reviving`)) {
+  if (u.reviving !== undefined && drawRosterRowReviving(u.reviving, `${path}.reviving`)) {
     markReviving(ws, label);
   }
   // THE NAME BREATHES, NOT THE MARK (owner request, 2026-10-14): a row whose
   // mark's motion is a breath fades its name light to dark and back, and the
-  // mark stands still. Only a row that draws a mark breathes, so the bands'
-  // names never do.
-  if (place === "grouping" && mark.motion !== "still") label.classList.add(mark.motion);
+  // mark stands still.
+  if (mark.motion !== "still") label.classList.add(mark.motion);
   // THE NAME'S INK (owner rulings, 2026-11-23 and 2026-11-25, `name-tint.ts`):
   // a working or merging name holds its status color, and an idle name, an
   // async-merging one included, wears its color until the row is viewed.
-  // Only an open row, never a band's.
-  if (place === "grouping" && !backlog) {
-    const shown = requireCase(requireMessage(u.when, `${path}.when`).shown, `${path}.when.shown`);
-    applyNameTint(
-      label,
-      nameTint({
-        shown: shown.case,
-        arm: status.case,
-        tone: mark.toneClass,
-        mergeTurn: markers.mergeTurn,
-        viewed: mode === "partial",
-        unreadTurnEnd,
-      }),
-    );
-  }
+  const shown = requireCase(requireMessage(u.when, `${path}.when`).shown, `${path}.when.shown`);
+  applyNameTint(
+    label,
+    nameTint({
+      shown: shown.case,
+      arm: status.case,
+      tone: mark.toneClass,
+      mergeTurn: markers.mergeTurn,
+      viewed: mode === "partial",
+      unreadTurnEnd,
+    }),
+  );
   // THE LOOPS RUN ON THE COMPOSITOR (2026-11-16): the breath and the shimmer
   // move copies of the name (`name-ink.ts`), never its color or its mask.
   drawNameInk(label, name);
-  if (place === "grouping") renameOnDoubleClick(label, sc, workspace, name);
+  // A DOUBLE CLICK RENAMES only a row whose click selects it in place: the
+  // two clicks of a double click each run the row's click, and a click that
+  // brings the workspace back moves the row under the rename.
+  if (returns.length === 0) renameOnDoubleClick(label, sc, workspace, name);
   line.appendChild(label);
   // A ROW WHOSE FOLDED CHILDREN HIDE A WORKSPACE SAYS HOW MANY, after its
   // name, and its name is struck (`fold-hides.ts`).
@@ -397,7 +369,7 @@ export function drawRosterRow(
 
   // PRESENCE, NEVER A SENTINEL: an absent marker or badge draws nothing at
   // all rather than an empty element holding its place.
-  if (!backlog && u.attention !== undefined) {
+  if (u.attention !== undefined) {
     const marker = drawRosterRowAttention(u.attention, `${path}.attention`);
     ws.setAttribute("data-attention", "");
     line.appendChild(marker);
@@ -409,21 +381,17 @@ export function drawRosterRow(
   const when = requireMessage(u.when, `${path}.when`);
   const duration = drawRosterRowWhen(when, sc, `${path}.when`);
   // AN OPEN OWNED PULL REQUEST INKS THE DURATION GREEN (owner request,
-  // 2026-11-19): the green the `ready` arm paints the rest of the row, in the
-  // open section only.
+  // 2026-11-19): the green the `ready` arm paints the rest of the row.
   if (
-    place === "grouping" &&
-    !backlog &&
     u.openOwnedPullRequest !== undefined &&
     drawRosterRowOpenOwnedPullRequest(u.openOwnedPullRequest, `${path}.openOwnedPullRequest`)
   ) {
     duration.setAttribute("data-open-owned-pull-request", "");
   }
   // A LONG CONTEXT INKS THE DURATION BY HOW FULL THE WINDOW IS (owner request,
-  // 2026-11-21): the topbar chip's own gradient, in the open section only. The
-  // daemon states the marker only from 400,000 tokens, so absent means the
+  // 2026-11-21): the topbar chip's own gradient. The daemon states the marker only from 400,000 tokens, so absent means the
   // ordinary ink. Inline, so it wins over the green an open pull request gives.
-  if (place === "grouping" && !backlog && u.contextHeat !== undefined) {
+  if (u.contextHeat !== undefined) {
     const heat = drawRosterRowContextHeat(u.contextHeat, `${path}.contextHeat`);
     duration.setAttribute("data-context-heat", "");
     duration.style.color = contextFigureColor(heat);
@@ -437,30 +405,28 @@ export function drawRosterRow(
   // made the row's verbs exist only after a click, which is a different DOM
   // than the contract describes; the reveal is now visibility alone.
   ws.appendChild(drawRowMenu(target));
-  // A BAND WITH SEVERAL RETURNS OFFERS THEM, drawn with the row and hidden
+  // A ROW WITH SEVERAL RETURNS OFFERS THEM, drawn with the row and hidden
   // until the row is clicked, like the verb menu.
-  if (place !== "grouping" && BAND_RETURNS[place].length > 1) {
-    ws.appendChild(drawBandChoices(BAND_RETURNS[place], line, sc, workspace));
-  }
+  if (returns.length > 1) ws.appendChild(drawReturnChoices(returns, line, sc, workspace));
 
   const detail = drawRosterRowDetail(requireMessage(u.detail, `${path}.detail`), `${path}.detail`);
-  // AN OPEN ROW'S PANEL STATES ITS WORKSPACE'S MEMORY (memory.ts), fetched
-  // while the panel is open; the bands' rows name none.
-  if (place === "grouping") addRowMemory(sc, ws, detail, workspace);
+  // A ROW'S PANEL STATES ITS WORKSPACE'S MEMORY (memory.ts), fetched while
+  // the panel is open.
+  addRowMemory(sc, ws, detail, workspace);
   ws.appendChild(detail);
   // The hover wiring listens on the panel too, so the pointer can travel from
   // the row into it without it closing.
   installHoverPanel(ws, line, { duration, more }, detail, sc, workspace.id);
 
-  appendRowKids(ws, kin, familyPath, (child, childPath) => drawRosterFamily(child, sc, childPath, place), (label, main) =>
+  appendRowKids(ws, kin, familyPath, (child, childPath) => drawRosterFamily(child, sc, childPath), (label, main) =>
     void guardMalformed(sc.ctx, "sidebar.repo-divider.select", selectWorkspace(label, sc, main)),
   );
   // THE STATUS MARK OF A ROW WITH CHILDREN FOLDS THEM (owner request,
   // 2026-11-09): one more access point to a fold the daemon holds. The fold
   // hides the whole `.kids` box, so a block's rows fold with the rest.
-  if (childrenFold !== undefined && statusMark !== undefined) {
+  if (childrenFold !== undefined) {
     wireChildrenFold(ws, statusMark, sc, workspace, childrenFold, `${familyPath}.childrenFold`);
-  } else if (statusMark !== undefined) {
+  } else {
     // A row with no children has nothing to fold, and the mark never selects.
     swallowChildlessMarkClick(statusMark);
   }
@@ -1184,22 +1150,23 @@ export function noteSelectRoute(response: SelectInEditorResponse, workspace: Wor
 }
 
 /**
- * How a band row's click brings its workspace back before selecting it: the
- * returns each band offers. Every return is the same two steps
- * (`returnFromBand`) and only the first differs, so a band added later says
- * its returns here rather than spelling a click of its own. A band with ONE
- * return runs it on the click; a band with several offers them as a choice
- * list under the row (`drawBandChoices`), and the user's pick runs.
+ * How a row's click brings its workspace back before selecting it, as the
+ * row's own click states (frontend.v1.RosterRowClick). Every return is the
+ * same two steps (`returnToOpen`) and only the first differs. A row with ONE
+ * return runs it on the click; a row with several offers them as a choice
+ * list under the row (`drawReturnChoices`), and the user's pick runs.
  *
- *   - `backlog`: SHOW the workspace again (owner request, 2026-10-13); the push
- *     that follows moves it back into its groupings and onto the tab bar.
- *   - `merged`: REOPEN it, or REOPEN IT AND REVERT ITS MERGE (owner requests,
- *     2026-10-14 and 2026-10-15). Either way the daemon restores its worktree
- *     and brings its session back, and the push moves it out of the band; the
- *     revert also queues the brief that has its agent revert the merge, which
- *     the user then follows from the workspace.
+ *   - `show`: SHOW a backlogged workspace again (owner request, 2026-10-13);
+ *     the push that follows moves it back into its groupings and onto the tab
+ *     bar.
+ *   - `reopen`: REOPEN a closed workspace, and when its merge landed
+ *     (`RosterRowClickReopen.revert`) the choice to REOPEN IT AND REVERT ITS
+ *     MERGE (owner requests, 2026-10-14 and 2026-10-15). Either way the daemon
+ *     restores its worktree and brings its session back, and the push moves
+ *     it into the Open section; the revert also queues the brief that has its
+ *     agent revert the merge, which the user then follows from the workspace.
  */
-export interface BandReturn {
+export interface RowReturn {
   /** The return's label in the choice list. */
   label: string;
   /** The click's log operation. */
@@ -1216,47 +1183,68 @@ export interface BandReturn {
   resetsDeploysFolds: boolean;
 }
 
-export const BAND_RETURNS: Readonly<Record<Exclude<RowPlace, "grouping">, readonly BandReturn[]>> = {
-  backlog: [
-    {
-      label: "Show",
-      operation: "sidebar.row.show",
-      message: log.message("showing a backlogged workspace from the rail"),
-      resetsDeploysFolds: false,
-      bringBack: (line, sc, workspace) =>
-        runVerb(line, {
-          sc,
-          rpc: "SetWorkspaceBacklogged",
-          call: (client) => client.setWorkspaceBacklogged(buildSetWorkspaceBackloggedRequest(workspace, false)),
-          schema: SetWorkspaceBackloggedResponseSchema,
-          refusalText: (cause) => setWorkspaceBackloggedRefusal(cause as CauseOf<SetWorkspaceBackloggedError>),
-        }),
-    },
-  ],
-  merged: [
-    {
-      label: "Reopen",
-      operation: "sidebar.row.reopen",
-      message: log.message("reopening a merged workspace from the rail"),
-      resetsDeploysFolds: true,
-      bringBack: (line, sc, workspace) => runOpenWorkspace(line, sc, buildOpenWorkspaceRequest(workspace)),
-    },
-    {
-      label: "Reopen and revert the merge",
-      operation: "sidebar.row.revert-merge",
-      message: log.message("reopening a merged workspace to revert its merge from the rail"),
-      resetsDeploysFolds: true,
-      bringBack: (line, sc, workspace) => runOpenWorkspace(line, sc, buildRevertMergeRequest(workspace)),
-    },
-  ],
+/** The `show` click's return: show a backlogged workspace again. */
+export const SHOW_RETURN: RowReturn = {
+  label: "Show",
+  operation: "sidebar.row.show",
+  message: log.message("showing a backlogged workspace from the rail"),
+  resetsDeploysFolds: false,
+  bringBack: (line, sc, workspace) =>
+    runVerb(line, {
+      sc,
+      rpc: "SetWorkspaceBacklogged",
+      call: (client) => client.setWorkspaceBacklogged(buildSetWorkspaceBackloggedRequest(workspace, false)),
+      schema: SetWorkspaceBackloggedResponseSchema,
+      refusalText: (cause) => setWorkspaceBackloggedRefusal(cause as CauseOf<SetWorkspaceBackloggedError>),
+    }),
+};
+
+/** The `reopen` click's return: reopen a closed workspace. */
+export const REOPEN_RETURN: RowReturn = {
+  label: "Reopen",
+  operation: "sidebar.row.reopen",
+  message: log.message("reopening a closed workspace from the rail"),
+  resetsDeploysFolds: true,
+  bringBack: (line, sc, workspace) => runOpenWorkspace(line, sc, buildOpenWorkspaceRequest(workspace)),
+};
+
+/** The `reopen` click's second return, offered when its merge landed: reopen it and revert the merge. */
+export const REVERT_RETURN: RowReturn = {
+  label: "Reopen and revert the merge",
+  operation: "sidebar.row.revert-merge",
+  message: log.message("reopening a merged workspace to revert its merge from the rail"),
+  resetsDeploysFolds: true,
+  bringBack: (line, sc, workspace) => runOpenWorkspace(line, sc, buildRevertMergeRequest(workspace)),
 };
 
 /**
- * A band row's click: its one return runs at once, and several are offered
- * (the row's `.sb-band-choices` list is revealed or hidden).
+ * The returns a row's CLICK (at PATH) offers, in the order its choice list
+ * draws them: none for a click that selects the workspace where it stands. A
+ * missing click or arm is malformed.
  */
-function clickBandRow(
-  returns: readonly BandReturn[],
+export function rowReturns(click: RosterRowClick | undefined, path: string): readonly RowReturn[] {
+  const arm = requireCase(requireMessage(click, path).click, `${path}.click`);
+  switch (arm.case) {
+    case "select":
+      return [];
+    case "show":
+      return [SHOW_RETURN];
+    case "reopen":
+      return arm.value.revert === undefined ? [REOPEN_RETURN] : [REOPEN_RETURN, REVERT_RETURN];
+    default: {
+      const other: { case: string } = arm;
+      return unreachableArm(`${path}.click`, other.case);
+    }
+  }
+}
+
+/**
+ * The click of a row that brings its workspace back: its one return runs at
+ * once, and several are offered (the row's `.sb-return-choices` list is
+ * revealed or hidden).
+ */
+function clickReturningRow(
+  returns: readonly RowReturn[],
   ws: HTMLElement,
   line: HTMLElement,
   sc: SidebarContext,
@@ -1264,40 +1252,40 @@ function clickBandRow(
 ): void {
   const [only] = returns;
   if (returns.length === 1 && only !== undefined) {
-    void guardMalformed(sc.ctx, only.operation, returnFromBand(only, line, sc, workspace));
+    void guardMalformed(sc.ctx, only.operation, returnToOpen(only, line, sc, workspace));
     return;
   }
-  const choices = ws.querySelector<HTMLElement>(":scope > .sb-band-choices");
-  if (choices === null) throw new Error(`band row ${workspace.id} offers ${returns.length} returns and drew no choice list`);
-  toggleHiddenDropdown(sc.dropdowns, "band-choices", choices, [line]);
+  const choices = ws.querySelector<HTMLElement>(":scope > .sb-return-choices");
+  if (choices === null) throw new Error(`row ${workspace.id} offers ${returns.length} returns and drew no choice list`);
+  toggleHiddenDropdown(sc.dropdowns, "return-choices", choices, [line]);
 }
 
 /**
- * The choice list a band with several returns offers: one entry per return,
+ * The choice list a row with several returns offers: one entry per return,
  * each running it. It opens DOWNWARD inside the row's own box, as the verb
  * menu does, and a pick closes it before the return runs; a refusal lands on
- * the row line, where every band return's refusal lands.
+ * the row line, where every return's refusal lands.
  */
-export function drawBandChoices(
-  returns: readonly BandReturn[],
+export function drawReturnChoices(
+  returns: readonly RowReturn[],
   line: HTMLElement,
   sc: SidebarContext,
   workspace: WorkspaceRef,
 ): HTMLElement {
   const choices = document.createElement("div");
-  choices.className = "sb-band-choices list-rows";
+  choices.className = "sb-return-choices list-rows";
   choices.hidden = true;
-  for (const band of returns) {
+  for (const back of returns) {
     const entry = createControl();
     entry.className = "sb-menu-item";
-    entry.setAttribute("data-band-return", band.operation);
-    entry.textContent = band.label;
+    entry.setAttribute("data-row-return", back.operation);
+    entry.textContent = back.label;
     entry.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
       choices.hidden = true;
       sc.dropdowns.released(choices);
-      void guardMalformed(sc.ctx, band.operation, returnFromBand(band, line, sc, workspace));
+      void guardMalformed(sc.ctx, back.operation, returnToOpen(back, line, sc, workspace));
     });
     choices.appendChild(entry);
   }
@@ -1305,23 +1293,23 @@ export function drawBandChoices(
 }
 
 /**
- * A band return run: bring the workspace back (`BandReturn.bringBack`), then
+ * A return run: bring the workspace back (`RowReturn.bringBack`), then
  * select it, so the user lands on what they clicked. A refused first step
  * selects nothing: the refusal stands on the row instead.
  */
-export async function returnFromBand(
-  band: BandReturn,
+export async function returnToOpen(
+  back: RowReturn,
   line: HTMLElement,
   sc: SidebarContext,
   workspace: WorkspaceRef,
 ): Promise<void> {
-  log.log("info", band.message, {
-    operation: band.operation,
+  log.log("info", back.message, {
+    operation: back.operation,
     context: { workspace: workspace.id },
   });
-  const back = await band.bringBack(line, sc, workspace);
-  if (!back) return;
-  if (band.resetsDeploysFolds) sc.deploysFold.reset("a workspace was reopened from a Recently Merged group");
+  const brought = await back.bringBack(line, sc, workspace);
+  if (!brought) return;
+  if (back.resetsDeploysFolds) sc.deploysFold.reset("a workspace was reopened from the rail");
   await selectWorkspace(line, sc, workspace);
 }
 

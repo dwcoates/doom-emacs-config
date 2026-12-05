@@ -1476,7 +1476,10 @@ answer into the push\='s streams."
                           (push (open-row row folded) out)))
                       `((rows . ,(vconcat (nreverse out))))))
                   (hidden-row (row)
-                    `((row . ,(bare row)) (children . ,(vconcat (seq-map #'hidden-row (family row))))))
+                    ;; A BACKLOGGED ROW STANDS ALONE (frontend.v1.RosterBacklogRow).
+                    (when (seq-some #'identity (family row))
+                      (error "A backlogged fixture row nests children, which the backlog cannot carry"))
+                    `((row . ,(bare row))))
                   (rows-of (box) (alist-get 'rows (alist-get 'rows box)))
                   (relist (box key rows)
                     (cons (cons key rows) (assq-delete-all 'rows (copy-alist box)))))

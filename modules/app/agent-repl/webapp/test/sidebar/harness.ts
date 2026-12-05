@@ -310,6 +310,8 @@ export function row(init: {
   /** The when-column's ARM; omitted = no turn running, as a live row with no turn draws. */
   when?: MessageInitShape<typeof RosterRowWhenSchema>["shown"];
   detail?: MessageInitShape<typeof RosterRowDetailSchema>;
+  /** What a click on the row does (frontend.v1.RosterRowClick); omitted = it selects, as an open row's does. */
+  click?: MessageInitShape<typeof RosterRowSchema>["click"];
   children?: RosterRow[];
 }): RosterRow {
   const built = create(RosterRowSchema, {
@@ -330,6 +332,7 @@ export function row(init: {
     closed: { closed: init.closed ?? false },
     when: { shown: init.when ?? { case: "noTurnRunning", value: {} } },
     detail: init.detail ?? {},
+    click: init.click ?? { click: { case: "select", value: {} } },
     ...(init.attention === true ? { attention: {} } : {}),
     ...(init.viewed === true ? { viewed: {} } : {}),
     ...(init.idleAsyncUnread === undefined ? {} : { idleAsyncUnread: init.idleAsyncUnread }),

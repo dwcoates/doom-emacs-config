@@ -24,6 +24,7 @@ type Reach = { direction: "older" | "newer"; presses: number } | null;
 function open(id: string, reach: Reach, ...children: RosterOpenRow[]): RosterOpenRow {
   return create(RosterOpenRowSchema, {
     row: { workspace: { workspace: { id, dir: `/w/${id}` } } },
+    foldCover: { cover: { case: "uncovered", value: {} } },
     tab: { tab: { case: "numbered", value: { number: 1 } } },
     ...(reach === null ? {} : { recencyGutter: { reach: { case: reach.direction, value: { presses: reach.presses } } } }),
     children,

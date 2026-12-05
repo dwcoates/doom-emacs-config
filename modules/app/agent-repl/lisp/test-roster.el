@@ -3986,15 +3986,14 @@ saying the roster had been asked for one and declined."
 ;;;; ---- A backlogged workspace's tab is off the bar ----
 
 (ert-deftest agent-repl-test-roster-walk-marks-every-backlogged-row-collapsed ()
-  "The backlog's rows, children included, walk as collapsed.
+  "Every row of the backlog walks as collapsed.
 Its own fold is EXPANDED here: that fold is the sidebar's, never the bar's."
   (let ((walked (agent-repl-roster-walk
                  (agent-repl-test-roster--roster
                   :sections (list (agent-repl-test-roster--section
                                    "open" (list (agent-repl-test-roster--row "w1" "one" :ready))))
-                  :backlog (list (agent-repl-test-roster--row
-                                 "w2" "two" :ready
-                                 :children (list (agent-repl-test-roster--row "w3" "three" :ready))))))))
+                  :backlog (list (agent-repl-test-roster--row "w2" "two" :ready)
+                                 (agent-repl-test-roster--row "w3" "three" :ready))))))
     (should (equal (mapcar (lambda (entry) (plist-get entry :collapsed)) walked) '(nil t t)))))
 
 (ert-deftest agent-repl-test-roster-walk-puts-the-backlog-before-the-closed-stream ()

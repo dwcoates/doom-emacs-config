@@ -1185,21 +1185,20 @@ still says where the question stands."
     ;; Assert.
     (should (equal agent-repl-test-verbs--switch-requests '("ws-one")))))
 
-(ert-deftest agent-repl-verbs-backlog-rows-flattens-the-family ()
-  "The backlog's rows, children included, each before its family.
+(ert-deftest agent-repl-verbs-backlog-rows-lists-the-backlog-in-order ()
+  "The backlog's rows, in the backlog's own order.
 The backlogged list holds open workspaces only: a closed one is in the closed
 list, so there is nothing to drop."
   ;; Arrange.
-  (let* ((child (agent-repl-test-verbs--row
+  (let* ((later (agent-repl-test-verbs--row
                  :workspace (list :workspace (agent-repl-test-verbs--ref "kid" "/tmp/k"))
-                 :name (list :text "child")))
-         (parent (agent-repl-test-verbs--row :name (list :text "parent")
-                                             :children (list child)))
-         (roster (agent-repl-test-verbs--roster nil nil nil (list parent))))
+                 :name (list :text "second")))
+         (earlier (agent-repl-test-verbs--row :name (list :text "first")))
+         (roster (agent-repl-test-verbs--roster nil nil nil (list earlier later))))
     ;; Act.
     (let ((rows (agent-repl-verbs--backlog-rows roster)))
       ;; Assert.
-      (should (equal (mapcar #'agent-repl-roster-row-name rows) '("parent" "child"))))))
+      (should (equal (mapcar #'agent-repl-roster-row-name rows) '("first" "second"))))))
 
 (ert-deftest agent-repl-verbs-backlog-rows-reads-the-roster-view ()
   "With no ROSTER the backlogged rows come from `agent-repl-roster-view'."

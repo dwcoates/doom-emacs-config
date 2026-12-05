@@ -1127,11 +1127,9 @@ body {
 #ws-sidebar .sb-mq-waiting .sb-mq-name,
 #ws-sidebar .sb-mq-github .sb-mq-name,
 #ws-sidebar .sb-mq-off-queue .sb-mq-name { font-size: var(--mq-name-font-size); }
-/* A WAITING MERGE'S LINE AND A RECENTLY MERGED ROW START AT ONE INDENT
-   (owner request, 2026-11-01): a merged row's name stands where a waiting
-   merge's position numeral does, so the two sections' lists read alike. THE
-   INDENT IS A ROW'S OWN LEFT PADDING (owner request, 2026-11-18), as the
-   OPEN section's rows start. */
+/* A WAITING MERGE'S LINE STARTS WHERE A ROW DOES (owner request,
+   2026-11-01): THE INDENT IS A ROW'S OWN LEFT PADDING (owner request,
+   2026-11-18), as every section's rows start. */
 #ws-sidebar { --mq-list-indent: 0.9rem; }
 #ws-sidebar .sb-mq-waiting,
 #ws-sidebar .sb-mq-github,
@@ -1371,8 +1369,7 @@ html.dragging * { -webkit-user-select: none; user-select: none; }
 
 /* Workspace rows. Children nest inside .kids, which draws the family guide
    line; indentation compounds per generation (THE ROW INDENT, below). */
-/* ONE VERTICAL PADDING for every rail row, read wherever a row's height is
-   built out of it (Recently Merged's --merged-row-h), so the two never drift.
+/* ONE VERTICAL PADDING for every rail row.
    Halved from 0.28rem so the rows sit closer (owner request, 2026-10-19). */
 #ws-sidebar { --row-pad-y: 0.14rem; }
 /* ONE RIGHT PADDING for a row's line and a merge queue line, which an open
@@ -1620,15 +1617,9 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
 }
 #ws-sidebar .repo:is(.merge-queue-section, .merged-section) {
   /* The row's line box, stated rather than left to the font: `normal`
-     line-height varies with whatever font resolves, so the cap could not be
-     expressed in rows without pinning it. 0.75rem (12px) is the line a waiting
-     merge's name takes, so a merged row stands as tall as a waiting line
-     (owner request, 2026-11-09), and clears the 9px status disc — a merged
-     row carries no glyph (`glyphs: false`), so the 1.3rem spinner box cannot
-     appear here. */
+     line-height varies with whatever font resolves. 0.75rem (12px) is the
+     line a waiting merge's name takes (owner request, 2026-11-09). */
   --merged-row-line-h: 0.75rem;
-  /* One row's drawn height. */
-  --merged-row-h: calc(var(--row-pad-y) * 2 + var(--merged-row-line-h));
   /* One repository group's header line box, pinned for the same reason, so
      a group header is as tall wherever it lands in the band's viewport: one
      em, so the text's own top and bottom are what stand off its
@@ -1790,29 +1781,11 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
   margin-bottom: calc(6.25px - var(--mq-below-text));
 }
 #ws-sidebar .merged-group.folded + .merged-group { margin-top: 1px; }
-/* The LINE BOX is pinned, not the row height. Setting `height` drew every
-   merged row taller than the content inside it, so the section stood taller
-   than the entries it holds — ten merges reached about twelve rows' worth of
-   rail. Pinning the line box instead makes the row's natural height EQUAL
-   --merged-row-h (the tallest flex item is the line box; the 9px disc is
-   smaller), so N entries are exactly N rows tall. */
-#ws-sidebar .repo.merged-section .row {
-  line-height: var(--merged-row-line-h);
-}
-/* A RECENTLY MERGED ROW IS DRAWN AS A WAITING MERGE'S LINE IS, WITH NO
-   BULLET (owner request, 2026-11-01): its name in the waiting names' size,
-   starting where their numerals do (--mq-list-indent), and in the merged
-   rows' own grey, a step greyer than an open row's. */
-#ws-sidebar .repo.merged-section .ws > .row { padding-left: var(--mq-list-indent); }
-#ws-sidebar .repo.merged-section .row .name.band-name {
-  --name-rest: color-mix(in srgb, var(--repo-head-expanded) 70%, var(--repo-head-collapsed));
-  color: var(--name-rest);
-  font-size: var(--mq-name-font-size);
-}
-/* THE DURATION ON THE RIGHT READS IN THE NAME'S SIZE (owner request,
-   2026-11-09), in a waiting merge's line and a merged row alike. */
-#ws-sidebar .sb-mq-waiting .sb-mq-clock,
-#ws-sidebar .repo.merged-section .row .when { font-size: var(--mq-name-font-size); }
+/* A RECENTLY MERGED ROW IS THE STANDARD ROW (owner rulings A1 and A2,
+   2026-12-04): no rule here draws it apart from an open row.
+   THE DURATION ON THE RIGHT READS IN THE NAME'S SIZE (owner request,
+   2026-11-09) in a waiting merge's line. */
+#ws-sidebar .sb-mq-waiting .sb-mq-clock { font-size: var(--mq-name-font-size); }
 /* THE SPINNER UNDER A GROUP is the feed's loading spinner
    (src/sidebar/deploys-more.ts, src/feed/walk-control.ts), standing while the
    group has older merges still to load as the reader scrolls down to it. */
@@ -1895,10 +1868,6 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
    same message. `viewed.ts` decides which rows
    carry the class. */
 #ws-sidebar .row .name.viewed { --name-rest: var(--muted); color: var(--muted); }
-/* A BAND ROW'S NAME -- Recently Merged and the Backlog alike -- is drawn in the
-   repository section headers' colour (owner requests, 2026-10-03 and
-   2026-10-13); a merged row's timestamp keeps its grey. */
-#ws-sidebar .row .name.band-name { --name-rest: var(--repo-head-expanded); color: var(--repo-head-expanded); }
 /* REVIVING (frontend.v1.RosterRowReviving): the daemon is bringing this
    workspace's shim up. A SUBTLE shimmer on the NAME alone (owner ruling,
    2026-09-19): one soft band of reduced ink (40%) ripples across the text and
@@ -1971,10 +1940,10 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
   flex: 0 0 auto;
   font-variant-numeric: tabular-nums;
 }
-/* EVERY WHEN-COLUMN READS IN ONE GREY (owner request, 2026-10-13): a backlogged
-   or Recently Merged row's when-column is the muted grey under its row's
-   receded opacity, so an unreceded row's takes that same opacity on the
-   column alone, and the two composite to the same colour. */
+/* EVERY WHEN-COLUMN READS IN ONE GREY (owner request, 2026-10-13): a receded
+   row's when-column is the muted grey under its row's receded opacity, so an
+   unreceded row's takes that same opacity on the column alone, and the two
+   composite to the same colour. */
 #ws-sidebar .ws:not(.receded) > .row > .when { opacity: var(--receded-opacity); }
 /* A COUNTING DURATION READS A SHADE LIGHTER (owner request, 2026-10-14): in
    the open section, a when-column that is not the zero reading ("0s", no turn
@@ -2108,9 +2077,7 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
 }
 
 /* A RECEDED ROW stays listed but steps back: a closed (or merged)
-   workspace, and a backlogged one (owner request, 2026-10-13: a backlogged row reads
-   in exactly the grey a Recently Merged row does, which is the band name
-   colour at this opacity). The row's PARTS recede rather than the row, so
+   workspace (frontend.v1.RosterRowClosed). The row's PARTS recede rather than the row, so
    one part can stand clear of it: A COLD CACHE READS IN THE FULL RED STATUS
    COLOUR (owner request, 2026-10-17), never the red washed out to a pink. */
 #ws-sidebar { --receded-opacity: 0.55; }
@@ -7416,12 +7383,12 @@ bubble-body.bubble-body { display: block; }
 
 /* THE VERB MENU stands beside its row in the detail panel's card (see the
    panel's rule); its entries reach the card's edges, their words on the
-   panel's own inset. A band row's choices open DOWNWARD, inside the row's own
+   panel's own inset. A row's return choices open DOWNWARD, inside the row's own
    box, so they can never clip off the top of the rail; they cap their height
    and scroll if the rail is short. Delimited by the shared `.list-rows` rule,
    like every other list. */
 #ws-sidebar .ws > .sb-menu { padding: 0.25rem 0; }
-#ws-sidebar .sb-band-choices,
+#ws-sidebar .sb-return-choices,
 #ws-sidebar .sb-submenu {
   margin: 0.15rem 0.7rem 0.3rem 2rem;
   border: 1px solid var(--border);

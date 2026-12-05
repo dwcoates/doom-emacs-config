@@ -27,9 +27,9 @@ func withBlocks(row *frontendv1.RosterOpenRow, blocks ...[]*frontendv1.RosterOpe
 	return row
 }
 
-// backlogRow is a backlogRow row for id with children.
-func backlogRow(id string, children ...*frontendv1.RosterBacklogRow) *frontendv1.RosterBacklogRow {
-	return &frontendv1.RosterBacklogRow{Row: row(id), Children: children}
+// backlogRow is a backlogged row for id.
+func backlogRow(id string) *frontendv1.RosterBacklogRow {
+	return &frontendv1.RosterBacklogRow{Row: row(id)}
 }
 
 // ids names the workspace ids of rows, in order.
@@ -109,20 +109,6 @@ func TestOpenFamilyListsChildrenThenEveryBlocksRows(t *testing.T) {
 	// Assert.
 	if want := []string{"own", "x", "y"}; !slices.Equal(got, want) {
 		t.Fatalf("OpenFamily = %v, want %v", got, want)
-	}
-}
-
-func TestFlattenBacklogListsAChildAfterItsParent(t *testing.T) {
-	// Act.
-	got := FlattenBacklog([]*frontendv1.RosterBacklogRow{backlogRow("h", backlogRow("h1")), backlogRow("g")})
-
-	// Assert.
-	var names []string
-	for _, h := range got {
-		names = append(names, h.GetRow().GetWorkspace().GetWorkspace().GetId())
-	}
-	if want := []string{"h", "h1", "g"}; !slices.Equal(names, want) {
-		t.Fatalf("FlattenBacklog = %v, want %v", names, want)
 	}
 }
 
@@ -231,11 +217,11 @@ func TestAllRows(t *testing.T) {
 		want []string
 	}{
 		{
-			name: "open then backlogged then closed, each family under its parent",
+			name: "open then backlogged then closed, each open family under its parent",
 			push: &frontendv1.RosterPush{
 				Workspaces: &frontendv1.WorkspaceRoster{
 					Repository: &frontendv1.RosterRepositoryView{Sections: []*frontendv1.RosterRepoSection{section(entry(open("o", open("o1"))))}},
-					Backlog:    &frontendv1.RosterBacklogSection{BacklogRows: &frontendv1.RosterBacklogRows{Rows: []*frontendv1.RosterBacklogRow{backlogRow("h", backlogRow("h1"))}}},
+					Backlog:    &frontendv1.RosterBacklogSection{BacklogRows: &frontendv1.RosterBacklogRows{Rows: []*frontendv1.RosterBacklogRow{backlogRow("h"), backlogRow("h1")}}},
 				},
 				Closed: &frontendv1.RosterClosedRows{Rows: []*frontendv1.RosterClosedRow{{Row: row("c")}}},
 			},

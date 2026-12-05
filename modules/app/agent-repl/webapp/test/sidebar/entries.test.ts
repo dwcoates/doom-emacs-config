@@ -166,6 +166,22 @@ describe("openRowWorkspaces", () => {
     // Assert
     expect(read).toThrow(/an open row names no workspace/);
   });
+  // THE FOLD COVER IS REQUIRED HERE, where the open rows are read: the drawer
+  // reads an absent cover as no fold over the row, whatever list it draws.
+  it("refuses an open row with no fold cover", () => {
+    // Arrange
+    const u = create(RosterRepositoryViewSchema, { sections: [repoSection({ id: "repo-1", rows: [row({ id: "a" })] })] });
+    const entry = u.sections[0].entries[0].entry;
+    if (entry.case !== "row") throw new Error("the fixture's entry is a row");
+    entry.value.foldCover = undefined;
+
+    // Act
+    const read = (): unknown => openRowWorkspaces(u, "v");
+
+    // Assert
+    expect(read).toThrow(MalformedView);
+    expect(read).toThrow(/v\.sections\[0\]\.entries\[0\]\.row\.fold_cover/);
+  });
 });
 
 describe("familyRows", () => {

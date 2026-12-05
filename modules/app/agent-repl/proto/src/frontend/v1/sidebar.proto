@@ -759,20 +759,22 @@ message RosterOpenRowTabNumbered {
 // the fact.
 message RosterOpenRowTabFolded {}
 
-// The top-level backlogged rows, in the backlog's order.
+// The backlogged rows, in the backlog's order.
 message RosterBacklogRows {
-  // Each top-level backlogged row, carrying its backlogged family nested.
+  // Each backlogged row. FLAT: a move into the backlog clears the
+  // workspace's parent, so a backlogged workspace is drawn in no family.
   repeated RosterBacklogRow rows = 1;
 }
 
 // ONE BACKLOGGED WORKSPACE: listed only in the backlog, with NO TAB. It may
-// keep its session until it is gated. A workspace with open children cannot
-// be backlogged, so a backlogged row's children are backlogged too.
+// keep its session until it is gated.
 message RosterBacklogRow {
   // The row as every list draws it.
   RosterRow row = 1;
-  // The workspace's backlogged children, in drawn order.
-  repeated RosterBacklogRow children = 2;
+  // Tag 2 (`children`) is RETIRED: a move into the backlog clears the
+  // workspace's parent, so a backlogged row has no family to nest.
+  reserved 2;
+  reserved "children";
 }
 
 // ONE PAGE of merged rows, as agentrepl.v1.ListMergedWorkspaces answers it:
@@ -977,11 +979,11 @@ message RosterRowOneShot {
 // raise nothing. The daemon recomputes it on every change of the links and on
 // every end of a followed pull request.
 //
-// DRAWN ON THE DURATION (owner request, 2026-11-19): in the open workspaces
-// section the row's when-column is inked the green the `ready` arm paints the
-// rest of the row (render-colors.json's `roster_status`), at full strength,
-// so a workspace with a pull request awaiting review stands apart. The bands
-// (Recently Merged, Backlog) draw nothing for it.
+// DRAWN ON THE DURATION (owner request, 2026-11-19): the row's when-column
+// is inked the green the `ready` arm paints the rest of the row
+// (render-colors.json's `roster_status`), at full strength, so a workspace
+// with a pull request awaiting review stands apart. Every list draws it on a
+// row that carries it.
 message RosterRowOpenOwnedPullRequest {}
 
 // A WORKSPACE'S VISIBILITY: whether the user can see it, which decides every
@@ -1029,11 +1031,11 @@ message RosterVisibilityUnselectedVisible {}
 message RosterVisibilitySelected {}
 
 // The CONTEXT-HEAT marker: the workspace's context has reached 400,000 tokens
-// (owner request, 2026-11-21). The open workspaces section inks the row's
-// duration by `window_fill` through the same gradient the topbar's context
-// figure uses, so a long context stands out; below 400,000 tokens the marker
-// is absent and the duration keeps its ordinary ink. The bands (Recently
-// Merged, Backlog) draw nothing for it.
+// (owner request, 2026-11-21). The row's duration is inked by `window_fill`
+// through the same gradient the topbar's context figure uses, so a long
+// context stands out; below 400,000 tokens the marker is absent and the
+// duration keeps its ordinary ink. Every list draws it on a row that carries
+// it.
 message RosterRowContextHeat {
   // How full the model's context window is, 0..1: exactly
   // frontend.v1.TopbarContextChip.window_fill, the figure the topbar colors.
@@ -1114,6 +1116,62 @@ message RosterRowMergePaused {}
 // draws its real status. A daemon that restarted under open tabs never draws
 // it for them.
 message RosterRowOpening {}
+
+// WHAT A CLICK ON THE ROW DOES to bring its workspace in front of the user.
+// THE ARM IS THE GESTURE; exactly one is set.
+//
+// THE DAEMON DECIDES IT, from the same reading of the workspace that sorts it
+// into its list, so a row's click never disagrees with the list it is drawn
+// in. It is a gesture, not the workspace's state: a client runs the arm and
+// works nothing else out from it. Every gesture ends by selecting the
+// workspace, so the user lands on what they clicked.
+//
+// A DOUBLE CLICK RENAMES THE WORKSPACE ONLY UNDER `select`. The two clicks of
+// a double click each run the row's click, and under any other arm the click
+// moves the row to another list, which would take it away under the rename.
+//
+// A row that carries the OPENING marker (RosterRowOpening) takes no click at
+// all while the marker stands, whatever this says.
+message RosterRowClick {
+  // The gesture; exactly one arm is set.
+  oneof click {
+    // The workspace is open: the click selects it.
+    RosterRowClickSelect select = 1;
+    // The workspace is backlogged: the click shows it again
+    // (agentrepl.v1.SetWorkspaceBacklogged), then selects it.
+    RosterRowClickShow show = 2;
+    // The workspace is closed: the click reopens it
+    // (agentrepl.v1.OpenWorkspace), then selects it.
+    RosterRowClickReopen reopen = 3;
+  }
+}
+
+// The click selects the workspace. DELIBERATELY EMPTY: the arm is the
+// gesture.
+message RosterRowClickSelect {}
+
+// The click shows a backlogged workspace again, then selects it. The push
+// that follows moves its row out of the backlog. DELIBERATELY EMPTY: the arm
+// is the gesture.
+message RosterRowClickShow {}
+
+// The click reopens a closed workspace, then selects it: the daemon restores
+// its worktree and brings its session back, and the push that follows moves
+// its row to the open rows.
+message RosterRowClickReopen {
+  // PRESENT for a workspace whose merge landed, which may be reopened to
+  // revert that merge. The click then offers both reopenings as a choice
+  // list under the row, and the user's pick runs. ABSENT for a workspace that
+  // closed without merging: the click reopens it at once.
+  optional RosterRowClickReopenRevert revert = 1;
+}
+
+// A merged workspace may be reopened to REVERT ITS MERGE
+// (agentrepl.v1.OpenWorkspace with its revert): beside the plain reopening,
+// the daemon queues the brief that has the workspace's agent revert the
+// merge, which the user then follows from the workspace. DELIBERATELY EMPTY:
+// presence is the fact.
+message RosterRowClickReopenRevert {}
 
 // The workspace's AVAILABILITY: whether the daemon has this workspace's
 // session to offer an editor. An editor OPENS a workspace — its tab, its
@@ -2451,7 +2509,7 @@ message RosterSectionHeader {
 }
 
 // A section's workspace count outside the Open section: the Backlog's is
-// every backlogged row, nested family rows included. Drawn smaller than the
+// every backlogged row. Drawn smaller than the
 // label, in the label's own color.
 message RosterSectionCount {
   uint32 workspaces = 1;
@@ -2464,10 +2522,16 @@ message RosterLabel {
 }
 
 
-// One workspace as every list draws it: a row line (status dot, name,
-// when-column, current highlight, receded styling) and its detail panel. Its
-// family and its state are its list's own row type's (RosterOpenRow,
-// RosterBacklogRow, RosterMergedRow).
+// One workspace as every list draws it: a row line (tab number, status mark,
+// name, when-column, current highlight, receded styling) and its detail
+// panel. Its family and its state are its list's own row type's
+// (RosterOpenRow, RosterBacklogRow, RosterMergedRow).
+//
+// EVERY LIST DRAWS A ROW THE SAME WAY, FROM WHAT THE ROW CARRIES (owner
+// rulings, 2026-12-04). A client never asks which list a row is in to decide
+// how it looks or what a click on it does: a marker the row carries is drawn,
+// one it does not carry is not, and `click` says what a click does. So two
+// rows that look different differ in this message.
 //
 // ON THE WIRE a row inside the workspaces tree (RosterOpenRow.row,
 // RosterBacklogRow.row) carries `workspace` alone, and its content is the row
@@ -2579,6 +2643,11 @@ message RosterRow {
   // workspace. See RosterRowOpening, which carries the marker's whole
   // contract.
   optional RosterRowOpening opening = 62;
+
+  // What a click on the row does to bring its workspace in front of the
+  // user. Always set. See RosterRowClick, which carries the gesture's whole
+  // contract.
+  RosterRowClick click = 84;
 
   // Tag 64 (`async_merging`, the marker of a branch merging in a hidden merge
   // workspace) is RETIRED with the async merge: a workspace's work lands
@@ -2836,8 +2905,8 @@ message RosterRow {
   RosterRowCurrent current = 27;
 
   // `children` (field 28) is RETIRED and reserved: a family nests in its
-  // list's own row type (RosterOpenRow.children, RosterBacklogRow.children),
-  // so every member of a family is in the same list.
+  // list's own row type (RosterOpenRow.children), so every member of a
+  // family is in the same list.
   reserved 28;
   reserved "children";
 

@@ -55,7 +55,8 @@ func sampleTree() *frontendv1.WorkspaceRoster {
 	return tree(
 		[]*frontendv1.RosterOpenRow{openNamed("a", "A", openNamed("a1", "A1")), openNamed("b", "B")},
 		[]*frontendv1.RosterOpenRow{openNamed("s", "S")},
-		&frontendv1.RosterBacklogRow{Row: named("k", "K"), Children: []*frontendv1.RosterBacklogRow{{Row: named("k1", "K1")}}},
+		&frontendv1.RosterBacklogRow{Row: named("k", "K")},
+		&frontendv1.RosterBacklogRow{Row: named("k1", "K1")},
 	)
 }
 

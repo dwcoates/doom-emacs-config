@@ -545,7 +545,7 @@ describe("drawHeadedSection", () => {
     expect(section.querySelector("[data-roster-row='ws-receded']")).not.toBeNull();
   });
 
-  it("draws its rows in the place it is given", async () => {
+  it("runs each row's own click, whatever section it draws", async () => {
     const shown: string[] = [];
     const sc = sidebarContext(
       appContext({
@@ -555,7 +555,7 @@ describe("drawHeadedSection", () => {
         },
       }),
     );
-    const section = draw(wire({ rows: [row({ id: "ws-1" })] }), sc, "p", { ...SHAPE, place: "backlog" });
+    const section = draw(wire({ rows: [row({ id: "ws-1", click: { click: { case: "show", value: {} } } })] }), sc, "p", SHAPE);
     await click(section.querySelector("[data-select]") as Element);
     expect(shown).toEqual(["ws-1"]);
   });
@@ -1648,13 +1648,12 @@ describe("recently merged rows", () => {
   const mergedRow = (drawn: HTMLElement): HTMLElement =>
     pane(drawn).querySelector(".merged-section [data-roster-row='ws-9']") as HTMLElement;
 
-  it("draws no status dot", () => {
-    expect(mergedRow(drawnMerged()).querySelector(".st")).toBeNull();
+  it("draws the status mark its row carries, as an open row does", () => {
+    expect(mergedRow(drawnMerged()).querySelector(".st")).not.toBeNull();
   });
 
-  it("draws the name in the repository names' colour, not the viewed grey", () => {
-    const name = mergedRow(drawnMerged()).querySelector(".name");
-    expect([name?.classList.contains("band-name"), name?.classList.contains("viewed")]).toEqual([true, false]);
+  it("draws the name in the standard ink, not the viewed grey", () => {
+    expect(mergedRow(drawnMerged()).querySelector(".name")?.classList.contains("viewed")).toBe(false);
   });
 
   it.each(BAND_FOOT_FADES)("$name", ({ cls, region, attrs, want }) => {
@@ -2646,11 +2645,13 @@ describe("the roster drawer: a push redraws only what it changed", () => {
 });
 
 describe("the recently merged rows' stylesheet", () => {
-  /** A Recently Merged group drawing ROWS merges, beside a queue with one merge waiting. */
+  /** A Recently Merged group drawing ROWS merges, beside a queue with one merge waiting and an open row. */
   const drawnGroup = (rows: number): HTMLElement => {
     const merges = Array.from({ length: rows }, (_, i) => row({ id: `ws-${i}`, closed: true, status: { case: "merged", value: {} } }));
     const drawn = drawWorkspaceRoster(
       roster({
+        repos: [repoSection({ id: "alpha", rows: [row({ id: "open-1" })] })],
+        tabs: [{ id: "open-1" }],
         mergeQueue: mergeQueueBand([queueGroup({ id: "alpha", queue: { head: mergingHead("w1"), waiting: [waitingMerge("w2")] } })]),
         merged: mergedBand([mergedGroup({ id: "alpha", rows: merges })], false),
       }),
@@ -2658,18 +2659,21 @@ describe("the recently merged rows' stylesheet", () => {
     );
     return drawn;
   };
+  /** The open row's and the merged row's PART (the line, or its name), in that order. */
+  const pair = (drawn: HTMLElement, part: string): [HTMLElement, HTMLElement] => [
+    drawn.querySelector<HTMLElement>(`[data-roster-row='open-1'] ${part}`)!,
+    drawn.querySelector<HTMLElement>(`.merged-section .merged-group [data-roster-row='ws-0'] ${part}`)!,
+  ];
 
-  it("starts a merged row's name where a waiting merge's line starts", () => {
+  // A MERGED ROW IS THE STANDARD ROW (owner rulings A1 and A2, 2026-12-04):
+  // its line and its name take an open row's rules, none of their own.
+  it("starts a merged row's line where an open row's starts", () => {
     const drawn = drawnGroup(1);
-    const line = drawn.querySelector<HTMLElement>(".merged-section .merged-group .ws > .row")!;
-    const waiting = drawn.querySelector<HTMLElement>(".sb-mq-waiting")!;
-    expect(inRail(drawn, () => [cascadedValue(line, "padding-left"), cascadedValue(waiting, "padding-left")])).toEqual([
-      "var(--mq-list-indent)",
-      "var(--mq-list-indent)",
-    ]);
+    const [open, merged] = pair(drawn, "> .row");
+    expect(inRail(drawn, () => cascadedValue(merged, "padding-left"))).toBe(inRail(drawn, () => cascadedValue(open, "padding-left")));
   });
 
-  it("indents by a row's own left padding, as the OPEN section's rows start", () => {
+  it("indents a waiting merge's line by a row's own left padding", () => {
     const drawn = drawnGroup(1);
     expect(inRail(drawn, (rail) => cascadedValue(rail, "--mq-list-indent"))).toBe("0.9rem");
   });
@@ -2679,21 +2683,11 @@ describe("the recently merged rows' stylesheet", () => {
     expect(drawn.querySelector(".merged-section .sb-mq-bullet")).toBeNull();
   });
 
-  it("draws a merged row's name in a waiting merge's name size, in the merged rows' grey", () => {
+  it("draws a merged row's name in an open row's name size and rest ink", () => {
     const drawn = drawnGroup(1);
-    const name = drawn.querySelector<HTMLElement>(".merged-section .merged-group .ws .name")!;
-    const waiting = drawn.querySelector<HTMLElement>(".sb-mq-waiting .sb-mq-name")!;
-    expect(
-      inRail(drawn, () => [cascadedValue(name, "font-size"), cascadedValue(waiting, "font-size"), cascadedValue(name, "color")]),
-    ).toEqual(["var(--mq-name-font-size)", "var(--mq-name-font-size)", "var(--name-rest)"]);
-  });
-
-  it("keeps the merged rows' grey as the name's rest ink", () => {
-    const drawn = drawnGroup(1);
-    const name = drawn.querySelector<HTMLElement>(".merged-section .merged-group .ws .name")!;
-    expect(inRail(drawn, () => cascadedValue(name, "--name-rest").replace(/\s+/g, ""))).toBe(
-      "color-mix(insrgb,var(--repo-head-expanded)70%,var(--repo-head-collapsed))",
-    );
+    const [open, merged] = pair(drawn, "> .row > .name");
+    const read = (name: HTMLElement): string[] => inRail(drawn, () => [cascadedValue(name, "font-size"), cascadedValue(name, "--name-rest")]);
+    expect(read(merged)).toEqual(read(open));
   });
 
   it("pins the merge glyph's width", () => {

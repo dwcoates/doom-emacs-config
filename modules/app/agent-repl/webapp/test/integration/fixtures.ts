@@ -2533,6 +2533,12 @@ type RosterRowInit = {
   /** The when-column's arm; omitted = no turn running. `whenAtMs` is the merged instant or the turn's start. */
   when?: "merged" | "turnRunning" | "noTurnRunning";
   whenAtMs?: bigint;
+  /**
+   * What a click on the row does (frontend.v1.RosterRowClick); omitted = what
+   * the daemon states for the row's status: a merged row reopens, offering the
+   * revert, and any other row selects.
+   */
+  click?: MessageInitShape<typeof RosterRowSchema>["click"];
   children?: RosterRow[];
 };
 
@@ -2568,6 +2574,11 @@ export function rosterRow(init?: RosterRowInit): RosterRow {
             summary: { text: "the integration suite" },
           },
     closed: { closed: init?.closed ?? false },
+    click:
+      init?.click ??
+      (init?.status === "merged"
+        ? { click: { case: "reopen", value: { revert: {} } } }
+        : { click: { case: "select", value: {} } }),
   });
   return withFamily(built, init?.children ?? []);
 }

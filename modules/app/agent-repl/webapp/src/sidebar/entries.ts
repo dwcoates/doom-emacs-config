@@ -129,7 +129,8 @@ export interface WorkspaceOpenRow extends PathedOpenRow {
  * in drawn order (`sectionOpenRows`, section by section). THE ONE READ of an
  * open row by its workspace: every painter that fills a row's slot from the
  * push (the tab numbers, the recency gutters) keys it here. A row naming no
- * workspace, or a workspace with two rows, is malformed.
+ * workspace, a workspace with two rows, or a row with no fold cover
+ * (frontend.v1.RosterOpenRow.fold_cover), is malformed.
  */
 export function openRowWorkspaces(u: RosterRepositoryView, path: string): WorkspaceOpenRow[] {
   const seen = new Set<string>();
@@ -138,6 +139,9 @@ export function openRowWorkspaces(u: RosterRepositoryView, path: string): Worksp
       const id = requireMessage(requireMessage(row.row, `${rowPath}.row`).workspace, `${rowPath}.row.workspace`).workspace?.id;
       if (id === undefined) throw new MalformedView(`${rowPath}.row.workspace.workspace`, "an open row names no workspace");
       if (seen.has(id)) throw new MalformedView(`${rowPath}.row.workspace`, `workspace ${id} has two open rows`);
+      // Every open row states its standing under the folds; the drawer reads
+      // an absent cover as no fold over the row (`row.ts`, `foldCoverOf`).
+      requireMessage(row.foldCover, `${rowPath}.fold_cover`);
       seen.add(id);
       return { id, row, path: rowPath };
     }),

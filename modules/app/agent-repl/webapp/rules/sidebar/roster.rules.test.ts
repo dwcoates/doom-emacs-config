@@ -27,8 +27,12 @@ describe("recently merged rows", () => {
     expect(css).toMatch(/\.merged-group-head::after \{[^}]*background: var\(--border\);/);
   });
 
-  it("styles a merged name with the repository headers' colour variable", () => {
-    expect(css).toContain("#ws-sidebar .row .name.band-name { --name-rest: var(--repo-head-expanded); color: var(--repo-head-expanded); }");
+  it("gives a Recently Merged row no rule of its own, as owner rulings A1 and A2 draw every list's row the one way", () => {
+    expect(css).not.toMatch(/\.merged-section[^{,]*\.(row|ws)\b/);
+  });
+
+  it("keeps no list's own ink for a row's name", () => {
+    expect(css).not.toContain("band-name");
   });
 
   it("draws no gutter bar on a row merged today", () => {
@@ -45,10 +49,6 @@ describe("recently merged rows", () => {
 
   it("declares the one rail row right padding", () => {
     expect(css).toContain("#ws-sidebar { --row-pad-right: 0.7rem; }");
-  });
-
-  it("builds a merged row's height out of the shared vertical padding", () => {
-    expect(css).toContain("--merged-row-h: calc(var(--row-pad-y) * 2 + var(--merged-row-line-h));");
   });
 
   it("restates no row vertical padding of its own", () => {

@@ -133,7 +133,6 @@ import {
   drawRosterFamily,
   mergedToday,
   tickPaint,
-  type RowPlace,
 } from "./row.js";
 import { countNoun } from "../count-noun.js";
 import { formatAge } from "../duration.js";
@@ -346,7 +345,7 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
       if (kept !== null && !equals(RosterRepoSectionSchema, kept.wire, section) && sameButRows(kept.wire, section)) {
         const regions = kept.drawn.regions;
         const wires = repoSectionRegions(section, sectionPath);
-        tally(reconcileKeyedRegions(regions.map((rows, r) => ({ kept: rows, rows: wires[r] })), rail, "grouping", OPEN_ROW));
+        tally(reconcileKeyedRegions(regions.map((rows, r) => ({ kept: rows, rows: wires[r] })), rail, OPEN_ROW));
         placeRepoSectionRows(kept.drawn, section, sectionPath);
         regions.forEach((rows) => remarkKeyedRows(rows, rail.attention));
         kept.wire = section;
@@ -365,8 +364,8 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
           // The rows' scopes go down with the section's.
           scoped.onDispose(() => regions.forEach(disposeKeyedRows));
           const element = drawRosterRepoSection(section, scoped, sectionPath, {
-            own: (rows) => drawKeyedEntries(rows, rail, "grouping", regions[0]),
-            subsection: (rows, p, region) => drawKeyedRows(rows, rail, p, "grouping", regions[region]),
+            own: (rows) => drawKeyedEntries(rows, rail, regions[0]),
+            subsection: (rows, p, region) => drawKeyedRows(rows, rail, p, regions[region]),
           });
           return { element, regions, body: sectionBody(element, sectionPath) };
         },
@@ -420,7 +419,6 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
         reconcileKeyedRegions(
           [{ kept: backlog.drawn.rows, rows: pathedBacklogRows(requireMessage(backlogWire.backlogRows, `${backlogPath}.backlog_rows`), `${backlogPath}.backlog_rows`) }],
           rail,
-          "backlog",
           BACKLOG_ROW,
         ),
       );
@@ -437,7 +435,7 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
         (scoped) => {
           const rows: KeyedRows<RosterBacklogRow> = { entries: [] };
           scoped.onDispose(() => disposeKeyedRows(rows));
-          const element = drawRosterBacklogSection(backlogWire, scoped, backlogPath, (r, p) => drawKeyedBacklogRows(r, rail, p, "backlog", rows));
+          const element = drawRosterBacklogSection(backlogWire, scoped, backlogPath, (r, p) => drawKeyedBacklogRows(r, rail, p, rows));
           return { element, rows };
         },
         discarded,
@@ -835,8 +833,8 @@ export function drawRosterRepoSection(
   sc: SidebarContext,
   path: string,
   drawRows: DrawRepoRows = {
-    own: (rows) => rows.map((open) => drawRosterFamily(open.row, sc, open.path, "grouping")),
-    subsection: (r, p) => drawRosterRows(r, sc, p, "grouping"),
+    own: (rows) => rows.map((open) => drawRosterFamily(open.row, sc, open.path)),
+    subsection: (r, p) => drawRosterRows(r, sc, p),
   },
 ): HTMLElement {
   const key = drawRosterRepoKey(requireMessage(u.key, `${path}.key`), `${path}.key`);
@@ -958,12 +956,6 @@ export interface HeadedBoxShape<H extends SectionHeader = SectionHeader> {
   resizable?: true;
 }
 
-/** How a rows-bodied headed section is identified, decorated and drawn. */
-export interface HeadedSectionShape<H extends SectionHeader = SectionHeader> extends HeadedBoxShape<H> {
-  /** Which kind of section the rows sit in (`RowPlace`); a grouping's unless said. */
-  place?: RowPlace;
-}
-
 /**
  * A section under the shared `RosterSectionHeader`: the box folded as the
  * daemon says, the label-and-count header whose gesture asks for the other
@@ -978,12 +970,11 @@ export function drawHeadedSection<H extends SectionHeader>(
   u: HeadedBoxWire<H>,
   sc: SidebarContext,
   path: string,
-  shape: HeadedSectionShape<H>,
+  shape: HeadedBoxShape<H>,
   rows: { rows: readonly RowFamily[] },
   rowsPath: string,
 ): HTMLElement {
-  const place = shape.place ?? "grouping";
-  return drawHeadedBox(u, sc, path, shape, () => drawRosterRows(rows, sc, rowsPath, place));
+  return drawHeadedBox(u, sc, path, shape, () => drawRosterRows(rows, sc, rowsPath));
 }
 
 /**
@@ -1341,7 +1332,7 @@ export function drawRosterMergedRepoGroup(
     }
     rows.forEach((merged, i) => {
       const rowPath = `${path}.pages[${page}].rows[${i}]`;
-      const drawn = drawRosterFamily(merged, sc, rowPath, "merged");
+      const drawn = drawRosterFamily(merged, sc, rowPath);
       drawn.setAttribute(MERGED_AT_ATTRIBUTE, String(mergedRowAtMs(merged, rowPath)));
       into.appendChild(drawn);
     });
@@ -1450,7 +1441,7 @@ export function drawRosterBacklogSection(
   u: RosterBacklogSection,
   sc: SidebarContext,
   path: string,
-  drawRows: (rows: RosterBacklogRows, path: string) => HTMLElement = (rows, p) => drawRosterRows(rows, sc, p, "backlog"),
+  drawRows: (rows: RosterBacklogRows, path: string) => HTMLElement = (rows, p) => drawRosterRows(rows, sc, p),
 ): HTMLElement {
   const rows = requireMessage(u.backlogRows, `${path}.backlog_rows`);
   return drawHeadedBox(
@@ -1557,19 +1548,18 @@ export function drawRosterLabel(u: RosterLabel, path: string): string {
  * row with its family. The daemon lists each state on its own (open, backlogged,
  * merged), so every row it sends is drawn: a closed workspace is in none of
  * these lists, and an open workspace whose parent is not open already stands
- * in its parent's place. `place` is which kind of section the rows sit in
- * (`RowPlace`).
+ * in its parent's place. A row is drawn from what it carries, whichever
+ * section it sits in (`drawRosterRow`).
  */
 export function drawRosterRows(
   u: { rows: readonly RowFamily[] },
   sc: SidebarContext,
   path: string,
-  place: RowPlace = "grouping",
 ): HTMLElement {
   const rows = document.createElement("div");
   rows.className = "rows";
   for (const entry of pathedFamilies(u.rows, `${path}.rows`)) {
-    rows.appendChild(drawRosterFamily(entry.family, sc, entry.path, place));
+    rows.appendChild(drawRosterFamily(entry.family, sc, entry.path));
   }
   return rows;
 }

@@ -22,11 +22,14 @@ import { heatColor } from "../../src/heat.js";
 import { rosterStatusColor, toneClass } from "../../src/vocab.js";
 import { HOVER_CLOSE_GRACE_MS, HOVER_OPEN_DELAY_MS } from "../../src/sidebar/row-hover.js";
 import {
-  BAND_RETURNS,
-  drawBandChoices,
+  REOPEN_RETURN,
+  REVERT_RETURN,
+  SHOW_RETURN,
+  drawReturnChoices,
   drawRosterRow,
-  returnFromBand,
-  type BandReturn,
+  returnToOpen,
+  rowReturns,
+  type RowReturn,
   appendRowKids,
   KIDS_CLASS,
   kidsBoxOf,
@@ -39,7 +42,6 @@ import {
   placeRowDetail,
   paintRowDetail,
   toggleRowMenu,
-  type RowPlace,
   drawRosterFamily,
   noteSelectRoute,
   DIVIDER_MAIN_WORKSPACE_ATTRIBUTE,
@@ -75,6 +77,13 @@ import { cascadedValue, inRail } from "../stylesheet.js";
 import { lineOf, moreOf } from "./row-parts.js";
 import { boxRect } from "../dom-rect.js";
 import { createLogger } from "../../src/log.js";
+
+/** The click a backlogged row states (frontend.v1.RosterRowClick.show). */
+const SHOW_CLICK = { click: { case: "show", value: {} } } as const;
+/** The click a closed row that never merged states: reopen, with nothing to revert. */
+const REOPEN_CLICK = { click: { case: "reopen", value: {} } } as const;
+/** The click a merged row states: reopen, offering to revert the merge. */
+const REVERT_CLICK = { click: { case: "reopen", value: { revert: {} } } } as const;
 
 const log = createLogger("webapp.test.sidebar.row");
 
@@ -190,12 +199,11 @@ describe("the row's identity and hooks", () => {
 
 
 describe("the breathing name", () => {
-  const drawArm = (arm: RosterStatusCase, place: RowPlace = "grouping"): HTMLElement =>
+  const drawArm = (arm: RosterStatusCase, click?: MessageInitShape<typeof RosterRowSchema>["click"]): HTMLElement =>
     drawRosterRow(
-      row({ id: "ws-1", status: { case: arm, value: {} } as MessageInitShape<typeof RosterRowSchema>["status"] }),
+      row({ id: "ws-1", status: { case: arm, value: {} } as MessageInitShape<typeof RosterRowSchema>["status"], click }),
       sidebarContext(),
       "R",
-      place,
     );
 
   it("breathes the name while a turn is in flight", () => {
@@ -215,8 +223,11 @@ describe("the breathing name", () => {
     expect(nameOf(drawn).classList.contains("breathes")).toBe(true);
   });
 
-  it.each(["merged", "backlog"] as const)("holds a %s band row's name still", (place) => {
-    expect(nameOf(drawArm("thinking", place)).classList.contains("breathes")).toBe(false);
+  it.each([
+    { name: "a backlogged row", click: SHOW_CLICK },
+    { name: "a merged row", click: REVERT_CLICK },
+  ])("breathes the name of $name as any other", ({ click }) => {
+    expect(nameOf(drawArm("thinking", click)).classList.contains("breathes")).toBe(true);
   });
 
   it("never breathes the mark of a breathing row", () => {
@@ -462,7 +473,6 @@ describe("the when-column", () => {
       row({ id: "ws-1", when: { case: "backlogged", value: { atMs: BigInt(NOW - 120_000) } } }),
       sidebarContext(),
       "R",
-      "backlog",
     );
     expect([drawn.querySelector(".when")?.getAttribute("data-when"), drawn.querySelector(".when")?.textContent]).toEqual([
       "backlogged",
@@ -478,7 +488,6 @@ describe("the when-column", () => {
       }),
       sidebarContext(),
       "R",
-      "backlog",
     );
     expect(drawn.querySelector(".when")?.textContent).toBe("12m 34s");
   });
@@ -491,7 +500,6 @@ describe("the when-column", () => {
       }),
       sidebarContext(),
       "R",
-      "backlog",
     );
     expect((drawn.querySelector(".when") as HTMLElement).style.color).toBe(heatColor(0.5, "p"));
   });
@@ -506,25 +514,24 @@ describe("the when-column", () => {
       }),
       sc,
       "R",
-      "backlog",
     );
     ticker.tick(NOW + 60_000);
     const when = drawn.querySelector(".when") as HTMLElement;
     expect([when.textContent, when.hasAttribute("data-cache-cold")]).toEqual(["cold cache", true]);
   });
 
-  it("draws a backlogged row's cold cache clear of the row's recession, at full opacity", () => {
+  it("draws a receded row's cold cache clear of the row's recession, at full opacity", () => {
     // Arrange
     const ticker = fakeTicker();
     const sc = sidebarContext(appContext({}, ticker));
     const drawn = drawRosterRow(
       row({
         id: "ws-1",
+        closed: true,
         when: { case: "backlogged", value: { atMs: BigInt(NOW), cache: { lapsesAtMs: BigInt(NOW + 60_000) } } },
       }),
       sc,
       "R",
-      "backlog",
     );
     ticker.tick(NOW + 60_000);
     // Act
@@ -545,18 +552,17 @@ describe("the when-column", () => {
       }),
       sidebarContext(),
       "R",
-      "backlog",
     );
     const when = drawn.querySelector(".when") as HTMLElement;
     expect([when.hasAttribute("data-cache"), when.hasAttribute("data-cache-cold")]).toEqual([true, false]);
   });
 
   it.each([
-    { place: "grouping" as const, want: "absolute" },
-    { place: "backlog" as const, want: "static" },
-  ])("takes the $place row's ⋯ off the line only in the open section", ({ place, want }) => {
+    { name: "a row", closed: false, want: "absolute" },
+    { name: "a receded row", closed: true, want: "static" },
+  ])("takes $name's ⋯ off the line only while it does not recede", ({ closed, want }) => {
     // Arrange
-    const drawn = drawRosterRow(row({ id: "ws-1" }), sidebarContext(), "R", place);
+    const drawn = drawRosterRow(row({ id: "ws-1", closed }), sidebarContext(), "R");
     // Act
     const position = inRail(drawn, () => cascadedValue(moreOf(drawn), "position"));
     // Assert
@@ -751,7 +757,7 @@ describe("the detail panel", () => {
     paintRowDetail(drawn, false);
   });
 
-  it("asks no memory for a band's row", async () => {
+  it("asks a merged row's memory as any other row's", async () => {
     const asked: string[] = [];
     const sc = sidebarContext(
       appContext({
@@ -761,12 +767,13 @@ describe("the detail panel", () => {
         },
       }),
     );
-    const drawn = drawRosterRow(row({ id: "ws-1" }), sc, "R", "merged");
+    const drawn = drawRosterRow(row({ id: "ws-1", closed: true, click: REVERT_CLICK }), sc, "R");
 
     paintRowDetail(drawn, true);
     await new Promise((resolve) => globalThis.setTimeout(resolve, 0));
 
-    expect(asked).toEqual([]);
+    expect(asked).toEqual(["ws-1"]);
+    paintRowDetail(drawn, false);
   });
 
   it("is closed until the row is expanded", () => {
@@ -923,22 +930,13 @@ describe("the family", () => {
     expect(applied.sort()).toEqual([["ws-1", false], ["ws-2", true]]);
   });
 
-  it("refuses an open row naming no fold cover as a malformed view", () => {
+  it("draws a row that carries no fold cover uncovered", () => {
     // Arrange
-    const bad = openRow(row({ id: "ws-1" }));
-    bad.foldCover = undefined;
-
-    // Act + Assert
-    expect(() => drawRosterFamily(bad, sidebarContext(), "R")).toThrow(/R\.fold_cover/);
-  });
-
-  it("draws a band's row, which carries no fold cover, uncovered", () => {
-    // Arrange
-    const banded = openRow(row({ id: "ws-1" }));
-    banded.foldCover = undefined;
+    const uncovered = openRow(row({ id: "ws-1" }));
+    uncovered.foldCover = undefined;
 
     // Act
-    const drawn = drawRosterFamily(banded, sidebarContext(), "R", "backlog");
+    const drawn = drawRosterFamily(uncovered, sidebarContext(), "R");
 
     // Assert
     expect(drawn.classList.contains(COVERED_ROW_CLASS)).toBe(false);
@@ -1147,7 +1145,7 @@ describe("the row click's lockout", () => {
   });
 });
 
-describe("the row click in the backlog", () => {
+describe("the show click", () => {
   // OWNER REQUEST, 2026-10-13: the click shows the workspace and then
   // selects it, so the user lands on what they clicked.
   it("shows the workspace again, then selects it", async () => {
@@ -1164,7 +1162,7 @@ describe("the row click in the backlog", () => {
         },
       }),
     );
-    const drawn = drawRosterRow(row({ id: "ws-1" }), sc, "R", "backlog");
+    const drawn = drawRosterRow(row({ id: "ws-1", click: SHOW_CLICK }), sc, "R");
     await click(drawn.querySelector("[data-select]") as Element);
     expect(calls).toEqual(["hidden:ws-1:show", "select:ws-1"]);
   });
@@ -1183,25 +1181,9 @@ describe("the row click in the backlog", () => {
         },
       }),
     );
-    const drawn = drawRosterRow(row({ id: "ws-1" }), sc, "R", "backlog");
+    const drawn = drawRosterRow(row({ id: "ws-1", click: SHOW_CLICK }), sc, "R");
     await click(drawn.querySelector("[data-select]") as Element);
     expect(selected).toEqual([]);
-  });
-
-  it("shows a hidden child row by its own ref", async () => {
-    const shown: string[] = [];
-    const sc = sidebarContext(
-      appContext({
-        setWorkspaceBacklogged: (request) => {
-          shown.push(request.workspace?.id ?? "");
-          return create(SetWorkspaceBackloggedResponseSchema, { result: { case: "success", value: {} } });
-        },
-        selectInEditor: () => SELECT_OK,
-      }),
-    );
-    const drawn = drawRosterFamily(backlogRow(row({ id: "ws-1", children: [row({ id: "ws-2" })] })), sc, "R", "backlog");
-    await click(drawn.querySelector("[data-roster-row='ws-2'] [data-select]") as Element);
-    expect(shown).toEqual(["ws-2"]);
   });
 
   it("says a refusal at the row itself", async () => {
@@ -1214,7 +1196,7 @@ describe("the row click in the backlog", () => {
       }),
     );
     const capture = captureLogRecords();
-    const drawn = drawRosterRow(row({ id: "ws-1" }), sc, "R", "backlog");
+    const drawn = drawRosterRow(row({ id: "ws-1", click: SHOW_CLICK }), sc, "R");
     await click(drawn.querySelector("[data-select]") as Element);
     const record = await forwardedRecord(capture, "sidebar.verbs.refused");
     expect([drawn.querySelector(":scope > .sb-refusal")?.textContent, record.level.case]).toEqual([
@@ -1224,13 +1206,13 @@ describe("the row click in the backlog", () => {
   });
 });
 
-describe("returnFromBand", () => {
+describe("returnToOpen", () => {
   const ws = create(WorkspaceRefSchema, { id: "ws-1" });
-  function band(answer: boolean, calls: string[], resetsDeploysFolds = false): BandReturn {
+  function back(answer: boolean, calls: string[], resetsDeploysFolds = false): RowReturn {
     return {
       label: "Test",
-      operation: "sidebar.row.test-band",
-      message: log.message("returning a workspace from a test band"),
+      operation: "sidebar.row.test-return",
+      message: log.message("returning a workspace from a test row"),
       bringBack: (_line, _sc, workspace) => {
         calls.push(`back:${workspace.id}`);
         return Promise.resolve(answer);
@@ -1242,7 +1224,7 @@ describe("returnFromBand", () => {
   it.each([
     { name: "opens every group folded by hand once a reopen from one succeeds", resets: true, answer: true, want: false },
     { name: "keeps the hand's fold when the reopen was refused", resets: true, answer: false, want: true },
-    { name: "keeps the hand's fold after a return from another band", resets: false, answer: true, want: true },
+    { name: "keeps the hand's fold after a return that reopens nothing", resets: false, answer: true, want: true },
   ])("$name", async ({ resets, answer, want }) => {
     // Arrange: a Recently Merged group the hand folded.
     const group = document.createElement("div");
@@ -1253,16 +1235,13 @@ describe("returnFromBand", () => {
     folds.toggle(group);
     const sc = sidebarContext(appContext({ selectInEditor: () => SELECT_OK }), undefined, undefined, undefined, folds);
     // Act
-    await returnFromBand(band(answer, [], resets), document.createElement("div"), sc, ws);
+    await returnToOpen(back(answer, [], resets), document.createElement("div"), sc, ws);
     // Assert
     expect(folds.folded(group)).toBe(want);
   });
 
-  it("resets the repository groups' folds on a reopen from each merged return, never on a hidden one's", () => {
-    expect([BAND_RETURNS.merged.map((r) => r.resetsDeploysFolds), BAND_RETURNS.backlog.map((r) => r.resetsDeploysFolds)]).toEqual([
-      [true, true],
-      [false],
-    ]);
+  it("resets the repository groups' folds on each reopen, never on a show", () => {
+    expect([REOPEN_RETURN, REVERT_RETURN, SHOW_RETURN].map((r) => r.resetsDeploysFolds)).toEqual([true, true, false]);
   });
 
   it("brings the workspace back before it selects it", async () => {
@@ -1275,7 +1254,7 @@ describe("returnFromBand", () => {
         },
       }),
     );
-    await returnFromBand(band(true, calls), document.createElement("div"), sc, ws);
+    await returnToOpen(back(true, calls), document.createElement("div"), sc, ws);
     expect(calls).toEqual(["back:ws-1", "select:ws-1"]);
   });
 
@@ -1289,26 +1268,41 @@ describe("returnFromBand", () => {
         },
       }),
     );
-    await returnFromBand(band(false, calls), document.createElement("div"), sc, ws);
+    await returnToOpen(back(false, calls), document.createElement("div"), sc, ws);
     expect(calls).toEqual(["back:ws-1"]);
   });
 
-  it("records the click at info under the band's operation", async () => {
+  it("records the click at info under the return's operation", async () => {
     const capture = captureLogRecords();
-    await returnFromBand(band(false, []), document.createElement("div"), sidebarContext(), ws);
-    const record = await forwardedRecord(capture, "sidebar.row.test-band");
+    await returnToOpen(back(false, []), document.createElement("div"), sidebarContext(), ws);
+    const record = await forwardedRecord(capture, "sidebar.row.test-return");
     expect(record.level.case).toBe("info");
   });
 
-  // EVERY BAND'S CLICK GOES THROUGH returnFromBand: a band the table lacks
-  // would be a place whose click is spelled some other way.
-  it("names a return for every band a row can be drawn in", () => {
-    const bands: RowPlace[] = ["backlog", "merged"];
-    expect(Object.keys(BAND_RETURNS).sort()).toEqual([...bands].sort());
+});
+
+// WHAT A CLICK DOES IS THE ROW'S OWN (frontend.v1.RosterRowClick): the drawer
+// reads it here, never from the list the row is drawn in.
+describe("rowReturns", () => {
+  it.each([
+    { name: "offers no return for a click that selects", click: { click: { case: "select", value: {} } } as const, want: [] },
+    { name: "shows a backlogged workspace again", click: SHOW_CLICK, want: [SHOW_RETURN] },
+    { name: "reopens a closed workspace with nothing to revert", click: REOPEN_CLICK, want: [REOPEN_RETURN] },
+    { name: "offers the reopen, then the revert, for a merged workspace", click: REVERT_CLICK, want: [REOPEN_RETURN, REVERT_RETURN] },
+  ])("$name", ({ click, want }) => {
+    expect(rowReturns(row({ id: "ws-1", click }).click, "R.click")).toEqual(want);
+  });
+
+  it("refuses a row that states no click", () => {
+    expect(() => rowReturns(undefined, "R.click")).toThrow(MalformedView);
+  });
+
+  it("refuses a click on no arm", () => {
+    expect(() => rowReturns(row({ id: "ws-1", click: {} }).click, "R.click")).toThrow(MalformedView);
   });
 });
 
-describe("the row click in the recently-merged band", () => {
+describe("the reopen click offering the revert", () => {
   // OWNER REQUESTS, 2026-10-14 and 2026-10-15: the click offers reopening the
   // merged workspace, to ask it about what it landed, or reopening it and
   // reverting its merge; either one reopens it and then selects it.
@@ -1316,13 +1310,13 @@ describe("the row click in the recently-merged band", () => {
   const OPEN_REFUSED = create(OpenWorkspaceResponseSchema, {
     result: { case: "error", value: { cause: { case: "unknownWorkspace", value: {} } } },
   });
-  const REOPEN = '[data-band-return="sidebar.row.reopen"]';
-  const REVERT = '[data-band-return="sidebar.row.revert-merge"]';
+  const REOPEN = '[data-row-return="sidebar.row.reopen"]';
+  const REVERT = '[data-row-return="sidebar.row.revert-merge"]';
 
   /** A merged row drawn against SC, and its choice list. */
   function mergedRow(sc: ReturnType<typeof sidebarContext>): { drawn: HTMLElement; choices: HTMLElement } {
-    const drawn = drawRosterRow(row({ id: "ws-1", closed: true }), sc, "R", "merged");
-    return { drawn, choices: drawn.querySelector(":scope > .sb-band-choices") as HTMLElement };
+    const drawn = drawRosterRow(row({ id: "ws-1", closed: true, click: REVERT_CLICK }), sc, "R");
+    return { drawn, choices: drawn.querySelector(":scope > .sb-return-choices") as HTMLElement };
   }
 
   /** An app context recording each open (and whether it asked the revert) and each select. */
@@ -1421,24 +1415,46 @@ describe("the row click in the recently-merged band", () => {
   });
 });
 
-describe("the band choice list", () => {
-  it("is drawn only for a band with several returns", () => {
-    const sc = sidebarContext(appContext({}));
-    const hidden = drawRosterRow(row({ id: "ws-1" }), sc, "R", "backlog");
-    const merged = drawRosterRow(row({ id: "ws-2", closed: true }), sc, "R", "merged");
-    expect([
-      hidden.querySelector(":scope > .sb-band-choices"),
-      merged.querySelector(":scope > .sb-band-choices") !== null,
-    ]).toEqual([null, true]);
+describe("the reopen click with nothing to revert", () => {
+  it("reopens the workspace at once, then selects it", async () => {
+    const calls: string[] = [];
+    const sc = sidebarContext(
+      appContext({
+        openWorkspace: (request) => {
+          calls.push(`open:${request.workspace?.id ?? ""}`);
+          return create(OpenWorkspaceResponseSchema, { result: { case: "success", value: {} } });
+        },
+        selectInEditor: (request) => {
+          calls.push(`select:${request.workspace?.id ?? ""}`);
+          return SELECT_OK;
+        },
+      }),
+    );
+    const drawn = drawRosterRow(row({ id: "ws-1", closed: true, click: REOPEN_CLICK }), sc, "R");
+    await click(drawn.querySelector("[data-select]") as Element);
+    expect(calls).toEqual(["open:ws-1", "select:ws-1"]);
+  });
+});
+
+describe("the return choice list", () => {
+  it.each([
+    { name: "a row that selects", click: undefined, want: false },
+    { name: "a row that shows", click: SHOW_CLICK, want: false },
+    { name: "a row that reopens with nothing to revert", click: REOPEN_CLICK, want: false },
+    { name: "a row that reopens offering the revert", click: REVERT_CLICK, want: true },
+  ])("is drawn for $name only when it offers several returns", ({ click, want }) => {
+    const drawn = drawRosterRow(row({ id: "ws-1", click }), sidebarContext(appContext({})), "R");
+    expect(drawn.querySelector(":scope > .sb-return-choices") !== null).toBe(want);
   });
 
-  // EVERY CHOICE IS A BAND RETURN: the list draws one entry per return the
-  // band names, so an entry spelled some other way fails here.
+  // EVERY CHOICE IS A RETURN: the list draws one entry per return the row
+  // offers, so an entry spelled some other way fails here.
   it("draws one entry per return, each tagged with its return's operation", () => {
     const sc = sidebarContext(appContext({}));
-    const choices = drawBandChoices(BAND_RETURNS.merged, document.createElement("div"), sc, create(WorkspaceRefSchema, { id: "ws-1" }));
-    expect([...choices.querySelectorAll("[data-band-return]")].map((e) => e.getAttribute("data-band-return"))).toEqual(
-      BAND_RETURNS.merged.map((band) => band.operation),
+    const returns = [REOPEN_RETURN, REVERT_RETURN];
+    const choices = drawReturnChoices(returns, document.createElement("div"), sc, create(WorkspaceRefSchema, { id: "ws-1" }));
+    expect([...choices.querySelectorAll("[data-row-return]")].map((e) => e.getAttribute("data-row-return"))).toEqual(
+      returns.map((r) => r.operation),
     );
   });
 });
@@ -2079,17 +2095,23 @@ describe("the detail panel opens on hover", () => {
 
   describe.each([
     {
-      place: "merged" as const,
+      name: "merged",
       make: () =>
-        row({ id: "ws-1", closed: true, status: { case: "merged", value: {} }, when: { case: "merged", value: { atMs: BigInt(NOW) } } }),
+        row({
+          id: "ws-1",
+          closed: true,
+          status: { case: "merged", value: {} },
+          when: { case: "merged", value: { atMs: BigInt(NOW) } },
+          click: REVERT_CLICK,
+        }),
     },
-    { place: "backlog" as const, make: () => row({ id: "ws-1", when: { case: "backlogged", value: { atMs: BigInt(NOW) } } }) },
-  ])("on a $place row, whose line is the trigger as everywhere", ({ place, make }) => {
-    const bandRow = (): HTMLElement => drawRosterRow(make(), sidebarContext(), "R", place);
+    { name: "backlogged", make: () => row({ id: "ws-1", when: { case: "backlogged", value: { atMs: BigInt(NOW) } }, click: SHOW_CLICK }) },
+  ])("on a $name row, whose line is the trigger as everywhere", ({ make }) => {
+    const listRow = (): HTMLElement => drawRosterRow(make(), sidebarContext(), "R");
 
     it("opens once the pointer has rested on the line for the open delay", () => {
       // ARRANGE
-      const drawn = bandRow();
+      const drawn = listRow();
       // ACT
       hoverIn(drawn);
       // ASSERT
@@ -2098,7 +2120,7 @@ describe("the detail panel opens on hover", () => {
 
     it("opens at once when the pointer reaches the duration", () => {
       // ARRANGE
-      const drawn = bandRow();
+      const drawn = listRow();
       // ACT
       hoverDuration(drawn);
       // ASSERT
@@ -2107,7 +2129,7 @@ describe("the detail panel opens on hover", () => {
 
     it("closes once the pointer has left the line and the grace has run out", () => {
       // ARRANGE
-      const drawn = bandRow();
+      const drawn = listRow();
       hoverIn(drawn);
       // ACT
       hoverOut(drawn);
@@ -2384,17 +2406,16 @@ describe("the unread turn end under an idle_async row", () => {
     expect(drawn.hasAttribute("data-unread-turn-end")).toBe(false);
   });
 
-  it("draws no turn-end color on a backlogged row", () => {
+  it("draws the turn-end color on a backlogged row as on any other", () => {
     // Arrange, Act.
     const drawn = drawRosterRow(
-      row({ id: "ws-1", status: idle, idleAsyncUnread: { turnEnd: { case: "done", value: {} } } }),
+      row({ id: "ws-1", status: idle, idleAsyncUnread: { turnEnd: { case: "done", value: {} } }, click: SHOW_CLICK }),
       sidebarContext(),
       "R",
-      "backlog",
     );
 
     // Assert.
-    expect(nameOf(drawn).classList.contains("tone-green")).toBe(false);
+    expect([nameOf(drawn).classList.contains("tone-green"), drawn.getAttribute("data-unread-turn-end")]).toEqual([true, "done"]);
   });
 
   it("refuses the marker on any arm but idleAsync", () => {
@@ -2768,7 +2789,6 @@ describe("a merge that landed today", () => {
       row({ id: "ws-1", status: { case: "merged", value: {} }, when: { case: "merged", value: { atMs: BigInt(atMs) } } }),
       sc,
       "R",
-      "merged",
     );
 
   it.each([
@@ -2887,66 +2907,77 @@ describe("a row carrying the merge-turn marker", () => {
   });
 });
 
-describe("the bands draw no status mark", () => {
-  it.each(["merged", "backlog"] as const)("draws no mark for a row in the %s band", (place) => {
-    const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "thinking", value: {} } }), sidebarContext(), "R", place);
-    expect(drawn.querySelector(".st")).toBeNull();
+// ONE ROW IN EVERY LIST (owner rulings A1 and A2, 2026-12-04): a backlogged
+// or merged row is drawn as an open one is, from what it carries; only its
+// click differs, and the row states it.
+describe("one row in every list", () => {
+  const CLICKS = [
+    { name: "an open row", click: undefined },
+    { name: "a backlogged row", click: SHOW_CLICK },
+    { name: "a closed row", click: REOPEN_CLICK },
+    { name: "a merged row", click: REVERT_CLICK },
+  ];
+
+  /** The classes of ROW's line's parts, in order: the shape of the line, whatever text it holds. */
+  const lineShape = (drawn: HTMLElement): string[] =>
+    [...(drawn.querySelector(":scope > .row") as HTMLElement).children].map((child) => child.className);
+
+  it.each(CLICKS.slice(1))("draws $name's line part for part as an open row's", ({ click }) => {
+    const status = { case: "thinking", value: {} } as const;
+    const open = drawRosterRow(row({ id: "ws-1", status }), sidebarContext(), "R");
+    const other = drawRosterRow(row({ id: "ws-1", status, click }), sidebarContext(), "R");
+    expect(lineShape(other)).toEqual(lineShape(open));
   });
 
-  it("draws the mark for a row in a grouping", () => {
-    const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "thinking", value: {} } }), sidebarContext(), "R", "grouping");
+  it.each(CLICKS)("draws the status mark on $name", ({ click }) => {
+    const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "thinking", value: {} }, click }), sidebarContext(), "R");
     expect(drawn.querySelector(".st")).not.toBeNull();
   });
 
-  it.each(["grouping", "merged", "backlog"] as const)("keeps a cold gate's arm on the %s row for its strike", (place) => {
-    const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "coldGate", value: {} } }), sidebarContext(), "R", place);
+  it.each(CLICKS)("wears the status color on $name", ({ click }) => {
+    const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "severed", value: {} }, click }), sidebarContext(), "R");
+    expect(drawn.classList.contains("tone-blue")).toBe(true);
+  });
+
+  it.each(CLICKS)("keeps a cold gate's arm on $name for its strike", ({ click }) => {
+    const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "coldGate", value: {} }, click }), sidebarContext(), "R");
     expect(drawn.getAttribute("data-arm")).toBe("coldGate");
   });
-});
 
-// A HIDDEN ROW WEARS NO STATE (owner request, 2026-10-13): only a cold gate's
-// strike, which rides on `data-arm`.
-describe("the backlog's rows", () => {
-  it.each(["severed", "dead", "thinking", "done", "idleAsync", "turnFailed", "merging"] as const)(
-    "draws a %s row in plain text, with no status color",
-    (arm) => {
-      const drawn = drawRosterRow(row({ id: "ws-1", status: { case: arm, value: {} } }), sidebarContext(), "R", "backlog");
-      expect([...drawn.classList].filter((c) => c.startsWith("tone-"))).toEqual(["tone-none"]);
-    },
-  );
-
-  it.each(["merged", "backlog"] as const)("draws a %s row's name in the bands' one name grey", (place) => {
-    const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "thinking", value: {} } }), sidebarContext(), "R", place);
-    expect(drawn.querySelector(":scope > .row > .name")?.classList.contains("band-name")).toBe(true);
+  it.each(CLICKS)("draws the empty gutter and number slots on $name", ({ click }) => {
+    const drawn = drawRosterRow(row({ id: "ws-1", click }), sidebarContext(), "R");
+    expect([drawn.querySelector(".sb-gutter")?.textContent, drawn.querySelector(".sb-num")?.textContent]).toEqual(["", ""]);
   });
 
-  it("leaves a grouping row's name out of the bands' grey", () => {
-    const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "thinking", value: {} } }), sidebarContext(), "R", "grouping");
-    expect(drawn.querySelector(":scope > .row > .name")?.classList.contains("band-name")).toBe(false);
+  it.each(CLICKS)("greys a viewed name on $name", ({ click }) => {
+    const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "done", value: {} }, viewed: true, click }), sidebarContext(), "R");
+    expect(drawn.hasAttribute("data-viewed")).toBe(true);
   });
 
-  it("paints a backlogged row's name in the repository names' grey", () => {
-    const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "done", value: {} } }), sidebarContext(), "R", "backlog");
-    expect(inRail(drawn, () => cascadedValue(drawn.querySelector(":scope > .row > .name") as HTMLElement, "color"))).toBe(
-      "var(--repo-head-expanded)",
+  it.each(CLICKS)("draws the attention marker on $name", ({ click }) => {
+    const drawn = drawRosterRow(row({ id: "ws-1", attention: true, click }), sidebarContext(), "R");
+    expect([drawn.querySelector(".sb-attn") !== null, drawn.hasAttribute("data-attention")]).toEqual([true, true]);
+  });
+
+  it.each(CLICKS)("draws the reviving shimmer on $name", ({ click }) => {
+    const drawn = drawRosterRow(row({ id: "ws-1", reviving: true, click }), sidebarContext(), "R");
+    expect(drawn.querySelector(".name")?.classList.contains("reviving")).toBe(true);
+  });
+
+  it.each(CLICKS)("strikes $name's name through at a cold gate", ({ click }) => {
+    const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "coldGate", value: {} }, click }), sidebarContext(), "R");
+    expect(inRail(drawn, () => cascadedValue(drawn.querySelector(":scope > .row > .name") as HTMLElement, "text-decoration"))).toBe(
+      "line-through",
     );
   });
 
   it.each([
-    { name: "a backlogged row recedes", place: "backlog", closed: false, want: true },
-    { name: "a closed row recedes", place: "grouping", closed: true, want: true },
-    { name: "an open grouping row does not recede", place: "grouping", closed: false, want: false },
-  ] as const)("$name", ({ place, closed, want }) => {
-    const drawn = drawRosterRow(row({ id: "ws-1", closed }), sidebarContext(), "R", place);
+    { name: "a closed row recedes", closed: true, click: REVERT_CLICK, want: true },
+    { name: "a backlogged row does not recede", closed: false, click: SHOW_CLICK, want: false },
+    { name: "an open row does not recede", closed: false, click: undefined, want: false },
+  ])("$name", ({ closed, click, want }) => {
+    const drawn = drawRosterRow(row({ id: "ws-1", closed, click }), sidebarContext(), "R");
     expect(drawn.classList.contains("receded")).toBe(want);
-  });
-
-  it("draws a backlogged row at the receded opacity a merged row wears", () => {
-    const opacityOf = (place: "backlog" | "merged", closed: boolean): string => {
-      const drawn = drawRosterRow(row({ id: "ws-1", closed }), sidebarContext(), "R", place);
-      return inRail(drawn, () => cascadedValue(drawn.querySelector(":scope > .row > .name") as HTMLElement, "opacity"));
-    };
-    expect([opacityOf("backlog", false), opacityOf("merged", true)]).toEqual(["var(--receded-opacity)", "var(--receded-opacity)"]);
   });
 
   it("recedes at 0.55", () => {
@@ -2955,12 +2986,11 @@ describe("the backlog's rows", () => {
   });
 
   it.each([
-    { name: "an open grouping row", place: "grouping", closed: false, row: "1", when: "var(--receded-opacity)" },
-    { name: "a backlogged row", place: "backlog", closed: false, row: "1", when: "var(--receded-opacity)" },
-    { name: "a merged row", place: "merged", closed: true, row: "1", when: "var(--receded-opacity)" },
-  ] as const)("draws $name's when-column at the one receded grey", ({ place, closed, row: rowOpacity, when }) => {
+    { name: "an open row", closed: false, row: "1", when: "var(--receded-opacity)" },
+    { name: "a receded row", closed: true, row: "1", when: "var(--receded-opacity)" },
+  ] as const)("draws $name's when-column at the one receded grey", ({ closed, row: rowOpacity, when }) => {
     // Arrange
-    const drawn = drawRosterRow(row({ id: "ws-1", closed }), sidebarContext(), "R", place);
+    const drawn = drawRosterRow(row({ id: "ws-1", closed }), sidebarContext(), "R");
     // Act
     const opacities = inRail(drawn, () => [
       cascadedValue(drawn.querySelector(":scope > .row") as HTMLElement, "opacity") || "1",
@@ -2976,7 +3006,7 @@ describe("the backlog's rows", () => {
     { name: "no turn running", when: { case: "noTurnRunning", value: {} }, want: "var(--receded-opacity)" },
   ])("draws an open row's when-column with $name at $want", ({ when, want }) => {
     // Arrange
-    const drawn = drawRosterRow(row({ id: "ws-1", when }), sidebarContext(), "R", "grouping");
+    const drawn = drawRosterRow(row({ id: "ws-1", when }), sidebarContext(), "R");
     // Act
     const opacity = inRail(drawn, () => cascadedValue(drawn.querySelector(":scope > .row > .when") as HTMLElement, "opacity"));
     // Assert
@@ -2986,48 +3016,6 @@ describe("the backlog's rows", () => {
   it("lifts a counting when-column to 0.75", () => {
     const drawn = drawRosterRow(row({ id: "ws-1" }), sidebarContext(), "R");
     expect(inRail(drawn, (rail) => cascadedValue(rail, "--when-counting-opacity"))).toBe("0.75");
-  });
-
-  it("strikes a backlogged row's name through at a cold gate", () => {
-    const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "coldGate", value: {} } }), sidebarContext(), "R", "backlog");
-    expect(inRail(drawn, () => cascadedValue(drawn.querySelector(":scope > .row > .name") as HTMLElement, "text-decoration"))).toBe(
-      "line-through",
-    );
-  });
-
-  it("keeps the status color on the same row in a grouping", () => {
-    const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "severed", value: {} } }), sidebarContext(), "R", "grouping");
-    expect(drawn.classList.contains("tone-blue")).toBe(true);
-  });
-
-  it("does not grey a read row's name", () => {
-    const drawn = drawRosterRow(
-      row({ id: "ws-1", status: { case: "done", value: {} }, viewed: true }),
-      sidebarContext(),
-      "R",
-      "backlog",
-    );
-    expect([drawn.querySelector(".name")?.classList.contains("viewed"), drawn.hasAttribute("data-viewed")]).toEqual([false, false]);
-  });
-
-  it("draws no attention marker", () => {
-    const drawn = drawRosterRow(row({ id: "ws-1", attention: true }), sidebarContext(), "R", "backlog");
-    expect([drawn.querySelector(".sb-attn"), drawn.hasAttribute("data-attention")]).toEqual([null, false]);
-  });
-
-  it("draws no reviving shimmer", () => {
-    const drawn = drawRosterRow(row({ id: "ws-1", reviving: true }), sidebarContext(), "R", "backlog");
-    expect(drawn.querySelector(".name")?.classList.contains("reviving")).toBe(false);
-  });
-
-  it("draws a hidden child row in plain text too", () => {
-    const drawn = drawRosterFamily(
-      backlogRow(row({ id: "ws-1", children: [row({ id: "ws-2", status: { case: "dead", value: {} } })] })),
-      sidebarContext(),
-      "R",
-      "backlog",
-    );
-    expect(drawn.querySelector('[data-roster-row="ws-2"]')?.classList.contains("tone-blue")).toBe(false);
   });
 });
 
@@ -3116,27 +3104,11 @@ describe("the tab number slot", () => {
       line.children[2].classList.contains("st"),
     ]).toEqual(["sb-gutter", false, "sb-num", "", true]);
   });
-
-  it.each<RowPlace>(["merged", "backlog"])("draws no gutter slot on a %s band row", (place) => {
-    // Act
-    const drawn = drawRosterRow(row({ id: "ws-1", closed: place === "merged" }), sidebarContext(), "R", place);
-
-    // Assert
-    expect(drawn.querySelector(".sb-gutter")).toBeNull();
-  });
-
-  it.each<RowPlace>(["merged", "backlog"])("draws no number slot on a %s band row", (place) => {
-    // Act
-    const drawn = drawRosterRow(row({ id: "ws-1", closed: place === "merged" }), sidebarContext(), "R", place);
-
-    // Assert
-    expect(drawn.querySelector(".sb-num")).toBeNull();
-  });
 });
 
 // AN OPEN OWNED PULL REQUEST INKS THE DURATION GREEN (owner request,
 // 2026-11-19): the open section's when-column takes the green the `ready` arm
-// paints the rest of the row, at full strength; the bands draw nothing for it.
+// paints the rest of the row, at full strength, in every list.
 describe("the open owned pull request's duration", () => {
   const paintOf = (drawn: HTMLElement): [string, string] =>
     inRail(drawn, () => [
@@ -3190,12 +3162,15 @@ describe("the open owned pull request's duration", () => {
     expect([durationOf(drawn).hasAttribute("data-open-owned-pull-request"), paintOf(drawn)[0]]).toEqual([false, "var(--muted)"]);
   });
 
-  it.each(["merged", "backlog"] as const)("draws nothing for the marker in the %s band", (place) => {
+  it.each([
+    { name: "a backlogged row", click: SHOW_CLICK },
+    { name: "a merged row", click: REVERT_CLICK },
+  ])("inks $name's duration as any other's", ({ click }) => {
     // Arrange, Act.
-    const drawn = drawRosterRow(row({ id: "ws-1", openOwnedPullRequest: true }), sidebarContext(), "R", place);
+    const drawn = drawRosterRow(row({ id: "ws-1", openOwnedPullRequest: true, click }), sidebarContext(), "R");
 
     // Assert.
-    expect(drawn.querySelector(".when")!.hasAttribute("data-open-owned-pull-request")).toBe(false);
+    expect(drawn.querySelector(".when")!.hasAttribute("data-open-owned-pull-request")).toBe(true);
   });
 });
 
@@ -3227,12 +3202,18 @@ describe("the context-heat ink on the duration", () => {
     expect(durationOf(drawn).style.color).toBe(expectedColor(contextFigureColor(0.95)));
   });
 
-  it.each(["merged", "backlog"] as const)("draws nothing for the marker in the %s band", (place) => {
+  it.each([
+    { name: "a backlogged row", click: SHOW_CLICK },
+    { name: "a merged row", click: REVERT_CLICK },
+  ])("inks $name's duration as any other's", ({ click }) => {
     // Arrange, Act.
-    const drawn = drawRosterRow(row({ id: "ws-1", contextHeat: 0.5 }), sidebarContext(), "R", place);
+    const drawn = drawRosterRow(row({ id: "ws-1", contextHeat: 0.5, click }), sidebarContext(), "R");
 
     // Assert.
-    expect([drawn.querySelector<HTMLElement>(".when")!.hasAttribute("data-context-heat"), drawn.querySelector<HTMLElement>(".when")!.style.color]).toEqual([false, ""]);
+    expect([drawn.querySelector<HTMLElement>(".when")!.hasAttribute("data-context-heat"), drawn.querySelector<HTMLElement>(".when")!.style.color]).toEqual([
+      true,
+      expectedColor(contextFigureColor(0.5)),
+    ]);
   });
 
   it("refuses a fill outside [0, 1] rather than painting it", () => {
