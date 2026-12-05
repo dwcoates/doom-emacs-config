@@ -5,9 +5,9 @@
 ;; THE SIDEBAR'S STREAM, DECODED.  WatchWorkspaceRoster is THE ONE GLOBAL
 ;; STREAM: it carries no workspace, every client watches the same roster, and
 ;; the daemon's stream order is the only order.  Its response wraps one
-;; `frontend.v1.RosterPush': the roster's four streams (the workspaces, the
-;; merge queue, the Recently Merged summary and the closed rows), each
-;; absent when unchanged, with the workspaces stream's rows carried apart from
+;; `frontend.v1.RosterPush': the roster's three streams (the workspaces,
+;; the Recently Merged summary and the closed rows), each absent when
+;; unchanged, with the workspaces stream's rows carried apart from
 ;; its tree and only when they changed, under a whole or change basis.  A
 ;; merged workspace is in no stream: its row is paged by
 ;; `agentrepl.v1.ListMergedWorkspaces', whose codec is also here.
@@ -1642,138 +1642,11 @@ The ID, NOT the name: a subsection can be renamed without becoming another."
      (list :subsection-id (agent-repl-wire--decode-string
                            "RosterSubsectionKey" 'subsectionId object)))))
 
-;;;; ---- frontend.v1.RosterRepoMergeQueue ----
-;; A repository's merge queue, which the webview draws in the repository's
-;; Merge Queue group (`RosterMergeQueueRepoGroup').  Emacs draws nothing from it,
-;; but the codec refuses unknown fields, so it is decoded and validated
-;; whole.
-
-(defun agent-repl-wire-decode-roster-merge-queue-subject (value)
-  "Decode VALUE as `RosterMergeQueueSubject'.
-A plist `(:workspace REF :name NAME :reveal FEED-ID)': the workspace whose
-merge it is, its name, and the bubble a click reveals \(nil when none)."
-  (let ((object (agent-repl-wire--object "RosterMergeQueueSubject" value)))
-    (agent-repl-wire--check-keys "RosterMergeQueueSubject" object '(workspace name reveal))
-    (agent-repl-wire--decoded
-     "RosterMergeQueueSubject"
-     (list :workspace (agent-repl-wire--decode-message
-                       "RosterMergeQueueSubject" 'workspace object #'agent-repl-wire-decode-workspace-ref)
-           :name (agent-repl-wire--decode-string "RosterMergeQueueSubject" 'name object)
-           :reveal (agent-repl-wire--decode-optional-message
-                    "RosterMergeQueueSubject" 'reveal object #'agent-repl-wire-decode-feed-id)))))
-
-(defconst agent-repl-wire--roster-merge-queue-instants
-  '((startedAtMs . :started-at-ms) (endedAtMs . :ended-at-ms) (heldSinceMs . :held-since-ms))
-  "Each epoch-ms field a merge queue's span messages carry, and its keyword.")
-
-(defun agent-repl-wire--decode-roster-merge-queue-span (message-name value fields)
-  "Decode VALUE as MESSAGE-NAME, a message of the epoch-ms FIELDS alone.
-Returns a plist keyed by each field's keyword
-\(`agent-repl-wire--roster-merge-queue-instants')."
-  (let ((object (agent-repl-wire--object message-name value)))
-    (agent-repl-wire--check-keys message-name object fields)
-    (agent-repl-wire--decoded
-     message-name
-     (mapcan (lambda (field)
-               (list (cdr (assq field agent-repl-wire--roster-merge-queue-instants))
-                     (agent-repl-wire--decode-int64 message-name field object)))
-             fields))))
-
-(defun agent-repl-wire-decode-roster-merge-queue-stage (value)
-  "Decode VALUE as `RosterMergeQueueStage'.
-A plist `(:label LABEL :round ROUND :state (:arm ARM :value SPAN))', ARM
-`:live', `:held', `:succeeded' or `:failed'."
-  (let ((object (agent-repl-wire--object "RosterMergeQueueStage" value)))
-    (agent-repl-wire--check-keys "RosterMergeQueueStage" object '(label round live succeeded failed held))
-    (agent-repl-wire--decoded
-     "RosterMergeQueueStage"
-     (list :label (agent-repl-wire--decode-string "RosterMergeQueueStage" 'label object)
-           :round (agent-repl-wire--decode-uint32 "RosterMergeQueueStage" 'round object)
-           :state (agent-repl-wire--decode-oneof
-                   "RosterMergeQueueStage" 'state object
-                   `((live :live ,(lambda (v) (agent-repl-wire--decode-roster-merge-queue-span
-                                               "RosterMergeQueueStageLive" v '(startedAtMs))))
-                     (succeeded :succeeded ,(lambda (v) (agent-repl-wire--decode-roster-merge-queue-span
-                                                         "RosterMergeQueueStageSucceeded" v '(startedAtMs endedAtMs))))
-                     (failed :failed ,(lambda (v) (agent-repl-wire--decode-roster-merge-queue-span
-                                                   "RosterMergeQueueStageFailed" v '(startedAtMs endedAtMs))))
-                     (held :held ,(lambda (v) (agent-repl-wire--decode-roster-merge-queue-span
-                                               "RosterMergeQueueStageHeld" v '(startedAtMs heldSinceMs))))))))))
-
-(defun agent-repl-wire-decode-roster-merge-queue-head-merging (value)
-  "Decode VALUE as `RosterMergeQueueHeadMerging'.
-An empty plist: the message carries nothing since its `suspended' mark
-retired; a held merge's stages say it is held themselves."
-  (let ((object (agent-repl-wire--object "RosterMergeQueueHeadMerging" value)))
-    (agent-repl-wire--check-keys "RosterMergeQueueHeadMerging" object '())
-    (agent-repl-wire--decoded "RosterMergeQueueHeadMerging" nil)))
-
-(defun agent-repl-wire-decode-roster-merge-queue-active-clock (value)
-  "Decode VALUE as `RosterMergeQueueActiveClock'.
-A plist `(:active-since-ms MS)': when the merge's active stretch began."
-  (let ((object (agent-repl-wire--object "RosterMergeQueueActiveClock" value)))
-    (agent-repl-wire--check-keys "RosterMergeQueueActiveClock" object '(activeSinceMs))
-    (agent-repl-wire--decoded
-     "RosterMergeQueueActiveClock"
-     (list :active-since-ms (agent-repl-wire--decode-int64 "RosterMergeQueueActiveClock" 'activeSinceMs object)))))
-
-(defun agent-repl-wire-decode-roster-merge-queue-waiting-clock (value)
-  "Decode VALUE as `RosterMergeQueueWaitingClock'.
-A plist `(:waiting-since-ms MS :waited-before-ms WAITED)': when the
-merge's waiting stretch began, and the waiting it did before, in ms."
-  (let ((object (agent-repl-wire--object "RosterMergeQueueWaitingClock" value)))
-    (agent-repl-wire--check-keys "RosterMergeQueueWaitingClock" object '(waitingSinceMs waitedBeforeMs))
-    (agent-repl-wire--decoded
-     "RosterMergeQueueWaitingClock"
-     (list :waiting-since-ms (agent-repl-wire--decode-int64 "RosterMergeQueueWaitingClock" 'waitingSinceMs object)
-           :waited-before-ms (agent-repl-wire--decode-int64 "RosterMergeQueueWaitingClock" 'waitedBeforeMs object)))))
-
-(defun agent-repl-wire-decode-roster-merge-queue-head-clock (value)
-  "Decode VALUE as `RosterMergeQueueHeadClock', `(:arm ARM :value CLOCK)'.
-ARM is `:active' (`agent-repl-wire-decode-roster-merge-queue-active-clock')
-or `:waiting' (`agent-repl-wire-decode-roster-merge-queue-waiting-clock').
-The stretch is never unset."
-  (let ((object (agent-repl-wire--object "RosterMergeQueueHeadClock" value)))
-    (agent-repl-wire--check-keys "RosterMergeQueueHeadClock" object '(active waiting))
-    (agent-repl-wire--decode-oneof
-     "RosterMergeQueueHeadClock" 'stretch object
-     '((active :active agent-repl-wire-decode-roster-merge-queue-active-clock)
-       (waiting :waiting agent-repl-wire-decode-roster-merge-queue-waiting-clock)))))
-
-(defun agent-repl-wire-decode-roster-merge-queue-head (value)
-  "Decode VALUE as `RosterMergeQueueHead'.
-A plist `(:subject SUBJECT :clock CLOCK :stages STAGES :standing
-\(:arm ARM :value V))', ARM `:waiting' or `:merging', CLOCK the head's
-\(`agent-repl-wire-decode-roster-merge-queue-head-clock').  The standing
-is never unset."
-  (let ((object (agent-repl-wire--object "RosterMergeQueueHead" value)))
-    (agent-repl-wire--check-keys "RosterMergeQueueHead" object '(subject stages waiting merging clock))
-    (agent-repl-wire--decoded
-     "RosterMergeQueueHead"
-     (list :subject (agent-repl-wire--decode-message
-                     "RosterMergeQueueHead" 'subject object #'agent-repl-wire-decode-roster-merge-queue-subject)
-           :clock (agent-repl-wire--decode-message
-                   "RosterMergeQueueHead" 'clock object #'agent-repl-wire-decode-roster-merge-queue-head-clock)
-           :stages (agent-repl-wire--decode-repeated
-                    "RosterMergeQueueHead" 'stages object #'agent-repl-wire-decode-roster-merge-queue-stage)
-           :standing (agent-repl-wire--decode-oneof
-                      "RosterMergeQueueHead" 'standing object
-                      `((waiting :waiting ,(lambda (v) (agent-repl-wire--decode-empty "RosterMergeQueueHeadWaiting" v) t))
-                        (merging :merging agent-repl-wire-decode-roster-merge-queue-head-merging)))))))
-
-(defun agent-repl-wire-decode-roster-merge-queue-waiting (value)
-  "Decode VALUE as `RosterMergeQueueWaiting'.
-A plist `(:subject SUBJECT :clock CLOCK)': a merge waiting behind the
-head, and its waiting clock
-\(`agent-repl-wire-decode-roster-merge-queue-waiting-clock')."
-  (let ((object (agent-repl-wire--object "RosterMergeQueueWaiting" value)))
-    (agent-repl-wire--check-keys "RosterMergeQueueWaiting" object '(subject clock))
-    (agent-repl-wire--decoded
-     "RosterMergeQueueWaiting"
-     (list :subject (agent-repl-wire--decode-message
-                     "RosterMergeQueueWaiting" 'subject object #'agent-repl-wire-decode-roster-merge-queue-subject)
-           :clock (agent-repl-wire--decode-message
-                   "RosterMergeQueueWaiting" 'clock object #'agent-repl-wire-decode-roster-merge-queue-waiting-clock)))))
+;;;; ---- frontend.v1.RosterMergeQueuePauser ----
+;; Who paused a merge queue, which the webview draws on the queue space's
+;; header (`RosterOpenRowSpaceMergeQueuePaused.by').  Emacs accepts that
+;; header without decoding it; the decoder stays the codec's one statement
+;; of the message.
 
 (defun agent-repl-wire-decode-roster-merge-queue-pauser (value)
   "Decode VALUE as `RosterMergeQueuePauser', `(:arm ARM :value V)'.
@@ -1798,210 +1671,6 @@ deploy check holds it until the deploy mediator approves a deploy)."
        (deployCheck :deploy-check
                     ,(lambda (v) (agent-repl-wire--decode-empty "RosterMergeQueuePauserDeployCheck" v) t))))))
 
-(defun agent-repl-wire-decode-roster-merge-queue-paused (value)
-  "Decode VALUE as `RosterMergeQueuePaused'.
-A plist `(:paused-at-ms MS :by BY :hard HARD)': when the queue was paused
-and who paused it (each nil for a pause recorded before the daemon kept
-them), and t for a hard stop."
-  (let ((object (agent-repl-wire--object "RosterMergeQueuePaused" value)))
-    (agent-repl-wire--check-keys "RosterMergeQueuePaused" object '(pausedAtMs by hard))
-    (agent-repl-wire--decoded
-     "RosterMergeQueuePaused"
-     (list :paused-at-ms (agent-repl-wire--decode-optional-int64 "RosterMergeQueuePaused" 'pausedAtMs object)
-           :by (agent-repl-wire--decode-optional-message
-                "RosterMergeQueuePaused" 'by object #'agent-repl-wire-decode-roster-merge-queue-pauser)
-           :hard (agent-repl-wire--decode-bool "RosterMergeQueuePaused" 'hard object)))))
-
-(defun agent-repl-wire-decode-roster-repo-merge-queue (value)
-  "Decode VALUE as `RosterRepoMergeQueue'.
-A plist `(:head HEAD :waiting WAITING :paused PAUSED :fixing-tests FIXING
-:resolving-conflicts RESOLVING :awaiting-fixing-tests AWAITING-FIXING
-:github GITHUB :off-queue OFF-QUEUE :mediation MEDIATION)': the
-merge at the head (nil only while the line is empty and a merge stands out
-of line or a workspace stands in a GitHub merge queue), the merges waiting
-behind it, the queue's pause
-\(`agent-repl-wire-decode-roster-merge-queue-paused'), nil while it runs,
-the one merge fixing tests (nil while none does), every merge resolving
-conflicts, and the merges awaiting the fixing-tests slot in the order each is
-granted it \(`agent-repl-wire-decode-roster-merge-queue-repair'), the workspaces
-standing in a GitHub merge queue
-\(`agent-repl-wire-decode-roster-merge-queue-github-entry'), and the merges
-that left the queue without landing
-\(`agent-repl-wire-decode-roster-merge-queue-off-queue'), and the deploy
-mediation the queue waits on, nil while it waits on none
-\(`agent-repl-wire-decode-roster-merge-queue-mediation')."
-  (let ((object (agent-repl-wire--object "RosterRepoMergeQueue" value)))
-    (agent-repl-wire--check-keys "RosterRepoMergeQueue" object
-                                 '(head waiting paused fixingTests resolvingConflicts
-                                        awaitingFixingTests github offQueue mediation))
-    (agent-repl-wire--decoded
-     "RosterRepoMergeQueue"
-     (list :head (agent-repl-wire--decode-optional-message
-                  "RosterRepoMergeQueue" 'head object #'agent-repl-wire-decode-roster-merge-queue-head)
-           :waiting (agent-repl-wire--decode-repeated
-                     "RosterRepoMergeQueue" 'waiting object #'agent-repl-wire-decode-roster-merge-queue-waiting)
-           :paused (agent-repl-wire--decode-optional-message
-                    "RosterRepoMergeQueue" 'paused object
-                    #'agent-repl-wire-decode-roster-merge-queue-paused)
-           :fixing-tests (agent-repl-wire--decode-optional-message
-                          "RosterRepoMergeQueue" 'fixingTests object
-                          (lambda (v) (agent-repl-wire-decode-roster-merge-queue-repair
-                                       "RosterMergeQueueFixingTests" v #'agent-repl-wire-decode-roster-merge-queue-active-clock)))
-           :resolving-conflicts (agent-repl-wire--decode-repeated
-                                 "RosterRepoMergeQueue" 'resolvingConflicts object
-                                 (lambda (v) (agent-repl-wire-decode-roster-merge-queue-repair
-                                              "RosterMergeQueueResolvingConflicts" v #'agent-repl-wire-decode-roster-merge-queue-active-clock)))
-           :awaiting-fixing-tests (agent-repl-wire--decode-repeated
-                                   "RosterRepoMergeQueue" 'awaitingFixingTests object
-                                   (lambda (v) (agent-repl-wire-decode-roster-merge-queue-repair
-                                                "RosterMergeQueueAwaitingFixingTests" v #'agent-repl-wire-decode-roster-merge-queue-waiting-clock)))
-           :github (agent-repl-wire--decode-repeated
-                    "RosterRepoMergeQueue" 'github object
-                    #'agent-repl-wire-decode-roster-merge-queue-github-entry)
-           :off-queue (agent-repl-wire--decode-repeated
-                       "RosterRepoMergeQueue" 'offQueue object
-                       #'agent-repl-wire-decode-roster-merge-queue-off-queue)
-           :mediation (agent-repl-wire--decode-optional-message
-                       "RosterRepoMergeQueue" 'mediation object
-                       #'agent-repl-wire-decode-roster-merge-queue-mediation)))))
-
-(defun agent-repl-wire-decode-roster-merge-queue-mediation (value)
-  "Decode VALUE as `RosterMergeQueueMediation'.
-A plist `(:standing STANDING :target TARGET)': where the deploy check the
-queue waits on stands, `:waiting' (the deploy still rolls out),
-`:checking' (the chain's intake assesses it), `:fixing' (a remediation
-workspace fixes it, or what its own gate failed on) or `:testing' (a
-remediation's or an escalation's fix runs its gate and lands while its
-workspace stands by in the backlog) or `:escalated' (the check waits on
-the user's escalation), and TARGET, the workspace ref a click on its
-label selects.
-TARGET is nil only while a deploy with no intake rolls out, or while an
-escalation is still being made; the standing is never unset."
-  (let ((object (agent-repl-wire--object "RosterMergeQueueMediation" value)))
-    (agent-repl-wire--check-keys "RosterMergeQueueMediation" object '(waiting checking fixing testing escalated))
-    (let ((standing (agent-repl-wire--decode-oneof
-                     "RosterMergeQueueMediation" 'standing object
-                     `((waiting :waiting ,(lambda (v) (agent-repl-wire--decode-roster-mediation-standing
-                                                       "RosterMergeQueueMediationWaiting" v nil)))
-                       (checking :checking ,(lambda (v) (agent-repl-wire--decode-roster-mediation-standing
-                                                         "RosterMergeQueueMediationChecking" v t)))
-                       (fixing :fixing ,(lambda (v) (agent-repl-wire--decode-roster-mediation-standing
-                                                     "RosterMergeQueueMediationFixing" v t)))
-                       (testing :testing ,(lambda (v) (agent-repl-wire--decode-roster-mediation-standing
-                                                       "RosterMergeQueueMediationTesting" v t)))
-                       (escalated :escalated ,(lambda (v) (agent-repl-wire--decode-roster-mediation-standing
-                                                           "RosterMergeQueueMediationEscalated" v nil)))))))
-      (agent-repl-wire--decoded
-       "RosterMergeQueueMediation"
-       (list :standing (plist-get standing :arm)
-             :target (plist-get standing :value))))))
-
-(defun agent-repl-wire--decode-roster-mediation-standing (message-name value required)
-  "Decode VALUE as the standing MESSAGE-NAME, answering its target's ref.
-The target is a `RosterMergeQueueMediationTarget'; REQUIRED says whether
-the standing must carry one."
-  (let ((object (agent-repl-wire--object message-name value)))
-    (agent-repl-wire--check-keys message-name object '(target))
-    (let ((target (if required
-                      (agent-repl-wire--decode-message message-name 'target object
-                                                       #'agent-repl-wire--decode-roster-mediation-target)
-                    (agent-repl-wire--decode-optional-message message-name 'target object
-                                                              #'agent-repl-wire--decode-roster-mediation-target))))
-      target)))
-
-(defun agent-repl-wire--decode-roster-mediation-target (value)
-  "Decode VALUE as `RosterMergeQueueMediationTarget', answering its workspace ref."
-  (let ((object (agent-repl-wire--object "RosterMergeQueueMediationTarget" value)))
-    (agent-repl-wire--check-keys "RosterMergeQueueMediationTarget" object '(workspace))
-    (agent-repl-wire--decode-message "RosterMergeQueueMediationTarget" 'workspace object
-                                     #'agent-repl-wire-decode-workspace-ref)))
-
-(defun agent-repl-wire-decode-roster-merge-queue-off-queue (value)
-  "Decode VALUE as `RosterMergeQueueOffQueue'.
-A plist `(:subject SUBJECT :cause CAUSE :requeue REF :discard REF)': a
-merge that left its queue without landing, why (the sidebar's words), and
-the merge's own workspace its requeue and discard controls name."
-  (let ((object (agent-repl-wire--object "RosterMergeQueueOffQueue" value)))
-    (agent-repl-wire--check-keys "RosterMergeQueueOffQueue" object '(subject cause requeue discard))
-    (agent-repl-wire--decoded
-     "RosterMergeQueueOffQueue"
-     (list :subject (agent-repl-wire--decode-message
-                     "RosterMergeQueueOffQueue" 'subject object
-                     #'agent-repl-wire-decode-roster-merge-queue-subject)
-           :cause (agent-repl-wire--decode-message
-                   "RosterMergeQueueOffQueue" 'cause object
-                   #'agent-repl-wire-decode-roster-merge-queue-off-queue-cause)
-           :requeue (agent-repl-wire--decode-message
-                     "RosterMergeQueueOffQueue" 'requeue object
-                     (lambda (v) (agent-repl-wire-decode-roster-merge-queue-off-queue-control "RosterMergeQueueOffQueueRequeue" v)))
-           :discard (agent-repl-wire--decode-message
-                     "RosterMergeQueueOffQueue" 'discard object
-                     (lambda (v) (agent-repl-wire-decode-roster-merge-queue-off-queue-control "RosterMergeQueueOffQueueDiscard" v)))))))
-
-(defun agent-repl-wire-decode-roster-merge-queue-off-queue-cause (value)
-  "Decode VALUE as `RosterMergeQueueOffQueueCause': a plist `(:text TEXT)'."
-  (let ((object (agent-repl-wire--object "RosterMergeQueueOffQueueCause" value)))
-    (agent-repl-wire--check-keys "RosterMergeQueueOffQueueCause" object '(text))
-    (agent-repl-wire--decoded
-     "RosterMergeQueueOffQueueCause"
-     (list :text (agent-repl-wire--decode-string "RosterMergeQueueOffQueueCause" 'text object)))))
-
-(defun agent-repl-wire-decode-roster-merge-queue-off-queue-control (message value)
-  "Decode VALUE as MESSAGE, a requeue or discard control.
-MESSAGE is `RosterMergeQueueOffQueueRequeue' or
-`RosterMergeQueueOffQueueDiscard'.  A plist `(:merge REF)': the merge's own
-workspace (`agent-repl-wire-decode-workspace-ref')."
-  (let ((object (agent-repl-wire--object message value)))
-    (agent-repl-wire--check-keys message object '(merge))
-    (agent-repl-wire--decoded
-     message
-     (list :merge (agent-repl-wire--decode-message
-                   message 'merge object #'agent-repl-wire-decode-workspace-ref)))))
-
-(defun agent-repl-wire-decode-roster-merge-queue-github-entry (value)
-  "Decode VALUE as `RosterMergeQueueGithubEntry'.
-A plist `(:subject SUBJECT :place PLACE :queued-at-ms MS)': a workspace
-whose owned pull request stands in a GitHub merge queue, its place there
-\(`agent-repl-wire-decode-roster-merge-queue-github-place'), and when the
-pull request joined the queue."
-  (let ((object (agent-repl-wire--object "RosterMergeQueueGithubEntry" value)))
-    (agent-repl-wire--check-keys "RosterMergeQueueGithubEntry" object '(subject place queuedAtMs))
-    (agent-repl-wire--decoded
-     "RosterMergeQueueGithubEntry"
-     (list :subject (agent-repl-wire--decode-message
-                     "RosterMergeQueueGithubEntry" 'subject object
-                     #'agent-repl-wire-decode-roster-merge-queue-subject)
-           :place (agent-repl-wire--decode-message
-                   "RosterMergeQueueGithubEntry" 'place object
-                   #'agent-repl-wire-decode-roster-merge-queue-github-place)
-           :queued-at-ms (agent-repl-wire--decode-int64 "RosterMergeQueueGithubEntry" 'queuedAtMs object)))))
-
-(defun agent-repl-wire-decode-roster-merge-queue-github-place (value)
-  "Decode VALUE as `RosterMergeQueueGithubPlace'.
-A plist `(:place N :total M)': the 1-based place in the GitHub merge queue,
-and how many entries the queue holds."
-  (let ((object (agent-repl-wire--object "RosterMergeQueueGithubPlace" value)))
-    (agent-repl-wire--check-keys "RosterMergeQueueGithubPlace" object '(place total))
-    (agent-repl-wire--decoded
-     "RosterMergeQueueGithubPlace"
-     (list :place (agent-repl-wire--decode-uint32 "RosterMergeQueueGithubPlace" 'place object)
-           :total (agent-repl-wire--decode-uint32 "RosterMergeQueueGithubPlace" 'total object)))))
-
-(defun agent-repl-wire-decode-roster-merge-queue-repair (message value clock-decoder)
-  "Decode VALUE as MESSAGE, one merge at or awaiting a repair slot.
-MESSAGE is one of the three shapes that share it:
-`RosterMergeQueueFixingTests', `RosterMergeQueueResolvingConflicts' and
-`RosterMergeQueueAwaitingFixingTests'.  A plist `(:subject SUBJECT
-:clock CLOCK)': the merge, and its clock, decoded by CLOCK-DECODER (the
-active clock's at a repair, the waiting clock's while it awaits one)."
-  (let ((object (agent-repl-wire--object message value)))
-    (agent-repl-wire--check-keys message object '(subject clock))
-    (agent-repl-wire--decoded
-     message
-     (list :subject (agent-repl-wire--decode-message
-                     message 'subject object #'agent-repl-wire-decode-roster-merge-queue-subject)
-           :clock (agent-repl-wire--decode-message message 'clock object clock-decoder)))))
-
 (defun agent-repl-wire-decode-roster-merged-section-header (value)
   "Decode `RosterMergedSection''s `header' field VALUE.
 A plist `(:label L :count C)': the Recently Merged section's header
@@ -2009,17 +1678,6 @@ carries its COUNT, every merged workspace of every group, since its rows
 are paged on demand and the count is then the only account of the merges
 not drawn."
   (agent-repl-wire-decode-roster-section-header value))
-
-(defun agent-repl-wire-decode-roster-merge-queue-section-header (value)
-  "Decode `RosterMergeQueueSection''s `header' field VALUE, `(:label L)'.
-The Merge Queue section's header carries NO count."
-  (let ((object (agent-repl-wire--object "RosterSectionHeader" value)))
-    (agent-repl-wire--check-keys "RosterSectionHeader" object '(label))
-    (agent-repl-wire--decoded
-     "RosterSectionHeader"
-     (list :label (agent-repl-wire--decode-message
-                   "RosterSectionHeader" 'label object
-                   #'agent-repl-wire-decode-roster-section-header-label)))))
 
 (defun agent-repl-wire-decode-roster-merged-repo-group-key (value)
   "Decode `RosterMergedRepoGroup''s `key' field VALUE as a RosterRepoKey."
@@ -2176,55 +1834,6 @@ nil while another is: the rows are paged, so the push states them."
                          "RosterMergedSection" 'keyTargets object
                          #'agent-repl-wire-decode-roster-merged-key-target)
            :fold (agent-repl-wire-decode-roster-merged-section-fold object)))))
-
-;;;; ---- The Merge Queue section ----
-
-(defun agent-repl-wire-decode-roster-merge-queue-repo-group (value)
-  "Decode VALUE as `RosterMergeQueueRepoGroup'.
-A plist `(:key :header :queue)'.  One repository in the Merge Queue
-section: its active queue.  Emacs draws nothing from it."
-  (let ((object (agent-repl-wire--object "RosterMergeQueueRepoGroup" value)))
-    (agent-repl-wire--check-keys "RosterMergeQueueRepoGroup" object '(key header queue))
-    (agent-repl-wire--decoded
-     "RosterMergeQueueRepoGroup"
-     (list :key (agent-repl-wire--decode-message
-                 "RosterMergeQueueRepoGroup" 'key object
-                 #'agent-repl-wire-decode-roster-repo-key)
-           :header (agent-repl-wire--decode-message
-                    "RosterMergeQueueRepoGroup" 'header object
-                    #'agent-repl-wire-decode-roster-merged-repo-group-header)
-           :queue (agent-repl-wire--decode-message
-                   "RosterMergeQueueRepoGroup" 'queue object
-                   #'agent-repl-wire-decode-roster-repo-merge-queue)))))
-
-(defun agent-repl-wire-decode-roster-merge-queue-section-expanded (value)
-  "Decode VALUE as the empty message `RosterMergeQueueSectionExpanded'."
-  (agent-repl-wire--decode-empty "RosterMergeQueueSectionExpanded" value))
-
-(defun agent-repl-wire-decode-roster-merge-queue-section-collapsed (value)
-  "Decode VALUE as the empty message `RosterMergeQueueSectionCollapsed'."
-  (agent-repl-wire--decode-empty "RosterMergeQueueSectionCollapsed" value))
-
-(defun agent-repl-wire-decode-roster-merge-queue-section (value)
-  "Decode VALUE as `RosterMergeQueueSection'.
-A plist `(:header :groups :fold)'.  The section has no key of its own —
-the roster carries exactly one.  It holds one `RosterMergeQueueRepoGroup'
-per repository whose queue is active."
-  (let ((object (agent-repl-wire--object "RosterMergeQueueSection" value)))
-    (agent-repl-wire--check-keys "RosterMergeQueueSection" object
-                                 '(header groups expanded collapsed fitted sized))
-    (agent-repl-wire--decoded
-     "RosterMergeQueueSection"
-     (list :header (agent-repl-wire--decode-message
-                    "RosterMergeQueueSection" 'header object
-                    #'agent-repl-wire-decode-roster-merge-queue-section-header)
-           :groups (agent-repl-wire--decode-repeated
-                    "RosterMergeQueueSection" 'groups object
-                    #'agent-repl-wire-decode-roster-merge-queue-repo-group)
-           :fold (agent-repl-wire--decode-oneof
-                  "RosterMergeQueueSection" 'fold object
-                  '((expanded :expanded agent-repl-wire-decode-roster-merge-queue-section-expanded)
-                    (collapsed :collapsed agent-repl-wire-decode-roster-merge-queue-section-collapsed)))))))
 
 ;;;; ---- The backlog ----
 
@@ -2831,8 +2440,8 @@ N is the revision of the push the subscription was sent immediately before."
 
 (defun agent-repl-wire-decode-roster-push (value)
   "Decode VALUE as `RosterPush', the roster\='s streams and rows.
-Returns `(:revision N :workspaces W :merge-queue Q :recently-merged M
-:closed C :basis B :rows ROWS)'.  B is `(:arm :whole :value nil)' for the
+Returns `(:revision N :workspaces W :recently-merged M :closed C
+:basis B :rows ROWS)'.  B is `(:arm :whole :value nil)' for the
 subscription\='s whole roster or `(:arm :change :value (:base-revision N))'
 for a change to the push before it; an unset basis is a breach.  W is the
 workspaces TREE, every open and backlogged row of it carrying its identity
@@ -2845,16 +2454,13 @@ the rows."
   (let ((object (agent-repl-wire--object "RosterPush" value)))
     (agent-repl-wire--check-keys
      "RosterPush" object
-     '(revision workspaces mergeQueue recentlyMerged closed whole change rows))
+     '(revision workspaces recentlyMerged closed whole change rows))
     (agent-repl-wire--decoded
      "RosterPush"
      (list :revision (agent-repl-wire--decode-uint64 "RosterPush" 'revision object)
            :workspaces (agent-repl-wire--decode-optional-message
                         "RosterPush" 'workspaces object
                         #'agent-repl-wire-decode-workspace-roster)
-           :merge-queue (agent-repl-wire--decode-optional-message
-                         "RosterPush" 'mergeQueue object
-                         #'agent-repl-wire-decode-roster-merge-queue-section)
            :recently-merged (agent-repl-wire--decode-optional-message
                              "RosterPush" 'recentlyMerged object
                              #'agent-repl-wire-decode-roster-merged-section)

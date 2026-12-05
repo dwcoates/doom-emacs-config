@@ -4978,10 +4978,6 @@ judged as any roster is."
 
 ;;;; ---- The streams: one push, four streams ----
 
-(defconst agent-repl-test-roster--queue
-  '(:header (:label (:text "Merge Queue")) :groups nil :fold (:arm :expanded :value nil))
-  "An empty merge queue stream's snapshot.")
-
 (defun agent-repl-test-roster--split (workspaces)
   "Return `(TREE . ROWS)' for the joined WORKSPACES tree, as the wire carries it.
 TREE is a copy of WORKSPACES whose open and backlogged rows carry their
@@ -4996,14 +4992,14 @@ identity alone, and ROWS are the whole rows, in the tree\='s order."
 (defun agent-repl-test-roster--push (roster revision &rest absent)
   "Return the decoded `RosterPush' at REVISION carrying ROSTER\='s streams.
 ROSTER is an assembled view (`agent-repl-test-roster--roster'); its
-workspaces stream is every key but the three other streams\=' and the
+workspaces stream is every key but the two other streams\=' and the
 revision.  ABSENT are stream keys the push leaves out (unchanged).  The
 push is the whole roster when nothing is held yet or ABSENT holds
 `:whole', and otherwise a change to the revision held, its tree and every
 row carried as the wire carries them (`agent-repl-test-roster--split')."
   (let ((workspaces (copy-sequence roster))
         (whole (or (memq :whole absent) (null agent-repl-roster--streams))))
-    (dolist (key '(:closed :recently-merged :merge-queue :revision))
+    (dolist (key '(:closed :recently-merged :revision))
       (cl-remf workspaces key))
     (let* ((split (agent-repl-test-roster--split workspaces))
            (push (list :revision revision
@@ -5014,7 +5010,6 @@ row carried as the wire carries them (`agent-repl-test-roster--split')."
                                 (list :arm :change
                                       :value (list :base-revision
                                                    (plist-get agent-repl-roster--streams :revision))))
-                       :merge-queue (or (plist-get roster :merge-queue) agent-repl-test-roster--queue)
                        :recently-merged (plist-get roster :recently-merged)
                        :closed (plist-get roster :closed))))
       (dolist (key (remq :whole absent))
@@ -5030,7 +5025,7 @@ row carried as the wire carries them (`agent-repl-test-roster--split')."
 
 (ert-deftest agent-repl-test-roster-a-complete-first-push-is-assembled-into-the-view ()
   "The first push's streams become one view: the workspaces stream's keys,
-the closed, queue and merged streams beside them, and the push revision."
+the closed and merged streams beside them, and the push revision."
   (agent-repl-test-roster--with-editor
     ;; Arrange
     (let ((push (agent-repl-test-roster--push
@@ -5043,12 +5038,10 @@ the closed, queue and merged streams beside them, and the push revision."
       (agent-repl-roster-apply-push push)
       ;; Assert
       (should (equal (list (plist-get agent-repl-roster-view :revision)
-                           (plist-get agent-repl-roster-view :merge-queue)
                            (plist-get agent-repl-roster-view :recently-merged)
                            (plist-get agent-repl-roster-view :closed)
                            (plist-get agent-repl-roster-view :repository))
                      (list 4
-                           (plist-get push :merge-queue)
                            (plist-get push :recently-merged)
                            (plist-get push :closed)
                            (plist-get (plist-get push :workspaces) :repository)))))))
@@ -5072,7 +5065,7 @@ the closed, queue and merged streams beside them, and the push revision."
     ;; Act
     (let ((answer (agent-repl-roster-apply-push
                    (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs "a") 4
-                                                 :merge-queue))))
+                                                 :closed))))
       ;; Assert
       (should (equal (list answer agent-repl-roster-view agent-repl-roster--streams
                            (agent-repl-test-roster--tabs))
@@ -5111,7 +5104,7 @@ the workspaces stream is replaced."
        :spaces (list (agent-repl-test-roster--space
                         "repo" (list (agent-repl-test-roster--row "a" "one" :ready)
                                      (agent-repl-test-roster--row "b" "two" :ready)))))
-      5 :closed :merge-queue :recently-merged))
+      5 :closed :recently-merged))
     ;; Assert
     (should (equal (agent-repl-test-roster--ids) '("lead-repo" "a" "b" "x")))))
 
@@ -5126,7 +5119,7 @@ the workspaces stream is replaced."
      (agent-repl-test-roster--push
       (agent-repl-test-roster--roster
        :closed (list (agent-repl-test-roster--row "x" "gone" :ready :closed t)))
-      5 :workspaces :merge-queue :recently-merged))
+      5 :workspaces :recently-merged))
     ;; Assert
     (should (equal (agent-repl-test-roster--ids) '("lead-repo" "a" "b" "x")))))
 
@@ -5139,7 +5132,7 @@ raises what every revision reader compares against."
      (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs "a") 4))
     ;; Act
     (agent-repl-roster-apply-push
-     (list :revision 9 :merge-queue agent-repl-test-roster--queue
+     (list :revision 9 :closed '(:rows nil)
            :basis '(:arm :change :value (:base-revision 4))))
     ;; Assert
     (should (equal (agent-repl-roster--held-revision) 9))))
@@ -5173,7 +5166,7 @@ what it sent, while the view stays the last accepted one."
       (cl-letf (((symbol-function 'agent-repl--emit-error) #'ignore))
         ;; Act
         (agent-repl-roster-apply-push
-         (agent-repl-test-roster--push duplicate 5 :closed :merge-queue :recently-merged)))
+         (agent-repl-test-roster--push duplicate 5 :closed :recently-merged)))
       ;; Assert
       (should (equal (list (eq agent-repl-roster-view held)
                            (plist-get agent-repl-roster--streams :revision)
@@ -5426,7 +5419,7 @@ The answer is an alist of (SYMBOL . CALLS), the functions still running."
                                                  (agent-repl-test-roster--row "c" "three" :ready)))))))
       ;; Act
       (agent-repl-roster-apply-push
-       (let ((push (agent-repl-test-roster--push grown 5 :merge-queue :recently-merged :closed)))
+       (let ((push (agent-repl-test-roster--push grown 5 :recently-merged :closed)))
          (plist-put push :rows (list (agent-repl-test-roster--row "c" "three" :ready)))))
       ;; Assert
       (should (equal (mapcar (lambda (node)
@@ -5449,7 +5442,7 @@ The answer is an alist of (SYMBOL . CALLS), the functions still running."
       ;; Act
       (cl-letf (((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
         (agent-repl-roster-apply-push
-         (plist-put (agent-repl-test-roster--push grown 5 :merge-queue :recently-merged :closed)
+         (plist-put (agent-repl-test-roster--push grown 5 :recently-merged :closed)
                     :rows nil)))
       ;; Assert
       (should (equal errors '("elisp.roster.push: refused reason=row-content-missing id=c revision=5")))
@@ -5466,7 +5459,7 @@ The answer is an alist of (SYMBOL . CALLS), the functions still running."
       (cl-letf (((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
         (agent-repl-roster-apply-push
          (plist-put (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :ready) 5
-                                                  :merge-queue :recently-merged :closed)
+                                                  :recently-merged :closed)
                     :rows (list (agent-repl-test-roster--row "a" "one" :ready)
                                 (agent-repl-test-roster--row "ghost" "g" :ready)))))
       ;; Assert
@@ -5484,7 +5477,7 @@ The answer is an alist of (SYMBOL . CALLS), the functions still running."
                   :spaces (list (agent-repl-test-roster--space
                                    "repo" (list (agent-repl-test-roster--row "b" "two" :ready)
                                                 (agent-repl-test-roster--row "a" "one" :ready)))))
-                 5 :merge-queue :recently-merged :closed)
+                 5 :recently-merged :closed)
                 :rows nil))
     ;; Act
     (agent-repl-roster-apply-push
