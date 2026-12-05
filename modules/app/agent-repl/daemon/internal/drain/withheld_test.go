@@ -416,10 +416,15 @@ func TestAnEdgeDuringARunningAttemptRunsOneMore(t *testing.T) {
 }
 
 // collapsed registers one workspace with a live, free session, and folds its
-// repository's section.
+// repository's space. The workspace is a member on a linked worktree: the main
+// checkout is the repository's lead, which its own space's fold never covers.
 func (h *harness) collapsed(t *testing.T) ids.WorkspaceID {
 	t.Helper()
-	return h.fold(t, h.workspace(t, instant))
+	ws := h.linkedWorkspace(t, instant)
+	if _, err := h.db.SetRemoteControlMode(context.Background(), ws, wsm.RemoteControlOff); err != nil {
+		t.Fatalf("SetRemoteControlMode: %v", err)
+	}
+	return h.fold(t, ws)
 }
 
 // fold collapses ws's repository section.

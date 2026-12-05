@@ -238,7 +238,7 @@ func TestWatchWebWorkspaceOpensWithTheOpenedWorkspacesSessionIdentity(t *testing
 	// show, and the one the whole landing exists for: the identity the page
 	// stamps its forwarded log records with is the session the daemon is
 	// actually operating, not an empty placeholder.
-	f := newCanonical(t)
+	f := newCanonicalWorktree(t, "ws")
 	web := f.d.WatchWeb(f.ws)
 
 	// Assert.

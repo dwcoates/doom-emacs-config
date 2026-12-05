@@ -6,43 +6,30 @@ import (
 	"testing"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
-	frontendv1 "agentrepl/proto/frontend/v1"
-	"agentrepl/protohelpers/rosterwalk"
 
 	"agent-repld/integration/harness"
 
 	"connectrpc.com/connect"
 )
 
-// closedRowAt answers the roster's closed row for the workspace at dir, nil
-// when the closed list carries none.
-func closedRowAt(r *frontendv1.RosterPush, dir string) *frontendv1.RosterRow {
-	for _, row := range rosterwalk.ClosedRows(r.GetClosed()) {
-		if row.GetWorkspace().GetWorkspace().GetDir() == dir {
-			return row
-		}
-	}
-	return nil
-}
-
-// TestRegisteringALinkedWorktreeRegistersItsMainWorktreeClosed drives the
+// TestRegisteringALinkedWorktreeRegistersItsMainWorktreeAsTheRepositorysLead drives the
 // main-worktree guarantee through the daemon: announcing a LINKED worktree of
 // a repository nothing has registered leaves the repository's main worktree a
-// registered workspace too, closed rather than opened.
-func TestRegisteringALinkedWorktreeRegistersItsMainWorktreeClosed(t *testing.T) {
+// registered workspace too, drawn as the repository's lead.
+func TestRegisteringALinkedWorktreeRegistersItsMainWorktreeAsTheRepositorysLead(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	d := canonicalView(t)
 	repo := harness.NewRepo(t)
 	linked := repo.AddWorktree("feature")
-	roster := d.WatchRoster()
 
 	// Act
 	harness.Register(t, d, linked)
 
 	// Assert
-	awaitRoster(t, d, roster, "a roster carrying the main worktree as a closed row",
-		func(r *frontendv1.RosterPush) bool { return closedRowAt(r, repo.Dir) != nil })
+	if got := repositoryLeadOf(t, d, repo.Dir).GetDir(); got != repo.Dir {
+		t.Fatalf("the repository's lead = %q, want its main worktree %q", got, repo.Dir)
+	}
 }
 
 // TestForgetRefusesTheMainWorktreeWhileALinkedWorktreeIsRegistered pins the
@@ -54,14 +41,12 @@ func TestForgetRefusesTheMainWorktreeWhileALinkedWorktreeIsRegistered(t *testing
 	d := canonicalView(t)
 	repo := harness.NewRepo(t)
 	linked := repo.AddWorktree("feature")
-	roster := d.WatchRoster()
 	harness.Register(t, d, linked)
-	main := closedRowAt(awaitRoster(t, d, roster, "a roster carrying the main worktree as a closed row",
-		func(r *frontendv1.RosterPush) bool { return closedRowAt(r, repo.Dir) != nil }), repo.Dir)
+	main := repositoryLeadOf(t, d, repo.Dir)
 
 	// Act
 	resp, err := d.Client().ForgetWorkspace(d.Ctx(), connect.NewRequest(&agentreplv1.ForgetWorkspaceRequest{
-		Workspace: main.GetWorkspace().GetWorkspace(),
+		Workspace: main,
 	}))
 
 	// Assert

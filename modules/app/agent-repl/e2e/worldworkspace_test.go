@@ -25,8 +25,10 @@ func testNewRepoWorkspaceRegistersTheRepositoryItMinted(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(repo.Dir, ".git")); err != nil {
 		t.Errorf("repository %s has no .git marker: %v", repo.Dir, err)
 	}
-	if got, _ := filepath.EvalSymlinks(ws.GetDir()); got != repo.Dir && ws.GetDir() != repo.Dir {
-		t.Errorf("workspace dir = %s, want the minted repository %s", ws.GetDir(), repo.Dir)
+	got, _ := filepath.EvalSymlinks(ws.GetDir())
+	want, _ := filepath.EvalSymlinks(repo.Dir)
+	if !strings.HasPrefix(got, want+"-") {
+		t.Errorf("workspace dir = %s, want a linked worktree of the minted repository %s", ws.GetDir(), repo.Dir)
 	}
 }
 

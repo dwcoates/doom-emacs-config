@@ -69,6 +69,19 @@ func newCanonical(t *testing.T) *fixture {
 	return newOpenedOn(t, canonicalOwner(t))
 }
 
+// newCanonicalWorktree is newCanonical for a workspace on a linked worktree of
+// its repository: the main checkout is the repository's lead, which takes no
+// tab and so is no visible workspace a page is served for.
+func newCanonicalWorktree(t *testing.T, name string) *fixture {
+	t.Helper()
+	d := canonicalOwner(t).View(t)
+	repo := harness.NewRepo(t)
+	ws := harness.Register(t, d, worktreeOf(t, repo, name))
+	f := &fixture{d: d, repo: repo, ws: ws, t: t}
+	f.openWatched()
+	return f
+}
+
 // newCanonicalRegistered is newRegistered on the canonical daemon: a fresh
 // repository's worktree registered as t's own, with no session opened.
 func newCanonicalRegistered(t *testing.T) *fixture {

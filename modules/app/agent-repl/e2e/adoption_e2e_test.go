@@ -217,10 +217,10 @@ func adSelfRepoWorld(t *testing.T) (*harness.Repo, *stack.World) {
 // spelling is checked (mirrors daemon/integration/merge_test.go's
 // mergeFindRepoKey).
 func adFindRepoKey(r *frontendv1.RosterPush, dir string) *workspacev1.RepositoryRef {
-	for _, s := range r.GetWorkspaces().GetRepository().GetSections() {
-		switch s.GetKey().GetRepository().GetDir() {
+	for _, s := range r.GetWorkspaces().GetRepository().GetSpaces() {
+		switch s.GetSpace().GetRepository().GetKey().GetRepository().GetDir() {
 		case dir, filepath.Join(dir, ".git"):
-			return s.GetKey().GetRepository()
+			return s.GetSpace().GetRepository().GetKey().GetRepository()
 		}
 	}
 	return nil

@@ -397,11 +397,13 @@ func (w *World) NewWorkspace(t testing.TB) *workspacev1.WorkspaceRef {
 }
 
 // NewRepoWorkspace is NewWorkspace for a test that also needs the repository
-// behind the workspace.
+// behind the workspace. The workspace is on a linked worktree of the
+// repository: the main checkout is the repository's lead, which takes no tab
+// and so is no visible workspace, whose shim parks and whose page is not served.
 func (w *World) NewRepoWorkspace(t testing.TB) (*harness.Repo, *workspacev1.WorkspaceRef) {
 	t.Helper()
 	repo := harness.NewRepo(t)
-	return repo, harness.Register(t, w.Daemon, repo.Dir)
+	return repo, harness.Register(t, w.Daemon, repo.AddWorktree("ws"))
 }
 
 // RequireOpen sends OpenWorkspace, which spawns the workspace's real shim,

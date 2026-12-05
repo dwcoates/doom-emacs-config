@@ -29,7 +29,7 @@ import (
 func testAWorkspaceOpenReplaysItsFirstPageOnce(t *testing.T) {
 	// Arrange.
 	w := stack.SharedWorld(t)
-	repo, ws := w.NewRepoWorkspace(t)
+	_, ws := w.NewRepoWorkspace(t)
 
 	// Act.
 	first := stack.SubmitPrompt(t, w, ws, "say something")
@@ -39,7 +39,7 @@ func testAWorkspaceOpenReplaysItsFirstPageOnce(t *testing.T) {
 
 	// Assert.
 	var openings []any
-	for _, rec := range w.Daemon.WorkspaceLog(repo.Dir, "daemon") {
+	for _, rec := range w.Daemon.WorkspaceLog(ws.GetDir(), "daemon") {
 		if opening, ok := rec.Context["opening"]; ok && rec.Operation == "daemon.workspace.bring_up" {
 			openings = append(openings, opening)
 		}

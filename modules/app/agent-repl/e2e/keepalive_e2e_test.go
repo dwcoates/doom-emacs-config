@@ -76,8 +76,8 @@ func keepaliveWorld(t *testing.T) (*stack.World, *workspacev1.WorkspaceRef, stri
 		KeepaliveInterval: keepaliveTestInterval,
 		KeepSmallContexts: true,
 	}})
-	repo, ws := w.NewRepoWorkspace(t)
-	return w, ws, harness.WorkspaceLogPath(repo.Dir, "shim")
+	_, ws := w.NewRepoWorkspace(t)
+	return w, ws, harness.WorkspaceLogPath(ws.GetDir(), "shim")
 }
 
 // awaitShimRecords awaits COUNT records satisfying pred, the first at or after
