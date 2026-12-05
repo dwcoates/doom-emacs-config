@@ -1086,6 +1086,60 @@ Chat), and every roster carries it, so nil means no roster has arrived."
   (let ((roster (or roster agent-repl-roster-view)))
     (and roster (plist-get (plist-get roster :app-switcher) :shown))))
 
+(defun agent-repl-roster-shown-section (&optional roster)
+  "Return the section ROSTER's heading shows: `:open', `:recently-merged' or `:backlog'.
+ROSTER defaults to the last accepted roster (`agent-repl-roster-view').
+The daemon holds it (`frontend.v1.RosterSectionMenu', A6), so every page
+draws the same section, and the number keys select that section\='s rows
+\(B25, `agent-repl-switch-to-workspace').  Every roster carries it, so nil
+means no roster has arrived."
+  (let ((roster (or roster agent-repl-roster-view)))
+    (and roster (plist-get (plist-get roster :section-menu) :shown))))
+
+(defun agent-repl-roster--section-key-targets (section roster)
+  "Return SECTION\='s number keys\=' targets in ROSTER, each `(:number N :ref REF :click C)'.
+SECTION is `:backlog' or `:recently-merged'.  A backlogged row carries its
+number on its own row (`frontend.v1.RosterBacklogRow.key_number') and its
+click arm (`RosterRowClick'); a merged workspace is in no stream, so the
+Recently Merged section states its targets (`RosterMergedSection.key_targets'),
+each a ref alone, whose click is a reopen."
+  (pcase section
+    (:backlog
+     (delq nil
+           (mapcar (lambda (wrapped)
+                     (let ((number (plist-get wrapped :key-number))
+                           (row (plist-get wrapped :row)))
+                       (and number
+                            (list :number number
+                                  :ref (agent-repl-roster-row-ref row)
+                                  :click (plist-get (plist-get row :click) :arm)))))
+                   (plist-get (plist-get (plist-get roster :backlog) :backlog-rows) :rows))))
+    (:recently-merged
+     (mapcar (lambda (target)
+               (list :number (plist-get target :number)
+                     :ref (plist-get target :workspace)
+                     :click :reopen))
+             (plist-get (plist-get roster :recently-merged) :key-targets)))
+    (_ (error "agent-repl: section %S numbers no rows of its own" section))))
+
+(defun agent-repl-roster-section-key-target (section number &optional roster)
+  "Return the target `M-NUMBER' selects in SECTION, or nil when no row has NUMBER.
+SECTION is `:backlog' or `:recently-merged' (`agent-repl-roster-shown-section');
+the target is `(:number N :ref REF :click CLICK)', CLICK the arm a click on
+its row runs (`:select', `:show' or `:reopen').  ROSTER defaults to the
+last accepted roster (`agent-repl-roster-view')."
+  (seq-find (lambda (target) (eql (plist-get target :number) number))
+            (agent-repl-roster--section-key-targets
+             section (or roster agent-repl-roster-view))))
+
+(defun agent-repl-roster-section-last-key-number (section &optional roster)
+  "Return the highest number SECTION\='s rows carry in ROSTER, or nil for none.
+The out-of-range report names it, as it names the bar\='s last tab."
+  (let ((numbers (mapcar (lambda (target) (plist-get target :number))
+                         (agent-repl-roster--section-key-targets
+                          section (or roster agent-repl-roster-view)))))
+    (and numbers (apply #'max numbers))))
+
 (defun agent-repl-roster-thread-workspace-name (row)
   "Return the workspace name a thread ROW is opened under: `chat/' and its ID.
 NEVER ITS DISPLAY NAME.  That is words with spaces (\"Why fusion stops at iron\"),

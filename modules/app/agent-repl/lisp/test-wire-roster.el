@@ -1389,7 +1389,8 @@ The row is uncovered: no fold covers it, and it carries its identity alone."
   (should (equal (agent-repl-test-wire-roster--decode
                   #'agent-repl-wire-decode-roster-backlog-row
                   (format "{\"row\":%s}" agent-repl-test-wire-roster--identity-row))
-                 '(:row (:workspace (:workspace (:id "ws-1" :dir "/w/1")))))))
+                 '(:row (:workspace (:workspace (:id "ws-1" :dir "/w/1")))
+                   :key-number nil))))
 
 (ert-deftest agent-repl-test-wire-roster-backlog-row-nests-nothing ()
   "A backlogged row stands alone: a family on it is an unknown field."
@@ -1709,6 +1710,7 @@ TAB is the tab's JSON member, untabbed by default."
                           "\"groups\":[],\"mergedRevision\":{\"revision\":\"7\"},\"collapsed\":{}}"))
                  '(:header (:label (:text "Recently Merged") :count (:workspaces 3)) :groups nil
                    :merged-revision (:revision 7)
+                   :key-targets nil
                    :fold (:arm :collapsed :value nil)))))
 
 (ert-deftest agent-repl-test-wire-roster-merged-section-header-decodes-its-count ()
@@ -1772,7 +1774,7 @@ TAB is the tab's JSON member, untabbed by default."
           "\"open\":{\"label\":{\"text\":\"Open\"},\"collapsed\":{}},"
           "\"backlog\":{\"header\":{\"label\":{\"text\":\"Backlog\"},\"count\":{\"workspaces\":0}},"
           "\"backlogRows\":{\"rows\":[]},\"expanded\":{}},"
-          "\"appSwitcher\":{\"title\":{\"text\":\"Workspaces\"},\"shown\":{\"workspaces\":{}},\"options\":[]},\"threads\":{\"newThread\":{\"label\":\"New thread\"},\"rows\":[]},"
+          "\"appSwitcher\":{\"title\":{\"text\":\"Workspaces\"},\"shown\":{\"workspaces\":{}},\"options\":[]},\"sectionMenu\":{\"shown\":{\"open\":{}},\"options\":[]},\"threads\":{\"newThread\":{\"label\":\"New thread\"},\"rows\":[]},"
           "\"current\":{\"workspace\":{\"id\":\"ws-1\",\"dir\":\"/w/1\"}}}")
   "A whole workspaces stream: the repositories' spaces, the open and backlogs, and current.")
 
@@ -1803,6 +1805,7 @@ TAB is the tab's JSON member, untabbed by default."
                              :departure-landing nil)
                    :version nil
                    :app-switcher (:title "Workspaces" :shown :workspaces :options nil)
+                   :section-menu (:shown :open :options nil)
                    :threads (:new-thread "New thread" :rows nil)
                    :cold-gates nil))))
 
@@ -1924,7 +1927,7 @@ TAB is the tab's JSON member, untabbed by default."
                              (concat "{\"repository\":{\"spaces\":[],\"openCount\":{}},"
                                      "\"open\":{\"label\":{},\"expanded\":{}},"
                                      "\"backlog\":{\"header\":{\"label\":{},\"count\":{}},\"backlogRows\":{},\"expanded\":{}},"
-                                     "\"appSwitcher\":{\"title\":{\"text\":\"Workspaces\"},\"shown\":{\"workspaces\":{}},\"options\":[]},\"threads\":{\"newThread\":{\"label\":\"New thread\"},\"rows\":[]}}"))
+                                     "\"appSwitcher\":{\"title\":{\"text\":\"Workspaces\"},\"shown\":{\"workspaces\":{}},\"options\":[]},\"sectionMenu\":{\"shown\":{\"open\":{}},\"options\":[]},\"threads\":{\"newThread\":{\"label\":\"New thread\"},\"rows\":[]}}"))
                             :current)
                  nil)))
 
@@ -1934,7 +1937,7 @@ TAB is the tab's JSON member, untabbed by default."
                   #'agent-repl-wire-decode-workspace-roster
                   (concat "{\"open\":{\"label\":{},\"expanded\":{}},"
                           "\"backlog\":{\"header\":{\"label\":{},\"count\":{}},\"backlogRows\":{},\"expanded\":{}},"
-                          "\"appSwitcher\":{\"title\":{\"text\":\"Workspaces\"},\"shown\":{\"workspaces\":{}},\"options\":[]},\"threads\":{\"newThread\":{\"label\":\"New thread\"},\"rows\":[]}}"))
+                          "\"appSwitcher\":{\"title\":{\"text\":\"Workspaces\"},\"shown\":{\"workspaces\":{}},\"options\":[]},\"sectionMenu\":{\"shown\":{\"open\":{}},\"options\":[]},\"threads\":{\"newThread\":{\"label\":\"New thread\"},\"rows\":[]}}"))
                  '("WorkspaceRoster" repository "required message field is absent"))))
 
 (ert-deftest agent-repl-test-wire-roster-without-the-backlog-is-a-breach ()
@@ -1942,7 +1945,7 @@ TAB is the tab's JSON member, untabbed by default."
   (should (equal (agent-repl-test-wire-roster--breach
                   #'agent-repl-wire-decode-workspace-roster
                   (concat "{\"repository\":{\"spaces\":[],\"openCount\":{}},\"open\":{\"label\":{},\"expanded\":{}},"
-                          "\"appSwitcher\":{\"title\":{\"text\":\"Workspaces\"},\"shown\":{\"workspaces\":{}},\"options\":[]},\"threads\":{\"newThread\":{\"label\":\"New thread\"},\"rows\":[]}}"))
+                          "\"appSwitcher\":{\"title\":{\"text\":\"Workspaces\"},\"shown\":{\"workspaces\":{}},\"options\":[]},\"sectionMenu\":{\"shown\":{\"open\":{}},\"options\":[]},\"threads\":{\"newThread\":{\"label\":\"New thread\"},\"rows\":[]}}"))
                  '("WorkspaceRoster" backlog "required message field is absent"))))
 
 (ert-deftest agent-repl-test-wire-roster-decodes-a-collapsed-backlog ()
@@ -1975,7 +1978,7 @@ TAB is the tab's JSON member, untabbed by default."
                   #'agent-repl-wire-decode-workspace-roster
                   (concat "{\"repository\":{\"spaces\":[],\"openCount\":{}},\"open\":{\"label\":{},\"expanded\":{}},"
                           "\"backlog\":{\"header\":{\"label\":{},\"count\":{}},\"backlogRows\":{},\"expanded\":{}},"
-                          "\"appSwitcher\":{\"title\":{\"text\":\"Workspaces\"},\"shown\":{\"workspaces\":{}},\"options\":[]},\"threads\":{\"newThread\":{\"label\":\"New thread\"},\"rows\":[]},"
+                          "\"appSwitcher\":{\"title\":{\"text\":\"Workspaces\"},\"shown\":{\"workspaces\":{}},\"options\":[]},\"sectionMenu\":{\"shown\":{\"open\":{}},\"options\":[]},\"threads\":{\"newThread\":{\"label\":\"New thread\"},\"rows\":[]},"
                           "\"hibernating\":{}}"))
                  '("WorkspaceRoster" hibernating "unknown field"))))
 
@@ -2977,6 +2980,170 @@ are retired with the async merge: a subject carrying either is refused."
                  '(:title "Chats" :shown :chat
                    :options ((:label "Workspaces" :app :workspaces :shown nil)
                              (:label "Chats" :app :chat :shown t))))))
+
+;;;; ---- The section heading's menu ----
+
+(ert-deftest agent-repl-test-wire-roster-shown-section-decodes-open ()
+  "The `open' arm is the Open section shown."
+  (should (eq (agent-repl-test-wire-roster--decode
+               #'agent-repl-wire-decode-roster-shown-section "{\"open\":{}}")
+              :open)))
+
+(ert-deftest agent-repl-test-wire-roster-shown-section-decodes-recently-merged ()
+  "The `recentlyMerged' arm is Recently Merged shown."
+  (should (eq (agent-repl-test-wire-roster--decode
+               #'agent-repl-wire-decode-roster-shown-section "{\"recentlyMerged\":{}}")
+              :recently-merged)))
+
+(ert-deftest agent-repl-test-wire-roster-shown-section-decodes-backlog ()
+  "The `backlog' arm is the Backlog shown."
+  (should (eq (agent-repl-test-wire-roster--decode
+               #'agent-repl-wire-decode-roster-shown-section "{\"backlog\":{}}")
+              :backlog)))
+
+(ert-deftest agent-repl-test-wire-roster-shown-section-unset-is-a-breach ()
+  "THE ARM IS THE SECTION: an unset shown section is malformed."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-shown-section "{}")
+                 '("RosterShownSection" section "oneof is unset"))))
+
+(ert-deftest agent-repl-test-wire-roster-shown-section-unknown-arm-is-a-breach ()
+  "An arm the contract does not name is refused as an unknown field."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-shown-section "{\"closed\":{}}")
+                 '("RosterShownSection" closed "unknown field"))))
+
+(ert-deftest agent-repl-test-wire-roster-shown-section-arm-with-content-is-a-breach ()
+  "A shown arm is DELIBERATELY EMPTY: a field on it is an unknown field."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-shown-section "{\"backlog\":{\"count\":1}}")
+                 '("RosterShownSectionBacklog" count "unknown field"))))
+
+(ert-deftest agent-repl-test-wire-roster-decodes-the-section-menu ()
+  "The menu decodes its shown section and each option, the check mark on the shown one."
+  (should (equal (agent-repl-test-wire-roster--decode
+                  #'agent-repl-wire-decode-roster-section-menu
+                  (concat "{\"shown\":{\"backlog\":{}},\"options\":["
+                          "{\"label\":{\"text\":\"Open\"},\"section\":{\"open\":{}}},"
+                          "{\"label\":{\"text\":\"Recently Merged\"},\"section\":{\"recentlyMerged\":{}}},"
+                          "{\"label\":{\"text\":\"Backlog\"},\"section\":{\"backlog\":{}},\"shown\":{}}]}"))
+                 '(:shown :backlog
+                   :options ((:label "Open" :section :open :shown nil)
+                             (:label "Recently Merged" :section :recently-merged :shown nil)
+                             (:label "Backlog" :section :backlog :shown t))))))
+
+(ert-deftest agent-repl-test-wire-roster-section-menu-without-shown-is-a-breach ()
+  "The menu always names the section shown."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-section-menu "{\"options\":[]}")
+                 '("RosterSectionMenu" shown "required message field is absent"))))
+
+(ert-deftest agent-repl-test-wire-roster-section-menu-refuses-a-title ()
+  "The menu carries no title (the heading is the shown section's header)."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-section-menu
+                  "{\"title\":{\"text\":\"Open\"},\"shown\":{\"open\":{}},\"options\":[]}")
+                 '("RosterSectionMenu" title "unknown field"))))
+
+(ert-deftest agent-repl-test-wire-roster-section-menu-option-without-a-section-is-a-breach ()
+  "Every option carries the section token a pick hands back."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-section-menu-option
+                  "{\"label\":{\"text\":\"Open\"}}")
+                 '("RosterSectionMenuOption" section "required message field is absent"))))
+
+(ert-deftest agent-repl-test-wire-roster-section-menu-option-with-a-malformed-section-is-a-breach ()
+  "An option's section is the same oneof as the shown one, unset refused."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-section-menu-option
+                  "{\"label\":{\"text\":\"Open\"},\"section\":{}}")
+                 '("RosterShownSection" section "oneof is unset"))))
+
+(ert-deftest agent-repl-test-wire-roster-roster-without-the-section-menu-is-a-breach ()
+  "The section menu is on every roster."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-workspace-roster
+                  (concat "{\"repository\":{\"spaces\":[],\"openCount\":{}},\"open\":{\"label\":{},\"expanded\":{}},"
+                          "\"backlog\":{\"header\":{\"label\":{},\"count\":{}},\"backlogRows\":{},\"expanded\":{}},"
+                          "\"appSwitcher\":{\"title\":{\"text\":\"Workspaces\"},\"shown\":{\"workspaces\":{}},\"options\":[]},"
+                          "\"threads\":{\"newThread\":{\"label\":\"New thread\"},\"rows\":[]}}"))
+                 '("WorkspaceRoster" sectionMenu "required message field is absent"))))
+
+;;;; ---- The shown section's numbers ----
+
+(ert-deftest agent-repl-test-wire-roster-backlog-row-decodes-its-key-number ()
+  "A backlogged row numbered while the Backlog is shown decodes its number."
+  (should (eql (plist-get (agent-repl-test-wire-roster--decode
+                           #'agent-repl-wire-decode-roster-backlog-row
+                           (format "{\"row\":%s,\"keyNumber\":{\"number\":3}}"
+                                   agent-repl-test-wire-roster--identity-row))
+                          :key-number)
+               3)))
+
+(ert-deftest agent-repl-test-wire-roster-backlog-row-without-a-key-number-is-none ()
+  "A backlogged row while another section is shown has no number."
+  (should-not (plist-get (agent-repl-test-wire-roster--decode
+                          #'agent-repl-wire-decode-roster-backlog-row
+                          (format "{\"row\":%s}" agent-repl-test-wire-roster--identity-row))
+                         :key-number)))
+
+(ert-deftest agent-repl-test-wire-roster-backlog-key-number-refuses-an-unknown-field ()
+  "A key number is its number alone."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-backlog-row
+                  (format "{\"row\":%s,\"keyNumber\":{\"number\":3,\"slot\":1}}"
+                          agent-repl-test-wire-roster--identity-row))
+                 '("RosterBacklogRowKeyNumber" slot "unknown field"))))
+
+(ert-deftest agent-repl-test-wire-roster-merged-row-decodes-its-key-number ()
+  "A merged row on a page decodes its place in the canonical order."
+  (should (eql (plist-get (agent-repl-test-wire-roster--decode
+                           #'agent-repl-wire-decode-roster-merged-row
+                           (format "{\"row\":%s,\"keyNumber\":{\"number\":2}}"
+                                   (agent-repl-test-wire-roster--row "\"merged\":{}")))
+                          :key-number)
+               2)))
+
+(ert-deftest agent-repl-test-wire-roster-merged-row-without-a-key-number-is-none ()
+  "A merged row while another section is shown has no number."
+  (should-not (plist-get (agent-repl-test-wire-roster--decode
+                          #'agent-repl-wire-decode-roster-merged-row
+                          (format "{\"row\":%s}" (agent-repl-test-wire-roster--row "\"merged\":{}")))
+                         :key-number)))
+
+(ert-deftest agent-repl-test-wire-roster-merged-key-number-negative-is-a-breach ()
+  "A key number is unsigned."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-merged-row
+                  (format "{\"row\":%s,\"keyNumber\":{\"number\":-1}}"
+                          (agent-repl-test-wire-roster--row "\"merged\":{}")))
+                 '("RosterMergedRowKeyNumber" number "expected a non-negative integer"))))
+
+(ert-deftest agent-repl-test-wire-roster-merged-section-decodes-its-key-targets ()
+  "While Recently Merged is shown the section states each number's workspace."
+  (should (equal (plist-get (agent-repl-test-wire-roster--decode
+                             #'agent-repl-wire-decode-roster-merged-section
+                             (concat "{\"header\":{\"label\":{\"text\":\"Recently Merged\"},\"count\":{\"workspaces\":2}},"
+                                     "\"groups\":[],\"mergedRevision\":{\"revision\":\"7\"},"
+                                     "\"keyTargets\":[{\"number\":1,\"workspace\":{\"id\":\"m1\",\"dir\":\"/m/1\"}},"
+                                     "{\"number\":2,\"workspace\":{\"id\":\"m2\",\"dir\":\"/m/2\"}}],"
+                                     "\"expanded\":{}}"))
+                            :key-targets)
+                 '((:number 1 :workspace (:id "m1" :dir "/m/1"))
+                   (:number 2 :workspace (:id "m2" :dir "/m/2"))))))
+
+(ert-deftest agent-repl-test-wire-roster-merged-key-target-without-a-workspace-is-a-breach ()
+  "A target always names the workspace its number selects."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-merged-key-target "{\"number\":1}")
+                 '("RosterMergedKeyTarget" workspace "required message field is absent"))))
+
+(ert-deftest agent-repl-test-wire-roster-merged-key-target-refuses-an-unknown-field ()
+  "A target is its number and its workspace alone."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-merged-key-target
+                  "{\"number\":1,\"workspace\":{\"id\":\"m1\",\"dir\":\"/m/1\"},\"row\":{}}")
+                 '("RosterMergedKeyTarget" row "unknown field"))))
 
 (ert-deftest agent-repl-test-wire-roster-decodes-the-thread-section ()
   "The thread section decodes its button and each thread, newest first."

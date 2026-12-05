@@ -5831,6 +5831,76 @@ a thread not selected has no workspace here (`agent-repl-threads--open')."
   (let ((agent-repl-roster-view '(:app-switcher (:shown :chat))))
     (should (eq (agent-repl-roster-shown-app '(:app-switcher (:shown :workspaces))) :workspaces))))
 
+(ert-deftest agent-repl-test-roster-shown-section-reads-the-menu ()
+  "The shown section is the accepted roster's section menu's `:shown'."
+  (let ((agent-repl-roster-view '(:section-menu (:shown :backlog :options nil))))
+    (should (eq (agent-repl-roster-shown-section) :backlog))))
+
+(ert-deftest agent-repl-test-roster-shown-section-reads-a-given-roster ()
+  "A roster passed in is read instead of the accepted one."
+  (let ((agent-repl-roster-view '(:section-menu (:shown :backlog))))
+    (should (eq (agent-repl-roster-shown-section '(:section-menu (:shown :recently-merged)))
+                :recently-merged))))
+
+(ert-deftest agent-repl-test-roster-shown-section-is-nil-before-a-roster ()
+  "Before any roster has arrived no section is shown."
+  (let ((agent-repl-roster-view nil))
+    (should-not (agent-repl-roster-shown-section))))
+
+(defun agent-repl-test-roster--backlog-wrapped (id number click)
+  "Return a `RosterBacklogRow' plist for workspace ID, numbered NUMBER, clicked CLICK."
+  (list :row (list :workspace (list :workspace (list :id id :dir (concat "/w/" id)))
+                   :click (list :arm click :value nil))
+        :key-number number))
+
+(defconst agent-repl-test-roster--section-roster
+  (list :backlog (list :backlog-rows
+                       (list :rows (list (agent-repl-test-roster--backlog-wrapped "b1" 1 :show)
+                                         (agent-repl-test-roster--backlog-wrapped "b2" 2 :show))))
+        :recently-merged (list :key-targets
+                               (list (list :number 1 :workspace (list :id "m1" :dir "/m/1"))
+                                     (list :number 2 :workspace (list :id "m2" :dir "/m/2"))
+                                     (list :number 3 :workspace (list :id "m3" :dir "/m/3")))))
+  "A roster whose Backlog numbers two rows and whose Recently Merged names three targets.")
+
+(ert-deftest agent-repl-test-roster-section-key-target-finds-the-backlog-row ()
+  "A backlog number reaches the row carrying it, with its ref and click arm."
+  (should (equal (agent-repl-roster-section-key-target
+                  :backlog 2 agent-repl-test-roster--section-roster)
+                 '(:number 2 :ref (:id "b2" :dir "/w/b2") :click :show))))
+
+(ert-deftest agent-repl-test-roster-section-key-target-skips-an-unnumbered-backlog-row ()
+  "A backlogged row with no number is no target."
+  (let ((roster (list :backlog (list :backlog-rows
+                                     (list :rows (list (agent-repl-test-roster--backlog-wrapped "b1" nil :show)))))))
+    (should-not (agent-repl-roster-section-key-target :backlog 1 roster))))
+
+(ert-deftest agent-repl-test-roster-section-key-target-finds-the-merged-target ()
+  "A merged number reaches the section's stated target, whose click reopens."
+  (should (equal (agent-repl-roster-section-key-target
+                  :recently-merged 3 agent-repl-test-roster--section-roster)
+                 '(:number 3 :ref (:id "m3" :dir "/m/3") :click :reopen))))
+
+(ert-deftest agent-repl-test-roster-section-key-target-misses-an-unnumbered-number ()
+  "A number no row carries answers nil."
+  (should-not (agent-repl-roster-section-key-target
+               :backlog 7 agent-repl-test-roster--section-roster)))
+
+(ert-deftest agent-repl-test-roster-section-key-target-refuses-the-open-section ()
+  "The Open section numbers its tabs, not targets: asking it is an error."
+  (should-error (agent-repl-roster-section-key-target
+                 :open 1 agent-repl-test-roster--section-roster)))
+
+(ert-deftest agent-repl-test-roster-section-last-key-number-is-the-highest ()
+  "The section's last number is the highest any target carries."
+  (should (eql (agent-repl-roster-section-last-key-number
+                :recently-merged agent-repl-test-roster--section-roster)
+               3)))
+
+(ert-deftest agent-repl-test-roster-section-last-key-number-of-an-empty-section-is-nil ()
+  "A section with no numbered row has no last number."
+  (should-not (agent-repl-roster-section-last-key-number :recently-merged '(:recently-merged (:key-targets nil)))))
+
 (ert-deftest agent-repl-test-roster-shown-app-is-nil-before-a-roster ()
   "Before any roster has arrived no app is shown."
   (let ((agent-repl-roster-view nil))

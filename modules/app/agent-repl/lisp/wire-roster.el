@@ -1465,30 +1465,55 @@ message."
                    "RosterOpenRow" 'space object
                    #'agent-repl-wire-decode-roster-open-row-space)))))
 
+(defun agent-repl-wire-roster--decode-key-number (message-name value)
+  "Decode VALUE as MESSAGE-NAME, a row's key number `{number}', and return it.
+The number a shown section's row takes from the number keys (B25), from 1."
+  (let ((object (agent-repl-wire--object message-name value)))
+    (agent-repl-wire--check-keys message-name object '(number))
+    (agent-repl-wire--decode-uint32 message-name 'number object)))
+
+(defun agent-repl-wire-decode-roster-backlog-row-key-number (value)
+  "Decode VALUE as `RosterBacklogRowKeyNumber' and return its number."
+  (agent-repl-wire-roster--decode-key-number "RosterBacklogRowKeyNumber" value))
+
+(defun agent-repl-wire-decode-roster-merged-row-key-number (value)
+  "Decode VALUE as `RosterMergedRowKeyNumber' and return its number."
+  (agent-repl-wire-roster--decode-key-number "RosterMergedRowKeyNumber" value))
+
 (defun agent-repl-wire-decode-roster-backlog-row (value)
-  "Decode VALUE as `RosterBacklogRow', a plist `(:row ROW)'.
+  "Decode VALUE as `RosterBacklogRow', a plist `(:row ROW :key-number K)'.
 ROW carries its identity alone (`agent-repl-wire-decode-roster-row-identity').
 A backlogged row stands alone: a move into the backlog clears the
-workspace's parent, so it has no family to nest."
+workspace's parent, so it has no family to nest.  K is the number
+`M-<number>' selects the row by while the Backlog is the section shown
+\(B25), nil while another section is."
   (let ((object (agent-repl-wire--object "RosterBacklogRow" value)))
-    (agent-repl-wire--check-keys "RosterBacklogRow" object '(row))
+    (agent-repl-wire--check-keys "RosterBacklogRow" object '(row keyNumber))
     (agent-repl-wire--decoded
      "RosterBacklogRow"
      (list :row (agent-repl-wire--decode-message
-                 "RosterBacklogRow" 'row object #'agent-repl-wire-decode-roster-row-identity)))))
+                 "RosterBacklogRow" 'row object #'agent-repl-wire-decode-roster-row-identity)
+           :key-number (agent-repl-wire--decode-optional-message
+                        "RosterBacklogRow" 'keyNumber object
+                        #'agent-repl-wire-decode-roster-backlog-row-key-number)))))
 
 (defun agent-repl-wire-decode-roster-backlog-rows (value)
   "Decode VALUE as `RosterBacklogRows', a plist `(:rows BACKLOG-ROWS)'."
   (agent-repl-wire--decode-row-list "RosterBacklogRows" value #'agent-repl-wire-decode-roster-backlog-row))
 
 (defun agent-repl-wire-decode-roster-merged-row (value)
-  "Decode VALUE as `RosterMergedRow', a plist `(:row ROW)'.  It nests nothing."
+  "Decode VALUE as `RosterMergedRow', a plist `(:row ROW :key-number K)'.
+It nests nothing.  K is the number `M-<number>' selects the row by while
+Recently Merged is the section shown (B25), nil while another section is."
   (let ((object (agent-repl-wire--object "RosterMergedRow" value)))
-    (agent-repl-wire--check-keys "RosterMergedRow" object '(row))
+    (agent-repl-wire--check-keys "RosterMergedRow" object '(row keyNumber))
     (agent-repl-wire--decoded
      "RosterMergedRow"
      (list :row (agent-repl-wire--decode-message
-                 "RosterMergedRow" 'row object #'agent-repl-wire-decode-roster-row)))))
+                 "RosterMergedRow" 'row object #'agent-repl-wire-decode-roster-row)
+           :key-number (agent-repl-wire--decode-optional-message
+                        "RosterMergedRow" 'keyNumber object
+                        #'agent-repl-wire-decode-roster-merged-row-key-number)))))
 
 (defun agent-repl-wire-decode-roster-merged-rows (value)
   "Decode VALUE as `RosterMergedRows', a plist `(:rows MERGED-ROWS)'."
@@ -2113,15 +2138,29 @@ The identity of one set of merged workspaces: only equality is read off it."
      (list :revision (agent-repl-wire--decode-uint64
                       "RosterMergedRevision" 'revision object)))))
 
+(defun agent-repl-wire-decode-roster-merged-key-target (value)
+  "Decode VALUE as `RosterMergedKeyTarget', `(:number N :workspace REF)'.
+The merged workspace `M-N' selects while Recently Merged is shown (B25)."
+  (let ((object (agent-repl-wire--object "RosterMergedKeyTarget" value)))
+    (agent-repl-wire--check-keys "RosterMergedKeyTarget" object '(number workspace))
+    (agent-repl-wire--decoded
+     "RosterMergedKeyTarget"
+     (list :number (agent-repl-wire--decode-uint32 "RosterMergedKeyTarget" 'number object)
+           :workspace (agent-repl-wire--decode-message
+                       "RosterMergedKeyTarget" 'workspace object
+                       #'agent-repl-wire-decode-workspace-ref)))))
+
 (defun agent-repl-wire-decode-roster-merged-section (value)
   "Decode VALUE as `RosterMergedSection', the RECENTLY MERGED stream.
-A plist `(:header :groups :merged-revision :fold)'.
+A plist `(:header :groups :merged-revision :key-targets :fold)'.
 The Recently Merged section has no key of its own — the roster carries
 exactly one.  It holds one `RosterMergedRepoGroup' per repository with
-a recent merge."
+a recent merge.  KEY-TARGETS are the number keys\=' merged workspaces
+while the section is shown (`agent-repl-wire-decode-roster-merged-key-target'),
+nil while another is: the rows are paged, so the push states them."
   (let ((object (agent-repl-wire--object "RosterMergedSection" value)))
     (agent-repl-wire--check-keys "RosterMergedSection" object
-                                 '(header groups mergedRevision expanded collapsed fitted sized))
+                                 '(header groups mergedRevision keyTargets expanded collapsed fitted sized))
     (agent-repl-wire--decoded
      "RosterMergedSection"
      (list :header (agent-repl-wire--decode-message
@@ -2133,6 +2172,9 @@ a recent merge."
            :merged-revision (agent-repl-wire--decode-message
                              "RosterMergedSection" 'mergedRevision object
                              #'agent-repl-wire-decode-roster-merged-revision)
+           :key-targets (agent-repl-wire--decode-repeated
+                         "RosterMergedSection" 'keyTargets object
+                         #'agent-repl-wire-decode-roster-merged-key-target)
            :fold (agent-repl-wire-decode-roster-merged-section-fold object)))))
 
 ;;;; ---- The Merge Queue section ----
@@ -2426,6 +2468,80 @@ SHOWN is the app keyword the rail shows, which follows the selection."
                      "RosterAppSwitcher" 'options object
                      #'agent-repl-wire-decode-roster-app-switcher-option)))))
 
+;;;; ---- The section heading's menu ----
+;;
+;; Open, Recently Merged and Backlog are mutually exclusive under one
+;; heading (A6); Emacs draws no rail, but its number keys select the rows of
+;; the section shown (B25), so the shown arm is read, and the options are
+;; decoded whole so a roster carrying them is a roster this codec reads.
+
+(defun agent-repl-wire-decode-roster-shown-section-open (value)
+  "Decode VALUE as the empty `RosterShownSectionOpen'."
+  (agent-repl-wire--decode-empty "RosterShownSectionOpen" value))
+
+(defun agent-repl-wire-decode-roster-shown-section-recently-merged (value)
+  "Decode VALUE as the empty `RosterShownSectionRecentlyMerged'."
+  (agent-repl-wire--decode-empty "RosterShownSectionRecentlyMerged" value))
+
+(defun agent-repl-wire-decode-roster-shown-section-backlog (value)
+  "Decode VALUE as the empty `RosterShownSectionBacklog'."
+  (agent-repl-wire--decode-empty "RosterShownSectionBacklog" value))
+
+(defun agent-repl-wire-decode-roster-shown-section (value)
+  "Decode VALUE as `RosterShownSection', the arm keyword of the section shown.
+One of `:open', `:recently-merged' or `:backlog'.  THE ARM IS THE SECTION:
+unset is malformed, and an arm this codec does not know is an unknown
+field."
+  (plist-get
+   (agent-repl-wire--decode-oneof-message
+    "RosterShownSection" 'section value
+    '((open :open agent-repl-wire-decode-roster-shown-section-open)
+      (recentlyMerged :recently-merged agent-repl-wire-decode-roster-shown-section-recently-merged)
+      (backlog :backlog agent-repl-wire-decode-roster-shown-section-backlog)))
+   :arm))
+
+(defun agent-repl-wire-decode-roster-section-menu-option-label (value)
+  "Decode `RosterSectionMenuOption''s `label' field VALUE as its text."
+  (agent-repl-wire-decode-roster-text "RosterSectionMenuOptionLabel" value))
+
+(defun agent-repl-wire-decode-roster-section-menu-option-shown (value)
+  "Decode VALUE as the empty `RosterSectionMenuOptionShown' and return t."
+  (agent-repl-wire--decode-empty "RosterSectionMenuOptionShown" value)
+  t)
+
+(defun agent-repl-wire-decode-roster-section-menu-option (value)
+  "Decode VALUE as `RosterSectionMenuOption', `(:label :section :shown)'.
+SECTION is the option's section keyword; SHOWN is t on the option drawn
+with the check mark, the section shown, and nil on the other two."
+  (let ((object (agent-repl-wire--object "RosterSectionMenuOption" value)))
+    (agent-repl-wire--check-keys "RosterSectionMenuOption" object '(label section shown))
+    (agent-repl-wire--decoded
+     "RosterSectionMenuOption"
+     (list :label (agent-repl-wire--decode-message
+                   "RosterSectionMenuOption" 'label object
+                   #'agent-repl-wire-decode-roster-section-menu-option-label)
+           :section (agent-repl-wire--decode-message
+                     "RosterSectionMenuOption" 'section object
+                     #'agent-repl-wire-decode-roster-shown-section)
+           :shown (agent-repl-wire--decode-optional-message
+                   "RosterSectionMenuOption" 'shown object
+                   #'agent-repl-wire-decode-roster-section-menu-option-shown)))))
+
+(defun agent-repl-wire-decode-roster-section-menu (value)
+  "Decode VALUE as `RosterSectionMenu', `(:shown SECTION :options OPTIONS)'.
+SECTION is the shown section's keyword (`agent-repl-wire-decode-roster-shown-section'),
+the one `agent-repl-roster-shown-section' answers."
+  (let ((object (agent-repl-wire--object "RosterSectionMenu" value)))
+    (agent-repl-wire--check-keys "RosterSectionMenu" object '(shown options))
+    (agent-repl-wire--decoded
+     "RosterSectionMenu"
+     (list :shown (agent-repl-wire--decode-message
+                   "RosterSectionMenu" 'shown object
+                   #'agent-repl-wire-decode-roster-shown-section)
+           :options (agent-repl-wire--decode-repeated
+                     "RosterSectionMenu" 'options object
+                     #'agent-repl-wire-decode-roster-section-menu-option)))))
+
 (defun agent-repl-wire-decode-roster-thread-new-button (value)
   "Decode VALUE as `RosterThreadNewButton', its label."
   (let ((object (agent-repl-wire--object "RosterThreadNewButton" value)))
@@ -2661,7 +2777,8 @@ read further."
 (defun agent-repl-wire-decode-workspace-roster (value)
   "Decode VALUE as `WorkspaceRoster', the WORKSPACES stream's snapshot.
 Returns `(:repository V :open O :backlog H :current C-or-nil
-:version V-or-nil :app-switcher A :threads T :cold-gates G)'.  THERE IS
+:version V-or-nil :app-switcher A :section-menu S :threads T
+:cold-gates G)'.  THERE IS
 NO TAB BAR MESSAGE: the Open section's rows are the tab bar, each stating
 its own tab.  The retired `recently_merged', `merge_queue', `closed' and
 `revision' are streams (or the push's revision) of their own
@@ -2669,7 +2786,7 @@ its own tab.  The retired `recently_merged', `merge_queue', `closed' and
   (let ((object (agent-repl-wire--object "WorkspaceRoster" value)))
     (agent-repl-wire--check-keys
      "WorkspaceRoster" object
-     '(repository open backlog current version appSwitcher threads coldGates))
+     '(repository open backlog current version appSwitcher sectionMenu threads coldGates))
     (agent-repl-wire--decoded
      "WorkspaceRoster"
      (list :repository (agent-repl-wire--decode-message
@@ -2690,6 +2807,9 @@ its own tab.  The retired `recently_merged', `merge_queue', `closed' and
            :app-switcher (agent-repl-wire--decode-message
                           "WorkspaceRoster" 'appSwitcher object
                           #'agent-repl-wire-decode-roster-app-switcher)
+           :section-menu (agent-repl-wire--decode-message
+                          "WorkspaceRoster" 'sectionMenu object
+                          #'agent-repl-wire-decode-roster-section-menu)
            :threads (agent-repl-wire--decode-message
                      "WorkspaceRoster" 'threads object
                      #'agent-repl-wire-decode-roster-thread-section)
