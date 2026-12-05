@@ -679,7 +679,11 @@ startup still never leaves the frame on no workspace."
              ;; landing takes it as it takes a drawn one.
              (or (plist-get row :untabbed)
                  (member name (agent-repl-roster-drawn-tab-order))))
-        (cons (and (agent-repl-open-tabs--drawn-open-p name) name) 'roster)
+        (cons (and (if (plist-get row :untabbed)
+                       (eq (gethash id agent-repl-open-tabs--state) 'open)
+                     (agent-repl-open-tabs--drawn-open-p name))
+                   name)
+              'roster)
       (cons (cl-find-if #'agent-repl-open-tabs--drawn-open-p
                       (agent-repl-roster-drawn-tab-order))
             'first-drawn))))
