@@ -2460,11 +2460,28 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     const content = (message.message as { content?: unknown } | undefined)?.content;
     if (!Array.isArray(content)) return;
     for (const block of content as readonly { type?: unknown; id?: unknown; name?: unknown; input?: unknown }[]) {
-      // A SendMessage that resumes an agent parents the resumed run's calls, as a spawn does the first run's.
+      // A SendMessage is noted too: its cause moves onto the agent it resumes
+      // once the resume's task names that agent (`noteResumedSpend`).
       if (block.type !== "tool_use" || typeof block.id !== "string" || !(spawnsSubagent(String(block.name)) || block.name === SEND_MESSAGE_TOOL)) continue;
       const type = (block.input as { subagent_type?: unknown } | undefined)?.subagent_type;
       ledger.noteSpawn(block.id, typeof type === "string" && type !== "" ? type : undefined, cause);
     }
+  }
+
+  /**
+   * A RESUMED SUBAGENT'S CALLS ARE SPENT UNDER THE CAUSE OF THE SEND THAT
+   * RESUMED IT. The resumed run's calls name the agent's spawning call, never
+   * the send, so the send's cause is moved onto the agent at the resume's
+   * `task_started`, once the fold names the agent the task runs (by its own
+   * join, or by the store's answer awaited before this).
+   */
+  function noteResumedSpend(message: SdkMessage): void {
+    if (message.type !== "system" || message.subtype !== "task_started") return;
+    const raw = message as unknown as { readonly task_id?: unknown; readonly tool_use_id?: unknown };
+    if (typeof raw.task_id !== "string" || typeof raw.tool_use_id !== "string") return;
+    const known = deps.fold.taskAgent(raw.task_id);
+    if (known.kind !== "named" || known.agent.value === raw.tool_use_id) return;
+    measurements.vendorSpend.noteResume(raw.tool_use_id, known.agent.value);
   }
 
   /** The spend cause of the vendor turn RUNNING, as the turn was stated when it opened. */
@@ -2841,6 +2858,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       if (awaitingKind !== undefined) await kindFromStore(awaitingKind.taskId, awaitingKind.unit);
       const awaitingAgent = deps.fold.taskAwaitingAgent(message, foldContext(attribution, verdict.turn));
       if (awaitingAgent !== undefined) await agentFromStore(awaitingAgent, "announcement");
+      noteResumedSpend(message);
       // A SUBAGENT WHOSE SPAWN THIS PROCESS NEVER SAW (a nested spawn) has its
       // commission WAITED FOR, never awaited here: only the sidecar reads its
       // spawn, and holding this loop for it would hold every message behind it.

@@ -40,6 +40,7 @@ import { textSaid } from "../../src/engine/turn.js";
 import { saidContent } from "../../src/engine/said-content.js";
 import { KEEPALIVE_PROMPT_MARKER } from "../../src/engine/keepalive.js";
 import { toStanding } from "../../src/engine/permission-gate.js";
+import { UNSTATED_SUBAGENT_TYPE } from "../../src/engine/vendor-spend.js";
 import { sessionFault } from "../../src/service/failures.js";
 import { SYNTHETIC_MODEL } from "../../src/model.js";
 import type {
@@ -7064,16 +7065,7 @@ describe("WatchSession", () => {
         message: { id: "msg_sub", role: "assistant", model: "claude-haiku-5-5", content: [], usage },
       } as never),
     );
-    const iterator = h.engine.watchSession(create(shimv1.WatchSessionRequestSchema, {}))[Symbol.asyncIterator]();
-    let spend: conversationv1.VendorSpend[] = [];
-    for (let index = 0; index < 16 && spend.length === 0; index++) {
-      const frame = (await nextPush(iterator)).frame;
-      if (frame.case === "measurements") spend = frame.value.vendorSpend;
-      if (index === 1) {
-        h.engine.pushes.push(create(conversationv1.SessionUpdateSchema, { update: { case: "compacting", value: create(conversationv1.SessionCompactingSchema, {}) } }));
-      }
-    }
-    await iterator.return?.();
+    const spend = await statedSpend(h);
     // Assert
     expect(spend.map((e) => [e.agent, e.subagentType, e.cause, e.model])).toEqual([
       [conversationv1.VendorCallAgent.MAIN, "", conversationv1.VendorCallCause.MERGE, "claude-opus-5-5"],
@@ -9616,6 +9608,21 @@ async function keepaliveTurn(h: Harness, records: SdkMessage[]): Promise<void> {
  * stamped (ruled 2026-09-28), so every reply a test means as a send's answer
  * goes through here.
  */
+/** The vendor spend the next watch states, read off its first measurements frame that states any. */
+async function statedSpend(h: Harness): Promise<conversationv1.VendorSpend[]> {
+  const iterator = h.engine.watchSession(create(shimv1.WatchSessionRequestSchema, {}))[Symbol.asyncIterator]();
+  let spend: conversationv1.VendorSpend[] = [];
+  for (let index = 0; index < 16 && spend.length === 0; index++) {
+    const frame = (await nextPush(iterator)).frame;
+    if (frame.case === "measurements") spend = frame.value.vendorSpend;
+    if (index === 1) {
+      h.engine.pushes.push(create(conversationv1.SessionUpdateSchema, { update: { case: "compacting", value: create(conversationv1.SessionCompactingSchema, {}) } }));
+    }
+  }
+  await iterator.return?.();
+  return spend;
+}
+
 function answering(h: Harness, message: SdkMessage): SdkMessage {
   const send = h.minted.at(-1);
   if (send === undefined) throw new Error("no send was minted a client uuid");
@@ -16419,6 +16426,58 @@ describe("a subagent resumed by a send whose spawn this process never saw", () =
     expect(missed.map((record) => [record.level, record.context.detail])).toEqual([
       ["error", "not_found: no agent of this session's lineage is paired with the locator"],
     ]);
+  });
+
+  it("spends the resumed agent's calls under the cause of the turn whose send resumed it", async () => {
+    // Arrange: a turn of a stated cause sends to the agent, and the store names it.
+    const h = await resumeHarness();
+    h.persistence.vendorTasks.set(LOCATOR, { kind: "found", agent: SPAWN, commission: undefined });
+    await h.engine.startTurn(
+      create(shimv1.StartTurnRequestSchema, {
+        turn: create(conversationv1.TurnIdSchema, { value: "turn-merge" }),
+        said: textSaid("go"),
+        origin: conversationv1.PromptOrigin.MERGE_TEST_REPAIR,
+      }),
+    );
+    const usage = { input_tokens: 3, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 0 };
+    await h.engine.onSdkMessage(
+      answering(h, {
+        type: "assistant",
+        uuid: "00000000-0000-4000-8000-0000000000d3",
+        timestamp: new Date(1_000_000).toISOString(),
+        session_id: "s",
+        parent_tool_use_id: null,
+        message: {
+          id: "msg_send",
+          role: "assistant",
+          model: "claude-opus-5-5",
+          content: [{ type: "tool_use", id: "toolu_send", name: "SendMessage", input: { to: LOCATOR, message: "more" } }],
+          usage,
+        },
+      } as never),
+    );
+    const before = logSinkMark();
+
+    // Act: the resume starts, and the resumed run calls under its spawn's id.
+    await h.engine.onSdkMessage(resumeStarted);
+    await h.engine.onSdkMessage({
+      type: "assistant",
+      uuid: "00000000-0000-4000-8000-0000000000d4",
+      timestamp: new Date(1_000_000).toISOString(),
+      session_id: "s",
+      parent_tool_use_id: "toolu_spawn",
+      message: { id: "msg_resumed", role: "assistant", model: "claude-haiku-5-5", content: [], usage },
+    } as never);
+    const spend = await statedSpend(h);
+
+    // Assert
+    expect(spend.map((e) => [e.agent, e.subagentType, e.cause, e.model])).toEqual([
+      [conversationv1.VendorCallAgent.MAIN, "", conversationv1.VendorCallCause.MERGE, "claude-opus-5-5"],
+      [conversationv1.VendorCallAgent.SUBAGENT, UNSTATED_SUBAGENT_TYPE, conversationv1.VendorCallCause.MERGE, "claude-haiku-5-5"],
+    ]);
+    expect(
+      logRecordsSince(before).filter((record) => record.message === "a vendor call belongs to no turn whose cause was stated; it is counted under the unstated cause"),
+    ).toEqual([]);
   });
 
   it("asks the store nothing for a message no task awaits", async () => {

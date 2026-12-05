@@ -15,7 +15,7 @@
  * THE TAGS ARE STATED, NEVER GUESSED. A call's cause is the cause of the turn
  * it belongs to, as the turn was opened (its PromptOrigin's spend cause, the
  * shim's own keep-alive or prompt); a subagent's calls carry the cause of the
- * turn that spawned it. A call no stated turn explains is UNSTATED and
+ * turn that spawned it, or of the turn whose send last resumed it. A call no stated turn explains is UNSTATED and
  * recorded at ERROR, never folded into another cause.
  */
 import { create, getOption } from "@bufbuild/protobuf";
@@ -288,6 +288,22 @@ export class VendorSpendLedger {
    */
   noteSpawn(toolUseId: string, subagentType: string | undefined, cause: conversationv1.VendorCallCause): void {
     this.spawns.set(toolUseId, { subagentType: subagentType ?? UNSTATED_SUBAGENT_TYPE, cause });
+  }
+
+  /**
+   * The call SENDCALLID, noted by {@link noteSpawn}, resumed the agent whose
+   * spawning call is AGENTCHAIN. The resumed run's calls name the spawn, never
+   * the send, so the agent's calls are spent from now on under the send's
+   * cause; its type stays the one its spawn stated, or unstated when this
+   * process never saw the spawn. A send this process never saw states no
+   * cause, and the agent keeps what it had: its calls are then recorded as
+   * unstated where they are counted.
+   */
+  noteResume(sendCallId: string, agentChain: string): void {
+    const send = this.spawns.get(sendCallId);
+    if (send === undefined) return;
+    const subagentType = this.spawns.get(agentChain)?.subagentType ?? UNSTATED_SUBAGENT_TYPE;
+    this.spawns.set(agentChain, { subagentType, cause: send.cause });
   }
 
   /** The subagent the call TOOLUSEID spawned, with the cause its calls are spent under, when its spawn was seen. */
