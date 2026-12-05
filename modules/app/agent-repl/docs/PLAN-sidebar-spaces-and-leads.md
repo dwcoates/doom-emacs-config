@@ -146,6 +146,10 @@ the proposals built on these, and the open questions.
   prescription says that while they are off this way, the lead proposes
   turning them back on in each later response, once it judges the user's
   questions resolved or resolving.
+- B34. The repository's lead works in the repository's main worktree. It is
+  literally today's main workspace, consolidated with the production
+  mediator. Every other lead (a subsection's, the merge queue's, the
+  one-shots') works in an ordinary worktree under `<repository>-worktrees`.
 - B26. The workspaces a space's lead dispatched are always drawn above the
   space's other members.
 - B27. In the merge queue space, the workspaces its lead dispatched (its
@@ -307,11 +311,9 @@ Proposed:
 - The repository's lead is one workspace doing both jobs: it answers the
   user's prompts as the main workspace does, and takes the production checks
   the daemon starts.
-- It runs in a worktree of its own, as every other lead does, kept at the
-  main branch's tip. The main checkout then holds no workspace: it is the
-  repository's directory and where the merge queue lands, and nothing else.
-  The alternative keeps the lead on the main checkout, which leaves the
-  repository's lead the one lead found by its directory.
+- It works in the repository's main worktree: it is the workspace called
+  "main" today, taking on the production mediator's duties (B34). The main
+  checkout test stays as how the daemon finds it, in one place.
 - One conversation holds the user's prompts and the checks. A prompt from the
   user turns the checks' remediation and the compaction off until the lead's
   proposal to turn them back on is accepted (B33).
@@ -505,10 +507,10 @@ queue's lines onto the row.
 
 ## 6. Open questions
 
-For the owner, each raised by a design draft in section 2b:
+None stand with the owner as of 2026-12-04.
 
-1. Whether the repository's lead runs in a worktree of its own, leaving the
-   main checkout with no workspace (2b.1).
+To verify in the code before building: that a subsection lead's workspace
+row may exist before its worktree does (2b.3).
 
 ## 7. Sequencing (deferred)
 
