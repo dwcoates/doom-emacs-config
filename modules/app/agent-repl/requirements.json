@@ -498,6 +498,24 @@
       "doc": "docs/USER-GUIDE.md#setup"
     },
     {
+      "id": "chesscom",
+      "kind": "env",
+      "why": "turns on the Chess.com features (on), which only Chess.com's own services and repositories serve: the chess board service, GNS page links, the work account's ChessCom GitHub owner, and the explanation-engine skills and keys; unset or off leaves every one of them unbuilt, with none of their requirements checked",
+      "profile": "run",
+      "optional": true,
+      "name": "AGENT_REPL_CHESSCOM",
+      "doc": "docs/USER-GUIDE.md#setup"
+    },
+    {
+      "id": "slack",
+      "kind": "env",
+      "why": "turns on the Slack features (on): the composer's channel list, channel links, following Slack threads, the reaction initiator and Slack-created workspaces, all read through the user's own gns command line; unset or off leaves every one of them unbuilt, with none of their requirements checked",
+      "profile": "run",
+      "optional": true,
+      "name": "AGENT_REPL_SLACK",
+      "doc": "docs/USER-GUIDE.md#setup"
+    },
+    {
       "id": "workspace-prefix",
       "kind": "env",
       "why": "prefixes new workspace branches, such as with your initials",
