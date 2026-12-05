@@ -367,10 +367,10 @@ Each result is `(RELATIVE-FILE OWNER FORM)'."
     ("roster.el" agent-repl-roster-echo-finished
      "Agent finished in workspace: %s"
      "is the configured user-facing completion notification")
-    ("spell.el" agent-repl--spell-guarded-word
+    ("spell.el" agent-repl--spell-exchange
      "Spellcheck: %s did not answer for %S (%s); the word was left unchecked"
      "tells the user the spell checker was too slow to check a word")
-    ("spell.el" agent-repl--spell-guarded-word
+    ("spell.el" agent-repl--spell-exchange
      "Spellcheck: %s did not answer for %S (%s); the spell process was reset"
      "tells the user the spell checker had stopped and was reset")
     ("status.el" agent-repl-tabbar-apply-row-count
