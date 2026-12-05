@@ -762,7 +762,7 @@ describe("StartSession's session profile", () => {
     {
       name: "an agent profile",
       wire: (): shimv1.SessionProfile => agentProfile(),
-      want: { kind: "agent", standing: "linked_workspace", landing: "through_queue", tools: { chessBoard: false } },
+      want: { kind: "agent", standing: { kind: "linked_workspace" }, landing: "through_queue", tools: { chessBoard: false } },
     },
     {
       name: "a chat profile",

@@ -163,7 +163,10 @@ describe("the side query's call sites", () => {
     // Arrange
     const source = readFileSync(path.join(import.meta.dirname, "../../src/engine/session.ts"), "utf8");
     // Act
-    const built = source.split("deps.createQuery(").length - 1;
+    // Every query is opened through openQuery, the one place deps.createQuery
+    // is called, so the call sites are openQuery's calls beside its definition.
+    const opener = source.split("deps.createQuery(").length - 1;
+    const built = source.split("openQuery(").length - 1 - (source.split("function openQuery(").length - 1);
     // A revision's query is built for reviseResponse, and a parked
     // conversation's keep-alive query for beatParkedConversation; each asks
     // it as a side query (engine/revise-response.ts, engine/parked-keepalive.ts).
@@ -175,6 +178,7 @@ describe("the side query's call sites", () => {
       (source.split("reviseResponse(").length - 1) +
       (source.split("beatParkedConversation(").length - 1);
     // Assert: the live session builds ONE query of its own; every other is a side query's.
+    expect(opener).toBe(1);
     expect(built).toBe(asked + 1);
   });
 

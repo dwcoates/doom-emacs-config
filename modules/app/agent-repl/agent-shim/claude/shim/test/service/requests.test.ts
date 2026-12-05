@@ -25,7 +25,7 @@ describe("agentProfile", () => {
     const got = profileFromProto(agentProfile());
 
     // Assert.
-    expect(got).toEqual({ kind: "agent", standing: "linked_workspace", landing: "through_queue", tools: { chessBoard: false } });
+    expect(got).toEqual({ kind: "agent", standing: { kind: "linked_workspace" }, landing: "through_queue", tools: { chessBoard: false } });
   });
 
   it("is the one spelling of that profile in the shim's tests", () => {

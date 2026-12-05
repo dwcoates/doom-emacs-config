@@ -100,6 +100,12 @@ var retargetRefusalCases = []refusalCase{
 		want: "the new parent or landing target /w/p is not open"},
 	{name: "unknown_landing_target", err: &agentreplv1.SetWorkspaceParentError{Cause: &agentreplv1.SetWorkspaceParentError_UnknownLandingTarget{UnknownLandingTarget: &agentreplv1.SetWorkspaceParentUnknownLandingTarget{Workspace: &workspacev1.WorkspaceRef{Id: "t1", Dir: "/w/t"}}}},
 		want: "ws cannot land into /w/t: it is unknown, of another repository, or ws itself or a workspace landing into it"},
+	{name: "leads_a_space", err: &agentreplv1.SetWorkspaceParentError{Cause: &agentreplv1.SetWorkspaceParentError_LeadsASpace{LeadsASpace: &agentreplv1.SetWorkspaceParentLeadsASpace{}}},
+		want: "ws leads a space, which is never filed into another"},
+	{name: "merge_queue_space", err: &agentreplv1.SetWorkspaceParentError{Cause: &agentreplv1.SetWorkspaceParentError_MergeQueueSpace{MergeQueueSpace: &agentreplv1.SetWorkspaceParentMergeQueueSpace{}}},
+		want: "a workspace joins the merge queue's space only by joining the queue, never by a filing"},
+	{name: "subsection_exists", err: &agentreplv1.SetWorkspaceParentError{Cause: &agentreplv1.SetWorkspaceParentError_SubsectionExists{SubsectionExists: &agentreplv1.SetWorkspaceParentSubsectionExists{}}},
+		want: "an open subsection already carries that name; file ws into it with -parent and no -new-subsection"},
 }
 
 // workspaceRefusals is each describer with its cases.
