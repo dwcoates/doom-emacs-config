@@ -637,3 +637,17 @@ Needs stage 5.
   the Workspaces title's menu is (A6), with no return to Open on its own
   (A14).
 - The number keys select the rows of the section shown (B25).
+
+## 8. Progress
+
+The workspace `container-sidebar-overhaul` coordinates. Each stage is built
+by a child workspace of its own and landed piecemeal through the merge queue.
+
+| stage | workspace | state |
+|---|---|---|
+| 1 space storage | `space-storage-stage-1` | started 2026-12-04, landing in three parts: the space kind, the quiet subscription, the tree |
+| 5 one standard row | `standard-row-stage-5` | started 2026-12-04 |
+| 2, 3, 4, 6, 7, 8, 9 | | waiting on the stages they need |
+
+The contract's shape (stage 2) and the single filing command (stage 3) are
+the coordinator's to decide; the owner delegated them.
