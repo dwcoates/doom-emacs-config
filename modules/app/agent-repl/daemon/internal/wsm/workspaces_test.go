@@ -149,7 +149,7 @@ func TestRegisterWorkspaceRecordsTheParentWorkspace(t *testing.T) {
 
 	// Act
 	child, _, err := s.RegisterWorkspace(context.Background(), childDir, RegisterFacts{
-		Branch: "child", RepoDir: parentDir, Parent: &parent.ID})
+		Branch: "child", RepoDir: parentDir, Parent: &parent.ID, RequestedBy: &parent.ID})
 	if err != nil {
 		t.Fatalf("RegisterWorkspace(child): %v", err)
 	}

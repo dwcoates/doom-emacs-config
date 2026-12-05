@@ -49,10 +49,17 @@ func unparentBackloggedChildren(ctx context.Context, tx *sql.Tx, log dlog.Logger
 // writeParent gives a workspace that goes top-level.
 func clearParentAtLayout234(ctx context.Context, tx *sql.Tx, id WorkspaceID) error {
 	res, err := tx.ExecContext(ctx, `UPDATE workspaces SET parent_id = NULL,
-		subsection_id = `+ownRepoRootSubsectionColumn+`
+		subsection_id = `+ownRepoRootSubsectionAtLayout234+`
 		WHERE id = ?`, id)
 	if err != nil {
 		return err
 	}
 	return requireOneRow(res, fmt.Sprintf("wsm: workspace %s", id))
 }
+
+// ownRepoRootSubsectionAtLayout234 is ownRepoRootSubsectionColumn as layout
+// 234 stood, FROZEN with clearParentAtLayout234: the subsection a family's
+// root stores (storedRootSubsectionColumn), kept only when it is of the row's
+// own repository.
+const ownRepoRootSubsectionAtLayout234 = `(SELECT inherited.id FROM subsections AS inherited
+  WHERE inherited.id = ` + storedRootSubsectionColumn + ` AND inherited.repo_id = workspaces.repo_id)`

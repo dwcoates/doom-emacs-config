@@ -471,6 +471,9 @@ var migrations = []migration{
 	// IT IS ADDITIVE: a defaulted column and a trigger the previous build
 	// never names (parentfollows.go).
 	{To: 239, Name: "parent_follows", Kind: MigrationAdditive, DDL: parentFollowsDDL},
+	// IT IS ADDITIVE: two defaulted columns and an index the previous build
+	// never names (spacekind.go).
+	{To: 240, Name: "space_kinds", Kind: MigrationAdditive, DDL: spaceKindsDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

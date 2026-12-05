@@ -1586,6 +1586,31 @@ func TestStartRefusesToSpawnAnUnresolvableBundle(t *testing.T) {
 	}
 }
 
+func TestStartRefusesAWorkspaceThatOwesItsWorktree(t *testing.T) {
+	// Arrange: a lead written before its worktree was made.
+	f := newFleetFixture(t)
+	ws := f.workspace("w1")
+	owed := time.Unix(5, 0)
+	ws.WorktreeOwedAt = &owed
+	f.db.with(ws)
+
+	// Act.
+	err := f.fleet.Start(context.Background(), ws.ID)
+
+	// Assert.
+	if !errors.Is(err, ErrWorktreeOwed) {
+		t.Fatalf("Start() = %v, want ErrWorktreeOwed", err)
+	}
+	if f.supervisor.spawnAttempts != 0 {
+		t.Fatalf("spawn attempts = %d, want none in a workspace with no worktree", f.supervisor.spawnAttempts)
+	}
+	record, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opBringUp,
+		Message: "refused to start a session in a workspace that still owes its worktree"})
+	if !ok || record.Context["workspace"] != "w1" || record.Context["dir"] != "/tree/w1" {
+		t.Fatalf("records = %+v, want the refusal recorded with the workspace and its directory", f.log.logger.Records())
+	}
+}
+
 func TestStartRefusesWhenTheLockProbeCouldNotTell(t *testing.T) {
 	// Arrange: "could not tell" is never read as free.
 	f := newFleetFixture(t)

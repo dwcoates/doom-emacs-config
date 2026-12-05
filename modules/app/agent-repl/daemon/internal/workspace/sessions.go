@@ -1469,6 +1469,16 @@ func (f *Fleet) start(ctx context.Context, ws ids.WorkspaceID, rebind bool) erro
 	if err != nil {
 		return fmt.Errorf("start session for %q: %w", ws, err)
 	}
+	// NO SESSION STARTS IN A WORKSPACE THAT OWES ITS WORKTREE
+	// (wsm.Workspace.WorktreeOwed): its directory is not made yet, so there
+	// is nowhere for the session to run.
+	if record.WorktreeOwed() {
+		err := fmt.Errorf("start session for %q: %w", ws, ErrWorktreeOwed)
+		f.deps.Log.Global().Error(opBringUp, "refused to start a session in a workspace that still owes its worktree", dlog.Context{
+			"workspace": string(ws), "dir": record.Dir, "owed_at": record.WorktreeOwedAt.UnixNano(), "cause": err.Error(),
+		})
+		return err
+	}
 	log, err := f.deps.Log.Workspace(record.Dir)
 	if err != nil {
 		return fmt.Errorf("start session for %q: resolve log sink: %w", ws, err)
