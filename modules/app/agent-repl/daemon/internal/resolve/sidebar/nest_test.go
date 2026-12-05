@@ -584,6 +584,7 @@ func TestABlockDividerNamesItsRepositorysMainWorkspace(t *testing.T) {
 			if tc.main {
 				main := placed(workspace("w-beta-main", "main (beta)"), 9)
 				main.Repo, main.Dir, main.Closed = otherRepo.ID, otherRepo.Dir, tc.closed
+				main.Leads = wsm.SpaceRepository
 				reg.Workspaces = append(reg.Workspaces, main)
 			}
 
