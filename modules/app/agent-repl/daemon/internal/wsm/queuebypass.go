@@ -113,9 +113,20 @@ func (s *store) TakeQueueBypass(ctx context.Context, id WorkspaceID, at time.Tim
 func (s *store) ReleaseQueueBypass(ctx context.Context, id WorkspaceID) error {
 	const op = "daemon.wsm.release_queue_bypass"
 	return s.write(ctx, op, dlog.Context{"workspace": string(id)}, func(ctx context.Context, tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `DELETE FROM queue_bypass_holders WHERE workspace_id = ?`, id)
+		_, err := releaseQueueBypassInTx(ctx, tx, id)
 		return err
 	})
+}
+
+// releaseQueueBypassInTx deletes workspace ID's hold row inside the caller's
+// transaction, answering whether it held one. A close runs it (markClosedInTx).
+func releaseQueueBypassInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID) (bool, error) {
+	res, err := tx.ExecContext(ctx, `DELETE FROM queue_bypass_holders WHERE workspace_id = ?`, id)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 // liftedRemoteControlDDL is the layout-137 addition: whether a queue bypass
