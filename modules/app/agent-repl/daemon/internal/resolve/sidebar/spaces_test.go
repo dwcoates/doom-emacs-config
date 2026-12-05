@@ -188,7 +188,7 @@ func TestTheMergeQueuesLeadIsDrawnOnlyWhileItHoldsAMember(t *testing.T) {
 		withFix   bool
 		wantShape []string
 	}{
-		{name: "with a fix it dispatched, at the bottom of its repository", withFix: true, wantShape: []string{"one", "[Merge Queue: fix]"}},
+		{name: "with a fix it dispatched, at the bottom of its repository", withFix: true, wantShape: []string{"one", "[Merge queue: fix]"}},
 		{name: "with no member, nowhere", wantShape: []string{"one"}},
 	}
 	for _, tt := range tests {

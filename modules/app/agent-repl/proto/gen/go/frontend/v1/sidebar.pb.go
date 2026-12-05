@@ -3315,9 +3315,11 @@ type RosterOpenRowSpaceMergeQueue struct {
 	//	*RosterOpenRowSpaceMergeQueue_Running
 	//	*RosterOpenRowSpaceMergeQueue_Paused
 	Run isRosterOpenRowSpaceMergeQueue_Run `protobuf_oneof:"run"`
-	// THE HEAD'S WORD, drawn after the header's name while the space is
-	// folded, so a folded queue still says what it is doing: the word of the
-	// active member drawn first. UNSET while no member is active.
+	// THE HEAD'S WORD, drawn after the header's name whenever it is set. SET
+	// while a landed merge still deploys (its row is in Recently Merged, so the
+	// header alone says "deploying" or "checking"), and otherwise while the
+	// space is folded and a member is at work, its word the word of the member
+	// at work drawn first. UNSET otherwise.
 	HeadWord      *RosterRowQueueWord `protobuf:"bytes,4,opt,name=head_word,json=headWord,proto3,oneof" json:"head_word,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -14074,8 +14076,8 @@ func (x *RosterRowQueueActive) GetWord() *RosterRowQueueWord {
 }
 
 // THE ONE PURPLE WORD a queue member draws after its name, always one word
-// from the daemon's closed list: rebasing, building, testing, fixing,
-// committing, deploying, checking, paused, evicted. Drawn verbatim in the
+// from the daemon's closed list: finishing, rebasing, building, testing,
+// fixing, committing, deploying, checking, paused, evicted. Drawn verbatim in the
 // queue's label style; a member of a paused queue's space draws it in the
 // paused ink, as its space's ring does.
 type RosterRowQueueWord struct {

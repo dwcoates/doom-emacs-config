@@ -1813,9 +1813,11 @@ export type RosterOpenRowSpaceMergeQueue = Message<"frontend.v1.RosterOpenRowSpa
   } | { case: undefined; value?: undefined };
 
   /**
-   * THE HEAD'S WORD, drawn after the header's name while the space is
-   * folded, so a folded queue still says what it is doing: the word of the
-   * active member drawn first. UNSET while no member is active.
+   * THE HEAD'S WORD, drawn after the header's name whenever it is set. SET
+   * while a landed merge still deploys (its row is in Recently Merged, so the
+   * header alone says "deploying" or "checking"), and otherwise while the
+   * space is folded and a member is at work, its word the word of the member
+   * at work drawn first. UNSET otherwise.
    *
    * @generated from field: optional frontend.v1.RosterRowQueueWord head_word = 4;
    */
@@ -7397,8 +7399,8 @@ export const RosterRowQueueActiveSchema: GenMessage<RosterRowQueueActive> = /*@_
 
 /**
  * THE ONE PURPLE WORD a queue member draws after its name, always one word
- * from the daemon's closed list: rebasing, building, testing, fixing,
- * committing, deploying, checking, paused, evicted. Drawn verbatim in the
+ * from the daemon's closed list: finishing, rebasing, building, testing,
+ * fixing, committing, deploying, checking, paused, evicted. Drawn verbatim in the
  * queue's label style; a member of a paused queue's space draws it in the
  * paused ink, as its space's ring does.
  *

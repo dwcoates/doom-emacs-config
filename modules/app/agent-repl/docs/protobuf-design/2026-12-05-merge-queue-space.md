@@ -40,10 +40,10 @@ then the head's stages, then the old section's banner.
 - WHY: A3 and A9 put the word and the control on the standard row; A18 puts a
   waiting member's place beside its name and none on an active member or one
   the lead made; A16 keeps an evicted member drawn.
-- The words are one closed list the daemon owns: rebasing, building,
-  testing, fixing, committing, deploying, checking, paused, evicted. The
-  mock's list lacked "committing"; the committing step is drawn in its own
-  word, since it is one word and no other word names it. Multi-word steps
+- The words are one closed list the daemon owns: finishing, rebasing,
+  building, testing, fixing, committing, deploying, checking, paused,
+  evicted. The mock's list lacked "finishing" and "committing"; each is one
+  word, names a step no other word names, and is drawn in its own word. Multi-word steps
   collapse: resolving conflicts and fixing tests are "fixing", pre-deploy is
   "building", post-deploy is "deploying", a merge held for its deploy check
   is "checking", the head of a paused queue is "paused". Every off-queue
@@ -107,3 +107,17 @@ then the head's stages, then the old section's banner.
   - The landing after this one removes the stream, the section's messages,
     `RosterMergeQueueSection`'s fold and size arms of
     `agentrepl.v1.UpdateSidebarView`, and every reader of them.
+
+### 5. Correction: a landed merge still deploying is no member
+
+- RETRACTED: entry 2 said the head's word is drawn only while the space is
+  folded. A landed merge still deploying, which the mock draws as the
+  queue's head reading "deploying", has merged: its workspace is in the
+  Recently Merged list (wsm.Workspace.InMergedBand), and a workspace is in
+  exactly one list. So it is drawn in no row of the space, and the header's
+  `head_word` carries its word ("deploying" while it rolls out, "checking"
+  once the lead checks it) whether the space is folded or not. Root cause:
+  the mock was read for its rows without checking which list each row's
+  workspace is in.
+- Consequence: a deviation from the approved mock, surfaced to the
+  coordinator for stage 10's check.
