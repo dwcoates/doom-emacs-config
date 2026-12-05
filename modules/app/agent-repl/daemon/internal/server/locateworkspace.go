@@ -13,6 +13,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/workspacefind"
+	"agent-repld/internal/wsm"
 )
 
 // LocateWorkspace answers which workspace a name, a directory, or a directory
@@ -29,7 +30,18 @@ func (s *server) LocateWorkspace(
 	if err != nil {
 		return nil, err
 	}
-	records, lerr := workspacefind.Candidates(ctx, s.deps.DB, by)
+	if within := req.Msg.GetNamed().GetWithin(); within != nil {
+		repos, rerr := s.deps.DB.ListRepositories(ctx)
+		if rerr != nil {
+			return nil, fail(s.log, rpc, fmt.Errorf("read the repositories a name's spaces are within: %w", rerr))
+		}
+		// A REPOSITORY THE DAEMON DOES NOT HOLD MATCHES NO SPACE, as the
+		// contract says, so the name is still matched as a workspace's.
+		if repo, found := wsm.RepositoryNamed(repos, wsm.RepoID(within.GetId()), within.GetDir()); found {
+			by.Within = &repo.ID
+		}
+	}
+	records, lerr := workspacefind.ReadCandidates(ctx, s.deps.DB, by)
 	if lerr != nil {
 		return nil, fail(s.log, rpc, fmt.Errorf("read the workspaces the locate could name: %w", lerr))
 	}
@@ -45,7 +57,7 @@ func (s *server) LocateWorkspace(
 		ids = append(ids, string(ws.ID))
 	}
 	s.log.Debug("daemon.server.locate_workspace", "located the workspaces a name or directory names", dlog.Context{
-		"name": by.Name, "at": by.At, "containing": by.Containing, "located": ids, "roster_revision": roster.GetRevision()})
+		"name": by.Name, "within": withinField(by.Within), "at": by.At, "containing": by.Containing, "located": ids, "roster_revision": roster.GetRevision()})
 	return connect.NewResponse(&agentreplv1.LocateWorkspaceResponse{Result: &agentreplv1.LocateWorkspaceResponse_Success{
 		Success: &agentreplv1.LocateWorkspaceSuccess{Workspaces: refs}}}), nil
 }
@@ -70,4 +82,12 @@ func locateByOf(req *agentreplv1.LocateWorkspaceRequest) (workspacefind.LocateBy
 		return workspacefind.LocateBy{Containing: by.Containing.GetDir()}, nil
 	}
 	return workspacefind.LocateBy{}, invalid("by", "a locate names a name, a directory or a containing directory")
+}
+
+// withinField is a locate's repository for a record, empty when it names none.
+func withinField(within *wsm.RepoID) string {
+	if within == nil {
+		return ""
+	}
+	return string(*within)
 }

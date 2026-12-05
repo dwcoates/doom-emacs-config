@@ -71,6 +71,10 @@ type DB interface {
 	// WorkspaceHeadsNamed loads the heads of every workspace of a name, in
 	// registry order.
 	WorkspaceHeadsNamed(ctx context.Context, name string) ([]WorkspaceHead, error)
+	// SpaceLeadHeadsNamed loads the heads of every lead whose space is of a
+	// name, a repository's of any repository and the rest of one repository
+	// (workspacehead.go).
+	SpaceLeadHeadsNamed(ctx context.Context, name string, within *RepoID) ([]WorkspaceHead, error)
 	// WorkspaceByDir loads one workspace by its normalized worktree directory.
 	WorkspaceByDir(ctx context.Context, dir string) (Workspace, error)
 	// ListWorkspaces loads every workspace, all-or-nothing.

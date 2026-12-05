@@ -127,10 +127,44 @@ func (s *store) WorkspaceHeadsAt(ctx context.Context, dirs []string) ([]Workspac
 }
 
 // WorkspaceHeadsNamed loads the heads of every workspace named NAME, in
-// registry order (created_at, id).
+// registry order (created_at, id). The lead of a subsection, of the merge
+// queue or of the one-shots is never matched by its own name, only as its
+// space (SpaceLeadHeadsNamed), so two repositories' same-named subsections
+// never collide outside the repository a locate names.
 func (s *store) WorkspaceHeadsNamed(ctx context.Context, name string) ([]WorkspaceHead, error) {
 	return s.workspaceHeads(ctx, "daemon.wsm.workspace_heads_named", dlog.Context{"name": name},
-		`SELECT `+workspaceHeadColumns+` FROM workspaces WHERE name = ? ORDER BY created_at, id`, name)
+		`SELECT `+workspaceHeadColumns+` FROM workspaces WHERE name = ? AND leads NOT IN ('subsection', 'merge_queue', 'one_shots') ORDER BY created_at, id`, name)
+}
+
+// MergeQueueSpaceName is the name a repository's merge queue space is
+// addressed by.
+const MergeQueueSpaceName = "merge queue"
+
+// SpaceLeadHeadsNamed loads the heads of every lead whose SPACE is named
+// NAME, compared case-insensitively after trimming, in registry order: a
+// repository's lead by its repository's name, of any repository; and, of the
+// repository WITHIN alone (none when it is nil), the merge queue's lead by
+// MergeQueueSpaceName and a subsection's or the one-shots' lead by its
+// space's name, which is its own.
+func (s *store) SpaceLeadHeadsNamed(ctx context.Context, name string, within *RepoID) ([]WorkspaceHead, error) {
+	fields := dlog.Context{"name": name, "within": optionalRepo(within)}
+	key := strings.ToLower(strings.TrimSpace(name))
+	return s.workspaceHeads(ctx, "daemon.wsm.space_lead_heads_named", fields,
+		`SELECT `+workspaceHeadColumns+` FROM workspaces WHERE
+		   (leads = 'repository' AND repo_id IN (SELECT id FROM repositories WHERE lower(trim(name)) = ?))
+		   OR (repo_id = ? AND (
+		     (leads = 'merge_queue' AND ? = ?)
+		     OR (leads IN ('subsection', 'one_shots') AND lower(trim(name)) = ?)))
+		 ORDER BY created_at, id`,
+		key, nullableID(within), key, MergeQueueSpaceName, key)
+}
+
+// optionalRepo is REPO for a record, empty when nil.
+func optionalRepo(repo *RepoID) string {
+	if repo == nil {
+		return ""
+	}
+	return string(*repo)
 }
 
 // workspaceHeads is the one read of a set of heads, all-or-nothing.

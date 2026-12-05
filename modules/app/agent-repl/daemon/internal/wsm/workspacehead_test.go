@@ -277,3 +277,106 @@ func TestTheMergedSetIsSpelledOnceForTheHeadAndTheRow(t *testing.T) {
 		})
 	}
 }
+
+// spacesFixture is a repository with its lead, a linked workspace leading its
+// merge queue, a subsection "Sidebar", and its built-in one-shots space, and
+// a second repository with its own subsection "Sidebar".
+type spacesFixture struct {
+	s                     *store
+	repo, otherRepo       RepoID
+	repoName              string
+	main, mergeQueue      Workspace
+	sidebar, otherSidebar WorkspaceID
+	oneShots              WorkspaceID
+}
+
+func newSpacesFixture(t *testing.T) spacesFixture {
+	t.Helper()
+	ctx := context.Background()
+	s, _ := testStore(t)
+	linked := testLinkedWorkspace(t, s)
+	main, err := s.WorkspaceByDir(ctx, repoDirOf(t, s, linked))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RecordMergeQueueLead(ctx, RepoKey(t.TempDir()), linked.ID); err != nil {
+		t.Fatal(err)
+	}
+	sidebar, err := s.CreateSubsection(ctx, main.Repo, "Sidebar")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := testWorkspaceNamed(t, s, "other")
+	otherSidebar, err := s.CreateSubsection(ctx, other.Repo, "Sidebar")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return spacesFixture{
+		s: s, repo: main.Repo, otherRepo: other.Repo, main: main, mergeQueue: linked,
+		repoName:     scalar[string](t, s, `SELECT name FROM repositories WHERE id = ?`, main.Repo),
+		sidebar:      WorkspaceID(sidebar.ID),
+		otherSidebar: WorkspaceID(otherSidebar.ID),
+		oneShots:     WorkspaceID(scalar[string](t, s, `SELECT id FROM workspaces WHERE repo_id = ? AND leads = 'one_shots'`, main.Repo)),
+	}
+}
+
+func TestSpaceLeadHeadsNamed(t *testing.T) {
+	tests := []struct {
+		name   string
+		asked  func(f spacesFixture) string
+		within func(f spacesFixture) *RepoID
+		want   func(f spacesFixture) []WorkspaceID
+	}{
+		{name: "a repository's name is its lead, of any repository",
+			asked:  func(f spacesFixture) string { return f.repoName },
+			within: func(f spacesFixture) *RepoID { return &f.otherRepo },
+			want:   func(f spacesFixture) []WorkspaceID { return []WorkspaceID{f.main.ID} }},
+		{name: "the merge queue within its repository, whatever its case and spacing",
+			asked:  func(spacesFixture) string { return " Merge Queue " },
+			within: func(f spacesFixture) *RepoID { return &f.repo },
+			want:   func(f spacesFixture) []WorkspaceID { return []WorkspaceID{f.mergeQueue.ID} }},
+		{name: "a subsection within its repository alone",
+			asked:  func(spacesFixture) string { return "sidebar" },
+			within: func(f spacesFixture) *RepoID { return &f.repo },
+			want:   func(f spacesFixture) []WorkspaceID { return []WorkspaceID{f.sidebar} }},
+		{name: "the one-shots space within its repository",
+			asked:  func(spacesFixture) string { return OneShotsSubsectionName },
+			within: func(f spacesFixture) *RepoID { return &f.repo },
+			want:   func(f spacesFixture) []WorkspaceID { return []WorkspaceID{f.oneShots} }},
+		{name: "no repository matches no subsection, merge queue or one-shots",
+			asked:  func(spacesFixture) string { return "Sidebar" },
+			within: func(spacesFixture) *RepoID { return nil },
+			want:   func(spacesFixture) []WorkspaceID { return nil }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newSpacesFixture(t)
+
+			// Act
+			got, err := f.s.SpaceLeadHeadsNamed(context.Background(), tt.asked(f), tt.within(f))
+
+			// Assert
+			var ids []WorkspaceID
+			for _, h := range got {
+				ids = append(ids, h.ID)
+			}
+			if err != nil || !reflect.DeepEqual(ids, tt.want(f)) {
+				t.Fatalf("SpaceLeadHeadsNamed = (%v, %v), want %v", ids, err, tt.want(f))
+			}
+		})
+	}
+}
+
+func TestWorkspaceHeadsNamedNeverMatchesTheLeadOfASpaceByItsName(t *testing.T) {
+	// Arrange
+	f := newSpacesFixture(t)
+
+	// Act
+	got, err := f.s.WorkspaceHeadsNamed(context.Background(), "Sidebar")
+
+	// Assert
+	if err != nil || len(got) != 0 {
+		t.Fatalf("WorkspaceHeadsNamed = (%+v, %v), want no subsection's lead", got, err)
+	}
+}

@@ -3,12 +3,15 @@ package server
 import (
 	"context"
 	"errors"
+	"reflect"
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
+	workspacev1 "agentrepl/proto/workspace/v1"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/wsm"
@@ -151,6 +154,44 @@ func TestLocateWorkspaceFailsAndRecordsAFailedRead(t *testing.T) {
 			rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: "LocateWorkspace"})
 			if !ok || rec.Context["cause"] != tt.cause {
 				t.Fatalf("ERROR record = %v (%v), want cause %q", rec.Context, ok, tt.cause)
+			}
+		})
+	}
+}
+
+func TestLocateWorkspaceNamesASpaceWithinTheRequestsRepository(t *testing.T) {
+	tests := []struct {
+		name       string
+		within     *workspacev1.RepositoryRef
+		wantWithin *wsm.RepoID
+		want       []string
+	}{
+		{name: "a repository the daemon holds scopes the space names",
+			within: &workspacev1.RepositoryRef{Id: "repo-1"}, wantWithin: ptrTo(wsm.RepoID("repo-1")), want: []string{"ws-sidebar"}},
+		{name: "a repository the daemon does not hold matches no space",
+			within: &workspacev1.RepositoryRef{Id: "repo-unknown"}},
+		{name: "no repository matches no space"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: the subsection Sidebar's lead.
+			h := locateHarness(t)
+			h.DB.workspaces["ws-sidebar"] = wsm.Workspace{ID: "ws-sidebar", Repo: "repo-1", Dir: "/src/sidebar", Name: "Sidebar", Leads: wsm.SpaceSubsection}
+			req := &agentreplv1.LocateWorkspaceRequest{By: &agentreplv1.LocateWorkspaceRequest_Named{Named: &agentreplv1.LocateWorkspaceNamed{Name: "Sidebar", Within: tt.within}}}
+
+			// Act
+			resp, err := h.Client.LocateWorkspace(context.Background(), connect.NewRequest(req))
+
+			// Assert
+			if err != nil || resp.Msg.GetSuccess() == nil {
+				t.Fatalf("LocateWorkspace = %v, %v; want success", resp, err)
+			}
+			var got []string
+			for _, ref := range resp.Msg.GetSuccess().GetWorkspaces() {
+				got = append(got, ref.GetId())
+			}
+			if !slices.Equal(got, tt.want) || len(h.DB.spaceWithin) != 1 || !reflect.DeepEqual(h.DB.spaceWithin[0], tt.wantWithin) {
+				t.Fatalf("located %v, read within %v; want %v within %v", got, h.DB.spaceWithin, tt.want, tt.wantWithin)
 			}
 		})
 	}

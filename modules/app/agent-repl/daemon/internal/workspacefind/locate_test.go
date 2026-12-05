@@ -74,7 +74,7 @@ func TestLocate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Act
-			located := Locate(locateRegistry(), locatePush(), tt.by)
+			located := Locate(Candidates{Workspaces: locateRegistry()}, locatePush(), tt.by)
 
 			// Assert
 			var got []wsm.WorkspaceID
@@ -93,7 +93,7 @@ func TestLocateAnswersEveryWorkspaceOfAName(t *testing.T) {
 	registry := heads(wsm.Workspace{ID: "ws-1", Dir: "/wt/one", Name: "twin"}, wsm.Workspace{ID: "ws-2", Dir: "/wt/two", Name: "twin"})
 
 	// Act
-	located := Locate(registry, &frontendv1.RosterPush{}, LocateBy{Name: "twin"})
+	located := Locate(Candidates{Workspaces: registry}, &frontendv1.RosterPush{}, LocateBy{Name: "twin"})
 
 	// Assert
 	if len(located) != 2 || located[0].ID != "ws-1" || located[1].ID != "ws-2" {
@@ -109,7 +109,7 @@ func TestLocateContainingPrefersTheOpenWorkspaceAtAReusedDirectory(t *testing.T)
 		Row: &frontendv1.RosterRow{Workspace: &frontendv1.RosterRowWorkspace{Workspace: &workspacev1.WorkspaceRef{Id: "ws-old"}}}}}}}
 
 	// Act
-	located := Locate(registry, roster, LocateBy{Containing: "/wt/reused/src"})
+	located := Locate(Candidates{Workspaces: registry}, roster, LocateBy{Containing: "/wt/reused/src"})
 
 	// Assert
 	if len(located) != 1 || located[0].ID != "ws-new" {
@@ -126,16 +126,18 @@ func TestLocatePanicsOnALocateThatNamesNothing(t *testing.T) {
 	}()
 
 	// Act
-	Locate(locateRegistry(), &frontendv1.RosterPush{}, LocateBy{})
+	Locate(Candidates{Workspaces: locateRegistry()}, &frontendv1.RosterPush{}, LocateBy{})
 }
 
 // recordingReader answers the head reads with ANSWER (or ERR) and records
 // what each was asked.
 type recordingReader struct {
 	answer []wsm.WorkspaceHead
+	spaces []wsm.WorkspaceHead
 	err    error
 	dirs   []string
 	name   string
+	within *wsm.RepoID
 	reads  int
 }
 
@@ -151,43 +153,58 @@ func (r *recordingReader) WorkspaceHeadsNamed(_ context.Context, name string) ([
 	return r.answer, r.err
 }
 
-func TestCandidatesReadsOnlyTheRowsALocateCouldMatch(t *testing.T) {
+func (r *recordingReader) SpaceLeadHeadsNamed(_ context.Context, name string, within *wsm.RepoID) ([]wsm.WorkspaceHead, error) {
+	r.reads++
+	r.name, r.within = name, within
+	return r.spaces, r.err
+}
+
+func TestReadCandidatesReadsOnlyTheRowsALocateCouldMatch(t *testing.T) {
 	tests := []struct {
 		name     string
 		by       LocateBy
 		wantDirs []string
 		wantName string
+		// wantReads is how many reads the locate took: a name reads its
+		// workspaces and its spaces.
+		wantReads  int
+		wantSpaces bool
 	}{
-		{name: "a name reads the workspaces of that name", by: LocateBy{Name: "open-one"}, wantName: "open-one"},
-		{name: "a directory reads the workspace at it, cleaned", by: LocateBy{At: "/wt/open/"}, wantDirs: []string{"/wt/open"}},
+		{name: "a name reads the workspaces and the spaces of that name", by: LocateBy{Name: "open-one"}, wantName: "open-one", wantReads: 2, wantSpaces: true},
+		{name: "a directory reads the workspace at it, cleaned", by: LocateBy{At: "/wt/open/"}, wantDirs: []string{"/wt/open"}, wantReads: 1},
 		{name: "a containing directory reads it and every ancestor", by: LocateBy{Containing: "/wt/open/src/"},
-			wantDirs: []string{"/wt/open/src", "/wt/open", "/wt", "/"}},
-		{name: "the root contains only itself", by: LocateBy{Containing: "/"}, wantDirs: []string{"/"}},
+			wantDirs: []string{"/wt/open/src", "/wt/open", "/wt", "/"}, wantReads: 1},
+		{name: "the root contains only itself", by: LocateBy{Containing: "/"}, wantDirs: []string{"/"}, wantReads: 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			want := locateRegistry()[:1]
-			reader := &recordingReader{answer: want}
+			spaces := locateRegistry()[1:2]
+			reader := &recordingReader{answer: want, spaces: spaces}
 
 			// Act
-			got, err := Candidates(context.Background(), reader, tt.by)
+			got, err := ReadCandidates(context.Background(), reader, tt.by)
 
 			// Assert
 			if err != nil {
-				t.Fatalf("Candidates = %v", err)
+				t.Fatalf("ReadCandidates = %v", err)
 			}
-			if reader.reads != 1 || !reflect.DeepEqual(reader.dirs, tt.wantDirs) || reader.name != tt.wantName {
-				t.Fatalf("read %d times, dirs %v name %q; want once, dirs %v name %q", reader.reads, reader.dirs, reader.name, tt.wantDirs, tt.wantName)
+			if reader.reads != tt.wantReads || !reflect.DeepEqual(reader.dirs, tt.wantDirs) || reader.name != tt.wantName {
+				t.Fatalf("read %d times, dirs %v name %q; want %d, dirs %v name %q", reader.reads, reader.dirs, reader.name, tt.wantReads, tt.wantDirs, tt.wantName)
 			}
-			if !reflect.DeepEqual(got, want) {
-				t.Fatalf("Candidates = %v, want the reader's %v", got, want)
+			wantSpaces := []wsm.WorkspaceHead(nil)
+			if tt.wantSpaces {
+				wantSpaces = spaces
+			}
+			if !reflect.DeepEqual(got, Candidates{Workspaces: want, Spaces: wantSpaces}) {
+				t.Fatalf("ReadCandidates = %v, want the reader's %v and spaces %v", got, want, wantSpaces)
 			}
 		})
 	}
 }
 
-func TestCandidatesFailsWithItsRead(t *testing.T) {
+func TestReadCandidatesFailsWithItsRead(t *testing.T) {
 	tests := []struct {
 		name string
 		by   LocateBy
@@ -203,17 +220,17 @@ func TestCandidatesFailsWithItsRead(t *testing.T) {
 			reader := &recordingReader{err: cause}
 
 			// Act
-			got, err := Candidates(context.Background(), reader, tt.by)
+			got, err := ReadCandidates(context.Background(), reader, tt.by)
 
 			// Assert
-			if !errors.Is(err, cause) || got != nil {
-				t.Fatalf("Candidates = %v, %v; want no heads and %v", got, err, cause)
+			if !errors.Is(err, cause) || got.Workspaces != nil || got.Spaces != nil {
+				t.Fatalf("ReadCandidates = %v, %v; want no heads and %v", got, err, cause)
 			}
 		})
 	}
 }
 
-func TestCandidatesPanicsOnALocateThatNamesNothing(t *testing.T) {
+func TestReadCandidatesPanicsOnALocateThatNamesNothing(t *testing.T) {
 	// Assert
 	defer func() {
 		if recover() == nil {
@@ -222,13 +239,13 @@ func TestCandidatesPanicsOnALocateThatNamesNothing(t *testing.T) {
 	}()
 
 	// Act
-	_, _ = Candidates(context.Background(), &recordingReader{}, LocateBy{})
+	_, _ = ReadCandidates(context.Background(), &recordingReader{}, LocateBy{})
 }
 
-// TestCandidatesThenLocateMatchesLocateOverTheWholeRegistry pins that reading
+// TestReadCandidatesThenLocateMatchesLocateOverTheWholeRegistry pins that reading
 // the candidates loses no match: for every locate, Locate over the
 // candidates a registry answers is Locate over the whole registry.
-func TestCandidatesThenLocateMatchesLocateOverTheWholeRegistry(t *testing.T) {
+func TestReadCandidatesThenLocateMatchesLocateOverTheWholeRegistry(t *testing.T) {
 	bys := []LocateBy{
 		{Name: "open-one"}, {Name: "merged-one"}, {Name: "gone-one"},
 		{At: "/wt/backlogged"}, {At: "/wt/open/"}, {At: "/wt/open/src"},
@@ -240,14 +257,14 @@ func TestCandidatesThenLocateMatchesLocateOverTheWholeRegistry(t *testing.T) {
 			registry := registryReader(locateRegistry())
 
 			// Act
-			candidates, err := Candidates(context.Background(), registry, by)
+			candidates, err := ReadCandidates(context.Background(), registry, by)
 
 			// Assert
 			if err != nil {
-				t.Fatalf("Candidates = %v", err)
+				t.Fatalf("ReadCandidates = %v", err)
 			}
 			got := Locate(candidates, locatePush(), by)
-			want := Locate(locateRegistry(), locatePush(), by)
+			want := Locate(Candidates{Workspaces: locateRegistry()}, locatePush(), by)
 			if !reflect.DeepEqual(got, want) {
 				t.Fatalf("Locate over the candidates = %v, want Locate over the registry's %v", got, want)
 			}
@@ -279,4 +296,34 @@ func (r registryReader) WorkspaceHeadsNamed(_ context.Context, name string) ([]w
 		}
 	}
 	return out, nil
+}
+
+// SpaceLeadHeadsNamed answers no lead: the registry holds no space's lead.
+func (r registryReader) SpaceLeadHeadsNamed(context.Context, string, *wsm.RepoID) ([]wsm.WorkspaceHead, error) {
+	return nil, nil
+}
+
+func TestLocateAnswersTheLeadsOfASpaceAfterTheWorkspacesOfItsName(t *testing.T) {
+	// Arrange: a workspace named "doom" and the repository doom's lead,
+	// whose own name is "main (doom)"; a closed subsection lead the roster
+	// does not draw; and a lead matched both ways.
+	workspaces := heads(wsm.Workspace{ID: "ws-doom", Dir: "/wt/doom", Name: "doom"}, wsm.Workspace{ID: "ws-both", Dir: "/wt/both", Name: "doom"})
+	spaces := heads(
+		wsm.Workspace{ID: "ws-main", Dir: "/repos/doom", Name: "main (doom)", Leads: wsm.SpaceRepository},
+		wsm.Workspace{ID: "ws-ended", Dir: "/wt/ended", Name: "doom", Leads: wsm.SpaceSubsection, Closed: true},
+		wsm.Workspace{ID: "ws-both", Dir: "/wt/both", Name: "doom"},
+	)
+
+	// Act
+	got := Locate(Candidates{Workspaces: workspaces, Spaces: spaces}, &frontendv1.RosterPush{}, LocateBy{Name: "doom"})
+
+	// Assert: both are answered, which the caller refuses as ambiguous; the
+	// ended space is not located, and no lead is answered twice.
+	var ids []wsm.WorkspaceID
+	for _, ws := range got {
+		ids = append(ids, ws.ID)
+	}
+	if !reflect.DeepEqual(ids, []wsm.WorkspaceID{"ws-doom", "ws-both", "ws-main"}) {
+		t.Fatalf("located %v, want the workspaces then the repository's lead", ids)
+	}
 }
