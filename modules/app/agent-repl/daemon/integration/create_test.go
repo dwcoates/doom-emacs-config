@@ -9,6 +9,7 @@ import (
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 	workspacev1 "agentrepl/proto/workspace/v1"
+	"agentrepl/protohelpers/rosterwalk"
 
 	"agent-repld/integration/harness"
 
@@ -106,7 +107,7 @@ func createRepositoryRef(t *testing.T, d *harness.Daemon, repo *harness.Repo) *w
 		return rosterRepoRow(r, ws.GetId()) != nil
 	})
 	for _, s := range got.GetWorkspaces().GetRepository().GetSpaces() {
-		for _, open := range spaceRows(s) {
+		for _, open := range rosterwalk.FlattenOpen([]*frontendv1.RosterOpenRow{s}) {
 			if open.GetRow().GetWorkspace().GetWorkspace().GetId() == ws.GetId() {
 				return spaceKey(s)
 			}

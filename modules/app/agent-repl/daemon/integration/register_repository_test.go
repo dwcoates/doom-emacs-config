@@ -40,9 +40,10 @@ func TestRegisterRepositoryPutsTheMainWorktreeRowOnTheRoster(t *testing.T) {
 	id := registerRepository(t, d, repo.Dir).GetSuccess().GetRepository().GetId()
 
 	// Assert
-	got := awaitRoster(t, d, roster, "a roster carrying the newly registered repository's workspace row",
+	// The main worktree's row is the repository's header: its lead's row.
+	got := awaitRoster(t, d, roster, "a roster carrying the newly registered repository's lead row",
 		func(r *frontendv1.RosterPush) bool {
-			return len(unsectionedRows(repoSectionByID(r, id))) == 1
+			return repoSectionByID(r, id).GetRow().GetWorkspace().GetWorkspace().GetId() != ""
 		})
 	section := repoSectionByID(got, id)
 	if section.GetSpace().GetName().GetText() == "" {

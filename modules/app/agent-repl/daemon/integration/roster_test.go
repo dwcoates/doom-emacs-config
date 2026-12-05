@@ -96,6 +96,10 @@ func TestRosterStatusFollowsTheSessionLifecycle(t *testing.T) {
 func tabBarIDs(r *frontendv1.RosterPush) []string {
 	var out []string
 	for _, open := range rosterwalk.OpenRows(r.GetWorkspaces()) {
+		// A space's header whose lead takes no tab is not on the tab bar.
+		if open.GetTab().GetUntabbed() != nil {
+			continue
+		}
 		out = append(out, open.GetRow().GetWorkspace().GetWorkspace().GetId())
 	}
 	return out
@@ -214,7 +218,8 @@ func TestFoldingASubsectionFoldsItsWorkspacesTabs(t *testing.T) {
 			if id == b.GetId() && open.GetTab().GetFolded() == nil {
 				return false
 			}
-			if id != b.GetId() && open.GetTab().GetNumbered().GetNumber() != 1 {
+			// The headers take no tab.
+			if id != b.GetId() && open.GetTab().GetUntabbed() == nil && open.GetTab().GetNumbered().GetNumber() != 1 {
 				return false
 			}
 		}

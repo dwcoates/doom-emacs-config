@@ -643,11 +643,12 @@ func reportScrolled(t *testing.T, d *harness.Daemon, ws *workspacev1.WorkspaceRe
 	}
 }
 
-// repoRowIDs lists the workspace ids under the repository grouping, in order.
+// repoRowIDs lists the workspace ids under the repository grouping, in order:
+// each repository's lead, then its rows in no subsection.
 func repoRowIDs(r *frontendv1.RosterPush) []string {
 	var out []string
 	for _, s := range r.GetWorkspaces().GetRepository().GetSpaces() {
-		for _, open := range unsectionedRows(s) {
+		for _, open := range append([]*frontendv1.RosterOpenRow{s}, unsectionedRows(s)...) {
 			out = append(out, open.GetRow().GetWorkspace().GetWorkspace().GetId())
 		}
 	}
