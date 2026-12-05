@@ -58,6 +58,12 @@ type Set struct {
 	Slack    bool
 }
 
+// All answers every feature on: what a test of a feature's own code runs
+// with, so every verb is served as itself.
+func All() Set {
+	return Set{Chesscom: true, Slack: true}
+}
+
 // FromEnv reads the features from getenv. A variable holding anything but
 // `on`, `off` or nothing is an error naming it, never a feature guessed off.
 func FromEnv(getenv func(string) string) (Set, error) {

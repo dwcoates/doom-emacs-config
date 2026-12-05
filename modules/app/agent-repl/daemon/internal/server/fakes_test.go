@@ -3223,7 +3223,7 @@ func newHarness(t *testing.T, opts ...option) *harness {
 		PersistentWifi: h.PersistentWifi,
 		Configuration:  h.Configuration,
 		// Every feature is on, so every verb is served as itself.
-		Features:             features.Set{Chesscom: true, Slack: true},
+		Features:             features.All(),
 		BackloggedKeepalives: h.BackloggedKeepalives,
 		KeepLives:            h.KeepLives,
 		NewsDigest:           h.NewsDigest,

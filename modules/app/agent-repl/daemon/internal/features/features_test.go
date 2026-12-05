@@ -100,3 +100,15 @@ func TestNamesAreTheInstallersFeatures(t *testing.T) {
 		}
 	}
 }
+
+func TestAllTurnsEveryFeatureOn(t *testing.T) {
+	// Act
+	all := All()
+
+	// Assert
+	for _, name := range Names {
+		if on, err := all.Enables([]string{name}); err != nil || !on {
+			t.Fatalf("All().Enables(%q) = (%v, %v), want on", name, on, err)
+		}
+	}
+}

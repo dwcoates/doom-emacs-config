@@ -864,7 +864,7 @@ func newHarness(t *testing.T, opts ...func(*Live)) *harness {
 	h.report(t, buildreport.ServiceResources, 108, hashOf(t, theFresh.resources))
 	d, err := New(Deps{
 		// Every feature is on, so every standalone service is deployed.
-		Features:    features.Set{Chesscom: true, Slack: true},
+		Features:    features.All(),
 		Live:        live,
 		StagingRoot: filepath.Join(t.TempDir(), "staging"),
 		Builder:     h.builder,

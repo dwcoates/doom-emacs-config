@@ -369,7 +369,7 @@ func newRestarter(t *testing.T) *restarterHarness {
 	}
 	h.r = &Restarter{
 		// Every feature is on, so every standalone service is ensured.
-		Features:        features.Set{Chesscom: true, Slack: true},
+		Features:        features.All(),
 		CacheBin:        t.TempDir(),
 		ReportDir:       t.TempDir(),
 		Alive:           func(pid int) bool { return h.alive[pid] },
@@ -2007,7 +2007,7 @@ func TestStandalonesForLeavesOutTheServicesOfFeaturesThatAreOff(t *testing.T) {
 		on   features.Set
 		want []Standalone
 	}{
-		{name: "every feature on keeps every standalone", on: features.Set{Chesscom: true, Slack: true}, want: Standalones},
+		{name: "every feature on keeps every standalone", on: features.All(), want: Standalones},
 		{name: "the Chess.com features off leave the chess board service out", on: features.Set{Slack: true},
 			want: []Standalone{Zettel, Tests, Wifi, Watcher, Login, NewsDigest, Resources}},
 	}
