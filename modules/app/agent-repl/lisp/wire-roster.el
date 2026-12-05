@@ -46,6 +46,7 @@
 (declare-function agent-repl-wire--decode-optional-int64 "wire-common")
 (declare-function agent-repl-wire--decode-repeated "wire-common")
 (declare-function agent-repl-wire--decode-string "wire-common")
+(declare-function agent-repl-wire--decode-required-string "wire-common")
 (declare-function agent-repl-wire--decoded "wire-common")
 (declare-function agent-repl-wire-decode-daemon-stream-ending "wire-common")
 (declare-function agent-repl-wire-decode-feed-id "wire-common")
@@ -101,9 +102,10 @@ refuses unknown fields."
 
 (defun agent-repl-wire-decode-roster-fold-hides (value)
   "Decode VALUE as `RosterFoldHides', a plist `(:workspaces N)'.
-The fold indicator of a collapsed repository section, subsection or open
-row: how many workspaces its fold hides, at every depth, never 0.  The
-webview draws it.  Decoded because the codec refuses unknown fields."
+The fold indicator of a collapsed space (a repository's, a
+subsection's, or an open row's children): how many workspaces its fold
+hides, at every depth, never 0.  The webview draws it.  Decoded because
+the codec refuses unknown fields."
   (let ((object (agent-repl-wire--object "RosterFoldHides" value)))
     (agent-repl-wire--check-keys "RosterFoldHides" object '(workspaces))
     (let ((workspaces (agent-repl-wire--decode-uint32 "RosterFoldHides" 'workspaces object)))
@@ -1174,7 +1176,7 @@ other arm is a contract breach, refused loudly rather than drawn."
 
 (defun agent-repl-wire--decode-row-list (message-name value decode-row)
   "Decode VALUE as MESSAGE-NAME, one list's rows: a plist `(:rows LIST)'.
-Every such message (`RosterOpenRows', `RosterBacklogRows', `RosterMergedRows',
+Every such message (`RosterBacklogRows', `RosterMergedRows',
 `RosterClosedRows') is one repeated `rows' field in drawn order, each
 element decoded by DECODE-ROW."
   (let ((object (agent-repl-wire--object message-name value)))
@@ -1196,19 +1198,26 @@ N counts from 1 in the Open section's walk, with no gap."
   "Decode VALUE as the empty message `RosterOpenRowTabFolded'."
   (agent-repl-wire--decode-empty "RosterOpenRowTabFolded" value))
 
+(defun agent-repl-wire-decode-roster-open-row-tab-untabbed (value)
+  "Decode VALUE as the empty message `RosterOpenRowTabUntabbed'."
+  (agent-repl-wire--decode-empty "RosterOpenRowTabUntabbed" value))
+
 (defun agent-repl-wire-decode-roster-open-row-tab (value)
   "Decode VALUE as `RosterOpenRowTab', a plist `(:tab ARM)'.
-THE ARM IS THE TAB: `:numbered' is drawn on the bar at its number, and
-`:folded' (its repository or subsection collapsed) is open but undrawn.
-It is never unset: every open row has a tab."
+THE ARM IS THE TAB: `:numbered' is drawn on the bar at its number,
+`:folded' (a space's fold covers it) is open but undrawn, and `:untabbed'
+\(a space's header whose lead takes no tab) is open and never a tab at
+all: it is never drawn and takes no number.  It is never unset: every
+open row states its tab."
   (let ((object (agent-repl-wire--object "RosterOpenRowTab" value)))
-    (agent-repl-wire--check-keys "RosterOpenRowTab" object '(numbered folded))
+    (agent-repl-wire--check-keys "RosterOpenRowTab" object '(numbered folded untabbed))
     (agent-repl-wire--decoded
      "RosterOpenRowTab"
      (list :tab (agent-repl-wire--decode-oneof
                  "RosterOpenRowTab" 'tab object
                  '((numbered :numbered agent-repl-wire-decode-roster-open-row-tab-numbered)
-                   (folded :folded agent-repl-wire-decode-roster-open-row-tab-folded)))))))
+                   (folded :folded agent-repl-wire-decode-roster-open-row-tab-folded)
+                   (untabbed :untabbed agent-repl-wire-decode-roster-open-row-tab-untabbed)))))))
 
 (defun agent-repl-wire-decode-roster-open-row-repository-divider (value)
   "Decode VALUE as `RosterOpenRowRepositoryDivider'.
@@ -1224,29 +1233,14 @@ main workspace a click on the name selects, nil when the daemon names none."
                             "RosterOpenRowRepositoryDivider" 'mainWorkspace object
                             #'agent-repl-wire-decode-workspace-ref)))))
 
-(defun agent-repl-wire-decode-roster-open-row-children-collapsible (value)
-  "Decode VALUE as the empty message `RosterOpenRowChildrenCollapsible'."
-  (agent-repl-wire--decode-empty "RosterOpenRowChildrenCollapsible" value))
-
-(defun agent-repl-wire-decode-roster-open-row-children-holds-current (value)
-  "Decode VALUE as the empty message `RosterOpenRowChildrenHoldsCurrent'."
-  (agent-repl-wire--decode-empty "RosterOpenRowChildrenHoldsCurrent" value))
-
 (defun agent-repl-wire-decode-roster-open-row-children-collapsed (value)
   "Decode VALUE as the empty message `RosterOpenRowChildrenCollapsed'."
   (agent-repl-wire--decode-empty "RosterOpenRowChildrenCollapsed" value))
 
 (defun agent-repl-wire-decode-roster-open-row-children-expanded (value)
-  "Decode VALUE as `RosterOpenRowChildrenExpanded', a plist `(:collapse ARM)'.
-`:collapsible' may be asked to collapse, `:holds-current' may not."
-  (let ((object (agent-repl-wire--object "RosterOpenRowChildrenExpanded" value)))
-    (agent-repl-wire--check-keys "RosterOpenRowChildrenExpanded" object '(collapsible holdsCurrent))
-    (agent-repl-wire--decoded
-     "RosterOpenRowChildrenExpanded"
-     (list :collapse (agent-repl-wire--decode-oneof
-                      "RosterOpenRowChildrenExpanded" 'collapse object
-                      '((collapsible :collapsible agent-repl-wire-decode-roster-open-row-children-collapsible)
-                        (holdsCurrent :holds-current agent-repl-wire-decode-roster-open-row-children-holds-current)))))))
+  "Decode VALUE as the empty message `RosterOpenRowChildrenExpanded'.
+The arm is the fact: a collapse may always be asked."
+  (agent-repl-wire--decode-empty "RosterOpenRowChildrenExpanded" value))
 
 (defun agent-repl-wire-decode-roster-open-row-children-fold (value)
   "Decode VALUE as `RosterOpenRowChildrenFold', a plist `(:fold ARM)'.
@@ -1311,6 +1305,74 @@ gutter the sidebar draws, from the reach Emacs itself reported
                    '((older :older agent-repl-wire-decode-roster-open-row-recency-gutter-older)
                      (newer :newer agent-repl-wire-decode-roster-open-row-recency-gutter-newer)))))))
 
+(defun agent-repl-wire-decode-roster-open-row-space-name (value)
+  "Decode VALUE as `RosterOpenRowSpaceName', a plist `(:text TEXT)'.
+TEXT is the space's drawn name, never empty."
+  (let ((object (agent-repl-wire--object "RosterOpenRowSpaceName" value)))
+    (agent-repl-wire--check-keys "RosterOpenRowSpaceName" object '(text))
+    (agent-repl-wire--decoded
+     "RosterOpenRowSpaceName"
+     (list :text (agent-repl-wire--decode-required-string "RosterOpenRowSpaceName" 'text object)))))
+
+(defun agent-repl-wire-decode-roster-open-row-space-repository (value)
+  "Decode VALUE as `RosterOpenRowSpaceRepository', `(:key KEY :divergence D)'.
+KEY is the repository's `RosterRepoKey', the identity every repository
+reader in Emacs takes; D its divergence, which only the webview draws."
+  (let ((object (agent-repl-wire--object "RosterOpenRowSpaceRepository" value)))
+    (agent-repl-wire--check-keys "RosterOpenRowSpaceRepository" object '(key divergence))
+    (agent-repl-wire--decoded
+     "RosterOpenRowSpaceRepository"
+     (list :key (agent-repl-wire--decode-message
+                 "RosterOpenRowSpaceRepository" 'key object
+                 #'agent-repl-wire-decode-roster-repo-key)
+           :divergence (agent-repl-wire--decode-message
+                        "RosterOpenRowSpaceRepository" 'divergence object
+                        #'agent-repl-wire-decode-roster-repo-divergence)))))
+
+(defun agent-repl-wire--decode-space-subsection-key (message-name value)
+  "Decode VALUE as MESSAGE-NAME, a space kind carrying one subsection key.
+`RosterOpenRowSpaceSubsection' and `RosterOpenRowSpaceOneShots' share the
+shape `(:key KEY)', KEY a `RosterSubsectionKey'."
+  (let ((object (agent-repl-wire--object message-name value)))
+    (agent-repl-wire--check-keys message-name object '(key))
+    (agent-repl-wire--decoded
+     message-name
+     (list :key (agent-repl-wire--decode-message
+                 message-name 'key object #'agent-repl-wire-decode-roster-subsection-key)))))
+
+(defun agent-repl-wire-decode-roster-open-row-space-subsection (value)
+  "Decode VALUE as `RosterOpenRowSpaceSubsection', a plist `(:key KEY)'."
+  (agent-repl-wire--decode-space-subsection-key "RosterOpenRowSpaceSubsection" value))
+
+(defun agent-repl-wire-decode-roster-open-row-space-one-shots (value)
+  "Decode VALUE as `RosterOpenRowSpaceOneShots', a plist `(:key KEY)'."
+  (agent-repl-wire--decode-space-subsection-key "RosterOpenRowSpaceOneShots" value))
+
+(defun agent-repl-wire-decode-roster-open-row-space-merge-queue (value)
+  "Decode VALUE as the empty message `RosterOpenRowSpaceMergeQueue'."
+  (agent-repl-wire--decode-empty "RosterOpenRowSpaceMergeQueue" value))
+
+(defun agent-repl-wire-decode-roster-open-row-space (value)
+  "Decode VALUE as `RosterOpenRowSpace', a plist `(:name NAME :kind ARM)'.
+The header of the space an open row's workspace leads.  NAME is the
+space's drawn name (`agent-repl-wire-decode-roster-open-row-space-name');
+ARM is its kind, exactly one of `:repository', `:subsection', `:one-shots'
+and `:merge-queue', never unset."
+  (let ((object (agent-repl-wire--object "RosterOpenRowSpace" value)))
+    (agent-repl-wire--check-keys "RosterOpenRowSpace" object
+                                 '(name repository subsection oneShots mergeQueue))
+    (agent-repl-wire--decoded
+     "RosterOpenRowSpace"
+     (list :name (agent-repl-wire--decode-message
+                  "RosterOpenRowSpace" 'name object
+                  #'agent-repl-wire-decode-roster-open-row-space-name)
+           :kind (agent-repl-wire--decode-oneof
+                  "RosterOpenRowSpace" 'kind object
+                  '((repository :repository agent-repl-wire-decode-roster-open-row-space-repository)
+                    (subsection :subsection agent-repl-wire-decode-roster-open-row-space-subsection)
+                    (oneShots :one-shots agent-repl-wire-decode-roster-open-row-space-one-shots)
+                    (mergeQueue :merge-queue agent-repl-wire-decode-roster-open-row-space-merge-queue)))))))
+
 ;; Every arm of `RosterOpenRowFoldCover' is an empty message: the arm is the
 ;; row's standing under the folds.
 (defun agent-repl-wire-decode-roster-open-row-fold-cover-uncovered (value)
@@ -1344,7 +1406,7 @@ gutter the sidebar draws, from the reach Emacs itself reported
 \(`agent-repl-wire-decode-roster-row-identity'): the content is the push\='s.
 The plist is `(:row ROW :tab TAB :children ROWS :repository-blocks BLOCKS
 :children-fold FOLD :fold-cover COVER :recency-gutter GUTTER
-:fold-hides HIDES)'.  CHILDREN are
+:fold-hides HIDES :space SPACE)'.  CHILDREN are
 the row's open children of its own repository, each itself an open row, in
 drawn order; BLOCKS are
 its children of other repositories, one `RosterOpenRowRepositoryBlock' per
@@ -1354,9 +1416,13 @@ the folds (`agent-repl-wire-decode-roster-open-row-fold-cover').  GUTTER is
 the recency gutter (`agent-repl-wire-decode-roster-open-row-recency-gutter'),
 nil when the recency walk reaches no tab of the row soon.  HIDES is the
 row's fold indicator (`agent-repl-wire-decode-roster-fold-hides'), nil
-unless its collapsed children fold hides a workspace."
+unless its collapsed children fold hides a workspace.  SPACE is the space
+the row's workspace leads, drawn as that space's header
+\(`agent-repl-wire-decode-roster-open-row-space'), nil on an ordinary row:
+EVERY SPACE IS ITS LEAD'S ROW, so the Open section is one tree of this
+message."
   (let ((object (agent-repl-wire--object "RosterOpenRow" value)))
-    (agent-repl-wire--check-keys "RosterOpenRow" object '(row tab children repositoryBlocks childrenFold foldCover recencyGutter foldHides))
+    (agent-repl-wire--check-keys "RosterOpenRow" object '(row tab children repositoryBlocks childrenFold foldCover recencyGutter foldHides space))
     (agent-repl-wire--decoded
      "RosterOpenRow"
      (list :row (agent-repl-wire--decode-message
@@ -1379,11 +1445,10 @@ unless its collapsed children fold hides a workspace."
                             #'agent-repl-wire-decode-roster-open-row-recency-gutter)
            :fold-hides (agent-repl-wire--decode-optional-message
                         "RosterOpenRow" 'foldHides object
-                        #'agent-repl-wire-decode-roster-fold-hides)))))
-
-(defun agent-repl-wire-decode-roster-open-rows (value)
-  "Decode VALUE as `RosterOpenRows', a plist `(:rows OPEN-ROWS)'."
-  (agent-repl-wire--decode-row-list "RosterOpenRows" value #'agent-repl-wire-decode-roster-open-row))
+                        #'agent-repl-wire-decode-roster-fold-hides)
+           :space (agent-repl-wire--decode-optional-message
+                   "RosterOpenRow" 'space object
+                   #'agent-repl-wire-decode-roster-open-row-space)))))
 
 (defun agent-repl-wire-decode-roster-backlog-row (value)
   "Decode VALUE as `RosterBacklogRow', a plist `(:row ROW)'.
@@ -1453,26 +1518,6 @@ Fold state is WEBVIEW-LOCAL and is no element of this view."
                    "RosterSectionHeader" 'count object
                    #'agent-repl-wire-decode-roster-section-header-count)))))
 
-(defun agent-repl-wire-decode-roster-open-header (value)
-  "Decode VALUE as `RosterOpenHeader', a plist `(:label :count :fold-hides)'.
-A repository section's or a subsection's header, whose count is an
-Open-section count (`RosterOpenCount') and whose fold indicator
-\(`agent-repl-wire-decode-roster-fold-hides') is nil unless its collapsed
-fold hides a workspace."
-  (let ((object (agent-repl-wire--object "RosterOpenHeader" value)))
-    (agent-repl-wire--check-keys "RosterOpenHeader" object '(label count foldHides))
-    (agent-repl-wire--decoded
-     "RosterOpenHeader"
-     (list :label (agent-repl-wire--decode-message
-                   "RosterOpenHeader" 'label object
-                   #'agent-repl-wire-decode-roster-label)
-           :count (agent-repl-wire--decode-message
-                   "RosterOpenHeader" 'count object
-                   #'agent-repl-wire-decode-roster-open-count)
-           :fold-hides (agent-repl-wire--decode-optional-message
-                        "RosterOpenHeader" 'foldHides object
-                        #'agent-repl-wire-decode-roster-fold-hides)))))
-
 (defun agent-repl-wire-decode-roster-repo-key-repository (value)
   "Decode `RosterRepoKey''s `repository' field VALUE as a RepositoryRef."
   (agent-repl-wire-decode-repository-ref value))
@@ -1488,60 +1533,6 @@ back."
      (list :repository (agent-repl-wire--decode-message
                         "RosterRepoKey" 'repository object
                         #'agent-repl-wire-decode-roster-repo-key-repository)))))
-
-(defun agent-repl-wire-decode-roster-repo-section-key (value)
-  "Decode `RosterRepoSection''s `key' field VALUE as a RosterRepoKey."
-  (agent-repl-wire-decode-roster-repo-key value))
-
-(defun agent-repl-wire-decode-roster-repo-section-header (value)
-  "Decode `RosterRepoSection''s `header' field VALUE."
-  (agent-repl-wire-decode-roster-open-header value))
-
-(defun agent-repl-wire-decode-roster-repo-section-collapsible (value)
-  "Decode VALUE as the empty message `RosterRepoSectionCollapsible'."
-  (agent-repl-wire--decode-empty "RosterRepoSectionCollapsible" value))
-
-(defun agent-repl-wire-decode-roster-repo-section-holds-current (value)
-  "Decode VALUE as the empty message `RosterRepoSectionHoldsCurrent'."
-  (agent-repl-wire--decode-empty "RosterRepoSectionHoldsCurrent" value))
-
-(defun agent-repl-wire--decode-expanded-collapse (message-name value collapsible holds-current)
-  "Decode VALUE as MESSAGE-NAME, an expanded fold, a plist `(:collapse)'.
-Whether the sidebar's fold gesture may collapse the repository section or
-subsection: never while it holds the current workspace.  COLLAPSIBLE and
-HOLDS-CURRENT decode the two arms, each the message's own empty arm.  Emacs
-folds nothing, but the codec refuses unknown fields, so it is decoded and
-validated whole.  Never unset."
-  (let ((object (agent-repl-wire--object message-name value)))
-    (agent-repl-wire--check-keys message-name object '(collapsible holdsCurrent))
-    (agent-repl-wire--decoded
-     message-name
-     (list :collapse
-           (agent-repl-wire--decode-oneof
-            message-name 'collapse object
-            `((collapsible :collapsible ,collapsible)
-              (holdsCurrent :holds-current ,holds-current)))))))
-
-(defun agent-repl-wire-decode-roster-repo-section-expanded (value)
-  "Decode VALUE as `RosterRepoSectionExpanded', a plist `(:collapse)'.
-See `agent-repl-wire--decode-expanded-collapse'."
-  (agent-repl-wire--decode-expanded-collapse
-   "RosterRepoSectionExpanded" value
-   'agent-repl-wire-decode-roster-repo-section-collapsible
-   'agent-repl-wire-decode-roster-repo-section-holds-current))
-
-(defun agent-repl-wire-decode-roster-repo-section-collapsed (value)
-  "Decode VALUE as the empty message `RosterRepoSectionCollapsed'."
-  (agent-repl-wire--decode-empty "RosterRepoSectionCollapsed" value))
-
-(defun agent-repl-wire-decode-roster-repo-section-fold (object)
-  "Decode `RosterRepoSection''s `fold' oneof from OBJECT.
-THE ARM IS THE FOLD, and it is never unset: a collapsed repository's
-workspaces have no tabs on the bar."
-  (agent-repl-wire--decode-oneof
-   "RosterRepoSection" 'fold object
-   '((expanded :expanded agent-repl-wire-decode-roster-repo-section-expanded)
-     (collapsed :collapsed agent-repl-wire-decode-roster-repo-section-collapsed))))
 
 (defun agent-repl-wire-decode-roster-repo-divergence-pending (value)
   "Decode VALUE as the empty message `RosterRepoDivergencePending'."
@@ -1610,77 +1601,6 @@ The ID, NOT the name: a subsection can be renamed without becoming another."
      "RosterSubsectionKey"
      (list :subsection-id (agent-repl-wire--decode-string
                            "RosterSubsectionKey" 'subsectionId object)))))
-
-(defun agent-repl-wire-decode-roster-subsection-named (value)
-  "Decode VALUE as `RosterSubsectionNamed', a plist `(:key)'.
-A subsection the user made and named, which carries its stored identity."
-  (let ((object (agent-repl-wire--object "RosterSubsectionNamed" value)))
-    (agent-repl-wire--check-keys "RosterSubsectionNamed" object '(key))
-    (agent-repl-wire--decoded
-     "RosterSubsectionNamed"
-     (list :key (agent-repl-wire--decode-message
-                 "RosterSubsectionNamed" 'key object
-                 #'agent-repl-wire-decode-roster-subsection-key)))))
-
-(defun agent-repl-wire-decode-roster-subsection-collapsible (value)
-  "Decode VALUE as the empty message `RosterSubsectionCollapsible'."
-  (agent-repl-wire--decode-empty "RosterSubsectionCollapsible" value))
-
-(defun agent-repl-wire-decode-roster-subsection-holds-current (value)
-  "Decode VALUE as the empty message `RosterSubsectionHoldsCurrent'."
-  (agent-repl-wire--decode-empty "RosterSubsectionHoldsCurrent" value))
-
-(defun agent-repl-wire-decode-roster-subsection-expanded (value)
-  "Decode VALUE as `RosterSubsectionExpanded', a plist `(:collapse)'.
-See `agent-repl-wire--decode-expanded-collapse'."
-  (agent-repl-wire--decode-expanded-collapse
-   "RosterSubsectionExpanded" value
-   'agent-repl-wire-decode-roster-subsection-collapsible
-   'agent-repl-wire-decode-roster-subsection-holds-current))
-
-(defun agent-repl-wire-decode-roster-subsection-collapsed (value)
-  "Decode VALUE as the empty message `RosterSubsectionCollapsed'."
-  (agent-repl-wire--decode-empty "RosterSubsectionCollapsed" value))
-
-(defun agent-repl-wire-decode-roster-subsection (value)
-  "Decode VALUE as `RosterSubsection'.
-A plist `(:kind :header :open-rows :fold)'.
-One subsection of a repository's section: `:kind' is `:named', a subsection
-the user made, the only kind there is.  Emacs
-draws nothing from it but walks its rows, because a workspace in a
-subsection has its row there and nowhere else in the repository grouping.
-A collapsed subsection's rows carry folded tabs, which is all the tab bar
-reads of its fold."
-  (let ((object (agent-repl-wire--object "RosterSubsection" value)))
-    (agent-repl-wire--check-keys "RosterSubsection" object '(named header openRows expanded collapsed))
-    (agent-repl-wire--decoded
-     "RosterSubsection"
-     (list :kind (agent-repl-wire--decode-oneof
-                  "RosterSubsection" 'kind object
-                  '((named :named agent-repl-wire-decode-roster-subsection-named)))
-           :header (agent-repl-wire--decode-message
-                    "RosterSubsection" 'header object
-                    #'agent-repl-wire-decode-roster-open-header)
-           :open-rows (agent-repl-wire--decode-message
-                       "RosterSubsection" 'openRows object
-                       #'agent-repl-wire-decode-roster-open-rows)
-           :fold (agent-repl-wire--decode-oneof
-                  "RosterSubsection" 'fold object
-                  '((expanded :expanded agent-repl-wire-decode-roster-subsection-expanded)
-                    (collapsed :collapsed agent-repl-wire-decode-roster-subsection-collapsed)))))))
-
-(defun agent-repl-wire-decode-roster-repo-entry (value)
-  "Decode VALUE as `RosterRepoEntry', a plist `(:entry ARM)'.
-THE ARM IS WHAT STANDS AT THIS POINT OF THE SECTION: `:row', a top-level
-open row in no subsection, or `:subsection'.  It is never unset."
-  (let ((object (agent-repl-wire--object "RosterRepoEntry" value)))
-    (agent-repl-wire--check-keys "RosterRepoEntry" object '(row subsection))
-    (agent-repl-wire--decoded
-     "RosterRepoEntry"
-     (list :entry (agent-repl-wire--decode-oneof
-                   "RosterRepoEntry" 'entry object
-                   '((row :row agent-repl-wire-decode-roster-open-row)
-                     (subsection :subsection agent-repl-wire-decode-roster-subsection)))))))
 
 ;;;; ---- frontend.v1.RosterRepoMergeQueue ----
 ;; A repository's merge queue, which the webview draws in the repository's
@@ -2042,30 +1962,6 @@ active clock's at a repair, the waiting clock's while it awaits one)."
                      message 'subject object #'agent-repl-wire-decode-roster-merge-queue-subject)
            :clock (agent-repl-wire--decode-message message 'clock object clock-decoder)))))
 
-(defun agent-repl-wire-decode-roster-repo-section (value)
-  "Decode VALUE as `RosterRepoSection'.
-A plist `(:key :header :fold :divergence :entries)'.  ENTRIES is the
-section's body in drawn order: its rows in no subsection and its
-subsections, interleaved (`agent-repl-wire-decode-roster-repo-entry')."
-  (let ((object (agent-repl-wire--object "RosterRepoSection" value)))
-    (agent-repl-wire--check-keys "RosterRepoSection" object
-                                 '(key header expanded collapsed divergence entries))
-    (agent-repl-wire--decoded
-     "RosterRepoSection"
-     (list :key (agent-repl-wire--decode-message
-                 "RosterRepoSection" 'key object
-                 #'agent-repl-wire-decode-roster-repo-section-key)
-           :header (agent-repl-wire--decode-message
-                    "RosterRepoSection" 'header object
-                    #'agent-repl-wire-decode-roster-repo-section-header)
-           :fold (agent-repl-wire-decode-roster-repo-section-fold object)
-           :divergence (agent-repl-wire--decode-message
-                        "RosterRepoSection" 'divergence object
-                        #'agent-repl-wire-decode-roster-repo-divergence)
-           :entries (agent-repl-wire--decode-repeated
-                     "RosterRepoSection" 'entries object
-                     #'agent-repl-wire-decode-roster-repo-entry)))))
-
 (defun agent-repl-wire-decode-roster-merged-section-header (value)
   "Decode `RosterMergedSection''s `header' field VALUE.
 A plist `(:label L :count C)': the Recently Merged section's header
@@ -2330,7 +2226,7 @@ the wire is an unknown field."
 (defun agent-repl-wire-decode-roster-open-section (value)
   "Decode VALUE as `RosterOpenSection'.
 The result is a plist `(:label :fold)'.
-The heading over the repository sections; its fold folds sidebar rows
+The heading over the repositories' spaces; its fold folds sidebar rows
 only, so the tab bar reads nothing off it.  It is decoded because the
 codec refuses unknown fields."
   (let ((object (agent-repl-wire--object "RosterOpenSection" value)))
@@ -2348,21 +2244,33 @@ codec refuses unknown fields."
 
 ;;;; ---- The views and the roster ----
 
-(defun agent-repl-wire-decode-roster-repository-view-sections (value)
-  "Decode one element of `RosterRepositoryView''s repeated `sections'."
-  (agent-repl-wire-decode-roster-repo-section value))
+(defun agent-repl-wire-decode-roster-repository-view-space (value)
+  "Decode one element of `RosterRepositoryView''s repeated `spaces'.
+VALUE is an open row that MUST lead a repository's space: the view holds
+one row per repository, the repository's lead, and every other space is a
+row beneath one.  A top-level row with no space, or with a space of another
+kind, is a breach."
+  (let* ((open (agent-repl-wire-decode-roster-open-row value))
+         (kind (plist-get (plist-get open :space) :kind)))
+    (unless (eq (plist-get kind :arm) :repository)
+      (agent-repl-wire--fail "RosterRepositoryView" 'spaces
+                             (format "a top-level row leads no repository's space (its space kind is %S)"
+                                     (plist-get kind :arm))))
+    open))
 
 (defun agent-repl-wire-decode-roster-repository-view (value)
-  "Decode VALUE as `RosterRepositoryView', `(:sections LIST :open-count C)'.
-The rail's one grouping: the open workspaces, one section per repository.
+  "Decode VALUE as `RosterRepositoryView', `(:spaces LIST :open-count C)'.
+The rail's one grouping: the open workspaces, one SPACE per repository,
+each the repository's lead row (`RosterOpenRow' with a repository space),
+its members its children.  THE WHOLE OPEN SECTION IS THIS ONE TREE.
 Order is the resolver's; clients do not re-sort."
   (let ((object (agent-repl-wire--object "RosterRepositoryView" value)))
-    (agent-repl-wire--check-keys "RosterRepositoryView" object '(sections openCount))
+    (agent-repl-wire--check-keys "RosterRepositoryView" object '(spaces openCount))
     (agent-repl-wire--decoded
      "RosterRepositoryView"
-     (list :sections (agent-repl-wire--decode-repeated
-                      "RosterRepositoryView" 'sections object
-                      #'agent-repl-wire-decode-roster-repository-view-sections)
+     (list :spaces (agent-repl-wire--decode-repeated
+                    "RosterRepositoryView" 'spaces object
+                    #'agent-repl-wire-decode-roster-repository-view-space)
            :open-count (agent-repl-wire--decode-message
                         "RosterRepositoryView" 'openCount object
                         #'agent-repl-wire-decode-roster-open-count)))))
