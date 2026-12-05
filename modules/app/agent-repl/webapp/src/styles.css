@@ -1235,6 +1235,25 @@ body {
 }
 #ws-sidebar:not(.sb-hover-suspended) .sb-subsection-head:hover .sb-subsection-delete { visibility: visible; }
 #ws-sidebar:not(.sb-hover-suspended) .sb-subsection-delete:hover { color: var(--fg); }
+/* THE ONE-SHOTS RING (owner ruling B22, docs/PLAN-sidebar-spaces-and-leads.md
+   section 4; src/sidebar/space-header.ts): the one-shots space is drawn
+   inside the feed's selected-bubble ring (.bubble.entry-selected, a 0.5px
+   inset outline) in the muted grey, around its header and its rows. The ring
+   is a layer over the space, inset from the rail's edges, so no row moves and
+   nothing under it stops taking the pointer. */
+#ws-sidebar .sb-subsection.sb-space-ring { position: relative; }
+#ws-sidebar .sb-subsection.sb-space-ring::after {
+  content: "";
+  position: absolute;
+  inset: 0 0.25rem;
+  pointer-events: none;
+  border-radius: 6px;
+  outline: 0.5px solid var(--muted);
+  outline-offset: -0.5px;
+}
+/* THE ONE-SHOT MARK BEFORE THE ONE-SHOTS SPACE'S NAME (owner ruling B22): the
+   glyph a working one-shot's row draws, in the header's own ink. */
+#ws-sidebar .sb-subsection-head > .st[data-space-icon] { flex: none; color: inherit; }
 /* A COLLAPSED SUBSECTION (its header's click, src/sidebar/subsections.ts) shows its
    header alone: its rows are hidden, and its header greys as a collapsed
    repository's does. An empty subsection's header greys the same way. */

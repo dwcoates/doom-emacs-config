@@ -22,7 +22,10 @@ import {
   repaintSpaceHeader,
   spaceHeadOf,
   spaceKindName,
+  SPACE_ICON_ATTRIBUTE,
+  SPACE_RING_CLASS,
 } from "../../src/sidebar/space-header.js";
+import { drawOneShotIcon } from "../../src/status-mark.js";
 import { withRepositoryBlocks } from "../roster-families.js";
 import { appContext, repoSection, row, sidebarContext } from "./harness.js";
 
@@ -215,8 +218,8 @@ describe("drawSubsectionSpace", () => {
   ] as const)("draws today's subsection box for a %s space", (kind, name) => {
     const { lead, space } = subsection(kind);
     const drawn = drawSubsectionSpace(lead, space, sidebarContext(), "S");
-    expect([drawn.element.className, drawn.head.className, drawn.label.className, drawn.element.getAttribute("data-space-kind")]).toEqual([
-      "sb-subsection",
+    expect([drawn.element.classList.contains("sb-subsection"), drawn.head.className, drawn.label.className, drawn.element.getAttribute("data-space-kind")]).toEqual([
+      true,
       "sb-subsection-head",
       "sb-subsection-label",
       name,
@@ -225,7 +228,7 @@ describe("drawSubsectionSpace", () => {
 
   it.each([
     ["subsection", ["sb-subsection-label", "sb-subsection-delete"]],
-    ["oneShots", ["sb-subsection-label"]],
+    ["oneShots", ["st st-glyph", "sb-subsection-label"]],
     ["mergeQueue", ["sb-subsection-label"]],
   ] as const)("draws only a subsection the user made with its ×: %s", (kind, want) => {
     const { lead, space } = subsection(kind);
@@ -241,7 +244,7 @@ describe("drawSubsectionSpace", () => {
   });
 
   it("draws a tab slot before the name of a header whose lead takes a tab", () => {
-    const { lead, space } = subsection("oneShots", { tabbed: true });
+    const { lead, space } = subsection("mergeQueue", { tabbed: true });
     expect(parts(drawSubsectionSpace(lead, space, sidebarContext(), "S").head)).toEqual(["sb-num", "sb-subsection-label"]);
   });
 
@@ -417,3 +420,50 @@ describe("repaintSpaceHeader", () => {
     expect(() => repaintSpaceHeader(drawn.element, lead, space, sidebarContext(), "R")).toThrow(/drawn for another lead/);
   });
 });
+
+describe("the one-shots space's ring and icon", () => {
+  it.each([
+    ["oneShots", true],
+    ["subsection", false],
+    ["mergeQueue", false],
+  ] as const)("rings a %s space: %s", (kind, ringed) => {
+    const { lead, space } = subsection(kind);
+    expect(drawSubsectionSpace(lead, space, sidebarContext(), "S").element.classList.contains(SPACE_RING_CLASS)).toBe(ringed);
+  });
+
+  it("rings no repository's space", () => {
+    expect(drawRepositorySpace(repository().lead, repository().space, sidebarContext(), "R").element.classList.contains(SPACE_RING_CLASS)).toBe(false);
+  });
+
+  it("draws the one-shot mark before the one-shots space's name", () => {
+    const { lead, space } = subsection("oneShots");
+    const drawn = drawSubsectionSpace(lead, space, sidebarContext(), "S");
+    expect([drawn.label.previousElementSibling?.getAttribute(SPACE_ICON_ATTRIBUTE), drawn.label.previousElementSibling?.getAttribute("data-glyph")]).toEqual([
+      "one-shots",
+      "target",
+    ]);
+  });
+
+  it("draws the icon after the tab slot of a one-shots lead that takes a tab", () => {
+    const { lead, space } = subsection("oneShots", { tabbed: true });
+    const parts = [...drawSubsectionSpace(lead, space, sidebarContext(), "S").head.children].map((el) => el.getAttribute(SPACE_ICON_ATTRIBUTE) ?? el.className);
+    expect(parts).toEqual(["sb-num", "one-shots", "sb-subsection-label"]);
+  });
+
+  it.each(["subsection", "mergeQueue"] as const)("draws no icon on a %s space's header", (kind) => {
+    const { lead, space } = subsection(kind);
+    expect(drawSubsectionSpace(lead, space, sidebarContext(), "S").head.querySelector(`[${SPACE_ICON_ATTRIBUTE}]`)).toBeNull();
+  });
+
+  it("draws the icon as the one-shot mark's glyph, through the shared drawer", () => {
+    const { lead, space } = subsection("oneShots");
+    const icon = drawSubsectionSpace(lead, space, sidebarContext(), "S").head.querySelector(`[${SPACE_ICON_ATTRIBUTE}]`) as HTMLElement;
+    expect(icon.outerHTML).toBe(withIconAttribute(drawOneShotIcon()).outerHTML);
+  });
+});
+
+/** ICON as the header marks it. */
+function withIconAttribute(icon: HTMLElement): HTMLElement {
+  icon.setAttribute(SPACE_ICON_ATTRIBUTE, "one-shots");
+  return icon;
+}

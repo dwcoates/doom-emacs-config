@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { FeedChildMarkSchema, FeedChildSchema } from "../../proto/gen/ts/frontend/v1/feed_pb";
 import { FooterChildRowSchema } from "../../proto/gen/ts/frontend/v1/footer_pb";
-import { drawStatusMark, markFacts, statusNameTone } from "../src/status-mark.js";
+import { drawOneShotIcon, drawStatusMark, markFacts, statusNameTone } from "../src/status-mark.js";
 import { MalformedView } from "../src/rpc/malformed.js";
 import { drawFooterChildRow } from "../src/footer/expanded.js";
 import { drawRosterRow } from "../src/sidebar/row.js";
@@ -248,4 +248,22 @@ describe("the status mark", () => {
     expect(drawStatusMark(arm, "R.status", NO_MARKERS).classList.contains("breathes")).toBe(false);
   });
 
+});
+describe("drawOneShotIcon", () => {
+  it("draws the one-shot mark's glyph through the one mark drawer, as a working one-shot's row draws it", () => {
+    // Arrange
+    const row = drawStatusMark("thinking", "R.status", { ...NO_MARKERS, oneShot: true });
+    // Act
+    const icon = drawOneShotIcon();
+    // Assert
+    expect([icon.getAttribute("data-glyph"), icon.innerHTML, icon.classList.contains("st-glyph")]).toEqual([
+      row.getAttribute("data-glyph"),
+      row.innerHTML,
+      true,
+    ]);
+  });
+
+  it("wears no workspace's tone", () => {
+    expect(drawOneShotIcon().className).toBe("st st-glyph");
+  });
 });

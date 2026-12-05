@@ -822,6 +822,8 @@ The input window underlines misspelled words as you type.
 - It appears in its repository's "One-shots" subsection, already filed there when it first shows in the sidebar.
   - The daemon creates the subsection with the first such one-shot, and removes it once its last workspace is closed, killed, nuked, landed or dragged out.
   - Only one-shots you start with `SPC TAB o`, `SPC TAB M-o` or `SPC TAB O` join it, never a one-shot a workspace's agent creates.
+  - It is drawn inside a thin grey ring, around its header and its workspaces, at the bottom of its repository.
+  - Its name is led by the one-shot mark, the same target a working one-shot's row shows in place of its dot.
 - What happens when the work is done is the repository's own deploy, in `.agent-repl/lifecycle.yaml` at its main checkout.
   - agent-repl's deploy tests the branch, lands it on master one deploy at a time, and rolls out what landed.
 

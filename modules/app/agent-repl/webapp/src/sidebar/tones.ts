@@ -221,13 +221,24 @@ export function rosterRowMark(arm: string, markers: RowMarkers): RosterArmMark {
     const drawn = { ...mark, toneClass: rosterArmMark("merging").toneClass, glyph, image: GLYPH_IMAGES[glyph], ink: rosterStatusColor("merging") };
     return markers.mergePaused ? { ...drawn, ink: paused.ink } : drawn;
   }
-  if (markers.oneShot && oneShotGlyphArm(arm)) {
-    return { toneClass: mark.toneClass, glyph: "target", image: GLYPH_IMAGES.target, ink: undefined, motion: "breathes" };
-  }
+  if (markers.oneShot && oneShotGlyphArm(arm)) return oneShotMark(mark.toneClass);
   if (markers.mergePaused && ownMerge) {
     return { ...mark, ink: paused.ink, motion: paused.motion as MarkMotion };
   }
   return mark;
+}
+
+/** The glyph a one-shot draws: a working one-shot's mark, and the one-shots space's icon. */
+export const ONE_SHOT_GLYPH = "target";
+
+/**
+ * THE ONE-SHOT MARK in TONE_CLASS: the one-shot glyph (`ONE_SHOT_GLYPH`) a
+ * working one-shot's row draws in place of its dot (`rosterRowMark`), and the
+ * one-shots space's header draws before its name (owner ruling B22,
+ * `status-mark.ts` `drawOneShotIcon`), so the two are one picture.
+ */
+export function oneShotMark(toneClass: string): RosterArmMark {
+  return { toneClass, glyph: ONE_SHOT_GLYPH, image: GLYPH_IMAGES[ONE_SHOT_GLYPH], ink: undefined, motion: "breathes" };
 }
 
 /**

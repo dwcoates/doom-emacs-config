@@ -15,7 +15,10 @@ The settled rulings and their reasons are in
 - THE OPEN SECTION IS ONE TREE (`frontend.v1.RosterRepositoryView.spaces`):
   each repository's LEAD at a root, a space's members its lead's children. A
   row carrying `RosterOpenRow.space` is drawn as that space's header in place
-  of the standard row (`space-header.ts`); every other row is the standard row
+  of the standard row (`space-header.ts`: a repository's header, or a
+  subsection's; the one-shots space adds the grey ring, `sb-space-ring`, and
+  the one-shot mark before its name, drawn by `status-mark.ts`
+  `drawOneShotIcon`); every other row is the standard row
   (`row.ts`). `entries.ts` is the one walk of the tree and holds where a space
   may stand; `roster.ts` is the one drawer.
 - `RosterRepositoryView.sections` is the shape the build before spaces reads,

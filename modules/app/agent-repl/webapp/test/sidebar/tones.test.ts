@@ -7,6 +7,8 @@ import { MalformedView } from "../../src/rpc/malformed.js";
 import { oneofArms } from "../../src/rpc/oneof.js";
 import {
   GLYPH_IMAGES,
+  ONE_SHOT_GLYPH,
+  oneShotMark,
   ROSTER_ARM_CLASS,
   ROSTER_STATUS_CASES,
   armMotion,
@@ -293,5 +295,15 @@ describe("a row's mark with its merge-paused marker", () => {
 
   it("refuses the marker on a failed merge", () => {
     expect(() => rosterRowMark("mergeFailed", PAUSED)).toThrow(MalformedView);
+  });
+});
+
+describe("oneShotMark", () => {
+  it("is the one-shot glyph's picture in the tone it is given", () => {
+    expect(oneShotMark("tone-red")).toEqual({ toneClass: "tone-red", glyph: ONE_SHOT_GLYPH, image: GLYPH_IMAGES.target, ink: undefined, motion: "breathes" });
+  });
+
+  it("is the mark a working one-shot's row draws", () => {
+    expect(rosterRowMark("thinking", { ...NO_MARKERS, oneShot: true })).toEqual(oneShotMark(rosterRowMark("thinking", NO_MARKERS).toneClass));
   });
 });
