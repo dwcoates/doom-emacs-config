@@ -24,6 +24,10 @@ import (
 func runWorkspaceCLI(t *testing.T, ctx context.Context, d *harness.Daemon, args ...string) (string, error) {
 	t.Helper()
 	cli := exec.CommandContext(ctx, harness.DaemonBinary(t), append(append([]string{"workspace"}, args...), "-state-dir", d.StateDir)...)
+	// It runs outside every worktree too: a caller's worktree root is found by
+	// reading `.git` up the directory tree, which the test's confinement
+	// refuses at the checkout's root.
+	cli.Dir = t.TempDir()
 	for _, kv := range os.Environ() {
 		if !strings.HasPrefix(kv, shimclient.EnvWorkspaceDir+"=") {
 			cli.Env = append(cli.Env, kv)
