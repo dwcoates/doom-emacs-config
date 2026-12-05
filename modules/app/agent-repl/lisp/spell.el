@@ -402,6 +402,13 @@ when it was checked, so answers applied in any order agree."
                            (agent-repl--spell-prose-at-p wbeg))
                   (flyspell-highlight-incorrect-region wbeg wend nil))))))))))
 
+(defun agent-repl--spell-marks (overlays face)
+  "Return the flyspell marks among OVERLAYS drawn in FACE."
+  (seq-filter (lambda (overlay)
+                (and (flyspell-overlay-p overlay)
+                     (eq (overlay-get overlay 'face) face)))
+              overlays))
+
 (defun agent-repl--spell-checked-p (word text)
   "Return non-nil when WORD stands in TEXT as a whole word."
   (string-match-p (concat "\\(?:\\`\\|[^[:alpha:]]\\)" (regexp-quote word)
@@ -414,10 +421,8 @@ The word is the one flyspell reads at the highlight's start now, so a word
 corrected since it was marked loses its mark.  A doubled word's highlight
 is flyspell's own (`agent-repl--spell-check-word-later'), so it stays."
   (save-excursion
-    (dolist (overlay (overlays-in beg end))
-      (when (and (flyspell-overlay-p overlay)
-                 (eq (overlay-get overlay 'face) 'flyspell-incorrect)
-                 (>= (overlay-start overlay) beg)
+    (dolist (overlay (agent-repl--spell-marks (overlays-in beg end) 'flyspell-incorrect))
+      (when (and (>= (overlay-start overlay) beg)
                  (<= (overlay-end overlay) end))
         (goto-char (overlay-start overlay))
         (let ((at (flyspell-get-word)))
@@ -589,10 +594,8 @@ is fatal (`agent-repl--spell-bounded-accept')."
       (if (not (eq answer 'agent-repl--spell-later))
           answer
         (setq flyspell-word-cache-result t)
-        (dolist (overlay (overlays-at (nth 1 at)))
-          (when (and (flyspell-overlay-p overlay)
-                     (eq (overlay-get overlay 'face) 'flyspell-duplicate))
-            (delete-overlay overlay)))
+        (mapc #'delete-overlay
+              (agent-repl--spell-marks (overlays-at (nth 1 at)) 'flyspell-duplicate))
         (agent-repl--spell-queue (nth 1 at) (nth 2 at))
         t))))
 

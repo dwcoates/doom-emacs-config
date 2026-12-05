@@ -1217,6 +1217,32 @@ span in batch Emacs (a cyclic keymap)."
 
 ;; AN ANSWER CLEARS WHAT IT JUDGED CORRECT
 
+(ert-deftest agent-repl-test-spell-marks-keeps-flyspell-overlays-of-the-face ()
+  (with-temp-buffer
+    ;; Arrange
+    (insert "wrold here")
+    (let ((incorrect (agent-repl-test-spell--mark 1 6 'flyspell-incorrect))
+          (duplicate (agent-repl-test-spell--mark 1 6 'flyspell-duplicate))
+          (other (make-overlay 1 6)))
+      (overlay-put other 'face 'flyspell-incorrect)
+      ;; Act / Assert: another overlay in the same face is not flyspell's
+      (should (equal (agent-repl--spell-marks (list incorrect duplicate other) 'flyspell-incorrect)
+                     (list incorrect)))
+      (should (equal (agent-repl--spell-marks (list incorrect duplicate other) 'flyspell-duplicate)
+                     (list duplicate))))))
+
+(ert-deftest agent-repl-test-spell-both-mark-clearings-share-the-one-filter ()
+  ;; Arrange: the word check and the answer both pick marks through the helper
+  (let ((asked nil))
+    (cl-letf (((symbol-function 'agent-repl--spell-marks)
+               (lambda (_overlays face) (push face asked) nil)))
+      (agent-repl-test-spell--checking-later "wrold here" flyspell-word-cache-result
+        ;; Act
+        (agent-repl--spell-check-word-later #'agent-repl-test-spell--flyspell-word nil)
+        (agent-repl--spell-unmark-correct 1 11 "wrold here" nil)
+        ;; Assert
+        (should (equal (reverse asked) '(flyspell-duplicate flyspell-incorrect)))))))
+
 (ert-deftest agent-repl-test-spell-checked-p-finds-a-whole-word ()
   (should (agent-repl--spell-checked-p "the" "say the word")))
 
