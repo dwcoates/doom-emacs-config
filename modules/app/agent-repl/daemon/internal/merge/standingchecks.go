@@ -53,6 +53,11 @@ type mediatorRole struct {
 	// workspace the user talks to, so the model and effort the user picked for
 	// it stand.
 	configured bool
+	// keptInSight is whether the lead is shown for every brief and whenever
+	// it is backlogged (owner ruling, 2026-11-19): the merge queue's. Whether
+	// the repository's lead may be backlogged is the owner's to rule, so the
+	// checks never show it.
+	keptInSight bool
 }
 
 // deployRole is the deploy mediator's: it checks each landing and holds the
@@ -65,6 +70,7 @@ var deployRole = mediatorRole{
 	made:        true,
 	ownWorktree: true,
 	configured:  true,
+	keptInSight: true,
 }
 
 // productionRole is the repository's lead's: it reviews the span between
@@ -293,6 +299,9 @@ func (o *orchestrator) showMediator(ctx context.Context, r mediatorRole, q check
 // show puts MEDIATOR, of role R, in sight for its brief, recording a failure
 // at ERROR.
 func (o *orchestrator) show(ctx context.Context, r mediatorRole, mediator standing, fields dlog.Context) error {
+	if !r.keptInSight {
+		return nil
+	}
 	if err := o.deps.DeployChecks.Resume(ctx, mediator.ws); err != nil {
 		o.mediationFailed(ctx, r.roleFields(fields), logsite.Msg("the mediator could not be shown for its brief; it is not briefed"), err)
 		return fmt.Errorf("merge: show the %s mediator %s: %w", r.role, mediator.ws, err)
@@ -305,6 +314,9 @@ func (o *orchestrator) show(ctx context.Context, r mediatorRole, mediator standi
 // 2026-11-19, replacing 2026-11-17's sight only while at work), so a mediator
 // an earlier build hid, or the user hid, is shown again by the next pass.
 func (o *orchestrator) keepMediatorShown(ctx context.Context, r mediatorRole, q checkedQueue) {
+	if !r.keptInSight {
+		return
+	}
 	fields := r.roleFields(dlog.Context{"repo": string(q.key)})
 	recorded, found, err := o.deps.DB.LeadOf(ctx, r.role, q.repository.ID)
 	if err != nil {

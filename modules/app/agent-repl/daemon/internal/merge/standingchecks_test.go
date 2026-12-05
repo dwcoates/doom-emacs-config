@@ -233,10 +233,10 @@ func TestReadyingTheRepositorysLeadLeavesItsCheckoutAndItsModel(t *testing.T) {
 	// Act
 	got, err := h.o.readyMediator(context.Background(), productionRole, queueOf(t, h), dlog.Context{})
 
-	// Assert: the main checkout is never refreshed and the user's model and
-	// effort stand, but the lead is shown for its brief.
+	// Assert: the main checkout is never refreshed, the user's model and
+	// effort stand, and the lead is not shown for its brief.
 	if err != nil || got.ws != "ws-fixer" || len(h.checks.refreshed) != 0 || len(h.checks.efforts) != 0 || len(h.checks.agents) != 0 ||
-		!slices.Equal(h.checks.resumed, []ids.WorkspaceID{"ws-fixer"}) {
+		len(h.checks.resumed) != 0 {
 		t.Fatalf("readyMediator = (%+v, %v), refreshed %v, efforts %v, agents %v, resumed %v", got, err, h.checks.refreshed, h.checks.efforts, h.checks.agents, h.checks.resumed)
 	}
 }
@@ -529,6 +529,27 @@ func mediatorInSight(t *testing.T, h *harness, backlogged bool) {
 	record.Backlogged = backlogged
 	h.db.workspaces["ws-fixer"] = record
 	h.db.mu.Unlock()
+}
+
+func TestTheRepositorysLeadIsNeverShownByItsChecks(t *testing.T) {
+	// Arrange: a backlogged repository's lead; whether a lead may be
+	// backlogged is the owner's to rule, so its checks leave it as it is.
+	h := production(t)
+	owe(t, h)
+	h.db.mu.Lock()
+	record := h.db.workspaces["ws-fixer"]
+	record.Backlogged = true
+	h.db.workspaces["ws-fixer"] = record
+	h.db.mu.Unlock()
+
+	// Act
+	h.o.keepMediatorShown(context.Background(), productionRole, productionQueueOf(t, h))
+	_, err := h.o.readyMediator(context.Background(), productionRole, productionQueueOf(t, h), dlog.Context{})
+
+	// Assert
+	if err != nil || len(h.checks.resumed) != 0 {
+		t.Fatalf("readyMediator = %v, shown %v; want the lead left backlogged", err, h.checks.resumed)
+	}
 }
 
 func TestTheMediatorIsKeptInSightWhateverItsCheck(t *testing.T) {
