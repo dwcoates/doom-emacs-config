@@ -125,47 +125,47 @@ type fakeDB struct {
 	drainOwed map[wsm.RepoKey]bool
 	// checks is a real in-memory store every deploy check and remediation
 	// finish call goes to, so the harness keeps the store's own rules;
-	// mediationErr fails a check's read, dispatchErr a dispatch's record,
+	// deployCheckErr fails a check's read, dispatchErr a dispatch's record,
 	// and finishErr a remediation finish's record.
 	checks wsm.DB
 	// landingOpened, when set, is when the landing of every owed check
 	// began, standing in for a running merge the real store would find
-	// (wsm.Mediation.LandingStartedAt): the harness's queue is this fake's,
+	// (wsm.DeployCheck.LandingStartedAt): the harness's queue is this fake's,
 	// not the checks store's.
 	landingOpened time.Time
 	// spanChildrenErr fails ProductionChildrenOpenSince.
 	spanChildrenErr error
-	// endingErr fails RecordMediationEnding.
+	// endingErr fails RecordDeployCheckEnding.
 	endingErr error
-	// owedStartErr fails OwedMediationStart.
+	// owedStartErr fails OwedDeployCheckStart.
 	owedStartErr error
 	// deployingRecordErr fails RecordDeployingMerge, deployingReadErr
 	// DeployingMergeOf, and deployingEndErr EndDeployingMerge.
 	deployingRecordErr error
 	deployingReadErr   error
 	deployingEndErr    error
-	// mediatorRecordErr fails RecordMergeQueueLead.
-	mediatorRecordErr error
-	mediationErr      error
-	dispatchErr       error
-	// mediatorRepoErr fails LeadRepoOf for the merge queue.
-	mediatorRepoErr error
+	// leadRecordErr fails RecordMergeQueueLead.
+	leadRecordErr  error
+	deployCheckErr error
+	dispatchErr    error
+	// leadRepoErr fails LeadRepoOf for the merge queue.
+	leadRepoErr error
 	// leads is the fake's own lead state (LeadOf).
 	leads map[leadKey]wsm.Lead
 	// onRelease, when set, runs before each check's release, as a newer
 	// deploy racing it does.
 	onRelease func()
-	// windowErr fails RecordMediationWindow when set, and windowReadErr
-	// MediationWindowOf.
+	// windowErr fails RecordDeployCheckWindow when set, and windowReadErr
+	// DeployCheckWindowOf.
 	windowErr     error
 	windowReadErr error
 	// markErr fails RecordLogSiteMark.
 	markErr error
-	// promptMarkErr fails MarkMediationPrompted, and mediationReleaseErr
-	// ReleaseMediation.
-	promptMarkErr       error
-	mediationReleaseErr error
-	// escalateErr fails EscalateMediation.
+	// promptMarkErr fails MarkDeployCheckPrompted, and deployCheckReleaseErr
+	// ReleaseDeployCheck.
+	promptMarkErr         error
+	deployCheckReleaseErr error
+	// escalateErr fails EscalateDeployCheck.
 	escalateErr          error
 	remediationFinishErr error
 	// remediationFinishesErr fails RemediationFinishes.
@@ -472,9 +472,9 @@ func (f *fakeDB) UnpromotedGateFailures(ctx context.Context, repo wsm.RepoKey, m
 	return f.checks.UnpromotedGateFailures(ctx, repo, merge, failed)
 }
 
-func (f *fakeDB) OweMediation(ctx context.Context, repo wsm.RepoKey, at time.Time, version string) (*wsm.ReplacedMediation, error) {
+func (f *fakeDB) OweDeployCheck(ctx context.Context, repo wsm.RepoKey, at time.Time, version string) (*wsm.ReplacedDeployCheck, error) {
 	defer f.holdWritten()
-	return f.checks.OweMediation(ctx, repo, at, version)
+	return f.checks.OweDeployCheck(ctx, repo, at, version)
 }
 
 // holdWritten runs afterHoldWrite, when set, once a write that may move a
@@ -488,48 +488,48 @@ func (f *fakeDB) holdWritten() {
 	}
 }
 
-func (f *fakeDB) MarkMediationPrompted(ctx context.Context, repo wsm.RepoKey, owed, at time.Time, turn ids.TurnID) (bool, error) {
+func (f *fakeDB) MarkDeployCheckPrompted(ctx context.Context, repo wsm.RepoKey, owed, at time.Time, turn ids.TurnID) (bool, error) {
 	f.mu.Lock()
 	err := f.promptMarkErr
 	f.mu.Unlock()
 	if err != nil {
 		return false, err
 	}
-	return f.checks.MarkMediationPrompted(ctx, repo, owed, at, turn)
+	return f.checks.MarkDeployCheckPrompted(ctx, repo, owed, at, turn)
 }
 
-func (f *fakeDB) MarkMediationResumed(ctx context.Context, repo wsm.RepoKey, owed time.Time, turn ids.TurnID) (bool, error) {
+func (f *fakeDB) MarkDeployCheckResumed(ctx context.Context, repo wsm.RepoKey, owed time.Time, turn ids.TurnID) (bool, error) {
 	f.mu.Lock()
 	err := f.resumeMarkErr
 	f.mu.Unlock()
 	if err != nil {
 		return false, err
 	}
-	return f.checks.MarkMediationResumed(ctx, repo, owed, turn)
+	return f.checks.MarkDeployCheckResumed(ctx, repo, owed, turn)
 }
 
-func (f *fakeDB) EscalateMediation(ctx context.Context, repo wsm.RepoKey, owed time.Time, brief string) (bool, error) {
+func (f *fakeDB) EscalateDeployCheck(ctx context.Context, repo wsm.RepoKey, owed time.Time, brief string) (bool, error) {
 	f.mu.Lock()
 	err := f.escalateErr
 	f.mu.Unlock()
 	if err != nil {
 		return false, err
 	}
-	return f.checks.EscalateMediation(ctx, repo, owed, brief)
+	return f.checks.EscalateDeployCheck(ctx, repo, owed, brief)
 }
 
-func (f *fakeDB) ReleaseMediation(ctx context.Context, repo wsm.RepoKey, owed time.Time) (wsm.MediationRelease, error) {
+func (f *fakeDB) ReleaseDeployCheck(ctx context.Context, repo wsm.RepoKey, owed time.Time) (wsm.DeployCheckRelease, error) {
 	f.mu.Lock()
-	hook, err := f.onRelease, f.mediationReleaseErr
+	hook, err := f.onRelease, f.deployCheckReleaseErr
 	f.mu.Unlock()
 	if hook != nil {
 		hook()
 	}
 	if err != nil {
-		return wsm.MediationRelease{}, err
+		return wsm.DeployCheckRelease{}, err
 	}
 	defer f.holdWritten()
-	return f.checks.ReleaseMediation(ctx, repo, owed)
+	return f.checks.ReleaseDeployCheck(ctx, repo, owed)
 }
 
 func (f *fakeDB) RecordDeployingMerge(ctx context.Context, m wsm.DeployingMerge) (*wsm.DeployingMerge, error) {
@@ -577,14 +577,14 @@ func (f *fakeDB) UncheckedDeployingMerges(ctx context.Context) ([]wsm.DeployingM
 	return f.checks.UncheckedDeployingMerges(ctx)
 }
 
-func (f *fakeDB) MediationOf(ctx context.Context, repo wsm.RepoKey) (*wsm.Mediation, error) {
+func (f *fakeDB) DeployCheckOf(ctx context.Context, repo wsm.RepoKey) (*wsm.DeployCheck, error) {
 	f.mu.Lock()
-	err := f.mediationErr
+	err := f.deployCheckErr
 	f.mu.Unlock()
 	if err != nil {
 		return nil, err
 	}
-	m, err := f.checks.MediationOf(ctx, repo)
+	m, err := f.checks.DeployCheckOf(ctx, repo)
 	if m == nil || err != nil {
 		return m, err
 	}
@@ -646,8 +646,8 @@ func (f *fakeDB) LeadOf(_ context.Context, kind wsm.SpaceKind, repo ids.RepoID) 
 func (f *fakeDB) LeadRepoOf(_ context.Context, kind wsm.SpaceKind, ws ids.WorkspaceID) (ids.RepoID, bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if kind == wsm.SpaceMergeQueue && f.mediatorRepoErr != nil {
-		return "", false, f.mediatorRepoErr
+	if kind == wsm.SpaceMergeQueue && f.leadRepoErr != nil {
+		return "", false, f.leadRepoErr
 	}
 	for key, lead := range f.leads {
 		if key.kind == kind && lead.Workspace == ws {
@@ -663,8 +663,8 @@ func (f *fakeDB) LeadRepoOf(_ context.Context, kind wsm.SpaceKind, ws ids.Worksp
 func (f *fakeDB) RecordMergeQueueLead(_ context.Context, _ wsm.RepoKey, ws ids.WorkspaceID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.mediatorRecordErr != nil {
-		return f.mediatorRecordErr
+	if f.leadRecordErr != nil {
+		return f.leadRecordErr
 	}
 	record, found := f.workspaces[ws]
 	if !found {
@@ -822,24 +822,24 @@ func (f *fakeDB) MarkEscalationTold(ctx context.Context, repo wsm.RepoKey, owed 
 	return f.checks.MarkEscalationTold(ctx, repo, owed)
 }
 
-func (f *fakeDB) RecordMediationEnding(ctx context.Context, repo wsm.RepoKey, owed time.Time, ending wsm.DeployEnding) (bool, error) {
+func (f *fakeDB) RecordDeployCheckEnding(ctx context.Context, repo wsm.RepoKey, owed time.Time, ending wsm.DeployEnding) (bool, error) {
 	f.mu.Lock()
 	err := f.endingErr
 	f.mu.Unlock()
 	if err != nil {
 		return false, err
 	}
-	return f.checks.RecordMediationEnding(ctx, repo, owed, ending)
+	return f.checks.RecordDeployCheckEnding(ctx, repo, owed, ending)
 }
 
-func (f *fakeDB) OwedMediationStart(ctx context.Context, repo wsm.RepoKey) (time.Time, bool, error) {
+func (f *fakeDB) OwedDeployCheckStart(ctx context.Context, repo wsm.RepoKey) (time.Time, bool, error) {
 	f.mu.Lock()
 	err := f.owedStartErr
 	f.mu.Unlock()
 	if err != nil {
 		return time.Time{}, false, err
 	}
-	return f.checks.OwedMediationStart(ctx, repo)
+	return f.checks.OwedDeployCheckStart(ctx, repo)
 }
 
 // aFixerTurn is a fixer's brief for a dispatch a test records by hand.
@@ -849,14 +849,14 @@ func (f *fakeDB) RecordFixerTurn(ctx context.Context, repo wsm.RepoKey, owed tim
 	return f.checks.RecordFixerTurn(ctx, repo, owed, turn)
 }
 
-func (f *fakeDB) DispatchMediation(ctx context.Context, repo wsm.RepoKey, owed, at time.Time, turn wsm.FixerTurn) (bool, error) {
+func (f *fakeDB) DispatchDeployCheck(ctx context.Context, repo wsm.RepoKey, owed, at time.Time, turn wsm.FixerTurn) (bool, error) {
 	f.mu.Lock()
 	err := f.dispatchErr
 	f.mu.Unlock()
 	if err != nil {
 		return false, err
 	}
-	return f.checks.DispatchMediation(ctx, repo, owed, at, turn)
+	return f.checks.DispatchDeployCheck(ctx, repo, owed, at, turn)
 }
 
 func (f *fakeDB) BeginRemediationFinish(ctx context.Context, rf wsm.RemediationFinish) (wsm.RemediationFinish, error) {
@@ -897,14 +897,14 @@ func (f *fakeDB) CheckedThrough(ctx context.Context, repo wsm.RepoKey) (time.Tim
 	return f.checks.CheckedThrough(ctx, repo)
 }
 
-func (f *fakeDB) RecordMediationWindow(ctx context.Context, repo wsm.RepoKey, owed time.Time, w wsm.CheckWindow) (bool, error) {
+func (f *fakeDB) RecordDeployCheckWindow(ctx context.Context, repo wsm.RepoKey, owed time.Time, w wsm.CheckWindow) (bool, error) {
 	f.mu.Lock()
 	err := f.windowErr
 	f.mu.Unlock()
 	if err != nil {
 		return false, err
 	}
-	return f.checks.RecordMediationWindow(ctx, repo, owed, w)
+	return f.checks.RecordDeployCheckWindow(ctx, repo, owed, w)
 }
 
 func (f *fakeDB) RecordLogSiteMark(ctx context.Context, now func() time.Time) (time.Time, error) {
@@ -917,14 +917,14 @@ func (f *fakeDB) RecordLogSiteMark(ctx context.Context, now func() time.Time) (t
 	return f.checks.RecordLogSiteMark(ctx, now)
 }
 
-func (f *fakeDB) MediationWindowOf(ctx context.Context, repo wsm.RepoKey) (wsm.CheckWindow, bool, error) {
+func (f *fakeDB) DeployCheckWindowOf(ctx context.Context, repo wsm.RepoKey) (wsm.CheckWindow, bool, error) {
 	f.mu.Lock()
 	err := f.windowReadErr
 	f.mu.Unlock()
 	if err != nil {
 		return wsm.CheckWindow{}, false, err
 	}
-	return f.checks.MediationWindowOf(ctx, repo)
+	return f.checks.DeployCheckWindowOf(ctx, repo)
 }
 
 func (f *fakeDB) PassRemediationGate(ctx context.Context, ws ids.WorkspaceID, head string, at time.Time) (bool, error) {
@@ -951,10 +951,10 @@ func (f *fakeDB) RemediationFinishes(ctx context.Context) ([]wsm.RemediationFini
 }
 
 // DeployCheckHoldOf reads the hold from the checks' real store, failing as
-// a check's read does (mediationErr) or on its own (deployCheckHoldErr).
+// a check's read does (deployCheckErr) or on its own (deployCheckHoldErr).
 func (f *fakeDB) DeployCheckHoldOf(ctx context.Context, repo wsm.RepoKey) (wsm.DeployCheckHold, error) {
 	f.mu.Lock()
-	err := errors.Join(f.mediationErr, f.deployCheckHoldErr)
+	err := errors.Join(f.deployCheckErr, f.deployCheckHoldErr)
 	f.mu.Unlock()
 	if err != nil {
 		return wsm.DeployCheckHold{}, err
@@ -4105,7 +4105,7 @@ type harness struct {
 	rollout         *fakeRollout
 	// checks is the deploy check workspaces' fake; logs answers ReadLogs.
 	checks *fakeDeployChecks
-	// children makes the production mediator's children; sites answers the
+	// children makes the repository lead's children; sites answers the
 	// production checks' log site windows.
 	children   *fakeChildren
 	sites      *fakeTally
@@ -4815,7 +4815,7 @@ func (h *harness) deps() Deps {
 		LogSites:           h.sites,
 		ReadLogs: func(_ context.Context, _ string, since, until time.Time) ([]LogRecord, error) {
 			// A WINDOW HOLDS A WARNING UNLESS A TEST SAYS OTHERWISE, so a
-			// round tells the mediator: a window with none releases the
+			// round tells the lead: a window with none releases the
 			// check without it (releaseQuiet).
 			if h.logRecords == nil {
 				return []LogRecord{rec("warn", "daemon.standing", "a warning every window of these tests holds")}, nil
@@ -5428,16 +5428,16 @@ func (f *fakeDB) RequireNoOpenChildren(_ context.Context, ws ...ids.WorkspaceID)
 type fakeMeter struct {
 	mu  sync.Mutex
 	got []string
-	// chainTook is each recorded mediation chain's duration, in order.
+	// chainTook is each recorded deploy check chain's duration, in order.
 	chainTook []time.Duration
 	// heads is each recorded stay at a queue's head, "<exit>", in order;
 	// headTook their durations.
 	heads    []string
 	headTook []time.Duration
-	// compactionTook is each recorded mediator compaction's duration, in
+	// compactionTook is each recorded lead compaction's duration, in
 	// order.
 	compactionTook []time.Duration
-	// activityTook is each recorded mediator activity's duration, in order;
+	// activityTook is each recorded lead activity's duration, in order;
 	// holdTook each deploy hold's.
 	activityTook []time.Duration
 	holdTook     []time.Duration
@@ -5488,7 +5488,7 @@ type fakeChildren struct {
 	closeErr    error
 }
 
-func (f *fakeChildren) CreateChild(_ context.Context, _ string, mediator ids.WorkspaceID, name, prompt string) (wsm.Workspace, error) {
+func (f *fakeChildren) CreateChild(_ context.Context, _ string, lead ids.WorkspaceID, name, prompt string) (wsm.Workspace, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.createErrAt == len(f.made)+1 {
@@ -5529,13 +5529,13 @@ func (f *fakeMeter) ObserveMergeSpan(span, outcome string, took time.Duration) {
 	f.got = append(f.got, span+":"+outcome)
 }
 
-func (f *fakeMeter) ObserveMediationSpan(span, outcome string, took time.Duration) {
+func (f *fakeMeter) ObserveDeployCheckSpan(span, outcome string, took time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.got = append(f.got, "mediation:"+span+":"+outcome)
+	f.got = append(f.got, "deploy check:"+span+":"+outcome)
 }
 
-func (f *fakeMeter) ObserveMediationChain(outcome string, redeploys int, took time.Duration) {
+func (f *fakeMeter) ObserveDeployCheckChain(outcome string, redeploys int, took time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.got = append(f.got, fmt.Sprintf("chain:%s:%d", outcome, redeploys))
@@ -5592,23 +5592,23 @@ func (f *fakeMeter) CountQueueChange(change, cause string) {
 	f.got = append(f.got, "change:"+change+":"+cause)
 }
 
-func (f *fakeMeter) ObserveMediatorTurnTokens(phase, kind string, tokens uint64) {
+func (f *fakeMeter) ObserveLeadTurnTokens(phase, kind string, tokens uint64) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.got = append(f.got, fmt.Sprintf("mediator_tokens:%s:%s:%d", phase, kind, tokens))
+	f.got = append(f.got, fmt.Sprintf("lead_tokens:%s:%s:%d", phase, kind, tokens))
 }
 
-func (f *fakeMeter) ObserveMediatorCompaction(outcome string, took time.Duration) {
+func (f *fakeMeter) ObserveLeadCompaction(outcome string, took time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.got = append(f.got, "mediator_compaction:"+outcome)
+	f.got = append(f.got, "lead_compaction:"+outcome)
 	f.compactionTook = append(f.compactionTook, took)
 }
 
-func (f *fakeMeter) ObserveMediatorActivity(activity, outcome string, took time.Duration) {
+func (f *fakeMeter) ObserveLeadActivity(activity, outcome string, took time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.got = append(f.got, "mediator_activity:"+activity+":"+outcome)
+	f.got = append(f.got, "lead_activity:"+activity+":"+outcome)
 	f.activityTook = append(f.activityTook, took)
 }
 
@@ -5619,7 +5619,7 @@ func (f *fakeMeter) ObserveDeployHold(took time.Duration) {
 	f.holdTook = append(f.holdTook, took)
 }
 
-// activityDurations answers every recorded mediator activity's duration, in
+// activityDurations answers every recorded lead activity's duration, in
 // order.
 func (f *fakeMeter) activityDurations() []time.Duration {
 	f.mu.Lock()
@@ -5640,10 +5640,10 @@ func (f *fakeMeter) CountRaceFinding(event string) {
 	f.got = append(f.got, "race_finding:"+event)
 }
 
-func (f *fakeMeter) CountMediatorRun(outcome string) {
+func (f *fakeMeter) CountLeadRun(outcome string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.got = append(f.got, "mediator_run:"+outcome)
+	f.got = append(f.got, "lead_run:"+outcome)
 }
 
 func (f *fakeMeter) all() []string {
@@ -5804,13 +5804,13 @@ type autoCompactionSet struct {
 // each made workspace is registered in the harness's store under the
 // repository REPO, and every call is recorded.
 type fakeDeployChecks struct {
-	// onCreate, when set, runs inside each CreateMediator before the
-	// mediator is made.
+	// onCreate, when set, runs inside each CreateLead before the
+	// lead is made.
 	onCreate func()
 	mu       sync.Mutex
 	db       *fakeDB
 	repo     wsm.RepoID
-	// key answers the harness's queue key, which the mediator's standing is
+	// key answers the harness's queue key, which the lead's standing is
 	// recorded under.
 	key func() wsm.RepoKey
 	// made names every workspace made, in order; createErr fails a make.
@@ -5854,22 +5854,22 @@ type fakeDeployChecks struct {
 	// whether the role was recorded then; effortErr fails one.
 	efforts   []string
 	effortErr error
-	// agents are the mediator configs every create and readying was given,
+	// agents are the lead configs every create and readying was given,
 	// in order.
-	agents []*repoconfigv1.MediatorAgent
+	agents []*repoconfigv1.LeadAgent
 	// onEffort, when set, runs as the effort is set, before effortErr is
 	// answered: a test cuts the caller's context there.
 	onEffort func()
 }
 
-func (f *fakeDeployChecks) SetMediatorAgent(ctx context.Context, ws ids.WorkspaceID, agent *repoconfigv1.MediatorAgent) error {
+func (f *fakeDeployChecks) SetLeadAgent(ctx context.Context, ws ids.WorkspaceID, agent *repoconfigv1.LeadAgent) error {
 	_, standing, err := f.db.LeadOf(ctx, wsm.SpaceMergeQueue, f.repo)
 	if err != nil {
 		return err
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.efforts = append(f.efforts, fmt.Sprintf("mediator:%s:standing=%v", ws, standing))
+	f.efforts = append(f.efforts, fmt.Sprintf("lead:%s:standing=%v", ws, standing))
 	f.agents = append(f.agents, agent)
 	if f.onEffort != nil {
 		f.onEffort()
@@ -5891,7 +5891,7 @@ func (f *fakeDeployChecks) make(prefix, name string) (wsm.Workspace, error) {
 	return ws, nil
 }
 
-func (f *fakeDeployChecks) CreateMediator(ctx context.Context, _ string, agent *repoconfigv1.MediatorAgent) (wsm.Workspace, error) {
+func (f *fakeDeployChecks) CreateLead(ctx context.Context, _ string, agent *repoconfigv1.LeadAgent) (wsm.Workspace, error) {
 	f.mu.Lock()
 	f.agents = append(f.agents, agent)
 	f.mu.Unlock()

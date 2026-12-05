@@ -1339,6 +1339,20 @@ describe("the menu's own controls, clicked", () => {
   });
 });
 
+describe("a repository's lead refused out of the open workspaces", () => {
+  const LEAD = { case: "repositoryLead", value: {} } as never;
+  it.each([
+    ["close", () => closeWorkspaceRefusal(LEAD)],
+    ["nuke", () => nukeWorkspaceRefusal(LEAD)],
+    ["kill", () => killWorkspaceRefusal(LEAD)],
+    ["hide", () => setWorkspaceBackloggedRefusal(LEAD)],
+  ])("words the %s refusal", (gesture, word) => {
+    expect(word()).toBe(
+      `${gesture} refused: this is the repository's lead, which always stays open; fold the repository to put it away`,
+    );
+  });
+});
+
 describe("an arm no wording table knows", () => {
   /** Each per-endpoint wording function, with an arm none of them declares. */
   const WORDINGS: ReadonlyArray<readonly [string, (cause: never) => string]> = [

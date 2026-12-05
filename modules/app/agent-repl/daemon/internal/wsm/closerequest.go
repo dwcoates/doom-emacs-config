@@ -80,9 +80,15 @@ func (s *store) RequestClose(ctx context.Context, id WorkspaceID, request CloseR
 	if !request.By.IsGesture() {
 		return fmt.Errorf("wsm: a close request by %q cannot stand; only a user's or an agent's can", request.By)
 	}
-	return s.setWorkspaceColumns(ctx, "daemon.wsm.request_close", id, dlog.Context{"at": request.At, "by": string(request.By)},
-		workspaceColumn{name: "close_requested_at", value: sqlrows.Nanos(request.At)},
-		workspaceColumn{name: "close_requested_by", value: string(request.By)})
+	return s.write(ctx, "daemon.wsm.request_close", dlog.Context{"workspace": string(id), "at": request.At, "by": string(request.By)}, func(ctx context.Context, tx *sql.Tx) error {
+		// A REPOSITORY'S LEAD IS NEVER ASKED TO CLOSE (family.go).
+		if err := refuseRepositoryLead(ctx, tx, id); err != nil {
+			return err
+		}
+		return updateWorkspaceColumns(ctx, tx, id,
+			workspaceColumn{name: "close_requested_at", value: sqlrows.Nanos(request.At)},
+			workspaceColumn{name: "close_requested_by", value: string(request.By)})
+	})
 }
 
 // WithdrawCloseRequest clears the workspace's standing close request and

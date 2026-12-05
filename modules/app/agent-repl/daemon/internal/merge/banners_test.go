@@ -33,10 +33,10 @@ type fakeBanners struct {
 	toldAt []int
 }
 
-func (b *fakeBanners) Mediated(ws ids.WorkspaceID, summary string) {
+func (b *fakeBanners) Checked(ws ids.WorkspaceID, summary string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.raised = append(b.raised, raisedBanner{ws: ws, kind: desktopnotify.KindDeployMediated, text: summary})
+	b.raised = append(b.raised, raisedBanner{ws: ws, kind: desktopnotify.KindDeployChecked, text: summary})
 }
 
 func (b *fakeBanners) Resolved(ws ids.WorkspaceID, end desktopnotify.MergeEnd, summary string) {

@@ -29,18 +29,18 @@ func TestReleasingACheckTellsItsVerdictToTheLandingsItCovers(t *testing.T) {
 		outcome      string
 		wantApproved bool
 	}{
-		{name: "an approval", outcome: MediationApproved, wantApproved: true},
-		{name: "a deploy that changed nothing", outcome: MediationUnchanged, wantApproved: true},
-		{name: "a quiet window", outcome: MediationQuiet, wantApproved: true},
-		{name: "the repository checking its deploys no more", outcome: MediationUnmediated, wantApproved: true},
-		{name: "an escalation released", outcome: MediationEscalated},
+		{name: "an approval", outcome: DeployCheckApproved, wantApproved: true},
+		{name: "a deploy that changed nothing", outcome: DeployCheckUnchanged, wantApproved: true},
+		{name: "a quiet window", outcome: DeployCheckQuiet, wantApproved: true},
+		{name: "the repository checking its deploys no more", outcome: DeployCheckUnchecked, wantApproved: true},
+		{name: "an escalation released", outcome: DeployCheckEscalated},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			h := checked(t)
 			owe(t, h)
-			withMediator(t, h)
+			withLead(t, h)
 			recordLandings(t, h, map[ids.WorkspaceID]time.Time{
 				"ws-early":  deployStarted.Add(-time.Hour),
 				"ws-latest": deployStarted.Add(-time.Minute),
@@ -48,7 +48,7 @@ func TestReleasingACheckTellsItsVerdictToTheLandingsItCovers(t *testing.T) {
 			})
 
 			// Act
-			released, err := h.o.releaseCheck(context.Background(), mediationKey(h), *owedCheck(t, h), tt.outcome)
+			released, err := h.o.releaseCheck(context.Background(), deployCheckKey(h), *owedCheck(t, h), tt.outcome)
 
 			// Assert
 			if err != nil || !released {
@@ -59,7 +59,7 @@ func TestReleasingACheckTellsItsVerdictToTheLandingsItCovers(t *testing.T) {
 				t.Fatalf("verdicts = %v, want one", verdicts)
 			}
 			got := verdicts[0]
-			if got.Approved != tt.wantApproved || got.Outcome != tt.outcome || got.Repo != mediationKey(h) {
+			if got.Approved != tt.wantApproved || got.Outcome != tt.outcome || got.Repo != deployCheckKey(h) {
 				t.Fatalf("verdict = %+v, want approved %v for %s", got, tt.wantApproved, tt.outcome)
 			}
 			if len(got.Landed) != 2 || (got.Landed[0] != "ws-early" && got.Landed[1] != "ws-early") ||
@@ -74,13 +74,13 @@ func TestACheckAReplacementReleasedNothingOfTellsNoVerdict(t *testing.T) {
 	// Arrange
 	h := checked(t)
 	owe(t, h)
-	withMediator(t, h)
+	withLead(t, h)
 	recordLandings(t, h, map[ids.WorkspaceID]time.Time{"ws-a": deployStarted.Add(-time.Minute)})
 	m := *owedCheck(t, h)
 	m.OwedAt = deployStarted.Add(-time.Minute)
 
 	// Act
-	released, err := h.o.releaseCheck(context.Background(), mediationKey(h), m, MediationApproved)
+	released, err := h.o.releaseCheck(context.Background(), deployCheckKey(h), m, DeployCheckApproved)
 
 	// Assert
 	if err != nil || released {
@@ -95,10 +95,10 @@ func TestACheckCoveringNoLandingTellsNoVerdict(t *testing.T) {
 	// Arrange
 	h := checked(t)
 	owe(t, h)
-	withMediator(t, h)
+	withLead(t, h)
 
 	// Act
-	_, err := h.o.releaseCheck(context.Background(), mediationKey(h), *owedCheck(t, h), MediationApproved)
+	_, err := h.o.releaseCheck(context.Background(), deployCheckKey(h), *owedCheck(t, h), DeployCheckApproved)
 
 	// Assert
 	if err != nil || len(h.judged.verdicts()) != 0 {
@@ -110,7 +110,7 @@ func TestReleasingACheckWithNoVerdictOutcomePanics(t *testing.T) {
 	// Arrange
 	h := checked(t)
 	owe(t, h)
-	withMediator(t, h)
+	withLead(t, h)
 	recordLandings(t, h, map[ids.WorkspaceID]time.Time{"ws-a": deployStarted.Add(-time.Minute)})
 
 	// Act
@@ -120,21 +120,21 @@ func TestReleasingACheckWithNoVerdictOutcomePanics(t *testing.T) {
 			t.Fatal("releaseCheck as superseded did not panic: it is no verdict on a deploy")
 		}
 	}()
-	_, _ = h.o.releaseCheck(context.Background(), mediationKey(h), *owedCheck(t, h), MediationSuperseded)
+	_, _ = h.o.releaseCheck(context.Background(), deployCheckKey(h), *owedCheck(t, h), DeployCheckSuperseded)
 }
 
 func TestACheckWhoseLandingsCannotBeReadTellsNoVerdictAndRecordsIt(t *testing.T) {
 	// Arrange
 	h := checked(t)
 	owe(t, h)
-	withMediator(t, h)
+	withLead(t, h)
 	recordLandings(t, h, map[ids.WorkspaceID]time.Time{"ws-a": deployStarted.Add(-time.Minute)})
 	m := *owedCheck(t, h)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
 	// Act
-	h.o.judgeLandings(ctx, mediationKey(h), m, MediationApproved)
+	h.o.judgeLandings(ctx, deployCheckKey(h), m, DeployCheckApproved)
 
 	// Assert
 	if verdicts := h.judged.verdicts(); len(verdicts) != 0 {

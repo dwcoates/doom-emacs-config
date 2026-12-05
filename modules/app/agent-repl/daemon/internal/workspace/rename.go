@@ -85,7 +85,7 @@ type Renamed struct {
 // workspace falls free, holding its prompts while it moves.
 //
 // The requested name follows a supplied create name's rule and takes the
-// same prefix (ValidateSuppliedName, suppliedBranch), save a mediator's own
+// same prefix (ValidateSuppliedName, suppliedBranch), save a lead's own
 // role's name (renamedTo). It is refused when
 // another workspace holds it as its name or branch, or a pending reservation
 // or claim holds it (holdersLocked); a move is refused while a merge names the

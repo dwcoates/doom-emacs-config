@@ -602,7 +602,7 @@ func TestEveryKindOfBannerIsReadAloud(t *testing.T) {
 			NewTurnBanners(TurnDeps{Endings: endings, Poster: n, Summaries: &fakeSummaries{}, Log: dlog.NewTestLogger()}).OnTurnEnded("ws1", "t1", wsm.CloseCompleted)
 		}},
 		{name: "a merge failed", raise: func(n *Notifier) { NewMergeBanners(n, dlog.NewTestLogger()).Resolved("ws1", MergeFailed, "failed") }},
-		{name: "a deploy mediated", raise: func(n *Notifier) { NewMergeBanners(n, dlog.NewTestLogger()).Mediated("ws1", "escalated") }},
+		{name: "a deploy checked", raise: func(n *Notifier) { NewMergeBanners(n, dlog.NewTestLogger()).Checked("ws1", "escalated") }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

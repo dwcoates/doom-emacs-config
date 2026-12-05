@@ -150,7 +150,7 @@ func TestChildGettersReadsTheGeneratedCode(t *testing.T) {
 	got := childGetters(t, generated)
 
 	// Assert: the refusals' child lists are lists; a roster row's getter is not.
-	// GetDispatch also answers the deploy mediation's dispatch, which has no
+	// GetDispatch also answers the deploy check's dispatch, which has no
 	// children, so it is a list getter by the production dispatch's.
 	for _, list := range []string{"GetHasOpenChildren", "GetHasChildren", "GetDispatch"} {
 		if !got[list] {

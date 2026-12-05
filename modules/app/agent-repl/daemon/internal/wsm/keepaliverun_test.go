@@ -213,7 +213,7 @@ func TestEndKeepaliveRun(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
-			ws := testWorkspace(t, s)
+			ws := testLinkedWorkspace(t, s)
 			tt.arrange(t, s, ws.ID)
 			// Act
 			got, ended, err := s.EndKeepaliveRun(context.Background(), ws.ID, tt.ending)

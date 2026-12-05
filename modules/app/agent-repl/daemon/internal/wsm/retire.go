@@ -26,7 +26,7 @@ import (
 // found, and writes nothing.
 func (s *store) RetireRepository(ctx context.Context, id RepoID) (RetireReport, error) {
 	return s.deleteRepository(ctx, "daemon.wsm.retire_repository", id, append([]inUseCheck{
-		{"open workspaces", `SELECT count(*) FROM workspaces WHERE repo_id = ? AND closed = 0 AND leads NOT IN ('subsection', 'one_shots')`, false},
+		{"open workspaces", `SELECT count(*) FROM workspaces WHERE repo_id = ? AND closed = 0 AND leads NOT IN ('repository', 'subsection', 'one_shots')`, false},
 		{"undelivered held prompts", `SELECT count(*) FROM held_prompts JOIN workspaces ON workspaces.id = held_prompts.workspace_id
 		   WHERE workspaces.repo_id = ? AND held_prompts.tombstone_kind IS NULL`, false},
 	}, mergeWorkChecks...))

@@ -32,9 +32,9 @@ func TestAProductionPauseAnswersWhatItStoppedAndRestatesTheChip(t *testing.T) {
 		paused merge.ProductionPaused
 		check  func(*agentreplv1.UpdateProductionPauseSuccessPaused) bool
 	}{
-		{name: "a pause that interrupted the mediator names it", paused: merge.ProductionPaused{Interrupted: "ws-mediator", Dropped: 2},
+		{name: "a pause that interrupted the lead names it", paused: merge.ProductionPaused{Interrupted: "ws-lead", Dropped: 2},
 			check: func(p *agentreplv1.UpdateProductionPauseSuccessPaused) bool {
-				return p.GetInterrupted().GetId() == "ws-mediator" && p.GetDroppedSpans() == 2
+				return p.GetInterrupted().GetId() == "ws-lead" && p.GetDroppedSpans() == 2
 			}},
 		{name: "a pause that interrupted nothing leaves it unset", paused: merge.ProductionPaused{},
 			check: func(p *agentreplv1.UpdateProductionPauseSuccessPaused) bool {

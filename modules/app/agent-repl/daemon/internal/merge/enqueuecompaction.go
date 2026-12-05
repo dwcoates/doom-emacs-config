@@ -37,7 +37,7 @@ import (
 // runs on the model restored.
 //
 // A merge that lands directly (a deploy remediation's, FinishRemediation)
-// never passes through here: the deploy mediator keeps its own model.
+// never passes through here: the merge queue lead keeps its own model.
 
 // BriefEnqueueCompaction is the instructions of the compaction a workspace's
 // merge enters the queue behind: what the summary must keep for the

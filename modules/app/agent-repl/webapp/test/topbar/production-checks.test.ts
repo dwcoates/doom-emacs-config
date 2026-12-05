@@ -172,7 +172,7 @@ const pauseSuccess = (): UpdateProductionPauseResponse =>
   create(UpdateProductionPauseResponseSchema, { result: { case: "success", value: { applied: { case: "paused", value: { droppedSpans: 1 } } } } });
 
 const runSuccess = (): RunProductionCheckResponse =>
-  create(RunProductionCheckResponseSchema, { result: { case: "success", value: { mediator: { id: "ws-mediator", dir: "/w/m" } } } });
+  create(RunProductionCheckResponseSchema, { result: { case: "success", value: { lead: { id: "ws-lead", dir: "/w/m" } } } });
 
 describe("the production-checks chip's menu", () => {
   it("opens on a click, drawing the auto row above the run row and asking nothing", () => {

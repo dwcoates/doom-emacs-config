@@ -97,7 +97,7 @@ func TestAGateLogDirectoryThatCannotBeReadEscalatesTheCheck(t *testing.T) {
 	}
 
 	// Act
-	h.o.Mediate(context.Background())
+	h.o.Check(context.Background())
 
 	// Assert
 	assertBriefFailureEscalated(t, h, "the deploy check's brief could not be composed", "")
@@ -121,7 +121,7 @@ func TestTheIntakesBriefNamesTheLastGatesLog(t *testing.T) {
 			if tc.gate {
 				writeGate(t, mkdir(t, LogsDir(h.stateDir)), "aa-tests-1.log", reuseLog(670, 0), deployStarted.Add(-time.Minute))
 			}
-			q, _, _ := h.o.checkedQueueOf(context.Background(), mediationKey(h))
+			q, _, _ := h.o.checkedQueueOf(context.Background(), deployCheckKey(h))
 
 			// Act
 			_, _, _, err := h.o.intakeBrief(context.Background(), q, *owedCheck(t, h))

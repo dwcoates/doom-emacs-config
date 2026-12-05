@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # land-direct.sh — land branches straight on a repository's main branch, for a
 # workspace holding the repository's queue bypass mode
-# (agentrepl.v1.UpdateQueueBypassMode), and for the deploy mediator. The
+# (agentrepl.v1.UpdateQueueBypassMode), and for the merge queue lead. The
 # workspace's agent has paused the queue before landing
 # (metaprompt-queue-bypass.md); this script gates and lands.
 #
@@ -98,7 +98,7 @@ esac
 # branch's tip is never on main's first-parent chain, while a branch that is
 # an older commit of main with none of its own is, and the gate refuses it as
 # not rebased. A tip that IS main's head merges nothing either way, and
-# completes, so a mediator that brought its landed branch to main's tip
+# completes, so a lead that brought its landed branch to main's tip
 # finishes its landing without a second changelog line.
 if $completing; then
   head=$(git -C "$main" rev-parse HEAD) || die "could not read the head of $target"

@@ -205,7 +205,7 @@ func (v *verbs) registerRow(ctx context.Context, dir string, facts wsm.RegisterF
 	// long as its main worktree is a registered workspace, and the registry
 	// mints a repository only from that registration (wsm.ensureRepo), so a
 	// linked worktree's announcement registers the main worktree before
-	// itself -- born closed, existing without being opened.
+	// itself, as the repository's open lead.
 	if !wsm.IsMainWorktree(normalized, facts.RepoDir) {
 		if _, err := v.ensureMainWorktree(ctx, global, facts.RepoDir, facts.DefaultBranch); err != nil {
 			return wsm.Workspace{}, false, err
@@ -423,8 +423,9 @@ func (v *verbs) repositoryOfWorktree(ctx context.Context, log dlog.Logger, norma
 // does not belong to (repositoryOfWorktree).
 var ErrRepositoryMismatch = errors.New("the worktree does not belong to the named repository")
 
-// ensureMainWorktree registers the repository's main worktree at repoDir as a
-// workspace BORN CLOSED, unless the registry already holds a workspace there
+// ensureMainWorktree registers the repository's main worktree at repoDir as
+// its OPEN lead, never closed (owner ruling, 2026-12-05: a repository's lead
+// is never backlogged or closed), unless the registry already holds a workspace there
 // (open or closed, which is left exactly as it stands). It answers whether it
 // registered one, and publishes no roster: its caller does.
 //
@@ -432,8 +433,8 @@ var ErrRepositoryMismatch = errors.New("the worktree does not belong to the name
 // workspace: every registration of a linked worktree runs it first, and so
 // does the boot for every repository it inherits (EnsureMainWorktrees). The
 // lookup and the registration are two steps, and the race between them is
-// harmless: registration is idempotent by directory, and a born-closed
-// registration of a row that appeared meanwhile answers that row untouched.
+// harmless: registration is idempotent by directory, and a registration of a
+// row that appeared meanwhile answers that row untouched.
 func (v *verbs) ensureMainWorktree(ctx context.Context, log dlog.Logger, repoDir, defaultBranch string) (bool, error) {
 	_, err := v.deps.DB.WorkspaceByDir(ctx, repoDir)
 	switch {
@@ -449,18 +450,17 @@ func (v *verbs) ensureMainWorktree(ctx context.Context, log dlog.Logger, repoDir
 	main, _, err := v.registerRow(ctx, repoDir, wsm.RegisterFacts{
 		RepoDir:       repoDir,
 		DefaultBranch: defaultBranch,
-		Closure:       &wsm.Closure{At: v.now(), By: wsm.CloseByDaemon},
 	})
 	if err != nil {
 		return true, fmt.Errorf("ensure the main worktree %q: %w", repoDir, err)
 	}
-	log.Info(opRegister, "registered the repository's main worktree as a closed workspace", dlog.Context{
+	log.Info(opRegister, "registered the repository's main worktree as its open lead", dlog.Context{
 		"repo_dir": repoDir, "workspace": string(main.ID),
 	})
 	return true, nil
 }
 
-// EnsureMainWorktrees registers, born closed, the main worktree of every
+// EnsureMainWorktrees registers, as its open lead, the main worktree of every
 // repository the registry holds without one. It is the boot's half of the
 // main-worktree guarantee: a registry written before the guarantee existed
 // holds repositories whose main worktree was never registered, and this is

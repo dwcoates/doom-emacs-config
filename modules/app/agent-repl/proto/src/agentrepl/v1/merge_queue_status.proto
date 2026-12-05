@@ -25,7 +25,7 @@ option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
 // resolving_conflicts; every other merge out of line awaits its repair's slot.
 // A LANDED MERGE WHOSE DEPLOY A DEPLOY CHECK IS OWED OF
 // (repoconfig.v1.LifecycleConfig.deploy_checks) stays listed as running its
-// deploying step until the check ends: the deploy mediator approves,
+// deploying step until the check ends: the merge queue lead approves,
 // escalates or dispatches, or the check is released without its word. It
 // stands at the front, ahead of the line, and holds the queue's head from its
 // landing until then, so no merge of the line runs beside it.
@@ -159,7 +159,7 @@ message MergeQueueStatusAdvance {
     // and keep their work in flight, but none lands until the chain's intake
     // approves or escalates. A paused queue answers `paused` even while a
     // check is owed.
-    MergeQueueStatusAdvanceMediating mediating = 3;
+    MergeQueueStatusAdvanceChecking checking = 3 [json_name = "mediating"];
   }
 }
 // Advancing. No fields.
@@ -168,51 +168,51 @@ message MergeQueueStatusAdvanceRunning {}
 message MergeQueueStatusAdvancePaused {}
 // Held for a deploy check. Tags 1 (`mediator`) and 2 (`name`) named the
 // standing mediator workspace, which per-chain workspaces replace.
-message MergeQueueStatusAdvanceMediating {
+message MergeQueueStatusAdvanceChecking {
   reserved 1, 2;
   reserved "mediator", "name";
   // REQUIRED. Where the check stands; the arm IS the stage.
   oneof stage {
     // The deploy is still rolling out, so nobody is checking it yet.
-    MergeQueueStatusAdvanceMediatingRollingOut rolling_out = 3;
-    // The deploy mediator is checking the deploy.
-    MergeQueueStatusAdvanceMediatingAssessing assessing = 4;
-    // The deploy mediator is fixing what it dispatched to itself; no new
+    MergeQueueStatusAdvanceCheckingRollingOut rolling_out = 3;
+    // The merge queue lead is checking the deploy.
+    MergeQueueStatusAdvanceCheckingAssessing assessing = 4;
+    // The merge queue lead is fixing what it dispatched to itself; no new
     // speculative work starts in the queue until its fix lands.
-    MergeQueueStatusAdvanceMediatingFixing fixing = 5;
+    MergeQueueStatusAdvanceCheckingFixing fixing = 5;
     // The check was escalated, and the queue waits on the user until the
-    // mediator's fix deploys and is approved or the user releases the hold;
+    // lead's fix deploys and is approved or the user releases the hold;
     // no check of a later deploy decides it.
-    MergeQueueStatusAdvanceMediatingEscalated escalated = 7;
+    MergeQueueStatusAdvanceCheckingEscalated escalated = 7;
   }
   // How many remediations the chain has deployed in a row so far, 0 for a
   // chain's first deploy.
   uint32 remediations_in_a_row = 6;
-  // The repository's deploy mediator: the one workspace that checks every
+  // The repository's merge queue lead: the one workspace that checks every
   // deploy, fixes what it dispatches and settles an escalation with the
   // user, whatever the stage. UNSET only while the repository's first check
-  // rolls out, before the mediator is made for it.
-  optional workspace.v1.WorkspaceRef deploy_mediator = 8;
+  // rolls out, before the lead is made for it.
+  optional workspace.v1.WorkspaceRef merge_queue_lead = 8 [json_name = "deployMediator"];
 }
-// Rolling out: the deploy has not finished, so the mediator is not told yet.
-message MergeQueueStatusAdvanceMediatingRollingOut {
+// Rolling out: the deploy has not finished, so the lead is not told yet.
+message MergeQueueStatusAdvanceCheckingRollingOut {
   reserved 1;
   reserved "intake";
 }
-// Assessing: the mediator was told of the deploy and has not decided it.
-message MergeQueueStatusAdvanceMediatingAssessing {
+// Assessing: the lead was told of the deploy and has not decided it.
+message MergeQueueStatusAdvanceCheckingAssessing {
   reserved 1;
   reserved "intake";
 }
-// Escalated: the mediator put the deploy before the user, in sight and in
+// Escalated: the lead put the deploy before the user, in sight and in
 // remote control.
-message MergeQueueStatusAdvanceMediatingEscalated {
+message MergeQueueStatusAdvanceCheckingEscalated {
   reserved 1;
   reserved "escalation";
 }
-// Fixing: the mediator dispatched the deploy's problems to itself and is
+// Fixing: the lead dispatched the deploy's problems to itself and is
 // fixing them, in sight in its repository's section.
-message MergeQueueStatusAdvanceMediatingFixing {
+message MergeQueueStatusAdvanceCheckingFixing {
   reserved 1, 2;
   reserved "remediation", "intake";
 }

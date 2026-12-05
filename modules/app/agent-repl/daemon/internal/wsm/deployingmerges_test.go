@@ -150,8 +150,8 @@ func deployingAt(t *testing.T, s DB, repo RepoKey, ws WorkspaceID, at int64, sta
 		}
 	}
 	if stage >= DeployingChecked {
-		if _, err := s.OweMediation(ctx, repo, time.Unix(at, 0).UTC(), ""); err != nil {
-			t.Fatalf("OweMediation: %v", err)
+		if _, err := s.OweDeployCheck(ctx, repo, time.Unix(at, 0).UTC(), ""); err != nil {
+			t.Fatalf("OweDeployCheck: %v", err)
 		}
 	}
 	m.Stage = stage
@@ -230,11 +230,11 @@ func TestOwingACheckChecksOnlyTheMergeItsDeployCovered(t *testing.T) {
 			deployingAt(t, s, repo, "mws-a", 100, tt.from)
 
 			// Act
-			_, err := s.OweMediation(context.Background(), repo, time.Unix(200, 0).UTC(), "")
+			_, err := s.OweDeployCheck(context.Background(), repo, time.Unix(200, 0).UTC(), "")
 
 			// Assert
 			if err != nil || stageOf(t, s, repo) != tt.wantStage {
-				t.Fatalf("OweMediation = %v, stage %v; want %v", err, stageOf(t, s, repo), tt.wantStage)
+				t.Fatalf("OweDeployCheck = %v, stage %v; want %v", err, stageOf(t, s, repo), tt.wantStage)
 			}
 		})
 	}
@@ -254,8 +254,8 @@ func TestReleasingACheckEndsOnlyTheMergeItChecks(t *testing.T) {
 			}},
 		{name: "a merge a later deploy covered stands", release: time.Unix(100, 0).UTC(), wantReleased: true,
 			arrange: func(t *testing.T, s DB, repo RepoKey) DeployingMerge {
-				if _, err := s.OweMediation(context.Background(), repo, time.Unix(100, 0).UTC(), ""); err != nil {
-					t.Fatalf("OweMediation: %v", err)
+				if _, err := s.OweDeployCheck(context.Background(), repo, time.Unix(100, 0).UTC(), ""); err != nil {
+					t.Fatalf("OweDeployCheck: %v", err)
 				}
 				return deployingAt(t, s, repo, "mws-a", 150, DeployingCovered)
 			}},
@@ -272,11 +272,11 @@ func TestReleasingACheckEndsOnlyTheMergeItChecks(t *testing.T) {
 			want := tt.arrange(t, s, repo)
 
 			// Act
-			got, err := s.ReleaseMediation(context.Background(), repo, tt.release)
+			got, err := s.ReleaseDeployCheck(context.Background(), repo, tt.release)
 
 			// Assert
 			if err != nil || got.Released != tt.wantReleased {
-				t.Fatalf("ReleaseMediation = (%+v, %v), want released %v", got, err, tt.wantReleased)
+				t.Fatalf("ReleaseDeployCheck = (%+v, %v), want released %v", got, err, tt.wantReleased)
 			}
 			if tt.wantEnded != (got.Deploying != nil) || (got.Deploying != nil && !reflect.DeepEqual(*got.Deploying, want)) {
 				t.Fatalf("ended %+v, want %+v ended = %v", got.Deploying, want, tt.wantEnded)
@@ -349,7 +349,7 @@ func TestTheDeployCheckHoldReadsTheLandedMergeStillDeploying(t *testing.T) {
 	hold, err := s.DeployCheckHoldOf(context.Background(), repo)
 
 	// Assert
-	if err != nil || hold.Deploying == nil || !reflect.DeepEqual(*hold.Deploying, want) || hold.Mediation != nil {
+	if err != nil || hold.Deploying == nil || !reflect.DeepEqual(*hold.Deploying, want) || hold.DeployCheck != nil {
 		t.Fatalf("DeployCheckHoldOf = (%+v, %v), want only %+v holding", hold, err, want)
 	}
 }

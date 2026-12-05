@@ -89,12 +89,12 @@ const (
 	// queue has not accepted. Keyed by the entry's idempotency key, because the
 	// turn it will run as does not exist until it is accepted.
 	KindIngress RowKind = "ingress"
-	// KindFixGate is one attempt of a deploy mediator's fix at its gate
-	// (frontend.v1.FeedFixGate), on the mediator's root feed. Keyed by the
+	// KindFixGate is one attempt of a merge queue lead's fix at its gate
+	// (frontend.v1.FeedFixGate), on the lead's root feed. Keyed by the
 	// finish's start and the attempt.
 	KindFixGate RowKind = "fix_gate"
 	// KindHotReload is one deploy's hot reload (frontend.v1.FeedHotReload),
-	// on the deploy mediator's root feed. Keyed by the deploy's start.
+	// on the merge queue lead's root feed. Keyed by the deploy's start.
 	KindHotReload RowKind = "hot_reload"
 	// KindChild is a child workspace's bubble in its parent's root feed
 	// (frontend.v1.FeedChild), keyed by the child (internal/children). Its
@@ -282,7 +282,7 @@ func Encode(ref Ref) *frontendv1.FeedId {
 
 // RootCardRow is a daemon-synthesized card on WS's root feed as its row:
 // addressed by KEY, carrying ACTIVITY. The one shape of every card the daemon
-// draws in a workspace's root feed outside any turn (a deploy mediator's fix
+// draws in a workspace's root feed outside any turn (a merge queue lead's fix
 // at its gate, a deploy's hot reload). An unaddressable KEY is a caller's bug.
 func RootCardRow(ws WorkspaceID, key RowKey, activity *frontendv1.FeedTurnActivity) *frontendv1.FeedRow {
 	id := Encode(Ref{WS: ws, Feed: Feed{Root: true}, Row: key})

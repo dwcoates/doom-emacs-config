@@ -263,7 +263,7 @@ func TestCreateRetiresAClosedHolderWhoseWorkIsAllMerged(t *testing.T) {
 }
 
 // TestCreateBuildsAtTheDirectoryARetiredHolderLeft covers the create a
-// retired holder freed its name for (2026-11-17, the deploy mediator): the
+// retired holder freed its name for (2026-11-17, the merge queue lead): the
 // holder sat at the very directory the name derives, and once it is retired
 // the create registers there, the landed holder moved off it
 // (wsm.VacatedDir), rather than refused and undone.

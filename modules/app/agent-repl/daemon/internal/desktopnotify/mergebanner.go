@@ -13,9 +13,9 @@ const (
 	// KindMergeResolved is the banner a merge raises as it leaves the queue
 	// without landing: failed or abandoned.
 	KindMergeResolved = "merge_resolved"
-	// KindDeployMediated is the banner a deploy mediator raises for the user:
+	// KindDeployChecked is the banner a merge queue lead raises for the user:
 	// a deploy it escalated, or one it decided nothing about.
-	KindDeployMediated = "deploy_mediated"
+	KindDeployChecked = "deploy_mediated"
 )
 
 // opMergeBanner is the operation the merge banners' own records carry.
@@ -48,7 +48,7 @@ func (e MergeEnd) String() string {
 }
 
 // MergeBanners raises the merge queue's banners: one as a merge leaves the
-// queue without landing (failed or abandoned), and the deploy mediator's.
+// queue without landing (failed or abandoned), and the merge queue lead's.
 // A merge put in line, every step it takes, and a merge that LANDS raise
 // nothing (owner ruling, 2026-11-25): the user is told only what went wrong
 // or what waits on them.
@@ -81,18 +81,18 @@ func (m *MergeBanners) Resolved(ws ids.WorkspaceID, end MergeEnd, summary string
 	})
 }
 
-// Mediated posts the banner of a deploy the mediator WS put before the
+// Checked posts the banner of a deploy the lead WS put before the
 // user, over what it said of it, whether or not Emacs is focused: the
 // deploy waits on the user.
-func (m *MergeBanners) Mediated(ws ids.WorkspaceID, summary string) {
-	m.poster.PostRegardlessOfFocus(ws, KindDeployMediated, func(_ context.Context, name string) Banner {
-		return Banner{Title: DeployMediatedTitle(name), Body: summary}
+func (m *MergeBanners) Checked(ws ids.WorkspaceID, summary string) {
+	m.poster.PostRegardlessOfFocus(ws, KindDeployChecked, func(_ context.Context, name string) Banner {
+		return Banner{Title: DeployCheckedTitle(name), Body: summary}
 	})
 }
 
-// DeployMediatedTitle is the title of a deploy its mediator put before the
+// DeployCheckedTitle is the title of a deploy its lead put before the
 // user.
-func DeployMediatedTitle(name string) string {
+func DeployCheckedTitle(name string) string {
 	return eventTitle("🩺", name)
 }
 

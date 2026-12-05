@@ -862,7 +862,7 @@ describe("a subagent's returned result", () => {
   });
 });
 
-describe("a deploy mediator's fix at its gate", () => {
+describe("a merge queue lead's fix at its gate", () => {
   it("draws the merge-styled head over the run's suites, with no tab strip", async () => {
     // Arrange / Act
     const row = await drawRow(activityRow(fixGateUnit()));

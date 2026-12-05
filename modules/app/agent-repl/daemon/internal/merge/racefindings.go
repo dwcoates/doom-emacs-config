@@ -28,7 +28,7 @@ import (
 // (testrun.v1.TestRunTestResult.inputs_digest, the test's own: its file's
 // key in a batch, so a targeted rerun of it and a gate's batch agree) failed
 // for no change of the code it ran, whichever merge it ran in, so the daemon records it as a race
-// finding (wsm racefindings.go), and the deploy mediator is handed every open
+// finding (wsm racefindings.go), and the merge queue lead is handed every open
 // one at its next check (intakeBrief), and dispatches its fix as it does a
 // deploy's problem.
 //
@@ -289,7 +289,7 @@ func (o *orchestrator) promoteRaces(ctx context.Context, repo wsm.RepoKey, passe
 	for _, p := range result.Promoted {
 		event := raceEvent(p)
 		o.deps.Meter.CountRaceFinding(event)
-		o.deps.Log.Global().Info(opRaceFinding, "a test that failed in a merge gate passed on the same inputs: its failure is a race, handed to the deploy mediator's next check", dlog.Context{
+		o.deps.Log.Global().Info(opRaceFinding, "a test that failed in a merge gate passed on the same inputs: its failure is a race, handed to the merge queue lead's next check", dlog.Context{
 			"repo": string(repo), "finding": p.Finding.Ref.String(), "event": event,
 			"recurrences": p.Finding.Recurrences, "merges": strings.Join(p.Finding.Merges, ","),
 			"artifacts": p.Finding.Artifacts, "taken_on": !p.Finding.Open()})

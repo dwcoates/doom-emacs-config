@@ -349,7 +349,7 @@ type MergeQueue struct {
 	// group in the Merge Queue section draws it (frontend.v1.RosterMergeQueuePaused).
 	Pause *wsm.MergeQueuePause
 	// DeployCheck is the queue's hold for its deploy check, nil while none
-	// holds it: from a deploy's start until the deploy mediator approves a
+	// holds it: from a deploy's start until the merge queue lead approves a
 	// deploy, a remediation's finish included (merge.deployHold). It is drawn
 	// as the queue's pause (frontend.v1.RosterMergeQueuePauserDeployCheck)
 	// and marks its rows as Pause does; a real Pause is drawn over it.
@@ -369,9 +369,9 @@ type MergeQueue struct {
 	// repair slots and the merges awaiting each
 	// (frontend.v1.RosterRepoMergeQueue.fixing_tests and its siblings).
 	Remediating []QueueEntry
-	// Mediation is the deploy mediation the queue waits on, nil while no
+	// Mediation is the deploy check the queue waits on, nil while no
 	// deploy owes one (frontend.v1.RosterRepoMergeQueue.mediation).
-	Mediation *QueueMediation
+	Mediation *QueueDeployCheck
 	// Deploying is the queue's landed merge whose deploy's check is still
 	// owed, nil while none stands: drawn as the head, being worked on, until
 	// the check ends, with every merge in line drawn waiting behind it. It
@@ -604,15 +604,15 @@ func (v VendorStart) String() string {
 	}
 }
 
-// QueueMediation is a deploy check a queue waits on: the repository whose
+// QueueDeployCheck is a deploy check a queue waits on: the repository whose
 // queue it holds, where the check stands, and the workspaces at work on it.
-type QueueMediation struct {
+type QueueDeployCheck struct {
 	Repo  ids.RepoID
 	Stage MediationStage
-	// Mediator is the repository's deploy mediator, the label's target at
+	// Lead is the repository's merge queue lead, the label's target at
 	// every stage; empty only while the repository's first check rolls out,
-	// before the mediator is made.
-	Mediator ids.WorkspaceID
+	// before the lead is made.
+	Lead ids.WorkspaceID
 }
 
 // MediationStage is where a deploy check stands, as its label draws it.
@@ -622,16 +622,16 @@ const (
 	// MediationWaiting: a deploy rolls out, a landing's or a landed fix's
 	// (`HOT-LOADING ZETTEL`).
 	MediationWaiting MediationStage = iota + 1
-	// MediationChecking: the mediator checks it (`ASSESSING ZETTEL HEALTH`).
+	// MediationChecking: the lead checks it (`ASSESSING ZETTEL HEALTH`).
 	MediationChecking
-	// MediationFixing: the mediator fixes it, or what its own finish's gate
+	// MediationFixing: the lead fixes it, or what its own finish's gate
 	// failed on (`FIXING ZETTEL`).
 	MediationFixing
-	// MediationTesting: the mediator's finished fix runs its full gate and
-	// lands while the mediator stands by (`TESTING ZETTEL FIXES`).
+	// MediationTesting: the lead's finished fix runs its full gate and
+	// lands while the lead stands by (`TESTING ZETTEL FIXES`).
 	MediationTesting
 	// MediationEscalated: the check was escalated, and the queue waits on the
-	// user until the mediator's fix deploys and is approved or the user
+	// user until the lead's fix deploys and is approved or the user
 	// releases the hold (`ZETTEL NEEDS YOU`).
 	MediationEscalated
 )

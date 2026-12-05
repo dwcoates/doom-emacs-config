@@ -16,15 +16,15 @@ import (
 func observeEveryDeploymentSeries(s *Surface) {
 	s.ObserveRestart(restarttiming.OfWorkspaceStart("ws1", restarttiming.StartFresh, restarttiming.StartBoot, restarttiming.OK, time.Second))
 	s.ObserveAffected(restarttiming.OfAffected(restarttiming.AffectedHost, restarttiming.ReconnectCold, 3))
-	s.ObserveMediationSpan("total", "approved", time.Minute)
-	s.ObserveMediationChain("approved", 1, time.Minute)
+	s.ObserveDeployCheckSpan("total", "approved", time.Minute)
+	s.ObserveDeployCheckChain("approved", 1, time.Minute)
 	s.ObserveRemediation("landed", time.Minute)
 	s.ObserveRemediationGateRounds("landed", 1)
-	s.ObserveMediatorTurnTokens("assessing", "output", 3000)
-	s.ObserveMediatorCompaction("compacted", time.Second)
-	s.ObserveMediatorActivity("testing", "passed", time.Second)
+	s.ObserveLeadTurnTokens("assessing", "output", 3000)
+	s.ObserveLeadCompaction("compacted", time.Second)
+	s.ObserveLeadActivity("testing", "passed", time.Second)
 	s.ObserveDeployHold(time.Minute)
-	s.CountMediatorRun("finished_remediation")
+	s.CountLeadRun("finished_remediation")
 }
 
 // deploymentSeriesLine matches every sample line of a deployment series

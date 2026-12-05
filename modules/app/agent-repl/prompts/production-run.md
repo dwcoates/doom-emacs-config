@@ -10,13 +10,13 @@ What you have:
   - Sites an open child owns, sites of an ignored kind, and sites whose fix landed after they last fired are left out, each counted.
 - The same, read live: `agent-repld logs sites -since {{window_since}} -until {{window_until}} -level warn`
 - Performance: the `/agent-repl-metrics` skill, across every build the metrics store keeps: latencies, CPU and memory per runtime, and the tests' CPU (`agentrepl_test_cpu_seconds`) by landing.
-- Your notes on records that need judgement: `docs/DEPLOY-MEDIATOR-NOTES.md`.
+- Your notes on records that need judgement: `docs/LEAD-NOTES.md`.
 - Your children open now, each with the sites it owns: {{open_children}}
 
 Answer the user with your proposal, in the format your metaprompt's "An on-demand run proposes, and the user approves" section sets: one top-level entry per production issue. Then end your turn.
 
 When the user approves some or all of it, dispatch exactly what they approved, all in one call:
-- `agent-repld production-mediation dispatch-approved -summary "<what the user approved, in a sentence>"`, with the children as JSON on standard input, in the same form as `dispatch`.
+- `agent-repld production-check dispatch-approved -summary "<what the user approved, in a sentence>"`, with the children as JSON on standard input, in the same form as `dispatch`.
   - Give each child a `name` only when you can name its subject better than the daemon's own minted one. A name you give follows this rule:
 
 {{name_rule}}

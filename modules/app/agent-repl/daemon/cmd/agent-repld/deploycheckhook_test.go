@@ -17,49 +17,49 @@ import (
 	"agent-repld/internal/wsm"
 )
 
-// mediationOrchestrator records the mediation calls it is given.
-type mediationOrchestrator struct {
+// deployCheckOrchestrator records the deploy check calls it is given.
+type deployCheckOrchestrator struct {
 	merge.Orchestrator
-	mu       sync.Mutex
-	owed     []time.Time
-	mediated chan struct{}
+	mu      sync.Mutex
+	owed    []time.Time
+	checked chan struct{}
 	// calls is every release and round, in order.
 	calls []string
-	// oweErr fails every OweMediations.
+	// oweErr fails every OweDeployChecks.
 	oweErr error
 	// redeploys is how many checks were owed at each DeployUncheckedLandings.
 	redeploys []int
 }
 
-func (o *mediationOrchestrator) DeployUncheckedLandings(context.Context) error {
+func (o *deployCheckOrchestrator) DeployUncheckedLandings(context.Context) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.redeploys = append(o.redeploys, len(o.owed))
 	return nil
 }
 
-func (o *mediationOrchestrator) ReleaseUnchangedDeploy(_ context.Context, at time.Time) error {
+func (o *deployCheckOrchestrator) ReleaseUnchangedDeploy(_ context.Context, at time.Time) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.calls = append(o.calls, "release "+at.UTC().Format(time.RFC3339))
 	return nil
 }
 
-func (o *mediationOrchestrator) NoteDeployEnding(_ context.Context, at time.Time, ending wsm.DeployEnding) error {
+func (o *deployCheckOrchestrator) NoteDeployEnding(_ context.Context, at time.Time, ending wsm.DeployEnding) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.calls = append(o.calls, "ending "+string(ending)+" "+at.UTC().Format(time.RFC3339))
 	return nil
 }
 
-func (o *mediationOrchestrator) NoteTakenOverDeployEnding(_ context.Context, ending wsm.DeployEnding) error {
+func (o *deployCheckOrchestrator) NoteTakenOverDeployEnding(_ context.Context, ending wsm.DeployEnding) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.calls = append(o.calls, "taken-over ending "+string(ending))
 	return nil
 }
 
-func (o *mediationOrchestrator) OweMediations(_ context.Context, at time.Time) error {
+func (o *deployCheckOrchestrator) OweDeployChecks(_ context.Context, at time.Time) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.oweErr != nil {
@@ -69,18 +69,18 @@ func (o *mediationOrchestrator) OweMediations(_ context.Context, at time.Time) e
 	return nil
 }
 
-func (o *mediationOrchestrator) Mediate(context.Context) {
+func (o *deployCheckOrchestrator) Check(context.Context) {
 	o.mu.Lock()
-	o.calls = append(o.calls, "mediate")
+	o.calls = append(o.calls, "check")
 	o.mu.Unlock()
-	close(o.mediated)
+	close(o.checked)
 }
 
-func TestAMediationHookCarriesBothEdgesOnceBound(t *testing.T) {
+func TestADeployCheckHookCarriesBothEdgesOnceBound(t *testing.T) {
 	// Arrange
 	at := time.Date(2026, 11, 13, 21, 0, 0, 0, time.UTC)
-	o := &mediationOrchestrator{mediated: make(chan struct{})}
-	h := &mediationHook{ctx: context.Background(), now: func() time.Time { return at }, log: dlog.NewTestLogger()}
+	o := &deployCheckOrchestrator{checked: make(chan struct{})}
+	h := &deployCheckHook{ctx: context.Background(), now: func() time.Time { return at }, log: dlog.NewTestLogger()}
 	h.bind(o)
 
 	// Act
@@ -88,7 +88,7 @@ func TestAMediationHookCarriesBothEdgesOnceBound(t *testing.T) {
 	h.ended(deployprogress.EndedFinished)
 
 	// Assert
-	<-o.mediated
+	<-o.checked
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if len(o.owed) != 1 || !o.owed[0].Equal(at) {
@@ -122,36 +122,36 @@ func TestDeployStartedAtIsTheTallysStartWhenItRecordedOne(t *testing.T) {
 func TestAnEdgeBeforeTheBindingIsRecordedAtError(t *testing.T) {
 	// Arrange
 	log := dlog.NewTestLogger()
-	h := &mediationHook{ctx: context.Background(), now: time.Now, log: log}
+	h := &deployCheckHook{ctx: context.Background(), now: time.Now, log: log}
 
 	// Act
 	h.began(h.now())
 
 	// Assert
-	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: opMediationHook}); !ok {
+	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: opDeployCheckHook}); !ok {
 		t.Fatalf("no ERROR record of the unbound edge: %+v", log.Records())
 	}
 }
 
-func TestSettleThenMediate(t *testing.T) {
+func TestSettleThenCheck(t *testing.T) {
 	// Arrange
-	o := &mediationOrchestrator{mediated: make(chan struct{})}
-	h := &mediationHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
+	o := &deployCheckOrchestrator{checked: make(chan struct{})}
+	h := &deployCheckHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
 	h.bind(o)
 	settled := false
 
 	// Act
-	settleThenMediate(func(context.Context) { settled = true }, h, &closesOwed{})(context.Background())
+	settleThenCheck(func(context.Context) { settled = true }, h, &closesOwed{})(context.Background())
 
 	// Assert
-	<-o.mediated
+	<-o.checked
 	if !settled {
-		t.Fatal("the boot's settle did not run before the mediation")
+		t.Fatal("the boot's settle did not run before the deploy check")
 	}
 	if len(o.owed) != 0 {
 		t.Fatalf("owed %v; a boot whose predecessor withdrew owes no check", o.owed)
 	}
-	if settleThenMediate(nil, h, &closesOwed{}) != nil {
+	if settleThenCheck(nil, h, &closesOwed{}) != nil {
 		t.Fatal("a successor, which settles nothing here, was given a settle")
 	}
 }
@@ -163,17 +163,17 @@ func (c *closesOwed) ReconsiderAll() { c.owed++ }
 
 func TestAFreshBootJudgesEveryStandingCloseRequestOnceItSettled(t *testing.T) {
 	// Arrange
-	o := &mediationOrchestrator{mediated: make(chan struct{})}
-	h := &mediationHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
+	o := &deployCheckOrchestrator{checked: make(chan struct{})}
+	h := &deployCheckHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
 	h.bind(o)
 	closes := &closesOwed{}
 	settledFirst := false
 
 	// Act
-	settleThenMediate(func(context.Context) { settledFirst = closes.owed == 0 }, h, closes)(context.Background())
+	settleThenCheck(func(context.Context) { settledFirst = closes.owed == 0 }, h, closes)(context.Background())
 
 	// Assert
-	<-o.mediated
+	<-o.checked
 	if !settledFirst || closes.owed != 1 {
 		t.Fatalf("settled before the judgment = %v, judgments owed = %d; want the settle first and one judgment", settledFirst, closes.owed)
 	}
@@ -188,16 +188,16 @@ func TestADeployThatChangedNothingReleasesItsChecksBeforeTheRounds(t *testing.T)
 		want      []string
 		wantError bool
 	}{
-		{name: "an unchanged deploy that began here", began: true, unchanged: true, want: []string{"ending unchanged 2026-11-13T21:00:00Z", "release 2026-11-13T21:00:00Z", "mediate"}},
-		{name: "a deploy that changed something", began: true, want: []string{"ending finished 2026-11-13T21:00:00Z", "mediate"}},
-		{name: "an unchanged deploy that never began here", unchanged: true, want: []string{"mediate"}, wantError: true},
+		{name: "an unchanged deploy that began here", began: true, unchanged: true, want: []string{"ending unchanged 2026-11-13T21:00:00Z", "release 2026-11-13T21:00:00Z", "check"}},
+		{name: "a deploy that changed something", began: true, want: []string{"ending finished 2026-11-13T21:00:00Z", "check"}},
+		{name: "an unchanged deploy that never began here", unchanged: true, want: []string{"check"}, wantError: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			o := &mediationOrchestrator{mediated: make(chan struct{})}
+			o := &deployCheckOrchestrator{checked: make(chan struct{})}
 			log := dlog.NewTestLogger()
-			h := &mediationHook{ctx: context.Background(), now: func() time.Time { return at }, log: log}
+			h := &deployCheckHook{ctx: context.Background(), now: func() time.Time { return at }, log: log}
 			h.bind(o)
 			if tt.began {
 				h.began(h.now())
@@ -211,14 +211,14 @@ func TestADeployThatChangedNothingReleasesItsChecksBeforeTheRounds(t *testing.T)
 			h.ended(ending)
 
 			// Assert
-			<-o.mediated
+			<-o.checked
 			o.mu.Lock()
 			calls := slices.Clone(o.calls)
 			o.mu.Unlock()
 			if !slices.Equal(calls, tt.want) {
 				t.Fatalf("calls %v, want %v", calls, tt.want)
 			}
-			if _, logged := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: opMediationHook}); logged != tt.wantError {
+			if _, logged := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: opDeployCheckHook}); logged != tt.wantError {
 				t.Fatalf("records %+v, want an ERROR %v", log.Records(), tt.wantError)
 			}
 		})
@@ -227,18 +227,18 @@ func TestADeployThatChangedNothingReleasesItsChecksBeforeTheRounds(t *testing.T)
 
 func TestABootsRoundsReleaseNothing(t *testing.T) {
 	// Arrange
-	o := &mediationOrchestrator{mediated: make(chan struct{})}
-	h := &mediationHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
+	o := &deployCheckOrchestrator{checked: make(chan struct{})}
+	h := &deployCheckHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
 	h.bind(o)
 
 	// Act
 	h.rounds()
 
 	// Assert
-	<-o.mediated
+	<-o.checked
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if !slices.Equal(o.calls, []string{"mediate"}) {
+	if !slices.Equal(o.calls, []string{"check"}) {
 		t.Fatalf("calls %v, want the rounds alone", o.calls)
 	}
 }
@@ -246,8 +246,8 @@ func TestABootsRoundsReleaseNothing(t *testing.T) {
 func TestADeployThatStoppedShortRecordsItsEndingBeforeTheRounds(t *testing.T) {
 	// Arrange
 	at := time.Date(2026, 11, 13, 21, 0, 0, 0, time.UTC)
-	o := &mediationOrchestrator{mediated: make(chan struct{})}
-	h := &mediationHook{ctx: context.Background(), now: func() time.Time { return at }, log: dlog.NewTestLogger()}
+	o := &deployCheckOrchestrator{checked: make(chan struct{})}
+	h := &deployCheckHook{ctx: context.Background(), now: func() time.Time { return at }, log: dlog.NewTestLogger()}
 	h.bind(o)
 	h.began(h.now())
 
@@ -255,10 +255,10 @@ func TestADeployThatStoppedShortRecordsItsEndingBeforeTheRounds(t *testing.T) {
 	h.ended(deployprogress.EndedStoppedShort)
 
 	// Assert
-	<-o.mediated
+	<-o.checked
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if want := []string{"ending stopped_short 2026-11-13T21:00:00Z", "mediate"}; !slices.Equal(o.calls, want) {
+	if want := []string{"ending stopped_short 2026-11-13T21:00:00Z", "check"}; !slices.Equal(o.calls, want) {
 		t.Fatalf("calls %v, want %v", o.calls, want)
 	}
 }
@@ -271,16 +271,16 @@ func TestADeploysEndingIsRecordedByWhereItBegan(t *testing.T) {
 		ending deployprogress.Ending
 		want   []string
 	}{
-		{name: "a deploy that began here is named by its start", began: true, ending: deployprogress.EndedFinished, want: []string{"ending finished 2026-11-13T21:00:00Z", "mediate"}},
-		{name: "a finished deploy taken over is recorded as taken over", ending: deployprogress.EndedFinished, want: []string{"taken-over ending finished", "mediate"}},
-		{name: "a deploy taken over that stopped short is recorded as taken over", ending: deployprogress.EndedStoppedShort, want: []string{"taken-over ending stopped_short", "mediate"}},
+		{name: "a deploy that began here is named by its start", began: true, ending: deployprogress.EndedFinished, want: []string{"ending finished 2026-11-13T21:00:00Z", "check"}},
+		{name: "a finished deploy taken over is recorded as taken over", ending: deployprogress.EndedFinished, want: []string{"taken-over ending finished", "check"}},
+		{name: "a deploy taken over that stopped short is recorded as taken over", ending: deployprogress.EndedStoppedShort, want: []string{"taken-over ending stopped_short", "check"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			o := &mediationOrchestrator{mediated: make(chan struct{})}
+			o := &deployCheckOrchestrator{checked: make(chan struct{})}
 			log := dlog.NewTestLogger()
-			h := &mediationHook{ctx: context.Background(), now: func() time.Time { return at }, log: log}
+			h := &deployCheckHook{ctx: context.Background(), now: func() time.Time { return at }, log: log}
 			h.bind(o)
 			if tt.began {
 				h.began(h.now())
@@ -290,14 +290,14 @@ func TestADeploysEndingIsRecordedByWhereItBegan(t *testing.T) {
 			h.ended(tt.ending)
 
 			// Assert
-			<-o.mediated
+			<-o.checked
 			o.mu.Lock()
 			calls := slices.Clone(o.calls)
 			o.mu.Unlock()
 			if !slices.Equal(calls, tt.want) {
 				t.Fatalf("calls %v, want %v", calls, tt.want)
 			}
-			if _, logged := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: opMediationHook}); logged {
+			if _, logged := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: opDeployCheckHook}); logged {
 				t.Fatalf("records %+v, want no ERROR", log.Records())
 			}
 		})
@@ -323,9 +323,9 @@ func TestWsmEndingNamesEveryEnding(t *testing.T) {
 	}
 }
 
-// fixerTurns is a mediationOrchestrator that records the turn ends it is told.
+// fixerTurns is a deployCheckOrchestrator that records the turn ends it is told.
 type fixerTurns struct {
-	mediationOrchestrator
+	deployCheckOrchestrator
 	ended chan ids.WorkspaceID
 	// steppedAside receives each workspace whose stepped-aside merge is told
 	// its turn ended.
@@ -339,7 +339,7 @@ func (o *fixerTurns) StepAsideTurnEnded(_ context.Context, ws ids.WorkspaceID) {
 func TestATurnsEndReachesTheBoundOrchestrator(t *testing.T) {
 	// Arrange
 	o := &fixerTurns{ended: make(chan ids.WorkspaceID, 1), steppedAside: make(chan ids.WorkspaceID, 1)}
-	h := &mediationHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
+	h := &deployCheckHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
 	h.bind(o)
 
 	// Act
@@ -354,7 +354,7 @@ func TestATurnsEndReachesTheBoundOrchestrator(t *testing.T) {
 func TestATurnsEndReachesTheStepAsideOfTheBoundOrchestrator(t *testing.T) {
 	// Arrange
 	o := &fixerTurns{ended: make(chan ids.WorkspaceID, 1), steppedAside: make(chan ids.WorkspaceID, 1)}
-	h := &mediationHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
+	h := &deployCheckHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
 	h.bind(o)
 
 	// Act
@@ -369,7 +369,7 @@ func TestATurnsEndReachesTheStepAsideOfTheBoundOrchestrator(t *testing.T) {
 func TestATurnsEndBeforeTheBindingIsNoError(t *testing.T) {
 	// Arrange
 	log := dlog.NewTestLogger()
-	h := &mediationHook{ctx: context.Background(), now: time.Now, log: log}
+	h := &deployCheckHook{ctx: context.Background(), now: time.Now, log: log}
 
 	// Act
 	h.turnEnded("ws-fixer")
@@ -380,21 +380,21 @@ func TestATurnsEndBeforeTheBindingIsNoError(t *testing.T) {
 	}
 }
 
-// spentTurns is a mediationOrchestrator that records the turn spends it is
+// spentTurns is a deployCheckOrchestrator that records the turn spends it is
 // told.
 type spentTurns struct {
-	mediationOrchestrator
+	deployCheckOrchestrator
 	spent chan footer.TurnSpent
 }
 
-func (o *spentTurns) MediatorTurnSpent(_ context.Context, _ ids.WorkspaceID, spent footer.TurnSpent) {
+func (o *spentTurns) LeadTurnSpent(_ context.Context, _ ids.WorkspaceID, spent footer.TurnSpent) {
 	o.spent <- spent
 }
 
 func TestATurnsSpendReachesTheBoundOrchestrator(t *testing.T) {
 	// Arrange
 	o := &spentTurns{spent: make(chan footer.TurnSpent, 1)}
-	h := &mediationHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
+	h := &deployCheckHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
 	h.bind(o)
 	want := footer.TurnSpent{Turn: "turn-1", FreshInput: 10, CacheRead: 20, Output: 30}
 
@@ -410,13 +410,13 @@ func TestATurnsSpendReachesTheBoundOrchestrator(t *testing.T) {
 func TestATurnsSpendBeforeTheBindingIsRecordedUnmetered(t *testing.T) {
 	// Arrange
 	log := dlog.NewTestLogger()
-	h := &mediationHook{ctx: context.Background(), now: time.Now, log: log}
+	h := &deployCheckHook{ctx: context.Background(), now: time.Now, log: log}
 
 	// Act
 	h.turnSpent("ws-fixer", footer.TurnSpent{Turn: "turn-1"})
 
 	// Assert
-	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "info", Operation: opMediationHook,
+	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "info", Operation: opDeployCheckHook,
 		Message: "a turn ended before the merge queue was built; its spend is not metered"}); !ok {
 		t.Fatalf("records = %+v, want the unmetered turn recorded", log.Records())
 	}
@@ -424,8 +424,8 @@ func TestATurnsSpendBeforeTheBindingIsRecordedUnmetered(t *testing.T) {
 
 func TestTheHooksOrchestratorIsUnboundUntilBound(t *testing.T) {
 	// Arrange
-	h := &mediationHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
-	o := &mediationOrchestrator{}
+	h := &deployCheckHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
+	o := &deployCheckOrchestrator{}
 	before := h.orchestrator()
 
 	// Act
@@ -444,19 +444,19 @@ func TestTheHooksOrchestratorIsUnboundUntilBound(t *testing.T) {
 func TestABootAfterACrashOwesTheCheckOfItBeforeItsRounds(t *testing.T) {
 	// Arrange
 	at := time.Date(2026, 11, 21, 20, 22, 30, 0, time.UTC)
-	o := &mediationOrchestrator{mediated: make(chan struct{})}
-	h := &mediationHook{ctx: context.Background(), now: func() time.Time { return at }, log: dlog.NewTestLogger()}
+	o := &deployCheckOrchestrator{checked: make(chan struct{})}
+	h := &deployCheckHook{ctx: context.Background(), now: func() time.Time { return at }, log: dlog.NewTestLogger()}
 	h.bind(o)
 	h.deathReaped()
 
 	// Act
-	settleThenMediate(func(context.Context) { h.servingSettled() }, h, &closesOwed{})(context.Background())
+	settleThenCheck(func(context.Context) { h.servingSettled() }, h, &closesOwed{})(context.Background())
 
 	// Assert
-	<-o.mediated
+	<-o.checked
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	want := []string{"ending crashed 2026-11-21T20:22:30Z", "mediate"}
+	want := []string{"ending crashed 2026-11-21T20:22:30Z", "check"}
 	if len(o.owed) != 1 || !o.owed[0].Equal(at) || !reflect.DeepEqual(o.calls, want) {
 		t.Fatalf("owed %v, calls %v; want the crash owed at the boot and its ending recorded before the round", o.owed, o.calls)
 	}
@@ -464,8 +464,8 @@ func TestABootAfterACrashOwesTheCheckOfItBeforeItsRounds(t *testing.T) {
 
 func TestACrashsCheckThatCannotBeOwedRecordsNoEnding(t *testing.T) {
 	// Arrange
-	o := &mediationOrchestrator{mediated: make(chan struct{}), oweErr: errors.New("database is locked")}
-	h := &mediationHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
+	o := &deployCheckOrchestrator{checked: make(chan struct{}), oweErr: errors.New("database is locked")}
+	h := &deployCheckHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
 	h.bind(o)
 
 	// Act
@@ -482,13 +482,13 @@ func TestACrashsCheckThatCannotBeOwedRecordsNoEnding(t *testing.T) {
 func TestACrashBeforeTheBindingIsRecordedAtError(t *testing.T) {
 	// Arrange
 	log := dlog.NewTestLogger()
-	h := &mediationHook{ctx: context.Background(), now: time.Now, log: log}
+	h := &deployCheckHook{ctx: context.Background(), now: time.Now, log: log}
 
 	// Act
 	h.crashed()
 
 	// Assert
-	if rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: opMediationHook}); !ok || rec.Context["edge"] != "crashed" {
+	if rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: opDeployCheckHook}); !ok || rec.Context["edge"] != "crashed" {
 		t.Fatalf("no ERROR record of the unbound crash: %+v", log.Records())
 	}
 }
@@ -498,8 +498,8 @@ func TestACrashBeforeTheBindingIsRecordedAtError(t *testing.T) {
 // waits for the settle.
 func TestADeathReapedBeforeTheSettleIsOwedOnlyAtIt(t *testing.T) {
 	// Arrange
-	o := &mediationOrchestrator{mediated: make(chan struct{})}
-	h := &mediationHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
+	o := &deployCheckOrchestrator{checked: make(chan struct{})}
+	h := &deployCheckHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
 	h.bind(o)
 
 	// Act
@@ -519,8 +519,8 @@ func TestADeathReapedBeforeTheSettleIsOwedOnlyAtIt(t *testing.T) {
 
 func TestASettleWithNoDeathReapedOwesNothing(t *testing.T) {
 	// Arrange
-	o := &mediationOrchestrator{mediated: make(chan struct{})}
-	h := &mediationHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
+	o := &deployCheckOrchestrator{checked: make(chan struct{})}
+	h := &deployCheckHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
 	h.bind(o)
 
 	// Act
@@ -539,8 +539,8 @@ func TestASettleWithNoDeathReapedOwesNothing(t *testing.T) {
 func TestADeathReapedAfterTheSettleIsOwedAtOnceWithItsRound(t *testing.T) {
 	// Arrange
 	at := time.Date(2026, 11, 21, 21, 0, 0, 0, time.UTC)
-	o := &mediationOrchestrator{mediated: make(chan struct{})}
-	h := &mediationHook{ctx: context.Background(), now: func() time.Time { return at }, log: dlog.NewTestLogger()}
+	o := &deployCheckOrchestrator{checked: make(chan struct{})}
+	h := &deployCheckHook{ctx: context.Background(), now: func() time.Time { return at }, log: dlog.NewTestLogger()}
 	h.bind(o)
 	h.servingSettled()
 
@@ -548,10 +548,10 @@ func TestADeathReapedAfterTheSettleIsOwedAtOnceWithItsRound(t *testing.T) {
 	h.deathReaped()
 
 	// Assert
-	<-o.mediated
+	<-o.checked
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	want := []string{"ending crashed 2026-11-21T21:00:00Z", "mediate"}
+	want := []string{"ending crashed 2026-11-21T21:00:00Z", "check"}
 	if len(o.owed) != 1 || !o.owed[0].Equal(at) || !reflect.DeepEqual(o.calls, want) {
 		t.Fatalf("owed %v, calls %v; want the death owed at once and its round run", o.owed, o.calls)
 	}
@@ -569,8 +569,8 @@ func TestTheSettleDeploysTheUncheckedLandingsAfterOwingADeathsCheck(t *testing.T
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			o := &mediationOrchestrator{mediated: make(chan struct{})}
-			h := &mediationHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
+			o := &deployCheckOrchestrator{checked: make(chan struct{})}
+			h := &deployCheckHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
 			h.bind(o)
 			if tt.deathReaped {
 				h.deathReaped()
@@ -592,13 +592,13 @@ func TestTheSettleDeploysTheUncheckedLandingsAfterOwingADeathsCheck(t *testing.T
 func TestASettleBeforeTheBindingIsRecordedAtError(t *testing.T) {
 	// Arrange
 	log := dlog.NewTestLogger()
-	h := &mediationHook{ctx: context.Background(), now: time.Now, log: log}
+	h := &deployCheckHook{ctx: context.Background(), now: time.Now, log: log}
 
 	// Act
 	h.servingSettled()
 
 	// Assert
-	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: opMediationHook,
+	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: opDeployCheckHook,
 		Match: func(r dlog.Record) bool { return r.Context["edge"] == "serving_settled" }}); !ok {
 		t.Fatalf("no ERROR record of the unbound settle: %+v", log.Records())
 	}

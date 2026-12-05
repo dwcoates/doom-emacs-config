@@ -33,7 +33,7 @@ import (
 // session. Every reaper (LiveOthers, AwaitGone) reports each such Death,
 // and removes the file before releasing the lock, so no second reaper can
 // find it: each death is reported exactly once. The caller records it
-// (daemon.boot.predecessor_died) and owes the deploy mediator its check.
+// (daemon.boot.predecessor_died) and owes the merge queue lead its check.
 
 // LifeDirName is the directory beside daemon.addr that holds every daemon's
 // life lock.

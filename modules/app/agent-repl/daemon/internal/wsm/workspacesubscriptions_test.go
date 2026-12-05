@@ -88,17 +88,17 @@ func TestSubscribeWorkspaceRefuses(t *testing.T) {
 		want    error
 	}{
 		{name: "an unregistered subscriber", arrange: func(t *testing.T, s *store) WorkspaceSubscription {
-			return following("ws-none", testWorkspace(t, s).ID, WorkspaceEventDeployed)
+			return following("ws-none", testLinkedWorkspace(t, s).ID, WorkspaceEventDeployed)
 		}, want: ErrNotFound},
 		{name: "a closed subscriber", arrange: func(t *testing.T, s *store) WorkspaceSubscription {
-			subscriber := testWorkspace(t, s)
+			subscriber := testLinkedWorkspace(t, s)
 			if err := s.MarkClosed(context.Background(), subscriber.ID, Closure{At: instant, By: CloseByUser}); err != nil {
 				t.Fatalf("MarkClosed: %v", err)
 			}
-			return following(subscriber.ID, testWorkspaceNamed(t, s, "followed").ID, WorkspaceEventDeployed)
+			return following(subscriber.ID, testLinkedWorkspaceNamed(t, s, "followed").ID, WorkspaceEventDeployed)
 		}, want: ErrSubscriberClosed},
 		{name: "an unregistered followed workspace", arrange: func(t *testing.T, s *store) WorkspaceSubscription {
-			return following(testWorkspace(t, s).ID, "ws-none", WorkspaceEventDeployed)
+			return following(testLinkedWorkspace(t, s).ID, "ws-none", WorkspaceEventDeployed)
 		}, want: ErrUnknownFollowed},
 	}
 	for _, tt := range tests {
@@ -172,7 +172,7 @@ func TestUnsubscribeWorkspaceAnswersWhetherOneStood(t *testing.T) {
 func TestClosingASubscriberEndsItsWorkspaceSubscriptionsOnly(t *testing.T) {
 	// Arrange
 	s, log := testStore(t)
-	closing := testWorkspace(t, s)
+	closing := testLinkedWorkspace(t, s)
 	other := testWorkspaceNamed(t, s, "other")
 	followed := testWorkspaceNamed(t, s, "followed")
 	kept := following(other.ID, followed.ID, WorkspaceEventClosed)

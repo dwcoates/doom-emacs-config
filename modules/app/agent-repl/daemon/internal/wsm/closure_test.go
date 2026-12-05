@@ -36,7 +36,7 @@ func TestMarkClosedRecordsTheClose(t *testing.T) {
 			// Arrange
 			ctx := context.Background()
 			s, _ := testStore(t)
-			ws := testWorkspace(t, s)
+			ws := testLinkedWorkspace(t, s)
 			if tt.first != nil {
 				if err := s.MarkClosed(ctx, ws.ID, *tt.first); err != nil {
 					t.Fatalf("MarkClosed(first): %v", err)
@@ -67,7 +67,7 @@ func TestMarkClosedRecordsALegacyCloseTheUserMakes(t *testing.T) {
 	// Arrange: a row the previous build closed, with no record.
 	ctx := context.Background()
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	corrupt(t, s, `UPDATE workspaces SET closed = 1 WHERE id = ?`, ws.ID)
 
 	// Act
@@ -89,7 +89,7 @@ func TestMarkClosedLeavesALegacyCloseUnrecordedForTheDaemon(t *testing.T) {
 	// Arrange: a row the previous build closed, with no record.
 	ctx := context.Background()
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	corrupt(t, s, `UPDATE workspaces SET closed = 1 WHERE id = ?`, ws.ID)
 
 	// Act: the boot re-closes it to release its serving ownership.
@@ -139,7 +139,7 @@ func TestReopenClearsTheCloseRecord(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	if err := s.MarkClosed(ctx, ws.ID, Closure{At: firstClose, By: CloseByUser}); err != nil {
 		t.Fatalf("MarkClosed: %v", err)
 	}
@@ -189,7 +189,7 @@ func TestReopenRetiresAMergesSettlement(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
-			ws := testWorkspace(t, s)
+			ws := testLinkedWorkspace(t, s)
 			mergedAndClosed(t, s, ws)
 
 			// Act
@@ -208,7 +208,7 @@ func TestReopenRetiresAMergesSettlement(t *testing.T) {
 func TestReopenOpensAMergedWorkspace(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	mergedAndClosed(t, s, ws)
 
 	// Act
@@ -229,7 +229,7 @@ func TestReopenOpensAMergedWorkspace(t *testing.T) {
 func TestReopenKeepsTheLiveCountOfAWorkspaceThatIsNotMerged(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	if _, err := s.SetLiveCommitCount(context.Background(), ws.ID, 3); err != nil {
 		t.Fatalf("SetLiveCommitCount: %v", err)
 	}
@@ -276,7 +276,7 @@ func TestWorkspaceRefusesACorruptCloseRecord(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
-			ws := testWorkspace(t, s)
+			ws := testLinkedWorkspace(t, s)
 			corrupt(t, s, tt.update, ws.ID)
 
 			// Act
@@ -320,7 +320,7 @@ func TestACloseRecordedBeforeItsKindReadsUnrecorded(t *testing.T) {
 	// Arrange: a close the previous build wrote, with no kind.
 	ctx := context.Background()
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	if err := s.MarkClosed(ctx, ws.ID, Closure{At: firstClose, By: CloseByUser}); err != nil {
 		t.Fatalf("MarkClosed: %v", err)
 	}
@@ -378,7 +378,7 @@ func TestMarkClosedReleasesTheQueueBypassHold(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
-			ws := testWorkspace(t, s)
+			ws := testLinkedWorkspace(t, s)
 			ctx := context.Background()
 			if err := s.TakeQueueBypass(ctx, ws.ID, firstClose); err != nil {
 				t.Fatalf("TakeQueueBypass: %v", err)

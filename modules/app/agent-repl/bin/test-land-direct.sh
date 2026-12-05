@@ -357,7 +357,7 @@ test_a_completed_landing_keeps_the_tag_standing_at_its_head() {
 }
 
 test_a_landed_branch_brought_to_the_main_head_completes() {
-  local name="a landed branch brought to master's head (its mediator finishing again) completes, appending and tagging nothing new"
+  local name="a landed branch brought to master's head (its lead finishing again) completes, appending and tagging nothing new"
   mklanded
   land "$REPO" patch "the fix" fix
   git -C "$REPO" update-ref refs/heads/fix "$(git -C "$REPO" rev-parse HEAD)"

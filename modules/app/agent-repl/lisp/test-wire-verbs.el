@@ -2196,7 +2196,7 @@ the form is its prompt and nothing else."
                         "agentrepl/v1/endpoint_close_workspace.pb.go"
                         "CloseWorkspaceError")
                        #'string<)
-                 '("blocked" "hasOpenChildren" "notYetAdopted" "transferringAway"
+                 '("blocked" "hasOpenChildren" "notYetAdopted" "repositoryLead" "transferringAway"
                    "unknownWorkspace" "workspaceRefMismatch"))))
 
 (ert-deftest agent-repl-test-wire-verbs-submit-outcome-arms-pinned ()
@@ -2241,7 +2241,7 @@ encoded here."
 
 (ert-deftest agent-repl-test-wire-verbs-merge-queue-action-arms-pinned ()
   "UpdateMergeQueueRequest's action oneof has exactly the arms encoded here,
-`mediation', which only the deploy mediator sends, through the CLI,
+`mediation', which only the merge queue lead sends, through the CLI,
 `releaseEscalation', which the sidebar and the CLI send, `giveUp',
 which only a merge's own agent sends, through the CLI, and
 `ignoredRecords' and `move', which only the CLI sends."
@@ -2392,7 +2392,7 @@ and the temporary root it carries."
   (should (equal (sort (agent-repl-test--generated-oneof-arms
                         "agentrepl/v1/endpoint_create_workspace.pb.go" "CreateWorkspaceError")
                        #'string<)
-                 (sort (list "ungatedWithoutConsent" "noSlug" "briefMissing" "unknownRepository" "worktreeCreationFailed" "spawnFailed" "oneShotPolicyMissing" "namingFailed" "insideTemporaryDirectory" "unknownForkSource" "forkSourceHasNoConversation" "forkSourceHasNoFinishedTurn" "nameReserved" "nameHeld" "nameBranchExists" "invalidName" "unknownContextWorkspace" "unknownOwner" "unknownRequester" "unknownSourceBranch" "unknownSubagent" "unknownCloseAfter" "transcriptMissing" "transcriptUnreadable" "notATranscript" "parentNotOpen" "originFetchFailed" "transferringAway" "standingDown" "unknownLandingTarget" "modelNotInCatalog" "modelCatalogUnknown" "lifecycleConfigInvalid" "creationHookFailed" "placementOnChild" "placementRequiresWorkspace" "unknownPlacementSubsection" "blankPlacementSubsectionName" "gatherUnknownWorkspace" "gatherNotGatherable" "requestedByDeployMediator" "requestedByProductionMediator" "mergeQueueSpace")
+                 (sort (list "ungatedWithoutConsent" "noSlug" "briefMissing" "unknownRepository" "worktreeCreationFailed" "spawnFailed" "oneShotPolicyMissing" "namingFailed" "insideTemporaryDirectory" "unknownForkSource" "forkSourceHasNoConversation" "forkSourceHasNoFinishedTurn" "nameReserved" "nameHeld" "nameBranchExists" "invalidName" "unknownContextWorkspace" "unknownOwner" "unknownRequester" "unknownSourceBranch" "unknownSubagent" "unknownCloseAfter" "transcriptMissing" "transcriptUnreadable" "notATranscript" "parentNotOpen" "originFetchFailed" "transferringAway" "standingDown" "unknownLandingTarget" "modelNotInCatalog" "modelCatalogUnknown" "lifecycleConfigInvalid" "creationHookFailed" "placementOnChild" "placementRequiresWorkspace" "unknownPlacementSubsection" "blankPlacementSubsectionName" "gatherUnknownWorkspace" "gatherNotGatherable" "requestedByDeployMediator" "mergeQueueSpace")
                        #'string<))))
 
 (ert-deftest agent-repl-test-wire-verbs-create-error-model-not-in-catalog-arm ()
@@ -2829,7 +2829,7 @@ at."
   (should (equal (sort (agent-repl-test--generated-oneof-arms
                         "agentrepl/v1/endpoint_close_workspace.pb.go" "CloseWorkspaceError")
                        #'string<)
-                 (sort (list "blocked" "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "hasOpenChildren")
+                 (sort (list "blocked" "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "hasOpenChildren" "repositoryLead")
                        #'string<))))
 
 (ert-deftest agent-repl-test-wire-verbs-kill-error-unknown-workspace-arm ()
@@ -2879,12 +2879,24 @@ at."
                    (agent-repl-test-wire-verbs--parse "{\"noSuchArm\":{}}"))
                   :type 'agent-repl-wire-error)))
 
+;;;; ---- A repository's lead refused out of the open workspaces --------
+
+(ert-deftest agent-repl-test-wire-verbs-repository-lead-arm-decodes-on-every-verb ()
+  "The `repository_lead' arm decodes empty on close, kill, nuke and backlog."
+  (agent-repl-test-wire-verbs--with-common
+    (dolist (decode (list #'agent-repl-wire-decode-close-workspace-error
+                          #'agent-repl-wire-decode-kill-workspace-error
+                          #'agent-repl-wire-decode-nuke-workspace-error
+                          #'agent-repl-wire-decode-set-workspace-backlogged-error))
+      (should (equal (funcall decode (agent-repl-test-wire-verbs--parse "{\"repositoryLead\":{}}"))
+                     '(:cause (:arm :repository-lead :value nil)))))))
+
 (ert-deftest agent-repl-test-wire-verbs-kill-error-arms-pinned ()
   "KillWorkspaceError's arm set is exactly what the frozen schema declares."
   (should (equal (sort (agent-repl-test--generated-oneof-arms
                         "agentrepl/v1/endpoint_kill_workspace.pb.go" "KillWorkspaceError")
                        #'string<)
-                 (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "hasOpenChildren")
+                 (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "hasOpenChildren" "repositoryLead")
                        #'string<))))
 
 (ert-deftest agent-repl-test-wire-verbs-nuke-error-unknown-workspace-arm ()
@@ -2947,7 +2959,7 @@ at."
                         "agentrepl/v1/endpoint_nuke_workspace.pb.go" "NukeWorkspaceError")
                        #'string<)
                  (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "gitFailed" "hasOpenChildren"
-                             "threadDeleteFailed")
+                             "threadDeleteFailed" "repositoryLead")
                        #'string<))))
 
 (ert-deftest agent-repl-test-wire-verbs-nuke-error-thread-delete-failed-arm ()
@@ -3455,19 +3467,19 @@ carries."
                     (agent-repl-test-wire-verbs--parse "{\"unknownRepository\":{}}"))
                    '(:cause (:arm :unknown-repository :value nil))))))
 
-(ert-deftest agent-repl-test-wire-verbs-merge-queue-error-not-mediator-arm ()
-  "UpdateMergeQueueError's `not_mediator' arm decodes empty."
+(ert-deftest agent-repl-test-wire-verbs-merge-queue-error-not-merge-queue-lead-arm ()
+  "UpdateMergeQueueError's `not_merge_queue_lead' arm decodes empty."
   (agent-repl-test-wire-verbs--with-common
     (should (equal (agent-repl-wire-decode-update-merge-queue-error
                     (agent-repl-test-wire-verbs--parse "{\"notMediator\":{}}"))
-                   '(:cause (:arm :not-mediator :value nil))))))
+                   '(:cause (:arm :not-merge-queue-lead :value nil))))))
 
-(ert-deftest agent-repl-test-wire-verbs-merge-queue-error-no-mediation-owed-arm ()
-  "UpdateMergeQueueError's `no_mediation_owed' arm decodes empty."
+(ert-deftest agent-repl-test-wire-verbs-merge-queue-error-no-deploy-check-owed-arm ()
+  "UpdateMergeQueueError's `no_deploy_check_owed' arm decodes empty."
   (agent-repl-test-wire-verbs--with-common
     (should (equal (agent-repl-wire-decode-update-merge-queue-error
                     (agent-repl-test-wire-verbs--parse "{\"noMediationOwed\":{}}"))
-                   '(:cause (:arm :no-mediation-owed :value nil))))))
+                   '(:cause (:arm :no-deploy-check-owed :value nil))))))
 
 (ert-deftest agent-repl-test-wire-verbs-merge-queue-error-unknown-race-finding-arm ()
   "UpdateMergeQueueError's `unknown_race_finding' arm decodes the finding it names."
@@ -7128,7 +7140,7 @@ or optional message alike."
                         "agentrepl/v1/endpoint_set_workspace_backlogged.pb.go" "SetWorkspaceBackloggedError")
                        #'string<)
                  (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted"
-                             "hasOpenChildren" "parentNotOpen")
+                             "hasOpenChildren" "parentNotOpen" "repositoryLead")
                        #'string<))))
 
 ;;;; ---- The one-ref refusal decoder ------------------------------------

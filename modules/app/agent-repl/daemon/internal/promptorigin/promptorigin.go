@@ -97,7 +97,7 @@ func DaemonNoticeNamed(origin string) bool {
 // notice, and the retired
 // subsection-placement brief. A merge's own briefs
 // (its repairs, its actions, its hooks, its revert) drive the merge's work
-// and are not notices, nor is a deploy mediator's brief, which drives its own
+// and are not notices, nor is a merge queue lead's brief, which drives its own
 // backlogged workspace's work.
 func DeliveredOnArrival(origin conversationv1.PromptOrigin) bool {
 	switch origin {

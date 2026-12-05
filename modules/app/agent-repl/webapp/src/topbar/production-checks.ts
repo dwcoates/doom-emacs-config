@@ -20,7 +20,7 @@
  *     click on a row a sibling's click already changed is refused
  *     (`already_paused`, `not_paused`) and stated at the chip.
  *   - `run` sends `RunProductionCheck` for that repository: its production
- *     mediator reviews everything production logged and proposes fixes.
+ *     lead reviews everything production logged and proposes fixes.
  * Neither draws anything on success: every chip redraws from the push a
  * change causes.
  */
@@ -231,7 +231,7 @@ async function switchProductionChecks(
   drawn: "on" | "off",
 ): Promise<void> {
   const action = drawn === "on" ? "pause" : "resume";
-  // AT INFO: a person's click that stops or starts the production mediator
+  // AT INFO: a person's click that stops or starts the repository lead
   // is exactly the edge someone asks about afterwards.
   log.info("the reader switched the automatic production checks", {
     operation: "topbar.production-checks-switch",
@@ -265,7 +265,7 @@ async function runProductionCheck(
   row: Control,
   repository: RepositoryRef,
 ): Promise<void> {
-  // AT INFO, as the switch is: a run starts a long mediator turn.
+  // AT INFO, as the switch is: a run starts a long lead turn.
   log.info("the reader started an on-demand production run", {
     operation: "topbar.production-checks-run",
     context: { repository: repository.dir },

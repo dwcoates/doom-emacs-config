@@ -1,6 +1,6 @@
 /**
  * merge-frame — THE MERGE BUBBLE'S FRAME WITHOUT ITS TAB STRIP: the head line a
- * card drawn in a deploy mediator's feed shares with a merge bubble (glyph,
+ * card drawn in a merge queue lead's feed shares with a merge bubble (glyph,
  * label, the card's own props, badge, clock), over the card's own body.
  *
  * Every such card (a fix at its gate, a deploy's hot reload) is drawn through

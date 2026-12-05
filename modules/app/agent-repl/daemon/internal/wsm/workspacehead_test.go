@@ -21,7 +21,7 @@ func TestAWorkspacesHeadIsItsRowsHead(t *testing.T) {
 			return testWorkspace(t, s).ID
 		}},
 		{name: "a closed workspace", make: func(t *testing.T, s *store) WorkspaceID {
-			id := testWorkspace(t, s).ID
+			id := testLinkedWorkspace(t, s).ID
 			corrupt(t, s, `UPDATE workspaces SET closed = 1 WHERE id = ?`, id)
 			return id
 		}},

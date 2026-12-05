@@ -68,7 +68,7 @@ type fixture struct {
 	log   *dlog.TestLogger
 }
 
-// newFixture builds a tracker whose deploy mediator is "mediator" and whose
+// newFixture builds a tracker whose merge queue lead is "lead" and whose
 // workspaces are named "name-<id>".
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
@@ -81,8 +81,8 @@ func newFixtureOn(t *testing.T, launcher bool) *fixture {
 	t.Helper()
 	f := &fixture{feed: &fakeFeed{}, clock: &clock{now: start}, log: dlog.NewTestLogger()}
 	tracker, err := New(Deps{
-		Feed:     f.feed,
-		Mediator: func(context.Context) (ids.WorkspaceID, bool, error) { return "mediator", true, nil },
+		Feed: f.feed,
+		Lead: func(context.Context) (ids.WorkspaceID, bool, error) { return "lead", true, nil },
 		WorkspaceName: func(_ context.Context, ws ids.WorkspaceID) (string, error) {
 			return "name-" + string(ws), nil
 		},
@@ -191,7 +191,7 @@ func TestNewRefusesAMissingDependency(t *testing.T) {
 		want  string
 	}{
 		{"no feed", func(d *Deps) { d.Feed = nil }, "feed"},
-		{"no mediator lookup", func(d *Deps) { d.Mediator = nil }, "mediator"},
+		{"no lead lookup", func(d *Deps) { d.Lead = nil }, "lead"},
 		{"no name lookup", func(d *Deps) { d.WorkspaceName = nil }, "name"},
 		{"no clock", func(d *Deps) { d.Now = nil }, "clock"},
 		{"no logger", func(d *Deps) { d.Log = nil }, "logger"},
@@ -201,7 +201,7 @@ func TestNewRefusesAMissingDependency(t *testing.T) {
 			// Arrange
 			deps := Deps{
 				Feed:          &fakeFeed{},
-				Mediator:      func(context.Context) (ids.WorkspaceID, bool, error) { return "", false, nil },
+				Lead:          func(context.Context) (ids.WorkspaceID, bool, error) { return "", false, nil },
 				WorkspaceName: func(context.Context, ids.WorkspaceID) (string, error) { return "", nil },
 				Now:           time.Now,
 				Log:           dlog.NewTestLogger(),
@@ -219,7 +219,7 @@ func TestNewRefusesAMissingDependency(t *testing.T) {
 	}
 }
 
-func TestBeginDrawsEveryServiceScheduledInTheMediatorsRootFeed(t *testing.T) {
+func TestBeginDrawsEveryServiceScheduledInTheLeadsRootFeed(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
 
@@ -239,8 +239,8 @@ func TestBeginDrawsEveryServiceScheduledInTheMediatorsRootFeed(t *testing.T) {
 	if strings.Join(names, ",") != strings.Join(want, ",") {
 		t.Fatalf("services %v, want %v", names, want)
 	}
-	if badge(card) != "live" || card.GetHead().GetLabel().GetText() != "hot-reloading" || f.feed.ws[0] != "mediator" {
-		t.Fatalf("card badge %s label %q in %s, want a live hot-reloading card in the mediator's feed", badge(card), card.GetHead().GetLabel().GetText(), f.feed.ws[0])
+	if badge(card) != "live" || card.GetHead().GetLabel().GetText() != "hot-reloading" || f.feed.ws[0] != "lead" {
+		t.Fatalf("card badge %s label %q in %s, want a live hot-reloading card in the lead's feed", badge(card), card.GetHead().GetLabel().GetText(), f.feed.ws[0])
 	}
 }
 
@@ -298,28 +298,28 @@ func TestTheCardsRowIsKeyedByTheDeploysStart(t *testing.T) {
 
 	// Assert
 	ref, err := feedid.Decode(f.feed.rows[0].GetId())
-	if err != nil || ref.WS != "mediator" || ref.Row.Kind != feedid.KindHotReload || ref.Row.ID != "1000000" {
-		t.Fatalf("row id = %+v (%v), want the mediator's hot_reload row keyed 1000000", ref, err)
+	if err != nil || ref.WS != "lead" || ref.Row.Kind != feedid.KindHotReload || ref.Row.ID != "1000000" {
+		t.Fatalf("row id = %+v (%v), want the lead's hot_reload row keyed 1000000", ref, err)
 	}
 }
 
-func TestBeginWithoutADrawableMediatorDrawsNoCard(t *testing.T) {
+func TestBeginWithoutADrawableLeadDrawsNoCard(t *testing.T) {
 	tests := []struct {
 		name      string
-		mediator  func(context.Context) (ids.WorkspaceID, bool, error)
+		lead      func(context.Context) (ids.WorkspaceID, bool, error)
 		wantLevel string
 		wantMsg   string
 	}{
-		{"a repository with no mediator", func(context.Context) (ids.WorkspaceID, bool, error) { return "", false, nil },
-			"info", "the repository has no deploy mediator; this deploy's hot reload draws no card"},
-		{"a mediator that cannot be read", func(context.Context) (ids.WorkspaceID, bool, error) { return "", false, errors.New("disk gone") },
-			"error", "could not read the deploy mediator to draw the hot reload for; this deploy draws no card"},
+		{"a repository with no lead", func(context.Context) (ids.WorkspaceID, bool, error) { return "", false, nil },
+			"info", "the repository has no merge queue lead; this deploy's hot reload draws no card"},
+		{"a lead that cannot be read", func(context.Context) (ids.WorkspaceID, bool, error) { return "", false, errors.New("disk gone") },
+			"error", "could not read the merge queue lead to draw the hot reload for; this deploy draws no card"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			f := newFixture(t)
-			f.t.deps.Mediator = tt.mediator
+			f.t.deps.Lead = tt.lead
 
 			// Act
 			f.t.Begin(context.Background(), start)
@@ -336,10 +336,10 @@ func TestBeginWithoutADrawableMediatorDrawsNoCard(t *testing.T) {
 	}
 }
 
-func TestTheMediatorReadFailureRecordsItsCauseAndTheDeploy(t *testing.T) {
+func TestTheLeadReadFailureRecordsItsCauseAndTheDeploy(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	f.t.deps.Mediator = func(context.Context) (ids.WorkspaceID, bool, error) { return "", false, errors.New("disk gone") }
+	f.t.deps.Lead = func(context.Context) (ids.WorkspaceID, bool, error) { return "", false, errors.New("disk gone") }
 
 	// Act
 	f.t.Begin(context.Background(), start)
@@ -932,7 +932,7 @@ func TestASuccessorDrawsTheCardOnlyOnceItTakesOver(t *testing.T) {
 		t.Fatalf("shim instances %v, want ws-a replacing", shim.GetInstances())
 	}
 	ref, _ := feedid.Decode(s.feed.rows[0].GetId())
-	if ref.Row.ID != "1000000" || s.feed.ws[0] != "mediator" {
+	if ref.Row.ID != "1000000" || s.feed.ws[0] != "lead" {
 		t.Fatalf("drawn under %+v in %s, want the incumbent's row", ref, s.feed.ws[0])
 	}
 }
@@ -1025,10 +1025,10 @@ func TestAHotReloadRowIsARootCardRow(t *testing.T) {
 	card := &frontendv1.FeedHotReload{}
 
 	// Act
-	row := Row("mediator", 7, card)
+	row := Row("lead", 7, card)
 
 	// Assert
-	want := feedid.RootCardRow("mediator", feedid.RowKey{Kind: feedid.KindHotReload, ID: "7"},
+	want := feedid.RootCardRow("lead", feedid.RowKey{Kind: feedid.KindHotReload, ID: "7"},
 		&frontendv1.FeedTurnActivity{Unit: &frontendv1.FeedTurnActivity_HotReload{HotReload: card}})
 	if !proto.Equal(row, want) {
 		t.Fatalf("row = %v, want the shared root card row %v", row, want)

@@ -9,7 +9,7 @@ import (
 )
 
 // mediationFixerTurnDDL is the layout-166 addition: the latest brief the
-// daemon gave the fixer a check's fix is dispatched to (Mediation.FixerTurn),
+// daemon gave the fixer a check's fix is dispatched to (DeployCheck.FixerTurn),
 // so the check waits on that turn and is escalated when it ends with no fix
 // under way (owner ruling, 2026-11-17), across restarts. IT IS ADDITIVE:
 // defaulted columns the previous build never names.
@@ -38,8 +38,8 @@ func (t FixerTurn) valid() error {
 }
 
 // RecordFixerTurn records TURN as the latest brief the daemon gave the
-// mediator while the mediation REPO owes at OWED is dispatched. It answers
-// false when that mediation is no longer the one owed, or is not
+// lead while the deploy check REPO owes at OWED is dispatched. It answers
+// false when that deploy check is no longer the one owed, or is not
 // dispatched.
 func (s *store) RecordFixerTurn(ctx context.Context, repo RepoKey, owed time.Time, turn FixerTurn) (bool, error) {
 	const op = "daemon.wsm.record_fixer_turn"
@@ -47,7 +47,7 @@ func (s *store) RecordFixerTurn(ctx context.Context, repo RepoKey, owed time.Tim
 		s.log.Error(op, "refused a fixer's brief that is incomplete", withError(dlog.Context{"repo": string(repo)}, err))
 		return false, err
 	}
-	return s.mediationWrite(ctx, op, repo, owed,
+	return s.deployCheckWrite(ctx, op, repo, owed,
 		`UPDATE merge_queue_repos SET mediation_fixer_turn = ?, mediation_fixer_brief = ?, mediation_fixer_origin = ?
 		 WHERE mediation_dispatched = 1 AND repo_key = ? AND mediation_owed_at = ?`,
 		string(turn.ID), turn.Brief, turn.Origin)

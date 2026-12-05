@@ -595,13 +595,13 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	statusChanged := &statusChangedForwarder{log: log}
 	shimHolds := &shimHoldForwarder{log: log}
 	// A DEPLOY'S EDGES REACH THE DEPLOY MEDIATION: its start owes a
-	// mediation, and its end (here or in a successor) runs the rounds. Every
-	// main turn's spend reaches it too, which meters the mediator's turns.
-	mediation := &mediationHook{ctx: ctx, now: time.Now, log: log}
+	// deploy check, and its end (here or in a successor) runs the rounds. Every
+	// main turn's spend reaches it too, which meters the lead's turns.
+	deployCheck := &deployCheckHook{ctx: ctx, now: time.Now, log: log}
 	// A DEATH THE BOOT REAPED (process.Died, recorded at ERROR by run) owes
-	// the deploy mediator its check, once this daemon's serving settles.
+	// the merge queue lead its check, once this daemon's serving settles.
 	if len(p.Died) > 0 {
-		mediation.deathReaped()
+		deployCheck.deathReaped()
 	}
 	// THE LID-CLOSED QUIET STATE STOPS EVERY VIEW NOBODY CAN SEE (viewquiet):
 	// one gate, moved by the persistent-wifi controller, followed by the four
@@ -617,7 +617,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		footer.WithStatusChanged(statusChanged.StatusChanged),
 		footer.WithAccountUsages(usages),
 		footer.WithAccountUsageSink(accountUsageSink(p.DB)),
-		footer.WithTurnSpent(mediation.turnSpent),
+		footer.WithTurnSpent(deployCheck.turnSpent),
 	}
 	if p.Opts.footerMomentaryDwell > 0 {
 		footerOpts = append(footerOpts, footer.WithMomentaryDwell(p.Opts.footerMomentaryDwell))
@@ -644,9 +644,9 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		// (recorded at ERROR) is owed at now: a span ending there is read
 		// widened, and says so.
 		at, recorded := logSites.DeployBegan(ctx, inflight.Go)
-		mediation.began(deployStartedAt(at, recorded, time.Now))
+		deployCheck.began(deployStartedAt(at, recorded, time.Now))
 	}
-	deployEdges := deployprogress.NewEdges(footerResolver, deployBegan, mediation.ended)
+	deployEdges := deployprogress.NewEdges(footerResolver, deployBegan, deployCheck.ended)
 	// THE DAEMON'S WORKSPACE WARNINGS AND ERRORS REACH THE STRIP through ONE
 	// tee at dlog's workspace-logger emit point, never a hook beside a call
 	// site: every Warn and Error a workspace logger writes is handed to the
@@ -982,7 +982,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	var queue promptqueue.Service
 	healthRef := &healthForwarder{}
 	rolloutRef := &rolloutForwarder{}
-	lifecycle := &lifecycleSink{verbs: verbsRef, relay: relay, health: healthRef, builds: rolloutRef, sessions: p.DB, mediation: mediation, standingCloses: standingCloses, log: log}
+	lifecycle := &lifecycleSink{verbs: verbsRef, relay: relay, health: healthRef, builds: rolloutRef, sessions: p.DB, deployCheck: deployCheck, standingCloses: standingCloses, log: log}
 
 	// THE INSTALLED SHIM BUNDLE, guarded: a spawn holds it from the hash it
 	// stamps the shim with until the shim has answered, and a deploy replaces
@@ -1525,7 +1525,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// THE DETACHED-MERGE SERVICE IS BUILT AFTER THE ROLLOUT AND THE DEPLOY,
 	// which pay the landing reports it owes; both reach it through this.
 	reportsRef := &reportsForwarder{}
-	// A DEPLOY'S HOT RELOAD is drawn in the deploy mediator's feed of the
+	// A DEPLOY'S HOT RELOAD is drawn in the merge queue lead's feed of the
 	// repository this daemon is deployed from (hotreload.Tracker). The
 	// deploy, the rollout and the server each tell it what they did.
 	hotReload, err := newHotReloadTracker(p.DB, feedResolver, paths.Checkout, launcherDeployed(runtime.GOOS), log)
@@ -1579,13 +1579,13 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		// before or after Emacs reconnects changes nothing.
 		//
 		// THE CHECK OF A DEATH REAPED BEFORE THE SETTLE is owed here, once
-		// this daemon writes (mediationHook.servingSettled). A fresh boot's
-		// settle runs the rounds after (settleThenMediate); a successor's
+		// this daemon writes (deployCheckHook.servingSettled). A fresh boot's
+		// settle runs the rounds after (settleThenCheck); a successor's
 		// takeover runs them here.
 		ServingSettled: func(ctx context.Context) {
 			drainController.ResumeFolded(ctx)
-			if mediation.servingSettled() && p.Opts.joining != "" {
-				mediation.rounds()
+			if deployCheck.servingSettled() && p.Opts.joining != "" {
+				deployCheck.rounds()
 			}
 		},
 		PublishViews: views.PublishViews,
@@ -1607,12 +1607,12 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		// here, and only here, once.
 		LiveElders: func() ([]string, error) {
 			live, deaths, err := daemonaddr.LiveOthers(p.Layout.DaemonAddr(), string(p.Instance))
-			deathsReaped(p.Layout.LogsDir(), mediation, log, deaths...)
+			deathsReaped(p.Layout.LogsDir(), deployCheck, log, deaths...)
 			return live, err
 		},
 		AwaitElders: func(ctx context.Context, elders []string) error {
 			return daemonaddr.AwaitGone(ctx, p.Layout.DaemonAddr(), elders, func(death daemonaddr.Death) {
-				deathsReaped(p.Layout.LogsDir(), mediation, log, death)
+				deathsReaped(p.Layout.LogsDir(), deployCheck, log, death)
 			})
 		},
 		ShimBuild: shimBundle.Build,
@@ -1842,7 +1842,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	if err != nil {
 		return nil, fmt.Errorf("agent-repld: build the merge orchestrator: %w", err)
 	}
-	mediation.bind(mergeOrchestrator)
+	deployCheck.bind(mergeOrchestrator)
 	judgingRef.bind(mergeOrchestrator)
 
 	// Every merge's test log is aged by the daemon's log retention pass, like
@@ -2412,7 +2412,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		}),
 		StopShims:    stopEveryShim(fleet, supervisor, rootLossShimStopBound),
 		AwaitCreates: awaitCreatesAtExit(creates, holdoutWarnEvery, time.After, log),
-		SettleBoot:   settleThenMediate(freshBootSettle(p.Opts.joining != "", rolloutController), mediation, standingCloses),
+		SettleBoot:   settleThenCheck(freshBootSettle(p.Opts.joining != "", rolloutController), deployCheck, standingCloses),
 	}, nil
 }
 
@@ -3006,19 +3006,19 @@ func freshBootSettle(joining bool, controller rollout.Controller) func(ctx conte
 	return controller.SettleBoot
 }
 
-// settleThenMediate is a fresh boot's settle, followed by the rounds of every
-// mediation owed and a judgment of every standing close request: a round or a
+// settleThenCheck is a fresh boot's settle, followed by the rounds of every
+// deploy check owed and a judgment of every standing close request: a round or a
 // judgment a crash cut short is taken up again. The check of
 // a death the boot reaped is owed inside the settle, as its serving settles
-// (mediationHook.servingSettled), so before the rounds. A successor settles
+// (deployCheckHook.servingSettled), so before the rounds. A successor settles
 // nothing here (SETTLE nil); its takeover's deploy end runs them.
-func settleThenMediate(settle func(ctx context.Context), mediation *mediationHook, closes allReconsiderer) func(ctx context.Context) {
+func settleThenCheck(settle func(ctx context.Context), deployCheck *deployCheckHook, closes allReconsiderer) func(ctx context.Context) {
 	if settle == nil {
 		return nil
 	}
 	return func(ctx context.Context) {
 		settle(ctx)
-		mediation.rounds()
+		deployCheck.rounds()
 		// A JUDGMENT A CRASH CUT SHORT is owed again: every standing close
 		// request is judged once the boot has settled what it serves.
 		closes.ReconsiderAll()
@@ -3032,14 +3032,14 @@ type allReconsiderer interface {
 }
 
 // deathsReaped records each death a reap of the life locks answered, at
-// ERROR (readPredecessorDeath), and owes the deploy mediator the check of
-// them (mediationHook.deathReaped).
-func deathsReaped(logsDir string, mediation *mediationHook, log dlog.Logger, deaths ...daemonaddr.Death) {
+// ERROR (readPredecessorDeath), and owes the merge queue lead the check of
+// them (deployCheckHook.deathReaped).
+func deathsReaped(logsDir string, deployCheck *deployCheckHook, log dlog.Logger, deaths ...daemonaddr.Death) {
 	for _, death := range deaths {
 		readPredecessorDeath(logsDir, death, log)
 	}
 	if len(deaths) > 0 {
-		mediation.deathReaped()
+		deployCheck.deathReaped()
 	}
 }
 

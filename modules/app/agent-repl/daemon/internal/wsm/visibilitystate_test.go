@@ -118,7 +118,7 @@ func TestVisibilityReasons(t *testing.T) {
 			inputs: []VisibilityInput{{ID: "a", Open: true, Covered: true, Starting: true, TopPriority: true}}, id: "a", want: ReasonCoveredStarting},
 		{name: "a covered top-priority workspace has covered_top_priority",
 			inputs: []VisibilityInput{{ID: "a", Open: true, Covered: true, TopPriority: true}}, id: "a", want: ReasonCoveredTopPriority},
-		{name: "a covered mediator or bypass holder has covered_always_shown",
+		{name: "a covered lead or bypass holder has covered_always_shown",
 			inputs: []VisibilityInput{{ID: "a", Open: true, Covered: true, AlwaysShown: true}}, id: "a", want: ReasonCoveredAlwaysShown},
 		{name: "a covered parent visible only through its child has parent_of_visible",
 			inputs: []VisibilityInput{{ID: "p", Open: true, Covered: true}, {ID: "c", Parent: under("p"), Open: true, Covered: true, Working: true}}, id: "p", want: ReasonParentOfVisible},
@@ -374,7 +374,7 @@ func TestTheVisibilitySeedDerivesFromTheRecord(t *testing.T) {
 	// Arrange: one drawn, one backlogged, one selected backlogged, one under a
 	// folded parent, and that parent.
 	s, _ := testStore(t)
-	drawn, backlogged, picked := testWorkspaceNamed(t, s, "drawn"), testWorkspaceNamed(t, s, "hidden"), testWorkspaceNamed(t, s, "picked")
+	drawn, backlogged, picked := testLinkedWorkspaceNamed(t, s, "drawn"), testLinkedWorkspaceNamed(t, s, "hidden"), testLinkedWorkspaceNamed(t, s, "picked")
 	parent := testWorkspaceNamed(t, s, "parent")
 	child := registerChild(t, s, parent.Dir, "child", parent.ID)
 	for _, stmt := range []struct {

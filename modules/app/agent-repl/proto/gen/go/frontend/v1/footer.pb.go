@@ -4905,15 +4905,15 @@ type FooterStatusMerging_Finishing struct {
 }
 
 type FooterStatusMerging_TestingFix struct {
-	// The repository's deploy mediator finished its fix, and the fix runs
+	// The repository's merge queue lead finished its fix, and the fix runs
 	// its full test gate and lands directly on the main branch while the
-	// mediator stands by, its session ended (owner ruling, 2026-11-17). The
+	// lead stands by, its session ended (owner ruling, 2026-11-17). The
 	// fix lands outside the merge queue, so no queue step names it.
 	TestingFix *FooterSubStatusMergingTestingFix `protobuf:"bytes,30,opt,name=testing_fix,json=testingFix,proto3,oneof"`
 }
 
 type FooterStatusMerging_DeployingFix struct {
-	// The deploy mediator's landed fix is deploying; the mediator checks
+	// The merge queue lead's landed fix is deploying; the lead checks
 	// that deploy in turn from its next brief.
 	DeployingFix *FooterSubStatusMergingDeployingFix `protobuf:"bytes,31,opt,name=deploying_fix,json=deployingFix,proto3,oneof"`
 }
@@ -5196,7 +5196,7 @@ func (*FooterSubStatusMergingFinishing) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_footer_proto_rawDescGZIP(), []int{62}
 }
 
-// The deploy mediator's fix runs its gate and lands, drawn "testing fix".
+// The merge queue lead's fix runs its gate and lands, drawn "testing fix".
 type FooterSubStatusMergingTestingFix struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -5233,7 +5233,7 @@ func (*FooterSubStatusMergingTestingFix) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_footer_proto_rawDescGZIP(), []int{63}
 }
 
-// The deploy mediator's landed fix deploys, drawn "deploying fix".
+// The merge queue lead's landed fix deploys, drawn "deploying fix".
 type FooterSubStatusMergingDeployingFix struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

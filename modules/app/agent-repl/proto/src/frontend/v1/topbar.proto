@@ -382,19 +382,19 @@ message TopbarProductionChecks {
   // UpdateProductionPauseRequest.repository.
   workspace.v1.RepositoryRef repository = 3;
   // The hover text, composed by the daemon: the standing, the production
-  // mediator it acts on by name, and what a click does.
+  // lead it acts on by name, and what a click does.
   TopbarProductionChecksTooltip tooltip = 4;
   // The menu a click opens. ALWAYS SET on a chip the daemon sends.
   TopbarProductionChecksMenu menu = 5;
 }
-// The checks run: each landing's span is told to the production mediator.
+// The checks run: each landing's span is told to the repository lead.
 message TopbarProductionChecksRunning {}
-// The checks are paused: the production mediator is told no span.
+// The checks are paused: the repository lead is told no span.
 message TopbarProductionChecksPaused {}
 // The chip's hover text.
 message TopbarProductionChecksTooltip {
-  // Drawn verbatim ("Production checks run automatically, reviewed by
-  // prod-mediator · click to choose auto or run").
+  // Drawn verbatim ("Automatic production checks are on, reviewed by
+  // main (doom) · click to choose auto or run").
   string text = 1;
 }
 
@@ -408,7 +408,7 @@ message TopbarProductionChecksMenu {
 }
 
 // THE AUTO ROW: whether each landing's span is told to the production
-// mediator as it closes. A click turns that over through
+// lead as it closes. A click turns that over through
 // UpdateProductionPause, the same standing the chip's disc paints, restated
 // on the row so the row is drawn from its own message alone.
 message TopbarProductionChecksAuto {
@@ -431,7 +431,7 @@ message TopbarProductionChecksAutoOn {}
 message TopbarProductionChecksAutoOff {}
 
 // THE RUN ROW: a click sends RunProductionCheck, which tells the production
-// mediator at once to review everything production logged that agent-repl
+// lead at once to review everything production logged that agent-repl
 // still keeps and to PROPOSE its dispatches for the user to approve. Offered
 // whether the automatic checks run or not.
 message TopbarProductionChecksRun {

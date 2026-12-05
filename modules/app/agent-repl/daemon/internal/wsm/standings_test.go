@@ -31,8 +31,8 @@ func TestTheAwaitingMarkRoundTripsAndClears(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
-			ws := testWorkspace(t, s)
-			awaited := testWorkspaceNamed(t, s, "awaited")
+			ws := testLinkedWorkspace(t, s)
+			awaited := testLinkedWorkspaceNamed(t, s, "awaited")
 			if err := s.SetAwaiting(context.Background(), ws.ID, &awaited.ID); err != nil {
 				t.Fatalf("SetAwaiting: %v", err)
 			}

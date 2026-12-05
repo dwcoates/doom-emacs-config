@@ -15,16 +15,16 @@ import (
 	"agent-repld/internal/wsm"
 )
 
-// opMediationHook is the operation the deploy edges' hand-off to the merge
-// queue's mediation is filed under.
-const opMediationHook = "daemon.cmd.mediation_hook"
+// opDeployCheckHook is the operation the deploy edges' hand-off to the merge
+// queue's deploy check is filed under.
+const opDeployCheckHook = "daemon.cmd.deploy_check_hook"
 
-// mediationHook carries a deploy's two edges (deployprogress.Edges) to the
-// merge queue's deploy mediation: a deploy that began owes its mediations,
+// deployCheckHook carries a deploy's two edges (deployprogress.Edges) to the
+// merge queue's deploy check: a deploy that began owes its deploy checks,
 // and one that ended (or a fresh boot) runs their rounds. The merge
 // orchestrator is built after the deploy's progress sink, so it is bound
 // later; an edge before the binding is a defect, recorded at ERROR.
-type mediationHook struct {
+type deployCheckHook struct {
 	ctx context.Context
 	now func() time.Time
 	log dlog.Logger
@@ -41,42 +41,42 @@ type mediationHook struct {
 	crashOwed bool
 }
 
-func (h *mediationHook) bind(o merge.Orchestrator) {
+func (h *deployCheckHook) bind(o merge.Orchestrator) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.o = o
 }
 
-func (h *mediationHook) bound(edge string) merge.Orchestrator {
+func (h *deployCheckHook) bound(edge string) merge.Orchestrator {
 	o := h.orchestrator()
 	if o == nil {
-		h.log.Error(opMediationHook, "a deploy edge came before the merge queue was built; no mediation follows it", dlog.Context{"edge": edge})
+		h.log.Error(opDeployCheckHook, "a deploy edge came before the merge queue was built; no deploy check follows it", dlog.Context{"edge": edge})
 	}
 	return o
 }
 
 // orchestrator is the merge orchestrator bound, nil before the binding. It
 // is the one read of the binding.
-func (h *mediationHook) orchestrator() merge.Orchestrator {
+func (h *deployCheckHook) orchestrator() merge.Orchestrator {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return h.o
 }
 
-// began owes the mediations of the deploy that began AT: the instant the
+// began owes the deploy checks of the deploy that began AT: the instant the
 // log site tally recorded it at (logsites.Tallier.DeployBegan), so a span
 // that ends at the deploy's start is read from the tally exactly.
-func (h *mediationHook) began(at time.Time) {
+func (h *deployCheckHook) began(at time.Time) {
 	h.mu.Lock()
 	h.owed = at
 	h.mu.Unlock()
 	if o := h.bound("began"); o != nil {
-		// A mediation that cannot be owed is recorded by the orchestrator.
-		_ = o.OweMediations(h.ctx, at)
+		// A deploy check that cannot be owed is recorded by the orchestrator.
+		_ = o.OweDeployChecks(h.ctx, at)
 	}
 }
 
-// deployStartedAt is the instant a deploy's mediations are owed at: AT, its
+// deployStartedAt is the instant a deploy's deploy checks are owed at: AT, its
 // tally start, when the tally RECORDED it; NOW otherwise, which the tally
 // failure already recorded at ERROR, so a span ending there is read widened
 // and says so.
@@ -88,19 +88,19 @@ func deployStartedAt(at time.Time, recorded bool, now func() time.Time) time.Tim
 }
 
 // crashed owes the check of the predecessor's disorderly death, as a deploy
-// that began now and ended crashed: the deploy mediator is prompted with the
+// that began now and ended crashed: the merge queue lead is prompted with the
 // window that holds the death (readPredecessorDeath recorded it at ERROR),
-// and the queue lands nothing past it until the mediator decides (2026-11-21:
-// the daemon crash-looped for twenty minutes and nothing told the mediator).
+// and the queue lands nothing past it until the lead decides (2026-11-21:
+// the daemon crash-looped for twenty minutes and nothing told the lead).
 // A check that cannot be owed, or whose ending cannot be recorded, is
 // recorded by the orchestrator.
-func (h *mediationHook) crashed() {
+func (h *deployCheckHook) crashed() {
 	o := h.bound("crashed")
 	if o == nil {
 		return
 	}
 	at := h.now()
-	if err := o.OweMediations(h.ctx, at); err != nil {
+	if err := o.OweDeployChecks(h.ctx, at); err != nil {
 		return
 	}
 	_ = o.NoteDeployEnding(h.ctx, at, wsm.DaemonCrashed)
@@ -111,7 +111,7 @@ func (h *mediationHook) crashed() {
 // this daemon's serving settled; otherwise at the settle (servingSettled),
 // since before it a joining successor's state handle is read-only and the
 // check could not be written. A boot and every reap after it go through here.
-func (h *mediationHook) deathReaped() {
+func (h *deployCheckHook) deathReaped() {
 	h.mu.Lock()
 	if !h.serving {
 		h.crashOwed = true
@@ -129,7 +129,7 @@ func (h *mediationHook) deathReaped() {
 // it deploys again every landing whose deploy never owed its check
 // (merge.Orchestrator.DeployUncheckedLandings): the deploy a predecessor was
 // asked for died with it. Its rounds are the caller's.
-func (h *mediationHook) servingSettled() bool {
+func (h *deployCheckHook) servingSettled() bool {
 	h.mu.Lock()
 	h.serving = true
 	owed := h.crashOwed
@@ -145,11 +145,11 @@ func (h *mediationHook) servingSettled() bool {
 	return owed
 }
 
-// rounds runs the rounds of every mediation owed, off the caller's
+// rounds runs the rounds of every deploy check owed, off the caller's
 // goroutine: a fresh boot takes up a round a crash cut short.
-func (h *mediationHook) rounds() {
+func (h *deployCheckHook) rounds() {
 	if o := h.bound("rounds"); o != nil {
-		inflight.Go(func() { o.Mediate(h.ctx) })
+		inflight.Go(func() { o.Check(h.ctx) })
 	}
 }
 
@@ -159,7 +159,7 @@ func (h *mediationHook) rounds() {
 // stepped aside for an imperative prompt (merge.Orchestrator.StepAsideTurnEnded). A turn that ends before the merge
 // queue is built is no loss and no error: the queue's first pass reads every
 // turn's recorded close.
-func (h *mediationHook) turnEnded(ws ids.WorkspaceID) {
+func (h *deployCheckHook) turnEnded(ws ids.WorkspaceID) {
 	o := h.orchestrator()
 	if o == nil {
 		return
@@ -174,19 +174,19 @@ func (h *mediationHook) turnEnded(ws ids.WorkspaceID) {
 }
 
 // turnSpent meters, off the caller's goroutine, what WS's turn that just
-// ended spent when WS is a deploy mediator
-// (merge.Orchestrator.MediatorTurnSpent). A turn that ends before the merge
+// ended spent when WS is a merge queue lead
+// (merge.Orchestrator.LeadTurnSpent). A turn that ends before the merge
 // queue is built goes unmetered, which is recorded.
-func (h *mediationHook) turnSpent(ws ids.WorkspaceID, spent footer.TurnSpent) {
+func (h *deployCheckHook) turnSpent(ws ids.WorkspaceID, spent footer.TurnSpent) {
 	o := h.orchestrator()
 	if o == nil {
-		h.log.Info(opMediationHook, "a turn ended before the merge queue was built; its spend is not metered", dlog.Context{"workspace": string(ws), "turn": string(spent.Turn)})
+		h.log.Info(opDeployCheckHook, "a turn ended before the merge queue was built; its spend is not metered", dlog.Context{"workspace": string(ws), "turn": string(spent.Turn)})
 		return
 	}
-	inflight.Go(func() { o.MediatorTurnSpent(h.ctx, ws, spent) })
+	inflight.Go(func() { o.LeadTurnSpent(h.ctx, ws, spent) })
 }
 
-// ended runs the rounds of every mediation owed, off the caller's goroutine.
+// ended runs the rounds of every deploy check owed, off the caller's goroutine.
 // A deploy that began here and changed nothing (UNCHANGED) first releases
 // the checks it owed (merge.Orchestrator.ReleaseUnchangedDeploy): there is
 // nothing new for an intake to read. A deploy that ended here without
@@ -194,7 +194,7 @@ func (h *mediationHook) turnSpent(ws ids.WorkspaceID, spent footer.TurnSpent) {
 // never changed nothing, since it moved the daemon, and this successor is
 // the one that sees it end, so it records that ending, its start read from
 // the check owed (merge.Orchestrator.NoteTakenOverDeployEnding).
-func (h *mediationHook) ended(ending deployprogress.Ending) {
+func (h *deployCheckHook) ended(ending deployprogress.Ending) {
 	unchanged := ending == deployprogress.EndedUnchanged
 	h.mu.Lock()
 	owed := h.owed
@@ -206,7 +206,7 @@ func (h *mediationHook) ended(ending deployprogress.Ending) {
 	}
 	takenOver := owed.IsZero() && !unchanged
 	if unchanged && owed.IsZero() {
-		h.log.Error(opMediationHook, "a deploy that changed nothing ended without having begun here; its check, if any, is left owed", nil)
+		h.log.Error(opDeployCheckHook, "a deploy that changed nothing ended without having begun here; its check, if any, is left owed", nil)
 		unchanged = false
 	}
 	inflight.Go(func() {
@@ -225,7 +225,7 @@ func (h *mediationHook) ended(ending deployprogress.Ending) {
 			// A check that cannot be released is recorded by the orchestrator.
 			_ = o.ReleaseUnchangedDeploy(h.ctx, owed)
 		}
-		o.Mediate(h.ctx)
+		o.Check(h.ctx)
 	})
 }
 

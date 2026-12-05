@@ -894,6 +894,6 @@ func (s *fakeServer) ListLogSites(ctx context.Context, req *connect.Request[v1.L
 	return handleUnary[v1.ListLogSitesRequest, v1.ListLogSitesResponse](ctx, s, "ListLogSites", req.Msg)
 }
 
-func (s *fakeServer) UpdateProductionMediation(ctx context.Context, req *connect.Request[v1.UpdateProductionMediationRequest]) (*connect.Response[v1.UpdateProductionMediationResponse], error) {
-	return handleUnary[v1.UpdateProductionMediationRequest, v1.UpdateProductionMediationResponse](ctx, s, "UpdateProductionMediation", req.Msg)
+func (s *fakeServer) UpdateProductionCheck(ctx context.Context, req *connect.Request[v1.UpdateProductionCheckRequest]) (*connect.Response[v1.UpdateProductionCheckResponse], error) {
+	return handleUnary[v1.UpdateProductionCheckRequest, v1.UpdateProductionCheckResponse](ctx, s, "UpdateProductionCheck", req.Msg)
 }

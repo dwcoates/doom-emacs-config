@@ -1087,7 +1087,7 @@ func TestRegisteringALinkedWorktreeRegistersTheMainWorktreeFirst(t *testing.T) {
 	}
 }
 
-func TestTheEnsuredMainWorktreeIsBornClosedByTheDaemon(t *testing.T) {
+func TestTheEnsuredMainWorktreeIsItsRepositorysOpenLead(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)
 
@@ -1101,12 +1101,12 @@ func TestTheEnsuredMainWorktreeIsBornClosedByTheDaemon(t *testing.T) {
 	if !ok {
 		t.Fatalf("no workspace is registered at the main worktree %s", f.git.mainWorktree)
 	}
-	if !main.Closed || main.Closure == nil || main.Closure.By != wsm.CloseByDaemon {
-		t.Fatalf("main worktree workspace = closed %v closure %+v, want born closed by the daemon", main.Closed, main.Closure)
+	if main.Closed || main.Closure != nil {
+		t.Fatalf("main worktree workspace = closed %v closure %+v, want it open: a repository's lead is never closed", main.Closed, main.Closure)
 	}
 }
 
-func TestTheEnsuredMainWorktreeClaimsNoServingAndStartsNothing(t *testing.T) {
+func TestTheEnsuredMainWorktreeIsServedAndStartsNothing(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)
 	f.verbs.(*verbs).deps.Instance = "instance-1"
@@ -1118,8 +1118,9 @@ func TestTheEnsuredMainWorktreeClaimsNoServingAndStartsNothing(t *testing.T) {
 	}
 
 	// Assert.
-	if len(f.db.claims) != 1 || f.db.claims[0].ws != linked.ID {
-		t.Fatalf("serving claims = %+v, want the linked worktree's alone", f.db.claims)
+	main, ok := registeredAt(f, f.git.mainWorktree)
+	if !ok || len(f.db.claims) != 2 || f.db.claims[0].ws != main.ID || f.db.claims[1].ws != linked.ID {
+		t.Fatalf("serving claims = %+v, want the open lead's, then the linked worktree's", f.db.claims)
 	}
 	if got := f.fleet.started; len(got) != 0 {
 		t.Fatalf("sessions started = %v, want none", got)
@@ -1268,7 +1269,7 @@ func TestARefusedMainWorktreeIsAnsweredAndNotRecordedAtError(t *testing.T) {
 	assertTemporaryRefusal(t, f, err, "RegisterWorkspace")
 }
 
-func TestEnsureMainWorktreesRegistersEveryMissingOneBornClosed(t *testing.T) {
+func TestEnsureMainWorktreesRegistersEveryMissingOneAsItsOpenLead(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)
 	missing := worktreeDir(t)
@@ -1288,8 +1289,8 @@ func TestEnsureMainWorktreesRegistersEveryMissingOneBornClosed(t *testing.T) {
 	if len(f.db.registered) != 1 || f.db.registerDir != missing || f.db.registered[0].DefaultBranch != "trunk" {
 		t.Fatalf("registrations = %+v at %q, want the missing main worktree's alone", f.db.registered, f.db.registerDir)
 	}
-	if ws, _ := registeredAt(f, missing); !ws.Closed {
-		t.Fatalf("the ensured main worktree is open, want it born closed")
+	if ws, _ := registeredAt(f, missing); ws.Closed {
+		t.Fatalf("the ensured main worktree is closed, want it open: a repository's lead is never closed")
 	}
 	if len(f.sidebar.registries) != 1 {
 		t.Fatalf("roster republications = %d, want exactly one", len(f.sidebar.registries))

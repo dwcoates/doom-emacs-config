@@ -586,8 +586,8 @@ type mergeQueue struct {
 	// remediating are the merges remediating out of line
 	// (MergeQueue.Remediating).
 	remediating []QueueEntry
-	// mediation is the deploy mediation the queue waits on, nil for none.
-	mediation *QueueMediation
+	// mediation is the deploy check the queue waits on, nil for none.
+	mediation *QueueDeployCheck
 	// deploying is the landed merge still deploying (MergeQueue.Deploying),
 	// nil for none.
 	deploying *QueueEntry

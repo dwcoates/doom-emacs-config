@@ -1,4 +1,4 @@
-<!-- used by: daemon internal/merge/mediation.go (intakeRound); placeholders: {{occasion}}, {{ending}}, {{window_started}}, {{gate_log}}, {{digest}}, {{race_findings}} -->
+<!-- used by: daemon internal/merge/deploycheck.go (intakeRound); placeholders: {{occasion}}, {{ending}}, {{window_started}}, {{gate_log}}, {{digest}}, {{race_findings}} -->
 {{occasion}} {{ending}} The merge queue lands nothing past it until you decide it.
 
 Your job: find out whether this deploy broke anything, fix what it broke, and decide the deploy. A problem first seen before the three most recent deploys, or not seen since this one began, is not yours to address: name it on the approval. The exceptions are a failure of the deploy checks themselves and a crash of the daemon (`daemon.boot.predecessor_died`, which names the panic and the site it died at), each always yours to fix, whenever it was first logged. The decision is yours alone: you need no approval from the user, and a deploy that broke nothing is approved at once and never put before them.
@@ -19,10 +19,10 @@ What you have:
 - Health: `~/.claude/skills/agent-repl-runtime/run.sh --doctor`
 - The last test gate before the deploy: {{gate_log}}
 - What your earlier fixes changed: `docs/REMEDIATION-CHANGELOG.md`
-- Your own notes on records that need judgement: `docs/DEPLOY-MEDIATOR-NOTES.md`
+- Your own notes on records that need judgement: `docs/LEAD-NOTES.md`
   - It is yours to write: add a note when you learn something about a record that the `ignore` verb cannot express, and land it with your next fix.
 
-Decide the deploy with one `agent-repld merge-queue mediation` verb:
+Decide the deploy with one `agent-repld merge-queue check` verb:
 - `approve -summary "<one sentence>"`
   - Releases the queue, and ends this check.
   - Call it when the deploy broke nothing and no race is open, or when everything you found is transient or ignorable.

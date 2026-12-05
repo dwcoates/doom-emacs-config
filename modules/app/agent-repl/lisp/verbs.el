@@ -363,8 +363,10 @@ sentence the shim and the daemon word it with."
 KEYWORD `:has-open-children' names the parent's open children and the
 open workspaces landing into it, and for a merge (OP \"merge\") asks for
 them to be resolved and closed before a one-shot merge;
-`:parent-not-open' names the parent and what to do about it.  Nil for
-any other arm, which is not a family refusal."
+`:parent-not-open' names the parent and what to do about it;
+`:repository-lead' says the repository's lead always stays open and
+folding the repository puts it away.  Nil for any other arm, which is
+not a family refusal."
   (pcase keyword
     (:has-open-children
      (let* ((open (append (plist-get fields :children) (plist-get fields :landing-into)))
@@ -385,7 +387,9 @@ any other arm, which is not a family refusal."
          (:backlogged (format "%s refused: its parent %s is backlogged; show the parent first" op parent))
          (:closed (format "%s refused: its parent %s is closed; reopen the parent first" op parent))
          (:closing (format "%s refused: its parent %s closes once its queued merge lands" op parent))
-         (state (error "agent-repl-verbs: parent_not_open state %S has no wording" state)))))))
+         (state (error "agent-repl-verbs: parent_not_open state %S has no wording" state)))))
+    (:repository-lead
+     (format "%s refused: this is the repository's lead, which always stays open; fold the repository to put it away" op))))
 
 (defun agent-repl-verbs--on-refusal (ws op value)
   "Report a daemon-authored refusal of OP for WS, or route it to the handover.
@@ -410,7 +414,7 @@ keyword, and the fields."
         (agent-repl--info ws "elisp.verbs.{op}-unrestorable ws={ws} dir={dir} branch={branch}" :op op
                           :ws ws :dir (prin1-to-string (plist-get fields :dir)) :branch (prin1-to-string (plist-get fields :branch)))
         (message "%s refused: %s" op (plist-get fields :detail))))
-     ((memq keyword '(:has-open-children :parent-not-open))
+     ((memq keyword '(:has-open-children :parent-not-open :repository-lead))
       ;; A FAMILY RULE ANSWERED: recorded at INFO, said in words.
       (agent-repl--info ws "elisp.verbs.{op}-family-refused ws={ws} arm={arm} fields={fields}" :op op
                         :ws ws :arm (prin1-to-string keyword) :fields (prin1-to-string (plist-get arm :value)))

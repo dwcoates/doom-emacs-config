@@ -15,13 +15,9 @@ import (
 const (
 	// ArmPlacementOnChild is a placement on a workspace with a parent.
 	ArmPlacementOnChild = "placement_on_child"
-	// ArmRequestedByDeployMediator is a create the repository's deploy
-	// mediator asked for, which it never does (owner ruling, 2026-11-18).
-	ArmRequestedByDeployMediator = "requested_by_deploy_mediator"
-	// ArmRequestedByProductionMediator is a create the repository's
-	// production mediator asked for directly: it makes its children only by
-	// dispatching them (agentrepl.v1.UpdateProductionMediation).
-	ArmRequestedByProductionMediator = "requested_by_production_mediator"
+	// ArmRequestedByMergeQueueLead is a create the repository's merge
+	// queue lead asked for, which it never does (owner ruling, 2026-11-18).
+	ArmRequestedByMergeQueueLead = "requested_by_merge_queue_lead"
 	// ArmPlacementRequiresWorkspace is a placement asked by the user.
 	ArmPlacementRequiresWorkspace = "placement_requires_workspace"
 	// ArmUnknownPlacementSubsection names a subsection the repository lacks.

@@ -21,8 +21,8 @@ import (
 // and each step is recorded here BEFORE it starts: the deploy restarts the
 // daemon, so the one that serves after it reads where the finish stood.
 //
-// The chain's last dispatch instant rides the owed mediation with its roles
-// (Mediation.LastDispatchedAt), so each remediation is measured from it.
+// The chain's last dispatch instant rides the owed deploy check with its roles
+// (DeployCheck.LastDispatchedAt), so each remediation is measured from it.
 //
 // IT IS ADDITIVE: the build before it neither reads nor writes the table or
 // the column.
@@ -102,11 +102,11 @@ type RemediationFinish struct {
 	// it outlives its chain until its own deploy. A finish of a fix
 	// dispatched for a check is its chain's, kept until the chain ends, so
 	// the next check's brief names what it landed. It is the check's at the
-	// finish's start, never its workspace's: the deploy mediator does both.
+	// finish's start, never its workspace's: the merge queue lead does both.
 	ServesEscalation bool
 	// Covered is whether a deploy committed over the finish's landing while
 	// it deploys (CoverDeployingLandings): only that deploy's check takes the
-	// finish's hold on (OweMediation). Every landing clears it.
+	// finish's hold on (OweDeployCheck). Every landing clears it.
 	Covered bool
 }
 
@@ -370,13 +370,13 @@ func (s *store) RemediationFinishes(ctx context.Context) ([]RemediationFinish, e
 }
 
 // DeployCheckHold is everything that may hold a queue for its deploy
-// mediator, read together: the check its last deploy owes, nil for none,
+// lead, read together: the check its last deploy owes, nil for none,
 // every remediation finish of the queue, oldest first, and its landed merge
 // still deploying, nil for none.
 type DeployCheckHold struct {
-	Mediation *Mediation
-	Finishes  []RemediationFinish
-	Deploying *DeployingMerge
+	DeployCheck *DeployCheck
+	Finishes    []RemediationFinish
+	Deploying   *DeployingMerge
 }
 
 // DeployCheckHoldOf answers REPO's owed check, remediation finishes and landed
@@ -392,7 +392,7 @@ func (s *store) DeployCheckHoldOf(ctx context.Context, repo RepoKey) (DeployChec
 	}
 	var out DeployCheckHold
 	err = s.snapshot(ctx, op, "the deploy check hold read", dlog.Context{"repo": string(key)}, func(ctx context.Context, tx *sql.Tx) error {
-		m, err := scanMediation(string(key), tx.QueryRowContext(ctx, mediationQuery, key))
+		m, err := scanDeployCheck(string(key), tx.QueryRowContext(ctx, deployCheckQuery, key))
 		if err != nil {
 			return err
 		}
@@ -404,7 +404,7 @@ func (s *store) DeployCheckHoldOf(ctx context.Context, repo RepoKey) (DeployChec
 		if err != nil {
 			return err
 		}
-		out = DeployCheckHold{Mediation: m, Finishes: finishes, Deploying: deploying}
+		out = DeployCheckHold{DeployCheck: m, Finishes: finishes, Deploying: deploying}
 		return nil
 	})
 	if err != nil {

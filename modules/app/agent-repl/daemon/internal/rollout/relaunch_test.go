@@ -562,7 +562,7 @@ func TestEveryFailedRelaunchLowersTheReplacement(t *testing.T) {
 func TestARelaunchOfAClosedWorkspaceIsDroppedBeforeAnythingIsSpawned(t *testing.T) {
 	// Arrange: the workspace closed while its bounce waited.
 	h := newHarness(t)
-	ws, _ := h.workspace(t)
+	ws, _ := h.linkedWorkspace(t)
 	if err := h.db.MarkClosed(context.Background(), ws, wsm.Closure{At: instant, By: wsm.CloseByMerge}); err != nil {
 		t.Fatalf("MarkClosed: %v", err)
 	}
@@ -2184,7 +2184,7 @@ func TestAHoldTheWorkspacesCloseAlreadyReleasedIsRecordedAtInfo(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange: the hold is taken, then gone before the release.
 			h := newHarness(t)
-			ws, _ := h.workspace(t)
+			ws, _ := h.linkedWorkspace(t)
 			ctx := context.Background()
 			lease, err := h.db.AcquireLease(ctx, ws, wsm.HolderRestart, wsm.PolicyHold)
 			if err != nil {

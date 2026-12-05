@@ -55,7 +55,7 @@ func (st layoutStamp) String() string {
 
 // applied reports whether step m has run on a file at st.
 func (st layoutStamp) applied(m migration) bool {
-	return m.To <= st.Version || (m.Kind != MigrationContract && m.To <= st.AdditiveThrough)
+	return m.To <= st.Version || (!m.Kind.deferred() && m.To <= st.AdditiveThrough)
 }
 
 // pending answers the steps of this build that have not run on a file at
@@ -82,14 +82,14 @@ func (st layoutStamp) after(m migration) (layoutStamp, error) {
 	if st.applied(m) {
 		return st, fmt.Errorf("step %d (%s) has already run on a file at %s", m.To, m.Name, st)
 	}
-	if m.Kind == MigrationContract {
+	if m.Kind.deferred() {
 		if m.To != st.Version+1 {
-			return st, fmt.Errorf("contract step %d (%s) is not the next step of a file at %s", m.To, m.Name, st)
+			return st, fmt.Errorf("%s step %d (%s) is not the next step of a file at %s", m.Kind, m.To, m.Name, st)
 		}
 		st.Version = m.To
 	} else {
 		for _, earlier := range migrations {
-			if earlier.To > st.AdditiveThrough && earlier.To < m.To && earlier.Kind != MigrationContract {
+			if earlier.To > st.AdditiveThrough && earlier.To < m.To && !earlier.Kind.deferred() {
 				return st, fmt.Errorf("step %d (%s) would run before step %d (%s) on a file at %s", m.To, m.Name, earlier.To, earlier.Name, st)
 			}
 		}
@@ -101,7 +101,7 @@ func (st layoutStamp) after(m migration) (layoutStamp, error) {
 		if next.To != st.Version+1 {
 			continue
 		}
-		if next.Kind == MigrationContract || next.To > st.AdditiveThrough {
+		if next.Kind.deferred() || next.To > st.AdditiveThrough {
 			break
 		}
 		st.Version = next.To

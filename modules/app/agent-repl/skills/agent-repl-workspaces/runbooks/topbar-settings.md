@@ -32,9 +32,9 @@
   - The refusals are `power_settings_refused` (the passwordless `pmset` sudo
     grant is absent or refused) and `mode_unreadable`.
   - An agent names the mode it wants, never a toggle.
-- **PRODUCTION CHECKS.** `production-mediation pause|resume -repository
+- **PRODUCTION CHECKS.** `production-check pause|resume -repository
   here|DIR` pauses or resumes a repository's production checks, the chip's
-  click (`merge-queue` skill, production mediation).
+  click (`merge-queue` skill, production check).
 - Already their own verbs: `workspace model` (`compact-model`),
   `-remote-control` (`remote-control`), `-queue-bypass` (`queue-bypass`) and
   `-name` (`rename`).

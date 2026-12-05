@@ -30,7 +30,7 @@ const opResponseQuestion = "daemon.server.response_question"
 // sends while it stands is taken by it: handed, quoting the card, to an
 // ephemeral intake workspace created for it in the home repository, or to the
 // workspace already addressing that card's questions (submitQuestion). A
-// workspace that is the deploy mediator or holds its queue's bypass mode
+// workspace that is the merge queue lead or holds its queue's bypass mode
 // answers its own questions: the prompt goes to it directly
 // (questionStaysHere).
 
@@ -256,7 +256,7 @@ func (s *server) submitQuestion(
 
 // questionStaysHere reports whether a question asked in SUBJECT is answered
 // by SUBJECT itself, never by an intake workspace or any other: a standing
-// mediator and the holder of its repository's queue bypass mode are standing
+// lead and the holder of its repository's queue bypass mode are standing
 // workspaces that act on their own repository directly, so the question
 // reaches the one the person is looking at.
 func (s *server) questionStaysHere(ctx context.Context, subject resolved) (bool, error) {

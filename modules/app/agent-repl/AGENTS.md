@@ -1425,7 +1425,7 @@ Owner request, 2026-11-30. Code: `daemon/internal/prompthandler/handler.go`
 - THE STORE'S RECORD IS THE MARK. The merge is owed back in line exactly while
   its request stands off its queue for that cause, so a restart cannot lose it.
   The workspace's turn end (`merge.Orchestrator.StepAsideTurnEnded`, called
-  from the turn-end hook `cmd/agent-repld/mediationhook.go`) requeues it as
+  from the turn-end hook `cmd/agent-repld/deploycheckhook.go`) requeues it as
   itself at the back, unless the workspace still holds a prompt to deliver. A
   prompt the queue refuses puts it back at once.
 - A merge that is admitted or running is never stepped aside: its lease holds

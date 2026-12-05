@@ -20,12 +20,12 @@ func TestProductionChecksOfResolvesTheRepositorysChip(t *testing.T) {
 		want     topbar.ProductionChecks
 	}{
 		{name: "a repository that checks no production draws no chip"},
-		{name: "running checks with no mediator yet name none",
+		{name: "running checks with no lead yet name none",
 			standing: merge.ProductionStanding{On: true, Dir: "/repos/one"},
 			want:     topbar.ProductionChecks{On: true, Repository: "repo-1", RepositoryDir: "/repos/one"}},
-		{name: "paused checks name their mediator by its name",
-			standing: merge.ProductionStanding{On: true, Paused: true, Mediator: "w1", Dir: "/repos/one"},
-			want:     topbar.ProductionChecks{On: true, Paused: true, Mediator: "sample", Repository: "repo-1", RepositoryDir: "/repos/one"}},
+		{name: "paused checks name their lead by its name",
+			standing: merge.ProductionStanding{On: true, Paused: true, Lead: "w1", Dir: "/repos/one"},
+			want:     topbar.ProductionChecks{On: true, Paused: true, Lead: "sample", Repository: "repo-1", RepositoryDir: "/repos/one"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -44,17 +44,17 @@ func TestProductionChecksOfResolvesTheRepositorysChip(t *testing.T) {
 	}
 }
 
-func TestProductionChecksOfSurfacesAMediatorItCannotName(t *testing.T) {
+func TestProductionChecksOfSurfacesALeadItCannotName(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
 	record := f.workspace("w1", t.TempDir())
 
 	// Act
-	_, err := f.verbs.(*verbs).productionChecksOf(context.Background(), productionStandings{"repo-1": {On: true, Mediator: "gone"}}, record.Repo)
+	_, err := f.verbs.(*verbs).productionChecksOf(context.Background(), productionStandings{"repo-1": {On: true, Lead: "gone"}}, record.Repo)
 
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), `"gone"`) {
-		t.Fatalf("productionChecksOf = %v, want an error naming the mediator", err)
+		t.Fatalf("productionChecksOf = %v, want an error naming the lead", err)
 	}
 }
 

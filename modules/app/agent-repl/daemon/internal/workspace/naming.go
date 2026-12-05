@@ -120,7 +120,7 @@ const (
 )
 
 // THE STANDING WORKSPACES' NAMES. A workspace the daemon makes for itself
-// (a repository's merge queue lead, and the production mediator an earlier
+// (a repository's merge queue lead, and the repository lead an earlier
 // build made, until its retirement) is named plainly, as any workspace is:
 // its name, its branch and its worktree directory are its reserved name
 // (wsm.ReservedLeadNames; owner ruling, 2026-11-25). A workspace's branch is

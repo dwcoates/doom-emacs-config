@@ -182,13 +182,13 @@ func deployerParamsFor(t *testing.T, selfExe string) deployerParams {
 	}
 }
 
-// testHotReload is a hot reload tracker over no deploy mediator: it draws no
+// testHotReload is a hot reload tracker over no merge queue lead: it draws no
 // card, and a deploy wired to it runs as any other.
 func testHotReload(t *testing.T) *hotreload.Tracker {
 	t.Helper()
 	tracker, err := hotreload.New(hotreload.Deps{
 		Feed:          hotReloadFeed{},
-		Mediator:      func(context.Context) (ids.WorkspaceID, bool, error) { return "", false, nil },
+		Lead:          func(context.Context) (ids.WorkspaceID, bool, error) { return "", false, nil },
 		WorkspaceName: func(_ context.Context, ws ids.WorkspaceID) (string, error) { return string(ws), nil },
 		Now:           time.Now,
 		Log:           dlog.NewTestLogger(),
@@ -203,7 +203,7 @@ func testHotReload(t *testing.T) *hotreload.Tracker {
 type hotReloadFeed struct{}
 
 func (hotReloadFeed) UpsertDurable(ids.WorkspaceID, feedid.Feed, *frontendv1.FeedRow) {
-	panic("a tracker with no deploy mediator drew a card")
+	panic("a tracker with no merge queue lead drew a card")
 }
 
 // checkoutUnread is a state store whose read of the checkout's workspace
@@ -242,7 +242,7 @@ func TestAHotReloadWhoseRepositoryCannotBeResolvedDrawsNoCardAndSaysWhy(t *testi
 
 	// Assert
 	record, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: dlog.LevelError,
-		Message: "could not read the deploy mediator to draw the hot reload for; this deploy draws no card"})
+		Message: "could not read the merge queue lead to draw the hot reload for; this deploy draws no card"})
 	if !ok {
 		t.Fatalf("records = %+v, want the unresolved repository at ERROR", log.Records())
 	}

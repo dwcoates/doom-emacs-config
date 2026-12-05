@@ -81,9 +81,17 @@ func testWorkspaceNamed(t *testing.T, s *store, name string) Workspace {
 // that marks a one-shot uses this one.
 func testLinkedWorkspace(t *testing.T, s *store) Workspace {
 	t.Helper()
-	main := testWorkspaceNamed(t, s, "main")
+	return testLinkedWorkspaceNamed(t, s, "sample")
+}
+
+// testLinkedWorkspaceNamed is testLinkedWorkspace named NAME, in a repository
+// of its own: the workspace to close or backlog, since a repository's lead
+// (testWorkspace's) is never closed or backlogged (leadstaysopen.go).
+func testLinkedWorkspaceNamed(t *testing.T, s *store, name string) Workspace {
+	t.Helper()
+	main := testWorkspaceNamed(t, s, "main of "+name)
 	ws, created, err := s.RegisterWorkspace(context.Background(), t.TempDir(), RegisterFacts{
-		Name: "sample", Branch: "feature", ParentBranch: "master", RepoDir: main.Dir,
+		Name: name, Branch: "feature", ParentBranch: "master", RepoDir: main.Dir,
 	})
 	if err != nil {
 		t.Fatalf("RegisterWorkspace: %v", err)

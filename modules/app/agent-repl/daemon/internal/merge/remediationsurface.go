@@ -10,10 +10,10 @@ import (
 )
 
 // THE MEDIATOR'S FINISH IS DRAWN AS A MERGE (owner ruling, 2026-11-17). A
-// deploy mediator whose direct finish gates, lands or deploys is drawn at
+// merge queue lead whose direct finish gates, lands or deploys is drawn at
 // that work, never idle: its finish is surfaced as merge facts, "testing fix"
 // while it gates and lands, "deploying fix" while it deploys, and nothing
-// once it is sent back to fixing, deployed or ended, when the mediator's own
+// once it is sent back to fixing, deployed or ended, when the lead's own
 // session arms stand again.
 
 // finishSurface is a finish under way as the surfaces draw it: its step, and
@@ -39,13 +39,13 @@ func finishStep(f wsm.RemediationFinish) (footer.MergeStep, bool) {
 // REPO, read from the store: each finish under way is drawn at its step, and
 // each workspace drawn finishing before whose finish is no longer under way
 // is drawn as its session stands. Every step change of a finish republishes
-// its queue (republishMediation), which calls this, so the drawing follows
+// its queue (republishDeployCheck), which calls this, so the drawing follows
 // the store. A store that cannot be read is recorded at ERROR, and the
 // surfaces keep what they drew.
 func (o *orchestrator) surfaceFinish(ctx context.Context, repo wsm.RepoKey) {
 	finishes, err := o.deps.DB.RemediationFinishes(ctx)
 	if err != nil {
-		o.deps.Log.Global().Error(opMediation, "could not read the remediation finishes to draw them; the surfaces keep what they drew", dlog.Context{"repo": string(repo), "error": err.Error()})
+		o.deps.Log.Global().Error(opDeployCheck, "could not read the remediation finishes to draw them; the surfaces keep what they drew", dlog.Context{"repo": string(repo), "error": err.Error()})
 		return
 	}
 	queue := canonicalKey(repo)

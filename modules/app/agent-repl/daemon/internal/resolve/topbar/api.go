@@ -111,9 +111,9 @@ type ProductionChecks struct {
 	On bool
 	// Paused reports that the checks are paused.
 	Paused bool
-	// Mediator names the repository's production mediator, empty while none
+	// Lead names the repository's lead, empty while none
 	// is made yet.
-	Mediator string
+	Lead string
 	// Repository and RepositoryDir are the repository a click acts on.
 	Repository    ids.RepoID
 	RepositoryDir string

@@ -19,7 +19,7 @@ import (
 // (internal/logsites), independently of log retention, so a window of time
 // is answered from here whether or not its log files still exist.
 //
-// A DEPLOY IS ITS START INSTANT, the one the deploy mediator names its check
+// A DEPLOY IS ITS START INSTANT, the one the merge queue lead names its check
 // by. A record is credited to the deploy serving at its timestamp: the latest
 // deploy that began at or before it. The deploy at instant 0 stands for
 // everything before the first deploy this store saw begin.
@@ -295,7 +295,7 @@ func (s *store) RecordLogSiteDeploy(ctx context.Context, now func() time.Time) (
 // PruneLogSiteDeploys drops every deploy older than the KEEP most recent, and
 // every tally row credited to one, answering how many rows went. ROWS AN
 // UNDECIDED PRODUCTION SPAN NEEDS ARE NEVER PRUNED: spans wait on their
-// mediator one at a time and can be older than KEEP deploys, so the cutoff
+// lead one at a time and can be older than KEEP deploys, so the cutoff
 // is the start of the deploy that was running at the oldest undecided span's
 // start (across every repository) when that is older than KEEP deploys. A
 // span older than every deploy kept prunes nothing.

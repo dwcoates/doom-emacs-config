@@ -8,45 +8,45 @@ import (
 	"time"
 )
 
-func TestARepositoryWithNoDeployOwesNoMediation(t *testing.T) {
+func TestARepositoryWithNoDeployOwesNoDeployCheck(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 
 	// Act
-	m, err := s.MediationOf(context.Background(), RepoKey(t.TempDir()))
+	m, err := s.DeployCheckOf(context.Background(), RepoKey(t.TempDir()))
 
 	// Assert
 	if err != nil || m != nil {
-		t.Fatalf("MediationOf = (%+v, %v), want none", m, err)
+		t.Fatalf("DeployCheckOf = (%+v, %v), want none", m, err)
 	}
 }
 
-func TestADeployOwesAMediationUnprompted(t *testing.T) {
+func TestADeployOwesADeployCheckUnprompted(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	ctx := context.Background()
 	repo := RepoKey(t.TempDir())
 
 	// Act
-	if _, err := s.OweMediation(ctx, repo, instant, "0.431.0"); err != nil {
-		t.Fatalf("OweMediation: %v", err)
+	if _, err := s.OweDeployCheck(ctx, repo, instant, "0.431.0"); err != nil {
+		t.Fatalf("OweDeployCheck: %v", err)
 	}
-	m, err := s.MediationOf(ctx, repo)
+	m, err := s.DeployCheckOf(ctx, repo)
 
 	// Assert
 	if err != nil || m == nil || !m.OwedAt.Equal(instant) || m.Version != "0.431.0" || m.Prompted() {
-		t.Fatalf("MediationOf = (%+v, %v), want the deploy's mediation, unprompted", m, err)
+		t.Fatalf("DeployCheckOf = (%+v, %v), want the deploy's deploy check, unprompted", m, err)
 	}
 }
 
-func TestAMediationIsPromptedOnlyWhileItIsTheOneOwed(t *testing.T) {
+func TestADeployCheckIsPromptedOnlyWhileItIsTheOneOwed(t *testing.T) {
 	tests := []struct {
 		name string
 		owed time.Time
 		want bool
 	}{
-		{name: "the mediation owed", owed: instant, want: true},
-		{name: "a mediation a newer deploy replaced", owed: instant.Add(-time.Minute)},
+		{name: "the deploy check owed", owed: instant, want: true},
+		{name: "a deploy check a newer deploy replaced", owed: instant.Add(-time.Minute)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -54,15 +54,15 @@ func TestAMediationIsPromptedOnlyWhileItIsTheOneOwed(t *testing.T) {
 			s, _ := testStore(t)
 			ctx := context.Background()
 			repo := RepoKey(t.TempDir())
-			if _, err := s.OweMediation(ctx, repo, instant, ""); err != nil {
+			if _, err := s.OweDeployCheck(ctx, repo, instant, ""); err != nil {
 				t.Fatal(err)
 			}
 
 			// Act
-			marked, err := s.MarkMediationPrompted(ctx, repo, tt.owed, instant.Add(time.Second), "turn-1")
+			marked, err := s.MarkDeployCheckPrompted(ctx, repo, tt.owed, instant.Add(time.Second), "turn-1")
 
 			// Assert
-			m, rerr := s.MediationOf(ctx, repo)
+			m, rerr := s.DeployCheckOf(ctx, repo)
 			if err != nil || rerr != nil || marked != tt.want || m.Prompted() != tt.want || (m.Turn == "turn-1") != tt.want {
 				t.Fatalf("marked %v, prompted %v in %q (%v, %v); want %v", marked, m.Prompted(), m.Turn, err, rerr, tt.want)
 			}
@@ -70,7 +70,7 @@ func TestAMediationIsPromptedOnlyWhileItIsTheOneOwed(t *testing.T) {
 	}
 }
 
-func TestReleaseMediationClearsOnlyTheMediationItNames(t *testing.T) {
+func TestReleaseDeployCheckClearsOnlyTheDeployCheckItNames(t *testing.T) {
 	tests := []struct {
 		name     string
 		release  time.Time
@@ -85,15 +85,15 @@ func TestReleaseMediationClearsOnlyTheMediationItNames(t *testing.T) {
 			s, _ := testStore(t)
 			ctx := context.Background()
 			repo := RepoKey(t.TempDir())
-			if _, err := s.OweMediation(ctx, repo, instant, ""); err != nil {
+			if _, err := s.OweDeployCheck(ctx, repo, instant, ""); err != nil {
 				t.Fatal(err)
 			}
 
 			// Act
-			released, err := s.ReleaseMediation(ctx, repo, tt.release)
+			released, err := s.ReleaseDeployCheck(ctx, repo, tt.release)
 
 			// Assert
-			m, rerr := s.MediationOf(ctx, repo)
+			m, rerr := s.DeployCheckOf(ctx, repo)
 			if err != nil || rerr != nil || released.Released == tt.wantOwed || (m != nil) != tt.wantOwed {
 				t.Fatalf("released %v, owed %+v (%v, %v); want owed %v", released, m, err, rerr, tt.wantOwed)
 			}
@@ -101,70 +101,70 @@ func TestReleaseMediationClearsOnlyTheMediationItNames(t *testing.T) {
 	}
 }
 
-func TestANewerDeployReplacesTheMediationOwedAndOwesItsPrompt(t *testing.T) {
-	// Arrange: the first deploy's mediation was prompted.
+func TestANewerDeployReplacesTheDeployCheckOwedAndOwesItsPrompt(t *testing.T) {
+	// Arrange: the first deploy's deploy check was prompted.
 	s, _ := testStore(t)
 	ctx := context.Background()
 	repo := RepoKey(t.TempDir())
-	if _, err := s.OweMediation(ctx, repo, instant, "0.1.0"); err != nil {
+	if _, err := s.OweDeployCheck(ctx, repo, instant, "0.1.0"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.MarkMediationPrompted(ctx, repo, instant, instant.Add(time.Second), "turn-1"); err != nil {
+	if _, err := s.MarkDeployCheckPrompted(ctx, repo, instant, instant.Add(time.Second), "turn-1"); err != nil {
 		t.Fatal(err)
 	}
 
 	// Act
-	replaced, err := s.OweMediation(ctx, repo, instant.Add(time.Minute), "0.2.0")
+	replaced, err := s.OweDeployCheck(ctx, repo, instant.Add(time.Minute), "0.2.0")
 
 	// Assert: the newer deploy's owed, and the prompted one it replaced
 	// answered.
 	if err != nil || replaced == nil || !replaced.OwedAt.Equal(instant) || replaced.PromptedAt == nil || !replaced.PromptedAt.Equal(instant.Add(time.Second)) {
-		t.Fatalf("OweMediation = (%+v, %v), want the first deploy's prompted mediation replaced", replaced, err)
+		t.Fatalf("OweDeployCheck = (%+v, %v), want the first deploy's prompted deploy check replaced", replaced, err)
 	}
-	m, err := s.MediationOf(ctx, repo)
+	m, err := s.DeployCheckOf(ctx, repo)
 	if err != nil || !m.OwedAt.Equal(instant.Add(time.Minute)) || m.Version != "0.2.0" || m.Prompted() || m.Turn != "" {
-		t.Fatalf("MediationOf = (%+v, %v), want the newer deploy's, unprompted", m, err)
+		t.Fatalf("DeployCheckOf = (%+v, %v), want the newer deploy's, unprompted", m, err)
 	}
 }
 
-func TestOweMediationWithNothingOwedReplacesNothing(t *testing.T) {
+func TestOweDeployCheckWithNothingOwedReplacesNothing(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	repo := RepoKey(t.TempDir())
 
 	// Act
-	replaced, err := s.OweMediation(context.Background(), repo, instant, "0.1.0")
+	replaced, err := s.OweDeployCheck(context.Background(), repo, instant, "0.1.0")
 
 	// Assert
 	if err != nil || replaced != nil {
-		t.Fatalf("OweMediation = (%+v, %v), want nothing replaced", replaced, err)
+		t.Fatalf("OweDeployCheck = (%+v, %v), want nothing replaced", replaced, err)
 	}
 }
 
-func TestOweMediationRefusesADeployWithNoInstantAndWritesNothing(t *testing.T) {
+func TestOweDeployCheckRefusesADeployWithNoInstantAndWritesNothing(t *testing.T) {
 	// Arrange
 	s, log := testStore(t)
 	ctx := context.Background()
 	repo := RepoKey(t.TempDir())
 
 	// Act
-	_, err := s.OweMediation(ctx, repo, time.Time{}, "")
+	_, err := s.OweDeployCheck(ctx, repo, time.Time{}, "")
 
 	// Assert
-	m, rerr := s.MediationOf(ctx, repo)
+	m, rerr := s.DeployCheckOf(ctx, repo)
 	if err == nil || rerr != nil || m != nil {
-		t.Fatalf("OweMediation = %v, owed %+v; want a refusal and nothing owed", err, m)
+		t.Fatalf("OweDeployCheck = %v, owed %+v; want a refusal and nothing owed", err, m)
 	}
-	if !hasRecord(log, "error", "daemon.wsm.owe_mediation", "refused a mediation that names no deploy instant") {
+	if !hasRecord(log, "error", "daemon.wsm.owe_deploy_check", "refused a deploy check that names no deploy instant") {
 		t.Fatalf("no error record of the refusal")
 	}
 }
 
-// TestTheMediationChainCountsRemediationsInARow covers the chain: it begins
+// TestTheDeployCheckChainCountsRemediationsInARow covers the chain: it begins
 // where nothing was owed, passes to every newer deploy, counts one
-// remediation for each replaced mediation its mediator was told of, and ends
+// remediation for each replaced deploy check its lead was told of, and ends
 // with the release.
-func TestTheMediationChainCountsRemediationsInARow(t *testing.T) {
+func TestTheDeployCheckChainCountsRemediationsInARow(t *testing.T) {
 	second, third := instant.Add(time.Minute), instant.Add(2*time.Minute)
 	tests := []struct {
 		name          string
@@ -174,7 +174,7 @@ func TestTheMediationChainCountsRemediationsInARow(t *testing.T) {
 	}{
 		{name: "a first deploy begins its chain", wantStart: instant,
 			arrange: func(t *testing.T, s *store, repo RepoKey) { oweAt(t, s, repo, instant) }},
-		{name: "a deploy replacing a dispatched mediation counts a remediation", wantStart: instant, wantRedeploys: 2,
+		{name: "a deploy replacing a dispatched deploy check counts a remediation", wantStart: instant, wantRedeploys: 2,
 			arrange: func(t *testing.T, s *store, repo RepoKey) {
 				oweAt(t, s, repo, instant)
 				dispatchAt(t, s, repo, instant)
@@ -188,7 +188,7 @@ func TestTheMediationChainCountsRemediationsInARow(t *testing.T) {
 				dispatchAt(t, s, repo, instant)
 				oweAt(t, s, repo, second)
 			}},
-		{name: "a deploy replacing a told mediation nothing was dispatched for counts none", wantStart: instant,
+		{name: "a deploy replacing a told deploy check nothing was dispatched for counts none", wantStart: instant,
 			arrange: func(t *testing.T, s *store, repo RepoKey) {
 				oweAt(t, s, repo, instant)
 				tellAt(t, s, repo, instant)
@@ -198,7 +198,7 @@ func TestTheMediationChainCountsRemediationsInARow(t *testing.T) {
 			arrange: func(t *testing.T, s *store, repo RepoKey) {
 				oweAt(t, s, repo, instant)
 				tellAt(t, s, repo, instant)
-				if _, err := s.ReleaseMediation(context.Background(), repo, instant); err != nil {
+				if _, err := s.ReleaseDeployCheck(context.Background(), repo, instant); err != nil {
 					t.Fatal(err)
 				}
 				oweAt(t, s, repo, third)
@@ -214,18 +214,18 @@ func TestTheMediationChainCountsRemediationsInARow(t *testing.T) {
 			tt.arrange(t, s, repo)
 
 			// Assert
-			m, err := s.MediationOf(context.Background(), repo)
+			m, err := s.DeployCheckOf(context.Background(), repo)
 			if err != nil || m == nil || !m.ChainStartedAt.Equal(tt.wantStart) || m.ChainRedeploys != tt.wantRedeploys {
-				t.Fatalf("MediationOf = (%+v, %v), want a chain from %v with %d redeploys", m, err, tt.wantStart, tt.wantRedeploys)
+				t.Fatalf("DeployCheckOf = (%+v, %v), want a chain from %v with %d redeploys", m, err, tt.wantStart, tt.wantRedeploys)
 			}
 		})
 	}
 }
 
-// TestAMediationOwedWithoutAChainIsChainedByTheStore covers layout 135's
-// triggers: a build from before the chain owes a mediation without one, and
+// TestADeployCheckOwedWithoutAChainIsChainedByTheStore covers layout 135's
+// triggers: a build from before the chain owes a deploy check without one, and
 // the store begins its chain at its own deploy.
-func TestAMediationOwedWithoutAChainIsChainedByTheStore(t *testing.T) {
+func TestADeployCheckOwedWithoutAChainIsChainedByTheStore(t *testing.T) {
 	tests := []struct {
 		name  string
 		write string
@@ -249,17 +249,17 @@ func TestAMediationOwedWithoutAChainIsChainedByTheStore(t *testing.T) {
 			}
 
 			// Assert
-			m, err := s.MediationOf(context.Background(), repo)
+			m, err := s.DeployCheckOf(context.Background(), repo)
 			if err != nil || m == nil || !m.ChainStartedAt.Equal(instant) || m.ChainRedeploys != 0 {
-				t.Fatalf("MediationOf = (%+v, %v), want a chain begun at its own deploy", m, err)
+				t.Fatalf("DeployCheckOf = (%+v, %v), want a chain begun at its own deploy", m, err)
 			}
 		})
 	}
 }
 
-// TestTheMigrationChainsAMediationAlreadyOwed covers layout 135's backfill.
-func TestTheMigrationChainsAMediationAlreadyOwed(t *testing.T) {
-	// Arrange: a layout-134 file owing a mediation.
+// TestTheMigrationChainsADeployCheckAlreadyOwed covers layout 135's backfill.
+func TestTheMigrationChainsADeployCheckAlreadyOwed(t *testing.T) {
+	// Arrange: a layout-134 file owing a deploy check.
 	path := fixtureAt(t, 134)
 	execRaw(t, path, `INSERT INTO merge_queue_repos (repo_key, paused, mediation_owed_at) VALUES ('/tmp/repo-1', 0, 1000)`)
 
@@ -272,20 +272,20 @@ func TestTheMigrationChainsAMediationAlreadyOwed(t *testing.T) {
 	}
 }
 
-// oweAt makes REPO owe the mediation of the deploy at AT.
+// oweAt makes REPO owe the deploy check of the deploy at AT.
 func oweAt(t *testing.T, s *store, repo RepoKey, at time.Time) {
 	t.Helper()
-	if _, err := s.OweMediation(context.Background(), repo, at, ""); err != nil {
-		t.Fatalf("OweMediation: %v", err)
+	if _, err := s.OweDeployCheck(context.Background(), repo, at, ""); err != nil {
+		t.Fatalf("OweDeployCheck: %v", err)
 	}
 }
 
-// dispatchAt records a fix the mediator dispatched to itself for REPO's
-// mediation owed at OWED.
+// dispatchAt records a fix the lead dispatched to itself for REPO's
+// deploy check owed at OWED.
 func dispatchAt(t *testing.T, s *store, repo RepoKey, owed time.Time) {
 	t.Helper()
-	if ok, err := s.DispatchMediation(context.Background(), repo, owed, owed.Add(time.Second), aFixerTurn); err != nil || !ok {
-		t.Fatalf("DispatchMediation = (%v, %v), want it recorded", ok, err)
+	if ok, err := s.DispatchDeployCheck(context.Background(), repo, owed, owed.Add(time.Second), aFixerTurn); err != nil || !ok {
+		t.Fatalf("DispatchDeployCheck = (%v, %v), want it recorded", ok, err)
 	}
 }
 
@@ -306,7 +306,7 @@ func finishDeploying(t *testing.T, s *store, repo RepoKey, ws WorkspaceID, lande
 
 // fixDeploysAt makes the deploy at AT the fix's: remedy's finish lands just
 // before it and that deploy covers the landing, so its deploy replaces the
-// dispatched mediation and moves the finish to deployed in the same write.
+// dispatched deploy check and moves the finish to deployed in the same write.
 func fixDeploysAt(t *testing.T, s *store, repo RepoKey, at time.Time) {
 	t.Helper()
 	finishDeploying(t, s, repo, "remedy", at.Add(-time.Second))
@@ -323,7 +323,7 @@ func coverLandings(t *testing.T, s *store) {
 	}
 }
 
-// TestTheChainsDispatchPassesAlongItAndEndsWithIt covers the mediator's
+// TestTheChainsDispatchPassesAlongItAndEndsWithIt covers the lead's
 // dispatch: recorded on the owed check, carried to each newer deploy of the
 // chain but the fix's own, and cleared by the release.
 func TestTheChainsDispatchPassesAlongItAndEndsWithIt(t *testing.T) {
@@ -353,7 +353,7 @@ func TestTheChainsDispatchPassesAlongItAndEndsWithIt(t *testing.T) {
 			arrange: func(t *testing.T, s *store, repo RepoKey) {
 				oweAt(t, s, repo, instant)
 				dispatchAt(t, s, repo, instant)
-				if _, err := s.ReleaseMediation(context.Background(), repo, instant); err != nil {
+				if _, err := s.ReleaseDeployCheck(context.Background(), repo, instant); err != nil {
 					t.Fatal(err)
 				}
 				oweAt(t, s, repo, instant.Add(time.Minute))
@@ -369,9 +369,9 @@ func TestTheChainsDispatchPassesAlongItAndEndsWithIt(t *testing.T) {
 			tt.arrange(t, s, repo)
 
 			// Assert
-			m, err := s.MediationOf(context.Background(), repo)
+			m, err := s.DeployCheckOf(context.Background(), repo)
 			if err != nil || m == nil || m.Dispatched != tt.wantDispatched {
-				t.Fatalf("MediationOf = (%+v, %v), want dispatched %v", m, err, tt.wantDispatched)
+				t.Fatalf("DeployCheckOf = (%+v, %v), want dispatched %v", m, err, tt.wantDispatched)
 			}
 		})
 	}
@@ -384,14 +384,14 @@ func TestASecondDispatchOrOneForACheckNoLongerOwedIsNotRecorded(t *testing.T) {
 	}{
 		{name: "a dispatch for a check no longer owed",
 			write: func(s *store, repo RepoKey) (bool, error) {
-				return s.DispatchMediation(context.Background(), repo, instant.Add(-time.Minute), instant, aFixerTurn)
+				return s.DispatchDeployCheck(context.Background(), repo, instant.Add(-time.Minute), instant, aFixerTurn)
 			}},
 		{name: "a second dispatch for one deploy",
 			write: func(s *store, repo RepoKey) (bool, error) {
-				if _, err := s.DispatchMediation(context.Background(), repo, instant, instant, aFixerTurn); err != nil {
+				if _, err := s.DispatchDeployCheck(context.Background(), repo, instant, instant, aFixerTurn); err != nil {
 					return false, err
 				}
-				return s.DispatchMediation(context.Background(), repo, instant, instant, aFixerTurn)
+				return s.DispatchDeployCheck(context.Background(), repo, instant, instant, aFixerTurn)
 			}},
 	}
 	for _, tt := range tests {
@@ -412,11 +412,11 @@ func TestASecondDispatchOrOneForACheckNoLongerOwedIsNotRecorded(t *testing.T) {
 	}
 }
 
-// tellAt marks REPO's mediation owed at OWED told.
+// tellAt marks REPO's deploy check owed at OWED told.
 func tellAt(t *testing.T, s *store, repo RepoKey, owed time.Time) {
 	t.Helper()
-	if _, err := s.MarkMediationPrompted(context.Background(), repo, owed, owed.Add(time.Second), "turn"); err != nil {
-		t.Fatalf("MarkMediationPrompted: %v", err)
+	if _, err := s.MarkDeployCheckPrompted(context.Background(), repo, owed, owed.Add(time.Second), "turn"); err != nil {
+		t.Fatalf("MarkDeployCheckPrompted: %v", err)
 	}
 }
 
@@ -427,18 +427,18 @@ func TestTheChainsLastDispatchInstantPassesAlongItAndEndsWithIt(t *testing.T) {
 	repo := RepoKey(t.TempDir())
 	oweAt(t, s, repo, instant)
 	dispatched := instant.Add(time.Second)
-	if ok, err := s.DispatchMediation(ctx, repo, instant, dispatched, aFixerTurn); err != nil || !ok {
-		t.Fatalf("DispatchMediation = (%v, %v)", ok, err)
+	if ok, err := s.DispatchDeployCheck(ctx, repo, instant, dispatched, aFixerTurn); err != nil || !ok {
+		t.Fatalf("DispatchDeployCheck = (%v, %v)", ok, err)
 	}
 
 	// Act
 	oweAt(t, s, repo, instant.Add(time.Minute))
-	carried, err := s.MediationOf(ctx, repo)
-	if _, relErr := s.ReleaseMediation(ctx, repo, instant.Add(time.Minute)); relErr != nil {
+	carried, err := s.DeployCheckOf(ctx, repo)
+	if _, relErr := s.ReleaseDeployCheck(ctx, repo, instant.Add(time.Minute)); relErr != nil {
 		t.Fatal(relErr)
 	}
 	oweAt(t, s, repo, instant.Add(time.Hour))
-	fresh, freshErr := s.MediationOf(ctx, repo)
+	fresh, freshErr := s.DeployCheckOf(ctx, repo)
 
 	// Assert
 	if err != nil || carried.LastDispatchedAt == nil || !carried.LastDispatchedAt.Equal(dispatched) {
@@ -449,7 +449,7 @@ func TestTheChainsLastDispatchInstantPassesAlongItAndEndsWithIt(t *testing.T) {
 	}
 }
 
-func TestAReplacedDispatchedMediationSaysWhetherItsDispatchCarriesOn(t *testing.T) {
+func TestAReplacedDispatchedDeployCheckSaysWhetherItsDispatchCarriesOn(t *testing.T) {
 	tests := []struct {
 		name        string
 		fixDeploys  bool
@@ -479,35 +479,35 @@ func TestAReplacedDispatchedMediationSaysWhetherItsDispatchCarriesOn(t *testing.
 			}
 
 			// Act
-			replaced, err := s.OweMediation(ctx, repo, instant.Add(time.Minute), "")
+			replaced, err := s.OweDeployCheck(ctx, repo, instant.Add(time.Minute), "")
 
 			// Assert
 			if err != nil || replaced == nil || !replaced.Dispatched || replaced.DispatchCarried != tt.wantCarried {
-				t.Fatalf("OweMediation = (%+v, %v), want the dispatched mediation replaced, carried %v", replaced, err, tt.wantCarried)
+				t.Fatalf("OweDeployCheck = (%+v, %v), want the dispatched deploy check replaced, carried %v", replaced, err, tt.wantCarried)
 			}
 		})
 	}
 }
 
-func TestAnIntakeIsResumedOnceOnTheMediationOwed(t *testing.T) {
+func TestAnIntakeIsResumedOnceOnTheDeployCheckOwed(t *testing.T) {
 	tests := []struct {
 		name    string
 		arrange func(t *testing.T, s *store, repo RepoKey)
 		owed    time.Time
 		want    bool
 	}{
-		{name: "the mediation owed, never resumed", owed: instant, want: true},
-		{name: "a mediation a newer deploy replaced", owed: instant.Add(-time.Minute)},
-		{name: "a mediation resumed already", owed: instant,
+		{name: "the deploy check owed, never resumed", owed: instant, want: true},
+		{name: "a deploy check a newer deploy replaced", owed: instant.Add(-time.Minute)},
+		{name: "a deploy check resumed already", owed: instant,
 			arrange: func(t *testing.T, s *store, repo RepoKey) {
-				if ok, err := s.MarkMediationResumed(context.Background(), repo, instant, "turn-0"); err != nil || !ok {
-					t.Fatalf("MarkMediationResumed = (%v, %v)", ok, err)
+				if ok, err := s.MarkDeployCheckResumed(context.Background(), repo, instant, "turn-0"); err != nil || !ok {
+					t.Fatalf("MarkDeployCheckResumed = (%v, %v)", ok, err)
 				}
 			}},
-		{name: "a mediation a fix was dispatched for", owed: instant,
+		{name: "a deploy check a fix was dispatched for", owed: instant,
 			arrange: func(t *testing.T, s *store, repo RepoKey) {
-				if ok, err := s.DispatchMediation(context.Background(), repo, instant, instant, aFixerTurn); err != nil || !ok {
-					t.Fatalf("DispatchMediation = (%v, %v)", ok, err)
+				if ok, err := s.DispatchDeployCheck(context.Background(), repo, instant, instant, aFixerTurn); err != nil || !ok {
+					t.Fatalf("DispatchDeployCheck = (%v, %v)", ok, err)
 				}
 			}},
 	}
@@ -521,39 +521,39 @@ func TestAnIntakeIsResumedOnceOnTheMediationOwed(t *testing.T) {
 			if tt.arrange != nil {
 				tt.arrange(t, s, repo)
 			}
-			before, err := s.MediationOf(ctx, repo)
+			before, err := s.DeployCheckOf(ctx, repo)
 			if err != nil {
 				t.Fatal(err)
 			}
 
 			// Act
-			marked, err := s.MarkMediationResumed(ctx, repo, tt.owed, "turn-2")
+			marked, err := s.MarkDeployCheckResumed(ctx, repo, tt.owed, "turn-2")
 
 			// Assert
-			m, rerr := s.MediationOf(ctx, repo)
+			m, rerr := s.DeployCheckOf(ctx, repo)
 			if err != nil || rerr != nil || marked != tt.want {
-				t.Fatalf("MarkMediationResumed = (%v, %v), read %v; want %v", marked, err, rerr, tt.want)
+				t.Fatalf("MarkDeployCheckResumed = (%v, %v), read %v; want %v", marked, err, rerr, tt.want)
 			}
 			if tt.want && (!m.Resumed || m.Turn != "turn-2") {
-				t.Fatalf("MediationOf = %+v, want it resumed in turn-2", m)
+				t.Fatalf("DeployCheckOf = %+v, want it resumed in turn-2", m)
 			}
 			if !tt.want && (m.Resumed != before.Resumed || m.Turn != before.Turn) {
-				t.Fatalf("MediationOf = %+v, want it unchanged from %+v", m, before)
+				t.Fatalf("DeployCheckOf = %+v, want it unchanged from %+v", m, before)
 			}
 		})
 	}
 }
 
-func TestAResumedMarkNeverReadsAsALaterMediations(t *testing.T) {
+func TestAResumedMarkNeverReadsAsALaterDeployChecks(t *testing.T) {
 	tests := []struct {
 		name  string
 		later func(t *testing.T, s *store, repo RepoKey)
 	}{
-		{name: "a newer deploy replaces the resumed mediation",
+		{name: "a newer deploy replaces the resumed deploy check",
 			later: func(t *testing.T, s *store, repo RepoKey) { oweAt(t, s, repo, instant.Add(time.Minute)) }},
-		{name: "the resumed mediation is released and another owed",
+		{name: "the resumed deploy check is released and another owed",
 			later: func(t *testing.T, s *store, repo RepoKey) {
-				if _, err := s.ReleaseMediation(context.Background(), repo, instant); err != nil {
+				if _, err := s.ReleaseDeployCheck(context.Background(), repo, instant); err != nil {
 					t.Fatal(err)
 				}
 				oweAt(t, s, repo, instant.Add(time.Minute))
@@ -576,17 +576,17 @@ func TestAResumedMarkNeverReadsAsALaterMediations(t *testing.T) {
 			ctx := context.Background()
 			repo := RepoKey(t.TempDir())
 			oweAt(t, s, repo, instant)
-			if ok, err := s.MarkMediationResumed(ctx, repo, instant, "turn-2"); err != nil || !ok {
-				t.Fatalf("MarkMediationResumed = (%v, %v)", ok, err)
+			if ok, err := s.MarkDeployCheckResumed(ctx, repo, instant, "turn-2"); err != nil || !ok {
+				t.Fatalf("MarkDeployCheckResumed = (%v, %v)", ok, err)
 			}
 
 			// Act
 			tt.later(t, s, repo)
-			m, err := s.MediationOf(ctx, repo)
+			m, err := s.DeployCheckOf(ctx, repo)
 
 			// Assert
 			if err != nil || m == nil || m.Resumed {
-				t.Fatalf("MediationOf = (%+v, %v), want the later mediation not resumed", m, err)
+				t.Fatalf("DeployCheckOf = (%+v, %v), want the later deploy check not resumed", m, err)
 			}
 		})
 	}
@@ -600,24 +600,24 @@ func TestResumingAnIntakeInNoTurnIsRefused(t *testing.T) {
 	oweAt(t, s, repo, instant)
 
 	// Act
-	marked, err := s.MarkMediationResumed(ctx, repo, instant, "")
+	marked, err := s.MarkDeployCheckResumed(ctx, repo, instant, "")
 
 	// Assert
-	m, rerr := s.MediationOf(ctx, repo)
-	if err == nil || marked || !loggedOperation(log, "daemon.wsm.mark_mediation_resumed", "error") {
-		t.Fatalf("MarkMediationResumed = (%v, %v), want a refusal recorded at ERROR: %v", marked, err, log.Records())
+	m, rerr := s.DeployCheckOf(ctx, repo)
+	if err == nil || marked || !loggedOperation(log, "daemon.wsm.mark_deploy_check_resumed", "error") {
+		t.Fatalf("MarkDeployCheckResumed = (%v, %v), want a refusal recorded at ERROR: %v", marked, err, log.Records())
 	}
 	if rerr != nil || m.Resumed {
-		t.Fatalf("MediationOf = (%+v, %v), want it not resumed", m, rerr)
+		t.Fatalf("DeployCheckOf = (%+v, %v), want it not resumed", m, rerr)
 	}
 }
 
-// escalateAt escalates the mediation REPO owes at OWED, marking the mediator
+// escalateAt escalates the deploy check REPO owes at OWED, marking the lead
 // and the user told when TOLD.
 func escalateAt(t *testing.T, s *store, repo RepoKey, owed time.Time, told bool) {
 	t.Helper()
-	if ok, err := s.EscalateMediation(context.Background(), repo, owed, `{"summary":"s"}`); err != nil || !ok {
-		t.Fatalf("EscalateMediation = (%v, %v)", ok, err)
+	if ok, err := s.EscalateDeployCheck(context.Background(), repo, owed, `{"summary":"s"}`); err != nil || !ok {
+		t.Fatalf("EscalateDeployCheck = (%v, %v)", ok, err)
 	}
 	if !told {
 		return
@@ -627,41 +627,41 @@ func escalateAt(t *testing.T, s *store, repo RepoKey, owed time.Time, told bool)
 	}
 }
 
-func TestAnEscalatedMediationHoldsThroughEveryDeployButItsFixs(t *testing.T) {
+func TestAnEscalatedDeployCheckHoldsThroughEveryDeployButItsFixs(t *testing.T) {
 	tests := []struct {
 		name    string
 		arrange func(t *testing.T, s *store, repo RepoKey)
-		want    Mediation
+		want    DeployCheck
 	}{
 		{name: "escalated and told",
 			arrange: func(t *testing.T, s *store, repo RepoKey) { escalateAt(t, s, repo, instant, true) },
-			want:    Mediation{EscalationBrief: `{"summary":"s"}`, EscalationTold: true}},
+			want:    DeployCheck{EscalationBrief: `{"summary":"s"}`, EscalationTold: true}},
 		{name: "an escalation ends a dispatch it carried",
 			arrange: func(t *testing.T, s *store, repo RepoKey) {
 				dispatchAt(t, s, repo, instant)
 				escalateAt(t, s, repo, instant, true)
 			},
-			want: Mediation{EscalationBrief: `{"summary":"s"}`, EscalationTold: true}},
+			want: DeployCheck{EscalationBrief: `{"summary":"s"}`, EscalationTold: true}},
 		{name: "another deploy carries the told escalation",
 			arrange: func(t *testing.T, s *store, repo RepoKey) {
 				escalateAt(t, s, repo, instant, true)
 				oweAt(t, s, repo, instant.Add(time.Minute))
 			},
-			want: Mediation{EscalationBrief: `{"summary":"s"}`, EscalationTold: true}},
+			want: DeployCheck{EscalationBrief: `{"summary":"s"}`, EscalationTold: true}},
 		{name: "an escalation not yet told is carried untold",
 			arrange: func(t *testing.T, s *store, repo RepoKey) {
 				escalateAt(t, s, repo, instant, false)
 				oweAt(t, s, repo, instant.Add(time.Minute))
 			},
-			want: Mediation{EscalationBrief: `{"summary":"s"}`}},
-		{name: "the mediator's own fix deploying ends the hold",
+			want: DeployCheck{EscalationBrief: `{"summary":"s"}`}},
+		{name: "the lead's own fix deploying ends the hold",
 			arrange: func(t *testing.T, s *store, repo RepoKey) {
 				escalateAt(t, s, repo, instant, true)
-				finishDeploying(t, s, repo, "mediator", instant.Add(30*time.Second))
+				finishDeploying(t, s, repo, "lead", instant.Add(30*time.Second))
 				coverLandings(t, s)
 				oweAt(t, s, repo, instant.Add(time.Minute))
 			},
-			want: Mediation{}},
+			want: DeployCheck{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -674,10 +674,10 @@ func TestAnEscalatedMediationHoldsThroughEveryDeployButItsFixs(t *testing.T) {
 			tt.arrange(t, s, repo)
 
 			// Assert
-			m, err := s.MediationOf(context.Background(), repo)
+			m, err := s.DeployCheckOf(context.Background(), repo)
 			if err != nil || m == nil || m.EscalationBrief != tt.want.EscalationBrief || m.EscalationTold != tt.want.EscalationTold ||
 				m.Escalated() != (tt.want.EscalationBrief != "") || m.Dispatched {
-				t.Fatalf("MediationOf = (%+v, %v), want %+v", m, err, tt.want)
+				t.Fatalf("DeployCheckOf = (%+v, %v), want %+v", m, err, tt.want)
 			}
 		})
 	}
@@ -688,23 +688,23 @@ func TestTheEscalationWritesRefuseWhatTheyCannotRecord(t *testing.T) {
 		name     string
 		write    func(s *store, repo RepoKey) (bool, error)
 		wantErr  bool
-		wantRead Mediation
+		wantRead DeployCheck
 	}{
 		{name: "a second escalation",
 			write: func(s *store, repo RepoKey) (bool, error) {
-				if _, err := s.EscalateMediation(context.Background(), repo, instant, `{"summary":"s"}`); err != nil {
+				if _, err := s.EscalateDeployCheck(context.Background(), repo, instant, `{"summary":"s"}`); err != nil {
 					return false, err
 				}
-				return s.EscalateMediation(context.Background(), repo, instant, `{"summary":"other"}`)
+				return s.EscalateDeployCheck(context.Background(), repo, instant, `{"summary":"other"}`)
 			},
-			wantRead: Mediation{EscalationBrief: `{"summary":"s"}`}},
-		{name: "an escalation of a mediation no longer owed",
+			wantRead: DeployCheck{EscalationBrief: `{"summary":"s"}`}},
+		{name: "an escalation of a deploy check no longer owed",
 			write: func(s *store, repo RepoKey) (bool, error) {
-				return s.EscalateMediation(context.Background(), repo, instant.Add(-time.Minute), `{"summary":"s"}`)
+				return s.EscalateDeployCheck(context.Background(), repo, instant.Add(-time.Minute), `{"summary":"s"}`)
 			}},
 		{name: "an escalation with no brief", wantErr: true,
 			write: func(s *store, repo RepoKey) (bool, error) {
-				return s.EscalateMediation(context.Background(), repo, instant, "")
+				return s.EscalateDeployCheck(context.Background(), repo, instant, "")
 			}},
 		{name: "told on a check not escalated",
 			write: func(s *store, repo RepoKey) (bool, error) {
@@ -712,12 +712,12 @@ func TestTheEscalationWritesRefuseWhatTheyCannotRecord(t *testing.T) {
 			}},
 		{name: "told on an escalation no longer owed",
 			write: func(s *store, repo RepoKey) (bool, error) {
-				if _, err := s.EscalateMediation(context.Background(), repo, instant, `{"summary":"s"}`); err != nil {
+				if _, err := s.EscalateDeployCheck(context.Background(), repo, instant, `{"summary":"s"}`); err != nil {
 					return false, err
 				}
 				return s.MarkEscalationTold(context.Background(), repo, instant.Add(-time.Minute))
 			},
-			wantRead: Mediation{EscalationBrief: `{"summary":"s"}`}},
+			wantRead: DeployCheck{EscalationBrief: `{"summary":"s"}`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -730,12 +730,12 @@ func TestTheEscalationWritesRefuseWhatTheyCannotRecord(t *testing.T) {
 			wrote, err := tt.write(s, repo)
 
 			// Assert
-			m, rerr := s.MediationOf(context.Background(), repo)
+			m, rerr := s.DeployCheckOf(context.Background(), repo)
 			if wrote || (err != nil) != tt.wantErr || rerr != nil {
 				t.Fatalf("write = (%v, %v), read %v; want nothing written, an error %v", wrote, err, rerr, tt.wantErr)
 			}
 			if m.EscalationTold || m.EscalationBrief != tt.wantRead.EscalationBrief {
-				t.Fatalf("MediationOf = %+v, want %+v", m, tt.wantRead)
+				t.Fatalf("DeployCheckOf = %+v, want %+v", m, tt.wantRead)
 			}
 		})
 	}
@@ -785,14 +785,14 @@ func TestAnOwedCheckRecordsWhenItsLandingBegan(t *testing.T) {
 			}
 
 			// Act
-			if _, err := s.OweMediation(ctx, repo, instant, ""); err != nil {
-				t.Fatalf("OweMediation: %v", err)
+			if _, err := s.OweDeployCheck(ctx, repo, instant, ""); err != nil {
+				t.Fatalf("OweDeployCheck: %v", err)
 			}
-			m, err := s.MediationOf(ctx, repo)
+			m, err := s.DeployCheckOf(ctx, repo)
 
 			// Assert
 			if err != nil || m == nil || !m.LandingStartedAt.Equal(instant.Add(-tc.want)) {
-				t.Fatalf("MediationOf = (%+v, %v), want the landing begun %v before the deploy", m, err, tc.want)
+				t.Fatalf("DeployCheckOf = (%+v, %v), want the landing begun %v before the deploy", m, err, tc.want)
 			}
 		})
 	}

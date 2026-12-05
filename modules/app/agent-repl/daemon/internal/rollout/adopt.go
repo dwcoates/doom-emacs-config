@@ -1472,7 +1472,7 @@ func (c *controller) becomeIncumbent(fields dlog.Context) {
 	// after they are owned: joining mode ended above, and with no elder the
 	// stragglers were marked owned (lastDaemonsDuties), neither through an
 	// adoption that tells the queue of its workspace (adopt's AdoptWorkspace).
-	// A deploy mediation round the queue passed over while such a mediator
+	// A deploy check round the queue passed over while such a lead
 	// was not_yet_adopted here runs now. With elders, the stragglers are told
 	// once they are owned (afterElders).
 	c.deps.Merges.ServingWidened(c.lifetime(context.Background()))

@@ -17,9 +17,9 @@ import (
 )
 
 // THE ON-DEMAND PRODUCTION RUN (agentrepl.v1.RunProductionCheck). A run tells
-// a repository's production mediator, at once, everything production logged
+// a repository's lead, at once, everything production logged
 // that the log-site tally still keeps, with no span before it to compare
-// against, so every site that fired is listed. The mediator proposes its
+// against, so every site that fired is listed. The lead proposes its
 // dispatches to the user and makes only those the user approves
 // (DispatchApprovedProduction). A run owes no decision and changes no span,
 // so nothing awaits its turn, and the pause, which stops only the span
@@ -27,7 +27,7 @@ import (
 
 const opRunProduction = "daemon.merge.run_production"
 
-// BriefProductionRun tells the production mediator of an on-demand run.
+// BriefProductionRun tells the repository lead of an on-demand run.
 const BriefProductionRun = "production-run"
 
 // ProductionRunSitePath is where the site file of the run told at AT is
@@ -36,10 +36,10 @@ func ProductionRunSitePath(dir string, at time.Time) string {
 	return filepath.Join(dir, fmt.Sprintf("production_run-%d.log", at.Unix()))
 }
 
-// RunProduction implements Orchestrator: the production mediator of the
+// RunProduction implements Orchestrator: the repository lead of the
 // repository SCOPE names is made ready (made first when the repository has
 // none) and handed the run's brief, behind any turn it is running. It
-// answers the mediator told. A repository unknown, or one that checks no
+// answers the lead told. A repository unknown, or one that checks no
 // production, is refused.
 func (o *orchestrator) RunProduction(ctx context.Context, scope RepositoryScope) (ids.WorkspaceID, error) {
 	log := o.deps.Log.Global()
@@ -51,29 +51,29 @@ func (o *orchestrator) RunProduction(ctx context.Context, scope RepositoryScope)
 	fields = withField(fields, "run_at", at.UTC().Format(time.RFC3339Nano))
 	brief, err := o.productionRunBrief(ctx, q, at, fields)
 	if err != nil {
-		o.mediationFailedUnder(ctx, opRunProduction, fields, logsite.Msg("the on-demand production run's brief could not be composed; no run was started"), err)
+		o.deployCheckFailedUnder(ctx, opRunProduction, fields, logsite.Msg("the on-demand production run's brief could not be composed; no run was started"), err)
 		return "", err
 	}
-	mediator, err := o.readyMediator(ctx, productionRole, q, fields)
+	lead, err := o.readyLead(ctx, productionRole, q, fields)
 	if err != nil {
-		return "", fmt.Errorf("merge: ready the production mediator for an on-demand run: %w", err)
+		return "", fmt.Errorf("merge: ready the repository lead for an on-demand run: %w", err)
 	}
-	fields = withField(fields, "mediator", string(mediator.ws))
+	fields = withField(fields, "lead", string(lead.ws))
 	turn := wsm.NewTurnID()
-	if _, err := o.submitCheckPrompt(ctx, mediator.ws, turn, brief, conversationv1.PromptOrigin_PROMPT_ORIGIN_PRODUCTION_MEDIATION); err != nil {
-		o.mediationFailedUnder(ctx, opRunProduction, fields, logsite.Msg("the on-demand production run's brief could not be submitted; no run was started"), err)
+	if _, err := o.submitCheckPrompt(ctx, lead.ws, turn, brief, conversationv1.PromptOrigin_PROMPT_ORIGIN_PRODUCTION_MEDIATION); err != nil {
+		o.deployCheckFailedUnder(ctx, opRunProduction, fields, logsite.Msg("the on-demand production run's brief could not be submitted; no run was started"), err)
 		return "", err
 	}
-	if !mediator.briefed {
+	if !lead.briefed {
 		o.markBriefed(ctx, productionRole, q, fields)
 	}
 	o.deps.Meter.ObserveProductionCheck(ProductionCheckRun, 0)
-	log.Info(opRunProduction, "the production mediator was told of an on-demand run", withField(fields, "turn", string(turn)))
-	return mediator.ws, nil
+	log.Info(opRunProduction, "the repository lead was told of an on-demand run", withField(fields, "turn", string(turn)))
+	return lead.ws, nil
 }
 
 // productionRunBrief composes the brief of the run told at AT: the site file
-// of everything the tally keeps up to AT, and the mediator's open children.
+// of everything the tally keeps up to AT, and the lead's open children.
 func (o *orchestrator) productionRunBrief(ctx context.Context, q checkedQueue, at time.Time, fields dlog.Context) (string, error) {
 	sites, err := o.productionRunSites(ctx, q, at, fields)
 	if err != nil {

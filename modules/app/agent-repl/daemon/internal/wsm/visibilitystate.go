@@ -101,7 +101,7 @@ type VisibilityInput struct {
 	// TopPriority reports whether it has priority P0.5 or P1
 	// (Workspace.TopPriority).
 	TopPriority bool
-	// AlwaysShown reports whether it is a standing mediator or holds its
+	// AlwaysShown reports whether it is a standing lead or holds its
 	// repository's queue bypass mode (Workspace.AlwaysShown).
 	AlwaysShown bool
 	// Selected reports whether it is the user's selection.
@@ -142,7 +142,7 @@ const (
 	ReasonCoveredStarting
 	// ReasonCoveredTopPriority is a covered workspace of priority P0.5 or P1.
 	ReasonCoveredTopPriority
-	// ReasonCoveredAlwaysShown is a covered standing mediator or queue-bypass
+	// ReasonCoveredAlwaysShown is a covered standing lead or queue-bypass
 	// holder, which a fold never hides (Workspace.AlwaysShown).
 	ReasonCoveredAlwaysShown
 	// ReasonParentOfVisible is a covered workspace none of whose own inputs
@@ -239,7 +239,7 @@ func ownReason(in VisibilityInput) VisibilityReason {
 //     subsection, and every child of an uncovered, unfolded parent);
 //   - one a fold covers, at any depth, is visible when it is Working,
 //     Unviewed or Starting, and an Open workspace of priority P0.5 or P1
-//     (TopPriority), a standing mediator or a queue-bypass holder
+//     (TopPriority), a standing lead or a queue-bypass holder
 //     (AlwaysShown) is always visible, whatever covers it;
 //   - the parent of a visible workspace is visible, recursively, so every
 //     visible workspace has an unbroken chain of rows above it;

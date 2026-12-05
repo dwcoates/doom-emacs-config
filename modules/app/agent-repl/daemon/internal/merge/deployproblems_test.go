@@ -22,8 +22,8 @@ var sinkKey = wsm.ProblemKey{Operation: sinkRecord.Operation, Message: sinkRecor
 // toldWith records the owed check's window as holding GROUPS.
 func toldWith(t *testing.T, h *harness, groups ...wsm.WindowGroup) {
 	t.Helper()
-	if ok, err := h.db.RecordMediationWindow(context.Background(), mediationKey(h), deployStarted, wsm.CheckWindow{Start: deployStarted, Through: deployStarted.Add(time.Minute), Groups: groups}); err != nil || !ok {
-		t.Fatalf("RecordMediationWindow = (%v, %v)", ok, err)
+	if ok, err := h.db.RecordDeployCheckWindow(context.Background(), deployCheckKey(h), deployStarted, wsm.CheckWindow{Start: deployStarted, Through: deployStarted.Add(time.Minute), Groups: groups}); err != nil || !ok {
+		t.Fatalf("RecordDeployCheckWindow = (%v, %v)", ok, err)
 	}
 }
 
@@ -43,8 +43,8 @@ func TestTheIntakesWindowStartsWhereTheLastCheckRead(t *testing.T) {
 		// the production check's (owner ruling, 2026-11-23).
 		{name: "a later check reads from its landing's start, not from where the last one read to",
 			arrange: func(t *testing.T, h *harness) {
-				if ok, err := h.db.RecordMediationWindow(context.Background(), mediationKey(h), deployStarted, wsm.CheckWindow{Start: deployStarted, Through: deployStarted.Add(30 * time.Second)}); err != nil || !ok {
-					t.Fatalf("RecordMediationWindow = (%v, %v)", ok, err)
+				if ok, err := h.db.RecordDeployCheckWindow(context.Background(), deployCheckKey(h), deployStarted, wsm.CheckWindow{Start: deployStarted, Through: deployStarted.Add(30 * time.Second)}); err != nil || !ok {
+					t.Fatalf("RecordDeployCheckWindow = (%v, %v)", ok, err)
 				}
 				oweAt(t, h, deployStarted.Add(time.Minute))
 			},
@@ -64,7 +64,7 @@ func TestTheIntakesWindowStartsWhereTheLastCheckRead(t *testing.T) {
 				sinces = append(sinces, since)
 				return nil, nil
 			}
-			q, _, err := h.o.checkedQueueOf(context.Background(), mediationKey(h))
+			q, _, err := h.o.checkedQueueOf(context.Background(), deployCheckKey(h))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -131,15 +131,15 @@ func TestAnApprovalIsNeverJudgedAgainstTheWindow(t *testing.T) {
 			// Arrange
 			h := checked(t)
 			owe(t, h)
-			withMediator(t, h)
+			withLead(t, h)
 			toldWith(t, h, tt.groups...)
 
 			// Act
-			err := decideTold(h, Decision{Kind: MediationApprove, Summary: "clean"})
+			err := decideTold(h, Decision{Kind: DeployCheckApprove, Summary: "clean"})
 
 			// Assert
 			if err != nil || owedCheck(t, h) != nil {
-				t.Fatalf("DecideMediation = %v, want the approval to release the check", err)
+				t.Fatalf("DecideDeployCheck = %v, want the approval to release the check", err)
 			}
 		})
 	}
@@ -161,21 +161,21 @@ func TestAnApprovalPassesTheGroupsItNamesIgnorable(t *testing.T) {
 			// Arrange
 			h := checked(t)
 			owe(t, h)
-			withMediator(t, h)
+			withLead(t, h)
 			toldWith(t, h, tt.groups...)
 
 			// Act
-			err := decideTold(h, Decision{Kind: MediationApprove, Summary: "clean", Problems: ignoreSink})
+			err := decideTold(h, Decision{Kind: DeployCheckApprove, Summary: "clean", Problems: ignoreSink})
 
 			// Assert
 			if err != nil || owedCheck(t, h) != nil {
-				t.Fatalf("DecideMediation = %v, want the approval to release the check", err)
+				t.Fatalf("DecideDeployCheck = %v, want the approval to release the check", err)
 			}
-			problems, readErr := h.db.DeployProblems(context.Background(), mediationKey(h))
+			problems, readErr := h.db.DeployProblems(context.Background(), deployCheckKey(h))
 			if readErr != nil || len(problems) != 0 {
 				t.Fatalf("problems (%+v, %v), want the ignored group never taken on", problems, readErr)
 			}
-			logged := h.recordsFor("info", opMediation, "the mediator approves past the groups it judged ignorable, naming each")
+			logged := h.recordsFor("info", opDeployCheck, "the lead approves past the groups it judged ignorable, naming each")
 			if len(logged) != 1 || fmt.Sprint(logged[0].Context["ignored"]) != fmt.Sprint([]string{"a one-off user-driven error"}) {
 				t.Fatalf("records %+v, want the ignored groups named once", logged)
 			}
@@ -187,14 +187,14 @@ func TestADispatchTakesOnTheGroupsItQuotes(t *testing.T) {
 	// Arrange
 	h := checked(t)
 	owe(t, h)
-	withMediator(t, h)
+	withLead(t, h)
 	toldWith(t, h, sinkGroup(wsm.WindowSeenBefore))
 
 	// Act
 	err := dispatched(h, Decision{Problems: []DeployProblem{{Statement: "the sink warning recurs", Evidence: []string{sinkRecord.Raw}}}})
 
 	// Assert
-	problems, readErr := h.db.DeployProblems(context.Background(), mediationKey(h))
+	problems, readErr := h.db.DeployProblems(context.Background(), deployCheckKey(h))
 	if err != nil || readErr != nil || len(problems) != 1 || problems[0].Key != sinkKey || problems[0].FixedAt != nil || problems[0].Findings != "the sink warning recurs" {
 		t.Fatalf("dispatch = %v, problems (%+v, %v); want the quoted group taken on", err, problems, readErr)
 	}
@@ -205,14 +205,14 @@ func TestAnEscalationTakesOnTheGroupsNeverTakenOn(t *testing.T) {
 	other := wsm.WindowGroup{Operation: "daemon.persistentwifi.failover", Message: "no networks", Class: wsm.WindowNew}
 	h := checked(t)
 	owe(t, h)
-	withMediator(t, h)
+	withLead(t, h)
 	toldWith(t, h, sinkGroup(wsm.WindowRecurred), other)
 
 	// Act
-	err := decideTold(h, Decision{Kind: MediationEscalate, Summary: "the user must grant the helper"})
+	err := decideTold(h, Decision{Kind: DeployCheckEscalate, Summary: "the user must grant the helper"})
 
 	// Assert
-	problems, readErr := h.db.DeployProblems(context.Background(), mediationKey(h))
+	problems, readErr := h.db.DeployProblems(context.Background(), deployCheckKey(h))
 	if err != nil || readErr != nil || len(problems) != 2 {
 		t.Fatalf("escalate = %v, problems (%+v, %v); want both groups taken on", err, problems, readErr)
 	}
@@ -228,11 +228,11 @@ func TestADaemonsEscalationBriefListsTheOldGroups(t *testing.T) {
 	other := wsm.WindowGroup{Operation: "daemon.persistentwifi.failover", Message: "no networks", Class: wsm.WindowNew}
 	h := checked(t)
 	owe(t, h)
-	withMediator(t, h)
+	withLead(t, h)
 	toldWith(t, h, sinkGroup(wsm.WindowRecurred), other)
 
 	// Act
-	escalatedByTheDaemon(t, h, "the deploy mediator ended its turn without deciding the deploy")
+	escalatedByTheDaemon(t, h, "the merge queue lead ended its turn without deciding the deploy")
 
 	// Assert
 	old := h.briefValues[len(h.briefValues)-1]["old_problems"]
@@ -245,10 +245,10 @@ func TestARemediationsDeployMarksItsProblemsFixed(t *testing.T) {
 	// Arrange
 	h := finishing(t)
 	ctx := context.Background()
-	if err := h.db.TakeOnDeployProblems(ctx, mediationKey(h), []wsm.ProblemKey{sinkKey}, "the sink warning", deployStarted); err != nil {
+	if err := h.db.TakeOnDeployProblems(ctx, deployCheckKey(h), []wsm.ProblemKey{sinkKey}, "the sink warning", deployStarted); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted}); err != nil {
+	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.db.AdvanceRemediationFinish(ctx, "ws-fixer", wsm.RemediationGating, wsm.RemediationLanding, deployStarted); err != nil {
@@ -260,12 +260,12 @@ func TestARemediationsDeployMarksItsProblemsFixed(t *testing.T) {
 	coverLandings(t, h)
 
 	// Act: the deploy that carries the fix begins.
-	err := h.o.OweMediations(ctx, deployStarted.Add(time.Minute))
+	err := h.o.OweDeployChecks(ctx, deployStarted.Add(time.Minute))
 
 	// Assert
-	problems, readErr := h.db.DeployProblems(ctx, mediationKey(h))
+	problems, readErr := h.db.DeployProblems(ctx, deployCheckKey(h))
 	if err != nil || readErr != nil || len(problems) != 1 || problems[0].FixedAt == nil {
-		t.Fatalf("OweMediations = %v, problems (%+v, %v); want the problem fixed", err, problems, readErr)
+		t.Fatalf("OweDeployChecks = %v, problems (%+v, %v); want the problem fixed", err, problems, readErr)
 	}
 }
 
@@ -296,14 +296,14 @@ func TestDecidedProblemsThatCannotBeTakenOnAreAnError(t *testing.T) {
 	// Arrange
 	h := checked(t)
 	owe(t, h)
-	withMediator(t, h)
+	withLead(t, h)
 
 	// Act: a problem quoting a record whose group names no operation is
 	// refused by the store.
-	h.o.takeOnProblems(context.Background(), mediationKey(h), []DeployProblem{{Statement: "s"}}, []wsm.ProblemKey{{Message: "no operation"}}, "unstated", dlog.Context{})
+	h.o.takeOnProblems(context.Background(), deployCheckKey(h), []DeployProblem{{Statement: "s"}}, []wsm.ProblemKey{{Message: "no operation"}}, "unstated", dlog.Context{})
 
 	// Assert
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opMediation, Message: "the decided problems could not be recorded as taken on; the next check finds them untaken"}); !ok {
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opDeployCheck, Message: "the decided problems could not be recorded as taken on; the next check finds them untaken"}); !ok {
 		t.Fatalf("records = %v, want the failed record at ERROR", h.logs.Records())
 	}
 }
@@ -318,19 +318,19 @@ func TestADecisionIsNeverRefusedForAProblemThatCameBack(t *testing.T) {
 	tests := []struct {
 		name     string
 		group    wsm.WindowGroup
-		decision MediationDecision
+		decision DeployCheckDecision
 	}{
-		{name: "a dispatch of a group past five fixes", group: recurred(6), decision: MediationDispatch},
-		{name: "a dispatch of a group far past five fixes", group: recurred(40), decision: MediationDispatch},
-		{name: "an approval of a group past five fixes", group: recurred(6), decision: MediationApprove},
-		{name: "an escalation of a group past five fixes", group: recurred(6), decision: MediationEscalate},
+		{name: "a dispatch of a group past five fixes", group: recurred(6), decision: DeployCheckDispatch},
+		{name: "a dispatch of a group far past five fixes", group: recurred(40), decision: DeployCheckDispatch},
+		{name: "an approval of a group past five fixes", group: recurred(6), decision: DeployCheckApprove},
+		{name: "an escalation of a group past five fixes", group: recurred(6), decision: DeployCheckEscalate},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			h := checked(t)
 			owe(t, h)
-			withMediator(t, h)
+			withLead(t, h)
 			toldWith(t, h, tt.group)
 
 			// Act
@@ -338,9 +338,9 @@ func TestADecisionIsNeverRefusedForAProblemThatCameBack(t *testing.T) {
 
 			// Assert
 			if err != nil {
-				t.Fatalf("DecideMediation = %v, want it accepted", err)
+				t.Fatalf("DecideDeployCheck = %v, want it accepted", err)
 			}
-			if tt.decision == MediationDispatch {
+			if tt.decision == DeployCheckDispatch {
 				if m := owedCheck(t, h); m == nil || !m.Dispatched {
 					t.Fatalf("check %+v, want it dispatched", m)
 				}

@@ -20,8 +20,8 @@ import (
 // 2026-11-24). A landing whose deploy a deploy check is owed of leaves its
 // run as its deploy starts (selfReload), but the queue shows it as deploying,
 // at its front, from its deploying step's start until the check ends: the
-// deploy mediator's approval, an escalation, a dispatch of what the deploy
-// broke, or a release without the mediator's word (a deploy that changed
+// merge queue lead's approval, an escalation, a dispatch of what the deploy
+// broke, or a release without the lead's word (a deploy that changed
 // nothing, a quiet window, a repository that checks no deploys now). Its
 // record is durable (wsm.DeployingMerge), since the deploy replaces the
 // daemon that wrote it.
@@ -95,7 +95,7 @@ func (r *run) settleDeploying(ctx context.Context, out outcome) {
 	// invariant, recorded at ERROR, and its stage is measured as superseded.
 	if replaced != nil {
 		r.o.log(ctx, r.ws).Error(op, "a landing tore down while an earlier landed merge still deploying held its queue's head; the hold was broken", withField(withField(fields, "replaced", string(replaced.Workspace)), "replaced_stage", replaced.Stage.String()))
-		r.o.closeDeploying(*replaced, MediationSuperseded)
+		r.o.closeDeploying(*replaced, DeployCheckSuperseded)
 	}
 	r.o.log(ctx, r.ws).Info(op, "the landed merge is drawn deploying until its deploy's check ends", withField(withField(fields, "timed", m.Timed), "deploying_since", m.DeployingSince.UTC().Format(time.RFC3339Nano)))
 }
@@ -133,7 +133,7 @@ func (r *run) deployingMerge(ctx context.Context, span deployingSpan) (wsm.Deplo
 // dispatch): its deploying step is measured to now. A merge a later deploy
 // carries is left holding the head (wsm.DeployingChecked). A failure is
 // recorded at ERROR: the merge holds the head until the check's release ends
-// it in the release's own write (wsm.ReleaseMediation).
+// it in the release's own write (wsm.ReleaseDeployCheck).
 func (o *orchestrator) endDeployingMerge(ctx context.Context, repo wsm.RepoKey, outcome string) {
 	m, err := o.deps.DB.EndDeployingMerge(ctx, repo, wsm.DeployingChecked)
 	if err != nil {
@@ -148,7 +148,7 @@ func (o *orchestrator) endDeployingMerge(ctx context.Context, repo wsm.RepoKey, 
 
 // endUncheckedDeploying ends REPO's landed merge still deploying once a
 // deploy covered it, REPO checking no deploys now: that deploy owes it no
-// check (OweMediations), so nothing else would end its hold. One no deploy
+// check (OweDeployChecks), so nothing else would end its hold. One no deploy
 // covered yet holds on: its deploy is still to commit. A queue whose merge
 // ended is republished and kicked.
 func (o *orchestrator) endUncheckedDeploying(ctx context.Context, repo wsm.RepoKey) error {
@@ -156,8 +156,8 @@ func (o *orchestrator) endUncheckedDeploying(ctx context.Context, repo wsm.RepoK
 	if err != nil || m == nil {
 		return err
 	}
-	o.closeDeploying(*m, MediationUnmediated)
-	o.republishMediation(ctx, repo)
+	o.closeDeploying(*m, DeployCheckUnchecked)
+	o.republishDeployCheck(ctx, repo)
 	o.kick(repo)
 	return nil
 }
@@ -179,9 +179,9 @@ func (o *orchestrator) endUncheckedDeploying(ctx context.Context, repo wsm.RepoK
 // stopping runs nothing (the daemon that serves next asks again).
 func (o *orchestrator) DeployUncheckedLandings(ctx context.Context) error {
 	const op = "daemon.merge.deploying"
-	life, leave, entered := o.enterMediation()
+	life, leave, entered := o.enterDeployCheck()
 	if !entered {
-		o.deps.Log.Global().Info(op, mediationNotRun, nil)
+		o.deps.Log.Global().Info(op, deployCheckNotRun, nil)
 		return nil
 	}
 	defer leave()
@@ -189,12 +189,12 @@ func (o *orchestrator) DeployUncheckedLandings(ctx context.Context) error {
 	defer release()
 	unchecked, err := o.deps.DB.UncheckedDeployingMerges(ctx)
 	if err != nil {
-		o.mediationFailedUnder(ctx, op, nil, logsite.Msg("could not read the landed merges whose deploy owes no check; they hold their queues' heads until a deploy checks them"), err)
+		o.deployCheckFailedUnder(ctx, op, nil, logsite.Msg("could not read the landed merges whose deploy owes no check; they hold their queues' heads until a deploy checks them"), err)
 		return err
 	}
 	finishes, err := o.deps.DB.RemediationFinishes(ctx)
 	if err != nil {
-		o.mediationFailedUnder(ctx, op, nil, logsite.Msg("could not read the remediation finishes whose deploy owes no check; they hold their queues until a deploy checks them"), err)
+		o.deployCheckFailedUnder(ctx, op, nil, logsite.Msg("could not read the remediation finishes whose deploy owes no check; they hold their queues until a deploy checks them"), err)
 		return err
 	}
 	var landings []string

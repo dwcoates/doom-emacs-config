@@ -49,7 +49,7 @@ func TestGetMergeQueueSummaryAsksForTheScopedRepositoryOnly(t *testing.T) {
 	if ask := h.Merge.landingsAsked; len(ask) != 1 || ask[0].scope.ID != "repo-1" {
 		t.Fatalf("landings asked = %+v; want repo-1's", ask)
 	}
-	if !strings.HasPrefix(resp.Msg.GetSuccess().GetText(), "Queue: running\n\nDeploy mediator: idle\n\n") {
+	if !strings.HasPrefix(resp.Msg.GetSuccess().GetText(), "Queue: running\n\nMerge queue lead: idle\n\n") {
 		t.Fatalf("text = %q; want the queue's lines, each set apart by a blank line", resp.Msg.GetSuccess().GetText())
 	}
 }

@@ -91,7 +91,7 @@ func (f *Fleet) SetEffort(ctx context.Context, log dlog.Logger, ws ids.Workspace
 		// (recorded where that is observed), or one whose socket could not be
 		// dialed (recorded at ERROR by the shim client). The session that
 		// replaces it comes up at the pick (reapplyEffort). 2026-11-21
-		// 12:56:28: a deploy mediator's shim, stood down by the rollout as
+		// 12:56:28: a merge queue lead's shim, stood down by the rollout as
 		// its effort was set, was recorded here at ERROR and the deploy's
 		// check was never told.
 		log.Info(opSetEffort, "the workspace's shim is gone or unreachable; it holds no session to set an effort on now", dlog.Context{
@@ -151,7 +151,7 @@ func switchFoundNoSession(err error) bool {
 // THE CALLER NEVER WAITS ON A TURN. The shim holds a switch asked mid-turn
 // until that turn ends and answers only then (agent-shim engine/session.ts
 // setSessionEffort, engine/boundary-change.ts), which has no bound: a deploy
-// check's round that set its mediator's effort waited on the mediator's
+// check's round that set its lead's effort waited on the lead's
 // running turn for minutes (2026-11-21 13:55:20). The switch lands at the
 // boundary, before the next turn, which is the turn a prompt queued behind
 // the running one runs in.

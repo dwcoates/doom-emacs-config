@@ -169,3 +169,69 @@ func TestAJoiningDaemonReadsTheIgnoredRecordKindsWhileItsIncumbentStillServes(t 
 		t.Fatalf("IgnoredRecordKinds on a joined handle = %d kind(s), %v; want the seeded kinds, read while the incumbent serves", len(kinds), err)
 	}
 }
+
+// seedRenamedKinds holds, in the file at PATH, a kind under a renamed
+// operation, a kind recorded under both an operation's old and new names,
+// and a kind of an operation the rename left alone.
+func seedRenamedKinds(t *testing.T, path string) {
+	t.Helper()
+	execRaw(t, path, `DELETE FROM deploy_ignored_records`)
+	execRaw(t, path, `INSERT INTO deploy_ignored_records (operation, message_contains, why, added_at) VALUES
+		('daemon.merge.mediation', 'turn could not be awaited', 'a gone workspace', 1),
+		('daemon.wsm.owe_mediation', '', 'the old row', 2),
+		('daemon.wsm.owe_deploy_check', '', 'the new row', 3),
+		('daemon.merge.remediate', '', 'not renamed', 4)`)
+}
+
+// ignoredKindsIn spells every kind in the file at PATH, in order.
+func ignoredKindsIn(t *testing.T, path string) string {
+	t.Helper()
+	return rawScalar[string](t, path, `SELECT group_concat(operation || '|' || message_contains || '|' || why, ';') FROM
+		(SELECT * FROM deploy_ignored_records ORDER BY operation, message_contains)`)
+}
+
+func TestAJoiningDaemonCopiesTheRenamedOperationsKindsAndKeepsTheOldOnes(t *testing.T) {
+	// Arrange: a layout-247 file, joined beside the incumbent that still
+	// writes its records under the old operation names.
+	path := fixtureAt(t, 247)
+	seedRenamedKinds(t, path)
+
+	// Act
+	joined, err := OpenJoining(context.Background(), path, WithUnsyncedWrites(), WithLogger(dlog.NewTestLogger()))
+	if err != nil {
+		t.Fatalf("OpenJoining on a layout-247 database: %v", err)
+	}
+	joined.Close()
+
+	// Assert: both names match, so both builds keep leaving the kind out.
+	want := "daemon.merge.deploy_check|turn could not be awaited|a gone workspace;" +
+		"daemon.merge.mediation|turn could not be awaited|a gone workspace;" +
+		"daemon.merge.remediate||not renamed;" +
+		"daemon.wsm.owe_deploy_check||the new row;" +
+		"daemon.wsm.owe_mediation||the old row"
+	if got := ignoredKindsIn(t, path); got != want {
+		t.Fatalf("ignored kinds = %q, want %q", got, want)
+	}
+	if copied, retired := migrationTo(t, 248), migrationTo(t, 249); copied.Kind != MigrationAdditive || retired.Kind != MigrationContract {
+		t.Fatalf("migrations 248 and 249 are %v and %v, want additive then a contract", copied.Kind, retired.Kind)
+	}
+}
+
+func TestTheRenamedOperationsOldKindsGoOnceTheIncumbentHasEnded(t *testing.T) {
+	// Arrange
+	path := fixtureAt(t, 247)
+	seedRenamedKinds(t, path)
+
+	// Act: the last daemon of the state root runs the contract too.
+	handle, err := Open(context.Background(), path, WithUnsyncedWrites(), WithLogger(dlog.NewTestLogger()))
+	if err != nil {
+		t.Fatalf("Open on a layout-247 database: %v", err)
+	}
+	handle.Close()
+
+	// Assert
+	want := "daemon.merge.deploy_check|turn could not be awaited|a gone workspace;daemon.merge.remediate||not renamed;daemon.wsm.owe_deploy_check||the new row"
+	if got := ignoredKindsIn(t, path); got != want {
+		t.Fatalf("ignored kinds = %q, want %q", got, want)
+	}
+}

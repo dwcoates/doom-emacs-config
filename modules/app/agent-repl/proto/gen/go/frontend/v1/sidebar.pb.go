@@ -7327,7 +7327,7 @@ type RosterRepoMergeQueue struct {
 	Waiting []*RosterMergeQueueWaiting `protobuf:"bytes,3,rep,name=waiting,proto3" json:"waiting,omitempty"`
 	// PRESENT while the queue is paused: merges still join it, but nothing
 	// runs until it is resumed, or, held for its deploy check
-	// (RosterMergeQueuePauserDeployCheck), until the deploy mediator approves
+	// (RosterMergeQueuePauserDeployCheck), until the merge queue lead approves
 	// a deploy.
 	Paused *RosterMergeQueuePaused `protobuf:"bytes,4,opt,name=paused,proto3,oneof" json:"paused,omitempty"`
 	// THE FIXING-TESTS SLOT (owner ruling, 2026-11-11): the one merge whose
@@ -7474,7 +7474,7 @@ func (x *RosterRepoMergeQueue) GetMediation() *RosterMergeQueueMediation {
 // repository (owner ruling, 2026-11-16): `HOT-LOADING ZETTEL`, `ASSESSING
 // ZETTEL HEALTH`, `FIXING ZETTEL`, `TESTING ZETTEL FIXES` or
 // `ZETTEL NEEDS YOU`. A click
-// on it selects the repository's deploy mediator, the one workspace that
+// on it selects the repository's merge queue lead, the one workspace that
 // checks every deploy, fixes what it dispatches and settles an escalation
 // with the user, when one is made. Tag 1 (`subject`) is
 // RETIRED: no workspace is drawn as a queue row for the check. Tag 5
@@ -7589,12 +7589,12 @@ type RosterMergeQueueMediation_Waiting struct {
 }
 
 type RosterMergeQueueMediation_Checking struct {
-	// The deploy mediator is checking the deploy (`ASSESSING ZETTEL HEALTH`).
+	// The merge queue lead is checking the deploy (`ASSESSING ZETTEL HEALTH`).
 	Checking *RosterMergeQueueMediationChecking `protobuf:"bytes,3,opt,name=checking,proto3,oneof"`
 }
 
 type RosterMergeQueueMediation_Fixing struct {
-	// The deploy mediator is fixing what it found, or what its own
+	// The merge queue lead is fixing what it found, or what its own
 	// finish's gate failed on (`FIXING ZETTEL`).
 	Fixing *RosterMergeQueueMediationFixing `protobuf:"bytes,4,opt,name=fixing,proto3,oneof"`
 }
@@ -7626,9 +7626,9 @@ func (*RosterMergeQueueMediation_Escalated) isRosterMergeQueueMediation_Standing
 // HOT-LOADING ZETTEL.
 type RosterMergeQueueMediationWaiting struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// What a click on the label selects: the deploy mediator, which checks the
+	// What a click on the label selects: the merge queue lead, which checks the
 	// deploy once it has rolled out. UNSET while the repository's first check
-	// rolls out, before its mediator is made; the label is then not
+	// rolls out, before its lead is made; the label is then not
 	// clickable.
 	Target        *RosterMergeQueueMediationTarget `protobuf:"bytes,1,opt,name=target,proto3,oneof" json:"target,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -7675,7 +7675,7 @@ func (x *RosterMergeQueueMediationWaiting) GetTarget() *RosterMergeQueueMediatio
 // ASSESSING ZETTEL HEALTH.
 type RosterMergeQueueMediationChecking struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// REQUIRED. What a click on the label selects: the deploy mediator,
+	// REQUIRED. What a click on the label selects: the merge queue lead,
 	// backlogged while it checks, which the selection shows.
 	Target        *RosterMergeQueueMediationTarget `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -7722,7 +7722,7 @@ func (x *RosterMergeQueueMediationChecking) GetTarget() *RosterMergeQueueMediati
 // FIXING ZETTEL.
 type RosterMergeQueueMediationFixing struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// REQUIRED. What a click on the label selects: the deploy mediator.
+	// REQUIRED. What a click on the label selects: the merge queue lead.
 	Target        *RosterMergeQueueMediationTarget `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -7768,7 +7768,7 @@ func (x *RosterMergeQueueMediationFixing) GetTarget() *RosterMergeQueueMediation
 // TESTING ZETTEL FIXES.
 type RosterMergeQueueMediationTesting struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// REQUIRED. What a click on the label selects: the deploy mediator, whose
+	// REQUIRED. What a click on the label selects: the merge queue lead, whose
 	// fix is being tested while it stands by in the backlog.
 	Target        *RosterMergeQueueMediationTarget `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -7815,8 +7815,8 @@ func (x *RosterMergeQueueMediationTesting) GetTarget() *RosterMergeQueueMediatio
 // ZETTEL NEEDS YOU.
 type RosterMergeQueueMediationEscalated struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// What a click on the label selects: the deploy mediator, where the user
-	// settles the check. UNSET only when the repository has no mediator
+	// What a click on the label selects: the merge queue lead, where the user
+	// settles the check. UNSET only when the repository has no lead
 	// recorded; the label is then not clickable.
 	Target        *RosterMergeQueueMediationTarget `protobuf:"bytes,1,opt,name=target,proto3,oneof" json:"target,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -8902,9 +8902,9 @@ func (x *RosterMergeQueuePauserHost) GetCause() string {
 }
 
 // The queue's deploy check holds it: PRESENT from a deploy's start until the
-// deploy mediator approves a deploy, the whole of a remediation's gate,
+// merge queue lead approves a deploy, the whole of a remediation's gate,
 // landing and deploy included, since a remediation never releases the queue;
-// its own deploy owes the next check, which only the mediator's approval
+// its own deploy owes the next check, which only the lead's approval
 // releases. The reason the queue is held is drawn by the
 // RosterMergeQueueMediation label beside the repository's name. Agent-repl's
 // own release of a check whose window holds no warning and no error, a

@@ -282,7 +282,7 @@ func TestMarkLeadBriefedRefusesARepositoryWithNoSuchLead(t *testing.T) {
 func TestTheLeadsStepsCarryWhatThePreviousBuildWroteAndDropTheMediatorTables(t *testing.T) {
 	// Arrange: a layout-245 file holding a repository with its lead, a stored
 	// merge queue lead the previous build then replaced in deploy_mediators, and
-	// a production mediator whose retirement never ran, with a child of its
+	// a repository lead whose retirement never ran, with a child of its
 	// own repository.
 	path := fixtureAt(t, 245)
 	execRaw(t, path, `INSERT INTO repositories (id, dir, name, default_branch, place) VALUES ('repo-1', '/tmp/repo', 'repo', 'master', 1)
@@ -315,10 +315,10 @@ func TestTheLeadsStepsCarryWhatThePreviousBuildWroteAndDropTheMediatorTables(t *
 		t.Errorf("the carried lead is briefed %d, want 1 as the previous build recorded", got)
 	}
 	if got := rawScalar[string](t, path, `SELECT parent_id || ':' || parent_follows FROM workspaces WHERE id = 'ws-child'`); got != "ws-main:1" {
-		t.Errorf("the production mediator's child is under %q, want the repository's lead, still followed", got)
+		t.Errorf("the repository lead's child is under %q, want the repository's lead, still followed", got)
 	}
 	if got := rawScalar[int](t, path, `SELECT COUNT(*) FROM sqlite_master WHERE name IN ('deploy_mediators', 'production_mediators')`); got != 0 {
-		t.Errorf("%d mediator tables stand, want both dropped", got)
+		t.Errorf("%d lead tables stand, want both dropped", got)
 	}
 }
 

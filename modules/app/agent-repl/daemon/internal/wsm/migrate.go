@@ -103,7 +103,27 @@ const (
 	// repairs rows, is additive, however it is placed in the list
 	// (TestAContractStepOnlyRemoves).
 	MigrationContract
+	// MigrationConstraint is a step that only TIGHTENS what may be written:
+	// it repairs rows to the shape the rule wants and adds triggers that
+	// refuse (RAISE) a write breaking it. It is DEFERRED AS A CONTRACT IS: it
+	// runs only on a handle no predecessor shares (DB.ApplyContracts), so the
+	// incumbent never meets a refusal its own build would never expect, and a
+	// join applies later steps past it.
+	//
+	// A CONSTRAINT STEP IS IDEMPOTENT, so it commutes with later steps as a
+	// contract does: its repairs are no-ops on rows already in shape, its
+	// triggers are created only if they do not exist, and it adds no shape a
+	// build reads (TestAConstraintStepOnlyRepairsAndRefuses). An additive
+	// step before it repairs the rows while the incumbent still serves.
+	MigrationConstraint
 )
+
+// deferred reports whether a step of kind K waits until the daemon serves
+// alone: a contract's removal, or a constraint's refusal, neither of which a
+// running predecessor may meet.
+func (k MigrationKind) deferred() bool {
+	return k == MigrationContract || k == MigrationConstraint
+}
 
 // lastBreakingLayout is the To of the last breaking step this repository
 // ever shipped; every step past it is additive or a contract.
@@ -118,6 +138,8 @@ func (k MigrationKind) String() string {
 		return "breaking"
 	case MigrationContract:
 		return "contract"
+	case MigrationConstraint:
+		return "constraint"
 	default:
 		return "unmarked"
 	}
@@ -285,7 +307,7 @@ var migrations = []migration{
 	{To: 133, Name: "merge_queue_conflicts_unslotted", Kind: MigrationBreaking, DDL: mergeQueueConflictsUnslottedDDL},
 	{To: 134, Name: "off_queue_merges_beside_a_queue_row_end", Kind: MigrationAdditive, DDL: endOffQueueBesideAQueueRowDML},
 	// IT IS ADDITIVE: the build before it neither reads nor writes the
-	// chain, and an owed mediation it writes after this step is chained by
+	// chain, and an owed deploy check it writes after this step is chained by
 	// the step's triggers.
 	{To: 135, Name: "merge_queue_mediation_chain", Kind: MigrationAdditive, DDL: mediationChainDDL},
 	{To: 136, Name: "pull_references", Kind: MigrationAdditive, DDL: pullReferencesDDL},
@@ -497,6 +519,16 @@ var migrations = []migration{
 	// (leads.go).
 	{To: 246, Name: "leads_stragglers", Kind: MigrationAdditive, DDL: leadsStragglersDDL},
 	{To: 247, Name: "retired_mediator_tables", Kind: MigrationContract, DDL: retiredMediatorTablesDDL},
+	// IT IS ADDITIVE: rows copied to names the previous build never writes,
+	// keeping the ones it does (ignoredrecords.go).
+	{To: 248, Name: "copied_lead_operations", Kind: MigrationAdditive, DDL: copiedLeadOperationsDDL},
+	{To: 249, Name: "retired_lead_operations", Kind: MigrationContract, DDL: retiredLeadOperationsDDL},
+	// IT IS ADDITIVE: the restore writes shapes the previous build reads and
+	// refuses nothing (leadstaysopen.go).
+	{To: 250, Name: "repository_leads_restored", Kind: MigrationAdditive, DDL: repositoryLeadsRestoredDDL},
+	// IT IS A CONSTRAINT: its refusals wait until the previous build has
+	// ended (leadstaysopen.go).
+	{To: 251, Name: "repository_lead_stays_open", Kind: MigrationConstraint, DDL: repositoryLeadStaysOpenDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work
@@ -834,7 +866,7 @@ func ChainKind(from int) (MigrationKind, error) {
 			Reason: "no migration in this build leads from it to this build's layout"}
 	}
 	for _, m := range plan {
-		if m.Kind != MigrationAdditive && m.Kind != MigrationContract {
+		if m.Kind != MigrationAdditive && !m.Kind.deferred() {
 			return MigrationBreaking, nil
 		}
 	}
@@ -842,14 +874,15 @@ func ChainKind(from int) (MigrationKind, error) {
 }
 
 // joinable splits the steps PENDING on a file into those a joining successor
-// applies beside the incumbent and the contract steps it owes until it
-// serves alone, or answers why the file cannot be joined: a breaking step.
+// applies beside the incumbent and the deferred steps (contracts and
+// constraints) it owes until it serves alone, or answers why the file cannot
+// be joined: a breaking step.
 func joinable(pending []migration) (join, owed []migration, refusal string) {
 	for _, m := range pending {
 		switch m.Kind {
 		case MigrationAdditive:
 			join = append(join, m)
-		case MigrationContract:
+		case MigrationContract, MigrationConstraint:
 			owed = append(owed, m)
 		default:
 			return nil, nil, fmt.Sprintf("step %d (%s) is a breaking migration; it cannot run while the incumbent still writes the file", m.To, m.Name)
@@ -858,11 +891,12 @@ func joinable(pending []migration) (join, owed []migration, refusal string) {
 	return join, owed, ""
 }
 
-// onlyContracts reports whether every step of pending is a contract step:
-// what a file a successor joined, and has not yet served alone on, owes.
+// onlyContracts reports whether every step of pending is a deferred step (a
+// contract or a constraint): what a file a successor joined, and has not yet
+// served alone on, owes.
 func onlyContracts(pending []migration) bool {
 	for _, m := range pending {
-		if m.Kind != MigrationContract {
+		if !m.Kind.deferred() {
 			return false
 		}
 	}

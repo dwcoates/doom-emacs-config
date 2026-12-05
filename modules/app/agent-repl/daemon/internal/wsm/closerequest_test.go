@@ -12,7 +12,7 @@ import (
 func TestTheCloseRequestRoundTripsAndWithdrawsOnce(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	want := CloseRequest{At: instant, By: CloseByAgent}
 
 	// Act
@@ -40,7 +40,7 @@ func TestTheCloseRequestRoundTripsAndWithdrawsOnce(t *testing.T) {
 func TestARequestReplacesTheOneThatStood(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	later := CloseRequest{At: instant.Add(time.Minute), By: CloseByUser}
 	if err := s.RequestClose(context.Background(), ws.ID, CloseRequest{At: instant, By: CloseByAgent}); err != nil {
 		t.Fatalf("RequestClose: %v", err)
@@ -78,7 +78,7 @@ func TestOnlyAGesturesCloseMayStand(t *testing.T) {
 func TestEveryCloseClearsTheCloseRequest(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	if err := s.RequestClose(context.Background(), ws.ID, CloseRequest{At: instant, By: CloseByAgent}); err != nil {
 		t.Fatalf("RequestClose: %v", err)
 	}
@@ -109,8 +109,8 @@ func TestRequestingTheCloseOfAnUnregisteredWorkspaceFails(t *testing.T) {
 func TestCloseRequestsListsOnlyOpenWorkspacesWhoseRequestStands(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	standing := testWorkspace(t, s)
-	none := testWorkspaceNamed(t, s, "none")
+	standing := testLinkedWorkspace(t, s)
+	none := testLinkedWorkspaceNamed(t, s, "none")
 	for _, ws := range []Workspace{standing} {
 		if err := s.RequestClose(context.Background(), ws.ID, CloseRequest{At: instant, By: CloseByAgent}); err != nil {
 			t.Fatalf("RequestClose: %v", err)
@@ -129,7 +129,7 @@ func TestCloseRequestsListsOnlyOpenWorkspacesWhoseRequestStands(t *testing.T) {
 func TestACorruptRequestCauseFailsTheRead(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	if _, err := s.q(context.Background()).ExecContext(context.Background(), `UPDATE workspaces SET close_requested_at = 1, close_requested_by = 'merge' WHERE id = ?`, string(ws.ID)); err != nil {
 		t.Fatalf("corrupt the row: %v", err)
 	}

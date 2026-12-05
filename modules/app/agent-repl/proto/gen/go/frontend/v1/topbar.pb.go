@@ -1831,7 +1831,7 @@ type TopbarProductionChecks struct {
 	// UpdateProductionPauseRequest.repository.
 	Repository *v1.RepositoryRef `protobuf:"bytes,3,opt,name=repository,proto3" json:"repository,omitempty"`
 	// The hover text, composed by the daemon: the standing, the production
-	// mediator it acts on by name, and what a click does.
+	// lead it acts on by name, and what a click does.
 	Tooltip *TopbarProductionChecksTooltip `protobuf:"bytes,4,opt,name=tooltip,proto3" json:"tooltip,omitempty"`
 	// The menu a click opens. ALWAYS SET on a chip the daemon sends.
 	Menu          *TopbarProductionChecksMenu `protobuf:"bytes,5,opt,name=menu,proto3" json:"menu,omitempty"`
@@ -1931,7 +1931,7 @@ func (*TopbarProductionChecks_Running) isTopbarProductionChecks_Standing() {}
 
 func (*TopbarProductionChecks_Paused) isTopbarProductionChecks_Standing() {}
 
-// The checks run: each landing's span is told to the production mediator.
+// The checks run: each landing's span is told to the repository lead.
 type TopbarProductionChecksRunning struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1968,7 +1968,7 @@ func (*TopbarProductionChecksRunning) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{27}
 }
 
-// The checks are paused: the production mediator is told no span.
+// The checks are paused: the repository lead is told no span.
 type TopbarProductionChecksPaused struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2008,8 +2008,8 @@ func (*TopbarProductionChecksPaused) Descriptor() ([]byte, []int) {
 // The chip's hover text.
 type TopbarProductionChecksTooltip struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Drawn verbatim ("Production checks run automatically, reviewed by
-	// prod-mediator · click to choose auto or run").
+	// Drawn verbatim ("Automatic production checks are on, reviewed by
+	// main (doom) · click to choose auto or run").
 	Text          string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2109,7 +2109,7 @@ func (x *TopbarProductionChecksMenu) GetRun() *TopbarProductionChecksRun {
 }
 
 // THE AUTO ROW: whether each landing's span is told to the production
-// mediator as it closes. A click turns that over through
+// lead as it closes. A click turns that over through
 // UpdateProductionPause, the same standing the chip's disc paints, restated
 // on the row so the row is drawn from its own message alone.
 type TopbarProductionChecksAuto struct {
@@ -2292,7 +2292,7 @@ func (*TopbarProductionChecksAutoOff) Descriptor() ([]byte, []int) {
 }
 
 // THE RUN ROW: a click sends RunProductionCheck, which tells the production
-// mediator at once to review everything production logged that agent-repl
+// lead at once to review everything production logged that agent-repl
 // still keeps and to PROPOSE its dispatches for the user to approve. Offered
 // whether the automatic checks run or not.
 type TopbarProductionChecksRun struct {

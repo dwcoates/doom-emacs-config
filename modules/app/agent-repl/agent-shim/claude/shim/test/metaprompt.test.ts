@@ -503,9 +503,9 @@ describe("this repository's committed metaprompt", () => {
     expect(text).toContain("it forks this workspace's long conversation (`-context fork -fork here`) only when it truly needs that conversation");
     expect(text).toContain("A prompt the user sends this workspace pauses its repository's automatic production checks");
     expect(text).toContain("this workspace proposes resuming them in each response once it judges the user's questions resolved, or being resolved");
-    expect(text).toContain("`agent-repld production-mediation resume -repository here`, which also turns the automatic compaction back on");
-    expect(text).toContain("agent-repld production-mediation dispatch -summary");
-    expect(text).toContain("agent-repld production-mediation fold -folded");
+    expect(text).toContain("`agent-repld production-check resume -repository here`, which also turns the automatic compaction back on");
+    expect(text).toContain("agent-repld production-check dispatch -summary");
+    expect(text).toContain("agent-repld production-check fold -folded");
     expect(text).toContain("Children run on opus whatever this workspace runs on");
     expect(text).not.toContain("This session is the merge queue lead");
   });
@@ -518,8 +518,8 @@ describe("this repository's committed metaprompt", () => {
     // Assert
     expect(text).toContain("This session is the merge queue lead: the one workspace agent-repl keeps to check every deploy");
     expect(text).toContain("No approval, confirmation or go-ahead from the user is needed for any of it, ever. NEVER ask for one, and NEVER wait for one.");
-    expect(text).toContain("agent-repld merge-queue mediation approve -problems -summary");
-    expect(text).toContain("agent-repld merge-queue mediation dispatch -summary");
+    expect(text).toContain("agent-repld merge-queue check approve -problems -summary");
+    expect(text).toContain("agent-repld merge-queue check dispatch -summary");
     expect(text).toContain("it is what moves the queue's label from ASSESSING to FIXING");
     expect(text).toContain("Its record first appeared with one of the three most recent deploys, this one included.");
     expect(text).toContain("A record showing the deploy checks did not run as designed is never pre-existing, whenever it was first logged (owner ruling, 2026-11-21).");
@@ -527,7 +527,7 @@ describe("this repository's committed metaprompt", () => {
     expect(text).toContain("A large fix is dispatched to opus subagents (`subagent_type: opus-medium`) (owner ruling, 2026-11-21).");
     expect(text).toContain("It NEVER creates a workspace of any kind (a child, a one-shot, a peer) to do any part of it (owner ruling, 2026-11-18).");
     expect(text).toContain("agent-repld workspace finished here -version-part patch");
-    expect(text).not.toContain("production-mediation dispatch");
+    expect(text).not.toContain("production-check dispatch");
   });
 });
 

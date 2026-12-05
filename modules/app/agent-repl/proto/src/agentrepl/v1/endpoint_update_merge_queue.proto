@@ -37,7 +37,7 @@ message UpdateMergeQueueRequest {
     // The deploy intake's decision on the deploy its chain owes a check of
     // (repoconfig.v1.LifecycleConfig.deploy_checks). Only the chain's intake
     // may decide, and only while a check is owed. (Added 2026-11-13.)
-    UpdateMergeQueueMediation mediation = 15;
+    UpdateMergeQueueDeployCheck deploy_check = 15 [json_name = "mediation"];
     // Release the hold a repository's escalation puts on its queue: the
     // user's own gesture on the standing escalation workspace's row, or
     // `agent-repld`'s command line. The escalation workspace stays open, and
@@ -52,13 +52,13 @@ message UpdateMergeQueueRequest {
     // 2026-11-17). The requester must be the workspace whose merge it is.
     // (Added 2026-11-17.)
     UpdateMergeQueueGiveUp give_up = 17;
-    // The deploy mediator records, or withdraws, a kind of log record the
+    // The merge queue lead records, or withdraws, a kind of log record the
     // deploy checks leave out: a fault of something outside agent-repl that
     // passes on its own, or a one-off the user's own action causes. The
     // daemon drops every record that matches one before it judges whether a
     // deploy's window holds anything, and before it writes the window's
-    // digest, so a window holding only such records runs no mediator. Only a
-    // repository's deploy mediator may change them. (Added 2026-11-19.)
+    // digest, so a window holding only such records runs no lead. Only a
+    // repository's merge queue lead may change them. (Added 2026-11-19.)
     UpdateMergeQueueIgnoredRecords ignored_records = 18;
     // Move ONE workspace's waiting merge to ANY place among the merges
     // waiting on its queue, in one atomic reorder: the head of the waiting
@@ -116,7 +116,7 @@ message IgnoredRecordKind {
   // Text the record's `message` must hold for the record to match. UNSET
   // matches every record of the operation. An operation that logs both a
   // fault of its own and one that passes names the passing one here, so its
-  // real faults still reach the mediator.
+  // real faults still reach the lead.
   optional string message_contains = 2;
 }
 
@@ -281,39 +281,39 @@ message UpdateMergeQueueMoveIndex {
 // intake judges only what THIS deploy caused: a problem the deploy did not
 // cause never holds the queue, and the intake files it elsewhere (a one-shot
 // through the queue, or a todo row) before deciding on what remains.
-message UpdateMergeQueueMediation {
+message UpdateMergeQueueDeployCheck {
   // REQUIRED. What it decided; the arm IS the decision.
   oneof decision {
     // Nothing this deploy caused is wrong. The hold is released, the queue
     // advances, and the chain ends.
-    UpdateMergeQueueMediationApprove approve = 1;
+    UpdateMergeQueueDeployCheckApprove approve = 1;
     // The deploy is put before the user: something is wrong that should be
     // the user's to settle. The hold is released, the user is notified, and
     // the chain ends.
-    UpdateMergeQueueMediationEscalate escalate = 2;
+    UpdateMergeQueueDeployCheckEscalate escalate = 2;
     // Problems this deploy caused, handed to a remediation workspace to fix.
     // The hold stays, owned by that workspace until its fix's deploy is
     // checked in turn.
-    UpdateMergeQueueMediationDispatch dispatch = 4;
+    UpdateMergeQueueDeployCheckDispatch dispatch = 4;
   }
   // REQUIRED, never blank. What it found, in a sentence or two: an
   // escalation's banner reads it, and every decision is recorded with it.
   string summary = 3;
 }
 // The approval. The summary says what was checked.
-message UpdateMergeQueueMediationApprove {
-  // The groups the mediator judged ignorable and approves past, each quoting
+message UpdateMergeQueueDeployCheckApprove {
+  // The groups the lead judged ignorable and approves past, each quoting
   // at least one of its records: a one-off user-driven error, or a record of
-  // the mediator's probably-transient table. They do not count against the
+  // the lead's probably-transient table. They do not count against the
   // approval and are not taken on, so a group that keeps coming back is put
-  // to the mediator again. EMPTY when the window holds only groups taken on.
+  // to the lead again. EMPTY when the window holds only groups taken on.
   repeated DeployProblem ignored = 1;
 }
 // The escalation. The intake never talks to the user itself (owner ruling,
 // 2026-11-15): the daemon makes a visible escalation workspace whose prompt
 // is the summary and these findings with their evidence, and a desktop
 // notification whose click opens it.
-message UpdateMergeQueueMediationEscalate {
+message UpdateMergeQueueDeployCheckEscalate {
   // The problems the intake found, most serious first, each with its
   // verbatim evidence. Empty for an escalation that rests on the summary
   // alone (the chain's bound reached with nothing new to state).
@@ -323,7 +323,7 @@ message UpdateMergeQueueMediationEscalate {
 // workspace takes it (owner ruling, 2026-11-17). The intake states problems
 // and their evidence only; it never researches a cause or prescribes a fix,
 // which is the remediation workspace's work.
-message UpdateMergeQueueMediationDispatch {
+message UpdateMergeQueueDeployCheckDispatch {
   // Tags 2-3 are RETIRED with the choice between restoring the chain's last
   // remediation workspace and making a fresh one (2026-11-17): a repository
   // has one standing remediation workspace, which takes every dispatch.
@@ -349,7 +349,7 @@ message DeployProblem {
   // check's brief names it. A race finding is a test the daemon saw fail in
   // a merge gate and then pass on the same inputs, so its failure is a race
   // and not the branch's doing; the daemon hands every open one to the
-  // deploy mediator's next check. A dispatch naming one takes it on: the
+  // merge queue lead's next check. A dispatch naming one takes it on: the
   // brief of every later check lists it as at work instead of open, until
   // the fix's deploy marks it fixed. EMPTY for a problem the deploy's logs
   // show, which is every problem but a race. A dispatch naming a finding
@@ -408,20 +408,20 @@ message UpdateMergeQueueError {
     // (pause/resume are per-repository when the ref is set). Empty: the
     // echoed ref is the only identity involved. (Landing 6, 2026-09-01.)
     UpdateMergeQueueUnknownRepository unknown_repository = 8;
-    // A mediation decision from a workspace that is not the intake of a
+    // A deploy check decision from a workspace that is not the intake of a
     // chain of its repository's deploys.
-    UpdateMergeQueueNotMediator not_mediator = 15;
-    // A mediation decision while the intake's repository owes no check.
-    UpdateMergeQueueNoMediationOwed no_mediation_owed = 16;
+    UpdateMergeQueueNotMergeQueueLead not_merge_queue_lead = 15 [json_name = "notMediator"];
+    // A deploy check decision while the intake's repository owes no check.
+    UpdateMergeQueueNoDeployCheckOwed no_deploy_check_owed = 16 [json_name = "noMediationOwed"];
     // DEPRECATED (2026-11-20): never answered. It refused a dispatch once the
     // chain had deployed as many remediations in a row as its repository
-    // allowed. The deploy mediator alone now decides what it fixes, so no
+    // allowed. The merge queue lead alone now decides what it fixes, so no
     // dispatch is refused for what its deploy holds. The arm stays declared
     // so a client built before the change still decodes it.
     UpdateMergeQueueRemediationBoundReached remediation_bound_reached = 18;
     // DEPRECATED (2026-11-19): never answered. It refused an approval while
     // the check's window held a warning or error no one owned. The deploy
-    // mediator alone now decides whether a deploy is approved, so no approval
+    // lead alone now decides whether a deploy is approved, so no approval
     // is refused on what its window holds. The arm stays declared so a
     // client built before the change still decodes it.
     UpdateMergeQueueProblemsUnowned problems_unowned = 19;
@@ -446,7 +446,7 @@ message UpdateMergeQueueError {
     // moved, and the arm says what keeps it where it stands. A move that
     // moves nothing is never answered as a success. (Added 2026-11-21.)
     UpdateMergeQueueMoveBlocked move_blocked = 25;
-    // A mediation decision naming a queue race finding its repository does
+    // A deploy check decision naming a queue race finding its repository does
     // not hold, by DeployProblem.race_findings. Nothing was decided.
     // (Added 2026-11-25.)
     UpdateMergeQueueUnknownRaceFinding unknown_race_finding = 26;
@@ -484,9 +484,9 @@ message UpdateMergeQueueIndexOutOfRange {
 // The unknown-repository refusal. Empty on purpose (see the arm).
 message UpdateMergeQueueUnknownRepository {}
 // The not-the-intake refusal. No fields: the caller knows who it is.
-message UpdateMergeQueueNotMediator {}
+message UpdateMergeQueueNotMergeQueueLead {}
 // The no-check-owed refusal. No fields.
-message UpdateMergeQueueNoMediationOwed {}
+message UpdateMergeQueueNoDeployCheckOwed {}
 // The no-escalation-held refusal. No fields: nothing holds the queue for the user.
 message UpdateMergeQueueNoEscalationHeld {}
 // The no-repair-turn refusal. No fields: the caller knows its own turn.

@@ -308,10 +308,11 @@ func TestAWorkspaceBornClosedCarriesItsCloseRecord(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	repo := t.TempDir()
+	registerMain(t, s, repo)
 	closure := Closure{At: instant, By: CloseByDaemon}
 
-	// Act
-	got, _, err := s.RegisterWorkspace(context.Background(), repo, RegisterFacts{RepoDir: repo, Closure: &closure})
+	// Act: a linked worktree, since a repository's lead is never closed.
+	got, _, err := s.RegisterWorkspace(context.Background(), t.TempDir(), RegisterFacts{RepoDir: repo, Branch: "feature", ParentBranch: "master", Closure: &closure})
 
 	// Assert
 	if err != nil {
@@ -548,7 +549,7 @@ func TestListRepositoriesLoadsEveryRecord(t *testing.T) {
 func TestMarkClosedRecordsTheTeardown(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 
 	// Act
 	if err := s.MarkClosed(context.Background(), ws.ID, Closure{At: time.Now(), By: CloseByUser}); err != nil {
@@ -617,7 +618,7 @@ func TestCloseAndReopenOwnership(t *testing.T) {
 			// Arrange
 			ctx := context.Background()
 			s, _ := testStore(t)
-			ws := testWorkspace(t, s)
+			ws := testLinkedWorkspace(t, s)
 			if err := s.ClaimServing(ctx, ws.ID, claimed); err != nil {
 				t.Fatalf("ClaimServing: %v", err)
 			}
@@ -662,7 +663,7 @@ func TestReopenRefusesAnEmptyServingInstance(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
 	s, log := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	if err := s.MarkClosed(ctx, ws.ID, Closure{At: firstClose, By: CloseByUser}); err != nil {
 		t.Fatalf("MarkClosed: %v", err)
 	}
@@ -816,7 +817,7 @@ func TestSetBackloggedIsReadBack(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
-			ws := testWorkspace(t, s)
+			ws := testLinkedWorkspace(t, s)
 
 			// Act
 			for _, backlogged := range tt.writes {
@@ -864,7 +865,7 @@ func TestSetBackloggedRecordsWhenTheWorkspaceWasBacklogged(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
-			ws := testWorkspace(t, s)
+			ws := testLinkedWorkspace(t, s)
 
 			// Act
 			for _, w := range tt.writes {
@@ -888,7 +889,7 @@ func TestSetBackloggedRecordsWhenTheWorkspaceWasBacklogged(t *testing.T) {
 func TestABackloggedRowWithNoHideInstantIsCorrupt(t *testing.T) {
 	// Arrange: a row backlogged with no instant, which no write path produces.
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	if _, err := s.db().Exec(`UPDATE workspaces SET backlogged = 1, backlogged_at = NULL WHERE id = ?`, ws.ID); err != nil {
 		t.Fatalf("corrupting the row: %v", err)
 	}
@@ -1208,14 +1209,14 @@ func TestRegisterWorkspaceKeepsAKnownDefaultBranchWhenNoneIsSupplied(t *testing.
 // repository, which is the arrangement every repository-disposition case needs
 // and testWorkspace cannot make: it registers each workspace as its own
 // repository.
-// registerMain registers repoDir's main worktree, idempotently and born
-// closed: the one registration that mints the repository, made first as the
-// daemon makes it when a linked worktree is announced.
+// registerMain registers repoDir's main worktree, idempotently, as the
+// repository's open lead: the one registration that mints the repository,
+// made first as the daemon makes it when a linked worktree is announced. A
+// repository's lead is never closed (leadstaysopen.go).
 func registerMain(t *testing.T, s *store, repoDir string) Workspace {
 	t.Helper()
 	ws, _, err := s.RegisterWorkspace(context.Background(), repoDir, RegisterFacts{
 		Branch: "master", ParentBranch: "master", RepoDir: repoDir, DefaultBranch: "master",
-		Closure: &Closure{At: instant, By: CloseByDaemon},
 	})
 	if err != nil {
 		t.Fatalf("RegisterWorkspace(main worktree %s): %v", repoDir, err)
@@ -2844,7 +2845,7 @@ func TestEveryMoveIntoTheBacklogUnparentsTheWorkspace(t *testing.T) {
 func TestBackloggingATopLevelWorkspaceRecordsNoUnparenting(t *testing.T) {
 	// Arrange
 	s, log := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 
 	// Act
 	mustHide(t, s, ws.ID)

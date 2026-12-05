@@ -12,9 +12,9 @@ var aFixerTurn = FixerTurn{ID: "turn-fixer", Brief: "fix the deploy's problems",
 // fixerTurnOf reads the fixer's brief REPO's owed check records.
 func fixerTurnOf(t *testing.T, s *store, repo RepoKey) FixerTurn {
 	t.Helper()
-	m, err := s.MediationOf(context.Background(), repo)
+	m, err := s.DeployCheckOf(context.Background(), repo)
 	if err != nil || m == nil {
-		t.Fatalf("MediationOf = (%+v, %v), want a check owed", m, err)
+		t.Fatalf("DeployCheckOf = (%+v, %v), want a check owed", m, err)
 	}
 	return m.FixerTurn
 }
@@ -51,13 +51,13 @@ func TestAFixersBriefMustNameItsTurnAndText(t *testing.T) {
 			oweAt(t, s, repo, instant)
 
 			// Act
-			dispatched, dispatchErr := s.DispatchMediation(ctx, repo, instant, instant, tt.turn)
+			dispatched, dispatchErr := s.DispatchDeployCheck(ctx, repo, instant, instant, tt.turn)
 			recorded, recordErr := s.RecordFixerTurn(ctx, repo, instant, tt.turn)
 
 			// Assert
-			m, _ := s.MediationOf(ctx, repo)
+			m, _ := s.DeployCheckOf(ctx, repo)
 			if dispatched || dispatchErr == nil || recorded || recordErr == nil || m.Dispatched || m.FixerTurn != (FixerTurn{}) {
-				t.Fatalf("DispatchMediation = (%v, %v), RecordFixerTurn = (%v, %v), check %+v; want both refused and nothing written", dispatched, dispatchErr, recorded, recordErr, m)
+				t.Fatalf("DispatchDeployCheck = (%v, %v), RecordFixerTurn = (%v, %v), check %+v; want both refused and nothing written", dispatched, dispatchErr, recorded, recordErr, m)
 			}
 			if len(log.Records()) == 0 {
 				t.Fatal("want the refusals recorded")
@@ -75,7 +75,7 @@ func TestRecordFixerTurn(t *testing.T) {
 		want     bool
 		wantTurn FixerTurn
 	}{
-		{name: "a dispatched check takes the mediator's later brief", dispatch: true, owed: instant, want: true, wantTurn: later},
+		{name: "a dispatched check takes the lead's later brief", dispatch: true, owed: instant, want: true, wantTurn: later},
 		{name: "a check with no fix dispatched records none", owed: instant},
 		{name: "an older deploy's check records nothing on the newer", dispatch: true, owed: instant.Add(-time.Minute), wantTurn: aFixerTurn},
 	}
@@ -123,7 +123,7 @@ func TestANewerDeployCarriesTheFixersBriefOnlyWithTheDispatch(t *testing.T) {
 			}
 
 			// Act
-			if _, err := s.OweMediation(ctx, repo, instant.Add(time.Minute), ""); err != nil {
+			if _, err := s.OweDeployCheck(ctx, repo, instant.Add(time.Minute), ""); err != nil {
 				t.Fatal(err)
 			}
 
@@ -142,7 +142,7 @@ func TestAReleasedCheckForgetsTheFixersBrief(t *testing.T) {
 	repo := RepoKey(t.TempDir())
 	oweAt(t, s, repo, instant)
 	dispatchAt(t, s, repo, instant)
-	if _, err := s.ReleaseMediation(ctx, repo, instant); err != nil {
+	if _, err := s.ReleaseDeployCheck(ctx, repo, instant); err != nil {
 		t.Fatal(err)
 	}
 

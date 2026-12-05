@@ -375,7 +375,7 @@ func (c *cliClient) GetMergeQueueSummary(_ context.Context, req *connect.Request
 		return connect.NewResponse(c.summary), nil
 	}
 	return connect.NewResponse(&agentreplv1.GetMergeQueueSummaryResponse{Result: &agentreplv1.GetMergeQueueSummaryResponse_Success{
-		Success: &agentreplv1.GetMergeQueueSummarySuccess{Text: "Queue: running\n\nDeploy mediator: idle\n"}}}), nil
+		Success: &agentreplv1.GetMergeQueueSummarySuccess{Text: "Queue: running\n\nMerge queue lead: idle\n"}}}), nil
 }
 
 func (c *cliClient) RecordDirectLanding(_ context.Context, req *connect.Request[agentreplv1.RecordDirectLandingRequest]) (*connect.Response[agentreplv1.RecordDirectLandingResponse], error) {
@@ -4228,14 +4228,14 @@ func TestTheOffQueueVerbsReadOnlyTheMergesOffTheQueues(t *testing.T) {
 	}
 }
 
-func TestMediationSendsTheDecisionAndItsSummary(t *testing.T) {
+func TestDeployCheckSendsTheDecisionAndItsSummary(t *testing.T) {
 	tests := []struct {
 		name     string
 		args     []string
 		escalate bool
 	}{
-		{name: "an approval", args: []string{"mediation", "approve", "-summary", "clean"}},
-		{name: "an escalation", args: []string{"mediation", "escalate", "-summary", "page boots regressed"}, escalate: true},
+		{name: "an approval", args: []string{"check", "approve", "-summary", "clean"}},
+		{name: "an escalation", args: []string{"check", "escalate", "-summary", "page boots regressed"}, escalate: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -4249,9 +4249,9 @@ func TestMediationSendsTheDecisionAndItsSummary(t *testing.T) {
 			if code != exitSuccess {
 				t.Fatalf("exit %d, stderr %q", code, f.errOut.String())
 			}
-			m := only[*agentreplv1.UpdateMergeQueueRequest](t, f).GetMediation()
+			m := only[*agentreplv1.UpdateMergeQueueRequest](t, f).GetDeployCheck()
 			if (m.GetEscalate() != nil) != tt.escalate || m.GetSummary() != tt.args[3] {
-				t.Fatalf("mediation = %v, want escalate %v with %q", m, tt.escalate, tt.args[3])
+				t.Fatalf("deploy check = %v, want escalate %v with %q", m, tt.escalate, tt.args[3])
 			}
 		})
 	}
@@ -4260,41 +4260,41 @@ func TestMediationSendsTheDecisionAndItsSummary(t *testing.T) {
 // aProblemJSON is a dispatch's one problem, as an intake writes it.
 const aProblemJSON = `[{"statement": "the reaper errors on every pass", "evidence": ["{\"level\":\"error\"}"]}]`
 
-func TestMediationDispatchesTheProblemsReadFromStandardInput(t *testing.T) {
+func TestDeployCheckDispatchesTheProblemsReadFromStandardInput(t *testing.T) {
 	// Arrange
 	f := newCLIFixture()
 	f.stdin = aProblemJSON
 
 	// Act
-	code := f.run(mergeQueueNoun, "mediation", "dispatch", "-summary", "the reaper broke")
+	code := f.run(mergeQueueNoun, "check", "dispatch", "-summary", "the reaper broke")
 
 	// Assert
 	if code != exitSuccess {
 		t.Fatalf("exit %d, stderr %q", code, f.errOut.String())
 	}
-	m := only[*agentreplv1.UpdateMergeQueueRequest](t, f).GetMediation()
+	m := only[*agentreplv1.UpdateMergeQueueRequest](t, f).GetDeployCheck()
 	d := m.GetDispatch()
 	if d == nil || m.GetSummary() != "the reaper broke" {
-		t.Fatalf("mediation = %v, want a dispatch", m)
+		t.Fatalf("deploy check = %v, want a dispatch", m)
 	}
 	if len(d.GetProblems()) != 1 || d.GetProblems()[0].GetStatement() != "the reaper errors on every pass" || d.GetProblems()[0].GetEvidence()[0] != `{"level":"error"}` {
 		t.Fatalf("problems = %v, want the one read, its evidence verbatim", d.GetProblems())
 	}
 }
 
-func TestMediationDispatchCarriesEachProblemsRaceFindings(t *testing.T) {
+func TestDeployCheckDispatchCarriesEachProblemsRaceFindings(t *testing.T) {
 	// Arrange
 	f := newCLIFixture()
 	f.stdin = `[{"statement": "the reaper races its sweep", "evidence": [], "race_findings": [{"suite": "daemon", "test": "TestA"}, {"suite": "webapp", "test": "b"}]}]`
 
 	// Act
-	code := f.run(mergeQueueNoun, "mediation", "dispatch", "-summary", "a race")
+	code := f.run(mergeQueueNoun, "check", "dispatch", "-summary", "a race")
 
 	// Assert
 	if code != exitSuccess {
 		t.Fatalf("exit %d, stderr %q", code, f.errOut.String())
 	}
-	problems := only[*agentreplv1.UpdateMergeQueueRequest](t, f).GetMediation().GetDispatch().GetProblems()
+	problems := only[*agentreplv1.UpdateMergeQueueRequest](t, f).GetDeployCheck().GetDispatch().GetProblems()
 	if len(problems) != 1 {
 		t.Fatalf("problems = %v, want the one read", problems)
 	}
@@ -4307,15 +4307,15 @@ func TestMediationDispatchCarriesEachProblemsRaceFindings(t *testing.T) {
 	}
 }
 
-func TestMediationEscalatesWithItsFindingsWhenAsked(t *testing.T) {
+func TestDeployCheckEscalatesWithItsFindingsWhenAsked(t *testing.T) {
 	tests := []struct {
 		name         string
 		args         []string
 		stdin        string
 		wantProblems int
 	}{
-		{name: "an escalation on its summary alone", args: []string{"mediation", "escalate", "-summary", "over to you"}},
-		{name: "an escalation with its findings", args: []string{"mediation", "escalate", "-problems", "-summary", "over to you"}, stdin: aProblemJSON, wantProblems: 1},
+		{name: "an escalation on its summary alone", args: []string{"check", "escalate", "-summary", "over to you"}},
+		{name: "an escalation with its findings", args: []string{"check", "escalate", "-problems", "-summary", "over to you"}, stdin: aProblemJSON, wantProblems: 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -4330,7 +4330,7 @@ func TestMediationEscalatesWithItsFindingsWhenAsked(t *testing.T) {
 			if code != exitSuccess {
 				t.Fatalf("exit %d, stderr %q", code, f.errOut.String())
 			}
-			e := only[*agentreplv1.UpdateMergeQueueRequest](t, f).GetMediation().GetEscalate()
+			e := only[*agentreplv1.UpdateMergeQueueRequest](t, f).GetDeployCheck().GetEscalate()
 			if e == nil || len(e.GetProblems()) != tt.wantProblems {
 				t.Fatalf("escalate = %v, want %d problems", e, tt.wantProblems)
 			}
@@ -4338,15 +4338,15 @@ func TestMediationEscalatesWithItsFindingsWhenAsked(t *testing.T) {
 	}
 }
 
-func TestMediationApprovesPastTheGroupsItIgnoresWhenAsked(t *testing.T) {
+func TestDeployCheckApprovesPastTheGroupsItIgnoresWhenAsked(t *testing.T) {
 	tests := []struct {
 		name        string
 		args        []string
 		stdin       string
 		wantIgnored int
 	}{
-		{name: "an approval on its summary alone", args: []string{"mediation", "approve", "-summary", "clean"}},
-		{name: "an approval naming its ignored groups", args: []string{"mediation", "approve", "-problems", "-summary", "clean"}, stdin: aProblemJSON, wantIgnored: 1},
+		{name: "an approval on its summary alone", args: []string{"check", "approve", "-summary", "clean"}},
+		{name: "an approval naming its ignored groups", args: []string{"check", "approve", "-problems", "-summary", "clean"}, stdin: aProblemJSON, wantIgnored: 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -4361,7 +4361,7 @@ func TestMediationApprovesPastTheGroupsItIgnoresWhenAsked(t *testing.T) {
 			if code != exitSuccess {
 				t.Fatalf("exit %d, stderr %q", code, f.errOut.String())
 			}
-			a := only[*agentreplv1.UpdateMergeQueueRequest](t, f).GetMediation().GetApprove()
+			a := only[*agentreplv1.UpdateMergeQueueRequest](t, f).GetDeployCheck().GetApprove()
 			if a == nil || len(a.GetIgnored()) != tt.wantIgnored {
 				t.Fatalf("approve = %v, want %d ignored groups", a, tt.wantIgnored)
 			}
@@ -4369,7 +4369,7 @@ func TestMediationApprovesPastTheGroupsItIgnoresWhenAsked(t *testing.T) {
 	}
 }
 
-func TestMediationIgnoreAndUnignoreChangeTheRecordsTheChecksLeaveOut(t *testing.T) {
+func TestDeployCheckIgnoreAndUnignoreChangeTheRecordsTheChecksLeaveOut(t *testing.T) {
 	tests := []struct {
 		name     string
 		args     []string
@@ -4378,13 +4378,13 @@ func TestMediationIgnoreAndUnignoreChangeTheRecordsTheChecksLeaveOut(t *testing.
 		wantSet  bool
 	}{
 		{name: "ignore records a kind of one operation's records holding a text",
-			args:    []string{"mediation", "ignore", "-operation", "daemon.ghclient.post", "-message", "Parent comment not found", "-why", "GitHub's own"},
+			args:    []string{"check", "ignore", "-operation", "daemon.ghclient.post", "-message", "Parent comment not found", "-why", "GitHub's own"},
 			wantAdd: true, wantText: "Parent comment not found", wantSet: true},
 		{name: "ignore with no text names every record of the operation",
-			args:    []string{"mediation", "ignore", "-operation", "elisp.spell", "-why", "user-driven"},
+			args:    []string{"check", "ignore", "-operation", "elisp.spell", "-why", "user-driven"},
 			wantAdd: true},
 		{name: "unignore withdraws a kind",
-			args:     []string{"mediation", "unignore", "-operation", "daemon.ghclient.post", "-message", "Parent comment not found"},
+			args:     []string{"check", "unignore", "-operation", "daemon.ghclient.post", "-message", "Parent comment not found"},
 			wantText: "Parent comment not found", wantSet: true},
 	}
 	for _, tt := range tests {
@@ -4411,26 +4411,26 @@ func TestMediationIgnoreAndUnignoreChangeTheRecordsTheChecksLeaveOut(t *testing.
 	}
 }
 
-func TestMediationRefusesAMalformedCall(t *testing.T) {
+func TestDeployCheckRefusesAMalformedCall(t *testing.T) {
 	tests := []struct {
 		name  string
 		args  []string
 		stdin string
 		want  string
 	}{
-		{name: "no decision", args: []string{"mediation", "-summary", "x"}, want: "approve, escalate or dispatch"},
-		{name: "an unknown decision", args: []string{"mediation", "reject", "-summary", "x"}, want: "not \"reject\""},
-		{name: "an ignore naming no operation", args: []string{"mediation", "ignore", "-why", "w"}, want: "-operation is required"},
-		{name: "an ignore giving no reason", args: []string{"mediation", "ignore", "-operation", "op"}, want: "-why is required"},
-		{name: "an unignore naming no operation", args: []string{"mediation", "unignore"}, want: "-operation is required"},
-		{name: "no summary", args: []string{"mediation", "approve"}, want: "-summary is required"},
-		{name: "the retired remediation choice", args: []string{"mediation", "dispatch", "-fresh", "-summary", "x"}, stdin: aProblemJSON, want: "-fresh"},
-		{name: "a dispatch whose problems are not JSON", args: []string{"mediation", "dispatch", "-summary", "x"}, stdin: "the reaper", want: "as a JSON list"},
-		{name: "a dispatch with an unknown field", args: []string{"mediation", "dispatch", "-summary", "x"}, stdin: `[{"statement":"s","evidence":["e"],"cause":"c"}]`, want: "as a JSON list"},
-		{name: "a dispatch of no problem", args: []string{"mediation", "dispatch", "-summary", "x"}, stdin: "[]", want: "at least one problem"},
-		{name: "a dispatch reading -problems", args: []string{"mediation", "dispatch", "-problems", "-summary", "x"}, stdin: aProblemJSON, want: "a dispatch always reads its problems"},
-		{name: "an approval whose ignored groups are not JSON", args: []string{"mediation", "approve", "-problems", "-summary", "x"}, stdin: "the reaper", want: "as a JSON list"},
-		{name: "an escalation whose problems are not JSON", args: []string{"mediation", "escalate", "-problems", "-summary", "x"}, stdin: "the reaper", want: "as a JSON list"},
+		{name: "no decision", args: []string{"check", "-summary", "x"}, want: "approve, escalate or dispatch"},
+		{name: "an unknown decision", args: []string{"check", "reject", "-summary", "x"}, want: "not \"reject\""},
+		{name: "an ignore naming no operation", args: []string{"check", "ignore", "-why", "w"}, want: "-operation is required"},
+		{name: "an ignore giving no reason", args: []string{"check", "ignore", "-operation", "op"}, want: "-why is required"},
+		{name: "an unignore naming no operation", args: []string{"check", "unignore"}, want: "-operation is required"},
+		{name: "no summary", args: []string{"check", "approve"}, want: "-summary is required"},
+		{name: "the retired remediation choice", args: []string{"check", "dispatch", "-fresh", "-summary", "x"}, stdin: aProblemJSON, want: "-fresh"},
+		{name: "a dispatch whose problems are not JSON", args: []string{"check", "dispatch", "-summary", "x"}, stdin: "the reaper", want: "as a JSON list"},
+		{name: "a dispatch with an unknown field", args: []string{"check", "dispatch", "-summary", "x"}, stdin: `[{"statement":"s","evidence":["e"],"cause":"c"}]`, want: "as a JSON list"},
+		{name: "a dispatch of no problem", args: []string{"check", "dispatch", "-summary", "x"}, stdin: "[]", want: "at least one problem"},
+		{name: "a dispatch reading -problems", args: []string{"check", "dispatch", "-problems", "-summary", "x"}, stdin: aProblemJSON, want: "a dispatch always reads its problems"},
+		{name: "an approval whose ignored groups are not JSON", args: []string{"check", "approve", "-problems", "-summary", "x"}, stdin: "the reaper", want: "as a JSON list"},
+		{name: "an escalation whose problems are not JSON", args: []string{"check", "escalate", "-problems", "-summary", "x"}, stdin: "the reaper", want: "as a JSON list"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -5052,13 +5052,13 @@ func TestMergeQueueSummaryPrintsTheTextAsItIs(t *testing.T) {
 	// Arrange
 	f := newCLIFixture()
 	f.client.summary = &agentreplv1.GetMergeQueueSummaryResponse{Result: &agentreplv1.GetMergeQueueSummaryResponse_Success{
-		Success: &agentreplv1.GetMergeQueueSummarySuccess{Text: "Queue: paused by the user\n\nDeploy mediator: idle\n"}}}
+		Success: &agentreplv1.GetMergeQueueSummarySuccess{Text: "Queue: paused by the user\n\nMerge queue lead: idle\n"}}}
 
 	// Act
 	code := f.run(mergeQueueNoun, "summary")
 
 	// Assert
-	if code != exitSuccess || f.out.String() != "Queue: paused by the user\n\nDeploy mediator: idle\n" {
+	if code != exitSuccess || f.out.String() != "Queue: paused by the user\n\nMerge queue lead: idle\n" {
 		t.Fatalf("exit %d, stdout %q; want the daemon's text, no JSON around it", code, f.out.String())
 	}
 }

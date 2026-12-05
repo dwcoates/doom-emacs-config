@@ -97,7 +97,7 @@ func TestADaemonSentPromptNamesTheSubsystemThatSentIt(t *testing.T) {
 	}{
 		{"a merge test repair is the merge queue monitor's", conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_TEST_REPAIR, "Merge Queue Monitor"},
 		{"a merge conflict repair is the merge queue monitor's", conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_CONFLICT_REPAIR, "Merge Queue Monitor"},
-		{"a deploy mediation brief is the deployment monitor's", conversationv1.PromptOrigin_PROMPT_ORIGIN_DEPLOY_MEDIATION, "Deployment Monitor"},
+		{"a deploy check brief is the deployment monitor's", conversationv1.PromptOrigin_PROMPT_ORIGIN_DEPLOY_MEDIATION, "Deployment Monitor"},
 		{"a pull request notice is the GitHub PR monitor's", conversationv1.PromptOrigin_PROMPT_ORIGIN_PULL_REQUEST_NOTICE, "GitHub PR Monitor"},
 		{"a workspace notice is the workspace monitor's", conversationv1.PromptOrigin_PROMPT_ORIGIN_WORKSPACE_NOTICE, "Workspace Monitor"},
 		{"a failed workspace create is the workspace creator's", conversationv1.PromptOrigin_PROMPT_ORIGIN_WORKSPACE_CREATE_FAILED, "Workspace Creator"},

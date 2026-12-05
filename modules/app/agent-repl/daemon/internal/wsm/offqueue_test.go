@@ -103,7 +103,7 @@ func TestAClosedWorkspacesExitKeepsNoRequest(t *testing.T) {
 	// Arrange: the workspace is closed before its merge is taken off, as a
 	// kill closes it first.
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	repo := RepoKey(t.TempDir())
 	queuedWith(t, s, repo, ws.ID, fullRequest)
 	if err := s.MarkClosed(context.Background(), ws.ID, Closure{At: instant, By: CloseByUser}); err != nil {
@@ -238,7 +238,7 @@ func TestOffQueueMergesListsOldestDepartureFirst(t *testing.T) {
 func TestAWorkspacesCloseEndsItsRequestOffTheQueue(t *testing.T) {
 	// Arrange
 	s, log := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	repo := RepoKey(t.TempDir())
 	queuedWith(t, s, repo, ws.ID, fullRequest)
 	if err := s.RemoveMergeQueueEntry(context.Background(), repo, ws.ID, "evicted"); err != nil {

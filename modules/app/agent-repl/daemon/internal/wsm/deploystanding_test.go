@@ -12,8 +12,8 @@ func owingQueue(t *testing.T) (*store, RepoKey) {
 	t.Helper()
 	s, _ := testStore(t)
 	repo := RepoKey(t.TempDir())
-	if _, err := s.OweMediation(context.Background(), repo, instant, ""); err != nil {
-		t.Fatalf("OweMediation: %v", err)
+	if _, err := s.OweDeployCheck(context.Background(), repo, instant, ""); err != nil {
+		t.Fatalf("OweDeployCheck: %v", err)
 	}
 	return s, repo
 }
@@ -53,7 +53,7 @@ func TestOweCompaction(t *testing.T) {
 	}
 }
 
-func TestRecordMediationEnding(t *testing.T) {
+func TestRecordDeployCheckEnding(t *testing.T) {
 	tests := []struct {
 		name    string
 		owed    time.Time
@@ -73,18 +73,18 @@ func TestRecordMediationEnding(t *testing.T) {
 			ctx := context.Background()
 
 			// Act
-			got, err := s.RecordMediationEnding(ctx, repo, tt.owed, tt.ending)
+			got, err := s.RecordDeployCheckEnding(ctx, repo, tt.owed, tt.ending)
 
 			// Assert
-			m, readErr := s.MediationOf(ctx, repo)
+			m, readErr := s.DeployCheckOf(ctx, repo)
 			if (err != nil) != tt.wantErr || got != tt.want || readErr != nil || m == nil || m.DeployEnding != tt.stored {
-				t.Fatalf("RecordMediationEnding = (%v, %v), stored %+v (%v); want (%v), %q stored", got, err, m, readErr, tt.want, tt.stored)
+				t.Fatalf("RecordDeployCheckEnding = (%v, %v), stored %+v (%v); want (%v), %q stored", got, err, m, readErr, tt.want, tt.stored)
 			}
 		})
 	}
 }
 
-func TestOwedMediationStart(t *testing.T) {
+func TestOwedDeployCheckStart(t *testing.T) {
 	tests := []struct {
 		name      string
 		owe       bool
@@ -106,17 +106,17 @@ func TestOwedMediationStart(t *testing.T) {
 				s, repo = owingQueue(t)
 			}
 			if tt.ending != "" {
-				if _, err := s.RecordMediationEnding(ctx, repo, instant, tt.ending); err != nil {
+				if _, err := s.RecordDeployCheckEnding(ctx, repo, instant, tt.ending); err != nil {
 					t.Fatal(err)
 				}
 			}
 
 			// Act
-			start, found, err := s.OwedMediationStart(ctx, repo)
+			start, found, err := s.OwedDeployCheckStart(ctx, repo)
 
 			// Assert
 			if err != nil || found != tt.wantFound || !start.Equal(tt.wantStart) {
-				t.Fatalf("OwedMediationStart = (%v, %v, %v); want (%v, %v, nil)", start, found, err, tt.wantStart, tt.wantFound)
+				t.Fatalf("OwedDeployCheckStart = (%v, %v, %v); want (%v, %v, nil)", start, found, err, tt.wantStart, tt.wantFound)
 			}
 		})
 	}
@@ -126,25 +126,25 @@ func TestANewerDeployForgetsTheOlderOnesEnding(t *testing.T) {
 	// Arrange
 	s, repo := owingQueue(t)
 	ctx := context.Background()
-	if _, err := s.RecordMediationEnding(ctx, repo, instant, DeployStoppedShort); err != nil {
+	if _, err := s.RecordDeployCheckEnding(ctx, repo, instant, DeployStoppedShort); err != nil {
 		t.Fatal(err)
 	}
 
 	// Act
-	if _, err := s.OweMediation(ctx, repo, instant.Add(time.Minute), ""); err != nil {
+	if _, err := s.OweDeployCheck(ctx, repo, instant.Add(time.Minute), ""); err != nil {
 		t.Fatal(err)
 	}
 
 	// Assert
-	if m, err := s.MediationOf(ctx, repo); err != nil || m == nil || m.DeployEnding != "" {
-		t.Fatalf("MediationOf = (%+v, %v), want the newer check with no ending yet", m, err)
+	if m, err := s.DeployCheckOf(ctx, repo); err != nil || m == nil || m.DeployEnding != "" {
+		t.Fatalf("DeployCheckOf = (%+v, %v), want the newer check with no ending yet", m, err)
 	}
 }
 
 // checkedFixture answers a file at layout 167 whose queue owes a dispatched,
 // escalated check with its intake, fixer and escalation workspaces, a quiet
 // run, a remediation finish and a problem, as the deploy checks before the
-// mediator left it.
+// lead left it.
 func checkedFixture(t *testing.T) string {
 	t.Helper()
 	path := fixtureAt(t, 167)
@@ -158,7 +158,7 @@ func checkedFixture(t *testing.T) string {
 	return path
 }
 
-func TestTheMediatorLayoutRestartsEveryDeployCheck(t *testing.T) {
+func TestTheLeadLayoutRestartsEveryDeployCheck(t *testing.T) {
 	tests := []struct {
 		name  string
 		query string
@@ -170,8 +170,8 @@ func TestTheMediatorLayoutRestartsEveryDeployCheck(t *testing.T) {
 		{name: "the logs read so far are forgotten", query: `SELECT count(*) FROM merge_queue_repos WHERE checked_through IS NOT NULL`},
 		{name: "the quiet run and the compaction arming start over", query: `SELECT count(*) FROM merge_queue_repos WHERE deploy_quiet_checks <> 0 OR deploy_compaction_armed <> 0`},
 		{name: "every remediation finish ends", query: `SELECT count(*) FROM deploy_remediation_finishes`},
-		{name: "no queue has a mediator", query: `SELECT count(*) FROM deploy_mediators`},
-		{name: "the mediator has taken on no problem", query: `SELECT count(*) FROM deploy_mediator_problems`},
+		{name: "no queue has a lead", query: `SELECT count(*) FROM deploy_mediators`},
+		{name: "the lead has taken on no problem", query: `SELECT count(*) FROM deploy_mediator_problems`},
 		{name: "the queue itself is kept", query: `SELECT count(*) FROM merge_queue_repos WHERE repo_key = '/tmp/repo'`, want: 1},
 	}
 	for _, tt := range tests {

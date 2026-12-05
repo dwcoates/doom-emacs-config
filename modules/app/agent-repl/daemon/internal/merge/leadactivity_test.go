@@ -7,13 +7,13 @@ import (
 	"time"
 )
 
-// activities answers every mediator activity the harness's meter recorded, as
+// activities answers every lead activity the harness's meter recorded, as
 // "<activity>:<outcome>", in order.
 func activities(h *harness) []string {
 	var out []string
 	for _, got := range h.meter.all() {
-		if len(got) > len("mediator_activity:") && got[:len("mediator_activity:")] == "mediator_activity:" {
-			out = append(out, got[len("mediator_activity:"):])
+		if len(got) > len("lead_activity:") && got[:len("lead_activity:")] == "lead_activity:" {
+			out = append(out, got[len("lead_activity:"):])
 		}
 	}
 	return out

@@ -458,7 +458,7 @@ var directQuestionCases = []struct {
 	name    string
 	arrange func(h *harness)
 }{
-	{name: "the deploy mediator", arrange: func(h *harness) {
+	{name: "the merge queue lead", arrange: func(h *harness) {
 		ws := h.DB.workspaces[testWorkspaceID]
 		ws.Leads = wsm.SpaceMergeQueue
 		h.DB.workspaces[testWorkspaceID] = ws

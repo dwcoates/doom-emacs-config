@@ -102,9 +102,9 @@ func (s *server) UpdateMergeQueue(
 		})
 	}
 
-	if m := req.Msg.GetMediation(); m != nil {
+	if m := req.Msg.GetDeployCheck(); m != nil {
 		_, intake := askerOf(req.Msg.GetRequester())
-		if err := s.deps.Merge.DecideMediation(ctx, intake, decisionOf(m)); err != nil {
+		if err := s.deps.Merge.DecideDeployCheck(ctx, intake, decisionOf(m)); err != nil {
 			return answer(resp, s.answerRefusal(s.log, rpc, resp, err, nil))
 		}
 		resp.Result = &agentreplv1.UpdateMergeQueueResponse_Success{Success: &agentreplv1.UpdateMergeQueueSuccess{}}
@@ -112,17 +112,17 @@ func (s *server) UpdateMergeQueue(
 	}
 
 	if ignored := req.Msg.GetIgnoredRecords(); ignored != nil {
-		_, mediator := askerOf(req.Msg.GetRequester())
+		_, lead := askerOf(req.Msg.GetRequester())
 		var err error
 		switch change := ignored.GetChange().(type) {
 		case *agentreplv1.UpdateMergeQueueIgnoredRecords_Add:
-			err = s.deps.Merge.IgnoreRecords(ctx, mediator, wsm.IgnoredRecordKind{
+			err = s.deps.Merge.IgnoreRecords(ctx, lead, wsm.IgnoredRecordKind{
 				Operation:       change.Add.GetKind().GetOperation(),
 				MessageContains: change.Add.GetKind().GetMessageContains(),
 				Why:             change.Add.GetWhy(),
 			})
 		case *agentreplv1.UpdateMergeQueueIgnoredRecords_Remove:
-			err = s.deps.Merge.UnignoreRecords(ctx, mediator, change.Remove.GetKind().GetOperation(), change.Remove.GetKind().GetMessageContains())
+			err = s.deps.Merge.UnignoreRecords(ctx, lead, change.Remove.GetKind().GetOperation(), change.Remove.GetKind().GetMessageContains())
 		default:
 			panic(fmt.Sprintf("server: UpdateMergeQueue ignored_records change %T past validation", ignored.GetChange()))
 		}
@@ -238,8 +238,8 @@ func mergeQueueActionName(req *agentreplv1.UpdateMergeQueueRequest) string {
 		return "move_to"
 	case *agentreplv1.UpdateMergeQueueRequest_Move:
 		return "move"
-	case *agentreplv1.UpdateMergeQueueRequest_Mediation:
-		return "mediation"
+	case *agentreplv1.UpdateMergeQueueRequest_DeployCheck:
+		return "deploy check"
 	case *agentreplv1.UpdateMergeQueueRequest_ReleaseEscalation:
 		return "release_escalation"
 	case *agentreplv1.UpdateMergeQueueRequest_GiveUp:
@@ -495,16 +495,16 @@ func clientLevel(record *agentreplv1.ClientLogRecord) string {
 
 // decisionOf reads an intake's decision into the queue's (its validation
 // refused a malformed one before this).
-func decisionOf(m *agentreplv1.UpdateMergeQueueMediation) merge.Decision {
-	d := merge.Decision{Kind: merge.MediationApprove, Summary: m.GetSummary()}
+func decisionOf(m *agentreplv1.UpdateMergeQueueDeployCheck) merge.Decision {
+	d := merge.Decision{Kind: merge.DeployCheckApprove, Summary: m.GetSummary()}
 	switch m.GetDecision().(type) {
-	case *agentreplv1.UpdateMergeQueueMediation_Approve:
+	case *agentreplv1.UpdateMergeQueueDeployCheck_Approve:
 		d.Problems = problemsOf(m.GetApprove().GetIgnored())
-	case *agentreplv1.UpdateMergeQueueMediation_Escalate:
-		d.Kind, d.Problems = merge.MediationEscalate, problemsOf(m.GetEscalate().GetProblems())
-	case *agentreplv1.UpdateMergeQueueMediation_Dispatch:
+	case *agentreplv1.UpdateMergeQueueDeployCheck_Escalate:
+		d.Kind, d.Problems = merge.DeployCheckEscalate, problemsOf(m.GetEscalate().GetProblems())
+	case *agentreplv1.UpdateMergeQueueDeployCheck_Dispatch:
 		dispatch := m.GetDispatch()
-		d.Kind, d.Problems = merge.MediationDispatch, problemsOf(dispatch.GetProblems())
+		d.Kind, d.Problems = merge.DeployCheckDispatch, problemsOf(dispatch.GetProblems())
 	}
 	return d
 }

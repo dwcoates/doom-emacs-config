@@ -1325,39 +1325,39 @@ func TestUpdateMergeQueueRecordsWhoAsked(t *testing.T) {
 }
 
 // aDispatch is a dispatch of one problem to REMEDIATION's workspace.
-func aDispatch(remediation *agentreplv1.UpdateMergeQueueMediationDispatch) *agentreplv1.UpdateMergeQueueMediation {
+func aDispatch(remediation *agentreplv1.UpdateMergeQueueDeployCheckDispatch) *agentreplv1.UpdateMergeQueueDeployCheck {
 	remediation.Problems = []*agentreplv1.DeployProblem{{Statement: "the reaper errors", Evidence: []string{"{record}"}}}
-	return &agentreplv1.UpdateMergeQueueMediation{Summary: "clean", Decision: &agentreplv1.UpdateMergeQueueMediation_Dispatch{Dispatch: remediation}}
+	return &agentreplv1.UpdateMergeQueueDeployCheck{Summary: "clean", Decision: &agentreplv1.UpdateMergeQueueDeployCheck_Dispatch{Dispatch: remediation}}
 }
 
 func TestUpdateMergeQueueHandsTheIntakesDecisionOn(t *testing.T) {
 	problems := []merge.DeployProblem{{Statement: "the reaper errors", Evidence: []string{"{record}"}}}
 	tests := []struct {
 		name     string
-		decision *agentreplv1.UpdateMergeQueueMediation
+		decision *agentreplv1.UpdateMergeQueueDeployCheck
 		want     merge.Decision
 	}{
-		{name: "an approval", decision: &agentreplv1.UpdateMergeQueueMediation{Summary: "clean",
-			Decision: &agentreplv1.UpdateMergeQueueMediation_Approve{Approve: &agentreplv1.UpdateMergeQueueMediationApprove{}}},
-			want: merge.Decision{Kind: merge.MediationApprove, Summary: "clean"}},
-		{name: "an approval naming its ignored groups", decision: &agentreplv1.UpdateMergeQueueMediation{Summary: "clean",
-			Decision: &agentreplv1.UpdateMergeQueueMediation_Approve{Approve: &agentreplv1.UpdateMergeQueueMediationApprove{
+		{name: "an approval", decision: &agentreplv1.UpdateMergeQueueDeployCheck{Summary: "clean",
+			Decision: &agentreplv1.UpdateMergeQueueDeployCheck_Approve{Approve: &agentreplv1.UpdateMergeQueueDeployCheckApprove{}}},
+			want: merge.Decision{Kind: merge.DeployCheckApprove, Summary: "clean"}},
+		{name: "an approval naming its ignored groups", decision: &agentreplv1.UpdateMergeQueueDeployCheck{Summary: "clean",
+			Decision: &agentreplv1.UpdateMergeQueueDeployCheck_Approve{Approve: &agentreplv1.UpdateMergeQueueDeployCheckApprove{
 				Ignored: []*agentreplv1.DeployProblem{{Statement: "the reaper errors", Evidence: []string{"{record}"}}}}}},
-			want: merge.Decision{Kind: merge.MediationApprove, Summary: "clean", Problems: problems}},
-		{name: "an escalation", decision: &agentreplv1.UpdateMergeQueueMediation{Summary: "clean",
-			Decision: &agentreplv1.UpdateMergeQueueMediation_Escalate{Escalate: &agentreplv1.UpdateMergeQueueMediationEscalate{}}},
-			want: merge.Decision{Kind: merge.MediationEscalate, Summary: "clean"}},
-		{name: "an escalation with its findings", decision: &agentreplv1.UpdateMergeQueueMediation{Summary: "clean",
-			Decision: &agentreplv1.UpdateMergeQueueMediation_Escalate{Escalate: &agentreplv1.UpdateMergeQueueMediationEscalate{
+			want: merge.Decision{Kind: merge.DeployCheckApprove, Summary: "clean", Problems: problems}},
+		{name: "an escalation", decision: &agentreplv1.UpdateMergeQueueDeployCheck{Summary: "clean",
+			Decision: &agentreplv1.UpdateMergeQueueDeployCheck_Escalate{Escalate: &agentreplv1.UpdateMergeQueueDeployCheckEscalate{}}},
+			want: merge.Decision{Kind: merge.DeployCheckEscalate, Summary: "clean"}},
+		{name: "an escalation with its findings", decision: &agentreplv1.UpdateMergeQueueDeployCheck{Summary: "clean",
+			Decision: &agentreplv1.UpdateMergeQueueDeployCheck_Escalate{Escalate: &agentreplv1.UpdateMergeQueueDeployCheckEscalate{
 				Problems: []*agentreplv1.DeployProblem{{Statement: "the reaper errors", Evidence: []string{"{record}"}}}}}},
-			want: merge.Decision{Kind: merge.MediationEscalate, Summary: "clean", Problems: problems}},
-		{name: "a dispatch", decision: aDispatch(&agentreplv1.UpdateMergeQueueMediationDispatch{}),
-			want: merge.Decision{Kind: merge.MediationDispatch, Summary: "clean", Problems: problems}},
-		{name: "a dispatch naming the race findings a problem is", decision: &agentreplv1.UpdateMergeQueueMediation{Summary: "clean",
-			Decision: &agentreplv1.UpdateMergeQueueMediation_Dispatch{Dispatch: &agentreplv1.UpdateMergeQueueMediationDispatch{
+			want: merge.Decision{Kind: merge.DeployCheckEscalate, Summary: "clean", Problems: problems}},
+		{name: "a dispatch", decision: aDispatch(&agentreplv1.UpdateMergeQueueDeployCheckDispatch{}),
+			want: merge.Decision{Kind: merge.DeployCheckDispatch, Summary: "clean", Problems: problems}},
+		{name: "a dispatch naming the race findings a problem is", decision: &agentreplv1.UpdateMergeQueueDeployCheck{Summary: "clean",
+			Decision: &agentreplv1.UpdateMergeQueueDeployCheck_Dispatch{Dispatch: &agentreplv1.UpdateMergeQueueDeployCheckDispatch{
 				Problems: []*agentreplv1.DeployProblem{{Statement: "TestRacy races", Evidence: []string{"lost"},
 					RaceFindings: []*agentreplv1.QueueRaceFindingRef{{Suite: "daemon", Test: "TestRacy"}}}}}}},
-			want: merge.Decision{Kind: merge.MediationDispatch, Summary: "clean", Problems: []merge.DeployProblem{{Statement: "TestRacy races", Evidence: []string{"lost"},
+			want: merge.Decision{Kind: merge.DeployCheckDispatch, Summary: "clean", Problems: []merge.DeployProblem{{Statement: "TestRacy races", Evidence: []string{"lost"},
 				RaceFindings: []wsm.RaceFindingRef{{Suite: "daemon", Test: "TestRacy"}}}}}},
 	}
 	for _, tt := range tests {
@@ -1367,7 +1367,7 @@ func TestUpdateMergeQueueHandsTheIntakesDecisionOn(t *testing.T) {
 
 			// Act.
 			resp, err := h.Client.UpdateMergeQueue(context.Background(), connect.NewRequest(&agentreplv1.UpdateMergeQueueRequest{
-				Requester: agent(), Action: &agentreplv1.UpdateMergeQueueRequest_Mediation{Mediation: tt.decision}}))
+				Requester: agent(), Action: &agentreplv1.UpdateMergeQueueRequest_DeployCheck{DeployCheck: tt.decision}}))
 
 			// Assert.
 			if err != nil || resp.Msg.GetSuccess() == nil {
@@ -1414,14 +1414,14 @@ func TestUpdateMergeQueueRefusesAReleaseNamingNoRepository(t *testing.T) {
 	}
 }
 
-func TestUpdateMergeQueueAnswersAMediationRefusal(t *testing.T) {
+func TestUpdateMergeQueueAnswersADeployCheckRefusal(t *testing.T) {
 	tests := []struct {
 		name    string
 		refusal *merge.RefusalError
 		got     func(*agentreplv1.UpdateMergeQueueError) bool
 	}{
-		{name: "not the intake", refusal: &merge.RefusalError{Arm: merge.ArmNotMediator, Reason: "no intake"},
-			got: func(e *agentreplv1.UpdateMergeQueueError) bool { return e.GetNotMediator() != nil }},
+		{name: "not the intake", refusal: &merge.RefusalError{Arm: merge.ArmNotMergeQueueLead, Reason: "no intake"},
+			got: func(e *agentreplv1.UpdateMergeQueueError) bool { return e.GetNotMergeQueueLead() != nil }},
 		{name: "no escalation held", refusal: &merge.RefusalError{Arm: merge.ArmNoEscalationHeld, Reason: "none"},
 			got: func(e *agentreplv1.UpdateMergeQueueError) bool { return e.GetNoEscalationHeld() != nil }},
 		{name: "the bound reached", refusal: &merge.RefusalError{Arm: merge.ArmRemediationBoundReached, Reason: "four",
@@ -1455,8 +1455,8 @@ func TestUpdateMergeQueueAnswersAMediationRefusal(t *testing.T) {
 
 			// Act.
 			resp, err := h.Client.UpdateMergeQueue(context.Background(), connect.NewRequest(&agentreplv1.UpdateMergeQueueRequest{
-				Requester: agent(), Action: &agentreplv1.UpdateMergeQueueRequest_Mediation{Mediation: &agentreplv1.UpdateMergeQueueMediation{Summary: "x",
-					Decision: &agentreplv1.UpdateMergeQueueMediation_Approve{Approve: &agentreplv1.UpdateMergeQueueMediationApprove{}}}}}))
+				Requester: agent(), Action: &agentreplv1.UpdateMergeQueueRequest_DeployCheck{DeployCheck: &agentreplv1.UpdateMergeQueueDeployCheck{Summary: "x",
+					Decision: &agentreplv1.UpdateMergeQueueDeployCheck_Approve{Approve: &agentreplv1.UpdateMergeQueueDeployCheckApprove{}}}}}))
 
 			// Assert.
 			if err != nil || !tt.got(resp.Msg.GetError()) {
@@ -1478,7 +1478,7 @@ func ignoredRemove(kind *agentreplv1.IgnoredRecordKind) *agentreplv1.UpdateMerge
 		Remove: &agentreplv1.UpdateMergeQueueIgnoredRecordsRemove{Kind: kind}}}
 }
 
-func TestUpdateMergeQueueChangesTheIgnoredRecordsOnTheMediatorsWord(t *testing.T) {
+func TestUpdateMergeQueueChangesTheIgnoredRecordsOnTheLeadsWord(t *testing.T) {
 	text := "Parent comment not found"
 	kind := &agentreplv1.IgnoredRecordKind{Operation: "daemon.ghclient.post", MessageContains: &text}
 	tests := []struct {
@@ -1515,9 +1515,9 @@ func TestUpdateMergeQueueChangesTheIgnoredRecordsOnTheMediatorsWord(t *testing.T
 }
 
 func TestUpdateMergeQueueAnswersARefusedChangeToTheIgnoredRecords(t *testing.T) {
-	// Arrange: the asking workspace is no deploy mediator.
+	// Arrange: the asking workspace is no merge queue lead.
 	h := newHarness(t)
-	h.Merge.ignoreErr = &merge.RefusalError{Arm: merge.ArmNotMediator, Reason: "this workspace is no repository's deploy mediator"}
+	h.Merge.ignoreErr = &merge.RefusalError{Arm: merge.ArmNotMergeQueueLead, Reason: "this workspace is no repository's merge queue lead"}
 
 	// Act.
 	resp, err := h.Client.UpdateMergeQueue(context.Background(), connect.NewRequest(&agentreplv1.UpdateMergeQueueRequest{
@@ -1564,36 +1564,36 @@ func TestUpdateMergeQueueRefusesAMalformedChangeToTheIgnoredRecords(t *testing.T
 	}
 }
 
-func TestUpdateMergeQueueRefusesAMalformedMediation(t *testing.T) {
+func TestUpdateMergeQueueRefusesAMalformedDeployCheck(t *testing.T) {
 	tests := []struct {
-		name      string
-		requester *agentreplv1.WorkspaceRequester
-		mediation *agentreplv1.UpdateMergeQueueMediation
+		name        string
+		requester   *agentreplv1.WorkspaceRequester
+		deployCheck *agentreplv1.UpdateMergeQueueDeployCheck
 	}{
-		{name: "no decision", requester: agent(), mediation: &agentreplv1.UpdateMergeQueueMediation{Summary: "x"}},
-		{name: "a blank summary", requester: agent(), mediation: &agentreplv1.UpdateMergeQueueMediation{Summary: " ",
-			Decision: &agentreplv1.UpdateMergeQueueMediation_Approve{Approve: &agentreplv1.UpdateMergeQueueMediationApprove{}}}},
-		{name: "the user deciding", requester: userRequester(), mediation: &agentreplv1.UpdateMergeQueueMediation{Summary: "x",
-			Decision: &agentreplv1.UpdateMergeQueueMediation_Approve{Approve: &agentreplv1.UpdateMergeQueueMediationApprove{}}}},
-		{name: "a dispatch stating no problem", requester: agent(), mediation: &agentreplv1.UpdateMergeQueueMediation{Summary: "x",
-			Decision: &agentreplv1.UpdateMergeQueueMediation_Dispatch{Dispatch: &agentreplv1.UpdateMergeQueueMediationDispatch{}}}},
-		{name: "a problem with no statement", requester: agent(), mediation: &agentreplv1.UpdateMergeQueueMediation{Summary: "x",
-			Decision: &agentreplv1.UpdateMergeQueueMediation_Dispatch{Dispatch: &agentreplv1.UpdateMergeQueueMediationDispatch{
+		{name: "no decision", requester: agent(), deployCheck: &agentreplv1.UpdateMergeQueueDeployCheck{Summary: "x"}},
+		{name: "a blank summary", requester: agent(), deployCheck: &agentreplv1.UpdateMergeQueueDeployCheck{Summary: " ",
+			Decision: &agentreplv1.UpdateMergeQueueDeployCheck_Approve{Approve: &agentreplv1.UpdateMergeQueueDeployCheckApprove{}}}},
+		{name: "the user deciding", requester: userRequester(), deployCheck: &agentreplv1.UpdateMergeQueueDeployCheck{Summary: "x",
+			Decision: &agentreplv1.UpdateMergeQueueDeployCheck_Approve{Approve: &agentreplv1.UpdateMergeQueueDeployCheckApprove{}}}},
+		{name: "a dispatch stating no problem", requester: agent(), deployCheck: &agentreplv1.UpdateMergeQueueDeployCheck{Summary: "x",
+			Decision: &agentreplv1.UpdateMergeQueueDeployCheck_Dispatch{Dispatch: &agentreplv1.UpdateMergeQueueDeployCheckDispatch{}}}},
+		{name: "a problem with no statement", requester: agent(), deployCheck: &agentreplv1.UpdateMergeQueueDeployCheck{Summary: "x",
+			Decision: &agentreplv1.UpdateMergeQueueDeployCheck_Dispatch{Dispatch: &agentreplv1.UpdateMergeQueueDeployCheckDispatch{
 				Problems: []*agentreplv1.DeployProblem{{Statement: " ", Evidence: []string{"r"}}}}}}},
-		{name: "a problem with no evidence", requester: agent(), mediation: &agentreplv1.UpdateMergeQueueMediation{Summary: "x",
-			Decision: &agentreplv1.UpdateMergeQueueMediation_Dispatch{Dispatch: &agentreplv1.UpdateMergeQueueMediationDispatch{
+		{name: "a problem with no evidence", requester: agent(), deployCheck: &agentreplv1.UpdateMergeQueueDeployCheck{Summary: "x",
+			Decision: &agentreplv1.UpdateMergeQueueDeployCheck_Dispatch{Dispatch: &agentreplv1.UpdateMergeQueueDeployCheckDispatch{
 				Problems: []*agentreplv1.DeployProblem{{Statement: "s"}}}}}},
-		{name: "an escalation's problem with no evidence", requester: agent(), mediation: &agentreplv1.UpdateMergeQueueMediation{Summary: "x",
-			Decision: &agentreplv1.UpdateMergeQueueMediation_Escalate{Escalate: &agentreplv1.UpdateMergeQueueMediationEscalate{
+		{name: "an escalation's problem with no evidence", requester: agent(), deployCheck: &agentreplv1.UpdateMergeQueueDeployCheck{Summary: "x",
+			Decision: &agentreplv1.UpdateMergeQueueDeployCheck_Escalate{Escalate: &agentreplv1.UpdateMergeQueueDeployCheckEscalate{
 				Problems: []*agentreplv1.DeployProblem{{Statement: "s"}}}}}},
-		{name: "an approval's ignored group with no evidence", requester: agent(), mediation: &agentreplv1.UpdateMergeQueueMediation{Summary: "x",
-			Decision: &agentreplv1.UpdateMergeQueueMediation_Approve{Approve: &agentreplv1.UpdateMergeQueueMediationApprove{
+		{name: "an approval's ignored group with no evidence", requester: agent(), deployCheck: &agentreplv1.UpdateMergeQueueDeployCheck{Summary: "x",
+			Decision: &agentreplv1.UpdateMergeQueueDeployCheck_Approve{Approve: &agentreplv1.UpdateMergeQueueDeployCheckApprove{
 				Ignored: []*agentreplv1.DeployProblem{{Statement: "s"}}}}}},
-		{name: "a race finding with no test", requester: agent(), mediation: &agentreplv1.UpdateMergeQueueMediation{Summary: "x",
-			Decision: &agentreplv1.UpdateMergeQueueMediation_Dispatch{Dispatch: &agentreplv1.UpdateMergeQueueMediationDispatch{
+		{name: "a race finding with no test", requester: agent(), deployCheck: &agentreplv1.UpdateMergeQueueDeployCheck{Summary: "x",
+			Decision: &agentreplv1.UpdateMergeQueueDeployCheck_Dispatch{Dispatch: &agentreplv1.UpdateMergeQueueDeployCheckDispatch{
 				Problems: []*agentreplv1.DeployProblem{{Statement: "s", Evidence: []string{"r"}, RaceFindings: []*agentreplv1.QueueRaceFindingRef{{Suite: "daemon"}}}}}}}},
-		{name: "a blank evidence record", requester: agent(), mediation: &agentreplv1.UpdateMergeQueueMediation{Summary: "x",
-			Decision: &agentreplv1.UpdateMergeQueueMediation_Dispatch{Dispatch: &agentreplv1.UpdateMergeQueueMediationDispatch{
+		{name: "a blank evidence record", requester: agent(), deployCheck: &agentreplv1.UpdateMergeQueueDeployCheck{Summary: "x",
+			Decision: &agentreplv1.UpdateMergeQueueDeployCheck_Dispatch{Dispatch: &agentreplv1.UpdateMergeQueueDeployCheckDispatch{
 				Problems: []*agentreplv1.DeployProblem{{Statement: "s", Evidence: []string{" "}}}}}}},
 	}
 	for _, tt := range tests {
@@ -1603,7 +1603,7 @@ func TestUpdateMergeQueueRefusesAMalformedMediation(t *testing.T) {
 
 			// Act.
 			_, err := h.Client.UpdateMergeQueue(context.Background(), connect.NewRequest(&agentreplv1.UpdateMergeQueueRequest{
-				Requester: tt.requester, Action: &agentreplv1.UpdateMergeQueueRequest_Mediation{Mediation: tt.mediation}}))
+				Requester: tt.requester, Action: &agentreplv1.UpdateMergeQueueRequest_DeployCheck{DeployCheck: tt.deployCheck}}))
 
 			// Assert.
 			if got := connectCode(t, err); got != connect.CodeInvalidArgument {

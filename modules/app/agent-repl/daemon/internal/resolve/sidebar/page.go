@@ -80,7 +80,7 @@ type pageInputs struct {
 	// oneShot reports a one-shot, whose shim keeps running whatever else
 	// holds.
 	oneShot bool
-	// alwaysShown reports a standing mediator or a queue-bypass holder, which
+	// alwaysShown reports a standing lead or a queue-bypass holder, which
 	// always runs.
 	alwaysShown bool
 	// working reports a working, starting or top-priority workspace.
@@ -128,7 +128,7 @@ func pageVerdict(in pageInputs, now time.Time) (bool, time.Time) {
 // shimHoldOf answers until when IN's resource allocation holds its idle shim
 // up AT NOW (wsm.ShimHold), the first rule that holds deciding:
 //   - a workspace that is not visible holds none;
-//   - the selection, a working workspace, a standing mediator, a queue-bypass
+//   - the selection, a working workspace, a standing lead, a queue-bypass
 //     holder, a one-shot, and a synchronous merge not waiting in line (one
 //     awaiting the workspace's freedom, or at an active step) hold it for as
 //     long as that stands;

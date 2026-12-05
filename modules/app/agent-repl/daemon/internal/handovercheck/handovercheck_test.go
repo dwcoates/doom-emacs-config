@@ -265,7 +265,7 @@ func TestTheLogHoldsEveryCommandAndItsOutput(t *testing.T) {
 	}
 
 	// Assert
-	for _, want := range []string{"git cat-file -e 0123456789abcdef:", "go build -trimpath -p 2", "incumbent", "ready 245", "join", "a workspace leads at most one space"} {
+	for _, want := range []string{"git cat-file -e 0123456789abcdef:", "go build -trimpath -buildvcs=false -p 2", "incumbent", "ready 245", "join", "a workspace leads at most one space"} {
 		if !strings.Contains(log.String(), want) {
 			t.Errorf("the log lacks %q:\n%s", want, log)
 		}

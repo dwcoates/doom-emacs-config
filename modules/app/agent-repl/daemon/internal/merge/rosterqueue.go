@@ -248,14 +248,14 @@ func (o *orchestrator) publishRosterQueue(ctx context.Context, repo wsm.RepoKey)
 		return
 	}
 	queue.Remediating = remediating
-	mediation, err := o.rosterMediation(ctx, repo)
+	deployCheck, err := o.rosterDeployCheck(ctx, repo)
 	if err != nil {
-		recordFailed(o.deps.Log.Global(), op, logsite.Msg("could not read the deploy mediation the queue waits on, so the roster is not told the queue"),
-			logsite.Msg("the mediation's read ended when its context was cancelled; the roster is not told the queue"),
+		recordFailed(o.deps.Log.Global(), op, logsite.Msg("could not read the deploy check the queue waits on, so the roster is not told the queue"),
+			logsite.Msg("the deploy check's read ended when its context was cancelled; the roster is not told the queue"),
 			dlog.Context{"repo": string(repo), "entries": len(entries)}, err)
 		return
 	}
-	queue.Mediation = mediation
+	queue.Mediation = deployCheck
 	deploying, err := o.deps.DB.DeployingMergeOf(ctx, repo)
 	if err == nil && deploying != nil {
 		queue.Deploying, err = o.rosterDeploying(ctx, *deploying)

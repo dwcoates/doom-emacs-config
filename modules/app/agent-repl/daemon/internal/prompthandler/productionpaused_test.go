@@ -21,19 +21,19 @@ import (
 // pausedSince is when the harness's production checks were paused.
 var pausedSince = time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 
-// asProductionMediator makes theWorkspace its repository's lead, whose
+// asRepositoryLead makes theWorkspace its repository's lead, whose
 // production checks are PAUSED or running.
-func asProductionMediator(h *harness, paused bool) {
+func asRepositoryLead(h *harness, paused bool) {
 	h.production.leadOf, h.production.leadRepo = theWorkspace, "/repos/one/.git"
 	if paused {
 		h.production.pause = wsm.ProductionPause{Paused: true, Since: pausedSince}
 	}
 }
 
-func TestAPausedProductionMediatorsPromptOpensWithThePauseNote(t *testing.T) {
+func TestAPausedRepositoryLeadsPromptOpensWithThePauseNote(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	asProductionMediator(h, true)
+	asRepositoryLead(h, true)
 
 	// Act
 	_, err := h.submit("what are you doing?")
@@ -50,17 +50,17 @@ func TestAPausedProductionMediatorsPromptOpensWithThePauseNote(t *testing.T) {
 	}
 }
 
-func TestAPromptCarriesNoPauseNoteUnlessItsMediatorsChecksArePaused(t *testing.T) {
+func TestAPromptCarriesNoPauseNoteUnlessItsLeadsChecksArePaused(t *testing.T) {
 	cases := []struct {
 		name    string
 		arrange func(h *harness)
 		origin  conversationv1.PromptOrigin
 	}{
-		{name: "a mediator whose checks run", arrange: func(h *harness) { asProductionMediator(h, false) },
+		{name: "a lead whose checks run", arrange: func(h *harness) { asRepositoryLead(h, false) },
 			origin: conversationv1.PromptOrigin_PROMPT_ORIGIN_USER_SENT},
-		{name: "a workspace that is no production mediator", arrange: func(*harness) {},
+		{name: "a workspace that is no repository lead", arrange: func(*harness) {},
 			origin: conversationv1.PromptOrigin_PROMPT_ORIGIN_USER_SENT},
-		{name: "a daemon-born brief to a paused mediator", arrange: func(h *harness) { asProductionMediator(h, true) },
+		{name: "a daemon-born brief to a paused lead", arrange: func(h *harness) { asRepositoryLead(h, true) },
 			origin: conversationv1.PromptOrigin_PROMPT_ORIGIN_PRODUCTION_MEDIATION},
 	}
 	for _, tc := range cases {

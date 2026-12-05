@@ -432,10 +432,10 @@ func TestAFinishKeepsWhetherItServesAnEscalation(t *testing.T) {
 			repo := RepoKey(t.TempDir())
 
 			// Act
-			begun, err := s.BeginRemediationFinish(ctx, RemediationFinish{Workspace: "mediator", Repo: repo, StartedAt: instant, ServesEscalation: tt.want})
+			begun, err := s.BeginRemediationFinish(ctx, RemediationFinish{Workspace: "lead", Repo: repo, StartedAt: instant, ServesEscalation: tt.want})
 
 			// Assert
-			read, readErr := s.RemediationFinishOf(ctx, "mediator")
+			read, readErr := s.RemediationFinishOf(ctx, "lead")
 			if err != nil || readErr != nil || begun.ServesEscalation != tt.want || read == nil || read.ServesEscalation != tt.want {
 				t.Fatalf("Begin = (%+v, %v), read (%+v, %v); want serves escalation %v", begun, err, read, readErr, tt.want)
 			}
@@ -444,22 +444,22 @@ func TestAFinishKeepsWhetherItServesAnEscalation(t *testing.T) {
 }
 
 func TestARebegunFinishTakesTheKindOfItsNewWork(t *testing.T) {
-	// Arrange: the mediator's escalation fix deployed; it now fixes a dispatch.
+	// Arrange: the lead's escalation fix deployed; it now fixes a dispatch.
 	s, _ := testStore(t)
 	ctx := context.Background()
 	repo := RepoKey(t.TempDir())
-	if _, err := s.BeginRemediationFinish(ctx, RemediationFinish{Workspace: "mediator", Repo: repo, StartedAt: instant, ServesEscalation: true}); err != nil {
+	if _, err := s.BeginRemediationFinish(ctx, RemediationFinish{Workspace: "lead", Repo: repo, StartedAt: instant, ServesEscalation: true}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AdvanceRemediationFinish(ctx, "mediator", RemediationGating, RemediationDeployed, instant); err != nil {
+	if _, err := s.AdvanceRemediationFinish(ctx, "lead", RemediationGating, RemediationDeployed, instant); err != nil {
 		t.Fatal(err)
 	}
 
 	// Act
-	begun, err := s.BeginRemediationFinish(ctx, RemediationFinish{Workspace: "mediator", Repo: repo, StartedAt: instant.Add(time.Hour)})
+	begun, err := s.BeginRemediationFinish(ctx, RemediationFinish{Workspace: "lead", Repo: repo, StartedAt: instant.Add(time.Hour)})
 
 	// Assert
-	read, _ := s.RemediationFinishOf(ctx, "mediator")
+	read, _ := s.RemediationFinishOf(ctx, "lead")
 	if err != nil || begun.ServesEscalation || read.ServesEscalation {
 		t.Fatalf("Begin = (%+v, %v), read %+v; want the dispatch's kind", begun, err, read)
 	}
@@ -506,7 +506,7 @@ func TestDeployCheckHoldOfReadsTheCheckAndTheQueuesFinishesTogether(t *testing.T
 			ctx := context.Background()
 			repo, other := RepoKey(t.TempDir()), RepoKey(t.TempDir())
 			if tt.owe {
-				if _, err := s.OweMediation(ctx, repo, instant, ""); err != nil {
+				if _, err := s.OweDeployCheck(ctx, repo, instant, ""); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -526,8 +526,8 @@ func TestDeployCheckHoldOfReadsTheCheckAndTheQueuesFinishesTogether(t *testing.T
 			if err != nil {
 				t.Fatalf("DeployCheckHoldOf: %v", err)
 			}
-			if (got.Mediation != nil) != tt.wantCheck || (got.Mediation != nil && !got.Mediation.OwedAt.Equal(instant)) {
-				t.Fatalf("mediation = %+v, want owed %v", got.Mediation, tt.wantCheck)
+			if (got.DeployCheck != nil) != tt.wantCheck || (got.DeployCheck != nil && !got.DeployCheck.OwedAt.Equal(instant)) {
+				t.Fatalf("deploy check = %+v, want owed %v", got.DeployCheck, tt.wantCheck)
 			}
 			var finishes []WorkspaceID
 			for _, f := range got.Finishes {
@@ -633,12 +633,12 @@ func TestOwingACheckDeploysOnlyTheFinishItsDeployCovered(t *testing.T) {
 			at := instant.Add(time.Minute)
 
 			// Act
-			_, err := s.OweMediation(context.Background(), repo, at, "")
+			_, err := s.OweDeployCheck(context.Background(), repo, at, "")
 
 			// Assert
 			f, readErr := s.RemediationFinishOf(context.Background(), "remedy")
 			if err != nil || readErr != nil || f == nil || f.Step != tt.wantStep {
-				t.Fatalf("OweMediation = %v; finish (%+v, %v), want step %s", err, f, readErr, tt.wantStep)
+				t.Fatalf("OweDeployCheck = %v; finish (%+v, %v), want step %s", err, f, readErr, tt.wantStep)
 			}
 			if tt.wantStep == RemediationDeployed && !f.StepAt.Equal(at) {
 				t.Fatalf("deployed at %v, want the check's deploy %v", f.StepAt, at)

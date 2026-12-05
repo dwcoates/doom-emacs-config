@@ -776,9 +776,9 @@ func TestTheDeployEscalationBriefSaysItsFinishLandsDirectly(t *testing.T) {
 	// Arrange
 	want := []string{
 		// OWNER RULING, 2026-11-19: a deploy that broke nothing is approved
-		// by the mediator itself, escalated or not; the user settles only a
+		// by the lead itself, escalated or not; the user settles only a
 		// problem the deploy caused whose fix is theirs to decide.
-		"If it broke nothing, or everything above was there before it, approve it now with `agent-repld merge-queue mediation approve`",
+		"If it broke nothing, or everything above was there before it, approve it now with `agent-repld merge-queue check approve`",
 		"you need no approval from the user for it, and you must not ask for one or wait for one",
 		"wait for their ruling on that fix",
 		"finish at once, without being asked: `agent-repld workspace finished here -version-part patch",
@@ -798,10 +798,10 @@ func TestTheDeployEscalationBriefSaysItsFinishLandsDirectly(t *testing.T) {
 	}
 }
 
-// TestTheDeployIntakeBriefMakesAFailureOfTheChecksTheMediators pins the owner
+// TestTheDeployIntakeBriefMakesAFailureOfTheChecksTheLeads pins the owner
 // rulings of 2026-11-21: a failure of the deploy checks themselves, and a
-// crash of the daemon, are the older problems the mediator fixes.
-func TestTheDeployIntakeBriefMakesAFailureOfTheChecksTheMediators(t *testing.T) {
+// crash of the daemon, are the older problems the lead fixes.
+func TestTheDeployIntakeBriefMakesAFailureOfTheChecksTheLeads(t *testing.T) {
 	// Arrange
 	want := []string{
 		"A problem first seen before the three most recent deploys, or not seen since this one began, is not yours to address: name it on the approval.",
@@ -821,13 +821,13 @@ func TestTheDeployIntakeBriefMakesAFailureOfTheChecksTheMediators(t *testing.T) 
 	}
 }
 
-// TestTheCheckNotRunBriefSaysWhereTheMediatorStood pins the owner request
+// TestTheCheckNotRunBriefSaysWhereTheLeadStood pins the owner request
 // of 2026-11-20: a check that could not run is told as that, naming what
 // failed and its cause, never as a deploy escalated for something found; and
-// (2026-11-21) it says whether the mediator was told of the check before the
+// (2026-11-21) it says whether the lead was told of the check before the
 // failure, through {{told_standing}}, never that nothing looked at a deploy
-// the mediator was already checking.
-func TestTheCheckNotRunBriefSaysWhereTheMediatorStood(t *testing.T) {
+// the lead was already checking.
+func TestTheCheckNotRunBriefSaysWhereTheLeadStood(t *testing.T) {
 	// Arrange
 	want := []string{
 		"agent-repl's own handling of the check of the deploy of `{{repo_dir}}` that began at {{deploy_started}} failed {{told_standing}} This says nothing",
@@ -836,7 +836,7 @@ func TestTheCheckNotRunBriefSaysWhereTheMediatorStood(t *testing.T) {
 		"- The cause: {{cause}}",
 		"The decision is yours alone: you need no approval from the user.",
 		"`bin/logs.sh --all --level warn --since {{deploy_started}} --tally --sample 1`",
-		"`agent-repld merge-queue mediation approve -summary \"<one sentence>\"`",
+		"`agent-repld merge-queue check approve -summary \"<one sentence>\"`",
 		"`agent-repld workspace finished here -version-part patch",
 		// OWNER RULING, 2026-11-21: a failure of the checks is never older.
 		"so it is always yours to fix, whenever it was first logged: fix it with the rest and finish, never name it on the approval as older.",

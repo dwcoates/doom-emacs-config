@@ -825,6 +825,14 @@ func (d *fakeDB) RegisterWorkspace(_ context.Context, dir string, facts wsm.Regi
 		Name: facts.Name, Branch: facts.Branch, ParentBranch: facts.ParentBranch,
 		Parent: facts.Parent, Priority: facts.Priority,
 	}
+	// THE MAIN WORKTREE LEADS ITS REPOSITORY, as the store's registration
+	// marks it, and a repository's lead is never born closed.
+	if wsm.IsMainWorktree(dir, facts.RepoDir) {
+		ws.Leads = wsm.SpaceRepository
+		if facts.Closure != nil || facts.Backlogged {
+			return wsm.Workspace{}, false, fmt.Errorf("fake: workspace at %s leads its repository: %w", dir, wsm.ErrRepositoryLeadStaysOpen)
+		}
+	}
 	if facts.Closure != nil {
 		ws.Closed, ws.Closure = true, facts.Closure
 	}

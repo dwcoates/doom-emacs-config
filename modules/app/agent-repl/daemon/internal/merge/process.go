@@ -1111,7 +1111,7 @@ func (r *run) testAndFix(ctx context.Context, tip, targetBranch string, fromAtte
 		if r.failedHead != "" && head == r.failedHead {
 			// UNLESS EVERY TEST THE GATE FAILED IS A RACE THE DAEMON FOUND
 			// (owner ruling, 2026-11-25): the repair's reruns passed each on
-			// the inputs it failed on, so the deploy mediator owns their fix,
+			// the inputs it failed on, so the merge queue lead owns their fix,
 			// and the suites run again on the same head.
 			races, err := r.racesOnly(ctx)
 			if err != nil {
@@ -1121,7 +1121,7 @@ func (r *run) testAndFix(ctx context.Context, tip, targetBranch string, fromAtte
 				out := r.fixesCommittedNothing(ctx, head)
 				return "", &out, nil
 			}
-			r.o.log(ctx, r.ws).Info("daemon.merge.fixes", "the fixing attempt committed nothing, but every test the gate failed passed on its inputs and is a race finding the deploy mediator owns; the suites run again", dlog.Context{
+			r.o.log(ctx, r.ws).Info("daemon.merge.fixes", "the fixing attempt committed nothing, but every test the gate failed passed on its inputs and is a race finding the merge queue lead owns; the suites run again", dlog.Context{
 				"workspace": string(r.ws), "head": head, "archive": r.failedArchive})
 			r.failedHead, r.failedArchive = "", ""
 		}

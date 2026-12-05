@@ -351,7 +351,7 @@ func untar(r io.Reader, dest string) error {
 // buildCores. -trimpath keeps the build cache's keys free of DIR, so the
 // tip's extracted tree reuses what its deploy already compiled.
 func (c *Checker) build(ctx context.Context, req Request, dir, out string) error {
-	cmd := c.command(ctx, dir, "go", "build", "-trimpath", "-p", strconv.Itoa(buildCores), "-o", out, ProbePackage)
+	cmd := c.command(ctx, dir, "go", "build", "-trimpath", "-buildvcs=false", "-p", strconv.Itoa(buildCores), "-o", out, ProbePackage)
 	// THE ENVIRONMENT IS ADDED TO, NEVER REPLACED: the commander's own
 	// environment stands under it.
 	cmd.Env = append(cmd.Environ(), "GOMAXPROCS="+strconv.Itoa(buildCores), "GOWORK=off", "GOFLAGS=")

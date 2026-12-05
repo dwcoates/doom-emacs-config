@@ -42,12 +42,12 @@ func (v *verbs) productionChecksOf(ctx context.Context, standings productionStan
 		return topbar.ProductionChecks{}, nil
 	}
 	chip := topbar.ProductionChecks{On: true, Paused: standing.Paused, Repository: repo, RepositoryDir: standing.Dir}
-	if standing.Mediator != "" {
-		mediator, err := v.deps.DB.Workspace(ctx, standing.Mediator)
+	if standing.Lead != "" {
+		lead, err := v.deps.DB.Workspace(ctx, standing.Lead)
 		if err != nil {
-			return topbar.ProductionChecks{}, fmt.Errorf("read the production mediator %q's name: %w", standing.Mediator, err)
+			return topbar.ProductionChecks{}, fmt.Errorf("read the repository lead %q's name: %w", standing.Lead, err)
 		}
-		chip.Mediator = mediator.Name
+		chip.Lead = lead.Name
 	}
 	return chip, nil
 }

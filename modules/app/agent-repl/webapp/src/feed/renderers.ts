@@ -96,7 +96,7 @@ export interface RowRenderers {
   chessBoard(unit: FeedChessBoard, rc: RowContext): HTMLElement;
   /** A subagent's returned result, drawn inside its own card (its feed). */
   subagentResult(unit: FeedSubagentResult, rc: RowContext): HTMLElement;
-  /** A deploy mediator's fix at its gate: a merge-styled head over the run's output. */
+  /** A merge queue lead's fix at its gate: a merge-styled head over the run's output. */
   fixGate(unit: FeedFixGate, rc: RowContext): HTMLElement;
   hotReload(unit: FeedHotReload, rc: RowContext): HTMLElement;
   /** The detached shell bubble's spool BODY (on its sub-feed); the head is `shellHead`. */

@@ -143,16 +143,16 @@ type deployerParams struct {
 	Windows restarttiming.Windows
 	// Reconnects times each reloaded webview's return.
 	Reconnects *restarttiming.Reconnects
-	// HotReload draws each deploy's hot reload in the deploy mediator's feed.
+	// HotReload draws each deploy's hot reload in the merge queue lead's feed.
 	HotReload *hotreload.Tracker
 	// FoldSweep folds the sidebar's idle sections as each deploy starts
 	// building.
 	FoldSweep deploy.FoldSweeper
 }
 
-// hotReloadMediators is the slice of the state store the hot reload reads
+// hotReloadLeads is the slice of the state store the hot reload reads
 // the merge queue lead and the workspaces' names from.
-type hotReloadMediators interface {
+type hotReloadLeads interface {
 	WorkspaceByDir(ctx context.Context, dir string) (wsm.Workspace, error)
 	LeadOf(ctx context.Context, kind wsm.SpaceKind, repo wsm.RepoID) (wsm.Lead, bool, error)
 	Workspace(ctx context.Context, id wsm.WorkspaceID) (wsm.Workspace, error)
@@ -162,11 +162,11 @@ type hotReloadMediators interface {
 // drawn in FEED, for the merge queue lead of the repository whose main
 // checkout is CHECKOUT, which its registered workspace there (the repository's
 // own lead) names. LAUNCHER reports whether the platform deploys the launcher.
-func newHotReloadTracker(db hotReloadMediators, feed hotreload.Publisher, checkout string, launcher bool, log dlog.Logger) (*hotreload.Tracker, error) {
+func newHotReloadTracker(db hotReloadLeads, feed hotreload.Publisher, checkout string, launcher bool, log dlog.Logger) (*hotreload.Tracker, error) {
 	return hotreload.New(hotreload.Deps{
 		Feed:     feed,
 		Launcher: launcher,
-		Mediator: func(ctx context.Context) (ids.WorkspaceID, bool, error) {
+		Lead: func(ctx context.Context) (ids.WorkspaceID, bool, error) {
 			main, err := db.WorkspaceByDir(ctx, checkout)
 			if errors.Is(err, wsm.ErrNotFound) {
 				return "", false, nil

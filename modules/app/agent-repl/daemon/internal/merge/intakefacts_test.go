@@ -86,7 +86,7 @@ func TestTheIntakesBriefSortsTheWindowAgainstTheSpanBeforeTheDeploy(t *testing.T
 		}
 		return []LogRecord{rec("warn", "daemon.shim", "tail lag"), rec("error", "daemon.merge", "boom")}, nil
 	}
-	q, ok, err := h.o.checkedQueueOf(context.Background(), mediationKey(h))
+	q, ok, err := h.o.checkedQueueOf(context.Background(), deployCheckKey(h))
 	if err != nil || !ok {
 		t.Fatalf("checkedQueueOf = (%v, %v)", ok, err)
 	}
@@ -111,7 +111,7 @@ func TestTheIntakesBriefStatesTheDeployAndNothingTheWindowHolds(t *testing.T) {
 	h.logRecords = func(time.Time, time.Time) ([]LogRecord, error) {
 		return []LogRecord{rec("warn", "daemon.shim", "tail lag"), rec("error", "daemon.merge", "boom")}, nil
 	}
-	q, _, _ := h.o.checkedQueueOf(context.Background(), mediationKey(h))
+	q, _, _ := h.o.checkedQueueOf(context.Background(), deployCheckKey(h))
 
 	// Act
 	_, window, _, err := h.o.intakeBrief(context.Background(), q, *owedCheck(t, h))
@@ -150,7 +150,7 @@ func TestTheIntakesWindowEndsAtALogSiteMark(t *testing.T) {
 	h := checked(t)
 	owe(t, h)
 	h.logRecords = func(time.Time, time.Time) ([]LogRecord, error) { return nil, nil }
-	q, _, _ := h.o.checkedQueueOf(context.Background(), mediationKey(h))
+	q, _, _ := h.o.checkedQueueOf(context.Background(), deployCheckKey(h))
 
 	// Act
 	_, window, _, err := h.o.intakeBrief(context.Background(), q, *owedCheck(t, h))
@@ -172,7 +172,7 @@ func TestAWindowWhoseEndCannotBeMarkedEscalatesTheCheck(t *testing.T) {
 	h.db.markErr = errors.New("database is locked")
 
 	// Act
-	h.o.Mediate(context.Background())
+	h.o.Check(context.Background())
 
 	// Assert
 	assertBriefFailureEscalated(t, h, "the deploy check's brief could not be composed", "database is locked")
@@ -185,7 +185,7 @@ func TestAWindowThatCannotBeReadEscalatesTheCheck(t *testing.T) {
 	h.logRecords = func(time.Time, time.Time) ([]LogRecord, error) { return nil, errors.New("logs.sh exited 2") }
 
 	// Act
-	h.o.Mediate(context.Background())
+	h.o.Check(context.Background())
 
 	// Assert
 	assertBriefFailureEscalated(t, h, "the deploy check's brief could not be composed", "logs.sh exited 2")
@@ -257,7 +257,7 @@ func TestTheIntakesBriefNamesADigestItWroteOfTheWindow(t *testing.T) {
 	h.logRecords = func(time.Time, time.Time) ([]LogRecord, error) {
 		return []LogRecord{rec("error", "daemon.merge", "boom")}, nil
 	}
-	q, _, _ := h.o.checkedQueueOf(context.Background(), mediationKey(h))
+	q, _, _ := h.o.checkedQueueOf(context.Background(), deployCheckKey(h))
 
 	// Act
 	_, _, _, err := h.o.intakeBrief(context.Background(), q, *owedCheck(t, h))
@@ -291,22 +291,22 @@ func TestADigestThatCannotBeWrittenEscalatesTheCheck(t *testing.T) {
 	}
 
 	// Act
-	h.o.Mediate(context.Background())
+	h.o.Check(context.Background())
 
 	// Assert
 	assertBriefFailureEscalated(t, h, "the deploy check's brief could not be composed", "")
 }
 
-func TestAQuietWindowReleasesTheCheckWithoutTheMediator(t *testing.T) {
+func TestAQuietWindowReleasesTheCheckWithoutTheLead(t *testing.T) {
 	cases := []struct {
 		name string
 		// window is what every system logged since the last check.
 		window []LogRecord
-		// wantReleased is whether the check is released with no mediator run.
+		// wantReleased is whether the check is released with no lead run.
 		wantReleased bool
 	}{
 		{name: "a window with no warning and no error releases the check", wantReleased: true},
-		{name: "a window holding one warning is the mediator's", window: []LogRecord{rec("warn", "daemon.shim", "tail lag")}},
+		{name: "a window holding one warning is the lead's", window: []LogRecord{rec("warn", "daemon.shim", "tail lag")}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -316,16 +316,16 @@ func TestAQuietWindowReleasesTheCheckWithoutTheMediator(t *testing.T) {
 			h.logRecords = func(time.Time, time.Time) ([]LogRecord, error) { return tc.window, nil }
 
 			// Act
-			h.o.Mediate(context.Background())
+			h.o.Check(context.Background())
 
 			// Assert
 			released := owedCheck(t, h) == nil
-			quiet := len(h.recordsFor("info", opMediation, "no system logged a warning or an error in the check's window; the deploy is released and the mediator is not run")) == 1
+			quiet := len(h.recordsFor("info", opDeployCheck, "no system logged a warning or an error in the check's window; the deploy is released and the lead is not run")) == 1
 			if released != tc.wantReleased || quiet != tc.wantReleased {
 				t.Fatalf("released %v and recorded quiet %v, want both %v", released, quiet, tc.wantReleased)
 			}
 			if tc.wantReleased && len(h.queue.submissions) != 0 {
-				t.Fatalf("submitted %d briefs, want the mediator never told", len(h.queue.submissions))
+				t.Fatalf("submitted %d briefs, want the lead never told", len(h.queue.submissions))
 			}
 		})
 	}
@@ -338,10 +338,10 @@ func TestAQuietReleaseRecordsWhereTheCheckReadTo(t *testing.T) {
 	h.logRecords = func(time.Time, time.Time) ([]LogRecord, error) { return nil, nil }
 
 	// Act
-	h.o.Mediate(context.Background())
+	h.o.Check(context.Background())
 
 	// Assert: the next check's window starts where this one read to.
-	through, found, err := h.db.CheckedThrough(context.Background(), mediationKey(h))
+	through, found, err := h.db.CheckedThrough(context.Background(), deployCheckKey(h))
 	if err != nil || !found || through.Before(deployStarted) {
 		t.Fatalf("CheckedThrough = (%v, %v, %v), want this check's read recorded", through, found, err)
 	}
@@ -383,8 +383,8 @@ func TestACheckWindowIsItsLanding(t *testing.T) {
 			h := checked(t)
 			owe(t, h)
 			h.logRecords = func(time.Time, time.Time) ([]LogRecord, error) { return nil, nil }
-			h.o.Mediate(context.Background())
-			firstRead, _, err := h.db.CheckedThrough(context.Background(), mediationKey(h))
+			h.o.Check(context.Background())
+			firstRead, _, err := h.db.CheckedThrough(context.Background(), deployCheckKey(h))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -401,7 +401,7 @@ func TestACheckWindowIsItsLanding(t *testing.T) {
 			h.logRecords = func(from, _ time.Time) ([]LogRecord, error) { reads = append(reads, from); return nil, nil }
 
 			// Act
-			h.o.Mediate(context.Background())
+			h.o.Check(context.Background())
 
 			// Assert: the window is the first read; the second is the span
 			// before it.
@@ -468,7 +468,7 @@ func TestLeaveOutCountsWhatEachKindDropped(t *testing.T) {
 	}
 }
 
-func TestAWindowHoldingOnlyIgnoredKindsReleasesTheCheckWithoutTheMediator(t *testing.T) {
+func TestAWindowHoldingOnlyIgnoredKindsReleasesTheCheckWithoutTheLead(t *testing.T) {
 	// Arrange: the window's only record is of a kind the checks leave out.
 	h := checked(t)
 	owe(t, h)
@@ -480,39 +480,39 @@ func TestAWindowHoldingOnlyIgnoredKindsReleasesTheCheckWithoutTheMediator(t *tes
 	}
 
 	// Act
-	h.o.Mediate(context.Background())
+	h.o.Check(context.Background())
 
 	// Assert
 	if owedCheck(t, h) != nil || len(h.queue.submissions) != 0 {
-		t.Fatalf("submitted %d briefs with the check still owed %v; want it released and the mediator never told", len(h.queue.submissions), owedCheck(t, h) != nil)
+		t.Fatalf("submitted %d briefs with the check still owed %v; want it released and the lead never told", len(h.queue.submissions), owedCheck(t, h) != nil)
 	}
 }
 
-func TestOnlyAMediatorChangesTheIgnoredRecords(t *testing.T) {
+func TestOnlyALeadChangesTheIgnoredRecords(t *testing.T) {
 	kind := wsm.IgnoredRecordKind{Operation: "daemon.shim", MessageContains: "tail lag", Why: "passes on its own"}
 	cases := []struct {
 		name string
-		// mediator is whether the asking workspace is the queue's mediator,
-		// and production whether it is its production mediator.
-		mediator, production bool
+		// lead is whether the asking workspace is the queue's lead,
+		// and production whether it is its repository lead.
+		lead, production bool
 		// change runs one change as workspace ws-fixer.
 		change   func(h *harness) error
 		wantKept int
 	}{
-		{name: "the mediator records a kind", mediator: true, wantKept: 1,
+		{name: "the lead records a kind", lead: true, wantKept: 1,
 			change: func(h *harness) error { return h.o.IgnoreRecords(context.Background(), "ws-fixer", kind) }},
-		{name: "the mediator withdraws a kind", mediator: true,
+		{name: "the lead withdraws a kind", lead: true,
 			change: func(h *harness) error {
 				if err := h.o.IgnoreRecords(context.Background(), "ws-fixer", kind); err != nil {
 					return err
 				}
 				return h.o.UnignoreRecords(context.Background(), "ws-fixer", kind.Operation, kind.MessageContains)
 			}},
-		{name: "the production mediator records a kind", mediator: true, production: true, wantKept: 1,
+		{name: "the repository lead records a kind", lead: true, production: true, wantKept: 1,
 			change: func(h *harness) error { return h.o.IgnoreRecords(context.Background(), "ws-prod", kind) }},
-		{name: "a workspace that is no mediator is refused, and nothing is recorded",
+		{name: "a workspace that is no lead is refused, and nothing is recorded",
 			change: func(h *harness) error { return h.o.IgnoreRecords(context.Background(), "ws-fixer", kind) }},
-		{name: "a workspace that is no mediator cannot withdraw one",
+		{name: "a workspace that is no lead cannot withdraw one",
 			change: func(h *harness) error {
 				return h.o.UnignoreRecords(context.Background(), "ws-fixer", kind.Operation, kind.MessageContains)
 			}},
@@ -524,9 +524,9 @@ func TestOnlyAMediatorChangesTheIgnoredRecords(t *testing.T) {
 			switch {
 			case tc.production:
 				h.db.recordRepositoryLead(theRepository, "ws-prod")
-			case tc.mediator:
+			case tc.lead:
 				owe(t, h)
-				withMediator(t, h)
+				withLead(t, h)
 			}
 			seeded, err := h.db.IgnoredRecordKinds(context.Background())
 			if err != nil {
@@ -538,11 +538,11 @@ func TestOnlyAMediatorChangesTheIgnoredRecords(t *testing.T) {
 
 			// Assert
 			var refused *RefusalError
-			if tc.mediator == errors.As(err, &refused) || (tc.mediator && err != nil) {
-				t.Fatalf("the change = %v, want refused %v", err, !tc.mediator)
+			if tc.lead == errors.As(err, &refused) || (tc.lead && err != nil) {
+				t.Fatalf("the change = %v, want refused %v", err, !tc.lead)
 			}
-			if !tc.mediator && refused.Arm != ArmNotMediator {
-				t.Fatalf("refused as %s, want %s", refused.Arm, ArmNotMediator)
+			if !tc.lead && refused.Arm != ArmNotMergeQueueLead {
+				t.Fatalf("refused as %s, want %s", refused.Arm, ArmNotMergeQueueLead)
 			}
 			kinds, readErr := h.db.IgnoredRecordKinds(context.Background())
 			if readErr != nil || len(kinds)-len(seeded) != tc.wantKept {

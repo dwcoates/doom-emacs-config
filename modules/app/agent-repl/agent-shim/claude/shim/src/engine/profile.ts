@@ -20,8 +20,6 @@ export type LeadSpace = "repository" | "merge_queue" | "subsection" | "one_shots
  * How the agent's workspace stands within its repository
  * (shim.v1.SessionProfileAgentStanding), which the system prompt states last
  * (metaprompt.ts, standingSection): the lead of a space, or a linked worktree.
- * A daemon before the leads names its main workspace `main_workspace`, which
- * is read as the repository's lead.
  */
 export type WorkspaceStanding =
   | { readonly kind: "lead"; readonly space: LeadSpace }
@@ -96,14 +94,7 @@ export function profileFromProto(profile: shimv1.SessionProfile | undefined): Se
 }
 
 /**
- * Translate a validated agent profile's standing and landing together, since
- * a landing from a daemon before the leads decides the standing too.
- *
- * COMPATIBILITY WITH A DAEMON ONE BUILD OLDER, which never sends the leads'
- * arms: its `main_workspace` standing is the repository's lead; its
- * `deploy_mediator` landing is the merge queue's lead and its
- * `production_mediator` landing the repository's lead, whatever standing it
- * sent beside them, since each names the space whose prescription it takes.
+ * Translate a validated agent profile's standing and landing together.
  *
  * A `lead` landing beside a standing that names no space is an invariant
  * violation: validateStartSessionRequest refuses it first.
@@ -123,10 +114,6 @@ function standingAndLandingFromProto(
         throw new Error("shim session: StartSession reached the engine with a lead's landing beside a standing that leads no space");
       }
       return { standing, landing: "lead" };
-    case "deployMediator":
-      return { standing: { kind: "lead", space: "merge_queue" }, landing: "lead" };
-    case "productionMediator":
-      return { standing: { kind: "lead", space: "repository" }, landing: "lead" };
     default:
       throw new Error("shim session: StartSession reached the engine with an agent profile that names no landing");
   }
@@ -141,8 +128,6 @@ function standingFromProto(standing: shimv1.SessionProfileAgentStanding | undefi
   switch (standing?.kind.case) {
     case "lead":
       return { kind: "lead", space: leadSpaceFromProto(standing.kind.value) };
-    case "mainWorkspace":
-      return { kind: "lead", space: "repository" };
     case "linkedWorkspace":
       return { kind: "linked_workspace" };
     default:

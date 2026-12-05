@@ -68,6 +68,8 @@ message NukeWorkspaceError {
     // A zettel chat thread's graph or directory could not be deleted. The
     // thread is closed but still recorded: nothing of it was forgotten.
     NukeWorkspaceThreadDeleteFailed thread_delete_failed = 7;
+    // The workspace is its repository's lead, which is never nuked.
+    WorkspaceLeadsRepository repository_lead = 8;
   }
 }
 // What would not be deleted, and why.

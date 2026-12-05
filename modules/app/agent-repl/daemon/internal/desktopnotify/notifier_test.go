@@ -580,7 +580,7 @@ func TestNotifierPostsRegardlessOfFocusWhileEmacsIsFocused(t *testing.T) {
 	f.focus.Attach(true)
 
 	// Act
-	got := f.notifier.PostRegardlessOfFocus("ws1", KindDeployMediated, titledBy)
+	got := f.notifier.PostRegardlessOfFocus("ws1", KindDeployChecked, titledBy)
 	f.notifier.wg.Wait()
 
 	// Assert

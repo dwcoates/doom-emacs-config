@@ -17,17 +17,17 @@ func productionRunRequest() *connect.Request[agentreplv1.RunProductionCheckReque
 	return connect.NewRequest(&agentreplv1.RunProductionCheckRequest{Repository: theHeldRepository})
 }
 
-func TestARunProductionCheckAnswersTheMediatorToldAndRestatesNothing(t *testing.T) {
+func TestARunProductionCheckAnswersTheLeadToldAndRestatesNothing(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	h.Merge.productionRunMediator = "ws-mediator"
+	h.Merge.productionRunLead = "ws-lead"
 
 	// Act
 	resp, err := h.Client.RunProductionCheck(context.Background(), productionRunRequest())
 
 	// Assert
-	if err != nil || resp.Msg.GetSuccess().GetMediator().GetId() != "ws-mediator" {
-		t.Fatalf("RunProductionCheck = %v, %v; want the mediator told", resp, err)
+	if err != nil || resp.Msg.GetSuccess().GetLead().GetId() != "ws-lead" {
+		t.Fatalf("RunProductionCheck = %v, %v; want the lead told", resp, err)
 	}
 	if len(h.Merge.productionRunScopes) != 1 || h.Merge.productionRunScopes[0] != theProductionScope || len(h.Verbs.restatedProduction) != 0 {
 		t.Fatalf("runs %v, restated %v; want one run of %v and no restate", h.Merge.productionRunScopes, h.Verbs.restatedProduction, theProductionScope)
@@ -65,7 +65,7 @@ func TestTheRunProductionCheckRefusalsAreAnswers(t *testing.T) {
 func TestARunProductionCheckThatFailsIsATransportError(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	h.Merge.productionRunErr = errors.New("the mediator could not be readied")
+	h.Merge.productionRunErr = errors.New("the lead could not be readied")
 
 	// Act
 	_, err := h.Client.RunProductionCheck(context.Background(), productionRunRequest())

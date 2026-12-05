@@ -1,6 +1,6 @@
 // Package hotreload draws A DEPLOY'S HOT RELOAD (frontend.v1.FeedHotReload;
 // owner request, 2026-11-20): one card per runtime deploy, in the root feed of
-// the deploy mediator of the repository the runtime is deployed from, telling
+// the merge queue lead of the repository the runtime is deployed from, telling
 // every service the deploy builds and puts back into service as it does it.
 //
 // THE TRACKER IS THE CARD'S ONE AUTHOR. The deploy, the rollout controller and
@@ -159,9 +159,9 @@ type Publisher interface {
 type Deps struct {
 	// Feed draws the card.
 	Feed Publisher
-	// Mediator answers the deploy mediator the card is drawn for, and whether
+	// Lead answers the merge queue lead the card is drawn for, and whether
 	// the repository has one.
-	Mediator func(ctx context.Context) (ids.WorkspaceID, bool, error)
+	Lead func(ctx context.Context) (ids.WorkspaceID, bool, error)
 	// WorkspaceName answers a workspace's name, which an instance is drawn as.
 	WorkspaceName func(ctx context.Context, ws ids.WorkspaceID) (string, error)
 	// Launcher reports whether the platform deploys the launcher (macOS): a
@@ -193,8 +193,8 @@ func New(deps Deps) (*Tracker, error) {
 	switch {
 	case deps.Feed == nil:
 		return nil, errors.New("hotreload: a feed to draw the card in is required")
-	case deps.Mediator == nil:
-		return nil, errors.New("hotreload: the deploy mediator lookup is required")
+	case deps.Lead == nil:
+		return nil, errors.New("hotreload: the merge queue lead lookup is required")
 	case deps.WorkspaceName == nil:
 		return nil, errors.New("hotreload: the workspace name lookup is required")
 	case deps.Now == nil:
@@ -267,7 +267,7 @@ type Service struct {
 	Replaced bool `json:"replaced,omitempty"`
 }
 
-// Card is a deploy's card: the mediator it is drawn for, the deploy's start,
+// Card is a deploy's card: the lead it is drawn for, the deploy's start,
 // and its model.
 type Card struct {
 	Workspace ids.WorkspaceID `json:"workspace"`
@@ -349,25 +349,25 @@ func (s *Service) instance(key string) *Instance {
 
 // Begin starts the card of a deploy that began at STARTED. A card still live
 // from an earlier deploy is settled first: what it still waited on is this
-// deploy's to carry. A repository with no deploy mediator draws no card.
+// deploy's to carry. A repository with no merge queue lead draws no card.
 func (t *Tracker) Begin(ctx context.Context, started time.Time) {
-	ws, found, err := t.deps.Mediator(ctx)
+	ws, found, err := t.deps.Lead(ctx)
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.settleEarlierLocked()
 	fields := dlog.Context{"deploy_started_ms": started.UnixMilli()}
 	switch {
 	case err != nil:
-		t.deps.Log.Error(opHotReload, "could not read the deploy mediator to draw the hot reload for; this deploy draws no card", dlog.WithCause(fields, err))
+		t.deps.Log.Error(opHotReload, "could not read the merge queue lead to draw the hot reload for; this deploy draws no card", dlog.WithCause(fields, err))
 		t.card = nil
 		return
 	case !found:
-		t.deps.Log.Info(opHotReload, "the repository has no deploy mediator; this deploy's hot reload draws no card", fields)
+		t.deps.Log.Info(opHotReload, "the repository has no merge queue lead; this deploy's hot reload draws no card", fields)
 		t.card = nil
 		return
 	}
 	t.card, t.publishing, t.settled = newCard(ws, started, t.deps.Launcher), true, false
-	t.deps.Log.Info(opHotReload, "drawing the deploy's hot reload in the deploy mediator's feed", dlog.Merge(fields, dlog.Context{"workspace": string(ws)}))
+	t.deps.Log.Info(opHotReload, "drawing the deploy's hot reload in the merge queue lead's feed", dlog.Merge(fields, dlog.Context{"workspace": string(ws)}))
 	t.publishLocked()
 }
 

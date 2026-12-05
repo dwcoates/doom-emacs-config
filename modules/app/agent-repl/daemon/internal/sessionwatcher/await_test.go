@@ -385,7 +385,7 @@ func TestAwaitTurnEndAnswersACloseLoudly(t *testing.T) {
 // answers a close gives a turn wait: ErrClosedBeforeTurn for a turn this
 // watcher never had in hand -- one held for a session still coming up, which
 // the session's next watcher may run (2026-11-21 21:38:14, the deploy
-// mediator's check escalated when an adopted inert shim's watcher closed
+// lead's check escalated when an adopted inert shim's watcher closed
 // under its wait) -- and plain ErrWatcherClosed for every turn it took.
 func TestACloseAnswersATurnWaitByWhetherTheWatcherHadTheTurn(t *testing.T) {
 	tests := []struct {

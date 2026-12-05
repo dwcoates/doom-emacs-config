@@ -366,7 +366,7 @@ export enum WorkspaceNoticeEvent {
   /**
    * The followed workspace's change is DEPLOYED: its merge left the deploy
    * queue with nothing more owed. In a repository whose deploys the deploy
-   * mediator checks (agent-repl's own master) that is the mediator's
+   * lead checks (agent-repl's own master) that is the lead's
    * approval of the landing's deploy, after any remediations it needed. If
    * the deploy was never approved (its check was released as escalated), the
    * notice says it failed and the change is NOT known to be running. In any

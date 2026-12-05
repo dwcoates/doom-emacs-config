@@ -1563,7 +1563,7 @@ func validateUpdateMergeQueueRequest(req *agentreplv1.UpdateMergeQueueRequest) *
 	}
 	if ignored := req.GetIgnoredRecords(); ignored != nil {
 		if req.GetRequester().GetWorkspace() == nil {
-			return invalid("requester", "only a deploy mediator's agent changes the records the deploy checks leave out")
+			return invalid("requester", "only a merge queue lead's agent changes the records the deploy checks leave out")
 		}
 		var kind *agentreplv1.IgnoredRecordKind
 		switch change := ignored.GetChange().(type) {
@@ -1584,12 +1584,12 @@ func validateUpdateMergeQueueRequest(req *agentreplv1.UpdateMergeQueueRequest) *
 			return invalid("ignored_records.kind.message_contains", "the message text is left unset to match every record of the operation, never set empty")
 		}
 	}
-	if m := req.GetMediation(); m != nil {
+	if m := req.GetDeployCheck(); m != nil {
 		if m.GetDecision() == nil {
-			return invalid("mediation.decision", "a mediation names its decision")
+			return invalid("deploy check.decision", "a deploy check names its decision")
 		}
 		if strings.TrimSpace(m.GetSummary()) == "" {
-			return invalid("mediation.summary", "a mediation says what it found")
+			return invalid("deploy check.summary", "a deploy check says what it found")
 		}
 		if req.GetRequester().GetWorkspace() == nil {
 			return invalid("requester", "only a deploy intake's agent decides a deploy")
@@ -1599,10 +1599,10 @@ func validateUpdateMergeQueueRequest(req *agentreplv1.UpdateMergeQueueRequest) *
 				return err
 			}
 		}
-		if err := validateProblems("mediation.escalate.problems", m.GetEscalate().GetProblems()); err != nil {
+		if err := validateProblems("deploy check.escalate.problems", m.GetEscalate().GetProblems()); err != nil {
 			return err
 		}
-		if err := validateProblems("mediation.approve.ignored", m.GetApprove().GetIgnored()); err != nil {
+		if err := validateProblems("deploy check.approve.ignored", m.GetApprove().GetIgnored()); err != nil {
 			return err
 		}
 	}
@@ -1611,11 +1611,11 @@ func validateUpdateMergeQueueRequest(req *agentreplv1.UpdateMergeQueueRequest) *
 
 // validateDispatch refuses a dispatch naming no problem, or a problem with
 // no statement or no evidence.
-func validateDispatch(d *agentreplv1.UpdateMergeQueueMediationDispatch) *connect.Error {
+func validateDispatch(d *agentreplv1.UpdateMergeQueueDeployCheckDispatch) *connect.Error {
 	if len(d.GetProblems()) == 0 {
-		return invalid("mediation.dispatch.problems", "a dispatch states at least one problem")
+		return invalid("deploy check.dispatch.problems", "a dispatch states at least one problem")
 	}
-	return validateProblems("mediation.dispatch.problems", d.GetProblems())
+	return validateProblems("deploy check.dispatch.problems", d.GetProblems())
 }
 
 // validateProblems refuses, under FIELD, a problem with no statement, no
@@ -1984,7 +1984,7 @@ func validateUpdateProductionPauseRequest(req *agentreplv1.UpdateProductionPause
 // validateRunProductionCheckRequest refuses a run naming no repository.
 func validateRunProductionCheckRequest(req *agentreplv1.RunProductionCheckRequest) *connect.Error {
 	if req.GetRepository() == nil {
-		return invalid("repository", "the repository whose production mediator runs the check is required")
+		return invalid("repository", "the repository whose repository lead runs the check is required")
 	}
 	return nil
 }

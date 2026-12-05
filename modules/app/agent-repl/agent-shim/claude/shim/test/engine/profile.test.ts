@@ -66,21 +66,6 @@ describe("profileFromProto", () => {
       want: { kind: "agent", standing: { kind: "lead", space: "repository" }, landing: "bypassing_queue", tools: { chessBoard: false } },
     },
     {
-      name: "an older daemon's main workspace, as the repository's lead",
-      wire: agentWire({ case: "mainWorkspace", value: {} }, { case: "throughQueue", value: {} }),
-      want: { kind: "agent", standing: { kind: "lead", space: "repository" }, landing: "through_queue", tools: { chessBoard: false } },
-    },
-    {
-      name: "an older daemon's deploy mediator, as the merge queue's lead whatever its standing",
-      wire: agentWire({ case: "linkedWorkspace", value: {} }, { case: "deployMediator", value: {} }),
-      want: { kind: "agent", standing: { kind: "lead", space: "merge_queue" }, landing: "lead", tools: { chessBoard: false } },
-    },
-    {
-      name: "an older daemon's production mediator, as the repository's lead whatever its standing",
-      wire: agentWire({ case: "mainWorkspace", value: {} }, { case: "productionMediator", value: {} }),
-      want: { kind: "agent", standing: { kind: "lead", space: "repository" }, landing: "lead", tools: { chessBoard: false } },
-    },
-    {
       name: "an agent profile offering the chess board tool",
       wire: create(shimv1.SessionProfileSchema, { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: { chessBoard: {} } } } }),
       want: { kind: "agent", standing: { kind: "linked_workspace" }, landing: "through_queue", tools: { chessBoard: true } },

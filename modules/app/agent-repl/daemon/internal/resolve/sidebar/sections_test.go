@@ -2225,22 +2225,22 @@ func TestAGithubStandingOfAWorkspaceNotInTheRegistryIsRecordedAndNotDrawn(t *tes
 func TestTheMergeQueueDrawsTheDeployCheckItWaitsOnWithItsClickTarget(t *testing.T) {
 	cases := []struct {
 		name       string
-		mediation  sidebar.QueueMediation
+		mediation  sidebar.QueueDeployCheck
 		wantLabel  string
 		wantTarget string
 	}{
-		{name: "a repository's first deploy rolling out selects nothing", mediation: sidebar.QueueMediation{Stage: sidebar.MediationWaiting}, wantLabel: "waiting"},
-		{name: "a later deploy rolling out selects the mediator", mediation: sidebar.QueueMediation{Stage: sidebar.MediationWaiting, Mediator: "w2"},
+		{name: "a repository's first deploy rolling out selects nothing", mediation: sidebar.QueueDeployCheck{Stage: sidebar.MediationWaiting}, wantLabel: "waiting"},
+		{name: "a later deploy rolling out selects the lead", mediation: sidebar.QueueDeployCheck{Stage: sidebar.MediationWaiting, Lead: "w2"},
 			wantLabel: "waiting", wantTarget: "w2"},
-		{name: "an assessed deploy selects the mediator", mediation: sidebar.QueueMediation{Stage: sidebar.MediationChecking, Mediator: "w2"},
+		{name: "an assessed deploy selects the lead", mediation: sidebar.QueueDeployCheck{Stage: sidebar.MediationChecking, Lead: "w2"},
 			wantLabel: "checking", wantTarget: "w2"},
-		{name: "a fixed deploy selects the mediator", mediation: sidebar.QueueMediation{Stage: sidebar.MediationFixing, Mediator: "w2"},
+		{name: "a fixed deploy selects the lead", mediation: sidebar.QueueDeployCheck{Stage: sidebar.MediationFixing, Lead: "w2"},
 			wantLabel: "fixing", wantTarget: "w2"},
-		{name: "a fix under test selects the mediator standing by", mediation: sidebar.QueueMediation{Stage: sidebar.MediationTesting, Mediator: "w2"},
+		{name: "a fix under test selects the lead standing by", mediation: sidebar.QueueDeployCheck{Stage: sidebar.MediationTesting, Lead: "w2"},
 			wantLabel: "testing", wantTarget: "w2"},
-		{name: "an escalated check selects the mediator", mediation: sidebar.QueueMediation{Stage: sidebar.MediationEscalated, Mediator: "w2"},
+		{name: "an escalated check selects the lead", mediation: sidebar.QueueDeployCheck{Stage: sidebar.MediationEscalated, Lead: "w2"},
 			wantLabel: "escalated", wantTarget: "w2"},
-		{name: "an escalated check with no mediator recorded selects nothing", mediation: sidebar.QueueMediation{Stage: sidebar.MediationEscalated},
+		{name: "an escalated check with no lead recorded selects nothing", mediation: sidebar.QueueDeployCheck{Stage: sidebar.MediationEscalated},
 			wantLabel: "escalated"},
 	}
 	for _, tc := range cases {
@@ -2280,17 +2280,17 @@ func TestTheMergeQueueDrawsTheDeployCheckItWaitsOnWithItsClickTarget(t *testing.
 	}
 }
 
-func TestAnEscalatedCheckIsDrawnFixingOnlyWhileItsMediatorIsMidTurn(t *testing.T) {
+func TestAnEscalatedCheckIsDrawnFixingOnlyWhileItsLeadIsMidTurn(t *testing.T) {
 	cases := []struct {
 		name      string
 		turns     func(r sidebar.Resolver)
 		wantLabel string
 	}{
-		{name: "a mediator with no turn leaves the check the user's", turns: func(sidebar.Resolver) {}, wantLabel: "escalated"},
-		{name: "a mediator mid-turn draws the check as fixing", turns: func(r sidebar.Resolver) {
+		{name: "a lead with no turn leaves the check the user's", turns: func(sidebar.Resolver) {}, wantLabel: "escalated"},
+		{name: "a lead mid-turn draws the check as fixing", turns: func(r sidebar.Resolver) {
 			r.SetTurn("w2", &footer.TurnStarted{At: time.UnixMilli(1), Act: footer.ActPrompt})
 		}, wantLabel: "fixing"},
-		{name: "a mediator's turn that ended with no finish leaves the check the user's again", turns: func(r sidebar.Resolver) {
+		{name: "a lead's turn that ended with no finish leaves the check the user's again", turns: func(r sidebar.Resolver) {
 			r.SetTurn("w2", &footer.TurnStarted{At: time.UnixMilli(1), Act: footer.ActPrompt})
 			r.SetTurnEnded("w2", wsm.CloseCompleted)
 		}, wantLabel: "escalated"},
@@ -2302,7 +2302,7 @@ func TestAnEscalatedCheckIsDrawnFixingOnlyWhileItsMediatorIsMidTurn(t *testing.T
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange: the repository's deploy check is escalated to w2.
 			r, _ := newResolver(t)
-			r.SetMergeQueue(theRepo, sidebar.MergeQueue{Mediation: &sidebar.QueueMediation{Repo: repo.ID, Stage: sidebar.MediationEscalated, Mediator: "w2"}})
+			r.SetMergeQueue(theRepo, sidebar.MergeQueue{Mediation: &sidebar.QueueDeployCheck{Repo: repo.ID, Stage: sidebar.MediationEscalated, Lead: "w2"}})
 			r.SetRegistry(queueView(workspace("w1", "one"), workspace("w2", "deploy-mediator")))
 
 			// Act.
@@ -2327,7 +2327,7 @@ func TestAnEscalatedCheckIsDrawnFixingOnlyWhileItsMediatorIsMidTurn(t *testing.T
 	}
 }
 
-func TestADeployMediatorTheRegistryDoesNotCarryIsRecorded(t *testing.T) {
+func TestAMergeQueueLeadTheRegistryDoesNotCarryIsRecorded(t *testing.T) {
 	cases := []struct {
 		name      string
 		stage     sidebar.MediationStage
@@ -2340,7 +2340,7 @@ func TestADeployMediatorTheRegistryDoesNotCarryIsRecorded(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			r, logs := newResolver(t)
-			r.SetMergeQueue(theRepo, sidebar.MergeQueue{Mediation: &sidebar.QueueMediation{Repo: repo.ID, Stage: tc.stage, Mediator: "gone"}})
+			r.SetMergeQueue(theRepo, sidebar.MergeQueue{Mediation: &sidebar.QueueDeployCheck{Repo: repo.ID, Stage: tc.stage, Lead: "gone"}})
 
 			// Act.
 			r.SetRegistry(queueView(workspace("w1", "one")))
@@ -2351,7 +2351,7 @@ func TestADeployMediatorTheRegistryDoesNotCarryIsRecorded(t *testing.T) {
 				t.Fatalf("groups = %v, want a label drawn %v", groups, tc.wantLabel)
 			}
 			if _, ok := dlog.FindRecord(logs.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.sidebar.merge_queue",
-				Message: "the deploy mediator is one the registry does not carry, so the label selects nothing"}); !ok {
+				Message: "the merge queue lead is one the registry does not carry, so the label selects nothing"}); !ok {
 				t.Fatalf("records = %v, want the unregistered workspace at ERROR", logs.Records())
 			}
 		})

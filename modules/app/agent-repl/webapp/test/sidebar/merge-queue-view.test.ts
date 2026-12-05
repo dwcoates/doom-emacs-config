@@ -178,12 +178,12 @@ describe("pausedText", () => {
     {
       name: "a deploy check's hold",
       pause: () => heldForCheck(NOW - 90_000),
-      want: `Held for a deploy check ${formatAge(90_000)} ago; the deploy mediator's approval releases it. Double-click to pause the queue.`,
+      want: `Held for a deploy check ${formatAge(90_000)} ago; the merge queue lead's approval releases it. Double-click to pause the queue.`,
     },
     {
       name: "a deploy check's hold whose start is not known",
       pause: () => heldForCheck(),
-      want: "Held for a deploy check; the deploy mediator's approval releases it. Double-click to pause the queue.",
+      want: "Held for a deploy check; the merge queue lead's approval releases it. Double-click to pause the queue.",
     },
   ])("says $name", ({ pause, want }) => {
     expect(pausedText(pause(), NOW, "paused")).toBe(want);

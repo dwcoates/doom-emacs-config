@@ -12,7 +12,7 @@ import (
 
 // corpusChecksAndNotices writes one row of every shape of the deploy and production checks, their findings and the log site tallies (handoverprobe.go).
 //
-// A repository holds one deploy mediation and one production pause, so each
+// A repository holds one deploy check and one production pause, so each
 // state the API allows them stands on a repository of its own
 // (checksRepository), apart from every other area's queue: a merge another
 // area runs in the base repository's queue would move where its landings
@@ -118,7 +118,7 @@ var corpusChecksAndNotices = []corpusStep{
 				return fmt.Errorf("the production child %s did not end %s", end.ws.ID, end.how)
 			}
 		}
-		// Decided unanswered, after its mediator was resumed.
+		// Decided unanswered, after its merge queue lead was resumed.
 		if err := checksOweDueAndPrompt(ctx, db, repo.key, landing(3), turn); err != nil {
 			return err
 		}
@@ -192,20 +192,20 @@ var corpusChecksAndNotices = []corpusStep{
 		_, err = db.SetAutoCompactionOff(ctx, repo.main.ID, true)
 		return err
 	}},
-	{"a deploy mediation owed", func(ctx context.Context, db DB, c *corpus) error {
-		repo, err := checksRepository(ctx, db, c, "mediation-owed")
+	{"a deploy check owed", func(ctx context.Context, db DB, c *corpus) error {
+		repo, err := checksRepository(ctx, db, c, "deploycheck-owed")
 		if err != nil {
 			return err
 		}
-		_, err = db.OweMediation(ctx, repo.key, time.Now(), "probe")
+		_, err = db.OweDeployCheck(ctx, repo.key, time.Now(), "probe")
 		return err
 	}},
-	{"a deploy mediation told, with its window and its deploy's ending", func(ctx context.Context, db DB, c *corpus) error {
-		repo, owed, err := checksOweAndTell(ctx, db, c, "mediation-told")
+	{"a deploy check told, with its window and its deploy's ending", func(ctx context.Context, db DB, c *corpus) error {
+		repo, owed, err := checksOweAndTell(ctx, db, c, "deploycheck-told")
 		if err != nil {
 			return err
 		}
-		if err := checksMediationWrite(db.RecordMediationWindow(ctx, repo.key, owed, CheckWindow{
+		if err := checksDeployCheckWrite(db.RecordDeployCheckWindow(ctx, repo.key, owed, CheckWindow{
 			Start: owed.Add(-time.Hour), Through: owed.Add(time.Minute),
 			Groups: []WindowGroup{
 				{Operation: "daemon.handover_probe.warn", Message: "the probe warned", Class: WindowNew},
@@ -214,45 +214,45 @@ var corpusChecksAndNotices = []corpusStep{
 		})); err != nil {
 			return err
 		}
-		return checksMediationWrite(db.RecordMediationEnding(ctx, repo.key, owed, DeployFinished))
+		return checksDeployCheckWrite(db.RecordDeployCheckEnding(ctx, repo.key, owed, DeployFinished))
 	}},
-	{"a deploy mediation resumed", func(ctx context.Context, db DB, c *corpus) error {
-		repo, owed, err := checksOweAndTell(ctx, db, c, "mediation-resumed")
+	{"a deploy check resumed", func(ctx context.Context, db DB, c *corpus) error {
+		repo, owed, err := checksOweAndTell(ctx, db, c, "deploycheck-resumed")
 		if err != nil {
 			return err
 		}
-		return checksMediationWrite(db.MarkMediationResumed(ctx, repo.key, owed, TurnID(c.key+"-mediation-resumed")))
+		return checksDeployCheckWrite(db.MarkDeployCheckResumed(ctx, repo.key, owed, TurnID(c.key+"-deploycheck-resumed")))
 	}},
-	{"a deploy mediation escalated and told", func(ctx context.Context, db DB, c *corpus) error {
-		repo, owed, err := checksOweAndTell(ctx, db, c, "mediation-escalated")
+	{"a deploy check escalated and told", func(ctx context.Context, db DB, c *corpus) error {
+		repo, owed, err := checksOweAndTell(ctx, db, c, "deploycheck-escalated")
 		if err != nil {
 			return err
 		}
-		if err := checksMediationWrite(db.EscalateMediation(ctx, repo.key, owed, "the probe's escalation")); err != nil {
+		if err := checksDeployCheckWrite(db.EscalateDeployCheck(ctx, repo.key, owed, "the probe's escalation")); err != nil {
 			return err
 		}
-		if err := checksMediationWrite(db.MarkEscalationTold(ctx, repo.key, owed)); err != nil {
+		if err := checksDeployCheckWrite(db.MarkEscalationTold(ctx, repo.key, owed)); err != nil {
 			return err
 		}
-		return checksMediationWrite(db.RecordMediationEnding(ctx, repo.key, owed, DeployStoppedShort))
+		return checksDeployCheckWrite(db.RecordDeployCheckEnding(ctx, repo.key, owed, DeployStoppedShort))
 	}},
-	{"a deploy mediation dispatched and carried into a newer deploy's, with its remediation finishes and lead", func(ctx context.Context, db DB, c *corpus) error {
-		repo, owed, err := checksOweAndTell(ctx, db, c, "mediation-dispatched")
+	{"a deploy check dispatched and carried into a newer deploy's, with its remediation finishes and lead", func(ctx context.Context, db DB, c *corpus) error {
+		repo, owed, err := checksOweAndTell(ctx, db, c, "deploycheck-dispatched")
 		if err != nil {
 			return err
 		}
-		if err := checksMediationWrite(db.DispatchMediation(ctx, repo.key, owed, owed.Add(time.Second),
+		if err := checksDeployCheckWrite(db.DispatchDeployCheck(ctx, repo.key, owed, owed.Add(time.Second),
 			FixerTurn{ID: TurnID(c.key + "-fixer"), Brief: "fix the probe", Origin: 1})); err != nil {
 			return err
 		}
-		if err := checksMediationWrite(db.RecordFixerTurn(ctx, repo.key, owed,
+		if err := checksDeployCheckWrite(db.RecordFixerTurn(ctx, repo.key, owed,
 			FixerTurn{ID: TurnID(c.key + "-fixer-gate"), Brief: "the probe's gate failed", Origin: 2})); err != nil {
 			return err
 		}
-		if _, err := db.OweMediation(ctx, repo.key, owed.Add(time.Minute), "probe-2"); err != nil {
+		if _, err := db.OweDeployCheck(ctx, repo.key, owed.Add(time.Minute), "probe-2"); err != nil {
 			return err
 		}
-		lead, err := checksWorkspace(ctx, db, c, repo, "mediation-lead")
+		lead, err := checksWorkspace(ctx, db, c, repo, "deploycheck-lead")
 		if err != nil {
 			return err
 		}
@@ -274,12 +274,12 @@ var corpusChecksAndNotices = []corpusStep{
 		}
 		return checksRemediationFinishes(ctx, db, c, repo, owed)
 	}},
-	{"a deploy mediation released, with its problems", func(ctx context.Context, db DB, c *corpus) error {
-		repo, owed, err := checksOweAndTell(ctx, db, c, "mediation-released")
+	{"a deploy check released, with its problems", func(ctx context.Context, db DB, c *corpus) error {
+		repo, owed, err := checksOweAndTell(ctx, db, c, "deploycheck-released")
 		if err != nil {
 			return err
 		}
-		if err := checksMediationWrite(db.RecordMediationWindow(ctx, repo.key, owed, CheckWindow{Start: owed.Add(-time.Hour), Through: owed})); err != nil {
+		if err := checksDeployCheckWrite(db.RecordDeployCheckWindow(ctx, repo.key, owed, CheckWindow{Start: owed.Add(-time.Hour), Through: owed})); err != nil {
 			return err
 		}
 		fixed := ProblemKey{Operation: "daemon.handover_probe.fixed", Message: "fixed"}
@@ -294,12 +294,12 @@ var corpusChecksAndNotices = []corpusStep{
 		if err := db.TakeOnDeployProblems(ctx, repo.key, []ProblemKey{open}, "it recurred", owed.Add(2*time.Second)); err != nil {
 			return err
 		}
-		release, err := db.ReleaseMediation(ctx, repo.key, owed)
+		release, err := db.ReleaseDeployCheck(ctx, repo.key, owed)
 		if err != nil {
 			return err
 		}
 		if !release.Released {
-			return fmt.Errorf("the mediation of %s owed at %v was not released", repo.key, owed)
+			return fmt.Errorf("the deploy check of %s owed at %v was not released", repo.key, owed)
 		}
 		return nil
 	}},
@@ -431,30 +431,30 @@ func checksOweDueAndPrompt(ctx context.Context, db DB, repo RepoKey, at time.Tim
 }
 
 // checksOweAndTell registers the repository NAME and owes and tells it a
-// deploy mediation, answering the mediation's instant.
+// deploy check, answering the deploy check's instant.
 func checksOweAndTell(ctx context.Context, db DB, c *corpus, name string) (checksRepo, time.Time, error) {
 	repo, err := checksRepository(ctx, db, c, name)
 	if err != nil {
 		return checksRepo{}, time.Time{}, err
 	}
 	owed := time.Now()
-	if _, err := db.OweMediation(ctx, repo.key, owed, "probe"); err != nil {
+	if _, err := db.OweDeployCheck(ctx, repo.key, owed, "probe"); err != nil {
 		return checksRepo{}, time.Time{}, err
 	}
-	if err := checksMediationWrite(db.MarkMediationPrompted(ctx, repo.key, owed, owed.Add(time.Second), TurnID(c.key+"-"+name))); err != nil {
+	if err := checksDeployCheckWrite(db.MarkDeployCheckPrompted(ctx, repo.key, owed, owed.Add(time.Second), TurnID(c.key+"-"+name))); err != nil {
 		return checksRepo{}, time.Time{}, err
 	}
 	return repo, owed, nil
 }
 
-// checksMediationWrite refuses a mediation write that touched no mediation:
+// checksDeployCheckWrite refuses a deploy check write that touched no deploy check:
 // the corpus writes each on the one it just owed.
-func checksMediationWrite(changed bool, err error) error {
+func checksDeployCheckWrite(changed bool, err error) error {
 	if err != nil {
 		return err
 	}
 	if !changed {
-		return errors.New("the write touched no owed mediation")
+		return errors.New("the write touched no owed deploy check")
 	}
 	return nil
 }
@@ -510,20 +510,20 @@ func checksRemediationFinishes(ctx context.Context, db DB, c *corpus, repo check
 
 // readChecksAndNotices is every read of the deploy and production checks, their findings and the log site tallies (handoverprobe.go).
 var readChecksAndNotices = []readStep{
-	{"MediationOf", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
-		_, err := db.MediationOf(ctx, key)
+	{"DeployCheckOf", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
+		_, err := db.DeployCheckOf(ctx, key)
 		return err
 	})},
-	{"MediationWindowOf", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
-		_, _, err := db.MediationWindowOf(ctx, key)
+	{"DeployCheckWindowOf", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
+		_, _, err := db.DeployCheckWindowOf(ctx, key)
 		return err
 	})},
 	{"CheckedThrough", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		_, _, err := db.CheckedThrough(ctx, key)
 		return err
 	})},
-	{"OwedMediationStart", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
-		_, _, err := db.OwedMediationStart(ctx, key)
+	{"OwedDeployCheckStart", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
+		_, _, err := db.OwedDeployCheckStart(ctx, key)
 		return err
 	})},
 	{"DeployProblems", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {

@@ -911,7 +911,7 @@ const opReleaseName = "daemon.workspace.release_merged_name"
 // landed, when everything it holds is already inside its parent branch
 // (parentHoldsAll) and no open workspace was cut from it (owner ruling,
 // 2026-11-17). Such a workspace holds nothing a landing would keep, yet
-// held its name forever (the deploy mediator's name, after the deploy checks
+// held its name forever (the merge queue lead's name, after the deploy checks
 // started over). It is retired as a landed merge leaves its workspace
 // (retireTree), answering true, so the name is free; any other holder is
 // left as it is, answering false, and keeps the name. The caller holds
@@ -1460,7 +1460,10 @@ func (v *verbs) placementOwed(ctx context.Context, log dlog.Logger, record wsm.W
 		}
 	}
 	for _, ws := range arrangement.Workspaces {
-		if ws.Repo == record.Repo && ws.ID != record.ID && ws.Parent == nil && ws.Subsection == nil && !ws.Closed {
+		// A LEAD IS NEVER GATHERED: the repository's own lead is open always
+		// and top-level, as the structure of its space, never one of the
+		// workspaces a new subsection gathers.
+		if ws.Repo == record.Repo && ws.ID != record.ID && ws.Parent == nil && ws.Subsection == nil && !ws.Closed && ws.Leads == wsm.LeadsNothing {
 			unsectioned++
 		}
 	}

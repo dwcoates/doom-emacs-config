@@ -1692,8 +1692,30 @@ func (h *harness) remoteControl(t *testing.T, ws ids.WorkspaceID) {
 func (h *harness) workspace(t *testing.T) (ids.WorkspaceID, string) {
 	t.Helper()
 	dir := t.TempDir()
+	return h.workspaceAt(t, dir, dir)
+}
+
+// linkedWorkspace is workspace on a LINKED worktree of a repository whose
+// main checkout is registered first, session-less and open: a repository's
+// lead is never backlogged or closed, so a test that closes or backlogs its
+// workspace needs one that is not the lead.
+func (h *harness) linkedWorkspace(t *testing.T) (ids.WorkspaceID, string) {
+	t.Helper()
+	repoDir := t.TempDir()
+	if _, _, err := h.db.RegisterWorkspace(context.Background(), repoDir, wsm.RegisterFacts{
+		Name: filepath.Base(repoDir), Branch: "master", ParentBranch: "master", RepoDir: repoDir,
+	}); err != nil {
+		t.Fatalf("RegisterWorkspace(main): %v", err)
+	}
+	return h.workspaceAt(t, t.TempDir(), repoDir)
+}
+
+// workspaceAt registers the workspace at dir, in the repository whose main
+// checkout is repoDir, served by this daemon with a live shim.
+func (h *harness) workspaceAt(t *testing.T, dir, repoDir string) (ids.WorkspaceID, string) {
+	t.Helper()
 	ws, _, err := h.db.RegisterWorkspace(context.Background(), dir, wsm.RegisterFacts{
-		Name: filepath.Base(dir), Branch: "feature", ParentBranch: "master", RepoDir: dir,
+		Name: filepath.Base(dir), Branch: "feature", ParentBranch: "master", RepoDir: repoDir,
 	})
 	if err != nil {
 		t.Fatalf("RegisterWorkspace: %v", err)

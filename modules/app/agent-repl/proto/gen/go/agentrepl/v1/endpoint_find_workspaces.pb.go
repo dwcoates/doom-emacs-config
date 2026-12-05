@@ -1794,8 +1794,8 @@ type FoundWorkspaceClosedHow_Killed struct {
 }
 
 type FoundWorkspaceClosedHow_Folded struct {
-	// Folded into another child of its production mediator, which took over
-	// its work (UpdateProductionMediation's fold).
+	// Folded into another child of its repository lead, which took over
+	// its work (UpdateProductionCheck's fold).
 	Folded *FoundWorkspaceClosedHowFolded `protobuf:"bytes,3,opt,name=folded,proto3,oneof"`
 }
 

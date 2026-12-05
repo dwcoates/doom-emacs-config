@@ -14,7 +14,7 @@ import (
 )
 
 // A DEPLOY MEDIATOR'S FIX AT ITS GATE (frontend.v1.FeedFixGate; owner ruling,
-// 2026-11-19). The full gate remediationGate runs on the mediator's branch is
+// 2026-11-19). The full gate remediationGate runs on the lead's branch is
 // drawn in the MEDIATOR'S OWN FEED as it runs: one card per gate attempt, the
 // merge bubble's head over the tests tab's run output. Its lines are read by
 // the same suiteTracker a queue merge's gate reads its lines through, so the
@@ -23,14 +23,14 @@ import (
 // fixGateLabel is the card's head label.
 const fixGateLabel = "testing the fix"
 
-// fixGateLog names the log of attempt ROUND of deploy mediator WS's gate: its
-// token is the mediator and the attempt, which TestLogPath resolves for the
-// mediator's own feed.
+// fixGateLog names the log of attempt ROUND of merge queue lead WS's gate: its
+// token is the lead and the attempt, which TestLogPath resolves for the
+// lead's own feed.
 func (o *orchestrator) fixGateLog(ws ids.WorkspaceID, round int) testLog {
 	return o.testsLogOf(string(ws), round)
 }
 
-// fixGateRun is one attempt of a mediator's fix at its gate, as its card
+// fixGateRun is one attempt of a lead's fix at its gate, as its card
 // draws it.
 type fixGateRun struct {
 	o       *orchestrator
@@ -94,7 +94,7 @@ func (g *fixGateRun) settled(outcome any) *frontendv1.FeedFixGate {
 }
 
 // publish draws CARD, with the head and the run's tests view, in the
-// mediator's root feed under the attempt's own row. WRITTEN reports that the
+// lead's root feed under the attempt's own row. WRITTEN reports that the
 // run's log is on disk, so the card links it.
 func (g *fixGateRun) publish(card *frontendv1.FeedFixGate, written bool) {
 	var link *frontendv1.FeedMergeTestLog
@@ -119,11 +119,11 @@ func fixGateRow(f wsm.RemediationFinish, attempt int, card *frontendv1.FeedFixGa
 		&frontendv1.FeedTurnActivity{Unit: &frontendv1.FeedTurnActivity_FixGate{FixGate: card}})
 }
 
-// fixGateLogPath resolves deploy mediator WS's own gate log for ROUND, or
-// answers false when WS is no deploy mediator (TestLogPath).
+// fixGateLogPath resolves merge queue lead WS's own gate log for ROUND, or
+// answers false when WS is no merge queue lead (TestLogPath).
 func (o *orchestrator) fixGateLogPath(ctx context.Context, ws ids.WorkspaceID, round int) (string, bool, error) {
-	_, isMediator, err := o.queueOfLead(ctx, wsm.SpaceMergeQueue, ws)
-	if err != nil || !isMediator {
+	_, isLead, err := o.queueOfLead(ctx, wsm.SpaceMergeQueue, ws)
+	if err != nil || !isLead {
 		return "", false, err
 	}
 	return o.fixGateLog(ws, round).path, true, nil

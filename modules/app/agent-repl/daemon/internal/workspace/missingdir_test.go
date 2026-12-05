@@ -131,6 +131,34 @@ func TestSettleMissingDirectoryLeavesAWorkspaceThatOwesANuke(t *testing.T) {
 	}
 }
 
+func TestSettleMissingDirectoryLeavesARepositorysLeadOpen(t *testing.T) {
+	// Arrange: the repository's main checkout is gone, its branch with it.
+	f := newFixture(t)
+	ws := goneWorkspace(t, f)
+	ws = f.db.workspaces["w1"]
+	ws.Leads = wsm.SpaceRepository
+	f.db.with(ws)
+
+	// Act.
+	restored, err := f.verbs.SettleMissingDirectory(context.Background(), testMissingDirOp, ws, errGone)
+
+	// Assert: never closed, never restored, and said at ERROR.
+	if err != nil || restored {
+		t.Fatalf("SettleMissingDirectory = (%v, %v), want (false, nil)", restored, err)
+	}
+	if closures := f.db.closures["w1"]; len(closures) != 0 {
+		t.Fatalf("closures = %+v, want none: a repository's lead never closes", closures)
+	}
+	for _, call := range f.git.gitCalls {
+		if strings.HasPrefix(call, "restore ") {
+			t.Fatalf("git calls = %v, want no restore", f.git.gitCalls)
+		}
+	}
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: testMissingDirOp, Message: "the repository's main checkout is gone; its lead stays open until the repository is retired"}); !ok {
+		t.Fatalf("records = %+v, want the gone checkout recorded at error", f.log.logger.Records())
+	}
+}
+
 // TestSettleMissingDirectoryLeavesAWorkspaceThatOwesItsWorktree pins that a
 // lead whose worktree is still owed is neither restored nor closed: its
 // directory was never made, and its owed create makes it.

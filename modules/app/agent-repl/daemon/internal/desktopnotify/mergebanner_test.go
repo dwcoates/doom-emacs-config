@@ -119,26 +119,26 @@ func TestMergeEndString(t *testing.T) {
 	}
 }
 
-func TestMergeBannersMediatedPostsTheMediatorsBanner(t *testing.T) {
+func TestMergeBannersCheckedPostsTheLeadsBanner(t *testing.T) {
 	// Arrange
 	m, poster, _ := newMergeBanners()
 
 	// Act
-	m.Mediated("ws1", "the deploy's page boots regressed")
+	m.Checked("ws1", "the deploy's page boots regressed")
 
 	// Assert
 	want := Banner{Title: "🩺 my-ws", Body: "the deploy's page boots regressed"}
-	if len(poster.banners) != 1 || poster.banners[0] != want || poster.kinds[0] != KindDeployMediated || poster.workspaces[0] != "ws1" || !poster.regardless[0] {
-		t.Fatalf("posted %+v (kinds %v, workspaces %v, regardless %v), want %+v as %s for ws1, regardless of focus", poster.banners, poster.kinds, poster.workspaces, poster.regardless, want, KindDeployMediated)
+	if len(poster.banners) != 1 || poster.banners[0] != want || poster.kinds[0] != KindDeployChecked || poster.workspaces[0] != "ws1" || !poster.regardless[0] {
+		t.Fatalf("posted %+v (kinds %v, workspaces %v, regardless %v), want %+v as %s for ws1, regardless of focus", poster.banners, poster.kinds, poster.workspaces, poster.regardless, want, KindDeployChecked)
 	}
 }
 
-func TestDeployMediatedTitleLeadsWithTheMediationMark(t *testing.T) {
+func TestDeployCheckedTitleLeadsWithTheDeployCheckMark(t *testing.T) {
 	// Act
-	got := DeployMediatedTitle("deploy-mediator")
+	got := DeployCheckedTitle("deploy-mediator")
 
 	// Assert
 	if got != "🩺 deploy-mediator" {
-		t.Fatalf("DeployMediatedTitle = %q, want the mediation mark before the mediator's name", got)
+		t.Fatalf("DeployCheckedTitle = %q, want the deploy check mark before the lead's name", got)
 	}
 }

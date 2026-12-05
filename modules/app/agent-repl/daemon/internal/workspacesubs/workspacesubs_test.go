@@ -231,14 +231,14 @@ func TestEachEdgeIsToldToTheSubscribersThatAskedForIt(t *testing.T) {
 			words: "was killed: its session was force-stopped, and its worktree, branch and records are kept."},
 		{name: "a nuke", edge: func(s *Service) { s.Closed(wsm.Workspace{ID: followed}, wsm.HowNuked) }, event: wsm.WorkspaceEventClosed,
 			words: "was nuked: its worktree, branch and record are destroyed"},
-		{name: "a deploy the mediator approved", edge: func(s *Service) {
+		{name: "a deploy the lead approved", edge: func(s *Service) {
 			s.DeployJudged(merge.DeployJudgment{Repo: "repo", Landed: []ids.WorkspaceID{followed}, Approved: true, Outcome: "approved"})
 		}, event: wsm.WorkspaceEventDeployed,
 			words: "deployed: its change is merged and, where its repository's deploy is checked, the check approved it."},
-		{name: "a deploy the mediator never approved", edge: func(s *Service) {
+		{name: "a deploy the lead never approved", edge: func(s *Service) {
 			s.DeployJudged(merge.DeployJudgment{Repo: "repo", Landed: []ids.WorkspaceID{followed}, Outcome: "escalated"})
 		}, event: wsm.WorkspaceEventDeployed,
-			words: "landed, but its deploy failed (the deploy mediator never approved it, ending its check as escalated): its change is not known to be running."},
+			words: "landed, but its deploy failed (the merge queue lead never approved it, ending its check as escalated): its change is not known to be running."},
 		{name: "an eviction", edge: func(s *Service) { s.Evicted(followed, "pick failed") }, event: wsm.WorkspaceEventEvicted,
 			words: "had its merge leave the queue without landing (pick failed)."},
 		{name: "a cold gate", edge: func(s *Service) { s.ColdGated(followed) }, event: wsm.WorkspaceEventColdGated,
@@ -901,7 +901,7 @@ func TestALandedOneShotAskingToCompactNoRequesterPanics(t *testing.T) {
 	f.s.compactRequester(context.Background(), f.prompts, followed)
 }
 
-func TestAParentsLandingUpdateWaitsForTheDeployMediatorsVerdictOnlyForAJudgedLanding(t *testing.T) {
+func TestAParentsLandingUpdateWaitsForTheMergeQueueLeadsVerdictOnlyForAJudgedLanding(t *testing.T) {
 	tests := []struct {
 		name       string
 		awaits     bool
@@ -999,7 +999,7 @@ func TestTheVerdictOnAJudgedLandingIsToldToWhoeverFollowsItsDeployedChange(t *te
 				t.Fatalf("notice = %q, want it to start %q", f.prompts.got[0].text, tt.want)
 			}
 			if told && !tt.approved && !strings.Contains(f.prompts.got[0].text, "never approved it") {
-				t.Fatalf("notice = %q, want it to say the mediator never approved it", f.prompts.got[0].text)
+				t.Fatalf("notice = %q, want it to say the lead never approved it", f.prompts.got[0].text)
 			}
 			if spent := len(f.subs.updated) == 1; spent != tt.wantSpent {
 				t.Fatalf("spent = %v, want %v", spent, tt.wantSpent)

@@ -41,7 +41,7 @@ const (
 // resolving_conflicts; every other merge out of line awaits its repair's slot.
 // A LANDED MERGE WHOSE DEPLOY A DEPLOY CHECK IS OWED OF
 // (repoconfig.v1.LifecycleConfig.deploy_checks) stays listed as running its
-// deploying step until the check ends: the deploy mediator approves,
+// deploying step until the check ends: the merge queue lead approves,
 // escalates or dispatches, or the check is released without its word. It
 // stands at the front, ahead of the line, and holds the queue's head from its
 // landing until then, so no merge of the line runs beside it.
@@ -860,7 +860,7 @@ type MergeQueueStatusAdvance struct {
 	//
 	//	*MergeQueueStatusAdvance_Running
 	//	*MergeQueueStatusAdvance_Paused
-	//	*MergeQueueStatusAdvance_Mediating
+	//	*MergeQueueStatusAdvance_Checking
 	State         isMergeQueueStatusAdvance_State `protobuf_oneof:"state"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -921,10 +921,10 @@ func (x *MergeQueueStatusAdvance) GetPaused() *MergeQueueStatusAdvancePaused {
 	return nil
 }
 
-func (x *MergeQueueStatusAdvance) GetMediating() *MergeQueueStatusAdvanceMediating {
+func (x *MergeQueueStatusAdvance) GetChecking() *MergeQueueStatusAdvanceChecking {
 	if x != nil {
-		if x, ok := x.State.(*MergeQueueStatusAdvance_Mediating); ok {
-			return x.Mediating
+		if x, ok := x.State.(*MergeQueueStatusAdvance_Checking); ok {
+			return x.Checking
 		}
 	}
 	return nil
@@ -945,20 +945,20 @@ type MergeQueueStatusAdvance_Paused struct {
 	Paused *MergeQueueStatusAdvancePaused `protobuf:"bytes,2,opt,name=paused,proto3,oneof"`
 }
 
-type MergeQueueStatusAdvance_Mediating struct {
+type MergeQueueStatusAdvance_Checking struct {
 	// The queue's head waits on the check of the last deploy
 	// (repoconfig.v1.LifecycleConfig.deploy_checks): merges still join it
 	// and keep their work in flight, but none lands until the chain's intake
 	// approves or escalates. A paused queue answers `paused` even while a
 	// check is owed.
-	Mediating *MergeQueueStatusAdvanceMediating `protobuf:"bytes,3,opt,name=mediating,proto3,oneof"`
+	Checking *MergeQueueStatusAdvanceChecking `protobuf:"bytes,3,opt,name=checking,json=mediating,proto3,oneof"`
 }
 
 func (*MergeQueueStatusAdvance_Running) isMergeQueueStatusAdvance_State() {}
 
 func (*MergeQueueStatusAdvance_Paused) isMergeQueueStatusAdvance_State() {}
 
-func (*MergeQueueStatusAdvance_Mediating) isMergeQueueStatusAdvance_State() {}
+func (*MergeQueueStatusAdvance_Checking) isMergeQueueStatusAdvance_State() {}
 
 // Advancing. No fields.
 type MergeQueueStatusAdvanceRunning struct {
@@ -1036,43 +1036,43 @@ func (*MergeQueueStatusAdvancePaused) Descriptor() ([]byte, []int) {
 
 // Held for a deploy check. Tags 1 (`mediator`) and 2 (`name`) named the
 // standing mediator workspace, which per-chain workspaces replace.
-type MergeQueueStatusAdvanceMediating struct {
+type MergeQueueStatusAdvanceChecking struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// REQUIRED. Where the check stands; the arm IS the stage.
 	//
 	// Types that are valid to be assigned to Stage:
 	//
-	//	*MergeQueueStatusAdvanceMediating_RollingOut
-	//	*MergeQueueStatusAdvanceMediating_Assessing
-	//	*MergeQueueStatusAdvanceMediating_Fixing
-	//	*MergeQueueStatusAdvanceMediating_Escalated
-	Stage isMergeQueueStatusAdvanceMediating_Stage `protobuf_oneof:"stage"`
+	//	*MergeQueueStatusAdvanceChecking_RollingOut
+	//	*MergeQueueStatusAdvanceChecking_Assessing
+	//	*MergeQueueStatusAdvanceChecking_Fixing
+	//	*MergeQueueStatusAdvanceChecking_Escalated
+	Stage isMergeQueueStatusAdvanceChecking_Stage `protobuf_oneof:"stage"`
 	// How many remediations the chain has deployed in a row so far, 0 for a
 	// chain's first deploy.
 	RemediationsInARow uint32 `protobuf:"varint,6,opt,name=remediations_in_a_row,json=remediationsInARow,proto3" json:"remediations_in_a_row,omitempty"`
-	// The repository's deploy mediator: the one workspace that checks every
+	// The repository's merge queue lead: the one workspace that checks every
 	// deploy, fixes what it dispatches and settles an escalation with the
 	// user, whatever the stage. UNSET only while the repository's first check
-	// rolls out, before the mediator is made for it.
-	DeployMediator *v1.WorkspaceRef `protobuf:"bytes,8,opt,name=deploy_mediator,json=deployMediator,proto3,oneof" json:"deploy_mediator,omitempty"`
+	// rolls out, before the lead is made for it.
+	MergeQueueLead *v1.WorkspaceRef `protobuf:"bytes,8,opt,name=merge_queue_lead,json=deployMediator,proto3,oneof" json:"merge_queue_lead,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
-func (x *MergeQueueStatusAdvanceMediating) Reset() {
-	*x = MergeQueueStatusAdvanceMediating{}
+func (x *MergeQueueStatusAdvanceChecking) Reset() {
+	*x = MergeQueueStatusAdvanceChecking{}
 	mi := &file_agentrepl_v1_merge_queue_status_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *MergeQueueStatusAdvanceMediating) String() string {
+func (x *MergeQueueStatusAdvanceChecking) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*MergeQueueStatusAdvanceMediating) ProtoMessage() {}
+func (*MergeQueueStatusAdvanceChecking) ProtoMessage() {}
 
-func (x *MergeQueueStatusAdvanceMediating) ProtoReflect() protoreflect.Message {
+func (x *MergeQueueStatusAdvanceChecking) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_merge_queue_status_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1084,124 +1084,124 @@ func (x *MergeQueueStatusAdvanceMediating) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use MergeQueueStatusAdvanceMediating.ProtoReflect.Descriptor instead.
-func (*MergeQueueStatusAdvanceMediating) Descriptor() ([]byte, []int) {
+// Deprecated: Use MergeQueueStatusAdvanceChecking.ProtoReflect.Descriptor instead.
+func (*MergeQueueStatusAdvanceChecking) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_merge_queue_status_proto_rawDescGZIP(), []int{16}
 }
 
-func (x *MergeQueueStatusAdvanceMediating) GetStage() isMergeQueueStatusAdvanceMediating_Stage {
+func (x *MergeQueueStatusAdvanceChecking) GetStage() isMergeQueueStatusAdvanceChecking_Stage {
 	if x != nil {
 		return x.Stage
 	}
 	return nil
 }
 
-func (x *MergeQueueStatusAdvanceMediating) GetRollingOut() *MergeQueueStatusAdvanceMediatingRollingOut {
+func (x *MergeQueueStatusAdvanceChecking) GetRollingOut() *MergeQueueStatusAdvanceCheckingRollingOut {
 	if x != nil {
-		if x, ok := x.Stage.(*MergeQueueStatusAdvanceMediating_RollingOut); ok {
+		if x, ok := x.Stage.(*MergeQueueStatusAdvanceChecking_RollingOut); ok {
 			return x.RollingOut
 		}
 	}
 	return nil
 }
 
-func (x *MergeQueueStatusAdvanceMediating) GetAssessing() *MergeQueueStatusAdvanceMediatingAssessing {
+func (x *MergeQueueStatusAdvanceChecking) GetAssessing() *MergeQueueStatusAdvanceCheckingAssessing {
 	if x != nil {
-		if x, ok := x.Stage.(*MergeQueueStatusAdvanceMediating_Assessing); ok {
+		if x, ok := x.Stage.(*MergeQueueStatusAdvanceChecking_Assessing); ok {
 			return x.Assessing
 		}
 	}
 	return nil
 }
 
-func (x *MergeQueueStatusAdvanceMediating) GetFixing() *MergeQueueStatusAdvanceMediatingFixing {
+func (x *MergeQueueStatusAdvanceChecking) GetFixing() *MergeQueueStatusAdvanceCheckingFixing {
 	if x != nil {
-		if x, ok := x.Stage.(*MergeQueueStatusAdvanceMediating_Fixing); ok {
+		if x, ok := x.Stage.(*MergeQueueStatusAdvanceChecking_Fixing); ok {
 			return x.Fixing
 		}
 	}
 	return nil
 }
 
-func (x *MergeQueueStatusAdvanceMediating) GetEscalated() *MergeQueueStatusAdvanceMediatingEscalated {
+func (x *MergeQueueStatusAdvanceChecking) GetEscalated() *MergeQueueStatusAdvanceCheckingEscalated {
 	if x != nil {
-		if x, ok := x.Stage.(*MergeQueueStatusAdvanceMediating_Escalated); ok {
+		if x, ok := x.Stage.(*MergeQueueStatusAdvanceChecking_Escalated); ok {
 			return x.Escalated
 		}
 	}
 	return nil
 }
 
-func (x *MergeQueueStatusAdvanceMediating) GetRemediationsInARow() uint32 {
+func (x *MergeQueueStatusAdvanceChecking) GetRemediationsInARow() uint32 {
 	if x != nil {
 		return x.RemediationsInARow
 	}
 	return 0
 }
 
-func (x *MergeQueueStatusAdvanceMediating) GetDeployMediator() *v1.WorkspaceRef {
+func (x *MergeQueueStatusAdvanceChecking) GetMergeQueueLead() *v1.WorkspaceRef {
 	if x != nil {
-		return x.DeployMediator
+		return x.MergeQueueLead
 	}
 	return nil
 }
 
-type isMergeQueueStatusAdvanceMediating_Stage interface {
-	isMergeQueueStatusAdvanceMediating_Stage()
+type isMergeQueueStatusAdvanceChecking_Stage interface {
+	isMergeQueueStatusAdvanceChecking_Stage()
 }
 
-type MergeQueueStatusAdvanceMediating_RollingOut struct {
+type MergeQueueStatusAdvanceChecking_RollingOut struct {
 	// The deploy is still rolling out, so nobody is checking it yet.
-	RollingOut *MergeQueueStatusAdvanceMediatingRollingOut `protobuf:"bytes,3,opt,name=rolling_out,json=rollingOut,proto3,oneof"`
+	RollingOut *MergeQueueStatusAdvanceCheckingRollingOut `protobuf:"bytes,3,opt,name=rolling_out,json=rollingOut,proto3,oneof"`
 }
 
-type MergeQueueStatusAdvanceMediating_Assessing struct {
-	// The deploy mediator is checking the deploy.
-	Assessing *MergeQueueStatusAdvanceMediatingAssessing `protobuf:"bytes,4,opt,name=assessing,proto3,oneof"`
+type MergeQueueStatusAdvanceChecking_Assessing struct {
+	// The merge queue lead is checking the deploy.
+	Assessing *MergeQueueStatusAdvanceCheckingAssessing `protobuf:"bytes,4,opt,name=assessing,proto3,oneof"`
 }
 
-type MergeQueueStatusAdvanceMediating_Fixing struct {
-	// The deploy mediator is fixing what it dispatched to itself; no new
+type MergeQueueStatusAdvanceChecking_Fixing struct {
+	// The merge queue lead is fixing what it dispatched to itself; no new
 	// speculative work starts in the queue until its fix lands.
-	Fixing *MergeQueueStatusAdvanceMediatingFixing `protobuf:"bytes,5,opt,name=fixing,proto3,oneof"`
+	Fixing *MergeQueueStatusAdvanceCheckingFixing `protobuf:"bytes,5,opt,name=fixing,proto3,oneof"`
 }
 
-type MergeQueueStatusAdvanceMediating_Escalated struct {
+type MergeQueueStatusAdvanceChecking_Escalated struct {
 	// The check was escalated, and the queue waits on the user until the
-	// mediator's fix deploys and is approved or the user releases the hold;
+	// lead's fix deploys and is approved or the user releases the hold;
 	// no check of a later deploy decides it.
-	Escalated *MergeQueueStatusAdvanceMediatingEscalated `protobuf:"bytes,7,opt,name=escalated,proto3,oneof"`
+	Escalated *MergeQueueStatusAdvanceCheckingEscalated `protobuf:"bytes,7,opt,name=escalated,proto3,oneof"`
 }
 
-func (*MergeQueueStatusAdvanceMediating_RollingOut) isMergeQueueStatusAdvanceMediating_Stage() {}
+func (*MergeQueueStatusAdvanceChecking_RollingOut) isMergeQueueStatusAdvanceChecking_Stage() {}
 
-func (*MergeQueueStatusAdvanceMediating_Assessing) isMergeQueueStatusAdvanceMediating_Stage() {}
+func (*MergeQueueStatusAdvanceChecking_Assessing) isMergeQueueStatusAdvanceChecking_Stage() {}
 
-func (*MergeQueueStatusAdvanceMediating_Fixing) isMergeQueueStatusAdvanceMediating_Stage() {}
+func (*MergeQueueStatusAdvanceChecking_Fixing) isMergeQueueStatusAdvanceChecking_Stage() {}
 
-func (*MergeQueueStatusAdvanceMediating_Escalated) isMergeQueueStatusAdvanceMediating_Stage() {}
+func (*MergeQueueStatusAdvanceChecking_Escalated) isMergeQueueStatusAdvanceChecking_Stage() {}
 
-// Rolling out: the deploy has not finished, so the mediator is not told yet.
-type MergeQueueStatusAdvanceMediatingRollingOut struct {
+// Rolling out: the deploy has not finished, so the lead is not told yet.
+type MergeQueueStatusAdvanceCheckingRollingOut struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *MergeQueueStatusAdvanceMediatingRollingOut) Reset() {
-	*x = MergeQueueStatusAdvanceMediatingRollingOut{}
+func (x *MergeQueueStatusAdvanceCheckingRollingOut) Reset() {
+	*x = MergeQueueStatusAdvanceCheckingRollingOut{}
 	mi := &file_agentrepl_v1_merge_queue_status_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *MergeQueueStatusAdvanceMediatingRollingOut) String() string {
+func (x *MergeQueueStatusAdvanceCheckingRollingOut) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*MergeQueueStatusAdvanceMediatingRollingOut) ProtoMessage() {}
+func (*MergeQueueStatusAdvanceCheckingRollingOut) ProtoMessage() {}
 
-func (x *MergeQueueStatusAdvanceMediatingRollingOut) ProtoReflect() protoreflect.Message {
+func (x *MergeQueueStatusAdvanceCheckingRollingOut) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_merge_queue_status_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1213,32 +1213,32 @@ func (x *MergeQueueStatusAdvanceMediatingRollingOut) ProtoReflect() protoreflect
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use MergeQueueStatusAdvanceMediatingRollingOut.ProtoReflect.Descriptor instead.
-func (*MergeQueueStatusAdvanceMediatingRollingOut) Descriptor() ([]byte, []int) {
+// Deprecated: Use MergeQueueStatusAdvanceCheckingRollingOut.ProtoReflect.Descriptor instead.
+func (*MergeQueueStatusAdvanceCheckingRollingOut) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_merge_queue_status_proto_rawDescGZIP(), []int{17}
 }
 
-// Assessing: the mediator was told of the deploy and has not decided it.
-type MergeQueueStatusAdvanceMediatingAssessing struct {
+// Assessing: the lead was told of the deploy and has not decided it.
+type MergeQueueStatusAdvanceCheckingAssessing struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *MergeQueueStatusAdvanceMediatingAssessing) Reset() {
-	*x = MergeQueueStatusAdvanceMediatingAssessing{}
+func (x *MergeQueueStatusAdvanceCheckingAssessing) Reset() {
+	*x = MergeQueueStatusAdvanceCheckingAssessing{}
 	mi := &file_agentrepl_v1_merge_queue_status_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *MergeQueueStatusAdvanceMediatingAssessing) String() string {
+func (x *MergeQueueStatusAdvanceCheckingAssessing) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*MergeQueueStatusAdvanceMediatingAssessing) ProtoMessage() {}
+func (*MergeQueueStatusAdvanceCheckingAssessing) ProtoMessage() {}
 
-func (x *MergeQueueStatusAdvanceMediatingAssessing) ProtoReflect() protoreflect.Message {
+func (x *MergeQueueStatusAdvanceCheckingAssessing) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_merge_queue_status_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1250,33 +1250,33 @@ func (x *MergeQueueStatusAdvanceMediatingAssessing) ProtoReflect() protoreflect.
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use MergeQueueStatusAdvanceMediatingAssessing.ProtoReflect.Descriptor instead.
-func (*MergeQueueStatusAdvanceMediatingAssessing) Descriptor() ([]byte, []int) {
+// Deprecated: Use MergeQueueStatusAdvanceCheckingAssessing.ProtoReflect.Descriptor instead.
+func (*MergeQueueStatusAdvanceCheckingAssessing) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_merge_queue_status_proto_rawDescGZIP(), []int{18}
 }
 
-// Escalated: the mediator put the deploy before the user, in sight and in
+// Escalated: the lead put the deploy before the user, in sight and in
 // remote control.
-type MergeQueueStatusAdvanceMediatingEscalated struct {
+type MergeQueueStatusAdvanceCheckingEscalated struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *MergeQueueStatusAdvanceMediatingEscalated) Reset() {
-	*x = MergeQueueStatusAdvanceMediatingEscalated{}
+func (x *MergeQueueStatusAdvanceCheckingEscalated) Reset() {
+	*x = MergeQueueStatusAdvanceCheckingEscalated{}
 	mi := &file_agentrepl_v1_merge_queue_status_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *MergeQueueStatusAdvanceMediatingEscalated) String() string {
+func (x *MergeQueueStatusAdvanceCheckingEscalated) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*MergeQueueStatusAdvanceMediatingEscalated) ProtoMessage() {}
+func (*MergeQueueStatusAdvanceCheckingEscalated) ProtoMessage() {}
 
-func (x *MergeQueueStatusAdvanceMediatingEscalated) ProtoReflect() protoreflect.Message {
+func (x *MergeQueueStatusAdvanceCheckingEscalated) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_merge_queue_status_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1288,33 +1288,33 @@ func (x *MergeQueueStatusAdvanceMediatingEscalated) ProtoReflect() protoreflect.
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use MergeQueueStatusAdvanceMediatingEscalated.ProtoReflect.Descriptor instead.
-func (*MergeQueueStatusAdvanceMediatingEscalated) Descriptor() ([]byte, []int) {
+// Deprecated: Use MergeQueueStatusAdvanceCheckingEscalated.ProtoReflect.Descriptor instead.
+func (*MergeQueueStatusAdvanceCheckingEscalated) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_merge_queue_status_proto_rawDescGZIP(), []int{19}
 }
 
-// Fixing: the mediator dispatched the deploy's problems to itself and is
+// Fixing: the lead dispatched the deploy's problems to itself and is
 // fixing them, in sight in its repository's section.
-type MergeQueueStatusAdvanceMediatingFixing struct {
+type MergeQueueStatusAdvanceCheckingFixing struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *MergeQueueStatusAdvanceMediatingFixing) Reset() {
-	*x = MergeQueueStatusAdvanceMediatingFixing{}
+func (x *MergeQueueStatusAdvanceCheckingFixing) Reset() {
+	*x = MergeQueueStatusAdvanceCheckingFixing{}
 	mi := &file_agentrepl_v1_merge_queue_status_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *MergeQueueStatusAdvanceMediatingFixing) String() string {
+func (x *MergeQueueStatusAdvanceCheckingFixing) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*MergeQueueStatusAdvanceMediatingFixing) ProtoMessage() {}
+func (*MergeQueueStatusAdvanceCheckingFixing) ProtoMessage() {}
 
-func (x *MergeQueueStatusAdvanceMediatingFixing) ProtoReflect() protoreflect.Message {
+func (x *MergeQueueStatusAdvanceCheckingFixing) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_merge_queue_status_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1326,8 +1326,8 @@ func (x *MergeQueueStatusAdvanceMediatingFixing) ProtoReflect() protoreflect.Mes
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use MergeQueueStatusAdvanceMediatingFixing.ProtoReflect.Descriptor instead.
-func (*MergeQueueStatusAdvanceMediatingFixing) Descriptor() ([]byte, []int) {
+// Deprecated: Use MergeQueueStatusAdvanceCheckingFixing.ProtoReflect.Descriptor instead.
+func (*MergeQueueStatusAdvanceCheckingFixing) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_merge_queue_status_proto_rawDescGZIP(), []int{20}
 }
 
@@ -1895,29 +1895,29 @@ const file_agentrepl_v1_merge_queue_status_proto_rawDesc = "" +
 	")MergeQueueStatusOffQueueCauseFinishFailed\".\n" +
 	",MergeQueueStatusOffQueueCauseAheadDidNotLand\"3\n" +
 	"1MergeQueueStatusOffQueueCauseBackloggedAtColdGate\"%\n" +
-	"#MergeQueueStatusOffQueueCauseGaveUp\"\x83\x02\n" +
+	"#MergeQueueStatusOffQueueCauseGaveUp\"\x81\x02\n" +
 	"\x17MergeQueueStatusAdvance\x12H\n" +
 	"\arunning\x18\x01 \x01(\v2,.agentrepl.v1.MergeQueueStatusAdvanceRunningH\x00R\arunning\x12E\n" +
-	"\x06paused\x18\x02 \x01(\v2+.agentrepl.v1.MergeQueueStatusAdvancePausedH\x00R\x06paused\x12N\n" +
-	"\tmediating\x18\x03 \x01(\v2..agentrepl.v1.MergeQueueStatusAdvanceMediatingH\x00R\tmediatingB\a\n" +
+	"\x06paused\x18\x02 \x01(\v2+.agentrepl.v1.MergeQueueStatusAdvancePausedH\x00R\x06paused\x12L\n" +
+	"\bchecking\x18\x03 \x01(\v2-.agentrepl.v1.MergeQueueStatusAdvanceCheckingH\x00R\tmediatingB\a\n" +
 	"\x05state\" \n" +
 	"\x1eMergeQueueStatusAdvanceRunning\"\x1f\n" +
-	"\x1dMergeQueueStatusAdvancePaused\"\xb7\x04\n" +
-	" MergeQueueStatusAdvanceMediating\x12[\n" +
-	"\vrolling_out\x18\x03 \x01(\v28.agentrepl.v1.MergeQueueStatusAdvanceMediatingRollingOutH\x00R\n" +
-	"rollingOut\x12W\n" +
-	"\tassessing\x18\x04 \x01(\v27.agentrepl.v1.MergeQueueStatusAdvanceMediatingAssessingH\x00R\tassessing\x12N\n" +
-	"\x06fixing\x18\x05 \x01(\v24.agentrepl.v1.MergeQueueStatusAdvanceMediatingFixingH\x00R\x06fixing\x12W\n" +
-	"\tescalated\x18\a \x01(\v27.agentrepl.v1.MergeQueueStatusAdvanceMediatingEscalatedH\x00R\tescalated\x121\n" +
-	"\x15remediations_in_a_row\x18\x06 \x01(\rR\x12remediationsInARow\x12H\n" +
-	"\x0fdeploy_mediator\x18\b \x01(\v2\x1a.workspace.v1.WorkspaceRefH\x01R\x0edeployMediator\x88\x01\x01B\a\n" +
-	"\x05stageB\x12\n" +
-	"\x10_deploy_mediatorJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03R\bmediatorR\x04name\":\n" +
-	"*MergeQueueStatusAdvanceMediatingRollingOutJ\x04\b\x01\x10\x02R\x06intake\"9\n" +
-	")MergeQueueStatusAdvanceMediatingAssessingJ\x04\b\x01\x10\x02R\x06intake\"=\n" +
-	")MergeQueueStatusAdvanceMediatingEscalatedJ\x04\b\x01\x10\x02R\n" +
-	"escalation\"I\n" +
-	"&MergeQueueStatusAdvanceMediatingFixingJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03R\vremediationR\x06intake\"\xf1\x01\n" +
+	"\x1dMergeQueueStatusAdvancePaused\"\xb4\x04\n" +
+	"\x1fMergeQueueStatusAdvanceChecking\x12Z\n" +
+	"\vrolling_out\x18\x03 \x01(\v27.agentrepl.v1.MergeQueueStatusAdvanceCheckingRollingOutH\x00R\n" +
+	"rollingOut\x12V\n" +
+	"\tassessing\x18\x04 \x01(\v26.agentrepl.v1.MergeQueueStatusAdvanceCheckingAssessingH\x00R\tassessing\x12M\n" +
+	"\x06fixing\x18\x05 \x01(\v23.agentrepl.v1.MergeQueueStatusAdvanceCheckingFixingH\x00R\x06fixing\x12V\n" +
+	"\tescalated\x18\a \x01(\v26.agentrepl.v1.MergeQueueStatusAdvanceCheckingEscalatedH\x00R\tescalated\x121\n" +
+	"\x15remediations_in_a_row\x18\x06 \x01(\rR\x12remediationsInARow\x12I\n" +
+	"\x10merge_queue_lead\x18\b \x01(\v2\x1a.workspace.v1.WorkspaceRefH\x01R\x0edeployMediator\x88\x01\x01B\a\n" +
+	"\x05stageB\x13\n" +
+	"\x11_merge_queue_leadJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03R\bmediatorR\x04name\"9\n" +
+	")MergeQueueStatusAdvanceCheckingRollingOutJ\x04\b\x01\x10\x02R\x06intake\"8\n" +
+	"(MergeQueueStatusAdvanceCheckingAssessingJ\x04\b\x01\x10\x02R\x06intake\"<\n" +
+	"(MergeQueueStatusAdvanceCheckingEscalatedJ\x04\b\x01\x10\x02R\n" +
+	"escalation\"H\n" +
+	"%MergeQueueStatusAdvanceCheckingFixingJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03R\vremediationR\x06intake\"\xf1\x01\n" +
 	"\x15MergeQueueStatusEntry\x128\n" +
 	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -1973,11 +1973,11 @@ var file_agentrepl_v1_merge_queue_status_proto_goTypes = []any{
 	(*MergeQueueStatusAdvance)(nil),                           // 13: agentrepl.v1.MergeQueueStatusAdvance
 	(*MergeQueueStatusAdvanceRunning)(nil),                    // 14: agentrepl.v1.MergeQueueStatusAdvanceRunning
 	(*MergeQueueStatusAdvancePaused)(nil),                     // 15: agentrepl.v1.MergeQueueStatusAdvancePaused
-	(*MergeQueueStatusAdvanceMediating)(nil),                  // 16: agentrepl.v1.MergeQueueStatusAdvanceMediating
-	(*MergeQueueStatusAdvanceMediatingRollingOut)(nil),        // 17: agentrepl.v1.MergeQueueStatusAdvanceMediatingRollingOut
-	(*MergeQueueStatusAdvanceMediatingAssessing)(nil),         // 18: agentrepl.v1.MergeQueueStatusAdvanceMediatingAssessing
-	(*MergeQueueStatusAdvanceMediatingEscalated)(nil),         // 19: agentrepl.v1.MergeQueueStatusAdvanceMediatingEscalated
-	(*MergeQueueStatusAdvanceMediatingFixing)(nil),            // 20: agentrepl.v1.MergeQueueStatusAdvanceMediatingFixing
+	(*MergeQueueStatusAdvanceChecking)(nil),                   // 16: agentrepl.v1.MergeQueueStatusAdvanceChecking
+	(*MergeQueueStatusAdvanceCheckingRollingOut)(nil),         // 17: agentrepl.v1.MergeQueueStatusAdvanceCheckingRollingOut
+	(*MergeQueueStatusAdvanceCheckingAssessing)(nil),          // 18: agentrepl.v1.MergeQueueStatusAdvanceCheckingAssessing
+	(*MergeQueueStatusAdvanceCheckingEscalated)(nil),          // 19: agentrepl.v1.MergeQueueStatusAdvanceCheckingEscalated
+	(*MergeQueueStatusAdvanceCheckingFixing)(nil),             // 20: agentrepl.v1.MergeQueueStatusAdvanceCheckingFixing
 	(*MergeQueueStatusEntry)(nil),                             // 21: agentrepl.v1.MergeQueueStatusEntry
 	(*MergeQueueStatusEntryStage)(nil),                        // 22: agentrepl.v1.MergeQueueStatusEntryStage
 	(*MergeQueueStatusEntryStageFixingTests)(nil),             // 23: agentrepl.v1.MergeQueueStatusEntryStageFixingTests
@@ -2008,12 +2008,12 @@ var file_agentrepl_v1_merge_queue_status_proto_depIdxs = []int32{
 	12, // 15: agentrepl.v1.MergeQueueStatusOffQueueCause.gave_up:type_name -> agentrepl.v1.MergeQueueStatusOffQueueCauseGaveUp
 	14, // 16: agentrepl.v1.MergeQueueStatusAdvance.running:type_name -> agentrepl.v1.MergeQueueStatusAdvanceRunning
 	15, // 17: agentrepl.v1.MergeQueueStatusAdvance.paused:type_name -> agentrepl.v1.MergeQueueStatusAdvancePaused
-	16, // 18: agentrepl.v1.MergeQueueStatusAdvance.mediating:type_name -> agentrepl.v1.MergeQueueStatusAdvanceMediating
-	17, // 19: agentrepl.v1.MergeQueueStatusAdvanceMediating.rolling_out:type_name -> agentrepl.v1.MergeQueueStatusAdvanceMediatingRollingOut
-	18, // 20: agentrepl.v1.MergeQueueStatusAdvanceMediating.assessing:type_name -> agentrepl.v1.MergeQueueStatusAdvanceMediatingAssessing
-	20, // 21: agentrepl.v1.MergeQueueStatusAdvanceMediating.fixing:type_name -> agentrepl.v1.MergeQueueStatusAdvanceMediatingFixing
-	19, // 22: agentrepl.v1.MergeQueueStatusAdvanceMediating.escalated:type_name -> agentrepl.v1.MergeQueueStatusAdvanceMediatingEscalated
-	30, // 23: agentrepl.v1.MergeQueueStatusAdvanceMediating.deploy_mediator:type_name -> workspace.v1.WorkspaceRef
+	16, // 18: agentrepl.v1.MergeQueueStatusAdvance.checking:type_name -> agentrepl.v1.MergeQueueStatusAdvanceChecking
+	17, // 19: agentrepl.v1.MergeQueueStatusAdvanceChecking.rolling_out:type_name -> agentrepl.v1.MergeQueueStatusAdvanceCheckingRollingOut
+	18, // 20: agentrepl.v1.MergeQueueStatusAdvanceChecking.assessing:type_name -> agentrepl.v1.MergeQueueStatusAdvanceCheckingAssessing
+	20, // 21: agentrepl.v1.MergeQueueStatusAdvanceChecking.fixing:type_name -> agentrepl.v1.MergeQueueStatusAdvanceCheckingFixing
+	19, // 22: agentrepl.v1.MergeQueueStatusAdvanceChecking.escalated:type_name -> agentrepl.v1.MergeQueueStatusAdvanceCheckingEscalated
+	30, // 23: agentrepl.v1.MergeQueueStatusAdvanceChecking.merge_queue_lead:type_name -> workspace.v1.WorkspaceRef
 	30, // 24: agentrepl.v1.MergeQueueStatusEntry.workspace:type_name -> workspace.v1.WorkspaceRef
 	22, // 25: agentrepl.v1.MergeQueueStatusEntry.stage:type_name -> agentrepl.v1.MergeQueueStatusEntryStage
 	27, // 26: agentrepl.v1.MergeQueueStatusEntryStage.waiting:type_name -> agentrepl.v1.MergeQueueStatusEntryStageWaiting
@@ -2049,13 +2049,13 @@ func file_agentrepl_v1_merge_queue_status_proto_init() {
 	file_agentrepl_v1_merge_queue_status_proto_msgTypes[13].OneofWrappers = []any{
 		(*MergeQueueStatusAdvance_Running)(nil),
 		(*MergeQueueStatusAdvance_Paused)(nil),
-		(*MergeQueueStatusAdvance_Mediating)(nil),
+		(*MergeQueueStatusAdvance_Checking)(nil),
 	}
 	file_agentrepl_v1_merge_queue_status_proto_msgTypes[16].OneofWrappers = []any{
-		(*MergeQueueStatusAdvanceMediating_RollingOut)(nil),
-		(*MergeQueueStatusAdvanceMediating_Assessing)(nil),
-		(*MergeQueueStatusAdvanceMediating_Fixing)(nil),
-		(*MergeQueueStatusAdvanceMediating_Escalated)(nil),
+		(*MergeQueueStatusAdvanceChecking_RollingOut)(nil),
+		(*MergeQueueStatusAdvanceChecking_Assessing)(nil),
+		(*MergeQueueStatusAdvanceChecking_Fixing)(nil),
+		(*MergeQueueStatusAdvanceChecking_Escalated)(nil),
 	}
 	file_agentrepl_v1_merge_queue_status_proto_msgTypes[22].OneofWrappers = []any{
 		(*MergeQueueStatusEntryStage_Waiting)(nil),

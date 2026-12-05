@@ -82,7 +82,7 @@ import { userRequester } from "../rpc/requester.js";
 import { isMalformedView } from "../rpc/malformed.js";
 import { crossCuttingSentence, refusalOf, type SentenceTable } from "../rpc/refuse.js";
 import type { WorkspaceHasOpenChildren, WorkspaceParentNotOpen } from "../../../proto/gen/ts/agentrepl/v1/family_pb";
-import { hasOpenChildrenSentence, mergeHasOpenChildrenSentence, parentNotOpenSentence } from "../rpc/family-refusal.js";
+import { hasOpenChildrenSentence, mergeHasOpenChildrenSentence, parentNotOpenSentence, repositoryLeadSentence } from "../rpc/family-refusal.js";
 import { SELECT_WORKSPACE_EXPECTED_ARMS, type RefusalCause } from "../rpc/refusal.js";
 import { contextAt, handoverAddress, standsAsHandover } from "./handover.js";
 import { requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
@@ -747,6 +747,8 @@ export function closeWorkspaceRefusal(cause: CauseOf<CloseWorkspaceError>): stri
       return "close refused: work in flight (see the footer)";
     case "hasOpenChildren":
       return hasOpenChildrenSentence(cause.value, "CloseWorkspaceError.has_open_children", "close");
+    case "repositoryLead":
+      return repositoryLeadSentence("close");
     default:
       return unreachableArm("CloseWorkspaceError.cause", cause.case);
   }
@@ -764,6 +766,8 @@ export function nukeWorkspaceRefusal(cause: CauseOf<NukeWorkspaceError>): string
       return `the thread could not be deleted: ${cause.value.detail}`;
     case "hasOpenChildren":
       return hasOpenChildrenSentence(cause.value, "NukeWorkspaceError.has_open_children", "nuke");
+    case "repositoryLead":
+      return repositoryLeadSentence("nuke");
     default:
       return unreachableArm("NukeWorkspaceError.cause", cause.case);
   }
@@ -777,6 +781,7 @@ export function nukeWorkspaceRefusal(cause: CauseOf<NukeWorkspaceError>): string
 export const KILL_WORKSPACE_SENTENCES = {
   hasOpenChildren: (v: WorkspaceHasOpenChildren) =>
     hasOpenChildrenSentence(v, "KillWorkspaceError.has_open_children", "kill"),
+  repositoryLead: () => repositoryLeadSentence("kill"),
 } satisfies SentenceTable;
 
 /**
@@ -788,6 +793,7 @@ export const SET_WORKSPACE_BACKLOGGED_SENTENCES = {
     hasOpenChildrenSentence(v, "SetWorkspaceBackloggedError.has_open_children", "hide"),
   parentNotOpen: (v: WorkspaceParentNotOpen) =>
     parentNotOpenSentence(v, "SetWorkspaceBackloggedError.parent_not_open", "show"),
+  repositoryLead: () => repositoryLeadSentence("hide"),
 } satisfies SentenceTable;
 
 /** KillWorkspace's refusal, worded from KILL_WORKSPACE_SENTENCES. */

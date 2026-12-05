@@ -84,7 +84,7 @@ type process struct {
 	Exit func(standDownReason)
 	// Died is every daemon of this state root the boot found dead without its
 	// orderly exit, each already recorded (readPredecessorDeath); empty
-	// otherwise. The boot owes the deploy mediator a check of them.
+	// otherwise. The boot owes the merge queue lead a check of them.
 	Died []predecessorDeath
 }
 
@@ -454,7 +454,7 @@ func run(ctx context.Context, opts options, h hooks) error {
 	// with a holder that panicked or was killed (daemonaddr.LiveOthers). Each
 	// death is recorded at ERROR with its panic, exactly once since the reap
 	// removes the file before it lets the lock go, and this boot owes the
-	// deploy mediator a check of them (mediationHook.deathReaped). A daemon.addr
+	// merge queue lead a check of them (deployCheckHook.deathReaped). A daemon.addr
 	// is no such evidence: it is shared between an incumbent and its successor
 	// across a yield, and Emacs may delete it. A joining successor reaps here a
 	// third daemon that died; its incumbent is alive and holds its lock.

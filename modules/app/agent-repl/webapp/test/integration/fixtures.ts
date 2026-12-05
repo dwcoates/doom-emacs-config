@@ -590,7 +590,7 @@ export const subagentResultUnit = (
 });
 
 /**
- * A deploy mediator's fix at its gate — `FeedTurnActivity.fix_gate`: attempt 1
+ * A merge queue lead's fix at its gate — `FeedTurnActivity.fix_gate`: attempt 1
  * of 3, its suites running, one suite reported so far.
  */
 export const fixGateUnit = (): ActivityUnit => ({

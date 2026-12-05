@@ -15,41 +15,41 @@ import (
 )
 
 // THE ESCALATION (owner rulings, 2026-11-15 and 2026-11-17). Every
-// escalation of a check -- the mediator's own, and the daemon's for it (a
+// escalation of a check -- the lead's own, and the daemon's for it (a
 // turn that decided nothing, a fix given up or closed) -- goes to the
-// repository's deploy mediator, shown, in remote control, and posts a
-// desktop notification whose click opens it. One escalated by the mediator
+// repository's merge queue lead, shown, in remote control, and posts a
+// desktop notification whose click opens it. One escalated by the lead
 // in its own turn is told nothing it said; any other is sent the summary
-// and the findings with their evidence. The mediator takes every
+// and the findings with their evidence. The lead takes every
 // escalation, so it knows each one it settled before.
 
-// BriefDeployEscalation is the brief that tells the mediator of an
+// BriefDeployEscalation is the brief that tells the lead of an
 // escalation the daemon made for it.
 const BriefDeployEscalation = "deploy-escalation"
 
-// BriefDeployCheckNotRun is the brief that tells the mediator a check could
+// BriefDeployCheckNotRun is the brief that tells the lead a check could
 // not run (roundFailed): what failed and why, and that nothing has looked at
 // the deploy. The escalation's own brief read as a finding about the deploy
 // (owner request, 2026-11-20).
 const BriefDeployCheckNotRun = "deploy-check-not-run"
 
 // escalate puts check M of queue Q before the user as SUMMARY with
-// PROBLEMS, in the queue's deploy mediator, answering it. SAID is whether
-// the mediator escalated in its own turn. Each failure is recorded at ERROR
+// PROBLEMS, in the queue's merge queue lead, answering it. SAID is whether
+// the lead escalated in its own turn. Each failure is recorded at ERROR
 // and answered.
 //
 // IT NEVER NOTIFIES THE USER: the user was notified as the escalation was
-// recorded (holdBrief, notifyHeld), whether or not this telling reaches the mediator, so
+// recorded (holdBrief, notifyHeld), whether or not this telling reaches the lead, so
 // a telling the next pass makes again (remakeHeldEscalation) notifies no one
 // a second time.
-func (o *orchestrator) escalate(ctx context.Context, q checkedQueue, m wsm.Mediation, told escalationBrief, window wsm.CheckWindow, said bool, fields dlog.Context) (ids.WorkspaceID, error) {
+func (o *orchestrator) escalate(ctx context.Context, q checkedQueue, m wsm.DeployCheck, told escalationBrief, window wsm.CheckWindow, said bool, fields dlog.Context) (ids.WorkspaceID, error) {
 	repoDir := q.repository.Dir
 	summary, problems := told.Summary, told.Problems
 	fields = withField(fields, "summary", summary)
 	// A TELLING THE DAEMON'S EXIT OR A HANDOVER CUT is no failure: the
-	// next daemon's pass tells it again (mediationFailed records it at INFO).
+	// next daemon's pass tells it again (deployCheckFailed records it at INFO).
 	failed := func(message logsite.Message, err error) (ids.WorkspaceID, error) {
-		o.mediationFailed(ctx, fields, message, err)
+		o.deployCheckFailed(ctx, fields, message, err)
 		return "", err
 	}
 	// THE MEDIATOR THAT ESCALATED IN ITS OWN TURN IS ONLY SHOWN, never
@@ -62,42 +62,42 @@ func (o *orchestrator) escalate(ctx context.Context, q checkedQueue, m wsm.Media
 	// and never readied: readying it (its worktree refreshed, its effort set)
 	// may be the very step whose failure it is told of, and a telling that
 	// readied it again would fail the same way at every pass, leaving the
-	// mediator told nothing (owner ruling, 2026-11-21: the mediator receives
+	// lead told nothing (owner ruling, 2026-11-21: the lead receives
 	// every failure of a check's round). Its brief is queued behind any turn
 	// it runs, so it is told whether or not it was told of the check before.
 	var escalation standing
 	var err error
 	if said || told.NotRun != nil {
-		escalation, err = o.showMediator(ctx, deployRole, q, fields)
+		escalation, err = o.showLead(ctx, deployRole, q, fields)
 	} else {
-		escalation, err = o.readyMediator(ctx, deployRole, q, fields)
+		escalation, err = o.readyLead(ctx, deployRole, q, fields)
 	}
 	if err != nil {
-		return failed(logsite.Msg("the deploy mediator could not be readied for the escalation; it is not told, and the next pass tells it"), err)
+		return failed(logsite.Msg("the merge queue lead could not be readied for the escalation; it is not told, and the next pass tells it"), err)
 	}
 	fields["workspace"] = string(escalation.ws)
 	// THE MEDIATOR THAT ESCALATED IN ITS OWN TURN TELLS THE USER ITSELF, as
 	// its rules say: it is shown, with no brief.
 	if said {
-		o.deps.Log.Global().Info(opMediation, "the mediator escalated in its own turn; it is shown and the user notified", withField(fields, "problems", len(problems)))
+		o.deps.Log.Global().Info(opDeployCheck, "the lead escalated in its own turn; it is shown and the user notified", withField(fields, "problems", len(problems)))
 		return escalation.ws, nil
 	}
 	brief, err := o.escalationBriefText(repoDir, m, told, window)
 	if err != nil {
-		return failed(logsite.Msg("the escalation's brief could not be composed; the mediator is not briefed, and the next pass tells it"), err)
+		return failed(logsite.Msg("the escalation's brief could not be composed; the lead is not briefed, and the next pass tells it"), err)
 	}
 	if _, err := o.submitCheckPrompt(ctx, escalation.ws, wsm.NewTurnID(), brief, conversationv1.PromptOrigin_PROMPT_ORIGIN_DEPLOY_MEDIATION); err != nil {
-		return failed(logsite.Msg("the escalation's brief could not be submitted to the mediator; the next pass tells it"), err)
+		return failed(logsite.Msg("the escalation's brief could not be submitted to the lead; the next pass tells it"), err)
 	}
-	o.deps.Log.Global().Info(opMediation, "the deploy is put before the user in the deploy mediator", withField(fields, "problems", len(problems)))
+	o.deps.Log.Global().Info(opDeployCheck, "the deploy is put before the user in the merge queue lead", withField(fields, "problems", len(problems)))
 	return escalation.ws, nil
 }
 
-// escalationBriefText is the brief that tells the mediator of escalated
+// escalationBriefText is the brief that tells the lead of escalated
 // check M of the repository at REPODIR: what failed, for a check that could
 // not run (BriefDeployCheckNotRun), and otherwise the summary and findings
 // it was escalated with beside WINDOW's older groups (BriefDeployEscalation).
-func (o *orchestrator) escalationBriefText(repoDir string, m wsm.Mediation, told escalationBrief, window wsm.CheckWindow) (string, error) {
+func (o *orchestrator) escalationBriefText(repoDir string, m wsm.DeployCheck, told escalationBrief, window wsm.CheckWindow) (string, error) {
 	started := m.OwedAt.UTC().Format(time.RFC3339)
 	if told.NotRun != nil {
 		return o.deps.Briefs(BriefDeployCheckNotRun, map[string]string{
@@ -118,7 +118,7 @@ func (o *orchestrator) escalationBriefText(repoDir string, m wsm.Mediation, told
 }
 
 // notRunStanding is how the brief of a check that could not run says where
-// the mediator stood when it failed (BriefDeployCheckNotRun's
+// the lead stood when it failed (BriefDeployCheckNotRun's
 // {{told_standing}}): TOLD when it was told of the check before the failure
 // (a lost await of its turn, a failed fixer watch), so it may have looked at
 // the deploy already, and otherwise before anything looked at it.

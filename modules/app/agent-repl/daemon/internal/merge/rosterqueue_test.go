@@ -705,7 +705,7 @@ func TestTheRosterQueueIsPausedByItsDeployCheckWhileTheCheckOrAFinishHoldsIt(t *
 			enqueue(t, h)
 			ctx := context.Background()
 			if tt.owe {
-				if _, err := h.db.OweMediation(ctx, h.repoKey(), epochPause, ""); err != nil {
+				if _, err := h.db.OweDeployCheck(ctx, h.repoKey(), epochPause, ""); err != nil {
 					t.Fatal(err)
 				}
 			}

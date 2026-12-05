@@ -28,15 +28,15 @@ func pauseProduction(t *testing.T, h *harness) ProductionPaused {
 // productionPaused answers whether the harness's repository stands paused.
 func productionPaused(t *testing.T, h *harness) bool {
 	t.Helper()
-	pause, err := h.db.checks.ProductionPauseOf(context.Background(), mediationKey(h))
+	pause, err := h.db.checks.ProductionPauseOf(context.Background(), deployCheckKey(h))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return pause.Paused
 }
 
-func TestPausingProductionStopsTheMediatorAtOnce(t *testing.T) {
-	// Arrange: the mediator was told of a due span and runs a turn.
+func TestPausingProductionStopsTheLeadAtOnce(t *testing.T) {
+	// Arrange: the lead was told of a due span and runs a turn.
 	h := production(t)
 	toldProduction(t, h)
 	h.interruptRunning = true
@@ -50,7 +50,7 @@ func TestPausingProductionStopsTheMediatorAtOnce(t *testing.T) {
 		if paused.Dropped != 1 {
 			t.Fatalf("Dropped = %d, want 1", paused.Dropped)
 		}
-		if c, err := h.db.ProductionCheckOf(context.Background(), mediationKey(h)); err != nil || c != nil {
+		if c, err := h.db.ProductionCheckOf(context.Background(), deployCheckKey(h)); err != nil || c != nil {
 			t.Fatalf("ProductionCheckOf = (%+v, %v), want none", c, err)
 		}
 	})
@@ -59,7 +59,7 @@ func TestPausingProductionStopsTheMediatorAtOnce(t *testing.T) {
 			t.Fatalf("superseded = %v, want the told turn", h.queue.superseded)
 		}
 	})
-	t.Run("the mediator's running turn is interrupted and named", func(t *testing.T) {
+	t.Run("the lead's running turn is interrupted and named", func(t *testing.T) {
 		if !slices.Equal(h.interrupted, []ids.WorkspaceID{"ws-fixer"}) || paused.Interrupted != "ws-fixer" {
 			t.Fatalf("interrupted %v, answered %q; want ws-fixer", h.interrupted, paused.Interrupted)
 		}
@@ -76,8 +76,8 @@ func TestPausingProductionStopsTheMediatorAtOnce(t *testing.T) {
 	})
 	t.Run("the pause is recorded with what it stopped", func(t *testing.T) {
 		rec, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opPauseProduction,
-			Message: "paused the repository's production checks: its undecided spans are dropped and its mediator is told none"})
-		if !ok || rec.Context["dropped_spans"] != 1 || rec.Context["interrupted"] != true || rec.Context["mediator"] != "ws-fixer" {
+			Message: "paused the repository's production checks: its undecided spans are dropped and its lead is told none"})
+		if !ok || rec.Context["dropped_spans"] != 1 || rec.Context["interrupted"] != true || rec.Context["lead"] != "ws-fixer" {
 			t.Fatalf("records = %v, want the pause at INFO with its dropped span and interrupt", h.logs.Records())
 		}
 	})
@@ -102,7 +102,7 @@ func TestALandingDuringAPauseOwesNoSpanAndCountsItPaused(t *testing.T) {
 	deployEnds(t, h, wsm.DeployFinished)
 
 	// Assert
-	if c, err := h.db.ProductionCheckOf(context.Background(), mediationKey(h)); err != nil || c != nil {
+	if c, err := h.db.ProductionCheckOf(context.Background(), deployCheckKey(h)); err != nil || c != nil {
 		t.Fatalf("ProductionCheckOf = (%+v, %v), want none while paused", c, err)
 	}
 	if !slices.Contains(h.meter.got, "production_check:paused:0") {
@@ -195,14 +195,14 @@ func TestPauseProductionForUserAnswersAFailedPause(t *testing.T) {
 	}
 }
 
-func TestAPausedRepositoryTellsItsMediatorNoSpan(t *testing.T) {
+func TestAPausedRepositoryTellsItsLeadNoSpan(t *testing.T) {
 	// Arrange: a span falls due, then the checks are paused.
 	h := production(t)
 	deployEnds(t, h, wsm.DeployFinished)
 	pauseProduction(t, h)
 
 	// Act
-	h.o.Mediate(context.Background())
+	h.o.Check(context.Background())
 
 	// Assert
 	if told := productionTellings(h); len(told) != 0 {
@@ -376,7 +376,7 @@ func TestAProductionPauseThatFailsSurfacesTheFailure(t *testing.T) {
 				t.Fatalf("err = %v, want the cause surfaced", err)
 			}
 			rec, ok := h.recordFor(dlog.LevelError, tc.op)
-			if !ok || !strings.Contains(fmt.Sprint(rec.Context), cause.Error()) || rec.Context["repo"] != string(mediationKey(h)) {
+			if !ok || !strings.Contains(fmt.Sprint(rec.Context), cause.Error()) || rec.Context["repo"] != string(deployCheckKey(h)) {
 				t.Fatalf("records = %v, want an ERROR under %s carrying the repository and the cause", h.logs.Records(), tc.op)
 			}
 			h.db.productionPauseErr = nil
@@ -387,7 +387,7 @@ func TestAProductionPauseThatFailsSurfacesTheFailure(t *testing.T) {
 	}
 }
 
-func TestAPausedMediatorDecidesAndFoldsNothing(t *testing.T) {
+func TestAPausedLeadDecidesAndFoldsNothing(t *testing.T) {
 	cases := []struct {
 		name string
 		act  func(h *harness) error
@@ -418,7 +418,7 @@ func TestAPausedMediatorDecidesAndFoldsNothing(t *testing.T) {
 	}
 }
 
-func TestAPauseReadThatFailsRefusesTheMediatorsAction(t *testing.T) {
+func TestAPauseReadThatFailsRefusesTheLeadsAction(t *testing.T) {
 	// Arrange
 	h := production(t)
 	toldProduction(t, h)
@@ -442,7 +442,7 @@ func TestAProductionTurnEndingUnderAPauseSaysItsSpanWasDropped(t *testing.T) {
 	h := production(t)
 	toldProduction(t, h)
 	q := productionQueueOf(t, h)
-	told, err := h.db.ProductionCheckOf(context.Background(), mediationKey(h))
+	told, err := h.db.ProductionCheckOf(context.Background(), deployCheckKey(h))
 	if err != nil || told == nil {
 		t.Fatalf("ProductionCheckOf = (%+v, %v)", told, err)
 	}
@@ -453,7 +453,7 @@ func TestAProductionTurnEndingUnderAPauseSaysItsSpanWasDropped(t *testing.T) {
 
 	// Assert
 	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opProduction,
-		Message: "the production mediator's turn ended under a pause; its span was dropped, never reviewed"}); !ok {
+		Message: "the repository lead's turn ended under a pause; its span was dropped, never reviewed"}); !ok {
 		t.Fatalf("records = %v, want the turn's end recorded as under a pause", h.logs.Records())
 	}
 }
@@ -468,11 +468,11 @@ func TestTheProductionStandingsSayWhatTheChipsDraw(t *testing.T) {
 		{name: "a repository that checks no production is absent", harness: checked, arrange: func(*testing.T, *harness) {},
 			want: map[ids.RepoID]ProductionStanding{}},
 		{name: "running checks name the repository's lead", harness: production, arrange: func(*testing.T, *harness) {},
-			want: map[ids.RepoID]ProductionStanding{theRepository: {On: true, Mediator: "ws-fixer", Dir: "<root>"}}},
-		{name: "paused checks name their mediator", harness: production, arrange: func(t *testing.T, h *harness) {
+			want: map[ids.RepoID]ProductionStanding{theRepository: {On: true, Lead: "ws-fixer", Dir: "<root>"}}},
+		{name: "paused checks name their lead", harness: production, arrange: func(t *testing.T, h *harness) {
 			toldProduction(t, h)
 			pauseProduction(t, h)
-		}, want: map[ids.RepoID]ProductionStanding{theRepository: {On: true, Paused: true, Mediator: "ws-fixer", Dir: "<root>"}}},
+		}, want: map[ids.RepoID]ProductionStanding{theRepository: {On: true, Paused: true, Lead: "ws-fixer", Dir: "<root>"}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -510,7 +510,7 @@ func TestProductionStandingsThatCannotBeReadAreAnError(t *testing.T) {
 	if !errors.Is(err, cause) {
 		t.Fatalf("err = %v, want the cause", err)
 	}
-	if rec, ok := h.recordFor(dlog.LevelError, "daemon.merge.production_standing"); !ok || rec.Context["repo"] != string(mediationKey(h)) {
+	if rec, ok := h.recordFor(dlog.LevelError, "daemon.merge.production_standing"); !ok || rec.Context["repo"] != string(deployCheckKey(h)) {
 		t.Fatalf("records = %v, want the failed read at ERROR naming the repository", h.logs.Records())
 	}
 }

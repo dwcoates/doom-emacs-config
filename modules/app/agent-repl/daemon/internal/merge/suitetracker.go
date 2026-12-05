@@ -17,7 +17,7 @@ import (
 // counts, the earlier runs its reused suites name, and the runner's wait for
 // a RAM disk seat. THE ONE READER OF A RUN'S LINES for every gate that draws
 // its tests: a queue merge's (gateRun, its bubble's tests tab) and a deploy
-// mediator's fix (fixGateRun, its FeedFixGate card), so the two never read a
+// lead's fix (fixGateRun, its FeedFixGate card), so the two never read a
 // line differently.
 type suiteTracker struct {
 	// nowMS stamps the start of a seat wait.

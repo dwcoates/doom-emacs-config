@@ -2233,6 +2233,20 @@ func TestADialedAdoptionClosesTheHealthyAttachsFaults(t *testing.T) {
 func freeLockAdoption(t *testing.T, h *harness) ids.WorkspaceID {
 	t.Helper()
 	ws, dir := h.workspace(t)
+	return freeLockAdoptionOf(t, h, ws, dir)
+}
+
+// freeLockAdoptionLinked is freeLockAdoption on a LINKED worktree, which a
+// test may close: a repository's lead is never backlogged or closed.
+func freeLockAdoptionLinked(t *testing.T, h *harness) ids.WorkspaceID {
+	t.Helper()
+	ws, dir := h.linkedWorkspace(t)
+	return freeLockAdoptionOf(t, h, ws, dir)
+}
+
+// freeLockAdoptionOf leaves ws, at dir, as freeLockAdoption describes.
+func freeLockAdoptionOf(t *testing.T, h *harness, ws ids.WorkspaceID, dir string) ids.WorkspaceID {
+	t.Helper()
 	h.setLock(dir, sessionlock.StateFree)
 	h.fleet.mu.Lock()
 	delete(h.fleet.live, ws)
@@ -2339,7 +2353,7 @@ func TestAnAdoptionOfAHeldLockStartsNoSession(t *testing.T) {
 func TestAnAdoptionOfAClosedFreeLockStartsNoSession(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	ws := freeLockAdoption(t, h)
+	ws := freeLockAdoptionLinked(t, h)
 	if err := h.db.MarkClosed(context.Background(), ws, wsm.Closure{At: time.Now(), By: wsm.CloseByUser}); err != nil {
 		t.Fatalf("MarkClosed: %v", err)
 	}

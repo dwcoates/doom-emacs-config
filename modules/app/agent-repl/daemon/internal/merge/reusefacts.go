@@ -12,9 +12,9 @@ import (
 )
 
 // THE GATE THAT RAN LAST BEFORE A DEPLOY is one of the things the deploy
-// mediator's brief points it at (intakeBrief): the gate's log, found as the
+// lead's brief points it at (intakeBrief): the gate's log, found as the
 // newest log that states its run's test reuse. What that reuse means is the
-// mediator's to judge from the log (owner ruling, 2026-11-19).
+// lead's to judge from the log (owner ruling, 2026-11-19).
 
 // GateReuse is one gate's reuse, as its log's runner lines state it.
 type GateReuse struct {

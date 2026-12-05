@@ -103,3 +103,13 @@ export function parentNotOpenSentence(
     }
   }
 }
+
+/**
+ * GESTURE ("close", "hide", "kill", "nuke") was refused because the workspace
+ * is its repository's lead (`WorkspaceLeadsRepository`), which never leaves the
+ * open workspaces (owner ruling, 2026-12-05); folding the repository is how it
+ * is put away.
+ */
+export function repositoryLeadSentence(gesture: string): string {
+  return `${gesture} refused: this is the repository's lead, which always stays open; fold the repository to put it away`;
+}

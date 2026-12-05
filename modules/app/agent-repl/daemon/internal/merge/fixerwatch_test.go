@@ -29,10 +29,10 @@ func fixerTurnClosed(h *harness, turn ids.TurnID, closed wsm.TurnClose) {
 }
 
 // watch settles the harness's dispatched check as M records it.
-func watch(t *testing.T, h *harness, m wsm.Mediation) {
+func watch(t *testing.T, h *harness, m wsm.DeployCheck) {
 	t.Helper()
 	ctx := context.Background()
-	q, ok, err := h.o.checkedQueueOf(ctx, mediationKey(h))
+	q, ok, err := h.o.checkedQueueOf(ctx, deployCheckKey(h))
 	if err != nil || !ok {
 		t.Fatalf("checkedQueueOf = (%v, %v)", ok, err)
 	}
@@ -61,7 +61,7 @@ func TestADispatchedFixerWhoseTurnEndedWithoutAFixIsEscalated(t *testing.T) {
 		t.Fatalf("check %+v, want it escalated to the fixer with why", owedCheck(t, h))
 	}
 	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opRemediationFinish,
-		Message: "the deploy mediator cannot land its fix; the chain is escalated to the user and the queue is held for them"}); !ok {
+		Message: "the merge queue lead cannot land its fix; the chain is escalated to the user and the queue is held for them"}); !ok {
 		t.Fatalf("records = %v, want the escalation recorded", h.logs.Records())
 	}
 }
@@ -78,7 +78,7 @@ func TestADispatchedFixerAtWorkHoldsTheQueue(t *testing.T) {
 	if len(h.awaitedTurns) != 0 {
 		t.Fatalf("awaited %v, want nothing waited on", h.awaitedTurns)
 	}
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opMediation, Message: "the mediator's fix turn is under way; its end runs the check's next round"}); !ok {
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opDeployCheck, Message: "the lead's fix turn is under way; its end runs the check's next round"}); !ok {
 		t.Fatalf("records = %v, want the turn under way recorded", h.logs.Records())
 	}
 }
@@ -87,7 +87,7 @@ func TestAFixerWhoseTurnEndedWithItsFinishUnderWayIsNotEscalated(t *testing.T) {
 	// Arrange
 	h := finishing(t)
 	fixerTurnEnded(h, aFixerTurn.ID)
-	if _, err := h.db.BeginRemediationFinish(context.Background(), wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted}); err != nil {
+	if _, err := h.db.BeginRemediationFinish(context.Background(), wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -103,7 +103,7 @@ func TestAFixersBriefThatNeverReachedTheQueueIsSubmittedAsItWas(t *testing.T) {
 	// submitted.
 	h := finishing(t)
 	brief := wsm.FixerTurn{ID: "turn-unsent", Brief: "the gate failed; fix it", Origin: int32(conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_TEST_REPAIR)}
-	if ok, err := h.db.RecordFixerTurn(context.Background(), mediationKey(h), deployStarted, brief); err != nil || !ok {
+	if ok, err := h.db.RecordFixerTurn(context.Background(), deployCheckKey(h), deployStarted, brief); err != nil || !ok {
 		t.Fatalf("RecordFixerTurn = (%v, %v)", ok, err)
 	}
 
@@ -141,16 +141,16 @@ func TestAFixerThatStoppedButCannotBeEscalatedHoldsTheQueueLoudly(t *testing.T) 
 	fixerTurnEnded(h, aFixerTurn.ID)
 	m := *owedCheck(t, h)
 	h.db.mu.Lock()
-	h.db.mediationErr = errors.New("database is locked")
+	h.db.deployCheckErr = errors.New("database is locked")
 	h.db.mu.Unlock()
 
 	// Act
 	watch(t, h, m)
 
 	// Assert
-	rec, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opMediation,
-		Message: "the deploy mediator stopped without a fix, and its check could not be read to escalate it; the check is escalated to the user"})
-	if !ok || rec.Context["error"] != "database is locked" || rec.Context["mediator"] != "ws-fixer" {
+	rec, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opDeployCheck,
+		Message: "the merge queue lead stopped without a fix, and its check could not be read to escalate it; the check is escalated to the user"})
+	if !ok || rec.Context["error"] != "database is locked" || rec.Context["lead"] != "ws-fixer" {
 		t.Fatalf("records = %v, want the failed escalation recorded with its cause", h.logs.Records())
 	}
 }
@@ -187,7 +187,7 @@ func TestBriefFixer(t *testing.T) {
 		escalated  bool
 		wantRecord bool
 	}{
-		{name: "the mediator's brief on a dispatched check is recorded before it is submitted", wantRecord: true},
+		{name: "the lead's brief on a dispatched check is recorded before it is submitted", wantRecord: true},
 		{name: "a brief while no fix is dispatched is submitted and not watched", escalated: true},
 	}
 	for _, tt := range tests {
@@ -195,13 +195,13 @@ func TestBriefFixer(t *testing.T) {
 			// Arrange
 			h := finishing(t)
 			if tt.escalated {
-				if _, err := h.db.EscalateMediation(context.Background(), mediationKey(h), deployStarted, "{}"); err != nil {
+				if _, err := h.db.EscalateDeployCheck(context.Background(), deployCheckKey(h), deployStarted, "{}"); err != nil {
 					t.Fatal(err)
 				}
 			}
 
 			// Act
-			err := h.o.briefFixer(context.Background(), mediationKey(h), "ws-fixer", "the gate failed; fix it", conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_TEST_REPAIR, dlog.Context{})
+			err := h.o.briefFixer(context.Background(), deployCheckKey(h), "ws-fixer", "the gate failed; fix it", conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_TEST_REPAIR, dlog.Context{})
 
 			// Assert
 			subs := h.queue.submissions
@@ -220,23 +220,23 @@ func TestBriefFixerThatCannotReadItsCheckSubmitsNothing(t *testing.T) {
 	// Arrange
 	h := finishing(t)
 	h.db.mu.Lock()
-	h.db.mediationErr = errors.New("database is locked")
+	h.db.deployCheckErr = errors.New("database is locked")
 	h.db.mu.Unlock()
 
 	// Act
-	err := h.o.briefFixer(context.Background(), mediationKey(h), "ws-fixer", "fix it", conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_TEST_REPAIR, dlog.Context{})
+	err := h.o.briefFixer(context.Background(), deployCheckKey(h), "ws-fixer", "fix it", conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_TEST_REPAIR, dlog.Context{})
 
 	// Assert
 	if err == nil || len(h.queue.submissions) != 0 {
 		t.Fatalf("briefFixer = %v, submitted %d; want the failure answered and nothing submitted", err, len(h.queue.submissions))
 	}
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opMediation, Message: "could not read the check the mediator's brief is for; it is not briefed"}); !ok {
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opDeployCheck, Message: "could not read the check the lead's brief is for; it is not briefed"}); !ok {
 		t.Fatalf("records = %v, want the failure recorded", h.logs.Records())
 	}
 }
 
 func TestAFixTurnTheUserInterruptedIsNotEscalated(t *testing.T) {
-	// Arrange: the user interrupted the mediator's fix turn.
+	// Arrange: the user interrupted the lead's fix turn.
 	h := finishing(t)
 	fixerTurnClosed(h, aFixerTurn.ID, wsm.CloseKilled)
 
@@ -245,8 +245,8 @@ func TestAFixTurnTheUserInterruptedIsNotEscalated(t *testing.T) {
 
 	// Assert
 	stillDispatched(t, h)
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opMediation,
-		Message: "the user interrupted the mediator's fix turn; the fix is left to the user's turns with the mediator, and nothing is escalated"}); !ok {
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opDeployCheck,
+		Message: "the user interrupted the lead's fix turn; the fix is left to the user's turns with the lead, and nothing is escalated"}); !ok {
 		t.Fatalf("records = %v, want the interrupt recorded", h.logs.Records())
 	}
 }
@@ -262,14 +262,14 @@ func TestAFixerWatchThatFailsEscalatesTheCheck(t *testing.T) {
 		what    string
 		cause   string
 	}{
-		{name: "a finish that cannot be read", what: "could not read whether the deploy mediator's finish is under way", cause: "database is locked",
+		{name: "a finish that cannot be read", what: "could not read whether the merge queue lead's finish is under way", cause: "database is locked",
 			arrange: func(t *testing.T, h *harness) {
 				setDB(h, func(db *fakeDB) { db.remediationFinishesErr = errors.New("database is locked") })()
 			}},
-		{name: "a fix brief that cannot be brought on", what: "could not tell where the deploy mediator's fix turn stands", cause: "queue closed",
+		{name: "a fix brief that cannot be brought on", what: "could not tell where the merge queue lead's fix turn stands", cause: "queue closed",
 			arrange: func(t *testing.T, h *harness) {
 				brief := wsm.FixerTurn{ID: "turn-unsent", Brief: "the gate failed; fix it", Origin: int32(conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_TEST_REPAIR)}
-				if ok, err := h.db.RecordFixerTurn(context.Background(), mediationKey(h), deployStarted, brief); err != nil || !ok {
+				if ok, err := h.db.RecordFixerTurn(context.Background(), deployCheckKey(h), deployStarted, brief); err != nil || !ok {
 					t.Fatalf("RecordFixerTurn = (%v, %v)", ok, err)
 				}
 				onBriefThenNext(h, brief.Brief, setQueueErr(h, errors.New("queue closed")), setQueueErr(h, nil))
@@ -282,7 +282,7 @@ func TestAFixerWatchThatFailsEscalatesTheCheck(t *testing.T) {
 			tt.arrange(t, h)
 
 			// Act
-			h.o.watchFixer(context.Background(), queueOf(t, h), *owedCheck(t, h), dlog.Context{"repo": string(mediationKey(h))})
+			h.o.watchFixer(context.Background(), queueOf(t, h), *owedCheck(t, h), dlog.Context{"repo": string(deployCheckKey(h))})
 
 			// Assert
 			setDB(h, func(db *fakeDB) { db.remediationFinishesErr = nil })()

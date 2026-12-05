@@ -11,7 +11,7 @@ import (
 )
 
 // This file is THE VERDICT ON A LANDING'S DEPLOY, told to whoever waits for
-// it. A landing in a repository whose deploys the deploy mediator checks is
+// it. A landing in a repository whose deploys the merge queue lead checks is
 // not done when it lands: its deploy may be held and remediated. A parent's
 // one update about its one-shot child's landing therefore waits for the
 // check's release, which is the one place the verdict is known
@@ -30,12 +30,12 @@ type DeployJudgment struct {
 	Repo wsm.RepoKey
 	// Landed are the workspaces whose landings the released check covers.
 	Landed []ids.WorkspaceID
-	// Approved reports that the deploy was approved: by the mediator, by
+	// Approved reports that the deploy was approved: by the lead, by
 	// changing nothing, by a quiet window, or by the repository checking its
 	// deploys no more. False is a check released as escalated: the deploy was
 	// never approved.
 	Approved bool
-	// Outcome is how the check ended (Mediation*).
+	// Outcome is how the check ended (DeployCheck*).
 	Outcome string
 }
 
@@ -49,9 +49,9 @@ type DeployJudgments interface {
 // invariant.
 func approvedOutcome(outcome string) bool {
 	switch outcome {
-	case MediationApproved, MediationUnchanged, MediationQuiet, MediationUnmediated:
+	case DeployCheckApproved, DeployCheckUnchanged, DeployCheckQuiet, DeployCheckUnchecked:
 		return true
-	case MediationEscalated:
+	case DeployCheckEscalated:
 		return false
 	}
 	panic(fmt.Sprintf("merge: a check released as %q, which is no verdict on its deploy", outcome))
@@ -60,7 +60,7 @@ func approvedOutcome(outcome string) bool {
 // judgeLandings tells the verdict of the check M of REPO, released as OUTCOME,
 // to every workspace whose landing it covers. A failed read is recorded at
 // ERROR, and no one is told: their updates stay unspent for the next verdict.
-func (o *orchestrator) judgeLandings(ctx context.Context, repo wsm.RepoKey, m wsm.Mediation, outcome string) {
+func (o *orchestrator) judgeLandings(ctx context.Context, repo wsm.RepoKey, m wsm.DeployCheck, outcome string) {
 	approved := approvedOutcome(outcome)
 	fields := dlog.Context{"repo": string(repo), "outcome": outcome, "owed_at": m.OwedAt.UTC().Format(time.RFC3339Nano)}
 	landings, _, err := o.deps.DB.MergeLandingsIn(ctx, repo, time.Unix(0, 0), m.OwedAt)

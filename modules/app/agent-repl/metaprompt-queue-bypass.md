@@ -54,7 +54,7 @@
 
 - The repository's merge queue lead checks every deploy, and this workspace defers to it in procedure (owner ruling, 2026-11-17).
   - A deploy check is at work while a deploy rolls out, the lead assesses or fixes it, or the lead's fix finishes.
-  - `agent-repld merge-queue status -repository here` shows it: its `advance` stands `mediating`, or the lead's finish is landing.
+  - `agent-repld merge-queue status -repository here` shows it: its `advance` stands `checking`, or the lead's finish is landing.
 - While a deploy check is at work, this workspace never contends with it.
   - It never lands, deploys, bounces or restarts anything, pauses the queue, or runs a full suite.
   - It never prompts, closes, compacts or otherwise acts on the lead's workspace.

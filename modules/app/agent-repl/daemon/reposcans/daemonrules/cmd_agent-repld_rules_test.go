@@ -382,13 +382,13 @@ func TestEveryForwardedVerbsReadGoesThroughBound(t *testing.T) {
 
 // TestEveryForwarderCarriesItsCollaboratorThroughLateBound pins the shared
 // shape: no forwarder guards its one late-bound collaborator with a mutex of
-// its own. historyForwarder binds three sources at once and mediationHook's
+// its own. historyForwarder binds three sources at once and deployCheckHook's
 // lock guards its owed deploy too, so each keeps its own.
 func TestEveryForwarderCarriesItsCollaboratorThroughLateBound(t *testing.T) {
 	sourcescan.InPackage(t, cmdAgentRepldDir)
 	// Arrange
 	forwarder := regexp.MustCompile(`type (\w+(?:Forwarder|Hook)) struct \{\n\tmu +sync\.RWMutex`)
-	allowed := map[string]bool{"historyForwarder": true, "mediationHook": true}
+	allowed := map[string]bool{"historyForwarder": true, "deployCheckHook": true}
 	embedded := regexp.MustCompile(`\tlateBound\[`)
 
 	// Act
@@ -463,7 +463,7 @@ func TestLogsSitesSpellsNoMinimumLevelArm(t *testing.T) {
 // binding: an edge reading h.o by hand fails here.
 func TestEveryReadOfTheHooksBindingGoesThroughOrchestrator(t *testing.T) {
 	sourcescan.InPackage(t, cmdAgentRepldDir)
-	source, err := os.ReadFile("mediationhook.go")
+	source, err := os.ReadFile("deployCheckhook.go")
 	if err != nil {
 		t.Fatal(err)
 	}

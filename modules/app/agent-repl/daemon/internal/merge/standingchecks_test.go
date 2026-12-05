@@ -19,22 +19,22 @@ import (
 // queueOf answers the harness's checked queue.
 func queueOf(t *testing.T, h *harness) checkedQueue {
 	t.Helper()
-	q, ok, err := h.o.checkedQueueOf(context.Background(), mediationKey(h))
+	q, ok, err := h.o.checkedQueueOf(context.Background(), deployCheckKey(h))
 	if err != nil || !ok {
 		t.Fatalf("checkedQueueOf = (%v, %v)", ok, err)
 	}
 	return q
 }
 
-// mediatorIn records WS, open or CLOSED, as the harness queue's deploy
-// mediator, briefed.
-func mediatorIn(t *testing.T, h *harness, ws ids.WorkspaceID, closed bool) {
+// leadIn records WS, open or CLOSED, as the harness queue's deploy
+// lead, briefed.
+func leadIn(t *testing.T, h *harness, ws ids.WorkspaceID, closed bool) {
 	t.Helper()
 	ctx := context.Background()
 	h.db.mu.Lock()
 	h.db.workspaces[ws] = wsm.Workspace{ID: ws, Name: wsm.MergeQueueLeadName, Repo: theRepository, Closed: closed}
 	h.db.mu.Unlock()
-	if err := h.db.RecordMergeQueueLead(ctx, mediationKey(h), ws); err != nil {
+	if err := h.db.RecordMergeQueueLead(ctx, deployCheckKey(h), ws); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.db.MarkLeadBriefed(ctx, wsm.SpaceMergeQueue, theRepository); err != nil {
@@ -42,7 +42,7 @@ func mediatorIn(t *testing.T, h *harness, ws ids.WorkspaceID, closed bool) {
 	}
 }
 
-func TestMediatorOfAnswersTheQueuesOne(t *testing.T) {
+func TestLeadOfAnswersTheQueuesOne(t *testing.T) {
 	tests := []struct {
 		name         string
 		closed       bool
@@ -56,30 +56,30 @@ func TestMediatorOfAnswersTheQueuesOne(t *testing.T) {
 			// Arrange
 			h := checked(t)
 			owe(t, h)
-			mediatorIn(t, h, "ws-standing", tt.closed)
+			leadIn(t, h, "ws-standing", tt.closed)
 
 			// Act
-			got, err := h.o.mediatorOf(context.Background(), deployRole, queueOf(t, h), dlog.Context{})
+			got, err := h.o.leadOf(context.Background(), deployRole, queueOf(t, h), dlog.Context{})
 
 			// Assert
 			if err != nil || got != (standing{ws: "ws-standing", briefed: true}) || len(h.checks.made) != 0 || !slices.Equal(h.checks.reopened, tt.wantReopened) {
-				t.Fatalf("mediatorOf = (%+v, %v), made %v, reopened %v; want the standing one", got, err, h.checks.made, h.checks.reopened)
+				t.Fatalf("leadOf = (%+v, %v), made %v, reopened %v; want the standing one", got, err, h.checks.made, h.checks.reopened)
 			}
 		})
 	}
 }
 
-func TestMediatorOfMakesOneForAQueueWithNone(t *testing.T) {
+func TestLeadOfMakesOneForAQueueWithNone(t *testing.T) {
 	tests := []struct {
 		name    string
 		arrange func(t *testing.T, h *harness)
 	}{
-		{name: "a queue with no mediator recorded", arrange: func(*testing.T, *harness) {}},
-		{name: "a queue whose recorded mediator is gone from the registry", arrange: func(t *testing.T, h *harness) {
+		{name: "a queue with no lead recorded", arrange: func(*testing.T, *harness) {}},
+		{name: "a queue whose recorded lead is gone from the registry", arrange: func(t *testing.T, h *harness) {
 			h.db.mu.Lock()
 			h.db.workspaces["ws-gone"] = wsm.Workspace{ID: "ws-gone", Repo: theRepository}
 			h.db.mu.Unlock()
-			if err := h.db.RecordMergeQueueLead(context.Background(), mediationKey(h), "ws-gone"); err != nil {
+			if err := h.db.RecordMergeQueueLead(context.Background(), deployCheckKey(h), "ws-gone"); err != nil {
 				t.Fatal(err)
 			}
 			h.db.mu.Lock()
@@ -95,42 +95,42 @@ func TestMediatorOfMakesOneForAQueueWithNone(t *testing.T) {
 			tt.arrange(t, h)
 
 			// Act
-			got, err := h.o.mediatorOf(context.Background(), deployRole, queueOf(t, h), dlog.Context{})
+			got, err := h.o.leadOf(context.Background(), deployRole, queueOf(t, h), dlog.Context{})
 
 			// Assert
 			if err != nil || got != (standing{ws: "ws-fixer"}) || !slices.Equal(h.checks.made, []string{wsm.MergeQueueLeadName}) {
-				t.Fatalf("mediatorOf = (%+v, %v), made %v; want %s made", got, err, h.checks.made, wsm.MergeQueueLeadName)
+				t.Fatalf("leadOf = (%+v, %v), made %v; want %s made", got, err, h.checks.made, wsm.MergeQueueLeadName)
 			}
 			recorded, found, readErr := h.db.LeadOf(context.Background(), wsm.SpaceMergeQueue, theRepository)
 			if readErr != nil || !found || recorded.Workspace != got.ws {
-				t.Fatalf("standing record = (%+v, %v, %v), want the made mediator", recorded, found, readErr)
+				t.Fatalf("standing record = (%+v, %v, %v), want the made lead", recorded, found, readErr)
 			}
 			if repo, err := h.o.directLandingRepo(context.Background(), got.ws); err != nil || repo == "" {
-				t.Fatalf("directLandingRepo = (%q, %v), want the made mediator landing directly", repo, err)
+				t.Fatalf("directLandingRepo = (%q, %v), want the made lead landing directly", repo, err)
 			}
 		})
 	}
 }
 
-func TestMediatorOfAnswersWhatItCannotDo(t *testing.T) {
+func TestLeadOfAnswersWhatItCannotDo(t *testing.T) {
 	tests := []struct {
 		name    string
 		arrange func(t *testing.T, h *harness)
 		message string
 	}{
-		{name: "a mediator that cannot be read", message: "could not read the mediator",
+		{name: "a lead that cannot be read", message: "could not read the lead",
 			arrange: func(t *testing.T, h *harness) {
-				mediatorIn(t, h, "ws-standing", false)
+				leadIn(t, h, "ws-standing", false)
 				h.db.mu.Lock()
 				h.db.workspaceErr = errors.New("database is locked")
 				h.db.mu.Unlock()
 			}},
-		{name: "a closed one that cannot be reopened", message: "the mediator could not be reopened",
+		{name: "a closed one that cannot be reopened", message: "the lead could not be reopened",
 			arrange: func(t *testing.T, h *harness) {
-				mediatorIn(t, h, "ws-standing", true)
+				leadIn(t, h, "ws-standing", true)
 				h.checks.reopenErr = errors.New("branch gone")
 			}},
-		{name: "one that cannot be made", message: "the mediator could not be made",
+		{name: "one that cannot be made", message: "the lead could not be made",
 			arrange: func(t *testing.T, h *harness) { h.checks.createErr = errors.New("disk full") }},
 	}
 	for _, tt := range tests {
@@ -142,13 +142,13 @@ func TestMediatorOfAnswersWhatItCannotDo(t *testing.T) {
 			tt.arrange(t, h)
 
 			// Act
-			_, err := h.o.mediatorOf(context.Background(), deployRole, q, dlog.Context{})
+			_, err := h.o.leadOf(context.Background(), deployRole, q, dlog.Context{})
 
 			// Assert
 			if err == nil {
-				t.Fatal("mediatorOf = nil, want the failure answered")
+				t.Fatal("leadOf = nil, want the failure answered")
 			}
-			if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opMediation, Message: tt.message,
+			if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opDeployCheck, Message: tt.message,
 				Match: func(r dlog.Record) bool { return r.Context["role"] == string(wsm.SpaceMergeQueue) }}); !ok {
 				t.Fatalf("records = %v, want %q at ERROR naming the deploy role", h.logs.Records(), tt.message)
 			}
@@ -156,35 +156,35 @@ func TestMediatorOfAnswersWhatItCannotDo(t *testing.T) {
 	}
 }
 
-func TestReadyMediatorRefreshesSetsItsEffortAndShowsIt(t *testing.T) {
+func TestReadyLeadRefreshesSetsItsEffortAndShowsIt(t *testing.T) {
 	// Arrange
 	h := checked(t)
 	owe(t, h)
 
 	// Act
-	got, err := h.o.readyMediator(context.Background(), deployRole, queueOf(t, h), dlog.Context{})
+	got, err := h.o.readyLead(context.Background(), deployRole, queueOf(t, h), dlog.Context{})
 
 	// Assert: the standing is recorded before the effort starts its shim, and
-	// every brief finds the mediator in sight.
+	// every brief finds the lead in sight.
 	if err != nil || got.ws != "ws-fixer" || !slices.Equal(h.checks.refreshed, []ids.WorkspaceID{"ws-fixer"}) ||
-		!slices.Equal(h.checks.efforts, []string{"mediator:ws-fixer:standing=true"}) || !slices.Equal(h.checks.resumed, []ids.WorkspaceID{"ws-fixer"}) {
-		t.Fatalf("readyMediator = (%+v, %v), refreshed %v, efforts %v, resumed %v", got, err, h.checks.refreshed, h.checks.efforts, h.checks.resumed)
+		!slices.Equal(h.checks.efforts, []string{"lead:ws-fixer:standing=true"}) || !slices.Equal(h.checks.resumed, []ids.WorkspaceID{"ws-fixer"}) {
+		t.Fatalf("readyLead = (%+v, %v), refreshed %v, efforts %v, resumed %v", got, err, h.checks.refreshed, h.checks.efforts, h.checks.resumed)
 	}
 }
 
-func TestAMediatorIsMadeAndReadiedAsItsRepositoryConfiguresIt(t *testing.T) {
-	// Arrange: the repository runs its deploy mediator on fable.
+func TestALeadIsMadeAndReadiedAsItsRepositoryConfiguresIt(t *testing.T) {
+	// Arrange: the repository runs its merge queue lead on fable.
 	h := checked(t)
 	model := "fable"
-	h.config.DeployChecks.Agent = &repoconfigv1.MediatorAgent{Model: &model}
+	h.config.DeployChecks.Agent = &repoconfigv1.LeadAgent{Model: &model}
 	owe(t, h)
 
 	// Act
-	_, err := h.o.readyMediator(context.Background(), deployRole, queueOf(t, h), dlog.Context{})
+	_, err := h.o.readyLead(context.Background(), deployRole, queueOf(t, h), dlog.Context{})
 
 	// Assert: the create and the readying were both given the section.
 	if err != nil || len(h.checks.agents) != 2 || h.checks.agents[0].GetModel() != "fable" || h.checks.agents[1].GetModel() != "fable" {
-		t.Fatalf("readyMediator = %v, agents %v; want the configured model at the create and the readying", err, h.checks.agents)
+		t.Fatalf("readyLead = %v, agents %v; want the configured model at the create and the readying", err, h.checks.agents)
 	}
 }
 
@@ -195,12 +195,12 @@ func TestTheRepositorysLeadTakesItsProductionChecksAndIsNeverMade(t *testing.T) 
 	withRepositoryLead(t, h)
 
 	// Act
-	got, err := h.o.mediatorOf(context.Background(), productionRole, queueOf(t, h), dlog.Context{})
+	got, err := h.o.leadOf(context.Background(), productionRole, queueOf(t, h), dlog.Context{})
 
 	// Assert
 	_, mergeQueueFound, err2 := h.db.LeadOf(context.Background(), wsm.SpaceMergeQueue, theRepository)
 	if err != nil || err2 != nil || got.ws != "ws-fixer" || mergeQueueFound || len(h.checks.made) != 0 {
-		t.Fatalf("mediatorOf = (%+v, %v), merge queue lead %v (%v), made %v; want the repository's lead and nothing made", got, err, mergeQueueFound, err2, h.checks.made)
+		t.Fatalf("leadOf = (%+v, %v), merge queue lead %v (%v), made %v; want the repository's lead and nothing made", got, err, mergeQueueFound, err2, h.checks.made)
 	}
 }
 
@@ -210,13 +210,13 @@ func TestARepositoryWithNoLeadOfItsOwnIsAnErrorNeverALeadMade(t *testing.T) {
 	owe(t, h)
 
 	// Act
-	_, err := h.o.mediatorOf(context.Background(), productionRole, queueOf(t, h), dlog.Context{})
+	_, err := h.o.leadOf(context.Background(), productionRole, queueOf(t, h), dlog.Context{})
 
 	// Assert
 	if !errors.Is(err, wsm.ErrNoRepositoryLead) || len(h.checks.made) != 0 {
-		t.Fatalf("mediatorOf = %v, made %v; want ErrNoRepositoryLead and nothing made", err, h.checks.made)
+		t.Fatalf("leadOf = %v, made %v; want ErrNoRepositoryLead and nothing made", err, h.checks.made)
 	}
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opMediation,
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opDeployCheck,
 		Message: "the repository has no lead of its own space, which its registration makes; its checks wait"}); !ok {
 		t.Fatalf("records = %v, want the missing lead at ERROR", h.logs.Records())
 	}
@@ -226,32 +226,32 @@ func TestReadyingTheRepositorysLeadLeavesItsCheckoutAndItsModel(t *testing.T) {
 	// Arrange: the repository configures a production model.
 	h := checked(t)
 	model := "fable"
-	h.config.ProductionChecks = &repoconfigv1.ProductionChecks{Agent: &repoconfigv1.MediatorAgent{Model: &model}}
+	h.config.ProductionChecks = &repoconfigv1.ProductionChecks{Agent: &repoconfigv1.LeadAgent{Model: &model}}
 	owe(t, h)
 	withRepositoryLead(t, h)
 
 	// Act
-	got, err := h.o.readyMediator(context.Background(), productionRole, queueOf(t, h), dlog.Context{})
+	got, err := h.o.readyLead(context.Background(), productionRole, queueOf(t, h), dlog.Context{})
 
 	// Assert: the main checkout is never refreshed, the user's model and
 	// effort stand, and the lead is not shown for its brief.
 	if err != nil || got.ws != "ws-fixer" || len(h.checks.refreshed) != 0 || len(h.checks.efforts) != 0 || len(h.checks.agents) != 0 ||
 		len(h.checks.resumed) != 0 {
-		t.Fatalf("readyMediator = (%+v, %v), refreshed %v, efforts %v, agents %v, resumed %v", got, err, h.checks.refreshed, h.checks.efforts, h.checks.agents, h.checks.resumed)
+		t.Fatalf("readyLead = (%+v, %v), refreshed %v, efforts %v, agents %v, resumed %v", got, err, h.checks.refreshed, h.checks.efforts, h.checks.agents, h.checks.resumed)
 	}
 }
 
-func TestReadyMediatorAnswersWhatItCannotDo(t *testing.T) {
+func TestReadyLeadAnswersWhatItCannotDo(t *testing.T) {
 	tests := []struct {
 		name    string
 		arrange func(h *harness)
 		message string
 	}{
-		{name: "a worktree that cannot be refreshed", message: "the mediator's worktree could not be brought to the main branch's tip; it is not briefed",
+		{name: "a worktree that cannot be refreshed", message: "the lead's worktree could not be brought to the main branch's tip; it is not briefed",
 			arrange: func(h *harness) { h.checks.refreshErr = errors.New("rebase conflicts") }},
-		{name: "an effort that cannot be set", message: "the mediator's model and effort could not be set; it is not briefed",
+		{name: "an effort that cannot be set", message: "the lead's model and effort could not be set; it is not briefed",
 			arrange: func(h *harness) { h.checks.effortErr = errors.New("no selector") }},
-		{name: "a mediator that cannot be shown", message: "the mediator could not be shown for its brief; it is not briefed",
+		{name: "a lead that cannot be shown", message: "the lead could not be shown for its brief; it is not briefed",
 			arrange: func(h *harness) { h.checks.resumeErr = errors.New("parent backlogged") }},
 	}
 	for _, tt := range tests {
@@ -262,13 +262,13 @@ func TestReadyMediatorAnswersWhatItCannotDo(t *testing.T) {
 			tt.arrange(h)
 
 			// Act
-			_, err := h.o.readyMediator(context.Background(), deployRole, queueOf(t, h), dlog.Context{})
+			_, err := h.o.readyLead(context.Background(), deployRole, queueOf(t, h), dlog.Context{})
 
 			// Assert
 			if err == nil {
-				t.Fatal("readyMediator = nil, want the failure answered")
+				t.Fatal("readyLead = nil, want the failure answered")
 			}
-			if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opMediation, Message: tt.message,
+			if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opDeployCheck, Message: tt.message,
 				Match: func(r dlog.Record) bool { return r.Context["role"] == string(wsm.SpaceMergeQueue) }}); !ok {
 				t.Fatalf("records = %v, want %q at ERROR naming the deploy role", h.logs.Records(), tt.message)
 			}
@@ -283,14 +283,14 @@ func approvedChecks(t *testing.T, h *harness, n int) {
 	for i := range n {
 		at := deployStarted.Add(time.Duration(i) * time.Minute)
 		oweAt(t, h, at)
-		withMediator(t, h)
-		if err := decideTold(h, Decision{Kind: MediationApprove, Summary: "clean"}); err != nil {
-			t.Fatalf("DecideMediation: %v", err)
+		withLead(t, h)
+		if err := decideTold(h, Decision{Kind: DeployCheckApprove, Summary: "clean"}); err != nil {
+			t.Fatalf("DecideDeployCheck: %v", err)
 		}
 	}
 }
 
-func TestAQuietCheckCompactsTheMediatorOnlyPastItsBound(t *testing.T) {
+func TestAQuietCheckCompactsTheLeadOnlyPastItsBound(t *testing.T) {
 	tests := []struct {
 		name   string
 		tokens int64
@@ -305,7 +305,7 @@ func TestAQuietCheckCompactsTheMediatorOnlyPastItsBound(t *testing.T) {
 			// Arrange
 			h := checked(t)
 			owe(t, h)
-			mediatorIn(t, h, "ws-fixer", false)
+			leadIn(t, h, "ws-fixer", false)
 			h.checks.contextTokens = tt.tokens
 
 			// Act
@@ -323,7 +323,7 @@ func TestAQuietCheckThatCannotReadTheContextCompactsNothing(t *testing.T) {
 	// Arrange
 	h := checked(t)
 	owe(t, h)
-	mediatorIn(t, h, "ws-fixer", false)
+	leadIn(t, h, "ws-fixer", false)
 	h.checks.contextErr = errors.New("verbs unbound")
 
 	// Act
@@ -333,7 +333,7 @@ func TestAQuietCheckThatCannotReadTheContextCompactsNothing(t *testing.T) {
 	if len(h.checks.compacted) != 0 {
 		t.Fatalf("compacted %v, want none", h.checks.compacted)
 	}
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opMediation, Message: "could not read the deploy mediator's context; it is not compacted"}); !ok {
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opDeployCheck, Message: "could not read the merge queue lead's context; it is not compacted"}); !ok {
 		t.Fatalf("records = %v, want the failed read at ERROR", h.logs.Records())
 	}
 }
@@ -342,28 +342,28 @@ func TestQuietApprovalsAfterADispatchCompactNothingWithinTheBound(t *testing.T) 
 	// Arrange
 	h := checked(t)
 	owe(t, h)
-	withMediator(t, h)
+	withLead(t, h)
 	if err := dispatched(h, Decision{}); err != nil {
 		t.Fatal(err)
 	}
 	fixDeploysAt(t, h, deployStarted.Add(time.Minute))
-	withMediator(t, h)
+	withLead(t, h)
 
 	// Act: the fix's deploy and two more are approved.
-	if err := decideTold(h, Decision{Kind: MediationApprove, Summary: "clean"}); err != nil {
+	if err := decideTold(h, Decision{Kind: DeployCheckApprove, Summary: "clean"}); err != nil {
 		t.Fatal(err)
 	}
 	for i := 2; i <= 3; i++ {
 		at := deployStarted.Add(time.Duration(i) * time.Minute)
 		oweAt(t, h, at)
-		withMediator(t, h)
-		if err := decideTold(h, Decision{Kind: MediationApprove, Summary: "clean"}); err != nil {
+		withLead(t, h)
+		if err := decideTold(h, Decision{Kind: DeployCheckApprove, Summary: "clean"}); err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	// Assert: a dispatch arms nothing and the context is within its bound, so
-	// only the fix's own deploy owes the mediator's compaction
+	// only the fix's own deploy owes the lead's compaction
 	// (remediationDeploy).
 	if len(h.checks.compacted) != 0 {
 		t.Fatalf("compacted %v, want none from quiet approvals within the bound", h.checks.compacted)
@@ -384,9 +384,9 @@ func TestReleaseEscalation(t *testing.T) {
 			// Arrange
 			h := checked(t)
 			owe(t, h)
-			withMediator(t, h)
+			withLead(t, h)
 			if tt.escalated {
-				if err := decideTold(h, Decision{Kind: MediationEscalate, Summary: "yours"}); err != nil {
+				if err := decideTold(h, Decision{Kind: DeployCheckEscalate, Summary: "yours"}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -405,7 +405,7 @@ func TestReleaseEscalation(t *testing.T) {
 			if err != nil || owedCheck(t, h) != nil {
 				t.Fatalf("ReleaseEscalation = %v, check %+v; want it released", err, owedCheck(t, h))
 			}
-			if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opMediation,
+			if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opDeployCheck,
 				Message: "the user released the escalation's hold; its check is released and the queue advances"}); !ok {
 				t.Fatalf("records = %v, want the release recorded", h.logs.Records())
 			}
@@ -425,7 +425,7 @@ func TestTheStandingFixerStaysOpenAfterItsFixDeploys(t *testing.T) {
 	h.db.mu.Unlock()
 
 	// Act
-	err := h.o.closeRemediation(context.Background(), wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h)}, dlog.Context{})
+	err := h.o.closeRemediation(context.Background(), wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h)}, dlog.Context{})
 
 	// Assert
 	h.db.mu.Lock()
@@ -435,7 +435,7 @@ func TestTheStandingFixerStaysOpenAfterItsFixDeploys(t *testing.T) {
 		t.Fatalf("closeRemediation = %v, closed %v; want the fixer left open", err, record.Closed)
 	}
 	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opRemediationFinish,
-		Message: "the landed fix deployed; the deploy mediator stays open for the next brief"}); !ok {
+		Message: "the landed fix deployed; the merge queue lead stays open for the next brief"}); !ok {
 		t.Fatalf("records = %v, want the fixer kept open recorded", h.logs.Records())
 	}
 }
@@ -484,7 +484,7 @@ func TestTheIntakeIsToldHowItsDeployEnded(t *testing.T) {
 	}
 
 	// Act
-	h.o.Mediate(context.Background())
+	h.o.Check(context.Background())
 
 	// Assert
 	var told string
@@ -513,17 +513,17 @@ func TestAnEndingThatCannotBeRecordedIsAnsweredAndRecorded(t *testing.T) {
 	if err == nil {
 		t.Fatal("NoteDeployEnding = nil, want the failure answered")
 	}
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opMediation,
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opDeployCheck,
 		Message: "could not record how the deploy ended on its check; the intake is told without it"}); !ok {
 		t.Fatalf("records = %v, want the failure at ERROR", h.logs.Records())
 	}
 }
 
-// mediatorInSight records "ws-fixer" as the harness queue's deploy
-// mediator, BACKLOGGED or in sight.
-func mediatorInSight(t *testing.T, h *harness, backlogged bool) {
+// leadInSight records "ws-fixer" as the harness queue's deploy
+// lead, BACKLOGGED or in sight.
+func leadInSight(t *testing.T, h *harness, backlogged bool) {
 	t.Helper()
-	mediatorIn(t, h, "ws-fixer", false)
+	leadIn(t, h, "ws-fixer", false)
 	h.db.mu.Lock()
 	record := h.db.workspaces["ws-fixer"]
 	record.Backlogged = backlogged
@@ -543,59 +543,59 @@ func TestTheRepositorysLeadIsNeverShownByItsChecks(t *testing.T) {
 	h.db.mu.Unlock()
 
 	// Act
-	h.o.keepMediatorShown(context.Background(), productionRole, productionQueueOf(t, h))
-	_, err := h.o.readyMediator(context.Background(), productionRole, productionQueueOf(t, h), dlog.Context{})
+	h.o.keepLeadShown(context.Background(), productionRole, productionQueueOf(t, h))
+	_, err := h.o.readyLead(context.Background(), productionRole, productionQueueOf(t, h), dlog.Context{})
 
 	// Assert
 	if err != nil || len(h.checks.resumed) != 0 {
-		t.Fatalf("readyMediator = %v, shown %v; want the lead left backlogged", err, h.checks.resumed)
+		t.Fatalf("readyLead = %v, shown %v; want the lead left backlogged", err, h.checks.resumed)
 	}
 }
 
-func TestTheMediatorIsKeptInSightWhateverItsCheck(t *testing.T) {
+func TestTheLeadIsKeptInSightWhateverItsCheck(t *testing.T) {
 	tests := []struct {
 		name       string
 		backlogged bool
 		arrange    func(t *testing.T, h *harness)
 		wantShown  []ids.WorkspaceID
 	}{
-		{name: "a backlogged mediator a fix is dispatched for is shown", backlogged: true, wantShown: []ids.WorkspaceID{"ws-fixer"},
+		{name: "a backlogged lead a fix is dispatched for is shown", backlogged: true, wantShown: []ids.WorkspaceID{"ws-fixer"},
 			arrange: func(t *testing.T, h *harness) {
-				if _, err := h.db.DispatchMediation(context.Background(), mediationKey(h), deployStarted, deployStarted, aFixerTurn); err != nil {
+				if _, err := h.db.DispatchDeployCheck(context.Background(), deployCheckKey(h), deployStarted, deployStarted, aFixerTurn); err != nil {
 					t.Fatal(err)
 				}
 			}},
-		{name: "a mediator in sight whose finish is under way stays in sight",
+		{name: "a lead in sight whose finish is under way stays in sight",
 			arrange: func(t *testing.T, h *harness) {
-				if _, err := h.db.DispatchMediation(context.Background(), mediationKey(h), deployStarted, deployStarted, aFixerTurn); err != nil {
+				if _, err := h.db.DispatchDeployCheck(context.Background(), deployCheckKey(h), deployStarted, deployStarted, aFixerTurn); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := h.db.BeginRemediationFinish(context.Background(), wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted}); err != nil {
+				if _, err := h.db.BeginRemediationFinish(context.Background(), wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted}); err != nil {
 					t.Fatal(err)
 				}
 			}},
-		{name: "a backlogged mediator whose finish is under way is shown", backlogged: true, wantShown: []ids.WorkspaceID{"ws-fixer"},
+		{name: "a backlogged lead whose finish is under way is shown", backlogged: true, wantShown: []ids.WorkspaceID{"ws-fixer"},
 			arrange: func(t *testing.T, h *harness) {
-				if _, err := h.db.DispatchMediation(context.Background(), mediationKey(h), deployStarted, deployStarted, aFixerTurn); err != nil {
+				if _, err := h.db.DispatchDeployCheck(context.Background(), deployCheckKey(h), deployStarted, deployStarted, aFixerTurn); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := h.db.BeginRemediationFinish(context.Background(), wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted}); err != nil {
+				if _, err := h.db.BeginRemediationFinish(context.Background(), wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted}); err != nil {
 					t.Fatal(err)
 				}
 			}},
-		{name: "a mediator in sight that no check holds the queue for stays in sight", arrange: func(*testing.T, *harness) {}},
-		{name: "a backlogged mediator no check holds the queue for is shown", backlogged: true, arrange: func(*testing.T, *harness) {}, wantShown: []ids.WorkspaceID{"ws-fixer"}},
+		{name: "a lead in sight that no check holds the queue for stays in sight", arrange: func(*testing.T, *harness) {}},
+		{name: "a backlogged lead no check holds the queue for is shown", backlogged: true, arrange: func(*testing.T, *harness) {}, wantShown: []ids.WorkspaceID{"ws-fixer"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			h := checked(t)
 			owe(t, h)
-			mediatorInSight(t, h, tt.backlogged)
+			leadInSight(t, h, tt.backlogged)
 			tt.arrange(t, h)
 
 			// Act
-			h.o.keepMediatorShown(context.Background(), deployRole, queueOf(t, h))
+			h.o.keepLeadShown(context.Background(), deployRole, queueOf(t, h))
 
 			// Assert
 			if !slices.Equal(h.checks.resumed, tt.wantShown) {
@@ -605,29 +605,29 @@ func TestTheMediatorIsKeptInSightWhateverItsCheck(t *testing.T) {
 	}
 }
 
-func TestABackloggedMediatorThatCannotBeShownIsAnError(t *testing.T) {
+func TestABackloggedLeadThatCannotBeShownIsAnError(t *testing.T) {
 	// Arrange
 	h := checked(t)
 	owe(t, h)
-	mediatorInSight(t, h, true)
+	leadInSight(t, h, true)
 	h.checks.resumeErr = errors.New("parent backlogged")
 
 	// Act
-	h.o.keepMediatorShown(context.Background(), deployRole, queueOf(t, h))
+	h.o.keepLeadShown(context.Background(), deployRole, queueOf(t, h))
 
 	// Assert
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opMediation,
-		Message: "the backlogged mediator could not be shown"}); !ok {
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opDeployCheck,
+		Message: "the backlogged lead could not be shown"}); !ok {
 		t.Fatalf("records = %v, want the failure at ERROR", h.logs.Records())
 	}
 }
 
-func TestAReleasedEscalationsMediatorStaysInSight(t *testing.T) {
+func TestAReleasedEscalationsLeadStaysInSight(t *testing.T) {
 	// Arrange
 	h := checked(t)
 	owe(t, h)
-	withMediator(t, h)
-	if err := decideTold(h, Decision{Kind: MediationEscalate, Summary: "yours"}); err != nil {
+	withLead(t, h)
+	if err := decideTold(h, Decision{Kind: DeployCheckEscalate, Summary: "yours"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -639,7 +639,7 @@ func TestAReleasedEscalationsMediatorStaysInSight(t *testing.T) {
 	record := h.db.workspaces["ws-fixer"]
 	h.db.mu.Unlock()
 	if err != nil || record.Backlogged {
-		t.Fatalf("ReleaseEscalation = %v, record %+v; want the released mediator still in sight", err, record)
+		t.Fatalf("ReleaseEscalation = %v, record %+v; want the released lead still in sight", err, record)
 	}
 }
 
@@ -668,84 +668,84 @@ func TestRenderOccasionNamesTheDeployOrTheCrashTheCheckIsOf(t *testing.T) {
 	}
 }
 
-func TestMediatorStandingAnswersTheRecordedMediatorsStanding(t *testing.T) {
+func TestLeadStandingAnswersTheRecordedLeadsStanding(t *testing.T) {
 	tests := []struct {
 		name         string
 		recorded     bool
 		standing     ServingStanding
 		standingErr  error
-		wantMediator ids.WorkspaceID
+		wantLead     ids.WorkspaceID
 		wantStanding ServingStanding
 		wantErr      bool
 	}{
-		{name: "a queue with no mediator recorded is served, its standing never read", standingErr: errors.New("never read"), wantStanding: ServedHere},
-		{name: "a recorded mediator served here", recorded: true, wantMediator: "ws-fixer", wantStanding: ServedHere},
-		{name: "a recorded mediator not adopted yet", recorded: true, standing: NotYetAdopted, wantMediator: "ws-fixer", wantStanding: NotYetAdopted},
-		{name: "a recorded mediator handed away", recorded: true, standing: TransferringAway, wantMediator: "ws-fixer", wantStanding: TransferringAway},
-		{name: "a recorded mediator whose standing cannot be read", recorded: true, standingErr: errors.New("unrecognized standing"), wantMediator: "ws-fixer", wantErr: true},
+		{name: "a queue with no lead recorded is served, its standing never read", standingErr: errors.New("never read"), wantStanding: ServedHere},
+		{name: "a recorded lead served here", recorded: true, wantLead: "ws-fixer", wantStanding: ServedHere},
+		{name: "a recorded lead not adopted yet", recorded: true, standing: NotYetAdopted, wantLead: "ws-fixer", wantStanding: NotYetAdopted},
+		{name: "a recorded lead handed away", recorded: true, standing: TransferringAway, wantLead: "ws-fixer", wantStanding: TransferringAway},
+		{name: "a recorded lead whose standing cannot be read", recorded: true, standingErr: errors.New("unrecognized standing"), wantLead: "ws-fixer", wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			h := checked(t)
 			if tt.recorded {
-				withMediator(t, h)
+				withLead(t, h)
 			}
 			h.standing.stand("ws-fixer", tt.standing)
 			h.standing.standingErr = tt.standingErr
 
 			// Act
-			mediator, standing, err := h.o.mediatorStanding(context.Background(), deployRole, mediationKey(h))
+			lead, standing, err := h.o.leadStanding(context.Background(), deployRole, deployCheckKey(h))
 
 			// Assert
-			if mediator != tt.wantMediator || (err != nil) != tt.wantErr || (!tt.wantErr && standing != tt.wantStanding) {
-				t.Fatalf("mediatorStanding = (%q, %v, %v), want (%q, %v, error %v)", mediator, standing, err, tt.wantMediator, tt.wantStanding, tt.wantErr)
+			if lead != tt.wantLead || (err != nil) != tt.wantErr || (!tt.wantErr && standing != tt.wantStanding) {
+				t.Fatalf("leadStanding = (%q, %v, %v), want (%q, %v, error %v)", lead, standing, err, tt.wantLead, tt.wantStanding, tt.wantErr)
 			}
 		})
 	}
 }
 
-// mediatorPassedOver has a pass run while ws-fixer, the queue's recorded mediator,
+// leadPassedOver has a pass run while ws-fixer, the queue's recorded lead,
 // is not adopted here, then has this daemon serve it.
-func mediatorPassedOver(t *testing.T, h *harness) {
+func leadPassedOver(t *testing.T, h *harness) {
 	t.Helper()
 	owe(t, h)
-	withMediator(t, h)
+	withLead(t, h)
 	h.standing.stand("ws-fixer", NotYetAdopted)
-	h.o.Mediate(context.Background())
+	h.o.Check(context.Background())
 	if len(h.checks.refreshed) != 0 || len(h.queue.submissions) != 0 {
 		t.Fatalf("refreshed %v, submitted %d; want the round passed over", h.checks.refreshed, len(h.queue.submissions))
 	}
 	h.standing.stand("ws-fixer", ServedHere)
 }
 
-func TestTheMediatorsAdoptionRunsTheRoundItsPassPassedOver(t *testing.T) {
+func TestTheLeadsAdoptionRunsTheRoundItsPassPassedOver(t *testing.T) {
 	// Arrange
 	h := checked(t)
-	mediatorPassedOver(t, h)
-	decideInTurn(t, h, Decision{Kind: MediationApprove, Summary: "clean"})
+	leadPassedOver(t, h)
+	decideInTurn(t, h, Decision{Kind: DeployCheckApprove, Summary: "clean"})
 
 	// Act
 	if err := h.o.AdoptWorkspace(context.Background(), "ws-fixer"); err != nil {
 		t.Fatalf("AdoptWorkspace: %v", err)
 	}
 
-	// Assert: the round readied the mediator, briefed it, and its decision
+	// Assert: the round readied the lead, briefed it, and its decision
 	// released the check.
 	if !slices.Equal(h.checks.refreshed, []ids.WorkspaceID{"ws-fixer"}) || len(intakeTellings(h)) != 1 || owedCheck(t, h) != nil {
-		t.Fatalf("refreshed %v, told %d, check %+v; want the mediator readied, briefed once and its check released",
+		t.Fatalf("refreshed %v, told %d, check %+v; want the lead readied, briefed once and its check released",
 			h.checks.refreshed, len(intakeTellings(h)), owedCheck(t, h))
 	}
 }
 
-func TestAnAdoptionRunsThePassOnlyForAMediatorOrAFinishsWorkspace(t *testing.T) {
+func TestAnAdoptionRunsThePassOnlyForALeadOrAFinishsWorkspace(t *testing.T) {
 	tests := []struct {
 		name     string
 		adopted  ids.WorkspaceID
 		finish   bool
 		wantPass bool
 	}{
-		{name: "the recorded mediator's adoption runs the pass", adopted: "ws-fixer", wantPass: true},
+		{name: "the recorded lead's adoption runs the pass", adopted: "ws-fixer", wantPass: true},
 		{name: "a remediation finish's workspace's adoption runs the pass", adopted: "ws-old", finish: true, wantPass: true},
 		{name: "any other workspace's adoption runs no pass", adopted: "ws-other"},
 	}
@@ -754,9 +754,9 @@ func TestAnAdoptionRunsThePassOnlyForAMediatorOrAFinishsWorkspace(t *testing.T) 
 			// Arrange: a pass that runs is seen by its record that this
 			// daemon does not serve the queues, and does nothing else.
 			h := checked(t)
-			withMediator(t, h)
+			withLead(t, h)
 			if tt.finish {
-				if _, err := h.db.BeginRemediationFinish(context.Background(), wsm.RemediationFinish{Workspace: "ws-old", Repo: mediationKey(h), StartedAt: deployStarted}); err != nil {
+				if _, err := h.db.BeginRemediationFinish(context.Background(), wsm.RemediationFinish{Workspace: "ws-old", Repo: deployCheckKey(h), StartedAt: deployStarted}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -768,10 +768,10 @@ func TestAnAdoptionRunsThePassOnlyForAMediatorOrAFinishsWorkspace(t *testing.T) 
 			}
 
 			// Assert
-			_, ran := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opMediation,
+			_, ran := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opDeployCheck,
 				Message: "this daemon does not serve the queues; their checks are run by the daemon that does"})
-			_, said := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opMediation,
-				Message: "this daemon adopted a mediator; the mediation pass runs what it passed over while the mediator was not served here"})
+			_, said := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opDeployCheck,
+				Message: "this daemon adopted a lead; the deploy check pass runs what it passed over while the lead was not served here"})
 			if ran != tt.wantPass || said != tt.wantPass {
 				t.Fatalf("pass ran %v, said %v; want %v", ran, said, tt.wantPass)
 			}
@@ -779,11 +779,11 @@ func TestAnAdoptionRunsThePassOnlyForAMediatorOrAFinishsWorkspace(t *testing.T) 
 	}
 }
 
-func TestAnAdoptionWhoseMediatorCannotBeReadSaysSo(t *testing.T) {
+func TestAnAdoptionWhoseLeadCannotBeReadSaysSo(t *testing.T) {
 	// Arrange
 	h := checked(t)
 	h.db.mu.Lock()
-	h.db.mediatorRepoErr = errors.New("database is locked")
+	h.db.leadRepoErr = errors.New("database is locked")
 	h.db.mu.Unlock()
 
 	// Act
@@ -793,32 +793,32 @@ func TestAnAdoptionWhoseMediatorCannotBeReadSaysSo(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AdoptWorkspace = %v, want the merges taken all the same", err)
 	}
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opMediation,
-		Message: "could not read whether the adopted workspace is a mediator; a round its adoption owes waits for the queue's next pass"}); !ok {
-		t.Fatalf("records = %v, want the unread mediator at ERROR", h.logs.Records())
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opDeployCheck,
+		Message: "could not read whether the adopted workspace is a lead; a round its adoption owes waits for the queue's next pass"}); !ok {
+		t.Fatalf("records = %v, want the unread lead at ERROR", h.logs.Records())
 	}
 }
 
-func TestABackloggedMediatorHandedAwayBeforeItIsShownIsNoError(t *testing.T) {
+func TestABackloggedLeadHandedAwayBeforeItIsShownIsNoError(t *testing.T) {
 	// Arrange
 	h := checked(t)
 	owe(t, h)
-	mediatorInSight(t, h, true)
+	leadInSight(t, h, true)
 	h.checks.resumeErr = fmt.Errorf("resume: %w", &standingRefused{standing: TransferringAway})
 
 	// Act
-	h.o.keepMediatorShown(context.Background(), deployRole, queueOf(t, h))
+	h.o.keepLeadShown(context.Background(), deployRole, queueOf(t, h))
 
 	// Assert
-	if rec, errored := h.recordFor("error", opMediation); errored {
+	if rec, errored := h.recordFor("error", opDeployCheck); errored {
 		t.Fatalf("ERROR %+v, want none", rec)
 	}
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opMediation, Message: mediatorTransferredAway}); !ok {
-		t.Fatalf("records = %v, want the handed-away mediator at INFO", h.logs.Records())
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opDeployCheck, Message: leadTransferredAway}); !ok {
+		t.Fatalf("records = %v, want the handed-away lead at INFO", h.logs.Records())
 	}
 }
 
-func TestServingWidenedRunsTheMediationPass(t *testing.T) {
+func TestServingWidenedRunsTheDeployCheckPass(t *testing.T) {
 	// Arrange: a pass that runs is seen by its record that this daemon does
 	// not serve the queues, and does nothing else.
 	h := checked(t)
@@ -828,13 +828,13 @@ func TestServingWidenedRunsTheMediationPass(t *testing.T) {
 	h.o.ServingWidened(context.Background())
 
 	// Assert
-	if _, ran := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opMediation,
+	if _, ran := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opDeployCheck,
 		Message: "this daemon does not serve the queues; their checks are run by the daemon that does"}); !ran {
 		t.Fatalf("records = %v, want the pass run", h.logs.Records())
 	}
 }
 
-func TestTwoAsksForAMediatorAtOnceMakeOne(t *testing.T) {
+func TestTwoAsksForALeadAtOnceMakeOne(t *testing.T) {
 	// Arrange: the first make is held until the second ask has started.
 	h := checked(t)
 	owe(t, h)
@@ -847,8 +847,8 @@ func TestTwoAsksForAMediatorAtOnceMakeOne(t *testing.T) {
 	var wg sync.WaitGroup
 	ask := func() {
 		defer wg.Done()
-		if _, err := h.o.mediatorOf(context.Background(), deployRole, q, dlog.Context{}); err != nil {
-			t.Errorf("mediatorOf: %v", err)
+		if _, err := h.o.leadOf(context.Background(), deployRole, q, dlog.Context{}); err != nil {
+			t.Errorf("leadOf: %v", err)
 		}
 	}
 

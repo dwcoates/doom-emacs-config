@@ -127,8 +127,8 @@ func otherwisePathOf(path wsm.LandingPath) *agentreplv1.MergeLandingOtherwisePat
 	switch path {
 	case wsm.LandingQueueBypass:
 		return &agentreplv1.MergeLandingOtherwisePath{Path: &agentreplv1.MergeLandingOtherwisePath_QueueBypass{QueueBypass: &agentreplv1.MergeLandingOtherwisePathQueueBypass{}}}
-	case wsm.LandingDeployMediator:
-		return &agentreplv1.MergeLandingOtherwisePath{Path: &agentreplv1.MergeLandingOtherwisePath_DeployMediator{DeployMediator: &agentreplv1.MergeLandingOtherwisePathDeployMediator{}}}
+	case wsm.LandingMergeQueueLead:
+		return &agentreplv1.MergeLandingOtherwisePath{Path: &agentreplv1.MergeLandingOtherwisePath_MergeQueueLead{MergeQueueLead: &agentreplv1.MergeLandingOtherwisePathMergeQueueLead{}}}
 	case wsm.LandingDirect:
 		return &agentreplv1.MergeLandingOtherwisePath{Path: &agentreplv1.MergeLandingOtherwisePath_Direct{Direct: &agentreplv1.MergeLandingOtherwisePathDirect{}}}
 	}

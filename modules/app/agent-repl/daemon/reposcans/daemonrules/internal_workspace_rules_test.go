@@ -79,7 +79,7 @@ func TestEveryCreateSpecBuilderGoesThroughNewCreateSpec(t *testing.T) {
 	want := []string{
 		"internal/server/workspaces.go:CreateWorkspace",
 		"internal/workspace/commandsupport.go:RequestCommandSupport",
-		"internal/workspace/deploychecks.go:mediatorSpec",
+		"internal/workspace/deploychecks.go:leadSpec",
 		"internal/workspace/intake.go:CreateIntake",
 		"internal/workspace/pendingcreates.go:decodeHeldSpec",
 		"internal/workspace/productionchildren.go:productionChildSpec",

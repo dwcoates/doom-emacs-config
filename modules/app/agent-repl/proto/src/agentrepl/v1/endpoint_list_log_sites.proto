@@ -127,7 +127,7 @@ message LogSite {
   reserved 1;
   reserved "key";
   // The site's key. A caller names it back as it was served, such as in the
-  // findings a production mediator dispatches.
+  // findings a repository lead dispatches.
   LogSiteKey site = 10;
   // The call's unrendered message, its placeholders ({name}) unfilled. It is
   // the site's summary: what the call reports, without any one record's

@@ -21,7 +21,7 @@ import (
 // standing, leaving the rest of the naming as it is.
 func (r *resolver) SetProductionChecks(ws ids.WorkspaceID, chip ProductionChecks) {
 	r.mutate(ws, "daemon.topbar.set_production_checks", "the topbar took the workspace's repository's production-check standing",
-		dlog.Context{"on": chip.On, "paused": chip.Paused, "mediator": chip.Mediator, "repository": chip.RepositoryDir},
+		dlog.Context{"on": chip.On, "paused": chip.Paused, "lead": chip.Lead, "repository": chip.RepositoryDir},
 		func(s *wsState) {
 			s.naming.ProductionChecks = chip
 		})
@@ -29,15 +29,15 @@ func (r *resolver) SetProductionChecks(ws ids.WorkspaceID, chip ProductionChecks
 
 // productionChecksChip projects the standing onto the chip: nil when the
 // repository checks no production, else its arm, the repository a click acts
-// on, the hover naming the mediator, and the menu a click opens: the auto row
+// on, the hover naming the lead, and the menu a click opens: the auto row
 // that pauses or resumes the automatic checks, and the run row.
 func productionChecksChip(chip ProductionChecks) *frontendv1.TopbarProductionChecks {
 	if !chip.On {
 		return nil
 	}
-	reviewer := "its production mediator, not made yet"
-	if chip.Mediator != "" {
-		reviewer = chip.Mediator
+	reviewer := "its repository lead, not made yet"
+	if chip.Lead != "" {
+		reviewer = chip.Lead
 	}
 	out := &frontendv1.TopbarProductionChecks{
 		Repository: &workspacev1.RepositoryRef{Id: string(chip.Repository), Dir: chip.RepositoryDir},

@@ -262,7 +262,7 @@ type MergeLandingOtherwisePath struct {
 	// Types that are valid to be assigned to Path:
 	//
 	//	*MergeLandingOtherwisePath_QueueBypass
-	//	*MergeLandingOtherwisePath_DeployMediator
+	//	*MergeLandingOtherwisePath_MergeQueueLead
 	//	*MergeLandingOtherwisePath_Direct
 	Path          isMergeLandingOtherwisePath_Path `protobuf_oneof:"path"`
 	unknownFields protoimpl.UnknownFields
@@ -315,10 +315,10 @@ func (x *MergeLandingOtherwisePath) GetQueueBypass() *MergeLandingOtherwisePathQ
 	return nil
 }
 
-func (x *MergeLandingOtherwisePath) GetDeployMediator() *MergeLandingOtherwisePathDeployMediator {
+func (x *MergeLandingOtherwisePath) GetMergeQueueLead() *MergeLandingOtherwisePathMergeQueueLead {
 	if x != nil {
-		if x, ok := x.Path.(*MergeLandingOtherwisePath_DeployMediator); ok {
-			return x.DeployMediator
+		if x, ok := x.Path.(*MergeLandingOtherwisePath_MergeQueueLead); ok {
+			return x.MergeQueueLead
 		}
 	}
 	return nil
@@ -343,10 +343,10 @@ type MergeLandingOtherwisePath_QueueBypass struct {
 	QueueBypass *MergeLandingOtherwisePathQueueBypass `protobuf:"bytes,1,opt,name=queue_bypass,json=queueBypass,proto3,oneof"`
 }
 
-type MergeLandingOtherwisePath_DeployMediator struct {
-	// The repository's deploy mediator's own fix, landed directly by the
+type MergeLandingOtherwisePath_MergeQueueLead struct {
+	// The repository's merge queue lead's own fix, landed directly by the
 	// daemon's remediation finish.
-	DeployMediator *MergeLandingOtherwisePathDeployMediator `protobuf:"bytes,2,opt,name=deploy_mediator,json=deployMediator,proto3,oneof"`
+	MergeQueueLead *MergeLandingOtherwisePathMergeQueueLead `protobuf:"bytes,2,opt,name=merge_queue_lead,json=deployMediator,proto3,oneof"`
 }
 
 type MergeLandingOtherwisePath_Direct struct {
@@ -357,7 +357,7 @@ type MergeLandingOtherwisePath_Direct struct {
 
 func (*MergeLandingOtherwisePath_QueueBypass) isMergeLandingOtherwisePath_Path() {}
 
-func (*MergeLandingOtherwisePath_DeployMediator) isMergeLandingOtherwisePath_Path() {}
+func (*MergeLandingOtherwisePath_MergeQueueLead) isMergeLandingOtherwisePath_Path() {}
 
 func (*MergeLandingOtherwisePath_Direct) isMergeLandingOtherwisePath_Path() {}
 
@@ -398,27 +398,27 @@ func (*MergeLandingOtherwisePathQueueBypass) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_merge_landing_proto_rawDescGZIP(), []int{4}
 }
 
-// A deploy mediator's landing. No fields: the arm is the fact.
-type MergeLandingOtherwisePathDeployMediator struct {
+// A merge queue lead's landing. No fields: the arm is the fact.
+type MergeLandingOtherwisePathMergeQueueLead struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *MergeLandingOtherwisePathDeployMediator) Reset() {
-	*x = MergeLandingOtherwisePathDeployMediator{}
+func (x *MergeLandingOtherwisePathMergeQueueLead) Reset() {
+	*x = MergeLandingOtherwisePathMergeQueueLead{}
 	mi := &file_agentrepl_v1_merge_landing_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *MergeLandingOtherwisePathDeployMediator) String() string {
+func (x *MergeLandingOtherwisePathMergeQueueLead) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*MergeLandingOtherwisePathDeployMediator) ProtoMessage() {}
+func (*MergeLandingOtherwisePathMergeQueueLead) ProtoMessage() {}
 
-func (x *MergeLandingOtherwisePathDeployMediator) ProtoReflect() protoreflect.Message {
+func (x *MergeLandingOtherwisePathMergeQueueLead) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_merge_landing_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -430,8 +430,8 @@ func (x *MergeLandingOtherwisePathDeployMediator) ProtoReflect() protoreflect.Me
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use MergeLandingOtherwisePathDeployMediator.ProtoReflect.Descriptor instead.
-func (*MergeLandingOtherwisePathDeployMediator) Descriptor() ([]byte, []int) {
+// Deprecated: Use MergeLandingOtherwisePathMergeQueueLead.ProtoReflect.Descriptor instead.
+func (*MergeLandingOtherwisePathMergeQueueLead) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_merge_landing_proto_rawDescGZIP(), []int{5}
 }
 
@@ -497,14 +497,14 @@ const file_agentrepl_v1_merge_landing_proto_rawDesc = "" +
 	"landedAtMs\x12;\n" +
 	"\x04path\x18\x05 \x01(\v2'.agentrepl.v1.MergeLandingOtherwisePathR\x04pathB\f\n" +
 	"\n" +
-	"_workspace\"\xa7\x02\n" +
+	"_workspace\"\xa8\x02\n" +
 	"\x19MergeLandingOtherwisePath\x12W\n" +
-	"\fqueue_bypass\x18\x01 \x01(\v22.agentrepl.v1.MergeLandingOtherwisePathQueueBypassH\x00R\vqueueBypass\x12`\n" +
-	"\x0fdeploy_mediator\x18\x02 \x01(\v25.agentrepl.v1.MergeLandingOtherwisePathDeployMediatorH\x00R\x0edeployMediator\x12G\n" +
+	"\fqueue_bypass\x18\x01 \x01(\v22.agentrepl.v1.MergeLandingOtherwisePathQueueBypassH\x00R\vqueueBypass\x12a\n" +
+	"\x10merge_queue_lead\x18\x02 \x01(\v25.agentrepl.v1.MergeLandingOtherwisePathMergeQueueLeadH\x00R\x0edeployMediator\x12G\n" +
 	"\x06direct\x18\x03 \x01(\v2-.agentrepl.v1.MergeLandingOtherwisePathDirectH\x00R\x06directB\x06\n" +
 	"\x04path\"&\n" +
 	"$MergeLandingOtherwisePathQueueBypass\")\n" +
-	"'MergeLandingOtherwisePathDeployMediator\"!\n" +
+	"'MergeLandingOtherwisePathMergeQueueLead\"!\n" +
 	"\x1fMergeLandingOtherwisePathDirectB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
 
 var (
@@ -526,7 +526,7 @@ var file_agentrepl_v1_merge_landing_proto_goTypes = []any{
 	(*MergeLandingOtherwise)(nil),                   // 2: agentrepl.v1.MergeLandingOtherwise
 	(*MergeLandingOtherwisePath)(nil),               // 3: agentrepl.v1.MergeLandingOtherwisePath
 	(*MergeLandingOtherwisePathQueueBypass)(nil),    // 4: agentrepl.v1.MergeLandingOtherwisePathQueueBypass
-	(*MergeLandingOtherwisePathDeployMediator)(nil), // 5: agentrepl.v1.MergeLandingOtherwisePathDeployMediator
+	(*MergeLandingOtherwisePathMergeQueueLead)(nil), // 5: agentrepl.v1.MergeLandingOtherwisePathMergeQueueLead
 	(*MergeLandingOtherwisePathDirect)(nil),         // 6: agentrepl.v1.MergeLandingOtherwisePathDirect
 	(*v1.WorkspaceRef)(nil),                         // 7: workspace.v1.WorkspaceRef
 }
@@ -536,7 +536,7 @@ var file_agentrepl_v1_merge_landing_proto_depIdxs = []int32{
 	0, // 2: agentrepl.v1.MergeLandingOtherwise.workspace:type_name -> agentrepl.v1.MergeLandingWorkspace
 	3, // 3: agentrepl.v1.MergeLandingOtherwise.path:type_name -> agentrepl.v1.MergeLandingOtherwisePath
 	4, // 4: agentrepl.v1.MergeLandingOtherwisePath.queue_bypass:type_name -> agentrepl.v1.MergeLandingOtherwisePathQueueBypass
-	5, // 5: agentrepl.v1.MergeLandingOtherwisePath.deploy_mediator:type_name -> agentrepl.v1.MergeLandingOtherwisePathDeployMediator
+	5, // 5: agentrepl.v1.MergeLandingOtherwisePath.merge_queue_lead:type_name -> agentrepl.v1.MergeLandingOtherwisePathMergeQueueLead
 	6, // 6: agentrepl.v1.MergeLandingOtherwisePath.direct:type_name -> agentrepl.v1.MergeLandingOtherwisePathDirect
 	7, // [7:7] is the sub-list for method output_type
 	7, // [7:7] is the sub-list for method input_type
@@ -553,7 +553,7 @@ func file_agentrepl_v1_merge_landing_proto_init() {
 	file_agentrepl_v1_merge_landing_proto_msgTypes[2].OneofWrappers = []any{}
 	file_agentrepl_v1_merge_landing_proto_msgTypes[3].OneofWrappers = []any{
 		(*MergeLandingOtherwisePath_QueueBypass)(nil),
-		(*MergeLandingOtherwisePath_DeployMediator)(nil),
+		(*MergeLandingOtherwisePath_MergeQueueLead)(nil),
 		(*MergeLandingOtherwisePath_Direct)(nil),
 	}
 	type x struct{}

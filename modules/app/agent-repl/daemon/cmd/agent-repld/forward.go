@@ -472,12 +472,12 @@ func (f *verbsForwarder) letQueueThroughAfterBypassTurn(ctx context.Context, ws 
 // built after the merge orchestrator.
 type deployChecks struct{ f *verbsForwarder }
 
-func (d deployChecks) CreateMediator(ctx context.Context, repoDir string, agent *repoconfigv1.MediatorAgent) (wsm.Workspace, error) {
-	verbs, err := d.f.bound("the merge queue made a standing mediator")
+func (d deployChecks) CreateLead(ctx context.Context, repoDir string, agent *repoconfigv1.LeadAgent) (wsm.Workspace, error) {
+	verbs, err := d.f.bound("the merge queue made a standing lead")
 	if err != nil {
 		return wsm.Workspace{}, err
 	}
-	return verbs.CreateMediator(ctx, repoDir, agent)
+	return verbs.CreateLead(ctx, repoDir, agent)
 }
 
 func (d deployChecks) SetAutoCompaction(ctx context.Context, ws ids.WorkspaceID, off bool) error {
@@ -488,24 +488,24 @@ func (d deployChecks) SetAutoCompaction(ctx context.Context, ws ids.WorkspaceID,
 	return verbs.SetAutoCompaction(ctx, ws, off)
 }
 
-func (d deployChecks) SetMediatorAgent(ctx context.Context, ws ids.WorkspaceID, agent *repoconfigv1.MediatorAgent) error {
-	verbs, err := d.f.bound("the merge queue set a standing mediator's model and effort")
+func (d deployChecks) SetLeadAgent(ctx context.Context, ws ids.WorkspaceID, agent *repoconfigv1.LeadAgent) error {
+	verbs, err := d.f.bound("the merge queue set a standing lead's model and effort")
 	if err != nil {
 		return err
 	}
-	return verbs.SetMediatorAgent(ctx, ws, agent)
+	return verbs.SetLeadAgent(ctx, ws, agent)
 }
 
 // productionChildren is the merge queue's reach into the production
-// mediator's children (merge.Deps.ProductionChildren), read out of the verbs.
+// lead's children (merge.Deps.ProductionChildren), read out of the verbs.
 type productionChildren struct{ f *verbsForwarder }
 
-func (p productionChildren) CreateChild(ctx context.Context, repoDir string, mediator ids.WorkspaceID, name, prompt string) (wsm.Workspace, error) {
-	verbs, err := p.f.bound("the production mediator dispatched a child")
+func (p productionChildren) CreateChild(ctx context.Context, repoDir string, lead ids.WorkspaceID, name, prompt string) (wsm.Workspace, error) {
+	verbs, err := p.f.bound("the repository lead dispatched a child")
 	if err != nil {
 		return wsm.Workspace{}, err
 	}
-	return verbs.CreateProductionChild(ctx, repoDir, mediator, name, prompt)
+	return verbs.CreateProductionChild(ctx, repoDir, lead, name, prompt)
 }
 
 func (p productionChildren) Undo(ctx context.Context, ws ids.WorkspaceID) error {
@@ -517,7 +517,7 @@ func (p productionChildren) Undo(ctx context.Context, ws ids.WorkspaceID) error 
 }
 
 func (p productionChildren) Close(ctx context.Context, ws ids.WorkspaceID) error {
-	verbs, err := p.f.bound("the production mediator closed a folded child")
+	verbs, err := p.f.bound("the repository lead closed a folded child")
 	if err != nil {
 		return err
 	}

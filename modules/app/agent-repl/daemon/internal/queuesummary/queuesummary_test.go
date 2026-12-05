@@ -56,7 +56,7 @@ func TestRenderAnEmptyQueueSaysOnlyWhatApplies(t *testing.T) {
 	got := lines(t, Render(input(facts())))
 
 	// Assert
-	want := []string{"Queue: running", "Deploy mediator: idle", "Landed in the last 1d: 0"}
+	want := []string{"Queue: running", "Merge queue lead: idle", "Landed in the last 1d: 0"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("lines = %q; want %q", got, want)
 	}
@@ -105,7 +105,7 @@ func TestRenderAStandingDeployHold(t *testing.T) {
 func TestRenderAQueueHeldForADeployCheck(t *testing.T) {
 	// Arrange
 	f := facts()
-	f.Status.Mediation = &merge.OwedMediation{Stage: merge.CheckAssessing}
+	f.Status.DeployCheck = &merge.OwedDeployCheck{Stage: merge.CheckAssessing}
 
 	// Act
 	got := lines(t, Render(input(f)))
@@ -116,7 +116,7 @@ func TestRenderAQueueHeldForADeployCheck(t *testing.T) {
 	}
 }
 
-func TestRenderTheDeployMediator(t *testing.T) {
+func TestRenderTheMergeQueueLead(t *testing.T) {
 	tests := []struct {
 		stage merge.CheckStage
 		want  string
@@ -130,21 +130,21 @@ func TestRenderTheDeployMediator(t *testing.T) {
 		t.Run(tc.want, func(t *testing.T) {
 			// Arrange
 			f := facts()
-			f.Status.Mediation = &merge.OwedMediation{Stage: tc.stage}
+			f.Status.DeployCheck = &merge.OwedDeployCheck{Stage: tc.stage}
 
 			// Act
 			got := lines(t, Render(input(f)))
 
 			// Assert
-			has(t, got, "Deploy mediator: "+tc.want)
+			has(t, got, "Merge queue lead: "+tc.want)
 		})
 	}
 }
 
-func TestRenderAnUnnamedMediatorStagePanics(t *testing.T) {
+func TestRenderAnUnnamedLeadStagePanics(t *testing.T) {
 	// Arrange
 	f := facts()
-	f.Status.Mediation = &merge.OwedMediation{Stage: 99}
+	f.Status.DeployCheck = &merge.OwedDeployCheck{Stage: 99}
 
 	// Act and assert
 	defer func() {
@@ -349,7 +349,7 @@ func TestRenderTheWindowsLandingsNewestFirstAndOnlyTheLastFew(t *testing.T) {
 		"Landed: older, version 1.0.1, took 2m, 4h ago",
 	}
 	if !slices.Equal(got[2:], want) {
-		t.Fatalf("lines = %q; want %q after the queue and mediator lines", got, want)
+		t.Fatalf("lines = %q; want %q after the queue and lead lines", got, want)
 	}
 }
 

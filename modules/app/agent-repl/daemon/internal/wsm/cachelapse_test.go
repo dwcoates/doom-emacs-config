@@ -15,7 +15,7 @@ var (
 // backloggedWorkspace is a registered workspace the user has backlogged.
 func backloggedWorkspace(t *testing.T, s *store) Workspace {
 	t.Helper()
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	if err := s.SetBacklogged(context.Background(), ws.ID, true, backloggedAtInstant); err != nil {
 		t.Fatalf("SetBacklogged: %v", err)
 	}
@@ -25,7 +25,7 @@ func backloggedWorkspace(t *testing.T, s *store) Workspace {
 // closedWorkspace is a registered workspace the user has closed.
 func closedWorkspace(t *testing.T, s *store) Workspace {
 	t.Helper()
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	if err := s.MarkClosed(context.Background(), ws.ID, Closure{At: backloggedAtInstant, By: CloseByUser}); err != nil {
 		t.Fatalf("MarkClosed: %v", err)
 	}
@@ -161,7 +161,7 @@ func TestSetCurrentKeepsAClosedWorkspacesLapse(t *testing.T) {
 func TestSetCurrentLeavesTheDeselectedWorkspacesLapse(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	other := testWorkspace(t, s)
+	other := testLinkedWorkspace(t, s)
 	ws := backloggedWorkspace(t, s)
 	if _, err := s.SetCacheLapse(context.Background(), ws.ID, CacheLapse{LapsesAt: lapseInstant}); err != nil {
 		t.Fatalf("SetCacheLapse: %v", err)
@@ -270,7 +270,7 @@ func TestACorruptCacheLapseIsRefused(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
-			ws := testWorkspace(t, s)
+			ws := testLinkedWorkspace(t, s)
 			if tt.hide {
 				ws = backloggedWorkspace(t, s)
 			}

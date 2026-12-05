@@ -347,6 +347,7 @@ type SetWorkspaceBackloggedError struct {
 	//	*SetWorkspaceBackloggedError_NotYetAdopted
 	//	*SetWorkspaceBackloggedError_HasOpenChildren
 	//	*SetWorkspaceBackloggedError_ParentNotOpen
+	//	*SetWorkspaceBackloggedError_RepositoryLead
 	Cause         isSetWorkspaceBackloggedError_Cause `protobuf_oneof:"cause"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -443,6 +444,15 @@ func (x *SetWorkspaceBackloggedError) GetParentNotOpen() *WorkspaceParentNotOpen
 	return nil
 }
 
+func (x *SetWorkspaceBackloggedError) GetRepositoryLead() *WorkspaceLeadsRepository {
+	if x != nil {
+		if x, ok := x.Cause.(*SetWorkspaceBackloggedError_RepositoryLead); ok {
+			return x.RepositoryLead
+		}
+	}
+	return nil
+}
+
 type isSetWorkspaceBackloggedError_Cause interface {
 	isSetWorkspaceBackloggedError_Cause()
 }
@@ -479,6 +489,11 @@ type SetWorkspaceBackloggedError_ParentNotOpen struct {
 	ParentNotOpen *WorkspaceParentNotOpen `protobuf:"bytes,6,opt,name=parent_not_open,json=parentNotOpen,proto3,oneof"`
 }
 
+type SetWorkspaceBackloggedError_RepositoryLead struct {
+	// The workspace is its repository's lead, which is never backlogged.
+	RepositoryLead *WorkspaceLeadsRepository `protobuf:"bytes,7,opt,name=repository_lead,json=repositoryLead,proto3,oneof"`
+}
+
 func (*SetWorkspaceBackloggedError_UnknownWorkspace) isSetWorkspaceBackloggedError_Cause() {}
 
 func (*SetWorkspaceBackloggedError_WorkspaceRefMismatch) isSetWorkspaceBackloggedError_Cause() {}
@@ -490,6 +505,8 @@ func (*SetWorkspaceBackloggedError_NotYetAdopted) isSetWorkspaceBackloggedError_
 func (*SetWorkspaceBackloggedError_HasOpenChildren) isSetWorkspaceBackloggedError_Cause() {}
 
 func (*SetWorkspaceBackloggedError_ParentNotOpen) isSetWorkspaceBackloggedError_Cause() {}
+
+func (*SetWorkspaceBackloggedError_RepositoryLead) isSetWorkspaceBackloggedError_Cause() {}
 
 // The workspace id is not in the daemon's registry. DELIBERATELY EMPTY.
 type SetWorkspaceBackloggedUnknownWorkspace struct {
@@ -688,14 +705,15 @@ const file_agentrepl_v1_endpoint_set_workspace_backlogged_proto_rawDesc = "" +
 	"\asuccess\x18\x01 \x01(\v2+.agentrepl.v1.SetWorkspaceBackloggedSuccessH\x00R\asuccess\x12A\n" +
 	"\x05error\x18\x02 \x01(\v2).agentrepl.v1.SetWorkspaceBackloggedErrorH\x00R\x05errorB\b\n" +
 	"\x06result\"\x1f\n" +
-	"\x1dSetWorkspaceBackloggedSuccess\"\xe5\x04\n" +
+	"\x1dSetWorkspaceBackloggedSuccess\"\xb8\x05\n" +
 	"\x1bSetWorkspaceBackloggedError\x12c\n" +
 	"\x11unknown_workspace\x18\x01 \x01(\v24.agentrepl.v1.SetWorkspaceBackloggedUnknownWorkspaceH\x00R\x10unknownWorkspace\x12p\n" +
 	"\x16workspace_ref_mismatch\x18\x02 \x01(\v28.agentrepl.v1.SetWorkspaceBackloggedWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12c\n" +
 	"\x11transferring_away\x18\x03 \x01(\v24.agentrepl.v1.SetWorkspaceBackloggedTransferringAwayH\x00R\x10transferringAway\x12[\n" +
 	"\x0fnot_yet_adopted\x18\x04 \x01(\v21.agentrepl.v1.SetWorkspaceBackloggedNotYetAdoptedH\x00R\rnotYetAdopted\x12T\n" +
 	"\x11has_open_children\x18\x05 \x01(\v2&.agentrepl.v1.WorkspaceHasOpenChildrenH\x00R\x0fhasOpenChildren\x12N\n" +
-	"\x0fparent_not_open\x18\x06 \x01(\v2$.agentrepl.v1.WorkspaceParentNotOpenH\x00R\rparentNotOpenB\a\n" +
+	"\x0fparent_not_open\x18\x06 \x01(\v2$.agentrepl.v1.WorkspaceParentNotOpenH\x00R\rparentNotOpen\x12Q\n" +
+	"\x0frepository_lead\x18\a \x01(\v2&.agentrepl.v1.WorkspaceLeadsRepositoryH\x00R\x0erepositoryLeadB\a\n" +
 	"\x05cause\"(\n" +
 	"&SetWorkspaceBackloggedUnknownWorkspace\"O\n" +
 	"*SetWorkspaceBackloggedWorkspaceRefMismatch\x12!\n" +
@@ -734,6 +752,7 @@ var file_agentrepl_v1_endpoint_set_workspace_backlogged_proto_goTypes = []any{
 	(*v1.WorkspaceRef)(nil),                            // 10: workspace.v1.WorkspaceRef
 	(*WorkspaceHasOpenChildren)(nil),                   // 11: agentrepl.v1.WorkspaceHasOpenChildren
 	(*WorkspaceParentNotOpen)(nil),                     // 12: agentrepl.v1.WorkspaceParentNotOpen
+	(*WorkspaceLeadsRepository)(nil),                   // 13: agentrepl.v1.WorkspaceLeadsRepository
 }
 var file_agentrepl_v1_endpoint_set_workspace_backlogged_proto_depIdxs = []int32{
 	10, // 0: agentrepl.v1.SetWorkspaceBackloggedRequest.workspace:type_name -> workspace.v1.WorkspaceRef
@@ -747,11 +766,12 @@ var file_agentrepl_v1_endpoint_set_workspace_backlogged_proto_depIdxs = []int32{
 	9,  // 8: agentrepl.v1.SetWorkspaceBackloggedError.not_yet_adopted:type_name -> agentrepl.v1.SetWorkspaceBackloggedNotYetAdopted
 	11, // 9: agentrepl.v1.SetWorkspaceBackloggedError.has_open_children:type_name -> agentrepl.v1.WorkspaceHasOpenChildren
 	12, // 10: agentrepl.v1.SetWorkspaceBackloggedError.parent_not_open:type_name -> agentrepl.v1.WorkspaceParentNotOpen
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	13, // 11: agentrepl.v1.SetWorkspaceBackloggedError.repository_lead:type_name -> agentrepl.v1.WorkspaceLeadsRepository
+	12, // [12:12] is the sub-list for method output_type
+	12, // [12:12] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_set_workspace_backlogged_proto_init() }
@@ -775,6 +795,7 @@ func file_agentrepl_v1_endpoint_set_workspace_backlogged_proto_init() {
 		(*SetWorkspaceBackloggedError_NotYetAdopted)(nil),
 		(*SetWorkspaceBackloggedError_HasOpenChildren)(nil),
 		(*SetWorkspaceBackloggedError_ParentNotOpen)(nil),
+		(*SetWorkspaceBackloggedError_RepositoryLead)(nil),
 	}
 	file_agentrepl_v1_endpoint_set_workspace_backlogged_proto_msgTypes[9].OneofWrappers = []any{}
 	type x struct{}

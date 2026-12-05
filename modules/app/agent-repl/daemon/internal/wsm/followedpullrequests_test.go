@@ -151,8 +151,8 @@ func TestResubscribingLinksThePullRequestOnce(t *testing.T) {
 func TestARefusedSubscriptionLinksNothing(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	parent := testWorkspace(t, s)
-	child := testWorkspaceNamed(t, s, "child").ID
+	parent := testLinkedWorkspace(t, s)
+	child := testLinkedWorkspaceNamed(t, s, "child").ID
 	mustSetLink(t, s, child, ownedSet(followedPRURL, prKey))
 	if err := s.MarkClosed(context.Background(), parent.ID, Closure{At: instant, By: CloseByUser}); err != nil {
 		t.Fatalf("MarkClosed: %v", err)

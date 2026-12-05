@@ -330,8 +330,8 @@ message FoundWorkspaceClosedHow {
     // Killed: its session force-stopped, its worktree, branch and records
     // kept (KillWorkspace).
     FoundWorkspaceClosedHowKilled killed = 2;
-    // Folded into another child of its production mediator, which took over
-    // its work (UpdateProductionMediation's fold).
+    // Folded into another child of its repository lead, which took over
+    // its work (UpdateProductionCheck's fold).
     FoundWorkspaceClosedHowFolded folded = 3;
     // Closed before the daemon recorded how a workspace ended.
     FoundWorkspaceClosedHowUnrecorded unrecorded = 4;

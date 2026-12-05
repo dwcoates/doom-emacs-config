@@ -890,8 +890,8 @@ func TestTheMigrationAddsTheMergeQueuePauserWorkspaceColumn(t *testing.T) {
 	}
 }
 
-func TestTheMigrationAddsTheMergeQueueMediationColumns(t *testing.T) {
-	// Arrange -- a file written before a deploy owed a mediation.
+func TestTheMigrationAddsTheMergeQueueDeployCheckColumns(t *testing.T) {
+	// Arrange -- a file written before a deploy owed a deploy check.
 	path := layout3Fixture(t)
 
 	// Act
@@ -905,7 +905,7 @@ func TestTheMigrationAddsTheMergeQueueMediationColumns(t *testing.T) {
 	got := scalar[int](t, handle.(*store),
 		`SELECT count(*) FROM pragma_table_info('merge_queue_repos') WHERE name IN ('mediation_owed_at', 'mediation_prompted_at', 'mediation_version', 'mediation_turn')`)
 	if got != 4 {
-		t.Fatalf("merge_queue_repos holds %d of the mediation columns after the migration, want 4", got)
+		t.Fatalf("merge_queue_repos holds %d of the deploy check columns after the migration, want 4", got)
 	}
 }
 
@@ -1030,8 +1030,8 @@ func fixtureAt(t *testing.T, version int) string {
 // guessed at.
 func TestEveryMigrationDeclaresItsKind(t *testing.T) {
 	for _, m := range migrations {
-		if m.Kind != MigrationAdditive && m.Kind != MigrationBreaking && m.Kind != MigrationContract {
-			t.Errorf("migration %d (%s) declares kind %v, want additive, breaking or contract", m.To, m.Name, m.Kind)
+		if m.Kind != MigrationAdditive && m.Kind != MigrationBreaking && m.Kind != MigrationContract && m.Kind != MigrationConstraint {
+			t.Errorf("migration %d (%s) declares kind %v, want additive, breaking, contract or constraint", m.To, m.Name, m.Kind)
 		}
 	}
 }

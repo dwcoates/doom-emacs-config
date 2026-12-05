@@ -43,7 +43,7 @@ The settled rulings and their reasons are in
   `daemon/internal/resolve/sidebar/taborder.go`; the tab bar, the visibility
   and the rows all read it.
 - A covered row stays visible (surfaced) while it is selected, working,
-  unread, starting, of priority P0.5 or P1, a standing mediator or a
+  unread, starting, of priority P0.5 or P1, a standing lead or a
   queue-bypass holder. The rows above a surfaced row stay visible too.
 - Each open row carries its standing as `frontend.v1.RosterOpenRow.fold_cover`
   (`uncovered`, `hidden`, `surfaced`). The stylesheet hides a row by its own
@@ -106,7 +106,7 @@ both halves below read visibility first. Visible does not mean loaded.
   - a keep-alive beat awaits its answer;
   - it is selected (the selection holds a running shim up; selecting a parked
     one never brings it up, `wsm.Workspace.Runs`);
-  - remote control is on, or it is a standing mediator, a queue-bypass holder
+  - remote control is on, or it is a standing lead, a queue-bypass holder
     or a one-shot.
 - Otherwise the shim hold (`wsm.ShimHold`, `shimHoldOf` in `page.go`, joined
   with the session's own `wsm.Session.BringUpHold`) says until when an idle

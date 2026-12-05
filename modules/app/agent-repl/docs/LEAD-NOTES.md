@@ -1,12 +1,12 @@
-# Deploy mediator's notes
+# Merge queue lead's notes
 
-The deploy mediator's own standing notes on log records that need judgement:
+The merge queue lead's own standing notes on log records that need judgement:
 what it has learned about a record that a rule in the store cannot express.
-Its brief names this file, and it is the mediator's to write.
+Its brief names this file, and it is the lead's to write.
 
 - A kind of record that is ignorable whatever the circumstances does not belong
   here. Record it in the store, which drops it before every check:
-  `agent-repld merge-queue mediation ignore -operation <operation> [-message <text>] -why "<one sentence>"`.
+  `agent-repld merge-queue check ignore -operation <operation> [-message <text>] -why "<one sentence>"`.
 - A note here is for a record that is ignorable only in some circumstance, or
   whose meaning took an investigation to learn. Say the operation, the message,
   the circumstance, and why.
@@ -41,13 +41,13 @@ Its brief names this file, and it is the mediator's to write.
   answered `notYetAdopted` mid-rendezvous is the handover's lifecycle state
   and is INFO (`feed.interaction-handover`) since 2026-11-26; any other arm
   of that call is still an ERROR refusal.
-- `daemon.sidebar.merge_queue`, "the deploy mediator is one the registry does
-  not carry": ignorable when the user has removed the deploy mediator
-  workspace. The daemon makes a new mediator at the next deploy. In any other
+- `daemon.sidebar.merge_queue`, "the merge queue lead is one the registry does
+  not carry": ignorable when the user has removed the merge queue lead
+  workspace. The daemon makes a new lead at the next deploy. In any other
   circumstance it is a real fault.
-- `daemon.merge.mediation`, "the intake's turn could not be awaited" with the
+- `daemon.merge.deploy_check`, "the intake's turn could not be awaited" with the
   session watcher closed: ignorable right after the user removed the deploy
-  mediator workspace, for the same reason. Otherwise it is a real fault that
+  lead workspace, for the same reason. Otherwise it is a real fault that
   holds the queue.
 - `shim.engine.skill_watch`, "did not come live within its bound": logged
   twice at 2026-11-23T20:41Z with the raised bound (`bound_ms` 10600, 951 and
@@ -96,7 +96,7 @@ Its brief names this file, and it is the mediator's to write.
   they know why the prompt did not jump. Many in one window would show the
   interject reading a stale open turn, and would be dispatched.
 - `daemon.merge.production` WARN "the span's log sites were pruned before its
-  mediator read them" (2026-11-25): expected once per span that was owed
+  lead read them" (2026-11-25): expected once per span that was owed
   before the retention fix (dbde96d191) landed and whose rows were already
   pruned; eight such spans stood due on 2026-11-25. A record of it for a span
   owed after that landing is a retention defect and is dispatched.
@@ -264,7 +264,7 @@ Its brief names this file, and it is the mediator's to write.
   over (2026-11-28, parks of remote-control workspaces; fixed by
   `wsm.RetireParkInRemoteControl` at `Fleet.start` and
   `wsm.RetireParksInRemoteControl` at the takeover).
-- A `daemon.merge.mediation` ERROR "the remediation's finish could not go on;
+- A `daemon.merge.deploy_check` ERROR "the remediation's finish could not go on;
   it is taken up again by the next daemon that serves the queues" is a parked
   finish: nothing restarts the daemon, since the restart that retakes a finish
   is the deploy the finish itself owes, and `workspace finished` is refused
@@ -272,7 +272,7 @@ Its brief names this file, and it is the mediator's to write.
   outlived its 8s bound (measured healthy worst case 5.3s) and was killed
   after its merge; the queue stayed held two days. Fixed 2026-11-29: the bound
   is three times the measurement, a non-cut step failure goes back to the
-  mediator with the `deploy-remediation-failed` brief (past the last attempt,
+  lead with the `deploy-remediation-failed` brief (past the last attempt,
   to the user), and `land-direct.sh` completes an already merged branch. Only
   a cut (daemon exit, handover) parks a finish now. If the record shows again,
   check that a rollout follows; if none does, the restart is `agent-repl-runtime`'s
@@ -351,9 +351,9 @@ Its brief names this file, and it is the mediator's to write.
 - 2026-12-01: a `shim.service.route` ERROR "KillSession threw ... send ledger: turn X heads a prompt batch with no open send" means the shim held a join whose send the vendor had already answered: the vendor ran a prompt sent to join a turn it never ran (an agent-sent peer prompt it dropped or passed over), and only the daemon's `daemon.promptqueue.join` invariant ERROR showed it at the time. Fixed by the ledger concluding a peer send the vendor drops or passes over and the session opening the join as its own turn. The daemon's side, a stand-down refused as `live` while the watcher read the workspace free, spun the relaunch (spawn, refuse, kill, retake) five times a second with only INFO records; look for `daemon.shimclient.spawn` bursts on one workspace. Fixed by the watcher holding the shim's refusal as a fact until the shim states a change (`daemon.sessionwatcher.shim_live`, disagreement at ERROR `shim_live_disagreement`). A shim already wedged this way is unwedged only by a forced restart of its workspace, which the user must run.
 - 2026-12-02: nine merges left the queue between 06:48Z and 07:20Z, each given up by its own agent, and the deploy check's digest showed none of it, because `daemon.merge.give_up`, `daemon.merge.abandoned` and `daemon.wsm.drop_admitted_merge` are INFO. The cause was a gate regression (`e9ce1fcb02`: the rest round named every roster suite with `--suites`, including coverage-only and named-only ones, which `coverageOnlyNamed()` refuses by design); fixed by `FullRunSuites` (`ca8f12b4df`). When the queue looks thinner than it should, tally those three INFO operations over the window: the warning digest never shows an eviction.
 - 2026-12-03: a sessionwatcher harness race was in `relink`, not the watcher. Edges `publishLinkLocked` queues with `later` are delivered after the hold's Unlock, on that goroutine, so a harness bound that waits on a stream open served under the hold never covers them; bound them by reading to the last queued edge (the sidebar's), with its link state in the predicate.
-- 2026-12-05: at the owner's direction, relayed by `container-sidebar-overhaul`, every deploy-check or production problem inside the sidebar spaces overhaul (sidebar rows, folds, subsections, spaces, leads, parentage and notices to parents, mediator standing, owed worktrees, wsm migrations around layouts 239 and later) is sent to that workspace with `agent-repld workspace prompt container-sidebar-overhaul <the records and the suspected landing>` instead of being fixed here, while the deploy is still held or released on this mediator's own checks. A race finding handed off this way stays open in the queue's race list until that workspace's fix lands, and is never dispatched again. The first was `integration.TestBootRefusesACorruptCreationJobOfAnAdmittedMerge` (gate `3aee2902ace64ccb-tests-3`): `owedworktrees.Service.make` logged ERROR when `SettleOwedWorktree` failed with `context canceled` while the loop's own `ctx.Err()` was still nil, and the harness's `retireSlice` forgot a repository's main worktree while lead rows still stood under it. A dispatch already recorded before a handoff leaves the queue in FIXING until a finish of this workspace deploys, so the handoff lands with a finish carrying this note.
+- 2026-12-05: at the owner's direction, relayed by `container-sidebar-overhaul`, every deploy-check or production problem inside the sidebar spaces overhaul (sidebar rows, folds, subsections, spaces, leads, parentage and notices to parents, lead standing, owed worktrees, wsm migrations around layouts 239 and later) is sent to that workspace with `agent-repld workspace prompt container-sidebar-overhaul <the records and the suspected landing>` instead of being fixed here, while the deploy is still held or released on this lead's own checks. A race finding handed off this way stays open in the queue's race list until that workspace's fix lands, and is never dispatched again. The first was `integration.TestBootRefusesACorruptCreationJobOfAnAdmittedMerge` (gate `3aee2902ace64ccb-tests-3`): `owedworktrees.Service.make` logged ERROR when `SettleOwedWorktree` failed with `context canceled` while the loop's own `ctx.Err()` was still nil, and the harness's `retireSlice` forgot a repository's main worktree while lead rows still stood under it. A dispatch already recorded before a handoff leaves the queue in FIXING until a finish of this workspace deploys, so the handoff lands with a finish carrying this note.
 - 2026-12-05: the race above closed when `stand-down-race-fix` (`9f2645e361`) landed: both failing records came from the gate's first round built from `b3f1dc75e4`, before that merge's own fixing rounds added the settle check and the forget fix, so the landed code already differed from the code that failed. A race whose failing round ran a commit the landed head no longer holds is closed by the landing, not re-dispatched.
-- 2026-12-05: the check of `sidebar-spaces-leads-landing` (0.642.0) failed before this workspace was told: layout 245 wrote `workspaces.leads = merge_queue` for this row while `deploy_mediators` still named it, and the previous build's handover (layout 244) refused to decode it (`daemon.deploy.decide` "the handover was not accepted", 13:08:52 local), so every workspace list read on the old daemon failed until the owner bounced the backends at 13:43. A check failing this way is still decided here: once the landed build read the state soundly it was approved with every group named, and both the forward-incompatible handover and the new build's production-check turn errors (`daemon.merge.production` replaying the retired mediator's turn onto the lead `main (doom)`) went to `container-sidebar-overhaul`. From this landing this workspace is the merge queue's lead under `metaprompt-lead.md`, and other workspaces reach it as `merge queue`.
+- 2026-12-05: the check of `sidebar-spaces-leads-landing` (0.642.0) failed before this workspace was told: layout 245 wrote `workspaces.leads = merge_queue` for this row while `deploy_mediators` still named it, and the previous build's handover (layout 244) refused to decode it (`daemon.deploy.decide` "the handover was not accepted", 13:08:52 local), so every workspace list read on the old daemon failed until the owner bounced the backends at 13:43. A check failing this way is still decided here: once the landed build read the state soundly it was approved with every group named, and both the forward-incompatible handover and the new build's production-check turn errors (`daemon.merge.production` replaying the retired lead's turn onto the lead `main (doom)`) went to `container-sidebar-overhaul`. From this landing this workspace is the merge queue's lead under `metaprompt-lead.md`, and other workspaces reach it as `merge queue`.
 - 2026-12-05 (owner ruling): when a problem inside the sidebar spaces overhaul affects deploys themselves, so that its fix cannot wait for the merge queue, this workspace implements and lands the fix directly through its own finish, to `container-sidebar-overhaul`'s specification: that workspace specifies the change and its tests, this one builds, tests, and finishes it. Every other overhaul problem still goes to that workspace as above.
 - 2026-12-05: `daemon.promptqueue.session_act` "the model change failed" with `model_not_in_catalog` on a merge workspace right after a handover was a handback's restore of the recorded model: the daemon records the id the vendor resolved the token to, and the shim matched only tokens. Its pair, `daemon.promptqueue.lease_changed` "the released hold was not delivered", showed the second defect: the refused held act stayed at the head and was refused again on every pop (held turn `2f1f11a916d145b1` on `sidebar-spaces-landing` five times across two daemons). When one held entry's refusal recurs at every lease change with the same `next_turn`, the entry is stranded, not retried by design.
 - 2026-12-05: a test run can saturate the host: `handover-read-gate`'s `daemon/internal/handovercheck` unit re-executed its test binary as `go build ... tip-probe` over 5600 times inside `TestCheckVerdicts`, each child orphaned to pid 1 in state `UN`, and every other run, the merge gates included, failed to fork (`fork: resource temporarily unavailable`). The runner's warden bounds no unit's descendant count, so one unbounded test takes the machine; a kill of another workspace's run is refused to this workspace by the auto-mode classifier, so the owning workspace was told and the owner informed. A descendant cap in the runner's warden is the structural fix, not yet made.
