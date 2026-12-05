@@ -758,7 +758,7 @@ roster where an absent message field is not a breach.  `children' is a
 repeated field: absent (protojson omits an empty list) decodes to nil."
   (let ((object (agent-repl-wire--object "RosterRowDetail" value)))
     (agent-repl-wire--check-keys "RosterRowDetail" object
-                                 '(branch parentBranch summary commits children))
+                                 '(branch parentBranch summary commits children mergeStages))
     (agent-repl-wire--decoded
      "RosterRowDetail"
      (list :branch (agent-repl-wire--decode-optional-message
@@ -1018,9 +1018,11 @@ unknown field by the row's key check."
    "RosterRow" 'status value agent-repl-wire-roster-row-status-arms))
 
 (defconst agent-repl-wire--roster-row-keys
-  (append '(workspace attention viewed idleAsyncUnread reviving page detachedLive oneShot opening click mergePaused mergeTurn openOwnedPullRequest contextHeat visibility lastSelected lastInteracted lastTurnEnded lastTurnBoundary lastTurnStarted closure lastUpdated availability name repository current when detail closed)
+  (append '(workspace attention viewed idleAsyncUnread reviving page detachedLive oneShot opening click mergePaused mergeTurn openOwnedPullRequest contextHeat visibility lastSelected lastInteracted lastTurnEnded lastTurnBoundary lastTurnStarted closure lastUpdated availability name repository current when detail closed queue)
           (mapcar #'car agent-repl-wire-roster-row-status-arms))
-  "Every key `RosterRow' may carry: its own fields plus the 22 status arms.")
+  "Every key `RosterRow' may carry: its own fields plus the 22 status arms.
+`queue', the row's standing in a merge queue, is accepted and not decoded:
+the sidebar draws it, and nothing in Emacs reads it.")
 
 (defconst agent-repl-wire--roster-row-identity-keys '(workspace)
   "The one field of a `RosterRow' inside the workspaces tree on the wire.
@@ -1355,8 +1357,14 @@ shape `(:key KEY)', KEY a `RosterSubsectionKey'."
   (agent-repl-wire--decode-space-subsection-key "RosterOpenRowSpaceOneShots" value))
 
 (defun agent-repl-wire-decode-roster-open-row-space-merge-queue (value)
-  "Decode VALUE as the empty message `RosterOpenRowSpaceMergeQueue'."
-  (agent-repl-wire--decode-empty "RosterOpenRowSpaceMergeQueue" value))
+  "Decode VALUE as `RosterOpenRowSpaceMergeQueue', the merge queue space's header.
+Its fields (`key', the `running' or `paused' run, `headWord') are
+accepted and not decoded: the sidebar draws them, and nothing in Emacs
+reads them.  The kind arm is the fact Emacs takes, so it decodes to nil,
+as an empty arm does."
+  (let ((object (agent-repl-wire--object "RosterOpenRowSpaceMergeQueue" value)))
+    (agent-repl-wire--check-keys "RosterOpenRowSpaceMergeQueue" object '(key running paused headWord))
+    nil))
 
 (defun agent-repl-wire-decode-roster-open-row-space (value)
   "Decode VALUE as `RosterOpenRowSpace', a plist `(:name NAME :kind ARM)'.
