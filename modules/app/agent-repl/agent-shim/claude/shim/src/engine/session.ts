@@ -192,6 +192,7 @@ import {
 } from "./cold.js";
 import { TranscriptTitleTail } from "./title.js";
 import { sessionTitleUpdate } from "../convert/session-title.js";
+import { catalogOption } from "../convert/model-catalog.js";
 import { commandCatalogOf, commandCatalogUpdate, sameSkillFiles, skillFilesOf, type SkillFiles } from "../convert/command-catalog.js";
 import { ForegroundUnitTable, activitySettled } from "./foreground.js";
 import { OpenActivity } from "./open-activity.js";
@@ -8080,11 +8081,6 @@ export function createEngine(deps: EngineDeps): SessionEngine {
 
   // -- the remaining session verbs ------------------------------------------
 
-  /** Whether NAME names OPTION: its selectable token, or the id it resolves to. */
-  function namesOption(option: conversationv1.ModelOption, name: string): boolean {
-    return option.model?.name === name || option.capabilities?.resolvedModel?.name === name;
-  }
-
   async function setSessionModel(
     request: shimv1.SetSessionModelRequest,
   ): Promise<shimv1.SetSessionModelResponse> {
@@ -8093,12 +8089,12 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     }
     const model = request.model;
     if (model === undefined) throw new Error("shim session: SetSessionModel reached the engine with no model");
-    // AN OPTION IS NAMED BY ITS TOKEN OR BY ITS RESOLVED ID. The daemon records
-    // a session's model as the id the vendor resolved the token to (a fork's
-    // start reads `claude-opus-5-5` back from the transcript), and a handback
-    // restores that recorded id, so a check on the token alone refused every
-    // such restore (2026-12-05).
-    if (modelCatalog.length > 0 && !modelCatalog.some((option) => namesOption(option, model.name))) {
+    // A ROW'S RESOLVED MODEL NAMES THE ROW TOO. A session that came up with
+    // no model chosen records the id it runs as (`claude-opus-5-5`), not the
+    // alias the catalog lists it under (`opus`), and a merge's handback
+    // restores exactly that record; matching the alias alone refused every
+    // such restore and stranded the prompts held behind it (2026-12-05).
+    if (modelCatalog.length > 0 && catalogOption(modelCatalog, model.name) === undefined) {
       return setSessionModelRefused(
         { kind: "modelNotInCatalog" },
         `${JSON.stringify(model.name)} is not in this session's model catalog`,
@@ -8177,11 +8173,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    * may guess either way, and the vendor's own answer decides.
    */
   function effortRefusal(effort: conversationv1.AgentEffortLevel): string | undefined {
-    const option = modelCatalog.find(
-      (candidate) =>
-        candidate.model?.name === effectiveModel ||
-        candidate.capabilities?.resolvedModel?.name === effectiveModel,
-    );
+    const option = catalogOption(modelCatalog, effectiveModel);
     const support = option?.capabilities?.effortSupport;
     switch (support?.case) {
       case "effortUnsupported":

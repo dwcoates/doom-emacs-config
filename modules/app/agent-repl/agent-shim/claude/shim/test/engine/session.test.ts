@@ -5648,12 +5648,14 @@ describe("SetSessionModel", () => {
     );
   });
 
-  it("applies a model the catalog names by its resolved id", async () => {
+  it.each([
+    { name: "its value", model: "opus" },
+    { name: "its resolved model", model: "claude-opus-5-5" },
+  ])("applies a model the catalog names by $name", async ({ model }) => {
+    // Arrange: a catalog whose one row is an alias resolving to a pinned id.
     const h = harness({
       onQueryCreated: (query) => {
-        query.models = [
-          { value: "opus", displayName: "O", description: "d", resolvedModel: "claude-opus-5-5" },
-        ];
+        query.models = [{ value: "opus", displayName: "O", description: "d", resolvedModel: "claude-opus-5-5" }];
       },
     });
     const pending = h.engine.startSession(freshRequest());
@@ -5663,14 +5665,16 @@ describe("SetSessionModel", () => {
     );
     await pending;
 
+    // Act.
     const response = await h.engine.setSessionModel(
       create(shimv1.SetSessionModelRequestSchema, {
-        model: create(conversationv1.AgentModelSchema, { name: "claude-opus-5-5" }),
+        model: create(conversationv1.AgentModelSchema, { name: model }),
       }),
     );
 
+    // Assert.
     expect(response.result.case).toBe("success");
-    expect(h.queries[0]?.query.calls).toContain("setModel:claude-opus-5-5");
+    expect(h.queries[0]?.query.calls).toContain(`setModel:${model}`);
   });
 
   it("applies the model immediately when no turn is open", async () => {
