@@ -461,43 +461,7 @@ func repoOpen(t *testing.T, roster *frontendv1.WorkspaceRoster) []*frontendv1.Ro
 	if len(spaces) != 1 {
 		t.Fatalf("the repository view carried %d spaces, want exactly 1", len(spaces))
 	}
-	return unsectionedRows(spaces[0])
-}
-
-// unsectionedRows lists SPACE's members that are rows, not a space's header,
-// in drawn order: a repository's rows in no subsection.
-func unsectionedRows(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
-	var out []*frontendv1.RosterOpenRow
-	for _, child := range space.GetChildren() {
-		if child.GetSpace() == nil {
-			out = append(out, child)
-		}
-	}
-	return out
-}
-
-// subsectionsOf lists SPACE's members that are a subsection's header (a
-// subsection, the one-shots or the merge queue), in drawn order.
-func subsectionsOf(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
-	var out []*frontendv1.RosterOpenRow
-	for _, child := range space.GetChildren() {
-		if child.GetSpace() != nil {
-			out = append(out, child)
-		}
-	}
-	return out
-}
-
-// spaceRows lists every row SPACE holds, depth-first in drawn order, no
-// header among them.
-func spaceRows(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
-	var out []*frontendv1.RosterOpenRow
-	for _, row := range rosterwalk.FlattenOpen(space.GetChildren()) {
-		if row.GetSpace() == nil {
-			out = append(out, row)
-		}
-	}
-	return out
+	return rosterwalk.MemberRows(spaces[0])
 }
 
 // spaceCount counts SPACE's rows as the Open heading counts its own
@@ -505,18 +469,6 @@ func spaceRows(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
 // depth, and the ones among them whose tab is numbered.
 func spaceCount(space *frontendv1.RosterOpenRow) *frontendv1.RosterOpenCount {
 	return sidebar.OpenCount(space.GetChildren())
-}
-
-// workspaceRows lists every open row of ROSTER that is a workspace's own row,
-// no space's header among them, in the Open section's walk.
-func workspaceRows(roster *frontendv1.WorkspaceRoster) []*frontendv1.RosterOpenRow {
-	var out []*frontendv1.RosterOpenRow
-	for _, row := range rosterwalk.OpenRows(roster) {
-		if row.GetSpace() == nil {
-			out = append(out, row)
-		}
-	}
-	return out
 }
 
 // entryShape spells SPACE's members in drawn order: a row by its name, a

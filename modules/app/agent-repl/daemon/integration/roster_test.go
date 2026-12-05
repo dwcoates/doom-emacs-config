@@ -209,7 +209,7 @@ func TestFoldingASubsectionFoldsItsWorkspacesTabs(t *testing.T) {
 		t.Fatalf("UpdateSidebarView = (%v, %v), want success", resp, err)
 	}
 	awaitRoster(t, d, roster, "the subsection collapsed and b's tab folded", func(r *frontendv1.RosterPush) bool {
-		subs := subsectionsOf(r.GetWorkspaces().GetRepository().GetSpaces()[0])
+		subs := rosterwalk.MemberSpaces(r.GetWorkspaces().GetRepository().GetSpaces()[0])
 		if len(subs) != 1 || subs[0].GetChildrenFold().GetCollapsed() == nil {
 			return false
 		}

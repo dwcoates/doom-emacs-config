@@ -46,7 +46,7 @@ func TestRepoSectionDrawsEvenWithNoRows(t *testing.T) {
 
 	// Assert: a section that vanished would make the grouping flicker.
 	sections := latest(t, r).GetRepository().GetSpaces()
-	if len(sections) != 1 || len(innerRows(unsectionedRows(sections[0]))) != 0 {
+	if len(sections) != 1 || len(innerRows(rosterwalk.MemberRows(sections[0]))) != 0 {
 		t.Fatal("a repository section with no rows did not draw")
 	}
 }
@@ -71,7 +71,7 @@ func TestRepoSectionDrawsForARepositoryWithNoWorkspaceAtAll(t *testing.T) {
 	if got := sections[0].GetSpace().GetRepository().GetKey().GetRepository().GetId(); got != string(repo.ID) {
 		t.Fatalf("section key = %q, want the registered repository %q", got, repo.ID)
 	}
-	if rows := innerRows(unsectionedRows(sections[0])); len(rows) != 0 {
+	if rows := innerRows(rosterwalk.MemberRows(sections[0])); len(rows) != 0 {
 		t.Fatalf("the section drew %d rows, want none", len(rows))
 	}
 }
@@ -403,7 +403,7 @@ func TestRepoSectionCountIncludesANestedFamilyRow(t *testing.T) {
 
 	// Assert: one top-level row, two workspaces.
 	section := latest(t, r).GetRepository().GetSpaces()[0]
-	if top := len(unsectionedRows(section)); top != 1 {
+	if top := len(rosterwalk.MemberRows(section)); top != 1 {
 		t.Fatalf("top-level rows = %d, want the child nested under its parent", top)
 	}
 	got := spaceCount(section).GetWorkspaces()
@@ -1141,7 +1141,7 @@ func TestAnOpenHeadersUnfoldedCountsTheRowsNoFoldHides(t *testing.T) {
 			if got := countText(spaceCount(section)); got != tt.wantRepo {
 				t.Errorf("repository count = %s, want %s", got, tt.wantRepo)
 			}
-			subs := subsectionsOf(section)
+			subs := rosterwalk.MemberSpaces(section)
 			if tt.wantSub == "" {
 				if len(subs) != 0 {
 					t.Fatalf("subsections = %d, want none", len(subs))
@@ -1277,12 +1277,12 @@ func TestAFoldIndicatorCountsOnlyTheWorkspacesItsFoldHides(t *testing.T) {
 			if got := section.GetFoldHides().GetWorkspaces(); got != tt.wantRepo {
 				t.Errorf("repository fold indicator = %d, want %d", got, tt.wantRepo)
 			}
-			for _, sub := range subsectionsOf(section) {
+			for _, sub := range rosterwalk.MemberSpaces(section) {
 				if got := sub.GetFoldHides().GetWorkspaces(); got != tt.wantSub {
 					t.Errorf("subsection fold indicator = %d, want %d", got, tt.wantSub)
 				}
 			}
-			for _, row := range spaceRows(section) {
+			for _, row := range rosterwalk.WorkspaceRows(section.GetChildren()) {
 				want := uint32(0)
 				if row.GetRow().GetWorkspace().GetWorkspace().GetId() == "w-p" {
 					want = tt.wantParent
@@ -1330,7 +1330,7 @@ func foldArms(space *frontendv1.RosterOpenRow) []string {
 		}
 	}
 	out := []string{arm(space)}
-	for _, sub := range subsectionsOf(space) {
+	for _, sub := range rosterwalk.MemberSpaces(space) {
 		out = append(out, arm(sub))
 	}
 	return out

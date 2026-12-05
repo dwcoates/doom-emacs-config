@@ -170,3 +170,40 @@ func TestClosedRowsListsTheClosedStreamInOrder(t *testing.T) {
 		t.Fatalf("ClosedRows = %v, want %v", got, want)
 	}
 }
+
+// header is an open row for id drawn as a subsection's header.
+func header(id string, children ...*frontendv1.RosterOpenRow) *frontendv1.RosterOpenRow {
+	row := open(id, children...)
+	row.Space = &frontendv1.RosterOpenRowSpace{Kind: &frontendv1.RosterOpenRowSpace_Subsection{Subsection: &frontendv1.RosterOpenRowSpaceSubsection{}}}
+	return row
+}
+
+func TestMemberRowsListsTheMembersThatAreNoHeader(t *testing.T) {
+	// Arrange
+	space := open("repo", open("a", open("a1")), header("sub", open("b")), open("c"))
+
+	// Act / Assert
+	if got, want := openIDs(MemberRows(space)), []string{"a", "c"}; !slices.Equal(got, want) {
+		t.Fatalf("MemberRows = %v, want %v", got, want)
+	}
+}
+
+func TestMemberSpacesListsTheMembersThatAreHeaders(t *testing.T) {
+	// Arrange
+	space := open("repo", open("a"), header("sub", open("b")), header("one-shots"))
+
+	// Act / Assert
+	if got, want := openIDs(MemberSpaces(space)), []string{"sub", "one-shots"}; !slices.Equal(got, want) {
+		t.Fatalf("MemberSpaces = %v, want %v", got, want)
+	}
+}
+
+func TestWorkspaceRowsWalksEveryRowButTheHeaders(t *testing.T) {
+	// Arrange
+	rows := []*frontendv1.RosterOpenRow{header("repo", open("a", open("a1")), header("sub", open("b")))}
+
+	// Act / Assert
+	if got, want := openIDs(WorkspaceRows(rows)), []string{"a", "a1", "b"}; !slices.Equal(got, want) {
+		t.Fatalf("WorkspaceRows = %v, want %v", got, want)
+	}
+}

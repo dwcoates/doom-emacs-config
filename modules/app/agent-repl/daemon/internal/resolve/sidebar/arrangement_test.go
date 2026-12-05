@@ -43,7 +43,7 @@ func arrangedRegistry() sidebar.Registry {
 // subsectionNamesOf is SECTION's subsections' labels and row names.
 func subsectionNamesOf(section *frontendv1.RosterOpenRow) []string {
 	var out []string
-	for _, sub := range subsectionsOf(section) {
+	for _, sub := range rosterwalk.MemberSpaces(section) {
 		out = append(out, sub.GetSpace().GetName().GetText()+"="+joinNames(rowNames(innerRows(sub.GetChildren()))))
 	}
 	return out
@@ -69,7 +69,7 @@ func TestTheRepositorySectionDrawsSubsectionsWithNoSlotBelowItsRows(t *testing.T
 
 	// Assert
 	section := latest(t, r).GetRepository().GetSpaces()[0]
-	if got := rowNames(innerRows(unsectionedRows(section))); !equal(got, []string{"second", "third"}) {
+	if got := rowNames(innerRows(rosterwalk.MemberRows(section))); !equal(got, []string{"second", "third"}) {
 		t.Fatalf("unsectioned rows = %v, want [second third]", got)
 	}
 	if got := subsectionNamesOf(section); !equal(got, []string{"empty=", "later=first"}) {
@@ -85,7 +85,7 @@ func TestASubsectionCarriesItsKeyAndCount(t *testing.T) {
 	r.SetRegistry(arrangedRegistry())
 
 	// Assert
-	later := subsectionsOf(latest(t, r).GetRepository().GetSpaces()[0])[1]
+	later := rosterwalk.MemberSpaces(latest(t, r).GetRepository().GetSpaces()[0])[1]
 	if got := later.GetSpace().GetSubsection().GetKey().GetSubsectionId(); got != "sub-later" {
 		t.Fatalf("key = %q, want sub-later", got)
 	}
@@ -158,7 +158,7 @@ func TestASubsectionNestsAChildUnderItsParent(t *testing.T) {
 	r.SetRegistry(reg)
 
 	// Assert
-	rows := subsectionsOf(latest(t, r).GetRepository().GetSpaces()[0])[0].GetChildren()
+	rows := rosterwalk.MemberSpaces(latest(t, r).GetRepository().GetSpaces()[0])[0].GetChildren()
 	if len(rows) != 1 || rowNames(innerRows(rows[0].GetChildren())) == nil || rowNames(innerRows(rows[0].GetChildren()))[0] != "child" {
 		t.Fatalf("subsection rows = %v, want parent with child nested", rowNames(innerRows(rows)))
 	}
@@ -181,7 +181,7 @@ func TestASubsectionNestsAChildOfAnotherRepositoryUnderItsParent(t *testing.T) {
 	r.SetRegistry(reg)
 
 	// Assert
-	rows := subsectionsOf(latest(t, r).GetRepository().GetSpaces()[0])[0].GetChildren()
+	rows := rosterwalk.MemberSpaces(latest(t, r).GetRepository().GetSpaces()[0])[0].GetChildren()
 	if len(rows) != 1 || !equal(rowNames(innerRows(rosterwalk.OpenFamily(rows[0]))), []string{"child"}) {
 		t.Fatalf("subsection rows = %v, want parent with the other repository's child nested", rowNames(innerRows(rows)))
 	}
@@ -614,7 +614,7 @@ func TestAOneShotKeepsItsMarkWhereverItIsArranged(t *testing.T) {
 				t.Fatalf("entries = %v, want %v", got, tc.want)
 			}
 			var shot *frontendv1.RosterRow
-			for _, open := range workspaceRows(roster) {
+			for _, open := range rosterwalk.WorkspaceRows(roster.GetRepository().GetSpaces()) {
 				if open.GetRow().GetWorkspace().GetWorkspace().GetId() == "w-s" {
 					shot = open.GetRow()
 				}

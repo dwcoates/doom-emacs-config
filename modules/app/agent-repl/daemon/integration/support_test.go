@@ -648,7 +648,7 @@ func reportScrolled(t *testing.T, d *harness.Daemon, ws *workspacev1.WorkspaceRe
 func repoRowIDs(r *frontendv1.RosterPush) []string {
 	var out []string
 	for _, s := range r.GetWorkspaces().GetRepository().GetSpaces() {
-		for _, open := range append([]*frontendv1.RosterOpenRow{s}, unsectionedRows(s)...) {
+		for _, open := range append([]*frontendv1.RosterOpenRow{s}, rosterwalk.MemberRows(s)...) {
 			out = append(out, open.GetRow().GetWorkspace().GetWorkspace().GetId())
 		}
 	}
@@ -827,42 +827,6 @@ func TestScriptedClaudeEnvPointsAtAnExecutableScript(t *testing.T) {
 // spaceKey answers the repository a repository's space header names.
 func spaceKey(space *frontendv1.RosterOpenRow) *workspacev1.RepositoryRef {
 	return space.GetSpace().GetRepository().GetKey().GetRepository()
-}
-
-// unsectionedRows lists SPACE's members that are rows, not a space's header,
-// in drawn order: a repository's rows in no subsection.
-func unsectionedRows(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
-	var out []*frontendv1.RosterOpenRow
-	for _, child := range space.GetChildren() {
-		if child.GetSpace() == nil {
-			out = append(out, child)
-		}
-	}
-	return out
-}
-
-// subsectionsOf lists SPACE's members that are a subsection's header, in
-// drawn order.
-func subsectionsOf(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
-	var out []*frontendv1.RosterOpenRow
-	for _, child := range space.GetChildren() {
-		if child.GetSpace() != nil {
-			out = append(out, child)
-		}
-	}
-	return out
-}
-
-// spaceRows lists every workspace row SPACE holds, depth-first in drawn order,
-// no header among them.
-func spaceRows(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
-	var out []*frontendv1.RosterOpenRow
-	for _, row := range rosterwalk.FlattenOpen(space.GetChildren()) {
-		if row.GetSpace() == nil {
-			out = append(out, row)
-		}
-	}
-	return out
 }
 
 // repositorySpaceOf answers R's space of the repository at DIR (its worktree

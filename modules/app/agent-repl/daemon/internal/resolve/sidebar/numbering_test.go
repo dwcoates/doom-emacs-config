@@ -18,7 +18,7 @@ import (
 // out), and each one's tab number.
 func openRowsAndNumbers(roster *frontendv1.WorkspaceRoster) (rows, numbers []string) {
 	rows, numbers = []string{}, []string{}
-	for _, open := range workspaceRows(roster) {
+	for _, open := range rosterwalk.WorkspaceRows(roster.GetRepository().GetSpaces()) {
 		if open.GetTab().GetFolded() != nil {
 			continue
 		}
@@ -80,7 +80,7 @@ func TestAFoldedRepositorysOpenRowsHaveAFoldedTab(t *testing.T) {
 	liveRegistry(r, numberingRegistry())
 
 	// Assert.
-	for _, open := range workspaceRows(latest(t, r)) {
+	for _, open := range rosterwalk.WorkspaceRows(latest(t, r).GetRepository().GetSpaces()) {
 		if open.GetRow().GetWorkspace().GetWorkspace().GetId() == "c1" && open.GetTab().GetFolded() == nil {
 			t.Fatalf("c1's tab = %v, want folded", open.GetTab())
 		}
@@ -157,7 +157,7 @@ func TestAFoldedSubsectionsOpenRowsHaveAFoldedTabAndTheRestRunUnbroken(t *testin
 		t.Fatalf("numbers = %v, want %v", numbers, want)
 	}
 	folded := false
-	for _, open := range workspaceRows(latest(t, r)) {
+	for _, open := range rosterwalk.WorkspaceRows(latest(t, r).GetRepository().GetSpaces()) {
 		if open.GetRow().GetWorkspace().GetWorkspace().GetId() == "a2" {
 			folded = open.GetTab().GetFolded() != nil
 		}
@@ -187,7 +187,7 @@ func TestASubsectionStatesItsOwnFold(t *testing.T) {
 			// Assert.
 			var got []string
 			for _, section := range latest(t, r).GetRepository().GetSpaces() {
-				for _, sub := range subsectionsOf(section) {
+				for _, sub := range rosterwalk.MemberSpaces(section) {
 					switch {
 					case sub.GetChildrenFold().GetExpanded() != nil:
 						got = append(got, "expanded")

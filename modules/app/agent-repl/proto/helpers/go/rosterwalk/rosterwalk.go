@@ -42,6 +42,43 @@ func OpenRows(roster *frontendv1.WorkspaceRoster) []*frontendv1.RosterOpenRow {
 	return FlattenOpen(roster.GetRepository().GetSpaces())
 }
 
+// MemberRows lists SPACE's members that are workspace rows, not a space's
+// header, in drawn order: a repository's rows in no subsection, a
+// subsection's rows.
+func MemberRows(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
+	var out []*frontendv1.RosterOpenRow
+	for _, child := range space.GetChildren() {
+		if child.GetSpace() == nil {
+			out = append(out, child)
+		}
+	}
+	return out
+}
+
+// MemberSpaces lists SPACE's members that are a space's header (a
+// subsection, the one-shots, the merge queue), in drawn order.
+func MemberSpaces(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
+	var out []*frontendv1.RosterOpenRow
+	for _, child := range space.GetChildren() {
+		if child.GetSpace() != nil {
+			out = append(out, child)
+		}
+	}
+	return out
+}
+
+// WorkspaceRows lists every row of ROWS' walk (FlattenOpen) that is a
+// workspace's own row, no space's header among them.
+func WorkspaceRows(rows []*frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
+	var out []*frontendv1.RosterOpenRow
+	for _, row := range FlattenOpen(rows) {
+		if row.GetSpace() == nil {
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
 // BacklogRows lists every row of the backlog, flattened.
 func BacklogRows(roster *frontendv1.WorkspaceRoster) []*frontendv1.RosterRow {
 	var out []*frontendv1.RosterRow

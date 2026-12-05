@@ -1217,7 +1217,7 @@ func TestAMergeQueueReStampThatChangesNothingPublishesNothing(t *testing.T) {
 
 	// Assert: the next push is the sentinel's, one revision on.
 	next := <-ch
-	if next.GetRevision() != before+1 || rowFor(innerRows(workspaceRows(next.GetWorkspaces())), "w1").GetDetail().GetSummary().GetText() != "a sentinel" {
+	if next.GetRevision() != before+1 || rowFor(innerRows(rosterwalk.WorkspaceRows(next.GetWorkspaces().GetRepository().GetSpaces())), "w1").GetDetail().GetSummary().GetText() != "a sentinel" {
 		t.Fatalf("next push = revision %d, want the sentinel's at %d: a re-stamp that changes nothing was published", next.GetRevision(), before+1)
 	}
 }

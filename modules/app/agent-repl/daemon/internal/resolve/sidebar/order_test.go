@@ -5,6 +5,7 @@ import (
 	"time"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
+	"agentrepl/protohelpers/rosterwalk"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
@@ -337,7 +338,7 @@ func equal(a, b []string) bool {
 // tabIDsOf is the published tab bar's workspace ids and their visibility arm.
 func tabIDsOf(roster *frontendv1.WorkspaceRoster) []string {
 	out := []string{}
-	for _, open := range workspaceRows(roster) {
+	for _, open := range rosterwalk.WorkspaceRows(roster.GetRepository().GetSpaces()) {
 		arm := "drawn"
 		switch {
 		case open.GetTab().GetFolded() != nil:

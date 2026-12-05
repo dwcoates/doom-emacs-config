@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
+	"agentrepl/protohelpers/rosterwalk"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
@@ -26,7 +27,7 @@ func childrenFoldedRegistry() sidebar.Registry {
 // childrenFoldArm names the fold arm on workspace ID's open row.
 func childrenFoldArm(t *testing.T, r sidebar.Resolver, id ids.WorkspaceID) string {
 	t.Helper()
-	for _, open := range workspaceRows(latest(t, r)) {
+	for _, open := range rosterwalk.WorkspaceRows(latest(t, r).GetRepository().GetSpaces()) {
 		if open.GetRow().GetWorkspace().GetWorkspace().GetId() != string(id) {
 			continue
 		}

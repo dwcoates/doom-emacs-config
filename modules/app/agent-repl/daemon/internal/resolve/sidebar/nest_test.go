@@ -304,14 +304,14 @@ func TestRosterNestsAChildOfAnotherRepositoryUnderItsParent(t *testing.T) {
 	if len(sections) != 2 {
 		t.Fatalf("sections = %d, want both repositories", len(sections))
 	}
-	alpha := unsectionedRows(sections[0])
+	alpha := rosterwalk.MemberRows(sections[0])
 	if len(alpha) != 1 || rowNames(innerRows(alpha))[0] != "parent" {
 		t.Fatalf("alpha's rows = %v, want the parent alone at the top level", rowNames(innerRows(alpha)))
 	}
 	if got := rowNames(innerRows(rosterwalk.OpenFamily(alpha[0]))); !equal(got, []string{"alpha-one", "beta-one", "beta-two"}) {
 		t.Fatalf("family = %v, want all three under the parent", got)
 	}
-	if beta := unsectionedRows(sections[1]); len(beta) != 0 {
+	if beta := rosterwalk.MemberRows(sections[1]); len(beta) != 0 {
 		t.Fatalf("beta's rows = %v, want none", rowNames(innerRows(beta)))
 	}
 }
@@ -378,7 +378,7 @@ func TestRosterGroupsAParentsChildrenIntoRepositoryBlocks(t *testing.T) {
 			r.SetRegistry(blockFamily(tc.stored...))
 
 			// Assert.
-			parent := unsectionedRows(latest(t, r).GetRepository().GetSpaces()[0])[0]
+			parent := rosterwalk.MemberRows(latest(t, r).GetRepository().GetSpaces()[0])[0]
 			if got := blockShape(parent); !equal(got, tc.want) {
 				t.Fatalf("family = %q, want %q", got, tc.want)
 			}
@@ -394,7 +394,7 @@ func TestARepositoryBlockNamesItsRepository(t *testing.T) {
 	r.SetRegistry(blockFamily())
 
 	// Assert.
-	parent := unsectionedRows(latest(t, r).GetRepository().GetSpaces()[0])[0]
+	parent := rosterwalk.MemberRows(latest(t, r).GetRepository().GetSpaces()[0])[0]
 	block := parent.GetRepositoryBlocks()[0]
 	if got := block.GetRepository().GetId(); got != string(otherRepo.ID) {
 		t.Fatalf("block repository = %q, want %q", got, otherRepo.ID)
@@ -415,7 +415,7 @@ func TestAFamilyOfOneRepositoryCarriesNoBlock(t *testing.T) {
 	r.SetRegistry(registry(parent, own))
 
 	// Assert.
-	row := unsectionedRows(latest(t, r).GetRepository().GetSpaces()[0])[0]
+	row := rosterwalk.MemberRows(latest(t, r).GetRepository().GetSpaces()[0])[0]
 	if len(row.GetRepositoryBlocks()) != 0 {
 		t.Fatalf("blocks = %v, want none", row.GetRepositoryBlocks())
 	}
@@ -439,7 +439,7 @@ func TestADescendantStandingInForAClosedChildJoinsItsRepositorysBlock(t *testing
 	r.SetRegistry(reg)
 
 	// Assert.
-	row := unsectionedRows(latest(t, r).GetRepository().GetSpaces()[0])[0]
+	row := rosterwalk.MemberRows(latest(t, r).GetRepository().GetSpaces()[0])[0]
 	if got := blockShape(row); !equal(got, []string{"beta[grandchild]"}) {
 		t.Fatalf("family = %q, want the grandchild in beta's block", got)
 	}
@@ -481,7 +481,7 @@ func TestABlocksRowsAreNumberedAfterTheOwnRepositoryChildren(t *testing.T) {
 	r.SetRegistry(blockFamily())
 
 	// Assert.
-	parent := unsectionedRows(latest(t, r).GetRepository().GetSpaces()[0])[0]
+	parent := rosterwalk.MemberRows(latest(t, r).GetRepository().GetSpaces()[0])[0]
 	var numbers []uint32
 	for _, row := range rosterwalk.FlattenOpen([]*frontendv1.RosterOpenRow{parent}) {
 		numbers = append(numbers, row.GetTab().GetNumbered().GetNumber())
@@ -537,7 +537,7 @@ func TestAFoldedParentsBlockRowsCarryFoldedTabs(t *testing.T) {
 	liveRegistry(r, foldedBlockFamily())
 
 	// Assert
-	parent := unsectionedRows(latest(t, r).GetRepository().GetSpaces()[0])[0]
+	parent := rosterwalk.MemberRows(latest(t, r).GetRepository().GetSpaces()[0])[0]
 	for _, block := range parent.GetRepositoryBlocks() {
 		for _, row := range block.GetRows() {
 			if row.GetTab().GetFolded() == nil {
@@ -591,7 +591,7 @@ func TestABlockDividerNamesItsRepositorysMainWorkspace(t *testing.T) {
 			r.SetRegistry(reg)
 
 			// Assert
-			parent := unsectionedRows(latest(t, r).GetRepository().GetSpaces()[0])[0]
+			parent := rosterwalk.MemberRows(latest(t, r).GetRepository().GetSpaces()[0])[0]
 			divider := parent.GetRepositoryBlocks()[0].GetDivider()
 			if got := divider.GetMainWorkspace().GetId(); got != tc.want || (tc.want == "") != (divider.MainWorkspace == nil) {
 				t.Fatalf("main workspace = %v, want %q", divider.GetMainWorkspace(), tc.want)
