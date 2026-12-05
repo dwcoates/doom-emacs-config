@@ -375,6 +375,36 @@ describe("repaintSpaceHeader", () => {
     expect([repainted, drawn.label.nextElementSibling?.textContent]).toEqual([1, "(1)"]);
   });
 
+  it("makes the header a fold control once its space gains its first member", async () => {
+    // Arrange
+    const { first, sc } = recording();
+    const empty = repository({ id: "repo-1", lead: { current: true } });
+    const drawn = drawRepositorySpace(empty.lead, empty.space, sc, "R");
+    document.body.appendChild(drawn.element);
+    const { lead, space } = repository({ id: "repo-1", lead: { current: true }, rows: [row({ id: "ws-1" })] });
+    // Act
+    const repainted = repaintSpaceHeader(drawn.element, lead, space, sc, "R");
+    const folded = drawn.head.getAttribute("data-folded");
+    drawn.head.click();
+    // Assert
+    expect([repainted, folded, await first]).toEqual([1, "false", "collapse lead-repo-1"]);
+    document.body.replaceChildren();
+  });
+
+  it("drops the header's fold once its space loses its last member", async () => {
+    // Arrange
+    const { first, sc } = recording();
+    const { lead: before, space } = repository({ id: "repo-1", lead: { current: true }, rows: [row({ id: "ws-1" })] });
+    const drawn = drawRepositorySpace(before, space, sc, "R");
+    document.body.appendChild(drawn.element);
+    // Act
+    const repainted = repaintSpaceHeader(drawn.element, repository({ id: "repo-1", lead: { current: true } }).lead, space, sc, "R");
+    drawn.head.click();
+    // Assert
+    expect([repainted, drawn.head.hasAttribute("data-section-fold"), await first]).toEqual([1, false, "select lead-repo-1"]);
+    document.body.replaceChildren();
+  });
+
   it("repaints nothing for the wire it was drawn from", () => {
     const { lead, space } = repository();
     const drawn = drawRepositorySpace(lead, space, sidebarContext(), "R");

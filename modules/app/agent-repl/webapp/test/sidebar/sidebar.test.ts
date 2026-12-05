@@ -1776,7 +1776,7 @@ describe("mounting the rail: a roster its frame cannot draw", () => {
     const record = capture.sent.find((r) => r.operation === "sidebar.roster-draw-undecodable");
     expect([record?.level.case, record?.context]).toEqual([
       "error",
-      expect.objectContaining({ path: "WorkspaceRoster.repository.sections[0].key" }),
+      expect.objectContaining({ path: "WorkspaceRoster.repository.spaces[0].space.kind.repository.key" }),
     ]);
   });
 

@@ -144,7 +144,7 @@ describe("createRosterIntake", () => {
     // Arrange
     const intake = createRosterIntake();
     const whole = pushOf(firstOfTwo());
-    const short = create(RosterPushSchema, { ...whole, rows: whole.rows.slice(1) });
+    const short = create(RosterPushSchema, { ...whole, rows: whole.rows.filter((one) => one.workspace?.workspace?.id !== "ws-1") });
     // Act
     const act = () => intake.apply(short);
     // Assert

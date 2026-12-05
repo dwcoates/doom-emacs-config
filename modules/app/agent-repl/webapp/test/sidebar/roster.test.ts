@@ -190,7 +190,7 @@ describe("the sections", () => {
     [true, true],
   ])("draws a repository section collapsed=%s folded=%s, as the daemon says", (collapsed, folded) => {
     const drawn = drawWorkspaceRoster(
-      roster({ repos: [repoSection({ id: "repo-1", collapsed })] }),
+      roster({ repos: [repoSection({ id: "repo-1", collapsed, rows: [row({ id: "ws-1" })] })] }),
       sidebarContext(),
     );
     expect(pane(drawn).querySelector(".open-section .repo")?.classList.contains("folded")).toBe(folded);

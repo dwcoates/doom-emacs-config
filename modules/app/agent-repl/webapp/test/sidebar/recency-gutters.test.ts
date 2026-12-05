@@ -80,7 +80,7 @@ describe("recencyGutters", () => {
 
     // Assert
     expect(read).toThrow(MalformedView);
-    expect(read).toThrow(/entries\[0\]\.row\.recency_gutter\.reach/);
+    expect(read).toThrow(/spaces\[0\]\.children\[0\]\.recency_gutter\.reach/);
   });
 });
 

@@ -139,7 +139,7 @@ describe("tabNumbers", () => {
 
     // Assert
     expect(read).toThrow(MalformedView);
-    expect(read).toThrow(/entries\[0\]\.row\.tab/);
+    expect(read).toThrow(/spaces\[0\]\.children\[0\]\.tab/);
   });
 
   it("refuses an open row with no tab arm as a malformed view", () => {
@@ -150,7 +150,7 @@ describe("tabNumbers", () => {
     const read = (): unknown => tabNumbers(v, "WorkspaceRoster.repository");
 
     // Assert
-    expect(read).toThrow(/entries\[0\]\.row\.tab\.tab/);
+    expect(read).toThrow(/spaces\[0\]\.children\[0\]\.tab\.tab/);
   });
 
   it("refuses a workspace with two open rows as a malformed view", () => {

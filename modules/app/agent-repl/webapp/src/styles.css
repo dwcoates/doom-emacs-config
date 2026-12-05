@@ -1996,7 +1996,8 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
 /* A SPACE'S LEAD'S BLOCKS (src/sidebar/space-header.ts `drawSpaceBlocks`)
    stand after its members, at its members' depth: a subsection's one step in,
    a repository's at the rail's left edge. */
-#ws-sidebar :is(.kids, .sb-subsection > .rows) > .sb-repo-block > .sb-repo-divider,
+#ws-sidebar .kids > .sb-repo-block > .sb-repo-divider,
+#ws-sidebar .sb-subsection > .rows > .sb-repo-block > .sb-repo-divider,
 #ws-sidebar .repo-section > .rows > .sb-repo-block > .sb-repo-divider {
   display: flex;
   align-items: center;

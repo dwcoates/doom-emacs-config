@@ -31,6 +31,7 @@ import type {
 import type { RepositoryRef, WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import { MalformedView } from "../rpc/malformed.js";
 import { requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
+import { pathedFamilies } from "./family.js";
 
 /** One open row and its message path. */
 export interface PathedOpenRow {
@@ -114,7 +115,7 @@ export interface OpenKinOf<T> {
 
 /** ROW's own-repository children at ROW_PATH, in drawn order (frontend.v1.RosterOpenRow.children). */
 export function openChildren<T = RosterOpenRow>(row: OpenKinOf<T>, rowPath: string): Array<{ row: T; path: string }> {
-  return (row.children ?? []).map((child, index) => ({ row: child, path: `${rowPath}.children[${index}]` }));
+  return pathedFamilies(row.children ?? [], `${rowPath}.children`).map(({ family, path }) => ({ row: family, path }));
 }
 
 /** ROW's repository blocks' rows at ROW_PATH, block by block (frontend.v1.RosterOpenRow.repository_blocks). */
@@ -150,8 +151,7 @@ export function familyRows(row: RosterOpenRow, rowPath: string): PathedOpenRow[]
  * that leads no repository's space is malformed.
  */
 export function repositorySpaces(u: RosterRepositoryView, path: string): Array<PathedOpenRow & { space: RepositorySpace }> {
-  return u.spaces.map((row, index) => {
-    const rowPath = `${path}.spaces[${index}]`;
+  return pathedFamilies(u.spaces, `${path}.spaces`).map(({ family: row, path: rowPath }) => {
     const space = spaceOf(row, rowPath);
     if (space === undefined || space.kind.case !== "repository") {
       throw new MalformedView(`${rowPath}.space`, "a root of the Open section leads no repository's space");

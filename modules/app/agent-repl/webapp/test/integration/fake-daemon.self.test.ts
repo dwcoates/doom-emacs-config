@@ -358,8 +358,9 @@ describe("view streams", () => {
     // Act
     const [push] = await take(client.watchWorkspaceRoster({}), 1);
     // Assert
-    const first = push.push.case === "streams" ? push.push.value.rows[0] : undefined;
-    expect(first?.name?.text).toBe("ported");
+    // The push's rows walk the Open section's tree, its repository's lead first.
+    const member = push.push.case === "streams" ? push.push.value.rows.find((one) => one.workspace?.workspace?.id === WORKSPACE_ID) : undefined;
+    expect(member?.name?.text).toBe("ported");
   });
 
   it("states the scripted held section in the root feed's open", async () => {

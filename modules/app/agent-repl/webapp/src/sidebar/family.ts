@@ -76,7 +76,11 @@ export interface PathedFamily {
   path: string;
 }
 
-/** The families of a rows region ROWS at PATH, in drawn order, each with its message path. */
-export function pathedFamilies(rows: readonly RowFamily[], path: string): PathedFamily[] {
+/**
+ * The families of a rows region ROWS at PATH, in drawn order, each with its
+ * message path. ROWS are a list's rows (`RowFamily`), or an open row's
+ * children read as the wire's own type.
+ */
+export function pathedFamilies<T = RowFamily>(rows: readonly T[], path: string): Array<{ family: T; path: string }> {
   return rows.map((family, index) => ({ family, path: `${path}[${index}]` }));
 }

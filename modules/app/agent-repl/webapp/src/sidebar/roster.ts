@@ -629,10 +629,15 @@ function placeRepositorySpaceRows(drawn: DrawnRepoSection, lead: RosterOpenRow, 
  * LEAD as its space's header draws it, with nothing a row patch repaints in
  * place: its row but for its workspace (a header draws its space's name, and
  * its highlight is repainted), its tab's arm but not its number (painted
- * after every draw), and no fold indicator or recency gutter.
+ * after every draw), no fold indicator or recency gutter, and its fold only
+ * while collapsed.
  */
 function headerSkeleton(lead: RosterOpenRow): void {
   lead.row = create(RosterRowSchema, { workspace: lead.row?.workspace });
+  // A space's first member brings its fold, expanded, and its last takes it
+  // away: the header is rewired in place (`repaintSpaceHeader`), so only a
+  // collapsed fold is a reason to draw the space anew.
+  if (lead.childrenFold?.fold.case !== "collapsed") lead.childrenFold = undefined;
   if (lead.tab?.tab.case === "numbered") lead.tab.tab.value.number = 0;
   lead.foldHides = undefined;
   lead.recencyGutter = undefined;

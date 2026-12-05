@@ -34,7 +34,9 @@ import { requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
 import { spaceFoldKey, type SidebarContext } from "./context.js";
 import { isSubsectionKind, type RepositorySpace, type Space, type SpaceKind } from "./entries.js";
 import { paintFoldHides } from "./fold-hides.js";
-import { markFoldControl, spaceFold } from "./fold.js";
+import { markFoldControl, spaceFold, type SpaceFold } from "./fold.js";
+import { FOLDED_CLASS } from "./folded-class.js";
+import { FOLD_CONTROL_ATTRIBUTE } from "./view.js";
 import { createLogger } from "../log.js";
 import { openNamePopup } from "./name-popup.js";
 import { sendArrangement } from "./arrange.js";
@@ -135,6 +137,29 @@ export function headerTakesTab(lead: RosterOpenRow, path: string): boolean {
   }
 }
 
+/** Each drawn header's fold, the one its click asks while its lead is the selection; none for a space with no members. */
+const headerFolds = new WeakMap<HTMLElement, SpaceFold | undefined>();
+
+/**
+ * Wire on HEAD, the header of SPACE's box BOX led by LEAD at PATH, the fold
+ * LEAD carries: tracked on BOX and reported by HEAD as its fold control while
+ * the space has members (`children_fold` set), and neither once it has none.
+ * A kept header is wired again when its space gains its first member or
+ * loses its last (`repaintSpaceHeader`).
+ */
+function wireHeaderFold(box: HTMLElement, head: HTMLElement, lead: RosterOpenRow, space: Space, sc: SidebarContext, path: string): void {
+  if (lead.childrenFold === undefined) {
+    head.removeAttribute(FOLD_CONTROL_ATTRIBUTE);
+    head.removeAttribute("data-folded");
+    box.classList.remove(FOLDED_CLASS);
+    headerFolds.set(head, undefined);
+    return;
+  }
+  const fold = spaceFold(box, sc, space.lead, lead.childrenFold, `${path}.children_fold`);
+  markFoldControl(head, box);
+  headerFolds.set(head, fold);
+}
+
 /**
  * Make HEAD, holding LABEL, the header of SPACE's box BOX, led by LEAD at
  * PATH: its lead's row (`SPACE_LEAD_ATTRIBUTE`), drawn selected while the lead
@@ -156,12 +181,13 @@ function decorateHeader(
   const current = drawRosterRowCurrent(requireMessage(row.current, `${path}.row.current`), `${path}.row.current`);
   paintCurrent(head, drawnHighlight(sc, space.lead, current));
   if (headerTakesTab(lead, path)) head.prepend(drawTabNumberSlot());
-  const fold = lead.childrenFold === undefined ? undefined : spaceFold(box, sc, space.lead, lead.childrenFold, `${path}.children_fold`);
-  if (fold !== undefined) markFoldControl(head, box);
+  wireHeaderFold(box, head, lead, space, sc, path);
   // A CONTROL IN THE HEADER KEEPS ITS OWN CLICK: the "+" and the × stop
   // theirs, so the header's click is the header's alone. A drag from the
   // header is no click (`drag.ts` swallows the click a drag leaves).
-  head.addEventListener("click", () => selectOrFold({ drawn: head, box, control: head, sc, workspace: space.lead, fold }));
+  head.addEventListener("click", () =>
+    selectOrFold({ drawn: head, box, control: head, sc, workspace: space.lead, fold: headerFolds.get(head) }),
+  );
   paintFoldHides(box, label, lead.foldHides, `${path}.fold_hides`);
 }
 
@@ -301,6 +327,12 @@ export function repaintSpaceHeader(element: HTMLElement, lead: RosterOpenRow, sp
   const row = requireMessage(lead.row, `${path}.row`);
   const current = drawnHighlight(sc, space.lead, drawRosterRowCurrent(requireMessage(row.current, `${path}.row.current`), `${path}.row.current`));
   let repainted = 0;
+  // A SPACE GAINS ITS FIRST MEMBER OR LOSES ITS LAST WITHOUT BEING DRAWN
+  // ANEW (`roster.ts`'s `sameButRows`): its header takes or drops its fold.
+  if ((lead.childrenFold !== undefined) !== head.hasAttribute(FOLD_CONTROL_ATTRIBUTE)) {
+    wireHeaderFold(element, head, lead, space, sc, path);
+    repainted += 1;
+  }
   if (head.hasAttribute(CURRENT_ATTRIBUTE) !== current) {
     paintCurrent(head, current);
     repainted += 1;
