@@ -354,6 +354,31 @@ func remoteUnreachable(stderr string) bool {
 	return false
 }
 
+// refusingRemote is what git prints when a remote answered and refused the
+// repository: it does not exist there, or these credentials may not read it.
+// Seen 2026-12-02 to 12-03 from GitHub over ssh, on every ChessCom remote:
+// `ERROR: Repository not found.` then `fatal: Could not read from remote
+// repository.`
+var refusingRemote = []string{
+	"Repository not found",
+	"Could not read from remote repository",
+}
+
+// remoteRefusing reports whether STDERR says the remote refused the
+// repository. A remote the network cannot reach is not a refusal
+// (remoteUnreachable), so it is asked first.
+func remoteRefusing(stderr string) bool {
+	if remoteUnreachable(stderr) {
+		return false
+	}
+	for _, s := range refusingRemote {
+		if strings.Contains(stderr, s) {
+			return true
+		}
+	}
+	return false
+}
+
 // runRaw invokes git and logs the ordinary path, leaving a nonzero exit for
 // the caller to judge. It is what the methods whose ANSWER is an exit code
 // (MergeNoFF's conflict, IsClean's dirty tree) use.

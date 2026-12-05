@@ -138,6 +138,11 @@ func TestDefaultBranchFails(t *testing.T) {
 			ok("", "remote", "get-url", "origin"),
 			fails(128, "fatal: unable to access\n", "ls-remote"),
 		}, wantOp: "daemon.gitclient.default_branch"},
+		{name: "a remote that refuses the repository", fixtures: []gitFixture{
+			fails(1, "", "symbolic-ref"),
+			ok("", "remote", "get-url", "origin"),
+			fails(128, refusedStderr, "ls-remote"),
+		}, wantOp: "daemon.gitclient.default_branch"},
 		{name: "no origin and a detached main worktree", fixtures: []gitFixture{
 			fails(1, "", "symbolic-ref"),
 			fails(2, "", "remote", "get-url", "origin"),
@@ -220,6 +225,59 @@ func TestRefreshPrimaryBranchSurfacesARemoteItCannotReach(t *testing.T) {
 	}
 	if _, found := recordFor(surfaces.records(), "error", "daemon.gitclient.refresh_primary_branch"); !found {
 		t.Fatal("no ERROR record of the unreachable remote")
+	}
+}
+
+// refusedStderr is what GitHub's ssh answered for every ChessCom remote on
+// 2026-12-02: a remote that answered and refused the repository.
+const refusedStderr = "ERROR: Repository not found.\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\n"
+
+func TestRefreshPrimaryBranchAnswersARefusingRemoteUnrecorded(t *testing.T) {
+	// Arrange.
+	git, surfaces := newTestClient(t)
+	fake := newFakeGit(t,
+		ok("", "remote", "get-url", "origin"),
+		fails(128, refusedStderr, "ls-remote"),
+	)
+
+	// Act.
+	err := git.RefreshPrimaryBranch(context.Background(), "/repo")
+
+	// Assert.
+	refused := (*RemoteRefused)(nil)
+	if !errors.As(err, &refused) {
+		t.Fatalf("RefreshPrimaryBranch = %v, want a *RemoteRefused", err)
+	}
+	if refused.Err.ExitCode != 128 || refused.Err.Stderr != refusedStderr {
+		t.Fatalf("the refusal carries %+v, want git's exit and words", refused.Err)
+	}
+	if _, found := recordFor(surfaces.records(), "error", "daemon.gitclient.refresh_primary_branch"); found {
+		t.Fatal("the refusal was recorded at ERROR; its caller records it once")
+	}
+	fake.assertNever("symbolic-ref")
+}
+
+func TestRemoteRefusing(t *testing.T) {
+	tests := []struct {
+		name   string
+		stderr string
+		want   bool
+	}{
+		{name: "a repository the remote does not have", stderr: refusedStderr, want: true},
+		{name: "a remote that could not be read", stderr: "fatal: Could not read from remote repository.\n", want: true},
+		{name: "a remote the network cannot reach", stderr: "ssh: connect to host github.com port 22: Undefined error: 0\nfatal: Could not read from remote repository.\n", want: false},
+		{name: "any other failure", stderr: "fatal: unable to access\n", want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act.
+			got := remoteRefusing(tt.stderr)
+
+			// Assert.
+			if got != tt.want {
+				t.Fatalf("remoteRefusing(%q) = %v, want %v", tt.stderr, got, tt.want)
+			}
+		})
 	}
 }
 

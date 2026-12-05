@@ -66,7 +66,13 @@ func (c *client) DefaultBranch(ctx context.Context, repoDir string) (string, err
 		return "", err
 	}
 	if hasOrigin {
-		return c.refreshOrigin(ctx, operation, repoDir)
+		branch, err := c.refreshOrigin(ctx, operation, repoDir)
+		// A REFUSING REMOTE IS RECORDED HERE: nothing above this call keeps
+		// the remote's state, so this answer is the only record of it.
+		if refused := (*RemoteRefused)(nil); errors.As(err, &refused) {
+			c.log.Global().Error(operation, "the remote refused the repository, so it states no primary branch", dlog.Context{"dir": repoDir, "cause": err.Error()})
+		}
+		return branch, err
 	}
 	return c.mainWorktreeBranch(ctx, operation, repoDir)
 }
@@ -75,6 +81,10 @@ func (c *client) DefaultBranch(ctx context.Context, repoDir string) (string, err
 // remote itself and records it as refs/remotes/origin/HEAD, which
 // DefaultBranch reads. A repository with no `origin` remote has nothing to
 // refresh. It goes to the network.
+//
+// A remote that refuses the repository answers *RemoteRefused, recorded at
+// DEBUG only: the caller keeps the remote's state and records the refusal
+// once. Every other failure is recorded here, as any call's is.
 func (c *client) RefreshPrimaryBranch(ctx context.Context, repoDir string) error {
 	const operation = "daemon.gitclient.refresh_primary_branch"
 	hasOrigin, err := c.hasOrigin(ctx, operation, repoDir)
@@ -88,12 +98,27 @@ func (c *client) RefreshPrimaryBranch(ctx context.Context, repoDir string) error
 // refreshOrigin asks the `origin` remote which branch its HEAD names
 // (`ls-remote --symref origin HEAD`), records it as
 // refs/remotes/origin/HEAD, and answers it. A remote whose HEAD names no
-// branch is a loud failure.
+// branch is a loud failure. A remote that refuses the repository answers
+// *RemoteRefused, recorded at DEBUG only: the caller decides whether the
+// refusal is news.
 func (c *client) refreshOrigin(ctx context.Context, operation, repoDir string) (string, error) {
-	out, err := c.run(ctx, operation, repoDir, "ls-remote", "--symref", "origin", "HEAD")
+	in, err := c.runRaw(ctx, operation, repoDir, "ls-remote", "--symref", "origin", "HEAD")
 	if err != nil {
 		return "", err
 	}
+	if in.exitCode != 0 && remoteRefusing(in.stderr) {
+		c.log.Global().Debug(operation, "the remote refused the repository; its caller records the refusal", in.logContext())
+		return "", &RemoteRefused{Err: in.fail()}
+	}
+	if err := c.judge(operation, in); err != nil {
+		return "", err
+	}
+	return c.recordOriginHead(ctx, operation, repoDir, strings.TrimRight(in.stdout, "\n"))
+}
+
+// recordOriginHead records the branch OUT (`ls-remote --symref origin HEAD`'s
+// answer) names as refs/remotes/origin/HEAD, and answers it.
+func (c *client) recordOriginHead(ctx context.Context, operation, repoDir, out string) (string, error) {
 	branch := ""
 	for _, line := range strings.Split(out, "\n") {
 		ref, rest, found := strings.Cut(line, "\t")
