@@ -2558,12 +2558,6 @@ for its keys and its decode, through the shared helper."
                   (agent-repl-test-wire-roster--merged-section-with ",\"mergeQueuePaused\":{}"))
                  '("RosterMergedSection" mergeQueuePaused "unknown field"))))
 
-(ert-deftest agent-repl-test-wire-roster-a-pauser-with-no-arm-is-a-breach ()
-  "A pauser names who paused the queue; an unset one is refused."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-pauser "{}")
-                 '("RosterMergeQueuePauser" asker "oneof is unset"))))
-
 (ert-deftest agent-repl-test-wire-roster-an-open-count-decodes-its-unfolded-rows ()
   "An open count carries how many of its rows no fold hides."
   (should (equal (agent-repl-test-wire-roster--decode

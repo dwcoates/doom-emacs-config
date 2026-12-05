@@ -1251,7 +1251,7 @@ func tabledCauseNames(t *testing.T) []string {
 // TestTheExitCauseTableNamesEveryDeclaredCause holds the merge package's
 // exitCauses table to every cause constant it declares, so each one is given
 // its one fate (merge.TestEveryExitCauseKeepsOrEndsItsRequest): a cause with
-// no fate would reach OffQueueWords undeclared and panic the daemon.
+// no fate would reach OffQueueCause undeclared and panic the daemon.
 func TestTheExitCauseTableNamesEveryDeclaredCause(t *testing.T) {
 	// Act
 	declared := declaredCauseNames(t)

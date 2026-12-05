@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/feedid"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/wsm"
@@ -411,53 +410,11 @@ func TestTheRosterLineCarriesEachMergesPlaceInLine(t *testing.T) {
 	if len(line) != 2 {
 		t.Fatalf("roster line = %v, want two merges", line)
 	}
-	if !line[0].Admitted || line[0].Clock != clockA || line[0].Repair != sidebar.RepairNone {
-		t.Fatalf("front = %+v, want admitted, on clock %+v, in line", line[0], clockA)
+	if !line[0].Admitted {
+		t.Fatalf("front = %+v, want admitted", line[0])
 	}
-	if line[1].Admitted || line[1].Clock != clockB || line[1].Repair != sidebar.RepairNone {
-		t.Fatalf("waiting = %+v, want waiting, on clock %+v, in line", line[1], clockB)
-	}
-}
-
-func TestTheRosterLineRevealsTheBubbleOfEachMergeWithABubbleIdentity(t *testing.T) {
-	tests := []struct {
-		name   string
-		ws     ids.WorkspaceID
-		lease  ids.LeaseID
-		wantAt ids.WorkspaceID
-	}{
-		{name: "a sync merge's bubble is on its own feed", ws: "ws-own", lease: "lease-own", wantAt: "ws-own"},
-		{name: "a merge with no bubble identity reveals nothing", ws: "ws-own"},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			h := newHarness(t)
-			h.register("ws-own", "own")
-			h.db.mu.Lock()
-			h.db.queues[h.repoKey()] = []wsm.MergeQueueEntry{{Repo: h.repoKey(), Workspace: tc.ws, State: wsm.MergeQueued, Source: wsm.MergeSource{Kind: wsm.MergeSourceOwnBranch}}}
-			h.db.mu.Unlock()
-			if tc.lease != "" {
-				h.o.mu.Lock()
-				h.o.ledgerOf[tc.ws] = tc.lease
-				h.o.mu.Unlock()
-			}
-
-			// Act
-			h.o.publishRosterQueue(context.Background(), h.repoKey())
-
-			// Assert
-			got := h.sidebar.queueOf(h.repoKey()).Line[0].Reveal
-			if tc.lease == "" {
-				if got != nil {
-					t.Fatalf("reveal = %v, want none", got)
-				}
-				return
-			}
-			if want := feedid.Encode(headRef(tc.wantAt, tc.lease)); got.GetValue() != want.GetValue() {
-				t.Fatalf("reveal = %v, want the bubble head %v", got, want)
-			}
-		})
+	if line[1].Admitted {
+		t.Fatalf("waiting = %+v, want waiting", line[1])
 	}
 }
 

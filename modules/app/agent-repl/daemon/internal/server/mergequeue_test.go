@@ -17,7 +17,6 @@ import (
 	"agent-repld/internal/ids"
 	"agent-repld/internal/merge"
 	"agent-repld/internal/resolve/footer"
-	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/wsm"
 )
 
@@ -74,14 +73,14 @@ func TestGetMergeQueueStatusRendersEachQueue(t *testing.T) {
 func TestGetMergeQueueStatusListsEachRepairSlotAfterTheLine(t *testing.T) {
 	cases := []struct {
 		name   string
-		repair sidebar.QueueRepair
+		repair merge.QueueRepair
 		want   func(*agentreplv1.MergeQueueStatusEntryStage) bool
 	}{
-		{name: "the merge holding the fixing-tests slot", repair: sidebar.RepairFixingTests,
+		{name: "the merge holding the fixing-tests slot", repair: merge.RepairFixingTests,
 			want: func(s *agentreplv1.MergeQueueStatusEntryStage) bool { return s.GetFixingTests() != nil }},
-		{name: "the merge holding the resolving-conflicts slot", repair: sidebar.RepairResolvingConflicts,
+		{name: "the merge holding the resolving-conflicts slot", repair: merge.RepairResolvingConflicts,
 			want: func(s *agentreplv1.MergeQueueStatusEntryStage) bool { return s.GetResolvingConflicts() != nil }},
-		{name: "a merge awaiting the fixing-tests slot", repair: sidebar.RepairAwaitingFixingTests,
+		{name: "a merge awaiting the fixing-tests slot", repair: merge.RepairAwaitingFixingTests,
 			want: func(s *agentreplv1.MergeQueueStatusEntryStage) bool {
 				return s.GetAwaitingRepair().GetSlot().GetFixingTests() != nil && s.GetAwaitingRepair().GetPlace() == 1
 			}},
@@ -115,9 +114,9 @@ func TestGetMergeQueueStatusListsTheHoldersBeforeTheMergesAwaitingInOrder(t *tes
 	h := newHarness(t)
 	queue := aQueue()
 	queue.Queue.Remediating = []merge.QueueMember{
-		{Workspace: "ws-1", Name: "first-awaiting", Repair: sidebar.RepairAwaitingFixingTests},
-		{Workspace: "ws-2", Name: "holder", Repair: sidebar.RepairFixingTests},
-		{Workspace: "ws-3", Name: "second-awaiting", Repair: sidebar.RepairAwaitingFixingTests},
+		{Workspace: "ws-1", Name: "first-awaiting", Repair: merge.RepairAwaitingFixingTests},
+		{Workspace: "ws-2", Name: "holder", Repair: merge.RepairFixingTests},
+		{Workspace: "ws-3", Name: "second-awaiting", Repair: merge.RepairAwaitingFixingTests},
 	}
 	h.Merge.statuses = []merge.QueueStatus{queue}
 
@@ -396,8 +395,8 @@ func TestGetMergeQueueStatusCountsTheQueueFromItsEntries(t *testing.T) {
 	h := newHarness(t)
 	queue := aQueue()
 	queue.Queue.Remediating = []merge.QueueMember{
-		{Workspace: "ws-2", Name: "holder", Repair: sidebar.RepairFixingTests},
-		{Workspace: "ws-3", Name: "awaiting", Repair: sidebar.RepairAwaitingFixingTests},
+		{Workspace: "ws-2", Name: "holder", Repair: merge.RepairFixingTests},
+		{Workspace: "ws-3", Name: "awaiting", Repair: merge.RepairAwaitingFixingTests},
 	}
 	queue.OffQueue = []merge.OffQueueMember{{Workspace: "ws-off", Name: "off", Branch: "agent/off", Cause: string(merge.CauseUserDrop), LeftAt: time.Unix(100, 0)}}
 	h.Merge.statuses = []merge.QueueStatus{queue}

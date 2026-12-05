@@ -3,8 +3,7 @@
  * A2, 2026-12-04): drawn in the Recently Merged section, a row stands as tall
  * as an open row, its name in the same size and at the same indent, and its
  * duration in the same size. It retires the 2026-11-09 request that a merged
- * row match a waiting merge's line, which A2 supersedes; a waiting merge's
- * clock still reads in its name's size. jsdom lays nothing out, so this draws
+ * row match a waiting merge's line, which A2 supersedes. jsdom lays nothing out, so this draws
  * the lines in the shape the roster draws them over the real stylesheet and
  * measures them.
  */
@@ -18,9 +17,6 @@ const ROW = (name: string): string =>
 
 const MARKUP = `<nav id="ws-sidebar" style="width:260px">
 <div class="repo"><div class="rows">${ROW("open")}</div></div>
-<div class="repo merge-queue-section"><div class="rows"><div class="merged-group"><div class="rows sb-merge-queue">
-<div class="sb-mq-waiting"><span class="sb-mq-position">1</span><span class="sb-mq-name">behind</span><span class="sb-mq-clock">1m</span></div>
-</div></div></div></div>
 <div class="repo merged-section"><div class="rows"><div class="merged-group"><div class="rows">${ROW("landed")}</div></div></div></div></nav>`;
 
 interface Drawn {
@@ -35,7 +31,6 @@ describe("a recently merged row against an open row in WebKit", () => {
   let page: Page;
   let open: Drawn;
   let merged: Drawn;
-  let waiting: Drawn;
 
   beforeAll(async () => {
     const css = await pageStylesheet();
@@ -43,7 +38,7 @@ describe("a recently merged row against an open row in WebKit", () => {
     page = await browser.newPage({ viewport: { width: 400, height: 700 } });
     await page.setContent(`<!doctype html><html><head></head><body></body></html>`);
     await page.addStyleTag({ content: css });
-    [open, merged, waiting] = await page.evaluate((markup) => {
+    [open, merged] = await page.evaluate((markup) => {
       document.body.innerHTML = markup;
       const draw = (line: string, name: string, duration: string): Drawn => {
         const el = document.querySelector(line) as HTMLElement;
@@ -56,9 +51,8 @@ describe("a recently merged row against an open row in WebKit", () => {
         };
       };
       return [
-        draw(".repo:not(.merged-section):not(.merge-queue-section) .row", ".name", ".when"),
+        draw(".repo:not(.merged-section) .row", ".name", ".when"),
         draw(".merged-section .row", ".name", ".when"),
-        draw(".sb-mq-waiting", ".sb-mq-name", ".sb-mq-clock"),
       ];
     }, MARKUP);
   });
@@ -81,9 +75,5 @@ describe("a recently merged row against an open row in WebKit", () => {
 
   it("draws a merged row's duration in an open row's duration size", () => {
     expect(merged.durationSize).toBe(open.durationSize);
-  });
-
-  it("draws a waiting merge's clock in its name's size", () => {
-    expect(waiting.durationSize).toBe(waiting.nameSize);
   });
 });

@@ -12,7 +12,6 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/merge"
-	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/workspace"
 )
 
@@ -172,18 +171,18 @@ func mergeQueueStatusOf(status merge.QueueStatus) *agentreplv1.MergeQueueStatus 
 		members = append(members, *status.Deploying)
 	}
 	members = append(append(members, status.Queue.Members...), outOfLine...)
-	awaiting := map[sidebar.QueueRepair]uint32{}
+	awaiting := map[merge.QueueRepair]uint32{}
 	for _, member := range members {
 		stage := &agentreplv1.MergeQueueStatusEntryStage{Stage: &agentreplv1.MergeQueueStatusEntryStage_Waiting{Waiting: &agentreplv1.MergeQueueStatusEntryStageWaiting{}}}
 		switch member.Repair {
-		case sidebar.RepairNone:
+		case merge.RepairNone:
 			if member.Started {
 				stage.Stage = &agentreplv1.MergeQueueStatusEntryStage_Running{Running: &agentreplv1.MergeQueueStatusEntryStageRunning{
 					StepDescription: member.Step.Words()}}
 			}
-		case sidebar.RepairFixingTests:
+		case merge.RepairFixingTests:
 			stage.Stage = &agentreplv1.MergeQueueStatusEntryStage_FixingTests{FixingTests: &agentreplv1.MergeQueueStatusEntryStageFixingTests{}}
-		case sidebar.RepairResolvingConflicts:
+		case merge.RepairResolvingConflicts:
 			stage.Stage = &agentreplv1.MergeQueueStatusEntryStage_ResolvingConflicts{ResolvingConflicts: &agentreplv1.MergeQueueStatusEntryStageResolvingConflicts{}}
 		default:
 			awaiting[member.Repair]++
@@ -224,9 +223,9 @@ func queueSizeOf(status *agentreplv1.MergeQueueStatus) *agentreplv1.MergeQueueSt
 // awaitedSlotOf renders the slot a merge awaiting a repair slot waits for.
 // Only an awaiting repair reaches it, so any other is a defect in the
 // snapshot, and panics.
-func awaitedSlotOf(repair sidebar.QueueRepair) *agentreplv1.MergeQueueStatusEntryStageAwaitingRepairSlot {
+func awaitedSlotOf(repair merge.QueueRepair) *agentreplv1.MergeQueueStatusEntryStageAwaitingRepairSlot {
 	switch repair {
-	case sidebar.RepairAwaitingFixingTests:
+	case merge.RepairAwaitingFixingTests:
 		return &agentreplv1.MergeQueueStatusEntryStageAwaitingRepairSlot{Slot: &agentreplv1.MergeQueueStatusEntryStageAwaitingRepairSlot_FixingTests{
 			FixingTests: &agentreplv1.MergeQueueStatusEntryStageFixingTests{}}}
 	}

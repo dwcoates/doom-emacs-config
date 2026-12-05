@@ -13,7 +13,6 @@
 package sidebar
 
 import (
-	"fmt"
 	"strconv"
 	"time"
 
@@ -402,8 +401,6 @@ type GithubQueueEntry struct {
 	// Place is the pull request's 1-based place in its GitHub queue; Total
 	// the queue's length, every pull request included.
 	Place, Total int
-	// QueuedAt is when the pull request joined the queue.
-	QueuedAt time.Time
 }
 
 // OffQueueEntry is one merge off its queue, as its repository's merge queue
@@ -413,9 +410,6 @@ type OffQueueEntry struct {
 	// controls name, what a click on its name selects, and the workspace
 	// whose repository places it.
 	Workspace ids.WorkspaceID
-	// Cause is the sidebar's words for why it left. The queue's space draws
-	// every merge off its queue "evicted", whatever its cause.
-	Cause string
 }
 
 // QueueEntry is one merge in line, as its repository's merge queue space
@@ -424,9 +418,6 @@ type QueueEntry struct {
 	// Workspace is the workspace landing its own branch, which a click on the
 	// merge selects. The roster reads its merge facts.
 	Workspace ids.WorkspaceID
-	// Reveal is the merge bubble's head row on Workspace's root feed, nil when
-	// the merge has no bubble identity in this daemon.
-	Reveal *frontendv1.FeedId
 	// Admitted reports that the merge's run was admitted: it is being worked
 	// on rather than waiting.
 	Admitted bool
@@ -434,44 +425,6 @@ type QueueEntry struct {
 	// row's detail panel draws them (frontend.v1.RosterRowDetail.merge_stages).
 	// Only a merge at active work carries them.
 	Stages []*frontendv1.RosterRowDetailMergeStage
-	// Clock is how long the merge has been active, or has waited, durable on
-	// its queue entry (wsm.MergeQueueEntry.Clock).
-	Clock wsm.MergeClock
-	// Repair is the repair slot a merge out of line holds or awaits. Every
-	// merge out of line carries one; a merge in line carries RepairNone.
-	Repair QueueRepair
-}
-
-// QueueRepair is the repair slot a merge out of line holds or awaits: the
-// store's stamped slot (wsm.MergeSlot) as the roster draws it.
-type QueueRepair int
-
-// The repair slots.
-const (
-	// RepairNone is a merge in line.
-	RepairNone QueueRepair = iota
-	// RepairFixingTests holds the fixing-tests slot.
-	RepairFixingTests
-	// RepairResolvingConflicts resolves its rebase's conflicts, beside every
-	// other merge doing so.
-	RepairResolvingConflicts
-	// RepairAwaitingFixingTests awaits the fixing-tests slot.
-	RepairAwaitingFixingTests
-)
-
-// String names the repair in log records.
-func (r QueueRepair) String() string {
-	switch r {
-	case RepairNone:
-		return "none"
-	case RepairFixingTests:
-		return "fixing_tests"
-	case RepairResolvingConflicts:
-		return "resolving_conflicts"
-	case RepairAwaitingFixingTests:
-		return "awaiting_fixing_tests"
-	}
-	return fmt.Sprintf("repair(%d)", int(r))
 }
 
 // FooterStatus is the footer resolver's answers to what a workspace's strip

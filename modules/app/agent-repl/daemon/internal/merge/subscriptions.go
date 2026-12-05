@@ -9,7 +9,6 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/resolve/footer"
-	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/wsm"
 	"agentrepl/logging/logsite"
 )
@@ -143,7 +142,39 @@ type QueueMember struct {
 	// Repair is the repair slot a merge out of line holds or awaits, the
 	// store's stamped slot as every surface draws it; RepairNone for every
 	// merge in line.
-	Repair sidebar.QueueRepair
+	Repair QueueRepair
+}
+
+// QueueRepair is the repair slot a merge out of line holds or awaits: the
+// store's stamped slot (wsm.MergeSlot) as every surface reads it.
+type QueueRepair int
+
+// The repair slots.
+const (
+	// RepairNone is a merge in line.
+	RepairNone QueueRepair = iota
+	// RepairFixingTests holds the fixing-tests slot.
+	RepairFixingTests
+	// RepairResolvingConflicts resolves its rebase's conflicts, beside every
+	// other merge doing so.
+	RepairResolvingConflicts
+	// RepairAwaitingFixingTests awaits the fixing-tests slot.
+	RepairAwaitingFixingTests
+)
+
+// String names the repair in log records.
+func (r QueueRepair) String() string {
+	switch r {
+	case RepairNone:
+		return "none"
+	case RepairFixingTests:
+		return "fixing_tests"
+	case RepairResolvingConflicts:
+		return "resolving_conflicts"
+	case RepairAwaitingFixingTests:
+		return "awaiting_fixing_tests"
+	}
+	return fmt.Sprintf("repair(%d)", int(r))
 }
 
 // QueueSnapshot is one repository's queue as it stands.
@@ -510,7 +541,7 @@ func (o *orchestrator) readQueue(ctx context.Context, db wsm.DB, repo wsm.RepoKe
 			return QueueSnapshot{}, err
 		}
 		for i := range remediating {
-			remediating[i].Repair = rosterRepair(aside[i].Slot)
+			remediating[i].Repair = repairOf(aside[i].Slot)
 		}
 	}
 	return QueueSnapshot{Repo: repo, Paused: paused, Members: members, Remediating: remediating}, nil

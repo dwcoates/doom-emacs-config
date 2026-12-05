@@ -57,15 +57,15 @@ func queueAllHeld(r sidebar.Resolver, pause *wsm.MergeQueuePause, check *sidebar
 	r.SetMerge("w-testing", footer.MergeFacts{State: "merging", Step: footer.StepTesting})
 	r.SetMerge("w-rebasing", footer.MergeFacts{State: "merging", Step: footer.StepRebasing})
 	line := []sidebar.QueueEntry{
-		{Workspace: "w-testing", Admitted: true, Clock: activeClock(1), Stages: []*frontendv1.RosterRowDetailMergeStage{
+		{Workspace: "w-testing", Admitted: true, Stages: []*frontendv1.RosterRowDetailMergeStage{
 			{Label: &frontendv1.RosterRowDetailMergeStageLabel{Text: "tests", Round: 1}, State: &frontendv1.RosterRowDetailMergeStage_Live{Live: &frontendv1.RosterRowDetailMergeStageLive{StartedAtMs: 5}}}}},
-		{Workspace: "w-fix", Clock: waitingClock(1, 0)},
-		{Workspace: "w-wait-1", Clock: waitingClock(1, 0)},
-		{Workspace: "w-wait-2", Clock: waitingClock(1, 0)},
+		{Workspace: "w-fix"},
+		{Workspace: "w-wait-1"},
+		{Workspace: "w-wait-2"},
 	}
 	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Pause: pause, DeployCheck: check, Line: line,
-		Remediating: []sidebar.QueueEntry{{Workspace: "w-rebasing", Clock: activeClock(1), Repair: sidebar.RepairResolvingConflicts}}})
-	r.SetOffQueue([]sidebar.OffQueueEntry{{Workspace: "w-evicted", Cause: "evicted"}})
+		Remediating: []sidebar.QueueEntry{{Workspace: "w-rebasing"}}})
+	r.SetOffQueue([]sidebar.OffQueueEntry{{Workspace: "w-evicted"}})
 }
 
 // queueSpaceOf is the merge queue space's header row in ROSTER.
@@ -156,7 +156,7 @@ func TestAWorkspaceInAGithubMergeQueueStaysWhereItIsFiled(t *testing.T) {
 	r.SetRegistry(registry(placed(workspace("w-pr", "pr"), 1)))
 
 	// Act
-	r.SetGithubQueue([]sidebar.GithubQueueEntry{{Workspace: "w-pr", Place: 3, Total: 5, QueuedAt: epoch}})
+	r.SetGithubQueue([]sidebar.GithubQueueEntry{{Workspace: "w-pr", Place: 3, Total: 5}})
 
 	// Assert
 	space := latest(t, r).GetRepository().GetSpaces()[0]
@@ -176,7 +176,7 @@ func TestALandedMergeStillDeployingIsTheFirstMemberAtWork(t *testing.T) {
 
 	// Act
 	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Line: inLine("w-testing", "w-wait-1"),
-		Deploying: &sidebar.QueueEntry{Workspace: "w-wait-2", Admitted: true, Clock: activeClock(1)},
+		Deploying: &sidebar.QueueEntry{Workspace: "w-wait-2", Admitted: true},
 		Mediation: &sidebar.QueueDeployCheck{Repo: repo.ID, Stage: sidebar.MediationChecking}})
 
 	// Assert
@@ -239,7 +239,7 @@ func TestTheMergeQueueHeader(t *testing.T) {
 			// Act
 			if tt.deploying {
 				queue := sidebar.MergeQueue{Line: inLine("w-wait-1"),
-					Deploying: &sidebar.QueueEntry{Workspace: "w-parent", Admitted: true, Clock: activeClock(1)}}
+					Deploying: &sidebar.QueueEntry{Workspace: "w-parent", Admitted: true}}
 				if tt.checked {
 					queue.Mediation = &sidebar.QueueDeployCheck{Repo: repo.ID, Stage: sidebar.MediationChecking, Lead: f.lead}
 				}

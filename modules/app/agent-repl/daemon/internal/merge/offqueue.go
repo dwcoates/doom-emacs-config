@@ -82,12 +82,6 @@ var offQueueCauses = map[string]func() *agentreplv1.MergeQueueStatusOffQueueCaus
 	},
 }
 
-// offQueueWords is the sidebar's one word for every merge off its queue
-// (sidebar.OffQueueEntry.Cause), whatever its cause (owner
-// request, 2026-11-12): the typed cause stays on the wire and in
-// `merge-queue status` (OffQueueCause), and the rail says only "evicted".
-const offQueueWords = "evicted"
-
 // OffQueueCause answers CAUSE's arm of agentrepl.v1
 // .MergeQueueStatusOffQueueCause. A cause no exit declares is a defect in the
 // exit that wrote it, and panics: the store keeps only causes the queue
@@ -98,15 +92,6 @@ func OffQueueCause(cause string) *agentreplv1.MergeQueueStatusOffQueueCause {
 		panic(fmt.Sprintf("merge: a request stands off its queue for the undeclared cause %q", cause))
 	}
 	return build()
-}
-
-// OffQueueWords answers the sidebar's word for CAUSE (offQueueWords),
-// panicking for an undeclared cause as OffQueueCause does.
-func OffQueueWords(cause string) string {
-	if _, declared := offQueueCauses[cause]; !declared {
-		panic(fmt.Sprintf("merge: a request stands off its queue for the undeclared cause %q", cause))
-	}
-	return offQueueWords
 }
 
 // OffQueueMember is one merge standing off its queue, as the status and the

@@ -19,7 +19,6 @@ import (
 	"agent-repld/internal/prompthandler"
 	"agent-repld/internal/prompts"
 	"agent-repld/internal/resolve/footer"
-	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/wsm"
 )
 
@@ -621,11 +620,11 @@ func TestChangesFailsHardOnNoChange(t *testing.T) {
 
 func TestQueueStateStatesTheQueueInAFewWords(t *testing.T) {
 	fixing := member("ws-aside", "aside", true, "")
-	fixing.Repair = sidebar.RepairFixingTests
+	fixing.Repair = merge.RepairFixingTests
 	resolving := member("ws-conflict", "conflict", true, "")
-	resolving.Repair = sidebar.RepairResolvingConflicts
+	resolving.Repair = merge.RepairResolvingConflicts
 	awaiting := member("ws-later", "later", true, "")
-	awaiting.Repair = sidebar.RepairAwaitingFixingTests
+	awaiting.Repair = merge.RepairAwaitingFixingTests
 	tests := []struct {
 		name  string
 		queue merge.QueueSnapshot

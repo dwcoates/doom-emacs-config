@@ -54,7 +54,7 @@ func TestAHandoverThatChangesNothingChangesNoRow(t *testing.T) {
 			arm:  "merge_queued",
 			adoption: func(t *testing.T, r sidebarResolver) {
 				turnFinished(r, theWS)
-				r.SetMerge(theWS, footer.MergeFacts{State: "queued", Step: footer.StepEnqueued, QueuePlace: 1, QueueWaiting: 2, QueuedAt: epoch})
+				r.SetMerge(theWS, footer.MergeFacts{State: "queued", Step: footer.StepEnqueued, QueuePlace: 1, QueueWaiting: 2})
 				r.SettleFacts(theWS)
 			},
 		},
@@ -123,7 +123,7 @@ func TestASettledRowDrawsItsOwnFacts(t *testing.T) {
 	r.SettleFacts(theWS)
 
 	// Act: the merge starts on this daemon.
-	r.SetMerge(theWS, footer.MergeFacts{State: "merging", Step: footer.StepRebasing, Total: 1, QueuedAt: epoch})
+	r.SetMerge(theWS, footer.MergeFacts{State: "merging", Step: footer.StepRebasing, Total: 1})
 
 	// Assert
 	if got := statusName(onlyRow(t, r)); got != "merging" {

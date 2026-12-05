@@ -1301,11 +1301,7 @@ func queueView(ws ...wsm.Workspace) sidebar.Registry {
 func inLine(ws ...ids.WorkspaceID) []sidebar.QueueEntry {
 	out := make([]sidebar.QueueEntry, 0, len(ws))
 	for i, w := range ws {
-		clock := waitingClock(1, 0)
-		if i == 0 {
-			clock = activeClock(1)
-		}
-		out = append(out, sidebar.QueueEntry{Workspace: w, Admitted: i == 0, Clock: clock})
+		out = append(out, sidebar.QueueEntry{Workspace: w, Admitted: i == 0})
 	}
 	return out
 }
@@ -1387,7 +1383,7 @@ func TestTwoQueuesOfOneRepositoryAreRecorded(t *testing.T) {
 	r, logs := newResolver(t)
 	r.SetMergeQueue(wsm.RepoKey("/a/.git"), sidebar.MergeQueue{Line: inLine("w1")})
 	second := inLine("w2")
-	second[0].Admitted, second[0].Clock = false, waitingClock(1, 0)
+	second[0].Admitted = false
 	r.SetMergeQueue(wsm.RepoKey("/b/.git"), sidebar.MergeQueue{Line: second})
 
 	// Act.
@@ -1402,7 +1398,7 @@ func TestTwoQueuesOfOneRepositoryAreRecorded(t *testing.T) {
 func TestAGithubStandingOfAWorkspaceNotInTheRegistryIsRecorded(t *testing.T) {
 	// Arrange
 	r, log := newResolver(t)
-	r.SetGithubQueue([]sidebar.GithubQueueEntry{{Workspace: "gone", Place: 1, Total: 1, QueuedAt: time.UnixMilli(1)}})
+	r.SetGithubQueue([]sidebar.GithubQueueEntry{{Workspace: "gone", Place: 1, Total: 1}})
 
 	// Act
 	r.SetRegistry(queueView(workspace("w1", "one")))
@@ -1467,12 +1463,12 @@ func TestEveryBandSectionStatesItsHeight(t *testing.T) {
 // the queue first holds it, never again for each render or republish of the
 // same pair.
 func TestABrokenHoldIsRecordedOncePerHold(t *testing.T) {
-	deploying := &sidebar.QueueEntry{Workspace: "w-landed", Admitted: true, Clock: activeClock(1)}
+	deploying := &sidebar.QueueEntry{Workspace: "w-landed", Admitted: true}
 	broken := func(front ids.WorkspaceID) sidebar.MergeQueue {
 		return sidebar.MergeQueue{Deploying: deploying, Workspaces: []ids.WorkspaceID{"w2", "w3"}, Line: inLine(front)}
 	}
 	cleared := sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"w2", "w3"}, Line: inLine("w2")}
-	held := sidebar.MergeQueue{Deploying: deploying, Workspaces: []ids.WorkspaceID{"w2"}, Line: []sidebar.QueueEntry{{Workspace: "w2", Clock: waitingClock(1, 0)}}}
+	held := sidebar.MergeQueue{Deploying: deploying, Workspaces: []ids.WorkspaceID{"w2"}, Line: []sidebar.QueueEntry{{Workspace: "w2"}}}
 	tests := []struct {
 		name   string
 		queues []sidebar.MergeQueue

@@ -1642,35 +1642,6 @@ The ID, NOT the name: a subsection can be renamed without becoming another."
      (list :subsection-id (agent-repl-wire--decode-string
                            "RosterSubsectionKey" 'subsectionId object)))))
 
-;;;; ---- frontend.v1.RosterMergeQueuePauser ----
-;; Who paused a merge queue, which the webview draws on the queue space's
-;; header (`RosterOpenRowSpaceMergeQueuePaused.by').  Emacs accepts that
-;; header without decoding it; the decoder stays the codec's one statement
-;; of the message.
-
-(defun agent-repl-wire-decode-roster-merge-queue-pauser (value)
-  "Decode VALUE as `RosterMergeQueuePauser', `(:arm ARM :value V)'.
-ARM is `:user' (V t), `:workspace' (V the workspace's name), `:host'
-\(V what the host could not do) or `:deploy-check' (V t: the queue's
-deploy check holds it until the deploy mediator approves a deploy)."
-  (let ((object (agent-repl-wire--object "RosterMergeQueuePauser" value)))
-    (agent-repl-wire--check-keys "RosterMergeQueuePauser" object '(user workspace host deployCheck))
-    (agent-repl-wire--decode-oneof
-     "RosterMergeQueuePauser" 'asker object
-     `((user :user ,(lambda (v) (agent-repl-wire--decode-empty "RosterMergeQueuePauserUser" v) t))
-       (workspace :workspace
-                  ,(lambda (v)
-                     (let ((ws (agent-repl-wire--object "RosterMergeQueuePauserWorkspace" v)))
-                       (agent-repl-wire--check-keys "RosterMergeQueuePauserWorkspace" ws '(name))
-                       (agent-repl-wire--decode-string "RosterMergeQueuePauserWorkspace" 'name ws))))
-       (host :host
-             ,(lambda (v)
-                (let ((host (agent-repl-wire--object "RosterMergeQueuePauserHost" v)))
-                  (agent-repl-wire--check-keys "RosterMergeQueuePauserHost" host '(cause))
-                  (agent-repl-wire--decode-string "RosterMergeQueuePauserHost" 'cause host))))
-       (deployCheck :deploy-check
-                    ,(lambda (v) (agent-repl-wire--decode-empty "RosterMergeQueuePauserDeployCheck" v) t))))))
-
 (defun agent-repl-wire-decode-roster-merged-section-header (value)
   "Decode `RosterMergedSection''s `header' field VALUE.
 A plist `(:label L :count C)': the Recently Merged section's header
