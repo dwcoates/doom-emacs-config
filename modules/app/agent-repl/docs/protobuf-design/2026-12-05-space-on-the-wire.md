@@ -113,3 +113,34 @@ sweep.
   `RosterFoldHides`, `RosterOpenCount` and `RosterLabel` are each still named
   by a surviving field.
 - `RosterRepoMergeQueue` and the Merge Queue section stay for stage 6.
+
+### 7. What the daemon draws as a space (implementation consequences)
+
+- The repository's lead is drawn as its header whatever its own backlogged or
+  closed state, and is in no other list (`resolve/sidebar/taborder.go`,
+  `leadAlwaysListed`), because the live store holds a backlogged repository
+  lead (`main (vivian)`). What backlogging or closing a lead should mean is
+  put to the owner by the coordinator; the enforcement, if any, belongs to
+  stage 1's tree or stage 4. A subsection's lead is not covered by the rule:
+  closing it is how its subsection ends (`wsm.closeLead`).
+- The merge queue's lead (today the deploy mediator) is drawn as a
+  `merge_queue` header at the bottom of its repository, holding its open
+  children, and only while it holds one (coordinator-approved). It is found
+  wherever its record files it, a subsection included: the live store files
+  the deploy mediator in a subsection named "Deploy mediators".
+- The leads of the subsections and the one-shots are read apart from the
+  listing (`wsm.Arrangement.SpaceLeads`) and joined into the roster's
+  workspaces only (`wsm.Arrangement.RosterWorkspaces`), so every reader of the
+  plain listing (registration's walk, placement notes, the agents'
+  arrangement read) sees exactly what it saw before.
+- A lead that takes no tab is no visible workspace: its visibility input is
+  not open, so it holds its page and its shim only while it is the
+  selection, and the mediators keep their standing holds. Consequence
+  surfaced to the coordinator: the daemon's integration fixtures register a
+  repository's main checkout as their test workspace, which is now a lead.
+- A fold over the selection selects the space's lead under the selection
+  lock (`workspace.recordFold`); the land-off-to-the-workspace-selected-before
+  path (`landOffFold`) and the `holds_current` refusal are gone.
+- Test fixtures complete the leads the store always holds through one helper,
+  `wsm/wsmtest.SpaceLeads`, pinned by
+  `reposcans/daemonrules/internal_wsm_wsmtest_rules_test.go`.
