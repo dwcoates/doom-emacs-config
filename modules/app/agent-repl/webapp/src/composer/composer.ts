@@ -266,7 +266,7 @@ export function mountComposer(
           // turn carries, so the reader can tell what they submitted from what
           // arrived while they watched.
           rememberOwnTurn(turn);
-          accepted();
+          accepted(text);
           log.info("SubmitPrompt minted a turn", {
             operation: "composer.submitted",
             context: { turn: turn.value },
@@ -274,7 +274,7 @@ export function mountComposer(
           return;
         }
         case "commandPanel":
-          accepted();
+          accepted(text);
           log.info("SubmitPrompt answered a command panel", {
             operation: "composer.command-panel",
             context: { panel: outcome.value.panel.case ?? "unset" },
@@ -285,7 +285,7 @@ export function mountComposer(
           // NOT a refusal of the submission: the daemon recognized the command
           // and answered it with a feed row of its own, so the box is done with
           // these words. The card is the feed's, never this component's.
-          accepted();
+          accepted(text);
           log.info("SubmitPrompt reported {command} unsupported", {
             operation: "composer.command-refused",
             context: {},
@@ -296,7 +296,7 @@ export function mountComposer(
           // visible effect (the model change, restated authoritatively) arrives
           // on the topbar and footer streams, never here. So the box clears —
           // the words are spent — and this component draws nothing at all.
-          accepted();
+          accepted(text);
           log.debug("SubmitPrompt acted on a command without minting a turn", {
             operation: "composer.command-acted",
           });
@@ -306,7 +306,7 @@ export function mountComposer(
           // them as its typed answer, or a permission was denied with them as
           // the reason. No turn was minted; the card's re-push is the visible
           // effect, so the box clears and this component draws nothing.
-          accepted();
+          accepted(text);
           log.info("SubmitPrompt answered a standing ask without minting a turn", {
             operation: "composer.ask-answered",
           });
@@ -316,7 +316,7 @@ export function mountComposer(
           // revises that response in place and mints no turn; the bubble's
           // redraw is the visible effect, so the box clears and this
           // component draws nothing.
-          accepted();
+          accepted(text);
           log.info("SubmitPrompt revises a highlighted final response without minting a turn", {
             operation: "composer.response-revising",
             context: { row: outcome.value.row?.value ?? "unset" },
@@ -327,7 +327,7 @@ export function mountComposer(
           // an ephemeral intake workspace it created for the question and
           // minted no turn here; that workspace's acknowledgement is the
           // visible effect, so the box clears and this component draws nothing.
-          accepted();
+          accepted(text);
           log.info("SubmitPrompt handed a question about a card to an intake workspace", {
             operation: "composer.question-sent",
             context: { row: outcome.value.row?.value ?? "unset", recipient: outcome.value.recipient },
@@ -351,8 +351,14 @@ export function mountComposer(
   }
 
   /** The submission landed: the words are the daemon's now, so the box clears. */
-  function accepted(): void {
-    input.value = "";
+  // THE BOX CLEARS ONLY OF THE WORDS THAT WERE SENT. The box stays typeable
+  // while a submission is in flight, and a user who typed their next words
+  // in that window (the webapp layer's teardown typed its answer between a
+  // question card's draw and its prompt's unary answering, 2026-12-05) must
+  // not have them wiped by the earlier submission's acceptance; words that
+  // were edited rather than replaced are the user's too and stay as well.
+  function accepted(text: string): void {
+    if (input.value.trim() === text) input.value = "";
     pending = null;
   }
 
