@@ -78,15 +78,17 @@ directly onto \"github.com\" with no separator at all."
   :type 'string
   :group 'agent-repl)
 
-(defcustom agent-repl-magit-github-org-regexp "github.com[:/]ChessCom/\\(.*\\)"
-  "Regexp to extract the repo name from a GitHub remote URL.
-Must contain one capture group for the repository name."
+(defcustom agent-repl-magit-github-org-regexp "github\\.com/\\([^/]+/[^/]+\\)"
+  "Regexp to extract the repository from a GitHub remote URL.
+Must contain one capture group for the repository as `<owner>/<repo>\=',
+which `agent-repl-magit-github-commit-url-format\=' is filled with.  It
+matches any owner, so no account is assumed."
   :type 'string
   :group 'agent-repl)
 
-(defcustom agent-repl-magit-github-commit-url-format "https://github.com/ChessCom/%s/commit/%s"
+(defcustom agent-repl-magit-github-commit-url-format "https://github.com/%s/commit/%s"
   "Format string for GitHub commit URLs.
-First %s is the repo name, second %s is the commit SHA."
+First %s is the repository as `<owner>/<repo>\=', second %s is the commit SHA."
   :type 'string
   :group 'agent-repl)
 
