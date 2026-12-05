@@ -236,6 +236,22 @@ one, and a taken channel reaches the fake composer selections daemon
       (should (cl-some (lambda (m) (string-match-p "slack-channel-completion.answered.*outcome=pending" m))
                        logged)))))
 
+(ert-deftest agent-repl-test-slack-channel-completion-off-completes-nothing ()
+  "An off answer leaves no channels to complete, and is logged."
+  (agent-repl-test-slack-channel-completion--with
+      '(:response (:arm :success :value (:arm :off :value nil)))
+    ;; Arrange
+    (setq agent-repl--slack-channel-completion-channels
+          agent-repl-test-slack-channel-completion--channels)
+    (let ((logged nil))
+      (cl-letf (((symbol-function 'agent-repl--emit-log) (agent-repl-test--record-into logged)))
+        ;; Act
+        (agent-repl-slack-channel-completion-refresh "ws-1"))
+      ;; Assert
+      (should (null agent-repl--slack-channel-completion-channels))
+      (should (cl-some (lambda (m) (string-match-p "slack-channel-completion.answered.*outcome=off" m))
+                       logged)))))
+
 (ert-deftest agent-repl-test-slack-channel-completion-read-failure-is-warned ()
   "A failed read is logged at WARN with its detail and leaves the channels."
   (agent-repl-test-slack-channel-completion--with

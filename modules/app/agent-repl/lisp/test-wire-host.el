@@ -3054,6 +3054,13 @@ for its keys and its decode, through the shared helper."
                   "{\"success\":{\"pending\":{}}}")
                  '(:arm :success :value (:arm :pending :value nil)))))
 
+(ert-deftest agent-repl-test-wire-host-list-slack-channels-off-decodes ()
+  "Off is an answer inside success."
+  (should (equal (agent-repl-test-wire-host--decode
+                  #'agent-repl-wire-decode-list-slack-channels-response
+                  "{\"success\":{\"off\":{}}}")
+                 '(:arm :success :value (:arm :off :value nil)))))
+
 (ert-deftest agent-repl-test-wire-host-list-slack-channels-read-failed-decodes ()
   "The error arm decodes its cause with the daemon's detail."
   (should (equal (agent-repl-test-wire-host--decode

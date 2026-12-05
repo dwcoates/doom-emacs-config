@@ -201,6 +201,11 @@ too, since the daemon's next read may succeed."
             (agent-repl--slack-channel-completion-install channels)))
          (:pending
           (agent-repl--log ws "elisp.slack-channel-completion.answered ws={ws} outcome=pending" :ws ws))
+         (:off
+          ;; The Slack features are off: nothing is completed, and nothing in
+          ;; hand stands, since no channel was ever read.
+          (agent-repl--log ws "elisp.slack-channel-completion.answered ws={ws} outcome=off" :ws ws)
+          (agent-repl--slack-channel-completion-install nil))
          (other
           (agent-repl--error ws "elisp.slack-channel-completion.unknown-listing-arm ws={ws} arm={arm}"
                              :ws ws :arm (prin1-to-string other))))))
