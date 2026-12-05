@@ -1870,3 +1870,36 @@ func TestShowingAWorkspaceShowsOnlyTheChildrenItsHideTook(t *testing.T) {
 		})
 	}
 }
+
+func TestSelectWritesTheKeysNarrowingTheRosterAnswers(t *testing.T) {
+	tests := []struct {
+		name   string
+		narrow bool
+	}{{"a plain select", false}, {"a shift-click", true}}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			f.workspace("w1", t.TempDir())
+			space := ids.WorkspaceID("space")
+			f.sidebar.narrowTo = &space
+
+			// Act.
+			if err := f.verbs.Select(context.Background(), "w1", Switch{History: RecordSelection, NarrowKeys: tt.narrow}); err != nil {
+				t.Fatalf("Select: %v", err)
+			}
+
+			// Assert: the roster is asked with the click's ask, and the store
+			// writes its answer in the select's own write.
+			if want := []narrowAsk{{selected: "w1", narrow: tt.narrow}}; !slices.Equal(f.sidebar.narrowAsks, want) {
+				t.Fatalf("narrowing asks = %+v, want %+v", f.sidebar.narrowAsks, want)
+			}
+			if len(f.db.narrowings) != 1 || f.db.narrowings[0] == nil || *f.db.narrowings[0] != space {
+				t.Fatalf("narrowings written = %v, want [space]", f.db.narrowings)
+			}
+			if len(f.sidebar.selections) != 1 || f.sidebar.selections[0].KeysNarrowedTo == nil || *f.sidebar.selections[0].KeysNarrowedTo != space {
+				t.Fatalf("the roster took %+v, want the narrowing written", f.sidebar.selections)
+			}
+		})
+	}
+}

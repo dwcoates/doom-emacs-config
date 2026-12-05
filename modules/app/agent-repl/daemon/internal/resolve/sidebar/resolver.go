@@ -952,6 +952,7 @@ func patchedRegistry(reg Registry, seen bool, sel wsm.Selection) (Registry, bool
 	}
 	current := sel.Current
 	reg.Workspaces, reg.Repositories, reg.Subsections, reg.Current = workspaces, repositories, subsections, &current
+	reg.View.KeysNarrowedTo = sel.KeysNarrowedTo
 	return reg, true
 }
 

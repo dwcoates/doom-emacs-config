@@ -130,7 +130,7 @@ func legacyTabs(rows []*frontendv1.RosterOpenRow, numbers *tabNumberer) {
 	for _, row := range rosterwalk.FlattenOpen(rows) {
 		switch tab := row.GetTab().GetTab().(type) {
 		case *frontendv1.RosterOpenRowTab_Folded:
-		case *frontendv1.RosterOpenRowTab_Numbered, *frontendv1.RosterOpenRowTab_Untabbed:
+		case *frontendv1.RosterOpenRowTab_Numbered, *frontendv1.RosterOpenRowTab_Untabbed, *frontendv1.RosterOpenRowTab_Unnumbered:
 			row.Tab = numbers.tab(false)
 		default:
 			panic(fmt.Sprintf("sidebar: open row %s carries no tab arm (%T)", row.GetRow().GetWorkspace().GetWorkspace().GetId(), tab))

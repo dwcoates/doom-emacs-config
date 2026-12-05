@@ -48,6 +48,8 @@ func (r *resolver) repositoryView(spaces []openNode, orphans map[ids.RepoID][]ws
 		out.Spaces = append(out.Spaces, r.openRow(space, nil, numbers, rc, repoLog))
 	}
 	r.assertRepositoryInvariant(orphans, "daemon.sidebar.repository_view", "the repo grouping", log)
+	narrowTabs(out.Spaces, r.state.reg.View.KeysNarrowedTo, r.state.selected, log)
+	r.state.spaces = out.Spaces
 	out.OpenCount = openCount(out.Spaces)
 	out.Sections = legacySections(out.Spaces)
 	return out
@@ -63,7 +65,7 @@ func openCount(rows []*frontendv1.RosterOpenRow) *frontendv1.RosterOpenCount {
 	count := &frontendv1.RosterOpenCount{}
 	for _, row := range rosterwalk.FlattenOpen(rows) {
 		switch tab := row.GetTab().GetTab().(type) {
-		case *frontendv1.RosterOpenRowTab_Numbered:
+		case *frontendv1.RosterOpenRowTab_Numbered, *frontendv1.RosterOpenRowTab_Unnumbered:
 			count.Workspaces++
 			count.Unfolded++
 		case *frontendv1.RosterOpenRowTab_Folded:

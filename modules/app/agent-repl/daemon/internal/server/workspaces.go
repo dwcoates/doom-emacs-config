@@ -1506,9 +1506,10 @@ func (s *server) SelectInEditor(
 		s.recordLinkFollowed(ctx, source.Log, rpc, source.Record.ID)
 	}
 	reveal := req.Msg.GetReveal()
-	if heard := s.pushSelectRequested(subject.Record.Ref()); heard > 0 {
+	narrow := req.Msg.GetNarrowKeys()
+	if heard := s.pushSelectRequested(subject.Record.Ref(), narrow); heard > 0 {
 		subject.Log.Info(rpc, "relayed a row click to the editor, which makes the switch",
-			dlog.Context{"editors": heard, "reveal": reveal.GetValue()})
+			dlog.Context{"editors": heard, "reveal": reveal.GetValue(), "narrow_keys": narrow != nil})
 		if reveal.GetValue() != "" {
 			s.revealRow(subject.Log, subject.Record.ID, reveal)
 		}
@@ -1518,7 +1519,7 @@ func (s *server) SelectInEditor(
 		return connect.NewResponse(resp), nil
 	}
 	subject.Log.Info(rpc, "no Emacs daemon stream stands; the daemon selects the workspace", nil)
-	selected, cerr := s.selectSubject(ctx, rpc, subject, workspace.Switch{History: workspace.RecordSelection}, reveal, resp)
+	selected, cerr := s.selectSubject(ctx, rpc, subject, workspace.Switch{History: workspace.RecordSelection, NarrowKeys: narrow != nil}, reveal, resp)
 	if selected == nil {
 		return answer(resp, cerr)
 	}
@@ -1558,7 +1559,8 @@ func (s *server) LoadPageInEditor(
 }
 
 // selectSwitch is what a SelectWorkspace request states about the user's
-// switch: whether it keeps the selection history, and when it began.
+// switch: whether it keeps the selection history, when it began, and whether
+// it narrows the number keys to the selected space (a shift-click).
 func selectSwitch(req *agentreplv1.SelectWorkspaceRequest) workspace.Switch {
 	sw := workspace.Switch{History: workspace.RecordSelection}
 	if req.GetKeepSelectionHistory() {
@@ -1568,6 +1570,7 @@ func selectSwitch(req *agentreplv1.SelectWorkspaceRequest) workspace.Switch {
 		at := time.UnixMilli(req.GetSwitchStartedAtMs())
 		sw.StartedAt = &at
 	}
+	sw.NarrowKeys = req.GetNarrowKeys() != nil
 	return sw
 }
 

@@ -249,6 +249,8 @@ type fakeDB struct {
 	workspaceErr error
 	// leadOfErr fails LeadOf, the read of a repository's lead of a kind.
 	leadOfErr error
+	// narrowings records the keys' narrowing each Select wrote, in order.
+	narrowings []*ids.WorkspaceID
 	// setBackloggedErr fails the backlogged-flag write.
 	setBackloggedErr error
 	// familyBackloggedErr fails HideFamily and ShowFamily.
@@ -1487,10 +1489,11 @@ type interaction struct {
 // writes: a workspace already current is a re-selection, which clears only
 // its attention; any other is made current as WRITE says. It answers the
 // rows it changed as the fake holds them, the current one first.
-func (d *fakeDB) Select(ctx context.Context, id ids.WorkspaceID, write wsm.SelectionWrite, at time.Time) (wsm.Selection, error) {
+func (d *fakeDB) Select(ctx context.Context, id ids.WorkspaceID, write wsm.SelectionWrite, narrowed *ids.WorkspaceID, at time.Time) (wsm.Selection, error) {
 	if d.selectErr != nil {
 		return wsm.Selection{}, d.selectErr
 	}
+	d.narrowings = append(d.narrowings, narrowed)
 	if _, ok := d.workspaces[id]; !ok {
 		return wsm.Selection{}, fmt.Errorf("fake: no such workspace %s: %w", id, wsm.ErrNotFound)
 	}
@@ -1517,6 +1520,7 @@ func (d *fakeDB) Select(ctx context.Context, id ids.WorkspaceID, write wsm.Selec
 	row := d.workspaces[id]
 	row.Current, row.Attention = true, false
 	out.Workspaces = append(out.Workspaces, row)
+	out.KeysNarrowedTo = narrowed
 	if out.Previous != nil {
 		if left, ok := d.workspaces[*out.Previous]; ok {
 			left.Current = false
@@ -3418,6 +3422,29 @@ type fakeSidebar struct {
 	// panicOnce, when set, is what the next SetRegistry panics with, as a
 	// roster invariant does; it is cleared as it is raised.
 	panicOnce any
+	// narrowAsks records every KeysNarrowedAfter call, in order; narrowTo,
+	// when set, is what each answers, and the selected workspace otherwise.
+	narrowAsks []narrowAsk
+	narrowTo   *ids.WorkspaceID
+}
+
+// narrowAsk is one KeysNarrowedAfter call.
+type narrowAsk struct {
+	selected ids.WorkspaceID
+	narrow   bool
+}
+
+// KeysNarrowedAfter records the ask and answers narrowTo, or the selected
+// workspace when none is set, as the rule answers a selection outside any
+// narrowing.
+func (s *fakeSidebar) KeysNarrowedAfter(selected ids.WorkspaceID, narrow bool) *ids.WorkspaceID {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.narrowAsks = append(s.narrowAsks, narrowAsk{selected: selected, narrow: narrow})
+	if s.narrowTo != nil {
+		return s.narrowTo
+	}
+	return &selected
 }
 
 // openOwnedTold is one SetOpenOwnedPullRequest call.

@@ -407,3 +407,85 @@ func TestSelectInEditorFollowedFromABlankRefIsInvalidArgument(t *testing.T) {
 		t.Fatalf("code = %v, want invalid_argument", got)
 	}
 }
+
+// selectInEditorNarrowing calls SelectInEditor for the harness's workspace
+// as a shift-click (NARROW) or a plain click.
+func selectInEditorNarrowing(t *testing.T, h *harness, narrow bool) *agentreplv1.SelectInEditorResponse {
+	t.Helper()
+	req := &agentreplv1.SelectInEditorRequest{Workspace: ref()}
+	if narrow {
+		req.NarrowKeys = &agentreplv1.NarrowKeysToSelection{}
+	}
+	resp, err := h.Client.SelectInEditor(context.Background(), connect.NewRequest(req))
+	if err != nil {
+		t.Fatalf("SelectInEditor: %v", err)
+	}
+	return resp.Msg
+}
+
+func TestSelectInEditorRelaysAShiftClicksNarrowingToTheEditor(t *testing.T) {
+	tests := []struct {
+		name   string
+		narrow bool
+	}{{"a shift-click", true}, {"a plain click", false}}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+			w := holdEditor(h)
+
+			// Act.
+			selectInEditorNarrowing(t, h, tt.narrow)
+			push := <-w.elisp
+			push.sent()
+
+			// Assert.
+			if got := push.push.GetSelectRequested().GetNarrowKeys() != nil; got != tt.narrow {
+				t.Fatalf("the relayed event's narrow_keys = %v, want %v", got, tt.narrow)
+			}
+		})
+	}
+}
+
+func TestSelectInEditorWithNoEditorNarrowsAsTheClickAsked(t *testing.T) {
+	tests := []struct {
+		name   string
+		narrow bool
+	}{{"a shift-click", true}, {"a plain click", false}}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+
+			// Act.
+			selectInEditorNarrowing(t, h, tt.narrow)
+
+			// Assert.
+			if got := h.Verbs.lastSelectNarrows.Load(); got != tt.narrow {
+				t.Fatalf("the select's NarrowKeys = %v, want %v", got, tt.narrow)
+			}
+		})
+	}
+}
+
+func TestSelectSwitchCarriesTheNarrowingAsked(t *testing.T) {
+	tests := []struct {
+		name string
+		req  *agentreplv1.SelectWorkspaceRequest
+		want bool
+	}{
+		{"asked", &agentreplv1.SelectWorkspaceRequest{NarrowKeys: &agentreplv1.NarrowKeysToSelection{}}, true},
+		{"not asked", &agentreplv1.SelectWorkspaceRequest{}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act.
+			got := selectSwitch(tt.req)
+
+			// Assert.
+			if got.NarrowKeys != tt.want {
+				t.Fatalf("selectSwitch(...).NarrowKeys = %v, want %v", got.NarrowKeys, tt.want)
+			}
+		})
+	}
+}

@@ -1069,12 +1069,13 @@ func (s *server) NotificationClicked(ws ids.WorkspaceID) {
 
 // pushSelectRequested pushes select_requested onto every Emacs daemon stream:
 // the user clicked REF's row in a page's rail, and Emacs switches to it as it
-// switches for a key (SelectInEditor), held or not. It answers how many Emacs
+// switches for a key (SelectInEditor), held or not. NARROW, a shift-click's
+// ask, rides the event to the editor's select. It answers how many Emacs
 // streams the event was handed to.
-func (s *server) pushSelectRequested(ref *workspacev1.WorkspaceRef) int {
+func (s *server) pushSelectRequested(ref *workspacev1.WorkspaceRef, narrow *agentreplv1.NarrowKeysToSelection) int {
 	return s.pushToEditors("SelectInEditor", &agentreplv1.WatchDaemonResponse{
 		Push: &agentreplv1.WatchDaemonResponse_SelectRequested{
-			SelectRequested: &agentreplv1.DaemonWorkspaceSelectRequested{Workspace: ref},
+			SelectRequested: &agentreplv1.DaemonWorkspaceSelectRequested{Workspace: ref, NarrowKeys: narrow},
 		},
 	}, everyEditor, nil)
 }

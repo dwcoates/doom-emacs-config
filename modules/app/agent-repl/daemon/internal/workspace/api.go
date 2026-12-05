@@ -1667,6 +1667,11 @@ type Switch struct {
 	// SelectWorkspaceRequest.switch_started_at_ms), nil when the request
 	// carried none.
 	StartedAt *time.Time
+	// NarrowKeys is a shift-click's ask to narrow the number keys to the
+	// selected space whatever they are narrowed to now (agentrepl.v1
+	// SelectWorkspaceRequest.narrow_keys); unset, the select narrows by the
+	// selection's one rule (sidebar.Resolver.KeysNarrowedAfter).
+	NarrowKeys bool
 }
 
 // String names the history for the log.

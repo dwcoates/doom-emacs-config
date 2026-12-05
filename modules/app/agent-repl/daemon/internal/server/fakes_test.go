@@ -678,8 +678,9 @@ type fakeVerbs struct {
 	// two verbs that bring a workspace up.
 	opens, selects atomic.Int32
 	// lastSelectHistory is the workspace.SelectionHistory the newest Select
-	// was asked for.
+	// was asked for, and lastSelectNarrows whether it narrowed the keys.
 	lastSelectHistory atomic.Int32
+	lastSelectNarrows atomic.Bool
 	// lastSelectStartedAt is the switch instant the newest Select was
 	// handed, nil for none; guarded by selectedMu.
 	lastSelectStartedAt *time.Time
@@ -1099,6 +1100,7 @@ func (f *fakeVerbs) CreateTask(context.Context, string) (wsm.Task, error) {
 func (f *fakeVerbs) Select(ctx context.Context, ws ids.WorkspaceID, sw workspace.Switch) error {
 	f.selects.Add(1)
 	f.lastSelectHistory.Store(int32(sw.History))
+	f.lastSelectNarrows.Store(sw.NarrowKeys)
 	f.selectedMu.Lock()
 	f.selected = append(f.selected, ws)
 	f.lastSelectStartedAt = sw.StartedAt
