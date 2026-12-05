@@ -176,6 +176,31 @@ func TestAScrapeReadsTheSessionRecordsOnceHoweverManyPagesItServes(t *testing.T)
 	)
 }
 
+func TestTheSessionRecordsReadHasItsMeasuredBound(t *testing.T) {
+	// Arrange
+	s, _ := openSurface(t)
+	pages := pageheld.New(s)
+	pages.Held("p1", pageheld.LoadShown)
+	pages.HostAttached("host")
+	pages.HostReported("host", []ids.WorkspaceID{"p1"}, false)
+	var deadline time.Time
+	recorded := func(ctx context.Context) (map[ids.WorkspaceID]bool, error) {
+		deadline, _ = ctx.Deadline()
+		return map[ids.WorkspaceID]bool{"p1": true}, nil
+	}
+	if err := s.RegisterPages(pages, pagesCensus(), recorded); err != nil {
+		t.Fatalf("RegisterPages: %v", err)
+	}
+
+	// Act
+	before := time.Now()
+	scrape(t, s)
+	after := time.Now()
+
+	// Assert
+	requireBoundedBy(t, deadline, pageSessionsReadBound, before, after)
+}
+
 func TestAScrapeWhosePagesAllHoldAShimReadsNoSessionRecord(t *testing.T) {
 	// Arrange
 	s, _ := openSurface(t)

@@ -7,23 +7,42 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/wsm"
 )
 
-// fakeLister answers arranged workspaces and repositories, or an error.
+// fakeLister answers arranged workspaces and repositories, or an error, and
+// keeps the deadline each read was given.
 type fakeLister struct {
 	workspaces []wsm.Workspace
 	repos      []wsm.Repository
 	err        error
+	deadlines  []time.Time
 }
 
-func (f *fakeLister) ListWorkspaces(context.Context) ([]wsm.Workspace, error) {
+func (f *fakeLister) ListWorkspaces(ctx context.Context) ([]wsm.Workspace, error) {
+	f.noteDeadline(ctx)
 	return f.workspaces, f.err
 }
-func (f *fakeLister) ListRepositories(context.Context) ([]wsm.Repository, error) {
+func (f *fakeLister) ListRepositories(ctx context.Context) ([]wsm.Repository, error) {
+	f.noteDeadline(ctx)
 	return f.repos, f.err
+}
+
+func (f *fakeLister) noteDeadline(ctx context.Context) {
+	deadline, _ := ctx.Deadline()
+	f.deadlines = append(f.deadlines, deadline)
+}
+
+// requireBoundedBy fails unless DEADLINE lies BOUND after a call made between
+// BEFORE and AFTER.
+func requireBoundedBy(t *testing.T, deadline time.Time, bound time.Duration, before, after time.Time) {
+	t.Helper()
+	if deadline.Before(before.Add(bound)) || deadline.After(after.Add(bound)) {
+		t.Fatalf("deadline %v is not %v after the scrape (made between %v and %v)", deadline, bound, before, after)
+	}
 }
 
 func writeSized(t *testing.T, dir, name string, size int) {
@@ -88,6 +107,29 @@ func TestTheStateCollectorServesLogsDatabaseAndWorkspaces(t *testing.T) {
 		`agentrepl_workspaces{repository="doom",state="backlogged"} 1`,
 		`agentrepl_workspaces{repository="doom",state="closed"} 1`,
 	)
+}
+
+func TestTheRegistryReadsShareTheirMeasuredBound(t *testing.T) {
+	// Arrange
+	s, _ := openSurface(t)
+	lister := &fakeLister{repos: []wsm.Repository{{ID: "r1", Name: "doom"}}, workspaces: []wsm.Workspace{{ID: "w1", Repo: "r1"}}}
+	if err := s.RegisterState(t.TempDir(), filepath.Join(t.TempDir(), "wsm.db"), lister); err != nil {
+		t.Fatalf("RegisterState: %v", err)
+	}
+
+	// Act
+	before := time.Now()
+	scrape(t, s)
+	after := time.Now()
+
+	// Assert
+	if len(lister.deadlines) != 2 {
+		t.Fatalf("reads = %d, want the repositories and the workspaces", len(lister.deadlines))
+	}
+	if !lister.deadlines[0].Equal(lister.deadlines[1]) {
+		t.Fatalf("the two reads were given deadlines %v and %v, want one bound over both", lister.deadlines[0], lister.deadlines[1])
+	}
+	requireBoundedBy(t, lister.deadlines[0], workspacesReadBound, before, after)
 }
 
 func TestAFailedWorkspaceReadIsRecordedOnceAndOmitsOnlyTheWorkspaces(t *testing.T) {
