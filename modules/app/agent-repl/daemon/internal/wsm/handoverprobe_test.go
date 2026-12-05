@@ -23,6 +23,7 @@ var corpusUnwrittenTables = map[string]string{
 	"github_merge_queue_untold_notices":  "retired: the Watcher's own file holds the owed notices (watcherservice.go); no statement of this build writes this one",
 	"github_workflow_run_subscriptions":  "retired: the Watcher's own file holds the subscriptions (watcherservice.go); no statement of this build writes this one",
 	"github_workflow_run_untold_notices": "retired: the Watcher's own file holds the owed notices (watcherservice.go); no statement of this build writes this one",
+	"production_mediators":               "retired: no statement of this build writes it (the repository's lead took over its checks, ruling B16); kept for the rows an earlier build recorded until RetireProductionMediator retires each",
 }
 
 // tableNames lists every table of the store's file.
