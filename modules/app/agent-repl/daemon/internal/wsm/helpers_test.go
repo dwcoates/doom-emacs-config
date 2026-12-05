@@ -182,3 +182,12 @@ func hasRecord(log *dlog.TestLogger, level, op, message string) bool {
 	_, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: level, Operation: op, Message: message})
 	return ok
 }
+
+// mustForget forgets workspace ID through the store's own verb: the space
+// tree refuses a raw delete that would orphan a member.
+func mustForget(t *testing.T, s *store, id WorkspaceID) {
+	t.Helper()
+	if _, err := s.Forget(context.Background(), id); err != nil {
+		t.Fatalf("Forget %s: %v", id, err)
+	}
+}

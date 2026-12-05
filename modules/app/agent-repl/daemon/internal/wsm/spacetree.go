@@ -1,18 +1,17 @@
 package wsm
 
-// THE SPACE TREE, READ IN BOTH SHAPES (stage 1 of the spaces plan,
+// THE SPACE TREE, READ AS THE SIDEBAR DRAWS IT (stage 1 of the spaces plan,
 // docs/PLAN-sidebar-spaces-and-leads.md). Every space is its lead's row
 // (Workspace.Leads), and a workspace filed into a space is its lead's QUIET
 // child: its parent edge does not follow it (parentfollows.go). The roster
-// and every reader still draw today's picture from it, so a workspace is READ
-// as it was drawn before the tree:
+// and every reader still draw the repository and subsection picture from it,
+// so a workspace is READ as that picture draws it:
 //
 //   - a quiet child of a space's lead reads as having no parent
 //     (readParentColumn): it is a root of its repository, or of the
 //     subsection whose lead it sits under;
-//   - a root's subsection is the one it stores (subsection_id) or the
-//     subsection whose lead it sits under (rootSubsectionColumn), the lead's
-//     id being its subsection's id, so both shapes name one subsection.
+//   - a root's subsection is the one whose lead it sits under
+//     (rootSubsectionColumn), the lead's id being its subsection's.
 //
 // A followed child of a lead (one the main workspace or the merge queue's
 // lead dispatched) keeps its parent, nested under the lead's row as today.
@@ -29,19 +28,16 @@ const readParentColumn = `(SELECT CASE WHEN ` + memberOfSpaceW + ` THEN NULL ELS
 
 // rootSubsectionColumn is THE ONE READ of a workspace's subsection, as a
 // column of a statement over `workspaces`: the subsection of its ROOT, found
-// by walking the read parents (readParentColumn) up from the row. The root
-// stores its subsection (subsection_id), or sits under the lead of one, whose
-// id is the subsection's. A child's own column is always NULL (the child
-// triggers), so this is where it learns where its family sits. A parent chain
-// that cycles reaches no root and reads as none; ordinary creation cannot
-// make one. UNION, not UNION ALL, so a cycle ends the walk rather than
+// by walking the read parents (readParentColumn) up from the row, which is
+// the subsection whose lead the root sits under, its id the lead's. A parent
+// chain that cycles reaches no root and reads as none; ordinary creation
+// cannot make one. UNION, not UNION ALL, so a cycle ends the walk rather than
 // looping.
-const rootSubsectionColumn = `(WITH RECURSIVE up(id, parent_id, subsection_id, member) AS (
-  SELECT w.id, w.parent_id, w.subsection_id, ` + memberOfSpaceW + ` FROM workspaces AS w WHERE w.id = workspaces.id
+const rootSubsectionColumn = `(WITH RECURSIVE up(id, parent_id, member) AS (
+  SELECT w.id, w.parent_id, ` + memberOfSpaceW + ` FROM workspaces AS w WHERE w.id = workspaces.id
   UNION
-  SELECT w.id, w.parent_id, w.subsection_id, ` + memberOfSpaceW + ` FROM workspaces AS w JOIN up ON w.id = up.parent_id WHERE NOT up.member
-) SELECT CASE WHEN up.subsection_id IS NOT NULL THEN up.subsection_id
-  WHEN up.member AND (SELECT space.leads FROM workspaces AS space WHERE space.id = up.parent_id) IN ('subsection', 'one_shots') THEN up.parent_id END
+  SELECT w.id, w.parent_id, ` + memberOfSpaceW + ` FROM workspaces AS w JOIN up ON w.id = up.parent_id WHERE NOT up.member
+) SELECT CASE WHEN up.member AND (SELECT space.leads FROM workspaces AS space WHERE space.id = up.parent_id) IN ('subsection', 'one_shots') THEN up.parent_id END
   FROM up WHERE up.parent_id IS NULL OR up.member)`
 
 // storedRootSubsectionColumn is the subsection read as it stood BEFORE the

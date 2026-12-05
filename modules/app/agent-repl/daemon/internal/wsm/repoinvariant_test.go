@@ -44,10 +44,11 @@ func TestTheSchemaRefusesAWorkspaceNamingAnUnregisteredRepository(t *testing.T) 
 	// Arrange — a store opened this package's own way, so foreign keys are on.
 	s, _ := testStore(t)
 
-	// Act — an INSERT naming a repository nothing registered.
+	// Act — an INSERT naming a repository nothing registered: its lead, so
+	// the space tree's triggers have nothing to refuse and the key decides.
 	_, err := s.db().ExecContext(context.Background(),
-		`INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, closed, attention, is_current, created_at)
-		 VALUES ('ws-1', 'repo-nobody-registered', '/tmp/ws-1', 'ws', 'feature', 'master', 0, 0, 0, 1)`)
+		`INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, leads, closed, attention, is_current, created_at)
+		 VALUES ('ws-1', 'repo-nobody-registered', '/tmp/ws-1', 'ws', 'feature', 'master', 'repository', 0, 0, 0, 1)`)
 
 	// Assert.
 	if err == nil {
@@ -119,8 +120,9 @@ func TestTheReportedViolationIsRecordedExactlyOnce(t *testing.T) {
 	// Arrange — two violating workspaces, so a per-row record would show up.
 	path := orphanFixture(t)
 	withRawDB(t, path, func(db *sql.DB) {
-		if _, err := db.Exec(`INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, closed, attention, is_current, created_at)
-			VALUES ('ws-2', 'repo-gone', '/tmp/ws-2', 'second', 'feature', 'master', 0, 0, 0, 2)`); err != nil {
+		if _, err := db.Exec(`INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, closed, attention, is_current, created_at)
+			VALUES ('ws-2', (SELECT repo_id FROM workspaces WHERE leads = 'repository'), '/tmp/ws-2', 'second', 'feature', 'master',
+				(SELECT id FROM workspaces WHERE leads = 'repository'), 0, 0, 0, 2)`); err != nil {
 			t.Fatalf("seed the second violating workspace: %v", err)
 		}
 	})
@@ -211,8 +213,8 @@ func TestAMigratedFileStillRefusesAWorkspaceNamingAnUnregisteredRepository(t *te
 
 	// Act.
 	_, err = s.db().ExecContext(context.Background(),
-		`INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, closed, attention, is_current, created_at)
-		 VALUES ('ws-late', 'repo-nobody-registered', '/tmp/ws-late', 'ws', 'feature', 'master', 0, 0, 0, 2)`)
+		`INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, leads, closed, attention, is_current, created_at)
+		 VALUES ('ws-late', 'repo-nobody-registered', '/tmp/ws-late', 'ws', 'feature', 'master', 'repository', 0, 0, 0, 2)`)
 
 	// Assert.
 	if err == nil {

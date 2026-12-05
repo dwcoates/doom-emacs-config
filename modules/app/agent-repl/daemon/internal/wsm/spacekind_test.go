@@ -171,8 +171,10 @@ func TestARepositoryHasOneLeadOfEachSpace(t *testing.T) {
 				corrupt(t, s, `UPDATE workspaces SET leads = ? WHERE id = ?`, kind, *f.id("first"))
 			}
 
-			// Act
-			_, err := s.db().ExecContext(context.Background(), `UPDATE workspaces SET leads = ? WHERE id = ?`, kind, *f.id("second"))
+			// Act: a second lead of the kind, standing where such a lead
+			// stands (a repository's lead has no parent).
+			_, err := s.db().ExecContext(context.Background(), `UPDATE workspaces SET leads = ?,
+				parent_id = CASE WHEN ? = 'repository' THEN NULL ELSE parent_id END WHERE id = ?`, kind, kind, *f.id("second"))
 
 			// Assert
 			if err == nil || !strings.Contains(strings.ToLower(err.Error()), "unique") {

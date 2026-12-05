@@ -477,6 +477,13 @@ var migrations = []migration{
 	// IT IS ADDITIVE: rows the previous build reads in both shapes, every
 	// retired shape kept as it stood (spacetreemigration.go).
 	{To: 241, Name: "space_tree", Kind: MigrationAdditive, DDL: worktreeOwedFailureDDL, Rewrite: fileIntoSpaceTree},
+	// IT IS ADDITIVE: the rows the previous build wrote in the old shape,
+	// filed into the tree it reads in both shapes (spacetreeinvariants.go).
+	{To: 242, Name: "space_tree_stragglers", Kind: MigrationAdditive, Rewrite: fileSpaceTreeStragglers},
+	// IT IS ADDITIVE: triggers that refuse only writes the previous build,
+	// which writes the tree, never makes.
+	{To: 243, Name: "space_tree_invariants", Kind: MigrationAdditive, DDL: spaceTreeInvariantsDDL},
+	{To: 244, Name: "retired_subsection_storage", Kind: MigrationContract, DDL: retiredSubsectionStorageDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

@@ -383,8 +383,9 @@ func TestAnInsertStatingNoPlaceLandsAfterEveryPlace(t *testing.T) {
 	ws := registerIn(t, s, placeRepo(t), "placed", nil)
 
 	// Act.
-	corrupt(t, s, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, closed, attention, is_current, created_at)
-		VALUES ('ws-unplaced', ?, '/tmp/unplaced', 'unplaced', 'u', 'master', 0, 0, 0, 1)`, string(ws.Repo))
+	corrupt(t, s, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, closed, attention, is_current, created_at)
+		VALUES ('ws-unplaced', ?, '/tmp/unplaced', 'unplaced', 'u', 'master',
+		  (SELECT lead.id FROM workspaces AS lead WHERE lead.repo_id = ? AND lead.leads = 'repository'), 0, 0, 0, 1)`, string(ws.Repo), string(ws.Repo))
 
 	// Assert.
 	if got := orderedNames(t, s); !slices.Equal(got, []string{"placed", "unplaced"}) {

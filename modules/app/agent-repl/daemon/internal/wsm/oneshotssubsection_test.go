@@ -116,8 +116,10 @@ func TestARepositoryHoldsAtMostOneOneShotsSpace(t *testing.T) {
 	s, _ := testStore(t)
 	ws := registerUserOneShot(t, s, oneShotsRepo(t, s, "repo"), "shot")
 
-	// Act -- a second workspace of the same repository marked its lead.
-	_, err := s.db().ExecContext(context.Background(), `UPDATE workspaces SET leads = 'one_shots' WHERE id = ?`, ws.ID)
+	// Act -- a second workspace of the same repository marked its lead,
+	// standing where a one-shots lead stands (its repository lead's child).
+	_, err := s.db().ExecContext(context.Background(), `UPDATE workspaces SET leads = 'one_shots', parent_follows = 0,
+		parent_id = (SELECT lead.id FROM workspaces AS lead WHERE lead.repo_id = workspaces.repo_id AND lead.leads = 'repository') WHERE id = ?`, ws.ID)
 
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "UNIQUE") {

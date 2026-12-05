@@ -189,7 +189,7 @@ func (s *store) SwapPlaces(ctx context.Context, ws, target WorkspaceID) error {
 			// the other root already sits in the lead's own.
 			if fromSpace != toSpace && SpaceKind(fromLeads) != SpaceRepository && SpaceKind(toLeads) != SpaceRepository {
 				for id, space := range map[WorkspaceID]sql.NullString{ws: toSpace, target: fromSpace} {
-					if _, err := tx.ExecContext(ctx, `UPDATE workspaces SET parent_id = ?, parent_follows = 0, subsection_id = NULL WHERE id = ?`, space, id); err != nil {
+					if _, err := tx.ExecContext(ctx, `UPDATE workspaces SET parent_id = ?, parent_follows = 0 WHERE id = ?`, space, id); err != nil {
 						return err
 					}
 				}

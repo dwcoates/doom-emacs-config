@@ -485,7 +485,7 @@ func writeParent(ctx context.Context, tx *sql.Tx, id WorkspaceID, edge ParentEdg
 	res, err := tx.ExecContext(ctx, `UPDATE workspaces SET
 		parent_id = CASE WHEN ? IS NOT NULL THEN ? WHEN leads = 'repository' THEN NULL
 		  ELSE COALESCE(`+ownRepoRootSubsectionColumn+`, (SELECT own.id FROM workspaces AS own WHERE own.repo_id = workspaces.repo_id AND own.leads = 'repository')) END,
-		parent_follows = ?, subsection_id = NULL
+		parent_follows = ?
 		WHERE id = ?`, owner, owner, edge.Follows, id)
 	if err != nil {
 		return err

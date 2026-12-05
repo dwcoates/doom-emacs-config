@@ -14,33 +14,29 @@ import (
 )
 
 // THE SIDEBAR'S ARRANGEMENT is three durable orders (agentrepl.v1
-// ArrangeSidebar), which the repository grouping draws and the tab bar walks:
+// ArrangeSidebar), which the repository grouping draws and the tab bar walks,
+// all stored on the space tree (spaces.go):
 //
 //   - the REPOSITORIES' order, each row's `place` (unique, at least 1);
 //   - each repository's WALK (walk.go): its roots in no subsection and its
-//     SUBSECTIONS interleaved, a subsection standing where its `slot` says
-//     among the unsectioned roots' registry places, subsections standing at
-//     one point in their `place` order (unique within the repository);
-//   - which subsection a ROOT workspace sits in (`subsection_id`, NULL for
-//     none), its place among the others there being its registry place
-//     (place.go).
+//     SUBSECTIONS interleaved, a subsection standing where its lead's place
+//     stands among the roots' registry places;
+//   - which subsection a ROOT workspace sits in: the one whose lead it is
+//     filed under, none when it is filed under its repository's lead, its
+//     place among the others there being its registry place (place.go).
 //
 // A FAMILY NEVER SPLITS ACROSS SUBSECTIONS (owner ruling, 2026-10-14): a
 // workspace with a recorded parent sits wherever its parent does, at every
-// depth. That is held by construction, not by every writer remembering to
-// move a family: only a root STORES a subsection (the
-// workspaces_child_stores_no_subsection triggers refuse a child that stores
-// one), and every read derives a workspace's subsection from its root
+// depth. That is held by construction: only a root is filed under a space's
+// lead, and every read derives a workspace's subsection from its root
 // (rootSubsectionColumn). A FAMILY MOVES WHOLE (owner request, 2026-10-20):
 // placing any member places its root (familyRoot), so a parent dragged
 // takes its descendants and a child dragged takes its ancestors.
 //
-// A WORKSPACE SITS ONLY IN A SUBSECTION OF ITS OWN REPOSITORY. The
-// workspaces_subsection_same_repo triggers make SQLite refuse any write that
-// would say otherwise, so the roster never has to decide what such a row
-// means. Deleting a subsection returns its families to none (ON DELETE SET
-// NULL); a repository's subsections go with the repository (ON DELETE
-// CASCADE).
+// A WORKSPACE SITS ONLY IN A SUBSECTION OF ITS OWN REPOSITORY, which the
+// space tree's triggers refuse otherwise (spacetreeinvariants.go). Deleting a
+// subsection files its families under the repository's lead, where the
+// subsection stood (deleteSubsection).
 
 // arrangementDDL is the layout-58 addition: the repositories' place, the
 // subsections table, and a workspace's subsection.

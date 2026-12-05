@@ -45,6 +45,8 @@ func spellingFixture(t *testing.T, arrange func(db *sql.DB, repo string, kept st
 	}
 	withRawDB(t, path, func(db *sql.DB) {
 		exec(t, db, `INSERT INTO repositories (id, dir, name, default_branch) VALUES ('repo-1', '/Volume/Users/me/ChessCom', 'ChessCom', 'master')`)
+		exec(t, db, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, leads, closed, attention, is_current, created_at)
+			VALUES ('lead-repo-1', 'repo-1', '/Volume/Users/me/ChessCom', 'ChessCom', 'master', 'master', 'repository', 0, 0, 0, 0)`)
 		arrange(db, "repo-1", kept)
 	})
 	return path, kept
@@ -53,8 +55,8 @@ func spellingFixture(t *testing.T, arrange func(db *sql.DB, repo string, kept st
 // insertWorkspace writes one raw workspace row.
 func insertWorkspace(t *testing.T, db *sql.DB, id, repo, dir string, closed bool, createdAt int) {
 	t.Helper()
-	exec(t, db, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, closed, attention, is_current, created_at)
-		VALUES (?, ?, ?, 'iterm-1', '', 'master', ?, 0, 0, ?)`, id, repo, dir, closed, createdAt)
+	exec(t, db, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, closed, attention, is_current, created_at)
+		VALUES (?, ?, ?, 'iterm-1', '', 'master', 'lead-'||?, ?, 0, 0, ?)`, id, repo, dir, repo, closed, createdAt)
 }
 
 func exec(t *testing.T, db *sql.DB, query string, args ...any) {
@@ -119,7 +121,7 @@ func TestOpenRetiresAClosedCaseDuplicateThatHoldsNothing(t *testing.T) {
 	s, _ := openSpelled(t, path, kept)
 
 	// Assert
-	if got := scalar[string](t, s, `SELECT group_concat(id) FROM workspaces`); got != "ws-kept" {
+	if got := scalar[string](t, s, `SELECT group_concat(id) FROM workspaces WHERE leads = ''`); got != "ws-kept" {
 		t.Fatalf("workspaces = %q, want only ws-kept", got)
 	}
 }

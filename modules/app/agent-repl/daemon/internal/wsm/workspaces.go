@@ -1663,6 +1663,11 @@ func (s *store) Forget(ctx context.Context, id WorkspaceID) (ForgetReport, error
 		if _, err := tx.ExecContext(ctx, `DELETE FROM creation_jobs WHERE workspace_id = ?`, id); err != nil {
 			return err
 		}
+		// ITS CHILDREN STAY IN THE TREE (spacetreeinvariants.go): each is
+		// filed into the space it sits in before the workspace goes.
+		if err := fileChildrenOf(ctx, tx, id); err != nil {
+			return err
+		}
 		// THE WORKSPACE'S QUEUE ENTRIES GO WITH IT (a cascade), which can
 		// hand the head of a line to the merge behind it: each queue it stood
 		// on is restamped in this transaction, as writeQueue does.

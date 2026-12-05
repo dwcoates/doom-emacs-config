@@ -88,7 +88,7 @@ func TestWorkspaceSlackOriginGoesWithItsWorkspace(t *testing.T) {
 	}
 
 	// Act
-	_, err := s.q(context.Background()).ExecContext(context.Background(), `DELETE FROM workspaces WHERE id = ?`, ws.ID)
+	_, err := s.Forget(context.Background(), ws.ID)
 
 	// Assert
 	if err != nil {

@@ -144,7 +144,7 @@ func TestAWorkspacesComposerMentionsGoWithIt(t *testing.T) {
 	}
 
 	// Act
-	if _, err := s.db().ExecContext(context.Background(), `DELETE FROM workspaces WHERE id = ?`, ws); err != nil {
+	if _, err := s.Forget(context.Background(), ws); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
 
