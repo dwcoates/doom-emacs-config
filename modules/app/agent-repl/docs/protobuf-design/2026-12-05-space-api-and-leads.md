@@ -156,6 +156,8 @@ ruled every case this record rests on, on 2026-12-05.
     the landing path `deploy_mediator`, the SQL tables and columns, and the
     names of past migrations.
 - Consequences: the log operations were renamed too (for example
-  `daemon.merge.mediation` to `daemon.merge.deploy_check`). Layout 248 moves
-  each ignored record kind to its operation's new name, and the production
-  checks read the renamed sites as new for one span.
+  `daemon.merge.mediation` to `daemon.merge.deploy_check`). Layout 248 copies
+  each ignored record kind to its operation's new name, keeping the old row
+  the build being replaced still matches, and contract layout 249 drops the
+  old rows once that build has ended. The production checks read the renamed
+  sites as new for one span.

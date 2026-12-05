@@ -497,6 +497,10 @@ var migrations = []migration{
 	// (leads.go).
 	{To: 246, Name: "leads_stragglers", Kind: MigrationAdditive, DDL: leadsStragglersDDL},
 	{To: 247, Name: "retired_mediator_tables", Kind: MigrationContract, DDL: retiredMediatorTablesDDL},
+	// IT IS ADDITIVE: rows copied to names the previous build never writes,
+	// keeping the ones it does (ignoredrecords.go).
+	{To: 248, Name: "copied_lead_operations", Kind: MigrationAdditive, DDL: copiedLeadOperationsDDL},
+	{To: 249, Name: "retired_lead_operations", Kind: MigrationContract, DDL: retiredLeadOperationsDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work
