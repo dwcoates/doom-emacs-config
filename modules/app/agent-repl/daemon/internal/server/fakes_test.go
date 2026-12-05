@@ -1002,6 +1002,11 @@ func (f *fakeVerbs) ApplyModel(_ context.Context, ws ids.WorkspaceID, _ string) 
 	return fmt.Errorf("fakeVerbs: the server applied a model on %s, which only the merge orchestrator does", ws)
 }
 
+// RestoreModel is the merge orchestrator's handback; no server rpc asks for it.
+func (f *fakeVerbs) RestoreModel(_ context.Context, ws ids.WorkspaceID, _ string) error {
+	return fmt.Errorf("fakeVerbs: the server restored a model on %s, which only the merge orchestrator does", ws)
+}
+
 func (f *fakeVerbs) SetDefaultModel(_ context.Context, _ ids.WorkspaceID, model string) error {
 	f.setDefaultModel = model
 	return f.setDefaultModelErr

@@ -167,6 +167,79 @@ func TestSetModelSurfacesAQueueFailure(t *testing.T) {
 	}
 }
 
+// TestRestoreModelQueuesARecordedModelTheCatalogDoesNotList covers the
+// handback's restore: a recorded model is often the transcript's resolved id,
+// which the selector's aliases never list, and it is queued all the same,
+// answered once queued.
+func TestRestoreModelQueuesARecordedModelTheCatalogDoesNotList(t *testing.T) {
+	tests := []struct {
+		name      string
+		models    []string
+		hasModels bool
+	}{
+		{name: "a catalog of aliases without the resolved id", models: []string{"opus", "sonnet", "claude-opus-5"}, hasModels: true},
+		{name: "no catalog served", hasModels: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			f.workspace("w1", t.TempDir())
+			f.cards.models, f.cards.hasModels = tt.models, tt.hasModels
+
+			// Act.
+			err := f.verbs.RestoreModel(context.Background(), "w1", "claude-opus-5-5")
+
+			// Assert.
+			if err != nil {
+				t.Fatalf("RestoreModel: %v", err)
+			}
+			acts := f.queue.acts["w1"]
+			if len(acts) != 1 || acts[0].Kind != actSetModel || acts[0].Value != "claude-opus-5-5" || acts[0].AwaitApplied {
+				t.Fatalf("session acts = %+v, want one set_model act naming claude-opus-5-5, answered once queued", acts)
+			}
+			if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opSetModel, Message: "queued the model change"}); !ok {
+				t.Fatalf("records = %v, want the queued switch recorded", f.log.logger.Records())
+			}
+		})
+	}
+}
+
+func TestRestoreModelRefusesAnEmptyModel(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+
+	// Act.
+	err := f.verbs.RestoreModel(context.Background(), "w1", "")
+
+	// Assert.
+	asRefusal(t, err, ArmUnservedAnswer)
+	if acts := f.queue.acts["w1"]; len(acts) != 0 {
+		t.Fatalf("session acts = %+v, want none for an empty model", acts)
+	}
+}
+
+func TestRestoreModelSurfacesAndRecordsAQueueFailure(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	refused := errors.New("the merge lease refuses new work")
+	f.queue.actErr = refused
+
+	// Act.
+	err := f.verbs.RestoreModel(context.Background(), "w1", "claude-opus-5-5")
+
+	// Assert.
+	if !errors.Is(err, refused) {
+		t.Fatalf("RestoreModel() = %v, want the queue refusal surfaced", err)
+	}
+	rec, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opSetModel, Message: "the model change was not accepted"})
+	if !ok || rec.Context["model"] != "claude-opus-5-5" || rec.Context["awaited"] != false {
+		t.Fatalf("records = %v, want the refusal recorded naming the model, not awaited", f.log.logger.Records())
+	}
+}
+
 func TestSetPermissionModeAcceptsAServedMode(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)

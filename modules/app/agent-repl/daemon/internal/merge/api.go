@@ -857,11 +857,13 @@ type Deps struct {
 	// through the workspace's prompt queue. It answers once the compaction's
 	// turn has ended, and an error when it did not complete.
 	CompactForQueue func(ctx context.Context, ws ids.WorkspaceID, instructions string) error
-	// SetModel switches a workspace's session to MODEL through its prompt
-	// queue, ahead of every prompt queued after it (workspace.Verbs.SetModel).
+	// RestoreModel switches a workspace's session back to MODEL, the model
+	// it ran on before its merge entered the queue, through its prompt queue,
+	// ahead of every prompt queued after it (workspace.Verbs.RestoreModel).
 	// It answers once the switch is queued: the handback's restore.
-	SetModel func(ctx context.Context, ws ids.WorkspaceID, model string) error
-	// ApplyModel is SetModel answering only once the session runs on MODEL
+	RestoreModel func(ctx context.Context, ws ids.WorkspaceID, model string) error
+	// ApplyModel switches a workspace's session to MODEL through its prompt
+	// queue, answering only once the session runs on MODEL
 	// (workspace.Verbs.ApplyModel): the enqueue switch, which the merge's
 	// place in line waits on.
 	ApplyModel func(ctx context.Context, ws ids.WorkspaceID, model string) error

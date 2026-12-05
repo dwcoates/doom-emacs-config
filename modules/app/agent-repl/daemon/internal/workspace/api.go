@@ -790,6 +790,10 @@ type Verbs interface {
 	// ApplyModel is SetModel answering only once the session runs on MODEL:
 	// a switch held behind work ahead of it is waited out.
 	ApplyModel(ctx context.Context, ws ids.WorkspaceID, model string) error
+	// RestoreModel is SetModel switching back to the model the session's
+	// record named before something else switched it, unchecked against the
+	// selector's catalog: nobody picks it now (session_acts.go).
+	RestoreModel(ctx context.Context, ws ids.WorkspaceID, model string) error
 	// RequireCatalogModel refuses MODEL as not_in_catalog unless the catalog
 	// the session's login last served offers it: the check a model a session
 	// will START under passes, which needs no live selector (a backlogged

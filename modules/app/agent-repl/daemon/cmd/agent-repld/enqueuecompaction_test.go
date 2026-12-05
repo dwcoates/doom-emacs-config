@@ -102,16 +102,16 @@ func TestEnqueuePromptsCompactForQueueSubmitsTheEnqueueCompaction(t *testing.T) 
 	}
 }
 
-func TestVerbsForwarderSetModelBeforeTheVerbsIsAWiringDefect(t *testing.T) {
+func TestVerbsForwarderRestoreModelBeforeTheVerbsIsAWiringDefect(t *testing.T) {
 	// Arrange
 	f := &verbsForwarder{}
 
 	// Act
-	err := f.setModel(context.Background(), "ws-1", "sonnet")
+	err := f.restoreModel(context.Background(), "ws-1", "claude-opus-5-5")
 
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "before the workspace verbs existed") {
-		t.Fatalf("setModel = %v, want the wiring defect", err)
+		t.Fatalf("restoreModel = %v, want the wiring defect", err)
 	}
 }
 

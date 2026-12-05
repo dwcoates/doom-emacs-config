@@ -4142,10 +4142,10 @@ type harness struct {
 	// the harness's lock: what stands while the compaction runs.
 	duringQueueCompaction func()
 	// modelSwitches is every model switch asked for, in order, and
-	// modelSwitchErr what SetModel and ApplyModel answer.
+	// modelSwitchErr what RestoreModel and ApplyModel answer.
 	modelSwitches  []modelSwitch
 	modelSwitchErr error
-	// duringModelSwitch, when set, runs inside SetModel and ApplyModel,
+	// duringModelSwitch, when set, runs inside RestoreModel and ApplyModel,
 	// outside the harness's lock: what stands while the switch is made.
 	duringModelSwitch func()
 	// handBacks records every merge outcome handed back to its workspace.
@@ -4721,7 +4721,7 @@ func (h *harness) deps() Deps {
 			}
 			return err
 		},
-		SetModel: func(_ context.Context, ws ids.WorkspaceID, model string) error {
+		RestoreModel: func(_ context.Context, ws ids.WorkspaceID, model string) error {
 			return h.switchModel(ws, model, false)
 		},
 		ApplyModel: func(_ context.Context, ws ids.WorkspaceID, model string) error {
@@ -4805,7 +4805,7 @@ func (h *harness) loadBrief(name string, values map[string]string) (string, erro
 
 // modelSwitch is one model switch a merge asked of a workspace's session:
 // APPLIED when it was awaited until the session ran on it (ApplyModel),
-// rather than answered once queued (SetModel).
+// rather than answered once queued (RestoreModel).
 type modelSwitch struct {
 	ws      ids.WorkspaceID
 	model   string

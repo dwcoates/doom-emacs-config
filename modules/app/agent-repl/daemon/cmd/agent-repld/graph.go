@@ -1847,7 +1847,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		ParkQueued:         drainController.MergeQueuedDown,
 		CompactColdGate:    verbsRef.compactRequeuedMergeColdGate,
 		CompactForQueue:    enqueueCompactions.compactForQueue,
-		SetModel:           verbsRef.setModel,
+		RestoreModel:       verbsRef.restoreModel,
 		ApplyModel:         verbsRef.applyModel,
 		PauseAfterCapture:  capturePause(p.Surfaces.Global()),
 		PauseInTerminal:    terminalPause(ctx, p.Surfaces.Global()),
