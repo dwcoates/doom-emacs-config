@@ -50,20 +50,10 @@ func openIDs(rows []*frontendv1.RosterOpenRow) []string {
 	return out
 }
 
-// entry is one section entry: a row in no subsection.
-func entry(row *frontendv1.RosterOpenRow) *frontendv1.RosterRepoEntry {
-	return RowEntries([]*frontendv1.RosterOpenRow{row})[0]
-}
-
-// sub is one section entry: a subsection holding rows.
-func sub(rows ...*frontendv1.RosterOpenRow) *frontendv1.RosterRepoEntry {
-	return &frontendv1.RosterRepoEntry{Entry: &frontendv1.RosterRepoEntry_Subsection{
-		Subsection: &frontendv1.RosterSubsection{OpenRows: &frontendv1.RosterOpenRows{Rows: rows}}}}
-}
-
-// section is a repository section of entries, in drawn order.
-func section(entries ...*frontendv1.RosterRepoEntry) *frontendv1.RosterRepoSection {
-	return &frontendv1.RosterRepoSection{Entries: entries}
+// spaces is a roster whose repository view holds the repository leads ROWS,
+// each a space with its members as children.
+func spaces(rows ...*frontendv1.RosterOpenRow) *frontendv1.WorkspaceRoster {
+	return &frontendv1.WorkspaceRoster{Repository: &frontendv1.RosterRepositoryView{Spaces: rows}}
 }
 
 func TestFlattenOpen(t *testing.T) {
@@ -112,100 +102,12 @@ func TestOpenFamilyListsChildrenThenEveryBlocksRows(t *testing.T) {
 	}
 }
 
-func TestSectionOpenRows(t *testing.T) {
-	cases := []struct {
-		name    string
-		section *frontendv1.RosterRepoSection
-		want    []string
-	}{
-		{name: "an empty section lists nothing", section: section(), want: nil},
-		{name: "a row's family follows it", section: section(entry(open("a", open("a1")))), want: []string{"a", "a1"}},
-		{name: "a subsection's rows are listed where it stands, between two rows",
-			section: section(entry(open("a")), sub(open("s", open("s1"))), entry(open("b"))), want: []string{"a", "s", "s1", "b"}},
-		{name: "an empty subsection lists nothing", section: section(entry(open("a")), sub(), entry(open("b"))), want: []string{"a", "b"}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			// Act.
-			got := openIDs(SectionOpenRows(tc.section))
-
-			// Assert.
-			if !slices.Equal(got, tc.want) {
-				t.Fatalf("SectionOpenRows = %v, want %v", got, tc.want)
-			}
-		})
-	}
-}
-
-func TestRowEntriesWrapsEachRowInOrder(t *testing.T) {
+func TestOpenRowsWalksTheSpacesInOrder(t *testing.T) {
 	// Arrange.
-	a, b := open("a"), open("b")
-
-	// Act.
-	got := RowEntries([]*frontendv1.RosterOpenRow{a, b})
-
-	// Assert.
-	if len(got) != 2 || got[0].GetRow() != a || got[1].GetRow() != b {
-		t.Fatalf("RowEntries = %v, want a then b, each on the row arm", got)
-	}
-}
-
-func TestRowEntriesOfNoRowsIsEmpty(t *testing.T) {
-	// Act.
-	got := RowEntries(nil)
-
-	// Assert.
-	if len(got) != 0 {
-		t.Fatalf("RowEntries(nil) = %v, want none", got)
-	}
-}
-
-func TestUnsectionedRowsListsTheRowEntriesInOrder(t *testing.T) {
-	// Arrange.
-	s := section(entry(open("a", open("a1"))), sub(open("s")), entry(open("b")))
+	roster := spaces(open("repo-a", open("a"), open("sub", open("b"))), open("repo-c", open("c")))
 
 	// Act / Assert.
-	if got, want := openIDs(UnsectionedRows(s)), []string{"a", "b"}; !slices.Equal(got, want) {
-		t.Fatalf("UnsectionedRows = %v, want %v", got, want)
-	}
-}
-
-func TestSubsectionsListsTheSubsectionEntriesInOrder(t *testing.T) {
-	// Arrange.
-	first, second := sub(open("s")), sub()
-	s := section(entry(open("a")), first, entry(open("b")), second)
-
-	// Act.
-	got := Subsections(s)
-
-	// Assert.
-	if len(got) != 2 || got[0] != first.GetSubsection() || got[1] != second.GetSubsection() {
-		t.Fatalf("Subsections = %v, want the two subsections in order", got)
-	}
-}
-
-func TestSectionOpenRowsRefusesAnEntryWithNoArm(t *testing.T) {
-	// Arrange.
-	defer func() {
-		// Assert.
-		if recover() == nil {
-			t.Fatalf("SectionOpenRows walked an entry with no arm")
-		}
-	}()
-
-	// Act.
-	SectionOpenRows(section(&frontendv1.RosterRepoEntry{}))
-}
-
-func TestOpenRowsWalksTheSectionsInOrder(t *testing.T) {
-	// Arrange.
-	roster := &frontendv1.WorkspaceRoster{Repository: &frontendv1.RosterRepositoryView{Sections: []*frontendv1.RosterRepoSection{
-		section(entry(open("a")), sub(open("b"))),
-		section(entry(open("c"))),
-	}}}
-
-	// Act / Assert.
-	if got, want := openIDs(OpenRows(roster)), []string{"a", "b", "c"}; !slices.Equal(got, want) {
+	if got, want := openIDs(OpenRows(roster)), []string{"repo-a", "a", "sub", "b", "repo-c", "c"}; !slices.Equal(got, want) {
 		t.Fatalf("OpenRows = %v, want %v", got, want)
 	}
 }
@@ -220,7 +122,7 @@ func TestAllRows(t *testing.T) {
 			name: "open then backlogged then closed, each open family under its parent",
 			push: &frontendv1.RosterPush{
 				Workspaces: &frontendv1.WorkspaceRoster{
-					Repository: &frontendv1.RosterRepositoryView{Sections: []*frontendv1.RosterRepoSection{section(entry(open("o", open("o1"))))}},
+					Repository: &frontendv1.RosterRepositoryView{Spaces: []*frontendv1.RosterOpenRow{open("o", open("o1"))}},
 					Backlog:    &frontendv1.RosterBacklogSection{BacklogRows: &frontendv1.RosterBacklogRows{Rows: []*frontendv1.RosterBacklogRow{backlogRow("h"), backlogRow("h1")}}},
 				},
 				Closed: &frontendv1.RosterClosedRows{Rows: []*frontendv1.RosterClosedRow{{Row: row("c")}}},
@@ -230,7 +132,7 @@ func TestAllRows(t *testing.T) {
 		{
 			name: "a push with no closed stream lists the workspaces stream alone",
 			push: &frontendv1.RosterPush{Workspaces: &frontendv1.WorkspaceRoster{
-				Repository: &frontendv1.RosterRepositoryView{Sections: []*frontendv1.RosterRepoSection{section(entry(open("o")))}},
+				Repository: &frontendv1.RosterRepositoryView{Spaces: []*frontendv1.RosterOpenRow{open("o")}},
 			}},
 			want: []string{"o"},
 		},
