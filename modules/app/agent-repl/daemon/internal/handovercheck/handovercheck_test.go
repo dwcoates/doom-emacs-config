@@ -15,6 +15,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"agent-repld/internal/childproc"
 )
 
 // The test binary stands in for every program the check runs (git, go and
@@ -130,8 +132,9 @@ func actOut(scenario string, args []string) int {
 // helperCommander runs every program as the test binary acting it out in
 // SCENARIO.
 func helperCommander(scenario string) Commander {
-	return func(ctx context.Context, name string, args ...string) *exec.Cmd {
+	return func(ctx context.Context, dir, name string, args ...string) *exec.Cmd {
 		cmd := exec.CommandContext(ctx, os.Args[0], append([]string{name}, args...)...)
+		cmd.Dir = dir
 		cmd.Env = append(os.Environ(), helperEnv+"=1", scenarioEnv+"="+scenario)
 		return cmd
 	}
@@ -306,7 +309,7 @@ func TestLocalReplacements(t *testing.T) {
 func TestNewRefusesAMissingCommanderOrBound(t *testing.T) {
 	for name, build := range map[string]func(){
 		"no commander": func() { New(nil, time.Minute) },
-		"no bound":     func() { New(exec.CommandContext, 0) },
+		"no bound":     func() { New(childproc.CommandContext, 0) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			defer func() {

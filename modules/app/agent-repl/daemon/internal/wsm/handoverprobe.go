@@ -222,10 +222,8 @@ func (c *corpus) registerMain(ctx context.Context, db DB, name string) (Workspac
 	if err != nil {
 		return Workspace{}, Repository{}, err
 	}
-	for _, repo := range repos {
-		if repo.ID == ws.Repo {
-			return ws, repo, nil
-		}
+	if repo, ok := RepositoryWithID(repos, ws.Repo); ok {
+		return ws, repo, nil
 	}
 	return Workspace{}, Repository{}, fmt.Errorf("the main checkout %s registered no repository", ws.ID)
 }
@@ -368,8 +366,8 @@ func eachWorkspace(read func(ctx context.Context, db DB, ws Workspace) error) fu
 }
 
 // eachQueueKey is a read made once for every merge queue key the file
-// holds: each repository's, each queue's that holds an entry, and each
-// recorded production mediator's. A failure names the key.
+// holds: each repository's and each queue's that holds an entry. A failure
+// names the key.
 func eachQueueKey(read func(ctx context.Context, db DB, key RepoKey) error) func(context.Context, DB, *probeScope) error {
 	return func(ctx context.Context, db DB, s *probeScope) error {
 		keys := map[RepoKey]bool{}
@@ -378,13 +376,6 @@ func eachQueueKey(read func(ctx context.Context, db DB, key RepoKey) error) func
 		}
 		for key := range s.queues {
 			keys[key] = true
-		}
-		mediators, err := db.RecordedProductionMediators(ctx)
-		if err != nil {
-			return fmt.Errorf("the recorded production mediators' queues: %w", err)
-		}
-		for _, m := range mediators {
-			keys[m.Repo] = true
 		}
 		var errs []error
 		for key := range keys {

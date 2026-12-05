@@ -96,7 +96,7 @@ func (o *orchestrator) runHandoverCheck(ctx context.Context, dir, tip, path, wor
 		return v, fmt.Errorf("make its work directory: %w", err)
 	}
 	defer func() { err = errors.Join(err, os.RemoveAll(work)) }()
-	out, err := os.Create(path)
+	out, err := createLog(path)
 	if err != nil {
 		return v, fmt.Errorf("make its log: %w", err)
 	}

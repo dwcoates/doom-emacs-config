@@ -24,7 +24,6 @@ var corpusUnwrittenTables = map[string]string{
 	"github_merge_queue_untold_notices":  "retired: the Watcher's own file holds the owed notices (watcherservice.go); no statement of this build writes this one",
 	"github_workflow_run_subscriptions":  "retired: the Watcher's own file holds the subscriptions (watcherservice.go); no statement of this build writes this one",
 	"github_workflow_run_untold_notices": "retired: the Watcher's own file holds the owed notices (watcherservice.go); no statement of this build writes this one",
-	"production_mediators":               "retired: no statement of this build writes it (the repository's lead took over its checks, ruling B16); kept for the rows an earlier build recorded until RetireProductionMediator retires each",
 	"news_digest":                        "retired: the news digest service's own file holds the digest (newsdigestddl.go); no statement of this build writes it",
 	"news_digest_items":                  "retired: the news digest service's own file holds the digest (newsdigestddl.go); no statement of this build writes it",
 	"news_digest_sources":                "retired: the news digest service's own file holds the digest (newsdigestddl.go); no statement of this build writes it",
@@ -322,10 +321,6 @@ func TestEachQueueKey(t *testing.T) {
 			t.Fatalf("%s: %v", step.name, err)
 		}
 	}
-	mediators, err := s.RecordedProductionMediators(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
 	want := map[RepoKey]bool{}
 	for _, repo := range scope.repos {
 		want[queueKeyOf(repo)] = true
@@ -333,13 +328,10 @@ func TestEachQueueKey(t *testing.T) {
 	for key := range scope.queues {
 		want[key] = true
 	}
-	for _, m := range mediators {
-		want[m.Repo] = true
-	}
 	var seen []RepoKey
 
 	// Act
-	err = eachQueueKey(func(_ context.Context, _ DB, key RepoKey) error {
+	err := eachQueueKey(func(_ context.Context, _ DB, key RepoKey) error {
 		seen = append(seen, key)
 		return fmt.Errorf("refused")
 	})(ctx, s, scope)

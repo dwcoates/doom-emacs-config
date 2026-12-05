@@ -620,10 +620,6 @@ var readChecksAndNotices = []readStep{
 		}
 		return nil
 	})},
-	{"RecordedProductionMediators", func(ctx context.Context, db DB, _ *probeScope) error {
-		_, err := db.RecordedProductionMediators(ctx)
-		return err
-	}},
 	{"LogSiteDeploys and LogSiteEdgeAt", func(ctx context.Context, db DB, _ *probeScope) error {
 		deploys, err := db.LogSiteDeploys(ctx)
 		if err != nil {

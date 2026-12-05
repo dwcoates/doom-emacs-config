@@ -25,6 +25,7 @@
 package handovercheck
 
 import (
+	"agent-repld/internal/childproc"
 	"agent-repld/internal/shorthash"
 
 	"archive/tar"
@@ -96,9 +97,9 @@ type Verdict struct {
 	Failed string
 }
 
-// Commander makes the commands the check runs; production's is
-// exec.CommandContext, a test's runs its own fakes.
-type Commander func(ctx context.Context, name string, args ...string) *exec.Cmd
+// Commander makes the commands the check runs, each in an absolute directory;
+// production's is childproc.CommandContext, a test's runs its own fakes.
+type Commander func(ctx context.Context, dir, name string, args ...string) *exec.Cmd
 
 // Checker runs checks.
 type Checker struct {
@@ -116,7 +117,7 @@ func New(command Commander, bound time.Duration) *Checker {
 }
 
 // Production is the checker the daemon runs.
-func Production() *Checker { return New(exec.CommandContext, Bound) }
+func Production() *Checker { return New(childproc.CommandContext, Bound) }
 
 // Check runs the check for REQ, bounded by the checker's bound. A Verdict is
 // the branch's; an error is the check's own, such as an unreadable tip, a tip
@@ -163,8 +164,7 @@ func (c *Checker) check(ctx context.Context, req Request) (Verdict, error) {
 // handover runs the four probe steps against one fresh file.
 func (c *Checker) handover(ctx context.Context, req Request, tipProbe, branchProbe string) (Verdict, error) {
 	db, corpus := filepath.Join(req.WorkDir, "wsm.db"), filepath.Join(req.WorkDir, "corpus")
-	incumbent := c.command(ctx, tipProbe, "incumbent", db, corpus)
-	incumbent.Dir = req.WorkDir
+	incumbent := c.command(ctx, req.WorkDir, tipProbe, "incumbent", db, corpus)
 	release, err := incumbent.StdinPipe()
 	if err != nil {
 		return Verdict{}, fmt.Errorf("handovercheck: the tip's incumbent's input: %w", err)
@@ -175,16 +175,21 @@ func (c *Checker) handover(ctx context.Context, req Request, tipProbe, branchPro
 	}
 	var incumbentErr bytes.Buffer
 	incumbent.Stderr = io.MultiWriter(&incumbentErr, req.Log)
-	fmt.Fprintf(req.Log, "$ %s\n", strings.Join(incumbent.Args, " "))
+	say(req.Log, "$ %s\n", strings.Join(incumbent.Args, " "))
 	if err := incumbent.Start(); err != nil {
 		return Verdict{}, fmt.Errorf("handovercheck: start the tip's incumbent: %w", err)
 	}
 	// THE INCUMBENT IS REAPED ON EVERY PATH: a step that fails before its
 	// release closes its input, which ends its wait.
 	waited := false
+	var drained chan struct{}
 	wait := func() error {
 		release.Close()
 		waited = true
+		// The incumbent's output is read to its end before Wait closes it.
+		if drained != nil {
+			<-drained
+		}
 		return incumbent.Wait()
 	}
 	defer func() {
@@ -194,18 +199,23 @@ func (c *Checker) handover(ctx context.Context, req Request, tipProbe, branchPro
 	}()
 	lines := bufio.NewReader(stdout)
 	ready, readErr := lines.ReadString('\n')
-	fmt.Fprint(req.Log, ready)
+	say(req.Log, "%s", ready)
 	if readErr != nil {
 		return Verdict{Failed: c.stepFailed("the tip's incumbent could not seed the tip's corpus", wait(), &incumbentErr)}, nil
 	}
-	go io.Copy(req.Log, lines)
+	drained = make(chan struct{})
+	// inflight: joined
+	go func() {
+		defer close(drained)
+		io.Copy(req.Log, lines)
+	}()
 	layout, ok := strings.CutPrefix(strings.TrimSpace(ready), "ready ")
 	if _, err := strconv.Atoi(layout); !ok || err != nil {
 		return Verdict{}, fmt.Errorf("handovercheck: the tip's incumbent said %q, not its ready line", ready)
 	}
 
 	var joinOut bytes.Buffer
-	join := c.command(ctx, branchProbe, "join", db, layout)
+	join := c.command(ctx, req.WorkDir, branchProbe, "join", db, layout)
 	switch err := c.runInto(req, join, &joinOut); {
 	case exitCode(err) == probeExitBreaking:
 		return Verdict{Exempt: fmt.Sprintf("the branch's steps from layout %s include a breaking step, so its deploy restarts rather than hands over: %s", layout, strings.TrimSpace(joinOut.String()))}, nil
@@ -221,7 +231,7 @@ func (c *Checker) handover(ctx context.Context, req Request, tipProbe, branchPro
 	}
 
 	var successorOut bytes.Buffer
-	if err := c.runInto(req, c.command(ctx, branchProbe, "successor", db), &successorOut); err != nil {
+	if err := c.runInto(req, c.command(ctx, req.WorkDir, branchProbe, "successor", db), &successorOut); err != nil {
 		return Verdict{Failed: c.stepFailed("the branch could not read what the tip's incumbent wrote", err, &successorOut)}, nil
 	}
 	return Verdict{}, nil
@@ -244,24 +254,30 @@ func (c *Checker) extractTip(ctx context.Context, req Request, daemon, dest stri
 	for _, rel := range localReplacements(goMod) {
 		trees = append(trees, path.Clean(path.Join(daemon, rel)))
 	}
-	archive := c.command(ctx, "git", append([]string{"archive", "--format=tar", req.Tip, "--"}, trees...)...)
-	archive.Dir = req.Repo
-	var stderr bytes.Buffer
-	archive.Stderr = &stderr
-	fmt.Fprintf(req.Log, "$ %s\n", strings.Join(archive.Args, " "))
-	out, err := archive.StdoutPipe()
+	archive := c.command(ctx, req.Repo, "git", append([]string{"archive", "--format=tar", req.Tip, "--"}, trees...)...)
+	capture, err := childproc.CaptureStderr(archive)
 	if err != nil {
 		return fmt.Errorf("handovercheck: the tip's archive: %w", err)
 	}
+	say(req.Log, "$ %s\n", strings.Join(archive.Args, " "))
+	out, err := archive.StdoutPipe()
+	if err != nil {
+		return errors.Join(fmt.Errorf("handovercheck: the tip's archive: %w", err), capture.Close())
+	}
 	if err := archive.Start(); err != nil {
-		return fmt.Errorf("handovercheck: archive the tip: %w", err)
+		return errors.Join(fmt.Errorf("handovercheck: archive the tip: %w", err), capture.Close())
 	}
 	untarErr := untar(out, dest)
 	if untarErr != nil {
 		io.Copy(io.Discard, out)
 	}
-	if err := archive.Wait(); err != nil {
-		return fmt.Errorf("handovercheck: archive the tip: %w: %s", err, strings.TrimSpace(stderr.String()))
+	waitErr := archive.Wait()
+	stderr, finishErr := capture.Finish()
+	if finishErr != nil {
+		return fmt.Errorf("handovercheck: read the tip's archive errors: %w", finishErr)
+	}
+	if waitErr != nil {
+		return fmt.Errorf("handovercheck: archive the tip: %w: %s", waitErr, strings.TrimSpace(stderr))
 	}
 	if untarErr != nil {
 		return fmt.Errorf("handovercheck: extract the tip: %w", untarErr)
@@ -335,8 +351,7 @@ func untar(r io.Reader, dest string) error {
 // buildCores. -trimpath keeps the build cache's keys free of DIR, so the
 // tip's extracted tree reuses what its deploy already compiled.
 func (c *Checker) build(ctx context.Context, req Request, dir, out string) error {
-	cmd := c.command(ctx, "go", "build", "-trimpath", "-p", strconv.Itoa(buildCores), "-o", out, ProbePackage)
-	cmd.Dir = dir
+	cmd := c.command(ctx, dir, "go", "build", "-trimpath", "-p", strconv.Itoa(buildCores), "-o", out, ProbePackage)
 	// THE ENVIRONMENT IS ADDED TO, NEVER REPLACED: the commander's own
 	// environment stands under it.
 	cmd.Env = append(cmd.Environ(), "GOMAXPROCS="+strconv.Itoa(buildCores), "GOWORK=off", "GOFLAGS=")
@@ -350,19 +365,24 @@ func (c *Checker) build(ctx context.Context, req Request, dir, out string) error
 // output runs NAME in DIR and answers its standard output, its error output
 // going to the log.
 func (c *Checker) output(ctx context.Context, req Request, dir, name string, args ...string) ([]byte, error) {
-	cmd := c.command(ctx, name, args...)
-	cmd.Dir = dir
+	cmd := c.command(ctx, dir, name, args...)
 	cmd.Stderr = req.Log
-	fmt.Fprintf(req.Log, "$ %s\n", strings.Join(cmd.Args, " "))
+	say(req.Log, "$ %s\n", strings.Join(cmd.Args, " "))
 	return cmd.Output()
 }
 
 // runInto runs CMD to its end, its whole output into OUTPUT and the log.
 func (c *Checker) runInto(req Request, cmd *exec.Cmd, output *bytes.Buffer) error {
-	fmt.Fprintf(req.Log, "$ %s\n", strings.Join(cmd.Args, " "))
+	say(req.Log, "$ %s\n", strings.Join(cmd.Args, " "))
 	w := io.MultiWriter(output, req.Log)
 	cmd.Stdout, cmd.Stderr = w, w
 	return cmd.Run()
+}
+
+// say writes one line of the check's log, which is the check's product and
+// no diagnostic of the daemon's own.
+func say(w io.Writer, format string, args ...any) {
+	fmt.Fprintf(w, format, args...)
 }
 
 // lockedWriter serializes the writes to w.
