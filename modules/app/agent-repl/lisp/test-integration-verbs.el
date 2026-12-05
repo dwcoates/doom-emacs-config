@@ -1897,11 +1897,11 @@ are stubbed."
         (cl-letf (((symbol-function 'agent-repl--ws-current-name)
                    (lambda () agent-repl-itest-verbs--ws))
                   ;; `SPC TAB n' is fixed to doom's repository, found through git;
-                  ;; git is never reached in a test, so the roster's one section stands in.
+                  ;; git is never reached in a test, so the roster's one repository space stands in.
                   ((symbol-function 'agent-repl-verbs--agent-repl-repository)
                    (lambda ()
-                     (agent-repl-verbs--section-ref
-                      (agent-repl-verbs--section-of-ws agent-repl-itest-verbs--ws))))
+                     (agent-repl-verbs--repo-space-ref
+                      (agent-repl-verbs--repo-space-of-ws agent-repl-itest-verbs--ws))))
                   ((symbol-function 'completing-read)
                    (lambda (&rest _)
                      (error "`SPC TAB n' must not ask for a repository")))

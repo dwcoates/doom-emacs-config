@@ -1499,10 +1499,12 @@ answer into the push\='s streams."
                            ;; A SUBSECTION'S HEADER IS ALWAYS DRAWN, and its rows
                            ;; answer only to its own fold.
                            (folded (and folded (not (subsection-header-p space))))
-                           (kids (open-rows (family row) (or folded (assq 'collapsed row))))
+                           ;; The row is numbered BEFORE its children: tab N is
+                           ;; the row drawn immediately before tab N+1.
                            (tab (cond (space '((untabbed . ())))
                                       (folded '((folded . ())))
-                                      (t `((numbered . ((number . ,(cl-incf next)))))))))
+                                      (t `((numbered . ((number . ,(cl-incf next))))))))
+                           (kids (open-rows (family row) (or folded (assq 'collapsed row)))))
                       (append
                        `((row . ,(bare row)) (tab . ,tab)
                          ;; A ROW UNDER A COLLAPSED SPACE IS COVERED AND HIDDEN

@@ -2652,7 +2652,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
     (let ((offered (agent-repl-test-commands--offered-by
                     #'agent-repl-switch-to-project rows)))
       ;; Assert
-      (should (equal offered '("first" "second" "main (repo)"))))))
+      (should (equal offered '("first" "second" "repo"))))))
 
 (ert-deftest agent-repl-test-commands-switch-to-any-offers-the-most-recently-selected-first ()
   "`SPC p P' orders every known workspace most recently selected first too."
@@ -3782,7 +3782,8 @@ and its own UI's name matcher, so the two UIs cannot drift."
       (should-not (boundp 'ivy-sort-matches-functions-alist)))))
 
 (ert-deftest agent-repl-test-commands-switcher-hands-the-main-to-the-table ()
-  "`SPC p p' finds the current repository's main and tops narrowed matches with it."
+  "`SPC p p' finds the current repository's main and tops narrowed matches with it.
+The main is the repository's lead, offered under the repository's name."
   ;; Arrange
   (let ((sorted nil))
     (agent-repl-test-commands--switcher
@@ -3798,13 +3799,13 @@ and its own UI's name matcher, so the two UIs cannot drift."
                 ((symbol-function 'completing-read)
                  (lambda (_prompt table &rest _)
                    (setq sorted (funcall (alist-get 'display-sort-function
-                                                    (cdr (funcall table "main" nil 'metadata)))
-                                         (list "main-guard" "main (repo)")))
+                                                    (cdr (funcall table "r" nil 'metadata)))
+                                         (list "main-guard" "repo")))
                    "feature")))
         ;; Act
         (agent-repl-switch-to-project)
         ;; Assert
-        (should (equal sorted '("main (repo)" "main-guard")))))))
+        (should (equal sorted '("repo" "main-guard")))))))
 
 ;;;; ---- A project switch lands on the workspace's own panel ----
 

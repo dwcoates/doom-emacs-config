@@ -3538,9 +3538,9 @@ record reached no file at all."
       ;; Assert
       (let ((want (agent-repl-roster--placed-of next)))
         (should (equal (list (plist-get agent-repl-roster--placed :revision)
-                             (hash-table-keys (plist-get agent-repl-roster--placed :rows))
+                             (sort (hash-table-keys (plist-get agent-repl-roster--placed :rows)) #'string<)
                              (gethash "a" (plist-get agent-repl-roster--placed :rows)))
-                       (list 7 '("a") (gethash "a" (plist-get want :rows)))))))))
+                       (list 7 '("a" "lead-repo") (gethash "a" (plist-get want :rows)))))))))
 
 (ert-deftest agent-repl-test-roster-a-renamed-row-is-walked ()
   "A push that renames a row changes what the walk reads, so the walk runs."
@@ -4446,6 +4446,12 @@ Each element is (WS LINE)."
                       (setq ,var (append ,var (list (list ws line)))))))))
        ,@body)))
 
+(defun agent-repl-test-roster--drawn-of (drawn id)
+  "Return the DRAWN records (`agent-repl-test-roster--recording-drawn-statuses') of row ID.
+The repository's lead is a row too, and records its own."
+  (seq-filter (lambda (record) (string-match-p (format " id=%s " (regexp-quote id)) (cadr record)))
+              drawn))
+
 (ert-deftest agent-repl-test-roster-a-first-sighting-records-the-drawn-status ()
   "The first arm a row draws is on the record, as moving from nothing."
   ;; Arrange
@@ -4457,7 +4463,7 @@ Each element is (WS LINE)."
         :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))))
       ;; Assert
-      (should (equal (mapcar #'cadr drawn)
+      (should (equal (mapcar #'cadr (agent-repl-test-roster--drawn-of drawn "a"))
                      '("elisp.roster.drawn-status: id=a from=nil to=:ready"))))))
 
 (ert-deftest agent-repl-test-roster-a-changed-arm-records-the-drawn-status ()
@@ -4493,7 +4499,7 @@ Each element is (WS LINE)."
         :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))))
       ;; Assert
-      (should (= (length drawn) 1)))))
+      (should (= (length (agent-repl-test-roster--drawn-of drawn "a")) 1)))))
 
 (ert-deftest agent-repl-test-roster-the-drawn-status-is-recorded-on-the-tabs-workspace ()
   "The record goes to the tab's own workspace sink, not the central one."
@@ -4506,7 +4512,7 @@ Each element is (WS LINE)."
         :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))))
       ;; Assert
-      (should (equal (car (car drawn)) "one")))))
+      (should (equal (car (car (agent-repl-test-roster--drawn-of drawn "a"))) "one")))))
 
 ;;;; ---- Reading the switcher's facts off a row ----
 
