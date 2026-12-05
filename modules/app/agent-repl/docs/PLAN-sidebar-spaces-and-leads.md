@@ -72,6 +72,13 @@ the proposals built on these, and the open questions.
 - A13. The final design of the queue in the sidebar is the one the owner
   settled with the workspace `merge-queue-row-mocks`.
 
+- A15. The merge queue's order, top to bottom: the workspaces its lead
+  created (B27); then the active members, the one furthest along its steps
+  highest; then the waiting members, by their place in the queue; then the
+  evicted members, at the bottom.
+- A16. An evicted workspace stays drawn in the merge queue, at its bottom, as
+  the approved mock shows.
+
 ### Workstream B: one space model
 
 - B1. What constitutes a space, and how it behaves, is unified across
@@ -253,14 +260,123 @@ Consequences, proposed:
 - The merge queue (B29). While a workspace is queued, its original parent
   still lists it in its footer (A12), is told when it lands, and may not
   close under it. Proposed: those three read the persisted original parent.
-- An evicted workspace regains its original parent (B29), so it is drawn back
-  in its own place, carrying the "evicted" word and the re-enqueue control on
-  its standard row there. The approved mock draws it inside the queue; to
-  confirm with the owner.
+- Eviction (A16, B29). An evicted workspace stays drawn in the queue, and a
+  workspace is drawn where its parent is (B18). Proposed: it stays the queue
+  lead's child while it is evicted, and regains its original parent when it
+  leaves the queue without landing, by a discard.
 - The numbers (B31, B24). The daemon numbers the narrowed space's members
   from 1, and the sidebar and the tab bar paint that one numbering as they do
   today: the tab bar keeps every tab, and only the narrowed space's tabs
   carry a number.
+
+## 2b. Design drafts
+
+Drafted from the code on 2026-12-04, for the owner to rule on.
+
+### 2b.1 The repository's lead (B16)
+
+Today's main workspace is known only by sitting on the repository's main
+checkout (`wsm.IsMainWorktree`), a test made at about twenty sites. What
+hangs on it, and where each goes:
+
+| today, by the main checkout test | under the repository's lead |
+|---|---|
+| named `main (<repository>)`, and may not be renamed | named by its space, the repository |
+| may not be marked one-shot, closed or forgotten | a property of every lead |
+| may not be filed into a subsection by an agent | gone: a lead is the root of its tree |
+| remote control is on by default | kept, for the repository's lead |
+| told in its session that it is the main workspace and lands nothing | the lead prescription (2b.2) |
+| the workspace other workspaces' "lands into main" is drawn against | drawn against the repository's space |
+
+What comes from the production mediator: its checks of each span between
+landings, its `decide`, `dispatch` and `fold` verbs, its children, its notes
+file, and being compacted and never cleared.
+
+Proposed:
+
+- The repository's lead is one workspace doing both jobs: it answers the
+  user's prompts as the main workspace does, and takes the production checks
+  the daemon starts.
+- It runs in a worktree of its own, as every other lead does, kept at the
+  main branch's tip. The main checkout then holds no workspace: it is the
+  repository's directory and where the merge queue lands, and nothing else.
+  The alternative keeps the lead on the main checkout, which leaves the
+  repository's lead the one lead found by its directory.
+- One conversation holds the user's prompts and the checks. The mediator's
+  compaction rule would then compact the user's conversation too; to rule on.
+
+### 2b.2 The one lead prescription (B7)
+
+- One brief, the lead brief, given to every lead when its session starts:
+  which space it leads; that it lands nothing itself and does its work
+  through workspaces it creates; that its space's members are its children;
+  that it is told only of the members it created (B17); how to read its
+  members and prompt them.
+- One short section per kind, appended to that brief:
+  - repository: the production checks and their verbs;
+  - merge queue: the deploy checks and their verbs, and that it holds the
+    queue until it decides;
+  - subsection and one-shots: nothing more.
+- The occasion briefs (`prompts/deploy-intake.md`,
+  `prompts/production-intake.md` and their siblings) stay as they are: each
+  tells a lead of one event, and is no part of the prescription.
+- The metaprompt's rules about a repository's main workspace become rules
+  about a lead.
+
+### 2b.3 Storing a space, and sending it
+
+The tree is already what B18 makes it: a space is its lead, and a member is
+its lead's child. So a space needs no record of its own.
+
+Storage, proposed:
+
+- A space is its lead's row in `workspaces`. One new column says what kind of
+  space the workspace leads: none (an ordinary workspace), repository,
+  subsection, merge queue, one-shots.
+  - It replaces `wsm.Workspace.Mediator`, the main checkout test, the
+    `subsections` table and the two mediator tables.
+- Membership is `workspaces.parent_id` alone. `workspaces.subsection_id`
+  goes away. Every workspace but a repository's lead has a parent, so "top
+  level" is no longer a state.
+- The fold is `workspaces.children_folded` alone. `repositories.folded` and
+  `subsections.folded` go away.
+- A space's name and its place among its siblings are its lead's.
+- The database enforces: one repository lead per repository, with no parent;
+  one merge queue lead and one one-shots lead per repository, each a child of
+  the repository's lead; a subsection's lead is a child of the repository's
+  lead.
+- A subsection's lead has its row from the moment the subsection is made,
+  because its members are its children. Its worktree and its session are
+  made at the first prompt to it (B20). To verify: that a workspace's row may
+  exist before its worktree does.
+- New columns: the original parent of a queued workspace (B29), and the space
+  the keys are narrowed to, beside the current selection.
+
+The wire, proposed:
+
+- `frontend.v1.RosterOpenRow` is already a row with its children, their fold
+  and its tab number. A space is that same message, with one added field for
+  its decoration: repository header, subsection header, merge queue ring,
+  one-shots ring, or none.
+  - It replaces `frontend.v1.RosterRepoSection`, `frontend.v1.RosterSubsection`
+    and `frontend.v1.RosterRepoMergeQueue`.
+- A merge queue member is a `frontend.v1.RosterRow` with a queue annotation:
+  its word, its place, and whether it offers re-enqueue.
+- A fold request names a workspace, the space's lead. The other targets of
+  `agentrepl.v1.SidebarViewFoldSection`, and `agentrepl.v1.FoldRepositoryRequest`,
+  go away. Narrowing the keys is a new request of the same kind.
+
+The agent API, proposed:
+
+- One verb files, moves and adopts: `workspace set WS -parent SPACE`, where a
+  space is named by its own name. `workspace place` and its subsection flags
+  go away.
+
+The webapp, proposed:
+
+- One drawer draws a row and its children, with the decoration choosing the
+  header and the ring. `section-fold.ts` and `children-fold.ts` become one
+  fold, and `subsections.ts` and `merge-queue-view.ts` become decorations.
 
 ## 3. What the two mediators share
 
@@ -378,18 +494,14 @@ queue's lines onto the row.
 
 ## 6. Open questions
 
-For the owner:
+For the owner, each raised by a design draft in section 2b:
 
-1. Whether an evicted workspace is drawn back in its own place (section 2a).
-
-To design, then put to the owner:
-
-3. How the repository's lead consolidates the production mediator and today's
-   main workspace (B16): which duties it keeps, and which directory it runs
-   in.
-4. The one lead prescription (B7) and its per-kind sections.
-5. The space model's storage and its wire form, replacing the per-kind
-   membership, folds and messages listed in section 5.2.
+1. Whether the repository's lead runs in a worktree of its own, leaving the
+   main checkout with no workspace (2b.1).
+2. Whether the production checks' compaction may compact a conversation the
+   user is holding with the repository's lead (2b.1).
+3. Whether a space is stored as its lead's workspace record, so the
+   subsection, mediator and repository-fold tables go away (2b.3).
 
 ## 7. Sequencing (deferred)
 
