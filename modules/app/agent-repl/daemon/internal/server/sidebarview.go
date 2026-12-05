@@ -34,7 +34,14 @@ func (s *server) UpdateSidebarView(
 	var err error
 	switch change := req.Msg.GetChange().(type) {
 	case *agentreplv1.UpdateSidebarViewRequest_FoldSection:
-		err = s.foldSection(ctx, change.FoldSection, foldRequester(rpc, req.Header()))
+		var (
+			answered bool
+			cerr     *connect.Error
+		)
+		answered, cerr, err = s.foldSection(ctx, rpc, resp, change.FoldSection, foldRequester(rpc, req.Header()))
+		if answered {
+			return answer(resp, cerr)
+		}
 	case *agentreplv1.UpdateSidebarViewRequest_SizeSections:
 		err = s.deps.Verbs.SizeSections(ctx, sectionHeightChanges(change.SizeSections))
 	default:
@@ -50,25 +57,39 @@ func (s *server) UpdateSidebarView(
 	return connect.NewResponse(resp), nil
 }
 
-// foldSection folds one section or one space. The verb's outcome comes back
-// as err for the caller to map; nothing is answered before it.
+// foldSection folds one section or one space. A repository is resolved
+// first, so an unknown one is refused before anything is written: `answered`
+// then says the caller answers at once, with the refusal on resp or the
+// Connect error. The verb's own outcome comes back as err for the caller to
+// map. The repository and subsection arms are the build before spaces' folds,
+// each folding the space it names as `space` naming its lead does.
 func (s *server) foldSection(
 	ctx context.Context,
+	rpc string,
+	resp *agentreplv1.UpdateSidebarViewResponse,
 	fold *agentreplv1.SidebarViewFoldSection,
 	requester workspace.FoldRequester,
-) error {
+) (answered bool, cerr *connect.Error, err error) {
 	folded := fold.GetCollapse() != nil
 	switch section := fold.GetSection().(type) {
 	case *agentreplv1.SidebarViewFoldSection_RecentlyMerged:
-		return s.deps.Verbs.FoldMergedSection(ctx, folded)
+		return false, nil, s.deps.Verbs.FoldMergedSection(ctx, folded)
 	case *agentreplv1.SidebarViewFoldSection_MergeQueue:
-		return s.deps.Verbs.FoldMergeQueueSection(ctx, folded)
+		return false, nil, s.deps.Verbs.FoldMergeQueueSection(ctx, folded)
 	case *agentreplv1.SidebarViewFoldSection_Backlog:
-		return s.deps.Verbs.FoldBacklog(ctx, folded)
+		return false, nil, s.deps.Verbs.FoldBacklog(ctx, folded)
 	case *agentreplv1.SidebarViewFoldSection_Open:
-		return s.deps.Verbs.FoldOpenSection(ctx, folded)
+		return false, nil, s.deps.Verbs.FoldOpenSection(ctx, folded)
 	case *agentreplv1.SidebarViewFoldSection_Space:
-		return s.deps.Verbs.FoldSpace(ctx, ids.WorkspaceID(section.Space.GetId()), folded, requester)
+		return false, nil, s.deps.Verbs.FoldSpace(ctx, ids.WorkspaceID(section.Space.GetId()), folded, requester)
+	case *agentreplv1.SidebarViewFoldSection_Repository:
+		repository, refused, done := s.resolveRepository(ctx, rpc, resp, section.Repository)
+		if done {
+			return true, refused, nil
+		}
+		return false, nil, s.deps.Verbs.FoldRepositorySpace(ctx, repository.ID, folded, requester)
+	case *agentreplv1.SidebarViewFoldSection_Subsection:
+		return false, nil, s.deps.Verbs.FoldSubsectionSpace(ctx, ids.SubsectionID(section.Subsection.GetId()), folded, requester)
 	default:
 		panic(fmt.Sprintf("UpdateSidebarView: section arm %T passed validation that no case handles", section))
 	}
@@ -108,4 +129,29 @@ func sectionHeight(entry *agentreplv1.SidebarViewSectionSize) wsm.SectionHeight 
 	default:
 		panic(fmt.Sprintf("UpdateSidebarView: size height arm %T passed validation that no case handles", height))
 	}
+}
+
+// FoldRepository folds one repository's space, named by the repository, as
+// UpdateSidebarView's fold naming the repository's lead does. It is served
+// for the build before spaces for one release; no client of the spaces build
+// calls it. The new fold arrives on the roster stream.
+func (s *server) FoldRepository(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.FoldRepositoryRequest],
+) (*connect.Response[agentreplv1.FoldRepositoryResponse], error) {
+	const rpc = "FoldRepository"
+	if err := validateFoldRepositoryRequest(req.Msg); err != nil {
+		return nil, err
+	}
+	resp := &agentreplv1.FoldRepositoryResponse{}
+	repository, cerr, done := s.resolveRepository(ctx, rpc, resp, req.Msg.GetRepository())
+	if done {
+		return answer(resp, cerr)
+	}
+	folded := req.Msg.GetCollapse() != nil
+	if err := s.deps.Verbs.FoldRepositorySpace(ctx, repository.ID, folded, foldRequester(rpc, req.Header())); err != nil {
+		return answer(resp, s.answerRefusal(s.log, rpc, resp, err, nil))
+	}
+	resp.Result = &agentreplv1.FoldRepositoryResponse_Success{Success: &agentreplv1.FoldRepositorySuccess{}}
+	return connect.NewResponse(resp), nil
 }

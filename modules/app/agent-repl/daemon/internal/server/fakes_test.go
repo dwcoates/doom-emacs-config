@@ -3986,6 +3986,18 @@ func (v *fakeVerbs) FoldSpace(_ context.Context, lead ids.WorkspaceID, folded bo
 	return v.arrange(fmt.Sprintf("FoldSpace %s %v by %s %q", lead, folded, requester.RPC, requester.RequestID))
 }
 
+// FoldRepositorySpace records the repository space's fold as an
+// arrangement call and answers arrangeErr, so a test can refuse it.
+func (v *fakeVerbs) FoldRepositorySpace(_ context.Context, repo ids.RepoID, folded bool, requester workspace.FoldRequester) error {
+	return v.arrange(fmt.Sprintf("FoldRepositorySpace %s %v by %s %q", repo, folded, requester.RPC, requester.RequestID))
+}
+
+// FoldSubsectionSpace records the subsection space's fold as an arrangement
+// call and answers arrangeErr, so a test can refuse it.
+func (v *fakeVerbs) FoldSubsectionSpace(_ context.Context, sub ids.SubsectionID, folded bool, requester workspace.FoldRequester) error {
+	return v.arrange(fmt.Sprintf("FoldSubsectionSpace %s %v by %s %q", sub, folded, requester.RPC, requester.RequestID))
+}
+
 // reconnects answers the harness's reconnect tracker, building it on first
 // use over ReconnectRecords and the wall clock.
 func (h *harness) reconnects() *restarttiming.Reconnects {
