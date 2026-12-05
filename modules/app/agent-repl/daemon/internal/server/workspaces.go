@@ -1928,7 +1928,9 @@ func (s *server) SetWorkspaceParent(
 	if done {
 		return answer(resp, cerr)
 	}
-	retarget := wsm.Retarget{KeepParent: req.Msg.GetUnchanged() != nil}
+	// AN UNSET REQUESTER IS THE USER (the editor and the webapp send none),
+	// whose move leaves the new parent quiet to the workspace.
+	retarget := wsm.Retarget{KeepParent: req.Msg.GetUnchanged() != nil, Asker: requesterID(req.Msg.GetRequester())}
 	retarget.Landing, _ = landingChoice(req.Msg.LandingTarget)
 	if child := req.Msg.GetChildOf(); child != nil {
 		// THE PARENT IS RESOLVED AGAINST THE REGISTRY ALONE: it is not the

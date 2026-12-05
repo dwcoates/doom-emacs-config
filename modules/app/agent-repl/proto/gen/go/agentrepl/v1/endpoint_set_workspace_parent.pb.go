@@ -70,6 +70,15 @@ type SetWorkspaceParentRequest struct {
 	// repository (`unknown_landing_target`), neither the workspace itself nor one
 	// landing into it.
 	LandingTarget *WorkspaceLandingTarget `protobuf:"bytes,5,opt,name=landing_target,json=landingTarget,proto3,oneof" json:"landing_target,omitempty"`
+	// Who asked. It decides whether the new parent FOLLOWS the workspace (is
+	// given its one update and its notices): only a workspace's agent making a
+	// workspace its own child (`child_of` naming the requester itself, an
+	// adoption) does. A move the user makes, or an agent filing a workspace
+	// under another workspace, leaves the new parent quiet to it (owner ruling,
+	// 2026-12-04). UNSET is the user: the editor and the webapp, which only the
+	// user drives, send none; `agent-repld`'s command line always sends its
+	// workspace.
+	Requester     *WorkspaceRequester `protobuf:"bytes,6,opt,name=requester,proto3" json:"requester,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -148,6 +157,13 @@ func (x *SetWorkspaceParentRequest) GetUnchanged() *SetWorkspaceParentUnchanged 
 func (x *SetWorkspaceParentRequest) GetLandingTarget() *WorkspaceLandingTarget {
 	if x != nil {
 		return x.LandingTarget
+	}
+	return nil
+}
+
+func (x *SetWorkspaceParentRequest) GetRequester() *WorkspaceRequester {
+	if x != nil {
+		return x.Requester
 	}
 	return nil
 }
@@ -1119,13 +1135,14 @@ var File_agentrepl_v1_endpoint_set_workspace_parent_proto protoreflect.FileDescr
 
 const file_agentrepl_v1_endpoint_set_workspace_parent_proto_rawDesc = "" +
 	"\n" +
-	"0agentrepl/v1/endpoint_set_workspace_parent.proto\x12\fagentrepl.v1\x1a\x19agentrepl/v1/family.proto\x1a%agentrepl/v1/workspace_topology.proto\x1a\x1cworkspace/v1/workspace.proto\"\x9c\x03\n" +
+	"0agentrepl/v1/endpoint_set_workspace_parent.proto\x12\fagentrepl.v1\x1a\x19agentrepl/v1/family.proto\x1a%agentrepl/v1/workspace_topology.proto\x1a\x1cworkspace/v1/workspace.proto\"\xdc\x03\n" +
 	"\x19SetWorkspaceParentRequest\x128\n" +
 	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\x12B\n" +
 	"\bchild_of\x18\x02 \x01(\v2%.agentrepl.v1.SetWorkspaceParentChildH\x00R\achildOf\x12G\n" +
 	"\ttop_level\x18\x03 \x01(\v2(.agentrepl.v1.SetWorkspaceParentTopLevelH\x00R\btopLevel\x12I\n" +
 	"\tunchanged\x18\x04 \x01(\v2).agentrepl.v1.SetWorkspaceParentUnchangedH\x00R\tunchanged\x12P\n" +
-	"\x0elanding_target\x18\x05 \x01(\v2$.agentrepl.v1.WorkspaceLandingTargetH\x01R\rlandingTarget\x88\x01\x01B\b\n" +
+	"\x0elanding_target\x18\x05 \x01(\v2$.agentrepl.v1.WorkspaceLandingTargetH\x01R\rlandingTarget\x88\x01\x01\x12>\n" +
+	"\trequester\x18\x06 \x01(\v2 .agentrepl.v1.WorkspaceRequesterR\trequesterB\b\n" +
 	"\x06parentB\x11\n" +
 	"\x0f_landing_target\"M\n" +
 	"\x17SetWorkspaceParentChild\x122\n" +
@@ -1203,7 +1220,8 @@ var file_agentrepl_v1_endpoint_set_workspace_parent_proto_goTypes = []any{
 	(*SetWorkspaceParentColdGate)(nil),             // 16: agentrepl.v1.SetWorkspaceParentColdGate
 	(*v1.WorkspaceRef)(nil),                        // 17: workspace.v1.WorkspaceRef
 	(*WorkspaceLandingTarget)(nil),                 // 18: agentrepl.v1.WorkspaceLandingTarget
-	(*WorkspaceParentNotOpen)(nil),                 // 19: agentrepl.v1.WorkspaceParentNotOpen
+	(*WorkspaceRequester)(nil),                     // 19: agentrepl.v1.WorkspaceRequester
+	(*WorkspaceParentNotOpen)(nil),                 // 20: agentrepl.v1.WorkspaceParentNotOpen
 }
 var file_agentrepl_v1_endpoint_set_workspace_parent_proto_depIdxs = []int32{
 	17, // 0: agentrepl.v1.SetWorkspaceParentRequest.workspace:type_name -> workspace.v1.WorkspaceRef
@@ -1211,26 +1229,27 @@ var file_agentrepl_v1_endpoint_set_workspace_parent_proto_depIdxs = []int32{
 	2,  // 2: agentrepl.v1.SetWorkspaceParentRequest.top_level:type_name -> agentrepl.v1.SetWorkspaceParentTopLevel
 	3,  // 3: agentrepl.v1.SetWorkspaceParentRequest.unchanged:type_name -> agentrepl.v1.SetWorkspaceParentUnchanged
 	18, // 4: agentrepl.v1.SetWorkspaceParentRequest.landing_target:type_name -> agentrepl.v1.WorkspaceLandingTarget
-	17, // 5: agentrepl.v1.SetWorkspaceParentChild.parent:type_name -> workspace.v1.WorkspaceRef
-	5,  // 6: agentrepl.v1.SetWorkspaceParentResponse.success:type_name -> agentrepl.v1.SetWorkspaceParentSuccess
-	6,  // 7: agentrepl.v1.SetWorkspaceParentResponse.error:type_name -> agentrepl.v1.SetWorkspaceParentError
-	7,  // 8: agentrepl.v1.SetWorkspaceParentError.unknown_workspace:type_name -> agentrepl.v1.SetWorkspaceParentUnknownWorkspace
-	8,  // 9: agentrepl.v1.SetWorkspaceParentError.workspace_ref_mismatch:type_name -> agentrepl.v1.SetWorkspaceParentWorkspaceRefMismatch
-	9,  // 10: agentrepl.v1.SetWorkspaceParentError.transferring_away:type_name -> agentrepl.v1.SetWorkspaceParentTransferringAway
-	10, // 11: agentrepl.v1.SetWorkspaceParentError.not_yet_adopted:type_name -> agentrepl.v1.SetWorkspaceParentNotYetAdopted
-	11, // 12: agentrepl.v1.SetWorkspaceParentError.unknown_parent:type_name -> agentrepl.v1.SetWorkspaceParentUnknownParent
-	12, // 13: agentrepl.v1.SetWorkspaceParentError.parent_ref_mismatch:type_name -> agentrepl.v1.SetWorkspaceParentParentRefMismatch
-	14, // 14: agentrepl.v1.SetWorkspaceParentError.cycle:type_name -> agentrepl.v1.SetWorkspaceParentCycle
-	15, // 15: agentrepl.v1.SetWorkspaceParentError.no_merge_layout:type_name -> agentrepl.v1.SetWorkspaceParentNoMergeLayout
-	16, // 16: agentrepl.v1.SetWorkspaceParentError.cold_gate:type_name -> agentrepl.v1.SetWorkspaceParentColdGate
-	19, // 17: agentrepl.v1.SetWorkspaceParentError.parent_not_open:type_name -> agentrepl.v1.WorkspaceParentNotOpen
-	13, // 18: agentrepl.v1.SetWorkspaceParentError.unknown_landing_target:type_name -> agentrepl.v1.SetWorkspaceParentUnknownLandingTarget
-	17, // 19: agentrepl.v1.SetWorkspaceParentUnknownLandingTarget.workspace:type_name -> workspace.v1.WorkspaceRef
-	20, // [20:20] is the sub-list for method output_type
-	20, // [20:20] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	19, // 5: agentrepl.v1.SetWorkspaceParentRequest.requester:type_name -> agentrepl.v1.WorkspaceRequester
+	17, // 6: agentrepl.v1.SetWorkspaceParentChild.parent:type_name -> workspace.v1.WorkspaceRef
+	5,  // 7: agentrepl.v1.SetWorkspaceParentResponse.success:type_name -> agentrepl.v1.SetWorkspaceParentSuccess
+	6,  // 8: agentrepl.v1.SetWorkspaceParentResponse.error:type_name -> agentrepl.v1.SetWorkspaceParentError
+	7,  // 9: agentrepl.v1.SetWorkspaceParentError.unknown_workspace:type_name -> agentrepl.v1.SetWorkspaceParentUnknownWorkspace
+	8,  // 10: agentrepl.v1.SetWorkspaceParentError.workspace_ref_mismatch:type_name -> agentrepl.v1.SetWorkspaceParentWorkspaceRefMismatch
+	9,  // 11: agentrepl.v1.SetWorkspaceParentError.transferring_away:type_name -> agentrepl.v1.SetWorkspaceParentTransferringAway
+	10, // 12: agentrepl.v1.SetWorkspaceParentError.not_yet_adopted:type_name -> agentrepl.v1.SetWorkspaceParentNotYetAdopted
+	11, // 13: agentrepl.v1.SetWorkspaceParentError.unknown_parent:type_name -> agentrepl.v1.SetWorkspaceParentUnknownParent
+	12, // 14: agentrepl.v1.SetWorkspaceParentError.parent_ref_mismatch:type_name -> agentrepl.v1.SetWorkspaceParentParentRefMismatch
+	14, // 15: agentrepl.v1.SetWorkspaceParentError.cycle:type_name -> agentrepl.v1.SetWorkspaceParentCycle
+	15, // 16: agentrepl.v1.SetWorkspaceParentError.no_merge_layout:type_name -> agentrepl.v1.SetWorkspaceParentNoMergeLayout
+	16, // 17: agentrepl.v1.SetWorkspaceParentError.cold_gate:type_name -> agentrepl.v1.SetWorkspaceParentColdGate
+	20, // 18: agentrepl.v1.SetWorkspaceParentError.parent_not_open:type_name -> agentrepl.v1.WorkspaceParentNotOpen
+	13, // 19: agentrepl.v1.SetWorkspaceParentError.unknown_landing_target:type_name -> agentrepl.v1.SetWorkspaceParentUnknownLandingTarget
+	17, // 20: agentrepl.v1.SetWorkspaceParentUnknownLandingTarget.workspace:type_name -> workspace.v1.WorkspaceRef
+	21, // [21:21] is the sub-list for method output_type
+	21, // [21:21] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_set_workspace_parent_proto_init() }

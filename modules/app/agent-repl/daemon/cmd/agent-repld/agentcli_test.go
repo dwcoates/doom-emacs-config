@@ -2700,6 +2700,14 @@ func TestSetSendsTheRetargetItNames(t *testing.T) {
 			want: func(r *agentreplv1.SetWorkspaceParentRequest) bool {
 				return r.GetChildOf().GetParent().GetId() == "ws-peer" && r.LandingTarget == nil
 			}},
+		{name: "the calling workspace as the requester", args: []string{"-parent", "peer"},
+			want: func(r *agentreplv1.SetWorkspaceParentRequest) bool {
+				return r.GetRequester().GetWorkspace().GetWorkspace().GetId() != ""
+			}},
+		{name: "the user as the requester", args: []string{"-parent", "peer", "-as-user"},
+			want: func(r *agentreplv1.SetWorkspaceParentRequest) bool {
+				return r.GetRequester().GetUser() != nil
+			}},
 		{name: "a top-level peer landing into a workspace", args: []string{"-top-level", "-lands-into", "peer"},
 			want: func(r *agentreplv1.SetWorkspaceParentRequest) bool {
 				return r.GetTopLevel() != nil && r.GetLandingTarget().GetWorkspace().GetWorkspace().GetId() == "ws-peer"

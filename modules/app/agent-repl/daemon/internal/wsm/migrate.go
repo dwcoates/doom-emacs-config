@@ -468,6 +468,9 @@ var migrations = []migration{
 	// deployed (retiredlandedevent.go); the previous build reads that bit as
 	// the deployed event it always was.
 	{To: 238, Name: "retired_landed_event", Kind: MigrationAdditive, Rewrite: retireLandedSubscriptions},
+	// IT IS ADDITIVE: a defaulted column and a trigger the previous build
+	// never names (parentfollows.go).
+	{To: 239, Name: "parent_follows", Kind: MigrationAdditive, DDL: parentFollowsDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

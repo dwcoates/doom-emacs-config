@@ -71,6 +71,10 @@ type Workspace struct {
 	// registered by Emacs (never created through the daemon) carries none, and
 	// the roster falls back to the branch lineage for it.
 	Parent *WorkspaceID
+	// ParentFollows is whether Parent follows this workspace: is given its one
+	// update and its derived-workspace notices (parentfollows.go). Never set
+	// without a Parent.
+	ParentFollows bool
 	// ContextFrom is the workspace whose conversation was forked into this
 	// one at its creation, nil for a fresh context or a registered workspace.
 	ContextFrom *WorkspaceID

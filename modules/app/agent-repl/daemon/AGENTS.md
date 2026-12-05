@@ -3708,7 +3708,9 @@ workspace whose landing a deploy carries how that deploy ended, the two reports
 a merge owes beyond the merge itself. A MERGE THAT LANDED CLOSED ITS WORKSPACE,
 so it hands nothing back to it: a child's landing reaches its parent as the
 child's one update, once the build that carries it runs
-(`wsm.ParentFollowedEvents`, `wsedges.Hub`).
+(`wsm.ParentFollowedEvents`, `wsedges.Hub`), when the parent follows the child
+(`wsm.Workspace.ParentFollows`, `internal/wsm/parentfollows.go`); any other
+child is quiet to its parent.
 
 - **The in-place handback.** `HandBack` reports a merge that did NOT land to
   its own workspace, which stays open: a deferred prompt that never interrupts a

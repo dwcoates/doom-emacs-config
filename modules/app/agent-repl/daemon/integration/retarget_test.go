@@ -49,7 +49,12 @@ func newRetargetFamily(t *testing.T, opts harness.Opts, repo *harness.Repo) *ret
 		repo = harness.NewRepo(t)
 	}
 	repository := createRepositoryRef(t, d, repo)
-	create := func(parent *workspacev1.WorkspaceRef) *workspacev1.WorkspaceRef {
+	// THE CHILD IS MADE BY A THIRD WORKSPACE'S AGENT: only a child an agent
+	// created under a parent is followed by it (wsm.Workspace.ParentFollows),
+	// and a requester is never told of its own act, so the parent's agent
+	// cannot be the creator. These families exist to pin what a parent is told
+	// of such a child.
+	create := func(parent, requester *workspacev1.WorkspaceRef) *workspacev1.WorkspaceRef {
 		req := &agentreplv1.CreateWorkspaceRequest{
 			Originator:    &agentreplv1.WorkspaceOriginator{Originator: &agentreplv1.WorkspaceOriginator_UserOrWorkspace{UserOrWorkspace: &agentreplv1.WorkspaceOriginatorUserOrWorkspace{}}},
 			Repository:    repository,
@@ -59,6 +64,7 @@ func newRetargetFamily(t *testing.T, opts harness.Opts, repo *harness.Repo) *ret
 		}
 		if parent != nil {
 			req.GetStandard().Relationship = harness.Child(parent)
+			req.Requester = harness.AskedBy(requester)
 		}
 		resp, err := d.Client().CreateWorkspace(d.Ctx(), connect.NewRequest(req))
 		if err != nil || resp.Msg.GetSuccess() == nil {
@@ -67,8 +73,9 @@ func newRetargetFamily(t *testing.T, opts harness.Opts, repo *harness.Repo) *ret
 		return resp.Msg.GetSuccess().GetWorkspace()
 	}
 	f := &retargetFamily{d: d, repo: repo}
-	f.parent = create(nil)
-	f.child = create(f.parent)
+	f.parent = create(nil, nil)
+	creator := create(nil, nil)
+	f.child = create(f.parent, creator)
 	f.roster = d.WatchRoster()
 	awaitRoster(t, d, f.roster, "the child nested under its parent", f.nested)
 	return f

@@ -96,6 +96,11 @@ type Retarget struct {
 	KeepParent bool
 	// Parent is the new parent, nil to make the workspace a top-level peer.
 	Parent *WorkspaceID
+	// Asker is the workspace whose agent asked, nil for the user. A new
+	// parent follows the workspace only when it is the Asker, adopting the
+	// workspace under itself (parentfollows.go); a kept parent keeps what it
+	// followed.
+	Asker *WorkspaceID
 	// Landing is where the merge lands from now on, nil to keep where it
 	// lands now.
 	Landing *LandingChoice
@@ -144,6 +149,9 @@ func AsParentRefused(err error) (*ParentRefusedError, bool) {
 type MergeTarget struct {
 	// Parent is the recorded parent, nil for top-level.
 	Parent *WorkspaceID
+	// ParentFollows is whether Parent follows the workspace
+	// (parentfollows.go).
+	ParentFollows bool
 	// ParentName is the parent's display name, empty for top-level.
 	ParentName string
 	// Dir is the checkout the merge lands in: a workspace's worktree, or the
@@ -231,7 +239,7 @@ func (s *store) RestoreParent(ctx context.Context, change ParentChange) (stale b
 		// the workspace goes back to having no geometry, never to an empty
 		// target.
 		if change.Before.Unrecorded {
-			if err := writeParent(ctx, tx, change.Workspace, change.Before.Parent); err != nil {
+			if err := writeParent(ctx, tx, change.Workspace, change.Before.edge()); err != nil {
 				return err
 			}
 			res, err := tx.ExecContext(ctx, `DELETE FROM creation_jobs WHERE workspace_id = ?`, change.Workspace)
@@ -240,7 +248,7 @@ func (s *store) RestoreParent(ctx context.Context, change ParentChange) (stale b
 			}
 			return requireOneRow(res, fmt.Sprintf("wsm: creation job of %s", change.Workspace))
 		}
-		return writeTarget(ctx, tx, change.Workspace, change.Before.Parent, change.Before.Dir)
+		return writeTarget(ctx, tx, change.Workspace, change.Before.edge(), change.Before.Dir)
 	})
 	return stale, err
 }
@@ -250,7 +258,13 @@ func (s *store) RestoreParent(ctx context.Context, change ParentChange) (stale b
 type storedTarget struct {
 	repo      RepoID
 	parent    *WorkspaceID
+	follows   bool
 	targetDir string
+}
+
+// edge is the parent edge the side records.
+func (t MergeTarget) edge() ParentEdge {
+	return ParentEdge{Parent: t.Parent, Follows: t.ParentFollows}
 }
 
 // setParent is SetParent's body, inside its transaction.
@@ -291,10 +305,12 @@ func setParent(ctx context.Context, tx *sql.Tx, id WorkspaceID, retarget Retarge
 			return ParentChange{}, err
 		}
 	}
-	parent := retarget.Parent
+	before.ParentFollows = current.follows
+	edge := movedEdge(retarget.Parent, retarget.Asker)
 	if retarget.KeepParent {
-		parent = current.parent
+		edge = ParentEdge{Parent: current.parent, Follows: current.follows}
 	}
+	parent := edge.Parent
 	after := MergeTarget{Dir: before.Dir, LandsInto: before.LandsInto, LandsIntoName: before.LandsIntoName, DefaultBranch: defaultBranch}
 	if retarget.Landing != nil {
 		after.Dir, after.LandsInto, after.LandsIntoName = repoDir, nil, ""
@@ -327,7 +343,7 @@ func setParent(ctx context.Context, tx *sql.Tx, id WorkspaceID, retarget Retarge
 			}
 		}
 		chosen := *parent
-		after.Parent, after.ParentName = &chosen, name
+		after.Parent, after.ParentFollows, after.ParentName = &chosen, edge.Follows, name
 		after.CrossRepository = repo != current.repo
 	}
 	if retarget.Landing != nil && retarget.Landing.Into != nil {
@@ -371,7 +387,7 @@ func setParent(ctx context.Context, tx *sql.Tx, id WorkspaceID, retarget Retarge
 			return ParentChange{}, err
 		}
 	}
-	if err := writeTarget(ctx, tx, id, after.Parent, after.Dir); err != nil {
+	if err := writeTarget(ctx, tx, id, after.edge(), after.Dir); err != nil {
 		return ParentChange{}, err
 	}
 	return ParentChange{Workspace: id, Before: before, After: after}, nil
@@ -413,9 +429,9 @@ func readTarget(ctx context.Context, tx *sql.Tx, id WorkspaceID) (storedTarget, 
 		target sql.NullString
 	)
 	err := tx.QueryRowContext(ctx,
-		`SELECT w.repo_id, w.parent_id, c.target_dir
+		`SELECT w.repo_id, w.parent_id, w.parent_follows, c.target_dir
 		 FROM workspaces w LEFT JOIN creation_jobs c ON c.workspace_id = w.id
-		 WHERE w.id = ?`, id).Scan(&out.repo, &parent, &target)
+		 WHERE w.id = ?`, id).Scan(&out.repo, &parent, &out.follows, &target)
 	if errors.Is(err, sql.ErrNoRows) {
 		return storedTarget{}, fmt.Errorf("wsm: workspace %s: %w", id, ErrNotFound)
 	}
@@ -440,8 +456,8 @@ func readTarget(ctx context.Context, tx *sql.Tx, id WorkspaceID) (storedTarget, 
 //
 // All in the same statement as the parent, evaluated against the row as it
 // stood.
-func writeTarget(ctx context.Context, tx *sql.Tx, id WorkspaceID, parent *WorkspaceID, targetDir string) error {
-	if err := writeParent(ctx, tx, id, parent); err != nil {
+func writeTarget(ctx context.Context, tx *sql.Tx, id WorkspaceID, edge ParentEdge, targetDir string) error {
+	if err := writeParent(ctx, tx, id, edge); err != nil {
 		return err
 	}
 	res, err := tx.ExecContext(ctx, `UPDATE creation_jobs SET target_dir = ? WHERE workspace_id = ?`, targetDir, id)
@@ -451,8 +467,9 @@ func writeTarget(ctx context.Context, tx *sql.Tx, id WorkspaceID, parent *Worksp
 	return requireOneRow(res, fmt.Sprintf("wsm: creation job of %s", id))
 }
 
-// writeParent is writeTarget's parent half: the recorded parent, with the
-// subsection that follows it.
+// writeParent is writeTarget's parent half: the recorded parent and whether
+// it follows the workspace, in one statement (parentfollows.go), with the
+// subsection that follows the parent.
 //
 // A WORKSPACE THAT GOES TOP-LEVEL STAYS WHERE ITS FAMILY SAT ONLY IN ITS OWN
 // REPOSITORY. A child of another repository's parent nests in that family, so
@@ -460,11 +477,14 @@ func writeTarget(ctx context.Context, tx *sql.Tx, id WorkspaceID, parent *Worksp
 // (rootSubsectionColumn), which it cannot store
 // (workspaces_subsection_same_repo). It goes to its own repository's
 // workspaces in no subsection instead (ownRepoRootSubsectionColumn).
-func writeParent(ctx context.Context, tx *sql.Tx, id WorkspaceID, parent *WorkspaceID) error {
-	owner := nullWorkspace(parent)
-	res, err := tx.ExecContext(ctx, `UPDATE workspaces SET parent_id = ?,
+func writeParent(ctx context.Context, tx *sql.Tx, id WorkspaceID, edge ParentEdge) error {
+	if err := edge.check(id); err != nil {
+		return err
+	}
+	owner := nullWorkspace(edge.Parent)
+	res, err := tx.ExecContext(ctx, `UPDATE workspaces SET parent_id = ?, parent_follows = ?,
 		subsection_id = CASE WHEN ? IS NULL THEN `+ownRepoRootSubsectionColumn+` ELSE NULL END
-		WHERE id = ?`, owner, owner, id)
+		WHERE id = ?`, owner, edge.Follows, owner, id)
 	if err != nil {
 		return err
 	}

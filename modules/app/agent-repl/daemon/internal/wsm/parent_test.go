@@ -86,6 +86,17 @@ func (f parentFamily) retarget(t *testing.T, s *store, name, parentName string) 
 	return change
 }
 
+// moveAskedBy makes NAME a child of PARENTNAME, landing there, as
+// ASKERNAME's agent asked: an adoption when the asker is the new parent.
+func (f parentFamily) moveAskedBy(t *testing.T, s *store, name, parentName, askerName string) ParentChange {
+	t.Helper()
+	change, err := s.SetParent(context.Background(), f.byName[name].ID, Retarget{Parent: f.id(parentName), Asker: f.id(askerName), Landing: &LandingChoice{Into: f.id(parentName)}})
+	if err != nil {
+		t.Fatalf("SetParent(%s -> %q, asked by %q): %v", name, parentName, askerName, err)
+	}
+	return change
+}
+
 // id answers a member's id, nil for "".
 func (f parentFamily) id(name string) *WorkspaceID {
 	if name == "" {
