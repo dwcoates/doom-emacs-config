@@ -291,26 +291,25 @@ func TestEveryFoldThatHidesTabsGoesThroughFoldTabs(t *testing.T) {
 	byHand := sourcescan.Count(t, internalWorkspaceDir, "v.deps.StandDowns.StandDownFolded(ws.ID)")
 
 	// Assert.
-	if specs != 3 || calls != 3 || byHand != 1 {
-		t.Fatalf("fold specs = %d, foldTabs calls = %d, stand-down loops = %d; want the repository's, the subsection's and the children's spec, each fold through foldTabs",
+	if specs != 1 || calls != 1 || byHand != 1 {
+		t.Fatalf("fold specs = %d, foldTabs calls = %d, stand-down loops = %d; want the one space spec, its fold through foldTabs",
 			specs, calls, byHand)
 	}
 }
 
 // TestFoldTabsMembershipIsTheSharedOne pins every fold that hides tabs to
-// wsm.FoldMembers: a hand-rolled membership closure would let the sessions a
-// collapse stands down drift from the ones the roster and the refusal count.
+// wsm.SpaceFoldOf: a hand-rolled membership closure would let the sessions a
+// collapse stands down drift from the ones the roster counts.
 func TestFoldTabsMembershipIsTheSharedOne(t *testing.T) {
 	sourcescan.InPackage(t, internalWorkspaceDir)
 	// Act
-	shared := sourcescan.Count(t, internalWorkspaceDir, "return wsm.RepositoryMembers(") +
-		sourcescan.Count(t, internalWorkspaceDir, "return wsm.SubsectionMembers(") + sourcescan.Count(t, internalWorkspaceDir, "return wsm.DescendantMembers(")
+	shared := sourcescan.Count(t, internalWorkspaceDir, "wsm.SpaceFoldOf(lead, all).Members")
 	byHand := sourcescan.Count(t, internalWorkspaceDir, "func(ws wsm.Workspace) bool { return ws.Repo ==") +
 		sourcescan.Count(t, internalWorkspaceDir, "func(ws wsm.Workspace) bool { return ws.Subsection")
 
 	// Assert
-	if shared != 3 || byHand != 0 {
-		t.Fatalf("shared memberships = %d, hand-rolled = %d; want 3 and 0", shared, byHand)
+	if shared != 1 || byHand != 0 {
+		t.Fatalf("shared memberships = %d, hand-rolled = %d; want 1 and 0", shared, byHand)
 	}
 }
 
