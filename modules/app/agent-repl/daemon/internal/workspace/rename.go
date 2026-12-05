@@ -138,7 +138,7 @@ func (v *verbs) SetName(ctx context.Context, ws ids.WorkspaceID, requested strin
 // the naming rule refuses every other workspace (IsStandingName); any other
 // name follows a supplied create name's rule and takes the same prefix.
 func renamedTo(log dlog.Logger, record wsm.Workspace, supplied string) (string, error) {
-	if record.IsMediator() && supplied == record.Mediator.Name() {
+	if record.IsMediator() && supplied == record.MediatorRole().Name() {
 		return supplied, nil
 	}
 	if err := refuseSuppliedName(log, rpcSetName, supplied); err != nil {
@@ -162,7 +162,7 @@ func (v *verbs) moveTarget(ctx context.Context, log dlog.Logger, record wsm.Work
 		log.Error(opSetName, "could not resolve the repository of the workspace to rename", dlog.WithCause(fields, err))
 		return nil, "", fmt.Errorf("rename %q: %w", record.ID, err)
 	}
-	if wsm.IsMainWorktree(record.Dir, repoDir) {
+	if record.LeadsRepository() {
 		return nil, repoDir, nil
 	}
 	dir, err := WorktreeDir(repoDir, name)

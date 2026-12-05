@@ -173,12 +173,19 @@ type Workspace struct {
 	// QueueBypassHeld reports that the workspace holds its repository's queue
 	// bypass mode (queue_bypass_holders), derived on read.
 	QueueBypassHeld bool
-	// Mediator is the standing mediator the workspace is, if any: its
-	// repository's deploy mediator (deploy_mediators) or production mediator
-	// (production_mediators). A mediator runs and is kept warm like any open
-	// workspace, backlogged or not (owner ruling, 2026-11-17), so a check never
-	// waits on a cold cache.
-	Mediator MediatorRole
+	// Leads is the kind of space the workspace leads, if any (SpaceKind),
+	// derived on read: its repository's own space when it sits on the main
+	// checkout, the merge queue's when it is recorded as its queue's deploy
+	// mediator (deploy_mediators).
+	Leads SpaceKind
+	// ProductionMediator reports that the workspace is its repository's
+	// production mediator (production_mediators), derived on read. It leads
+	// no space of its own.
+	//
+	// A standing mediator, of either role (MediatorRole), runs and is kept
+	// warm like any open workspace, backlogged or not (owner ruling,
+	// 2026-11-17), so a check never waits on a cold cache.
+	ProductionMediator bool
 	// EmojiAck reports that the Slack emoji-ack reaction system created the
 	// workspace (its recorded originator, workspace_originators). READ-ONLY,
 	// derived in the shared select list, so the record and the originator can
@@ -1775,7 +1782,25 @@ func (w Workspace) EndedAt() (at *time.Time, ended bool) {
 
 // IsMediator reports whether the workspace is one of its repository's
 // standing mediators.
-func (w Workspace) IsMediator() bool { return w.Mediator != NotMediator }
+func (w Workspace) IsMediator() bool { return w.MediatorRole() != NotMediator }
+
+// MediatorRole is which of its repository's standing mediators the workspace
+// is: the deploy mediator when it leads the merge queue, the production
+// mediator when it is recorded as one, and NotMediator otherwise.
+func (w Workspace) MediatorRole() MediatorRole {
+	switch {
+	case w.Leads == SpaceMergeQueue:
+		return MediatorDeploy
+	case w.ProductionMediator:
+		return MediatorProduction
+	}
+	return NotMediator
+}
+
+// LeadsRepository reports whether the workspace leads its repository's own
+// space: the workspace on the repository's main checkout, called its main
+// workspace.
+func (w Workspace) LeadsRepository() bool { return w.Leads == SpaceRepository }
 
 // FinishPlacement is where a workspace's finish joins its merge queue when
 // its creator fixed it. The zero value is a workspace whose every finish

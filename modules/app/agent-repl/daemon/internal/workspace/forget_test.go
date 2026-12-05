@@ -412,7 +412,7 @@ func closedMainWorktree(t *testing.T, f *fixture, id ids.WorkspaceID, linked int
 	dir := worktreeDir(t)
 	repo := ids.RepoID("repo-" + string(id))
 	f.db.repositories = append(f.db.repositories, wsm.Repository{ID: repo, Dir: dir})
-	main := wsm.Workspace{ID: id, Dir: dir, Repo: repo, Closed: true}
+	main := wsm.Workspace{ID: id, Dir: dir, Repo: repo, Closed: true, Leads: wsm.SpaceRepository}
 	f.db.with(main)
 	for i := 0; i < linked; i++ {
 		f.db.with(wsm.Workspace{ID: ids.WorkspaceID(fmt.Sprintf("%s-linked-%d", id, i)), Dir: worktreeDir(t), Repo: repo})
@@ -489,23 +489,5 @@ func TestForgetAnswersTheRegistrysMainWorktreeRefusalByArm(t *testing.T) {
 	asRefusal(t, err, ArmMainWorktree)
 	if hasRecord(f, "error", opForget) {
 		t.Fatal("the refusal was recorded at ERROR; a refusal is an answer")
-	}
-}
-
-func TestForgetSurfacesAnUnreadableRegistryForTheMainWorktreeCheck(t *testing.T) {
-	// Arrange.
-	f := newFixture(t)
-	closedMainWorktree(t, f, "main", 0)
-	f.db.listRepositoriesErr = errors.New("the state database is unreachable")
-
-	// Act.
-	err := f.verbs.Forget(context.Background(), "main")
-
-	// Assert.
-	if !errors.Is(err, f.db.listRepositoriesErr) {
-		t.Fatalf("Forget = %v, want the registry's failure", err)
-	}
-	if !hasRecord(f, "error", opForget) || len(f.db.forgotten) != 0 {
-		t.Fatalf("want the failure recorded at ERROR and nothing forgotten (forgotten %v)", f.db.forgotten)
 	}
 }

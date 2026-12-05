@@ -64,7 +64,7 @@ func TestLandingTargetTiers(t *testing.T) {
 		return func(ws *wsm.Workspace) { ws.Repo = r }
 	}
 	main := func(dir string) func(*wsm.Workspace) {
-		return func(ws *wsm.Workspace) { ws.Dir = dir }
+		return func(ws *wsm.Workspace) { ws.Dir, ws.Leads = dir, wsm.SpaceRepository }
 	}
 	closed := func(ws *wsm.Workspace) { ws.Closed = true }
 	tests := []struct {

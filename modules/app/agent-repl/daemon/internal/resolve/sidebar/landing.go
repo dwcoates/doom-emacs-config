@@ -61,7 +61,7 @@ func LandingTarget(reg Registry, tabs []Tab, from wsm.Workspace, within wsm.Fold
 		return t.Workspace.ID != from.ID && t.Withheld == wsm.Drawn && (within == nil || !within(t.Workspace))
 	}
 	ancestors := ancestorsOf(reg.Workspaces, from)
-	repo, hasRepo := wsm.RepositoryWithID(reg.Repositories, from.Repo)
+	_, hasRepo := wsm.RepositoryWithID(reg.Repositories, from.Repo)
 	tiers := []struct {
 		by     Landing
 		member func(wsm.Workspace) bool
@@ -82,7 +82,7 @@ func LandingTarget(reg Registry, tabs []Tab, from wsm.Workspace, within wsm.Fold
 	// has no main workspace to land on here.
 	if hasRepo {
 		if i := slices.IndexFunc(tabs, func(t Tab) bool {
-			return lands(t) && t.Workspace.Repo == from.Repo && wsm.IsMainWorktree(t.Workspace.Dir, repo.Dir)
+			return lands(t) && t.Workspace.Repo == from.Repo && t.Workspace.LeadsRepository()
 		}); i >= 0 {
 			return tabs[i].Workspace, LandedByMain, true
 		}

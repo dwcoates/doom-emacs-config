@@ -76,16 +76,9 @@ func (v *verbs) SetOneShot(ctx context.Context, ws ids.WorkspaceID, asker *ids.W
 	// A MAIN WORKSPACE IS NEVER A ONE-SHOT: it sits on the main branch,
 	// lands nothing itself and splits its work off into created workspaces.
 	// Decided before anything else about the mark; an unmark passes.
-	if oneShot {
-		main, err := isMainWorkspace(ctx, v.deps.DB, record)
-		if err != nil {
-			log.Error(opSetOneShot, "could not resolve whether the workspace is its repository's main workspace", dlog.WithCause(fields, err))
-			return "", fmt.Errorf("set one-shot on %q: %w", ws, err)
-		}
-		if main {
-			return "", refuse(log, rpc, ArmMainWorkspace,
-				fmt.Sprintf("workspace %q (%s) is its repository's main workspace, which lands nothing itself and is never a one-shot; asked by %s", ws, record.Dir, optionalAsker(asker)), false)
-		}
+	if oneShot && record.LeadsRepository() {
+		return "", refuse(log, rpc, ArmMainWorkspace,
+			fmt.Sprintf("workspace %q (%s) is its repository's main workspace, which lands nothing itself and is never a one-shot; asked by %s", ws, record.Dir, optionalAsker(asker)), false)
 	}
 	if !record.MayAct(optionalAsker(asker)) {
 		return "", refuse(log, rpc, ArmRequesterMayNotSet, fmt.Sprintf("workspace %s is neither the workspace nor its owner", optionalAsker(asker)), false)

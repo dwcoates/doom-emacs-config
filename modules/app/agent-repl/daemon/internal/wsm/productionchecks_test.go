@@ -562,8 +562,8 @@ func TestAProductionMediatorIsItsWorkspacesRole(t *testing.T) {
 	if err != nil || err2 != nil || err3 != nil || err4 != nil {
 		t.Fatalf("errors = %v, %v, %v, %v", err, err2, err3, err4)
 	}
-	if !found || recorded.Workspace != ws.ID || deployFound || read.Mediator != MediatorProduction {
-		t.Fatalf("production mediator = (%+v, %v), deploy found %v, workspace role %q; want only the production role", recorded, found, deployFound, read.Mediator)
+	if !found || recorded.Workspace != ws.ID || deployFound || read.MediatorRole() != MediatorProduction {
+		t.Fatalf("production mediator = (%+v, %v), deploy found %v, workspace role %q; want only the production role", recorded, found, deployFound, read.MediatorRole())
 	}
 }
 

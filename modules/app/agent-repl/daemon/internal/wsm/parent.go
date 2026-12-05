@@ -273,7 +273,7 @@ func setParent(ctx context.Context, tx *sql.Tx, id WorkspaceID, retarget Retarge
 	var before MergeTarget
 	var source restatedSource
 	if unrecorded {
-		source, err = readRestatedSource(ctx, tx, id, repoDir)
+		source, err = readRestatedSource(ctx, tx, id)
 		if err != nil {
 			return ParentChange{}, err
 		}
@@ -337,11 +337,20 @@ func setParent(ctx context.Context, tx *sql.Tx, id WorkspaceID, retarget Retarge
 			repo      RepoID
 		)
 		err := scanWorkspaceRow(ctx, tx, into, "name, dir, repo_id", &name, &dir, &repo)
-		if errors.Is(err, ErrNotFound) || (err == nil && (repo != current.repo || IsMainWorktree(dir, repoDir))) {
+		if errors.Is(err, ErrNotFound) || (err == nil && repo != current.repo) {
 			return ParentChange{}, refused(ParentUnknownLandingTarget)
 		}
 		if err != nil {
 			return ParentChange{}, err
+		}
+		// THE REPOSITORY'S LEAD IS NO LANDING TARGET: a workspace that lands
+		// on the main branch names no workspace.
+		leads, err := workspaceLeads(ctx, tx, into)
+		if err != nil {
+			return ParentChange{}, err
+		}
+		if leads == SpaceRepository {
+			return ParentChange{}, refused(ParentUnknownLandingTarget)
 		}
 		landsBack, err := landsInto(ctx, tx, into, id)
 		if err != nil {
@@ -474,7 +483,7 @@ type restatedSource struct {
 
 // readRestatedSource reads the workspace's source facts for a restated
 // landing.
-func readRestatedSource(ctx context.Context, tx *sql.Tx, id WorkspaceID, repoDir string) (restatedSource, error) {
+func readRestatedSource(ctx context.Context, tx *sql.Tx, id WorkspaceID) (restatedSource, error) {
 	var (
 		out  restatedSource
 		kind string
@@ -482,7 +491,11 @@ func readRestatedSource(ctx context.Context, tx *sql.Tx, id WorkspaceID, repoDir
 	if err := scanWorkspaceRow(ctx, tx, id, "branch, dir, kind", &out.branch, &out.dir, &kind); err != nil {
 		return restatedSource{}, err
 	}
-	out.landable = WorkspaceKind(kind) == WorkspaceKindRepository && out.branch != "" && !IsMainWorktree(out.dir, repoDir)
+	leads, err := workspaceLeads(ctx, tx, id)
+	if err != nil {
+		return restatedSource{}, err
+	}
+	out.landable = WorkspaceKind(kind) == WorkspaceKindRepository && out.branch != "" && leads != SpaceRepository
 	return out, nil
 }
 

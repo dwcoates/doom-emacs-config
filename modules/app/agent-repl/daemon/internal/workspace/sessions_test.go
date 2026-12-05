@@ -5111,7 +5111,7 @@ func TestAStandingMediatorsSessionLandsAsItsRole(t *testing.T) {
 			f := newFleetFixture(t)
 			ws := resumable(f)
 			record := f.db.workspaces[ws]
-			record.Mediator = tc.role
+			record.Leads, record.ProductionMediator = leadsOfRole(tc.role), tc.role == wsm.MediatorProduction
 			f.db.workspaces[ws] = record
 
 			// Act

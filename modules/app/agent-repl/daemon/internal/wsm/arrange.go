@@ -863,13 +863,12 @@ func refuseMainFamilies(ctx context.Context, tx *sql.Tx, ws []WorkspaceID) error
 		return err
 	}
 	for _, root := range roots {
-		var dir, repoDir string
-		if err := tx.QueryRowContext(ctx,
-			`SELECT w.dir, r.dir FROM workspaces w JOIN repositories r ON r.id = w.repo_id WHERE w.id = ?`, root).Scan(&dir, &repoDir); err != nil {
+		leads, err := workspaceLeads(ctx, tx, root)
+		if err != nil {
 			return err
 		}
-		if IsMainWorktree(dir, repoDir) {
-			return fmt.Errorf("wsm: workspace %s is the main workspace of %s: %w", root, repoDir, ErrMainWorkspaceNotSortable)
+		if leads == SpaceRepository {
+			return fmt.Errorf("wsm: workspace %s is the main workspace of its repository: %w", root, ErrMainWorkspaceNotSortable)
 		}
 	}
 	return nil

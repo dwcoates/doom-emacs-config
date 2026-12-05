@@ -100,6 +100,8 @@ func TestAnAgentSessionNamesItsWorkspacesStanding(t *testing.T) {
 			ws := f.workspace("w1")
 			if tc.main {
 				f.db.repositories = []wsm.Repository{{ID: ws.Repo, Dir: ws.Dir}}
+				ws.Leads = wsm.SpaceRepository
+				f.db.workspaces[ws.ID] = ws
 			}
 			f.db.sessions[ws.ID] = wsm.Session{Workspace: ws.ID}
 
@@ -117,28 +119,5 @@ func TestAnAgentSessionNamesItsWorkspacesStanding(t *testing.T) {
 				t.Fatalf("standing = %v, want linked %v", standing, !tc.main)
 			}
 		})
-	}
-}
-
-func TestAnAgentWhoseStandingCannotBeResolvedIsNotStarted(t *testing.T) {
-	// Arrange
-	f := newFleetFixture(t)
-	ws := f.workspace("w1")
-	f.db.sessions[ws.ID] = wsm.Session{Workspace: ws.ID}
-	f.db.listRepositoriesErr = errors.New("registry gone")
-
-	// Act
-	err := f.fleet.Start(context.Background(), ws.ID)
-
-	// Assert
-	if err == nil {
-		t.Fatal("Start answered no error")
-	}
-	if len(f.client.requests) != 0 {
-		t.Fatalf("a StartSession was sent: %v", f.client.requests)
-	}
-	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "error",
-		Message: "could not resolve whether the workspace is its repository's main workspace; the session was not started"}); !ok {
-		t.Fatalf("records = %+v, want the standing failure", f.log.logger.Records())
 	}
 }

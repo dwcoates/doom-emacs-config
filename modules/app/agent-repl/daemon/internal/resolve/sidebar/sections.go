@@ -634,12 +634,12 @@ func (r *resolver) openRow(node openNode, folded bool, numbers *tabNumberer, rc 
 	return out
 }
 
-// mainWorkspace answers REPO's main workspace (wsm.IsMainWorktree) as the
+// mainWorkspace answers REPO's main workspace (wsm.Workspace.LeadsRepository) as the
 // ref a click on a block divider's name selects, nil when the registry holds
 // none for it or it is closed.
 func (r *resolver) mainWorkspace(repo wsm.Repository) *workspacev1.WorkspaceRef {
 	for _, ws := range r.state.reg.Workspaces {
-		if ws.Repo == repo.ID && wsm.IsMainWorktree(ws.Dir, repo.Dir) && !ws.Closed {
+		if ws.Repo == repo.ID && ws.LeadsRepository() && !ws.Closed {
 			return ws.Ref()
 		}
 	}

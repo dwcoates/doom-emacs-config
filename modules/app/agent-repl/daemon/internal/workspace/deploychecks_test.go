@@ -421,7 +421,7 @@ func TestAnswerDeployCheckColdGateAnswersOnlyAStandingDeployChecksGate(t *testin
 			f := newFixture(t)
 			record := f.workspace("w1", t.TempDir())
 			if tt.standing {
-				record.Mediator = wsm.MediatorDeploy
+				record.Leads = wsm.SpaceMergeQueue
 			}
 			f.db.workspaces[record.ID] = record
 			if tt.gate {
@@ -478,7 +478,7 @@ func TestAnswerDeployCheckColdGateAwaitsTheAdoption(t *testing.T) {
 			f := newFixture(t)
 			record := f.workspace("w1", t.TempDir())
 			if !tt.notMediator {
-				record.Mediator = wsm.MediatorDeploy
+				record.Leads = wsm.SpaceMergeQueue
 			}
 			f.db.workspaces[record.ID] = record
 			served, _ := coldCompactMenu()

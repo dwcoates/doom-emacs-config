@@ -348,7 +348,7 @@ func (s *server) refuseMediatorCreate(ctx context.Context, rpc string, resp *age
 		return failResolution(s.log, rpc, fmt.Errorf("read the requester %s's mediator standing: %w", *id, err)), true
 	}
 	var arm, reason string
-	switch record.Mediator {
+	switch record.MediatorRole() {
 	case wsm.MediatorDeploy:
 		arm, reason = workspace.ArmRequestedByDeployMediator, deployMediatorCreateDetail
 	case wsm.MediatorProduction:

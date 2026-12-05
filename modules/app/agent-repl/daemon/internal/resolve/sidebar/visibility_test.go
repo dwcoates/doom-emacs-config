@@ -952,7 +952,7 @@ func TestAnAlwaysShownWorkspaceIsVisibleUnderAFold(t *testing.T) {
 		name string
 		mark func(ws *wsm.Workspace)
 	}{
-		{name: "a deploy mediator", mark: func(ws *wsm.Workspace) { ws.Mediator = wsm.MediatorDeploy }},
+		{name: "a deploy mediator", mark: func(ws *wsm.Workspace) { ws.Leads = wsm.SpaceMergeQueue }},
 		{name: "a queue-bypass holder", mark: func(ws *wsm.Workspace) { ws.QueueBypassHeld = true }},
 	}
 	for _, tt := range tests {
