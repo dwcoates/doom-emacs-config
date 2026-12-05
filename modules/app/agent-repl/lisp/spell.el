@@ -458,11 +458,15 @@ is flyspell's own (`agent-repl--spell-check-word-later'), so it stays."
 ;; it, in the order hunspell wrote it, so an owed reply can never reach a
 ;; later exchange, whenever it arrives.
 
-(defconst agent-repl--spell-reply-bound 0.1
+(defconst agent-repl--spell-reply-bound 0.5
   "Seconds one flyspell exchange may wait for hunspell's reply.
-Measured 2026-11-10 over 3500 words against the composer's dictionary on a
-host at load 8.6: p50 18 ms, p99 30 ms, worst 35 ms.  About three times the
-worst.")
+Measured 2026-12-04 in the live editor (Emacs 30.2) over 300 exchanges
+with its long-lived hunspell: p50 17 ms, p99 25 ms, worst 217 ms, while
+hunspell itself answers in 10-40 us, so the time is Emacs's reading of
+the reply.  About two and a half times the worst.  The 2026-11-10
+measurement (worst 35 ms) missed that tail, and production overran the
+100 ms bound it chose.  A composer never waits on hunspell at all
+\(`agent-repl--spell-check-word-later').")
 
 (defvar agent-repl--spell-exchange-word nil
   "The word `flyspell-word' is checking, while its exchange is in flight.")

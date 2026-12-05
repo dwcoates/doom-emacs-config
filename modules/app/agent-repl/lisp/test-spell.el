@@ -806,6 +806,10 @@ stub returns."
   "Call the bounded wait on PROCESS (and SECONDS) over the recording stub."
   (agent-repl--spell-bounded-accept #'agent-repl-test-spell--accept process seconds))
 
+(ert-deftest agent-repl-test-spell-the-reply-bound-covers-the-measured-tail ()
+  ;; Assert: two to three times the worst live reply measured, 217 ms (2026-12-04)
+  (should (<= (* 2 0.217) agent-repl--spell-reply-bound (* 3 0.217))))
+
 (ert-deftest agent-repl-test-spell-a-wait-outside-flyspell-passes-through ()
   ;; Arrange
   (let* ((proc (agent-repl-test-spell--fake-process))
