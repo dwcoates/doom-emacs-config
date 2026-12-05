@@ -33,11 +33,12 @@
 ;; THE ARGV CARRIES THE ACCOUNT ROOTS, AND NOTHING ELSE.  The daemon
 ;; DETERMINES a workspace's vendor config dir from its path — the main
 ;; repo under `$MULTI_REPO_ROOT' gets the multi-repo root, everything else
-;; the default — and its account resolver REFUSES TO BUILD without both
-;; roots, so a daemon spawned without `--default-config-dir' and
-;; `--multi-repo-config-dir' exits 2 before it ever serves.  Emacs states
-;; both on the spawn, and refuses the launch loudly when either is empty
-;; rather than letting the child die with only a log line.  `MULTI_REPO_ROOT'
+;; the default — and its account resolver REFUSES TO BUILD without the
+;; default root, or without the multi-repo root while `$MULTI_REPO_ROOT'
+;; names a work directory, so a daemon spawned without them exits 2 before
+;; it ever serves.  Emacs states each one set on the spawn, and refuses the
+;; launch loudly when a required one is empty rather than letting the child
+;; die with only a log line.  `MULTI_REPO_ROOT'
 ;; is read by the daemon from the ENVIRONMENT, not from a flag, so it is
 ;; exported the same explicit way the state root is.  Every other path the
 ;; daemon needs (shim, webapp dist, prompts, vocab) it derives from its own
@@ -236,17 +237,30 @@ daemon runs with its metrics surface off."
   :type '(choice (const :tag "Off" nil) directory)
   :group 'agent-repl)
 
+(defcustom agent-repl-chesscom-features
+  (equal (getenv "AGENT_REPL_CHESSCOM") "on")
+  "Non-nil when the Chess.com features are on (`AGENT_REPL_CHESSCOM\=' is `on\=').
+Read from the same variable the daemon and the installer read, so the
+three agree.  Off, the explanation-engine commands and their keys are
+not offered, and the work account has no `~/.claude-chesscom\=' default."
+  :type 'boolean
+  :group 'agent-repl)
+
 (defcustom agent-repl-daemon-multi-repo-config-dir
   (let ((dir (getenv "MULTI_REPO_CONFIG_DIR")))
-    (expand-file-name (if (and (stringp dir) (not (string-empty-p dir))) dir "~/.claude-chesscom")))
-  "Vendor config root for workspaces UNDER `agent-repl-daemon-multi-repo-root'.
-Passed as `--multi-repo-config-dir\='.  Read from `MULTI_REPO_CONFIG_DIR\=',
-the same variable the installer links every global skill under, so the
-sessions this root serves have the skills the installer linked for them.
-REQUIRED BY THE DAEMON for the same reason as
-`agent-repl-daemon-default-config-dir\=': the account is DETERMINED by the
-workspace path, so both roots must have an answer."
-  :type 'string
+    (cond ((and (stringp dir) (not (string-empty-p dir))) (expand-file-name dir))
+          (agent-repl-chesscom-features (expand-file-name "~/.claude-chesscom"))))
+  "Vendor config root for workspaces UNDER `agent-repl-daemon-multi-repo-root', or nil.
+Passed as `--multi-repo-config-dir\=' when set.  Read from
+`MULTI_REPO_CONFIG_DIR\=', the same variable the installer links every
+global skill under, so the sessions this root serves have the skills the
+installer linked for them; with the Chess.com features on
+\(`agent-repl-chesscom-features\=') it defaults to `~/.claude-chesscom\='.
+REQUIRED BY THE DAEMON only while `agent-repl-daemon-multi-repo-root\='
+names a work directory: the account is DETERMINED by the workspace path,
+so every workspace under it must have an answer.  With no work directory
+the machine has one account, the default config dir."
+  :type '(choice (const :tag "None" nil) string)
   :group 'agent-repl)
 
 (defcustom agent-repl-daemon-multi-repo-root
@@ -1559,9 +1573,19 @@ whether a daemon died."
 (defconst agent-repl-daemon--required-config-flags
   '(("--default-config-dir" . agent-repl-daemon-default-config-dir)
     ("--multi-repo-config-dir" . agent-repl-daemon-multi-repo-config-dir))
-  "The account-root flags the daemon REQUIRES, as (FLAG . VARIABLE).
-Both are non-negotiable: the daemon\='s account resolver refuses to build
-without either, and the process exits 2 before it serves.")
+  "The account-root flags the daemon takes, as (FLAG . VARIABLE).
+The default root is non-negotiable, and the work root is required while
+`agent-repl-daemon-multi-repo-root\=' names a work directory
+\(`agent-repl-daemon--config-flag-required-p\='): the daemon\='s account
+resolver refuses to build without them, and the process exits 2 before
+it serves.  A work root that is not required and not set is no flag.")
+
+(defun agent-repl-daemon--config-flag-required-p (variable)
+  "Non-nil when the account-root flag of VARIABLE must have a value.
+The work root is required only while a work directory is named, as the
+daemon\='s `account.Roots.Validate\=' requires it."
+  (or (not (eq variable 'agent-repl-daemon-multi-repo-config-dir))
+      (agent-repl-daemon--config-value 'agent-repl-daemon-multi-repo-root)))
 
 (defun agent-repl-daemon--config-value (symbol)
   "SYMBOL\='s config-root value, expanded, or nil when it is empty."
@@ -1574,7 +1598,8 @@ without either, and the process exits 2 before it serves.")
   "The required account-root flags whose value is empty, as strings."
   (delq nil
         (mapcar (lambda (entry)
-                  (unless (agent-repl-daemon--config-value (cdr entry))
+                  (when (and (agent-repl-daemon--config-flag-required-p (cdr entry))
+                             (not (agent-repl-daemon--config-value (cdr entry))))
                     (format "%s (%s)" (car entry) (cdr entry))))
                 agent-repl-daemon--required-config-flags)))
 
@@ -1588,7 +1613,8 @@ requirement declares (daemon/requirements.json), the one source of its
 control socket."
   (append agent-repl-daemon-command
           (mapcan (lambda (entry)
-                    (list (car entry) (agent-repl-daemon--config-value (cdr entry))))
+                    (let ((value (agent-repl-daemon--config-value (cdr entry))))
+                      (and value (list (car entry) value))))
                   agent-repl-daemon--required-config-flags)
           (let ((metrics (agent-repl-daemon--config-value 'agent-repl-daemon-metrics-root)))
             (and metrics (list "--metrics-root" metrics)))))
