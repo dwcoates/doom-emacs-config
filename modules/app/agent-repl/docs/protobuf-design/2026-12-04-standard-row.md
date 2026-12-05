@@ -62,6 +62,13 @@ row's markers, and each list had its own click.
   - Evidence (code): `daemon/internal/resolve/sidebar/sections.go`,
     `backlogSection`.
 
+- No status is added for a list. The approved mock drew a merged row with a
+  check mark and a backlogged row with a hollow circle; the owner ruled
+  (2026-12-04, through `container-sidebar-overhaul`) that the lists draw
+  nothing special: a merged row is drawn closed with its `merged` status's
+  mark, and a backlogged row with its own status's mark. The mock's two marks
+  are superseded.
+
 ## Iteration sequence
 
 Autonomous default. No rpc is added. One file, `frontend/v1/sidebar.proto`,

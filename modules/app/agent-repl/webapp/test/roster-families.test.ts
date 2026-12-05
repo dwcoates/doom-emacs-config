@@ -34,8 +34,12 @@ describe("openRow", () => {
 });
 
 describe("backlogRow", () => {
-  it("nests the family recorded by withFamily, each child a hidden row", () => {
-    expect(backlogRow(row("p", [row("c")])).children[0]?.row?.workspace?.workspace?.id).toBe("c");
+  it("is the row alone", () => {
+    expect(backlogRow(row("p")).row?.workspace?.workspace?.id).toBe("p");
+  });
+
+  it("refuses a row given a family", () => {
+    expect(() => backlogRow(row("p", [row("c")]))).toThrow("a backlogged row has no family");
   });
 });
 

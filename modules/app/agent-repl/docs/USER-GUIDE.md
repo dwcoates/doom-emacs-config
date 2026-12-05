@@ -993,6 +993,13 @@ The top bar's phone chip, on the left after the account and just left of the wif
   - "DEPLOYS" holds the deploy queue and the merges of the last week.
   - "BACKLOG" holds the workspaces you moved into the backlog.
     - It starts folded every time agent-repl starts in Emacs.
+- **Every section draws a workspace the same way.**
+  - Its status mark, its name and its duration, with the markers its state carries.
+  - A closed or merged workspace's row is greyed.
+  - Only a click differs:
+    - in "OPEN" it selects the workspace;
+    - in "BACKLOG" it shows the workspace again, then selects it;
+    - on a merged workspace it offers "Reopen" and "Reopen and revert the merge".
 - **The sidebar itself never scrolls; a section too long for its room scrolls its own rows.**
   - "OPEN" takes the room first, down to three rows each for "DEPLOYS" and "BACKLOG".
   - "DEPLOYS" and "BACKLOG" share those six rows, so a "DEPLOYS" of one row leaves "BACKLOG" five.

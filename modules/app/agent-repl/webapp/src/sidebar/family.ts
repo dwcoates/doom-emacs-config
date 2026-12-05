@@ -19,8 +19,9 @@ import type {
 
 /**
  * ONE ROW OF A LIST AND ITS FAMILY, as each list of the roster spells it: an
- * open row (frontend.v1.RosterOpenRow), a backlogged row (RosterBacklogRow) or a
- * merged row (RosterMergedRow, which has no family). The list a row sits in is
+ * open row (frontend.v1.RosterOpenRow), a backlogged row
+ * (frontend.v1.RosterBacklogRow) or a merged row (frontend.v1.RosterMergedRow);
+ * only an open row has a family. The list a row sits in is
  * its state, and every member of its family is in the same list, so a row
  * draws its family exactly as the wire nests it: the daemon has already put an
  * open workspace whose parent is not open in its parent's place, and no list

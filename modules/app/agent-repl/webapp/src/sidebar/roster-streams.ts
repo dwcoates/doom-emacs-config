@@ -172,9 +172,8 @@ function mapOpenRow(node: RosterOpenRow, f: RowMap): RosterOpenRow {
 
 function mapBacklogRow(node: RosterBacklogRow, f: RowMap): RosterBacklogRow {
   const row = f(node.row);
-  const children = mapAll(node.children, (child) => mapBacklogRow(child, f));
-  if (row === node.row && children === node.children) return node;
-  return { ...node, row, children };
+  if (row === node.row) return node;
+  return { ...node, row };
 }
 
 /**

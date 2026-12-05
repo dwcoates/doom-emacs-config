@@ -27,7 +27,7 @@ import {
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import type { AttentionMarks, RailContext } from "./context.js";
 import { openScope, type DrawScope } from "./scope.js";
-import { drawRosterFamily, drawRosterRowWorkspace, type RowPlace } from "./row.js";
+import { drawRosterFamily, drawRosterRowWorkspace } from "./row.js";
 import { requireMessage } from "../rpc/strict.js";
 import { familyRows, pathedOpenRows, type PathedOpenRow } from "./entries.js";
 import { pathedFamilies, type RowFamily } from "./family.js";
@@ -91,9 +91,9 @@ function visible<R extends RowFamily>(rows: ReadonlyArray<PathedRow<R>>): Array<
 }
 
 /** Draw one row under a scope of its own. */
-function drawKeyed<R extends RowFamily>(entry: PathedRow<R> & { id: string }, rail: RailContext, place: RowPlace): KeyedRow<R> {
+function drawKeyed<R extends RowFamily>(entry: PathedRow<R> & { id: string }, rail: RailContext): KeyedRow<R> {
   const scope = openScope(rail);
-  return { id: entry.id, row: entry.row, element: drawRosterFamily(entry.row, scope.context, entry.path, place), scope };
+  return { id: entry.id, row: entry.row, element: drawRosterFamily(entry.row, scope.context, entry.path), scope };
 }
 
 /**
@@ -104,10 +104,9 @@ function drawKeyed<R extends RowFamily>(entry: PathedRow<R> & { id: string }, ra
 export function drawKeyedEntries<R extends RowFamily>(
   rows: ReadonlyArray<PathedRow<R>>,
   rail: RailContext,
-  place: RowPlace,
   into: KeyedRows<R>,
 ): HTMLElement[] {
-  into.entries = visible(rows).map((entry) => drawKeyed(entry, rail, place));
+  into.entries = visible(rows).map((entry) => drawKeyed(entry, rail));
   return into.entries.map((entry) => entry.element);
 }
 
@@ -116,10 +115,9 @@ export function drawKeyedRows(
   u: RosterOpenRows,
   rail: RailContext,
   path: string,
-  place: RowPlace,
   into: KeyedRows,
 ): HTMLElement {
-  return drawKeyedBox(pathedOpenRows(u, path), rail, place, into);
+  return drawKeyedBox(pathedOpenRows(u, path), rail, into);
 }
 
 /** Draw U's backlogged rows into a fresh box, recording each into INTO. */
@@ -127,10 +125,9 @@ export function drawKeyedBacklogRows(
   u: RosterBacklogRows,
   rail: RailContext,
   path: string,
-  place: RowPlace,
   into: KeyedRows<RosterBacklogRow>,
 ): HTMLElement {
-  return drawKeyedBox(pathedBacklogRows(u, path), rail, place, into);
+  return drawKeyedBox(pathedBacklogRows(u, path), rail, into);
 }
 
 /** ROWS' top-level backlogged rows, each with its path under PATH. */
@@ -142,12 +139,11 @@ export function pathedBacklogRows(rows: RosterBacklogRows, path: string): Array<
 function drawKeyedBox<R extends RowFamily>(
   rows: ReadonlyArray<PathedRow<R>>,
   rail: RailContext,
-  place: RowPlace,
   into: KeyedRows<R>,
 ): HTMLElement {
   const box = document.createElement("div");
   box.className = "rows";
-  box.append(...drawKeyedEntries(rows, rail, place, into));
+  box.append(...drawKeyedEntries(rows, rail, into));
   return box;
 }
 
@@ -186,7 +182,6 @@ export function reconciledAnything(r: Reconciled): boolean {
 export function reconcileKeyedRegions<R extends RowFamily>(
   regions: ReadonlyArray<KeyedRegion<R>>,
   rail: RailContext,
-  place: RowPlace,
   kind: RowKind<R>,
 ): Reconciled {
   const next = regions.map((region) => visible(region.rows));
@@ -204,7 +199,7 @@ export function reconcileKeyedRegions<R extends RowFamily>(
       const old = pool.get(entry.id);
       if (old === undefined) {
         result.drawn += 1;
-        return drawKeyed(entry, rail, place);
+        return drawKeyed(entry, rail);
       }
       pool.delete(entry.id);
       if (old.region !== r || old.index !== index) result.moved += 1;
@@ -213,7 +208,7 @@ export function reconcileKeyedRegions<R extends RowFamily>(
         return old.entry;
       }
       result.drawn += 1;
-      const drawn = drawKeyed(entry, rail, place);
+      const drawn = drawKeyed(entry, rail);
       // The redrawn row takes the old one's place now, so a caller that
       // places nothing (a region whose order held) still shows it.
       old.entry.element.replaceWith(drawn.element);
@@ -253,9 +248,8 @@ export function patchKeyedRows(
   u: RosterOpenRows,
   rail: RailContext,
   path: string,
-  place: RowPlace,
 ): Reconciled {
-  const result = reconcileKeyedRegions([{ kept, rows: pathedOpenRows(u, path) }], rail, place, OPEN_ROW);
+  const result = reconcileKeyedRegions([{ kept, rows: pathedOpenRows(u, path) }], rail, OPEN_ROW);
   placeKeyedRows(box, kept);
   return result;
 }

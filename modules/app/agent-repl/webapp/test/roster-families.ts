@@ -78,9 +78,13 @@ export function withRepositoryBlocks(open: RosterOpenRow, blocks: readonly TestR
   return open;
 }
 
-/** ROW as a backlogged row, its family nested as backlogged rows. */
+/**
+ * ROW as a backlogged row, which stands alone: a move into the backlog clears
+ * the workspace's parent, so a row given a family is a broken fixture.
+ */
 export function backlogRow(row: RosterRow): RosterBacklogRow {
-  return create(RosterBacklogRowSchema, { row, children: (familyOf.get(row) ?? []).map(backlogRow) });
+  if ((familyOf.get(row) ?? []).length > 0) throw new Error("a backlogged row has no family");
+  return create(RosterBacklogRowSchema, { row });
 }
 
 /** ROWS as a repository section's row entries, one each, in order (frontend.v1.RosterRepoEntry). */

@@ -37,11 +37,11 @@ describe("keyed rows", () => {
     // Arrange
     const rail = sidebarContext();
     const kept: KeyedRows = { entries: [] };
-    const box = drawKeyedRows(rows(row({ id: "a", current: true }), row({ id: "b" }), row({ id: "c" })), rail, "r", "grouping", kept);
+    const box = drawKeyedRows(rows(row({ id: "a", current: true }), row({ id: "b" }), row({ id: "c" })), rail, "r", kept);
     const [a, b, c] = ["a", "b", "c"].map((id) => elementOf(box, id));
 
     // Act
-    const patched = patchKeyedRows(box, kept, rows(row({ id: "a" }), row({ id: "b", current: true }), row({ id: "c" })), rail, "r", "grouping");
+    const patched = patchKeyedRows(box, kept, rows(row({ id: "a" }), row({ id: "b", current: true }), row({ id: "c" })), rail, "r");
 
     // Assert
     expect(patched).toEqual({ drawn: 2, removed: 0, moved: 0 });
@@ -59,14 +59,14 @@ describe("keyed rows", () => {
     first.rows[0].tab = create(RosterOpenRowTabSchema, numbered(1));
     first.rows[0].children[0].tab = create(RosterOpenRowTabSchema, numbered(2));
     first.rows[1].tab = create(RosterOpenRowTabSchema, numbered(3));
-    const box = drawKeyedRows(first, rail, "r", "grouping", kept);
+    const box = drawKeyedRows(first, rail, "r", kept);
     const before = ["a", "a1", "b"].map((id) => elementOf(box, id));
     const next = rows(row({ id: "a", children: [row({ id: "a1" })] }), row({ id: "b" }));
     next.rows[0].tab = create(RosterOpenRowTabSchema, numbered(4));
     next.rows[0].children[0].tab = create(RosterOpenRowTabSchema, numbered(5));
 
     // Act
-    const patched = patchKeyedRows(box, kept, next, rail, "r", "grouping");
+    const patched = patchKeyedRows(box, kept, next, rail, "r");
 
     // Assert
     expect([reconciledAnything(patched), ["a", "a1", "b"].map((id) => elementOf(box, id))]).toEqual([false, before]);
@@ -76,11 +76,11 @@ describe("keyed rows", () => {
     // Arrange
     const rail = sidebarContext();
     const kept: KeyedRows = { entries: [] };
-    const box = drawKeyedRows(rows(row({ id: "a" }), row({ id: "b" }), row({ id: "c" })), rail, "r", "grouping", kept);
+    const box = drawKeyedRows(rows(row({ id: "a" }), row({ id: "b" }), row({ id: "c" })), rail, "r", kept);
     const [a, b, c] = ["a", "b", "c"].map((id) => elementOf(box, id));
 
     // Act
-    const patched = patchKeyedRows(box, kept, rows(row({ id: "c" }), row({ id: "a" }), row({ id: "b" })), rail, "r", "grouping");
+    const patched = patchKeyedRows(box, kept, rows(row({ id: "c" }), row({ id: "a" }), row({ id: "b" })), rail, "r");
 
     // Assert
     expect([patched, idsOf(box), [elementOf(box, "a") === a, elementOf(box, "b") === b, elementOf(box, "c") === c]]).toEqual([
@@ -94,11 +94,11 @@ describe("keyed rows", () => {
     // Arrange
     const rail = sidebarContext();
     const kept: KeyedRows = { entries: [] };
-    const box = drawKeyedRows(rows(row({ id: "a" }), row({ id: "b" })), rail, "r", "grouping", kept);
+    const box = drawKeyedRows(rows(row({ id: "a" }), row({ id: "b" })), rail, "r", kept);
     const [a, b] = ["a", "b"].map((id) => elementOf(box, id));
 
     // Act
-    const patched = patchKeyedRows(box, kept, rows(row({ id: "a" }), row({ id: "z" }), row({ id: "b" })), rail, "r", "grouping");
+    const patched = patchKeyedRows(box, kept, rows(row({ id: "a" }), row({ id: "z" }), row({ id: "b" })), rail, "r");
 
     // Assert
     expect([patched, idsOf(box), elementOf(box, "a") === a, elementOf(box, "b") === b]).toEqual([
@@ -114,12 +114,12 @@ describe("keyed rows", () => {
     const ticker = fakeTicker();
     const rail = sidebarContext(appContext(undefined, ticker));
     const kept: KeyedRows = { entries: [] };
-    const box = drawKeyedRows(rows(ticking("a"), ticking("b")), rail, "r", "grouping", kept);
+    const box = drawKeyedRows(rows(ticking("a"), ticking("b")), rail, "r", kept);
     const a = elementOf(box, "a");
     const both = ticker.subscribers();
 
     // Act
-    const patched = patchKeyedRows(box, kept, rows(ticking("a")), rail, "r", "grouping");
+    const patched = patchKeyedRows(box, kept, rows(ticking("a")), rail, "r");
 
     // Assert
     expect([patched, idsOf(box), elementOf(box, "a") === a, ticker.subscribers() < both]).toEqual([
@@ -134,11 +134,11 @@ describe("keyed rows", () => {
     // Arrange
     const rail = sidebarContext();
     const kept: KeyedRows = { entries: [] };
-    const box = drawKeyedRows(rows(row({ id: "a" }), row({ id: "b" })), rail, "r", "grouping", kept);
+    const box = drawKeyedRows(rows(row({ id: "a" }), row({ id: "b" })), rail, "r", kept);
     const before = [...box.children];
 
     // Act
-    const patched = patchKeyedRows(box, kept, rows(row({ id: "a" }), row({ id: "b" })), rail, "r", "grouping");
+    const patched = patchKeyedRows(box, kept, rows(row({ id: "a" }), row({ id: "b" })), rail, "r");
 
     // Assert
     expect([patched, [...box.children]]).toEqual([{ drawn: 0, removed: 0, moved: 0 }, before]);
@@ -148,11 +148,11 @@ describe("keyed rows", () => {
     // Arrange
     const rail = sidebarContext();
     const kept: KeyedRows = { entries: [] };
-    const box = drawKeyedRows(rows(row({ id: "a" }), row({ id: "b" })), rail, "r", "grouping", kept);
+    const box = drawKeyedRows(rows(row({ id: "a" }), row({ id: "b" })), rail, "r", kept);
     const before = [...box.children];
 
     // Act
-    const patch = (): unknown => patchKeyedRows(box, kept, rows(row({ id: "a" }), row({ id: "a" })), rail, "r", "grouping");
+    const patch = (): unknown => patchKeyedRows(box, kept, rows(row({ id: "a" }), row({ id: "a" })), rail, "r");
 
     // Assert
     expect(patch).toThrow(/drawn twice in one section/);
@@ -164,13 +164,13 @@ describe("keyed rows", () => {
     const ticker = fakeTicker();
     const rail = sidebarContext(appContext(undefined, ticker));
     const kept: KeyedRows = { entries: [] };
-    drawKeyedRows(rows(ticking("a"), ticking("b")), rail, "r", "grouping", kept);
+    drawKeyedRows(rows(ticking("a"), ticking("b")), rail, "r", kept);
     const drawnOnce = ticker.subscribers();
 
     // Act
     const box = document.createElement("div");
     placeKeyedRows(box, kept);
-    patchKeyedRows(box, kept, rows(ticking("a", true), ticking("b")), rail, "r", "grouping");
+    patchKeyedRows(box, kept, rows(ticking("a", true), ticking("b")), rail, "r");
 
     // Assert
     expect(ticker.subscribers()).toBe(drawnOnce);
@@ -182,7 +182,7 @@ describe("keyed rows", () => {
     const rail = sidebarContext(appContext(undefined, ticker));
     const before = ticker.subscribers();
     const kept: KeyedRows = { entries: [] };
-    drawKeyedRows(rows(ticking("a"), ticking("b")), rail, "r", "grouping", kept);
+    drawKeyedRows(rows(ticking("a"), ticking("b")), rail, "r", kept);
 
     // Act
     disposeKeyedRows(kept);
@@ -198,8 +198,8 @@ describe("keyed regions", () => {
     const rail = sidebarContext();
     const own: KeyedRows = { entries: [] };
     const sub: KeyedRows = { entries: [] };
-    const ownBox = drawKeyedRows(rows(row({ id: "a", current: true })), rail, "own", "grouping", own);
-    const subBox = drawKeyedRows(rows(row({ id: "b" })), rail, "sub", "grouping", sub);
+    const ownBox = drawKeyedRows(rows(row({ id: "a", current: true })), rail, "own", own);
+    const subBox = drawKeyedRows(rows(row({ id: "b" })), rail, "sub", sub);
 
     // Act
     const patched = reconcileKeyedRegions(
@@ -208,7 +208,6 @@ describe("keyed regions", () => {
         { kept: sub, rows: pathedOpenRows(rows(row({ id: "b", current: true })), "sub") },
       ],
       rail,
-      "grouping",
       OPEN_ROW,
     );
 
@@ -225,8 +224,8 @@ describe("keyed regions", () => {
     const rail = sidebarContext();
     const own: KeyedRows = { entries: [] };
     const sub: KeyedRows = { entries: [] };
-    const ownBox = drawKeyedRows(rows(row({ id: "a" }), row({ id: "b" })), rail, "own", "grouping", own);
-    const subBox = drawKeyedRows(rows(), rail, "sub", "grouping", sub);
+    const ownBox = drawKeyedRows(rows(row({ id: "a" }), row({ id: "b" })), rail, "own", own);
+    const subBox = drawKeyedRows(rows(), rail, "sub", sub);
     const b = elementOf(ownBox, "b");
 
     // Act
@@ -236,7 +235,6 @@ describe("keyed regions", () => {
         { kept: sub, rows: pathedOpenRows(rows(row({ id: "b" })), "sub") },
       ],
       rail,
-      "grouping",
       OPEN_ROW,
     );
     placeKeyedRows(ownBox, own);
@@ -267,11 +265,11 @@ describe("keyed backlogged rows", () => {
     // Arrange
     const rail = sidebarContext();
     const kept: KeyedRows<RosterBacklogRow> = { entries: [] };
-    const box = drawKeyedBacklogRows(backlogRows(row({ id: "a" }), row({ id: "b" })), rail, "h", "backlog", kept);
+    const box = drawKeyedBacklogRows(backlogRows(row({ id: "a" }), row({ id: "b" })), rail, "h", kept);
     const a = hiddenOf(box, "a");
 
     // Act
-    const patched = reconcileKeyedRegions([{ kept, rows: pathedBacklogRows(backlogRows(...next), "h") }], rail, "backlog", BACKLOG_ROW);
+    const patched = reconcileKeyedRegions([{ kept, rows: pathedBacklogRows(backlogRows(...next), "h") }], rail, BACKLOG_ROW);
     placeKeyedRows(box, kept);
 
     // Assert
