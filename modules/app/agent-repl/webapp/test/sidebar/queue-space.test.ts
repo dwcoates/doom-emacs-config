@@ -17,6 +17,7 @@ import { RequeueMergeResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/e
 import { UpdateMergeQueueResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_merge_queue_pb";
 import {
   RosterOpenRowSpaceMergeQueueSchema,
+  RosterRowStatusMergingSchema,
   RosterRowDetailMergeStageSchema,
   RosterRowQueueSchema,
   type RosterOpenRowSpaceMergeQueue,
@@ -36,6 +37,7 @@ import {
   QUEUE_WAITING_ATTRIBUTE,
 } from "../../src/sidebar/queue-space.js";
 import { drawRosterRow } from "../../src/sidebar/row.js";
+import { NO_MARKERS, rosterRowMark } from "../../src/sidebar/tones.js";
 import { appContext, row, sidebarContext } from "./harness.js";
 
 const MERGE = { id: "w-merge", dir: "/repos/one/w-merge" };
@@ -294,6 +296,26 @@ describe("the merge queue's header", () => {
 
     // Assert
     expect(calls).toEqual(["queue pause"]);
+  });
+});
+
+describe("a queue member's status mark", () => {
+  it.each([
+    ["a merge at work draws the merge's tone on the dot, never the glyph", "merging", false, "dot"],
+    ["a merge running a turn draws the turn's own mark", "thinking", true, "dot"],
+  ] as const)("%s", (_name, arm, mergeTurn, want) => {
+    expect(rosterRowMark(arm, { ...NO_MARKERS, mergeTurn, queueMember: true }).glyph).toBe(want);
+  });
+
+  it("leaves the merge glyph to a row outside the queue's space", () => {
+    expect(rosterRowMark("merging", NO_MARKERS).glyph).not.toBe("dot");
+  });
+
+  it("draws a member's row with no merge glyph", () => {
+    const r = queued("w-merge", active("testing"));
+    r.status = { case: "merging", value: create(RosterRowStatusMergingSchema, {}) };
+    const mark = drawRosterRow(r, sidebarContext(), "r").querySelector(".row > .st") as HTMLElement;
+    expect(mark.getAttribute("data-glyph")).toBe("dot");
   });
 });
 

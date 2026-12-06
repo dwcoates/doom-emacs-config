@@ -254,6 +254,8 @@ export function drawRosterRow(
     oneShot: u.oneShot !== undefined && drawRosterRowOneShot(u.oneShot, `${path}.oneShot`),
     mergeTurn: u.mergeTurn !== undefined && drawRosterRowMergeTurn(u.mergeTurn, `${path}.mergeTurn`),
     mergePaused: u.mergePaused !== undefined && drawRosterRowMergePaused(u.mergePaused, `${path}.mergePaused`),
+    // A standing in a GitHub merge queue is no member of a merge queue's space.
+    queueMember: u.queue !== undefined && u.queue.standing.case !== "github",
   };
   const mark = rosterRowMark(status.case, markers);
   const ws = document.createElement("div");
