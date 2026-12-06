@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
@@ -1077,18 +1078,28 @@ func TestReviveForSettingsWithNoRevivalIsNoSession(t *testing.T) {
 // cut: the shim refused it because it was going.
 var stoodDownUnderTheCall = fmt.Errorf("%w: shim refused: vendor_refused: Query closed before response received", ErrShimStoodDown)
 
-func TestASessionActTheShimsStandDownCutIsRecordedAtInfo(t *testing.T) {
+// AN ACT THE SHIM'S STAND-DOWN CUT IS HELD FOR THE NEXT SESSION, never
+// refused: a merge's handback restored the workspace's model while the idle
+// park stood its shim down, and the refused restore left the handback turn
+// on the merge queue's model (2026-12-05).
+func TestASessionActTheShimsStandDownCutIsHeldForTheNextSession(t *testing.T) {
 	tests := []struct {
 		name    string
 		act     Act
 		arrange func(h *harness)
+		clear   func(h *harness)
+		applied func(h *harness) []string
 		message string
 	}{
 		{name: "a model change", act: Act{Kind: ActSetModel, Value: "claude-opus-5-5"},
 			arrange: func(h *harness) { h.sender.setModelErr = stoodDownUnderTheCall },
+			clear:   func(h *harness) { h.sender.setModelErr = nil },
+			applied: func(h *harness) []string { return h.sender.models },
 			message: "this daemon stood the shim down under the model change; the model was not changed"},
 		{name: "a permission-mode change", act: Act{Kind: ActSetPermissionMode, Value: "default"},
 			arrange: func(h *harness) { h.sender.setModeErr = stoodDownUnderTheCall },
+			clear:   func(h *harness) { h.sender.setModeErr = nil },
+			applied: func(h *harness) []string { return h.sender.modes },
 			message: "this daemon stood the shim down under the permission-mode change; the mode was not changed"},
 	}
 	for _, tt := range tests {
@@ -1101,17 +1112,42 @@ func TestASessionActTheShimsStandDownCutIsRecordedAtInfo(t *testing.T) {
 			err := h.q.SubmitSessionAct(context.Background(), theWorkspace, tt.act)
 
 			// Assert.
-			if !errors.Is(err, ErrShimStoodDown) {
-				t.Fatalf("err = %v, want the stand-down surfaced", err)
-			}
-			if !logged(h.log.Records(), "info", opAct, tt.message) {
-				t.Fatalf("records = %+v, want %q at info", h.log.Records(), tt.message)
-			}
-			for _, r := range h.log.Records() {
-				if r.Operation == opAct && r.Level == "error" {
-					t.Fatalf("error record %+v, want none for the stand-down", r)
+			t.Run("the act is answered held, not refused", func(t *testing.T) {
+				if err != nil {
+					t.Fatalf("err = %v, want the act held", err)
 				}
-			}
+			})
+			t.Run("the act stands under the reconnect hold", func(t *testing.T) {
+				turn := heldActTurn(t, h, theWorkspace)
+				h.db.mu.Lock()
+				held := h.db.held[turn]
+				h.db.mu.Unlock()
+				if held.Hold == nil || *held.Hold != wsm.HoldReconnect || held.Tombstone != nil {
+					t.Fatalf("held = %+v, want the act standing under the reconnect hold", held)
+				}
+			})
+			t.Run("the stand-down and the hold are recorded at info, nothing at error", func(t *testing.T) {
+				if !logged(h.log.Records(), "info", opAct, tt.message) {
+					t.Fatalf("records = %+v, want %q at info", h.log.Records(), tt.message)
+				}
+				record, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: "info", Operation: opAct,
+					Message: "the shim could not take the act; it is held until the session comes up again"})
+				if !ok || !strings.Contains(fmt.Sprint(record.Context["cause"]), "Query closed before response received") {
+					t.Fatalf("records = %+v, want the hold recorded at info with its cause", h.log.Records())
+				}
+				for _, r := range h.log.Records() {
+					if r.Level == "error" {
+						t.Fatalf("error record %+v, want none for the stand-down", r)
+					}
+				}
+			})
+			t.Run("the session coming up applies the held act", func(t *testing.T) {
+				tt.clear(h)
+				h.q.ReleaseReconnectHolds(theWorkspace)
+				if got := tt.applied(h); len(got) != 1 || got[0] != tt.act.Value {
+					t.Fatalf("applied = %v, want %q applied once the session came up", got, tt.act.Value)
+				}
+			})
 		})
 	}
 }

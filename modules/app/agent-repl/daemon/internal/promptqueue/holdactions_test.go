@@ -967,6 +967,12 @@ func TestAHeldActCutByAStandDownOrAGoneShimStaysHeld(t *testing.T) {
 			if tomb != nil {
 				t.Fatalf("tombstone = %+v, want the act still held for the next shim", tomb)
 			}
+			h.db.mu.Lock()
+			hold := h.db.held[act].Hold
+			h.db.mu.Unlock()
+			if hold == nil || *hold != wsm.HoldReconnect {
+				t.Fatalf("hold = %v, want the act re-stamped to wait for the next session", hold)
+			}
 		})
 	}
 }

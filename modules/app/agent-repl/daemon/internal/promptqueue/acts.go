@@ -125,7 +125,7 @@ func (q *queue) submitSessionAct(ctx context.Context, ws ids.WorkspaceID, act Ac
 	// shim at once, ahead of a running turn, a standing hold, and every held
 	// entry, and is never held or classified.
 	if act.Kind == ActSetPermissionMode {
-		return false, q.runAct(ctx, d, act, nil, log)
+		return q.runActNow(ctx, d, act, log)
 	}
 
 	if cut {
@@ -147,7 +147,7 @@ func (q *queue) submitSessionAct(ctx context.Context, ws ids.WorkspaceID, act Ac
 		return false, err
 	}
 	if !ahead {
-		return false, q.runAct(ctx, d, act, nil, log)
+		return q.runActNow(ctx, d, act, log)
 	}
 	sub := heldActSubmission(ws, act)
 	if _, err := q.hold(ctx, sub, running, nil, log); err != nil {
@@ -269,6 +269,42 @@ func (q *queue) whatIsAhead(ctx context.Context, d *delivery, log dlog.Logger) (
 		return "", false, fmt.Errorf("read the holds for %q: %w", ws, err)
 	}
 	return "", len(standing) > 0, nil
+}
+
+// runActNow runs ACT, which nothing stands ahead of, against the shim now
+// (runAct), answering whether it was held rather than applied.
+//
+// AN ACT THE SHIM COULD NOT TAKE IS HELD FOR THE NEXT SHIM, never refused,
+// exactly as a held act is (deliver) and as a prompt is (holdForReconnect):
+// a stand-down this daemon ordered under the call, or a shim gone before it
+// (actStaysHeld), says nothing about the act, and the session that comes up
+// next takes it in order with the prompts around it. It used to be refused:
+// a merge's handback restored the workspace's model while the idle park
+// stood its shim down, the restore was refused, and the handback turn ran on
+// the merge queue's model (2026-12-05).
+func (q *queue) runActNow(ctx context.Context, d *delivery, act Act, log dlog.Logger) (bool, error) {
+	err := q.runAct(ctx, d, act, nil, log)
+	if !actStaysHeld(err) {
+		return false, err
+	}
+	if _, herr := q.holdActForReconnect(ctx, heldActSubmission(d.ws, act), err, log); herr != nil {
+		return false, herr
+	}
+	return true, nil
+}
+
+// holdActForReconnect holds SUB, a session act the shim could not take for
+// CAUSE (actStaysHeld), under the reconnect hold (holdUntilReconnect), so the
+// session's next coming up applies it. An awaited act's wait stands: the act
+// is not applied yet, and its delivery answers it.
+func (q *queue) holdActForReconnect(ctx context.Context, sub Submission, cause error, log dlog.Logger) (Disposition, error) {
+	disposition, err := q.holdUntilReconnect(ctx, sub, log)
+	if err != nil {
+		return Disposition{}, errors.Join(cause, err)
+	}
+	log.Info(opAct, "the shim could not take the act; it is held until the session comes up again",
+		dlog.Context{"held_turn": string(sub.Turn), "cause": cause.Error()})
+	return disposition, nil
 }
 
 // runAct performs one act against the shim now, with the delivery lock
