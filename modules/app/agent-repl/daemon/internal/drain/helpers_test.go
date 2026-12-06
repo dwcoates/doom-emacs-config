@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -663,7 +664,7 @@ func newHarness(t *testing.T, adjust ...func(*Deps)) *harness {
 	}
 	h.stand.db, h.stand.at = db, h.clock.Now
 	deps := Deps{
-		DB:            db,
+		DB:            withoutQueueLeads{db},
 		IdleCutoff:    time.Hour,
 		SweepEvery:    5 * time.Minute,
 		RefusalWindow: time.Minute,
@@ -987,4 +988,20 @@ func testLifecycles(db wsm.DB, log dlog.Logger) *lifecycle.Registry {
 		func(ws ids.WorkspaceID) *ordinary.Lifecycle { return ordinary.New(ws, noGates{}) },
 		func(ws ids.WorkspaceID) *remote.Lifecycle { return remote.New(ws, noSession{}, log) },
 		log)
+}
+
+// withoutQueueLeads is the state client the controller under test reads, whose
+// workspace listing leaves out each repository's merge queue lead: registering
+// a repository files one beside its workspaces, and these tests count the
+// workspaces they registered, each with its session. The controller treats the
+// lead as it treats any listed workspace; it is the tests' counts that it
+// would shift.
+type withoutQueueLeads struct{ wsm.DB }
+
+func (d withoutQueueLeads) ListWorkspaces(ctx context.Context) ([]wsm.Workspace, error) {
+	all, err := d.DB.ListWorkspaces(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(all, func(ws wsm.Workspace) bool { return ws.Leads == wsm.SpaceMergeQueue }), nil
 }

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -205,6 +206,14 @@ func (s *sequence) Run(ctx context.Context) (Report, error) {
 		// decides. One parked between keep-alives or hibernated stays parked
 		// until a prompt, a keep-alive or a cold gate's answer brings it up,
 		// and a killed or never-started one stays as it is.
+		// A RETIRED REPOSITORY'S WORKSPACES ARE GONE with it, its open merge
+		// queue lead among them (the retire deleted every row of the
+		// repository), so none of them is brought up.
+		retired := map[wsm.RepoID]bool{}
+		for _, repo := range report.RetiredRepositories {
+			retired[repo] = true
+		}
+		clientless = slices.DeleteFunc(clientless, func(ws wsm.Workspace) bool { return retired[ws.Repo] })
 		up, left, facts, err := s.leaveNotUp(ctx, log, clientless)
 		if err != nil {
 			return Report{}, err
@@ -371,7 +380,9 @@ func (s *sequence) releaseClosedServing(ctx context.Context, log dlog.Logger, wo
 func (s *sequence) closeMissingDirs(ctx context.Context, log dlog.Logger, workspaces []wsm.Workspace, report *Report) error {
 	for i := range workspaces {
 		ws := &workspaces[i]
-		if ws.Closed {
+		// A WORKSPACE THAT OWES ITS WORKTREE HAS NO DIRECTORY YET, and none is
+		// gone: the owed-worktree service makes it (owedworktrees).
+		if ws.Closed || ws.WorktreeOwed() {
 			continue
 		}
 		_, statErr := os.Stat(ws.Dir)

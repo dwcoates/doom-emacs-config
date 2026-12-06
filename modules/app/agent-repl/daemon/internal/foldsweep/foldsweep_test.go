@@ -145,7 +145,11 @@ func TestSweepFoldsWhatNoMemberWasPromptedInSixHours(t *testing.T) {
 			mutate: func(db *fakeDB) {
 				// Each space's fold is its lead's children fold.
 				db.arr.Workspaces[3].ChildrenFolded = true
-				db.arr.SpaceLeads[0].ChildrenFolded = true
+				for i := range db.arr.SpaceLeads {
+					if db.arr.SpaceLeads[i].ID == "sub" {
+						db.arr.SpaceLeads[i].ChildrenFolded = true
+					}
+				}
 				db.arr.Workspaces[0].ChildrenFolded = true
 			},
 		},

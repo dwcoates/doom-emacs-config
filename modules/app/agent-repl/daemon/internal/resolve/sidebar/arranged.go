@@ -42,8 +42,10 @@ func Arranged(reg Registry, log dlog.Logger) []ArrangedRepository {
 	for _, ws := range reg.Workspaces {
 		// A SUBSECTION'S LEAD IS ITS SUBSECTION here (ArrangedSubsection),
 		// never an entry of its own: the arrangement names a subsection by
-		// its id, which is its lead's.
-		if ws.MergedAt == nil && ws.Leads != wsm.SpaceSubsection && ws.Leads != wsm.SpaceOneShots {
+		// its id, which is its lead's. THE MERGE QUEUE'S LEAD IS STRUCTURE
+		// LIKEWISE, its members standing under the parents they came from
+		// (their family edge).
+		if ws.MergedAt == nil && ws.Leads != wsm.SpaceSubsection && ws.Leads != wsm.SpaceOneShots && ws.Leads != wsm.SpaceMergeQueue {
 			listed = append(listed, ws)
 		}
 	}

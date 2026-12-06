@@ -537,10 +537,14 @@ func TestARowTheOrphanPassWillNotDecideIsSettledOnTheEventThatSaysSo(t *testing.
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
+			var h *harness
 			settles := make(chan ids.WorkspaceID, 8)
 			opts := []func(d *Deps){func(d *Deps) {
 				record := d.FactsSettled
 				d.FactsSettled = func(ws ids.WorkspaceID) {
+					if h.isMergeQueueLead(ws) {
+						return
+					}
 					record(ws)
 					settles <- ws
 				}
@@ -548,7 +552,7 @@ func TestARowTheOrphanPassWillNotDecideIsSettledOnTheEventThatSaysSo(t *testing.
 			if tc.deps != nil {
 				opts = append(opts, tc.deps)
 			}
-			h := newHarness(t, opts...)
+			h = newHarness(t, opts...)
 			undecided := orphan(t, h)
 			handed, _ := h.workspace(t)
 			h.c.mu.Lock()
@@ -566,8 +570,8 @@ func TestARowTheOrphanPassWillNotDecideIsSettledOnTheEventThatSaysSo(t *testing.
 				t.Fatalf("settled = %v, want only the row nobody handed over", got)
 			}
 			rec, found := dlog.FindRecord(records(h.log, opOrphans), dlog.RecordQuery{Message: "the orphan pass will not run; the rows it would have decided are drawn from this daemon's own facts"})
-			if !found || rec.Level != dlog.LevelInfo || rec.Context["why"] != tc.record || rec.Context["workspaces"] != 1 {
-				t.Fatalf("record = %+v (found %v), want one INFO record naming why, for one row", rec, found)
+			if !found || rec.Level != dlog.LevelInfo || rec.Context["why"] != tc.record || rec.Context["workspaces"] != 3 {
+				t.Fatalf("record = %+v (found %v), want one INFO record naming why, for the undecided row and the merge queue lead of each of the two repositories", rec, found)
 			}
 		})
 	}
