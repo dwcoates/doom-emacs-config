@@ -656,7 +656,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// every row it cannot place, and before the fault hook, which raises the
 	// faults the topbar carries (a failed deploy) onto every strip.
 	// THE CONTROLS OUTLIVE THE SHIM: the topbar keeps them in wsm (layout 89).
-	topbarResolver, err := topbar.New(colors, p.Surfaces, topbar.WithSelectionStore(p.DB), topbar.WithQuiet(viewGate))
+	topbarResolver, err := topbar.New(colors, p.Surfaces, topbar.WithSelectionStore(p.DB), topbar.WithQuiet(viewGate), topbar.WithWorkspaceDir(workspaceDir))
 	if err != nil {
 		return nil, fmt.Errorf("agent-repld: build the topbar resolver: %w", err)
 	}

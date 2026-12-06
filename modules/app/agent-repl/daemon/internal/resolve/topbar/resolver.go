@@ -18,6 +18,7 @@ import (
 	"agent-repld/internal/gnsurl"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/publish"
+	"agent-repld/internal/resolve/viewbind"
 	"agent-repld/internal/sessionwatcher"
 	"agent-repld/internal/textline"
 	"agent-repld/internal/tokenusage"
@@ -130,10 +131,11 @@ func (r *resolver) SetWorkspaceDir(ws ids.WorkspaceID, dir string) error {
 }
 
 // logOf answers the workspace's logger. Every workspace is bound
-// (SetWorkspaceDir) at registration, before any frame for it can arrive, so a
-// frame for an unbound one is an invariant violation: it is recorded at ERROR
-// on the global sink, the only one that exists before a directory is known,
-// and the frame is served on that sink.
+// (SetWorkspaceDir) at registration or resolvable through the registry
+// (resolveUnboundLocked), so a frame for one that is neither is an invariant
+// violation: it is recorded at ERROR, with the registry's cause and the
+// frame's source (viewbind.Violation), on the global sink, the only one that
+// exists before a directory is known, and the frame is served on that sink.
 //
 // IT DOES NOT CRASH THE DAEMON (owner's ruling, 2026-11-21). A panic here
 // ran on whatever goroutine sent the frame and took every workspace down:
@@ -145,16 +147,35 @@ func (r *resolver) logOf(ws ids.WorkspaceID, s *wsState) dlog.Logger {
 	if s.log != nil {
 		return s.log
 	}
+	log, cause := r.resolveUnboundLocked(ws, s)
+	if cause == nil {
+		return log
+	}
 	if !s.unboundRecorded {
 		s.unboundRecorded = true
-		r.log.Global().Error("daemon.topbar.unbound_workspace", "a topbar record arrived for a workspace whose directory was never bound",
-			dlog.Context{
-				"workspace_id":        string(ws),
-				"invariant_violation": "topbar resolver frame for a workspace with no bound directory",
-				"remediation":         "call SetWorkspaceDir at registration",
-			})
+		viewbind.Violation{
+			Operation: "daemon.topbar.unbound_workspace",
+			Message:   logsite.Msg("a topbar record arrived for a workspace whose directory was never bound"),
+			Invariant: "topbar resolver frame for a workspace with no bound directory",
+		}.Record(r.log, ws, cause)
 	}
 	return r.log.Global().With(dlog.Context{"workspace_id": string(ws)})
+}
+
+// resolveUnboundLocked resolves the logger of a workspace the topbar was never
+// bound to, through the registry (viewbind.Resolve), and binds it. A workspace
+// the registry cannot answer is not resolved: the cause is returned, and logOf
+// records the violation with it. Caller holds r.mu.
+func (r *resolver) resolveUnboundLocked(ws ids.WorkspaceID, s *wsState) (dlog.Logger, error) {
+	dir, log, err := viewbind.Resolve(r.log, r.opts.workspaceDir, ws)
+	if err != nil {
+		return nil, err
+	}
+	s.dir = dir
+	s.log = log
+	s.log.Debug("daemon.topbar.bind", "the topbar resolved an unbound workspace through the registry",
+		dlog.Context{"workspace_dir": dir})
+	return s.log, nil
 }
 
 // mutate runs one accumulation change under the lock and republishes the whole
