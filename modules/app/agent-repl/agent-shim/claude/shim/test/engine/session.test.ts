@@ -2708,6 +2708,66 @@ describe("a turn the vendor started on its own", () => {
     }).toEqual({ inFlight: inFlight(h), waiting });
   });
 
+  /** A harness whose daemon turn `turn-1` runs, its reply carrying the send's uuid; answers that uuid. */
+  async function runningTurn(h: Harness): Promise<string> {
+    await started(h);
+    await realPrompt(h, "turn-1");
+    const running = h.minted.at(-1) ?? "";
+    await h.engine.onSdkMessage({ ...assistantMessage("turn-1-reply"), user_message_uuid: running } as SdkMessage);
+    return running;
+  }
+
+  it("re-announces no prompt joining the turn in flight when none was sent to join it", async () => {
+    // Arrange
+    const h = harness();
+    await runningTurn(h);
+
+    // Act
+    const start = await reannounced(h);
+
+    // Assert
+    expect({
+      inFlight: start?.turnInFlight?.value,
+      joining: start?.turnsJoining.map((turn) => turn.value),
+    }).toEqual({ inFlight: "turn-1", joining: [] });
+  });
+
+  it("re-announces every prompt waiting to join the turn in flight, in the order they were sent", async () => {
+    // Arrange
+    const h = harness();
+    await runningTurn(h);
+    await sendJoin(h, "turn-2");
+    await sendJoin(h, "turn-3");
+
+    // Act
+    const start = await reannounced(h);
+
+    // Assert
+    expect({
+      inFlight: start?.turnInFlight?.value,
+      joining: start?.turnsJoining.map((turn) => turn.value),
+    }).toEqual({ inFlight: "turn-1", joining: ["turn-2", "turn-3"] });
+  });
+
+  it("re-announces no join once the vendor folded it into the turn in flight", async () => {
+    // Arrange
+    const h = harness();
+    const running = await runningTurn(h);
+    await sendJoin(h, "turn-2");
+    const joined = h.minted.at(-1) ?? "";
+    await h.engine.onSdkMessage({
+      ...assistantMessage("folded-reply"),
+      user_message_uuid: running,
+      user_message_uuids: [running, joined],
+    } as SdkMessage);
+
+    // Act
+    const start = await reannounced(h);
+
+    // Assert
+    expect(start?.turnsJoining.map((turn) => turn.value)).toEqual([]);
+  });
+
   it("names the main agent in the opening and in every re-announcement, so an attaching daemon names it before routing live work", async () => {
     // Arrange
     const h = harness();

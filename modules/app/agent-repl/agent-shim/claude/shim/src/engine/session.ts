@@ -8541,6 +8541,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       modelCatalog: announcedStart.modelCatalog,
       ...servedTurnInFlight(),
       turnsWaiting: servedTurnsWaiting(),
+      turnsJoining: servedTurnsJoining(),
       liveWork: await announceLiveWorkNow(),
       // EVERY ASK BLOCKING THE VENDOR, so a daemon attaching while the user is
       // being asked stands the gate it never saw open, rather than drawing the
@@ -8810,6 +8811,20 @@ export function createEngine(deps: EngineDeps): SessionEngine {
   function servedTurnsWaiting(): conversationv1.TurnId[] {
     if (adopted === undefined || open === undefined || open.keepalive || open === adopted) return [];
     return [open.id];
+  }
+
+  /**
+   * The prompts sent to JOIN the turn in flight whose fate the vendor has not
+   * decided, in the order they were sent ({@link joins}). They join the send
+   * slot's turn, which is the served turn in flight whenever a join waits: a
+   * join is sent only while that turn runs.
+   *
+   * A daemon that re-attaches while a join waits was told only of the turn in
+   * flight, closed the join as ended unobserved, and then met its fold as a
+   * turn it was not holding (2026-12-05).
+   */
+  function servedTurnsJoining(): conversationv1.TurnId[] {
+    return joins.map((join) => join.turn.id);
   }
 
   function sessionLive(): conversationv1.SessionLive {

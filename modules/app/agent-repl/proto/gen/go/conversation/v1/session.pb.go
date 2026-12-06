@@ -270,6 +270,16 @@ type SessionStarted struct {
 	// waiting turn as ended unobserved. EMPTY whenever turn_in_flight is unset,
 	// and never lists turn_in_flight itself.
 	TurnsWaiting []*TurnId `protobuf:"bytes,9,rep,name=turns_waiting,json=turnsWaiting,proto3" json:"turns_waiting,omitempty"`
+	// The turns sent to JOIN turn_in_flight (StartTurnRequest.join_running_turn)
+	// whose fate the vendor has not decided yet, in the order they were sent.
+	// Each leaves by one of two doors: folded into the turn in flight (its
+	// prompt row names folded_into), or run as its own turn once the turn in
+	// flight ends, the oldest first. A daemon that re-attaches holds them as
+	// joins; told only the running turn, it closed a pending join as ended
+	// unobserved, then met its fold as a turn it was not holding (2026-12-05).
+	// EMPTY whenever turn_in_flight is unset, and never lists turn_in_flight or
+	// a turn of turns_waiting.
+	TurnsJoining []*TurnId `protobuf:"bytes,15,rep,name=turns_joining,json=turnsJoining,proto3" json:"turns_joining,omitempty"`
 	// Every detached item live now, each exactly as its spawning stream would
 	// have announced it, so a consumer opens the matching stream for each.
 	LiveWork []*AgentDetachedWork `protobuf:"bytes,6,rep,name=live_work,json=liveWork,proto3" json:"live_work,omitempty"`
@@ -389,6 +399,13 @@ func (x *SessionStarted) GetTurnInFlight() *TurnId {
 func (x *SessionStarted) GetTurnsWaiting() []*TurnId {
 	if x != nil {
 		return x.TurnsWaiting
+	}
+	return nil
+}
+
+func (x *SessionStarted) GetTurnsJoining() []*TurnId {
+	if x != nil {
+		return x.TurnsJoining
 	}
 	return nil
 }
@@ -8565,7 +8582,7 @@ var File_conversation_v1_session_proto protoreflect.FileDescriptor
 
 const file_conversation_v1_session_proto_rawDesc = "" +
 	"\n" +
-	"\x1dconversation/v1/session.proto\x12\x0fconversation.v1\x1a\x19conversation/v1/api.proto\x1a#conversation/v1/detached_work.proto\x1a$conversation/v1/agent_activity.proto\x1a conversation/v1/permission.proto\x1a\x1econversation/v1/question.proto\x1a#conversation/v1/slash_command.proto\x1a\x1aconversation/v1/turn.proto\"\x8f\a\n" +
+	"\x1dconversation/v1/session.proto\x12\x0fconversation.v1\x1a\x19conversation/v1/api.proto\x1a#conversation/v1/detached_work.proto\x1a$conversation/v1/agent_activity.proto\x1a conversation/v1/permission.proto\x1a\x1econversation/v1/question.proto\x1a#conversation/v1/slash_command.proto\x1a\x1aconversation/v1/turn.proto\"\xcd\a\n" +
 	"\x0eSessionStarted\x12*\n" +
 	"\x11vendor_session_id\x18\x01 \x01(\tR\x0fvendorSessionId\x129\n" +
 	"\aruntime\x18\x02 \x01(\v2\x1f.conversation.v1.SessionRuntimeR\aruntime\x12D\n" +
@@ -8573,7 +8590,8 @@ const file_conversation_v1_session_proto_rawDesc = "" +
 	"\x0fpermission_mode\x18\a \x01(\v2$.conversation.v1.AgentPermissionModeR\x0epermissionMode\x12A\n" +
 	"\rmodel_catalog\x18\x04 \x03(\v2\x1c.conversation.v1.ModelOptionR\fmodelCatalog\x12B\n" +
 	"\x0eturn_in_flight\x18\x05 \x01(\v2\x17.conversation.v1.TurnIdH\x00R\fturnInFlight\x88\x01\x01\x12<\n" +
-	"\rturns_waiting\x18\t \x03(\v2\x17.conversation.v1.TurnIdR\fturnsWaiting\x12?\n" +
+	"\rturns_waiting\x18\t \x03(\v2\x17.conversation.v1.TurnIdR\fturnsWaiting\x12<\n" +
+	"\rturns_joining\x18\x0f \x03(\v2\x17.conversation.v1.TurnIdR\fturnsJoining\x12?\n" +
 	"\tlive_work\x18\x06 \x03(\v2\".conversation.v1.AgentDetachedWorkR\bliveWork\x12<\n" +
 	"\topen_asks\x18\v \x03(\v2\x1f.conversation.v1.SessionOpenAskR\bopenAsks\x12I\n" +
 	"\ropen_activity\x18\x0e \x03(\v2$.conversation.v1.SessionOpenActivityR\fopenActivity\x12T\n" +
@@ -9227,157 +9245,158 @@ var file_conversation_v1_session_proto_depIdxs = []int32{
 	122, // 3: conversation.v1.SessionStarted.model_catalog:type_name -> conversation.v1.ModelOption
 	123, // 4: conversation.v1.SessionStarted.turn_in_flight:type_name -> conversation.v1.TurnId
 	123, // 5: conversation.v1.SessionStarted.turns_waiting:type_name -> conversation.v1.TurnId
-	124, // 6: conversation.v1.SessionStarted.live_work:type_name -> conversation.v1.AgentDetachedWork
-	5,   // 7: conversation.v1.SessionStarted.open_asks:type_name -> conversation.v1.SessionOpenAsk
-	4,   // 8: conversation.v1.SessionStarted.open_activity:type_name -> conversation.v1.SessionOpenActivity
-	67,  // 9: conversation.v1.SessionStarted.vendor_activity:type_name -> conversation.v1.SessionVendorActivity
-	125, // 10: conversation.v1.SessionStarted.main_agent:type_name -> conversation.v1.AgentId
-	2,   // 11: conversation.v1.SessionStarted.contract:type_name -> conversation.v1.SessionContract
-	126, // 12: conversation.v1.SessionOpenActivity.activity:type_name -> conversation.v1.AgentActivity
-	125, // 13: conversation.v1.SessionOpenAsk.agent:type_name -> conversation.v1.AgentId
-	127, // 14: conversation.v1.SessionOpenAsk.permission:type_name -> conversation.v1.AgentPermission
-	128, // 15: conversation.v1.SessionOpenAsk.question:type_name -> conversation.v1.AgentQuestion
-	120, // 16: conversation.v1.SessionCold.requested_model:type_name -> conversation.v1.AgentModel
-	8,   // 17: conversation.v1.SessionCold.lapsed:type_name -> conversation.v1.SessionColdLapsed
-	9,   // 18: conversation.v1.SessionCold.model_switch:type_name -> conversation.v1.SessionColdModelSwitch
-	11,  // 19: conversation.v1.SessionColdRemediation.pay:type_name -> conversation.v1.SessionColdPay
-	12,  // 20: conversation.v1.SessionColdRemediation.clear:type_name -> conversation.v1.SessionColdClear
-	13,  // 21: conversation.v1.SessionColdRemediation.compact:type_name -> conversation.v1.SessionColdCompact
-	120, // 22: conversation.v1.SessionColdCompact.model:type_name -> conversation.v1.AgentModel
-	0,   // 23: conversation.v1.SessionColdCompact.scope:type_name -> conversation.v1.SessionCompactScope
-	61,  // 24: conversation.v1.SessionUpdate.identity_rotated:type_name -> conversation.v1.SessionIdentityRotated
-	62,  // 25: conversation.v1.SessionUpdate.query_died:type_name -> conversation.v1.SessionQueryDied
-	70,  // 26: conversation.v1.SessionUpdate.model_changed:type_name -> conversation.v1.SessionModelChanged
-	72,  // 27: conversation.v1.SessionUpdate.fast_mode:type_name -> conversation.v1.SessionFastMode
-	76,  // 28: conversation.v1.SessionUpdate.mcp_server:type_name -> conversation.v1.SessionMcpServer
-	65,  // 29: conversation.v1.SessionUpdate.permission_mode_changed:type_name -> conversation.v1.SessionPermissionModeChanged
-	43,  // 30: conversation.v1.SessionUpdate.rate_limit_status:type_name -> conversation.v1.SessionRateLimitStatus
-	82,  // 31: conversation.v1.SessionUpdate.diagnostics:type_name -> conversation.v1.SessionDiagnostics
-	99,  // 32: conversation.v1.SessionUpdate.context_usage:type_name -> conversation.v1.SessionContextUsage
-	42,  // 33: conversation.v1.SessionUpdate.compacting:type_name -> conversation.v1.SessionCompacting
-	41,  // 34: conversation.v1.SessionUpdate.title:type_name -> conversation.v1.SessionTitle
-	39,  // 35: conversation.v1.SessionUpdate.compaction_progress:type_name -> conversation.v1.SessionCompactionProgress
-	33,  // 36: conversation.v1.SessionUpdate.network_resume_waits:type_name -> conversation.v1.SessionNetworkResumeWaits
-	35,  // 37: conversation.v1.SessionUpdate.network_resume_outcome:type_name -> conversation.v1.SessionNetworkResumeOutcome
-	71,  // 38: conversation.v1.SessionUpdate.effort_changed:type_name -> conversation.v1.SessionEffortChanged
-	66,  // 39: conversation.v1.SessionUpdate.live_work:type_name -> conversation.v1.SessionLiveWork
-	129, // 40: conversation.v1.SessionUpdate.command_catalog:type_name -> conversation.v1.SessionCommandCatalog
-	29,  // 41: conversation.v1.SessionUpdate.cache_lapse:type_name -> conversation.v1.SessionCacheLapse
-	25,  // 42: conversation.v1.SessionUpdate.rollback_settled:type_name -> conversation.v1.SessionRollbackSettled
-	20,  // 43: conversation.v1.SessionUpdate.vendor_error_retry:type_name -> conversation.v1.SessionVendorErrorRetry
-	19,  // 44: conversation.v1.SessionUpdate.skills_changed:type_name -> conversation.v1.SessionSkillsChanged
-	18,  // 45: conversation.v1.SessionUpdate.join_withdrawn:type_name -> conversation.v1.SessionJoinWithdrawn
-	67,  // 46: conversation.v1.SessionUpdate.vendor_activity:type_name -> conversation.v1.SessionVendorActivity
-	55,  // 47: conversation.v1.SessionUpdate.plan_usage:type_name -> conversation.v1.SessionPlanUsage
-	32,  // 48: conversation.v1.SessionUpdate.keepalive_failed:type_name -> conversation.v1.SessionKeepaliveFailed
-	15,  // 49: conversation.v1.SessionUpdate.response_wait:type_name -> conversation.v1.SessionResponseWait
-	123, // 50: conversation.v1.SessionResponseWait.turn:type_name -> conversation.v1.TurnId
-	16,  // 51: conversation.v1.SessionResponseWait.awaiting:type_name -> conversation.v1.SessionResponseWaitAwaiting
-	17,  // 52: conversation.v1.SessionResponseWait.answered:type_name -> conversation.v1.SessionResponseWaitAnswered
-	123, // 53: conversation.v1.SessionJoinWithdrawn.turn:type_name -> conversation.v1.TurnId
-	123, // 54: conversation.v1.SessionJoinWithdrawn.into:type_name -> conversation.v1.TurnId
-	23,  // 55: conversation.v1.SessionVendorErrorRetry.scheduled:type_name -> conversation.v1.SessionVendorErrorRetryScheduled
-	22,  // 56: conversation.v1.SessionVendorErrorRetry.attempting:type_name -> conversation.v1.SessionVendorErrorRetryAttempting
-	24,  // 57: conversation.v1.SessionVendorErrorRetry.awaiting_network:type_name -> conversation.v1.SessionVendorErrorRetryAwaitingNetwork
-	21,  // 58: conversation.v1.SessionVendorErrorRetry.abandoned:type_name -> conversation.v1.SessionVendorErrorRetryAbandoned
-	123, // 59: conversation.v1.SessionVendorErrorRetryAbandoned.failed_turn:type_name -> conversation.v1.TurnId
-	123, // 60: conversation.v1.SessionRollbackSettled.dropped_turns:type_name -> conversation.v1.TurnId
-	26,  // 61: conversation.v1.SessionRollbackSettled.resumed_at_cut:type_name -> conversation.v1.SessionRollbackResumedAtCut
-	27,  // 62: conversation.v1.SessionRollbackSettled.refused:type_name -> conversation.v1.SessionRollbackRefused
-	28,  // 63: conversation.v1.SessionRollbackSettled.failed:type_name -> conversation.v1.SessionRollbackFailed
-	30,  // 64: conversation.v1.SessionCacheLapse.gated:type_name -> conversation.v1.SessionCacheLapseGated
-	31,  // 65: conversation.v1.SessionCacheLapse.ungated:type_name -> conversation.v1.SessionCacheLapseUngated
-	34,  // 66: conversation.v1.SessionNetworkResumeWaits.waits:type_name -> conversation.v1.SessionNetworkResumeWait
-	130, // 67: conversation.v1.SessionNetworkResumeWait.work:type_name -> conversation.v1.DetachedWorkId
-	130, // 68: conversation.v1.SessionNetworkResumeOutcome.work:type_name -> conversation.v1.DetachedWorkId
-	36,  // 69: conversation.v1.SessionNetworkResumeOutcome.resumed:type_name -> conversation.v1.SessionNetworkResumeResumed
-	37,  // 70: conversation.v1.SessionNetworkResumeOutcome.gave_up:type_name -> conversation.v1.SessionNetworkResumeGaveUp
-	38,  // 71: conversation.v1.SessionNetworkResumeOutcome.abandoned:type_name -> conversation.v1.SessionNetworkResumeAbandoned
-	1,   // 72: conversation.v1.SessionCompactionProgress.phase:type_name -> conversation.v1.SessionCompactionPhase
-	40,  // 73: conversation.v1.SessionCompactionProgress.spend:type_name -> conversation.v1.SessionCompactionSpend
-	120, // 74: conversation.v1.SessionCompactionSpend.model:type_name -> conversation.v1.AgentModel
-	131, // 75: conversation.v1.SessionCompacting.compaction:type_name -> conversation.v1.CompactionId
-	44,  // 76: conversation.v1.SessionRateLimitStatus.allowed:type_name -> conversation.v1.SessionRateLimitAllowed
-	45,  // 77: conversation.v1.SessionRateLimitStatus.allowed_warning:type_name -> conversation.v1.SessionRateLimitAllowedWarning
-	46,  // 78: conversation.v1.SessionRateLimitStatus.rejected:type_name -> conversation.v1.SessionRateLimitRejected
-	47,  // 79: conversation.v1.SessionRateLimitStatus.rate_limit_type:type_name -> conversation.v1.SessionRateLimitType
-	54,  // 80: conversation.v1.SessionRateLimitStatus.overage:type_name -> conversation.v1.SessionRateLimitOverage
-	48,  // 81: conversation.v1.SessionRateLimitType.five_hour:type_name -> conversation.v1.SessionRateLimitWindowFiveHour
-	49,  // 82: conversation.v1.SessionRateLimitType.seven_day:type_name -> conversation.v1.SessionRateLimitWindowSevenDay
-	50,  // 83: conversation.v1.SessionRateLimitType.seven_day_opus:type_name -> conversation.v1.SessionRateLimitWindowSevenDayOpus
-	51,  // 84: conversation.v1.SessionRateLimitType.seven_day_sonnet:type_name -> conversation.v1.SessionRateLimitWindowSevenDaySonnet
-	52,  // 85: conversation.v1.SessionRateLimitType.seven_day_overage_included:type_name -> conversation.v1.SessionRateLimitWindowSevenDayOverageIncluded
-	53,  // 86: conversation.v1.SessionRateLimitType.overage:type_name -> conversation.v1.SessionRateLimitWindowOverage
-	44,  // 87: conversation.v1.SessionRateLimitOverage.allowed:type_name -> conversation.v1.SessionRateLimitAllowed
-	45,  // 88: conversation.v1.SessionRateLimitOverage.allowed_warning:type_name -> conversation.v1.SessionRateLimitAllowedWarning
-	46,  // 89: conversation.v1.SessionRateLimitOverage.rejected:type_name -> conversation.v1.SessionRateLimitRejected
-	60,  // 90: conversation.v1.SessionPlanUsage.seven_day:type_name -> conversation.v1.SessionPlanUsageWindow
-	60,  // 91: conversation.v1.SessionPlanUsage.seven_day_opus:type_name -> conversation.v1.SessionPlanUsageWindow
-	60,  // 92: conversation.v1.SessionPlanUsage.seven_day_sonnet:type_name -> conversation.v1.SessionPlanUsageWindow
-	56,  // 93: conversation.v1.SessionPlanUsage.monthly_spend:type_name -> conversation.v1.SessionPlanUsageMonthlySpend
-	59,  // 94: conversation.v1.SessionPlanUsageMonthlySpend.spent:type_name -> conversation.v1.SessionMoney
-	57,  // 95: conversation.v1.SessionPlanUsageMonthlySpend.capped:type_name -> conversation.v1.SessionPlanUsageMonthlySpendCapped
-	58,  // 96: conversation.v1.SessionPlanUsageMonthlySpend.uncapped:type_name -> conversation.v1.SessionPlanUsageMonthlySpendUncapped
-	59,  // 97: conversation.v1.SessionPlanUsageMonthlySpendCapped.limit:type_name -> conversation.v1.SessionMoney
-	63,  // 98: conversation.v1.SessionQueryDied.unexpected_eof:type_name -> conversation.v1.SessionQueryUnexpectedEof
-	64,  // 99: conversation.v1.SessionQueryDied.iterator_failure:type_name -> conversation.v1.SessionQueryIteratorFailure
-	121, // 100: conversation.v1.SessionPermissionModeChanged.permission_mode:type_name -> conversation.v1.AgentPermissionMode
-	130, // 101: conversation.v1.SessionLiveWork.live_work:type_name -> conversation.v1.DetachedWorkId
-	68,  // 102: conversation.v1.SessionVendorActivity.idle:type_name -> conversation.v1.SessionVendorActivityIdle
-	69,  // 103: conversation.v1.SessionVendorActivity.busy:type_name -> conversation.v1.SessionVendorActivityBusy
-	120, // 104: conversation.v1.SessionModelChanged.effective_model:type_name -> conversation.v1.AgentModel
-	132, // 105: conversation.v1.SessionEffortChanged.effective_effort:type_name -> conversation.v1.AgentEffortLevel
-	74,  // 106: conversation.v1.SessionFastMode.on:type_name -> conversation.v1.SessionFastModeOn
-	75,  // 107: conversation.v1.SessionFastMode.off:type_name -> conversation.v1.SessionFastModeOff
-	73,  // 108: conversation.v1.SessionFastMode.cooldown:type_name -> conversation.v1.SessionFastModeCooldown
-	80,  // 109: conversation.v1.SessionMcpServer.connected:type_name -> conversation.v1.SessionMcpServerConnected
-	81,  // 110: conversation.v1.SessionMcpServer.failed:type_name -> conversation.v1.SessionMcpServerFailed
-	77,  // 111: conversation.v1.SessionMcpServer.needs_auth:type_name -> conversation.v1.SessionMcpServerNeedsAuth
-	78,  // 112: conversation.v1.SessionMcpServer.pending:type_name -> conversation.v1.SessionMcpServerPending
-	79,  // 113: conversation.v1.SessionMcpServer.disabled:type_name -> conversation.v1.SessionMcpServerDisabled
-	83,  // 114: conversation.v1.SessionDiagnostics.healthy:type_name -> conversation.v1.SessionHealthy
-	84,  // 115: conversation.v1.SessionDiagnostics.unhealthy:type_name -> conversation.v1.SessionUnhealthy
-	92,  // 116: conversation.v1.SessionDiagnostics.degraded_windows:type_name -> conversation.v1.SessionDegradedWindow
-	85,  // 117: conversation.v1.SessionUnhealthy.faults:type_name -> conversation.v1.SessionFault
-	86,  // 118: conversation.v1.SessionFault.store_unreachable:type_name -> conversation.v1.SessionFaultStoreUnreachable
-	87,  // 119: conversation.v1.SessionFault.converter_defect:type_name -> conversation.v1.SessionFaultConverterDefect
-	88,  // 120: conversation.v1.SessionFault.log_sink_poisoned:type_name -> conversation.v1.SessionFaultLogSinkPoisoned
-	89,  // 121: conversation.v1.SessionFault.keepalive_failed:type_name -> conversation.v1.SessionFaultKeepaliveFailed
-	90,  // 122: conversation.v1.SessionFault.vendor_query_failed:type_name -> conversation.v1.SessionFaultVendorQueryFailed
-	91,  // 123: conversation.v1.SessionFault.network_unreachable:type_name -> conversation.v1.SessionFaultNetworkUnreachable
-	93,  // 124: conversation.v1.SessionDegradedWindow.open:type_name -> conversation.v1.SessionDegradedOpen
-	94,  // 125: conversation.v1.SessionDegradedWindow.closed:type_name -> conversation.v1.SessionDegradedClosed
-	96,  // 126: conversation.v1.SessionKilled.idle:type_name -> conversation.v1.SessionKilledIdle
-	97,  // 127: conversation.v1.SessionKilled.forced:type_name -> conversation.v1.SessionKilledForced
-	123, // 128: conversation.v1.SessionKilledForced.interrupted_turn:type_name -> conversation.v1.TurnId
-	130, // 129: conversation.v1.SessionKilledForced.stopped_work:type_name -> conversation.v1.DetachedWorkId
-	123, // 130: conversation.v1.SessionLive.turn_in_flight:type_name -> conversation.v1.TurnId
-	130, // 131: conversation.v1.SessionLive.live_work:type_name -> conversation.v1.DetachedWorkId
-	67,  // 132: conversation.v1.SessionLive.vendor_activity:type_name -> conversation.v1.SessionVendorActivity
-	100, // 133: conversation.v1.SessionContextUsage.categories:type_name -> conversation.v1.SessionContextCategory
-	101, // 134: conversation.v1.SessionContextUsage.memory_files:type_name -> conversation.v1.SessionContextMemoryFile
-	102, // 135: conversation.v1.SessionContextUsage.mcp_tools:type_name -> conversation.v1.SessionContextMcpTool
-	103, // 136: conversation.v1.SessionContextUsage.deferred_builtin_tools:type_name -> conversation.v1.SessionContextDeferredBuiltinTool
-	104, // 137: conversation.v1.SessionContextUsage.system_tools:type_name -> conversation.v1.SessionContextSystemTool
-	105, // 138: conversation.v1.SessionContextUsage.system_prompt_sections:type_name -> conversation.v1.SessionContextSystemPromptSection
-	106, // 139: conversation.v1.SessionContextUsage.agents:type_name -> conversation.v1.SessionContextAgent
-	107, // 140: conversation.v1.SessionContextUsage.slash_commands:type_name -> conversation.v1.SessionContextSlashCommands
-	108, // 141: conversation.v1.SessionContextUsage.skills:type_name -> conversation.v1.SessionContextSkills
-	110, // 142: conversation.v1.SessionContextUsage.message_breakdown:type_name -> conversation.v1.SessionContextMessageBreakdown
-	113, // 143: conversation.v1.SessionContextUsage.api_usage:type_name -> conversation.v1.SessionContextApiUsage
-	109, // 144: conversation.v1.SessionContextSkills.skill_frontmatter:type_name -> conversation.v1.SessionContextSkillFrontmatter
-	111, // 145: conversation.v1.SessionContextMessageBreakdown.tool_calls_by_type:type_name -> conversation.v1.SessionContextToolCallsByType
-	112, // 146: conversation.v1.SessionContextMessageBreakdown.attachments_by_type:type_name -> conversation.v1.SessionContextAttachmentsByType
-	115, // 147: conversation.v1.LockHolderFailure.spawn_failed:type_name -> conversation.v1.LockHolderSpawnFailed
-	116, // 148: conversation.v1.LockHolderFailure.exited:type_name -> conversation.v1.LockHolderExited
-	117, // 149: conversation.v1.LockHolderFailure.signaled:type_name -> conversation.v1.LockHolderSignaled
-	118, // 150: conversation.v1.LockHolderFailure.misanswered:type_name -> conversation.v1.LockHolderMisanswered
-	119, // 151: conversation.v1.LockHolderFailure.silent:type_name -> conversation.v1.LockHolderSilent
-	152, // [152:152] is the sub-list for method output_type
-	152, // [152:152] is the sub-list for method input_type
-	152, // [152:152] is the sub-list for extension type_name
-	152, // [152:152] is the sub-list for extension extendee
-	0,   // [0:152] is the sub-list for field type_name
+	123, // 6: conversation.v1.SessionStarted.turns_joining:type_name -> conversation.v1.TurnId
+	124, // 7: conversation.v1.SessionStarted.live_work:type_name -> conversation.v1.AgentDetachedWork
+	5,   // 8: conversation.v1.SessionStarted.open_asks:type_name -> conversation.v1.SessionOpenAsk
+	4,   // 9: conversation.v1.SessionStarted.open_activity:type_name -> conversation.v1.SessionOpenActivity
+	67,  // 10: conversation.v1.SessionStarted.vendor_activity:type_name -> conversation.v1.SessionVendorActivity
+	125, // 11: conversation.v1.SessionStarted.main_agent:type_name -> conversation.v1.AgentId
+	2,   // 12: conversation.v1.SessionStarted.contract:type_name -> conversation.v1.SessionContract
+	126, // 13: conversation.v1.SessionOpenActivity.activity:type_name -> conversation.v1.AgentActivity
+	125, // 14: conversation.v1.SessionOpenAsk.agent:type_name -> conversation.v1.AgentId
+	127, // 15: conversation.v1.SessionOpenAsk.permission:type_name -> conversation.v1.AgentPermission
+	128, // 16: conversation.v1.SessionOpenAsk.question:type_name -> conversation.v1.AgentQuestion
+	120, // 17: conversation.v1.SessionCold.requested_model:type_name -> conversation.v1.AgentModel
+	8,   // 18: conversation.v1.SessionCold.lapsed:type_name -> conversation.v1.SessionColdLapsed
+	9,   // 19: conversation.v1.SessionCold.model_switch:type_name -> conversation.v1.SessionColdModelSwitch
+	11,  // 20: conversation.v1.SessionColdRemediation.pay:type_name -> conversation.v1.SessionColdPay
+	12,  // 21: conversation.v1.SessionColdRemediation.clear:type_name -> conversation.v1.SessionColdClear
+	13,  // 22: conversation.v1.SessionColdRemediation.compact:type_name -> conversation.v1.SessionColdCompact
+	120, // 23: conversation.v1.SessionColdCompact.model:type_name -> conversation.v1.AgentModel
+	0,   // 24: conversation.v1.SessionColdCompact.scope:type_name -> conversation.v1.SessionCompactScope
+	61,  // 25: conversation.v1.SessionUpdate.identity_rotated:type_name -> conversation.v1.SessionIdentityRotated
+	62,  // 26: conversation.v1.SessionUpdate.query_died:type_name -> conversation.v1.SessionQueryDied
+	70,  // 27: conversation.v1.SessionUpdate.model_changed:type_name -> conversation.v1.SessionModelChanged
+	72,  // 28: conversation.v1.SessionUpdate.fast_mode:type_name -> conversation.v1.SessionFastMode
+	76,  // 29: conversation.v1.SessionUpdate.mcp_server:type_name -> conversation.v1.SessionMcpServer
+	65,  // 30: conversation.v1.SessionUpdate.permission_mode_changed:type_name -> conversation.v1.SessionPermissionModeChanged
+	43,  // 31: conversation.v1.SessionUpdate.rate_limit_status:type_name -> conversation.v1.SessionRateLimitStatus
+	82,  // 32: conversation.v1.SessionUpdate.diagnostics:type_name -> conversation.v1.SessionDiagnostics
+	99,  // 33: conversation.v1.SessionUpdate.context_usage:type_name -> conversation.v1.SessionContextUsage
+	42,  // 34: conversation.v1.SessionUpdate.compacting:type_name -> conversation.v1.SessionCompacting
+	41,  // 35: conversation.v1.SessionUpdate.title:type_name -> conversation.v1.SessionTitle
+	39,  // 36: conversation.v1.SessionUpdate.compaction_progress:type_name -> conversation.v1.SessionCompactionProgress
+	33,  // 37: conversation.v1.SessionUpdate.network_resume_waits:type_name -> conversation.v1.SessionNetworkResumeWaits
+	35,  // 38: conversation.v1.SessionUpdate.network_resume_outcome:type_name -> conversation.v1.SessionNetworkResumeOutcome
+	71,  // 39: conversation.v1.SessionUpdate.effort_changed:type_name -> conversation.v1.SessionEffortChanged
+	66,  // 40: conversation.v1.SessionUpdate.live_work:type_name -> conversation.v1.SessionLiveWork
+	129, // 41: conversation.v1.SessionUpdate.command_catalog:type_name -> conversation.v1.SessionCommandCatalog
+	29,  // 42: conversation.v1.SessionUpdate.cache_lapse:type_name -> conversation.v1.SessionCacheLapse
+	25,  // 43: conversation.v1.SessionUpdate.rollback_settled:type_name -> conversation.v1.SessionRollbackSettled
+	20,  // 44: conversation.v1.SessionUpdate.vendor_error_retry:type_name -> conversation.v1.SessionVendorErrorRetry
+	19,  // 45: conversation.v1.SessionUpdate.skills_changed:type_name -> conversation.v1.SessionSkillsChanged
+	18,  // 46: conversation.v1.SessionUpdate.join_withdrawn:type_name -> conversation.v1.SessionJoinWithdrawn
+	67,  // 47: conversation.v1.SessionUpdate.vendor_activity:type_name -> conversation.v1.SessionVendorActivity
+	55,  // 48: conversation.v1.SessionUpdate.plan_usage:type_name -> conversation.v1.SessionPlanUsage
+	32,  // 49: conversation.v1.SessionUpdate.keepalive_failed:type_name -> conversation.v1.SessionKeepaliveFailed
+	15,  // 50: conversation.v1.SessionUpdate.response_wait:type_name -> conversation.v1.SessionResponseWait
+	123, // 51: conversation.v1.SessionResponseWait.turn:type_name -> conversation.v1.TurnId
+	16,  // 52: conversation.v1.SessionResponseWait.awaiting:type_name -> conversation.v1.SessionResponseWaitAwaiting
+	17,  // 53: conversation.v1.SessionResponseWait.answered:type_name -> conversation.v1.SessionResponseWaitAnswered
+	123, // 54: conversation.v1.SessionJoinWithdrawn.turn:type_name -> conversation.v1.TurnId
+	123, // 55: conversation.v1.SessionJoinWithdrawn.into:type_name -> conversation.v1.TurnId
+	23,  // 56: conversation.v1.SessionVendorErrorRetry.scheduled:type_name -> conversation.v1.SessionVendorErrorRetryScheduled
+	22,  // 57: conversation.v1.SessionVendorErrorRetry.attempting:type_name -> conversation.v1.SessionVendorErrorRetryAttempting
+	24,  // 58: conversation.v1.SessionVendorErrorRetry.awaiting_network:type_name -> conversation.v1.SessionVendorErrorRetryAwaitingNetwork
+	21,  // 59: conversation.v1.SessionVendorErrorRetry.abandoned:type_name -> conversation.v1.SessionVendorErrorRetryAbandoned
+	123, // 60: conversation.v1.SessionVendorErrorRetryAbandoned.failed_turn:type_name -> conversation.v1.TurnId
+	123, // 61: conversation.v1.SessionRollbackSettled.dropped_turns:type_name -> conversation.v1.TurnId
+	26,  // 62: conversation.v1.SessionRollbackSettled.resumed_at_cut:type_name -> conversation.v1.SessionRollbackResumedAtCut
+	27,  // 63: conversation.v1.SessionRollbackSettled.refused:type_name -> conversation.v1.SessionRollbackRefused
+	28,  // 64: conversation.v1.SessionRollbackSettled.failed:type_name -> conversation.v1.SessionRollbackFailed
+	30,  // 65: conversation.v1.SessionCacheLapse.gated:type_name -> conversation.v1.SessionCacheLapseGated
+	31,  // 66: conversation.v1.SessionCacheLapse.ungated:type_name -> conversation.v1.SessionCacheLapseUngated
+	34,  // 67: conversation.v1.SessionNetworkResumeWaits.waits:type_name -> conversation.v1.SessionNetworkResumeWait
+	130, // 68: conversation.v1.SessionNetworkResumeWait.work:type_name -> conversation.v1.DetachedWorkId
+	130, // 69: conversation.v1.SessionNetworkResumeOutcome.work:type_name -> conversation.v1.DetachedWorkId
+	36,  // 70: conversation.v1.SessionNetworkResumeOutcome.resumed:type_name -> conversation.v1.SessionNetworkResumeResumed
+	37,  // 71: conversation.v1.SessionNetworkResumeOutcome.gave_up:type_name -> conversation.v1.SessionNetworkResumeGaveUp
+	38,  // 72: conversation.v1.SessionNetworkResumeOutcome.abandoned:type_name -> conversation.v1.SessionNetworkResumeAbandoned
+	1,   // 73: conversation.v1.SessionCompactionProgress.phase:type_name -> conversation.v1.SessionCompactionPhase
+	40,  // 74: conversation.v1.SessionCompactionProgress.spend:type_name -> conversation.v1.SessionCompactionSpend
+	120, // 75: conversation.v1.SessionCompactionSpend.model:type_name -> conversation.v1.AgentModel
+	131, // 76: conversation.v1.SessionCompacting.compaction:type_name -> conversation.v1.CompactionId
+	44,  // 77: conversation.v1.SessionRateLimitStatus.allowed:type_name -> conversation.v1.SessionRateLimitAllowed
+	45,  // 78: conversation.v1.SessionRateLimitStatus.allowed_warning:type_name -> conversation.v1.SessionRateLimitAllowedWarning
+	46,  // 79: conversation.v1.SessionRateLimitStatus.rejected:type_name -> conversation.v1.SessionRateLimitRejected
+	47,  // 80: conversation.v1.SessionRateLimitStatus.rate_limit_type:type_name -> conversation.v1.SessionRateLimitType
+	54,  // 81: conversation.v1.SessionRateLimitStatus.overage:type_name -> conversation.v1.SessionRateLimitOverage
+	48,  // 82: conversation.v1.SessionRateLimitType.five_hour:type_name -> conversation.v1.SessionRateLimitWindowFiveHour
+	49,  // 83: conversation.v1.SessionRateLimitType.seven_day:type_name -> conversation.v1.SessionRateLimitWindowSevenDay
+	50,  // 84: conversation.v1.SessionRateLimitType.seven_day_opus:type_name -> conversation.v1.SessionRateLimitWindowSevenDayOpus
+	51,  // 85: conversation.v1.SessionRateLimitType.seven_day_sonnet:type_name -> conversation.v1.SessionRateLimitWindowSevenDaySonnet
+	52,  // 86: conversation.v1.SessionRateLimitType.seven_day_overage_included:type_name -> conversation.v1.SessionRateLimitWindowSevenDayOverageIncluded
+	53,  // 87: conversation.v1.SessionRateLimitType.overage:type_name -> conversation.v1.SessionRateLimitWindowOverage
+	44,  // 88: conversation.v1.SessionRateLimitOverage.allowed:type_name -> conversation.v1.SessionRateLimitAllowed
+	45,  // 89: conversation.v1.SessionRateLimitOverage.allowed_warning:type_name -> conversation.v1.SessionRateLimitAllowedWarning
+	46,  // 90: conversation.v1.SessionRateLimitOverage.rejected:type_name -> conversation.v1.SessionRateLimitRejected
+	60,  // 91: conversation.v1.SessionPlanUsage.seven_day:type_name -> conversation.v1.SessionPlanUsageWindow
+	60,  // 92: conversation.v1.SessionPlanUsage.seven_day_opus:type_name -> conversation.v1.SessionPlanUsageWindow
+	60,  // 93: conversation.v1.SessionPlanUsage.seven_day_sonnet:type_name -> conversation.v1.SessionPlanUsageWindow
+	56,  // 94: conversation.v1.SessionPlanUsage.monthly_spend:type_name -> conversation.v1.SessionPlanUsageMonthlySpend
+	59,  // 95: conversation.v1.SessionPlanUsageMonthlySpend.spent:type_name -> conversation.v1.SessionMoney
+	57,  // 96: conversation.v1.SessionPlanUsageMonthlySpend.capped:type_name -> conversation.v1.SessionPlanUsageMonthlySpendCapped
+	58,  // 97: conversation.v1.SessionPlanUsageMonthlySpend.uncapped:type_name -> conversation.v1.SessionPlanUsageMonthlySpendUncapped
+	59,  // 98: conversation.v1.SessionPlanUsageMonthlySpendCapped.limit:type_name -> conversation.v1.SessionMoney
+	63,  // 99: conversation.v1.SessionQueryDied.unexpected_eof:type_name -> conversation.v1.SessionQueryUnexpectedEof
+	64,  // 100: conversation.v1.SessionQueryDied.iterator_failure:type_name -> conversation.v1.SessionQueryIteratorFailure
+	121, // 101: conversation.v1.SessionPermissionModeChanged.permission_mode:type_name -> conversation.v1.AgentPermissionMode
+	130, // 102: conversation.v1.SessionLiveWork.live_work:type_name -> conversation.v1.DetachedWorkId
+	68,  // 103: conversation.v1.SessionVendorActivity.idle:type_name -> conversation.v1.SessionVendorActivityIdle
+	69,  // 104: conversation.v1.SessionVendorActivity.busy:type_name -> conversation.v1.SessionVendorActivityBusy
+	120, // 105: conversation.v1.SessionModelChanged.effective_model:type_name -> conversation.v1.AgentModel
+	132, // 106: conversation.v1.SessionEffortChanged.effective_effort:type_name -> conversation.v1.AgentEffortLevel
+	74,  // 107: conversation.v1.SessionFastMode.on:type_name -> conversation.v1.SessionFastModeOn
+	75,  // 108: conversation.v1.SessionFastMode.off:type_name -> conversation.v1.SessionFastModeOff
+	73,  // 109: conversation.v1.SessionFastMode.cooldown:type_name -> conversation.v1.SessionFastModeCooldown
+	80,  // 110: conversation.v1.SessionMcpServer.connected:type_name -> conversation.v1.SessionMcpServerConnected
+	81,  // 111: conversation.v1.SessionMcpServer.failed:type_name -> conversation.v1.SessionMcpServerFailed
+	77,  // 112: conversation.v1.SessionMcpServer.needs_auth:type_name -> conversation.v1.SessionMcpServerNeedsAuth
+	78,  // 113: conversation.v1.SessionMcpServer.pending:type_name -> conversation.v1.SessionMcpServerPending
+	79,  // 114: conversation.v1.SessionMcpServer.disabled:type_name -> conversation.v1.SessionMcpServerDisabled
+	83,  // 115: conversation.v1.SessionDiagnostics.healthy:type_name -> conversation.v1.SessionHealthy
+	84,  // 116: conversation.v1.SessionDiagnostics.unhealthy:type_name -> conversation.v1.SessionUnhealthy
+	92,  // 117: conversation.v1.SessionDiagnostics.degraded_windows:type_name -> conversation.v1.SessionDegradedWindow
+	85,  // 118: conversation.v1.SessionUnhealthy.faults:type_name -> conversation.v1.SessionFault
+	86,  // 119: conversation.v1.SessionFault.store_unreachable:type_name -> conversation.v1.SessionFaultStoreUnreachable
+	87,  // 120: conversation.v1.SessionFault.converter_defect:type_name -> conversation.v1.SessionFaultConverterDefect
+	88,  // 121: conversation.v1.SessionFault.log_sink_poisoned:type_name -> conversation.v1.SessionFaultLogSinkPoisoned
+	89,  // 122: conversation.v1.SessionFault.keepalive_failed:type_name -> conversation.v1.SessionFaultKeepaliveFailed
+	90,  // 123: conversation.v1.SessionFault.vendor_query_failed:type_name -> conversation.v1.SessionFaultVendorQueryFailed
+	91,  // 124: conversation.v1.SessionFault.network_unreachable:type_name -> conversation.v1.SessionFaultNetworkUnreachable
+	93,  // 125: conversation.v1.SessionDegradedWindow.open:type_name -> conversation.v1.SessionDegradedOpen
+	94,  // 126: conversation.v1.SessionDegradedWindow.closed:type_name -> conversation.v1.SessionDegradedClosed
+	96,  // 127: conversation.v1.SessionKilled.idle:type_name -> conversation.v1.SessionKilledIdle
+	97,  // 128: conversation.v1.SessionKilled.forced:type_name -> conversation.v1.SessionKilledForced
+	123, // 129: conversation.v1.SessionKilledForced.interrupted_turn:type_name -> conversation.v1.TurnId
+	130, // 130: conversation.v1.SessionKilledForced.stopped_work:type_name -> conversation.v1.DetachedWorkId
+	123, // 131: conversation.v1.SessionLive.turn_in_flight:type_name -> conversation.v1.TurnId
+	130, // 132: conversation.v1.SessionLive.live_work:type_name -> conversation.v1.DetachedWorkId
+	67,  // 133: conversation.v1.SessionLive.vendor_activity:type_name -> conversation.v1.SessionVendorActivity
+	100, // 134: conversation.v1.SessionContextUsage.categories:type_name -> conversation.v1.SessionContextCategory
+	101, // 135: conversation.v1.SessionContextUsage.memory_files:type_name -> conversation.v1.SessionContextMemoryFile
+	102, // 136: conversation.v1.SessionContextUsage.mcp_tools:type_name -> conversation.v1.SessionContextMcpTool
+	103, // 137: conversation.v1.SessionContextUsage.deferred_builtin_tools:type_name -> conversation.v1.SessionContextDeferredBuiltinTool
+	104, // 138: conversation.v1.SessionContextUsage.system_tools:type_name -> conversation.v1.SessionContextSystemTool
+	105, // 139: conversation.v1.SessionContextUsage.system_prompt_sections:type_name -> conversation.v1.SessionContextSystemPromptSection
+	106, // 140: conversation.v1.SessionContextUsage.agents:type_name -> conversation.v1.SessionContextAgent
+	107, // 141: conversation.v1.SessionContextUsage.slash_commands:type_name -> conversation.v1.SessionContextSlashCommands
+	108, // 142: conversation.v1.SessionContextUsage.skills:type_name -> conversation.v1.SessionContextSkills
+	110, // 143: conversation.v1.SessionContextUsage.message_breakdown:type_name -> conversation.v1.SessionContextMessageBreakdown
+	113, // 144: conversation.v1.SessionContextUsage.api_usage:type_name -> conversation.v1.SessionContextApiUsage
+	109, // 145: conversation.v1.SessionContextSkills.skill_frontmatter:type_name -> conversation.v1.SessionContextSkillFrontmatter
+	111, // 146: conversation.v1.SessionContextMessageBreakdown.tool_calls_by_type:type_name -> conversation.v1.SessionContextToolCallsByType
+	112, // 147: conversation.v1.SessionContextMessageBreakdown.attachments_by_type:type_name -> conversation.v1.SessionContextAttachmentsByType
+	115, // 148: conversation.v1.LockHolderFailure.spawn_failed:type_name -> conversation.v1.LockHolderSpawnFailed
+	116, // 149: conversation.v1.LockHolderFailure.exited:type_name -> conversation.v1.LockHolderExited
+	117, // 150: conversation.v1.LockHolderFailure.signaled:type_name -> conversation.v1.LockHolderSignaled
+	118, // 151: conversation.v1.LockHolderFailure.misanswered:type_name -> conversation.v1.LockHolderMisanswered
+	119, // 152: conversation.v1.LockHolderFailure.silent:type_name -> conversation.v1.LockHolderSilent
+	153, // [153:153] is the sub-list for method output_type
+	153, // [153:153] is the sub-list for method input_type
+	153, // [153:153] is the sub-list for extension type_name
+	153, // [153:153] is the sub-list for extension extendee
+	0,   // [0:153] is the sub-list for field type_name
 }
 
 func init() { file_conversation_v1_session_proto_init() }
