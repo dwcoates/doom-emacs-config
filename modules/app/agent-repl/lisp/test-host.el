@@ -6957,3 +6957,40 @@ ReportUserInteraction and SelectWorkspace that way, each refused
         (should (agent-repl-test-host--logged-p
                  :info (format "elisp.host.dead-connection ws=ws-1 recorded=%s address=\"127.0.0.1:59704\" live=%s"
                                (agent-repl-host--conn-id dead) (agent-repl-host--conn-id live))))))))
+
+;; Regression, deploy 2026-12-06T01:58:56Z: a workspace torn down while its
+;; held ReportPageState was in flight had that call answered `not_yet_adopted'
+;; after the forget, and the refusal's walk wrote a host entry with no ref and
+;; failed at the adopt (`elisp.host.adopt-without-ref').
+
+(ert-deftest agent-repl-test-host-a-handover-refusal-after-the-forget-walks-nothing ()
+  "A handover refusal for a forgotten workspace is recorded and dropped."
+  (dolist (arm (list (list :arm :not-yet-adopted)
+                     (list :arm :transferring-away :value (list :address "127.0.0.1:9100"))))
+    (agent-repl-test-host--with-harness
+      ;; Arrange
+      (agent-repl-test-host--subscribe "ws-1")
+      (agent-repl-host-forget "ws-1")
+      (let ((calls (length agent-repl-test-host--calls)))
+        ;; Act
+        (agent-repl-host-handle-refusal "ws-1" arm)
+        ;; Assert
+        (should (agent-repl-test-host--logged-p :info "elisp.host.refusal-after-forget ws=ws-1"))
+        (should-not (agent-repl-test-host--logged-p :error "adopt-without-ref"))
+        (should-not (agent-repl-host--entry "ws-1"))
+        (should (= calls (length agent-repl-test-host--calls)))))))
+
+(ert-deftest agent-repl-test-host-a-handover-refusal-for-a-viewed-workspace-still-walks ()
+  "The forget check leaves a viewed workspace's refusal walking its adopt."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe "ws-1")
+    (let ((walked nil))
+      (cl-letf (((symbol-function 'agent-repl-host--reattach)
+                 (lambda (ws _new claim trigger &optional _on-settled)
+                   (setq walked (list ws claim trigger)))))
+        ;; Act
+        (agent-repl-host-handle-refusal "ws-1" (list :arm :not-yet-adopted))
+        ;; Assert
+        (should (equal walked '("ws-1" :adopt "not-yet-adopted")))
+        (should-not (agent-repl-test-host--logged-p :info "refusal-after-forget"))))))
