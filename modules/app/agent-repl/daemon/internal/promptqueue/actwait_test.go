@@ -189,3 +189,54 @@ func TestSettleRetiredAnswersByHowTheEntryWasRetired(t *testing.T) {
 		})
 	}
 }
+
+// AN AWAITED ACT THE SHIM'S STAND-DOWN CUT KEEPS ITS WAIT: the act is held for
+// the next session, so its caller is answered once that session applies it,
+// never with the stand-down, whether the act ran at once or from its hold.
+func TestAnAwaitedActTheShimsStandDownCutAnswersOnceTheNextSessionAppliesIt(t *testing.T) {
+	tests := []struct {
+		name    string
+		arrange func(h *harness)
+		cut     func(h *harness)
+	}{
+		{name: "an act run at once", arrange: func(h *harness) { h.sender.setModelErr = stoodDownUnderTheCall }},
+		{name: "an act delivered from its hold",
+			arrange: func(h *harness) { running(t, h, "running-turn", "the running work") },
+			cut: func(h *harness) {
+				h.sender.setModelErr = stoodDownUnderTheCall
+				h.watcher.idle()
+				h.q.OnTurnEnded(theWorkspace, "running-turn", wsm.CloseCompleted)
+			}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			tt.arrange(h)
+			answer := submitAwaited(t, h, context.Background(), awaitedSwitch("switch"))
+			if tt.cut != nil {
+				tt.cut(h)
+			}
+			select {
+			case err := <-answer:
+				t.Fatalf("SubmitSessionAct answered %v under the stand-down, want it still waiting", err)
+			default:
+			}
+			if !waitingOn(h, "switch") {
+				t.Fatal("the wait was dropped by the stand-down")
+			}
+
+			// Act
+			h.sender.setModelErr = nil
+			h.q.ReleaseReconnectHolds(theWorkspace)
+
+			// Assert
+			if err := <-answer; err != nil {
+				t.Fatalf("SubmitSessionAct = %v, want the switch the next session applied", err)
+			}
+			if len(h.sender.models) != 1 || h.sender.models[0] != "sonnet" {
+				t.Fatalf("models = %v, want the switch applied once the session came up", h.sender.models)
+			}
+		})
+	}
+}

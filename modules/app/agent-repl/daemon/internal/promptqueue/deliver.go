@@ -40,6 +40,9 @@ func (q *queue) deliver(ctx context.Context, d *delivery, sub Submission, sender
 			"session_act": sub.Act.Kind, "value": sub.Act.Value,
 		})
 		err := q.runAct(ctx, d, actOfHeld(sub), sub.claims(), log)
+		if actStaysHeld(err) {
+			return q.holdActForReconnect(ctx, sub, err, log)
+		}
 		q.actWaits.settle(sub.Turn, err)
 		if err != nil {
 			return Disposition{}, err
@@ -423,7 +426,7 @@ func (q *queue) holdForReconnect(ctx context.Context, sub Submission, cause erro
 // hold, so the session's next coming up delivers it: a new hold recorded, or
 // the standing one SUB was delivered from re-stamped (sub.fromHold). It is
 // the one shape a prompt and a session act take when the shim could not take
-// them (holdForReconnect).
+// them (holdForReconnect, holdActForReconnect).
 func (q *queue) holdUntilReconnect(ctx context.Context, sub Submission, log dlog.Logger) (Disposition, error) {
 	if !sub.fromHold {
 		return q.hold(ctx, sub, "", &leaseHold{kind: wsm.HoldReconnect}, log)
