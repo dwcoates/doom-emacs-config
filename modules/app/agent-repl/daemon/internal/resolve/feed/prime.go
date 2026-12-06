@@ -16,7 +16,8 @@ import (
 // A WORKSPACE IS PRIMED BEFORE THE MUTEX IS TAKEN FOR IT (storework.go). The
 // facts the feed loads once per workspace, and per process, are read here,
 // off the resolver's mutex: its log sink (through the registry), its durable
-// rows, its three answered turn sets, and the pull requests its text named.
+// rows, its three answered turn sets, its open turns, and the pull requests
+// its text named.
 // Under the mutex they are only installed: logger, state and knownPulls take
 // them from the primed entry, and a workspace first needed under the mutex
 // without one is an invariant violation that panics, naming it.
@@ -36,6 +37,10 @@ type primedWorkspace struct {
 	pulls      []pullrefs.Ref
 	pullsErr   error
 	pullsRead  time.Duration
+	// openTurns are the workspace's turns open when it was primed, as the
+	// prompt queue recorded them; openTurnsErr is that read's failure.
+	openTurns    []wsm.Turn
+	openTurnsErr error
 
 	// mu guards the logger, which is resolved again by every prime until it
 	// resolves for good (a cancelled registry read is retried).
@@ -113,6 +118,16 @@ func (r *resolver) readPrimed(ws ids.WorkspaceID, entry *primedWorkspace) {
 		}
 		turns, err := store(ctx, ws)
 		entry.turnSets[name] = primedTurnSet{turns: turns, err: err}
+	}
+	if r.deps.OpenTurns != nil {
+		entry.openTurns, entry.openTurnsErr = r.deps.OpenTurns(ctx, ws)
+		// THE SENDERS THE OPEN TURNS RECORDED ARE NAMED NOW, off the mutex
+		// (names.go), since their prompts may be drawn under it.
+		for _, t := range entry.openTurns {
+			if t.SentBy != nil {
+				r.readNames(*t.SentBy)
+			}
+		}
 	}
 	if r.deps.PullReferences != nil {
 		asked := r.deps.Now()

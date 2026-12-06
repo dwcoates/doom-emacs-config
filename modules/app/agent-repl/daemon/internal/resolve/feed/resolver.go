@@ -793,6 +793,7 @@ func (r *resolver) state(ws ids.WorkspaceID) *wsState {
 	r.restoreRolledBack(s, entry)
 	r.restoreSignedIn(s, entry)
 	r.restoreReconnected(s, entry)
+	r.restoreOpenTurns(s, entry)
 	return s
 }
 

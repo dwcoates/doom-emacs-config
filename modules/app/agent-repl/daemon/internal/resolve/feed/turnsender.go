@@ -15,9 +15,10 @@ import (
 // `agent-repld workspace prompt`) is headed the way every agent-to-agent
 // prompt is (agentaddress.go): a left arrow, then the sending workspace's
 // name. The sender is a DAEMON fact, recorded on the turn (wsm.Turn.SentBy):
-// the prompt queue hands it here as it records the turn (SenderTurn), and a
-// replay reads it back (Deps.TurnSenders) into the same table, so the live row
-// and every replayed one are headed from one fact.
+// the prompt queue hands it here as it records the turn (SenderTurn), a
+// replay reads it back (Deps.TurnSenders), and a turn an earlier daemon
+// opened is read from its record at prime (openturns.go), all into the same
+// table, so the live row and every replayed one are headed from one fact.
 
 // unnamedWorkspaceSender is the stand-in for a sending workspace the daemon
 // recorded but cannot name. An identity is never invented to fill it.
@@ -66,8 +67,9 @@ func (r *resolver) PromptHeader(ws ids.WorkspaceID, turn ids.TurnID, origin conv
 // AN AGENT-SENT TURN WITH NO RECORDED SENDER is drawn under the unnamed arm,
 // which says the daemon cannot name the sender, and recorded at ERROR: every
 // agent-sent turn is recorded with its sender (wsm refuses one without), so
-// the gap is a failed read of the turn records (recordedSenders has recorded
-// it) or a defect, never a prompt with no sender.
+// the gap is a failed read of the turn records (recordedSenders or
+// restoreOpenTurns has recorded it) or a defect, never a prompt with no
+// sender.
 func (r *resolver) promptHeader(s *wsState, turn ids.TurnID, origin conversationv1.PromptOrigin) *frontendv1.FeedAgentPromptAddress {
 	if origin != conversationv1.PromptOrigin_PROMPT_ORIGIN_AGENT_SENT {
 		return nil
