@@ -161,12 +161,23 @@ func NormalizeFunction(full string) string {
 		return pkg + ".init"
 	}
 	segments := splitSegments(rest)
-	kept := segments[:0]
+	end := len(segments)
 	for i, s := range segments {
 		if i > 0 && closureSegment.MatchString(s) {
+			end = i
 			break
 		}
-		kept = append(kept, s)
+	}
+	kept := segments[:end]
+	// A closure nested in a closure that was inlined into its parent is
+	// spelled with the parent's name twice ("pkg.TestX.TestX.func1.func2",
+	// "pkg.(*T).M.(*T).M.func1.func2"): the name repeated, then two closure
+	// segments. Keep one copy.
+	if end < len(segments)-1 && closureSegment.MatchString(segments[end+1]) && end%2 == 0 && end >= 2 {
+		half := end / 2
+		if strings.Join(kept[:half], ".") == strings.Join(kept[half:], ".") {
+			kept = kept[:half]
+		}
 	}
 	return pkg + "." + strings.Join(kept, ".")
 }
