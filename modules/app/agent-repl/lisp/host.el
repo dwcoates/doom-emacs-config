@@ -2830,9 +2830,22 @@ adopting daemon answering before its adoption landed.  Any other arm is
 not a handover refusal and is a contract breach.
 
 The adopt\='s own answer comes back through the adopt path\='s arms, never
-through here, so a repeated refusal cannot recurse into a loop."
+through here, so a repeated refusal cannot recurse into a loop.
+
+A REFUSAL FOR A WORKSPACE THIS EDITOR HAS FORGOTTEN WALKS NOTHING.  The
+calls held for a workspace go out when its tab is torn down
+\(`agent-repl-host-forget\'), and a handover may answer one of them after
+the forget; a `not_yet_adopted\' retry timer may fire after it too.  A
+walk begun then would write a host entry for a workspace with no ref
+\(`agent-repl-host--begin-walk\') and fail at the adopt
+\(`elisp.host.adopt-without-ref\', deploy 2026-12-06T01:58:56Z:
+sidebar-space-wire was torn down while its ReportPageState was in
+flight).  The refusal is news about a workspace that is no longer viewed,
+so it is recorded and dropped."
   (let ((arm (plist-get arm-plist :arm))
         (value (plist-get arm-plist :value)))
+    (if (null (agent-repl-host--entry ws))
+        (agent-repl--info ws "elisp.host.refusal-after-forget ws={ws} arm={arm}" :ws ws :arm (prin1-to-string arm))
     (pcase arm
       (:transferring-away
        (let ((address (plist-get value :address)))
@@ -2848,7 +2861,7 @@ through here, so a repeated refusal cannot recurse into a loop."
        (agent-repl--info ws "elisp.host.not-yet-adopted ws={ws}" :ws ws)
        (agent-repl-host--reattach ws (agent-repl-link-primary) :adopt "not-yet-adopted"))
       (_
-       (agent-repl--error ws "elisp.host.unknown-refusal-arm ws={ws} arm={arm}" :ws ws :arm (prin1-to-string arm))))))
+       (agent-repl--error ws "elisp.host.unknown-refusal-arm ws={ws} arm={arm}" :ws ws :arm (prin1-to-string arm)))))))
 
 ;;;; ---- The two relayed acts ----
 

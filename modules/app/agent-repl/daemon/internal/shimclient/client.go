@@ -317,6 +317,33 @@ func standDownOrdered(err error) error {
 	return fmt.Errorf("%w: %w", ErrStandDownOrdered, err)
 }
 
+// handedOver wraps a shim call's failure as one that failed after the
+// handover of its shim to a successor daemon, keeping the transport error in
+// the chain. A detached client's shim is the successor's: whatever ends a
+// call still in flight on it after the Detach (the successor's own stop of
+// the shim, as measured) is not this daemon's fault.
+//
+// MEASURED, deploy 2026-12-06T01:58:56Z. A 47s SummarizeConversation (a cold
+// gate's compaction) was in flight when the handover detached its shim; three
+// seconds later the successor, having adopted the shim parked at its gate,
+// stopped it ("a cold gate runs no shim"), and the call came back
+// `unavailable: unexpected EOF`. It was recorded as a fault by this client, by
+// the summarize step, by the cold gate's answer and by the gate pass, and
+// opened a cold_gate_reopen_failed fault, on a daemon that had already handed
+// the workspace over.
+func handedOver(err error) error {
+	return fmt.Errorf("%w: %w", ErrDetached, err)
+}
+
+// isDetached answers whether Detach has run: the shim is the successor's from
+// then on, so a call that fails after it failed on a shim this daemon no
+// longer supervises.
+func (c *client) isDetached() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.detached
+}
+
 // StandingDown answers the stand-down latch. It is the shim's own record that
 // THIS DAEMON asked it to end its session, and it is read by every consumer
 // that must tell a teardown it ordered from one that happened to it.
@@ -1919,6 +1946,13 @@ func unary[Req any, Resp any](
 			c.log.Info(operation, "the shim call ended in a stand-down this daemon ordered", fields)
 			return nil, standDownOrdered(err)
 		}
+		// A CALL THAT FAILED AFTER THE HANDOVER IS NOT A FAULT EITHER: the
+		// shim it was in flight to is the successor's since the Detach, so
+		// whatever ended it is not this daemon's (handedOver).
+		if c.isDetached() {
+			c.log.Info(operation, "the shim call ended in the handover of its shim to a successor; this daemon closed the link itself", fields)
+			return nil, handedOver(err)
+		}
 		// A CALL ITS OWN CALLER ABANDONED IS NOT A FAULT (callerAbandoned).
 		// MEASURED, daemon integration run 2026-10-14: a handover's exit
 		// cancelled the cache-lapse keeper's keep-alive call, recorded here at
@@ -2001,6 +2035,13 @@ func (c *client) refusedOpen(ctx context.Context, verb string, err error) error 
 	if c.StandingDown() {
 		c.log.Info(operation, "the stream open ended in a stand-down this daemon ordered", c.standDownFields(fields))
 		refused.Err = standDownOrdered(err)
+		return refused
+	}
+	// AN OPEN AFTER THE HANDOVER'S DETACH IS NOT A REFUSAL EITHER: the shim
+	// it asked is the successor's (handedOver).
+	if c.isDetached() {
+		c.log.Info(operation, "the stream open ended in the handover of its shim to a successor; this daemon closed the link itself", fields)
+		refused.Err = handedOver(err)
 		return refused
 	}
 	// AN OPEN ITS OWN CALLER ABANDONED IS NOT A REFUSAL (callerAbandoned).
