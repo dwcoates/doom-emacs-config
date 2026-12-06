@@ -36,6 +36,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/publish"
+	"agent-repld/internal/resolve/viewbind"
 	"agent-repld/internal/sessionwatcher"
 	"agent-repld/internal/viewquiet"
 	"agent-repld/internal/vocab"
@@ -335,6 +336,20 @@ type options struct {
 	// quiet is the lid-closed quiet state's view gate; nil is a gate that is
 	// never quiet (WithQuiet).
 	quiet *viewquiet.Gate
+	// workspaceDir resolves a workspace the topbar was never bound to
+	// (WithWorkspaceDir); nil resolves none.
+	workspaceDir viewbind.Registry
+}
+
+// WithWorkspaceDir sets how the topbar resolves the directory of a workspace
+// it was never bound to: a space's lead whose worktree did not exist at
+// registration or at boot is bound only when its session starts, yet its
+// participant streams open before that (2026-12-06: a row click on
+// space-one-shots set its participants unbound). The registry answers its
+// directory, and a directory since removed routes its records to the
+// central sink.
+func WithWorkspaceDir(resolve viewbind.Registry) Option {
+	return func(o *options) { o.workspaceDir = resolve }
 }
 
 // WithQuiet installs the lid-closed quiet state's view gate: while it stands

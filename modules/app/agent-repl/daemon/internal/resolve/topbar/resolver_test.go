@@ -2,6 +2,7 @@ package topbar
 
 import (
 	"agent-repld/internal/wsm"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -1631,6 +1632,73 @@ func TestAFactForAnUnboundWorkspaceIsRecordedNotACrash(t *testing.T) {
 			(rec.Context["invariant_violation"] == nil || rec.Context["workspace_id"] != "ws-unbound") {
 			t.Fatalf("record = %+v, want the invariant violation named for ws-unbound", rec)
 		}
+	}
+}
+
+// TestAnUnboundWorkspaceIsResolvedThroughTheRegistry pins the topbar's
+// resolution of a workspace it was never bound to (2026-12-06: a row click on
+// a space's lead, whose worktree did not exist at boot, set its participants
+// before its session bound it). The registry binds it; only a workspace the
+// registry cannot answer is the violation, named with its cause and the
+// sink method the frame arrived through.
+func TestAnUnboundWorkspaceIsResolvedThroughTheRegistry(t *testing.T) {
+	tests := []struct {
+		name       string
+		resolve    func(ids.WorkspaceID) (string, error)
+		idLookup   dlog.WorkspaceIDLookup
+		wantErrors int
+		wantDir    string
+	}{
+		{name: "a registered workspace's directory binds it, with no violation",
+			resolve: func(ids.WorkspaceID) (string, error) { return "/tmp/ws-lead", nil }, wantDir: "/tmp/ws-lead"},
+		{name: "a directory since removed routes it centrally, with no violation",
+			resolve:  func(ids.WorkspaceID) (string, error) { return "/tmp/ws-gone", nil },
+			idLookup: func(string) (string, error) { return "", dlog.ErrWorkspaceDirGone }, wantDir: "/tmp/ws-gone"},
+		{name: "a workspace the registry cannot answer is still the violation",
+			resolve: func(ids.WorkspaceID) (string, error) { return "", errors.New("no such workspace") }, wantErrors: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			log := dlog.NewTestSurfaces()
+			if tt.idLookup != nil {
+				log.BindWorkspaceIDs(tt.idLookup)
+			}
+			r, err := newResolver(testColors(), log, WithWorkspaceDir(tt.resolve))
+			if err != nil {
+				t.Fatalf("newResolver: %v", err)
+			}
+
+			// Act
+			r.SetParticipants("ws-unbound", true, true)
+			r.SetParticipants("ws-unbound", true, false)
+
+			// Assert
+			var violations []dlog.Record
+			for _, rec := range log.Records() {
+				if rec.Level == "error" && rec.Operation == "daemon.topbar.unbound_workspace" {
+					violations = append(violations, rec)
+				}
+			}
+			if len(violations) != tt.wantErrors {
+				t.Fatalf("unbound-workspace ERROR records = %d, want %d", len(violations), tt.wantErrors)
+			}
+			if tt.wantErrors > 0 {
+				rec := violations[0]
+				source, _ := rec.Context["source"].([]string)
+				if rec.Context["workspace_id"] != "ws-unbound" || rec.Context["cause"] == nil ||
+					!slices.Contains(source, "agent-repld/internal/resolve/topbar.(*resolver).SetParticipants") {
+					t.Fatalf("record = %+v, want ws-unbound with the registry's cause and SetParticipants in its source", rec)
+				}
+				return
+			}
+			r.mu.Lock()
+			dir := r.states["ws-unbound"].dir
+			r.mu.Unlock()
+			if dir != tt.wantDir {
+				t.Fatalf("bound dir = %q, want %q", dir, tt.wantDir)
+			}
+		})
 	}
 }
 

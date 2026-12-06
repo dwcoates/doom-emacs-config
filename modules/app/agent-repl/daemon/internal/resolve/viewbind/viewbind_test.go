@@ -104,13 +104,37 @@ func TestViolationRecord(t *testing.T) {
 			t.Fatalf("context[%s] = %v, want %v (record %+v)", k, rec.Context[k], w, rec)
 		}
 	}
+	source, _ := rec.Context["source"].([]string)
+	if len(source) == 0 || source[0] != "agent-repld/internal/resolve/viewbind.TestViolationRecord" {
+		t.Fatalf("source = %v, want the stack from Record's caller outward", rec.Context["source"])
+	}
+}
+
+func TestViolationRecordNamesEachFunctionOnce(t *testing.T) {
+	// Arrange
+	surfaces := dlog.NewTestSurfaces()
+	v := Violation{
+		Operation: "daemon.view.unbound_workspace",
+		Message:   logsite.Msg("a view record arrived for a workspace whose directory was never bound"),
+		Invariant: "view resolver frame for a workspace with no bound directory",
+	}
+
+	// Act
+	func() { v.Record(surfaces, "ws-1", errors.New("no such workspace")) }()
+
+	// Assert
+	source, _ := surfaces.Records()[0].Context["source"].([]string)
+	if len(source) < 2 || source[0] != "agent-repld/internal/resolve/viewbind.TestViolationRecordNamesEachFunctionOnce" ||
+		source[1] == source[0] {
+		t.Fatalf("source = %v, want the enclosing test named once for its closure", source)
+	}
 }
 
 // TestEveryViewResolverSharesTheUnboundShape pins that each per-workspace view
 // resolver resolves an unbound workspace and records its violation through
 // this package, never through a hand-rolled copy that could drift from it.
 func TestEveryViewResolverSharesTheUnboundShape(t *testing.T) {
-	for _, view := range []string{"footer"} {
+	for _, view := range []string{"footer", "topbar"} {
 		t.Run(view, func(t *testing.T) {
 			// Arrange
 			src, err := os.ReadFile(filepath.Join("..", view, "resolver.go"))

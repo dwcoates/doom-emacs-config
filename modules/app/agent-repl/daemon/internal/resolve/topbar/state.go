@@ -54,7 +54,8 @@ type wsState struct {
 	// quietStale records that a fact moved while the quiet gate stood, so
 	// leaving it publishes this strip once (followQuiet).
 	quietStale bool
-	// dir is the workspace directory, bound before any frame arrives.
+	// dir is the workspace directory, bound at registration or resolved
+	// through the registry at the first frame (resolveUnboundLocked).
 	dir string
 	// log is the workspace-bound logger, nil until the directory is bound.
 	log dlog.Logger

@@ -213,7 +213,8 @@ func (r *resolver) RetryStanding(ws ids.WorkspaceID) bool {
 // logOf answers the workspace's logger. Every workspace is bound
 // (SetWorkspaceDir) at registration or resolvable through the registry
 // (resolveUnboundLocked), so a frame for one that is neither is an invariant
-// violation: it is recorded at ERROR, with the registry's cause,
+// violation: it is recorded at ERROR, with the registry's cause and the
+// frame's source (viewbind.Violation),
 // on the global sink, the only one that exists before a directory is known,
 // and the frame is served on that sink.
 //

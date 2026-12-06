@@ -14,6 +14,7 @@ package viewbind
 import (
 	"errors"
 	"fmt"
+	"runtime"
 
 	"agentrepl/logging/logsite"
 
@@ -57,12 +58,41 @@ type Violation struct {
 
 // Record records the violation for WS at ERROR on the global sink, the only
 // one that exists before a directory is known, naming CAUSE, why the registry
-// could not resolve it.
+// could not resolve it, and the frame's source: the call stack that met it,
+// from Record's caller outward (source).
 func (v Violation) Record(surfaces dlog.Surfaces, ws ids.WorkspaceID, cause error) {
 	surfaces.Global().Log(dlog.LevelError, v.Operation, v.Message, dlog.Context{
 		"workspace_id":        string(ws),
+		"source":              source(),
 		"invariant_violation": v.Invariant,
 		"remediation":         "call SetWorkspaceDir at registration",
 		"cause":               cause.Error(),
 	})
+}
+
+// sourceDepth bounds the frames source names. A frame meets an unbound
+// workspace a few calls inside its resolver (the logger lookup, mutate, an
+// apply closure, a sink method), and the record must reach past them to the
+// sink method the frame arrived through and the code that sent it.
+const sourceDepth = 16
+
+// source names the call stack Record was called on, innermost first, from
+// Record's caller outward: each function normalized
+// (logsite.NormalizeFunction), so a closure is named by the function it is
+// written in, and a run of one function is named once.
+func source() []string {
+	var pcs [sourceDepth]uintptr
+	// Skip runtime.Callers, source and Record.
+	n := runtime.Callers(3, pcs[:])
+	frames := runtime.CallersFrames(pcs[:n])
+	var out []string
+	for {
+		frame, more := frames.Next()
+		if fn := logsite.NormalizeFunction(frame.Function); len(out) == 0 || out[len(out)-1] != fn {
+			out = append(out, fn)
+		}
+		if !more {
+			return out
+		}
+	}
 }
