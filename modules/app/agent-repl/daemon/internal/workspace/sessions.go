@@ -1808,8 +1808,8 @@ func (f *Fleet) timedStart(
 		// twice: the held entry is what every later bring-up finds first. A
 		// shim taken from this start meanwhile (a handover's transfer, a
 		// kill) is not this start's to keep.
-		if !f.holds(ws, client) {
-			return fmt.Errorf("start session for %q: %w: %w", ws, ErrShimTaken, err)
+		if taken := f.shimTakenFrom(ws, client, err); taken != nil {
+			return taken
 		}
 		log.Info(opBringUp, "the failed start's shim stays held with no session; the next start reuses it", dlog.Context{
 			"shim_pid": client.PID(), "cause": err.Error(),
@@ -2043,6 +2043,12 @@ func (f *Fleet) resumeThrough(ctx context.Context, log dlog.Logger, ws ids.Works
 	finishRun()
 	stopPhases()
 	if err != nil {
+		// A RE-OPEN WHOSE SHIM THE HANDOVER TOOK serves nothing, and says
+		// so as the cold start's bring-up does (shimTakenFrom), so the
+		// gate's answer reads it as abandoned rather than failed.
+		if taken := f.shimTakenFrom(ws, session.client, err); taken != nil {
+			return taken
+		}
 		return err
 	}
 	if started == nil {
@@ -3136,6 +3142,14 @@ func (f *Fleet) askToStartSession(ctx context.Context, log dlog.Logger, ws ids.W
 				dlog.Context{"cause": err.Error()})
 			return nil, fmt.Errorf("start session for %q: %w", ws, err)
 		}
+		// A START THAT FAILED AFTER THE HANDOVER IS NOT A FAILED START
+		// EITHER: its shim is the successor's since the Detach
+		// (shimTakenFrom).
+		if errors.Is(err, shimclient.ErrDetached) {
+			log.Info(opBringUp, "the StartSession call ended in the handover of its shim to a successor",
+				dlog.Context{"cause": err.Error()})
+			return nil, fmt.Errorf("start session for %q: %w", ws, err)
+		}
 		// A START ITS CALLER WENT AWAY FROM IS NOT A FAILED START either: the
 		// daemon's exit, or a teardown that forgot the workspace, ended the
 		// bring-up's context before the shim answered. The shim client has
@@ -4156,6 +4170,27 @@ func (f *Fleet) holds(ws ids.WorkspaceID, client shimclient.Client) bool {
 	defer f.mu.RUnlock()
 	session, ok := f.sessions[ws]
 	return ok && session.client == client
+}
+
+// shimTakenFrom answers ERR, a start's failure on CLIENT, wrapped as
+// ErrShimTaken when the shim was taken from that start while it ran, and nil
+// when the start still holds it. It is taken when the fleet no longer holds
+// CLIENT (a handover's transfer, a kill), and when the call itself failed
+// after the handover's Detach (shimclient.ErrDetached): a handover that
+// lands between the fleet's release of the entry and the call's return is
+// caught by the first, and a call that failed on the handed-over shim before
+// the entry was released by the second. Every start path labels its failure through this
+// one function (the cold start's bring-up and the cold gate's re-open), so
+// the cold gate's abandoned arm (ErrShimTaken) reads the same event
+// however the handover interleaved with the call.
+func (f *Fleet) shimTakenFrom(ws ids.WorkspaceID, client shimclient.Client, err error) error {
+	if err == nil {
+		return nil
+	}
+	if f.holds(ws, client) && !errors.Is(err, shimclient.ErrDetached) {
+		return nil
+	}
+	return fmt.Errorf("start session for %q: %w: %w", ws, ErrShimTaken, err)
 }
 
 // noteSessionStarted marks the workspace's installed client as one whose shim

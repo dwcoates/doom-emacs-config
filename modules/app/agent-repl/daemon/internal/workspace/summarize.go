@@ -103,6 +103,13 @@ func (f *Fleet) summarize(ctx context.Context, log dlog.Logger, ws ids.Workspace
 			log.Info(opSummarize, "the SummarizeConversation call ended in a stand-down this daemon ordered", dlog.WithCause(fields, err))
 			return nil, fmt.Errorf("summarize before the start for %q: %w", ws, err)
 		}
+		// A SUMMARY THAT FAILED AFTER THE HANDOVER is not the summarizer's
+		// failure: the shim it ran on is the successor's now (shimTakenFrom),
+		// and the shim client has already said so at info.
+		if errors.Is(err, shimclient.ErrDetached) {
+			log.Info(opSummarize, "the SummarizeConversation call ended in the handover of its shim to a successor", dlog.WithCause(fields, err))
+			return nil, fmt.Errorf("summarize before the start for %q: %w", ws, err)
+		}
 		log.Error(opSummarize, "the SummarizeConversation call failed", dlog.WithCause(fields, err))
 		return nil, fmt.Errorf("summarize before the start for %q: %w", ws, err)
 	}

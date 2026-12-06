@@ -2589,3 +2589,112 @@ func TestSummarizeConversationReachesTheShim(t *testing.T) {
 		})
 	}
 }
+
+// TestAUnaryCallCutByTheHandoversDetachIsNotAFault pins the handover's
+// sibling of the stand-down rule: a call still in flight when Detach ran is
+// on a shim that is the successor's, so its failure (the successor stopping
+// that shim, as measured) is not this daemon's. It is recorded at INFO and
+// wrapped as ErrDetached, with the transport error kept in the chain, so the
+// start it served reads it as its shim taken.
+//
+// MEASURED, deploy 2026-12-06T01:58:56Z: a 47s SummarizeConversation the
+// successor's stop of the handed-over shim ended was recorded at ERROR here
+// and at three sites above it, and opened a cold_gate_reopen_failed fault.
+func TestAUnaryCallCutByTheHandoversDetachIsNotAFault(t *testing.T) {
+	tests := []struct {
+		name      string
+		detached  bool
+		wantLevel string
+		wrongLvl  string
+		wantWrap  bool
+	}{
+		{name: "the handover detached the shim", detached: true, wantLevel: "info", wrongLvl: "error", wantWrap: true},
+		{name: "nothing detached the shim", detached: false, wantLevel: "error", wrongLvl: "info", wantWrap: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: a client whose socket nothing is listening on, so the
+			// call fails at the transport exactly as a closed link's does.
+			log := dlog.NewTestLogger()
+			c := newClient(log, ids.WorkspaceID("ws-1"),
+				filepath.Join(t.TempDir(), "absent.sock"), defaultBackoff, nil, nil)
+			if tt.detached {
+				c.Detach()
+			}
+			req := &shimv1.StartSessionRequest{WorkspaceName: "parser-fix", Source: &shimv1.StartSessionRequest_Fresh{
+				Fresh: &shimv1.StartSessionFresh{PermissionMode: &conversationv1.AgentPermissionMode{
+					Mode: &conversationv1.AgentPermissionMode_Plan{Plan: &conversationv1.AgentPermissionModePlan{}},
+				}},
+			}}
+
+			// Act.
+			_, err := c.StartSession(context.Background(), req)
+
+			// Assert.
+			if err == nil {
+				t.Fatal("the call answered success against a socket nothing is listening on")
+			}
+			if got := errors.Is(err, ErrDetached); got != tt.wantWrap {
+				t.Fatalf("errors.Is(err, ErrDetached) = %v, want %v: %v", got, tt.wantWrap, err)
+			}
+			if errors.Is(err, ErrStandDownOrdered) {
+				t.Fatalf("a detach was read as a stand-down: %v", err)
+			}
+			if connect.CodeOf(err) != connect.CodeUnavailable {
+				t.Fatalf("connect.CodeOf(err) = %v, want the transport's code kept in the chain", connect.CodeOf(err))
+			}
+			if !hasRecordAt(log, tt.wantLevel, "daemon.shimclient.start_session") {
+				t.Fatalf("no %q record for the failed call: %+v", tt.wantLevel, log.Records())
+			}
+			if hasRecordAt(log, tt.wrongLvl, "daemon.shimclient.start_session") {
+				t.Fatalf("the failed call was ALSO recorded at %q: %+v", tt.wrongLvl, log.Records())
+			}
+		})
+	}
+}
+
+// TestAStreamOpenAfterTheHandoversDetachIsNotARefusal is the stream open's
+// side of the same rule: an open that fails on a detached client ended in
+// the handover, and is recorded at INFO wrapped as ErrDetached.
+func TestAStreamOpenAfterTheHandoversDetachIsNotARefusal(t *testing.T) {
+	tests := []struct {
+		name      string
+		detached  bool
+		wantLevel string
+		wrongLvl  string
+		wantWrap  bool
+	}{
+		{name: "the handover detached the shim", detached: true, wantLevel: "info", wrongLvl: "error", wantWrap: true},
+		{name: "nothing detached the shim", detached: false, wantLevel: "error", wrongLvl: "info", wantWrap: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f, uds := startFakeShim(t, shortDir(t))
+			f.watchBashRefusal = connect.NewError(connect.CodeInternal, errors.New("unexpected EOF"))
+			log := dlog.NewTestLogger()
+			c := newClient(log, ids.WorkspaceID("ws-1"), uds, defaultBackoff, nil, nil)
+			if tt.detached {
+				c.Detach()
+			}
+
+			// Act.
+			_, err := c.WatchBash(context.Background(), &conversationv1.DetachedWorkId{Value: "toolu_1"})
+
+			// Assert.
+			var opened *StreamOpenError
+			if !errors.As(err, &opened) {
+				t.Fatalf("WatchBash() error = %v, want a *StreamOpenError", err)
+			}
+			if got := errors.Is(err, ErrDetached); got != tt.wantWrap {
+				t.Fatalf("errors.Is(err, ErrDetached) = %v, want %v: %v", got, tt.wantWrap, err)
+			}
+			if !hasRecordAt(log, tt.wantLevel, "daemon.shimclient.watch_bash") {
+				t.Fatalf("no %q record for the failed open: %+v", tt.wantLevel, log.Records())
+			}
+			if hasRecordAt(log, tt.wrongLvl, "daemon.shimclient.watch_bash") {
+				t.Fatalf("the failed open was ALSO recorded at %q: %+v", tt.wrongLvl, log.Records())
+			}
+		})
+	}
+}

@@ -3,6 +3,7 @@ package workspace
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	shimv1 "agentrepl/proto/shim/v1"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/shimclient"
 	"agent-repld/internal/wsm"
 )
 
@@ -204,6 +206,12 @@ func TestSummarizeLabelsEachFailure(t *testing.T) {
 			name:        "a call that failed in transport",
 			callErr:     errFake,
 			wantMessage: "the SummarizeConversation call failed",
+		},
+		{
+			name:        "a call the handover's detach cut is the handover's doing",
+			callErr:     fmt.Errorf("%w: unavailable: unexpected EOF", shimclient.ErrDetached),
+			wantLevel:   "info",
+			wantMessage: "the SummarizeConversation call ended in the handover of its shim to a successor",
 		},
 	}
 	for _, tt := range tests {
