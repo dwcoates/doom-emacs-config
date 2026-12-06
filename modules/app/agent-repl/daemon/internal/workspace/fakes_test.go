@@ -4890,6 +4890,9 @@ type stubTopbar struct {
 	// window is the context window the strip answers; nil answers none and
 	// nil-panics, as every seam a test did not wire does.
 	window *int64
+	// dirs records the directory each workspace was bound to
+	// (SetWorkspaceDir); nil records none.
+	dirs *map[ids.WorkspaceID]string
 }
 
 func (s stubTopbar) SetColdGate(_ ids.WorkspaceID, gate topbar.ColdGate) {
@@ -4927,7 +4930,15 @@ func (f *fakeFooter) SetWorkspaceDir(ws ids.WorkspaceID, dir string) error {
 	return nil
 }
 
-func (stubTopbar) SetWorkspaceDir(ids.WorkspaceID, string) error { return nil }
+func (s stubTopbar) SetWorkspaceDir(ws ids.WorkspaceID, dir string) error {
+	if s.dirs != nil {
+		if *s.dirs == nil {
+			*s.dirs = map[ids.WorkspaceID]string{}
+		}
+		(*s.dirs)[ws] = dir
+	}
+	return nil
+}
 func (s stubTopbar) SetProductionChecks(ws ids.WorkspaceID, chip topbar.ProductionChecks) {
 	*s.productionChecks = append(*s.productionChecks, restatedProductionChecks{ws: ws, chip: chip})
 }
