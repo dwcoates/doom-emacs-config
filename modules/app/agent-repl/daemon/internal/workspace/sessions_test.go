@@ -770,6 +770,9 @@ type fleetFixture struct {
 	// owed is the owed worktrees' maker every start in a lead owing its
 	// worktree awaits.
 	owed *fakeOwedWorktrees
+	// topbarDirs is the directory the topbar resolver was bound to for each
+	// workspace (SetWorkspaceDir).
+	topbarDirs map[ids.WorkspaceID]string
 	// network is the daemon's network state the fleet classifies a refused
 	// bridge by; it is up until a test takes it down.
 	network *fakeNetwork
@@ -1035,7 +1038,7 @@ func newFleetFixtureBoundedAt(t *testing.T, adoptBound time.Duration) *fleetFixt
 		},
 		Lifecycles: fixtureLifecycles{f: f},
 		DB:         f.db, Instance: fixtureInstance, Accounts: f.accounts, Supervisor: f.supervisor, ShimBundle: f.bundle,
-		Feed: f.feed, Footer: f.footer, Topbar: stubTopbar{signIns: &f.signIns, coldGates: &f.topbarGates, picked: &f.picked, window: &f.topbarWindow, remoteControl: &f.topbarRemote}, Log: f.log,
+		Feed: f.feed, Footer: f.footer, Topbar: stubTopbar{signIns: &f.signIns, coldGates: &f.topbarGates, picked: &f.picked, window: &f.topbarWindow, remoteControl: &f.topbarRemote, dirs: &f.topbarDirs}, Log: f.log,
 		Sinks: sessionwatcher.Sinks{
 			Lifecycle: &quietLifecycle{},
 			Footer:    footerLinkSink{rec: f.links},
@@ -1610,6 +1613,32 @@ func TestStartStampsTheSpawnWithTheBundleItHolds(t *testing.T) {
 	}
 	if !heldDuringSpawn || f.bundle.holding() {
 		t.Fatalf("held during the spawn = %v, still held after = %v; want held across the spawn and released after", heldDuringSpawn, f.bundle.holding())
+	}
+}
+
+// A lead's directory may not exist when it is registered or when the daemon
+// boots, so neither binds its resolvers; the start is the one place that
+// knows the directory exists. In the merge gate of 2026-12-06T00:10Z
+// (merge-queue-space-landing, HEAD 012205588c, before the start bound them)
+// a lead's first topbar frame reached the resolver unbound and the fault
+// latch failed two integration tests.
+func TestStartBindsBothResolversToTheDirectoryBeforeItsShimSpawns(t *testing.T) {
+	// Arrange: the bindings are observed at the top of the spawn.
+	f := newFleetFixture(t)
+	ws := f.workspace("w1")
+	var footerAtSpawn, topbarAtSpawn string
+	f.supervisor.onSpawn = func() {
+		footerAtSpawn, topbarAtSpawn = f.footer.dirs[ws.ID], f.topbarDirs[ws.ID]
+	}
+
+	// Act.
+	if err := f.fleet.Start(context.Background(), ws.ID); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+
+	// Assert.
+	if footerAtSpawn != ws.Dir || topbarAtSpawn != ws.Dir {
+		t.Fatalf("bound at spawn: footer %q, topbar %q; want both %q before the shim spawns", footerAtSpawn, topbarAtSpawn, ws.Dir)
 	}
 }
 
