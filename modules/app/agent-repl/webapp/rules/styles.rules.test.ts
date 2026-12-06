@@ -7251,6 +7251,19 @@ describe("a band header's hover box, folded or open", () => {
   });
 });
 
+describe("the ringed spaces", () => {
+  it("stand two ringed spaces apart, so their rings never touch", () => {
+    expect(declarationsOf("#ws-sidebar .sb-subsection.sb-space-ring + .sb-subsection.sb-space-ring")).toMatch(/margin-top:\s*4px/);
+  });
+
+  it("draw the merge queue's ring purple, and orange while it is held", () => {
+    expect([
+      declarationsOf('#ws-sidebar .sb-subsection.sb-space-ring[data-space-kind="merge-queue"]::after')?.trim(),
+      declarationsOf('#ws-sidebar .sb-subsection.sb-space-ring[data-space-kind="merge-queue"][data-paused]::after')?.trim(),
+    ]).toEqual(["outline-color: var(--blocked);", "outline-color: var(--canonical-orange);"]);
+  });
+});
+
 describe("the recency gutter", () => {
   it("paints `s-[` the canonical orange and `s-]` the canonical purple", () => {
     expect([

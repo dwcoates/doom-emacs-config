@@ -1252,6 +1252,9 @@ body {
    held. */
 #ws-sidebar .sb-subsection.sb-space-ring[data-space-kind="merge-queue"]::after { outline-color: var(--blocked); }
 #ws-sidebar .sb-subsection.sb-space-ring[data-space-kind="merge-queue"][data-paused]::after { outline-color: var(--canonical-orange); }
+/* TWO RINGED SPACES STAND APART (the approved mock): the one-shots' ring
+   and the merge queue's under it never touch. */
+#ws-sidebar .sb-subsection.sb-space-ring + .sb-subsection.sb-space-ring { margin-top: 4px; }
 /* A COLLAPSED SUBSECTION (its header's click, src/sidebar/subsections.ts) shows its
    header alone: its rows are hidden, and its header greys as a collapsed
    repository's does. An empty subsection's header greys the same way. */
