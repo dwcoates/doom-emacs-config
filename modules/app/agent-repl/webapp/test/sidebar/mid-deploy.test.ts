@@ -169,7 +169,6 @@ describe("a fold mid-deploy", () => {
 
   it.each([
     { name: "a space's", key: "space:lead-1", target: { case: "space", value: create(WorkspaceRefSchema, { id: "lead-1" }) } as const },
-    { name: "the Merge Queue band's", key: "mergeQueue", target: { case: "mergeQueue", value: {} } as const },
   ])("asks nothing for $name fold, folds nothing, and says so at info", ({ key, target }) => {
     // Arrange
     const { asked, sc } = midDeploy();

@@ -1059,10 +1059,12 @@ func TestARegisteredWorkspaceWhoseSinkCannotResolveLogsCentrallyAsOrdinary(t *te
 // ---- the three snapshot streams on one push ----
 
 func TestEachStreamCarriesItsOwnSnapshot(t *testing.T) {
-	// Arrange: one workspace of each standing.
+	// Arrange: one workspace of each standing, and a queue holding the open
+	// one, which draws the merge queue's space.
 	r, _ := newResolver(t)
 	closed := workspace("c", "closed")
 	closed.Closed = true
+	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"o"}, Line: inLine("o")})
 
 	// Act.
 	r.SetRegistry(queueView(workspace("o", "open"), backloggedWorkspace("h", "hidden"), closed, mergedAt("m", time.Hour)))
