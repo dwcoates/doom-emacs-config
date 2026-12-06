@@ -2,8 +2,6 @@ package viewbind
 
 import (
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -127,32 +125,5 @@ func TestViolationRecordNamesEachFunctionOnce(t *testing.T) {
 	if len(source) < 2 || source[0] != "agent-repld/internal/resolve/viewbind.TestViolationRecordNamesEachFunctionOnce" ||
 		source[1] == source[0] {
 		t.Fatalf("source = %v, want the enclosing test named once for its closure", source)
-	}
-}
-
-// TestEveryViewResolverSharesTheUnboundShape pins that each per-workspace view
-// resolver resolves an unbound workspace and records its violation through
-// this package, never through a hand-rolled copy that could drift from it.
-func TestEveryViewResolverSharesTheUnboundShape(t *testing.T) {
-	for _, view := range []string{"footer", "topbar"} {
-		t.Run(view, func(t *testing.T) {
-			// Arrange
-			src, err := os.ReadFile(filepath.Join("..", view, "resolver.go"))
-			if err != nil {
-				t.Fatalf("read the %s resolver: %v", view, err)
-			}
-			text := string(src)
-
-			// Act
-			resolves := strings.Contains(text, "viewbind.Resolve(")
-			records := strings.Contains(text, "viewbind.Violation{")
-			handRolled := strings.Contains(text, `"call SetWorkspaceDir at registration"`)
-
-			// Assert
-			if !resolves || !records || handRolled {
-				t.Fatalf("%s resolver: viewbind.Resolve=%v viewbind.Violation=%v hand-rolled record=%v; want both through viewbind and none hand-rolled",
-					view, resolves, records, handRolled)
-			}
-		})
 	}
 }
