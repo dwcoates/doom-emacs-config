@@ -786,13 +786,12 @@ func TestRunRefusesWhenAStaleSocketCannotBeCleared(t *testing.T) {
 // answer for as if it were still running.
 func TestRunRefusesWhenAClientLessWorkspacesTurnsCannotBeClosed(t *testing.T) {
 	// Arrange.
+	var ws wsm.Workspace
 	h := newHarness(t, func(d *Deps, h *harness) {
-		d.DB = failingCloseOrphans{DB: h.db, err: errBoom}
+		d.DB = failingCloseOrphans{DB: h.db, only: &ws.ID, err: errBoom}
 	})
-	ws := h.register(t, t.TempDir(), sessionlock.StateFree)
-	// The repository's lead is open always, so its turns are closed too, and
-	// whichever of the two the boot reaches first is the one the failure names.
-	lead := h.registerMain(t, h.repoDir)
+	ws = h.register(t, t.TempDir(), sessionlock.StateFree)
+	h.registerMain(t, h.repoDir)
 
 	// Act.
 	_, err := h.seq.Run(context.Background())
@@ -801,7 +800,7 @@ func TestRunRefusesWhenAClientLessWorkspacesTurnsCannotBeClosed(t *testing.T) {
 	if !errors.Is(err, errBoom) {
 		t.Fatalf("Run() = %v, want the orphan close failure surfaced", err)
 	}
-	if !strings.Contains(err.Error(), string(ws.ID)) && !strings.Contains(err.Error(), string(lead.ID)) {
+	if !strings.Contains(err.Error(), string(ws.ID)) {
 		t.Fatalf("err = %v, want it to name the workspace whose turns could not be closed", err)
 	}
 }
