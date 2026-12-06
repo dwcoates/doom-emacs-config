@@ -212,12 +212,6 @@ export function spaceFoldKey(leadId: string): string {
 export const MERGED_FOLD_KEY = "merged";
 
 /**
- * The Merge Queue section's fold key. FIXED for the same reason as
- * `MERGED_FOLD_KEY`: the roster carries exactly one such section.
- */
-export const MERGE_QUEUE_FOLD_KEY = "merge-queue";
-
-/**
  * The backlog's fold key. FIXED for the same reason as
  * `MERGED_FOLD_KEY`: the roster carries exactly one such section.
  */

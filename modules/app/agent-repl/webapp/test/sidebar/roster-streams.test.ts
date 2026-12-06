@@ -130,9 +130,19 @@ describe("createRosterIntake", () => {
     expect(act).toThrow(
       new MalformedView(
         "WatchWorkspaceRosterResponse.streams",
-        "a whole push carries every stream; revision 1 lacks merge_queue, recently_merged",
+        "a whole push carries every stream; revision 1 lacks recently_merged",
       ),
     );
+  });
+
+  it("applies a whole push that leaves the merge queue stream out, which the next build stops sending", () => {
+    // Arrange
+    const intake = createRosterIntake();
+    const whole = create(RosterPushSchema, { ...pushOf(first()), mergeQueue: undefined });
+    // Act
+    const held = intake.apply(whole);
+    // Assert
+    expect([held.mergeQueue, held.revision]).toEqual([undefined, 1n]);
   });
 
   it("refuses a push that states no basis as a malformed view", () => {

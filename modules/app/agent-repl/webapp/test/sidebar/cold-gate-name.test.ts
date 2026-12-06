@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { create } from "@bufbuild/protobuf";
-import { RosterColdGateSchema, RosterRepoMergeQueueSchema } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
-import { RepositoryRefSchema } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
+import { RosterColdGateSchema } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import {
   COLD_GATED_NAME_CLASS,
@@ -11,22 +10,6 @@ import {
   NONE_COLD_GATED,
   sameColdGated,
 } from "../../src/sidebar/cold-gate-name.js";
-import { drawRosterMergeQueue } from "../../src/sidebar/merge-queue-view.js";
-import { drawRosterRow } from "../../src/sidebar/row.js";
-import { cascadedValue, inRail } from "../stylesheet.js";
-import { mergingHead, row, sidebarContext } from "./harness.js";
-
-/** The repository a test's queue group is drawn for. */
-const REPOSITORY = { key: create(RepositoryRefSchema, { id: "repo-1", dir: "/r/repo-1" }), name: "doom" };
-
-/** The painted strike and ink of NAME, mounted in the rail with the real stylesheet. */
-function paintOf(drawn: HTMLElement, name: () => Element | null): string[] {
-  return inRail(drawn, () => {
-    const el = name();
-    if (el === null) throw new Error("the drawing has no name");
-    return ["text-decoration", "color", "--name-rest"].map((property) => cascadedValue(el, property));
-  });
-}
 
 describe("markColdGatedName", () => {
   it("adds the shared cold-gate class to the name", () => {
@@ -37,9 +20,9 @@ describe("markColdGatedName", () => {
 
   it("keeps the name's own classes", () => {
     const name = document.createElement("span");
-    name.className = "sb-mq-name";
+    name.className = "name";
     markColdGatedName(name);
-    expect([...name.classList]).toEqual(["sb-mq-name", COLD_GATED_NAME_CLASS]);
+    expect([...name.classList]).toEqual(["name", COLD_GATED_NAME_CLASS]);
   });
 });
 
@@ -72,31 +55,5 @@ describe("sameColdGated", () => {
 describe("NONE_COLD_GATED", () => {
   it("names no workspace", () => {
     expect(NONE_COLD_GATED.size).toBe(0);
-  });
-});
-
-// ONE COLD-GATE STYLE (owner request, 2026-11-17): the Open section's row and
-// the Merge Queue section's line wear the one class, and the one rule paints
-// both alike.
-describe("the shared cold-gate style", () => {
-  // A VIEWED row: an unviewed one keeps its status tone (owner request,
-  // 2026-11-23), so only a viewed row's struck name matches a queue line's.
-  const openRow = () => drawRosterRow(row({ id: "w1", status: { case: "coldGate", value: {} }, viewed: true }), sidebarContext(), "R");
-  const queueLine = () =>
-    drawRosterMergeQueue(create(RosterRepoMergeQueueSchema, { head: mergingHead("w1") }), REPOSITORY, sidebarContext(), "queue", new Set(["w1"]));
-
-  it("is the one class on an Open row's name and a merge queue line's name", () => {
-    expect([
-      openRow().querySelector(":scope > .row > .name")?.classList.contains(COLD_GATED_NAME_CLASS),
-      queueLine().querySelector(".sb-mq-name")?.classList.contains(COLD_GATED_NAME_CLASS),
-    ]).toEqual([true, true]);
-  });
-
-  it("paints a viewed Open row's name and a merge queue line's name alike", () => {
-    const row = openRow();
-    const line = queueLine();
-    const open = paintOf(row, () => row.querySelector(":scope > .row > .name"));
-    const queued = paintOf(line, () => line.querySelector(".sb-mq-name"));
-    expect([queued, open[0]]).toEqual([open, "line-through"]);
   });
 });

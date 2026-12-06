@@ -51,7 +51,7 @@ import { INTERIM_CAP_LINES, THINKING_CAP_LINES } from "../src/feed/cards/respons
 import { cascadedValue, cascadedValueIn, inDocument, inRail, installStylesheet } from "../test/stylesheet.js";
 import { isOwnRule, keyframesOf, mediaBlocksOf, rulesOf, type CssRule } from "./stylesheet-text.js";
 import { withoutBlockComments } from "../test/source-text.js";
-import { BACKLOG_SECTION_CLASS, MERGED_SECTION_CLASS, MERGE_QUEUE_SECTION_CLASS } from "../src/sidebar/section-classes.js";
+import { BACKLOG_SECTION_CLASS, MERGED_SECTION_CLASS } from "../src/sidebar/section-classes.js";
 import { DEPLOYS_GROUP_CLASS } from "../src/sidebar/deploys-fold.js";
 import { MERGED_GROUP_HEAD_CLASS } from "../src/sidebar/roster.js";
 import { LABEL_LINK_CLASS } from "../src/feed/entries.js";
@@ -6717,15 +6717,12 @@ describe("the chat column", () => {
 });
 
 /**
- * THE MERGE QUEUE VIEW SHARES THE RULES IT READS AS (owner request,
- * 2026-10-25): its clock is a row's when-column, its hover a row's, and its
- * stage glyphs the bubble's tab glyphs, each declared once for both.
+ * A MERGE'S STAGE STRIP SHARES THE RULES IT READS AS (owner request,
+ * 2026-10-25): its stage glyphs are the bubble's tab glyphs, each declared
+ * once for both.
  */
-describe("the sidebar's merge queue view", () => {
+describe("a merge's stage strip in its row's detail panel", () => {
   it.each([
-    { name: "ticks its clock as a row's when-column", shared: "#ws-sidebar .row .when", own: "#ws-sidebar .sb-mq-clock" },
-    { name: "highlights its head card on hover as a row", shared: "#ws-sidebar:not(.sb-hover-suspended) .row:hover", own: "#ws-sidebar:not(.sb-hover-suspended) .sb-mq-head:hover" },
-    { name: "highlights a waiting merge on hover as a row", shared: "#ws-sidebar:not(.sb-hover-suspended) .row:hover", own: "#ws-sidebar:not(.sb-hover-suspended) .sb-mq-waiting:hover" },
     { name: "colours a live stage's glyph as the bubble's live tab", shared: ".merge-tab-glyph.is-live", own: '#ws-sidebar .sb-mq-stage[data-state="live"] .sb-mq-stage-glyph' },
     { name: "colours a held stage's glyph as the bubble's held tab", shared: ".merge-tab-glyph.is-held", own: '#ws-sidebar .sb-mq-stage[data-state="held"] .sb-mq-stage-glyph' },
     { name: "colours a passed stage's glyph as the bubble's passed tab", shared: ".merge-tab-glyph.is-succeeded", own: '#ws-sidebar .sb-mq-stage[data-state="succeeded"] .sb-mq-stage-glyph' },
@@ -6738,12 +6735,9 @@ describe("the sidebar's merge queue view", () => {
     expect(rule?.selectors).toContain(own);
   });
 
-  it("declares the queue's clock, hover and stage glyph colours in no rule of their own", () => {
+  it("declares the stage glyph colours in no rule of their own", () => {
     // Arrange
     const own = [
-      "#ws-sidebar .sb-mq-clock",
-      "#ws-sidebar:not(.sb-hover-suspended) .sb-mq-head:hover",
-      "#ws-sidebar:not(.sb-hover-suspended) .sb-mq-waiting:hover",
       '#ws-sidebar .sb-mq-stage[data-state="live"] .sb-mq-stage-glyph',
       '#ws-sidebar .sb-mq-stage[data-state="held"] .sb-mq-stage-glyph',
       '#ws-sidebar .sb-mq-stage[data-state="succeeded"] .sb-mq-stage-glyph',
@@ -7207,7 +7201,7 @@ describe("the feed content's text cursor (owner ruling, 2026-11-08)", () => {
 
 /**
  * A BAND HEADER'S HOVER BOX IS ONE BOX, FOLDED OR OPEN (owner request,
- * 2026-11-17): Merge Queue's and Recently Merged's header draws its hover wash
+ * 2026-11-17): Recently Merged's header draws its hover wash
  * over its own box, so that box keeps the same padding and margins whether the
  * band is folded or open, and an open band's first repository group starts
  * below it rather than eating into it.
@@ -7217,7 +7211,7 @@ describe("a band header's hover box, folded or open", () => {
   function bands(band: string, folded: boolean): HTMLElement {
     const pane = document.createElement("div");
     pane.className = "sb-pane";
-    for (const cls of [MERGE_QUEUE_SECTION_CLASS, MERGED_SECTION_CLASS, BACKLOG_SECTION_CLASS]) {
+    for (const cls of [MERGED_SECTION_CLASS, BACKLOG_SECTION_CLASS]) {
       const section = document.createElement("div");
       section.className = `repo ${cls}`;
       if (cls === band && folded) section.classList.add(FOLDED_CLASS);
@@ -7247,33 +7241,13 @@ describe("a band header's hover box, folded or open", () => {
     });
   }
 
-  it.each([MERGE_QUEUE_SECTION_CLASS, MERGED_SECTION_CLASS])("draws %s's header box the same open as folded", (band) => {
+  it.each([MERGED_SECTION_CLASS])("draws %s's header box the same open as folded", (band) => {
     // Arrange / Act
     const open = headBox(band, false);
     const folded = headBox(band, true);
 
     // Assert
     expect(open).toEqual(folded);
-  });
-});
-
-describe("the escalation's release", () => {
-  const release = "#ws-sidebar .merged-group-head > .sb-mq-release";
-
-  it("is muted text, never the label's purple and never a button's chrome", () => {
-    const rule = declarationsOf(release) ?? "";
-    expect([/color:\s*var\(--muted\)/.test(rule), /var\(--blocked\)/.test(rule), /border:\s*0/.test(rule), /background:\s*none/.test(rule), /text-transform:\s*none/.test(rule)]).toEqual([
-      true,
-      false,
-      true,
-      true,
-      true,
-    ]);
-  });
-
-  it("says it acts only on a hover, and only while the rail's hovers are not suspended", () => {
-    const hover = "#ws-sidebar:not(.sb-hover-suspended) .merged-group-head > .sb-mq-release:hover";
-    expect([declarationsOf(release), declarationsOf(hover)].map((rule) => /text-decoration:\s*underline/.test(rule ?? ""))).toEqual([false, true]);
   });
 });
 

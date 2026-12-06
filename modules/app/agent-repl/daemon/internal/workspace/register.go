@@ -862,6 +862,12 @@ func (v *verbs) PublishRegistry(ctx context.Context) error {
 		// keeps either from handing Emacs a live row for a directory that is
 		// not there. An already-closed row is left alone, which is every
 		// merged and nuked one.
+		// A WORKSPACE THAT OWES ITS WORKTREE HAS NO DIRECTORY YET, and none is
+		// gone: its views are bound once the owed-worktree service has made it
+		// (the session start's binding).
+		if ws.WorktreeOwed() {
+			continue
+		}
 		if _, statErr := os.Stat(ws.Dir); errors.Is(statErr, fs.ErrNotExist) {
 			if !ws.Closed {
 				restored, err := v.SettleMissingDirectory(ctx, opRegister, *ws, statErr)

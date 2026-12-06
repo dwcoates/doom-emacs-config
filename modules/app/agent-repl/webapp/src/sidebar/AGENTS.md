@@ -32,14 +32,26 @@ The settled rulings and their reasons are in
   and no fold or `show_section` is asked until a roster carries the menu
   again. The retired `RosterRepositoryView.sections` is read by no source
   (`rules/sidebar/mid-deploy.rules.test.ts`).
+- THE MERGE QUEUE IS A SPACE (stage 6; `queue-space.ts`): a merge standing on
+  its queue is the merge queue lead's member, drawn in that space alone with
+  the standard row, in the order the daemon sends (the lead's own workspaces,
+  then the merges at work, then the waiting ones by place, then the evicted
+  ones). What the queue adds is on the row (`RosterRow.queue`: a waiting
+  merge's place before its name, an active or evicted one's one word after
+  it, an evicted one's re-enqueue control and its discard in the row menu)
+  and on the header (`RosterOpenRowSpaceMergeQueue`: the glyph that pauses
+  and resumes it, the paused look, a folded queue's head word); a drag of a
+  waiting member reorders the real queue. `RosterPush.merge_queue` is the
+  shape the build before the space reads, served for one release, and no
+  module draws from it.
 - ONE INDENTATION RULE (B19): a child stands one step in from its parent along
   a guide, except a repository's members, which stand at the header's own
   depth, level with its subsections' headers.
 - ONE FOLD (`fold.ts`): a space's fold is its lead's
   `RosterOpenRow.children_fold`, asked through `UpdateSidebarView`'s
   `fold_section.space` naming the lead. No collapse is refused: one over the
-  selection selects the space's lead. The band sections (Open, Merge Queue,
-  Recently Merged, Backlog) fold through the same gesture, each by its own arm.
+  selection selects the space's lead. The band sections (Open, Recently
+  Merged, Backlog) fold through the same gesture, each by its own arm.
 - ONE CLICK RULE (B8, B9; `row.ts` `selectOrFold`): a click on a row or a
   header not drawn as the selection selects its workspace; a click on the one
   drawn as the selection folds the space it leads, when it leads one with
@@ -72,7 +84,7 @@ The settled rulings and their reasons are in
 - Open, Recently Merged and Backlog are mutually exclusive (owner rulings A6,
   A14, B25; `docs/protobuf-design/2026-12-05-section-heading-menu.md`): the
   rail draws only the section `WorkspaceRoster.section_menu.shown` names,
-  first in the pane where Open stands, above the Merge Queue band. The other
+  first in the pane where Open stands. The other
   two are not drawn (`roster.ts`), and Recently Merged loads its pages only
   while it is drawn (`merged-pages.ts`).
 - The shown section's own header is the heading (`section-heading.ts`),

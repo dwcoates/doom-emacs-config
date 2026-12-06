@@ -1282,3 +1282,30 @@ func TestTheLinkLabelWritesShareRelabelInTx(t *testing.T) {
 		t.Errorf("%d label UPDATEs in workspacelinks.go, want relabelInTx's one", updates)
 	}
 }
+
+// TestEveryParentWriteGoesThroughWriteFamilyEdge pins writeFamilyEdge
+// (queuemembers.go) as the one write of a workspace's parent edge outside
+// the merge queue space's triggers and the frozen migration steps: a
+// hand-rolled `SET parent_id = ?` would move a queued workspace out of the
+// merge queue's space, which the database refuses, or move its family edge
+// nowhere. The one other parameterised write is a merge queue lead's
+// replacement, which moves the queue's members to the new lead.
+func TestEveryParentWriteGoesThroughWriteFamilyEdge(t *testing.T) {
+	sourcescan.InPackage(t, internalWsmDir)
+	// Arrange
+	allowed := map[string]bool{"queuemembers.go": true, "leads.go": true}
+	write := regexp.MustCompile(`SET parent_id = \?`)
+
+	// Act
+	var offenders []string
+	for _, file := range sourcescan.Production(t, internalWsmDir) {
+		if !allowed[file.Name] && write.Match(file.Source) {
+			offenders = append(offenders, file.Name)
+		}
+	}
+
+	// Assert
+	if len(offenders) > 0 {
+		t.Fatalf("files writing a parent edge by hand, not through writeFamilyEdge: %v", offenders)
+	}
+}

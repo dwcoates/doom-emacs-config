@@ -25,6 +25,7 @@
  */
 import type {
   RosterOpenRow,
+  RosterOpenRowSpaceMergeQueue,
   RosterRepoDivergence,
   RosterRepositoryView,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
@@ -44,7 +45,7 @@ export type SpaceKind =
   | { case: "repository"; repository: RepositoryRef; divergence: RosterRepoDivergence }
   | { case: "subsection"; id: string }
   | { case: "oneShots"; id: string }
-  | { case: "mergeQueue" };
+  | { case: "mergeQueue"; header: RosterOpenRowSpaceMergeQueue };
 
 /** The space a row's workspace leads, validated: its name, its kind, and its lead. */
 export interface Space {
@@ -99,7 +100,7 @@ export function spaceOf(row: RosterOpenRow, path: string): Space | undefined {
       return { name, lead, kind: { case: arm.case, id } };
     }
     case "mergeQueue":
-      return { name, lead, kind: { case: "mergeQueue" } };
+      return { name, lead, kind: { case: "mergeQueue", header: arm.value } };
     default: {
       const other: { case: string } = arm;
       return unreachableArm(`${spacePath}.kind`, other.case);

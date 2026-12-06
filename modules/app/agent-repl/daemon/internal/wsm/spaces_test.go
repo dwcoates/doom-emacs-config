@@ -437,8 +437,8 @@ func TestExpandChildrenWithAncestryOpensEachFoldAsItIsDrawn(t *testing.T) {
 }
 
 func TestTheOwedWorktreesAreTheOpenUnfailedDebts(t *testing.T) {
-	// Arrange: the repository's one-shots lead owes its worktree; a failed
-	// lead and a closed one owe theirs too.
+	// Arrange: the repository's one-shots lead and merge queue lead owe their
+	// worktrees; a failed lead and a closed one owe theirs too.
 	s, _ := testStore(t)
 	ws := registerIn(t, s, arrangeRepo(t, "repo"), "one", nil)
 	failed := mustSubsection(t, s, ws.Repo, "Failed")
@@ -459,8 +459,13 @@ func TestTheOwedWorktreesAreTheOpenUnfailedDebts(t *testing.T) {
 	owed, err := s.OwedWorktrees(ctx)
 
 	// Assert
-	if err != nil || len(owed) != 1 || owed[0].ID != WorkspaceID(oneShots.ID) {
-		t.Fatalf("OwedWorktrees = %+v, %v; want only the one-shots lead", owed, err)
+	owedIDs := map[WorkspaceID]bool{}
+	for _, lead := range owed {
+		owedIDs[lead.ID] = true
+	}
+	queueLead := WorkspaceID(scalar[string](t, s, `SELECT id FROM workspaces WHERE repo_id = ? AND leads = 'merge_queue'`, ws.Repo))
+	if err != nil || len(owed) != 2 || !owedIDs[WorkspaceID(oneShots.ID)] || !owedIDs[queueLead] {
+		t.Fatalf("OwedWorktrees = %+v, %v; want only the one-shots lead and the merge queue lead", owed, err)
 	}
 }
 

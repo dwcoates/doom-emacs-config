@@ -43,6 +43,7 @@ import { visibilityDoc } from "../visibility-doc.js";
 import { fireResize } from "../resize-observer.js";
 import {
   NOW,
+  backlogSection,
   SINK,
   WORKSPACE,
   appContext,
@@ -54,12 +55,8 @@ import {
   mergedPageAnswer,
   mergedRowsOf,
   mergedSection,
-  mergeQueueBand,
-  mergingHead,
   pushOf,
   primaryPointer,
-  queueGroup,
-  waitingMerge,
   settleOwedDragClick,
   repoSection,
   roster,
@@ -70,8 +67,6 @@ import { frameQueue, type FrameQueue } from "../frame-queue.js";
 import type { FailureSink } from "../../src/failure/sink.js";
 import { recordingFailures } from "../failure-sink.js";
 import { boxRect } from "../dom-rect.js";
-import { MERGE_QUEUE_SUBJECT_CLASS } from "../../src/sidebar/merge-queue-view.js";
-import { QUEUE_CURRENT_CLASS } from "../../src/sidebar/queue-selection.js";
 import { MID_DEPLOY_CLASS } from "../../src/sidebar/mid-deploy.js";
 
 /** A storage a test can inspect, and one that throws on every access. */
@@ -215,15 +210,14 @@ describe("the preferences a page stored before the view was the daemon's", () =>
 
   it("never reach the view: a page with stored folds draws the daemon's", async () => {
     const host = document.createElement("nav");
-    const queue = mergeQueueBand([queueGroup({ id: "repo-1", queue: { head: mergingHead("w1") } })], true);
-    mountSidebar(host, ctxFor([roster({ mergeQueue: queue })]), {
-      storage: memoryStorage({ [PREFS_KEY]: JSON.stringify({ grouping: "task", folded: { "merge-queue": false } }) }),
+    const folded = roster({ repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1" })], collapsed: true, foldHides: 1 })] });
+    mountSidebar(host, ctxFor([folded]), {
+      storage: memoryStorage({ [PREFS_KEY]: JSON.stringify({ grouping: "task", folded: { "repo-1": false } }) }),
       timers: fakeTimers(),
     });
     await settle();
-    expect(host.querySelector(".merge-queue-section")?.classList.contains("folded")).toBe(true);
+    expect(host.querySelector(".repo-section")?.classList.contains("folded")).toBe(true);
   });
-
 });
 
 describe("the rail's Recently Merged groups and section", () => {
@@ -369,10 +363,10 @@ describe("mounting the rail: the view is the daemon's", () => {
 
   it("draws in one page a fold another page asked for, once the push carries it", async () => {
     const host = document.createElement("nav");
-    const band = (collapsed: boolean) => mergeQueueBand([queueGroup({ id: "repo-1", queue: { head: mergingHead("w1") } })], collapsed);
-    mountSidebar(host, ctxFor([roster({ mergeQueue: band(true) }), roster({ mergeQueue: band(false) })]), { timers: fakeTimers() });
+    const band = (collapsed: boolean) => roster({ shown: "backlog", backlog: backlogSection([], 0, collapsed) });
+    mountSidebar(host, ctxFor([band(true), band(false)]), { timers: fakeTimers() });
     await settle();
-    expect(host.querySelector(".merge-queue-section")?.classList.contains("folded")).toBe(false);
+    expect(host.querySelector(".backlog-section")?.classList.contains("folded")).toBe(false);
   });
 
 });
@@ -1336,58 +1330,6 @@ describe("the webhost's page on screen leads the roster", () => {
   });
 });
 
-describe("the selected workspace's merges in the Merge Queue", () => {
-  /** Rows ws-1 and ws-2, CURRENT the one named current, and a queue whose head is ws-2's merge and whose line holds ws-1's. */
-  function queued(current: string): RosterStreams {
-    return {
-      ...twoRows(current),
-      mergeQueue: mergeQueueBand([
-        queueGroup({ id: "repo-1", queue: { head: mergingHead("ws-2"), waiting: [waitingMerge("ws-1")] } }),
-      ]),
-    };
-  }
-
-  /** The workspaces whose queue lines are highlighted. */
-  function queueHighlighted(host: HTMLElement): string[] {
-    return [...host.querySelectorAll(`.${MERGE_QUEUE_SUBJECT_CLASS}.${QUEUE_CURRENT_CLASS}`)].map((el) => el.getAttribute("data-workspace") ?? "");
-  }
-
-  it("highlights the current workspace's merge when a push draws the queue", async () => {
-    // Arrange
-    const host = document.createElement("nav");
-    // Act
-    mountWebhostSidebar(host, ctxFor([queued("ws-1")]), { storage: null, timers: fakeTimers() });
-    await settle();
-    // Assert
-    expect(queueHighlighted(host)).toEqual(["ws-1"]);
-  });
-
-  it("moves the queue's highlight with a push that changes only the selection", async () => {
-    // Arrange
-    const host = document.createElement("nav");
-    const stream = pushedRosters();
-    mountWebhostSidebar(host, ctxFor([], stream.impl), { storage: null, timers: fakeTimers() });
-    stream.push(queued("ws-1"));
-    await settle();
-    // Act
-    stream.push(queued("ws-2"));
-    await settle();
-    // Assert
-    expect(queueHighlighted(host)).toEqual(["ws-2"]);
-  });
-
-  it("moves the queue's highlight to the page the webhost shows at once", async () => {
-    // Arrange
-    const host = document.createElement("nav");
-    const sidebar = mountWebhostSidebar(host, ctxFor([queued("ws-1")]), { storage: null, timers: fakeTimers() });
-    await settle();
-    // Act
-    sidebar.markShown("ws-2");
-    // Assert
-    expect(queueHighlighted(host)).toEqual(["ws-2"]);
-  });
-});
-
 describe("mounting the webhost's sidebar", () => {
   afterEach(() => {
     // The page's own presence is shared by every test in the file: put it back.
@@ -2078,8 +2020,8 @@ describe("the rail lets go of what the pointer raised when the user leaves it", 
 
 describe("mounting the rail: the roster's four streams", () => {
   afterEach(settleOwedDragClick);
-  /** The rail mounted on a stream the test pushes into, over a daemon also answering IMPL. */
-  function mountStreams(impl: Partial<ServiceImpl<typeof AgentRepl>> = {}, failures: FailureSink = SINK) {
+  /** The rail mounted on a stream the test pushes into, over a daemon also answering IMPL (`MERGED_BAND`'s pages unless said). */
+  function mountStreams(impl: Partial<ServiceImpl<typeof AgentRepl>> = listMergedFrom([MERGED_BAND]), failures: FailureSink = SINK) {
     const host = document.createElement("nav");
     document.body.append(host);
     const stream = pushedRosters();
@@ -2096,12 +2038,14 @@ describe("mounting the rail: the roster's four streams", () => {
       },
     };
   }
-  /** Every stream drawn: a repository's row named NAME, a queue, a merged group. */
+  /** One repository's merged group, every stream's Recently Merged section. */
+  const MERGED_BAND = mergedBand([mergedGroup({ id: "repo-1", rows: [row({ id: "ws-m", closed: true, status: { case: "merged", value: {} } })] })], false);
+  /** Every stream drawn: a repository's row named NAME and a merged group. */
   const every = (name: string, revision = 1n): RosterStreams =>
     roster({
       revision,
       repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1", name })] })],
-      mergeQueue: mergeQueueBand([queueGroup({ id: "repo-1", queue: { head: mergingHead("w1") } })]),
+      merged: MERGED_BAND,
     });
   const nameOf = (host: HTMLElement): string | null | undefined => host.querySelector("[data-roster-row='ws-1'] > .row .name")?.textContent;
 
@@ -2121,13 +2065,13 @@ describe("mounting the rail: the roster's four streams", () => {
     const capture = captureLogRecords("debug");
     const rail = mountStreams();
     // Act
-    await rail.push(create(RosterPushSchema, { ...pushOf(every("first")), mergeQueue: undefined, recentlyMerged: undefined, closed: undefined }));
+    await rail.push(create(RosterPushSchema, { ...pushOf(every("first")), recentlyMerged: undefined, closed: undefined }));
     // Assert
     const record = await forwardedRecord(capture, "rpc.stream-frame-undecodable");
     expect([record.level.case, record.context?.path, record.context?.cause]).toEqual([
       "error",
       "WatchWorkspaceRosterResponse.streams",
-      "a whole push carries every stream; revision 1 lacks merge_queue, recently_merged, closed",
+      "a whole push carries every stream; revision 1 lacks recently_merged, closed",
     ]);
     rail.dispose();
   });
@@ -2136,10 +2080,10 @@ describe("mounting the rail: the roster's four streams", () => {
     // Arrange
     const rail = mountStreams();
     await rail.push(every("before"));
-    // Act: the workspaces stream alone, its row renamed.
-    await rail.push(pushOf(every("after", 2n), ["workspaces"]));
-    // Assert: the queue, which the push left out, is still drawn.
-    expect([nameOf(rail.host), rail.host.querySelector(".merge-queue-section .sb-mq-head") !== null]).toEqual(["after", true]);
+    // Act: the workspaces stream alone, its section menu now showing Recently Merged.
+    await rail.push(pushOf(roster({ revision: 2n, shown: "recentlyMerged", repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1", name: "after" })] })], merged: MERGED_BAND }), ["workspaces"]));
+    // Assert: the merged group, which the push left out, is drawn from the snapshot held, and Open is not.
+    expect([rail.host.querySelector(".merged-section .merged-group") !== null, rail.host.querySelector(".open-section")]).toEqual([true, null]);
     rail.dispose();
   });
 
@@ -2149,9 +2093,9 @@ describe("mounting the rail: the roster's four streams", () => {
     await rail.push(every("before"));
     const open = rail.host.querySelector(".open-section");
     // Act: the merge queue stream alone.
-    await rail.push(pushOf(roster({ revision: 2n, mergeQueue: mergeQueueBand() }), ["merge_queue"]));
+    await rail.push(pushOf(roster({ revision: 2n }), ["merge_queue"]));
     // Assert
-    expect([rail.host.querySelector(".open-section") === open, rail.host.querySelector(".merge-queue-section .sb-mq-head")]).toEqual([true, null]);
+    expect(rail.host.querySelector(".open-section") === open).toBe(true);
     rail.dispose();
   });
 
@@ -2162,14 +2106,10 @@ describe("mounting the rail: the roster's four streams", () => {
     const capture = captureLogRecords("debug");
     // Act: two pushes, one frame.
     rail.push(pushOf(every("after", 2n), ["workspaces"])).catch(() => undefined);
-    await rail.push(pushOf(roster({ revision: 3n, mergeQueue: mergeQueueBand() }), ["merge_queue"]));
+    await rail.push(pushOf(roster({ revision: 3n }), ["merge_queue"]));
     // Assert
     const draws = (await forwardedRecords(capture)).filter((r) => r.operation === "sidebar.roster");
-    expect([draws.map((r) => r.context?.changed_streams), nameOf(rail.host), rail.host.querySelector(".merge-queue-section .sb-mq-head")]).toEqual([
-      [["workspaces", "merge_queue"]],
-      "after",
-      null,
-    ]);
+    expect([draws.map((r) => r.context?.changed_streams), nameOf(rail.host)]).toEqual([[["workspaces", "merge_queue"]], "after"]);
     rail.dispose();
   });
 

@@ -66,8 +66,8 @@ func TestRetireRepositoryRemovesTheRepositoryAndItsClosedWorkspaces(t *testing.T
 			if n := scalar[int](t, s, `SELECT count(*) FROM workspaces WHERE repo_id = ?`, repo.ID); n != 0 {
 				t.Fatalf("workspace rows = %d, want 0", n)
 			}
-			if len(report.Workspaces) != test.workspaces+2 {
-				t.Fatalf("report.Workspaces = %v, want the main worktree, its one-shots lead and %d more", report.Workspaces, test.workspaces)
+			if len(report.Workspaces) != test.workspaces+3 {
+				t.Fatalf("report.Workspaces = %v, want the main worktree, its one-shots and merge queue leads and %d more", report.Workspaces, test.workspaces)
 			}
 		})
 	}
@@ -294,8 +294,8 @@ func TestForgetRepositoryDeletesAnOpenRepositoryAndEveryRecordOfIt(t *testing.T)
 	if err != nil {
 		t.Fatalf("ForgetRepository: %v", err)
 	}
-	if len(report.Workspaces) != 4 || report.RepositoryDir != main.Dir {
-		t.Fatalf("report = %+v, want both workspaces and the leads of the one-shots space and of \"Group\" under %s", report, main.Dir)
+	if len(report.Workspaces) != 5 || report.RepositoryDir != main.Dir {
+		t.Fatalf("report = %+v, want both workspaces and the leads of the one-shots space, the merge queue and \"Group\" under %s", report, main.Dir)
 	}
 	for _, check := range []struct {
 		query string
@@ -420,8 +420,8 @@ func TestBothRepositoryDeletionsShareOneBody(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s: %v", deletion.name, err)
 			}
-			if report.RepositoryDir != repo.Dir || len(report.Workspaces) != 3 {
-				t.Fatalf("report = %+v, want %s, its two workspaces and its one-shots lead", report, repo.Dir)
+			if report.RepositoryDir != repo.Dir || len(report.Workspaces) != 4 {
+				t.Fatalf("report = %+v, want %s, its two workspaces and its one-shots and merge queue leads", report, repo.Dir)
 			}
 			if n := scalar[int](t, s, `SELECT count(*) FROM workspaces WHERE id = ?`, linked.ID); n != 0 {
 				t.Fatalf("the linked workspace's row survived")

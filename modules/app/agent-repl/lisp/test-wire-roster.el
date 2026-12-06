@@ -105,6 +105,15 @@ See `agent-repl-test-wire-roster--row-json'."
                    :detail (:branch nil :parent-branch nil :summary nil :commits nil :children nil)
                    :closed (:closed nil)))))
 
+(ert-deftest agent-repl-test-wire-roster-row-accepts-its-merge-queue-standing ()
+  "A row's merge queue standing is accepted and not decoded."
+  (should (equal (plist-get (agent-repl-test-wire-roster--decode
+                             #'agent-repl-wire-decode-roster-row
+                             (agent-repl-test-wire-roster--row
+                              "\"ready\":{}" "\"queue\":{\"waiting\":{\"place\":{\"number\":2}}}"))
+                            :name)
+                 '(:text "fix-flaky" :prefix nil))))
+
 (ert-deftest agent-repl-test-wire-roster-row-decodes-its-repository ()
   "A row carrying `repository' decodes the repository's name."
   (should (equal (plist-get (agent-repl-test-wire-roster--decode
@@ -1553,11 +1562,24 @@ TAB is the tab's JSON member, untabbed by default."
                   #'agent-repl-wire-decode-roster-open-row-space-one-shots "{}")
                  '("RosterOpenRowSpaceOneShots" key "required message field is absent"))))
 
-(ert-deftest agent-repl-test-wire-roster-merge-queue-space-refuses-a-field ()
-  "The merge queue's space is empty: any field on it is refused."
+(ert-deftest agent-repl-test-wire-roster-merge-queue-space-accepts-its-header ()
+  "The merge queue's header fields are accepted, and the arm decodes to nil."
+  (should-not (agent-repl-test-wire-roster--decode
+               #'agent-repl-wire-decode-roster-open-row-space-merge-queue
+               "{\"key\":{},\"paused\":{\"hard\":true},\"headWord\":{\"text\":\"testing\"},\"escalation\":{\"release\":{}}}")))
+
+(ert-deftest agent-repl-test-wire-roster-merge-queue-space-refuses-an-unknown-field ()
+  "A field the merge queue's header does not declare is refused."
   (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-open-row-space-merge-queue "{\"key\":{}}")
-                 '("RosterOpenRowSpaceMergeQueue" key "unknown field"))))
+                  #'agent-repl-wire-decode-roster-open-row-space-merge-queue "{\"header\":{}}")
+                 '("RosterOpenRowSpaceMergeQueue" header "unknown field"))))
+
+(ert-deftest agent-repl-test-wire-roster-detail-accepts-merge-stages ()
+  "A head's merge stages ride on its detail panel and are not decoded."
+  (should (equal (agent-repl-test-wire-roster--decode
+                  #'agent-repl-wire-decode-roster-row-detail
+                  "{\"mergeStages\":[{\"label\":{\"text\":\"tests\"}}]}")
+                 '(:branch nil :parent-branch nil :summary nil :commits nil :children nil))))
 
 (ert-deftest agent-repl-test-wire-roster-open-row-decodes-the-space-it-leads ()
   "A lead's open row carries its space."

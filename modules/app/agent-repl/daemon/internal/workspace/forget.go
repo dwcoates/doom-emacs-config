@@ -225,7 +225,9 @@ func (v *verbs) othersUnderMainWorktree(ctx context.Context, record wsm.Workspac
 	}
 	others := 0
 	for _, candidate := range workspaces {
-		if candidate.Repo == record.Repo && candidate.ID != record.ID {
+		// THE REPOSITORY'S MERGE QUEUE LEAD IS STRUCTURE, NOT ANOTHER
+		// WORKSPACE: it goes with the repository's own lead (wsm's Forget).
+		if candidate.Repo == record.Repo && candidate.ID != record.ID && candidate.Leads != wsm.SpaceMergeQueue {
 			others++
 		}
 	}

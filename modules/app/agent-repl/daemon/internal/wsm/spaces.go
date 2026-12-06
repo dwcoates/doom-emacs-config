@@ -100,7 +100,7 @@ func plannedLeadWorktree(repoDir, name string, id WorkspaceID) (branch, dir stri
 // lead's quiet child, placed after every other workspace. It answers the
 // lead's id, which is its space's.
 func insertLead(ctx context.Context, tx *sql.Tx, repo RepoID, kind SpaceKind, name string, creator *WorkspaceID, at time.Time) (WorkspaceID, error) {
-	if kind != SpaceSubsection && kind != SpaceOneShots {
+	if kind != SpaceSubsection && kind != SpaceOneShots && kind != SpaceMergeQueue {
 		return "", fmt.Errorf("wsm: a %q space's lead is not made with its space", kind)
 	}
 	var repoDir, defaultBranch string
@@ -172,7 +172,7 @@ func scanLeadSubsection(row interface{ Scan(...any) error }) (Subsection, error)
 // root in no subsection whose place is past a given one: where a subsection
 // standing at that place stands in the walk (Subsection.Slot).
 const unsectionedRootPlaceAfterQuery = `SELECT MIN(place) FROM workspaces
-  WHERE repo_id = ? AND place > ? AND kind = 'repository' AND leads NOT IN ('subsection', 'one_shots')
+  WHERE repo_id = ? AND place > ? AND kind = 'repository' AND leads NOT IN ('subsection', 'one_shots', 'merge_queue')
   AND ` + readParentColumn + ` IS NULL AND ` + rootSubsectionColumn + ` IS NULL`
 
 // spaceQuerier reads rows and single rows: a transaction or the store's

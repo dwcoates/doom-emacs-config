@@ -20,8 +20,14 @@ import (
 const MergedSectionLabel = "Recently Merged"
 
 // MergeQueueSectionLabel is the Merge Queue section's heading (owner
-// request, 2026-11-01).
+// request, 2026-11-01), which only the build before the merge queue space
+// draws (frontend.v1.RosterPush.merge_queue).
 const MergeQueueSectionLabel = "Merge Queue"
+
+// MergeQueueSpaceLabel is the merge queue space's header, named as the
+// one-shots space is (the approved mock,
+// docs/mocks/sidebar-overhaul/merge-queue-options.html).
+const MergeQueueSpaceLabel = "Merge queue"
 
 // BacklogSectionLabel is the backlog's heading. The section
 // is drawn as the BACKLOG (owner request, 2026-10-26).
@@ -547,7 +553,7 @@ func (r *resolver) openRow(node openNode, fold *Fold, numbers *tabNumberer, rc r
 	own := headerFold(node, fold)
 	out := &frontendv1.RosterOpenRow{
 		Row: r.row(node.ws, rc, log), RecencyGutter: r.recencyGutter(node.ws.ID),
-		Space: r.spaceHeader(node),
+		Space: r.spaceHeader(node, rc.queue),
 	}
 	// A VISIBLE ROW'S TAB IS NUMBERED, whatever folds cover it, and one a fold
 	// covers is drawn inside the fold (wsm.Visibilities): the bar and the
@@ -590,11 +596,15 @@ func (r *resolver) openRow(node openNode, fold *Fold, numbers *tabNumberer, rc r
 // nil for an ordinary workspace's row. A repository's header carries its key
 // and its divergence, a subsection's and the one-shots' their key, the lead's
 // id (frontend.v1.RosterOpenRowSpaceSubsection.key).
-func (r *resolver) spaceHeader(node openNode) *frontendv1.RosterOpenRowSpace {
+func (r *resolver) spaceHeader(node openNode, queue queueSpace) *frontendv1.RosterOpenRowSpace {
 	if node.space == nil {
 		return nil
 	}
 	out := &frontendv1.RosterOpenRowSpace{Name: &frontendv1.RosterOpenRowSpaceName{Text: node.space.name}}
+	if node.space.kind == wsm.SpaceMergeQueue {
+		out.Kind = &frontendv1.RosterOpenRowSpace_MergeQueue{MergeQueue: queue.header(node.space.repo, node.children, node.ws.ChildrenFolded)}
+		return out
+	}
 	return withSpaceKind(out, node.space, node.ws.ID, r.state.divergence[node.space.repo.ID])
 }
 
@@ -669,8 +679,9 @@ func untabbed() *frontendv1.RosterOpenRowTab {
 
 // withSpaceKind sets OUT's kind arm from SPACE, led by LEAD: a repository's
 // carrying its key and MEASURE, its divergence, a subsection's and the
-// one-shots' the lead's id as their key. Every kind a node is drawn as a header for
-// (openTree) is an arm; any other is a resolver defect, and panics.
+// one-shots' the lead's id as their key. Every kind a node is drawn as a
+// header for (openTree) but the merge queue's, whose header is its queue's
+// (queueSpace.header), is an arm; any other is a resolver defect, and panics.
 func withSpaceKind(out *frontendv1.RosterOpenRowSpace, space *openSpace, lead ids.WorkspaceID, measure repodivergence.Measure) *frontendv1.RosterOpenRowSpace {
 	switch space.kind {
 	case wsm.SpaceRepository:
@@ -682,8 +693,6 @@ func withSpaceKind(out *frontendv1.RosterOpenRowSpace, space *openSpace, lead id
 	case wsm.SpaceOneShots:
 		out.Kind = &frontendv1.RosterOpenRowSpace_OneShots{OneShots: &frontendv1.RosterOpenRowSpaceOneShots{
 			Key: &frontendv1.RosterSubsectionKey{SubsectionId: string(lead)}}}
-	case wsm.SpaceMergeQueue:
-		out.Kind = &frontendv1.RosterOpenRowSpace_MergeQueue{MergeQueue: &frontendv1.RosterOpenRowSpaceMergeQueue{}}
 	default:
 		panic(fmt.Sprintf("sidebar: a header drawn for a space of kind %q", space.kind))
 	}

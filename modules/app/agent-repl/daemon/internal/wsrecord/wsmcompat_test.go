@@ -58,9 +58,22 @@ func TestTheReaderReadsWhatWsmWrites(t *testing.T) {
 	if len(gotWorkspaces) != len(wantWorkspaces) || len(gotRepos) != len(wantRepos) {
 		t.Fatalf("read %d workspaces and %d repositories, wsm %d and %d", len(gotWorkspaces), len(gotRepos), len(wantWorkspaces), len(wantRepos))
 	}
-	got, want := gotWorkspaces[1], wantWorkspaces[1]
+	// THE LISTING ALSO HOLDS THE REPOSITORY'S MERGE QUEUE LEAD, so the closed
+	// workspace is found by its id in each.
+	var got wsrecord.Workspace
+	var want wsm.Workspace
+	for _, listed := range wantWorkspaces {
+		if listed.ID == ws.ID {
+			want = listed
+		}
+	}
+	for _, listed := range gotWorkspaces {
+		if listed.ID == ws.ID {
+			got = listed
+		}
+	}
 	if want.ID != ws.ID {
-		t.Fatalf("wsm listed %s second, want the closed workspace %s", want.ID, ws.ID)
+		t.Fatalf("wsm listed no closed workspace %s", ws.ID)
 	}
 	if got.ID != want.ID || got.Repo != want.Repo || got.Dir != want.Dir || got.Name != want.Name || got.Branch != want.Branch ||
 		got.ParentBranch != want.ParentBranch || got.Closed != want.Closed || !got.CreatedAt.Equal(want.CreatedAt) {

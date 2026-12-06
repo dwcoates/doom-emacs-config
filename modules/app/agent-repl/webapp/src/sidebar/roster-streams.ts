@@ -58,8 +58,12 @@ export interface RosterStreams {
   readonly revision: bigint;
   /** The WORKSPACES stream: open and backlogged workspaces, threads, selection, the rail's chrome. */
   readonly workspaces: WorkspaceRoster;
-  /** The MERGE QUEUE stream: every repository's active queue. */
-  readonly mergeQueue: RosterMergeQueueSection;
+  /**
+   * The MERGE QUEUE stream: the shape the build before the merge queue space
+   * reads, which no section of this build draws. A whole push may leave it
+   * out, as the build that retires it sends, so it is undefined then.
+   */
+  readonly mergeQueue: RosterMergeQueueSection | undefined;
   /** The RECENTLY MERGED stream: the band's summary, never a merged row. */
   readonly recentlyMerged: RosterMergedSection;
   /** The CLOSED stream: the closed, never-merged rows, drawn by no rail section. */
@@ -71,6 +75,12 @@ export type RosterStreamName = "workspaces" | "merge_queue" | "recently_merged" 
 
 /** The streams in the wire's order. */
 export const ROSTER_STREAMS: readonly RosterStreamName[] = ["workspaces", "merge_queue", "recently_merged", "closed"];
+
+/**
+ * The streams a whole push must carry: every stream but the merge queue's,
+ * which the build after this one stops sending (`RosterStreams.mergeQueue`).
+ */
+const WHOLE_PUSH_STREAMS: readonly RosterStreamName[] = ["workspaces", "recently_merged", "closed"];
 
 /** One subscription's copy of the streams. */
 export interface RosterIntake {
@@ -254,7 +264,7 @@ export function createRosterIntake(): RosterIntake {
       let next: RosterStreams;
       if (basis.case === "whole") {
         const carriedStreamNames = carriedStreams(push);
-        const missing = ROSTER_STREAMS.filter((name) => !carriedStreamNames.includes(name));
+        const missing = WHOLE_PUSH_STREAMS.filter((name) => !carriedStreamNames.includes(name));
         if (missing.length > 0) {
           // REFUSED WHOLE: the stream pipeline logs and files the refusal
           // (`rpc.stream-frame-undecodable`), with this path and detail.
@@ -266,7 +276,7 @@ export function createRosterIntake(): RosterIntake {
         next = {
           revision: push.revision,
           workspaces: joinTree(requireMessage(push.workspaces, `${PUSH_PATH}.workspaces`), carried, new Map(), push.revision),
-          mergeQueue: requireMessage(push.mergeQueue, `${PUSH_PATH}.merge_queue`),
+          mergeQueue: push.mergeQueue,
           recentlyMerged: requireMessage(push.recentlyMerged, `${PUSH_PATH}.recently_merged`),
           closed: requireMessage(push.closed, `${PUSH_PATH}.closed`),
         };

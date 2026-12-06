@@ -5,7 +5,7 @@
  * THE PANEL STATES WHAT THE READER WORKS WITH; HOW AGENT-REPL RUNS IT IS ONE
  * HOVER FURTHER. Every fact a row panel can state has one home
  * (`FACT_HOMES`): the panel itself (branch, from, commits, the summary, the
- * children), or the details popup (what the workspace's agent process and web
+ * children, a merge's stages), or the details popup (what the workspace's agent process and web
  * page hold in memory, and whether the page is loaded and when it unloads).
  * The details popup's facts are reached through a single "details" entry at
  * the panel's bottom, drawn only while the popup has at least one fact.
@@ -45,6 +45,7 @@ export const FACT_HOMES: Readonly<Record<string, FactHome>> = {
   commits: "panel",
   summary: "panel",
   children: "panel",
+  stages: "panel",
   agent: "details",
   page: "details",
 };

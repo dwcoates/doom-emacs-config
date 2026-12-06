@@ -1,39 +1,31 @@
 // @vitest-environment jsdom
 /**
  * THE REPOSITORY GROUPS' FOLDS (owner requests, 2026-10-31 and 2026-11-01):
- * each Merge Queue and Recently Merged group open until a click folds it,
- * the click lasting until its queue changes or the user is done with the
- * rail, and a repository's two groups folding apart.
+ * each Recently Merged group open until a click folds it, the click lasting
+ * until the user is done with the rail.
  */
 import { FOLDED_CLASS } from "../../src/sidebar/folded-class.js";
 import { describe, expect, it } from "vitest";
 import {
   DEPLOYS_GROUP_CLASS,
-  DEPLOYS_LINE_ATTRIBUTE,
   DEPLOYS_REPOSITORY_ATTRIBUTE,
   DEPLOYS_SECTION_ATTRIBUTE,
-  RECENTLY_MERGED_GROUP_SELECTOR,
   createDeploysFold,
   deploysGroupRepository,
   deploysGroupSection,
   foldKeyOf,
   installDeploysFoldReset,
-  type DeploysGroupSection,
 } from "../../src/sidebar/deploys-fold.js";
 import { createFocusLeft, type FocusLeftSource } from "../../src/focus-left.js";
 import { createPresence } from "../../src/presence.js";
 import { captureLogRecords, forwardedRecord } from "../log-capture.js";
 
-/**
- * A group of REPOSITORY in SECTION: a Merge Queue group stating LINE when one
- * is given, a Recently Merged group unless said.
- */
-function group(repository: string, line: string | null = null, section: DeploysGroupSection = line === null ? "recently-merged" : "merge-queue"): HTMLElement {
+/** A Recently Merged group of REPOSITORY. */
+function group(repository: string): HTMLElement {
   const el = document.createElement("div");
   el.className = DEPLOYS_GROUP_CLASS;
-  el.setAttribute(DEPLOYS_SECTION_ATTRIBUTE, section);
+  el.setAttribute(DEPLOYS_SECTION_ATTRIBUTE, "recently-merged");
   el.setAttribute(DEPLOYS_REPOSITORY_ATTRIBUTE, repository);
-  if (line !== null) el.setAttribute(DEPLOYS_LINE_ATTRIBUTE, line);
   return el;
 }
 
@@ -50,20 +42,14 @@ function manualFocus(): FocusLeftSource {
 }
 
 describe("foldKeyOf", () => {
-  it.each([
-    { name: "keys a Merge Queue group by its section and repository", g: () => group("r1", "w1"), want: "merge-queue:r1" },
-    { name: "keys a Recently Merged group by its section and repository", g: () => group("r1"), want: "recently-merged:r1" },
-  ])("$name", ({ g, want }) => {
-    expect(foldKeyOf(g())).toBe(want);
+  it("keys a Recently Merged group by its section and repository", () => {
+    expect(foldKeyOf(group("r1"))).toBe("recently-merged:r1");
   });
 });
 
 describe("createDeploysFold", () => {
-  it.each([
-    { name: "paints a Recently Merged group open", line: null },
-    { name: "paints a Merge Queue group open", line: "w1" },
-  ])("$name", ({ line }) => {
-    const g = group("r1", line);
+  it("paints a Recently Merged group open", () => {
+    const g = group("r1");
     createDeploysFold(rail(g), () => undefined).paint(g);
     expect(g.classList.contains(FOLDED_CLASS)).toBe(false);
   });
@@ -78,31 +64,10 @@ describe("createDeploysFold", () => {
     expect([folds.folded(g), g.classList.contains(FOLDED_CLASS)]).toEqual([want, want]);
   });
 
-  it("keeps a choice for a group drawn again with the same line", () => {
-    const folds = createDeploysFold(document, () => undefined);
-    folds.toggle(group("r1", "w1"));
-    expect(folds.folded(group("r1", "w1"))).toBe(true);
-  });
-
-  it.each([
-    { name: "a merge joining the line", after: "w1 w2" },
-    { name: "the queue draining", after: null },
-  ])("drops a choice on $name, the group opening again", ({ after }) => {
-    const folds = createDeploysFold(document, () => undefined);
-    folds.toggle(group("r1", "w1"));
-    expect(folds.folded(group("r1", after, "merge-queue"))).toBe(false);
-  });
-
   it("keeps one repository's choice off another's group", () => {
     const folds = createDeploysFold(document, () => undefined);
     folds.toggle(group("r1"));
     expect(folds.folded(group("r2"))).toBe(false);
-  });
-
-  it("keeps a repository's queue group's choice off its merged group", () => {
-    const folds = createDeploysFold(document, () => undefined);
-    folds.toggle(group("r1", "w1"));
-    expect([folds.folded(group("r1", "w1")), folds.folded(group("r1"))]).toEqual([true, false]);
   });
 
   it.each([
@@ -161,13 +126,12 @@ describe("createDeploysFold", () => {
 });
 
 describe("installDeploysFoldReset", () => {
-  /** A rail host with an open row, and a Deploys group holding a merged row and a queue head. */
+  /** A rail host with an open row, and a Deploys group holding a merged row. */
   function host(): { el: HTMLElement; g: HTMLElement } {
     const el = document.createElement("div");
     el.innerHTML =
       '<div data-roster-row="open"><span class="name">open</span></div>' +
       `<div class="${DEPLOYS_GROUP_CLASS}" ${DEPLOYS_SECTION_ATTRIBUTE}="recently-merged" ${DEPLOYS_REPOSITORY_ATTRIBUTE}="r1">` +
-      '<div class="sb-mq-head"><span class="sb-mq-name">head</span></div>' +
       '<div data-roster-row="merged"><span class="name">merged</span></div></div>' +
       '<div class="sb-empty"></div>';
     document.body.replaceChildren(el);
@@ -176,7 +140,6 @@ describe("installDeploysFoldReset", () => {
 
   it.each([
     { name: "resets on a click on an open row", target: '[data-roster-row="open"] .name', want: false },
-    { name: "keeps the choice on a click on a merge in a group's queue", target: ".sb-mq-name", want: true },
     { name: "keeps the choice on a click on a group's merged row", target: '[data-roster-row="merged"] .name', want: true },
     { name: "keeps the choice on a click on no workspace", target: ".sb-empty", want: true },
   ])("$name", ({ target, want }) => {
@@ -224,11 +187,8 @@ describe("installDeploysFoldReset", () => {
 });
 
 describe("deploysGroupSection", () => {
-  it.each([
-    { name: "answers a Merge Queue group's section", section: "merge-queue" as const },
-    { name: "answers a Recently Merged group's section", section: "recently-merged" as const },
-  ])("$name", ({ section }) => {
-    expect(deploysGroupSection(group("r1", null, section), "op")).toBe(section);
+  it("answers a Recently Merged group's section", () => {
+    expect(deploysGroupSection(group("r1"), "op")).toBe("recently-merged");
   });
 
   it("refuses and logs a group naming another section under the caller's operation", async () => {
@@ -238,13 +198,6 @@ describe("deploysGroupSection", () => {
     expect(() => deploysGroupSection(g, "sidebar.test-op")).toThrow(/^sidebar\.test-op: a repository group carries no data-group-section$/);
     const record = await forwardedRecord(capture, "sidebar.test-op");
     expect(record.context).toMatchObject({ attribute: DEPLOYS_SECTION_ATTRIBUTE, found: "deploys" });
-  });
-});
-
-describe("RECENTLY_MERGED_GROUP_SELECTOR", () => {
-  it("matches a Recently Merged group and no Merge Queue group", () => {
-    const root = rail(group("r1", "w1"), group("r1"));
-    expect([...root.querySelectorAll<HTMLElement>(RECENTLY_MERGED_GROUP_SELECTOR)].map((g) => foldKeyOf(g))).toEqual(["recently-merged:r1"]);
   });
 });
 

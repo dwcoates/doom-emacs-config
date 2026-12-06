@@ -70,7 +70,7 @@ describe("the fact classification", () => {
   });
 
   it("classifies exactly the facts a row panel states", () => {
-    expect(Object.keys(FACT_HOMES).sort()).toEqual(["agent", "branch", "children", "commits", "from", "page", "summary"]);
+    expect(Object.keys(FACT_HOMES).sort()).toEqual(["agent", "branch", "children", "commits", "from", "page", "stages", "summary"]);
   });
 
   it("refuses a fact nobody classified", () => {

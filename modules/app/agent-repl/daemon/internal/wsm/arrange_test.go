@@ -963,7 +963,7 @@ func TestReadArrangementReadsTheWorkspacesRepositoriesAndSubsections(t *testing.
 		t.Fatalf("ReadArrangement: %v", err)
 	}
 	linked := withoutMainWorktrees(t, s, got.Workspaces)
-	if len(got.Workspaces) != 2 || len(linked) != 1 || !sameSubsection(linked[0].Subsection, &later.ID) {
+	if len(got.Workspaces) != 3 || len(linked) != 1 || !sameSubsection(linked[0].Subsection, &later.ID) {
 		t.Fatalf("workspaces = %+v, want the one workspace in %q", got.Workspaces, later.ID)
 	}
 	if len(got.Repositories) != 1 || got.Repositories[0].ID != ws.Repo {

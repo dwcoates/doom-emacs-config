@@ -1078,7 +1078,7 @@ func TestEachStreamCarriesItsOwnSnapshot(t *testing.T) {
 		got  []string
 		want []string
 	}{
-		{name: "workspaces holds the open and backlogged rows", got: rowNames(rosterwalk.AllRows(&frontendv1.RosterPush{Workspaces: push.GetWorkspaces()})), want: []string{"main (alpha)", "open", "main (beta)", "hidden"}},
+		{name: "workspaces holds the open and backlogged rows", got: rowNames(rosterwalk.AllRows(&frontendv1.RosterPush{Workspaces: push.GetWorkspaces()})), want: []string{"main (alpha)", "deploy-mediator", "open", "main (beta)", "hidden"}},
 		{name: "closed holds the closed row", got: rowNames(rosterwalk.ClosedRows(push.GetClosed())), want: []string{"closed"}},
 		{name: "the merge queue holds the queued workspace", got: queueSubjectIDs(queueGroup(push, repo)), want: []string{"o"}},
 		{name: "recently merged holds the merge's summary", got: []string{fmt.Sprint(push.GetRecentlyMerged().GetHeader().GetCount().GetWorkspaces())}, want: []string{"1"}},
@@ -1147,9 +1147,12 @@ func TestAnUnchangedStreamKeepsTheLastPushsMessage(t *testing.T) {
 	}{
 		{name: "an open row's change resends the workspaces stream alone", act: func(r sidebar.Resolver) { r.SetSummary("o", "a prompt") }, changed: []int{workspaces}},
 		{name: "a closed row's change resends the closed stream alone", act: func(r sidebar.Resolver) { r.SetSummary("c", "a prompt") }, changed: []int{closedRows}},
-		{name: "a queue's change resends the merge queue alone", act: func(r sidebar.Resolver) {
+		// THE QUEUE'S STANDINGS ARE ON THE ROWS (RosterRow.queue), so a queue's
+		// change resends the workspaces stream beside the old merge queue
+		// stream, served for one release.
+		{name: "a queue's change resends the workspaces and the merge queue", act: func(r sidebar.Resolver) {
 			r.SetMergeQueue(theRepo, sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"o"}, Line: inLine("o")})
-		}, changed: []int{mergeQueue}},
+		}, changed: []int{workspaces, mergeQueue}},
 		{name: "a merge landing resends the workspaces and the summary", act: func(r sidebar.Resolver) {
 			r.SetRegistry(queueView(mergedAt("o", 0), closed, mergedAt("m", time.Hour)))
 		}, changed: []int{workspaces, recentlyMerged}},
@@ -1302,8 +1305,9 @@ func TestARenderRecordsItsCauseAndWhatItWalked(t *testing.T) {
 	if !ok {
 		t.Fatalf("no render record names the link edge as its cause: %v", surfaces.Records()[mark:])
 	}
-	// The repository lead's row is the third the render walked, kept as two's is.
-	for key, want := range map[string]int{"workspaces": 3, "arms_derived": 1, "arms_kept": 2, "rows_built": 1, "rows_kept": 2} {
+	// The repository lead's row and the merge queue lead's are the third and
+	// fourth the render walked, kept as two's is.
+	for key, want := range map[string]int{"workspaces": 4, "arms_derived": 1, "arms_kept": 3, "rows_built": 1, "rows_kept": 2} {
 		if got := rec.Context[key]; got != want {
 			t.Errorf("the render record's %s = %v, want %d", key, got, want)
 		}
@@ -1450,7 +1454,7 @@ func TestTheRegistrySinkIsToldEveryWholeRegistryInstalled(t *testing.T) {
 			tt.install(r, reg)
 
 			// Assert
-			if len(told) != 1 || len(told[0].Workspaces) != 2 || told[0].Workspaces[0].ID != theWS {
+			if len(told) != 1 || len(told[0].Workspaces) != 3 || told[0].Workspaces[0].ID != theWS {
 				t.Fatalf("told = %+v, want the one registry installed", told)
 			}
 		})

@@ -103,8 +103,8 @@ func TestRepublishRegistryCarriesEveryDurableHalf(t *testing.T) {
 	// Assert.
 	registry := f.sidebar.registries[len(f.sidebar.registries)-1]
 	switch {
-	case len(registry.Workspaces) != 2:
-		t.Fatalf("registry workspaces = %d, want w1 and its repository's lead", len(registry.Workspaces))
+	case len(registry.Workspaces) != 3:
+		t.Fatalf("registry workspaces = %d, want w1 and its repository's lead and merge queue lead", len(registry.Workspaces))
 	case len(registry.Repositories) != 1:
 		t.Fatalf("registry repositories = %d, want one", len(registry.Repositories))
 	case len(registry.Tasks) != 1:
@@ -425,8 +425,8 @@ func TestRepublishRosterInstallsTheRegistryAndBindsNothing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RepublishRoster: %v", err)
 	}
-	if len(f.sidebar.registries) != 1 || len(f.sidebar.registries[0].Workspaces) != 2 {
-		t.Fatalf("roster republications = %+v, want one carrying w1 and its repository's lead", f.sidebar.registries)
+	if len(f.sidebar.registries) != 1 || len(f.sidebar.registries[0].Workspaces) != 3 {
+		t.Fatalf("roster republications = %+v, want one carrying w1 and its repository's lead and merge queue lead", f.sidebar.registries)
 	}
 	if len(f.footer.dirs) != 0 {
 		t.Fatalf("footer bindings = %v, want none: a republish binds nothing", f.footer.dirs)

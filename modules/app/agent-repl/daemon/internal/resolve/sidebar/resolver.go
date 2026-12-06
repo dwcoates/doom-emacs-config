@@ -704,7 +704,8 @@ func (r *resolver) render(log dlog.Logger, cause string) (*frontendv1.RosterPush
 	// and the Open tree's folds (visibility.go).
 	reg := r.coldGatedFolded(r.state.reg)
 	reg.Current = r.state.selected
-	spaces, orphans := r.openTree(reg, log)
+	rc.queue = r.queueSpace(log)
+	spaces, orphans := r.openTree(reg, rc.queue, log)
 	var judged map[ids.WorkspaceID]string
 	rc.arms, judged = r.resolveArms(rc)
 	r.resolveVisibility(spaces, rc, judged)

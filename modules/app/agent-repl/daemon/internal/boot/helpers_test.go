@@ -715,13 +715,20 @@ func (d failingList) ListWorkspaces(context.Context) ([]wsm.Workspace, error) {
 }
 
 // failingCloseOrphans is a state client whose orphan-closing transaction
-// fails: a client-less workspace's turns would be left without a terminal.
+// fails for the one workspace *only names, every other going through: a
+// client-less workspace's turns would be left without a terminal. The boot
+// closes the orphaned turns of every workspace the registry lists, the
+// repository's own lead and its merge queue lead among them.
 type failingCloseOrphans struct {
 	wsm.DB
-	err error
+	only *wsm.WorkspaceID
+	err  error
 }
 
-func (d failingCloseOrphans) CloseOrphans(context.Context, wsm.WorkspaceID, time.Time, wsm.OrphanCut) (wsm.OrphanReport, error) {
+func (d failingCloseOrphans) CloseOrphans(ctx context.Context, ws wsm.WorkspaceID, at time.Time, cut wsm.OrphanCut) (wsm.OrphanReport, error) {
+	if d.only != nil && ws != *d.only {
+		return d.DB.CloseOrphans(ctx, ws, at, cut)
+	}
 	return wsm.OrphanReport{}, d.err
 }
 

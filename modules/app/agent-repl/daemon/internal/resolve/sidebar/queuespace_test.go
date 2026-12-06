@@ -1,0 +1,374 @@
+package sidebar_test
+
+import (
+	"strconv"
+	"testing"
+
+	frontendv1 "agentrepl/proto/frontend/v1"
+	"agentrepl/protohelpers/rosterwalk"
+
+	"agent-repld/internal/dlog"
+	"agent-repld/internal/ids"
+	"agent-repld/internal/resolve/footer"
+	"agent-repld/internal/resolve/sidebar"
+	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsm/wsmtest"
+)
+
+// The merge queue's space (queuespace.go): a queue's members drawn as
+// standard rows under its lead's header, each carrying its standing.
+
+// queueFixture is a repository whose parent workspace has five children
+// standing on its merge queue in every band, beside the lead's own fix.
+type queueFixture struct {
+	reg    sidebar.Registry
+	parent wsm.Workspace
+	lead   ids.WorkspaceID
+}
+
+// newQueueFixture registers the parent, its five children and the merge
+// queue lead's own fix.
+func newQueueFixture() queueFixture {
+	parent := placed(workspace("w-parent", "parent"), 1)
+	lead := wsmtest.MergeQueueLeadID(repo.ID)
+	fix := placed(workspace("w-fix", "fix"), 2)
+	fix.Parent, fix.ParentFollows = &lead, true
+	member := func(id string, place int64) wsm.Workspace {
+		return childOf(placed(workspace(id, id), place), parent)
+	}
+	return queueFixture{
+		reg:    registry(parent, fix, member("w-testing", 3), member("w-wait-2", 4), member("w-wait-1", 5), member("w-evicted", 6), member("w-rebasing", 7)),
+		parent: parent,
+		lead:   lead,
+	}
+}
+
+// queueAll tells R the fixture's queue: two merges at work, two waiting, one
+// evicted, the lead's own fix waiting first in line.
+func queueAll(r sidebar.Resolver, pause *wsm.MergeQueuePause) {
+	queueAllHeld(r, pause, nil)
+}
+
+// queueAllHeld is queueAll with the queue held for its deploy check by CHECK.
+func queueAllHeld(r sidebar.Resolver, pause *wsm.MergeQueuePause, check *sidebar.DeployCheckHold) {
+	r.SetMerge("w-testing", footer.MergeFacts{State: "merging", Step: footer.StepTesting})
+	r.SetMerge("w-rebasing", footer.MergeFacts{State: "merging", Step: footer.StepRebasing})
+	line := []sidebar.QueueEntry{
+		{Workspace: "w-testing", Admitted: true, Clock: activeClock(1), Stages: []*frontendv1.RosterMergeQueueStage{
+			{Label: "tests", Round: 1, State: &frontendv1.RosterMergeQueueStage_Live{Live: &frontendv1.RosterMergeQueueStageLive{StartedAtMs: 5}}}}},
+		{Workspace: "w-fix", Clock: waitingClock(1, 0)},
+		{Workspace: "w-wait-1", Clock: waitingClock(1, 0)},
+		{Workspace: "w-wait-2", Clock: waitingClock(1, 0)},
+	}
+	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Pause: pause, DeployCheck: check, Line: line,
+		Remediating: []sidebar.QueueEntry{{Workspace: "w-rebasing", Clock: activeClock(1), Repair: sidebar.RepairResolvingConflicts}}})
+	r.SetOffQueue([]sidebar.OffQueueEntry{{Workspace: "w-evicted", Cause: "evicted"}})
+}
+
+// queueSpaceOf is the merge queue space's header row in ROSTER.
+func queueSpaceOf(t *testing.T, roster *frontendv1.WorkspaceRoster) *frontendv1.RosterOpenRow {
+	t.Helper()
+	return openRowOf(t, roster, wsmtest.MergeQueueLeadID(repo.ID))
+}
+
+func TestAQueuesMembersAreDrawnInItsSpaceInTheQueuesOrder(t *testing.T) {
+	// Arrange
+	r, _ := newResolver(t)
+	f := newQueueFixture()
+	r.SetRegistry(f.reg)
+
+	// Act
+	queueAll(r, nil)
+
+	// Assert: the lead's own fix first, then the merges at work (the one
+	// further along first), the waiting ones by place, the evicted last,
+	// and none of them under its parent.
+	space := latest(t, r).GetRepository().GetSpaces()[0]
+	if got := entryShape(space); !equal(got, []string{"parent", "[Merge queue: fix w-testing w-rebasing w-wait-1 w-wait-2 w-evicted]"}) {
+		t.Fatalf("the repository's members = %v, want the parent alone and the queue's members in its space", got)
+	}
+	if children := openRowOf(t, latest(t, r), f.parent.ID).GetChildren(); len(children) != 0 {
+		t.Fatalf("the parent draws %d children, want none: a queued workspace is drawn in the queue alone", len(children))
+	}
+}
+
+func TestAQueueMembersRowCarriesItsStanding(t *testing.T) {
+	tests := []struct {
+		name  string
+		ws    ids.WorkspaceID
+		pause *wsm.MergeQueuePause
+		check *sidebar.DeployCheckHold
+		want  string
+	}{
+		{name: "a merge at work in a queue held for its deploy check draws checking", ws: "w-testing", check: &sidebar.DeployCheckHold{}, want: "active:checking"},
+		{name: "a merge at work draws its step's word", ws: "w-testing", want: "active:testing"},
+		{name: "a merge repairing its rebase draws fixing", ws: "w-rebasing", want: "active:fixing"},
+		{name: "a merge at work in a paused queue draws paused", ws: "w-testing", pause: &wsm.MergeQueuePause{}, want: "active:paused"},
+		{name: "a waiting merge draws its place among the waiting", ws: "w-wait-2", want: "waiting:3"},
+		{name: "an evicted merge draws evicted and its controls", ws: "w-evicted", want: "evicted:evicted:w-evicted"},
+		{name: "the lead's own fix draws no standing", ws: "w-fix", want: "none"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			r.SetRegistry(newQueueFixture().reg)
+
+			// Act
+			queueAllHeld(r, tt.pause, tt.check)
+
+			// Assert
+			if got := standingName(openRowOf(t, latest(t, r), tt.ws).GetRow().GetQueue()); got != tt.want {
+				t.Fatalf("standing = %s, want %s", got, tt.want)
+			}
+		})
+	}
+}
+
+// standingName spells a row's queue standing for a comparison.
+func standingName(q *frontendv1.RosterRowQueue) string {
+	switch s := q.GetStanding().(type) {
+	case nil:
+		return "none"
+	case *frontendv1.RosterRowQueue_Active:
+		return "active:" + s.Active.GetWord().GetText()
+	case *frontendv1.RosterRowQueue_Waiting:
+		return "waiting:" + itoa(s.Waiting.GetPlace().GetNumber())
+	case *frontendv1.RosterRowQueue_Evicted:
+		if s.Evicted.GetRequeue().GetMerge().GetId() != s.Evicted.GetDiscard().GetMerge().GetId() {
+			return "evicted with mismatched controls"
+		}
+		return "evicted:" + s.Evicted.GetWord().GetText() + ":" + s.Evicted.GetRequeue().GetMerge().GetId()
+	case *frontendv1.RosterRowQueue_Github:
+		return "github:" + itoa(s.Github.GetPlace().GetPlace()) + "/" + itoa(s.Github.GetPlace().GetTotal())
+	}
+	return "unknown"
+}
+
+func itoa(n uint32) string { return strconv.FormatUint(uint64(n), 10) }
+
+func TestAWorkspaceInAGithubMergeQueueStaysWhereItIsFiled(t *testing.T) {
+	// Arrange
+	r, _ := newResolver(t)
+	r.SetRegistry(registry(placed(workspace("w-pr", "pr"), 1)))
+
+	// Act
+	r.SetGithubQueue([]sidebar.GithubQueueEntry{{Workspace: "w-pr", Place: 3, Total: 5, QueuedAt: epoch}})
+
+	// Assert
+	space := latest(t, r).GetRepository().GetSpaces()[0]
+	if got := entryShape(space); !equal(got, []string{"pr"}) {
+		t.Fatalf("the repository's members = %v, want [pr] where it is filed", got)
+	}
+	if got := standingName(openRowOf(t, latest(t, r), "w-pr").GetRow().GetQueue()); got != "github:3/5" {
+		t.Fatalf("standing = %s, want github:3/5", got)
+	}
+}
+
+func TestALandedMergeStillDeployingIsTheFirstMemberAtWork(t *testing.T) {
+	// Arrange
+	r, _ := newResolver(t)
+	r.SetRegistry(newQueueFixture().reg)
+	queueAll(r, nil)
+
+	// Act
+	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Line: inLine("w-testing", "w-wait-1"),
+		Deploying: &sidebar.QueueEntry{Workspace: "w-wait-2", Admitted: true, Clock: activeClock(1)},
+		Mediation: &sidebar.QueueDeployCheck{Repo: repo.ID, Stage: sidebar.MediationChecking}})
+
+	// Assert
+	space := latest(t, r).GetRepository().GetSpaces()[0]
+	if got := entryShape(space); !equal(got, []string{"parent", "[Merge queue: fix w-wait-2 w-testing w-wait-1 w-evicted]"}) {
+		t.Fatalf("the repository's members = %v, want the deploying merge first among the merges", got)
+	}
+	if got := standingName(openRowOf(t, latest(t, r), "w-wait-2").GetRow().GetQueue()); got != "active:checking" {
+		t.Fatalf("the deploying merge's standing = %s, want active:checking", got)
+	}
+}
+
+func TestTheHeadsStagesAreInItsDetailPanel(t *testing.T) {
+	// Arrange
+	r, _ := newResolver(t)
+	r.SetRegistry(newQueueFixture().reg)
+
+	// Act
+	queueAll(r, nil)
+
+	// Assert
+	stages := openRowOf(t, latest(t, r), "w-testing").GetRow().GetDetail().GetMergeStages()
+	if len(stages) != 1 || stages[0].GetLabel().GetText() != "tests" || stages[0].GetLive().GetStartedAtMs() != 5 {
+		t.Fatalf("the head's stages = %v, want its live tests stage", stages)
+	}
+	if got := openRowOf(t, latest(t, r), "w-wait-1").GetRow().GetDetail().GetMergeStages(); len(got) != 0 {
+		t.Fatalf("a waiting merge's stages = %v, want none", got)
+	}
+}
+
+func TestTheMergeQueueHeader(t *testing.T) {
+	tests := []struct {
+		name      string
+		pause     *wsm.MergeQueuePause
+		folded    bool
+		deploying bool
+		checked   bool
+		wantRun   string
+		wantWord  string
+	}{
+		{name: "a running unfolded queue draws no word", wantRun: "running"},
+		{name: "a folded queue draws its first member at work's word", folded: true, wantRun: "running", wantWord: "testing"},
+		{name: "a paused queue says so", pause: &wsm.MergeQueuePause{Hard: true}, wantRun: "paused hard"},
+		{name: "a folded queue with a landed merge still deploying draws deploying", folded: true, deploying: true, wantRun: "running", wantWord: "deploying"},
+		{name: "a folded queue whose landed merge the lead checks draws checking", folded: true, deploying: true, checked: true, wantRun: "running", wantWord: "checking"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			f := newQueueFixture()
+			for i, ws := range f.reg.Workspaces {
+				if ws.ID == f.lead {
+					f.reg.Workspaces[i].ChildrenFolded = tt.folded
+				}
+			}
+			r.SetRegistry(f.reg)
+			queueAll(r, tt.pause)
+
+			// Act
+			if tt.deploying {
+				queue := sidebar.MergeQueue{Line: inLine("w-wait-1"),
+					Deploying: &sidebar.QueueEntry{Workspace: "w-parent", Admitted: true, Clock: activeClock(1)}}
+				if tt.checked {
+					queue.Mediation = &sidebar.QueueDeployCheck{Repo: repo.ID, Stage: sidebar.MediationChecking, Lead: f.lead}
+				}
+				r.SetMergeQueue(theRepo, queue)
+			}
+
+			// Assert
+			header := queueSpaceOf(t, latest(t, r)).GetSpace().GetMergeQueue()
+			run := "running"
+			if p := header.GetPaused(); p != nil {
+				run = "paused"
+				if p.GetHard() {
+					run += " hard"
+				}
+			}
+			if run != tt.wantRun || header.GetHeadWord().GetText() != tt.wantWord || header.GetKey().GetRepository().GetId() != string(repo.ID) {
+				t.Fatalf("header = %v, want %s with word %q keyed by its repository", header, tt.wantRun, tt.wantWord)
+			}
+		})
+	}
+}
+
+func TestTheMergeQueueHeaderOffersAnEscalationsRelease(t *testing.T) {
+	tests := []struct {
+		name  string
+		stage sidebar.MediationStage
+		want  bool
+	}{
+		{name: "an escalated check offers its release", stage: sidebar.MediationEscalated, want: true},
+		{name: "a check the lead is still making offers none", stage: sidebar.MediationChecking},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			f := newQueueFixture()
+			r.SetRegistry(f.reg)
+
+			// Act
+			r.SetMergeQueue(theRepo, sidebar.MergeQueue{Line: inLine("w-testing"),
+				Mediation: &sidebar.QueueDeployCheck{Repo: repo.ID, Stage: tt.stage, Lead: f.lead}})
+
+			// Assert
+			if got := queueSpaceOf(t, latest(t, r)).GetSpace().GetMergeQueue().GetEscalation().GetRelease() != nil; got != tt.want {
+				t.Fatalf("the header offers a release: %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestAQueuesMembersTakeTabsAsAnyRowDoes(t *testing.T) {
+	// Arrange
+	r, _ := newResolver(t)
+	r.SetRegistry(newQueueFixture().reg)
+
+	// Act
+	queueAll(r, nil)
+
+	// Assert
+	for _, row := range rosterwalk.OpenRows(latest(t, r)) {
+		if row.GetRow().GetQueue() != nil && row.GetTab().GetNumbered() == nil {
+			t.Fatalf("member %s carries tab %v, want a numbered tab (A18)", rosterwalk.RowID(row.GetRow()), row.GetTab())
+		}
+	}
+}
+
+func TestTabsDrawsTheStoresQueueMembersInTheQueuesSpace(t *testing.T) {
+	// Arrange
+	f := newQueueFixture()
+	for i, ws := range f.reg.Workspaces {
+		if ws.ID == "w-wait-1" {
+			f.reg.Workspaces[i].QueueJoined = true
+		}
+	}
+	log := dlog.NewTestSurfaces()
+
+	// Act
+	tabs := sidebar.Tabs(f.reg, log.Global())
+
+	// Assert: the joined workspace's tab follows every other row, its
+	// space drawn last in its repository.
+	if last := tabs[len(tabs)-1].Workspace.ID; last != "w-wait-1" {
+		t.Fatalf("the last tab is %s, want w-wait-1, drawn in the merge queue's space", last)
+	}
+}
+
+func TestAMemberWithNoMergeQueueLeadFailsHard(t *testing.T) {
+	// Arrange: a registry the store can never hold: a joined workspace and no
+	// merge queue lead.
+	f := newQueueFixture()
+	reg := f.reg
+	reg.Workspaces = nil
+	for _, ws := range f.reg.Workspaces {
+		if ws.LeadsMergeQueue() || ws.ID == "w-fix" {
+			continue
+		}
+		if ws.ID == "w-wait-1" {
+			ws.QueueJoined = true
+		}
+		reg.Workspaces = append(reg.Workspaces, ws)
+	}
+	log := dlog.NewTestSurfaces()
+	defer func() {
+		// Assert
+		if recover() == nil {
+			t.Fatal("Tabs drew a queue member with no merge queue lead, want a panic")
+		}
+		if !hasError(log.Records(), "daemon.sidebar.tabs") {
+			t.Fatal("the broken tree was not recorded at error")
+		}
+	}()
+
+	// Act
+	sidebar.Tabs(reg, log.Global())
+}
+
+func TestABackloggedMergeQueueLeadIsStillDrawnAsItsSpace(t *testing.T) {
+	// Arrange
+	r, _ := newResolver(t)
+	f := newQueueFixture()
+	for i, ws := range f.reg.Workspaces {
+		if ws.ID == f.lead {
+			f.reg.Workspaces[i].Backlogged = true
+		}
+	}
+	r.SetRegistry(f.reg)
+
+	// Act
+	queueAll(r, nil)
+
+	// Assert
+	if got := spaceKindName(queueSpaceOf(t, latest(t, r))); got != "merge_queue" {
+		t.Fatalf("the backlogged lead's row kind = %s, want merge_queue", got)
+	}
+}

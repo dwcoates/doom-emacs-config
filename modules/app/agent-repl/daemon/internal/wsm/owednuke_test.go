@@ -20,10 +20,14 @@ func TestOweNukeMarksTheWorkspaceOwingANuke(t *testing.T) {
 		t.Fatalf("OweNuke: %v", err)
 	}
 	listed, err := s.ListWorkspaces(context.Background())
-	if err != nil || len(listed) != 1 {
-		t.Fatalf("ListWorkspaces = (%+v, %v), want the one workspace", listed, err)
+	if err != nil {
+		t.Fatalf("ListWorkspaces: %v", err)
 	}
-	if got := listed[0].NukeOwedAt; got == nil || !got.Equal(at) {
+	owing := workspaceIn(listed, ws.ID)
+	if owing == nil {
+		t.Fatalf("ListWorkspaces = %+v, want the workspace %s", listed, ws.ID)
+	}
+	if got := owing.NukeOwedAt; got == nil || !got.Equal(at) {
 		t.Fatalf("NukeOwedAt = %v, want %v", got, at)
 	}
 }
@@ -31,14 +35,15 @@ func TestOweNukeMarksTheWorkspaceOwingANuke(t *testing.T) {
 func TestAWorkspaceOwesNoNukeUntilOneBegins(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	testWorkspace(t, s)
+	ws := testWorkspace(t, s)
 
 	// Act
 	listed, err := s.ListWorkspaces(context.Background())
 
 	// Assert
-	if err != nil || len(listed) != 1 || listed[0].NukeOwedAt != nil {
-		t.Fatalf("ListWorkspaces = (%+v, %v), want one workspace owing no nuke", listed, err)
+	owing := workspaceIn(listed, ws.ID)
+	if err != nil || owing == nil || owing.NukeOwedAt != nil {
+		t.Fatalf("ListWorkspaces = (%+v, %v), want the workspace %s owing no nuke", listed, err, ws.ID)
 	}
 }
 
@@ -98,4 +103,15 @@ func TestTheOwedNukeStepAddsAnUnsetMark(t *testing.T) {
 			t.Fatalf("workspace %s owes a nuke after the step, want none", ws.ID)
 		}
 	}
+}
+
+// workspaceIn answers the workspace of LISTED with ID, or nil: the listing
+// also holds the structure a repository carries, such as its merge queue lead.
+func workspaceIn(listed []Workspace, id WorkspaceID) *Workspace {
+	for i := range listed {
+		if listed[i].ID == id {
+			return &listed[i]
+		}
+	}
+	return nil
 }

@@ -30,6 +30,9 @@ type rowContext struct {
 	// arms are every workspace's status arm for this render (resolveArms),
 	// decided before any row is drawn.
 	arms map[ids.WorkspaceID]string
+	// queue is every merge queue's space as this render draws it
+	// (queueSpace): each row's standing in it and the head's stages.
+	queue queueSpace
 }
 
 // causeOf is the operation a row's status arm change is attributed to: the
@@ -188,6 +191,7 @@ func (r *resolver) row(rec wsm.Workspace, rc rowContext, log dlog.Logger) *front
 	// THE ROW'S VISIBILITY, as this render derived it (resolveVisibility).
 	out.Visibility = visibilityOf(r.state.visibility[rec.ID])
 	out.Repository = r.rowRepository(rec, rowLog)
+	out.Queue = rc.queue.rowOf(rec)
 	setStatus(out, armName, rowLog)
 	if attention(rec, current) {
 		out.Attention = &frontendv1.RosterRowAttention{}
@@ -561,6 +565,7 @@ func detail(rec wsm.Workspace, summary string, rc rowContext) *frontendv1.Roster
 	if rec.CommitCount != nil {
 		out.Commits = &frontendv1.RosterRowDetailCommits{Count: *rec.CommitCount}
 	}
+	out.MergeStages = rc.queue.stagesOf(rec)
 	for _, child := range rc.children[rec.ID] {
 		item := &frontendv1.RosterRowDetailChild{
 			Workspace: child.Ref(),

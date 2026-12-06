@@ -116,7 +116,7 @@ type rootAt struct {
 func readWalk(ctx context.Context, tx *sql.Tx, repo RepoID) (repoWalk, error) {
 	rows, err := tx.QueryContext(ctx,
 		`SELECT id, place, `+rootSubsectionColumn+` FROM workspaces
-		 WHERE repo_id = ? AND kind = 'repository' AND leads NOT IN ('subsection', 'one_shots') AND `+readParentColumn+` IS NULL
+		 WHERE repo_id = ? AND kind = 'repository' AND leads NOT IN ('subsection', 'one_shots', 'merge_queue') AND `+readParentColumn+` IS NULL
 		 ORDER BY place`, repo)
 	if err != nil {
 		return nil, err
@@ -259,8 +259,7 @@ func writeWalk(ctx context.Context, tx *sql.Tx, repo RepoID, w repoWalk) error {
 		return err
 	}
 	file := func(id, space WorkspaceID) error {
-		_, err := tx.ExecContext(ctx, `UPDATE workspaces SET parent_id = ?, parent_follows = 0 WHERE id = ?`, space, id)
-		return err
+		return writeFamilyEdge(ctx, tx, id, sql.NullString{String: string(space), Valid: true}, false)
 	}
 	for _, step := range w {
 		if step.sub == nil {

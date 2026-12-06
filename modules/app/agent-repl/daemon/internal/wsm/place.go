@@ -36,11 +36,11 @@ const parkedPlace = 0
 // openPlaces answers the places of the open workspaces other than self, in
 // order, restricted to priority p when p is non-nil. A subsection's lead holds
 // a place but is no workspace the tab bar draws, so it is never counted, and
-// neither is a repository's lead: it is the structure of its repository's
+// neither is a repository's lead or its merge queue's lead: it is the structure of its repository's
 // space, open always (leadstaysopen.go), never one of the members a new
 // workspace lands among.
 func openPlaces(ctx context.Context, tx *sql.Tx, p *Priority, self WorkspaceID) ([]int64, error) {
-	query := `SELECT place FROM workspaces WHERE closed = 0 AND id <> ? AND leads NOT IN ('repository', 'subsection', 'one_shots')`
+	query := `SELECT place FROM workspaces WHERE closed = 0 AND id <> ? AND leads NOT IN ('repository', 'subsection', 'one_shots', 'merge_queue')`
 	args := []any{self}
 	if p != nil {
 		query += ` AND priority = ?`
@@ -192,7 +192,7 @@ func (s *store) SwapPlaces(ctx context.Context, ws, target WorkspaceID) error {
 			// the other root already sits in the lead's own.
 			if fromSpace != toSpace && SpaceKind(fromLeads) != SpaceRepository && SpaceKind(toLeads) != SpaceRepository {
 				for id, space := range map[WorkspaceID]sql.NullString{ws: toSpace, target: fromSpace} {
-					if _, err := tx.ExecContext(ctx, `UPDATE workspaces SET parent_id = ?, parent_follows = 0 WHERE id = ?`, space, id); err != nil {
+					if err := writeFamilyEdge(ctx, tx, id, space, false); err != nil {
 						return err
 					}
 				}

@@ -188,7 +188,7 @@ func TestTheMergeQueuesLeadIsDrawnOnlyWhileItHoldsAMember(t *testing.T) {
 		withFix   bool
 		wantShape []string
 	}{
-		{name: "with a fix it dispatched, at the bottom of its repository", withFix: true, wantShape: []string{"one", "[Merge Queue: fix]"}},
+		{name: "with a fix it dispatched, at the bottom of its repository", withFix: true, wantShape: []string{"one", "[Merge queue: fix]"}},
 		{name: "with no member, nowhere", wantShape: []string{"one"}},
 	}
 	for _, tt := range tests {
@@ -375,7 +375,7 @@ func TestTheOneShotsSpaceStandsAtTheBottomOfItsRepository(t *testing.T) {
 
 	// Assert
 	// A subsection with no slot stands below the rows (wsm.Walk).
-	want := []string{"three", "[later: two]", "[One-shots: one]", "[Merge Queue: fix]"}
+	want := []string{"three", "[later: two]", "[One-shots: one]", "[Merge queue: fix]"}
 	if got := entryShape(latest(t, r).GetRepository().GetSpaces()[0]); !equal(got, want) {
 		t.Fatalf("the repository's members = %v, want %v", got, want)
 	}

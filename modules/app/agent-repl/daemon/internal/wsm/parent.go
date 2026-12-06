@@ -482,15 +482,18 @@ func writeParent(ctx context.Context, tx *sql.Tx, id WorkspaceID, edge ParentEdg
 		return err
 	}
 	owner := nullWorkspace(edge.Parent)
-	res, err := tx.ExecContext(ctx, `UPDATE workspaces SET
-		parent_id = CASE WHEN ? IS NOT NULL THEN ? WHEN leads = 'repository' THEN NULL
-		  ELSE COALESCE(`+ownRepoRootSubsectionColumn+`, (SELECT own.id FROM workspaces AS own WHERE own.repo_id = workspaces.repo_id AND own.leads = 'repository')) END,
-		parent_follows = ?
-		WHERE id = ?`, owner, owner, edge.Follows, id)
+	var parent sql.NullString
+	err := tx.QueryRowContext(ctx, `SELECT
+		CASE WHEN ? IS NOT NULL THEN ? WHEN leads = 'repository' THEN NULL
+		  ELSE COALESCE(`+ownRepoRootSubsectionColumn+`, (SELECT own.id FROM workspaces AS own WHERE own.repo_id = workspaces.repo_id AND own.leads = 'repository')) END
+		FROM workspaces WHERE id = ?`, owner, owner, id).Scan(&parent)
+	if errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("wsm: workspace %s: %w", id, ErrNotFound)
+	}
 	if err != nil {
 		return err
 	}
-	return requireOneRow(res, fmt.Sprintf("wsm: workspace %s", id))
+	return writeFamilyEdge(ctx, tx, id, parent, edge.Follows)
 }
 
 // restatedSource is the source half of the geometry a restated landing

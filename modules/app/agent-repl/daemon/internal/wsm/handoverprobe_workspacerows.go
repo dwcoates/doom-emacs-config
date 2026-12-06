@@ -114,6 +114,27 @@ var corpusWorkspaceRows = []corpusStep{
 		}
 		return err
 	}},
+	// A BACKLOGGED WORKSPACE CARRIES ITS PROJECTED CACHE LAPSE, the shape a
+	// reader refuses on any row that is neither backlogged nor closed. A
+	// repository's lead stored this way is what layout 250 restored in a
+	// way the reader refused (2026-12-05); no build from layout 251 on can
+	// write a backlogged lead, so the corpus holds the shape on an ordinary
+	// workspace.
+	{"a backlogged workspace with its cache lapse", func(ctx context.Context, db DB, c *corpus) error {
+		ws, err := c.register(ctx, db, "rows-backlogged", RegisterFacts{})
+		if err != nil {
+			return err
+		}
+		if err := db.SetBacklogged(ctx, ws.ID, true, time.Now()); err != nil {
+			return err
+		}
+		gated := uint64(1000)
+		recorded, err := db.SetCacheLapse(ctx, ws.ID, CacheLapse{LapsesAt: time.Now().Add(time.Hour), GatedTokens: &gated})
+		if err == nil && !recorded {
+			err = fmt.Errorf("the backlogged workspace %s recorded no cache lapse", ws.ID)
+		}
+		return err
+	}},
 	{"a hidden family", func(ctx context.Context, db DB, c *corpus) error {
 		root, err := c.register(ctx, db, "rows-hidden", RegisterFacts{})
 		if err != nil {

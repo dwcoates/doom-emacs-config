@@ -15,8 +15,10 @@ type leadsFixture struct {
 	s                   *store
 	logs                *dlog.TestLogger
 	main, linked, other Workspace
-	repo                RepoID
-	key                 RepoKey
+	// queueLead is the merge queue lead registering the repository filed.
+	queueLead WorkspaceID
+	repo      RepoID
+	key       RepoKey
 }
 
 // leadsRepo builds a leadsFixture.
@@ -35,7 +37,8 @@ func leadsRepo(t *testing.T) leadsFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return leadsFixture{s: s, logs: logs, main: main, linked: linked, other: other, repo: main.Repo, key: RepoKey(t.TempDir())}
+	queueLead := WorkspaceID(scalar[string](t, s, `SELECT id FROM workspaces WHERE repo_id = ? AND leads = 'merge_queue'`, main.Repo))
+	return leadsFixture{s: s, logs: logs, main: main, linked: linked, other: other, queueLead: queueLead, repo: main.Repo, key: RepoKey(t.TempDir())}
 }
 
 // testChildOf registers a workspace of PARENT's repository as PARENT's child,
@@ -80,8 +83,8 @@ func TestRecordMergeQueueLeadStoresTheKindUnbriefed(t *testing.T) {
 }
 
 func TestLeadOf(t *testing.T) {
-	// The repository's lead is registered with it; the merge queue's exists
-	// only once recorded.
+	// The repository's lead and its merge queue lead are filed with it; a
+	// recording replaces the merge queue's.
 	tests := []struct {
 		name   string
 		kind   SpaceKind
@@ -90,8 +93,8 @@ func TestLeadOf(t *testing.T) {
 	}{
 		{name: "the repository's lead is its main workspace", kind: SpaceRepository,
 			want: func(f leadsFixture) (WorkspaceID, bool) { return f.main.ID, true }},
-		{name: "a repository with no merge queue lead answers none", kind: SpaceMergeQueue,
-			want: func(leadsFixture) (WorkspaceID, bool) { return "", false }},
+		{name: "registration filed the repository's merge queue lead", kind: SpaceMergeQueue,
+			want: func(f leadsFixture) (WorkspaceID, bool) { return f.queueLead, true }},
 		{name: "the recorded merge queue lead is found", kind: SpaceMergeQueue, record: true,
 			want: func(f leadsFixture) (WorkspaceID, bool) { return f.linked.ID, true }},
 	}
@@ -213,9 +216,9 @@ func TestRecordMergeQueueLeadRefusals(t *testing.T) {
 			err := f.s.RecordMergeQueueLead(ctx, f.key, tt.ws(f))
 
 			// Assert
-			_, found, _ := f.s.LeadOf(ctx, SpaceMergeQueue, f.repo)
-			if !errors.Is(err, tt.wantErr) || found {
-				t.Fatalf("RecordMergeQueueLead = %v, recorded %v; want %v and nothing written", err, found, tt.wantErr)
+			got, found, _ := f.s.LeadOf(ctx, SpaceMergeQueue, f.repo)
+			if !errors.Is(err, tt.wantErr) || !found || got.Workspace != f.queueLead {
+				t.Fatalf("RecordMergeQueueLead = %v, lead now %v (%v); want %v and the lead %v left as it was", err, got.Workspace, found, tt.wantErr, f.queueLead)
 			}
 		})
 	}
@@ -271,7 +274,7 @@ func TestMarkLeadBriefedRefusesARepositoryWithNoSuchLead(t *testing.T) {
 	f := leadsRepo(t)
 
 	// Act
-	err := f.s.MarkLeadBriefed(context.Background(), SpaceMergeQueue, f.repo)
+	err := f.s.MarkLeadBriefed(context.Background(), SpaceMergeQueue, RepoID("no-such-repository"))
 
 	// Assert
 	if err == nil {

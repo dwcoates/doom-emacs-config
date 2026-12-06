@@ -25,32 +25,39 @@ func TestSpaceLeads(t *testing.T) {
 		subsections  []wsm.Subsection
 		want         []string
 	}{
-		{name: "a repository with no lead gains one", repositories: []wsm.Repository{repo}, want: []string{"lead-r1:repository"}},
+		{name: "a repository with no lead gains one, and its merge queue lead", repositories: []wsm.Repository{repo}, want: []string{"lead-r1:repository", "merge-queue-lead-r1:merge_queue"}},
 		{
-			name:         "a repository whose lead is listed gains none",
+			name:         "a repository whose lead is listed gains only its merge queue lead",
 			workspaces:   []wsm.Workspace{{ID: "main", Repo: "r1", Leads: wsm.SpaceRepository}},
 			repositories: []wsm.Repository{repo},
+			want:         []string{"merge-queue-lead-r1:merge_queue"},
 		},
-		{name: "a repository listed twice gains one lead", repositories: []wsm.Repository{repo, repo}, want: []string{"lead-r1:repository"}},
+		{
+			name:         "a repository whose leads are both listed gains none",
+			workspaces:   []wsm.Workspace{{ID: "main", Repo: "r1", Leads: wsm.SpaceRepository}, {ID: "mq", Repo: "r1", Leads: wsm.SpaceMergeQueue}},
+			repositories: []wsm.Repository{repo},
+		},
+		{name: "a repository listed twice gains one lead of each kind", repositories: []wsm.Repository{repo, repo}, want: []string{"lead-r1:repository", "merge-queue-lead-r1:merge_queue"}},
 		{
 			name:         "a subsection gains its lead under its own id",
 			workspaces:   []wsm.Workspace{{ID: "main", Repo: "r1", Leads: wsm.SpaceRepository}},
 			repositories: []wsm.Repository{repo},
 			subsections:  []wsm.Subsection{{ID: "s1", Repo: "r1", Name: "later"}},
-			want:         []string{"s1:subsection"},
+			want:         []string{"merge-queue-lead-r1:merge_queue", "s1:subsection"},
 		},
 		{
 			name:         "the one-shots subsection's lead leads the one-shots",
 			workspaces:   []wsm.Workspace{{ID: "main", Repo: "r1", Leads: wsm.SpaceRepository}},
 			repositories: []wsm.Repository{repo},
 			subsections:  []wsm.Subsection{{ID: "s1", Repo: "r1", Name: "One-shots", OneShots: true}},
-			want:         []string{"s1:one_shots"},
+			want:         []string{"merge-queue-lead-r1:merge_queue", "s1:one_shots"},
 		},
 		{
 			name:         "a subsection whose lead is listed gains none",
 			workspaces:   []wsm.Workspace{{ID: "main", Repo: "r1", Leads: wsm.SpaceRepository}, {ID: "s1", Repo: "r1", Leads: wsm.SpaceSubsection}},
 			repositories: []wsm.Repository{repo},
 			subsections:  []wsm.Subsection{{ID: "s1", Repo: "r1", Name: "later"}},
+			want:         []string{"merge-queue-lead-r1:merge_queue"},
 		},
 	}
 	for _, tt := range tests {

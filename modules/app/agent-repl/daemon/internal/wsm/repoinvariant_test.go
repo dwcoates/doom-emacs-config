@@ -89,8 +89,8 @@ func TestOpenReportsAWorkspaceWhoseRepositoryIsUnregistered(t *testing.T) {
 	// Assert.
 	if record, ok := findRecord(log, "error", "workspaces name a repository the registry does not carry"); !ok {
 		t.Fatalf("the open recorded no violation; records = %+v", log.Records())
-	} else if record.Context["workspaces"] != 2 {
-		t.Fatalf("reported workspaces = %v, want 2 (the main workspace and its one-shots lead)", record.Context["workspaces"])
+	} else if record.Context["workspaces"] != 3 {
+		t.Fatalf("reported workspaces = %v, want 3 (the main workspace and its one-shots and merge queue leads)", record.Context["workspaces"])
 	}
 }
 
@@ -160,8 +160,8 @@ func TestOpenDeletesNothingItReports(t *testing.T) {
 
 	// Assert — the row the open complained about is still there.
 	s := handle.(*store)
-	if got := scalar[int](t, s, `SELECT count(*) FROM workspaces`); got != 2 {
-		t.Fatalf("workspaces after the reporting open = %d, want both rows left alone", got)
+	if got := scalar[int](t, s, `SELECT count(*) FROM workspaces`); got != 3 {
+		t.Fatalf("workspaces after the reporting open = %d, want all three rows left alone", got)
 	}
 }
 

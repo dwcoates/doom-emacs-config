@@ -36,8 +36,8 @@ import { DRAGGING_CLASS } from "../drag.js";
 import { createLogger } from "../log.js";
 import { requireCase, unreachableArm } from "../rpc/strict.js";
 import { BAND_SIZED_ATTRIBUTE, bandSize, fittedSection, type FittedSection } from "./band-fit.js";
-import { BACKLOG_SECTION_CLASS, MERGED_SECTION_CLASS, MERGE_QUEUE_SECTION_CLASS, OPEN_SECTION_CLASS } from "./section-classes.js";
-import { BACKLOG_FOLD_KEY, MERGED_FOLD_KEY, MERGE_QUEUE_FOLD_KEY, type SidebarContext } from "./context.js";
+import { BACKLOG_SECTION_CLASS, MERGED_SECTION_CLASS, OPEN_SECTION_CLASS } from "./section-classes.js";
+import { BACKLOG_FOLD_KEY, MERGED_FOLD_KEY, type SidebarContext } from "./context.js";
 import { changeViews, type ViewPiece } from "./view-change.js";
 import { heightViewKey } from "./view.js";
 import { decorativeElement } from "../dom.js";
@@ -90,8 +90,8 @@ export function drawSectionHeight(section: HTMLElement, foldKey: string, wire: n
   section.prepend(decorativeElement("div", RESIZE_HANDLE_CLASS));
 }
 
-/** The four sections top to bottom, as the pane draws them. */
-const SECTION_ORDER = [OPEN_SECTION_CLASS, MERGE_QUEUE_SECTION_CLASS, MERGED_SECTION_CLASS, BACKLOG_SECTION_CLASS] as const;
+/** The three sections top to bottom, as the pane draws them. */
+const SECTION_ORDER = [OPEN_SECTION_CLASS, MERGED_SECTION_CLASS, BACKLOG_SECTION_CLASS] as const;
 
 /**
  * Whether SECTION is the section the heading shows (Open, Recently Merged or
@@ -173,8 +173,6 @@ export function draggedLines(upper: FittedSection, lower: FittedSection, dy: num
 /** The UpdateSidebarView section arm a band is sized under, by its fold key. */
 function sizeSection(foldKey: string): MessageInitShape<typeof SidebarViewSectionSizeSchema>["section"] {
   switch (foldKey) {
-    case MERGE_QUEUE_FOLD_KEY:
-      return { case: "mergeQueue", value: {} };
     case MERGED_FOLD_KEY:
       return { case: "recentlyMerged", value: {} };
     case BACKLOG_FOLD_KEY:

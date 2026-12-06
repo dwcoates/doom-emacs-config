@@ -2,6 +2,7 @@ package sidebar
 
 import (
 	"fmt"
+	"slices"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
 
@@ -90,9 +91,12 @@ func listedOpen(ws wsm.Workspace) bool {
 // row, and a repository's space never ends, so its lead is drawn as its
 // header in the Open section, and in no other list, whatever its own
 // backlogged or closed state. Every other lead is listed as any workspace is:
-// a subsection's space ends by closing its lead (wsm's closeLead).
+// a subsection's space ends by closing its lead (wsm's closeLead). The
+// merge queue's lead is taken the same way: its space is inherent to its
+// repository (B20), drawn whenever a merge stands on the queue, whatever the
+// lead's own standing.
 func leadAlwaysListed(ws wsm.Workspace) bool {
-	return ws.Leads == wsm.SpaceRepository
+	return ws.Leads == wsm.SpaceRepository || ws.Leads == wsm.SpaceMergeQueue
 }
 
 // openTree builds the Open section from REG: one tree per repository, rooted
@@ -103,8 +107,8 @@ func leadAlwaysListed(ws wsm.Workspace) bool {
 // orphans. A repository without its lead, or a subsection whose lead REG does
 // not carry, is a broken store, recorded on LOG and failing hard
 // (failSpaceTree).
-func (r *resolver) openTree(reg Registry, log dlog.Logger) ([]openNode, map[ids.RepoID][]wsm.Workspace) {
-	return openTree(reg, log, failSpaceTree(log, "daemon.sidebar.open_tree"))
+func (r *resolver) openTree(reg Registry, queue queueMembership, log dlog.Logger) ([]openNode, map[ids.RepoID][]wsm.Workspace) {
+	return openTree(reg, queue, log, failSpaceTree(log, "daemon.sidebar.open_tree"))
 }
 
 // failSpaceTree records a broken space tree on LOG under OP, once, at ERROR,
@@ -124,7 +128,7 @@ func failSpaceTree(log dlog.Logger, op string) func(logsite.Message, dlog.Contex
 
 // openTree is the resolver's openTree for any reader holding a registry
 // (Tabs), FAIL recording and refusing a broken store.
-func openTree(reg Registry, log dlog.Logger, fail func(logsite.Message, dlog.Context)) ([]openNode, map[ids.RepoID][]wsm.Workspace) {
+func openTree(reg Registry, queue queueMembership, log dlog.Logger, fail func(logsite.Message, dlog.Context)) ([]openNode, map[ids.RepoID][]wsm.Workspace) {
 	byID := map[ids.WorkspaceID]wsm.Workspace{}
 	for _, ws := range reg.Workspaces {
 		byID[ws.ID] = ws
@@ -163,8 +167,46 @@ func openTree(reg Registry, log dlog.Logger, fail func(logsite.Message, dlog.Con
 	arranged, orphaned := arrange(reg, members)
 	order := newBlockOrder(reg)
 	var out []openNode
+	queues := make([]*openNode, 0, len(arranged))
 	for _, placedRepo := range arranged {
-		out = append(out, repositorySpace(placedRepo, order, log, fail))
+		space, mergeQueue := repositorySpace(placedRepo, order, log, fail)
+		out, queues = append(out, space), append(queues, mergeQueue)
+	}
+	// A QUEUE'S MEMBERS ARE DRAWN IN ITS SPACE AND NOWHERE ELSE (A12): each is
+	// taken out of wherever its family drew it, across every repository,
+	// with its own family, and drawn under its queue's lead after the
+	// workspaces the lead created (B26, B27), in the queue's order (A15).
+	lifted := map[ids.RepoID][]openNode{}
+	for i := range out {
+		out[i].children = liftQueueMembers(out[i].children, queue, lifted)
+		for j := range out[i].blocks {
+			out[i].blocks[j].members = liftQueueMembers(out[i].blocks[j].members, queue, lifted)
+		}
+	}
+	for i, placedRepo := range arranged {
+		members := lifted[placedRepo.repo.ID]
+		delete(lifted, placedRepo.repo.ID)
+		mergeQueue := queues[i]
+		if mergeQueue == nil {
+			if len(members) > 0 {
+				fail(logsite.Msg("merges stand on a repository's queue and its merge queue lead is not drawn"),
+					dlog.Context{"repo_id": string(placedRepo.repo.ID), "repository": placedRepo.repo.Name, "members": len(members)})
+			}
+			continue
+		}
+		slices.SortStableFunc(members, func(a, b openNode) int { return queue.compare(a.ws.ID, b.ws.ID) })
+		head := *mergeQueue
+		head.children = append(head.children, members...)
+		// THE MERGE QUEUE'S SPACE IS BUILT IN (wsm.SpaceKind.BuiltIn): drawn
+		// at the bottom of its repository, and only while it holds a member.
+		if len(head.children)+len(head.blocks) > 0 {
+			head.space = &openSpace{kind: wsm.SpaceMergeQueue, name: MergeQueueSpaceLabel, repo: placedRepo.repo}
+			out[i].children = append(out[i].children, head)
+		}
+	}
+	for repo, members := range lifted {
+		fail(logsite.Msg("merges stand on the queue of a repository the Open tree does not draw"),
+			dlog.Context{"repo_id": string(repo), "members": len(members)})
 	}
 	orphans := map[ids.RepoID][]wsm.Workspace{}
 	for repo, workspaces := range orphaned {
@@ -183,7 +225,7 @@ func openTree(reg Registry, log dlog.Logger, fail func(logsite.Message, dlog.Con
 // subsection and its subsections' headers, each holding the workspaces its
 // lead created and then its members), and last the merge queue's space,
 // drawn only while it holds a member.
-func repositorySpace(placed repoArrangement, order blockOrder, log dlog.Logger, fail func(logsite.Message, dlog.Context)) openNode {
+func repositorySpace(placed repoArrangement, order blockOrder, log dlog.Logger, fail func(logsite.Message, dlog.Context)) (openNode, *openNode) {
 	repo := placed.repo
 	// The leads are roots of the repository's runs (a space's member reads as
 	// having no parent, wsm's readParentColumn), or the repository lead's own
@@ -249,16 +291,12 @@ func repositorySpace(placed repoArrangement, order blockOrder, log dlog.Logger, 
 	// (wsm.SpaceKind.BuiltIn; docs/PLAN-sidebar-spaces-and-leads.md section 4):
 	// the one-shots space, and below it the merge queue's, each drawn only
 	// while it holds a member. The one-shots space stands only then
-	// (wsm's openSubsectionLeadW).
+	// (wsm's openSubsectionLeadW). The merge queue's is drawn by openTree,
+	// once its members are lifted into it.
 	if oneShots != nil {
 		space.children = append(space.children, *oneShots)
 	}
-	if mergeQueue != nil && len(mergeQueue.children)+len(mergeQueue.blocks) > 0 {
-		head := *mergeQueue
-		head.space = &openSpace{kind: wsm.SpaceMergeQueue, name: MergeQueueSectionLabel, repo: repo}
-		space.children = append(space.children, head)
-	}
-	return space
+	return space, mergeQueue
 }
 
 // openNodes answers the open nodes of LIST and their families in TREE, each
@@ -396,7 +434,7 @@ type Tab struct {
 // hiding the current workspace lands the user on the neighbour the bar
 // actually draws. A broken store is recorded on LOG and fails hard.
 func Tabs(reg Registry, log dlog.Logger) []Tab {
-	spaces, _ := openTree(reg, log, failSpaceTree(log, "daemon.sidebar.tabs"))
+	spaces, _ := openTree(reg, storedQueueMembership{}, log, failSpaceTree(log, "daemon.sidebar.tabs"))
 	return tabsOf(spaces)
 }
 

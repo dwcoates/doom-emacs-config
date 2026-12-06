@@ -353,6 +353,15 @@ JSON
   - This overrides the general rules that dispatch a noticed deficiency or a handed failure to another workspace: the lead fixes those itself, too.
 - The daemon refuses a workspace create from the merge queue lead, naming this rule.
 
+### The merge queue's members, and the evictions the lead is told of
+
+- Every workspace whose merge stands on the queue, in line or evicted from it, is a member of this space, filed under this workspace until its merge lands or is discarded.
+  - The lead created none of them, so it is told nothing of their turns or their landings.
+  - Their own parents still follow them, and they return to those parents when they leave the queue.
+- The lead is told of every eviction from its queue, and of nothing else its members do.
+  - An eviction notice is read for its cause: a merge evicted by a fault of the queue or its checks is a failure of the deploy checks, the lead's to fix as the section on those says.
+  - Putting the merge back in line or discarding it stays with the merge's own workspace and the user, as the next section says.
+
 ### Never touch the merge queue
 
 - Never pause, resume, evict or move anything on the merge queue.

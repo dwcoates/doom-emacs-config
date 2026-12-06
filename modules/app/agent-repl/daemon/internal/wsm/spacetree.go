@@ -16,15 +16,30 @@ package wsm
 // A followed child of a lead (one the main workspace or the merge queue's
 // lead dispatched) keeps its parent, nested under the lead's row as today.
 
+// familyParentW and familyFollowsW are the FAMILY EDGE of the row aliased
+// `w`: its stored parent edge, or, while its merge stands on its queue and it
+// sits in the merge queue's space (queuemembers.go), the edge it had before
+// it joined. Every read of a family reads this edge, so a queued workspace
+// stays its family's while only where it is drawn moves.
+const (
+	familyParentW  = `(CASE WHEN w.queue_joined THEN w.queue_parent_id ELSE w.parent_id END)`
+	familyFollowsW = `(CASE WHEN w.queue_joined THEN w.queue_parent_follows ELSE w.parent_follows END)`
+)
+
 // memberOfSpaceW is whether the row aliased `w` sits in a space as a member:
-// a quiet child of a workspace that leads a space. Every read below selects
-// its row as `w`, so the rule is stated once.
-const memberOfSpaceW = `(w.parent_follows = 0 AND EXISTS (SELECT 1 FROM workspaces AS lead WHERE lead.id = w.parent_id AND lead.leads <> ''))`
+// a quiet child of a workspace that leads a space, over its family edge.
+// Every read below selects its row as `w`, so the rule is stated once.
+const memberOfSpaceW = `(` + familyFollowsW + ` = 0 AND EXISTS (SELECT 1 FROM workspaces AS lead WHERE lead.id = ` + familyParentW + ` AND lead.leads <> ''))`
 
 // readParentColumn is THE ONE READ of a workspace's parent, as a column of a
-// statement over `workspaces` unaliased: its stored parent, or none for a
+// statement over `workspaces` unaliased: its family parent, or none for a
 // member of a space (memberOfSpaceW).
-const readParentColumn = `(SELECT CASE WHEN ` + memberOfSpaceW + ` THEN NULL ELSE w.parent_id END FROM workspaces AS w WHERE w.id = workspaces.id)`
+const readParentColumn = `(SELECT CASE WHEN ` + memberOfSpaceW + ` THEN NULL ELSE ` + familyParentW + ` END FROM workspaces AS w WHERE w.id = workspaces.id)`
+
+// readParentFollowsColumn is THE ONE READ of whether a workspace's parent
+// follows it, over its family edge, as a column of a statement over
+// `workspaces` unaliased.
+const readParentFollowsColumn = `(SELECT ` + familyFollowsW + ` FROM workspaces AS w WHERE w.id = workspaces.id)`
 
 // rootSubsectionColumn is THE ONE READ of a workspace's subsection, as a
 // column of a statement over `workspaces`: the subsection of its ROOT, found
@@ -34,9 +49,9 @@ const readParentColumn = `(SELECT CASE WHEN ` + memberOfSpaceW + ` THEN NULL ELS
 // cannot make one. UNION, not UNION ALL, so a cycle ends the walk rather than
 // looping.
 const rootSubsectionColumn = `(WITH RECURSIVE up(id, parent_id, member) AS (
-  SELECT w.id, w.parent_id, ` + memberOfSpaceW + ` FROM workspaces AS w WHERE w.id = workspaces.id
+  SELECT w.id, ` + familyParentW + `, ` + memberOfSpaceW + ` FROM workspaces AS w WHERE w.id = workspaces.id
   UNION
-  SELECT w.id, w.parent_id, ` + memberOfSpaceW + ` FROM workspaces AS w JOIN up ON w.id = up.parent_id WHERE NOT up.member
+  SELECT w.id, ` + familyParentW + `, ` + memberOfSpaceW + ` FROM workspaces AS w JOIN up ON w.id = up.parent_id WHERE NOT up.member
 ) SELECT CASE WHEN up.member AND (SELECT space.leads FROM workspaces AS space WHERE space.id = up.parent_id) IN ('subsection', 'one_shots') THEN up.parent_id END
   FROM up WHERE up.parent_id IS NULL OR up.member)`
 
