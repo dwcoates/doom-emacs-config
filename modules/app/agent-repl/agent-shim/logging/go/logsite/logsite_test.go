@@ -159,6 +159,10 @@ func TestNormalizeFunctionKeepsOnlyTheEnclosingNamedFunction(t *testing.T) {
 		{name: "package variable", full: "a/b.glob..func1", want: "a/b.init"},
 		{name: "init closure", full: "a/b.init.0.func1", want: "a/b.init"},
 		{name: "main", full: "main.main.func1", want: "main.main"},
+		{name: "inlined nested closure in a function", full: "a/b.TestX.TestX.func1.func3", want: "a/b.TestX"},
+		{name: "inlined nested closure in a pointer method", full: "a/b.(*T).M.(*T).M.func1.func2", want: "a/b.(*T).M"},
+		{name: "inlined nested closure in a value method", full: "a/b.T.V.T.V.func1.func2", want: "a/b.T.V"},
+		{name: "non-inlined closure of a method named as its type", full: "a/b.A.A.func1", want: "a/b.A.A"},
 		{name: "dotted domain", full: "golang.org/x/y.F.func1", want: "golang.org/x/y.F"},
 	}
 	for _, tc := range tests {
