@@ -250,10 +250,8 @@ func (o *orchestrator) rosterDeploying(ctx context.Context, m wsm.DeployingMerge
 	}
 	out := &sidebar.QueueEntry{
 		Workspace: m.Workspace,
-		Reveal:    headFeedID(m.Workspace, m.Lease),
 		Admitted:  true,
 		Stages:    stages,
-		Clock:     wsm.MergeClock{Phase: wsm.MergeClockActive, Since: m.ActiveSince},
 	}
 	return out, nil
 }

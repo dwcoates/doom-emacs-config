@@ -115,7 +115,7 @@ var corpusEditorAndAccounts = []corpusStep{
 			return err
 		}
 		return db.SetSectionHeights(ctx, []SectionHeightChange{
-			{Section: BandMergeQueue, Height: SizedHeight(6)},
+			{Section: BandMerged, Height: SizedHeight(6)},
 			{Section: BandBacklog, Height: FittedHeight()},
 		})
 	}},

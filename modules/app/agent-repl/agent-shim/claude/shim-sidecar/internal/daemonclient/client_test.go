@@ -1224,7 +1224,7 @@ func TestForwardStatesNoReplacementWhenARereadConfirmsTheSameRef(t *testing.T) {
 // firstPush is a subscription's first roster push: every stream set, the
 // workspaces stream ROSTER.
 func firstPush(roster *frontendv1.WorkspaceRoster) *frontendv1.RosterPush {
-	return &frontendv1.RosterPush{Revision: 1, Workspaces: roster, MergeQueue: &frontendv1.RosterMergeQueueSection{},
+	return &frontendv1.RosterPush{Revision: 1, Workspaces: roster,
 		RecentlyMerged: &frontendv1.RosterMergedSection{}, Closed: &frontendv1.RosterClosedRows{}}
 }
 

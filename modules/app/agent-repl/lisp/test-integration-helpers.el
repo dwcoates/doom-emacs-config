@@ -1415,15 +1415,10 @@ NAME is the canonical spelling, e.g. \"Content-Type\"."
 
 (defun agent-repl-itest--with-apps (roster)
   "Return the protojson ROSTER with the sidebar's app sections, when absent.
-The daemon always sends the app switcher, the section heading's menu, the
-thread section and the Merge Queue section; a fixture that is not about
-them gets the Workspaces app and the Open section shown, no thread, and no
-queue."
+The daemon always sends the app switcher, the section heading's menu and
+the thread section; a fixture that is not about them gets the Workspaces
+app and the Open section shown, and no thread."
   (append roster
-          (unless (assq 'mergeQueue roster)
-            '((mergeQueue . ((header . ((label . ((text . "Merge Queue")))))
-                             (groups . [])
-                             (expanded . ())))))
           (unless (assq 'appSwitcher roster)
             '((appSwitcher . ((title . ((text . "Workspaces")))
                               (shown . ((workspaces . ())))
@@ -1596,7 +1591,7 @@ those nodes carried, in the tree\='s order."
 (defun agent-repl-itest--streams (roster &optional revision)
   "Return the protojson `RosterPush' at REVISION carrying ROSTER\='s streams.
 ROSTER is a fixture `agent-repl-itest--listed' lists; its workspaces
-tree is every member but the other three streams\=', each of which rides
+tree is every member but the other two streams\=', each of which rides
 the push beside it, and its rows ride beside the tree
 \(`agent-repl-itest--cut-rows').  The push is the subscription\='s whole
 roster, which a decoder takes at any point of a subscription.  A stream
@@ -1605,7 +1600,7 @@ not do.  REVISION defaults to 1."
   (let* ((listed (agent-repl-itest--listed roster))
          (cut (agent-repl-itest--cut-rows
                (seq-remove (lambda (entry)
-                             (memq (car entry) '(recentlyMerged mergeQueue closed revision)))
+                             (memq (car entry) '(recentlyMerged closed revision)))
                            listed))))
     (append
      `((revision . ,(number-to-string (or revision 1)))
@@ -1614,7 +1609,7 @@ not do.  REVISION defaults to 1."
        (whole . ()))
      (seq-filter #'identity
                  (mapcar (lambda (key) (assq key listed))
-                         '(mergeQueue recentlyMerged closed))))))
+                         '(recentlyMerged closed))))))
 
 (provide 'test-integration-helpers)
 

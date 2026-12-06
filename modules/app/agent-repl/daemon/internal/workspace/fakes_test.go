@@ -237,11 +237,10 @@ type fakeDB struct {
 	// (read back as wsm.DefaultSidebarView); setMergedFoldedErr,
 	// setMaturityFoldedErr and setGroupingErr fail its writes and viewErr its
 	// read.
-	view                   *wsm.SidebarView
-	setMergedFoldedErr     error
-	setMergeQueueFoldedErr error
-	setBacklogFoldedErr    error
-	setOpenFoldedErr       error
+	view                *wsm.SidebarView
+	setMergedFoldedErr  error
+	setBacklogFoldedErr error
+	setOpenFoldedErr    error
 	// setSectionHeightsErr fails the band section heights write.
 	setSectionHeightsErr error
 	viewErr              error
@@ -5139,17 +5138,6 @@ func (d *fakeDB) SetMergedSectionFolded(_ context.Context, folded bool) error {
 	return nil
 }
 
-// SetMergeQueueSectionFolded records the Merge Queue section's fold.
-func (d *fakeDB) SetMergeQueueSectionFolded(_ context.Context, folded bool) error {
-	if d.setMergeQueueFoldedErr != nil {
-		return d.setMergeQueueFoldedErr
-	}
-	view := d.currentView()
-	view.MergeQueueFolded = folded
-	d.view = &view
-	return nil
-}
-
 // SetBacklogFolded records the backlog's fold.
 func (d *fakeDB) SetBacklogFolded(_ context.Context, folded bool) error {
 	if d.setBacklogFoldedErr != nil {
@@ -5170,8 +5158,6 @@ func (d *fakeDB) SetSectionHeights(_ context.Context, changes []wsm.SectionHeigh
 	view := d.currentView()
 	for _, c := range changes {
 		switch c.Section {
-		case wsm.BandMergeQueue:
-			view.MergeQueueHeight = c.Height
 		case wsm.BandMerged:
 			view.MergedHeight = c.Height
 		case wsm.BandBacklog:

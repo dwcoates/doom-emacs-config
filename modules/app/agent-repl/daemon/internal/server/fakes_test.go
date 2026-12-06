@@ -3521,12 +3521,10 @@ func (v *fakeVerbs) SidebarArrangement(context.Context) ([]sidebar.ArrangedRepos
 	return v.arrangement, v.arrangementErr
 }
 
-// sectionFold is one FoldMergedSection (merged), FoldMergeQueueSection
-// (mergeQueue), FoldBacklog (backlogged) or FoldOpenSection (open) the verb
-// received.
+// sectionFold is one FoldMergedSection (merged), FoldBacklog (backlogged) or
+// FoldOpenSection (open) the verb received.
 type sectionFold struct {
 	merged     bool
-	mergeQueue bool
 	backlogged bool
 	open       bool
 	folded     bool
@@ -3534,11 +3532,6 @@ type sectionFold struct {
 
 func (v *fakeVerbs) FoldMergedSection(_ context.Context, folded bool) error {
 	v.sectionFolds = append(v.sectionFolds, sectionFold{merged: true, folded: folded})
-	return v.sectionFoldErr
-}
-
-func (v *fakeVerbs) FoldMergeQueueSection(_ context.Context, folded bool) error {
-	v.sectionFolds = append(v.sectionFolds, sectionFold{mergeQueue: true, folded: folded})
 	return v.sectionFoldErr
 }
 

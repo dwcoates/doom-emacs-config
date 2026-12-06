@@ -18,11 +18,11 @@ var (
 
 // ghDeploy is THEWORKSPACE's pull request NUMBER at PLACE of TOTAL.
 func ghDeploy(ws ids.WorkspaceID, number uint32, place, total int) GithubDeployment {
-	return GithubDeployment{Workspace: ws, PullRequest: wsm.PullRequestKey{Owner: "o", Repo: "r", Number: number}, Place: place, Total: total, QueuedAt: ghQueuedAt}
+	return GithubDeployment{Workspace: ws, PullRequest: wsm.PullRequestKey{Owner: "o", Repo: "r", Number: number}, Place: place, Total: total}
 }
 
 func TestAWorkspaceStandingInAGithubMergeQueueIsDrawnDeploying(t *testing.T) {
-	deploying := MergeFacts{State: StateMerging, Step: footer.StepGithubMergeQueue, QueuedAt: ghQueuedAt, GithubPlace: 3, GithubTotal: 5}
+	deploying := MergeFacts{State: StateMerging, Step: footer.StepGithubMergeQueue, GithubPlace: 3, GithubTotal: 5}
 	tests := []struct {
 		name string
 		// native is the merge the orchestrator runs for the workspace, nil
@@ -34,25 +34,25 @@ func TestAWorkspaceStandingInAGithubMergeQueueIsDrawnDeploying(t *testing.T) {
 		wantTot int
 	}{
 		{name: "a deployment draws its place", sets: [][]GithubDeployment{{ghDeploy(theWorkspace, 7, 3, 5)}},
-			want: deploying, wantGH: []sidebar.GithubQueueEntry{{Workspace: theWorkspace, Place: 3, Total: 5, QueuedAt: ghQueuedAt}}, wantTot: 1},
+			want: deploying, wantGH: []sidebar.GithubQueueEntry{{Workspace: theWorkspace, Place: 3, Total: 5}}, wantTot: 1},
 		{name: "a workspace owning two queued pull requests stands where it lands first",
 			sets: [][]GithubDeployment{{ghDeploy(theWorkspace, 8, 4, 5), ghDeploy(theWorkspace, 7, 3, 5)}},
-			want: deploying, wantGH: []sidebar.GithubQueueEntry{{Workspace: theWorkspace, Place: 3, Total: 5, QueuedAt: ghQueuedAt}}, wantTot: 1},
+			want: deploying, wantGH: []sidebar.GithubQueueEntry{{Workspace: theWorkspace, Place: 3, Total: 5}}, wantTot: 1},
 		{name: "a deployment that left the queue draws no merge",
 			sets: [][]GithubDeployment{{ghDeploy(theWorkspace, 7, 3, 5)}, nil},
 			want: MergeFacts{State: "none"}, wantGH: []sidebar.GithubQueueEntry{}, wantTot: 2},
 		{name: "an unchanged deployment is not restated",
 			sets: [][]GithubDeployment{{ghDeploy(theWorkspace, 7, 3, 5)}, {ghDeploy(theWorkspace, 7, 3, 5)}},
-			want: deploying, wantGH: []sidebar.GithubQueueEntry{{Workspace: theWorkspace, Place: 3, Total: 5, QueuedAt: ghQueuedAt}}, wantTot: 1},
+			want: deploying, wantGH: []sidebar.GithubQueueEntry{{Workspace: theWorkspace, Place: 3, Total: 5}}, wantTot: 1},
 		{name: "a merge the orchestrator runs wins over the deployment",
-			native: &MergeFacts{State: StateMerging, Step: footer.StepTesting, QueuedAt: ghQueuedAt},
+			native: &MergeFacts{State: StateMerging, Step: footer.StepTesting},
 			sets:   [][]GithubDeployment{{ghDeploy(theWorkspace, 7, 3, 5)}},
-			want:   MergeFacts{State: StateMerging, Step: footer.StepTesting, QueuedAt: ghQueuedAt},
-			wantGH: []sidebar.GithubQueueEntry{{Workspace: theWorkspace, Place: 3, Total: 5, QueuedAt: ghQueuedAt}}, wantTot: 1},
+			want:   MergeFacts{State: StateMerging, Step: footer.StepTesting},
+			wantGH: []sidebar.GithubQueueEntry{{Workspace: theWorkspace, Place: 3, Total: 5}}, wantTot: 1},
 		{name: "a deployment wins over a merge that already failed",
 			native: &MergeFacts{State: StateFailed, FailedArea: footer.FailedTests},
 			sets:   [][]GithubDeployment{{ghDeploy(theWorkspace, 7, 3, 5)}},
-			want:   deploying, wantGH: []sidebar.GithubQueueEntry{{Workspace: theWorkspace, Place: 3, Total: 5, QueuedAt: ghQueuedAt}}, wantTot: 1},
+			want:   deploying, wantGH: []sidebar.GithubQueueEntry{{Workspace: theWorkspace, Place: 3, Total: 5}}, wantTot: 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -110,7 +110,7 @@ func TestForgettingANativeMergeLeavesTheDeploymentDrawn(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	h.o.mu.Lock()
-	h.o.facts[theWorkspace] = MergeFacts{State: StateMerging, Step: footer.StepTesting, QueuedAt: ghQueuedAt}
+	h.o.facts[theWorkspace] = MergeFacts{State: StateMerging, Step: footer.StepTesting}
 	h.o.mu.Unlock()
 	h.o.SetGithubDeployments(context.Background(), []GithubDeployment{ghDeploy(theWorkspace, ghPR.Number, 1, 1)})
 

@@ -381,25 +381,22 @@ func TestTheSidebarIsToldTheMergesOffTheQueue(t *testing.T) {
 		t.Fatalf("Evict: %v", err)
 	}
 
-	// Assert: the merge under its own workspace, in the sidebar's words.
-	want := []sidebar.OffQueueEntry{{Workspace: theWorkspace, Cause: "evicted"}}
+	// Assert: the merge under its own workspace.
+	want := []sidebar.OffQueueEntry{{Workspace: theWorkspace}}
 	if got := h.sidebar.offQueueTold(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("sidebar told %+v, want %+v", got, want)
 	}
 }
 
 // TestEveryOffQueueCauseHasItsArmAndReadsEvicted pins each kept cause to its
-// typed arm on the wire, and to the sidebar's one word, "evicted", whatever
-// the cause.
-func TestEveryOffQueueCauseHasItsArmAndReadsEvicted(t *testing.T) {
+// typed arm on the wire. The sidebar draws every one "evicted"
+// (resolve/sidebar's evictedWord).
+func TestEveryOffQueueCauseHasItsArm(t *testing.T) {
 	for cause := range offQueueCauses {
 		t.Run(cause, func(t *testing.T) {
 			// Act and Assert.
 			if OffQueueCause(cause).GetCause() == nil {
 				t.Errorf("cause %q maps to no arm", cause)
-			}
-			if got := OffQueueWords(cause); got != "evicted" {
-				t.Errorf("cause %q reads %q in the sidebar, want evicted", cause, got)
 			}
 		})
 	}
@@ -411,7 +408,6 @@ func TestAnUndeclaredOffQueueCausePanics(t *testing.T) {
 		call func()
 	}{
 		{name: "its arm", call: func() { OffQueueCause("no_such_cause") }},
-		{name: "its words", call: func() { OffQueueWords("no_such_cause") }},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			defer func() {
@@ -453,9 +449,9 @@ var notQueueExits = map[string]bool{string(CauseColdGate): true}
 
 // TestEveryExitCauseKeepsOrEndsItsRequest holds every cause a merge leaves its
 // queue for to exactly one fate: it ends the request (wsm.EndsRequest), or it
-// keeps it off the queue under a declared arm and words (OffQueueCause,
-// OffQueueWords), or it is no queue exit at all. A cause with no fate would
-// reach OffQueueWords undeclared and panic the daemon.
+// keeps it off the queue under a declared arm (OffQueueCause), or it is no
+// queue exit at all. A cause with no fate would reach OffQueueCause
+// undeclared and panic the daemon.
 func TestEveryExitCauseKeepsOrEndsItsRequest(t *testing.T) {
 	for name, cause := range exitCauses {
 		t.Run(name, func(t *testing.T) {

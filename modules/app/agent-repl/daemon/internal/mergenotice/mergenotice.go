@@ -74,7 +74,6 @@ import (
 	"agent-repld/internal/merge"
 	"agent-repld/internal/noticeloop"
 	"agent-repld/internal/prompthandler"
-	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/untoldnotice"
 	"agent-repld/internal/wsm"
 )
@@ -442,9 +441,9 @@ func QueueState(queue merge.QueueSnapshot) string {
 	}
 	for _, member := range queue.Remediating {
 		switch member.Repair {
-		case sidebar.RepairFixingTests:
+		case merge.RepairFixingTests:
 			line += fmt.Sprintf("; `%s` fixing tests", member.Name)
-		case sidebar.RepairResolvingConflicts:
+		case merge.RepairResolvingConflicts:
 			line += fmt.Sprintf("; `%s` resolving conflicts", member.Name)
 		}
 	}
@@ -461,7 +460,7 @@ func QueueState(queue merge.QueueSnapshot) string {
 func awaitingRepair(outOfLine []merge.QueueMember) int {
 	n := 0
 	for _, member := range outOfLine {
-		if member.Repair == sidebar.RepairAwaitingFixingTests {
+		if member.Repair == merge.RepairAwaitingFixingTests {
 			n++
 		}
 	}

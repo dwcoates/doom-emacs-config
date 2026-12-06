@@ -4,7 +4,6 @@ import (
 	"agentrepl/protohelpers/rosterwalk"
 	"fmt"
 	"maps"
-	"slices"
 	"testing"
 	"time"
 
@@ -13,7 +12,6 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/repodivergence"
-	"agent-repld/internal/resolve/footer"
 	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/wsm"
 
@@ -121,9 +119,6 @@ func TestTheSplitSectionsComposeTheirHeadings(t *testing.T) {
 		{"the Recently Merged section counts its merges, none here", func(r *frontendv1.RosterPush) *frontendv1.RosterSectionHeader {
 			return r.GetRecentlyMerged().GetHeader()
 		}, "Recently Merged", ptr(uint32(0))},
-		{"the Merge Queue section carries no count", func(r *frontendv1.RosterPush) *frontendv1.RosterSectionHeader {
-			return r.GetMergeQueue().GetHeader()
-		}, "Merge Queue", nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -329,51 +324,6 @@ func TestMergedSectionStatesItsFold(t *testing.T) {
 				t.Fatalf("fold = %v, want collapsed=%v", section.GetFold(), tt.wantCollapsed)
 			}
 		})
-	}
-}
-
-func TestMergeQueueSectionStatesItsFold(t *testing.T) {
-	tests := []struct {
-		name          string
-		folded        bool
-		wantCollapsed bool
-	}{
-		{"an expanded section", false, false},
-		{"a collapsed section", true, true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange.
-			r, _ := newResolver(t)
-			reg := registry(workspace("w1", "one"))
-			reg.View.MergeQueueFolded = tt.folded
-
-			// Act.
-			r.SetRegistry(reg)
-
-			// Assert: the arm is always set, and it is the recorded fold.
-			section := latestPush(t, r).GetMergeQueue()
-			if (section.GetCollapsed() != nil) != tt.wantCollapsed || (section.GetExpanded() != nil) == tt.wantCollapsed {
-				t.Fatalf("fold = %v, want collapsed=%v", section.GetFold(), tt.wantCollapsed)
-			}
-		})
-	}
-}
-
-func TestTheMergedFoldLeavesTheMergeQueueSectionsFoldAlone(t *testing.T) {
-	// Arrange: only the Recently Merged section is folded.
-	r, _ := newResolver(t)
-	reg := registry(workspace("w1", "one"))
-	reg.View.MergedFolded = true
-
-	// Act.
-	r.SetRegistry(reg)
-
-	// Assert.
-	roster := latestPush(t, r)
-	if roster.GetRecentlyMerged().GetCollapsed() == nil || roster.GetMergeQueue().GetExpanded() == nil {
-		t.Fatalf("folds = %v / %v, want merged collapsed and the queue expanded",
-			roster.GetRecentlyMerged().GetFold(), roster.GetMergeQueue().GetFold())
 	}
 }
 
@@ -714,41 +664,6 @@ func TestRecentlyMergedLeavesARepositoryWithNoMergeWithoutAGroup(t *testing.T) {
 	}
 }
 
-func TestTheMergeQueueSectionListsOnlyAnActiveQueue(t *testing.T) {
-	tests := []struct {
-		name       string
-		queue      sidebar.MergeQueue
-		wantQueued bool
-	}{
-		{"a repository with only a merge has no queue group", sidebar.MergeQueue{}, false},
-		{"a repository with a merge in line has a queue group", sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"w1"}, Line: inLine("w1")}, true},
-		{"a paused queue holding nothing has no queue group", sidebar.MergeQueue{Pause: pausedBy()}, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange.
-			r, _ := newResolver(t)
-			r.SetMergeQueue(theRepo, tt.queue)
-			landed := workspace("w-merged", "merged")
-			landed.MergedAt = at(0)
-			landed.Closed = true
-
-			// Act.
-			r.SetRegistry(queueView(workspace("w1", "one"), landed))
-
-			// Assert: the merged row is always in Recently Merged, and the
-			// queue group is listed exactly while the queue is active.
-			roster := latestPush(t, r)
-			if got := rowNames(mergedRows(t, r)); !equal(got, []string{"merged"}) {
-				t.Fatalf("merged rows = %v, want the landed merge", got)
-			}
-			if got := len(roster.GetMergeQueue().GetGroups()) == 1; got != tt.wantQueued {
-				t.Fatalf("queue groups = %v, want queued=%v", roster.GetMergeQueue().GetGroups(), tt.wantQueued)
-			}
-		})
-	}
-}
-
 func TestAQueueWithNoMergeHasNoRecentlyMergedGroup(t *testing.T) {
 	// Arrange: a merge in line and nothing landed.
 	r, _ := newResolver(t)
@@ -759,9 +674,6 @@ func TestAQueueWithNoMergeHasNoRecentlyMergedGroup(t *testing.T) {
 
 	// Assert.
 	roster := latestPush(t, r)
-	if queueGroup(roster, repo) == nil {
-		t.Fatalf("queue groups = %v, want the queued repository's", roster.GetMergeQueue().GetGroups())
-	}
 	if groups := roster.GetRecentlyMerged().GetGroups(); len(groups) != 0 {
 		t.Fatalf("merged groups = %v, want none", groups)
 	}
@@ -1389,11 +1301,7 @@ func queueView(ws ...wsm.Workspace) sidebar.Registry {
 func inLine(ws ...ids.WorkspaceID) []sidebar.QueueEntry {
 	out := make([]sidebar.QueueEntry, 0, len(ws))
 	for i, w := range ws {
-		clock := waitingClock(1, 0)
-		if i == 0 {
-			clock = activeClock(1)
-		}
-		out = append(out, sidebar.QueueEntry{Workspace: w, Admitted: i == 0, Clock: clock})
+		out = append(out, sidebar.QueueEntry{Workspace: w, Admitted: i == 0})
 	}
 	return out
 }
@@ -1409,227 +1317,9 @@ func waitingClock(since int64, waited time.Duration) wsm.MergeClock {
 	return wsm.MergeClock{Phase: wsm.MergeClockWaiting, Since: time.UnixMilli(since), Waited: waited}
 }
 
-// repairClock is the clock a merge at REPAIR stands on: active at a repair,
-// waiting while it awaits one.
-func repairClock(repair sidebar.QueueRepair) wsm.MergeClock {
-	if repair == sidebar.RepairAwaitingFixingTests {
-		return waitingClock(1, 0)
-	}
-	return activeClock(1)
-}
-
-// queueSubjectIDs reads the workspace ids a queue group draws: its head's,
-// then each waiting merge's.
-func queueSubjectIDs(group *frontendv1.RosterMergeQueueRepoGroup) []string {
-	queue := group.GetQueue()
-	var out []string
-	if head := queue.GetHead(); head != nil {
-		out = append(out, head.GetSubject().GetWorkspace().GetId())
-	}
-	for _, waiting := range queue.GetWaiting() {
-		out = append(out, waiting.GetSubject().GetWorkspace().GetId())
-	}
-	return out
-}
-
-// queueGroup reads REPO's Merge Queue group off the section while its queue
-// is active, nil when the repository has no group.
-func queueGroup(roster *frontendv1.RosterPush, repo wsm.Repository) *frontendv1.RosterMergeQueueRepoGroup {
-	for _, group := range queuedGroups(roster) {
-		if group.GetKey().GetRepository().GetId() == string(repo.ID) {
-			return group
-		}
-	}
-	return nil
-}
-
-// queuedGroups reads the Merge Queue section's groups, in drawn order.
-func queuedGroups(roster *frontendv1.RosterPush) []*frontendv1.RosterMergeQueueRepoGroup {
-	return roster.GetMergeQueue().GetGroups()
-}
-
-// firstQueue reads the fixture repository's merge queue.
-func firstQueue(t *testing.T, r sidebar.Resolver) *frontendv1.RosterRepoMergeQueue {
-	t.Helper()
-	return queueGroup(latestPush(t, r), repo).GetQueue()
-}
-
 // pausedBy is a pause record the user wrote at epoch.
 func pausedBy() *wsm.MergeQueuePause {
 	return &wsm.MergeQueuePause{At: epoch, By: wsm.MergeQueuePauser{Kind: wsm.MergeQueuePauserUser}}
-}
-
-func TestAPausedQueueCarriesItsRecord(t *testing.T) {
-	at := epoch.UnixMilli()
-	deployCheck := &frontendv1.RosterMergeQueuePauser{Asker: &frontendv1.RosterMergeQueuePauser_DeployCheck{DeployCheck: &frontendv1.RosterMergeQueuePauserDeployCheck{}}}
-	tests := []struct {
-		name  string
-		pause *wsm.MergeQueuePause
-		hold  *sidebar.DeployCheckHold
-		want  *frontendv1.RosterMergeQueuePaused
-	}{
-		{name: "the user's pause", pause: pausedBy(), want: &frontendv1.RosterMergeQueuePaused{PausedAtMs: &at,
-			By: &frontendv1.RosterMergeQueuePauser{Asker: &frontendv1.RosterMergeQueuePauser_User{User: &frontendv1.RosterMergeQueuePauserUser{}}}}},
-		{name: "the host's pause for its fault", pause: &wsm.MergeQueuePause{At: epoch, By: wsm.MergeQueuePauser{Kind: wsm.MergeQueuePauserHost, Cause: "too many open files in system"}},
-			want: &frontendv1.RosterMergeQueuePaused{PausedAtMs: &at,
-				By: &frontendv1.RosterMergeQueuePauser{Asker: &frontendv1.RosterMergeQueuePauser_Host{Host: &frontendv1.RosterMergeQueuePauserHost{Cause: "too many open files in system"}}}}},
-		{name: "a workspace's hard stop", pause: &wsm.MergeQueuePause{At: epoch, Hard: true, By: wsm.MergeQueuePauser{Kind: wsm.MergeQueuePauserWorkspace, Name: "doom"}},
-			want: &frontendv1.RosterMergeQueuePaused{PausedAtMs: &at, Hard: true,
-				By: &frontendv1.RosterMergeQueuePauser{Asker: &frontendv1.RosterMergeQueuePauser_Workspace{Workspace: &frontendv1.RosterMergeQueuePauserWorkspace{Name: "doom"}}}}},
-		{name: "a pause recorded before its record was kept", pause: &wsm.MergeQueuePause{}, want: &frontendv1.RosterMergeQueuePaused{}},
-		{name: "a queue its deploy check holds is paused by the deploy check since the hold began", hold: &sidebar.DeployCheckHold{Since: epoch},
-			want: &frontendv1.RosterMergeQueuePaused{PausedAtMs: &at, By: deployCheck}},
-		{name: "a deploy check's hold whose start is not known carries no instant", hold: &sidebar.DeployCheckHold{},
-			want: &frontendv1.RosterMergeQueuePaused{By: deployCheck}},
-		{name: "a real pause is drawn over the deploy check's hold", pause: pausedBy(), hold: &sidebar.DeployCheckHold{Since: epoch.Add(-time.Hour)},
-			want: &frontendv1.RosterMergeQueuePaused{PausedAtMs: &at,
-				By: &frontendv1.RosterMergeQueuePauser{Asker: &frontendv1.RosterMergeQueuePauser_User{User: &frontendv1.RosterMergeQueuePauserUser{}}}}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange.
-			r, _ := newResolver(t)
-			r.SetMergeQueue(theRepo, sidebar.MergeQueue{Pause: tt.pause, DeployCheck: tt.hold, Workspaces: []ids.WorkspaceID{"w1"}, Line: inLine("w1")})
-
-			// Act.
-			r.SetRegistry(queueView(workspace("w1", "one")))
-
-			// Assert.
-			if got := firstQueue(t, r).GetPaused(); !proto.Equal(got, tt.want) {
-				t.Fatalf("paused = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestTheMergeQueueSectionListsAQueueThatHoldsAMerge(t *testing.T) {
-	tests := []struct {
-		name   string
-		queue  sidebar.MergeQueue
-		listed bool
-	}{
-		{"no queue stated", sidebar.MergeQueue{}, false},
-		{"a merge in line", sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"w1"}, Line: inLine("w1")}, true},
-		{"a paused queue holding nothing", sidebar.MergeQueue{Pause: pausedBy()}, false},
-		{"a queue whose merge is only requested", sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"w1"}}, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange.
-			r, _ := newResolver(t)
-			r.SetMergeQueue(theRepo, tt.queue)
-
-			// Act.
-			r.SetRegistry(queueView(workspace("w1", "one")))
-
-			// Assert: otherRepo's queue states nothing, so it is never listed.
-			roster := latestPush(t, r)
-			if got := queueGroup(roster, repo) != nil; got != tt.listed {
-				t.Fatalf("fixture repository's queue listed = %v, want %v", got, tt.listed)
-			}
-			if got := len(queuedGroups(roster)); got != map[bool]int{true: 1, false: 0}[tt.listed] {
-				t.Fatalf("queues listed = %d, want only the fixture repository's when it is listed", got)
-			}
-		})
-	}
-}
-
-func TestAQueueGroupCarriesItsRepositorysKeyAndLabel(t *testing.T) {
-	// Arrange.
-	r, _ := newResolver(t)
-	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"w1"}, Line: inLine("w1")})
-
-	// Act.
-	r.SetRegistry(queueView(workspace("w1", "one")))
-
-	// Assert.
-	group := queueGroup(latestPush(t, r), repo)
-	if group.GetKey().GetRepository().GetDir() != repo.Dir || group.GetHeader().GetLabel().GetText() != repo.Name {
-		t.Fatalf("group = %v, want the fixture repository's key and label", group)
-	}
-}
-
-func TestAQueueGroupIsListedThoughItsRepositoryIsCollapsed(t *testing.T) {
-	// Arrange.
-	r, _ := newResolver(t)
-	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"w1"}, Line: inLine("w1")})
-	reg := queueView(workspace("w1", "one"))
-	reg.Repositories[0].Folded = true
-
-	// Act.
-	r.SetRegistry(reg)
-
-	// Assert.
-	if got := queueSubjectIDs(queueGroup(latestPush(t, r), repo)); !slices.Equal(got, []string{"w1"}) {
-		t.Fatalf("queue = %v, want the collapsed repository's merge drawn", got)
-	}
-}
-
-func TestARepositoryWithAQueueAndAMergeHasAGroupInEachSection(t *testing.T) {
-	// Arrange: the fixture repository has a merge in line and a merge
-	// landed.
-	r, _ := newResolver(t)
-	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"w1"}, Line: inLine("w1")})
-	landed := workspace("w-merged", "merged")
-	landed.MergedAt = at(0)
-	landed.Closed = true
-
-	// Act.
-	r.SetRegistry(queueView(workspace("w1", "one"), landed))
-
-	// Assert: each section draws one group headed by the repository's label,
-	// the queue in Merge Queue and the landed merge in Recently Merged.
-	roster := latestPush(t, r)
-	queues := roster.GetMergeQueue().GetGroups()
-	merged := roster.GetRecentlyMerged().GetGroups()
-	if len(queues) != 1 || len(merged) != 1 {
-		t.Fatalf("groups = %d queued, %d merged, want one each", len(queues), len(merged))
-	}
-	for _, label := range []string{queues[0].GetHeader().GetLabel().GetText(), merged[0].GetHeader().GetLabel().GetText()} {
-		if label != repo.Name {
-			t.Fatalf("header = %q, want the repository's label %q", label, repo.Name)
-		}
-	}
-	if got := queueSubjectIDs(queues[0]); !slices.Equal(got, []string{"w1"}) {
-		t.Fatalf("queue = %v, want w1", got)
-	}
-	if got := merged[0].GetSummary().GetCount().GetMerges(); got != 1 {
-		t.Fatalf("merged count = %d, want the landed merge", got)
-	}
-}
-
-func TestTheMergeQueueSectionDrawsEachFrontAsItsHeadAndTheRestWaiting(t *testing.T) {
-	// Arrange: three of the fixture repository's workspaces in line, the
-	// running one first, and one of otherRepo's on its own queue.
-	r, _ := newResolver(t)
-	other := workspace("w-other", "other")
-	other.Repo = otherRepo.ID
-	r.SetMergeQueue(theRepo, sidebar.MergeQueue{
-		Workspaces: []ids.WorkspaceID{"w3", "w1", "w2"},
-		Line:       inLine("w3", "w1", "w2"),
-	})
-	r.SetMergeQueue(wsm.RepoKey("/repos/two/.git"), sidebar.MergeQueue{
-		Workspaces: []ids.WorkspaceID{"w-other"},
-		Line:       inLine("w-other"),
-	})
-
-	// Act.
-	r.SetRegistry(queueView(workspace("w1", "one"), workspace("w2", "two"), workspace("w3", "three"), workspace("w-idle", "idle"), other))
-
-	// Assert: the groups go in the repository sections' order.
-	groups := queuedGroups(latestPush(t, r))
-	if len(groups) != 2 {
-		t.Fatalf("queue groups = %d, want one per repository with a merge", len(groups))
-	}
-	if got := groups[0].GetQueue().GetHead().GetSubject().GetName(); got != "three" {
-		t.Fatalf("first group's head = %q, want the front, three", got)
-	}
-	if got, want := queueSubjectIDs(groups[0]), []string{"w3", "w1", "w2"}; !slices.Equal(got, want) {
-		t.Fatalf("first group's queue = %v, want %v", got, want)
-	}
-	if got, want := queueSubjectIDs(groups[1]), []string{"w-other"}; !slices.Equal(got, want) {
-		t.Fatalf("second group's queue = %v, want %v", got, want)
-	}
 }
 
 func TestAQueuedMergeLeavesTheOpenCountsAlone(t *testing.T) {
@@ -1644,13 +1334,9 @@ func TestAQueuedMergeLeavesTheOpenCountsAlone(t *testing.T) {
 	// Act.
 	r.SetRegistry(queueView(workspace("w1", "one"), workspace("w2", "two"), workspace("w3", "three"), other))
 
-	// Assert: the queue's header counts nothing, Recently Merged counts no
-	// merge, and the repository section and the open count still count the
-	// open workspaces.
+	// Assert: Recently Merged counts no merge, and the repository section and
+	// the open count still count the open workspaces.
 	roster := latestPush(t, r)
-	if got := roster.GetMergeQueue().GetHeader().GetCount(); got != nil {
-		t.Fatalf("queue header count = %v, want none", got)
-	}
 	if got := roster.GetRecentlyMerged().GetHeader().GetCount(); got.GetWorkspaces() != 0 || got == nil {
 		t.Fatalf("merged header count = %v, want set to 0", got)
 	}
@@ -1662,213 +1348,7 @@ func TestAQueuedMergeLeavesTheOpenCountsAlone(t *testing.T) {
 	}
 }
 
-func TestEachMergeInTheQueueIsDrawnUnderItsOwnName(t *testing.T) {
-	type drawn struct {
-		workspace, name string
-	}
-	tests := []struct {
-		name       string
-		line       []sidebar.QueueEntry
-		workspaces []wsm.Workspace
-		want       []drawn
-	}{
-		{
-			name:       "a merge is drawn under the landing workspace's name",
-			line:       []sidebar.QueueEntry{{Workspace: "w1", Admitted: true, Clock: activeClock(1)}},
-			workspaces: []wsm.Workspace{workspace("w1", "one")},
-			want:       []drawn{{workspace: "w1", name: "one"}},
-		},
-		{
-			name: "several merges are each drawn under their own workspace's name",
-			line: []sidebar.QueueEntry{
-				{Workspace: "w1", Admitted: true, Clock: activeClock(1)},
-				{Workspace: "w2", Clock: waitingClock(1, 0)},
-			},
-			workspaces: []wsm.Workspace{workspace("w1", "one"), workspace("w2", "two")},
-			want:       []drawn{{workspace: "w1", name: "one"}, {workspace: "w2", name: "two"}},
-		},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange.
-			r, _ := newResolver(t)
-			r.SetMergeQueue(theRepo, sidebar.MergeQueue{Line: tc.line})
-
-			// Act.
-			r.SetRegistry(queueView(tc.workspaces...))
-
-			// Assert.
-			queue := firstQueue(t, r)
-			subjects := []*frontendv1.RosterMergeQueueSubject{queue.GetHead().GetSubject()}
-			for _, waiting := range queue.GetWaiting() {
-				subjects = append(subjects, waiting.GetSubject())
-			}
-			got := make([]drawn, 0, len(subjects))
-			for _, sub := range subjects {
-				got = append(got, drawn{workspace: sub.GetWorkspace().GetId(), name: sub.GetName()})
-			}
-			if !slices.Equal(got, tc.want) {
-				t.Fatalf("drawn = %+v, want %+v", got, tc.want)
-			}
-		})
-	}
-}
-
-func TestEveryMergeInTheQueueCarriesTheBubbleItReveals(t *testing.T) {
-	// Arrange.
-	r, _ := newResolver(t)
-	line := inLine("w1", "w2")
-	line[0].Reveal = &frontendv1.FeedId{Value: "bubble-1"}
-	line[1].Reveal = &frontendv1.FeedId{Value: "bubble-2"}
-	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"w1", "w2"}, Line: line})
-
-	// Act.
-	r.SetRegistry(queueView(workspace("w1", "one"), workspace("w2", "two")))
-
-	// Assert.
-	queue := firstQueue(t, r)
-	if got := queue.GetHead().GetSubject().GetReveal().GetValue(); got != "bubble-1" {
-		t.Fatalf("head reveal = %q, want bubble-1", got)
-	}
-	if got := queue.GetWaiting()[0].GetSubject().GetReveal().GetValue(); got != "bubble-2" {
-		t.Fatalf("waiting reveal = %q, want bubble-2", got)
-	}
-}
-
-func TestTheHeadStatesItsStanding(t *testing.T) {
-	tests := []struct {
-		name     string
-		admitted bool
-		facts    *footer.MergeFacts
-		want     string
-	}{
-		{name: "a front not yet admitted waits", want: "waiting"},
-		{name: "an admitted front merges", admitted: true, want: "merging"},
-		{name: "an admitted front merges without naming the step its facts stand on", admitted: true, facts: &footer.MergeFacts{State: "merging", Step: footer.StepRebasing, Replayed: 3, Total: 7}, want: "merging"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange.
-			r, _ := newResolver(t)
-			r.SetRegistry(queueView(workspace("w1", "one")))
-			if tt.facts != nil {
-				r.SetMerge("w1", *tt.facts)
-			}
-
-			// Act.
-			r.SetMergeQueue(theRepo, sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"w1"},
-				Line: []sidebar.QueueEntry{{Workspace: "w1", Admitted: tt.admitted, Clock: activeClock(1)}}})
-
-			// Assert.
-			head := firstQueue(t, r).GetHead()
-			switch tt.want {
-			case "waiting":
-				if waiting := head.GetWaiting(); waiting == nil || !proto.Equal(waiting, &frontendv1.RosterMergeQueueHeadWaiting{}) {
-					t.Fatalf("head = %v, want waiting", head)
-				}
-			case "merging":
-				if merging := head.GetMerging(); merging == nil || !proto.Equal(merging, &frontendv1.RosterMergeQueueHeadMerging{}) {
-					t.Fatalf("head = %v, want merging", head)
-				}
-			}
-		})
-	}
-}
-
-func TestTheHeadCarriesItsStages(t *testing.T) {
-	// Arrange.
-	r, _ := newResolver(t)
-	line := inLine("w1")
-	line[0].Stages = []*frontendv1.RosterMergeQueueStage{{Label: "queue", Round: 1,
-		State: &frontendv1.RosterMergeQueueStage_Live{Live: &frontendv1.RosterMergeQueueStageLive{StartedAtMs: 5}}}}
-	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"w1"}, Line: line})
-
-	// Act.
-	r.SetRegistry(queueView(workspace("w1", "one")))
-
-	// Assert.
-	if got := firstQueue(t, r).GetHead().GetStages(); len(got) != 1 || !proto.Equal(got[0], line[0].Stages[0]) {
-		t.Fatalf("stages = %v, want the front's", got)
-	}
-}
-
-func TestAWaitingMergeCarriesItsWaitingClock(t *testing.T) {
-	// Arrange: w2 waits again after an active stretch, having waited 40
-	// minutes before it.
-	r, _ := newResolver(t)
-	line := inLine("w1", "w2")
-	line[1].Clock = waitingClock(9_000, 40*time.Minute)
-	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"w1", "w2"}, Line: line})
-
-	// Act.
-	r.SetRegistry(queueView(workspace("w1", "one"), workspace("w2", "two")))
-
-	// Assert.
-	got := firstQueue(t, r).GetWaiting()[0].GetClock()
-	want := &frontendv1.RosterMergeQueueWaitingClock{WaitingSinceMs: 9_000, WaitedBeforeMs: (40 * time.Minute).Milliseconds()}
-	if !proto.Equal(got, want) {
-		t.Fatalf("waiting clock = %v, want %v", got, want)
-	}
-}
-
-func TestAPausedQueueSaysSo(t *testing.T) {
-	tests := []struct {
-		name   string
-		paused bool
-	}{
-		{"a paused queue", true},
-		{"a running queue", false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange.
-			r, _ := newResolver(t)
-			queue := sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"w1"}, Line: inLine("w1")}
-			if tt.paused {
-				queue.Pause = pausedBy()
-			}
-			r.SetMergeQueue(theRepo, queue)
-
-			// Act.
-			r.SetRegistry(queueView(workspace("w1", "one")))
-
-			// Assert.
-			if got := firstQueue(t, r).GetPaused() != nil; got != tt.paused {
-				t.Fatalf("paused = %v, want %v", got, tt.paused)
-			}
-		})
-	}
-}
-
-func TestAMergeOnlyRequestedIsNotInTheQueueView(t *testing.T) {
-	// Arrange: w2 has a row on the queue but is not in line yet.
-	r, _ := newResolver(t)
-	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"w1", "w2"}, Line: inLine("w1")})
-
-	// Act.
-	r.SetRegistry(queueView(workspace("w1", "one"), workspace("w2", "two")))
-
-	// Assert.
-	if got := queueSubjectIDs(queueGroup(latestPush(t, r), repo)); !slices.Equal(got, []string{"w1"}) {
-		t.Fatalf("queue = %v, want only the merge in line", got)
-	}
-}
-
-func TestAQueueWhoseLineAloneIsSetIsKept(t *testing.T) {
-	// Arrange: a queue stated with a line and nothing else.
-	r, _ := newResolver(t)
-	r.SetRegistry(queueView(workspace("w1", "one")))
-
-	// Act.
-	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Line: inLine("w1")})
-
-	// Assert.
-	if got := queueSubjectIDs(queueGroup(latestPush(t, r), repo)); !slices.Equal(got, []string{"w1"}) {
-		t.Fatalf("queue = %v, want the line's merge", got)
-	}
-}
-
-func TestAMergeInLineTheRegistryDoesNotCarryIsRecordedAndNotDrawn(t *testing.T) {
+func TestAMergeInLineTheRegistryDoesNotCarryIsRecorded(t *testing.T) {
 	// Arrange.
 	r, logs := newResolver(t)
 	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Line: inLine("w-gone", "w1")})
@@ -1877,15 +1357,12 @@ func TestAMergeInLineTheRegistryDoesNotCarryIsRecordedAndNotDrawn(t *testing.T) 
 	r.SetRegistry(queueView(workspace("w1", "one")))
 
 	// Assert.
-	if got := queueSubjectIDs(queueGroup(latestPush(t, r), repo)); !slices.Equal(got, []string{"w1"}) {
-		t.Fatalf("queue = %v, want the registered merge alone", got)
-	}
 	if !hasError(logs.Records(), "daemon.sidebar.queue_lines") {
 		t.Fatal("the unregistered merge in line was not recorded at error")
 	}
 }
 
-func TestAMergeOfAWorkspaceTheRegistryDoesNotCarryIsRecordedAndNotDrawn(t *testing.T) {
+func TestAMergeOfAWorkspaceTheRegistryDoesNotCarryIsRecorded(t *testing.T) {
 	// Arrange: the front is a workspace gone from the registry.
 	r, logs := newResolver(t)
 	line := inLine("w1", "w2")
@@ -1896,465 +1373,40 @@ func TestAMergeOfAWorkspaceTheRegistryDoesNotCarryIsRecordedAndNotDrawn(t *testi
 	r.SetRegistry(queueView(workspace("w1", "one"), workspace("w2", "two")))
 
 	// Assert.
-	if got := queueSubjectIDs(queueGroup(latestPush(t, r), repo)); !slices.Equal(got, []string{"w2"}) {
-		t.Fatalf("queue = %v, want the registered merge alone", got)
-	}
 	if !hasError(logs.Records(), "daemon.sidebar.queue_lines") {
 		t.Fatal("the merge of an unregistered workspace was not recorded at error")
 	}
 }
 
-func TestTwoQueuesOfOneRepositoryAreRecordedAndBothDrawn(t *testing.T) {
+func TestTwoQueuesOfOneRepositoryAreRecorded(t *testing.T) {
 	// Arrange.
 	r, logs := newResolver(t)
 	r.SetMergeQueue(wsm.RepoKey("/a/.git"), sidebar.MergeQueue{Line: inLine("w1")})
-	// The second queue's head waits to be admitted, so it is drawn as one of
-	// the merges waiting behind the first queue's head.
 	second := inLine("w2")
-	second[0].Admitted, second[0].Clock = false, waitingClock(1, 0)
+	second[0].Admitted = false
 	r.SetMergeQueue(wsm.RepoKey("/b/.git"), sidebar.MergeQueue{Line: second})
 
 	// Act.
 	r.SetRegistry(queueView(workspace("w1", "one"), workspace("w2", "two")))
 
-	// Assert: both, in queue-key order.
-	if got := queueSubjectIDs(queueGroup(latestPush(t, r), repo)); !slices.Equal(got, []string{"w1", "w2"}) {
-		t.Fatalf("queue = %v, want both queues' merges", got)
-	}
+	// Assert.
 	if !hasError(logs.Records(), "daemon.sidebar.queue_lines") {
 		t.Fatal("two queues of one repository were not recorded at error")
 	}
 }
 
-func TestTheMergeQueueHeadCarriesItsClockInTheStretchItIsIn(t *testing.T) {
-	cases := []struct {
-		name     string
-		admitted bool
-		clock    wsm.MergeClock
-		want     *frontendv1.RosterMergeQueueHeadClock
-	}{
-		{name: "an admitted head counts from when it became active", admitted: true, clock: activeClock(1_700_000_900_000),
-			want: &frontendv1.RosterMergeQueueHeadClock{Stretch: &frontendv1.RosterMergeQueueHeadClock_Active{
-				Active: &frontendv1.RosterMergeQueueActiveClock{ActiveSinceMs: 1_700_000_900_000}}}},
-		{name: "a head waiting to be admitted counts its whole wait", clock: waitingClock(1_700_000_900_000, 3*time.Minute),
-			want: &frontendv1.RosterMergeQueueHeadClock{Stretch: &frontendv1.RosterMergeQueueHeadClock_Waiting{
-				Waiting: &frontendv1.RosterMergeQueueWaitingClock{WaitingSinceMs: 1_700_000_900_000, WaitedBeforeMs: (3 * time.Minute).Milliseconds()}}}},
-		{name: "a head a restart returned to its place stays active", clock: activeClock(1_700_000_900_000),
-			want: &frontendv1.RosterMergeQueueHeadClock{Stretch: &frontendv1.RosterMergeQueueHeadClock_Active{
-				Active: &frontendv1.RosterMergeQueueActiveClock{ActiveSinceMs: 1_700_000_900_000}}}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange.
-			r, _ := newResolver(t)
-			line := inLine("w1")
-			line[0].Admitted, line[0].Clock = tc.admitted, tc.clock
-			r.SetMergeQueue(theRepo, sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"w1"}, Line: line})
-
-			// Act.
-			r.SetRegistry(queueView(workspace("w1", "one")))
-
-			// Assert.
-			if got := queuedGroups(latestPush(t, r))[0].GetQueue().GetHead().GetClock(); !proto.Equal(got, tc.want) {
-				t.Fatalf("head clock = %v, want %v", got, tc.want)
-			}
-		})
-	}
-}
-
-func TestAMergeWhoseClockItsLineCannotCarryIsRecordedAndNotDrawn(t *testing.T) {
-	cases := []struct {
-		name  string
-		queue func() sidebar.MergeQueue
-		drawn func(*frontendv1.RosterRepoMergeQueue) bool
-		phase string
-		want  string
-	}{
-		{name: "a head counting nothing",
-			queue: func() sidebar.MergeQueue {
-				line := inLine("w1", "w2")
-				line[0].Clock = wsm.MergeClock{}
-				return sidebar.MergeQueue{Line: line}
-			},
-			drawn: func(q *frontendv1.RosterRepoMergeQueue) bool { return q.Head != nil }, phase: "none", want: "active or waiting"},
-		{name: "a merge in line on an active clock",
-			queue: func() sidebar.MergeQueue {
-				line := inLine("w1", "w2")
-				line[1].Clock = activeClock(1)
-				return sidebar.MergeQueue{Line: line}
-			},
-			drawn: func(q *frontendv1.RosterRepoMergeQueue) bool { return len(q.Waiting) != 0 }, phase: "active", want: "waiting"},
-		{name: "a merge fixing tests on a waiting clock",
-			queue: func() sidebar.MergeQueue {
-				return sidebar.MergeQueue{Line: inLine("w1"), Remediating: []sidebar.QueueEntry{
-					{Workspace: "w2", Repair: sidebar.RepairFixingTests, Clock: waitingClock(1, 0)}}}
-			},
-			drawn: func(q *frontendv1.RosterRepoMergeQueue) bool { return q.FixingTests != nil }, phase: "waiting", want: "active"},
-		{name: "a merge resolving conflicts on a waiting clock",
-			queue: func() sidebar.MergeQueue {
-				return sidebar.MergeQueue{Line: inLine("w1"), Remediating: []sidebar.QueueEntry{
-					{Workspace: "w2", Repair: sidebar.RepairResolvingConflicts, Clock: waitingClock(1, 0)}}}
-			},
-			drawn: func(q *frontendv1.RosterRepoMergeQueue) bool { return len(q.ResolvingConflicts) != 0 }, phase: "waiting", want: "active"},
-		{name: "a merge awaiting the fixing-tests slot on an active clock",
-			queue: func() sidebar.MergeQueue {
-				return sidebar.MergeQueue{Line: inLine("w1"), Remediating: []sidebar.QueueEntry{
-					{Workspace: "w2", Repair: sidebar.RepairAwaitingFixingTests, Clock: activeClock(1)}}}
-			},
-			drawn: func(q *frontendv1.RosterRepoMergeQueue) bool { return len(q.AwaitingFixingTests) != 0 }, phase: "active", want: "waiting"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange.
-			r, logs := newResolver(t)
-			queue := tc.queue()
-			queue.Workspaces = []ids.WorkspaceID{"w1", "w2"}
-			r.SetMergeQueue(theRepo, queue)
-
-			// Act.
-			r.SetRegistry(queueView(workspace("w1", "one"), workspace("w2", "two")))
-
-			// Assert.
-			if tc.drawn(queuedGroups(latestPush(t, r))[0].GetQueue()) {
-				t.Fatalf("the merge on a clock its line cannot carry was drawn")
-			}
-			rec, ok := dlog.FindRecord(logs.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.sidebar.merge_queue",
-				Message: "a merge's clock is in a phase its line cannot carry, so it is not drawn"})
-			if !ok || rec.Context["clock_phase"] != tc.phase || rec.Context["want_phase"] != tc.want {
-				t.Fatalf("ERROR record = %+v (found %v), want clock_phase %q and want_phase %q", rec, ok, tc.phase, tc.want)
-			}
-		})
-	}
-}
-
-func TestTheMergeQueueDrawsAMergeRemediatingOutOfLineAsItsSecondSpot(t *testing.T) {
-	// Arrange: w2 heads the line; w1 stepped aside to fix its tests.
-	r, _ := newResolver(t)
-	r.SetMergeQueue(theRepo, sidebar.MergeQueue{
-		Workspaces:  []ids.WorkspaceID{"w2", "w1"},
-		Line:        inLine("w2"),
-		Remediating: []sidebar.QueueEntry{{Workspace: "w1", Clock: activeClock(1_700_000_000_000), Repair: sidebar.RepairFixingTests}},
-	})
-
-	// Act.
-	r.SetRegistry(queueView(workspace("w1", "one"), workspace("w2", "two")))
-
-	// Assert.
-	queue := queuedGroups(latestPush(t, r))[0].GetQueue()
-	if got := queue.GetHead().GetSubject().GetName(); got != "two" {
-		t.Fatalf("head = %q, want two, the merge now at the head", got)
-	}
-	aside := queue.GetFixingTests()
-	if aside.GetSubject().GetName() != "one" || aside.GetClock().GetActiveSinceMs() != 1_700_000_000_000 {
-		t.Fatalf("fixing tests = %v, want one, active since 1700000000000", aside)
-	}
-}
-
-func TestAMergeOutOfLineIsDrawnAtTheRepairSlotItHoldsOrAwaits(t *testing.T) {
-	cases := []struct {
-		name   string
-		repair sidebar.QueueRepair
-		want   func(*frontendv1.RosterRepoMergeQueue) string
-	}{
-		{name: "the merge holding the fixing-tests slot", repair: sidebar.RepairFixingTests,
-			want: func(q *frontendv1.RosterRepoMergeQueue) string { return q.GetFixingTests().GetSubject().GetName() }},
-		{name: "a merge resolving conflicts", repair: sidebar.RepairResolvingConflicts,
-			want: func(q *frontendv1.RosterRepoMergeQueue) string {
-				if len(q.GetResolvingConflicts()) != 1 {
-					return ""
-				}
-				return q.GetResolvingConflicts()[0].GetSubject().GetName()
-			}},
-		{name: "a merge awaiting the fixing-tests slot", repair: sidebar.RepairAwaitingFixingTests,
-			want: func(q *frontendv1.RosterRepoMergeQueue) string {
-				if len(q.GetAwaitingFixingTests()) != 1 {
-					return ""
-				}
-				return q.GetAwaitingFixingTests()[0].GetSubject().GetName()
-			}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			r, _ := newResolver(t)
-			r.SetMergeQueue(theRepo, sidebar.MergeQueue{
-				Workspaces:  []ids.WorkspaceID{"w2", "w1"},
-				Line:        inLine("w2"),
-				Remediating: []sidebar.QueueEntry{{Workspace: "w1", Clock: repairClock(tc.repair), Repair: tc.repair}},
-			})
-
-			// Act
-			r.SetRegistry(queueView(workspace("w1", "one"), workspace("w2", "two")))
-
-			// Assert
-			if got := tc.want(queuedGroups(latestPush(t, r))[0].GetQueue()); got != "one" {
-				t.Fatalf("drawn at %s: %q, want one", tc.name, got)
-			}
-		})
-	}
-}
-
-func TestASecondHolderOfARepairSlotIsRecordedAndNotDrawn(t *testing.T) {
-	// Arrange: two merges both claim the fixing-tests slot.
-	r, log := newResolver(t)
-	r.SetMergeQueue(theRepo, sidebar.MergeQueue{
-		Workspaces: []ids.WorkspaceID{"w1", "w2"},
-		Remediating: []sidebar.QueueEntry{
-			{Workspace: "w1", Clock: activeClock(1), Repair: sidebar.RepairFixingTests},
-			{Workspace: "w2", Clock: activeClock(2), Repair: sidebar.RepairFixingTests},
-		},
-	})
-
-	// Act
-	r.SetRegistry(queueView(workspace("w1", "one"), workspace("w2", "two")))
-
-	// Assert
-	if got := queuedGroups(latestPush(t, r))[0].GetQueue().GetFixingTests().GetSubject().GetName(); got != "one" {
-		t.Fatalf("fixing tests = %q, want the first holder, one", got)
-	}
-	rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.sidebar.merge_queue",
-		Message: "a second merge holds a repair slot of the queue, so it is not drawn"})
-	if !ok || rec.Context["workspace_id"] != "w2" || rec.Context["repair"] != "fixing_tests" {
-		t.Fatalf("ERROR record = %+v (found %v), want the second holder named with its slot", rec, ok)
-	}
-}
-
-func TestAMergeOutOfLineNamingNoRepairSlotIsRecordedAndNotDrawn(t *testing.T) {
+func TestAGithubStandingOfAWorkspaceNotInTheRegistryIsRecorded(t *testing.T) {
 	// Arrange
 	r, log := newResolver(t)
-	r.SetMergeQueue(theRepo, sidebar.MergeQueue{
-		Workspaces:  []ids.WorkspaceID{"w1"},
-		Remediating: []sidebar.QueueEntry{{Workspace: "w1", Clock: activeClock(1)}},
-	})
+	r.SetGithubQueue([]sidebar.GithubQueueEntry{{Workspace: "gone", Place: 1, Total: 1}})
 
 	// Act
 	r.SetRegistry(queueView(workspace("w1", "one")))
 
 	// Assert
-	queue := queuedGroups(latestPush(t, r))[0].GetQueue()
-	if queue.FixingTests != nil || len(queue.ResolvingConflicts) != 0 || len(queue.AwaitingFixingTests) != 0 {
-		t.Fatalf("queue = %v, want the merge drawn at no slot", queue)
-	}
-	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.sidebar.merge_queue",
-		Message: "a merge out of line names no repair slot, so it is not drawn"}); !ok {
-		t.Fatal("no ERROR record of the merge naming no slot")
-	}
-}
-
-func TestAQueueWhoseOnlyMergeRemediatesIsListedWithNoHead(t *testing.T) {
-	// Arrange: the line is empty; w1 remediates out of line.
-	r, _ := newResolver(t)
-	r.SetMergeQueue(theRepo, sidebar.MergeQueue{
-		Workspaces:  []ids.WorkspaceID{"w1"},
-		Remediating: []sidebar.QueueEntry{{Workspace: "w1", Clock: activeClock(1), Repair: sidebar.RepairResolvingConflicts}},
-	})
-
-	// Act.
-	r.SetRegistry(queueView(workspace("w1", "one")))
-
-	// Assert.
-	groups := queuedGroups(latestPush(t, r))
-	if len(groups) != 1 {
-		t.Fatalf("queue groups = %d, want the queue listed while a merge remediates", len(groups))
-	}
-	if queue := groups[0].GetQueue(); queue.Head != nil || queue.GetResolvingConflicts() == nil {
-		t.Fatalf("queue = %v, want no head and the merge resolving conflicts", queue)
-	}
-}
-
-func TestTheMergeQueueDrawsTheWorkspacesStandingInAGithubMergeQueue(t *testing.T) {
-	cases := []struct {
-		name     string
-		agentRun bool
-		wantHead string
-	}{
-		{name: "a queue holding only GitHub standings is listed with no head"},
-		{name: "GitHub standings are drawn beside the merge agent-repl runs", agentRun: true, wantHead: "three"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange: w1 stands third and w2 fifth of five in GitHub's queue.
-			r, _ := newResolver(t)
-			if tc.agentRun {
-				r.SetMergeQueue(theRepo, sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"w3"}, Line: inLine("w3")})
-			}
-			r.SetGithubQueue([]sidebar.GithubQueueEntry{
-				{Workspace: "w1", Place: 3, Total: 5, QueuedAt: time.UnixMilli(1_700_000_000_000)},
-				{Workspace: "w2", Place: 5, Total: 5, QueuedAt: time.UnixMilli(1_700_000_000_001)},
-			})
-
-			// Act
-			r.SetRegistry(queueView(workspace("w1", "one"), workspace("w2", "two"), workspace("w3", "three")))
-
-			// Assert
-			groups := queuedGroups(latestPush(t, r))
-			if len(groups) != 1 {
-				t.Fatalf("queue groups = %d, want the repository's one", len(groups))
-			}
-			queue := groups[0].GetQueue()
-			if got := queue.GetHead().GetSubject().GetName(); got != tc.wantHead {
-				t.Fatalf("head = %q, want %q", got, tc.wantHead)
-			}
-			gh := queue.GetGithub()
-			if len(gh) != 2 || gh[0].GetSubject().GetName() != "one" || gh[0].GetPlace().GetPlace() != 3 || gh[0].GetPlace().GetTotal() != 5 ||
-				gh[0].GetQueuedAtMs() != 1_700_000_000_000 || gh[1].GetSubject().GetName() != "two" || gh[1].GetPlace().GetPlace() != 5 {
-				t.Fatalf("github = %v, want one at 3 of 5 then two at 5 of 5", gh)
-			}
-		})
-	}
-}
-
-func TestAGithubStandingOfAWorkspaceNotInTheRegistryIsRecordedAndNotDrawn(t *testing.T) {
-	// Arrange
-	r, log := newResolver(t)
-	r.SetGithubQueue([]sidebar.GithubQueueEntry{{Workspace: "gone", Place: 1, Total: 1, QueuedAt: time.UnixMilli(1)}})
-
-	// Act
-	r.SetRegistry(queueView(workspace("w1", "one")))
-
-	// Assert
-	if groups := queuedGroups(latestPush(t, r)); len(groups) != 0 {
-		t.Fatalf("queue groups = %v, want none", groups)
-	}
 	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.sidebar.queue_lines",
 		Message: "a workspace standing in a GitHub merge queue is not in the registry, so it is not drawn"}); !ok {
 		t.Fatalf("no error record of the unregistered standing")
-	}
-}
-
-func TestTheMergeQueueDrawsTheDeployCheckItWaitsOnWithItsClickTarget(t *testing.T) {
-	cases := []struct {
-		name       string
-		mediation  sidebar.QueueDeployCheck
-		wantLabel  string
-		wantTarget string
-	}{
-		{name: "a repository's first deploy rolling out selects nothing", mediation: sidebar.QueueDeployCheck{Stage: sidebar.MediationWaiting}, wantLabel: "waiting"},
-		{name: "a later deploy rolling out selects the lead", mediation: sidebar.QueueDeployCheck{Stage: sidebar.MediationWaiting, Lead: "w2"},
-			wantLabel: "waiting", wantTarget: "w2"},
-		{name: "an assessed deploy selects the lead", mediation: sidebar.QueueDeployCheck{Stage: sidebar.MediationChecking, Lead: "w2"},
-			wantLabel: "checking", wantTarget: "w2"},
-		{name: "a fixed deploy selects the lead", mediation: sidebar.QueueDeployCheck{Stage: sidebar.MediationFixing, Lead: "w2"},
-			wantLabel: "fixing", wantTarget: "w2"},
-		{name: "a fix under test selects the lead standing by", mediation: sidebar.QueueDeployCheck{Stage: sidebar.MediationTesting, Lead: "w2"},
-			wantLabel: "testing", wantTarget: "w2"},
-		{name: "an escalated check selects the lead", mediation: sidebar.QueueDeployCheck{Stage: sidebar.MediationEscalated, Lead: "w2"},
-			wantLabel: "escalated", wantTarget: "w2"},
-		{name: "an escalated check with no lead recorded selects nothing", mediation: sidebar.QueueDeployCheck{Stage: sidebar.MediationEscalated},
-			wantLabel: "escalated"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange: nothing in line; the deploy owes the repository a check.
-			r, _ := newResolver(t)
-			m := tc.mediation
-			m.Repo = repo.ID
-			r.SetMergeQueue(theRepo, sidebar.MergeQueue{Mediation: &m})
-
-			// Act.
-			r.SetRegistry(queueView(workspace("w1", "one"), workspace("w2", "deploy-mediator")))
-
-			// Assert.
-			groups := queuedGroups(latestPush(t, r))
-			if len(groups) != 1 {
-				t.Fatalf("queue groups = %d, want the repository's queue listed while its deploy is checked", len(groups))
-			}
-			got := groups[0].GetQueue().GetMediation()
-			label, target := "", ""
-			switch standing := got.GetStanding().(type) {
-			case *frontendv1.RosterMergeQueueMediation_Waiting:
-				label, target = "waiting", standing.Waiting.GetTarget().GetWorkspace().GetId()
-			case *frontendv1.RosterMergeQueueMediation_Checking:
-				label, target = "checking", standing.Checking.GetTarget().GetWorkspace().GetId()
-			case *frontendv1.RosterMergeQueueMediation_Fixing:
-				label, target = "fixing", standing.Fixing.GetTarget().GetWorkspace().GetId()
-			case *frontendv1.RosterMergeQueueMediation_Testing:
-				label, target = "testing", standing.Testing.GetTarget().GetWorkspace().GetId()
-			case *frontendv1.RosterMergeQueueMediation_Escalated:
-				label, target = "escalated", standing.Escalated.GetTarget().GetWorkspace().GetId()
-			}
-			if label != tc.wantLabel || target != tc.wantTarget {
-				t.Fatalf("label = %s selecting %q, want %s selecting %q", label, target, tc.wantLabel, tc.wantTarget)
-			}
-		})
-	}
-}
-
-func TestAnEscalatedCheckIsDrawnFixingOnlyWhileItsLeadIsMidTurn(t *testing.T) {
-	cases := []struct {
-		name      string
-		turns     func(r sidebar.Resolver)
-		wantLabel string
-	}{
-		{name: "a lead with no turn leaves the check the user's", turns: func(sidebar.Resolver) {}, wantLabel: "escalated"},
-		{name: "a lead mid-turn draws the check as fixing", turns: func(r sidebar.Resolver) {
-			r.SetTurn("w2", &footer.TurnStarted{At: time.UnixMilli(1), Act: footer.ActPrompt})
-		}, wantLabel: "fixing"},
-		{name: "a lead's turn that ended with no finish leaves the check the user's again", turns: func(r sidebar.Resolver) {
-			r.SetTurn("w2", &footer.TurnStarted{At: time.UnixMilli(1), Act: footer.ActPrompt})
-			r.SetTurnEnded("w2", wsm.CloseCompleted)
-		}, wantLabel: "escalated"},
-		{name: "another workspace's turn does not draw the check as fixing", turns: func(r sidebar.Resolver) {
-			r.SetTurn("w1", &footer.TurnStarted{At: time.UnixMilli(1), Act: footer.ActPrompt})
-		}, wantLabel: "escalated"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange: the repository's deploy check is escalated to w2.
-			r, _ := newResolver(t)
-			r.SetMergeQueue(theRepo, sidebar.MergeQueue{Mediation: &sidebar.QueueDeployCheck{Repo: repo.ID, Stage: sidebar.MediationEscalated, Lead: "w2"}})
-			r.SetRegistry(queueView(workspace("w1", "one"), workspace("w2", "deploy-mediator")))
-
-			// Act.
-			tc.turns(r)
-
-			// Assert.
-			groups := queuedGroups(latestPush(t, r))
-			if len(groups) != 1 {
-				t.Fatalf("queue groups = %d, want the repository's queue listed", len(groups))
-			}
-			label, target := "", ""
-			switch standing := groups[0].GetQueue().GetMediation().GetStanding().(type) {
-			case *frontendv1.RosterMergeQueueMediation_Fixing:
-				label, target = "fixing", standing.Fixing.GetTarget().GetWorkspace().GetId()
-			case *frontendv1.RosterMergeQueueMediation_Escalated:
-				label, target = "escalated", standing.Escalated.GetTarget().GetWorkspace().GetId()
-			}
-			if label != tc.wantLabel || target != "w2" {
-				t.Fatalf("label = %s selecting %q, want %s selecting w2", label, target, tc.wantLabel)
-			}
-		})
-	}
-}
-
-func TestAMergeQueueLeadTheRegistryDoesNotCarryIsRecorded(t *testing.T) {
-	cases := []struct {
-		name      string
-		stage     sidebar.MediationStage
-		wantLabel bool
-	}{
-		{name: "rolling out, the label is drawn unclickable", stage: sidebar.MediationWaiting, wantLabel: true},
-		{name: "assessing, no label is drawn without its target", stage: sidebar.MediationChecking},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			r, logs := newResolver(t)
-			r.SetMergeQueue(theRepo, sidebar.MergeQueue{Mediation: &sidebar.QueueDeployCheck{Repo: repo.ID, Stage: tc.stage, Lead: "gone"}})
-
-			// Act.
-			r.SetRegistry(queueView(workspace("w1", "one")))
-
-			// Assert.
-			groups := queuedGroups(latestPush(t, r))
-			if len(groups) != 1 || (groups[0].GetQueue().GetMediation() != nil) != tc.wantLabel {
-				t.Fatalf("groups = %v, want a label drawn %v", groups, tc.wantLabel)
-			}
-			if _, ok := dlog.FindRecord(logs.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.sidebar.merge_queue",
-				Message: "the merge queue lead is one the registry does not carry, so the label selects nothing"}); !ok {
-				t.Fatalf("records = %v, want the unregistered workspace at ERROR", logs.Records())
-			}
-		})
 	}
 }
 
@@ -2364,14 +1416,6 @@ func TestEveryBandSectionStatesItsHeight(t *testing.T) {
 		set  func(*wsm.SidebarView, wsm.SectionHeight)
 		read func(t *testing.T, r sidebar.Resolver) (fitted bool, lines uint32, sized bool)
 	}{
-		{
-			name: "merge queue",
-			set:  func(v *wsm.SidebarView, h wsm.SectionHeight) { v.MergeQueueHeight = h },
-			read: func(t *testing.T, r sidebar.Resolver) (bool, uint32, bool) {
-				s := latestPush(t, r).GetMergeQueue()
-				return s.GetFitted() != nil, s.GetSized().GetLines(), s.GetSized() != nil
-			},
-		},
 		{
 			name: "recently merged",
 			set:  func(v *wsm.SidebarView, h wsm.SectionHeight) { v.MergedHeight = h },
@@ -2415,111 +1459,16 @@ func TestEveryBandSectionStatesItsHeight(t *testing.T) {
 	}
 }
 
-func TestTheWaitingMergesAreNumberedInTheOrderTheQueueReports(t *testing.T) {
-	tests := []struct {
-		name string
-		line []sidebar.QueueEntry
-	}{
-		{
-			name: "a returner waiting first behind the head is numbered first",
-			line: inLine("w1", "w2", "w3", "w4"),
-		},
-		{
-			name: "a merge admitted behind the head is numbered at its place in line",
-			line: []sidebar.QueueEntry{
-				{Workspace: "w1", Admitted: true, Clock: activeClock(1)},
-				{Workspace: "w3", Clock: waitingClock(1, 0)},
-				{Workspace: "w2", Admitted: true, Clock: waitingClock(1, 0)},
-				{Workspace: "w4", Clock: waitingClock(1, 0)},
-			},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			r, _ := newResolver(t)
-			var status []string
-			var members []ids.WorkspaceID
-			for _, entry := range tt.line {
-				status = append(status, string(entry.Workspace))
-				members = append(members, entry.Workspace)
-			}
-			r.SetMergeQueue(theRepo, sidebar.MergeQueue{Workspaces: members, Line: tt.line})
-
-			// Act
-			r.SetRegistry(queueView(workspace("w1", "one"), workspace("w2", "two"), workspace("w3", "three"), workspace("w4", "four")))
-
-			// Assert: the head, then the waiting merges, whose numbers are
-			// their places in the drawn list, read in the status's order.
-			if got := queueSubjectIDs(queueGroup(latestPush(t, r), repo)); !slices.Equal(got, status) {
-				t.Fatalf("drawn order = %v, want the status order %v", got, status)
-			}
-		})
-	}
-}
-
-func TestTheMergeStillDeployingHeadsItsQueueUntilItsCheckEnds(t *testing.T) {
-	deploying := &sidebar.QueueEntry{Workspace: "w-landed", Admitted: true, Clock: activeClock(1)}
-	waiting := sidebar.QueueEntry{Workspace: "w2", Clock: waitingClock(1, 0)}
-	tests := []struct {
-		name        string
-		queue       sidebar.MergeQueue
-		wantHead    string
-		wantWaiting []string
-		wantBroken  bool
-	}{
-		{name: "alone, it heads its queue", wantHead: "landed",
-			queue: sidebar.MergeQueue{Deploying: deploying}},
-		{name: "the merges in line wait behind it", wantHead: "landed", wantWaiting: []string{"two"},
-			queue: sidebar.MergeQueue{Deploying: deploying, Workspaces: []ids.WorkspaceID{"w2"}, Line: []sidebar.QueueEntry{waiting}}},
-		{name: "a merge in line admitted beside it is a broken hold, and it still heads", wantHead: "landed", wantBroken: true,
-			queue: sidebar.MergeQueue{Deploying: deploying, Workspaces: []ids.WorkspaceID{"w2"}, Line: inLine("w2")}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			r, logs := newResolver(t)
-			r.SetMergeQueue(theRepo, tt.queue)
-
-			// Act
-			r.SetRegistry(queueView(workspace("w-landed", "landed"), workspace("w2", "two")))
-
-			// Assert
-			groups := queuedGroups(latestPush(t, r))
-			if len(groups) != 1 {
-				t.Fatalf("queue groups = %v, want the queue listed", groups)
-			}
-			queue := groups[0].GetQueue()
-			if got := queue.GetHead().GetSubject().GetName(); got != tt.wantHead {
-				t.Fatalf("head = %q, want %q", got, tt.wantHead)
-			}
-			var got []string
-			for _, w := range queue.GetWaiting() {
-				got = append(got, w.GetSubject().GetName())
-			}
-			if !slices.Equal(got, tt.wantWaiting) {
-				t.Fatalf("waiting = %v, want %v", got, tt.wantWaiting)
-			}
-			_, broken := dlog.FindRecord(logs.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.sidebar.merge_queue",
-				Message: "a merge in line was admitted while a landed merge still deploying held the head; the hold was broken",
-				Match:   func(r dlog.Record) bool { return r.Context["deploying"] == "w-landed" && r.Context["admitted"] == "w2" }})
-			if broken != tt.wantBroken {
-				t.Fatalf("broken hold recorded = %v, want %v: %+v", broken, tt.wantBroken, logs.Records())
-			}
-		})
-	}
-}
-
 // A broken hold is a fact of the queue the roster took, recorded once when
 // the queue first holds it, never again for each render or republish of the
 // same pair.
 func TestABrokenHoldIsRecordedOncePerHold(t *testing.T) {
-	deploying := &sidebar.QueueEntry{Workspace: "w-landed", Admitted: true, Clock: activeClock(1)}
+	deploying := &sidebar.QueueEntry{Workspace: "w-landed", Admitted: true}
 	broken := func(front ids.WorkspaceID) sidebar.MergeQueue {
 		return sidebar.MergeQueue{Deploying: deploying, Workspaces: []ids.WorkspaceID{"w2", "w3"}, Line: inLine(front)}
 	}
 	cleared := sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"w2", "w3"}, Line: inLine("w2")}
-	held := sidebar.MergeQueue{Deploying: deploying, Workspaces: []ids.WorkspaceID{"w2"}, Line: []sidebar.QueueEntry{{Workspace: "w2", Clock: waitingClock(1, 0)}}}
+	held := sidebar.MergeQueue{Deploying: deploying, Workspaces: []ids.WorkspaceID{"w2"}, Line: []sidebar.QueueEntry{{Workspace: "w2"}}}
 	tests := []struct {
 		name   string
 		queues []sidebar.MergeQueue

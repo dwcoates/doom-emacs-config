@@ -2646,12 +2646,6 @@ export function roster(init?: {
   const built = create(RosterPushSchema, {
     revision: init?.revision ?? 1n,
     workspaces,
-    mergeQueue: {
-      header: { label: { text: "Merge Queue" } },
-      groups: [],
-      fold: { case: "expanded", value: {} },
-      height: { case: "fitted", value: {} },
-    },
     recentlyMerged: {
       header: { label: { text: "Recently Merged" }, count: { workspaces: merged.length } },
       groups: [

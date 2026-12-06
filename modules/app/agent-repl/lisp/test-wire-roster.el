@@ -1566,7 +1566,7 @@ TAB is the tab's JSON member, untabbed by default."
   "The merge queue's header fields are accepted, and the arm decodes to nil."
   (should-not (agent-repl-test-wire-roster--decode
                #'agent-repl-wire-decode-roster-open-row-space-merge-queue
-               "{\"key\":{},\"paused\":{\"hard\":true},\"headWord\":{\"text\":\"testing\"},\"escalation\":{\"release\":{}}}")))
+               "{\"key\":{},\"paused\":{\"hard\":true},\"headWord\":{\"text\":\"testing\"},\"escalation\":{\"release\":{}},\"count\":{\"members\":6}}")))
 
 (ert-deftest agent-repl-test-wire-roster-merge-queue-space-refuses-an-unknown-field ()
   "A field the merge queue's header does not declare is refused."
@@ -2122,34 +2122,7 @@ TAB is the tab's JSON member, untabbed by default."
                            (plist-get decoded :groups))
                    '("alpha" "beta")))))
 
-;;;; ---- The Merge Queue section ----
-
-(ert-deftest agent-repl-test-wire-roster-merge-queue-section-without-its-fold-is-a-breach ()
-  "The Merge Queue section's fold is never unset on the wire."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-section
-                  "{\"header\":{\"label\":{}},\"groups\":[]}")
-                 '("RosterMergeQueueSection" fold "oneof is unset"))))
-
-(ert-deftest agent-repl-test-wire-roster-merge-queue-section-header-refuses-a-count ()
-  "The Merge Queue section's header counts nothing; a count on it is refused."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-section
-                  "{\"header\":{\"label\":{},\"count\":{\"workspaces\":1}},\"groups\":[],\"expanded\":{}}")
-                 '("RosterSectionHeader" count "unknown field"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-merge-queue-group-without-its-queue-is-a-breach ()
-  "A Merge Queue group always carries its queue."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-repo-group
-                  "{\"key\":{\"repository\":{\"id\":\"r1\",\"dir\":\"/r1\"}},\"header\":{\"label\":{\"text\":\"alpha\"}}}")
-                 '("RosterMergeQueueRepoGroup" queue "required message field is absent"))))
-
-;;;; ---- The push: the roster's four streams ----
-
-(defconst agent-repl-test-wire-roster--merge-queue-json
-  "{\"header\":{\"label\":{\"text\":\"Merge Queue\"}},\"groups\":[],\"expanded\":{}}"
-  "An empty merge queue stream's snapshot.")
+;;;; ---- The push: the roster's three streams ----
 
 (defconst agent-repl-test-wire-roster--recently-merged-json
   (concat "{\"header\":{\"label\":{\"text\":\"Recently Merged\"},\"count\":{\"workspaces\":0}},"
@@ -2162,7 +2135,7 @@ TAB is the tab's JSON member, untabbed by default."
 
 (defun agent-repl-test-wire-roster--push (&rest absent)
   "Return a whole `RosterPush' JSON at revision 12 carrying every stream but ABSENT.
-ABSENT are wire keys: `workspaces', `mergeQueue', `recentlyMerged', `closed'.
+ABSENT are wire keys: `workspaces', `recentlyMerged', `closed'.
 The push is the subscription's whole roster: its basis is `whole' and it
 carries no row, since its tree lists none."
   (concat "{\"revision\":\"12\",\"whole\":{}"
@@ -2171,7 +2144,6 @@ carries no row, since its tree lists none."
              (if (memq (car member) absent) ""
                (format ",\"%s\":%s" (car member) (cdr member))))
            (list (cons 'workspaces agent-repl-test-wire-roster--roster-json)
-                 (cons 'mergeQueue agent-repl-test-wire-roster--merge-queue-json)
                  (cons 'recentlyMerged agent-repl-test-wire-roster--recently-merged-json)
                  (cons 'closed agent-repl-test-wire-roster--closed-json))
            "")
@@ -2186,9 +2158,6 @@ carries no row, since its tree lists none."
                        :workspaces (agent-repl-test-wire-roster--decode
                                     #'agent-repl-wire-decode-workspace-roster
                                     agent-repl-test-wire-roster--roster-json)
-                       :merge-queue (agent-repl-test-wire-roster--decode
-                                     #'agent-repl-wire-decode-roster-merge-queue-section
-                                     agent-repl-test-wire-roster--merge-queue-json)
                        :recently-merged (agent-repl-test-wire-roster--decode
                                          #'agent-repl-wire-decode-roster-merged-section
                                          agent-repl-test-wire-roster--recently-merged-json)
@@ -2254,43 +2223,46 @@ carried, KEY's decoded value, and the push revision."
                #'agent-repl-wire-decode-roster-push
                (agent-repl-test-wire-roster--push wire))))
     (list (seq-filter (lambda (k) (plist-get push k))
-                      '(:workspaces :merge-queue :recently-merged :closed))
+                      '(:workspaces :recently-merged :closed))
           (plist-get push key)
           (plist-get push :revision))))
 
 (ert-deftest agent-repl-test-wire-roster-a-push-without-workspaces-decodes-it-unset ()
   "An absent workspaces stream decodes nil (unchanged), the others carried."
   (should (equal (agent-repl-test-wire-roster--absent-stream 'workspaces :workspaces)
-                 '((:merge-queue :recently-merged :closed) nil 12))))
-
-(ert-deftest agent-repl-test-wire-roster-a-push-without-the-merge-queue-decodes-it-unset ()
-  "An absent merge queue stream decodes nil (unchanged), the others carried."
-  (should (equal (agent-repl-test-wire-roster--absent-stream 'mergeQueue :merge-queue)
-                 '((:workspaces :recently-merged :closed) nil 12))))
+                 '((:recently-merged :closed) nil 12))))
 
 (ert-deftest agent-repl-test-wire-roster-a-push-without-recently-merged-decodes-it-unset ()
   "An absent Recently Merged stream decodes nil (unchanged), the others carried."
   (should (equal (agent-repl-test-wire-roster--absent-stream 'recentlyMerged :recently-merged)
-                 '((:workspaces :merge-queue :closed) nil 12))))
+                 '((:workspaces :closed) nil 12))))
 
 (ert-deftest agent-repl-test-wire-roster-a-push-without-the-closed-stream-decodes-it-unset ()
   "An absent closed stream decodes nil (unchanged), the others carried."
   (should (equal (agent-repl-test-wire-roster--absent-stream 'closed :closed)
-                 '((:workspaces :merge-queue :recently-merged) nil 12))))
+                 '((:workspaces :recently-merged) nil 12))))
 
 (ert-deftest agent-repl-test-wire-roster-a-push-of-no-stream-decodes-its-revision-alone ()
   "A push may carry no stream: every one is unchanged, the revision stands."
   (should (equal (agent-repl-test-wire-roster--decode
                   #'agent-repl-wire-decode-roster-push
                   "{\"revision\":\"5\",\"change\":{\"baseRevision\":\"4\"}}")
-                 '(:revision 5 :workspaces nil :merge-queue nil :recently-merged nil :closed nil
+                 '(:revision 5 :workspaces nil :recently-merged nil :closed nil
                    :basis (:arm :change :value (:base-revision 4)) :rows nil))))
 
 (ert-deftest agent-repl-test-wire-roster-a-push-refuses-an-unknown-field ()
-  "A push carries its revision and its four streams, and nothing else."
+  "A push carries its revision and its three streams, and nothing else."
   (should (equal (agent-repl-test-wire-roster--breach
                   #'agent-repl-wire-decode-roster-push "{\"revision\":\"5\",\"threads\":{}}")
                  '("RosterPush" threads "unknown field"))))
+
+(ert-deftest agent-repl-test-wire-roster-a-push-refuses-the-retired-merge-queue-stream ()
+  "Field 3, the retired Merge Queue section's stream, is reserved: a push
+carrying it is an unknown field."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-push
+                  "{\"revision\":\"5\",\"change\":{\"baseRevision\":\"4\"},\"mergeQueue\":{}}")
+                 '("RosterPush" mergeQueue "unknown field"))))
 
 (ert-deftest agent-repl-test-wire-roster-a-push-with-a-malformed-stream-is-a-breach ()
   "A carried stream is decoded whole: a breach inside it refuses the push."
@@ -2551,58 +2523,10 @@ for its keys and its decode, through the shared helper."
                   "{\"label\":{},\"expanded\":{},\"header\":{}}")
                  '("RosterOpenSection" header "unknown field"))))
 
-(defconst agent-repl-test-wire-roster--subject
-  "{\"workspace\":{\"id\":\"w1\",\"dir\":\"/src\"},\"name\":\"one\",\"reveal\":{\"value\":\"b1\"}}"
-  "A merge queue subject's JSON: w1, named one, revealing b1.")
-
 (defun agent-repl-test-wire-roster--merged-section-with (members)
   "Return a Recently Merged section JSON carrying MEMBERS, JSON members or \"\"."
   (concat "{\"header\":{\"label\":{\"text\":\"Recently Merged\"},\"count\":{\"workspaces\":0}},"
           "\"groups\":[],\"mergedRevision\":{\"revision\":\"1\"},\"expanded\":{}" members "}"))
-
-(ert-deftest agent-repl-test-wire-roster-merge-queue-section-decodes-a-groups-queue ()
-  "A Merge Queue group carries its repository's key and label, and its queue's head, waiting and pause."
-  (let* ((group (car (plist-get
-                      (agent-repl-test-wire-roster--decode
-                       #'agent-repl-wire-decode-roster-merge-queue-section
-                       (concat
-                        "{\"header\":{\"label\":{\"text\":\"Merge Queue\"}},\"expanded\":{}"
-                        (format ",\"groups\":[{\"key\":{\"repository\":{\"id\":\"r1\",\"dir\":\"/src\"}},\"header\":{\"label\":{\"text\":\"doom\"}},\"queue\":{\"head\":{\"subject\":%s,\"stages\":[{\"label\":\"queue\",\"round\":1,\"live\":{\"startedAtMs\":\"5\"}}],\"merging\":{},\"clock\":{\"active\":{\"activeSinceMs\":\"5\"}}},\"waiting\":[{\"subject\":%s,\"clock\":{\"waitingSinceMs\":\"9\"}}],\"paused\":{\"pausedAtMs\":\"7\",\"by\":{\"workspace\":{\"name\":\"doom\"}},\"hard\":true}}}]"
-                                agent-repl-test-wire-roster--subject agent-repl-test-wire-roster--subject)
-                        "}"))
-                      :groups)))
-         (queue (plist-get group :queue))
-         (head (plist-get queue :head)))
-    (should (equal (list (plist-get (plist-get group :key) :repository)
-                         (plist-get (plist-get group :header) :label)
-                         (plist-get (plist-get head :subject) :name)
-                         (plist-get (plist-get (plist-get head :subject) :reveal) :value)
-                         (plist-get (car (plist-get head :stages)) :label)
-                         (plist-get (plist-get (car (plist-get head :stages)) :state) :value)
-                         (plist-get head :standing)
-                         (plist-get (car (plist-get queue :waiting)) :clock)
-                         (plist-get queue :paused))
-                   '((:id "r1" :dir "/src") (:text "doom") "one" "b1" "queue" (:started-at-ms 5)
-                     (:arm :merging :value nil) (:waiting-since-ms 9 :waited-before-ms 0)
-                     (:paused-at-ms 7 :by (:arm :workspace :value "doom") :hard t))))))
-
-(ert-deftest agent-repl-test-wire-roster-merge-queue-waiting-refuses-the-retired-racing-field ()
-  "Tag 4, a merge racing behind the head, is retired: a waiting merge
-carrying it is an unknown field."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-waiting
-                  (format "{\"subject\":%s,\"clock\":{\"waitingSinceMs\":\"9\"},\"racing\":{\"sinceMs\":\"12\"}}"
-                          agent-repl-test-wire-roster--subject))
-                 '("RosterMergeQueueWaiting" racing "unknown field"))))
-
-(ert-deftest agent-repl-test-wire-roster-merge-queue-waiting-refuses-the-retired-front-mark ()
-  "Tag 3, the waiting merge's front mark, is retired: the sidebar draws no
-\"front\", so a waiting merge carrying it is an unknown field."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-waiting
-                  (format "{\"subject\":%s,\"clock\":{\"waitingSinceMs\":\"9\"},\"placedAtFront\":true}"
-                          agent-repl-test-wire-roster--subject))
-                 '("RosterMergeQueueWaiting" placedAtFront "unknown field"))))
 
 (ert-deftest agent-repl-test-wire-roster-merged-section-with-the-retired-merged-label-is-a-breach ()
   "Tag 7, the merged groups' heading, is retired: a section carrying it is an unknown field."
@@ -2633,330 +2557,6 @@ carrying it is an unknown field."
                   #'agent-repl-wire-decode-roster-merged-section
                   (agent-repl-test-wire-roster--merged-section-with ",\"mergeQueuePaused\":{}"))
                  '("RosterMergedSection" mergeQueuePaused "unknown field"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-pause-recorded-before-its-record-decodes-unrecorded ()
-  "A pause with no instant and no pauser decodes both as nil."
-  (should (equal (agent-repl-test-wire-roster--decode
-                  #'agent-repl-wire-decode-roster-merge-queue-paused "{}")
-                 '(:paused-at-ms nil :by nil :hard nil))))
-
-(ert-deftest agent-repl-test-wire-roster-the-users-pause-decodes-its-pauser ()
-  "The user's pause decodes its pauser as the user arm."
-  (should (equal (plist-get (agent-repl-test-wire-roster--decode
-                             #'agent-repl-wire-decode-roster-merge-queue-paused
-                             "{\"pausedAtMs\":\"3\",\"by\":{\"user\":{}}}")
-                            :by)
-                 '(:arm :user :value t))))
-
-(ert-deftest agent-repl-test-wire-roster-the-hosts-pause-decodes-its-cause ()
-  "The host's pause decodes its pauser as the host arm carrying its cause."
-  (should (equal (plist-get (agent-repl-test-wire-roster--decode
-                             #'agent-repl-wire-decode-roster-merge-queue-paused
-                             "{\"by\":{\"host\":{\"cause\":\"too many open files\"}}}")
-                            :by)
-                 '(:arm :host :value "too many open files"))))
-
-(ert-deftest agent-repl-test-wire-roster-the-deploy-checks-hold-decodes-its-pauser ()
-  "A queue its deploy check holds decodes its pauser as the deploy check arm."
-  (should (equal (plist-get (agent-repl-test-wire-roster--decode
-                             #'agent-repl-wire-decode-roster-merge-queue-paused
-                             "{\"pausedAtMs\":\"3\",\"by\":{\"deployCheck\":{}}}")
-                            :by)
-                 '(:arm :deploy-check :value t))))
-
-(ert-deftest agent-repl-test-wire-roster-a-pauser-with-no-arm-is-a-breach ()
-  "A pauser names who paused the queue; an unset one is refused."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-pauser "{}")
-                 '("RosterMergeQueuePauser" asker "oneof is unset"))))
-
-(ert-deftest agent-repl-test-wire-roster-an-empty-merge-queue-decodes-to-nothing ()
-  "A queue with no head and nothing waiting decodes to no head, none waiting,
-not paused, no repair slot held or awaited, nothing in a GitHub merge
-queue, nothing off the queue, no deploy mediation."
-  (should (equal (agent-repl-test-wire-roster--decode
-                  #'agent-repl-wire-decode-roster-repo-merge-queue "{}")
-                 '(:head nil :waiting nil :paused nil :fixing-tests nil :resolving-conflicts nil
-                         :awaiting-fixing-tests nil :github nil
-                         :off-queue nil :mediation nil))))
-
-(ert-deftest agent-repl-test-wire-roster-a-merge-off-its-queue-decodes-its-cause-and-controls ()
-  "A merge off its queue decodes its subject, its cause and the merge
-workspace its requeue and discard controls name."
-  (let ((off (car (plist-get
-                   (agent-repl-test-wire-roster--decode
-                    #'agent-repl-wire-decode-roster-repo-merge-queue
-                    (format "{\"offQueue\":[{\"subject\":%s,\"cause\":{\"text\":\"evicted\"},\"requeue\":{\"merge\":{\"id\":\"m1\",\"dir\":\"/m\"}},\"discard\":{\"merge\":{\"id\":\"m1\",\"dir\":\"/m\"}}}]}"
-                            agent-repl-test-wire-roster--subject))
-                   :off-queue))))
-    (should (equal (list (plist-get (plist-get off :subject) :name)
-                         (plist-get (plist-get off :cause) :text)
-                         (plist-get (plist-get (plist-get off :requeue) :merge) :id)
-                         (plist-get (plist-get (plist-get off :discard) :merge) :id))
-                   '("one" "evicted" "m1" "m1")))))
-
-(ert-deftest agent-repl-test-wire-roster-a-deploy-mediation-decodes-its-standing ()
-  "The deploy check a queue waits on decodes its standing and the workspace
-a click on its label selects."
-  (should (equal (plist-get
-                  (agent-repl-test-wire-roster--decode
-                   #'agent-repl-wire-decode-roster-repo-merge-queue
-                   "{\"mediation\":{\"checking\":{\"target\":{\"workspace\":{\"id\":\"intake\",\"dir\":\"/wt/intake\"}}}}}")
-                  :mediation)
-                 '(:standing :checking :target (:id "intake" :dir "/wt/intake")))))
-
-(ert-deftest agent-repl-test-wire-roster-a-fixing-deploy-mediation-selects-its-remediation ()
-  "A check whose fix is at work decodes `:fixing', selecting the remediation."
-  (let ((decoded (agent-repl-test-wire-roster--decode
-                  #'agent-repl-wire-decode-roster-merge-queue-mediation
-                  "{\"fixing\":{\"target\":{\"workspace\":{\"id\":\"remedy\",\"dir\":\"/wt/remedy\"}}}}")))
-    (should (equal (list (plist-get decoded :standing) (plist-get (plist-get decoded :target) :id))
-                   '(:fixing "remedy")))))
-
-(ert-deftest agent-repl-test-wire-roster-a-testing-deploy-mediation-selects-its-workspace ()
-  "A check whose fix is being tested decodes `:testing', selecting the workspace standing by."
-  (let ((decoded (agent-repl-test-wire-roster--decode
-                  #'agent-repl-wire-decode-roster-merge-queue-mediation
-                  "{\"testing\":{\"target\":{\"workspace\":{\"id\":\"remedy\",\"dir\":\"/wt/remedy\"}}}}")))
-    (should (equal (list (plist-get decoded :standing) (plist-get (plist-get decoded :target) :id))
-                   '(:testing "remedy")))))
-
-(ert-deftest agent-repl-test-wire-roster-an-escalated-deploy-mediation-selects-its-escalation ()
-  "An escalated check decodes `:escalated', selecting its escalation."
-  (let ((decoded (agent-repl-test-wire-roster--decode
-                  #'agent-repl-wire-decode-roster-merge-queue-mediation
-                  "{\"escalated\":{\"target\":{\"workspace\":{\"id\":\"escalation\",\"dir\":\"/wt/escalation\"}}}}")))
-    (should (equal (list (plist-get decoded :standing) (plist-get (plist-get decoded :target) :id))
-                   '(:escalated "escalation")))))
-
-(ert-deftest agent-repl-test-wire-roster-an-escalation-being-made-decodes-no-target ()
-  "An escalated check whose escalation is still being made decodes no target."
-  (let ((decoded (agent-repl-test-wire-roster--decode
-                  #'agent-repl-wire-decode-roster-merge-queue-mediation
-                  "{\"escalated\":{}}")))
-    (should (equal (list (plist-get decoded :standing) (plist-get decoded :target))
-                   '(:escalated nil)))))
-
-(ert-deftest agent-repl-test-wire-roster-a-waiting-deploy-mediation-decodes-waiting ()
-  "A check whose deploy still rolls out decodes `:waiting', with no target
-for a chain's first deploy."
-  (let ((decoded (agent-repl-test-wire-roster--decode
-                  #'agent-repl-wire-decode-roster-merge-queue-mediation
-                  "{\"waiting\":{}}")))
-    (should (equal (list (plist-get decoded :standing) (plist-get decoded :target))
-                   '(:waiting nil)))))
-
-(ert-deftest agent-repl-test-wire-roster-a-checking-deploy-mediation-without-a-target-is-a-breach ()
-  "A check being assessed always names the intake its label selects."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-mediation "{\"checking\":{}}")
-                 '("RosterMergeQueueMediationChecking" target "required message field is absent"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-deploy-mediation-without-a-standing-is-a-breach ()
-  "A deploy mediation always says where it stands."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-mediation "{}")
-                 '("RosterMergeQueueMediation" standing "oneof is unset"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-deploy-mediation-refuses-the-retired-subject ()
-  "Tag 1, the mediator workspace, is retired: a mediation carrying it is an
-unknown field."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-mediation
-                  (format "{\"subject\":%s,\"checking\":{}}" agent-repl-test-wire-roster--subject))
-                 '("RosterMergeQueueMediation" subject "unknown field"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-merge-off-its-queue-without-its-requeue-is-a-breach ()
-  "A merge off its queue always carries its requeue control."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-off-queue
-                  (format "{\"subject\":%s,\"cause\":{\"text\":\"evicted\"},\"discard\":{\"merge\":{\"id\":\"m1\",\"dir\":\"/m\"}}}"
-                          agent-repl-test-wire-roster--subject))
-                 '("RosterMergeQueueOffQueue" requeue "required message field is absent"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-merge-queue-head-refuses-the-retired-failed-arm ()
-  "The failed head is retired; its arm is refused as an unknown field."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-head
-                  (format "{\"subject\":%s,\"failed\":{\"summary\":\"the tests failed\"}}"
-                          agent-repl-test-wire-roster--subject))
-                 '("RosterMergeQueueHead" failed "unknown field"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-waiting-merge-queue-head-decodes-its-standing ()
-  "A waiting head's standing decodes as the empty waiting arm."
-  (should (equal (plist-get
-                  (agent-repl-test-wire-roster--decode
-                   #'agent-repl-wire-decode-roster-merge-queue-head
-                   (format "{\"subject\":%s,\"waiting\":{},\"clock\":{\"waiting\":{\"waitingSinceMs\":\"3\"}}}"
-                           agent-repl-test-wire-roster--subject))
-                  :standing)
-                 '(:arm :waiting :value t))))
-
-(ert-deftest agent-repl-test-wire-roster-a-waiting-merge-queue-head-refuses-the-retired-queued-at ()
-  "Tag 1 of the head's waiting standing, when it was put in line, is
-retired: the head's clock says how long it has waited."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-head
-                  (format "{\"subject\":%s,\"waiting\":{\"queuedAtMs\":\"3\"},\"clock\":{\"waiting\":{\"waitingSinceMs\":\"3\"}}}"
-                          agent-repl-test-wire-roster--subject))
-                 '("RosterMergeQueueHeadWaiting" queuedAtMs "unknown field"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-merge-queue-head-decodes-its-clock-in-either-stretch ()
-  "A head carries its clock, active or waiting."
-  (should (equal (mapcar (lambda (clock)
-                           (plist-get
-                            (agent-repl-test-wire-roster--decode
-                             #'agent-repl-wire-decode-roster-merge-queue-head
-                             (format "{\"subject\":%s,\"merging\":{},\"clock\":%s}"
-                                     agent-repl-test-wire-roster--subject clock))
-                            :clock))
-                         '("{\"active\":{\"activeSinceMs\":\"7\"}}"
-                           "{\"waiting\":{\"waitingSinceMs\":\"7\",\"waitedBeforeMs\":\"2400000\"}}"))
-                 '((:arm :active :value (:active-since-ms 7))
-                   (:arm :waiting :value (:waiting-since-ms 7 :waited-before-ms 2400000))))))
-
-(ert-deftest agent-repl-test-wire-roster-a-merge-queue-head-without-a-clock-is-a-breach ()
-  "A head's clock is a required message."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-head
-                  (format "{\"subject\":%s,\"merging\":{}}" agent-repl-test-wire-roster--subject))
-                 '("RosterMergeQueueHead" clock "required message field is absent"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-head-clock-in-no-stretch-is-a-breach ()
-  "A head's clock is always in one stretch."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-head-clock "{}")
-                 '("RosterMergeQueueHeadClock" stretch "oneof is unset"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-merge-queue-head-refuses-the-retired-head-since ()
-  "Tag 6, when the merge reached the head, is retired: the head's clock
-counts its stretch."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-head
-                  (format "{\"subject\":%s,\"headSinceMs\":\"7\",\"merging\":{},\"clock\":{\"active\":{}}}"
-                          agent-repl-test-wire-roster--subject))
-                 '("RosterMergeQueueHead" headSinceMs "unknown field"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-waiting-merge-refuses-the-retired-queued-at ()
-  "Tag 2 of a waiting merge, when it was put in line, is retired: its
-clock says how long it has waited."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-waiting
-                  (format "{\"subject\":%s,\"queuedAtMs\":\"9\",\"clock\":{}}" agent-repl-test-wire-roster--subject))
-                 '("RosterMergeQueueWaiting" queuedAtMs "unknown field"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-merge-queue-decodes-each-repair-and-its-line ()
-  "A queue carries the one merge fixing tests, every merge resolving
-conflicts, and the merges awaiting the fixing-tests slot, each with when it
-its clock: an active one at a repair, a waiting one while it awaits one."
-  (let ((queue (agent-repl-test-wire-roster--decode
-                #'agent-repl-wire-decode-roster-repo-merge-queue
-                (format (concat "{\"fixingTests\":{\"subject\":%s,\"clock\":{\"activeSinceMs\":\"1\"}},"
-                                "\"resolvingConflicts\":[{\"subject\":%s,\"clock\":{\"activeSinceMs\":\"2\"}},{\"subject\":%s,\"clock\":{\"activeSinceMs\":\"3\"}}],"
-                                "\"awaitingFixingTests\":[{\"subject\":%s,\"clock\":{\"waitingSinceMs\":\"4\",\"waitedBeforeMs\":\"5\"}}]}")
-                        agent-repl-test-wire-roster--subject agent-repl-test-wire-roster--subject
-                        agent-repl-test-wire-roster--subject agent-repl-test-wire-roster--subject))))
-    (should (equal (list (plist-get (plist-get queue :fixing-tests) :clock)
-                         (mapcar (lambda (m) (plist-get m :clock)) (plist-get queue :resolving-conflicts))
-                         (mapcar (lambda (m) (plist-get m :clock)) (plist-get queue :awaiting-fixing-tests)))
-                   '((:active-since-ms 1) ((:active-since-ms 2) (:active-since-ms 3))
-                     ((:waiting-since-ms 4 :waited-before-ms 5)))))))
-
-(ert-deftest agent-repl-test-wire-roster-a-repair-line-refuses-a-clock-of-the-other-kind ()
-  "A merge fixing its tests carries an active clock: a waiting clock's
-fields there are unknown."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-repo-merge-queue
-                  (format "{\"fixingTests\":{\"subject\":%s,\"clock\":{\"waitingSinceMs\":\"1\"}}}"
-                          agent-repl-test-wire-roster--subject))
-                 '("RosterMergeQueueActiveClock" waitingSinceMs "unknown field"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-merge-queue-refuses-the-retired-awaiting-resolving-list ()
-  "Tag 10, the merges awaiting the resolving-conflicts slot, is retired:
-a queue carrying it is an unknown field."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-repo-merge-queue "{\"awaitingResolvingConflicts\":[]}")
-                 '("RosterRepoMergeQueue" awaitingResolvingConflicts "unknown field"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-merge-queue-refuses-the-retired-remediating-list ()
-  "Tag 5, the uncapped list of merges out of line, is retired: a queue
-carrying it is an unknown field."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-repo-merge-queue "{\"remediating\":[]}")
-                 '("RosterRepoMergeQueue" remediating "unknown field"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-repair-slot-holder-names-its-message-in-a-breach ()
-  "A repair-slot holder with an unknown field is refused under its own
-message name."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  (lambda (v) (agent-repl-wire-decode-roster-merge-queue-repair
-                               "RosterMergeQueueFixingTests" v #'agent-repl-wire-decode-roster-merge-queue-active-clock))
-                  (format "{\"subject\":%s,\"clock\":{\"activeSinceMs\":\"1\"},\"reason\":{}}" agent-repl-test-wire-roster--subject))
-                 '("RosterMergeQueueFixingTests" reason "unknown field"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-merge-queue-decodes-its-github-standings ()
-  "A queue carries the workspaces standing in a GitHub merge queue, each at
-its place and since it joined."
-  (should (equal (mapcar (lambda (m) (list (plist-get (plist-get m :place) :place)
-                                           (plist-get (plist-get m :place) :total)
-                                           (plist-get m :queued-at-ms)))
-                         (plist-get
-                          (agent-repl-test-wire-roster--decode
-                           #'agent-repl-wire-decode-roster-repo-merge-queue
-                           (format "{\"github\":[{\"subject\":%s,\"place\":{\"place\":3,\"total\":5},\"queuedAtMs\":\"9\"}]}"
-                                   agent-repl-test-wire-roster--subject))
-                          :github))
-                 '((3 5 9)))))
-
-(ert-deftest agent-repl-test-wire-roster-a-github-standing-without-place-is-a-breach ()
-  "A GitHub merge queue standing's place is a required message."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-github-entry
-                  (format "{\"subject\":%s,\"queuedAtMs\":\"9\"}" agent-repl-test-wire-roster--subject))
-                 '("RosterMergeQueueGithubEntry" place "required message field is absent"))))
-
-(ert-deftest agent-repl-test-wire-roster-every-merge-queue-stage-state-decodes ()
-  "A stage decodes each of its three states with its span."
-  (should (equal (mapcar (lambda (json)
-                           (plist-get (agent-repl-test-wire-roster--decode
-                                       #'agent-repl-wire-decode-roster-merge-queue-stage json)
-                                      :state))
-                         '("{\"label\":\"tests\",\"round\":1,\"live\":{\"startedAtMs\":\"1\"}}"
-                           "{\"label\":\"tests\",\"round\":1,\"succeeded\":{\"startedAtMs\":\"1\",\"endedAtMs\":\"2\"}}"
-                           "{\"label\":\"tests\",\"round\":1,\"failed\":{\"startedAtMs\":\"1\",\"endedAtMs\":\"2\"}}"))
-                 '((:arm :live :value (:started-at-ms 1))
-                   (:arm :succeeded :value (:started-at-ms 1 :ended-at-ms 2))
-                   (:arm :failed :value (:started-at-ms 1 :ended-at-ms 2))))))
-
-(ert-deftest agent-repl-test-wire-roster-a-held-merge-queue-stage-decodes ()
-  "A held stage decodes with its start and when it was held."
-  (should (equal (plist-get (agent-repl-test-wire-roster--decode
-                             #'agent-repl-wire-decode-roster-merge-queue-stage
-                             "{\"label\":\"tests\",\"round\":1,\"held\":{\"startedAtMs\":\"1\",\"heldSinceMs\":\"3\"}}")
-                            :state)
-                 '(:arm :held :value (:started-at-ms 1 :held-since-ms 3)))))
-
-(ert-deftest agent-repl-test-wire-roster-a-merge-queue-head-without-standing-is-a-breach ()
-  "Where the head stands is never unset on the wire."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-head
-                  (format "{\"subject\":%s,\"clock\":{\"active\":{\"activeSinceMs\":\"1\"}}}"
-                          agent-repl-test-wire-roster--subject))
-                 '("RosterMergeQueueHead" standing "oneof is unset"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-merge-queue-subject-refuses-the-retired-mode-and-merge ()
-  "Tags 4 and 5, how a merge ran and the merge an async request stood as,
-are retired with the async merge: a subject carrying either is refused."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-merge-queue-subject
-                  "{\"workspace\":{\"id\":\"w1\"},\"name\":\"one\",\"mode\":{\"sync\":{}}}")
-                 '("RosterMergeQueueSubject" mode "unknown field"))))
-
-(ert-deftest agent-repl-test-wire-roster-a-merge-queue-refuses-an-unknown-field ()
-  "An unknown key on a merge queue is refused at the queue."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-repo-merge-queue "{\"rows\":[]}")
-                 '("RosterRepoMergeQueue" rows "unknown field"))))
 
 (ert-deftest agent-repl-test-wire-roster-an-open-count-decodes-its-unfolded-rows ()
   "An open count carries how many of its rows no fold hides."
@@ -3255,15 +2855,6 @@ are retired with the async merge: a subject carrying either is refused."
                  '(:header (:label (:text "Backlog") :count (:workspaces 1))
                    :backlog-rows (:rows nil)
                    :fold (:arm :collapsed :value nil)))))
-
-(ert-deftest agent-repl-test-wire-roster-a-fitted-merge-queue-section-decodes-without-its-height ()
-  "The Merge Queue section lists the fitted arm too."
-  (should (equal (plist-get
-                  (agent-repl-test-wire-roster--decode
-                   #'agent-repl-wire-decode-roster-merge-queue-section
-                   "{\"header\":{\"label\":{}},\"groups\":[],\"collapsed\":{},\"fitted\":{}}")
-                  :fold)
-                 '(:arm :collapsed :value nil))))
 
 (ert-deftest agent-repl-test-wire-roster-a-sized-merged-section-decodes-without-its-height ()
   "The Recently Merged section lists the sized arm too."

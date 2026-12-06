@@ -78,7 +78,10 @@ ALTER TABLE sidebar_view ADD COLUMN open_folded INTEGER NOT NULL DEFAULT 0;
 //
 // Like the other column-add steps it is an ALTER, applied after sidebar_view
 // on a fresh file and as its own step on a migrated one. IT IS ADDITIVE: the
-// previous build names no such column.
+// previous build names no such column. THE SECTION IS RETIRED (the merge
+// queue is a space of the Open section, docs/protobuf-design/
+// 2026-12-05-merge-queue-space.md entry 7): no build reads or writes the
+// column, which a later contract step drops.
 const mergeQueueFoldedDDL = `
 ALTER TABLE sidebar_view ADD COLUMN merge_queue_folded INTEGER NOT NULL DEFAULT 0;
 `
@@ -91,7 +94,10 @@ ALTER TABLE sidebar_view ADD COLUMN merge_queue_folded INTEGER NOT NULL DEFAULT 
 //
 // Like the other column-add steps it is an ALTER, applied after sidebar_view
 // on a fresh file and as its own step on a migrated one. IT IS ADDITIVE: the
-// previous build names no such column.
+// previous build names no such column. merge_queue_lines, the retired Merge
+// Queue section's height, is read and written by nothing since entry 7 of
+// docs/protobuf-design/2026-12-05-merge-queue-space.md; a later contract
+// step drops it.
 const sectionHeightsDDL = `
 ALTER TABLE sidebar_view ADD COLUMN merge_queue_lines INTEGER;
 ALTER TABLE sidebar_view ADD COLUMN merged_lines INTEGER;
@@ -217,14 +223,10 @@ func (s *store) SetShownSection(ctx context.Context, section ShownSection) error
 type SidebarView struct {
 	// MergedFolded is whether the Recently Merged section is collapsed.
 	MergedFolded bool
-	// MergeQueueFolded is whether the Merge Queue section is collapsed.
-	MergeQueueFolded bool
 	// BacklogFolded is whether the backlog is collapsed.
 	BacklogFolded bool
 	// OpenFolded is whether the open-workspaces section is collapsed.
 	OpenFolded bool
-	// MergeQueueHeight is the Merge Queue section's height.
-	MergeQueueHeight SectionHeight
 	// MergedHeight is the Recently Merged section's height.
 	MergedHeight SectionHeight
 	// BacklogHeight is the backlog's height.
@@ -263,9 +265,8 @@ type BandSection string
 
 // The band sections, each named by its sidebar_view column.
 const (
-	BandMergeQueue BandSection = "merge_queue_lines"
-	BandMerged     BandSection = "merged_lines"
-	BandBacklog    BandSection = "backlog_section_lines"
+	BandMerged  BandSection = "merged_lines"
+	BandBacklog BandSection = "backlog_section_lines"
 )
 
 // SectionHeightChange is one band section's new height.
@@ -278,7 +279,7 @@ type SectionHeightChange struct {
 // constant names is a caller's bug.
 func (b BandSection) column() string {
 	switch b {
-	case BandMergeQueue, BandMerged, BandBacklog:
+	case BandMerged, BandBacklog:
 		return string(b)
 	}
 	panic(fmt.Sprintf("wsm: %q names no band section", string(b)))
@@ -313,13 +314,6 @@ var DefaultSidebarView = SidebarView{MergedFolded: false}
 func (s *store) SetMergedSectionFolded(ctx context.Context, folded bool) error {
 	return s.updateSidebarView(ctx, "daemon.wsm.set_merged_section_folded", dlog.Context{"folded": folded},
 		`UPDATE sidebar_view SET merged_folded = ? WHERE id = 1`, folded)
-}
-
-// SetMergeQueueSectionFolded records whether the Merge Queue section is
-// collapsed, leaving the rest of the view as it stands.
-func (s *store) SetMergeQueueSectionFolded(ctx context.Context, folded bool) error {
-	return s.updateSidebarView(ctx, "daemon.wsm.set_merge_queue_section_folded", dlog.Context{"folded": folded},
-		`UPDATE sidebar_view SET merge_queue_folded = ? WHERE id = 1`, folded)
 }
 
 // SetBacklogFolded records whether the backlog is
@@ -400,11 +394,11 @@ func (s *store) SidebarView(ctx context.Context) (SidebarView, error) {
 	view := DefaultSidebarView
 	err := s.read(ctx, "daemon.wsm.sidebar_view", dlog.Context{}, func(ctx context.Context) error {
 		var read SidebarView
-		var queueLines, mergedLines, backlogLines sql.NullInt64
+		var mergedLines, backlogLines sql.NullInt64
 		var narrowed sql.NullString
 		var shown string
-		err := s.q(ctx).QueryRowContext(ctx, `SELECT merged_folded, merge_queue_folded, backlog_section_folded, open_folded, merge_queue_lines, merged_lines, backlog_section_lines, keys_narrowed_to, shown_section FROM sidebar_view WHERE id = 1`).
-			Scan(&read.MergedFolded, &read.MergeQueueFolded, &read.BacklogFolded, &read.OpenFolded, &queueLines, &mergedLines, &backlogLines, &narrowed, &shown)
+		err := s.q(ctx).QueryRowContext(ctx, `SELECT merged_folded, backlog_section_folded, open_folded, merged_lines, backlog_section_lines, keys_narrowed_to, shown_section FROM sidebar_view WHERE id = 1`).
+			Scan(&read.MergedFolded, &read.BacklogFolded, &read.OpenFolded, &mergedLines, &backlogLines, &narrowed, &shown)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
@@ -414,7 +408,7 @@ func (s *store) SidebarView(ctx context.Context) (SidebarView, error) {
 		for _, h := range []struct {
 			into *SectionHeight
 			from sql.NullInt64
-		}{{&read.MergeQueueHeight, queueLines}, {&read.MergedHeight, mergedLines}, {&read.BacklogHeight, backlogLines}} {
+		}{{&read.MergedHeight, mergedLines}, {&read.BacklogHeight, backlogLines}} {
 			if *h.into, err = heightOf(h.from); err != nil {
 				return err
 			}

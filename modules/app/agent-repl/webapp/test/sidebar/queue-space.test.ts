@@ -17,6 +17,7 @@ import { RequeueMergeResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/e
 import { UpdateMergeQueueResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_merge_queue_pb";
 import {
   RosterOpenRowSpaceMergeQueueSchema,
+  RosterRowStatusMergingSchema,
   RosterRowDetailMergeStageSchema,
   RosterRowQueueSchema,
   type RosterOpenRowSpaceMergeQueue,
@@ -36,6 +37,7 @@ import {
   QUEUE_WAITING_ATTRIBUTE,
 } from "../../src/sidebar/queue-space.js";
 import { drawRosterRow } from "../../src/sidebar/row.js";
+import { NO_MARKERS, rosterRowMark } from "../../src/sidebar/tones.js";
 import { appContext, row, sidebarContext } from "./harness.js";
 
 const MERGE = { id: "w-merge", dir: "/repos/one/w-merge" };
@@ -55,6 +57,7 @@ const github = () => standing({ case: "github", value: { place: { place: 3, tota
 function header(run: MessageInitShape<typeof RosterOpenRowSpaceMergeQueueSchema>["run"], headWord?: string): RosterOpenRowSpaceMergeQueue {
   return create(RosterOpenRowSpaceMergeQueueSchema, {
     key: { repository: { id: "repo-1", dir: "/repos/repo-1" } },
+    count: { members: 6 },
     run,
     ...(headWord === undefined ? {} : { headWord: { text: headWord } }),
   });
@@ -251,7 +254,7 @@ describe("the merge queue's header", () => {
       box.getAttribute(QUEUE_PAUSED_ATTRIBUTE),
       [...box2.children].map((el) => el.textContent),
       box2.hasAttribute(QUEUE_PAUSED_ATTRIBUTE),
-    ]).toEqual([["sb-mq-glyph", "sb-subsection-label"], "pause", [MERGE_GLYPH, "", "testing"], false]);
+    ]).toEqual([["sb-mq-glyph", "sb-subsection-label", "sb-mq-count"], "pause", [MERGE_GLYPH, "", "6", "testing"], false]);
   });
 
   it.each([
@@ -266,6 +269,7 @@ describe("the merge queue's header", () => {
     document.body.appendChild(box);
     const u = create(RosterOpenRowSpaceMergeQueueSchema, {
       key: { repository: { id: "repo-1", dir: "/repos/repo-1" } },
+      count: { members: 6 },
       run: { case: "running", value: {} },
       ...(escalated ? { escalation: { release: {} } } : {}),
     });
@@ -294,6 +298,43 @@ describe("the merge queue's header", () => {
 
     // Assert
     expect(calls).toEqual(["queue pause"]);
+  });
+  it("draws no count on a header from a daemon of the previous build, which sends none", () => {
+    // Arrange
+    const box = document.createElement("div");
+    const label = document.createElement("span");
+    label.className = "sb-subsection-label";
+    box.appendChild(label);
+    const u = create(RosterOpenRowSpaceMergeQueueSchema, {
+      key: { repository: { id: "repo-1", dir: "/repos/repo-1" } },
+      run: { case: "running", value: {} },
+    });
+
+    // Act
+    decorateQueueHeader(box, label, u, sidebarContext(), "h");
+
+    // Assert
+    expect([...box.children].map((el) => el.className.split(" ")[0])).toEqual(["sb-mq-glyph", "sb-subsection-label"]);
+  });
+});
+
+describe("a queue member's status mark", () => {
+  it.each([
+    ["a merge at work draws the merge's tone on the dot, never the glyph", "merging", false, "dot"],
+    ["a merge running a turn draws the turn's own mark", "thinking", true, "dot"],
+  ] as const)("%s", (_name, arm, mergeTurn, want) => {
+    expect(rosterRowMark(arm, { ...NO_MARKERS, mergeTurn, queueMember: true }).glyph).toBe(want);
+  });
+
+  it("leaves the merge glyph to a row outside the queue's space", () => {
+    expect(rosterRowMark("merging", NO_MARKERS).glyph).not.toBe("dot");
+  });
+
+  it("draws a member's row with no merge glyph", () => {
+    const r = queued("w-merge", active("testing"));
+    r.status = { case: "merging", value: create(RosterRowStatusMergingSchema, {}) };
+    const mark = drawRosterRow(r, sidebarContext(), "r").querySelector(".row > .st") as HTMLElement;
+    expect(mark.getAttribute("data-glyph")).toBe("dot");
   });
 });
 

@@ -313,7 +313,7 @@ func (o *orchestrator) publishOffQueueLocked(ctx context.Context) {
 		if o.offQueueHidden(record.Workspace) {
 			continue
 		}
-		entries = append(entries, sidebar.OffQueueEntry{Workspace: record.Workspace, Cause: OffQueueWords(record.Cause)})
+		entries = append(entries, sidebar.OffQueueEntry{Workspace: record.Workspace})
 	}
 	o.deps.Sidebar.SetOffQueue(entries)
 }
@@ -330,11 +330,8 @@ func (o *orchestrator) rosterLine(ctx context.Context, line []wsm.MergeQueueEntr
 		drawn := sidebar.QueueEntry{
 			Workspace: entry.Workspace,
 			Admitted:  entry.State != wsm.MergeQueued,
-			Clock:     entry.Clock,
-			Repair:    rosterRepair(entry.Slot),
 		}
 		if lease, ok := o.leaseOf(entry.Workspace); ok {
-			drawn.Reveal = o.bubbleHeadID(entry.Workspace, lease)
 			// A HEAD NOT ADMITTED RUNS NOTHING: its ledger holds an earlier
 			// attempt's rounds, which drawn under it read as steps it is taking
 			// (2026-11-15: a waiting head drew "rebasing" settled hours before).
@@ -351,31 +348,24 @@ func (o *orchestrator) rosterLine(ctx context.Context, line []wsm.MergeQueueEntr
 	return out, nil
 }
 
-// rosterRepair is the repair slot the roster draws a merge at, from its
-// queue entry's stamped slot: RepairNone for every slot in line.
-func rosterRepair(slot wsm.MergeSlot) sidebar.QueueRepair {
+// repairOf is the repair slot a merge stands at, from its queue entry's
+// stamped slot: RepairNone for every slot in line.
+func repairOf(slot wsm.MergeSlot) QueueRepair {
 	switch slot {
 	case wsm.MergeSlotFixingTests:
-		return sidebar.RepairFixingTests
+		return RepairFixingTests
 	case wsm.MergeSlotResolvingConflicts:
-		return sidebar.RepairResolvingConflicts
+		return RepairResolvingConflicts
 	case wsm.MergeSlotAwaitingFixingTests:
-		return sidebar.RepairAwaitingFixingTests
+		return RepairAwaitingFixingTests
 	}
-	return sidebar.RepairNone
-}
-
-// bubbleHeadID is the row id of the head of the merge bubble the merge
-// running in WS draws under LEASE, on WS's own root feed: what a click on the
-// merge in the roster's queue reveals.
-func (o *orchestrator) bubbleHeadID(ws ids.WorkspaceID, lease ids.LeaseID) *frontendv1.FeedId {
-	return headFeedID(ws, lease)
+	return RepairNone
 }
 
 // ledgerStages answers the stages of the merge running in WS under LEASE, read
 // from its ledger and drawn held when QUEUEHELD (stagesOf). A ledger not
 // opened yet has no stages.
-func (o *orchestrator) ledgerStages(ctx context.Context, ws ids.WorkspaceID, lease ids.LeaseID, queueHeld bool) ([]*frontendv1.RosterMergeQueueStage, error) {
+func (o *orchestrator) ledgerStages(ctx context.Context, ws ids.WorkspaceID, lease ids.LeaseID, queueHeld bool) ([]*frontendv1.RosterRowDetailMergeStage, error) {
 	ledgers, err := o.deps.DB.MergeLedger(ctx, ws)
 	if err != nil {
 		return nil, fmt.Errorf("merge: read the ledger of %s: %w", ws, err)

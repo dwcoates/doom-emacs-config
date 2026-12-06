@@ -298,9 +298,9 @@ describe("watchColdGates", () => {
   });
 
   it("tells nothing for a push that leaves the workspaces stream out", async () => {
-    // Arrange: the middle push carries the merge queue alone; the last one's gates are told after it.
+    // Arrange: the middle push carries the recently merged stream alone; the last one's gates are told after it.
     const { told, settled, handle } = watching(
-      [withGate("ws-1", 1n), pushOf(roster({ revision: 2n }), ["merge_queue"]), pushOf(withGate("ws-3", 3n), ["workspaces"])],
+      [withGate("ws-1", 1n), pushOf(roster({ revision: 2n }), ["recently_merged"]), pushOf(withGate("ws-3", 3n), ["workspaces"])],
       2,
     );
     // Act

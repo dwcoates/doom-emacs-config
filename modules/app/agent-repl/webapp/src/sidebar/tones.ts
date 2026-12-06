@@ -174,6 +174,14 @@ export interface RowMarkers {
   oneShot: boolean;
   mergeTurn: boolean;
   mergePaused: boolean;
+  /**
+   * The row is a member of a merge queue's space (frontend.v1.RosterRow.queue,
+   * `queue-space.ts`): its merge is the queue's business, drawn by its one
+   * word, so its mark is its ordinary status mark and never the merge glyph,
+   * which stays on the queue's header (owner ruling A9). Absent for any
+   * other row.
+   */
+  queueMember?: boolean;
 }
 
 /** A row carrying no marker. */
@@ -216,6 +224,12 @@ export function rosterRowMark(arm: string, markers: RowMarkers): RosterArmMark {
     );
   }
   const paused = pausedMergeMark();
+  // A QUEUE MEMBER DRAWS ITS ORDINARY MARK: a turn it runs draws the turn's
+  // own mark, and its merge alone the merge's tone on the dot.
+  if (markers.queueMember) {
+    const dot = OWN_MERGE_ARMS.has(arm) ? { ...mark, glyph: "dot", image: "" } : mark;
+    return markers.mergePaused && ownMerge ? { ...dot, ink: paused.ink, motion: paused.motion as MarkMotion } : dot;
+  }
   if (markers.mergeTurn) {
     const glyph = glyphName("merging");
     const drawn = { ...mark, toneClass: rosterArmMark("merging").toneClass, glyph, image: GLYPH_IMAGES[glyph], ink: rosterStatusColor("merging") };

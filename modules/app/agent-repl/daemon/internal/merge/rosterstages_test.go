@@ -29,16 +29,16 @@ type stageShape struct {
 	ended   int64
 }
 
-func shapeOf(st *frontendv1.RosterMergeQueueStage) stageShape {
-	out := stageShape{label: st.GetLabel(), round: st.GetRound()}
+func shapeOf(st *frontendv1.RosterRowDetailMergeStage) stageShape {
+	out := stageShape{label: st.GetLabel().GetText(), round: st.GetLabel().GetRound()}
 	switch s := st.GetState().(type) {
-	case *frontendv1.RosterMergeQueueStage_Live:
+	case *frontendv1.RosterRowDetailMergeStage_Live:
 		out.state, out.started = "live", s.Live.GetStartedAtMs()
-	case *frontendv1.RosterMergeQueueStage_Succeeded:
+	case *frontendv1.RosterRowDetailMergeStage_Succeeded:
 		out.state, out.started, out.ended = "succeeded", s.Succeeded.GetStartedAtMs(), s.Succeeded.GetEndedAtMs()
-	case *frontendv1.RosterMergeQueueStage_Failed:
+	case *frontendv1.RosterRowDetailMergeStage_Failed:
 		out.state, out.started, out.ended = "failed", s.Failed.GetStartedAtMs(), s.Failed.GetEndedAtMs()
-	case *frontendv1.RosterMergeQueueStage_Held:
+	case *frontendv1.RosterRowDetailMergeStage_Held:
 		out.state, out.started = "held", s.Held.GetStartedAtMs()
 	}
 	return out
@@ -169,6 +169,36 @@ func TestStagesOfRefusesWhatTheLedgerHasNoBusinessHolding(t *testing.T) {
 			// Assert
 			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 				t.Fatalf("stagesOf = %v, %v, want an error naming %s", got, err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestRosterStagesAHeldStageCarriesItsHoldInstantOnlyWhenItNamesOne(t *testing.T) {
+	fifteen := int64(15)
+	tests := []struct {
+		name     string
+		heldMS   int64
+		wantHeld *int64
+	}{
+		{name: "a merge suspended at its stage names the instant", heldMS: 15, wantHeld: &fifteen},
+		{name: "a stage its queue's hold holds names none", heldMS: 0, wantHeld: nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			view := mergeView{stages: []viewStage{{kind: TabTests, label: "tests", round: 1, state: stageHeld, startedMS: 10, heldMS: tt.heldMS}}}
+
+			// Act
+			got := rosterStages(view)
+
+			// Assert
+			held := got[0].GetHeld()
+			if len(got) != 1 || held == nil || held.GetStartedAtMs() != 10 {
+				t.Fatalf("stages = %v, want one held stage started at 10", got)
+			}
+			if (held.HeldSinceMs == nil) != (tt.wantHeld == nil) || (tt.wantHeld != nil && held.GetHeldSinceMs() != *tt.wantHeld) {
+				t.Fatalf("held since = %v, want %v", held.HeldSinceMs, tt.wantHeld)
 			}
 		})
 	}

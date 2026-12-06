@@ -1936,7 +1936,6 @@ func wholePush(revision uint64) *frontendv1.RosterPush {
 	return &frontendv1.RosterPush{
 		Revision:       revision,
 		Workspaces:     &frontendv1.WorkspaceRoster{},
-		MergeQueue:     &frontendv1.RosterMergeQueueSection{},
 		RecentlyMerged: &frontendv1.RosterMergedSection{},
 		Closed:         &frontendv1.RosterClosedRows{},
 	}
@@ -1954,7 +1953,7 @@ func pushWith(roster *frontendv1.WorkspaceRoster, revision uint64) *frontendv1.R
 // change to the workspaces stream alone.
 func nextPush(before *frontendv1.RosterPush) *frontendv1.RosterPush {
 	return &frontendv1.RosterPush{Revision: before.GetRevision() + 1,
-		Workspaces: &frontendv1.WorkspaceRoster{Open: &frontendv1.RosterOpenSection{}}, MergeQueue: before.MergeQueue,
+		Workspaces:     &frontendv1.WorkspaceRoster{Open: &frontendv1.RosterOpenSection{}},
 		RecentlyMerged: before.RecentlyMerged, Closed: before.Closed}
 }
 
@@ -1963,9 +1962,6 @@ func carried(push *frontendv1.RosterPush) []string {
 	var out []string
 	if push.Workspaces != nil {
 		out = append(out, "workspaces")
-	}
-	if push.MergeQueue != nil {
-		out = append(out, "merge_queue")
 	}
 	if push.RecentlyMerged != nil {
 		out = append(out, "recently_merged")
@@ -1976,13 +1972,13 @@ func carried(push *frontendv1.RosterPush) []string {
 	return out
 }
 
-var everyStream = []string{"workspaces", "merge_queue", "recently_merged", "closed"}
+var everyStream = []string{"workspaces", "recently_merged", "closed"}
 
 func TestRosterStreamsSendOnlyWhatTheSubscriptionHasNotSeen(t *testing.T) {
 	first := wholePush(1)
 	second := nextPush(first)
-	third := &frontendv1.RosterPush{Revision: 3, Workspaces: second.Workspaces, MergeQueue: &frontendv1.RosterMergeQueueSection{},
-		RecentlyMerged: second.RecentlyMerged, Closed: second.Closed}
+	third := &frontendv1.RosterPush{Revision: 3, Workspaces: second.Workspaces,
+		RecentlyMerged: &frontendv1.RosterMergedSection{}, Closed: second.Closed}
 	tests := []struct {
 		name   string
 		pushes []*frontendv1.RosterPush
@@ -1991,7 +1987,7 @@ func TestRosterStreamsSendOnlyWhatTheSubscriptionHasNotSeen(t *testing.T) {
 		{name: "the first frame carries every stream", pushes: []*frontendv1.RosterPush{first}, want: everyStream},
 		{name: "a later push carries only the stream that changed", pushes: []*frontendv1.RosterPush{first, second}, want: []string{"workspaces"}},
 		{name: "a push repeating what was sent carries none", pushes: []*frontendv1.RosterPush{first, first}, want: nil},
-		{name: "a subscriber that skipped a push is sent everything changed since its last", pushes: []*frontendv1.RosterPush{first, third}, want: []string{"workspaces", "merge_queue"}},
+		{name: "a subscriber that skipped a push is sent everything changed since its last", pushes: []*frontendv1.RosterPush{first, third}, want: []string{"workspaces", "recently_merged"}},
 		{name: "a late subscriber's first frame carries every stream", pushes: []*frontendv1.RosterPush{third}, want: everyStream},
 	}
 	for _, tt := range tests {

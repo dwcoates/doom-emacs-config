@@ -140,7 +140,8 @@ func (q queueSpace) stagesOf(ws wsm.Workspace) []*frontendv1.RosterRowDetailMerg
 // the head's word is drawn while the space is folded.
 func (q queueSpace) header(repo wsm.Repository, members []openNode, folded bool) *frontendv1.RosterOpenRowSpaceMergeQueue {
 	h := q.headers[repo.ID]
-	out := &frontendv1.RosterOpenRowSpaceMergeQueue{Key: repoKey(repo)}
+	out := &frontendv1.RosterOpenRowSpaceMergeQueue{Key: repoKey(repo),
+		Count: &frontendv1.RosterOpenRowSpaceMergeQueueCount{Members: uint32(len(members))}}
 	if h.paused != nil {
 		out.Run = &frontendv1.RosterOpenRowSpaceMergeQueue_Paused{Paused: h.paused}
 	} else {
@@ -171,7 +172,7 @@ func (r *resolver) queueSpace(log dlog.Logger) queueSpace {
 		}
 	}
 	for repo, q := range r.repoQueues(log) {
-		out.headers[repo] = queueHeader{paused: spacePaused(drawMergeQueuePause(q.pause, q.deployCheck)),
+		out.headers[repo] = queueHeader{paused: spacePaused(q.pause, q.deployCheck),
 			escalated: q.mediation != nil && q.mediation.Stage == MediationEscalated}
 		// A HELD QUEUE'S ACTIVE MERGES STAND STILL AT THEIR STEP: a pause
 		// draws them "paused", a deploy check's hold "checking" (A9).
@@ -242,12 +243,12 @@ func (r *resolver) activeWord(ws ids.WorkspaceID) mergestepword.QueueWord {
 
 // activeStanding is a merge at active work: its word, or HELD's while its
 // queue holds it, ordered by the step it stands on.
-func activeStanding(repo ids.RepoID, seq int, word mergestepword.QueueWord, held string, stages []*frontendv1.RosterMergeQueueStage) queueStanding {
+func activeStanding(repo ids.RepoID, seq int, word mergestepword.QueueWord, held string, stages []*frontendv1.RosterRowDetailMergeStage) queueStanding {
 	text := word.Text
 	if held != "" {
 		text = held
 	}
-	return queueStanding{repo: repo, tier: tierActive, progress: word.Progress, seq: seq, stages: detailStages(stages), row: &frontendv1.RosterRowQueue{
+	return queueStanding{repo: repo, tier: tierActive, progress: word.Progress, seq: seq, stages: stages, row: &frontendv1.RosterRowQueue{
 		Standing: &frontendv1.RosterRowQueue_Active{Active: &frontendv1.RosterRowQueueActive{Word: &frontendv1.RosterRowQueueWord{Text: text}}}}}
 }
 
@@ -268,39 +269,45 @@ func wsRef(r *resolver, ws ids.WorkspaceID) *workspacev1.WorkspaceRef {
 	return rec.Ref()
 }
 
-// spacePaused is a paused queue as its space's header carries it, nil while
-// the queue runs.
-func spacePaused(p *frontendv1.RosterMergeQueuePaused) *frontendv1.RosterOpenRowSpaceMergeQueuePaused {
-	if p == nil {
-		return nil
+// spacePaused is a held queue as its space's header carries it: its standing
+// pause, else its deploy check's hold (DEPLOYCHECK), nil while the queue runs.
+// A REAL PAUSE IS DRAWN OVER THE HOLD: the hold's reason stays with the
+// queue's members, which draw "checking". A pause recorded before its record
+// was kept carries neither its instant nor its pauser, and a deploy check's
+// hold is never a hard stop: it suspends merges at their step.
+func spacePaused(pause *wsm.MergeQueuePause, deployCheck *DeployCheckHold) *frontendv1.RosterOpenRowSpaceMergeQueuePaused {
+	if pause == nil {
+		return deployCheckPaused(deployCheck)
 	}
-	return &frontendv1.RosterOpenRowSpaceMergeQueuePaused{PausedAtMs: p.PausedAtMs, By: p.By, Hard: p.Hard}
+	out := &frontendv1.RosterOpenRowSpaceMergeQueuePaused{Hard: pause.Hard}
+	if !pause.At.IsZero() {
+		at := pause.At.UnixMilli()
+		out.PausedAtMs = &at
+	}
+	switch pause.By.Kind {
+	case wsm.MergeQueuePauserUser:
+		out.By = &frontendv1.RosterMergeQueuePauser{Asker: &frontendv1.RosterMergeQueuePauser_User{User: &frontendv1.RosterMergeQueuePauserUser{}}}
+	case wsm.MergeQueuePauserWorkspace:
+		out.By = &frontendv1.RosterMergeQueuePauser{Asker: &frontendv1.RosterMergeQueuePauser_Workspace{
+			Workspace: &frontendv1.RosterMergeQueuePauserWorkspace{Name: pause.By.Name}}}
+	case wsm.MergeQueuePauserHost:
+		out.By = &frontendv1.RosterMergeQueuePauser{Asker: &frontendv1.RosterMergeQueuePauser_Host{
+			Host: &frontendv1.RosterMergeQueuePauserHost{Cause: pause.By.Cause}}}
+	}
+	return out
 }
 
-// detailStages is a head's stage strip as its row's detail panel draws it.
-func detailStages(stages []*frontendv1.RosterMergeQueueStage) []*frontendv1.RosterRowDetailMergeStage {
-	out := make([]*frontendv1.RosterRowDetailMergeStage, 0, len(stages))
-	for _, s := range stages {
-		stage := &frontendv1.RosterRowDetailMergeStage{Label: &frontendv1.RosterRowDetailMergeStageLabel{Text: s.GetLabel(), Round: s.GetRound()}}
-		switch st := s.GetState().(type) {
-		case *frontendv1.RosterMergeQueueStage_Live:
-			stage.State = &frontendv1.RosterRowDetailMergeStage_Live{Live: &frontendv1.RosterRowDetailMergeStageLive{StartedAtMs: st.Live.GetStartedAtMs()}}
-		case *frontendv1.RosterMergeQueueStage_Succeeded:
-			stage.State = &frontendv1.RosterRowDetailMergeStage_Succeeded{Succeeded: &frontendv1.RosterRowDetailMergeStageSucceeded{
-				StartedAtMs: st.Succeeded.GetStartedAtMs(), EndedAtMs: st.Succeeded.GetEndedAtMs()}}
-		case *frontendv1.RosterMergeQueueStage_Failed:
-			stage.State = &frontendv1.RosterRowDetailMergeStage_Failed{Failed: &frontendv1.RosterRowDetailMergeStageFailed{
-				StartedAtMs: st.Failed.GetStartedAtMs(), EndedAtMs: st.Failed.GetEndedAtMs()}}
-		case *frontendv1.RosterMergeQueueStage_Held:
-			held := &frontendv1.RosterRowDetailMergeStageHeld{StartedAtMs: st.Held.GetStartedAtMs()}
-			if since := st.Held.GetHeldSinceMs(); since != 0 {
-				held.HeldSinceMs = &since
-			}
-			stage.State = &frontendv1.RosterRowDetailMergeStage_Held{Held: held}
-		default:
-			panic("sidebar: a merge stage carries no state arm")
-		}
-		out = append(out, stage)
+// deployCheckPaused is a queue's deploy check hold H as its space's header
+// carries it, nil for none.
+func deployCheckPaused(h *DeployCheckHold) *frontendv1.RosterOpenRowSpaceMergeQueuePaused {
+	if h == nil {
+		return nil
+	}
+	out := &frontendv1.RosterOpenRowSpaceMergeQueuePaused{By: &frontendv1.RosterMergeQueuePauser{
+		Asker: &frontendv1.RosterMergeQueuePauser_DeployCheck{DeployCheck: &frontendv1.RosterMergeQueuePauserDeployCheck{}}}}
+	if !h.Since.IsZero() {
+		at := h.Since.UnixMilli()
+		out.PausedAtMs = &at
 	}
 	return out
 }

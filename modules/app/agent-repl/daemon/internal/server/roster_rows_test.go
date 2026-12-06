@@ -84,7 +84,7 @@ func TestRosterRowsAChangeToOneRowCarriesThatRowAlone(t *testing.T) {
 	first := rosterOf(1, openNode(rowNamed("a", "A"), 1), openNode(rowNamed("b", "B"), 2))
 	sent.unsent(first)
 	second := rosterOf(2, openNode(rowNamed("a", "A"), 1), openNode(rowNamed("b", "B renamed"), 2))
-	second.MergeQueue, second.RecentlyMerged, second.Closed = first.MergeQueue, first.RecentlyMerged, first.Closed
+	second.RecentlyMerged, second.Closed = first.RecentlyMerged, first.Closed
 
 	// Act
 	frame := sent.unsent(second)
@@ -110,7 +110,7 @@ func TestRosterRowsAStructureChangeCarriesTheTreeAndNoUnchangedRow(t *testing.T)
 	first := rosterOf(1, openNode(rowNamed("a", "A"), 1), openNode(rowNamed("b", "B"), 2))
 	sent.unsent(first)
 	second := rosterOf(2, openNode(rowNamed("b", "B"), 1), openNode(rowNamed("a", "A"), 2))
-	second.MergeQueue, second.RecentlyMerged, second.Closed = first.MergeQueue, first.RecentlyMerged, first.Closed
+	second.RecentlyMerged, second.Closed = first.RecentlyMerged, first.Closed
 
 	// Act
 	frame := sent.unsent(second)
@@ -198,7 +198,7 @@ func TestRosterRowsAWireFrameFoldsBackToTheTopicRoster(t *testing.T) {
 	sent := &rosterStreams{}
 	first := rosterOf(1, openNode(rowNamed("a", "A"), 1), openNode(rowNamed("b", "B"), 2))
 	second := rosterOf(2, openNode(rowNamed("a", "A"), 1), openNode(rowNamed("b", "B2"), 2))
-	second.MergeQueue, second.RecentlyMerged, second.Closed = first.MergeQueue, first.RecentlyMerged, first.Closed
+	second.RecentlyMerged, second.Closed = first.RecentlyMerged, first.Closed
 
 	// Act: fold both frames the way every Go reader does.
 	held, err := rosterwalk.Hold(nil, sent.unsent(first))

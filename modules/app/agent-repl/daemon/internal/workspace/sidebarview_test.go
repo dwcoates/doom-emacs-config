@@ -151,57 +151,6 @@ func TestFoldOpenSectionSurfacesAFailedWriteAtError(t *testing.T) {
 	}
 }
 
-func TestFoldMergeQueueSectionRecordsTheFoldAndRepublishesTheRoster(t *testing.T) {
-	tests := []struct {
-		name   string
-		folded bool
-	}{{"collapse", true}, {"expand", false}}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			f := newFixture(t)
-			prior := wsm.DefaultSidebarView
-			prior.MergeQueueFolded = !tt.folded
-			f.db.view = &prior
-
-			// Act
-			err := f.verbs.FoldMergeQueueSection(context.Background(), tt.folded)
-
-			// Assert
-			if err != nil {
-				t.Fatalf("FoldMergeQueueSection: %v", err)
-			}
-			if len(f.sidebar.registries) != 1 {
-				t.Fatalf("roster republications = %d, want exactly one", len(f.sidebar.registries))
-			}
-			view := f.sidebar.registries[0].View
-			if view.MergeQueueFolded != tt.folded || view.MergedFolded != prior.MergedFolded {
-				t.Fatalf("republished view = %+v, want the queue fold %v and the merged fold untouched", view, tt.folded)
-			}
-		})
-	}
-}
-
-func TestFoldMergeQueueSectionSurfacesAFailedWriteAtError(t *testing.T) {
-	// Arrange
-	f := newFixture(t)
-	f.db.setMergeQueueFoldedErr = errors.New("disk I/O error")
-
-	// Act
-	err := f.verbs.FoldMergeQueueSection(context.Background(), false)
-
-	// Assert
-	if err == nil {
-		t.Fatal("a failed fold write was answered as success")
-	}
-	if !loggedAtError(f, opFoldMergeQueueSection) {
-		t.Fatal("the failed write was not recorded at error")
-	}
-	if len(f.sidebar.registries) != 0 {
-		t.Fatalf("roster republications = %d, want none for a failed fold", len(f.sidebar.registries))
-	}
-}
-
 func TestFoldBacklogSurfacesAFailedWriteAtError(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
@@ -362,7 +311,6 @@ func TestEverySingletonSectionFoldSharesOneShape(t *testing.T) {
 		fold    func(Verbs) error
 	}{
 		{"recently merged", opFoldMergedSection, "recently merged section", func(v Verbs) error { return v.FoldMergedSection(context.Background(), true) }},
-		{"merge queue", opFoldMergeQueueSection, "merge queue section", func(v Verbs) error { return v.FoldMergeQueueSection(context.Background(), true) }},
 		{"backlogged", opFoldBacklog, "backlog", func(v Verbs) error { return v.FoldBacklog(context.Background(), true) }},
 		{"open", opFoldOpenSection, "open section", func(v Verbs) error { return v.FoldOpenSection(context.Background(), true) }},
 	}
@@ -397,11 +345,6 @@ func TestSizeSectionsRecordsEveryHeightAndRepublishesTheRoster(t *testing.T) {
 		changes []wsm.SectionHeightChange
 		want    wsm.SidebarView
 	}{
-		{
-			name:    "a drag under the Open section sizes the Merge Queue section alone",
-			changes: []wsm.SectionHeightChange{{Section: wsm.BandMergeQueue, Height: wsm.SizedHeight(7)}},
-			want:    wsm.SidebarView{MergeQueueHeight: wsm.SizedHeight(7)},
-		},
 		{
 			name: "a drag between two bands sizes both at once",
 			changes: []wsm.SectionHeightChange{
@@ -447,7 +390,7 @@ func TestSizeSectionsLogsEachHeight(t *testing.T) {
 
 	// Act
 	err := f.verbs.SizeSections(context.Background(), []wsm.SectionHeightChange{
-		{Section: wsm.BandMergeQueue, Height: wsm.SizedHeight(5)},
+		{Section: wsm.BandBacklog, Height: wsm.SizedHeight(5)},
 		{Section: wsm.BandMerged, Height: wsm.FittedHeight()},
 	})
 
@@ -457,7 +400,7 @@ func TestSizeSectionsLogsEachHeight(t *testing.T) {
 	}
 	for _, r := range f.log.logger.Records() {
 		if r.Level == dlog.LevelInfo && r.Operation == opSizeSections {
-			if r.Context[string(wsm.BandMergeQueue)] != uint32(5) || r.Context[string(wsm.BandMerged)] != "fitted" {
+			if r.Context[string(wsm.BandBacklog)] != uint32(5) || r.Context[string(wsm.BandMerged)] != "fitted" {
 				t.Fatalf("size record context = %v, want each section's height", r.Context)
 			}
 			return

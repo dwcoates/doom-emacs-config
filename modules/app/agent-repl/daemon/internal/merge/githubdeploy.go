@@ -100,7 +100,7 @@ func (o *orchestrator) SetGithubDeployments(ctx context.Context, deployments []G
 func githubQueue(standing map[ids.WorkspaceID]GithubDeployment) []sidebar.GithubQueueEntry {
 	out := make([]sidebar.GithubQueueEntry, 0, len(standing))
 	for _, d := range standing {
-		out = append(out, sidebar.GithubQueueEntry{Workspace: d.Workspace, Place: d.Place, Total: d.Total, QueuedAt: d.QueuedAt})
+		out = append(out, sidebar.GithubQueueEntry{Workspace: d.Workspace, Place: d.Place, Total: d.Total})
 	}
 	slices.SortFunc(out, func(a, b sidebar.GithubQueueEntry) int {
 		if a.Place != b.Place {

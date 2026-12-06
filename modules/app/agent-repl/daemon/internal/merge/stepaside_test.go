@@ -209,11 +209,10 @@ func TestStepAsideTurnEnded(t *testing.T) {
 func TestStepAsideCauseIsDeclaredEverywhereACauseMustBe(t *testing.T) {
 	// Arrange / Act
 	arm := OffQueueCause(string(CausePromptStepAside))
-	words := OffQueueWords(string(CausePromptStepAside))
 	summary, declared := CausePromptStepAside.summary()
 
 	// Assert
-	if arm == nil || words == "" || !declared || summary == "" {
-		t.Fatalf("arm %v, words %q, summary %q (declared %v); want every declaration", arm, words, summary, declared)
+	if arm == nil || !declared || summary == "" {
+		t.Fatalf("arm %v, summary %q (declared %v); want every declaration", arm, summary, declared)
 	}
 }

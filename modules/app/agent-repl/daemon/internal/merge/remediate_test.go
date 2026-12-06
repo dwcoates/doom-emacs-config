@@ -216,8 +216,8 @@ func TestTheRosterIsToldTheMergeRemediatingOutOfLine(t *testing.T) {
 
 	// Assert
 	queue := c.h.sidebar.queueOf(c.h.repoKey())
-	if len(queue.Remediating) != 1 || queue.Remediating[0].Workspace != theWorkspace || queue.Remediating[0].Clock.Phase != wsm.MergeClockActive || queue.Remediating[0].Clock.Since.IsZero() {
-		t.Fatalf("remediating = %+v, want the failed head on an active clock", queue.Remediating)
+	if len(queue.Remediating) != 1 || queue.Remediating[0].Workspace != theWorkspace {
+		t.Fatalf("remediating = %+v, want the failed head", queue.Remediating)
 	}
 	if slices.ContainsFunc(queue.Line, func(e sidebar.QueueEntry) bool { return e.Workspace == theWorkspace }) {
 		t.Fatalf("line = %+v, want the remediating merge out of it", queue.Line)
@@ -727,12 +727,12 @@ func TestAConflictStepAsideIsShownAsRemediatingItsConflicts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reading the queue: %v", err)
 	}
-	if len(snapshot.Remediating) != 1 || snapshot.Remediating[0].Repair != sidebar.RepairResolvingConflicts {
+	if len(snapshot.Remediating) != 1 || snapshot.Remediating[0].Repair != RepairResolvingConflicts {
 		t.Fatalf("remediating = %+v, want the head holding the resolving-conflicts slot", snapshot.Remediating)
 	}
 	roster := c.h.sidebar.queueOf(c.h.repoKey()).Remediating
-	if len(roster) != 1 || roster[0].Repair != sidebar.RepairResolvingConflicts {
-		t.Fatalf("roster remediating = %+v, want the head drawn resolving its conflicts", roster)
+	if len(roster) != 1 || roster[0].Workspace != theWorkspace {
+		t.Fatalf("roster remediating = %+v, want the head drawn out of line", roster)
 	}
 }
 
@@ -886,7 +886,7 @@ func TestARestartMidConflictStepAsideTakesTheMergeBackRemediatingItsConflicts(t 
 	if err != nil {
 		t.Fatalf("readQueue: %v", err)
 	}
-	if len(snapshot.Remediating) != 1 || snapshot.Remediating[0].Repair != sidebar.RepairResolvingConflicts {
+	if len(snapshot.Remediating) != 1 || snapshot.Remediating[0].Repair != RepairResolvingConflicts {
 		t.Fatalf("remediating = %+v, want the merge still holding the resolving-conflicts slot", snapshot.Remediating)
 	}
 	if rec, ok := c.h.recordFor("info", "daemon.merge.recover"); !ok || rec.Context["reason"] != "conflicts" {

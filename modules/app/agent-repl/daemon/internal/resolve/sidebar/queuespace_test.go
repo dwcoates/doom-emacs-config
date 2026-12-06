@@ -3,6 +3,7 @@ package sidebar_test
 import (
 	"strconv"
 	"testing"
+	"time"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
 	"agentrepl/protohelpers/rosterwalk"
@@ -13,6 +14,8 @@ import (
 	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/wsm"
 	"agent-repld/internal/wsm/wsmtest"
+
+	"google.golang.org/protobuf/proto"
 )
 
 // The merge queue's space (queuespace.go): a queue's members drawn as
@@ -54,15 +57,15 @@ func queueAllHeld(r sidebar.Resolver, pause *wsm.MergeQueuePause, check *sidebar
 	r.SetMerge("w-testing", footer.MergeFacts{State: "merging", Step: footer.StepTesting})
 	r.SetMerge("w-rebasing", footer.MergeFacts{State: "merging", Step: footer.StepRebasing})
 	line := []sidebar.QueueEntry{
-		{Workspace: "w-testing", Admitted: true, Clock: activeClock(1), Stages: []*frontendv1.RosterMergeQueueStage{
-			{Label: "tests", Round: 1, State: &frontendv1.RosterMergeQueueStage_Live{Live: &frontendv1.RosterMergeQueueStageLive{StartedAtMs: 5}}}}},
-		{Workspace: "w-fix", Clock: waitingClock(1, 0)},
-		{Workspace: "w-wait-1", Clock: waitingClock(1, 0)},
-		{Workspace: "w-wait-2", Clock: waitingClock(1, 0)},
+		{Workspace: "w-testing", Admitted: true, Stages: []*frontendv1.RosterRowDetailMergeStage{
+			{Label: &frontendv1.RosterRowDetailMergeStageLabel{Text: "tests", Round: 1}, State: &frontendv1.RosterRowDetailMergeStage_Live{Live: &frontendv1.RosterRowDetailMergeStageLive{StartedAtMs: 5}}}}},
+		{Workspace: "w-fix"},
+		{Workspace: "w-wait-1"},
+		{Workspace: "w-wait-2"},
 	}
 	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Pause: pause, DeployCheck: check, Line: line,
-		Remediating: []sidebar.QueueEntry{{Workspace: "w-rebasing", Clock: activeClock(1), Repair: sidebar.RepairResolvingConflicts}}})
-	r.SetOffQueue([]sidebar.OffQueueEntry{{Workspace: "w-evicted", Cause: "evicted"}})
+		Remediating: []sidebar.QueueEntry{{Workspace: "w-rebasing"}}})
+	r.SetOffQueue([]sidebar.OffQueueEntry{{Workspace: "w-evicted"}})
 }
 
 // queueSpaceOf is the merge queue space's header row in ROSTER.
@@ -153,7 +156,7 @@ func TestAWorkspaceInAGithubMergeQueueStaysWhereItIsFiled(t *testing.T) {
 	r.SetRegistry(registry(placed(workspace("w-pr", "pr"), 1)))
 
 	// Act
-	r.SetGithubQueue([]sidebar.GithubQueueEntry{{Workspace: "w-pr", Place: 3, Total: 5, QueuedAt: epoch}})
+	r.SetGithubQueue([]sidebar.GithubQueueEntry{{Workspace: "w-pr", Place: 3, Total: 5}})
 
 	// Assert
 	space := latest(t, r).GetRepository().GetSpaces()[0]
@@ -173,7 +176,7 @@ func TestALandedMergeStillDeployingIsTheFirstMemberAtWork(t *testing.T) {
 
 	// Act
 	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Line: inLine("w-testing", "w-wait-1"),
-		Deploying: &sidebar.QueueEntry{Workspace: "w-wait-2", Admitted: true, Clock: activeClock(1)},
+		Deploying: &sidebar.QueueEntry{Workspace: "w-wait-2", Admitted: true},
 		Mediation: &sidebar.QueueDeployCheck{Repo: repo.ID, Stage: sidebar.MediationChecking}})
 
 	// Assert
@@ -213,12 +216,13 @@ func TestTheMergeQueueHeader(t *testing.T) {
 		checked   bool
 		wantRun   string
 		wantWord  string
+		wantCount uint32
 	}{
-		{name: "a running unfolded queue draws no word", wantRun: "running"},
-		{name: "a folded queue draws its first member at work's word", folded: true, wantRun: "running", wantWord: "testing"},
-		{name: "a paused queue says so", pause: &wsm.MergeQueuePause{Hard: true}, wantRun: "paused hard"},
-		{name: "a folded queue with a landed merge still deploying draws deploying", folded: true, deploying: true, wantRun: "running", wantWord: "deploying"},
-		{name: "a folded queue whose landed merge the lead checks draws checking", folded: true, deploying: true, checked: true, wantRun: "running", wantWord: "checking"},
+		{name: "a running unfolded queue draws no word", wantRun: "running", wantCount: 6},
+		{name: "a folded queue draws its first member at work's word", folded: true, wantRun: "running", wantWord: "testing", wantCount: 6},
+		{name: "a paused queue says so", pause: &wsm.MergeQueuePause{Hard: true}, wantRun: "paused hard", wantCount: 6},
+		{name: "a folded queue with a landed merge still deploying draws deploying", folded: true, deploying: true, wantRun: "running", wantWord: "deploying", wantCount: 4},
+		{name: "a folded queue whose landed merge the lead checks draws checking", folded: true, deploying: true, checked: true, wantRun: "running", wantWord: "checking", wantCount: 4},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -236,7 +240,7 @@ func TestTheMergeQueueHeader(t *testing.T) {
 			// Act
 			if tt.deploying {
 				queue := sidebar.MergeQueue{Line: inLine("w-wait-1"),
-					Deploying: &sidebar.QueueEntry{Workspace: "w-parent", Admitted: true, Clock: activeClock(1)}}
+					Deploying: &sidebar.QueueEntry{Workspace: "w-parent", Admitted: true}}
 				if tt.checked {
 					queue.Mediation = &sidebar.QueueDeployCheck{Repo: repo.ID, Stage: sidebar.MediationChecking, Lead: f.lead}
 				}
@@ -252,8 +256,51 @@ func TestTheMergeQueueHeader(t *testing.T) {
 					run += " hard"
 				}
 			}
-			if run != tt.wantRun || header.GetHeadWord().GetText() != tt.wantWord || header.GetKey().GetRepository().GetId() != string(repo.ID) {
-				t.Fatalf("header = %v, want %s with word %q keyed by its repository", header, tt.wantRun, tt.wantWord)
+			if run != tt.wantRun || header.GetHeadWord().GetText() != tt.wantWord || header.GetKey().GetRepository().GetId() != string(repo.ID) || header.GetCount().GetMembers() != tt.wantCount {
+				t.Fatalf("header = %v, want %s with word %q and %d members keyed by its repository", header, tt.wantRun, tt.wantWord, tt.wantCount)
+			}
+		})
+	}
+}
+
+func TestAPausedQueuesHeaderCarriesItsRecord(t *testing.T) {
+	at := epoch.UnixMilli()
+	deployCheck := &frontendv1.RosterMergeQueuePauser{Asker: &frontendv1.RosterMergeQueuePauser_DeployCheck{DeployCheck: &frontendv1.RosterMergeQueuePauserDeployCheck{}}}
+	tests := []struct {
+		name  string
+		pause *wsm.MergeQueuePause
+		hold  *sidebar.DeployCheckHold
+		want  *frontendv1.RosterOpenRowSpaceMergeQueuePaused
+	}{
+		{name: "the user's pause", pause: pausedBy(), want: &frontendv1.RosterOpenRowSpaceMergeQueuePaused{PausedAtMs: &at,
+			By: &frontendv1.RosterMergeQueuePauser{Asker: &frontendv1.RosterMergeQueuePauser_User{User: &frontendv1.RosterMergeQueuePauserUser{}}}}},
+		{name: "the host's pause for its fault", pause: &wsm.MergeQueuePause{At: epoch, By: wsm.MergeQueuePauser{Kind: wsm.MergeQueuePauserHost, Cause: "too many open files in system"}},
+			want: &frontendv1.RosterOpenRowSpaceMergeQueuePaused{PausedAtMs: &at,
+				By: &frontendv1.RosterMergeQueuePauser{Asker: &frontendv1.RosterMergeQueuePauser_Host{Host: &frontendv1.RosterMergeQueuePauserHost{Cause: "too many open files in system"}}}}},
+		{name: "a workspace's hard stop", pause: &wsm.MergeQueuePause{At: epoch, Hard: true, By: wsm.MergeQueuePauser{Kind: wsm.MergeQueuePauserWorkspace, Name: "doom"}},
+			want: &frontendv1.RosterOpenRowSpaceMergeQueuePaused{PausedAtMs: &at, Hard: true,
+				By: &frontendv1.RosterMergeQueuePauser{Asker: &frontendv1.RosterMergeQueuePauser_Workspace{Workspace: &frontendv1.RosterMergeQueuePauserWorkspace{Name: "doom"}}}}},
+		{name: "a pause recorded before its record was kept", pause: &wsm.MergeQueuePause{}, want: &frontendv1.RosterOpenRowSpaceMergeQueuePaused{}},
+		{name: "a queue its deploy check holds is paused by the deploy check since the hold began", hold: &sidebar.DeployCheckHold{Since: epoch},
+			want: &frontendv1.RosterOpenRowSpaceMergeQueuePaused{PausedAtMs: &at, By: deployCheck}},
+		{name: "a deploy check's hold whose start is not known carries no instant", hold: &sidebar.DeployCheckHold{},
+			want: &frontendv1.RosterOpenRowSpaceMergeQueuePaused{By: deployCheck}},
+		{name: "a real pause is drawn over the deploy check's hold", pause: pausedBy(), hold: &sidebar.DeployCheckHold{Since: epoch.Add(-time.Hour)},
+			want: &frontendv1.RosterOpenRowSpaceMergeQueuePaused{PausedAtMs: &at,
+				By: &frontendv1.RosterMergeQueuePauser{Asker: &frontendv1.RosterMergeQueuePauser_User{User: &frontendv1.RosterMergeQueuePauserUser{}}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			r.SetRegistry(newQueueFixture().reg)
+
+			// Act
+			queueAllHeld(r, tt.pause, tt.hold)
+
+			// Assert
+			if got := queueSpaceOf(t, latest(t, r)).GetSpace().GetMergeQueue().GetPaused(); !proto.Equal(got, tt.want) {
+				t.Fatalf("paused = %v, want %v", got, tt.want)
 			}
 		})
 	}

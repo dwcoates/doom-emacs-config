@@ -10,7 +10,7 @@
 //
 // GLOBAL, NOT PER-WORKSPACE. This is the one component whose stream carries
 // no workspace: every webview (one per workspace) watches the same roster,
-// split into four streams that ride one push (RosterPush), and the
+// split into three streams that ride one push (RosterPush), and the
 // daemon's stream order is the only order — there is no publisher
 // epoch to reconcile, because there is no outside publisher.
 //
@@ -56,17 +56,16 @@ import "zettel/v1/zettel.proto";
 
 option go_package = "agentrepl/proto/frontend/v1;frontendv1";
 
-// THE SIDEBAR'S STREAMS. The roster is pushed as four independent streams,
+// THE SIDEBAR'S STREAMS. The roster is pushed as three independent streams,
 // each the daemon's resolved state of its own facts:
 //
-//   workspaces       WorkspaceRoster          open, backlog, threads, selection
-//   merge_queue      RosterMergeQueueSection  every repository's active queue
+//   workspaces       WorkspaceRoster          open (each merge queue a space), backlog, threads, selection
 //   recently_merged  RosterMergedSection      the merged band's summary only
 //   closed           RosterClosedRows         the closed, never-merged rows
 //
-// A change to one stream's facts resends that stream alone, so a queue move
-// redraws the queue and a row's status redraws the workspaces, and neither
-// resends the other. The workspaces stream splits once more: its TREE (the
+// A change to one stream's facts resends that stream alone, so a new merge
+// redraws the merged band and a row's status redraws the workspaces, and
+// neither resends the other. The workspaces stream splits once more: its TREE (the
 // spaces, order, tabs, folds and counts) and its ROWS (each
 // workspace's content, keyed by workspace) travel apart, so a change to one
 // row's content sends that row alone (RosterPush.rows), never the tree and
@@ -80,8 +79,7 @@ option go_package = "agentrepl/proto/frontend/v1;frontendv1";
 // THE CROSS-STREAM INVARIANT IS STRUCTURAL. Every stream is resolved by one
 // render under one lock, so a fact that moves a workspace between streams
 // (a workspace that merges leaves `workspaces` and raises
-// `recently_merged`'s counts; a merge that joins a queue enters
-// `merge_queue` beside its open row) changes every stream it touches in the
+// `recently_merged`'s counts) changes every stream it touches in the
 // SAME push. A client applies everything a push carries before it draws
 // anything, so it never draws one stream's side of a transition without
 // the other's.
@@ -127,13 +125,12 @@ message RosterPush {
   // in `rows`. UNSET when the tree is unchanged since the last push this
   // subscription was sent, so a row-only change leaves it out.
   optional WorkspaceRoster workspaces = 2;
-  // The MERGE QUEUE stream's whole snapshot: every repository's active
-  // queue, as the build before the merge queue space draws it in its Merge
-  // Queue section. SERVED FOR ONE RELEASE, for a page of that build during a
-  // handover: a page of this build draws the queue as its space
-  // (RosterOpenRowSpaceMergeQueue, RosterRow.queue) and never reads this
-  // stream. UNSET when unchanged.
-  optional RosterMergeQueueSection merge_queue = 3;
+  // `merge_queue` (3), the Merge Queue section's stream, is RETIRED and
+  // reserved: a repository's merge queue is a space of the workspaces stream
+  // (RosterOpenRowSpaceMergeQueue), and each merge's standing rides its row
+  // (RosterRow.queue).
+  reserved 3;
+  reserved "merge_queue";
   // The RECENTLY MERGED stream's whole snapshot: the band's header, fold and
   // per-repository summary, never a merged row. UNSET when unchanged.
   optional RosterMergedSection recently_merged = 4;
@@ -179,8 +176,8 @@ message RosterPushChange {
 // threads, the selection and the rail's chrome, complete and self-contained
 // once joined with its rows.
 //
-// It is one of the roster's four streams (RosterPush): the merge queue, the
-// recently merged summary and the closed rows are streams of their own, and a
+// It is one of the roster's three streams (RosterPush): the recently merged
+// summary and the closed rows are streams of their own, and a
 // merged workspace is in none. On the wire its rows carry their identity alone
 // and their content rides beside it (RosterPush.rows); a reader's joined copy
 // has every row whole.
@@ -794,6 +791,19 @@ message RosterOpenRowSpaceMergeQueue {
   // release control, as an evicted member's row carries its re-enqueue
   // control. UNSET while no escalation holds the queue.
   optional RosterOpenRowSpaceMergeQueueEscalation escalation = 5;
+  // THE SPACE'S COUNT, drawn bare after the header's name ("Merge queue 6"),
+  // folded or not: how many members the space holds, the lead's own
+  // workspaces and every merge standing on the queue alike. Always set by
+  // this build; UNSET from a daemon of the previous build, whose header the
+  // page draws with no count through a handover.
+  RosterOpenRowSpaceMergeQueueCount count = 6;
+}
+
+// How many members a merge queue's space holds.
+message RosterOpenRowSpaceMergeQueueCount {
+  // The members, every row drawn directly in the space. Never 0: a space
+  // with no member is not drawn.
+  uint32 members = 1;
 }
 
 // An escalated deploy check holding the queue.
@@ -807,6 +817,48 @@ message RosterOpenRowSpaceMergeQueueEscalation {
 // The release control of an escalated deploy check. DELIBERATELY EMPTY: the
 // repository it releases is its header's key.
 message RosterOpenRowSpaceMergeQueueRelease {}
+
+// WHO PAUSED A QUEUE. THE ARM IS THE ASKER. Never unset.
+message RosterMergeQueuePauser {
+  oneof asker {
+    // The user, from the editor or the webapp.
+    RosterMergeQueuePauserUser user = 1;
+    // A workspace's agent, from `agent-repld`'s command line.
+    RosterMergeQueuePauserWorkspace workspace = 2;
+    // The daemon itself, holding the queue on a fault of the HOST: a merge's
+    // test gate whose runner could not be built or started (2026-11-14:
+    // "too many open files in system"). Nothing of the branch is judged; the
+    // merge's gate runs again from its start once the queue is resumed.
+    // (Added 2026-11-15.)
+    RosterMergeQueuePauserHost host = 3;
+    // The queue's deploy check holds it (owner ruling, 2026-11-22).
+    // (Added 2026-11-22.)
+    RosterMergeQueuePauserDeployCheck deploy_check = 4;
+  }
+}
+// The user paused the queue. DELIBERATELY EMPTY: the arm is the fact.
+message RosterMergeQueuePauserUser {}
+// The host's fault paused the queue.
+message RosterMergeQueuePauserHost {
+  // What the host could not do, drawn verbatim: the runner's own words.
+  string cause = 1;
+}
+// The queue's deploy check holds it: PRESENT from a deploy's start until the
+// merge queue lead approves a deploy, the whole of a remediation's gate,
+// landing and deploy included, since a remediation never releases the queue;
+// its own deploy owes the next check, which only the lead's approval
+// releases. The lead's own status says why the queue is held. Agent-repl's
+// own release of a check whose window holds no warning and no error, a
+// deploy that changed nothing, and the user's release of an escalation end it
+// too, unless a remediation finish stands. DELIBERATELY EMPTY: the arm is the
+// fact.
+message RosterMergeQueuePauserDeployCheck {}
+// A workspace's agent paused the queue.
+message RosterMergeQueuePauserWorkspace {
+  // The workspace's name as it stood when it paused the queue, drawn
+  // verbatim.
+  string name = 1;
+}
 
 // A running queue. DELIBERATELY EMPTY: the arm is the fact.
 message RosterOpenRowSpaceMergeQueueRunning {}
@@ -1554,9 +1606,8 @@ message RosterOpenSection {
   // `merge_queue_paused` (6) are RETIRED and reserved: they drew a toggle on
   // the section's header line between the repository sections' workspaces
   // and their merge queues, and colored it while a queue was paused. The
-  // merge queues are drawn in the Merge Queue section instead, each in its
-  // repository's group (RosterMergeQueueRepoGroup), which carries its own
-  // pause (RosterRepoMergeQueue.paused).
+  // merge queues are each drawn as their repository's merge queue space,
+  // which carries its own pause (RosterOpenRowSpaceMergeQueue.run).
   reserved 4, 5, 6;
   reserved "workspaces", "merge_queues", "merge_queue_paused";
 }
@@ -1604,550 +1655,6 @@ message RosterFoldHides {
   uint32 workspaces = 1;
 }
 
-
-// ---- The build before the merge queue space: the Merge Queue section, served for one release ----
-//
-// Every message from here to the next banner is read only by a page of the
-// build before the merge queue was a space, through the merge queue stream
-// (RosterPush.merge_queue), which this build still fills so such a page keeps
-// drawing its queue through a handover. A page of this build never reads
-// them: it draws the queue as its space (RosterOpenRowSpaceMergeQueue) and
-// each merge's standing on its row (RosterRow.queue).
-
-// ONE REPOSITORY'S MERGE QUEUE as its Merge Queue group draws it (owner
-// requests, 2026-10-25 and 2026-10-26): a small merge bubble for the merge at
-// the head of the line,
-// then every merge waiting behind it, in the order it will run -- the same
-// line agentrepl.v1.MergeQueueStatus.entries reads. A merge only REQUESTED,
-// its asking turn still running, is in no line and is not listed.
-//
-// EVERY MERGE IS A WORKSPACE LANDING ITS OWN BRANCH, credited to that
-// workspace and named by its name (RosterMergeQueueSubject.name).
-//
-// A queue whose line holds no merge and that remediates nothing is not drawn:
-// its repository has no group in the Merge Queue section, paused or not.
-message RosterRepoMergeQueue {
-  // Tag 1 (`rows`, every merge in line drawn as a workspace row) is RETIRED:
-  // the queue is drawn as its head and its waiting merges.
-  reserved 1;
-  reserved "rows";
-  // The merge at the head: the merge at the front of the line, the one
-  // merge running the queue's test gate (its testing slot). A LANDED MERGE
-  // WHOSE DEPLOY'S CHECK IS STILL OWED is the head, merging, its deploy stage
-  // live, until the check ends, and the front of the line is then the first
-  // of `waiting`: it holds the queue's head from its landing, so no front is
-  // admitted beside it. A queue is
-  // listed while its line holds a merge or a merge stands out of line, so a
-  // listed queue carries its head unless its line is empty and a merge
-  // stands out of line; an unset head anywhere else is malformed. (A failed
-  // merge no longer stands at the head of an empty line, owner request
-  // 2026-10-27: a repository leaves the section as soon as its line empties
-  // and nothing stands out of line.) A queue listed only for its `github`
-  // entries, with an empty line, carries no head either.
-  optional RosterMergeQueueHead head = 2;
-  // Every merge waiting behind the head, in the order it will run.
-  repeated RosterMergeQueueWaiting waiting = 3;
-  // PRESENT while the queue is paused: merges still join it, but nothing
-  // runs until it is resumed, or, held for its deploy check
-  // (RosterMergeQueuePauserDeployCheck), until the merge queue lead approves
-  // a deploy.
-  optional RosterMergeQueuePaused paused = 4;
-  // Tag 5 (`remediating`, every merge out of line as one list with no cap)
-  // is RETIRED (2026-11-11): a queue holds at most one merge fixing tests and
-  // at most one resolving conflicts, and the slots below say so.
-  reserved 5;
-  reserved "remediating";
-  // THE FIXING-TESTS SLOT (owner ruling, 2026-11-11): the one merge whose
-  // whole suite failed at the head and that fixes its tests out of line.
-  // UNSET while nobody holds the slot. It is in no place in line until its
-  // fixing turn ends, when it returns next after the merge being worked on.
-  // Drawn under the head, reading "fixing tests".
-  optional RosterMergeQueueFixingTests fixing_tests = 7;
-  // Tags 8 (`resolving_conflicts`, the one merge holding the
-  // resolving-conflicts slot) and 10 (`awaiting_resolving_conflicts`, the
-  // merges waiting for it) are RETIRED (owner ruling, 2026-11-14): resolving
-  // conflicts takes no slot, so every conflicted merge resolves at once and
-  // none waits.
-  reserved 8, 10;
-  reserved "awaiting_resolving_conflicts";
-  // EVERY MERGE RESOLVING CONFLICTS (owner ruling, 2026-11-14): each merge
-  // whose rebase conflicted -- at the head, or in the background while it
-  // waited -- and whose session resolves the conflicts out of line, all at
-  // once, in the order each stepped aside. Drawn under the head, each
-  // reading "resolving conflicts".
-  repeated RosterMergeQueueResolvingConflicts resolving_conflicts = 13;
-  // Every merge out of line WAITING FOR THE FIXING-TESTS SLOT, in the order
-  // it will be granted it: the holder's return grants the slot to the first.
-  // Nothing is handed their sessions while they wait. Empty while the slot is
-  // free (a merge stepping aside to a free slot takes it at once).
-  repeated RosterMergeQueueAwaitingFixingTests awaiting_fixing_tests = 9;
-  // THE GITHUB MERGE QUEUE'S SHARE: every workspace of this repository whose
-  // owned pull request stands in a GitHub merge queue, in the order GitHub
-  // will merge them. The daemon follows each owned pull request's queue and
-  // keeps these in step; a workspace only owns the pull request. Each is
-  // drawn at its GitHub place, which may skip numbers held by pull requests
-  // no workspace here owns. A queue listing only these carries no head.
-  repeated RosterMergeQueueGithubEntry github = 6;
-  // EVERY MERGE THAT LEFT THIS QUEUE WITHOUT LANDING and whose request still
-  // stands (agentrepl.v1.MergeQueueStatus.off_queue), oldest departure
-  // first, drawn below the queue under its own "off the queue" line: each by
-  // its name and why it left, with a control that puts it back in line as
-  // itself and one that discards it. A queue whose line is empty and that
-  // holds only these is still listed, with no head.
-  repeated RosterMergeQueueOffQueue off_queue = 11;
-  // The DEPLOY CHECK the queue waits on, drawn as a label beside the
-  // repository's name (repoconfig.v1.LifecycleConfig.deploy_checks). UNSET
-  // while no deploy owes one. A queue whose deploy owes one is listed even
-  // with nothing in line. (Added 2026-11-13.)
-  optional RosterMergeQueueMediation mediation = 12;
-}
-
-// A deploy check the queue waits on, drawn as one purple label beside the
-// repository's name in its group header (owner ruling, 2026-11-14):
-//
-//   ┌─ group header ─────────────────────────────────────┐
-//   │ doom   [RosterMergeQueueMediation label]   (37)    │
-//   └────────────────────────────────────────────────────┘
-//
-// The label's words are the standing's, fixed text the same for every
-// repository (owner ruling, 2026-11-16): `HOT-LOADING ZETTEL`, `ASSESSING
-// ZETTEL HEALTH`, `FIXING ZETTEL`, `TESTING ZETTEL FIXES` or
-// `ZETTEL NEEDS YOU`. A click
-// on it selects the repository's merge queue lead, the one workspace that
-// checks every deploy, fixes what it dispatches and settles an escalation
-// with the user, when one is made. Tag 1 (`subject`) is
-// RETIRED: no workspace is drawn as a queue row for the check. Tag 5
-// (`finishing`) is RETIRED: a finish's gate and landing are `testing`, its
-// deploy `waiting`, and a gate that sends the workspace back is `fixing`.
-message RosterMergeQueueMediation {
-  reserved 1, 5;
-  reserved "subject", "finishing";
-  // REQUIRED. Where the check stands; the arm IS the label's state.
-  oneof standing {
-    // A deploy is rolling out (`HOT-LOADING ZETTEL`): a landing's, or a
-    // landed fix's.
-    RosterMergeQueueMediationWaiting waiting = 2;
-    // The merge queue lead is checking the deploy (`ASSESSING ZETTEL HEALTH`).
-    RosterMergeQueueMediationChecking checking = 3;
-    // The merge queue lead is fixing what it found, or what its own
-    // finish's gate failed on (`FIXING ZETTEL`).
-    RosterMergeQueueMediationFixing fixing = 4;
-    // A remediation's or an escalation's finished fix runs its full gate
-    // and then lands (`TESTING ZETTEL FIXES`). The workspace itself stands
-    // by in the backlog meanwhile: this label is where it is shown.
-    RosterMergeQueueMediationTesting testing = 6;
-    // The check was escalated, and the queue waits on the user until the
-    // escalation's fix deploys and is approved or the user closes the
-    // escalation workspace (`ZETTEL NEEDS YOU`; owner ruling, 2026-11-16).
-    RosterMergeQueueMediationEscalated escalated = 7;
-  }
-}
-// HOT-LOADING ZETTEL.
-message RosterMergeQueueMediationWaiting {
-  // What a click on the label selects: the merge queue lead, which checks the
-  // deploy once it has rolled out. UNSET while the repository's first check
-  // rolls out, before its lead is made; the label is then not
-  // clickable.
-  optional RosterMergeQueueMediationTarget target = 1;
-}
-// ASSESSING ZETTEL HEALTH.
-message RosterMergeQueueMediationChecking {
-  // REQUIRED. What a click on the label selects: the merge queue lead,
-  // backlogged while it checks, which the selection shows.
-  RosterMergeQueueMediationTarget target = 1;
-}
-// FIXING ZETTEL.
-message RosterMergeQueueMediationFixing {
-  // REQUIRED. What a click on the label selects: the merge queue lead.
-  RosterMergeQueueMediationTarget target = 1;
-}
-// TESTING ZETTEL FIXES.
-message RosterMergeQueueMediationTesting {
-  // REQUIRED. What a click on the label selects: the merge queue lead, whose
-  // fix is being tested while it stands by in the backlog.
-  RosterMergeQueueMediationTarget target = 1;
-}
-// ZETTEL NEEDS YOU.
-message RosterMergeQueueMediationEscalated {
-  // What a click on the label selects: the merge queue lead, where the user
-  // settles the check. UNSET only when the repository has no lead
-  // recorded; the label is then not clickable.
-  optional RosterMergeQueueMediationTarget target = 1;
-}
-// The workspace a click on the label selects, handed back unchanged in the
-// selection (agentrepl.v1.SelectWorkspaceRequest).
-message RosterMergeQueueMediationTarget {
-  // REQUIRED. The workspace at work on the check.
-  workspace.v1.WorkspaceRef workspace = 1;
-}
-
-// ONE MERGE OFF ITS QUEUE, drawn as a row:
-//
-//   ┌─ RosterMergeQueueOffQueue ───────────────────────────┐
-//   │ name (RosterMergeQueueSubject)   cause   [↺] [✕]     │
-//   └──────────────────────────────────────────────────────┘
-//      RosterMergeQueueOffQueueCause ─┘  Requeue ┘   └ Discard
-message RosterMergeQueueOffQueue {
-  // The merge's name and the workspace a click on it selects, as every
-  // merge of the queue is drawn (RosterMergeQueueSubject).
-  RosterMergeQueueSubject subject = 1;
-  // Why it left the queue, drawn beside its name.
-  RosterMergeQueueOffQueueCause cause = 2;
-  // The control that puts it back in line, at the back.
-  RosterMergeQueueOffQueueRequeue requeue = 3;
-  // The control that ends its request.
-  RosterMergeQueueOffQueueDiscard discard = 4;
-}
-// Why the merge left its queue, in the sidebar's words ("evicted", "failed",
-// "restart failed"), drawn verbatim and resolved by the daemon
-// from agentrepl.v1.MergeQueueStatusOffQueueCause.
-message RosterMergeQueueOffQueueCause {
-  string text = 1;
-}
-// The requeue control: a click sends agentrepl.v1.RequeueMerge for `merge`,
-// placed at the back, asked by the user.
-message RosterMergeQueueOffQueueRequeue {
-  // The merge's own workspace, echoed verbatim in the request.
-  workspace.v1.WorkspaceRef merge = 1;
-}
-// The discard control: a click sends agentrepl.v1.DiscardMerge for `merge`,
-// asked by the user.
-message RosterMergeQueueOffQueueDiscard {
-  // The merge's own workspace, echoed verbatim in the request.
-  workspace.v1.WorkspaceRef merge = 1;
-}
-
-// One workspace whose owned pull request stands in a GitHub merge queue.
-message RosterMergeQueueGithubEntry {
-  RosterMergeQueueSubject subject = 1;
-  // Its place in the GitHub merge queue, drawn beside its name.
-  RosterMergeQueueGithubPlace place = 2;
-  // When the pull request entered the GitHub merge queue, epoch ms. The
-  // client ticks how long it has stood there from it. Never zero.
-  int64 queued_at_ms = 3;
-}
-
-// A pull request's place in its GitHub merge queue, drawn "#3 of 5".
-message RosterMergeQueueGithubPlace {
-  // 1-based: 1 is the entry GitHub merges next.
-  uint32 place = 1;
-  // How many entries the GitHub queue holds, every pull request included.
-  // At least `place`.
-  uint32 total = 2;
-}
-
-// The merge holding the fixing-tests slot.
-message RosterMergeQueueFixingTests {
-  RosterMergeQueueSubject subject = 1;
-  // Tag 2 (`since_ms`, when the merge took the slot) is RETIRED: the line's
-  // clock is `clock`, which counts the merge's whole active stretch.
-  reserved 2;
-  reserved "since_ms";
-  // How long the merge has been active: fixing its tests is active work, so
-  // its clock is always an active one.
-  RosterMergeQueueActiveClock clock = 3;
-}
-
-// One merge resolving its rebase's conflicts out of line.
-message RosterMergeQueueResolvingConflicts {
-  RosterMergeQueueSubject subject = 1;
-  // Tag 2 (`since_ms`, when the merge stepped aside to resolve) is RETIRED:
-  // the line's clock is `clock`.
-  reserved 2;
-  reserved "since_ms";
-  // How long the merge has been active: resolving conflicts is active work,
-  // so its clock is always an active one.
-  RosterMergeQueueActiveClock clock = 3;
-}
-
-// One merge out of line waiting for the fixing-tests slot.
-message RosterMergeQueueAwaitingFixingTests {
-  RosterMergeQueueSubject subject = 1;
-  // Tag 2 (`since_ms`, when it stepped aside to wait) is RETIRED: the line's
-  // clock is `clock`.
-  reserved 2;
-  reserved "since_ms";
-  // How long the merge has waited: awaiting the slot is waiting, so its
-  // clock is always a waiting one, which carries the waiting it did before
-  // its last active stretch.
-  RosterMergeQueueWaitingClock clock = 3;
-}
-
-// ---- Merge clocks: how long a merge has been active, or has waited ----
-//
-// THE OWNER'S RULE (2026-11-16): a merge is ACTIVE while it rebases, runs its
-// tests, fixes its tests or resolves its conflicts -- the admitted head, the
-// merge fixing tests, and every merge resolving conflicts -- and WAITING
-// otherwise: in line behind the head, at the head before it is admitted, or
-// awaiting the fixing-tests slot. An active merge's clock counts from 0 at
-// the moment it became active. A waiting merge's clock counts its whole
-// waiting time: the waiting it did before its last active stretch, and the
-// waiting since, never the active stretch between them. So a merge that
-// waited 40 minutes, was active for 10, and waits again reads 40m and counts
-// on.
-//
-// The daemon owns every instant and duration here. Each is durable on the
-// merge's queue entry, written in the same store write that changed the
-// merge's standing, so a restart, a rollout or a handover reads the same
-// clock, and a merge a restart returns to its place before it took a step
-// stays active across the restart. The client only counts on from what it
-// is given.
-
-// The clock of a merge at active work.
-message RosterMergeQueueActiveClock {
-  // When the merge's current active stretch began, epoch ms. The clock reads
-  // now minus this. A move from one kind of active work to another (the head
-  // stepping aside to fix its tests) continues the stretch. Never zero.
-  int64 active_since_ms = 1;
-}
-
-// The clock of a waiting merge.
-message RosterMergeQueueWaitingClock {
-  // When the merge's current waiting stretch began, epoch ms: when it was put
-  // in line, or when its last active stretch ended. Never zero.
-  int64 waiting_since_ms = 1;
-  // The waiting the merge did before its current waiting stretch, in ms:
-  // every earlier waiting stretch, summed, with no active stretch counted.
-  // The clock reads this plus (now minus `waiting_since_ms`). Zero for a
-  // merge that has not been active since it was put in line.
-  int64 waited_before_ms = 2;
-}
-
-// The head's clock: the head is active once admitted and waits before.
-message RosterMergeQueueHeadClock {
-  // Whether the head is at active work or waiting; the set arm is the
-  // stretch it is in. It follows the merge's activity, not `standing`
-  // alone: a head a restart returned to its place before it took a step
-  // stands waiting to be admitted again, and stays active.
-  oneof stretch {
-    // The head is active: admitted, or held active across a restart.
-    RosterMergeQueueActiveClock active = 1;
-    // The head waits to be admitted.
-    RosterMergeQueueWaitingClock waiting = 2;
-  }
-}
-
-// The queue is paused: when, by whom, and whether the pause was a hard stop.
-// The sidebar draws the repository's label in the error red and the queue's
-// merge glyphs in `render-colors.json#paused_merge_mark`'s ink while it
-// stands, says who paused it and when on the label's hover, and resumes the
-// queue on a click of the label (owner request, 2026-10-27). A queue held
-// only for its deploy check (`by` is `deploy_check`) is drawn the same, but a
-// resume cannot release that hold, so its toggle asks for a real pause, as a
-// running queue's does.
-//
-// A REAL PAUSE IS DRAWN OVER A DEPLOY CHECK'S HOLD: while the user, the host
-// or a workspace's agent paused a queue its deploy check also holds, this
-// message names that pause, and the check's hold is read from the
-// RosterMergeQueueMediation label beside the repository's name.
-message RosterMergeQueuePaused {
-  // When the queue was paused, epoch ms. A paused head's clock stops here.
-  // UNSET for a pause recorded before the daemon kept its instant
-  // (2026-10-27); the head's clock is then not drawn. For a deploy check's
-  // hold it is when the hold began: the first deploy of the chain whose check
-  // holds the queue, or the remediation finish's first finish when it began
-  // with no check owed, whichever came first.
-  optional int64 paused_at_ms = 1;
-  // Who paused the queue. UNSET for a pause recorded before the daemon kept
-  // who asked (2026-10-27).
-  optional RosterMergeQueuePauser by = 2;
-  // TRUE for a hard stop (agentrepl.v1.UpdateMergeQueuePause.hard): the work
-  // the queue's merges were doing was stopped too. Always FALSE for a deploy
-  // check's hold, which suspends merges at their step as a pause does.
-  bool hard = 3;
-}
-
-// WHO PAUSED A QUEUE. THE ARM IS THE ASKER. Never unset.
-message RosterMergeQueuePauser {
-  oneof asker {
-    // The user, from the editor or the webapp.
-    RosterMergeQueuePauserUser user = 1;
-    // A workspace's agent, from `agent-repld`'s command line.
-    RosterMergeQueuePauserWorkspace workspace = 2;
-    // The daemon itself, holding the queue on a fault of the HOST: a merge's
-    // test gate whose runner could not be built or started (2026-11-14:
-    // "too many open files in system"). Nothing of the branch is judged; the
-    // merge's gate runs again from its start once the queue is resumed.
-    // (Added 2026-11-15.)
-    RosterMergeQueuePauserHost host = 3;
-    // The queue's deploy check holds it (owner ruling, 2026-11-22).
-    // (Added 2026-11-22.)
-    RosterMergeQueuePauserDeployCheck deploy_check = 4;
-  }
-}
-// The user paused the queue. DELIBERATELY EMPTY: the arm is the fact.
-message RosterMergeQueuePauserUser {}
-// The host's fault paused the queue.
-message RosterMergeQueuePauserHost {
-  // What the host could not do, drawn verbatim: the runner's own words.
-  string cause = 1;
-}
-// The queue's deploy check holds it: PRESENT from a deploy's start until the
-// merge queue lead approves a deploy, the whole of a remediation's gate,
-// landing and deploy included, since a remediation never releases the queue;
-// its own deploy owes the next check, which only the lead's approval
-// releases. The reason the queue is held is drawn by the
-// RosterMergeQueueMediation label beside the repository's name. Agent-repl's
-// own release of a check whose window holds no warning and no error, a
-// deploy that changed nothing, and the user's release of an escalation end it
-// too, unless a remediation finish stands. DELIBERATELY EMPTY: the arm is the
-// fact.
-message RosterMergeQueuePauserDeployCheck {}
-// A workspace's agent paused the queue.
-message RosterMergeQueuePauserWorkspace {
-  // The workspace's name as it stood when it paused the queue, drawn
-  // verbatim.
-  string name = 1;
-}
-
-// The name a merge in the queue is drawn under, which workspace it is
-// credited to, and where a click on it goes.
-message RosterMergeQueueSubject {
-  // The workspace landing its own branch (see RosterRepoMergeQueue). A click
-  // selects it.
-  workspace.v1.WorkspaceRef workspace = 1;
-  // The merge's name, drawn verbatim: the landing workspace's name.
-  string name = 2;
-  // The merge bubble's head row on the credited workspace's root feed, which
-  // a click brings on screen and opens once that workspace is selected
-  // (agentrepl.v1.SelectWorkspaceRequest.reveal). UNSET for a
-  // merge this daemon holds no bubble identity for; a click then only
-  // selects.
-  optional FeedId reveal = 3;
-  // Tags 4 (`mode`, sync or async) and 5 (`merge`, the hidden merge
-  // workspace an async merge stood under) are RETIRED with the async merge:
-  // every merge is `workspace` landing its own branch, which every ask the
-  // sidebar makes about it names.
-  reserved 4, 5;
-  reserved "mode", "merge";
-}
-
-
-// THE HEAD OF THE QUEUE, drawn as a small merge bubble: who it is, the stages
-// it has been through, and where it stands.
-message RosterMergeQueueHead {
-  RosterMergeQueueSubject subject = 1;
-  // The merge's stages so far, in the order each began, read from the
-  // merge's ledger: one per top-level tab of its bubble, the rebasing and
-  // the tests tab each drawn once over all its rounds (a conflict resolution
-  // is part of the rebasing stage and a fixing attempt part of the tests
-  // stage). A rebase the merge had while it waited in line (a waiting
-  // member's rebase, after an earlier landing) is part of its rebasing stage
-  // too, so that stage can begin before the queue stage, which begins only at
-  // admission. Empty while the merge has not been admitted.
-  repeated RosterMergeQueueStage stages = 2;
-  // WHERE THE HEAD STANDS. THE ARM IS THE STANDING. Never unset.
-  oneof standing {
-    // At the front of the line, not yet admitted: the queue is paused, or
-    // its admission has not run yet.
-    RosterMergeQueueHeadWaiting waiting = 3;
-    // Being worked on.
-    RosterMergeQueueHeadMerging merging = 4;
-  }
-  // Tag 5 (`failed`, the failed merge standing at the head of an empty line)
-  // is RETIRED (2026-10-27): a queue whose line is empty is not listed.
-  reserved 5;
-  reserved "failed";
-  // Tag 6 (`head_since_ms`, when the merge took the head slot) is RETIRED:
-  // the head's clock is `clock`, which reads from 0 as the head is admitted
-  // rather than as it reaches the front.
-  reserved 6;
-  reserved "head_since_ms";
-  // How long the head has been active, or has waited. Drawn on its name
-  // line, stopped at the pause while its queue is paused. Never unset.
-  RosterMergeQueueHeadClock clock = 7;
-}
-
-// The head waits at the front of the line.
-message RosterMergeQueueHeadWaiting {
-  // Tag 1 (`queued_at_ms`, when the merge was put in line) is RETIRED: how
-  // long the head has waited is its clock (RosterMergeQueueHead.clock).
-  reserved 1;
-  reserved "queued_at_ms";
-}
-
-// The head is being worked on.
-message RosterMergeQueueHeadMerging {
-  // Tag 1 (`step`, the daemon's words for the step the merge stood on) is
-  // RETIRED (2026-11-09): the head's card draws no status line, its stage
-  // strip (RosterMergeQueueHead.stages) already naming the step it stands on.
-  reserved 1;
-  reserved "step";
-  // Tag 2 (`suspended`, present while a paused queue's head ran no turn) is
-  // RETIRED (2026-11-16): the head's stages carry its hold themselves
-  // (RosterMergeQueueStageHeld), drawn from the merge's one view, so the
-  // card no longer judges the pause a second way.
-  reserved 2;
-  reserved "suspended";
-}
-
-// ONE STAGE of the head's merge.
-message RosterMergeQueueStage {
-  // The stage's words ("queue", "rebasing", "tests", "committing"), drawn
-  // verbatim.
-  string label = 1;
-  // The 1-based round of a stage drawn once per round (a second committing
-  // is "committing (2)"); the client decorates rounds beyond the first and
-  // draws nothing for round 1. Always 1 for the rebasing and the tests stage.
-  uint32 round = 2;
-  // THE ARM IS THE STAGE'S STATE. Never unset.
-  oneof state {
-    RosterMergeQueueStageLive live = 3;
-    RosterMergeQueueStageSucceeded succeeded = 4;
-    RosterMergeQueueStageFailed failed = 5;
-    // The stage would run but stands still: its merge is suspended at it, or
-    // its queue holds every merge in it (a pause, a handover, a deploy
-    // check). Drawn grey, never ticking as live.
-    RosterMergeQueueStageHeld held = 6;
-  }
-}
-// The stage is held.
-message RosterMergeQueueStageHeld {
-  // When the stage began, epoch ms.
-  int64 started_at_ms = 1;
-  // When its merge was suspended at it, epoch ms; 0 when the queue's hold
-  // holds it, which names no instant of its own.
-  int64 held_since_ms = 2;
-}
-// The stage is running.
-message RosterMergeQueueStageLive {
-  // When it began, epoch ms. The client ticks its elapsed time from it.
-  int64 started_at_ms = 1;
-}
-// The stage ended and succeeded.
-message RosterMergeQueueStageSucceeded {
-  int64 started_at_ms = 1;
-  int64 ended_at_ms = 2;
-}
-// The stage ended and did not succeed: it failed, the merge started over from
-// it because its target moved, or the merge was abandoned during it.
-message RosterMergeQueueStageFailed {
-  int64 started_at_ms = 1;
-  int64 ended_at_ms = 2;
-}
-
-// ONE MERGE WAITING behind the head: IDENTITY AND ORDER ONLY. Who it is
-// (its subject) and how long it has waited, which no move changes; its
-// order is its place in RosterRepoMergeQueue.waiting. Nothing about it is
-// resolved per member as UI state, so a queue that moves reorders this list
-// and changes nothing inside any entry.
-message RosterMergeQueueWaiting {
-  // The merge's name, the workspace it is credited to, and the merge itself.
-  RosterMergeQueueSubject subject = 1;
-  // Tag 2 (`queued_at_ms`, when it was put in line) is RETIRED: its row's
-  // clock is `clock`, which leaves out any active stretch the merge had.
-  reserved 2;
-  reserved "queued_at_ms";
-  // How long the merge has waited: a merge in line behind the head is
-  // waiting, so its clock is always a waiting one.
-  RosterMergeQueueWaitingClock clock = 6;
-  // Tag 3 (`placed_at_front`, drawn as a "front" label), tag 4 (`racing`, a
-  // merge worked on behind the head) and tag 5 (`placement`, front or
-  // returned) are RETIRED (2026-11-11): the sidebar draws no "front" and no
-  // "returned", and the queue races no more.
-  reserved 3, 4, 5;
-  reserved "placed_at_front", "racing", "placement";
-}
 
 // ---- Shared keys ----
 
@@ -2225,9 +1732,8 @@ message RosterRepoKey {
 //     repo-b (1 today, last 1h ago)            RosterMergedRepoGroup
 //
 // SPLIT FROM THE MERGE QUEUE (owner request, 2026-11-01): a repository's
-// queue is drawn in its group in the Merge Queue section
-// (RosterMergeQueueSection), and its settled merges in its group here, the
-// two sections' groups drawn alike.
+// queue is drawn as its merge queue space (RosterOpenRowSpaceMergeQueue), and
+// its settled merges in its group here.
 //
 // A SECTION WITH NO GROUPS IS NOT DRAWN: the wire always carries it, and the
 // client leaves it out of the rail until a workspace has merged.
@@ -2239,7 +1745,7 @@ message RosterMergedSection {
   // whose merges are not all loaded, since its rows are paged on demand
   // (agentrepl.v1.ListMergedWorkspaces) and the count is then the only
   // account of the merges not drawn. The section is drawn directly under the
-  // Merge Queue section, above the Backlog section.
+  // Open section, above the Backlog section.
   RosterSectionHeader header = 1;
   reserved 2;
   reserved "rows";
@@ -2269,9 +1775,9 @@ message RosterMergedSection {
   repeated RosterMergedKeyTarget key_targets = 13;
   // Tags 6 (`queues`, every queue listed above the merged groups) and 7
   // (`merged_label`, the "Recently Deployed" heading over the merged groups)
-  // are RETIRED (owner request, 2026-10-31); the queues are the Merge Queue
-  // section's (RosterMergeQueueSection), and each group's header names its
-  // repository.
+  // are RETIRED (owner request, 2026-10-31); each queue is its repository's
+  // merge queue space (RosterOpenRowSpaceMergeQueue), and each group's
+  // header names its repository.
   reserved 6, 7;
   reserved "queues", "merged_label";
   // Tag 9 (`queue_label`, the "Deploy Queue" heading over the queues) is
@@ -2280,7 +1786,7 @@ message RosterMergedSection {
   reserved "queue_label";
   // Tag 8 (`merge_queue_paused`, the section-wide pause marker) is RETIRED
   // (2026-10-27): each queue carries its own pause
-  // (RosterRepoMergeQueue.paused), drawn on its own group.
+  // (RosterOpenRowSpaceMergeQueue.run), drawn on its own space.
   reserved 8;
   reserved "merge_queue_paused";
   // WHETHER THE BAND IS FOLDED. DAEMON-HELD (UpdateSidebarView), because a
@@ -2370,8 +1876,8 @@ message RosterMergedRepoGroup {
   // set.
   RosterMergedRepoGroupSummary summary = 9;
   // Tags 7 and 8 (the `activity` oneof: `queued`, `idle`) are RETIRED (owner
-  // request, 2026-11-01): a repository's queue is drawn in its
-  // RosterMergeQueueRepoGroup, in the Merge Queue section.
+  // request, 2026-11-01): a repository's queue is drawn as its merge queue
+  // space (RosterOpenRowSpaceMergeQueue).
   reserved 7, 8;
   reserved "queued", "idle";
 }
@@ -2417,101 +1923,6 @@ message RosterMergedRepoGroupRecentMerge {
 message RosterMergedRepoGroupHeader {
   // The repository's display name, as its repository's space header draws it.
   RosterLabel label = 1;
-}
-
-// SERVED FOR ONE RELEASE, to a page of the build before the merge queue
-// space only (see the banner above RosterRepoMergeQueue); this build's pages
-// draw no Merge Queue section.
-//
-// The Merge Queue section (owner request, 2026-11-01; it was the Deploys
-// section's queues): header and one group per repository whose queue is
-// active. It has no key of its own -- the roster carries exactly one, so its
-// fold identity is fixed.
-//
-// IT IS THE MERGE QUEUE STREAM's snapshot (RosterPush.merge_queue), split in
-// two: the ACTIVE members (the head running its tests or rebasing, the merge
-// fixing its tests, the merges resolving conflicts) carry their full detail,
-// and the WAITING members (RosterMergeQueueWaiting) carry only who they are
-// and, by their place in the list, their order. QUEUE POSITION LIVES HERE AND
-// IN NO ROW: a merge that moves in line changes this one snapshot, never the
-// row of any workspace queued in it.
-//
-//   ▾ Merge Queue                            RosterMergeQueueSection
-//     repo-a                                   RosterMergeQueueRepoGroup → header
-//       ⟳ head-row      rebasing 3/7             queue → RosterRepoMergeQueue
-//       • waiting-row                            RosterMergeQueueWaiting
-//
-// A SECTION WITH NO GROUPS IS NOT DRAWN: the wire always carries it, and the
-// client leaves it out of the rail until a queue is active.
-message RosterMergeQueueSection {
-  // The section's label, "Merge Queue", drawn in the purple of a merge in
-  // progress whatever its queues stand at. The section is drawn directly
-  // under the Open section, above the Recently Merged section. It carries NO
-  // COUNT (its `count` is unset).
-  RosterSectionHeader header = 1;
-  // One group per repository whose queue is active (its line holds a merge
-  // or a merge remediates out of line), in the repository sections' order
-  // (by repository name, then id). A repository whose queue is not active
-  // has no group: a paused queue that holds nothing is not active. A group
-  // is drawn whichever way its repository section is folded.
-  repeated RosterMergeQueueRepoGroup groups = 2;
-  // WHETHER THE SECTION IS FOLDED. DAEMON-HELD (UpdateSidebarView), so every
-  // page draws the same fold. Never folded or unfolded by anyone, it is
-  // EXPANDED, so a merge in flight is in sight. Never unset on the wire.
-  oneof fold {
-    // The queues are shown.
-    RosterMergeQueueSectionExpanded expanded = 3;
-    // The queues are hidden; the header stays.
-    RosterMergeQueueSectionCollapsed collapsed = 4;
-  }
-  // THE SECTION'S HEIGHT. DAEMON-HELD (agentrepl.v1.UpdateSidebarView's
-  // size_sections), so every page draws the same sections, set by dragging
-  // the rule above or below the section. Never sized by anyone, it is
-  // FITTED. Never unset on the wire.
-  oneof height {
-    // The page fits the Merge Queue section by its share of the rail (band-fit.ts).
-    RosterMergeQueueSectionFitted fitted = 5;
-    // The Merge Queue section shows the number of lines the user dragged it to.
-    RosterMergeQueueSectionSized sized = 6;
-  }
-}
-
-// An expanded Merge Queue section. DELIBERATELY EMPTY: the arm is the fact.
-message RosterMergeQueueSectionExpanded {}
-
-// A collapsed Merge Queue section. DELIBERATELY EMPTY: the arm is the fact.
-message RosterMergeQueueSectionCollapsed {}
-
-// A Merge Queue section the page fits by its share of the rail. DELIBERATELY EMPTY: the
-// arm is the fact.
-message RosterMergeQueueSectionFitted {}
-
-// A Merge Queue section sized by hand: its viewport shows this many of its first lines
-// (a row, a folded header, a queue's card), or every line it holds when it
-// holds fewer. A rail too short for every sized section shrinks them, the
-// lowest first, before the Open section shows a line fewer than none.
-message RosterMergeQueueSectionSized {
-  // How many lines the viewport shows; 0 shows the header alone.
-  uint32 lines = 1;
-}
-
-// ONE REPOSITORY inside the Merge Queue section: its header and its queue.
-//
-// THE GROUP IS OPEN UNTIL ITS HEADER IS CLICKED: a click folds or opens it
-// on that page alone, and the group opens again the moment its queue's line
-// changes or the user leaves the rail. The fold is the page's own, never the
-// daemon's. A double click on the header pauses a running queue or resumes a
-// paused one.
-message RosterMergeQueueRepoGroup {
-  // The repository's stable identity, the same key its repository's space
-  // carries (RosterOpenRowSpaceRepository.key), and the repository a pause or a resume names.
-  RosterRepoKey key = 1;
-  // The group's header box: the repository's label, drawn as a Recently
-  // Merged group's is.
-  RosterMergedRepoGroupHeader header = 2;
-  // The repository's queue: its head, its repair slots and the merges
-  // awaiting them, the merges waiting, and its pause. Always set.
-  RosterRepoMergeQueue queue = 3;
 }
 
 // The backlog: header and rows. It has no key of its own --

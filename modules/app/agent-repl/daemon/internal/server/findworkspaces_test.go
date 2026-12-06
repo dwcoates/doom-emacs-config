@@ -41,7 +41,6 @@ func findRoster(openStatus func(*frontendv1.RosterRow)) *frontendv1.RosterPush {
 		Revision: 7,
 		Workspaces: &frontendv1.WorkspaceRoster{Repository: &frontendv1.RosterRepositoryView{
 			Spaces: []*frontendv1.RosterOpenRow{{Row: open}}}},
-		MergeQueue:     &frontendv1.RosterMergeQueueSection{},
 		RecentlyMerged: &frontendv1.RosterMergedSection{},
 		Closed:         &frontendv1.RosterClosedRows{},
 	}

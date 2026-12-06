@@ -2018,7 +2018,7 @@ describe("the rail lets go of what the pointer raised when the user leaves it", 
   });
 });
 
-describe("mounting the rail: the roster's four streams", () => {
+describe("mounting the rail: the roster's three streams", () => {
   afterEach(settleOwedDragClick);
   /** The rail mounted on a stream the test pushes into, over a daemon also answering IMPL (`MERGED_BAND`'s pages unless said). */
   function mountStreams(impl: Partial<ServiceImpl<typeof AgentRepl>> = listMergedFrom([MERGED_BAND]), failures: FailureSink = SINK) {
@@ -2092,8 +2092,8 @@ describe("mounting the rail: the roster's four streams", () => {
     const rail = mountStreams();
     await rail.push(every("before"));
     const open = rail.host.querySelector(".open-section");
-    // Act: the merge queue stream alone.
-    await rail.push(pushOf(roster({ revision: 2n }), ["merge_queue"]));
+    // Act: the recently merged stream alone.
+    await rail.push(pushOf(roster({ revision: 2n }), ["recently_merged"]));
     // Assert
     expect(rail.host.querySelector(".open-section") === open).toBe(true);
     rail.dispose();
@@ -2106,10 +2106,10 @@ describe("mounting the rail: the roster's four streams", () => {
     const capture = captureLogRecords("debug");
     // Act: two pushes, one frame.
     rail.push(pushOf(every("after", 2n), ["workspaces"])).catch(() => undefined);
-    await rail.push(pushOf(roster({ revision: 3n }), ["merge_queue"]));
+    await rail.push(pushOf(roster({ revision: 3n }), ["recently_merged"]));
     // Assert
     const draws = (await forwardedRecords(capture)).filter((r) => r.operation === "sidebar.roster");
-    expect([draws.map((r) => r.context?.changed_streams), nameOf(rail.host)]).toEqual([[["workspaces", "merge_queue"]], "after"]);
+    expect([draws.map((r) => r.context?.changed_streams), nameOf(rail.host)]).toEqual([[["workspaces", "recently_merged"]], "after"]);
     rail.dispose();
   });
 

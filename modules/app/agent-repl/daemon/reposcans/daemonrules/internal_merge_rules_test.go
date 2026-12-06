@@ -1141,8 +1141,8 @@ func TestTheMergesViewIsDrawnThroughOnePath(t *testing.T) {
 		{needle: "tabRow(ws, lease, key, tab)", want: []string{"tabs.go:upsertTab"}},
 		{needle: "o.upsertTab(", want: []string{"bubbleview.go:republishBubbles", "tabs.go:publishTab"}},
 		{needle: "renderTab(", want: []string{"bubbleview.go:republishBubbles", "tabs.go:publishTab"}},
-		{needle: "RosterMergeQueueStage{", want: []string{"rosterstages.go:rosterStages"}},
-		{needle: "RosterMergeQueueStage_Held{", want: []string{"rosterstages.go:rosterStages"}},
+		{needle: "RosterRowDetailMergeStage{", want: []string{"rosterstages.go:rosterStages"}},
+		{needle: "RosterRowDetailMergeStage_Held{", want: []string{"rosterstages.go:rosterStages"}},
 		{needle: "FeedMergeTabHeld{", want: []string{"bubbleview.go:renderTab"}},
 		{needle: "facts.Held =", want: []string{"orchestrator.go:publish"}},
 		{needle: "viewOf(", want: []string{"rosterstages.go:stagesOf"}},
@@ -1251,7 +1251,7 @@ func tabledCauseNames(t *testing.T) []string {
 // TestTheExitCauseTableNamesEveryDeclaredCause holds the merge package's
 // exitCauses table to every cause constant it declares, so each one is given
 // its one fate (merge.TestEveryExitCauseKeepsOrEndsItsRequest): a cause with
-// no fate would reach OffQueueWords undeclared and panic the daemon.
+// no fate would reach OffQueueCause undeclared and panic the daemon.
 func TestTheExitCauseTableNamesEveryDeclaredCause(t *testing.T) {
 	// Act
 	declared := declaredCauseNames(t)

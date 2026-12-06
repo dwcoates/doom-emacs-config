@@ -8,7 +8,7 @@ import (
 )
 
 // MergeQueuePause is one repository's standing pause
-// (frontend.v1.RosterMergeQueuePaused): when it began, who asked for it,
+// (frontend.v1.RosterOpenRowSpaceMergeQueuePaused): when it began, who asked for it,
 // whether it was a hard stop, and whether it was made to land a change.
 type MergeQueuePause struct {
 	// At is when the queue was paused. Zero for a pause recorded before its

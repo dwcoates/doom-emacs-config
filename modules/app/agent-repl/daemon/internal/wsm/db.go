@@ -582,9 +582,6 @@ type DB interface {
 	// SetMergedSectionFolded records whether the Recently Merged section is
 	// collapsed.
 	SetMergedSectionFolded(ctx context.Context, folded bool) error
-	// SetMergeQueueSectionFolded records whether the Merge Queue section is
-	// collapsed.
-	SetMergeQueueSectionFolded(ctx context.Context, folded bool) error
 	// SetBacklogFolded records whether the backlog is
 	// collapsed.
 	SetBacklogFolded(ctx context.Context, folded bool) error

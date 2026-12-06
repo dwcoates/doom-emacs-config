@@ -52,7 +52,7 @@ func heldRevision(held *frontendv1.RosterPush) string {
 }
 
 func holdWhole(push *frontendv1.RosterPush) (*frontendv1.RosterPush, error) {
-	if push.Workspaces == nil || push.MergeQueue == nil || push.RecentlyMerged == nil || push.Closed == nil {
+	if push.Workspaces == nil || push.RecentlyMerged == nil || push.Closed == nil {
 		return nil, fmt.Errorf("the whole roster push at revision %d leaves a stream unset", push.GetRevision())
 	}
 	tree, err := Join(push.Workspaces, RowsByID(push.GetRows()))
@@ -62,7 +62,6 @@ func holdWhole(push *frontendv1.RosterPush) (*frontendv1.RosterPush, error) {
 	return &frontendv1.RosterPush{
 		Revision:       push.GetRevision(),
 		Workspaces:     tree,
-		MergeQueue:     push.MergeQueue,
 		RecentlyMerged: push.RecentlyMerged,
 		Closed:         push.Closed,
 	}, nil
@@ -72,12 +71,8 @@ func holdChange(held, push *frontendv1.RosterPush) (*frontendv1.RosterPush, erro
 	out := &frontendv1.RosterPush{
 		Revision:       push.GetRevision(),
 		Workspaces:     held.GetWorkspaces(),
-		MergeQueue:     held.GetMergeQueue(),
 		RecentlyMerged: held.GetRecentlyMerged(),
 		Closed:         held.GetClosed(),
-	}
-	if q := push.GetMergeQueue(); q != nil {
-		out.MergeQueue = q
 	}
 	if m := push.GetRecentlyMerged(); m != nil {
 		out.RecentlyMerged = m

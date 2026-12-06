@@ -11,7 +11,6 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/resolve/footer"
-	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/wsm"
 )
 
@@ -349,26 +348,26 @@ func TestTheGateFailsHardForARunNotHoldingTheTestingSlot(t *testing.T) {
 	}
 }
 
-func TestRosterRepair(t *testing.T) {
+func TestRepairOf(t *testing.T) {
 	cases := []struct {
 		slot wsm.MergeSlot
-		want sidebar.QueueRepair
+		want QueueRepair
 	}{
-		{slot: wsm.MergeSlotNone, want: sidebar.RepairNone},
-		{slot: wsm.MergeSlotWaiting, want: sidebar.RepairNone},
-		{slot: wsm.MergeSlotHead, want: sidebar.RepairNone},
-		{slot: wsm.MergeSlotFixingTests, want: sidebar.RepairFixingTests},
-		{slot: wsm.MergeSlotResolvingConflicts, want: sidebar.RepairResolvingConflicts},
-		{slot: wsm.MergeSlotAwaitingFixingTests, want: sidebar.RepairAwaitingFixingTests},
+		{slot: wsm.MergeSlotNone, want: RepairNone},
+		{slot: wsm.MergeSlotWaiting, want: RepairNone},
+		{slot: wsm.MergeSlotHead, want: RepairNone},
+		{slot: wsm.MergeSlotFixingTests, want: RepairFixingTests},
+		{slot: wsm.MergeSlotResolvingConflicts, want: RepairResolvingConflicts},
+		{slot: wsm.MergeSlotAwaitingFixingTests, want: RepairAwaitingFixingTests},
 	}
 	for _, tc := range cases {
 		t.Run(tc.slot.String(), func(t *testing.T) {
 			// Act
-			got := rosterRepair(tc.slot)
+			got := repairOf(tc.slot)
 
 			// Assert
 			if got != tc.want {
-				t.Fatalf("rosterRepair(%s) = %s, want %s", tc.slot, got, tc.want)
+				t.Fatalf("repairOf(%s) = %s, want %s", tc.slot, got, tc.want)
 			}
 		})
 	}

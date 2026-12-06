@@ -41,9 +41,8 @@ The settled rulings and their reasons are in
   it, an evicted one's re-enqueue control and its discard in the row menu)
   and on the header (`RosterOpenRowSpaceMergeQueue`: the glyph that pauses
   and resumes it, the paused look, a folded queue's head word); a drag of a
-  waiting member reorders the real queue. `RosterPush.merge_queue` is the
-  shape the build before the space reads, served for one release, and no
-  module draws from it.
+  waiting member reorders the real queue. The retired Merge Queue section's
+  stream (`RosterPush.merge_queue`) is reserved and no longer sent.
 - ONE INDENTATION RULE (B19): a child stands one step in from its parent along
   a guide, except a repository's members, which stand at the header's own
   depth, level with its subsections' headers.

@@ -186,7 +186,7 @@ func rosterFrame(rows ...*frontendv1.RosterClosedRow) *agentreplv1.WatchWorkspac
 // wire cuts PUSH's workspaces tree to identities beside its rows, as the
 // daemon sends it; a push with no workspaces carries none of either.
 func wire(push *frontendv1.RosterPush) *frontendv1.RosterPush {
-	out := &frontendv1.RosterPush{Revision: push.Revision, Workspaces: push.Workspaces, MergeQueue: push.MergeQueue,
+	out := &frontendv1.RosterPush{Revision: push.Revision, Workspaces: push.Workspaces,
 		RecentlyMerged: push.RecentlyMerged, Closed: push.Closed}
 	if push.Workspaces != nil {
 		out.Workspaces, out.Rows = rosterwalk.Split(push.Workspaces)
@@ -197,13 +197,10 @@ func wire(push *frontendv1.RosterPush) *frontendv1.RosterPush {
 // wholeFrame is PUSH as a subscription's first frame: revision 1, every stream
 // (the ones PUSH leaves out empty) and every row.
 func wholeFrame(push *frontendv1.RosterPush) *agentreplv1.WatchWorkspaceRosterResponse {
-	whole := &frontendv1.RosterPush{Revision: 1, Workspaces: push.Workspaces, MergeQueue: push.MergeQueue,
+	whole := &frontendv1.RosterPush{Revision: 1, Workspaces: push.Workspaces,
 		RecentlyMerged: push.RecentlyMerged, Closed: push.Closed}
 	if whole.Workspaces == nil {
 		whole.Workspaces = &frontendv1.WorkspaceRoster{}
-	}
-	if whole.MergeQueue == nil {
-		whole.MergeQueue = &frontendv1.RosterMergeQueueSection{}
 	}
 	if whole.RecentlyMerged == nil {
 		whole.RecentlyMerged = &frontendv1.RosterMergedSection{}
@@ -219,7 +216,7 @@ func wholeFrame(push *frontendv1.RosterPush) *agentreplv1.WatchWorkspaceRosterRe
 // changeFrame is PUSH as the change after wholeFrame: revision 2 based on 1,
 // carrying the streams PUSH sets and, with a workspaces tree, its rows.
 func changeFrame(push *frontendv1.RosterPush) *agentreplv1.WatchWorkspaceRosterResponse {
-	change := &frontendv1.RosterPush{Revision: 2, Workspaces: push.Workspaces, MergeQueue: push.MergeQueue,
+	change := &frontendv1.RosterPush{Revision: 2, Workspaces: push.Workspaces,
 		RecentlyMerged: push.RecentlyMerged, Closed: push.Closed}
 	out := wire(change)
 	out.Basis = &frontendv1.RosterPush_Change{Change: &frontendv1.RosterPushChange{BaseRevision: 1}}
@@ -375,7 +372,7 @@ func TestAPartialPushKeepsTheStreamsItLeavesOut(t *testing.T) {
 			first: &frontendv1.RosterPush{
 				Workspaces: workspacesStream([]*frontendv1.RosterClosedRow{row("ws-o", thinking)}, nil),
 			},
-			next: &frontendv1.RosterPush{MergeQueue: &frontendv1.RosterMergeQueueSection{}, RecentlyMerged: &frontendv1.RosterMergedSection{}},
+			next: &frontendv1.RosterPush{RecentlyMerged: &frontendv1.RosterMergedSection{}},
 			want: map[ids.WorkspaceID]string{"ws-o": "thinking"},
 		},
 	}

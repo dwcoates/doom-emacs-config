@@ -10,8 +10,8 @@
 //   - a section's fold: RosterMergedSection.fold, RosterBacklogSection.fold,
 //     RosterOpenSection.fold;
 //   - a space's fold: RosterOpenRow.children_fold on the space's lead.
-//   - a band section's height: RosterMergeQueueSection.height,
-//     RosterMergedSection.height, RosterBacklogSection.height.
+//   - a band section's height: RosterMergedSection.height,
+//     RosterBacklogSection.height.
 //
 // It is DURABLE: it survives a daemon restart.
 //
@@ -39,7 +39,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_update_sidebar_view.proto.
  */
 export const file_agentrepl_v1_endpoint_update_sidebar_view: GenFile = /*@__PURE__*/
-  fileDesc("Ci9hZ2VudHJlcGwvdjEvZW5kcG9pbnRfdXBkYXRlX3NpZGViYXJfdmlldy5wcm90bxIMYWdlbnRyZXBsLnYxIoYCChhVcGRhdGVTaWRlYmFyVmlld1JlcXVlc3QSPAoMZm9sZF9zZWN0aW9uGAEgASgLMiQuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3Rm9sZFNlY3Rpb25IABI+Cg1zaXplX3NlY3Rpb25zGAQgASgLMiUuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3U2l6ZVNlY3Rpb25zSAASPAoMc2hvd19zZWN0aW9uGAUgASgLMiQuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3U2hvd1NlY3Rpb25IAEIICgZjaGFuZ2VKBAgCEANKBAgDEARSDXNob3dfZ3JvdXBpbmdSCXNob3dfb3BlbiJOChdTaWRlYmFyVmlld1NpemVTZWN0aW9ucxIzCgVzaXplcxgBIAMoCzIkLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld1NlY3Rpb25TaXplItQCChZTaWRlYmFyVmlld1NlY3Rpb25TaXplEjoKC21lcmdlX3F1ZXVlGAEgASgLMiMuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3TWVyZ2VRdWV1ZUgAEkIKD3JlY2VudGx5X21lcmdlZBgCIAEoCzInLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld1JlY2VudGx5TWVyZ2VkSAASMwoHYmFja2xvZxgDIAEoCzIgLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld0JhY2tsb2dIABI4CgZmaXR0ZWQYBCABKAsyJi5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdTZWN0aW9uRml0dGVkSAESNgoFbGluZXMYBSABKAsyJS5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdTZWN0aW9uTGluZXNIAUIJCgdzZWN0aW9uQggKBmhlaWdodCIaChhTaWRlYmFyVmlld1NlY3Rpb25GaXR0ZWQiKAoXU2lkZWJhclZpZXdTZWN0aW9uTGluZXMSDQoFbGluZXMYASABKA0i9AMKFlNpZGViYXJWaWV3Rm9sZFNlY3Rpb24SQgoPcmVjZW50bHlfbWVyZ2VkGAMgASgLMicuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3UmVjZW50bHlNZXJnZWRIABI6CgttZXJnZV9xdWV1ZRgLIAEoCzIjLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld01lcmdlUXVldWVIABIzCgdiYWNrbG9nGAcgASgLMiAuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3QmFja2xvZ0gAEi0KBG9wZW4YCSABKAsyHS5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdPcGVuSAASKwoFc3BhY2UYDCABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmSAASMQoGZXhwYW5kGAQgASgLMh8uYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3RXhwYW5kSAESNQoIY29sbGFwc2UYBSABKAsyIS5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdDb2xsYXBzZUgBQgkKB3NlY3Rpb25CBgoEZm9sZEoECAEQAkoECAIQA0oECAYQB0oECAgQCUoECAoQC1IGdmlld2VkUgR0YXNrUghtYXR1cml0eVIKcmVwb3NpdG9yeVIKc3Vic2VjdGlvbiIbChlTaWRlYmFyVmlld1JlY2VudGx5TWVyZ2VkIhcKFVNpZGViYXJWaWV3TWVyZ2VRdWV1ZSIUChJTaWRlYmFyVmlld0JhY2tsb2ciEQoPU2lkZWJhclZpZXdPcGVuIhMKEVNpZGViYXJWaWV3RXhwYW5kIhUKE1NpZGViYXJWaWV3Q29sbGFwc2UilwEKGVVwZGF0ZVNpZGViYXJWaWV3UmVzcG9uc2USOQoHc3VjY2VzcxgBIAEoCzImLmFnZW50cmVwbC52MS5VcGRhdGVTaWRlYmFyVmlld1N1Y2Nlc3NIABI1CgVlcnJvchgCIAEoCzIkLmFnZW50cmVwbC52MS5VcGRhdGVTaWRlYmFyVmlld0Vycm9ySABCCAoGcmVzdWx0IhoKGFVwZGF0ZVNpZGViYXJWaWV3U3VjY2VzcyLMAQoWVXBkYXRlU2lkZWJhclZpZXdFcnJvchJMChF1bmtub3duX3dvcmtzcGFjZRgFIAEoCzIvLmFnZW50cmVwbC52MS5VcGRhdGVTaWRlYmFyVmlld1Vua25vd25Xb3Jrc3BhY2VIAEIHCgVjYXVzZUoECAEQAkoECAIQA0oECAMQBEoECAQQBVIMdW5rbm93bl90YXNrUhJ1bmtub3duX3JlcG9zaXRvcnlSEnVua25vd25fc3Vic2VjdGlvblINaG9sZHNfY3VycmVudCIjCiFVcGRhdGVTaWRlYmFyVmlld1Vua25vd25Xb3Jrc3BhY2UiSgoWU2lkZWJhclZpZXdTaG93U2VjdGlvbhIwCgdzZWN0aW9uGAEgASgLMh8uZnJvbnRlbmQudjEuUm9zdGVyU2hvd25TZWN0aW9uQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_frontend_v1_sidebar, file_workspace_v1_workspace]);
+  fileDesc("Ci9hZ2VudHJlcGwvdjEvZW5kcG9pbnRfdXBkYXRlX3NpZGViYXJfdmlldy5wcm90bxIMYWdlbnRyZXBsLnYxIoYCChhVcGRhdGVTaWRlYmFyVmlld1JlcXVlc3QSPAoMZm9sZF9zZWN0aW9uGAEgASgLMiQuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3Rm9sZFNlY3Rpb25IABI+Cg1zaXplX3NlY3Rpb25zGAQgASgLMiUuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3U2l6ZVNlY3Rpb25zSAASPAoMc2hvd19zZWN0aW9uGAUgASgLMiQuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3U2hvd1NlY3Rpb25IAEIICgZjaGFuZ2VKBAgCEANKBAgDEARSDXNob3dfZ3JvdXBpbmdSCXNob3dfb3BlbiJOChdTaWRlYmFyVmlld1NpemVTZWN0aW9ucxIzCgVzaXplcxgBIAMoCzIkLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld1NlY3Rpb25TaXplIqsCChZTaWRlYmFyVmlld1NlY3Rpb25TaXplEkIKD3JlY2VudGx5X21lcmdlZBgCIAEoCzInLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld1JlY2VudGx5TWVyZ2VkSAASMwoHYmFja2xvZxgDIAEoCzIgLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld0JhY2tsb2dIABI4CgZmaXR0ZWQYBCABKAsyJi5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdTZWN0aW9uRml0dGVkSAESNgoFbGluZXMYBSABKAsyJS5hZ2VudHJlcGwudjEuU2lkZWJhclZpZXdTZWN0aW9uTGluZXNIAUIJCgdzZWN0aW9uQggKBmhlaWdodEoECAEQAlILbWVyZ2VfcXVldWUiGgoYU2lkZWJhclZpZXdTZWN0aW9uRml0dGVkIigKF1NpZGViYXJWaWV3U2VjdGlvbkxpbmVzEg0KBWxpbmVzGAEgASgNIssDChZTaWRlYmFyVmlld0ZvbGRTZWN0aW9uEkIKD3JlY2VudGx5X21lcmdlZBgDIAEoCzInLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld1JlY2VudGx5TWVyZ2VkSAASMwoHYmFja2xvZxgHIAEoCzIgLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld0JhY2tsb2dIABItCgRvcGVuGAkgASgLMh0uYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3T3BlbkgAEisKBXNwYWNlGAwgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZkgAEjEKBmV4cGFuZBgEIAEoCzIfLmFnZW50cmVwbC52MS5TaWRlYmFyVmlld0V4cGFuZEgBEjUKCGNvbGxhcHNlGAUgASgLMiEuYWdlbnRyZXBsLnYxLlNpZGViYXJWaWV3Q29sbGFwc2VIAUIJCgdzZWN0aW9uQgYKBGZvbGRKBAgBEAJKBAgCEANKBAgGEAdKBAgIEAlKBAgKEAtKBAgLEAxSBnZpZXdlZFIEdGFza1IIbWF0dXJpdHlSCnJlcG9zaXRvcnlSCnN1YnNlY3Rpb25SC21lcmdlX3F1ZXVlIhsKGVNpZGViYXJWaWV3UmVjZW50bHlNZXJnZWQiFAoSU2lkZWJhclZpZXdCYWNrbG9nIhEKD1NpZGViYXJWaWV3T3BlbiITChFTaWRlYmFyVmlld0V4cGFuZCIVChNTaWRlYmFyVmlld0NvbGxhcHNlIpcBChlVcGRhdGVTaWRlYmFyVmlld1Jlc3BvbnNlEjkKB3N1Y2Nlc3MYASABKAsyJi5hZ2VudHJlcGwudjEuVXBkYXRlU2lkZWJhclZpZXdTdWNjZXNzSAASNQoFZXJyb3IYAiABKAsyJC5hZ2VudHJlcGwudjEuVXBkYXRlU2lkZWJhclZpZXdFcnJvckgAQggKBnJlc3VsdCIaChhVcGRhdGVTaWRlYmFyVmlld1N1Y2Nlc3MizAEKFlVwZGF0ZVNpZGViYXJWaWV3RXJyb3ISTAoRdW5rbm93bl93b3Jrc3BhY2UYBSABKAsyLy5hZ2VudHJlcGwudjEuVXBkYXRlU2lkZWJhclZpZXdVbmtub3duV29ya3NwYWNlSABCBwoFY2F1c2VKBAgBEAJKBAgCEANKBAgDEARKBAgEEAVSDHVua25vd25fdGFza1ISdW5rbm93bl9yZXBvc2l0b3J5UhJ1bmtub3duX3N1YnNlY3Rpb25SDWhvbGRzX2N1cnJlbnQiIwohVXBkYXRlU2lkZWJhclZpZXdVbmtub3duV29ya3NwYWNlIkoKFlNpZGViYXJWaWV3U2hvd1NlY3Rpb24SMAoHc2VjdGlvbhgBIAEoCzIfLmZyb250ZW5kLnYxLlJvc3RlclNob3duU2VjdGlvbkIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_frontend_v1_sidebar, file_workspace_v1_workspace]);
 
 /**
  * @generated from message agentrepl.v1.UpdateSidebarViewRequest
@@ -122,20 +122,9 @@ export const SidebarViewSizeSectionsSchema: GenMessage<SidebarViewSizeSections> 
  */
 export type SidebarViewSectionSize = Message<"agentrepl.v1.SidebarViewSectionSize"> & {
   /**
-   * WHICH SECTION. THE ARM IS THE SECTION; unset is malformed. The arm
-   * messages are the ones SidebarViewFoldSection names its sections with.
-   *
    * @generated from oneof agentrepl.v1.SidebarViewSectionSize.section
    */
   section: {
-    /**
-     * The Merge Queue section (frontend.v1.RosterMergeQueueSection).
-     *
-     * @generated from field: agentrepl.v1.SidebarViewMergeQueue merge_queue = 1;
-     */
-    value: SidebarViewMergeQueue;
-    case: "mergeQueue";
-  } | {
     /**
      * The Recently Merged section (frontend.v1.RosterMergedSection).
      *
@@ -259,15 +248,6 @@ export type SidebarViewFoldSection = Message<"agentrepl.v1.SidebarViewFoldSectio
     case: "recentlyMerged";
   } | {
     /**
-     * The Merge Queue section (frontend.v1.RosterMergeQueueSection); the
-     * roster carries exactly one.
-     *
-     * @generated from field: agentrepl.v1.SidebarViewMergeQueue merge_queue = 11;
-     */
-    value: SidebarViewMergeQueue;
-    case: "mergeQueue";
-  } | {
-    /**
      * The backlog; the roster carries exactly one. Its
      * fold hides rows in the sidebar only: a backlogged workspace is off the
      * Emacs tab bar whether the section is folded or not.
@@ -354,21 +334,6 @@ export const SidebarViewRecentlyMergedSchema: GenMessage<SidebarViewRecentlyMerg
   messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 6);
 
 /**
- * The Merge Queue section. DELIBERATELY EMPTY: the arm is the section.
- *
- * @generated from message agentrepl.v1.SidebarViewMergeQueue
- */
-export type SidebarViewMergeQueue = Message<"agentrepl.v1.SidebarViewMergeQueue"> & {
-};
-
-/**
- * Describes the message agentrepl.v1.SidebarViewMergeQueue.
- * Use `create(SidebarViewMergeQueueSchema)` to create a new message.
- */
-export const SidebarViewMergeQueueSchema: GenMessage<SidebarViewMergeQueue> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 7);
-
-/**
  * The backlog. DELIBERATELY EMPTY: the arm is the section.
  *
  * @generated from message agentrepl.v1.SidebarViewBacklog
@@ -381,7 +346,7 @@ export type SidebarViewBacklog = Message<"agentrepl.v1.SidebarViewBacklog"> & {
  * Use `create(SidebarViewBacklogSchema)` to create a new message.
  */
 export const SidebarViewBacklogSchema: GenMessage<SidebarViewBacklog> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 8);
+  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 7);
 
 /**
  * The open-workspaces section. DELIBERATELY EMPTY: the arm is the section.
@@ -396,7 +361,7 @@ export type SidebarViewOpen = Message<"agentrepl.v1.SidebarViewOpen"> & {
  * Use `create(SidebarViewOpenSchema)` to create a new message.
  */
 export const SidebarViewOpenSchema: GenMessage<SidebarViewOpen> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 9);
+  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 8);
 
 /**
  * Show the section's rows.
@@ -411,7 +376,7 @@ export type SidebarViewExpand = Message<"agentrepl.v1.SidebarViewExpand"> & {
  * Use `create(SidebarViewExpandSchema)` to create a new message.
  */
 export const SidebarViewExpandSchema: GenMessage<SidebarViewExpand> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 10);
+  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 9);
 
 /**
  * Hide the section's rows.
@@ -426,7 +391,7 @@ export type SidebarViewCollapse = Message<"agentrepl.v1.SidebarViewCollapse"> & 
  * Use `create(SidebarViewCollapseSchema)` to create a new message.
  */
 export const SidebarViewCollapseSchema: GenMessage<SidebarViewCollapse> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 11);
+  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 10);
 
 /**
  * THE ARM IS THE OUTCOME.
@@ -457,7 +422,7 @@ export type UpdateSidebarViewResponse = Message<"agentrepl.v1.UpdateSidebarViewR
  * Use `create(UpdateSidebarViewResponseSchema)` to create a new message.
  */
 export const UpdateSidebarViewResponseSchema: GenMessage<UpdateSidebarViewResponse> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 12);
+  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 11);
 
 /**
  * Recorded; the roster push carries the change to every page.
@@ -472,7 +437,7 @@ export type UpdateSidebarViewSuccess = Message<"agentrepl.v1.UpdateSidebarViewSu
  * Use `create(UpdateSidebarViewSuccessSchema)` to create a new message.
  */
 export const UpdateSidebarViewSuccessSchema: GenMessage<UpdateSidebarViewSuccess> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 13);
+  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 12);
 
 /**
  * Validation failures (an unset field or arm, a blank id) are Connect
@@ -509,7 +474,7 @@ export type UpdateSidebarViewError = Message<"agentrepl.v1.UpdateSidebarViewErro
  * Use `create(UpdateSidebarViewErrorSchema)` to create a new message.
  */
 export const UpdateSidebarViewErrorSchema: GenMessage<UpdateSidebarViewError> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 14);
+  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 13);
 
 /**
  * No workspace matches the ref. DELIBERATELY EMPTY: the arm is the cause, and
@@ -525,7 +490,7 @@ export type UpdateSidebarViewUnknownWorkspace = Message<"agentrepl.v1.UpdateSide
  * Use `create(UpdateSidebarViewUnknownWorkspaceSchema)` to create a new message.
  */
 export const UpdateSidebarViewUnknownWorkspaceSchema: GenMessage<UpdateSidebarViewUnknownWorkspace> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 15);
+  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 14);
 
 /**
  * The section heading menu's pick: show SECTION, the others drawn not at all.
@@ -548,5 +513,5 @@ export type SidebarViewShowSection = Message<"agentrepl.v1.SidebarViewShowSectio
  * Use `create(SidebarViewShowSectionSchema)` to create a new message.
  */
 export const SidebarViewShowSectionSchema: GenMessage<SidebarViewShowSection> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 16);
+  messageDesc(file_agentrepl_v1_endpoint_update_sidebar_view, 15);
 

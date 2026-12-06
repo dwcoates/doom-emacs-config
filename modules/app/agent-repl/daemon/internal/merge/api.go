@@ -142,7 +142,7 @@ type Orchestrator interface {
 	// Pause stops the queue from starting new merges; an in-flight merge runs
 	// on. A nil scope is the daemon-wide switch (UpdateMergeQueuePause with an
 	// UNSET repository); a scope names ONE repository's queue.
-	// BY is who asked, recorded on the pause (frontend.v1.RosterMergeQueuePaused).
+	// BY is who asked, recorded on the pause (frontend.v1.RosterOpenRowSpaceMergeQueuePaused).
 	Pause(ctx context.Context, scope *RepositoryScope, by Pauser) error
 	// HardStop pauses as Pause does, scoped the same, and stops the work the
 	// queues' merges are doing now: the turn of each merge suspended at a

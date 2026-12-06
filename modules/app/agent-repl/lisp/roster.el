@@ -14,8 +14,8 @@
 ;;
 ;; - the subscription (started on link-up, restarted after a link bounce);
 ;; - THE STREAMS: each push (`frontend.v1.RosterPush') carries the roster's
-;;   four streams -- the workspaces, the merge queue, the Recently Merged
-;;   summary and the closed rows -- each absent when it did not change, and
+;;   three streams -- the workspaces, the Recently Merged summary and the
+;;   closed rows -- each absent when it did not change, and
 ;;   the workspaces stream's ROWS apart from its tree, only the rows that
 ;;   changed.  The latest snapshot of each is held
 ;;   (`agent-repl-roster--streams'); a subscription's first push is WHOLE
@@ -138,20 +138,20 @@ it (2026-12-05, sidebar-spaces-stage-2).")
   "The last accepted roster, assembled from its streams, or nil before one.
 ONE PLIST, so its readers read one roster: the WORKSPACES stream\='s keys
 \(`agent-repl-wire-decode-workspace-roster'), plus `:closed' (the closed
-stream), `:merge-queue' (the merge queue stream), `:recently-merged' (the
-Recently Merged summary, never a row) and `:revision', the PUSH\='s
-revision.  A whole push REPLACES this value outright; a change replaces the
-streams and rows it carries and keeps the ones it leaves out, a row change
-altering the rows it names in place (`agent-repl-roster-apply-push').")
+stream), `:recently-merged' (the Recently Merged summary, never a row)
+and `:revision', the PUSH\='s revision.  A whole push REPLACES this value
+outright; a change replaces the streams and rows it carries and keeps the
+ones it leaves out, a row change altering the rows it names in place
+\(`agent-repl-roster-apply-push').")
 
 (defconst agent-repl-roster-stream-keys
-  '(:workspaces :merge-queue :recently-merged :closed)
-  "The roster\='s four streams, as `RosterPush' decodes their keys.")
+  '(:workspaces :recently-merged :closed)
+  "The roster\='s three streams, as `RosterPush' decodes their keys.")
 
 (defvar agent-repl-roster--streams nil
   "The latest snapshot of each roster stream, or nil before any push.
-A plist `(:stream S :revision R :workspaces W :merge-queue Q
-:recently-merged M :closed C)': S is the subscription the snapshots came
+A plist `(:stream S :revision R :workspaces W :recently-merged M
+:closed C)': S is the subscription the snapshots came
 on, and a push on any OTHER subscription is that subscription\='s first,
 which must carry every stream (`agent-repl-roster-apply-push').  It
 mirrors what the daemon holds this Emacs was sent, so it is replaced on
@@ -2509,11 +2509,10 @@ order, or nil when the push was dropped."
 
 (defun agent-repl-roster--assemble (streams)
   "Return the one roster plist STREAMS, `agent-repl-roster--streams', assemble.
-The workspaces stream\='s keys, then `:closed', `:merge-queue',
-`:recently-merged' and the push\='s `:revision' (`agent-repl-roster-view')."
+The workspaces stream\='s keys, then `:closed', `:recently-merged' and
+the push\='s `:revision' (`agent-repl-roster-view')."
   (append (list :revision (plist-get streams :revision)
                 :closed (plist-get streams :closed)
-                :merge-queue (plist-get streams :merge-queue)
                 :recently-merged (plist-get streams :recently-merged))
           (plist-get streams :workspaces)))
 
@@ -2627,10 +2626,10 @@ replaced it."
 
 (defun agent-repl-roster--complete-streams (held push)
   "Return HELD, the streams of the standing subscription, with PUSH\='s other
-streams laid over it: the merge queue, the recently merged summary and the
-closed rows it carries.  The tree and the revision are the caller\='s."
+streams laid over it: the recently merged summary and the closed rows it
+carries.  The tree and the revision are the caller\='s."
   (let ((streams (copy-sequence held)))
-    (dolist (key '(:merge-queue :recently-merged :closed))
+    (dolist (key '(:recently-merged :closed))
       (when (plist-get push key)
         (setq streams (plist-put streams key (plist-get push key)))))
     streams))
@@ -2765,8 +2764,7 @@ gap, logged at ERROR, and the stream is opened again
              (let ((streams (agent-repl-roster--take-streams push stream held)))
                (agent-repl-roster--log-change push)
                (setq agent-repl-roster-view
-                     (plist-put (plist-put (plist-put agent-repl-roster-view :revision (plist-get push :revision))
-                                           :merge-queue (plist-get streams :merge-queue))
+                     (plist-put (plist-put agent-repl-roster-view :revision (plist-get push :revision))
                                 :recently-merged (plist-get streams :recently-merged)))
                (setq agent-repl-roster--pushed-at (float-time))
                (run-hook-with-args 'agent-repl-roster-update-functions agent-repl-roster-view)

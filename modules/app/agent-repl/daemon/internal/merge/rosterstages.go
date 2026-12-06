@@ -9,7 +9,7 @@ import (
 )
 
 // This file reads a merge's stages off its ledger for the roster's merge queue
-// view (frontend.v1.RosterMergeQueueHead.stages). THE LEDGER IS THE ONE TRUTH:
+// space (frontend.v1.RosterRowDetail.merge_stages on the merge's row). THE LEDGER IS THE ONE TRUTH:
 // every tab round a run opens is recorded there with its start (openTab), and
 // its end and outcome when it closes (closeTab), so the stages survive a
 // daemon restart exactly as the bubble's durable tabs do.
@@ -39,7 +39,7 @@ func stageGroup(kind string) (group string, collapsed bool, ok bool) {
 // began: the rendering of the merge's one view (viewOf) under QUEUEHELD.
 // DEPLOYING draws a landed merge whose deploy's check is still owed, its last
 // deploy stage live (deployingView).
-func stagesOf(intervals []wsm.TabInterval, queueHeld, deploying bool) ([]*frontendv1.RosterMergeQueueStage, error) {
+func stagesOf(intervals []wsm.TabInterval, queueHeld, deploying bool) ([]*frontendv1.RosterRowDetailMergeStage, error) {
 	view, err := viewOf(intervals, queueHeld)
 	if err != nil {
 		return nil, err
@@ -50,20 +50,26 @@ func stagesOf(intervals []wsm.TabInterval, queueHeld, deploying bool) ([]*fronte
 	return rosterStages(view), nil
 }
 
-// rosterStages renders VIEW as the roster's stage strip.
-func rosterStages(view mergeView) []*frontendv1.RosterMergeQueueStage {
-	out := make([]*frontendv1.RosterMergeQueueStage, 0, len(view.stages))
+// rosterStages renders VIEW as the stage strip of the merge's row's detail
+// panel. A held stage whose hold names no instant of its own (its queue's
+// hold) carries none.
+func rosterStages(view mergeView) []*frontendv1.RosterRowDetailMergeStage {
+	out := make([]*frontendv1.RosterRowDetailMergeStage, 0, len(view.stages))
 	for _, st := range view.stages {
-		drawn := &frontendv1.RosterMergeQueueStage{Label: st.label, Round: uint32(st.round)}
+		drawn := &frontendv1.RosterRowDetailMergeStage{Label: &frontendv1.RosterRowDetailMergeStageLabel{Text: st.label, Round: uint32(st.round)}}
 		switch st.state {
 		case stageLive:
-			drawn.State = &frontendv1.RosterMergeQueueStage_Live{Live: &frontendv1.RosterMergeQueueStageLive{StartedAtMs: st.startedMS}}
+			drawn.State = &frontendv1.RosterRowDetailMergeStage_Live{Live: &frontendv1.RosterRowDetailMergeStageLive{StartedAtMs: st.startedMS}}
 		case stageHeld:
-			drawn.State = &frontendv1.RosterMergeQueueStage_Held{Held: &frontendv1.RosterMergeQueueStageHeld{StartedAtMs: st.startedMS, HeldSinceMs: st.heldMS}}
+			held := &frontendv1.RosterRowDetailMergeStageHeld{StartedAtMs: st.startedMS}
+			if since := st.heldMS; since != 0 {
+				held.HeldSinceMs = &since
+			}
+			drawn.State = &frontendv1.RosterRowDetailMergeStage_Held{Held: held}
 		case stageSucceeded:
-			drawn.State = &frontendv1.RosterMergeQueueStage_Succeeded{Succeeded: &frontendv1.RosterMergeQueueStageSucceeded{StartedAtMs: st.startedMS, EndedAtMs: st.endedMS}}
+			drawn.State = &frontendv1.RosterRowDetailMergeStage_Succeeded{Succeeded: &frontendv1.RosterRowDetailMergeStageSucceeded{StartedAtMs: st.startedMS, EndedAtMs: st.endedMS}}
 		case stageFailed:
-			drawn.State = &frontendv1.RosterMergeQueueStage_Failed{Failed: &frontendv1.RosterMergeQueueStageFailed{StartedAtMs: st.startedMS, EndedAtMs: st.endedMS}}
+			drawn.State = &frontendv1.RosterRowDetailMergeStage_Failed{Failed: &frontendv1.RosterRowDetailMergeStageFailed{StartedAtMs: st.startedMS, EndedAtMs: st.endedMS}}
 		default:
 			panic(fmt.Sprintf("merge: a view stage of %s has no state", st.label))
 		}

@@ -1092,7 +1092,7 @@ func TestEveryTabIntervalTheRunRecordsReachesTheRosterQueue(t *testing.T) {
 			continue
 		}
 		for _, st := range queue.Line[0].Stages {
-			if st.GetLabel() != "rebasing" {
+			if st.GetLabel().GetText() != "rebasing" {
 				continue
 			}
 			sawLive = sawLive || st.GetLive() != nil
