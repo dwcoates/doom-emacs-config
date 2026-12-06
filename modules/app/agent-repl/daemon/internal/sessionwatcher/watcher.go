@@ -596,6 +596,7 @@ func start(ctx context.Context, ws ids.WorkspaceID, client shimclient.Client, se
 		"vendor_session_id": session.Started.GetVendorSessionId(),
 		"turn_in_flight":    session.Started.GetTurnInFlight().GetValue(),
 		"turns_waiting":     len(session.Started.GetTurnsWaiting()),
+		"turns_joining":     len(session.Started.GetTurnsJoining()),
 		"live_work":         len(session.Started.GetLiveWork()),
 		// A PURE ATTACH opens with no facts at all: an adopting daemon
 		// (crash boot, handover) learns them from the shim's own
@@ -2340,6 +2341,7 @@ func (w *watcher) reannouncedLocked(started *conversationv1.SessionStarted, open
 			"vendor_session_id": started.GetVendorSessionId(),
 			"turn_in_flight":    started.GetTurnInFlight().GetValue(),
 			"turns_waiting":     len(started.GetTurnsWaiting()),
+			"turns_joining":     len(started.GetTurnsJoining()),
 			"live_work":         len(started.GetLiveWork()),
 		})
 	factsFirst := w.applySessionStartedLocked(started)
@@ -2420,10 +2422,11 @@ func (w *watcher) applySessionStartedLocked(started *conversationv1.SessionStart
 				w.standRunningAtAttachLocked(ahead, started.GetOpenActivity())
 			}
 			w.restoreWaitingLocked(ahead, started.GetTurnsWaiting())
+			w.restoreJoiningLocked(ahead, started.GetTurnsJoining())
 		}
-	} else if len(started.GetTurnsWaiting()) > 0 {
+	} else if len(started.GetTurnsWaiting()) > 0 || len(started.GetTurnsJoining()) > 0 {
 		w.log.Error("daemon.sessionwatcher.turns_waiting_unanchored", "the session's facts name turns waiting behind no turn in flight; none is stood behind anything", dlog.Context{
-			"turns_waiting": len(started.GetTurnsWaiting()),
+			"turns_waiting": len(started.GetTurnsWaiting()), "turns_joining": len(started.GetTurnsJoining()),
 		})
 	}
 	w.reconcileOpenAtAttachLocked(started)
@@ -2562,6 +2565,35 @@ func (w *watcher) restoreWaitingLocked(ahead ids.TurnID, waiting []*conversation
 	}
 }
 
+// restoreJoiningLocked stands the turns the session's facts name as JOINING
+// `ahead`, the turn in flight, exactly as OnTurnJoining stood them when they
+// were sent: each waits as a join, in the order the facts list them, and
+// leaves by its fold (foldJoinLocked) or by standing in flight once `ahead`
+// ends (standNextWaitingLocked). Each join's send reached the shim, so it is
+// accepted. The facts are taken up once per watcher, before any turn of its
+// own is sent to join, so no join they name is already held here.
+//
+// A re-attaching daemon told only of the turn in flight closed a waiting join
+// as ended unobserved, then met its fold as a turn it was not holding
+// (2026-12-05).
+func (w *watcher) restoreJoiningLocked(ahead ids.TurnID, joining []*conversationv1.TurnId) {
+	for _, t := range joining {
+		turn := ids.TurnID(t.GetValue())
+		fields := dlog.Context{"turn_id": string(turn), "turn_in_flight": string(ahead)}
+		if turn == "" {
+			w.log.Error("daemon.sessionwatcher.turn_joining_unidentified", "the session's facts name a joining turn with no id; it is not stood behind the turn in flight", fields)
+			continue
+		}
+		if turn == ahead {
+			w.log.Error("daemon.sessionwatcher.turn_joining_in_flight", "the session's facts name the turn in flight as joining itself; it is not stood behind itself", fields)
+			continue
+		}
+		w.waiting = append(w.waiting, waitingTurn{turn: turn, accepted: true, joined: true})
+		w.knownTurns[turn] = struct{}{}
+		w.log.Info("daemon.sessionwatcher.turn_joining_restored", "the session's facts name a turn sent to join the turn in flight; it waits as that join", fields)
+	}
+}
+
 // reconcileOpenAtAttachLocked compares the turns the adoption found open with
 // the shim's own answer, the facts' turn_in_flight. The shim is the authority
 // on its own session: a turn it no longer names ended while no daemon was
@@ -2578,6 +2610,11 @@ func (w *watcher) reconcileOpenAtAttachLocked(started *conversationv1.SessionSta
 	// when the turn ahead of it ends, and its own terminal closes it.
 	held := map[ids.TurnID]struct{}{inFlight: {}}
 	for _, t := range started.GetTurnsWaiting() {
+		held[ids.TurnID(t.GetValue())] = struct{}{}
+	}
+	// AND SO IS A TURN SENT TO JOIN IT: the vendor folds it in or runs it
+	// next, and either closes it.
+	for _, t := range started.GetTurnsJoining() {
 		held[ids.TurnID(t.GetValue())] = struct{}{}
 	}
 	for _, open := range w.openAtAttach {

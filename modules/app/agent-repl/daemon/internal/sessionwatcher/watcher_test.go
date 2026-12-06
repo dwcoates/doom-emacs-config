@@ -3670,9 +3670,120 @@ func TestATurnTheFactsNameAsWaitingTakesItsOpenEdgesWhenItStandsInFlight(t *test
 	}
 }
 
-// TestMalformedWaitingTurnsInTheFactsAreErrors covers the two shapes the
-// facts must never take: turns waiting behind no turn in flight, and a
-// waiting turn with no id. Each is recorded at ERROR and stood behind nothing.
+// A JOIN THE FACTS NAME (conversation.v1.SessionStarted.turns_joining) is held
+// as the join OnTurnJoining stood: a daemon re-attaching while a peer-sent join
+// waited closed it as ended unobserved, then met its fold as a turn it was not
+// holding (2026-12-05).
+
+// joinsAtAttachHarness is a watcher whose facts name turn-1 in flight and
+// JOINING sent to join it.
+func joinsAtAttachHarness(t *testing.T, joining ...string) *harness {
+	t.Helper()
+	h := newHarness(t, Session{Started: sessionStartedJoining("turn-1", joining...)})
+	h.w.SetMainAgent(agentID("main-1"))
+	h.quiet()
+	return h
+}
+
+func TestAJoinTheFactsNameIsEndedFoldedByItsFoldedPromptRow(t *testing.T) {
+	// Arrange.
+	h := joinsAtAttachHarness(t, "turn-2")
+
+	// Act.
+	got := h.route(h.main, entryFoldedPrompt("turn-2", "turn-1", "main-1"))
+
+	// Assert.
+	ended := requireEvent(t, got, "lifecycle.OnTurnEnded")
+	if ended.turn == nil || *ended.turn != "turn-2" || ended.close != wsm.CloseFolded {
+		t.Fatalf("turn ended = (%v, %v), want turn-2 folded", ended.turn, ended.close)
+	}
+	if h.hasRecord("info", "daemon.sessionwatcher.turn_folded_unheld") {
+		t.Fatalf("records = %+v, want the fold met as a join this watcher holds", h.log.Records())
+	}
+}
+
+func TestJoinsTheFactsNameStandInFlightOldestFirstWhenTheTurnAheadEnds(t *testing.T) {
+	tests := []struct {
+		name    string
+		joining []string
+		want    string
+	}{
+		{name: "one join stands in flight", joining: []string{"turn-2"}, want: "turn-2"},
+		{name: "the first of two sent runs first", joining: []string{"turn-2", "turn-3"}, want: "turn-2"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			h := joinsAtAttachHarness(t, tt.joining...)
+
+			// Act.
+			endTurn1(h)
+
+			// Assert.
+			got := ""
+			if turn := h.w.TurnInFlight(); turn != nil {
+				got = string(*turn)
+			}
+			if got != tt.want {
+				t.Fatalf("turn in flight = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestAJoinTheFactsNameTakesItsOpenEdgesWhenItStandsInFlight(t *testing.T) {
+	// Arrange.
+	h := joinsAtAttachHarness(t, "turn-2")
+
+	// Act.
+	got := endTurn1(h)
+
+	// Assert.
+	var opened []string
+	for _, e := range got {
+		if (e.name() == "footer.OnTurnOpened" || e.name() == "feed.OnTurnOpened") && e.detail == "turn-2" {
+			opened = append(opened, e.name())
+		}
+	}
+	if want := []string{"footer.OnTurnOpened", "feed.OnTurnOpened"}; !slices.Equal(opened, want) {
+		t.Fatalf("open edges for turn-2 = %v, want %v", opened, want)
+	}
+}
+
+func TestAJoinTheFactsNameIsRecordedRestoredAtInfo(t *testing.T) {
+	// Arrange, Act.
+	h := joinsAtAttachHarness(t, "turn-2")
+
+	// Assert.
+	if got := h.recordContext(t, "info", "daemon.sessionwatcher.turn_joining_restored")["turn_id"]; got != "turn-2" {
+		t.Fatalf("the INFO record names turn %v, want turn-2", got)
+	}
+}
+
+func TestAJoinOpenAtAttachIsKeptOpenAndNeverClosedUnobserved(t *testing.T) {
+	// Arrange.
+	h := startHarness(t, Session{OpenAtAttach: openRows("turn-1", "turn-2")}, nil)
+	h.session = h.client.NextSessionOpen(t)
+
+	// Act.
+	h.sendSessionStarted(t, sessionStartedJoining("turn-1", "turn-2"))
+	h.sendSessionUpdate(t, compactingUpdate())
+	seen := h.rec.until(t, "footer.OnSessionUpdate")
+
+	// Assert.
+	if _, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: "info", Operation: "daemon.sessionwatcher.turn_open_at_attach",
+		Match: func(r dlog.Record) bool { return r.Context["turn_id"] == "turn-2" }}); !ok {
+		t.Fatalf("records = %+v, want turn-2 kept open at INFO", h.log.Records())
+	}
+	if got := unobservedTurns(seen); len(got) != 0 {
+		t.Fatalf("turns closed as ended unobserved = %v, want none", got)
+	}
+}
+
+// TestMalformedWaitingTurnsInTheFactsAreErrors covers the shapes the
+// facts must never take: turns waiting behind or joining no turn in flight,
+// a waiting or joining turn with no id, and the turn in flight joining
+// itself. Each is recorded at ERROR and stood behind nothing.
 func TestMalformedWaitingTurnsInTheFactsAreErrors(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -3688,6 +3799,21 @@ func TestMalformedWaitingTurnsInTheFactsAreErrors(t *testing.T) {
 			name:      "a waiting turn with no id",
 			started:   sessionStartedWaiting("turn-v", ""),
 			operation: "daemon.sessionwatcher.turn_waiting_unidentified",
+		},
+		{
+			name:      "turns joining no turn in flight",
+			started:   sessionStartedJoining("", "turn-2"),
+			operation: "daemon.sessionwatcher.turns_waiting_unanchored",
+		},
+		{
+			name:      "a joining turn with no id",
+			started:   sessionStartedJoining("turn-1", ""),
+			operation: "daemon.sessionwatcher.turn_joining_unidentified",
+		},
+		{
+			name:      "the turn in flight listed as joining itself",
+			started:   sessionStartedJoining("turn-1", "turn-1"),
+			operation: "daemon.sessionwatcher.turn_joining_in_flight",
 		},
 	}
 	for _, tt := range tests {

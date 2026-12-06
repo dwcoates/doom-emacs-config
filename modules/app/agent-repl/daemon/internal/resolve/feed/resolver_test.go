@@ -219,6 +219,13 @@ type durableStores struct {
 	pullReferences PullReferenceStore
 	// responseLinks takes the web links a settled response names.
 	responseLinks ResponseLinkSink
+	// openTurns are the turns still open as a restarted daemon finds them,
+	// read once by prime (Deps.OpenTurns); openTurnsErr fails that read.
+	openTurns    []wsm.Turn
+	openTurnsErr error
+	// names are the registry's display names, answered from the harness's
+	// first prime on (Deps.WorkspaceName); nil answers none.
+	names map[ids.WorkspaceID]string
 }
 
 // newDurableHarness is newHarness whose durable turn sets live in STORES; two
@@ -227,11 +234,15 @@ func newDurableHarness(t *testing.T, stores durableStores) *harness {
 	t.Helper()
 	log := dlog.NewTestLogger()
 	painter := &fakePainter{}
+	names := map[ids.WorkspaceID]string{}
+	for ws, name := range stores.names {
+		names[ws] = name
+	}
 	h := &harness{
 		t: t, log: log, painter: painter, nowMs: 1_700_000_000_000,
 		faults: &fakeFaults{}, clock: &fakeStallClock{},
 		boards: newFakeChessBoards(), catalogs: commandcatalog.New(),
-		names: map[ids.WorkspaceID]string{}, peerSource: &fakePeerDeliveries{}, taskSource: &fakeVendorTasks{},
+		names: names, peerSource: &fakePeerDeliveries{}, taskSource: &fakeVendorTasks{},
 		chat: &fakeChatSink{},
 	}
 
@@ -282,6 +293,9 @@ func newDurableHarness(t *testing.T, stores durableStores) *harness {
 				}
 			}
 			return out, nil
+		},
+		OpenTurns: func(context.Context, ids.WorkspaceID) ([]wsm.Turn, error) {
+			return stores.openTurns, stores.openTurnsErr
 		},
 		Now:            func() time.Time { return time.UnixMilli(h.nowMs) },
 		AfterFunc:      h.clock.AfterFunc,

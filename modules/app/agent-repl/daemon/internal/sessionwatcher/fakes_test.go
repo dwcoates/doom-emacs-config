@@ -1279,6 +1279,16 @@ func sessionStartedWaiting(turn string, waiting ...string) *conversationv1.Sessi
 	return started
 }
 
+// sessionStartedJoining is sessionStarted naming the turns sent to join the
+// turn in flight, in the order they were sent.
+func sessionStartedJoining(turn string, joining ...string) *conversationv1.SessionStarted {
+	started := sessionStarted(turn)
+	for _, j := range joining {
+		started.TurnsJoining = append(started.TurnsJoining, &conversationv1.TurnId{Value: j})
+	}
+	return started
+}
+
 // newTestLogger is the logger every test starts a watcher with.
 func newTestLogger() *dlog.TestLogger { return dlog.NewTestLogger() }
 

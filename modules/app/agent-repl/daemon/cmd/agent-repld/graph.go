@@ -911,6 +911,8 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		TurnCloses:    p.DB.TurnCloses,
 		TurnAddresses: p.DB.TurnAddresses,
 		TurnSenders:   p.DB.TurnSenders,
+		// A TURN AN EARLIER DAEMON OPENED is drawn live from its record.
+		OpenTurns: p.DB.OpenTurns,
 		// A MERGE'S BUBBLE is drawn again by a new daemon from this record.
 		DurableRows: p.DB,
 		Faults:      p.DB,

@@ -530,6 +530,15 @@ type Deps struct {
 	// nil adds no sender, which is what a test that is not about agent-sent
 	// prompts wants.
 	TurnSenders func(context.Context, ids.WorkspaceID, []ids.TurnID) (map[ids.TurnID]ids.WorkspaceID, error)
+	// OpenTurns answers the workspace's turns still open, each as the prompt
+	// queue recorded it (wsm.DB.OpenTurns). Prime reads them once per process
+	// and the live draw takes each one's address and sender (openturns.go):
+	// a turn an earlier daemon opened draws its first rows live, after every
+	// replay, and only its record says where it draws and who sent it.
+	//
+	// nil restores no open turn, which is what a test that is not about a
+	// turn an earlier daemon opened wants.
+	OpenTurns func(context.Context, ids.WorkspaceID) ([]wsm.Turn, error)
 	// DurableRows records the rows UpsertDurable publishes and answers them
 	// again to a new daemon (wsm.DB's durable feed rows).
 	//

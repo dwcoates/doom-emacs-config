@@ -60,6 +60,16 @@ message SessionStarted {
   // waiting turn as ended unobserved. EMPTY whenever turn_in_flight is unset,
   // and never lists turn_in_flight itself.
   repeated TurnId turns_waiting = 9;
+  // The turns sent to JOIN turn_in_flight (StartTurnRequest.join_running_turn)
+  // whose fate the vendor has not decided yet, in the order they were sent.
+  // Each leaves by one of two doors: folded into the turn in flight (its
+  // prompt row names folded_into), or run as its own turn once the turn in
+  // flight ends, the oldest first. A daemon that re-attaches holds them as
+  // joins; told only the running turn, it closed a pending join as ended
+  // unobserved, then met its fold as a turn it was not holding (2026-12-05).
+  // EMPTY whenever turn_in_flight is unset, and never lists turn_in_flight or
+  // a turn of turns_waiting.
+  repeated TurnId turns_joining = 15;
   // Every detached item live now, each exactly as its spawning stream would
   // have announced it, so a consumer opens the matching stream for each.
   repeated AgentDetachedWork live_work = 6;
