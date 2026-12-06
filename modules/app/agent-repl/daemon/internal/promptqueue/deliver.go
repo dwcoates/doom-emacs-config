@@ -416,6 +416,15 @@ func (q *queue) holdForReconnect(ctx context.Context, sub Submission, cause erro
 	if deliveredOnArrival(sub) {
 		return q.awaitArrival(ctx, sub, wsm.WaitSession, why.Template(), log)
 	}
+	return q.holdUntilReconnect(ctx, sub, log)
+}
+
+// holdUntilReconnect puts SUB, an entry no session took, under the reconnect
+// hold, so the session's next coming up delivers it: a new hold recorded, or
+// the standing one SUB was delivered from re-stamped (sub.fromHold). It is
+// the one shape a prompt and a session act take when the shim could not take
+// them (holdForReconnect).
+func (q *queue) holdUntilReconnect(ctx context.Context, sub Submission, log dlog.Logger) (Disposition, error) {
 	if !sub.fromHold {
 		return q.hold(ctx, sub, "", &leaseHold{kind: wsm.HoldReconnect}, log)
 	}

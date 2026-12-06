@@ -1368,3 +1368,61 @@ func TestDeliverRecordsAnAgentPromptTheShimsStandDownCutAtInfo(t *testing.T) {
 		}
 	}
 }
+
+// holdUntilReconnect is the one shape an entry no session took is held in: a
+// new entry is recorded under the reconnect hold, a standing one is
+// re-stamped to it, and a re-stamp the store refuses is answered and recorded.
+func TestHoldUntilReconnectHoldsTheEntryUnderTheReconnectHold(t *testing.T) {
+	stamped := wsm.HoldReconnect
+	tests := []struct {
+		name     string
+		fromHold bool
+		holdErr  error
+		wantErr  bool
+	}{
+		{name: "a new entry is recorded under the reconnect hold"},
+		{name: "a standing entry is re-stamped to the reconnect hold", fromHold: true},
+		{name: "a re-stamp the store refuses is answered", fromHold: true, holdErr: errors.New("disk full"), wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			sub := submission("t1", "hello")
+			if tt.fromHold {
+				if err := h.db.PutHeldPrompt(context.Background(), wsm.HeldPrompt{Workspace: theWorkspace, Turn: "t1", Said: sub.Said, QueuedAt: instant}); err != nil {
+					t.Fatalf("PutHeldPrompt: %v", err)
+				}
+				sub.fromHold = true
+			}
+			h.db.holdErr = tt.holdErr
+			log, err := h.q.logger(context.Background(), theWorkspace)
+			if err != nil {
+				t.Fatalf("logger: %v", err)
+			}
+
+			// Act
+			got, err := h.q.holdUntilReconnect(context.Background(), sub, log)
+
+			// Assert
+			if tt.wantErr {
+				if !errors.Is(err, tt.holdErr) {
+					t.Fatalf("err = %v, want the store's refusal answered", err)
+				}
+				if !logged(h.log.Records(), "error", opDeliver, "could not stamp the refused hold to wait for the session to reconnect") {
+					t.Fatalf("records = %+v, want the refused re-stamp recorded at error", h.log.Records())
+				}
+				return
+			}
+			if err != nil || got.Held == nil || *got.Held != stamped {
+				t.Fatalf("holdUntilReconnect = (%+v, %v), want the entry under the reconnect hold", got, err)
+			}
+			h.db.mu.Lock()
+			held := h.db.held["t1"]
+			h.db.mu.Unlock()
+			if held == nil || held.Hold == nil || *held.Hold != stamped || held.Tombstone != nil {
+				t.Fatalf("stored hold = %+v, want t1 standing under the reconnect hold", held)
+			}
+		})
+	}
+}
