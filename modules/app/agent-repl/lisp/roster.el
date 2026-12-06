@@ -138,10 +138,11 @@ it (2026-12-05, sidebar-spaces-stage-2).")
   "The last accepted roster, assembled from its streams, or nil before one.
 ONE PLIST, so its readers read one roster: the WORKSPACES stream\='s keys
 \(`agent-repl-wire-decode-workspace-roster'), plus `:closed' (the closed
-stream), `:recently-merged' (the Recently Merged summary, never a row) and `:revision', the PUSH\='s
-revision.  A whole push REPLACES this value outright; a change replaces the
-streams and rows it carries and keeps the ones it leaves out, a row change
-altering the rows it names in place (`agent-repl-roster-apply-push').")
+stream), `:recently-merged' (the Recently Merged summary, never a row)
+and `:revision', the PUSH\='s revision.  A whole push REPLACES this value
+outright; a change replaces the streams and rows it carries and keeps the
+ones it leaves out, a row change altering the rows it names in place
+\(`agent-repl-roster-apply-push').")
 
 (defconst agent-repl-roster-stream-keys
   '(:workspaces :recently-merged :closed)

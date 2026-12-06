@@ -43,11 +43,11 @@ var computed = map[string]int{
 	// 14: the 13 before, plus DaemonWorkspaceSelectRequested, whose message
 	// name sits in a let binding; its keys (workspace narrowKeys) match the proto.
 	"wire-host.el": 14,
-	// 16: the roster row's identity-only decoder, which narrows RosterRow on
+	// 12: the roster row's identity-only decoder, which narrows RosterRow on
 	// purpose, plus the shared key-number decoder, whose message name is its
 	// argument (RosterBacklogRowKeyNumber and RosterMergedRowKeyNumber, each
 	// with the one field number, as the proto has).
-	"wire-roster.el": 16,
+	"wire-roster.el": 12,
 	"wire-verbs.el":  1,
 }
 
