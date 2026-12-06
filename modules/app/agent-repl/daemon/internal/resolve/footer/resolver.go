@@ -3,7 +3,6 @@ package footer
 import (
 	"time"
 
-	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -17,6 +16,7 @@ import (
 	"agent-repld/internal/publish"
 	"agent-repld/internal/resolve/ladder"
 	"agent-repld/internal/resolve/turnfault"
+	"agent-repld/internal/resolve/viewbind"
 	"agent-repld/internal/sessionwatcher"
 	"agent-repld/internal/shimclient"
 	"agent-repld/internal/vocab"
@@ -233,36 +233,26 @@ func (r *resolver) logOf(ws ids.WorkspaceID, s *wsState) dlog.Logger {
 	}
 	if !s.unboundRecorded {
 		s.unboundRecorded = true
-		r.log.Global().Error("daemon.footer.unbound_workspace", "a footer record arrived for a workspace whose directory was never bound",
-			dlog.Context{
-				"workspace_id":        string(ws),
-				"invariant_violation": "footer resolver frame for a workspace with no bound directory",
-				"remediation":         "call SetWorkspaceDir at registration",
-				"cause":               cause.Error(),
-			})
+		viewbind.Violation{
+			Operation: "daemon.footer.unbound_workspace",
+			Message:   logsite.Msg("a footer record arrived for a workspace whose directory was never bound"),
+			Invariant: "footer resolver frame for a workspace with no bound directory",
+		}.Record(r.log, ws, cause)
 	}
 	return r.log.Global().With(dlog.Context{"workspace_id": string(ws)})
 }
 
 // resolveUnboundLocked resolves the logger of a workspace the footer was never
-// bound to, through the registry (WithWorkspaceDir), and binds it. A
-// directory since removed is ordinary: its records go to the central sink
-// naming it. A workspace the registry cannot answer is not resolved: the cause
-// is returned, and logOf records the violation with it. Caller holds r.mu.
+// bound to, through the registry (viewbind.Resolve), and binds it. A workspace
+// the registry cannot answer is not resolved: the cause is returned, and logOf
+// records the violation with it. Caller holds r.mu.
 func (r *resolver) resolveUnboundLocked(ws ids.WorkspaceID, s *wsState) (dlog.Logger, error) {
-	if r.opts.workspaceDir == nil {
-		return nil, errors.New("the footer has no registry to resolve an unbound workspace through (WithWorkspaceDir)")
-	}
-	dir, err := r.opts.workspaceDir(ws)
+	dir, log, err := viewbind.Resolve(r.log, r.opts.workspaceDir, ws)
 	if err != nil {
-		return nil, fmt.Errorf("the registry could not answer the workspace's directory: %w", err)
-	}
-	log, err := dlog.WorkspaceUnlessGone(r.log, dir)
-	if err != nil {
-		return nil, fmt.Errorf("the log sink of directory %q could not be opened: %w", dir, err)
+		return nil, err
 	}
 	s.dir = dir
-	s.log = log.With(dlog.Context{"workspace_id": string(ws)})
+	s.log = log
 	s.log.Debug("daemon.footer.bind", "the footer resolved an unbound workspace through the registry",
 		dlog.Context{"workspace_dir": dir})
 	return s.log, nil

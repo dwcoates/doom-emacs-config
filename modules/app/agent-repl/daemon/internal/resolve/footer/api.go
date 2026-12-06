@@ -24,6 +24,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/publish"
+	"agent-repld/internal/resolve/viewbind"
 	"agent-repld/internal/sessionwatcher"
 	"agent-repld/internal/viewquiet"
 	"agent-repld/internal/vocab"
@@ -609,7 +610,7 @@ type options struct {
 	usageSink func(wsm.AccountUsage) error
 	// workspaceDir resolves a workspace the footer was never bound to
 	// (WithWorkspaceDir); nil resolves none.
-	workspaceDir func(ws ids.WorkspaceID) (string, error)
+	workspaceDir viewbind.Registry
 	// turnSpent is told what each main turn spent at its end
 	// (WithTurnSpent); nil tells no one.
 	turnSpent func(ws ids.WorkspaceID, spent TurnSpent)
