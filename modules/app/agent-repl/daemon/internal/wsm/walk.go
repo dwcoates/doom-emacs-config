@@ -116,7 +116,7 @@ type rootAt struct {
 func readWalk(ctx context.Context, tx *sql.Tx, repo RepoID) (repoWalk, error) {
 	rows, err := tx.QueryContext(ctx,
 		`SELECT id, place, `+rootSubsectionColumn+` FROM workspaces
-		 WHERE repo_id = ? AND kind = 'repository' AND leads NOT IN ('subsection', 'one_shots') AND `+readParentColumn+` IS NULL
+		 WHERE repo_id = ? AND kind = 'repository' AND leads NOT IN ('subsection', 'one_shots', 'merge_queue') AND `+readParentColumn+` IS NULL
 		 ORDER BY place`, repo)
 	if err != nil {
 		return nil, err

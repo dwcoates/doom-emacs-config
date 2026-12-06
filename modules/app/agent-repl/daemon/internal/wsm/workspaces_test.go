@@ -500,8 +500,10 @@ func TestListWorkspacesLoadsEveryRecord(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListWorkspaces: %v", err)
 	}
-	if len(got) != 2 {
-		t.Fatalf("loaded %d workspaces, want 2", len(got))
+	// The two workspaces and the merge queue lead each of their repositories
+	// carries.
+	if len(got) != 4 {
+		t.Fatalf("loaded %d workspaces, want 4", len(got))
 	}
 }
 
@@ -2757,8 +2759,8 @@ func TestReadRegistryReadsEveryWorkspaceWithItsRepository(t *testing.T) {
 	if len(got.Repositories) != 1 || got.Repositories[0].ID != ws.Repo {
 		t.Fatalf("repositories = %+v, want the one repository %q", got.Repositories, ws.Repo)
 	}
-	if len(got.Workspaces) != 2 {
-		t.Fatalf("workspaces = %+v, want the workspace and its main worktree", got.Workspaces)
+	if len(got.Workspaces) != 3 {
+		t.Fatalf("workspaces = %+v, want the workspace, its main worktree and its merge queue lead", got.Workspaces)
 	}
 	for _, w := range got.Workspaces {
 		if w.Repo != ws.Repo {

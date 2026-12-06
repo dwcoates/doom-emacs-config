@@ -36,11 +36,11 @@ const parkedPlace = 0
 // openPlaces answers the places of the open workspaces other than self, in
 // order, restricted to priority p when p is non-nil. A subsection's lead holds
 // a place but is no workspace the tab bar draws, so it is never counted, and
-// neither is a repository's lead: it is the structure of its repository's
+// neither is a repository's lead or its merge queue's lead: it is the structure of its repository's
 // space, open always (leadstaysopen.go), never one of the members a new
 // workspace lands among.
 func openPlaces(ctx context.Context, tx *sql.Tx, p *Priority, self WorkspaceID) ([]int64, error) {
-	query := `SELECT place FROM workspaces WHERE closed = 0 AND id <> ? AND leads NOT IN ('repository', 'subsection', 'one_shots')`
+	query := `SELECT place FROM workspaces WHERE closed = 0 AND id <> ? AND leads NOT IN ('repository', 'subsection', 'one_shots', 'merge_queue')`
 	args := []any{self}
 	if p != nil {
 		query += ` AND priority = ?`

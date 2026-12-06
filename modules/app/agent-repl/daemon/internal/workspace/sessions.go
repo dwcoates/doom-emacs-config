@@ -1502,6 +1502,22 @@ func (f *Fleet) start(ctx context.Context, ws ids.WorkspaceID, rebind bool) erro
 			return fmt.Errorf("start session for %q: %w", ws, err)
 		}
 	}
+	// A SESSION STARTS ONLY IN A WORKSPACE WHOSE VIEWS ARE BOUND: a lead's
+	// directory did not exist when it was registered or when the daemon booted
+	// (BindViews binds only a directory that exists), so its session's first
+	// footer and topbar records would meet resolvers that do not know where it
+	// is. The binding is idempotent, so every start makes it.
+	for _, bind := range []struct {
+		name string
+		set  func(ids.WorkspaceID, string) error
+	}{{"footer", f.deps.Footer.SetWorkspaceDir}, {"topbar", f.deps.Topbar.SetWorkspaceDir}} {
+		if err := bind.set(ws, record.Dir); err != nil {
+			f.deps.Log.Global().Error(opBringUp, "a resolver could not be bound to the directory a session starts in", dlog.Context{
+				"workspace": string(ws), "dir": record.Dir, "resolver": bind.name, "cause": err.Error(),
+			})
+			return fmt.Errorf("start session for %q: bind the %s resolver to %q: %w", ws, bind.name, record.Dir, err)
+		}
+	}
 	log, err := f.deps.Log.Workspace(record.Dir)
 	if err != nil {
 		return fmt.Errorf("start session for %q: resolve log sink: %w", ws, err)

@@ -1704,8 +1704,8 @@ func (s *store) Forget(ctx context.Context, id WorkspaceID) (ForgetReport, error
 			// A space's lead holding no member is structure the repository
 			// carries, not another workspace: it goes with the repository's
 			// own lead.
-			if _, err := tx.ExecContext(ctx, `DELETE FROM workspaces WHERE repo_id = ? AND leads IN ('subsection', 'one_shots')
-				AND NOT EXISTS (SELECT 1 FROM workspaces m WHERE m.parent_id = workspaces.id)`, repo); err != nil {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM workspaces WHERE repo_id = ? AND leads IN ('subsection', 'one_shots', 'merge_queue')
+				AND NOT EXISTS (SELECT 1 FROM workspaces m WHERE m.parent_id = workspaces.id OR m.queue_parent_id = workspaces.id)`, repo); err != nil {
 				return err
 			}
 			var others int

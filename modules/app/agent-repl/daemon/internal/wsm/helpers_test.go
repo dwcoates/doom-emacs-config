@@ -157,9 +157,11 @@ func isNull(t *testing.T, s *store, query string, args ...any) bool {
 	return !out.Valid
 }
 
-// withoutMainWorktrees drops every repository's main-worktree row from ALL.
-// Every repository a fixture registers holds its main worktree (registerMain),
-// and a test whose subject is the rows it arranged spells those rows alone.
+// withoutMainWorktrees drops every repository's main-worktree row from ALL,
+// and its merge queue lead's: registering a repository files that lead beside
+// the main worktree. Every repository a fixture registers holds its main
+// worktree (registerMain), and a test whose subject is the rows it arranged
+// spells those rows alone.
 func withoutMainWorktrees(t *testing.T, s *store, all []Workspace) []Workspace {
 	t.Helper()
 	repos, err := s.ListRepositories(context.Background())
@@ -170,7 +172,7 @@ func withoutMainWorktrees(t *testing.T, s *store, all []Workspace) []Workspace {
 	for _, repo := range repos {
 		mains[repo.Dir] = true
 	}
-	return slices.DeleteFunc(slices.Clone(all), func(ws Workspace) bool { return mains[ws.Dir] })
+	return slices.DeleteFunc(slices.Clone(all), func(ws Workspace) bool { return mains[ws.Dir] || ws.Leads == SpaceMergeQueue })
 }
 
 // isMainWorktree reports whether the workspace ID is its repository's main

@@ -56,7 +56,7 @@ func TestTheReaperRemovesALandedIdleWorktreeAndKeepsTheRest(t *testing.T) {
 	d.AwaitLogRecord(d.ResourcesRunLogPath(), "a sweep that kept the unlanded and the open trees by their gates", func(r harness.LogRecord) bool {
 		kept, _ := r.Context["kept"].(map[string]any)
 		return r.Operation == "daemon.worktreereap.sweep" && r.Message == "the sweep finished" &&
-			kept["unlanded"] == float64(1) && kept["open_workspace"] == float64(1)
+			kept["unlanded"] == float64(1) && keptOpenWorkspaces(kept) >= 1
 	})
 
 	// Assert.
@@ -111,7 +111,7 @@ func TestTheReaperExpiresAWorktreeThatNeverLanded(t *testing.T) {
 	d.AwaitLogRecord(d.ResourcesRunLogPath(), "a sweep that kept the young tree as unlanded and the open one by its gate", func(r harness.LogRecord) bool {
 		kept, _ := r.Context["kept"].(map[string]any)
 		return r.Operation == "daemon.worktreereap.sweep" && r.Message == "the sweep finished" &&
-			kept["unlanded"] == float64(1) && kept["open_workspace"] == float64(1) && r.Context["expired"] == float64(1)
+			kept["unlanded"] == float64(1) && keptOpenWorkspaces(kept) >= 1 && r.Context["expired"] == float64(1)
 	})
 
 	// Assert.
@@ -151,7 +151,17 @@ func registeredBeforeAnySweepSeesItIdle(t *testing.T, d *harness.Daemon, repo *h
 	harness.Register(t, d, open)
 	d.AwaitLogRecord(d.ResourcesRunLogPath(), "a sweep that counted the registered open workspace", func(r harness.LogRecord) bool {
 		kept, _ := r.Context["kept"].(map[string]any)
-		return r.Operation == "daemon.worktreereap.sweep" && r.Message == "the sweep finished" && kept["open_workspace"] == float64(1)
+		return r.Operation == "daemon.worktreereap.sweep" && r.Message == "the sweep finished" && keptOpenWorkspaces(kept) >= 1
 	})
 	return open
+}
+
+// keptOpenWorkspaces is how many open workspaces' trees a sweep kept by their
+// gate. THE REPOSITORY'S MERGE QUEUE LEAD HOLDS AN OPEN WORKSPACE'S TREE TOO
+// (the daemon cuts it once the lead is registered, at a time no test sees), so
+// a test asserts that the open workspace it registered was counted, never
+// the exact count.
+func keptOpenWorkspaces(kept map[string]any) float64 {
+	n, _ := kept["open_workspace"].(float64)
+	return n
 }
