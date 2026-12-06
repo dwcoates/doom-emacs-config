@@ -160,3 +160,16 @@ then the head's stages, then the old section's banner.
   between the two stage shapes goes; the stored Merge Queue section's fold
   and height (`wsm.SidebarView`) are read by nothing and leave the view; their
   storage columns stay until a contract step.
+
+### 8. The queue's header draws a bare count
+
+- WHAT: `RosterOpenRowSpaceMergeQueue.count` (6), a
+  `RosterOpenRowSpaceMergeQueueCount` holding how many members the space
+  holds, drawn bare after the header's name ("Merge queue 6", folded
+  "Merge queue 6 deploying").
+- WHY: stage 10's comparison with the mocks: the mock draws the count, the
+  first landing drew none. A message rather than a bare integer, so a daemon
+  that sends none is told apart from an empty count.
+- Consequences: a page of this build served by the first landing's daemon
+  gets no count and draws none through the handover; the landing after this
+  one requires it.

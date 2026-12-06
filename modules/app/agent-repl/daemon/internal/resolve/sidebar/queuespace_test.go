@@ -216,12 +216,13 @@ func TestTheMergeQueueHeader(t *testing.T) {
 		checked   bool
 		wantRun   string
 		wantWord  string
+		wantCount uint32
 	}{
-		{name: "a running unfolded queue draws no word", wantRun: "running"},
-		{name: "a folded queue draws its first member at work's word", folded: true, wantRun: "running", wantWord: "testing"},
-		{name: "a paused queue says so", pause: &wsm.MergeQueuePause{Hard: true}, wantRun: "paused hard"},
-		{name: "a folded queue with a landed merge still deploying draws deploying", folded: true, deploying: true, wantRun: "running", wantWord: "deploying"},
-		{name: "a folded queue whose landed merge the lead checks draws checking", folded: true, deploying: true, checked: true, wantRun: "running", wantWord: "checking"},
+		{name: "a running unfolded queue draws no word", wantRun: "running", wantCount: 6},
+		{name: "a folded queue draws its first member at work's word", folded: true, wantRun: "running", wantWord: "testing", wantCount: 6},
+		{name: "a paused queue says so", pause: &wsm.MergeQueuePause{Hard: true}, wantRun: "paused hard", wantCount: 6},
+		{name: "a folded queue with a landed merge still deploying draws deploying", folded: true, deploying: true, wantRun: "running", wantWord: "deploying", wantCount: 4},
+		{name: "a folded queue whose landed merge the lead checks draws checking", folded: true, deploying: true, checked: true, wantRun: "running", wantWord: "checking", wantCount: 4},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -255,8 +256,8 @@ func TestTheMergeQueueHeader(t *testing.T) {
 					run += " hard"
 				}
 			}
-			if run != tt.wantRun || header.GetHeadWord().GetText() != tt.wantWord || header.GetKey().GetRepository().GetId() != string(repo.ID) {
-				t.Fatalf("header = %v, want %s with word %q keyed by its repository", header, tt.wantRun, tt.wantWord)
+			if run != tt.wantRun || header.GetHeadWord().GetText() != tt.wantWord || header.GetKey().GetRepository().GetId() != string(repo.ID) || header.GetCount().GetMembers() != tt.wantCount {
+				t.Fatalf("header = %v, want %s with word %q and %d members keyed by its repository", header, tt.wantRun, tt.wantWord, tt.wantCount)
 			}
 		})
 	}

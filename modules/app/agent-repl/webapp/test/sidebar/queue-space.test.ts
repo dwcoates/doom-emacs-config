@@ -57,6 +57,7 @@ const github = () => standing({ case: "github", value: { place: { place: 3, tota
 function header(run: MessageInitShape<typeof RosterOpenRowSpaceMergeQueueSchema>["run"], headWord?: string): RosterOpenRowSpaceMergeQueue {
   return create(RosterOpenRowSpaceMergeQueueSchema, {
     key: { repository: { id: "repo-1", dir: "/repos/repo-1" } },
+    count: { members: 6 },
     run,
     ...(headWord === undefined ? {} : { headWord: { text: headWord } }),
   });
@@ -253,7 +254,7 @@ describe("the merge queue's header", () => {
       box.getAttribute(QUEUE_PAUSED_ATTRIBUTE),
       [...box2.children].map((el) => el.textContent),
       box2.hasAttribute(QUEUE_PAUSED_ATTRIBUTE),
-    ]).toEqual([["sb-mq-glyph", "sb-subsection-label"], "pause", [MERGE_GLYPH, "", "testing"], false]);
+    ]).toEqual([["sb-mq-glyph", "sb-subsection-label", "sb-mq-count"], "pause", [MERGE_GLYPH, "", "6", "testing"], false]);
   });
 
   it.each([
@@ -268,6 +269,7 @@ describe("the merge queue's header", () => {
     document.body.appendChild(box);
     const u = create(RosterOpenRowSpaceMergeQueueSchema, {
       key: { repository: { id: "repo-1", dir: "/repos/repo-1" } },
+      count: { members: 6 },
       run: { case: "running", value: {} },
       ...(escalated ? { escalation: { release: {} } } : {}),
     });
@@ -296,6 +298,23 @@ describe("the merge queue's header", () => {
 
     // Assert
     expect(calls).toEqual(["queue pause"]);
+  });
+  it("draws no count on a header from a daemon of the previous build, which sends none", () => {
+    // Arrange
+    const box = document.createElement("div");
+    const label = document.createElement("span");
+    label.className = "sb-subsection-label";
+    box.appendChild(label);
+    const u = create(RosterOpenRowSpaceMergeQueueSchema, {
+      key: { repository: { id: "repo-1", dir: "/repos/repo-1" } },
+      run: { case: "running", value: {} },
+    });
+
+    // Act
+    decorateQueueHeader(box, label, u, sidebarContext(), "h");
+
+    // Assert
+    expect([...box.children].map((el) => el.className.split(" ")[0])).toEqual(["sb-mq-glyph", "sb-subsection-label"]);
   });
 });
 

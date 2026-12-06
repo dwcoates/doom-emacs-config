@@ -64,6 +64,9 @@ export const QUEUE_PAUSED_ATTRIBUTE = "data-paused";
 /** The class of the merge glyph on the queue's header, the control that pauses or resumes it. */
 export const QUEUE_GLYPH_CLASS = "sb-mq-glyph";
 
+/** The class of the bare count after the queue's name. */
+export const QUEUE_COUNT_CLASS = "sb-mq-count";
+
 /** The class of the head's word on a folded queue's header. */
 export const QUEUE_HEAD_WORD_CLASS = "sb-mq-head-word";
 
@@ -258,7 +261,18 @@ export function decorateQueueHeader(box: HTMLElement, label: HTMLElement, u: Ros
     void switchQueue(glyph, sc, repository, queueSwitchOf(u, path));
   });
   label.before(glyph);
+  // THE SPACE'S COUNT stands bare after its name, folded or not. A daemon
+  // of the previous build sends none, so through a handover the header
+  // draws no count (docs/protobuf-design/2026-12-05-merge-queue-space.md,
+  // entry 8); the landing after this one requires it.
   let last: HTMLElement = label;
+  if (u.count !== undefined) {
+    const count = document.createElement("span");
+    count.className = QUEUE_COUNT_CLASS;
+    count.textContent = String(u.count.members);
+    label.after(count);
+    last = count;
+  }
   if (u.headWord !== undefined) {
     const word = drawQueueWord(u.headWord.text, `${path}.head_word`);
     word.classList.add(QUEUE_HEAD_WORD_CLASS);

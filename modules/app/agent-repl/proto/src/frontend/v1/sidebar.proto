@@ -791,6 +791,19 @@ message RosterOpenRowSpaceMergeQueue {
   // release control, as an evicted member's row carries its re-enqueue
   // control. UNSET while no escalation holds the queue.
   optional RosterOpenRowSpaceMergeQueueEscalation escalation = 5;
+  // THE SPACE'S COUNT, drawn bare after the header's name ("Merge queue 6"),
+  // folded or not: how many members the space holds, the lead's own
+  // workspaces and every merge standing on the queue alike. Always set by
+  // this build; UNSET from a daemon of the previous build, whose header the
+  // page draws with no count through a handover.
+  RosterOpenRowSpaceMergeQueueCount count = 6;
+}
+
+// How many members a merge queue's space holds.
+message RosterOpenRowSpaceMergeQueueCount {
+  // The members, every row drawn directly in the space. Never 0: a space
+  // with no member is not drawn.
+  uint32 members = 1;
 }
 
 // An escalated deploy check holding the queue.

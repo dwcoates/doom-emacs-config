@@ -230,7 +230,7 @@ describe("drawSubsectionSpace", () => {
   it.each([
     ["subsection", ["sb-subsection-label", "sb-subsection-delete"]],
     ["oneShots", ["st st-glyph", "sb-subsection-label"]],
-    ["mergeQueue", ["sb-mq-glyph", "sb-subsection-label"]],
+    ["mergeQueue", ["sb-mq-glyph", "sb-subsection-label", "sb-mq-count"]],
   ] as const)("draws only a subsection the user made with its ×: %s", (kind, want) => {
     const { lead, space } = subsection(kind);
     expect(parts(drawSubsectionSpace(lead, space, sidebarContext(), "S").head)).toEqual(want);
@@ -246,7 +246,7 @@ describe("drawSubsectionSpace", () => {
 
   it("draws a tab slot before the name of a header whose lead takes a tab", () => {
     const { lead, space } = subsection("mergeQueue", { tabbed: true });
-    expect(parts(drawSubsectionSpace(lead, space, sidebarContext(), "S").head)).toEqual(["sb-num", "sb-mq-glyph", "sb-subsection-label"]);
+    expect(parts(drawSubsectionSpace(lead, space, sidebarContext(), "S").head)).toEqual(["sb-num", "sb-mq-glyph", "sb-subsection-label", "sb-mq-count"]);
   });
 
   it("draws the fold indicator after the name", () => {

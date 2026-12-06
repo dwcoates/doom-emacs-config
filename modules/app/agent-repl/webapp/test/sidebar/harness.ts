@@ -372,7 +372,7 @@ function subsectionKind(kind: TestSubsection["kind"], id: string): TestSpaceKind
     case "oneShots":
       return { case: "oneShots", value: { key: { subsectionId: id } } };
     case "mergeQueue":
-      return { case: "mergeQueue", value: { key: { repository: { id: "repo-1", dir: "/repos/repo-1" } }, run: { case: "running", value: {} } } };
+      return { case: "mergeQueue", value: { key: { repository: { id: "repo-1", dir: "/repos/repo-1" } }, count: { members: 1 }, run: { case: "running", value: {} } } };
   }
 }
 
