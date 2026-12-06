@@ -896,9 +896,9 @@ type Session struct {
 	// OpenAtAttach is the workspace's turn rows that were OPEN when this
 	// watcher attached to an already-running shim: the adoption's snapshot,
 	// taken before the adopted client could be served. When the session facts
-	// arrive, every one the shim does not name as its turn in flight ended
-	// while no daemon was watching, and is handed to
-	// LifecycleSink.OnTurnsEndedUnobserved. A turn delivered after the snapshot
+	// arrive, every one the shim does not name as its turn in flight, a turn
+	// waiting behind it, or a turn joining it ended while no daemon was
+	// watching, and is handed to LifecycleSink.OnTurnsEndedUnobserved. A turn delivered after the snapshot
 	// is never in it, so a turn this daemon opens is never closed this way.
 	// The one the shim names as its turn in flight is still running: the
 	// views are told it stands (OnTurnRunningAtAttach), from its row's own
