@@ -359,3 +359,26 @@ func TestQueueKeyOf(t *testing.T) {
 		t.Fatalf("queueKeyOf = %q, want the git common directory", got)
 	}
 }
+
+func TestTheCorpusHoldsABackloggedWorkspaceInASubsection(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	root := t.TempDir()
+
+	// Act
+	if err := SeedCorpus(context.Background(), s, root, "first"); err != nil {
+		t.Fatalf("SeedCorpus: %v", err)
+	}
+
+	// Assert
+	all, err := s.ListWorkspaces(context.Background())
+	if err != nil {
+		t.Fatalf("ListWorkspaces: %v", err)
+	}
+	for _, ws := range all {
+		if ws.Backlogged && ws.Subsection != nil {
+			return
+		}
+	}
+	t.Fatal("the corpus holds no backlogged workspace in a subsection")
+}

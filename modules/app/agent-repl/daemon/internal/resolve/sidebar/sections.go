@@ -464,28 +464,149 @@ func repoGroupHeader(repo wsm.Repository) *frontendv1.RosterMergedRepoGroupHeade
 	return &frontendv1.RosterMergedRepoGroupHeader{Label: &frontendv1.RosterLabel{Text: repo.Name}}
 }
 
-// backlogSection resolves the backlog: the open workspaces
-// the user hid (SetWorkspaceBacklogged), which have NO TAB. Its rows are all
-// top-level, since a move into the backlog clears the workspace's parent
-// (wsm's backlogRow, owner ruling 2026-12-01), so no row nests; they go in
-// HIDE ORDER, the latest hide first (sortBackloggedNewestFirst, owner request
-// 2026-10-13), and its count is the rows it draws.
+// backlogSection resolves the backlog: the open workspaces the user hid
+// (SetWorkspaceBacklogged), which have NO TAB. Its rows are all top-level,
+// since a move into the backlog clears the workspace's parent (wsm's
+// backlogRow, owner ruling 2026-12-01), so no row nests. They are grouped as
+// the Open section's are (A1, A2, A17; backlogSpaces), and the flat
+// `backlog_rows` is that grouping's walk; within each group they go in HIDE
+// ORDER, the latest hide first (sortBackloggedNewestFirst, owner request
+// 2026-10-13). Its count is the rows it draws.
 func (r *resolver) backlogSection(backlogged []wsm.Workspace, rc rowContext, log dlog.Logger) *frontendv1.RosterBacklogSection {
 	log = log.With(dlog.Context{"section": "backlog"})
-	rows := &frontendv1.RosterBacklogRows{}
-	for _, ws := range sortBackloggedNewestFirst(backlogged) {
-		rows.Rows = append(rows.Rows, &frontendv1.RosterBacklogRow{Row: r.row(ws, rc, log)})
+	spaces, walk, orphans := backlogSpaces(r.state.reg, sortBackloggedNewestFirst(backlogged))
+	r.assertRepositoryInvariant(orphans, "daemon.sidebar.backlog", "the Backlog", log)
+	rows := make(map[ids.WorkspaceID]*frontendv1.RosterBacklogRow, len(walk))
+	flat := &frontendv1.RosterBacklogRows{}
+	for _, ws := range walk {
+		row := &frontendv1.RosterBacklogRow{Row: r.row(ws, rc, log)}
+		rows[ws.ID] = row
+		flat.Rows = append(flat.Rows, row)
 	}
 	if r.state.reg.View.Shown == wsm.ShowsBacklog {
-		numberBacklog(rows.Rows)
+		numberBacklog(flat.Rows)
 	}
 	section := &frontendv1.RosterBacklogSection{
-		Header:      sectionHeader(BacklogSectionLabel, len(rows.GetRows())),
-		BacklogRows: rows,
+		Header:      sectionHeader(BacklogSectionLabel, len(flat.GetRows())),
+		BacklogRows: flat,
+		Spaces:      spaces.message(rows),
 	}
 	setBacklogFold(section, r.state.reg.View.BacklogFolded)
 	setBacklogHeight(section, r.state.reg.View.BacklogHeight)
 	return section
+}
+
+// backlogGrouping is the Backlog's grouping before its rows are built: one
+// group per repository holding a backlogged workspace.
+type backlogGrouping []backlogRepository
+
+// backlogRepository is one repository's backlogged workspaces: its loose
+// ones, then each of its subsections'.
+type backlogRepository struct {
+	repo        wsm.Repository
+	loose       []wsm.Workspace
+	subsections []backlogSubsection
+}
+
+// backlogSubsection is one subsection's backlogged workspaces.
+type backlogSubsection struct {
+	sub     wsm.Subsection
+	members []wsm.Workspace
+}
+
+// backlogSpaces groups BACKLOGGED, already in hide order, by REG's
+// repositories and subsections as the Open section groups its rows:
+// repositories in their stored order; in each, its loose workspaces first
+// (in no subsection), then its subsections
+// in their order with the one-shots space last, each group in hide order.
+// Every subsection a workspace names is one REG carries (assertArrangement
+// fails hard otherwise), and a deleted subsection's workspaces were filed
+// under their repository, so they are loose.
+// A REPOSITORY ALWAYS DRAWS ITS LOOSE ROWS BEFORE ITS SUBSECTIONS, here as
+// in the Open section. It answers the grouping, its walk (every grouped
+// workspace in drawn order), and the workspaces whose repository REG does
+// not hold, by repository, which no group draws.
+func backlogSpaces(reg Registry, backlogged []wsm.Workspace) (backlogGrouping, []wsm.Workspace, map[ids.RepoID][]wsm.Workspace) {
+	byRepo := map[ids.RepoID][]wsm.Workspace{}
+	for _, ws := range backlogged {
+		byRepo[ws.Repo] = append(byRepo[ws.Repo], ws)
+	}
+	var out backlogGrouping
+	var walk []wsm.Workspace
+	subsections := sortSubsections(reg.Subsections)
+	for _, repo := range sortRepositories(reg.Repositories) {
+		members := byRepo[repo.ID]
+		delete(byRepo, repo.ID)
+		if len(members) == 0 {
+			continue
+		}
+		group := backlogRepository{repo: repo}
+		in := map[ids.SubsectionID][]wsm.Workspace{}
+		for _, ws := range members {
+			if ws.Subsection == nil {
+				group.loose = append(group.loose, ws)
+				continue
+			}
+			in[*ws.Subsection] = append(in[*ws.Subsection], ws)
+		}
+		walk = append(walk, group.loose...)
+		var oneShots *backlogSubsection
+		for _, sub := range subsections {
+			if sub.Repo != repo.ID || len(in[sub.ID]) == 0 {
+				continue
+			}
+			held := backlogSubsection{sub: sub, members: in[sub.ID]}
+			if sub.OneShots {
+				oneShots = &held
+				continue
+			}
+			group.subsections = append(group.subsections, held)
+		}
+		if oneShots != nil {
+			group.subsections = append(group.subsections, *oneShots)
+		}
+		for _, held := range group.subsections {
+			walk = append(walk, held.members...)
+		}
+		out = append(out, group)
+	}
+	return out, walk, byRepo
+}
+
+// message states the grouping (frontend.v1.RosterBacklogSpaces), each
+// workspace drawn as its row in ROWS, the very row the flat list carries.
+func (g backlogGrouping) message(rows map[ids.WorkspaceID]*frontendv1.RosterBacklogRow) *frontendv1.RosterBacklogSpaces {
+	rowsOf := func(workspaces []wsm.Workspace) []*frontendv1.RosterBacklogRow {
+		out := make([]*frontendv1.RosterBacklogRow, 0, len(workspaces))
+		for _, ws := range workspaces {
+			out = append(out, rows[ws.ID])
+		}
+		return out
+	}
+	out := &frontendv1.RosterBacklogSpaces{}
+	for _, group := range g {
+		repo := &frontendv1.RosterBacklogRepository{
+			Header: &frontendv1.RosterBacklogRepositoryHeader{
+				Key:  repoKey(group.repo),
+				Name: &frontendv1.RosterBacklogRepositoryName{Text: group.repo.Name},
+			},
+			Rows: rowsOf(group.loose),
+		}
+		for _, held := range group.subsections {
+			header := &frontendv1.RosterBacklogSubsectionHeader{
+				Name:  &frontendv1.RosterBacklogSubsectionName{Text: held.sub.Name},
+				Count: &frontendv1.RosterBacklogSubsectionCount{Members: uint32(len(held.members))},
+			}
+			if held.sub.OneShots {
+				header.Kind = &frontendv1.RosterBacklogSubsectionHeader_OneShots{OneShots: &frontendv1.RosterBacklogSubsectionKindOneShots{}}
+			} else {
+				header.Kind = &frontendv1.RosterBacklogSubsectionHeader_Subsection{Subsection: &frontendv1.RosterBacklogSubsectionKindSubsection{}}
+			}
+			repo.Subsections = append(repo.Subsections, &frontendv1.RosterBacklogSubsection{Header: header, Rows: rowsOf(held.members)})
+		}
+		out.Repositories = append(out.Repositories, repo)
+	}
+	return out
 }
 
 // closedRows resolves the closed list: the closed workspaces that never

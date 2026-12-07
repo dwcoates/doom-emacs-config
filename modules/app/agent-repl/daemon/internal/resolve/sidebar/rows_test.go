@@ -74,17 +74,18 @@ func TestRowNamesItsRepository(t *testing.T) {
 func TestRowOfAnUnregisteredRepositoryNamesNoneAndIsRecorded(t *testing.T) {
 	// Arrange.
 	r, surfaces := newResolver(t)
-	stray := backloggedWorkspace("w-stray", "stray")
+	stray := closedWorkspace(workspace("w-stray", "stray"))
 	stray.Repo = ids.RepoID("repo-missing")
 
 	// Act.
 	r.SetRegistry(registry(stray))
 
-	// Assert: the row is still drawn, names no repository, and the violation
-	// is recorded with the repository it names.
-	rows := backlogRows(latest(t, r))
+	// Assert: the closed list, which groups nothing, still carries the row,
+	// naming no repository, and the violation is recorded with the
+	// repository it names.
+	rows := rosterwalk.ClosedRows(latestPush(t, r).GetClosed())
 	if len(rows) != 1 || rows[0].Repository != nil {
-		t.Fatalf("backlogged rows = %v, want the stray drawn with no repository", rows)
+		t.Fatalf("closed rows = %v, want the stray carried with no repository", rows)
 	}
 	rec, ok := dlog.FindRecord(surfaces.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: "daemon.sidebar.row_repository"})
 	if !ok || rec.Context["repo_id"] != "repo-missing" || rec.Context["workspace_id"] != "w-stray" {
