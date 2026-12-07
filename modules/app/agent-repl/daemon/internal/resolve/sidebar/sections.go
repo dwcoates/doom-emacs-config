@@ -515,62 +515,57 @@ type backlogSubsection struct {
 }
 
 // backlogSpaces groups BACKLOGGED, already in hide order, by REG's
-// repositories and subsections as the Open section groups its rows:
-// repositories in their stored order; in each, its loose workspaces first
-// (in no subsection), then its subsections
-// in their order with the one-shots space last, each group in hide order.
-// Every subsection a workspace names is one REG carries (assertArrangement
-// fails hard otherwise), and a deleted subsection's workspaces were filed
-// under their repository, so they are loose.
-// A REPOSITORY ALWAYS DRAWS ITS LOOSE ROWS BEFORE ITS SUBSECTIONS, here as
-// in the Open section. It answers the grouping, its walk (every grouped
-// workspace in drawn order), and the workspaces whose repository REG does
-// not hold, by repository, which no group draws.
+// repositories and subsections through the arrangement the Open section is
+// drawn from (arrange): repositories in their stored order; in each, its
+// loose workspaces first (in no subsection), then its subsections in their
+// order with the one-shots space last, each group in hide order and each
+// subsection holding none left out. A REPOSITORY ALWAYS DRAWS ITS LOOSE ROWS
+// BEFORE ITS SUBSECTIONS, here as in the Open section (wsm.Walk). Every
+// subsection a workspace names is one REG carries (assertArrangement fails
+// hard otherwise), and a deleted subsection's workspaces were filed under
+// their repository, so they are loose. It answers the grouping, its walk
+// (every grouped workspace in drawn order), and the workspaces whose
+// repository REG does not hold, by repository, which no group draws.
 func backlogSpaces(reg Registry, backlogged []wsm.Workspace) (backlogGrouping, []wsm.Workspace, map[ids.RepoID][]wsm.Workspace) {
-	byRepo := map[ids.RepoID][]wsm.Workspace{}
-	for _, ws := range backlogged {
-		byRepo[ws.Repo] = append(byRepo[ws.Repo], ws)
+	hidden := make(map[ids.WorkspaceID]int, len(backlogged))
+	for i, ws := range backlogged {
+		hidden[ws.ID] = i
 	}
+	byHide := func(in []wsm.Workspace) []wsm.Workspace {
+		out := slices.Clone(in)
+		slices.SortStableFunc(out, func(a, b wsm.Workspace) int { return hidden[a.ID] - hidden[b.ID] })
+		return out
+	}
+	arranged, orphans := arrange(reg, backlogged)
 	var out backlogGrouping
 	var walk []wsm.Workspace
-	subsections := sortSubsections(reg.Subsections)
-	for _, repo := range sortRepositories(reg.Repositories) {
-		members := byRepo[repo.ID]
-		delete(byRepo, repo.ID)
-		if len(members) == 0 {
-			continue
-		}
-		group := backlogRepository{repo: repo}
-		in := map[ids.SubsectionID][]wsm.Workspace{}
-		for _, ws := range members {
-			if ws.Subsection == nil {
-				group.loose = append(group.loose, ws)
-				continue
-			}
-			in[*ws.Subsection] = append(in[*ws.Subsection], ws)
-		}
-		walk = append(walk, group.loose...)
+	for _, placed := range arranged {
+		group := backlogRepository{repo: placed.repo}
 		var oneShots *backlogSubsection
-		for _, sub := range subsections {
-			if sub.Repo != repo.ID || len(in[sub.ID]) == 0 {
-				continue
+		for _, b := range placed.buckets {
+			switch {
+			case len(b.workspaces) == 0:
+			case b.subsection == nil:
+				group.loose = byHide(append(group.loose, b.workspaces...))
+			case b.subsection.OneShots:
+				oneShots = &backlogSubsection{sub: *b.subsection, members: byHide(b.workspaces)}
+			default:
+				group.subsections = append(group.subsections, backlogSubsection{sub: *b.subsection, members: byHide(b.workspaces)})
 			}
-			held := backlogSubsection{sub: sub, members: in[sub.ID]}
-			if sub.OneShots {
-				oneShots = &held
-				continue
-			}
-			group.subsections = append(group.subsections, held)
 		}
 		if oneShots != nil {
 			group.subsections = append(group.subsections, *oneShots)
 		}
+		if len(group.loose) == 0 && len(group.subsections) == 0 {
+			continue
+		}
+		walk = append(walk, group.loose...)
 		for _, held := range group.subsections {
 			walk = append(walk, held.members...)
 		}
 		out = append(out, group)
 	}
-	return out, walk, byRepo
+	return out, walk, orphans
 }
 
 // message states the grouping (frontend.v1.RosterBacklogSpaces), each
