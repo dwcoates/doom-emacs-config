@@ -14,6 +14,7 @@ import { MalformedView } from "../../src/rpc/malformed.js";
 import { spaceOf, type RepositorySpace, type Space } from "../../src/sidebar/entries.js";
 import { FOLD_HIDES_CLASS } from "../../src/sidebar/fold-hides.js";
 import { SPACE_COUNT_CLASS } from "../../src/sidebar/space-count.js";
+import { drawRepositoryBox, drawSubsectionBox } from "../../src/sidebar/space-header.js";
 import {
   drawRepositorySpace,
   drawRosterRepoDivergence,
@@ -525,5 +526,42 @@ describe("the header's shift-click", () => {
     const { lead } = repository();
     lead.tab = create(RosterOpenRowTabSchema, { tab: { case: "unnumbered", value: {} } });
     expect(headerTakesTab(lead, "R")).toBe(true);
+  });
+});
+
+describe("the boxes a space is drawn in", () => {
+  it("draws a repository's box: its header's label and an empty rows list", () => {
+    const drawn = drawRepositoryBox("doom");
+    expect([drawn.element.className, parts(drawn.head), drawn.label.textContent, drawn.body.className, drawn.body.children.length]).toEqual([
+      "repo repo-section",
+      ["sb-label"],
+      "doom",
+      "rows",
+      0,
+    ]);
+  });
+
+  it.each([
+    ["subsection", 2, "subsection", ["sb-subsection-label", SPACE_COUNT_CLASS], false],
+    ["oneShots", 1, "one-shots", ["st st-glyph", "sb-subsection-label", SPACE_COUNT_CLASS], true],
+    ["subsection", undefined, "subsection", ["sb-subsection-label"], false],
+  ] as const)("draws a %s's box counting %s members", (kind, members, name, want, ringed) => {
+    const drawn = drawSubsectionBox("notes", kind, members);
+    expect([
+      drawn.element.classList.contains("sb-subsection"),
+      drawn.element.getAttribute("data-space-kind"),
+      parts(drawn.head),
+      drawn.element.classList.contains("sb-space-ring"),
+      drawn.body.className,
+    ]).toEqual([true, name, want, ringed, "rows"]);
+  });
+
+  it("is the box every Open space header is drawn in", () => {
+    // The Open section's drawers build on these boxes, so a hand-built
+    // header with other classes fails here.
+    const { lead, space } = subsection("oneShots", { members: 1 });
+    const open = drawSubsectionSpace(lead, space, sidebarContext(), "S");
+    const box = drawSubsectionBox(space.name, "oneShots", 1);
+    expect([open.element.className, parts(open.head).filter((c) => c !== "sb-num")]).toEqual([box.element.className, parts(box.head)]);
   });
 });
