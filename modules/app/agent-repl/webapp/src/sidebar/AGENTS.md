@@ -51,10 +51,16 @@ The settled rulings and their reasons are in
   `fold_section.space` naming the lead. No collapse is refused: one over the
   selection selects the space's lead. The band sections (Open, Recently
   Merged, Backlog) fold through the same gesture, each by its own arm.
-- ONE CLICK RULE (B8, B9; `row.ts` `selectOrFold`): a click on a row or a
-  header not drawn as the selection selects its workspace; a click on the one
-  drawn as the selection folds the space it leads, when it leads one with
-  members, and otherwise selects it again. The status mark is no control.
+- ONE CLICK RULE (B8, B9, revised 2026-12-07; `row.ts` `selectOrFold`):
+  EXPANDING IS DISPLAY ONLY. A click on a space's header that leads members
+  asks for the other fold and selects nothing, so it opens no workspace and
+  touches no member's page or shim. A click on a parent workspace's own row,
+  not drawn as the selection, selects that workspace and expands its children
+  when they are collapsed; drawn as the selection, it asks the other fold. A
+  header or row leading nothing selects. The daemon keeps ONE EXPANDED PATH:
+  expanding a space collapses every other expanded space that is not above it
+  (`foldspace.go` `collapseOffPath`), without moving the selection. The status
+  mark is no control.
 - A SHIFT-CLICK NARROWS THE NUMBER KEYS (B21, stage 8;
   `docs/protobuf-design/2026-12-05-narrowed-keys.md`): `selectOrFold` takes the
   modifier as an input, and a shift-click on a row or a header always selects,

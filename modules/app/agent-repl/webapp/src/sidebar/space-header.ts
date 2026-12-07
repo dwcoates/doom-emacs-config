@@ -23,8 +23,9 @@
  *
  * EVERY HEADER IS ITS LEAD'S ROW IN WHAT IT DOES: it is drawn selected (the
  * selected row's highlight) while its lead is the selection, and its click is
- * a row's (`selectOrFold`): it selects the lead while the lead is not the
- * selection, and folds or unfolds the space while it is. A header whose lead
+ * a header's (`selectOrFold`): it folds or unfolds the space whether or not
+ * its lead is the selection, and selects nothing; a header leading no members
+ * selects its lead. A header whose lead
  * takes a tab draws its number in a tab slot, as a row does.
  */
 import { createControl } from "../control.js";
@@ -197,7 +198,7 @@ function decorateHeader(
   // theirs, so the header's click is the header's alone. A drag from the
   // header is no click (`drag.ts` swallows the click a drag leaves).
   head.addEventListener("click", (event) =>
-    selectOrFold({ drawn: head, box, control: head, sc, workspace: space.lead, fold: headerFolds.get(head), narrow: event.shiftKey }),
+    selectOrFold({ drawn: head, box, control: head, sc, workspace: space.lead, fold: headerFolds.get(head), kind: "header", narrow: event.shiftKey }),
   );
   paintFoldHidesMark(box, lead.foldHides, `${path}.fold_hides`);
 }

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { FOLDED_CLASS } from "../../src/sidebar/folded-class.js";
 import { createDeploysFold, DEPLOYS_GROUP_CLASS, DEPLOYS_REPOSITORY_ATTRIBUTE, DEPLOYS_SECTION_ATTRIBUTE } from "../../src/sidebar/deploys-fold.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { captureLogRecords, forwardedRecord, type LogCapture } from "../log-capture.js";
@@ -1799,22 +1800,41 @@ describe("selectOrFold", () => {
     return { calls, first, sc, drawn, folds, fold };
   }
 
-  it("selects an element not drawn as the selection, even one leading a space", async () => {
+  it("selects a row not drawn as the selection leading an expanded space, folding nothing", async () => {
     const { first, sc, drawn, folds, fold } = arrange(false, true);
-    selectOrFold({ drawn, box: drawn, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold, narrow: false });
+    selectOrFold({ drawn, box: drawn, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold, kind: "row", narrow: false });
     expect([await first, folds]).toEqual(["select ws-1", []]);
+  });
+
+  it("selects an unselected parent row and expands its collapsed children", async () => {
+    const { first, sc, drawn, folds, fold } = arrange(false, true);
+    drawn.classList.add(FOLDED_CLASS);
+    selectOrFold({ drawn, box: drawn, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold, kind: "row", narrow: false });
+    expect([await first, folds]).toEqual(["select ws-1", [drawn]]);
+  });
+
+  it("folds a header leading a space whether or not its lead is the selection, selecting nothing", () => {
+    const { calls, sc, drawn, folds, fold } = arrange(false, true);
+    selectOrFold({ drawn, box: drawn, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold, kind: "header", narrow: false });
+    expect([folds, calls]).toEqual([[drawn], []]);
+  });
+
+  it("a shift-click on a header selects, folding nothing", async () => {
+    const { first, sc, drawn, folds, fold } = arrange(false, true);
+    selectOrFold({ drawn, box: drawn, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold, kind: "header", narrow: true });
+    expect([await first, folds]).toEqual(["select ws-1 narrowed", []]);
   });
 
   it("folds the box of the selection leading a space, selecting nothing", () => {
     const { calls, sc, drawn, folds, fold } = arrange(true, true);
     const box = document.createElement("section");
-    selectOrFold({ drawn, box, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold, narrow: false });
+    selectOrFold({ drawn, box, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold, kind: "row", narrow: false });
     expect([folds, calls]).toEqual([[box], []]);
   });
 
   it("selects again the selection leading no space", async () => {
     const { first, sc, drawn, fold } = arrange(true, false);
-    selectOrFold({ drawn, box: drawn, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold, narrow: false });
+    selectOrFold({ drawn, box: drawn, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold, kind: "row", narrow: false });
     expect(await first).toBe("select ws-1");
   });
 });
