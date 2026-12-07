@@ -323,11 +323,14 @@ describe("row decoration", () => {
     ).toBe(true);
   });
 
-  it("draws each Deploys group's deploy summary on its header", async () => {
+  it("draws the Recently Merged heading's today count on the heading alone", async () => {
     // Arrange / Act
     await withRoster({ shown: "recentlyMerged" });
     // Assert
-    expect(harness.$(".sb-pane .merged-group-head .sb-today-count")?.textContent).toMatch(/^\(\d+ today, last .+ ago\)$/);
+    expect([
+      harness.$(".sb-pane .merged-section > .repo-head .sb-today-count")?.textContent,
+      harness.$(".sb-pane .merged-group-head .sb-today-count"),
+    ]).toEqual([expect.stringMatching(/^\(\d+ today, last .+ ago\)$/), null]);
   });
 
   it("draws a merged row in the Recently Merged section shown, its page fetched for its repository", async () => {

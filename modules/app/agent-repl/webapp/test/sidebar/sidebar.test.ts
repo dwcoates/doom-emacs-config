@@ -2189,7 +2189,7 @@ describe("mounting the rail: the roster's three streams", () => {
     rail.dispose();
   });
 
-  it("draws the held push without the merged pages when their refetch fails, the band showing its count", async () => {
+  it("draws the held push without the merged pages when their refetch fails", async () => {
     // Arrange
     const { rail, refetch } = await heldMerge();
     // Act
@@ -2197,11 +2197,7 @@ describe("mounting the rail: the roster's three streams", () => {
     await settle();
     // Assert
     const band = rail.host.querySelector(".merged-section");
-    expect([whereIs(rail.host), band?.querySelectorAll(".ws").length, band?.hasAttribute("data-partly-loaded")]).toEqual([
-      [false, false],
-      0,
-      true,
-    ]);
+    expect([whereIs(rail.host), band?.querySelectorAll(".ws").length]).toEqual([[false, false], 0]);
     rail.dispose();
   });
 

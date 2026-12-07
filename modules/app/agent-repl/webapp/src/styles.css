@@ -992,7 +992,8 @@ body {
 /* Repo section header: the repo label, the header itself folding, in the --info-ws hue the
    topbar already uses for the workspace datapoint. */
 #ws-sidebar { --repo-head-pad-top: 0.45rem; --repo-head-pad-bottom: 0.25rem; }
-#ws-sidebar .repo-head {
+#ws-sidebar .repo-head,
+#ws-sidebar .merged-group-head {
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -1009,7 +1010,7 @@ body {
   color: var(--info-ws);
   font-weight: 700;
 }
-#ws-sidebar:not(.sb-hover-suspended) .repo-head:hover { background: var(--card); }
+#ws-sidebar:not(.sb-hover-suspended) :is(.repo-head, .merged-group-head):hover { background: var(--card); }
 #ws-sidebar .repo-head .n { color: var(--muted); font-weight: 400; text-transform: none; }
 /* A FOLD HIDES EVERY ROW IT COVERS BUT THE ONES THAT SURFACED (owner requests,
    2026-11-15 and 2026-11-24; frontend.v1.RosterOpenRow.fold_cover). THE DAEMON
@@ -1073,7 +1074,6 @@ body {
 #ws-sidebar .repo.folded > .repo-head .sb-count,
 #ws-sidebar .repo.backlog-section > .repo-head .sb-count { display: inline; }
 #ws-sidebar .repo-head .sb-open-count,
-#ws-sidebar .merged-group-head .sb-open-count,
 #ws-sidebar .repo.backlog-section > .repo-head .sb-count { color: var(--muted); }
 /* THE MERGE GLYPH'S WIDTH IS PINNED, so the names after it stand at one
    indent the queue's head name shares:
@@ -1156,24 +1156,29 @@ body {
 #ws-sidebar .repo.open-section.folded > .sb-sections { display: none; }
 /* A repository section's header takes its fold's grey rather than the
    --info-ws hue the task and merged headers keep. */
-#ws-sidebar .repo.repo-section > .repo-head { color: var(--repo-head-expanded); }
+#ws-sidebar .repo.repo-section > .repo-head,
+#ws-sidebar .merged-group > .merged-group-head { color: var(--repo-head-expanded); }
 /* A REPOSITORY'S NAME AND ITS COUNT READ A STEP SMALLER (owner requests,
    2026-10-17), the name still above the workspace names it heads; the count
    scales with it (0.85em). */
-#ws-sidebar .repo.repo-section > .repo-head { font-size: 0.7rem; }
+#ws-sidebar .repo.repo-section > .repo-head,
+#ws-sidebar .merged-group > .merged-group-head { font-size: 0.7rem; }
 /* A REPOSITORY'S HEADER STANDS 30% CLOSER TO WHAT SURROUNDS IT (owner
    request, 2026-10-20): the gap above it and the gap below it, whether the
    neighbour is another repository, a subsection, a workspace or the OPEN
    header, are the band headers' 0.45rem and 0.25rem cut by 30%. */
-#ws-sidebar .repo.repo-section > .repo-head {
+#ws-sidebar .repo.repo-section > .repo-head,
+#ws-sidebar .merged-group > .merged-group-head {
   padding-top: calc(var(--repo-head-pad-top) * 0.7);
   padding-bottom: calc(var(--repo-head-pad-bottom) * 0.7);
 }
-#ws-sidebar .repo.repo-section.folded > .repo-head { color: var(--repo-head-collapsed); }
+#ws-sidebar .repo.repo-section.folded > .repo-head,
+#ws-sidebar .merged-group.folded > .merged-group-head { color: var(--repo-head-collapsed); }
 /* FOLDED REPOSITORIES STAND HALF AS FAR APART (owner request, 2026-11-10): a
    folded header's padding above and below is half an open one's, so the gap
    between two folded repositories is half what it was. */
-#ws-sidebar .repo.repo-section.folded > .repo-head {
+#ws-sidebar .repo.repo-section.folded > .repo-head,
+#ws-sidebar .merged-group.folded > .merged-group-head {
   padding-top: calc(var(--repo-head-pad-top) * 0.35);
   padding-bottom: calc(var(--repo-head-pad-bottom) * 0.35);
 }
@@ -1629,109 +1634,29 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--band-foot-fade)), transparent 100%);
   scroll-padding-bottom: var(--band-foot-fade);
 }
-#ws-sidebar .repo.merged-section {
-  /* The row's line box, stated rather than left to the font: `normal`
-     line-height varies with whatever font resolves. 0.75rem (12px) is the
-     line a waiting merge's name takes (owner request, 2026-11-09). */
-  --merged-row-line-h: 0.75rem;
-  /* One repository group's header line box, pinned for the same reason, so
-     a group header is as tall wherever it lands in the band's viewport: one
-     em, so the text's own top and bottom are what stand off its
-     neighbours. */
-  --merged-group-head-line-h: var(--merged-group-head-font-size);
-  /* The repository group header's text size. */
-  --merged-group-head-font-size: 0.68rem;
-}
-/* A REPOSITORY'S GROUP inside Recently Merged (owner
-   requests, 2026-10-31 and 2026-11-01;
-   src/sidebar/deploys-fold.ts): its label and its "(K today, last D ago)",
-   with no fold toggle drawn, as a quieter repository header, indented to the
-   band's label. A click on the header folds or opens the group, and a
-   double click pauses or resumes its queue. */
-#ws-sidebar .merged-group-head {
-  line-height: var(--merged-group-head-line-h);
-  padding: 0 0.7rem 0 1.75rem;
-  font-size: var(--merged-group-head-font-size);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  font-weight: 700;
-  color: var(--repo-head-collapsed);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* The section headings read in the purple of a merge in progress. */
 #ws-sidebar .repo.open-section > .repo-head,
 #ws-sidebar .repo.backlog-section > .repo-head,
 #ws-sidebar .repo.merged-section > .repo-head { color: var(--blocked); }
-/* A REPOSITORY'S NAME IS FLANKED BY RULES (owner request, 2026-10-27), a
-   queue group's and a merged group's alike: a short rule from the section
-   chevron's left edge to the name, and a long one from the name (and its
-   count) to the right edge of the duration column. The rules never reach
-   past either edge. */
-#ws-sidebar .merged-group-head {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding-left: 0.7rem;
-}
-#ws-sidebar .merged-group-head::before,
-#ws-sidebar .merged-group-head::after {
-  content: "";
-  height: 1px;
-  background: var(--border);
-}
-#ws-sidebar .merged-group-head::before { flex: 0 0 0.65rem; }
-#ws-sidebar .merged-group-head::after { flex: 1 1 0; min-width: 0.65rem; }
-#ws-sidebar .merged-group-head > .sb-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-#ws-sidebar .merged-group-head { cursor: pointer; }
-/* A QUEUE GROUP'S DEPLOY CHECK STATUS STANDS AGAINST THE RIGHT MARGIN (owner
-   request, 2026-11-16): `-- <repo> (count) ------ <status> --`. The long
-   rule (::after) is ordered before the status, which a short rule of its
-   own follows. */
-#ws-sidebar .merged-group-head::after { order: 1; }
-/* A FOLDED GROUP shows its header alone: its queue and its merged rows are
-   drawn as nothing until it opens. */
+/* A REPOSITORY'S GROUP inside Recently Merged (src/sidebar/deploys-fold.ts)
+   is headed by the ordinary repository header (A17; stage 10's comparison
+   with the mocks): the rules above it draw `.merged-group > .merged-group-head`
+   with the repository section's header. A click on the header folds or opens
+   the group. */
+#ws-sidebar .merged-group-head > .sb-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A FOLDED GROUP shows its header alone: its merged rows are drawn as
+   nothing until it opens. */
 #ws-sidebar .merged-group.folded > .rows { display: none; }
-/* A REPOSITORY'S TITLE UNDER "RECENTLY DEPLOYED" IS PURPLE (owner request,
-   2026-10-30), the title only: the flanking rules keep --border. */
-#ws-sidebar .merged-group-head > .sb-label { color: var(--blocked); }
-/* A GROUP'S "(K today, last D ago)" reads as every section count does:
-   plain, a step smaller than the label, in the muted grey, with no
-   capitals. */
-#ws-sidebar .merged-group-head .sb-count {
-  flex: 0 0 auto;
+/* THE SECTION'S "(K today, last D ago)" (owner request, 2026-11-06) sums
+   every group's merges: plain, a step smaller than the label, in the muted
+   grey, with no capitals, as every section count reads. */
+#ws-sidebar .repo.merged-section > .repo-head .sb-today-count {
+  display: inline;
   font-size: 0.85em;
   color: var(--muted);
   text-transform: none;
   letter-spacing: normal;
 }
-/* THE SECTION'S "(K today, last D ago)" (owner request, 2026-11-06) sums
-   every group's merges and reads exactly as a group's does: the group
-   count's size, grey, weight and case, shown folded or not. */
-#ws-sidebar .repo.merged-section > .repo-head .sb-today-count {
-  display: inline;
-  font-size: calc(var(--merged-group-head-font-size) * 0.85);
-  color: var(--muted);
-  text-transform: none;
-  letter-spacing: normal;
-}
-/* A GROUP'S NAME STANDS OFF THE TEXT AROUND IT BY --inside-rule-gap
-   (owner request, 2026-10-31), measured from text to text in WebKit as the
-   rules between the sections are: the section header's baseline above the
-   first group, a row's baseline or a folded group's name above a later
-   group, and a queue's or a row's text below an open group's name. The
-   Recently Merged header ends at its hover box, whose
-   bottom padding already stands off their text, so the first group's name
-   hangs straight under that box with no padding of its own above it. */
-#ws-sidebar .merged-group-head {
-  padding-top: calc(var(--inside-rule-gap) - 3px);
-  padding-bottom: calc(var(--inside-rule-gap) - 4.5px);
-}
-#ws-sidebar .repo.merged-section > .rows > .merged-group:first-child > .merged-group-head { padding-top: 0; }
-/* A row reaches 4.5px further below its baseline than a group's header does,
-   so a group under an open group's last row draws that much nearer. */
-#ws-sidebar .merged-group:not(.folded) + .merged-group { margin-top: -4.5px; }
-#ws-sidebar .merged-group.folded + .merged-group { margin-top: 1px; }
 /* THE SPINNER UNDER A GROUP is the feed's loading spinner
    (src/sidebar/deploys-more.ts, src/feed/walk-control.ts), standing while the
    group has older merges still to load as the reader scrolls down to it. */
@@ -2023,10 +1948,9 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
 
 /* A RECEDED ROW stays listed but steps back: a closed (or merged)
    workspace (frontend.v1.RosterRowClosed). The row's PARTS recede rather than the row, so
-   one part can stand clear of it: A COLD CACHE READS IN THE FULL RED STATUS
-   COLOUR (owner request, 2026-10-17), never the red washed out to a pink. */
+   its quiet "⋯" control keeps its own rest and hover (A17: the standard row). */
 #ws-sidebar { --receded-opacity: 0.55; }
-#ws-sidebar .ws.receded > .row > :not(.when[data-cache-cold]) { opacity: var(--receded-opacity); }
+#ws-sidebar .ws.receded > .row > :not(.sb-more) { opacity: var(--receded-opacity); }
 
 /* The current row's merge (sidebar.ts `mergeRowHtml`). The rail LEADS on
    merges, and the merge glyph beside the name says only that one is
@@ -7312,18 +7236,19 @@ bubble-body.bubble-body { display: block; }
 #ws-sidebar:not(.sb-hover-suspended) .row:hover .sb-more,
 #ws-sidebar .sb-more:focus-visible { opacity: 1; }
 #ws-sidebar:not(.sb-hover-suspended) .sb-more:hover { color: var(--fg); }
-/* AN OPEN ROW'S DURATION STANDS AT THE ROW'S RIGHT PADDING (owner request,
+/* A ROW'S DURATION STANDS AT THE ROW'S RIGHT PADDING (owner request,
    2026-11-19), as a merge queue line's clock does: the quiet control takes no
-   room on the line, and a hovered row draws it in the duration's place. */
-#ws-sidebar .ws:not(.receded) > .row { position: relative; }
-#ws-sidebar .ws:not(.receded) > .row > .sb-more {
+   room on the line, and a hovered row draws it in the duration's place. A
+   receded row is the standard row too (A17). */
+#ws-sidebar .ws > .row { position: relative; }
+#ws-sidebar .ws > .row > .sb-more {
   position: absolute;
   right: var(--row-pad-right);
   top: 50%;
   transform: translateY(-50%);
 }
-#ws-sidebar:not(.sb-hover-suspended) .ws:not(.receded) > .row:hover > .when,
-#ws-sidebar .ws:not(.receded) > .row:has(> .sb-more:focus-visible) > .when { visibility: hidden; }
+#ws-sidebar:not(.sb-hover-suspended) .ws > .row:hover > .when,
+#ws-sidebar .ws > .row:has(> .sb-more:focus-visible) > .when { visibility: hidden; }
 
 /* THE VERB MENU stands beside its row in the detail panel's card (see the
    panel's rule); its entries reach the card's edges, their words on the

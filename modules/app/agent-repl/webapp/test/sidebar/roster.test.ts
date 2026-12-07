@@ -28,7 +28,6 @@ import { DEPLOYS_SECTION_ATTRIBUTE } from "../../src/sidebar/deploys-fold.js";
 import { RepositoryRefSchema } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import { spaceFoldKey } from "../../src/sidebar/context.js";
 import {
-  MERGED_PARTLY_LOADED_ATTRIBUTE,
   MERGED_GROUP_CLASS,
   MERGED_TODAY_COUNT_CLASS,
   createRosterDrawer,
@@ -882,7 +881,7 @@ describe("the Recently Merged section's header", () => {
 
   it.each([
     { property: "display", want: "inline" },
-    { property: "font-size", want: "calc(var(--merged-group-head-font-size) * 0.85)" },
+    { property: "font-size", want: "0.85em" },
     { property: "color", want: "var(--muted)" },
     { property: "text-transform", want: "none" },
     { property: "letter-spacing", want: "normal" },
@@ -916,21 +915,14 @@ describe("the Recently Merged section's header", () => {
   };
   const sectionCount = (drawn: HTMLElement): HTMLElement => head(drawn).querySelector("[data-section-count]") as HTMLElement;
 
+  // ONE HEADING (stage 10's comparison with the mocks): "Recently Merged
+  // (K today, last D ago)", never the count of every merge beside it.
   it.each([
-    { name: "shows its count while it is folded", count: 12, loaded: 0, collapsed: true, want: "inline" },
-    { name: "shows its count while a group's merges are not all loaded", count: 12, loaded: 10, collapsed: false, want: "inline" },
-    { name: "hides its count while every merge is loaded and it is open", count: 12, loaded: 12, collapsed: false, want: "none" },
-  ])("$name", ({ count, loaded, collapsed, want }) => {
-    const drawn = partlyBand(count, loaded, collapsed);
-    expect(inRail(drawn, () => cascadedValue(sectionCount(drawn), "display"))).toBe(want);
-  });
-
-  it.each([
-    { name: "marks the section partly loaded while a group's merges are not all loaded", loaded: 10, want: true },
-    { name: "leaves the section unmarked once every merge is loaded", loaded: 12, want: false },
-  ])("$name", ({ loaded, want }) => {
-    const drawn = partlyBand(12, loaded, false);
-    expect(pane(drawn).querySelector(".merged-section")?.hasAttribute(MERGED_PARTLY_LOADED_ATTRIBUTE)).toBe(want);
+    { name: "draws no count of every merge while a group's merges are not all loaded", count: 12, loaded: 10 },
+    { name: "draws no count of every merge once every merge is loaded", count: 12, loaded: 12 },
+  ])("$name", ({ count, loaded }) => {
+    const drawn = partlyBand(count, loaded, false);
+    expect(inRail(drawn, () => cascadedValue(sectionCount(drawn), "display"))).toBe("none");
   });
 
   it("counts today's merges from the summary, loaded or not", () => {
@@ -1051,7 +1043,7 @@ describe("mergedTodayCountText", () => {
   });
 });
 
-describe("a Recently Merged group's today count and commit hover", () => {
+describe("the Recently Merged heading's commit hover", () => {
   const merged = (id: string, atMs: number, commits?: number) =>
     row({
       id,
@@ -1061,39 +1053,15 @@ describe("a Recently Merged group's today count and commit hover", () => {
       detail: commits === undefined ? {} : { commits: { count: commits } },
     });
   const header = (drawn: HTMLElement): HTMLElement =>
+    pane(drawn).querySelector(".merged-section > .repo-head") as HTMLElement;
+  const groupHeader = (drawn: HTMLElement): HTMLElement =>
     pane(drawn).querySelector(".merged-group-head") as HTMLElement;
   const drawBand = (rows: ReturnType<typeof row>[], sc = sidebarContext()): HTMLElement =>
     drawWorkspaceRoster(roster({ shown: "recentlyMerged", merged: mergedSection(rows, false) }), sc);
 
-  it("counts the merges that landed today beside the group's label", () => {
-    const drawn = drawBand([merged("ws-1", NOW, 3), merged("ws-2", startOfToday(), 5), merged("ws-3", startOfToday() - 1, 100)]);
-    expect(header(drawn).querySelector(`.${MERGED_TODAY_COUNT_CLASS}`)?.textContent).toBe("(2 today, last 0s ago)");
-  });
-
-  it("counts the latest merge's age up as the shared ticker ticks", () => {
-    // Arrange
-    const ticker = fakeTicker();
-    const drawn = drawBand([merged("ws-1", NOW - 60_000, 3), merged("ws-2", NOW - 5 * 60_000, 1)], sidebarContext(appContext({}, ticker)));
-    // Act
-    ticker.tick(NOW + 30_000);
-    // Assert
-    expect(header(drawn).querySelector(`.${MERGED_TODAY_COUNT_CLASS}`)?.textContent).toBe("(2 today, last 1m 30s ago)");
-  });
-
-  it("recounts today's merges once the shared ticker crosses midnight", () => {
-    const ticker = fakeTicker();
-    const drawn = drawBand([merged("ws-1", NOW, 3)], sidebarContext(appContext({}, ticker)));
-    ticker.tick(startOfTomorrow());
-    expect(header(drawn).querySelector(`.${MERGED_TODAY_COUNT_CLASS}`)?.textContent).toBe(`(0 today, last ${formatAge(startOfTomorrow() - NOW)} ago)`);
-  });
-
-  it.each([
-    { property: "font-size", want: "0.85em" },
-    { property: "color", want: "var(--muted)" },
-    { property: "text-transform", want: "none" },
-  ])("draws the today count's $property as every section count's", ({ property, want }) => {
+  it("draws a group's header as its repository's name alone", () => {
     const drawn = drawBand([merged("ws-1", NOW, 3)]);
-    expect(inRail(drawn, () => cascadedValue(header(drawn).querySelector(`.${MERGED_TODAY_COUNT_CLASS}`)!, property))).toBe(want);
+    expect([...groupHeader(drawn).children].map((el) => el.className)).toEqual([SECTION_LABEL_CLASS]);
   });
 
   it("sums the commits of only the merges that landed today", () => {
@@ -1108,7 +1076,7 @@ describe("a Recently Merged group's today count and commit hover", () => {
     expect(header(drawn).title).toBe("3 commits merged today (1 merge not counted)");
   });
 
-  it("counts each group's merges on its own header", () => {
+  it("sums every group's commits on the heading", () => {
     // Arrange
     const band = mergedBand(
       [mergedGroup({ id: "repo-1", rows: [merged("ws-1", NOW, 2)] }), mergedGroup({ id: "repo-2", rows: [merged("ws-2", NOW, 40)] })],
@@ -1117,15 +1085,11 @@ describe("a Recently Merged group's today count and commit hover", () => {
     // Act
     const drawn = drawWorkspaceRoster(roster({ shown: "recentlyMerged", merged: band }), sidebarContext());
     // Assert
-    expect([...pane(drawn).querySelectorAll<HTMLElement>(".merged-group-head")].map((h) => h.title)).toEqual([
-      "2 commits merged today",
-      "40 commits merged today",
+    expect([header(drawn).title, ...[...pane(drawn).querySelectorAll<HTMLElement>(".merged-group-head")].map((h) => h.title)]).toEqual([
+      "42 commits merged today",
+      "",
+      "",
     ]);
-  });
-
-  it("draws only the commits in the hover", () => {
-    const drawn = drawBand([merged("ws-1", NOW, 2)]);
-    expect(header(drawn).title).toBe("2 commits merged today");
   });
 
   it("drops a merge once the shared ticker crosses midnight", () => {
@@ -1138,6 +1102,7 @@ describe("a Recently Merged group's today count and commit hover", () => {
     expect(header(drawn).title).toBe("0 commits merged today");
   });
 });
+
 
 describe("drawSectionLabel", () => {
   it("draws the label's text in the section label span", () => {
@@ -1485,38 +1450,24 @@ describe("the Open header and the Recently Merged section's layout", () => {
     ]);
   });
 
-  it("hangs the first group's name straight under the merged-section header's hover box", () => {
-    const drawn = drawWorkspaceRoster(withMerged([mergedGroup({ id: "b", rows: [merged("m1")] })]), sidebarContext());
-    const head = pane(drawn).querySelector<HTMLElement>(".merged-section > .repo-head")!;
-    const groupHead = pane(drawn).querySelector<HTMLElement>(".merged-section > .rows .merged-group-head")!;
-    expect(
-      inRail(drawn, () => [cascadedValue(head, "padding-bottom"), cascadedValue(groupHead, "padding-top"), cascadedValue(groupHead, "margin-top").startsWith("-")]),
-    ).toEqual(["var(--backlog-rule-lead)", "0px", false]);
-  });
-
   it("sets the inside rules' gap 40% under the gap of the rules between the sections", () => {
     const drawn = drawWorkspaceRoster(withMerged(), sidebarContext());
     expect(inRail(drawn, (rail) => cascadedValue(rail, "--inside-rule-gap").replace(/\s+/g, ""))).toBe("calc(var(--rule-gap)*0.6)");
   });
 
+  // A GROUP IS HEADED BY THE ORDINARY REPOSITORY HEADER (A17).
   it.each([
-    { name: "draws a group under an open group's last row nearer by a row's reach below its baseline", folded: false, want: "-4.5px" },
-    { name: "draws a group under a folded group a pixel further", folded: true, want: "1px" },
-  ])("$name", ({ folded, want }) => {
-    const drawn = drawWorkspaceRoster(
-      withMerged([mergedGroup({ id: "a", rows: [merged("m0")] }), mergedGroup({ id: "b", rows: [merged("m1")] })]),
-      sidebarContext(),
-    );
-    const [first, second] = [...mergedRegion(drawn).querySelectorAll<HTMLElement>(`.${MERGED_GROUP_CLASS}`)];
-    first.classList.toggle("folded", folded);
-    expect(inRail(drawn, () => cascadedValue(second, "margin-top"))).toBe(want);
+    { property: "font-size", folded: false, want: "0.7rem" },
+    { property: "color", folded: false, want: "var(--repo-head-expanded)" },
+    { property: "color", folded: true, want: "var(--repo-head-collapsed)" },
+    { property: "text-transform", folded: false, want: "uppercase" },
+  ])("draws a group's header $property as a repository header's, folded $folded", ({ property, folded, want }) => {
+    const drawn = drawWorkspaceRoster(withMerged([mergedGroup({ id: "repo-1", rows: [merged("m1")] })]), sidebarContext());
+    const group = mergedRegion(drawn).querySelector<HTMLElement>(`.${MERGED_GROUP_CLASS}`)!;
+    group.classList.toggle("folded", folded);
+    expect(inRail(drawn, () => cascadedValue(group.querySelector(".merged-group-head")!, property))).toBe(want);
   });
 
-  it("stands the today count off its group's label by the header's gap", () => {
-    const drawn = drawWorkspaceRoster(withMerged([mergedGroup({ id: "repo-1", rows: [merged("m1")] })]), sidebarContext());
-    const head = mergedRegion(drawn).querySelector<HTMLElement>(".merged-group-head")!;
-    expect([head.lastElementChild?.classList.contains(MERGED_TODAY_COUNT_CLASS), inRail(drawn, () => cascadedValue(head, "gap"))]).toEqual([true, "0.4rem"]);
-  });
 
   it.each([
     { name: "draws only the Recently Merged section for a merge alone", r: () => roster({ shown: "recentlyMerged", merged: mergedSection([merged("m1")], false) }), want: true },

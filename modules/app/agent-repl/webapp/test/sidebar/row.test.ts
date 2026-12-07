@@ -21,7 +21,6 @@ import { spaceRow, withCover, withRepositoryBlocks } from "../roster-families.js
 import { liveElapsedClock, liveElapsedReading } from "../../src/elapsed-clock.js";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import { drawNamePrefix } from "../../src/name-prefix.js";
-import { heatColor } from "../../src/heat.js";
 import { rosterStatusColor, toneClass } from "../../src/vocab.js";
 import { HOVER_CLOSE_GRACE_MS, HOVER_OPEN_DELAY_MS } from "../../src/sidebar/row-hover.js";
 import {
@@ -458,22 +457,17 @@ describe("the when-column", () => {
     expect(() => drawRosterRow(bad, sidebarContext(), "R")).toThrow(MalformedView);
   });
 
-  it("draws a settled merge as the time since it, ending in ago", () => {
+  // A MERGED ROW IS THE STANDARD ROW (A17): the bare duration.
+  it.each([
+    { name: "an hour ago as 1h", ageMs: 3_600_000, want: "1h" },
+    { name: "34 seconds ago as 34s", ageMs: 34_000, want: "34s" },
+  ])("draws a settled merge from $name", ({ ageMs, want }) => {
     const drawn = drawRosterRow(
-      row({ id: "ws-1", when: { case: "merged", value: { atMs: BigInt(NOW - 3_600_000) } } }),
+      row({ id: "ws-1", when: { case: "merged", value: { atMs: BigInt(NOW - ageMs) } } }),
       sidebarContext(),
       "R",
     );
-    expect(drawn.querySelector(".when")?.textContent).toBe("1h ago");
-  });
-
-  it("draws a merge from 34 seconds ago as 34s ago", () => {
-    const drawn = drawRosterRow(
-      row({ id: "ws-1", when: { case: "merged", value: { atMs: BigInt(NOW - 34_000) } } }),
-      sidebarContext(),
-      "R",
-    );
-    expect(drawn.querySelector(".when")?.textContent).toBe("34s ago");
+    expect(drawn.querySelector(".when")?.textContent).toBe(want);
   });
 
   it("draws a backlogged workspace's age from its hide", () => {
@@ -488,93 +482,58 @@ describe("the when-column", () => {
     ]);
   });
 
-  it("counts a backlogged workspace down to its cache lapse", () => {
+  // A BACKLOGGED ROW IS THE STANDARD ROW (A17): an incumbent daemon's cache
+  // lapse is drawn nowhere, the column reading the hide's bare age.
+  it.each([
+    { name: "still to come", lapseMs: 754_000 },
+    { name: "already come", lapseMs: -60_000 },
+  ])("draws a backlogged workspace whose cache lapse is $name as its hide's age alone", ({ lapseMs }) => {
     const drawn = drawRosterRow(
       row({
         id: "ws-1",
-        when: { case: "backlogged", value: { atMs: BigInt(NOW - 120_000), cache: { lapsesAtMs: BigInt(NOW + 754_000) } } },
-      }),
-      sidebarContext(),
-      "R",
-    );
-    expect(drawn.querySelector(".when")?.textContent).toBe("12m 34s");
-  });
-
-  it("colors the countdown on the heat gradient", () => {
-    const drawn = drawRosterRow(
-      row({
-        id: "ws-1",
-        when: { case: "backlogged", value: { atMs: BigInt(NOW), cache: { lapsesAtMs: BigInt(NOW + 30 * 60_000) } } },
-      }),
-      sidebarContext(),
-      "R",
-    );
-    expect((drawn.querySelector(".when") as HTMLElement).style.color).toBe(heatColor(0.5, "p"));
-  });
-
-  it("ticks the countdown to a cold cache off the SHARED clock", () => {
-    const ticker = fakeTicker();
-    const sc = sidebarContext(appContext({}, ticker));
-    const drawn = drawRosterRow(
-      row({
-        id: "ws-1",
-        when: { case: "backlogged", value: { atMs: BigInt(NOW), cache: { lapsesAtMs: BigInt(NOW + 60_000) } } },
-      }),
-      sc,
-      "R",
-    );
-    ticker.tick(NOW + 60_000);
-    const when = drawn.querySelector(".when") as HTMLElement;
-    expect([when.textContent, when.hasAttribute("data-cache-cold")]).toEqual(["cold cache", true]);
-  });
-
-  it("draws a receded row's cold cache clear of the row's recession, at full opacity", () => {
-    // Arrange
-    const ticker = fakeTicker();
-    const sc = sidebarContext(appContext({}, ticker));
-    const drawn = drawRosterRow(
-      row({
-        id: "ws-1",
-        closed: true,
-        when: { case: "backlogged", value: { atMs: BigInt(NOW), cache: { lapsesAtMs: BigInt(NOW + 60_000) } } },
-      }),
-      sc,
-      "R",
-    );
-    ticker.tick(NOW + 60_000);
-    // Act
-    const opacities = inRail(drawn, () => [
-      cascadedValue(drawn.querySelector(":scope > .row") as HTMLElement, "opacity") || "1",
-      cascadedValue(drawn.querySelector(":scope > .row > .when") as HTMLElement, "opacity") || "1",
-      cascadedValue(drawn.querySelector(":scope > .row > .name") as HTMLElement, "opacity"),
-    ]);
-    // Assert
-    expect(opacities).toEqual(["1", "1", "var(--receded-opacity)"]);
-  });
-
-  it("marks a warm countdown as not yet cold", () => {
-    const drawn = drawRosterRow(
-      row({
-        id: "ws-1",
-        when: { case: "backlogged", value: { atMs: BigInt(NOW), cache: { lapsesAtMs: BigInt(NOW + 60_000) } } },
+        when: { case: "backlogged", value: { atMs: BigInt(NOW - 120_000), cache: { lapsesAtMs: BigInt(NOW + lapseMs) } } },
       }),
       sidebarContext(),
       "R",
     );
     const when = drawn.querySelector(".when") as HTMLElement;
-    expect([when.hasAttribute("data-cache"), when.hasAttribute("data-cache-cold")]).toEqual([true, false]);
+    expect([when.textContent, when.style.color, when.hasAttribute("data-cache")]).toEqual(["2m", "", false]);
   });
 
   it.each([
-    { name: "a row", closed: false, want: "absolute" },
-    { name: "a receded row", closed: true, want: "static" },
-  ])("takes $name's ⋯ off the line only while it does not recede", ({ closed, want }) => {
+    { name: "a row", closed: false },
+    { name: "a receded row", closed: true },
+  ])("takes $name's ⋯ off the line, in the duration's place", ({ closed }) => {
     // Arrange
     const drawn = drawRosterRow(row({ id: "ws-1", closed }), sidebarContext(), "R");
     // Act
     const position = inRail(drawn, () => cascadedValue(moreOf(drawn), "position"));
     // Assert
-    expect(position).toBe(want);
+    expect(position).toBe("absolute");
+  });
+
+  it.each([
+    { name: "a row", closed: false },
+    { name: "a receded row", closed: true },
+  ])("draws $name's ⋯ unseen at rest", ({ closed }) => {
+    // Arrange
+    const drawn = drawRosterRow(row({ id: "ws-1", closed }), sidebarContext(), "R");
+    // Act
+    const opacity = inRail(drawn, () => cascadedValue(moreOf(drawn), "opacity"));
+    // Assert
+    expect(opacity).toBe("0");
+  });
+
+  it("recedes a receded row's parts but its ⋯", () => {
+    // Arrange
+    const drawn = drawRosterRow(row({ id: "ws-1", closed: true }), sidebarContext(), "R");
+    // Act
+    const opacities = inRail(drawn, () => [
+      cascadedValue(drawn.querySelector(":scope > .row > .name") as HTMLElement, "opacity"),
+      cascadedValue(drawn.querySelector(":scope > .row > .when") as HTMLElement, "opacity"),
+    ]);
+    // Assert
+    expect(opacities).toEqual(["var(--receded-opacity)", "var(--receded-opacity)"]);
   });
 });
 
