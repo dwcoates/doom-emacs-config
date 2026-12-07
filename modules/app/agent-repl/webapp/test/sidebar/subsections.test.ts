@@ -1725,7 +1725,7 @@ describe("a subsection's fold", () => {
     ]);
   });
 
-  it("selects the subsection's lead from a click on its header while it is not the selection", async () => {
+  it("collapses the subsection from a click on its header while its lead is not the selection, selecting nothing", async () => {
     // Arrange
     const { sc, first } = viewing();
     const pane = mount(subsectionOf(false), sc);
@@ -1734,7 +1734,7 @@ describe("a subsection's fold", () => {
     click(pane.querySelector(".sb-subsection-head") as HTMLElement);
 
     // Assert
-    expect(await first).toBe("select sub-1");
+    expect(await first).toBe("collapse sub-1");
   });
 
   it.each([
