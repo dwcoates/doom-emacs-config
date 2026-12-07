@@ -81,7 +81,7 @@ import type {
 } from "../../../proto/gen/ts/frontend/v1/footer_pb";
 import type { FeedId } from "../../../proto/gen/ts/frontend/v1/feed_pb";
 import { decorativeElement, placeChildren } from "../dom.js";
-import { columnHeader, COLUMNS_ROW_CLASS } from "../columns.js";
+import { COLUMNS_ROW_CLASS } from "../columns.js";
 import { liveElapsedClock } from "../elapsed-clock.js";
 import { frameUndecodable } from "../failure/sink.js";
 import { stopTicking } from "../feed/ticking.js";
@@ -657,16 +657,15 @@ function usageRow(usage: string): HTMLElement {
  * then duration, then the model (owner request, 2026-10-22), then the caret. Every row's tokens and duration therefore
  * share one width, at least wide enough for the largest common value and
  * growing with a longer one, so a clock going from "4m 59s" to "5m" no longer
- * moves the token count. The header is the same five cells: the "stop all"
- * control on the LEFT (where the "live agents" title was), then the "tokens",
- * "duration" and "model" column headers above their columns.
+ * moves the token count. The header holds the "stop all" control alone, on
+ * the LEFT (where the "live agents" title was); no column titles are drawn.
  */
 export function drawFooterExpandedAgents(
   u: FooterExpandedAgents,
   deps: ExpandedDeps,
   path: string,
 ): HTMLElement[] {
-  const header = figureColumnsHeader(deps.stops.allAgents, []);
+  const header = agentsHeader(deps.stops.allAgents);
   if (u.rows.length === 0) return [header, emptyRow("no live agents")];
   return [
     header,
@@ -807,17 +806,13 @@ export function layFigureColumns(
 }
 
 /**
- * The figure-columns header: LEAD over the main cell, a header naming each
- * of LEADING's columns, then "tokens", "duration" and "model", then the
- * caret's empty cell.
+ * The agents panel's header: the "stop all" control alone. No panel draws
+ * column titles (owner request, 2026-12-07): the figures are self-evident.
  */
-export function figureColumnsHeader(lead: HTMLElement, leading: readonly string[]): HTMLElement {
+function agentsHeader(stopAll: HTMLElement): HTMLElement {
   const header = document.createElement("div");
-  header.className = `footer-panel-header ${COLUMNS_ROW_CLASS}`;
-  header.setAttribute(FIGURE_COLUMNS_ATTRIBUTE, "");
-  header.appendChild(lead);
-  for (const name of [...leading, "tokens", "duration", "model"]) header.appendChild(columnHeader(name));
-  header.appendChild(document.createElement("span"));
+  header.className = "footer-panel-header";
+  header.appendChild(stopAll);
   return header;
 }
 
@@ -1052,7 +1047,6 @@ export function drawFooterExpandedSubscriptions(
   path: string,
 ): HTMLElement[] {
   return [
-    figureColumnsHeader(document.createElement("span"), ["summary"]),
     ...u.rows.map((row, index) => drawFooterChildRow(row, deps, `${path}.rows[${index}]`, SUBSCRIPTION_ROW_KIND)),
   ];
 }
@@ -1068,7 +1062,6 @@ export function drawFooterExpandedChildren(
   path: string,
 ): HTMLElement[] {
   return [
-    figureColumnsHeader(document.createElement("span"), ["summary"]),
     ...u.rows.map((row, index) => drawFooterChildRow(row, deps, `${path}.rows[${index}]`)),
   ];
 }
