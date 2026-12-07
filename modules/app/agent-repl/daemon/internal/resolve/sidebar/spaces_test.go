@@ -177,7 +177,7 @@ func TestTheWorkspacesALeadCreatedComeFirstInItsSpace(t *testing.T) {
 	r.SetRegistry(reg)
 
 	// Assert
-	if got := entryShape(latest(t, r).GetRepository().GetSpaces()[0]); !equal(got, []string{"own", "loose"}) {
+	if got := entryShape(latest(t, r).GetRepository().GetSpaces()[0]); !equal(got, withEmptyQueue([]string{"own", "loose"})) {
 		t.Fatalf("the repository's members = %v, want [own loose]: the lead's own first", got)
 	}
 }

@@ -67,7 +67,8 @@ func TestTheNarrowedSpacesMembersAreNumberedFromOne(t *testing.T) {
 	roster := latest(t, r)
 	lead := roster.GetRepository().GetSpaces()[0].GetRow().GetName().GetText()
 	want := []string{lead + "#*frontendv1.RosterOpenRowTab_Untabbed", "one#*frontendv1.RosterOpenRowTab_Unnumbered",
-		"later#*frontendv1.RosterOpenRowTab_Untabbed", "two#1", "three#2"}
+		"later#*frontendv1.RosterOpenRowTab_Untabbed", "two#1", "three#2",
+		"deploy-mediator#*frontendv1.RosterOpenRowTab_Untabbed"}
 	if got := openTabs(roster); !equal(got, want) {
 		t.Fatalf("tabs = %v, want %v", got, want)
 	}

@@ -1057,7 +1057,7 @@ func TestAnOpenHeadersUnfoldedCountsTheRowsNoFoldHides(t *testing.T) {
 			if got := countText(spaceCount(section)); got != tt.wantRepo {
 				t.Errorf("repository count = %s, want %s", got, tt.wantRepo)
 			}
-			subs := rosterwalk.MemberSpaces(section)
+			subs := subsectionsOf(section)
 			if tt.wantSub == "" {
 				if len(subs) != 0 {
 					t.Fatalf("subsections = %d, want none", len(subs))
@@ -1193,7 +1193,7 @@ func TestAFoldIndicatorCountsOnlyTheWorkspacesItsFoldHides(t *testing.T) {
 			if got := section.GetFoldHides().GetWorkspaces(); got != tt.wantRepo {
 				t.Errorf("repository fold indicator = %d, want %d", got, tt.wantRepo)
 			}
-			for _, sub := range rosterwalk.MemberSpaces(section) {
+			for _, sub := range subsectionsOf(section) {
 				if got := sub.GetFoldHides().GetWorkspaces(); got != tt.wantSub {
 					t.Errorf("subsection fold indicator = %d, want %d", got, tt.wantSub)
 				}
@@ -1246,7 +1246,7 @@ func foldArms(space *frontendv1.RosterOpenRow) []string {
 		}
 	}
 	out := []string{arm(space)}
-	for _, sub := range rosterwalk.MemberSpaces(space) {
+	for _, sub := range subsectionsOf(space) {
 		out = append(out, arm(sub))
 	}
 	return out

@@ -187,7 +187,7 @@ func TestASubsectionStatesItsOwnFold(t *testing.T) {
 			// Assert.
 			var got []string
 			for _, section := range latest(t, r).GetRepository().GetSpaces() {
-				for _, sub := range rosterwalk.MemberSpaces(section) {
+				for _, sub := range subsectionsOf(section) {
 					switch {
 					case sub.GetChildrenFold().GetExpanded() != nil:
 						got = append(got, "expanded")

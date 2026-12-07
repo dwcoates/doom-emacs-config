@@ -473,6 +473,28 @@ func spaceCount(space *frontendv1.RosterOpenRow) *frontendv1.RosterOpenCount {
 
 // entryShape spells SPACE's members in drawn order: a row by its name, a
 // subsection as [label: row row].
+// emptyQueueEntry is entryShape's word for the merge queue's space with no
+// member: every repository draws it (owner ruling, 2026-12-07), last.
+const emptyQueueEntry = "[Merge queue:]"
+
+// withEmptyQueue is WANT, an entryShape, followed by the empty merge queue's
+// space every repository draws last.
+func withEmptyQueue(want []string) []string {
+	return append(slices.Clone(want), emptyQueueEntry)
+}
+
+// subsectionsOf is SPACE's member spaces but the merge queue's, which every
+// repository draws: the subsections a case arranged.
+func subsectionsOf(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
+	var out []*frontendv1.RosterOpenRow
+	for _, sub := range rosterwalk.MemberSpaces(space) {
+		if sub.GetSpace().GetName().GetText() != sidebar.MergeQueueSpaceLabel {
+			out = append(out, sub)
+		}
+	}
+	return out
+}
+
 func entryShape(space *frontendv1.RosterOpenRow) []string {
 	var out []string
 	for _, child := range space.GetChildren() {
