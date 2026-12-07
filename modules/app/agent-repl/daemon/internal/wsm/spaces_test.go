@@ -572,13 +572,13 @@ func TestTheSpaceTreeStepFilesEveryWorkspaceIntoItsSpace(t *testing.T) {
 	if _, err := oneShotsSubsection(context.Background(), s.db(), "repo-2"); err != nil {
 		t.Fatalf("repo-2's one-shots space: %v", err)
 	}
-	// The walk draws what it drew: the fixture's own workspace, main, a,
-	// Sub (c), b, One-shots (d).
+	// The walk draws the rows first, then the subsections: the fixture's own
+	// workspace, main, a, b, then Sub (c) and One-shots (d).
 	walk, err := s.snapshotWalk(t, "repo-1")
 	if err != nil {
 		t.Fatalf("read the walk: %v", err)
 	}
-	want := []string{"ws-layout3", "ws-main", "ws-a", "sub:ws-sub", "ws-b", "sub:ws-shots"}
+	want := []string{"ws-layout3", "ws-main", "ws-a", "ws-b", "sub:ws-sub", "sub:ws-shots"}
 	if !slices.Equal(walk, want) {
 		t.Fatalf("walk = %v, want %v", walk, want)
 	}
