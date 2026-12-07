@@ -85,3 +85,14 @@ var ClickOf = clickOf
 // NarrowTabs exposes narrowTabs, so its invariant failure is tested on a
 // hand-built tree.
 var NarrowTabs = narrowTabs
+
+// OnQueueFiles files ENTRIES of a queue held by PAUSE under REPO, one onQueue
+// per entry, and answers the pause and the line REPO's queue then holds.
+func OnQueueFiles(repo ids.RepoID, pause *wsm.MergeQueuePause, entries []QueueEntry) (*wsm.MergeQueuePause, []QueueEntry) {
+	out := map[ids.RepoID]repoQueue{}
+	q := mergeQueue{pause: pause}
+	for _, entry := range entries {
+		onQueue(out, repo, q, func(rq *repoQueue) { rq.line = append(rq.line, entry) })
+	}
+	return out[repo].pause, out[repo].line
+}

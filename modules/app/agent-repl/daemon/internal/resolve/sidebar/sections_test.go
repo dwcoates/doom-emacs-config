@@ -4,6 +4,9 @@ import (
 	"agentrepl/protohelpers/rosterwalk"
 	"fmt"
 	"maps"
+	"os"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -1517,5 +1520,52 @@ func TestABrokenHoldIsRecordedOncePerHold(t *testing.T) {
 				t.Fatalf("broken holds recorded per admitted front = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestOnQueueFilesEachPartWithItsQueuesHold(t *testing.T) {
+	pause := &wsm.MergeQueuePause{Hard: true}
+	tests := []struct {
+		name      string
+		entries   []sidebar.QueueEntry
+		wantPause *wsm.MergeQueuePause
+		wantLine  []ids.WorkspaceID
+	}{
+		{name: "no part files nothing", wantPause: nil},
+		{name: "one part takes the queue's hold", entries: inLine("w1"), wantPause: pause, wantLine: []ids.WorkspaceID{"w1"}},
+		{name: "a later part keeps the earlier ones", entries: inLine("w1", "w2"), wantPause: pause, wantLine: []ids.WorkspaceID{"w1", "w2"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			gotPause, gotLine := sidebar.OnQueueFiles("repo-1", pause, tt.entries)
+
+			// Assert
+			var line []ids.WorkspaceID
+			for _, e := range gotLine {
+				line = append(line, e.Workspace)
+			}
+			if gotPause != tt.wantPause || !slices.Equal(line, tt.wantLine) {
+				t.Fatalf("filed pause %v line %v, want %v %v", gotPause, line, tt.wantPause, tt.wantLine)
+			}
+		})
+	}
+}
+
+// TestEveryQueuePartIsFiledThroughOnQueue fails a hand-rolled filing that
+// could leave a part without its queue's hold.
+func TestEveryQueuePartIsFiledThroughOnQueue(t *testing.T) {
+	// Arrange
+	source, err := os.ReadFile("sections.go")
+	if err != nil {
+		t.Fatalf("reading sections.go: %v", err)
+	}
+
+	// Act
+	stamps := strings.Count(string(source), "rq.pause, rq.deployCheck = q.pause, q.deployCheck")
+
+	// Assert
+	if stamps != 1 {
+		t.Fatalf("sections.go stamps a queue's hold %d times, want once, in onQueue", stamps)
 	}
 }
