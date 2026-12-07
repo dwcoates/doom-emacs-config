@@ -1819,8 +1819,9 @@ export const RosterOpenRowSpaceOneShotsCountSchema: GenMessage<RosterOpenRowSpac
 
 /**
  * THE MERGE QUEUE'S SPACE: a subsection at the bottom of its repository,
- * drawn only while it has a member, inside a ring (purple while the queue
- * runs, orange while it is paused). Its members are its lead's children, drawn
+ * drawn whether or not it has a member (an empty queue draws its header
+ * alone), inside a ring (purple while the queue runs, orange while it is
+ * paused). Its members are its lead's children, drawn
  * as standard rows (RosterRow.queue carries each merge's standing); its
  * header carries what is the queue's own:
  *
@@ -1889,9 +1890,7 @@ export type RosterOpenRowSpaceMergeQueue = Message<"frontend.v1.RosterOpenRowSpa
   /**
    * THE SPACE'S COUNT, drawn bare after the header's name ("Merge queue 6"),
    * folded or not: how many members the space holds, the lead's own
-   * workspaces and every merge standing on the queue alike. Always set by
-   * this build; UNSET from a daemon of the previous build, whose header the
-   * page draws with no count through a handover.
+   * workspaces and every merge standing on the queue alike. Always set.
    *
    * @generated from field: frontend.v1.RosterOpenRowSpaceMergeQueueCount count = 6;
    */
@@ -1912,8 +1911,8 @@ export const RosterOpenRowSpaceMergeQueueSchema: GenMessage<RosterOpenRowSpaceMe
  */
 export type RosterOpenRowSpaceMergeQueueCount = Message<"frontend.v1.RosterOpenRowSpaceMergeQueueCount"> & {
   /**
-   * The members, every row drawn directly in the space. Never 0: a space
-   * with no member is not drawn.
+   * The members, every row drawn directly in the space. 0 for an empty
+   * queue, whose header is drawn alone.
    *
    * @generated from field: uint32 members = 1;
    */

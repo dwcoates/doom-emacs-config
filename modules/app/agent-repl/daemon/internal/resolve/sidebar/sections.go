@@ -149,6 +149,14 @@ func (r *resolver) repoQueues(log dlog.Logger) map[ids.RepoID]repoQueue {
 	}
 	for _, key := range keys {
 		q := r.state.queues[key]
+		// THE QUEUE'S REPOSITORY CARRIES ITS PAUSE whether or not a merge
+		// stands on it, so an empty queue's header still draws it.
+		if q.repository != "" {
+			claim(key, q.repository, "")
+			rq := out[q.repository]
+			rq.pause, rq.deployCheck = q.pause, q.deployCheck
+			out[q.repository] = rq
+		}
 		for _, entry := range q.line {
 			ws, ok := r.state.record(entry.Workspace)
 			if !ok {

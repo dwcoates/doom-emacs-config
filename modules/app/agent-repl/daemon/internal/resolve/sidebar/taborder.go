@@ -198,11 +198,10 @@ func openTree(reg Registry, queue queueMembership, log dlog.Logger, fail func(lo
 		head := *mergeQueue
 		head.children = append(head.children, members...)
 		// THE MERGE QUEUE'S SPACE IS BUILT IN (wsm.SpaceKind.BuiltIn): drawn
-		// at the bottom of its repository, and only while it holds a member.
-		if len(head.children)+len(head.blocks) > 0 {
-			head.space = &openSpace{kind: wsm.SpaceMergeQueue, name: MergeQueueSpaceLabel, repo: placedRepo.repo}
-			out[i].children = append(out[i].children, head)
-		}
+		// at the bottom of its repository, members or not, so an empty queue
+		// still shows its header and its pause (owner ruling, 2026-12-07).
+		head.space = &openSpace{kind: wsm.SpaceMergeQueue, name: MergeQueueSpaceLabel, repo: placedRepo.repo}
+		out[i].children = append(out[i].children, head)
 	}
 	for repo, members := range lifted {
 		fail(logsite.Msg("merges stand on the queue of a repository the Open tree does not draw"),
@@ -224,7 +223,7 @@ func openTree(reg Registry, queue queueMembership, log dlog.Logger, fail func(lo
 // workspaces the lead created, then the repository's walk (its rows in no
 // subsection and its subsections' headers, each holding the workspaces its
 // lead created and then its members), and last the merge queue's space,
-// drawn only while it holds a member.
+// drawn members or not.
 func repositorySpace(placed repoArrangement, order blockOrder, log dlog.Logger, fail func(logsite.Message, dlog.Context)) (openNode, *openNode) {
 	repo := placed.repo
 	// The leads are roots of the repository's runs (a space's member reads as
@@ -289,10 +288,9 @@ func repositorySpace(placed repoArrangement, order blockOrder, log dlog.Logger, 
 	}
 	// THE BUILT-IN SPACES STAND AT THE BOTTOM OF THEIR REPOSITORY
 	// (wsm.SpaceKind.BuiltIn; docs/PLAN-sidebar-spaces-and-leads.md section 4):
-	// the one-shots space, and below it the merge queue's, each drawn only
-	// while it holds a member. The one-shots space stands only then
-	// (wsm's openSubsectionLeadW). The merge queue's is drawn by openTree,
-	// once its members are lifted into it.
+	// the one-shots space, drawn only while it holds a member (it stands only
+	// then, wsm's openSubsectionLeadW), and below it the merge queue's, drawn
+	// members or not by openTree once its members are lifted into it.
 	if oneShots != nil {
 		space.children = append(space.children, *oneShots)
 	}

@@ -160,8 +160,8 @@ func TestAWorkspaceInAGithubMergeQueueStaysWhereItIsFiled(t *testing.T) {
 
 	// Assert
 	space := latest(t, r).GetRepository().GetSpaces()[0]
-	if got := entryShape(space); !equal(got, []string{"pr"}) {
-		t.Fatalf("the repository's members = %v, want [pr] where it is filed", got)
+	if got := entryShape(space); !equal(got, []string{"pr", "[Merge queue:]"}) {
+		t.Fatalf("the repository's members = %v, want [pr] where it is filed, above the empty queue", got)
 	}
 	if got := standingName(openRowOf(t, latest(t, r), "w-pr").GetRow().GetQueue()); got != "github:3/5" {
 		t.Fatalf("standing = %s, want github:3/5", got)
@@ -258,6 +258,38 @@ func TestTheMergeQueueHeader(t *testing.T) {
 			}
 			if run != tt.wantRun || header.GetHeadWord().GetText() != tt.wantWord || header.GetKey().GetRepository().GetId() != string(repo.ID) || header.GetCount().GetMembers() != tt.wantCount {
 				t.Fatalf("header = %v, want %s with word %q and %d members keyed by its repository", header, tt.wantRun, tt.wantWord, tt.wantCount)
+			}
+		})
+	}
+}
+
+func TestAnEmptyMergeQueueIsDrawnAsItsHeaderAlone(t *testing.T) {
+	tests := []struct {
+		name    string
+		pause   *wsm.MergeQueuePause
+		wantRun string
+	}{
+		{name: "an empty running queue", wantRun: "running"},
+		{name: "an empty paused queue", pause: &wsm.MergeQueuePause{}, wantRun: "paused"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			r.SetRegistry(registry(placed(workspace("w-parent", "parent"), 1)))
+
+			// Act
+			r.SetMergeQueue(theRepo, sidebar.MergeQueue{Repository: repo.ID, Pause: tt.pause})
+
+			// Assert
+			row := queueSpaceOf(t, latest(t, r))
+			header := row.GetSpace().GetMergeQueue()
+			run := "running"
+			if header.GetPaused() != nil {
+				run = "paused"
+			}
+			if len(row.GetChildren()) != 0 || run != tt.wantRun || header.GetCount() == nil || header.GetCount().GetMembers() != 0 || header.GetHeadWord() != nil {
+				t.Fatalf("the queue's space = %v, want its %s header alone with a count of 0 and no head word", row, tt.wantRun)
 			}
 		})
 	}

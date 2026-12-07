@@ -6,6 +6,8 @@ import { SelectInEditorResponseSchema } from "../../../proto/gen/ts/agentrepl/v1
 import { UpdateSidebarViewResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_sidebar_view_pb";
 import {
   RosterFoldHidesSchema,
+  RosterOpenRowSpaceMergeQueueCountSchema,
+  RosterOpenRowSpaceMergeQueuePausedSchema,
   RosterOpenRowTabSchema,
   RosterRepoDivergenceSchema,
   type RosterOpenRow,
@@ -14,6 +16,7 @@ import { MalformedView } from "../../src/rpc/malformed.js";
 import { spaceOf, type RepositorySpace, type Space } from "../../src/sidebar/entries.js";
 import { FOLD_HIDES_CLASS } from "../../src/sidebar/fold-hides.js";
 import { drawRepositoryBox, drawSubsectionBox } from "../../src/sidebar/space-header.js";
+import { QUEUE_HEAD_WORD_CLASS, QUEUE_PAUSED_ATTRIBUTE } from "../../src/sidebar/queue-space.js";
 import {
   drawRepositorySpace,
   drawRosterRepoDivergence,
@@ -74,6 +77,16 @@ function subsection(
   init: { collapsed?: boolean; current?: boolean; rows?: ReturnType<typeof row>[]; foldHides?: number; tabbed?: boolean; members?: number } = {},
 ): { lead: RosterOpenRow; space: Space } {
   const lead = repoSection({ id: "repo-1", subsections: [{ id: "s1", kind, ...init }] }).children[0];
+  return { lead, space: spaceOf(lead, "S") as Space };
+}
+
+/** An empty merge queue's space, PAUSED or running: a header alone, counting 0. */
+function emptyQueue(paused: boolean): { lead: RosterOpenRow; space: Space } {
+  const lead = repoSection({ id: "repo-1", subsections: [{ id: "s1", kind: "mergeQueue" }] }).children[0];
+  const kind = lead.space?.kind;
+  if (kind?.case !== "mergeQueue") throw new Error("the fixture's space is no merge queue");
+  kind.value.count = create(RosterOpenRowSpaceMergeQueueCountSchema, { members: 0 });
+  if (paused) kind.value.run = { case: "paused", value: create(RosterOpenRowSpaceMergeQueuePausedSchema, {}) };
   return { lead, space: spaceOf(lead, "S") as Space };
 }
 
@@ -583,5 +596,27 @@ describe("the boxes a space is drawn in", () => {
     const open = drawSubsectionSpace(lead, space, sidebarContext(), "S");
     const box = drawSubsectionBox(space.name, "oneShots", 1);
     expect([open.element.className, parts(open.head).filter((c) => c !== "sb-num")]).toEqual([box.element.className, parts(box.head)]);
+  });
+});
+
+describe("an empty merge queue's space", () => {
+  it.each([
+    ["an empty running queue draws its header alone in its ring", false, null],
+    ["an empty paused queue draws its header alone in its paused ring", true, "pause"],
+  ])("%s", (_name, paused, wantPaused) => {
+    // Arrange
+    const { lead, space } = emptyQueue(paused);
+
+    // Act
+    const drawn = drawSubsectionSpace(lead, space, sidebarContext(), "S");
+
+    // Assert
+    expect([
+      drawn.element.classList.contains(SPACE_RING_CLASS),
+      drawn.element.getAttribute(QUEUE_PAUSED_ATTRIBUTE),
+      drawn.head.querySelector(`.${SPACE_COUNT_CLASS}`)?.textContent,
+      drawn.head.querySelector(`.${QUEUE_HEAD_WORD_CLASS}`),
+      drawn.body.children.length,
+    ]).toEqual([true, wantPaused, "0", null, 0]);
   });
 });

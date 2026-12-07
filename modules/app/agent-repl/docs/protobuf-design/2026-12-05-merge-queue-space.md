@@ -173,3 +173,23 @@ then the head's stages, then the old section's banner.
 - Consequences: a page of this build served by the first landing's daemon
   gets no count and draws none through the handover; the landing after this
   one requires it.
+
+### 9. The merge queue's space is drawn members or not; its count is required
+
+- WHAT: every repository with a merge queue lead draws its merge queue's
+  space, and an empty queue draws its header alone: glyph, name, a count of
+  0, its ring purple or orange, its pause glyph live.
+  `RosterOpenRowSpaceMergeQueue.count` is required, and its `members` may be
+  0.
+- WHY: the owner's ruling (2026-12-07): an empty queue left no header and no
+  pause control in the sidebar. Entry 8's one release has passed, so the
+  count is required.
+- Consequences:
+  - A queue's pause reaches its header without any member:
+    `sidebar.MergeQueue.Repository` names the registered repository whose
+    queue it is (`merge.registeredRepositoryOf`), and a joining daemon tells
+    the roster every registered repository's queue, empty ones included.
+  - A page of the previous build served by this daemon draws the empty
+    space as it draws any empty space (its header alone, greyed as an
+    empty space's label is) with its count of 0. A page of this build served
+    by the previous daemon sees no space while the queue is empty.

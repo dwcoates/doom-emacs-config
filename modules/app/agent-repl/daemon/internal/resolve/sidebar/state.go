@@ -579,6 +579,9 @@ type coldGate struct {
 
 // mergeQueue is one repository's merge queue, indexed for the row lookups.
 type mergeQueue struct {
+	// repository is the registered repository whose queue this is
+	// (MergeQueue.Repository).
+	repository ids.RepoID
 	// pause is the queue's standing pause, nil while it runs.
 	pause *wsm.MergeQueuePause
 	// deployCheck is the queue's hold for its deploy check, nil for none.
@@ -599,7 +602,7 @@ type mergeQueue struct {
 
 // newMergeQueue indexes one stated queue.
 func newMergeQueue(q MergeQueue) mergeQueue {
-	return mergeQueue{pause: q.Pause, deployCheck: q.DeployCheck, members: setOf(q.Workspaces), line: q.Line, remediating: q.Remediating, mediation: q.Mediation, deploying: q.Deploying}
+	return mergeQueue{repository: q.Repository, pause: q.Pause, deployCheck: q.DeployCheck, members: setOf(q.Workspaces), line: q.Line, remediating: q.Remediating, mediation: q.Mediation, deploying: q.Deploying}
 }
 
 // brokenHold names a broken hold: the landed merge still deploying, which

@@ -1060,7 +1060,7 @@ func TestARegisteredWorkspaceWhoseSinkCannotResolveLogsCentrallyAsOrdinary(t *te
 
 func TestEachStreamCarriesItsOwnSnapshot(t *testing.T) {
 	// Arrange: one workspace of each standing, and a queue holding the open
-	// one, which draws the merge queue's space.
+	// one; each repository draws its merge queue's space, empty or not.
 	r, _ := newResolver(t)
 	closed := workspace("c", "closed")
 	closed.Closed = true
@@ -1076,7 +1076,7 @@ func TestEachStreamCarriesItsOwnSnapshot(t *testing.T) {
 		got  []string
 		want []string
 	}{
-		{name: "workspaces holds the open and backlogged rows", got: rowNames(rosterwalk.AllRows(&frontendv1.RosterPush{Workspaces: push.GetWorkspaces()})), want: []string{"main (alpha)", "deploy-mediator", "open", "main (beta)", "hidden"}},
+		{name: "workspaces holds the open and backlogged rows", got: rowNames(rosterwalk.AllRows(&frontendv1.RosterPush{Workspaces: push.GetWorkspaces()})), want: []string{"main (alpha)", "deploy-mediator", "open", "main (beta)", "deploy-mediator", "hidden"}},
 		{name: "closed holds the closed row", got: rowNames(rosterwalk.ClosedRows(push.GetClosed())), want: []string{"closed"}},
 		{name: "recently merged holds the merge's summary", got: []string{fmt.Sprint(push.GetRecentlyMerged().GetHeader().GetCount().GetWorkspaces())}, want: []string{"1"}},
 	}

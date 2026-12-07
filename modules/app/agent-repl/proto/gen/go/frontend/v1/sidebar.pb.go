@@ -3398,8 +3398,9 @@ func (x *RosterOpenRowSpaceOneShotsCount) GetMembers() uint32 {
 }
 
 // THE MERGE QUEUE'S SPACE: a subsection at the bottom of its repository,
-// drawn only while it has a member, inside a ring (purple while the queue
-// runs, orange while it is paused). Its members are its lead's children, drawn
+// drawn whether or not it has a member (an empty queue draws its header
+// alone), inside a ring (purple while the queue runs, orange while it is
+// paused). Its members are its lead's children, drawn
 // as standard rows (RosterRow.queue carries each merge's standing); its
 // header carries what is the queue's own:
 //
@@ -3433,9 +3434,7 @@ type RosterOpenRowSpaceMergeQueue struct {
 	Escalation *RosterOpenRowSpaceMergeQueueEscalation `protobuf:"bytes,5,opt,name=escalation,proto3,oneof" json:"escalation,omitempty"`
 	// THE SPACE'S COUNT, drawn bare after the header's name ("Merge queue 6"),
 	// folded or not: how many members the space holds, the lead's own
-	// workspaces and every merge standing on the queue alike. Always set by
-	// this build; UNSET from a daemon of the previous build, whose header the
-	// page draws with no count through a handover.
+	// workspaces and every merge standing on the queue alike. Always set.
 	Count         *RosterOpenRowSpaceMergeQueueCount `protobuf:"bytes,6,opt,name=count,proto3" json:"count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3546,8 +3545,8 @@ func (*RosterOpenRowSpaceMergeQueue_Paused) isRosterOpenRowSpaceMergeQueue_Run()
 // How many members a merge queue's space holds.
 type RosterOpenRowSpaceMergeQueueCount struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The members, every row drawn directly in the space. Never 0: a space
-	// with no member is not drawn.
+	// The members, every row drawn directly in the space. 0 for an empty
+	// queue, whose header is drawn alone.
 	Members       uint32 `protobuf:"varint,1,opt,name=members,proto3" json:"members,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

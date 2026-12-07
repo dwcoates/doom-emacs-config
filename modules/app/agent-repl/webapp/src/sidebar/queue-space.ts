@@ -260,16 +260,11 @@ export function decorateQueueHeader(box: HTMLElement, label: HTMLElement, u: Ros
     void switchQueue(glyph, sc, repository, queueSwitchOf(u, path));
   });
   label.before(glyph);
-  // THE SPACE'S COUNT stands bare after its name, folded or not. A daemon
-  // of the previous build sends none, so through a handover the header
-  // draws no count (docs/protobuf-design/2026-12-05-merge-queue-space.md,
-  // entry 8); the landing after this one requires it.
-  let last: HTMLElement = label;
-  if (u.count !== undefined) {
-    const count = drawSpaceCount(u.count.members);
-    label.after(count);
-    last = count;
-  }
+  // THE SPACE'S COUNT stands bare after its name, folded or not, 0 for an
+  // empty queue.
+  const count = drawSpaceCount(requireMessage(u.count, `${path}.count`).members);
+  label.after(count);
+  let last: HTMLElement = count;
   if (u.headWord !== undefined) {
     const word = drawQueueWord(u.headWord.text, `${path}.head_word`);
     word.classList.add(QUEUE_HEAD_WORD_CLASS);
