@@ -496,13 +496,18 @@ func recedes(rec wsm.Workspace, session *wsm.Session) bool {
 // when resolves the when-column's ONE value.
 //
 // Precedence: MERGED WINS (that the workspace is done is the more interesting
-// fact), else BACKLOGGED (a backlogged row counts from its hide, owner request
-// 2026-10-13), else a SYNC MERGE the workspace's footer strip draws (owner
+// fact), else a SYNC MERGE the workspace's footer strip draws (owner
 // request, 2026-10-14), counted from when it joined the queue, else the TURN
 // CLOCK the strip shows (owner request, 2026-10-13): a running turn counts
 // from the clock's own start instant, so the row and the strip read the same
 // duration, and a workspace with no turn running counts from its durable last turn end
 // (wsm LastTurnEndedAt), and draws "0s" if none has ended.
+//
+// A BACKLOGGED ROW IS THE STANDARD ROW (A17,
+// docs/PLAN-sidebar-spaces-and-leads.md): its column is the turn clock an
+// open row's is, never its hide or its cache's lapse. The
+// RosterRowWhenBacklogged arm is no longer sent; a page of this build still
+// draws it from a daemon of the previous one through a handover.
 //
 // THE MERGE OUTRANKS THE TURN: the turns a merge runs (its prompts, conflict
 // resolution, fixing) are the merge's work, so the row counts the whole merge
@@ -518,14 +523,6 @@ func when(rec wsm.Workspace, mergeStartedAt *int64, clock *frontendv1.FooterCloc
 	case rec.MergedAt != nil:
 		out.Shown = &frontendv1.RosterRowWhen_Merged{
 			Merged: &frontendv1.RosterRowWhenMerged{AtMs: rec.MergedAt.UnixMilli()}}
-	case rec.BackloggedAt != nil:
-		backlogged := &frontendv1.RosterRowWhenBacklogged{AtMs: rec.BackloggedAt.UnixMilli()}
-		// THE COLUMN COUNTS DOWN TO THE LAPSE once the daemon knows it
-		// (cachelapse.Keeper), and up from the hide until then.
-		if rec.CacheLapse != nil {
-			backlogged.Cache = &frontendv1.RosterRowWhenBackloggedCache{LapsesAtMs: rec.CacheLapse.LapsesAt.UnixMilli()}
-		}
-		out.Shown = &frontendv1.RosterRowWhen_Backlogged{Backlogged: backlogged}
 	case mergeStartedAt != nil:
 		out.Shown = &frontendv1.RosterRowWhen_SyncMerging{
 			SyncMerging: &frontendv1.RosterRowWhenSyncMerging{StartedAtMs: *mergeStartedAt}}

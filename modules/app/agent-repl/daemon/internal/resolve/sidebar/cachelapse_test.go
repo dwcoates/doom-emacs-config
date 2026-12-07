@@ -31,25 +31,25 @@ func onlyBackloggedRow(t *testing.T, r sidebarResolver) *frontendv1.RosterRow {
 	return rows[0]
 }
 
-func TestABackloggedRowCountsDownToItsCacheLapse(t *testing.T) {
-	// Arrange, Act.
-	r := arrange(t, backloggedLapsing(30*time.Minute, false))
-
-	// Assert.
-	backlogged := onlyBackloggedRow(t, r).GetWhen().GetBacklogged()
-	if backlogged.GetCache() == nil || backlogged.GetCache().GetLapsesAtMs() != epoch.Add(30*time.Minute).UnixMilli() {
-		t.Fatalf("when = %v, want the lapse 30 minutes on", backlogged)
+func TestABackloggedRowDrawsNoCacheLapse(t *testing.T) {
+	tests := []struct {
+		name string
+		ws   wsm.Workspace
+	}{
+		{name: "a lapse still to come", ws: backloggedLapsing(30*time.Minute, false)},
+		{name: "a lapse that has come", ws: backloggedLapsing(-time.Minute, false)},
+		{name: "no known lapse", ws: backloggedWorkspace(string(theWS), "one")},
 	}
-}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange, Act.
+			r := arrange(t, tt.ws)
 
-func TestABackloggedRowWithNoKnownLapseCountsUpFromItsHide(t *testing.T) {
-	// Arrange, Act.
-	r := arrange(t, backloggedWorkspace(string(theWS), "one"))
-
-	// Assert.
-	backlogged := onlyBackloggedRow(t, r).GetWhen().GetBacklogged()
-	if backlogged.GetCache() != nil || backlogged.GetAtMs() != epoch.UnixMilli() {
-		t.Fatalf("when = %v, want the hide instant and no lapse", backlogged)
+			// Assert: the standard row's column (A17).
+			if when := onlyBackloggedRow(t, r).GetWhen(); when.GetNoTurnRunning() == nil {
+				t.Fatalf("when = %v, want the standard row's turn clock", when)
+			}
+		})
 	}
 }
 

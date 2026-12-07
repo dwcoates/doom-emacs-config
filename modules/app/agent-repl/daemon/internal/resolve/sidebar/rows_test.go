@@ -599,7 +599,7 @@ func TestMergedBeatsARunningTurnInTheWhenColumn(t *testing.T) {
 	}
 }
 
-func TestBackloggedBeatsARunningTurnInTheWhenColumn(t *testing.T) {
+func TestABackloggedRowCountsItsRunningTurnAsAnOpenRowDoes(t *testing.T) {
 	// Arrange.
 	ws := workspace(string(theWS), "one")
 	ws.Backlogged = true
@@ -609,10 +609,10 @@ func TestBackloggedBeatsARunningTurnInTheWhenColumn(t *testing.T) {
 	// Act.
 	r.SetTurn(theWS, &footer.TurnStarted{At: epoch, Act: footer.ActPrompt})
 
-	// Assert: a backlogged row counts from its hide.
+	// Assert: the standard row's column (A17), never the hide.
 	row := backlogRows(latest(t, r))[0]
-	if got := row.GetWhen().GetBacklogged().GetAtMs(); got != epoch.Add(time.Hour).UnixMilli() {
-		t.Fatalf("when = %v, want the hide instant", row.GetWhen())
+	if got := row.GetWhen().GetTurnRunning().GetStartedAtMs(); got != epoch.UnixMilli() {
+		t.Fatalf("when = %v, want the running turn's start", row.GetWhen())
 	}
 }
 
