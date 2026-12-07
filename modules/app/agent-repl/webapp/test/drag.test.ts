@@ -186,9 +186,9 @@ describe("an item past every item of its list", () => {
     list.append(a, b, tail);
     document.body.appendChild(list);
     [a, b, tail].forEach((el, i) => {
-      el.getBoundingClientRect = () => ({ top: i * 20, bottom: i * 20 + 20, height: 20, left: 0, right: 100, width: 100, x: 0, y: i * 20, toJSON: () => ({}) });
+      el.getBoundingClientRect = () => boxRect({ top: i * 20, height: 20, width: 100 });
     });
-    list.getBoundingClientRect = () => ({ top: 0, bottom: 60, height: 60, left: 0, right: 100, width: 100, x: 0, y: 0, toJSON: () => ({}) });
+    list.getBoundingClientRect = () => boxRect({ height: 60, width: 100 });
     const dropped: (HTMLElement | null)[] = [];
     const spec: DragSpec = {
       kind: "test",
