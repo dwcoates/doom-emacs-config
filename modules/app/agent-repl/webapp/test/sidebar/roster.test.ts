@@ -17,8 +17,10 @@ import {
   RosterFoldHidesSchema,
   RosterRepositoryViewSchema,
   type RosterOpenRow,
+  type RosterBacklogSection,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { FOLD_HIDES_ATTRIBUTE, FOLD_HIDES_CLASS } from "../../src/sidebar/fold-hides.js";
+import { SPACE_COUNT_CLASS } from "../../src/sidebar/space-count.js";
 import { ADD_CONTROL_CLASS } from "../../src/sidebar/add-control.js";
 import { SetWorkspaceBackloggedResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_set_workspace_backlogged_pb";
 import { MalformedView } from "../../src/rpc/malformed.js";
@@ -30,6 +32,7 @@ import { spaceFoldKey } from "../../src/sidebar/context.js";
 import {
   MERGED_GROUP_CLASS,
   MERGED_TODAY_COUNT_CLASS,
+  backlogRegions,
   createRosterDrawer,
   rosterDrawChanged,
   disposeWorkspaceRoster,
@@ -64,6 +67,7 @@ import {
   fakeTicker,
   allMergesLoaded,
   backlogSection,
+  groupedBacklogSection,
   mergedBand,
   mergedGroup,
   mergedSection,
@@ -2293,4 +2297,119 @@ describe("the roster drawer: what each draw changed", () => {
     ]).toEqual([true, true, { sections: 0, drawn: 1, removed: 0, moved: 0 }]);
   });
 
+});
+
+describe("the Backlog grouped as the Open section is", () => {
+  const draw = (section: ReturnType<typeof groupedBacklogSection>, sc = sidebarContext()): HTMLElement =>
+    drawWorkspaceRoster(roster({ shown: "backlog", backlog: section }), sc);
+  const backlogOf = (drawn: HTMLElement): HTMLElement => pane(drawn).querySelector(".backlog-section") as HTMLElement;
+  /** The Backlog's drawing in order: "name:" a repository header, "[name n]" a subsection header, a row by id. */
+  const shape = (drawn: HTMLElement): string[] =>
+    [...backlogOf(drawn).querySelectorAll<HTMLElement>(".repo-head > .sb-label, .sb-subsection-head, [data-roster-row]")].map((el) => {
+      if (el.hasAttribute("data-roster-row")) return el.getAttribute("data-roster-row") as string;
+      if (el.classList.contains("sb-label")) return `${el.textContent}:`;
+      return `[${el.querySelector(".sb-subsection-label")?.textContent} ${el.querySelector(`.${SPACE_COUNT_CLASS}`)?.textContent}]`;
+    });
+  const doom = (): ReturnType<typeof groupedBacklogSection> =>
+    groupedBacklogSection([
+      {
+        id: "repo-1",
+        name: "doom",
+        rows: [row({ id: "a" }), row({ id: "b" })],
+        subsections: [
+          { name: "notes", rows: [row({ id: "c" })] },
+          { name: "One-shots", oneShots: true, rows: [row({ id: "d" }), row({ id: "f" })] },
+        ],
+      },
+      { id: "repo-2", name: "zettel", rows: [row({ id: "e" })] },
+    ]);
+
+  it("draws each repository's header over its loose rows, then its subsections' headers over theirs", () => {
+    expect(shape(draw(doom()))).toEqual(["doom:", "a", "b", "[notes 1]", "c", "[One-shots 2]", "d", "f", "zettel:", "e"]);
+  });
+
+  it("draws its headers in the Open section's boxes, the one-shots ringed", () => {
+    const drawn = backlogOf(draw(doom()));
+    expect([
+      drawn.querySelectorAll(".repo.repo-section > .repo-head").length,
+      [...drawn.querySelectorAll(".sb-subsection")].map((sub) => [sub.getAttribute("data-space-kind"), sub.classList.contains("sb-space-ring")]),
+    ]).toEqual([
+      2,
+      [
+        ["subsection", false],
+        ["one-shots", true],
+      ],
+    ]);
+  });
+
+  it("draws the flat list when the daemon sends no grouping", () => {
+    const drawn = draw(backlogSection([row({ id: "a" }), row({ id: "b" })]));
+    expect([shape(drawn), backlogOf(drawn).querySelector(".repo-section")]).toEqual([["a", "b"], null]);
+  });
+
+  it("keeps the section and its groups on a push that changes a row, redrawing that row alone", () => {
+    // Arrange
+    const drawer = createRosterDrawer(sidebarContext());
+    const at = (current: string) =>
+      roster({
+        shown: "backlog",
+        backlog: groupedBacklogSection([{ id: "repo-1", name: "doom", rows: [row({ id: "a", current: current === "a" }), row({ id: "b" })], subsections: [{ name: "notes", rows: [row({ id: "c", current: current === "c" })] }] }]),
+      });
+    const first = drawer.draw(at("a"));
+    const [section, sub, b] = [first.querySelector(".backlog-section"), first.querySelector(".sb-subsection"), first.querySelector("[data-roster-row='b']")];
+
+    // Act
+    const second = drawer.draw(at("c"));
+
+    // Assert
+    expect([
+      second.querySelector(".backlog-section") === section,
+      second.querySelector(".sb-subsection") === sub,
+      second.querySelector("[data-roster-row='b']") === b,
+      shape(second),
+    ]).toEqual([true, true, true, ["doom:", "a", "b", "[notes 1]", "c"]]);
+  });
+
+  it("draws the grouping anew once a group's subsections change", () => {
+    // Arrange
+    const drawer = createRosterDrawer(sidebarContext());
+    const first = drawer.draw(roster({ shown: "backlog", backlog: groupedBacklogSection([{ id: "repo-1", name: "doom", rows: [row({ id: "a" })] }]) }));
+    const section = first.querySelector(".backlog-section");
+
+    // Act
+    const second = drawer.draw(
+      roster({ shown: "backlog", backlog: groupedBacklogSection([{ id: "repo-1", name: "doom", rows: [row({ id: "a" })], subsections: [{ name: "notes", rows: [row({ id: "c" })] }] }]) }),
+    );
+
+    // Assert
+    expect([second.querySelector(".backlog-section") === section, shape(second)]).toEqual([false, ["doom:", "a", "[notes 1]", "c"]]);
+  });
+
+  it.each([
+    { name: "a subsection header with no kind", spoil: (u: RosterBacklogSection) => (u.spaces!.repositories[0].subsections[0].header!.kind = { case: undefined }) },
+    { name: "a repository header naming nothing", spoil: (u: RosterBacklogSection) => (u.spaces!.repositories[0].header!.name!.text = "") },
+    { name: "a subsection header with no count", spoil: (u: RosterBacklogSection) => (u.spaces!.repositories[0].subsections[0].header!.count = undefined) },
+  ])("refuses $name as a malformed view", ({ spoil }) => {
+    const section = doom();
+    spoil(section);
+    expect(() => draw(section)).toThrow(MalformedView);
+  });
+});
+
+describe("backlogRegions", () => {
+  it("answers the flat list's one box while the daemon sends no grouping", () => {
+    expect(backlogRegions(backlogSection([row({ id: "a" })]), "B").map((r) => [r.path, r.rows.rows.length])).toEqual([["B.backlog_rows", 1]]);
+  });
+
+  it("answers each repository's loose rows, then each of its subsections', in drawn order", () => {
+    const section = groupedBacklogSection([
+      { id: "repo-1", name: "doom", rows: [row({ id: "a" })], subsections: [{ name: "notes", rows: [row({ id: "c" }), row({ id: "d" })] }] },
+      { id: "repo-2", name: "zettel", rows: [row({ id: "e" })] },
+    ]);
+    expect(backlogRegions(section, "B").map((r) => [r.path, r.rows.rows.length])).toEqual([
+      ["B.spaces.repositories[0]", 1],
+      ["B.spaces.repositories[0].subsections[0]", 2],
+      ["B.spaces.repositories[1]", 1],
+    ]);
+  });
 });

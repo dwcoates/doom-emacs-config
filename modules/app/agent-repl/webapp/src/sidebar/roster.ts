@@ -30,6 +30,7 @@ import { EMPTY_SUBSECTION_ATTRIBUTE, MERGED_AT_ATTRIBUTE, OPEN_REGION_CLASS } fr
 import { drawNewProjectControl } from "./new-project.js";
 import { BACKLOG_SECTION_CLASS, MERGED_SECTION_CLASS, OPEN_SECTION_CLASS } from "./section-classes.js";
 import {
+  RosterBacklogRowsSchema,
   RosterBacklogSectionSchema,
   RosterMergedSectionSchema,
   RosterOpenRowSchema,
@@ -40,6 +41,8 @@ import {
   type RosterBacklogRow,
   type RosterBacklogRows,
   type RosterBacklogSection,
+  type RosterBacklogSpaces,
+  type RosterBacklogSubsectionHeader,
   type RosterLabel,
   type RosterMergedRepoGroup,
   type RosterMergedRepoGroupHeader,
@@ -63,7 +66,6 @@ import {
   BACKLOG_ROW,
   OPEN_ROW,
   pathedBacklogRows,
-  placeKeyedRows,
   reconcileKeyedRegions,
   remarkKeyedRows,
   type KeyedRows,
@@ -79,7 +81,7 @@ import {
   type RepositorySpace,
 } from "./entries.js";
 import { createLogger } from "../log.js";
-import { msOf, requireMessage } from "../rpc/strict.js";
+import { msOf, requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
 import { MalformedView } from "../rpc/malformed.js";
 import {
   BACKLOG_FOLD_KEY,
@@ -102,8 +104,10 @@ import {
   type RosterSectionFold,
 } from "./fold.js";
 import {
+  drawRepositoryBox,
   drawRepositorySpace,
   drawSpaceBlocks,
+  drawSubsectionBox,
   drawSubsectionSpace,
   repaintSpaceHeader,
 } from "./space-header.js";
@@ -424,15 +428,23 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
       if (backlog !== null) discarded.push(backlog);
       backlog = null;
     } else if (backlog !== null && untouched(backlog) && !equals(RosterBacklogSectionSchema, backlog.wire, backlogWire) && sameButBacklogRows(backlog.wire, backlogWire)) {
+      const drawnRegions = backlog.drawn.regions;
+      const wireRegions = backlogRegions(backlogWire, backlogPath);
+      if (wireRegions.length !== drawnRegions.length) {
+        throw new Error(`invariant: ${backlogPath} keeps ${drawnRegions.length} rows boxes for ${wireRegions.length} groups`);
+      }
       tally(
         reconcileKeyedRegions(
-          [{ kept: backlog.drawn.rows, rows: pathedBacklogRows(requireMessage(backlogWire.backlogRows, `${backlogPath}.backlog_rows`), `${backlogPath}.backlog_rows`) }],
+          drawnRegions.map((region, index) => ({ kept: region.rows, rows: pathedBacklogRows(wireRegions[index].rows, wireRegions[index].path) })),
           rail,
           BACKLOG_ROW,
         ),
       );
-      placeKeyedRows(sectionBody(backlog.drawn.element, backlogPath), backlog.drawn.rows);
-      remarkKeyedRows(backlog.drawn.rows, rail.attention);
+      // A GROUP'S ROWS STAND BEFORE ITS SUBSECTIONS, which its rows box holds after them.
+      for (const region of drawnRegions) {
+        placeChildren(region.box, [...region.rows.entries.map((entry) => entry.element), ...childrenMatching<HTMLElement>(region.box, `.${SUBSECTION_CLASS}`)]);
+        remarkKeyedRows(region.rows, rail.attention);
+      }
       if (paintSectionCount(backlog.drawn.element, requireMessage(backlogWire.header, `${backlogPath}.header`), `${backlogPath}.header`)) repainted += 1;
       backlog.wire = backlogWire;
     } else {
@@ -442,14 +454,19 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
         backlogWire,
         (a, b) => equals(RosterBacklogSectionSchema, a, b),
         (scoped) => {
-          const rows: KeyedRows<RosterBacklogRow> = { entries: [] };
-          scoped.onDispose(() => disposeKeyedRows(rows));
-          const element = drawRosterBacklogSection(backlogWire, scoped, backlogPath, (r, p) => drawKeyedBacklogRows(r, rail, p, rows));
-          return { element, rows };
+          const regions: DrawnBacklogSection["regions"] = [];
+          scoped.onDispose(() => regions.forEach((region) => disposeKeyedRows(region.rows)));
+          const element = drawRosterBacklogSection(backlogWire, scoped, backlogPath, (r, p) => {
+            const rows: KeyedRows<RosterBacklogRow> = { entries: [] };
+            const box = drawKeyedBacklogRows(r, rail, p, rows);
+            regions.push({ box, rows });
+            return box;
+          });
+          return { element, regions };
         },
         discarded,
       );
-      if (backlog === wasBacklog) remarkKeyedRows(backlog.drawn.rows, rail.attention);
+      if (backlog === wasBacklog) for (const region of backlog.drawn.regions) remarkKeyedRows(region.rows, rail.attention);
     }
     return { rows: kept_, repainted };
   };
@@ -477,7 +494,7 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
           keep(section).drawn.regions.forEach((rows) => remarkKeyedRows(rows, rail.attention));
         }
         keep(open);
-        if (backlog !== null) remarkKeyedRows(keep(backlog).drawn.rows, rail.attention);
+        if (backlog !== null) for (const region of keep(backlog).drawn.regions) remarkKeyedRows(region.rows, rail.attention);
       }
       const openDrawn = requireDrawn(open, "the open section");
       // THE RECENTLY MERGED SECTION is the summary and the pages loaded beside
@@ -605,9 +622,13 @@ interface DrawnRepoSection extends Drawn {
   body: HTMLElement;
 }
 
-/** A drawn backlog: its element, and its keyed rows. */
+/**
+ * A drawn backlog: its element, and its keyed rows, one region per rows box
+ * in drawn order (`backlogRegions`): the flat list's one, or each
+ * repository's loose rows and each of its subsections' rows.
+ */
 interface DrawnBacklogSection extends Drawn {
-  rows: KeyedRows<RosterBacklogRow>;
+  regions: Array<{ box: HTMLElement; rows: KeyedRows<RosterBacklogRow> }>;
 }
 
 /** The rows box a drawn section ELEMENT at PATH stands its body in (`drawHeadedBox`). */
@@ -697,6 +718,10 @@ function sameButBacklogRows(a: RosterBacklogSection, b: RosterBacklogSection): b
   const right = clone(RosterBacklogSectionSchema, b);
   for (const section of [left, right]) {
     section.backlogRows = undefined;
+    for (const repo of section.spaces?.repositories ?? []) {
+      repo.rows = [];
+      for (const sub of repo.subsections) sub.rows = [];
+    }
     if (section.header !== undefined) section.header.count = undefined;
   }
   return equals(RosterBacklogSectionSchema, left, right);
@@ -1279,9 +1304,16 @@ export function mergedTodayCommitsText(today: MergedRowFacts[]): string {
 }
 
 /**
- * The backlog: the workspaces the user backlogged, hoisted out of
- * every grouping. They keep their sessions and their editor tabs; the Emacs
- * tab bar does not draw them.
+ * The backlog: the workspaces the user backlogged. They keep their sessions
+ * and their editor tabs; the Emacs tab bar does not draw them.
+ *
+ * ITS ROWS ARE GROUPED AS THE OPEN SECTION'S ARE (A1, A2, A17;
+ * frontend.v1.RosterBacklogSection.spaces): each repository's header over
+ * its loose rows, then each of its subsections' headers over theirs, drawn
+ * through the Open section's own boxes (`drawRepositoryBox`,
+ * `drawSubsectionBox`). A daemon of the previous build sends no grouping,
+ * and the flat list is drawn as it was (`backlogRegions`). No header here is
+ * a lead's row: it selects nothing and folds nothing.
  *
  * A SECTION THAT DRAWS NO ROW IS NOT DRAWN. The wire always carries it, so
  * the emptiness is answered here, off the daemon's own count of the rows it
@@ -1302,7 +1334,7 @@ export function drawRosterBacklogSection(
   path: string,
   drawRows: (rows: RosterBacklogRows, path: string) => HTMLElement = (rows, p) => drawRosterRows(rows, sc, p),
 ): HTMLElement {
-  const rows = requireMessage(u.backlogRows, `${path}.backlog_rows`);
+  const flat = requireMessage(u.backlogRows, `${path}.backlog_rows`);
   return drawHeadedBox(
     u,
     sc,
@@ -1313,8 +1345,88 @@ export function drawRosterBacklogSection(
       target: { case: "backlog", value: {} },
       heading: true,
     },
-    () => drawRows(rows, `${path}.backlog_rows`),
+    () => (u.spaces === undefined ? drawRows(flat, `${path}.backlog_rows`) : drawBacklogSpaces(u.spaces, `${path}.spaces`, drawRows)),
   );
+}
+
+/** One rows box of the Backlog: its rows, and the path they are read under. */
+export interface BacklogRegion {
+  rows: RosterBacklogRows;
+  path: string;
+}
+
+/**
+ * The Backlog U's rows boxes at PATH, in drawn order: the flat list's one
+ * while the daemon sends no grouping, otherwise each repository's loose rows
+ * and then each of its subsections' rows. The drawing and a row patch both
+ * read it, so the two cannot disagree on which rows stand in which box.
+ */
+export function backlogRegions(u: RosterBacklogSection, path: string): BacklogRegion[] {
+  if (u.spaces === undefined) return [{ rows: requireMessage(u.backlogRows, `${path}.backlog_rows`), path: `${path}.backlog_rows` }];
+  return u.spaces.repositories.flatMap((repo, i) => {
+    const repoPath = `${path}.spaces.repositories[${i}]`;
+    return [
+      { rows: create(RosterBacklogRowsSchema, { rows: repo.rows }), path: repoPath },
+      ...repo.subsections.map((sub, j) => ({ rows: create(RosterBacklogRowsSchema, { rows: sub.rows }), path: `${repoPath}.subsections[${j}]` })),
+    ];
+  });
+}
+
+/**
+ * The grouped Backlog U at PATH: each repository's box, its rows box holding
+ * its loose rows and then its subsections' boxes, as a repository's space in
+ * the Open section does. A REPOSITORY DRAWS ITS LOOSE ROWS BEFORE ITS
+ * SUBSECTIONS. Each rows box is drawn by DRAW_ROWS, in `backlogRegions`'
+ * order.
+ */
+function drawBacklogSpaces(
+  u: RosterBacklogSpaces,
+  path: string,
+  drawRows: (rows: RosterBacklogRows, path: string) => HTMLElement,
+): HTMLElement {
+  const list = document.createElement("div");
+  list.className = "rows";
+  u.repositories.forEach((repo, i) => {
+    const repoPath = `${path}.repositories[${i}]`;
+    const header = requireMessage(repo.header, `${repoPath}.header`);
+    const box = drawRepositoryBox(nonEmptyName(requireMessage(header.name, `${repoPath}.header.name`).text, `${repoPath}.header.name.text`));
+    const rows = drawRows(create(RosterBacklogRowsSchema, { rows: repo.rows }), repoPath);
+    repo.subsections.forEach((sub, j) => {
+      const subPath = `${repoPath}.subsections[${j}]`;
+      const subHeader = requireMessage(sub.header, `${subPath}.header`);
+      const drawn = drawSubsectionBox(
+        nonEmptyName(requireMessage(subHeader.name, `${subPath}.header.name`).text, `${subPath}.header.name.text`),
+        backlogSubsectionKind(subHeader, `${subPath}.header`),
+        requireMessage(subHeader.count, `${subPath}.header.count`).members,
+      );
+      drawn.body.replaceWith(drawRows(create(RosterBacklogRowsSchema, { rows: sub.rows }), subPath));
+      rows.appendChild(drawn.element);
+    });
+    box.body.replaceWith(rows);
+    list.appendChild(box.element);
+  });
+  return list;
+}
+
+/** NAME at PATH, a header's label: an empty one is malformed. */
+function nonEmptyName(name: string, path: string): string {
+  if (name === "") throw new MalformedView(path, "a Backlog header names nothing");
+  return name;
+}
+
+/** Which box look a Backlog subsection header U at PATH draws: a subsection's or the one-shots'. EVERY arm is named. */
+function backlogSubsectionKind(u: RosterBacklogSubsectionHeader, path: string): "subsection" | "oneShots" {
+  const arm = requireCase(u.kind, `${path}.kind`);
+  switch (arm.case) {
+    case "subsection":
+      return "subsection";
+    case "oneShots":
+      return "oneShots";
+    default: {
+      const other: { case: string } = arm;
+      return unreachableArm(`${path}.kind`, other.case);
+    }
+  }
 }
 
 /** The header repos and the Recently Merged section share: a label, the header itself folding. */

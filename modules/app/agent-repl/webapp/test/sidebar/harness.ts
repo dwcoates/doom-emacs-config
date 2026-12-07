@@ -24,6 +24,7 @@ import {
   RosterRowDetailSchema,
   RosterRowWhenSchema,
   RosterBacklogSectionSchema,
+  RosterBacklogSpacesSchema,
   RosterOpenSectionSchema,
   RosterMergedRepoGroupSchema,
   RosterMergedRowSchema,
@@ -631,6 +632,46 @@ export function backlogSection(
     fold: collapsed ? { case: "collapsed", value: {} } : { case: "expanded", value: {} },
     height: bandHeight(sized),
   });
+}
+
+/** One subsection group of a test Backlog: its name, its kind, and its rows. */
+export interface TestBacklogSubsection {
+  name: string;
+  oneShots?: boolean;
+  rows: RosterRow[];
+}
+
+/** One repository group of a test Backlog: its name, its loose rows, and its subsections. */
+export interface TestBacklogRepository {
+  id: string;
+  name: string;
+  rows?: RosterRow[];
+  subsections?: TestBacklogSubsection[];
+}
+
+/**
+ * The backlog GROUPED as this build's daemon sends it
+ * (frontend.v1.RosterBacklogSection.spaces), its flat list the grouping's
+ * walk: each repository's loose rows, then its subsections'.
+ */
+export function groupedBacklogSection(repositories: TestBacklogRepository[]): RosterBacklogSection {
+  const walk = repositories.flatMap((repo) => [...(repo.rows ?? []), ...(repo.subsections ?? []).flatMap((sub) => sub.rows)]);
+  const section = backlogSection(walk);
+  section.spaces = create(RosterBacklogSpacesSchema, {
+    repositories: repositories.map((repo) => ({
+      header: { key: { repository: { id: repo.id, dir: `/repos/${repo.id}` } }, name: { text: repo.name } },
+      rows: (repo.rows ?? []).map(backlogRow),
+      subsections: (repo.subsections ?? []).map((sub) => ({
+        header: {
+          name: { text: sub.name },
+          kind: sub.oneShots === true ? { case: "oneShots" as const, value: {} } : { case: "subsection" as const, value: {} },
+          count: { members: sub.rows.length },
+        },
+        rows: sub.rows.map(backlogRow),
+      })),
+    })),
+  });
+  return section;
 }
 
 /**
