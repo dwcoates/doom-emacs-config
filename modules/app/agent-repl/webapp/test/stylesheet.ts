@@ -92,14 +92,11 @@ export function inDocument<T>(drawn: HTMLElement, check: (drawn: HTMLElement) =>
  * and take it straight down, answering how many rules the parse produced.
  */
 function parseOnce(): number {
-  const teardown = installStylesheet();
-  try {
-    cascadedValue(document.documentElement, "color");
+  return inDocument(document.createElement("span"), (probe) => {
+    cascadedValue(probe, "color");
     const sheets = document.styleSheets;
     return sheets[sheets.length - 1].cssRules.length;
-  } finally {
-    teardown();
-  }
+  });
 }
 
 /**
