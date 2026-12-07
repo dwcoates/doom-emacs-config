@@ -3550,6 +3550,22 @@ html[data-feed-text-live] {
 .mp-line.mp-line-referenced { --line-hl-left: var(--reference-left); }
 .mp-line.mp-line-hovered { --line-hl-left: var(--hover-left); }
 .mp-line.mp-line-hovered { cursor: pointer; }
+/* THE SUBTREE THE COMPOSER ANSWERS OR CITES stands on a subtly lighter grey
+   than its response bubble's own fill (owner request, 2026-12-07), painted
+   from the box's left edge to its right edge. It is the one grey a highlight
+   draws: the pointer's, a revealed node's and a hovered citation's stay
+   orange text alone. */
+.mp-line.mp-line-composing,
+.mp-line.mp-line-composing-cited {
+  --composer-subtree-bg: color-mix(in srgb, white 6%, var(--bubble-bg));
+  background-image: linear-gradient(to right,
+    transparent var(--line-hl-left),
+    var(--composer-subtree-bg) var(--line-hl-left),
+    var(--composer-subtree-bg) var(--line-hl-right),
+    transparent var(--line-hl-right));
+}
+.mp-line.mp-line-composing { --line-hl-right: var(--composer-right); }
+.mp-line.mp-line-composing-cited { --line-hl-right: var(--composer-cited-right); }
 /* EVERY HIGHLIGHT IS THE CANONICAL ORANGE ON THE TREE'S BRANCHES AND
    NUMERALS, never on the content text, which keeps its own color (owner
    request, 2026-12-01), and never a grey background (owner request,
