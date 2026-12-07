@@ -345,6 +345,11 @@ type DeployCheckHold struct {
 // stated whole on every change, so nothing a queue no longer says can linger
 // in the roster.
 type MergeQueue struct {
+	// Repository is the registered repository whose queue this is, empty
+	// for a queue no registered repository keys. It places the queue's
+	// header, its pause included, in that repository's merge queue space
+	// whether or not any merge stands on the queue.
+	Repository ids.RepoID
 	// Pause is the queue's standing pause, nil while it runs. A row whose
 	// merge is on a paused queue carries the `merge_paused` marker beside its
 	// merge indicator (frontend.v1.RosterRowMergePaused), and the queue's
