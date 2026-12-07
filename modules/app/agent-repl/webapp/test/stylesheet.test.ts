@@ -5,7 +5,6 @@
  * readers of its text are `rules/stylesheet-text.ts`.
  */
 import { describe, expect, it } from "vitest";
-import stylesheet from "../src/styles.css?raw";
 import { cascadedValue, cascadedValueIn, coldParseRules, inDocument, inRail, installStylesheet } from "./stylesheet.js";
 
 describe("inDocument", () => {
@@ -129,9 +128,9 @@ describe("the cold parse on import", () => {
 
   it("leaves no stylesheet installed in the document", () => {
     // Arrange / Act: the import already parsed once and took it down.
-    const left = [...document.head.querySelectorAll("style")].filter((s) => s.textContent === stylesheet);
+    const left = document.head.querySelectorAll("style").length;
 
     // Assert
-    expect(left).toEqual([]);
+    expect(left).toBe(0);
   });
 });
