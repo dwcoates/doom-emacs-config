@@ -16,15 +16,15 @@ describe("a section's folded count", () => {
 
 describe("the Recently Merged section's header", () => {
   it("draws its today count through the one helper the groups draw theirs with", () => {
-    // A section header formatting its own summary could drift from the groups'.
-    expect(rosterSource.match(/appendChild\(drawMergedTodayCount\(/g)?.length).toBe(2);
+    // A section header formatting its own summary could drift from the helper's.
+    expect(rosterSource.match(/appendChild\(drawMergedTodayCount\(/g)?.length).toBe(1);
   });
 });
 
 describe("recently merged rows", () => {
-  it("paints a Recently Merged group's repository title purple and leaves its flanking rules alone", () => {
-    expect(css).toContain("#ws-sidebar .merged-group-head > .sb-label { color: var(--blocked); }");
-    expect(css).toMatch(/\.merged-group-head::after \{[^}]*background: var\(--border\);/);
+  it("paints a Recently Merged group's repository title as every repository header's, never purple", () => {
+    expect(css).not.toContain("#ws-sidebar .merged-group-head > .sb-label { color: var(--blocked); }");
+    expect(css).toContain("#ws-sidebar:not(.sb-hover-suspended) :is(.repo-head, .merged-group-head):hover");
   });
 
   it("gives a Recently Merged row no rule of its own, as owner rulings A1 and A2 draw every list's row the one way", () => {

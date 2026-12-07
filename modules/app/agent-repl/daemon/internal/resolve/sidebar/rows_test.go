@@ -74,17 +74,18 @@ func TestRowNamesItsRepository(t *testing.T) {
 func TestRowOfAnUnregisteredRepositoryNamesNoneAndIsRecorded(t *testing.T) {
 	// Arrange.
 	r, surfaces := newResolver(t)
-	stray := backloggedWorkspace("w-stray", "stray")
+	stray := closedWorkspace(workspace("w-stray", "stray"))
 	stray.Repo = ids.RepoID("repo-missing")
 
 	// Act.
 	r.SetRegistry(registry(stray))
 
-	// Assert: the row is still drawn, names no repository, and the violation
-	// is recorded with the repository it names.
-	rows := backlogRows(latest(t, r))
+	// Assert: the closed list, which groups nothing, still carries the row,
+	// naming no repository, and the violation is recorded with the
+	// repository it names.
+	rows := rosterwalk.ClosedRows(latestPush(t, r).GetClosed())
 	if len(rows) != 1 || rows[0].Repository != nil {
-		t.Fatalf("backlogged rows = %v, want the stray drawn with no repository", rows)
+		t.Fatalf("closed rows = %v, want the stray carried with no repository", rows)
 	}
 	rec, ok := dlog.FindRecord(surfaces.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: "daemon.sidebar.row_repository"})
 	if !ok || rec.Context["repo_id"] != "repo-missing" || rec.Context["workspace_id"] != "w-stray" {
@@ -599,7 +600,7 @@ func TestMergedBeatsARunningTurnInTheWhenColumn(t *testing.T) {
 	}
 }
 
-func TestBackloggedBeatsARunningTurnInTheWhenColumn(t *testing.T) {
+func TestABackloggedRowCountsItsRunningTurnAsAnOpenRowDoes(t *testing.T) {
 	// Arrange.
 	ws := workspace(string(theWS), "one")
 	ws.Backlogged = true
@@ -609,10 +610,10 @@ func TestBackloggedBeatsARunningTurnInTheWhenColumn(t *testing.T) {
 	// Act.
 	r.SetTurn(theWS, &footer.TurnStarted{At: epoch, Act: footer.ActPrompt})
 
-	// Assert: a backlogged row counts from its hide.
+	// Assert: the standard row's column (A17), never the hide.
 	row := backlogRows(latest(t, r))[0]
-	if got := row.GetWhen().GetBacklogged().GetAtMs(); got != epoch.Add(time.Hour).UnixMilli() {
-		t.Fatalf("when = %v, want the hide instant", row.GetWhen())
+	if got := row.GetWhen().GetTurnRunning().GetStartedAtMs(); got != epoch.UnixMilli() {
+		t.Fatalf("when = %v, want the running turn's start", row.GetWhen())
 	}
 }
 

@@ -54,7 +54,6 @@ import type {
   RosterRowMergeTurn,
   RosterRowWhen,
   RosterRowWhenBacklogged,
-  RosterRowWhenBackloggedCache,
   RosterRowWhenMerged,
   RosterRowWhenNoTurnRunning,
   RosterRowWhenSyncMerging,
@@ -78,8 +77,6 @@ import { formatTickedAge } from "../duration.js";
 import { contextFigureColor } from "../topbar/context-chip.js";
 import { sameLocalDate } from "../clock.js";
 import { liveElapsedReading, settledElapsedClock } from "../elapsed-clock.js";
-import { heatColor } from "../heat.js";
-import { cacheLapseHeat, cacheLapseText } from "./cache-lapse.js";
 import { createLogger, type LogMessage } from "../log.js";
 import { msOf, requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
 import { MalformedView } from "../rpc/malformed.js";
@@ -856,20 +853,13 @@ export function drawRosterRowWhen(
       tickElapsed(when, sc, drawRosterRowWhenTurnRunning(shown.value, `${path}.turn_running`));
       return when;
     case "merged":
-      tickAge(when, sc, drawRosterRowWhenMerged(shown.value, `${path}.merged`), " ago");
+      tickAge(when, sc, drawRosterRowWhenMerged(shown.value, `${path}.merged`));
       return when;
     case "backlogged":
-      // THE COLUMN COUNTS DOWN TO THE CACHE'S LAPSE once the daemon knows it,
-      // and up from the hide until then.
-      if (shown.value.cache !== undefined) {
-        tickCacheLapse(
-          when,
-          sc,
-          drawRosterRowWhenBackloggedCache(shown.value.cache, `${path}.backlogged.cache`),
-          `${path}.backlogged.cache`,
-        );
-        return when;
-      }
+      // ONLY A DAEMON OF THE PREVIOUS BUILD SENDS THIS ARM, through a
+      // handover: a backlogged row is the standard row (A17) and the daemon
+      // now sends it the turn clock. Its hide's age is drawn as the bare
+      // duration every arm draws; its cache's lapse is drawn nowhere.
       tickAge(when, sc, drawRosterRowWhenBacklogged(shown.value, `${path}.backlogged`));
       return when;
     default: {
@@ -910,11 +900,6 @@ export function drawRosterRowWhenMerged(u: RosterRowWhenMerged, path: string): n
 /** When the workspace was backlogged, as an epoch instant. */
 export function drawRosterRowWhenBacklogged(u: RosterRowWhenBacklogged, path: string): number {
   return msOf(u.atMs, `${path}.at_ms`);
-}
-
-/** When a backlogged workspace's prompt cache lapses, as an epoch instant. */
-export function drawRosterRowWhenBackloggedCache(u: RosterRowWhenBackloggedCache, path: string): number {
-  return msOf(u.lapsesAtMs, `${path}.lapses_at_ms`);
 }
 
 /**
@@ -1451,27 +1436,13 @@ export function tickElapsed(el: HTMLElement, sc: SidebarContext, startedMs: numb
 
 /**
  * Paint an age now and on every tick, through the SHARED ticker. Every arm
- * draws the bare age (owner request, 2026-10-11: no "merged " prefix), so the
- * column's position in the band says what the age counts from. A merged row
- * alone ends its age in " ago" (owner request, 2026-11-09): "34s ago".
+ * draws the bare age (owner request, 2026-10-11: no "merged " prefix), a
+ * merged row's too (A17: the standard row), so the column's position in the
+ * band says what the age counts from.
  */
-function tickAge(host: HTMLElement, sc: SidebarContext, atMs: number, suffix = ""): void {
+function tickAge(host: HTMLElement, sc: SidebarContext, atMs: number): void {
   tickPaint(sc, (nowMs) => {
-    host.textContent = `${formatTickedAge(nowMs - atMs)}${suffix}`;
-  });
-}
-
-/**
- * Count HOST down to a backlogged workspace's cache lapse now and on every tick: its
- * text, its place on the heat gradient, and `data-cache-cold` once it has come.
- */
-function tickCacheLapse(host: HTMLElement, sc: SidebarContext, lapsesAtMs: number, path: string): void {
-  host.setAttribute("data-cache", "");
-  tickPaint(sc, (nowMs) => {
-    const remainingMs = lapsesAtMs - nowMs;
-    host.textContent = cacheLapseText(remainingMs);
-    host.style.color = heatColor(cacheLapseHeat(remainingMs), path);
-    host.toggleAttribute("data-cache-cold", remainingMs <= 0);
+    host.textContent = formatTickedAge(nowMs - atMs);
   });
 }
 

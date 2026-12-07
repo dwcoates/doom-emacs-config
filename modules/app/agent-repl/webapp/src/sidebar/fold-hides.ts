@@ -1,9 +1,12 @@
 /**
  * fold-hides — THE FOLD INDICATOR (owner ruling, 2026-12-01): a folded
- * repository section, subsection or workspace row strikes its name and draws
- * "(N)" beside it ONLY while its fold actually hides a workspace, N being how
- * many it hides at every depth. A fold that hides nothing (an empty box, or
- * one whose every workspace is drawn anyway) draws neither.
+ * repository section, subsection or workspace row strikes its name ONLY while
+ * its fold actually hides a workspace, and a folded workspace row draws "(N)"
+ * beside its name then too, N being how many it hides at every depth. A
+ * space's header draws no "(N)": a subsection's, the one-shots' and the merge
+ * queue's draw their bare member count instead (`space-count.ts`), and a
+ * repository's none. A fold that hides nothing (an empty box, or one whose
+ * every workspace is drawn anyway) draws neither.
  *
  * THE DAEMON COUNTS (frontend.v1.RosterFoldHides), so this module only draws
  * its number, and every box paints it through `paintFoldHides`: the box wears
@@ -32,7 +35,19 @@ export function drawRosterFoldHides(u: RosterFoldHides | undefined, path: string
 }
 
 /**
- * Paint the fold indicator U, at PATH, on BOX: its `data-fold-hides`, and the
+ * Paint a space header's fold indicator U, at PATH, on BOX: its
+ * `data-fold-hides` alone, never a "(N)". Answers whether the drawing
+ * changed; an unchanged indicator is left untouched.
+ */
+export function paintFoldHidesMark(box: HTMLElement, u: RosterFoldHides | undefined, path: string): boolean {
+  const hides = drawRosterFoldHides(u, path) !== undefined;
+  if (box.hasAttribute(FOLD_HIDES_ATTRIBUTE) === hides) return false;
+  box.toggleAttribute(FOLD_HIDES_ATTRIBUTE, hides);
+  return true;
+}
+
+/**
+ * Paint a workspace row's fold indicator U, at PATH, on BOX: its `data-fold-hides`, and the
  * "(N)" right after NAME, the box's name in its header. Answers whether the
  * drawing changed; an unchanged indicator is left untouched.
  */

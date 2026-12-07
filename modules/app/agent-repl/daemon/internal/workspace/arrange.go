@@ -233,6 +233,8 @@ func arrangementRefusal(log dlog.Logger, err error) *Refusal {
 		return refuse(log, arrangeRPC, ArmOtherRepository, err.Error(), false)
 	case errors.Is(err, wsm.ErrAnchorElsewhere):
 		return refuse(log, arrangeRPC, ArmAnchorElsewhere, err.Error(), false)
+	case errors.Is(err, wsm.ErrRowsBeforeSubsections):
+		return refuse(log, arrangeRPC, ArmRowsBeforeSubsections, err.Error(), false)
 	case errors.Is(err, wsm.ErrNoOpenConstituent):
 		return refuse(log, arrangeRPC, ArmNoOpenWorkspace, err.Error(), false)
 	case errors.Is(err, wsm.ErrMainWorkspaceNotSortable):

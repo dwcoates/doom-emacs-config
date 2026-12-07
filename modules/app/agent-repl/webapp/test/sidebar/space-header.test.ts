@@ -13,6 +13,8 @@ import {
 import { MalformedView } from "../../src/rpc/malformed.js";
 import { spaceOf, type RepositorySpace, type Space } from "../../src/sidebar/entries.js";
 import { FOLD_HIDES_CLASS } from "../../src/sidebar/fold-hides.js";
+import { SPACE_COUNT_CLASS } from "../../src/sidebar/space-count.js";
+import { drawRepositoryBox, drawSubsectionBox } from "../../src/sidebar/space-header.js";
 import {
   drawRepositorySpace,
   drawRosterRepoDivergence,
@@ -70,7 +72,7 @@ function repository(init: Parameters<typeof repoSection>[0] = { id: "repo-1" }):
 /** Subsection-kind KIND's header from a repository holding it, and its space as read. */
 function subsection(
   kind: "subsection" | "oneShots" | "mergeQueue",
-  init: { collapsed?: boolean; current?: boolean; rows?: ReturnType<typeof row>[]; foldHides?: number; tabbed?: boolean } = {},
+  init: { collapsed?: boolean; current?: boolean; rows?: ReturnType<typeof row>[]; foldHides?: number; tabbed?: boolean; members?: number } = {},
 ): { lead: RosterOpenRow; space: Space } {
   const lead = repoSection({ id: "repo-1", subsections: [{ id: "s1", kind, ...init }] }).children[0];
   return { lead, space: spaceOf(lead, "S") as Space };
@@ -82,8 +84,8 @@ const parts = (head: HTMLElement): string[] => [...head.children].map((el) => el
 describe("spaceKindName", () => {
   it.each([
     [{ case: "repository" as const, repository: { id: "r" } as never, divergence: {} as never }, "repository"],
-    [{ case: "subsection" as const, id: "s" }, "subsection"],
-    [{ case: "oneShots" as const, id: "o" }, "one-shots"],
+    [{ case: "subsection" as const, id: "s", members: undefined }, "subsection"],
+    [{ case: "oneShots" as const, id: "o", members: undefined }, "one-shots"],
     [{ case: "mergeQueue" as const, header: {} as never }, "merge-queue"],
   ])("names %o", (kind, want) => {
     expect(spaceKindName(kind)).toBe(want);
@@ -193,10 +195,10 @@ describe("drawRepositorySpace", () => {
     expect([empty.hasAttribute("data-section-fold"), full.getAttribute("data-folded")]).toEqual([false, "false"]);
   });
 
-  it("draws the fold indicator after the label", () => {
+  it("marks a fold hiding a workspace, and draws no count after the label", () => {
     const { lead, space } = repository({ id: "repo-1", collapsed: true, foldHides: 3, rows: [row({ id: "ws-1" })] });
     const drawn = drawRepositorySpace(lead, space, sidebarContext(), "R");
-    expect([parts(drawn.head), drawn.element.hasAttribute("data-fold-hides")]).toEqual([["sb-label", FOLD_HIDES_CLASS, "sb-add"], true]);
+    expect([parts(drawn.head), drawn.element.hasAttribute("data-fold-hides")]).toEqual([["sb-label", "sb-add"], true]);
   });
 });
 
@@ -230,7 +232,7 @@ describe("drawSubsectionSpace", () => {
   it.each([
     ["subsection", ["sb-subsection-label", "sb-subsection-delete"]],
     ["oneShots", ["st st-glyph", "sb-subsection-label"]],
-    ["mergeQueue", ["sb-mq-glyph", "sb-subsection-label", "sb-mq-count"]],
+    ["mergeQueue", ["sb-mq-glyph", "sb-subsection-label", "sb-space-count"]],
   ] as const)("draws only a subsection the user made with its ×: %s", (kind, want) => {
     const { lead, space } = subsection(kind);
     expect(parts(drawSubsectionSpace(lead, space, sidebarContext(), "S").head)).toEqual(want);
@@ -246,13 +248,33 @@ describe("drawSubsectionSpace", () => {
 
   it("draws a tab slot before the name of a header whose lead takes a tab", () => {
     const { lead, space } = subsection("mergeQueue", { tabbed: true });
-    expect(parts(drawSubsectionSpace(lead, space, sidebarContext(), "S").head)).toEqual(["sb-num", "sb-mq-glyph", "sb-subsection-label", "sb-mq-count"]);
+    expect(parts(drawSubsectionSpace(lead, space, sidebarContext(), "S").head)).toEqual(["sb-num", "sb-mq-glyph", "sb-subsection-label", "sb-space-count"]);
   });
 
-  it("draws the fold indicator after the name", () => {
+  it("marks a fold hiding a workspace, and draws no fold count after the name", () => {
     const { lead, space } = subsection("subsection", { collapsed: true, foldHides: 2, rows: [row({ id: "ws-1" })] });
     const drawn = drawSubsectionSpace(lead, space, sidebarContext(), "S");
-    expect(drawn.label.nextElementSibling?.textContent).toBe("(2)");
+    expect([drawn.element.hasAttribute("data-fold-hides"), drawn.head.querySelector(`.${FOLD_HIDES_CLASS}`)]).toEqual([true, null]);
+  });
+
+  it.each([
+    ["subsection", false, ["sb-subsection-label", SPACE_COUNT_CLASS, "sb-subsection-delete"]],
+    ["subsection", true, ["sb-subsection-label", SPACE_COUNT_CLASS, "sb-subsection-delete"]],
+    ["oneShots", false, ["st st-glyph", "sb-subsection-label", SPACE_COUNT_CLASS]],
+  ] as const)("draws a %s space's bare count after its name, folded %s", (kind, collapsed, want) => {
+    const { lead, space } = subsection(kind, { members: 2, collapsed, rows: [row({ id: "ws-1" })] });
+    const head = drawSubsectionSpace(lead, space, sidebarContext(), "S").head;
+    expect([parts(head), head.querySelector(`.${SPACE_COUNT_CLASS}`)?.textContent]).toEqual([want, "2"]);
+  });
+
+  it("draws a subsection's count of none as 0", () => {
+    const { lead, space } = subsection("subsection", { members: 0 });
+    expect(drawSubsectionSpace(lead, space, sidebarContext(), "S").head.querySelector(`.${SPACE_COUNT_CLASS}`)?.textContent).toBe("0");
+  });
+
+  it.each([["subsection"], ["oneShots"]] as const)("draws no count on a %s space from a daemon of the previous build", (kind) => {
+    const { lead, space } = subsection(kind);
+    expect(drawSubsectionSpace(lead, space, sidebarContext(), "S").head.querySelector(`.${SPACE_COUNT_CLASS}`)).toBeNull();
   });
 
   it("refuses a repository's space", () => {
@@ -376,7 +398,7 @@ describe("repaintSpaceHeader", () => {
     // Act
     const repainted = repaintSpaceHeader(drawn.element, lead, space, sidebarContext(), "R");
     // Assert
-    expect([repainted, drawn.label.nextElementSibling?.textContent]).toEqual([1, "(1)"]);
+    expect([repainted, drawn.element.hasAttribute("data-fold-hides"), drawn.head.querySelector(`.${FOLD_HIDES_CLASS}`)]).toEqual([1, true, null]);
   });
 
   it("makes the header a fold control once its space gains its first member", async () => {
@@ -504,5 +526,42 @@ describe("the header's shift-click", () => {
     const { lead } = repository();
     lead.tab = create(RosterOpenRowTabSchema, { tab: { case: "unnumbered", value: {} } });
     expect(headerTakesTab(lead, "R")).toBe(true);
+  });
+});
+
+describe("the boxes a space is drawn in", () => {
+  it("draws a repository's box: its header's label and an empty rows list", () => {
+    const drawn = drawRepositoryBox("doom");
+    expect([drawn.element.className, parts(drawn.head), drawn.label.textContent, drawn.body.className, drawn.body.children.length]).toEqual([
+      "repo repo-section",
+      ["sb-label"],
+      "doom",
+      "rows",
+      0,
+    ]);
+  });
+
+  it.each([
+    ["subsection", 2, "subsection", ["sb-subsection-label", SPACE_COUNT_CLASS], false],
+    ["oneShots", 1, "one-shots", ["st st-glyph", "sb-subsection-label", SPACE_COUNT_CLASS], true],
+    ["subsection", undefined, "subsection", ["sb-subsection-label"], false],
+  ] as const)("draws a %s's box counting %s members", (kind, members, name, want, ringed) => {
+    const drawn = drawSubsectionBox("notes", kind, members);
+    expect([
+      drawn.element.classList.contains("sb-subsection"),
+      drawn.element.getAttribute("data-space-kind"),
+      parts(drawn.head),
+      drawn.element.classList.contains("sb-space-ring"),
+      drawn.body.className,
+    ]).toEqual([true, name, want, ringed, "rows"]);
+  });
+
+  it("is the box every Open space header is drawn in", () => {
+    // The Open section's drawers build on these boxes, so a hand-built
+    // header with other classes fails here.
+    const { lead, space } = subsection("oneShots", { members: 1 });
+    const open = drawSubsectionSpace(lead, space, sidebarContext(), "S");
+    const box = drawSubsectionBox(space.name, "oneShots", 1);
+    expect([open.element.className, parts(open.head).filter((c) => c !== "sb-num")]).toEqual([box.element.className, parts(box.head)]);
   });
 });

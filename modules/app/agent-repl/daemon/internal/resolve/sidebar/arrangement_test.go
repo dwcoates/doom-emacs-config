@@ -370,10 +370,10 @@ func arrangedShape(repo sidebar.ArrangedRepository) []string {
 	return out
 }
 
-func TestArrangedListsASubsectionWhereItStands(t *testing.T) {
-	// Arrange -- w1, [later: w-m], w3: the subsection stands at w3's place.
+func TestArrangedListsTheRowsBeforeASubsection(t *testing.T) {
+	// Arrange -- w1, [later: w-m], w3 by place: the subsection's member
+	// between two rows.
 	later := subsection("sub-later", "later", 1)
-	later.Slot = slotAt(3)
 	reg := registry(placed(workspace("w1", "one"), 1), in(placed(workspace("w-m", "moved"), 2), later), placed(workspace("w3", "three"), 3))
 	reg.Subsections = []wsm.Subsection{later}
 
@@ -381,7 +381,7 @@ func TestArrangedListsASubsectionWhereItStands(t *testing.T) {
 	got := sidebar.Arranged(reg, dlog.NewTestLogger())
 
 	// Assert
-	if shape, want := arrangedShape(got[0]), []string{"lead-repo-1", "w1", "[sub-later: w-m]", "w3"}; !equal(shape, want) {
+	if shape, want := arrangedShape(got[0]), []string{"lead-repo-1", "w1", "w3", "[sub-later: w-m]"}; !equal(shape, want) {
 		t.Fatalf("entries = %v, want %v", shape, want)
 	}
 }
@@ -420,40 +420,39 @@ func TestArrangedLeavesOutClosedAndMergedWorkspacesAndHoistsAClosedParentsChildr
 	}
 }
 
-// slotAt is a subsection slot value.
-func slotAt(v int64) *int64 { return &v }
-
-// interleavedRegistry is the owner's example: a, [foo: d e], b, c -- the
-// subsection dragged onto b's line.
+// interleavedRegistry is an order an earlier build stored: subsection
+// members' places among the rows' (a, d, b, e, c, g), subsection bar (place
+// 1) holding the last of them and foo (place 2) the others.
 func interleavedRegistry() sidebar.Registry {
-	foo := subsection("sub-foo", "foo", 1)
-	foo.Slot = slotAt(2)
+	bar := subsection("sub-bar", "bar", 1)
+	foo := subsection("sub-foo", "foo", 2)
 	reg := registry(
 		placed(workspace("w-a", "a"), 1),
-		placed(workspace("w-b", "b"), 2),
-		placed(workspace("w-c", "c"), 3),
-		in(placed(workspace("w-d", "d"), 4), foo),
-		in(placed(workspace("w-e", "e"), 5), foo),
+		in(placed(workspace("w-d", "d"), 2), foo),
+		placed(workspace("w-b", "b"), 3),
+		in(placed(workspace("w-e", "e"), 4), foo),
+		placed(workspace("w-c", "c"), 5),
+		in(placed(workspace("w-g", "g"), 6), bar),
 	)
-	reg.Subsections = []wsm.Subsection{foo}
+	reg.Subsections = []wsm.Subsection{foo, bar}
 	return reg
 }
 
-func TestTheRepositorySectionDrawsASubsectionBetweenTwoRows(t *testing.T) {
+func TestTheRepositorySectionDrawsAStoredInterleavedOrderRowsFirst(t *testing.T) {
 	// Arrange
 	r, _ := newResolver(t)
 
 	// Act
 	r.SetRegistry(interleavedRegistry())
 
-	// Assert
+	// Assert -- the rows first, then the subsections, each kind in its order.
 	section := latest(t, r).GetRepository().GetSpaces()[0]
-	if got, want := entryShape(section), []string{"a", "[foo: d e]", "b", "c"}; !equal(got, want) {
+	if got, want := entryShape(section), []string{"a", "b", "c", "[bar: g]", "[foo: d e]"}; !equal(got, want) {
 		t.Fatalf("entries = %v, want %v", got, want)
 	}
 }
 
-func TestTheTabBarWalksASubsectionWhereItStands(t *testing.T) {
+func TestTheTabBarWalksTheRowsBeforeTheSubsections(t *testing.T) {
 	// Arrange
 	reg := interleavedRegistry()
 
@@ -465,12 +464,12 @@ func TestTheTabBarWalksASubsectionWhereItStands(t *testing.T) {
 	for _, tab := range got {
 		ids = append(ids, string(tab.Workspace.ID))
 	}
-	if !equal(ids, []string{"w-a", "w-d", "w-e", "w-b", "w-c"}) {
-		t.Fatalf("tabs = %v, want [w-a w-d w-e w-b w-c]", ids)
+	if !equal(ids, []string{"w-a", "w-b", "w-c", "w-g", "w-d", "w-e"}) {
+		t.Fatalf("tabs = %v, want [w-a w-b w-c w-g w-d w-e]", ids)
 	}
 }
 
-func TestTheSidebarNumbersASubsectionsRowsWhereItStands(t *testing.T) {
+func TestTheSidebarNumbersTheRowsBeforeTheSubsections(t *testing.T) {
 	// Arrange
 	r, _ := newResolver(t)
 
@@ -479,16 +478,15 @@ func TestTheSidebarNumbersASubsectionsRowsWhereItStands(t *testing.T) {
 
 	// Assert
 	rows, numbers := openRowsAndNumbers(latest(t, r))
-	if want := []string{"w-a", "w-d", "w-e", "w-b", "w-c"}; !equal(rows, want) || !equal(numbers, []string{"1", "2", "3", "4", "5"}) {
-		t.Fatalf("open rows %v numbered %v, want %v numbered 1..5", rows, numbers, want)
+	if want := []string{"w-a", "w-b", "w-c", "w-g", "w-d", "w-e"}; !equal(rows, want) || !equal(numbers, []string{"1", "2", "3", "4", "5", "6"}) {
+		t.Fatalf("open rows %v numbered %v, want %v numbered 1..6", rows, numbers, want)
 	}
 }
 
 func TestAClosedRowsHoistedChildrenStandWhereItStood(t *testing.T) {
-	// Arrange -- a closed root before the subsection keeps its point: its
-	// open child is drawn there, above the subsection.
+	// Arrange -- a closed root keeps its point among the rows: its open
+	// child is drawn there, above the subsection.
 	foo := subsection("sub-foo", "foo", 1)
-	foo.Slot = slotAt(3)
 	parent := placed(workspace("w-p", "parent"), 1)
 	parent.Closed = true
 	child := placed(workspace("w-k", "child"), 4)
@@ -502,7 +500,7 @@ func TestAClosedRowsHoistedChildrenStandWhereItStood(t *testing.T) {
 
 	// Assert
 	section := latest(t, r).GetRepository().GetSpaces()[0]
-	if got, want := entryShape(section), []string{"child", "[foo: d]", "b"}; !equal(got, want) {
+	if got, want := entryShape(section), []string{"child", "b", "[foo: d]"}; !equal(got, want) {
 		t.Fatalf("entries = %v, want %v", got, want)
 	}
 }

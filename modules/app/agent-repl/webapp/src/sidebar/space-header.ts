@@ -34,7 +34,7 @@ import { guardMalformed } from "../rpc/guard.js";
 import { requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
 import { spaceFoldKey, type SidebarContext } from "./context.js";
 import { isSubsectionKind, type RepositorySpace, type Space, type SpaceKind } from "./entries.js";
-import { paintFoldHides } from "./fold-hides.js";
+import { paintFoldHidesMark } from "./fold-hides.js";
 import { markFoldControl, spaceFold, type SpaceFold } from "./fold.js";
 import { FOLDED_CLASS } from "./folded-class.js";
 import { FOLD_CONTROL_ATTRIBUTE } from "./view.js";
@@ -61,6 +61,7 @@ import {
   SUBSECTION_HEAD_CLASS,
   SUBSECTION_LABEL_CLASS,
 } from "./subsections.js";
+import { drawSpaceCount } from "./space-count.js";
 import { drawTabNumberSlot } from "./tab-numbers.js";
 import { drawOneShotIcon } from "../status-mark.js";
 import { decorateQueueHeader, installQueueDrag } from "./queue-space.js";
@@ -91,7 +92,7 @@ export interface DrawnSpace {
 }
 
 /** KIND's name, as `SPACE_KIND_ATTRIBUTE` states it. EVERY kind is named. */
-export function spaceKindName(kind: SpaceKind): string {
+export function spaceKindName(kind: { case: SpaceKind["case"] }): string {
   switch (kind.case) {
     case "repository":
       return "repository";
@@ -198,7 +199,7 @@ function decorateHeader(
   head.addEventListener("click", (event) =>
     selectOrFold({ drawn: head, box, control: head, sc, workspace: space.lead, fold: headerFolds.get(head), narrow: event.shiftKey }),
   );
-  paintFoldHides(box, label, lead.foldHides, `${path}.fold_hides`);
+  paintFoldHidesMark(box, lead.foldHides, `${path}.fold_hides`);
 }
 
 /**
@@ -209,22 +210,68 @@ function decorateHeader(
  */
 export function drawRepositorySpace(lead: RosterOpenRow, space: RepositorySpace, sc: SidebarContext, path: string): DrawnSpace {
   const repository = space.kind.repository;
-  const element = document.createElement("div");
-  element.className = `repo ${REPOSITORY_SPACE_CLASS}`;
+  const drawn = drawRepositoryBox(space.name);
+  const { element, head, label, body } = drawn;
   element.setAttribute("data-section", spaceFoldKey(space.lead.id));
   element.setAttribute(REPOSITORY_ATTRIBUTE, repository.id);
+  label.title = drawRosterRepoDivergence(space.kind.divergence, `${path}.space.kind.repository.divergence`);
+  decorateHeader(element, head, label, lead, space, sc, path);
+  head.appendChild(drawCreateSubsectionControl(repository, sc));
+  stampBucket(body, { case: "none" });
+  return drawn;
+}
+
+/**
+ * THE BOX A REPOSITORY IS DRAWN IN, whichever list draws it: the Open
+ * section's repository space, or the Backlog's repository group
+ * (`roster.ts`): `.repo.repo-section`, its header holding NAME as its label,
+ * and an empty rows list. Whatever a list adds (its lead's gestures, its
+ * "+", its keys) is added after.
+ */
+export function drawRepositoryBox(name: string): DrawnSpace {
+  const element = document.createElement("div");
+  element.className = `repo ${REPOSITORY_SPACE_CLASS}`;
   const head = document.createElement("div");
   head.className = REPOSITORY_HEAD_CLASS;
   const label = document.createElement("span");
   label.className = REPOSITORY_LABEL_CLASS;
-  label.textContent = space.name;
-  label.title = drawRosterRepoDivergence(space.kind.divergence, `${path}.space.kind.repository.divergence`);
+  label.textContent = name;
   head.appendChild(label);
-  decorateHeader(element, head, label, lead, space, sc, path);
-  head.appendChild(drawCreateSubsectionControl(repository, sc));
   const body = document.createElement("div");
   body.className = "rows";
-  stampBucket(body, { case: "none" });
+  element.append(head, body);
+  return { element, head, label, body };
+}
+
+/**
+ * THE BOX A SUBSECTION IS DRAWN IN, whichever list draws it: the Open
+ * section's subsection-kind space, or the Backlog's subsection group
+ * (`roster.ts`): `.sb-subsection` naming KIND, its header holding NAME as
+ * its label, then its bare count of MEMBERS when one is known
+ * (`space-count.ts`), and an empty rows list. THE ONE-SHOTS SPACE IS RINGED,
+ * AND ITS NAME LED BY THE ONE-SHOT MARK (owner ruling B22): a grey ring drawn
+ * over the space, its header and its rows, which moves no row, and the glyph
+ * a working one-shot's row draws.
+ */
+export function drawSubsectionBox(name: string, kind: SpaceKind["case"], members: number | undefined): DrawnSpace {
+  const element = document.createElement("div");
+  element.className = SUBSECTION_CLASS;
+  element.setAttribute(SPACE_KIND_ATTRIBUTE, spaceKindName({ case: kind }));
+  const head = document.createElement("div");
+  head.className = SUBSECTION_HEAD_CLASS;
+  const label = document.createElement("span");
+  label.className = SUBSECTION_LABEL_CLASS;
+  label.textContent = name;
+  head.appendChild(label);
+  if (members !== undefined) label.after(drawSpaceCount(members));
+  if (kind === "oneShots") {
+    element.classList.add(SPACE_RING_CLASS);
+    const icon = drawOneShotIcon();
+    icon.setAttribute(SPACE_ICON_ATTRIBUTE, "one-shots");
+    label.before(icon);
+  }
+  const body = document.createElement("div");
+  body.className = "rows";
   element.append(head, body);
   return { element, head, label, body };
 }
@@ -239,32 +286,14 @@ export function drawRepositorySpace(lead: RosterOpenRow, space: RepositorySpace,
  */
 export function drawSubsectionSpace(lead: RosterOpenRow, space: Space, sc: SidebarContext, path: string): DrawnSpace {
   if (!isSubsectionKind(space.kind)) throw new Error(`invariant: ${path} is drawn as a subsection though it is a repository's space`);
-  const element = document.createElement("div");
-  element.className = SUBSECTION_CLASS;
-  element.setAttribute(SPACE_KIND_ATTRIBUTE, spaceKindName(space.kind));
-  const head = document.createElement("div");
-  head.className = SUBSECTION_HEAD_CLASS;
-  const label = document.createElement("span");
-  label.className = SUBSECTION_LABEL_CLASS;
-  label.textContent = space.name;
-  head.appendChild(label);
-  const body = document.createElement("div");
-  body.className = "rows";
   const kind = space.kind;
+  const members = kind.case === "subsection" || kind.case === "oneShots" ? kind.members : undefined;
+  const { element, head, label, body } = drawSubsectionBox(space.name, kind.case, members);
   if (kind.case === "subsection" || kind.case === "oneShots") {
     stampBucket(element, { case: "named", id: kind.id });
     stampBucket(body, { case: "named", id: kind.id });
   }
   if (kind.case === "subsection") decorateNamedSubsection(head, label, kind.id, space.name, sc);
-  // THE ONE-SHOTS SPACE IS RINGED, AND ITS NAME LED BY THE ONE-SHOT MARK
-  // (owner ruling B22): a grey ring drawn over the space, its header and its
-  // rows, which moves no row, and the glyph a working one-shot's row draws.
-  if (kind.case === "oneShots") {
-    element.classList.add(SPACE_RING_CLASS);
-    const icon = drawOneShotIcon();
-    icon.setAttribute(SPACE_ICON_ATTRIBUTE, "one-shots");
-    label.before(icon);
-  }
   // THE MERGE QUEUE'S HEADER CARRIES ITS QUEUE (`queue-space.ts`): the glyph
   // that pauses it, the paused look and a folded queue's head word; a press
   // on a waiting member drags it in the real queue.
@@ -274,7 +303,6 @@ export function drawSubsectionSpace(lead: RosterOpenRow, space: Space, sc: Sideb
     installQueueDrag(element, body, sc);
   }
   decorateHeader(element, head, label, lead, space, sc, path);
-  element.append(head, body);
   return { element, head, label, body };
 }
 
@@ -364,6 +392,6 @@ export function repaintSpaceHeader(element: HTMLElement, lead: RosterOpenRow, sp
     paintCurrent(head, current);
     repainted += 1;
   }
-  if (paintFoldHides(element, label, lead.foldHides, `${path}.fold_hides`)) repainted += 1;
+  if (paintFoldHidesMark(element, lead.foldHides, `${path}.fold_hides`)) repainted += 1;
   return repainted;
 }

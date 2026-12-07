@@ -188,34 +188,28 @@ func TestAnEmptiedAgentSubsectionClosesItsLead(t *testing.T) {
 	}
 }
 
-func TestListSubsectionsReadsEachSubsectionsPlaceAndSlotOffItsLead(t *testing.T) {
-	// Arrange: a, then subsection First, then b, then subsection Second.
+func TestListSubsectionsReadsEachSubsectionsPlaceOffItsLead(t *testing.T) {
+	// Arrange: a, b, then subsection First, then subsection Second.
 	s, _ := testStore(t)
 	repoDir := arrangeRepo(t, "repo")
 	a := registerIn(t, s, repoDir, "a", nil)
-	b := registerIn(t, s, repoDir, "b", nil)
+	registerIn(t, s, repoDir, "b", nil)
 	first := mustSubsection(t, s, a.Repo, "First")
 	second := mustSubsection(t, s, a.Repo, "Second")
-	if err := s.MoveSubsection(context.Background(), first.ID, BeforeWorkspace{ID: b.ID}); err != nil {
-		t.Fatalf("MoveSubsection: %v", err)
-	}
 
 	// Act
 	got, err := s.ListSubsections(context.Background())
 
-	// Assert
+	// Assert -- in Place order, each Place its ordinal among the repository's
+	// subsections and nothing more: no slot places one among the rows.
 	if err != nil || len(got) != 2 {
 		t.Fatalf("ListSubsections = %+v, %v; want two", got, err)
 	}
-	bAt, err := s.Workspace(context.Background(), b.ID)
-	if err != nil {
-		t.Fatalf("Workspace(b): %v", err)
+	if got[0].ID != first.ID || got[0].Place != 1 {
+		t.Fatalf("first = %+v, want First at place 1", got[0])
 	}
-	if got[0].ID != first.ID || got[0].Place != 1 || got[0].Slot == nil || *got[0].Slot != bAt.Place {
-		t.Fatalf("first = %+v, want place 1 standing before b (place %d)", got[0], bAt.Place)
-	}
-	if got[1].ID != second.ID || got[1].Place != 2 || got[1].Slot != nil {
-		t.Fatalf("second = %+v, want place 2 after every root", got[1])
+	if got[1].ID != second.ID || got[1].Place != 2 {
+		t.Fatalf("second = %+v, want Second at place 2", got[1])
 	}
 }
 
@@ -578,13 +572,13 @@ func TestTheSpaceTreeStepFilesEveryWorkspaceIntoItsSpace(t *testing.T) {
 	if _, err := oneShotsSubsection(context.Background(), s.db(), "repo-2"); err != nil {
 		t.Fatalf("repo-2's one-shots space: %v", err)
 	}
-	// The walk draws what it drew: the fixture's own workspace, main, a,
-	// Sub (c), b, One-shots (d).
+	// The walk draws the rows first, then the subsections: the fixture's own
+	// workspace, main, a, b, then Sub (c) and One-shots (d).
 	walk, err := s.snapshotWalk(t, "repo-1")
 	if err != nil {
 		t.Fatalf("read the walk: %v", err)
 	}
-	want := []string{"ws-layout3", "ws-main", "ws-a", "sub:ws-sub", "ws-b", "sub:ws-shots"}
+	want := []string{"ws-layout3", "ws-main", "ws-a", "ws-b", "sub:ws-sub", "sub:ws-shots"}
 	if !slices.Equal(walk, want) {
 		t.Fatalf("walk = %v, want %v", walk, want)
 	}

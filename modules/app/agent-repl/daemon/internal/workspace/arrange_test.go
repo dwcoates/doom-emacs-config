@@ -121,6 +121,7 @@ func TestTheArrangementVerbsAnswerTheStoresRefusalsOnTheirArms(t *testing.T) {
 		{name: "a blank name", err: wsm.ErrBlankSubsectionName, arm: ArmBlankName},
 		{name: "two repositories", err: wsm.ErrOtherRepository, arm: ArmOtherRepository},
 		{name: "an anchor elsewhere", err: wsm.ErrAnchorElsewhere, arm: ArmAnchorElsewhere},
+		{name: "a subsection above a loose row", err: wsm.ErrRowsBeforeSubsections, arm: ArmRowsBeforeSubsections},
 		{name: "no open workspace", err: wsm.ErrNoOpenConstituent, arm: ArmNoOpenWorkspace},
 		{name: "a main workspace an agent may not sort", err: fmt.Errorf("x: %w", wsm.ErrMainWorkspaceNotSortable), arm: ArmMainWorkspaceNotSortable},
 		{name: "no such repository block", err: wsm.ErrNoRepositoryBlock, arm: ArmNoRepositoryBlock},

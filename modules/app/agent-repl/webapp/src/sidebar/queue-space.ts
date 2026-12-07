@@ -41,6 +41,7 @@ import { userRequester } from "../rpc/requester.js";
 import { msOf, requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
 import { sendHeld } from "./arrange.js";
 import type { SidebarContext } from "./context.js";
+import { drawSpaceCount } from "./space-count.js";
 import { tickPaint } from "./tick-paint.js";
 import { fireVerb } from "./verbs.js";
 
@@ -64,8 +65,6 @@ export const QUEUE_PAUSED_ATTRIBUTE = "data-paused";
 /** The class of the merge glyph on the queue's header, the control that pauses or resumes it. */
 export const QUEUE_GLYPH_CLASS = "sb-mq-glyph";
 
-/** The class of the bare count after the queue's name. */
-export const QUEUE_COUNT_CLASS = "sb-mq-count";
 
 /** The class of the head's word on a folded queue's header. */
 export const QUEUE_HEAD_WORD_CLASS = "sb-mq-head-word";
@@ -267,9 +266,7 @@ export function decorateQueueHeader(box: HTMLElement, label: HTMLElement, u: Ros
   // entry 8); the landing after this one requires it.
   let last: HTMLElement = label;
   if (u.count !== undefined) {
-    const count = document.createElement("span");
-    count.className = QUEUE_COUNT_CLASS;
-    count.textContent = String(u.count.members);
+    const count = drawSpaceCount(u.count.members);
     label.after(count);
     last = count;
   }

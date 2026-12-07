@@ -1340,9 +1340,11 @@ reader in Emacs takes; D its divergence, which only the webview draws."
 (defun agent-repl-wire--decode-space-subsection-key (message-name value)
   "Decode VALUE as MESSAGE-NAME, a space kind carrying one subsection key.
 `RosterOpenRowSpaceSubsection' and `RosterOpenRowSpaceOneShots' share the
-shape `(:key KEY)', KEY a `RosterSubsectionKey'."
+shape `(:key KEY)', KEY a `RosterSubsectionKey'.  Their `count' is
+accepted and not decoded: the sidebar draws it, and nothing in Emacs reads
+it."
   (let ((object (agent-repl-wire--object message-name value)))
-    (agent-repl-wire--check-keys message-name object '(key))
+    (agent-repl-wire--check-keys message-name object '(key count))
     (agent-repl-wire--decoded
      message-name
      (list :key (agent-repl-wire--decode-message
@@ -1832,10 +1834,13 @@ sidebar rows only: a backlogged workspace is off the tab bar either way."
 (defun agent-repl-wire-decode-roster-backlog-section (value)
   "Decode VALUE as `RosterBacklogSection', a plist `(:header :backlog-rows :fold)'.
 It has no key of its own — the roster carries exactly one — so a `key' on
-the wire is an unknown field."
+the wire is an unknown field.  Its `spaces', the same rows grouped by
+repository and space, is accepted and not decoded: the sidebar draws it,
+and Emacs reads the flat `backlogRows', which hold the same rows in the
+same order."
   (let ((object (agent-repl-wire--object "RosterBacklogSection" value)))
     (agent-repl-wire--check-keys "RosterBacklogSection" object
-                                 '(header backlogRows expanded collapsed fitted sized))
+                                 '(header backlogRows spaces expanded collapsed fitted sized))
     (agent-repl-wire--decoded
      "RosterBacklogSection"
      (list :header (agent-repl-wire--decode-message

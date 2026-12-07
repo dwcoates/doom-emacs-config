@@ -816,17 +816,20 @@ func TestTheBacklogIsLabelledBacklog(t *testing.T) {
 	}
 }
 
-func TestABackloggedRowCountsFromItsHide(t *testing.T) {
+func TestABackloggedRowCountsFromItsLastTurnEndAsAnOpenRowDoes(t *testing.T) {
 	// Arrange.
 	r, _ := newResolver(t)
+	ws := backloggedAt(workspace("w1", "one"), time.Hour)
+	ended := at(time.Minute)
+	ws.LastTurnEndedAt = ended
 
 	// Act.
-	r.SetRegistry(registry(backloggedAt(workspace("w1", "one"), time.Hour)))
+	r.SetRegistry(registry(ws))
 
-	// Assert.
-	got := topBacklog(latest(t, r))[0].GetWhen().GetBacklogged()
-	if got == nil || got.GetAtMs() != at(time.Hour).UnixMilli() {
-		t.Fatalf("when = %v, want the hide instant", topBacklog(latest(t, r))[0].GetWhen())
+	// Assert: the standard row's column (A17), never the hide.
+	got := topBacklog(latest(t, r))[0].GetWhen().GetNoTurnRunning()
+	if got == nil || got.GetLastTurnEndedAtMs() != ended.UnixMilli() {
+		t.Fatalf("when = %v, want the last turn's end", topBacklog(latest(t, r))[0].GetWhen())
 	}
 }
 

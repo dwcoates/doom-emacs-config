@@ -10,33 +10,33 @@ import (
 )
 
 // THE REPOSITORY WALK is one order of a repository's entries: its ROOT
-// workspaces in no subsection and its SUBSECTIONS, INTERLEAVED, so a
-// subsection may stand between two unsectioned workspaces (agentrepl.v1
-// ArrangeSidebar). The sidebar draws a repository's section in it and the
-// tab bar walks it, a subsection's own workspaces where the subsection
-// stands.
+// workspaces in no subsection (its LOOSE ROWS), then its SUBSECTIONS. A
+// REPOSITORY ALWAYS DRAWS ITS LOOSE ROWS BEFORE ALL ITS SUBSECTIONS
+// (coordinator ruling, 2026-12-07): it is a rule of the order itself, so no
+// stored value can put a row after a subsection, and a workspace created
+// later joins the rows, never past a subsection once dragged among them. The
+// sidebar draws a repository's section in it and the tab bar walks it, a
+// subsection's own workspaces where the subsection stands.
 //
-// IT IS HELD BY TWO COLUMNS AND NO THIRD ORDER. The unsectioned roots keep
-// their registry place (place.go); a subsection keeps its `slot`, a value in
-// that same place space: it stands just before the first unsectioned root
-// whose place is at least its slot, and after every one when its slot is
-// NULL. Subsections standing at one point keep their own `place` order. So:
+// IT IS HELD BY THE REGISTRY PLACES AND NO THIRD ORDER. The loose rows keep
+// their registry place (place.go) among themselves, and the subsections their
+// leads' places among themselves; a lead's place says nothing about where it
+// stands among the rows. So an order an earlier build stored with a
+// subsection among the rows reads rows first, each kind keeping its own
+// order, and needs no migration. Every arrangement write goes through ONE
+// pair, readWalk and writeWalk, which permutes the repository's roots over
+// the places they already held; no other workspace's place moves.
 //
-//   - a root that leaves a point (dragged elsewhere, closed, forgotten,
-//     filed into a subsection) moves no subsection: the slot names a point
-//     in the order, not a workspace;
-//   - a landing that shifts places up (shiftFrom) shifts every slot past the
-//     freed place too, so no root crosses a subsection;
-//   - every arrangement write goes through ONE pair, readWalk and writeWalk,
-//     which permutes the repository's roots over the places they already
-//     held and restates each slot from the walk it wrote. No other
-//     workspace's place moves, so no other repository's slots can go stale.
+// A PLACEMENT ASKED FOR AGAINST THE RULE IS REFUSED (ErrRowsBeforeSubsections):
+// a subsection moved before a loose row, or a loose row placed before any
+// subsection but the first (before the first is the end of the rows).
 
-// subsectionSlotsDDL is the layout-66 addition: where a subsection stands
-// among its repository's unsectioned workspaces.
+// subsectionSlotsDDL is the layout-66 addition, a subsection's `slot`: where
+// it once stood among its repository's unsectioned workspaces. NOTHING READS
+// IT NOW: the walk draws every loose row before every subsection by rule. The
+// column stays, as every stored layout's does.
 //
-// IT IS ADDITIVE: every existing subsection takes NULL, after every
-// unsectioned workspace, which is where every subsection drew before.
+// IT IS ADDITIVE: every existing subsection takes NULL.
 const subsectionSlotsDDL = `
 ALTER TABLE subsections ADD COLUMN slot INTEGER;
 `
@@ -48,28 +48,22 @@ type WalkEntry[R any] struct {
 	Subsection *Subsection
 }
 
-// Walk interleaves ROOTS, one repository's roots in no subsection, with
-// SUBS, its subsections, into the repository's walk: roots in ascending
-// PLACE, subsections in ascending Place, each subsection just before the
-// first root whose place is at least its Slot, after every root when it has
-// none. THE ONE STATEMENT OF THE INTERLEAVE: the store's writes and the
-// roster's drawing both read it here. It sorts copies.
+// Walk orders ROOTS, one repository's roots in no subsection, and SUBS, its
+// subsections, into the repository's walk: the roots in ascending PLACE,
+// then the subsections in ascending Place. THE ONE STATEMENT OF THE ORDER:
+// the store's writes and the roster's drawing both read it here. It sorts
+// copies.
 func Walk[R any](roots []R, place func(R) int64, subs []Subsection) []WalkEntry[R] {
 	rs := slices.Clone(roots)
 	sort.SliceStable(rs, func(i, j int) bool { return place(rs[i]) < place(rs[j]) })
 	ss := slices.Clone(subs)
 	sort.SliceStable(ss, func(i, j int) bool { return ss[i].Place < ss[j].Place })
 	out := make([]WalkEntry[R], 0, len(rs)+len(ss))
-	next := 0
-	for k := range ss {
-		for next < len(rs) && (ss[k].Slot == nil || place(rs[next]) < *ss[k].Slot) {
-			out = append(out, WalkEntry[R]{Root: rs[next]})
-			next++
-		}
-		out = append(out, WalkEntry[R]{Subsection: &ss[k]})
+	for _, r := range rs {
+		out = append(out, WalkEntry[R]{Root: r})
 	}
-	for ; next < len(rs); next++ {
-		out = append(out, WalkEntry[R]{Root: rs[next]})
+	for k := range ss {
+		out = append(out, WalkEntry[R]{Subsection: &ss[k]})
 	}
 	return out
 }
@@ -111,8 +105,8 @@ type rootAt struct {
 // readWalk reads REPO's walk off the space tree: its roots in no subsection
 // (every workspace that reads as top-level and as in no subsection, closed
 // ones included: a closed root keeps its point, and its open children are
-// drawn there), the repository's lead among them, and its standing
-// subsections, each with its members, every entry ordered by place.
+// drawn there), the repository's lead among them, and then its standing
+// subsections, each with its members, each kind ordered by place (Walk).
 func readWalk(ctx context.Context, tx *sql.Tx, repo RepoID) (repoWalk, error) {
 	rows, err := tx.QueryContext(ctx,
 		`SELECT id, place, `+rootSubsectionColumn+` FROM workspaces
@@ -210,11 +204,23 @@ func rootSteps(ids []WorkspaceID) []walkStep {
 // errAnchorKind is an anchor no list of the arrangement takes.
 var errAnchorKind = errors.New("wsm: an anchor of no known kind")
 
-// entryIndex answers where in W an entry placed at AT goes among the
-// repository's entries: before an unsectioned root (ErrAnchorElsewhere when
-// it is none), before a subsection (ErrUnknownSubsection when the walk holds
-// none: the caller has already refused another repository's), or at the end.
-func (w repoWalk) entryIndex(at Anchor) (int, error) {
+// rowsEnd answers the index of the walk's first subsection: the end of its
+// loose rows, len(w) when it holds no subsection.
+func (w repoWalk) rowsEnd() int {
+	if i := slices.IndexFunc(w, func(step walkStep) bool { return step.sub != nil }); i >= 0 {
+		return i
+	}
+	return len(w)
+}
+
+// rowIndex answers where in W a loose row placed at AT goes: before an
+// unsectioned root (ErrAnchorElsewhere when it is none), before the
+// repository's FIRST drawn subsection, which is the end of the loose rows
+// (ErrUnknownSubsection when the walk holds none: the caller has already
+// refused another repository's; ErrRowsBeforeSubsections before any later
+// one), or at the end of the loose rows. A built-in space that does not stand
+// is drawn nowhere, so it is no subsection the anchor must be first of.
+func (w repoWalk) rowIndex(at Anchor) (int, error) {
 	switch a := at.(type) {
 	case BeforeWorkspace:
 		i := w.rootIndex(a.ID)
@@ -222,6 +228,35 @@ func (w repoWalk) entryIndex(at Anchor) (int, error) {
 			return 0, ErrAnchorElsewhere
 		}
 		return i, nil
+	case BeforeSubsection:
+		i := w.subsectionIndex(a.ID)
+		if i < 0 {
+			return 0, &UnknownSubsectionError{ID: a.ID}
+		}
+		if slices.ContainsFunc(w[:i], func(step walkStep) bool { return step.sub != nil && step.sub.stands }) {
+			return 0, ErrRowsBeforeSubsections
+		}
+		return w.rowsEnd(), nil
+	case AtEnd:
+		return w.rowsEnd(), nil
+	default:
+		return 0, fmt.Errorf("%w: %T", errAnchorKind, at)
+	}
+}
+
+// subsectionSlot answers where in W a subsection moved to AT goes: before
+// another subsection (ErrUnknownSubsection when the walk holds none: the
+// caller has already refused another repository's), or after every
+// subsection. Before a workspace is ErrAnchorElsewhere when it is no
+// unsectioned root, and ErrRowsBeforeSubsections when it is one: a
+// subsection never stands before a loose row.
+func (w repoWalk) subsectionSlot(at Anchor) (int, error) {
+	switch a := at.(type) {
+	case BeforeWorkspace:
+		if w.rootIndex(a.ID) < 0 {
+			return 0, ErrAnchorElsewhere
+		}
+		return 0, ErrRowsBeforeSubsections
 	case BeforeSubsection:
 		i := w.subsectionIndex(a.ID)
 		if i < 0 {

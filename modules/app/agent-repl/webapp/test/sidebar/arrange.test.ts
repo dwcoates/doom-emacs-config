@@ -69,6 +69,12 @@ describe("the arrangement request", () => {
   ])("says what the %s arm means", (arm, words) => {
     expect(arrangeSidebarRefusal({ case: arm, value: {} } as never)).toContain(words);
   });
+
+  it("says a repository's own workspaces stand above its subsections for the rowsBeforeSubsections arm", () => {
+    expect(arrangeSidebarRefusal({ case: "rowsBeforeSubsections", value: {} } as never)).toBe(
+      "a repository's own workspaces stand above its subsections",
+    );
+  });
 });
 
 describe("sending an arrangement", () => {

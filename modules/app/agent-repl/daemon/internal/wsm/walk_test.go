@@ -8,16 +8,14 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"agent-repld/internal/dlog"
 )
 
-// slotted is a subsection named NAME at PLACE standing at SLOT (nil: after
-// every root).
-func slotted(name string, place int64, slot *int64) Subsection {
-	return Subsection{ID: SubsectionID(name), Name: name, Place: place, Slot: slot}
+// subsectionAt is a subsection named NAME at PLACE.
+func subsectionAt(name string, place int64) Subsection {
+	return Subsection{ID: SubsectionID(name), Name: name, Place: place}
 }
-
-// slotAt is a slot value.
-func slotAt(v int64) *int64 { return &v }
 
 // placed is one root of a Walk test: a name at a registry place.
 type placed struct {
@@ -48,19 +46,11 @@ func TestWalk(t *testing.T) {
 		want  []string
 	}{
 		{name: "roots alone go in place order", roots: roots, want: []string{"a", "b", "c"}},
-		{name: "a subsection with no slot follows every root", roots: roots, subs: []Subsection{slotted("s", 1, nil)},
+		{name: "a subsection follows every root", roots: roots, subs: []Subsection{subsectionAt("s", 1)},
 			want: []string{"a", "b", "c", "[s]"}},
-		{name: "a subsection stands before the first root at or past its slot", roots: roots, subs: []Subsection{slotted("s", 1, slotAt(15))},
-			want: []string{"a", "[s]", "b", "c"}},
-		{name: "a slot equal to a root's place stands before that root", roots: roots, subs: []Subsection{slotted("s", 1, slotAt(20))},
-			want: []string{"a", "[s]", "b", "c"}},
-		{name: "subsections at one point keep their place order", roots: roots,
-			subs: []Subsection{slotted("y", 2, slotAt(20)), slotted("x", 1, slotAt(20))}, want: []string{"a", "[x]", "[y]", "b", "c"}},
-		{name: "a slot before every root stands first", roots: roots, subs: []Subsection{slotted("s", 1, slotAt(1))},
-			want: []string{"[s]", "a", "b", "c"}},
-		{name: "a slot past every root stands last", roots: roots, subs: []Subsection{slotted("s", 1, slotAt(99))},
-			want: []string{"a", "b", "c", "[s]"}},
-		{name: "subsections alone go in place order", subs: []Subsection{slotted("y", 2, nil), slotted("x", 1, slotAt(5))},
+		{name: "subsections follow every root in their place order", roots: roots,
+			subs: []Subsection{subsectionAt("y", 2), subsectionAt("x", 1)}, want: []string{"a", "b", "c", "[x]", "[y]"}},
+		{name: "subsections alone go in place order", subs: []Subsection{subsectionAt("y", 2), subsectionAt("x", 1)},
 			want: []string{"[x]", "[y]"}},
 	}
 	for _, tt := range tests {
@@ -159,30 +149,71 @@ func newWalkWorld(t *testing.T, s *store) walkWorld {
 	return w
 }
 
-func TestMoveSubsectionBeforeAWorkspaceStandsItBetweenTwoRows(t *testing.T) {
-	// Arrange -- the owner's example: drag the subsection onto b's line.
+// storeWalkOrder permutes the places the walk entries of ORDER already hold
+// into ORDER, a subsection by its lead: how an earlier build's drag, or an
+// incumbent daemon during a handover, stored a subsection among the rows.
+func storeWalkOrder(t *testing.T, s *store, order ...WorkspaceID) {
+	t.Helper()
+	tx, err := s.db().BeginTx(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	if _, err := permutePlaces(context.Background(), tx, order); err != nil {
+		_ = tx.Rollback()
+		t.Fatalf("permutePlaces: %v", err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+}
+
+func TestAStoredInterleavedOrderDrawsRowsFirst(t *testing.T) {
+	// Arrange -- stored as [t] a [s: x] b c: each subsection's lead before or
+	// between the loose rows' places.
 	s, _ := testStore(t)
 	w := newWalkWorld(t, s)
+	other := mustSubsection(t, s, w.a.Repo, "t")
+	storeWalkOrder(t, s, WorkspaceID(other.ID), w.a.ID, WorkspaceID(w.s.ID), w.b.ID, w.c.ID)
+
+	// Act
+	got := walkShape(t, s, w.a.Repo)
+
+	// Assert -- the rows first, then the subsections, each kind in its stored order.
+	if want := []string{"a", "b", "c", "[t:]", "[s: x]"}; !slices.Equal(got, want) {
+		t.Fatalf("walk = %v, want %v", got, want)
+	}
+}
+
+func TestMoveSubsectionBeforeALooseRowIsRefused(t *testing.T) {
+	// Arrange -- the old drag: the subsection onto b's line.
+	s, log := testStore(t)
+	w := newWalkWorld(t, s)
+	places := placesByName(t, s)
 
 	// Act
 	err := s.MoveSubsection(context.Background(), w.s.ID, BeforeWorkspace{ID: w.b.ID})
 
 	// Assert
-	if err != nil {
-		t.Fatalf("MoveSubsection: %v", err)
+	if !errors.Is(err, ErrRowsBeforeSubsections) {
+		t.Fatalf("MoveSubsection = %v, want ErrRowsBeforeSubsections", err)
 	}
-	if got, want := walkShape(t, s, w.a.Repo), []string{"a", "[s: x]", "b", "c"}; !slices.Equal(got, want) {
-		t.Fatalf("walk = %v, want %v", got, want)
+	rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Operation: "daemon.wsm.move_subsection", Message: "the arrangement was refused; nothing was written"})
+	if !ok {
+		t.Fatalf("no daemon.wsm.move_subsection refusal record: %v", log.Records())
+	}
+	if rec.Level != dlog.LevelDebug || rec.Context["subsection"] != string(w.s.ID) || rec.Context["to"] != AnchorField(BeforeWorkspace{ID: w.b.ID}) {
+		t.Fatalf("the refusal's record = %s %v", rec.Level, rec.Context)
+	}
+	if got := placesByName(t, s); !maps.Equal(got, places) {
+		t.Fatalf("places after a refusal = %v, want %v", got, places)
 	}
 }
 
-func TestMoveSubsectionToTheEndFollowsEveryRow(t *testing.T) {
-	// Arrange
+func TestMoveSubsectionToTheEndFollowsEverySubsection(t *testing.T) {
+	// Arrange -- a b c [s: x] [t].
 	s, _ := testStore(t)
 	w := newWalkWorld(t, s)
-	if err := s.MoveSubsection(context.Background(), w.s.ID, BeforeWorkspace{ID: w.a.ID}); err != nil {
-		t.Fatalf("MoveSubsection: %v", err)
-	}
+	mustSubsection(t, s, w.a.Repo, "t")
 
 	// Act
 	err := s.MoveSubsection(context.Background(), w.s.ID, AtEnd{})
@@ -191,7 +222,7 @@ func TestMoveSubsectionToTheEndFollowsEveryRow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MoveSubsection: %v", err)
 	}
-	if got, want := walkShape(t, s, w.a.Repo), []string{"a", "b", "c", "[s: x]"}; !slices.Equal(got, want) {
+	if got, want := walkShape(t, s, w.a.Repo), []string{"a", "b", "c", "[t:]", "[s: x]"}; !slices.Equal(got, want) {
 		t.Fatalf("walk = %v, want %v", got, want)
 	}
 }
@@ -239,58 +270,67 @@ func arrangeRepoOf(t *testing.T, s *store, ws Workspace) string {
 	return scalar[string](t, s, `SELECT dir FROM repositories WHERE id = ?`, ws.Repo)
 }
 
-func TestPlaceWorkspaceBeforeASubsection(t *testing.T) {
-	// Arrange -- a [s: x] b c.
+func TestPlaceWorkspaceBeforeTheFirstSubsectionEndsTheLooseRows(t *testing.T) {
+	// Arrange -- a b c [s: x].
 	s, _ := testStore(t)
 	w := newWalkWorld(t, s)
-	if err := s.MoveSubsection(context.Background(), w.s.ID, BeforeWorkspace{ID: w.b.ID}); err != nil {
-		t.Fatalf("MoveSubsection: %v", err)
-	}
 
 	// Act
-	err := s.PlaceWorkspaces(context.Background(), []WorkspaceID{w.c.ID}, nil, BeforeSubsection{ID: w.s.ID})
+	err := s.PlaceWorkspaces(context.Background(), []WorkspaceID{w.a.ID}, nil, BeforeSubsection{ID: w.s.ID})
 
 	// Assert
 	if err != nil {
 		t.Fatalf("PlaceWorkspaces: %v", err)
 	}
-	if got, want := walkShape(t, s, w.a.Repo), []string{"a", "c", "[s: x]", "b"}; !slices.Equal(got, want) {
+	if got, want := walkShape(t, s, w.a.Repo), []string{"b", "c", "a", "[s: x]"}; !slices.Equal(got, want) {
 		t.Fatalf("walk = %v, want %v", got, want)
 	}
 }
 
-func TestPlaceWorkspaceAtTheEndOfNoSubsectionFollowsEverySubsection(t *testing.T) {
-	// Arrange
-	s, _ := testStore(t)
-	w := newWalkWorld(t, s)
-
-	// Act
-	err := s.PlaceWorkspaces(context.Background(), []WorkspaceID{w.a.ID}, nil, AtEnd{})
-
-	// Assert
-	if err != nil {
-		t.Fatalf("PlaceWorkspaces: %v", err)
-	}
-	if got, want := walkShape(t, s, w.a.Repo), []string{"b", "c", "[s: x]", "a"}; !slices.Equal(got, want) {
-		t.Fatalf("walk = %v, want %v", got, want)
-	}
-}
-
-func TestPlaceWorkspaceOutOfASubsectionBeforeAnother(t *testing.T) {
+func TestPlaceWorkspaceAtTheEndOfNoSubsectionEndsTheLooseRows(t *testing.T) {
 	// Arrange -- a b c [s: x] [t].
 	s, _ := testStore(t)
 	w := newWalkWorld(t, s)
-	other := mustSubsection(t, s, w.a.Repo, "t")
+	mustSubsection(t, s, w.a.Repo, "t")
 
-	// Act
-	err := s.PlaceWorkspaces(context.Background(), []WorkspaceID{w.x.ID}, nil, BeforeSubsection{ID: other.ID})
+	// Act -- x out of s, to the end of no subsection.
+	err := s.PlaceWorkspaces(context.Background(), []WorkspaceID{w.x.ID}, nil, AtEnd{})
 
 	// Assert
 	if err != nil {
 		t.Fatalf("PlaceWorkspaces: %v", err)
 	}
-	if got, want := walkShape(t, s, w.a.Repo), []string{"a", "b", "c", "[s:]", "x", "[t:]"}; !slices.Equal(got, want) {
+	if got, want := walkShape(t, s, w.a.Repo), []string{"a", "b", "c", "x", "[s:]", "[t:]"}; !slices.Equal(got, want) {
 		t.Fatalf("walk = %v, want %v", got, want)
+	}
+}
+
+func TestPlaceWorkspaceBeforeALaterSubsectionIsRefused(t *testing.T) {
+	// Arrange -- a b c [s: x] [t].
+	s, log := testStore(t)
+	w := newWalkWorld(t, s)
+	other := mustSubsection(t, s, w.a.Repo, "t")
+	places := placesByName(t, s)
+
+	// Act -- x out of s, between the two subsections.
+	err := s.PlaceWorkspaces(context.Background(), []WorkspaceID{w.x.ID}, nil, BeforeSubsection{ID: other.ID})
+
+	// Assert
+	if !errors.Is(err, ErrRowsBeforeSubsections) {
+		t.Fatalf("PlaceWorkspaces = %v, want ErrRowsBeforeSubsections", err)
+	}
+	rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Operation: "daemon.wsm.place_workspaces", Message: "the arrangement was refused; nothing was written"})
+	if !ok {
+		t.Fatalf("no daemon.wsm.place_workspaces refusal record: %v", log.Records())
+	}
+	if rec.Level != dlog.LevelDebug || !slices.Equal(rec.Context["workspaces"].([]WorkspaceID), []WorkspaceID{w.x.ID}) || rec.Context["at"] != AnchorField(BeforeSubsection{ID: other.ID}) {
+		t.Fatalf("the refusal's record = %s %v", rec.Level, rec.Context)
+	}
+	if got := placesByName(t, s); !maps.Equal(got, places) {
+		t.Fatalf("places after a refusal = %v, want %v", got, places)
+	}
+	if got := subsectionOf(t, s, w.x.ID); !sameSubsection(got, &w.s.ID) {
+		t.Fatalf("the refused workspace sits in %v, want s", got)
 	}
 }
 
@@ -354,33 +394,10 @@ func TestPlaceWorkspaceIntoASubsectionBeforeASubsectionIsMalformed(t *testing.T)
 	}
 }
 
-func TestARowLeavingItsPointLeavesTheSubsectionStanding(t *testing.T) {
-	// Arrange -- a [s: x] b c.
+func TestShiftFromKeepsTheWalk(t *testing.T) {
+	// Arrange -- a b c [s: x], then every place from a's up shifts by one.
 	s, _ := testStore(t)
 	w := newWalkWorld(t, s)
-	if err := s.MoveSubsection(context.Background(), w.s.ID, BeforeWorkspace{ID: w.b.ID}); err != nil {
-		t.Fatalf("MoveSubsection: %v", err)
-	}
-
-	// Act -- b, the row just after the subsection, goes to the bottom.
-	err := s.PlaceWorkspaces(context.Background(), []WorkspaceID{w.b.ID}, nil, AtEnd{})
-
-	// Assert
-	if err != nil {
-		t.Fatalf("PlaceWorkspaces: %v", err)
-	}
-	if got, want := walkShape(t, s, w.a.Repo), []string{"a", "[s: x]", "c", "b"}; !slices.Equal(got, want) {
-		t.Fatalf("walk = %v, want %v", got, want)
-	}
-}
-
-func TestShiftFromKeepsEveryRootOnItsSideOfASubsection(t *testing.T) {
-	// Arrange -- a [s: x] b c, then every place from a's up shifts by one.
-	s, _ := testStore(t)
-	w := newWalkWorld(t, s)
-	if err := s.MoveSubsection(context.Background(), w.s.ID, BeforeWorkspace{ID: w.b.ID}); err != nil {
-		t.Fatalf("MoveSubsection: %v", err)
-	}
 	from := scalar[int64](t, s, `SELECT place FROM workspaces WHERE id = ?`, w.a.ID)
 	tx, err := s.db().BeginTx(context.Background(), nil)
 	if err != nil {
@@ -396,68 +413,62 @@ func TestShiftFromKeepsEveryRootOnItsSideOfASubsection(t *testing.T) {
 	}
 
 	// Assert
-	if got, want := walkShape(t, s, w.a.Repo), []string{"a", "[s: x]", "b", "c"}; !slices.Equal(got, want) {
+	if got, want := walkShape(t, s, w.a.Repo), []string{"a", "b", "c", "[s: x]"}; !slices.Equal(got, want) {
 		t.Fatalf("walk = %v, want %v", got, want)
 	}
 }
 
-func TestANewWorkspaceLandsWithoutMovingASubsection(t *testing.T) {
-	// Arrange -- a b [s: x] c: c is the last open workspace, so a new one
-	// lands just before it (landingPlace), after the subsection.
+func TestANewWorkspaceJoinsTheLooseRows(t *testing.T) {
+	// Arrange -- a b c [s: x]: x is the last open workspace, so a new one
+	// lands just before it (landingPlace), past the subsection's lead.
 	s, _ := testStore(t)
 	w := newWalkWorld(t, s)
-	if err := s.MoveSubsection(context.Background(), w.s.ID, BeforeWorkspace{ID: w.c.ID}); err != nil {
-		t.Fatalf("MoveSubsection: %v", err)
-	}
-	if got := orderedNames(t, s); got[len(got)-1] != "c" {
-		t.Fatalf("c is not the last workspace: %v", got)
+	if got := orderedNames(t, s); got[len(got)-1] != "x" {
+		t.Fatalf("x is not the last workspace: %v", got)
 	}
 
 	// Act
 	registerIn(t, s, arrangeRepoOf(t, s, w.a), "n", nil)
 
 	// Assert
-	if got, want := walkShape(t, s, w.a.Repo), []string{"a", "b", "[s: x]", "n", "c"}; !slices.Equal(got, want) {
+	if got, want := walkShape(t, s, w.a.Repo), []string{"a", "b", "c", "n", "[s: x]"}; !slices.Equal(got, want) {
 		t.Fatalf("walk = %v, want %v", got, want)
 	}
 }
 
 func TestMoveWorkspaceAcrossASubsectionJoinsItBeforeTheTarget(t *testing.T) {
-	// Arrange -- a [s: x] b c.
+	// Arrange -- a b c [s: x] [t: z].
 	s, _ := testStore(t)
 	w := newWalkWorld(t, s)
-	if err := s.MoveSubsection(context.Background(), w.s.ID, BeforeWorkspace{ID: w.b.ID}); err != nil {
-		t.Fatalf("MoveSubsection: %v", err)
-	}
+	other := mustSubsection(t, s, w.a.Repo, "t")
+	z := registerIn(t, s, arrangeRepoOf(t, s, w.a), "z", nil)
+	mustPlace(t, s, z.ID, &other.ID, AtEnd{})
 
-	// Act -- c, from a later tab, onto x's.
-	err := s.MoveWorkspace(context.Background(), w.c.ID, w.x.ID)
+	// Act -- z, from a later tab, onto x's.
+	err := s.MoveWorkspace(context.Background(), z.ID, w.x.ID)
 
 	// Assert
 	if err != nil {
 		t.Fatalf("MoveWorkspace: %v", err)
 	}
-	if got, want := walkShape(t, s, w.a.Repo), []string{"a", "[s: c x]", "b"}; !slices.Equal(got, want) {
+	if got, want := walkShape(t, s, w.a.Repo), []string{"a", "b", "c", "[s: z x]", "[t:]"}; !slices.Equal(got, want) {
 		t.Fatalf("walk = %v, want %v", got, want)
 	}
 }
 
-func TestMoveWorkspaceOntoAnUnsectionedRowAfterASubsectionLeavesIt(t *testing.T) {
-	// Arrange -- a [s: x] b c.
+func TestMoveWorkspaceOutOfASubsectionOntoALooseRowLeavesIt(t *testing.T) {
+	// Arrange -- a b c [s: x].
 	s, _ := testStore(t)
 	w := newWalkWorld(t, s)
-	if err := s.MoveSubsection(context.Background(), w.s.ID, BeforeWorkspace{ID: w.b.ID}); err != nil {
-		t.Fatalf("MoveSubsection: %v", err)
-	}
 
-	// Act -- x, from an earlier tab, onto b's.
+	// Act -- x, from a later tab, onto b's.
 	err := s.MoveWorkspace(context.Background(), w.x.ID, w.b.ID)
 
 	// Assert
 	if err != nil {
 		t.Fatalf("MoveWorkspace: %v", err)
 	}
-	if got, want := walkShape(t, s, w.a.Repo), []string{"a", "[s:]", "b", "x", "c"}; !slices.Equal(got, want) {
+	if got, want := walkShape(t, s, w.a.Repo), []string{"a", "x", "b", "c", "[s:]"}; !slices.Equal(got, want) {
 		t.Fatalf("walk = %v, want %v", got, want)
 	}
 }
@@ -471,8 +482,8 @@ func TestAnArrangementMovesNoOtherRepositorysPlaces(t *testing.T) {
 	before := placesByName(t, s)["o"]
 
 	// Act
-	if err := s.MoveSubsection(context.Background(), w.s.ID, BeforeWorkspace{ID: w.a.ID}); err != nil {
-		t.Fatalf("MoveSubsection: %v", err)
+	if err := s.PlaceWorkspaces(context.Background(), []WorkspaceID{w.a.ID}, nil, AtEnd{}); err != nil {
+		t.Fatalf("PlaceWorkspaces: %v", err)
 	}
 
 	// Assert
@@ -637,21 +648,22 @@ func newHoistedWorld(t *testing.T, s *store, siblings ...string) hoistedWorld {
 	return w
 }
 
-func TestASubsectionDroppedBeforeAChildStandsBeforeItsFamily(t *testing.T) {
+func TestASubsectionDroppedBeforeAChildIsRefusedAtItsFamilysRow(t *testing.T) {
 	// Arrange -- a b c [s: x], b holding an open child.
 	s, _ := testStore(t)
 	w := newWalkWorld(t, s)
 	kid := registerChild(t, s, arrangeRepoOf(t, s, w.a), "kid", w.b.ID)
+	before := walkShape(t, s, w.a.Repo)
 
 	// Act
 	err := s.MoveSubsection(context.Background(), w.s.ID, BeforeWorkspace{ID: kid.ID})
 
-	// Assert
-	if err != nil {
-		t.Fatalf("MoveSubsection: %v", err)
+	// Assert -- the anchor resolves to b, a loose row.
+	if !errors.Is(err, ErrRowsBeforeSubsections) {
+		t.Fatalf("MoveSubsection = %v, want ErrRowsBeforeSubsections", err)
 	}
-	if got, want := walkShape(t, s, w.a.Repo), []string{"a", "[s: x]", "b", "c"}; !slices.Equal(got, want) {
-		t.Fatalf("walk = %v, want %v", got, want)
+	if got := walkShape(t, s, w.a.Repo); !slices.Equal(got, before) {
+		t.Fatalf("walk after a refusal = %v, want %v", got, before)
 	}
 }
 
@@ -675,20 +687,21 @@ func TestARowDrawnInItsClosedParentsPlaceMovesItsFamilyIntoASubsection(t *testin
 	}
 }
 
-func TestASubsectionDroppedOnARowDrawnInItsClosedParentsPlaceStandsBeforeIt(t *testing.T) {
+func TestASubsectionDroppedOnARowDrawnInItsClosedParentsPlaceIsRefused(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	w := newHoistedWorld(t, s)
+	before := walkShape(t, s, w.a.Repo)
 
-	// Act -- foo dragged onto ship's line.
+	// Act -- foo dragged onto ship's line, which stands for r, a loose row.
 	err := s.MoveSubsection(context.Background(), w.foo.ID, BeforeWorkspace{ID: w.ship.ID})
 
 	// Assert
-	if err != nil {
-		t.Fatalf("MoveSubsection: %v", err)
+	if !errors.Is(err, ErrRowsBeforeSubsections) {
+		t.Fatalf("MoveSubsection = %v, want ErrRowsBeforeSubsections", err)
 	}
-	if got, want := walkShape(t, s, w.a.Repo), []string{"a", "[foo: x]", "r"}; !slices.Equal(got, want) {
-		t.Fatalf("walk = %v, want %v", got, want)
+	if got := walkShape(t, s, w.a.Repo); !slices.Equal(got, before) {
+		t.Fatalf("walk after a refusal = %v, want %v", got, before)
 	}
 }
 

@@ -104,7 +104,7 @@ describe("the when-column", () => {
   it("draws a hovered open row's ⋯ in its duration's place", () => {
     // Arrange / Act
     const hiding = rulesOf(stylesheet).find((rule) =>
-      rule.selectors.includes("#ws-sidebar:not(.sb-hover-suspended) .ws:not(.receded) > .row:hover > .when"),
+      rule.selectors.includes("#ws-sidebar:not(.sb-hover-suspended) .ws > .row:hover > .when"),
     )?.declarations;
     // Assert
     expect(hiding).toMatch(/visibility:\s*hidden/);

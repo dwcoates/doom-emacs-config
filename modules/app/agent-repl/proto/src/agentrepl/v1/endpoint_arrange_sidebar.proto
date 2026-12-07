@@ -4,10 +4,12 @@
 // THE ARRANGEMENT IS THE TAB BAR'S ORDER. The repository grouping draws its
 // repositories in their stored order; inside each repository, ONE ORDER OF
 // ENTRIES (the children of the repository's lead, frontend.v1.RosterOpenRow):
-// the workspaces in no subsection and the subsections, interleaved as
-// arranged after the workspaces the lead created, so a subsection
-// may stand between two unsectioned workspaces, each subsection with its own
-// workspaces below its header. The Emacs tab bar walks the open workspaces
+// after the workspaces the lead created, the workspaces in no subsection,
+// THEN the subsections, each subsection with its own workspaces below its
+// header. A REPOSITORY ALWAYS DRAWS ITS OWN WORKSPACES ABOVE ALL ITS
+// SUBSECTIONS: it is a rule of the order, so a change that would stand a
+// subsection before a workspace in no subsection is refused
+// (ArrangeSidebarError.rows_before_subsections). The Emacs tab bar walks the open workspaces
 // in exactly that order (frontend.v1.RosterOpenRow.tab): every workspace of
 // an earlier repository before any of a later one, and inside a repository,
 // entry by entry, a subsection's workspaces where the subsection stands. So
@@ -20,8 +22,9 @@
 //
 // The arrangement is DURABLE: it survives a daemon restart. A NEW repository
 // lands after every other one; a NEW subsection lands at the bottom of its
-// repository, after every entry; a NEW workspace lands in no subsection, at
-// the registry place it is created on.
+// repository, after every subsection; a NEW workspace lands in no
+// subsection, among the workspaces there at the registry place it is created
+// on.
 
 syntax = "proto3";
 
@@ -112,14 +115,17 @@ message ArrangeRenameSubsection {
 }
 
 // Remove one subsection. Its workspaces return to no subsection, keeping
-// their order among themselves, and take the subsection's place among the
-// repository's entries: they draw where the subsection stood.
+// their order among themselves, at the END of the repository's workspaces in
+// no subsection: those always draw above every subsection, so they cannot
+// take the subsection's place.
 message ArrangeDeleteSubsection {
   SubsectionRef subsection = 1;
 }
 
-// Move one subsection among its own repository's entries: before another
-// subsection, before a workspace in no subsection, or to the bottom.
+// Move one subsection among its own repository's subsections: before another
+// subsection, or after every one. Every subsection stands below the
+// repository's workspaces in no subsection, so before_workspace is refused
+// (rows_before_subsections).
 message ArrangeMoveSubsection {
   SubsectionRef subsection = 1;
   // WHERE IT GOES. THE ARM IS THE PLACE; unset is malformed.
@@ -127,11 +133,12 @@ message ArrangeMoveSubsection {
     // Just before this subsection of the same repository. Naming the moved
     // subsection itself is malformed.
     SubsectionRef before = 2;
-    // After every other entry of its repository.
+    // After every other subsection of its repository.
     ArrangeEnd end = 3;
-    // Just before this workspace's family, of the same repository, whose
-    // root sits in no subsection (anchor_elsewhere otherwise;
-    // other_repository for another repository's).
+    // Just before this workspace's family, of the same repository: ALWAYS
+    // REFUSED, as rows_before_subsections when its root sits in no subsection
+    // (a subsection never stands above a workspace there), anchor_elsewhere
+    // otherwise, other_repository for another repository's.
     workspace.v1.WorkspaceRef before_workspace = 4;
   }
 }
@@ -217,7 +224,7 @@ message ArrangePlaceWorkspace {
   workspace.v1.WorkspaceRef workspace = 1;
   // WHERE IT GOES. THE ARM IS THE DESTINATION; unset is malformed.
   oneof into {
-    // The repository's unsectioned workspaces, interleaved with its
+    // The repository's unsectioned workspaces, which stand above all its
     // subsections.
     ArrangeNoSubsection no_subsection = 2;
     // One subsection of the workspace's own repository.
@@ -229,11 +236,14 @@ message ArrangePlaceWorkspace {
     // the destination. Naming the moved workspace itself is malformed.
     workspace.v1.WorkspaceRef before = 4;
     // After every entry of the destination: the bottom of a subsection, or,
-    // into no subsection, the bottom of the repository.
+    // into no subsection, the bottom of the repository's unsectioned
+    // workspaces, above its first subsection.
     ArrangeEnd end = 5;
     // Just before this subsection of the workspace's own repository, in no
     // subsection: the destination must be no_subsection (malformed
-    // otherwise).
+    // otherwise). Only the repository's FIRST subsection takes it, which is
+    // the bottom of its unsectioned workspaces; any later one is refused
+    // (rows_before_subsections).
     SubsectionRef before_subsection = 6;
   }
   // `keep_one_shot` (field 7) is RETIRED and reserved: a placement never
@@ -264,7 +274,9 @@ message ArrangePlaceWorkspaces {
     workspace.v1.WorkspaceRef before = 4;
     // After every entry of the destination, as ArrangePlaceWorkspace.end.
     ArrangeEnd end = 5;
-    // Just before this subsection, as ArrangePlaceWorkspace.before_subsection.
+    // Just before this subsection, as ArrangePlaceWorkspace.before_subsection:
+    // only the repository's first subsection takes it
+    // (rows_before_subsections otherwise).
     SubsectionRef before_subsection = 6;
   }
   // `keep_one_shot` (field 7) is RETIRED and reserved, as
@@ -350,6 +362,12 @@ message ArrangeSidebarError {
     // A child move named a `before` that is not a child of the moved child's
     // parent (a top-level workspace, or a child of another parent).
     ArrangeSidebarNotSiblings not_siblings = 15;
+    // The change would stand a subsection above a workspace in no
+    // subsection, which a repository never draws (its own workspaces always
+    // stand above all its subsections): a subsection moved before such a
+    // workspace, or a workspace placed in no subsection before any
+    // subsection but the repository's first.
+    ArrangeSidebarRowsBeforeSubsections rows_before_subsections = 16;
   }
   // `has_parent` (field 10) is RETIRED and reserved: a family moves whole
   // (owner request, 2026-10-20), so placing a workspace with a recorded
@@ -395,3 +413,5 @@ message ArrangeSidebarNoRepositoryBlock {}
 message ArrangeSidebarNotAChild {}
 // DELIBERATELY EMPTY: the arm is the fact.
 message ArrangeSidebarNotSiblings {}
+
+message ArrangeSidebarRowsBeforeSubsections {}

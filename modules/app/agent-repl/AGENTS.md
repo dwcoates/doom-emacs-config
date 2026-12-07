@@ -1284,7 +1284,8 @@ feature branch.
 
 The repository grouping's ARRANGEMENT is daemon state (`agentrepl.v1.ArrangeSidebar`,
 `wsm/arrange.go`): the repositories' order, each repository's WALK (its
-unsectioned roots and its named subsections interleaved, `wsm/walk.go`), and
+unsectioned roots, then its named subsections: a repository always draws its
+own rows above all its subsections, `wsm/walk.go`), and
 which subsection a ROOT workspace sits in. A child sits wherever its root
 does, at every depth (owner ruling, 2026-10-14).
 

@@ -17,8 +17,10 @@ import {
   RosterFoldHidesSchema,
   RosterRepositoryViewSchema,
   type RosterOpenRow,
+  type RosterBacklogSection,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { FOLD_HIDES_ATTRIBUTE, FOLD_HIDES_CLASS } from "../../src/sidebar/fold-hides.js";
+import { SPACE_COUNT_CLASS } from "../../src/sidebar/space-count.js";
 import { ADD_CONTROL_CLASS } from "../../src/sidebar/add-control.js";
 import { SetWorkspaceBackloggedResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_set_workspace_backlogged_pb";
 import { MalformedView } from "../../src/rpc/malformed.js";
@@ -28,9 +30,9 @@ import { DEPLOYS_SECTION_ATTRIBUTE } from "../../src/sidebar/deploys-fold.js";
 import { RepositoryRefSchema } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import { spaceFoldKey } from "../../src/sidebar/context.js";
 import {
-  MERGED_PARTLY_LOADED_ATTRIBUTE,
   MERGED_GROUP_CLASS,
   MERGED_TODAY_COUNT_CLASS,
+  backlogRegions,
   createRosterDrawer,
   rosterDrawChanged,
   disposeWorkspaceRoster,
@@ -65,6 +67,7 @@ import {
   fakeTicker,
   allMergesLoaded,
   backlogSection,
+  groupedBacklogSection,
   mergedBand,
   mergedGroup,
   mergedSection,
@@ -238,20 +241,16 @@ describe("the sections", () => {
     expect(inRail(drawn, (rail) => cascadedValue(rail.querySelector(".repo-section > .repo-head") as HTMLElement, "cursor"))).toBe("pointer");
   });
 
-  it("sets a repository's name a step smaller than the band headers, its fold indicator scaling with it", () => {
+  it("sets a repository's name a step smaller than the band headers", () => {
     // Arrange
     const drawn = drawWorkspaceRoster(roster({ repos: [repoSection({ id: "repo-1", collapsed: true, foldHides: 1 })] }), sidebarContext());
     // Act
-    const sizes = inRail(drawn, (rail) => {
-      const header = rail.querySelector(".repo-section > .repo-head") as HTMLElement;
-      return [
-        cascadedValue(header, "font-size"),
-        cascadedValue(header.querySelector(`.${FOLD_HIDES_CLASS}`) as HTMLElement, "font-size"),
-        cascadedValue(rail.querySelector(".open-section > .repo-head") as HTMLElement, "font-size"),
-      ];
-    });
+    const sizes = inRail(drawn, (rail) => [
+      cascadedValue(rail.querySelector(".repo-section > .repo-head") as HTMLElement, "font-size"),
+      cascadedValue(rail.querySelector(".open-section > .repo-head") as HTMLElement, "font-size"),
+    ]);
     // Assert
-    expect(sizes).toEqual(["0.7rem", "0.85em", "0.75rem"]);
+    expect(sizes).toEqual(["0.7rem", "0.75rem"]);
   });
 
   it("marks a repository section so its header takes its fold's grey", () => {
@@ -725,12 +724,13 @@ describe("a section's folded count", () => {
 
   const foldHidesOf = (drawn: HTMLElement): HTMLElement | null => pane(drawn).querySelector(`.repo-section > .repo-head > .${FOLD_HIDES_CLASS}`);
 
-  it("draws the daemon's fold indicator in a folded repository header, not the rows it can see", () => {
+  it("draws no count in a folded repository header whose fold hides a workspace, marking its fold", () => {
     const drawn = drawWorkspaceRoster(
       roster({ repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1" })], collapsed: true, foldHides: 7 })] }),
       sidebarContext(),
     );
-    expect(foldHidesOf(drawn)?.textContent).toBe("(7)");
+    const section = pane(drawn).querySelector(".repo-section") as HTMLElement;
+    expect([foldHidesOf(drawn), section.hasAttribute(FOLD_HIDES_ATTRIBUTE)]).toEqual([null, true]);
   });
 
   it.each([
@@ -750,26 +750,6 @@ describe("a section's folded count", () => {
     const section = repoSection({ id: "repo-1", rows: [row({ id: "ws-1" })], collapsed: true });
     section.foldHides = create(RosterFoldHidesSchema, { workspaces: 0 });
     expect(() => drawWorkspaceRoster(roster({ repos: [section] }), sidebarContext())).toThrow(MalformedView);
-  });
-
-  it("places the fold indicator between the label and the add control", () => {
-    const drawn = drawWorkspaceRoster(
-      roster({ repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1" }), row({ id: "ws-2" })], collapsed: true, foldHides: 2 })] }),
-      sidebarContext(),
-    );
-    const head = pane(drawn).querySelector(".repo-section > .repo-head") as HTMLElement;
-    const parts = [...head.children].map((el) =>
-      el.classList.contains("sb-label") ? "label" : el.classList.contains(FOLD_HIDES_CLASS) ? "count" : el.classList.contains("sb-add") ? "add" : "other",
-    );
-    expect(parts.slice(parts.indexOf("label"), parts.indexOf("label") + 3)).toEqual(["label", "count", "add"]);
-  });
-
-  it("shows the fold indicator while a repository section is folded", () => {
-    const drawn = drawWorkspaceRoster(
-      roster({ repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1" }), row({ id: "ws-2" })], collapsed: true, foldHides: 2 })] }),
-      sidebarContext(),
-    );
-    expect(inRail(drawn, () => cascadedValue(foldHidesOf(drawn) as HTMLElement, "display"))).toBe("inline");
   });
 
   it("shows the count while the backlog is unfolded", () => {
@@ -798,23 +778,6 @@ describe("a section's folded count", () => {
       "Recently Merged",
       "(40)",
     ]);
-  });
-
-  it("draws the fold indicator a step smaller than the label", () => {
-    const drawn = drawWorkspaceRoster(
-      roster({ repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1" }), row({ id: "ws-2" })], collapsed: true, foldHides: 2 })] }),
-      sidebarContext(),
-    );
-    expect(inRail(drawn, () => cascadedValue(foldHidesOf(drawn) as HTMLElement, "font-size"))).toBe("0.85em");
-  });
-
-  it("draws a folded repository section's fold indicator in its label's color", () => {
-    const drawn = drawWorkspaceRoster(roster({ repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1" }), row({ id: "ws-2" })], collapsed: true, foldHides: 2 })] }), sidebarContext());
-    const got = inRail(drawn, () => {
-      const count = foldHidesOf(drawn) as HTMLElement;
-      return [cascadedValue(count, "color"), cascadedValue(count.previousElementSibling!, "color")];
-    });
-    expect(got[0]).toBe(got[1]);
   });
 
   it.each([
@@ -882,7 +845,7 @@ describe("the Recently Merged section's header", () => {
 
   it.each([
     { property: "display", want: "inline" },
-    { property: "font-size", want: "calc(var(--merged-group-head-font-size) * 0.85)" },
+    { property: "font-size", want: "0.85em" },
     { property: "color", want: "var(--muted)" },
     { property: "text-transform", want: "none" },
     { property: "letter-spacing", want: "normal" },
@@ -916,21 +879,14 @@ describe("the Recently Merged section's header", () => {
   };
   const sectionCount = (drawn: HTMLElement): HTMLElement => head(drawn).querySelector("[data-section-count]") as HTMLElement;
 
+  // ONE HEADING (stage 10's comparison with the mocks): "Recently Merged
+  // (K today, last D ago)", never the count of every merge beside it.
   it.each([
-    { name: "shows its count while it is folded", count: 12, loaded: 0, collapsed: true, want: "inline" },
-    { name: "shows its count while a group's merges are not all loaded", count: 12, loaded: 10, collapsed: false, want: "inline" },
-    { name: "hides its count while every merge is loaded and it is open", count: 12, loaded: 12, collapsed: false, want: "none" },
-  ])("$name", ({ count, loaded, collapsed, want }) => {
-    const drawn = partlyBand(count, loaded, collapsed);
-    expect(inRail(drawn, () => cascadedValue(sectionCount(drawn), "display"))).toBe(want);
-  });
-
-  it.each([
-    { name: "marks the section partly loaded while a group's merges are not all loaded", loaded: 10, want: true },
-    { name: "leaves the section unmarked once every merge is loaded", loaded: 12, want: false },
-  ])("$name", ({ loaded, want }) => {
-    const drawn = partlyBand(12, loaded, false);
-    expect(pane(drawn).querySelector(".merged-section")?.hasAttribute(MERGED_PARTLY_LOADED_ATTRIBUTE)).toBe(want);
+    { name: "draws no count of every merge while a group's merges are not all loaded", count: 12, loaded: 10 },
+    { name: "draws no count of every merge once every merge is loaded", count: 12, loaded: 12 },
+  ])("$name", ({ count, loaded }) => {
+    const drawn = partlyBand(count, loaded, false);
+    expect(inRail(drawn, () => cascadedValue(sectionCount(drawn), "display"))).toBe("none");
   });
 
   it("counts today's merges from the summary, loaded or not", () => {
@@ -1051,7 +1007,7 @@ describe("mergedTodayCountText", () => {
   });
 });
 
-describe("a Recently Merged group's today count and commit hover", () => {
+describe("the Recently Merged heading's commit hover", () => {
   const merged = (id: string, atMs: number, commits?: number) =>
     row({
       id,
@@ -1061,39 +1017,15 @@ describe("a Recently Merged group's today count and commit hover", () => {
       detail: commits === undefined ? {} : { commits: { count: commits } },
     });
   const header = (drawn: HTMLElement): HTMLElement =>
+    pane(drawn).querySelector(".merged-section > .repo-head") as HTMLElement;
+  const groupHeader = (drawn: HTMLElement): HTMLElement =>
     pane(drawn).querySelector(".merged-group-head") as HTMLElement;
   const drawBand = (rows: ReturnType<typeof row>[], sc = sidebarContext()): HTMLElement =>
     drawWorkspaceRoster(roster({ shown: "recentlyMerged", merged: mergedSection(rows, false) }), sc);
 
-  it("counts the merges that landed today beside the group's label", () => {
-    const drawn = drawBand([merged("ws-1", NOW, 3), merged("ws-2", startOfToday(), 5), merged("ws-3", startOfToday() - 1, 100)]);
-    expect(header(drawn).querySelector(`.${MERGED_TODAY_COUNT_CLASS}`)?.textContent).toBe("(2 today, last 0s ago)");
-  });
-
-  it("counts the latest merge's age up as the shared ticker ticks", () => {
-    // Arrange
-    const ticker = fakeTicker();
-    const drawn = drawBand([merged("ws-1", NOW - 60_000, 3), merged("ws-2", NOW - 5 * 60_000, 1)], sidebarContext(appContext({}, ticker)));
-    // Act
-    ticker.tick(NOW + 30_000);
-    // Assert
-    expect(header(drawn).querySelector(`.${MERGED_TODAY_COUNT_CLASS}`)?.textContent).toBe("(2 today, last 1m 30s ago)");
-  });
-
-  it("recounts today's merges once the shared ticker crosses midnight", () => {
-    const ticker = fakeTicker();
-    const drawn = drawBand([merged("ws-1", NOW, 3)], sidebarContext(appContext({}, ticker)));
-    ticker.tick(startOfTomorrow());
-    expect(header(drawn).querySelector(`.${MERGED_TODAY_COUNT_CLASS}`)?.textContent).toBe(`(0 today, last ${formatAge(startOfTomorrow() - NOW)} ago)`);
-  });
-
-  it.each([
-    { property: "font-size", want: "0.85em" },
-    { property: "color", want: "var(--muted)" },
-    { property: "text-transform", want: "none" },
-  ])("draws the today count's $property as every section count's", ({ property, want }) => {
+  it("draws a group's header as its repository's name alone", () => {
     const drawn = drawBand([merged("ws-1", NOW, 3)]);
-    expect(inRail(drawn, () => cascadedValue(header(drawn).querySelector(`.${MERGED_TODAY_COUNT_CLASS}`)!, property))).toBe(want);
+    expect([...groupHeader(drawn).children].map((el) => el.className)).toEqual([SECTION_LABEL_CLASS]);
   });
 
   it("sums the commits of only the merges that landed today", () => {
@@ -1108,7 +1040,7 @@ describe("a Recently Merged group's today count and commit hover", () => {
     expect(header(drawn).title).toBe("3 commits merged today (1 merge not counted)");
   });
 
-  it("counts each group's merges on its own header", () => {
+  it("sums every group's commits on the heading", () => {
     // Arrange
     const band = mergedBand(
       [mergedGroup({ id: "repo-1", rows: [merged("ws-1", NOW, 2)] }), mergedGroup({ id: "repo-2", rows: [merged("ws-2", NOW, 40)] })],
@@ -1117,15 +1049,11 @@ describe("a Recently Merged group's today count and commit hover", () => {
     // Act
     const drawn = drawWorkspaceRoster(roster({ shown: "recentlyMerged", merged: band }), sidebarContext());
     // Assert
-    expect([...pane(drawn).querySelectorAll<HTMLElement>(".merged-group-head")].map((h) => h.title)).toEqual([
-      "2 commits merged today",
-      "40 commits merged today",
+    expect([header(drawn).title, ...[...pane(drawn).querySelectorAll<HTMLElement>(".merged-group-head")].map((h) => h.title)]).toEqual([
+      "42 commits merged today",
+      "",
+      "",
     ]);
-  });
-
-  it("draws only the commits in the hover", () => {
-    const drawn = drawBand([merged("ws-1", NOW, 2)]);
-    expect(header(drawn).title).toBe("2 commits merged today");
   });
 
   it("drops a merge once the shared ticker crosses midnight", () => {
@@ -1138,6 +1066,7 @@ describe("a Recently Merged group's today count and commit hover", () => {
     expect(header(drawn).title).toBe("0 commits merged today");
   });
 });
+
 
 describe("drawSectionLabel", () => {
   it("draws the label's text in the section label span", () => {
@@ -1485,38 +1414,24 @@ describe("the Open header and the Recently Merged section's layout", () => {
     ]);
   });
 
-  it("hangs the first group's name straight under the merged-section header's hover box", () => {
-    const drawn = drawWorkspaceRoster(withMerged([mergedGroup({ id: "b", rows: [merged("m1")] })]), sidebarContext());
-    const head = pane(drawn).querySelector<HTMLElement>(".merged-section > .repo-head")!;
-    const groupHead = pane(drawn).querySelector<HTMLElement>(".merged-section > .rows .merged-group-head")!;
-    expect(
-      inRail(drawn, () => [cascadedValue(head, "padding-bottom"), cascadedValue(groupHead, "padding-top"), cascadedValue(groupHead, "margin-top").startsWith("-")]),
-    ).toEqual(["var(--backlog-rule-lead)", "0px", false]);
-  });
-
   it("sets the inside rules' gap 40% under the gap of the rules between the sections", () => {
     const drawn = drawWorkspaceRoster(withMerged(), sidebarContext());
     expect(inRail(drawn, (rail) => cascadedValue(rail, "--inside-rule-gap").replace(/\s+/g, ""))).toBe("calc(var(--rule-gap)*0.6)");
   });
 
+  // A GROUP IS HEADED BY THE ORDINARY REPOSITORY HEADER (A17).
   it.each([
-    { name: "draws a group under an open group's last row nearer by a row's reach below its baseline", folded: false, want: "-4.5px" },
-    { name: "draws a group under a folded group a pixel further", folded: true, want: "1px" },
-  ])("$name", ({ folded, want }) => {
-    const drawn = drawWorkspaceRoster(
-      withMerged([mergedGroup({ id: "a", rows: [merged("m0")] }), mergedGroup({ id: "b", rows: [merged("m1")] })]),
-      sidebarContext(),
-    );
-    const [first, second] = [...mergedRegion(drawn).querySelectorAll<HTMLElement>(`.${MERGED_GROUP_CLASS}`)];
-    first.classList.toggle("folded", folded);
-    expect(inRail(drawn, () => cascadedValue(second, "margin-top"))).toBe(want);
+    { property: "font-size", folded: false, want: "0.7rem" },
+    { property: "color", folded: false, want: "var(--repo-head-expanded)" },
+    { property: "color", folded: true, want: "var(--repo-head-collapsed)" },
+    { property: "text-transform", folded: false, want: "uppercase" },
+  ])("draws a group's header $property as a repository header's, folded $folded", ({ property, folded, want }) => {
+    const drawn = drawWorkspaceRoster(withMerged([mergedGroup({ id: "repo-1", rows: [merged("m1")] })]), sidebarContext());
+    const group = mergedRegion(drawn).querySelector<HTMLElement>(`.${MERGED_GROUP_CLASS}`)!;
+    group.classList.toggle("folded", folded);
+    expect(inRail(drawn, () => cascadedValue(group.querySelector(".merged-group-head")!, property))).toBe(want);
   });
 
-  it("stands the today count off its group's label by the header's gap", () => {
-    const drawn = drawWorkspaceRoster(withMerged([mergedGroup({ id: "repo-1", rows: [merged("m1")] })]), sidebarContext());
-    const head = mergedRegion(drawn).querySelector<HTMLElement>(".merged-group-head")!;
-    expect([head.lastElementChild?.classList.contains(MERGED_TODAY_COUNT_CLASS), inRail(drawn, () => cascadedValue(head, "gap"))]).toEqual([true, "0.4rem"]);
-  });
 
   it.each([
     { name: "draws only the Recently Merged section for a merge alone", r: () => roster({ shown: "recentlyMerged", merged: mergedSection([merged("m1")], false) }), want: true },
@@ -1655,10 +1570,7 @@ describe("the roster drawer: a push redraws only what it changed", () => {
     const second = drawer.draw(at(1));
 
     // Assert
-    expect([second.querySelector(".repo-section") === section, second.querySelector(`.sb-subsection-head .${FOLD_HIDES_CLASS}`)?.textContent]).toEqual([
-      true,
-      "(1)",
-    ]);
+    expect([second.querySelector(".repo-section") === section, second.querySelector(".sb-subsection")?.hasAttribute(FOLD_HIDES_ATTRIBUTE)]).toEqual([true, true]);
   });
 
   it("draws a space anew when a subsection's fold changed", () => {
@@ -2385,4 +2297,119 @@ describe("the roster drawer: what each draw changed", () => {
     ]).toEqual([true, true, { sections: 0, drawn: 1, removed: 0, moved: 0 }]);
   });
 
+});
+
+describe("the Backlog grouped as the Open section is", () => {
+  const draw = (section: ReturnType<typeof groupedBacklogSection>, sc = sidebarContext()): HTMLElement =>
+    drawWorkspaceRoster(roster({ shown: "backlog", backlog: section }), sc);
+  const backlogOf = (drawn: HTMLElement): HTMLElement => pane(drawn).querySelector(".backlog-section") as HTMLElement;
+  /** The Backlog's drawing in order: "name:" a repository header, "[name n]" a subsection header, a row by id. */
+  const shape = (drawn: HTMLElement): string[] =>
+    [...backlogOf(drawn).querySelectorAll<HTMLElement>(".repo-head > .sb-label, .sb-subsection-head, [data-roster-row]")].map((el) => {
+      if (el.hasAttribute("data-roster-row")) return el.getAttribute("data-roster-row") as string;
+      if (el.classList.contains("sb-label")) return `${el.textContent}:`;
+      return `[${el.querySelector(".sb-subsection-label")?.textContent} ${el.querySelector(`.${SPACE_COUNT_CLASS}`)?.textContent}]`;
+    });
+  const doom = (): ReturnType<typeof groupedBacklogSection> =>
+    groupedBacklogSection([
+      {
+        id: "repo-1",
+        name: "doom",
+        rows: [row({ id: "a" }), row({ id: "b" })],
+        subsections: [
+          { name: "notes", rows: [row({ id: "c" })] },
+          { name: "One-shots", oneShots: true, rows: [row({ id: "d" }), row({ id: "f" })] },
+        ],
+      },
+      { id: "repo-2", name: "zettel", rows: [row({ id: "e" })] },
+    ]);
+
+  it("draws each repository's header over its loose rows, then its subsections' headers over theirs", () => {
+    expect(shape(draw(doom()))).toEqual(["doom:", "a", "b", "[notes 1]", "c", "[One-shots 2]", "d", "f", "zettel:", "e"]);
+  });
+
+  it("draws its headers in the Open section's boxes, the one-shots ringed", () => {
+    const drawn = backlogOf(draw(doom()));
+    expect([
+      drawn.querySelectorAll(".repo.repo-section > .repo-head").length,
+      [...drawn.querySelectorAll(".sb-subsection")].map((sub) => [sub.getAttribute("data-space-kind"), sub.classList.contains("sb-space-ring")]),
+    ]).toEqual([
+      2,
+      [
+        ["subsection", false],
+        ["one-shots", true],
+      ],
+    ]);
+  });
+
+  it("draws the flat list when the daemon sends no grouping", () => {
+    const drawn = draw(backlogSection([row({ id: "a" }), row({ id: "b" })]));
+    expect([shape(drawn), backlogOf(drawn).querySelector(".repo-section")]).toEqual([["a", "b"], null]);
+  });
+
+  it("keeps the section and its groups on a push that changes a row, redrawing that row alone", () => {
+    // Arrange
+    const drawer = createRosterDrawer(sidebarContext());
+    const at = (current: string) =>
+      roster({
+        shown: "backlog",
+        backlog: groupedBacklogSection([{ id: "repo-1", name: "doom", rows: [row({ id: "a", current: current === "a" }), row({ id: "b" })], subsections: [{ name: "notes", rows: [row({ id: "c", current: current === "c" })] }] }]),
+      });
+    const first = drawer.draw(at("a"));
+    const [section, sub, b] = [first.querySelector(".backlog-section"), first.querySelector(".sb-subsection"), first.querySelector("[data-roster-row='b']")];
+
+    // Act
+    const second = drawer.draw(at("c"));
+
+    // Assert
+    expect([
+      second.querySelector(".backlog-section") === section,
+      second.querySelector(".sb-subsection") === sub,
+      second.querySelector("[data-roster-row='b']") === b,
+      shape(second),
+    ]).toEqual([true, true, true, ["doom:", "a", "b", "[notes 1]", "c"]]);
+  });
+
+  it("draws the grouping anew once a group's subsections change", () => {
+    // Arrange
+    const drawer = createRosterDrawer(sidebarContext());
+    const first = drawer.draw(roster({ shown: "backlog", backlog: groupedBacklogSection([{ id: "repo-1", name: "doom", rows: [row({ id: "a" })] }]) }));
+    const section = first.querySelector(".backlog-section");
+
+    // Act
+    const second = drawer.draw(
+      roster({ shown: "backlog", backlog: groupedBacklogSection([{ id: "repo-1", name: "doom", rows: [row({ id: "a" })], subsections: [{ name: "notes", rows: [row({ id: "c" })] }] }]) }),
+    );
+
+    // Assert
+    expect([second.querySelector(".backlog-section") === section, shape(second)]).toEqual([false, ["doom:", "a", "[notes 1]", "c"]]);
+  });
+
+  it.each([
+    { name: "a subsection header with no kind", spoil: (u: RosterBacklogSection) => (u.spaces!.repositories[0].subsections[0].header!.kind = { case: undefined }) },
+    { name: "a repository header naming nothing", spoil: (u: RosterBacklogSection) => (u.spaces!.repositories[0].header!.name!.text = "") },
+    { name: "a subsection header with no count", spoil: (u: RosterBacklogSection) => (u.spaces!.repositories[0].subsections[0].header!.count = undefined) },
+  ])("refuses $name as a malformed view", ({ spoil }) => {
+    const section = doom();
+    spoil(section);
+    expect(() => draw(section)).toThrow(MalformedView);
+  });
+});
+
+describe("backlogRegions", () => {
+  it("answers the flat list's one box while the daemon sends no grouping", () => {
+    expect(backlogRegions(backlogSection([row({ id: "a" })]), "B").map((r) => [r.path, r.rows.rows.length])).toEqual([["B.backlog_rows", 1]]);
+  });
+
+  it("answers each repository's loose rows, then each of its subsections', in drawn order", () => {
+    const section = groupedBacklogSection([
+      { id: "repo-1", name: "doom", rows: [row({ id: "a" })], subsections: [{ name: "notes", rows: [row({ id: "c" }), row({ id: "d" })] }] },
+      { id: "repo-2", name: "zettel", rows: [row({ id: "e" })] },
+    ]);
+    expect(backlogRegions(section, "B").map((r) => [r.path, r.rows.rows.length])).toEqual([
+      ["B.spaces.repositories[0]", 1],
+      ["B.spaces.repositories[0].subsections[0]", 2],
+      ["B.spaces.repositories[1]", 1],
+    ]);
+  });
 });

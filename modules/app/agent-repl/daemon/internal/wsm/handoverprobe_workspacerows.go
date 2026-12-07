@@ -135,6 +135,23 @@ var corpusWorkspaceRows = []corpusStep{
 		}
 		return err
 	}},
+	// A BACKLOGGED WORKSPACE STAYS IN ITS SUBSECTION: the Backlog draws it
+	// under that subsection's header (frontend.v1.RosterBacklogSpaces), so
+	// both builds read the shape.
+	{"a backlogged workspace in a subsection", func(ctx context.Context, db DB, c *corpus) error {
+		ws, err := c.register(ctx, db, "rows-backlogged-filed", RegisterFacts{})
+		if err != nil {
+			return err
+		}
+		sub, err := db.CreateSubsection(ctx, c.repo.ID, c.key+" backlogged rows")
+		if err != nil {
+			return err
+		}
+		if err := db.PlaceWorkspaces(ctx, []WorkspaceID{ws.ID}, &sub.ID, AtEnd{}); err != nil {
+			return err
+		}
+		return db.SetBacklogged(ctx, ws.ID, true, time.Now())
+	}},
 	{"a hidden family", func(ctx context.Context, db DB, c *corpus) error {
 		root, err := c.register(ctx, db, "rows-hidden", RegisterFacts{})
 		if err != nil {

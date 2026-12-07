@@ -43,8 +43,8 @@ export interface PathedOpenRow {
 /** What kind of space a lead leads, read off its header (frontend.v1.RosterOpenRowSpace.kind). */
 export type SpaceKind =
   | { case: "repository"; repository: RepositoryRef; divergence: RosterRepoDivergence }
-  | { case: "subsection"; id: string }
-  | { case: "oneShots"; id: string }
+  | { case: "subsection"; id: string; members: number | undefined }
+  | { case: "oneShots"; id: string; members: number | undefined }
   | { case: "mergeQueue"; header: RosterOpenRowSpaceMergeQueue };
 
 /** The space a row's workspace leads, validated: its name, its kind, and its lead. */
@@ -97,7 +97,9 @@ export function spaceOf(row: RosterOpenRow, path: string): Space | undefined {
       const armPath = `${spacePath}.kind.${arm.case}`;
       const id = requireMessage(arm.value.key, `${armPath}.key`).subsectionId;
       if (id === "") throw new MalformedView(`${armPath}.key.subsection_id`, "a subsection's space names no subsection");
-      return { name, lead, kind: { case: arm.case, id } };
+      // THE COUNT IS ABSENT from a daemon of the previous build, whose
+      // header the page draws with no count through a handover.
+      return { name, lead, kind: { case: arm.case, id, members: arm.value.count?.members } };
     }
     case "mergeQueue":
       return { name, lead, kind: { case: "mergeQueue", header: arm.value } };

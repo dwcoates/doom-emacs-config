@@ -72,6 +72,8 @@ export function arrangeSidebarRefusal(
       return "only a child can be reordered among its parent's children";
     case "notSiblings":
       return "a child can only move among its own parent's children";
+    case "rowsBeforeSubsections":
+      return "a repository's own workspaces stand above its subsections";
     default: {
       const other: { case: string } = cause;
       return unreachableArm("ArrangeSidebarError.cause", other.case);

@@ -18,9 +18,9 @@ import (
 // all stored on the space tree (spaces.go):
 //
 //   - the REPOSITORIES' order, each row's `place` (unique, at least 1);
-//   - each repository's WALK (walk.go): its roots in no subsection and its
-//     SUBSECTIONS interleaved, a subsection standing where its lead's place
-//     stands among the roots' registry places;
+//   - each repository's WALK (walk.go): its roots in no subsection, then
+//     its SUBSECTIONS, each kind in its registry places' order: a repository
+//     ALWAYS draws its loose rows before all its subsections;
 //   - which subsection a ROOT workspace sits in: the one whose lead it is
 //     filed under, none when it is filed under its repository's lead, its
 //     place among the others there being its registry place (place.go).
@@ -35,8 +35,8 @@ import (
 //
 // A WORKSPACE SITS ONLY IN A SUBSECTION OF ITS OWN REPOSITORY, which the
 // space tree's triggers refuse otherwise (spacetreeinvariants.go). Deleting a
-// subsection files its families under the repository's lead, where the
-// subsection stood (deleteSubsection).
+// subsection files its families under the repository's lead, at the end of
+// its loose rows (deleteSubsection).
 
 // arrangementDDL is the layout-58 addition: the repositories' place, the
 // subsections table, and a workspace's subsection.
@@ -131,6 +131,14 @@ var ErrOtherRepository = errors.New("wsm: the arrangement relates two repositori
 // sit in the destination (or that moves with it). Nothing is written.
 var ErrAnchorElsewhere = errors.New("wsm: the workspace to place before is not in the destination")
 
+// ErrRowsBeforeSubsections refuses an arrangement asked for that would stand
+// a subsection before one of its repository's loose rows: a subsection moved
+// before a root in no subsection, or a root placed in no subsection before
+// any subsection but the first (before the first is the end of the loose
+// rows). A repository always draws its loose rows before all its subsections
+// (walk.go). Nothing is written.
+var ErrRowsBeforeSubsections = errors.New("wsm: a repository's own workspaces stand above its subsections")
+
 // ErrNotSiblings refuses moving a workspace onto the tab of one that is not
 // its sibling: one top-level and the other a child, or children of two
 // parents. A child's tab always follows its parent's family, so there is no
@@ -145,7 +153,7 @@ var ErrBlankSubsectionName = errors.New("wsm: a subsection name is blank")
 // answers rather than the store failing: the verb turns each into the rpc's
 // arm and records it at its own level.
 func isArrangementRefusal(err error) bool {
-	return errors.Is(err, ErrOtherRepository) || errors.Is(err, ErrAnchorElsewhere) || errors.Is(err, ErrBlankSubsectionName) ||
+	return errors.Is(err, ErrOtherRepository) || errors.Is(err, ErrAnchorElsewhere) || errors.Is(err, ErrRowsBeforeSubsections) || errors.Is(err, ErrBlankSubsectionName) ||
 		errors.Is(err, ErrNotSiblings) || errors.Is(err, ErrNotAChild) || errors.Is(err, ErrNoOpenConstituent) || errors.Is(err, ErrNoRepositoryBlock)
 }
 
@@ -272,8 +280,9 @@ func (s *store) RenameSubsection(ctx context.Context, id SubsectionID, name stri
 
 // DeleteSubsection removes subsection ID. Its workspaces return to their
 // repository's unsectioned workspaces, keeping their order among themselves,
-// and take the subsection's point in the repository's walk: they draw where
-// the subsection stood. An unknown subsection is ErrUnknownSubsection.
+// at the END of its loose rows: a repository draws its loose rows before all
+// its subsections (walk.go), so they cannot take the subsection's point. An
+// unknown subsection is ErrUnknownSubsection.
 func (s *store) DeleteSubsection(ctx context.Context, id SubsectionID) error {
 	const op = "daemon.wsm.delete_subsection"
 	return s.write(ctx, op, dlog.Context{"subsection": string(id)}, func(ctx context.Context, tx *sql.Tx) error {
@@ -281,8 +290,8 @@ func (s *store) DeleteSubsection(ctx context.Context, id SubsectionID) error {
 	})
 }
 
-// deleteSubsection removes subsection ID inside TX, its families taking its
-// point in the walk: the one delete the user's and the empty agent
+// deleteSubsection removes subsection ID inside TX, its families joining the
+// end of the loose rows: the one delete the user's and the empty agent
 // subsections' removal share.
 func deleteSubsection(ctx context.Context, tx *sql.Tx, id SubsectionID) error {
 	sub, err := subsectionRow(ctx, tx, id)
@@ -294,7 +303,10 @@ func deleteSubsection(ctx context.Context, tx *sql.Tx, id SubsectionID) error {
 		return err
 	}
 	at := walk.subsectionIndex(id)
-	rest := slices.Concat(walk[:at], rootSteps(walk[at].members), walk[at+1:])
+	members := walk[at].members
+	rest := slices.Delete(slices.Clone(walk), at, at+1)
+	end := rest.rowsEnd()
+	rest = slices.Insert(rest, end, rootSteps(members)...)
 	if err := writeWalk(ctx, tx, sub.Repo, rest); err != nil {
 		return err
 	}
@@ -303,12 +315,13 @@ func deleteSubsection(ctx context.Context, tx *sql.Tx, id SubsectionID) error {
 	return closeLead(ctx, tx, WorkspaceID(id), nowUTC())
 }
 
-// MoveSubsection moves subsection ID among its repository's entries, to TO:
-// before another of its subsections, before one of its roots in no
-// subsection, or to the bottom. A subsection or workspace of another
-// repository is ErrOtherRepository, a workspace that is not a root in no
-// subsection ErrAnchorElsewhere, an unknown subsection ErrUnknownSubsection
-// and an unknown workspace ErrNotFound.
+// MoveSubsection moves subsection ID among its repository's subsections, to
+// TO: before another of its subsections, or after every one (AtEnd). A
+// subsection or workspace of another repository is ErrOtherRepository, a
+// workspace that is not a root in no subsection ErrAnchorElsewhere, one that
+// is ErrRowsBeforeSubsections (a subsection never stands before a loose
+// row), an unknown subsection ErrUnknownSubsection and an unknown workspace
+// ErrNotFound.
 func (s *store) MoveSubsection(ctx context.Context, id SubsectionID, to Anchor) error {
 	const op = "daemon.wsm.move_subsection"
 	fields := dlog.Context{"subsection": string(id), "to": AnchorField(to)}
@@ -335,7 +348,7 @@ func (s *store) MoveSubsection(ctx context.Context, id SubsectionID, to Anchor) 
 		}
 		step := walk[walk.subsectionIndex(id)]
 		rest := slices.Delete(slices.Clone(walk), walk.subsectionIndex(id), walk.subsectionIndex(id)+1)
-		at, err := rest.entryIndex(to)
+		at, err := rest.subsectionSlot(to)
 		if err != nil {
 			return err
 		}
@@ -412,12 +425,13 @@ func (s *store) MoveRepository(ctx context.Context, id RepoID, before *RepoID) e
 }
 
 // PlaceWorkspaces puts the families of workspaces WS (each resolved to its
-// root, familyRoot), in that order, into subsection INTO (nil: none) of their own repository as one
-// block, at AT: just before a root of the destination, just before a
-// subsection (into none only), or after every entry of the destination (the
-// bottom of the subsection, or of the repository). One workspace is the
-// ordinary drag; several are an agent filing a batch. It is applied whole or
-// not at all.
+// root, familyRoot), in that order, into subsection INTO (nil: none) of
+// their own repository as one block, at AT: just before a root of the
+// destination, just before the repository's first subsection (into none
+// only: the end of its loose rows), or at the end of the destination (the
+// bottom of the subsection, or of the repository's loose rows, which every
+// subsection follows). One workspace is the ordinary drag; several are an
+// agent filing a batch. It is applied whole or not at all.
 //
 // A PLACEMENT LEAVES EVERY ONE-SHOT MARK AS IT IS (owner request,
 // 2026-11-03): a one-shot is drawn where it is placed, like any other
@@ -432,8 +446,9 @@ func (s *store) MoveRepository(ctx context.Context, id RepoID, before *RepoID) e
 // malformed; an unknown workspace is ErrNotFound, workspaces of two
 // repositories or a subsection of another
 // repository ErrOtherRepository, an unknown subsection ErrUnknownSubsection,
-// and a workspace anchor that is not a root in the destination
-// ErrAnchorElsewhere.
+// a workspace anchor that is not a root in the destination
+// ErrAnchorElsewhere, and into none before any subsection but the first
+// ErrRowsBeforeSubsections.
 func (s *store) PlaceWorkspaces(ctx context.Context, ws []WorkspaceID, into *SubsectionID, at Anchor) error {
 	return s.placeWorkspaces(ctx, "daemon.wsm.place_workspaces", ws, into, at, false)
 }
@@ -528,7 +543,7 @@ func placeFamilies(ctx context.Context, tx *sql.Tx, ws []WorkspaceID, into *Subs
 	}
 	walk = walk.without(ws)
 	if into == nil {
-		i, err := walk.entryIndex(at)
+		i, err := walk.rowIndex(at)
 		if err != nil {
 			return err
 		}

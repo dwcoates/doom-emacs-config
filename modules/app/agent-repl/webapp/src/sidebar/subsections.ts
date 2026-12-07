@@ -24,8 +24,9 @@
  *     repository's members and subsections it leaves its parent and stands
  *     there, a member of that space;
  *   - a member row's whole family among its own repository's lists: the
- *     repository's own list, where it may stand just above a subsection, and
- *     each subsection's rows. Over a subsection (its header or its rows) it
+ *     repository's own list, where it may stand just above the FIRST
+ *     subsection (the end of the repository's own rows), and each
+ *     subsection's rows. Over a subsection (its header or its rows) it
  *     lands in that subsection, which lights up (`DROP_TARGET_CLASS`) while it
  *     would. A folded or empty subsection shows none of its rows, so over one
  *     the drag also draws the row going inside it (`DragSpec.intoUnseen`,
@@ -34,10 +35,17 @@
  *     dragged workspace that row's child (`nest.ts`). The line's top and
  *     bottom quarters still place it before or after the row, as a drop
  *     between rows does;
- *   - a subsection the user made, by its header, among its repository's rows
- *     and subsections: dropped onto a row's line it stands just above that
- *     row. The one-shots and merge queue spaces stand where the daemon draws
- *     them;
+ *   - a subsection the user made, by its header, among its repository's
+ *     subsections. The one-shots and merge queue spaces stand where the
+ *     daemon draws them;
+ *
+ * A REPOSITORY ALWAYS DRAWS ITS OWN ROWS ABOVE ALL ITS SUBSECTIONS
+ * (agentrepl.v1.ArrangeSidebar), so a drop that would break that is still
+ * SENT, and the daemon's refusal (`rows_before_subsections`) is drawn as any
+ * other refusal is: a subsection dropped above a row, or a row dropped just
+ * above any subsection but the first. A row dropped below the repository's
+ * last subsection asks for the end of its own list, which is the end of its
+ * rows, above every subsection.
  *   - a repository block (a parent's children of one other repository), by
  *     its divider, among that parent's blocks only, always after the parent's
  *     own-repository children; the rows inside it move with it;
@@ -182,7 +190,7 @@ export function installArrangeDrag(sc: SidebarContext, root: HTMLElement, refs: 
     if (target.closest(`${CONTROL_SELECTOR}, button, input, textarea, select, a`) !== null) return;
     if (target.closest(`.${OPEN_REGION_CLASS}`) === null) return;
     const spec =
-      subsectionDrag(sc, target, refs) ??
+      subsectionDrag(sc, target) ??
       repositoryBlockDrag(sc, target, refs) ??
       rowDrag(sc, target, refs) ??
       repositoryDrag(sc, target, refs);
@@ -193,11 +201,13 @@ export function installArrangeDrag(sc: SidebarContext, root: HTMLElement, refs: 
 }
 
 /**
- * A press on a subsection's header drags it among its repository's entries:
- * dropped above a row it stands just before that row, above another
- * subsection just before that one, below them all at the bottom.
+ * A press on a subsection's header drags it among its repository's
+ * subsections alone (`subsectionItems`): above another it stands just before
+ * that one, below them all at the bottom. A REPOSITORY'S LOOSE ROWS STAND
+ * ABOVE ALL ITS SUBSECTIONS (wsm.Walk), so it is never offered a place among
+ * them; the daemon refuses one asked for anyway (rows_before_subsections).
  */
-function subsectionDrag(sc: SidebarContext, target: Element, refs: ArrangeRefs): DragSpec | null {
+function subsectionDrag(sc: SidebarContext, target: Element): DragSpec | null {
   const head = target.closest<HTMLElement>(`.${SUBSECTION_HEAD_CLASS}`);
   if (head === null) return null;
   const sub = head.parentElement;
@@ -217,18 +227,13 @@ function subsectionDrag(sc: SidebarContext, target: Element, refs: ArrangeRefs):
     boxes: [section],
     scroller: openRegion(section),
     lists: () => [list],
-    itemsOf: entryItems,
+    itemsOf: subsectionItems,
     dropped: (_l, before) =>
       void sendArrangement(sc, sc.arrange.status, {
         case: "moveSubsection",
         value: {
           subsection: { id: bucket.id },
-          to:
-            before === null
-              ? { case: "end", value: {} }
-              : isSubsection(before)
-                ? { case: "before", value: { id: namedId(before) } }
-                : { case: "beforeWorkspace", value: refs.workspace(rowId(before)) },
+          to: before === null ? { case: "end", value: {} } : { case: "before", value: { id: namedId(before) } },
         },
       }),
   };
@@ -236,7 +241,7 @@ function subsectionDrag(sc: SidebarContext, target: Element, refs: ArrangeRefs):
 
 /**
  * A press on a top-level row's line drags it among its repository's lists:
- * the section's list (its rows in no subsection and its subsections), each
+ * the section's list (its rows in no subsection, then its subsections), each
  * subsection's rows, the subsection it is over lit as the one it joins, and
  * every other row's children (`nestLists`), the row it is over lit as the
  * parent it joins. A press on a NESTED row drags that row alone among its
@@ -258,7 +263,8 @@ function rowDrag(sc: SidebarContext, target: Element, refs: ArrangeRefs): DragSp
     boxes: [section],
     scroller: openRegion(section),
     lists: () => [...queryAll<HTMLElement>(section, BUCKET_LIST_SELECTOR), ...nestLists(section, row)],
-    itemsOf: (l) => (isNestList(l) ? nestItems(l) : entryItems(l)),
+    itemsOf: (l) => (isNestList(l) ? nestItems(l) : looseRowItems(l)),
+    endOf: (l) => (isNestList(l) ? null : firstSubsection(l)),
     zoneOf: (l) => (isNestList(l) ? nestZone(l, row) : (subsectionOf(l) ?? l).getBoundingClientRect()),
     targetOf: (l) => (isNestList(l) ? nestParent(l) : subsectionOf(l)),
     intoUnseen: (target) => !isNestTarget(target) && showsNoRows(target),
@@ -275,8 +281,10 @@ function rowDrag(sc: SidebarContext, target: Element, refs: ArrangeRefs): DragSp
 /**
  * THE ONE PLACEMENT A ROW DROPPED INTO A BUCKET'S LIST ASKS FOR, whether it
  * was top-level already (`rowDrag`) or is made top-level first (`childDrag`):
- * WORKSPACE into LIST's bucket, just before BEFORE (a row or a subsection),
- * or after every entry there when BEFORE is null.
+ * WORKSPACE into LIST's bucket, just before BEFORE (a row: a drop is offered
+ * among a list's loose rows alone, `looseRowItems`), or after every row there
+ * when BEFORE is null, which in a repository's own list is just above its
+ * first subsection.
  */
 export function placement(workspace: WorkspaceRef, list: HTMLElement, before: HTMLElement | null, refs: ArrangeRefs): ArrangeChange {
   const bucket = bucketOf(list);
@@ -285,12 +293,7 @@ export function placement(workspace: WorkspaceRef, list: HTMLElement, before: HT
     value: {
       workspace,
       into: bucket.case === "none" ? { case: "noSubsection", value: {} } : { case: "subsection", value: { id: bucket.id } },
-      at:
-        before === null
-          ? { case: "end", value: {} }
-          : isSubsection(before)
-            ? { case: "beforeSubsection", value: { id: namedId(before) } }
-            : { case: "before", value: refs.workspace(rowId(before)) },
+      at: before === null ? { case: "end", value: {} } : { case: "before", value: refs.workspace(rowId(before)) },
     },
   };
 }
@@ -340,7 +343,8 @@ function childDrag(sc: SidebarContext, row: HTMLElement, refs: ArrangeRefs): Dra
       ...(home === null ? [] : queryAll<HTMLElement>(home, BUCKET_LIST_SELECTOR)),
     ],
     itemsOf: (l) =>
-      l === box ? childrenMatching<HTMLElement>(l, "[data-roster-row]") : isNestList(l) ? nestItems(l) : entryItems(l),
+      l === box ? childrenMatching<HTMLElement>(l, "[data-roster-row]") : isNestList(l) ? nestItems(l) : looseRowItems(l),
+    endOf: (l) => (l === box || isNestList(l) ? null : firstSubsection(l)),
     zoneOf: (l) =>
       l === box ? l.getBoundingClientRect() : isNestList(l) ? nestZone(l, row) : (subsectionOf(l) ?? l).getBoundingClientRect(),
     targetOf: (l) => (l === box ? null : isNestList(l) ? nestParent(l) : subsectionOf(l)),
@@ -496,6 +500,27 @@ function entryItems(list: HTMLElement): HTMLElement[] {
   return [...list.children].filter(
     (el): el is HTMLElement => el.hasAttribute("data-roster-row") || el.classList.contains(SUBSECTION_CLASS),
   );
+}
+
+/**
+ * The rows of bucket LIST a row is dropped among: A REPOSITORY DRAWS ITS
+ * LOOSE ROWS BEFORE ALL ITS SUBSECTIONS (wsm.Walk), so a row in a
+ * repository's own list stands among its loose rows alone, and past the last
+ * of them it stands just above the first subsection (`firstSubsection`),
+ * where its drop lands. A subsection's list holds rows alone.
+ */
+export function looseRowItems(list: HTMLElement): HTMLElement[] {
+  return entryItems(list).filter((el) => !el.classList.contains(SUBSECTION_CLASS));
+}
+
+/** The subsections of a repository's own LIST, the entries a subsection is dropped among. */
+export function subsectionItems(list: HTMLElement): HTMLElement[] {
+  return entryItems(list).filter((el) => el.classList.contains(SUBSECTION_CLASS));
+}
+
+/** Bucket LIST's first subsection, where a row past its loose rows stands; null in a list holding none. */
+export function firstSubsection(list: HTMLElement): HTMLElement | null {
+  return subsectionItems(list)[0] ?? null;
 }
 
 /** The id of a named subsection ITEM, an entry a drop names as its anchor. */

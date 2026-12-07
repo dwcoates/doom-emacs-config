@@ -293,10 +293,23 @@ func (r *resolver) spaceHeader(node openNode, queue queueSpace) *frontendv1.Rost
 	}
 	out := &frontendv1.RosterOpenRowSpace{Name: &frontendv1.RosterOpenRowSpaceName{Text: node.space.name}}
 	if node.space.kind == wsm.SpaceMergeQueue {
-		out.Kind = &frontendv1.RosterOpenRowSpace_MergeQueue{MergeQueue: queue.header(node.space.repo, node.children, node.ws.ChildrenFolded)}
+		out.Kind = &frontendv1.RosterOpenRowSpace_MergeQueue{MergeQueue: queue.header(node.space.repo, node, node.ws.ChildrenFolded)}
 		return out
 	}
-	return withSpaceKind(out, node.space, node.ws.ID, r.state.divergence[node.space.repo.ID])
+	return withSpaceKind(out, node, r.state.divergence[node.space.repo.ID])
+}
+
+// spaceMembers is how many members the space NODE leads holds: every row
+// drawn directly in it, its own repository's children and every repository
+// block's, folded or not. It is the one count every space header draws
+// (frontend.v1.RosterOpenRowSpaceSubsection.count, RosterOpenRowSpaceOneShots.count,
+// RosterOpenRowSpaceMergeQueue.count).
+func spaceMembers(node openNode) uint32 {
+	members := len(node.children)
+	for _, block := range node.blocks {
+		members += len(block.members)
+	}
+	return uint32(members)
 }
 
 // mainWorkspace answers REPO's lead (wsm.Workspace.LeadsRepository) as the
@@ -368,22 +381,26 @@ func untabbed() *frontendv1.RosterOpenRowTab {
 	return &frontendv1.RosterOpenRowTab{Tab: &frontendv1.RosterOpenRowTab_Untabbed{Untabbed: &frontendv1.RosterOpenRowTabUntabbed{}}}
 }
 
-// withSpaceKind sets OUT's kind arm from SPACE, led by LEAD: a repository's
+// withSpaceKind sets OUT's kind arm from the space NODE leads: a repository's
 // carrying its key and MEASURE, its divergence, a subsection's and the
-// one-shots' the lead's id as their key. Every kind a node is drawn as a
-// header for (openTree) but the merge queue's, whose header is its queue's
-// (queueSpace.header), is an arm; any other is a resolver defect, and panics.
-func withSpaceKind(out *frontendv1.RosterOpenRowSpace, space *openSpace, lead ids.WorkspaceID, measure repodivergence.Measure) *frontendv1.RosterOpenRowSpace {
+// one-shots' the lead's id as their key and their count (spaceMembers).
+// Every kind a node is drawn as a header for (openTree) but the merge
+// queue's, whose header is its queue's (queueSpace.header), is an arm; any
+// other is a resolver defect, and panics.
+func withSpaceKind(out *frontendv1.RosterOpenRowSpace, node openNode, measure repodivergence.Measure) *frontendv1.RosterOpenRowSpace {
+	space, lead := node.space, node.ws.ID
 	switch space.kind {
 	case wsm.SpaceRepository:
 		out.Kind = &frontendv1.RosterOpenRowSpace_Repository{Repository: &frontendv1.RosterOpenRowSpaceRepository{
 			Key: repoKey(space.repo), Divergence: repoDivergence(measure)}}
 	case wsm.SpaceSubsection:
 		out.Kind = &frontendv1.RosterOpenRowSpace_Subsection{Subsection: &frontendv1.RosterOpenRowSpaceSubsection{
-			Key: &frontendv1.RosterSubsectionKey{SubsectionId: string(lead)}}}
+			Key:   &frontendv1.RosterSubsectionKey{SubsectionId: string(lead)},
+			Count: &frontendv1.RosterOpenRowSpaceSubsectionCount{Members: spaceMembers(node)}}}
 	case wsm.SpaceOneShots:
 		out.Kind = &frontendv1.RosterOpenRowSpace_OneShots{OneShots: &frontendv1.RosterOpenRowSpaceOneShots{
-			Key: &frontendv1.RosterSubsectionKey{SubsectionId: string(lead)}}}
+			Key:   &frontendv1.RosterSubsectionKey{SubsectionId: string(lead)},
+			Count: &frontendv1.RosterOpenRowSpaceOneShotsCount{Members: spaceMembers(node)}}}
 	default:
 		panic(fmt.Sprintf("sidebar: a header drawn for a space of kind %q", space.kind))
 	}
@@ -447,28 +464,144 @@ func repoGroupHeader(repo wsm.Repository) *frontendv1.RosterMergedRepoGroupHeade
 	return &frontendv1.RosterMergedRepoGroupHeader{Label: &frontendv1.RosterLabel{Text: repo.Name}}
 }
 
-// backlogSection resolves the backlog: the open workspaces
-// the user hid (SetWorkspaceBacklogged), which have NO TAB. Its rows are all
-// top-level, since a move into the backlog clears the workspace's parent
-// (wsm's backlogRow, owner ruling 2026-12-01), so no row nests; they go in
-// HIDE ORDER, the latest hide first (sortBackloggedNewestFirst, owner request
-// 2026-10-13), and its count is the rows it draws.
+// backlogSection resolves the backlog: the open workspaces the user hid
+// (SetWorkspaceBacklogged), which have NO TAB. Its rows are all top-level,
+// since a move into the backlog clears the workspace's parent (wsm's
+// backlogRow, owner ruling 2026-12-01), so no row nests. They are grouped as
+// the Open section's are (A1, A2, A17; backlogSpaces), and the flat
+// `backlog_rows` is that grouping's walk; within each group they go in HIDE
+// ORDER, the latest hide first (sortBackloggedNewestFirst, owner request
+// 2026-10-13). Its count is the rows it draws.
 func (r *resolver) backlogSection(backlogged []wsm.Workspace, rc rowContext, log dlog.Logger) *frontendv1.RosterBacklogSection {
 	log = log.With(dlog.Context{"section": "backlog"})
-	rows := &frontendv1.RosterBacklogRows{}
-	for _, ws := range sortBackloggedNewestFirst(backlogged) {
-		rows.Rows = append(rows.Rows, &frontendv1.RosterBacklogRow{Row: r.row(ws, rc, log)})
+	spaces, walk, orphans := backlogSpaces(r.state.reg, sortBackloggedNewestFirst(backlogged))
+	r.assertRepositoryInvariant(orphans, "daemon.sidebar.backlog", "the Backlog", log)
+	rows := make(map[ids.WorkspaceID]*frontendv1.RosterBacklogRow, len(walk))
+	flat := &frontendv1.RosterBacklogRows{}
+	for _, ws := range walk {
+		row := &frontendv1.RosterBacklogRow{Row: r.row(ws, rc, log)}
+		rows[ws.ID] = row
+		flat.Rows = append(flat.Rows, row)
 	}
 	if r.state.reg.View.Shown == wsm.ShowsBacklog {
-		numberBacklog(rows.Rows)
+		numberBacklog(flat.Rows)
 	}
 	section := &frontendv1.RosterBacklogSection{
-		Header:      sectionHeader(BacklogSectionLabel, len(rows.GetRows())),
-		BacklogRows: rows,
+		Header:      sectionHeader(BacklogSectionLabel, len(flat.GetRows())),
+		BacklogRows: flat,
+		Spaces:      spaces.message(rows),
 	}
 	setBacklogFold(section, r.state.reg.View.BacklogFolded)
 	setBacklogHeight(section, r.state.reg.View.BacklogHeight)
 	return section
+}
+
+// backlogGrouping is the Backlog's grouping before its rows are built: one
+// group per repository holding a backlogged workspace.
+type backlogGrouping []backlogRepository
+
+// backlogRepository is one repository's backlogged workspaces: its loose
+// ones, then each of its subsections'.
+type backlogRepository struct {
+	repo        wsm.Repository
+	loose       []wsm.Workspace
+	subsections []backlogSubsection
+}
+
+// backlogSubsection is one subsection's backlogged workspaces.
+type backlogSubsection struct {
+	sub     wsm.Subsection
+	members []wsm.Workspace
+}
+
+// backlogSpaces groups BACKLOGGED, already in hide order, by REG's
+// repositories and subsections through the arrangement the Open section is
+// drawn from (arrange): repositories in their stored order; in each, its
+// loose workspaces first (in no subsection), then its subsections in their
+// order with the one-shots space last, each group in hide order and each
+// subsection holding none left out. A REPOSITORY ALWAYS DRAWS ITS LOOSE ROWS
+// BEFORE ITS SUBSECTIONS, here as in the Open section (wsm.Walk). Every
+// subsection a workspace names is one REG carries (assertArrangement fails
+// hard otherwise), and a deleted subsection's workspaces were filed under
+// their repository, so they are loose. It answers the grouping, its walk
+// (every grouped workspace in drawn order), and the workspaces whose
+// repository REG does not hold, by repository, which no group draws.
+func backlogSpaces(reg Registry, backlogged []wsm.Workspace) (backlogGrouping, []wsm.Workspace, map[ids.RepoID][]wsm.Workspace) {
+	hidden := make(map[ids.WorkspaceID]int, len(backlogged))
+	for i, ws := range backlogged {
+		hidden[ws.ID] = i
+	}
+	byHide := func(in []wsm.Workspace) []wsm.Workspace {
+		out := slices.Clone(in)
+		slices.SortStableFunc(out, func(a, b wsm.Workspace) int { return hidden[a.ID] - hidden[b.ID] })
+		return out
+	}
+	arranged, orphans := arrange(reg, backlogged)
+	var out backlogGrouping
+	var walk []wsm.Workspace
+	for _, placed := range arranged {
+		group := backlogRepository{repo: placed.repo}
+		var oneShots *backlogSubsection
+		for _, b := range placed.buckets {
+			switch {
+			case len(b.workspaces) == 0:
+			case b.subsection == nil:
+				group.loose = byHide(append(group.loose, b.workspaces...))
+			case b.subsection.OneShots:
+				oneShots = &backlogSubsection{sub: *b.subsection, members: byHide(b.workspaces)}
+			default:
+				group.subsections = append(group.subsections, backlogSubsection{sub: *b.subsection, members: byHide(b.workspaces)})
+			}
+		}
+		if oneShots != nil {
+			group.subsections = append(group.subsections, *oneShots)
+		}
+		if len(group.loose) == 0 && len(group.subsections) == 0 {
+			continue
+		}
+		walk = append(walk, group.loose...)
+		for _, held := range group.subsections {
+			walk = append(walk, held.members...)
+		}
+		out = append(out, group)
+	}
+	return out, walk, orphans
+}
+
+// message states the grouping (frontend.v1.RosterBacklogSpaces), each
+// workspace drawn as its row in ROWS, the very row the flat list carries.
+func (g backlogGrouping) message(rows map[ids.WorkspaceID]*frontendv1.RosterBacklogRow) *frontendv1.RosterBacklogSpaces {
+	rowsOf := func(workspaces []wsm.Workspace) []*frontendv1.RosterBacklogRow {
+		out := make([]*frontendv1.RosterBacklogRow, 0, len(workspaces))
+		for _, ws := range workspaces {
+			out = append(out, rows[ws.ID])
+		}
+		return out
+	}
+	out := &frontendv1.RosterBacklogSpaces{}
+	for _, group := range g {
+		repo := &frontendv1.RosterBacklogRepository{
+			Header: &frontendv1.RosterBacklogRepositoryHeader{
+				Key:  repoKey(group.repo),
+				Name: &frontendv1.RosterBacklogRepositoryName{Text: group.repo.Name},
+			},
+			Rows: rowsOf(group.loose),
+		}
+		for _, held := range group.subsections {
+			header := &frontendv1.RosterBacklogSubsectionHeader{
+				Name:  &frontendv1.RosterBacklogSubsectionName{Text: held.sub.Name},
+				Count: &frontendv1.RosterBacklogSubsectionCount{Members: uint32(len(held.members))},
+			}
+			if held.sub.OneShots {
+				header.Kind = &frontendv1.RosterBacklogSubsectionHeader_OneShots{OneShots: &frontendv1.RosterBacklogSubsectionKindOneShots{}}
+			} else {
+				header.Kind = &frontendv1.RosterBacklogSubsectionHeader_Subsection{Subsection: &frontendv1.RosterBacklogSubsectionKindSubsection{}}
+			}
+			repo.Subsections = append(repo.Subsections, &frontendv1.RosterBacklogSubsection{Header: header, Rows: rowsOf(held.members)})
+		}
+		out.Repositories = append(out.Repositories, repo)
+	}
+	return out
 }
 
 // closedRows resolves the closed list: the closed workspaces that never

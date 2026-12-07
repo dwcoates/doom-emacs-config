@@ -149,7 +149,7 @@ const openLeadOfASubsectionW = `w.leads IN ('subsection', 'one_shots') AND NOT w
 // the subsections that stand (openSubsectionLeadW).
 const openSubsectionLeadsWhere = openLeadOfASubsectionW + ` AND ` + openSubsectionLeadW
 
-// scanLeadSubsection reads a Subsection, all but its Slot, from a row of
+// scanLeadSubsection reads a Subsection from a row of
 // leadSubsectionColumns and openSubsectionLeadW, its Place the lead's own.
 func scanLeadSubsection(row interface{ Scan(...any) error }) (Subsection, error) {
 	var (
@@ -168,13 +168,6 @@ func scanLeadSubsection(row interface{ Scan(...any) error }) (Subsection, error)
 	return sub, nil
 }
 
-// unsectionedRootPlaceAfterQuery answers the place of a repository's first
-// root in no subsection whose place is past a given one: where a subsection
-// standing at that place stands in the walk (Subsection.Slot).
-const unsectionedRootPlaceAfterQuery = `SELECT MIN(place) FROM workspaces
-  WHERE repo_id = ? AND place > ? AND kind = 'repository' AND leads NOT IN ('subsection', 'one_shots', 'merge_queue')
-  AND ` + readParentColumn + ` IS NULL AND ` + rootSubsectionColumn + ` IS NULL`
-
 // spaceQuerier reads rows and single rows: a transaction or the store's
 // handle.
 type spaceQuerier interface {
@@ -184,23 +177,15 @@ type spaceQuerier interface {
 
 // leadSubsections loads the subsections whose leads WHERE selects (over
 // `workspaces AS w`, with ARGS), ordered by repository and then by each
-// repository's order, each read off its lead's row: its Slot the place of
-// the first unsectioned root after its lead, and its Place its ordinal among
-// its repository's standing subsections (0 for a built-in space that does not
-// stand, holding no member).
+// repository's order, each read off its lead's row: its Place its ordinal
+// among its repository's standing subsections (0 for a built-in space that
+// does not stand, holding no member).
 func leadSubsections(ctx context.Context, q spaceQuerier, where string, args ...any) ([]Subsection, error) {
 	subs, err := sqlrows.ListRows(ctx, q, `SELECT `+leadSubsectionColumns+`, `+openSubsectionLeadW+` FROM workspaces AS w WHERE `+where+` ORDER BY w.repo_id, w.place`, scanLeadSubsection, args...)
 	if err != nil {
 		return nil, err
 	}
 	for i := range subs {
-		var slot sql.NullInt64
-		if err := q.QueryRowContext(ctx, unsectionedRootPlaceAfterQuery, subs[i].Repo, subs[i].Place).Scan(&slot); err != nil {
-			return nil, fmt.Errorf("wsm: read where subsection %s stands: %w", subs[i].ID, err)
-		}
-		if slot.Valid {
-			subs[i].Slot = &slot.Int64
-		}
 		var ordinal int64
 		if subs[i].stands {
 			if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM workspaces AS w WHERE w.repo_id = ? AND w.place <= ? AND `+openSubsectionLeadsWhere,
