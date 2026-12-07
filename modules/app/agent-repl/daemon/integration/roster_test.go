@@ -174,7 +174,9 @@ func TestASubsectionMovedBeforeAWorkspaceIsRefusedAndTheRowsStayFirst(t *testing
 	}
 	awaitRoster(t, d, roster, "the rows above the subsection", func(r *frontendv1.RosterPush) bool {
 		entries := r.GetWorkspaces().GetRepository().GetSpaces()[0].GetChildren()
-		return len(entries) == 4 && entries[3].GetSpace().GetSubsection().GetKey().GetSubsectionId() == created.GetId() &&
+		// The repository's merge queue space, drawn members or not, stands last.
+		return len(entries) == 5 && entries[3].GetSpace().GetSubsection().GetKey().GetSubsectionId() == created.GetId() &&
+			entries[4].GetSpace().GetMergeQueue() != nil &&
 			sameOrder(tabBarIDs(r), []string{order[0], order[1], order[2], order[3]})
 	})
 }
@@ -212,7 +214,13 @@ func TestFoldingASubsectionFoldsItsWorkspacesTabs(t *testing.T) {
 		t.Fatalf("UpdateSidebarView = (%v, %v), want success", resp, err)
 	}
 	awaitRoster(t, d, roster, "the subsection collapsed and b's tab folded", func(r *frontendv1.RosterPush) bool {
-		subs := rosterwalk.MemberSpaces(r.GetWorkspaces().GetRepository().GetSpaces()[0])
+		// The repository's merge queue space, drawn members or not, is no subsection.
+		var subs []*frontendv1.RosterOpenRow
+		for _, space := range rosterwalk.MemberSpaces(r.GetWorkspaces().GetRepository().GetSpaces()[0]) {
+			if space.GetSpace().GetSubsection() != nil {
+				subs = append(subs, space)
+			}
+		}
 		if len(subs) != 1 || subs[0].GetChildrenFold().GetCollapsed() == nil {
 			return false
 		}
