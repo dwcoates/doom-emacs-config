@@ -235,6 +235,63 @@ func TestRunTestsHandsEachRunsUnitVerdictsToTheQueuesRaceDetection(t *testing.T)
 	}
 }
 
+func TestRunTestsReadsARunsPassesForRacesUnderTheDaemonsLifetime(t *testing.T) {
+	tests := []struct {
+		name string
+		// end ends the run: the caller leaving, or the daemon exiting.
+		end       func(h *harness, leave context.CancelFunc)
+		wantEnded bool
+	}{
+		{name: "a caller that left still has its passes read", end: func(_ *harness, leave context.CancelFunc) { leave() }},
+		{name: "the daemon's exit ends the read", wantEnded: true, end: func(h *harness, _ context.CancelFunc) {
+			if err := h.Server.(*server).Close(); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: a run that passed a unit, then lasts until its context
+			// ends.
+			h := newHarness(t)
+			ref := testsWorkspace(t, h, testsDeploy)
+			digest := "d1"
+			unit := &testrunv1.TestRunUnitEnded{UnitId: "daemon:x#00", Suite: "daemon", InputsDigest: &digest, Verdict: &testrunv1.TestRunUnitEnded_Passed{Passed: &testrunv1.TestRunUnitPassed{}}}
+			h.Tests.events = []*testrunv1.TestRunEvent{{Event: &testrunv1.TestRunEvent_UnitEnded{UnitEnded: unit}}}
+			h.Tests.running = make(chan struct{})
+			h.Merge.observing = make(chan fakeObservedRun, 1)
+			ctx, leave := context.WithCancel(context.Background())
+			defer leave()
+			stream, err := h.Client.RunTests(ctx, connect.NewRequest(&agentreplv1.RunTestsRequest{Workspace: ref, Run: oneHarness(), Requester: agent()}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer stream.Close()
+			if !stream.Receive() || stream.Msg().GetEvent().GetUnitEnded() == nil {
+				t.Fatalf("first frame = %v (%v), want the run's passed unit", stream.Msg(), stream.Err())
+			}
+
+			// Act
+			tt.end(h, leave)
+
+			// Assert. Bound: the same 2s the caller's departure record is
+			// awaited under (TestRunTestsWhoseCallerLeftIsStoppedWithoutAnError);
+			// the fake run ends the instant its context does.
+			select {
+			case run := <-h.Merge.observing:
+				if len(run.units) != 1 || !proto.Equal(run.units[0], unit) {
+					t.Fatalf("observed %+v, want the run's passed unit", run)
+				}
+				if (run.ended != nil) != tt.wantEnded {
+					t.Fatalf("the observation's context ended with %v, want ended: %v", run.ended, tt.wantEnded)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("the run's passes were not read for races within 2s")
+			}
+		})
+	}
+}
+
 func TestRunTestsRefuses(t *testing.T) {
 	cases := []struct {
 		name  string
