@@ -7717,9 +7717,7 @@ bubble-body.bubble-body { display: block; }
 .footer-column-header[data-column="duration"],
 .footer-column-header[data-column="model"],
 .pfooter-sheet[data-panel="children"] > .footer-columns > .footer-row-tokens,
-.pfooter-sheet[data-panel="children"] > .footer-panel-header > .footer-column-header[data-column="tokens"],
-.pfooter-sheet[data-panel="children"] > .footer-columns > .footer-row-summary,
-.pfooter-sheet[data-panel="children"] > .footer-panel-header > .footer-column-header[data-column="summary"] {
+.pfooter-sheet[data-panel="children"] > .footer-columns > .footer-row-summary {
   /* LONGHANDS, as the strip's partition writes them: a `var()` inside the
      shorthand is not readable back through `getComputedStyle` under jsdom. */
   border-left-width: 1px;
