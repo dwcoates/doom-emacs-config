@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
@@ -51,7 +53,72 @@ func (v *verbs) FoldSpace(ctx context.Context, lead ids.WorkspaceID, folded bool
 		log.Error(opFoldChildren, "could not read the workspace whose space is folded; nothing was recorded", dlog.Context{"cause": err.Error()})
 		return fmt.Errorf("fold the space of %q: read the workspace: %w", lead, err)
 	}
-	return v.foldTabs(ctx, log, v.spaceFold(ctx, record, folded))
+	if err := v.foldTabs(ctx, log, v.spaceFold(ctx, record, folded)); err != nil {
+		return err
+	}
+	if folded {
+		return nil
+	}
+	return v.collapseOffPath(ctx, log, record)
+}
+
+// collapseOffPath keeps the sidebar's ONE EXPANDED PATH (owner request,
+// 2026-12-07): after the space LEAD is expanded, every other expanded space
+// that is neither LEAD, above it (its parents, its subsection's lead, its
+// repository's lead) nor below it is collapsed, so expanding a space at the same or a
+// higher level closes the view expanded before. A space is a lead or a
+// parent with members. Each is collapsed through the one fold path, but it
+// KEEPS THE SELECTION: the sweep never selects another space's lead over
+// the current workspace, which a surfaced row keeps in sight.
+func (v *verbs) collapseOffPath(ctx context.Context, log dlog.Logger, lead wsm.Workspace) error {
+	all, err := v.deps.DB.ListWorkspaces(ctx)
+	if err != nil {
+		log.Error(opFoldChildren, "could not list the workspaces to collapse the spaces off the expanded path", dlog.Context{"cause": err.Error(), "expanded": string(lead.ID)})
+		return fmt.Errorf("collapse the spaces off the path of %q: list the workspaces: %w", lead.ID, err)
+	}
+	byID := make(map[ids.WorkspaceID]wsm.Workspace, len(all))
+	parents := map[ids.WorkspaceID]bool{}
+	for _, ws := range all {
+		byID[ws.ID] = ws
+		if ws.Parent != nil {
+			parents[*ws.Parent] = true
+		}
+	}
+	onPath := map[ids.WorkspaceID]bool{}
+	for at, ok := lead, true; ok && !onPath[at.ID]; {
+		onPath[at.ID] = true
+		if at.Parent == nil {
+			break
+		}
+		at, ok = byID[*at.Parent]
+	}
+	// below reports whether ws sits under lead: a deeper space stays as it
+	// was, so the fold the user left inside a space comes back with it.
+	below := func(ws wsm.Workspace) bool {
+		for seen := 0; ws.Parent != nil && seen <= len(all); seen++ {
+			if *ws.Parent == lead.ID {
+				return true
+			}
+			ws = byID[*ws.Parent]
+		}
+		return false
+	}
+	var sweep []wsm.Workspace
+	for _, ws := range all {
+		if onPath[ws.ID] || below(ws) || ws.Closed || ws.ChildrenFolded || (ws.Leads == "" && !parents[ws.ID]) {
+			continue
+		}
+		sweep = append(sweep, ws)
+	}
+	slices.SortFunc(sweep, func(a, b wsm.Workspace) int { return strings.Compare(string(a.ID), string(b.ID)) })
+	for _, ws := range sweep {
+		spec := v.spaceFold(ctx, ws, true)
+		spec.keepSelection = true
+		if err := v.foldTabs(ctx, log.With(dlog.Context{"swept_for": string(lead.ID), "swept": string(ws.ID)}), spec); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // spaceFold is the fold of the space LEAD leads as a foldTabsSpec, by the kind
@@ -111,6 +178,10 @@ type foldTabsSpec struct {
 	// lead is the workspace that leads the space: a collapse over the current
 	// workspace selects it (recordFold).
 	lead ids.WorkspaceID
+	// keepSelection is a collapse that never moves the selection: the sweep
+	// of the one expanded path (collapseOffPath). The current workspace is
+	// neither covered by it nor stood down, and no lead is selected over it.
+	keepSelection bool
 }
 
 // foldTabs is THE ONE PATH OF A FOLD THAT HIDES TABS: the fold recorded, the
@@ -150,7 +221,7 @@ func (v *verbs) foldTabs(ctx context.Context, log dlog.Logger, spec foldTabsSpec
 	for _, ws := range workspaces {
 		// A TOP-PRIORITY WORKSPACE STAYS VISIBLE UNDER A FOLD
 		// (wsm.Workspace.TopPriority), so the fold neither hides nor stands it down.
-		if !members.StandsDown(ws) || ws.TopPriority() {
+		if !members.StandsDown(ws) || ws.TopPriority() || (spec.keepSelection && ws.Current) {
 			continue
 		}
 		hidden = append(hidden, string(ws.ID))
@@ -190,7 +261,7 @@ func (v *verbs) recordFold(ctx context.Context, log dlog.Logger, spec foldTabsSp
 		}
 		members = spec.members(listed)
 		for _, ws := range listed {
-			if !ws.Current || !members.HoldsCurrent(&ws) {
+			if spec.keepSelection || !ws.Current || !members.HoldsCurrent(&ws) {
 				continue
 			}
 			if err := v.selectLeadOverCurrent(ctx, log, spec, ws.ID); err != nil {
