@@ -748,6 +748,20 @@ message RosterOpenRowSpaceSubsection {
   // by agentrepl.v1.ArrangeSidebar (a rename, a move, a delete, a drop into
   // it). It is the lead workspace's id.
   RosterSubsectionKey key = 1;
+  // THE SPACE'S COUNT, drawn bare after the header's name ("Release notes 2"),
+  // folded or not: how many members the space holds, every row drawn
+  // directly in it, hidden by its fold or not. Always set by this build;
+  // UNSET from a daemon of the previous build, whose header the page draws
+  // with no count through a handover. Never read off the fold indicator
+  // (RosterOpenRow.fold_hides), which counts only what a fold hides.
+  RosterOpenRowSpaceSubsectionCount count = 2;
+}
+
+// How many members a subsection's space holds.
+message RosterOpenRowSpaceSubsectionCount {
+  // The members, every row drawn directly in the space. 0 for a subsection
+  // that holds none, which is still drawn.
+  uint32 members = 1;
 }
 
 // The one-shots space.
@@ -755,6 +769,19 @@ message RosterOpenRowSpaceOneShots {
   // The space's stable identity, echoed back as agentrepl.v1.SubsectionRef as a
   // subsection's is. It is the lead workspace's id.
   RosterSubsectionKey key = 1;
+  // THE SPACE'S COUNT, drawn bare after the header's name ("One-shots 2"),
+  // folded or not: how many members the space holds, every row drawn
+  // directly in it, hidden by its fold or not. Always set by this build;
+  // UNSET from a daemon of the previous build, whose header the page draws
+  // with no count through a handover.
+  RosterOpenRowSpaceOneShotsCount count = 2;
+}
+
+// How many members the one-shots space holds.
+message RosterOpenRowSpaceOneShotsCount {
+  // The members, every row drawn directly in the space. Never 0: the
+  // one-shots space is drawn only while it holds a member.
+  uint32 members = 1;
 }
 
 // THE MERGE QUEUE'S SPACE: a subsection at the bottom of its repository,
@@ -1931,17 +1958,26 @@ message RosterMergedRepoGroupHeader {
 // A SECTION WITH NO ROWS IS NOT DRAWN: the wire always carries it, and the
 // client leaves it out of the rail until a workspace is backlogged.
 //
-// Its rows are nested by branch lineage among the backlogged workspaces alone,
-// as a repository section's are among its own, so a backlogged family keeps its
-// shape. Clicking a row here asks SetWorkspaceBacklogged to show it again.
+// Its rows are grouped as the Open section's are, by repository and by space
+// (`spaces`), and no row nests: a move into the backlog clears the workspace's
+// parent. Clicking a row here asks SetWorkspaceBacklogged to show it again.
 message RosterBacklogSection {
   // The label and the count a folded section draws beside it.
   RosterSectionHeader header = 1;
   // `rows` (field 2) is RETIRED and reserved: the group draws a summary, never rows.
   reserved 2;
   reserved "rows";
-  // The backlogged workspaces, the latest hide first.
+  // The backlogged workspaces in the order `spaces` draws them, flat: each
+  // repository's in turn, its loose rows before its subsections', and the
+  // latest hide first within each. Read by a page of the previous build and
+  // by Emacs, which draw no grouping. The rows are the very rows `spaces`
+  // carries, key numbers included.
   RosterBacklogRows backlog_rows = 5;
+  // THE BACKLOG GROUPED AS THE OPEN SECTION IS (A1, A2, A17): the same rows
+  // as `backlog_rows`, under their repository's header and their space's.
+  // Always set by this build; UNSET from a daemon of the previous build,
+  // whose Backlog the page draws flat from `backlog_rows` through a handover.
+  optional RosterBacklogSpaces spaces = 8;
   // WHETHER THE SECTION IS FOLDED. DAEMON-HELD (UpdateSidebarView), so every
   // page draws the same fold. It folds the SIDEBAR's rows only: a backlogged
   // workspace is off the Emacs tab bar whichever arm is set. Never folded or
@@ -1963,6 +1999,97 @@ message RosterBacklogSection {
     // The Backlog section shows the number of lines the user dragged it to.
     RosterBacklogSectionSized sized = 7;
   }
+}
+
+// ---- The Backlog's grouping: repositories and their spaces ----
+
+// THE BACKLOG'S ROWS UNDER THEIR REPOSITORIES AND SPACES, drawn as the Open
+// section draws its own: a repository's header over its loose rows, then each
+// of its subsections' headers over theirs. No header here is a lead's row: a
+// space's lead is open, and drawn in the Open section. The headers select
+// nothing and fold nothing.
+message RosterBacklogSpaces {
+  // One group per repository holding a backlogged workspace, in the
+  // repositories' stored order (agentrepl.v1.ArrangeSidebar). A repository
+  // with no backlogged workspace has no group.
+  repeated RosterBacklogRepository repositories = 1;
+}
+
+// One repository's backlogged workspaces: its header, its loose rows, then its
+// subsections. A REPOSITORY ALWAYS DRAWS ITS LOOSE ROWS BEFORE ITS
+// SUBSECTIONS, here as in the Open section.
+message RosterBacklogRepository {
+  // The repository's header, drawn as the Open section's repository header.
+  RosterBacklogRepositoryHeader header = 1;
+  // The backlogged workspaces in no subsection, the latest hide first. A
+  // workspace whose subsection no longer exists, or that never had one, is
+  // a loose row of its repository.
+  repeated RosterBacklogRow rows = 2;
+  // Each subsection holding a backlogged workspace, in the repository's
+  // subsection order, the one-shots space last. A subsection with no
+  // backlogged workspace is not listed.
+  repeated RosterBacklogSubsection subsections = 3;
+}
+
+// The header of a repository's group in the Backlog.
+message RosterBacklogRepositoryHeader {
+  // The repository the group is of.
+  RosterRepoKey key = 1;
+  // The repository's name, drawn as the header's label.
+  RosterBacklogRepositoryName name = 2;
+}
+
+// A repository's name, as a Backlog repository header draws it.
+message RosterBacklogRepositoryName {
+  // The repository's name. Never empty.
+  string text = 1;
+}
+
+// One subsection's backlogged workspaces, under its header.
+message RosterBacklogSubsection {
+  // The subsection's header, drawn as the Open section's subsection header.
+  RosterBacklogSubsectionHeader header = 1;
+  // Its backlogged workspaces, the latest hide first. Never empty.
+  repeated RosterBacklogRow rows = 2;
+}
+
+// The header of a subsection's group in the Backlog: its name, its kind's
+// look, and its count.
+message RosterBacklogSubsectionHeader {
+  // The subsection's name, drawn as the header's label.
+  RosterBacklogSubsectionName name = 1;
+  // WHICH KIND OF SUBSECTION IT IS, which chooses the header's look as the
+  // Open section's does. Exactly one arm is set; unset is malformed.
+  oneof kind {
+    // A subsection the user or an agent made: drawn plain.
+    RosterBacklogSubsectionKindSubsection subsection = 2;
+    // The repository's built-in one-shots space: ringed in grey, the
+    // one-shot mark before its name.
+    RosterBacklogSubsectionKindOneShots one_shots = 3;
+  }
+  // The group's count, drawn bare after the header's name.
+  RosterBacklogSubsectionCount count = 4;
+}
+
+// A subsection's name, as a Backlog subsection header draws it.
+message RosterBacklogSubsectionName {
+  // The subsection's name. Never empty.
+  string text = 1;
+}
+
+// A subsection the user or an agent made. DELIBERATELY EMPTY: the arm is the
+// fact.
+message RosterBacklogSubsectionKindSubsection {}
+
+// The repository's built-in one-shots space. DELIBERATELY EMPTY: the arm is
+// the fact.
+message RosterBacklogSubsectionKindOneShots {}
+
+// How many backlogged workspaces a subsection's group holds.
+message RosterBacklogSubsectionCount {
+  // Its rows. Never 0: a subsection with no backlogged workspace is not
+  // listed.
+  uint32 members = 1;
 }
 
 // An expanded backlog. DELIBERATELY EMPTY: the arm is the fact.
@@ -2677,16 +2804,14 @@ message RosterRowWhen {
   }
 }
 
-// When the workspace was moved into the backlog, in epoch
-// MILLISECONDS. Set for exactly the rows the backlog draws.
+// When the workspace was moved into the backlog, in epoch MILLISECONDS, and
+// when its prompt cache lapses, while the daemon knows it.
 //
-// A BACKLOGGED WORKSPACE'S KEEP-ALIVES ARE HELD, so its prompt cache lapses on its
-// own clock (the daemon sends them no more, 2026-10-13). When the daemon knows that
-// moment, `cache` carries it and the column COUNTS DOWN to it ("12m 34s"),
-// reading "cold cache" once it is reached, on a continuous green-to-red
-// gradient: green an hour or more out, the deepest red at the lapse. Unset,
-// the daemon knows no lapse (the session was stood down before it stated one,
-// or never ran), and the column counts up from `at_ms` as before.
+// THIS BUILD SENDS NO ROW THIS ARM: a backlogged row is the standard row
+// (A17), whose column is the turn clock (`turn_running`, `no_turn_running`).
+// Only a daemon of the previous build sends it, through a handover, and the
+// page then draws the hide's age as a bare duration, the lapse nowhere. The
+// arm is retired once no deployed daemon sends it.
 message RosterRowWhenBacklogged {
   int64 at_ms = 1;
   optional RosterRowWhenBackloggedCache cache = 2;

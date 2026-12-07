@@ -1483,6 +1483,24 @@ TAB is the tab's JSON member, untabbed by default."
                             :kind)
                  '(:arm :one-shots :value (:key (:subsection-id "o1"))))))
 
+(ert-deftest agent-repl-test-wire-roster-space-accepts-a-subsection-count ()
+  "A subsection's count is accepted and not decoded."
+  (should (equal (plist-get (agent-repl-test-wire-roster--decode
+                             #'agent-repl-wire-decode-roster-open-row-space
+                             (agent-repl-test-wire-roster--space
+                              ",\"subsection\":{\"key\":{\"subsectionId\":\"s1\"},\"count\":{\"members\":2}}"))
+                            :kind)
+                 '(:arm :subsection :value (:key (:subsection-id "s1"))))))
+
+(ert-deftest agent-repl-test-wire-roster-space-accepts-a-one-shots-count ()
+  "The one-shots space's count is accepted and not decoded."
+  (should (equal (plist-get (agent-repl-test-wire-roster--decode
+                             #'agent-repl-wire-decode-roster-open-row-space
+                             (agent-repl-test-wire-roster--space
+                              ",\"oneShots\":{\"key\":{\"subsectionId\":\"o1\"},\"count\":{\"members\":1}}"))
+                            :kind)
+                 '(:arm :one-shots :value (:key (:subsection-id "o1"))))))
+
 (ert-deftest agent-repl-test-wire-roster-space-decodes-the-merge-queue ()
   "The merge queue's space is its empty arm."
   (should (equal (plist-get (agent-repl-test-wire-roster--decode
@@ -1972,6 +1990,16 @@ TAB is the tab's JSON member, untabbed by default."
                  '(:header (:label (:text "Backlog") :count (:workspaces 1))
                    :backlog-rows (:rows nil)
                    :fold (:arm :collapsed :value nil)))))
+
+(ert-deftest agent-repl-test-wire-roster-a-backlog-accepts-its-spaces ()
+  "The backlog's grouped `spaces' are accepted and not decoded."
+  (should (equal (agent-repl-test-wire-roster--decode
+                  #'agent-repl-wire-decode-roster-backlog-section
+                  (concat "{\"header\":{\"label\":{\"text\":\"Backlog\"},\"count\":{\"workspaces\":0}},"
+                          "\"backlogRows\":{\"rows\":[]},\"spaces\":{\"repositories\":[]},\"expanded\":{}}"))
+                 '(:header (:label (:text "Backlog") :count (:workspaces 0))
+                   :backlog-rows (:rows nil)
+                   :fold (:arm :expanded :value nil)))))
 
 (ert-deftest agent-repl-test-wire-roster-a-backlog-without-a-fold-is-a-breach ()
   "The backlog's fold is never unset on the wire."
