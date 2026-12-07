@@ -70,6 +70,18 @@ func TestHoverOfStampsEveryHoverableKind(t *testing.T) {
 			want: hoverStamp("Prompt", 0, 0),
 		},
 		{
+			name: "a turn's ending, at the instant it ended",
+			row:  &frontendv1.FeedRow{Row: &frontendv1.FeedRow_TurnEnded{TurnEnded: &frontendv1.FeedTurnEnded{EndedAtMs: 5_000}}},
+			want: hoverStamp("Turn ended", 0, 5_000),
+		},
+		{
+			name: "a child, over its runtime",
+			row: &frontendv1.FeedRow{Row: &frontendv1.FeedRow_Child{Child: &frontendv1.FeedChild{Head: &frontendv1.FeedChildHead{
+				Runtime: &frontendv1.FeedChildRuntime{StartedAtMs: 1_000, EndedAtMs: proto.Int64(4_000)},
+			}}}},
+			want: hoverStamp("Child", 1_000, 4_000),
+		},
+		{
 			name: "a settled response, restating its usage stamp",
 			row: activity(&frontendv1.FeedTurnActivity{Unit: &frontendv1.FeedTurnActivity_Response{Response: &frontendv1.FeedResponse{
 				Usage: &frontendv1.FeedResponseUsageStamp{Text: "2.1k", AtMs: 9_000, StartedAtMs: 3_000, Heat: heat},
@@ -208,7 +220,6 @@ func TestHoverOfStampsNothingOnAKindThatShowsNothing(t *testing.T) {
 		name string
 		row  *frontendv1.FeedRow
 	}{
-		{name: "a turn's ending", row: &frontendv1.FeedRow{Row: &frontendv1.FeedRow_TurnEnded{TurnEnded: &frontendv1.FeedTurnEnded{EndedAtMs: 5}}}},
 		{name: "a separation", row: &frontendv1.FeedRow{Row: &frontendv1.FeedRow_Separation{Separation: &frontendv1.FeedSessionSeparation{}}}},
 		{name: "an artifact", row: activity(&frontendv1.FeedTurnActivity{Unit: &frontendv1.FeedTurnActivity_Artifact{Artifact: &frontendv1.FeedArtifact{}}})},
 		{name: "a merge tab", row: &frontendv1.FeedRow{Row: &frontendv1.FeedRow_MergeTab{MergeTab: &frontendv1.FeedMergeTab{}}}},
@@ -238,12 +249,44 @@ func TestRecordPromptSentKeepsTheFirstKnownInstant(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange.
-			f := &feedState{sentAtMs: map[string]int64{}}
+			f := &feedState{sentAtMs: map[string]int64{}, sentDrawn: map[string]bool{}}
 
 			// Act.
 			for _, at := range tc.ats {
 				recordPromptSent(f, "p", at)
 			}
+
+			// Assert.
+			if got := f.sentAtMs["p"]; got != tc.want {
+				t.Fatalf("sent = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestRecordPromptDrawnStandsInUntilTheEntryPlaceArrives(t *testing.T) {
+	tests := []struct {
+		name string
+		do   func(f *feedState)
+		want int64
+	}{
+		{name: "a draw outside any entry records the draw instant", do: func(f *feedState) { recordPromptDrawn(f, "p", 3_000) }, want: 3_000},
+		{name: "a second draw keeps the first", do: func(f *feedState) { recordPromptDrawn(f, "p", 3_000); recordPromptDrawn(f, "p", 4_000) }, want: 3_000},
+		{name: "the entry's place replaces the stand-in", do: func(f *feedState) { recordPromptDrawn(f, "p", 3_000); recordPromptSent(f, "p", 2_000) }, want: 2_000},
+		{name: "a known place is never replaced by a draw", do: func(f *feedState) { recordPromptSent(f, "p", 2_000); recordPromptDrawn(f, "p", 3_000) }, want: 2_000},
+		{name: "the entry's place, once replacing, stays", do: func(f *feedState) {
+			recordPromptDrawn(f, "p", 3_000)
+			recordPromptSent(f, "p", 2_000)
+			recordPromptSent(f, "p", 2_500)
+		}, want: 2_000},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			f := &feedState{sentAtMs: map[string]int64{}, sentDrawn: map[string]bool{}}
+
+			// Act.
+			tc.do(f)
 
 			// Assert.
 			if got := f.sentAtMs["p"]; got != tc.want {
@@ -363,7 +406,7 @@ func TestASubagentsCommissionIsHoverStampedWithTheInstantItsSpawnWasSent(t *test
 	}
 }
 
-func TestAPromptDrawnOutsideAnyEntryHasNoSentInstantUntilItsEntryDrawsIt(t *testing.T) {
+func TestAPromptDrawnOutsideAnyEntryHasTheInstantItWasDrawnUntilItsEntryDrawsIt(t *testing.T) {
 	// Arrange: the prompt queue's mirror of an accepted prompt, drawn before
 	// the conversation has the prompt's entry.
 	h := newHarness(t)
@@ -377,7 +420,7 @@ func TestAPromptDrawnOutsideAnyEntryHasNoSentInstantUntilItsEntryDrawsIt(t *test
 
 	// Assert.
 	got := []int64{mirrored.GetAtMs(), h.only(rootFeed()).GetHover().GetAtMs()}
-	if got[0] != 0 || got[1] != 42_000 {
-		t.Fatalf("sent instants (mirrored, drawn) = %v, want [0 42000]", got)
+	if got[0] == 0 || got[1] != 42_000 {
+		t.Fatalf("sent instants (mirrored, drawn) = %v, want [nonzero 42000]", got)
 	}
 }
