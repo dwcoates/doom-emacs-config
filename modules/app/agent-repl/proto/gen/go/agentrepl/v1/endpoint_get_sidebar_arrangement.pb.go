@@ -125,8 +125,9 @@ type ArrangedRepository struct {
 	Repository *v1.RepositoryRef      `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
 	// The repository's drawn name.
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// The repository's families in no subsection and its subsections, empty
-	// ones included, INTERLEAVED in drawn order.
+	// The repository's families in no subsection, THEN its subsections, empty
+	// ones included, in drawn order: a repository always draws its own
+	// families above all its subsections.
 	Entries       []*ArrangedEntry `protobuf:"bytes,5,rep,name=entries,proto3" json:"entries,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

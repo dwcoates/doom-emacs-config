@@ -138,7 +138,7 @@ func arrange(t *testing.T, d *harness.Daemon, req *agentreplv1.ArrangeSidebarReq
 	return resp.Msg.GetSuccess()
 }
 
-func TestASubsectionMovedBeforeAWorkspaceTakesItsTabsThere(t *testing.T) {
+func TestASubsectionMovedBeforeAWorkspaceIsRefusedAndTheRowsStayFirst(t *testing.T) {
 	t.Parallel()
 	// Arrange: the owner's example, a, b, c, then [foo: d] at the bottom.
 	d := viewInGroup(t, groupTabOrder)
@@ -163,16 +163,19 @@ func TestASubsectionMovedBeforeAWorkspaceTakesItsTabsThere(t *testing.T) {
 		}}})
 
 	// Act: the subsection, dragged onto the second workspace's line.
-	arrange(t, d, &agentreplv1.ArrangeSidebarRequest{Change: &agentreplv1.ArrangeSidebarRequest_MoveSubsection{
+	resp, err := d.Client().ArrangeSidebar(d.Ctx(), connect.NewRequest(&agentreplv1.ArrangeSidebarRequest{Change: &agentreplv1.ArrangeSidebarRequest_MoveSubsection{
 		MoveSubsection: &agentreplv1.ArrangeMoveSubsection{Subsection: created,
-			To: &agentreplv1.ArrangeMoveSubsection_BeforeWorkspace{BeforeWorkspace: refs[order[1]]}}}})
+			To: &agentreplv1.ArrangeMoveSubsection_BeforeWorkspace{BeforeWorkspace: refs[order[1]]}}}}))
 
-	// Assert: the sidebar draws it between the first two rows, and the tab
-	// bar walks its workspace there.
-	awaitRoster(t, d, roster, "the subsection between the first two rows", func(r *frontendv1.RosterPush) bool {
+	// Assert: refused on its arm, and the repository's own rows still stand
+	// above the subsection, on the sidebar and on the tab bar.
+	if err != nil || resp.Msg.GetError().GetRowsBeforeSubsections() == nil {
+		t.Fatalf("ArrangeSidebar = (%v, %v), want the rows_before_subsections refusal", resp, err)
+	}
+	awaitRoster(t, d, roster, "the rows above the subsection", func(r *frontendv1.RosterPush) bool {
 		entries := r.GetWorkspaces().GetRepository().GetSpaces()[0].GetChildren()
-		return len(entries) == 4 && entries[1].GetSpace().GetSubsection().GetKey().GetSubsectionId() == created.GetId() &&
-			sameOrder(tabBarIDs(r), []string{order[0], order[3], order[1], order[2]})
+		return len(entries) == 4 && entries[3].GetSpace().GetSubsection().GetKey().GetSubsectionId() == created.GetId() &&
+			sameOrder(tabBarIDs(r), []string{order[0], order[1], order[2], order[3]})
 	})
 }
 

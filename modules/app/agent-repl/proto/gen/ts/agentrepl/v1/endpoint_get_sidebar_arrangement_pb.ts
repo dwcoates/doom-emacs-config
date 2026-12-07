@@ -85,8 +85,9 @@ export type ArrangedRepository = Message<"agentrepl.v1.ArrangedRepository"> & {
   name: string;
 
   /**
-   * The repository's families in no subsection and its subsections, empty
-   * ones included, INTERLEAVED in drawn order.
+   * The repository's families in no subsection, THEN its subsections, empty
+   * ones included, in drawn order: a repository always draws its own
+   * families above all its subsections.
    *
    * @generated from field: repeated agentrepl.v1.ArrangedEntry entries = 5;
    */

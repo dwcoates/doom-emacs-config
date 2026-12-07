@@ -16,8 +16,9 @@ import (
 // lists the open workspaces in it:
 //
 //   - repository by repository, in the repositories' stored place;
-//   - inside one, its WALK (wsm.Walk): its families in no subsection and its
-//     subsections, interleaved as arranged;
+//   - inside one, its WALK (wsm.Walk): its families in no subsection, then
+//     its subsections (a repository always draws its own rows above all its
+//     subsections);
 //   - inside each run, roster order (sortWorkspaces).
 //
 // So every workspace of an earlier repository precedes every one of a later
@@ -73,9 +74,9 @@ func arrange(reg Registry, workspaces []wsm.Workspace) ([]repoArrangement, map[i
 }
 
 // walkBuckets files one repository's UNSECTIONED workspaces and its SUBS'
-// workspaces (BY_SUBSECTION) into its walk: each family of the unsectioned
-// ones stands where its top-level row's place puts it among the subsections
-// (wsm.Walk), consecutive families sharing one run.
+// workspaces (BY_SUBSECTION) into its walk (wsm.Walk): the families of the
+// unsectioned ones in their top-level rows' place order, sharing one run,
+// then the subsections.
 func walkBuckets(unsectioned []wsm.Workspace, subs []wsm.Subsection, bySubsection map[ids.SubsectionID][]wsm.Workspace) []bucket {
 	root := wsm.FamilyRoots(unsectioned)
 	family := map[ids.WorkspaceID][]wsm.Workspace{}

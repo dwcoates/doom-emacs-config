@@ -320,20 +320,24 @@ func TestRenameSubsectionRefusals(t *testing.T) {
 	}
 }
 
-func TestDeleteSubsectionPutsItsWorkspacesWhereItStood(t *testing.T) {
-	// Arrange -- a, later [c, d], b: the subsection between two unsectioned
-	// workspaces.
+func TestDeleteSubsectionPutsItsWorkspacesAtTheEndOfTheLooseRows(t *testing.T) {
+	// Arrange -- a b [first: e] [later: c d]: later is not first, so its
+	// workspaces cannot take its point.
 	s, _ := testStore(t)
 	repoDir := arrangeRepo(t, "repo")
 	a := registerIn(t, s, repoDir, "a", nil)
-	b := registerIn(t, s, repoDir, "b", nil)
+	registerIn(t, s, repoDir, "b", nil)
 	c := registerIn(t, s, repoDir, "c", nil)
 	d := registerIn(t, s, repoDir, "d", nil)
+	e := registerIn(t, s, repoDir, "e", nil)
+	first := mustSubsection(t, s, a.Repo, "first")
 	later := mustSubsection(t, s, a.Repo, "later")
+	mustPlace(t, s, e.ID, &first.ID, AtEnd{})
 	mustPlace(t, s, c.ID, &later.ID, AtEnd{})
 	mustPlace(t, s, d.ID, &later.ID, AtEnd{})
-	mustPlace(t, s, a.ID, nil, BeforeSubsection{ID: later.ID})
-	mustPlace(t, s, b.ID, nil, AtEnd{})
+	if got, want := walkShape(t, s, a.Repo), []string{"a", "b", "[first: e]", "[later: c d]"}; !slices.Equal(got, want) {
+		t.Fatalf("the world = %v, want %v", got, want)
+	}
 
 	// Act
 	err := s.DeleteSubsection(context.Background(), later.ID)
@@ -342,7 +346,7 @@ func TestDeleteSubsectionPutsItsWorkspacesWhereItStood(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DeleteSubsection: %v", err)
 	}
-	if got, want := walkNames(t, s, a.Repo), []string{"a", "c", "d", "b"}; !slices.Equal(got, want) {
+	if got, want := walkShape(t, s, a.Repo), []string{"a", "b", "c", "d", "[first: e]"}; !slices.Equal(got, want) {
 		t.Fatalf("walk = %v, want %v", got, want)
 	}
 	for _, ws := range []WorkspaceID{c.ID, d.ID} {

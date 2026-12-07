@@ -308,6 +308,7 @@ func TestArrangeSidebarMapsAVerbRefusalOntoItsArm(t *testing.T) {
 		{arm: workspace.ArmBlankName, check: func(e *agentreplv1.ArrangeSidebarError) bool { return e.GetBlankName() != nil }},
 		{arm: workspace.ArmOtherRepository, check: func(e *agentreplv1.ArrangeSidebarError) bool { return e.GetOtherRepository() != nil }},
 		{arm: workspace.ArmAnchorElsewhere, check: func(e *agentreplv1.ArrangeSidebarError) bool { return e.GetAnchorElsewhere() != nil }},
+		{arm: workspace.ArmRowsBeforeSubsections, check: func(e *agentreplv1.ArrangeSidebarError) bool { return e.GetRowsBeforeSubsections() != nil }},
 		{arm: workspace.ArmNoOpenWorkspace, check: func(e *agentreplv1.ArrangeSidebarError) bool { return e.GetNoOpenWorkspace() != nil }},
 		{arm: workspace.ArmMainWorkspaceNotSortable, check: func(e *agentreplv1.ArrangeSidebarError) bool { return e.GetMainWorkspaceNotSortable() != nil }},
 		{arm: workspace.ArmNotAChild, check: func(e *agentreplv1.ArrangeSidebarError) bool { return e.GetNotAChild() != nil }},

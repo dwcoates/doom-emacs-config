@@ -68,6 +68,10 @@ const (
 	// ArmAnchorElsewhere is a workspace placed before one that does not sit
 	// in the destination (ArrangeSidebarError.anchor_elsewhere).
 	ArmAnchorElsewhere = "anchor_elsewhere"
+	// ArmRowsBeforeSubsections is an arrangement that would stand a
+	// subsection above one of its repository's workspaces in no subsection
+	// (ArrangeSidebarError.rows_before_subsections).
+	ArmRowsBeforeSubsections = "rows_before_subsections"
 	// ArmNoOpenWorkspace is an agent-created subsection none of whose
 	// workspaces is open (ArrangeSidebarError.no_open_workspace).
 	ArmNoOpenWorkspace = "no_open_workspace"

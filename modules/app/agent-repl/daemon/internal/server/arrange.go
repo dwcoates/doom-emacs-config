@@ -293,8 +293,7 @@ func (s *server) placeWorkspaces(
 
 // GetSidebarArrangement answers the repository grouping's arrangement, for
 // an agent organizing it: repositories, each with its families in no
-// subsection and its subsections interleaved, in the order the sidebar draws
-// them.
+// subsection and then its subsections, in the order the sidebar draws them.
 func (s *server) GetSidebarArrangement(
 	ctx context.Context,
 	_ *connect.Request[agentreplv1.GetSidebarArrangementRequest],

@@ -24,8 +24,9 @@
  *     repository's members and subsections it leaves its parent and stands
  *     there, a member of that space;
  *   - a member row's whole family among its own repository's lists: the
- *     repository's own list, where it may stand just above a subsection, and
- *     each subsection's rows. Over a subsection (its header or its rows) it
+ *     repository's own list, where it may stand just above the FIRST
+ *     subsection (the end of the repository's own rows), and each
+ *     subsection's rows. Over a subsection (its header or its rows) it
  *     lands in that subsection, which lights up (`DROP_TARGET_CLASS`) while it
  *     would. A folded or empty subsection shows none of its rows, so over one
  *     the drag also draws the row going inside it (`DragSpec.intoUnseen`,
@@ -34,10 +35,17 @@
  *     dragged workspace that row's child (`nest.ts`). The line's top and
  *     bottom quarters still place it before or after the row, as a drop
  *     between rows does;
- *   - a subsection the user made, by its header, among its repository's rows
- *     and subsections: dropped onto a row's line it stands just above that
- *     row. The one-shots and merge queue spaces stand where the daemon draws
- *     them;
+ *   - a subsection the user made, by its header, among its repository's
+ *     subsections. The one-shots and merge queue spaces stand where the
+ *     daemon draws them;
+ *
+ * A REPOSITORY ALWAYS DRAWS ITS OWN ROWS ABOVE ALL ITS SUBSECTIONS
+ * (agentrepl.v1.ArrangeSidebar), so a drop that would break that is still
+ * SENT, and the daemon's refusal (`rows_before_subsections`) is drawn as any
+ * other refusal is: a subsection dropped above a row, or a row dropped just
+ * above any subsection but the first. A row dropped below the repository's
+ * last subsection asks for the end of its own list, which is the end of its
+ * rows, above every subsection.
  *   - a repository block (a parent's children of one other repository), by
  *     its divider, among that parent's blocks only, always after the parent's
  *     own-repository children; the rows inside it move with it;
@@ -194,8 +202,9 @@ export function installArrangeDrag(sc: SidebarContext, root: HTMLElement, refs: 
 
 /**
  * A press on a subsection's header drags it among its repository's entries:
- * dropped above a row it stands just before that row, above another
- * subsection just before that one, below them all at the bottom.
+ * above another subsection it stands just before that one, below them all at
+ * the bottom; above a row it asks to stand before that row, which the daemon
+ * refuses (a repository's own rows stand above its subsections).
  */
 function subsectionDrag(sc: SidebarContext, target: Element, refs: ArrangeRefs): DragSpec | null {
   const head = target.closest<HTMLElement>(`.${SUBSECTION_HEAD_CLASS}`);
@@ -236,7 +245,7 @@ function subsectionDrag(sc: SidebarContext, target: Element, refs: ArrangeRefs):
 
 /**
  * A press on a top-level row's line drags it among its repository's lists:
- * the section's list (its rows in no subsection and its subsections), each
+ * the section's list (its rows in no subsection, then its subsections), each
  * subsection's rows, the subsection it is over lit as the one it joins, and
  * every other row's children (`nestLists`), the row it is over lit as the
  * parent it joins. A press on a NESTED row drags that row alone among its

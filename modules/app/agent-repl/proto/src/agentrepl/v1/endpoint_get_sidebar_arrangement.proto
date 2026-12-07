@@ -40,8 +40,9 @@ message ArrangedRepository {
   // subsections". The repository's body is `entries`.
   reserved 3, 4;
   reserved "workspaces", "subsections";
-  // The repository's families in no subsection and its subsections, empty
-  // ones included, INTERLEAVED in drawn order.
+  // The repository's families in no subsection, THEN its subsections, empty
+  // ones included, in drawn order: a repository always draws its own
+  // families above all its subsections.
   repeated ArrangedEntry entries = 5;
 }
 
