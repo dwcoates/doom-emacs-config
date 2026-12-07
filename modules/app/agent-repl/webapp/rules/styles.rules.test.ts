@@ -6799,7 +6799,7 @@ describe("the response subtree box (feed/subtree-box.ts)", () => {
     ".mp-line.mp-line-hovered",
     ".mp-line.mp-line-referenced",
     ".mp-line.mp-line-composing-cited",
-  ])("%s colors its numeral orange, not its content, and paints no background", (selector) => {
+  ])("%s colors its numeral orange, not its content", (selector) => {
     // Arrange / Act
     const sheet = withoutBlockComments(stylesheet);
     const ink = rulesOfSelector(selector);
@@ -6812,7 +6812,31 @@ describe("the response subtree box (feed/subtree-box.ts)", () => {
       true,
       false,
     ]);
-    expect(ink).not.toMatch(/background/);
+  });
+
+  it.each([".mp-line.mp-line-revealed", ".mp-line.mp-line-hovered", ".mp-line.mp-line-referenced"])(
+    "%s paints no background",
+    (selector) => {
+      // Arrange / Act
+      const ink = rulesOfSelector(selector);
+      // Assert
+      expect(ink).not.toMatch(/background/);
+    },
+  );
+
+  // Owner request, 2026-12-07: the subtree the composer answers or cites
+  // stands on a grey a little lighter than its response bubble's fill.
+  it.each([
+    [".mp-line.mp-line-composing", "--composer-right"],
+    [".mp-line.mp-line-composing-cited", "--composer-cited-right"],
+  ])("%s paints a subtly lighter grey than the bubble from its left edge to %s", (selector, right) => {
+    // Arrange / Act
+    const sheet = withoutBlockComments(stylesheet);
+    const fill = rulesOfSelector(selector);
+    // Assert
+    expect(fill).toContain("--composer-subtree-bg: color-mix(in srgb, white 6%, var(--bubble-bg))");
+    expect(fill).toContain("var(--composer-subtree-bg) var(--line-hl-left)");
+    expect(sheet).toContain(`${selector} { --line-hl-right: var(${right}); }`);
   });
 
   // Owner request, 2026-11-30: a prompt entry lit by its response's label wears
