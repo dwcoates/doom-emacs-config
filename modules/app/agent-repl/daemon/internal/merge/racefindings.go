@@ -13,6 +13,7 @@ import (
 
 	"google.golang.org/protobuf/encoding/protodelim"
 
+	"agentrepl/logging/logsite"
 	testrunv1 "agentrepl/proto/testrun/v1"
 
 	"agent-repld/internal/dlog"
@@ -253,7 +254,8 @@ func (r *run) racesOnly(ctx context.Context) (bool, error) {
 // matched none while candidates of its test stand under other digests is
 // recorded, so a rerun a remediation took for a race's proof that proved
 // nothing says why. A repository that cannot be resolved is recorded at
-// ERROR and its passes promote none.
+// ERROR and its passes promote none, unless CTX ended under the lookup (the
+// daemon's exit), which records at INFO.
 func (o *orchestrator) ObserveTestRun(ctx context.Context, dir string, workspace ids.WorkspaceID, units []*testrunv1.TestRunUnitEnded) {
 	_, passed := TestOutcomes(units)
 	if len(passed) == 0 {
@@ -262,7 +264,9 @@ func (o *orchestrator) ObserveTestRun(ctx context.Context, dir string, workspace
 	fields := dlog.Context{"dir": dir, "run_workspace": string(workspace)}
 	repo, err := o.repoKeyFor(ctx, dir)
 	if err != nil {
-		o.deps.Log.Global().Error(opRaceFinding, "could not resolve the repository of a workspace's test run; its passes promote no race candidate", withField(fields, "error", err.Error()))
+		recordFailedUnder(ctx, o.deps.Log.Global(), opRaceFinding,
+			logsite.Msg("could not resolve the repository of a workspace's test run; its passes promote no race candidate"),
+			logsite.Msg("a workspace's test run was read for races as the daemon exited; its passes promote no race candidate"), fields, err)
 		return
 	}
 	for _, u := range o.promoteRaces(ctx, repo, passed, withField(fields, "repo", string(repo))) {
@@ -275,15 +279,19 @@ func (o *orchestrator) ObserveTestRun(ctx context.Context, dir string, workspace
 
 // promoteRaces promotes REPO's candidates PASSED matches, records each
 // finding made or updated, and counts it, answering the passes that matched
-// no candidate of their test. A failure is recorded at ERROR: the
-// candidates stay for the next pass.
+// no candidate of their test. A failure is recorded at ERROR, or at INFO
+// when CTX ended under it (the daemon's exit): the candidates stay for the
+// next pass.
 func (o *orchestrator) promoteRaces(ctx context.Context, repo wsm.RepoKey, passed []wsm.TestPass, fields dlog.Context) []wsm.UnmatchedPass {
 	if len(passed) == 0 {
 		return nil
 	}
 	result, err := o.deps.DB.PromoteRaces(ctx, repo, passed)
 	if err != nil {
-		o.deps.Log.Global().Error(opRaceFinding, "could not promote the gate failures the run's passes match; they wait for the next pass", withField(withField(fields, "passed", len(passed)), "error", err.Error()))
+		recordFailedUnder(ctx, o.deps.Log.Global(), opRaceFinding,
+			logsite.Msg("could not promote the gate failures the run's passes match; they wait for the next pass"),
+			logsite.Msg("the daemon exited while the run's passes promoted the gate failures they match; they wait for the next pass"),
+			withField(fields, "passed", len(passed)), err)
 		return nil
 	}
 	for _, p := range result.Promoted {
