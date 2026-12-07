@@ -237,20 +237,16 @@ describe("the sections", () => {
     expect(inRail(drawn, (rail) => cascadedValue(rail.querySelector(".repo-section > .repo-head") as HTMLElement, "cursor"))).toBe("pointer");
   });
 
-  it("sets a repository's name a step smaller than the band headers, its fold indicator scaling with it", () => {
+  it("sets a repository's name a step smaller than the band headers", () => {
     // Arrange
     const drawn = drawWorkspaceRoster(roster({ repos: [repoSection({ id: "repo-1", collapsed: true, foldHides: 1 })] }), sidebarContext());
     // Act
-    const sizes = inRail(drawn, (rail) => {
-      const header = rail.querySelector(".repo-section > .repo-head") as HTMLElement;
-      return [
-        cascadedValue(header, "font-size"),
-        cascadedValue(header.querySelector(`.${FOLD_HIDES_CLASS}`) as HTMLElement, "font-size"),
-        cascadedValue(rail.querySelector(".open-section > .repo-head") as HTMLElement, "font-size"),
-      ];
-    });
+    const sizes = inRail(drawn, (rail) => [
+      cascadedValue(rail.querySelector(".repo-section > .repo-head") as HTMLElement, "font-size"),
+      cascadedValue(rail.querySelector(".open-section > .repo-head") as HTMLElement, "font-size"),
+    ]);
     // Assert
-    expect(sizes).toEqual(["0.7rem", "0.85em", "0.75rem"]);
+    expect(sizes).toEqual(["0.7rem", "0.75rem"]);
   });
 
   it("marks a repository section so its header takes its fold's grey", () => {
@@ -724,12 +720,13 @@ describe("a section's folded count", () => {
 
   const foldHidesOf = (drawn: HTMLElement): HTMLElement | null => pane(drawn).querySelector(`.repo-section > .repo-head > .${FOLD_HIDES_CLASS}`);
 
-  it("draws the daemon's fold indicator in a folded repository header, not the rows it can see", () => {
+  it("draws no count in a folded repository header whose fold hides a workspace, marking its fold", () => {
     const drawn = drawWorkspaceRoster(
       roster({ repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1" })], collapsed: true, foldHides: 7 })] }),
       sidebarContext(),
     );
-    expect(foldHidesOf(drawn)?.textContent).toBe("(7)");
+    const section = pane(drawn).querySelector(".repo-section") as HTMLElement;
+    expect([foldHidesOf(drawn), section.hasAttribute(FOLD_HIDES_ATTRIBUTE)]).toEqual([null, true]);
   });
 
   it.each([
@@ -749,26 +746,6 @@ describe("a section's folded count", () => {
     const section = repoSection({ id: "repo-1", rows: [row({ id: "ws-1" })], collapsed: true });
     section.foldHides = create(RosterFoldHidesSchema, { workspaces: 0 });
     expect(() => drawWorkspaceRoster(roster({ repos: [section] }), sidebarContext())).toThrow(MalformedView);
-  });
-
-  it("places the fold indicator between the label and the add control", () => {
-    const drawn = drawWorkspaceRoster(
-      roster({ repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1" }), row({ id: "ws-2" })], collapsed: true, foldHides: 2 })] }),
-      sidebarContext(),
-    );
-    const head = pane(drawn).querySelector(".repo-section > .repo-head") as HTMLElement;
-    const parts = [...head.children].map((el) =>
-      el.classList.contains("sb-label") ? "label" : el.classList.contains(FOLD_HIDES_CLASS) ? "count" : el.classList.contains("sb-add") ? "add" : "other",
-    );
-    expect(parts.slice(parts.indexOf("label"), parts.indexOf("label") + 3)).toEqual(["label", "count", "add"]);
-  });
-
-  it("shows the fold indicator while a repository section is folded", () => {
-    const drawn = drawWorkspaceRoster(
-      roster({ repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1" }), row({ id: "ws-2" })], collapsed: true, foldHides: 2 })] }),
-      sidebarContext(),
-    );
-    expect(inRail(drawn, () => cascadedValue(foldHidesOf(drawn) as HTMLElement, "display"))).toBe("inline");
   });
 
   it("shows the count while the backlog is unfolded", () => {
@@ -797,23 +774,6 @@ describe("a section's folded count", () => {
       "Recently Merged",
       "(40)",
     ]);
-  });
-
-  it("draws the fold indicator a step smaller than the label", () => {
-    const drawn = drawWorkspaceRoster(
-      roster({ repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1" }), row({ id: "ws-2" })], collapsed: true, foldHides: 2 })] }),
-      sidebarContext(),
-    );
-    expect(inRail(drawn, () => cascadedValue(foldHidesOf(drawn) as HTMLElement, "font-size"))).toBe("0.85em");
-  });
-
-  it("draws a folded repository section's fold indicator in its label's color", () => {
-    const drawn = drawWorkspaceRoster(roster({ repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1" }), row({ id: "ws-2" })], collapsed: true, foldHides: 2 })] }), sidebarContext());
-    const got = inRail(drawn, () => {
-      const count = foldHidesOf(drawn) as HTMLElement;
-      return [cascadedValue(count, "color"), cascadedValue(count.previousElementSibling!, "color")];
-    });
-    expect(got[0]).toBe(got[1]);
   });
 
   it.each([
@@ -1606,10 +1566,7 @@ describe("the roster drawer: a push redraws only what it changed", () => {
     const second = drawer.draw(at(1));
 
     // Assert
-    expect([second.querySelector(".repo-section") === section, second.querySelector(`.sb-subsection-head .${FOLD_HIDES_CLASS}`)?.textContent]).toEqual([
-      true,
-      "(1)",
-    ]);
+    expect([second.querySelector(".repo-section") === section, second.querySelector(".sb-subsection")?.hasAttribute(FOLD_HIDES_ATTRIBUTE)]).toEqual([true, true]);
   });
 
   it("draws a space anew when a subsection's fold changed", () => {
