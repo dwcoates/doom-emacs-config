@@ -54,14 +54,22 @@ describe("a folded container's name", () => {
   });
 });
 
-describe("a container's fold indicator", () => {
+describe("a parent row's fold indicator", () => {
   it.each(
-    BOXES.flatMap(([what, build]) => [
+    BOXES.filter(([what]) => what === "workspace row's name").flatMap(([what, build]) => [
       [`a folded ${what} whose fold hides a workspace`, () => build(true, true), "inline"],
       // An unfold this page asked for leaves the box unfolded before the daemon answers.
       [`an unfolded ${what} still carrying the daemon's indicator`, () => build(false, true), "none"],
     ]),
   )("%s shows its count: display %s", (_what, build, display) => {
     expect(paintedOf(build(), ".sb-fold-hides", "display")).toBe(display);
+  });
+
+  // A SPACE'S HEADER DRAWS ITS BARE COUNT (space-count.ts), never "(N)".
+  it.each([
+    ["repository section", () => repoSection(true, true)],
+    ["subsection", () => subsection(true, true)],
+  ] as const)("is never shown on a folded %s's header", (_what, build) => {
+    expect(paintedOf(build(), ".sb-fold-hides", "display")).toBe("none");
   });
 });

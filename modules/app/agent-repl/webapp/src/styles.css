@@ -1053,20 +1053,18 @@ body {
      while the section is folded (owner request, 2026-10-02). Backlog shows
      it folded or not, its count every row it holds, scrolled out of its
      viewport or not (owner request, 2026-10-19). A repository section under
-     OPEN draws no count, only its fold indicator (owner ruling, 2026-12-01;
-     the .sb-fold-hides rule below).
-   - The Recently Merged section's header carries no "(N)"
-     (owner requests, 2026-10-27 and 2026-11-01): each Recently Merged group
-     counts its merges of today on its own header, and the Recently Merged
-     header sums them (owner request, 2026-11-06; the rules with the
-     repository groups, below).
+     OPEN draws no count (stage 10's comparison with the mocks); its fold
+     strikes its name (owner ruling, 2026-12-01).
+   - The Recently Merged section's header carries no "(N)" (owner requests,
+     2026-10-27 and 2026-11-01): its one heading counts every group's merges
+     of today (owner request, 2026-11-06; the rules with the repository
+     groups, below).
    - The open workspaces section's "(N)" takes the same grey and shows whether
      the section is folded or not (owner request, 2026-10-13;
      src/sidebar/roster.ts drawRosterOpenSection), and so does the Backlog
      Workspaces' (owner request, 2026-10-19). */
 #ws-sidebar .repo-head .sb-count,
-#ws-sidebar .repo-head .sb-open-count,
-#ws-sidebar .merged-group-head .sb-open-count { font-size: 0.85em; }
+#ws-sidebar .repo-head .sb-open-count { font-size: 0.85em; }
 #ws-sidebar .repo-head .sb-count {
   display: none;
   color: inherit;
@@ -1260,8 +1258,10 @@ body {
 /* TWO RINGED SPACES STAND APART (the approved mock): the one-shots' ring
    and the merge queue's under it never touch. */
 #ws-sidebar .sb-subsection.sb-space-ring + .sb-subsection.sb-space-ring { margin-top: 4px; }
-/* THE QUEUE'S COUNT stands bare after its name, in the name's own ink. */
-#ws-sidebar .sb-subsection-head > .sb-mq-count { margin-left: 0.35em; font-weight: 400; }
+/* A SPACE'S COUNT (src/sidebar/space-count.ts) stands bare after its name,
+   in the name's own ink: a subsection's, the one-shots' and the merge
+   queue's, folded or not. */
+#ws-sidebar .sb-subsection-head > .sb-space-count { margin-left: 0.35em; font-weight: 400; }
 /* A COLLAPSED SUBSECTION (its header's click, src/sidebar/subsections.ts) shows its
    header alone: its rows are hidden, and its header greys as a collapsed
    repository's does. An empty subsection's header greys the same way. */
@@ -1667,17 +1667,13 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
 #ws-sidebar .sb-deploys-more[hidden] { display: none; }
 
 /* THE FOLD INDICATOR'S "(N)" (owner ruling, 2026-12-01; src/sidebar/fold-hides.ts):
-   how many workspaces a fold hides, beside a repository's, a subsection's or
-   a row's name, slightly smaller and in the subsection names' ink, never
-   shrunk away by a long name. It shows only while its box is folded, so an
-   unfold this page asked for hides it before the daemon answers. */
+   how many workspaces a folded parent row's fold hides, beside its name,
+   slightly smaller and in the subsection names' ink, never shrunk away by a
+   long name. It shows only while its row is folded, so an unfold this page
+   asked for hides it before the daemon answers. A space's header draws none:
+   its bare count is src/sidebar/space-count.ts's. */
 #ws-sidebar .sb-fold-hides { font-size: 0.85em; color: var(--repo-head-expanded); display: none; }
-/* A repository's takes its label's color, as its count did; a row's keeps
-   its own room beside the name. */
-#ws-sidebar .repo-head > .sb-fold-hides { color: inherit; }
 #ws-sidebar .row > .sb-fold-hides { flex: none; margin-left: 0.3em; }
-#ws-sidebar .repo.folded[data-fold-hides] > .repo-head > .sb-fold-hides,
-#ws-sidebar .sb-subsection.folded[data-fold-hides] > .sb-subsection-head > .sb-fold-hides,
 #ws-sidebar .ws.folded[data-fold-hides] > .row > .sb-fold-hides { display: inline; }
 #ws-sidebar .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A NAME'S PREFIX (src/name-prefix.ts) stands right before the name, its

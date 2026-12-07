@@ -34,7 +34,7 @@ import { guardMalformed } from "../rpc/guard.js";
 import { requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
 import { spaceFoldKey, type SidebarContext } from "./context.js";
 import { isSubsectionKind, type RepositorySpace, type Space, type SpaceKind } from "./entries.js";
-import { paintFoldHides } from "./fold-hides.js";
+import { paintFoldHidesMark } from "./fold-hides.js";
 import { markFoldControl, spaceFold, type SpaceFold } from "./fold.js";
 import { FOLDED_CLASS } from "./folded-class.js";
 import { FOLD_CONTROL_ATTRIBUTE } from "./view.js";
@@ -61,6 +61,7 @@ import {
   SUBSECTION_HEAD_CLASS,
   SUBSECTION_LABEL_CLASS,
 } from "./subsections.js";
+import { drawSpaceCount } from "./space-count.js";
 import { drawTabNumberSlot } from "./tab-numbers.js";
 import { drawOneShotIcon } from "../status-mark.js";
 import { decorateQueueHeader, installQueueDrag } from "./queue-space.js";
@@ -198,7 +199,7 @@ function decorateHeader(
   head.addEventListener("click", (event) =>
     selectOrFold({ drawn: head, box, control: head, sc, workspace: space.lead, fold: headerFolds.get(head), narrow: event.shiftKey }),
   );
-  paintFoldHides(box, label, lead.foldHides, `${path}.fold_hides`);
+  paintFoldHidesMark(box, lead.foldHides, `${path}.fold_hides`);
 }
 
 /**
@@ -254,6 +255,7 @@ export function drawSubsectionSpace(lead: RosterOpenRow, space: Space, sc: Sideb
   if (kind.case === "subsection" || kind.case === "oneShots") {
     stampBucket(element, { case: "named", id: kind.id });
     stampBucket(body, { case: "named", id: kind.id });
+    if (kind.members !== undefined) label.after(drawSpaceCount(kind.members));
   }
   if (kind.case === "subsection") decorateNamedSubsection(head, label, kind.id, space.name, sc);
   // THE ONE-SHOTS SPACE IS RINGED, AND ITS NAME LED BY THE ONE-SHOT MARK
@@ -364,6 +366,6 @@ export function repaintSpaceHeader(element: HTMLElement, lead: RosterOpenRow, sp
     paintCurrent(head, current);
     repainted += 1;
   }
-  if (paintFoldHides(element, label, lead.foldHides, `${path}.fold_hides`)) repainted += 1;
+  if (paintFoldHidesMark(element, lead.foldHides, `${path}.fold_hides`)) repainted += 1;
   return repainted;
 }
