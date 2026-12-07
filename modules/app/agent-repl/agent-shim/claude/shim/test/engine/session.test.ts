@@ -21227,9 +21227,14 @@ describe("SetSessionRemoteControl", () => {
     });
 
     /** A started session with three turns on disk, rolled back to turn-1 so its query is replaced. */
-    async function rolledBack(options: Parameters<typeof harness>[0] = {}, bridge?: shimv1.SetSessionRemoteControlRequest): Promise<Harness> {
+    async function rolledBack(
+      options: Parameters<typeof harness>[0] = {},
+      bridge?: shimv1.SetSessionRemoteControlRequest,
+      arrange?: (h: Harness) => Promise<void>,
+    ): Promise<Harness> {
       const h = harness(options);
       await started(h);
+      await arrange?.(h);
       writeTranscript(h.configDir, h.cwd, freshSessionId((await untilQuery(h, 0)).spec), [
         promptLine("turn-0", null),
         answerLine("a0", promptVendorUuid("turn-0")),
@@ -21305,6 +21310,204 @@ describe("SetSessionRemoteControl", () => {
           ? faults.update.value.health.value.faults.map((fault) => [fault.component, fault.detail])
           : [],
       ).toContainEqual(["vendor-remote-control", "the bridge failed to connect"]);
+    });
+
+    describe("when the network refused the bridge", () => {
+      const RECONNECT = "Couldn't reconnect to your Remote Control session. Retry, or start a fresh session without --resume.";
+      const OWED = "the vendor could not put the Remote Control bridge back while the API is unreachable; it is asked again once the network is restored";
+      const ASKED_AGAIN = "the network is restored; the Remote Control bridge it refused is asked for again";
+
+      /** The components of every fault the session's diagnostics state. */
+      function faultComponents(h: Harness): string[] {
+        const update = h.engine.pushes.diagnostics().update;
+        return update.case === "diagnostics" && update.value.health.case === "unhealthy"
+          ? update.value.health.value.faults.map((fault) => fault.component)
+          : [];
+      }
+
+      /** The replacement query's bridge calls. */
+      const calls = (h: Harness): number => h.queries[1]?.query.remoteControlCalls.length ?? 0;
+
+      /** A rollback whose replacement query refuses the bridge while the API cannot be reached. */
+      async function owed(arrange?: (h: Harness) => Promise<void>): Promise<Harness> {
+        const h = await rolledBack(
+          {
+            onQueryCreated: (query, _spec, index) => {
+              if (index === 1) query.enableRemoteControlRejects = new Error(RECONNECT);
+            },
+          },
+          remoteControlRequest(),
+          async (h) => {
+            h.probe.reachable = false;
+            await arrange?.(h);
+          },
+        );
+        await settledUntil(() => faultComponents(h).includes("network"));
+        return h;
+      }
+
+      /** The network comes back: the API answers the probe loop's next beat. */
+      async function restored(h: Harness): Promise<void> {
+        const query = h.queries[1]?.query;
+        if (query !== undefined) query.enableRemoteControlRejects = undefined;
+        h.probe.reachable = true;
+        h.networkScheduler.fire(0);
+        await settledUntil(() => !faultComponents(h).includes("network"));
+        await drainTurns();
+      }
+
+      it("stands the network fault when the probe the refusal asks cannot reach the API", async () => {
+        // Arrange, Act
+        const h = await owed();
+
+        // Assert
+        expect(faultComponents(h)).toContain("network");
+      });
+
+      it("states no remote-control fault for a refusal the network caused", async () => {
+        // Arrange, Act
+        const h = await owed();
+
+        // Assert
+        expect(faultComponents(h)).not.toContain("vendor-remote-control");
+      });
+
+      it("records the owed bridge at INFO with the vendor's words", async () => {
+        // Arrange
+        const mark = logSinkMark();
+
+        // Act
+        await owed();
+
+        // Assert
+        const record = logRecordsSince(mark).find((entry) => entry.message === OWED);
+        expect([record?.level, record?.context?.cause]).toEqual(["info", RECONNECT]);
+      });
+
+      it("asks the probe nothing when the network fault already stands", async () => {
+        // Arrange: a request failed below an answer before the replacement opened.
+        const h = await owed(async (h) => {
+          h.probe.reachable = true;
+          await h.engine.onSdkMessage(errorResultMessage({ errors: ["TypeError: fetch failed"] }));
+          h.probe.calls = 0;
+        });
+
+        // Act
+        await drainTurns();
+
+        // Assert
+        expect([h.probe.calls, faultComponents(h).includes("vendor-remote-control")]).toEqual([0, false]);
+      });
+
+      it("puts the bridge back on the same query once the probe finds the API again", async () => {
+        // Arrange
+        const h = await owed();
+
+        // Act
+        await restored(h);
+
+        // Assert
+        expect(h.queries[1]?.query.remoteControlCalls.map((call) => call.options?.reattachSessionId)).toEqual([
+          "bridge-1",
+          "bridge-1",
+        ]);
+      });
+
+      it("logs the restoration's ask for the owed bridge", async () => {
+        // Arrange
+        const h = await owed();
+        const mark = logSinkMark();
+
+        // Act
+        await restored(h);
+
+        // Assert
+        expect(logRecordsSince(mark).find((entry) => entry.message === ASKED_AGAIN)?.context?.why).toBe(
+          "the API answered the reachability probe",
+        );
+      });
+
+      it("puts the bridge back once a request reaches the vendor", async () => {
+        // Arrange
+        const h = await owed();
+        const query = h.queries[1]?.query;
+        if (query !== undefined) query.enableRemoteControlRejects = undefined;
+
+        // Act
+        await h.engine.onSdkMessage({ type: "stream_event", event: { type: "ping" } } as unknown as SdkMessage);
+        await settledUntil(() => calls(h) === 2);
+
+        // Assert
+        expect(calls(h)).toBe(2);
+      });
+
+      it("asks for the owed bridge only once", async () => {
+        // Arrange
+        const h = await owed();
+        await restored(h);
+
+        // Act: another request reaches the vendor.
+        await h.engine.onSdkMessage({ type: "stream_event", event: { type: "ping" } } as unknown as SdkMessage);
+        await drainTurns();
+
+        // Assert
+        expect(calls(h)).toBe(2);
+      });
+
+      it("asks nothing again once SetSessionRemoteControl put the bridge in force", async () => {
+        // Arrange
+        const h = await owed();
+        const query = h.queries[1]?.query;
+        if (query !== undefined) query.enableRemoteControlRejects = undefined;
+        await h.engine.setSessionRemoteControl(remoteControlRequest());
+
+        // Act
+        await restored(h);
+
+        // Assert
+        expect(calls(h)).toBe(2);
+      });
+
+      it("states the remote-control fault when the vendor refuses the bridge again after the restoration", async () => {
+        // Arrange
+        const h = await owed();
+        h.probe.reachable = true;
+        h.networkScheduler.fire(0);
+        await settledUntil(() => !faultComponents(h).includes("network"));
+
+        // Act
+        await settledUntil(() => faultComponents(h).includes("vendor-remote-control"));
+
+        // Assert
+        expect([calls(h), faultComponents(h)]).toEqual([2, ["vendor-remote-control"]]);
+      });
+
+      it("states the remote-control fault and logs the probe's defect when the probe throws", async () => {
+        // Arrange
+        const mark = logSinkMark();
+
+        // Act
+        const h = await rolledBack(
+          {
+            onQueryCreated: (query, _spec, index) => {
+              if (index === 1) query.enableRemoteControlRejects = new Error(RECONNECT);
+            },
+          },
+          remoteControlRequest(),
+          (h) => {
+            h.probe.throws = new Error("probe defect");
+            return Promise.resolve();
+          },
+        );
+        await settledUntil(() => faultComponents(h).includes("vendor-remote-control"));
+
+        // Assert
+        expect([
+          faultComponents(h),
+          logRecordsSince(mark).find((entry) => entry.message.startsWith("the reachability probe threw instead of answering whether"))
+            ?.context?.cause,
+        ]).toEqual([["vendor-remote-control"], "probe defect"]);
+      });
     });
   });
 });
