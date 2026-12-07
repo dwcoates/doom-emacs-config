@@ -135,13 +135,15 @@ func (q queueSpace) stagesOf(ws wsm.Workspace) []*frontendv1.RosterRowDetailMerg
 	return q.standings[ws.ID].stages
 }
 
-// header states REPO's merge queue header (frontend.v1.RosterOpenRowSpaceMergeQueue),
-// its members MEMBERS in drawn order, FOLDED whether the space is folded:
-// the head's word is drawn while the space is folded.
-func (q queueSpace) header(repo wsm.Repository, members []openNode, folded bool) *frontendv1.RosterOpenRowSpaceMergeQueue {
+// header states REPO's merge queue header (frontend.v1.RosterOpenRowSpaceMergeQueue)
+// for the queue's space NODE, its members its children in drawn order,
+// FOLDED whether the space is folded: the head's word is drawn while the
+// space is folded.
+func (q queueSpace) header(repo wsm.Repository, node openNode, folded bool) *frontendv1.RosterOpenRowSpaceMergeQueue {
+	members := node.children
 	h := q.headers[repo.ID]
 	out := &frontendv1.RosterOpenRowSpaceMergeQueue{Key: repoKey(repo),
-		Count: &frontendv1.RosterOpenRowSpaceMergeQueueCount{Members: uint32(len(members))}}
+		Count: &frontendv1.RosterOpenRowSpaceMergeQueueCount{Members: spaceMembers(node)}}
 	if h.paused != nil {
 		out.Run = &frontendv1.RosterOpenRowSpaceMergeQueue_Paused{Paused: h.paused}
 	} else {

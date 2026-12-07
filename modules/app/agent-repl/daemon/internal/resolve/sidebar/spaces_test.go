@@ -380,3 +380,63 @@ func TestTheOneShotsSpaceStandsAtTheBottomOfItsRepository(t *testing.T) {
 		t.Fatalf("the repository's members = %v, want %v", got, want)
 	}
 }
+
+func TestASubsectionsHeaderCountsItsMembers(t *testing.T) {
+	tests := []struct {
+		name    string
+		members int
+		folded  bool
+		want    uint32
+	}{
+		{name: "an empty subsection counts none", members: 0, want: 0},
+		{name: "an unfolded subsection counts every member", members: 2, want: 2},
+		{name: "a folded subsection counts the members its fold hides", members: 3, folded: true, want: 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			sub := subsection("sub-notes", "Release notes", 1)
+			var workspaces []wsm.Workspace
+			for i := range tt.members {
+				workspaces = append(workspaces, in(placed(workspace("w"+string(rune('a'+i)), "row"), int64(i+1)), sub))
+			}
+			reg := registry(workspaces...)
+			reg.Subsections = []wsm.Subsection{sub}
+			if tt.folded {
+				for i := range reg.Workspaces {
+					if reg.Workspaces[i].ID == ids.WorkspaceID(sub.ID) {
+						reg.Workspaces[i].ChildrenFolded = true
+					}
+				}
+			}
+
+			// Act
+			r.SetRegistry(reg)
+
+			// Assert
+			header := openRowOf(t, latest(t, r), ids.WorkspaceID(sub.ID)).GetSpace().GetSubsection()
+			if header.GetCount() == nil || header.GetCount().GetMembers() != tt.want {
+				t.Fatalf("the subsection's count = %v, want %d members", header.GetCount(), tt.want)
+			}
+		})
+	}
+}
+
+func TestTheOneShotsHeaderCountsItsMembers(t *testing.T) {
+	// Arrange
+	r, _ := newResolver(t)
+	shots := subsection("sub-shots", "One-shots", 1)
+	shots.OneShots = true
+	reg := registry(in(placed(workspace("w1", "one"), 1), shots), in(placed(workspace("w2", "two"), 2), shots))
+	reg.Subsections = []wsm.Subsection{shots}
+
+	// Act
+	r.SetRegistry(reg)
+
+	// Assert
+	header := openRowOf(t, latest(t, r), ids.WorkspaceID(shots.ID)).GetSpace().GetOneShots()
+	if header.GetCount().GetMembers() != 2 {
+		t.Fatalf("the one-shots count = %v, want 2 members", header.GetCount())
+	}
+}

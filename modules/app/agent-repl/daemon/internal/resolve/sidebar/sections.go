@@ -293,10 +293,23 @@ func (r *resolver) spaceHeader(node openNode, queue queueSpace) *frontendv1.Rost
 	}
 	out := &frontendv1.RosterOpenRowSpace{Name: &frontendv1.RosterOpenRowSpaceName{Text: node.space.name}}
 	if node.space.kind == wsm.SpaceMergeQueue {
-		out.Kind = &frontendv1.RosterOpenRowSpace_MergeQueue{MergeQueue: queue.header(node.space.repo, node.children, node.ws.ChildrenFolded)}
+		out.Kind = &frontendv1.RosterOpenRowSpace_MergeQueue{MergeQueue: queue.header(node.space.repo, node, node.ws.ChildrenFolded)}
 		return out
 	}
-	return withSpaceKind(out, node.space, node.ws.ID, r.state.divergence[node.space.repo.ID])
+	return withSpaceKind(out, node, r.state.divergence[node.space.repo.ID])
+}
+
+// spaceMembers is how many members the space NODE leads holds: every row
+// drawn directly in it, its own repository's children and every repository
+// block's, folded or not. It is the one count every space header draws
+// (frontend.v1.RosterOpenRowSpaceSubsection.count, RosterOpenRowSpaceOneShots.count,
+// RosterOpenRowSpaceMergeQueue.count).
+func spaceMembers(node openNode) uint32 {
+	members := len(node.children)
+	for _, block := range node.blocks {
+		members += len(block.members)
+	}
+	return uint32(members)
 }
 
 // mainWorkspace answers REPO's lead (wsm.Workspace.LeadsRepository) as the
@@ -368,22 +381,26 @@ func untabbed() *frontendv1.RosterOpenRowTab {
 	return &frontendv1.RosterOpenRowTab{Tab: &frontendv1.RosterOpenRowTab_Untabbed{Untabbed: &frontendv1.RosterOpenRowTabUntabbed{}}}
 }
 
-// withSpaceKind sets OUT's kind arm from SPACE, led by LEAD: a repository's
+// withSpaceKind sets OUT's kind arm from the space NODE leads: a repository's
 // carrying its key and MEASURE, its divergence, a subsection's and the
-// one-shots' the lead's id as their key. Every kind a node is drawn as a
-// header for (openTree) but the merge queue's, whose header is its queue's
-// (queueSpace.header), is an arm; any other is a resolver defect, and panics.
-func withSpaceKind(out *frontendv1.RosterOpenRowSpace, space *openSpace, lead ids.WorkspaceID, measure repodivergence.Measure) *frontendv1.RosterOpenRowSpace {
+// one-shots' the lead's id as their key and their count (spaceMembers).
+// Every kind a node is drawn as a header for (openTree) but the merge
+// queue's, whose header is its queue's (queueSpace.header), is an arm; any
+// other is a resolver defect, and panics.
+func withSpaceKind(out *frontendv1.RosterOpenRowSpace, node openNode, measure repodivergence.Measure) *frontendv1.RosterOpenRowSpace {
+	space, lead := node.space, node.ws.ID
 	switch space.kind {
 	case wsm.SpaceRepository:
 		out.Kind = &frontendv1.RosterOpenRowSpace_Repository{Repository: &frontendv1.RosterOpenRowSpaceRepository{
 			Key: repoKey(space.repo), Divergence: repoDivergence(measure)}}
 	case wsm.SpaceSubsection:
 		out.Kind = &frontendv1.RosterOpenRowSpace_Subsection{Subsection: &frontendv1.RosterOpenRowSpaceSubsection{
-			Key: &frontendv1.RosterSubsectionKey{SubsectionId: string(lead)}}}
+			Key:   &frontendv1.RosterSubsectionKey{SubsectionId: string(lead)},
+			Count: &frontendv1.RosterOpenRowSpaceSubsectionCount{Members: spaceMembers(node)}}}
 	case wsm.SpaceOneShots:
 		out.Kind = &frontendv1.RosterOpenRowSpace_OneShots{OneShots: &frontendv1.RosterOpenRowSpaceOneShots{
-			Key: &frontendv1.RosterSubsectionKey{SubsectionId: string(lead)}}}
+			Key:   &frontendv1.RosterSubsectionKey{SubsectionId: string(lead)},
+			Count: &frontendv1.RosterOpenRowSpaceOneShotsCount{Members: spaceMembers(node)}}}
 	default:
 		panic(fmt.Sprintf("sidebar: a header drawn for a space of kind %q", space.kind))
 	}
