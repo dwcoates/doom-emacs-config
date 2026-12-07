@@ -126,6 +126,13 @@ export interface DragSpec {
   lists: () => HTMLElement[];
   /** LIST's items, in order: the elements the slot moves among. */
   itemsOf: (list: HTMLElement) => HTMLElement[];
+  /**
+   * Where in LIST the item stands once it is past every item: just before
+   * the element answered, which is no item of LIST (a repository's first
+   * subsection, below its loose rows); at the list's end when unsaid or
+   * null. A drop there is still a drop after every item (`dropped`'s null).
+   */
+  endOf?: (list: HTMLElement) => HTMLElement | null;
   /** The span of the page LIST claims the pointer over; LIST's own box when unsaid. */
   zoneOf?: (list: HTMLElement) => Zone;
   /**
@@ -294,8 +301,10 @@ function lift(arrange: DragHost, spec: DragSpec, down: PointerEvent): Lifted {
       const box = other.getBoundingClientRect();
       return y < box.top + box.height / 2;
     });
-    const reference = before ?? null;
-    if (item.parentElement === list && nextItem(spec, list, item) === reference) return;
+    const end = before === undefined ? (spec.endOf?.(list) ?? null) : null;
+    const reference = before ?? end;
+    const unmoved = item.parentElement === list && nextItem(spec, list, item) === (before ?? null) && (end === null || item.nextElementSibling === end);
+    if (unmoved) return;
     list.insertBefore(item, reference);
   };
 

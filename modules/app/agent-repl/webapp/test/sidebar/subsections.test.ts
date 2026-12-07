@@ -11,6 +11,9 @@ import {
   sameBucket,
   showsNoRows,
   stampBucket,
+  firstSubsection,
+  looseRowItems,
+  subsectionItems,
 } from "../../src/sidebar/subsections.js";
 import { createRosterDrawer } from "../../src/sidebar/roster.js";
 import { type RosterRow } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
@@ -196,7 +199,7 @@ describe("a repository's subsections", () => {
     ]).toEqual(["sub-1", "later", true]);
   });
 
-  it("draw a folded one's fold indicator: how many workspaces its fold hides", () => {
+  it("mark a folded one whose fold hides a workspace, drawing no fold count", () => {
     // Arrange
     const sub = { id: "sub-1", rows: [row({ id: "ws-1" }), row({ id: "ws-2" }), row({ id: "ws-3" })], collapsed: true, unfolded: 1, foldHides: 2 };
 
@@ -205,7 +208,7 @@ describe("a repository's subsections", () => {
 
     // Assert
     const drawn = pane.querySelector(".sb-subsection") as HTMLElement;
-    expect([drawn.hasAttribute(FOLD_HIDES_ATTRIBUTE), drawn.querySelector(`.${FOLD_HIDES_CLASS}`)?.textContent]).toEqual([true, "(2)"]);
+    expect([drawn.hasAttribute(FOLD_HIDES_ATTRIBUTE), drawn.querySelector(`.${FOLD_HIDES_CLASS}`)]).toEqual([true, null]);
   });
 
   it("draw no fold indicator for a folded one whose fold hides nothing", () => {
@@ -435,7 +438,10 @@ describe("dragging a workspace row", () => {
     ).toEqual(["a", "sub-1", "end"]);
   });
 
-  it("places it just above a subsection when dropped between the rows and the subsection", async () => {
+  // A REPOSITORY'S LOOSE ROWS STAND ABOVE ALL ITS SUBSECTIONS (wsm.Walk): a
+  // row past the last loose row stands just above the first subsection, and
+  // asks for the end of the loose rows.
+  it.each([{ name: "between the rows and the subsection", y: 35 }])("stands it at the end of the loose rows when dropped $name", async ({ y }) => {
     // Arrange -- a, b, [foo: x]: foo's header at 40, x at 60.
     const { sc, sent } = arranged();
     const pane = mount(
@@ -445,15 +451,14 @@ describe("dragging a workspace row", () => {
     layOut(sectionList(pane), 0);
 
     // Act
-    await drag(rowLine(pane, "a"), 10, 35);
+    await drag(rowLine(pane, "a"), 10, y);
 
     // Assert
     const change = sent[0]?.change;
-    expect(
-      change?.case === "placeWorkspace"
-        ? [change.value.into.case, change.value.at.case, change.value.at.case === "beforeSubsection" ? change.value.at.value.id : null]
-        : null,
-    ).toEqual(["noSubsection", "beforeSubsection", "foo"]);
+    expect([
+      change?.case === "placeWorkspace" ? [change.value.into.case, change.value.at.case] : null,
+      drawnEntries(sectionList(pane)),
+    ]).toEqual([["noSubsection", "end"], ["b", "a", "[foo]"]]);
   });
 
   it("places it into a subsection over its rows, before the row it was dropped above", async () => {
@@ -729,8 +734,8 @@ describe("dragging a subsection or a repository", () => {
     ).toEqual(["sub-b", "sub-a"]);
   });
 
-  it("stands a subsection before the row whose line it was dropped on", async () => {
-    // Arrange -- the owner's example: a, b, c, then [foo: d e].
+  it("offers a subsection no place among the loose rows", async () => {
+    // Arrange -- a, b, c, then [foo: d e].
     const { sc, sent } = arranged();
     const pane = mount(
       roster({
@@ -749,22 +754,16 @@ describe("dragging a subsection or a repository", () => {
     // Act -- foo's header (at 60) onto b's line (20 to 40), above its middle.
     await drag(pane.querySelector("[data-subsection='foo'] > .sb-subsection-head") as Element, 65, 25);
 
-    // Assert
-    const change = sent[0]?.change;
-    expect([
-      change?.case === "moveSubsection"
-        ? [change.value.subsection?.id, change.value.to.case, change.value.to.case === "beforeWorkspace" ? change.value.to.value.id : null]
-        : null,
-      drawnEntries(sectionList(pane)),
-    ]).toEqual([["foo", "beforeWorkspace", "b"], ["a", "[foo]", "b", "c"]]);
+    // Assert: it stays below the rows, and nothing is asked.
+    expect([sent.length, drawnEntries(sectionList(pane))]).toEqual([0, ["a", "b", "c", "[foo]"]]);
   });
 
-  it("moves a subsection to the bottom when dropped below every row", async () => {
-    // Arrange -- a, [foo: d], b.
+  it("moves a subsection to the bottom when dropped below every subsection", async () => {
+    // Arrange -- a, [foo: d], [bar]: foo's header at 20, d at 40, bar at 60.
     const { sc, sent } = arranged();
     const pane = mount(
       roster({
-        repos: [repoSection({ id: "repo-1", rows: [row({ id: "a" }), row({ id: "b" })], subsections: [{ id: "foo", rows: [row({ id: "d" })], before: "b" }] })],
+        repos: [repoSection({ id: "repo-1", rows: [row({ id: "a" })], subsections: [{ id: "foo", rows: [row({ id: "d" })] }, { id: "bar" }] })],
       }),
       sc,
     );
@@ -775,7 +774,10 @@ describe("dragging a subsection or a repository", () => {
 
     // Assert
     const change = sent[0]?.change;
-    expect(change?.case === "moveSubsection" ? [change.value.subsection?.id, change.value.to.case] : null).toEqual(["foo", "end"]);
+    expect([
+      change?.case === "moveSubsection" ? [change.value.subsection?.id, change.value.to.case] : null,
+      drawnEntries(sectionList(pane)),
+    ]).toEqual([["foo", "end"], ["a", "[bar]", "[foo]"]]);
   });
 
   it("moves a repository after every other when dropped below them", async () => {
@@ -1919,8 +1921,8 @@ describe("a subsection whose workspaces work", () => {
   // repaints it in place: a row whose turn ends under the fold is counted at
   // once, its section kept.
   it.each([
-    { name: "repaints a kept subsection's indicator once its fold hides a row", from: undefined, to: 1, want: ["(1)", true] },
-    { name: "takes a kept subsection's indicator away once its fold hides none", from: 1, to: undefined, want: [undefined, false] },
+    { name: "repaints a kept subsection's indicator once its fold hides a row", from: undefined, to: 1, want: [true] },
+    { name: "takes a kept subsection's indicator away once its fold hides none", from: 1, to: undefined, want: [false] },
   ])("$name", ({ from, to, want }) => {
     // Arrange
     const over = (hides: number | undefined, arm: string) =>
@@ -1934,9 +1936,9 @@ describe("a subsection whose workspaces work", () => {
     // Assert
     expect([
       after.querySelector(".repo-section") === section,
-      subOf(after).querySelector(`.${FOLD_HIDES_CLASS}`)?.textContent,
+      subOf(after).querySelector(`.${FOLD_HIDES_CLASS}`),
       subOf(after).hasAttribute(FOLD_HIDES_ATTRIBUTE),
-    ]).toEqual([true, ...want]);
+    ]).toEqual([true, null, ...want]);
   });
 
   it("moves a row from the section's own rows into a subsection, drawing no row", () => {
@@ -1985,5 +1987,34 @@ describe("a subsection whose workspaces work", () => {
       "sb-subsection-label",
       0,
     ]);
+  });
+});
+
+describe("a repository list's drop items", () => {
+  /** A repository's own list: rows A and B, subsections FOO and BAR, then a repository block. */
+  function repositoryList(): HTMLElement {
+    const list = document.createElement("div");
+    list.innerHTML =
+      `<div data-roster-row="a"></div><div data-roster-row="b"></div>` +
+      `<div class="sb-subsection" data-subsection="foo"></div><div class="sb-subsection" data-subsection="bar"></div>` +
+      `<div class="sb-repo-block"></div>`;
+    return list;
+  }
+  const ids = (els: HTMLElement[]): (string | null)[] => els.map((el) => el.getAttribute("data-roster-row") ?? el.getAttribute("data-subsection"));
+
+  it("offers a row its loose rows alone", () => {
+    expect(ids(looseRowItems(repositoryList()))).toEqual(["a", "b"]);
+  });
+
+  it("offers a subsection the subsections alone", () => {
+    expect(ids(subsectionItems(repositoryList()))).toEqual(["foo", "bar"]);
+  });
+
+  it.each([
+    { name: "the first subsection of a list holding some", html: null, want: "foo" },
+    { name: "none in a list holding rows alone", html: `<div data-roster-row="x"></div>`, want: null },
+  ])("stands a row past the loose rows before $name", ({ html, want }) => {
+    const list = html === null ? repositoryList() : Object.assign(document.createElement("div"), { innerHTML: html });
+    expect(firstSubsection(list)?.getAttribute("data-subsection") ?? null).toBe(want);
   });
 });

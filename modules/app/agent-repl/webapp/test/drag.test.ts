@@ -173,3 +173,57 @@ describe("lifting an item", () => {
     expect(held).toEqual([]);
   });
 });
+
+describe("an item past every item of its list", () => {
+  /** A list of A (the item), B, then a tail TAIL no item of the list, laid out 20px apart from 0. */
+  function laidOut(endOf: DragSpec["endOf"]): { spec: DragSpec; list: HTMLElement; dropped: (HTMLElement | null)[] } {
+    const list = document.createElement("div");
+    const [a, b, tail] = ["a", "b", "tail"].map((id) => {
+      const el = document.createElement("div");
+      el.id = id;
+      return el;
+    });
+    list.append(a, b, tail);
+    document.body.appendChild(list);
+    [a, b, tail].forEach((el, i) => {
+      el.getBoundingClientRect = () => ({ top: i * 20, bottom: i * 20 + 20, height: 20, left: 0, right: 100, width: 100, x: 0, y: i * 20, toJSON: () => ({}) });
+    });
+    list.getBoundingClientRect = () => ({ top: 0, bottom: 60, height: 60, left: 0, right: 100, width: 100, x: 0, y: 0, toJSON: () => ({}) });
+    const dropped: (HTMLElement | null)[] = [];
+    const spec: DragSpec = {
+      kind: "test",
+      item: a,
+      boxes: [list],
+      lists: () => [list],
+      itemsOf: (l) => [...l.children].filter((el) => el.id !== "tail") as HTMLElement[],
+      ...(endOf === undefined ? {} : { endOf }),
+      dropped: (_l, before) => dropped.push(before),
+    };
+    return { spec, list, dropped };
+  }
+
+  /** Drag SPEC's item from the top to Y, and drop it. */
+  function dragTo(spec: DragSpec, y: number): void {
+    const layer = document.createElement("div");
+    document.body.appendChild(layer);
+    const arrange: DragHost = { hold: { drag: () => {}, cancel: () => {} }, layer };
+    pressToDrag(arrange, spec, new PointerEvent("pointerdown", { clientX: 0, clientY: 0, pointerId: 1, isPrimary: true }));
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 0, clientY: y, pointerId: 1 }));
+    window.dispatchEvent(new PointerEvent("pointerup", { clientX: 0, clientY: y, pointerId: 1 }));
+  }
+
+  it.each([
+    { name: "stands just before the element endOf names", endOf: (l: HTMLElement) => l.querySelector<HTMLElement>("#tail"), want: ["b", "a", "tail"] },
+    { name: "stands at the list's end when endOf names none", endOf: () => null, want: ["b", "tail", "a"] },
+    { name: "stands at the list's end when the spec has no endOf", endOf: undefined, want: ["b", "tail", "a"] },
+  ])("$name, and drops after every item", ({ endOf, want }) => {
+    // Arrange
+    const { spec, list, dropped } = laidOut(endOf);
+
+    // Act
+    dragTo(spec, 55);
+
+    // Assert
+    expect([[...list.children].map((el) => el.id), dropped]).toEqual([want, [null]]);
+  });
+});
