@@ -24,6 +24,19 @@ export const FOLD_HIDES_ATTRIBUTE = "data-fold-hides";
 export const FOLD_HIDES_CLASS = "sb-fold-hides";
 
 /**
+ * THE ONE "(N)" every header draws: a folded workspace row's hidden count and
+ * a space header's member count are both this element, so the two cannot differ
+ * in format or class. The stylesheet shows it while its box is folded and
+ * hides a workspace.
+ */
+export function drawFoldCount(n: number): HTMLElement {
+  const count = document.createElement("span");
+  count.className = FOLD_HIDES_CLASS;
+  count.textContent = `(${n})`;
+  return count;
+}
+
+/**
  * How many workspaces the fold indicator U at PATH says the fold hides, or
  * undefined for none. An indicator hiding no workspace is malformed: the
  * daemon sends none instead.
@@ -60,10 +73,7 @@ export function paintFoldHides(box: HTMLElement, name: HTMLElement, u: RosterFol
   box.toggleAttribute(FOLD_HIDES_ATTRIBUTE, text !== null);
   drawn?.remove();
   if (text !== null) {
-    const count = document.createElement("span");
-    count.className = FOLD_HIDES_CLASS;
-    count.textContent = text;
-    name.after(count);
+    name.after(drawFoldCount(hides as number));
   }
   return true;
 }

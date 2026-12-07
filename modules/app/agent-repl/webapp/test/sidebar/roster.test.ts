@@ -20,7 +20,6 @@ import {
   type RosterBacklogSection,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { FOLD_HIDES_ATTRIBUTE, FOLD_HIDES_CLASS } from "../../src/sidebar/fold-hides.js";
-import { SPACE_COUNT_CLASS } from "../../src/sidebar/space-count.js";
 import { ADD_CONTROL_CLASS } from "../../src/sidebar/add-control.js";
 import { SetWorkspaceBackloggedResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_set_workspace_backlogged_pb";
 import { MalformedView } from "../../src/rpc/malformed.js";
@@ -2308,7 +2307,7 @@ describe("the Backlog grouped as the Open section is", () => {
     [...backlogOf(drawn).querySelectorAll<HTMLElement>(".repo-head > .sb-label, .sb-subsection-head, [data-roster-row]")].map((el) => {
       if (el.hasAttribute("data-roster-row")) return el.getAttribute("data-roster-row") as string;
       if (el.classList.contains("sb-label")) return `${el.textContent}:`;
-      return `[${el.querySelector(".sb-subsection-label")?.textContent} ${el.querySelector(`.${SPACE_COUNT_CLASS}`)?.textContent}]`;
+      return `[${el.querySelector(".sb-subsection-label")?.textContent} ${el.querySelector(`.${FOLD_HIDES_CLASS}`)?.textContent}]`;
     });
   const doom = (): ReturnType<typeof groupedBacklogSection> =>
     groupedBacklogSection([
@@ -2325,7 +2324,7 @@ describe("the Backlog grouped as the Open section is", () => {
     ]);
 
   it("draws each repository's header over its loose rows, then its subsections' headers over theirs", () => {
-    expect(shape(draw(doom()))).toEqual(["doom:", "a", "b", "[notes 1]", "c", "[One-shots 2]", "d", "f", "zettel:", "e"]);
+    expect(shape(draw(doom()))).toEqual(["doom:", "a", "b", "[notes (1)]", "c", "[One-shots (2)]", "d", "f", "zettel:", "e"]);
   });
 
   it("draws its headers in the Open section's boxes, the one-shots ringed", () => {
@@ -2367,7 +2366,7 @@ describe("the Backlog grouped as the Open section is", () => {
       second.querySelector(".sb-subsection") === sub,
       second.querySelector("[data-roster-row='b']") === b,
       shape(second),
-    ]).toEqual([true, true, true, ["doom:", "a", "b", "[notes 1]", "c"]]);
+    ]).toEqual([true, true, true, ["doom:", "a", "b", "[notes (1)]", "c"]]);
   });
 
   it("draws the grouping anew once a group's subsections change", () => {
@@ -2382,7 +2381,7 @@ describe("the Backlog grouped as the Open section is", () => {
     );
 
     // Assert
-    expect([second.querySelector(".backlog-section") === section, shape(second)]).toEqual([false, ["doom:", "a", "[notes 1]", "c"]]);
+    expect([second.querySelector(".backlog-section") === section, shape(second)]).toEqual([false, ["doom:", "a", "[notes (1)]", "c"]]);
   });
 
   it.each([
