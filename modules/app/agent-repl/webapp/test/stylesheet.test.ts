@@ -5,7 +5,8 @@
  * readers of its text are `rules/stylesheet-text.ts`.
  */
 import { describe, expect, it } from "vitest";
-import { cascadedValue, cascadedValueIn, inDocument, inRail } from "./stylesheet.js";
+import stylesheet from "../src/styles.css?raw";
+import { cascadedValue, cascadedValueIn, coldParseRules, inDocument, inRail, installStylesheet } from "./stylesheet.js";
 
 describe("inDocument", () => {
   it("mounts the drawn element in the document with the real stylesheet", () => {
@@ -112,5 +113,25 @@ describe("inRail", () => {
     // Assert
     expect(act).toThrow("boom");
     expect([document.getElementById("ws-sidebar"), document.head.querySelectorAll("style").length]).toEqual([null, sheets]);
+  });
+});
+
+describe("the cold parse on import", () => {
+  it("parsed the real stylesheet before any case ran", () => {
+    // Arrange: the rule count a parse inside this case yields.
+    const teardown = installStylesheet();
+    const rules = document.styleSheets[document.styleSheets.length - 1].cssRules.length;
+    teardown();
+
+    // Act / Assert: the import's parse saw the same, non-empty sheet.
+    expect([coldParseRules > 0, coldParseRules]).toEqual([true, rules]);
+  });
+
+  it("leaves no stylesheet installed in the document", () => {
+    // Arrange / Act: the import already parsed once and took it down.
+    const left = [...document.head.querySelectorAll("style")].filter((s) => s.textContent === stylesheet);
+
+    // Assert
+    expect(left).toEqual([]);
   });
 });

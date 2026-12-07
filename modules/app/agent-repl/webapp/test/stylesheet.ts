@@ -86,3 +86,36 @@ export function inDocument<T>(drawn: HTMLElement, check: (drawn: HTMLElement) =>
     teardown();
   }
 }
+
+/**
+ * Parse the stylesheet once into the document, run the cascade over it once,
+ * and take it straight down, answering how many rules the parse produced.
+ */
+function parseOnce(): number {
+  const teardown = installStylesheet();
+  try {
+    cascadedValue(document.documentElement, "color");
+    const sheets = document.styleSheets;
+    return sheets[sheets.length - 1].cssRules.length;
+  } finally {
+    teardown();
+  }
+}
+
+/**
+ * THE COLD PARSE IS PAID HERE, ON IMPORT, NEVER INSIDE A CASE. jsdom parses
+ * the sheet again on every install (it re-parses a `<style>` on each attach
+ * and ignores a sheet's `disabled`, so a parsed sheet cannot be kept across
+ * cases), and its CSS parser is cold the first time it reads this file's
+ * ~490KB, as is its cascade the first time it matches against it. Measured
+ * 2026-12-07 in jsdom 29.1.1 on a quiet host: the first install took 168ms
+ * and every later one 23-26ms, the first `getComputedStyle` 35ms and every
+ * later one 3-6ms; in a profiled run of
+ * test/sidebar/folded-strike.test.ts the first case took 233ms and the rest
+ * 23-37ms. Under a loaded host that first case took 1628ms, past the unit
+ * suite's 850ms bound. A module's top level runs while vitest collects the
+ * file, outside every test's and hook's bound, so the parse every case pays
+ * and the cascade every case runs are warm ones. The value is the rule count
+ * of that parse.
+ */
+export const coldParseRules = parseOnce();
