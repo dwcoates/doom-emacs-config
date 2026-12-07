@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -700,5 +701,53 @@ func TestAFailedDrainsReofferRunsTheDrainAgainOnThePump(t *testing.T) {
 	// Assert
 	if ran := h.scriptsRan(); len(ran) != 2 || h.drainStillOwed() {
 		t.Fatalf("scripts ran = %v, owed %v; want the release pushed again and the debt cleared", ran, h.drainStillOwed())
+	}
+}
+
+func TestRegisteredRepositoryOfResolvesAQueuesRepository(t *testing.T) {
+	tests := []struct {
+		name     string
+		repo     func(h *harness) wsm.RepoKey
+		reposErr error
+		wantID   wsm.RepoID
+		wantErr  func(error) bool
+	}{
+		{name: "a registered repository's queue", repo: scopedKey, wantID: theRepository, wantErr: func(err error) bool { return err == nil }},
+		{name: "a queue no registered repository keys", repo: func(*harness) wsm.RepoKey { return "/elsewhere/.git" },
+			wantErr: func(err error) bool { return errors.Is(err, errQueueUnregistered) }},
+		{name: "a registry that will not read", repo: func(h *harness) wsm.RepoKey { return h.repoKey() }, reposErr: errors.New("disk gone"),
+			wantErr: func(err error) bool {
+				return err != nil && !errors.Is(err, errQueueUnregistered) && strings.Contains(err.Error(), "disk gone")
+			}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			h.db.mu.Lock()
+			h.db.reposErr = tt.reposErr
+			h.db.mu.Unlock()
+
+			// Act
+			got, err := h.o.registeredRepositoryOf(context.Background(), "daemon.merge.test", tt.repo(h))
+
+			// Assert
+			if got.ID != tt.wantID || !tt.wantErr(err) {
+				t.Fatalf("registeredRepositoryOf = %q, %v; want %q", got.ID, err, tt.wantID)
+			}
+		})
+	}
+}
+
+func TestRepositoryRootOfAndTheRosterQueueShareOneRepositoryLookup(t *testing.T) {
+	// Arrange: a queue no registered repository keys.
+	h := newHarness(t)
+
+	// Act
+	_, err := h.o.repositoryRootOf(context.Background(), "/elsewhere/.git")
+
+	// Assert: repositoryRootOf answers registeredRepositoryOf's own refusal.
+	if !errors.Is(err, errQueueUnregistered) {
+		t.Fatalf("repositoryRootOf = %v, want registeredRepositoryOf's errQueueUnregistered", err)
 	}
 }

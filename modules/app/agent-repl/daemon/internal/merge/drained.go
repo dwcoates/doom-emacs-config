@@ -289,16 +289,26 @@ func (o *orchestrator) runDrainedScript(ctx context.Context, repo wsm.RepoKey, r
 // repositoryRootOf resolves the main checkout root of the registered
 // repository whose queue is REPO.
 func (o *orchestrator) repositoryRootOf(ctx context.Context, repo wsm.RepoKey) (string, error) {
-	registered, err := o.registeredQueues(ctx, opQueueDrained)
+	repository, err := o.registeredRepositoryOf(ctx, opQueueDrained, repo)
 	if err != nil {
-		return "", fmt.Errorf("merge: reading the repository registry: %w", err)
+		return "", err
+	}
+	return o.deps.Git.MainWorktree(ctx, repository.Dir)
+}
+
+// registeredRepositoryOf resolves the registered repository whose queue is
+// REPO, reading the registry under OP; errQueueUnregistered when none is.
+func (o *orchestrator) registeredRepositoryOf(ctx context.Context, op string, repo wsm.RepoKey) (wsm.Repository, error) {
+	registered, err := o.registeredQueues(ctx, op)
+	if err != nil {
+		return wsm.Repository{}, fmt.Errorf("merge: reading the repository registry: %w", err)
 	}
 	for _, q := range registered {
 		if q.key == repo {
-			return o.deps.Git.MainWorktree(ctx, q.repository.Dir)
+			return q.repository, nil
 		}
 	}
-	return "", fmt.Errorf("%w: %s", errQueueUnregistered, repo)
+	return wsm.Repository{}, fmt.Errorf("%w: %s", errQueueUnregistered, repo)
 }
 
 // errQueueUnregistered is repositoryRootOf's answer for a queue no registered
