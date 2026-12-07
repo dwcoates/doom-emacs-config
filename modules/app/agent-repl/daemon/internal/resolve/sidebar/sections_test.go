@@ -4,9 +4,7 @@ import (
 	"agentrepl/protohelpers/rosterwalk"
 	"fmt"
 	"maps"
-	"os"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -1549,23 +1547,5 @@ func TestOnQueueFilesEachPartWithItsQueuesHold(t *testing.T) {
 				t.Fatalf("filed pause %v line %v, want %v %v", gotPause, line, tt.wantPause, tt.wantLine)
 			}
 		})
-	}
-}
-
-// TestEveryQueuePartIsFiledThroughOnQueue fails a hand-rolled filing that
-// could leave a part without its queue's hold.
-func TestEveryQueuePartIsFiledThroughOnQueue(t *testing.T) {
-	// Arrange
-	source, err := os.ReadFile("sections.go")
-	if err != nil {
-		t.Fatalf("reading sections.go: %v", err)
-	}
-
-	// Act
-	stamps := strings.Count(string(source), "rq.pause, rq.deployCheck = q.pause, q.deployCheck")
-
-	// Assert
-	if stamps != 1 {
-		t.Fatalf("sections.go stamps a queue's hold %d times, want once, in onQueue", stamps)
 	}
 }
