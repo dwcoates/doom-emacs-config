@@ -41,10 +41,16 @@ func Log(err error, log dlog.Logger, cutLevel, operation string, cut, failed log
 // serving surface's, a merge lead's) runs under it, so the lifetime's end
 // ends the call without the call watching for it. Every such site goes
 // through WithLife (a source scan in reposcans/daemonrules fails a
-// hand-rolled copy).
+// hand-rolled copy). A lifetime already ended ends the answered context
+// before WithLife returns, so no caller reads it live after the end.
 func WithLife(ctx, life context.Context) (context.Context, func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	stop := context.AfterFunc(life, cancel)
+	if life.Err() != nil {
+		// context.AfterFunc runs cancel on its own goroutine even for a
+		// lifetime already ended.
+		cancel()
+	}
 	return ctx, func() {
 		stop()
 		cancel()
