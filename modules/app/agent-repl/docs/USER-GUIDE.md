@@ -1014,7 +1014,7 @@ The top bar's phone chip, on the left after the account and just left of the wif
   - Dragging the rule above the merge queue moves room between the two; the section shown is never sized itself.
 - **`SPC j R` sends every backlogged workspace one keep-alive.**
   - A backlogged workspace's cache is otherwise left to lapse, and its session stops when it does.
-  - The keep-alive moves each lapse later, so the "BACKLOG" countdowns grow back.
+  - The keep-alive moves each lapse later.
   - The echo area counts the keep-alives sent and names each workspace that got none, with why.
 - **A click on the merge queue's heading folds or unfolds it.**
   - Every workspace's page shows the same folds.
@@ -1030,9 +1030,11 @@ The top bar's phone chip, on the left after the account and just left of the wif
   - It selects that space, and the numbers restart at 1 at its first workspace, so `M-<number>` reaches every workspace in it.
   - The rows outside it show no number while the keys are narrowed; their tabs stay on the tab bar.
   - Shift-clicking the selected space narrows to it too, and never folds it.
-  - A repository's own workspaces stand at its left edge, level with its subsections' headers; a subsection's workspaces, and a workspace's children, stand one step in under it, along a line.
-  - A folded repository, subsection or workspace has its name struck through, with "(N)" beside it, only while the fold hides a workspace.
-    - N counts the workspaces the fold hides, at every depth: a hidden child's own hidden children count too.
+  - A repository's own workspaces stand at its left edge, level with its subsections' headers, and always above all its subsections; a subsection's workspaces, and a workspace's children, stand one step in under it, along a line.
+    - Dragging reorders a repository's own workspaces among themselves and its subsections among themselves; a workspace dropped on a subsection joins it.
+  - A subsection, the one-shots space and the merge queue show how many workspaces they hold after their name, folded or not, as in "Release notes 2"; a repository shows no count.
+  - A folded repository, subsection or workspace has its name struck through only while the fold hides a workspace.
+    - A folded workspace also shows "(N)" beside its name: the workspaces its fold hides, at every depth, a hidden child's own hidden children included.
     - A workspace the fold still shows (working, unread, selected, or above one of those) is not counted.
     - A folded box that hides nothing, empty or with every workspace shown, shows neither.
 - **While a deploy hands over from a daemon of an older build, "OPEN" says so in place of its workspaces.**
@@ -1069,7 +1071,7 @@ The top bar's phone chip, on the left after the account and just left of the wif
 - **The time at the right of an open workspace's row is its running turn's duration.**
   - It reads the same number as the footer's turn clock.
   - A workspace with no turn running reads `0s`.
-  - A backlogged row counts from its hide, and a merged row from its merge.
+  - A backlogged row reads the same, and a merged row counts from its merge, as a bare duration.
 - **Resting the pointer on a workspace's name for three seconds shows its branch panel.**
   - The panel lists the branch, the branch it was cut from, its commit count and its last prompt.
   - This works in all three sections; the status dot does not open it.
@@ -1250,10 +1252,9 @@ The top bar's phone chip, on the left after the account and just left of the wif
 - **Moving a workspace into the backlog keeps its conversation's cache warm for a while instead of stopping it at once.**
   - Its keep-alives stop, so the cache runs out on its own clock.
   - Showing it again before then brings it back with the cache still warm.
-- **The Backlog counts down to the moment the cache runs out.**
-  - The time reads like `12m 34s`, and `cold cache` once it has run out.
-  - Its color moves from green, an hour or more out, to deep red when it runs out.
-  - A row with no countdown is one whose cache was not being kept when it was backlogged; it counts up from the hide instead.
+- **The Backlog lists its workspaces as "OPEN" does.**
+  - Each repository's header stands over its own workspaces, then its subsections' headers over theirs.
+  - Each row is the same row "OPEN" draws, its time included.
 - **When the cache runs out, the workspace's session is stopped, as idle workspaces are.**
   - Its conversation is kept.
   - A workspace whose conversation is large enough to need the cold-cache choice when it resumes has its name struck through.
