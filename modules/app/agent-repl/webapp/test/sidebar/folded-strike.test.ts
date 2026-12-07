@@ -65,11 +65,12 @@ describe("a parent row's fold indicator", () => {
     expect(paintedOf(build(), ".sb-fold-hides", "display")).toBe(display);
   });
 
-  // A SPACE'S HEADER DRAWS ITS BARE COUNT (space-count.ts), never "(N)".
-  it.each([
-    ["repository section", () => repoSection(true, true)],
-    ["subsection", () => subsection(true, true)],
-  ] as const)("is never shown on a folded %s's header", (_what, build) => {
-    expect(paintedOf(build(), ".sb-fold-hides", "display")).toBe("none");
+  it("is never shown on a folded repository section's header", () => {
+    expect(paintedOf(repoSection(true, true), ".sb-fold-hides", "display")).toBe("none");
+  });
+
+  // A subsection's header draws its member count as the same "(N)" (space-count.ts).
+  it("is shown on a folded subsection's header", () => {
+    expect(paintedOf(subsection(true, true), ".sb-fold-hides", "display")).toBe("inline");
   });
 });

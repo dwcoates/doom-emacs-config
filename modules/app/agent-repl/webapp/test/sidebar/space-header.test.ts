@@ -13,7 +13,6 @@ import {
 import { MalformedView } from "../../src/rpc/malformed.js";
 import { spaceOf, type RepositorySpace, type Space } from "../../src/sidebar/entries.js";
 import { FOLD_HIDES_CLASS } from "../../src/sidebar/fold-hides.js";
-import { SPACE_COUNT_CLASS } from "../../src/sidebar/space-count.js";
 import { drawRepositoryBox, drawSubsectionBox } from "../../src/sidebar/space-header.js";
 import {
   drawRepositorySpace,
@@ -232,7 +231,7 @@ describe("drawSubsectionSpace", () => {
   it.each([
     ["subsection", ["sb-subsection-label", "sb-subsection-delete"]],
     ["oneShots", ["st st-glyph", "sb-subsection-label"]],
-    ["mergeQueue", ["sb-mq-glyph", "sb-subsection-label", "sb-space-count"]],
+    ["mergeQueue", ["sb-mq-glyph", "sb-subsection-label", "sb-fold-hides"]],
   ] as const)("draws only a subsection the user made with its ×: %s", (kind, want) => {
     const { lead, space } = subsection(kind);
     expect(parts(drawSubsectionSpace(lead, space, sidebarContext(), "S").head)).toEqual(want);
@@ -248,7 +247,7 @@ describe("drawSubsectionSpace", () => {
 
   it("draws a tab slot before the name of a header whose lead takes a tab", () => {
     const { lead, space } = subsection("mergeQueue", { tabbed: true });
-    expect(parts(drawSubsectionSpace(lead, space, sidebarContext(), "S").head)).toEqual(["sb-num", "sb-mq-glyph", "sb-subsection-label", "sb-space-count"]);
+    expect(parts(drawSubsectionSpace(lead, space, sidebarContext(), "S").head)).toEqual(["sb-num", "sb-mq-glyph", "sb-subsection-label", "sb-fold-hides"]);
   });
 
   it("marks a fold hiding a workspace, and draws no fold count after the name", () => {
@@ -258,23 +257,23 @@ describe("drawSubsectionSpace", () => {
   });
 
   it.each([
-    ["subsection", false, ["sb-subsection-label", SPACE_COUNT_CLASS, "sb-subsection-delete"]],
-    ["subsection", true, ["sb-subsection-label", SPACE_COUNT_CLASS, "sb-subsection-delete"]],
-    ["oneShots", false, ["st st-glyph", "sb-subsection-label", SPACE_COUNT_CLASS]],
-  ] as const)("draws a %s space's bare count after its name, folded %s", (kind, collapsed, want) => {
+    ["subsection", false, ["sb-subsection-label", FOLD_HIDES_CLASS, "sb-subsection-delete"]],
+    ["subsection", true, ["sb-subsection-label", FOLD_HIDES_CLASS, "sb-subsection-delete"]],
+    ["oneShots", false, ["st st-glyph", "sb-subsection-label", FOLD_HIDES_CLASS]],
+  ] as const)("draws a %s space's member count after its name, folded %s", (kind, collapsed, want) => {
     const { lead, space } = subsection(kind, { members: 2, collapsed, rows: [row({ id: "ws-1" })] });
     const head = drawSubsectionSpace(lead, space, sidebarContext(), "S").head;
-    expect([parts(head), head.querySelector(`.${SPACE_COUNT_CLASS}`)?.textContent]).toEqual([want, "2"]);
+    expect([parts(head), head.querySelector(`.${FOLD_HIDES_CLASS}`)?.textContent]).toEqual([want, "(2)"]);
   });
 
   it("draws a subsection's count of none as 0", () => {
     const { lead, space } = subsection("subsection", { members: 0 });
-    expect(drawSubsectionSpace(lead, space, sidebarContext(), "S").head.querySelector(`.${SPACE_COUNT_CLASS}`)?.textContent).toBe("0");
+    expect(drawSubsectionSpace(lead, space, sidebarContext(), "S").head.querySelector(`.${FOLD_HIDES_CLASS}`)?.textContent).toBe("(0)");
   });
 
   it.each([["subsection"], ["oneShots"]] as const)("draws no count on a %s space from a daemon of the previous build", (kind) => {
     const { lead, space } = subsection(kind);
-    expect(drawSubsectionSpace(lead, space, sidebarContext(), "S").head.querySelector(`.${SPACE_COUNT_CLASS}`)).toBeNull();
+    expect(drawSubsectionSpace(lead, space, sidebarContext(), "S").head.querySelector(`.${FOLD_HIDES_CLASS}`)).toBeNull();
   });
 
   it("refuses a repository's space", () => {
@@ -542,8 +541,8 @@ describe("the boxes a space is drawn in", () => {
   });
 
   it.each([
-    ["subsection", 2, "subsection", ["sb-subsection-label", SPACE_COUNT_CLASS], false],
-    ["oneShots", 1, "one-shots", ["st st-glyph", "sb-subsection-label", SPACE_COUNT_CLASS], true],
+    ["subsection", 2, "subsection", ["sb-subsection-label", FOLD_HIDES_CLASS], false],
+    ["oneShots", 1, "one-shots", ["st st-glyph", "sb-subsection-label", FOLD_HIDES_CLASS], true],
     ["subsection", undefined, "subsection", ["sb-subsection-label"], false],
   ] as const)("draws a %s's box counting %s members", (kind, members, name, want, ringed) => {
     const drawn = drawSubsectionBox("notes", kind, members);
