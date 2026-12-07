@@ -189,8 +189,14 @@ func (s *server) RunTests(
 		})
 		// EVERY RUN'S PASSES ARE READ FOR RACES: a test a merge gate failed
 		// that passes here on the same inputs failed for no change of its
-		// code (merge racefindings.go).
-		s.deps.Merge.ObserveTestRun(ctx, dir, w.id, units)
+		// code (merge racefindings.go). The passes are the daemon's own
+		// record, so they are read under its lifetime, never the caller's: a
+		// caller that left once its run ended or while it ran still had its
+		// passes made, and until 2026-12-07 its leaving cancelled the
+		// repository lookup and dropped them at ERROR.
+		observeCtx, endObserve := ctxend.WithLife(context.WithoutCancel(ctx), s.life)
+		s.deps.Merge.ObserveTestRun(observeCtx, dir, w.id, units)
+		endObserve()
 		if outcome == runCutByExit {
 			return s.answerRunCutByExit(log, stream, dir, run)
 		}

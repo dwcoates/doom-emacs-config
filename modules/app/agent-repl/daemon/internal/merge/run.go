@@ -475,6 +475,18 @@ func recordFailed(log dlog.Logger, op string, failed logsite.Message, cut logsit
 	ctxend.Log(err, log, dlog.LevelInfo, op, cut, failed, stamped)
 }
 
+// recordFailedUnder is recordFailed for a step run under CTX: only CTX's own
+// ending under the error (cutUnder) records at INFO as cut, so a cancellation
+// that reached the step from anywhere else records at ERROR as failed.
+func recordFailedUnder(ctx context.Context, log dlog.Logger, op string, failed, cut logsite.Message, fields dlog.Context, err error) {
+	stamped := withField(fields, "error", err.Error())
+	if cutUnder(ctx, err) {
+		log.Log(dlog.LevelInfo, op, cut, stamped)
+		return
+	}
+	log.Log(dlog.LevelError, op, failed, stamped)
+}
+
 // address stands one tab row as where the merge's OWN turns draw: the prompt
 // queue records it on each turn the merge submits (a merge origin), so that
 // turn's rows land on the merge sub-feed, parented to that row, and NOWHERE

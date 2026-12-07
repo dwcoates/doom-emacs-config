@@ -135,6 +135,8 @@ type fakeDB struct {
 	landingOpened time.Time
 	// spanChildrenErr fails ProductionChildrenOpenSince.
 	spanChildrenErr error
+	// promoteRacesErr fails PromoteRaces.
+	promoteRacesErr error
 	// endingErr fails RecordDeployCheckEnding.
 	endingErr error
 	// owedStartErr fails OwedDeployCheckStart.
@@ -449,6 +451,9 @@ func (f *fakeDB) RecordGateFailures(ctx context.Context, repo wsm.RepoKey, failu
 }
 
 func (f *fakeDB) PromoteRaces(ctx context.Context, repo wsm.RepoKey, passes []wsm.TestPass) (wsm.RacePromotions, error) {
+	if f.promoteRacesErr != nil {
+		return wsm.RacePromotions{}, f.promoteRacesErr
+	}
 	return f.checks.PromoteRaces(ctx, repo, passes)
 }
 

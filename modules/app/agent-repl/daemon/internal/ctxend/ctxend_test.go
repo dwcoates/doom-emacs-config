@@ -146,3 +146,21 @@ func TestWithLifeReleaseLeavesTheLifetime(t *testing.T) {
 		t.Fatalf("the lifetime ended on release: %v", life.Err())
 	}
 }
+
+// TestWithLifeOfAnEndedLifetimeIsEndedAtOnce pins that a lifetime already
+// ended ends the answered context before WithLife returns, with no wait for
+// context.AfterFunc's goroutine.
+func TestWithLifeOfAnEndedLifetimeIsEndedAtOnce(t *testing.T) {
+	// Arrange.
+	life, endLife := context.WithCancel(context.Background())
+	endLife()
+
+	// Act.
+	ctx, release := WithLife(context.Background(), life)
+	defer release()
+
+	// Assert.
+	if !errors.Is(ctx.Err(), context.Canceled) {
+		t.Fatalf("context err = %v, want context.Canceled at once", ctx.Err())
+	}
+}

@@ -3,6 +3,7 @@ package merge
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -328,37 +329,66 @@ func TestAGatesUnreadableResultsAreRecordedByWhyTheyCannotBeRead(t *testing.T) {
 }
 
 func TestAWorkspacesRunPromotesItsRepositorysCandidates(t *testing.T) {
+	const (
+		unresolved   = "could not resolve the repository of a workspace's test run; its passes promote no race candidate"
+		unresolvedAt = "a workspace's test run was read for races as the daemon exited; its passes promote no race candidate"
+		unpromoted   = "could not promote the gate failures the run's passes match; they wait for the next pass"
+		unpromotedAt = "the daemon exited while the run's passes promoted the gate failures they match; they wait for the next pass"
+	)
 	tests := []struct {
 		name         string
 		commonDirErr error
+		promoteErr   error
+		// exited ends the observation's context, as the daemon's exit does.
+		exited       bool
 		wantFindings int
-		wantError    bool
+		wantLevel    string
+		wantMessage  string
 	}{
 		{name: "a pass on the failure's digest is a race", wantFindings: 1},
-		{name: "a repository that cannot be resolved promotes nothing, at ERROR", commonDirErr: errors.New("not a repository"), wantError: true},
+		{name: "a repository that cannot be resolved promotes nothing, at ERROR", commonDirErr: errors.New("not a repository"),
+			wantLevel: "error", wantMessage: unresolved},
+		{name: "a lookup the daemon's exit cut promotes nothing, at INFO", commonDirErr: fmt.Errorf("git rev-parse was cancelled: %w", context.Canceled), exited: true,
+			wantLevel: "info", wantMessage: unresolvedAt},
+		{name: "a cancellation the observation's context did not make is a failure, at ERROR", commonDirErr: fmt.Errorf("git rev-parse was cancelled: %w", context.Canceled),
+			wantLevel: "error", wantMessage: unresolved},
+		{name: "a promotion that fails promotes nothing, at ERROR", promoteErr: errors.New("database is locked"),
+			wantLevel: "error", wantMessage: unpromoted},
+		{name: "a promotion the daemon's exit cut promotes nothing, at INFO", promoteErr: fmt.Errorf("wsm: promote: %w", context.Canceled), exited: true,
+			wantLevel: "info", wantMessage: unpromotedAt},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			h := newHarness(t)
-			ctx := context.Background()
 			repo := wsm.RepoKey(h.targetD + "/.git")
-			if err := h.db.RecordGateFailures(ctx, repo, []wsm.GateTestFailure{{Ref: racyRef, InputsDigest: "d1", Merge: "m", FailedAt: time.Unix(1, 0)}}); err != nil {
+			if err := h.db.RecordGateFailures(context.Background(), repo, []wsm.GateTestFailure{{Ref: racyRef, InputsDigest: "d1", Merge: "m", FailedAt: time.Unix(1, 0)}}); err != nil {
 				t.Fatal(err)
 			}
 			h.git.commonDirErr = tt.commonDirErr
+			h.db.promoteRacesErr = tt.promoteErr
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if tt.exited {
+				cancel()
+			}
 
 			// Act
 			h.o.ObserveTestRun(ctx, h.targetD, "ws-a", []*testrunv1.TestRunUnitEnded{unit("daemon", "d1", "", "TestRacy")})
 
 			// Assert
-			findings, err := h.db.RaceFindings(ctx, repo)
+			findings, err := h.db.RaceFindings(context.Background(), repo)
 			if err != nil || len(findings) != tt.wantFindings {
 				t.Fatalf("findings = (%+v, %v), want %d", findings, err, tt.wantFindings)
 			}
-			logged := h.recordsFor("error", opRaceFinding, "could not resolve the repository of a workspace's test run; its passes promote no race candidate")
-			if (len(logged) == 1) != tt.wantError {
-				t.Fatalf("records %+v, want the resolution failure recorded: %v", logged, tt.wantError)
+			for _, level := range []string{"info", "error"} {
+				for _, message := range []string{unresolved, unresolvedAt, unpromoted, unpromotedAt} {
+					want := level == tt.wantLevel && message == tt.wantMessage
+					logged := h.recordsFor(level, opRaceFinding, message)
+					if (len(logged) == 1) != want || want && logged[0].Context["dir"] != h.targetD {
+						t.Fatalf("%s records %q = %+v, want recorded naming the run's worktree: %v", level, message, logged, want)
+					}
+				}
 			}
 		})
 	}

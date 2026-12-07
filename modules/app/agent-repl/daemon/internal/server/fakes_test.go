@@ -1626,8 +1626,10 @@ type fakeMerge struct {
 	productionPaused       merge.ProductionPaused
 	productionPauseErr     error
 	merge.Orchestrator
-	// observedRuns is every ObserveTestRun asked.
+	// observedRuns is every ObserveTestRun asked; observing, when set,
+	// receives each as it is asked.
 	observedRuns []fakeObservedRun
+	observing    chan fakeObservedRun
 	// landings answers Landings, which landingsErr fails; landingsAsked is
 	// every window asked for.
 	landings merge.LandingsWindow
@@ -2006,10 +2008,16 @@ type fakeObservedRun struct {
 	dir   string
 	ws    ids.WorkspaceID
 	units []*testrunv1.TestRunUnitEnded
+	// ended is the observation's context's error when it was asked.
+	ended error
 }
 
-func (f *fakeMerge) ObserveTestRun(_ context.Context, dir string, ws ids.WorkspaceID, units []*testrunv1.TestRunUnitEnded) {
-	f.observedRuns = append(f.observedRuns, fakeObservedRun{dir: dir, ws: ws, units: units})
+func (f *fakeMerge) ObserveTestRun(ctx context.Context, dir string, ws ids.WorkspaceID, units []*testrunv1.TestRunUnitEnded) {
+	run := fakeObservedRun{dir: dir, ws: ws, units: units, ended: ctx.Err()}
+	f.observedRuns = append(f.observedRuns, run)
+	if f.observing != nil {
+		f.observing <- run
+	}
 }
 
 func (f *fakeMerge) IgnoreRecords(_ context.Context, ws ids.WorkspaceID, kind wsm.IgnoredRecordKind) error {

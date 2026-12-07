@@ -1941,6 +1941,7 @@ func TestAQueuedMergesLabelThatCannotBeReadIsRecordedByWhyItFailed(t *testing.T)
 	}{
 		{name: "a read cut by its ended context is no failure", cancel: true, cause: context.Canceled, wantLevel: "info"},
 		{name: "a read that failed on its own is an error", cause: errors.New("git broke"), wantLevel: "error"},
+		{name: "a cancellation its context did not make is an error", cause: context.Canceled, wantLevel: "error"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
