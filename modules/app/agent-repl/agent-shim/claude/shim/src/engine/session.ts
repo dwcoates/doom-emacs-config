@@ -254,6 +254,7 @@ import {
   classifyAgentFailure,
   NetworkResume,
   networkChangedResponse,
+  type ProbeAnswer,
   type ReachabilityProbe,
   type ResumeDelivery,
 } from "./network-resume.js";
@@ -961,6 +962,15 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    */
   const remoteControl = new RemoteControl();
   /**
+   * THE QUERY OWED ITS BRIDGE ONCE THE NETWORK IS RESTORED: its put-back was
+   * refused while the API could not be reached ({@link reapplyRemoteControl}),
+   * and the network fault's resolution asks again
+   * ({@link putBackBridgeOwedToNetwork}). Absent when nothing is owed. A
+   * query replaced meanwhile is asked nothing: {@link RemoteControl.reapply}
+   * answers only the live query, and the new one was put back on its own.
+   */
+  let bridgeOwedToNetwork: QueryLike | undefined;
+  /**
    * THE PROMPTS TYPED ON claude.ai WAITING FOR THEIR TURN: each echoed while no
    * vendor turn was running, so the turn it opens (or the send's turn it joins)
    * is not yet known. Spent by the next attributed frame
@@ -1005,6 +1015,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     recovered: () => {
       pushes.resolveComponent(NETWORK_COMPONENT, 0);
       vendorErrorRetry.networkRecovered();
+      putBackBridgeOwedToNetwork("the API answered the reachability probe");
     },
     // A PROBE THAT CANNOT REACH THE API while a request stands unanswered
     // stands the network fault, as a request that failed below an answer does.
@@ -5905,17 +5916,29 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     // the same claude.ai session (engine/remote-control.ts). Not awaited: the
     // bridge is the vendor's own connection, and nothing the query does next
     // waits on it.
-    if (remoteControl.enabled) void reapplyRemoteControl(created);
+    if (remoteControl.enabled) void reapplyRemoteControl(created, "a new vendor process");
     return created;
   }
 
   /** Put the held bridge back in force on `created`, the query just opened. */
-  async function reapplyRemoteControl(created: QueryLike): Promise<void> {
-    const outcome = await remoteControl.reapply(created, "a new vendor process", () => query === created);
+  async function reapplyRemoteControl(created: QueryLike, why: string): Promise<void> {
+    const outcome = await remoteControl.reapply(created, why, () => query === created);
     if (outcome === undefined) return;
     if (outcome.kind === "refused") {
       // NOT STANDING NOW IS NOT A FAULT: a query let go while the call ran
       // (a refused rollback boot) is replaced by one that is owed it too.
+      if (query !== created) return;
+      if (await networkRefusedBridge(outcome.detail)) {
+        if (query !== created) return;
+        bridgeOwedToNetwork = created;
+        // INFO: the network fault already states the outage, and its
+        // resolution answers this.
+        LOGGER.info(
+          { why, cause: outcome.detail, bridge_session_id: remoteControl.bridgeSessionId ?? "" },
+          "the vendor could not put the Remote Control bridge back while the API is unreachable; it is asked again once the network is restored",
+        );
+        return;
+      }
       if (query !== created) return;
       LOGGER.error(
         { cause: outcome.detail, bridge_session_id: remoteControl.bridgeSessionId ?? "" },
@@ -5925,6 +5948,45 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       return;
     }
     pushes.resolveComponent(REMOTE_CONTROL_COMPONENT, 0);
+  }
+
+  /**
+   * Whether the vendor's refusal of a put-back was the network's: the
+   * session's network fault stands, or a probe now cannot reach the API,
+   * which then stands the fault.
+   *
+   * A BRIDGE THE NETWORK REFUSED IS OWED, NEVER DROPPED (2026-12-06 11:34,
+   * main (doom)): a keep-alive rewind opened a new vendor process while DNS was
+   * down, the vendor answered "Couldn't reconnect to your Remote Control
+   * session" three seconds after the fault stood, and nothing asked for the
+   * bridge again once the network returned at 21:25. The vendor's words name
+   * no network, so the shim's own view of the network decides, and the probe
+   * makes the verdict independent of whether the fault or the refusal was
+   * seen first.
+   */
+  async function networkRefusedBridge(detail: string): Promise<boolean> {
+    if (networkResume.faultStands()) return true;
+    let answer: ProbeAnswer;
+    try {
+      answer = await deps.probeApiReachable();
+    } catch (err) {
+      // A PROBE IS NOT SUPPOSED TO THROW: an unreachable API is its answer.
+      const cause = err instanceof Error ? err.message : String(err);
+      LOGGER.error({ cause, refusal: detail }, "the reachability probe threw instead of answering whether the network refused the bridge");
+      return false;
+    }
+    if (answer.reachable) return false;
+    noteNetworkReach({ kind: "unreachable", detail: answer.detail });
+    return true;
+  }
+
+  /** The network is restored: ask again for the bridge it refused, when one is owed. */
+  function putBackBridgeOwedToNetwork(why: string): void {
+    const owed = bridgeOwedToNetwork;
+    if (owed === undefined) return;
+    bridgeOwedToNetwork = undefined;
+    LOGGER.info({ why, bridge_session_id: remoteControl.bridgeSessionId ?? "" }, "the network is restored; the Remote Control bridge it refused is asked for again");
+    void reapplyRemoteControl(owed, "the network was restored");
   }
 
   /** The remote prompts still waiting for a turn are let go with the query they came on. */
@@ -6730,6 +6792,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     // ends the fault as surely as the probe's answer, so the retry that
     // waited for the network is made now rather than never.
     vendorErrorRetry.networkFaultResolved();
+    putBackBridgeOwedToNetwork("a request reached the vendor");
   }
 
   type Remedy = { kind: "none" } | { kind: "cleared"; vendorSessionId: string };
@@ -8290,6 +8353,9 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       name: request.name,
       ...(request.reattachBridgeSessionId === undefined ? {} : { reattachBridgeSessionId: request.reattachBridgeSessionId }),
     });
+    // A STATE THE VENDOR TOOK SETTLES WHAT WAS OWED: the bridge is in force
+    // or turned off, so nothing is asked again once the network returns.
+    if (outcome.kind !== "refused") bridgeOwedToNetwork = undefined;
     switch (outcome.kind) {
       case "on":
         pushes.resolveComponent(REMOTE_CONTROL_COMPONENT, 0);

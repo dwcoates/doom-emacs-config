@@ -966,9 +966,12 @@ export class RecordingFold implements EngineFold {
  */
 export class ScriptedProbe {
   reachable = true;
+  /** When set, the probe rejects with it instead of answering: a defect in the probe. */
+  throws: Error | undefined;
   calls = 0;
   readonly probe: ReachabilityProbe = () => {
     this.calls++;
+    if (this.throws !== undefined) return Promise.reject(this.throws);
     return Promise.resolve({ reachable: this.reachable, detail: "scripted" });
   };
 }
