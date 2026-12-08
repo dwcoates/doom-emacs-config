@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"agent-repld/internal/recordlock/locktest"
 )
@@ -25,7 +26,7 @@ func TestHoldLifeLocksUnderLifePendingPathFirst(t *testing.T) {
 	startLockHelper(t, "shared", LifePendingPath(path, "a"))
 
 	// Act
-	_, err := HoldLife(path, "a")
+	_, err := HoldLife(path, "a", time.Time{})
 
 	// Assert
 	if !errors.Is(err, ErrClaimed) {
@@ -36,14 +37,14 @@ func TestHoldLifeLocksUnderLifePendingPathFirst(t *testing.T) {
 func TestHoldLifeHoldsOneInstanceOnce(t *testing.T) {
 	// Arrange
 	path := filepath.Join(t.TempDir(), "daemon.addr")
-	first, err := HoldLife(path, "a")
+	first, err := HoldLife(path, "a", time.Time{})
 	if err != nil {
 		t.Fatalf("HoldLife: %v", err)
 	}
 	defer first.Release()
 
 	// Act
-	_, err = HoldLife(path, "a")
+	_, err = HoldLife(path, "a", time.Time{})
 
 	// Assert
 	if !errors.Is(err, ErrClaimed) {
@@ -56,11 +57,11 @@ func TestHoldLifeRefusesANameThatIsNoInstance(t *testing.T) {
 	for _, name := range tests {
 		t.Run(name, func(t *testing.T) {
 			// Act
-			_, err := HoldLife(filepath.Join(t.TempDir(), "daemon.addr"), name)
+			_, err := HoldLife(filepath.Join(t.TempDir(), "daemon.addr"), name, time.Time{})
 
 			// Assert
 			if err == nil {
-				t.Fatalf("HoldLife(%q) = nil, want a refusal", name)
+				t.Fatalf("HoldLife(%q, time.Time{}) = nil, want a refusal", name)
 			}
 		})
 	}
@@ -70,9 +71,9 @@ func TestOtherLivesListsEveryDaemonButItself(t *testing.T) {
 	// Arrange
 	path := filepath.Join(t.TempDir(), "daemon.addr")
 	for _, instance := range []string{"b", "a", "self"} {
-		life, err := HoldLife(path, instance)
+		life, err := HoldLife(path, instance, time.Time{})
 		if err != nil {
-			t.Fatalf("HoldLife(%s): %v", instance, err)
+			t.Fatalf("HoldLife(%s, time.Time{}): %v", instance, err)
 		}
 		defer life.Release()
 	}
@@ -89,7 +90,7 @@ func TestOtherLivesListsEveryDaemonButItself(t *testing.T) {
 func TestAwaitGoneWaitsForADaemonStillRunning(t *testing.T) {
 	// Arrange: an older daemon still holds its life lock.
 	path := filepath.Join(t.TempDir(), "daemon.addr")
-	older, err := HoldLife(path, "older")
+	older, err := HoldLife(path, "older", time.Time{})
 	if err != nil {
 		t.Fatalf("HoldLife: %v", err)
 	}
@@ -117,14 +118,14 @@ func TestAliveAnswersWhetherTheInstanceRuns(t *testing.T) {
 		wantNothing bool
 	}{
 		{name: "a daemon holding its life lock runs", want: true, arrange: func(t *testing.T, path string) {
-			life, err := HoldLife(path, "elder")
+			life, err := HoldLife(path, "elder", time.Time{})
 			if err != nil {
 				t.Fatalf("HoldLife: %v", err)
 			}
 			t.Cleanup(func() { life.Release() })
 		}},
 		{name: "a daemon that released its lock does not", arrange: func(t *testing.T, path string) {
-			life, err := HoldLife(path, "elder")
+			life, err := HoldLife(path, "elder", time.Time{})
 			if err != nil {
 				t.Fatalf("HoldLife: %v", err)
 			}
@@ -165,7 +166,7 @@ func TestAliveAnswersWhetherTheInstanceRuns(t *testing.T) {
 func TestAnInstanceRecordsItsPrivateAddressForItsLife(t *testing.T) {
 	// Arrange
 	path := filepath.Join(t.TempDir(), "daemon.addr")
-	life, err := HoldLife(path, "a")
+	life, err := HoldLife(path, "a", time.Time{})
 	if err != nil {
 		t.Fatalf("HoldLife: %v", err)
 	}
@@ -214,10 +215,63 @@ func assertReaped(t *testing.T, path, instance string) {
 	}
 }
 
+func TestHoldLifeWritesTheHostBootItIsTakenUnder(t *testing.T) {
+	tests := []struct {
+		name     string
+		hostBoot time.Time
+		want     string
+	}{
+		{name: "a known boot instant is written after the pid", hostBoot: time.UnixMilli(1796740277038),
+			want: "pid=" + strconv.Itoa(os.Getpid()) + "\nboot=1796740277038\n"},
+		{name: "a boot the host would not say writes no boot line",
+			want: "pid=" + strconv.Itoa(os.Getpid()) + "\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			path := filepath.Join(t.TempDir(), "daemon.addr")
+
+			// Act
+			life, err := HoldLife(path, "a", tt.hostBoot)
+			if err != nil {
+				t.Fatalf("HoldLife: %v", err)
+			}
+			raw, readErr := life.rec.ReadAll()
+			t.Cleanup(func() { _ = life.Release() })
+
+			// Assert
+			if readErr != nil || string(raw) != tt.want {
+				t.Fatalf("the life lock holds (%q, %v), want %q", raw, readErr, tt.want)
+			}
+		})
+	}
+}
+
+func TestAnOrderlyMarkKeepsTheHostBootLine(t *testing.T) {
+	// Arrange: a lock whose file cannot be removed, so Release marks it.
+	path := filepath.Join(t.TempDir(), "daemon.addr")
+	life, err := HoldLife(path, "a", time.UnixMilli(1796740277038))
+	if err != nil {
+		t.Fatalf("HoldLife: %v", err)
+	}
+
+	// Act
+	marked := lifeContent(life.pid, life.hostBoot, true)
+	_ = life.Release()
+
+	// Assert
+	if want := "pid=" + strconv.Itoa(os.Getpid()) + "\nboot=1796740277038\nended=orderly\n"; string(marked) != want {
+		t.Fatalf("the orderly mark = %q, want %q", marked, want)
+	}
+	if r := parseLife(marked); !r.orderly || !r.hostBoot.Equal(time.UnixMilli(1796740277038)) || r.pid != os.Getpid() {
+		t.Fatalf("parseLife(%q) = %+v, want orderly, the pid and the boot", marked, r)
+	}
+}
+
 func TestHoldLifeWritesItsPidAndReleaseRemovesTheFile(t *testing.T) {
 	// Arrange
 	path := filepath.Join(t.TempDir(), "daemon.addr")
-	life, err := HoldLife(path, "a")
+	life, err := HoldLife(path, "a", time.Time{})
 	if err != nil {
 		t.Fatalf("HoldLife: %v", err)
 	}
@@ -256,11 +310,17 @@ func TestLiveOthersReportsEachLeftoverLockAsADeath(t *testing.T) {
 		{name: "a pid its holder died writing is unknown",
 			arrange:    func(t *testing.T, path string) { leaveLife(t, path, "dead", "pid=780") },
 			wantDeaths: []Death{{Instance: "dead"}}},
+		{name: "a lock naming the host boot it was taken under is a death with that boot",
+			arrange:    func(t *testing.T, path string) { leaveLife(t, path, "dead", "pid=78035\nboot=1796740277038\n") },
+			wantDeaths: []Death{{Instance: "dead", PID: 78035, PIDKnown: true, HostBoot: time.UnixMilli(1796740277038)}}},
+		{name: "a boot line its holder died writing names no boot",
+			arrange:    func(t *testing.T, path string) { leaveLife(t, path, "dead", "pid=78035\nboot=17967") },
+			wantDeaths: []Death{{Instance: "dead", PID: 78035, PIDKnown: true}}},
 		{name: "a lock its holder marked ended orderly is no death",
 			arrange: func(t *testing.T, path string) { leaveLife(t, path, "ended", "pid=78035\nended=orderly\n") }},
 		{name: "a held lock is live and no death", wantLive: []string{"running"},
 			arrange: func(t *testing.T, path string) {
-				life, err := HoldLife(path, "running")
+				life, err := HoldLife(path, "running", time.Time{})
 				if err != nil {
 					t.Fatalf("HoldLife: %v", err)
 				}
@@ -340,7 +400,7 @@ func TestALockThatCannotBeProbedIsAnErrorBesideTheDeathsReaped(t *testing.T) {
 func TestALifeLockThatCannotBeRemovedIsReadAsAnOrderlyEnd(t *testing.T) {
 	// Arrange: a life whose directory refuses the removal.
 	path := filepath.Join(t.TempDir(), "daemon.addr")
-	life, err := HoldLife(path, "a")
+	life, err := HoldLife(path, "a", time.Time{})
 	if err != nil {
 		t.Fatalf("HoldLife: %v", err)
 	}
@@ -452,7 +512,7 @@ func TestAwaitGoneJudgesHowTheDaemonEnded(t *testing.T) {
 func TestAwaitGoneReapsALockFreedInThisProcessWithItsFileStanding(t *testing.T) {
 	// Arrange: the kernel frees the lock without Release, as at a death.
 	path := filepath.Join(t.TempDir(), "daemon.addr")
-	older, err := HoldLife(path, "older")
+	older, err := HoldLife(path, "older", time.Time{})
 	if err != nil {
 		t.Fatalf("HoldLife: %v", err)
 	}
@@ -474,7 +534,7 @@ func TestAwaitGoneReapsALockFreedInThisProcessWithItsFileStanding(t *testing.T) 
 func TestAwaitGoneReadsAFileAlreadyGoneAsAnOrderlyEnd(t *testing.T) {
 	// Arrange: an older daemon that has ended since it was listed.
 	path := filepath.Join(t.TempDir(), "daemon.addr")
-	older, err := HoldLife(path, "older")
+	older, err := HoldLife(path, "older", time.Time{})
 	if err != nil {
 		t.Fatalf("HoldLife: %v", err)
 	}

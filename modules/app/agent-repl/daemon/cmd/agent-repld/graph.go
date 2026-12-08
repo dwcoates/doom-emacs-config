@@ -598,9 +598,10 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// deploy check, and its end (here or in a successor) runs the rounds. Every
 	// main turn's spend reaches it too, which meters the lead's turns.
 	deployCheck := &deployCheckHook{ctx: ctx, now: time.Now, log: log}
-	// A DEATH THE BOOT REAPED (process.Died, recorded at ERROR by run) owes
-	// the merge queue lead its check, once this daemon's serving settles.
-	if len(p.Died) > 0 {
+	// A DEATH THE BOOT REAPED (process.Died, recorded by run) owes the merge
+	// queue lead its check, once this daemon's serving settles, unless every
+	// one of them died with the host (readPredecessorDeath).
+	if anyCrash(p.Died) {
 		deployCheck.deathReaped()
 	}
 	// THE LID-CLOSED QUIET STATE STOPS EVERY VIEW NOBODY CAN SEE (viewquiet):
@@ -1609,12 +1610,12 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		// here, and only here, once.
 		LiveElders: func() ([]string, error) {
 			live, deaths, err := daemonaddr.LiveOthers(p.Layout.DaemonAddr(), string(p.Instance))
-			deathsReaped(p.Layout.LogsDir(), deployCheck, log, deaths...)
+			deathsReaped(p.Layout.LogsDir(), deployCheck, log, p.HostBoot, deaths...)
 			return live, err
 		},
 		AwaitElders: func(ctx context.Context, elders []string) error {
 			return daemonaddr.AwaitGone(ctx, p.Layout.DaemonAddr(), elders, func(death daemonaddr.Death) {
-				deathsReaped(p.Layout.LogsDir(), deployCheck, log, death)
+				deathsReaped(p.Layout.LogsDir(), deployCheck, log, p.HostBoot, death)
 			})
 		},
 		ShimBuild: shimBundle.Build,
@@ -3033,14 +3034,16 @@ type allReconsiderer interface {
 	ReconsiderAll()
 }
 
-// deathsReaped records each death a reap of the life locks answered, at
-// ERROR (readPredecessorDeath), and owes the merge queue lead the check of
-// them (deployCheckHook.deathReaped).
-func deathsReaped(logsDir string, deployCheck *deployCheckHook, log dlog.Logger, deaths ...daemonaddr.Death) {
+// deathsReaped records each death a reap of the life locks answered
+// (readPredecessorDeath), and owes the merge queue lead the check of them
+// (deployCheckHook.deathReaped) unless every one died with the host, which
+// booted at HOSTBOOT.
+func deathsReaped(logsDir string, deployCheck *deployCheckHook, log dlog.Logger, hostBoot time.Time, deaths ...daemonaddr.Death) {
+	var died []predecessorDeath
 	for _, death := range deaths {
-		readPredecessorDeath(logsDir, death, log)
+		died = append(died, readPredecessorDeath(logsDir, death, hostBoot, log))
 	}
-	if len(deaths) > 0 {
+	if anyCrash(died) {
 		deployCheck.deathReaped()
 	}
 }

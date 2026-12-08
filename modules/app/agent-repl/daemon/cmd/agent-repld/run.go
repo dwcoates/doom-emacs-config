@@ -35,6 +35,7 @@ import (
 	"agent-repld/internal/stateroot"
 	"agent-repld/internal/tempdirs"
 	"agent-repld/internal/wsm"
+	"agentrepl/logging/hostboot"
 	"agentrepl/logging/hostpower"
 	"agentrepl/logging/logsite"
 	"agentrepl/logging/sockethold"
@@ -84,8 +85,13 @@ type process struct {
 	Exit func(standDownReason)
 	// Died is every daemon of this state root the boot found dead without its
 	// orderly exit, each already recorded (readPredecessorDeath); empty
-	// otherwise. The boot owes the merge queue lead a check of them.
+	// otherwise. The boot owes the merge queue lead a check of those that
+	// did not die with the host (anyCrash).
 	Died []predecessorDeath
+	// HostBoot is the host's boot instant this daemon runs under, zero when
+	// the host would not say; the life lock names it, and a reap compares a
+	// death's against it.
+	HostBoot time.Time
 }
 
 // hooks are the seams the process-level tests drive. Production supplies the
@@ -346,8 +352,19 @@ func run(ctx context.Context, opts options, h hooks) error {
 	// the last daemon may do (a contract migration, recovering shims no
 	// daemon owns) waits in the kernel for it (daemonaddr.LiveOthers,
 	// docs/investigations/2026-11-16-several-daemons-plan.md).
+	// THE LOCK NAMES THE HOST'S BOOT, so a boot after the host restarts
+	// reads this daemon's death with the host as such and not as a crash
+	// (readPredecessorDeath). A host that will not say its boot instant is
+	// recorded, and this daemon's death is then read as a crash whatever
+	// ends it.
+	hostBoot, err := hostboot.Time()
+	if err != nil {
+		hostBoot = time.Time{}
+		log.Error("daemon.cmd.life", "the host's boot instant could not be read; a death of this daemon with the host will be read as a crash", dlog.Context{
+			"state_dir": layout.Dir(), "error": err.Error()})
+	}
 	instance := wsm.NewInstanceID()
-	life, err := daemonaddr.HoldLife(layout.DaemonAddr(), string(instance))
+	life, err := daemonaddr.HoldLife(layout.DaemonAddr(), string(instance), hostBoot)
 	if err != nil {
 		log.Error("daemon.cmd.life", "this daemon's life lock could not be held", dlog.Context{
 			"state_dir": layout.Dir(), "instance": string(instance), "error": err.Error()})
@@ -468,7 +485,7 @@ func run(ctx context.Context, opts options, h hooks) error {
 			"state_dir": layout.Dir(), "instance": string(instance), "deaths_reaped": len(deaths), "error": err.Error()})
 	}
 	for _, death := range deaths {
-		died = append(died, readPredecessorDeath(layout.LogsDir(), death, log))
+		died = append(died, readPredecessorDeath(layout.LogsDir(), death, hostBoot, log))
 	}
 	if joining {
 		// A JOINING DAEMON DOES NOT ADVERTISE. It reports its address where the
@@ -653,6 +670,7 @@ func run(ctx context.Context, opts options, h hooks) error {
 
 	built, err := h.Graph(serving, process{
 		Died:       died,
+		HostBoot:   hostBoot,
 		Opts:       opts,
 		Contracts:  contracts,
 		Layout:     layout,
