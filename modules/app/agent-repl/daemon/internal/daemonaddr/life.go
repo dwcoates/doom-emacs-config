@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"agent-repld/internal/inflight"
 	"agent-repld/internal/recordlock"
@@ -93,6 +94,7 @@ type Life struct {
 	addrPath string
 	instance string
 	pid      int
+	hostBoot time.Time
 }
 
 // RecordAddress records ADDRESS as this daemon's private listener, atomically
@@ -114,11 +116,16 @@ func (l *Life) RecordAddress(address string) error {
 // file that already stands, or a pending one another holder has, is a second
 // daemon claiming this instance's identity, an error.
 //
+// THE LOCK NAMES THE HOST'S BOOT IT WAS TAKEN UNDER (HOSTBOOT, zero when the
+// host would not say): a reaper under a later boot then knows, by that
+// kernel fact, that the holder died with the host (a power loss, a
+// shutdown) and not of its own (Death.HostBoot).
+//
 // THE FILE APPEARS ONLY ALREADY LOCKED AND NAMING THIS PROCESS'S PID: it is
 // made, locked and written under a pending name no reaper lists, then linked
 // to its own. A reaper that listed it in the instant between a plain create
 // and the lock would otherwise have taken it unheld and reported a death.
-func HoldLife(addrPath, instance string) (*Life, error) {
+func HoldLife(addrPath, instance string, hostBoot time.Time) (*Life, error) {
 	if strings.TrimSpace(instance) == "" || strings.ContainsAny(instance, `/\`) {
 		return nil, fmt.Errorf("hold the life lock: %q names no instance", instance)
 	}
@@ -146,7 +153,7 @@ func HoldLife(addrPath, instance string) (*Life, error) {
 		return errors.Join(errs...)
 	}
 	pid := os.Getpid()
-	if err := rec.Overwrite(lifeContent(pid, false)); err != nil {
+	if err := rec.Overwrite(lifeContent(pid, hostBoot, false)); err != nil {
 		return nil, abandon(fmt.Errorf("write this daemon's pid into its life lock %q: %w", pending, err))
 	}
 	if err := os.Link(pending, path); err != nil {
@@ -155,7 +162,7 @@ func HoldLife(addrPath, instance string) (*Life, error) {
 		}
 		return nil, abandon(fmt.Errorf("publish the life lock %q: %w", path, err))
 	}
-	life := &Life{rec: rec, addrPath: addrPath, instance: instance, pid: pid}
+	life := &Life{rec: rec, addrPath: addrPath, instance: instance, pid: pid, hostBoot: hostBoot}
 	if err := os.Remove(pending); err != nil {
 		return nil, errors.Join(fmt.Errorf("remove the life lock's pending name %q: %w", pending, err), life.Release())
 	}
@@ -179,7 +186,7 @@ func (l *Life) Release() error {
 	path := LifePath(l.addrPath, l.instance)
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		errs = append(errs, fmt.Errorf("remove the life lock %q: %w", path, err))
-		if err := l.rec.Overwrite(lifeContent(l.pid, true)); err != nil {
+		if err := l.rec.Overwrite(lifeContent(l.pid, l.hostBoot, true)); err != nil {
 			errs = append(errs, fmt.Errorf("mark the life lock %q ended orderly; the next daemon will record this end as a death: %w", path, err))
 		}
 	}
@@ -193,17 +200,24 @@ func (l *Life) Release() error {
 // to its own (HoldLife). It does not end in lifeSuffix, so no reaper lists it.
 const pendingSuffix = ".pending"
 
-// A life lock's content: a "pid=<n>" line naming its holder, and an
-// "ended=orderly" line when its holder ended orderly but could not remove it.
+// A life lock's content: a "pid=<n>" line naming its holder, a
+// "boot=<unix millis>" line naming the host's boot instant it was taken
+// under (hostboot.Time), and an "ended=orderly" line when its holder ended
+// orderly but could not remove it.
 const (
 	lifePIDKey     = "pid="
+	lifeBootKey    = "boot="
 	lifeOrderlyEnd = "ended=orderly"
 )
 
-// lifeContent is the content of the life lock of process PID, marked ended
-// orderly when ORDERLY.
-func lifeContent(pid int, orderly bool) []byte {
+// lifeContent is the content of the life lock of process PID taken under
+// the host's boot HOSTBOOT (no boot line when zero), marked ended orderly
+// when ORDERLY.
+func lifeContent(pid int, hostBoot time.Time, orderly bool) []byte {
 	s := lifePIDKey + strconv.Itoa(pid) + "\n"
+	if !hostBoot.IsZero() {
+		s += lifeBootKey + strconv.FormatInt(hostBoot.UnixMilli(), 10) + "\n"
+	}
 	if orderly {
 		s += lifeOrderlyEnd + "\n"
 	}
@@ -214,6 +228,7 @@ func lifeContent(pid int, orderly bool) []byte {
 type lifeRecord struct {
 	pid      int
 	pidKnown bool
+	hostBoot time.Time
 	orderly  bool
 }
 
@@ -227,6 +242,11 @@ func parseLife(raw []byte) lifeRecord {
 		if v, ok := strings.CutPrefix(line, lifePIDKey); ok {
 			if pid, err := strconv.Atoi(v); err == nil && pid > 0 {
 				r.pid, r.pidKnown = pid, true
+			}
+		}
+		if v, ok := strings.CutPrefix(line, lifeBootKey); ok {
+			if ms, err := strconv.ParseInt(v, 10, 64); err == nil && ms > 0 {
+				r.hostBoot = time.UnixMilli(ms)
 			}
 		}
 		if line == lifeOrderlyEnd {
@@ -244,6 +264,11 @@ type Death struct {
 	// PID is its process id, when its life lock named it (PIDKnown).
 	PID      int
 	PIDKnown bool
+	// HostBoot is the host's boot instant its life lock was taken under,
+	// zero when the lock named none (an older build's, or a host that would
+	// not say). A reaper whose own boot instant differs knows the holder
+	// died with the host.
+	HostBoot time.Time
 }
 
 // reapHeld judges the life lock of INSTANCE, which this process has just
@@ -292,7 +317,7 @@ func reapHeld(addrPath, instance string, rec *recordlock.Record) (Death, bool, e
 	if life.orderly {
 		return Death{}, false, releaseErr
 	}
-	return Death{Instance: instance, PID: life.pid, PIDKnown: life.pidKnown}, true, releaseErr
+	return Death{Instance: instance, PID: life.pid, PIDKnown: life.pidKnown, HostBoot: life.hostBoot}, true, releaseErr
 }
 
 // OtherLives lists the instances, other than SELF, whose life lock files

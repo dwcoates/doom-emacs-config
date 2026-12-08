@@ -1,13 +1,14 @@
 package main
 
-import "golang.org/x/sys/unix"
+import "agentrepl/logging/hostboot"
 
-// platformBootTimeMillis reads darwin's kern.boottime, a sysctl that answers a
-// timeval naming the wall-clock instant the kernel came up.
+// platformBootTimeMillis reads darwin's kern.boottime through the shared
+// hostboot package, the one reader of the host's boot instant every Go
+// program here uses.
 func platformBootTimeMillis() (int64, error) {
-	tv, err := unix.SysctlTimeval("kern.boottime")
+	t, err := hostboot.Time()
 	if err != nil {
 		return 0, err
 	}
-	return int64(tv.Sec)*1000 + int64(tv.Usec)/1000, nil
+	return t.UnixMilli(), nil
 }

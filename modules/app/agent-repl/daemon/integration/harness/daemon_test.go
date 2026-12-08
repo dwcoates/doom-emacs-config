@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"agent-repld/internal/daemonaddr"
 )
@@ -201,7 +202,7 @@ func TestLeftoverLivesCountsOnlyTheLocksNobodyHolds(t *testing.T) {
 	}{
 		{name: "a root with no life locks has none", arrange: func(*testing.T, string) {}},
 		{name: "a running daemon's lock is no leftover", arrange: func(t *testing.T, root string) {
-			life, err := daemonaddr.HoldLife(filepath.Join(root, "daemon.addr"), "running")
+			life, err := daemonaddr.HoldLife(filepath.Join(root, "daemon.addr"), "running", time.Time{})
 			if err != nil {
 				t.Fatal(err)
 			}

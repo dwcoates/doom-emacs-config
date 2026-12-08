@@ -8,6 +8,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"agent-repld/internal/recordlock"
 	"agent-repld/internal/recordlock/locktest"
@@ -57,7 +58,7 @@ func TestLockHelperProcess(t *testing.T) {
 			return nil
 		},
 		"life": func(path string) error {
-			life, err := HoldLife(path, "helper")
+			life, err := HoldLife(path, "helper", time.Time{})
 			if err != nil {
 				return err
 			}

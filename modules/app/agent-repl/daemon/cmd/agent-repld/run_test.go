@@ -1639,6 +1639,54 @@ func runCapturingDeaths(t *testing.T, root string, adjust ...func(*options)) []p
 	return died
 }
 
+// TestABootReadsALeftoverLifeLockOfAnEarlierHostBootAsADeathWithTheHost pins
+// the 2026-12-08 check: the battery ran out at 02:46 with the daemon writing
+// routine records, and the 09:36 boot read its life lock as a crash at ERROR,
+// holding the merge queue for the lead. A lock naming a boot instant other
+// than this host's is a death with the host: recorded at INFO, handed to the
+// graph marked so, and owing no check.
+func TestABootReadsALeftoverLifeLockOfAnEarlierHostBootAsADeathWithTheHost(t *testing.T) {
+	// Arrange: the dead daemon's life lock, naming a boot instant this host
+	// never had, and a stdio log of its with no panic.
+	root := shortRoot(t)
+	const instance, deadPID = "81a7b1fbfa084956", 15488
+	if err := os.MkdirAll(filepath.Join(root, daemonaddr.LifeDirName), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	lock := daemonaddr.LifePath(filepath.Join(root, "daemon.addr"), instance)
+	if err := os.WriteFile(lock, []byte("pid="+strconv.Itoa(deadPID)+"\nboot=1000\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "logs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "logs", dlog.StdioLogName), []byte(`{"message":"x","pid":15488}`+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	died := runCapturingDeaths(t, root)
+
+	// Assert
+	if record := runLogRecord(t, root, opPredecessorDied, dlog.LevelError); record != nil {
+		t.Fatalf("an ERROR %s record %v, want the death with the host recorded at INFO", opPredecessorDied, record)
+	}
+	record := runLogRecord(t, root, opPredecessorDied, dlog.LevelInfo)
+	if record == nil {
+		t.Fatalf("no INFO %s record, want the death with the host", opPredecessorDied)
+	}
+	context, _ := record["context"].(map[string]any)
+	if context["instance"] != instance || context["pid"] != float64(deadPID) || context["host_booted_at"] == nil || context["host_boots_again_at"] == nil {
+		t.Fatalf("record context %v, want instance %s, pid %d and both host boot instants", context, instance, deadPID)
+	}
+	if len(died) != 1 || died[0].Instance != instance || !died[0].WithHost || died[0].Panicked {
+		t.Fatalf("the graph was handed %+v, want the one death with the host, which owes no check", died)
+	}
+	if _, err := os.Stat(lock); !os.IsNotExist(err) {
+		t.Fatalf("the leftover life lock = %v, want it reaped", err)
+	}
+}
+
 // TestABootRecordsALeftoverLifeLockAsADeath pins the 2026-11-21 20:28 miss:
 // daemon pid 78035 panicked and the next boot recorded nothing. A life lock
 // standing with no holder is a daemon that ended without Release, so the boot

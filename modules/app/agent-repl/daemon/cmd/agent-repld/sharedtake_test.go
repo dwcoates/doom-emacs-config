@@ -325,7 +325,7 @@ func TestInstanceAddressAnswersWhereARunningDaemonIs(t *testing.T) {
 	// Arrange: a state root where "elder" runs and records its address, and
 	// "mute" runs and records none.
 	addrPath := filepath.Join(t.TempDir(), "daemon.addr")
-	elder, err := daemonaddr.HoldLife(addrPath, "elder")
+	elder, err := daemonaddr.HoldLife(addrPath, "elder", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -333,7 +333,7 @@ func TestInstanceAddressAnswersWhereARunningDaemonIs(t *testing.T) {
 	if err := elder.RecordAddress("127.0.0.1:5000"); err != nil {
 		t.Fatal(err)
 	}
-	mute, err := daemonaddr.HoldLife(addrPath, "mute")
+	mute, err := daemonaddr.HoldLife(addrPath, "mute", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,7 +371,7 @@ func TestInstanceAddressAnswersWhereARunningDaemonIs(t *testing.T) {
 func TestServingElsewhereFollowsTheServingRow(t *testing.T) {
 	// Arrange: a state root where instance "elder" lives and records its address.
 	addrPath := filepath.Join(t.TempDir(), "daemon.addr")
-	life, err := daemonaddr.HoldLife(addrPath, "elder")
+	life, err := daemonaddr.HoldLife(addrPath, "elder", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
