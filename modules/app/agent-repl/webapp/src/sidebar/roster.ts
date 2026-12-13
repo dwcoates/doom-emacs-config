@@ -566,6 +566,9 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
         repainted: workspacesDrawn.repainted + placedSections,
       };
       drawnStreams = u;
+      // A FOLD STILL IN FLIGHT STANDS OVER THE ROWS THIS PUSH DREW: they carry
+      // the wire's covers, which do not hold the ask yet (`fold-cover.ts`).
+      rail.view.repaintHeld();
       log.debug("drew the workspace roster", {
         operation: "sidebar.roster",
         context: {

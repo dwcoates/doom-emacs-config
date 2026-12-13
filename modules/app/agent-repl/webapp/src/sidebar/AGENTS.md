@@ -81,6 +81,12 @@ The settled rulings and their reasons are in
   (`uncovered`, `hidden`, `surfaced`). The stylesheet hides a row by its own
   `.covered` and `.surfaced` classes (`row.ts`, `styles.css`), never by
   selectors that walk the folds around it.
+- A fold gesture paints those classes at once, from the daemon's per-row
+  answer `frontend.v1.RosterOpenRowFoldCover.drawn_if_covered` (the row's
+  `data-drawn-if-covered`), so the rows the daemon spares stay drawn through
+  the click (`fold-cover.ts`). A push drawn while the ask is in flight is
+  painted again by `SidebarView.repaintHeld`. The sidebar derives no rule of
+  its own.
 - A subsection with members always draws its header, whatever folds it: its
   header is how its hidden rows are unfolded again.
 

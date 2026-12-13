@@ -135,6 +135,7 @@ export function drawRosterFamily(family: RowFamily, sc: SidebarContext, path: st
   const cover = foldCoverOf(family, path);
   if (cover !== "uncovered") drawn.classList.add(COVERED_ROW_CLASS);
   if (cover === "surfaced") drawn.classList.add(SURFACED_ROW_CLASS);
+  drawn.toggleAttribute(DRAWN_IF_COVERED_ATTRIBUTE, family.foldCover?.drawnIfCovered === true);
   const id = drawn.getAttribute("data-roster-row");
   if (id === null) throw new Error(`${path}.row: a drawn row names its workspace`);
   sc.foldFade.apply(id, drawn, cover === "surfaced");
@@ -188,6 +189,13 @@ export const COVERED_ROW_CLASS = "covered";
  * between the fold and it keeps only its `.kids` box.
  */
 export const SURFACED_ROW_CLASS = "surfaced";
+
+/**
+ * The attribute a row carries, valueless, when a fold covering it would draw
+ * it anyway (frontend.v1.RosterOpenRowFoldCover.drawn_if_covered): what a
+ * fold gesture paints the rows beneath its box from, at once (`fold-cover.ts`).
+ */
+export const DRAWN_IF_COVERED_ATTRIBUTE = "data-drawn-if-covered";
 
 /**
  * One roster row, with KIN, its family in its list, nested under it.

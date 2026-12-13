@@ -51,6 +51,7 @@ import {
   REPOSITORY_BLOCK_ATTRIBUTE,
   REPOSITORY_BLOCK_CLASS,
   COVERED_ROW_CLASS,
+  DRAWN_IF_COVERED_ATTRIBUTE,
   SURFACED_ROW_CLASS,
   REPOSITORY_DIVIDER_CLASS,
   drawRosterOpenRowRepositoryBlock,
@@ -896,6 +897,21 @@ describe("the family", () => {
 
     // Assert
     expect(applied.sort()).toEqual([["ws-1", false], ["ws-2", true]]);
+  });
+
+  it.each([
+    { name: "a row a fold covering it would draw", drawnIfCovered: true, want: true },
+    { name: "a row a fold covering it would hide", drawnIfCovered: false, want: false },
+  ])("marks $name as the daemon says", ({ drawnIfCovered, want }) => {
+    // Arrange
+    const family = openRow(row({ id: "ws-1" }));
+    family.foldCover!.drawnIfCovered = drawnIfCovered;
+
+    // Act
+    const drawn = drawRosterFamily(family, sidebarContext(), "R");
+
+    // Assert
+    expect(drawn.hasAttribute(DRAWN_IF_COVERED_ATTRIBUTE)).toBe(want);
   });
 
   it("draws a row that carries no fold cover uncovered", () => {

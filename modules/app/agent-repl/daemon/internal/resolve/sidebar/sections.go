@@ -257,9 +257,9 @@ func (r *resolver) openRow(node openNode, fold *Fold, numbers *tabNumberer, rc r
 	// no tab is drawn as its header, which no fold covers.
 	if leadTakesTab(node) {
 		drawn := r.state.visibility[node.ws.ID].Visible()
-		out.Tab, out.FoldCover = numbers.tab(!drawn), foldCoverOf(own != nil, drawn)
+		out.Tab, out.FoldCover = numbers.tab(!drawn), foldCoverOf(own != nil, drawn, r.state.drawnIfCovered[node.ws.ID])
 	} else {
-		out.Tab, out.FoldCover = untabbed(), foldCoverOf(own != nil, true)
+		out.Tab, out.FoldCover = untabbed(), foldCoverOf(own != nil, true, true)
 	}
 	// THE CHILDREN FOLD COVERS EVERY CHILD, the own-repository ones and every
 	// repository block's rows alike (frontend.v1.RosterOpenRow.children_fold).
@@ -716,7 +716,16 @@ func sectionHeader(label string, count int) *frontendv1.RosterSectionHeader {
 // no fold covers it (FOLDED false), else surfaced when it is drawn anyway
 // (DRAWN, its visibility) and backlogged when it is not. It is THE ONE spelling of
 // the arm, so the sidebar never re-derives coverage from the folds it draws.
-func foldCoverOf(folded, drawn bool) *frontendv1.RosterOpenRowFoldCover {
+// DRAWN_IF_COVERED states whether a fold covering the row would draw it
+// anyway (drawnIfCovered), whichever arm it stands in now.
+func foldCoverOf(folded, drawn, drawnIfCovered bool) *frontendv1.RosterOpenRowFoldCover {
+	cover := foldCoverArm(folded, drawn)
+	cover.DrawnIfCovered = drawnIfCovered
+	return cover
+}
+
+// foldCoverArm is foldCoverOf's arm alone.
+func foldCoverArm(folded, drawn bool) *frontendv1.RosterOpenRowFoldCover {
 	switch {
 	case !folded:
 		return &frontendv1.RosterOpenRowFoldCover{Cover: &frontendv1.RosterOpenRowFoldCover_Uncovered{Uncovered: &frontendv1.RosterOpenRowFoldCoverUncovered{}}}

@@ -929,6 +929,14 @@ message RosterOpenRowFoldCover {
     // other row under it.
     RosterOpenRowFoldCoverSurfaced surfaced = 3;
   }
+  // WHETHER A FOLD THAT COVERED THIS ROW WOULD DRAW IT ANYWAY, whichever arm
+  // the row stands in now: the same rule that decides the `surfaced` arm
+  // (works, unread result, starting, priority P0.5 or P1, selection, standing
+  // lead or queue bypass holder, or the chain above one of those), asked as if
+  // a fold covered the row. THE DAEMON DECIDES IT, so the sidebar paints a
+  // fold gesture's rows at once, before the push that carries the fold,
+  // without deriving the rule itself. A row with no fold cover carries none.
+  bool drawn_if_covered = 4;
 }
 
 // No fold covers the row. Empty: the arm is the state.
