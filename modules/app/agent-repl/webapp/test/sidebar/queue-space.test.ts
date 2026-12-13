@@ -332,7 +332,7 @@ describe("the merge queue's header", () => {
     await settle();
 
     // Assert
-    expect([box.querySelector(".sb-space-count")?.textContent, calls]).toEqual(["0", ["queue pause"]]);
+    expect([box.querySelector(".sb-fold-hides")?.textContent, calls]).toEqual(["(0)", ["queue pause"]]);
   });
 });
 

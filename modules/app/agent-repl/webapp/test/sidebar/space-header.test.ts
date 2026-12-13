@@ -614,9 +614,9 @@ describe("an empty merge queue's space", () => {
     expect([
       drawn.element.classList.contains(SPACE_RING_CLASS),
       drawn.element.getAttribute(QUEUE_PAUSED_ATTRIBUTE),
-      drawn.head.querySelector(`.${SPACE_COUNT_CLASS}`)?.textContent,
+      drawn.head.querySelector(`.${FOLD_HIDES_CLASS}`)?.textContent,
       drawn.head.querySelector(`.${QUEUE_HEAD_WORD_CLASS}`),
       drawn.body.children.length,
-    ]).toEqual([true, wantPaused, "0", null, 0]);
+    ]).toEqual([true, wantPaused, "(0)", null, 0]);
   });
 });
