@@ -43,7 +43,7 @@ func arrangedRegistry() sidebar.Registry {
 // subsectionNamesOf is SECTION's subsections' labels and row names.
 func subsectionNamesOf(section *frontendv1.RosterOpenRow) []string {
 	var out []string
-	for _, sub := range subsectionsOf(section) {
+	for _, sub := range rosterwalk.MemberSubsections(section) {
 		out = append(out, sub.GetSpace().GetName().GetText()+"="+joinNames(rowNames(innerRows(sub.GetChildren()))))
 	}
 	return out

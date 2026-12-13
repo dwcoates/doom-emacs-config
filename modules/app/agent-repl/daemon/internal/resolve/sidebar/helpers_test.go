@@ -483,18 +483,6 @@ func withEmptyQueue(want []string) []string {
 	return append(slices.Clone(want), emptyQueueEntry)
 }
 
-// subsectionsOf is SPACE's member spaces but the merge queue's, which every
-// repository draws: the subsections a case arranged.
-func subsectionsOf(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
-	var out []*frontendv1.RosterOpenRow
-	for _, sub := range rosterwalk.MemberSpaces(space) {
-		if sub.GetSpace().GetName().GetText() != sidebar.MergeQueueSpaceLabel {
-			out = append(out, sub)
-		}
-	}
-	return out
-}
-
 func entryShape(space *frontendv1.RosterOpenRow) []string {
 	var out []string
 	for _, child := range space.GetChildren() {
