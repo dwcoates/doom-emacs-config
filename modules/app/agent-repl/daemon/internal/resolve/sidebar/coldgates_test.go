@@ -6,8 +6,10 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"agent-repld/internal/ids"
 	"agent-repld/internal/wsm"
 	frontendv1 "agentrepl/proto/frontend/v1"
+	"agentrepl/protohelpers/rosterwalk"
 )
 
 // gateCard is a standing cold gate's card as the fleet hands it over.
@@ -77,4 +79,49 @@ func TestARowIDWithoutACardIsRefused(t *testing.T) {
 
 	// Act
 	r.SetColdGate("w1", &frontendv1.FeedId{Value: "cold-gate:w1"}, nil)
+}
+
+func TestAnExpandedParentCountsWhatItsColdGatedChildHides(t *testing.T) {
+	child := func(id, name string, parent ids.WorkspaceID) wsm.Workspace {
+		ws := workspace(id, name)
+		ws.Parent = &parent
+		return ws
+	}
+	tests := []struct {
+		name  string
+		gated bool
+		want  uint32
+	}{
+		{name: "a cold-gated child folds its own child away, so the expanded parent counts it", gated: true, want: 1},
+		{name: "an ungated child hides nothing, so the expanded parent counts none", gated: false, want: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r := arrange(t)
+			reg := registry(workspace("w-p", "parent"), child("w-c", "child", "w-p"), child("w-g", "grandchild", "w-c"))
+			r.SetRegistry(reg)
+			liveRegistry(r, reg)
+			working(r, "w-c")
+			if tt.gated {
+				r.SetColdGate("w-c", &frontendv1.FeedId{Value: "cold-gate:w-c"}, gateCard(5))
+			}
+
+			// Act
+			rows := rosterwalk.WorkspaceRows(latest(t, r).GetRepository().GetSpaces()[0].GetChildren())
+
+			// Assert
+			for _, row := range rows {
+				if row.GetRow().GetWorkspace().GetWorkspace().GetId() != "w-p" {
+					continue
+				}
+				if row.GetChildrenFold().GetExpanded() == nil {
+					t.Fatalf("parent children fold = %v, want expanded", row.GetChildrenFold())
+				}
+				if got := row.GetFoldHides().GetWorkspaces(); got != tt.want {
+					t.Fatalf("parent fold indicator = %d, want %d", got, tt.want)
+				}
+			}
+		})
+	}
 }
