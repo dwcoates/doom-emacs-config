@@ -159,6 +159,8 @@
 (declare-function agent-repl-roster-row-ref "agent-repl-roster" (row))
 (declare-function agent-repl-roster-row-name "agent-repl-roster" (row))
 (declare-function agent-repl-roster-row-closed-p "agent-repl-roster" (row))
+(declare-function agent-repl-roster-threads "agent-repl-roster" (&optional roster))
+(declare-function agent-repl-roster-thread-workspace-name "agent-repl-roster" (row))
 (declare-function agent-repl-host-request-switch "agent-repl-host" (ws trigger))
 (declare-function agent-repl-host-request-switch-ref "agent-repl-host" (ref trigger))
 (defvar agent-repl-roster-view)
@@ -2885,6 +2887,30 @@ The daemon judges the name before the minibuffer closes
       (user-error "agent-repl: %s" refusal))
     name))
 
+(defun agent-repl-verbs--zettel-chat-preamble ()
+  "Return the preliminary prompt a creation from a zettel chat opens with, or nil.
+When the current workspace is a zettel chat thread, the user creating a
+workspace or one-shot almost certainly saw something about zettel chats
+they want changed, so the request is prefixed with a note saying its
+context is zettel chats and naming the selected chat.  Nil from any
+other workspace."
+  (let* ((ws (agent-repl--ws-current-name))
+         (row (and ws
+                   (cl-find ws (agent-repl-roster-threads)
+                            :key #'agent-repl-roster-thread-workspace-name
+                            :test #'equal))))
+    (when row
+      (format "Context: this request is about zettel chats, made from the zettel chat named %S. What follows is a change the user wants to zettel chats.\n\n"
+              (plist-get row :name)))))
+
+(defun agent-repl-verbs--with-zettel-chat-preamble (prompt)
+  "Return PROMPT opened with the zettel chat preamble when one applies.
+A blank PROMPT stays as it is, so a blank initial prompt still sends none."
+  (let ((preamble (agent-repl-verbs--zettel-chat-preamble)))
+    (if (or (null preamble) (string-empty-p (string-trim prompt)))
+        prompt
+      (concat preamble prompt))))
+
 (defun agent-repl-verbs--create-standard (command repository-fn pick-model)
   "Create a standard TOP-LEVEL workspace for COMMAND from a prompt.
 The repository is what REPOSITORY-FN answers, the model is asked for next
@@ -2918,7 +2944,8 @@ recorded before the abandonment propagates."
                       "elisp.verbs.create-standard command={command} model={model}" :command command :model (prin1-to-string model))
     (agent-repl-verb-create
      repository :standard
-     :initial-prompt (unless (string-empty-p (string-trim prompt)) prompt)
+     :initial-prompt (unless (string-empty-p (string-trim prompt))
+                       (agent-repl-verbs--with-zettel-chat-preamble prompt))
      :model model)))
 
 (defun agent-repl-create-workspace ()
@@ -3374,7 +3401,7 @@ repository says so before the commission is typed."
                       :model (prin1-to-string model) :context (prin1-to-string about))
     (agent-repl-verb-create
      repository :one-shot
-     :prompt prompt
+     :prompt (agent-repl-verbs--with-zettel-chat-preamble prompt)
      :context context
      :model model)))
 
