@@ -126,6 +126,9 @@ func (s *store) requestMerge(ctx context.Context, op string, repo RepoKey, id Wo
 		if err := insertRequest(ctx, tx, key, id, source, at); err != nil {
 			return err
 		}
+		if err := supersedeOffQueueOfBranch(ctx, tx, id, source.Branch); err != nil {
+			return err
+		}
 		if mark == nil {
 			return nil
 		}
