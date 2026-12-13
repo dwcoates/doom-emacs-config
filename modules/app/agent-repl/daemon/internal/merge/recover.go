@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"time"
 
@@ -754,7 +755,20 @@ func (o *orchestrator) PublishRosterQueues(ctx context.Context) error {
 			dlog.Context{"error": err.Error()})
 		return fmt.Errorf("merge: read the merge queues for the roster: %w", err)
 	}
+	// EVERY REGISTERED REPOSITORY'S QUEUE IS TOLD, empty or not, so an
+	// empty queue's pause is drawn from the boot on.
+	registered, err := o.registeredQueues(ctx, "daemon.merge.roster_queues")
+	if err != nil {
+		o.deps.Log.Global().Error("daemon.merge.roster_queues", "could not read the repository registry, so the roster is not told the merge queues before adoption",
+			dlog.Context{"error": err.Error()})
+		return fmt.Errorf("merge: read the repository registry for the roster: %w", err)
+	}
 	repos := queueRepos(queues)
+	for _, q := range registered {
+		if !slices.Contains(repos, q.key) {
+			repos = append(repos, q.key)
+		}
+	}
 	for _, repo := range repos {
 		o.publishRosterQueue(ctx, repo)
 	}

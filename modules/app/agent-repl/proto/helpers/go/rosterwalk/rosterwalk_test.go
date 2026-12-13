@@ -208,6 +208,37 @@ func TestMemberSpacesListsTheMembersThatAreHeaders(t *testing.T) {
 	}
 }
 
+// mergeQueueHeader is a merge queue space's header holding CHILDREN.
+func mergeQueueHeader(id string, children ...*frontendv1.RosterOpenRow) *frontendv1.RosterOpenRow {
+	row := open(id, children...)
+	row.Space = &frontendv1.RosterOpenRowSpace{Kind: &frontendv1.RosterOpenRowSpace_MergeQueue{MergeQueue: &frontendv1.RosterOpenRowSpaceMergeQueue{}}}
+	return row
+}
+
+func TestMemberSubsectionsListsOnlyTheSubsectionHeaders(t *testing.T) {
+	tests := []struct {
+		name  string
+		space *frontendv1.RosterOpenRow
+		want  []string
+	}{
+		{name: "subsections in drawn order, the merge queue left out",
+			space: open("repo", open("a"), header("sub", open("b")), header("later"), mergeQueueHeader("queue")), want: []string{"sub", "later"}},
+		{name: "an empty merge queue alone is no subsection", space: open("repo", open("a"), mergeQueueHeader("queue"))},
+		{name: "no member space", space: open("repo", open("a"))},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := openIDs(MemberSubsections(tt.space))
+
+			// Assert
+			if !slices.Equal(got, tt.want) {
+				t.Fatalf("MemberSubsections = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestWorkspaceRowsWalksEveryRowButTheHeaders(t *testing.T) {
 	// Arrange
 	rows := []*frontendv1.RosterOpenRow{header("repo", open("a", open("a1")), header("sub", open("b")))}

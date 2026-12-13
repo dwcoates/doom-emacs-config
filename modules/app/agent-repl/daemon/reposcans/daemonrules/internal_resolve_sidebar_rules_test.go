@@ -177,3 +177,19 @@ func TestEveryMarkSinkInTheSidebarTestsIsTheRecorder(t *testing.T) {
 		t.Fatalf("these sites install a mark sink of their own, want markRecorder.option: %v", rolled)
 	}
 }
+
+// TestEveryQueuePartIsFiledThroughOnQueue fails a hand-rolled filing that
+// could leave a merge queue's part without its queue's hold: the stamp of
+// the pause and deploy-check hold stands once, in onQueue.
+func TestEveryQueuePartIsFiledThroughOnQueue(t *testing.T) {
+	// Arrange
+	const stamp = "rq.pause, rq.deployCheck = q.pause, q.deployCheck"
+
+	// Act
+	stamps := sourcescan.Count(t, internalResolveSidebarDir, stamp)
+
+	// Assert
+	if stamps != 1 {
+		t.Fatalf("%s stamps a queue's hold %d times, want once, in onQueue", internalResolveSidebarDir, stamps)
+	}
+}

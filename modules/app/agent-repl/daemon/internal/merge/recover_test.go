@@ -1212,3 +1212,50 @@ func TestQueueReposAnswersEveryRepositoryInKeyOrder(t *testing.T) {
 		})
 	}
 }
+
+// TestPublishRosterQueuesTellsAnEmptyRegisteredQueue pins that a joining
+// daemon tells its roster every registered repository's queue, so an empty
+// queue's pause is drawn from the boot on.
+func TestPublishRosterQueuesTellsAnEmptyRegisteredQueue(t *testing.T) {
+	// Arrange: no merge queued, and the queue paused.
+	h := newHarness(t)
+	if err := h.db.SetMergeQueuePaused(context.Background(), scopedKey(h), &wsm.MergeQueuePause{At: time.Now(), By: wsm.MergeQueuePauser{Kind: wsm.MergeQueuePauserUser}}); err != nil {
+		t.Fatalf("SetMergeQueuePaused: %v", err)
+	}
+
+	// Act.
+	if err := h.o.PublishRosterQueues(context.Background()); err != nil {
+		t.Fatalf("PublishRosterQueues: %v", err)
+	}
+
+	// Assert.
+	told := h.sidebar.queueOf(scopedKey(h))
+	if told.Repository != theRepository || told.Pause == nil || len(told.Workspaces) != 0 {
+		t.Fatalf("roster told %+v, want the empty paused queue of %s", told, theRepository)
+	}
+}
+
+// TestPublishRosterQueuesFailsLoudlyOnAFailedRegistryRead pins the registry's
+// error path: the caller is told, the canonical log records it, and the
+// roster is told nothing.
+func TestPublishRosterQueuesFailsLoudlyOnAFailedRegistryRead(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	h.db.mu.Lock()
+	h.db.reposErr = errors.New("registry gone")
+	h.db.mu.Unlock()
+
+	// Act.
+	err := h.o.PublishRosterQueues(context.Background())
+
+	// Assert.
+	if err == nil || !strings.Contains(err.Error(), "registry gone") {
+		t.Fatalf("err = %v, want the registry read's failure", err)
+	}
+	if rec, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.merge.roster_queues"}); !ok || rec.Context["error"] == nil {
+		t.Fatalf("no ERROR record of the failed registry read: %+v", h.logs.Records())
+	}
+	if told := h.sidebar.toldCount(); told != 0 {
+		t.Fatalf("the roster was told %d queues after a failed registry read", told)
+	}
+}

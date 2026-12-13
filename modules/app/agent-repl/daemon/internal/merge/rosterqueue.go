@@ -2,6 +2,7 @@ package merge
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"sync"
@@ -207,7 +208,21 @@ func (o *orchestrator) publishRosterQueue(ctx context.Context, repo wsm.RepoKey)
 			dlog.Context{"repo": string(repo), "entries": len(entries)}, err)
 		return
 	}
-	queue := sidebar.MergeQueue{Pause: pause, DeployCheck: rosterDeployCheck(hold)}
+	// THE QUEUE NAMES ITS REPOSITORY, so its space's header draws its pause
+	// while no merge stands on it.
+	repository, err := o.registeredRepositoryOf(ctx, op, repo)
+	if errors.Is(err, errQueueUnregistered) {
+		// A FORGOTTEN REPOSITORY's queue is an expected state, as the drain
+		// reads it (drained.go), so it is noted, never a fault.
+		o.deps.Log.Global().Info(op, "no registered repository keys the merge queue, so the roster places its pause only through its merges",
+			dlog.Context{"repo": string(repo), "entries": len(entries)})
+	} else if err != nil {
+		recordFailed(o.deps.Log.Global(), op, logsite.Msg("could not resolve the merge queue's repository, so the roster is not told the queue"),
+			logsite.Msg("the repository's read ended when its context was cancelled; the roster is not told the queue"),
+			dlog.Context{"repo": string(repo), "entries": len(entries)}, err)
+		return
+	}
+	queue := sidebar.MergeQueue{Repository: repository.ID, Pause: pause, DeployCheck: rosterDeployCheck(hold)}
 	for _, entry := range entries {
 		queue.Workspaces = append(queue.Workspaces, entry.Workspace)
 	}

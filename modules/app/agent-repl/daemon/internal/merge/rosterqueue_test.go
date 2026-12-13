@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -698,5 +699,59 @@ func TestAnUnreadableDeployCheckHoldTellsTheRosterNothingAndIsAnError(t *testing
 	}
 	if _, ok := h.recordFor(dlog.LevelError, "daemon.merge.roster_queue"); !ok {
 		t.Fatal("the unreadable hold was not recorded at ERROR")
+	}
+}
+
+func TestTheRosterQueueNamesItsRepository(t *testing.T) {
+	tests := []struct {
+		name      string
+		repo      func(h *harness) wsm.RepoKey
+		wantRepo  ids.RepoID
+		wantNoted bool
+	}{
+		{name: "a registered repository's queue names it", repo: scopedKey, wantRepo: theRepository},
+		{name: "a queue no registered repository keys names none and notes it at INFO", repo: func(*harness) wsm.RepoKey { return "/elsewhere/.git" }, wantNoted: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			repo := tt.repo(h)
+
+			// Act
+			h.o.publishRosterQueue(context.Background(), repo)
+
+			// Assert
+			if got := h.sidebar.queueOf(repo).Repository; got != tt.wantRepo || h.sidebar.toldCount() != 1 {
+				t.Fatalf("the roster was told repository %q in %d queues, want %q in one", got, h.sidebar.toldCount(), tt.wantRepo)
+			}
+			rec, noted := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: "daemon.merge.roster_queue",
+				Match: func(rec dlog.Record) bool {
+					return strings.HasPrefix(rec.Message, "no registered repository keys the merge queue")
+				}})
+			if noted != tt.wantNoted || (noted && rec.Context["repo"] != string(repo)) {
+				t.Fatalf("noted = %v (%+v), want %v naming the queue", noted, rec.Context, tt.wantNoted)
+			}
+		})
+	}
+}
+
+func TestAFailedRegistryReadTellsTheRosterNoQueue(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.db.mu.Lock()
+	h.db.reposErr = errors.New("database is locked")
+	h.db.mu.Unlock()
+
+	// Act
+	h.o.publishRosterQueue(context.Background(), h.repoKey())
+
+	// Assert
+	if told := h.sidebar.toldCount(); told != 0 {
+		t.Fatalf("the roster was told %d queues after a failed registry read, want none", told)
+	}
+	rec, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.merge.roster_queue"})
+	if !ok || rec.Context["repo"] != string(h.repoKey()) {
+		t.Fatalf("no ERROR record names the queue whose repository could not be read: %+v", h.logs.Records())
 	}
 }

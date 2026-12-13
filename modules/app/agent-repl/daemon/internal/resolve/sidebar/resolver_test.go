@@ -21,6 +21,7 @@ import (
 	"agent-repld/internal/shimclient"
 	"agent-repld/internal/vocab"
 	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsm/wsmtest"
 
 	"google.golang.org/protobuf/proto"
 )
@@ -1060,7 +1061,7 @@ func TestARegisteredWorkspaceWhoseSinkCannotResolveLogsCentrallyAsOrdinary(t *te
 
 func TestEachStreamCarriesItsOwnSnapshot(t *testing.T) {
 	// Arrange: one workspace of each standing, and a queue holding the open
-	// one, which draws the merge queue's space.
+	// one; each repository draws its merge queue's space, empty or not.
 	r, _ := newResolver(t)
 	closed := workspace("c", "closed")
 	closed.Closed = true
@@ -1076,7 +1077,7 @@ func TestEachStreamCarriesItsOwnSnapshot(t *testing.T) {
 		got  []string
 		want []string
 	}{
-		{name: "workspaces holds the open and backlogged rows", got: rowNames(rosterwalk.AllRows(&frontendv1.RosterPush{Workspaces: push.GetWorkspaces()})), want: []string{"main (alpha)", "deploy-mediator", "open", "main (beta)", "hidden"}},
+		{name: "workspaces holds the open and backlogged rows", got: rowNames(rosterwalk.AllRows(&frontendv1.RosterPush{Workspaces: push.GetWorkspaces()})), want: []string{"main (alpha)", "deploy-mediator", "open", "main (beta)", "deploy-mediator", "hidden"}},
 		{name: "closed holds the closed row", got: rowNames(rosterwalk.ClosedRows(push.GetClosed())), want: []string{"closed"}},
 		{name: "recently merged holds the merge's summary", got: []string{fmt.Sprint(push.GetRecentlyMerged().GetHeader().GetCount().GetWorkspaces())}, want: []string{"1"}},
 	}
@@ -1111,7 +1112,7 @@ func TestARetiredIntakeWorkspaceIsListedNowhere(t *testing.T) {
 		want []string
 	}{
 		{name: "the closed list leaves the retired intake out", got: rowNames(rosterwalk.ClosedRows(push.GetClosed())), want: []string{"closed"}},
-		{name: "the open intake is still in the backlog", got: rowNames(rosterwalk.AllRows(&frontendv1.RosterPush{Workspaces: push.GetWorkspaces()})), want: []string{"main (alpha)", "intake-open"}},
+		{name: "the open intake is still in the backlog", got: rowNames(rosterwalk.AllRows(&frontendv1.RosterPush{Workspaces: push.GetWorkspaces()})), want: []string{"main (alpha)", "deploy-mediator", "intake-open"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1302,7 +1303,7 @@ func TestARenderRecordsItsCauseAndWhatItWalked(t *testing.T) {
 	}
 	// The repository lead's row and the merge queue lead's are the third and
 	// fourth the render walked, kept as two's is.
-	for key, want := range map[string]int{"workspaces": 4, "arms_derived": 1, "arms_kept": 3, "rows_built": 1, "rows_kept": 2} {
+	for key, want := range map[string]int{"workspaces": 4, "arms_derived": 1, "arms_kept": 3, "rows_built": 1, "rows_kept": 3} {
 		if got := rec.Context[key]; got != want {
 			t.Errorf("the render record's %s = %v, want %d", key, got, want)
 		}
@@ -1468,8 +1469,8 @@ func TestTheMarkRecorderRecordsInOrderAndResets(t *testing.T) {
 	after := marks.recorded()
 
 	// Assert
-	if len(before) != 3 || before[0].ws != repositoryLeadID(repo) || before[1].ws != "ws-a" || before[2].ws != "ws-b" {
-		t.Fatalf("recorded = %+v, want the repository's lead, ws-a, then ws-b", before)
+	if len(before) != 4 || before[0].ws != repositoryLeadID(repo) || before[1].ws != "ws-a" || before[2].ws != "ws-b" || before[3].ws != wsmtest.MergeQueueLeadID(repo.ID) {
+		t.Fatalf("recorded = %+v, want the repository's lead, ws-a, ws-b, then the merge queue's lead", before)
 	}
 	if len(after) != 0 {
 		t.Fatalf("recorded after reset = %+v, want none", after)

@@ -149,6 +149,12 @@ func (r *resolver) repoQueues(log dlog.Logger) map[ids.RepoID]repoQueue {
 	}
 	for _, key := range keys {
 		q := r.state.queues[key]
+		// THE QUEUE'S REPOSITORY CARRIES ITS PAUSE whether or not a merge
+		// stands on it, so an empty queue's header still draws it.
+		if q.repository != "" {
+			claim(key, q.repository, "")
+			onQueue(out, q.repository, q, func(*repoQueue) {})
+		}
 		for _, entry := range q.line {
 			ws, ok := r.state.record(entry.Workspace)
 			if !ok {
@@ -158,10 +164,7 @@ func (r *resolver) repoQueues(log dlog.Logger) map[ids.RepoID]repoQueue {
 				continue
 			}
 			claim(key, ws.Repo, entry.Workspace)
-			rq := out[ws.Repo]
-			rq.line = append(rq.line, entry)
-			rq.pause, rq.deployCheck = q.pause, q.deployCheck
-			out[ws.Repo] = rq
+			onQueue(out, ws.Repo, q, func(rq *repoQueue) { rq.line = append(rq.line, entry) })
 		}
 		for _, entry := range q.remediating {
 			ws, ok := r.state.record(entry.Workspace)
@@ -172,10 +175,7 @@ func (r *resolver) repoQueues(log dlog.Logger) map[ids.RepoID]repoQueue {
 				continue
 			}
 			claim(key, ws.Repo, entry.Workspace)
-			rq := out[ws.Repo]
-			rq.remediating = append(rq.remediating, entry)
-			rq.pause, rq.deployCheck = q.pause, q.deployCheck
-			out[ws.Repo] = rq
+			onQueue(out, ws.Repo, q, func(rq *repoQueue) { rq.remediating = append(rq.remediating, entry) })
 		}
 		if d := q.deploying; d != nil {
 			ws, ok := r.state.record(d.Workspace)
@@ -185,20 +185,14 @@ func (r *resolver) repoQueues(log dlog.Logger) map[ids.RepoID]repoQueue {
 					"invariant_violation": "a merge queue entry references a registered workspace"})
 			} else {
 				claim(key, ws.Repo, d.Workspace)
-				rq := out[ws.Repo]
-				rq.deploying = d
-				rq.pause, rq.deployCheck = q.pause, q.deployCheck
-				out[ws.Repo] = rq
+				onQueue(out, ws.Repo, q, func(rq *repoQueue) { rq.deploying = d })
 			}
 		}
 		// THE MEDIATION NAMES THE REPOSITORY whose queue it holds: the
 		// lead is no workspace the sidebar draws.
 		if m := q.mediation; m != nil {
 			claim(key, m.Repo, "")
-			rq := out[m.Repo]
-			rq.mediation = m
-			rq.pause, rq.deployCheck = q.pause, q.deployCheck
-			out[m.Repo] = rq
+			onQueue(out, m.Repo, q, func(rq *repoQueue) { rq.mediation = m })
 		}
 	}
 	for _, entry := range r.state.github {
@@ -232,6 +226,17 @@ func (r *resolver) repoQueues(log dlog.Logger) map[ids.RepoID]repoQueue {
 		out[ws.Repo] = rq
 	}
 	return out
+}
+
+// onQueue files part of queue Q under REPO's merge queue in OUT: the
+// repository's queue takes Q's pause and deploy check hold, and ADD adds the
+// part to it. Every part of a queue repoQueues files goes through it, so no
+// part is filed without its queue's hold.
+func onQueue(out map[ids.RepoID]repoQueue, repo ids.RepoID, q mergeQueue, add func(*repoQueue)) {
+	rq := out[repo]
+	rq.pause, rq.deployCheck = q.pause, q.deployCheck
+	add(&rq)
+	out[repo] = rq
 }
 
 // openRow composes one open row, its tab, and its open family below it: its

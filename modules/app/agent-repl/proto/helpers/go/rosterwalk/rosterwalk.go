@@ -75,6 +75,19 @@ func MemberSpaces(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
 	return out
 }
 
+// MemberSubsections lists SPACE's members that are a subsection's header,
+// in drawn order: MemberSpaces without the spaces every repository draws of
+// itself (the one-shots, the merge queue).
+func MemberSubsections(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
+	var out []*frontendv1.RosterOpenRow
+	for _, child := range MemberSpaces(space) {
+		if child.GetSpace().GetSubsection() != nil {
+			out = append(out, child)
+		}
+	}
+	return out
+}
+
 // WorkspaceRows lists every row of ROWS' walk (FlattenOpen) that is a
 // workspace's own row, no space's header among them.
 func WorkspaceRows(rows []*frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {

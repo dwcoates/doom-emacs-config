@@ -4,6 +4,7 @@ import (
 	"agentrepl/protohelpers/rosterwalk"
 	"fmt"
 	"maps"
+	"slices"
 	"testing"
 	"time"
 
@@ -1056,7 +1057,7 @@ func TestAnOpenHeadersUnfoldedCountsTheRowsNoFoldHides(t *testing.T) {
 			if got := countText(spaceCount(section)); got != tt.wantRepo {
 				t.Errorf("repository count = %s, want %s", got, tt.wantRepo)
 			}
-			subs := rosterwalk.MemberSpaces(section)
+			subs := rosterwalk.MemberSubsections(section)
 			if tt.wantSub == "" {
 				if len(subs) != 0 {
 					t.Fatalf("subsections = %d, want none", len(subs))
@@ -1192,7 +1193,7 @@ func TestAFoldIndicatorCountsOnlyTheWorkspacesItsFoldHides(t *testing.T) {
 			if got := section.GetFoldHides().GetWorkspaces(); got != tt.wantRepo {
 				t.Errorf("repository fold indicator = %d, want %d", got, tt.wantRepo)
 			}
-			for _, sub := range rosterwalk.MemberSpaces(section) {
+			for _, sub := range rosterwalk.MemberSubsections(section) {
 				if got := sub.GetFoldHides().GetWorkspaces(); got != tt.wantSub {
 					t.Errorf("subsection fold indicator = %d, want %d", got, tt.wantSub)
 				}
@@ -1245,7 +1246,7 @@ func foldArms(space *frontendv1.RosterOpenRow) []string {
 		}
 	}
 	out := []string{arm(space)}
-	for _, sub := range rosterwalk.MemberSpaces(space) {
+	for _, sub := range rosterwalk.MemberSubsections(space) {
 		out = append(out, arm(sub))
 	}
 	return out
@@ -1515,6 +1516,35 @@ func TestABrokenHoldIsRecordedOncePerHold(t *testing.T) {
 			}
 			if !maps.Equal(got, tt.want) {
 				t.Fatalf("broken holds recorded per admitted front = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestOnQueueFilesEachPartWithItsQueuesHold(t *testing.T) {
+	pause := &wsm.MergeQueuePause{Hard: true}
+	tests := []struct {
+		name      string
+		entries   []sidebar.QueueEntry
+		wantPause *wsm.MergeQueuePause
+		wantLine  []ids.WorkspaceID
+	}{
+		{name: "no part files nothing", wantPause: nil},
+		{name: "one part takes the queue's hold", entries: inLine("w1"), wantPause: pause, wantLine: []ids.WorkspaceID{"w1"}},
+		{name: "a later part keeps the earlier ones", entries: inLine("w1", "w2"), wantPause: pause, wantLine: []ids.WorkspaceID{"w1", "w2"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			gotPause, gotLine := sidebar.OnQueueFiles("repo-1", pause, tt.entries)
+
+			// Assert
+			var line []ids.WorkspaceID
+			for _, e := range gotLine {
+				line = append(line, e.Workspace)
+			}
+			if gotPause != tt.wantPause || !slices.Equal(line, tt.wantLine) {
+				t.Fatalf("filed pause %v line %v, want %v %v", gotPause, line, tt.wantPause, tt.wantLine)
 			}
 		})
 	}

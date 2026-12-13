@@ -299,22 +299,40 @@ describe("the merge queue's header", () => {
     // Assert
     expect(calls).toEqual(["queue pause"]);
   });
-  it("draws no count on a header from a daemon of the previous build, which sends none", () => {
+  it("refuses a header that carries no count", () => {
     // Arrange
     const box = document.createElement("div");
     const label = document.createElement("span");
-    label.className = "sb-subsection-label";
     box.appendChild(label);
     const u = create(RosterOpenRowSpaceMergeQueueSchema, {
       key: { repository: { id: "repo-1", dir: "/repos/repo-1" } },
       run: { case: "running", value: {} },
     });
 
+    // Act and assert
+    expect(() => decorateQueueHeader(box, label, u, sidebarContext(), "h")).toThrow(MalformedView);
+  });
+
+  it("pauses an empty queue on a click of its glyph", async () => {
+    // Arrange
+    const { calls, sc } = recording();
+    const box = document.createElement("div");
+    const label = document.createElement("span");
+    box.appendChild(label);
+    document.body.appendChild(box);
+    const empty = create(RosterOpenRowSpaceMergeQueueSchema, {
+      key: { repository: { id: "repo-1", dir: "/repos/repo-1" } },
+      count: { members: 0 },
+      run: { case: "running", value: {} },
+    });
+    decorateQueueHeader(box, label, empty, sc, "h");
+
     // Act
-    decorateQueueHeader(box, label, u, sidebarContext(), "h");
+    (box.querySelector(".sb-mq-glyph") as HTMLElement).click();
+    await settle();
 
     // Assert
-    expect([...box.children].map((el) => el.className.split(" ")[0])).toEqual(["sb-mq-glyph", "sb-subsection-label"]);
+    expect([box.querySelector(".sb-fold-hides")?.textContent, calls]).toEqual(["(0)", ["queue pause"]]);
   });
 });
 

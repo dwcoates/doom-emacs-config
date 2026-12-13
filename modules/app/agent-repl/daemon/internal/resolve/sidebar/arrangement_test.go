@@ -43,7 +43,7 @@ func arrangedRegistry() sidebar.Registry {
 // subsectionNamesOf is SECTION's subsections' labels and row names.
 func subsectionNamesOf(section *frontendv1.RosterOpenRow) []string {
 	var out []string
-	for _, sub := range rosterwalk.MemberSpaces(section) {
+	for _, sub := range rosterwalk.MemberSubsections(section) {
 		out = append(out, sub.GetSpace().GetName().GetText()+"="+joinNames(rowNames(innerRows(sub.GetChildren()))))
 	}
 	return out
@@ -447,7 +447,7 @@ func TestTheRepositorySectionDrawsAStoredInterleavedOrderRowsFirst(t *testing.T)
 
 	// Assert -- the rows first, then the subsections, each kind in its order.
 	section := latest(t, r).GetRepository().GetSpaces()[0]
-	if got, want := entryShape(section), []string{"a", "b", "c", "[bar: g]", "[foo: d e]"}; !equal(got, want) {
+	if got, want := entryShape(section), withEmptyQueue([]string{"a", "b", "c", "[bar: g]", "[foo: d e]"}); !equal(got, want) {
 		t.Fatalf("entries = %v, want %v", got, want)
 	}
 }
@@ -500,7 +500,7 @@ func TestAClosedRowsHoistedChildrenStandWhereItStood(t *testing.T) {
 
 	// Assert
 	section := latest(t, r).GetRepository().GetSpaces()[0]
-	if got, want := entryShape(section), []string{"child", "b", "[foo: d]"}; !equal(got, want) {
+	if got, want := entryShape(section), withEmptyQueue([]string{"child", "b", "[foo: d]"}); !equal(got, want) {
 		t.Fatalf("entries = %v, want %v", got, want)
 	}
 }
@@ -568,8 +568,8 @@ func TestAOneShotIsDrawnWhereItIsArranged(t *testing.T) {
 			r.SetRegistry(reg)
 
 			// Assert
-			if got := entryShape(latest(t, r).GetRepository().GetSpaces()[0]); !equal(got, tc.want) {
-				t.Fatalf("entries = %v, want %v", got, tc.want)
+			if got := entryShape(latest(t, r).GetRepository().GetSpaces()[0]); !equal(got, withEmptyQueue(tc.want)) {
+				t.Fatalf("entries = %v, want %v", got, withEmptyQueue(tc.want))
 			}
 		})
 	}
@@ -608,8 +608,8 @@ func TestAOneShotKeepsItsMarkWhereverItIsArranged(t *testing.T) {
 
 			// Assert: drawn where it is arranged, still marked a one-shot.
 			roster := latest(t, r)
-			if got := entryShape(roster.GetRepository().GetSpaces()[0]); !equal(got, tc.want) {
-				t.Fatalf("entries = %v, want %v", got, tc.want)
+			if got := entryShape(roster.GetRepository().GetSpaces()[0]); !equal(got, withEmptyQueue(tc.want)) {
+				t.Fatalf("entries = %v, want %v", got, withEmptyQueue(tc.want))
 			}
 			var shot *frontendv1.RosterRow
 			for _, open := range rosterwalk.WorkspaceRows(roster.GetRepository().GetSpaces()) {
@@ -640,7 +640,7 @@ func TestTheMainWorkspacesOneShotChildIsAMemberOfItsRepositorysSpace(t *testing.
 	if got := space.GetRow().GetWorkspace().GetWorkspace().GetId(); got != "w-m" {
 		t.Fatalf("the repository's header is %q's row, want the main workspace's", got)
 	}
-	if got := entryShape(space); !equal(got, []string{"child"}) {
+	if got := entryShape(space); !equal(got, withEmptyQueue([]string{"child"})) {
 		t.Fatalf("the repository's members = %v, want [child], the main workspace's own child", got)
 	}
 }
@@ -670,7 +670,7 @@ func TestSettingAndClearingTheMarkLeavesTheRowWhereItIsArranged(t *testing.T) {
 			r.SetRegistry(step.reg)
 
 			// Assert
-			if got, want := entryShape(latest(t, r).GetRepository().GetSpaces()[0]), []string{"two", "[later: one]"}; !equal(got, want) {
+			if got, want := entryShape(latest(t, r).GetRepository().GetSpaces()[0]), withEmptyQueue([]string{"two", "[later: one]"}); !equal(got, want) {
 				t.Fatalf("entries = %v, want %v", got, want)
 			}
 		})
