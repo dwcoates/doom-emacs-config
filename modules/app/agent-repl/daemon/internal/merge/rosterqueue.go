@@ -212,7 +212,9 @@ func (o *orchestrator) publishRosterQueue(ctx context.Context, repo wsm.RepoKey)
 	// while no merge stands on it.
 	repository, err := o.registeredRepositoryOf(ctx, op, repo)
 	if errors.Is(err, errQueueUnregistered) {
-		o.deps.Log.Global().Warn(op, "no registered repository keys the merge queue, so the roster places its pause only through its merges",
+		// A FORGOTTEN REPOSITORY's queue is an expected state, as the drain
+		// reads it (drained.go), so it is noted, never a fault.
+		o.deps.Log.Global().Info(op, "no registered repository keys the merge queue, so the roster places its pause only through its merges",
 			dlog.Context{"repo": string(repo), "entries": len(entries)})
 	} else if err != nil {
 		recordFailed(o.deps.Log.Global(), op, logsite.Msg("could not resolve the merge queue's repository, so the roster is not told the queue"),

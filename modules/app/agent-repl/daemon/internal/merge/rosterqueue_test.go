@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -703,13 +704,13 @@ func TestAnUnreadableDeployCheckHoldTellsTheRosterNothingAndIsAnError(t *testing
 
 func TestTheRosterQueueNamesItsRepository(t *testing.T) {
 	tests := []struct {
-		name     string
-		repo     func(h *harness) wsm.RepoKey
-		wantRepo ids.RepoID
-		wantWarn bool
+		name      string
+		repo      func(h *harness) wsm.RepoKey
+		wantRepo  ids.RepoID
+		wantNoted bool
 	}{
 		{name: "a registered repository's queue names it", repo: scopedKey, wantRepo: theRepository},
-		{name: "a queue no registered repository keys names none and says so", repo: func(*harness) wsm.RepoKey { return "/elsewhere/.git" }, wantWarn: true},
+		{name: "a queue no registered repository keys names none and notes it at INFO", repo: func(*harness) wsm.RepoKey { return "/elsewhere/.git" }, wantNoted: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -724,9 +725,12 @@ func TestTheRosterQueueNamesItsRepository(t *testing.T) {
 			if got := h.sidebar.queueOf(repo).Repository; got != tt.wantRepo || h.sidebar.toldCount() != 1 {
 				t.Fatalf("the roster was told repository %q in %d queues, want %q in one", got, h.sidebar.toldCount(), tt.wantRepo)
 			}
-			rec, warned := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "warn", Operation: "daemon.merge.roster_queue"})
-			if warned != tt.wantWarn || (warned && rec.Context["repo"] != string(repo)) {
-				t.Fatalf("warned = %v (%+v), want %v naming the queue", warned, rec.Context, tt.wantWarn)
+			rec, noted := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: "daemon.merge.roster_queue",
+				Match: func(rec dlog.Record) bool {
+					return strings.HasPrefix(rec.Message, "no registered repository keys the merge queue")
+				}})
+			if noted != tt.wantNoted || (noted && rec.Context["repo"] != string(repo)) {
+				t.Fatalf("noted = %v (%+v), want %v naming the queue", noted, rec.Context, tt.wantNoted)
 			}
 		})
 	}
