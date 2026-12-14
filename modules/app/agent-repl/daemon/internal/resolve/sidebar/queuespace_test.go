@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 	"agentrepl/protohelpers/rosterwalk"
 
@@ -12,6 +13,7 @@ import (
 	"agent-repld/internal/ids"
 	"agent-repld/internal/resolve/footer"
 	"agent-repld/internal/resolve/sidebar"
+	"agent-repld/internal/shimclient"
 	"agent-repld/internal/wsm"
 	"agent-repld/internal/wsm/wsmtest"
 
@@ -125,6 +127,62 @@ func TestAQueueMembersRowCarriesItsStanding(t *testing.T) {
 				t.Fatalf("standing = %s, want %s", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestAnActiveMembersRowCarriesItsSessionsOwnStatus(t *testing.T) {
+	tests := []struct {
+		name string
+		ws   ids.WorkspaceID
+		turn bool
+		want string
+	}{
+		{name: "a merge at work over a session at rest carries the session's own arm", ws: "w-testing", want: "beneath"},
+		{name: "a repair running a turn carries the turn's arm", ws: "w-rebasing", turn: true, want: "thinking"},
+		{name: "a waiting merge carries none", ws: "w-wait-1", want: ""},
+		{name: "an evicted merge carries none", ws: "w-evicted", want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			r.SetRegistry(newQueueFixture().reg)
+			beneath := statusName(openRowOf(t, latest(t, r), tt.ws).GetRow())
+			if tt.turn {
+				r.OnLink(tt.ws, shimclient.LinkConnected)
+				r.OnSessionStarted(tt.ws, &conversationv1.SessionStarted{VendorSessionId: "vendor-1"})
+				r.SetTurn(tt.ws, &footer.TurnStarted{At: epoch, Act: footer.ActPrompt})
+				r.AckTurn(tt.ws)
+			}
+
+			// Act
+			queueAll(r, nil)
+
+			// Assert
+			want := tt.want
+			if want == "beneath" {
+				want = beneath
+			}
+			row := openRowOf(t, latest(t, r), tt.ws).GetRow()
+			if got := row.GetQueue().GetActive().GetSession().GetArm(); got != want {
+				t.Fatalf("session arm = %q under the row's %q, want %q", got, statusName(row), want)
+			}
+		})
+	}
+}
+
+func TestAnActiveMembersSessionArmIsNeverAMerge(t *testing.T) {
+	// Arrange
+	r, _ := newResolver(t)
+	r.SetRegistry(newQueueFixture().reg)
+
+	// Act
+	queueAll(r, nil)
+
+	// Assert
+	row := openRowOf(t, latest(t, r), "w-testing").GetRow()
+	if status, session := statusName(row), row.GetQueue().GetActive().GetSession().GetArm(); status != "merging" || session == "merging" || session == "merge_queued" || session == "" {
+		t.Fatalf("status = %q, session = %q; want the row merging and its session on an arm of its own", status, session)
 	}
 }
 

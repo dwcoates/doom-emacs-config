@@ -32,15 +32,18 @@ import {
   drawMergeStages,
   drawRosterRowQueue,
   queueGlyphTitle,
+  queueMemberMarkOf,
   queuePausedValue,
   queueSwitchOf,
   QUEUE_LAST_MERGE_CLASS,
   QUEUE_PAUSED_ATTRIBUTE,
   QUEUE_WAITING_ATTRIBUTE,
+  QUEUE_WORD_ATTRIBUTE,
 } from "../../src/sidebar/queue-space.js";
 import { drawRosterRow } from "../../src/sidebar/row.js";
 import { NO_MARKERS, rosterRowMark } from "../../src/sidebar/tones.js";
 import { formatAge } from "../../src/duration.js";
+import { cascadedValue, inRail } from "../stylesheet.js";
 import { appContext, fakeTicker, row, sidebarContext } from "./harness.js";
 
 const MERGE = { id: "w-merge", dir: "/repos/one/w-merge" };
@@ -52,6 +55,7 @@ function standing(arm: MessageInitShape<typeof RosterRowQueueSchema>["standing"]
 
 const waiting = (number: number) => standing({ case: "waiting", value: { place: { number } } });
 const active = (text: string) => standing({ case: "active", value: { word: { text } } });
+const activeWithSession = (text: string, arm: string) => standing({ case: "active", value: { word: { text }, session: { arm } } });
 const evicted = () =>
   standing({ case: "evicted", value: { word: { text: "evicted" }, requeue: { merge: MERGE }, discard: { merge: MERGE } } });
 const github = () => standing({ case: "github", value: { place: { place: 3, total: 5 } } });
@@ -258,7 +262,7 @@ describe("the merge queue's header", () => {
       box.getAttribute(QUEUE_PAUSED_ATTRIBUTE),
       [...box2.children].map((el) => el.textContent),
       box2.hasAttribute(QUEUE_PAUSED_ATTRIBUTE),
-    ]).toEqual([["sb-mq-glyph", "sb-subsection-label", "sb-fold-hides"], "pause", [MERGE_GLYPH, "", "(6)", `last merge ${formatAge(sc.ctx.ticker.now() - 1_000)} ago`], false]);
+    ]).toEqual([["sb-mq-glyph", "sb-subsection-label", "sb-space-count"], "pause", [MERGE_GLYPH, "", "6", `last merge ${formatAge(sc.ctx.ticker.now() - 1_000)} ago`], false]);
   });
 
   it("repaints the last merge's age on each tick and draws nothing when no merge landed", () => {
@@ -365,16 +369,59 @@ describe("the merge queue's header", () => {
     await settle();
 
     // Assert
-    expect([box.querySelector(".sb-fold-hides")?.textContent, calls]).toEqual(["(0)", ["queue pause"]]);
+    expect([box.querySelector(".sb-space-count")?.textContent, calls]).toEqual(["0", ["queue pause"]]);
   });
 });
 
 describe("a queue member's status mark", () => {
   it.each([
-    ["a merge at work draws the merge's tone on the dot, never the glyph", "merging", false, "dot"],
-    ["a merge running a turn draws the turn's own mark", "thinking", true, "dot"],
+    ["a merge at work from a daemon naming no session draws the merge's tone on the dot, never the glyph", "merging", false, "dot"],
+    ["a merge running a turn from a daemon naming no session draws the turn's own mark", "thinking", true, "dot"],
   ] as const)("%s", (_name, arm, mergeTurn, want) => {
-    expect(rosterRowMark(arm, { ...NO_MARKERS, mergeTurn, queueMember: true }).glyph).toBe(want);
+    expect(rosterRowMark(arm, { ...NO_MARKERS, mergeTurn, queueMember: { case: "active", session: undefined } }).glyph).toBe(want);
+  });
+
+  // Every member's dot was purple (stage 10 recheck, 0.652.1).
+  it.each([
+    ["a waiting member is grey whatever its session does", "mergeQueued", { case: "waiting" }, { tone: "tone-none", glyph: "dot" }],
+    ["a merge at work draws its session's own status", "merging", { case: "active", session: "ready" }, { tone: rosterRowMark("ready", NO_MARKERS).toneClass, glyph: "dot" }],
+    ["a repair running a turn draws the turn's status through the same path", "thinking", { case: "active", session: "thinking" }, { tone: rosterRowMark("thinking", NO_MARKERS).toneClass, glyph: "dot" }],
+    ["an active member from a daemon naming no session keeps the merging dot", "merging", { case: "active", session: undefined }, { tone: rosterRowMark("merging", NO_MARKERS).toneClass, glyph: "dot" }],
+  ] as const)("%s", (_name, arm, queueMember, want) => {
+    const mark = rosterRowMark(arm, { ...NO_MARKERS, queueMember });
+    expect({ tone: mark.toneClass, glyph: mark.glyph }).toEqual(want);
+  });
+
+  it("draws an active member's session tone on its row and dot, not the merge's", () => {
+    const r = row({ id: "w-1", status: { case: "merging", value: {} } });
+    r.queue = activeWithSession("deploying", "ready");
+    const drawn = drawRosterRow(r, sidebarContext(), "R");
+    const want = rosterRowMark("ready", NO_MARKERS).toneClass;
+    expect([drawn.classList.contains(want), drawn.querySelector(".st")?.classList.contains(want)]).toEqual([true, true]);
+  });
+
+  it("draws a waiting member's dot grey and its name in the viewed grey", () => {
+    const r = row({ id: "w-1", status: { case: "mergeQueued", value: {} } });
+    r.queue = waiting(1);
+    const drawn = drawRosterRow(r, sidebarContext(), "R");
+    expect([drawn.querySelector(".st")?.classList.contains("tone-none"), drawn.querySelector(".name")?.classList.contains("viewed")]).toEqual([true, true]);
+  });
+
+  it.each([
+    ["a merge's own arm", "merging"],
+    ["a waiting merge's arm", "merge_queued"],
+    ["a name no vocabulary holds", "sleepy"],
+  ])("refuses a session status naming %s", (_what, arm) => {
+    expect(() => queueMemberMarkOf(activeWithSession("testing", arm), "q")).toThrow(MalformedView);
+  });
+
+  it.each([
+    ["a waiting standing", waiting(1), { case: "waiting" }],
+    ["an evicted standing", evicted(), { case: "evicted" }],
+    ["a GitHub standing, no member of a space", github(), undefined],
+    ["an active standing naming its session", activeWithSession("testing", "turn_failed"), { case: "active", session: "turnFailed" }],
+  ] as const)("reads %s", (_what, standing, want) => {
+    expect(queueMemberMarkOf(standing, "q")).toEqual(want);
   });
 
   it("leaves the merge glyph to a row outside the queue's space", () => {
@@ -452,5 +499,50 @@ describe("installQueueDrag", () => {
 
     // Assert
     expect(pressed).toEqual(want);
+  });
+});
+
+// A PAUSED QUEUE INKS ITS HEADER AND ITS HEAD'S WORD ORANGE, and no other row
+// changes (stage 10 recheck, 0.652.1: every member's word turned orange).
+describe("a paused queue's ink", () => {
+  const ORANGE = "var(--canonical-orange)";
+
+  /** A paused queue's box (PAUSED its data-paused) with a header label and a member row drawing WORD; the ink of LABEL and of the word. */
+  function inkOf(word: string, paused: string | null): { label: string; word: string } {
+    const box = document.createElement("div");
+    box.className = "sb-subsection";
+    if (paused !== null) box.setAttribute(QUEUE_PAUSED_ATTRIBUTE, paused);
+    const head = document.createElement("div");
+    head.className = "sb-subsection-head";
+    const label = document.createElement("span");
+    label.className = "sb-subsection-label";
+    head.append(label);
+    const member = drawRosterRow(queued("w-1", word === "evicted" ? evicted() : active(word)), sidebarContext(), "R");
+    const rows = document.createElement("div");
+    rows.className = "rows";
+    rows.append(member);
+    box.append(head, rows);
+    return inRail(box, () => ({
+      label: cascadedValue(label, "color"),
+      word: cascadedValue(member.querySelector(`[${QUEUE_WORD_ATTRIBUTE}]`) as Element, "color"),
+    }));
+  }
+
+  it("names its word on every queue word", () => {
+    expect(drawRosterRowQueue(active("testing"), "merging", sidebarContext(), () => {}, "q").word?.getAttribute(QUEUE_WORD_ATTRIBUTE)).toBe("testing");
+  });
+
+  it.each([
+    ["the head's word", "paused", "pause", ORANGE],
+    ["an active member's word", "testing", "pause", "var(--blocked)"],
+    ["a repairing member's word", "fixing", "pause", "var(--blocked)"],
+    ["an evicted member's word", "evicted", "pause", "var(--blocked)"],
+    ["a deploy check's held word", "checking", "check", "var(--blocked)"],
+  ])("inks %s in a paused queue %s", (_what, word, paused, want) => {
+    expect(inkOf(word, paused)).toEqual({ label: ORANGE, word: want });
+  });
+
+  it("inks nothing orange in a running queue", () => {
+    expect(inkOf("testing", null).word).toBe("var(--blocked)");
   });
 });

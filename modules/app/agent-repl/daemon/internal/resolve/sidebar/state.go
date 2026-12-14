@@ -496,6 +496,10 @@ func (s *wsState) live(session *wsm.Session) bool {
 type rosterState struct {
 	// reg is the last registry snapshot, whole.
 	reg Registry
+	// oneShotsMembers are the workspaces the last render drew inside a
+	// one-shots space (oneShotsMembersOf): each row's
+	// frontend.v1.RosterRow.one_shots_member. Nil before the first render.
+	oneShotsMembers map[ids.WorkspaceID]bool
 	// spaces is the Open tree the last render drew
 	// (frontend.v1.RosterRepositoryView.spaces), which a select reads to
 	// narrow the number keys (KeysNarrowedAfter); nil before the first render.

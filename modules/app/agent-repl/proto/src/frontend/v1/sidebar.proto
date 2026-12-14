@@ -1316,6 +1316,22 @@ message RosterRowDetachedLive {}
 // row's own status mark on every other arm, `compacting` included. The glyph
 // is static. Tags 1 (`armed`) and 2 (`failed`) are RETIRED with the outcome
 // they carried: nothing draws a one-shot's outcome any more.
+// The ONE-SHOTS MEMBER marker: the row is drawn inside its repository's
+// one-shots space, as one of its members or nested under one. Empty: presence
+// is the fact.
+//
+// THE SPACE'S HEADER SAYS ONE-SHOT FOR ITS ROWS (owner ruling B22): the
+// one-shots space's header draws the one-shot glyph before its name, so a row
+// drawn inside it draws its ordinary status mark, never the one-shot glyph,
+// whatever RosterRow.one_shot says. A one-shot placed anywhere else carries
+// no marker and draws the glyph while it works, as RosterRowOneShot states.
+// The marker changes the sidebar's row alone: the feed and the footer read
+// RosterRow.one_shot as before.
+//
+// A row from a daemon that sends no marker is drawn as a one-shot outside the
+// space, so a member keeps the glyph until the daemon sends it.
+message RosterRowOneShotsMember {}
+
 message RosterRowOneShot {
   reserved 1, 2;
   reserved "armed", "failed";
@@ -2275,6 +2291,11 @@ message RosterRow {
   // workspace. See RosterRowOneShot, which carries the mark's whole contract.
   optional RosterRowOneShot one_shot = 59;
 
+  // The row's ONE-SHOTS MEMBER marker: present exactly while the row is drawn
+  // inside its repository's one-shots space, absent for every other row. See
+  // RosterRowOneShotsMember, which carries the marker's whole contract.
+  optional RosterRowOneShotsMember one_shots_member = 86;
+
   // The row's OPENING marker: present while the editor is opening this
   // workspace. See RosterRowOpening, which carries the marker's whole
   // contract.
@@ -2930,13 +2951,44 @@ message RosterRowQueuePlace {
 message RosterRowQueueActive {
   // The step the merge stands on, as one word.
   RosterRowQueueWord word = 1;
+  // The status the member's own session stands on beneath its merge. See
+  // RosterRowQueueSessionStatus, which carries the field's whole contract.
+  // UNSET from a daemon that resolves none.
+  optional RosterRowQueueSessionStatus session = 2;
+}
+
+// THE STATUS AN ACTIVE MEMBER'S SESSION STANDS ON beneath its merge: the arm
+// the row would carry if the workspace had no merge in flight, with the
+// vendor-wait hold applied exactly as to RosterRow.status. A merge that runs a
+// turn in the session ("fixing") stands on that turn's arm, the same arm its
+// RosterRow.status carries.
+//
+// WHICH ARM WINS: on the member's row in its merge queue's space, this arm
+// draws the status mark and decides the name's ink, and RosterRow.status
+// (`merging`, or the turn's arm) decides everything else the row draws. The
+// space's ring and the member's word already say its merge is running, so a
+// merging purple dot on every member says nothing a reader lacks, while the
+// session's own state (ready, still working, failed) is what the reader needs
+// to know about the workspace. Every other surface (the feed, the footer, the
+// editor) draws RosterRow.status alone.
+//
+// UNSET (a daemon that resolves none) leaves the row drawn from
+// RosterRow.status alone: the merging purple dot. A waiting member carries no
+// such status: it draws grey, dot and name, whatever its session does.
+message RosterRowQueueSessionStatus {
+  // The arm's name: a `roster_status` key of proto/vocab/render-colors.json,
+  // snake_case as the file spells it, as frontend.v1.FeedChildMarkArm names
+  // its arm. Never `merging` or `merge_queued`, since it is resolved with no
+  // merge. The client refuses and reports a name the file does not hold.
+  string arm = 1;
 }
 
 // THE ONE PURPLE WORD a queue member draws after its name, always one word
 // from the daemon's closed list: finishing, rebasing, building, testing,
 // fixing, committing, deploying, checking, paused, evicted. Drawn verbatim in the
-// queue's label style; a member of a paused queue's space draws it in the
-// paused ink, as its space's ring does.
+// queue's label style. Only "paused", the head's word while its queue is
+// paused, draws in the paused ink, as its space's ring and header do; every
+// other word keeps the queue's purple in a paused queue too.
 message RosterRowQueueWord {
   // The word, lower case, never empty and never more than one word.
   string text = 1;

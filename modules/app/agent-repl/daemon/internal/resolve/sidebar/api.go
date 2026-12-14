@@ -433,11 +433,14 @@ type QueueEntry struct {
 }
 
 // FooterStatus is the footer resolver's answers to what a workspace's strip
-// shows: the status every roster row projects (footer.Resolver.Status), and
-// the sync merge start and turn clock the open workspaces section's
-// when-column counts from (footer.Resolver.MergeStartedAt and TurnClock).
+// shows: the status every roster row projects (footer.Resolver.Status), the
+// status beneath a merge a queue member's mark draws
+// (footer.Resolver.SessionStatus), and the sync merge start and turn clock
+// the open workspaces section's when-column counts from
+// (footer.Resolver.MergeStartedAt and TurnClock).
 type FooterStatus interface {
 	Status(ws ids.WorkspaceID) *frontendv1.FooterStatus
+	SessionStatus(ws ids.WorkspaceID) *frontendv1.FooterStatus
 	MergeStartedAt(ws ids.WorkspaceID) *int64
 	TurnClock(ws ids.WorkspaceID) *frontendv1.FooterClock
 }

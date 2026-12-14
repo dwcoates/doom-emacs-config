@@ -287,6 +287,8 @@ export function row(init: {
   reviving?: boolean;
   /** The ONE-SHOT mark's outcome; omitted = the workspace is no one-shot. */
   oneShot?: boolean;
+  /** Whether the row is drawn inside its one-shots space (RosterRow.one_shots_member); omitted = it is not. */
+  oneShotsMember?: boolean;
   opening?: boolean;
   /** The ASYNC-MERGING marker: present while the workspace's own branch merges async. */
   asyncMerging?: boolean;
@@ -332,6 +334,7 @@ export function row(init: {
     ...(init.idleAsyncUnread === undefined ? {} : { idleAsyncUnread: init.idleAsyncUnread }),
     ...(init.reviving === true ? { reviving: {} } : {}),
     ...(init.oneShot === true ? { oneShot: {} } : {}),
+    ...(init.oneShotsMember === true ? { oneShotsMember: {} } : {}),
     ...(init.opening === true ? { opening: {} } : {}),
     ...(init.asyncMerging === true ? { asyncMerging: {} } : {}),
     ...(init.mergePaused === true ? { mergePaused: {} } : {}),

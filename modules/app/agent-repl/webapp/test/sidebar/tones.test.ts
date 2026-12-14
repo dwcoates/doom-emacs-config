@@ -7,6 +7,7 @@ import { MalformedView } from "../../src/rpc/malformed.js";
 import { oneofArms } from "../../src/rpc/oneof.js";
 import {
   GLYPH_IMAGES,
+  isMergeArm,
   ONE_SHOT_GLYPH,
   oneShotMark,
   ROSTER_ARM_CLASS,
@@ -305,5 +306,15 @@ describe("oneShotMark", () => {
 
   it("is the mark a working one-shot's row draws", () => {
     expect(rosterRowMark("thinking", { ...NO_MARKERS, oneShot: true })).toEqual(oneShotMark(rosterRowMark("thinking", NO_MARKERS).toneClass));
+  });
+});
+
+describe("isMergeArm", () => {
+  it.each(["merging", "mergeQueued", "mergeFailed", "merged"] as const)("names %s a merge's own arm", (arm) => {
+    expect(isMergeArm(arm)).toBe(true);
+  });
+
+  it.each(["ready", "thinking", "done", "inactive"] as const)("names %s no merge's arm", (arm) => {
+    expect(isMergeArm(arm)).toBe(false);
   });
 });

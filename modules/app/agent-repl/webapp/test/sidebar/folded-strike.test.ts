@@ -24,9 +24,9 @@ function boxOf(kind: string, folded: boolean, hides: boolean, inner: string): HT
 const repoSection = (folded: boolean, hides: boolean): HTMLElement =>
   boxOf("repo repo-section", folded, hides, `<div class="repo-head"><span class="sb-label">doom</span><span class="sb-fold-hides">(3)</span></div>`);
 
-/** A subsection box whose header holds a label and a fold indicator. */
+/** A subsection box whose header holds a label and its member count (space-count.ts). */
 const subsection = (folded: boolean, hides: boolean): HTMLElement =>
-  boxOf("sb-subsection", folded, hides, `<div class="sb-subsection-head"><span class="sb-subsection-label">mine</span><span class="sb-fold-hides">(2)</span></div>`);
+  boxOf("sb-subsection", folded, hides, `<div class="sb-subsection-head"><span class="sb-subsection-label">mine</span><span class="sb-space-count">2</span></div>`);
 
 /** A workspace row whose name holds a fold indicator beside it. */
 const workspaceRow = (folded: boolean, hides: boolean): HTMLElement =>
@@ -49,8 +49,8 @@ describe("a folded container's name", () => {
     expect(paintedOf(build(), selector, "text-decoration").includes("line-through")).toBe(struck);
   });
 
-  it.each(BOXES.map(([what, build]) => [what, build] as const))("leaves a folded %s's fold indicator unstruck", (_what, build) => {
-    expect(paintedOf(build(true, true), ".sb-fold-hides", "text-decoration").includes("line-through")).toBe(false);
+  it.each(BOXES.map(([what, build]) => [what, build] as const))("leaves a folded %s's count unstruck", (_what, build) => {
+    expect(paintedOf(build(true, true), ".sb-fold-hides, .sb-space-count", "text-decoration").includes("line-through")).toBe(false);
   });
 });
 
@@ -69,8 +69,16 @@ describe("a parent row's fold indicator", () => {
     expect(paintedOf(repoSection(true, true), ".sb-fold-hides", "display")).toBe("none");
   });
 
-  // A subsection's header draws its member count as the same "(N)" (space-count.ts).
-  it("is shown on a folded subsection's header", () => {
-    expect(paintedOf(subsection(true, true), ".sb-fold-hides", "display")).toBe("inline");
+});
+
+// A SPACE'S COUNT IS NO FOLD INDICATOR (space-count.ts): it shows folded or not.
+describe("a subsection header's member count", () => {
+  it.each([
+    ["folded, hiding a workspace", true, true],
+    ["folded, hiding nothing", true, false],
+    ["open", false, false],
+    ["open, still carrying the daemon's indicator", false, true],
+  ])("is shown on a subsection %s", (_what, folded, hides) => {
+    expect(paintedOf(subsection(folded, hides), ".sb-space-count", "display")).not.toBe("none");
   });
 });

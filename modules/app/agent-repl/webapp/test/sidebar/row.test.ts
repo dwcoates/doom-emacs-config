@@ -3057,6 +3057,22 @@ describe("the one-shot mark", () => {
     },
   );
 
+  // A member drew the target in place of its dot (stage 10 recheck, 0.652.1):
+  // the one-shots space's header alone draws it (owner ruling B22).
+  it.each([
+    ["a working one-shot inside the one-shots space draws its ordinary dot", true, true, "dot"],
+    ["a working one-shot placed outside the space draws the target", true, false, "target"],
+    ["a working row inside the space that is no one-shot draws its ordinary dot", false, true, "dot"],
+  ] as const)("%s", (_name, oneShot, oneShotsMember, want) => {
+    const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "thinking", value: {} }, oneShot, oneShotsMember }), sidebarContext(), "R");
+    expect(dotOf(drawn).getAttribute("data-glyph")).toBe(want);
+  });
+
+  it("draws the target on a member from a daemon that sends no member marker", () => {
+    const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "thinking", value: {} }, oneShot: true }), sidebarContext(), "R");
+    expect(dotOf(drawn).getAttribute("data-glyph")).toBe("target");
+  });
+
   it("draws the plain dot for a thinking row that is no one-shot", () => {
     const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "thinking", value: {} } }), sidebarContext(), "R");
     expect(dotOf(drawn).getAttribute("data-glyph")).toBe("dot");

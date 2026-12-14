@@ -176,12 +176,43 @@ export interface RowMarkers {
   mergePaused: boolean;
   /**
    * The row is a member of a merge queue's space (frontend.v1.RosterRow.queue,
-   * `queue-space.ts`): its merge is the queue's business, drawn by its one
-   * word, so its mark is its ordinary status mark and never the merge glyph,
+   * `queue-space.ts`), standing as this says: its merge is the queue's
+   * business, drawn by its one word, so its mark is never the merge glyph,
    * which stays on the queue's header (owner ruling A9). Absent for any
    * other row.
    */
-  queueMember?: boolean;
+  queueMember?: QueueMemberMark;
+}
+
+/**
+ * What a queue member's standing makes of its mark: a WAITING member is
+ * grey, dot and name, whatever its session does; an ACTIVE member draws the
+ * status its session stands on beneath its merge
+ * (frontend.v1.RosterRowQueueSessionStatus), or, from a daemon that names
+ * none, its ordinary mark; an EVICTED member draws its ordinary mark.
+ */
+export type QueueMemberMark =
+  | { case: "waiting" }
+  | { case: "active"; session: RosterStatusCase | undefined }
+  | { case: "evicted" };
+
+/** A waiting queue member's mark: the grey dot, still. */
+export const QUEUE_WAITING_MARK: RosterArmMark = Object.freeze({
+  toneClass: toneClass("none"),
+  glyph: "dot",
+  image: "",
+  ink: undefined,
+  motion: "still",
+});
+
+/**
+ * The arm a row's name is inked from (`name-tint.ts`): an active queue
+ * member's session arm when the daemon names one, so its name follows the
+ * dot, and the row's own ARM otherwise.
+ */
+export function nameArmOf(arm: RosterStatusCase, markers: RowMarkers): RosterStatusCase {
+  const q = markers.queueMember;
+  return q?.case === "active" && q.session !== undefined ? q.session : arm;
 }
 
 /** A row carrying no marker. */
@@ -224,9 +255,15 @@ export function rosterRowMark(arm: string, markers: RowMarkers): RosterArmMark {
     );
   }
   const paused = pausedMergeMark();
+  // A WAITING MEMBER IS GREY, and an active one draws its session's status
+  // beneath the merge: the queue's ring and the member's word say the merge.
+  if (markers.queueMember?.case === "waiting") return QUEUE_WAITING_MARK;
+  if (markers.queueMember?.case === "active" && markers.queueMember.session !== undefined) {
+    return rosterArmMark(markers.queueMember.session);
+  }
   // A QUEUE MEMBER DRAWS ITS ORDINARY MARK: a turn it runs draws the turn's
   // own mark, and its merge alone the merge's tone on the dot.
-  if (markers.queueMember) {
+  if (markers.queueMember !== undefined) {
     const dot = OWN_MERGE_ARMS.has(arm) ? { ...mark, glyph: "dot", image: "" } : mark;
     return markers.mergePaused && ownMerge ? { ...dot, ink: paused.ink, motion: paused.motion as MarkMotion } : dot;
   }
@@ -256,6 +293,15 @@ export function oneShotMark(toneClass: string): RosterArmMark {
 }
 
 /**
+ * Whether ARM is a merge's own arm (`merging`, `merge_queued`,
+ * `merge_failed`, `merged`): the arms the merge glyphs draw, and the arms no
+ * session stands on beneath its merge.
+ */
+export function isMergeArm(arm: RosterStatusCase): boolean {
+  return arm.startsWith("merg");
+}
+
+/**
  * The glyph NAME an arm reports itself with.
  *
  * The merge and gate families ask the shared vocabulary (so the rail and the
@@ -264,7 +310,7 @@ export function oneShotMark(toneClass: string): RosterArmMark {
  */
 export function glyphName(arm: RosterStatusCase): string {
   if (arm === "none") return "none";
-  if (arm.startsWith("merg")) return mergeGlyph(arm);
+  if (isMergeArm(arm)) return mergeGlyph(arm);
   return gateGlyph(arm) ?? "dot";
 }
 

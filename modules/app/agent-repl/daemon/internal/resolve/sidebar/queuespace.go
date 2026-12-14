@@ -5,6 +5,8 @@ import (
 	"slices"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	frontendv1 "agentrepl/proto/frontend/v1"
 	workspacev1 "agentrepl/proto/workspace/v1"
 
@@ -134,6 +136,27 @@ func (q queueSpace) rowOf(ws wsm.Workspace) *frontendv1.RosterRowQueue {
 		return nil
 	}
 	return s.row
+}
+
+// queueRowOf is REC's standing in its merge queue's space, as its row
+// carries it: an active member's standing names the status its session
+// stands on beneath its merge (frontend.v1.RosterRowQueueSessionStatus),
+// which its mark draws. A workspace the footer holds no merge for has no
+// status beneath one: its own arm ARM is its session's.
+func (r *resolver) queueRowOf(rec wsm.Workspace, s *wsState, session *wsm.Session, arm string, rc rowContext, log dlog.Logger) *frontendv1.RosterRowQueue {
+	row := rc.queue.rowOf(rec)
+	if row.GetActive() == nil {
+		return row
+	}
+	sessionArm := arm
+	if beneath := r.footer.SessionStatus(rec.ID); beneath != nil {
+		sessionArm = statusArm(s, rec, session, beneath, r.now(), log)
+	}
+	out := proto.Clone(row).(*frontendv1.RosterRowQueue)
+	out.GetActive().Session = &frontendv1.RosterRowQueueSessionStatus{Arm: sessionArm}
+	log.Debug("daemon.sidebar.queue_session", "an active queue member's row carries the status its session stands on beneath its merge",
+		dlog.Context{"status": arm, "session": sessionArm})
+	return out
 }
 
 // stagesOf is WS's merge stages for its detail panel: a member's at the

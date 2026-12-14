@@ -38,7 +38,26 @@ import (
 //     fallback the contract admits ONLY where the footer would otherwise read
 //     idle, then idle itself.
 func (r *resolver) status(s *wsState, log dlog.Logger) *frontendv1.FooterStatus {
-	claim, status := ladder.Resolve(s.merge.State, r.parkLocked(s.id, s).Standing(),
+	return r.statusOver(s, s.merge.State, log)
+}
+
+// sessionStatusOf is the status S's own session stands on beneath its merge:
+// the ladder walked with no merge to claim, so the rungs below the merge's
+// answer as they would with no merge at all. A merge on any of the merge
+// rungs (merging, failed, merged and still deploying) is removed. No status
+// while no merge stands, since the status itself is then the session's. It
+// is what a queue member's row draws its mark from
+// (frontend.v1.RosterRowQueueSessionStatus).
+func (r *resolver) sessionStatusOf(s *wsState, log dlog.Logger) *sessionStatus {
+	if ladder.MergeClaim(s.merge.State) == "" {
+		return &sessionStatus{}
+	}
+	return &sessionStatus{status: r.statusOver(s, "", log)}
+}
+
+// statusOver resolves S's status with MERGE as its merge's state.
+func (r *resolver) statusOver(s *wsState, merge string, log dlog.Logger) *frontendv1.FooterStatus {
+	claim, status := ladder.Resolve(merge, r.parkLocked(s.id, s).Standing(),
 		func(claim ladder.Claim) (*frontendv1.FooterStatus, bool) {
 			drawn := r.rung(claim, s, log)
 			return drawn, drawn != nil

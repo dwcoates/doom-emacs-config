@@ -44,6 +44,10 @@ func (idleFooter) Status(ids.WorkspaceID) *frontendv1.FooterStatus {
 	return &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Idle{Idle: &frontendv1.FooterStatusIdle{}}}
 }
 
+func (idleFooter) SessionStatus(ids.WorkspaceID) *frontendv1.FooterStatus {
+	return nil
+}
+
 func (idleFooter) MergeStartedAt(ids.WorkspaceID) *int64 {
 	return nil
 }

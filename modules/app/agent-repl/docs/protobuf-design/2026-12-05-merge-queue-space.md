@@ -195,3 +195,61 @@ then the head's stages, then the old section's banner.
     space as it draws any empty space (its header alone, greyed as an
     empty space's label is) with its count of 0. A page of this build served
     by the previous daemon sees no space while the queue is empty.
+
+### 10. Only the head's word "paused" takes the paused ink
+
+- WHAT: `RosterRowQueueWord`'s comment now says only "paused", the head's
+  word while its queue is paused, is drawn in the paused ink; every other
+  word keeps the queue's purple. No shape changed.
+- WHY: stage 10's recheck (0.652.1): a paused queue turned every member's
+  word orange, where the mock turns only the ring, the header and the
+  head's word orange and changes no other row.
+- Consequences: the webapp names each word on its element
+  (`data-queue-word`) and the stylesheet inks only `paused` orange. The
+  daemon still sends "paused" for every active member of a paused queue
+  (`resolve/sidebar/queuespace.go` `activeStanding`); whether a repair
+  running in a paused queue should keep its "fixing" word, as the mock
+  draws it, is the coordinator's to rule on and is not changed here.
+
+### 11. An active member carries its session's own status
+
+- WHAT: `RosterRowQueueActive.session` (2), an optional
+  `RosterRowQueueSessionStatus` naming the `roster_status` arm the
+  member's session stands on beneath its merge.
+- WHY: the coordinator's ruling on stage 10's recheck: an active member
+  draws its session's own status under the merge, as the mock's green
+  "deploying" dot does, since the ring already says the queue runs.
+- Which arm wins: on the member's row in the queue's space, the session
+  arm draws the mark and decides the name's ink; `RosterRow.status` decides
+  everything else, and every other surface reads it alone. A merge running
+  a turn ("fixing") has the turn's arm in both, so it takes the same path.
+- Shape: the arm is a vocabulary name, as `FeedChildMarkArm` is, not a
+  second copy of `RosterRow.status`'s oneof. A duplicated oneof of some
+  thirty arms would drift from the row's as arms are added, and the arm
+  is drawn from the vocabulary file in both places already.
+- Consequences:
+  - The footer resolves the session status with the merge removed from
+    the ladder (`footer.SessionStatus`), publishes it beside the status,
+    and tells the roster when it moves, so a turn ending under a running
+    merge redraws its member.
+  - Absent (an incumbent daemon): the page draws the merging purple dot
+    as before. An incumbent page ignores the field and draws purple.
+  - A waiting member carries none and draws grey, dot and name.
+
+### 12. A row drawn in the one-shots space says so
+
+- WHAT: `RosterRow.one_shots_member` (86), an empty
+  `RosterRowOneShotsMember` present while the row is drawn inside its
+  repository's one-shots space.
+- WHY: owner ruling B22 puts the one-shot glyph on the one-shots space's
+  header alone, and the recheck found a member drawing the glyph in
+  place of its dot. Rulings A1 and A2 draw a row from what it carries, so
+  the daemon says where the row is drawn rather than the page guessing.
+- Alternatives rejected: dropping `RosterRow.one_shot` from members
+  changes that marker's whole-life contract and the feed and footer that
+  read it; the sidebar never drawing the glyph loses it on a one-shot
+  placed outside the space.
+- Consequences: the sidebar draws the glyph on a row carrying `one_shot`
+  and not `one_shots_member`. A row from an incumbent daemon carries no
+  marker and keeps the glyph. A kept row's key carries the marker, so a
+  move into or out of the space rebuilds it.
