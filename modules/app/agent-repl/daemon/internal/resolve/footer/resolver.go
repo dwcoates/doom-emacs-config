@@ -401,6 +401,9 @@ type publication struct {
 	// mergeStartChanged reports that the drawn merge's start moved: a merge
 	// appearing, leaving, or restated from another instant.
 	mergeStartChanged bool
+	// sessionChanged reports that the status the session stands on beneath
+	// its merge moved (sessionStatusOf), which a queue member's mark draws.
+	sessionChanged bool
 	jumps             []dlog.Context
 }
 
@@ -428,6 +431,7 @@ func (r *resolver) publishLocked(ws ids.WorkspaceID, s *wsState) publication {
 	p.clockChanged = s.observeClock(view)
 	s.published = view.GetStrip().GetStatus()
 	p.mergeStartChanged = s.observeMergeStart(mergeStartedAt(s.merge))
+	p.sessionChanged = s.observeSession(r.sessionStatusOf(s, p.logger))
 	if !quiet {
 		r.topicLocked(ws).Publish(view)
 	}
@@ -442,7 +446,7 @@ func (p publication) statusMoved() bool { return p.armChanged || p.subChanged }
 // moved, or its turn clock or merge start did, which the roster's when-column
 // counts from.
 func (p publication) rosterMoved() bool {
-	return p.statusMoved() || p.clockChanged || p.mergeStartChanged
+	return p.statusMoved() || p.clockChanged || p.mergeStartChanged || p.sessionChanged
 }
 
 // tellStatusChanged tells the status sink every workspace whose status or
@@ -469,6 +473,22 @@ func (r *resolver) tellStatusChanged(pubs []publication) {
 // logOf records for a fact.
 func (r *resolver) Status(ws ids.WorkspaceID) *frontendv1.FooterStatus {
 	return publishedOrResolved(r, ws, func(s *wsState) *frontendv1.FooterStatus { return s.published }, r.status)
+}
+
+// SessionStatus answers the status the workspace's session stands on beneath
+// its merge in flight, as the last publication carried it, resolved from
+// what the footer holds when it has published nothing yet, exactly as Status
+// is. Nil while no merge is in flight.
+func (r *resolver) SessionStatus(ws ids.WorkspaceID) *frontendv1.FooterStatus {
+	return publishedOrResolved(r, ws, func(s *wsState) *sessionStatus { return s.publishedSession }, r.sessionStatusOf).status
+}
+
+// sessionStatus is a publication's session status beneath its merge: status
+// is nil while no merge is in flight. It is a value of its own so a published
+// "no merge" is still a publication (publishedOrResolved reads nil as
+// "nothing published yet").
+type sessionStatus struct {
+	status *frontendv1.FooterStatus
 }
 
 // MergeStartedAt answers when the workspace's merge in flight started: the

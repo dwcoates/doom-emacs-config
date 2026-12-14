@@ -702,6 +702,11 @@ type wsState struct {
 	// flight, the turns it runs included. Nil before the first publication;
 	// its ms is nil while no merge is in flight.
 	publishedMergeStart *mergeStart
+	// publishedSession is the status the session stood on beneath its merge
+	// at the last publication (sessionStatusOf): what SessionStatus answers.
+	// Nil before the first publication; its status is nil while no merge is
+	// in flight.
+	publishedSession *sessionStatus
 
 	// resumeWaits are the background subagents the shim is waiting to resume
 	// after a network outage, in the order the shim stated them: the LAST
@@ -854,6 +859,14 @@ func (s *wsState) observeMergeStart(start *mergeStart) bool {
 		return previous == nil || (previous.ms == nil) != (start.ms == nil)
 	}
 	return *previous.ms != *start.ms
+}
+
+// observeSession folds the published session status beneath the merge in,
+// answering whether it CHANGED: appearing, leaving, or moving.
+func (s *wsState) observeSession(next *sessionStatus) bool {
+	previous := s.publishedSession
+	s.publishedSession = next
+	return previous == nil || !proto.Equal(previous.status, next.status)
 }
 
 // observeSubstatus folds the published view's substatus in, answering it,

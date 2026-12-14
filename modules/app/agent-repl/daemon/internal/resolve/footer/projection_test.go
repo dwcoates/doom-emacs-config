@@ -224,6 +224,7 @@ func TestTheStatusEdgeIsToldWhenTheTurnClockMoves(t *testing.T) {
 		{name: "the step alone", pub: publication{subChanged: true}, want: true},
 		{name: "the line alone", pub: publication{lineChanged: true}, want: false},
 		{name: "the merge start alone", pub: publication{mergeStartChanged: true}, want: true},
+		{name: "the session status beneath the merge alone", pub: publication{sessionChanged: true}, want: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -359,6 +360,105 @@ func TestObserveMergeStartReportsAChangeOnlyWhenTheStartMoves(t *testing.T) {
 			// Assert
 			if got != tt.want || s.publishedMergeStart != tt.after {
 				t.Fatalf("observeMergeStart = %v, want %v, and the start recorded", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSessionStatusAnswersTheStatusBeneathAMergeInFlight(t *testing.T) {
+	queued := instant.Add(-time.Hour)
+	tests := []struct {
+		name  string
+		facts MergeFacts
+		turn  bool
+		want  string
+	}{
+		{name: "a merge being worked on over an idle session", facts: MergeFacts{State: "merging", QueuedAt: queued, Step: StepTesting}, want: "idle"},
+		{name: "a merge running a turn in its session", facts: MergeFacts{State: "merging", QueuedAt: queued, Step: StepFixing, Attempt: 1, MaxAttempts: 3}, turn: true, want: "working"},
+		{name: "a merge waiting in line", facts: MergeFacts{State: "queued", QueuedAt: queued, Step: StepEnqueued, QueuePlace: 1, QueueWaiting: 1}, want: "idle"},
+		{name: "a failed merge", facts: MergeFacts{State: "failed", QueuedAt: queued, FailedArea: FailedTests}, want: ""},
+		{name: "no merge", facts: MergeFacts{State: "none"}, want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			connected(h)
+			h.r.SetMerge(testWS, tt.facts)
+
+			// Act
+			if tt.turn {
+				h.r.SetTurn(testWS, &TurnStarted{At: instant})
+			}
+
+			// Assert
+			got := h.r.SessionStatus(testWS)
+			if name := statusName(got); (got == nil) != (tt.want == "") || (got != nil && name != tt.want) {
+				t.Fatalf("SessionStatus = %q (nil %v), want %q under the published %q", name, got == nil, tt.want, h.status(t))
+			}
+		})
+	}
+}
+
+func TestSessionStatusResolvesAWorkspaceTheFooterNeverSawAsNoMerge(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+
+	// Act
+	got := h.r.SessionStatus(ids.WorkspaceID("ws-never-seen"))
+
+	// Assert
+	if got != nil {
+		t.Fatalf("SessionStatus = %v, want none", got)
+	}
+}
+
+func TestTheStatusEdgeIsToldWhenTheSessionBeneathAMergeEndsItsTurn(t *testing.T) {
+	// Arrange
+	h, edges := newEdgeHarness(t)
+	connected(h)
+	h.r.SetMerge(testWS, MergeFacts{State: "merging", QueuedAt: instant, Step: StepFixing, Attempt: 1, MaxAttempts: 3})
+	h.r.SetTurn(testWS, &TurnStarted{At: instant})
+	h.r.SetMerge(testWS, MergeFacts{State: "merging", QueuedAt: instant, Step: StepTesting})
+	before := edges.count()
+
+	// Act
+	h.r.SetTurn(testWS, nil)
+
+	// Assert
+	if got := edges.count() - before; got != 1 {
+		t.Fatalf("edges told = %d, want 1 for the session beneath the merge ending its turn", got)
+	}
+}
+
+func TestObserveSessionReportsAChangeOnlyWhenTheSessionStatusMoves(t *testing.T) {
+	idle := &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Idle{Idle: &frontendv1.FooterStatusIdle{}}}
+	working := &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Working{Working: &frontendv1.FooterStatusWorking{}}}
+	tests := []struct {
+		name   string
+		before *sessionStatus
+		after  *sessionStatus
+		want   bool
+	}{
+		{name: "the first publication", before: nil, after: &sessionStatus{}, want: true},
+		{name: "still no merge", before: &sessionStatus{}, after: &sessionStatus{}, want: false},
+		{name: "a merge appearing", before: &sessionStatus{}, after: &sessionStatus{status: idle}, want: true},
+		{name: "a merge leaving", before: &sessionStatus{status: idle}, after: &sessionStatus{}, want: true},
+		{name: "the same status", before: &sessionStatus{status: idle}, after: &sessionStatus{status: idle}, want: false},
+		{name: "another status", before: &sessionStatus{status: idle}, after: &sessionStatus{status: working}, want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s := newWSState()
+			s.publishedSession = tt.before
+
+			// Act
+			got := s.observeSession(tt.after)
+
+			// Assert
+			if got != tt.want || s.publishedSession != tt.after {
+				t.Fatalf("observeSession = %v, want %v, and the status recorded", got, tt.want)
 			}
 		})
 	}
