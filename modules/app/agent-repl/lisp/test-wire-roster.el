@@ -1201,7 +1201,7 @@ The row is uncovered: no fold covers it, and it carries its identity alone."
                              #'agent-repl-wire-decode-roster-open-row
                              (agent-repl-test-wire-roster--open-row "\"numbered\":{\"number\":3}"))
                             :fold-cover)
-                 '(:cover (:arm :uncovered :value nil)))))
+                 '(:cover (:arm :uncovered :value nil) :drawn-if-covered nil))))
 
 (ert-deftest agent-repl-test-wire-roster-open-row-decodes-a-surfaced-fold-cover ()
   "A row a fold covers and draws anyway decodes onto the surfaced arm."
@@ -1210,7 +1210,16 @@ The row is uncovered: no fold covers it, and it carries its identity alone."
                                #'agent-repl-wire-decode-roster-open-row
                                (replace-regexp-in-string "\"uncovered\"" "\"surfaced\"" open t t))
                               :fold-cover)
-                   '(:cover (:arm :surfaced :value nil))))))
+                   '(:cover (:arm :surfaced :value nil) :drawn-if-covered nil)))))
+
+(ert-deftest agent-repl-test-wire-roster-open-row-decodes-a-drawn-if-covered-fold-cover ()
+  "A fold cover the daemon says would draw the row decodes :drawn-if-covered t."
+  (let ((open (agent-repl-test-wire-roster--open-row "\"numbered\":{\"number\":3}")))
+    (should (equal (plist-get (agent-repl-test-wire-roster--decode
+                               #'agent-repl-wire-decode-roster-open-row
+                               (replace-regexp-in-string "{\"uncovered\":{}}" "{\"uncovered\":{},\"drawnIfCovered\":true}" open t t))
+                              :fold-cover)
+                   '(:cover (:arm :uncovered :value nil) :drawn-if-covered t)))))
 
 (ert-deftest agent-repl-test-wire-roster-open-row-decodes-a-hidden-fold-cover ()
   "A row a fold covers and hides decodes onto the hidden arm."
@@ -1219,7 +1228,7 @@ The row is uncovered: no fold covers it, and it carries its identity alone."
                                #'agent-repl-wire-decode-roster-open-row
                                (replace-regexp-in-string "\"uncovered\"" "\"hidden\"" open t t))
                               :fold-cover)
-                   '(:cover (:arm :hidden :value nil))))))
+                   '(:cover (:arm :hidden :value nil) :drawn-if-covered nil)))))
 
 (ert-deftest agent-repl-test-wire-roster-open-row-decodes-its-recency-gutter ()
   "A row the recency walk reaches decodes its chord and presses."
@@ -1821,7 +1830,7 @@ TAB is the tab's JSON member, untabbed by default."
                                           :children nil
                                           :repository-blocks nil
                                           :children-fold nil
-                                          :fold-cover (:cover (:arm :uncovered :value nil))
+                                          :fold-cover (:cover (:arm :uncovered :value nil) :drawn-if-covered nil)
                                           :recency-gutter nil
                                           :fold-hides nil
                                           :space (:name (:text "doom")

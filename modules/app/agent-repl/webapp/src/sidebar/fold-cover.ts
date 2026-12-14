@@ -21,8 +21,7 @@
  * already covers.
  */
 import { FOLDED_CLASS } from "./folded-class.js";
-import { COVERED_ROW_CLASS, DRAWN_IF_COVERED_ATTRIBUTE, SURFACED_ROW_CLASS } from "./row.js";
-import { SUBSECTION_CLASS } from "./subsections.js";
+import { COVERED_ROW_CLASS, DRAWN_IF_COVERED_ATTRIBUTE, SUBSECTION_CLASS, SURFACED_ROW_CLASS } from "./fold-cover-names.js";
 
 /** Whether ELEMENT is a space's box, which answers to its own fold. */
 function isNestedSpace(element: HTMLElement): boolean {

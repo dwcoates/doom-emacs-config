@@ -1405,18 +1405,21 @@ and `:merge-queue', never unset."
   (agent-repl-wire--decode-empty "RosterOpenRowFoldCoverSurfaced" value))
 
 (defun agent-repl-wire-decode-roster-open-row-fold-cover (value)
-  "Decode VALUE as `RosterOpenRowFoldCover', a plist `(:cover ARM)'.
+  "Decode VALUE as `RosterOpenRowFoldCover', a plist `(:cover ARM :drawn-if-covered BOOL)'.
 `:uncovered' rows no fold covers; `:hidden' rows a fold covers and hides;
-`:surfaced' rows a fold covers and draws anyway."
+`:surfaced' rows a fold covers and draws anyway.  `:drawn-if-covered' is t
+when a fold covering the row would draw it anyway, whichever arm it stands in."
   (let ((object (agent-repl-wire--object "RosterOpenRowFoldCover" value)))
-    (agent-repl-wire--check-keys "RosterOpenRowFoldCover" object '(uncovered hidden surfaced))
+    (agent-repl-wire--check-keys "RosterOpenRowFoldCover" object '(uncovered hidden surfaced drawnIfCovered))
     (agent-repl-wire--decoded
      "RosterOpenRowFoldCover"
      (list :cover (agent-repl-wire--decode-oneof
                    "RosterOpenRowFoldCover" 'cover object
                    '((uncovered :uncovered agent-repl-wire-decode-roster-open-row-fold-cover-uncovered)
                      (hidden :hidden agent-repl-wire-decode-roster-open-row-fold-cover-hidden)
-                     (surfaced :surfaced agent-repl-wire-decode-roster-open-row-fold-cover-surfaced)))))))
+                     (surfaced :surfaced agent-repl-wire-decode-roster-open-row-fold-cover-surfaced)))
+           :drawn-if-covered (agent-repl-wire--decode-bool
+                              "RosterOpenRowFoldCover" 'drawnIfCovered object)))))
 
 (defun agent-repl-wire-decode-roster-open-row (value)
   "Decode VALUE as `RosterOpenRow'.  ITS ROW CARRIES ITS IDENTITY ALONE
