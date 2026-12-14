@@ -197,6 +197,16 @@ func openTree(reg Registry, queue queueMembership, log dlog.Logger, fail func(lo
 		slices.SortStableFunc(members, func(a, b openNode) int { return queue.compare(a.ws.ID, b.ws.ID) })
 		head := *mergeQueue
 		head.children = append(head.children, members...)
+		// A FOLDED REPOSITORY DRAWS NO MERGE QUEUE SPACE: the header would
+		// stand alone under a repository whose rows are folded away. The
+		// rows the queue holds (the lead's own workspaces, then the members
+		// in the queue's order) are drawn directly in the repository, where
+		// its fold covers them as it covers every other row, so a merge at
+		// work stays drawn (wsm.Visibilities) with its standing.
+		if out[i].ws.ChildrenFolded {
+			out[i].children = append(out[i].children, head.children...)
+			continue
+		}
 		// THE MERGE QUEUE'S SPACE IS BUILT IN (wsm.SpaceKind.BuiltIn): drawn
 		// at the bottom of its repository, members or not, so an empty queue
 		// still shows its header and its pause (owner ruling, 2026-12-07).
