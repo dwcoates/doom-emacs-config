@@ -498,6 +498,14 @@ func isWebhostShow(r record) bool {
 	return r.Runtime == "emacs" && strings.HasPrefix(r.Message, "elisp.webhost.show ")
 }
 func isFeedPainted(r record) bool { return r.Runtime == "webapp" && r.Operation == "feed.page-placed" }
+func isFeedPagePainted(r record) bool {
+	return r.Runtime == "webapp" && r.Operation == "feed.page-painted"
+}
+func isFeedOpenAsked(r record) bool {
+	return r.Runtime == "webapp" && r.Operation == "feed.open-asked"
+}
+func isHostJoined(r record) bool { return r.Runtime == "webapp" && r.Operation == "page.host-joined" }
+func isBootTiming(r record) bool { return r.Runtime == "webapp" && r.Operation == "page.boot-timing" }
 func isActivationWon(r record) bool {
 	return r.Runtime == "emacs" && strings.HasPrefix(r.Message, "elisp.panels.switch-activation-won ")
 }
@@ -573,6 +581,12 @@ func pairLatencies(records []record) []latency {
 				end := shown.at
 				if painted, ok := nextFor(records, i+1, r.WorkspaceID, r.at, isFeedPainted); ok && painted.at.After(end) {
 					end = painted.at
+				}
+				// A PAGE LOADED FOR THE SWITCH ENDS AT THE FRAME THAT PAINTED ITS
+				// ROWS, what the user sees, when the page recorded one
+				// (feed.page-painted); builds before it ended at the placement.
+				if frame, ok := nextFor(records, i+1, r.WorkspaceID, r.at, isFeedPagePainted); ok && frame.at.After(end) {
+					end = frame.at
 				}
 				out = append(out, latency{"switch_first", r.WorkspaceID, r.at, end.Sub(r.at)})
 			} else if frame, ok := nextFor(records, i+1, r.WorkspaceID, r.at, isPageShownFrame); ok {
@@ -673,15 +687,55 @@ func latencyTable(w io.Writer, records []record, budgets map[string]budget) {
 	fmt.Fprintln(w)
 }
 
-// The phases a switch to a shown workspace crosses, in order, each named for
-// who owns it, between the edge that ends the phase before it and its own.
-var switchPhases = []struct {
+// phase is one stretch of a switch, named for who owns it: it ends at the first
+// record END accepts, at that record's own stamp or, when AT is set, at the
+// instant AT reads off it (a record that carries an earlier instant as data).
+type phase struct {
 	name string
 	end  func(record) bool
-}{
-	{"Emacs, from the key to the webhost told to show the page (its redisplay, hooks and switch pass)", isWebhostShow},
-	{"the webhost, to the page told it is shown", isPageSwitchedTo},
-	{"the page, to its first shown frame", isPageShownFrame},
+	at   func(record) (time.Time, bool)
+}
+
+// The phases a switch to a shown workspace crosses, in order, each named for
+// who owns it, between the edge that ends the phase before it and its own.
+var switchPhases = []phase{
+	{name: "Emacs, from the key to the webhost told to show the page (its redisplay, hooks and switch pass)", end: isWebhostShow},
+	{name: "the webhost, to the page told it is shown", end: isPageSwitchedTo},
+	{name: "the page, to its first shown frame", end: isPageShownFrame},
+}
+
+// bootInstant reads the instant FIELD (milliseconds since the page's time
+// origin) of a page.boot-timing record on the clock the other runtimes stamp
+// with: the page's time origin is epoch milliseconds.
+func bootInstant(field string) func(record) (time.Time, bool) {
+	return func(r record) (time.Time, bool) {
+		origin, ok := r.Context["time_origin_epoch_ms"].(float64)
+		if !ok {
+			return time.Time{}, false
+		}
+		offset, ok := r.Context[field].(float64)
+		if !ok {
+			return time.Time{}, false
+		}
+		micros := int64((origin + offset) * 1000)
+		return time.UnixMicro(micros), true
+	}
+}
+
+// unloadedPhases are the phases of a switch to a page that is not loaded, so
+// the page is loaded for it (webview-on-switch view=first): everything the
+// load costs, from the browser's own timings (page.boot-timing), through the
+// page's boot and the daemon's first feed page, to the frame that paints it.
+var unloadedPhases = []phase{
+	{name: "Emacs, from the key to the webhost told to show the page", end: isWebhostShow},
+	{name: "the webhost, to the page's document request starting", end: isBootTiming, at: bootInstant("fetch_start_ms")},
+	{name: "the document fetched, to its response end", end: isBootTiming, at: bootInstant("response_end_ms")},
+	{name: "the page's scripts and styles fetched", end: isBootTiming, at: bootInstant("last_resource_end_ms")},
+	{name: "the scripts parsed and run, to the page joining its host", end: isHostJoined},
+	{name: "the page's boot, to main.boot", end: isPageBoot},
+	{name: "main.boot, to the feed's first page asked for", end: isFeedOpenAsked},
+	{name: "the daemon's opening read and the page placed", end: isFeedPainted},
+	{name: "the placed page, to the frame that paints its rows", end: isFeedPagePainted},
 }
 
 // switchPhaseTable splits every switch to a shown workspace into the phases
@@ -691,48 +745,77 @@ func switchPhaseTable(w io.Writer, records []record) {
 	took, incomplete := switchPhaseDurations(records)
 	fmt.Fprintln(w, "## Switch to a shown workspace, by phase")
 	fmt.Fprintln(w)
-	printPhaseRows(w, took, incomplete)
+	printPhaseRows(w, switchPhases, took, incomplete)
+	tookUnloaded, incompleteUnloaded := unloadedPhaseDurations(records)
+	fmt.Fprintln(w, "## Switch to a page that is not loaded, by phase")
+	fmt.Fprintln(w)
+	printPhaseRows(w, unloadedPhases, tookUnloaded, incompleteUnloaded)
 }
 
 // switchPhaseDurations answers each phase's durations over every switch to a
 // shown workspace in RECORDS that crossed every edge, and how many did not.
 func switchPhaseDurations(records []record) ([][]time.Duration, int) {
-	took := make([][]time.Duration, len(switchPhases))
+	return phaseDurations(records, switchPhases, func(shown record) bool { return !strings.Contains(shown.Message, " view=first ") })
+}
+
+// unloadedPhaseDurations answers the same over every switch whose page was
+// loaded for it.
+func unloadedPhaseDurations(records []record) ([][]time.Duration, int) {
+	return phaseDurations(records, unloadedPhases, func(shown record) bool { return strings.Contains(shown.Message, " view=first ") })
+}
+
+// phaseDurations answers each of PHASES' durations over every editor switch in
+// RECORDS whose webview-on-switch record KEEP accepts and that crossed every
+// edge, and how many such switches did not. A phase that would run backwards
+// (an instant a record carries as data landing after the next edge) leaves its
+// switch out too.
+func phaseDurations(records []record, phases []phase, keep func(shown record) bool) ([][]time.Duration, int) {
+	took := make([][]time.Duration, len(phases))
 	incomplete := 0
 	for i, r := range records {
 		if !isEditorSwitch(r) {
 			continue
 		}
-		if shown, ok := nextFor(records, i+1, r.WorkspaceID, r.at, isWebviewOnSwitch); !ok || strings.Contains(shown.Message, " view=first ") {
+		if shown, ok := nextFor(records, i+1, r.WorkspaceID, r.at, isWebviewOnSwitch); !ok || !keep(shown) {
 			continue
 		}
 		from, at := r.at, i+1
-		var phase []time.Duration
-		for _, p := range switchPhases {
+		var durations []time.Duration
+		for _, p := range phases {
 			end, ok := nextFor(records, at, r.WorkspaceID, from, p.end)
 			if !ok {
 				break
 			}
-			phase = append(phase, end.at.Sub(from))
-			from = end.at
+			instant := end.at
+			if p.at != nil {
+				instant, ok = p.at(end)
+				if !ok {
+					break
+				}
+			}
+			if instant.Before(from) {
+				break
+			}
+			durations = append(durations, instant.Sub(from))
+			from = instant
 		}
-		if len(phase) != len(switchPhases) {
+		if len(durations) != len(phases) {
 			incomplete++
 			continue
 		}
-		for k, d := range phase {
+		for k, d := range durations {
 			took[k] = append(took[k], d)
 		}
 	}
 	return took, incomplete
 }
 
-// printPhaseRows prints the phase table of TOOK, and how many switches were
-// left out for a missing edge.
-func printPhaseRows(w io.Writer, took [][]time.Duration, incomplete int) {
+// printPhaseRows prints the phase table of TOOK over PHASES, and how many
+// switches were left out for a missing edge.
+func printPhaseRows(w io.Writer, phases []phase, took [][]time.Duration, incomplete int) {
 	fmt.Fprintln(w, "| phase | n | p50 | p90 | max |")
 	fmt.Fprintln(w, "|---|---|---|---|---|")
-	for k, p := range switchPhases {
+	for k, p := range phases {
 		ds := took[k]
 		if len(ds) == 0 {
 			continue
@@ -860,7 +943,9 @@ func switchTourTables(w io.Writer, records []record) {
 		fmt.Fprintln(w)
 		recordsPerKey(w, perRuntime, keys)
 		took, incomplete := switchPhaseDurations(inside)
-		printPhaseRows(w, took, incomplete)
+		printPhaseRows(w, switchPhases, took, incomplete)
+		tookUnloaded, incompleteUnloaded := unloadedPhaseDurations(inside)
+		printPhaseRows(w, unloadedPhases, tookUnloaded, incompleteUnloaded)
 	}
 }
 

@@ -44,6 +44,7 @@ import {
 } from "./walk-control.js";
 import type { Control } from "../control.js";
 import { createLogger } from "../log.js";
+import { nextFrame } from "../frame.js";
 import { createListeners } from "../listeners.js";
 import { SELECTED_ROW_ATTRIBUTE, syncSelectedEntry } from "./selected-entry.js";
 import type { SelectionVisibility } from "./selection-visibility.js";
@@ -913,6 +914,25 @@ export function createFeedController(
         },
       }, { placement, length: keys.length },
     );
+    if (placement === "replace") logPagePainted(keys.length);
+  }
+
+  /**
+   * THE FRAME THAT SHOWS A REPLACED PAGE: the second animation frame after the
+   * placement, which runs once the first frame carrying the rows has painted
+   * (the same measure as `page.shown-frame`). A page loaded for a switch has no
+   * shown edge to end on, so this is where its switch ends, as the user sees it.
+   */
+  function logPagePainted(rows: number): void {
+    const placedAt = performance.now();
+    nextFrame(() => {
+      nextFrame(() => {
+        log.info("the replaced page's rows painted", {
+          operation: "feed.page-painted",
+          context: { feed: feedName(), rows, ms: Math.round((performance.now() - placedAt) * 10) / 10 },
+        });
+      });
+    });
   }
 
   /**
