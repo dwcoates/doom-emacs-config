@@ -559,3 +559,55 @@ func TestPublishRegistrySettlesASpaceLeadsMissingDirectory(t *testing.T) {
 		})
 	}
 }
+
+// TestSettleGoneDirectory covers the publish walk's one settle of a
+// workspace's directory: a standing directory may be bound, an owed worktree
+// and a closed row are left as they are, and an open row whose directory is
+// gone is settled.
+func TestSettleGoneDirectory(t *testing.T) {
+	cases := []struct {
+		name        string
+		present     bool
+		owed        bool
+		closed      bool
+		wantPresent bool
+		wantClosed  bool
+	}{
+		{name: "a standing directory may be bound", present: true, wantPresent: true},
+		{name: "an owed worktree is left for its owed create", owed: true},
+		{name: "a closed row whose directory is gone is left closed", closed: true, wantClosed: true},
+		{name: "an open row whose directory is gone is settled", wantClosed: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			ws := goneWorkspace(t, f)
+			if tc.present {
+				if err := os.MkdirAll(ws.Dir, 0o755); err != nil {
+					t.Fatalf("make the directory: %v", err)
+				}
+			}
+			if tc.owed {
+				owed := wsmtest.LeadWorktreeOwedAt
+				ws.WorktreeOwedAt = &owed
+			}
+			ws.Closed = tc.closed
+			f.db.with(ws)
+			if tc.closed {
+				f.db.closedFlags["w1"] = true
+			}
+
+			// Act.
+			present, err := f.verbs.(*verbs).settleGoneDirectory(context.Background(), ws)
+
+			// Assert.
+			if err != nil || present != tc.wantPresent {
+				t.Fatalf("settleGoneDirectory = (%v, %v), want (%v, nil)", present, err, tc.wantPresent)
+			}
+			if got := f.db.closedFlags["w1"]; got != tc.wantClosed {
+				t.Fatalf("closed = %v, want %v", got, tc.wantClosed)
+			}
+		})
+	}
+}
