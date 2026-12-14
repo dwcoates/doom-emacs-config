@@ -146,18 +146,32 @@ var (
 		Why: "completes `SPC j m p`, which opens the priority picker",
 	}
 	// rt8CloseKey is the `d` of `SPC j d`, bound to
-	// `agent-repl-close-workspace`.
+	// `agent-repl-finish-workspace`.
 	rt8CloseKey = Chord{
 		Emacs: "d", Keycode: 2,
-		Why: "completes `SPC j d`, which closes the current workspace; a VIEW act that leaves the session alone",
+		Why: "completes `SPC j d`, which finishes the current workspace, asking whether its work was delivered or abandoned",
+	}
+	// rt8AbandonedAnswer types `abandoned` and RET into the outcome question
+	// `SPC j d` asks, finishing the workspace as abandoned (macOS virtual
+	// keycodes on a US layout).
+	rt8AbandonedAnswer = []Chord{
+		{Emacs: "a", Keycode: 0, Why: "types the outcome answer `abandoned`"},
+		{Emacs: "b", Keycode: 11, Why: "types the outcome answer `abandoned`"},
+		{Emacs: "a", Keycode: 0, Why: "types the outcome answer `abandoned`"},
+		{Emacs: "n", Keycode: 45, Why: "types the outcome answer `abandoned`"},
+		{Emacs: "d", Keycode: 2, Why: "types the outcome answer `abandoned`"},
+		{Emacs: "o", Keycode: 31, Why: "types the outcome answer `abandoned`"},
+		{Emacs: "n", Keycode: 45, Why: "types the outcome answer `abandoned`"},
+		{Emacs: "e", Keycode: 14, Why: "types the outcome answer `abandoned`"},
+		{Emacs: "d", Keycode: 2, Why: "types the outcome answer `abandoned`"},
+		{Emacs: "RET", Keycode: 36, Why: "answers the outcome question, finishing the workspace as abandoned"},
 	}
 	// rt8KillKey is the `x` of `SPC j x`, bound to
-	// `agent-repl-kill-workspace`. Its neighbour `SPC j X` is the nuke, which
-	// destroys data; the two differ by a shift, which is why this test also
-	// asserts that the killed workspace survives as a closed row.
+	// `agent-repl-kill-workspace`, which ends the session alone: the
+	// workspace stays open with its tab.
 	rt8KillKey = Chord{
 		Emacs: "x", Keycode: 7,
-		Why: "completes `SPC j x`, which kills the current workspace's session by force",
+		Why: "completes `SPC j x`, which kills the current workspace's session by force; the workspace stays open",
 	}
 )
 
@@ -536,7 +550,7 @@ func rt8AssertCloseKeepsItReopenable(ctx context.Context, t *testing.T, client *
 	t.Helper()
 	rt8StandOn(ctx, t, client, ws)
 	rt8PressAct(ctx, t, client, driver, manifest,
-		[]Chord{wsActLeader, rt8ClaudePrefix, rt8CloseKey})
+		append([]Chord{wsActLeader, rt8ClaudePrefix, rt8CloseKey}, rt8AbandonedAnswer...))
 
 	afterClose := wsActWaitForDB(ctx, t, "the registry to mark the workspace closed", dbPath,
 		func(all []Workspace) bool {
@@ -544,8 +558,8 @@ func rt8AssertCloseKeepsItReopenable(ctx context.Context, t *testing.T, client *
 			return err == nil && facts[ws.ID].Closed
 		})
 	if _, still := wsActWorkspaceByID(afterClose, ws.ID); !still {
-		t.Fatalf("closing %q removed its record from the state database entirely, so there is nothing left "+
-			"to re-open. Close is a VIEW act; forgetting the record is what nuke does", ws.Name)
+		t.Fatalf("finishing %q removed its record from the state database entirely, so there is nothing left "+
+			"to re-open. A finish keeps the record until the daemon purges it three days later", ws.Name)
 	}
 	facts, err := rt78ReadFacts(ctx, dbPath)
 	if err != nil {
@@ -655,10 +669,12 @@ func rt8AssertReopenRestoresTheSameWorkspace(ctx context.Context, t *testing.T, 
 
 // rt8AssertKillLeavesNoOrphan is the plan's fourth act: "kill".
 //
-// Kill is the big red button: forced session death that never blocks, destroys
-// no data, and leaves the worktree, the branch and every durable record
-// standing. So the assertions are about what ENDED, what SURVIVED, and the
-// thing a forced teardown is most likely to get wrong.
+// Kill is the big red button: forced SESSION death that never blocks and
+// destroys no data. The workspace stays open with its tab, and its next
+// prompt resumes the session
+// (docs/protobuf-design/2026-12-14-finished-is-the-only-ending.md, L1). So
+// the assertions are about what ENDED, what SURVIVED, and the thing a forced
+// teardown is most likely to get wrong.
 func rt8AssertKillLeavesNoOrphan(ctx context.Context, t *testing.T, client *Client, dbPath, stateDir string,
 	driver *KeyDriver, manifest *Manifest, ws rt8Named) {
 	t.Helper()
@@ -673,9 +689,7 @@ func rt8AssertKillLeavesNoOrphan(ctx context.Context, t *testing.T, client *Clie
 	rt8PressAct(ctx, t, client, driver, manifest,
 		[]Chord{wsActLeader, rt8ClaudePrefix, rt8KillKey})
 
-	// The daemon records the terminal and the closed flag in the same kill, and
-	// the terminal is the one that says a KILL happened: the closed flag alone
-	// is what a plain close leaves behind too.
+	// The terminal is the one record that says a KILL happened.
 	var session rt78Session
 	afterKill := wsActWaitForDB(ctx, t, "the daemon to record the session as killed", dbPath,
 		func(all []Workspace) bool {
@@ -684,8 +698,7 @@ func rt8AssertKillLeavesNoOrphan(ctx context.Context, t *testing.T, client *Clie
 				return false
 			}
 			session = read
-			facts, factsErr := rt78ReadFacts(ctx, dbPath)
-			return factsErr == nil && session.TerminalKind == "killed" && facts[ws.ID].Closed
+			return session.TerminalKind == "killed"
 		})
 
 	facts, err := rt78ReadFacts(ctx, dbPath)
@@ -693,43 +706,36 @@ func rt8AssertKillLeavesNoOrphan(ctx context.Context, t *testing.T, client *Clie
 		t.Fatalf("read the state database after the kill: %v", err)
 	}
 	if session.TerminalKind != "killed" {
-		t.Errorf("`SPC j x` was pressed on %q and the session's terminal kind is %q, not \"killed\". Kill "+
-			"records the terminal before it records the close, and the terminal is what distinguishes a kill "+
-			"from a plain close", ws.Name, session.TerminalKind)
+		t.Errorf("`SPC j x` was pressed on %q and the session's terminal kind is %q, not \"killed\"",
+			ws.Name, session.TerminalKind)
 	}
-	if !facts[ws.ID].Closed {
-		t.Errorf("killed %q (%s) and the state database still records closed=0. A killed workspace's row "+
-			"carries closed=1, because Emacs derives its tab set from that flag and a killed workspace has "+
-			"no editor state left", ws.Name, ws.ID)
+	if facts[ws.ID].Closed {
+		t.Errorf("killed %q (%s) and the state database records it finished. A kill ends the session alone: "+
+			"the workspace stays open, and only a finish ends it", ws.Name, ws.ID)
 	}
 	if _, still := wsActWorkspaceByID(afterKill, ws.ID); !still {
-		t.Errorf("killing %q removed its record from the registry. Kill destroys NO data, the worktree, the "+
-			"branch and every durable record survive, and only Nuke takes a workspace out of the roster. "+
-			"Its neighbour in the bindings, `SPC j X`, IS the nuke", ws.Name)
+		t.Errorf("killing %q removed its record from the registry. Kill destroys NO data", ws.Name)
 	}
 	if facts[ws.ID].Branch != before.Branch {
 		t.Errorf("killing %q changed its branch from %q to %q. A kill ends a session and touches neither the "+
 			"branch nor the worktree", ws.Name, before.Branch, facts[ws.ID].Branch)
 	}
 
-	tabs := wsActWaitForTabs(ctx, t, fmt.Sprintf("the tab bar to drop the killed %q", ws.Name), client,
-		func(tabs []string) bool { return !wsActHasTab(tabs, ws.Name) })
-	if wsActHasTab(tabs, ws.Name) {
-		t.Errorf("killed %q and the tab bar's own order still holds its tab: the order is %v", ws.Name, tabs)
+	tabs, err := wsActTabOrder(ctx, client)
+	if err != nil {
+		t.Errorf("read the tab bar after the kill: %v", err)
+	} else if !wsActHasTab(tabs, ws.Name) {
+		t.Errorf("killed %q and the tab bar dropped its tab: a killed workspace stays open with its tab. "+
+			"The order is %v", ws.Name, tabs)
 	}
 
-	// A KILLED WORKSPACE IS STILL REOPENABLE, by contract: the terminal a kill
-	// writes is rehydratable, so the conversation can be resumed later. It is
-	// checked because kill and nuke are one shift apart in the bindings, and a
-	// kill that behaved like a nuke would pass every other assertion above.
 	rows, err := wsActRosterRows(ctx, client)
 	if err != nil {
 		t.Errorf("read the roster after the kill: %v", err)
 	} else if row, present := wsActRowByID(rows, ws.ID); !present {
-		t.Errorf("killed %q and Emacs's roster holds no row for it, so it cannot be re-opened. Kill destroys "+
-			"no data and only Nuke takes a workspace out of the roster", ws.Name)
-	} else if !row.Closed {
-		t.Errorf("killed %q and its roster row still reads open", ws.Name)
+		t.Errorf("killed %q and Emacs's roster holds no row for it. Kill destroys no data", ws.Name)
+	} else if row.Closed {
+		t.Errorf("killed %q and its roster row reads finished; a kill leaves the workspace open", ws.Name)
 	}
 
 	rt8AssertNoShimSurvives(ctx, t, stateDir, manifest, ws, session)
