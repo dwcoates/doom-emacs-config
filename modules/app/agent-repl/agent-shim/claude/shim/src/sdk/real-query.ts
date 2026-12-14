@@ -208,6 +208,15 @@ export interface RealQuerySpec {
  */
 export const REPLAY_USER_MESSAGES_FLAG = "replay-user-messages";
 
+/**
+ * THE CLI FLAG THAT LOADS CLAUDE IN CHROME (the `mcp__claude-in-chrome__*`
+ * tools), as `Options.extraArgs` spells it (a `null` value is a bare flag).
+ *
+ * SET ON AGENT SESSIONS' QUERIES ONLY. A chat session inherits nothing of the
+ * user's agent setup, and the stripped-down inference query is no agent.
+ */
+export const CHROME_FLAG = "chrome";
+
 /** How the vendor child ended. */
 export interface VendorChildExit {
   /** The exit code, or absence when a signal ended it. */
@@ -368,9 +377,15 @@ export function realQueryOptions(spec: RealQuerySpec, mcpServers: Record<string,
             ...(spec.onStderr === undefined ? {} : { onStderr: spec.onStderr }),
           }),
         }),
-    ...(spec.replayUserMessages === true ? { extraArgs: { [REPLAY_USER_MESSAGES_FLAG]: null } } : {}),
     ...bindingOptions(spec),
   };
+  const extraArgs: Record<string, string | null> = {
+    ...(spec.replayUserMessages === true ? { [REPLAY_USER_MESSAGES_FLAG]: null } : {}),
+    ...(spec.profile.kind === "agent" ? { [CHROME_FLAG]: null } : {}),
+  };
+  if (Object.keys(extraArgs).length > 0) {
+    options.extraArgs = extraArgs;
+  }
   return options;
 }
 

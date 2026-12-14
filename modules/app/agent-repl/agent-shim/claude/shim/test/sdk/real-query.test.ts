@@ -462,15 +462,56 @@ describe("realQueryOptions asks for user-message echoes", () => {
     const options = realQueryOptions(spec({ replayUserMessages: true }), NO_SERVERS);
 
     // Assert.
-    expect(options.extraArgs).toEqual({ "replay-user-messages": null });
+    expect(options.extraArgs).toEqual({ "replay-user-messages": null, chrome: null });
   });
 
-  it("passes no extra CLI argument when the spec does not ask for echoes", () => {
+  it("passes no echo flag when the spec does not ask for echoes", () => {
     // Arrange, Act.
     const options = realQueryOptions(spec(), NO_SERVERS);
 
     // Assert.
+    expect(options.extraArgs).not.toHaveProperty("replay-user-messages");
+  });
+});
+
+/** Claude in Chrome (`--chrome`): on for agent sessions only. */
+describe("realQueryOptions enables Claude in Chrome", () => {
+  it("passes the bare --chrome flag for an agent session", () => {
+    // Arrange, Act.
+    const options = realQueryOptions(spec(), NO_SERVERS);
+
+    // Assert.
+    expect(options.extraArgs).toEqual({ chrome: null });
+  });
+
+  it("merges with the echo flag for an agent session that asks for echoes", () => {
+    // Arrange, Act.
+    const options = realQueryOptions(spec({ replayUserMessages: true }), NO_SERVERS);
+
+    // Assert.
+    expect(options.extraArgs).toEqual({ "replay-user-messages": null, chrome: null });
+  });
+
+  it("passes no --chrome flag for a chat session", () => {
+    // Arrange, Act.
+    const options = realQueryOptions(
+      spec({ profile: { kind: "chat", systemPrompt: "Answer." } }),
+      NO_SERVERS,
+    );
+
+    // Assert.
     expect(options.extraArgs).toBeUndefined();
+  });
+
+  it("passes only the echo flag for a chat session that asks for echoes", () => {
+    // Arrange, Act.
+    const options = realQueryOptions(
+      spec({ replayUserMessages: true, profile: { kind: "chat", systemPrompt: "Answer." } }),
+      NO_SERVERS,
+    );
+
+    // Assert.
+    expect(options.extraArgs).toEqual({ "replay-user-messages": null });
   });
 });
 
