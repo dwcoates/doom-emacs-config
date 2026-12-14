@@ -135,3 +135,27 @@ func TestTheSpaceKindsStepIsAdditive(t *testing.T) {
 		t.Fatalf("migration 240 = %s (%v), want space_kinds, additive, DDL alone", step.Name, step.Kind)
 	}
 }
+
+func TestMadeWithItsSpace(t *testing.T) {
+	tests := []struct {
+		kind SpaceKind
+		want bool
+	}{
+		{kind: LeadsNothing, want: false},
+		{kind: SpaceRepository, want: false},
+		{kind: SpaceSubsection, want: true},
+		{kind: SpaceOneShots, want: true},
+		{kind: SpaceMergeQueue, want: true},
+	}
+	for _, tt := range tests {
+		t.Run(string(tt.kind), func(t *testing.T) {
+			// Act
+			got := tt.kind.MadeWithItsSpace()
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("%q.MadeWithItsSpace() = %v, want %v", tt.kind, got, tt.want)
+			}
+		})
+	}
+}

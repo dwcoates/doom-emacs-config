@@ -1534,9 +1534,9 @@ func TestOpenFailsLoudlyWhenAMergedWorkspacesBranchCannotBeCutAgain(t *testing.T
 		wantMessage string
 	}{
 		{name: "the parent branch's probe fails", probeErr: boom,
-			wantMessage: "could not tell whether the merged workspace's parent branch still exists"},
+			wantMessage: "could not tell whether the workspace's parent branch still exists"},
 		{name: "the cut fails", createErr: boom,
-			wantMessage: "could not cut the merged workspace's branch again at its parent branch's tip"},
+			wantMessage: "could not cut the workspace's branch again at its parent branch's tip"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

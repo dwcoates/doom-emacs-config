@@ -27,8 +27,15 @@ var ErrNoDatabase = errors.New("wsrecord: the daemon's database does not exist")
 
 // The named columns read, and only these. Each matches the wsm column of the
 // same name (wsm/schema.go, wsm/workspaces.go's workspaceColumns).
+//
+// EVERY ROW IS READ, A SPACE'S LEAD INCLUDED. A lead is a normal workspace
+// with a worktree of its own (wsm's spaces.go), cut at its default branch and
+// often never committed on, so a sweep that did not know it would judge that
+// worktree an ownerless one whose changes had landed: the reaper removed the
+// worktrees and branches of open subsection and one-shots leads, leaving
+// each open with its directory gone.
 const (
-	workspaceSelect  = `SELECT id, repo_id, dir, name, branch, parent_branch, closed, created_at, last_activity_at, last_selected_at, merged_at, closure_at, closure_by FROM workspaces WHERE leads NOT IN ('subsection', 'one_shots') ORDER BY created_at, id`
+	workspaceSelect  = `SELECT id, repo_id, dir, name, branch, parent_branch, closed, created_at, last_activity_at, last_selected_at, merged_at, closure_at, closure_by FROM workspaces ORDER BY created_at, id`
 	repositorySelect = `SELECT id, dir, name, default_branch FROM repositories ORDER BY id`
 )
 

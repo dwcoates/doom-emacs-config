@@ -99,3 +99,19 @@ func TestASubsectionsLeadIsFoldedAndNamedAsItsSubsection(t *testing.T) {
 		t.Fatalf("lead = %+v, want the subsection's id, name, repository and fold", lead)
 	}
 }
+
+func TestEveryLeadMadeWithItsSpaceOwesItsWorktree(t *testing.T) {
+	// Arrange
+	repo := wsm.Repository{ID: "r1", Dir: "/src/one", Name: "one", DefaultBranch: "main"}
+	subs := []wsm.Subsection{{ID: "s1", Repo: "r1", Name: "later"}, {ID: "s2", Repo: "r1", Name: "One-shots", OneShots: true}}
+
+	// Act
+	leads := SpaceLeads(nil, []wsm.Repository{repo}, subs)
+
+	// Assert
+	for _, lead := range leads {
+		if owes := lead.WorktreeOwed(); owes != lead.Leads.MadeWithItsSpace() {
+			t.Errorf("lead %s (%s) owes its worktree %v, want %v", lead.ID, lead.Leads, owes, lead.Leads.MadeWithItsSpace())
+		}
+	}
+}

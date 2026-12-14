@@ -12,6 +12,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsm/wsmtest"
 )
 
 // testMissingDirOp is the operation the tests' settlements are recorded under.
@@ -457,5 +458,156 @@ func TestSettleMissingDirectorySurfacesAStatThatCannotTell(t *testing.T) {
 	}
 	if closures := f.db.closures["w1"]; len(closures) != 0 {
 		t.Fatalf("closures = %+v, want none", closures)
+	}
+}
+
+// TestSettleMissingDirectoryCutsASpaceLeadsGoneBranchAgain covers a lead made
+// with its space whose worktree and branch both went (the landed-worktree
+// reaper once removed them): its branch is cut again at its parent branch's
+// tip, as it was first cut, and the lead stays open. A workspace leading no
+// space, or the repository's, has nothing to cut again from.
+func TestSettleMissingDirectoryCutsASpaceLeadsGoneBranchAgain(t *testing.T) {
+	cases := []struct {
+		leads   wsm.SpaceKind
+		wantCut bool
+	}{
+		{leads: wsm.SpaceSubsection, wantCut: true},
+		{leads: wsm.SpaceOneShots, wantCut: true},
+		{leads: wsm.SpaceMergeQueue, wantCut: true},
+		{leads: wsm.LeadsNothing, wantCut: false},
+	}
+	for _, tc := range cases {
+		t.Run(string(tc.leads), func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			ws := goneWorkspace(t, f)
+			ws.Leads = tc.leads
+			ws.ParentBranch = "master"
+			f.db.with(ws)
+			f.git.existingBranches = map[string]bool{"master": true}
+
+			// Act.
+			restored, err := f.verbs.SettleMissingDirectory(context.Background(), testMissingDirOp, ws, errGone)
+
+			// Assert.
+			if err != nil || restored != tc.wantCut {
+				t.Fatalf("SettleMissingDirectory = (%v, %v), want (%v, nil)", restored, err, tc.wantCut)
+			}
+			if !tc.wantCut {
+				if len(f.git.created) != 0 || !f.db.closedFlags["w1"] {
+					t.Fatalf("created %+v, closed %v; want nothing cut and the row closed", f.git.created, f.db.closedFlags["w1"])
+				}
+				return
+			}
+			want := createdWorktree{filepath.Dir(ws.Dir), ws.Branch, "master", ws.Dir}
+			if len(f.git.created) != 1 || f.git.created[0] != want || len(f.git.restored) != 0 {
+				t.Fatalf("created %+v, restored %+v; want exactly %+v cut", f.git.created, f.git.restored, want)
+			}
+			if f.db.closedFlags["w1"] {
+				t.Fatal("the lead whose worktree was cut again was closed")
+			}
+			if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opOpen,
+				Message: "the workspace's directory was gone; cut its space's lead's branch again at its parent branch's tip"}); !ok {
+				t.Fatalf("no INFO %s record of the cut: %+v", opOpen, f.log.logger.Records())
+			}
+		})
+	}
+}
+
+// TestPublishRegistrySettlesASpaceLeadsMissingDirectory covers the leads the
+// listed workspaces leave out (wsm.Arrangement.SpaceLeads): an open
+// subsection or one-shots lead whose directory is gone is settled by the
+// roster's publish, and one that still owes its worktree is left for its
+// owed create.
+func TestPublishRegistrySettlesASpaceLeadsMissingDirectory(t *testing.T) {
+	cases := []struct {
+		name    string
+		leads   wsm.SpaceKind
+		owed    bool
+		wantCut bool
+	}{
+		{name: "a subsection's lead is cut again", leads: wsm.SpaceSubsection, wantCut: true},
+		{name: "the one-shots' lead is cut again", leads: wsm.SpaceOneShots, wantCut: true},
+		{name: "a lead owing its worktree is left for its owed create", leads: wsm.SpaceSubsection, owed: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			ws := goneWorkspace(t, f)
+			ws.Leads = tc.leads
+			ws.ParentBranch = "master"
+			if tc.owed {
+				owed := wsmtest.LeadWorktreeOwedAt
+				ws.WorktreeOwedAt = &owed
+			}
+			f.db.with(ws)
+			f.git.existingBranches = map[string]bool{"master": true}
+
+			// Act.
+			if err := f.verbs.PublishRegistry(context.Background()); err != nil {
+				t.Fatalf("PublishRegistry: %v", err)
+			}
+
+			// Assert.
+			if cut := len(f.git.created) == 1; cut != tc.wantCut {
+				t.Fatalf("created %+v, want a cut %v", f.git.created, tc.wantCut)
+			}
+			if f.db.closedFlags["w1"] {
+				t.Fatal("the publish closed the space's lead")
+			}
+		})
+	}
+}
+
+// TestSettleGoneDirectory covers the publish walk's one settle of a
+// workspace's directory: a standing directory may be bound, an owed worktree
+// and a closed row are left as they are, and an open row whose directory is
+// gone is settled.
+func TestSettleGoneDirectory(t *testing.T) {
+	cases := []struct {
+		name        string
+		present     bool
+		owed        bool
+		closed      bool
+		wantPresent bool
+		wantClosed  bool
+	}{
+		{name: "a standing directory may be bound", present: true, wantPresent: true},
+		{name: "an owed worktree is left for its owed create", owed: true},
+		{name: "a closed row whose directory is gone is left closed", closed: true, wantClosed: true},
+		{name: "an open row whose directory is gone is settled", wantClosed: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			ws := goneWorkspace(t, f)
+			if tc.present {
+				if err := os.MkdirAll(ws.Dir, 0o755); err != nil {
+					t.Fatalf("make the directory: %v", err)
+				}
+			}
+			if tc.owed {
+				owed := wsmtest.LeadWorktreeOwedAt
+				ws.WorktreeOwedAt = &owed
+			}
+			ws.Closed = tc.closed
+			f.db.with(ws)
+			if tc.closed {
+				f.db.closedFlags["w1"] = true
+			}
+
+			// Act.
+			present, err := f.verbs.(*verbs).settleGoneDirectory(context.Background(), ws)
+
+			// Assert.
+			if err != nil || present != tc.wantPresent {
+				t.Fatalf("settleGoneDirectory = (%v, %v), want (%v, nil)", present, err, tc.wantPresent)
+			}
+			if got := f.db.closedFlags["w1"]; got != tc.wantClosed {
+				t.Fatalf("closed = %v, want %v", got, tc.wantClosed)
+			}
+		})
 	}
 }

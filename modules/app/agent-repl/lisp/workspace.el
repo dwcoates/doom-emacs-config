@@ -1480,13 +1480,22 @@ ladder unscreened from its own call sites and still warns."
 
 (defun agent-repl--ws-log-scope (ws)
   "Return the log scope a record about perspective WS is written under.
-WS itself when it owns a durable sink (`agent-repl--ws-log-name'), and
-otherwise `agent-repl--global-log-scope': persp-mode\='s own placeholders
-\(\"none\", Doom\='s \"main\") own no sink, so a record about one is central by
-explicit request rather than left for the ladder to resolve against a
-sink that does not exist.  The scope for `agent-repl--with-log-context'
-on every perspective-lifecycle path."
-  (or (agent-repl--ws-log-name ws) agent-repl--global-log-scope))
+The scope for every record a caller writes about a WS it holds, and for
+`agent-repl--with-log-context' on every perspective-lifecycle path; it is
+never nil, so the record never falls to the ladder\='s ambient scopes.
+
+- WS itself when it is a workspace agent-repl holds (`agent-repl--ws-known-p'),
+  whether or not it owns a durable sink: one whose directory is gone still
+  names itself, and the ladder files its record centrally as its
+  `unroutable_workspace' (`agent-repl--resolve-log-workspace').  Screening
+  it to nil instead left a record written outside any request, buffer or
+  current workspace with no scope at all, a routing error.
+- `agent-repl--global-log-scope' for nil and every name agent-repl holds no
+  workspace under: persp-mode\='s own placeholders (\"none\", Doom\='s
+  \"main\") name no workspace."
+  (if (and ws (or (agent-repl--ws-log-name ws) (agent-repl--ws-known-p ws)))
+      ws
+    agent-repl--global-log-scope))
 
 (defun agent-repl--ws-current-log-name ()
   "Return the current workspace name, or nil when it owns no log sink.

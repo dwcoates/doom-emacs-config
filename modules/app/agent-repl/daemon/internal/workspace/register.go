@@ -846,48 +846,26 @@ func (v *verbs) PublishRegistry(ctx context.Context) error {
 	global := v.deps.Log.Global()
 	for i := range workspaces {
 		ws := &workspaces[i]
-		// A WORKSPACE WHOSE WORKTREE IS GONE binds nothing: a merged or nuked
-		// workspace keeps its registry row (the roster draws it under
-		// recently_merged) while its directory has been removed, and its log
-		// sink lives inside that directory. It is an ordinary state, not a
-		// reason to refuse the whole roster -- and refusing it failed the BOOT
-		// of every daemon that inherited one, a handover's successor included.
-		//
-		// AND AN OPEN ONE IS SETTLED HERE, recreated or closed as
-		// SettleMissingDirectory rules. The boot reconciliation settles these
-		// rows (internal/boot/sequence.go closeMissingDirs), but a JOINING
-		// SUCCESSOR RECONCILES NOTHING -- it takes ownership workspace by
-		// workspace and never runs that step -- and a running daemon reaches
-		// no boot at all, so this walk, which publishes the roster, is what
-		// keeps either from handing Emacs a live row for a directory that is
-		// not there. An already-closed row is left alone, which is every
-		// merged and nuked one.
-		// A WORKSPACE THAT OWES ITS WORKTREE HAS NO DIRECTORY YET, and none is
-		// gone: its views are bound once the owed-worktree service has made it
-		// (the session start's binding).
-		if ws.WorktreeOwed() {
-			continue
+		// A gone directory is settled, and binds nothing (settleGoneDirectory).
+		present, err := v.settleGoneDirectory(ctx, *ws)
+		if err != nil {
+			return fmt.Errorf("publish the opening roster: %w", err)
 		}
-		if _, statErr := os.Stat(ws.Dir); errors.Is(statErr, fs.ErrNotExist) {
-			if !ws.Closed {
-				restored, err := v.SettleMissingDirectory(ctx, opRegister, *ws, statErr)
-				if err != nil {
-					return fmt.Errorf("publish the opening roster: %w", err)
-				}
-				// A RECREATED WORKSPACE IS PUBLISHED OPEN: the restore bound
-				// its views and published its naming.
-				// An unrestored one was closed in WSM, which the roster
-				// installed below reads.
-				if restored {
-					continue
-				}
-			}
-			global.Debug(opRegister, "the workspace's directory is gone; its views are not bound", dlog.Context{
-				"workspace": string(ws.ID), "dir": ws.Dir,
-			})
+		if !present {
 			continue
 		}
 		if err := v.bringUpViews(ctx, global, *ws, standings); err != nil {
+			return fmt.Errorf("publish the opening roster: %w", err)
+		}
+	}
+	// A SPACE'S LEAD WHOSE DIRECTORY IS GONE IS SETTLED TOO. The leads of the
+	// subsections and the one-shots are no listed workspaces
+	// (wsm.Arrangement.SpaceLeads), so the walk above never met them, and a
+	// lead whose worktree went stayed open with no directory. Only the
+	// settle is theirs here: their views are bound where a lead's are, never
+	// by this walk.
+	for _, lead := range arrangement.SpaceLeads {
+		if _, err := v.settleGoneDirectory(ctx, lead); err != nil {
 			return fmt.Errorf("publish the opening roster: %w", err)
 		}
 	}
@@ -902,4 +880,52 @@ func (v *verbs) PublishRegistry(ctx context.Context) error {
 		return fmt.Errorf("publish the opening roster: %w", err)
 	}
 	return nil
+}
+
+// settleGoneDirectory settles WS's directory for the roster's publish walk,
+// answering whether the directory stands, so its views may be bound.
+//
+// A WORKSPACE WHOSE WORKTREE IS GONE binds nothing: a merged or nuked
+// workspace keeps its registry row (the roster draws it under
+// recently_merged) while its directory has been removed, and its log sink
+// lives inside that directory. It is an ordinary state, not a reason to
+// refuse the whole roster -- and refusing it failed the BOOT of every daemon
+// that inherited one, a handover's successor included.
+//
+// AND AN OPEN ONE IS SETTLED HERE, recreated or closed as
+// SettleMissingDirectory rules. The boot reconciliation settles these rows
+// (internal/boot/sequence.go closeMissingDirs), but a JOINING SUCCESSOR
+// RECONCILES NOTHING -- it takes ownership workspace by workspace and never
+// runs that step -- and a running daemon reaches no boot at all, so this
+// walk, which publishes the roster, is what keeps either from handing Emacs
+// a live row for a directory that is not there. An already-closed row is
+// left alone, which is every merged and nuked one.
+//
+// A WORKSPACE THAT OWES ITS WORKTREE HAS NO DIRECTORY YET, and none is gone:
+// its views are bound once the owed-worktree service has made it (the
+// session start's binding).
+func (v *verbs) settleGoneDirectory(ctx context.Context, ws wsm.Workspace) (bool, error) {
+	if ws.WorktreeOwed() {
+		return false, nil
+	}
+	_, statErr := os.Stat(ws.Dir)
+	if !errors.Is(statErr, fs.ErrNotExist) {
+		return true, nil
+	}
+	if !ws.Closed {
+		restored, err := v.SettleMissingDirectory(ctx, opRegister, ws, statErr)
+		if err != nil {
+			return false, err
+		}
+		// A RECREATED WORKSPACE IS PUBLISHED OPEN: the restore bound its
+		// views and published its naming. An unrestored one was closed in
+		// WSM, which the roster installed after the walk reads.
+		if restored {
+			return false, nil
+		}
+	}
+	v.deps.Log.Global().Debug(opRegister, "the workspace's directory is gone; its views are not bound", dlog.Context{
+		"workspace": string(ws.ID), "dir": ws.Dir,
+	})
+	return false, nil
 }
