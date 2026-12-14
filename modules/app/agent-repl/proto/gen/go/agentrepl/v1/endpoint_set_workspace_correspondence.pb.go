@@ -359,7 +359,7 @@ type SetWorkspaceCorrespondenceError struct {
 	//
 	//	*SetWorkspaceCorrespondenceError_UnknownWorkspace
 	//	*SetWorkspaceCorrespondenceError_WorkspaceRefMismatch
-	//	*SetWorkspaceCorrespondenceError_Closed
+	//	*SetWorkspaceCorrespondenceError_Finished
 	//	*SetWorkspaceCorrespondenceError_UnknownAwaited
 	//	*SetWorkspaceCorrespondenceError_RequesterMayNotSet
 	Cause         isSetWorkspaceCorrespondenceError_Cause `protobuf_oneof:"cause"`
@@ -422,10 +422,10 @@ func (x *SetWorkspaceCorrespondenceError) GetWorkspaceRefMismatch() *SetWorkspac
 	return nil
 }
 
-func (x *SetWorkspaceCorrespondenceError) GetClosed() *SetWorkspaceCorrespondenceClosed {
+func (x *SetWorkspaceCorrespondenceError) GetFinished() *SetWorkspaceCorrespondenceFinished {
 	if x != nil {
-		if x, ok := x.Cause.(*SetWorkspaceCorrespondenceError_Closed); ok {
-			return x.Closed
+		if x, ok := x.Cause.(*SetWorkspaceCorrespondenceError_Finished); ok {
+			return x.Finished
 		}
 	}
 	return nil
@@ -463,9 +463,9 @@ type SetWorkspaceCorrespondenceError_WorkspaceRefMismatch struct {
 	WorkspaceRefMismatch *SetWorkspaceCorrespondenceWorkspaceRefMismatch `protobuf:"bytes,2,opt,name=workspace_ref_mismatch,json=workspaceRefMismatch,proto3,oneof"`
 }
 
-type SetWorkspaceCorrespondenceError_Closed struct {
-	// The workspace is closed: it runs no agent to wait.
-	Closed *SetWorkspaceCorrespondenceClosed `protobuf:"bytes,3,opt,name=closed,proto3,oneof"`
+type SetWorkspaceCorrespondenceError_Finished struct {
+	// The workspace is finished: it runs no agent to wait.
+	Finished *SetWorkspaceCorrespondenceFinished `protobuf:"bytes,3,opt,name=finished,proto3,oneof"`
 }
 
 type SetWorkspaceCorrespondenceError_UnknownAwaited struct {
@@ -483,7 +483,7 @@ func (*SetWorkspaceCorrespondenceError_UnknownWorkspace) isSetWorkspaceCorrespon
 func (*SetWorkspaceCorrespondenceError_WorkspaceRefMismatch) isSetWorkspaceCorrespondenceError_Cause() {
 }
 
-func (*SetWorkspaceCorrespondenceError_Closed) isSetWorkspaceCorrespondenceError_Cause() {}
+func (*SetWorkspaceCorrespondenceError_Finished) isSetWorkspaceCorrespondenceError_Cause() {}
 
 func (*SetWorkspaceCorrespondenceError_UnknownAwaited) isSetWorkspaceCorrespondenceError_Cause() {}
 
@@ -571,26 +571,26 @@ func (x *SetWorkspaceCorrespondenceWorkspaceRefMismatch) GetRegistryDir() string
 	return ""
 }
 
-type SetWorkspaceCorrespondenceClosed struct {
+type SetWorkspaceCorrespondenceFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SetWorkspaceCorrespondenceClosed) Reset() {
-	*x = SetWorkspaceCorrespondenceClosed{}
+func (x *SetWorkspaceCorrespondenceFinished) Reset() {
+	*x = SetWorkspaceCorrespondenceFinished{}
 	mi := &file_agentrepl_v1_endpoint_set_workspace_correspondence_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SetWorkspaceCorrespondenceClosed) String() string {
+func (x *SetWorkspaceCorrespondenceFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SetWorkspaceCorrespondenceClosed) ProtoMessage() {}
+func (*SetWorkspaceCorrespondenceFinished) ProtoMessage() {}
 
-func (x *SetWorkspaceCorrespondenceClosed) ProtoReflect() protoreflect.Message {
+func (x *SetWorkspaceCorrespondenceFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_set_workspace_correspondence_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -602,8 +602,8 @@ func (x *SetWorkspaceCorrespondenceClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SetWorkspaceCorrespondenceClosed.ProtoReflect.Descriptor instead.
-func (*SetWorkspaceCorrespondenceClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use SetWorkspaceCorrespondenceFinished.ProtoReflect.Descriptor instead.
+func (*SetWorkspaceCorrespondenceFinished) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_set_workspace_correspondence_proto_rawDescGZIP(), []int{8}
 }
 
@@ -706,18 +706,18 @@ const file_agentrepl_v1_endpoint_set_workspace_correspondence_proto_rawDesc = ""
 	"\asuccess\x18\x01 \x01(\v2/.agentrepl.v1.SetWorkspaceCorrespondenceSuccessH\x00R\asuccess\x12E\n" +
 	"\x05error\x18\x02 \x01(\v2-.agentrepl.v1.SetWorkspaceCorrespondenceErrorH\x00R\x05errorB\b\n" +
 	"\x06result\"#\n" +
-	"!SetWorkspaceCorrespondenceSuccess\"\xa7\x04\n" +
+	"!SetWorkspaceCorrespondenceSuccess\"\xad\x04\n" +
 	"\x1fSetWorkspaceCorrespondenceError\x12g\n" +
 	"\x11unknown_workspace\x18\x01 \x01(\v28.agentrepl.v1.SetWorkspaceCorrespondenceUnknownWorkspaceH\x00R\x10unknownWorkspace\x12t\n" +
-	"\x16workspace_ref_mismatch\x18\x02 \x01(\v2<.agentrepl.v1.SetWorkspaceCorrespondenceWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12H\n" +
-	"\x06closed\x18\x03 \x01(\v2..agentrepl.v1.SetWorkspaceCorrespondenceClosedH\x00R\x06closed\x12a\n" +
+	"\x16workspace_ref_mismatch\x18\x02 \x01(\v2<.agentrepl.v1.SetWorkspaceCorrespondenceWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12N\n" +
+	"\bfinished\x18\x03 \x01(\v20.agentrepl.v1.SetWorkspaceCorrespondenceFinishedH\x00R\bfinished\x12a\n" +
 	"\x0funknown_awaited\x18\x04 \x01(\v26.agentrepl.v1.SetWorkspaceCorrespondenceUnknownAwaitedH\x00R\x0eunknownAwaited\x12o\n" +
 	"\x15requester_may_not_set\x18\x05 \x01(\v2:.agentrepl.v1.SetWorkspaceCorrespondenceRequesterMayNotSetH\x00R\x12requesterMayNotSetB\a\n" +
 	"\x05cause\",\n" +
 	"*SetWorkspaceCorrespondenceUnknownWorkspace\"S\n" +
 	".SetWorkspaceCorrespondenceWorkspaceRefMismatch\x12!\n" +
-	"\fregistry_dir\x18\x01 \x01(\tR\vregistryDir\"\"\n" +
-	" SetWorkspaceCorrespondenceClosed\"`\n" +
+	"\fregistry_dir\x18\x01 \x01(\tR\vregistryDir\"$\n" +
+	"\"SetWorkspaceCorrespondenceFinished\"`\n" +
 	"(SetWorkspaceCorrespondenceUnknownAwaited\x124\n" +
 	"\aawaited\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\aawaited\".\n" +
 	",SetWorkspaceCorrespondenceRequesterMayNotSetB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
@@ -744,7 +744,7 @@ var file_agentrepl_v1_endpoint_set_workspace_correspondence_proto_goTypes = []an
 	(*SetWorkspaceCorrespondenceError)(nil),                // 5: agentrepl.v1.SetWorkspaceCorrespondenceError
 	(*SetWorkspaceCorrespondenceUnknownWorkspace)(nil),     // 6: agentrepl.v1.SetWorkspaceCorrespondenceUnknownWorkspace
 	(*SetWorkspaceCorrespondenceWorkspaceRefMismatch)(nil), // 7: agentrepl.v1.SetWorkspaceCorrespondenceWorkspaceRefMismatch
-	(*SetWorkspaceCorrespondenceClosed)(nil),               // 8: agentrepl.v1.SetWorkspaceCorrespondenceClosed
+	(*SetWorkspaceCorrespondenceFinished)(nil),             // 8: agentrepl.v1.SetWorkspaceCorrespondenceFinished
 	(*SetWorkspaceCorrespondenceUnknownAwaited)(nil),       // 9: agentrepl.v1.SetWorkspaceCorrespondenceUnknownAwaited
 	(*SetWorkspaceCorrespondenceRequesterMayNotSet)(nil),   // 10: agentrepl.v1.SetWorkspaceCorrespondenceRequesterMayNotSet
 	(*v1.WorkspaceRef)(nil),                                // 11: workspace.v1.WorkspaceRef
@@ -760,7 +760,7 @@ var file_agentrepl_v1_endpoint_set_workspace_correspondence_proto_depIdxs = []in
 	5,  // 6: agentrepl.v1.SetWorkspaceCorrespondenceResponse.error:type_name -> agentrepl.v1.SetWorkspaceCorrespondenceError
 	6,  // 7: agentrepl.v1.SetWorkspaceCorrespondenceError.unknown_workspace:type_name -> agentrepl.v1.SetWorkspaceCorrespondenceUnknownWorkspace
 	7,  // 8: agentrepl.v1.SetWorkspaceCorrespondenceError.workspace_ref_mismatch:type_name -> agentrepl.v1.SetWorkspaceCorrespondenceWorkspaceRefMismatch
-	8,  // 9: agentrepl.v1.SetWorkspaceCorrespondenceError.closed:type_name -> agentrepl.v1.SetWorkspaceCorrespondenceClosed
+	8,  // 9: agentrepl.v1.SetWorkspaceCorrespondenceError.finished:type_name -> agentrepl.v1.SetWorkspaceCorrespondenceFinished
 	9,  // 10: agentrepl.v1.SetWorkspaceCorrespondenceError.unknown_awaited:type_name -> agentrepl.v1.SetWorkspaceCorrespondenceUnknownAwaited
 	10, // 11: agentrepl.v1.SetWorkspaceCorrespondenceError.requester_may_not_set:type_name -> agentrepl.v1.SetWorkspaceCorrespondenceRequesterMayNotSet
 	11, // 12: agentrepl.v1.SetWorkspaceCorrespondenceUnknownAwaited.awaited:type_name -> workspace.v1.WorkspaceRef
@@ -788,7 +788,7 @@ func file_agentrepl_v1_endpoint_set_workspace_correspondence_proto_init() {
 	file_agentrepl_v1_endpoint_set_workspace_correspondence_proto_msgTypes[5].OneofWrappers = []any{
 		(*SetWorkspaceCorrespondenceError_UnknownWorkspace)(nil),
 		(*SetWorkspaceCorrespondenceError_WorkspaceRefMismatch)(nil),
-		(*SetWorkspaceCorrespondenceError_Closed)(nil),
+		(*SetWorkspaceCorrespondenceError_Finished)(nil),
 		(*SetWorkspaceCorrespondenceError_UnknownAwaited)(nil),
 		(*SetWorkspaceCorrespondenceError_RequesterMayNotSet)(nil),
 	}

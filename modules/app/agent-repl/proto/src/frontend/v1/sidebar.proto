@@ -14,7 +14,7 @@
 // daemon's stream order is the only order — there is no publisher
 // epoch to reconcile, because there is no outside publisher.
 //
-// VIEW ONLY. The sidebar's clicks (open, close, create, merge,
+// VIEW ONLY. The sidebar's clicks (open, finish, create, merge,
 // navigate) are agentrepl.v1 requests with plain fields — a request type is
 // agentrepl, never frontend (the drawn/called test, which stands).
 //
@@ -30,7 +30,7 @@
 //   │   │ from    …  │                      │    three independently-omitted lines
 //   │   │ summary …  │                      │
 //   │   └────────────┘                      │
-//   │   ● closed-row  (grey dot)      5d    │  inactive arm · RosterRowClosed
+//   │   ● finished-row  (grey dot)      5d    │  inactive arm · RosterRowFinished
 //   │ ╭ ⇅ Merge queue ──────────────────╮   │  RosterOpenRow → space.merge_queue
 //   │ │ ● head-row  testing       4m    │   │    RosterRow.queue.active
 //   │ │ ● 1 waiting-row           9m    │   │    RosterRow.queue.waiting
@@ -61,7 +61,7 @@ option go_package = "agentrepl/proto/frontend/v1;frontendv1";
 //
 //   workspaces       WorkspaceRoster          open (each merge queue a space), backlog, threads, selection
 //   recently_merged  RosterMergedSection      the merged band's summary only
-//   closed           RosterClosedRows         the closed, never-merged rows
+//   finished           RosterFinishedRows         the finished, never-merged rows
 //
 // A change to one stream's facts resends that stream alone, so a new merge
 // redraws the merged band and a row's status redraws the workspaces, and
@@ -134,10 +134,10 @@ message RosterPush {
   // The RECENTLY MERGED stream's whole snapshot: the band's header, fold and
   // per-repository summary, never a merged row. UNSET when unchanged.
   optional RosterMergedSection recently_merged = 4;
-  // The CLOSED stream's whole snapshot: every workspace that is closed and
+  // The FINISHED stream's whole snapshot: every workspace that is finished and
   // never merged. No sidebar section draws them; the editor offers them
   // again and routes their records. UNSET when unchanged.
-  optional RosterClosedRows closed = 5;
+  optional RosterFinishedRows finished = 5;
   // WHETHER THIS PUSH IS THE SUBSCRIPTION'S WHOLE ROSTER OR A CHANGE TO WHAT
   // IT WAS LAST SENT. The set arm is the form; unset is malformed on a wire
   // push. A reader's joined roster carries neither arm.
@@ -1130,17 +1130,17 @@ message RosterMergedRows {
   repeated RosterMergedRow rows = 1;
 }
 
-// THE CLOSED STREAM's snapshot (RosterPush.closed): every workspace that is
-// closed and has never merged, in the registry's order. A merged workspace
+// THE FINISHED STREAM's snapshot (RosterPush.finished): every workspace that is
+// finished and has never merged, in the registry's order. A merged workspace
 // is never here: it is in no stream.
-message RosterClosedRows {
-  // Each closed row. FLAT: a closed workspace is drawn in no family.
-  repeated RosterClosedRow rows = 1;
+message RosterFinishedRows {
+  // Each finished row. FLAT: a finished workspace is drawn in no family.
+  repeated RosterFinishedRow rows = 1;
 }
 
-// ONE CLOSED WORKSPACE that is not listed as merged. No tab; drawn by no
+// ONE FINISHED WORKSPACE that is not listed as merged. No tab; drawn by no
 // sidebar section. Reopening it moves it back to the Open section.
-message RosterClosedRow {
+message RosterFinishedRow {
   // The row as every list draws it.
   RosterRow row = 1;
 }
@@ -2264,10 +2264,10 @@ message RosterRow {
   // RosterRowLastTurnStarted, which carries the field's whole contract.
   optional RosterRowLastTurnStarted last_turn_started = 71;
 
-  // When this workspace was CLOSED, and by whom: the durable close record the
+  // When this workspace was FINISHED, and by whom: the durable finish record the
   // daemon keeps across restarts of every client. UNSET while the workspace
-  // is open. See RosterRowClosure, which carries the field's whole contract.
-  optional RosterRowClosure closure = 66;
+  // is open. See RosterRowFinish, which carries the field's whole contract.
+  optional RosterRowFinish finish = 66;
 
   // When this workspace was LAST UPDATED: the latest of its durable lifecycle
   // instants and of its last status change, resolved by the daemon. ALWAYS
@@ -2584,9 +2584,9 @@ message RosterRow {
 
   // Whether the row renders RECEDED (greyed): the workspace exists and is
   // switchable, but its agent-repl panes are dismissed. Deliberately NOT a
-  // status arm: closed is orthogonal to the lifecycle — a closed workspace
+  // status arm: finished is orthogonal to the lifecycle — a finished workspace
   // still has one.
-  RosterRowClosed closed = 31;
+  RosterRowFinished finished = 31;
 
   // Tag 58 (`merge_workspace`) is RETIRED: a merge workspace's row no longer
   // wears a "merge → <target>" marker between its name and its when-column
@@ -2632,13 +2632,13 @@ message RosterRowName {
 //
 // It is SELECTION RECENCY, and it exists so a client can order workspaces
 // most-recently-selected first -- which workspace to select when the selected
-// one closes, and the editor's jump to the most recent workspace. Clients
+// one finishes, and the editor's jump to the most recent workspace. Clients
 // order by it and never derive it, and never draw it: the when-column is
 // RosterRowWhen, which deliberately shows activity, not viewing.
 //
 // A selection moves it (SelectWorkspace re-pushes the roster); re-selecting
-// the current workspace does not. It is set on closed rows too, so a client
-// that must skip closed workspaces does so by RosterRowClosed, not by absence.
+// the current workspace does not. It is set on finished rows too, so a client
+// that must skip finished workspaces does so by RosterRowFinished, not by absence.
 message RosterRowLastSelected {
   // The selection instant, epoch milliseconds.
   int64 at_ms = 1;
@@ -2653,13 +2653,13 @@ message RosterRowLastSelected {
 // It is INTERACTION RECENCY, and it exists so a client can order workspaces by
 // the one the user last worked with: the recency walk (`s-[`, `s-]`), the
 // jump to the previous workspace, and which workspace to land on when the
-// selected one closes. Clients order by it and never derive it, and never
+// selected one finishes. Clients order by it and never derive it, and never
 // draw it. A selection does not move it, so passing through a workspace on
 // the way to another leaves the order as it was: that is the difference from
 // RosterRowLastSelected, which every selection moves.
 //
-// It is set on closed rows too, so a client that must skip closed workspaces
-// does so by RosterRowClosed, not by absence.
+// It is set on finished rows too, so a client that must skip finished workspaces
+// does so by RosterRowFinished, not by absence.
 message RosterRowLastInteracted {
   // The interaction instant, epoch milliseconds.
   int64 at_ms = 1;
@@ -2683,8 +2683,8 @@ message RosterRowLastInteracted {
 // live view of the close while this instant is read from the durable turn
 // record, so a client must not treat a turn-end arm as proof the field is
 // set: a row without it has no recorded close to rank by. It is set on
-// closed rows too, so a client that must skip closed workspaces does so by
-// RosterRowClosed, not by absence.
+// finished rows too, so a client that must skip finished workspaces does so by
+// RosterRowFinished, not by absence.
 message RosterRowLastTurnEnded {
   // The instant the workspace's most recent turn closed, epoch milliseconds.
   int64 at_ms = 1;
@@ -2727,34 +2727,45 @@ message RosterRowLastTurnStarted {
   int64 at_ms = 1;
 }
 
-// When the workspace was closed, in epoch MILLISECONDS, and WHO closed it:
-// read from the durable workspace record, so it survives a restart of the
-// daemon and of every client.
+// When the workspace FINISHED, in epoch MILLISECONDS, WHO finished it, and HOW
+// its work ended: read from the durable workspace record, so it survives a
+// restart of the daemon and of every client.
 //
 // It exists so a client can tell the workspaces the USER put away from the
-// ones the daemon or an agent closed on its own -- the editor's workspace
-// switcher offers the most recently user-closed ones beside the open ones.
+// ones the daemon or an agent finished on its own -- the editor's workspace
+// switcher offers the most recently user-finished ones beside the open ones.
 // Clients order and filter by it and never draw it.
 //
-// THE FIRST CLOSE IS THE ONE RECORDED: closing a workspace that is already
-// closed moves nothing, except that a USER close takes over a close the user
-// did not make (the user killing a workspace the daemon had closed). A
-// re-open clears it. UNSET on an open workspace, and on a closed one whose
-// close predates the record (the daemon cannot vouch for when, or by whom).
-message RosterRowClosure {
-  // The close instant, epoch milliseconds.
+// THE FIRST FINISH IS THE ONE RECORDED: finishing a workspace that is already
+// finished moves nothing. A re-open clears it. UNSET on an open workspace, and
+// on a finished one whose finish predates the record (the daemon cannot vouch
+// for when, or by whom).
+message RosterRowFinish {
+  // The finish instant, epoch milliseconds.
   int64 at_ms = 1;
-  // Who closed it. THE SET ARM IS THE CAUSE; an unset oneof is a contract
+  // Who finished it. THE SET ARM IS THE CAUSE; an unset oneof is a contract
   // breach and is rejected loudly.
   oneof by {
-    // The user's own gesture: CloseWorkspace or KillWorkspace.
-    RosterRowClosureByUser user = 2;
-    // An agent's request, through a workspace command file.
-    RosterRowClosureByAgent agent = 3;
-    // The merge that landed the workspace closed it.
-    RosterRowClosureByMerge merge = 4;
-    // The daemon itself, unasked: the workspace's directory was gone.
-    RosterRowClosureByDaemon daemon = 5;
+    // The user's own gesture (FinishWorkspace from the editor).
+    RosterRowFinishByUser user = 2;
+    // An agent's request (FinishWorkspace through the agent API).
+    RosterRowFinishByAgent agent = 3;
+    // The merge that landed the workspace finished it.
+    RosterRowFinishByMerge merge = 4;
+    // The daemon itself, unasked: the workspace's directory was gone, or
+    // every pull request it owned merged.
+    RosterRowFinishByDaemon daemon = 5;
+  }
+  // HOW ITS WORK ENDED (agentrepl.v1.FinishWorkspaceRequest.outcome). THE SET
+  // ARM IS THE OUTCOME. Unassigned for a finish recorded before outcomes were:
+  // nothing says how that work ended.
+  oneof outcome {
+    // The work landed.
+    RosterRowFinishLanded landed = 6;
+    // The work was delivered with nothing to land.
+    RosterRowFinishDelivered delivered = 7;
+    // The work was given up.
+    RosterRowFinishAbandoned abandoned = 8;
   }
 }
 
@@ -2764,7 +2775,7 @@ message RosterRowClosure {
 //
 //   - its creation;
 //   - its latest turn start or turn close (any close kind: a turn resolving);
-//   - its close, kill, hide and merge landing (the durable close record, the
+//   - its finish, hide and merge landing (the durable finish record, the
 //     backlogged instant, the merge's landing);
 //   - its latest STATUS CHANGE: the instant the row's status arm last moved
 //     (an open, a re-open, a permission ask, a fault), kept durable by the
@@ -2782,18 +2793,30 @@ message RosterRowLastUpdated {
   int64 at_ms = 1;
 }
 
-// The user closed the workspace. DELIBERATELY EMPTY: the arm is the fact.
-message RosterRowClosureByUser {}
+// The user finished the workspace. DELIBERATELY EMPTY: the arm is the fact.
+message RosterRowFinishByUser {}
 
-// An agent closed the workspace. DELIBERATELY EMPTY: the arm is the fact.
-message RosterRowClosureByAgent {}
+// An agent finished the workspace. DELIBERATELY EMPTY: the arm is the fact.
+message RosterRowFinishByAgent {}
 
-// The workspace's merge closed it. DELIBERATELY EMPTY: the arm is the fact.
-message RosterRowClosureByMerge {}
+// The workspace's merge finished it. DELIBERATELY EMPTY: the arm is the fact.
+message RosterRowFinishByMerge {}
 
-// The daemon closed the workspace unasked. DELIBERATELY EMPTY: the arm is the
+// The daemon finished the workspace unasked. DELIBERATELY EMPTY: the arm is the
 // fact.
-message RosterRowClosureByDaemon {}
+message RosterRowFinishByDaemon {}
+
+// The finished workspace's work landed. DELIBERATELY EMPTY: the arm is the
+// fact.
+message RosterRowFinishLanded {}
+
+// The finished workspace's work was delivered with nothing to land.
+// DELIBERATELY EMPTY: the arm is the fact.
+message RosterRowFinishDelivered {}
+
+// The finished workspace's work was given up. DELIBERATELY EMPTY: the arm is
+// the fact.
+message RosterRowFinishAbandoned {}
 
 // The row's selected-workspace highlight.
 message RosterRowCurrent {
@@ -3131,7 +3154,7 @@ message RosterRowDetailChild {
   string name = 2;
 
   // PRESENCE IS THE FACT: set exactly when the child's own row recedes (it is
-  // closed, merged, or its session was killed), as frontend.v1.RosterRowClosed
+  // finished, merged, or its session was killed), as frontend.v1.RosterRowFinished
   // states it for the row; the panel recedes the child's name the same way.
   RosterRowDetailChildReceded receded = 3;
 }
@@ -3164,8 +3187,9 @@ message RosterRowDetailCommits {
 }
 
 // The row's receded styling.
-message RosterRowClosed {
-  bool closed = 1;
+message RosterRowFinished {
+  // TRUE when the workspace is finished: its row recedes.
+  bool finished = 1;
 }
 
 // The roster row statuses. Each is EMPTY BY DESIGN — being set is the entire

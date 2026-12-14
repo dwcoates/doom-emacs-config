@@ -446,7 +446,7 @@ type SubscribeMergeQueueError struct {
 	//
 	//	*SubscribeMergeQueueError_UnknownSubscriber
 	//	*SubscribeMergeQueueError_UnknownRepository
-	//	*SubscribeMergeQueueError_SubscriberClosed
+	//	*SubscribeMergeQueueError_SubscriberFinished
 	Cause         isSubscribeMergeQueueError_Cause `protobuf_oneof:"cause"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -507,10 +507,10 @@ func (x *SubscribeMergeQueueError) GetUnknownRepository() *SubscribeMergeQueueUn
 	return nil
 }
 
-func (x *SubscribeMergeQueueError) GetSubscriberClosed() *SubscribeMergeQueueSubscriberClosed {
+func (x *SubscribeMergeQueueError) GetSubscriberFinished() *SubscribeMergeQueueSubscriberFinished {
 	if x != nil {
-		if x, ok := x.Cause.(*SubscribeMergeQueueError_SubscriberClosed); ok {
-			return x.SubscriberClosed
+		if x, ok := x.Cause.(*SubscribeMergeQueueError_SubscriberFinished); ok {
+			return x.SubscriberFinished
 		}
 	}
 	return nil
@@ -530,17 +530,17 @@ type SubscribeMergeQueueError_UnknownRepository struct {
 	UnknownRepository *SubscribeMergeQueueUnknownRepository `protobuf:"bytes,2,opt,name=unknown_repository,json=unknownRepository,proto3,oneof"`
 }
 
-type SubscribeMergeQueueError_SubscriberClosed struct {
-	// The subscriber is closed: it runs no agent to tell, and a close is what
-	// ends a subscription, so one taken while closed would never end.
-	SubscriberClosed *SubscribeMergeQueueSubscriberClosed `protobuf:"bytes,3,opt,name=subscriber_closed,json=subscriberClosed,proto3,oneof"`
+type SubscribeMergeQueueError_SubscriberFinished struct {
+	// The subscriber is finished: it runs no agent to tell, and a finish is what
+	// ends a subscription, so one taken while finished would never end.
+	SubscriberFinished *SubscribeMergeQueueSubscriberFinished `protobuf:"bytes,3,opt,name=subscriber_finished,json=subscriberFinished,proto3,oneof"`
 }
 
 func (*SubscribeMergeQueueError_UnknownSubscriber) isSubscribeMergeQueueError_Cause() {}
 
 func (*SubscribeMergeQueueError_UnknownRepository) isSubscribeMergeQueueError_Cause() {}
 
-func (*SubscribeMergeQueueError_SubscriberClosed) isSubscribeMergeQueueError_Cause() {}
+func (*SubscribeMergeQueueError_SubscriberFinished) isSubscribeMergeQueueError_Cause() {}
 
 type SubscribeMergeQueueUnknownSubscriber struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -614,26 +614,26 @@ func (*SubscribeMergeQueueUnknownRepository) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_subscribe_merge_queue_proto_rawDescGZIP(), []int{8}
 }
 
-type SubscribeMergeQueueSubscriberClosed struct {
+type SubscribeMergeQueueSubscriberFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SubscribeMergeQueueSubscriberClosed) Reset() {
-	*x = SubscribeMergeQueueSubscriberClosed{}
+func (x *SubscribeMergeQueueSubscriberFinished) Reset() {
+	*x = SubscribeMergeQueueSubscriberFinished{}
 	mi := &file_agentrepl_v1_endpoint_subscribe_merge_queue_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SubscribeMergeQueueSubscriberClosed) String() string {
+func (x *SubscribeMergeQueueSubscriberFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SubscribeMergeQueueSubscriberClosed) ProtoMessage() {}
+func (*SubscribeMergeQueueSubscriberFinished) ProtoMessage() {}
 
-func (x *SubscribeMergeQueueSubscriberClosed) ProtoReflect() protoreflect.Message {
+func (x *SubscribeMergeQueueSubscriberFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_subscribe_merge_queue_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -645,8 +645,8 @@ func (x *SubscribeMergeQueueSubscriberClosed) ProtoReflect() protoreflect.Messag
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SubscribeMergeQueueSubscriberClosed.ProtoReflect.Descriptor instead.
-func (*SubscribeMergeQueueSubscriberClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use SubscribeMergeQueueSubscriberFinished.ProtoReflect.Descriptor instead.
+func (*SubscribeMergeQueueSubscriberFinished) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_subscribe_merge_queue_proto_rawDescGZIP(), []int{9}
 }
 
@@ -677,15 +677,15 @@ const file_agentrepl_v1_endpoint_subscribe_merge_queue_proto_rawDesc = "" +
 	"\fresubscribed\x18\x02 \x01(\v29.agentrepl.v1.SubscribeMergeQueueSuccessTakenResubscribedH\x00R\fresubscribedB\a\n" +
 	"\x05taken\"+\n" +
 	")SubscribeMergeQueueSuccessTakenSubscribed\"-\n" +
-	"+SubscribeMergeQueueSuccessTakenResubscribed\"\xcf\x02\n" +
+	"+SubscribeMergeQueueSuccessTakenResubscribed\"\xd5\x02\n" +
 	"\x18SubscribeMergeQueueError\x12c\n" +
 	"\x12unknown_subscriber\x18\x01 \x01(\v22.agentrepl.v1.SubscribeMergeQueueUnknownSubscriberH\x00R\x11unknownSubscriber\x12c\n" +
-	"\x12unknown_repository\x18\x02 \x01(\v22.agentrepl.v1.SubscribeMergeQueueUnknownRepositoryH\x00R\x11unknownRepository\x12`\n" +
-	"\x11subscriber_closed\x18\x03 \x01(\v21.agentrepl.v1.SubscribeMergeQueueSubscriberClosedH\x00R\x10subscriberClosedB\a\n" +
+	"\x12unknown_repository\x18\x02 \x01(\v22.agentrepl.v1.SubscribeMergeQueueUnknownRepositoryH\x00R\x11unknownRepository\x12f\n" +
+	"\x13subscriber_finished\x18\x03 \x01(\v23.agentrepl.v1.SubscribeMergeQueueSubscriberFinishedH\x00R\x12subscriberFinishedB\a\n" +
 	"\x05cause\"&\n" +
 	"$SubscribeMergeQueueUnknownSubscriber\"&\n" +
-	"$SubscribeMergeQueueUnknownRepository\"%\n" +
-	"#SubscribeMergeQueueSubscriberClosedB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
+	"$SubscribeMergeQueueUnknownRepository\"'\n" +
+	"%SubscribeMergeQueueSubscriberFinishedB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
 
 var (
 	file_agentrepl_v1_endpoint_subscribe_merge_queue_proto_rawDescOnce sync.Once
@@ -710,7 +710,7 @@ var file_agentrepl_v1_endpoint_subscribe_merge_queue_proto_goTypes = []any{
 	(*SubscribeMergeQueueError)(nil),                    // 6: agentrepl.v1.SubscribeMergeQueueError
 	(*SubscribeMergeQueueUnknownSubscriber)(nil),        // 7: agentrepl.v1.SubscribeMergeQueueUnknownSubscriber
 	(*SubscribeMergeQueueUnknownRepository)(nil),        // 8: agentrepl.v1.SubscribeMergeQueueUnknownRepository
-	(*SubscribeMergeQueueSubscriberClosed)(nil),         // 9: agentrepl.v1.SubscribeMergeQueueSubscriberClosed
+	(*SubscribeMergeQueueSubscriberFinished)(nil),       // 9: agentrepl.v1.SubscribeMergeQueueSubscriberFinished
 	(*v1.WorkspaceRef)(nil),                             // 10: workspace.v1.WorkspaceRef
 	(*v1.RepositoryRef)(nil),                            // 11: workspace.v1.RepositoryRef
 	(*MergeQueueStatus)(nil),                            // 12: agentrepl.v1.MergeQueueStatus
@@ -726,7 +726,7 @@ var file_agentrepl_v1_endpoint_subscribe_merge_queue_proto_depIdxs = []int32{
 	5,  // 7: agentrepl.v1.SubscribeMergeQueueSuccessTaken.resubscribed:type_name -> agentrepl.v1.SubscribeMergeQueueSuccessTakenResubscribed
 	7,  // 8: agentrepl.v1.SubscribeMergeQueueError.unknown_subscriber:type_name -> agentrepl.v1.SubscribeMergeQueueUnknownSubscriber
 	8,  // 9: agentrepl.v1.SubscribeMergeQueueError.unknown_repository:type_name -> agentrepl.v1.SubscribeMergeQueueUnknownRepository
-	9,  // 10: agentrepl.v1.SubscribeMergeQueueError.subscriber_closed:type_name -> agentrepl.v1.SubscribeMergeQueueSubscriberClosed
+	9,  // 10: agentrepl.v1.SubscribeMergeQueueError.subscriber_finished:type_name -> agentrepl.v1.SubscribeMergeQueueSubscriberFinished
 	11, // [11:11] is the sub-list for method output_type
 	11, // [11:11] is the sub-list for method input_type
 	11, // [11:11] is the sub-list for extension type_name
@@ -752,7 +752,7 @@ func file_agentrepl_v1_endpoint_subscribe_merge_queue_proto_init() {
 	file_agentrepl_v1_endpoint_subscribe_merge_queue_proto_msgTypes[6].OneofWrappers = []any{
 		(*SubscribeMergeQueueError_UnknownSubscriber)(nil),
 		(*SubscribeMergeQueueError_UnknownRepository)(nil),
-		(*SubscribeMergeQueueError_SubscriberClosed)(nil),
+		(*SubscribeMergeQueueError_SubscriberFinished)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

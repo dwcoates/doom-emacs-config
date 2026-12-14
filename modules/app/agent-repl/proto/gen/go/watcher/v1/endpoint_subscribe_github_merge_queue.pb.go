@@ -399,7 +399,7 @@ type SubscribeGithubMergeQueueError struct {
 	// Types that are valid to be assigned to Cause:
 	//
 	//	*SubscribeGithubMergeQueueError_UnknownSubscriber
-	//	*SubscribeGithubMergeQueueError_SubscriberClosed
+	//	*SubscribeGithubMergeQueueError_SubscriberFinished
 	//	*SubscribeGithubMergeQueueError_NoMergeQueue
 	//	*SubscribeGithubMergeQueueError_Unreadable
 	Cause         isSubscribeGithubMergeQueueError_Cause `protobuf_oneof:"cause"`
@@ -453,10 +453,10 @@ func (x *SubscribeGithubMergeQueueError) GetUnknownSubscriber() *SubscribeGithub
 	return nil
 }
 
-func (x *SubscribeGithubMergeQueueError) GetSubscriberClosed() *SubscribeGithubMergeQueueSubscriberClosed {
+func (x *SubscribeGithubMergeQueueError) GetSubscriberFinished() *SubscribeGithubMergeQueueSubscriberFinished {
 	if x != nil {
-		if x, ok := x.Cause.(*SubscribeGithubMergeQueueError_SubscriberClosed); ok {
-			return x.SubscriberClosed
+		if x, ok := x.Cause.(*SubscribeGithubMergeQueueError_SubscriberFinished); ok {
+			return x.SubscriberFinished
 		}
 	}
 	return nil
@@ -489,10 +489,10 @@ type SubscribeGithubMergeQueueError_UnknownSubscriber struct {
 	UnknownSubscriber *SubscribeGithubMergeQueueUnknownSubscriber `protobuf:"bytes,1,opt,name=unknown_subscriber,json=unknownSubscriber,proto3,oneof"`
 }
 
-type SubscribeGithubMergeQueueError_SubscriberClosed struct {
-	// The subscriber is closed: it runs no agent to tell, and a close is
-	// what ends a subscription, so one taken while closed would never end.
-	SubscriberClosed *SubscribeGithubMergeQueueSubscriberClosed `protobuf:"bytes,2,opt,name=subscriber_closed,json=subscriberClosed,proto3,oneof"`
+type SubscribeGithubMergeQueueError_SubscriberFinished struct {
+	// The subscriber is finished: it runs no agent to tell, and a finish is
+	// what ends a subscription, so one taken while finished would never end.
+	SubscriberFinished *SubscribeGithubMergeQueueSubscriberFinished `protobuf:"bytes,2,opt,name=subscriber_finished,json=subscriberFinished,proto3,oneof"`
 }
 
 type SubscribeGithubMergeQueueError_NoMergeQueue struct {
@@ -509,7 +509,7 @@ type SubscribeGithubMergeQueueError_Unreadable struct {
 
 func (*SubscribeGithubMergeQueueError_UnknownSubscriber) isSubscribeGithubMergeQueueError_Cause() {}
 
-func (*SubscribeGithubMergeQueueError_SubscriberClosed) isSubscribeGithubMergeQueueError_Cause() {}
+func (*SubscribeGithubMergeQueueError_SubscriberFinished) isSubscribeGithubMergeQueueError_Cause() {}
 
 func (*SubscribeGithubMergeQueueError_NoMergeQueue) isSubscribeGithubMergeQueueError_Cause() {}
 
@@ -552,27 +552,27 @@ func (*SubscribeGithubMergeQueueUnknownSubscriber) Descriptor() ([]byte, []int) 
 	return file_watcher_v1_endpoint_subscribe_github_merge_queue_proto_rawDescGZIP(), []int{6}
 }
 
-// The subscriber is closed. DELIBERATELY EMPTY.
-type SubscribeGithubMergeQueueSubscriberClosed struct {
+// The subscriber is finished. DELIBERATELY EMPTY.
+type SubscribeGithubMergeQueueSubscriberFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SubscribeGithubMergeQueueSubscriberClosed) Reset() {
-	*x = SubscribeGithubMergeQueueSubscriberClosed{}
+func (x *SubscribeGithubMergeQueueSubscriberFinished) Reset() {
+	*x = SubscribeGithubMergeQueueSubscriberFinished{}
 	mi := &file_watcher_v1_endpoint_subscribe_github_merge_queue_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SubscribeGithubMergeQueueSubscriberClosed) String() string {
+func (x *SubscribeGithubMergeQueueSubscriberFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SubscribeGithubMergeQueueSubscriberClosed) ProtoMessage() {}
+func (*SubscribeGithubMergeQueueSubscriberFinished) ProtoMessage() {}
 
-func (x *SubscribeGithubMergeQueueSubscriberClosed) ProtoReflect() protoreflect.Message {
+func (x *SubscribeGithubMergeQueueSubscriberFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_watcher_v1_endpoint_subscribe_github_merge_queue_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -584,8 +584,8 @@ func (x *SubscribeGithubMergeQueueSubscriberClosed) ProtoReflect() protoreflect.
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SubscribeGithubMergeQueueSubscriberClosed.ProtoReflect.Descriptor instead.
-func (*SubscribeGithubMergeQueueSubscriberClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use SubscribeGithubMergeQueueSubscriberFinished.ProtoReflect.Descriptor instead.
+func (*SubscribeGithubMergeQueueSubscriberFinished) Descriptor() ([]byte, []int) {
 	return file_watcher_v1_endpoint_subscribe_github_merge_queue_proto_rawDescGZIP(), []int{7}
 }
 
@@ -713,17 +713,17 @@ const file_watcher_v1_endpoint_subscribe_github_merge_queue_proto_rawDesc = "" +
 	"*SubscribeGithubMergeQueueSuccessSubscribed\x12L\n" +
 	"\fsubscription\x18\x01 \x01(\v2(.watcher.v1.GithubMergeQueueSubscriptionR\fsubscription\"\x81\x01\n" +
 	"1SubscribeGithubMergeQueueSuccessAlreadySubscribed\x12L\n" +
-	"\fsubscription\x18\x01 \x01(\v2(.watcher.v1.GithubMergeQueueSubscriptionR\fsubscription\"\xa6\x03\n" +
+	"\fsubscription\x18\x01 \x01(\v2(.watcher.v1.GithubMergeQueueSubscriptionR\fsubscription\"\xac\x03\n" +
 	"\x1eSubscribeGithubMergeQueueError\x12g\n" +
-	"\x12unknown_subscriber\x18\x01 \x01(\v26.watcher.v1.SubscribeGithubMergeQueueUnknownSubscriberH\x00R\x11unknownSubscriber\x12d\n" +
-	"\x11subscriber_closed\x18\x02 \x01(\v25.watcher.v1.SubscribeGithubMergeQueueSubscriberClosedH\x00R\x10subscriberClosed\x12Y\n" +
+	"\x12unknown_subscriber\x18\x01 \x01(\v26.watcher.v1.SubscribeGithubMergeQueueUnknownSubscriberH\x00R\x11unknownSubscriber\x12j\n" +
+	"\x13subscriber_finished\x18\x02 \x01(\v27.watcher.v1.SubscribeGithubMergeQueueSubscriberFinishedH\x00R\x12subscriberFinished\x12Y\n" +
 	"\x0eno_merge_queue\x18\x04 \x01(\v21.watcher.v1.SubscribeGithubMergeQueueNoMergeQueueH\x00R\fnoMergeQueue\x12Q\n" +
 	"\n" +
 	"unreadable\x18\x05 \x01(\v2/.watcher.v1.SubscribeGithubMergeQueueUnreadableH\x00R\n" +
 	"unreadableB\a\n" +
 	"\x05cause\",\n" +
-	"*SubscribeGithubMergeQueueUnknownSubscriber\"+\n" +
-	")SubscribeGithubMergeQueueSubscriberClosed\"i\n" +
+	"*SubscribeGithubMergeQueueUnknownSubscriber\"-\n" +
+	"+SubscribeGithubMergeQueueSubscriberFinished\"i\n" +
 	"%SubscribeGithubMergeQueueNoMergeQueue\x12@\n" +
 	"\vmerge_queue\x18\x01 \x01(\v2\x1f.watcher.v1.GithubMergeQueueRefR\n" +
 	"mergeQueue\"a\n" +
@@ -751,7 +751,7 @@ var file_watcher_v1_endpoint_subscribe_github_merge_queue_proto_goTypes = []any{
 	(*SubscribeGithubMergeQueueSuccessAlreadySubscribed)(nil), // 4: watcher.v1.SubscribeGithubMergeQueueSuccessAlreadySubscribed
 	(*SubscribeGithubMergeQueueError)(nil),                    // 5: watcher.v1.SubscribeGithubMergeQueueError
 	(*SubscribeGithubMergeQueueUnknownSubscriber)(nil),        // 6: watcher.v1.SubscribeGithubMergeQueueUnknownSubscriber
-	(*SubscribeGithubMergeQueueSubscriberClosed)(nil),         // 7: watcher.v1.SubscribeGithubMergeQueueSubscriberClosed
+	(*SubscribeGithubMergeQueueSubscriberFinished)(nil),       // 7: watcher.v1.SubscribeGithubMergeQueueSubscriberFinished
 	(*SubscribeGithubMergeQueueNoMergeQueue)(nil),             // 8: watcher.v1.SubscribeGithubMergeQueueNoMergeQueue
 	(*SubscribeGithubMergeQueueUnreadable)(nil),               // 9: watcher.v1.SubscribeGithubMergeQueueUnreadable
 	(*Workspace)(nil),                    // 10: watcher.v1.Workspace
@@ -775,7 +775,7 @@ var file_watcher_v1_endpoint_subscribe_github_merge_queue_proto_depIdxs = []int3
 	15, // 9: watcher.v1.SubscribeGithubMergeQueueSuccessSubscribed.subscription:type_name -> watcher.v1.GithubMergeQueueSubscription
 	15, // 10: watcher.v1.SubscribeGithubMergeQueueSuccessAlreadySubscribed.subscription:type_name -> watcher.v1.GithubMergeQueueSubscription
 	6,  // 11: watcher.v1.SubscribeGithubMergeQueueError.unknown_subscriber:type_name -> watcher.v1.SubscribeGithubMergeQueueUnknownSubscriber
-	7,  // 12: watcher.v1.SubscribeGithubMergeQueueError.subscriber_closed:type_name -> watcher.v1.SubscribeGithubMergeQueueSubscriberClosed
+	7,  // 12: watcher.v1.SubscribeGithubMergeQueueError.subscriber_finished:type_name -> watcher.v1.SubscribeGithubMergeQueueSubscriberFinished
 	8,  // 13: watcher.v1.SubscribeGithubMergeQueueError.no_merge_queue:type_name -> watcher.v1.SubscribeGithubMergeQueueNoMergeQueue
 	9,  // 14: watcher.v1.SubscribeGithubMergeQueueError.unreadable:type_name -> watcher.v1.SubscribeGithubMergeQueueUnreadable
 	13, // 15: watcher.v1.SubscribeGithubMergeQueueNoMergeQueue.merge_queue:type_name -> watcher.v1.GithubMergeQueueRef
@@ -806,7 +806,7 @@ func file_watcher_v1_endpoint_subscribe_github_merge_queue_proto_init() {
 	}
 	file_watcher_v1_endpoint_subscribe_github_merge_queue_proto_msgTypes[5].OneofWrappers = []any{
 		(*SubscribeGithubMergeQueueError_UnknownSubscriber)(nil),
-		(*SubscribeGithubMergeQueueError_SubscriberClosed)(nil),
+		(*SubscribeGithubMergeQueueError_SubscriberFinished)(nil),
 		(*SubscribeGithubMergeQueueError_NoMergeQueue)(nil),
 		(*SubscribeGithubMergeQueueError_Unreadable)(nil),
 	}

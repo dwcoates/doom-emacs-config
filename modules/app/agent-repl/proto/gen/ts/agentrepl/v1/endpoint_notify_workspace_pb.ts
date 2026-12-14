@@ -23,7 +23,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_notify_workspace.proto.
  */
 export const file_agentrepl_v1_endpoint_notify_workspace: GenFile = /*@__PURE__*/
-  fileDesc("CixhZ2VudHJlcGwvdjEvZW5kcG9pbnRfbm90aWZ5X3dvcmtzcGFjZS5wcm90bxIMYWdlbnRyZXBsLnYxIlgKFk5vdGlmeVdvcmtzcGFjZVJlcXVlc3QSLQoJd29ya3NwYWNlGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIPCgdtZXNzYWdlGAIgASgJIpEBChdOb3RpZnlXb3Jrc3BhY2VSZXNwb25zZRI3CgdzdWNjZXNzGAEgASgLMiQuYWdlbnRyZXBsLnYxLk5vdGlmeVdvcmtzcGFjZVN1Y2Nlc3NIABIzCgVlcnJvchgCIAEoCzIiLmFnZW50cmVwbC52MS5Ob3RpZnlXb3Jrc3BhY2VFcnJvckgAQggKBnJlc3VsdCKjAQoWTm90aWZ5V29ya3NwYWNlU3VjY2VzcxI3Cgdwb3N0aW5nGAEgASgLMiQuYWdlbnRyZXBsLnYxLk5vdGlmeVdvcmtzcGFjZVBvc3RpbmdIABJECg5lZGl0b3JfZm9jdXNlZBgCIAEoCzIqLmFnZW50cmVwbC52MS5Ob3RpZnlXb3Jrc3BhY2VFZGl0b3JGb2N1c2VkSABCCgoIZGVsaXZlcnkiGAoWTm90aWZ5V29ya3NwYWNlUG9zdGluZyIeChxOb3RpZnlXb3Jrc3BhY2VFZGl0b3JGb2N1c2VkIpkDChROb3RpZnlXb3Jrc3BhY2VFcnJvchJKChF1bmtub3duX3dvcmtzcGFjZRgBIAEoCzItLmFnZW50cmVwbC52MS5Ob3RpZnlXb3Jrc3BhY2VVbmtub3duV29ya3NwYWNlSAASUwoWd29ya3NwYWNlX3JlZl9taXNtYXRjaBgCIAEoCzIxLmFnZW50cmVwbC52MS5Ob3RpZnlXb3Jrc3BhY2VXb3Jrc3BhY2VSZWZNaXNtYXRjaEgAEkgKEHdvcmtzcGFjZV9jbG9zZWQYAyABKAsyLC5hZ2VudHJlcGwudjEuTm90aWZ5V29ya3NwYWNlV29ya3NwYWNlQ2xvc2VkSAASSQoRbm9fYmFubmVyX3Byb2dyYW0YBCABKAsyLC5hZ2VudHJlcGwudjEuTm90aWZ5V29ya3NwYWNlTm9CYW5uZXJQcm9ncmFtSAASQgoNc3RhbmRpbmdfZG93bhgFIAEoCzIpLmFnZW50cmVwbC52MS5Ob3RpZnlXb3Jrc3BhY2VTdGFuZGluZ0Rvd25IAEIHCgVjYXVzZSJQCh9Ob3RpZnlXb3Jrc3BhY2VVbmtub3duV29ya3NwYWNlEi0KCXdvcmtzcGFjZRgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYiagojTm90aWZ5V29ya3NwYWNlV29ya3NwYWNlUmVmTWlzbWF0Y2gSLQoJd29ya3NwYWNlGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIUCgxyZWdpc3RyeV9kaXIYAiABKAkiIAoeTm90aWZ5V29ya3NwYWNlV29ya3NwYWNlQ2xvc2VkIi8KHk5vdGlmeVdvcmtzcGFjZU5vQmFubmVyUHJvZ3JhbRINCgVjYXVzZRgBIAEoCSIdChtOb3RpZnlXb3Jrc3BhY2VTdGFuZGluZ0Rvd25CKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z", [file_workspace_v1_workspace]);
+  fileDesc("CixhZ2VudHJlcGwvdjEvZW5kcG9pbnRfbm90aWZ5X3dvcmtzcGFjZS5wcm90bxIMYWdlbnRyZXBsLnYxIlgKFk5vdGlmeVdvcmtzcGFjZVJlcXVlc3QSLQoJd29ya3NwYWNlGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIPCgdtZXNzYWdlGAIgASgJIpEBChdOb3RpZnlXb3Jrc3BhY2VSZXNwb25zZRI3CgdzdWNjZXNzGAEgASgLMiQuYWdlbnRyZXBsLnYxLk5vdGlmeVdvcmtzcGFjZVN1Y2Nlc3NIABIzCgVlcnJvchgCIAEoCzIiLmFnZW50cmVwbC52MS5Ob3RpZnlXb3Jrc3BhY2VFcnJvckgAQggKBnJlc3VsdCKjAQoWTm90aWZ5V29ya3NwYWNlU3VjY2VzcxI3Cgdwb3N0aW5nGAEgASgLMiQuYWdlbnRyZXBsLnYxLk5vdGlmeVdvcmtzcGFjZVBvc3RpbmdIABJECg5lZGl0b3JfZm9jdXNlZBgCIAEoCzIqLmFnZW50cmVwbC52MS5Ob3RpZnlXb3Jrc3BhY2VFZGl0b3JGb2N1c2VkSABCCgoIZGVsaXZlcnkiGAoWTm90aWZ5V29ya3NwYWNlUG9zdGluZyIeChxOb3RpZnlXb3Jrc3BhY2VFZGl0b3JGb2N1c2VkIp0DChROb3RpZnlXb3Jrc3BhY2VFcnJvchJKChF1bmtub3duX3dvcmtzcGFjZRgBIAEoCzItLmFnZW50cmVwbC52MS5Ob3RpZnlXb3Jrc3BhY2VVbmtub3duV29ya3NwYWNlSAASUwoWd29ya3NwYWNlX3JlZl9taXNtYXRjaBgCIAEoCzIxLmFnZW50cmVwbC52MS5Ob3RpZnlXb3Jrc3BhY2VXb3Jrc3BhY2VSZWZNaXNtYXRjaEgAEkwKEndvcmtzcGFjZV9maW5pc2hlZBgDIAEoCzIuLmFnZW50cmVwbC52MS5Ob3RpZnlXb3Jrc3BhY2VXb3Jrc3BhY2VGaW5pc2hlZEgAEkkKEW5vX2Jhbm5lcl9wcm9ncmFtGAQgASgLMiwuYWdlbnRyZXBsLnYxLk5vdGlmeVdvcmtzcGFjZU5vQmFubmVyUHJvZ3JhbUgAEkIKDXN0YW5kaW5nX2Rvd24YBSABKAsyKS5hZ2VudHJlcGwudjEuTm90aWZ5V29ya3NwYWNlU3RhbmRpbmdEb3duSABCBwoFY2F1c2UiUAofTm90aWZ5V29ya3NwYWNlVW5rbm93bldvcmtzcGFjZRItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmImoKI05vdGlmeVdvcmtzcGFjZVdvcmtzcGFjZVJlZk1pc21hdGNoEi0KCXdvcmtzcGFjZRgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSFAoMcmVnaXN0cnlfZGlyGAIgASgJIiIKIE5vdGlmeVdvcmtzcGFjZVdvcmtzcGFjZUZpbmlzaGVkIi8KHk5vdGlmeVdvcmtzcGFjZU5vQmFubmVyUHJvZ3JhbRINCgVjYXVzZRgBIAEoCSIdChtOb3RpZnlXb3Jrc3BhY2VTdGFuZGluZ0Rvd25CKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z", [file_workspace_v1_workspace]);
 
 /**
  * @generated from message agentrepl.v1.NotifyWorkspaceRequest
@@ -185,12 +185,12 @@ export type NotifyWorkspaceError = Message<"agentrepl.v1.NotifyWorkspaceError"> 
     case: "workspaceRefMismatch";
   } | {
     /**
-     * The workspace is closed, so a click would have no tab to select.
+     * The workspace is finished, so a click would have no tab to select.
      *
-     * @generated from field: agentrepl.v1.NotifyWorkspaceWorkspaceClosed workspace_closed = 3;
+     * @generated from field: agentrepl.v1.NotifyWorkspaceWorkspaceFinished workspace_finished = 3;
      */
-    value: NotifyWorkspaceWorkspaceClosed;
-    case: "workspaceClosed";
+    value: NotifyWorkspaceWorkspaceFinished;
+    case: "workspaceFinished";
   } | {
     /**
      * No desktop banner program could be resolved on this host.
@@ -267,19 +267,19 @@ export const NotifyWorkspaceWorkspaceRefMismatchSchema: GenMessage<NotifyWorkspa
   messageDesc(file_agentrepl_v1_endpoint_notify_workspace, 7);
 
 /**
- * The workspace is closed: its tab is gone, so a banner whose click selects it
+ * The workspace is finished: its tab is gone, so a banner whose click selects it
  * would lead nowhere. DELIBERATELY EMPTY.
  *
- * @generated from message agentrepl.v1.NotifyWorkspaceWorkspaceClosed
+ * @generated from message agentrepl.v1.NotifyWorkspaceWorkspaceFinished
  */
-export type NotifyWorkspaceWorkspaceClosed = Message<"agentrepl.v1.NotifyWorkspaceWorkspaceClosed"> & {
+export type NotifyWorkspaceWorkspaceFinished = Message<"agentrepl.v1.NotifyWorkspaceWorkspaceFinished"> & {
 };
 
 /**
- * Describes the message agentrepl.v1.NotifyWorkspaceWorkspaceClosed.
- * Use `create(NotifyWorkspaceWorkspaceClosedSchema)` to create a new message.
+ * Describes the message agentrepl.v1.NotifyWorkspaceWorkspaceFinished.
+ * Use `create(NotifyWorkspaceWorkspaceFinishedSchema)` to create a new message.
  */
-export const NotifyWorkspaceWorkspaceClosedSchema: GenMessage<NotifyWorkspaceWorkspaceClosed> = /*@__PURE__*/
+export const NotifyWorkspaceWorkspaceFinishedSchema: GenMessage<NotifyWorkspaceWorkspaceFinished> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_notify_workspace, 8);
 
 /**

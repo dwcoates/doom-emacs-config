@@ -85,9 +85,9 @@ message RequeueMergeError {
     RequeueMergeAlreadyLanded already_landed = 6;
     // `placement` asked to go behind a merge not in the queue.
     MergeQueuePlacementBehindNotInLine placement_behind_not_in_line = 10;
-    // The merge's workspace is closed (a request never outlives its
-    // workspace's close, so this is a workspace closed since it was named).
-    RequeueMergeWorkspaceClosed workspace_closed = 11;
+    // The merge's workspace is finished (a request never outlives its
+    // workspace's finish, so this is a workspace finished since it was named).
+    RequeueMergeWorkspaceFinished workspace_finished = 11;
     // `model` is not in the catalog the session's login last served, or the
     // login has served none.
     RequeueMergeNotInCatalog not_in_catalog = 12;
@@ -121,8 +121,8 @@ message RequeueMergeBranchGone {
 }
 // The merge landed. No fields: the arm is the fact.
 message RequeueMergeAlreadyLanded {}
-// The workspace is closed. No fields: the arm is the fact.
-message RequeueMergeWorkspaceClosed {}
+// The workspace is finished. No fields: the arm is the fact.
+message RequeueMergeWorkspaceFinished {}
 // The model is not in the login's catalog. No fields: the catalog is the
 // model selector's to show.
 message RequeueMergeNotInCatalog {}

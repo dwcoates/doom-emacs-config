@@ -69,9 +69,9 @@ message WorkspaceMentionTarget {
   oneof standing {
     // The workspace is open: a click selects it.
     WorkspaceMentionTargetOpen open = 3;
-    // The workspace closed within the recent window: a click reopens it,
+    // The workspace finished within the recent window: a click reopens it,
     // then selects it.
-    WorkspaceMentionTargetClosed closed = 4;
+    WorkspaceMentionTargetFinished finished = 4;
   }
   // The repository the workspace belongs to, which the composer annotates
   // the completion with. UNSET only for a workspace whose repository the
@@ -91,10 +91,10 @@ message WorkspaceMentionRepository {
 // click on it is an ordinary workspace switch.
 message WorkspaceMentionTargetOpen {}
 
-// A recently closed mention target. DELIBERATELY EMPTY: the arm is the fact,
+// A recently finished mention target. DELIBERATELY EMPTY: the arm is the fact,
 // and a click on it reopens the workspace before selecting it, as the
-// sidebar's closed entries do.
-message WorkspaceMentionTargetClosed {}
+// sidebar's finished entries do.
+message WorkspaceMentionTargetFinished {}
 
 // A workspace's name, exactly as the sidebar draws it. A mention is a WHOLE
 // occurrence of it anywhere in a bubble's prose: an inline code span whose

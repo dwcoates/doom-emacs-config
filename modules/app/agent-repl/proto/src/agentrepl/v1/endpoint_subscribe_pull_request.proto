@@ -105,9 +105,9 @@ message SubscribePullRequestError {
   oneof cause {
     // The subscriber is not in the daemon's registry.
     SubscribePullRequestUnknownSubscriber unknown_subscriber = 1;
-    // The subscriber is closed: it runs no agent to tell, and a close is
-    // what ends a subscription, so one taken while closed would never end.
-    SubscribePullRequestSubscriberClosed subscriber_closed = 2;
+    // The subscriber is finished: it runs no agent to tell, and a finish is
+    // what ends a subscription, so one taken while finished would never end.
+    SubscribePullRequestSubscriberFinished subscriber_finished = 2;
     // `text` names no pull request.
     SubscribePullRequestUnparsable unparsable = 3;
     // The pull request could not be read, so its standing to subscribe from
@@ -119,8 +119,8 @@ message SubscribePullRequestError {
 // The subscriber id is not in the daemon's registry. DELIBERATELY EMPTY.
 message SubscribePullRequestUnknownSubscriber {}
 
-// The subscriber is closed. DELIBERATELY EMPTY.
-message SubscribePullRequestSubscriberClosed {}
+// The subscriber is finished. DELIBERATELY EMPTY.
+message SubscribePullRequestSubscriberFinished {}
 
 // The text names no pull request.
 message SubscribePullRequestUnparsable {

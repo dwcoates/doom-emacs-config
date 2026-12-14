@@ -275,7 +275,7 @@ type SetWorkspaceOneShotError struct {
 	//
 	//	*SetWorkspaceOneShotError_UnknownWorkspace
 	//	*SetWorkspaceOneShotError_WorkspaceRefMismatch
-	//	*SetWorkspaceOneShotError_Closed
+	//	*SetWorkspaceOneShotError_Finished
 	//	*SetWorkspaceOneShotError_NoCreationJob
 	//	*SetWorkspaceOneShotError_RequesterMayNotSet
 	//	*SetWorkspaceOneShotError_MainWorkspace
@@ -339,10 +339,10 @@ func (x *SetWorkspaceOneShotError) GetWorkspaceRefMismatch() *SetWorkspaceOneSho
 	return nil
 }
 
-func (x *SetWorkspaceOneShotError) GetClosed() *SetWorkspaceOneShotClosed {
+func (x *SetWorkspaceOneShotError) GetFinished() *SetWorkspaceOneShotFinished {
 	if x != nil {
-		if x, ok := x.Cause.(*SetWorkspaceOneShotError_Closed); ok {
-			return x.Closed
+		if x, ok := x.Cause.(*SetWorkspaceOneShotError_Finished); ok {
+			return x.Finished
 		}
 	}
 	return nil
@@ -389,9 +389,9 @@ type SetWorkspaceOneShotError_WorkspaceRefMismatch struct {
 	WorkspaceRefMismatch *SetWorkspaceOneShotWorkspaceRefMismatch `protobuf:"bytes,2,opt,name=workspace_ref_mismatch,json=workspaceRefMismatch,proto3,oneof"`
 }
 
-type SetWorkspaceOneShotError_Closed struct {
-	// The workspace is closed.
-	Closed *SetWorkspaceOneShotClosed `protobuf:"bytes,3,opt,name=closed,proto3,oneof"`
+type SetWorkspaceOneShotError_Finished struct {
+	// The workspace is finished.
+	Finished *SetWorkspaceOneShotFinished `protobuf:"bytes,3,opt,name=finished,proto3,oneof"`
 }
 
 type SetWorkspaceOneShotError_NoCreationJob struct {
@@ -419,7 +419,7 @@ func (*SetWorkspaceOneShotError_UnknownWorkspace) isSetWorkspaceOneShotError_Cau
 
 func (*SetWorkspaceOneShotError_WorkspaceRefMismatch) isSetWorkspaceOneShotError_Cause() {}
 
-func (*SetWorkspaceOneShotError_Closed) isSetWorkspaceOneShotError_Cause() {}
+func (*SetWorkspaceOneShotError_Finished) isSetWorkspaceOneShotError_Cause() {}
 
 func (*SetWorkspaceOneShotError_NoCreationJob) isSetWorkspaceOneShotError_Cause() {}
 
@@ -508,26 +508,26 @@ func (x *SetWorkspaceOneShotWorkspaceRefMismatch) GetRegistryDir() string {
 	return ""
 }
 
-type SetWorkspaceOneShotClosed struct {
+type SetWorkspaceOneShotFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SetWorkspaceOneShotClosed) Reset() {
-	*x = SetWorkspaceOneShotClosed{}
+func (x *SetWorkspaceOneShotFinished) Reset() {
+	*x = SetWorkspaceOneShotFinished{}
 	mi := &file_agentrepl_v1_endpoint_set_workspace_one_shot_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SetWorkspaceOneShotClosed) String() string {
+func (x *SetWorkspaceOneShotFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SetWorkspaceOneShotClosed) ProtoMessage() {}
+func (*SetWorkspaceOneShotFinished) ProtoMessage() {}
 
-func (x *SetWorkspaceOneShotClosed) ProtoReflect() protoreflect.Message {
+func (x *SetWorkspaceOneShotFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_set_workspace_one_shot_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -539,8 +539,8 @@ func (x *SetWorkspaceOneShotClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SetWorkspaceOneShotClosed.ProtoReflect.Descriptor instead.
-func (*SetWorkspaceOneShotClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use SetWorkspaceOneShotFinished.ProtoReflect.Descriptor instead.
+func (*SetWorkspaceOneShotFinished) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_set_workspace_one_shot_proto_rawDescGZIP(), []int{6}
 }
 
@@ -670,19 +670,19 @@ const file_agentrepl_v1_endpoint_set_workspace_one_shot_proto_rawDesc = "" +
 	"\x1aSetWorkspaceOneShotSuccess\x126\n" +
 	"\x14completion_directive\x18\x01 \x01(\tH\x00R\x13completionDirective\x88\x01\x01\x12'\n" +
 	"\x0froster_revision\x18\x02 \x01(\x04R\x0erosterRevisionB\x17\n" +
-	"\x15_completion_directive\"\xfd\x04\n" +
+	"\x15_completion_directive\"\x83\x05\n" +
 	"\x18SetWorkspaceOneShotError\x12`\n" +
 	"\x11unknown_workspace\x18\x01 \x01(\v21.agentrepl.v1.SetWorkspaceOneShotUnknownWorkspaceH\x00R\x10unknownWorkspace\x12m\n" +
-	"\x16workspace_ref_mismatch\x18\x02 \x01(\v25.agentrepl.v1.SetWorkspaceOneShotWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12A\n" +
-	"\x06closed\x18\x03 \x01(\v2'.agentrepl.v1.SetWorkspaceOneShotClosedH\x00R\x06closed\x12X\n" +
+	"\x16workspace_ref_mismatch\x18\x02 \x01(\v25.agentrepl.v1.SetWorkspaceOneShotWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12G\n" +
+	"\bfinished\x18\x03 \x01(\v2).agentrepl.v1.SetWorkspaceOneShotFinishedH\x00R\bfinished\x12X\n" +
 	"\x0fno_creation_job\x18\x04 \x01(\v2..agentrepl.v1.SetWorkspaceOneShotNoCreationJobH\x00R\rnoCreationJob\x12h\n" +
 	"\x15requester_may_not_set\x18\x06 \x01(\v23.agentrepl.v1.SetWorkspaceOneShotRequesterMayNotSetH\x00R\x12requesterMayNotSet\x12W\n" +
 	"\x0emain_workspace\x18\b \x01(\v2..agentrepl.v1.SetWorkspaceOneShotMainWorkspaceH\x00R\rmainWorkspaceB\a\n" +
 	"\x05causeJ\x04\b\a\x10\bJ\x04\b\x05\x10\x06R\x0epolicy_missingR\vowner_lands\"%\n" +
 	"#SetWorkspaceOneShotUnknownWorkspace\"L\n" +
 	"'SetWorkspaceOneShotWorkspaceRefMismatch\x12!\n" +
-	"\fregistry_dir\x18\x01 \x01(\tR\vregistryDir\"\x1b\n" +
-	"\x19SetWorkspaceOneShotClosed\"\"\n" +
+	"\fregistry_dir\x18\x01 \x01(\tR\vregistryDir\"\x1d\n" +
+	"\x1bSetWorkspaceOneShotFinished\"\"\n" +
 	" SetWorkspaceOneShotNoCreationJob\"'\n" +
 	"%SetWorkspaceOneShotRequesterMayNotSet\"\"\n" +
 	" SetWorkspaceOneShotMainWorkspaceB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
@@ -707,7 +707,7 @@ var file_agentrepl_v1_endpoint_set_workspace_one_shot_proto_goTypes = []any{
 	(*SetWorkspaceOneShotError)(nil),                // 3: agentrepl.v1.SetWorkspaceOneShotError
 	(*SetWorkspaceOneShotUnknownWorkspace)(nil),     // 4: agentrepl.v1.SetWorkspaceOneShotUnknownWorkspace
 	(*SetWorkspaceOneShotWorkspaceRefMismatch)(nil), // 5: agentrepl.v1.SetWorkspaceOneShotWorkspaceRefMismatch
-	(*SetWorkspaceOneShotClosed)(nil),               // 6: agentrepl.v1.SetWorkspaceOneShotClosed
+	(*SetWorkspaceOneShotFinished)(nil),             // 6: agentrepl.v1.SetWorkspaceOneShotFinished
 	(*SetWorkspaceOneShotNoCreationJob)(nil),        // 7: agentrepl.v1.SetWorkspaceOneShotNoCreationJob
 	(*SetWorkspaceOneShotRequesterMayNotSet)(nil),   // 8: agentrepl.v1.SetWorkspaceOneShotRequesterMayNotSet
 	(*SetWorkspaceOneShotMainWorkspace)(nil),        // 9: agentrepl.v1.SetWorkspaceOneShotMainWorkspace
@@ -721,7 +721,7 @@ var file_agentrepl_v1_endpoint_set_workspace_one_shot_proto_depIdxs = []int32{
 	3,  // 3: agentrepl.v1.SetWorkspaceOneShotResponse.error:type_name -> agentrepl.v1.SetWorkspaceOneShotError
 	4,  // 4: agentrepl.v1.SetWorkspaceOneShotError.unknown_workspace:type_name -> agentrepl.v1.SetWorkspaceOneShotUnknownWorkspace
 	5,  // 5: agentrepl.v1.SetWorkspaceOneShotError.workspace_ref_mismatch:type_name -> agentrepl.v1.SetWorkspaceOneShotWorkspaceRefMismatch
-	6,  // 6: agentrepl.v1.SetWorkspaceOneShotError.closed:type_name -> agentrepl.v1.SetWorkspaceOneShotClosed
+	6,  // 6: agentrepl.v1.SetWorkspaceOneShotError.finished:type_name -> agentrepl.v1.SetWorkspaceOneShotFinished
 	7,  // 7: agentrepl.v1.SetWorkspaceOneShotError.no_creation_job:type_name -> agentrepl.v1.SetWorkspaceOneShotNoCreationJob
 	8,  // 8: agentrepl.v1.SetWorkspaceOneShotError.requester_may_not_set:type_name -> agentrepl.v1.SetWorkspaceOneShotRequesterMayNotSet
 	9,  // 9: agentrepl.v1.SetWorkspaceOneShotError.main_workspace:type_name -> agentrepl.v1.SetWorkspaceOneShotMainWorkspace
@@ -746,7 +746,7 @@ func file_agentrepl_v1_endpoint_set_workspace_one_shot_proto_init() {
 	file_agentrepl_v1_endpoint_set_workspace_one_shot_proto_msgTypes[3].OneofWrappers = []any{
 		(*SetWorkspaceOneShotError_UnknownWorkspace)(nil),
 		(*SetWorkspaceOneShotError_WorkspaceRefMismatch)(nil),
-		(*SetWorkspaceOneShotError_Closed)(nil),
+		(*SetWorkspaceOneShotError_Finished)(nil),
 		(*SetWorkspaceOneShotError_NoCreationJob)(nil),
 		(*SetWorkspaceOneShotError_RequesterMayNotSet)(nil),
 		(*SetWorkspaceOneShotError_MainWorkspace)(nil),

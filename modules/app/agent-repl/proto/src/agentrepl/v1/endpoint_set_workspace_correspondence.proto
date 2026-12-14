@@ -68,8 +68,8 @@ message SetWorkspaceCorrespondenceError {
     SetWorkspaceCorrespondenceUnknownWorkspace unknown_workspace = 1;
     // The echoed dir disagrees with the registry's dir for this id.
     SetWorkspaceCorrespondenceWorkspaceRefMismatch workspace_ref_mismatch = 2;
-    // The workspace is closed: it runs no agent to wait.
-    SetWorkspaceCorrespondenceClosed closed = 3;
+    // The workspace is finished: it runs no agent to wait.
+    SetWorkspaceCorrespondenceFinished finished = 3;
     // The awaited workspace is not registered, or is the marked workspace.
     SetWorkspaceCorrespondenceUnknownAwaited unknown_awaited = 4;
     // The requester is neither the workspace nor the user.
@@ -81,7 +81,7 @@ message SetWorkspaceCorrespondenceWorkspaceRefMismatch {
   // The dir the registry holds for this id.
   string registry_dir = 1;
 }
-message SetWorkspaceCorrespondenceClosed {}
+message SetWorkspaceCorrespondenceFinished {}
 message SetWorkspaceCorrespondenceUnknownAwaited {
   // The awaited workspace as the request named it.
   workspace.v1.WorkspaceRef awaited = 1;

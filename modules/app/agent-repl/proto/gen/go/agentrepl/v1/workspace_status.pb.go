@@ -94,10 +94,11 @@ type WorkspaceStatus struct {
 	// (`standing`'s activity arm). UNSET while none stands: a new workspace, or
 	// one whose /clear dropped it.
 	TurnActivity *string `protobuf:"bytes,19,opt,name=turn_activity,json=turnActivity,proto3,oneof" json:"turn_activity,omitempty"`
-	// The workspace's standing close request (CloseWorkspaceRequest.stand),
-	// UNSET while none stands. While it is set, the daemon closes the workspace
-	// as soon as nothing blocks the close, unless it is withdrawn first.
-	CloseRequest  *WorkspaceStatusCloseRequest `protobuf:"bytes,17,opt,name=close_request,json=closeRequest,proto3,oneof" json:"close_request,omitempty"`
+	// The workspace's standing finish request (FinishWorkspaceDelivered.stand,
+	// FinishWorkspaceAbandoned.stand), UNSET while none stands. While it is
+	// set, the daemon finishes the workspace as soon as nothing blocks the
+	// finish, unless it is withdrawn first.
+	FinishRequest *WorkspaceStatusFinishRequest `protobuf:"bytes,17,opt,name=finish_request,json=finishRequest,proto3,oneof" json:"finish_request,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -251,45 +252,55 @@ func (x *WorkspaceStatus) GetTurnActivity() string {
 	return ""
 }
 
-func (x *WorkspaceStatus) GetCloseRequest() *WorkspaceStatusCloseRequest {
+func (x *WorkspaceStatus) GetFinishRequest() *WorkspaceStatusFinishRequest {
 	if x != nil {
-		return x.CloseRequest
+		return x.FinishRequest
 	}
 	return nil
 }
 
-// A standing close request: who asked, when, and what it waits on now.
-type WorkspaceStatusCloseRequest struct {
+// A standing finish request: who asked, when, how the work ended, and what it
+// waits on now.
+type WorkspaceStatusFinishRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// When the request was registered, in epoch milliseconds.
 	RequestedAtMs int64 `protobuf:"varint,1,opt,name=requested_at_ms,json=requestedAtMs,proto3" json:"requested_at_ms,omitempty"`
-	// THE ARM IS WHO ASKED. The close it carries out is recorded as theirs.
+	// THE ARM IS WHO ASKED. The finish it carries out is recorded as theirs.
 	//
 	// Types that are valid to be assigned to RequestedBy:
 	//
-	//	*WorkspaceStatusCloseRequest_User
-	//	*WorkspaceStatusCloseRequest_Agent
-	RequestedBy isWorkspaceStatusCloseRequest_RequestedBy `protobuf_oneof:"requested_by"`
-	// What blocks the close as the status is read.
-	Waits         *WorkspaceCloseWaits `protobuf:"bytes,4,opt,name=waits,proto3" json:"waits,omitempty"`
+	//	*WorkspaceStatusFinishRequest_User
+	//	*WorkspaceStatusFinishRequest_Agent
+	RequestedBy isWorkspaceStatusFinishRequest_RequestedBy `protobuf_oneof:"requested_by"`
+	// What blocks the finish as the status is read.
+	Waits *WorkspaceFinishWaits `protobuf:"bytes,4,opt,name=waits,proto3" json:"waits,omitempty"`
+	// THE ARM IS THE OUTCOME the finish records when it is carried out. A
+	// standing request is only ever a delivered or an abandoned finish: a
+	// landing waits in its merge queue instead.
+	//
+	// Types that are valid to be assigned to Outcome:
+	//
+	//	*WorkspaceStatusFinishRequest_Delivered
+	//	*WorkspaceStatusFinishRequest_Abandoned
+	Outcome       isWorkspaceStatusFinishRequest_Outcome `protobuf_oneof:"outcome"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *WorkspaceStatusCloseRequest) Reset() {
-	*x = WorkspaceStatusCloseRequest{}
+func (x *WorkspaceStatusFinishRequest) Reset() {
+	*x = WorkspaceStatusFinishRequest{}
 	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *WorkspaceStatusCloseRequest) String() string {
+func (x *WorkspaceStatusFinishRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*WorkspaceStatusCloseRequest) ProtoMessage() {}
+func (*WorkspaceStatusFinishRequest) ProtoMessage() {}
 
-func (x *WorkspaceStatusCloseRequest) ProtoReflect() protoreflect.Message {
+func (x *WorkspaceStatusFinishRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -301,89 +312,132 @@ func (x *WorkspaceStatusCloseRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use WorkspaceStatusCloseRequest.ProtoReflect.Descriptor instead.
-func (*WorkspaceStatusCloseRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use WorkspaceStatusFinishRequest.ProtoReflect.Descriptor instead.
+func (*WorkspaceStatusFinishRequest) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *WorkspaceStatusCloseRequest) GetRequestedAtMs() int64 {
+func (x *WorkspaceStatusFinishRequest) GetRequestedAtMs() int64 {
 	if x != nil {
 		return x.RequestedAtMs
 	}
 	return 0
 }
 
-func (x *WorkspaceStatusCloseRequest) GetRequestedBy() isWorkspaceStatusCloseRequest_RequestedBy {
+func (x *WorkspaceStatusFinishRequest) GetRequestedBy() isWorkspaceStatusFinishRequest_RequestedBy {
 	if x != nil {
 		return x.RequestedBy
 	}
 	return nil
 }
 
-func (x *WorkspaceStatusCloseRequest) GetUser() *WorkspaceStatusCloseRequestByUser {
+func (x *WorkspaceStatusFinishRequest) GetUser() *WorkspaceStatusFinishRequestByUser {
 	if x != nil {
-		if x, ok := x.RequestedBy.(*WorkspaceStatusCloseRequest_User); ok {
+		if x, ok := x.RequestedBy.(*WorkspaceStatusFinishRequest_User); ok {
 			return x.User
 		}
 	}
 	return nil
 }
 
-func (x *WorkspaceStatusCloseRequest) GetAgent() *WorkspaceStatusCloseRequestByAgent {
+func (x *WorkspaceStatusFinishRequest) GetAgent() *WorkspaceStatusFinishRequestByAgent {
 	if x != nil {
-		if x, ok := x.RequestedBy.(*WorkspaceStatusCloseRequest_Agent); ok {
+		if x, ok := x.RequestedBy.(*WorkspaceStatusFinishRequest_Agent); ok {
 			return x.Agent
 		}
 	}
 	return nil
 }
 
-func (x *WorkspaceStatusCloseRequest) GetWaits() *WorkspaceCloseWaits {
+func (x *WorkspaceStatusFinishRequest) GetWaits() *WorkspaceFinishWaits {
 	if x != nil {
 		return x.Waits
 	}
 	return nil
 }
 
-type isWorkspaceStatusCloseRequest_RequestedBy interface {
-	isWorkspaceStatusCloseRequest_RequestedBy()
+func (x *WorkspaceStatusFinishRequest) GetOutcome() isWorkspaceStatusFinishRequest_Outcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return nil
 }
 
-type WorkspaceStatusCloseRequest_User struct {
+func (x *WorkspaceStatusFinishRequest) GetDelivered() *WorkspaceStatusFinishRequestDelivered {
+	if x != nil {
+		if x, ok := x.Outcome.(*WorkspaceStatusFinishRequest_Delivered); ok {
+			return x.Delivered
+		}
+	}
+	return nil
+}
+
+func (x *WorkspaceStatusFinishRequest) GetAbandoned() *WorkspaceStatusFinishRequestAbandoned {
+	if x != nil {
+		if x, ok := x.Outcome.(*WorkspaceStatusFinishRequest_Abandoned); ok {
+			return x.Abandoned
+		}
+	}
+	return nil
+}
+
+type isWorkspaceStatusFinishRequest_RequestedBy interface {
+	isWorkspaceStatusFinishRequest_RequestedBy()
+}
+
+type WorkspaceStatusFinishRequest_User struct {
 	// The user asked.
-	User *WorkspaceStatusCloseRequestByUser `protobuf:"bytes,2,opt,name=user,proto3,oneof"`
+	User *WorkspaceStatusFinishRequestByUser `protobuf:"bytes,2,opt,name=user,proto3,oneof"`
 }
 
-type WorkspaceStatusCloseRequest_Agent struct {
+type WorkspaceStatusFinishRequest_Agent struct {
 	// An agent asked: the workspace's own, or another workspace's.
-	Agent *WorkspaceStatusCloseRequestByAgent `protobuf:"bytes,3,opt,name=agent,proto3,oneof"`
+	Agent *WorkspaceStatusFinishRequestByAgent `protobuf:"bytes,3,opt,name=agent,proto3,oneof"`
 }
 
-func (*WorkspaceStatusCloseRequest_User) isWorkspaceStatusCloseRequest_RequestedBy() {}
+func (*WorkspaceStatusFinishRequest_User) isWorkspaceStatusFinishRequest_RequestedBy() {}
 
-func (*WorkspaceStatusCloseRequest_Agent) isWorkspaceStatusCloseRequest_RequestedBy() {}
+func (*WorkspaceStatusFinishRequest_Agent) isWorkspaceStatusFinishRequest_RequestedBy() {}
+
+type isWorkspaceStatusFinishRequest_Outcome interface {
+	isWorkspaceStatusFinishRequest_Outcome()
+}
+
+type WorkspaceStatusFinishRequest_Delivered struct {
+	// The work is delivered with nothing to land.
+	Delivered *WorkspaceStatusFinishRequestDelivered `protobuf:"bytes,5,opt,name=delivered,proto3,oneof"`
+}
+
+type WorkspaceStatusFinishRequest_Abandoned struct {
+	// The work is abandoned.
+	Abandoned *WorkspaceStatusFinishRequestAbandoned `protobuf:"bytes,6,opt,name=abandoned,proto3,oneof"`
+}
+
+func (*WorkspaceStatusFinishRequest_Delivered) isWorkspaceStatusFinishRequest_Outcome() {}
+
+func (*WorkspaceStatusFinishRequest_Abandoned) isWorkspaceStatusFinishRequest_Outcome() {}
 
 // The user registered the request. No fields.
-type WorkspaceStatusCloseRequestByUser struct {
+type WorkspaceStatusFinishRequestByUser struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *WorkspaceStatusCloseRequestByUser) Reset() {
-	*x = WorkspaceStatusCloseRequestByUser{}
+func (x *WorkspaceStatusFinishRequestByUser) Reset() {
+	*x = WorkspaceStatusFinishRequestByUser{}
 	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *WorkspaceStatusCloseRequestByUser) String() string {
+func (x *WorkspaceStatusFinishRequestByUser) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*WorkspaceStatusCloseRequestByUser) ProtoMessage() {}
+func (*WorkspaceStatusFinishRequestByUser) ProtoMessage() {}
 
-func (x *WorkspaceStatusCloseRequestByUser) ProtoReflect() protoreflect.Message {
+func (x *WorkspaceStatusFinishRequestByUser) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -395,33 +449,33 @@ func (x *WorkspaceStatusCloseRequestByUser) ProtoReflect() protoreflect.Message 
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use WorkspaceStatusCloseRequestByUser.ProtoReflect.Descriptor instead.
-func (*WorkspaceStatusCloseRequestByUser) Descriptor() ([]byte, []int) {
+// Deprecated: Use WorkspaceStatusFinishRequestByUser.ProtoReflect.Descriptor instead.
+func (*WorkspaceStatusFinishRequestByUser) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{2}
 }
 
 // An agent registered the request. No fields: the daemon records that an
 // agent asked, not which.
-type WorkspaceStatusCloseRequestByAgent struct {
+type WorkspaceStatusFinishRequestByAgent struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *WorkspaceStatusCloseRequestByAgent) Reset() {
-	*x = WorkspaceStatusCloseRequestByAgent{}
+func (x *WorkspaceStatusFinishRequestByAgent) Reset() {
+	*x = WorkspaceStatusFinishRequestByAgent{}
 	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *WorkspaceStatusCloseRequestByAgent) String() string {
+func (x *WorkspaceStatusFinishRequestByAgent) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*WorkspaceStatusCloseRequestByAgent) ProtoMessage() {}
+func (*WorkspaceStatusFinishRequestByAgent) ProtoMessage() {}
 
-func (x *WorkspaceStatusCloseRequestByAgent) ProtoReflect() protoreflect.Message {
+func (x *WorkspaceStatusFinishRequestByAgent) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -433,9 +487,83 @@ func (x *WorkspaceStatusCloseRequestByAgent) ProtoReflect() protoreflect.Message
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use WorkspaceStatusCloseRequestByAgent.ProtoReflect.Descriptor instead.
-func (*WorkspaceStatusCloseRequestByAgent) Descriptor() ([]byte, []int) {
+// Deprecated: Use WorkspaceStatusFinishRequestByAgent.ProtoReflect.Descriptor instead.
+func (*WorkspaceStatusFinishRequestByAgent) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{3}
+}
+
+// The standing finish records the work as delivered. No fields.
+type WorkspaceStatusFinishRequestDelivered struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkspaceStatusFinishRequestDelivered) Reset() {
+	*x = WorkspaceStatusFinishRequestDelivered{}
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspaceStatusFinishRequestDelivered) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspaceStatusFinishRequestDelivered) ProtoMessage() {}
+
+func (x *WorkspaceStatusFinishRequestDelivered) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspaceStatusFinishRequestDelivered.ProtoReflect.Descriptor instead.
+func (*WorkspaceStatusFinishRequestDelivered) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{4}
+}
+
+// The standing finish records the work as abandoned. No fields.
+type WorkspaceStatusFinishRequestAbandoned struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkspaceStatusFinishRequestAbandoned) Reset() {
+	*x = WorkspaceStatusFinishRequestAbandoned{}
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspaceStatusFinishRequestAbandoned) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspaceStatusFinishRequestAbandoned) ProtoMessage() {}
+
+func (x *WorkspaceStatusFinishRequestAbandoned) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspaceStatusFinishRequestAbandoned.ProtoReflect.Descriptor instead.
+func (*WorkspaceStatusFinishRequestAbandoned) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{5}
 }
 
 // How a workspace stands to other work.
@@ -454,7 +582,7 @@ type WorkspaceStatusRelationship struct {
 
 func (x *WorkspaceStatusRelationship) Reset() {
 	*x = WorkspaceStatusRelationship{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[4]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -466,7 +594,7 @@ func (x *WorkspaceStatusRelationship) String() string {
 func (*WorkspaceStatusRelationship) ProtoMessage() {}
 
 func (x *WorkspaceStatusRelationship) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[4]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -479,7 +607,7 @@ func (x *WorkspaceStatusRelationship) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceStatusRelationship.ProtoReflect.Descriptor instead.
 func (*WorkspaceStatusRelationship) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{4}
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *WorkspaceStatusRelationship) GetKind() isWorkspaceStatusRelationship_Kind {
@@ -536,7 +664,7 @@ type WorkspaceStatusRelationshipChild struct {
 
 func (x *WorkspaceStatusRelationshipChild) Reset() {
 	*x = WorkspaceStatusRelationshipChild{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -548,7 +676,7 @@ func (x *WorkspaceStatusRelationshipChild) String() string {
 func (*WorkspaceStatusRelationshipChild) ProtoMessage() {}
 
 func (x *WorkspaceStatusRelationshipChild) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -561,7 +689,7 @@ func (x *WorkspaceStatusRelationshipChild) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceStatusRelationshipChild.ProtoReflect.Descriptor instead.
 func (*WorkspaceStatusRelationshipChild) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{5}
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *WorkspaceStatusRelationshipChild) GetParent() *v1.WorkspaceRef {
@@ -580,7 +708,7 @@ type WorkspaceStatusRelationshipPeer struct {
 
 func (x *WorkspaceStatusRelationshipPeer) Reset() {
 	*x = WorkspaceStatusRelationshipPeer{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -592,7 +720,7 @@ func (x *WorkspaceStatusRelationshipPeer) String() string {
 func (*WorkspaceStatusRelationshipPeer) ProtoMessage() {}
 
 func (x *WorkspaceStatusRelationshipPeer) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -605,7 +733,7 @@ func (x *WorkspaceStatusRelationshipPeer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceStatusRelationshipPeer.ProtoReflect.Descriptor instead.
 func (*WorkspaceStatusRelationshipPeer) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{6}
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{8}
 }
 
 // A workspace's owner.
@@ -619,7 +747,7 @@ type WorkspaceStatusOwner struct {
 
 func (x *WorkspaceStatusOwner) Reset() {
 	*x = WorkspaceStatusOwner{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -631,7 +759,7 @@ func (x *WorkspaceStatusOwner) String() string {
 func (*WorkspaceStatusOwner) ProtoMessage() {}
 
 func (x *WorkspaceStatusOwner) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -644,7 +772,7 @@ func (x *WorkspaceStatusOwner) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceStatusOwner.ProtoReflect.Descriptor instead.
 func (*WorkspaceStatusOwner) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{7}
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *WorkspaceStatusOwner) GetWorkspace() *v1.WorkspaceRef {
@@ -670,7 +798,7 @@ type WorkspaceStatusMergeTarget struct {
 
 func (x *WorkspaceStatusMergeTarget) Reset() {
 	*x = WorkspaceStatusMergeTarget{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -682,7 +810,7 @@ func (x *WorkspaceStatusMergeTarget) String() string {
 func (*WorkspaceStatusMergeTarget) ProtoMessage() {}
 
 func (x *WorkspaceStatusMergeTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -695,7 +823,7 @@ func (x *WorkspaceStatusMergeTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceStatusMergeTarget.ProtoReflect.Descriptor instead.
 func (*WorkspaceStatusMergeTarget) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{8}
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *WorkspaceStatusMergeTarget) GetTarget() isWorkspaceStatusMergeTarget_Target {
@@ -750,7 +878,7 @@ type WorkspaceStatusMergeTargetPrimary struct {
 
 func (x *WorkspaceStatusMergeTargetPrimary) Reset() {
 	*x = WorkspaceStatusMergeTargetPrimary{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -762,7 +890,7 @@ func (x *WorkspaceStatusMergeTargetPrimary) String() string {
 func (*WorkspaceStatusMergeTargetPrimary) ProtoMessage() {}
 
 func (x *WorkspaceStatusMergeTargetPrimary) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -775,7 +903,7 @@ func (x *WorkspaceStatusMergeTargetPrimary) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use WorkspaceStatusMergeTargetPrimary.ProtoReflect.Descriptor instead.
 func (*WorkspaceStatusMergeTargetPrimary) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{9}
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{11}
 }
 
 // Into a workspace's branch.
@@ -790,7 +918,7 @@ type WorkspaceStatusMergeTargetWorkspace struct {
 
 func (x *WorkspaceStatusMergeTargetWorkspace) Reset() {
 	*x = WorkspaceStatusMergeTargetWorkspace{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -802,7 +930,7 @@ func (x *WorkspaceStatusMergeTargetWorkspace) String() string {
 func (*WorkspaceStatusMergeTargetWorkspace) ProtoMessage() {}
 
 func (x *WorkspaceStatusMergeTargetWorkspace) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -815,7 +943,7 @@ func (x *WorkspaceStatusMergeTargetWorkspace) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use WorkspaceStatusMergeTargetWorkspace.ProtoReflect.Descriptor instead.
 func (*WorkspaceStatusMergeTargetWorkspace) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{10}
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *WorkspaceStatusMergeTargetWorkspace) GetWorkspace() *v1.WorkspaceRef {
@@ -833,7 +961,7 @@ type WorkspaceStatusStanding struct {
 	// Types that are valid to be assigned to Standing:
 	//
 	//	*WorkspaceStatusStanding_Open
-	//	*WorkspaceStatusStanding_Closed
+	//	*WorkspaceStatusStanding_Finished
 	Standing      isWorkspaceStatusStanding_Standing `protobuf_oneof:"standing"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -841,7 +969,7 @@ type WorkspaceStatusStanding struct {
 
 func (x *WorkspaceStatusStanding) Reset() {
 	*x = WorkspaceStatusStanding{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -853,7 +981,7 @@ func (x *WorkspaceStatusStanding) String() string {
 func (*WorkspaceStatusStanding) ProtoMessage() {}
 
 func (x *WorkspaceStatusStanding) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -866,7 +994,7 @@ func (x *WorkspaceStatusStanding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceStatusStanding.ProtoReflect.Descriptor instead.
 func (*WorkspaceStatusStanding) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{11}
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *WorkspaceStatusStanding) GetStanding() isWorkspaceStatusStanding_Standing {
@@ -885,10 +1013,10 @@ func (x *WorkspaceStatusStanding) GetOpen() *WorkspaceStatusOpen {
 	return nil
 }
 
-func (x *WorkspaceStatusStanding) GetClosed() *WorkspaceStatusClosed {
+func (x *WorkspaceStatusStanding) GetFinished() *WorkspaceStatusFinished {
 	if x != nil {
-		if x, ok := x.Standing.(*WorkspaceStatusStanding_Closed); ok {
-			return x.Closed
+		if x, ok := x.Standing.(*WorkspaceStatusStanding_Finished); ok {
+			return x.Finished
 		}
 	}
 	return nil
@@ -903,15 +1031,15 @@ type WorkspaceStatusStanding_Open struct {
 	Open *WorkspaceStatusOpen `protobuf:"bytes,1,opt,name=open,proto3,oneof"`
 }
 
-type WorkspaceStatusStanding_Closed struct {
-	// Closed: no session runs, and nothing it was asked to do proceeds until
+type WorkspaceStatusStanding_Finished struct {
+	// Finished: no session runs, and nothing it was asked to do proceeds until
 	// it is opened.
-	Closed *WorkspaceStatusClosed `protobuf:"bytes,2,opt,name=closed,proto3,oneof"`
+	Finished *WorkspaceStatusFinished `protobuf:"bytes,2,opt,name=finished,proto3,oneof"`
 }
 
 func (*WorkspaceStatusStanding_Open) isWorkspaceStatusStanding_Standing() {}
 
-func (*WorkspaceStatusStanding_Closed) isWorkspaceStatusStanding_Standing() {}
+func (*WorkspaceStatusStanding_Finished) isWorkspaceStatusStanding_Standing() {}
 
 // An open workspace.
 type WorkspaceStatusOpen struct {
@@ -924,7 +1052,7 @@ type WorkspaceStatusOpen struct {
 
 func (x *WorkspaceStatusOpen) Reset() {
 	*x = WorkspaceStatusOpen{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[12]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -936,7 +1064,7 @@ func (x *WorkspaceStatusOpen) String() string {
 func (*WorkspaceStatusOpen) ProtoMessage() {}
 
 func (x *WorkspaceStatusOpen) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[12]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -949,7 +1077,7 @@ func (x *WorkspaceStatusOpen) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceStatusOpen.ProtoReflect.Descriptor instead.
 func (*WorkspaceStatusOpen) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{12}
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *WorkspaceStatusOpen) GetActivity() *WorkspaceStatusActivity {
@@ -959,28 +1087,28 @@ func (x *WorkspaceStatusOpen) GetActivity() *WorkspaceStatusActivity {
 	return nil
 }
 
-// A closed workspace. No fields.
-type WorkspaceStatusClosed struct {
+// A finished workspace. No fields.
+type WorkspaceStatusFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *WorkspaceStatusClosed) Reset() {
-	*x = WorkspaceStatusClosed{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[13]
+func (x *WorkspaceStatusFinished) Reset() {
+	*x = WorkspaceStatusFinished{}
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *WorkspaceStatusClosed) String() string {
+func (x *WorkspaceStatusFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*WorkspaceStatusClosed) ProtoMessage() {}
+func (*WorkspaceStatusFinished) ProtoMessage() {}
 
-func (x *WorkspaceStatusClosed) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[13]
+func (x *WorkspaceStatusFinished) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -991,9 +1119,9 @@ func (x *WorkspaceStatusClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use WorkspaceStatusClosed.ProtoReflect.Descriptor instead.
-func (*WorkspaceStatusClosed) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{13}
+// Deprecated: Use WorkspaceStatusFinished.ProtoReflect.Descriptor instead.
+func (*WorkspaceStatusFinished) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{15}
 }
 
 // What an open workspace's session is doing, as the footer would say it.
@@ -1017,7 +1145,7 @@ type WorkspaceStatusActivity struct {
 
 func (x *WorkspaceStatusActivity) Reset() {
 	*x = WorkspaceStatusActivity{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1029,7 +1157,7 @@ func (x *WorkspaceStatusActivity) String() string {
 func (*WorkspaceStatusActivity) ProtoMessage() {}
 
 func (x *WorkspaceStatusActivity) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1042,7 +1170,7 @@ func (x *WorkspaceStatusActivity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceStatusActivity.ProtoReflect.Descriptor instead.
 func (*WorkspaceStatusActivity) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{14}
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *WorkspaceStatusActivity) GetActivity() isWorkspaceStatusActivity_Activity {
@@ -1183,7 +1311,7 @@ type WorkspaceStatusActivityStarting struct {
 
 func (x *WorkspaceStatusActivityStarting) Reset() {
 	*x = WorkspaceStatusActivityStarting{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[15]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1195,7 +1323,7 @@ func (x *WorkspaceStatusActivityStarting) String() string {
 func (*WorkspaceStatusActivityStarting) ProtoMessage() {}
 
 func (x *WorkspaceStatusActivityStarting) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[15]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1208,7 +1336,7 @@ func (x *WorkspaceStatusActivityStarting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceStatusActivityStarting.ProtoReflect.Descriptor instead.
 func (*WorkspaceStatusActivityStarting) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{15}
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{17}
 }
 
 // Idle. No fields.
@@ -1220,7 +1348,7 @@ type WorkspaceStatusActivityIdle struct {
 
 func (x *WorkspaceStatusActivityIdle) Reset() {
 	*x = WorkspaceStatusActivityIdle{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[16]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1232,7 +1360,7 @@ func (x *WorkspaceStatusActivityIdle) String() string {
 func (*WorkspaceStatusActivityIdle) ProtoMessage() {}
 
 func (x *WorkspaceStatusActivityIdle) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[16]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1245,7 +1373,7 @@ func (x *WorkspaceStatusActivityIdle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceStatusActivityIdle.ProtoReflect.Descriptor instead.
 func (*WorkspaceStatusActivityIdle) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{16}
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{18}
 }
 
 // A turn is running. No fields.
@@ -1257,7 +1385,7 @@ type WorkspaceStatusActivityTurnRunning struct {
 
 func (x *WorkspaceStatusActivityTurnRunning) Reset() {
 	*x = WorkspaceStatusActivityTurnRunning{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[17]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1269,7 +1397,7 @@ func (x *WorkspaceStatusActivityTurnRunning) String() string {
 func (*WorkspaceStatusActivityTurnRunning) ProtoMessage() {}
 
 func (x *WorkspaceStatusActivityTurnRunning) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[17]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1282,7 +1410,7 @@ func (x *WorkspaceStatusActivityTurnRunning) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use WorkspaceStatusActivityTurnRunning.ProtoReflect.Descriptor instead.
 func (*WorkspaceStatusActivityTurnRunning) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{17}
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{19}
 }
 
 // Waiting on the user.
@@ -1301,7 +1429,7 @@ type WorkspaceStatusActivityNeedsInput struct {
 
 func (x *WorkspaceStatusActivityNeedsInput) Reset() {
 	*x = WorkspaceStatusActivityNeedsInput{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1313,7 +1441,7 @@ func (x *WorkspaceStatusActivityNeedsInput) String() string {
 func (*WorkspaceStatusActivityNeedsInput) ProtoMessage() {}
 
 func (x *WorkspaceStatusActivityNeedsInput) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1326,7 +1454,7 @@ func (x *WorkspaceStatusActivityNeedsInput) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use WorkspaceStatusActivityNeedsInput.ProtoReflect.Descriptor instead.
 func (*WorkspaceStatusActivityNeedsInput) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{18}
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *WorkspaceStatusActivityNeedsInput) GetAsk() isWorkspaceStatusActivityNeedsInput_Ask {
@@ -1381,7 +1509,7 @@ type WorkspaceStatusActivityNeedsInputQuestion struct {
 
 func (x *WorkspaceStatusActivityNeedsInputQuestion) Reset() {
 	*x = WorkspaceStatusActivityNeedsInputQuestion{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1393,7 +1521,7 @@ func (x *WorkspaceStatusActivityNeedsInputQuestion) String() string {
 func (*WorkspaceStatusActivityNeedsInputQuestion) ProtoMessage() {}
 
 func (x *WorkspaceStatusActivityNeedsInputQuestion) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1406,7 +1534,7 @@ func (x *WorkspaceStatusActivityNeedsInputQuestion) ProtoReflect() protoreflect.
 
 // Deprecated: Use WorkspaceStatusActivityNeedsInputQuestion.ProtoReflect.Descriptor instead.
 func (*WorkspaceStatusActivityNeedsInputQuestion) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{19}
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{21}
 }
 
 // A permission is open. No fields.
@@ -1418,7 +1546,7 @@ type WorkspaceStatusActivityNeedsInputPermission struct {
 
 func (x *WorkspaceStatusActivityNeedsInputPermission) Reset() {
 	*x = WorkspaceStatusActivityNeedsInputPermission{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[20]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1430,7 +1558,7 @@ func (x *WorkspaceStatusActivityNeedsInputPermission) String() string {
 func (*WorkspaceStatusActivityNeedsInputPermission) ProtoMessage() {}
 
 func (x *WorkspaceStatusActivityNeedsInputPermission) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[20]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1443,7 +1571,7 @@ func (x *WorkspaceStatusActivityNeedsInputPermission) ProtoReflect() protoreflec
 
 // Deprecated: Use WorkspaceStatusActivityNeedsInputPermission.ProtoReflect.Descriptor instead.
 func (*WorkspaceStatusActivityNeedsInputPermission) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{20}
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{22}
 }
 
 // Parked at the cold gate.
@@ -1458,7 +1586,7 @@ type WorkspaceStatusActivityColdGate struct {
 
 func (x *WorkspaceStatusActivityColdGate) Reset() {
 	*x = WorkspaceStatusActivityColdGate{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[21]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1470,7 +1598,7 @@ func (x *WorkspaceStatusActivityColdGate) String() string {
 func (*WorkspaceStatusActivityColdGate) ProtoMessage() {}
 
 func (x *WorkspaceStatusActivityColdGate) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[21]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1483,7 +1611,7 @@ func (x *WorkspaceStatusActivityColdGate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceStatusActivityColdGate.ProtoReflect.Descriptor instead.
 func (*WorkspaceStatusActivityColdGate) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{21}
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *WorkspaceStatusActivityColdGate) GetGate() *v11.FeedId {
@@ -1505,7 +1633,7 @@ type WorkspaceStatusActivityFault struct {
 
 func (x *WorkspaceStatusActivityFault) Reset() {
 	*x = WorkspaceStatusActivityFault{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[22]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1517,7 +1645,7 @@ func (x *WorkspaceStatusActivityFault) String() string {
 func (*WorkspaceStatusActivityFault) ProtoMessage() {}
 
 func (x *WorkspaceStatusActivityFault) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[22]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1530,7 +1658,7 @@ func (x *WorkspaceStatusActivityFault) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceStatusActivityFault.ProtoReflect.Descriptor instead.
 func (*WorkspaceStatusActivityFault) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{22}
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *WorkspaceStatusActivityFault) GetDescription() string {
@@ -1550,7 +1678,7 @@ type WorkspaceStatusActivityMerging struct {
 
 func (x *WorkspaceStatusActivityMerging) Reset() {
 	*x = WorkspaceStatusActivityMerging{}
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[23]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1562,7 +1690,7 @@ func (x *WorkspaceStatusActivityMerging) String() string {
 func (*WorkspaceStatusActivityMerging) ProtoMessage() {}
 
 func (x *WorkspaceStatusActivityMerging) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[23]
+	mi := &file_agentrepl_v1_workspace_status_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1575,14 +1703,14 @@ func (x *WorkspaceStatusActivityMerging) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceStatusActivityMerging.ProtoReflect.Descriptor instead.
 func (*WorkspaceStatusActivityMerging) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{23}
+	return file_agentrepl_v1_workspace_status_proto_rawDescGZIP(), []int{25}
 }
 
 var File_agentrepl_v1_workspace_status_proto protoreflect.FileDescriptor
 
 const file_agentrepl_v1_workspace_status_proto_rawDesc = "" +
 	"\n" +
-	"#agentrepl/v1/workspace_status.proto\x12\fagentrepl.v1\x1a\"agentrepl/v1/workspace_close.proto\x1a\"agentrepl/v1/workspace_links.proto\x1a\x16frontend/v1/feed.proto\x1a\x1cworkspace/v1/workspace.proto\"\xca\b\n" +
+	"#agentrepl/v1/workspace_status.proto\x12\fagentrepl.v1\x1a#agentrepl/v1/workspace_finish.proto\x1a\"agentrepl/v1/workspace_links.proto\x1a\x16frontend/v1/feed.proto\x1a\x1cworkspace/v1/workspace.proto\"\xce\b\n" +
 	"\x0fWorkspaceStatus\x128\n" +
 	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -1605,24 +1733,29 @@ const file_agentrepl_v1_workspace_status_proto_rawDesc = "" +
 	"\bchildren\x18\x0f \x03(\v2\x1a.workspace.v1.WorkspaceRefR\bchildren\x12&\n" +
 	"\flong_summary\x18\x12 \x01(\tH\x03R\vlongSummary\x88\x01\x01\x12(\n" +
 	"\rshort_summary\x18\x10 \x01(\tH\x04R\fshortSummary\x88\x01\x01\x12(\n" +
-	"\rturn_activity\x18\x13 \x01(\tH\x05R\fturnActivity\x88\x01\x01\x12S\n" +
-	"\rclose_request\x18\x11 \x01(\v2).agentrepl.v1.WorkspaceStatusCloseRequestH\x06R\fcloseRequest\x88\x01\x01B\v\n" +
+	"\rturn_activity\x18\x13 \x01(\tH\x05R\fturnActivity\x88\x01\x01\x12V\n" +
+	"\x0efinish_request\x18\x11 \x01(\v2*.agentrepl.v1.WorkspaceStatusFinishRequestH\x06R\rfinishRequest\x88\x01\x01B\v\n" +
 	"\t_awaitingB\b\n" +
 	"\x06_ownerB\r\n" +
 	"\v_created_byB\x0f\n" +
 	"\r_long_summaryB\x10\n" +
 	"\x0e_short_summaryB\x10\n" +
-	"\x0e_turn_activityB\x10\n" +
-	"\x0e_close_requestJ\x04\b\n" +
-	"\x10\vR\x0eprincipal_link\"\x9f\x02\n" +
-	"\x1bWorkspaceStatusCloseRequest\x12&\n" +
-	"\x0frequested_at_ms\x18\x01 \x01(\x03R\rrequestedAtMs\x12E\n" +
-	"\x04user\x18\x02 \x01(\v2/.agentrepl.v1.WorkspaceStatusCloseRequestByUserH\x00R\x04user\x12H\n" +
-	"\x05agent\x18\x03 \x01(\v20.agentrepl.v1.WorkspaceStatusCloseRequestByAgentH\x00R\x05agent\x127\n" +
-	"\x05waits\x18\x04 \x01(\v2!.agentrepl.v1.WorkspaceCloseWaitsR\x05waitsB\x0e\n" +
-	"\frequested_by\"#\n" +
-	"!WorkspaceStatusCloseRequestByUser\"$\n" +
-	"\"WorkspaceStatusCloseRequestByAgent\"\xb2\x01\n" +
+	"\x0e_turn_activityB\x11\n" +
+	"\x0f_finish_requestJ\x04\b\n" +
+	"\x10\vR\x0eprincipal_link\"\xd8\x03\n" +
+	"\x1cWorkspaceStatusFinishRequest\x12&\n" +
+	"\x0frequested_at_ms\x18\x01 \x01(\x03R\rrequestedAtMs\x12F\n" +
+	"\x04user\x18\x02 \x01(\v20.agentrepl.v1.WorkspaceStatusFinishRequestByUserH\x00R\x04user\x12I\n" +
+	"\x05agent\x18\x03 \x01(\v21.agentrepl.v1.WorkspaceStatusFinishRequestByAgentH\x00R\x05agent\x128\n" +
+	"\x05waits\x18\x04 \x01(\v2\".agentrepl.v1.WorkspaceFinishWaitsR\x05waits\x12S\n" +
+	"\tdelivered\x18\x05 \x01(\v23.agentrepl.v1.WorkspaceStatusFinishRequestDeliveredH\x01R\tdelivered\x12S\n" +
+	"\tabandoned\x18\x06 \x01(\v23.agentrepl.v1.WorkspaceStatusFinishRequestAbandonedH\x01R\tabandonedB\x0e\n" +
+	"\frequested_byB\t\n" +
+	"\aoutcome\"$\n" +
+	"\"WorkspaceStatusFinishRequestByUser\"%\n" +
+	"#WorkspaceStatusFinishRequestByAgent\"'\n" +
+	"%WorkspaceStatusFinishRequestDelivered\"'\n" +
+	"%WorkspaceStatusFinishRequestAbandoned\"\xb2\x01\n" +
 	"\x1bWorkspaceStatusRelationship\x12F\n" +
 	"\x05child\x18\x01 \x01(\v2..agentrepl.v1.WorkspaceStatusRelationshipChildH\x00R\x05child\x12C\n" +
 	"\x04peer\x18\x02 \x01(\v2-.agentrepl.v1.WorkspaceStatusRelationshipPeerH\x00R\x04peerB\x06\n" +
@@ -1638,15 +1771,15 @@ const file_agentrepl_v1_workspace_status_proto_rawDesc = "" +
 	"\x06target\"#\n" +
 	"!WorkspaceStatusMergeTargetPrimary\"r\n" +
 	"#WorkspaceStatusMergeTargetWorkspace\x128\n" +
-	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspaceJ\x04\b\x02\x10\x03R\vowner_lands\"\x9d\x01\n" +
+	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspaceJ\x04\b\x02\x10\x03R\vowner_lands\"\xa3\x01\n" +
 	"\x17WorkspaceStatusStanding\x127\n" +
-	"\x04open\x18\x01 \x01(\v2!.agentrepl.v1.WorkspaceStatusOpenH\x00R\x04open\x12=\n" +
-	"\x06closed\x18\x02 \x01(\v2#.agentrepl.v1.WorkspaceStatusClosedH\x00R\x06closedB\n" +
+	"\x04open\x18\x01 \x01(\v2!.agentrepl.v1.WorkspaceStatusOpenH\x00R\x04open\x12C\n" +
+	"\bfinished\x18\x02 \x01(\v2%.agentrepl.v1.WorkspaceStatusFinishedH\x00R\bfinishedB\n" +
 	"\n" +
 	"\bstanding\"X\n" +
 	"\x13WorkspaceStatusOpen\x12A\n" +
-	"\bactivity\x18\x01 \x01(\v2%.agentrepl.v1.WorkspaceStatusActivityR\bactivity\"\x17\n" +
-	"\x15WorkspaceStatusClosed\"\xba\x04\n" +
+	"\bactivity\x18\x01 \x01(\v2%.agentrepl.v1.WorkspaceStatusActivityR\bactivity\"\x19\n" +
+	"\x17WorkspaceStatusFinished\"\xba\x04\n" +
 	"\x17WorkspaceStatusActivity\x12K\n" +
 	"\bstarting\x18\x01 \x01(\v2-.agentrepl.v1.WorkspaceStatusActivityStartingH\x00R\bstarting\x12?\n" +
 	"\x04idle\x18\x02 \x01(\v2).agentrepl.v1.WorkspaceStatusActivityIdleH\x00R\x04idle\x12U\n" +
@@ -1687,78 +1820,82 @@ func file_agentrepl_v1_workspace_status_proto_rawDescGZIP() []byte {
 	return file_agentrepl_v1_workspace_status_proto_rawDescData
 }
 
-var file_agentrepl_v1_workspace_status_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_agentrepl_v1_workspace_status_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_agentrepl_v1_workspace_status_proto_goTypes = []any{
 	(*WorkspaceStatus)(nil),                             // 0: agentrepl.v1.WorkspaceStatus
-	(*WorkspaceStatusCloseRequest)(nil),                 // 1: agentrepl.v1.WorkspaceStatusCloseRequest
-	(*WorkspaceStatusCloseRequestByUser)(nil),           // 2: agentrepl.v1.WorkspaceStatusCloseRequestByUser
-	(*WorkspaceStatusCloseRequestByAgent)(nil),          // 3: agentrepl.v1.WorkspaceStatusCloseRequestByAgent
-	(*WorkspaceStatusRelationship)(nil),                 // 4: agentrepl.v1.WorkspaceStatusRelationship
-	(*WorkspaceStatusRelationshipChild)(nil),            // 5: agentrepl.v1.WorkspaceStatusRelationshipChild
-	(*WorkspaceStatusRelationshipPeer)(nil),             // 6: agentrepl.v1.WorkspaceStatusRelationshipPeer
-	(*WorkspaceStatusOwner)(nil),                        // 7: agentrepl.v1.WorkspaceStatusOwner
-	(*WorkspaceStatusMergeTarget)(nil),                  // 8: agentrepl.v1.WorkspaceStatusMergeTarget
-	(*WorkspaceStatusMergeTargetPrimary)(nil),           // 9: agentrepl.v1.WorkspaceStatusMergeTargetPrimary
-	(*WorkspaceStatusMergeTargetWorkspace)(nil),         // 10: agentrepl.v1.WorkspaceStatusMergeTargetWorkspace
-	(*WorkspaceStatusStanding)(nil),                     // 11: agentrepl.v1.WorkspaceStatusStanding
-	(*WorkspaceStatusOpen)(nil),                         // 12: agentrepl.v1.WorkspaceStatusOpen
-	(*WorkspaceStatusClosed)(nil),                       // 13: agentrepl.v1.WorkspaceStatusClosed
-	(*WorkspaceStatusActivity)(nil),                     // 14: agentrepl.v1.WorkspaceStatusActivity
-	(*WorkspaceStatusActivityStarting)(nil),             // 15: agentrepl.v1.WorkspaceStatusActivityStarting
-	(*WorkspaceStatusActivityIdle)(nil),                 // 16: agentrepl.v1.WorkspaceStatusActivityIdle
-	(*WorkspaceStatusActivityTurnRunning)(nil),          // 17: agentrepl.v1.WorkspaceStatusActivityTurnRunning
-	(*WorkspaceStatusActivityNeedsInput)(nil),           // 18: agentrepl.v1.WorkspaceStatusActivityNeedsInput
-	(*WorkspaceStatusActivityNeedsInputQuestion)(nil),   // 19: agentrepl.v1.WorkspaceStatusActivityNeedsInputQuestion
-	(*WorkspaceStatusActivityNeedsInputPermission)(nil), // 20: agentrepl.v1.WorkspaceStatusActivityNeedsInputPermission
-	(*WorkspaceStatusActivityColdGate)(nil),             // 21: agentrepl.v1.WorkspaceStatusActivityColdGate
-	(*WorkspaceStatusActivityFault)(nil),                // 22: agentrepl.v1.WorkspaceStatusActivityFault
-	(*WorkspaceStatusActivityMerging)(nil),              // 23: agentrepl.v1.WorkspaceStatusActivityMerging
-	(*v1.WorkspaceRef)(nil),                             // 24: workspace.v1.WorkspaceRef
-	(*v1.RepositoryRef)(nil),                            // 25: workspace.v1.RepositoryRef
-	(*WorkspaceLinks)(nil),                              // 26: agentrepl.v1.WorkspaceLinks
-	(*WorkspaceCloseWaits)(nil),                         // 27: agentrepl.v1.WorkspaceCloseWaits
-	(*v11.FeedId)(nil),                                  // 28: frontend.v1.FeedId
+	(*WorkspaceStatusFinishRequest)(nil),                // 1: agentrepl.v1.WorkspaceStatusFinishRequest
+	(*WorkspaceStatusFinishRequestByUser)(nil),          // 2: agentrepl.v1.WorkspaceStatusFinishRequestByUser
+	(*WorkspaceStatusFinishRequestByAgent)(nil),         // 3: agentrepl.v1.WorkspaceStatusFinishRequestByAgent
+	(*WorkspaceStatusFinishRequestDelivered)(nil),       // 4: agentrepl.v1.WorkspaceStatusFinishRequestDelivered
+	(*WorkspaceStatusFinishRequestAbandoned)(nil),       // 5: agentrepl.v1.WorkspaceStatusFinishRequestAbandoned
+	(*WorkspaceStatusRelationship)(nil),                 // 6: agentrepl.v1.WorkspaceStatusRelationship
+	(*WorkspaceStatusRelationshipChild)(nil),            // 7: agentrepl.v1.WorkspaceStatusRelationshipChild
+	(*WorkspaceStatusRelationshipPeer)(nil),             // 8: agentrepl.v1.WorkspaceStatusRelationshipPeer
+	(*WorkspaceStatusOwner)(nil),                        // 9: agentrepl.v1.WorkspaceStatusOwner
+	(*WorkspaceStatusMergeTarget)(nil),                  // 10: agentrepl.v1.WorkspaceStatusMergeTarget
+	(*WorkspaceStatusMergeTargetPrimary)(nil),           // 11: agentrepl.v1.WorkspaceStatusMergeTargetPrimary
+	(*WorkspaceStatusMergeTargetWorkspace)(nil),         // 12: agentrepl.v1.WorkspaceStatusMergeTargetWorkspace
+	(*WorkspaceStatusStanding)(nil),                     // 13: agentrepl.v1.WorkspaceStatusStanding
+	(*WorkspaceStatusOpen)(nil),                         // 14: agentrepl.v1.WorkspaceStatusOpen
+	(*WorkspaceStatusFinished)(nil),                     // 15: agentrepl.v1.WorkspaceStatusFinished
+	(*WorkspaceStatusActivity)(nil),                     // 16: agentrepl.v1.WorkspaceStatusActivity
+	(*WorkspaceStatusActivityStarting)(nil),             // 17: agentrepl.v1.WorkspaceStatusActivityStarting
+	(*WorkspaceStatusActivityIdle)(nil),                 // 18: agentrepl.v1.WorkspaceStatusActivityIdle
+	(*WorkspaceStatusActivityTurnRunning)(nil),          // 19: agentrepl.v1.WorkspaceStatusActivityTurnRunning
+	(*WorkspaceStatusActivityNeedsInput)(nil),           // 20: agentrepl.v1.WorkspaceStatusActivityNeedsInput
+	(*WorkspaceStatusActivityNeedsInputQuestion)(nil),   // 21: agentrepl.v1.WorkspaceStatusActivityNeedsInputQuestion
+	(*WorkspaceStatusActivityNeedsInputPermission)(nil), // 22: agentrepl.v1.WorkspaceStatusActivityNeedsInputPermission
+	(*WorkspaceStatusActivityColdGate)(nil),             // 23: agentrepl.v1.WorkspaceStatusActivityColdGate
+	(*WorkspaceStatusActivityFault)(nil),                // 24: agentrepl.v1.WorkspaceStatusActivityFault
+	(*WorkspaceStatusActivityMerging)(nil),              // 25: agentrepl.v1.WorkspaceStatusActivityMerging
+	(*v1.WorkspaceRef)(nil),                             // 26: workspace.v1.WorkspaceRef
+	(*v1.RepositoryRef)(nil),                            // 27: workspace.v1.RepositoryRef
+	(*WorkspaceLinks)(nil),                              // 28: agentrepl.v1.WorkspaceLinks
+	(*WorkspaceFinishWaits)(nil),                        // 29: agentrepl.v1.WorkspaceFinishWaits
+	(*v11.FeedId)(nil),                                  // 30: frontend.v1.FeedId
 }
 var file_agentrepl_v1_workspace_status_proto_depIdxs = []int32{
-	24, // 0: agentrepl.v1.WorkspaceStatus.workspace:type_name -> workspace.v1.WorkspaceRef
-	8,  // 1: agentrepl.v1.WorkspaceStatus.merge_target:type_name -> agentrepl.v1.WorkspaceStatusMergeTarget
-	11, // 2: agentrepl.v1.WorkspaceStatus.standing:type_name -> agentrepl.v1.WorkspaceStatusStanding
-	24, // 3: agentrepl.v1.WorkspaceStatus.awaiting:type_name -> workspace.v1.WorkspaceRef
-	25, // 4: agentrepl.v1.WorkspaceStatus.repository:type_name -> workspace.v1.RepositoryRef
-	26, // 5: agentrepl.v1.WorkspaceStatus.links:type_name -> agentrepl.v1.WorkspaceLinks
-	4,  // 6: agentrepl.v1.WorkspaceStatus.relationship:type_name -> agentrepl.v1.WorkspaceStatusRelationship
-	7,  // 7: agentrepl.v1.WorkspaceStatus.owner:type_name -> agentrepl.v1.WorkspaceStatusOwner
-	24, // 8: agentrepl.v1.WorkspaceStatus.created_by:type_name -> workspace.v1.WorkspaceRef
-	24, // 9: agentrepl.v1.WorkspaceStatus.children:type_name -> workspace.v1.WorkspaceRef
-	1,  // 10: agentrepl.v1.WorkspaceStatus.close_request:type_name -> agentrepl.v1.WorkspaceStatusCloseRequest
-	2,  // 11: agentrepl.v1.WorkspaceStatusCloseRequest.user:type_name -> agentrepl.v1.WorkspaceStatusCloseRequestByUser
-	3,  // 12: agentrepl.v1.WorkspaceStatusCloseRequest.agent:type_name -> agentrepl.v1.WorkspaceStatusCloseRequestByAgent
-	27, // 13: agentrepl.v1.WorkspaceStatusCloseRequest.waits:type_name -> agentrepl.v1.WorkspaceCloseWaits
-	5,  // 14: agentrepl.v1.WorkspaceStatusRelationship.child:type_name -> agentrepl.v1.WorkspaceStatusRelationshipChild
-	6,  // 15: agentrepl.v1.WorkspaceStatusRelationship.peer:type_name -> agentrepl.v1.WorkspaceStatusRelationshipPeer
-	24, // 16: agentrepl.v1.WorkspaceStatusRelationshipChild.parent:type_name -> workspace.v1.WorkspaceRef
-	24, // 17: agentrepl.v1.WorkspaceStatusOwner.workspace:type_name -> workspace.v1.WorkspaceRef
-	9,  // 18: agentrepl.v1.WorkspaceStatusMergeTarget.primary:type_name -> agentrepl.v1.WorkspaceStatusMergeTargetPrimary
-	10, // 19: agentrepl.v1.WorkspaceStatusMergeTarget.workspace:type_name -> agentrepl.v1.WorkspaceStatusMergeTargetWorkspace
-	24, // 20: agentrepl.v1.WorkspaceStatusMergeTargetWorkspace.workspace:type_name -> workspace.v1.WorkspaceRef
-	12, // 21: agentrepl.v1.WorkspaceStatusStanding.open:type_name -> agentrepl.v1.WorkspaceStatusOpen
-	13, // 22: agentrepl.v1.WorkspaceStatusStanding.closed:type_name -> agentrepl.v1.WorkspaceStatusClosed
-	14, // 23: agentrepl.v1.WorkspaceStatusOpen.activity:type_name -> agentrepl.v1.WorkspaceStatusActivity
-	15, // 24: agentrepl.v1.WorkspaceStatusActivity.starting:type_name -> agentrepl.v1.WorkspaceStatusActivityStarting
-	16, // 25: agentrepl.v1.WorkspaceStatusActivity.idle:type_name -> agentrepl.v1.WorkspaceStatusActivityIdle
-	17, // 26: agentrepl.v1.WorkspaceStatusActivity.turn_running:type_name -> agentrepl.v1.WorkspaceStatusActivityTurnRunning
-	18, // 27: agentrepl.v1.WorkspaceStatusActivity.needs_input:type_name -> agentrepl.v1.WorkspaceStatusActivityNeedsInput
-	23, // 28: agentrepl.v1.WorkspaceStatusActivity.merging:type_name -> agentrepl.v1.WorkspaceStatusActivityMerging
-	21, // 29: agentrepl.v1.WorkspaceStatusActivity.cold_gate:type_name -> agentrepl.v1.WorkspaceStatusActivityColdGate
-	22, // 30: agentrepl.v1.WorkspaceStatusActivity.fault:type_name -> agentrepl.v1.WorkspaceStatusActivityFault
-	19, // 31: agentrepl.v1.WorkspaceStatusActivityNeedsInput.question:type_name -> agentrepl.v1.WorkspaceStatusActivityNeedsInputQuestion
-	20, // 32: agentrepl.v1.WorkspaceStatusActivityNeedsInput.permission:type_name -> agentrepl.v1.WorkspaceStatusActivityNeedsInputPermission
-	28, // 33: agentrepl.v1.WorkspaceStatusActivityColdGate.gate:type_name -> frontend.v1.FeedId
-	34, // [34:34] is the sub-list for method output_type
-	34, // [34:34] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	26, // 0: agentrepl.v1.WorkspaceStatus.workspace:type_name -> workspace.v1.WorkspaceRef
+	10, // 1: agentrepl.v1.WorkspaceStatus.merge_target:type_name -> agentrepl.v1.WorkspaceStatusMergeTarget
+	13, // 2: agentrepl.v1.WorkspaceStatus.standing:type_name -> agentrepl.v1.WorkspaceStatusStanding
+	26, // 3: agentrepl.v1.WorkspaceStatus.awaiting:type_name -> workspace.v1.WorkspaceRef
+	27, // 4: agentrepl.v1.WorkspaceStatus.repository:type_name -> workspace.v1.RepositoryRef
+	28, // 5: agentrepl.v1.WorkspaceStatus.links:type_name -> agentrepl.v1.WorkspaceLinks
+	6,  // 6: agentrepl.v1.WorkspaceStatus.relationship:type_name -> agentrepl.v1.WorkspaceStatusRelationship
+	9,  // 7: agentrepl.v1.WorkspaceStatus.owner:type_name -> agentrepl.v1.WorkspaceStatusOwner
+	26, // 8: agentrepl.v1.WorkspaceStatus.created_by:type_name -> workspace.v1.WorkspaceRef
+	26, // 9: agentrepl.v1.WorkspaceStatus.children:type_name -> workspace.v1.WorkspaceRef
+	1,  // 10: agentrepl.v1.WorkspaceStatus.finish_request:type_name -> agentrepl.v1.WorkspaceStatusFinishRequest
+	2,  // 11: agentrepl.v1.WorkspaceStatusFinishRequest.user:type_name -> agentrepl.v1.WorkspaceStatusFinishRequestByUser
+	3,  // 12: agentrepl.v1.WorkspaceStatusFinishRequest.agent:type_name -> agentrepl.v1.WorkspaceStatusFinishRequestByAgent
+	29, // 13: agentrepl.v1.WorkspaceStatusFinishRequest.waits:type_name -> agentrepl.v1.WorkspaceFinishWaits
+	4,  // 14: agentrepl.v1.WorkspaceStatusFinishRequest.delivered:type_name -> agentrepl.v1.WorkspaceStatusFinishRequestDelivered
+	5,  // 15: agentrepl.v1.WorkspaceStatusFinishRequest.abandoned:type_name -> agentrepl.v1.WorkspaceStatusFinishRequestAbandoned
+	7,  // 16: agentrepl.v1.WorkspaceStatusRelationship.child:type_name -> agentrepl.v1.WorkspaceStatusRelationshipChild
+	8,  // 17: agentrepl.v1.WorkspaceStatusRelationship.peer:type_name -> agentrepl.v1.WorkspaceStatusRelationshipPeer
+	26, // 18: agentrepl.v1.WorkspaceStatusRelationshipChild.parent:type_name -> workspace.v1.WorkspaceRef
+	26, // 19: agentrepl.v1.WorkspaceStatusOwner.workspace:type_name -> workspace.v1.WorkspaceRef
+	11, // 20: agentrepl.v1.WorkspaceStatusMergeTarget.primary:type_name -> agentrepl.v1.WorkspaceStatusMergeTargetPrimary
+	12, // 21: agentrepl.v1.WorkspaceStatusMergeTarget.workspace:type_name -> agentrepl.v1.WorkspaceStatusMergeTargetWorkspace
+	26, // 22: agentrepl.v1.WorkspaceStatusMergeTargetWorkspace.workspace:type_name -> workspace.v1.WorkspaceRef
+	14, // 23: agentrepl.v1.WorkspaceStatusStanding.open:type_name -> agentrepl.v1.WorkspaceStatusOpen
+	15, // 24: agentrepl.v1.WorkspaceStatusStanding.finished:type_name -> agentrepl.v1.WorkspaceStatusFinished
+	16, // 25: agentrepl.v1.WorkspaceStatusOpen.activity:type_name -> agentrepl.v1.WorkspaceStatusActivity
+	17, // 26: agentrepl.v1.WorkspaceStatusActivity.starting:type_name -> agentrepl.v1.WorkspaceStatusActivityStarting
+	18, // 27: agentrepl.v1.WorkspaceStatusActivity.idle:type_name -> agentrepl.v1.WorkspaceStatusActivityIdle
+	19, // 28: agentrepl.v1.WorkspaceStatusActivity.turn_running:type_name -> agentrepl.v1.WorkspaceStatusActivityTurnRunning
+	20, // 29: agentrepl.v1.WorkspaceStatusActivity.needs_input:type_name -> agentrepl.v1.WorkspaceStatusActivityNeedsInput
+	25, // 30: agentrepl.v1.WorkspaceStatusActivity.merging:type_name -> agentrepl.v1.WorkspaceStatusActivityMerging
+	23, // 31: agentrepl.v1.WorkspaceStatusActivity.cold_gate:type_name -> agentrepl.v1.WorkspaceStatusActivityColdGate
+	24, // 32: agentrepl.v1.WorkspaceStatusActivity.fault:type_name -> agentrepl.v1.WorkspaceStatusActivityFault
+	21, // 33: agentrepl.v1.WorkspaceStatusActivityNeedsInput.question:type_name -> agentrepl.v1.WorkspaceStatusActivityNeedsInputQuestion
+	22, // 34: agentrepl.v1.WorkspaceStatusActivityNeedsInput.permission:type_name -> agentrepl.v1.WorkspaceStatusActivityNeedsInputPermission
+	30, // 35: agentrepl.v1.WorkspaceStatusActivityColdGate.gate:type_name -> frontend.v1.FeedId
+	36, // [36:36] is the sub-list for method output_type
+	36, // [36:36] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_workspace_status_proto_init() }
@@ -1766,26 +1903,28 @@ func file_agentrepl_v1_workspace_status_proto_init() {
 	if File_agentrepl_v1_workspace_status_proto != nil {
 		return
 	}
-	file_agentrepl_v1_workspace_close_proto_init()
+	file_agentrepl_v1_workspace_finish_proto_init()
 	file_agentrepl_v1_workspace_links_proto_init()
 	file_agentrepl_v1_workspace_status_proto_msgTypes[0].OneofWrappers = []any{}
 	file_agentrepl_v1_workspace_status_proto_msgTypes[1].OneofWrappers = []any{
-		(*WorkspaceStatusCloseRequest_User)(nil),
-		(*WorkspaceStatusCloseRequest_Agent)(nil),
+		(*WorkspaceStatusFinishRequest_User)(nil),
+		(*WorkspaceStatusFinishRequest_Agent)(nil),
+		(*WorkspaceStatusFinishRequest_Delivered)(nil),
+		(*WorkspaceStatusFinishRequest_Abandoned)(nil),
 	}
-	file_agentrepl_v1_workspace_status_proto_msgTypes[4].OneofWrappers = []any{
+	file_agentrepl_v1_workspace_status_proto_msgTypes[6].OneofWrappers = []any{
 		(*WorkspaceStatusRelationship_Child)(nil),
 		(*WorkspaceStatusRelationship_Peer)(nil),
 	}
-	file_agentrepl_v1_workspace_status_proto_msgTypes[8].OneofWrappers = []any{
+	file_agentrepl_v1_workspace_status_proto_msgTypes[10].OneofWrappers = []any{
 		(*WorkspaceStatusMergeTarget_Primary)(nil),
 		(*WorkspaceStatusMergeTarget_Workspace)(nil),
 	}
-	file_agentrepl_v1_workspace_status_proto_msgTypes[11].OneofWrappers = []any{
+	file_agentrepl_v1_workspace_status_proto_msgTypes[13].OneofWrappers = []any{
 		(*WorkspaceStatusStanding_Open)(nil),
-		(*WorkspaceStatusStanding_Closed)(nil),
+		(*WorkspaceStatusStanding_Finished)(nil),
 	}
-	file_agentrepl_v1_workspace_status_proto_msgTypes[14].OneofWrappers = []any{
+	file_agentrepl_v1_workspace_status_proto_msgTypes[16].OneofWrappers = []any{
 		(*WorkspaceStatusActivity_Starting)(nil),
 		(*WorkspaceStatusActivity_Idle)(nil),
 		(*WorkspaceStatusActivity_TurnRunning)(nil),
@@ -1794,7 +1933,7 @@ func file_agentrepl_v1_workspace_status_proto_init() {
 		(*WorkspaceStatusActivity_ColdGate)(nil),
 		(*WorkspaceStatusActivity_Fault)(nil),
 	}
-	file_agentrepl_v1_workspace_status_proto_msgTypes[18].OneofWrappers = []any{
+	file_agentrepl_v1_workspace_status_proto_msgTypes[20].OneofWrappers = []any{
 		(*WorkspaceStatusActivityNeedsInput_Question)(nil),
 		(*WorkspaceStatusActivityNeedsInput_Permission)(nil),
 	}
@@ -1804,7 +1943,7 @@ func file_agentrepl_v1_workspace_status_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_workspace_status_proto_rawDesc), len(file_agentrepl_v1_workspace_status_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   24,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

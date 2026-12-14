@@ -1,46 +1,82 @@
-// endpoint_finish_workspace.proto — FinishWorkspace. SIDEBAR section. A
-// workspace says its work is FINISHED, and the daemon runs its repository's
-// DEPLOY on the workspace's own branch, in its own worktree, by its own
-// session: the stages `.agent-repl/lifecycle.yaml` describes
-// (repoconfig.v1.LifecycleConfig), its feed held and its bubble pinned until
-// the deploy ends, and the workspace closed once the deploy succeeds. Success
-// means ENQUEUED; everything after rides the streams.
+// endpoint_finish_workspace.proto — FinishWorkspace. SIDEBAR section. THE ONE
+// WAY A WORKSPACE ENDS: there is no closed workspace, only a finished one
+// (owner ruling, 2026-12-14). The request says HOW the work ended, as its
+// outcome:
 //
-// THE FINISH STAGE RUNS FIRST. Once the turn that asked has ended, the
-// repository's finish-stage hooks for the workspace's kind run in the
-// workspace (repoconfig.v1.LifecycleConfig.finish), and only then is the
+//   - LAND: the daemon runs the repository's DEPLOY on the workspace's own
+//     branch, in its own worktree, by its own session: the stages
+//     `.agent-repl/lifecycle.yaml` describes (repoconfig.v1.LifecycleConfig),
+//     its feed held and its bubble pinned until the deploy ends, and the
+//     workspace finished as landed once the deploy succeeds. Success means
+//     ENQUEUED; everything after rides the streams.
+//   - DELIVERED: the work ended with nothing to land (an answered question, a
+//     finished investigation). The workspace finishes once it is quiet.
+//   - ABANDONED: the work was given up. The workspace finishes once it is
+//     quiet.
+//
+// WHAT A FINISH LEAVES. The workspace's session is stopped and its linked
+// worktree is removed; its branch, its transcripts and its record stay, so
+// OpenWorkspace brings it back by checking the branch out again. A zettel chat
+// thread has no worktree, so its finish removes nothing. THREE DAYS after it
+// finishes the daemon PURGES the workspace on its own: its transcripts, a
+// thread's graph and directory, and its record are deleted, and its branch is
+// kept. A purged workspace cannot be reopened. No rpc purges.
+//
+// A REPOSITORY'S LEAD NEVER FINISHES (`repository_lead`): its worktree is the
+// repository's main worktree.
+//
+// A DELIVERED OR ABANDONED FINISH REQUIRES QUIET: no turn in flight, no live
+// detached work, NO HELD PROMPTS (undelivered user intent is never silently
+// discarded), and no queued merge. A busy workspace refuses (`blocked`), and the
+// refusal MANIFESTS IN THE FOOTER as well, so the user sees why where they look.
+// A finish whose arm asks to STAND is never refused for a blocker that clears on
+// its own (a blocker above, or open children): it is recorded as the
+// workspace's STANDING FINISH REQUEST, durably, and the daemon carries the finish
+// out the moment nothing blocks it, re-judging it on every edge that can clear a
+// blocker, never by polling. The request is withdrawn by
+// WithdrawWorkspaceFinish, by any prompt the user sends the workspace, and by
+// the finish itself.
+//
+// A WORKSPACE FINISHING ITSELF never races the turn that asks: its agent asks
+// from inside a running turn, which is not counted as a blocker. When nothing
+// else blocks, the finish is accepted as `finishes_when_turn_ends` and carried
+// out at the edge where that turn ends. A self-finish always stands.
+//
+// THE FINISH STAGE RUNS FIRST for a landing. Once the turn that asked has
+// ended, the repository's finish-stage hooks for the workspace's kind run in
+// the workspace (repoconfig.v1.LifecycleConfig.finish), and only then is the
 // deploy put in the queue. A failed finish hook withdraws the deploy before it
 // is put in line, and the failure is handed back to the workspace's
 // conversation.
 //
-// WHAT HAPPENS IS THE REPOSITORY'S, NEVER THE CALLER'S. The request names no
-// destination, no tests and no hooks: the daemon reads them from the
+// WHAT A LANDING DOES IS THE REPOSITORY'S, NEVER THE CALLER'S. The land arm
+// names no destination, no tests and no hooks: the daemon reads them from the
 // repository's deploy config when the deploy runs. Every one-shot is told to
-// call this when its work is done, whatever its repository.
+// land itself this way when its work is done, whatever its repository.
 //
 // THE REQUEST NAMES NO TARGET. Where a workspace lands was fixed when it was
 // created (agentrepl.v1.WorkspaceLandingTarget) or last retargeted
 // (agentrepl.v1.SetWorkspaceParent): the primary branch, or the workspace whose
-// branch it was cut from. The daemon reads it from the
-// workspace's own record, so no request can deploy work anywhere else.
+// branch it was cut from. The daemon reads it from the workspace's own record,
+// so no request can deploy work anywhere else.
 //
 // WHO MAY ASK. The workspace itself, the user, its owner (a child's parent), or
-// the workspace it lands into. Every workspace may finish itself, whatever its
-// context; any other requester is refused (`requester_may_not_land`).
+// the workspace it lands into. Any other requester is refused
+// (`requester_may_not_land`).
 //
 // A WORKSPACE OTHERS STILL WORK FOR IS NOT FINISHED. While a child of it, or a
-// workspace landing into its branch, is open, the deploy is refused
-// (`has_open_children`): every child is accounted for, landed or closed,
-// before its parent's work moves on.
+// workspace landing into its branch, is open, the finish is refused
+// (`has_open_children`) unless it stands: every child is accounted for, landed
+// or finished, before its parent's work moves on.
 //
-// A DEPLOY THAT FAILS NEVER CLOSES THE WORKSPACE: its feed is released and the
-// failure is handed back to its conversation
+// A DEPLOY THAT FAILS NEVER FINISHES THE WORKSPACE: its feed is released and
+// the failure is handed back to its conversation
 // (conversation.v1.PromptOrigin.PROMPT_ORIGIN_MERGE_HANDBACK), and also to the
 // requesting owner's when its owner asked, which is prompted to investigate.
 //
 // Deploying work that is not a workspace's own branch -- a subagent's branch,
 // or one an agent cut by hand -- is a one-shot child cut from that branch
-// (agentrepl.v1.CreateWorkspaceOneShot.source_branch), which finishes itself.
+// (agentrepl.v1.CreateWorkspaceOneShot.source_branch), which lands itself.
 
 // @generated by protoc-gen-es v2.14.1 with parameter "target=ts"
 // @generated from file agentrepl/v1/endpoint_finish_workspace.proto (package agentrepl.v1, syntax proto3)
@@ -50,12 +86,14 @@ import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { LifecycleConfigInvalid, LifecycleConfigMissing } from "./lifecycle_config_refusal_pb";
 import { file_agentrepl_v1_lifecycle_config_refusal } from "./lifecycle_config_refusal_pb";
-import type { WorkspaceHasOpenChildren } from "./family_pb";
+import type { WorkspaceHasOpenChildren, WorkspaceLeadsRepository } from "./family_pb";
 import { file_agentrepl_v1_family } from "./family_pb";
 import type { MergeQueueStatusOffQueueCause } from "./merge_queue_status_pb";
 import { file_agentrepl_v1_merge_queue_status } from "./merge_queue_status_pb";
 import type { MergeWorkspaceVersionIncrement, MergeWorkspaceVersionIncrementRequired, MergeWorkspaceVersionIncrementUnexpected } from "./merge_version_increment_pb";
 import { file_agentrepl_v1_merge_version_increment } from "./merge_version_increment_pb";
+import type { WorkspaceFinishBlocked, WorkspaceFinishWaits } from "./workspace_finish_pb";
+import { file_agentrepl_v1_workspace_finish } from "./workspace_finish_pb";
 import type { MergeQueuePlacement, MergeQueuePlacementBehindNotInLine, WorkspaceRequester } from "./workspace_topology_pb";
 import { file_agentrepl_v1_workspace_topology } from "./workspace_topology_pb";
 import type { WorkspaceRef } from "../../workspace/v1/workspace_pb";
@@ -66,61 +104,65 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_finish_workspace.proto.
  */
 export const file_agentrepl_v1_endpoint_finish_workspace: GenFile = /*@__PURE__*/
-  fileDesc("CixhZ2VudHJlcGwvdjEvZW5kcG9pbnRfZmluaXNoX3dvcmtzcGFjZS5wcm90bxIMYWdlbnRyZXBsLnYxIr8CChZGaW5pc2hXb3Jrc3BhY2VSZXF1ZXN0Ei0KCXdvcmtzcGFjZRgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSMwoJcmVxdWVzdGVyGAIgASgLMiAuYWdlbnRyZXBsLnYxLldvcmtzcGFjZVJlcXVlc3RlchJMChF2ZXJzaW9uX2luY3JlbWVudBgDIAEoCzIsLmFnZW50cmVwbC52MS5NZXJnZVdvcmtzcGFjZVZlcnNpb25JbmNyZW1lbnRIAIgBARI5CglwbGFjZW1lbnQYBCABKAsyIS5hZ2VudHJlcGwudjEuTWVyZ2VRdWV1ZVBsYWNlbWVudEgBiAEBEhQKDHByb2ZpbGVfZ2F0ZRgFIAEoCEIUChJfdmVyc2lvbl9pbmNyZW1lbnRCDAoKX3BsYWNlbWVudCKRAQoXRmluaXNoV29ya3NwYWNlUmVzcG9uc2USNwoHc3VjY2VzcxgBIAEoCzIkLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VTdWNjZXNzSAASMwoFZXJyb3IYAiABKAsyIi5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlRXJyb3JIAEIICgZyZXN1bHQisgEKFkZpbmlzaFdvcmtzcGFjZVN1Y2Nlc3MSPAoGcXVldWVkGAEgASgLMiouYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZVN1Y2Nlc3NRdWV1ZWRIABJPChBsYW5kaW5nX2RpcmVjdGx5GAIgASgLMjMuYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZVN1Y2Nlc3NMYW5kaW5nRGlyZWN0bHlIAEIJCgdsYW5kaW5nIh4KHEZpbmlzaFdvcmtzcGFjZVN1Y2Nlc3NRdWV1ZWQiJwolRmluaXNoV29ya3NwYWNlU3VjY2Vzc0xhbmRpbmdEaXJlY3RseSLYCwoURmluaXNoV29ya3NwYWNlRXJyb3ISSgoRdW5rbm93bl93b3Jrc3BhY2UYASABKAsyLS5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlVW5rbm93bldvcmtzcGFjZUgAElMKFndvcmtzcGFjZV9yZWZfbWlzbWF0Y2gYAiABKAsyMS5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlV29ya3NwYWNlUmVmTWlzbWF0Y2hIABJKChF0cmFuc2ZlcnJpbmdfYXdheRgDIAEoCzItLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VUcmFuc2ZlcnJpbmdBd2F5SAASRQoPbm90X3lldF9hZG9wdGVkGAQgASgLMiouYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZU5vdFlldEFkb3B0ZWRIABJFCg9ub19sYXlvdXRfZmFjdHMYBSABKAsyKi5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlTm9MYXlvdXRGYWN0c0gAEkYKD3Nlc3Npb25fZGVsZXRlZBgGIAEoCzIrLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VTZXNzaW9uRGVsZXRlZEgAEkQKDmFscmVhZHlfcXVldWVkGAcgASgLMiouYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZUFscmVhZHlRdWV1ZWRIABJKChFhbHJlYWR5X2RlcGxveWluZxgIIAEoCzItLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VBbHJlYWR5RGVwbG95aW5nSAASWgoadmVyc2lvbl9pbmNyZW1lbnRfcmVxdWlyZWQYCSABKAsyNC5hZ2VudHJlcGwudjEuTWVyZ2VXb3Jrc3BhY2VWZXJzaW9uSW5jcmVtZW50UmVxdWlyZWRIABJeChx2ZXJzaW9uX2luY3JlbWVudF91bmV4cGVjdGVkGAogASgLMjYuYWdlbnRyZXBsLnYxLk1lcmdlV29ya3NwYWNlVmVyc2lvbkluY3JlbWVudFVuZXhwZWN0ZWRIABJDChFoYXNfb3Blbl9jaGlsZHJlbhgLIAEoCzImLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VIYXNPcGVuQ2hpbGRyZW5IABJSChZyZXF1ZXN0ZXJfbWF5X25vdF9sYW5kGA0gASgLMjAuYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZVJlcXVlc3Rlck1heU5vdExhbmRIABJQChVub19icmFuY2hfY2hlY2tlZF9vdXQYDiABKAsyLy5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlTm9CcmFuY2hDaGVja2VkT3V0SAASQAoQbm9fZGVwbG95X2NvbmZpZxgPIAEoCzIkLmFnZW50cmVwbC52MS5MaWZlY3ljbGVDb25maWdNaXNzaW5nSAASRQoVZGVwbG95X2NvbmZpZ19pbnZhbGlkGBAgASgLMiQuYWdlbnRyZXBsLnYxLkxpZmVjeWNsZUNvbmZpZ0ludmFsaWRIABJYChxwbGFjZW1lbnRfYmVoaW5kX25vdF9pbl9saW5lGBEgASgLMjAuYWdlbnRyZXBsLnYxLk1lcmdlUXVldWVQbGFjZW1lbnRCZWhpbmROb3RJbkxpbmVIABJFCg9tZXJnZV9vZmZfcXVldWUYEiABKAsyKi5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlTWVyZ2VPZmZRdWV1ZUgAEmQKH3BsYWNlbWVudF9jb25mbGljdHNfd2l0aF9zdG9yZWQYEyABKAsyOS5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlUGxhY2VtZW50Q29uZmxpY3RzV2l0aFN0b3JlZEgAQgcKBWNhdXNlSgQIDBANSgQIFBAVUgtvd25lcl9sYW5kc1IScnVsZV9jaGVja3NfZmFpbGVkIpYBCitGaW5pc2hXb3Jrc3BhY2VQbGFjZW1lbnRDb25mbGljdHNXaXRoU3RvcmVkEjEKBnN0b3JlZBgBIAEoCzIhLmFnZW50cmVwbC52MS5NZXJnZVF1ZXVlUGxhY2VtZW50EjQKCXJlcXVlc3RlZBgCIAEoCzIhLmFnZW50cmVwbC52MS5NZXJnZVF1ZXVlUGxhY2VtZW50IiEKH0ZpbmlzaFdvcmtzcGFjZVVua25vd25Xb3Jrc3BhY2UiOwojRmluaXNoV29ya3NwYWNlV29ya3NwYWNlUmVmTWlzbWF0Y2gSFAoMcmVnaXN0cnlfZGlyGAEgASgJIjIKH0ZpbmlzaFdvcmtzcGFjZVRyYW5zZmVycmluZ0F3YXkSDwoHYWRkcmVzcxgBIAEoCSJAChxGaW5pc2hXb3Jrc3BhY2VOb3RZZXRBZG9wdGVkEhQKB2FkZHJlc3MYASABKAlIAIgBAUIKCghfYWRkcmVzcyIeChxGaW5pc2hXb3Jrc3BhY2VOb0xheW91dEZhY3RzIh8KHUZpbmlzaFdvcmtzcGFjZVNlc3Npb25EZWxldGVkIh4KHEZpbmlzaFdvcmtzcGFjZUFscmVhZHlRdWV1ZWQiIQofRmluaXNoV29ya3NwYWNlQWxyZWFkeURlcGxveWluZyIkCiJGaW5pc2hXb3Jrc3BhY2VSZXF1ZXN0ZXJNYXlOb3RMYW5kIloKHEZpbmlzaFdvcmtzcGFjZU1lcmdlT2ZmUXVldWUSOgoFY2F1c2UYASABKAsyKy5hZ2VudHJlcGwudjEuTWVyZ2VRdWV1ZVN0YXR1c09mZlF1ZXVlQ2F1c2UiMAohRmluaXNoV29ya3NwYWNlTm9CcmFuY2hDaGVja2VkT3V0EgsKA2RpchgBIAEoCUIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_agentrepl_v1_lifecycle_config_refusal, file_agentrepl_v1_family, file_agentrepl_v1_merge_queue_status, file_agentrepl_v1_merge_version_increment, file_agentrepl_v1_workspace_topology, file_workspace_v1_workspace]);
+  fileDesc("CixhZ2VudHJlcGwvdjEvZW5kcG9pbnRfZmluaXNoX3dvcmtzcGFjZS5wcm90bxIMYWdlbnRyZXBsLnYxIvICChZGaW5pc2hXb3Jrc3BhY2VSZXF1ZXN0Ei0KCXdvcmtzcGFjZRgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSMwoJcmVxdWVzdGVyGAIgASgLMiAuYWdlbnRyZXBsLnYxLldvcmtzcGFjZVJlcXVlc3RlchIxCgRsYW5kGAYgASgLMiEuYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZUxhbmRIABI7CglkZWxpdmVyZWQYByABKAsyJi5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlRGVsaXZlcmVkSAASOwoJYWJhbmRvbmVkGAggASgLMiYuYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZUFiYW5kb25lZEgAQgkKB291dGNvbWVKBAgDEARKBAgEEAVKBAgFEAZSEXZlcnNpb25faW5jcmVtZW50UglwbGFjZW1lbnRSDHByb2ZpbGVfZ2F0ZSLYAQoTRmluaXNoV29ya3NwYWNlTGFuZBJMChF2ZXJzaW9uX2luY3JlbWVudBgBIAEoCzIsLmFnZW50cmVwbC52MS5NZXJnZVdvcmtzcGFjZVZlcnNpb25JbmNyZW1lbnRIAIgBARI5CglwbGFjZW1lbnQYAiABKAsyIS5hZ2VudHJlcGwudjEuTWVyZ2VRdWV1ZVBsYWNlbWVudEgBiAEBEhQKDHByb2ZpbGVfZ2F0ZRgDIAEoCEIUChJfdmVyc2lvbl9pbmNyZW1lbnRCDAoKX3BsYWNlbWVudCIpChhGaW5pc2hXb3Jrc3BhY2VEZWxpdmVyZWQSDQoFc3RhbmQYASABKAgiKQoYRmluaXNoV29ya3NwYWNlQWJhbmRvbmVkEg0KBXN0YW5kGAEgASgIIpEBChdGaW5pc2hXb3Jrc3BhY2VSZXNwb25zZRI3CgdzdWNjZXNzGAEgASgLMiQuYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZVN1Y2Nlc3NIABIzCgVlcnJvchgCIAEoCzIiLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VFcnJvckgAQggKBnJlc3VsdCKPAwoWRmluaXNoV29ya3NwYWNlU3VjY2VzcxI8CgZxdWV1ZWQYASABKAsyKi5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlU3VjY2Vzc1F1ZXVlZEgAEk8KEGxhbmRpbmdfZGlyZWN0bHkYAiABKAsyMy5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlU3VjY2Vzc0xhbmRpbmdEaXJlY3RseUgAEkAKCGZpbmlzaGVkGAMgASgLMiwuYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZVN1Y2Nlc3NGaW5pc2hlZEgAElsKF2ZpbmlzaGVzX3doZW5fdHVybl9lbmRzGAQgASgLMjguYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZVN1Y2Nlc3NGaW5pc2hlc1doZW5UdXJuRW5kc0gAEjwKBnN0YW5kcxgFIAEoCzIqLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VTdWNjZXNzU3RhbmRzSABCCQoHb3V0Y29tZSIeChxGaW5pc2hXb3Jrc3BhY2VTdWNjZXNzUXVldWVkIicKJUZpbmlzaFdvcmtzcGFjZVN1Y2Nlc3NMYW5kaW5nRGlyZWN0bHkiIAoeRmluaXNoV29ya3NwYWNlU3VjY2Vzc0ZpbmlzaGVkIiwKKkZpbmlzaFdvcmtzcGFjZVN1Y2Nlc3NGaW5pc2hlc1doZW5UdXJuRW5kcyJRChxGaW5pc2hXb3Jrc3BhY2VTdWNjZXNzU3RhbmRzEjEKBXdhaXRzGAEgASgLMiIuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUZpbmlzaFdhaXRzIvsNChRGaW5pc2hXb3Jrc3BhY2VFcnJvchJKChF1bmtub3duX3dvcmtzcGFjZRgBIAEoCzItLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VVbmtub3duV29ya3NwYWNlSAASUwoWd29ya3NwYWNlX3JlZl9taXNtYXRjaBgCIAEoCzIxLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VXb3Jrc3BhY2VSZWZNaXNtYXRjaEgAEkoKEXRyYW5zZmVycmluZ19hd2F5GAMgASgLMi0uYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZVRyYW5zZmVycmluZ0F3YXlIABJFCg9ub3RfeWV0X2Fkb3B0ZWQYBCABKAsyKi5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlTm90WWV0QWRvcHRlZEgAEkUKD25vX2xheW91dF9mYWN0cxgFIAEoCzIqLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VOb0xheW91dEZhY3RzSAASRgoPc2Vzc2lvbl9kZWxldGVkGAYgASgLMisuYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZVNlc3Npb25EZWxldGVkSAASRAoOYWxyZWFkeV9xdWV1ZWQYByABKAsyKi5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlQWxyZWFkeVF1ZXVlZEgAEkoKEWFscmVhZHlfZGVwbG95aW5nGAggASgLMi0uYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZUFscmVhZHlEZXBsb3lpbmdIABJaChp2ZXJzaW9uX2luY3JlbWVudF9yZXF1aXJlZBgJIAEoCzI0LmFnZW50cmVwbC52MS5NZXJnZVdvcmtzcGFjZVZlcnNpb25JbmNyZW1lbnRSZXF1aXJlZEgAEl4KHHZlcnNpb25faW5jcmVtZW50X3VuZXhwZWN0ZWQYCiABKAsyNi5hZ2VudHJlcGwudjEuTWVyZ2VXb3Jrc3BhY2VWZXJzaW9uSW5jcmVtZW50VW5leHBlY3RlZEgAEkMKEWhhc19vcGVuX2NoaWxkcmVuGAsgASgLMiYuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUhhc09wZW5DaGlsZHJlbkgAElIKFnJlcXVlc3Rlcl9tYXlfbm90X2xhbmQYDSABKAsyMC5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlUmVxdWVzdGVyTWF5Tm90TGFuZEgAElAKFW5vX2JyYW5jaF9jaGVja2VkX291dBgOIAEoCzIvLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VOb0JyYW5jaENoZWNrZWRPdXRIABJAChBub19kZXBsb3lfY29uZmlnGA8gASgLMiQuYWdlbnRyZXBsLnYxLkxpZmVjeWNsZUNvbmZpZ01pc3NpbmdIABJFChVkZXBsb3lfY29uZmlnX2ludmFsaWQYECABKAsyJC5hZ2VudHJlcGwudjEuTGlmZWN5Y2xlQ29uZmlnSW52YWxpZEgAElgKHHBsYWNlbWVudF9iZWhpbmRfbm90X2luX2xpbmUYESABKAsyMC5hZ2VudHJlcGwudjEuTWVyZ2VRdWV1ZVBsYWNlbWVudEJlaGluZE5vdEluTGluZUgAEkUKD21lcmdlX29mZl9xdWV1ZRgSIAEoCzIqLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VNZXJnZU9mZlF1ZXVlSAASZAofcGxhY2VtZW50X2NvbmZsaWN0c193aXRoX3N0b3JlZBgTIAEoCzI5LmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VQbGFjZW1lbnRDb25mbGljdHNXaXRoU3RvcmVkSAASNwoHYmxvY2tlZBgVIAEoCzIkLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VGaW5pc2hCbG9ja2VkSAASQQoPcmVwb3NpdG9yeV9sZWFkGBYgASgLMiYuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUxlYWRzUmVwb3NpdG9yeUgAEk4KE3VuY29tbWl0dGVkX2NoYW5nZXMYFyABKAsyLy5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlVW5jb21taXR0ZWRDaGFuZ2VzSAASVQoXd29ya3RyZWVfcmVtb3ZhbF9mYWlsZWQYGCABKAsyMi5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlV29ya3RyZWVSZW1vdmFsRmFpbGVkSABCBwoFY2F1c2VKBAgMEA1KBAgUEBVSC293bmVyX2xhbmRzUhJydWxlX2NoZWNrc19mYWlsZWQiQAohRmluaXNoV29ya3NwYWNlVW5jb21taXR0ZWRDaGFuZ2VzEgsKA2RpchgBIAEoCRIOCgZkZXRhaWwYAiABKAkiQwokRmluaXNoV29ya3NwYWNlV29ya3RyZWVSZW1vdmFsRmFpbGVkEgsKA2RpchgBIAEoCRIOCgZkZXRhaWwYAiABKAkilgEKK0ZpbmlzaFdvcmtzcGFjZVBsYWNlbWVudENvbmZsaWN0c1dpdGhTdG9yZWQSMQoGc3RvcmVkGAEgASgLMiEuYWdlbnRyZXBsLnYxLk1lcmdlUXVldWVQbGFjZW1lbnQSNAoJcmVxdWVzdGVkGAIgASgLMiEuYWdlbnRyZXBsLnYxLk1lcmdlUXVldWVQbGFjZW1lbnQiIQofRmluaXNoV29ya3NwYWNlVW5rbm93bldvcmtzcGFjZSI7CiNGaW5pc2hXb3Jrc3BhY2VXb3Jrc3BhY2VSZWZNaXNtYXRjaBIUCgxyZWdpc3RyeV9kaXIYASABKAkiMgofRmluaXNoV29ya3NwYWNlVHJhbnNmZXJyaW5nQXdheRIPCgdhZGRyZXNzGAEgASgJIkAKHEZpbmlzaFdvcmtzcGFjZU5vdFlldEFkb3B0ZWQSFAoHYWRkcmVzcxgBIAEoCUgAiAEBQgoKCF9hZGRyZXNzIh4KHEZpbmlzaFdvcmtzcGFjZU5vTGF5b3V0RmFjdHMiHwodRmluaXNoV29ya3NwYWNlU2Vzc2lvbkRlbGV0ZWQiHgocRmluaXNoV29ya3NwYWNlQWxyZWFkeVF1ZXVlZCIhCh9GaW5pc2hXb3Jrc3BhY2VBbHJlYWR5RGVwbG95aW5nIiQKIkZpbmlzaFdvcmtzcGFjZVJlcXVlc3Rlck1heU5vdExhbmQiWgocRmluaXNoV29ya3NwYWNlTWVyZ2VPZmZRdWV1ZRI6CgVjYXVzZRgBIAEoCzIrLmFnZW50cmVwbC52MS5NZXJnZVF1ZXVlU3RhdHVzT2ZmUXVldWVDYXVzZSIwCiFGaW5pc2hXb3Jrc3BhY2VOb0JyYW5jaENoZWNrZWRPdXQSCwoDZGlyGAEgASgJQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_agentrepl_v1_lifecycle_config_refusal, file_agentrepl_v1_family, file_agentrepl_v1_merge_queue_status, file_agentrepl_v1_merge_version_increment, file_agentrepl_v1_workspace_finish, file_agentrepl_v1_workspace_topology, file_workspace_v1_workspace]);
 
 /**
+ * A request to end a workspace, saying how its work ended.
+ *
  * @generated from message agentrepl.v1.FinishWorkspaceRequest
  */
 export type FinishWorkspaceRequest = Message<"agentrepl.v1.FinishWorkspaceRequest"> & {
   /**
-   * The workspace whose work is finished; its own branch is what deploys.
+   * The workspace that ends; for a landing, its own branch is what deploys.
    *
    * @generated from field: workspace.v1.WorkspaceRef workspace = 1;
    */
   workspace?: WorkspaceRef | undefined;
 
   /**
-   * Who asked: the workspace itself, its owner, or the user. Any other
-   * workspace is refused (`requester_may_not_land`). REQUIRED.
+   * Who asked: the workspace itself, its owner, the workspace it lands into,
+   * or the user. Any other workspace is refused (`requester_may_not_land`).
+   * REQUIRED.
    *
    * @generated from field: agentrepl.v1.WorkspaceRequester requester = 2;
    */
   requester?: WorkspaceRequester | undefined;
 
   /**
-   * How this deploy moves its repository's version, and its changelog line;
-   * see merge_version_increment.proto for which deploys must, may, and must
-   * not carry one. Applied when the local merge LANDS: the queue reads the
-   * highest `MAJOR.MINOR.PATCH` tag reachable from the target's tip as it was
-   * before the landing, so deploys reordered in the queue still produce
-   * consecutive versions.
+   * HOW THE WORK ENDED. REQUIRED: a request with no outcome set is invalid.
+   * The arm is recorded with the finish (frontend.v1.RosterRowFinish), so a
+   * reader learns from the record whether the work landed, was delivered with
+   * nothing to land, or was given up.
    *
-   * @generated from field: optional agentrepl.v1.MergeWorkspaceVersionIncrement version_increment = 3;
+   * @generated from oneof agentrepl.v1.FinishWorkspaceRequest.outcome
    */
-  versionIncrement?: MergeWorkspaceVersionIncrement | undefined;
-
-  /**
-   * Where the deploy joins its queue. A one-shot created with a placement
-   * for its finish (CreateWorkspaceOneShot.finish_placement) joins there:
-   * UNSET takes the stored one, and a different one is refused
-   * (`placement_conflicts_with_stored`). Every other finish through the
-   * queue must name one, and is refused as invalid without it. A deploy
-   * remediation or escalation's finish never joins the queue
-   * (FinishWorkspaceSuccess.landing_directly), so it names none, and one it
-   * names is not read.
-   *
-   * @generated from field: optional agentrepl.v1.MergeQueuePlacement placement = 4;
-   */
-  placement?: MergeQueuePlacement | undefined;
-
-  /**
-   * Profile the deploy's test gate (testrun.v1.TestRunRequest.profile), as
-   * CreateWorkspaceOneShot.profile_gate does. Off by default. A finish
-   * that lands directly runs no gate, so it is not read there.
-   *
-   * @generated from field: bool profile_gate = 5;
-   */
-  profileGate: boolean;
+  outcome: {
+    /**
+     * The work lands: the repository's deploy runs on the branch, and the
+     * workspace finishes as landed once it succeeds.
+     *
+     * @generated from field: agentrepl.v1.FinishWorkspaceLand land = 6;
+     */
+    value: FinishWorkspaceLand;
+    case: "land";
+  } | {
+    /**
+     * The work ended with nothing to land. The workspace finishes once quiet.
+     *
+     * @generated from field: agentrepl.v1.FinishWorkspaceDelivered delivered = 7;
+     */
+    value: FinishWorkspaceDelivered;
+    case: "delivered";
+  } | {
+    /**
+     * The work was given up. The workspace finishes once quiet, and its
+     * uncommitted changes are removed with its worktree.
+     *
+     * @generated from field: agentrepl.v1.FinishWorkspaceAbandoned abandoned = 8;
+     */
+    value: FinishWorkspaceAbandoned;
+    case: "abandoned";
+  } | { case: undefined; value?: undefined };
 };
 
 /**
@@ -129,6 +171,106 @@ export type FinishWorkspaceRequest = Message<"agentrepl.v1.FinishWorkspaceReques
  */
 export const FinishWorkspaceRequestSchema: GenMessage<FinishWorkspaceRequest> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 0);
+
+/**
+ * A finish that lands the workspace's work through its repository's deploy.
+ *
+ * @generated from message agentrepl.v1.FinishWorkspaceLand
+ */
+export type FinishWorkspaceLand = Message<"agentrepl.v1.FinishWorkspaceLand"> & {
+  /**
+   * How this deploy moves its repository's version, and its changelog line;
+   * see merge_version_increment.proto for which deploys must, may, and must
+   * not carry one. Applied when the local merge LANDS: the queue reads the
+   * highest `MAJOR.MINOR.PATCH` tag reachable from the target's tip as it was
+   * before the landing, so deploys reordered in the queue still produce
+   * consecutive versions.
+   *
+   * @generated from field: optional agentrepl.v1.MergeWorkspaceVersionIncrement version_increment = 1;
+   */
+  versionIncrement?: MergeWorkspaceVersionIncrement | undefined;
+
+  /**
+   * Where the deploy joins its queue. A one-shot created with a placement
+   * for its finish (CreateWorkspaceOneShot.finish_placement) joins there:
+   * UNSET takes the stored one, and a different one is refused
+   * (`placement_conflicts_with_stored`). Every other landing through the
+   * queue must name one, and is refused as invalid without it. A deploy
+   * remediation or escalation's landing never joins the queue
+   * (FinishWorkspaceSuccess.landing_directly), so it names none, and one it
+   * names is not read.
+   *
+   * @generated from field: optional agentrepl.v1.MergeQueuePlacement placement = 2;
+   */
+  placement?: MergeQueuePlacement | undefined;
+
+  /**
+   * Profile the deploy's test gate (testrun.v1.TestRunRequest.profile), as
+   * CreateWorkspaceOneShot.profile_gate does. Off by default. A landing that
+   * lands directly runs no gate, so it is not read there.
+   *
+   * @generated from field: bool profile_gate = 3;
+   */
+  profileGate: boolean;
+};
+
+/**
+ * Describes the message agentrepl.v1.FinishWorkspaceLand.
+ * Use `create(FinishWorkspaceLandSchema)` to create a new message.
+ */
+export const FinishWorkspaceLandSchema: GenMessage<FinishWorkspaceLand> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 1);
+
+/**
+ * A finish whose work ended with nothing to land: an answered question, a
+ * finished investigation, a change already landed by other means.
+ *
+ * @generated from message agentrepl.v1.FinishWorkspaceDelivered
+ */
+export type FinishWorkspaceDelivered = Message<"agentrepl.v1.FinishWorkspaceDelivered"> & {
+  /**
+   * TRUE asks that a finish refused for a blocker that clears on its own
+   * stand as the workspace's standing finish request instead
+   * (FinishWorkspaceSuccess.stands). FALSE is the one-time finish: such a
+   * refusal answers `blocked` or `has_open_children` and nothing stands. The
+   * editor's gesture sends FALSE, because the user is answered at once in the
+   * footer; `agent-repld workspace finished` sends TRUE. A self-finish stands
+   * either way.
+   *
+   * @generated from field: bool stand = 1;
+   */
+  stand: boolean;
+};
+
+/**
+ * Describes the message agentrepl.v1.FinishWorkspaceDelivered.
+ * Use `create(FinishWorkspaceDeliveredSchema)` to create a new message.
+ */
+export const FinishWorkspaceDeliveredSchema: GenMessage<FinishWorkspaceDelivered> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 2);
+
+/**
+ * A finish whose work was given up.
+ *
+ * @generated from message agentrepl.v1.FinishWorkspaceAbandoned
+ */
+export type FinishWorkspaceAbandoned = Message<"agentrepl.v1.FinishWorkspaceAbandoned"> & {
+  /**
+   * As FinishWorkspaceDelivered.stand: TRUE lets a finish refused for a
+   * blocker that clears on its own stand as the workspace's standing finish
+   * request. A self-finish stands either way.
+   *
+   * @generated from field: bool stand = 1;
+   */
+  stand: boolean;
+};
+
+/**
+ * Describes the message agentrepl.v1.FinishWorkspaceAbandoned.
+ * Use `create(FinishWorkspaceAbandonedSchema)` to create a new message.
+ */
+export const FinishWorkspaceAbandonedSchema: GenMessage<FinishWorkspaceAbandoned> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 3);
 
 /**
  * THE ARM IS THE OUTCOME.
@@ -159,23 +301,22 @@ export type FinishWorkspaceResponse = Message<"agentrepl.v1.FinishWorkspaceRespo
  * Use `create(FinishWorkspaceResponseSchema)` to create a new message.
  */
 export const FinishWorkspaceResponseSchema: GenMessage<FinishWorkspaceResponse> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 1);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 4);
 
 /**
- * The finish was accepted; every visible effect arrives on the streams.
+ * The finish was accepted. THE ARM IS WHEN AND HOW THE WORKSPACE FINISHES;
+ * every visible effect arrives on the streams.
  *
  * @generated from message agentrepl.v1.FinishWorkspaceSuccess
  */
 export type FinishWorkspaceSuccess = Message<"agentrepl.v1.FinishWorkspaceSuccess"> & {
   /**
-   * REQUIRED. How the workspace's work lands; the arm IS the path.
-   *
-   * @generated from oneof agentrepl.v1.FinishWorkspaceSuccess.landing
+   * @generated from oneof agentrepl.v1.FinishWorkspaceSuccess.outcome
    */
-  landing: {
+  outcome: {
     /**
-     * The deploy joined its repository's merge queue, at the placement
-     * asked for.
+     * A landing whose deploy joined its repository's merge queue, at the
+     * placement asked for. The workspace finishes as landed once it deploys.
      *
      * @generated from field: agentrepl.v1.FinishWorkspaceSuccessQueued queued = 1;
      */
@@ -183,11 +324,11 @@ export type FinishWorkspaceSuccess = Message<"agentrepl.v1.FinishWorkspaceSucces
     case: "queued";
   } | {
     /**
-     * The workspace is a deploy remediation workspace
+     * A landing of a deploy remediation workspace
      * (repoconfig.v1.LifecycleConfig.deploy_checks), whose work lands
      * without the queue: the daemon runs the full test gate on its branch,
      * and on a failure resumes this workspace with the failures to fix them
-     * and finish again; on a pass it lands the branch directly on the main
+     * and land again; on a pass it lands the branch directly on the main
      * branch and deploys, and the deploy is checked by the chain's intake.
      * Each step is recorded before it runs, so the daemon that serves after
      * the deploy carries on where it stood.
@@ -196,6 +337,36 @@ export type FinishWorkspaceSuccess = Message<"agentrepl.v1.FinishWorkspaceSucces
      */
     value: FinishWorkspaceSuccessLandingDirectly;
     case: "landingDirectly";
+  } | {
+    /**
+     * A delivered or abandoned finish, carried out now: the session is
+     * stopped, the worktree removed and the finish recorded.
+     *
+     * @generated from field: agentrepl.v1.FinishWorkspaceSuccessFinished finished = 3;
+     */
+    value: FinishWorkspaceSuccessFinished;
+    case: "finished";
+  } | {
+    /**
+     * A delivered or abandoned self-finish, accepted: the workspace finishes
+     * when the turn that asked ends. The caller's turn goes on.
+     *
+     * @generated from field: agentrepl.v1.FinishWorkspaceSuccessFinishesWhenTurnEnds finishes_when_turn_ends = 4;
+     */
+    value: FinishWorkspaceSuccessFinishesWhenTurnEnds;
+    case: "finishesWhenTurnEnds";
+  } | {
+    /**
+     * A delivered or abandoned finish that was blocked, and now stands as the
+     * workspace's standing finish request: the daemon finishes the workspace
+     * once nothing in `waits` blocks it, unless the request is withdrawn
+     * first. Answered only to an arm that asked to stand, or to a
+     * self-finish that something other than its asking turn blocks.
+     *
+     * @generated from field: agentrepl.v1.FinishWorkspaceSuccessStands stands = 5;
+     */
+    value: FinishWorkspaceSuccessStands;
+    case: "stands";
   } | { case: undefined; value?: undefined };
 };
 
@@ -204,7 +375,7 @@ export type FinishWorkspaceSuccess = Message<"agentrepl.v1.FinishWorkspaceSucces
  * Use `create(FinishWorkspaceSuccessSchema)` to create a new message.
  */
 export const FinishWorkspaceSuccessSchema: GenMessage<FinishWorkspaceSuccess> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 2);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 5);
 
 /**
  * Queued. No fields: the queue's notices say where it stands.
@@ -219,7 +390,7 @@ export type FinishWorkspaceSuccessQueued = Message<"agentrepl.v1.FinishWorkspace
  * Use `create(FinishWorkspaceSuccessQueuedSchema)` to create a new message.
  */
 export const FinishWorkspaceSuccessQueuedSchema: GenMessage<FinishWorkspaceSuccessQueued> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 3);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 6);
 
 /**
  * Landing directly. No fields: the gate's outcome reaches the workspace as
@@ -235,12 +406,64 @@ export type FinishWorkspaceSuccessLandingDirectly = Message<"agentrepl.v1.Finish
  * Use `create(FinishWorkspaceSuccessLandingDirectlySchema)` to create a new message.
  */
 export const FinishWorkspaceSuccessLandingDirectlySchema: GenMessage<FinishWorkspaceSuccessLandingDirectly> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 4);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 7);
 
 /**
- * Why nothing was enqueued. Validation failures (unset field, blank string)
- * are Connect InvalidArgument, never an arm.
+ * Finished now. No fields: the roster's new state arrives on its stream.
  *
+ * @generated from message agentrepl.v1.FinishWorkspaceSuccessFinished
+ */
+export type FinishWorkspaceSuccessFinished = Message<"agentrepl.v1.FinishWorkspaceSuccessFinished"> & {
+};
+
+/**
+ * Describes the message agentrepl.v1.FinishWorkspaceSuccessFinished.
+ * Use `create(FinishWorkspaceSuccessFinishedSchema)` to create a new message.
+ */
+export const FinishWorkspaceSuccessFinishedSchema: GenMessage<FinishWorkspaceSuccessFinished> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 8);
+
+/**
+ * Finishing when the asking turn ends: the self-finish stands, and its asking
+ * turn is the only thing it waits on. No fields.
+ *
+ * @generated from message agentrepl.v1.FinishWorkspaceSuccessFinishesWhenTurnEnds
+ */
+export type FinishWorkspaceSuccessFinishesWhenTurnEnds = Message<"agentrepl.v1.FinishWorkspaceSuccessFinishesWhenTurnEnds"> & {
+};
+
+/**
+ * Describes the message agentrepl.v1.FinishWorkspaceSuccessFinishesWhenTurnEnds.
+ * Use `create(FinishWorkspaceSuccessFinishesWhenTurnEndsSchema)` to create a new message.
+ */
+export const FinishWorkspaceSuccessFinishesWhenTurnEndsSchema: GenMessage<FinishWorkspaceSuccessFinishesWhenTurnEnds> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 9);
+
+/**
+ * The finish stands, waiting on what blocks it now.
+ *
+ * @generated from message agentrepl.v1.FinishWorkspaceSuccessStands
+ */
+export type FinishWorkspaceSuccessStands = Message<"agentrepl.v1.FinishWorkspaceSuccessStands"> & {
+  /**
+   * What blocked the finish when it was asked, the same evidence a refusal
+   * carries. The request is judged again on every edge that can clear any of
+   * it, so this is the picture at the ask, not a promise of the order the
+   * blockers clear in.
+   *
+   * @generated from field: agentrepl.v1.WorkspaceFinishWaits waits = 1;
+   */
+  waits?: WorkspaceFinishWaits | undefined;
+};
+
+/**
+ * Describes the message agentrepl.v1.FinishWorkspaceSuccessStands.
+ * Use `create(FinishWorkspaceSuccessStandsSchema)` to create a new message.
+ */
+export const FinishWorkspaceSuccessStandsSchema: GenMessage<FinishWorkspaceSuccessStands> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 10);
+
+/**
  * @generated from message agentrepl.v1.FinishWorkspaceError
  */
 export type FinishWorkspaceError = Message<"agentrepl.v1.FinishWorkspaceError"> & {
@@ -334,9 +557,9 @@ export type FinishWorkspaceError = Message<"agentrepl.v1.FinishWorkspaceError"> 
     case: "versionIncrementUnexpected";
   } | {
     /**
-     * The workspace has open children, backlogged ones included. Every open child
-     * must be resolved and closed before the workspace that is their parent
-     * finishes.
+     * The workspace has open children, backlogged ones included, and the
+     * finish did not ask to stand. Every open child must be landed or
+     * finished before the workspace that is their parent finishes.
      *
      * @generated from field: agentrepl.v1.WorkspaceHasOpenChildren has_open_children = 11;
      */
@@ -410,6 +633,44 @@ export type FinishWorkspaceError = Message<"agentrepl.v1.FinishWorkspaceError"> 
      */
     value: FinishWorkspacePlacementConflictsWithStored;
     case: "placementConflictsWithStored";
+  } | {
+    /**
+     * A delivered or abandoned finish found work in flight, and did not ask
+     * to stand; the footer's finish-blocked state carries the reasons.
+     * Nothing was recorded.
+     *
+     * @generated from field: agentrepl.v1.WorkspaceFinishBlocked blocked = 21;
+     */
+    value: WorkspaceFinishBlocked;
+    case: "blocked";
+  } | {
+    /**
+     * The workspace is its repository's lead, which never finishes. Nothing
+     * was recorded.
+     *
+     * @generated from field: agentrepl.v1.WorkspaceLeadsRepository repository_lead = 22;
+     */
+    value: WorkspaceLeadsRepository;
+    case: "repositoryLead";
+  } | {
+    /**
+     * A delivered finish found uncommitted changes in the worktree, which the
+     * finish would remove. Nothing was recorded: the work is committed (or
+     * the finish is abandoned) first.
+     *
+     * @generated from field: agentrepl.v1.FinishWorkspaceUncommittedChanges uncommitted_changes = 23;
+     */
+    value: FinishWorkspaceUncommittedChanges;
+    case: "uncommittedChanges";
+  } | {
+    /**
+     * The worktree could not be removed. The session is stopped and the
+     * workspace stays open; nothing of the finish was recorded.
+     *
+     * @generated from field: agentrepl.v1.FinishWorkspaceWorktreeRemovalFailed worktree_removal_failed = 24;
+     */
+    value: FinishWorkspaceWorktreeRemovalFailed;
+    case: "worktreeRemovalFailed";
   } | { case: undefined; value?: undefined };
 };
 
@@ -418,7 +679,65 @@ export type FinishWorkspaceError = Message<"agentrepl.v1.FinishWorkspaceError"> 
  * Use `create(FinishWorkspaceErrorSchema)` to create a new message.
  */
 export const FinishWorkspaceErrorSchema: GenMessage<FinishWorkspaceError> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 5);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 11);
+
+/**
+ * A delivered finish refused for the worktree's uncommitted changes.
+ *
+ * @generated from message agentrepl.v1.FinishWorkspaceUncommittedChanges
+ */
+export type FinishWorkspaceUncommittedChanges = Message<"agentrepl.v1.FinishWorkspaceUncommittedChanges"> & {
+  /**
+   * The worktree holding them.
+   *
+   * @generated from field: string dir = 1;
+   */
+  dir: string;
+
+  /**
+   * Git's account of what is uncommitted, for a human and for logs; never
+   * switched on.
+   *
+   * @generated from field: string detail = 2;
+   */
+  detail: string;
+};
+
+/**
+ * Describes the message agentrepl.v1.FinishWorkspaceUncommittedChanges.
+ * Use `create(FinishWorkspaceUncommittedChangesSchema)` to create a new message.
+ */
+export const FinishWorkspaceUncommittedChangesSchema: GenMessage<FinishWorkspaceUncommittedChanges> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 12);
+
+/**
+ * The worktree a finish would have removed could not be.
+ *
+ * @generated from message agentrepl.v1.FinishWorkspaceWorktreeRemovalFailed
+ */
+export type FinishWorkspaceWorktreeRemovalFailed = Message<"agentrepl.v1.FinishWorkspaceWorktreeRemovalFailed"> & {
+  /**
+   * The worktree that is still on disk.
+   *
+   * @generated from field: string dir = 1;
+   */
+  dir: string;
+
+  /**
+   * Git's or the file system's own account of the failure, for a human and
+   * for logs; never switched on.
+   *
+   * @generated from field: string detail = 2;
+   */
+  detail: string;
+};
+
+/**
+ * Describes the message agentrepl.v1.FinishWorkspaceWorktreeRemovalFailed.
+ * Use `create(FinishWorkspaceWorktreeRemovalFailedSchema)` to create a new message.
+ */
+export const FinishWorkspaceWorktreeRemovalFailedSchema: GenMessage<FinishWorkspaceWorktreeRemovalFailed> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 13);
 
 /**
  * A finish whose placement differs from its one-shot's stored placement.
@@ -447,7 +766,7 @@ export type FinishWorkspacePlacementConflictsWithStored = Message<"agentrepl.v1.
  * Use `create(FinishWorkspacePlacementConflictsWithStoredSchema)` to create a new message.
  */
 export const FinishWorkspacePlacementConflictsWithStoredSchema: GenMessage<FinishWorkspacePlacementConflictsWithStored> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 6);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 14);
 
 /**
  * The id names no workspace the daemon holds.
@@ -462,7 +781,7 @@ export type FinishWorkspaceUnknownWorkspace = Message<"agentrepl.v1.FinishWorksp
  * Use `create(FinishWorkspaceUnknownWorkspaceSchema)` to create a new message.
  */
 export const FinishWorkspaceUnknownWorkspaceSchema: GenMessage<FinishWorkspaceUnknownWorkspace> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 7);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 15);
 
 /**
  * The request's ref disagrees with the registry.
@@ -483,7 +802,7 @@ export type FinishWorkspaceWorkspaceRefMismatch = Message<"agentrepl.v1.FinishWo
  * Use `create(FinishWorkspaceWorkspaceRefMismatchSchema)` to create a new message.
  */
 export const FinishWorkspaceWorkspaceRefMismatchSchema: GenMessage<FinishWorkspaceWorkspaceRefMismatch> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 8);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 16);
 
 /**
  * The workspace moved to a successor daemon.
@@ -504,7 +823,7 @@ export type FinishWorkspaceTransferringAway = Message<"agentrepl.v1.FinishWorksp
  * Use `create(FinishWorkspaceTransferringAwaySchema)` to create a new message.
  */
 export const FinishWorkspaceTransferringAwaySchema: GenMessage<FinishWorkspaceTransferringAway> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 9);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 17);
 
 /**
  * The workspace is still being adopted. Empty: retry once adopted.
@@ -530,7 +849,7 @@ export type FinishWorkspaceNotYetAdopted = Message<"agentrepl.v1.FinishWorkspace
  * Use `create(FinishWorkspaceNotYetAdoptedSchema)` to create a new message.
  */
 export const FinishWorkspaceNotYetAdoptedSchema: GenMessage<FinishWorkspaceNotYetAdopted> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 10);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 18);
 
 /**
  * No layout facts are recorded for the workspace. Empty.
@@ -545,7 +864,7 @@ export type FinishWorkspaceNoLayoutFacts = Message<"agentrepl.v1.FinishWorkspace
  * Use `create(FinishWorkspaceNoLayoutFactsSchema)` to create a new message.
  */
 export const FinishWorkspaceNoLayoutFactsSchema: GenMessage<FinishWorkspaceNoLayoutFacts> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 11);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 19);
 
 /**
  * The workspace's session is deleted. Empty.
@@ -560,7 +879,7 @@ export type FinishWorkspaceSessionDeleted = Message<"agentrepl.v1.FinishWorkspac
  * Use `create(FinishWorkspaceSessionDeletedSchema)` to create a new message.
  */
 export const FinishWorkspaceSessionDeletedSchema: GenMessage<FinishWorkspaceSessionDeleted> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 12);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 20);
 
 /**
  * A deploy of this workspace is already waiting in the queue. Empty.
@@ -575,7 +894,7 @@ export type FinishWorkspaceAlreadyQueued = Message<"agentrepl.v1.FinishWorkspace
  * Use `create(FinishWorkspaceAlreadyQueuedSchema)` to create a new message.
  */
 export const FinishWorkspaceAlreadyQueuedSchema: GenMessage<FinishWorkspaceAlreadyQueued> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 13);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 21);
 
 /**
  * A deploy of this workspace is already running. Empty.
@@ -590,7 +909,7 @@ export type FinishWorkspaceAlreadyDeploying = Message<"agentrepl.v1.FinishWorksp
  * Use `create(FinishWorkspaceAlreadyDeployingSchema)` to create a new message.
  */
 export const FinishWorkspaceAlreadyDeployingSchema: GenMessage<FinishWorkspaceAlreadyDeploying> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 14);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 22);
 
 /**
  * The requester may not finish this workspace. Empty: the request's own refs
@@ -606,7 +925,7 @@ export type FinishWorkspaceRequesterMayNotLand = Message<"agentrepl.v1.FinishWor
  * Use `create(FinishWorkspaceRequesterMayNotLandSchema)` to create a new message.
  */
 export const FinishWorkspaceRequesterMayNotLandSchema: GenMessage<FinishWorkspaceRequesterMayNotLand> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 15);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 23);
 
 /**
  * The workspace's merge stands off its queue.
@@ -627,7 +946,7 @@ export type FinishWorkspaceMergeOffQueue = Message<"agentrepl.v1.FinishWorkspace
  * Use `create(FinishWorkspaceMergeOffQueueSchema)` to create a new message.
  */
 export const FinishWorkspaceMergeOffQueueSchema: GenMessage<FinishWorkspaceMergeOffQueue> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 16);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 24);
 
 /**
  * The worktree's HEAD is detached.
@@ -648,5 +967,5 @@ export type FinishWorkspaceNoBranchCheckedOut = Message<"agentrepl.v1.FinishWork
  * Use `create(FinishWorkspaceNoBranchCheckedOutSchema)` to create a new message.
  */
 export const FinishWorkspaceNoBranchCheckedOutSchema: GenMessage<FinishWorkspaceNoBranchCheckedOut> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 17);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 25);
 

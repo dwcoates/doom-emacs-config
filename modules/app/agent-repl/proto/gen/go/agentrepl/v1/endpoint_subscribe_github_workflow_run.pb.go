@@ -555,7 +555,7 @@ type SubscribeGithubWorkflowRunError struct {
 	// Types that are valid to be assigned to Cause:
 	//
 	//	*SubscribeGithubWorkflowRunError_UnknownSubscriber
-	//	*SubscribeGithubWorkflowRunError_SubscriberClosed
+	//	*SubscribeGithubWorkflowRunError_SubscriberFinished
 	//	*SubscribeGithubWorkflowRunError_Unparsable
 	//	*SubscribeGithubWorkflowRunError_NotOnGithub
 	//	*SubscribeGithubWorkflowRunError_Unreadable
@@ -610,10 +610,10 @@ func (x *SubscribeGithubWorkflowRunError) GetUnknownSubscriber() *SubscribeGithu
 	return nil
 }
 
-func (x *SubscribeGithubWorkflowRunError) GetSubscriberClosed() *SubscribeGithubWorkflowRunSubscriberClosed {
+func (x *SubscribeGithubWorkflowRunError) GetSubscriberFinished() *SubscribeGithubWorkflowRunSubscriberFinished {
 	if x != nil {
-		if x, ok := x.Cause.(*SubscribeGithubWorkflowRunError_SubscriberClosed); ok {
-			return x.SubscriberClosed
+		if x, ok := x.Cause.(*SubscribeGithubWorkflowRunError_SubscriberFinished); ok {
+			return x.SubscriberFinished
 		}
 	}
 	return nil
@@ -655,10 +655,10 @@ type SubscribeGithubWorkflowRunError_UnknownSubscriber struct {
 	UnknownSubscriber *SubscribeGithubWorkflowRunUnknownSubscriber `protobuf:"bytes,1,opt,name=unknown_subscriber,json=unknownSubscriber,proto3,oneof"`
 }
 
-type SubscribeGithubWorkflowRunError_SubscriberClosed struct {
-	// The subscriber is closed: it runs no agent to tell, and a close is
-	// what ends a subscription, so one taken while closed would never end.
-	SubscriberClosed *SubscribeGithubWorkflowRunSubscriberClosed `protobuf:"bytes,2,opt,name=subscriber_closed,json=subscriberClosed,proto3,oneof"`
+type SubscribeGithubWorkflowRunError_SubscriberFinished struct {
+	// The subscriber is finished: it runs no agent to tell, and a finish is
+	// what ends a subscription, so one taken while finished would never end.
+	SubscriberFinished *SubscribeGithubWorkflowRunSubscriberFinished `protobuf:"bytes,2,opt,name=subscriber_finished,json=subscriberFinished,proto3,oneof"`
 }
 
 type SubscribeGithubWorkflowRunError_Unparsable struct {
@@ -679,7 +679,8 @@ type SubscribeGithubWorkflowRunError_Unreadable struct {
 
 func (*SubscribeGithubWorkflowRunError_UnknownSubscriber) isSubscribeGithubWorkflowRunError_Cause() {}
 
-func (*SubscribeGithubWorkflowRunError_SubscriberClosed) isSubscribeGithubWorkflowRunError_Cause() {}
+func (*SubscribeGithubWorkflowRunError_SubscriberFinished) isSubscribeGithubWorkflowRunError_Cause() {
+}
 
 func (*SubscribeGithubWorkflowRunError_Unparsable) isSubscribeGithubWorkflowRunError_Cause() {}
 
@@ -724,27 +725,27 @@ func (*SubscribeGithubWorkflowRunUnknownSubscriber) Descriptor() ([]byte, []int)
 	return file_agentrepl_v1_endpoint_subscribe_github_workflow_run_proto_rawDescGZIP(), []int{8}
 }
 
-// The subscriber is closed. DELIBERATELY EMPTY.
-type SubscribeGithubWorkflowRunSubscriberClosed struct {
+// The subscriber is finished. DELIBERATELY EMPTY.
+type SubscribeGithubWorkflowRunSubscriberFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SubscribeGithubWorkflowRunSubscriberClosed) Reset() {
-	*x = SubscribeGithubWorkflowRunSubscriberClosed{}
+func (x *SubscribeGithubWorkflowRunSubscriberFinished) Reset() {
+	*x = SubscribeGithubWorkflowRunSubscriberFinished{}
 	mi := &file_agentrepl_v1_endpoint_subscribe_github_workflow_run_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SubscribeGithubWorkflowRunSubscriberClosed) String() string {
+func (x *SubscribeGithubWorkflowRunSubscriberFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SubscribeGithubWorkflowRunSubscriberClosed) ProtoMessage() {}
+func (*SubscribeGithubWorkflowRunSubscriberFinished) ProtoMessage() {}
 
-func (x *SubscribeGithubWorkflowRunSubscriberClosed) ProtoReflect() protoreflect.Message {
+func (x *SubscribeGithubWorkflowRunSubscriberFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_subscribe_github_workflow_run_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -756,8 +757,8 @@ func (x *SubscribeGithubWorkflowRunSubscriberClosed) ProtoReflect() protoreflect
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SubscribeGithubWorkflowRunSubscriberClosed.ProtoReflect.Descriptor instead.
-func (*SubscribeGithubWorkflowRunSubscriberClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use SubscribeGithubWorkflowRunSubscriberFinished.ProtoReflect.Descriptor instead.
+func (*SubscribeGithubWorkflowRunSubscriberFinished) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_subscribe_github_workflow_run_proto_rawDescGZIP(), []int{9}
 }
 
@@ -940,10 +941,10 @@ const file_agentrepl_v1_endpoint_subscribe_github_workflow_run_proto_rawDesc = "
 	"\fsubscription\x18\x01 \x01(\v2+.agentrepl.v1.GithubWorkflowRunSubscriptionR\fsubscription\"\x85\x01\n" +
 	"2SubscribeGithubWorkflowRunSuccessAlreadySubscribed\x12O\n" +
 	"\fsubscription\x18\x01 \x01(\v2+.agentrepl.v1.GithubWorkflowRunSubscriptionR\fsubscription\"3\n" +
-	"1SubscribeGithubWorkflowRunSuccessAlreadyCompleted\"\x86\x04\n" +
+	"1SubscribeGithubWorkflowRunSuccessAlreadyCompleted\"\x8c\x04\n" +
 	"\x1fSubscribeGithubWorkflowRunError\x12j\n" +
-	"\x12unknown_subscriber\x18\x01 \x01(\v29.agentrepl.v1.SubscribeGithubWorkflowRunUnknownSubscriberH\x00R\x11unknownSubscriber\x12g\n" +
-	"\x11subscriber_closed\x18\x02 \x01(\v28.agentrepl.v1.SubscribeGithubWorkflowRunSubscriberClosedH\x00R\x10subscriberClosed\x12T\n" +
+	"\x12unknown_subscriber\x18\x01 \x01(\v29.agentrepl.v1.SubscribeGithubWorkflowRunUnknownSubscriberH\x00R\x11unknownSubscriber\x12m\n" +
+	"\x13subscriber_finished\x18\x02 \x01(\v2:.agentrepl.v1.SubscribeGithubWorkflowRunSubscriberFinishedH\x00R\x12subscriberFinished\x12T\n" +
 	"\n" +
 	"unparsable\x18\x03 \x01(\v22.agentrepl.v1.SubscribeGithubWorkflowRunUnparsableH\x00R\n" +
 	"unparsable\x12Y\n" +
@@ -952,8 +953,8 @@ const file_agentrepl_v1_endpoint_subscribe_github_workflow_run_proto_rawDesc = "
 	"unreadable\x18\x05 \x01(\v22.agentrepl.v1.SubscribeGithubWorkflowRunUnreadableH\x00R\n" +
 	"unreadableB\a\n" +
 	"\x05cause\"-\n" +
-	"+SubscribeGithubWorkflowRunUnknownSubscriber\",\n" +
-	"*SubscribeGithubWorkflowRunSubscriberClosed\"R\n" +
+	"+SubscribeGithubWorkflowRunUnknownSubscriber\".\n" +
+	",SubscribeGithubWorkflowRunSubscriberFinished\"R\n" +
 	"$SubscribeGithubWorkflowRunUnparsable\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\"?\n" +
@@ -985,7 +986,7 @@ var file_agentrepl_v1_endpoint_subscribe_github_workflow_run_proto_goTypes = []a
 	(*SubscribeGithubWorkflowRunSuccessAlreadyCompleted)(nil),  // 6: agentrepl.v1.SubscribeGithubWorkflowRunSuccessAlreadyCompleted
 	(*SubscribeGithubWorkflowRunError)(nil),                    // 7: agentrepl.v1.SubscribeGithubWorkflowRunError
 	(*SubscribeGithubWorkflowRunUnknownSubscriber)(nil),        // 8: agentrepl.v1.SubscribeGithubWorkflowRunUnknownSubscriber
-	(*SubscribeGithubWorkflowRunSubscriberClosed)(nil),         // 9: agentrepl.v1.SubscribeGithubWorkflowRunSubscriberClosed
+	(*SubscribeGithubWorkflowRunSubscriberFinished)(nil),       // 9: agentrepl.v1.SubscribeGithubWorkflowRunSubscriberFinished
 	(*SubscribeGithubWorkflowRunUnparsable)(nil),               // 10: agentrepl.v1.SubscribeGithubWorkflowRunUnparsable
 	(*SubscribeGithubWorkflowRunNotOnGithub)(nil),              // 11: agentrepl.v1.SubscribeGithubWorkflowRunNotOnGithub
 	(*SubscribeGithubWorkflowRunUnreadable)(nil),               // 12: agentrepl.v1.SubscribeGithubWorkflowRunUnreadable
@@ -1009,7 +1010,7 @@ var file_agentrepl_v1_endpoint_subscribe_github_workflow_run_proto_depIdxs = []i
 	16, // 10: agentrepl.v1.SubscribeGithubWorkflowRunSuccessSubscribed.subscription:type_name -> agentrepl.v1.GithubWorkflowRunSubscription
 	16, // 11: agentrepl.v1.SubscribeGithubWorkflowRunSuccessAlreadySubscribed.subscription:type_name -> agentrepl.v1.GithubWorkflowRunSubscription
 	8,  // 12: agentrepl.v1.SubscribeGithubWorkflowRunError.unknown_subscriber:type_name -> agentrepl.v1.SubscribeGithubWorkflowRunUnknownSubscriber
-	9,  // 13: agentrepl.v1.SubscribeGithubWorkflowRunError.subscriber_closed:type_name -> agentrepl.v1.SubscribeGithubWorkflowRunSubscriberClosed
+	9,  // 13: agentrepl.v1.SubscribeGithubWorkflowRunError.subscriber_finished:type_name -> agentrepl.v1.SubscribeGithubWorkflowRunSubscriberFinished
 	10, // 14: agentrepl.v1.SubscribeGithubWorkflowRunError.unparsable:type_name -> agentrepl.v1.SubscribeGithubWorkflowRunUnparsable
 	11, // 15: agentrepl.v1.SubscribeGithubWorkflowRunError.not_on_github:type_name -> agentrepl.v1.SubscribeGithubWorkflowRunNotOnGithub
 	12, // 16: agentrepl.v1.SubscribeGithubWorkflowRunError.unreadable:type_name -> agentrepl.v1.SubscribeGithubWorkflowRunUnreadable
@@ -1044,7 +1045,7 @@ func file_agentrepl_v1_endpoint_subscribe_github_workflow_run_proto_init() {
 	}
 	file_agentrepl_v1_endpoint_subscribe_github_workflow_run_proto_msgTypes[7].OneofWrappers = []any{
 		(*SubscribeGithubWorkflowRunError_UnknownSubscriber)(nil),
-		(*SubscribeGithubWorkflowRunError_SubscriberClosed)(nil),
+		(*SubscribeGithubWorkflowRunError_SubscriberFinished)(nil),
 		(*SubscribeGithubWorkflowRunError_Unparsable)(nil),
 		(*SubscribeGithubWorkflowRunError_NotOnGithub)(nil),
 		(*SubscribeGithubWorkflowRunError_Unreadable)(nil),

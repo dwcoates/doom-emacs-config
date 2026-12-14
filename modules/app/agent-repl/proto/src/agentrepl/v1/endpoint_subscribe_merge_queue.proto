@@ -117,11 +117,11 @@ message SubscribeMergeQueueError {
     SubscribeMergeQueueUnknownSubscriber unknown_subscriber = 1;
     // `repository` names a RepositoryRef the daemon's registry does not hold.
     SubscribeMergeQueueUnknownRepository unknown_repository = 2;
-    // The subscriber is closed: it runs no agent to tell, and a close is what
-    // ends a subscription, so one taken while closed would never end.
-    SubscribeMergeQueueSubscriberClosed subscriber_closed = 3;
+    // The subscriber is finished: it runs no agent to tell, and a finish is what
+    // ends a subscription, so one taken while finished would never end.
+    SubscribeMergeQueueSubscriberFinished subscriber_finished = 3;
   }
 }
 message SubscribeMergeQueueUnknownSubscriber {}
 message SubscribeMergeQueueUnknownRepository {}
-message SubscribeMergeQueueSubscriberClosed {}
+message SubscribeMergeQueueSubscriberFinished {}

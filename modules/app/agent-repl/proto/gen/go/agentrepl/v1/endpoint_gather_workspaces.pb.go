@@ -283,7 +283,7 @@ type GatherWorkspacesError struct {
 	// Types that are valid to be assigned to Cause:
 	//
 	//	*GatherWorkspacesError_UnknownCaller
-	//	*GatherWorkspacesError_CallerClosed
+	//	*GatherWorkspacesError_CallerFinished
 	//	*GatherWorkspacesError_NoneAccepted
 	Cause         isGatherWorkspacesError_Cause `protobuf_oneof:"cause"`
 	unknownFields protoimpl.UnknownFields
@@ -336,10 +336,10 @@ func (x *GatherWorkspacesError) GetUnknownCaller() *GatherWorkspacesUnknownCalle
 	return nil
 }
 
-func (x *GatherWorkspacesError) GetCallerClosed() *GatherWorkspacesCallerClosed {
+func (x *GatherWorkspacesError) GetCallerFinished() *GatherWorkspacesCallerFinished {
 	if x != nil {
-		if x, ok := x.Cause.(*GatherWorkspacesError_CallerClosed); ok {
-			return x.CallerClosed
+		if x, ok := x.Cause.(*GatherWorkspacesError_CallerFinished); ok {
+			return x.CallerFinished
 		}
 	}
 	return nil
@@ -363,9 +363,9 @@ type GatherWorkspacesError_UnknownCaller struct {
 	UnknownCaller *GatherWorkspacesUnknownCaller `protobuf:"bytes,1,opt,name=unknown_caller,json=unknownCaller,proto3,oneof"`
 }
 
-type GatherWorkspacesError_CallerClosed struct {
-	// The caller is closed: it runs no agent to tell.
-	CallerClosed *GatherWorkspacesCallerClosed `protobuf:"bytes,2,opt,name=caller_closed,json=callerClosed,proto3,oneof"`
+type GatherWorkspacesError_CallerFinished struct {
+	// The caller is finished: it runs no agent to tell.
+	CallerFinished *GatherWorkspacesCallerFinished `protobuf:"bytes,2,opt,name=caller_finished,json=callerFinished,proto3,oneof"`
 }
 
 type GatherWorkspacesError_NoneAccepted struct {
@@ -375,7 +375,7 @@ type GatherWorkspacesError_NoneAccepted struct {
 
 func (*GatherWorkspacesError_UnknownCaller) isGatherWorkspacesError_Cause() {}
 
-func (*GatherWorkspacesError_CallerClosed) isGatherWorkspacesError_Cause() {}
+func (*GatherWorkspacesError_CallerFinished) isGatherWorkspacesError_Cause() {}
 
 func (*GatherWorkspacesError_NoneAccepted) isGatherWorkspacesError_Cause() {}
 
@@ -416,27 +416,27 @@ func (*GatherWorkspacesUnknownCaller) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_gather_workspaces_proto_rawDescGZIP(), []int{4}
 }
 
-// The caller is closed. No fields.
-type GatherWorkspacesCallerClosed struct {
+// The caller is finished. No fields.
+type GatherWorkspacesCallerFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GatherWorkspacesCallerClosed) Reset() {
-	*x = GatherWorkspacesCallerClosed{}
+func (x *GatherWorkspacesCallerFinished) Reset() {
+	*x = GatherWorkspacesCallerFinished{}
 	mi := &file_agentrepl_v1_endpoint_gather_workspaces_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GatherWorkspacesCallerClosed) String() string {
+func (x *GatherWorkspacesCallerFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GatherWorkspacesCallerClosed) ProtoMessage() {}
+func (*GatherWorkspacesCallerFinished) ProtoMessage() {}
 
-func (x *GatherWorkspacesCallerClosed) ProtoReflect() protoreflect.Message {
+func (x *GatherWorkspacesCallerFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_gather_workspaces_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -448,8 +448,8 @@ func (x *GatherWorkspacesCallerClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GatherWorkspacesCallerClosed.ProtoReflect.Descriptor instead.
-func (*GatherWorkspacesCallerClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use GatherWorkspacesCallerFinished.ProtoReflect.Descriptor instead.
+func (*GatherWorkspacesCallerFinished) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_gather_workspaces_proto_rawDescGZIP(), []int{5}
 }
 
@@ -518,14 +518,14 @@ const file_agentrepl_v1_endpoint_gather_workspaces_proto_rawDesc = "" +
 	"\x06gather\x18\x01 \x01(\v2\x17.agentrepl.v1.GatherRefR\x06gather\x126\n" +
 	"\baccepted\x18\x02 \x03(\v2\x1a.agentrepl.v1.GatherTargetR\baccepted\x12;\n" +
 	"\arefused\x18\x03 \x03(\v2!.agentrepl.v1.GatherRefusedTargetR\arefused\x12-\n" +
-	"\x13deadline_at_unix_ms\x18\x04 \x01(\x03R\x10deadlineAtUnixMs\"\x9c\x02\n" +
+	"\x13deadline_at_unix_ms\x18\x04 \x01(\x03R\x10deadlineAtUnixMs\"\xa2\x02\n" +
 	"\x15GatherWorkspacesError\x12T\n" +
-	"\x0eunknown_caller\x18\x01 \x01(\v2+.agentrepl.v1.GatherWorkspacesUnknownCallerH\x00R\runknownCaller\x12Q\n" +
-	"\rcaller_closed\x18\x02 \x01(\v2*.agentrepl.v1.GatherWorkspacesCallerClosedH\x00R\fcallerClosed\x12Q\n" +
+	"\x0eunknown_caller\x18\x01 \x01(\v2+.agentrepl.v1.GatherWorkspacesUnknownCallerH\x00R\runknownCaller\x12W\n" +
+	"\x0fcaller_finished\x18\x02 \x01(\v2,.agentrepl.v1.GatherWorkspacesCallerFinishedH\x00R\x0ecallerFinished\x12Q\n" +
 	"\rnone_accepted\x18\x03 \x01(\v2*.agentrepl.v1.GatherWorkspacesNoneAcceptedH\x00R\fnoneAcceptedB\a\n" +
 	"\x05cause\"\x1f\n" +
-	"\x1dGatherWorkspacesUnknownCaller\"\x1e\n" +
-	"\x1cGatherWorkspacesCallerClosed\"[\n" +
+	"\x1dGatherWorkspacesUnknownCaller\" \n" +
+	"\x1eGatherWorkspacesCallerFinished\"[\n" +
 	"\x1cGatherWorkspacesNoneAccepted\x12;\n" +
 	"\arefused\x18\x01 \x03(\v2!.agentrepl.v1.GatherRefusedTargetR\arefusedB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
 
@@ -543,18 +543,18 @@ func file_agentrepl_v1_endpoint_gather_workspaces_proto_rawDescGZIP() []byte {
 
 var file_agentrepl_v1_endpoint_gather_workspaces_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_agentrepl_v1_endpoint_gather_workspaces_proto_goTypes = []any{
-	(*GatherWorkspacesRequest)(nil),       // 0: agentrepl.v1.GatherWorkspacesRequest
-	(*GatherWorkspacesResponse)(nil),      // 1: agentrepl.v1.GatherWorkspacesResponse
-	(*GatherWorkspacesSuccess)(nil),       // 2: agentrepl.v1.GatherWorkspacesSuccess
-	(*GatherWorkspacesError)(nil),         // 3: agentrepl.v1.GatherWorkspacesError
-	(*GatherWorkspacesUnknownCaller)(nil), // 4: agentrepl.v1.GatherWorkspacesUnknownCaller
-	(*GatherWorkspacesCallerClosed)(nil),  // 5: agentrepl.v1.GatherWorkspacesCallerClosed
-	(*GatherWorkspacesNoneAccepted)(nil),  // 6: agentrepl.v1.GatherWorkspacesNoneAccepted
-	(*v1.WorkspaceRef)(nil),               // 7: workspace.v1.WorkspaceRef
-	(*v11.UserSaid)(nil),                  // 8: conversation.v1.UserSaid
-	(*GatherRef)(nil),                     // 9: agentrepl.v1.GatherRef
-	(*GatherTarget)(nil),                  // 10: agentrepl.v1.GatherTarget
-	(*GatherRefusedTarget)(nil),           // 11: agentrepl.v1.GatherRefusedTarget
+	(*GatherWorkspacesRequest)(nil),        // 0: agentrepl.v1.GatherWorkspacesRequest
+	(*GatherWorkspacesResponse)(nil),       // 1: agentrepl.v1.GatherWorkspacesResponse
+	(*GatherWorkspacesSuccess)(nil),        // 2: agentrepl.v1.GatherWorkspacesSuccess
+	(*GatherWorkspacesError)(nil),          // 3: agentrepl.v1.GatherWorkspacesError
+	(*GatherWorkspacesUnknownCaller)(nil),  // 4: agentrepl.v1.GatherWorkspacesUnknownCaller
+	(*GatherWorkspacesCallerFinished)(nil), // 5: agentrepl.v1.GatherWorkspacesCallerFinished
+	(*GatherWorkspacesNoneAccepted)(nil),   // 6: agentrepl.v1.GatherWorkspacesNoneAccepted
+	(*v1.WorkspaceRef)(nil),                // 7: workspace.v1.WorkspaceRef
+	(*v11.UserSaid)(nil),                   // 8: conversation.v1.UserSaid
+	(*GatherRef)(nil),                      // 9: agentrepl.v1.GatherRef
+	(*GatherTarget)(nil),                   // 10: agentrepl.v1.GatherTarget
+	(*GatherRefusedTarget)(nil),            // 11: agentrepl.v1.GatherRefusedTarget
 }
 var file_agentrepl_v1_endpoint_gather_workspaces_proto_depIdxs = []int32{
 	7,  // 0: agentrepl.v1.GatherWorkspacesRequest.caller:type_name -> workspace.v1.WorkspaceRef
@@ -565,7 +565,7 @@ var file_agentrepl_v1_endpoint_gather_workspaces_proto_depIdxs = []int32{
 	10, // 5: agentrepl.v1.GatherWorkspacesSuccess.accepted:type_name -> agentrepl.v1.GatherTarget
 	11, // 6: agentrepl.v1.GatherWorkspacesSuccess.refused:type_name -> agentrepl.v1.GatherRefusedTarget
 	4,  // 7: agentrepl.v1.GatherWorkspacesError.unknown_caller:type_name -> agentrepl.v1.GatherWorkspacesUnknownCaller
-	5,  // 8: agentrepl.v1.GatherWorkspacesError.caller_closed:type_name -> agentrepl.v1.GatherWorkspacesCallerClosed
+	5,  // 8: agentrepl.v1.GatherWorkspacesError.caller_finished:type_name -> agentrepl.v1.GatherWorkspacesCallerFinished
 	6,  // 9: agentrepl.v1.GatherWorkspacesError.none_accepted:type_name -> agentrepl.v1.GatherWorkspacesNoneAccepted
 	11, // 10: agentrepl.v1.GatherWorkspacesNoneAccepted.refused:type_name -> agentrepl.v1.GatherRefusedTarget
 	11, // [11:11] is the sub-list for method output_type
@@ -587,7 +587,7 @@ func file_agentrepl_v1_endpoint_gather_workspaces_proto_init() {
 	}
 	file_agentrepl_v1_endpoint_gather_workspaces_proto_msgTypes[3].OneofWrappers = []any{
 		(*GatherWorkspacesError_UnknownCaller)(nil),
-		(*GatherWorkspacesError_CallerClosed)(nil),
+		(*GatherWorkspacesError_CallerFinished)(nil),
 		(*GatherWorkspacesError_NoneAccepted)(nil),
 	}
 	type x struct{}

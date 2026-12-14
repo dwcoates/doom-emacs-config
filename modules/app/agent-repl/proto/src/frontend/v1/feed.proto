@@ -3609,8 +3609,8 @@ message FeedChildStanding {
     FeedChildStandingMerging merging = 2;
     // The child landed. A child reopened after landing stands `open` again.
     FeedChildStandingMerged merged = 3;
-    // The child closed without landing.
-    FeedChildStandingClosed closed = 4;
+    // The child finished without landing.
+    FeedChildStandingFinished finished = 4;
     // The daemon removed the child's workspace (nuked, or reaped after its
     // idle days); there is nothing to select.
     FeedChildStandingRemoved removed = 5;
@@ -3640,8 +3640,8 @@ message FeedChildStandingMerged {
   // tag; UNSET on every other landing.
   optional FeedChildVersion version = 1;
 }
-// The child closed without landing. Badge word "closed".
-message FeedChildStandingClosed {}
+// The child finished without landing. Badge word "finished".
+message FeedChildStandingFinished {}
 // The child's workspace was removed. Badge word "removed".
 message FeedChildStandingRemoved {
   // When the daemon removed it, epoch milliseconds.

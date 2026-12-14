@@ -159,7 +159,7 @@ type WorkspaceParentNotOpen struct {
 	// Types that are valid to be assigned to State:
 	//
 	//	*WorkspaceParentNotOpen_Backlogged
-	//	*WorkspaceParentNotOpen_Closed
+	//	*WorkspaceParentNotOpen_Finished
 	//	*WorkspaceParentNotOpen_Closing
 	State         isWorkspaceParentNotOpen_State `protobuf_oneof:"state"`
 	unknownFields protoimpl.UnknownFields
@@ -219,10 +219,10 @@ func (x *WorkspaceParentNotOpen) GetBacklogged() *WorkspaceParentNotOpenBacklogg
 	return nil
 }
 
-func (x *WorkspaceParentNotOpen) GetClosed() *WorkspaceParentNotOpenClosed {
+func (x *WorkspaceParentNotOpen) GetFinished() *WorkspaceParentNotOpenFinished {
 	if x != nil {
-		if x, ok := x.State.(*WorkspaceParentNotOpen_Closed); ok {
-			return x.Closed
+		if x, ok := x.State.(*WorkspaceParentNotOpen_Finished); ok {
+			return x.Finished
 		}
 	}
 	return nil
@@ -246,9 +246,9 @@ type WorkspaceParentNotOpen_Backlogged struct {
 	Backlogged *WorkspaceParentNotOpenBacklogged `protobuf:"bytes,2,opt,name=backlogged,proto3,oneof"`
 }
 
-type WorkspaceParentNotOpen_Closed struct {
-	// The parent is closed.
-	Closed *WorkspaceParentNotOpenClosed `protobuf:"bytes,3,opt,name=closed,proto3,oneof"`
+type WorkspaceParentNotOpen_Finished struct {
+	// The parent is finished.
+	Finished *WorkspaceParentNotOpenFinished `protobuf:"bytes,3,opt,name=finished,proto3,oneof"`
 }
 
 type WorkspaceParentNotOpen_Closing struct {
@@ -261,7 +261,7 @@ type WorkspaceParentNotOpen_Closing struct {
 
 func (*WorkspaceParentNotOpen_Backlogged) isWorkspaceParentNotOpen_State() {}
 
-func (*WorkspaceParentNotOpen_Closed) isWorkspaceParentNotOpen_State() {}
+func (*WorkspaceParentNotOpen_Finished) isWorkspaceParentNotOpen_State() {}
 
 func (*WorkspaceParentNotOpen_Closing) isWorkspaceParentNotOpen_State() {}
 
@@ -302,27 +302,27 @@ func (*WorkspaceParentNotOpenBacklogged) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_family_proto_rawDescGZIP(), []int{3}
 }
 
-// The parent is closed. DELIBERATELY EMPTY: the arm is the fact.
-type WorkspaceParentNotOpenClosed struct {
+// The parent is finished. DELIBERATELY EMPTY: the arm is the fact.
+type WorkspaceParentNotOpenFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *WorkspaceParentNotOpenClosed) Reset() {
-	*x = WorkspaceParentNotOpenClosed{}
+func (x *WorkspaceParentNotOpenFinished) Reset() {
+	*x = WorkspaceParentNotOpenFinished{}
 	mi := &file_agentrepl_v1_family_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *WorkspaceParentNotOpenClosed) String() string {
+func (x *WorkspaceParentNotOpenFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*WorkspaceParentNotOpenClosed) ProtoMessage() {}
+func (*WorkspaceParentNotOpenFinished) ProtoMessage() {}
 
-func (x *WorkspaceParentNotOpenClosed) ProtoReflect() protoreflect.Message {
+func (x *WorkspaceParentNotOpenFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_family_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -334,8 +334,8 @@ func (x *WorkspaceParentNotOpenClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use WorkspaceParentNotOpenClosed.ProtoReflect.Descriptor instead.
-func (*WorkspaceParentNotOpenClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use WorkspaceParentNotOpenFinished.ProtoReflect.Descriptor instead.
+func (*WorkspaceParentNotOpenFinished) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_family_proto_rawDescGZIP(), []int{4}
 }
 
@@ -386,17 +386,17 @@ const file_agentrepl_v1_family_proto_rawDesc = "" +
 	"\x18WorkspaceHasOpenChildren\x122\n" +
 	"\x06parent\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\x06parent\x126\n" +
 	"\bchildren\x18\x02 \x03(\v2\x1a.workspace.v1.WorkspaceRefR\bchildren\x12=\n" +
-	"\flanding_into\x18\x03 \x03(\v2\x1a.workspace.v1.WorkspaceRefR\vlandingInto\"\xb6\x02\n" +
+	"\flanding_into\x18\x03 \x03(\v2\x1a.workspace.v1.WorkspaceRefR\vlandingInto\"\xbc\x02\n" +
 	"\x16WorkspaceParentNotOpen\x122\n" +
 	"\x06parent\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\x06parent\x12P\n" +
 	"\n" +
 	"backlogged\x18\x02 \x01(\v2..agentrepl.v1.WorkspaceParentNotOpenBackloggedH\x00R\n" +
-	"backlogged\x12D\n" +
-	"\x06closed\x18\x03 \x01(\v2*.agentrepl.v1.WorkspaceParentNotOpenClosedH\x00R\x06closed\x12G\n" +
+	"backlogged\x12J\n" +
+	"\bfinished\x18\x03 \x01(\v2,.agentrepl.v1.WorkspaceParentNotOpenFinishedH\x00R\bfinished\x12G\n" +
 	"\aclosing\x18\x04 \x01(\v2+.agentrepl.v1.WorkspaceParentNotOpenClosingH\x00R\aclosingB\a\n" +
 	"\x05state\"\"\n" +
-	" WorkspaceParentNotOpenBacklogged\"\x1e\n" +
-	"\x1cWorkspaceParentNotOpenClosed\"\x1f\n" +
+	" WorkspaceParentNotOpenBacklogged\" \n" +
+	"\x1eWorkspaceParentNotOpenFinished\"\x1f\n" +
 	"\x1dWorkspaceParentNotOpenClosingB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
 
 var (
@@ -417,7 +417,7 @@ var file_agentrepl_v1_family_proto_goTypes = []any{
 	(*WorkspaceHasOpenChildren)(nil),         // 1: agentrepl.v1.WorkspaceHasOpenChildren
 	(*WorkspaceParentNotOpen)(nil),           // 2: agentrepl.v1.WorkspaceParentNotOpen
 	(*WorkspaceParentNotOpenBacklogged)(nil), // 3: agentrepl.v1.WorkspaceParentNotOpenBacklogged
-	(*WorkspaceParentNotOpenClosed)(nil),     // 4: agentrepl.v1.WorkspaceParentNotOpenClosed
+	(*WorkspaceParentNotOpenFinished)(nil),   // 4: agentrepl.v1.WorkspaceParentNotOpenFinished
 	(*WorkspaceParentNotOpenClosing)(nil),    // 5: agentrepl.v1.WorkspaceParentNotOpenClosing
 	(*v1.WorkspaceRef)(nil),                  // 6: workspace.v1.WorkspaceRef
 }
@@ -427,7 +427,7 @@ var file_agentrepl_v1_family_proto_depIdxs = []int32{
 	6, // 2: agentrepl.v1.WorkspaceHasOpenChildren.landing_into:type_name -> workspace.v1.WorkspaceRef
 	6, // 3: agentrepl.v1.WorkspaceParentNotOpen.parent:type_name -> workspace.v1.WorkspaceRef
 	3, // 4: agentrepl.v1.WorkspaceParentNotOpen.backlogged:type_name -> agentrepl.v1.WorkspaceParentNotOpenBacklogged
-	4, // 5: agentrepl.v1.WorkspaceParentNotOpen.closed:type_name -> agentrepl.v1.WorkspaceParentNotOpenClosed
+	4, // 5: agentrepl.v1.WorkspaceParentNotOpen.finished:type_name -> agentrepl.v1.WorkspaceParentNotOpenFinished
 	5, // 6: agentrepl.v1.WorkspaceParentNotOpen.closing:type_name -> agentrepl.v1.WorkspaceParentNotOpenClosing
 	7, // [7:7] is the sub-list for method output_type
 	7, // [7:7] is the sub-list for method input_type
@@ -443,7 +443,7 @@ func file_agentrepl_v1_family_proto_init() {
 	}
 	file_agentrepl_v1_family_proto_msgTypes[2].OneofWrappers = []any{
 		(*WorkspaceParentNotOpen_Backlogged)(nil),
-		(*WorkspaceParentNotOpen_Closed)(nil),
+		(*WorkspaceParentNotOpen_Finished)(nil),
 		(*WorkspaceParentNotOpen_Closing)(nil),
 	}
 	type x struct{}

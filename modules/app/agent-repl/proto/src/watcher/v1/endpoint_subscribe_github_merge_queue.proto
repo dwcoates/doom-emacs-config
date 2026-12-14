@@ -78,9 +78,9 @@ message SubscribeGithubMergeQueueError {
   oneof cause {
     // The subscriber is not in the Watcher's registry.
     SubscribeGithubMergeQueueUnknownSubscriber unknown_subscriber = 1;
-    // The subscriber is closed: it runs no agent to tell, and a close is
-    // what ends a subscription, so one taken while closed would never end.
-    SubscribeGithubMergeQueueSubscriberClosed subscriber_closed = 2;
+    // The subscriber is finished: it runs no agent to tell, and a finish is
+    // what ends a subscription, so one taken while finished would never end.
+    SubscribeGithubMergeQueueSubscriberFinished subscriber_finished = 2;
     // The branch has no merge queue: GitHub runs none for it, so there is
     // nothing to follow.
     SubscribeGithubMergeQueueNoMergeQueue no_merge_queue = 4;
@@ -93,8 +93,8 @@ message SubscribeGithubMergeQueueError {
 // The subscriber id is not in the Watcher's registry. DELIBERATELY EMPTY.
 message SubscribeGithubMergeQueueUnknownSubscriber {}
 
-// The subscriber is closed. DELIBERATELY EMPTY.
-message SubscribeGithubMergeQueueSubscriberClosed {}
+// The subscriber is finished. DELIBERATELY EMPTY.
+message SubscribeGithubMergeQueueSubscriberFinished {}
 
 // No merge queue runs for the branch.
 message SubscribeGithubMergeQueueNoMergeQueue {

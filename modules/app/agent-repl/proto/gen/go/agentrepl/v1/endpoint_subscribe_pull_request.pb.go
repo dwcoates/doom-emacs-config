@@ -505,7 +505,7 @@ type SubscribePullRequestError struct {
 	// Types that are valid to be assigned to Cause:
 	//
 	//	*SubscribePullRequestError_UnknownSubscriber
-	//	*SubscribePullRequestError_SubscriberClosed
+	//	*SubscribePullRequestError_SubscriberFinished
 	//	*SubscribePullRequestError_Unparsable
 	//	*SubscribePullRequestError_Unreadable
 	Cause         isSubscribePullRequestError_Cause `protobuf_oneof:"cause"`
@@ -559,10 +559,10 @@ func (x *SubscribePullRequestError) GetUnknownSubscriber() *SubscribePullRequest
 	return nil
 }
 
-func (x *SubscribePullRequestError) GetSubscriberClosed() *SubscribePullRequestSubscriberClosed {
+func (x *SubscribePullRequestError) GetSubscriberFinished() *SubscribePullRequestSubscriberFinished {
 	if x != nil {
-		if x, ok := x.Cause.(*SubscribePullRequestError_SubscriberClosed); ok {
-			return x.SubscriberClosed
+		if x, ok := x.Cause.(*SubscribePullRequestError_SubscriberFinished); ok {
+			return x.SubscriberFinished
 		}
 	}
 	return nil
@@ -595,10 +595,10 @@ type SubscribePullRequestError_UnknownSubscriber struct {
 	UnknownSubscriber *SubscribePullRequestUnknownSubscriber `protobuf:"bytes,1,opt,name=unknown_subscriber,json=unknownSubscriber,proto3,oneof"`
 }
 
-type SubscribePullRequestError_SubscriberClosed struct {
-	// The subscriber is closed: it runs no agent to tell, and a close is
-	// what ends a subscription, so one taken while closed would never end.
-	SubscriberClosed *SubscribePullRequestSubscriberClosed `protobuf:"bytes,2,opt,name=subscriber_closed,json=subscriberClosed,proto3,oneof"`
+type SubscribePullRequestError_SubscriberFinished struct {
+	// The subscriber is finished: it runs no agent to tell, and a finish is
+	// what ends a subscription, so one taken while finished would never end.
+	SubscriberFinished *SubscribePullRequestSubscriberFinished `protobuf:"bytes,2,opt,name=subscriber_finished,json=subscriberFinished,proto3,oneof"`
 }
 
 type SubscribePullRequestError_Unparsable struct {
@@ -614,7 +614,7 @@ type SubscribePullRequestError_Unreadable struct {
 
 func (*SubscribePullRequestError_UnknownSubscriber) isSubscribePullRequestError_Cause() {}
 
-func (*SubscribePullRequestError_SubscriberClosed) isSubscribePullRequestError_Cause() {}
+func (*SubscribePullRequestError_SubscriberFinished) isSubscribePullRequestError_Cause() {}
 
 func (*SubscribePullRequestError_Unparsable) isSubscribePullRequestError_Cause() {}
 
@@ -657,27 +657,27 @@ func (*SubscribePullRequestUnknownSubscriber) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_subscribe_pull_request_proto_rawDescGZIP(), []int{7}
 }
 
-// The subscriber is closed. DELIBERATELY EMPTY.
-type SubscribePullRequestSubscriberClosed struct {
+// The subscriber is finished. DELIBERATELY EMPTY.
+type SubscribePullRequestSubscriberFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SubscribePullRequestSubscriberClosed) Reset() {
-	*x = SubscribePullRequestSubscriberClosed{}
+func (x *SubscribePullRequestSubscriberFinished) Reset() {
+	*x = SubscribePullRequestSubscriberFinished{}
 	mi := &file_agentrepl_v1_endpoint_subscribe_pull_request_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SubscribePullRequestSubscriberClosed) String() string {
+func (x *SubscribePullRequestSubscriberFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SubscribePullRequestSubscriberClosed) ProtoMessage() {}
+func (*SubscribePullRequestSubscriberFinished) ProtoMessage() {}
 
-func (x *SubscribePullRequestSubscriberClosed) ProtoReflect() protoreflect.Message {
+func (x *SubscribePullRequestSubscriberFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_subscribe_pull_request_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -689,8 +689,8 @@ func (x *SubscribePullRequestSubscriberClosed) ProtoReflect() protoreflect.Messa
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SubscribePullRequestSubscriberClosed.ProtoReflect.Descriptor instead.
-func (*SubscribePullRequestSubscriberClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use SubscribePullRequestSubscriberFinished.ProtoReflect.Descriptor instead.
+func (*SubscribePullRequestSubscriberFinished) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_subscribe_pull_request_proto_rawDescGZIP(), []int{8}
 }
 
@@ -826,10 +826,10 @@ const file_agentrepl_v1_endpoint_subscribe_pull_request_proto_rawDesc = "" +
 	"\fsubscription\x18\x01 \x01(\v2%.agentrepl.v1.PullRequestSubscriptionR\fsubscription\"t\n" +
 	"'SubscribePullRequestSuccessResubscribed\x12I\n" +
 	"\fsubscription\x18\x01 \x01(\v2%.agentrepl.v1.PullRequestSubscriptionR\fsubscription\")\n" +
-	"'SubscribePullRequestSuccessAlreadyEnded\"\x8d\x03\n" +
+	"'SubscribePullRequestSuccessAlreadyEnded\"\x93\x03\n" +
 	"\x19SubscribePullRequestError\x12d\n" +
-	"\x12unknown_subscriber\x18\x01 \x01(\v23.agentrepl.v1.SubscribePullRequestUnknownSubscriberH\x00R\x11unknownSubscriber\x12a\n" +
-	"\x11subscriber_closed\x18\x02 \x01(\v22.agentrepl.v1.SubscribePullRequestSubscriberClosedH\x00R\x10subscriberClosed\x12N\n" +
+	"\x12unknown_subscriber\x18\x01 \x01(\v23.agentrepl.v1.SubscribePullRequestUnknownSubscriberH\x00R\x11unknownSubscriber\x12g\n" +
+	"\x13subscriber_finished\x18\x02 \x01(\v24.agentrepl.v1.SubscribePullRequestSubscriberFinishedH\x00R\x12subscriberFinished\x12N\n" +
 	"\n" +
 	"unparsable\x18\x03 \x01(\v2,.agentrepl.v1.SubscribePullRequestUnparsableH\x00R\n" +
 	"unparsable\x12N\n" +
@@ -837,8 +837,8 @@ const file_agentrepl_v1_endpoint_subscribe_pull_request_proto_rawDesc = "" +
 	"unreadable\x18\x04 \x01(\v2,.agentrepl.v1.SubscribePullRequestUnreadableH\x00R\n" +
 	"unreadableB\a\n" +
 	"\x05cause\"'\n" +
-	"%SubscribePullRequestUnknownSubscriber\"&\n" +
-	"$SubscribePullRequestSubscriberClosed\"L\n" +
+	"%SubscribePullRequestUnknownSubscriber\"(\n" +
+	"&SubscribePullRequestSubscriberFinished\"L\n" +
 	"\x1eSubscribePullRequestUnparsable\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\"^\n" +
@@ -867,7 +867,7 @@ var file_agentrepl_v1_endpoint_subscribe_pull_request_proto_goTypes = []any{
 	(*SubscribePullRequestSuccessAlreadyEnded)(nil), // 5: agentrepl.v1.SubscribePullRequestSuccessAlreadyEnded
 	(*SubscribePullRequestError)(nil),               // 6: agentrepl.v1.SubscribePullRequestError
 	(*SubscribePullRequestUnknownSubscriber)(nil),   // 7: agentrepl.v1.SubscribePullRequestUnknownSubscriber
-	(*SubscribePullRequestSubscriberClosed)(nil),    // 8: agentrepl.v1.SubscribePullRequestSubscriberClosed
+	(*SubscribePullRequestSubscriberFinished)(nil),  // 8: agentrepl.v1.SubscribePullRequestSubscriberFinished
 	(*SubscribePullRequestUnparsable)(nil),          // 9: agentrepl.v1.SubscribePullRequestUnparsable
 	(*SubscribePullRequestUnreadable)(nil),          // 10: agentrepl.v1.SubscribePullRequestUnreadable
 	(*v1.WorkspaceRef)(nil),                         // 11: workspace.v1.WorkspaceRef
@@ -891,7 +891,7 @@ var file_agentrepl_v1_endpoint_subscribe_pull_request_proto_depIdxs = []int32{
 	15, // 10: agentrepl.v1.SubscribePullRequestSuccessSubscribed.subscription:type_name -> agentrepl.v1.PullRequestSubscription
 	15, // 11: agentrepl.v1.SubscribePullRequestSuccessResubscribed.subscription:type_name -> agentrepl.v1.PullRequestSubscription
 	7,  // 12: agentrepl.v1.SubscribePullRequestError.unknown_subscriber:type_name -> agentrepl.v1.SubscribePullRequestUnknownSubscriber
-	8,  // 13: agentrepl.v1.SubscribePullRequestError.subscriber_closed:type_name -> agentrepl.v1.SubscribePullRequestSubscriberClosed
+	8,  // 13: agentrepl.v1.SubscribePullRequestError.subscriber_finished:type_name -> agentrepl.v1.SubscribePullRequestSubscriberFinished
 	9,  // 14: agentrepl.v1.SubscribePullRequestError.unparsable:type_name -> agentrepl.v1.SubscribePullRequestUnparsable
 	10, // 15: agentrepl.v1.SubscribePullRequestError.unreadable:type_name -> agentrepl.v1.SubscribePullRequestUnreadable
 	16, // 16: agentrepl.v1.SubscribePullRequestUnreadable.cause:type_name -> agentrepl.v1.PullRequestGitHubFailure
@@ -923,7 +923,7 @@ func file_agentrepl_v1_endpoint_subscribe_pull_request_proto_init() {
 	}
 	file_agentrepl_v1_endpoint_subscribe_pull_request_proto_msgTypes[6].OneofWrappers = []any{
 		(*SubscribePullRequestError_UnknownSubscriber)(nil),
-		(*SubscribePullRequestError_SubscriberClosed)(nil),
+		(*SubscribePullRequestError_SubscriberFinished)(nil),
 		(*SubscribePullRequestError_Unparsable)(nil),
 		(*SubscribePullRequestError_Unreadable)(nil),
 	}

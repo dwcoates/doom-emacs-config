@@ -369,7 +369,7 @@ type SubscribeSlackThreadError struct {
 	// Types that are valid to be assigned to Cause:
 	//
 	//	*SubscribeSlackThreadError_UnknownSubscriber
-	//	*SubscribeSlackThreadError_SubscriberClosed
+	//	*SubscribeSlackThreadError_SubscriberFinished
 	//	*SubscribeSlackThreadError_Unreachable
 	Cause         isSubscribeSlackThreadError_Cause `protobuf_oneof:"cause"`
 	unknownFields protoimpl.UnknownFields
@@ -422,10 +422,10 @@ func (x *SubscribeSlackThreadError) GetUnknownSubscriber() *SubscribeSlackThread
 	return nil
 }
 
-func (x *SubscribeSlackThreadError) GetSubscriberClosed() *SubscribeSlackThreadSubscriberClosed {
+func (x *SubscribeSlackThreadError) GetSubscriberFinished() *SubscribeSlackThreadSubscriberFinished {
 	if x != nil {
-		if x, ok := x.Cause.(*SubscribeSlackThreadError_SubscriberClosed); ok {
-			return x.SubscriberClosed
+		if x, ok := x.Cause.(*SubscribeSlackThreadError_SubscriberFinished); ok {
+			return x.SubscriberFinished
 		}
 	}
 	return nil
@@ -449,9 +449,9 @@ type SubscribeSlackThreadError_UnknownSubscriber struct {
 	UnknownSubscriber *SubscribeSlackThreadUnknownSubscriber `protobuf:"bytes,1,opt,name=unknown_subscriber,json=unknownSubscriber,proto3,oneof"`
 }
 
-type SubscribeSlackThreadError_SubscriberClosed struct {
-	// The subscriber is closed: it runs no agent to tell.
-	SubscriberClosed *SubscribeSlackThreadSubscriberClosed `protobuf:"bytes,2,opt,name=subscriber_closed,json=subscriberClosed,proto3,oneof"`
+type SubscribeSlackThreadError_SubscriberFinished struct {
+	// The subscriber is finished: it runs no agent to tell.
+	SubscriberFinished *SubscribeSlackThreadSubscriberFinished `protobuf:"bytes,2,opt,name=subscriber_finished,json=subscriberFinished,proto3,oneof"`
 }
 
 type SubscribeSlackThreadError_Unreachable struct {
@@ -462,7 +462,7 @@ type SubscribeSlackThreadError_Unreachable struct {
 
 func (*SubscribeSlackThreadError_UnknownSubscriber) isSubscribeSlackThreadError_Cause() {}
 
-func (*SubscribeSlackThreadError_SubscriberClosed) isSubscribeSlackThreadError_Cause() {}
+func (*SubscribeSlackThreadError_SubscriberFinished) isSubscribeSlackThreadError_Cause() {}
 
 func (*SubscribeSlackThreadError_Unreachable) isSubscribeSlackThreadError_Cause() {}
 
@@ -503,27 +503,27 @@ func (*SubscribeSlackThreadUnknownSubscriber) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_subscribe_slack_thread_proto_rawDescGZIP(), []int{6}
 }
 
-// The subscriber is closed. DELIBERATELY EMPTY.
-type SubscribeSlackThreadSubscriberClosed struct {
+// The subscriber is finished. DELIBERATELY EMPTY.
+type SubscribeSlackThreadSubscriberFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SubscribeSlackThreadSubscriberClosed) Reset() {
-	*x = SubscribeSlackThreadSubscriberClosed{}
+func (x *SubscribeSlackThreadSubscriberFinished) Reset() {
+	*x = SubscribeSlackThreadSubscriberFinished{}
 	mi := &file_agentrepl_v1_endpoint_subscribe_slack_thread_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SubscribeSlackThreadSubscriberClosed) String() string {
+func (x *SubscribeSlackThreadSubscriberFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SubscribeSlackThreadSubscriberClosed) ProtoMessage() {}
+func (*SubscribeSlackThreadSubscriberFinished) ProtoMessage() {}
 
-func (x *SubscribeSlackThreadSubscriberClosed) ProtoReflect() protoreflect.Message {
+func (x *SubscribeSlackThreadSubscriberFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_subscribe_slack_thread_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -535,8 +535,8 @@ func (x *SubscribeSlackThreadSubscriberClosed) ProtoReflect() protoreflect.Messa
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SubscribeSlackThreadSubscriberClosed.ProtoReflect.Descriptor instead.
-func (*SubscribeSlackThreadSubscriberClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use SubscribeSlackThreadSubscriberFinished.ProtoReflect.Descriptor instead.
+func (*SubscribeSlackThreadSubscriberFinished) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_subscribe_slack_thread_proto_rawDescGZIP(), []int{7}
 }
 
@@ -611,14 +611,14 @@ const file_agentrepl_v1_endpoint_subscribe_slack_thread_proto_rawDesc = "" +
 	"%SubscribeSlackThreadSuccessSubscribed\x12I\n" +
 	"\fsubscription\x18\x01 \x01(\v2%.agentrepl.v1.SlackThreadSubscriptionR\fsubscription\"t\n" +
 	"'SubscribeSlackThreadSuccessResubscribed\x12I\n" +
-	"\fsubscription\x18\x01 \x01(\v2%.agentrepl.v1.SlackThreadSubscriptionR\fsubscription\"\xc0\x02\n" +
+	"\fsubscription\x18\x01 \x01(\v2%.agentrepl.v1.SlackThreadSubscriptionR\fsubscription\"\xc6\x02\n" +
 	"\x19SubscribeSlackThreadError\x12d\n" +
-	"\x12unknown_subscriber\x18\x01 \x01(\v23.agentrepl.v1.SubscribeSlackThreadUnknownSubscriberH\x00R\x11unknownSubscriber\x12a\n" +
-	"\x11subscriber_closed\x18\x02 \x01(\v22.agentrepl.v1.SubscribeSlackThreadSubscriberClosedH\x00R\x10subscriberClosed\x12Q\n" +
+	"\x12unknown_subscriber\x18\x01 \x01(\v23.agentrepl.v1.SubscribeSlackThreadUnknownSubscriberH\x00R\x11unknownSubscriber\x12g\n" +
+	"\x13subscriber_finished\x18\x02 \x01(\v24.agentrepl.v1.SubscribeSlackThreadSubscriberFinishedH\x00R\x12subscriberFinished\x12Q\n" +
 	"\vunreachable\x18\x03 \x01(\v2-.agentrepl.v1.SubscribeSlackThreadUnreachableH\x00R\vunreachableB\a\n" +
 	"\x05cause\"'\n" +
-	"%SubscribeSlackThreadUnknownSubscriber\"&\n" +
-	"$SubscribeSlackThreadSubscriberClosed\"9\n" +
+	"%SubscribeSlackThreadUnknownSubscriber\"(\n" +
+	"&SubscribeSlackThreadSubscriberFinished\"9\n" +
 	"\x1fSubscribeSlackThreadUnreachable\x12\x16\n" +
 	"\x06detail\x18\x01 \x01(\tR\x06detailB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
 
@@ -643,7 +643,7 @@ var file_agentrepl_v1_endpoint_subscribe_slack_thread_proto_goTypes = []any{
 	(*SubscribeSlackThreadSuccessResubscribed)(nil), // 4: agentrepl.v1.SubscribeSlackThreadSuccessResubscribed
 	(*SubscribeSlackThreadError)(nil),               // 5: agentrepl.v1.SubscribeSlackThreadError
 	(*SubscribeSlackThreadUnknownSubscriber)(nil),   // 6: agentrepl.v1.SubscribeSlackThreadUnknownSubscriber
-	(*SubscribeSlackThreadSubscriberClosed)(nil),    // 7: agentrepl.v1.SubscribeSlackThreadSubscriberClosed
+	(*SubscribeSlackThreadSubscriberFinished)(nil),  // 7: agentrepl.v1.SubscribeSlackThreadSubscriberFinished
 	(*SubscribeSlackThreadUnreachable)(nil),         // 8: agentrepl.v1.SubscribeSlackThreadUnreachable
 	(*v1.WorkspaceRef)(nil),                         // 9: workspace.v1.WorkspaceRef
 	(*SlackThreadMode)(nil),                         // 10: agentrepl.v1.SlackThreadMode
@@ -659,7 +659,7 @@ var file_agentrepl_v1_endpoint_subscribe_slack_thread_proto_depIdxs = []int32{
 	11, // 6: agentrepl.v1.SubscribeSlackThreadSuccessSubscribed.subscription:type_name -> agentrepl.v1.SlackThreadSubscription
 	11, // 7: agentrepl.v1.SubscribeSlackThreadSuccessResubscribed.subscription:type_name -> agentrepl.v1.SlackThreadSubscription
 	6,  // 8: agentrepl.v1.SubscribeSlackThreadError.unknown_subscriber:type_name -> agentrepl.v1.SubscribeSlackThreadUnknownSubscriber
-	7,  // 9: agentrepl.v1.SubscribeSlackThreadError.subscriber_closed:type_name -> agentrepl.v1.SubscribeSlackThreadSubscriberClosed
+	7,  // 9: agentrepl.v1.SubscribeSlackThreadError.subscriber_finished:type_name -> agentrepl.v1.SubscribeSlackThreadSubscriberFinished
 	8,  // 10: agentrepl.v1.SubscribeSlackThreadError.unreachable:type_name -> agentrepl.v1.SubscribeSlackThreadUnreachable
 	11, // [11:11] is the sub-list for method output_type
 	11, // [11:11] is the sub-list for method input_type
@@ -684,7 +684,7 @@ func file_agentrepl_v1_endpoint_subscribe_slack_thread_proto_init() {
 	}
 	file_agentrepl_v1_endpoint_subscribe_slack_thread_proto_msgTypes[5].OneofWrappers = []any{
 		(*SubscribeSlackThreadError_UnknownSubscriber)(nil),
-		(*SubscribeSlackThreadError_SubscriberClosed)(nil),
+		(*SubscribeSlackThreadError_SubscriberFinished)(nil),
 		(*SubscribeSlackThreadError_Unreachable)(nil),
 	}
 	type x struct{}

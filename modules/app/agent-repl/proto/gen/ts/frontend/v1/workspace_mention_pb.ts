@@ -24,7 +24,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file frontend/v1/workspace_mention.proto.
  */
 export const file_frontend_v1_workspace_mention: GenFile = /*@__PURE__*/
-  fileDesc("CiNmcm9udGVuZC92MS93b3Jrc3BhY2VfbWVudGlvbi5wcm90bxILZnJvbnRlbmQudjEiTwoXV29ya3NwYWNlTWVudGlvblRhcmdldHMSNAoHdGFyZ2V0cxgBIAMoCzIjLmZyb250ZW5kLnYxLldvcmtzcGFjZU1lbnRpb25UYXJnZXQiywIKFldvcmtzcGFjZU1lbnRpb25UYXJnZXQSLwoEbmFtZRgBIAEoCzIhLmZyb250ZW5kLnYxLldvcmtzcGFjZU1lbnRpb25OYW1lEi0KCXdvcmtzcGFjZRgCIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSNwoEb3BlbhgDIAEoCzInLmZyb250ZW5kLnYxLldvcmtzcGFjZU1lbnRpb25UYXJnZXRPcGVuSAASOwoGY2xvc2VkGAQgASgLMikuZnJvbnRlbmQudjEuV29ya3NwYWNlTWVudGlvblRhcmdldENsb3NlZEgAEkAKCnJlcG9zaXRvcnkYBSABKAsyJy5mcm9udGVuZC52MS5Xb3Jrc3BhY2VNZW50aW9uUmVwb3NpdG9yeUgBiAEBQgoKCHN0YW5kaW5nQg0KC19yZXBvc2l0b3J5IioKGldvcmtzcGFjZU1lbnRpb25SZXBvc2l0b3J5EgwKBG5hbWUYASABKAkiHAoaV29ya3NwYWNlTWVudGlvblRhcmdldE9wZW4iHgocV29ya3NwYWNlTWVudGlvblRhcmdldENsb3NlZCIkChRXb3Jrc3BhY2VNZW50aW9uTmFtZRIMCgR0ZXh0GAEgASgJQihaJmFnZW50cmVwbC9wcm90by9mcm9udGVuZC92MTtmcm9udGVuZHYxYgZwcm90bzM", [file_workspace_v1_workspace]);
+  fileDesc("CiNmcm9udGVuZC92MS93b3Jrc3BhY2VfbWVudGlvbi5wcm90bxILZnJvbnRlbmQudjEiTwoXV29ya3NwYWNlTWVudGlvblRhcmdldHMSNAoHdGFyZ2V0cxgBIAMoCzIjLmZyb250ZW5kLnYxLldvcmtzcGFjZU1lbnRpb25UYXJnZXQizwIKFldvcmtzcGFjZU1lbnRpb25UYXJnZXQSLwoEbmFtZRgBIAEoCzIhLmZyb250ZW5kLnYxLldvcmtzcGFjZU1lbnRpb25OYW1lEi0KCXdvcmtzcGFjZRgCIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSNwoEb3BlbhgDIAEoCzInLmZyb250ZW5kLnYxLldvcmtzcGFjZU1lbnRpb25UYXJnZXRPcGVuSAASPwoIZmluaXNoZWQYBCABKAsyKy5mcm9udGVuZC52MS5Xb3Jrc3BhY2VNZW50aW9uVGFyZ2V0RmluaXNoZWRIABJACgpyZXBvc2l0b3J5GAUgASgLMicuZnJvbnRlbmQudjEuV29ya3NwYWNlTWVudGlvblJlcG9zaXRvcnlIAYgBAUIKCghzdGFuZGluZ0INCgtfcmVwb3NpdG9yeSIqChpXb3Jrc3BhY2VNZW50aW9uUmVwb3NpdG9yeRIMCgRuYW1lGAEgASgJIhwKGldvcmtzcGFjZU1lbnRpb25UYXJnZXRPcGVuIiAKHldvcmtzcGFjZU1lbnRpb25UYXJnZXRGaW5pc2hlZCIkChRXb3Jrc3BhY2VNZW50aW9uTmFtZRIMCgR0ZXh0GAEgASgJQihaJmFnZW50cmVwbC9wcm90by9mcm9udGVuZC92MTtmcm9udGVuZHYxYgZwcm90bzM", [file_workspace_v1_workspace]);
 
 /**
  * Every workspace a response or prompt may mention, as one viewing workspace
@@ -117,13 +117,13 @@ export type WorkspaceMentionTarget = Message<"frontend.v1.WorkspaceMentionTarget
     case: "open";
   } | {
     /**
-     * The workspace closed within the recent window: a click reopens it,
+     * The workspace finished within the recent window: a click reopens it,
      * then selects it.
      *
-     * @generated from field: frontend.v1.WorkspaceMentionTargetClosed closed = 4;
+     * @generated from field: frontend.v1.WorkspaceMentionTargetFinished finished = 4;
      */
-    value: WorkspaceMentionTargetClosed;
-    case: "closed";
+    value: WorkspaceMentionTargetFinished;
+    case: "finished";
   } | { case: undefined; value?: undefined };
 
   /**
@@ -183,20 +183,20 @@ export const WorkspaceMentionTargetOpenSchema: GenMessage<WorkspaceMentionTarget
   messageDesc(file_frontend_v1_workspace_mention, 3);
 
 /**
- * A recently closed mention target. DELIBERATELY EMPTY: the arm is the fact,
+ * A recently finished mention target. DELIBERATELY EMPTY: the arm is the fact,
  * and a click on it reopens the workspace before selecting it, as the
- * sidebar's closed entries do.
+ * sidebar's finished entries do.
  *
- * @generated from message frontend.v1.WorkspaceMentionTargetClosed
+ * @generated from message frontend.v1.WorkspaceMentionTargetFinished
  */
-export type WorkspaceMentionTargetClosed = Message<"frontend.v1.WorkspaceMentionTargetClosed"> & {
+export type WorkspaceMentionTargetFinished = Message<"frontend.v1.WorkspaceMentionTargetFinished"> & {
 };
 
 /**
- * Describes the message frontend.v1.WorkspaceMentionTargetClosed.
- * Use `create(WorkspaceMentionTargetClosedSchema)` to create a new message.
+ * Describes the message frontend.v1.WorkspaceMentionTargetFinished.
+ * Use `create(WorkspaceMentionTargetFinishedSchema)` to create a new message.
  */
-export const WorkspaceMentionTargetClosedSchema: GenMessage<WorkspaceMentionTargetClosed> = /*@__PURE__*/
+export const WorkspaceMentionTargetFinishedSchema: GenMessage<WorkspaceMentionTargetFinished> = /*@__PURE__*/
   messageDesc(file_frontend_v1_workspace_mention, 4);
 
 /**

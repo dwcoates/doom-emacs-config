@@ -24,7 +24,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/family.proto.
  */
 export const file_agentrepl_v1_family: GenFile = /*@__PURE__*/
-  fileDesc("ChlhZ2VudHJlcGwvdjEvZmFtaWx5LnByb3RvEgxhZ2VudHJlcGwudjEiGgoYV29ya3NwYWNlTGVhZHNSZXBvc2l0b3J5IqYBChhXb3Jrc3BhY2VIYXNPcGVuQ2hpbGRyZW4SKgoGcGFyZW50GAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIsCghjaGlsZHJlbhgCIAMoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSMAoMbGFuZGluZ19pbnRvGAMgAygLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZiKRAgoWV29ya3NwYWNlUGFyZW50Tm90T3BlbhIqCgZwYXJlbnQYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEkQKCmJhY2tsb2dnZWQYAiABKAsyLi5hZ2VudHJlcGwudjEuV29ya3NwYWNlUGFyZW50Tm90T3BlbkJhY2tsb2dnZWRIABI8CgZjbG9zZWQYAyABKAsyKi5hZ2VudHJlcGwudjEuV29ya3NwYWNlUGFyZW50Tm90T3BlbkNsb3NlZEgAEj4KB2Nsb3NpbmcYBCABKAsyKy5hZ2VudHJlcGwudjEuV29ya3NwYWNlUGFyZW50Tm90T3BlbkNsb3NpbmdIAEIHCgVzdGF0ZSIiCiBXb3Jrc3BhY2VQYXJlbnROb3RPcGVuQmFja2xvZ2dlZCIeChxXb3Jrc3BhY2VQYXJlbnROb3RPcGVuQ2xvc2VkIh8KHVdvcmtzcGFjZVBhcmVudE5vdE9wZW5DbG9zaW5nQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_workspace_v1_workspace]);
+  fileDesc("ChlhZ2VudHJlcGwvdjEvZmFtaWx5LnByb3RvEgxhZ2VudHJlcGwudjEiGgoYV29ya3NwYWNlTGVhZHNSZXBvc2l0b3J5IqYBChhXb3Jrc3BhY2VIYXNPcGVuQ2hpbGRyZW4SKgoGcGFyZW50GAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIsCghjaGlsZHJlbhgCIAMoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSMAoMbGFuZGluZ19pbnRvGAMgAygLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZiKVAgoWV29ya3NwYWNlUGFyZW50Tm90T3BlbhIqCgZwYXJlbnQYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEkQKCmJhY2tsb2dnZWQYAiABKAsyLi5hZ2VudHJlcGwudjEuV29ya3NwYWNlUGFyZW50Tm90T3BlbkJhY2tsb2dnZWRIABJACghmaW5pc2hlZBgDIAEoCzIsLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VQYXJlbnROb3RPcGVuRmluaXNoZWRIABI+CgdjbG9zaW5nGAQgASgLMisuYWdlbnRyZXBsLnYxLldvcmtzcGFjZVBhcmVudE5vdE9wZW5DbG9zaW5nSABCBwoFc3RhdGUiIgogV29ya3NwYWNlUGFyZW50Tm90T3BlbkJhY2tsb2dnZWQiIAoeV29ya3NwYWNlUGFyZW50Tm90T3BlbkZpbmlzaGVkIh8KHVdvcmtzcGFjZVBhcmVudE5vdE9wZW5DbG9zaW5nQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_workspace_v1_workspace]);
 
 /**
  * The workspace is its repository's lead (its main workspace), which never
@@ -118,12 +118,12 @@ export type WorkspaceParentNotOpen = Message<"agentrepl.v1.WorkspaceParentNotOpe
     case: "backlogged";
   } | {
     /**
-     * The parent is closed.
+     * The parent is finished.
      *
-     * @generated from field: agentrepl.v1.WorkspaceParentNotOpenClosed closed = 3;
+     * @generated from field: agentrepl.v1.WorkspaceParentNotOpenFinished finished = 3;
      */
-    value: WorkspaceParentNotOpenClosed;
-    case: "closed";
+    value: WorkspaceParentNotOpenFinished;
+    case: "finished";
   } | {
     /**
      * The parent is open, but a merge waiting in its repository's queue closes
@@ -161,18 +161,18 @@ export const WorkspaceParentNotOpenBackloggedSchema: GenMessage<WorkspaceParentN
   messageDesc(file_agentrepl_v1_family, 3);
 
 /**
- * The parent is closed. DELIBERATELY EMPTY: the arm is the fact.
+ * The parent is finished. DELIBERATELY EMPTY: the arm is the fact.
  *
- * @generated from message agentrepl.v1.WorkspaceParentNotOpenClosed
+ * @generated from message agentrepl.v1.WorkspaceParentNotOpenFinished
  */
-export type WorkspaceParentNotOpenClosed = Message<"agentrepl.v1.WorkspaceParentNotOpenClosed"> & {
+export type WorkspaceParentNotOpenFinished = Message<"agentrepl.v1.WorkspaceParentNotOpenFinished"> & {
 };
 
 /**
- * Describes the message agentrepl.v1.WorkspaceParentNotOpenClosed.
- * Use `create(WorkspaceParentNotOpenClosedSchema)` to create a new message.
+ * Describes the message agentrepl.v1.WorkspaceParentNotOpenFinished.
+ * Use `create(WorkspaceParentNotOpenFinishedSchema)` to create a new message.
  */
-export const WorkspaceParentNotOpenClosedSchema: GenMessage<WorkspaceParentNotOpenClosed> = /*@__PURE__*/
+export const WorkspaceParentNotOpenFinishedSchema: GenMessage<WorkspaceParentNotOpenFinished> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_family, 4);
 
 /**

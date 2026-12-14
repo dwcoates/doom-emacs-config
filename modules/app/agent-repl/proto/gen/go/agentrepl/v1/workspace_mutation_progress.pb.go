@@ -43,15 +43,11 @@ type WorkspaceMutationProgress struct {
 	// matches this push to the operation it issued by this id, and drops any it
 	// does not recognize.
 	OpId string `protobuf:"bytes,1,opt,name=op_id,json=opId,proto3" json:"op_id,omitempty"`
-	// THE ARM IS THE MUTATION. Each mutation kind owns its own progress shape,
-	// so a new mutation's stages never disturb another's.
-	//
 	// Types that are valid to be assigned to Event:
 	//
 	//	*WorkspaceMutationProgress_Create
 	//	*WorkspaceMutationProgress_Open
 	//	*WorkspaceMutationProgress_Kill
-	//	*WorkspaceMutationProgress_Nuke
 	Event         isWorkspaceMutationProgress_Event `protobuf_oneof:"event"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -128,15 +124,6 @@ func (x *WorkspaceMutationProgress) GetKill() *WorkspaceKillProgress {
 	return nil
 }
 
-func (x *WorkspaceMutationProgress) GetNuke() *WorkspaceNukeProgress {
-	if x != nil {
-		if x, ok := x.Event.(*WorkspaceMutationProgress_Nuke); ok {
-			return x.Nuke
-		}
-	}
-	return nil
-}
-
 type isWorkspaceMutationProgress_Event interface {
 	isWorkspaceMutationProgress_Event()
 }
@@ -153,21 +140,15 @@ type WorkspaceMutationProgress_Kill struct {
 	Kill *WorkspaceKillProgress `protobuf:"bytes,4,opt,name=kill,proto3,oneof"`
 }
 
-type WorkspaceMutationProgress_Nuke struct {
-	Nuke *WorkspaceNukeProgress `protobuf:"bytes,5,opt,name=nuke,proto3,oneof"`
-}
-
 func (*WorkspaceMutationProgress_Create) isWorkspaceMutationProgress_Event() {}
 
 func (*WorkspaceMutationProgress_Open) isWorkspaceMutationProgress_Event() {}
 
 func (*WorkspaceMutationProgress_Kill) isWorkspaceMutationProgress_Event() {}
 
-func (*WorkspaceMutationProgress_Nuke) isWorkspaceMutationProgress_Event() {}
-
-// The END of a KillWorkspace answered `accepted`. The workspace was already
-// closed at the ack, so this carries only whether its session's teardown
-// finished. EXACTLY ONE is pushed per accepted kill.
+// The END of a KillWorkspace answered `accepted`: whether its session's
+// teardown finished. The workspace stays open either way. EXACTLY ONE is pushed
+// per accepted kill.
 type WorkspaceKillProgress struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Step:
@@ -244,7 +225,7 @@ type WorkspaceKillProgress_Succeeded struct {
 }
 
 type WorkspaceKillProgress_Failed struct {
-	// The teardown failed. The workspace stays closed.
+	// The teardown failed.
 	Failed *WorkspaceKillFailed `protobuf:"bytes,2,opt,name=failed,proto3,oneof"`
 }
 
@@ -334,214 +315,6 @@ func (x *WorkspaceKillFailed) GetInternal() string {
 	return ""
 }
 
-// The END of a NukeWorkspace answered `accepted`, as WorkspaceKillProgress is
-// a kill's. EXACTLY ONE is pushed per accepted nuke.
-type WorkspaceNukeProgress struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Types that are valid to be assigned to Step:
-	//
-	//	*WorkspaceNukeProgress_Succeeded
-	//	*WorkspaceNukeProgress_Failed
-	Step          isWorkspaceNukeProgress_Step `protobuf_oneof:"step"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *WorkspaceNukeProgress) Reset() {
-	*x = WorkspaceNukeProgress{}
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WorkspaceNukeProgress) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WorkspaceNukeProgress) ProtoMessage() {}
-
-func (x *WorkspaceNukeProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WorkspaceNukeProgress.ProtoReflect.Descriptor instead.
-func (*WorkspaceNukeProgress) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *WorkspaceNukeProgress) GetStep() isWorkspaceNukeProgress_Step {
-	if x != nil {
-		return x.Step
-	}
-	return nil
-}
-
-func (x *WorkspaceNukeProgress) GetSucceeded() *WorkspaceNukeSucceeded {
-	if x != nil {
-		if x, ok := x.Step.(*WorkspaceNukeProgress_Succeeded); ok {
-			return x.Succeeded
-		}
-	}
-	return nil
-}
-
-func (x *WorkspaceNukeProgress) GetFailed() *WorkspaceNukeFailed {
-	if x != nil {
-		if x, ok := x.Step.(*WorkspaceNukeProgress_Failed); ok {
-			return x.Failed
-		}
-	}
-	return nil
-}
-
-type isWorkspaceNukeProgress_Step interface {
-	isWorkspaceNukeProgress_Step()
-}
-
-type WorkspaceNukeProgress_Succeeded struct {
-	// The session is dead, the worktree and branch are deleted, and the
-	// record is forgotten; the row leaves the roster.
-	Succeeded *WorkspaceNukeSucceeded `protobuf:"bytes,1,opt,name=succeeded,proto3,oneof"`
-}
-
-type WorkspaceNukeProgress_Failed struct {
-	// The destruction failed. The workspace stays closed and recorded.
-	Failed *WorkspaceNukeFailed `protobuf:"bytes,2,opt,name=failed,proto3,oneof"`
-}
-
-func (*WorkspaceNukeProgress_Succeeded) isWorkspaceNukeProgress_Step() {}
-
-func (*WorkspaceNukeProgress_Failed) isWorkspaceNukeProgress_Step() {}
-
-type WorkspaceNukeSucceeded struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *WorkspaceNukeSucceeded) Reset() {
-	*x = WorkspaceNukeSucceeded{}
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WorkspaceNukeSucceeded) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WorkspaceNukeSucceeded) ProtoMessage() {}
-
-func (x *WorkspaceNukeSucceeded) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WorkspaceNukeSucceeded.ProtoReflect.Descriptor instead.
-func (*WorkspaceNukeSucceeded) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{5}
-}
-
-type WorkspaceNukeFailed struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Types that are valid to be assigned to Cause:
-	//
-	//	*WorkspaceNukeFailed_Refusal
-	//	*WorkspaceNukeFailed_Internal
-	Cause         isWorkspaceNukeFailed_Cause `protobuf_oneof:"cause"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *WorkspaceNukeFailed) Reset() {
-	*x = WorkspaceNukeFailed{}
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WorkspaceNukeFailed) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WorkspaceNukeFailed) ProtoMessage() {}
-
-func (x *WorkspaceNukeFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WorkspaceNukeFailed.ProtoReflect.Descriptor instead.
-func (*WorkspaceNukeFailed) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *WorkspaceNukeFailed) GetCause() isWorkspaceNukeFailed_Cause {
-	if x != nil {
-		return x.Cause
-	}
-	return nil
-}
-
-func (x *WorkspaceNukeFailed) GetRefusal() *NukeWorkspaceError {
-	if x != nil {
-		if x, ok := x.Cause.(*WorkspaceNukeFailed_Refusal); ok {
-			return x.Refusal
-		}
-	}
-	return nil
-}
-
-func (x *WorkspaceNukeFailed) GetInternal() string {
-	if x != nil {
-		if x, ok := x.Cause.(*WorkspaceNukeFailed_Internal); ok {
-			return x.Internal
-		}
-	}
-	return ""
-}
-
-type isWorkspaceNukeFailed_Cause interface {
-	isWorkspaceNukeFailed_Cause()
-}
-
-type WorkspaceNukeFailed_Refusal struct {
-	// A typed refusal the synchronous form answers on `error`: after the
-	// ack, only `git_failed` can arrive here.
-	Refusal *NukeWorkspaceError `protobuf:"bytes,1,opt,name=refusal,proto3,oneof"`
-}
-
-type WorkspaceNukeFailed_Internal struct {
-	// An internal failure; this is the human sentence a client shows.
-	Internal string `protobuf:"bytes,2,opt,name=internal,proto3,oneof"`
-}
-
-func (*WorkspaceNukeFailed_Refusal) isWorkspaceNukeFailed_Cause() {}
-
-func (*WorkspaceNukeFailed_Internal) isWorkspaceNukeFailed_Cause() {}
-
 // The progress of one OpenWorkspace — a workspace being RESTORED rather than
 // made. THE TERMINAL OUTCOME IS NOT HERE: unlike a create, an open is answered
 // SYNCHRONOUSLY on its own rpc (OpenWorkspaceResponse), so the success and
@@ -559,7 +332,7 @@ type WorkspaceOpenProgress struct {
 
 func (x *WorkspaceOpenProgress) Reset() {
 	*x = WorkspaceOpenProgress{}
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -571,7 +344,7 @@ func (x *WorkspaceOpenProgress) String() string {
 func (*WorkspaceOpenProgress) ProtoMessage() {}
 
 func (x *WorkspaceOpenProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -584,7 +357,7 @@ func (x *WorkspaceOpenProgress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceOpenProgress.ProtoReflect.Descriptor instead.
 func (*WorkspaceOpenProgress) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{7}
+	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *WorkspaceOpenProgress) GetEnteredStage() *WorkspaceOpenStage {
@@ -609,7 +382,7 @@ type WorkspaceOpenStage struct {
 	//
 	//	*WorkspaceOpenStage_CheckingWorktree
 	//	*WorkspaceOpenStage_StartingSession
-	//	*WorkspaceOpenStage_ClearingClosed
+	//	*WorkspaceOpenStage_ClearingFinished
 	//	*WorkspaceOpenStage_CheckingBuild
 	//	*WorkspaceOpenStage_RestoringWorktree
 	Stage         isWorkspaceOpenStage_Stage `protobuf_oneof:"stage"`
@@ -619,7 +392,7 @@ type WorkspaceOpenStage struct {
 
 func (x *WorkspaceOpenStage) Reset() {
 	*x = WorkspaceOpenStage{}
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -631,7 +404,7 @@ func (x *WorkspaceOpenStage) String() string {
 func (*WorkspaceOpenStage) ProtoMessage() {}
 
 func (x *WorkspaceOpenStage) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -644,7 +417,7 @@ func (x *WorkspaceOpenStage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceOpenStage.ProtoReflect.Descriptor instead.
 func (*WorkspaceOpenStage) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{8}
+	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *WorkspaceOpenStage) GetStage() isWorkspaceOpenStage_Stage {
@@ -672,10 +445,10 @@ func (x *WorkspaceOpenStage) GetStartingSession() *WorkspaceOpenStageStartingSes
 	return nil
 }
 
-func (x *WorkspaceOpenStage) GetClearingClosed() *WorkspaceOpenStageClearingClosed {
+func (x *WorkspaceOpenStage) GetClearingFinished() *WorkspaceOpenStageClearingFinished {
 	if x != nil {
-		if x, ok := x.Stage.(*WorkspaceOpenStage_ClearingClosed); ok {
-			return x.ClearingClosed
+		if x, ok := x.Stage.(*WorkspaceOpenStage_ClearingFinished); ok {
+			return x.ClearingFinished
 		}
 	}
 	return nil
@@ -717,12 +490,12 @@ type WorkspaceOpenStage_StartingSession struct {
 	StartingSession *WorkspaceOpenStageStartingSession `protobuf:"bytes,2,opt,name=starting_session,json=startingSession,proto3,oneof"`
 }
 
-type WorkspaceOpenStage_ClearingClosed struct {
+type WorkspaceOpenStage_ClearingFinished struct {
 	// Tag 3 (`reviving`) is RETIRED: an open lifts no park, because it starts
 	// no shim (owner ruling, 2026-10-28).
-	// The daemon is clearing the workspace's closed flag, which is what puts
+	// The daemon is clearing the workspace's finished flag, which is what puts
 	// its row back among the open ones.
-	ClearingClosed *WorkspaceOpenStageClearingClosed `protobuf:"bytes,4,opt,name=clearing_closed,json=clearingClosed,proto3,oneof"`
+	ClearingFinished *WorkspaceOpenStageClearingFinished `protobuf:"bytes,4,opt,name=clearing_finished,json=clearingFinished,proto3,oneof"`
 }
 
 type WorkspaceOpenStage_CheckingBuild struct {
@@ -742,7 +515,7 @@ func (*WorkspaceOpenStage_CheckingWorktree) isWorkspaceOpenStage_Stage() {}
 
 func (*WorkspaceOpenStage_StartingSession) isWorkspaceOpenStage_Stage() {}
 
-func (*WorkspaceOpenStage_ClearingClosed) isWorkspaceOpenStage_Stage() {}
+func (*WorkspaceOpenStage_ClearingFinished) isWorkspaceOpenStage_Stage() {}
 
 func (*WorkspaceOpenStage_CheckingBuild) isWorkspaceOpenStage_Stage() {}
 
@@ -757,7 +530,7 @@ type WorkspaceOpenStageCheckingWorktree struct {
 
 func (x *WorkspaceOpenStageCheckingWorktree) Reset() {
 	*x = WorkspaceOpenStageCheckingWorktree{}
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -769,7 +542,7 @@ func (x *WorkspaceOpenStageCheckingWorktree) String() string {
 func (*WorkspaceOpenStageCheckingWorktree) ProtoMessage() {}
 
 func (x *WorkspaceOpenStageCheckingWorktree) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -782,7 +555,7 @@ func (x *WorkspaceOpenStageCheckingWorktree) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use WorkspaceOpenStageCheckingWorktree.ProtoReflect.Descriptor instead.
 func (*WorkspaceOpenStageCheckingWorktree) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{9}
+	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{6}
 }
 
 // The session bring-up. It carries nothing: the arm being set is the whole
@@ -795,7 +568,7 @@ type WorkspaceOpenStageStartingSession struct {
 
 func (x *WorkspaceOpenStageStartingSession) Reset() {
 	*x = WorkspaceOpenStageStartingSession{}
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -807,7 +580,7 @@ func (x *WorkspaceOpenStageStartingSession) String() string {
 func (*WorkspaceOpenStageStartingSession) ProtoMessage() {}
 
 func (x *WorkspaceOpenStageStartingSession) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -820,32 +593,32 @@ func (x *WorkspaceOpenStageStartingSession) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use WorkspaceOpenStageStartingSession.ProtoReflect.Descriptor instead.
 func (*WorkspaceOpenStageStartingSession) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{10}
+	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{7}
 }
 
-// The closed-flag clear. It carries nothing: the arm being set is the whole
+// The finished-flag clear. It carries nothing: the arm being set is the whole
 // fact.
-type WorkspaceOpenStageClearingClosed struct {
+type WorkspaceOpenStageClearingFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *WorkspaceOpenStageClearingClosed) Reset() {
-	*x = WorkspaceOpenStageClearingClosed{}
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[11]
+func (x *WorkspaceOpenStageClearingFinished) Reset() {
+	*x = WorkspaceOpenStageClearingFinished{}
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *WorkspaceOpenStageClearingClosed) String() string {
+func (x *WorkspaceOpenStageClearingFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*WorkspaceOpenStageClearingClosed) ProtoMessage() {}
+func (*WorkspaceOpenStageClearingFinished) ProtoMessage() {}
 
-func (x *WorkspaceOpenStageClearingClosed) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[11]
+func (x *WorkspaceOpenStageClearingFinished) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -856,9 +629,9 @@ func (x *WorkspaceOpenStageClearingClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use WorkspaceOpenStageClearingClosed.ProtoReflect.Descriptor instead.
-func (*WorkspaceOpenStageClearingClosed) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{11}
+// Deprecated: Use WorkspaceOpenStageClearingFinished.ProtoReflect.Descriptor instead.
+func (*WorkspaceOpenStageClearingFinished) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{8}
 }
 
 // The build check. It carries nothing: the arm being set is the whole fact.
@@ -870,7 +643,7 @@ type WorkspaceOpenStageCheckingBuild struct {
 
 func (x *WorkspaceOpenStageCheckingBuild) Reset() {
 	*x = WorkspaceOpenStageCheckingBuild{}
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[12]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -882,7 +655,7 @@ func (x *WorkspaceOpenStageCheckingBuild) String() string {
 func (*WorkspaceOpenStageCheckingBuild) ProtoMessage() {}
 
 func (x *WorkspaceOpenStageCheckingBuild) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[12]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -895,7 +668,7 @@ func (x *WorkspaceOpenStageCheckingBuild) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceOpenStageCheckingBuild.ProtoReflect.Descriptor instead.
 func (*WorkspaceOpenStageCheckingBuild) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{12}
+	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{9}
 }
 
 // The worktree restore. It carries nothing: the arm being set is the whole
@@ -908,7 +681,7 @@ type WorkspaceOpenStageRestoringWorktree struct {
 
 func (x *WorkspaceOpenStageRestoringWorktree) Reset() {
 	*x = WorkspaceOpenStageRestoringWorktree{}
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[13]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -920,7 +693,7 @@ func (x *WorkspaceOpenStageRestoringWorktree) String() string {
 func (*WorkspaceOpenStageRestoringWorktree) ProtoMessage() {}
 
 func (x *WorkspaceOpenStageRestoringWorktree) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[13]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -933,7 +706,7 @@ func (x *WorkspaceOpenStageRestoringWorktree) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use WorkspaceOpenStageRestoringWorktree.ProtoReflect.Descriptor instead.
 func (*WorkspaceOpenStageRestoringWorktree) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{13}
+	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{10}
 }
 
 // The progress of one CreateWorkspace, from just after the ack to the terminal
@@ -957,7 +730,7 @@ type WorkspaceCreateProgress struct {
 
 func (x *WorkspaceCreateProgress) Reset() {
 	*x = WorkspaceCreateProgress{}
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -969,7 +742,7 @@ func (x *WorkspaceCreateProgress) String() string {
 func (*WorkspaceCreateProgress) ProtoMessage() {}
 
 func (x *WorkspaceCreateProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -982,7 +755,7 @@ func (x *WorkspaceCreateProgress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceCreateProgress.ProtoReflect.Descriptor instead.
 func (*WorkspaceCreateProgress) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{14}
+	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *WorkspaceCreateProgress) GetStep() isWorkspaceCreateProgress_Step {
@@ -1111,7 +884,7 @@ type WorkspaceCreateFailed struct {
 
 func (x *WorkspaceCreateFailed) Reset() {
 	*x = WorkspaceCreateFailed{}
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[15]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1123,7 +896,7 @@ func (x *WorkspaceCreateFailed) String() string {
 func (*WorkspaceCreateFailed) ProtoMessage() {}
 
 func (x *WorkspaceCreateFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[15]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1136,7 +909,7 @@ func (x *WorkspaceCreateFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceCreateFailed.ProtoReflect.Descriptor instead.
 func (*WorkspaceCreateFailed) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{15}
+	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *WorkspaceCreateFailed) GetCause() isWorkspaceCreateFailed_Cause {
@@ -1208,7 +981,7 @@ type WorkspaceCreateStage struct {
 
 func (x *WorkspaceCreateStage) Reset() {
 	*x = WorkspaceCreateStage{}
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[16]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1220,7 +993,7 @@ func (x *WorkspaceCreateStage) String() string {
 func (*WorkspaceCreateStage) ProtoMessage() {}
 
 func (x *WorkspaceCreateStage) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[16]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1233,7 +1006,7 @@ func (x *WorkspaceCreateStage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceCreateStage.ProtoReflect.Descriptor instead.
 func (*WorkspaceCreateStage) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{16}
+	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *WorkspaceCreateStage) GetStage() isWorkspaceCreateStage_Stage {
@@ -1313,7 +1086,7 @@ type WorkspaceCreateStageDerivingName struct {
 
 func (x *WorkspaceCreateStageDerivingName) Reset() {
 	*x = WorkspaceCreateStageDerivingName{}
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[17]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1325,7 +1098,7 @@ func (x *WorkspaceCreateStageDerivingName) String() string {
 func (*WorkspaceCreateStageDerivingName) ProtoMessage() {}
 
 func (x *WorkspaceCreateStageDerivingName) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[17]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1338,7 +1111,7 @@ func (x *WorkspaceCreateStageDerivingName) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceCreateStageDerivingName.ProtoReflect.Descriptor instead.
 func (*WorkspaceCreateStageDerivingName) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{17}
+	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{14}
 }
 
 // The worktree stage. It carries nothing: the arm being set is the whole fact.
@@ -1350,7 +1123,7 @@ type WorkspaceCreateStageCreatingWorktree struct {
 
 func (x *WorkspaceCreateStageCreatingWorktree) Reset() {
 	*x = WorkspaceCreateStageCreatingWorktree{}
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1362,7 +1135,7 @@ func (x *WorkspaceCreateStageCreatingWorktree) String() string {
 func (*WorkspaceCreateStageCreatingWorktree) ProtoMessage() {}
 
 func (x *WorkspaceCreateStageCreatingWorktree) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1375,7 +1148,7 @@ func (x *WorkspaceCreateStageCreatingWorktree) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use WorkspaceCreateStageCreatingWorktree.ProtoReflect.Descriptor instead.
 func (*WorkspaceCreateStageCreatingWorktree) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{18}
+	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{15}
 }
 
 // The session bring-up stage. It carries nothing: the arm being set is the
@@ -1388,7 +1161,7 @@ type WorkspaceCreateStageStartingSession struct {
 
 func (x *WorkspaceCreateStageStartingSession) Reset() {
 	*x = WorkspaceCreateStageStartingSession{}
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1400,7 +1173,7 @@ func (x *WorkspaceCreateStageStartingSession) String() string {
 func (*WorkspaceCreateStageStartingSession) ProtoMessage() {}
 
 func (x *WorkspaceCreateStageStartingSession) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1413,7 +1186,7 @@ func (x *WorkspaceCreateStageStartingSession) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use WorkspaceCreateStageStartingSession.ProtoReflect.Descriptor instead.
 func (*WorkspaceCreateStageStartingSession) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{19}
+	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{16}
 }
 
 // The terminal success of a create, on the progress channel.
@@ -1433,7 +1206,7 @@ type WorkspaceCreateSucceeded struct {
 
 func (x *WorkspaceCreateSucceeded) Reset() {
 	*x = WorkspaceCreateSucceeded{}
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[20]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1445,7 +1218,7 @@ func (x *WorkspaceCreateSucceeded) String() string {
 func (*WorkspaceCreateSucceeded) ProtoMessage() {}
 
 func (x *WorkspaceCreateSucceeded) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[20]
+	mi := &file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1458,7 +1231,7 @@ func (x *WorkspaceCreateSucceeded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceCreateSucceeded.ProtoReflect.Descriptor instead.
 func (*WorkspaceCreateSucceeded) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{20}
+	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *WorkspaceCreateSucceeded) GetWorkspace() *v1.WorkspaceRef {
@@ -1479,42 +1252,32 @@ var File_agentrepl_v1_workspace_mutation_progress_proto protoreflect.FileDescrip
 
 const file_agentrepl_v1_workspace_mutation_progress_proto_rawDesc = "" +
 	"\n" +
-	".agentrepl/v1/workspace_mutation_progress.proto\x12\fagentrepl.v1\x1a,agentrepl/v1/endpoint_create_workspace.proto\x1a*agentrepl/v1/endpoint_nuke_workspace.proto\x1a\x1cworkspace/v1/workspace.proto\"\xab\x02\n" +
+	".agentrepl/v1/workspace_mutation_progress.proto\x12\fagentrepl.v1\x1a,agentrepl/v1/endpoint_create_workspace.proto\x1a\x1cworkspace/v1/workspace.proto\"\xfc\x01\n" +
 	"\x19WorkspaceMutationProgress\x12\x13\n" +
 	"\x05op_id\x18\x01 \x01(\tR\x04opId\x12?\n" +
 	"\x06create\x18\x02 \x01(\v2%.agentrepl.v1.WorkspaceCreateProgressH\x00R\x06create\x129\n" +
 	"\x04open\x18\x03 \x01(\v2#.agentrepl.v1.WorkspaceOpenProgressH\x00R\x04open\x129\n" +
-	"\x04kill\x18\x04 \x01(\v2#.agentrepl.v1.WorkspaceKillProgressH\x00R\x04kill\x129\n" +
-	"\x04nuke\x18\x05 \x01(\v2#.agentrepl.v1.WorkspaceNukeProgressH\x00R\x04nukeB\a\n" +
-	"\x05event\"\xa2\x01\n" +
+	"\x04kill\x18\x04 \x01(\v2#.agentrepl.v1.WorkspaceKillProgressH\x00R\x04killB\a\n" +
+	"\x05eventJ\x04\b\x05\x10\x06R\x04nuke\"\xa2\x01\n" +
 	"\x15WorkspaceKillProgress\x12D\n" +
 	"\tsucceeded\x18\x01 \x01(\v2$.agentrepl.v1.WorkspaceKillSucceededH\x00R\tsucceeded\x12;\n" +
 	"\x06failed\x18\x02 \x01(\v2!.agentrepl.v1.WorkspaceKillFailedH\x00R\x06failedB\x06\n" +
 	"\x04step\"\x18\n" +
 	"\x16WorkspaceKillSucceeded\"1\n" +
 	"\x13WorkspaceKillFailed\x12\x1a\n" +
-	"\binternal\x18\x01 \x01(\tR\binternal\"\xa2\x01\n" +
-	"\x15WorkspaceNukeProgress\x12D\n" +
-	"\tsucceeded\x18\x01 \x01(\v2$.agentrepl.v1.WorkspaceNukeSucceededH\x00R\tsucceeded\x12;\n" +
-	"\x06failed\x18\x02 \x01(\v2!.agentrepl.v1.WorkspaceNukeFailedH\x00R\x06failedB\x06\n" +
-	"\x04step\"\x18\n" +
-	"\x16WorkspaceNukeSucceeded\"z\n" +
-	"\x13WorkspaceNukeFailed\x12<\n" +
-	"\arefusal\x18\x01 \x01(\v2 .agentrepl.v1.NukeWorkspaceErrorH\x00R\arefusal\x12\x1c\n" +
-	"\binternal\x18\x02 \x01(\tH\x00R\binternalB\a\n" +
-	"\x05cause\"k\n" +
+	"\binternal\x18\x01 \x01(\tR\binternal\"k\n" +
 	"\x15WorkspaceOpenProgress\x12E\n" +
-	"\rentered_stage\x18\x02 \x01(\v2 .agentrepl.v1.WorkspaceOpenStageR\fenteredStageJ\x04\b\x01\x10\x02R\x05stage\"\x83\x04\n" +
+	"\rentered_stage\x18\x02 \x01(\v2 .agentrepl.v1.WorkspaceOpenStageR\fenteredStageJ\x04\b\x01\x10\x02R\x05stage\"\x89\x04\n" +
 	"\x12WorkspaceOpenStage\x12_\n" +
 	"\x11checking_worktree\x18\x01 \x01(\v20.agentrepl.v1.WorkspaceOpenStageCheckingWorktreeH\x00R\x10checkingWorktree\x12\\\n" +
-	"\x10starting_session\x18\x02 \x01(\v2/.agentrepl.v1.WorkspaceOpenStageStartingSessionH\x00R\x0fstartingSession\x12Y\n" +
-	"\x0fclearing_closed\x18\x04 \x01(\v2..agentrepl.v1.WorkspaceOpenStageClearingClosedH\x00R\x0eclearingClosed\x12V\n" +
+	"\x10starting_session\x18\x02 \x01(\v2/.agentrepl.v1.WorkspaceOpenStageStartingSessionH\x00R\x0fstartingSession\x12_\n" +
+	"\x11clearing_finished\x18\x04 \x01(\v20.agentrepl.v1.WorkspaceOpenStageClearingFinishedH\x00R\x10clearingFinished\x12V\n" +
 	"\x0echecking_build\x18\x05 \x01(\v2-.agentrepl.v1.WorkspaceOpenStageCheckingBuildH\x00R\rcheckingBuild\x12b\n" +
 	"\x12restoring_worktree\x18\x06 \x01(\v21.agentrepl.v1.WorkspaceOpenStageRestoringWorktreeH\x00R\x11restoringWorktreeB\a\n" +
 	"\x05stageJ\x04\b\x03\x10\x04R\breviving\"$\n" +
 	"\"WorkspaceOpenStageCheckingWorktree\"#\n" +
-	"!WorkspaceOpenStageStartingSession\"\"\n" +
-	" WorkspaceOpenStageClearingClosed\"!\n" +
+	"!WorkspaceOpenStageStartingSession\"$\n" +
+	"\"WorkspaceOpenStageClearingFinished\"!\n" +
 	"\x1fWorkspaceOpenStageCheckingBuild\"%\n" +
 	"#WorkspaceOpenStageRestoringWorktree\"\xd7\x03\n" +
 	"\x17WorkspaceCreateProgress\x12I\n" +
@@ -1552,66 +1315,58 @@ func file_agentrepl_v1_workspace_mutation_progress_proto_rawDescGZIP() []byte {
 	return file_agentrepl_v1_workspace_mutation_progress_proto_rawDescData
 }
 
-var file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_agentrepl_v1_workspace_mutation_progress_proto_goTypes = []any{
 	(*WorkspaceMutationProgress)(nil),              // 0: agentrepl.v1.WorkspaceMutationProgress
 	(*WorkspaceKillProgress)(nil),                  // 1: agentrepl.v1.WorkspaceKillProgress
 	(*WorkspaceKillSucceeded)(nil),                 // 2: agentrepl.v1.WorkspaceKillSucceeded
 	(*WorkspaceKillFailed)(nil),                    // 3: agentrepl.v1.WorkspaceKillFailed
-	(*WorkspaceNukeProgress)(nil),                  // 4: agentrepl.v1.WorkspaceNukeProgress
-	(*WorkspaceNukeSucceeded)(nil),                 // 5: agentrepl.v1.WorkspaceNukeSucceeded
-	(*WorkspaceNukeFailed)(nil),                    // 6: agentrepl.v1.WorkspaceNukeFailed
-	(*WorkspaceOpenProgress)(nil),                  // 7: agentrepl.v1.WorkspaceOpenProgress
-	(*WorkspaceOpenStage)(nil),                     // 8: agentrepl.v1.WorkspaceOpenStage
-	(*WorkspaceOpenStageCheckingWorktree)(nil),     // 9: agentrepl.v1.WorkspaceOpenStageCheckingWorktree
-	(*WorkspaceOpenStageStartingSession)(nil),      // 10: agentrepl.v1.WorkspaceOpenStageStartingSession
-	(*WorkspaceOpenStageClearingClosed)(nil),       // 11: agentrepl.v1.WorkspaceOpenStageClearingClosed
-	(*WorkspaceOpenStageCheckingBuild)(nil),        // 12: agentrepl.v1.WorkspaceOpenStageCheckingBuild
-	(*WorkspaceOpenStageRestoringWorktree)(nil),    // 13: agentrepl.v1.WorkspaceOpenStageRestoringWorktree
-	(*WorkspaceCreateProgress)(nil),                // 14: agentrepl.v1.WorkspaceCreateProgress
-	(*WorkspaceCreateFailed)(nil),                  // 15: agentrepl.v1.WorkspaceCreateFailed
-	(*WorkspaceCreateStage)(nil),                   // 16: agentrepl.v1.WorkspaceCreateStage
-	(*WorkspaceCreateStageDerivingName)(nil),       // 17: agentrepl.v1.WorkspaceCreateStageDerivingName
-	(*WorkspaceCreateStageCreatingWorktree)(nil),   // 18: agentrepl.v1.WorkspaceCreateStageCreatingWorktree
-	(*WorkspaceCreateStageStartingSession)(nil),    // 19: agentrepl.v1.WorkspaceCreateStageStartingSession
-	(*WorkspaceCreateSucceeded)(nil),               // 20: agentrepl.v1.WorkspaceCreateSucceeded
-	(*NukeWorkspaceError)(nil),                     // 21: agentrepl.v1.NukeWorkspaceError
-	(*CreateWorkspaceWaitingForNetwork)(nil),       // 22: agentrepl.v1.CreateWorkspaceWaitingForNetwork
-	(*CreateWorkspaceWaitingForRequesterTurn)(nil), // 23: agentrepl.v1.CreateWorkspaceWaitingForRequesterTurn
-	(*CreateWorkspaceError)(nil),                   // 24: agentrepl.v1.CreateWorkspaceError
-	(*v1.WorkspaceRef)(nil),                        // 25: workspace.v1.WorkspaceRef
+	(*WorkspaceOpenProgress)(nil),                  // 4: agentrepl.v1.WorkspaceOpenProgress
+	(*WorkspaceOpenStage)(nil),                     // 5: agentrepl.v1.WorkspaceOpenStage
+	(*WorkspaceOpenStageCheckingWorktree)(nil),     // 6: agentrepl.v1.WorkspaceOpenStageCheckingWorktree
+	(*WorkspaceOpenStageStartingSession)(nil),      // 7: agentrepl.v1.WorkspaceOpenStageStartingSession
+	(*WorkspaceOpenStageClearingFinished)(nil),     // 8: agentrepl.v1.WorkspaceOpenStageClearingFinished
+	(*WorkspaceOpenStageCheckingBuild)(nil),        // 9: agentrepl.v1.WorkspaceOpenStageCheckingBuild
+	(*WorkspaceOpenStageRestoringWorktree)(nil),    // 10: agentrepl.v1.WorkspaceOpenStageRestoringWorktree
+	(*WorkspaceCreateProgress)(nil),                // 11: agentrepl.v1.WorkspaceCreateProgress
+	(*WorkspaceCreateFailed)(nil),                  // 12: agentrepl.v1.WorkspaceCreateFailed
+	(*WorkspaceCreateStage)(nil),                   // 13: agentrepl.v1.WorkspaceCreateStage
+	(*WorkspaceCreateStageDerivingName)(nil),       // 14: agentrepl.v1.WorkspaceCreateStageDerivingName
+	(*WorkspaceCreateStageCreatingWorktree)(nil),   // 15: agentrepl.v1.WorkspaceCreateStageCreatingWorktree
+	(*WorkspaceCreateStageStartingSession)(nil),    // 16: agentrepl.v1.WorkspaceCreateStageStartingSession
+	(*WorkspaceCreateSucceeded)(nil),               // 17: agentrepl.v1.WorkspaceCreateSucceeded
+	(*CreateWorkspaceWaitingForNetwork)(nil),       // 18: agentrepl.v1.CreateWorkspaceWaitingForNetwork
+	(*CreateWorkspaceWaitingForRequesterTurn)(nil), // 19: agentrepl.v1.CreateWorkspaceWaitingForRequesterTurn
+	(*CreateWorkspaceError)(nil),                   // 20: agentrepl.v1.CreateWorkspaceError
+	(*v1.WorkspaceRef)(nil),                        // 21: workspace.v1.WorkspaceRef
 }
 var file_agentrepl_v1_workspace_mutation_progress_proto_depIdxs = []int32{
-	14, // 0: agentrepl.v1.WorkspaceMutationProgress.create:type_name -> agentrepl.v1.WorkspaceCreateProgress
-	7,  // 1: agentrepl.v1.WorkspaceMutationProgress.open:type_name -> agentrepl.v1.WorkspaceOpenProgress
+	11, // 0: agentrepl.v1.WorkspaceMutationProgress.create:type_name -> agentrepl.v1.WorkspaceCreateProgress
+	4,  // 1: agentrepl.v1.WorkspaceMutationProgress.open:type_name -> agentrepl.v1.WorkspaceOpenProgress
 	1,  // 2: agentrepl.v1.WorkspaceMutationProgress.kill:type_name -> agentrepl.v1.WorkspaceKillProgress
-	4,  // 3: agentrepl.v1.WorkspaceMutationProgress.nuke:type_name -> agentrepl.v1.WorkspaceNukeProgress
-	2,  // 4: agentrepl.v1.WorkspaceKillProgress.succeeded:type_name -> agentrepl.v1.WorkspaceKillSucceeded
-	3,  // 5: agentrepl.v1.WorkspaceKillProgress.failed:type_name -> agentrepl.v1.WorkspaceKillFailed
-	5,  // 6: agentrepl.v1.WorkspaceNukeProgress.succeeded:type_name -> agentrepl.v1.WorkspaceNukeSucceeded
-	6,  // 7: agentrepl.v1.WorkspaceNukeProgress.failed:type_name -> agentrepl.v1.WorkspaceNukeFailed
-	21, // 8: agentrepl.v1.WorkspaceNukeFailed.refusal:type_name -> agentrepl.v1.NukeWorkspaceError
-	8,  // 9: agentrepl.v1.WorkspaceOpenProgress.entered_stage:type_name -> agentrepl.v1.WorkspaceOpenStage
-	9,  // 10: agentrepl.v1.WorkspaceOpenStage.checking_worktree:type_name -> agentrepl.v1.WorkspaceOpenStageCheckingWorktree
-	10, // 11: agentrepl.v1.WorkspaceOpenStage.starting_session:type_name -> agentrepl.v1.WorkspaceOpenStageStartingSession
-	11, // 12: agentrepl.v1.WorkspaceOpenStage.clearing_closed:type_name -> agentrepl.v1.WorkspaceOpenStageClearingClosed
-	12, // 13: agentrepl.v1.WorkspaceOpenStage.checking_build:type_name -> agentrepl.v1.WorkspaceOpenStageCheckingBuild
-	13, // 14: agentrepl.v1.WorkspaceOpenStage.restoring_worktree:type_name -> agentrepl.v1.WorkspaceOpenStageRestoringWorktree
-	16, // 15: agentrepl.v1.WorkspaceCreateProgress.entered_stage:type_name -> agentrepl.v1.WorkspaceCreateStage
-	20, // 16: agentrepl.v1.WorkspaceCreateProgress.succeeded:type_name -> agentrepl.v1.WorkspaceCreateSucceeded
-	15, // 17: agentrepl.v1.WorkspaceCreateProgress.failed:type_name -> agentrepl.v1.WorkspaceCreateFailed
-	22, // 18: agentrepl.v1.WorkspaceCreateProgress.waiting_for_network:type_name -> agentrepl.v1.CreateWorkspaceWaitingForNetwork
-	23, // 19: agentrepl.v1.WorkspaceCreateProgress.waiting_for_requester_turn:type_name -> agentrepl.v1.CreateWorkspaceWaitingForRequesterTurn
-	24, // 20: agentrepl.v1.WorkspaceCreateFailed.refusal:type_name -> agentrepl.v1.CreateWorkspaceError
-	17, // 21: agentrepl.v1.WorkspaceCreateStage.deriving_name:type_name -> agentrepl.v1.WorkspaceCreateStageDerivingName
-	18, // 22: agentrepl.v1.WorkspaceCreateStage.creating_worktree:type_name -> agentrepl.v1.WorkspaceCreateStageCreatingWorktree
-	19, // 23: agentrepl.v1.WorkspaceCreateStage.starting_session:type_name -> agentrepl.v1.WorkspaceCreateStageStartingSession
-	25, // 24: agentrepl.v1.WorkspaceCreateSucceeded.workspace:type_name -> workspace.v1.WorkspaceRef
-	25, // [25:25] is the sub-list for method output_type
-	25, // [25:25] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	2,  // 3: agentrepl.v1.WorkspaceKillProgress.succeeded:type_name -> agentrepl.v1.WorkspaceKillSucceeded
+	3,  // 4: agentrepl.v1.WorkspaceKillProgress.failed:type_name -> agentrepl.v1.WorkspaceKillFailed
+	5,  // 5: agentrepl.v1.WorkspaceOpenProgress.entered_stage:type_name -> agentrepl.v1.WorkspaceOpenStage
+	6,  // 6: agentrepl.v1.WorkspaceOpenStage.checking_worktree:type_name -> agentrepl.v1.WorkspaceOpenStageCheckingWorktree
+	7,  // 7: agentrepl.v1.WorkspaceOpenStage.starting_session:type_name -> agentrepl.v1.WorkspaceOpenStageStartingSession
+	8,  // 8: agentrepl.v1.WorkspaceOpenStage.clearing_finished:type_name -> agentrepl.v1.WorkspaceOpenStageClearingFinished
+	9,  // 9: agentrepl.v1.WorkspaceOpenStage.checking_build:type_name -> agentrepl.v1.WorkspaceOpenStageCheckingBuild
+	10, // 10: agentrepl.v1.WorkspaceOpenStage.restoring_worktree:type_name -> agentrepl.v1.WorkspaceOpenStageRestoringWorktree
+	13, // 11: agentrepl.v1.WorkspaceCreateProgress.entered_stage:type_name -> agentrepl.v1.WorkspaceCreateStage
+	17, // 12: agentrepl.v1.WorkspaceCreateProgress.succeeded:type_name -> agentrepl.v1.WorkspaceCreateSucceeded
+	12, // 13: agentrepl.v1.WorkspaceCreateProgress.failed:type_name -> agentrepl.v1.WorkspaceCreateFailed
+	18, // 14: agentrepl.v1.WorkspaceCreateProgress.waiting_for_network:type_name -> agentrepl.v1.CreateWorkspaceWaitingForNetwork
+	19, // 15: agentrepl.v1.WorkspaceCreateProgress.waiting_for_requester_turn:type_name -> agentrepl.v1.CreateWorkspaceWaitingForRequesterTurn
+	20, // 16: agentrepl.v1.WorkspaceCreateFailed.refusal:type_name -> agentrepl.v1.CreateWorkspaceError
+	14, // 17: agentrepl.v1.WorkspaceCreateStage.deriving_name:type_name -> agentrepl.v1.WorkspaceCreateStageDerivingName
+	15, // 18: agentrepl.v1.WorkspaceCreateStage.creating_worktree:type_name -> agentrepl.v1.WorkspaceCreateStageCreatingWorktree
+	16, // 19: agentrepl.v1.WorkspaceCreateStage.starting_session:type_name -> agentrepl.v1.WorkspaceCreateStageStartingSession
+	21, // 20: agentrepl.v1.WorkspaceCreateSucceeded.workspace:type_name -> workspace.v1.WorkspaceRef
+	21, // [21:21] is the sub-list for method output_type
+	21, // [21:21] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_workspace_mutation_progress_proto_init() }
@@ -1620,44 +1375,34 @@ func file_agentrepl_v1_workspace_mutation_progress_proto_init() {
 		return
 	}
 	file_agentrepl_v1_endpoint_create_workspace_proto_init()
-	file_agentrepl_v1_endpoint_nuke_workspace_proto_init()
 	file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[0].OneofWrappers = []any{
 		(*WorkspaceMutationProgress_Create)(nil),
 		(*WorkspaceMutationProgress_Open)(nil),
 		(*WorkspaceMutationProgress_Kill)(nil),
-		(*WorkspaceMutationProgress_Nuke)(nil),
 	}
 	file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[1].OneofWrappers = []any{
 		(*WorkspaceKillProgress_Succeeded)(nil),
 		(*WorkspaceKillProgress_Failed)(nil),
 	}
-	file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[4].OneofWrappers = []any{
-		(*WorkspaceNukeProgress_Succeeded)(nil),
-		(*WorkspaceNukeProgress_Failed)(nil),
-	}
-	file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[6].OneofWrappers = []any{
-		(*WorkspaceNukeFailed_Refusal)(nil),
-		(*WorkspaceNukeFailed_Internal)(nil),
-	}
-	file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[8].OneofWrappers = []any{
+	file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[5].OneofWrappers = []any{
 		(*WorkspaceOpenStage_CheckingWorktree)(nil),
 		(*WorkspaceOpenStage_StartingSession)(nil),
-		(*WorkspaceOpenStage_ClearingClosed)(nil),
+		(*WorkspaceOpenStage_ClearingFinished)(nil),
 		(*WorkspaceOpenStage_CheckingBuild)(nil),
 		(*WorkspaceOpenStage_RestoringWorktree)(nil),
 	}
-	file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[14].OneofWrappers = []any{
+	file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[11].OneofWrappers = []any{
 		(*WorkspaceCreateProgress_EnteredStage)(nil),
 		(*WorkspaceCreateProgress_Succeeded)(nil),
 		(*WorkspaceCreateProgress_Failed)(nil),
 		(*WorkspaceCreateProgress_WaitingForNetwork)(nil),
 		(*WorkspaceCreateProgress_WaitingForRequesterTurn)(nil),
 	}
-	file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[15].OneofWrappers = []any{
+	file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[12].OneofWrappers = []any{
 		(*WorkspaceCreateFailed_Refusal)(nil),
 		(*WorkspaceCreateFailed_Internal)(nil),
 	}
-	file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[16].OneofWrappers = []any{
+	file_agentrepl_v1_workspace_mutation_progress_proto_msgTypes[13].OneofWrappers = []any{
 		(*WorkspaceCreateStage_DerivingName)(nil),
 		(*WorkspaceCreateStage_CreatingWorktree)(nil),
 		(*WorkspaceCreateStage_StartingSession)(nil),
@@ -1668,7 +1413,7 @@ func file_agentrepl_v1_workspace_mutation_progress_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_workspace_mutation_progress_proto_rawDesc), len(file_agentrepl_v1_workspace_mutation_progress_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   21,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

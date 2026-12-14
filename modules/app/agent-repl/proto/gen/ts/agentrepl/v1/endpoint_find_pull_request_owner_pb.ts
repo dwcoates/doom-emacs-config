@@ -31,7 +31,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_find_pull_request_owner.proto.
  */
 export const file_agentrepl_v1_endpoint_find_pull_request_owner: GenFile = /*@__PURE__*/
-  fileDesc("CjNhZ2VudHJlcGwvdjEvZW5kcG9pbnRfZmluZF9wdWxsX3JlcXVlc3Rfb3duZXIucHJvdG8SDGFnZW50cmVwbC52MSIqChtGaW5kUHVsbFJlcXVlc3RPd25lclJlcXVlc3QSCwoDdXJsGAEgASgJImYKHEZpbmRQdWxsUmVxdWVzdE93bmVyUmVzcG9uc2USPAoHc3VjY2VzcxgBIAEoCzIpLmFnZW50cmVwbC52MS5GaW5kUHVsbFJlcXVlc3RPd25lclN1Y2Nlc3NIAEIICgZyZXN1bHQi7QEKG0ZpbmRQdWxsUmVxdWVzdE93bmVyU3VjY2VzcxI4CgVvd25lZBgBIAEoCzInLmFnZW50cmVwbC52MS5GaW5kUHVsbFJlcXVlc3RPd25lck93bmVkSAASPAoHdW5vd25lZBgCIAEoCzIpLmFnZW50cmVwbC52MS5GaW5kUHVsbFJlcXVlc3RPd25lclVub3duZWRIABJMChBub3RfcHVsbF9yZXF1ZXN0GAMgASgLMjAuYWdlbnRyZXBsLnYxLkZpbmRQdWxsUmVxdWVzdE93bmVyTm90UHVsbFJlcXVlc3RIAEIICgZhbnN3ZXIiygEKGUZpbmRQdWxsUmVxdWVzdE93bmVyT3duZWQSLQoJd29ya3NwYWNlGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhI2CgRvcGVuGAIgASgLMiYuYWdlbnRyZXBsLnYxLkZpbmRQdWxsUmVxdWVzdE93bmVyT3BlbkgAEjoKBmNsb3NlZBgDIAEoCzIoLmFnZW50cmVwbC52MS5GaW5kUHVsbFJlcXVlc3RPd25lckNsb3NlZEgAQgoKCHN0YW5kaW5nIhoKGEZpbmRQdWxsUmVxdWVzdE93bmVyT3BlbiIcChpGaW5kUHVsbFJlcXVlc3RPd25lckNsb3NlZCIdChtGaW5kUHVsbFJlcXVlc3RPd25lclVub3duZWQiJAoiRmluZFB1bGxSZXF1ZXN0T3duZXJOb3RQdWxsUmVxdWVzdEIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_workspace_v1_workspace]);
+  fileDesc("CjNhZ2VudHJlcGwvdjEvZW5kcG9pbnRfZmluZF9wdWxsX3JlcXVlc3Rfb3duZXIucHJvdG8SDGFnZW50cmVwbC52MSIqChtGaW5kUHVsbFJlcXVlc3RPd25lclJlcXVlc3QSCwoDdXJsGAEgASgJImYKHEZpbmRQdWxsUmVxdWVzdE93bmVyUmVzcG9uc2USPAoHc3VjY2VzcxgBIAEoCzIpLmFnZW50cmVwbC52MS5GaW5kUHVsbFJlcXVlc3RPd25lclN1Y2Nlc3NIAEIICgZyZXN1bHQi7QEKG0ZpbmRQdWxsUmVxdWVzdE93bmVyU3VjY2VzcxI4CgVvd25lZBgBIAEoCzInLmFnZW50cmVwbC52MS5GaW5kUHVsbFJlcXVlc3RPd25lck93bmVkSAASPAoHdW5vd25lZBgCIAEoCzIpLmFnZW50cmVwbC52MS5GaW5kUHVsbFJlcXVlc3RPd25lclVub3duZWRIABJMChBub3RfcHVsbF9yZXF1ZXN0GAMgASgLMjAuYWdlbnRyZXBsLnYxLkZpbmRQdWxsUmVxdWVzdE93bmVyTm90UHVsbFJlcXVlc3RIAEIICgZhbnN3ZXIizgEKGUZpbmRQdWxsUmVxdWVzdE93bmVyT3duZWQSLQoJd29ya3NwYWNlGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhI2CgRvcGVuGAIgASgLMiYuYWdlbnRyZXBsLnYxLkZpbmRQdWxsUmVxdWVzdE93bmVyT3BlbkgAEj4KCGZpbmlzaGVkGAMgASgLMiouYWdlbnRyZXBsLnYxLkZpbmRQdWxsUmVxdWVzdE93bmVyRmluaXNoZWRIAEIKCghzdGFuZGluZyIaChhGaW5kUHVsbFJlcXVlc3RPd25lck9wZW4iHgocRmluZFB1bGxSZXF1ZXN0T3duZXJGaW5pc2hlZCIdChtGaW5kUHVsbFJlcXVlc3RPd25lclVub3duZWQiJAoiRmluZFB1bGxSZXF1ZXN0T3duZXJOb3RQdWxsUmVxdWVzdEIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_workspace_v1_workspace]);
 
 /**
  * The clicked link. Validation failures (a blank url) are Connect
@@ -164,12 +164,12 @@ export type FindPullRequestOwnerOwned = Message<"agentrepl.v1.FindPullRequestOwn
     case: "open";
   } | {
     /**
-     * The owner is closed: the click reopens it, then selects it.
+     * The owner is finished: the click reopens it, then selects it.
      *
-     * @generated from field: agentrepl.v1.FindPullRequestOwnerClosed closed = 3;
+     * @generated from field: agentrepl.v1.FindPullRequestOwnerFinished finished = 3;
      */
-    value: FindPullRequestOwnerClosed;
-    case: "closed";
+    value: FindPullRequestOwnerFinished;
+    case: "finished";
   } | { case: undefined; value?: undefined };
 };
 
@@ -196,18 +196,18 @@ export const FindPullRequestOwnerOpenSchema: GenMessage<FindPullRequestOwnerOpen
   messageDesc(file_agentrepl_v1_endpoint_find_pull_request_owner, 4);
 
 /**
- * The owner is closed. DELIBERATELY EMPTY: the arm is the standing.
+ * The owner is finished. DELIBERATELY EMPTY: the arm is the standing.
  *
- * @generated from message agentrepl.v1.FindPullRequestOwnerClosed
+ * @generated from message agentrepl.v1.FindPullRequestOwnerFinished
  */
-export type FindPullRequestOwnerClosed = Message<"agentrepl.v1.FindPullRequestOwnerClosed"> & {
+export type FindPullRequestOwnerFinished = Message<"agentrepl.v1.FindPullRequestOwnerFinished"> & {
 };
 
 /**
- * Describes the message agentrepl.v1.FindPullRequestOwnerClosed.
- * Use `create(FindPullRequestOwnerClosedSchema)` to create a new message.
+ * Describes the message agentrepl.v1.FindPullRequestOwnerFinished.
+ * Use `create(FindPullRequestOwnerFinishedSchema)` to create a new message.
  */
-export const FindPullRequestOwnerClosedSchema: GenMessage<FindPullRequestOwnerClosed> = /*@__PURE__*/
+export const FindPullRequestOwnerFinishedSchema: GenMessage<FindPullRequestOwnerFinished> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_find_pull_request_owner, 5);
 
 /**
