@@ -73,7 +73,7 @@ type fakeDB struct {
 	markClosedErr error
 	// setMergedAtErr fails every SetMergedAt.
 	setMergedAtErr error
-	closeCalls    map[ids.WorkspaceID]int
+	closeCalls     map[ids.WorkspaceID]int
 
 	// holdErr fails every round hold (HoldMergeRound).
 	holdErr error

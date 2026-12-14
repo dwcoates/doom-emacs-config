@@ -63,7 +63,7 @@ func holdWhole(push *frontendv1.RosterPush) (*frontendv1.RosterPush, error) {
 		Revision:       push.GetRevision(),
 		Workspaces:     tree,
 		RecentlyMerged: push.RecentlyMerged,
-		Finished:         push.Finished,
+		Finished:       push.Finished,
 	}, nil
 }
 
@@ -72,7 +72,7 @@ func holdChange(held, push *frontendv1.RosterPush) (*frontendv1.RosterPush, erro
 		Revision:       push.GetRevision(),
 		Workspaces:     held.GetWorkspaces(),
 		RecentlyMerged: held.GetRecentlyMerged(),
-		Finished:         held.GetFinished(),
+		Finished:       held.GetFinished(),
 	}
 	if m := push.GetRecentlyMerged(); m != nil {
 		out.RecentlyMerged = m

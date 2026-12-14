@@ -398,7 +398,7 @@ func TestTheDaemonPostsToSlackOnlyWhenAnAgentAsks(t *testing.T) {
 func TestAMissingDirectoryIsClosedOnlyBySettleMissingDirectory(t *testing.T) {
 	sourcescan.InPackage(t, internalWorkspaceDir)
 	// Arrange.
-	const closeRecord = "a workspace whose directory is gone could not be closed"
+	const closeRecord = "a workspace whose directory is gone could not be finished"
 	root := sourcescan.DaemonRoot(t)
 
 	// Act.
