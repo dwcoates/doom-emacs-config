@@ -296,7 +296,7 @@ export function drawSubsectionSpace(lead: RosterOpenRow, space: Space, sc: Sideb
   }
   if (kind.case === "subsection") decorateNamedSubsection(head, label, kind.id, space.name, sc);
   // THE MERGE QUEUE'S HEADER CARRIES ITS QUEUE (`queue-space.ts`): the glyph
-  // that pauses it, the paused look and a folded queue's head word; a press
+  // that pauses it, the paused look and when its last merge landed; a press
   // on a waiting member drags it in the real queue.
   if (kind.case === "mergeQueue") {
     element.classList.add(SPACE_RING_CLASS);

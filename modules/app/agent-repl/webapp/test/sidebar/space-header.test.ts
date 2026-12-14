@@ -16,7 +16,7 @@ import { MalformedView } from "../../src/rpc/malformed.js";
 import { spaceOf, type RepositorySpace, type Space } from "../../src/sidebar/entries.js";
 import { FOLD_HIDES_CLASS } from "../../src/sidebar/fold-hides.js";
 import { drawRepositoryBox, drawSubsectionBox } from "../../src/sidebar/space-header.js";
-import { QUEUE_HEAD_WORD_CLASS, QUEUE_PAUSED_ATTRIBUTE } from "../../src/sidebar/queue-space.js";
+import { QUEUE_LAST_MERGE_CLASS, QUEUE_PAUSED_ATTRIBUTE } from "../../src/sidebar/queue-space.js";
 import {
   drawRepositorySpace,
   drawRosterRepoDivergence,
@@ -615,7 +615,7 @@ describe("an empty merge queue's space", () => {
       drawn.element.classList.contains(SPACE_RING_CLASS),
       drawn.element.getAttribute(QUEUE_PAUSED_ATTRIBUTE),
       drawn.head.querySelector(`.${FOLD_HIDES_CLASS}`)?.textContent,
-      drawn.head.querySelector(`.${QUEUE_HEAD_WORD_CLASS}`),
+      drawn.head.querySelector(`.${QUEUE_LAST_MERGE_CLASS}`),
       drawn.body.children.length,
     ]).toEqual([true, wantPaused, "(0)", null, 0]);
   });

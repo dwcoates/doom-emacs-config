@@ -301,7 +301,7 @@ func (r *resolver) spaceHeader(node openNode, queue queueSpace) *frontendv1.Rost
 	}
 	out := &frontendv1.RosterOpenRowSpace{Name: &frontendv1.RosterOpenRowSpaceName{Text: node.space.name}}
 	if node.space.kind == wsm.SpaceMergeQueue {
-		out.Kind = &frontendv1.RosterOpenRowSpace_MergeQueue{MergeQueue: queue.header(node.space.repo, node, node.ws.ChildrenFolded)}
+		out.Kind = &frontendv1.RosterOpenRowSpace_MergeQueue{MergeQueue: queue.header(node.space.repo, node)}
 		return out
 	}
 	return withSpaceKind(out, node, r.state.divergence[node.space.repo.ID])

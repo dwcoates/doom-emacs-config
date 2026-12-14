@@ -28,17 +28,20 @@ import { MalformedView } from "../../src/rpc/malformed.js";
 import {
   decorateQueueHeader,
   installQueueDrag,
+  lastMergeText,
   drawMergeStages,
   drawRosterRowQueue,
   queueGlyphTitle,
   queuePausedValue,
   queueSwitchOf,
+  QUEUE_LAST_MERGE_CLASS,
   QUEUE_PAUSED_ATTRIBUTE,
   QUEUE_WAITING_ATTRIBUTE,
 } from "../../src/sidebar/queue-space.js";
 import { drawRosterRow } from "../../src/sidebar/row.js";
 import { NO_MARKERS, rosterRowMark } from "../../src/sidebar/tones.js";
-import { appContext, row, sidebarContext } from "./harness.js";
+import { formatAge } from "../../src/duration.js";
+import { appContext, fakeTicker, row, sidebarContext } from "./harness.js";
 
 const MERGE = { id: "w-merge", dir: "/repos/one/w-merge" };
 
@@ -53,13 +56,13 @@ const evicted = () =>
   standing({ case: "evicted", value: { word: { text: "evicted" }, requeue: { merge: MERGE }, discard: { merge: MERGE } } });
 const github = () => standing({ case: "github", value: { place: { place: 3, total: 5 } } });
 
-/** A merge queue header of RUN, with HEAD_WORD. */
-function header(run: MessageInitShape<typeof RosterOpenRowSpaceMergeQueueSchema>["run"], headWord?: string): RosterOpenRowSpaceMergeQueue {
+/** A merge queue header of RUN, whose last merge landed at LAST_MERGE_MS when given. */
+function header(run: MessageInitShape<typeof RosterOpenRowSpaceMergeQueueSchema>["run"], lastMergeMs?: bigint): RosterOpenRowSpaceMergeQueue {
   return create(RosterOpenRowSpaceMergeQueueSchema, {
     key: { repository: { id: "repo-1", dir: "/repos/repo-1" } },
     count: { members: 6 },
     run,
-    ...(headWord === undefined ? {} : { headWord: { text: headWord } }),
+    ...(lastMergeMs === undefined ? {} : { lastMerge: { mergedAtMs: lastMergeMs } }),
   });
 }
 
@@ -231,7 +234,7 @@ describe("the merge queue's header", () => {
     expect(queueGlyphTitle(u, 60_000, "h")).toBe(want);
   });
 
-  it("draws the glyph before the label, the head's word after it, and the pause on the box", () => {
+  it("draws the glyph before the label, the last merge's age after it, and the pause on the box", () => {
     // Arrange
     const box = document.createElement("div");
     const head = document.createElement("div");
@@ -242,11 +245,12 @@ describe("the merge queue's header", () => {
 
     // Act
     decorateQueueHeader(box, label, paused(false, "user"), sidebarContext(), "h");
-    const word = header({ case: "running", value: {} }, "testing");
+    const word = header({ case: "running", value: {} }, 1_000n);
     const box2 = document.createElement("div");
     const label2 = document.createElement("span");
     box2.appendChild(label2);
-    decorateQueueHeader(box2, label2, word, sidebarContext(), "h");
+    const sc = sidebarContext();
+    decorateQueueHeader(box2, label2, word, sc, "h");
 
     // Assert
     expect([
@@ -254,7 +258,36 @@ describe("the merge queue's header", () => {
       box.getAttribute(QUEUE_PAUSED_ATTRIBUTE),
       [...box2.children].map((el) => el.textContent),
       box2.hasAttribute(QUEUE_PAUSED_ATTRIBUTE),
-    ]).toEqual([["sb-mq-glyph", "sb-subsection-label", "sb-fold-hides"], "pause", [MERGE_GLYPH, "", "(6)", "testing"], false]);
+    ]).toEqual([["sb-mq-glyph", "sb-subsection-label", "sb-fold-hides"], "pause", [MERGE_GLYPH, "", "(6)", `last merge ${formatAge(sc.ctx.ticker.now() - 1_000)} ago`], false]);
+  });
+
+  it("repaints the last merge's age on each tick and draws nothing when no merge landed", () => {
+    // Arrange
+    const ticker = fakeTicker(10_000);
+    const sc = sidebarContext(appContext({}, ticker));
+    const box = document.createElement("div");
+    const label = document.createElement("span");
+    box.appendChild(label);
+    const none = document.createElement("div");
+    const noneLabel = document.createElement("span");
+    none.appendChild(noneLabel);
+
+    // Act
+    decorateQueueHeader(box, label, header({ case: "running", value: {} }, 0n), sc, "h");
+    decorateQueueHeader(none, noneLabel, running, sc, "h");
+    const before = box.querySelector(`.${QUEUE_LAST_MERGE_CLASS}`)?.textContent;
+    ticker.tick(70_000);
+
+    // Assert
+    expect([before, box.querySelector(`.${QUEUE_LAST_MERGE_CLASS}`)?.textContent, none.querySelector(`.${QUEUE_LAST_MERGE_CLASS}`)]).toEqual([
+      "last merge 10s ago",
+      "last merge 1m 10s ago",
+      null,
+    ]);
+  });
+
+  it("words a last merge's age as last merge D ago", () => {
+    expect(lastMergeText(0, 330_000)).toBe("last merge 5m 30s ago");
   });
 
   it.each([

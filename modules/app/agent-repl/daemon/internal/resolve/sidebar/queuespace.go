@@ -3,6 +3,7 @@ package sidebar
 import (
 	"cmp"
 	"slices"
+	"time"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
 	workspacev1 "agentrepl/proto/workspace/v1"
@@ -84,6 +85,8 @@ type queueHeader struct {
 	// escalated is whether the queue's deploy check was escalated and the
 	// queue waits on the user, whose release the header offers.
 	escalated bool
+	// lastMerge is when the repository's last merge landed, nil while none did.
+	lastMerge *time.Time
 }
 
 // queueSpace is every merge queue's space as one render draws it.
@@ -136,11 +139,9 @@ func (q queueSpace) stagesOf(ws wsm.Workspace) []*frontendv1.RosterRowDetailMerg
 }
 
 // header states REPO's merge queue header (frontend.v1.RosterOpenRowSpaceMergeQueue)
-// for the queue's space NODE, its members its children in drawn order,
-// FOLDED whether the space is folded: the head's word is drawn while the
-// space is folded.
-func (q queueSpace) header(repo wsm.Repository, node openNode, folded bool) *frontendv1.RosterOpenRowSpaceMergeQueue {
-	members := node.children
+// for the queue's space NODE, folded or not: its run, its count, its
+// escalation and when the repository's last merge landed.
+func (q queueSpace) header(repo wsm.Repository, node openNode) *frontendv1.RosterOpenRowSpaceMergeQueue {
 	h := q.headers[repo.ID]
 	out := &frontendv1.RosterOpenRowSpaceMergeQueue{Key: repoKey(repo),
 		Count: &frontendv1.RosterOpenRowSpaceMergeQueueCount{Members: spaceMembers(node)}}
@@ -152,13 +153,8 @@ func (q queueSpace) header(repo wsm.Repository, node openNode, folded bool) *fro
 	if h.escalated {
 		out.Escalation = &frontendv1.RosterOpenRowSpaceMergeQueueEscalation{Release: &frontendv1.RosterOpenRowSpaceMergeQueueRelease{}}
 	}
-	if folded {
-		for _, node := range members {
-			if s := q.standings[node.ws.ID]; q.member(node.ws) && s.tier == tierActive {
-				out.HeadWord = s.row.GetActive().GetWord()
-				break
-			}
-		}
+	if h.lastMerge != nil {
+		out.LastMerge = &frontendv1.RosterOpenRowSpaceMergeQueueLastMerge{MergedAtMs: h.lastMerge.UnixMilli()}
 	}
 	return out
 }
@@ -168,14 +164,23 @@ func (q queueSpace) header(repo wsm.Repository, node openNode, folded bool) *fro
 // standing, its word and its order are decided.
 func (r *resolver) queueSpace(log dlog.Logger) queueSpace {
 	out := queueSpace{standings: map[ids.WorkspaceID]queueStanding{}, headers: map[ids.RepoID]queueHeader{}, leads: map[ids.RepoID]ids.WorkspaceID{}}
+	lastMerge := map[ids.RepoID]time.Time{}
 	for _, ws := range r.state.reg.Workspaces {
 		if ws.LeadsMergeQueue() {
 			out.leads[ws.Repo] = ws.ID
+		}
+		if ws.MergedAt != nil && ws.MergedAt.After(lastMerge[ws.Repo]) {
+			lastMerge[ws.Repo] = *ws.MergedAt
 		}
 	}
 	for repo, q := range r.repoQueues(log) {
 		out.headers[repo] = queueHeader{paused: spacePaused(q.pause, q.deployCheck),
 			escalated: q.mediation != nil && q.mediation.Stage == MediationEscalated}
+		if at, ok := lastMerge[repo]; ok {
+			h := out.headers[repo]
+			h.lastMerge = &at
+			out.headers[repo] = h
+		}
 		// A HELD QUEUE'S ACTIVE MERGES STAND STILL AT THEIR STEP: a pause
 		// draws them "paused", a deploy check's hold "checking" (A9).
 		held := ""

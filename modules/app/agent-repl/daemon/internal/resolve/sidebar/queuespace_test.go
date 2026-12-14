@@ -212,17 +212,12 @@ func TestTheMergeQueueHeader(t *testing.T) {
 		name      string
 		pause     *wsm.MergeQueuePause
 		folded    bool
-		deploying bool
-		checked   bool
 		wantRun   string
-		wantWord  string
 		wantCount uint32
 	}{
-		{name: "a running unfolded queue draws no word", wantRun: "running", wantCount: 6},
-		{name: "a folded queue draws its first member at work's word", folded: true, wantRun: "running", wantWord: "testing", wantCount: 6},
+		{name: "a running unfolded queue", wantRun: "running", wantCount: 6},
+		{name: "a folded queue", folded: true, wantRun: "running", wantCount: 6},
 		{name: "a paused queue says so", pause: &wsm.MergeQueuePause{Hard: true}, wantRun: "paused hard", wantCount: 6},
-		{name: "a folded queue with a landed merge still deploying draws deploying", folded: true, deploying: true, wantRun: "running", wantWord: "deploying", wantCount: 4},
-		{name: "a folded queue whose landed merge the lead checks draws checking", folded: true, deploying: true, checked: true, wantRun: "running", wantWord: "checking", wantCount: 4},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -238,17 +233,9 @@ func TestTheMergeQueueHeader(t *testing.T) {
 			queueAll(r, tt.pause)
 
 			// Act
-			if tt.deploying {
-				queue := sidebar.MergeQueue{Line: inLine("w-wait-1"),
-					Deploying: &sidebar.QueueEntry{Workspace: "w-parent", Admitted: true}}
-				if tt.checked {
-					queue.Mediation = &sidebar.QueueDeployCheck{Repo: repo.ID, Stage: sidebar.MediationChecking, Lead: f.lead}
-				}
-				r.SetMergeQueue(theRepo, queue)
-			}
+			header := queueSpaceOf(t, latest(t, r)).GetSpace().GetMergeQueue()
 
 			// Assert
-			header := queueSpaceOf(t, latest(t, r)).GetSpace().GetMergeQueue()
 			run := "running"
 			if p := header.GetPaused(); p != nil {
 				run = "paused"
@@ -256,8 +243,43 @@ func TestTheMergeQueueHeader(t *testing.T) {
 					run += " hard"
 				}
 			}
-			if run != tt.wantRun || header.GetHeadWord().GetText() != tt.wantWord || header.GetKey().GetRepository().GetId() != string(repo.ID) || header.GetCount().GetMembers() != tt.wantCount {
-				t.Fatalf("header = %v, want %s with word %q and %d members keyed by its repository", header, tt.wantRun, tt.wantWord, tt.wantCount)
+			if run != tt.wantRun || header.GetKey().GetRepository().GetId() != string(repo.ID) || header.GetCount().GetMembers() != tt.wantCount {
+				t.Fatalf("header = %v, want %s with %d members keyed by its repository", header, tt.wantRun, tt.wantCount)
+			}
+		})
+	}
+}
+
+func TestTheMergeQueueHeaderCarriesWhenTheLastMergeLanded(t *testing.T) {
+	older, newer := epoch.Add(-time.Hour), epoch.Add(-time.Minute)
+	tests := []struct {
+		name   string
+		merges map[ids.WorkspaceID]*time.Time
+		want   *int64
+	}{
+		{name: "no merge ever landed", merges: nil, want: nil},
+		{name: "the newest merge of the repository", merges: map[ids.WorkspaceID]*time.Time{"w-testing": &older, "w-evicted": &newer}, want: ptr(newer.UnixMilli())},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			f := newQueueFixture()
+			for i, ws := range f.reg.Workspaces {
+				f.reg.Workspaces[i].MergedAt = tt.merges[ws.ID]
+			}
+			r.SetRegistry(f.reg)
+			queueAll(r, nil)
+
+			// Act
+			header := queueSpaceOf(t, latest(t, r)).GetSpace().GetMergeQueue()
+
+			// Assert
+			if tt.want == nil && header.GetLastMerge() != nil {
+				t.Fatalf("last merge = %v, want unset", header.GetLastMerge())
+			}
+			if tt.want != nil && header.GetLastMerge().GetMergedAtMs() != *tt.want {
+				t.Fatalf("last merge = %v, want %d", header.GetLastMerge(), *tt.want)
 			}
 		})
 	}
@@ -288,8 +310,8 @@ func TestAnEmptyMergeQueueIsDrawnAsItsHeaderAlone(t *testing.T) {
 			if header.GetPaused() != nil {
 				run = "paused"
 			}
-			if len(row.GetChildren()) != 0 || run != tt.wantRun || header.GetCount() == nil || header.GetCount().GetMembers() != 0 || header.GetHeadWord() != nil {
-				t.Fatalf("the queue's space = %v, want its %s header alone with a count of 0 and no head word", row, tt.wantRun)
+			if len(row.GetChildren()) != 0 || run != tt.wantRun || header.GetCount() == nil || header.GetCount().GetMembers() != 0 {
+				t.Fatalf("the queue's space = %v, want its %s header alone with a count of 0", row, tt.wantRun)
 			}
 		})
 	}

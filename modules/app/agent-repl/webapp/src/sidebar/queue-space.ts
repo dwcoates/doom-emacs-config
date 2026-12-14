@@ -65,9 +65,8 @@ export const QUEUE_PAUSED_ATTRIBUTE = "data-paused";
 /** The class of the merge glyph on the queue's header, the control that pauses or resumes it. */
 export const QUEUE_GLYPH_CLASS = "sb-mq-glyph";
 
-
-/** The class of the head's word on a folded queue's header. */
-export const QUEUE_HEAD_WORD_CLASS = "sb-mq-head-word";
+/** The class of the "last merge D ago" on the queue's header. */
+export const QUEUE_LAST_MERGE_CLASS = "sb-mq-last-merge";
 
 /** The requeue control's hover while its merge's workspace stands at its cold gate. */
 export const COLD_GATED_REQUEUE_TITLE = "open this workspace to answer its cold gate";
@@ -208,6 +207,11 @@ function pauserWords(by: RosterMergeQueuePauser | undefined, path: string): stri
   }
 }
 
+/** The header's words for a last merge that landed at LANDED_MS, at NOW_MS: "last merge 5m 30s ago". */
+export function lastMergeText(landedMs: number, nowMs: number): string {
+  return `last merge ${formatAge(nowMs - landedMs)} ago`;
+}
+
 /** The glyph's hover on the queue U at NOW_MS: whether it runs, or how and by whom it was paused, and what a click does. */
 export function queueGlyphTitle(u: RosterOpenRowSpaceMergeQueue, nowMs: number, path: string): string {
   const run = requireCase(u.run, `${path}.run`);
@@ -239,7 +243,7 @@ export function queuePausedValue(u: RosterOpenRowSpaceMergeQueue, path: string):
  * Decorate the merge queue space's header, its label LABEL, in its box BOX,
  * with what the queue U (at PATH) carries: the glyph before the label,
  * whose click pauses or resumes the queue and never reaches the header's own
- * click; the paused look on the box; and the head's word after the label.
+ * click; the paused look on the box; and when the last merge landed after the label.
  */
 export function decorateQueueHeader(box: HTMLElement, label: HTMLElement, u: RosterOpenRowSpaceMergeQueue, sc: SidebarContext, path: string): void {
   const repository = requireMessage(requireMessage(u.key, `${path}.key`).repository, `${path}.key.repository`);
@@ -265,11 +269,15 @@ export function decorateQueueHeader(box: HTMLElement, label: HTMLElement, u: Ros
   const count = drawSpaceCount(requireMessage(u.count, `${path}.count`).members);
   label.after(count);
   let last: HTMLElement = count;
-  if (u.headWord !== undefined) {
-    const word = drawQueueWord(u.headWord.text, `${path}.head_word`);
-    word.classList.add(QUEUE_HEAD_WORD_CLASS);
-    last.after(word);
-    last = word;
+  if (u.lastMerge !== undefined) {
+    const landedMs = msOf(u.lastMerge.mergedAtMs, `${path}.last_merge.merged_at_ms`);
+    const age = document.createElement("span");
+    age.className = QUEUE_LAST_MERGE_CLASS;
+    tickPaint(sc, (nowMs) => {
+      age.textContent = lastMergeText(landedMs, nowMs);
+    });
+    last.after(age);
+    last = age;
   }
   // AN ESCALATED DEPLOY CHECK IS RELEASED FROM THE HEADER, as an evicted
   // member is put back in line from its row.

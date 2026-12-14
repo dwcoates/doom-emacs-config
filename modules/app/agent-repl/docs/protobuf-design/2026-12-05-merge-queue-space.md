@@ -68,7 +68,9 @@ then the head's stages, then the old section's banner.
 
 - WHAT: the empty arm gains `key` (the repository a pause names), `run`
   (`running`, or `paused` with when, by whom and whether hard) and
-  `head_word` (the first active member's word, drawn while folded).
+  `head_word` (the first active member's word, drawn while folded; later
+  retired and reserved for `last_merge`, when the repository's last merge landed,
+  drawn "last merge D ago" folded or not).
 - WHY: section 4 of the plan: the glyph on the queue's header is the pause
   control, the ring and label turn orange while paused, and a folded queue
   shows the head's word.
