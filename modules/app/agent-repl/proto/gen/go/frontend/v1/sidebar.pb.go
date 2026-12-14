@@ -12467,8 +12467,9 @@ func (x *RosterRowQueueActive) GetWord() *RosterRowQueueWord {
 // THE ONE PURPLE WORD a queue member draws after its name, always one word
 // from the daemon's closed list: finishing, rebasing, building, testing,
 // fixing, committing, deploying, checking, paused, evicted. Drawn verbatim in the
-// queue's label style; a member of a paused queue's space draws it in the
-// paused ink, as its space's ring does.
+// queue's label style. Only "paused", the head's word while its queue is
+// paused, draws in the paused ink, as its space's ring and header do; every
+// other word keeps the queue's purple in a paused queue too.
 type RosterRowQueueWord struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The word, lower case, never empty and never more than one word.

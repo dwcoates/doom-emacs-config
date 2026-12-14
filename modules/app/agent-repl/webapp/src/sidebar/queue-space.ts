@@ -85,11 +85,18 @@ export interface QueueStandingParts {
   waiting: boolean;
 }
 
+/**
+ * The attribute a queue word carries, naming the word, so the stylesheet
+ * inks a paused queue's head word ("paused") orange and no other.
+ */
+export const QUEUE_WORD_ATTRIBUTE = "data-queue-word";
+
 /** One queue word, in the queue's label style. */
 function drawQueueWord(text: string, path: string): HTMLElement {
   if (text === "" || /\s/.test(text)) throw new Error(`invariant: ${path} is one word, not ${JSON.stringify(text)}`);
   const word = document.createElement("span");
   word.className = QUEUE_WORD_CLASS;
+  word.setAttribute(QUEUE_WORD_ATTRIBUTE, text);
   word.textContent = text;
   return word;
 }

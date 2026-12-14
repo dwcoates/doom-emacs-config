@@ -37,10 +37,12 @@ import {
   QUEUE_LAST_MERGE_CLASS,
   QUEUE_PAUSED_ATTRIBUTE,
   QUEUE_WAITING_ATTRIBUTE,
+  QUEUE_WORD_ATTRIBUTE,
 } from "../../src/sidebar/queue-space.js";
 import { drawRosterRow } from "../../src/sidebar/row.js";
 import { NO_MARKERS, rosterRowMark } from "../../src/sidebar/tones.js";
 import { formatAge } from "../../src/duration.js";
+import { cascadedValue, inRail } from "../stylesheet.js";
 import { appContext, fakeTicker, row, sidebarContext } from "./harness.js";
 
 const MERGE = { id: "w-merge", dir: "/repos/one/w-merge" };
@@ -452,5 +454,50 @@ describe("installQueueDrag", () => {
 
     // Assert
     expect(pressed).toEqual(want);
+  });
+});
+
+// A PAUSED QUEUE INKS ITS HEADER AND ITS HEAD'S WORD ORANGE, and no other row
+// changes (stage 10 recheck, 0.652.1: every member's word turned orange).
+describe("a paused queue's ink", () => {
+  const ORANGE = "var(--canonical-orange)";
+
+  /** A paused queue's box (PAUSED its data-paused) with a header label and a member row drawing WORD; the ink of LABEL and of the word. */
+  function inkOf(word: string, paused: string | null): { label: string; word: string } {
+    const box = document.createElement("div");
+    box.className = "sb-subsection";
+    if (paused !== null) box.setAttribute(QUEUE_PAUSED_ATTRIBUTE, paused);
+    const head = document.createElement("div");
+    head.className = "sb-subsection-head";
+    const label = document.createElement("span");
+    label.className = "sb-subsection-label";
+    head.append(label);
+    const member = drawRosterRow(queued("w-1", word === "evicted" ? evicted() : active(word)), sidebarContext(), "R");
+    const rows = document.createElement("div");
+    rows.className = "rows";
+    rows.append(member);
+    box.append(head, rows);
+    return inRail(box, () => ({
+      label: cascadedValue(label, "color"),
+      word: cascadedValue(member.querySelector(`[${QUEUE_WORD_ATTRIBUTE}]`) as Element, "color"),
+    }));
+  }
+
+  it("names its word on every queue word", () => {
+    expect(drawRosterRowQueue(active("testing"), "merging", sidebarContext(), () => {}, "q").word?.getAttribute(QUEUE_WORD_ATTRIBUTE)).toBe("testing");
+  });
+
+  it.each([
+    ["the head's word", "paused", "pause", ORANGE],
+    ["an active member's word", "testing", "pause", "var(--blocked)"],
+    ["a repairing member's word", "fixing", "pause", "var(--blocked)"],
+    ["an evicted member's word", "evicted", "pause", "var(--blocked)"],
+    ["a deploy check's held word", "checking", "check", "var(--blocked)"],
+  ])("inks %s in a paused queue %s", (_what, word, paused, want) => {
+    expect(inkOf(word, paused)).toEqual({ label: ORANGE, word: want });
+  });
+
+  it("inks nothing orange in a running queue", () => {
+    expect(inkOf("testing", null).word).toBe("var(--blocked)");
   });
 });

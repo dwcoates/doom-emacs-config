@@ -1112,8 +1112,8 @@ body {
    A18): a member is the one standard row. A waiting member's place stands
    before its name at the name's indentation, a muted bare number; an active
    member's word and an evicted member's word and re-enqueue control follow
-   its name; a paused queue's ring, label and words wear the canonical
-   orange. */
+   its name; a paused queue's ring, header and head's word wear the
+   canonical orange. */
 #ws-sidebar .ws > .row > .sb-mq-place {
   flex: 0 0 auto;
   margin-right: 0.35em;
@@ -1153,9 +1153,13 @@ body {
 }
 #ws-sidebar .sb-subsection.folded > .sb-subsection-head > .sb-mq-last-merge,
 #ws-sidebar .sb-subsection[data-empty] > .sb-subsection-head > .sb-mq-last-merge { color: var(--repo-head-collapsed); }
+#ws-sidebar .sb-subsection-head > .sb-mq-head-word { margin-left: 0.5em; letter-spacing: normal; font-weight: 400; text-transform: none; }
+/* A PAUSED QUEUE INKS ITS HEADER AND ITS HEAD'S WORD ORANGE, and no other row
+   changes (mock B): a member's "testing", "fixing" or "evicted" keeps the
+   queue's purple. */
 #ws-sidebar .sb-subsection[data-paused] > .sb-subsection-head > .sb-subsection-label,
-#ws-sidebar .sb-subsection[data-paused] > .sb-subsection-head > .sb-mq-last-merge,
-#ws-sidebar .sb-subsection[data-paused] .sb-mq-label,
+#ws-sidebar .sb-subsection[data-paused] > .sb-subsection-head > .sb-mq-label,
+#ws-sidebar .sb-subsection[data-paused] .ws > .row > .sb-mq-label[data-queue-word="paused"],
 #ws-sidebar .sb-subsection[data-paused] > .sb-subsection-head > .sb-mq-glyph { color: var(--canonical-orange); }
 /* A folded open workspaces section folds away every grouping section it
    holds, headers included; only its own header stays. */
