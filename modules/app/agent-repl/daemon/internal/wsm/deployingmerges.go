@@ -139,33 +139,53 @@ type DeployingMerge struct {
 func (s *store) RecordDeployingMerge(ctx context.Context, m DeployingMerge) (*DeployingMerge, error) {
 	const op = "daemon.wsm.record_deploying_merge"
 	fields := dlog.Context{"repo": string(m.Repo), "workspace": string(m.Workspace), "lease": string(m.Lease)}
-	key, err := s.normalizedRepoKey(op, m.Repo, fields)
+	m, err := s.deployingMergeToRecord(op, m, fields)
 	if err != nil {
 		return nil, err
+	}
+	var replaced *DeployingMerge
+	err = s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
+		replaced, err = recordDeployingMergeInTx(ctx, tx, m)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return replaced, nil
+}
+
+// deployingMergeToRecord is M as a deploying merge's row records it: under
+// its normalized queue key, at DeployingLanded. One that names no instant is
+// refused, at ERROR.
+func (s *store) deployingMergeToRecord(op string, m DeployingMerge, fields dlog.Context) (DeployingMerge, error) {
+	key, err := s.normalizedRepoKey(op, m.Repo, fields)
+	if err != nil {
+		return DeployingMerge{}, err
 	}
 	if m.ActiveSince.IsZero() || m.DeployingSince.IsZero() {
 		err := fmt.Errorf("wsm: the deploying merge %s of %s names no instant (active since %v, deploying since %v)", m.Workspace, key, m.ActiveSince, m.DeployingSince)
 		s.log.Error(op, "refused a deploying merge that names no instant", withError(fields, err))
-		return nil, err
+		return DeployingMerge{}, err
 	}
 	m.Repo, m.Stage = key, DeployingLanded
-	var replaced *DeployingMerge
-	err = s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
-		prior, err := scanDeployingMerge(tx.QueryRowContext(ctx, deployingMergeQuery+` WHERE repo_key = ?`, string(key)))
-		if err != nil {
-			return err
-		}
-		replaced = prior
-		_, err = tx.ExecContext(ctx,
-			`INSERT INTO deploying_merges (repo_key, workspace, lease, name, branch, target_dir, active_since, deploying_since, timed, stage)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-			 ON CONFLICT(repo_key) DO UPDATE SET workspace = excluded.workspace, lease = excluded.lease,
-			   name = excluded.name, branch = excluded.branch, target_dir = excluded.target_dir,
-			   active_since = excluded.active_since, deploying_since = excluded.deploying_since, timed = excluded.timed, stage = excluded.stage`,
-			string(key), string(m.Workspace), string(m.Lease), m.Name, m.Branch, m.TargetDir,
-			sqlrows.Nanos(m.ActiveSince), sqlrows.Nanos(m.DeployingSince), m.Timed, int(m.Stage))
-		return err
-	})
+	return m, nil
+}
+
+// recordDeployingMergeInTx writes M, already made a row (deployingMergeToRecord),
+// as its queue's deploying merge in TX, answering the row it replaced.
+func recordDeployingMergeInTx(ctx context.Context, tx *sql.Tx, m DeployingMerge) (*DeployingMerge, error) {
+	replaced, err := scanDeployingMerge(tx.QueryRowContext(ctx, deployingMergeQuery+` WHERE repo_key = ?`, string(m.Repo)))
+	if err != nil {
+		return nil, err
+	}
+	_, err = tx.ExecContext(ctx,
+		`INSERT INTO deploying_merges (repo_key, workspace, lease, name, branch, target_dir, active_since, deploying_since, timed, stage)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 ON CONFLICT(repo_key) DO UPDATE SET workspace = excluded.workspace, lease = excluded.lease,
+		   name = excluded.name, branch = excluded.branch, target_dir = excluded.target_dir,
+		   active_since = excluded.active_since, deploying_since = excluded.deploying_since, timed = excluded.timed, stage = excluded.stage`,
+		string(m.Repo), string(m.Workspace), string(m.Lease), m.Name, m.Branch, m.TargetDir,
+		sqlrows.Nanos(m.ActiveSince), sqlrows.Nanos(m.DeployingSince), m.Timed, int(m.Stage))
 	if err != nil {
 		return nil, err
 	}
