@@ -13,27 +13,18 @@ import (
 	"agent-repld/internal/wsm"
 )
 
-// fakeLister answers arranged workspaces and repositories, or an error, and
-// keeps the deadline each read was given.
-type fakeLister struct {
-	workspaces []wsm.Workspace
-	repos      []wsm.Repository
-	err        error
-	deadlines  []time.Time
+// fakeCounter answers arranged counts, or an error, and keeps the deadline
+// each read was given.
+type fakeCounter struct {
+	counts    []wsm.WorkspaceCount
+	err       error
+	deadlines []time.Time
 }
 
-func (f *fakeLister) ListWorkspaces(ctx context.Context) ([]wsm.Workspace, error) {
-	f.noteDeadline(ctx)
-	return f.workspaces, f.err
-}
-func (f *fakeLister) ListRepositories(ctx context.Context) ([]wsm.Repository, error) {
-	f.noteDeadline(ctx)
-	return f.repos, f.err
-}
-
-func (f *fakeLister) noteDeadline(ctx context.Context) {
+func (f *fakeCounter) CountWorkspaces(ctx context.Context) ([]wsm.WorkspaceCount, error) {
 	deadline, _ := ctx.Deadline()
 	f.deadlines = append(f.deadlines, deadline)
+	return f.counts, f.err
 }
 
 // requireBoundedBy fails unless DEADLINE lies BOUND after a call made between
@@ -83,14 +74,13 @@ func TestTheStateCollectorServesLogsDatabaseAndWorkspaces(t *testing.T) {
 	writeSized(t, logs, "agent-repl-aaaa-shim-2.log", 7)
 	dbPath := filepath.Join(t.TempDir(), "wsm.db")
 	writeSized(t, filepath.Dir(dbPath), "wsm.db", 4096)
-	lister := &fakeLister{
-		repos: []wsm.Repository{{ID: "r1", Name: "doom"}},
-		workspaces: []wsm.Workspace{
-			{ID: "w1", Repo: "r1"}, {ID: "w2", Repo: "r1"},
-			{ID: "w3", Repo: "r1", Backlogged: true}, {ID: "w4", Repo: "r1", Closed: true},
-		},
-	}
-	if err := s.RegisterState(logs, dbPath, lister); err != nil {
+	counter := &fakeCounter{counts: []wsm.WorkspaceCount{
+		{Repository: "doom", Standing: wsm.StandingOpen, Count: 2},
+		{Repository: "doom", Standing: wsm.StandingBacklogged, Count: 1},
+		{Repository: "doom", Standing: wsm.StandingClosed, Count: 1},
+		{Repository: "zettel", Standing: wsm.StandingOpen, Count: 3},
+	}}
+	if err := s.RegisterState(logs, dbPath, counter); err != nil {
 		t.Fatalf("RegisterState: %v", err)
 	}
 
@@ -106,14 +96,15 @@ func TestTheStateCollectorServesLogsDatabaseAndWorkspaces(t *testing.T) {
 		`agentrepl_workspaces{repository="doom",state="open"} 2`,
 		`agentrepl_workspaces{repository="doom",state="backlogged"} 1`,
 		`agentrepl_workspaces{repository="doom",state="closed"} 1`,
+		`agentrepl_workspaces{repository="zettel",state="open"} 3`,
 	)
 }
 
-func TestTheRegistryReadsShareTheirMeasuredBound(t *testing.T) {
+func TestTheWorkspacesCountIsBoundedByItsMeasuredBound(t *testing.T) {
 	// Arrange
 	s, _ := openSurface(t)
-	lister := &fakeLister{repos: []wsm.Repository{{ID: "r1", Name: "doom"}}, workspaces: []wsm.Workspace{{ID: "w1", Repo: "r1"}}}
-	if err := s.RegisterState(t.TempDir(), filepath.Join(t.TempDir(), "wsm.db"), lister); err != nil {
+	counter := &fakeCounter{counts: []wsm.WorkspaceCount{{Repository: "doom", Standing: wsm.StandingOpen, Count: 1}}}
+	if err := s.RegisterState(t.TempDir(), filepath.Join(t.TempDir(), "wsm.db"), counter); err != nil {
 		t.Fatalf("RegisterState: %v", err)
 	}
 
@@ -123,13 +114,10 @@ func TestTheRegistryReadsShareTheirMeasuredBound(t *testing.T) {
 	after := time.Now()
 
 	// Assert
-	if len(lister.deadlines) != 2 {
-		t.Fatalf("reads = %d, want the repositories and the workspaces", len(lister.deadlines))
+	if len(counter.deadlines) != 1 {
+		t.Fatalf("reads = %d, want the one count", len(counter.deadlines))
 	}
-	if !lister.deadlines[0].Equal(lister.deadlines[1]) {
-		t.Fatalf("the two reads were given deadlines %v and %v, want one bound over both", lister.deadlines[0], lister.deadlines[1])
-	}
-	requireBoundedBy(t, lister.deadlines[0], workspacesReadBound, before, after)
+	requireBoundedBy(t, counter.deadlines[0], workspacesReadBound, before, after)
 }
 
 func TestAFailedWorkspaceReadIsRecordedOnceAndOmitsOnlyTheWorkspaces(t *testing.T) {
@@ -137,8 +125,8 @@ func TestAFailedWorkspaceReadIsRecordedOnceAndOmitsOnlyTheWorkspaces(t *testing.
 	s, log := openSurface(t)
 	logs := t.TempDir()
 	writeSized(t, logs, "daemon.run.log", 1)
-	lister := &fakeLister{err: errors.New("database is locked")}
-	if err := s.RegisterState(logs, filepath.Join(t.TempDir(), "wsm.db"), lister); err != nil {
+	counter := &fakeCounter{err: errors.New("database is locked")}
+	if err := s.RegisterState(logs, filepath.Join(t.TempDir(), "wsm.db"), counter); err != nil {
 		t.Fatalf("RegisterState: %v", err)
 	}
 
@@ -153,12 +141,12 @@ func TestAFailedWorkspaceReadIsRecordedOnceAndOmitsOnlyTheWorkspaces(t *testing.
 	mustContain(t, body, `agentrepl_log_files{runtime="daemon"} 1`)
 	var errs []dlog.Record
 	for _, r := range log.Records() {
-		if r.Level == dlog.LevelError && r.Context["step"] == "repositories" {
+		if r.Level == dlog.LevelError && r.Context["step"] == "workspaces" {
 			errs = append(errs, r)
 		}
 	}
 	if len(errs) != 1 || !strings.Contains(errs[0].Context["error"].(string), "database is locked") {
-		t.Fatalf("error records = %+v, want one repositories failure across two scrapes", errs)
+		t.Fatalf("error records = %+v, want one workspaces failure across two scrapes", errs)
 	}
 }
 
@@ -167,7 +155,7 @@ func TestTheOffSurfaceRegistersNoState(t *testing.T) {
 	var s *Surface
 
 	// Act
-	err := s.RegisterState(t.TempDir(), "wsm.db", &fakeLister{})
+	err := s.RegisterState(t.TempDir(), "wsm.db", &fakeCounter{})
 
 	// Assert
 	if err != nil {

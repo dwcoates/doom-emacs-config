@@ -82,6 +82,9 @@ type DB interface {
 	WorkspaceByDir(ctx context.Context, dir string) (Workspace, error)
 	// ListWorkspaces loads every workspace, all-or-nothing.
 	ListWorkspaces(ctx context.Context) ([]Workspace, error)
+	// CountWorkspaces counts the workspaces ListWorkspaces would load, per
+	// repository and standing, all-or-nothing (workspacecounts.go).
+	CountWorkspaces(ctx context.Context) ([]WorkspaceCount, error)
 	// RefuseTemporary answers the *tempdirs.InsideError RegisterWorkspace
 	// would refuse dir with, or nil: the SAME check, for a
 	// verb that must refuse a temporary directory before it registers
