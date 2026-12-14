@@ -154,6 +154,46 @@ func (s *store) RecordDeployingMerge(ctx context.Context, m DeployingMerge) (*De
 	return replaced, nil
 }
 
+// LeaveQueueDeploying takes M's landing off its queue with CAUSE, through
+// the one transition (removeMergeQueueEntryInTx), and records it as the
+// queue's landed merge still deploying (RecordDeployingMerge), IN ONE WRITE,
+// answering the deploying row it replaced, nil when none stood.
+//
+// THE LANDING STANDS IN EXACTLY ONE PLACE AT EVERY INSTANT: no reader ever
+// meets it both admitted in its line and deploying (2026-12-14: the roster,
+// republished between a record and a separate removal, drew the landing as
+// both the deploying merge and the admitted head, and recorded a broken
+// hold whose two merges were one).
+func (s *store) LeaveQueueDeploying(ctx context.Context, m DeployingMerge, cause string) (*DeployingMerge, error) {
+	const op = "daemon.wsm.leave_queue_deploying"
+	fields := dlog.Context{"repo": string(m.Repo), "workspace": string(m.Workspace), "lease": string(m.Lease), "cause": cause}
+	m, err := s.deployingMergeToRecord(op, m, fields)
+	if err != nil {
+		return nil, err
+	}
+	fields["repo"] = string(m.Repo)
+	var (
+		replaced *DeployingMerge
+		settled  int64
+		kept     bool
+	)
+	err = s.writeQueue(ctx, op, fields, m.Repo, func(ctx context.Context, tx *sql.Tx) error {
+		// THE ROW IS RECORDED BEFORE THE ENTRY GOES, so the removal's
+		// stands-nowhere trigger (standsNowhereEntry) meets the landing still
+		// standing in its queue's space, deploying.
+		if replaced, err = recordDeployingMergeInTx(ctx, tx, m); err != nil {
+			return err
+		}
+		settled, kept, err = removeMergeQueueEntryInTx(ctx, tx, m.Repo, m.Workspace, cause, s.now())
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.logLeftQueue(op, fields, settled, kept)
+	return replaced, nil
+}
+
 // deployingMergeToRecord is M as a deploying merge's row records it: under
 // its normalized queue key, at DeployingLanded. One that names no instant is
 // refused, at ERROR.

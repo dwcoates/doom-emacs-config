@@ -11,7 +11,7 @@ import (
 )
 
 // queueingDB is the slice of a state client ObserveMergeQueues wraps: the
-// entry and the two removals it observes.
+// entry and the three removals it observes.
 type queueingDB struct {
 	wsm.DB
 	err   error
@@ -26,6 +26,11 @@ func (d *queueingDB) QueueMerge(_ context.Context, _ wsm.RepoKey, id wsm.Workspa
 func (d *queueingDB) RemoveMergeQueueEntry(_ context.Context, _ wsm.RepoKey, id wsm.WorkspaceID, _ string) error {
 	d.wrote = append(d.wrote, "remove "+string(id))
 	return d.err
+}
+
+func (d *queueingDB) LeaveQueueDeploying(_ context.Context, m wsm.DeployingMerge, _ string) (*wsm.DeployingMerge, error) {
+	d.wrote = append(d.wrote, "leave deploying "+string(m.Workspace))
+	return nil, d.err
 }
 
 func (d *queueingDB) DropAdmittedMerge(_ context.Context, _ wsm.RepoKey, id wsm.WorkspaceID, _ wsm.LeaseID, _ string) error {
@@ -54,6 +59,10 @@ func TestObserveMergeQueues(t *testing.T) {
 		{name: "a removal", write: func(db wsm.DB) error {
 			return db.RemoveMergeQueueEntry(context.Background(), "/repo/.git", theWorkspace, "failed")
 		}, wrote: "remove " + string(theWorkspace), edge: "left " + string(theWorkspace)},
+		{name: "a landing leaving its line deploying", write: func(db wsm.DB) error {
+			_, err := db.LeaveQueueDeploying(context.Background(), wsm.DeployingMerge{Repo: "/repo/.git", Workspace: theWorkspace}, wsm.MergeLeftLanded)
+			return err
+		}, wrote: "leave deploying " + string(theWorkspace), edge: "left " + string(theWorkspace)},
 		{name: "a dropped admitted merge", write: func(db wsm.DB) error {
 			return db.DropAdmittedMerge(context.Background(), "/repo/.git", theWorkspace, "lease", "evicted")
 		}, wrote: "drop " + string(theWorkspace), edge: "left " + string(theWorkspace)},

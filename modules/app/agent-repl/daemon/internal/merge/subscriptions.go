@@ -347,6 +347,18 @@ func (d queueEventsDB) RemoveMergeQueueEntry(ctx context.Context, repo wsm.RepoK
 	})
 }
 
+// LeaveQueueDeploying drops a landing's entry as it records it deploying, and
+// reports the merge leaving.
+func (d queueEventsDB) LeaveQueueDeploying(ctx context.Context, m wsm.DeployingMerge, cause string) (*wsm.DeployingMerge, error) {
+	var replaced *wsm.DeployingMerge
+	err := d.reported(ctx, m.Repo, true, func() (queueWrite, error) {
+		var err error
+		replaced, err = d.DB.LeaveQueueDeploying(ctx, m, cause)
+		return d.leaving(m.Workspace, cause), err
+	})
+	return replaced, err
+}
+
 // DropAdmittedMerge drops an admitted merge and reports it leaving.
 func (d queueEventsDB) DropAdmittedMerge(ctx context.Context, repo wsm.RepoKey, id wsm.WorkspaceID, lease wsm.LeaseID, cause string) error {
 	return d.reported(ctx, repo, true, func() (queueWrite, error) {

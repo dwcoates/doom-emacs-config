@@ -926,3 +926,23 @@ func TestQueueObserversTellEveryObserverEachChange(t *testing.T) {
 		t.Fatalf("told %v and %v, want both %v", a.kinds, b.kinds, want)
 	}
 }
+
+func TestALandingLeavingItsLineDeployingIsReportedLanded(t *testing.T) {
+	// Arrange: the landing admitted at the head of its line.
+	h := newHarness(t)
+	rawInLine(t, h, theWorkspace)
+	if err := h.db.AdmitMerge(context.Background(), h.repoKey(), theWorkspace); err != nil {
+		t.Fatalf("AdmitMerge: %v", err)
+	}
+
+	// Act
+	_, err := h.o.deps.DB.LeaveQueueDeploying(context.Background(), landingDeployingOf(h), causeMerged)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("LeaveQueueDeploying: %v", err)
+	}
+	if change := lastChange(t, h); change.Kind != QueueChangeLanded || change.Subject.Workspace != theWorkspace {
+		t.Fatalf("last change = %+v, want the landing reported landed", change)
+	}
+}

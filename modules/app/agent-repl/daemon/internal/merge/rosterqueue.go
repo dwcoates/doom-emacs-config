@@ -70,6 +70,13 @@ func (d rosterQueueDB) RemoveMergeQueueEntry(ctx context.Context, repo wsm.RepoK
 	return d.republished(ctx, repo, d.DB.RemoveMergeQueueEntry(ctx, repo, id, cause))
 }
 
+// LeaveQueueDeploying drops a landing's row as it records it deploying, and
+// republishes its repository's queue.
+func (d rosterQueueDB) LeaveQueueDeploying(ctx context.Context, m wsm.DeployingMerge, cause string) (*wsm.DeployingMerge, error) {
+	replaced, err := d.DB.LeaveQueueDeploying(ctx, m, cause)
+	return replaced, d.republished(ctx, m.Repo, err)
+}
+
 // QueueMerge puts a requested merge in line and republishes its repository's
 // queue.
 func (d rosterQueueDB) QueueMerge(ctx context.Context, repo wsm.RepoKey, id wsm.WorkspaceID, ledger wsm.LeaseID) (int, error) {

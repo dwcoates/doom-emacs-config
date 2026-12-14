@@ -396,3 +396,65 @@ func TestDeployingStageNamesEveryStage(t *testing.T) {
 		})
 	}
 }
+
+func TestALandingLeavesItsLineInTheWriteThatRecordsItDeploying(t *testing.T) {
+	tests := []struct {
+		name string
+		// queued is whether the landing's entry stands in its line.
+		queued bool
+		// earlier is whether an earlier landing still deploys in its queue.
+		earlier bool
+		blank   func(*DeployingMerge)
+		// wantLeft is whether the write took the entry off and recorded the
+		// landing deploying, both, or (false) neither.
+		wantLeft     bool
+		wantReplaced bool
+		wantRefusal  bool
+	}{
+		{name: "a queued landing leaves its line deploying", queued: true, wantLeft: true},
+		{name: "an earlier landing still deploying is answered as replaced", queued: true, earlier: true, wantLeft: true, wantReplaced: true},
+		{name: "an entry not in line fails the write whole, recording nothing", queued: false},
+		{name: "a landing naming no instant is refused, its entry standing", queued: true, blank: func(m *DeployingMerge) { m.DeployingSince = time.Time{} }, wantRefusal: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s, logs := testStore(t)
+			f := newQueueFamily(t, s)
+			if tt.queued {
+				queuedWith(t, s, f.repo, f.child.ID, MergeSource{Kind: MergeSourceOwnBranch})
+			}
+			if tt.earlier {
+				if _, err := s.RecordDeployingMerge(context.Background(), deployingMergeOf(f.repo, "mws-earlier", 50)); err != nil {
+					t.Fatalf("RecordDeployingMerge: %v", err)
+				}
+			}
+			m := deployingMergeOf(f.repo, f.child.ID, 100)
+			if tt.blank != nil {
+				tt.blank(&m)
+			}
+
+			// Act
+			replaced, err := s.LeaveQueueDeploying(context.Background(), m, MergeLeftLanded)
+
+			// Assert
+			queue, queueErr := s.MergeQueue(context.Background(), f.repo)
+			deploying, readErr := s.DeployingMergeOf(context.Background(), f.repo)
+			if queueErr != nil || readErr != nil {
+				t.Fatalf("reads = (%v, %v), want both answered", queueErr, readErr)
+			}
+			inLine := len(queue) == 1 && queue[0].Workspace == f.child.ID
+			recorded := deploying != nil && deploying.Workspace == f.child.ID && deploying.Stage == DeployingLanded
+			if wantInLine := tt.queued && !tt.wantLeft; tt.wantLeft != (err == nil) || inLine != wantInLine || recorded != tt.wantLeft {
+				t.Fatalf("LeaveQueueDeploying = %v, in line %v, recorded %+v; want left %v in one write", err, inLine, deploying, tt.wantLeft)
+			}
+			if gotReplaced := replaced != nil && replaced.Workspace == "mws-earlier"; gotReplaced != tt.wantReplaced {
+				t.Fatalf("replaced = %+v, want the earlier landing answered: %v", replaced, tt.wantReplaced)
+			}
+			if _, ok := dlog.FindRecord(logs.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.wsm.leave_queue_deploying",
+				Message: "refused a deploying merge that names no instant"}); ok != tt.wantRefusal {
+				t.Fatalf("records = %v, want the refusal at ERROR: %v", logs.Records(), tt.wantRefusal)
+			}
+		})
+	}
+}
