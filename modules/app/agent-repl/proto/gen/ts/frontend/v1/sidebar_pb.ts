@@ -1542,9 +1542,11 @@ export type RosterOpenRow = Message<"frontend.v1.RosterOpenRow"> & {
   foldCover?: RosterOpenRowFoldCover | undefined;
 
   /**
-   * THE ROW'S FOLD INDICATOR (RosterFoldHides). SET exactly when the row's
-   * children are collapsed (`children_fold`) and at least one workspace of
-   * its family, at any depth, is hidden; UNSET otherwise. On a space's header
+   * THE ROW'S FOLD INDICATOR (RosterFoldHides). SET exactly when at least one
+   * workspace of its family, at any depth, is hidden by a fold, the row's own
+   * (`children_fold`) or a descendant's (an expanded parent whose child is
+   * cold-gated, hence collapsed, still counts what that child hides); UNSET
+   * otherwise. On a space's header
    * it is the space's fold indicator.
    *
    * @generated from field: optional frontend.v1.RosterFoldHides fold_hides = 10;

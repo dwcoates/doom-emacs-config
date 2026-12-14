@@ -85,15 +85,17 @@ func openCount(rows []*frontendv1.RosterOpenRow) *frontendv1.RosterOpenCount {
 }
 
 // foldHides states the fold indicator (frontendv1.RosterFoldHides, owner
-// ruling 2026-12-01) of a row whose own children fold is FOLDED over the rows
-// COUNT counts (openCount), at every depth: how many of them are hidden, their
-// tab folded. It is THE ONE count of a fold indicator, for every kind of
-// space alike, and it is nil while the space is expanded or its fold hides
-// nothing (empty, or every row surfaced), so a fold that hides nothing draws
-// neither the strike nor the count.
-func foldHides(folded bool, count *frontendv1.RosterOpenCount) *frontendv1.RosterFoldHides {
+// ruling 2026-12-01) of a box over the rows COUNT counts (openCount), at every
+// depth: how many of them are hidden, their tab folded. It is THE ONE count of
+// a fold indicator, for every kind of space alike, and it is nil while nothing
+// under the box is hidden (empty, or every row surfaced), so a box that hides
+// nothing draws neither the strike nor the count. COUNTED says whether the
+// box counts at all: a folded box does, and so does an expanded one that no
+// fold above covers, for what a collapsed descendant's fold (a cold-gated
+// child's, say) hides under it.
+func foldHides(counted bool, count *frontendv1.RosterOpenCount) *frontendv1.RosterFoldHides {
 	hidden := count.GetWorkspaces() - count.GetUnfolded()
-	if !folded || hidden == 0 {
+	if !counted || hidden == 0 {
 		return nil
 	}
 	return &frontendv1.RosterFoldHides{Workspaces: hidden}
@@ -281,10 +283,11 @@ func (r *resolver) openRow(node openNode, fold *Fold, numbers *tabNumberer, rc r
 		}
 		out.RepositoryBlocks = append(out.RepositoryBlocks, composed)
 	}
-	// THE ROW'S FOLD INDICATOR counts its whole family under its children
-	// fold, the own-repository children and every block's rows, at every
-	// depth (frontend.v1.RosterOpenRow.fold_hides).
-	out.FoldHides = foldHides(node.ws.ChildrenFolded, openCount(rosterwalk.OpenFamily(out)))
+	// THE ROW'S FOLD INDICATOR counts its whole family hidden, the
+	// own-repository children and every block's rows, at every depth
+	// (frontend.v1.RosterOpenRow.fold_hides): under its own fold, or, for an
+	// ordinary workspace no fold above covers, under a descendant's.
+	out.FoldHides = foldHides(node.ws.ChildrenFolded || (node.space == nil && own == nil), openCount(rosterwalk.OpenFamily(out)))
 	return out
 }
 

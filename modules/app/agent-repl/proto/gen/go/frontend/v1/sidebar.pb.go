@@ -2816,9 +2816,11 @@ type RosterOpenRow struct {
 	// alone decides which fold covers a row, so the sidebar draws or hides the
 	// row by this arm and never re-derives coverage from the folds it draws.
 	FoldCover *RosterOpenRowFoldCover `protobuf:"bytes,9,opt,name=fold_cover,json=foldCover,proto3" json:"fold_cover,omitempty"`
-	// THE ROW'S FOLD INDICATOR (RosterFoldHides). SET exactly when the row's
-	// children are collapsed (`children_fold`) and at least one workspace of
-	// its family, at any depth, is hidden; UNSET otherwise. On a space's header
+	// THE ROW'S FOLD INDICATOR (RosterFoldHides). SET exactly when at least one
+	// workspace of its family, at any depth, is hidden by a fold, the row's own
+	// (`children_fold`) or a descendant's (an expanded parent whose child is
+	// cold-gated, hence collapsed, still counts what that child hides); UNSET
+	// otherwise. On a space's header
 	// it is the space's fold indicator.
 	FoldHides *RosterFoldHides `protobuf:"bytes,10,opt,name=fold_hides,json=foldHides,proto3,oneof" json:"fold_hides,omitempty"`
 	// THE SPACE THE ROW'S WORKSPACE LEADS, drawn as that space's HEADER in place
