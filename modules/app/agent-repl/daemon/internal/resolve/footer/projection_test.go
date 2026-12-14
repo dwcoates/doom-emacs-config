@@ -376,7 +376,8 @@ func TestSessionStatusAnswersTheStatusBeneathAMergeInFlight(t *testing.T) {
 		{name: "a merge being worked on over an idle session", facts: MergeFacts{State: "merging", QueuedAt: queued, Step: StepTesting}, want: "idle"},
 		{name: "a merge running a turn in its session", facts: MergeFacts{State: "merging", QueuedAt: queued, Step: StepFixing, Attempt: 1, MaxAttempts: 3}, turn: true, want: "working"},
 		{name: "a merge waiting in line", facts: MergeFacts{State: "queued", QueuedAt: queued, Step: StepEnqueued, QueuePlace: 1, QueueWaiting: 1}, want: "idle"},
-		{name: "a failed merge", facts: MergeFacts{State: "failed", QueuedAt: queued, FailedArea: FailedTests}, want: ""},
+		{name: "a failed merge", facts: MergeFacts{State: "failed", QueuedAt: queued, FailedArea: FailedTests}, want: "idle"},
+		{name: "a landed merge still deploying", facts: MergeFacts{State: "merged", QueuedAt: queued}, want: "idle"},
 		{name: "no merge", facts: MergeFacts{State: "none"}, want: ""},
 	}
 	for _, tt := range tests {

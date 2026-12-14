@@ -4274,6 +4274,9 @@ func (f *fakeFooter) SetAwaiting(ws ids.WorkspaceID, name string) {
 // Status answers the status seeded for WS, nil when none was.
 func (f *fakeFooter) Status(ws ids.WorkspaceID) *frontendv1.FooterStatus { return f.statuses[ws] }
 
+// SessionStatus answers no status beneath a merge: no fake seeds one.
+func (f *fakeFooter) SessionStatus(ids.WorkspaceID) *frontendv1.FooterStatus { return nil }
+
 // MergeStartedAt answers the merge start seeded for WS, nil when none was.
 func (f *fakeFooter) MergeStartedAt(ws ids.WorkspaceID) *int64 {
 	ms, ok := f.mergeStarts[ws]

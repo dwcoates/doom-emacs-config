@@ -507,8 +507,8 @@ type Resolver interface {
 	// status reports the merge by it.
 	MergeStartedAt(ws ids.WorkspaceID) *int64
 	// SessionStatus answers the status the workspace's session stands on
-	// beneath its merge in flight: the status resolved with no merge, nil
-	// while no merge stands on the merging rung. A queue member's row draws
+	// beneath its merge: the status resolved with no merge, nil while no
+	// merge stands. A queue member's row draws
 	// its mark from it (frontend.v1.RosterRowQueueSessionStatus), so each
 	// change of it is told to WithStatusChanged's sink too.
 	SessionStatus(ws ids.WorkspaceID) *frontendv1.FooterStatus

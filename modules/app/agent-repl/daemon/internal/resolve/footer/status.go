@@ -41,14 +41,15 @@ func (r *resolver) status(s *wsState, log dlog.Logger) *frontendv1.FooterStatus 
 	return r.statusOver(s, s.merge.State, log)
 }
 
-// sessionStatusOf is the status S's own session stands on beneath its merge
-// in flight: the ladder walked with no merge to claim, so the rungs below the
-// merge's answer as they would with no merge at all. No status while no merge
-// stands on the merging rung, since the status itself is then the session's.
-// It is what a queue member's row draws its mark from
+// sessionStatusOf is the status S's own session stands on beneath its merge:
+// the ladder walked with no merge to claim, so the rungs below the merge's
+// answer as they would with no merge at all. A merge on any of the merge
+// rungs (merging, failed, merged and still deploying) is removed. No status
+// while no merge stands, since the status itself is then the session's. It
+// is what a queue member's row draws its mark from
 // (frontend.v1.RosterRowQueueSessionStatus).
 func (r *resolver) sessionStatusOf(s *wsState, log dlog.Logger) *sessionStatus {
-	if ladder.MergeClaim(s.merge.State) != ladder.Merging {
+	if ladder.MergeClaim(s.merge.State) == "" {
 		return &sessionStatus{}
 	}
 	return &sessionStatus{status: r.statusOver(s, "", log)}

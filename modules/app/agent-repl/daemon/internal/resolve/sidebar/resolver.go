@@ -703,6 +703,7 @@ func (r *resolver) render(log dlog.Logger, cause string) (*frontendv1.RosterPush
 	reg.Current = r.state.selected
 	rc.queue = r.queueSpace(log)
 	spaces, orphans := r.openTree(reg, rc.queue, log)
+	r.state.oneShotsMembers = oneShotsMembersOf(spaces)
 	var judged map[ids.WorkspaceID]string
 	rc.arms, judged = r.resolveArms(rc)
 	r.resolveVisibility(spaces, rc, judged)

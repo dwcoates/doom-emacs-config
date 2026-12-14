@@ -49,6 +49,9 @@ type rowKey struct {
 	current    bool
 	// page is the page verdict, which a clock flips with no other input.
 	page bool
+	// oneShotsMember is whether the render draws the row inside a one-shots
+	// space (frontend.v1.RosterRow.one_shots_member).
+	oneShotsMember bool
 }
 
 // kept is what the renders keep for one workspace.
@@ -158,6 +161,9 @@ func (r *resolver) rowKeyOf(ws ids.WorkspaceID, arm string, rc rowContext) rowKe
 		visibility: r.state.visibility[ws],
 		current:    rc.selected != nil && *rc.selected == ws,
 		page:       r.state.page[ws],
+		// A MOVE INTO OR OUT OF THE ONE-SHOTS SPACE redraws the row, whose
+		// marker says where it is drawn.
+		oneShotsMember: r.state.oneShotsMembers[ws],
 	}
 }
 

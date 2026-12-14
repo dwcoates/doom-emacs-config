@@ -704,8 +704,8 @@ type wsState struct {
 	publishedMergeStart *mergeStart
 	// publishedSession is the status the session stood on beneath its merge
 	// at the last publication (sessionStatusOf): what SessionStatus answers.
-	// Nil before the first publication; its status is nil while no merge is
-	// in flight.
+	// Nil before the first publication; its status is nil while no merge
+	// stands.
 	publishedSession *sessionStatus
 
 	// resumeWaits are the background subagents the shim is waiting to resume

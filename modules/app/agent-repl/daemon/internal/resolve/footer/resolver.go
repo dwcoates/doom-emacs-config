@@ -476,9 +476,9 @@ func (r *resolver) Status(ws ids.WorkspaceID) *frontendv1.FooterStatus {
 }
 
 // SessionStatus answers the status the workspace's session stands on beneath
-// its merge in flight, as the last publication carried it, resolved from
-// what the footer holds when it has published nothing yet, exactly as Status
-// is. Nil while no merge is in flight.
+// its merge, as the last publication carried it, resolved from what the
+// footer holds when it has published nothing yet, exactly as Status is. Nil
+// while no merge stands.
 func (r *resolver) SessionStatus(ws ids.WorkspaceID) *frontendv1.FooterStatus {
 	return publishedOrResolved(r, ws, func(s *wsState) *sessionStatus { return s.publishedSession }, r.sessionStatusOf).status
 }

@@ -52,6 +52,28 @@ type openNode struct {
 	blocks   []repoGroup[openNode]
 }
 
+// oneShotsMembersOf answers every workspace SPACES draws inside a one-shots
+// space: its members and every workspace nested under one, never the space's
+// lead, whose node is the header.
+func oneShotsMembersOf(spaces []openNode) map[ids.WorkspaceID]bool {
+	out := map[ids.WorkspaceID]bool{}
+	var walk func(nodes []openNode, inside bool)
+	walk = func(nodes []openNode, inside bool) {
+		for _, node := range nodes {
+			if inside {
+				out[node.ws.ID] = true
+			}
+			in := inside || (node.space != nil && node.space.kind == wsm.SpaceOneShots)
+			walk(node.children, in)
+			for _, block := range node.blocks {
+				walk(block.members, in)
+			}
+		}
+	}
+	walk(spaces, false)
+	return out
+}
+
 // openSpace is the space a node's workspace leads, drawn as its header: the
 // kind, its name, and the repository it is a space of.
 type openSpace struct {

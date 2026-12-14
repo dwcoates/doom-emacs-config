@@ -438,3 +438,63 @@ func TestTheOneShotsHeaderCountsItsMembers(t *testing.T) {
 		t.Fatalf("the one-shots count = %v, want 2 members", header.GetCount())
 	}
 }
+
+func TestARowSaysWhetherItIsDrawnInsideTheOneShotsSpace(t *testing.T) {
+	tests := []struct {
+		name string
+		ws   ids.WorkspaceID
+		want bool
+	}{
+		{name: "a one-shot inside the space", ws: "w-inside", want: true},
+		{name: "a workspace nested under a member", ws: "w-nested", want: true},
+		{name: "a one-shot placed outside the space", ws: "w-outside", want: false},
+		{name: "a workspace in no space", ws: "w-plain", want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			shots := subsection("sub-shots", "One-shots", 1)
+			shots.OneShots = true
+			inside := in(placed(workspace("w-inside", "inside"), 1), shots)
+			inside.OneShot = true
+			outside := placed(workspace("w-outside", "outside"), 2)
+			outside.OneShot = true
+			reg := registry(inside, in(childOf(placed(workspace("w-nested", "nested"), 3), inside), shots), outside, placed(workspace("w-plain", "plain"), 4))
+			reg.Subsections = []wsm.Subsection{shots}
+
+			// Act
+			r.SetRegistry(reg)
+
+			// Assert
+			if got := openRowOf(t, latest(t, r), tt.ws).GetRow().GetOneShotsMember() != nil; got != tt.want {
+				t.Fatalf("one_shots_member present = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestARowLeavingTheOneShotsSpaceDropsItsMemberMarker(t *testing.T) {
+	// Arrange
+	r, _ := newResolver(t)
+	shots := subsection("sub-shots", "One-shots", 1)
+	shots.OneShots = true
+	member := in(placed(workspace("w-shot", "shot"), 1), shots)
+	member.OneShot = true
+	other := in(placed(workspace("w-other", "other"), 2), shots)
+	reg := registry(member, other)
+	reg.Subsections = []wsm.Subsection{shots}
+	r.SetRegistry(reg)
+
+	// Act
+	moved := placed(workspace("w-shot", "shot"), 1)
+	moved.OneShot = true
+	after := registry(moved, other)
+	after.Subsections = []wsm.Subsection{shots}
+	r.SetRegistry(after)
+
+	// Assert
+	if got := openRowOf(t, latest(t, r), "w-shot").GetRow().GetOneShotsMember(); got != nil {
+		t.Fatalf("one_shots_member = %v after the row left the space, want none", got)
+	}
+}

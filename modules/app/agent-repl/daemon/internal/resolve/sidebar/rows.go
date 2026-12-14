@@ -191,7 +191,13 @@ func (r *resolver) row(rec wsm.Workspace, rc rowContext, log dlog.Logger) *front
 	// THE ROW'S VISIBILITY, as this render derived it (resolveVisibility).
 	out.Visibility = visibilityOf(r.state.visibility[rec.ID])
 	out.Repository = r.rowRepository(rec, rowLog)
-	out.Queue = rc.queue.rowOf(rec)
+	out.Queue = r.queueRowOf(rec, s, session, armName, rc, rowLog)
+	// PRESENCE IS THE FACT, as `frontend.v1.RosterRowOneShotsMember` states
+	// it: the row is drawn inside its one-shots space, whose header alone
+	// draws the one-shot glyph (owner ruling B22).
+	if r.state.oneShotsMembers[rec.ID] {
+		out.OneShotsMember = &frontendv1.RosterRowOneShotsMember{}
+	}
 	setStatus(out, armName, rowLog)
 	if attention(rec, current) {
 		out.Attention = &frontendv1.RosterRowAttention{}
