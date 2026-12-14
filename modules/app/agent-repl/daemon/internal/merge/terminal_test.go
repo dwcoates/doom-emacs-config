@@ -3003,3 +3003,32 @@ func TestEndedAbandoned(t *testing.T) {
 		})
 	}
 }
+
+// A landed finish is recorded only over a stamped landing: a stamp that failed
+// leaves the workspace open, and says so.
+func TestALandingWhoseStampFailsLeavesTheWorkspaceOpen(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.emacsRepo()
+	h.landsCleanly("abc123def4567")
+	h.git.changed = []string{"modules/app/agent-repl/daemon/x.go"}
+	h.gatePasses("daemon")
+	h.db.setMergedAtErr = errors.New("disk gone")
+	enqueue(t, h)
+
+	// Act
+	if err := h.admit(context.Background()); err != nil {
+		t.Fatalf("the merge failed: %v", err)
+	}
+
+	// Assert
+	h.db.mu.Lock()
+	closed := h.db.closed[theWorkspace]
+	h.db.mu.Unlock()
+	if closed {
+		t.Fatal("a landing whose stamp failed finished the workspace")
+	}
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Message: "could not stamp the merge's landing; the workspace is left open"}); !ok {
+		t.Fatalf("records = %+v, want the failed stamp recorded at error", h.logs.Records())
+	}
+}

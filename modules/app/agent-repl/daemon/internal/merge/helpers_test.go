@@ -71,6 +71,8 @@ type fakeDB struct {
 	// markClosedErr fails MarkFinished, and closeCalls counts every
 	// MarkFinished each workspace was handed.
 	markClosedErr error
+	// setMergedAtErr fails every SetMergedAt.
+	setMergedAtErr error
 	closeCalls    map[ids.WorkspaceID]int
 
 	// holdErr fails every round hold (HoldMergeRound).
@@ -1269,6 +1271,9 @@ func (f *fakeDB) SetMergedAt(_ context.Context, id ids.WorkspaceID, at time.Time
 	defer f.mu.Unlock()
 	if f.shut {
 		return errStateClientClosed
+	}
+	if f.setMergedAtErr != nil {
+		return f.setMergedAtErr
 	}
 	f.mergedAt[id] = at
 	if commits != nil {

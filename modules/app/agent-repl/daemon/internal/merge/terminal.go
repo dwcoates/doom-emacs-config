@@ -323,8 +323,13 @@ func (r *run) stampClosed(ctx context.Context, log dlog.Logger, op string, lande
 		return
 	}
 	for _, closes := range closings {
+		// A LANDED FINISH IS RECORDED ONLY OVER A STAMPED LANDING: a finished
+		// workspace whose work landed always carries when (merged_at), so a
+		// stamp that failed leaves the workspace open rather than finished as
+		// landed with no landing on record.
 		if err := r.o.deps.DB.SetMergedAt(ctx, closes, r.o.deps.Now(), landed); err != nil {
-			log.Error(op, "could not stamp the merge's landing", dlog.Context{"workspace": string(closes), "error": err.Error()})
+			log.Error(op, "could not stamp the merge's landing; the workspace is left open", dlog.Context{"workspace": string(closes), "error": err.Error()})
+			continue
 		}
 		// A WORKSPACE IS FINISHED ONLY ONCE ITS OWNED PULL REQUESTS HAVE
 		// MERGED (owner ruling, 2026-11-10). A deploy that hands its work to a
