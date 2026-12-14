@@ -3,6 +3,7 @@ package workspace
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -60,32 +61,34 @@ func TestNetworkChangedRecordsEachAnswer(t *testing.T) {
 		err      error
 		level    string
 		message  string
+		outcome  string
 	}{
 		{
 			name:     "a shim that probes",
 			response: &shimv1.NetworkChangedResponse{Outcome: &shimv1.NetworkChangedResponse_Probing{Probing: &shimv1.NetworkChangedProbing{}}},
-			level:    "info", message: "the shim probes the API now that the network changed",
+			level:    "info", message: "the shim probes the API now that the network changed", outcome: "probing",
 		},
 		{
 			name:     "a shim with nothing waiting",
 			response: &shimv1.NetworkChangedResponse{Outcome: &shimv1.NetworkChangedResponse_Idle{Idle: &shimv1.NetworkChangedIdle{}}},
-			level:    "debug", message: "the shim has nothing waiting on the API",
+			level:    "debug", message: "the shim has nothing waiting on the API", outcome: "idle",
 		},
 		{
 			name:     "a shim answering no outcome",
 			response: &shimv1.NetworkChangedResponse{},
-			level:    "error", message: "the shim answered the network change with no outcome",
+			level:    "error", message: "the shim answered the network change with no outcome", outcome: "no_outcome",
 		},
 		{
 			name:  "a call the shim client already recorded",
 			err:   errors.New("the shim died"),
-			level: "debug", message: "the shim was not told the network changed; the shim client recorded why",
+			level: "debug", message: "the shim was not told the network changed; the shim client recorded why", outcome: "not_told",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange.
 			f := newFleetFixture(t)
+			f.hostStalls.elapsed = 3 * time.Millisecond
 			f.fleet.sessions["w1"] = &live{client: &fakeClient{networkResponse: tt.response, networkErr: tt.err}}
 
 			// Act.
@@ -99,6 +102,9 @@ func TestNetworkChangedRecordsEachAnswer(t *testing.T) {
 			if record.Context["workspace"] != "w1" {
 				t.Fatalf("record names workspace %v, want w1", record.Context["workspace"])
 			}
+			if want := []string{tt.outcome + " 3ms"}; !reflect.DeepEqual(f.shimLife.networkAnswers, want) {
+				t.Fatalf("answers observed = %v, want %v", f.shimLife.networkAnswers, want)
+			}
 		})
 	}
 }
@@ -111,22 +117,63 @@ func (c blockingClient) NetworkChanged(ctx context.Context, _ *shimv1.NetworkCha
 	return nil, ctx.Err()
 }
 
-func TestNetworkChangedRecordsAShimPastItsBoundAtError(t *testing.T) {
-	// Arrange.
-	f := newFleetFixture(t)
-	f.fleet.networkBound = time.Millisecond
-	f.fleet.sessions["w1"] = &live{client: blockingClient{&fakeClient{}}}
-
-	// Act.
-	f.fleet.NetworkChanged(context.Background())
-
-	// Assert.
-	record, ok := networkRecord(f, "error", "the shim did not answer the network change within its bound")
-	if !ok {
-		t.Fatalf("no error record of the bound: %+v", f.log.logger.Records())
+func TestNetworkChangedRecordsARunOutBoundByWhetherTheHostStalled(t *testing.T) {
+	const bound = 2 * time.Millisecond
+	tests := []struct {
+		name             string
+		elapsed, stalled time.Duration
+		level, message   string
+		outcome          string
+	}{
+		{
+			name:    "a shim that had the whole bound is recorded at error",
+			elapsed: 3 * time.Millisecond, stalled: 0,
+			level: "error", message: "the shim did not answer the network change within its bound", outcome: "missed_bound",
+		},
+		{
+			name:    "a shim that had exactly the bound past a stall is recorded at error",
+			elapsed: 5 * time.Millisecond, stalled: 3 * time.Millisecond,
+			level: "error", message: "the shim did not answer the network change within its bound", outcome: "missed_bound",
+		},
+		{
+			name:    "a shim the stall left short of the bound is recorded as the stall's",
+			elapsed: 5 * time.Millisecond, stalled: 4 * time.Millisecond,
+			level: "info", message: "the host stalled while the shim was told the network changed, so the shim ran out its bound without having had all of it", outcome: "host_stalled",
+		},
 	}
-	if record.Context["bound_ms"] != int64(0) && record.Context["bound_ms"] != int64(1) {
-		t.Fatalf("bound_ms = %v, want the bound", record.Context["bound_ms"])
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFleetFixture(t)
+			f.fleet.networkBound = bound
+			f.hostStalls.elapsed, f.hostStalls.stalled = tt.elapsed, tt.stalled
+			f.fleet.sessions["w1"] = &live{client: blockingClient{&fakeClient{}}}
+
+			// Act.
+			f.fleet.NetworkChanged(context.Background())
+
+			// Assert.
+			record, ok := networkRecord(f, tt.level, tt.message)
+			if !ok {
+				t.Fatalf("no %s record %q: %+v", tt.level, tt.message, f.log.logger.Records())
+			}
+			want := dlog.Context{"bound_ms": bound.Milliseconds(), "elapsed_ms": tt.elapsed.Milliseconds(), "stalled_ms": tt.stalled.Milliseconds()}
+			for k, v := range want {
+				if record.Context[k] != v {
+					t.Fatalf("%s = %v, want %v: %+v", k, record.Context[k], v, record.Context)
+				}
+			}
+			if tt.level != "error" {
+				for _, r := range f.log.logger.Records() {
+					if r.Level == "error" {
+						t.Fatalf("a stalled host's miss was recorded at error: %+v", r)
+					}
+				}
+			}
+			if wantAnswers := []string{tt.outcome + " " + tt.elapsed.String()}; !reflect.DeepEqual(f.shimLife.networkAnswers, wantAnswers) {
+				t.Fatalf("answers observed = %v, want %v", f.shimLife.networkAnswers, wantAnswers)
+			}
+		})
 	}
 }
 

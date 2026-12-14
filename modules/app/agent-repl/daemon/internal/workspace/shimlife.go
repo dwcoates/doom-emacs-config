@@ -20,6 +20,10 @@ type ShimLifeTelemetry interface {
 	ObserveShimStart(ws ids.WorkspaceID, cause, outcome string, took time.Duration)
 	// CountShimStandDown records one stand-down of WS's shim by REASON.
 	CountShimStandDown(ws ids.WorkspaceID, reason string)
+	// ObserveNetworkChangedAnswer records how long one shim took to answer
+	// a network change, by how the call ended (networkchanged.go's
+	// outcomes).
+	ObserveNetworkChangedAnswer(outcome string, took time.Duration)
 }
 
 // observeShimStart records a start that ran from BEGAN until now and ended in

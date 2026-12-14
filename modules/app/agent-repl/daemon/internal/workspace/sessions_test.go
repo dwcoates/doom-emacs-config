@@ -791,6 +791,8 @@ type fleetFixture struct {
 	windows  restarttimingtest.Windows
 	// shimLife records every shim start and stand-down the fleet counts.
 	shimLife fakeShimLife
+	// hostStalls answers the host's stalls the network-change bound reads.
+	hostStalls fakeHostStalls
 	// chatPrompt and chatPromptErr answer the fleet's ChatSystemPrompt.
 	chatPrompt    string
 	chatPromptErr error
@@ -1113,6 +1115,7 @@ func newFleetFixtureBoundedAt(t *testing.T, adoptBound time.Duration) *fleetFixt
 		Restarts:   &f.restarts,
 		Windows:    &f.windows,
 		ShimLife:   &f.shimLife,
+		HostStalls: &f.hostStalls,
 		AdoptBound: f.adoptBound,
 		Clock:      f.clock,
 		RetryAfter: func(d time.Duration) <-chan time.Time {
@@ -1183,6 +1186,20 @@ func TestNewFleetRefusesAMissingOwedWorktreesMaker(t *testing.T) {
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "owed worktrees") {
 		t.Fatalf("NewFleet = %v, want the missing owed worktrees' maker named", err)
+	}
+}
+
+func TestNewFleetRefusesMissingHostStalls(t *testing.T) {
+	// Arrange
+	deps := newFleetFixture(t).deps
+	deps.HostStalls = nil
+
+	// Act
+	_, err := NewFleet(deps)
+
+	// Assert
+	if err == nil || !strings.Contains(err.Error(), "host's stalls") {
+		t.Fatalf("NewFleet = %v, want the missing host stalls named", err)
 	}
 }
 
