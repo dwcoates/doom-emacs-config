@@ -496,26 +496,19 @@ export interface SelectOrFold {
   workspace: WorkspaceRef;
   /** The space's fold; undefined for a row or header with no children. */
   fold: SpaceFold | undefined;
-  /** A space's header, which folds and never selects, or a workspace's own row. */
+  /** A space's header, or a workspace's own row. */
   kind: "header" | "row";
   /** The click was a shift-click: it narrows the number keys to the workspace's space (B21). */
   narrow: boolean;
 }
 
 /**
- * THE ONE CLICK RULE of a row and of a space's header (owner rulings B8 and
- * B9, `docs/PLAN-sidebar-spaces-and-leads.md`, revised by the owner's
- * 2026-12-07 expand request): EXPANDING IS DISPLAY ONLY.
- *
- *   - A click on a space's HEADER that leads members asks for the other fold
- *     and selects nothing, so it opens no workspace: the rows show, or hide,
- *     and no page, shim or session is touched. A header leading no members
- *     selects its lead, as a click on any row does.
- *   - A click on a parent workspace's ROW is a click on that workspace's own
- *     row: not drawn as the selection, it selects the workspace and expands
- *     its children when they are collapsed; drawn as the selection, it asks
- *     for the other fold.
- *   - A row leading nothing selects its workspace.
+ * THE ONE CLICK RULE of a row and of a space's header (owner ruling,
+ * 2026-12-14): A CLICK ON A CONTAINER THAT IS NOT THE SELECTION ONLY SELECTS
+ * IT, and never changes its fold. Only a click on a container already drawn
+ * as the selection asks for its other fold. A container is a repository's,
+ * a subsection's or another space's header, or a parent workspace's row; a
+ * row leading nothing always selects.
  *
  * A SHIFT-CLICK (NARROW) ALWAYS SELECTS, asking the number keys narrowed to
  * the workspace's space (owner ruling B21,
@@ -523,16 +516,13 @@ export interface SelectOrFold {
  * where it never folds.
  */
 export function selectOrFold(u: SelectOrFold): void {
-  if (!u.narrow && u.fold !== undefined) {
-    if (u.kind === "header" || u.drawn.hasAttribute(CURRENT_ATTRIBUTE)) {
-      log.debug("a click on a space's header, or on the selected parent, asks for its other fold", {
-        operation: "sidebar.row.click-fold",
-        context: { workspace: u.workspace.id, kind: u.kind },
-      });
-      u.fold.gesture(u.box, u.control);
-      return;
-    }
-    if (u.box.classList.contains(FOLDED_CLASS)) u.fold.gesture(u.box, u.control);
+  if (!u.narrow && u.fold !== undefined && u.drawn.hasAttribute(CURRENT_ATTRIBUTE)) {
+    log.debug("a click on the selected container asks for its other fold", {
+      operation: "sidebar.row.click-fold",
+      context: { workspace: u.workspace.id, kind: u.kind },
+    });
+    u.fold.gesture(u.box, u.control);
+    return;
   }
   void guardMalformed(u.sc.ctx, "sidebar.row.select", selectWorkspace(u.control, u.sc, u.workspace, undefined, u.narrow));
 }

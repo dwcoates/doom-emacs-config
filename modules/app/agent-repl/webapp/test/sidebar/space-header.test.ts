@@ -300,38 +300,21 @@ describe("drawSubsectionSpace", () => {
 describe("the header's click rule", () => {
   afterEach(() => document.body.replaceChildren());
 
-  it("collapses a repository whose lead is not the selection, selecting nothing", async () => {
-    // Arrange
-    const { calls, first, sc } = recording();
-    const { lead, space } = repository({ id: "repo-1", rows: [row({ id: "ws-1" })] });
-    const drawn = drawRepositorySpace(lead, space, sc, "R");
-    document.body.appendChild(drawn.element);
-    // Act
-    drawn.label.click();
-    // Assert
-    expect([await first, calls]).toEqual(["collapse lead-repo-1", ["collapse lead-repo-1"]]);
-  });
-
-  it("an expand click asks only the fold: no select, open, load or shim-start for any member", async () => {
-    // Arrange
-    const { calls, first, sc } = recording();
-    const { lead, space } = repository({ id: "repo-1", collapsed: true, rows: [row({ id: "ws-1" }), row({ id: "ws-2" })] });
-    const drawn = drawRepositorySpace(lead, space, sc, "R");
-    document.body.appendChild(drawn.element);
-    // Act
-    drawn.head.click();
-    // Assert
-    expect([await first, calls]).toEqual(["expand lead-repo-1", ["expand lead-repo-1"]]);
-  });
-
-  it("a click on an unselected header that is expanded collapses it", async () => {
-    const { first, sc } = recording();
-    const { lead, space } = repository({ id: "repo-1", collapsed: false, rows: [row({ id: "ws-1" })] });
-    const drawn = drawRepositorySpace(lead, space, sc, "R");
-    document.body.appendChild(drawn.element);
-    drawn.head.click();
-    expect(await first).toBe("collapse lead-repo-1");
-  });
+  it.each([{ collapsed: false }, { collapsed: true }])(
+    "only selects a repository whose lead is not the selection and never asks its fold (collapsed $collapsed)",
+    async ({ collapsed }) => {
+      // Arrange
+      const { calls, first, sc } = recording();
+      const { lead, space } = repository({ id: "repo-1", collapsed, rows: [row({ id: "ws-1" })] });
+      const drawn = drawRepositorySpace(lead, space, sc, "R");
+      document.body.appendChild(drawn.element);
+      // Act
+      drawn.head.click();
+      // Assert
+      expect([await first, calls]).toEqual(["select lead-repo-1", ["select lead-repo-1"]]);
+      expect(drawn.element.classList.contains("folded")).toBe(collapsed);
+    },
+  );
 
   it.each([
     { collapsed: false, ask: "collapse" },
@@ -357,13 +340,22 @@ describe("the header's click rule", () => {
     expect(await first).toBe("select lead-repo-1");
   });
 
-  it("folds the merge queue space without selecting its lead", async () => {
-    const { first, sc } = recording();
+  it("only selects the merge queue space's lead when it is not the selection", async () => {
+    const { calls, first, sc } = recording();
     const { lead, space } = subsection("mergeQueue", { rows: [row({ id: "ws-1" })] });
     const drawn = drawSubsectionSpace(lead, space, sc, "S");
     document.body.appendChild(drawn.element);
     drawn.head.click();
-    expect(await first).toBe("collapse s1");
+    expect([await first, calls]).toEqual(["select s1", ["select s1"]]);
+  });
+
+  it("only selects a subsection's lead when it is not the selection", async () => {
+    const { calls, first, sc } = recording();
+    const { lead, space } = subsection("subsection", { rows: [row({ id: "ws-1" })] });
+    const drawn = drawSubsectionSpace(lead, space, sc, "S");
+    document.body.appendChild(drawn.element);
+    drawn.head.click();
+    expect([await first, calls]).toEqual(["select s1", ["select s1"]]);
   });
 
   it("folds the one-shots space while its lead is the selection", async () => {
