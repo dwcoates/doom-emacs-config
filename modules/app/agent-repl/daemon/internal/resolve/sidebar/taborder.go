@@ -63,11 +63,7 @@ func oneShotsMembersOf(spaces []openNode) map[ids.WorkspaceID]bool {
 			if inside {
 				out[node.ws.ID] = true
 			}
-			in := inside || (node.space != nil && node.space.kind == wsm.SpaceOneShots)
-			walk(node.children, in)
-			for _, block := range node.blocks {
-				walk(block.members, in)
-			}
+			walk(flatten(node.children, node.blocks), inside || (node.space != nil && node.space.kind == wsm.SpaceOneShots))
 		}
 	}
 	walk(spaces, false)

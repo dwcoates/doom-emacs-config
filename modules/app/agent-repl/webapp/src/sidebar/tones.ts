@@ -293,6 +293,15 @@ export function oneShotMark(toneClass: string): RosterArmMark {
 }
 
 /**
+ * Whether ARM is a merge's own arm (`merging`, `merge_queued`,
+ * `merge_failed`, `merged`): the arms the merge glyphs draw, and the arms no
+ * session stands on beneath its merge.
+ */
+export function isMergeArm(arm: RosterStatusCase): boolean {
+  return arm.startsWith("merg");
+}
+
+/**
  * The glyph NAME an arm reports itself with.
  *
  * The merge and gate families ask the shared vocabulary (so the rail and the
@@ -301,7 +310,7 @@ export function oneShotMark(toneClass: string): RosterArmMark {
  */
 export function glyphName(arm: RosterStatusCase): string {
   if (arm === "none") return "none";
-  if (arm.startsWith("merg")) return mergeGlyph(arm);
+  if (isMergeArm(arm)) return mergeGlyph(arm);
   return gateGlyph(arm) ?? "dot";
 }
 

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import renderColors from "../../../proto/vocab/render-colors.json";
 import { RosterRowSchema } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
@@ -7,6 +9,7 @@ import { MalformedView } from "../../src/rpc/malformed.js";
 import { oneofArms } from "../../src/rpc/oneof.js";
 import {
   GLYPH_IMAGES,
+  isMergeArm,
   ONE_SHOT_GLYPH,
   oneShotMark,
   ROSTER_ARM_CLASS,
@@ -305,5 +308,24 @@ describe("oneShotMark", () => {
 
   it("is the mark a working one-shot's row draws", () => {
     expect(rosterRowMark("thinking", { ...NO_MARKERS, oneShot: true })).toEqual(oneShotMark(rosterRowMark("thinking", NO_MARKERS).toneClass));
+  });
+});
+
+describe("isMergeArm", () => {
+  it.each(["merging", "mergeQueued", "mergeFailed", "merged"] as const)("names %s a merge's own arm", (arm) => {
+    expect(isMergeArm(arm)).toBe(true);
+  });
+
+  it.each(["ready", "thinking", "done", "inactive"] as const)("names %s no merge's arm", (arm) => {
+    expect(isMergeArm(arm)).toBe(false);
+  });
+
+  // THE ONE TEST of a merge's arm: the glyph and the queue's session parse share it.
+  it.each([
+    ["tones.ts", 'startsWith("merg")', 1],
+    ["queue-space.ts", "isMergeArm(", 1],
+  ] as const)("is the only merge-arm test in %s", (file, needle, want) => {
+    const source = readFileSync(resolve(process.cwd(), "src/sidebar", file), "utf8");
+    expect(source.split(needle).length - 1).toBe(want);
   });
 });

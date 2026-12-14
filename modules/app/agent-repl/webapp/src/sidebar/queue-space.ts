@@ -44,7 +44,7 @@ import { sendHeld } from "./arrange.js";
 import type { SidebarContext } from "./context.js";
 import { drawSpaceCount } from "./space-count.js";
 import { tickPaint } from "./tick-paint.js";
-import { rosterStatusCaseOf, type QueueMemberMark, type RosterStatusCase } from "./tones.js";
+import { isMergeArm, rosterStatusCaseOf, type QueueMemberMark } from "./tones.js";
 import { fireVerb } from "./verbs.js";
 
 const log = createLogger("webapp.sidebar.queue-space");
@@ -150,9 +150,6 @@ export function drawRosterRowQueue(u: RosterRowQueue, status: string, sc: Sideba
   }
 }
 
-/** The arms no session stands on beneath a merge: the merge's own. */
-const MERGE_ARMS: ReadonlySet<RosterStatusCase> = new Set(["merging", "mergeQueued", "mergeFailed", "merged"]);
-
 /**
  * What a row's merge queue standing U (at PATH) makes of its mark: a member's
  * standing, the session status an active one names
@@ -171,7 +168,7 @@ export function queueMemberMarkOf(u: RosterRowQueue, path: string): QueueMemberM
       if (session === undefined) return { case: "active", session: undefined };
       const sessionPath = `${path}.standing.active.session.arm`;
       const parsed = rosterStatusCaseOf(session.arm, sessionPath);
-      if (MERGE_ARMS.has(parsed)) throw new MalformedView(sessionPath, `'${session.arm}' is a merge's arm, never a session's beneath its merge`);
+      if (isMergeArm(parsed)) throw new MalformedView(sessionPath, `'${session.arm}' is a merge's arm, never a session's beneath its merge`);
       return { case: "active", session: parsed };
     }
     case "evicted":
