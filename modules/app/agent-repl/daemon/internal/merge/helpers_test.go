@@ -141,7 +141,8 @@ type fakeDB struct {
 	endingErr error
 	// owedStartErr fails OwedDeployCheckStart.
 	owedStartErr error
-	// deployingRecordErr fails RecordDeployingMerge, deployingReadErr
+	// deployingRecordErr fails RecordDeployingMerge and LeaveQueueDeploying
+	// whole, deployingReadErr
 	// DeployingMergeOf, and deployingEndErr EndDeployingMerge.
 	deployingRecordErr error
 	deployingReadErr   error
@@ -316,6 +317,9 @@ type fakeDB struct {
 	// beforeRemove, when set, runs under the fake's lock as a queue entry's
 	// removal begins.
 	beforeRemove func(id ids.WorkspaceID)
+	// leftDeploying are the workspaces whose entries left their lines in the
+	// one write that recorded them deploying (LeaveQueueDeploying), in order.
+	leftDeploying []ids.WorkspaceID
 	// beforeStepAside, when set, runs under the fake's lock as a step aside's
 	// write begins.
 	beforeStepAside func(id ids.WorkspaceID)
@@ -544,6 +548,24 @@ func (f *fakeDB) RecordDeployingMerge(ctx context.Context, m wsm.DeployingMerge)
 	if err != nil {
 		return nil, err
 	}
+	return f.checks.RecordDeployingMerge(ctx, m)
+}
+
+// LeaveQueueDeploying stands for the store's one write: the entry's removal
+// and the deploying record, failed whole by deployingRecordErr.
+func (f *fakeDB) LeaveQueueDeploying(ctx context.Context, m wsm.DeployingMerge, cause string) (*wsm.DeployingMerge, error) {
+	f.mu.Lock()
+	err := f.deployingRecordErr
+	f.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	if err := f.RemoveMergeQueueEntry(ctx, m.Repo, m.Workspace, cause); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	f.leftDeploying = append(f.leftDeploying, m.Workspace)
+	f.mu.Unlock()
 	return f.checks.RecordDeployingMerge(ctx, m)
 }
 

@@ -411,14 +411,12 @@ func TestStandsNowhereIsOneConditionOverEitherRow(t *testing.T) {
 }
 
 // landDeploying lands WS's merge as the teardown does when its queue checks
-// its deploys: the deploying record first, then the queue row's removal.
+// its deploys: the queue row's removal in the write that records it
+// deploying.
 func landDeploying(t *testing.T, s *store, f queueFamily, ws WorkspaceID) {
 	t.Helper()
-	if _, err := s.RecordDeployingMerge(context.Background(), DeployingMerge{Repo: f.repo, Workspace: ws, Lease: NewLeaseID(),
-		Name: "child", Branch: "child", TargetDir: f.repoDir, ActiveSince: instant, DeployingSince: instant}); err != nil {
-		t.Fatalf("RecordDeployingMerge: %v", err)
-	}
-	if err := s.RemoveMergeQueueEntry(context.Background(), f.repo, ws, MergeLeftLanded); err != nil {
-		t.Fatalf("RemoveMergeQueueEntry: %v", err)
+	if _, err := s.LeaveQueueDeploying(context.Background(), DeployingMerge{Repo: f.repo, Workspace: ws, Lease: NewLeaseID(),
+		Name: "child", Branch: "child", TargetDir: f.repoDir, ActiveSince: instant, DeployingSince: instant}, MergeLeftLanded); err != nil {
+		t.Fatalf("LeaveQueueDeploying: %v", err)
 	}
 }

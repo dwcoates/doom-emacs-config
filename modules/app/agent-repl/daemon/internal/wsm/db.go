@@ -765,6 +765,11 @@ type DB interface {
 	// left for, through the one transition (leaveQueueInTx): a landing ends
 	// its request, any other cause keeps it off the queue.
 	RemoveMergeQueueEntry(ctx context.Context, repo RepoKey, id WorkspaceID, cause string) error
+	// LeaveQueueDeploying takes a landing's entry off its queue with the
+	// cause it left for and records it as the queue's landed merge still
+	// deploying, in one write, answering the deploying row it replaced
+	// (deployingmerges.go).
+	LeaveQueueDeploying(ctx context.Context, m DeployingMerge, cause string) (*DeployingMerge, error)
 	// RequeuePausedMerge puts an admitted merge a handover paused back in
 	// line at its own place and drops its merge lease and progress, in one
 	// write.

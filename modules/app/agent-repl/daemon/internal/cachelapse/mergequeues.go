@@ -16,7 +16,7 @@ type MergeQueueSink interface {
 
 // ObserveMergeQueues wraps a state client so every entry into a merge queue
 // (QueueMerge) and every removal from one (RemoveMergeQueueEntry,
-// DropAdmittedMerge) it records is told to SINK, after the write.
+// LeaveQueueDeploying, DropAdmittedMerge) it records is told to SINK, after the write.
 // Nothing else about the client changes.
 //
 // EVERY END OF A MERGE REACHES THE KEEPER. A merge leaves its queue when it
@@ -50,6 +50,17 @@ func (o *mergeQueueObservedDB) RemoveMergeQueueEntry(ctx context.Context, repo w
 	}
 	o.sink.MergeLeftQueue(id)
 	return nil
+}
+
+// LeaveQueueDeploying records a landing's removal as it records it
+// deploying, then tells the sink.
+func (o *mergeQueueObservedDB) LeaveQueueDeploying(ctx context.Context, m wsm.DeployingMerge, cause string) (*wsm.DeployingMerge, error) {
+	replaced, err := o.DB.LeaveQueueDeploying(ctx, m, cause)
+	if err != nil {
+		return nil, err
+	}
+	o.sink.MergeLeftQueue(m.Workspace)
+	return replaced, nil
 }
 
 // DropAdmittedMerge records the drop, then tells the sink.

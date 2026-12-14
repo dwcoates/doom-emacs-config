@@ -1133,16 +1133,7 @@ func (s *store) RemoveMergeQueueEntry(ctx context.Context, repo RepoKey, id Work
 		kept    bool
 	)
 	err = s.writeQueue(ctx, op, fields, key, func(ctx context.Context, tx *sql.Tx) error {
-		settled, kept, err = leaveQueueInTx(ctx, tx, key, id, cause, s.now(), "")
-		if err != nil {
-			return err
-		}
-		// A RECORD NO LEASE HOLDS LEAVES WITH ITS ENTRY: it is the record of
-		// a merge back in line from its repair (ReturnRemediatedMerge), which
-		// holds no lease while it waits, and nothing resumes it once its
-		// entry is gone. A record a lease still holds is an admitted merge's,
-		// which its lease's own end drops.
-		_, err = tx.ExecContext(ctx, `DELETE FROM merge_progress WHERE workspace_id = ? AND lease_id NOT IN (SELECT id FROM leases)`, id)
+		settled, kept, err = removeMergeQueueEntryInTx(ctx, tx, key, id, cause, s.now())
 		return err
 	})
 	if err != nil {
@@ -1150,6 +1141,26 @@ func (s *store) RemoveMergeQueueEntry(ctx context.Context, repo RepoKey, id Work
 	}
 	s.logLeftQueue(op, fields, settled, kept)
 	return nil
+}
+
+// removeMergeQueueEntryInTx is RemoveMergeQueueEntry's write in TX, which
+// LeaveQueueDeploying shares: ID's entry leaves KEY's queue with CAUSE
+// through the one transition (leaveQueueInTx), answering how many waits it
+// settled and whether its request stands off the queue.
+func removeMergeQueueEntryInTx(ctx context.Context, tx *sql.Tx, key RepoKey, id WorkspaceID, cause string, now time.Time) (int64, bool, error) {
+	settled, kept, err := leaveQueueInTx(ctx, tx, key, id, cause, now, "")
+	if err != nil {
+		return 0, false, err
+	}
+	// A RECORD NO LEASE HOLDS LEAVES WITH ITS ENTRY: it is the record of
+	// a merge back in line from its repair (ReturnRemediatedMerge), which
+	// holds no lease while it waits, and nothing resumes it once its
+	// entry is gone. A record a lease still holds is an admitted merge's,
+	// which its lease's own end drops.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM merge_progress WHERE workspace_id = ? AND lease_id NOT IN (SELECT id FROM leases)`, id); err != nil {
+		return 0, false, err
+	}
+	return settled, kept, nil
 }
 
 // settleWaitsOn records, in the transaction that removes ID's entry, the cause

@@ -237,15 +237,17 @@ func TestALandingsTeardownSettlesItsDeployingStep(t *testing.T) {
 		recordErr     error
 		seedReplaced  bool
 		wantRecorded  bool
+		wantInLine    bool
 		wantMeasured  int
+		wantErrorOp   string
 		wantErrorLine string
 	}{
-		{name: "a checked deploy is drawn deploying and measured at its check's end", checks: true, wantRecorded: true},
+		{name: "a checked deploy leaves its line drawn deploying in one write and is measured at its check's end", checks: true, wantRecorded: true},
 		{name: "an unchecked deploy's step is measured as the run leaves it", wantMeasured: 1},
-		{name: "a record that fails measures the step as the run leaves it", checks: true, recordErr: errors.New("database is locked"), wantMeasured: 1,
-			wantErrorLine: "could not record the landed merge as deploying until its check ends; its deploying step is measured to its run's end"},
+		{name: "a write that fails leaves the landing in line, unrecorded, and measures the step as the run leaves it", checks: true, recordErr: errors.New("database is locked"), wantInLine: true, wantMeasured: 1,
+			wantErrorOp: "daemon.merge.teardown", wantErrorLine: "could not drop the finished merge's queue entry"},
 		{name: "a landing replacing an earlier one still deploying measures the earlier's and records the broken hold", checks: true, seedReplaced: true, wantRecorded: true, wantMeasured: 1,
-			wantErrorLine: "a landing tore down while an earlier landed merge still deploying held its queue's head; the hold was broken"},
+			wantErrorOp: "daemon.merge.deploying", wantErrorLine: "a landing tore down while an earlier landed merge still deploying held its queue's head; the hold was broken"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -292,8 +294,20 @@ func TestALandingsTeardownSettlesItsDeployingStep(t *testing.T) {
 			if tt.seedReplaced && !endedWith(h, DeployCheckSuperseded) {
 				t.Fatalf("records = %v, want the earlier landing's stage ended superseded", h.logs.Records())
 			}
+			h.db.mu.Lock()
+			inLine := slices.ContainsFunc(h.db.queues[h.repoKey()], func(e wsm.MergeQueueEntry) bool { return e.Workspace == theWorkspace })
+			leftDeploying := slices.Clone(h.db.leftDeploying)
+			h.db.mu.Unlock()
+			if inLine != tt.wantInLine {
+				t.Fatalf("landing in line = %v, want %v", inLine, tt.wantInLine)
+			}
+			// THE LANDING STANDS IN ONE PLACE AT EVERY INSTANT: a recorded
+			// deploying merge left its line in the very write that recorded it.
+			if wantLeft := tt.wantRecorded; wantLeft != slices.Equal(leftDeploying, []ids.WorkspaceID{theWorkspace}) {
+				t.Fatalf("left deploying = %v, want the landing to leave in the deploying write: %v", leftDeploying, wantLeft)
+			}
 			if tt.wantErrorLine != "" {
-				if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.merge.deploying", Message: tt.wantErrorLine}); !ok {
+				if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: tt.wantErrorOp, Message: tt.wantErrorLine}); !ok {
 					t.Fatalf("records = %v, want %q at ERROR", h.logs.Records(), tt.wantErrorLine)
 				}
 			}

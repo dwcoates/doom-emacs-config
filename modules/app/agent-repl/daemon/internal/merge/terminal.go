@@ -517,22 +517,26 @@ func (r *run) teardown(ctx context.Context, out outcome, terminal func()) {
 	// only an evicted one stands off the queue to be requeued. A RUN TAKEN OFF
 	// AT ITS WORKSPACE'S COLD GATE leaves it only to stand at its own place
 	// again, waiting and skipped, under a new bubble (coldgate.go).
-	// THE LANDING DEPLOYING IS RECORDED BEFORE IT LEAVES ITS LINE, so the
-	// queue draws it in one place or the other at every instant.
-	r.settleDeploying(ctx, out)
-	requeued := out.abandoned.requeues()
+	// THE LANDING DEPLOYING IS RECORDED IN THE WRITE THAT TAKES IT OUT OF
+	// ITS LINE (deployingExit), so the queue draws it in one place or the
+	// other at every instant. A landing that leaves still deploying is never
+	// requeued: it stands as the deploying head, not at a place in line.
+	deploying := r.deployingExitOf(ctx, out)
+	requeued := out.abandoned.requeues() && deploying.merge == nil
 	var ledger ids.LeaseID
 	if requeued {
 		ledger = ids.LeaseID(wsm.NewLeaseID())
 	}
-	if err := r.o.leaveLine(r, func() error {
+	left := r.o.leaveLine(r, func() error {
 		if requeued {
 			return r.o.deps.DB.RequeueColdGatedMerge(ctx, r.repo, r.ws, "", ledger)
 		}
-		return r.o.deps.DB.RemoveMergeQueueEntry(ctx, r.repo, r.ws, terminalCause(out))
-	}); err != nil {
+		return deploying.leave(ctx, r, terminalCause(out))
+	})
+	deploying.settle(r, left)
+	if left != nil {
 		log.Error(op, "could not drop the finished merge's queue entry", dlog.Context{
-			"workspace": string(r.ws), "repo": string(r.repo), "requeued": requeued, "error": err.Error()})
+			"workspace": string(r.ws), "repo": string(r.repo), "requeued": requeued, "deploying": deploying.merge != nil, "error": left.Error()})
 		requeued = false
 	}
 	defer r.o.armRepairs(ctx, r.repo)

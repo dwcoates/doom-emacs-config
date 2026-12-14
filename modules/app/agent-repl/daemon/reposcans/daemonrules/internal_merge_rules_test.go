@@ -527,11 +527,13 @@ func TestEveryWalkOverAllTheQueuesTakesQueueRepos(t *testing.T) {
 func TestEveryWriteThatMovesTheChainsEntriesHoldsTheLineLock(t *testing.T) {
 	sourcescan.InPackage(t, internalMergeDir)
 	// Arrange: the writes that move a chain member's entry, and the files
-	// whose every call of them must hold the lock (nil: every file).
+	// whose every call of them must hold the lock (nil: every file). The
+	// teardown's removal is deployingExit.leave, which writes either the plain
+	// removal or the one that records the landing deploying.
 	guarded := map[string][]string{
 		"StepAsideMerge":        nil,
 		"ReturnRemediatedMerge": nil,
-		"RemoveMergeQueueEntry": {"terminal.go"},
+		"leave":                 {"terminal.go"},
 	}
 	fset := token.NewFileSet()
 	seen := map[string]int{}

@@ -27,9 +27,10 @@ import (
 // daemon that wrote it.
 //
 // THE RECORD HOLDS THE QUEUE'S HEAD (deployHold), TAKEN IN THE TEARDOWN'S
-// OWN STEP. The teardown records it before its run leaves the line and
-// before it kicks the queue's pump, so no admission can come between the
-// landing and its hold. The check its deploy owes is owed only at the
+// OWN STEP. The teardown records it in the very write that takes its run's
+// entry off the line (wsm.LeaveQueueDeploying), before it kicks the queue's
+// pump, so no admission can come between the landing and its hold, and no
+// reader ever meets the landing both in line and deploying. The check its deploy owes is owed only at the
 // deploy's Building edge, asynchronously after the kick (2026-11-24: the pump
 // admitted the next merge in that instant, and the sidebar kept it as the
 // head while the landed merge's check ran). The record's stage
@@ -45,7 +46,7 @@ import (
 //
 // THE STEP IS MEASURED ONCE (agentrepl_merge_step_seconds{step="deploying"}):
 // at the check's end when the deploy is checked (closeDeploying), at the
-// run's teardown otherwise (settleDeploying).
+// run's teardown otherwise (deployingExit.settle).
 
 // deployingSpan is a run's stretch on its deploying step: when it began and
 // when the run left it. Zero while the run never stood on the step.
@@ -62,42 +63,74 @@ func (o *orchestrator) observeDeploying(span deployingSpan) {
 	o.deps.Meter.ObserveMergeStep(string(footer.StepDeploying), span.left.Sub(span.began))
 }
 
-// settleDeploying ends the run's deploying step as its run leaves the queue:
-// a landing whose deploy its queue checks is recorded as still deploying
-// until the check ends, and any other run's step is measured now. A record
-// that cannot be made is recorded at ERROR, and the step is measured now: the
-// queue stops drawing the merge as its run ends, as before.
-func (r *run) settleDeploying(ctx context.Context, out outcome) {
+// deployingExit is how a run's teardown settles its deploying step as the
+// run leaves its line: a landing whose deploy its queue checks leaves its
+// line recorded as still deploying (merge), in the one write that takes its
+// entry off (wsm.LeaveQueueDeploying); any other run's step is measured
+// once its exit is written (span).
+type deployingExit struct {
+	span  deployingSpan
+	merge *wsm.DeployingMerge
+}
+
+// deployingExitOf takes the run's deploying step for its teardown, deciding
+// whether it leaves its line still deploying. A record that cannot be made is
+// recorded at ERROR, and the step is measured at the exit: the queue stops
+// drawing the merge as its run ends, as before. It is read before the run
+// leaves its line, while its queue entry still stands.
+func (r *run) deployingExitOf(ctx context.Context, out outcome) deployingExit {
 	const op = "daemon.merge.deploying"
 	r.mu.Lock()
 	span := r.deploying
 	r.deploying = deployingSpan{}
 	r.mu.Unlock()
+	exit := deployingExit{span: span}
 	if r.landingDeploy(ctx, out) != LandingDeployOwed || r.target.cfg.GetDeployChecks() == nil {
-		r.o.observeDeploying(span)
-		return
+		return exit
 	}
-	fields := dlog.Context{"workspace": string(r.ws), "repo": string(r.repo), "lease": string(r.lease.ID)}
 	m, err := r.deployingMerge(ctx, span)
 	if err != nil {
-		r.o.log(ctx, r.ws).Error(op, "could not read the landed merge to draw it deploying until its check ends; its deploying step is measured to its run's end", withField(fields, "error", err.Error()))
-		r.o.observeDeploying(span)
-		return
+		r.o.log(ctx, r.ws).Error(op, "could not read the landed merge to draw it deploying until its check ends; its deploying step is measured to its run's end", dlog.Context{
+			"workspace": string(r.ws), "repo": string(r.repo), "lease": string(r.lease.ID), "error": err.Error()})
+		return exit
 	}
-	replaced, err := r.o.deps.DB.RecordDeployingMerge(ctx, m)
+	exit.merge = &m
+	return exit
+}
+
+// leave is the exit's write of the run's entry off its line with CAUSE: the
+// one that records it deploying when it leaves still deploying, the plain
+// removal otherwise.
+func (e deployingExit) leave(ctx context.Context, r *run, cause string) error {
+	if e.merge == nil {
+		return r.o.deps.DB.RemoveMergeQueueEntry(ctx, r.repo, r.ws, cause)
+	}
+	replaced, err := r.o.deps.DB.LeaveQueueDeploying(ctx, *e.merge, cause)
 	if err != nil {
-		r.o.log(ctx, r.ws).Error(op, "could not record the landed merge as deploying until its check ends; its deploying step is measured to its run's end", withField(fields, "error", err.Error()))
-		r.o.observeDeploying(span)
-		return
+		return err
 	}
 	// A LANDED MERGE STILL DEPLOYING HOLDS THE HEAD (deployHold), so no
 	// later landing tears down beside it: one replaced is a broken
 	// invariant, recorded at ERROR, and its stage is measured as superseded.
+	fields := dlog.Context{"workspace": string(r.ws), "repo": string(r.repo), "lease": string(r.lease.ID)}
 	if replaced != nil {
-		r.o.log(ctx, r.ws).Error(op, "a landing tore down while an earlier landed merge still deploying held its queue's head; the hold was broken", withField(withField(fields, "replaced", string(replaced.Workspace)), "replaced_stage", replaced.Stage.String()))
+		r.o.log(ctx, r.ws).Error("daemon.merge.deploying", "a landing tore down while an earlier landed merge still deploying held its queue's head; the hold was broken", withField(withField(fields, "replaced", string(replaced.Workspace)), "replaced_stage", replaced.Stage.String()))
 		r.o.closeDeploying(*replaced, DeployCheckSuperseded)
 	}
-	r.o.log(ctx, r.ws).Info(op, "the landed merge is drawn deploying until its deploy's check ends", withField(withField(fields, "timed", m.Timed), "deploying_since", m.DeployingSince.UTC().Format(time.RFC3339Nano)))
+	r.o.log(ctx, r.ws).Info("daemon.merge.deploying", "the landed merge left its line drawn deploying until its deploy's check ends", withField(withField(fields, "timed", e.merge.Timed), "deploying_since", e.merge.DeployingSince.UTC().Format(time.RFC3339Nano)))
+	return nil
+}
+
+// settle ends the run's deploying step once its exit was written (LEFT): a
+// merge that left still deploying is measured when its check ends
+// (closeDeploying), any other step now. An exit that failed recorded no
+// deploying merge, so its step is measured now too; the teardown records the
+// failed exit.
+func (e deployingExit) settle(r *run, left error) {
+	if e.merge != nil && left == nil {
+		return
+	}
+	r.o.observeDeploying(e.span)
 }
 
 // deployingMerge is the run's landing as its queue's merge still deploying:

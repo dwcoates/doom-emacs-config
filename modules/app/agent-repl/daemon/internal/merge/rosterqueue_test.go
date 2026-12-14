@@ -755,3 +755,32 @@ func TestAFailedRegistryReadTellsTheRosterNoQueue(t *testing.T) {
 		t.Fatalf("no ERROR record names the queue whose repository could not be read: %+v", h.logs.Records())
 	}
 }
+
+// landingDeployingOf is the admitted landing of theWorkspace as its teardown
+// records it still deploying.
+func landingDeployingOf(h *harness) wsm.DeployingMerge {
+	return wsm.DeployingMerge{Repo: h.repoKey(), Workspace: theWorkspace, Lease: "lease-landing", Name: "ws-one",
+		TargetDir: h.targetD, ActiveSince: deployingSince.Add(-time.Minute), DeployingSince: deployingSince, Timed: true}
+}
+
+func TestALandingLeavingItsLineDeployingIsToldTheRosterOnlyAsDeploying(t *testing.T) {
+	// Arrange: the landing admitted at the head of its line.
+	h := newHarness(t)
+	rawInLine(t, h, theWorkspace)
+	if err := h.db.AdmitMerge(context.Background(), h.repoKey(), theWorkspace); err != nil {
+		t.Fatalf("AdmitMerge: %v", err)
+	}
+
+	// Act
+	_, err := h.o.deps.DB.LeaveQueueDeploying(context.Background(), landingDeployingOf(h), causeMerged)
+
+	// Assert: never both the deploying merge and the admitted head
+	// (2026-12-14: the roster recorded a broken hold whose two merges were one).
+	if err != nil {
+		t.Fatalf("LeaveQueueDeploying: %v", err)
+	}
+	q := h.sidebar.queueOf(h.repoKey())
+	if q.Deploying == nil || q.Deploying.Workspace != theWorkspace || slices.Contains(q.LineWorkspaces(), theWorkspace) {
+		t.Fatalf("roster queue deploying %+v, line %v; want the landing deploying and out of line", q.Deploying, q.LineWorkspaces())
+	}
+}
