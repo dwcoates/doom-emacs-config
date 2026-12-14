@@ -1356,7 +1356,7 @@ func TestABlockedCloseComposesItsReasons(t *testing.T) {
 	connected(h)
 
 	// Act
-	h.r.SetClosing(testWS, &CloseBlocked{
+	h.r.SetFinishing(testWS, &FinishBlocked{
 		Reason: "live_work",
 		Detail: "a turn is in flight; 2 subagents and a shell are running",
 	})
@@ -1376,13 +1376,13 @@ func TestClearingTheCloseRefusalLeavesClosing(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
-	h.r.SetClosing(testWS, &CloseBlocked{Reason: "live_work", Detail: "work is live"})
+	h.r.SetFinishing(testWS, &FinishBlocked{Reason: "live_work", Detail: "work is live"})
 
 	// Act
-	h.r.SetClosing(testWS, nil)
+	h.r.SetFinishing(testWS, nil)
 
 	// Assert
-	if got := h.status(t); got == "closing" {
+	if got := h.status(t); got == "finishing" {
 		t.Fatalf("status = %q, want the close refusal cleared", got)
 	}
 }
@@ -1756,7 +1756,7 @@ func TestTheCloseRefusalStandsFromWhenItWasRefused(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
-	h.r.SetClosing(testWS, &CloseBlocked{Reason: "turn_in_flight", Detail: "a turn is in flight"})
+	h.r.SetFinishing(testWS, &FinishBlocked{Reason: "turn_in_flight", Detail: "a turn is in flight"})
 	h.clock.Advance(time.Minute)
 
 	// Act
@@ -2549,7 +2549,7 @@ func TestATurnEndUnderAnImpairedDaemonDrawsDaemonImpaired(t *testing.T) {
 }
 
 // standingClose is a standing close request waiting on a child.
-var standingClose = &CloseBlocked{Reason: "open_children", Detail: "waiting to close until its open children close: child", Standing: true}
+var standingClose = &FinishBlocked{Reason: "open_children", Detail: "waiting to close until its open children close: child", Standing: true}
 
 func TestAStandingCloseDrawsTheClosingWaitingStep(t *testing.T) {
 	// Arrange
@@ -2557,7 +2557,7 @@ func TestAStandingCloseDrawsTheClosingWaitingStep(t *testing.T) {
 	connected(h)
 
 	// Act
-	h.r.SetClosing(testWS, standingClose)
+	h.r.SetFinishing(testWS, standingClose)
 
 	// Assert
 	closing := h.view(t).GetStrip().GetStatus().GetFinishing()
@@ -2586,7 +2586,7 @@ func TestAStandingCloseYieldsToWorkInFlight(t *testing.T) {
 			tt.arrange(h)
 
 			// Act
-			h.r.SetClosing(testWS, standingClose)
+			h.r.SetFinishing(testWS, standingClose)
 
 			// Assert
 			if got := h.status(t); got != tt.want {
@@ -2602,7 +2602,7 @@ func TestAOneTimeCloseRefusalKeepsItsRungOverATurn(t *testing.T) {
 	inTurn(h)
 
 	// Act
-	h.r.SetClosing(testWS, &CloseBlocked{Reason: "live_work", Detail: "work is live"})
+	h.r.SetFinishing(testWS, &FinishBlocked{Reason: "live_work", Detail: "work is live"})
 
 	// Assert
 	if h.view(t).GetStrip().GetStatus().GetFinishing().GetBlocked() == nil {

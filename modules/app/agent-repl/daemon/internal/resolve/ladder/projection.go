@@ -20,7 +20,7 @@ var rosterArmClaims = map[string]Claim{
 	"turn_died":         AgentReplFault,
 	"daemon_impaired":   DaemonImpaired,
 	"network_fault":     NetworkFault,
-	"closing":           Closing,
+	"finishing":         Finishing,
 	"degraded":          Degraded,
 	"merge_failed":      MergeFailed,
 	"merged":            Merged,
@@ -87,7 +87,7 @@ func FooterClaim(status *frontendv1.FooterStatus) (Claim, bool) {
 	case *frontendv1.FooterStatus_NetworkFault:
 		return NetworkFault, true
 	case *frontendv1.FooterStatus_Finishing:
-		return Closing, true
+		return Finishing, true
 	case *frontendv1.FooterStatus_MergeFailed:
 		return MergeFailed, true
 	case *frontendv1.FooterStatus_Merged:

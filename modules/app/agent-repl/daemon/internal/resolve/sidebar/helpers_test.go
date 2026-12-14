@@ -624,8 +624,8 @@ func statusName(row *frontendv1.RosterRow) string {
 		return "none"
 	case *frontendv1.RosterRow_Inactive:
 		return "inactive"
-	case *frontendv1.RosterRow_Closing:
-		return "closing"
+	case *frontendv1.RosterRow_Finishing:
+		return "finishing"
 	case *frontendv1.RosterRow_DaemonImpaired:
 		return "daemon_impaired"
 	case *frontendv1.RosterRow_ColdGate:

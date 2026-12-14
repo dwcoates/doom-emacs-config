@@ -457,9 +457,9 @@ func TestTheActivityCellIsNeverEmptyUnderAnyStatus(t *testing.T) {
 		{"network_fault", func(t *testing.T, h *harness) {
 			h.r.OpenFault(testWS, faultOf(t, "f-1", health.KindNetworkUnreachable, false))
 		}, "network_fault"},
-		{"closing", func(_ *testing.T, h *harness) {
-			h.r.SetClosing(testWS, &CloseBlocked{Reason: "turn_in_flight", Detail: "a turn is in flight"})
-		}, "closing"},
+		{"finishing", func(_ *testing.T, h *harness) {
+			h.r.SetFinishing(testWS, &FinishBlocked{Reason: "turn_in_flight", Detail: "a turn is in flight"})
+		}, "finishing"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

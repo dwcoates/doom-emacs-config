@@ -89,7 +89,7 @@ func (r *resolver) rung(claim ladder.Claim, s *wsState, log dlog.Logger) *fronte
 		return r.starting(s, log)
 	case ladder.NetworkFault:
 		return r.networkFault(s, log)
-	case ladder.Closing:
+	case ladder.Finishing:
 		return r.closing(s, log)
 	case ladder.MergeFailed:
 		return r.mergeFailed(s, log)
@@ -947,7 +947,7 @@ func statusName(status *frontendv1.FooterStatus) string {
 	case *frontendv1.FooterStatus_Starting:
 		return "starting"
 	case *frontendv1.FooterStatus_Finishing:
-		return "closing"
+		return "finishing"
 	case *frontendv1.FooterStatus_Loading:
 		return "loading"
 	case *frontendv1.FooterStatus_Updating:

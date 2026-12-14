@@ -398,13 +398,13 @@ func TestTheStandingFinishComposesEveryBlocker(t *testing.T) {
 		wantDetail string
 	}{
 		{name: "nothing blocks", waits: FinishWaits{}},
-		{name: "a quietness blocker", waits: FinishWaits{Blocked: &footer.CloseBlocked{Reason: "held_prompts", Detail: "1 held prompts have not been delivered"}},
+		{name: "a quietness blocker", waits: FinishWaits{Blocked: &footer.FinishBlocked{Reason: "held_prompts", Detail: "1 held prompts have not been delivered"}},
 			wantReason: "held_prompts", wantDetail: "waiting to finish: 1 held prompts have not been delivered"},
 		{name: "open children", waits: FinishWaits{Family: &wsm.HasOpenChildrenError{Children: []wsm.FamilyRef{{Name: "a"}, {Name: "b"}}}},
 			wantReason: "open_children", wantDetail: "waiting to finish: its open children have not finished: a, b"},
 		{name: "a workspace landing into it", waits: FinishWaits{Family: landing},
 			wantReason: "open_children", wantDetail: "waiting to finish: the workspaces landing into it have not finished: lander"},
-		{name: "both", waits: FinishWaits{Blocked: &footer.CloseBlocked{Reason: "live_work", Detail: "work is live"}, Family: &wsm.HasOpenChildrenError{Children: []wsm.FamilyRef{{Name: "a"}}}},
+		{name: "both", waits: FinishWaits{Blocked: &footer.FinishBlocked{Reason: "live_work", Detail: "work is live"}, Family: &wsm.HasOpenChildrenError{Children: []wsm.FamilyRef{{Name: "a"}}}},
 			wantReason: "live_work", wantDetail: "waiting to finish: work is live; its open children have not finished: a"},
 	}
 	for _, tt := range tests {
@@ -429,7 +429,7 @@ func TestTheStandingFinishComposesEveryBlocker(t *testing.T) {
 func TestTheFinishWaitsOnTheWireCarryEveryBlocker(t *testing.T) {
 	// Arrange
 	waits := FinishWaits{
-		Blocked: &footer.CloseBlocked{TurnInFlight: true, LiveWork: 2, HeldPrompts: 1, MergeQueued: true, Detail: "busy"},
+		Blocked: &footer.FinishBlocked{TurnInFlight: true, LiveWork: 2, HeldPrompts: 1, MergeQueued: true, Detail: "busy"},
 		Family:  errOpenChildren,
 	}
 
@@ -480,7 +480,7 @@ func TestTheBlockedRefusalAndTheStandingFinishCarryTheSameEvidence(t *testing.T)
 	f := newFixture(t)
 	f.workspace("w1", t.TempDir())
 	f.db.held["w1"] = []wsm.HeldPrompt{{Turn: "held-1"}}
-	blocked := &footer.CloseBlocked{HeldPrompts: 1, Detail: "1 held prompts have not been delivered; release or drop them first", Reason: "held_prompts"}
+	blocked := &footer.FinishBlocked{HeldPrompts: 1, Detail: "1 held prompts have not been delivered; release or drop them first", Reason: "held_prompts"}
 
 	// Act
 	err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered)

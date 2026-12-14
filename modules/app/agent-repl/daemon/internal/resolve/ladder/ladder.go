@@ -155,8 +155,8 @@ const (
 	Starting Claim = "starting"
 	// NetworkFault is this machine unable to reach the network.
 	NetworkFault Claim = "network_fault"
-	// Closing is a refused close.
-	Closing Claim = "closing"
+	// Finishing is a refused or standing finish.
+	Finishing Claim = "finishing"
 	// VendorFault is the vendor unable to serve while agent-repl serves.
 	VendorFault Claim = "vendor_fault"
 	// MergeFailed is a failed merge.
@@ -187,7 +187,7 @@ const Inactive Claim = "inactive"
 // Order is the ladder, strongest claim first. It is the ONE statement of the
 // precedence; the package comment explains every position.
 var Order = []Claim{
-	Merging, AgentReplFault, Starting, NetworkFault, Closing, VendorFault,
+	Merging, AgentReplFault, Starting, NetworkFault, Finishing, VendorFault,
 	MergeFailed, Merged, Degraded, Waiting, Thinking, DaemonImpaired, Idle,
 }
 

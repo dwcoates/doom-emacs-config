@@ -542,7 +542,7 @@ type wsState struct {
 	// merge is what the merge orchestrator last told the footer.
 	merge MergeFacts
 	// closing is the standing close refusal, nil when no close is blocked.
-	closing *CloseBlocked
+	closing *FinishBlocked
 	// closingAt is when the standing refusal began standing.
 	closingAt time.Time
 	// startFailed is the standing bring-up failure, nil when none stands. It

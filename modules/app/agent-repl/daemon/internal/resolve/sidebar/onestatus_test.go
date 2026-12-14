@@ -568,8 +568,8 @@ func TestTheFooterAndTheRosterAgreeWhereTheWalkNeverReaches(t *testing.T) {
 			s.ackedTurn()
 			s.footer.SetColdGate(theWS, footer.ColdGate{Standing: true, Cost: footer.FiguredLine{Lead: "cold"}})
 		}},
-		{name: "a refused close", wantFooter: "closing/blocked", want: "closing", apply: func(t *testing.T, s *surfaces) {
-			s.footer.SetClosing(theWS, &footer.CloseBlocked{Reason: "held_prompts", Detail: "a prompt is held"})
+		{name: "a refused close", wantFooter: "finishing/blocked", want: "finishing", apply: func(t *testing.T, s *surfaces) {
+			s.footer.SetFinishing(theWS, &footer.FinishBlocked{Reason: "held_prompts", Detail: "a prompt is held"})
 		}},
 		{name: "a daemon-scoped fault", wantFooter: "agent_repl_fault/daemon_impaired", want: "daemon_impaired", apply: func(t *testing.T, s *surfaces) {
 			s.footer.OpenFault("", footerFault(t, "fault-1", health.KindWsmReadOnly, true))

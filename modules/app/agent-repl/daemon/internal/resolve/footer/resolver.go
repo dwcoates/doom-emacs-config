@@ -1023,8 +1023,8 @@ func (r *resolver) SetStateUnreported(ws ids.WorkspaceID, unreported bool) {
 		dlog.Context{"unreported": unreported}, func(s *wsState) { s.stateUnreported = unreported })
 }
 
-// SetClosing installs a close refusal.
-func (r *resolver) SetClosing(ws ids.WorkspaceID, blocked *CloseBlocked) {
+// SetFinishing installs a close refusal.
+func (r *resolver) SetFinishing(ws ids.WorkspaceID, blocked *FinishBlocked) {
 	ctx := dlog.Context{"blocked": blocked != nil}
 	if blocked != nil {
 		ctx["reason"] = blocked.Reason

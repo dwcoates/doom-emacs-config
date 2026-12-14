@@ -25,7 +25,7 @@ const opStandingFinish = "daemon.workspace.standing_finish"
 // what lets a finish stand (agentrepl.v1.FinishWorkspaceDelivered.stand).
 type FinishWaits struct {
 	// Blocked is the quietness evidence, nil while the workspace is quiet.
-	Blocked *footer.CloseBlocked
+	Blocked *footer.FinishBlocked
 	// Family is the open children and workspaces landing into it, nil while
 	// it has none.
 	Family *wsm.HasOpenChildrenError
@@ -37,11 +37,11 @@ func (w FinishWaits) None() bool { return w.Blocked == nil && w.Family == nil }
 // standing is the footer's standing finish state over W: the quietness
 // evidence, marked standing, with one composed sentence over every blocker.
 // Nil when nothing blocks.
-func (w FinishWaits) standing() *footer.CloseBlocked {
+func (w FinishWaits) standing() *footer.FinishBlocked {
 	if w.None() {
 		return nil
 	}
-	out := footer.CloseBlocked{Reason: "open_children", Standing: true}
+	out := footer.FinishBlocked{Reason: "open_children", Standing: true}
 	var parts []string
 	if w.Blocked != nil {
 		out = *w.Blocked
@@ -80,7 +80,7 @@ func (w FinishWaits) Proto() *agentreplv1.WorkspaceFinishWaits {
 // evidence, which the `blocked` refusal (refuseBlockedFinish) and a standing
 // finish's waits (FinishWaits.Proto) both carry, so the two can never say it
 // differently.
-func finishBlockedProto(b *footer.CloseBlocked) *agentreplv1.WorkspaceFinishBlocked {
+func finishBlockedProto(b *footer.FinishBlocked) *agentreplv1.WorkspaceFinishBlocked {
 	return &agentreplv1.WorkspaceFinishBlocked{
 		TurnInFlight: b.TurnInFlight, LiveWork: b.LiveWork, HeldPrompts: b.HeldPrompts,
 		MergeQueued: b.MergeQueued, Summary: b.Detail,
@@ -198,7 +198,7 @@ func (v *verbs) standFinish(ctx context.Context, log dlog.Logger, ws ids.Workspa
 		log.Error(opStandingFinish, "could not register the standing finish request", dlog.Context{"by": string(by), "outcome": outcome.String(), "cause": err.Error()})
 		return fmt.Errorf("finish %q: register the standing finish request: %w", ws, err)
 	}
-	v.deps.Footer.SetClosing(ws, waits.standing())
+	v.deps.Footer.SetFinishing(ws, waits.standing())
 	log.Info(opStandingFinish, "the finish stands; the daemon finishes the workspace once nothing blocks it", dlog.Context{
 		"by": string(by), "outcome": outcome.String(), "waits_on": waitsOn(waits)})
 	v.deps.StandingFinishes.Reconsider(ws)
@@ -242,7 +242,7 @@ func (v *verbs) ReconsiderFinishRequest(ctx context.Context, ws ids.WorkspaceID)
 		return err
 	}
 	if !waits.None() {
-		v.deps.Footer.SetClosing(ws, waits.standing())
+		v.deps.Footer.SetFinishing(ws, waits.standing())
 		log.Info(opStandingFinish, "the standing finish still waits", dlog.Context{"waits_on": waitsOn(waits)})
 		return nil
 	}
@@ -267,7 +267,7 @@ func (v *verbs) ReconsiderFinishRequest(ctx context.Context, ws ids.WorkspaceID)
 	if err != nil {
 		return err
 	}
-	v.deps.Footer.SetClosing(ws, waits.standing())
+	v.deps.Footer.SetFinishing(ws, waits.standing())
 	return nil
 }
 
@@ -325,7 +325,7 @@ func (v *verbs) WithdrawFinishRequest(ctx context.Context, ws ids.WorkspaceID, b
 		log.Debug(opStandingFinish, "no finish request stood to withdraw", dlog.Context{"withdrawn_by": string(by)})
 		return false, nil
 	}
-	v.deps.Footer.SetClosing(ws, nil)
+	v.deps.Footer.SetFinishing(ws, nil)
 	log.Info(opStandingFinish, "withdrew the standing finish request; the workspace stays open", dlog.Context{"withdrawn_by": string(by)})
 	return true, nil
 }

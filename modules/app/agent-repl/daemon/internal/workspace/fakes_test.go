@@ -3320,7 +3320,7 @@ type fakeFooter struct {
 	mainAgents   []string
 	historyPages []int
 
-	closing      map[ids.WorkspaceID]*footer.CloseBlocked
+	closing      map[ids.WorkspaceID]*footer.FinishBlocked
 	closingSet   int
 	coldGates    map[ids.WorkspaceID]footer.ColdGate
 	interrupting map[ids.WorkspaceID]bool
@@ -3385,14 +3385,14 @@ func (f *fakeFooter) OnHistoryPage(_ ids.WorkspaceID, _ *conversationv1.AgentId,
 
 func newFakeFooter() *fakeFooter {
 	return &fakeFooter{
-		closing:      map[ids.WorkspaceID]*footer.CloseBlocked{},
+		closing:      map[ids.WorkspaceID]*footer.FinishBlocked{},
 		coldGates:    map[ids.WorkspaceID]footer.ColdGate{},
 		interrupting: map[ids.WorkspaceID]bool{},
 		startFailed:  map[ids.WorkspaceID]*footer.StartFailed{},
 	}
 }
 
-func (f *fakeFooter) SetClosing(ws ids.WorkspaceID, blocked *footer.CloseBlocked) {
+func (f *fakeFooter) SetFinishing(ws ids.WorkspaceID, blocked *footer.FinishBlocked) {
 	f.closing[ws] = blocked
 	f.closingSet++
 }

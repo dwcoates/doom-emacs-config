@@ -2527,12 +2527,12 @@ message RosterRow {
     // the turn's end, or a new turn opening.
     RosterRowStatusApiRetrying api_retrying = 39;
 
-    // A close of this workspace was refused because the workspace is not
-    // quiet: a turn in flight, live detached work, held prompts or a queued
-    // merge. BLUE, the same coarse claim as the footer's `closing` status;
-    // the footer's activity line names what blocked the close. It stands
-    // until the refusal is cleared.
-    RosterRowStatusClosing closing = 53;
+    // A delivered or abandoned finish of this workspace was refused, or
+    // stands, because the workspace is not quiet: a turn in flight, live
+    // detached work, held prompts or a queued merge. BLUE, the same coarse
+    // claim as the footer's `finishing` status; the footer's activity line
+    // names what blocks the finish. It stands until the refusal is cleared.
+    RosterRowStatusFinishing finishing = 53;
     // The DAEMON is impaired: a fault in agent-repl's own process (its
     // state store read-only, its log sink poisoned, its state unreadable, a
     // successor that would not start) leaves it unable to serve this
@@ -3245,8 +3245,8 @@ message RosterRowStatusTurnDied {}
 // The vendor is retrying a failed mid-turn call.
 message RosterRowStatusApiRetrying {}
 
-// The row's status while a close of the workspace stands refused.
-message RosterRowStatusClosing {}
+// The row's status while a finish of the workspace stands refused or waits.
+message RosterRowStatusFinishing {}
 // The row's status while the daemon itself cannot serve the workspace.
 message RosterRowStatusDaemonImpaired {}
 // The row's status while the session waits on an interrupt landing.

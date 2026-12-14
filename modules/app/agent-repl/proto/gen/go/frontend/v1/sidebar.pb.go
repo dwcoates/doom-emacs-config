@@ -10025,7 +10025,7 @@ type RosterRow struct {
 	//	*RosterRow_None
 	//	*RosterRow_Inactive
 	//	*RosterRow_ApiRetrying
-	//	*RosterRow_Closing
+	//	*RosterRow_Finishing
 	//	*RosterRow_DaemonImpaired
 	//	*RosterRow_Waiting
 	//	*RosterRow_ColdGate
@@ -10535,10 +10535,10 @@ func (x *RosterRow) GetApiRetrying() *RosterRowStatusApiRetrying {
 	return nil
 }
 
-func (x *RosterRow) GetClosing() *RosterRowStatusClosing {
+func (x *RosterRow) GetFinishing() *RosterRowStatusFinishing {
 	if x != nil {
-		if x, ok := x.Status.(*RosterRow_Closing); ok {
-			return x.Closing
+		if x, ok := x.Status.(*RosterRow_Finishing); ok {
+			return x.Finishing
 		}
 	}
 	return nil
@@ -10833,13 +10833,13 @@ type RosterRow_ApiRetrying struct {
 	ApiRetrying *RosterRowStatusApiRetrying `protobuf:"bytes,39,opt,name=api_retrying,json=apiRetrying,proto3,oneof"`
 }
 
-type RosterRow_Closing struct {
-	// A close of this workspace was refused because the workspace is not
-	// quiet: a turn in flight, live detached work, held prompts or a queued
-	// merge. BLUE, the same coarse claim as the footer's `closing` status;
-	// the footer's activity line names what blocked the close. It stands
-	// until the refusal is cleared.
-	Closing *RosterRowStatusClosing `protobuf:"bytes,53,opt,name=closing,proto3,oneof"`
+type RosterRow_Finishing struct {
+	// A delivered or abandoned finish of this workspace was refused, or
+	// stands, because the workspace is not quiet: a turn in flight, live
+	// detached work, held prompts or a queued merge. BLUE, the same coarse
+	// claim as the footer's `finishing` status; the footer's activity line
+	// names what blocks the finish. It stands until the refusal is cleared.
+	Finishing *RosterRowStatusFinishing `protobuf:"bytes,53,opt,name=finishing,proto3,oneof"`
 }
 
 type RosterRow_DaemonImpaired struct {
@@ -10929,7 +10929,7 @@ func (*RosterRow_Inactive) isRosterRow_Status() {}
 
 func (*RosterRow_ApiRetrying) isRosterRow_Status() {}
 
-func (*RosterRow_Closing) isRosterRow_Status() {}
+func (*RosterRow_Finishing) isRosterRow_Status() {}
 
 func (*RosterRow_DaemonImpaired) isRosterRow_Status() {}
 
@@ -14516,27 +14516,27 @@ func (*RosterRowStatusApiRetrying) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{225}
 }
 
-// The row's status while a close of the workspace stands refused.
-type RosterRowStatusClosing struct {
+// The row's status while a finish of the workspace stands refused or waits.
+type RosterRowStatusFinishing struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *RosterRowStatusClosing) Reset() {
-	*x = RosterRowStatusClosing{}
+func (x *RosterRowStatusFinishing) Reset() {
+	*x = RosterRowStatusFinishing{}
 	mi := &file_frontend_v1_sidebar_proto_msgTypes[226]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *RosterRowStatusClosing) String() string {
+func (x *RosterRowStatusFinishing) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*RosterRowStatusClosing) ProtoMessage() {}
+func (*RosterRowStatusFinishing) ProtoMessage() {}
 
-func (x *RosterRowStatusClosing) ProtoReflect() protoreflect.Message {
+func (x *RosterRowStatusFinishing) ProtoReflect() protoreflect.Message {
 	mi := &file_frontend_v1_sidebar_proto_msgTypes[226]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -14548,8 +14548,8 @@ func (x *RosterRowStatusClosing) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use RosterRowStatusClosing.ProtoReflect.Descriptor instead.
-func (*RosterRowStatusClosing) Descriptor() ([]byte, []int) {
+// Deprecated: Use RosterRowStatusFinishing.ProtoReflect.Descriptor instead.
+func (*RosterRowStatusFinishing) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{226}
 }
 
@@ -15802,7 +15802,7 @@ const file_frontend_v1_sidebar_proto_rawDesc = "" +
 	"workspaces\x18\x01 \x01(\rR\n" +
 	"workspaces\"!\n" +
 	"\vRosterLabel\x12\x12\n" +
-	"\x04text\x18\x01 \x01(\tR\x04text\"\x9e'\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\"\xa4'\n" +
 	"\tRosterRow\x12=\n" +
 	"\tworkspace\x18\x01 \x01(\v2\x1f.frontend.v1.RosterRowWorkspaceR\tworkspace\x12B\n" +
 	"\tattention\x18  \x01(\v2\x1f.frontend.v1.RosterRowAttentionH\x01R\tattention\x88\x01\x01\x129\n" +
@@ -15874,8 +15874,8 @@ const file_frontend_v1_sidebar_proto_rawDesc = "" +
 	"\x06merged\x18\x18 \x01(\v2\".frontend.v1.RosterRowStatusMergedH\x00R\x06merged\x126\n" +
 	"\x04none\x18\x19 \x01(\v2 .frontend.v1.RosterRowStatusNoneH\x00R\x04none\x12B\n" +
 	"\binactive\x18\x1a \x01(\v2$.frontend.v1.RosterRowStatusInactiveH\x00R\binactive\x12L\n" +
-	"\fapi_retrying\x18' \x01(\v2'.frontend.v1.RosterRowStatusApiRetryingH\x00R\vapiRetrying\x12?\n" +
-	"\aclosing\x185 \x01(\v2#.frontend.v1.RosterRowStatusClosingH\x00R\aclosing\x12U\n" +
+	"\fapi_retrying\x18' \x01(\v2'.frontend.v1.RosterRowStatusApiRetryingH\x00R\vapiRetrying\x12E\n" +
+	"\tfinishing\x185 \x01(\v2%.frontend.v1.RosterRowStatusFinishingH\x00R\tfinishing\x12U\n" +
 	"\x0fdaemon_impaired\x186 \x01(\v2*.frontend.v1.RosterRowStatusDaemonImpairedH\x00R\x0edaemonImpaired\x12?\n" +
 	"\awaiting\x187 \x01(\v2#.frontend.v1.RosterRowStatusWaitingH\x00R\awaiting\x12C\n" +
 	"\tcold_gate\x18= \x01(\v2$.frontend.v1.RosterRowStatusColdGateH\x00R\bcoldGate\x127\n" +
@@ -16068,8 +16068,8 @@ const file_frontend_v1_sidebar_proto_rawDesc = "" +
 	"\x18RosterRowStatusIdleAsync\"\x1e\n" +
 	"\x1cRosterRowStatusVendorBlocked\"\x19\n" +
 	"\x17RosterRowStatusTurnDied\"\x1c\n" +
-	"\x1aRosterRowStatusApiRetrying\"\x18\n" +
-	"\x16RosterRowStatusClosing\"\x1f\n" +
+	"\x1aRosterRowStatusApiRetrying\"\x1a\n" +
+	"\x18RosterRowStatusFinishing\"\x1f\n" +
 	"\x1dRosterRowStatusDaemonImpaired\"\x18\n" +
 	"\x16RosterRowStatusWaiting\"\x19\n" +
 	"\x17RosterRowStatusColdGate\"\x15\n" +
@@ -16334,7 +16334,7 @@ var file_frontend_v1_sidebar_proto_goTypes = []any{
 	(*RosterRowStatusVendorBlocked)(nil),           // 223: frontend.v1.RosterRowStatusVendorBlocked
 	(*RosterRowStatusTurnDied)(nil),                // 224: frontend.v1.RosterRowStatusTurnDied
 	(*RosterRowStatusApiRetrying)(nil),             // 225: frontend.v1.RosterRowStatusApiRetrying
-	(*RosterRowStatusClosing)(nil),                 // 226: frontend.v1.RosterRowStatusClosing
+	(*RosterRowStatusFinishing)(nil),               // 226: frontend.v1.RosterRowStatusFinishing
 	(*RosterRowStatusDaemonImpaired)(nil),          // 227: frontend.v1.RosterRowStatusDaemonImpaired
 	(*RosterRowStatusWaiting)(nil),                 // 228: frontend.v1.RosterRowStatusWaiting
 	(*RosterRowStatusColdGate)(nil),                // 229: frontend.v1.RosterRowStatusColdGate
@@ -16598,7 +16598,7 @@ var file_frontend_v1_sidebar_proto_depIdxs = []int32{
 	241, // 233: frontend.v1.RosterRow.none:type_name -> frontend.v1.RosterRowStatusNone
 	242, // 234: frontend.v1.RosterRow.inactive:type_name -> frontend.v1.RosterRowStatusInactive
 	225, // 235: frontend.v1.RosterRow.api_retrying:type_name -> frontend.v1.RosterRowStatusApiRetrying
-	226, // 236: frontend.v1.RosterRow.closing:type_name -> frontend.v1.RosterRowStatusClosing
+	226, // 236: frontend.v1.RosterRow.finishing:type_name -> frontend.v1.RosterRowStatusFinishing
 	227, // 237: frontend.v1.RosterRow.daemon_impaired:type_name -> frontend.v1.RosterRowStatusDaemonImpaired
 	228, // 238: frontend.v1.RosterRow.waiting:type_name -> frontend.v1.RosterRowStatusWaiting
 	229, // 239: frontend.v1.RosterRow.cold_gate:type_name -> frontend.v1.RosterRowStatusColdGate
@@ -16817,7 +16817,7 @@ func file_frontend_v1_sidebar_proto_init() {
 		(*RosterRow_None)(nil),
 		(*RosterRow_Inactive)(nil),
 		(*RosterRow_ApiRetrying)(nil),
-		(*RosterRow_Closing)(nil),
+		(*RosterRow_Finishing)(nil),
 		(*RosterRow_DaemonImpaired)(nil),
 		(*RosterRow_Waiting)(nil),
 		(*RosterRow_ColdGate)(nil),

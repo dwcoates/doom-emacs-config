@@ -174,7 +174,7 @@ func projectArm(status *frontendv1.FooterStatus, log dlog.Logger) string {
 	case *frontendv1.FooterStatus_NetworkFault:
 		return "network_fault"
 	case *frontendv1.FooterStatus_Finishing:
-		return "closing"
+		return "finishing"
 	case *frontendv1.FooterStatus_VendorFault:
 		return vendorFaultArm(arm.VendorFault)
 	case *frontendv1.FooterStatus_Degraded:
@@ -526,9 +526,9 @@ func setStatus(row *frontendv1.RosterRow, arm string, log dlog.Logger) {
 	case "none":
 		log.Debug("daemon.sidebar.status_decision", "selected a roster status branch: case \"none\"", dlog.Context{"function": "status", "branch": "case \"none\""})
 		row.Status = &frontendv1.RosterRow_None{None: &frontendv1.RosterRowStatusNone{}}
-	case "closing":
-		log.Debug("daemon.sidebar.status_decision", "selected a roster status branch: case \"closing\"", dlog.Context{"function": "status", "branch": "case \"closing\""})
-		row.Status = &frontendv1.RosterRow_Closing{Closing: &frontendv1.RosterRowStatusClosing{}}
+	case "finishing":
+		log.Debug("daemon.sidebar.status_decision", "selected a roster status branch: case \"finishing\"", dlog.Context{"function": "status", "branch": "case \"finishing\""})
+		row.Status = &frontendv1.RosterRow_Finishing{Finishing: &frontendv1.RosterRowStatusFinishing{}}
 	case "daemon_impaired":
 		log.Debug("daemon.sidebar.status_decision", "selected a roster status branch: case \"daemon_impaired\"", dlog.Context{"function": "status", "branch": "case \"daemon_impaired\""})
 		row.Status = &frontendv1.RosterRow_DaemonImpaired{DaemonImpaired: &frontendv1.RosterRowStatusDaemonImpaired{}}

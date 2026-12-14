@@ -858,7 +858,7 @@ func TestFinishLeavesTheTreeAsItsOutcomeSays(t *testing.T) {
 			f := newFixture(t)
 			ws := f.workspace("w1", t.TempDir())
 			f.git.dirty = tt.dirty
-			f.footer.closing["w1"] = &footer.CloseBlocked{Reason: "held_prompts", Detail: "earlier refusal"}
+			f.footer.closing["w1"] = &footer.FinishBlocked{Reason: "held_prompts", Detail: "earlier refusal"}
 
 			// Act.
 			err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, tt.outcome)

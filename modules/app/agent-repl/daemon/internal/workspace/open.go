@@ -132,7 +132,7 @@ func (v *verbs) Open(ctx context.Context, ws ids.WorkspaceID, progress OpenProgr
 
 	// A close refusal is drawn in the footer; re-opening retires it, because
 	// the state it described is gone.
-	v.deps.Footer.SetClosing(ws, nil)
+	v.deps.Footer.SetFinishing(ws, nil)
 
 	// The build-staleness check belongs to the mount: a workspace coming up
 	// against a shim older than the installed build goes to the bounce
@@ -178,15 +178,15 @@ func (v *verbs) Open(ctx context.Context, ws ids.WorkspaceID, progress OpenProgr
 // carries all four counts as evidence (WorkspaceFinishBlocked, landing 7) and
 // the footer draws the same composed sentence, so the check answers the whole
 // picture and the ORDER below only decides which one the sentence leads with.
-func (v *verbs) closeBlocker(ctx context.Context, ws ids.WorkspaceID) (*footer.CloseBlocked, error) {
+func (v *verbs) closeBlocker(ctx context.Context, ws ids.WorkspaceID) (*footer.FinishBlocked, error) {
 	return v.blockedClose(ctx, ws, false)
 }
 
 // blockedClose is closeBlocker's judgment. OWNTURN discounts the turn in
 // flight: a workspace closing itself asks from inside that turn, so the turn
 // is never what blocks its close (CloseSelf).
-func (v *verbs) blockedClose(ctx context.Context, ws ids.WorkspaceID, ownTurn bool) (*footer.CloseBlocked, error) {
-	blocked := footer.CloseBlocked{}
+func (v *verbs) blockedClose(ctx context.Context, ws ids.WorkspaceID, ownTurn bool) (*footer.FinishBlocked, error) {
+	blocked := footer.FinishBlocked{}
 	var liveDetail string
 	if running, live := v.deps.Freeness(ws); live {
 		blocked.TurnInFlight = running.Turn != nil && !ownTurn

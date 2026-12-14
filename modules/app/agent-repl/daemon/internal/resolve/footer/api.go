@@ -178,9 +178,9 @@ const (
 	FailedHook MergeFailedArea = "hook"
 )
 
-// CloseBlocked is why a close was refused: a close requires quiet, and the
+// FinishBlocked is why a close was refused: a close requires quiet, and the
 // refusal MANIFESTS IN THE FOOTER rather than only in the rpc's answer.
-type CloseBlocked struct {
+type FinishBlocked struct {
 	// Reason names what is not quiet: "turn_in_flight", "live_work",
 	// "held_prompts", "merge_queued", or, for a standing close request alone,
 	// "open_children".
@@ -520,8 +520,8 @@ type Resolver interface {
 	// after a failed handover has not re-reported its session state: the
 	// degraded rung, drawn `degraded · state_unreported`.
 	SetStateUnreported(ws ids.WorkspaceID, unreported bool)
-	// SetClosing installs a close refusal, nil to clear it.
-	SetClosing(ws ids.WorkspaceID, blocked *CloseBlocked)
+	// SetFinishing installs a close refusal, nil to clear it.
+	SetFinishing(ws ids.WorkspaceID, blocked *FinishBlocked)
 	// SetColdGate installs the standing cold gate.
 	SetColdGate(ws ids.WorkspaceID, gate ColdGate)
 	// SetColdGateAnswer installs the gate answer in flight, nil to clear it.

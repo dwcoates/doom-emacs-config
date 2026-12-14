@@ -93,7 +93,7 @@ func (v *verbs) finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCau
 // footer's finish-blocked state is retired, the finish is recorded, the
 // workspace's log sinks are evicted, and the roster is republished.
 func (v *verbs) recordFinished(ctx context.Context, log dlog.Logger, record wsm.Workspace, outcome wsm.FinishOutcome) {
-	v.deps.Footer.SetClosing(record.ID, nil)
+	v.deps.Footer.SetFinishing(record.ID, nil)
 
 	// THE FINISH IS RECORDED BEFORE THE SINKS ARE EVICTED. This logger writes
 	// through the workspace's own durable sink, and eviction releases exactly
@@ -242,8 +242,8 @@ func isFinishRefusal(err error) bool {
 
 // refuseBlockedFinish stands BLOCKED in the footer and answers the finish's
 // `blocked` refusal.
-func (v *verbs) refuseBlockedFinish(log dlog.Logger, ws ids.WorkspaceID, blocked *footer.CloseBlocked) error {
-	v.deps.Footer.SetClosing(ws, blocked)
+func (v *verbs) refuseBlockedFinish(log dlog.Logger, ws ids.WorkspaceID, blocked *footer.FinishBlocked) error {
+	v.deps.Footer.SetFinishing(ws, blocked)
 	// `blocked` IS A LANDED FinishWorkspaceError ARM, so this refusal is an
 	// ordinary answer the client reads, not a warning.
 	log.Info(opFinish, "refused a finish that is not quiet", dlog.Context{
