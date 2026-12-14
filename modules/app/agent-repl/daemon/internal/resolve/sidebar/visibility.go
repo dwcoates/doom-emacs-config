@@ -179,6 +179,7 @@ func (r *resolver) visibilityInputs(spaces []openNode, rc rowContext, arms map[i
 			Working:      workingArms[arm],
 			Unviewed:     isTurnEndArm(arm) && !s.viewed(),
 			MergeWaiting: arm == mergeWaitingArm,
+			Evicted:      rc.queue.evicted(id),
 			Starting:     arm == startingArm || arm == noSessionYetArm,
 			TopPriority:  topPriority[id],
 			AlwaysShown:  alwaysShown[id],

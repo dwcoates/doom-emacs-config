@@ -285,6 +285,39 @@ func TestTheMergeQueueHeaderCarriesWhenTheLastMergeLanded(t *testing.T) {
 	}
 }
 
+func TestAFoldedQueueStillShowsItsEvictedMember(t *testing.T) {
+	tests := []struct {
+		name   string
+		folded bool
+		ws     ids.WorkspaceID
+		want   string
+	}{
+		{name: "a folded queue keeps its evicted member visible", folded: true, ws: "w-evicted", want: "unselected_visible"},
+		{name: "an unfolded queue shows its evicted member", folded: false, ws: "w-evicted", want: "unselected_visible"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			f := newQueueFixture()
+			for i, ws := range f.reg.Workspaces {
+				if ws.ID == f.lead {
+					f.reg.Workspaces[i].ChildrenFolded = tt.folded
+				}
+			}
+			r.SetRegistry(f.reg)
+
+			// Act
+			queueAll(r, nil)
+
+			// Assert
+			if got := visibilities(t, r)[string(tt.ws)]; got != tt.want {
+				t.Fatalf("visibility of %s = %s, want %s", tt.ws, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestAnEmptyMergeQueueIsDrawnAsItsHeaderAlone(t *testing.T) {
 	tests := []struct {
 		name    string

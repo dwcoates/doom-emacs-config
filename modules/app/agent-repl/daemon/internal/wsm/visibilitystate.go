@@ -95,6 +95,9 @@ type VisibilityInput struct {
 	// arm `merge_queued`): it is not visible, whatever else holds but the
 	// selection (owner request, 2026-12-04).
 	MergeWaiting bool
+	// Evicted reports whether its merge stands off its queue, drawn with the
+	// word "evicted" in the merge queue's space: a fold never hides it.
+	Evicted bool
 	// Starting reports whether its session is booting or not yet created: the
 	// grey initializing mark (roster arm `init`) or the gap before it (`none`).
 	Starting bool
@@ -125,6 +128,10 @@ const (
 	// ReasonMergeWaiting is an Open workspace whose own merge waits in a
 	// merge queue, covered or not: not visible (owner request, 2026-12-04).
 	ReasonMergeWaiting
+	// ReasonCoveredEvicted is a covered Open workspace whose merge stands off
+	// its queue (marked evicted in the merge queue's space): visible, so a
+	// folded queue still shows it.
+	ReasonCoveredEvicted
 	// ReasonCovered is an Open workspace a fold covers with nothing that
 	// keeps it visible: not visible.
 	ReasonCovered
@@ -154,7 +161,7 @@ const (
 // VisibilityReasonsAll is every reason, in precedence order, for a caller
 // that states a value for each (a gauge set to 0 for a reason none holds).
 var VisibilityReasonsAll = []VisibilityReason{
-	ReasonNotOpen, ReasonMergeWaiting, ReasonCovered, ReasonSelected, ReasonUncovered, ReasonCoveredWorking,
+	ReasonNotOpen, ReasonMergeWaiting, ReasonCoveredEvicted, ReasonCovered, ReasonSelected, ReasonUncovered, ReasonCoveredWorking,
 	ReasonCoveredUnviewed, ReasonCoveredStarting, ReasonCoveredTopPriority, ReasonCoveredAlwaysShown, ReasonParentOfVisible,
 }
 
@@ -165,6 +172,8 @@ func (r VisibilityReason) String() string {
 		return "not_open"
 	case ReasonMergeWaiting:
 		return "merge_waiting"
+	case ReasonCoveredEvicted:
+		return "covered_evicted"
 	case ReasonCovered:
 		return "covered"
 	case ReasonSelected:
@@ -196,7 +205,7 @@ func (r VisibilityReason) Visibility() Visibility {
 	case ReasonSelected:
 		return Selected
 	case ReasonUncovered, ReasonCoveredWorking, ReasonCoveredUnviewed, ReasonCoveredStarting,
-		ReasonCoveredTopPriority, ReasonCoveredAlwaysShown, ReasonParentOfVisible:
+		ReasonCoveredTopPriority, ReasonCoveredAlwaysShown, ReasonCoveredEvicted, ReasonParentOfVisible:
 		return UnselectedVisible
 	default:
 		panic(fmt.Sprintf("wsm: visibility reason %d decides no visibility", int(r)))
@@ -209,6 +218,8 @@ func ownReason(in VisibilityInput) VisibilityReason {
 	switch {
 	case !in.Open:
 		return ReasonNotOpen
+	case in.Evicted && in.Covered:
+		return ReasonCoveredEvicted
 	case in.MergeWaiting:
 		return ReasonMergeWaiting
 	case !in.Covered:
@@ -234,6 +245,8 @@ func ownReason(in VisibilityInput) VisibilityReason {
 //   - only an Open workspace can be visible;
 //   - one whose own merge waits in a merge queue (MergeWaiting) is not
 //     visible, covered or not, unless it is the selection;
+//   - one a fold covers whose merge stands off its queue (Evicted) is visible,
+//     even if its own merge would otherwise wait;
 //   - an Open workspace no fold covers is visible (every top-level workspace
 //     of an unfolded subsection, or of an unfolded section when it sits in no
 //     subsection, and every child of an uncovered, unfolded parent);
