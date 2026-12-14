@@ -72,6 +72,12 @@ func (v *verbs) purge(ctx context.Context, log dlog.Logger, record wsm.Workspace
 	}
 	defer release()
 	if err := v.deps.DB.OwePurge(ctx, ws, v.now()); err != nil {
+		// A WORKSPACE REOPENED since the pass read it is no longer finished:
+		// an answer, never a failure, and nothing is purged.
+		if errors.Is(err, wsm.ErrNotFinished) {
+			log.Info(opPurge, "the workspace was reopened before its purge; nothing was purged", nil)
+			return errReopened
+		}
 		log.Error(opPurge, "could not record the purge as owed; nothing was deleted", dlog.Context{"cause": err.Error()})
 		return fmt.Errorf("purge %q: record it owed: %w", ws, err)
 	}
@@ -123,6 +129,10 @@ func (v *verbs) childrenOf(ctx context.Context, ws ids.WorkspaceID) ([]ids.Works
 	}
 	return out, nil
 }
+
+// errReopened is purge's answer for a workspace reopened since the pass read
+// it: an expected race, never a failure.
+var errReopened = errors.New("workspace: reopened before its purge")
 
 // errHasChildren is purge's answer for a workspace other workspaces still
 // name as their parent: an expected wait, never a failure.
@@ -205,6 +215,7 @@ func (v *verbs) PurgeDue(ctx context.Context, now time.Time, skip func(ids.Works
 		switch {
 		case err == nil:
 			pass.Purged = append(pass.Purged, d.record.ID)
+		case errors.Is(err, errReopened):
 		case errors.Is(err, errHasChildren):
 			wsLog.Debug(opPurge, "the finished workspace is due, and waits for the workspaces that name it as their parent to be purged first", nil)
 		default:

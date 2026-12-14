@@ -734,6 +734,14 @@ func (s *store) writeTx(ctx context.Context, op string, fields dlog.Context, fn 
 			s.log.Debug(op, "the workspace's remote control is on; the park was refused", withError(fields, err))
 			return err
 		}
+		// A REOPEN OF A WORKSPACE BEING PURGED, or a purge of a workspace
+		// reopened since the purger read it, is the store answering that the
+		// two never both go ahead (OwePurge, Reopen); the caller states the
+		// refusal at its own level.
+		if errors.Is(err, ErrPurgeOwed) || errors.Is(err, ErrNotFinished) {
+			s.log.Debug(op, "the workspace's purge and its reopen met; the write was refused", withError(fields, err))
+			return err
+		}
 		if errors.Is(err, ErrHoldRetired) {
 			s.log.Debug(op, "the held prompt was retired; the write was refused", withError(fields, err))
 			return err

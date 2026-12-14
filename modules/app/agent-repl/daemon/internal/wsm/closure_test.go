@@ -184,8 +184,8 @@ func TestReopenRefusesAWorkspaceOwingAPurge(t *testing.T) {
 	if !errors.Is(err, ErrPurgeOwed) {
 		t.Fatalf("Reopen = %v, want ErrPurgeOwed", err)
 	}
-	if !loggedOperation(log, "daemon.wsm.reopen", "error") {
-		t.Fatalf("records = %v, want the refusal recorded", log.Records())
+	if !loggedOperation(log, "daemon.wsm.reopen", "debug") || loggedOperation(log, "daemon.wsm.reopen", "error") {
+		t.Fatalf("records = %v, want the refusal recorded at debug, the expected answer it is", log.Records())
 	}
 	got, readErr := s.Workspace(ctx, ws.ID)
 	if readErr != nil {

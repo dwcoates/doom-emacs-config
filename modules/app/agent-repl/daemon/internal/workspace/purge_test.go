@@ -609,3 +609,44 @@ func TestAFinishWakesThePurger(t *testing.T) {
 	default:
 	}
 }
+
+func TestPurgeOfAWorkspaceReopenedSinceItWasReadPurgesNothing(t *testing.T) {
+	// Arrange: the store refuses the owed mark of a row that is open again.
+	f := newFixture(t)
+	ws := finishedWorkspace(t, f, "w1", finishedAt)
+	f.db.oweNukeErr = wsm.ErrNotFinished
+
+	// Act
+	err := purgeOf(f, ws)
+
+	// Assert
+	if !errors.Is(err, errReopened) {
+		t.Fatalf("purge = %v, want errReopened", err)
+	}
+	if len(f.account.deletedProjects) != 0 || len(f.db.forgotten) != 0 {
+		t.Fatalf("deleted projects %v, forgotten %v; want nothing purged", f.account.deletedProjects, f.db.forgotten)
+	}
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opPurge, Message: "the workspace was reopened before its purge; nothing was purged"}); !ok {
+		t.Fatalf("records = %+v, want the reopen recorded at info", f.log.logger.Records())
+	}
+	for _, r := range f.log.logger.Records() {
+		if r.Level == dlog.LevelError {
+			t.Fatalf("records = %+v, want no error for a reopen", f.log.logger.Records())
+		}
+	}
+}
+
+func TestPurgeDueCountsAReopenedWorkspaceAsNoFailure(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	finishedWorkspace(t, f, "w1", finishedAt)
+	f.db.oweNukeErr = wsm.ErrNotFinished
+
+	// Act
+	pass, failures, err := f.verbs.PurgeDue(context.Background(), finishedAt.Add(PurgeAge+time.Hour), func(ids.WorkspaceID) bool { return false })
+
+	// Assert
+	if err != nil || len(failures) != 0 || len(pass.Purged) != 0 {
+		t.Fatalf("PurgeDue = (%+v, %v, %v), want nothing purged and no failure", pass, failures, err)
+	}
+}

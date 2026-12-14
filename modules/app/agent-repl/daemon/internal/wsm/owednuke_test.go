@@ -71,8 +71,8 @@ func TestOwePurgeRefusesAnOpenWorkspaceAndWritesNothing(t *testing.T) {
 	if !errors.Is(err, ErrNotFinished) {
 		t.Fatalf("OwePurge = %v, want ErrNotFinished", err)
 	}
-	if !loggedOperation(log, "daemon.wsm.owe_purge", "error") {
-		t.Fatalf("records = %v, want the refusal recorded", log.Records())
+	if !loggedOperation(log, "daemon.wsm.owe_purge", "debug") || loggedOperation(log, "daemon.wsm.owe_purge", "error") {
+		t.Fatalf("records = %v, want the refusal recorded at debug, the expected answer it is", log.Records())
 	}
 	if n := scalar[int](t, s, `SELECT count(*) FROM workspaces WHERE nuke_owed_at IS NOT NULL`); n != 0 {
 		t.Fatalf("rows owing a purge = %d, want nothing written", n)
