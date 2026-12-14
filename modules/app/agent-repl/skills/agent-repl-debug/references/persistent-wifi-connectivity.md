@@ -32,40 +32,38 @@ changes.
 
 ## 2. Known Wi-Fi versus the hotspot
 
-With the lid closed and the mode on, a saved network wins over the hotspot
-(source: `daemon/internal/persistentwifi/supersede.go`; design:
-`docs/protobuf-design/persistent-wifi.md` section 18). Read the
+With the lid closed and the mode on, a saved network in range is given
+macOS's auto-join for 30 seconds before the hotspot is joined (source:
+`daemon/internal/persistentwifi/supersede.go`; design:
+`docs/protobuf-design/persistent-wifi.md` section 18). agent-repl never joins
+a saved network itself: the saved passwords sit in the System keychain, which
+only airportd reads without an admin prompt, so a join asked with no password
+(CoreWLAN's `associate`, or `networksetup -setairportnetwork`) fails with
+`tmpErr` and drops the network the Mac was on (airportd logs `hasPassword=0`,
+`Missing password for upper auth 8`, error -3900). Read the
 `daemon.persistentwifi.failover` records in this order:
 
 - `the Wi-Fi failover chose between known Wi-Fi and the hotspot`: each
-  attempt's `choice` (`join_hotspot`, `wait_for_known`, `join_known`) and
-  `why`, with `known_in_sight` (each saved network in range, its time in
-  range and signal) and `known_barred`. A `known_in_sight: unread` means the
-  scan or the saved list could not be read, so the hotspot was joined.
-- `the Mac stays on the hotspot: ...` and `the hotspot watch found the Mac on
-  a network other than the hotspot`: the watch's scans while joined, every
-  10s on the hotspot. A saved network is joined only after more than 30s in
-  range without a break.
-- `joining a known network`, then `joined a known network, or tried to`
-  (`stage`, `join_ms`, `address_came`) and `a known network was joined; it
-  supersedes the hotspot`. The helper joins it with `networksetup
-  -setairportnetwork` and no password, so macOS supplies its stored
-  credentials; CoreWLAN's `associate` with no password failed `tmpErr` in
-  under a second and dropped the hotspot (2026-12-02 17:46:14), so it is not
-  used. A `join_failed` whose error is `networksetup`'s output means macOS
-  would not join that network unattended; the network is barred and the
-  failover returns the Mac to the hotspot.
-- `a known network could not be joined; it is barred ...`: that network is
-  not tried again until `a known network whose join did not take left sight`
-  or the lid opens, so the Mac staying on the hotspot beside it is intended.
-- `stage: on_other_network` (either join), with `current`: the helper found
-  the interface on a network other than the one the daemon chose from, and
-  joined nothing. That is macOS's own join being kept, not a fault.
-
-A Mac on the hotspot beside a saved network in range with no `joining a known
-network` record: check that the network is in
-`networksetup -listpreferredwirelessnetworks en0` and not barred, and that
-the watch's scans read (a scan that fails restarts the 30s).
+  attempt's `choice` (`join_hotspot`, `wait_for_known`) and `why`, with
+  `known_in_sight` (each saved network in range, its time in range and
+  signal). A `known_in_sight: unread` means the scan or the saved list could
+  not be read, so the hotspot was joined.
+  - `wait_for_known` for up to 30s of a saved network in range is macOS's
+    window to join it. Past 30s with `join_hotspot`, macOS did not join it.
+- A Mac on the hotspot beside a saved network in range is intended: once
+  joined the hotspot stays until it is lost. Check why macOS did not join the
+  saved network, in this order:
+  - Its Auto-Join is off (System Settings, Wi-Fi, the network's details).
+    airportd logs `Known network profile is disabled` for it
+    (`/usr/bin/log show --predicate 'process == "airportd"'`). The setting
+    lives in the root-only
+    `/Library/Preferences/com.apple.wifi.known-networks.plist`, which
+    agent-repl does not read.
+  - It is not in `networksetup -listpreferredwirelessnetworks en0`.
+  - Its password changed, or it gives no address.
+- `stage: on_other_network` on a hotspot join, with `current`: the helper
+  found the interface on a network other than the one the daemon chose from,
+  and joined nothing. That is macOS's own join being kept, not a fault.
 
 ## 3. Mac side or phone side
 

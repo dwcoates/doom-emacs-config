@@ -19,9 +19,6 @@ type hotspotAnswer struct {
 	// Error is why the helper could not try the join at all.
 	Error   string             `json:"error"`
 	Hotspot *helperHotspotJoin `json:"hotspot"`
-	// Join is the join verb's join of a known network, in the hotspot's
-	// shape.
-	Join *helperHotspotJoin `json:"join"`
 }
 
 // helperHotspotJoin is where the helper's join ended (hotspot.swift's
@@ -52,11 +49,11 @@ const hotspotJoined = "joined"
 // (wifi-helper/hotspot.swift's joinGuard).
 const helperJoinStopped = "on_other_network"
 
-// hotspotJoinFailed is why the helper's join J (WHAT: "the hotspot join" or
-// "the join of <network>") of HOTSPOT did not take, in words naming the stage
-// it stopped at: the record and the step's failed outcome both carry it. A
+// hotspotJoinFailed is why the helper's hotspot join J of HOTSPOT did not take,
+// in words naming the stage it stopped at: the record and the step's failed outcome both carry it. A
 // join the helper refused for another network wraps errOnOtherNetwork.
-func hotspotJoinFailed(what, hotspot string, answer hotspotAnswer, j *helperHotspotJoin) error {
+func hotspotJoinFailed(hotspot string, answer hotspotAnswer, j *helperHotspotJoin) error {
+	const what = "the hotspot join"
 	var why string
 	switch j.Stage {
 	case helperJoinStopped:
@@ -72,11 +69,8 @@ func hotspotJoinFailed(what, hotspot string, answer hotspotAnswer, j *helperHots
 	case "enable_failed":
 		why = j.Error
 	case "not_visible":
-		why = fmt.Sprintf("%s was not in range: %s", j.Network, j.Error)
-		if j == answer.Hotspot {
-			// The hotspot verb scans only once the phone started its hotspot.
-			why = "the phone started its hotspot, but " + why
-		}
+		// The hotspot verb scans only once the phone started its hotspot.
+		why = fmt.Sprintf("the phone started its hotspot, but %s was not in range: %s", j.Network, j.Error)
 	case "join_failed":
 		why = fmt.Sprintf("%s could not be joined: %s", j.Network, j.Error)
 	default:

@@ -469,7 +469,7 @@ func TestLinuxJoinHotspot(t *testing.T) {
 // linuxHost.onlyFrom: a join runs only while the interface is on the network
 // the controller read it on, or on none.
 func TestLinuxJoinsAreGuardedByTheNetworkTheControllerRead(t *testing.T) {
-	const joinHome = "/t/nmcli device wifi connect Home ifname wlp2s0"
+	const joinPhone = "/t/nmcli device wifi connect Dodge's iPhone ifname wlp2s0"
 	cases := []struct {
 		name     string
 		state    answer
@@ -478,8 +478,8 @@ func TestLinuxJoinsAreGuardedByTheNetworkTheControllerRead(t *testing.T) {
 		wantJoin bool
 		wantErr  string
 	}{
-		{name: "on no network, the known join runs", state: answer{out: "GENERAL.STATE:30 (disconnected)\n"}, wantJoin: true},
-		{name: "on the network the controller read, the known join leaves it", state: answer{out: "GENERAL.STATE:100 (connected)\n"},
+		{name: "on no network, the hotspot join runs", state: answer{out: "GENERAL.STATE:30 (disconnected)\n"}, wantJoin: true},
+		{name: "on the network the controller read, the hotspot join leaves it", state: answer{out: "GENERAL.STATE:100 (connected)\n"},
 			inUse: "*:Dodge’s iPhone\n", from: "Dodge's iPhone", wantJoin: true},
 		{name: "on another network, nothing is joined", state: answer{out: "GENERAL.STATE:100 (connected)\n"},
 			inUse: "*:Cafe\n", from: "Dodge's iPhone", wantErr: "persistentwifi: the interface was on another network, so nothing was joined: the interface was on Cafe"},
@@ -492,20 +492,21 @@ func TestLinuxJoinsAreGuardedByTheNetworkTheControllerRead(t *testing.T) {
 			h, r, _ := newLinuxHostFor(t)
 			r.on(lState, tc.state)
 			r.on(lInUse, answer{out: tc.inUse})
-			r.on(joinHome, answer{})
+			r.on(lConnections, answer{out: "Wired:802-3-ethernet\n"})
+			r.on(joinPhone, answer{})
 
 			// Act
-			_, err := h.JoinKnown(context.Background(), "wlp2s0", "Home", tc.from)
+			_, err := h.JoinHotspot(context.Background(), "wlp2s0", "Dodge's iPhone", tc.from)
 
 			// Assert
-			if got := r.count(joinHome) == 1; got != tc.wantJoin {
-				t.Fatalf("JoinKnown() joined = %v (calls %v), want %v", got, r.ran(), tc.wantJoin)
+			if got := r.count(joinPhone) == 1; got != tc.wantJoin {
+				t.Fatalf("JoinHotspot() joined = %v (calls %v), want %v", got, r.ran(), tc.wantJoin)
 			}
 			if (tc.wantErr == "") != (err == nil) || (err != nil && err.Error() != tc.wantErr) {
-				t.Fatalf("JoinKnown() error = %v, want %q", err, tc.wantErr)
+				t.Fatalf("JoinHotspot() error = %v, want %q", err, tc.wantErr)
 			}
 			if tc.wantErr != "" && strings.Contains(tc.wantErr, "another network") && !errors.Is(err, errOnOtherNetwork) {
-				t.Fatalf("JoinKnown() error = %v, want errOnOtherNetwork", err)
+				t.Fatalf("JoinHotspot() error = %v, want errOnOtherNetwork", err)
 			}
 		})
 	}

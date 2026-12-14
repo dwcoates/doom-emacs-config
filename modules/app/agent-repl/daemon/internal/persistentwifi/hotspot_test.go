@@ -39,9 +39,6 @@ func TestHotspotJoinFailed(t *testing.T) {
 		{name: "a join the helper refused for another network wraps errOnOtherNetwork", answer: hotspotAnswer{Authorization: "authorized",
 			Hotspot: &helperHotspotJoin{Stage: "on_other_network", Network: "Test’s Phone", Current: "282 Burger Guest"}},
 			want: "persistentwifi: the interface was on another network, so nothing was joined: the hotspot join stopped at on_other_network: the interface was on 282 Burger Guest"},
-		{name: "a known network out of sight names no phone", answer: hotspotAnswer{Authorization: "authorized",
-			Join: &helperHotspotJoin{Stage: "not_visible", Network: "Home", Error: "no network named Home is in range"}},
-			want: "the join of Home stopped at not_visible: Home was not in range: no network named Home is in range"},
 		{name: "a helper without Location Services says so", answer: hotspotAnswer{Authorization: "denied",
 			Hotspot: &helperHotspotJoin{Stage: "join_failed", Network: "P", Error: "the join failed: x"}},
 			want: "the hotspot join stopped at join_failed: P could not be joined: the join failed: x; the Wi-Fi helper is not allowed Location Services (denied), so it names no network"},
@@ -49,11 +46,7 @@ func TestHotspotJoinFailed(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act.
-			what, j := "the hotspot join", tc.answer.Hotspot
-			if tc.answer.Join != nil {
-				what, j = "the join of Home", tc.answer.Join
-			}
-			got := hotspotJoinFailed(what, hotspot, tc.answer, j)
+			got := hotspotJoinFailed(hotspot, tc.answer, tc.answer.Hotspot)
 
 			// Assert.
 			if got.Error() != tc.want {
@@ -128,56 +121,41 @@ func TestDarwinJoinHotspot(t *testing.T) {
 	}
 }
 
-// TestDarwinJoinKnown pins the join verb through the one helper join launch
-// (darwinHost.helperJoin): the network named, the network it leaves, and the
-// answer read from the helper's join field.
-func TestDarwinJoinKnown(t *testing.T) {
+// TestDarwinJoinHotspotLeavesTheNetworkTheControllerRead pins the helper join
+// launch's `--from`: the network the controller read the interface on, and the
+// refusal the helper answers when the interface is on another.
+func TestDarwinJoinHotspotLeavesTheNetworkTheControllerRead(t *testing.T) {
 	cases := []struct {
-		name      string
-		from      string
-		argv      string
-		said      answer
-		wantSteps dlog.Context
-		wantErr   string
-		otherNet  bool
+		name     string
+		from     string
+		said     answer
+		wantErr  string
+		otherNet bool
 	}{
-		{name: "a join leaving the hotspot names it and each step's time", from: hotspot, argv: argKnownJoin(home, hotspot),
-			said:      answer{file: `{"authorization":"authorized","join":{"stage":"joined","network":"Home","scan_ms":4100,"join_ms":900}}`},
-			wantSteps: dlog.Context{"stage": "joined", "scan_ms": int64(4100), "join_ms": int64(900)}},
-		{name: "a join from no network names none", argv: argKnownJoin(home, ""),
-			said:      answer{file: `{"authorization":"authorized","join":{"stage":"joined","network":"Home"}}`},
-			wantSteps: dlog.Context{"stage": "joined"}},
-		{name: "a join refused for another network names it and is errOnOtherNetwork", from: hotspot, argv: argKnownJoin(home, hotspot),
-			said:      answer{file: `{"authorization":"authorized","join":{"stage":"on_other_network","network":"Home","current":"Cafe"}}`},
-			wantSteps: dlog.Context{"stage": "on_other_network", "current": "Cafe"},
-			wantErr:   "the join of Home stopped at on_other_network: the interface was on Cafe", otherNet: true},
-		{name: "a hotspot answer is no join's", argv: argKnownJoin(home, ""),
-			said:      answer{file: `{"authorization":"authorized","hotspot":{"stage":"joined","network":"Home"}}`},
-			wantSteps: dlog.Context{}, wantErr: "the Wi-Fi helper's join answer named no join"},
+		{name: "a join leaving a network names it", from: "Cafe", said: answer{file: `{"authorization":"authorized","hotspot":{"stage":"joined","network":"P"}}`}},
+		{name: "a join refused for another network is errOnOtherNetwork", from: "Cafe",
+			said:    answer{file: `{"authorization":"authorized","hotspot":{"stage":"on_other_network","network":"P","current":"Home"}}`},
+			wantErr: "the hotspot join stopped at on_other_network: the interface was on Home", otherNet: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange.
 			h := newHarness(t)
-			h.r.on(tc.argv, tc.said)
+			argv := argHotspotFrom(tc.from)
+			h.r.on(argv, tc.said)
 
 			// Act.
-			join, err := h.c.host.JoinKnown(context.Background(), "en0", home, tc.from)
+			_, err := h.c.host.JoinHotspot(context.Background(), "en0", hotspot, tc.from)
 
 			// Assert.
-			if h.r.count(tc.argv) != 1 || join.network != home || len(join.steps) != len(tc.wantSteps) {
-				t.Fatalf("JoinKnown = %+v (calls %v), want %q joined through %q with steps %+v", join, h.r.ran(), home, tc.argv, tc.wantSteps)
-			}
-			for k, v := range tc.wantSteps {
-				if join.steps[k] != v {
-					t.Fatalf("JoinKnown steps[%s] = %v, want %v", k, join.steps[k], v)
-				}
+			if h.r.count(argv) != 1 {
+				t.Fatalf("calls = %v, want the hotspot join leaving %s", h.r.ran(), tc.from)
 			}
 			if (tc.wantErr == "") != (err == nil) || (err != nil && !strings.Contains(err.Error(), tc.wantErr)) {
-				t.Fatalf("JoinKnown error = %v, want %q", err, tc.wantErr)
+				t.Fatalf("JoinHotspot error = %v, want %q", err, tc.wantErr)
 			}
 			if errors.Is(err, errOnOtherNetwork) != tc.otherNet {
-				t.Fatalf("JoinKnown error = %v, errOnOtherNetwork %v, want %v", err, !tc.otherNet, tc.otherNet)
+				t.Fatalf("JoinHotspot error = %v, errOnOtherNetwork want %v", err, tc.otherNet)
 			}
 		})
 	}

@@ -129,9 +129,6 @@ type Controller struct {
 	// hotspotJoinBound bounds each hotspot join (hotspotJoinBound, the
 	// constant; a test shortens it).
 	hotspotJoinBound time.Duration
-	// knownJoinBound bounds each known join (knownJoinBound, the constant; a
-	// test shortens it).
-	knownJoinBound time.Duration
 	// addressBound bounds the wait for a joined network's address
 	// (addressBound, the constant; a test shortens it).
 	addressBound time.Duration
@@ -145,14 +142,12 @@ type Controller struct {
 	// Services permission since a scan last heard it allowed
 	// (askAuthorization).
 	authorizeAsked bool
-	// failoverCancel cancels the failover attempt or hotspot watch scan in
-	// flight; nil while none runs (attemptFailover, watchStep).
+	// failoverCancel cancels the failover attempt in flight; nil while none
+	// runs (attemptFailover).
 	failoverCancel context.CancelFunc
-	// known is what the scans saw of the known networks while the quiet state
-	// stands, and which are barred (supersede.go).
+	// known is what the surveys of the loss standing saw of the known
+	// networks (supersede.go).
 	known knownSightings
-	// watch is the hotspot watch's schedule (supersede.go).
-	watch hotspotWatch
 	// lid is the lid as last heard (WatchLid), or why it is not heard.
 	lid lidFact
 	// powerSource is the power source as last heard (WatchPowerSource), or
@@ -214,7 +209,7 @@ func New(d Deps) (*Controller, error) {
 		telemetry: d.Telemetry, energyStore: d.EnergyRecord, modeStore: d.StoredMode,
 		warp: NewWarp(d.Runner, d.Config.WarpCli), warpStore: d.WarpPause,
 		scanBound: scanBound, bluetoothBound: bluetoothBound, hotspotJoinBound: hotspotJoinBound,
-		knownJoinBound: knownJoinBound, addressBound: addressBound, savedNetworksBound: savedNetworksBound, dhcpLogBound: dhcpLogBound,
+		addressBound: addressBound, savedNetworksBound: savedNetworksBound, dhcpLogBound: dhcpLogBound,
 	}
 	d.Freezer.OnChange(c.frozenChanged)
 	return c, nil
@@ -320,18 +315,16 @@ func (c *Controller) stampAcHold(state *persistentwifiv1.PersistentWifiState) {
 }
 
 // Run re-reads the standing on every change the host reports until ctx ends,
-// and on each read holds the Wi-Fi failover and the hotspot watch to what it
-// read (tick): with the lid closed, the mode on and no network joined, a
-// known network in sight is left to macOS and then joined, else the hotspot
-// is joined; on the hotspot, a known network in sight for over 30s is joined
+// and on each read holds the Wi-Fi failover to what it read (tick): with the
+// lid closed, the mode on and no network joined, a known network in sight is
+// left to macOS's auto-join for 30s, else the hotspot is joined
 // (supersede.go).
 //
 // THE WATCHES ARE TAKEN FIRST, then the standing read once, so a change
 // between Refresh and the watches is never missed. Between changes nothing
-// runs, save the Wi-Fi failover's own retry and the hotspot watch's next scan
-// when one is due: those schedules (failoverBackoff, hotspotWatchEvery) are
-// their design, and the one timer is armed only while one of them waits
-// (nextStepIn).
+// runs, save the Wi-Fi failover's own retry when one is due: that schedule
+// (failoverBackoff) is its design, and the one timer is armed only while it
+// waits (failoverRetryIn).
 //
 // A power-settings watch that fails is recorded at ERROR and the mode is then
 // re-read only on network changes and Update; the network keeps being heard.
@@ -342,7 +335,7 @@ func (c *Controller) Run(ctx context.Context) error {
 	c.tick(ctx)
 	for {
 		var retry <-chan time.Time
-		if wait, ok := c.nextStepIn(); ok {
+		if wait, ok := c.failoverRetryIn(); ok {
 			retry = c.clock.After(wait)
 		}
 		select {
@@ -350,7 +343,6 @@ func (c *Controller) Run(ctx context.Context) error {
 			return nil
 		case <-network:
 			network = c.network()
-			c.networkChanged()
 			c.tick(ctx)
 		case err := <-power:
 			if err != nil {

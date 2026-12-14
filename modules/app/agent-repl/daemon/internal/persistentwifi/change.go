@@ -49,26 +49,6 @@ const hotspotJoinBound = 42 * time.Second
 // hotspotJoinBound is sized from.
 const hotspotJoinMeasured = "14s"
 
-// knownJoinBound bounds one join of a known network (Host.JoinKnown): the
-// helper's launch and its `networksetup -setairportnetwork`, which scans for
-// the network and joins it with the credentials macOS holds (the helper's
-// CoreWLAN associate with no password failed with tmpErr after 843ms and had
-// dropped the hotspot, 2026-12-02 17:46:14, so it is not used). Its two steps are measured apart on this host: the
-// helper's CoreWLAN scan for one network by name 4.1-4.2s (2026-11-26
-// 13:04-13:07), and airportd's join of a saved network with the credentials
-// it holds 0.57s to 9.9s over five auto-joins (2026-12-02 13:56-15:38,
-// airportd's "AUTO-JOIN: Join SUCCEEDED (duration=...)"), the associate the
-// networksetup asks airportd for. Together 14.1s at worst; the bound is three
-// times that. networksetup's own time is not yet measured whole (no known join
-// has succeeded): every known join's record keeps join_ms, which measures it.
-// The helper bounds the join inside this bound (wifi-helper/hotspot.swift's
-// HotspotBounds: knownJoin 35s).
-const knownJoinBound = 42 * time.Second
-
-// knownJoinMeasured is the known join's measured worst healthy time
-// knownJoinBound is sized from.
-const knownJoinMeasured = "14.1s"
-
 // addressBound bounds the wait, once a network is joined, for the address it
 // gives the Mac. Measured on this host from configd's "link ACTIVE" to "DHCP
 // en0: BOUND": the hotspot 1.06s and 2.3s (2026-12-01), the known networks
@@ -105,8 +85,7 @@ const (
 	hotspotFailedArm hotspotOutcomeArm = "failed"
 	// hotspotOnOtherNetworkArm: the interface was on a network other than the
 	// one the controller read it on when it chose the join, so nothing was
-	// joined and nothing dropped (errOnOtherNetwork). A known join's outcome
-	// takes the same arms.
+	// joined and nothing dropped (errOnOtherNetwork).
 	hotspotOnOtherNetworkArm hotspotOutcomeArm = "on_other_network"
 )
 
@@ -143,22 +122,21 @@ func (c *Controller) joinHotspot(ctx context.Context, before reading, from strin
 		defer cancel()
 		join, err := c.host.JoinHotspot(bounded, before.device, c.cfg.Hotspot, from)
 		c.recordHelperNotStopped("hotspot", err)
-		step = c.joinOutcome(ctx, join, err, bounded.Err() != nil && ctx.Err() == nil, "the hotspot join", c.hotspotJoinBound, hotspotJoinMeasured)
+		step = c.joinOutcome(ctx, join, err, bounded.Err() != nil && ctx.Err() == nil)
 		defer c.recordJoinAftermath(ctx, before.device, started, saved, step.steps)
 	}
 	return step
 }
 
 // joinOutcome is THE ONE reading of a helper join's answer (JOIN, ERR) into
-// its step, for the hotspot join and the known join alike: CUT when the
-// join's BOUND (sized from MEASURED) cut it, a refusal for another network
-// (errOnOtherNetwork), any other failure, or, once joined, the wait for the
-// network's address (awaitAddress). WHAT names the join in a detail.
-func (c *Controller) joinOutcome(ctx context.Context, join hotspotJoin, err error, cut bool, what string, bound time.Duration, measured string) hotspotStep {
+// its step: a failure when CUT (hotspotJoinBound cut the join), a refusal for
+// another network (errOnOtherNetwork), any other failure, or, once joined, the
+// wait for the network's address (awaitAddress).
+func (c *Controller) joinOutcome(ctx context.Context, join hotspotJoin, err error, cut bool) hotspotStep {
 	step := hotspotStep{steps: join.steps, cut: cut}
 	switch {
 	case cut:
-		step.outcome = hotspotFailed(join.network, fmt.Sprintf("%s did not answer within %s (measured %s): %v", what, bound, measured, err))
+		step.outcome = hotspotFailed(join.network, fmt.Sprintf("the hotspot join did not answer within %s (measured %s): %v", c.hotspotJoinBound, hotspotJoinMeasured, err))
 	case errors.Is(err, errOnOtherNetwork):
 		step.outcome = hotspotOutcome{arm: hotspotOnOtherNetworkArm, network: join.network, detail: err.Error()}
 	case err != nil:
@@ -170,7 +148,7 @@ func (c *Controller) joinOutcome(ctx context.Context, join hotspotJoin, err erro
 }
 
 // awaitAddress waits, bounded by addressBound, for the network the Mac joined
-// (NETWORK: the hotspot or a known one) to give it an address: the standing
+// (NETWORK: the hotspot) to give it an address: the standing
 // read as joined (probe). A JOIN IS ONLY A JOIN WITH AN ADDRESS (2026-12-01:
 // the phone's hotspot took every association and answered no DHCP, and the
 // failover recorded each as joined). Each read follows taking the network's

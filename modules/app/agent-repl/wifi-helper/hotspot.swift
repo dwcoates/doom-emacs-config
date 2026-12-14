@@ -13,23 +13,23 @@
 // 13:04-13:07 on this host, lid closed: the ask took 1.1-1.6s in five tries,
 // the scan for the name 4.1-4.2s, and a join with the password 9.0s.
 //
-// THE JOIN VERB JOINS A KNOWN NETWORK (owner ruling, 2026-12-02): a network
-// in macOS's preferred list, with the credentials macOS holds for it
-// (joinKnown). The daemon asks for it once a known network has been in sight
-// for over 30 seconds while the Mac is on the hotspot or on nothing.
+// THE HELPER NEVER JOINS A KNOWN NETWORK (owner ruling, 2026-12-04): the
+// saved passwords sit in the System keychain, which only airportd reads
+// without an admin prompt, so a join asked with no password (CoreWLAN's
+// associate, or `networksetup -setairportnetwork`) fails with tmpErr for any
+// secured network, and drops the network the Mac was on (2026-12-02 17:46:14
+// and 2026-12-04 12:47:38). Only macOS's own auto-join joins a known network.
 //
-// NEITHER JOIN TAKES A NETWORK FROM UNDER ANOTHER (owner ruling, 2026-12-02;
-// joinGuard): each names the network the daemon read the interface on when it
-// chose the join (`--from`, or none), and associates only while the
-// interface is still on that network or on none. The hotspot join checks
-// right after the phone's wake and right before its associate; the known
-// join before its scan and right before its associate. A known network macOS
-// joined during the 2-8s of wake and scan (2026-12-02: it stayed on the
-// hotspot with 282 Burger Guest saved and in range) is therefore never
-// dropped by the hotspot's associate: IMPOSSIBLE for a join macOS finished
-// before the last check. One macOS finishes in the microseconds between that
-// check and CoreWLAN's associate is only UNLIKELY; the daemon's switch
-// (supersede.go) leaves the hotspot for it once it has been in sight 30s.
+// THE JOIN NEVER TAKES A NETWORK FROM UNDER ANOTHER (owner ruling, 2026-12-02;
+// joinGuard): it names the network the daemon read the interface on when it
+// chose the join (`--from`, or none), and associates only while the interface
+// is still on that network or on none. It checks right after the phone's wake
+// and right before its associate. A known network macOS joined during the
+// 2-8s of wake and scan (2026-12-02: it stayed on the hotspot with 282 Burger
+// Guest saved and in range) is therefore never dropped by the associate:
+// IMPOSSIBLE for a join macOS finished before the last check. One macOS
+// finishes in the microseconds between that check and CoreWLAN's associate is
+// only UNLIKELY.
 
 import Foundation
 
@@ -61,9 +61,6 @@ protocol HotspotRadio {
     func current() -> String?
     func find(ssid: String, within: TimeInterval) -> Result<AnyObject, HotspotFailure>
     func join(_ network: AnyObject, password: String?, within: TimeInterval) -> Result<Void, HotspotFailure>
-    // joinSaved joins the network SSID macOS already holds credentials for,
-    // those credentials supplied by macOS itself.
-    func joinSaved(ssid: String, within: TimeInterval) -> Result<Void, HotspotFailure>
 }
 
 struct HotspotFailure: Error, Equatable {
@@ -114,18 +111,11 @@ enum HotspotStage: String {
 // HotspotBounds bound each step: two to three times its measured time (the
 // header's measurements), the browse twice the 3.0s sharingd took to hear a
 // phone that had just come back in range (2026-11-26 13:01:03-13:01:06).
-// knownJoin bounds the known join (a scan and a join in one): 2.5 times the
-// 14.1s a scan and a join take at worst, the 4.2s scan plus the 9.9s airportd
-// took to join a saved network with the credentials it holds (five auto-joins,
-// 2026-12-02 13:56-15:38 on this host: 0.57s to 9.9s). The measurement is of
-// the parts: no known join has been measured whole, since the first one
-// failed (joinKnown).
 struct HotspotBounds {
     var browse: TimeInterval = 6
     var enable: TimeInterval = 4
     var scan: TimeInterval = 9
     var join: TimeInterval = 20
-    var knownJoin: TimeInterval = 35
 }
 
 // sameHotspotName matches two names as macOS writes them: an iPhone names its
@@ -187,33 +177,7 @@ func joinHotspot(named name: String, from: String? = nil, phones: HotspotPhones,
     }
 }
 
-// joinKnown joins the known network SSID with the credentials macOS holds for
-// it, unless the interface is on a network other than FROM (joinGuard): the
-// guard, then HotspotRadio.joinSaved, which scans and joins in one step.
-//
-// THE ASSOCIATE OF A SCANNED CWNetwork WITH NO PASSWORD IS NOT USED: it failed
-// with tmpErr after 843ms on a secured known network, having already dropped
-// the hotspot (2026-12-02 17:46:14, the first live known join), because
-// CoreWLAN's associate takes no credentials from the keychain. joinSaved goes
-// through macOS's own join, which does.
-func joinKnown(_ ssid: String, from: String?, radio: HotspotRadio,
-               bounds: HotspotBounds = HotspotBounds(), elapsed: () -> () -> Int) -> HotspotAnswer {
-    var answer = HotspotAnswer(stage: "", network: ssid)
-    // THE GUARD RIGHT BEFORE THE JOIN: a network macOS joined meanwhile is kept.
-    if let stop = joinGuard(ssid, from: from, radio, &answer) {
-        return stop
-    }
-    let join = elapsed()
-    let joined = radio.joinSaved(ssid: ssid, within: bounds.knownJoin)
-    answer.join_ms = join()
-    if case .failure(let why) = joined {
-        answer.error = why.detail
-        return answer.at(.joinFailed)
-    }
-    return answer.at(.joined)
-}
-
-// associate is either join's last step: RADIO joins NETWORK (find's answer)
+// associate is the hotspot join's last step: RADIO joins NETWORK (find's answer)
 // with PASSWORD within WITHIN, ANSWER gaining the step's time and, when it
 // fails, why.
 func associate(_ network: AnyObject, password: String?, radio: HotspotRadio, within: TimeInterval,

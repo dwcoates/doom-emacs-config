@@ -28,8 +28,6 @@ final class FakeRadio: HotspotRadio {
     var currents: [String?] = [nil]
     var scanned: [String] = []
     var passwords: [String?] = []
-    var saved: Result<Void, HotspotFailure> = .failure(HotspotFailure(detail: "unscripted"))
-    var joinedSaved: [String] = []
     func current() -> String? {
         let c = currents[0]
         if currents.count > 1 { currents.removeFirst() }
@@ -40,11 +38,6 @@ final class FakeRadio: HotspotRadio {
         scanned.append(ssid)
         bounds.append(within)
         return found
-    }
-    func joinSaved(ssid: String, within: TimeInterval) -> Result<Void, HotspotFailure> {
-        joinedSaved.append(ssid)
-        bounds.append(within)
-        return saved
     }
     func join(_ network: AnyObject, password: String?, within: TimeInterval) -> Result<Void, HotspotFailure> {
         passwords.append(password)
@@ -209,49 +202,6 @@ struct HotspotTests {
             let got = joinHotspot(named: "Dodge's iPhone", from: "Cafe", phones: phones, radio: radio, elapsed: ticks(1))
             check("the hotspot join leaves the network the daemon read the interface on", got.stage, "joined")
             check("the hotspot join that leaves the daemon's network associates once", radio.passwords, ["secret"])
-        }
-        do {
-            let radio = FakeRadio()
-            radio.saved = .success(())
-            radio.currents = ["Dodge\u{2019}s iPhone"]
-            let got = joinKnown("282 Burger Guest", from: "Dodge's iPhone", radio: radio, elapsed: ticks(3))
-            check("a known join goes through macOS's saved credentials, never a scanned associate", radio.joinedSaved, ["282 Burger Guest"])
-            check("a known join associates nothing itself", radio.passwords.count + radio.scanned.count, 0)
-            check("a known join is bounded by the known join's bound", radio.bounds, [35])
-            check("a known join that took answers joined with the network and its time", got,
-                  HotspotAnswer(stage: "joined", network: "282 Burger Guest", join_ms: 3))
-        }
-        do {
-            let radio = FakeRadio()
-            radio.saved = .success(())
-            radio.currents = [nil]
-            let got = joinKnown("Home", from: nil, radio: radio, elapsed: ticks(1))
-            check("a known join from no network joins", got.stage, "joined")
-        }
-        do {
-            let radio = FakeRadio()
-            radio.currents = ["Cafe"]
-            let got = joinKnown("Home", from: "Dodge's iPhone", radio: radio, elapsed: ticks(1))
-            check("a known join while on a network other than the daemon's joins nothing", radio.joinedSaved, [])
-            check("a known join while on a network other than the daemon's answers on_other_network", got,
-                  HotspotAnswer(stage: "on_other_network", network: "Home", current: "Cafe"))
-        }
-        do {
-            let radio = FakeRadio()
-            radio.currents = ["Home"]
-            let got = joinKnown("Home", from: "Dodge's iPhone", radio: radio, elapsed: ticks(1))
-            check("a known network macOS already joined is not joined again", radio.joinedSaved, [])
-            check("a known network macOS already joined answers joined by macOS", got,
-                  HotspotAnswer(stage: "joined", network: "Home", joined_by: "macos"))
-        }
-        do {
-            let radio = FakeRadio()
-            radio.saved = .failure(HotspotFailure(detail: "the join failed: networksetup exited 0: Failed to join network Home."))
-            radio.currents = [nil]
-            let got = joinKnown("Home", from: nil, radio: radio, elapsed: ticks(4))
-            check("a known join macOS refuses answers join_failed with why", got,
-                  HotspotAnswer(stage: "join_failed", network: "Home",
-                                error: "the join failed: networksetup exited 0: Failed to join network Home.", join_ms: 4))
         }
         check("names match across apostrophes", sameHotspotName("Dodge\u{2019}s iPhone", "Dodge's iPhone"), true)
         check("different names do not match", sameHotspotName("Dodge's iPad", "Dodge's iPhone"), false)

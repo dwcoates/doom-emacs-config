@@ -51,9 +51,9 @@ func TestTheSavedNetworksAreReadAtOneSite(t *testing.T) {
 	}
 }
 
-// TestEveryAttemptStartsAndEndsAtOneSite pins the failover's attempts and the
-// hotspot watch's scans to startAttemptLocked and endAttempt, so leaving the
-// quiet state cancels every one of them.
+// TestEveryAttemptStartsAndEndsAtOneSite pins the failover's attempts to
+// startAttemptLocked and endAttempt, so leaving the quiet state cancels every
+// one of them.
 func TestEveryAttemptStartsAndEndsAtOneSite(t *testing.T) {
 	sourcescan.InPackage(t, internalPersistentwifiDir)
 	// Act.
