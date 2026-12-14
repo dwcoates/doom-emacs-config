@@ -17,7 +17,7 @@ import { AgentRepl } from "../../../proto/gen/ts/agentrepl/v1/service_pb";
 import { create } from "@bufbuild/protobuf";
 import { AgentEffortLevel } from "../../../proto/gen/ts/conversation/v1/api_pb";
 import { SubmitPromptResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_submit_prompt_pb";
-import { createFakeDaemon, ROOT_FEED, REFUSAL_FACTS, type FakeDaemon } from "./fake-daemon";
+import { createFakeDaemon, FAKE_DAEMON_WEBAPP_BUILD, ROOT_FEED, REFUSAL_FACTS, type FakeDaemon } from "./fake-daemon";
 import {
   WEBAPP_ORIGIN,
   feedPageSuccess,
@@ -106,6 +106,8 @@ describe("every rpc answers", () => {
       ["daemonHealth", client.daemonHealth({})],
       ["sessionHealth", client.sessionHealth({ workspace })],
       ["clientLog", client.clientLog({ source: { case: "workspace", value: workspace } })],
+      ["reportPageDrawn", client.reportPageDrawn({ workspace, page: "p1" })],
+      ["reportLatencies", client.reportLatencies({ latencies: [] })],
       ["registerWorkspace", client.registerWorkspace({ dir: "/tmp/x" })],
       ["selectWorkspace", client.selectWorkspace({ workspace })],
       ["selectInEditor", client.selectInEditor({ workspace })],
@@ -127,6 +129,33 @@ describe("every rpc answers", () => {
     expect(Object.fromEntries(settled)).toEqual(
       Object.fromEntries(calls.map(([name]) => [name, "success"])),
     );
+  });
+});
+
+describe("the webapp build it states", () => {
+  it("states the integration build when none is named", async () => {
+    // Arrange / Act
+    const response = await client.adoptWebWorkspace({ workspace: workspaceRef() });
+    // Assert
+    expect(response.result.case === "success" && response.result.value.webappBuild).toBe(FAKE_DAEMON_WEBAPP_BUILD);
+  });
+
+  it("states the build it was created with", async () => {
+    // Arrange
+    const named = createFakeDaemon({ webappBuild: "C7oh5G3h" });
+    const { baseUrl, socketPath } = await named.start();
+    const namedClient = createClient(
+      AgentRepl,
+      createGrpcWebTransport({ baseUrl, httpVersion: "1.1", nodeOptions: { socketPath } }),
+    );
+    try {
+      // Act
+      const response = await namedClient.adoptWebWorkspace({ workspace: workspaceRef() });
+      // Assert
+      expect(response.result.case === "success" && response.result.value.webappBuild).toBe("C7oh5G3h");
+    } finally {
+      await named.stop();
+    }
   });
 });
 

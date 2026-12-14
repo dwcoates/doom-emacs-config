@@ -126,6 +126,11 @@ import { UpdateMergeQueueResponseSchema } from "../../../proto/gen/ts/agentrepl/
 import { DaemonHealthResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_daemon_health_pb";
 import { SessionHealthResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_session_health_pb";
 import { ClientLogResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_client_log_pb";
+import { ReportPageDrawnResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_report_page_drawn_pb";
+import {
+  ReportLatenciesResponseSchema,
+  type ReportLatenciesRequest,
+} from "../../../proto/gen/ts/agentrepl/v1/endpoint_report_latencies_pb";
 import { RegisterWorkspaceResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_register_workspace_pb";
 import { SelectWorkspaceResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_select_workspace_pb";
 import { SelectInEditorResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_select_in_editor_pb";
@@ -711,7 +716,19 @@ function buildRefusal(rpc: RpcName, arm: string): unknown {
 let daemonOrdinal = 0;
 const nextDaemonOrdinal = (): number => (daemonOrdinal += 1);
 
-export function createFakeDaemon(): FakeDaemon {
+/** How a fake daemon is built. */
+export interface FakeDaemonOptions {
+  /**
+   * The webapp build every page attach states; FAKE_DAEMON_WEBAPP_BUILD when
+   * omitted. A page reads its own build off its entry script, so a server of
+   * a real production bundle (retention/serve.ts) names that bundle's build
+   * here, or every page waits unsubscribed as a stale build.
+   */
+  webappBuild?: string;
+}
+
+export function createFakeDaemon(options: FakeDaemonOptions = {}): FakeDaemon {
+  const webappBuild = options.webappBuild ?? FAKE_DAEMON_WEBAPP_BUILD;
   const registrations = new Set<Registration>();
   const recorded: RecordedCall[] = [];
   const observed = new Map<RpcName, number>();
@@ -1547,6 +1564,18 @@ export function createFakeDaemon(): FakeDaemon {
           result: { case: "success", value: { health: { case: "healthy", value: {} } } },
         });
       },
+      reportPageDrawn(request) {
+        record("reportPageDrawn", request);
+        return answerFor("reportPageDrawn", ReportPageDrawnResponseSchema, {
+          result: { case: "success", value: {} },
+        });
+      },
+      reportLatencies(request: ReportLatenciesRequest) {
+        record("reportLatencies", request);
+        return answerFor("reportLatencies", ReportLatenciesResponseSchema, {
+          result: { case: "success", value: { outcome: { case: "recorded", value: { recorded: request.latencies.length } } } },
+        });
+      },
       clientLog(request) {
         record("clientLog", request);
         return answerFor("clientLog", ClientLogResponseSchema, {
@@ -1633,7 +1662,7 @@ export function createFakeDaemon(): FakeDaemon {
           create(WatchPageResponseSchema, {
             frame: {
               case: "attached",
-              value: create(PageAttachedSchema, { webappBuild: FAKE_DAEMON_WEBAPP_BUILD, attachment: state.attachment }),
+              value: create(PageAttachedSchema, { webappBuild, attachment: state.attachment }),
             },
           }),
         );
@@ -1720,7 +1749,7 @@ export function createFakeDaemon(): FakeDaemon {
       adoptWebWorkspace(request) {
         record("adoptWebWorkspace", request);
         return answerFor("adoptWebWorkspace", AdoptWebWorkspaceResponseSchema, {
-          result: { case: "success", value: { page: { kind: { case: "agent", value: {} } }, webappBuild: FAKE_DAEMON_WEBAPP_BUILD } },
+          result: { case: "success", value: { page: { kind: { case: "agent", value: {} } }, webappBuild } },
         });
       },
 
