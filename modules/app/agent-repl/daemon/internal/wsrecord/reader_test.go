@@ -83,6 +83,23 @@ func TestListWorkspacesReadsAnOpenWorkspaceWithNoClosure(t *testing.T) {
 	}
 }
 
+func TestListWorkspacesReadsEverySpaceLead(t *testing.T) {
+	for _, leads := range []string{"repository", "subsection", "one_shots", "merge_queue"} {
+		t.Run(leads, func(t *testing.T) {
+			// Arrange
+			r := seeded(t, `INSERT INTO workspaces VALUES ('ld', 'r1', '/w/space-ld', 'Space', 'space-ld', 'master', 0, 1, NULL, NULL, NULL, NULL, NULL, '`+leads+`')`)
+
+			// Act
+			got, err := r.ListWorkspaces(context.Background())
+
+			// Assert
+			if err != nil || len(got) != 1 || got[0].ID != "ld" || got[0].Dir != "/w/space-ld" || got[0].Closed {
+				t.Fatalf("read %+v, %v; want the open lead", got, err)
+			}
+		})
+	}
+}
+
 func TestListWorkspacesRefusesACorruptCloseRecord(t *testing.T) {
 	for _, tc := range []struct {
 		name, row, field string
