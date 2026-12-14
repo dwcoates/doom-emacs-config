@@ -1671,16 +1671,20 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
 #ws-sidebar .sb-deploys-more[hidden] { display: none; }
 
 /* THE FOLD INDICATOR'S "(N)" (owner ruling, 2026-12-01; src/sidebar/fold-hides.ts):
-   how many workspaces a folded parent row's fold hides, beside its name,
+   how many workspaces a folded workspace row's fold hides, beside its name,
    slightly smaller and in the subsection names' ink, never shrunk away by a
    long name. It shows only while its row is folded, so an unfold this page
    asked for hides it before the daemon answers. A space's header draws its
-   member count as the same "(N)" (src/sidebar/space-count.ts). */
+   member count as an element of its own (.sb-space-count below). */
 #ws-sidebar .sb-fold-hides { font-size: 0.85em; color: var(--repo-head-expanded); display: none; }
 #ws-sidebar .row > .sb-fold-hides,
 #ws-sidebar .sb-subsection-head > .sb-fold-hides { flex: none; margin-left: 0.3em; font-weight: 400; }
 #ws-sidebar .ws[data-fold-hides] > .row > .sb-fold-hides,
 #ws-sidebar .sb-subsection.folded[data-fold-hides] > .sb-subsection-head > .sb-fold-hides { display: inline; }
+/* A SPACE'S COUNT (src/sidebar/space-count.ts): the bare member count after a
+   subsection's, the one-shots' or the merge queue's name, shown folded or
+   not, in the fold indicator's size and ink and never struck with the name. */
+#ws-sidebar .sb-subsection-head > .sb-space-count { flex: none; margin-left: 0.3em; font-size: 0.85em; font-weight: 400; color: var(--repo-head-expanded); }
 #ws-sidebar .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A NAME'S PREFIX (src/name-prefix.ts) stands right before the name, its
    marks never taller than the name: each takes the line's em and no line

@@ -24,10 +24,9 @@ export const FOLD_HIDES_ATTRIBUTE = "data-fold-hides";
 export const FOLD_HIDES_CLASS = "sb-fold-hides";
 
 /**
- * THE ONE "(N)" every header draws: a folded workspace row's hidden count and
- * a space header's member count are both this element, so the two cannot differ
- * in format or class. The stylesheet shows it while its box is folded and
- * hides a workspace.
+ * A folded workspace row's "(N)": how many its fold hides. The stylesheet
+ * shows it while its row is folded and hides a workspace. A space header's
+ * member count is no such indicator and is drawn by `space-count.ts`.
  */
 export function drawFoldCount(n: number): HTMLElement {
   const count = document.createElement("span");
