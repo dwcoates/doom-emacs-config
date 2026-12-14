@@ -28,7 +28,6 @@
 import { addRowMemory, showRowMemory } from "./memory.js";
 import { createControl } from "../control.js";
 import { renameOnDoubleClick } from "./rename.js";
-import { FOLDED_CLASS } from "./folded-class.js";
 import { COVERED_ROW_CLASS, DRAWN_IF_COVERED_ATTRIBUTE, SURFACED_ROW_CLASS } from "./fold-cover-names.js";
 import { spaceFold, type SpaceFold } from "./fold.js";
 import { paintFoldHides } from "./fold-hides.js";
