@@ -136,6 +136,20 @@ describe("feedGeometry", () => {
     ]);
   });
 
+  it("states no top for a root item that is not displayed", () => {
+    // Arrange -- a concluded turn's end row is display: none; its zero rect
+    // would otherwise read as the view's own top.
+    const { rows } = shell(2798, 3758, 960);
+    row(rows, 2798, 2603, 60);
+    row(rows, 2798, 0, 0).style.display = "none";
+
+    // Act
+    const g = geometry();
+
+    // Assert
+    expect(g.tail.map((b) => [b.top, b.display])).toEqual([[2603, "block"], [null, "none"]]);
+  });
+
   it("does not count a row drawn outside the feed's row list", () => {
     // Arrange
     const { feed } = shell(0, 2000, 400);

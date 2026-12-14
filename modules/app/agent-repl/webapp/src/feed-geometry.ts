@@ -21,8 +21,13 @@ export const GEOMETRY_TAIL_ROWS = 3;
 export interface BoxGeometry {
   /** Its tag, id and classes. */
   readonly what: string;
-  /** Its top, in the scroll box's content coordinates. */
-  readonly top: number;
+  /**
+   * Its top, in the scroll box's content coordinates, or null when it is not
+   * displayed: a `display: none` box has no position, and its zero rect would
+   * read as the view's own top (2026-12-14: a hidden turn end read as the
+   * feed's last row standing at the view).
+   */
+  readonly top: number | null;
   readonly height: number;
   readonly opacity: string;
   readonly visibility: string;
@@ -61,7 +66,7 @@ export function feedGeometry(doc: Document): FeedGeometry | null {
     const style = view.getComputedStyle(el);
     return {
       what: label(el),
-      top: Math.round(rect.top - boxTop + scrollTop),
+      top: style.display === "none" ? null : Math.round(rect.top - boxTop + scrollTop),
       height: Math.round(rect.height),
       opacity: style.opacity,
       visibility: style.visibility,
