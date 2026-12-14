@@ -1443,6 +1443,15 @@ func (r *run) abandonedFor() AbandonCause {
 	return r.abandonedBy
 }
 
+// endedAbandoned reports whether the run's teardown ended it on the
+// abandoned terminal of the abandonment recorded on it (abandonTerminal), as
+// against a run an abandonment reached only after it concluded.
+func (r *run) endedAbandoned() bool {
+	r.o.mu.Lock()
+	defer r.o.mu.Unlock()
+	return r.abandonedBy != "" && r.endExit == string(r.abandonedBy)
+}
+
 // abandonRunning ABANDONS a merge that is running, whatever step it is on,
 // once dequeue recorded the abandonment on it (run.abandonedBy). Its context
 // is cancelled with the cause, which stops the run at its next git command

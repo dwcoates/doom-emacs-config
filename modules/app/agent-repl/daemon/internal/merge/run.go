@@ -560,12 +560,19 @@ func (r *run) label() branchLine {
 // A RUN THE DAEMON'S EXIT SUSPENDED DID NOT FAIL: its step's error is the exit
 // taking it away, which its suspension already recorded, so the pump is told
 // nothing went wrong.
+//
+// A RUN ITS ABANDONMENT ENDED DID NOT FAIL EITHER: its step's error is the
+// cancel the abandonment sent, and the abandoned terminal already recorded
+// why and released the run. A cause that requeues leaves the entry waiting at
+// its place, which the pump would otherwise read as a merge stranded at its
+// admission and stop on (2026-12-14: a merge put back at its cold gate stopped
+// its repository's pump at ERROR on "context canceled").
 func (o *orchestrator) runAdmitted(ctx context.Context, repo wsm.RepoKey, ws ids.WorkspaceID) error {
 	r, err := o.start(ctx, repo, ws)
 	if r == nil {
 		return err
 	}
-	if r.exiting() {
+	if r.exiting() || r.endedAbandoned() {
 		err = nil
 	}
 	close(r.finished)

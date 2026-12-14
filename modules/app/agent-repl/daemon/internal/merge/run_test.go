@@ -1356,3 +1356,40 @@ func TestAMergeTurnRefusedByItsColdGateAfterTheGateWasPassedIsAnInvariantViolati
 		t.Fatalf("the violation was recorded as %+v, want an ERROR naming the workspace and the turn", rec)
 	}
 }
+
+// TestARunItsAbandonmentEndedIsNoPumpFailure covers runAdmitted's abandoned
+// rule: a running merge abandoned in its gate ends on the abandoned terminal,
+// and the pump is told nothing went wrong, whether the cause takes the entry
+// off the queue or puts it back at its place (2026-12-14: a merge put back at
+// its cold gate stopped the pump at ERROR on "context canceled").
+func TestARunItsAbandonmentEndedIsNoPumpFailure(t *testing.T) {
+	tests := []struct {
+		name    string
+		abandon func(c *chain) error
+	}{
+		{"an eviction takes the entry off the queue", func(c *chain) error {
+			return c.h.o.Evict(context.Background(), theWorkspace)
+		}},
+		{"a cold gate puts the entry back at its place", func(c *chain) error {
+			c.h.o.ColdGateRaised(theWorkspace)
+			return nil
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: the head holds in its gate.
+			c, done := headInGate(t)
+
+			// Act.
+			if err := tt.abandon(c); err != nil {
+				t.Fatalf("abandoning: %v", err)
+			}
+			err := <-done
+
+			// Assert.
+			if err != nil {
+				t.Fatalf("pumpOnce after the abandonment = %v, want no queue-level error", err)
+			}
+		})
+	}
+}

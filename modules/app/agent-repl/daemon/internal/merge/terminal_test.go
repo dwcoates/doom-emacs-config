@@ -2974,3 +2974,34 @@ func TestAOneShotsCleanupOfItsSourceWorktreeOnLanding(t *testing.T) {
 		})
 	}
 }
+
+// TestEndedAbandoned covers run.endedAbandoned: only a run whose teardown
+// ended it on its recorded abandonment's terminal reads as ended abandoned.
+func TestEndedAbandoned(t *testing.T) {
+	tests := []struct {
+		name        string
+		abandonedBy AbandonCause
+		endExit     string
+		want        bool
+	}{
+		{"no abandonment and no teardown", "", "", false},
+		{"a run that landed with no abandonment", "", HeadExitLanded, false},
+		{"an abandonment not yet torn down", CauseColdGate, "", false},
+		{"an abandonment that reached a concluded run", CauseUserDrop, HeadExitLanded, false},
+		{"a run torn down on its abandonment", CauseColdGate, string(CauseColdGate), true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			r := &run{o: &orchestrator{}, abandonedBy: tt.abandonedBy, endExit: tt.endExit}
+
+			// Act.
+			got := r.endedAbandoned()
+
+			// Assert.
+			if got != tt.want {
+				t.Fatalf("endedAbandoned() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
