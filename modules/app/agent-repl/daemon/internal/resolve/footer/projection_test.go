@@ -435,12 +435,14 @@ func TestTheStatusEdgeIsToldWhenTheSessionBeneathAMergeEndsItsTurn(t *testing.T)
 func TestObserveSessionReportsAChangeOnlyWhenTheSessionStatusMoves(t *testing.T) {
 	idle := &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Idle{Idle: &frontendv1.FooterStatusIdle{}}}
 	working := &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Working{Working: &frontendv1.FooterStatusWorking{}}}
+	idleLined := &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Idle{Idle: &frontendv1.FooterStatusIdle{Activity: &frontendv1.FooterStatusIdleActivity{}}}}
 	tests := []struct {
 		name   string
 		before *sessionStatus
 		after  *sessionStatus
 		want   bool
 	}{
+		{name: "the same arm under another activity line", before: &sessionStatus{status: idle}, after: &sessionStatus{status: idleLined}, want: false},
 		{name: "the first publication", before: nil, after: &sessionStatus{}, want: true},
 		{name: "still no merge", before: &sessionStatus{}, after: &sessionStatus{}, want: false},
 		{name: "a merge appearing", before: &sessionStatus{}, after: &sessionStatus{status: idle}, want: true},

@@ -862,11 +862,16 @@ func (s *wsState) observeMergeStart(start *mergeStart) bool {
 }
 
 // observeSession folds the published session status beneath the merge in,
-// answering whether it CHANGED: appearing, leaving, or moving.
+// answering whether it CHANGED: appearing, leaving, or moving to another arm
+// or step. The activity line it carries is no move, as it is none of the
+// status's own (observeArm, observeSubstatus).
 func (s *wsState) observeSession(next *sessionStatus) bool {
 	previous := s.publishedSession
 	s.publishedSession = next
-	return previous == nil || !proto.Equal(previous.status, next.status)
+	if previous == nil || (previous.status == nil) != (next.status == nil) {
+		return true
+	}
+	return previous.status != nil && (statusName(previous.status) != statusName(next.status) || substatusKey(previous.status) != substatusKey(next.status))
 }
 
 // observeSubstatus folds the published view's substatus in, answering it,
