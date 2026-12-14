@@ -4099,9 +4099,17 @@ type RosterOpenRowFoldCover struct {
 	//	*RosterOpenRowFoldCover_Uncovered
 	//	*RosterOpenRowFoldCover_Hidden
 	//	*RosterOpenRowFoldCover_Surfaced
-	Cover         isRosterOpenRowFoldCover_Cover `protobuf_oneof:"cover"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Cover isRosterOpenRowFoldCover_Cover `protobuf_oneof:"cover"`
+	// WHETHER A FOLD THAT COVERED THIS ROW WOULD DRAW IT ANYWAY, whichever arm
+	// the row stands in now: the same rule that decides the `surfaced` arm
+	// (works, unread result, starting, priority P0.5 or P1, selection, standing
+	// lead or queue bypass holder, or the chain above one of those), asked as if
+	// a fold covered the row. THE DAEMON DECIDES IT, so the sidebar paints a
+	// fold gesture's rows at once, before the push that carries the fold,
+	// without deriving the rule itself. A row with no fold cover carries none.
+	DrawnIfCovered bool `protobuf:"varint,4,opt,name=drawn_if_covered,json=drawnIfCovered,proto3" json:"drawn_if_covered,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *RosterOpenRowFoldCover) Reset() {
@@ -4166,6 +4174,13 @@ func (x *RosterOpenRowFoldCover) GetSurfaced() *RosterOpenRowFoldCoverSurfaced {
 		}
 	}
 	return nil
+}
+
+func (x *RosterOpenRowFoldCover) GetDrawnIfCovered() bool {
+	if x != nil {
+		return x.DrawnIfCovered
+	}
+	return false
 }
 
 type isRosterOpenRowFoldCover_Cover interface {
@@ -15151,11 +15166,12 @@ const file_frontend_v1_sidebar_proto_rawDesc = "" +
 	"\x02by\x18\x02 \x01(\v2#.frontend.v1.RosterMergeQueuePauserH\x01R\x02by\x88\x01\x01\x12\x12\n" +
 	"\x04hard\x18\x03 \x01(\bR\x04hardB\x0f\n" +
 	"\r_paused_at_msB\x05\n" +
-	"\x03_by\"\xff\x01\n" +
+	"\x03_by\"\xa9\x02\n" +
 	"\x16RosterOpenRowFoldCover\x12L\n" +
 	"\tuncovered\x18\x01 \x01(\v2,.frontend.v1.RosterOpenRowFoldCoverUncoveredH\x00R\tuncovered\x12C\n" +
 	"\x06hidden\x18\x02 \x01(\v2).frontend.v1.RosterOpenRowFoldCoverHiddenH\x00R\x06hidden\x12I\n" +
-	"\bsurfaced\x18\x03 \x01(\v2+.frontend.v1.RosterOpenRowFoldCoverSurfacedH\x00R\bsurfacedB\a\n" +
+	"\bsurfaced\x18\x03 \x01(\v2+.frontend.v1.RosterOpenRowFoldCoverSurfacedH\x00R\bsurfaced\x12(\n" +
+	"\x10drawn_if_covered\x18\x04 \x01(\bR\x0edrawnIfCoveredB\a\n" +
 	"\x05cover\"!\n" +
 	"\x1fRosterOpenRowFoldCoverUncovered\"\x1e\n" +
 	"\x1cRosterOpenRowFoldCoverHidden\" \n" +

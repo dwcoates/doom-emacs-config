@@ -29,6 +29,7 @@ import { addRowMemory, showRowMemory } from "./memory.js";
 import { createControl } from "../control.js";
 import { renameOnDoubleClick } from "./rename.js";
 import { FOLDED_CLASS } from "./folded-class.js";
+import { COVERED_ROW_CLASS, DRAWN_IF_COVERED_ATTRIBUTE, SURFACED_ROW_CLASS } from "./fold-cover-names.js";
 import { spaceFold, type SpaceFold } from "./fold.js";
 import { paintFoldHides } from "./fold-hides.js";
 import { pathedFamilies, type RowFamily, type RowKin } from "./family.js";
@@ -135,6 +136,7 @@ export function drawRosterFamily(family: RowFamily, sc: SidebarContext, path: st
   const cover = foldCoverOf(family, path);
   if (cover !== "uncovered") drawn.classList.add(COVERED_ROW_CLASS);
   if (cover === "surfaced") drawn.classList.add(SURFACED_ROW_CLASS);
+  drawn.toggleAttribute(DRAWN_IF_COVERED_ATTRIBUTE, family.foldCover?.drawnIfCovered === true);
   const id = drawn.getAttribute("data-roster-row");
   if (id === null) throw new Error(`${path}.row: a drawn row names its workspace`);
   sc.foldFade.apply(id, drawn, cover === "surfaced");
@@ -175,19 +177,7 @@ export function foldCoverOf(family: RowFamily, path: string): FoldCover {
   }
 }
 
-/**
- * The class of a row a fold covers (frontend.v1.RosterOpenRowFoldCover's
- * `hidden` and `surfaced` arms): the stylesheet hides it unless it, or a row
- * beneath it, is surfaced.
- */
-export const COVERED_ROW_CLASS = "covered";
-
-/**
- * The class of a row drawn inside a fold that covers it (the `surfaced` arm):
- * the stylesheet draws it, and a covered row of its family that stands
- * between the fold and it keeps only its `.kids` box.
- */
-export const SURFACED_ROW_CLASS = "surfaced";
+export { COVERED_ROW_CLASS, DRAWN_IF_COVERED_ATTRIBUTE, SURFACED_ROW_CLASS };
 
 /**
  * One roster row, with KIN, its family in its list, nested under it.

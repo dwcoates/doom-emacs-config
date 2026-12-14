@@ -64,6 +64,7 @@
  * rail's layer (`ArrangeContext.layer`), not in a drawing a push replaces,
  * so a status change elsewhere cannot throw away what is being typed.
  */
+import { SUBSECTION_CLASS } from "./fold-cover-names.js";
 import { FOLDED_CLASS } from "./folded-class.js";
 import { CONTROL_SELECTOR, type Control } from "../control.js";
 import type { RepositoryRef, WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
@@ -83,8 +84,7 @@ import {
   REPOSITORY_DIVIDER_CLASS,
 } from "./row.js";
 
-/** The class of one subsection-kind space's box: a subsection, the one-shots or the merge queue's space. */
-export const SUBSECTION_CLASS = "sb-subsection";
+export { SUBSECTION_CLASS };
 
 /** The class of a subsection-kind space's header: a subsection's drag handle. */
 export const SUBSECTION_HEAD_CLASS = "sb-subsection-head";

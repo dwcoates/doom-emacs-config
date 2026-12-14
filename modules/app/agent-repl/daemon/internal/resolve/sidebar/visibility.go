@@ -224,6 +224,7 @@ func (r *resolver) resolveVisibility(spaces []openNode, rc rowContext, arms map[
 		inputOf[in.ID] = in
 	}
 	r.state.visibility = derived
+	r.state.drawnIfCovered = drawnIfCovered(inputs)
 	r.state.folds = CollapsedFolds(tabsOf(spaces))
 	r.countReasons(reasons)
 	if r.state.visibilityKept == nil {
@@ -254,6 +255,25 @@ func (r *resolver) resolveVisibility(spaces []openNode, rc rowContext, arms map[
 		}
 		r.pendingVisibilities[rec.ID] = v
 	}
+}
+
+// drawnIfCovered answers, per workspace, whether a fold covering it would
+// draw it anyway: the visibility derivation (wsm.Visibilities) run over
+// INPUTS as if a fold covered every open row, so the sidebar can paint a fold
+// gesture's rows at once without deriving the rule itself
+// (frontend.v1.RosterOpenRowFoldCover.drawn_if_covered).
+func drawnIfCovered(inputs []wsm.VisibilityInput) map[ids.WorkspaceID]bool {
+	covered := make([]wsm.VisibilityInput, len(inputs))
+	for i, in := range inputs {
+		in.Covered = true
+		covered[i] = in
+	}
+	visibilities := wsm.Visibilities(covered)
+	out := make(map[ids.WorkspaceID]bool, len(visibilities))
+	for id, v := range visibilities {
+		out[id] = v.Visible()
+	}
+	return out
 }
 
 // visibilityMove is one workspace's visibility change a render found, with

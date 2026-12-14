@@ -240,6 +240,14 @@ describe("drawRosterChildrenFold", () => {
   });
 });
 
+/** A row a fold may cover, which a fold would draw anyway when SPARED. */
+function coverableRow(spared: boolean): HTMLElement {
+  const row = document.createElement("div");
+  row.className = "ws";
+  row.toggleAttribute("data-drawn-if-covered", spared);
+  return row;
+}
+
 describe("spaceFold", () => {
   afterEach(() => document.body.replaceChildren());
 
@@ -292,5 +300,43 @@ describe("spaceFold", () => {
 
     // Assert
     expect([box.classList.contains("folded"), sc.view.track(`fold:${spaceFoldKey("lead-1")}`, false, () => undefined)]).toEqual([true, true]);
+  });
+
+  it("keeps the rows the daemon spares drawn through the collapse click and covers the rest", () => {
+    // Arrange
+    const { sc } = recording();
+    const box = document.createElement("div");
+    const spared = coverableRow(true);
+    const idle = coverableRow(false);
+    box.append(spared, idle);
+    document.body.appendChild(box);
+    const drawn = spaceFold(box, sc, LEAD, create(RosterOpenRowChildrenFoldSchema, EXPANDED), "R");
+
+    // Act
+    drawn.gesture(box, box);
+
+    // Assert
+    expect([[...spared.classList], [...idle.classList]]).toEqual([
+      ["ws", "covered", "surfaced"],
+      ["ws", "covered"],
+    ]);
+  });
+
+  it("uncovers every row at once on the expand click", () => {
+    // Arrange
+    const { sc } = recording();
+    const box = document.createElement("div");
+    const spared = coverableRow(true);
+    const idle = coverableRow(false);
+    box.append(spared, idle);
+    document.body.appendChild(box);
+    const drawn = spaceFold(box, sc, LEAD, create(RosterOpenRowChildrenFoldSchema, EXPANDED), "R");
+    drawn.gesture(box, box);
+
+    // Act
+    drawn.gesture(box, box);
+
+    // Assert
+    expect([[...spared.classList], [...idle.classList]]).toEqual([["ws"], ["ws"]]);
   });
 });

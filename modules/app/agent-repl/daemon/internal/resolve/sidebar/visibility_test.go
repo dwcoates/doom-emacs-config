@@ -947,6 +947,59 @@ func TestEveryOpenRowStatesItsFoldCover(t *testing.T) {
 	}
 }
 
+func TestAnOpenRowStatesWhetherAFoldCoveringItWouldDrawIt(t *testing.T) {
+	tests := []struct {
+		name    string
+		folded  bool
+		working bool
+		want    bool
+	}{
+		{name: "an idle row no fold covers would be hidden", folded: false, want: false},
+		{name: "a working row no fold covers would be drawn", folded: false, working: true, want: true},
+		{name: "an idle row a fold covers stays hidden", folded: true, want: false},
+		{name: "a working row a fold covers stays drawn", folded: true, working: true, want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			reg := registry(workspace(string(theWS), "one"))
+			reg.Repositories[0].Folded = tt.folded
+			r := arrange(t)
+			r.SetRegistry(reg)
+			liveRegistry(r, reg)
+
+			// Act
+			if tt.working {
+				working(r, theWS)
+			}
+
+			// Assert
+			row := rosterwalk.FlattenOpen(rosterwalk.MemberRows(latest(t, r).GetRepository().GetSpaces()[0]))[0]
+			if got := row.GetFoldCover().GetDrawnIfCovered(); got != tt.want {
+				t.Fatalf("drawn_if_covered = %v, want %v (fold cover %s)", got, tt.want, foldCoverName(row))
+			}
+		})
+	}
+}
+
+func TestTheParentOfAWorkingChildWouldBeDrawnUnderAFold(t *testing.T) {
+	// Arrange: the family sits in no fold; one child works.
+	r := arrange(t)
+	r.SetRegistry(blockFamily())
+
+	// Act
+	working(r, "w-a1")
+
+	// Assert
+	rows := map[string]bool{}
+	for _, row := range rosterwalk.FlattenOpen(rosterwalk.MemberRows(latest(t, r).GetRepository().GetSpaces()[0])) {
+		rows[row.GetRow().GetWorkspace().GetWorkspace().GetId()] = row.GetFoldCover().GetDrawnIfCovered()
+	}
+	if !rows["w-a1"] || !rows["w-p"] {
+		t.Fatalf("drawn_if_covered by row = %v, want the working child and its parent true", rows)
+	}
+}
+
 func TestAnAlwaysShownWorkspaceIsVisibleUnderAFold(t *testing.T) {
 	tests := []struct {
 		name string

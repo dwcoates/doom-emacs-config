@@ -102,6 +102,13 @@ export interface SidebarView {
   ask<T extends ViewValue>(key: string, value: T): number;
   /** `DrawnView.abandon`. */
   abandon(key: string, token: number): void;
+  /**
+   * Paint every held ask on every copy again. A push drawn while an ask is in
+   * flight draws rows from a wire that does not carry the ask yet, so the
+   * roster calls this once it has drawn, and the rows beneath a held fold
+   * stand as the gesture painted them.
+   */
+  repaintHeld(): void;
   /** A scope for the copies one drawn section tracks. */
   scope(): ViewScope;
 }
@@ -177,6 +184,9 @@ export function createSidebarView(): SidebarView {
         throw new Error(`sidebar view: no wire value is recorded for ${key}`);
       }
       paintCopies(key, value);
+    },
+    repaintHeld(): void {
+      for (const [key, ask] of held) paintCopies(key, ask.value);
     },
     scope(): ViewScope {
       const id = nextScope++;

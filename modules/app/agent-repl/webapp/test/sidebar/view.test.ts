@@ -47,6 +47,40 @@ describe("track", () => {
 
 });
 
+describe("repaintHeld", () => {
+  it("paints a held ask on every copy again, after a push drew a copy from the wire", () => {
+    const { view, scope } = scopedView();
+    const copy = recorder<boolean>();
+    scope.track("k", false, copy.paint);
+    view.ask("k", true);
+    copy.painted.length = 0;
+    view.repaintHeld();
+    expect(copy.painted).toEqual([true]);
+  });
+
+  it("paints nothing once the wire carried the ask", () => {
+    const { view, scope } = scopedView();
+    const copy = recorder<boolean>();
+    scope.track("k", false, copy.paint);
+    view.ask("k", true);
+    scope.track("k", true, copy.paint);
+    copy.painted.length = 0;
+    view.repaintHeld();
+    expect(copy.painted).toEqual([]);
+  });
+
+  it("paints nothing once a failed ask was abandoned", () => {
+    const { view, scope } = scopedView();
+    const copy = recorder<boolean>();
+    scope.track("k", false, copy.paint);
+    const token = view.ask("k", true);
+    view.abandon("k", token);
+    copy.painted.length = 0;
+    view.repaintHeld();
+    expect(copy.painted).toEqual([]);
+  });
+});
+
 describe("ask", () => {
   it("paints every copy at once", () => {
     const { view, scope } = scopedView();

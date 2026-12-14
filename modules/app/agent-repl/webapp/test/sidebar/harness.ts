@@ -205,6 +205,7 @@ export function sidebarContext(
       track: (key, wire, paint) => own.track(key, wire, paint),
       ask: (key, value) => view.ask(key, value),
       abandon: (key, token) => view.abandon(key, token),
+      repaintHeld: () => view.repaintHeld(),
       scope: () => view.scope(),
     },
     openDetails,

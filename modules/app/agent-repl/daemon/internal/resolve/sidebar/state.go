@@ -505,6 +505,11 @@ type rosterState struct {
 	// visibility sink, or read from the registry, per workspace.
 	visibility     map[ids.WorkspaceID]wsm.Visibility
 	visibilityKept map[ids.WorkspaceID]wsm.Visibility
+	// drawnIfCovered is whether a fold covering each workspace would draw it
+	// anyway, as the last render derived it (resolveVisibility): the same
+	// derivation as visibility, asked as if a fold covered every open row
+	// (frontend.v1.RosterOpenRowFoldCover.drawn_if_covered).
+	drawnIfCovered map[ids.WorkspaceID]bool
 	// folds is every workspace a fold keeps off the tab bar, with the
 	// collapse that folds it, as the last render derived it
 	// (resolveVisibility); nil before the first render.

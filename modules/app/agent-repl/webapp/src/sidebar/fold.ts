@@ -24,6 +24,7 @@
  * and ask the fold through here.
  */
 import { FOLDED_CLASS } from "./folded-class.js";
+import { paintFoldCover } from "./fold-cover.js";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { SidebarViewFoldSectionSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_sidebar_view_pb";
 import type { RosterOpenRowChildrenFold } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
@@ -92,9 +93,25 @@ export function sectionFold(sc: SidebarContext, foldKey: string, target: FoldTar
  * Fold SECTION as the wire says (WIRE_FOLDED), unless this page's own ask
  * under FOLD_KEY is still in flight, and keep it painted as the ask settles.
  */
-export function trackDaemonFold(section: HTMLElement, foldKey: string, wireFolded: boolean, sc: SidebarContext): void {
-  const folded = sc.view.track(foldViewKey(foldKey), wireFolded, (value) => paintSectionFold(section, value));
+export function trackDaemonFold(
+  section: HTMLElement,
+  foldKey: string,
+  wireFolded: boolean,
+  sc: SidebarContext,
+  paint: (section: HTMLElement, folded: boolean) => void = paintSectionFold,
+): void {
+  const folded = sc.view.track(foldViewKey(foldKey), wireFolded, (value) => paint(section, value));
   section.classList.toggle(FOLDED_CLASS, folded);
+}
+
+/**
+ * Paint a space's fold as asked: the box's fold, and the covering classes of
+ * the rows beneath it (`fold-cover.ts`), so the rows the daemon spares stay
+ * drawn through the click.
+ */
+function paintSpaceFold(box: HTMLElement, folded: boolean): void {
+  paintSectionFold(box, folded);
+  paintFoldCover(box, folded);
 }
 
 /**
@@ -176,6 +193,6 @@ export function spaceFold(
   path: string,
 ): SpaceFold {
   const foldKey = spaceFoldKey(lead.id);
-  trackDaemonFold(box, foldKey, drawRosterChildrenFold(fold, path), sc);
+  trackDaemonFold(box, foldKey, drawRosterChildrenFold(fold, path), sc, paintSpaceFold);
   return { foldKey, gesture: sectionFold(sc, foldKey, { case: "space", value: lead }) };
 }
