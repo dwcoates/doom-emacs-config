@@ -30,6 +30,15 @@ const (
 	SpaceOneShots SpaceKind = "one_shots"
 )
 
+// MadeWithItsSpace reports whether a lead of this kind is made with its
+// space (insertLead): a workspace the daemon writes at its planned worktree,
+// on a branch of its own cut at the repository's default branch
+// (plannedLeadWorktree). The repository's lead is its main checkout, and an
+// ordinary workspace leads nothing.
+func (k SpaceKind) MadeWithItsSpace() bool {
+	return k == SpaceSubsection || k == SpaceOneShots || k == SpaceMergeQueue
+}
+
 // spaceKindsDDL is the layout-240 addition: the kind of space each workspace
 // leads, STORED (workspaces.leads), and the moment a lead's worktree began to
 // be owed (workspaces.worktree_owed_at, worktreeowed.go).
