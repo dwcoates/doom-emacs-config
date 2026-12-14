@@ -150,14 +150,14 @@ func (r *resolver) row(rec wsm.Workspace, rc rowContext, log dlog.Logger) *front
 	}
 	viewed := s.viewed()
 	current := rc.selected != nil && *rc.selected == rec.ID
-	closed := recedes(rec, session)
+	finished := rec.Finished
 	detachedLive := s.asyncLive()
 
 	if !r.readOnly {
 		rowLog.Debug("daemon.sidebar.row", "the roster resolved a row", dlog.Context{
 			"status":        armName,
 			"current":       current,
-			"closed":        closed,
+			"finished":      finished,
 			"viewed":        viewed,
 			"result":        s.result.String(),
 			"reviving":      s.reviving,
@@ -180,7 +180,7 @@ func (r *resolver) row(rec wsm.Workspace, rc rowContext, log dlog.Logger) *front
 		Current:  &frontendv1.RosterRowCurrent{Current: current},
 		When:     when(rec, mergeStartedAt, clock),
 		Detail:   detail(rec, s.summary, rc),
-		Finished: &frontendv1.RosterRowFinished{Finished: closed},
+		Finished: &frontendv1.RosterRowFinished{Finished: finished},
 		// ALWAYS SET: an editor opens the workspace only once this leaves
 		// `pending`, so a row without it would never be opened.
 		Availability: availability(s),
@@ -498,13 +498,12 @@ func attention(rec wsm.Workspace, current bool) bool {
 	return rec.Attention && !current
 }
 
-// recedes reports whether the row draws GREYED. Two settled ends recede a row
-// and they are deliberately one field rather than two: its editor state was
-// CLOSED (a settled merge is closed too), or its session was KILLED. A merge
-// time alone recedes nothing: OPEN BEATS MERGED, so a merged workspace that
-// was reopened is drawn like any open one. Receding is orthogonal to the
-// lifecycle — a receded workspace still has one — which is why it is not a
-// status arm.
+// recedes reports whether a CHILD draws receded in its parent's detail panel
+// (frontend.v1.RosterRowDetailChild): the child FINISHED (a settled merge is
+// finished too), or its session was KILLED. A merge time alone recedes
+// nothing: OPEN BEATS MERGED, so a merged workspace that was reopened is drawn
+// like any open one. A row's own RosterRowFinished is the finish alone, never
+// a kill: a killed workspace stays open, and keeps its tab.
 func recedes(rec wsm.Workspace, session *wsm.Session) bool {
 	if rec.Finished {
 		return true

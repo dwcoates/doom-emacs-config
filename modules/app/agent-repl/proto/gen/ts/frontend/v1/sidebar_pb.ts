@@ -7141,9 +7141,9 @@ export type RosterRowDetailChild = Message<"frontend.v1.RosterRowDetailChild"> &
   name: string;
 
   /**
-   * PRESENCE IS THE FACT: set exactly when the child's own row recedes (it is
-   * finished, merged, or its session was killed), as frontend.v1.RosterRowFinished
-   * states it for the row; the panel recedes the child's name the same way.
+   * PRESENCE IS THE FACT: set exactly when the child is finished (a merged
+   * child is finished too) or its session was killed; the panel recedes the
+   * child's name.
    *
    * @generated from field: frontend.v1.RosterRowDetailChildReceded receded = 3;
    */

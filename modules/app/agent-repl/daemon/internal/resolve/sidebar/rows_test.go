@@ -905,8 +905,9 @@ func TestRowRecedesWhenTheWorkspaceMerged(t *testing.T) {
 	}
 }
 
-func TestRowRecedesWhenTheSessionWasKilled(t *testing.T) {
-	// Arrange.
+func TestAKilledSessionsRowIsNotFinished(t *testing.T) {
+	// Arrange: a kill ends the session, never the workspace, which keeps its
+	// tab.
 	r, _ := newResolver(t)
 	reg := registry(workspace("w1", "one"))
 	reg.Sessions = []wsm.Session{{
@@ -918,8 +919,8 @@ func TestRowRecedesWhenTheSessionWasKilled(t *testing.T) {
 	r.SetRegistry(reg)
 
 	// Assert.
-	if !onlyRow(t, r).GetFinished().GetFinished() {
-		t.Fatal("a killed session's row did not recede")
+	if onlyRow(t, r).GetFinished().GetFinished() {
+		t.Fatal("a killed session's row reads as finished")
 	}
 }
 

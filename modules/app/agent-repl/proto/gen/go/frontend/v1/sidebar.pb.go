@@ -13606,9 +13606,9 @@ type RosterRowDetailChild struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Workspace *v1.WorkspaceRef       `protobuf:"bytes,1,opt,name=workspace,proto3" json:"workspace,omitempty"`
 	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// PRESENCE IS THE FACT: set exactly when the child's own row recedes (it is
-	// finished, merged, or its session was killed), as frontend.v1.RosterRowFinished
-	// states it for the row; the panel recedes the child's name the same way.
+	// PRESENCE IS THE FACT: set exactly when the child is finished (a merged
+	// child is finished too) or its session was killed; the panel recedes the
+	// child's name.
 	Receded       *RosterRowDetailChildReceded `protobuf:"bytes,3,opt,name=receded,proto3" json:"receded,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
