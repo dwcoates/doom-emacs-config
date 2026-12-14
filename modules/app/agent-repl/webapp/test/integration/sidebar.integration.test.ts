@@ -129,14 +129,15 @@ const SELECTED_REPOSITORY = (collapsed: boolean) => [
 ];
 
 describe("repository folds", () => {
-  it("asks the daemon to collapse an expanded repository, naming its lead, selecting nothing, on a click while it is not the selection", async () => {
+  it("only selects an expanded repository's lead, asking no fold, on a click while it is not the selection", async () => {
     // Arrange: a boot of its own, so the fold this click draws ahead of the daemon's push reaches no other case
     await withFreshRoster({});
     harness.fake.clearCalls();
     // Act
     await harness.click(REPOSITORY_FOLD);
     // Assert
-    expect([askedFold(), harness.fake.calls("selectInEditor")]).toEqual([{ section: "space", space: "lead-repo-1", fold: "collapse" }, []]);
+    const selected = harness.fake.calls<{ workspace?: { id: string } }>("selectInEditor").map((request) => request.workspace?.id);
+    expect([askedFold().fold, selected]).toEqual([undefined, ["lead-repo-1"]]);
   });
 
   it("asks the daemon to collapse an expanded repository, naming its lead, on a click while it is the selection", async () => {

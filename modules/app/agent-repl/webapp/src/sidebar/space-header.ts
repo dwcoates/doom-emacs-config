@@ -23,9 +23,8 @@
  *
  * EVERY HEADER IS ITS LEAD'S ROW IN WHAT IT DOES: it is drawn selected (the
  * selected row's highlight) while its lead is the selection, and its click is
- * a header's (`selectOrFold`): it folds or unfolds the space whether or not
- * its lead is the selection, and selects nothing; a header leading no members
- * selects its lead. A header whose lead
+ * a header's (`selectOrFold`): it selects its lead while the lead is not the
+ * selection, and folds or unfolds the space only once it is. A header whose lead
  * takes a tab draws its number in a tab slot, as a row does.
  */
 import { createControl } from "../control.js";

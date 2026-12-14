@@ -1820,15 +1820,21 @@ describe("selectOrFold", () => {
     expect([await first, folds]).toEqual(["select ws-1", []]);
   });
 
-  it("selects an unselected parent row and expands its collapsed children", async () => {
+  it("selects an unselected parent row leaving its collapsed children collapsed", async () => {
     const { first, sc, drawn, folds, fold } = arrange(false, true);
     drawn.classList.add(FOLDED_CLASS);
     selectOrFold({ drawn, box: drawn, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold, kind: "row", narrow: false });
-    expect([await first, folds]).toEqual(["select ws-1", [drawn]]);
+    expect([await first, folds]).toEqual(["select ws-1", []]);
   });
 
-  it("folds a header leading a space whether or not its lead is the selection, selecting nothing", () => {
-    const { calls, sc, drawn, folds, fold } = arrange(false, true);
+  it("selects a header leading a space when its lead is not the selection, folding nothing", async () => {
+    const { first, sc, drawn, folds, fold } = arrange(false, true);
+    selectOrFold({ drawn, box: drawn, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold, kind: "header", narrow: false });
+    expect([await first, folds]).toEqual(["select ws-1", []]);
+  });
+
+  it("folds a header leading a space when its lead is the selection, selecting nothing", () => {
+    const { calls, sc, drawn, folds, fold } = arrange(true, true);
     selectOrFold({ drawn, box: drawn, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold, kind: "header", narrow: false });
     expect([folds, calls]).toEqual([[drawn], []]);
   });
