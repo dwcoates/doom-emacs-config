@@ -4619,6 +4619,55 @@ describe("createFeedController: every row is placed by its order key", () => {
     });
   });
 
+  it("records the frame that painted a replaced page at INFO after two frames", async () => {
+    // Arrange
+    const queued: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => queued.push(fn));
+    const capture = captureLogRecords();
+    const { controller } = fixture();
+    controller.applyPage(incidentPage(), "replace");
+    // Act
+    queued.shift()?.(0);
+    queued.shift()?.(0);
+    // Assert
+    const record = await forwardedRecord(capture, "feed.page-painted");
+    vi.unstubAllGlobals();
+    expect({ level: record.level.case, context: record.context }).toEqual({
+      level: "info",
+      context: expect.objectContaining({ rows: 4 }) as unknown,
+    });
+  });
+
+  it("records no painted frame before the second frame has run", async () => {
+    // Arrange
+    const queued: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => queued.push(fn));
+    const capture = captureLogRecords();
+    const { controller } = fixture();
+    // Act
+    controller.applyPage(incidentPage(), "replace");
+    queued.shift()?.(0);
+    // Assert
+    const records = await forwardedRecords(capture);
+    vi.unstubAllGlobals();
+    expect(records.some((r) => r.operation === "feed.page-painted")).toBe(false);
+  });
+
+  it("records no painted frame for a prepended page", async () => {
+    // Arrange
+    const queued: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => queued.push(fn));
+    const capture = captureLogRecords();
+    const { controller } = fixture();
+    // Act
+    controller.applyPage(incidentPage(), "prepend");
+    // Assert
+    const frames = queued.length;
+    vi.unstubAllGlobals();
+    expect(frames).toBe(0);
+    expect((await forwardedRecords(capture)).some((r) => r.operation === "feed.page-painted")).toBe(false);
+  });
+
   it("records a placed page at INFO with its row count and key span", async () => {
     // Arrange
     const capture = captureLogRecords();

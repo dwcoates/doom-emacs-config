@@ -32,6 +32,7 @@
  * console".
  */
 import { readWebappBuild } from "./webapp-build.js";
+import { logBootTiming } from "./boot-timing.js";
 import { pageRestyleTurns } from "./host/restyle-turn.js";
 import { installPageGate } from "./feed/gate-dock.js";
 import { installAskTray } from "./feed/ask-tray.js";
@@ -269,6 +270,7 @@ export async function boot(): Promise<void> {
     // A PROMPT'S ECHO ends at its row drawn here (prompt-echo.ts).
     const promptEcho = createPromptEcho(latencyEnv.wallNow, (kind, seconds) => latencies.record(kind, seconds));
     installPromptEcho(promptEcho);
+    logBootTiming();
     log.info("the webapp booted", {
       operation: "main.boot",
       context: {

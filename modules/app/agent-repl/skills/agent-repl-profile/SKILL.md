@@ -73,8 +73,8 @@ which every runtime stops by itself.
     | Interaction | Start edge | End edge | Budget |
     |---|---|---|---|
     | prompt echo | `elisp.input.submit` | webapp `feed.draw-user-prompt` | 100ms |
-    | switch to a shown workspace | `elisp.host.editor-switch` | webapp `page.shown-frame`, after `elisp.panels.webview-on-switch` (view `same`/`fresh`) | 100ms |
-    | first switch to a never-shown workspace | `elisp.host.editor-switch` | the later of `elisp.panels.webview-on-switch` (view `first`) and webapp `feed.page-placed` | 100ms |
+    | switch to a shown workspace | `elisp.host.editor-switch` | webapp `page.shown-frame`, after `elisp.panels.webview-on-switch` (view `new`) | 100ms |
+    | first switch to a never-shown workspace | `elisp.host.editor-switch` | the latest of `elisp.panels.webview-on-switch` (view `first`), webapp `feed.page-placed` and webapp `feed.page-painted` (the frame that painted the rows; builds before it end at the placement) | 100ms |
     | page boot to first feed paint | webapp `main.boot` | webapp `feed.page-placed`, same connection | 300ms |
     | workspace open | `elisp.roster.tab-open` | daemon `daemon.workspace.bring_up` "the session is up" | 300ms |
     | prompt to first response text | `elisp.input.submit` | webapp `feed.draw-text-block` / `feed.draw-response` | 1s (vendor-bound) |
@@ -89,6 +89,21 @@ which every runtime stops by itself.
     | the page, to its first shown frame | webapp `page.shown-frame` |
 
     The pass tells the webhost before it records `elisp.panels.switch-activation-won` (whose `waited-ms` is the wait before the pass), and `elisp.panels.webview-on-switch` is recorded on the idle turn after the redisplay, so neither ends a phase.
+  - d2. **Switch to a page that is not loaded, by phase** splits each switch whose page was loaded for it (`elisp.panels.webview-on-switch` view `first`, preceded by `elisp.page-unload.loaded` reason `shown`). Its phases between the webhost and the page's first JS come from the browser's own timings, which the page records once at boot (`page.boot-timing`, webapp `src/boot-timing.ts`; its offsets are milliseconds since the page's time origin, which is epoch milliseconds, so the report converts each to the same clock as every other record):
+
+    | Phase | Ends at |
+    |---|---|
+    | Emacs, from the key to the webhost told to show the page | `elisp.webhost.show` |
+    | the webhost, to the page's document request starting | `page.boot-timing` `fetch_start_ms` |
+    | the document fetched, to its response end | `page.boot-timing` `response_end_ms` |
+    | the page's scripts and styles fetched | `page.boot-timing` `last_resource_end_ms` |
+    | the scripts parsed and run, to the page joining its host | webapp `page.host-joined` |
+    | the page's boot, to `main.boot` | webapp `main.boot` |
+    | `main.boot`, to the feed's first page asked for | webapp `feed.open-asked` |
+    | the daemon's opening read and the page placed | webapp `feed.page-placed` |
+    | the placed page, to the frame that paints its rows | webapp `feed.page-painted` |
+
+    The daemon's share of the opening read is its own record (`daemon.feed.opening_reads`: `read_ms`, `replay_ms`). The sidebar's share of a click is `webapp sidebar.row.select` to `daemon.workspace.select` and `webapp sidebar.selection-painted`.
   - e. **JS heap of a web content process**: what each page holds in the JS heap is read from a heap snapshot in Safari's Web Inspector, which the pinned Emacs allows on every web view (the `emacs` requirement).
     - i. Turn on Safari → Settings → Advanced → "Show features for web developers" once. The user does this; it is Safari's own setting.
     - ii. Open Safari's Develop menu → the Mac's name. Under its Emacs heading are two `host.localhost` targets, the host web view (`?host=1`, every workspace page) and the sidebar's (`?sidebar=1`), each its own web content process.

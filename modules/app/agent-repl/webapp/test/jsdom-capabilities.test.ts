@@ -15,6 +15,17 @@ describe("the jsdom capabilities", () => {
     expect(present()).toBe(true);
   });
 
+  it("answers a navigation timing entry, which jsdom never records", () => {
+    // Arrange
+    installJsdomCapabilities();
+
+    // Act
+    const entries = performance.getEntriesByType("navigation");
+
+    // Assert
+    expect(entries.map((entry) => entry.entryType)).toEqual(["navigation"]);
+  });
+
   it("answers a pseudo-element's style as running no animation, though its element runs one", () => {
     // Arrange
     installJsdomCapabilities();
