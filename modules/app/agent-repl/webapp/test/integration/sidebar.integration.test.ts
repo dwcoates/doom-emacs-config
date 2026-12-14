@@ -136,7 +136,8 @@ describe("repository folds", () => {
     // Act
     await harness.click(REPOSITORY_FOLD);
     // Assert
-    expect([askedFold().fold, harness.fake.calls("selectInEditor")]).toEqual([undefined, [expect.objectContaining({ workspace: expect.objectContaining({ id: "lead-repo-1" }) })]]);
+    const selected = harness.fake.calls<{ workspace?: { id: string } }>("selectInEditor").map((request) => request.workspace?.id);
+    expect([askedFold().fold, selected]).toEqual([undefined, ["lead-repo-1"]]);
   });
 
   it("asks the daemon to collapse an expanded repository, naming its lead, on a click while it is the selection", async () => {
