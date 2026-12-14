@@ -1513,7 +1513,7 @@ describe("the row click", () => {
     expect(calls).toEqual(["ws-1"]);
   });
 
-  it("selects nothing while the workspace is still opening", async () => {
+  it("selects a workspace that is still opening", async () => {
     // Arrange
     const calls: string[] = [];
     const sc = sidebarContext(
@@ -1529,11 +1529,11 @@ describe("the row click", () => {
     // Act
     await click(drawn.querySelector(".row") as Element);
 
-    // Assert
-    expect(calls).toEqual([]);
+    // Assert: owner request, 2026-12-14.
+    expect(calls).toEqual(["ws-1"]);
   });
 
-  it("offers no select target while the workspace is still opening", () => {
+  it("offers a select target while the workspace is still opening", () => {
     // Arrange
     const sc = sidebarContext(appContext({}));
 
@@ -1541,10 +1541,8 @@ describe("the row click", () => {
     const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "inactive", value: {} }, opening: true }), sc, "R");
 
     // Assert
-    expect([drawn.querySelector("[data-select]"), drawn.querySelector(".row")?.getAttribute("aria-disabled")]).toEqual([
-      null,
-      "true",
-    ]);
+    const line = drawn.querySelector(".row");
+    expect([line?.hasAttribute("data-select"), line?.hasAttribute("aria-disabled")]).toEqual([true, false]);
   });
 
   it("selects an inactive workspace no open is in flight for", async () => {

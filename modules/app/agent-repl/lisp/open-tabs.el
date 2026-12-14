@@ -124,9 +124,10 @@ when a page it waited on was dropped, so its close asks again at once."
   "Ref id -> the `agent-repl-open-tabs--request' still waiting on its page.
 AN OPEN ASKED WITH A PAGE LOADING WAITS FOR THAT PAGE TO DRAW, so a page
 dropped before it drew would leave the open unanswered for as long as its
-stream stands: the tab held, the row `opening' and unselectable
-\(2026-11-24: a workspace parked 140ms after its revived slot loaded its
-page stood so for an hour).  So every drop of such a page ends its
+stream stands: the tab held, the row `opening', and the frame never
+landing on it however often it is selected (2026-11-24: a workspace
+parked 140ms after its revived slot loaded its page stood so for an
+hour).  So every drop of such a page ends its
 request's stream (`agent-repl-open-tabs--page-removed'), whose close asks
 again for every workspace it left unanswered, each with the page it holds
 then.  The entry goes with the workspace's answer or its stream's close.")

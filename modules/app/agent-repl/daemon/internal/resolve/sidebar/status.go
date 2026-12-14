@@ -27,8 +27,8 @@ import (
 // ONE ARM SITS ABOVE THE PROJECTION: `inactive`, a workspace INCIDENTALLY
 // inactive (owner ruling, 2026-10-13). It is drawn while an OpenTabs names the
 // workspace and has not answered it `opened` yet — the row also carries its
-// `opening` marker then, and takes no click, whatever its session or its
-// registry record says — and for a registered workspace with no open
+// `opening` marker then, whatever its session or its registry record says,
+// and still selects on a click — and for a registered workspace with no open
 // perspective and nothing live behind it. Only an open in flight raises the
 // marker, so a daemon that restarted under open tabs draws them as they are.
 // It dominates every session state, and no footer is ever drawn for it.

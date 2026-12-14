@@ -405,9 +405,9 @@ unknown fields."
   "Decode VALUE as `RosterRowOpening' and return t.
 The OPENING marker: the editor is opening this workspace, whose status
 is `inactive' while it stands.  EMPTY, and PRESENCE IS THE FACT, as for
-the markers above.  Emacs draws nothing from it: it is the webapp
-sidebar's not-selectable row, decoded because the codec refuses unknown
-fields."
+the markers above.  Emacs draws nothing from it: the webapp sidebar
+draws the row grey and still selects it on a click, and Emacs decodes it
+because the codec refuses unknown fields."
   (agent-repl-wire--decode-empty "RosterRowOpening" value)
   t)
 

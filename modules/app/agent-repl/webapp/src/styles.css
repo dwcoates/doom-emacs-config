@@ -7052,9 +7052,6 @@ bubble-body.bubble-body { display: block; }
    `inactive`, incidentally inactive, and `init`, a session booting -- draws the
    muted dot. `none` draws nothing (below). */
 :is(#ws-sidebar, .feed-child-head, .footer-child-row) .st.tone-none[data-glyph="dot"] { color: var(--muted); }
-/* A WORKSPACE BEING OPENED (owner ruling, 2026-10-12): the row offers no
-   click until the daemon answers it open (frontend.v1.RosterRowOpening). */
-#ws-sidebar .ws[data-opening="true"] > .row { cursor: default; }
 /* A COLD GATE STRIKES THE NAME (owner ruling, 2026-10-13): the workspace is
    parked on its cold gate's choice. The name alone, in every section, never
    the mark or the when-column. ONE RULE for a row's name and a merge queue
