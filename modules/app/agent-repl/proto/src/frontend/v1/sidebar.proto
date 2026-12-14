@@ -793,7 +793,7 @@ message RosterOpenRowSpaceOneShotsCount {
 // as standard rows (RosterRow.queue carries each merge's standing); its
 // header carries what is the queue's own:
 //
-//   ╭─ ⇅ Merge queue (4)  testing ─────────────────────╮  header: glyph · name · head word
+//   ╭─ ⇅ Merge queue (4)  last merge 3m ago ───────────╮  header: glyph · name · last merge
 //   │   ● deploy-check-flake                    1m 40s │  the lead's own workspace
 //   │   ● ledger-sync-retry  testing            4m 12s │  members, standard rows
 //   ╰──────────────────────────────────────────────────╯
@@ -811,11 +811,11 @@ message RosterOpenRowSpaceMergeQueue {
     // drawn in the paused ink, and a click on the glyph resumes it.
     RosterOpenRowSpaceMergeQueuePaused paused = 3;
   }
-  // THE HEAD'S WORD, drawn after the header's name while the space is
-  // folded, so a folded queue still says what it is doing: the word of the
-  // member at work drawn first (a landed merge still deploying, while one
-  // stands). UNSET while the space is unfolded or no member is at work.
-  optional RosterRowQueueWord head_word = 4;
+  // `head_word` (4) is RETIRED and reserved: a folded queue drew the word of
+  // the member at work, in the purple of a status, after its name. The header
+  // now draws when the repository's last merge landed (`last_merge`).
+  reserved 4;
+  reserved "head_word";
   // THE ESCALATED DEPLOY CHECK, drawn on the header while the queue's lead
   // escalated the check of a deploy and the queue waits on the user: its
   // release control, as an evicted member's row carries its re-enqueue
@@ -825,6 +825,16 @@ message RosterOpenRowSpaceMergeQueue {
   // folded or not: how many members the space holds, the lead's own
   // workspaces and every merge standing on the queue alike. Always set.
   RosterOpenRowSpaceMergeQueueCount count = 6;
+  // WHEN THE REPOSITORY'S LAST MERGE LANDED, drawn after the header's name as
+  // "last merge D ago", folded or not, in the name's own ink in a smaller,
+  // regular weight. UNSET while no merge of the repository ever landed.
+  optional RosterOpenRowSpaceMergeQueueLastMerge last_merge = 7;
+}
+
+// The instant a repository's last merge landed.
+message RosterOpenRowSpaceMergeQueueLastMerge {
+  // When it landed, epoch MILLISECONDS on the daemon's clock. Never zero.
+  int64 merged_at_ms = 1;
 }
 
 // How many members a merge queue's space holds.

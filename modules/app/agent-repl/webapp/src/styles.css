@@ -1145,8 +1145,16 @@ body {
   color: var(--muted); opacity: 0.6; cursor: pointer;
 }
 #ws-sidebar:not(.sb-hover-suspended) .sb-subsection-head > ar-button.sb-mq-release:hover { opacity: 1; text-decoration: underline; }
-#ws-sidebar .sb-subsection-head > .sb-mq-head-word { margin-left: 0.5em; letter-spacing: normal; font-weight: 400; text-transform: none; }
+/* THE LAST MERGE'S AGE wears the header name's own ink, folded, empty, open or
+   paused, in a regular weight and a smaller size than the name. */
+#ws-sidebar .sb-subsection-head > .sb-mq-last-merge {
+  margin-left: 0.5em; letter-spacing: normal; font-weight: 400; text-transform: none; font-size: 0.85em; white-space: nowrap;
+  color: var(--repo-head-expanded);
+}
+#ws-sidebar .sb-subsection.folded > .sb-subsection-head > .sb-mq-last-merge,
+#ws-sidebar .sb-subsection[data-empty] > .sb-subsection-head > .sb-mq-last-merge { color: var(--repo-head-collapsed); }
 #ws-sidebar .sb-subsection[data-paused] > .sb-subsection-head > .sb-subsection-label,
+#ws-sidebar .sb-subsection[data-paused] > .sb-subsection-head > .sb-mq-last-merge,
 #ws-sidebar .sb-subsection[data-paused] .sb-mq-label,
 #ws-sidebar .sb-subsection[data-paused] > .sb-subsection-head > .sb-mq-glyph { color: var(--canonical-orange); }
 /* A folded open workspaces section folds away every grouping section it
