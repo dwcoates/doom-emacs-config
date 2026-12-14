@@ -56,6 +56,7 @@ import (
 	"agent-repld/internal/headless"
 	"agent-repld/internal/health"
 	"agent-repld/internal/heldingress"
+	"agent-repld/internal/hoststall"
 	"agent-repld/internal/hotspotpace"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/imageorigin"
@@ -1175,6 +1176,10 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	if err != nil {
 		return nil, fmt.Errorf("agent-repld: build the network watcher: %w", err)
 	}
+	// THE HOST'S STALLS are measured from the daemon's start, so a network
+	// change's bound that runs out as the host resumes from a stall is
+	// recorded as the stall's, not as a wedged shim (internal/hoststall).
+	hostStalls := hoststall.New(hoststall.Period, time.Now)
 
 	fleet, err = workspace.NewFleet(workspace.FleetDeps{
 		OwedWorktrees: owedWorktrees,
@@ -1187,6 +1192,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		// Every shim start and deliberate stand-down lands in the metrics
 		// surface, by its cause or reason.
 		ShimLife:       p.Metrics,
+		HostStalls:     hostStalls,
 		NetworkChanged: networkWatch.Changed,
 		// THE SERVING STANDING is read late-bound: ownership is built with
 		// the merge orchestrator, below, and no bring-up runs before it is.
@@ -2191,6 +2197,10 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			return loginClient.FollowFlows(ctx, loginWatch)
 		})},
 		{Name: "network_watch", Run: networkWatch.Run},
+		{Name: "host_stalls", Run: func(ctx context.Context) error {
+			hostStalls.Run(ctx)
+			return nil
+		}},
 		{Name: "network_changed", Run: func(ctx context.Context) error {
 			netwatch.Follow(ctx, networkWatch.Changed, fleet.NetworkChanged)
 			return nil

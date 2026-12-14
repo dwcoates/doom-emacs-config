@@ -29,39 +29,39 @@ const (
 // directory is counted under "other".
 var logRuntimes = map[string]bool{"daemon": true, "shim": true, "webapp": true, "sidecar": true, "emacs": true}
 
-// workspacesReadBound bounds the scrape's two state database reads of the
-// registry (collectWorkspaces): the repositories, then the workspaces, on the
-// state database's one connection. Measured 2026-12-05 from the daemon's own
-// `daemon.wsm.conn_hold` records of 2026-12-02 to 2026-12-05 (a hold past
-// 250ms or a wait past 1s is recorded): the workspaces read held the
-// connection for up to 1300ms (1270 records), the repositories read never
-// passed 250ms, and the scrape's reads waited at most 15ms, except behind the
-// loaded pages' read that Prometheus gathers beside them (under 250ms). The
-// healthy worst case is about 1.8s, so the bound is two and a half times it;
-// the 2s bound it replaces fired twice, once behind a 7.6s
-// `daemon.wsm.forget_repository` hold on 2026-12-03.
-const workspacesReadBound = 4500 * time.Millisecond
+// workspacesReadBound bounds the scrape's one state database read of the
+// registry (collectWorkspaces): the workspaces counted per repository and
+// standing (wsm.CountWorkspaces), on the state database's one connection.
+// Measured 2026-12-14 on the live 3.25GB database: the count read the
+// workspaces table's 211 pages (864KB) in under 10ms warm, about 20ms from
+// disk, and the daemon's `daemon.wsm.conn_hold` records of 2026-12-02 to
+// 2026-12-05 put the scrape's waits at most 15ms, except behind the loaded
+// pages' read that Prometheus gathers beside it (under 250ms). The healthy
+// worst case is about 270ms, so the bound is two and a half times it. The
+// 4.5s bound it replaces bounded a full listing of every workspace, which
+// missed it once, at 4407ms, as the machine woke from sleep on 2026-12-07.
+const workspacesReadBound = 700 * time.Millisecond
 
 // pageSessionsReadBound bounds the scrape's one read of the loaded pages'
-// session records (pagesCollector.countUnheld). Measured 2026-12-05 from the
-// same `daemon.wsm.conn_hold` records: the read itself never held the
-// connection past 250ms, and it may wait behind the workspaces read Prometheus
-// gathers beside it, which held it for up to 1300ms. The healthy worst case is
-// about 1.55s, so the bound is two and a half times it.
-const pageSessionsReadBound = 4 * time.Second
+// session records (pagesCollector.countUnheld). Measured from the daemon's
+// `daemon.wsm.conn_hold` records of 2026-12-02 to 2026-12-05: the read itself
+// never held the connection past 250ms, and it may wait behind the workspaces
+// count Prometheus gathers beside it, which holds it for about 20ms
+// (workspacesReadBound, 2026-12-14). The healthy worst case is about 270ms, so
+// the bound is two and a half times it.
+const pageSessionsReadBound = 700 * time.Millisecond
 
-// WorkspaceLister reads the registry's workspaces and repositories. wsm.DB
-// is the production one.
-type WorkspaceLister interface {
-	ListWorkspaces(ctx context.Context) ([]wsm.Workspace, error)
-	ListRepositories(ctx context.Context) ([]wsm.Repository, error)
+// WorkspaceCounter counts the registry's workspaces per repository and
+// standing. wsm.DB is the production one.
+type WorkspaceCounter interface {
+	CountWorkspaces(ctx context.Context) ([]wsm.WorkspaceCount, error)
 }
 
 // stateCollector serves the logs directory's size and file count per
 // runtime, and the workspaces per repository and state.
 type stateCollector struct {
 	logsDir string
-	lister  WorkspaceLister
+	counter WorkspaceCounter
 	log     dlog.Logger
 	causes  causelog.Tracker
 
@@ -141,44 +141,24 @@ func (c *stateCollector) collectLogs(ch chan<- prometheus.Metric) {
 func (c *stateCollector) collectWorkspaces(ch chan<- prometheus.Metric) {
 	ctx, cancel := context.WithTimeout(context.Background(), workspacesReadBound)
 	defer cancel()
-	repos, err := c.lister.ListRepositories(ctx)
-	if !c.note("repositories", err) {
-		return
-	}
-	workspaces, err := c.lister.ListWorkspaces(ctx)
+	counts, err := c.counter.CountWorkspaces(ctx)
 	if !c.note("workspaces", err) {
 		return
 	}
-	names := make(map[wsm.RepoID]string, len(repos))
-	for _, r := range repos {
-		names[r.ID] = r.Name
-	}
-	type key struct{ repo, state string }
-	counts := map[key]float64{}
-	for _, w := range workspaces {
-		state := "open"
-		switch {
-		case w.Closed:
-			state = "closed"
-		case w.Backlogged:
-			state = "backlogged"
-		}
-		counts[key{names[w.Repo], state}]++
-	}
-	for k, n := range counts {
-		ch <- prometheus.MustNewConstMetric(c.workspaces, prometheus.GaugeValue, n, k.repo, k.state)
+	for _, n := range counts {
+		ch <- prometheus.MustNewConstMetric(c.workspaces, prometheus.GaugeValue, float64(n.Count), n.Repository, n.Standing)
 	}
 }
 
 // RegisterState registers the state collector (the logs under logsDir, the
-// workspaces lister answers) and the sizes of the state database at dbPath
+// workspaces counter answers) and the sizes of the state database at dbPath
 // (metrics.NewDBFiles, db="wsm"). The off surface registers nothing.
-func (s *Surface) RegisterState(logsDir, dbPath string, lister WorkspaceLister) error {
+func (s *Surface) RegisterState(logsDir, dbPath string, counter WorkspaceCounter) error {
 	if s == nil {
 		return nil
 	}
 	c := &stateCollector{
-		logsDir: logsDir, lister: lister, log: s.log,
+		logsDir: logsDir, counter: counter, log: s.log,
 		logBytes:   prometheus.NewDesc(LogBytesName, "Bytes of agent-repl's log files, by the runtime that wrote them.", []string{"runtime"}, nil),
 		logFiles:   prometheus.NewDesc(LogFilesName, "agent-repl's log files, by the runtime that wrote them.", []string{"runtime"}, nil),
 		workspaces: prometheus.NewDesc(WorkspacesName, "Workspaces in the registry, by repository and state (open, backlogged, closed).", []string{"repository", "state"}, nil),

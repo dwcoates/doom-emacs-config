@@ -23,7 +23,15 @@ const (
 	// ColdGateAnswersName counts cold gates answered, by the choice and how
 	// the answer ended.
 	ColdGateAnswersName = "agentrepl_cold_gate_answers_total"
+	// ShimNetworkChangedName is how long a shim took to answer the daemon's
+	// network-change call, by how the call ended: the measurement the call's
+	// bound (workspace.networkChangedBound) is sized from.
+	ShimNetworkChangedName = "agentrepl_shim_network_changed_seconds"
 )
+
+// networkChangedBuckets span a local round trip in milliseconds to a host
+// stall that held the call for seconds past its 2s bound.
+var networkChangedBuckets = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 3, 5, 10}
 
 // startBuckets span a shim adopted in milliseconds to a cold resume that
 // waits minutes on its vendor.
@@ -35,6 +43,7 @@ type shimLifeTelemetry struct {
 	starts      *prometheus.HistogramVec
 	standDowns  *prometheus.CounterVec
 	gateAnswers *prometheus.CounterVec
+	network     *prometheus.HistogramVec
 }
 
 func newShimLifeTelemetry() shimLifeTelemetry {
@@ -48,6 +57,9 @@ func newShimLifeTelemetry() shimLifeTelemetry {
 		gateAnswers: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: ColdGateAnswersName, Help: "Cold gates answered, by the choice and how the answer ended.",
 		}, []string{"choice", "outcome", "workspace"}),
+		network: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: ShimNetworkChangedName, Help: "How long a shim took to answer a network change, by how the call ended.", Buckets: networkChangedBuckets,
+		}, []string{"outcome"}),
 	}
 }
 
@@ -76,4 +88,13 @@ func (s *Surface) CountColdGateAnswer(ws ids.WorkspaceID, choice, outcome string
 		return
 	}
 	s.shimLife.gateAnswers.WithLabelValues(choice, outcome, string(ws)).Inc()
+}
+
+// ObserveNetworkChangedAnswer records how long one shim took to answer a
+// network change. The off surface records nothing.
+func (s *Surface) ObserveNetworkChangedAnswer(outcome string, took time.Duration) {
+	if s == nil {
+		return
+	}
+	s.shimLife.network.WithLabelValues(outcome).Observe(took.Seconds())
 }

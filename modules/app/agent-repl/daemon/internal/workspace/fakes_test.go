@@ -30,6 +30,7 @@ import (
 	"agent-repld/internal/gitclient"
 	"agent-repld/internal/headless"
 	"agent-repld/internal/health"
+	"agent-repld/internal/hoststall"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/lifecycleconfig"
 	"agent-repld/internal/merge"
@@ -5745,9 +5746,27 @@ func (s *fakeStoreHistory) Through(_ context.Context, book string, throughMs int
 
 // fakeShimLife records the shim starts and stand-downs the fleet counts.
 type fakeShimLife struct {
-	mu         sync.Mutex
-	starts     []string
-	standDowns []string
+	mu             sync.Mutex
+	starts         []string
+	standDowns     []string
+	networkAnswers []string
+}
+
+func (f *fakeShimLife) ObserveNetworkChangedAnswer(outcome string, took time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.networkAnswers = append(f.networkAnswers, fmt.Sprintf("%s %v", outcome, took))
+}
+
+// fakeHostStalls answers every window as the arranged elapsed time and stall.
+type fakeHostStalls struct {
+	elapsed, stalled time.Duration
+}
+
+func (fakeHostStalls) Mark() hoststall.Mark { return hoststall.Mark{} }
+
+func (f *fakeHostStalls) Since(hoststall.Mark) (elapsed, stalled time.Duration) {
+	return f.elapsed, f.stalled
 }
 
 func (f *fakeShimLife) ObserveShimStart(ws ids.WorkspaceID, cause, outcome string, _ time.Duration) {

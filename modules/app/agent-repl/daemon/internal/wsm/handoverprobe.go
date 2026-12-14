@@ -299,6 +299,10 @@ var readBase = []readStep{
 		s.workspaces, err = db.ListWorkspaces(ctx)
 		return err
 	}},
+	{"CountWorkspaces", func(ctx context.Context, db DB, s *probeScope) error {
+		_, err := db.CountWorkspaces(ctx)
+		return err
+	}},
 	{"Workspace", eachWorkspace(func(ctx context.Context, db DB, ws Workspace) error {
 		_, err := db.Workspace(ctx, ws.ID)
 		return err

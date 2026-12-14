@@ -265,6 +265,10 @@ type FleetDeps struct {
 	// stand-down by its reason, each read off the context its caller stated
 	// it on (shimlife). Required.
 	ShimLife ShimLifeTelemetry
+	// HostStalls measures how much of a network change's bound the host
+	// stalled (hoststall.Monitor), so a miss the stall caused is recorded as
+	// the stall's (networkchanged.go). Required.
+	HostStalls HostStalls
 	// Now supplies the instants the fleet stamps; nil means time.Now.
 	Now func() time.Time
 	// AdoptBound bounds ONE adoption of an already-running shim. Zero means
@@ -670,6 +674,8 @@ func NewFleet(deps FleetDeps) (*Fleet, error) {
 		return nil, fmt.Errorf("workspace: the session fleet needs the resource windows; each session start's shim is measured while it starts by them")
 	case deps.OwedWorktrees == nil:
 		return nil, fmt.Errorf("workspace: the session fleet needs the owed worktrees' maker")
+	case deps.HostStalls == nil:
+		return nil, fmt.Errorf("workspace: the session fleet needs the host's stalls; a network change's missed bound is told apart from a stalled host by them")
 	}
 	probe := deps.Probe
 	if probe == nil {
