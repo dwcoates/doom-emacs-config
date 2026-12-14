@@ -58,8 +58,8 @@ describe("a parent row's fold indicator", () => {
   it.each(
     BOXES.filter(([what]) => what === "workspace row's name").flatMap(([what, build]) => [
       [`a folded ${what} whose fold hides a workspace`, () => build(true, true), "inline"],
-      // An unfold this page asked for leaves the box unfolded before the daemon answers.
-      [`an unfolded ${what} still carrying the daemon's indicator`, () => build(false, true), "none"],
+      // An unfolded parent still counts what a cold-gated child's own fold hides.
+      [`an unfolded ${what} still carrying the daemon's indicator`, () => build(false, true), "inline"],
     ]),
   )("%s shows its count: display %s", (_what, build, display) => {
     expect(paintedOf(build(), ".sb-fold-hides", "display")).toBe(display);
