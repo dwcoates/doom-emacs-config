@@ -589,10 +589,10 @@ var corpusSessionsAndTurns = []corpusStep{
 			return err
 		}
 		now := time.Now().UTC()
-		if err := db.OwePurge(ctx, ws.ID, now); err != nil {
+		if err := db.MarkFinished(ctx, ws.ID, Finish{At: now, By: FinishByDaemon, Outcome: OutcomeAbandoned}); err != nil {
 			return err
 		}
-		return db.MarkFinished(ctx, ws.ID, Finish{At: now, By: FinishByDaemon, Outcome: OutcomeAbandoned})
+		return db.OwePurge(ctx, ws.ID, now)
 	}},
 }
 

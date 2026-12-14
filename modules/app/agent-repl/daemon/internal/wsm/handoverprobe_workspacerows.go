@@ -179,7 +179,7 @@ var corpusWorkspaceRows = []corpusStep{
 		if err != nil {
 			return err
 		}
-		return db.RequestFinish(ctx, ws.ID, FinishRequest{At: time.Now(), By: FinishByAgent})
+		return db.RequestFinish(ctx, ws.ID, FinishRequest{At: time.Now(), By: FinishByAgent, Outcome: OutcomeDelivered})
 	}},
 	{"the current workspace", func(ctx context.Context, db DB, c *corpus) error {
 		return db.SetCurrent(ctx, c.feature.ID, time.Now())
