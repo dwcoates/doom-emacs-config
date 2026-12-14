@@ -284,11 +284,27 @@ func TestClassifyRefusesEachUnsetRequiredField(t *testing.T) {
 		},
 		{
 			name:  "detached work detached with no origin unit",
-			entry: pageEntry("w", "u", "agent-1", frameItem(detachedFrame("agent-1", detachedWork("work-1", "", causeRequestedArm())))),
+			entry: pageEntry("w", "u", "agent-1", frameItem(detachedFrame("agent-1", detachedWork("work-1", "", causeRequestedArm(), bashKind())))),
 		},
 		{
 			name:  "detached work detached with no cause arm",
-			entry: pageEntry("w", "u", "agent-1", frameItem(detachedFrame("agent-1", detachedWork("work-1", "act-1", nil)))),
+			entry: pageEntry("w", "u", "agent-1", frameItem(detachedFrame("agent-1", detachedWork("work-1", "act-1", nil, bashKind())))),
+		},
+		{
+			name:  "detached work detached with no kind",
+			entry: pageEntry("w", "u", "agent-1", frameItem(detachedFrame("agent-1", detachedWork("work-1", "act-1", causeRequestedArm(), nil)))),
+		},
+		{
+			name:  "detached work detached with a kind that sets no arm",
+			entry: pageEntry("w", "u", "agent-1", frameItem(detachedFrame("agent-1", detachedWork("work-1", "act-1", causeRequestedArm(), &conversationv1.DetachedWorkKind{})))),
+		},
+		{
+			name:  "detached work created with no kind",
+			entry: pageEntry("w", "u", "agent-1", frameItem(detachedFrame("agent-1", withKind(createdWork("work-1", bashWork()), nil)))),
+		},
+		{
+			name:  "detached work created whose kind disagrees with the created work",
+			entry: pageEntry("w", "u", "agent-1", frameItem(detachedFrame("agent-1", withKind(createdWork("work-1", bashWork()), monitorKind())))),
 		},
 		{
 			name:  "detached work output with no readability arm",
@@ -489,14 +505,53 @@ func monitorWork() *conversationv1.DetachableWork {
 	}}
 }
 
+// createdWork announces WORK created detached, stating the kind its own
+// DetachableWork arm names, as every producer must.
 func createdWork(workID string, work *conversationv1.DetachableWork) *conversationv1.AgentDetachedWork {
 	return &conversationv1.AgentDetachedWork{
 		Work:   &conversationv1.DetachedWorkId{Value: workID},
+		Kind:   kindOfWork(work),
 		Origin: &conversationv1.AgentDetachedWork_Created{Created: &conversationv1.DetachedWorkCreated{WorkCreated: work}},
 	}
 }
 
-func detachedWork(workID, originUnit string, cause any) *conversationv1.AgentDetachedWork {
+// kindOfWork is the conversation.v1.DetachedWorkKind a DetachableWork's arm
+// names; nil for a DetachableWork with no arm, which states no kind either.
+func kindOfWork(work *conversationv1.DetachableWork) *conversationv1.DetachedWorkKind {
+	switch arm := work.GetWork().(type) {
+	case *conversationv1.DetachableWork_Subagent:
+		return subagentKind(arm.Subagent.GetStart().GetCreatedAgentId().GetValue())
+	case *conversationv1.DetachableWork_Bash:
+		return bashKind()
+	case *conversationv1.DetachableWork_Workflow:
+		return workflowKind()
+	case *conversationv1.DetachableWork_Monitor:
+		return monitorKind()
+	default:
+		return nil
+	}
+}
+
+func subagentKind(agent string) *conversationv1.DetachedWorkKind {
+	return &conversationv1.DetachedWorkKind{Kind: &conversationv1.DetachedWorkKind_Subagent{
+		Subagent: &conversationv1.DetachedWorkKindSubagent{AgentId: &conversationv1.AgentId{Value: agent}},
+	}}
+}
+
+func bashKind() *conversationv1.DetachedWorkKind {
+	return &conversationv1.DetachedWorkKind{Kind: &conversationv1.DetachedWorkKind_Bash{Bash: &conversationv1.DetachedWorkKindBash{}}}
+}
+
+func workflowKind() *conversationv1.DetachedWorkKind {
+	return &conversationv1.DetachedWorkKind{Kind: &conversationv1.DetachedWorkKind_Workflow{Workflow: &conversationv1.DetachedWorkKindWorkflow{}}}
+}
+
+func monitorKind() *conversationv1.DetachedWorkKind {
+	return &conversationv1.DetachedWorkKind{Kind: &conversationv1.DetachedWorkKind_Monitor{Monitor: &conversationv1.DetachedWorkKindMonitor{}}}
+}
+
+// detachedWork announces work of KIND that detached from ORIGINUNIT for CAUSE.
+func detachedWork(workID, originUnit string, cause any, kind *conversationv1.DetachedWorkKind) *conversationv1.AgentDetachedWork {
 	detached := &conversationv1.DetachedWorkDetached{}
 	if originUnit != "" {
 		detached.DetachedFromId = &conversationv1.AgentActivityId{Value: originUnit}
@@ -511,12 +566,18 @@ func detachedWork(workID, originUnit string, cause any) *conversationv1.AgentDet
 	}
 	return &conversationv1.AgentDetachedWork{
 		Work:   &conversationv1.DetachedWorkId{Value: workID},
+		Kind:   kind,
 		Origin: &conversationv1.AgentDetachedWork_Detached{Detached: detached},
 	}
 }
 
 func causeRequestedArm() *conversationv1.DetachedWorkDetached_Requested {
 	return &conversationv1.DetachedWorkDetached_Requested{Requested: &conversationv1.DetachedCauseRequested{}}
+}
+
+func withKind(work *conversationv1.AgentDetachedWork, kind *conversationv1.DetachedWorkKind) *conversationv1.AgentDetachedWork {
+	work.Kind = kind
+	return work
 }
 
 func withOutput(work *conversationv1.AgentDetachedWork, output *conversationv1.DetachedWorkOutput) *conversationv1.AgentDetachedWork {

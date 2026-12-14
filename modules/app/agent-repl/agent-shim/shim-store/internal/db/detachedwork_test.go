@@ -41,6 +41,22 @@ func TestDetachedWorkByUnitAnswersALiveBashRunAsLive(t *testing.T) {
 	}
 }
 
+func TestDetachedWorkByUnitAnswersTheKindADetachedOriginAnnouncementStated(t *testing.T) {
+	// Arrange: the incident's path (2026-12-14, task bhh46x5cd): a subagent
+	// announced on the `detached` origin, and nothing else written of it.
+	d, _ := newStore(t)
+	writeOK(t, d, pageEntry("w1", "detached:work-1", "agent-1",
+		frameItem(detachedFrame("agent-1", detachedWork("work-1", "act-1", causeRequestedArm(), subagentKind("agent-2"))))))
+
+	// Act
+	work, found, err := d.DetachedWorkByUnit(ctx(), "act-1")
+
+	// Assert
+	if err != nil || !found || work.GetKind().GetSubagent() == nil || work.GetLive() == nil {
+		t.Fatalf("DetachedWorkByUnit = (%v, %t, %v), want a live subagent", work, found, err)
+	}
+}
+
 func TestDetachedWorkByUnitServesEachRecordedKindAsItsArm(t *testing.T) {
 	tests := []struct {
 		name string

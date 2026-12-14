@@ -103,13 +103,13 @@ const (
 	detachedKindBash     = "bash"
 	detachedKindWorkflow = "workflow"
 	detachedKindMonitor  = "monitor"
-	// detachedKindDetached is the kind of an announcement whose origin arm is
-	// `detached`. THE MESSAGE DOES NOT SAY WHAT KIND OF WORK LEFT: only the
-	// `created` arm carries a DetachableWork, because a `detached` announcement
-	// continues a unit the consumer already has. The store refuses to guess a
-	// kind it was not told, records the announcement under this marker, and
-	// never DOWNGRADES a row that a more specific write already classified
-	// (see upsertDetachedWork).
+	// detachedKindDetached is the marker a `detached`-origin announcement was
+	// recorded under before the store read the announcement's own kind
+	// (conversation.v1.AgentDetachedWork.kind). No write records it any longer:
+	// every announcement states its kind, and validateDetachedWork refuses one
+	// that does not. Rows a store file still holds under it are answered as the
+	// `unstated` arm, and a later write naming the kind classifies them (see
+	// upsertDetachedWork).
 	detachedKindDetached = "detached"
 )
 
@@ -546,8 +546,11 @@ func validateFrameResult(frame *conversationv1.AgentFrame, index int) (workflow 
 		// handoff, and drawing the spawning call without it leaves the feed
 		// claiming work that is still in the turn. It is also the one durable
 		// copy of what was announced (the spool, the cause, the timeout), which
-		// is why the lifecycle table keeps only the join columns.
-		workflow = kind == detachedKindWorkflow
+		// is why the lifecycle table keeps only the join columns. Only the
+		// `created` origin carries workflow MATERIAL (the DetachableWork); a
+		// `detached` one names the kind and nothing the store would serve.
+		_, created := arm.DetachedWork.GetOrigin().(*conversationv1.AgentDetachedWork_Created)
+		workflow = created && kind == detachedKindWorkflow
 	default:
 		return false, invalidFieldf(frameField(index, "agent_frame"), "entries[%d].agent_frame sets no `result` arm", index)
 	}
@@ -715,6 +718,15 @@ func validateStoreAgentWorkflow(workflow *storev1.StoreAgentWorkflow, index int)
 // validateDetachedWork is the base function for
 // conversation.v1.AgentDetachedWork, and it returns the detached_work `kind`
 // the announcement resolves to.
+//
+// THE KIND IS THE ANNOUNCEMENT'S OWN `kind` FIELD, on either origin. It is
+// required, and unset is a malformed announcement the store refuses rather than
+// guesses. Reading only the `created` arm's DetachableWork recorded every
+// `detached`-origin run under the unclassified marker, so a restarted shim that
+// asked the record what a backgrounded task was got "live work of no recorded
+// kind" and refused the task's announcement (2026-12-14, task bhh46x5cd). On the
+// `created` origin the DetachableWork restates the kind, and an announcement
+// whose two statements disagree is refused.
 func validateDetachedWork(work *conversationv1.AgentDetachedWork, index int) (string, error) {
 	if work == nil {
 		return "", invalidFieldf(frameField(index, "agent_frame.detached_work"), "entries[%d].agent_frame.detached_work is nil", index)
@@ -733,11 +745,39 @@ func validateDetachedWork(work *conversationv1.AgentDetachedWork, index int) (st
 		if arm.Detached.GetCause() == nil {
 			return "", invalidFieldf(frameField(index, "agent_frame.detached_work.detached"), "entries[%d].agent_frame.detached_work.detached sets no `cause` arm", index)
 		}
-		return detachedKindDetached, nil
+		return announcedWorkKind(work.GetKind(), index)
 	case *conversationv1.AgentDetachedWork_Created:
-		return detachableWorkKind(arm.Created.GetWorkCreated(), index)
+		created, err := detachableWorkKind(arm.Created.GetWorkCreated(), index)
+		if err != nil {
+			return "", err
+		}
+		kind, err := announcedWorkKind(work.GetKind(), index)
+		if err != nil {
+			return "", err
+		}
+		if created != kind {
+			return "", invalidFieldf(frameField(index, "agent_frame.detached_work.kind"), "entries[%d].agent_frame.detached_work.kind is %s, but the created work is %s — an announcement whose two statements of its kind disagree", index, kind, created)
+		}
+		return kind, nil
 	default:
 		return "", invalidFieldf(frameField(index, "agent_frame.detached_work"), "entries[%d].agent_frame.detached_work sets no `origin` arm", index)
+	}
+}
+
+// announcedWorkKind is the base function for conversation.v1.DetachedWorkKind:
+// the kind every announcement states of the work it announces.
+func announcedWorkKind(kind *conversationv1.DetachedWorkKind, index int) (string, error) {
+	switch kind.GetKind().(type) {
+	case *conversationv1.DetachedWorkKind_Subagent:
+		return detachedKindSubagent, nil
+	case *conversationv1.DetachedWorkKind_Bash:
+		return detachedKindBash, nil
+	case *conversationv1.DetachedWorkKind_Workflow:
+		return detachedKindWorkflow, nil
+	case *conversationv1.DetachedWorkKind_Monitor:
+		return detachedKindMonitor, nil
+	default:
+		return "", invalidFieldf(frameField(index, "agent_frame.detached_work.kind"), "entries[%d].agent_frame.detached_work.kind sets no `kind` arm — an announcement that cannot name its work's kind is malformed", index)
 	}
 }
 

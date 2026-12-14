@@ -23,6 +23,7 @@
 import { create } from "@bufbuild/protobuf";
 import { createClient, type Client } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-node";
+import { detachedWorkKind } from "../../src/convert/detached.js";
 import { conversationv1, storev1 } from "../../src/proto.js";
 
 /** A store.v1 client, dialed the way the shim dials it. */
@@ -264,6 +265,9 @@ export async function seedDetachedAnnouncement(
 ): Promise<void> {
   const detached = create(conversationv1.AgentDetachedWorkSchema, {
     work: create(conversationv1.DetachedWorkIdSchema, { value: init.work }),
+    // A shell run, stated as every announcement states its kind: the store
+    // refuses one that does not.
+    kind: detachedWorkKind({ kind: "bash" }),
     ...(init.outputPath === undefined
       ? {}
       : {

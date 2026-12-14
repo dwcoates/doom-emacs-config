@@ -12,6 +12,7 @@ import { mkdtempSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { detachedWorkKind } from "../../src/convert/detached.js";
 import { conversationv1, storev1 } from "../../src/proto.js";
 
 /** The stream plane every shim-written entry lands on. */
@@ -175,7 +176,13 @@ function terminalEntry(book: string, upsertKey: string): storev1.StoreEntry {
 }
 
 /** A frame announcing detached work, optionally naming the run it left. */
-function detachedEntry(book: string, upsertKey: string, workId: string, runId: string): storev1.StoreEntry {
+function detachedEntry(
+  book: string,
+  upsertKey: string,
+  workId: string,
+  runId: string,
+  kind: "subagent" | "bash" | "workflow" | "monitor",
+): storev1.StoreEntry {
   return create(storev1.StoreEntrySchema, {
     plane: streamPlane(),
     writeId: `w-${upsertKey}`,
@@ -196,6 +203,9 @@ function detachedEntry(book: string, upsertKey: string, workId: string, runId: s
                     case: "detachedWork",
                     value: create(conversationv1.AgentDetachedWorkSchema, {
                       work: create(conversationv1.DetachedWorkIdSchema, { value: workId }),
+                      kind: detachedWorkKind(
+                        kind === "subagent" ? { kind, agent: agentId("sub"), commission: undefined } : { kind },
+                      ),
                       origin: {
                         case: "detached",
                         value: create(conversationv1.DetachedWorkDetachedSchema, {
@@ -925,7 +935,7 @@ describe("GetLiveWork", () => {
   it("never reports the session's own main agent", async () => {
     // Arrange.
     const { client } = await store();
-    await write(client, detachedEntry("main", "activity:run1", "task-1", "run1"));
+    await write(client, detachedEntry("main", "activity:run1", "task-1", "run1", "bash"));
 
     // Act.
     const response = await client.getLiveWork(liveWorkFor("main"));
@@ -988,7 +998,7 @@ describe("GetLiveWork", () => {
   it("reports announced detached work with no terminal bash row", async () => {
     // Arrange.
     const { client } = await store();
-    await write(client, detachedEntry("main", "activity:run1", "task-1", "run1"));
+    await write(client, detachedEntry("main", "activity:run1", "task-1", "run1", "bash"));
 
     // Act.
     const response = await client.getLiveWork(liveWorkFor("main"));
@@ -1005,7 +1015,7 @@ describe("GetLiveWork", () => {
     // Arrange: the real store's closeDetachedByOrigin ends the row a unit's
     // terminal names as its origin, whatever the unit's kind.
     const { client } = await store();
-    await write(client, detachedEntry("main", "activity:run1", "task-1", "mon1"));
+    await write(client, detachedEntry("main", "activity:run1", "task-1", "mon1", "monitor"));
     await write(client, monitorUnitEntry("main", "mon1", "ended"));
 
     // Act.
@@ -1018,7 +1028,7 @@ describe("GetLiveWork", () => {
   it("keeps reporting detached work while its origin unit is not at a terminal arm", async () => {
     // Arrange.
     const { client } = await store();
-    await write(client, detachedEntry("main", "activity:run1", "task-1", "mon1"));
+    await write(client, detachedEntry("main", "activity:run1", "task-1", "mon1", "monitor"));
     await write(client, monitorUnitEntry("main", "mon1", "start"));
 
     // Act.
@@ -1034,7 +1044,7 @@ describe("GetLiveWork", () => {
     // Arrange.
     const { client } = await store();
     await write(client, monitorUnitEntry("main", "mon1", "ended"));
-    await write(client, detachedEntry("main", "activity:run1", "task-1", "mon1"));
+    await write(client, detachedEntry("main", "activity:run1", "task-1", "mon1", "monitor"));
 
     // Act.
     const response = await client.getLiveWork(liveWorkFor("main"));
@@ -1051,7 +1061,7 @@ describe("GetLiveWork", () => {
     const { client } = await store();
     await write(client, spawnEntry("main", "activity:spawn-1", "sub-1"));
     await write(client, monitorUnitEntry("sub-1", "mon1", "start"));
-    await write(client, detachedEntry("main", "detached:task-1", "task-1", "mon1"));
+    await write(client, detachedEntry("main", "detached:task-1", "task-1", "mon1", "monitor"));
 
     // Act.
     const response = await client.getLiveWork(liveWorkFor("main"));
@@ -1068,7 +1078,7 @@ describe("GetLiveWork", () => {
     // Arrange.
     const { client } = await store();
     await write(client, spawnEntry("main", "activity:spawn-1", "sub-1"));
-    await write(client, detachedEntry("main", "detached:task-1", "task-1", "mon1"));
+    await write(client, detachedEntry("main", "detached:task-1", "task-1", "mon1", "monitor"));
     await write(client, monitorUnitEntry("sub-1", "mon1", "start"));
 
     // Act.
@@ -1085,7 +1095,7 @@ describe("GetLiveWork", () => {
   it("never reports detached work another session announced", async () => {
     // Arrange.
     const { client } = await store();
-    await write(client, detachedEntry("main-a", "activity:run-a", "task-a", "run-a"));
+    await write(client, detachedEntry("main-a", "activity:run-a", "task-a", "run-a", "bash"));
 
     // Act.
     const response = await client.getLiveWork(liveWorkFor("main-b"));
@@ -1099,7 +1109,7 @@ describe("GetLiveWork", () => {
   it("stops reporting detached work once its run terminates", async () => {
     // Arrange.
     const { client } = await store();
-    await write(client, detachedEntry("main", "activity:run1", "task-1", "run1"));
+    await write(client, detachedEntry("main", "activity:run1", "task-1", "run1", "bash"));
     await write(client, bashTerminalEntry("run1"));
 
     // Act.
@@ -1114,7 +1124,7 @@ describe("GetLiveWork", () => {
   it("keeps detached work ended when a row of its run lands AFTER the terminal", async () => {
     // Arrange: the run ends, then a late sidecar tail lands on it.
     const { client } = await store();
-    await write(client, detachedEntry("main", "activity:run1", "task-1", "run1"));
+    await write(client, detachedEntry("main", "activity:run1", "task-1", "run1", "bash"));
     await write(client, bashTerminalEntry("run1"));
     await write(
       client,
@@ -1151,7 +1161,7 @@ describe("GetLiveWork", () => {
   it("reports no live workflows, because nothing writes one this wave", async () => {
     // Arrange.
     const { client } = await store();
-    await write(client, detachedEntry("main", "activity:run1", "task-1", "run1"));
+    await write(client, detachedEntry("main", "activity:run1", "task-1", "run1", "bash"));
 
     // Act.
     const response = await client.getLiveWork(liveWorkFor("main"));
@@ -1920,30 +1930,30 @@ describe("GetDetachedWork", () => {
     expect([success?.kind?.kind.case, success?.state.case]).toEqual(["bash", "ended"]);
   });
 
-  it("answers a run only a detached-origin announcement wrote as live work of no recorded kind", async () => {
+  it("answers a run only a detached-origin announcement wrote as the kind the announcement stated", async () => {
     // Arrange.
     const { client } = await store();
-    await write(client, detachedEntry("main", "detached:w1", "w1", "run1"));
+    await write(client, detachedEntry("main", "detached:w1", "w1", "run1", "monitor"));
 
     // Act.
     const response = await detachedWorkOf(client, "run1");
 
     // Assert.
     const success = response.result.case === "success" ? response.result.value : undefined;
-    expect([success?.kind?.kind.case, success?.state.case]).toEqual(["unstated", "live"]);
+    expect([success?.kind?.kind.case, success?.state.case]).toEqual(["monitor", "live"]);
   });
 
-  it("answers a run's own bash rows over the announcement's unstated kind", async () => {
+  it("keeps the announced kind when a run's own bash rows name another", async () => {
     // Arrange.
     const { client } = await store();
-    await write(client, detachedEntry("main", "detached:w1", "w1", "run1"));
+    await write(client, detachedEntry("main", "detached:w1", "w1", "run1", "subagent"));
     await write(client, bashTerminalEntry("run1"));
 
     // Act.
     const response = await detachedWorkOf(client, "run1");
 
     // Assert.
-    expect(response.result.case === "success" ? response.result.value.kind?.kind.case : undefined).toBe("bash");
+    expect(response.result.case === "success" ? response.result.value.kind?.kind.case : undefined).toBe("subagent");
   });
 
   it("refuses an unset unit as invalid_request naming unit", async () => {

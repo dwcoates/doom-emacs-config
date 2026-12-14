@@ -375,7 +375,7 @@ func TestARunAnnouncedUnderItsOwnUnitIdConvergesOnOneRow(t *testing.T) {
 	const shared = "run-and-handle"
 	writeOK(t, d, pageEntry("w1", "detached:"+shared, "agent-1",
 		frameItem(detachedFrame("agent-1", detachedWork(shared, shared,
-			&conversationv1.DetachedWorkDetached_Requested{Requested: &conversationv1.DetachedCauseRequested{}})))))
+			&conversationv1.DetachedWorkDetached_Requested{Requested: &conversationv1.DetachedCauseRequested{}}, bashKind())))))
 
 	// Act
 	writeOK(t, d, bashEntry("w2", "bash:"+shared+":start", shared, bashStart()))

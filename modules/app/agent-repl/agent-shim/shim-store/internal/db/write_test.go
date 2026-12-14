@@ -236,7 +236,7 @@ func TestWriteBatchRecordsTheOriginUnitADetachedAnnouncementNames(t *testing.T) 
 	d, _ := newStore(t)
 	work := detachedWork("work-1", "act-1", &conversationv1.DetachedWorkDetached_TimedOut{
 		TimedOut: &conversationv1.DetachedCauseTimedOut{TimeoutMs: 30_000},
-	})
+	}, bashKind())
 	entry := pageEntry("w1", "u1", "agent-1", frameItem(detachedFrame("agent-1", work)))
 
 	// Act
@@ -289,7 +289,7 @@ func TestWriteBatchClosesDetachedWorkWhenItsOriginUnitConcludes(t *testing.T) {
 	// Arrange: the run was announced as detached FROM an in-turn unit, and the
 	// terminal for that unit arriving on the spawning stream is what ends it.
 	d, _ := newStore(t)
-	work := detachedWork("work-1", "act-1", causeRequestedArm())
+	work := detachedWork("work-1", "act-1", causeRequestedArm(), bashKind())
 	writeOK(t, d, pageEntry("w1", "u1", "agent-1", frameItem(detachedFrame("agent-1", work))))
 
 	// Act
@@ -304,7 +304,7 @@ func TestWriteBatchClosesDetachedWorkWhenItsOriginUnitConcludes(t *testing.T) {
 func TestWriteBatchLeavesDetachedWorkOpenForANonTerminalOriginFrame(t *testing.T) {
 	// Arrange
 	d, _ := newStore(t)
-	work := detachedWork("work-1", "act-1", causeRequestedArm())
+	work := detachedWork("work-1", "act-1", causeRequestedArm(), bashKind())
 	writeOK(t, d, pageEntry("w1", "u1", "agent-1", frameItem(detachedFrame("agent-1", work))))
 
 	// Act
@@ -313,22 +313,6 @@ func TestWriteBatchLeavesDetachedWorkOpenForANonTerminalOriginFrame(t *testing.T
 	// Assert
 	if got := scalar[int](t, d, `SELECT COUNT(*) FROM detached_work WHERE work_id = 'work-1' AND ended_at_ms IS NULL`); got != 1 {
 		t.Fatal("a non-terminal frame on the origin unit closed the detached row")
-	}
-}
-
-func TestWriteBatchNeverDowngradesADetachedRowsKind(t *testing.T) {
-	// Arrange: the bash arm classified the run; the announcement's `detached`
-	// origin carries no kind at all and must not overwrite what is known.
-	d, _ := newStore(t)
-	writeOK(t, d, bashEntry("w1", "u1", "run-1", bashStart()))
-
-	// Act
-	work := detachedWork("run-1", "act-1", causeRequestedArm())
-	writeOK(t, d, pageEntry("w2", "u2", "agent-1", frameItem(detachedFrame("agent-1", work))))
-
-	// Assert
-	if got := scalar[string](t, d, `SELECT kind FROM detached_work WHERE work_id = 'run-1'`); got != detachedKindBash {
-		t.Fatalf("kind = %q, want %q", got, detachedKindBash)
 	}
 }
 
@@ -399,6 +383,21 @@ func TestWriteBatchStoresAWorkflowFrameDurablyAndWarnsItIsNotImplemented(t *test
 		t.Fatalf("workflow rows = %d, want 0 — nothing is routed into that table this wave", got)
 	}
 	s.assertLogged(t, "warn", "workflow ingestion not implemented this wave")
+}
+
+func TestWriteBatchLandsADetachedOriginWorkflowAnnouncementWithoutTheIngestionWarning(t *testing.T) {
+	// Arrange: a `detached` origin names the workflow's kind and carries none
+	// of its material, so there is nothing the store leaves unserved.
+	d, s := newStore(t)
+	work := detachedWork("work-1", "act-1", causeRequestedArm(), workflowKind())
+
+	// Act
+	writeOK(t, d, pageEntry("w1", "u1", "agent-1", frameItem(detachedFrame("agent-1", work))))
+
+	// Assert
+	if warns := recordsAtLevel(t, s, "warn"); len(warns) != 0 {
+		t.Fatalf("warn records = %v, want none", warns)
+	}
 }
 
 // ---- absorption, orderings, cursor, rollback ----

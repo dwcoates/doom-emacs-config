@@ -224,6 +224,9 @@ export interface FakeStore {
   reads(): FakeStoreRead[];
 }
 
+/** A kind the record classifies a detached run as. */
+type DetachedKind = "subagent" | "bash" | "workflow" | "monitor";
+
 /** A read verb that can be made to refuse. */
 export type StoreReadVerb = "OpenAgentSession" | "ReadAgentPage" | "GetLiveWork" | "GetDetachedWork";
 
@@ -346,14 +349,13 @@ export async function startFakeStore(socketPath: string, options: FakeStoreOptio
   const bashEndedRuns = new Set<string>();
   /**
    * The kind each detached run's row records, by ORIGIN UNIT — the real store's
-   * `detached_work.kind`, which `GetDetachedWork` answers. A `detached`-origin
-   * announcement states no kind the store classifies (`unstated`); a shell
-   * run's own rows say `bash`; a specific kind is never relabeled.
+   * `detached_work.kind`, which `GetDetachedWork` answers. An announcement
+   * states its kind on either origin; a shell run's own rows say `bash`; the
+   * first kind recorded is never relabeled.
    */
-  const detachedKinds = new Map<string, "subagent" | "bash" | "workflow" | "monitor" | "unstated">();
-  const recordDetachedKind = (unit: string, kind: "subagent" | "bash" | "workflow" | "monitor" | "unstated"): void => {
-    const held = detachedKinds.get(unit);
-    if (held === undefined || held === "unstated") detachedKinds.set(unit, kind);
+  const detachedKinds = new Map<string, DetachedKind>();
+  const recordDetachedKind = (unit: string, kind: DetachedKind): void => {
+    if (!detachedKinds.has(unit)) detachedKinds.set(unit, kind);
   };
   /**
    * Detached work a unit's TERMINAL ACTIVITY ARM ended (`success`, `failure`,
@@ -578,7 +580,13 @@ export async function startFakeStore(socketPath: string, options: FakeStoreOptio
           : undefined;
     detachedAnnounced.set(workId, runId);
     if (detached.origin.case === "detached") detachedOrigin.add(workId);
-    if (runId !== undefined && runId !== "") recordDetachedKind(runId, created === undefined ? "unstated" : "subagent");
+    // THE KIND THE ANNOUNCEMENT STATES, which the real store refuses to do
+    // without: a fixture that omits it is a broken fixture, failed loudly.
+    const stated = detached.kind?.kind.case;
+    if (stated === undefined) {
+      throw new Error(`fake store: the announcement of ${workId} states no kind, which the real store refuses`);
+    }
+    if (runId !== undefined && runId !== "") recordDetachedKind(runId, stated);
     // THE OWNER, as the real store's `upsertDetachedWork` resolves it: the book
     // holding the spawning call's unit row, else the declared owner, else the
     // announcer.
@@ -1225,8 +1233,6 @@ export async function startFakeStore(socketPath: string, options: FakeStoreOptio
               return { case: "workflow" as const, value: create(storev1.GetDetachedWorkKindWorkflowSchema, {}) };
             case "monitor":
               return { case: "monitor" as const, value: create(storev1.GetDetachedWorkKindMonitorSchema, {}) };
-            case "unstated":
-              return { case: "unstated" as const, value: create(storev1.GetDetachedWorkKindUnstatedSchema, {}) };
           }
         })();
         return create(storev1.GetDetachedWorkResponseSchema, {
