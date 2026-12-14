@@ -2099,6 +2099,19 @@ answers.  BODY runs with the other window selected; `input-buf' is bound."
       ;; Assert
       (should (member "maybe-autoselect-input: ws=test-ws branch=input-hidden" infos)))))
 
+(ert-deftest agent-repl-test-panels-maybe-autoselect-input-scopes-a-sinkless-workspace-to-itself ()
+  "A workspace owning no log sink is recorded under its own name, never nil.
+The roster\='s follow calls in with no log context, so a nil scope met no
+request, buffer or current-workspace scope and was a routing error."
+  (agent-repl-test-panels--with-visible-input t
+    (let ((scopes nil))
+      (cl-letf (((symbol-function 'agent-repl--emit-info)
+                 (lambda (scope &rest _) (push scope scopes))))
+        ;; Act
+        (agent-repl--maybe-autoselect-input "test-ws"))
+      ;; Assert
+      (should (equal scopes '("test-ws"))))))
+
 (ert-deftest agent-repl-test-panels-maybe-autoselect-input-noop-when-disabled ()
   "maybe-autoselect-input does nothing when the defcustom is nil."
   (agent-repl-test--with-clean-state

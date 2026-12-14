@@ -55,6 +55,7 @@
 (declare-function agent-repl--ws-current-name "agent-repl-workspace" ())
 (declare-function agent-repl--ws-current-log-name "agent-repl-workspace" ())
 (declare-function agent-repl--ws-log-name "agent-repl-workspace" (ws))
+(declare-function agent-repl--ws-log-scope "agent-repl-workspace" (ws))
 (declare-function agent-repl--ws-get "agent-repl-workspace" (ws key))
 (declare-function agent-repl--ws-put "agent-repl-workspace" (ws key value))
 (declare-function agent-repl--ws-known-p "agent-repl-workspace" (ws))
@@ -1566,11 +1567,11 @@ resets."
     (if target
         (progn
           (push target agent-repl--opened-recent-cycle)
-          (agent-repl--info (agent-repl--ws-log-name current)
+          (agent-repl--info (agent-repl--ws-log-scope current)
                             "elisp.commands.open-most-recent target={target}" :target target)
           (agent-repl-host-request-switch target 'most-recent))
       (setq agent-repl--opened-recent-cycle nil)
-      (agent-repl--info (agent-repl--ws-log-name current)
+      (agent-repl--info (agent-repl--ws-log-scope current)
                         "elisp.commands.open-most-recent-cycle-reset")
       (message "All workspaces visited -- cycle reset"))))
 

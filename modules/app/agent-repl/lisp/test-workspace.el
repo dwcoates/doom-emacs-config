@@ -4559,6 +4559,25 @@ failure is re-signalled rather than swallowed."
             (should (equal (agent-repl--ws-log-scope "ws1") "ws1")))
         (delete-directory project t)))))
 
+(ert-deftest agent-repl-test-ws-log-scope-nil-is-central ()
+  "No workspace at all is the global scope, never nil."
+  (agent-repl-test--with-clean-state
+    (should (eq (agent-repl--ws-log-scope nil) agent-repl--global-log-scope))))
+
+(ert-deftest agent-repl-test-ws-log-scope-sinkless-workspace-names-itself ()
+  "A held workspace owning no sink (its directory gone) is scoped to its name.
+The ladder files it centrally as its `unroutable_workspace'."
+  (agent-repl-test--with-clean-state
+    ;; Arrange
+    (agent-repl--ws-put "gone-ws" :project-dir "/nonexistent/agent-repl-gone-ws")
+    ;; Act / Assert
+    (should (equal (agent-repl--ws-log-scope "gone-ws") "gone-ws"))))
+
+(ert-deftest agent-repl-test-ws-log-scope-unheld-name-is-central ()
+  "A name agent-repl holds no workspace under is the global scope."
+  (agent-repl-test--with-clean-state
+    (should (eq (agent-repl--ws-log-scope "never-registered") agent-repl--global-log-scope))))
+
 ;;;; ---- Tests: persp-mode's restore-collapse boundary ----
 
 (ert-deftest agent-repl-test-ws-install-before-collapse-runs-fn-first ()

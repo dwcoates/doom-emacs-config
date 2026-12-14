@@ -372,7 +372,7 @@ old headless birth path armed it too; it went with
   (if (not (agent-repl--ws-get ws :pending-show-panels))
       ;; The no-op branch is the one a persp placeholder reaches (it owns no
       ;; pending flags), so its record is screened for routability.
-      (agent-repl--log-verbose (agent-repl--ws-log-name ws)
+      (agent-repl--log-verbose (agent-repl--ws-log-scope ws)
                                 "drain-pending-show-panels: ws={ws} branch=no-pending no-op" :ws ws)
     (agent-repl--log ws "drain-pending-show-panels: ws={ws} branch=had-pending draining frontend={frontend}"
                       :ws ws :frontend (agent-repl--ws-frontend-name ws))
@@ -408,7 +408,7 @@ still displays magit as before."
                             :ws ws)))
     ;; See `--drain-pending-show-panels': the no-pending branch is the persp
     ;; placeholder's branch, so it is screened for routability.
-    (agent-repl--log-verbose (agent-repl--ws-log-name ws)
+    (agent-repl--log-verbose (agent-repl--ws-log-scope ws)
                               "drain-pending-magit: ws={ws} branch=no-pending no-op" :ws ws)))
 
 (defun agent-repl--drain-pending-initial-buffers (ws)
@@ -427,7 +427,7 @@ the caller's workspace."
                             :ws ws)))
     ;; See `--drain-pending-show-panels': the no-pending branch is the persp
     ;; placeholder's branch, so it is screened for routability.
-    (agent-repl--log-verbose (agent-repl--ws-log-name ws)
+    (agent-repl--log-verbose (agent-repl--ws-log-scope ws)
                               "drain-pending-initial-buffers: ws={ws} branch=no-pending no-op" :ws ws)))
 
 (defun agent-repl--input-enter-command-state ()
@@ -452,16 +452,18 @@ After selecting the input window, puts evil in NORMAL (command) state
 via `agent-repl--input-enter-command-state' so a switch lands the cursor
 in the composer ready for command keys rather than mid-insert.
 
-WS reaches here straight off the persp activation path, so it may be a
-persp-mode placeholder that owns no log sink; the records go through
-`agent-repl--ws-log-name' and carry the name in their text instead.
+WS reaches here straight off the persp activation path and off the
+roster\='s follow, outside any log context, so it may be a persp-mode
+placeholder or a workspace whose directory is gone, neither owning a log
+sink; the records go through `agent-repl--ws-log-scope', which never
+answers nil, and carry the name in their text too.
 
 EVERY BRANCH RECORDS AT `info'.  This record is the only thing that says the
 SWITCH is what moved the cursor into the composer -- the cursor's position
 alone cannot, because a composer that was already selected looks identical.
 On the debug rung it fell below the default durable threshold and never
 reached a sink, so the landing was invisible afterwards."
-  (let ((log-ws (agent-repl--ws-log-name ws)))
+  (let ((log-ws (agent-repl--ws-log-scope ws)))
     (cond
      ((not agent-repl-autoselect-input-on-workspace-switch)
       (agent-repl--info log-ws "maybe-autoselect-input: ws={ws} branch=disabled" :ws ws))
@@ -648,10 +650,10 @@ workspace has its own panel buffers.
 WS arrives from the persp activation path, so it can be persp-mode's own
 \"main\" or \"none\" — a perspective whose stale panels must still be purged
 but which owns no log sink.  The reconciliation therefore uses the
-unscreened WS while every record uses `agent-repl--ws-log-name'."
+unscreened WS while every record uses `agent-repl--ws-log-scope'."
   (let* ((stale (agent-repl--stale-panel-windows))
          (foreign-bufs (agent-repl--stale-window-buffers stale))
-         (log-ws (agent-repl--ws-log-name ws)))
+         (log-ws (agent-repl--ws-log-scope ws)))
     (agent-repl--log log-ws "ensure-own-panels: ws={ws} stale={stale} panels-visible={panels_visible} windows={windows}"
                       :ws ws :stale (length stale)
                       :panels_visible (agent-repl--panels-visible-p) :windows (length (window-list)))
@@ -705,13 +707,13 @@ unscreened WS while every record uses `agent-repl--ws-log-name'."
       ;; switch from one the sidebar drove.
       ;; The view itself is only created by the redisplay that follows, so
       ;; its identity is read on the next idle turn, after that redisplay.
-      ;; ONLY A WORKSPACE WITH A LIVE WEBVIEW AND A LOG SINK is recorded:
-      ;; persp-mode's placeholders ("main", "none") own neither, and the
-      ;; record runs outside the activation's log context, where a nil
-      ;; workspace has nowhere to be written.
+      ;; ONLY A WORKSPACE WITH A LIVE WEBVIEW is recorded: persp-mode's
+      ;; placeholders ("main", "none") own none.  The record runs outside the
+      ;; activation's log context, so it carries its own scope (LOG-WS, never
+      ;; nil: `agent-repl--ws-log-scope').
       (let ((view-buffer (agent-repl-window--panel-buffer :view ws))
             (trigger agent-repl--switch-trigger))
-        (when (and log-ws (buffer-live-p view-buffer))
+        (when (buffer-live-p view-buffer)
           (run-with-idle-timer
            0 nil
            (lambda ()
@@ -771,22 +773,18 @@ never causes a silent decay.
 
 WS is whatever perspective persp-mode activated, which includes its own
 \"none\" and Doom's initial \"main\".  Those are not agent-repl workspaces and
-own no durable log sink, so every record this path emits is screened through
-`agent-repl--ws-log-name' and carries the name in its message text.  A real
+own no durable log sink, so every record this path emits is scoped through
+`agent-repl--ws-log-scope' and carries the name in its message text.  A real
 workspace keeps its attribution — the screen only demotes names that could
 not be routed at all.
 "
   (let* ((ws (or ws (agent-repl--ws-current-name)))
-         (log-ws (agent-repl--ws-log-name ws))
-         (scope (cond
-                 (log-ws log-ws)
-                 ((or (null ws) (agent-repl--pseudo-workspace-name-p ws))
-                  agent-repl--global-log-scope)
-                 (t ws))))
+         (routable (agent-repl--ws-log-name ws))
+         (scope (agent-repl--ws-log-scope ws)))
     (agent-repl--with-log-context
      scope nil
      (lambda ()
-       (agent-repl--log-verbose log-ws "workspace-switch ws={ws}" :ws ws)
+       (agent-repl--log-verbose scope "workspace-switch ws={ws}" :ws ws)
        ;; Purge stale panel windows from other workspaces and restore own
        ;; panels if they were visible before this workspace was deactivated.
        ;; Must run BEFORE autoselect so it sees the correct panel windows.
@@ -810,13 +808,13 @@ not be routed at all.
        ;; two local observations.
        ;; The workspace switched TO flashes its tab-bar entry.  A placeholder
        ;; perspective has no tab-bar entry to flash.
-       (when log-ws
+       (when routable
          (agent-repl-status-flash-switched-tab ws))
        (when ws
-         ;; Screened through `--ws-log-name' like every other record on this
+         ;; Scoped through `--ws-log-scope' like every other record on this
          ;; path: persp-mode hands it its own placeholders too, and those own
          ;; no durable sink to route a workspace-attributed record to.
-         (agent-repl--info log-ws "elisp.panels.switch: complete ws={ws}" :ws ws))))))
+         (agent-repl--info scope "elisp.panels.switch: complete ws={ws}" :ws ws))))))
 
 ;; Save window state for current workspace before switching away,
 ;; so the panel-visibility paint can inspect the saved config.
