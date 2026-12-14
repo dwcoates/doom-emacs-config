@@ -635,6 +635,9 @@ type feedState struct {
 	// the place of the first conversation entry that drew it, the record
 	// `upsert` stamps the row's hover stamp from (hover.go).
 	sentAtMs map[string]int64
+	// sentDrawn marks the prompt rows whose sentAtMs is the instant they were
+	// first drawn outside any entry, a stand-in the entry's place replaces.
+	sentDrawn map[string]bool
 	// entryRows is, per entry base, how many rows that entry has first drawn
 	// in this feed: the next row's sub-index (order.go).
 	entryRows map[string]uint32
@@ -905,6 +908,7 @@ func (r *resolver) feed(s *wsState, addr feedid.Feed) *feedState {
 		superseded: map[string]bool{},
 		interim:    map[string]bool{},
 		sentAtMs:   map[string]int64{},
+		sentDrawn:  map[string]bool{},
 		entryRows:  map[string]uint32{},
 		followers:  map[string]uint32{},
 		retention:  r.deps.TailRetention,
@@ -1171,7 +1175,7 @@ func (r *resolver) upsert(s *wsState, at placement, row *frontendv1.FeedRow, dur
 	stampSelectable(at.feed, snapshot)
 	// A ROW'S `hover` IS STATED HERE TOO, by the one rule over its kind, so
 	// every hoverable kind's stamp follows every redraw of it (hover.go).
-	stampHover(s, f, id, snapshot)
+	stampHover(s, f, id, r.deps.Now().UnixMilli(), snapshot)
 	// A FAULT ENDING TAKES ITS TURN'S VENDOR NOTICES, whose rows are retired
 	// after this row's own publication (notice.go).
 	for _, notice := range r.foldNoticesIntoEnding(s, f, id, snapshot) {
@@ -1531,6 +1535,7 @@ func (r *resolver) retireAs(s *wsState, addr feedid.Feed, id string, removed *fr
 	delete(f.superseded, id)
 	delete(f.interim, id)
 	delete(f.sentAtMs, id)
+	delete(f.sentDrawn, id)
 	at := -1
 	for i, existing := range f.order {
 		if existing == id {

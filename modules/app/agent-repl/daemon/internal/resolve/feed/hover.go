@@ -33,14 +33,17 @@ const (
 	hoverSubagent   = "Subagent"
 	hoverMerge      = "Merge"
 	hoverFixGate    = "Testing the fix"
+	hoverTurnEnded  = "Turn ended"
+	hoverChild      = "Child"
 )
 
 // stampHover states ROW's hover stamp from the row itself and, for a prompt,
 // the instant F recorded for row ID, first recording the place of the entry S
 // is drawing when none is known yet. A kind with no hover line gets none.
-func stampHover(s *wsState, f *feedState, id string, row *frontendv1.FeedRow) {
+func stampHover(s *wsState, f *feedState, id string, nowMs int64, row *frontendv1.FeedRow) {
 	if isPromptRow(row) {
 		recordPromptSent(f, id, s.entryPlace.GetAtMs())
+		recordPromptDrawn(f, id, nowMs)
 	}
 	row.Hover = hoverOf(row, f.sentAtMs[id])
 }
@@ -63,6 +66,11 @@ func hoverOf(row *frontendv1.FeedRow, sent int64) *frontendv1.FeedHoverStamp {
 		return clockHover(hoverQuestion, row.GetQuestion().GetClock())
 	case row.GetActivity() != nil:
 		return activityHover(row.GetActivity())
+	case row.GetTurnEnded() != nil:
+		return hoverStamp(hoverTurnEnded, 0, row.GetTurnEnded().GetEndedAtMs())
+	case row.GetChild() != nil:
+		runtime := row.GetChild().GetHead().GetRuntime()
+		return hoverStamp(hoverChild, runtime.GetStartedAtMs(), runtime.GetEndedAtMs())
 	}
 	return nil
 }
@@ -157,8 +165,22 @@ func named(label, name string) string {
 // restated by another store plane, re-drawn by a replay, or re-published
 // while a later entry is drawn names the entry that first drew it.
 func recordPromptSent(f *feedState, id string, at int64) {
-	if at == 0 || f.sentAtMs[id] != 0 {
+	if at == 0 || (f.sentAtMs[id] != 0 && !f.sentDrawn[id]) {
 		return
 	}
 	f.sentAtMs[id] = at
+	delete(f.sentDrawn, id)
+}
+
+// recordPromptDrawn gives the prompt row ID of feed F, drawn outside any
+// conversation entry (the prompt queue's mirror of an accepted prompt), the
+// instant NOW it was first drawn, so a hover over it shows a time at once. It
+// is a stand-in: the place of the entry that later draws the prompt replaces
+// it (`recordPromptSent`).
+func recordPromptDrawn(f *feedState, id string, nowMs int64) {
+	if f.sentAtMs[id] != 0 {
+		return
+	}
+	f.sentAtMs[id] = nowMs
+	f.sentDrawn[id] = true
 }

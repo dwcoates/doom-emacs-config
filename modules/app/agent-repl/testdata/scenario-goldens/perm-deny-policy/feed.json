@@ -155,6 +155,12 @@
       }
     },
     {
+      "hover": {
+        "atMs": "${NOW}",
+        "label": {
+          "text": "Turn ended"
+        }
+      },
       "id": {
         "value": "${ROW_5}"
       },
