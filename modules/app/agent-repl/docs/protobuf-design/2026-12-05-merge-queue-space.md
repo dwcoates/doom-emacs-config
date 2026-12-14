@@ -253,3 +253,20 @@ then the head's stages, then the old section's banner.
   and not `one_shots_member`. A row from an incumbent daemon carries no
   marker and keeps the glyph. A kept row's key carries the marker, so a
   move into or out of the space rebuilds it.
+
+### 13. A pause changes the head's word alone
+
+- WHAT: no shape changed. The daemon now chooses each active member's word
+  in one place (`resolve/sidebar/queuespace.go` `heldWord`): in a paused
+  queue only the head (the landed merge still deploying, else the first
+  merge admitted to the line) draws "paused", and every other member keeps
+  its own word.
+- WHY: the coordinator's ruling on the question entry 10 left open: the
+  mock changes no row but the head's when the queue pauses.
+- A repairing head keeps "fixing": a repair is a running turn the pause
+  does not stop, so "paused" would misstate it, and the header alone says
+  the queue is paused.
+- Entry 10 said the daemon still sent "paused" for every active member;
+  that was true until this change and is no longer.
+- Unchanged: a deploy check's hold still draws every merge at work in line
+  "checking" (A9); no ruling covers it.

@@ -211,24 +211,12 @@ func (r *resolver) queueSpace(log dlog.Logger) queueSpace {
 			h.lastMerge = &at
 			out.headers[repo] = h
 		}
-		// A HELD QUEUE'S ACTIVE MERGES STAND STILL AT THEIR STEP: a pause
-		// draws them "paused", a deploy check's hold "checking" (A9).
-		held := ""
-		switch {
-		case q.pause != nil:
-			held = "paused"
-		case q.deployCheck != nil:
-			held = "checking"
-		}
+		head := queueHead(q)
 		// A LANDED MERGE STILL DEPLOYING is its workspace's merge at active
 		// work, the one furthest along: still open, it is drawn in the
 		// queue's space until its deploy's check ends (MergeQueue.Deploying).
 		if d := q.deploying; d != nil {
-			word := deployingWord(q)
-			if q.pause != nil {
-				word.Text = held
-			}
-			out.standings[d.Workspace] = activeStanding(repo, -1, word, "", d.Stages)
+			out.standings[d.Workspace] = activeStanding(repo, -1, heldWord(q, activeMember{head: d.Workspace == head, deploying: true}, deployingWord(q)), d.Stages)
 		}
 		place := 0
 		for i, entry := range q.line {
@@ -239,10 +227,10 @@ func (r *resolver) queueSpace(log dlog.Logger) queueSpace {
 						Place: &frontendv1.RosterRowQueuePlace{Number: uint32(place)}}}}}
 				continue
 			}
-			out.standings[entry.Workspace] = activeStanding(repo, i, r.activeWord(entry.Workspace), held, entry.Stages)
+			out.standings[entry.Workspace] = activeStanding(repo, i, heldWord(q, activeMember{head: entry.Workspace == head}, r.activeWord(entry.Workspace)), entry.Stages)
 		}
 		for i, entry := range q.remediating {
-			out.standings[entry.Workspace] = activeStanding(repo, len(q.line)+i, mergestepword.QueueWordOf(footer.StepFixing), held, nil)
+			out.standings[entry.Workspace] = activeStanding(repo, len(q.line)+i, heldWord(q, activeMember{head: entry.Workspace == head}, mergestepword.QueueWordOf(footer.StepFixing)), nil)
 		}
 		for i, entry := range q.offQueue {
 			ref := wsRef(r, entry.Workspace)
@@ -278,15 +266,52 @@ func (r *resolver) activeWord(ws ids.WorkspaceID) mergestepword.QueueWord {
 	return mergestepword.QueueWordOf(step)
 }
 
-// activeStanding is a merge at active work: its word, or HELD's while its
-// queue holds it, ordered by the step it stands on.
-func activeStanding(repo ids.RepoID, seq int, word mergestepword.QueueWord, held string, stages []*frontendv1.RosterRowDetailMergeStage) queueStanding {
-	text := word.Text
-	if held != "" {
-		text = held
-	}
+// activeStanding is a merge at active work drawing WORD (heldWord), ordered
+// by the step it stands on.
+func activeStanding(repo ids.RepoID, seq int, word mergestepword.QueueWord, stages []*frontendv1.RosterRowDetailMergeStage) queueStanding {
 	return queueStanding{repo: repo, tier: tierActive, progress: word.Progress, seq: seq, stages: stages, row: &frontendv1.RosterRowQueue{
-		Standing: &frontendv1.RosterRowQueue_Active{Active: &frontendv1.RosterRowQueueActive{Word: &frontendv1.RosterRowQueueWord{Text: text}}}}}
+		Standing: &frontendv1.RosterRowQueue_Active{Active: &frontendv1.RosterRowQueueActive{Word: &frontendv1.RosterRowQueueWord{Text: word.Text}}}}}
+}
+
+// activeMember is where a merge at active work stands among its queue's:
+// whether it is the queue's head (queueHead), and whether it is the landed
+// merge still deploying.
+type activeMember struct {
+	head, deploying bool
+}
+
+// queueHead is Q's head: its landed merge still deploying, else the first
+// merge admitted to its line; empty for a queue with no merge at work.
+func queueHead(q repoQueue) ids.WorkspaceID {
+	if q.deploying != nil {
+		return q.deploying.Workspace
+	}
+	for _, entry := range q.line {
+		if entry.Admitted {
+			return entry.Workspace
+		}
+	}
+	return ""
+}
+
+// heldWord is THE ONE CHOICE of the word a merge at active work draws, its
+// own step's WORD, in queue Q, standing as MEMBER:
+//   - A PAUSE STOPS THE HEAD ALONE: the head draws "paused", and every other
+//     member keeps its word (mock B). A repair is a running turn the pause
+//     does not stop, so a repairing head keeps "fixing" too, and the header
+//     alone says the queue is paused.
+//   - A DEPLOY CHECK'S HOLD draws every merge at work in line "checking"
+//     (A9); the deploying merge's own word already says its check.
+func heldWord(q repoQueue, member activeMember, word mergestepword.QueueWord) mergestepword.QueueWord {
+	switch {
+	case q.pause != nil:
+		if member.head && word.Text != mergestepword.QueueWordOf(footer.StepFixing).Text {
+			word.Text = "paused"
+		}
+	case q.deployCheck != nil && !member.deploying:
+		word.Text = "checking"
+	}
+	return word
 }
 
 // deployingWord is the word of Q's landed merge still deploying, the
