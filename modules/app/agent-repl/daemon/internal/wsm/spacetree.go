@@ -55,6 +55,25 @@ const rootSubsectionColumn = `(WITH RECURSIVE up(id, parent_id, member) AS (
 ) SELECT CASE WHEN up.member AND (SELECT space.leads FROM workspaces AS space WHERE space.id = up.parent_id) IN ('subsection', 'one_shots') THEN up.parent_id END
   FROM up WHERE up.parent_id IS NULL OR up.member)`
 
+// workspacesByParentDDL is the layout-256 addition: the index that keeps
+// whether a space stands (openSubsectionLeadW, its open members by parent) a
+// keyed SEARCH inside every workspace read (workspaceSubsectionColumn),
+// rather than a scan of every workspace per row.
+const workspacesByParentDDL = `
+CREATE INDEX workspaces_by_parent ON workspaces(parent_id, closed);
+`
+
+// workspaceSubsectionColumn is the subsection a Workspace record carries:
+// rootSubsectionColumn kept only while that subsection STANDS
+// (openSubsectionLeadsWhere, the very predicate listSubsections lists by),
+// none otherwise. A built-in space stands only while it holds an open member,
+// so the closed members of an emptied one-shots space read as in no
+// subsection, exactly as the members of a deleted subsection do. That keeps
+// the arrangement's promise (ReadArrangement): every subsection a workspace
+// names is among its Subsections. Writes that file into a space read
+// rootSubsectionColumn itself, standing or not.
+const workspaceSubsectionColumn = `(SELECT w.id FROM workspaces AS w WHERE w.id = ` + rootSubsectionColumn + ` AND ` + openSubsectionLeadsWhere + `)`
+
 // storedRootSubsectionColumn is the subsection read as it stood BEFORE the
 // space tree, FROZEN for the migration steps that ran before it (layouts 192
 // and 234): the subsection a family's root stores, walking the stored

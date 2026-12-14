@@ -151,3 +151,49 @@ func TestAWorkspaceReadsWhetherItOwesItsWorktree(t *testing.T) {
 		})
 	}
 }
+
+func TestTheArrangementCarriesEverySubsectionAWorkspaceNames(t *testing.T) {
+	tests := []struct {
+		name      string
+		keepOpen  bool
+		wantInOne bool
+	}{
+		{name: "a closed one-shot of an emptied one-shots space reads in no subsection"},
+		{name: "a closed one-shot beside an open one reads the standing space", keepOpen: true, wantInOne: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s, _ := testStore(t)
+			repoDir := oneShotsRepo(t, s, "repo")
+			closed := registerUserOneShot(t, s, repoDir, "closed")
+			open := registerUserOneShot(t, s, repoDir, "open")
+			space := *closed.Subsection
+			if !tt.keepOpen {
+				closeWorkspace(t, s, open.ID)
+			}
+			closeWorkspace(t, s, closed.ID)
+
+			// Act
+			got, err := s.ReadArrangement(context.Background())
+
+			// Assert
+			if err != nil {
+				t.Fatalf("ReadArrangement: %v", err)
+			}
+			for _, ws := range got.Workspaces {
+				if ws.Subsection != nil && !slices.ContainsFunc(got.Subsections, func(sub Subsection) bool { return sub.ID == *ws.Subsection }) {
+					t.Fatalf("workspace %s names subsection %s, which the arrangement does not carry", ws.ID, *ws.Subsection)
+				}
+			}
+			at := slices.IndexFunc(got.Workspaces, func(ws Workspace) bool { return ws.ID == closed.ID })
+			if at < 0 {
+				t.Fatal("the arrangement lost the closed one-shot")
+			}
+			inOne := got.Workspaces[at].Subsection != nil && *got.Workspaces[at].Subsection == space
+			if inOne != tt.wantInOne || (!tt.wantInOne && got.Workspaces[at].Subsection != nil) {
+				t.Fatalf("the closed one-shot reads subsection %v, want in the one-shots space %v", got.Workspaces[at].Subsection, tt.wantInOne)
+			}
+		})
+	}
+}

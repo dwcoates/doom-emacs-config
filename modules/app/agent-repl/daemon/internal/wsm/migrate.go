@@ -539,6 +539,8 @@ var migrations = []migration{
 	// IT IS ADDITIVE: defaulted columns and triggers that move a parent the
 	// previous build reads as any parent (queuemembers.go).
 	{To: 255, Name: "merge_queue_members", Kind: MigrationAdditive, DDL: mergeQueueMembersDDL, Rewrite: fileMergeQueueMembers},
+	// IT IS ADDITIVE: one index the previous build never names.
+	{To: 256, Name: "workspaces_by_parent", Kind: MigrationAdditive, DDL: workspacesByParentDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work
