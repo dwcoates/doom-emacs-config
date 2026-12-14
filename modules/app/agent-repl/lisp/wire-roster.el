@@ -316,6 +316,19 @@ its glyph is the shared vocabulary's `one_shot_glyph_arms'."
   (agent-repl-wire--decode-empty "RosterRowOneShot" value)
   t)
 
+(defun agent-repl-wire-decode-roster-row-one-shots-member (value)
+  "Decode VALUE as `RosterRowOneShotsMember' and return t.
+The ONE-SHOTS MEMBER marker: the row is drawn inside its repository's
+one-shots space.  EMPTY, and PRESENCE IS THE FACT, as for the markers
+above.
+
+EMACS DECODES IT AND DRAWS NOTHING FROM IT.  The marker keeps the webapp
+sidebar's member row on its ordinary mark, the space's header drawing
+the one-shot glyph.  It is decoded because the codec refuses unknown
+fields, and refusing this one would drop every roster push."
+  (agent-repl-wire--decode-empty "RosterRowOneShotsMember" value)
+  t)
+
 (defun agent-repl-wire-decode-roster-row-merge-paused (value)
   "Decode VALUE as `RosterRowMergePaused' and return t.
 The MERGE-PAUSED marker: the merge queue holding the row\='s merge is
@@ -1018,7 +1031,7 @@ unknown field by the row's key check."
    "RosterRow" 'status value agent-repl-wire-roster-row-status-arms))
 
 (defconst agent-repl-wire--roster-row-keys
-  (append '(workspace attention viewed idleAsyncUnread reviving page detachedLive oneShot opening click mergePaused mergeTurn openOwnedPullRequest contextHeat visibility lastSelected lastInteracted lastTurnEnded lastTurnBoundary lastTurnStarted closure lastUpdated availability name repository current when detail closed queue)
+  (append '(workspace attention viewed idleAsyncUnread reviving page detachedLive oneShot oneShotsMember opening click mergePaused mergeTurn openOwnedPullRequest contextHeat visibility lastSelected lastInteracted lastTurnEnded lastTurnBoundary lastTurnStarted closure lastUpdated availability name repository current when detail closed queue)
           (mapcar #'car agent-repl-wire-roster-row-status-arms))
   "Every key `RosterRow' may carry: its own fields plus the 22 status arms.
 `queue', the row's standing in a merge queue, is accepted and not decoded:
@@ -1089,6 +1102,9 @@ nests its rows in its own row type (`RosterOpenRow')."
            :one-shot (agent-repl-wire--decode-optional-message
                       "RosterRow" 'oneShot object
                       #'agent-repl-wire-decode-roster-row-one-shot)
+           :one-shots-member (agent-repl-wire--decode-optional-message
+                              "RosterRow" 'oneShotsMember object
+                              #'agent-repl-wire-decode-roster-row-one-shots-member)
            :opening (agent-repl-wire--decode-optional-message
                      "RosterRow" 'opening object
                      #'agent-repl-wire-decode-roster-row-opening)

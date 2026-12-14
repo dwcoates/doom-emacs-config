@@ -32,6 +32,7 @@ import {
   drawMergeStages,
   drawRosterRowQueue,
   queueGlyphTitle,
+  queueMemberMarkOf,
   queuePausedValue,
   queueSwitchOf,
   QUEUE_LAST_MERGE_CLASS,
@@ -54,6 +55,7 @@ function standing(arm: MessageInitShape<typeof RosterRowQueueSchema>["standing"]
 
 const waiting = (number: number) => standing({ case: "waiting", value: { place: { number } } });
 const active = (text: string) => standing({ case: "active", value: { word: { text } } });
+const activeWithSession = (text: string, arm: string) => standing({ case: "active", value: { word: { text }, session: { arm } } });
 const evicted = () =>
   standing({ case: "evicted", value: { word: { text: "evicted" }, requeue: { merge: MERGE }, discard: { merge: MERGE } } });
 const github = () => standing({ case: "github", value: { place: { place: 3, total: 5 } } });
@@ -373,10 +375,53 @@ describe("the merge queue's header", () => {
 
 describe("a queue member's status mark", () => {
   it.each([
-    ["a merge at work draws the merge's tone on the dot, never the glyph", "merging", false, "dot"],
-    ["a merge running a turn draws the turn's own mark", "thinking", true, "dot"],
+    ["a merge at work from a daemon naming no session draws the merge's tone on the dot, never the glyph", "merging", false, "dot"],
+    ["a merge running a turn from a daemon naming no session draws the turn's own mark", "thinking", true, "dot"],
   ] as const)("%s", (_name, arm, mergeTurn, want) => {
-    expect(rosterRowMark(arm, { ...NO_MARKERS, mergeTurn, queueMember: true }).glyph).toBe(want);
+    expect(rosterRowMark(arm, { ...NO_MARKERS, mergeTurn, queueMember: { case: "active", session: undefined } }).glyph).toBe(want);
+  });
+
+  // Every member's dot was purple (stage 10 recheck, 0.652.1).
+  it.each([
+    ["a waiting member is grey whatever its session does", "mergeQueued", { case: "waiting" }, { tone: "tone-none", glyph: "dot" }],
+    ["a merge at work draws its session's own status", "merging", { case: "active", session: "ready" }, { tone: rosterRowMark("ready", NO_MARKERS).toneClass, glyph: "dot" }],
+    ["a repair running a turn draws the turn's status through the same path", "thinking", { case: "active", session: "thinking" }, { tone: rosterRowMark("thinking", NO_MARKERS).toneClass, glyph: "dot" }],
+    ["an active member from a daemon naming no session keeps the merging dot", "merging", { case: "active", session: undefined }, { tone: rosterRowMark("merging", NO_MARKERS).toneClass, glyph: "dot" }],
+  ] as const)("%s", (_name, arm, queueMember, want) => {
+    const mark = rosterRowMark(arm, { ...NO_MARKERS, queueMember });
+    expect({ tone: mark.toneClass, glyph: mark.glyph }).toEqual(want);
+  });
+
+  it("draws an active member's session tone on its row and dot, not the merge's", () => {
+    const r = row({ id: "w-1", status: { case: "merging", value: {} } });
+    r.queue = activeWithSession("deploying", "ready");
+    const drawn = drawRosterRow(r, sidebarContext(), "R");
+    const want = rosterRowMark("ready", NO_MARKERS).toneClass;
+    expect([drawn.classList.contains(want), drawn.querySelector(".st")?.classList.contains(want)]).toEqual([true, true]);
+  });
+
+  it("draws a waiting member's dot grey and its name in the viewed grey", () => {
+    const r = row({ id: "w-1", status: { case: "mergeQueued", value: {} } });
+    r.queue = waiting(1);
+    const drawn = drawRosterRow(r, sidebarContext(), "R");
+    expect([drawn.querySelector(".st")?.classList.contains("tone-none"), drawn.querySelector(".name")?.classList.contains("viewed")]).toEqual([true, true]);
+  });
+
+  it.each([
+    ["a merge's own arm", "merging"],
+    ["a waiting merge's arm", "merge_queued"],
+    ["a name no vocabulary holds", "sleepy"],
+  ])("refuses a session status naming %s", (_what, arm) => {
+    expect(() => queueMemberMarkOf(activeWithSession("testing", arm), "q")).toThrow(MalformedView);
+  });
+
+  it.each([
+    ["a waiting standing", waiting(1), { case: "waiting" }],
+    ["an evicted standing", evicted(), { case: "evicted" }],
+    ["a GitHub standing, no member of a space", github(), undefined],
+    ["an active standing naming its session", activeWithSession("testing", "turn_failed"), { case: "active", session: "turnFailed" }],
+  ] as const)("reads %s", (_what, standing, want) => {
+    expect(queueMemberMarkOf(standing, "q")).toEqual(want);
   });
 
   it("leaves the merge glyph to a row outside the queue's space", () => {

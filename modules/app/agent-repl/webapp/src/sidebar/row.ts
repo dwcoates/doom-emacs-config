@@ -87,7 +87,7 @@ import type { SidebarContext } from "./context.js";
 import { toggleHiddenDropdown } from "./dropdowns.js";
 import { markReviving } from "./reviving.js";
 import { viewedMode } from "./viewed.js";
-import { rosterRowMark, type RosterStatusCase, type RowMarkers } from "./tones.js";
+import { nameArmOf, rosterRowMark, type RosterStatusCase, type RowMarkers } from "./tones.js";
 import { drawStatusMark } from "../status-mark.js";
 import { drawRecencyGutterSlot } from "./recency-gutters.js";
 import { drawTabNumberSlot, fillNumberSlot, TAB_NUMBER_CLASS } from "./tab-numbers.js";
@@ -122,7 +122,7 @@ import {
 } from "./verbs.js";
 import { childrenMatching, queryAll } from "../dom.js";
 
-import { drawMergeStages, drawRosterRowQueue, markWaitingMember } from "./queue-space.js";
+import { drawMergeStages, drawRosterRowQueue, markWaitingMember, queueMemberMarkOf } from "./queue-space.js";
 const log = createLogger("webapp.sidebar.row");
 
 /** Draw FAMILY, a row of one list and its family, at PATH (`drawRosterRow`). */
@@ -241,12 +241,15 @@ export function drawRosterRow(
   // replaces the dot while the one-shot works, and a merge in flight running a turn draws the merge glyph in place
   // of the turn's mark (`tones.rosterRowMark`).
   const markers: RowMarkers = {
-    oneShot: u.oneShot !== undefined && drawRosterRowOneShot(u.oneShot, `${path}.oneShot`),
+    // A ONE-SHOT DRAWN INSIDE ITS ONE-SHOTS SPACE draws its ordinary mark:
+    // the space's header alone draws the one-shot glyph (owner ruling B22).
+    oneShot: u.oneShot !== undefined && drawRosterRowOneShot(u.oneShot, `${path}.oneShot`) && u.oneShotsMember === undefined,
     mergeTurn: u.mergeTurn !== undefined && drawRosterRowMergeTurn(u.mergeTurn, `${path}.mergeTurn`),
     mergePaused: u.mergePaused !== undefined && drawRosterRowMergePaused(u.mergePaused, `${path}.mergePaused`),
     // A standing in a GitHub merge queue is no member of a merge queue's space.
-    queueMember: u.queue !== undefined && u.queue.standing.case !== "github",
+    queueMember: u.queue === undefined ? undefined : queueMemberMarkOf(u.queue, `${path}.queue`),
   };
+
   const mark = rosterRowMark(status.case, markers);
   const ws = document.createElement("div");
   ws.className = `ws ${mark.toneClass}`;
@@ -349,9 +352,10 @@ export function drawRosterRow(
     label,
     nameTint({
       shown: shown.case,
-      arm: status.case,
+      // AN ACTIVE QUEUE MEMBER'S NAME FOLLOWS ITS SESSION, as its dot does.
+      arm: nameArmOf(status.case, markers),
       tone: mark.toneClass,
-      mergeTurn: markers.mergeTurn,
+      mergeTurn: markers.mergeTurn && nameArmOf(status.case, markers) === status.case,
       viewed: mode === "partial",
       unreadTurnEnd,
     }),

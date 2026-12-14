@@ -82,6 +82,7 @@ See `agent-repl-test-wire-roster--row-json'."
                    :page :loaded
                    :detached-live nil
                    :one-shot nil
+                   :one-shots-member nil
                    :opening nil
                    :click (:arm :select :value t)
                    :merge-paused nil
@@ -426,6 +427,23 @@ See `agent-repl-test-wire-roster--row-json'."
                   (agent-repl-test-wire-roster--row
                    "\"done\":{}" "\"detachedLive\":{\"count\":1}"))
                  '("RosterRowDetachedLive" count "unknown field"))))
+
+(ert-deftest agent-repl-test-wire-roster-row-decodes-the-one-shots-member-marker ()
+  "A row carrying `oneShotsMember' decodes it as PRESENT."
+  (should (eq (plist-get (agent-repl-test-wire-roster--decode
+                          #'agent-repl-wire-decode-roster-row
+                          (agent-repl-test-wire-roster--row
+                           "\"thinking\":{}" "\"oneShot\":{}" "\"oneShotsMember\":{}"))
+                         :one-shots-member)
+              t)))
+
+(ert-deftest agent-repl-test-wire-roster-row-one-shots-member-carries-no-payload ()
+  "`RosterRowOneShotsMember' is EMPTY: a field inside it is an unknown field."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-row
+                  (agent-repl-test-wire-roster--row
+                   "\"thinking\":{}" "\"oneShotsMember\":{\"space\":1}"))
+                 '("RosterRowOneShotsMember" space "unknown field"))))
 
 (ert-deftest agent-repl-test-wire-roster-row-refuses-the-retired-merge-workspace-marker ()
   "`RosterRow.merge_workspace' is retired (tag 58 reserved): a row carrying it is unknown."

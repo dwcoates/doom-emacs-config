@@ -36,6 +36,7 @@ import { MERGE_GLYPH } from "../merge-glyph.js";
 import { moveToAction, waitingMergeDrag } from "../merge-queue-move.js";
 import { pressToDrag } from "../drag.js";
 import { guardMalformed } from "../rpc/guard.js";
+import { MalformedView } from "../rpc/malformed.js";
 import { requeueMergeRefusal, updateMergeQueueRefusal } from "../rpc/merge-queue-refusal.js";
 import { userRequester } from "../rpc/requester.js";
 import { msOf, requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
@@ -43,6 +44,7 @@ import { sendHeld } from "./arrange.js";
 import type { SidebarContext } from "./context.js";
 import { drawSpaceCount } from "./space-count.js";
 import { tickPaint } from "./tick-paint.js";
+import { rosterStatusCaseOf, type QueueMemberMark, type RosterStatusCase } from "./tones.js";
 import { fireVerb } from "./verbs.js";
 
 const log = createLogger("webapp.sidebar.queue-space");
@@ -141,6 +143,41 @@ export function drawRosterRowQueue(u: RosterRowQueue, status: string, sc: Sideba
       const place = requireMessage(arm.value.place, `${path}.standing.github.place`);
       return { place: drawQueuePlace(`#${place.place} of ${place.total}`, "its place in its GitHub merge queue"), waiting: false };
     }
+    default: {
+      const other: { case: string } = arm;
+      return unreachableArm(`${path}.standing`, other.case);
+    }
+  }
+}
+
+/** The arms no session stands on beneath a merge: the merge's own. */
+const MERGE_ARMS: ReadonlySet<RosterStatusCase> = new Set(["merging", "mergeQueued", "mergeFailed", "merged"]);
+
+/**
+ * What a row's merge queue standing U (at PATH) makes of its mark: a member's
+ * standing, the session status an active one names
+ * (frontend.v1.RosterRowQueueSessionStatus) parsed as a roster arm; undefined
+ * for a GitHub merge queue's standing, which is no member of a space. A
+ * session arm naming a merge's own arm is malformed: it is resolved with no
+ * merge.
+ */
+export function queueMemberMarkOf(u: RosterRowQueue, path: string): QueueMemberMark | undefined {
+  const arm = requireCase(u.standing, `${path}.standing`);
+  switch (arm.case) {
+    case "waiting":
+      return { case: "waiting" };
+    case "active": {
+      const session = arm.value.session;
+      if (session === undefined) return { case: "active", session: undefined };
+      const sessionPath = `${path}.standing.active.session.arm`;
+      const parsed = rosterStatusCaseOf(session.arm, sessionPath);
+      if (MERGE_ARMS.has(parsed)) throw new MalformedView(sessionPath, `'${session.arm}' is a merge's arm, never a session's beneath its merge`);
+      return { case: "active", session: parsed };
+    }
+    case "evicted":
+      return { case: "evicted" };
+    case "github":
+      return undefined;
     default: {
       const other: { case: string } = arm;
       return unreachableArm(`${path}.standing`, other.case);
