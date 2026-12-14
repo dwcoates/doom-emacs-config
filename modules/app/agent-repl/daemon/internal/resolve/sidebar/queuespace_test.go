@@ -565,45 +565,41 @@ func TestABackloggedMergeQueueLeadIsStillDrawnAsItsSpace(t *testing.T) {
 	}
 }
 
-func TestAFoldedRepositoryDrawsNoMergeQueueSpace(t *testing.T) {
+func TestAFoldedRepositoryDrawsItsMergeQueueSpaceOnlyWhileTheQueueHoldsRows(t *testing.T) {
+	const space = "[Merge queue: fix w-testing w-rebasing w-wait-1 w-wait-2 w-evicted]"
 	tests := []struct {
-		name           string
-		repoFolded     bool
-		wantSpace      bool
-		wantRowsInRepo []string
+		name       string
+		repoFolded bool
+		empty      bool
+		wantRows   []string
 	}{
-		{name: "an unfolded repository draws the queue's space", wantSpace: true,
-			wantRowsInRepo: []string{"parent", "[Merge queue: fix w-testing w-rebasing w-wait-1 w-wait-2 w-evicted]"}},
-		{name: "a folded repository draws the queue's rows in itself and no space",
-			repoFolded:     true,
-			wantRowsInRepo: []string{"parent", "fix", "w-testing", "w-rebasing", "w-wait-1", "w-wait-2", "w-evicted"}},
+		{name: "an unfolded repository draws a non-empty queue", wantRows: []string{"parent", space}},
+		{name: "an unfolded repository draws an empty queue", empty: true, wantRows: []string{"parent", "[Merge queue:]"}},
+		{name: "a folded repository draws a non-empty queue", repoFolded: true, wantRows: []string{"parent", space}},
+		{name: "a folded repository draws no empty queue", repoFolded: true, empty: true, wantRows: []string{"parent"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			r, _ := newResolver(t)
 			f := newQueueFixture()
+			if tt.empty {
+				f.reg = registry(f.parent)
+			}
 			for i := range f.reg.Repositories {
 				f.reg.Repositories[i].Folded = tt.repoFolded
 			}
 			r.SetRegistry(f.reg)
 
 			// Act
-			queueAll(r, nil)
+			if !tt.empty {
+				queueAll(r, nil)
+			}
 
 			// Assert
 			roster := latest(t, r)
-			hasSpace := false
-			for _, child := range roster.GetRepository().GetSpaces()[0].GetChildren() {
-				if child.GetSpace().GetMergeQueue() != nil {
-					hasSpace = true
-				}
-			}
-			if hasSpace != tt.wantSpace {
-				t.Fatalf("a merge queue space is drawn = %v, want %v", hasSpace, tt.wantSpace)
-			}
-			if got := entryShape(roster.GetRepository().GetSpaces()[0]); !equal(got, tt.wantRowsInRepo) {
-				t.Fatalf("the repository's members = %v, want %v", got, tt.wantRowsInRepo)
+			if got := entryShape(roster.GetRepository().GetSpaces()[0]); !equal(got, tt.wantRows) {
+				t.Fatalf("the repository's members = %v, want %v", got, tt.wantRows)
 			}
 		})
 	}
