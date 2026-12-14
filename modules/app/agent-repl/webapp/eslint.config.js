@@ -230,4 +230,12 @@ export default tseslint.config(
     files: ["test/webapp-layer/**/*.mjs"],
     languageOptions: { globals: globals.node },
   },
+
+  // ---- the page-retention program's launcher --------------------------
+  {
+    // test/retention/run.mjs builds, serves and measures from node; it never
+    // runs in the page.
+    files: ["test/retention/**/*.mjs"],
+    languageOptions: { globals: globals.node },
+  },
 );
