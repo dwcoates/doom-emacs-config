@@ -166,7 +166,7 @@ func TestAKeepLiveIsRefused(t *testing.T) {
 		{name: "for a cold-gated workspace", arrange: func(h *harness) { h.gate = &conversationv1.SessionCold{} },
 			want: func(e *agentreplv1.KeepLiveWorkspaceError) bool { return e.GetColdGated() != nil }},
 		{name: "for a closed workspace", arrange: func(h *harness) { h.db.records[theWorkspace] = beatable(closed(), 10*time.Minute) },
-			want: func(e *agentreplv1.KeepLiveWorkspaceError) bool { return e.GetClosed() != nil }},
+			want: func(e *agentreplv1.KeepLiveWorkspaceError) bool { return e.GetFinished() != nil }},
 		{name: "for an unknown workspace", arrange: func(h *harness) { delete(h.db.records, theWorkspace) },
 			want: func(e *agentreplv1.KeepLiveWorkspaceError) bool { return e.GetUnknownWorkspace() != nil }},
 		{name: "for a backlogged workspace, which owes no keep-alive", arrange: func(h *harness) { h.db.records[theWorkspace] = beatable(backlogged(), 10*time.Minute) },

@@ -396,7 +396,7 @@ func (h *harness) remoteControlOn(t *testing.T) ids.WorkspaceID {
 // closedAt marks ws closed by the user at instant.
 func (h *harness) closedAt(t *testing.T, ws ids.WorkspaceID) {
 	t.Helper()
-	if err := h.db.MarkFinished(context.Background(), ws, wsm.Finish{At: instant, By: wsm.FinishByUser}); err != nil {
+	if err := h.db.MarkFinished(context.Background(), ws, wsm.Finish{At: instant, By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 }

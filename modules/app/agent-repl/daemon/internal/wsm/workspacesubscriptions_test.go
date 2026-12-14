@@ -35,9 +35,9 @@ func TestWorkspaceEventsAreASet(t *testing.T) {
 		wantName  string
 	}{
 		{name: "one event", events: []WorkspaceEvent{WorkspaceEventDeployed}, wantValid: true, wantName: "deployed"},
-		{name: "a repeat is one member", events: []WorkspaceEvent{WorkspaceEventFinished, WorkspaceEventFinished}, wantValid: true, wantName: "closed"},
+		{name: "a repeat is one member", events: []WorkspaceEvent{WorkspaceEventFinished, WorkspaceEventFinished}, wantValid: true, wantName: "finished"},
 		{name: "the pull request event", events: []WorkspaceEvent{WorkspaceEventPullRequest}, wantValid: true, wantName: "pull_request"},
-		{name: "members name in order", events: []WorkspaceEvent{WorkspaceEventFinished, WorkspaceEventTurnStarted}, wantValid: true, wantName: "turn_started,closed"},
+		{name: "members name in order", events: []WorkspaceEvent{WorkspaceEventFinished, WorkspaceEventTurnStarted}, wantValid: true, wantName: "turn_started,finished"},
 		{name: "no event", wantValid: false},
 		{name: "the deployed event", events: []WorkspaceEvent{WorkspaceEventDeployed}, wantValid: true, wantName: "deployed"},
 		{name: "the evicted event", events: []WorkspaceEvent{WorkspaceEventEvicted}, wantValid: true, wantName: "evicted"},
@@ -92,7 +92,7 @@ func TestSubscribeWorkspaceRefuses(t *testing.T) {
 		}, want: ErrNotFound},
 		{name: "a closed subscriber", arrange: func(t *testing.T, s *store) WorkspaceSubscription {
 			subscriber := testLinkedWorkspace(t, s)
-			if err := s.MarkFinished(context.Background(), subscriber.ID, Finish{At: instant, By: FinishByUser}); err != nil {
+			if err := s.MarkFinished(context.Background(), subscriber.ID, Finish{At: instant, By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
 				t.Fatalf("MarkFinished: %v", err)
 			}
 			return following(subscriber.ID, testLinkedWorkspaceNamed(t, s, "followed").ID, WorkspaceEventDeployed)
@@ -183,7 +183,7 @@ func TestClosingASubscriberEndsItsWorkspaceSubscriptionsOnly(t *testing.T) {
 	}
 
 	// Act
-	err := s.MarkFinished(context.Background(), closing.ID, Finish{At: instant, By: FinishByUser})
+	err := s.MarkFinished(context.Background(), closing.ID, Finish{At: instant, By: FinishByUser, Outcome: OutcomeAbandoned})
 
 	// Assert
 	if err != nil {
@@ -341,26 +341,6 @@ func TestTheLifecycleBundleIsTheOutcomesOfAWorkspacesWork(t *testing.T) {
 	want := []WorkspaceEvent{WorkspaceEventFinished, WorkspaceEventDeployed, WorkspaceEventEvicted, WorkspaceEventColdGated}
 	if !slices.Equal(got, want) {
 		t.Errorf("LifecycleWorkspaceEvents() = %v, want %v", got, want)
-	}
-}
-
-func TestCloseHowIsNamedInANotice(t *testing.T) {
-	tests := []struct {
-		how  CloseHow
-		want string
-	}{
-		{HowClosed, "closed"}, {HowKilled, "killed"}, {HowNuked, "nuked"}, {HowUnrecorded, "unrecorded"}, {CloseHow(9), "CloseHow(9)"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.want, func(t *testing.T) {
-			// Act
-			got := tt.how.String()
-
-			// Assert
-			if got != tt.want {
-				t.Errorf("String() = %q, want %q", got, tt.want)
-			}
-		})
 	}
 }
 

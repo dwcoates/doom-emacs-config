@@ -59,7 +59,7 @@ func fixture() Records {
 	open.LastActivityAt = ptr(at(9))
 	closed := record("closed", "topbar-title", doom, 2)
 	closed.Finished = true
-	closed.Finish = &wsm.Finish{At: at(4), By: wsm.FinishByUser}
+	closed.Finish = &wsm.Finish{At: at(4), By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}
 	landed := record("landed", "store-prune", other, 5)
 	landed.Finished = true
 	landed.MergedAt = ptr(at(6))

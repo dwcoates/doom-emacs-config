@@ -210,6 +210,32 @@ func TestForgetRepositoryStandsDownAWorkspaceRegisteredWhileItWasForgotten(t *te
 	requireRecord(t, f, "warn", opForgetRepository, "a workspace registered while its repository was being forgotten went with it; standing its session down")
 }
 
+func TestForgetRepositoryTakesASpaceLeadItsListingLeftOutForNoLateArrival(t *testing.T) {
+	// Arrange: the repository's one-shots lead, which no listing carries.
+	f := newFixture(t)
+	repo, _ := forgettableRepository(t, f, "repo-a", "", 0)
+	pointGitAt(f, repo.Dir)
+	f.db.spaceLeads = []ids.WorkspaceID{"one-shots-lead"}
+
+	// Act
+	_, err := f.verbs.ForgetRepository(context.Background(), repo.Dir)
+
+	// Assert: nothing stood down for it, and no late arrival recorded.
+	if err != nil {
+		t.Fatalf("ForgetRepository: %v", err)
+	}
+	for _, stop := range f.fleet.stopped {
+		if stop.WS == "one-shots-lead" {
+			t.Fatalf("stopped = %+v, want the space lead left alone: it runs no session", f.fleet.stopped)
+		}
+	}
+	for _, r := range f.log.logger.Records() {
+		if r.Level == "warn" && r.Operation == opForgetRepository {
+			t.Fatalf("records = %+v, want no late arrival warned of", f.log.logger.Records())
+		}
+	}
+}
+
 func TestForgetRepositoryRefusesARepositoryItDoesNotKnow(t *testing.T) {
 	// Arrange
 	f := newFixture(t)

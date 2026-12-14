@@ -37,7 +37,7 @@ func (s *server) NotifyWorkspace(
 	log := subject.Log
 	if subject.Record.Closed {
 		return answer(resp, s.refuse(log, rpc, resp, s.fill(refusal{
-			Arm: "workspace_closed", Reason: "a closed workspace has no tab for the banner's click to select", Info: true,
+			Arm: "workspace_finished", Reason: "a finished workspace has no tab for the banner's click to select", Info: true,
 		})))
 	}
 	decision := s.deps.Banners.Notify(subject.Record.ID, req.Msg.GetMessage())

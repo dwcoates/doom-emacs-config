@@ -21,14 +21,17 @@ func TestARepositoryLeadIsNeverBackloggedOrClosed(t *testing.T) {
 			_, err := s.HideFamily(context.Background(), lead, instant)
 			return err
 		}},
-		{name: "the user's close", write: func(s *store, lead WorkspaceID) error {
-			return s.MarkFinished(context.Background(), lead, Finish{At: instant, By: FinishByUser})
+		{name: "the user's delivered finish", write: func(s *store, lead WorkspaceID) error {
+			return s.MarkFinished(context.Background(), lead, Finish{At: instant, By: FinishByUser, Outcome: OutcomeDelivered})
 		}},
-		{name: "the daemon's own close", write: func(s *store, lead WorkspaceID) error {
-			return s.MarkFinished(context.Background(), lead, Finish{At: instant, By: FinishByDaemon})
+		{name: "the user's abandoned finish", write: func(s *store, lead WorkspaceID) error {
+			return s.MarkFinished(context.Background(), lead, Finish{At: instant, By: FinishByUser, Outcome: OutcomeAbandoned})
 		}},
-		{name: "a standing close request", write: func(s *store, lead WorkspaceID) error {
-			return s.RequestFinish(context.Background(), lead, FinishRequest{At: instant, By: FinishByAgent})
+		{name: "the daemon's own finish", write: func(s *store, lead WorkspaceID) error {
+			return s.MarkFinished(context.Background(), lead, Finish{At: instant, By: FinishByDaemon, Outcome: OutcomeAbandoned})
+		}},
+		{name: "a standing finish request", write: func(s *store, lead WorkspaceID) error {
+			return s.RequestFinish(context.Background(), lead, FinishRequest{At: instant, By: FinishByAgent, Outcome: OutcomeDelivered})
 		}},
 	}
 	for _, tt := range tests {

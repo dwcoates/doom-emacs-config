@@ -139,92 +139,115 @@ func TestCreateWorkspaceMapsTheSuppliedNameOntoTheSpecInEitherForm(t *testing.T)
 
 // ---- CreateWorkspace: the async merge form -----------------------------------
 
-// ---- CloseWorkspace: who asked -----------------------------------------------
+// ---- FinishWorkspace delivered and abandoned: who asked -----------------------
 
-func TestCloseWorkspaceClosesAsItsRequesterAsks(t *testing.T) {
+// deliveredFinish is a delivered finish of the test workspace asked by
+// REQUESTER, standing when STAND says.
+func deliveredFinish(requester *agentreplv1.WorkspaceRequester, stand bool) *agentreplv1.FinishWorkspaceRequest {
+	return &agentreplv1.FinishWorkspaceRequest{Workspace: ref(), Requester: requester,
+		Outcome: &agentreplv1.FinishWorkspaceRequest_Delivered{Delivered: &agentreplv1.FinishWorkspaceDelivered{Stand: stand}}}
+}
+
+// abandonedFinish is deliveredFinish as abandoned.
+func abandonedFinish(requester *agentreplv1.WorkspaceRequester, stand bool) *agentreplv1.FinishWorkspaceRequest {
+	return &agentreplv1.FinishWorkspaceRequest{Workspace: ref(), Requester: requester,
+		Outcome: &agentreplv1.FinishWorkspaceRequest_Abandoned{Abandoned: &agentreplv1.FinishWorkspaceAbandoned{Stand: stand}}}
+}
+
+func TestFinishWorkspaceEndsAsItsRequesterAsks(t *testing.T) {
 	tests := []struct {
 		name      string
-		requester *agentreplv1.WorkspaceRequester
+		req       *agentreplv1.FinishWorkspaceRequest
 		later     bool
-		wantBy    []wsm.FinishCause
-		wantSelf  int
+		wantBy    []fakeFinish
+		wantSelf  []fakeSelfFinish
 		wantLater bool
 	}{
-		{name: "the user's close", requester: userRequester(), wantBy: []wsm.FinishCause{wsm.FinishByUser}},
-		{name: "another workspace's close", requester: workspaceRequester(&workspacev1.WorkspaceRef{Id: "ws-other"}), wantBy: []wsm.FinishCause{wsm.FinishByAgent}},
-		{name: "a self-close with no turn running", requester: workspaceRequester(ref()), wantSelf: 1},
-		{name: "a self-close inside its turn", requester: workspaceRequester(ref()), later: true, wantSelf: 1, wantLater: true},
+		{name: "the user's delivered finish", req: deliveredFinish(userRequester(), false),
+			wantBy: []fakeFinish{{ws: testWorkspaceID, by: wsm.FinishByUser, outcome: wsm.OutcomeDelivered}}},
+		{name: "the user's abandoned finish", req: abandonedFinish(userRequester(), false),
+			wantBy: []fakeFinish{{ws: testWorkspaceID, by: wsm.FinishByUser, outcome: wsm.OutcomeAbandoned}}},
+		{name: "another workspace's finish", req: deliveredFinish(workspaceRequester(&workspacev1.WorkspaceRef{Id: "ws-other"}), false),
+			wantBy: []fakeFinish{{ws: testWorkspaceID, by: wsm.FinishByAgent, outcome: wsm.OutcomeDelivered}}},
+		{name: "a self-finish with no turn running", req: deliveredFinish(workspaceRequester(ref()), false),
+			wantSelf: []fakeSelfFinish{{ws: testWorkspaceID, outcome: wsm.OutcomeDelivered}}},
+		{name: "a self-finish inside its turn", req: abandonedFinish(workspaceRequester(ref()), false), later: true,
+			wantSelf: []fakeSelfFinish{{ws: testWorkspaceID, outcome: wsm.OutcomeAbandoned}}, wantLater: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			h := newHarness(t)
-			h.Verbs.api.closesLater = tt.later
+			h.Verbs.api.finishesLater = tt.later
 
 			// Act
-			resp, err := h.Client.CloseWorkspace(context.Background(), connect.NewRequest(&agentreplv1.CloseWorkspaceRequest{Workspace: ref(), Requester: tt.requester}))
+			resp, err := h.Client.FinishWorkspace(context.Background(), connect.NewRequest(tt.req))
 
 			// Assert
 			if err != nil {
-				t.Fatalf("CloseWorkspace: %v", err)
+				t.Fatalf("FinishWorkspace: %v", err)
 			}
 			success := resp.Msg.GetSuccess()
-			if (success.GetClosesWhenTurnEnds() != nil) != tt.wantLater || (success.GetClosed() != nil) == tt.wantLater {
-				t.Fatalf("success = %v, want closes-when-turn-ends %v", success, tt.wantLater)
+			if (success.GetFinishesWhenTurnEnds() != nil) != tt.wantLater || (success.GetFinished() != nil) == tt.wantLater {
+				t.Fatalf("success = %v, want finishes-when-turn-ends %v", success, tt.wantLater)
 			}
-			if !reflect.DeepEqual(h.Verbs.closedBy, tt.wantBy) || len(h.Verbs.api.selfCloses) != tt.wantSelf {
-				t.Fatalf("closes %v, self-closes %v; want %v and %d", h.Verbs.closedBy, h.Verbs.api.selfCloses, tt.wantBy, tt.wantSelf)
+			if !reflect.DeepEqual(h.Verbs.finishes, tt.wantBy) || !reflect.DeepEqual(h.Verbs.api.selfFinishes, tt.wantSelf) {
+				t.Fatalf("finishes %+v, self-finishes %+v; want %+v and %+v", h.Verbs.finishes, h.Verbs.api.selfFinishes, tt.wantBy, tt.wantSelf)
+			}
+			if len(h.Verbs.api.standingFinishes) != 0 || len(h.Merge.requests) != 0 {
+				t.Fatalf("standing finishes %+v, enqueued %v; want none", h.Verbs.api.standingFinishes, h.Merge.requests)
 			}
 		})
 	}
 }
 
-// childWaits is a standing close waiting on one open child.
-func childWaits() *workspace.CloseWaits {
-	return &workspace.CloseWaits{Family: &wsm.HasOpenChildrenError{
+// childWaits is a standing finish waiting on one open child.
+func childWaits() *workspace.FinishWaits {
+	return &workspace.FinishWaits{Family: &wsm.HasOpenChildrenError{
 		Parent:   wsm.FamilyRef{ID: testWorkspaceID, Dir: "/tmp/test"},
 		Children: []wsm.FamilyRef{{ID: "ws-child", Dir: "/tmp/child", Name: "child"}},
 	}}
 }
 
-func TestACloseThatStandsAnswersWhatItWaitsOn(t *testing.T) {
+func TestAFinishThatStandsAnswersWhatItWaitsOn(t *testing.T) {
 	tests := []struct {
 		name         string
-		requester    *agentreplv1.WorkspaceRequester
-		stand        bool
-		standing     *workspace.CloseWaits
-		selfWaits    *workspace.CloseWaits
-		wantStanding []wsm.FinishCause
+		req          *agentreplv1.FinishWorkspaceRequest
+		standing     *workspace.FinishWaits
+		selfWaits    *workspace.FinishWaits
+		wantStanding []fakeFinish
 		wantStands   bool
 	}{
-		{name: "the user's standing close that stands", requester: userRequester(), stand: true, standing: childWaits(),
-			wantStanding: []wsm.FinishCause{wsm.FinishByUser}, wantStands: true},
-		{name: "another workspace's standing close that stands", requester: workspaceRequester(&workspacev1.WorkspaceRef{Id: "ws-other"}), stand: true, standing: childWaits(),
-			wantStanding: []wsm.FinishCause{wsm.FinishByAgent}, wantStands: true},
-		{name: "a standing close nothing blocks closes", requester: userRequester(), stand: true,
-			wantStanding: []wsm.FinishCause{wsm.FinishByUser}},
-		{name: "a self-close something else blocks stands, whatever stand says", requester: workspaceRequester(ref()), selfWaits: childWaits(), wantStands: true},
+		{name: "the user's standing delivered finish that stands", req: deliveredFinish(userRequester(), true), standing: childWaits(),
+			wantStanding: []fakeFinish{{ws: testWorkspaceID, by: wsm.FinishByUser, outcome: wsm.OutcomeDelivered}}, wantStands: true},
+		{name: "the user's standing abandoned finish that stands", req: abandonedFinish(userRequester(), true), standing: childWaits(),
+			wantStanding: []fakeFinish{{ws: testWorkspaceID, by: wsm.FinishByUser, outcome: wsm.OutcomeAbandoned}}, wantStands: true},
+		{name: "another workspace's standing finish that stands", req: deliveredFinish(workspaceRequester(&workspacev1.WorkspaceRef{Id: "ws-other"}), true), standing: childWaits(),
+			wantStanding: []fakeFinish{{ws: testWorkspaceID, by: wsm.FinishByAgent, outcome: wsm.OutcomeDelivered}}, wantStands: true},
+		{name: "a standing finish nothing blocks finishes", req: deliveredFinish(userRequester(), true),
+			wantStanding: []fakeFinish{{ws: testWorkspaceID, by: wsm.FinishByUser, outcome: wsm.OutcomeDelivered}}},
+		{name: "a self-finish something else blocks stands, whatever stand says", req: deliveredFinish(workspaceRequester(ref()), false), selfWaits: childWaits(), wantStands: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			h := newHarness(t)
-			h.Verbs.api.standingWaits, h.Verbs.api.selfCloseWaits = tt.standing, tt.selfWaits
+			h.Verbs.api.standingWaits, h.Verbs.api.selfFinishWaits = tt.standing, tt.selfWaits
 
 			// Act
-			resp, err := h.Client.CloseWorkspace(context.Background(), connect.NewRequest(&agentreplv1.CloseWorkspaceRequest{Workspace: ref(), Requester: tt.requester, Stand: tt.stand}))
+			resp, err := h.Client.FinishWorkspace(context.Background(), connect.NewRequest(tt.req))
 
 			// Assert
 			if err != nil {
-				t.Fatalf("CloseWorkspace: %v", err)
+				t.Fatalf("FinishWorkspace: %v", err)
 			}
-			if !reflect.DeepEqual(h.Verbs.api.standingCloses, tt.wantStanding) || len(h.Verbs.closedBy) != 0 {
-				t.Fatalf("standing closes %v, one-time closes %v; want %v and none", h.Verbs.api.standingCloses, h.Verbs.closedBy, tt.wantStanding)
+			if !reflect.DeepEqual(h.Verbs.api.standingFinishes, tt.wantStanding) || len(h.Verbs.finishes) != 0 {
+				t.Fatalf("standing finishes %+v, one-time finishes %+v; want %+v and none", h.Verbs.api.standingFinishes, h.Verbs.finishes, tt.wantStanding)
 			}
 			success := resp.Msg.GetSuccess()
 			if !tt.wantStands {
-				if success.GetClosed() == nil {
-					t.Fatalf("success = %v, want closed", success)
+				if success.GetFinished() == nil {
+					t.Fatalf("success = %v, want finished", success)
 				}
 				return
 			}
@@ -236,23 +259,23 @@ func TestACloseThatStandsAnswersWhatItWaitsOn(t *testing.T) {
 	}
 }
 
-func TestACloseThatStandsAndIsRefusedAnswersTheRefusal(t *testing.T) {
+func TestAFinishThatStandsAndIsRefusedAnswersTheRefusal(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	h.Verbs.api.standingErr = errors.New("the store is gone")
 
 	// Act
-	_, err := h.Client.CloseWorkspace(context.Background(), connect.NewRequest(&agentreplv1.CloseWorkspaceRequest{Workspace: ref(), Requester: userRequester(), Stand: true}))
+	_, err := h.Client.FinishWorkspace(context.Background(), connect.NewRequest(deliveredFinish(userRequester(), true)))
 
 	// Assert
 	if connect.CodeOf(err) != connect.CodeInternal {
-		t.Fatalf("CloseWorkspace = %v, want an internal error", err)
+		t.Fatalf("FinishWorkspace = %v, want an internal error", err)
 	}
 }
 
 // ---- WithdrawWorkspaceFinish ------------------------------------------------------
 
-func TestWithdrawWorkspaceCloseAnswersWhetherARequestStood(t *testing.T) {
+func TestWithdrawWorkspaceFinishAnswersWhetherARequestStood(t *testing.T) {
 	tests := []struct {
 		name      string
 		withdrawn bool
@@ -282,7 +305,7 @@ func TestWithdrawWorkspaceCloseAnswersWhetherARequestStood(t *testing.T) {
 	}
 }
 
-func TestWithdrawWorkspaceCloseRefusals(t *testing.T) {
+func TestWithdrawWorkspaceFinishRefusals(t *testing.T) {
 	tests := []struct {
 		name string
 		req  *agentreplv1.WithdrawWorkspaceFinishRequest
@@ -310,7 +333,7 @@ func TestWithdrawWorkspaceCloseRefusals(t *testing.T) {
 	}
 }
 
-func TestWithdrawWorkspaceCloseOfAnUnknownWorkspaceRefuses(t *testing.T) {
+func TestWithdrawWorkspaceFinishOfAnUnknownWorkspaceRefuses(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 
@@ -324,16 +347,16 @@ func TestWithdrawWorkspaceCloseOfAnUnknownWorkspaceRefuses(t *testing.T) {
 	}
 }
 
-func TestCloseWorkspaceWithNoRequesterIsInvalid(t *testing.T) {
+func TestFinishWorkspaceWithNoRequesterIsInvalid(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 
 	// Act
-	_, err := h.Client.CloseWorkspace(context.Background(), connect.NewRequest(&agentreplv1.CloseWorkspaceRequest{Workspace: ref()}))
+	_, err := h.Client.FinishWorkspace(context.Background(), connect.NewRequest(deliveredFinish(nil, false)))
 
 	// Assert
-	if connect.CodeOf(err) != connect.CodeInvalidArgument || len(h.Verbs.closedBy) != 0 {
-		t.Fatalf("CloseWorkspace = %v, closes %v; want invalid_argument and none", err, h.Verbs.closedBy)
+	if connect.CodeOf(err) != connect.CodeInvalidArgument || len(h.Verbs.finishes) != 0 {
+		t.Fatalf("FinishWorkspace = %v, finishes %+v; want invalid_argument and none", err, h.Verbs.finishes)
 	}
 }
 
@@ -516,7 +539,7 @@ func TestSubscribeWorkspaceIsRefused(t *testing.T) {
 		{name: "a closed subscriber", arrange: func(h *harness) *connect.Request[agentreplv1.SubscribeWorkspaceRequest] {
 			h.DB.subscribeErr = wsm.ErrSubscriberClosed
 			return followRequest(agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_DEPLOYED)
-		}, got: func(e *agentreplv1.SubscribeWorkspaceError) bool { return e.GetSubscriberClosed() != nil }},
+		}, got: func(e *agentreplv1.SubscribeWorkspaceError) bool { return e.GetSubscriberFinished() != nil }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -609,7 +632,7 @@ func TestCompactWorkspaceIsRefused(t *testing.T) {
 			ws := h.DB.workspaces[testWorkspaceID]
 			ws.Finished = true
 			h.DB.workspaces[testWorkspaceID] = ws
-		}, got: func(e *agentreplv1.CompactWorkspaceError) bool { return e.GetClosed() != nil }},
+		}, got: func(e *agentreplv1.CompactWorkspaceError) bool { return e.GetFinished() != nil }},
 		{name: "a session at its cold gate", arrange: func(h *harness) {
 			h.Prompts.err = &workspace.Refusal{Arm: "cold_gate", Reason: "cold"}
 		}, got: func(e *agentreplv1.CompactWorkspaceError) bool { return e.GetColdGate() != nil }},
@@ -1093,7 +1116,7 @@ func TestSetWorkspaceOneShotAnswersTheVerbsRefusal(t *testing.T) {
 		Workspace: ref(), Requester: userRequester(), OneShot: true}))
 
 	// Assert
-	if err != nil || resp.Msg.GetError().GetClosed() == nil {
+	if err != nil || resp.Msg.GetError().GetFinished() == nil {
 		t.Fatalf("SetWorkspaceOneShot = %v, %v; want the closed arm", resp, err)
 	}
 }

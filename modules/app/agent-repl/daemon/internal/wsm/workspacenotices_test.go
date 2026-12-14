@@ -18,7 +18,7 @@ func TestClosingAWorkspaceEndsItsUntoldWorkspaceNotices(t *testing.T) {
 	}
 
 	// Act
-	if err := s.MarkFinished(context.Background(), closing.ID, Finish{At: instant, By: FinishByUser}); err != nil {
+	if err := s.MarkFinished(context.Background(), closing.ID, Finish{At: instant, By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 

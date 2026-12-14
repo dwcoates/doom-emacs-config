@@ -163,7 +163,7 @@ func TestSubscribePullRequestRefuses(t *testing.T) {
 		}, want: ErrNotFound},
 		{name: "a closed subscriber", arrange: func(t *testing.T, s *rig) PullRequestSubscription {
 			ws := testWorkspace(t, s)
-			if err := s.daemon.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: instant, By: wsm.FinishByUser}); err != nil {
+			if err := s.daemon.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: instant, By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
 				t.Fatalf("MarkFinished: %v", err)
 			}
 			return requested(ws.ID, "", PullRequestEventComment)
@@ -373,7 +373,7 @@ func TestClosingASubscriberEndsItsPullRequestSubscriptionsAndNotices(t *testing.
 	}
 
 	// Act
-	err := s.daemon.MarkFinished(context.Background(), closing.ID, wsm.Finish{At: instant, By: wsm.FinishByUser})
+	err := s.daemon.MarkFinished(context.Background(), closing.ID, wsm.Finish{At: instant, By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned})
 
 	// Assert: the close ends them at once, without a write to the
 	// Watcher's file (the life rule, store.go).

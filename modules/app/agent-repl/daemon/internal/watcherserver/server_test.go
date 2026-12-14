@@ -144,7 +144,7 @@ func (r *rig) ref() *watcherv1.Workspace { return &watcherv1.Workspace{Id: strin
 // close closes the rig's workspace in the daemon's store.
 func (r *rig) close(t *testing.T) {
 	t.Helper()
-	if err := r.daemon.MarkFinished(context.Background(), r.ws.ID, wsm.Finish{At: instant, By: wsm.FinishByUser}); err != nil {
+	if err := r.daemon.MarkFinished(context.Background(), r.ws.ID, wsm.Finish{At: instant, By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
 		t.Fatal(err)
 	}
 }

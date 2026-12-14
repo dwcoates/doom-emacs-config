@@ -66,7 +66,7 @@ func TestSubscribeGithubMergeQueueIsRefusedBeforeTheWatcher(t *testing.T) {
 		{name: "a closed subscriber", arrange: func(h *harness) *connect.Request[agentreplv1.SubscribeGithubMergeQueueRequest] {
 			closeTestWorkspace(h)
 			return subscribeNamedQueue(nil)
-		}, got: func(e *agentreplv1.SubscribeGithubMergeQueueError) bool { return e.GetSubscriberClosed() != nil }},
+		}, got: func(e *agentreplv1.SubscribeGithubMergeQueueError) bool { return e.GetSubscriberFinished() != nil }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -134,7 +134,7 @@ func TestAClosedWorkspaceIsStoodDown(t *testing.T) {
 	// Arrange: a closed workspace is drawn in no tab, whatever its visibility.
 	h := newHarness(t)
 	ws := h.sectionable(t, instant)
-	if err := h.db.MarkFinished(context.Background(), ws, wsm.Finish{At: instant, By: wsm.FinishByUser}); err != nil {
+	if err := h.db.MarkFinished(context.Background(), ws, wsm.Finish{At: instant, By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 
@@ -606,7 +606,7 @@ func TestAWorkspaceWithAMergeQueuedIsNeverStoodDown(t *testing.T) {
 		{name: "backlogged", arrange: func(t *testing.T, h *harness) ids.WorkspaceID { return h.backlogged(t) }},
 		{name: "closed", arrange: func(t *testing.T, h *harness) ids.WorkspaceID {
 			ws := h.sectionable(t, instant)
-			if err := h.db.MarkFinished(context.Background(), ws, wsm.Finish{At: instant, By: wsm.FinishByUser}); err != nil {
+			if err := h.db.MarkFinished(context.Background(), ws, wsm.Finish{At: instant, By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
 				t.Fatalf("MarkFinished: %v", err)
 			}
 			return ws

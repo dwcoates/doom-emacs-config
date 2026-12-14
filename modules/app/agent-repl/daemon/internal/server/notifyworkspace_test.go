@@ -111,7 +111,7 @@ func TestNotifyWorkspaceIsRefused(t *testing.T) {
 			ws := h.DB.workspaces[testWorkspaceID]
 			ws.Finished = true
 			h.DB.workspaces[testWorkspaceID] = ws
-		}, workspace: ref(), check: func(e *agentreplv1.NotifyWorkspaceError) bool { return e.GetWorkspaceClosed() != nil }},
+		}, workspace: ref(), check: func(e *agentreplv1.NotifyWorkspaceError) bool { return e.GetWorkspaceFinished() != nil }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

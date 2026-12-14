@@ -289,12 +289,6 @@ type Orchestrator interface {
 	// for a prompt goes back in line once WS holds no prompt still to
 	// deliver.
 	StepAsideTurnEnded(ctx context.Context, ws ids.WorkspaceID)
-	// OnWorkspaceClosed abandons a workspace's merge when the workspace
-	// itself is torn down (killed or nuked), recording the close as the
-	// abandon cause: a request or a waiting merge leaves its queue, and a
-	// running one is ended through the one release path. It is a no-op for a
-	// workspace with no merge.
-	OnWorkspaceClosed(ctx context.Context, ws ids.WorkspaceID)
 	// ColdGateRaised is told WS's session parked at its cold gate: its merge
 	// keeps its place in line and is skipped until the gate is passed, and a
 	// merge being worked on is put back at its place (coldgate.go). It

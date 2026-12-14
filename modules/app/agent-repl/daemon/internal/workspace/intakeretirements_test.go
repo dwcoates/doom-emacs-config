@@ -38,7 +38,7 @@ func TestIntakeRetirementsRetireAtEachTurnEnd(t *testing.T) {
 		{name: "a turn starting", edge: func(s *TurnEdgeRunner) { s.TurnStarted("w1") }},
 		{name: "an ask opening", edge: func(s *TurnEdgeRunner) { s.NeedsInput("w1") }},
 		{name: "a landing", edge: func(s *TurnEdgeRunner) { s.Landed("w1") }},
-		{name: "a close", edge: func(s *TurnEdgeRunner) { s.Closed(wsm.Workspace{ID: "w1"}, wsm.HowClosed) }},
+		{name: "a finish", edge: func(s *TurnEdgeRunner) { s.Finished(wsm.Workspace{ID: "w1"}, wsm.OutcomeAbandoned) }},
 		{name: "a retarget", edge: func(s *TurnEdgeRunner) { s.Retargeted(wsm.ParentChange{Workspace: "w1"}) }},
 	}
 	for _, tt := range tests {

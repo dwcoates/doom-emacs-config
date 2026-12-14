@@ -42,7 +42,7 @@ func findRoster(openStatus func(*frontendv1.RosterRow)) *frontendv1.RosterPush {
 		Workspaces: &frontendv1.WorkspaceRoster{Repository: &frontendv1.RosterRepositoryView{
 			Spaces: []*frontendv1.RosterOpenRow{{Row: open}}}},
 		RecentlyMerged: &frontendv1.RosterMergedSection{},
-		Closed:         &frontendv1.RosterFinishedRows{},
+		Finished:       &frontendv1.RosterFinishedRows{},
 	}
 }
 
@@ -164,7 +164,7 @@ func TestFindWorkspacesMapsTheRequestOntoTheQuery(t *testing.T) {
 		{name: "open", req: &agentreplv1.FindWorkspacesRequest{Standing: &agentreplv1.FindWorkspacesStanding{
 			Standing: &agentreplv1.FindWorkspacesStanding_Open{Open: &agentreplv1.FindWorkspacesStandingOpen{}}}}, want: []string{"open-one"}},
 		{name: "closed", req: &agentreplv1.FindWorkspacesRequest{Standing: &agentreplv1.FindWorkspacesStanding{
-			Standing: &agentreplv1.FindWorkspacesStanding_Finished{Closed: &agentreplv1.FindWorkspacesStandingFinished{}}}}, want: []string{"landed-one"}},
+			Standing: &agentreplv1.FindWorkspacesStanding_Finished{Finished: &agentreplv1.FindWorkspacesStandingFinished{}}}}, want: []string{"landed-one"}},
 		{name: "landed", req: &agentreplv1.FindWorkspacesRequest{Standing: &agentreplv1.FindWorkspacesStanding{
 			Standing: &agentreplv1.FindWorkspacesStanding_Landed{Landed: &agentreplv1.FindWorkspacesStandingLanded{}}}}, want: []string{"landed-one"}},
 		{name: "a window after the landing", req: &agentreplv1.FindWorkspacesRequest{Window: &agentreplv1.FindWorkspacesWindow{SinceMs: ptrTo(int64(6_000))}}, want: []string{"open-one"}},
@@ -213,19 +213,19 @@ func TestFindWorkspacesAnswersALimitedFindAsPartial(t *testing.T) {
 	}
 }
 
-func TestFindWorkspacesAnswersAClosedWorkspaceWithItsCloseInstant(t *testing.T) {
+func TestFindWorkspacesAnswersAFinishedWorkspaceWithItsFinishInstant(t *testing.T) {
 	// Arrange
 	h := findHarness(t)
 	h.DB.workspaces["ws-closed"] = wsm.Workspace{ID: "ws-closed", Repo: "repo-1", Dir: "/src/closed", Name: "closed-one",
-		CreatedAt: time.UnixMilli(1_000), Finished: true, Finish: &wsm.Finish{At: time.UnixMilli(3_000), By: wsm.FinishByAgent}}
+		CreatedAt: time.UnixMilli(1_000), Finished: true, Finish: &wsm.Finish{At: time.UnixMilli(3_000), By: wsm.FinishByAgent, Outcome: wsm.OutcomeDelivered}}
 
 	// Act
 	resp, err := h.Client.FindWorkspaces(context.Background(), connect.NewRequest(&agentreplv1.FindWorkspacesRequest{Text: ptrTo("closed-one")}))
 
 	// Assert
 	found := resp.Msg.GetSuccess().GetComplete().GetWorkspaces()
-	if err != nil || len(found) != 1 || found[0].GetStanding().GetClosed().GetClosedAtMs() != 3_000 {
-		t.Fatalf("FindWorkspaces = %v, %v; want the closed workspace closed at 3000", resp, err)
+	if err != nil || len(found) != 1 || found[0].GetStanding().GetFinished().GetFinishedAtMs() != 3_000 {
+		t.Fatalf("FindWorkspaces = %v, %v; want the finished workspace finished at 3000", resp, err)
 	}
 }
 
@@ -319,29 +319,29 @@ func TestFindWorkspacesByAnUnknownParentIsAnAnswer(t *testing.T) {
 	}
 }
 
-func TestFindWorkspacesAnswersHowAClosedWorkspaceEnded(t *testing.T) {
+func TestFindWorkspacesAnswersHowAFinishedWorkspaceEnded(t *testing.T) {
+	at := time.UnixMilli(3_000)
 	cases := []struct {
-		name    string
-		closure *wsm.Finish
-		fold    ids.WorkspaceID
-		want    func(*agentreplv1.FoundWorkspaceClosedHow) bool
+		name   string
+		finish *wsm.Finish
+		fold   ids.WorkspaceID
+		want   func(*agentreplv1.FoundWorkspaceFinishOutcome) bool
 	}{
-		{name: "a close", closure: &wsm.Finish{At: time.UnixMilli(3_000), By: wsm.FinishByAgent, How: wsm.HowClosed},
-			want: func(h *agentreplv1.FoundWorkspaceClosedHow) bool { return h.GetClosed() != nil }},
-		{name: "a kill", closure: &wsm.Finish{At: time.UnixMilli(3_000), By: wsm.FinishByUser, How: wsm.HowKilled},
-			want: func(h *agentreplv1.FoundWorkspaceClosedHow) bool { return h.GetKilled() != nil }},
-		{name: "a close recorded before its kind", closure: &wsm.Finish{At: time.UnixMilli(3_000), By: wsm.FinishByUser, How: wsm.HowUnrecorded},
-			want: func(h *agentreplv1.FoundWorkspaceClosedHow) bool { return h.GetUnrecorded() != nil }},
-		{name: "a nuke whose record is not yet forgotten", closure: &wsm.Finish{At: time.UnixMilli(3_000), By: wsm.FinishByUser, How: wsm.HowNuked},
-			want: func(h *agentreplv1.FoundWorkspaceClosedHow) bool { return h.GetNuked() != nil }},
-		{name: "a close with no record", want: func(h *agentreplv1.FoundWorkspaceClosedHow) bool { return h.GetUnrecorded() != nil }},
-		{name: "a fold names the child it went into", closure: &wsm.Finish{At: time.UnixMilli(3_000), By: wsm.FinishByDaemon, How: wsm.HowClosed}, fold: "ws-open",
-			want: func(h *agentreplv1.FoundWorkspaceClosedHow) bool {
-				return h.GetFolded().GetInto().GetDir() == "/src/open"
+		{name: "a delivered finish", finish: &wsm.Finish{At: at, By: wsm.FinishByAgent, Outcome: wsm.OutcomeDelivered},
+			want: func(o *agentreplv1.FoundWorkspaceFinishOutcome) bool { return o.GetDelivered() != nil }},
+		{name: "an abandoned finish", finish: &wsm.Finish{At: at, By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned},
+			want: func(o *agentreplv1.FoundWorkspaceFinishOutcome) bool { return o.GetAbandoned() != nil }},
+		{name: "a finish recorded before its outcome answers none", finish: &wsm.Finish{At: at, By: wsm.FinishByUser, Outcome: wsm.OutcomeUnrecorded},
+			want: func(o *agentreplv1.FoundWorkspaceFinishOutcome) bool { return o == nil }},
+		{name: "a finish with no record answers none",
+			want: func(o *agentreplv1.FoundWorkspaceFinishOutcome) bool { return o == nil }},
+		{name: "a fold names the child it went into", finish: &wsm.Finish{At: at, By: wsm.FinishByDaemon, Outcome: wsm.OutcomeAbandoned}, fold: "ws-open",
+			want: func(o *agentreplv1.FoundWorkspaceFinishOutcome) bool {
+				return o.GetFolded().GetInto().GetDir() == "/src/open"
 			}},
-		{name: "a fold into a forgotten child names none", closure: &wsm.Finish{At: time.UnixMilli(3_000), By: wsm.FinishByDaemon, How: wsm.HowClosed}, fold: "ws-gone",
-			want: func(h *agentreplv1.FoundWorkspaceClosedHow) bool {
-				return h.GetFolded() != nil && h.GetFolded().Into == nil
+		{name: "a fold into a forgotten child names none", finish: &wsm.Finish{At: at, By: wsm.FinishByDaemon, Outcome: wsm.OutcomeAbandoned}, fold: "ws-gone",
+			want: func(o *agentreplv1.FoundWorkspaceFinishOutcome) bool {
+				return o.GetFolded() != nil && o.GetFolded().Into == nil
 			}},
 	}
 	for _, tc := range cases {
@@ -349,7 +349,7 @@ func TestFindWorkspacesAnswersHowAClosedWorkspaceEnded(t *testing.T) {
 			// Arrange
 			h := findHarness(t)
 			h.DB.workspaces["ws-closed"] = wsm.Workspace{ID: "ws-closed", Repo: "repo-1", Dir: "/src/closed", Name: "closed-one",
-				CreatedAt: time.UnixMilli(1_000), Finished: true, Finish: tc.closure}
+				CreatedAt: time.UnixMilli(1_000), Finished: true, Finish: tc.finish}
 			if tc.fold != "" {
 				h.DB.folds = map[ids.WorkspaceID]ids.WorkspaceID{"ws-closed": tc.fold}
 			}
@@ -359,7 +359,7 @@ func TestFindWorkspacesAnswersHowAClosedWorkspaceEnded(t *testing.T) {
 
 			// Assert
 			found := resp.Msg.GetSuccess().GetComplete().GetWorkspaces()
-			if err != nil || len(found) != 1 || !tc.want(found[0].GetStanding().GetClosed().GetHow()) {
+			if err != nil || len(found) != 1 || found[0].GetStanding().GetFinished() == nil || !tc.want(found[0].GetStanding().GetFinished().GetOutcome()) {
 				t.Fatalf("FindWorkspaces = %v, %v; want %s", resp, err, tc.name)
 			}
 		})

@@ -116,10 +116,10 @@ func TestTheSharedNestedRefusalSentences(t *testing.T) {
 			return sayParentNotOpen(&agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Backlogged{Backlogged: &agentreplv1.WorkspaceParentNotOpenBacklogged{}}}, "open it again")
 		}, want: "the parent /w/p is backlogged; show it, then open it again"},
 		{name: "parent closed", say: func() (string, error) {
-			return sayParentNotOpen(&agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Finished{Closed: &agentreplv1.WorkspaceParentNotOpenFinished{}}}, "open it again")
+			return sayParentNotOpen(&agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Finished{Finished: &agentreplv1.WorkspaceParentNotOpenFinished{}}}, "open it again")
 		}, want: "the parent /w/p is closed; reopen it, then open it again"},
 		{name: "parent closing", say: func() (string, error) {
-			return sayParentNotOpen(&agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Finishing{Closing: &agentreplv1.WorkspaceParentNotOpenFinishing{}}}, "open it again")
+			return sayParentNotOpen(&agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Finishing{Finishing: &agentreplv1.WorkspaceParentNotOpenFinishing{}}}, "open it again")
 		}, want: "the parent /w/p closes once its queued merge lands, so it takes no open child"},
 		{name: "invalid last component", say: func() (string, error) {
 			return sayInvalidName(&agentreplv1.CreateWorkspaceInvalidName{Name: "a/B", Component: "B", Rule: &agentreplv1.CreateWorkspaceInvalidName_Slug{Slug: &agentreplv1.CreateWorkspaceInvalidNameSlug{}}})
@@ -193,6 +193,35 @@ func TestASharedNestedSentenceWithNoChoiceIsABug(t *testing.T) {
 			// Assert
 			if !errors.Is(err, errUndescribedArm) || got != "" {
 				t.Fatalf("sentence = %q, %v; want the undescribed-arm bug", got, err)
+			}
+		})
+	}
+}
+
+func TestSayFinishStandsNamesWhatItWaitsOn(t *testing.T) {
+	const tail = "; agent-repl finishes ws once nothing blocks it, unless it is withdrawn first with `agent-repld workspace finished ws -cancel` (any prompt the user sends it withdraws it too)"
+	blocked := &agentreplv1.WorkspaceFinishBlocked{Summary: "a turn runs"}
+	children := &agentreplv1.WorkspaceHasOpenChildren{Children: []*workspacev1.WorkspaceRef{{Id: "c1"}}, LandingInto: []*workspacev1.WorkspaceRef{{Id: "l1"}, {Id: "l2"}}}
+	tests := []struct {
+		name  string
+		waits *agentreplv1.WorkspaceFinishWaits
+		want  string
+	}{
+		{name: "work in flight", waits: &agentreplv1.WorkspaceFinishWaits{Blocked: blocked},
+			want: "ws's finish now stands, waiting on a turn runs" + tail},
+		{name: "open children", waits: &agentreplv1.WorkspaceFinishWaits{OpenChildren: children},
+			want: "ws's finish now stands, waiting on 1 open children and 2 open workspaces landing into it" + tail},
+		{name: "both", waits: &agentreplv1.WorkspaceFinishWaits{Blocked: blocked, OpenChildren: children},
+			want: "ws's finish now stands, waiting on a turn runs; and 1 open children and 2 open workspaces landing into it" + tail},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := sayFinishStands("ws", tt.waits)
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("sayFinishStands = %q, want %q", got, tt.want)
 			}
 		})
 	}

@@ -3,6 +3,7 @@ package workspace
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -1697,5 +1698,50 @@ func TestPendingMergeOfSurfacesAnUnreadableQueue(t *testing.T) {
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "database locked") || pending {
 		t.Fatalf("pendingMergeOf = (%v, %v), want the read's failure", pending, err)
+	}
+}
+
+// TestOpenRefusesAWorkspaceWhosePurgeHasBegun covers both readings of a purge
+// under way: the record read ahead of the open, and the re-open's own
+// transaction (wsm.ErrPurgeOwed), which is the guarantee. Either answers
+// `purging` and starts nothing.
+func TestOpenRefusesAWorkspaceWhosePurgeHasBegun(t *testing.T) {
+	owed := time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name    string
+		arrange func(f *fixture, ws wsm.Workspace)
+	}{
+		{name: "the record owes its purge", arrange: func(f *fixture, ws wsm.Workspace) {
+			ws.PurgeOwedAt = &owed
+			f.db.with(ws)
+		}},
+		{name: "the re-open finds the purge owed", arrange: func(f *fixture, _ wsm.Workspace) {
+			f.db.setClosedErr = fmt.Errorf("wsm: workspace w1: %w", wsm.ErrPurgeOwed)
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			ws := f.workspace("w1", t.TempDir())
+			ws.Finished = true
+			f.db.with(ws)
+			tt.arrange(f, ws)
+
+			// Act.
+			err := f.verbs.Open(context.Background(), "w1", nil)
+
+			// Assert.
+			asRefusal(t, err, ArmPurging)
+			if len(f.db.reopened) != 0 || len(f.fleet.started) != 0 || len(f.git.restored) != 0 {
+				t.Fatalf("reopened %v, started %v, restored %+v; want nothing opened", f.db.reopened, f.fleet.started, f.git.restored)
+			}
+			if _, ok := refusalRecord(f, ArmPurging); !ok {
+				t.Fatalf("records = %+v, want the refusal recorded", f.log.logger.Records())
+			}
+			if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opOpen}); ok {
+				t.Fatalf("records = %+v, want the refusal an answer, never an error", f.log.logger.Records())
+			}
+		})
 	}
 }

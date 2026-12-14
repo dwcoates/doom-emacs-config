@@ -55,7 +55,7 @@ func TestSubscribePullRequestAnswersItsRefusals(t *testing.T) {
 		{name: "a subscriber that closed meanwhile", arrange: func(t *testing.T, r *rig) *connect.Request[watcherv1.SubscribePullRequestRequest] {
 			r.close(t)
 			return subscribePR(r)
-		}, arm: func(e *watcherv1.SubscribePullRequestError) bool { return e.GetSubscriberClosed() != nil }},
+		}, arm: func(e *watcherv1.SubscribePullRequestError) bool { return e.GetSubscriberFinished() != nil }},
 		{name: "a subscriber the registry does not hold", arrange: func(_ *testing.T, r *rig) *connect.Request[watcherv1.SubscribePullRequestRequest] {
 			req := subscribePR(r)
 			req.Msg.Subscriber = &watcherv1.Workspace{Id: "absent"}

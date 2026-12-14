@@ -23,8 +23,8 @@ func TestFinishRequestIsTheUsersAtTheBackUnlessEdited(t *testing.T) {
 	front := FinishRequest(&workspacev1.WorkspaceRef{Id: "ws"}, AtFront())
 
 	// Assert
-	if plain.GetRequester().GetUser() == nil || plain.GetPlacement().GetBack() == nil || front.GetPlacement().GetFront() == nil {
-		t.Fatalf("plain %v, front %v; want the user's at the back, and at the front", plain, front)
+	if plain.GetRequester().GetUser() == nil || plain.GetLand().GetPlacement().GetBack() == nil || front.GetLand().GetPlacement().GetFront() == nil {
+		t.Fatalf("plain %v, front %v; want the user's landing at the back, and at the front", plain, front)
 	}
 }
 

@@ -151,10 +151,11 @@ the vendor (`AGENT_REPL_FORBID_VENDOR_CALLS=1` in every process).
 - a workspace with a live session reports `ready` after readiness, `thinking`
   during a turn, `done` after the turn concludes, `permission` while a
   permission is open, `idle_async` with detached work live and no turn
-- family rules: a parent with an open child is refused CloseWorkspace,
-  KillWorkspace and a hide (has_open_children, naming the child), and the
-  family stays open and nested; a parent whose child is closed closes; a
-  child of a backlogged parent is refused CreateWorkspace (parent_not_open)
+- family rules: a parent with an open child is refused a delivered or
+  abandoned FinishWorkspace and a hide (has_open_children, naming the
+  child), and the family stays open and nested; a parent whose child is
+  finished finishes; a child of a backlogged parent is refused
+  CreateWorkspace (parent_not_open)
 - subsection folds: collapsing a subsection (UpdateSidebarView) draws it
   collapsed and folds its workspaces' tabs, the rest numbered 1..N
 - registry ordering: a new workspace lands second-to-last on the tab bar;
@@ -221,18 +222,18 @@ the vendor (`AGENT_REPL_FORBID_VENDOR_CALLS=1` in every process).
   the topbar account reads each root's .claude.json email; a root without
   it draws `logged_out`
 - KillWorkspace sends KillSession{force:true}, the shim process is reaped,
-  HostWorkspace shows `terminal{rehydratable:true}`, the roster shows `dead`
-- CloseWorkspace with nothing live succeeds and leaves the shim running
-  (session untouched); with a turn in flight answers `blocked` and the
-  footer shows `closing.blocked` with the composed reason; with a held
-  prompt refuses; with a queued merge refuses; with a standing cold gate
-  succeeds
-- NukeWorkspace kills, removes the worktree and branch (assert on the fake
-  git repo), and removes the row
-- ForgetWorkspace on a CLOSED workspace removes the row and, when it was
-  the last workspace under its repository, that repository's section too,
-  touching no files; on an OPEN one it answers `not_closed` and the row
-  stands
+  HostWorkspace shows `terminal{rehydratable:true}`, the roster shows `dead`,
+  and the workspace stays open
+- FinishWorkspace{delivered} with nothing live ends the session, removes the
+  worktree (assert on the fake git repo) and records the finish with its
+  outcome; with uncommitted changes answers `uncommitted_changes`; with a
+  turn in flight answers `blocked` and the footer shows `finishing.blocked`
+  with the composed reason; with a held prompt refuses; with a queued merge
+  refuses; with a standing cold gate succeeds
+- FinishWorkspace{abandoned} removes a worktree that holds uncommitted
+  changes
+- a finished workspace is purged once PurgeAge has passed: its transcripts
+  and its row go, and its branch stays
 - RestartWorkspace{force:false} prelaunches a second fake shim (inert: no
   StartSession until freeness), waits for the running turn to end, sends
   KillSession to the old, reaps it, then StartSession(resume) on the new;

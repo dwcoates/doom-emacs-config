@@ -35,7 +35,7 @@ func closeWorkspace(t *testing.T, s *store, ws WorkspaceID) {
 // children are still open, which the user's close refuses.
 func closeWorkspaceBy(t *testing.T, s *store, ws WorkspaceID, cause FinishCause) {
 	t.Helper()
-	if err := s.MarkFinished(context.Background(), ws, Finish{At: backloggedAtInstant, By: cause}); err != nil {
+	if err := s.MarkFinished(context.Background(), ws, Finish{At: backloggedAtInstant, By: cause, Outcome: OutcomeAbandoned}); err != nil {
 		t.Fatalf("MarkFinished(%s): %v", ws, err)
 	}
 }

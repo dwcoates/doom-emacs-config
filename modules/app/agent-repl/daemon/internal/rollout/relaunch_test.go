@@ -563,7 +563,7 @@ func TestARelaunchOfAClosedWorkspaceIsDroppedBeforeAnythingIsSpawned(t *testing.
 	// Arrange: the workspace closed while its bounce waited.
 	h := newHarness(t)
 	ws, _ := h.linkedWorkspace(t)
-	if err := h.db.MarkFinished(context.Background(), ws, wsm.Finish{At: instant, By: wsm.FinishByMerge}); err != nil {
+	if err := h.db.MarkFinished(context.Background(), ws, wsm.Finish{At: instant, By: wsm.FinishByMerge, Outcome: wsm.OutcomeAbandoned}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 
@@ -2194,7 +2194,7 @@ func TestAHoldTheWorkspacesCloseAlreadyReleasedIsRecordedAtInfo(t *testing.T) {
 				t.Fatalf("ReleaseLease: %v", err)
 			}
 			if tt.close {
-				if err := h.db.MarkFinished(ctx, ws, wsm.Finish{At: time.Now(), By: wsm.FinishByUser}); err != nil {
+				if err := h.db.MarkFinished(ctx, ws, wsm.Finish{At: time.Now(), By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
 					t.Fatalf("MarkFinished: %v", err)
 				}
 			}

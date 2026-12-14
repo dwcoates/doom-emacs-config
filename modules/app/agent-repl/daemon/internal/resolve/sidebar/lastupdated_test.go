@@ -36,7 +36,7 @@ func TestTheRowStatesTheLatestUpdateItsRecordHolds(t *testing.T) {
 		{name: "a turn end", edit: func(ws *wsm.Workspace) { ws.LastTurnEndedAt = at(2 * time.Minute) }, want: *at(2 * time.Minute)},
 		{name: "a close", edit: func(ws *wsm.Workspace) {
 			ws.Finished = true
-			ws.Finish = &wsm.Finish{At: *at(3 * time.Minute), By: wsm.FinishByUser}
+			ws.Finish = &wsm.Finish{At: *at(3 * time.Minute), By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}
 		}, want: *at(3 * time.Minute)},
 		{name: "a hide", edit: func(ws *wsm.Workspace) { ws.Backlogged, ws.BackloggedAt = true, at(4*time.Minute) }, want: *at(4 * time.Minute)},
 		{name: "a merge landing", edit: func(ws *wsm.Workspace) { ws.MergedAt = at(5 * time.Minute) }, want: *at(5 * time.Minute)},

@@ -928,9 +928,9 @@ func TestReconcileArmsTheBeatToMatchTheVisibility(t *testing.T) {
 	closedBacklogged := backlogged()
 	closedBacklogged.Finished = true
 	closedOwed := closed()
-	closedOwed.Finish = &wsm.Finish{At: now.Add(-time.Minute), By: wsm.FinishByUser}
+	closedOwed.Finish = &wsm.Finish{At: now.Add(-time.Minute), By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}
 	closedSpent := closed()
-	closedSpent.Finish = &wsm.Finish{At: now.Add(-time.Hour), By: wsm.FinishByUser}
+	closedSpent.Finish = &wsm.Finish{At: now.Add(-time.Hour), By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}
 	tests := []struct {
 		name  string
 		rec   wsm.Workspace
@@ -1215,7 +1215,7 @@ func TestRunTimesTheBeatFromATurnCloseRecordedAfterTheFreeEdge(t *testing.T) {
 func TestRunSendsAClosedWorkspacesLastKeepalive(t *testing.T) {
 	// Arrange
 	rec := beatable(closed(), KeepaliveInterval+time.Minute)
-	rec.Finish = &wsm.Finish{At: now, By: wsm.FinishByUser}
+	rec.Finish = &wsm.Finish{At: now, By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}
 	h := newHarness(t, backlogged())
 	h.shim.answer = sent()
 	h.shim.beaten = make(chan struct{}, 1)

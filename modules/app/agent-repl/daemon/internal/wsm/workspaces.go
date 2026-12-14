@@ -906,6 +906,9 @@ type closeEffects struct {
 // transaction, so a finish is the same statement wherever it is made. The
 // cause and the outcome are validated by the caller.
 func markFinishedInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, finish Finish) (closeEffects, error) {
+	if !finish.By.valid() || !finish.Outcome.stored() {
+		panic(fmt.Sprintf("wsm: finish of %s by %q as %q: every caller validates the cause and the outcome first", id, finish.By, finish.Outcome))
+	}
 	var (
 		effects closeEffects
 		closed  bool

@@ -53,7 +53,7 @@ func TestDropBannersOnEnd(t *testing.T) {
 		reason string
 	}{
 		{name: "a close", write: func(db wsm.DB) error {
-			return db.MarkFinished(context.Background(), "ws1", wsm.Finish{At: time.Unix(0, 0), By: wsm.FinishByUser})
+			return db.MarkFinished(context.Background(), "ws1", wsm.Finish{At: time.Unix(0, 0), By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned})
 		}, reason: "ws1: the workspace was closed"},
 		{name: "a forget", write: func(db wsm.DB) error {
 			_, err := db.Forget(context.Background(), "ws1")

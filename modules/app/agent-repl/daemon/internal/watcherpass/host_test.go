@@ -228,7 +228,7 @@ func TestSubmitNoticeAnswersAWorkspaceThatCannotBeTold(t *testing.T) {
 		arm  func(*watcherv1.SubmitNoticeError) bool
 	}{
 		{name: "an unknown workspace", ws: "absent", arm: func(e *watcherv1.SubmitNoticeError) bool { return e.GetUnknownWorkspace() != nil }},
-		{name: "a closed workspace", ws: "gone", arm: func(e *watcherv1.SubmitNoticeError) bool { return e.GetWorkspaceClosed() != nil }},
+		{name: "a closed workspace", ws: "gone", arm: func(e *watcherv1.SubmitNoticeError) bool { return e.GetWorkspaceFinished() != nil }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -34,7 +34,7 @@ func TestAVendorTitleIsReplacedByTheNextAndKeptPastTheClose(t *testing.T) {
 	ws := testLinkedWorkspace(t, s)
 	mustPutVendorTitle(t, s, ws.ID, "Fix the topbar")
 	mustPutVendorTitle(t, s, ws.ID, "Fix the footer")
-	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: time.Unix(1_700_000_000, 0), By: FinishByUser}); err != nil {
+	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: time.Unix(1_700_000_000, 0), By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 

@@ -56,7 +56,7 @@ type lifecycleSink struct {
 	// standingFinishes judges a standing close request again when its
 	// workspace falls free: its last turn or detached item ended.
 	standingFinishes freeNotifiee
-	log            dlog.Logger
+	log              dlog.Logger
 	// linksMu guards detached: the workspaces whose link is down, so a link
 	// coming back is told from its first attachment (reattached).
 	linksMu  sync.Mutex

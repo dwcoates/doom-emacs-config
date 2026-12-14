@@ -720,7 +720,7 @@ func (r *resolver) render(log dlog.Logger, cause string) (*frontendv1.RosterPush
 	out := &frontendv1.RosterPush{
 		Workspaces:     workspaces,
 		RecentlyMerged: r.mergedSection(lists.merged, token, log),
-		Finished:         r.closedRows(r.state.index.closed, rc, log),
+		Finished:       r.closedRows(r.state.index.closed, rc, log),
 	}
 	workspaces.AppSwitcher = r.appSwitcher()
 	workspaces.SectionMenu = sectionMenu(r.state.reg.View.Shown)

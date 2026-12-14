@@ -36,8 +36,9 @@ const (
 
 // The standings' refusal arms.
 const (
-	// ArmClosed is a standing set on a closed workspace.
-	ArmClosed = "closed"
+	// ArmClosed is a standing set on a finished workspace (the `finished`
+	// arm of each standing's error).
+	ArmClosed = "finished"
 	// ArmNoCreationJob is a one-shot mark on a registered workspace, which
 	// records no creation to mark.
 	ArmNoCreationJob = "no_creation_job"

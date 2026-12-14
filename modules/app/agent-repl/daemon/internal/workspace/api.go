@@ -1014,9 +1014,9 @@ type Deps struct {
 	// just registered, so it judges the request again on its own loop
 	// (StandingFinishes.Reconsider).
 	StandingFinishes FinishRequestReporter
-	Topbar         topbar.Resolver
-	Sidebar        sidebar.Resolver
-	Host           HostRelay
+	Topbar           topbar.Resolver
+	Sidebar          sidebar.Resolver
+	Host             HostRelay
 	// Watcher is the Watcher service's passthrough: the follows an owned
 	// link derives, a create's Slack subscription, and a link's
 	// subscriptions for the links view (watcherpass.Client).

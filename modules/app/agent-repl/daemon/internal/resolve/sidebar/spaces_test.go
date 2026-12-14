@@ -316,7 +316,7 @@ func TestARepositoryLeadIsDrawnAsItsHeaderWhateverItsOwnState(t *testing.T) {
 			if rowFor(backlogRows(push.GetWorkspaces()), "w-lead") != nil {
 				t.Fatal("the lead is listed in the backlog too")
 			}
-			if rowFor(rosterwalk.ClosedRows(push.GetClosed()), "w-lead") != nil {
+			if rowFor(rosterwalk.ClosedRows(push.GetFinished()), "w-lead") != nil {
 				t.Fatal("the lead is listed in the closed stream too")
 			}
 		})

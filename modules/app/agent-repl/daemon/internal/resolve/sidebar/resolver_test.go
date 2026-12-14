@@ -159,7 +159,7 @@ func TestRosterPublishesTheWholeRosterOnEveryPush(t *testing.T) {
 		t.Fatal("the push carried no repository grouping")
 	case push.GetRecentlyMerged() == nil:
 		t.Fatal("the push carried no recently-merged stream")
-	case push.GetClosed() == nil:
+	case push.GetFinished() == nil:
 		t.Fatal("the push carried no closed stream")
 	}
 }
@@ -1082,7 +1082,7 @@ func TestEachStreamCarriesItsOwnSnapshot(t *testing.T) {
 		want []string
 	}{
 		{name: "workspaces holds the open and backlogged rows", got: rowNames(rosterwalk.AllRows(&frontendv1.RosterPush{Workspaces: push.GetWorkspaces()})), want: []string{"main (alpha)", "deploy-mediator", "open", "main (beta)", "deploy-mediator", "hidden"}},
-		{name: "closed holds the closed row", got: rowNames(rosterwalk.ClosedRows(push.GetClosed())), want: []string{"closed"}},
+		{name: "closed holds the closed row", got: rowNames(rosterwalk.ClosedRows(push.GetFinished())), want: []string{"closed"}},
 		{name: "recently merged holds the merge's summary", got: []string{fmt.Sprint(push.GetRecentlyMerged().GetHeader().GetCount().GetWorkspaces())}, want: []string{"1"}},
 	}
 	for _, tt := range tests {
@@ -1115,7 +1115,7 @@ func TestARetiredIntakeWorkspaceIsListedNowhere(t *testing.T) {
 		got  []string
 		want []string
 	}{
-		{name: "the closed list leaves the retired intake out", got: rowNames(rosterwalk.ClosedRows(push.GetClosed())), want: []string{"closed"}},
+		{name: "the closed list leaves the retired intake out", got: rowNames(rosterwalk.ClosedRows(push.GetFinished())), want: []string{"closed"}},
 		{name: "the open intake is still in the backlog", got: rowNames(rosterwalk.AllRows(&frontendv1.RosterPush{Workspaces: push.GetWorkspaces()})), want: []string{"main (alpha)", "deploy-mediator", "intake-open"}},
 	}
 	for _, tt := range tests {
@@ -1129,7 +1129,7 @@ func TestARetiredIntakeWorkspaceIsListedNowhere(t *testing.T) {
 
 // streamPointers names the message each stream of PUSH is.
 func streamPointers(push *frontendv1.RosterPush) [3]proto.Message {
-	return [3]proto.Message{push.GetWorkspaces(), push.GetRecentlyMerged(), push.GetClosed()}
+	return [3]proto.Message{push.GetWorkspaces(), push.GetRecentlyMerged(), push.GetFinished()}
 }
 
 func TestAnUnchangedStreamKeepsTheLastPushsMessage(t *testing.T) {

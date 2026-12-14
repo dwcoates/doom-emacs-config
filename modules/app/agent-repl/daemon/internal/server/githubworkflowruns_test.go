@@ -74,7 +74,7 @@ func TestSubscribeGithubWorkflowRunIsRefusedBeforeTheWatcher(t *testing.T) {
 		{name: "a closed subscriber", arrange: func(h *harness) *connect.Request[agentreplv1.SubscribeGithubWorkflowRunRequest] {
 			closeTestWorkspace(h)
 			return subscribeRunURL(testRunURL)
-		}, got: func(e *agentreplv1.SubscribeGithubWorkflowRunError) bool { return e.GetSubscriberClosed() != nil }},
+		}, got: func(e *agentreplv1.SubscribeGithubWorkflowRunError) bool { return e.GetSubscriberFinished() != nil }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

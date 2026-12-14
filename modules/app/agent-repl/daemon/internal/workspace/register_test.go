@@ -1203,7 +1203,7 @@ func TestABornClosedRegistrationOfAClosedRowReopensNothing(t *testing.T) {
 
 	// Act.
 	_, _, err := f.verbs.(*verbs).register(context.Background(), f.git.mainWorktree, wsm.RegisterFacts{
-		RepoDir: f.git.mainWorktree, Finish: &wsm.Finish{At: time.Unix(1, 0), By: wsm.FinishByDaemon},
+		RepoDir: f.git.mainWorktree, Finish: &wsm.Finish{At: time.Unix(1, 0), By: wsm.FinishByDaemon, Outcome: wsm.OutcomeAbandoned},
 	})
 
 	// Assert.

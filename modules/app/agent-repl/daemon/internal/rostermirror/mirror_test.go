@@ -180,14 +180,14 @@ func done(r *frontendv1.RosterRow) {
 
 // rosterFrame is one WHOLE roster push whose closed stream carries ROWS.
 func rosterFrame(rows ...*frontendv1.RosterFinishedRow) *agentreplv1.WatchWorkspaceRosterResponse {
-	return wholeFrame(&frontendv1.RosterPush{Closed: &frontendv1.RosterFinishedRows{Rows: rows}})
+	return wholeFrame(&frontendv1.RosterPush{Finished: &frontendv1.RosterFinishedRows{Rows: rows}})
 }
 
 // wire cuts PUSH's workspaces tree to identities beside its rows, as the
 // daemon sends it; a push with no workspaces carries none of either.
 func wire(push *frontendv1.RosterPush) *frontendv1.RosterPush {
 	out := &frontendv1.RosterPush{Revision: push.Revision, Workspaces: push.Workspaces,
-		RecentlyMerged: push.RecentlyMerged, Closed: push.Closed}
+		RecentlyMerged: push.RecentlyMerged, Finished: push.Finished}
 	if push.Workspaces != nil {
 		out.Workspaces, out.Rows = rosterwalk.Split(push.Workspaces)
 	}
@@ -198,15 +198,15 @@ func wire(push *frontendv1.RosterPush) *frontendv1.RosterPush {
 // (the ones PUSH leaves out empty) and every row.
 func wholeFrame(push *frontendv1.RosterPush) *agentreplv1.WatchWorkspaceRosterResponse {
 	whole := &frontendv1.RosterPush{Revision: 1, Workspaces: push.Workspaces,
-		RecentlyMerged: push.RecentlyMerged, Closed: push.Closed}
+		RecentlyMerged: push.RecentlyMerged, Finished: push.Finished}
 	if whole.Workspaces == nil {
 		whole.Workspaces = &frontendv1.WorkspaceRoster{}
 	}
 	if whole.RecentlyMerged == nil {
 		whole.RecentlyMerged = &frontendv1.RosterMergedSection{}
 	}
-	if whole.Closed == nil {
-		whole.Closed = &frontendv1.RosterFinishedRows{}
+	if whole.Finished == nil {
+		whole.Finished = &frontendv1.RosterFinishedRows{}
 	}
 	out := wire(whole)
 	out.Basis = &frontendv1.RosterPush_Whole{Whole: &frontendv1.RosterPushWhole{}}
@@ -217,7 +217,7 @@ func wholeFrame(push *frontendv1.RosterPush) *agentreplv1.WatchWorkspaceRosterRe
 // carrying the streams PUSH sets and, with a workspaces tree, its rows.
 func changeFrame(push *frontendv1.RosterPush) *agentreplv1.WatchWorkspaceRosterResponse {
 	change := &frontendv1.RosterPush{Revision: 2, Workspaces: push.Workspaces,
-		RecentlyMerged: push.RecentlyMerged, Closed: push.Closed}
+		RecentlyMerged: push.RecentlyMerged, Finished: push.Finished}
 	out := wire(change)
 	out.Basis = &frontendv1.RosterPush_Change{Change: &frontendv1.RosterPushChange{BaseRevision: 1}}
 	return streamsFrame(out)
@@ -345,7 +345,7 @@ func TestAPartialPushKeepsTheStreamsItLeavesOut(t *testing.T) {
 			name: "the first push mirrors the open, backlogged and closed rows",
 			first: &frontendv1.RosterPush{
 				Workspaces: workspacesStream([]*frontendv1.RosterFinishedRow{row("ws-o", thinking)}, []*frontendv1.RosterFinishedRow{row("ws-h", done)}),
-				Closed:     &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{row("ws-c", done)}},
+				Finished:   &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{row("ws-c", done)}},
 			},
 			want: map[ids.WorkspaceID]string{"ws-o": "thinking", "ws-h": "done", "ws-c": "done"},
 		},
@@ -353,7 +353,7 @@ func TestAPartialPushKeepsTheStreamsItLeavesOut(t *testing.T) {
 			name: "a push of the workspaces stream alone keeps the closed rows",
 			first: &frontendv1.RosterPush{
 				Workspaces: workspacesStream([]*frontendv1.RosterFinishedRow{row("ws-o", thinking)}, nil),
-				Closed:     &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{row("ws-c", done)}},
+				Finished:   &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{row("ws-c", done)}},
 			},
 			next: &frontendv1.RosterPush{Workspaces: workspacesStream([]*frontendv1.RosterFinishedRow{row("ws-o", done)}, nil)},
 			want: map[ids.WorkspaceID]string{"ws-o": "done", "ws-c": "done"},
@@ -362,9 +362,9 @@ func TestAPartialPushKeepsTheStreamsItLeavesOut(t *testing.T) {
 			name: "a push of the closed stream alone keeps the open rows",
 			first: &frontendv1.RosterPush{
 				Workspaces: workspacesStream([]*frontendv1.RosterFinishedRow{row("ws-o", thinking)}, nil),
-				Closed:     &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{row("ws-c", done)}},
+				Finished:   &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{row("ws-c", done)}},
 			},
-			next: &frontendv1.RosterPush{Closed: &frontendv1.RosterFinishedRows{}},
+			next: &frontendv1.RosterPush{Finished: &frontendv1.RosterFinishedRows{}},
 			want: map[ids.WorkspaceID]string{"ws-o": "thinking"},
 		},
 		{

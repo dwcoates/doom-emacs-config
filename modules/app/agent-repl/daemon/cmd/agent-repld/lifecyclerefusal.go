@@ -44,6 +44,8 @@ func describeOpenRefusal(ws string, e *agentreplv1.OpenWorkspaceError) (string, 
 		return fmt.Sprintf("the merge-revert brief could not be composed (%s); nothing was opened", r.BriefMissing.GetDetail()), nil
 	case *agentreplv1.OpenWorkspaceError_ParentNotOpen:
 		return sayParentNotOpen(r.ParentNotOpen, "open "+ws+" again")
+	case *agentreplv1.OpenWorkspaceError_Purging:
+		return fmt.Sprintf("%s finished three days ago and is being purged, so it cannot be reopened; nothing was opened", ws), nil
 	}
 	return "", undescribed("opening "+ws, e)
 }

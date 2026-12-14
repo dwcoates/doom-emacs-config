@@ -17,7 +17,7 @@ func TestTheAwaitingMarkRoundTripsAndClears(t *testing.T) {
 			}
 		}},
 		{name: "cleared by the workspace's close", clear: func(t *testing.T, s *store, ws, _ Workspace) {
-			if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByUser}); err != nil {
+			if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
 				t.Fatalf("MarkFinished: %v", err)
 			}
 		}},

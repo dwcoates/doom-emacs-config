@@ -39,7 +39,7 @@ func TestSettleMissingDirectory(t *testing.T) {
 		{
 			name:        "the branch is gone: closed by the daemon",
 			arrange:     func(*fixture, wsm.Workspace) {},
-			wantMessage: "the workspace directory is gone; the workspace is closed",
+			wantMessage: "the workspace directory is gone; the workspace is finished as abandoned",
 		},
 		{
 			name: "the workspace was merged: closed, never recreated",
@@ -48,7 +48,7 @@ func TestSettleMissingDirectory(t *testing.T) {
 				ws.MergedAt = &merged
 				f.db.with(ws)
 			},
-			wantMessage: "the workspace directory is gone; the workspace is closed",
+			wantMessage: "the workspace directory is gone; the workspace is finished as abandoned",
 		},
 		{
 			name: "git cannot add the worktree: closed, carrying the restore's error",
@@ -56,7 +56,7 @@ func TestSettleMissingDirectory(t *testing.T) {
 				withBranch(f, ws)
 				f.git.restoreErr = errors.New("git exploded")
 			},
-			wantMessage: "the workspace directory is gone; the workspace is closed",
+			wantMessage: "the workspace directory is gone; the workspace is finished as abandoned",
 			wantRestErr: true,
 		},
 	}
@@ -79,8 +79,8 @@ func TestSettleMissingDirectory(t *testing.T) {
 			if tt.wantRestored && len(closures) != 0 {
 				t.Fatalf("closures = %+v, want none for a recreated workspace", closures)
 			}
-			if !tt.wantRestored && (len(closures) != 1 || closures[0].By != wsm.FinishByDaemon) {
-				t.Fatalf("closures = %+v, want one close by the daemon", closures)
+			if !tt.wantRestored && (len(closures) != 1 || closures[0].By != wsm.FinishByDaemon || closures[0].Outcome != wsm.OutcomeAbandoned) {
+				t.Fatalf("closures = %+v, want one abandoned finish by the daemon", closures)
 			}
 			record, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: testMissingDirOp, Message: tt.wantMessage})
 			if !ok {

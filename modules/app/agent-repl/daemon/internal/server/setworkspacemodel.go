@@ -45,7 +45,7 @@ func (s *server) SetWorkspaceModel(
 		"requested_by": asker.String(), "requester": string(by)})
 
 	if subject.Record.Closed {
-		return answer(resp, s.refuse(log, opSetWorkspaceModel, resp, s.fill(refusal{Arm: "closed", Reason: "a closed workspace runs no session to compact", Info: true})))
+		return answer(resp, s.refuse(log, opSetWorkspaceModel, resp, s.fill(refusal{Arm: "finished", Reason: "a finished workspace runs no session to compact", Info: true})))
 	}
 	if refused, err := s.checkCatalogModel(ctx, subject.Record, model); err != nil {
 		return nil, fail(log, opSetWorkspaceModel, err)

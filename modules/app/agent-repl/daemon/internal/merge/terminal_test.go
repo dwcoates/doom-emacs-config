@@ -1541,7 +1541,7 @@ func TestNoAdmissionStepBeginsOnceTheDrainHasBegun(t *testing.T) {
 	}
 }
 
-// --- dequeue, evict, workspace close and resume each release everything ---
+// --- dequeue, evict and resume each release everything ---
 //
 // Before this a dequeue of a RUNNING merge only dropped a queue row that the
 // run then held on to: the lease (parked), the queue entry and the repository
@@ -1567,9 +1567,6 @@ var resolutions = []resolution{
 		if err := h.o.AnswerQueueOffer(ctx, theWorkspace, QueueOfferEvict); err != nil {
 			t.Errorf("AnswerQueueOffer: %v", err)
 		}
-	}},
-	{name: "its workspace closed", resolve: func(t *testing.T, h *harness, ctx context.Context) {
-		h.o.OnWorkspaceClosed(ctx, theWorkspace)
 	}},
 }
 
@@ -1747,14 +1744,14 @@ func TestAnAbandonedRunningMergeNeverLands(t *testing.T) {
 }
 
 // TestAnAbandonWhileTheRebaseRunsLetsItFinishAndStartsNoMoreGit covers the
-// 2026-11-26 race: a workspace closed while its merge's `git rebase` ran
-// killed git halfway through writing its state, and the abandoned terminal's
-// abort then met a rebase git could not abort. The rebase in flight now runs
-// whole, the run's next git is refused, and the merge ends abandoned with no
-// ERROR record.
+// 2026-11-26 race: a merge abandoned while its `git rebase` ran killed git
+// halfway through writing its state, and the abandoned terminal's abort then
+// met a rebase git could not abort. The rebase in flight now runs whole, the
+// run's next git is refused, and the merge ends abandoned with no ERROR
+// record.
 func TestAnAbandonWhileTheRebaseRunsLetsItFinishAndStartsNoMoreGit(t *testing.T) {
 	// Arrange: a two-commit rebase whose start is held in flight, and the
-	// workspace closed while it runs; git is released once the run's context
+	// merge evicted while it runs; git is released once the run's context
 	// carries the abandonment.
 	h := newHarness(t)
 	landing(h, 2)
@@ -1766,14 +1763,15 @@ func TestAnAbandonWhileTheRebaseRunsLetsItFinishAndStartsNoMoreGit(t *testing.T)
 	if !running {
 		t.Fatal("no run holds the rebase in flight")
 	}
-	closed := make(chan struct{})
+	evicted := make(chan error, 1)
 	go func() {
-		defer close(closed)
-		h.o.OnWorkspaceClosed(context.Background(), theWorkspace)
+		evicted <- h.o.Evict(context.Background(), theWorkspace)
 	}()
 	receiveWithin(t, r.ctx.Done(), "the abandonment reaching the running merge")
 	close(release)
-	<-closed
+	if err := <-evicted; err != nil {
+		t.Fatalf("Evict: %v", err)
+	}
 	<-done
 
 	// Act and Assert: each observation of the one scenario.

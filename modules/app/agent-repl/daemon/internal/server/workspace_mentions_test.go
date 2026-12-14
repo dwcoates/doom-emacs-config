@@ -53,7 +53,7 @@ var mentionNow = time.Date(2026, 11, 17, 12, 0, 0, 0, time.UTC)
 // mentionNow.
 func closedRow(id, name string, ago time.Duration) *frontendv1.RosterRow {
 	row := mentionRow(id, name).GetRow()
-	row.Closure = &frontendv1.RosterRowFinish{
+	row.Finish = &frontendv1.RosterRowFinish{
 		AtMs: mentionNow.Add(-ago).UnixMilli(),
 		By:   &frontendv1.RosterRowFinish_User{User: &frontendv1.RosterRowFinishByUser{}},
 	}
@@ -77,7 +77,7 @@ type mentionInput struct {
 // openOnly is ROSTER as a push whose closed stream is empty, beside no merged
 // rows.
 func openOnly(roster *frontendv1.WorkspaceRoster) mentionInput {
-	return mentionInput{push: &frontendv1.RosterPush{Workspaces: roster, Closed: &frontendv1.RosterFinishedRows{}}}
+	return mentionInput{push: &frontendv1.RosterPush{Workspaces: roster, Finished: &frontendv1.RosterFinishedRows{}}}
 }
 
 // withClosed is ROSTER beside MERGED merged rows, with CLOSED in the push's
@@ -86,7 +86,7 @@ func withClosed(roster *frontendv1.WorkspaceRoster, merged, closed []*frontendv1
 	in := openOnly(roster)
 	in.merged = merged
 	for _, row := range closed {
-		in.push.Closed.Rows = append(in.push.Closed.Rows, &frontendv1.RosterFinishedRow{Row: row})
+		in.push.Finished.Rows = append(in.push.Finished.Rows, &frontendv1.RosterFinishedRow{Row: row})
 	}
 	return in
 }
@@ -417,7 +417,7 @@ func TestMentionTargetsTrackerReadsMergedRowsOnlyWhenTheMergedStreamChanges(t *t
 	first := &frontendv1.RosterMergedSection{}
 	second := &frontendv1.RosterMergedSection{}
 	push := func(section *frontendv1.RosterMergedSection) *frontendv1.RosterPush {
-		return &frontendv1.RosterPush{Workspaces: mentionRoster(nil), RecentlyMerged: section, Closed: &frontendv1.RosterFinishedRows{}}
+		return &frontendv1.RosterPush{Workspaces: mentionRoster(nil), RecentlyMerged: section, Finished: &frontendv1.RosterFinishedRows{}}
 	}
 
 	steps := []struct {

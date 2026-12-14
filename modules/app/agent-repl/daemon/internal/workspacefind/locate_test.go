@@ -46,7 +46,7 @@ func epoch() time.Time { return time.UnixMilli(1_700_000_000_000) }
 // locatePush draws the closed ws-drawn on the closed stream.
 func locatePush() *frontendv1.RosterPush {
 	row := &frontendv1.RosterRow{Workspace: &frontendv1.RosterRowWorkspace{Workspace: &workspacev1.WorkspaceRef{Id: "ws-drawn", Dir: "/wt/drawn"}}}
-	return &frontendv1.RosterPush{Closed: &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{{Row: row}}}}
+	return &frontendv1.RosterPush{Finished: &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{{Row: row}}}}
 }
 
 func TestLocate(t *testing.T) {
@@ -105,7 +105,7 @@ func TestLocateContainingPrefersTheOpenWorkspaceAtAReusedDirectory(t *testing.T)
 	// Arrange: a drawn closed workspace and an open one at the same worktree,
 	// the closed one first in registry order.
 	registry := heads(wsm.Workspace{ID: "ws-old", Dir: "/wt/reused", Finished: true}, wsm.Workspace{ID: "ws-new", Dir: "/wt/reused"})
-	roster := &frontendv1.RosterPush{Closed: &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{{
+	roster := &frontendv1.RosterPush{Finished: &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{{
 		Row: &frontendv1.RosterRow{Workspace: &frontendv1.RosterRowWorkspace{Workspace: &workspacev1.WorkspaceRef{Id: "ws-old"}}}}}}}
 
 	// Act

@@ -106,7 +106,7 @@ func TestAClosedWorkspacesExitKeepsNoRequest(t *testing.T) {
 	ws := testLinkedWorkspace(t, s)
 	repo := RepoKey(t.TempDir())
 	queuedWith(t, s, repo, ws.ID, fullRequest)
-	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByUser}); err != nil {
+	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 
@@ -246,7 +246,7 @@ func TestAWorkspacesCloseEndsItsRequestOffTheQueue(t *testing.T) {
 	}
 
 	// Act
-	err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByUser})
+	err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByUser, Outcome: OutcomeAbandoned})
 
 	// Assert
 	if err != nil {

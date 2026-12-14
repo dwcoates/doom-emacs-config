@@ -184,7 +184,7 @@ func TestAnEdgeKeepsTheLastPushsClosedList(t *testing.T) {
 	if after == before {
 		t.Fatal("the link edge published no new push")
 	}
-	if after.Closed != before.Closed {
+	if after.Finished != before.Finished {
 		t.Fatal("the push carries a new closed list though no closed row changed, want the last push's own")
 	}
 }

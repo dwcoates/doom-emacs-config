@@ -109,7 +109,7 @@ func TestSubscribeGithubMergeQueueRefuses(t *testing.T) {
 		}, want: ErrNotFound},
 		{name: "a closed subscriber", arrange: func(t *testing.T, s *rig) GithubMergeQueueSubscription {
 			ws := testWorkspace(t, s)
-			if err := s.daemon.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: instant, By: wsm.FinishByUser}); err != nil {
+			if err := s.daemon.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: instant, By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
 				t.Fatalf("MarkFinished: %v", err)
 			}
 			return queueSub(ws.ID, "a")
@@ -309,7 +309,7 @@ func TestClosingASubscriberEndsItsGithubMergeQueueSubscriptionsAndNotices(t *tes
 	}
 
 	// Act
-	err := s.daemon.MarkFinished(context.Background(), closing.ID, wsm.Finish{At: instant, By: wsm.FinishByUser})
+	err := s.daemon.MarkFinished(context.Background(), closing.ID, wsm.Finish{At: instant, By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned})
 
 	// Assert
 	if err != nil {

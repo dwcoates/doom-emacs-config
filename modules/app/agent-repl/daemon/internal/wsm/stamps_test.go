@@ -21,7 +21,7 @@ func TestStamps(t *testing.T) {
 		},
 		{
 			name: "a close is a signal",
-			ws:   Workspace{CreatedAt: created, Finished: true, Finish: &Finish{At: merged, By: FinishByUser}},
+			ws:   Workspace{CreatedAt: created, Finished: true, Finish: &Finish{At: merged, By: FinishByUser, Outcome: OutcomeAbandoned}},
 			want: []string{"workspace_created", "workspace_closed"},
 		},
 		{name: "an unset stamp is no signal", ws: Workspace{CreatedAt: created, MergedAt: &merged}, want: []string{"workspace_created", "workspace_merged"}},
@@ -56,7 +56,7 @@ func TestLastTouchedIsTheNewestStamp(t *testing.T) {
 		{name: "a later selection wins", ws: Workspace{CreatedAt: older, LastSelectedAt: &newer}, want: Stamp{At: newer, Signal: "workspace_selected"}},
 		{
 			name: "a later close wins",
-			ws:   Workspace{CreatedAt: older, Finished: true, Finish: &Finish{At: newer, By: FinishByUser}},
+			ws:   Workspace{CreatedAt: older, Finished: true, Finish: &Finish{At: newer, By: FinishByUser, Outcome: OutcomeAbandoned}},
 			want: Stamp{At: newer, Signal: "workspace_closed"},
 		},
 		{name: "an earlier activity loses to the creation", ws: Workspace{CreatedAt: newer, LastActivityAt: &older}, want: Stamp{At: newer, Signal: "workspace_created"}},

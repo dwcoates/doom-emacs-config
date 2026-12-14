@@ -40,7 +40,7 @@ func uncasedArms(empty proto.Message, oneof string, cased []proto.Message) []pro
 }
 
 func TestUncasedArms(t *testing.T) {
-	closed := &agentreplv1.SetWorkspaceOneShotError{Cause: &agentreplv1.SetWorkspaceOneShotError_Finished{Closed: &agentreplv1.SetWorkspaceOneShotFinished{}}}
+	closed := &agentreplv1.SetWorkspaceOneShotError{Cause: &agentreplv1.SetWorkspaceOneShotError_Finished{Finished: &agentreplv1.SetWorkspaceOneShotFinished{}}}
 	all := make([]proto.Message, 0, len(oneShotRefusalCases))
 	for _, tt := range oneShotRefusalCases {
 		all = append(all, tt.err)
@@ -52,7 +52,7 @@ func TestUncasedArms(t *testing.T) {
 	}{
 		{name: "every arm cased answers none", cased: all, want: nil},
 		{name: "no case answers every arm in declaration order", cased: nil,
-			want: []protoreflect.Name{"unknown_workspace", "workspace_ref_mismatch", "closed", "no_creation_job", "requester_may_not_set", "main_workspace"}},
+			want: []protoreflect.Name{"unknown_workspace", "workspace_ref_mismatch", "finished", "no_creation_job", "requester_may_not_set", "main_workspace"}},
 		{name: "a case with no arm set counts for nothing", cased: []proto.Message{closed, &agentreplv1.SetWorkspaceOneShotError{}},
 			want: []protoreflect.Name{"unknown_workspace", "workspace_ref_mismatch", "no_creation_job", "requester_may_not_set", "main_workspace"}},
 	}
@@ -163,8 +163,8 @@ func TestArmed(t *testing.T) {
 		value proto.Message
 		want  proto.Message
 	}{
-		{name: "a nil value sets an empty arm", arm: "closed",
-			want: &agentreplv1.SetWorkspaceOneShotError{Cause: &agentreplv1.SetWorkspaceOneShotError_Finished{Closed: &agentreplv1.SetWorkspaceOneShotFinished{}}}},
+		{name: "a nil value sets an empty arm", arm: "finished",
+			want: &agentreplv1.SetWorkspaceOneShotError{Cause: &agentreplv1.SetWorkspaceOneShotError_Finished{Finished: &agentreplv1.SetWorkspaceOneShotFinished{}}}},
 		{name: "a value is set as the arm", arm: "workspace_ref_mismatch", value: &agentreplv1.SetWorkspaceOneShotWorkspaceRefMismatch{RegistryDir: "/w"},
 			want: &agentreplv1.SetWorkspaceOneShotError{Cause: &agentreplv1.SetWorkspaceOneShotError_WorkspaceRefMismatch{WorkspaceRefMismatch: &agentreplv1.SetWorkspaceOneShotWorkspaceRefMismatch{RegistryDir: "/w"}}}},
 	}
@@ -188,7 +188,7 @@ func TestArmedPanicsOnAMisnamedArm(t *testing.T) {
 		value proto.Message
 	}{
 		{name: "an arm the message does not declare", arm: "no_such_arm"},
-		{name: "a value of another type", arm: "closed", value: &agentreplv1.SetWorkspaceOneShotMainWorkspace{}},
+		{name: "a value of another type", arm: "finished", value: &agentreplv1.SetWorkspaceOneShotMainWorkspace{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

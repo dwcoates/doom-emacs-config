@@ -329,7 +329,7 @@ func (r *rosterStreams) unsent(push *frontendv1.RosterPush) *frontendv1.RosterPu
 			Workspaces:     tree,
 			Rows:           rows,
 			RecentlyMerged: push.RecentlyMerged,
-			Finished:         push.Finished,
+			Finished:       push.Finished,
 		}
 		r.sentFirst = true
 	} else {
@@ -357,7 +357,7 @@ func (r *rosterStreams) unsent(push *frontendv1.RosterPush) *frontendv1.RosterPu
 			Workspaces:     changedTree,
 			Rows:           changedRows,
 			RecentlyMerged: merged,
-			Finished:         closed,
+			Finished:       closed,
 		}
 	}
 	r.revision, r.tree, r.rows = push.GetRevision(), tree, rosterwalk.RowsByID(rows)

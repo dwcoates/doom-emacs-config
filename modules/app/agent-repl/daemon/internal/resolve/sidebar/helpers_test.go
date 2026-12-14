@@ -373,7 +373,7 @@ func latestPush(t *testing.T, r sidebar.Resolver) *frontendv1.RosterPush {
 	if !ok {
 		t.Fatal("the roster published nothing")
 	}
-	if push.Workspaces == nil || push.RecentlyMerged == nil || push.Closed == nil {
+	if push.Workspaces == nil || push.RecentlyMerged == nil || push.Finished == nil {
 		t.Fatalf("the roster published a push missing a stream: %v", push)
 	}
 	return push

@@ -25,7 +25,7 @@ func TestAnAgentsMergeOntoAgentReplsMasterTagsItsLandingAndDrawsTheVersion(t *te
 	// Act: the agent asks for a minor increment.
 	resp, err := s.d.Client().FinishWorkspace(s.d.Ctx(), connect.NewRequest(harness.FinishRequest(s.f.ws, func(req *agentreplv1.FinishWorkspaceRequest) {
 		req.Requester = harness.AskedBy(s.f.ws)
-		req.VersionIncrement = &agentreplv1.MergeWorkspaceVersionIncrement{ChangelogLine: "Merges record a version",
+		req.GetLand().VersionIncrement = &agentreplv1.MergeWorkspaceVersionIncrement{ChangelogLine: "Merges record a version",
 			Increment: &agentreplv1.MergeWorkspaceVersionIncrement_Minor{Minor: &agentreplv1.MergeWorkspaceVersionIncrementMinor{}}}
 	})))
 	requireRPCAnswered(t, "FinishWorkspace", resp, err)

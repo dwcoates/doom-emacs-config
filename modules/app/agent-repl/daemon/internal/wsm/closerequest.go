@@ -92,15 +92,21 @@ func finishRequestOf(at sql.NullInt64, by, outcome sql.NullString) (*FinishReque
 // RequestFinish registers REQUEST as the workspace's standing finish request,
 // replacing one that stood. Only a user's or an agent's ask may stand, and only
 // a delivered or abandoned one: anything else is a caller's defect and is
-// refused before anything is written.
+// refused before anything is written, and recorded at error.
 func (s *store) RequestFinish(ctx context.Context, id WorkspaceID, request FinishRequest) error {
+	const op = "daemon.wsm.request_finish"
+	fields := dlog.Context{"workspace": string(id), "at": request.At, "by": string(request.By), "outcome": request.Outcome.String()}
 	if !request.By.IsGesture() {
-		return fmt.Errorf("wsm: a finish request by %q cannot stand; only a user's or an agent's can", request.By)
+		err := fmt.Errorf("wsm: a finish request by %q cannot stand; only a user's or an agent's can", request.By)
+		s.log.Error(op, "refused a standing finish request no user or agent asked for", withError(fields, err))
+		return err
 	}
 	if !request.Outcome.Requestable() {
-		return fmt.Errorf("wsm: a finish request recording %s cannot stand; only a delivered or abandoned one can", request.Outcome)
+		err := fmt.Errorf("wsm: a finish request recording %s cannot stand; only a delivered or abandoned one can", request.Outcome)
+		s.log.Error(op, "refused a standing finish request that is neither delivered nor abandoned", withError(fields, err))
+		return err
 	}
-	return s.write(ctx, "daemon.wsm.request_finish", dlog.Context{"workspace": string(id), "at": request.At, "by": string(request.By), "outcome": request.Outcome.String()}, func(ctx context.Context, tx *sql.Tx) error {
+	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		// A REPOSITORY'S LEAD IS NEVER ASKED TO FINISH (family.go).
 		if err := refuseRepositoryLead(ctx, tx, id); err != nil {
 			return err

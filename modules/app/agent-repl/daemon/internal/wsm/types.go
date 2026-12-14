@@ -421,6 +421,10 @@ type RetireReport struct {
 	RepositoryDir string
 	// Workspaces are the workspace records that went with it, in id order.
 	Workspaces []WorkspaceID
+	// SpaceLeads are those of Workspaces that led a subsection or a one-shots
+	// space, in id order: rows no listing carries (listWorkspaces) and no
+	// session ever ran in.
+	SpaceLeads []WorkspaceID
 }
 
 // RegisterFacts are the facts Emacs supplies when it announces a workspace.

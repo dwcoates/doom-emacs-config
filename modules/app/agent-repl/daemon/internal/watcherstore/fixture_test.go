@@ -54,7 +54,7 @@ func testWorkspaceNamed(t *testing.T, s *rig, name string) wsm.Workspace {
 // closeWorkspace closes WS in the daemon's store, as a user's close does.
 func closeWorkspace(t *testing.T, s *rig, ws WorkspaceID) {
 	t.Helper()
-	if err := s.daemon.MarkFinished(context.Background(), ws, wsm.Finish{At: instant, By: wsm.FinishByUser}); err != nil {
+	if err := s.daemon.MarkFinished(context.Background(), ws, wsm.Finish{At: instant, By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 }

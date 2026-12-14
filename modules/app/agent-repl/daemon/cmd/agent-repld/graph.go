@@ -2340,7 +2340,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			EnsureHomeRepository: func(ctx context.Context) error {
 				return verbs.EnsureHomeRepository(ctx, homeRepositoryCheckout(paths.Checkout, os.Getenv))
 			},
-			FinishOwedPurges:        verbs.FinishOwedPurges,
+			FinishOwedPurges:       verbs.FinishOwedPurges,
 			FinishMovingMoves:      verbs.FinishMovingMoves,
 			OpenThreads:            verbs.OpenThreads,
 			SettleMissingDirectory: verbs.SettleMissingDirectory,

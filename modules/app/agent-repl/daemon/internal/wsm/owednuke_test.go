@@ -2,14 +2,26 @@ package wsm
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
 
-func TestOweNukeMarksTheWorkspaceOwingANuke(t *testing.T) {
+// finishedWorkspace registers a linked workspace and finishes it, the only
+// kind of workspace that owes a purge.
+func finishedWorkspace(t *testing.T, s *store) Workspace {
+	t.Helper()
+	ws := testLinkedWorkspace(t, s)
+	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: time.Unix(1, 0), By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
+	}
+	return ws
+}
+
+func TestOwePurgeMarksTheWorkspaceOwingAPurge(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := finishedWorkspace(t, s)
 	at := time.Unix(1_700_000_000, 0)
 
 	// Act
@@ -32,10 +44,10 @@ func TestOweNukeMarksTheWorkspaceOwingANuke(t *testing.T) {
 	}
 }
 
-func TestAWorkspaceOwesNoNukeUntilOneBegins(t *testing.T) {
+func TestAWorkspaceOwesNoPurgeUntilOneBegins(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := finishedWorkspace(t, s)
 
 	// Act
 	listed, err := s.ListWorkspaces(context.Background())
@@ -43,11 +55,31 @@ func TestAWorkspaceOwesNoNukeUntilOneBegins(t *testing.T) {
 	// Assert
 	owing := workspaceIn(listed, ws.ID)
 	if err != nil || owing == nil || owing.PurgeOwedAt != nil {
-		t.Fatalf("ListWorkspaces = (%+v, %v), want the workspace %s owing no nuke", listed, err, ws.ID)
+		t.Fatalf("ListWorkspaces = (%+v, %v), want the workspace %s owing no purge", listed, err, ws.ID)
 	}
 }
 
-func TestOweNukeRefusesAnUnknownWorkspace(t *testing.T) {
+func TestOwePurgeRefusesAnOpenWorkspaceAndWritesNothing(t *testing.T) {
+	// Arrange
+	s, log := testStore(t)
+	ws := testLinkedWorkspace(t, s)
+
+	// Act
+	err := s.OwePurge(context.Background(), ws.ID, time.Unix(1, 0))
+
+	// Assert
+	if !errors.Is(err, ErrNotFinished) {
+		t.Fatalf("OwePurge = %v, want ErrNotFinished", err)
+	}
+	if !loggedOperation(log, "daemon.wsm.owe_purge", "error") {
+		t.Fatalf("records = %v, want the refusal recorded", log.Records())
+	}
+	if n := scalar[int](t, s, `SELECT count(*) FROM workspaces WHERE nuke_owed_at IS NOT NULL`); n != 0 {
+		t.Fatalf("rows owing a purge = %d, want nothing written", n)
+	}
+}
+
+func TestOwePurgeRefusesAnUnknownWorkspace(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 
@@ -60,10 +92,10 @@ func TestOweNukeRefusesAnUnknownWorkspace(t *testing.T) {
 	}
 }
 
-func TestForgetRetiresTheOwedNukeWithTheRow(t *testing.T) {
+func TestForgetRetiresTheOwedPurgeWithTheRow(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := finishedWorkspace(t, s)
 	if err := s.OwePurge(context.Background(), ws.ID, time.Unix(1, 0)); err != nil {
 		t.Fatalf("OwePurge: %v", err)
 	}
@@ -76,13 +108,13 @@ func TestForgetRetiresTheOwedNukeWithTheRow(t *testing.T) {
 		t.Fatalf("Forget: %v", err)
 	}
 	if n := scalar[int](t, s, `SELECT count(*) FROM workspaces WHERE nuke_owed_at IS NOT NULL`); n != 0 {
-		t.Fatalf("rows owing a nuke after the forget = %d, want 0", n)
+		t.Fatalf("rows owing a purge after the forget = %d, want 0", n)
 	}
 }
 
-// TestTheOwedNukeStepAddsAnUnsetMark pins the layout-141 step: every row
-// already registered owes no nuke.
-func TestTheOwedNukeStepAddsAnUnsetMark(t *testing.T) {
+// TestTheOwedPurgeStepAddsAnUnsetMark pins the layout-142 step: every row
+// already registered owes no purge.
+func TestTheOwedPurgeStepAddsAnUnsetMark(t *testing.T) {
 	// Arrange
 	path := fixtureAt(t, stepNamed(t, "owed_nukes")-1)
 
@@ -100,7 +132,7 @@ func TestTheOwedNukeStepAddsAnUnsetMark(t *testing.T) {
 	}
 	for _, ws := range listed {
 		if ws.PurgeOwedAt != nil {
-			t.Fatalf("workspace %s owes a nuke after the step, want none", ws.ID)
+			t.Fatalf("workspace %s owes a purge after the step, want none", ws.ID)
 		}
 	}
 }

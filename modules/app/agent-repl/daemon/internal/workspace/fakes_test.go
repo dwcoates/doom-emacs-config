@@ -410,6 +410,8 @@ type fakeDB struct {
 	// fake's own map cannot do either on its own.
 	forgetReport wsm.ForgetReport
 	forgetErr    error
+	// forgetErrFor fails Forget for the workspaces it names alone.
+	forgetErrFor map[ids.WorkspaceID]error
 	// forgottenRepositories is every repository ForgetRepository deleted, in
 	// order; forgetRepositoryErr makes it fail, deleting nothing.
 	// lateWorkspaces are workspace ids its report names beside the
@@ -418,6 +420,9 @@ type fakeDB struct {
 	forgottenRepositories []ids.RepoID
 	forgetRepositoryErr   error
 	lateWorkspaces        []ids.WorkspaceID
+	// spaceLeads are space leads' ids its report names beside the listed
+	// workspaces, as deleted and as space leads: rows no listing carries.
+	spaceLeads []ids.WorkspaceID
 	// owedNukes is every nuke OwePurge recorded, in order; oweNukeErr fails it.
 	owedNukes  []ids.WorkspaceID
 	oweNukeErr error
@@ -1705,6 +1710,9 @@ func (d *fakeDB) Forget(_ context.Context, id ids.WorkspaceID) (wsm.ForgetReport
 	if d.forgetErr != nil {
 		return wsm.ForgetReport{}, d.forgetErr
 	}
+	if err := d.forgetErrFor[id]; err != nil {
+		return wsm.ForgetReport{}, err
+	}
 	d.forgotten = append(d.forgotten, id)
 	delete(d.workspaces, id)
 	return d.forgetReport, nil
@@ -1727,6 +1735,8 @@ func (d *fakeDB) ForgetRepository(_ context.Context, id ids.RepoID) (wsm.RetireR
 		}
 	}
 	report.Workspaces = append(report.Workspaces, d.lateWorkspaces...)
+	report.Workspaces = append(report.Workspaces, d.spaceLeads...)
+	report.SpaceLeads = slices.Sorted(slices.Values(d.spaceLeads))
 	slices.Sort(report.Workspaces)
 	d.repositories = slices.DeleteFunc(d.repositories, func(r wsm.Repository) bool { return r.ID == id })
 	d.forgottenRepositories = append(d.forgottenRepositories, id)
@@ -2297,6 +2307,10 @@ type fakeGit struct {
 	// removedClean records every RemoveCleanWorktree; removeCleanErr fails it.
 	removedClean   []nukedWorktree
 	removeCleanErr error
+	// removed records every RemoveWorktree (the forced removal); removeErr
+	// fails it.
+	removed   []nukedWorktree
+	removeErr error
 	// fastForwarded records every FastForward as "dir->commit";
 	// fastForwardErr fails it.
 	fastForwarded  []string
@@ -2349,6 +2363,14 @@ func (g *fakeGit) RemoveCleanWorktree(_ context.Context, repoDir, worktreeDir st
 		return g.removeCleanErr
 	}
 	g.removedClean = append(g.removedClean, nukedWorktree{RepoDir: repoDir, WorktreeDir: worktreeDir})
+	return nil
+}
+
+func (g *fakeGit) RemoveWorktree(_ context.Context, repoDir, worktreeDir string) error {
+	if g.removeErr != nil {
+		return g.removeErr
+	}
+	g.removed = append(g.removed, nukedWorktree{RepoDir: repoDir, WorktreeDir: worktreeDir})
 	return nil
 }
 
@@ -2632,6 +2654,19 @@ type fakeAccounts struct {
 	// does not care still gets a one-root machine.
 	roster    []account.Account
 	rosterErr error
+	// deletedProjects records every DeleteProject's directory, in order;
+	// deleteProjectErr fails it.
+	deletedProjects  []string
+	deleteProjectErr error
+}
+
+// DeleteProject records the directory whose transcripts were deleted.
+func (a *fakeAccounts) DeleteProject(_ context.Context, cwd string) error {
+	if a.deleteProjectErr != nil {
+		return a.deleteProjectErr
+	}
+	a.deletedProjects = append(a.deletedProjects, cwd)
+	return nil
 }
 
 type movedTranscript struct{ Path, ToConfigDir, WorkspaceDir string }
@@ -2851,7 +2886,6 @@ type fakeMerge struct {
 	// queued reports the workspace's sync merge is queued, so OnInterrupt
 	// raises the merge-queue question.
 	queued bool
-	closed []ids.WorkspaceID
 	// backlogged are the workspaces OnBacklogged was told of, in order.
 	backlogged []ids.WorkspaceID
 	// linksChanged records every WorkspaceLinksChanged.
@@ -2959,10 +2993,6 @@ func (m *fakeMerge) Facts(ws ids.WorkspaceID) (footer.MergeFacts, bool) {
 func (m *fakeMerge) OnInterrupt(_ context.Context, ws ids.WorkspaceID) bool {
 	m.interrupted = append(m.interrupted, ws)
 	return m.queued
-}
-
-func (m *fakeMerge) OnWorkspaceClosed(_ context.Context, ws ids.WorkspaceID) {
-	m.closed = append(m.closed, ws)
 }
 
 // OnBacklogged records the backlogged workspace.
@@ -4481,9 +4511,9 @@ type fixture struct {
 	// turnEnds are the turn-end latches a create held for its requester's
 	// turn resumes on.
 	turnEnds *turnlatch.Latches
-	// standingCloses records every workspace a registered close request
+	// standingFinishes records every workspace a registered close request
 	// owed a judgment (CloseRequestReporter).
-	standingCloses *fakeStandingCloses
+	standingFinishes *fakeStandingFinishes
 	// recovered are the reporters answered for a held create's ops, by op.
 	recovered map[string]*recordingProgress
 	// recoveredMu guards recovered.
@@ -4609,38 +4639,38 @@ func newFixture(t *testing.T) *fixture {
 		db:            newFakeDB(),
 		// The main worktree is a REAL worktree directory: every registration
 		// of a linked worktree registers it first.
-		git:            &fakeGit{defaultBranch: "master", currentBranch: "feature", commonDir: "/repo", mainWorktree: worktreeDir(t), defaultOrigin: "git@github.com:ChessCom/fixture-repo.git"},
-		account:        &fakeAccounts{configDir: "/config"},
-		pullOwners:     pullrefs.Owners{},
-		queue:          newFakeQueue(),
-		merge:          newFakeMerge(),
-		rollout:        &fakeRollout{done: make(chan struct{}, 8)},
-		feed:           &fakeFeed{},
-		footer:         newFakeFooter(),
-		sidebar:        &fakeSidebar{},
-		health:         &fakeHealth{},
-		host:           &fakeHost{},
-		banners:        &fakeBanners{},
-		browser:        &fakeBrowser{},
-		configuration:  &unconfiguredtest.Recorder{},
-		hooks:          &fakeHookRunner{},
-		lifecycle:      &fakeLifecycle{},
-		stateDir:       t.TempDir(),
-		follows:        &fakeWatcherFollows{},
-		fleet:          newFakeSessions(),
-		threads:        &fakeThreadGraphs{},
-		shim:           &fakeShim{},
-		owner:          &fakeOwnership{standing: StandingOwned},
-		cards:          newFakeCards(),
-		summaries:      &fakeSummaries{},
-		log:            newFakeSurfaces(),
-		headless:       &fakeHeadless{answers: []headlessAnswer{{text: FixtureMintedName}}},
-		network:        newFakeNetwork(),
-		turnEnds:       turnlatch.New(),
-		standingCloses: &fakeStandingCloses{},
-		recovered:      map[string]*recordingProgress{},
-		briefs:         map[string]prompts.Prompt{},
-		derived:        &fakeDerived{},
+		git:              &fakeGit{defaultBranch: "master", currentBranch: "feature", commonDir: "/repo", mainWorktree: worktreeDir(t), defaultOrigin: "git@github.com:ChessCom/fixture-repo.git"},
+		account:          &fakeAccounts{configDir: "/config"},
+		pullOwners:       pullrefs.Owners{},
+		queue:            newFakeQueue(),
+		merge:            newFakeMerge(),
+		rollout:          &fakeRollout{done: make(chan struct{}, 8)},
+		feed:             &fakeFeed{},
+		footer:           newFakeFooter(),
+		sidebar:          &fakeSidebar{},
+		health:           &fakeHealth{},
+		host:             &fakeHost{},
+		banners:          &fakeBanners{},
+		browser:          &fakeBrowser{},
+		configuration:    &unconfiguredtest.Recorder{},
+		hooks:            &fakeHookRunner{},
+		lifecycle:        &fakeLifecycle{},
+		stateDir:         t.TempDir(),
+		follows:          &fakeWatcherFollows{},
+		fleet:            newFakeSessions(),
+		threads:          &fakeThreadGraphs{},
+		shim:             &fakeShim{},
+		owner:            &fakeOwnership{standing: StandingOwned},
+		cards:            newFakeCards(),
+		summaries:        &fakeSummaries{},
+		log:              newFakeSurfaces(),
+		headless:         &fakeHeadless{answers: []headlessAnswer{{text: FixtureMintedName}}},
+		network:          newFakeNetwork(),
+		turnEnds:         turnlatch.New(),
+		standingFinishes: &fakeStandingFinishes{},
+		recovered:        map[string]*recordingProgress{},
+		briefs:           map[string]prompts.Prompt{},
+		derived:          &fakeDerived{},
 	}
 	f.queue.db = f.db
 	f.fleet.db = f.db
@@ -4666,12 +4696,12 @@ func newFixture(t *testing.T) *fixture {
 	t.Cleanup(endLife)
 	f.life = life
 	verbs, err := New(Deps{
-		OwedWorktrees:  f.owedWorktrees,
-		Instance:       fixtureInstance,
-		Network:        f.network,
-		TurnEnds:       f.turnEnds,
-		StandingCloses: f.standingCloses,
-		Lifetime:       life,
+		OwedWorktrees:    f.owedWorktrees,
+		Instance:         fixtureInstance,
+		Network:          f.network,
+		TurnEnds:         f.turnEnds,
+		StandingFinishes: f.standingFinishes,
+		Lifetime:         life,
 		CreateProgressFor: func(opID string) CreateProgress {
 			f.recoveredMu.Lock()
 			defer f.recoveredMu.Unlock()
@@ -5489,7 +5519,7 @@ var errOpenChildren = &wsm.HasOpenChildrenError{
 }
 
 // errParentNotOpen is a family rule refusing a child of a closed parent.
-var errParentNotOpen = &wsm.ParentNotOpenError{Parent: wsm.FamilyRef{ID: "parent", Dir: "/w/parent"}, State: wsm.ParentClosed}
+var errParentNotOpen = &wsm.ParentNotOpenError{Parent: wsm.FamilyRef{ID: "parent", Dir: "/w/parent"}, State: wsm.ParentFinished}
 
 // requireFamilyAnswer fails unless ERR is WANT, recorded under OPERATION at
 // INFO and never at ERROR: a family refusal is an answer, not a failure.
@@ -5966,12 +5996,12 @@ func (a *fakeAccounts) MoveProject(_ context.Context, from, to string) error {
 	return nil
 }
 
-// fakeStandingCloses records each workspace whose standing close request was
+// fakeStandingFinishes records each workspace whose standing close request was
 // owed a judgment.
-type fakeStandingCloses struct{ reconsidered []ids.WorkspaceID }
+type fakeStandingFinishes struct{ reconsidered []ids.WorkspaceID }
 
 // Reconsider implements CloseRequestReporter.
-func (f *fakeStandingCloses) Reconsider(ws ids.WorkspaceID) {
+func (f *fakeStandingFinishes) Reconsider(ws ids.WorkspaceID) {
 	f.reconsidered = append(f.reconsidered, ws)
 }
 

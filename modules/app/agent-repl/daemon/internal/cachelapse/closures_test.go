@@ -39,7 +39,7 @@ func TestObserveClosures(t *testing.T) {
 		wrote string
 	}{
 		{name: "a close", write: func(db wsm.DB) error {
-			return db.MarkFinished(context.Background(), theWorkspace, wsm.Finish{At: now, By: wsm.FinishByUser})
+			return db.MarkFinished(context.Background(), theWorkspace, wsm.Finish{At: now, By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned})
 		}, wrote: "close " + string(theWorkspace)},
 		{name: "a reopen", write: func(db wsm.DB) error {
 			return db.Reopen(context.Background(), theWorkspace, "instance-a")

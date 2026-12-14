@@ -284,7 +284,7 @@ func closeWith(h *harness, by wsm.FinishCause) {
 	h.db.mu.Lock()
 	defer h.db.mu.Unlock()
 	w := h.db.workspaces[theWorkspace]
-	w.Finished, w.Finish = true, &wsm.Finish{By: by}
+	w.Finished, w.Finish = true, &wsm.Finish{By: by, Outcome: wsm.OutcomeAbandoned}
 	h.db.workspaces[theWorkspace] = w
 }
 
@@ -469,20 +469,6 @@ func TestEveryExitCauseKeepsOrEndsItsRequest(t *testing.T) {
 				t.Errorf("%s (%q): ends %v, kept %v, no exit %v; want exactly one fate", name, cause, wsm.EndsRequest(cause), kept, notQueueExits[cause])
 			}
 		})
-	}
-}
-
-func TestARunningMergeWhoseWorkspaceClosedKeepsNoRequestAndPanicsNothing(t *testing.T) {
-	// Arrange and Act: the merge, held inside its gate, abandoned because its
-	// workspace closed, with its workspace not yet marked closed.
-	h := ended(t, phaseRunning, resolutions[2])
-
-	// Assert
-	if _, ok := h.entryOf(theWorkspace); ok {
-		t.Fatal("the abandoned merge is still queued")
-	}
-	if rec, kept, _ := h.db.OffQueueMergeOf(context.Background(), theWorkspace); kept {
-		t.Fatalf("a merge whose workspace closed kept a request: %+v", rec)
 	}
 }
 

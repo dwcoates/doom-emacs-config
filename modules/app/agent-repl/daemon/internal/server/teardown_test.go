@@ -14,7 +14,7 @@ import (
 	"agent-repld/internal/workspace"
 )
 
-// ---- kill and nuke acknowledge at once when the request carries an op_id ----
+// ---- a kill acknowledges at once when the request carries an op_id ----
 
 // receiveProgress reads the next mutation-progress push off STREAM.
 func receiveProgress(t *testing.T, stream *connect.ServerStreamForClient[agentreplv1.WatchDaemonResponse]) *agentreplv1.WorkspaceMutationProgress {
@@ -72,64 +72,6 @@ func TestAKillWithAnOpIDIsAcceptedAndItsEndPushed(t *testing.T) {
 					t.Fatalf("records = %+v, want the failed teardown at ERROR", log.Records())
 				}
 			}
-		})
-	}
-}
-
-func TestANukeWithAnOpIDPushesItsEnd(t *testing.T) {
-	tests := []struct {
-		name        string
-		teardownErr error
-		// check asserts the terminal step.
-		check func(t *testing.T, nuke *agentreplv1.WorkspaceNukeProgress)
-	}{
-		{
-			name: "the workspace was destroyed",
-			check: func(t *testing.T, nuke *agentreplv1.WorkspaceNukeProgress) {
-				if nuke.GetSucceeded() == nil {
-					t.Fatalf("nuke step = %v, want succeeded", nuke.GetStep())
-				}
-			},
-		},
-		{
-			name:        "git refused the destruction",
-			teardownErr: &workspace.Refusal{Rpc: "NukeWorkspace", Arm: workspace.ArmGitFailed, Reason: "the worktree is locked"},
-			check: func(t *testing.T, nuke *agentreplv1.WorkspaceNukeProgress) {
-				if nuke.GetFailed().GetRefusal().GetGitFailed() == nil {
-					t.Fatalf("nuke step = %v, want the typed git_failed refusal", nuke.GetStep())
-				}
-			},
-		},
-		{
-			name:        "an internal failure",
-			teardownErr: errors.New("forget failed"),
-			check: func(t *testing.T, nuke *agentreplv1.WorkspaceNukeProgress) {
-				if nuke.GetFailed().GetInternal() != "forget failed" {
-					t.Fatalf("nuke step = %v, want the internal sentence", nuke.GetStep())
-				}
-			},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange.
-			h := newHarness(t)
-			h.Verbs.teardownErr = tt.teardownErr
-			stream := proveDaemonSubscription(t, h)
-
-			// Act.
-			resp, err := h.Client.NukeWorkspace(context.Background(),
-				connect.NewRequest(&agentreplv1.NukeWorkspaceRequest{Workspace: ref(), OpId: proto.String("op-nuke")}))
-
-			// Assert.
-			if err != nil {
-				t.Fatalf("NukeWorkspace: %v", err)
-			}
-			if got := resp.Msg.GetAccepted().GetOpId(); got != "op-nuke" {
-				t.Fatalf("result = %v, want accepted echoing op-nuke", resp.Msg.GetResult())
-			}
-			prog := receiveProgress(t, stream)
-			tt.check(t, prog.GetNuke())
 		})
 	}
 }

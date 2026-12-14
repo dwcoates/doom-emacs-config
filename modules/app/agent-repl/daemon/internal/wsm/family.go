@@ -91,11 +91,11 @@ const (
 	// ParentBacklogged is a parent in the backlog, or a hidden merge
 	// workspace.
 	ParentBacklogged ParentState = iota + 1
-	// ParentClosed is a closed parent.
-	ParentClosed
-	// ParentClosing is an open parent a merge waiting in its repository's
-	// queue closes once it lands.
-	ParentClosing
+	// ParentFinished is a finished parent.
+	ParentFinished
+	// ParentFinishing is an open parent a merge waiting in its repository's
+	// queue finishes once it lands.
+	ParentFinishing
 )
 
 // String names the state for records, as the contract's arm does.
@@ -103,10 +103,10 @@ func (s ParentState) String() string {
 	switch s {
 	case ParentBacklogged:
 		return "backlogged"
-	case ParentClosed:
-		return "closed"
-	case ParentClosing:
-		return "closing"
+	case ParentFinished:
+		return "finished"
+	case ParentFinishing:
+		return "finishing"
 	}
 	return fmt.Sprintf("ParentState(%d)", int(s))
 }
@@ -301,7 +301,7 @@ func requireOpenParent(ctx context.Context, q rowQuerier, parent WorkspaceID) er
 	}
 	switch {
 	case closed:
-		return &ParentNotOpenError{Parent: ref, State: ParentClosed}
+		return &ParentNotOpenError{Parent: ref, State: ParentFinished}
 	case backlogged:
 		return &ParentNotOpenError{Parent: ref, State: ParentBacklogged}
 	}
@@ -310,7 +310,7 @@ func requireOpenParent(ctx context.Context, q rowQuerier, parent WorkspaceID) er
 		return err
 	}
 	if closing {
-		return &ParentNotOpenError{Parent: ref, State: ParentClosing}
+		return &ParentNotOpenError{Parent: ref, State: ParentFinishing}
 	}
 	return nil
 }

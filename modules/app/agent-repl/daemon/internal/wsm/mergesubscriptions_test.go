@@ -176,7 +176,7 @@ func TestAClosedWorkspaceCannotSubscribe(t *testing.T) {
 	// Arrange
 	s, log := testStore(t)
 	ws := testLinkedWorkspace(t, s)
-	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByUser}); err != nil {
+	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 
@@ -241,7 +241,7 @@ func TestClosingAWorkspaceEndsEverySubscriptionItHolds(t *testing.T) {
 	mustSubscribe(t, s, kept)
 
 	// Act
-	err := s.MarkFinished(context.Background(), closing.ID, Finish{At: instant, By: FinishByUser})
+	err := s.MarkFinished(context.Background(), closing.ID, Finish{At: instant, By: FinishByUser, Outcome: OutcomeAbandoned})
 
 	// Assert
 	if err != nil {
@@ -265,7 +265,7 @@ func TestClosingAWorkspaceWithNoSubscriptionRecordsNone(t *testing.T) {
 	ws := testLinkedWorkspace(t, s)
 
 	// Act
-	err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByUser})
+	err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByUser, Outcome: OutcomeAbandoned})
 
 	// Assert
 	if err != nil {
@@ -281,7 +281,7 @@ func TestReopeningAWorkspaceDoesNotRestoreItsSubscriptions(t *testing.T) {
 	s, _ := testStore(t)
 	ws := testLinkedWorkspace(t, s)
 	mustSubscribe(t, s, subscription(ws.ID, EveryRepository))
-	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByUser}); err != nil {
+	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 

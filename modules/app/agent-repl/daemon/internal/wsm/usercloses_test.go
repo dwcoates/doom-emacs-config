@@ -41,7 +41,7 @@ func TestTheUsersCloseOfTheLastOpenWorkspaceRemovesItsSubsection(t *testing.T) {
 	}
 	record, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opRemoveUserClosedSubsection})
 	if !ok || record.Context["subsection"] != string(sub.ID) || record.Context["workspace"] != string(b.ID) ||
-		record.Context["name"] != "pair" || record.Context["write"] != "daemon.wsm.mark_closed" {
+		record.Context["name"] != "pair" || record.Context["write"] != "daemon.wsm.mark_finished" {
 		t.Fatalf("removal record = %+v (found %v), want one naming %s emptied by %s's close", record, ok, sub.ID, b.ID)
 	}
 }
@@ -159,7 +159,7 @@ func TestAUsersCloseWhoseSubsectionRemovalFailsCommitsNothing(t *testing.T) {
 	}
 
 	// Act
-	err := s.MarkFinished(context.Background(), b.ID, Finish{At: backloggedAtInstant, By: FinishByUser})
+	err := s.MarkFinished(context.Background(), b.ID, Finish{At: backloggedAtInstant, By: FinishByUser, Outcome: OutcomeAbandoned})
 
 	// Assert
 	if err == nil {
@@ -172,7 +172,7 @@ func TestAUsersCloseWhoseSubsectionRemovalFailsCommitsNothing(t *testing.T) {
 	if _, ok := listedSubsection(t, s, sub.ID); !ok {
 		t.Fatal("the subsection is gone after a rolled-back close")
 	}
-	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: "daemon.wsm.mark_closed",
+	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: "daemon.wsm.mark_finished",
 		Message: "refused the write"}); !ok {
 		t.Fatal("the failed close was not recorded at error under the close's operation")
 	}

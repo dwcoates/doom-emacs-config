@@ -63,13 +63,6 @@ func TestEveryEscalationPutsTheDeployBeforeTheUserInTheLead(t *testing.T) {
 		{name: "a turn that decided nothing", wantBriefed: true,
 			act:         func(t *testing.T, h *harness) { h.o.Check(context.Background()) },
 			wantSummary: "the merge queue lead ended its turn without deciding the deploy", wantProblems: "states no separate findings"},
-		{name: "a lead closed before its fix landed", wantBriefed: true,
-			act: func(t *testing.T, h *harness) {
-				if _, err := h.db.DispatchDeployCheck(context.Background(), deployCheckKey(h), deployStarted, deployStarted, aFixerTurn); err != nil {
-					t.Fatal(err)
-				}
-				h.o.OnWorkspaceClosed(context.Background(), "ws-fixer")
-			}, wantSummary: "the merge queue lead was closed before its fix landed", wantProblems: "states no separate findings"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -309,38 +302,6 @@ func escalatedBy(t *testing.T, h *harness) ids.WorkspaceID {
 		t.Fatalf("DecideDeployCheck: %v", err)
 	}
 	return heldEscalation(t, h)
-}
-
-func TestClosingTheEscalationIsWhatReleasesItsHold(t *testing.T) {
-	tests := []struct {
-		name         string
-		closed       ids.WorkspaceID
-		wantReleased bool
-	}{
-		{name: "the user closes the lead the escalation waits on", closed: "ws-fixer", wantReleased: true},
-		{name: "another workspace closing leaves the hold", closed: theWorkspace},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			h := checked(t)
-			owe(t, h)
-			escalatedBy(t, h)
-
-			// Act
-			h.o.OnWorkspaceClosed(context.Background(), tt.closed)
-
-			// Assert
-			if released := owedCheck(t, h) == nil; released != tt.wantReleased {
-				t.Fatalf("released %v, want %v", released, tt.wantReleased)
-			}
-			_, recorded := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opDeployCheck,
-				Message: "the user closed the merge queue lead holding the escalation; its check is released and the queue advances"})
-			if recorded != tt.wantReleased {
-				t.Fatalf("records = %v, want the release recorded %v", h.logs.Records(), tt.wantReleased)
-			}
-		})
-	}
 }
 
 func TestTheLeadsOwnFixDeployingEndsItsEscalation(t *testing.T) {

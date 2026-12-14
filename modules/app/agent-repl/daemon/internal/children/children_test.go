@@ -262,7 +262,7 @@ func TestAChildsStandingFollowsItsArmAndItsRecord(t *testing.T) {
 				got = "merging"
 			case s.GetMerged() != nil:
 				got = "merged"
-			case s.GetClosed() != nil:
+			case s.GetFinished() != nil:
 				got = "closed"
 			}
 			mark := f.feed.bubble(childA).GetHead().GetMark()

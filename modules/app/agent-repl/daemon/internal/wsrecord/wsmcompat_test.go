@@ -34,7 +34,7 @@ func TestTheReaderReadsWhatWsmWrites(t *testing.T) {
 	if err := db.SetMergedAt(ctx, ws.ID, merged, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.MarkFinished(ctx, ws.ID, wsm.Finish{At: merged.Add(time.Minute), By: wsm.FinishByMerge}); err != nil {
+	if err := db.MarkFinished(ctx, ws.ID, wsm.Finish{At: merged.Add(time.Minute), By: wsm.FinishByMerge, Outcome: wsm.OutcomeAbandoned}); err != nil {
 		t.Fatal(err)
 	}
 	wantWorkspaces, err := db.ListWorkspaces(ctx)

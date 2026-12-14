@@ -7,13 +7,15 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"agent-repld/internal/dlog"
 )
 
-func TestTheCloseRequestRoundTripsAndWithdrawsOnce(t *testing.T) {
+func TestTheFinishRequestRoundTripsAndWithdrawsOnce(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	ws := testLinkedWorkspace(t, s)
-	want := FinishRequest{At: instant, By: FinishByAgent}
+	want := FinishRequest{At: instant, By: FinishByAgent, Outcome: OutcomeAbandoned}
 
 	// Act
 	setErr := s.RequestFinish(context.Background(), ws.ID, want)
@@ -41,8 +43,8 @@ func TestARequestReplacesTheOneThatStood(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	ws := testLinkedWorkspace(t, s)
-	later := FinishRequest{At: instant.Add(time.Minute), By: FinishByUser}
-	if err := s.RequestFinish(context.Background(), ws.ID, FinishRequest{At: instant, By: FinishByAgent}); err != nil {
+	later := FinishRequest{At: instant.Add(time.Minute), By: FinishByUser, Outcome: OutcomeAbandoned}
+	if err := s.RequestFinish(context.Background(), ws.ID, FinishRequest{At: instant, By: FinishByAgent, Outcome: OutcomeDelivered}); err != nil {
 		t.Fatalf("RequestFinish: %v", err)
 	}
 
@@ -56,49 +58,68 @@ func TestARequestReplacesTheOneThatStood(t *testing.T) {
 	}
 }
 
-func TestOnlyAGesturesCloseMayStand(t *testing.T) {
-	for _, by := range []FinishCause{FinishByMerge, FinishByDaemon} {
-		t.Run(string(by), func(t *testing.T) {
+func TestRequestFinishRefusesARequestThatCannotStand(t *testing.T) {
+	tests := []struct {
+		name    string
+		request FinishRequest
+		message string
+	}{
+		{name: "the merge's", request: FinishRequest{At: instant, By: FinishByMerge, Outcome: OutcomeDelivered}, message: "refused a standing finish request no user or agent asked for"},
+		{name: "the daemon's", request: FinishRequest{At: instant, By: FinishByDaemon, Outcome: OutcomeDelivered}, message: "refused a standing finish request no user or agent asked for"},
+		{name: "a landing", request: FinishRequest{At: instant, By: FinishByUser, Outcome: OutcomeLanded}, message: "refused a standing finish request that is neither delivered nor abandoned"},
+		{name: "no outcome", request: FinishRequest{At: instant, By: FinishByAgent, Outcome: OutcomeUnrecorded}, message: "refused a standing finish request that is neither delivered nor abandoned"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			s, _ := testStore(t)
-			ws := testWorkspace(t, s)
+			s, log := testStore(t)
+			ws := testLinkedWorkspace(t, s)
 
 			// Act
-			err := s.RequestFinish(context.Background(), ws.ID, FinishRequest{At: instant, By: by})
+			err := s.RequestFinish(context.Background(), ws.ID, tt.request)
 
 			// Assert
+			if err == nil {
+				t.Fatalf("RequestFinish(%+v) = nil, want a refusal", tt.request)
+			}
+			if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.wsm.request_finish", Message: tt.message}); !ok {
+				t.Fatalf("records = %v, want %q at error", log.Records(), tt.message)
+			}
 			got, readErr := s.Workspace(context.Background(), ws.ID)
-			if err == nil || readErr != nil || got.FinishRequest != nil {
-				t.Fatalf("RequestFinish = %v, request %+v; want a refusal and nothing written", err, got.FinishRequest)
+			if readErr != nil || got.FinishRequest != nil {
+				t.Fatalf("request %+v (%v), want nothing written", got.FinishRequest, readErr)
+			}
+			if outcome := scalar[sql.NullString](t, s, `SELECT finish_requested_outcome FROM workspaces WHERE id = ?`, ws.ID); outcome.Valid {
+				t.Fatalf("finish_requested_outcome = %q, want nothing written", outcome.String)
 			}
 		})
 	}
 }
 
-func TestEveryCloseClearsTheCloseRequest(t *testing.T) {
+func TestEveryFinishClearsTheFinishRequest(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	ws := testLinkedWorkspace(t, s)
-	if err := s.RequestFinish(context.Background(), ws.ID, FinishRequest{At: instant, By: FinishByAgent}); err != nil {
+	if err := s.RequestFinish(context.Background(), ws.ID, FinishRequest{At: instant, By: FinishByAgent, Outcome: OutcomeDelivered}); err != nil {
 		t.Fatalf("RequestFinish: %v", err)
 	}
 
 	// Act
-	err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByMerge})
+	err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByMerge, Outcome: OutcomeLanded})
 
 	// Assert
 	got, readErr := s.Workspace(context.Background(), ws.ID)
 	if err != nil || readErr != nil || got.FinishRequest != nil {
-		t.Fatalf("after the close: %+v (%v, %v); want no request", got.FinishRequest, err, readErr)
+		t.Fatalf("after the finish: %+v (%v, %v); want no request", got.FinishRequest, err, readErr)
 	}
 }
 
-func TestRequestingTheCloseOfAnUnregisteredWorkspaceFails(t *testing.T) {
+func TestRequestingTheFinishOfAnUnregisteredWorkspaceFails(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 
 	// Act
-	err := s.RequestFinish(context.Background(), "ws-none", FinishRequest{At: instant, By: FinishByUser})
+	err := s.RequestFinish(context.Background(), "ws-none", FinishRequest{At: instant, By: FinishByUser, Outcome: OutcomeDelivered})
 
 	// Assert
 	if err == nil {
@@ -106,13 +127,13 @@ func TestRequestingTheCloseOfAnUnregisteredWorkspaceFails(t *testing.T) {
 	}
 }
 
-func TestCloseRequestsListsOnlyOpenWorkspacesWhoseRequestStands(t *testing.T) {
+func TestFinishRequestsListsOnlyOpenWorkspacesWhoseRequestStands(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	standing := testLinkedWorkspace(t, s)
 	none := testLinkedWorkspaceNamed(t, s, "none")
 	for _, ws := range []Workspace{standing} {
-		if err := s.RequestFinish(context.Background(), ws.ID, FinishRequest{At: instant, By: FinishByAgent}); err != nil {
+		if err := s.RequestFinish(context.Background(), ws.ID, FinishRequest{At: instant, By: FinishByAgent, Outcome: OutcomeDelivered}); err != nil {
 			t.Fatalf("RequestFinish: %v", err)
 		}
 	}
@@ -141,6 +162,49 @@ func TestACorruptRequestCauseFailsTheRead(t *testing.T) {
 	var decode *DecodeError
 	if !errors.As(err, &decode) || decode.Field != "close_requested_by" {
 		t.Fatalf("Workspace = %v, want a decode error naming close_requested_by", err)
+	}
+}
+
+func TestARequestWithNoStoredOutcomeReadsDelivered(t *testing.T) {
+	// Arrange: a request the previous build registered, with no outcome.
+	s, _ := testStore(t)
+	ws := testLinkedWorkspace(t, s)
+	corrupt(t, s, `UPDATE workspaces SET close_requested_at = 1, close_requested_by = 'agent', finish_requested_outcome = NULL WHERE id = ?`, ws.ID)
+
+	// Act
+	got, err := s.Workspace(context.Background(), ws.ID)
+
+	// Assert
+	if err != nil || got.FinishRequest == nil || got.FinishRequest.Outcome != OutcomeDelivered {
+		t.Fatalf("Workspace = %+v (%v), want a delivered request", got.FinishRequest, err)
+	}
+}
+
+func TestACorruptRequestOutcomeFailsTheRead(t *testing.T) {
+	tests := []struct {
+		name    string
+		outcome string
+	}{
+		{name: "a landing", outcome: "landed"},
+		{name: "an undeclared outcome", outcome: "vanished"},
+		{name: "an empty outcome", outcome: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s, _ := testStore(t)
+			ws := testLinkedWorkspace(t, s)
+			corrupt(t, s, `UPDATE workspaces SET close_requested_at = 1, close_requested_by = 'agent', finish_requested_outcome = ? WHERE id = ?`, tt.outcome, ws.ID)
+
+			// Act
+			_, err := s.Workspace(context.Background(), ws.ID)
+
+			// Assert
+			var decode *DecodeError
+			if !errors.As(err, &decode) || decode.Field != "close_requested_by" {
+				t.Fatalf("Workspace = %v, want a decode error naming close_requested_by", err)
+			}
+		})
 	}
 }
 

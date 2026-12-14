@@ -309,7 +309,7 @@ func TestAWorkspaceBornClosedCarriesItsCloseRecord(t *testing.T) {
 	s, _ := testStore(t)
 	repo := t.TempDir()
 	registerMain(t, s, repo)
-	closure := Finish{At: instant, By: FinishByDaemon}
+	closure := Finish{At: instant, By: FinishByDaemon, Outcome: OutcomeAbandoned}
 
 	// Act: a linked worktree, since a repository's lead is never closed.
 	got, _, err := s.RegisterWorkspace(context.Background(), t.TempDir(), RegisterFacts{RepoDir: repo, Branch: "feature", ParentBranch: "master", Finish: &closure})
@@ -335,7 +335,7 @@ func TestABornClosedRegistrationWithAnUndeclaredCauseIsRefusedWritingNothing(t *
 	repo := t.TempDir()
 
 	// Act
-	_, _, err := s.RegisterWorkspace(context.Background(), repo, RegisterFacts{RepoDir: repo, Finish: &Finish{At: instant, By: "nobody"}})
+	_, _, err := s.RegisterWorkspace(context.Background(), repo, RegisterFacts{RepoDir: repo, Finish: &Finish{At: instant, By: "nobody", Outcome: OutcomeAbandoned}})
 
 	// Assert
 	if err == nil {
@@ -356,7 +356,7 @@ func TestAnAnnouncementOfAnOpenWorkspaceIgnoresABornClosedFact(t *testing.T) {
 	}
 
 	// Act
-	again, created, err := s.RegisterWorkspace(context.Background(), repo, RegisterFacts{RepoDir: repo, Finish: &Finish{At: instant, By: FinishByDaemon}})
+	again, created, err := s.RegisterWorkspace(context.Background(), repo, RegisterFacts{RepoDir: repo, Finish: &Finish{At: instant, By: FinishByDaemon, Outcome: OutcomeAbandoned}})
 
 	// Assert
 	if err != nil || created || again.ID != open.ID || again.Finished {
@@ -554,7 +554,7 @@ func TestMarkClosedRecordsTheTeardown(t *testing.T) {
 	ws := testLinkedWorkspace(t, s)
 
 	// Act
-	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: time.Now(), By: FinishByUser}); err != nil {
+	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: time.Now(), By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 
@@ -573,7 +573,7 @@ func TestMarkClosedRefusesAnUnknownWorkspace(t *testing.T) {
 	s, _ := testStore(t)
 
 	// Act
-	err := s.MarkFinished(context.Background(), WorkspaceID("absent"), Finish{At: time.Now(), By: FinishByUser})
+	err := s.MarkFinished(context.Background(), WorkspaceID("absent"), Finish{At: time.Now(), By: FinishByUser, Outcome: OutcomeAbandoned})
 
 	// Assert
 	if !errors.Is(err, ErrNotFound) {
@@ -592,7 +592,7 @@ func TestCloseAndReopenOwnership(t *testing.T) {
 		{
 			name: "a close releases serving and clears the spawned shim pid",
 			write: func(ctx context.Context, s *store, id WorkspaceID) error {
-				return s.MarkFinished(ctx, id, Finish{At: time.Now(), By: FinishByUser})
+				return s.MarkFinished(ctx, id, Finish{At: time.Now(), By: FinishByUser, Outcome: OutcomeAbandoned})
 			},
 			wantOwner: nil,
 			wantPID:   false,
@@ -606,7 +606,7 @@ func TestCloseAndReopenOwnership(t *testing.T) {
 		{
 			name: "a reopen of a closed row claims back the serving its close released",
 			write: func(ctx context.Context, s *store, id WorkspaceID) error {
-				if err := s.MarkFinished(ctx, id, Finish{At: time.Now(), By: FinishByDaemon}); err != nil {
+				if err := s.MarkFinished(ctx, id, Finish{At: time.Now(), By: FinishByDaemon, Outcome: OutcomeAbandoned}); err != nil {
 					return err
 				}
 				return s.Reopen(ctx, id, testServing)
@@ -666,7 +666,7 @@ func TestReopenRefusesAnEmptyServingInstance(t *testing.T) {
 	ctx := context.Background()
 	s, log := testStore(t)
 	ws := testLinkedWorkspace(t, s)
-	if err := s.MarkFinished(ctx, ws.ID, Finish{At: firstClose, By: FinishByUser}); err != nil {
+	if err := s.MarkFinished(ctx, ws.ID, Finish{At: firstFinish, By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 
@@ -2878,7 +2878,7 @@ func TestABackloggedFormerChildNoLongerHoldsItsParentOpen(t *testing.T) {
 	mustHide(t, f.s, f.child.ID)
 
 	// Act
-	err := f.s.MarkFinished(context.Background(), f.parent.ID, Finish{At: time.Unix(10, 0), By: FinishByUser})
+	err := f.s.MarkFinished(context.Background(), f.parent.ID, Finish{At: time.Unix(10, 0), By: FinishByUser, Outcome: OutcomeAbandoned})
 
 	// Assert
 	if err != nil || !workspaceNow(t, f.s, f.parent.ID).Finished {

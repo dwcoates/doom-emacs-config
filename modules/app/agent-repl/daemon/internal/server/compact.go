@@ -59,7 +59,7 @@ func (s *server) submitCompaction(
 	instructions *agentreplv1.CompactWorkspaceInstructions,
 ) (outcome prompthandler.Outcome, refused error, err error) {
 	if subject.Record.Closed {
-		return prompthandler.Outcome{}, &workspace.Refusal{Arm: "closed", Reason: "a closed workspace runs no session to compact"}, nil
+		return prompthandler.Outcome{}, &workspace.Refusal{Arm: "finished", Reason: "a finished workspace runs no session to compact"}, nil
 	}
 	outcome, err = prompthandler.SubmitCompaction(ctx, s.deps.Prompts, subject.Record.ID, instructions.GetText(),
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_WORKSPACE_COMPACT, prompthandler.MintKey, "workspace-compact")

@@ -53,7 +53,7 @@ var queueRefusals = func() []describedRefusal {
 				refusalCase{name: "already_landed", err: armed(requeue, "already_landed", nil), want: "ws's merge already landed, which ended its request and closed its workspace"},
 				refusalCase{name: "placement_behind_not_in_line", err: armedWith(requeue, "placement_behind_not_in_line", map[string]any{"behind": "other"}),
 					want: "the merge other that ws was to go behind is not in its queue"},
-				refusalCase{name: "workspace_closed", err: armed(requeue, "workspace_closed", nil),
+				refusalCase{name: "workspace_finished", err: armed(requeue, "workspace_finished", nil),
 					want: "ws was closed since it was named, and a merge request never outlives its workspace's close"},
 				refusalCase{name: "not_in_catalog", err: armed(requeue, "not_in_catalog", nil),
 					want: "-model names a model not in the catalog ws's login last served, or the login has served none"},
@@ -115,7 +115,7 @@ var queueRefusals = func() []describedRefusal {
 			cases: []refusalCase{
 				{name: "unknown_subscriber", err: armed(subscribe, "unknown_subscriber", nil), want: "the daemon has no workspace ws"},
 				{name: "unknown_repository", err: armed(subscribe, "unknown_repository", nil), want: "the daemon has no repository by the one -repository named"},
-				{name: "subscriber_closed", err: armed(subscribe, "subscriber_closed", nil),
+				{name: "subscriber_finished", err: armed(subscribe, "subscriber_finished", nil),
 					want: "ws is closed: it runs no agent to tell, and a subscription taken while closed would never end"},
 			},
 			describe: func(e proto.Message) (string, error) {

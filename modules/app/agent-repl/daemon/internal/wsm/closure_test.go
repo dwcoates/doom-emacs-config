@@ -7,29 +7,29 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"agent-repld/internal/dlog"
 )
 
 var (
-	firstClose  = time.Date(2026, 10, 14, 9, 0, 0, 0, time.UTC)
-	secondClose = firstClose.Add(time.Hour)
+	firstFinish  = time.Date(2026, 10, 14, 9, 0, 0, 0, time.UTC)
+	secondFinish = firstFinish.Add(time.Hour)
 )
 
-func TestMarkClosedRecordsTheClose(t *testing.T) {
+func TestMarkFinishedRecordsTheFinish(t *testing.T) {
 	tests := []struct {
 		name   string
-		first  *Finish // the close already standing, nil for an open row
+		first  *Finish // the finish already standing, nil for an open row
 		second Finish
 		want   Finish
 	}{
-		{name: "an open row takes the close", second: Finish{At: secondClose, By: FinishByDaemon}, want: Finish{At: secondClose, By: FinishByDaemon}},
-		{name: "a second daemon close keeps the first", first: &Finish{At: firstClose, By: FinishByDaemon}, second: Finish{At: secondClose, By: FinishByDaemon}, want: Finish{At: firstClose, By: FinishByDaemon}},
-		{name: "a second user close keeps the first", first: &Finish{At: firstClose, By: FinishByUser}, second: Finish{At: secondClose, By: FinishByUser}, want: Finish{At: firstClose, By: FinishByUser}},
-		{name: "a user close takes over the daemon's", first: &Finish{At: firstClose, By: FinishByDaemon}, second: Finish{At: secondClose, By: FinishByUser}, want: Finish{At: secondClose, By: FinishByUser}},
-		{name: "a user close takes over an agent's", first: &Finish{At: firstClose, By: FinishByAgent}, second: Finish{At: secondClose, By: FinishByUser}, want: Finish{At: secondClose, By: FinishByUser}},
-		{name: "a merge close never takes over the user's", first: &Finish{At: firstClose, By: FinishByUser}, second: Finish{At: secondClose, By: FinishByMerge}, want: Finish{At: firstClose, By: FinishByUser}},
-		{name: "a kill is recorded as a kill", second: Finish{At: secondClose, By: FinishByUser, How: HowKilled}, want: Finish{At: secondClose, By: FinishByUser, How: HowKilled}},
-		{name: "the user's kill takes over the daemon's close, with its kind", first: &Finish{At: firstClose, By: FinishByDaemon}, second: Finish{At: secondClose, By: FinishByUser, How: HowKilled}, want: Finish{At: secondClose, By: FinishByUser, How: HowKilled}},
-		{name: "a second close keeps the first's kind", first: &Finish{At: firstClose, By: FinishByUser, How: HowKilled}, second: Finish{At: secondClose, By: FinishByUser}, want: Finish{At: firstClose, By: FinishByUser, How: HowKilled}},
+		{name: "an open row takes a landing", second: Finish{At: secondFinish, By: FinishByMerge, Outcome: OutcomeLanded}, want: Finish{At: secondFinish, By: FinishByMerge, Outcome: OutcomeLanded}},
+		{name: "an open row takes a delivered finish", second: Finish{At: secondFinish, By: FinishByAgent, Outcome: OutcomeDelivered}, want: Finish{At: secondFinish, By: FinishByAgent, Outcome: OutcomeDelivered}},
+		{name: "an open row takes an abandoned finish", second: Finish{At: secondFinish, By: FinishByUser, Outcome: OutcomeAbandoned}, want: Finish{At: secondFinish, By: FinishByUser, Outcome: OutcomeAbandoned}},
+		{name: "a second daemon finish keeps the first", first: &Finish{At: firstFinish, By: FinishByDaemon, Outcome: OutcomeAbandoned}, second: Finish{At: secondFinish, By: FinishByDaemon, Outcome: OutcomeDelivered}, want: Finish{At: firstFinish, By: FinishByDaemon, Outcome: OutcomeAbandoned}},
+		{name: "a user's finish never takes over the daemon's", first: &Finish{At: firstFinish, By: FinishByDaemon, Outcome: OutcomeAbandoned}, second: Finish{At: secondFinish, By: FinishByUser, Outcome: OutcomeDelivered}, want: Finish{At: firstFinish, By: FinishByDaemon, Outcome: OutcomeAbandoned}},
+		{name: "a user's finish never takes over an agent's", first: &Finish{At: firstFinish, By: FinishByAgent, Outcome: OutcomeDelivered}, second: Finish{At: secondFinish, By: FinishByUser, Outcome: OutcomeAbandoned}, want: Finish{At: firstFinish, By: FinishByAgent, Outcome: OutcomeDelivered}},
+		{name: "a merge's finish never takes over the user's", first: &Finish{At: firstFinish, By: FinishByUser, Outcome: OutcomeDelivered}, second: Finish{At: secondFinish, By: FinishByMerge, Outcome: OutcomeLanded}, want: Finish{At: firstFinish, By: FinishByUser, Outcome: OutcomeDelivered}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -54,93 +54,95 @@ func TestMarkClosedRecordsTheClose(t *testing.T) {
 				t.Fatalf("Workspace: %v", err)
 			}
 			if !got.Finished || got.Finish == nil {
-				t.Fatalf("closed = %v, closure = %v, want a closed row with a record", got.Finished, got.Finish)
+				t.Fatalf("finished = %v, finish = %v, want a finished row with a record", got.Finished, got.Finish)
 			}
-			if !got.Finish.At.Equal(tt.want.At) || got.Finish.By != tt.want.By || got.Finish.How != tt.want.How {
-				t.Fatalf("closure = %+v, want %+v", *got.Finish, tt.want)
+			if !got.Finish.At.Equal(tt.want.At) || got.Finish.By != tt.want.By || got.Finish.Outcome != tt.want.Outcome {
+				t.Fatalf("finish = %+v, want %+v", *got.Finish, tt.want)
 			}
 		})
 	}
 }
 
-func TestMarkClosedRecordsALegacyCloseTheUserMakes(t *testing.T) {
-	// Arrange: a row the previous build closed, with no record.
-	ctx := context.Background()
-	s, _ := testStore(t)
-	ws := testLinkedWorkspace(t, s)
-	corrupt(t, s, `UPDATE workspaces SET closed = 1 WHERE id = ?`, ws.ID)
-
-	// Act
-	if err := s.MarkFinished(ctx, ws.ID, Finish{At: secondClose, By: FinishByUser}); err != nil {
-		t.Fatalf("MarkFinished: %v", err)
+func TestMarkFinishedLeavesALegacyFinishUnrecorded(t *testing.T) {
+	tests := []struct {
+		name string
+		by   FinishCause
+	}{
+		{name: "the daemon finishing it again", by: FinishByDaemon},
+		{name: "the user finishing it again", by: FinishByUser},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: a row the previous build finished, with no record.
+			ctx := context.Background()
+			s, _ := testStore(t)
+			ws := testLinkedWorkspace(t, s)
+			corrupt(t, s, `UPDATE workspaces SET closed = 1 WHERE id = ?`, ws.ID)
 
-	// Assert
-	got, err := s.Workspace(ctx, ws.ID)
-	if err != nil {
-		t.Fatalf("Workspace: %v", err)
-	}
-	if got.Finish == nil || got.Finish.By != FinishByUser || !got.Finish.At.Equal(secondClose) {
-		t.Fatalf("closure = %v, want the user's close at %v", got.Finish, secondClose)
+			// Act
+			if err := s.MarkFinished(ctx, ws.ID, Finish{At: secondFinish, By: tt.by, Outcome: OutcomeDelivered}); err != nil {
+				t.Fatalf("MarkFinished: %v", err)
+			}
+
+			// Assert: the first finish stands, and nobody can vouch for it.
+			got, err := s.Workspace(ctx, ws.ID)
+			if err != nil {
+				t.Fatalf("Workspace: %v", err)
+			}
+			if !got.Finished || got.Finish != nil {
+				t.Fatalf("finished = %v, finish = %+v, want a finished row with no record", got.Finished, got.Finish)
+			}
+		})
 	}
 }
 
-func TestMarkClosedLeavesALegacyCloseUnrecordedForTheDaemon(t *testing.T) {
-	// Arrange: a row the previous build closed, with no record.
-	ctx := context.Background()
-	s, _ := testStore(t)
-	ws := testLinkedWorkspace(t, s)
-	corrupt(t, s, `UPDATE workspaces SET closed = 1 WHERE id = ?`, ws.ID)
+func TestMarkFinishedRefusesAFinishItCannotRecord(t *testing.T) {
+	tests := []struct {
+		name    string
+		finish  Finish
+		message string
+	}{
+		{name: "an undeclared cause", finish: Finish{At: firstFinish, By: FinishCause("someone"), Outcome: OutcomeDelivered}, message: "refused a finish with no declared cause"},
+		{name: "no outcome", finish: Finish{At: firstFinish, By: FinishByUser, Outcome: OutcomeUnrecorded}, message: "refused a finish with no outcome"},
+		{name: "an undeclared outcome", finish: Finish{At: firstFinish, By: FinishByUser, Outcome: FinishOutcome("vanished")}, message: "refused a finish with no outcome"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			ctx := context.Background()
+			s, log := testStore(t)
+			ws := testLinkedWorkspace(t, s)
 
-	// Act: the boot re-closes it to release its serving ownership.
-	if err := s.MarkFinished(ctx, ws.ID, Finish{At: secondClose, By: FinishByDaemon}); err != nil {
-		t.Fatalf("MarkFinished: %v", err)
-	}
+			// Act
+			err := s.MarkFinished(ctx, ws.ID, tt.finish)
 
-	// Assert
-	got, err := s.Workspace(ctx, ws.ID)
-	if err != nil {
-		t.Fatalf("Workspace: %v", err)
-	}
-	if got.Finish != nil {
-		t.Fatalf("closure = %+v, want none: the daemon cannot vouch for the old close", *got.Finish)
-	}
-}
-
-func TestMarkClosedRefusesAnUndeclaredCause(t *testing.T) {
-	// Arrange
-	ctx := context.Background()
-	s, log := testStore(t)
-	ws := testWorkspace(t, s)
-
-	// Act
-	err := s.MarkFinished(ctx, ws.ID, Finish{At: firstClose, By: FinishCause("someone")})
-
-	// Assert
-	if err == nil {
-		t.Fatalf("MarkFinished with an undeclared cause succeeded")
-	}
-	if !loggedOperation(log, "daemon.wsm.mark_closed", "error") {
-		t.Fatalf("the refusal was not logged at error: %v", log.Records())
-	}
-	got, err := s.Workspace(ctx, ws.ID)
-	if err != nil {
-		t.Fatalf("Workspace: %v", err)
-	}
-	if got.Finished || got.Finish != nil {
-		t.Fatalf("closed = %v, closure = %v, want the row untouched", got.Finished, got.Finish)
+			// Assert: refused, recorded at error, and the row untouched.
+			if err == nil {
+				t.Fatalf("MarkFinished(%+v) succeeded, want a refusal", tt.finish)
+			}
+			if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.wsm.mark_finished", Message: tt.message}); !ok {
+				t.Fatalf("records = %v, want %q at error", log.Records(), tt.message)
+			}
+			got, err := s.Workspace(ctx, ws.ID)
+			if err != nil {
+				t.Fatalf("Workspace: %v", err)
+			}
+			if got.Finished || got.Finish != nil {
+				t.Fatalf("finished = %v, finish = %v, want the row untouched", got.Finished, got.Finish)
+			}
+		})
 	}
 }
 
 // testServing is the daemon instance the tests' re-opens claim serving for.
 const testServing InstanceID = "instance-reopening"
 
-func TestReopenClearsTheCloseRecord(t *testing.T) {
+func TestReopenClearsTheFinishRecord(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
 	s, _ := testStore(t)
 	ws := testLinkedWorkspace(t, s)
-	if err := s.MarkFinished(ctx, ws.ID, Finish{At: firstClose, By: FinishByUser}); err != nil {
+	if err := s.MarkFinished(ctx, ws.ID, Finish{At: firstFinish, By: FinishByUser, Outcome: OutcomeDelivered}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 
@@ -155,20 +157,55 @@ func TestReopenClearsTheCloseRecord(t *testing.T) {
 		t.Fatalf("Workspace: %v", err)
 	}
 	if got.Finished || got.Finish != nil {
-		t.Fatalf("closed = %v, closure = %v, want an open row with no record", got.Finished, got.Finish)
+		t.Fatalf("finished = %v, finish = %v, want an open row with no record", got.Finished, got.Finish)
+	}
+	if outcome := scalar[sql.NullString](t, s, `SELECT finish_outcome FROM workspaces WHERE id = ?`, ws.ID); outcome.Valid {
+		t.Fatalf("finish_outcome = %q after the reopen, want NULL", outcome.String)
 	}
 }
 
-// mergedAndClosed stamps ws merged with a landed count and closes it, as the
-// merge queue's landing leaves its requester.
-func mergedAndClosed(t *testing.T, s *store, ws Workspace) {
+func TestReopenRefusesAWorkspaceOwingAPurge(t *testing.T) {
+	// Arrange: a finished workspace whose purge has begun.
+	ctx := context.Background()
+	s, log := testStore(t)
+	ws := testLinkedWorkspace(t, s)
+	finish := Finish{At: firstFinish, By: FinishByUser, Outcome: OutcomeAbandoned}
+	if err := s.MarkFinished(ctx, ws.ID, finish); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
+	}
+	if err := s.OwePurge(ctx, ws.ID, secondFinish); err != nil {
+		t.Fatalf("OwePurge: %v", err)
+	}
+
+	// Act
+	err := s.Reopen(ctx, ws.ID, testServing)
+
+	// Assert: refused, recorded, and the row still finished with its record.
+	if !errors.Is(err, ErrPurgeOwed) {
+		t.Fatalf("Reopen = %v, want ErrPurgeOwed", err)
+	}
+	if !loggedOperation(log, "daemon.wsm.reopen", "error") {
+		t.Fatalf("records = %v, want the refusal recorded", log.Records())
+	}
+	got, readErr := s.Workspace(ctx, ws.ID)
+	if readErr != nil {
+		t.Fatalf("Workspace: %v", readErr)
+	}
+	if !got.Finished || got.Finish == nil || *got.Finish != finish || got.PurgeOwedAt == nil {
+		t.Fatalf("finished = %v, finish = %+v, purge owed %v; want the row untouched", got.Finished, got.Finish, got.PurgeOwedAt)
+	}
+}
+
+// mergedAndFinished stamps ws merged with a landed count and finishes it as
+// landed, as the merge queue's landing leaves its requester.
+func mergedAndFinished(t *testing.T, s *store, ws Workspace) {
 	t.Helper()
 	ctx := context.Background()
 	commits := uint32(4)
-	if err := s.SetMergedAt(ctx, ws.ID, firstClose, &commits); err != nil {
+	if err := s.SetMergedAt(ctx, ws.ID, firstFinish, &commits); err != nil {
 		t.Fatalf("SetMergedAt: %v", err)
 	}
-	if err := s.MarkFinished(ctx, ws.ID, Finish{At: firstClose, By: FinishByMerge}); err != nil {
+	if err := s.MarkFinished(ctx, ws.ID, Finish{At: firstFinish, By: FinishByMerge, Outcome: OutcomeLanded}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 }
@@ -190,7 +227,7 @@ func TestReopenRetiresAMergesSettlement(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
 			ws := testLinkedWorkspace(t, s)
-			mergedAndClosed(t, s, ws)
+			mergedAndFinished(t, s, ws)
 
 			// Act
 			if err := s.Reopen(context.Background(), ws.ID, testServing); err != nil {
@@ -209,7 +246,7 @@ func TestReopenOpensAMergedWorkspace(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	ws := testLinkedWorkspace(t, s)
-	mergedAndClosed(t, s, ws)
+	mergedAndFinished(t, s, ws)
 
 	// Act
 	if err := s.Reopen(context.Background(), ws.ID, testServing); err != nil {
@@ -222,7 +259,7 @@ func TestReopenOpensAMergedWorkspace(t *testing.T) {
 		t.Fatalf("Workspace: %v", err)
 	}
 	if got.Finished || got.Finish != nil || got.MergedAt != nil {
-		t.Fatalf("closed = %v, closure = %v, merged_at = %v, want an open, unmerged row", got.Finished, got.Finish, got.MergedAt)
+		t.Fatalf("finished = %v, finish = %v, merged_at = %v, want an open, unmerged row", got.Finished, got.Finish, got.MergedAt)
 	}
 }
 
@@ -233,7 +270,7 @@ func TestReopenKeepsTheLiveCountOfAWorkspaceThatIsNotMerged(t *testing.T) {
 	if _, err := s.SetLiveCommitCount(context.Background(), ws.ID, 3); err != nil {
 		t.Fatalf("SetLiveCommitCount: %v", err)
 	}
-	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: firstClose, By: FinishByUser}); err != nil {
+	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: firstFinish, By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 
@@ -261,7 +298,7 @@ func TestReopenRefusesAnUnknownWorkspace(t *testing.T) {
 	}
 }
 
-func TestWorkspaceRefusesACorruptCloseRecord(t *testing.T) {
+func TestWorkspaceRefusesACorruptFinishRecord(t *testing.T) {
 	tests := []struct {
 		name   string
 		update string
@@ -271,6 +308,8 @@ func TestWorkspaceRefusesACorruptCloseRecord(t *testing.T) {
 		{name: "a cause without an instant", update: `UPDATE workspaces SET closed = 1, closure_by = 'user' WHERE id = ?`, field: "closure_by"},
 		{name: "a record on an open row", update: `UPDATE workspaces SET closure_at = 1, closure_by = 'user' WHERE id = ?`, field: "closure_at"},
 		{name: "an undeclared cause", update: `UPDATE workspaces SET closed = 1, closure_at = 1, closure_by = 'someone' WHERE id = ?`, field: "closure_by"},
+		{name: "an outcome without a record", update: `UPDATE workspaces SET closed = 1, finish_outcome = 'delivered' WHERE id = ?`, field: "finish_outcome"},
+		{name: "an undeclared outcome", update: `UPDATE workspaces SET closed = 1, closure_at = 1, closure_by = 'user', finish_outcome = 'vanished' WHERE id = ?`, field: "finish_outcome"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -291,88 +330,122 @@ func TestWorkspaceRefusesACorruptCloseRecord(t *testing.T) {
 	}
 }
 
-func TestMarkClosedRefusesAKindNoCloseWrites(t *testing.T) {
-	// Arrange
-	ctx := context.Background()
-	s, log := testStore(t)
-	ws := testWorkspace(t, s)
-
-	// Act
-	err := s.MarkFinished(ctx, ws.ID, Finish{At: firstClose, By: FinishByUser, How: HowUnrecorded})
-
-	// Assert: refused, recorded at error, and the row untouched.
-	if err == nil {
-		t.Fatalf("MarkFinished as %s succeeded", HowUnrecorded)
-	}
-	if !loggedOperation(log, "daemon.wsm.mark_closed", "error") {
-		t.Fatalf("the refusal was not logged at error: %v", log.Records())
-	}
-	got, err := s.Workspace(ctx, ws.ID)
-	if err != nil {
-		t.Fatalf("Workspace: %v", err)
-	}
-	if got.Finished || got.Finish != nil {
-		t.Fatalf("closed = %v, closure = %v, want the row untouched", got.Finished, got.Finish)
-	}
-}
-
-func TestACloseRecordedBeforeItsKindReadsUnrecorded(t *testing.T) {
-	// Arrange: a close the previous build wrote, with no kind.
+func TestAFinishRecordedBeforeItsOutcomeReadsUnrecorded(t *testing.T) {
+	// Arrange: a finish the previous build wrote, with no outcome.
 	ctx := context.Background()
 	s, _ := testStore(t)
 	ws := testLinkedWorkspace(t, s)
-	if err := s.MarkFinished(ctx, ws.ID, Finish{At: firstClose, By: FinishByUser}); err != nil {
+	if err := s.MarkFinished(ctx, ws.ID, Finish{At: firstFinish, By: FinishByUser, Outcome: OutcomeDelivered}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
-	corrupt(t, s, `UPDATE workspaces SET closure_how = NULL WHERE id = ?`, ws.ID)
+	corrupt(t, s, `UPDATE workspaces SET finish_outcome = NULL WHERE id = ?`, ws.ID)
 
 	// Act
 	got, err := s.Workspace(ctx, ws.ID)
 
 	// Assert
-	if err != nil || got.Finish == nil || got.Finish.How != HowUnrecorded {
-		t.Fatalf("Workspace = %+v, %v; want a close of unrecorded kind", got.Finish, err)
+	if err != nil || got.Finish == nil || got.Finish.Outcome != OutcomeUnrecorded {
+		t.Fatalf("Workspace = %+v, %v; want a finish of unrecorded outcome", got.Finish, err)
 	}
 }
 
-func TestDecodeClosureRefusesACorruptKind(t *testing.T) {
-	at := sql.NullInt64{Int64: 1, Valid: true}
+func TestDecodeFinish(t *testing.T) {
+	at := sql.NullInt64{Int64: firstFinish.UnixNano(), Valid: true}
 	by := sql.NullString{String: string(FinishByUser), Valid: true}
+	finished := Workspace{ID: "w1", Finished: true}
+	outcome := func(s string) sql.NullString { return sql.NullString{String: s, Valid: true} }
 	tests := []struct {
-		name string
-		ws   Workspace
-		at   sql.NullInt64
-		by   sql.NullString
-		how  sql.NullString
+		name      string
+		ws        Workspace
+		at        sql.NullInt64
+		by        sql.NullString
+		outcome   sql.NullString
+		want      *Finish
+		wantField string // the decode error's field, "" for none
 	}{
-		{name: "a kind with no close record", ws: Workspace{ID: "w1", Finished: true}, how: sql.NullString{String: "killed", Valid: true}},
-		{name: "a kind no close writes", ws: Workspace{ID: "w1", Finished: true}, at: at, by: by, how: sql.NullString{String: "unrecorded", Valid: true}},
-		{name: "an unknown kind", ws: Workspace{ID: "w1", Finished: true}, at: at, by: by, how: sql.NullString{String: "vanished", Valid: true}},
+		{name: "a landing round-trips", ws: finished, at: at, by: by, outcome: outcome("landed"), want: &Finish{At: firstFinish, By: FinishByUser, Outcome: OutcomeLanded}},
+		{name: "a delivered finish round-trips", ws: finished, at: at, by: by, outcome: outcome("delivered"), want: &Finish{At: firstFinish, By: FinishByUser, Outcome: OutcomeDelivered}},
+		{name: "an abandoned finish round-trips", ws: finished, at: at, by: by, outcome: outcome("abandoned"), want: &Finish{At: firstFinish, By: FinishByUser, Outcome: OutcomeAbandoned}},
+		{name: "a record with no outcome reads unrecorded", ws: finished, at: at, by: by, want: &Finish{At: firstFinish, By: FinishByUser, Outcome: OutcomeUnrecorded}},
+		{name: "no record reads none", ws: finished},
+		{name: "an outcome with no record", ws: finished, outcome: outcome("delivered"), wantField: "finish_outcome"},
+		{name: "an unknown outcome", ws: finished, at: at, by: by, outcome: outcome("vanished"), wantField: "finish_outcome"},
+		{name: "the unrecorded name stored", ws: finished, at: at, by: by, outcome: outcome("unrecorded"), wantField: "finish_outcome"},
+		{name: "an empty outcome stored", ws: finished, at: at, by: by, outcome: outcome(""), wantField: "finish_outcome"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Act
-			closure, err := decodeClosure(tt.ws, tt.at, tt.by, tt.how)
+			got, err := decodeFinish(tt.ws, tt.at, tt.by, tt.outcome)
 
 			// Assert
-			var decode *DecodeError
-			if !errors.As(err, &decode) || decode.Field != "closure_how" || closure != nil {
-				t.Fatalf("decodeClosure = %+v, %v; want a closure_how decode error", closure, err)
+			if tt.wantField != "" {
+				var decode *DecodeError
+				if !errors.As(err, &decode) || decode.Field != tt.wantField || got != nil {
+					t.Fatalf("decodeFinish = %+v, %v; want a %s decode error", got, err, tt.wantField)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("decodeFinish: %v", err)
+			}
+			if (got == nil) != (tt.want == nil) || (got != nil && (!got.At.Equal(tt.want.At) || got.By != tt.want.By || got.Outcome != tt.want.Outcome)) {
+				t.Fatalf("decodeFinish = %+v, want %+v", got, tt.want)
 			}
 		})
 	}
 }
 
-func TestMarkClosedReleasesTheQueueBypassHold(t *testing.T) {
+func TestFinishOutcomeIsNamedInANotice(t *testing.T) {
 	tests := []struct {
-		name string
-		by   FinishCause
-		how  CloseHow
+		outcome FinishOutcome
+		want    string
 	}{
-		{"a user's close", FinishByUser, HowClosed},
-		{"a kill", FinishByUser, HowKilled},
-		{"a nuke", FinishByUser, HowNuked},
-		{"a daemon's close", FinishByDaemon, HowClosed},
+		{OutcomeLanded, "landed"}, {OutcomeDelivered, "delivered"}, {OutcomeAbandoned, "abandoned"}, {OutcomeUnrecorded, "unrecorded"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.want, func(t *testing.T) {
+			// Act
+			got := tt.outcome.String()
+
+			// Assert
+			if got != tt.want {
+				t.Errorf("String() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestOnlyADeliveredOrAbandonedOutcomeIsRequestable(t *testing.T) {
+	tests := []struct {
+		outcome FinishOutcome
+		want    bool
+	}{
+		{OutcomeLanded, false}, {OutcomeDelivered, true}, {OutcomeAbandoned, true}, {OutcomeUnrecorded, false}, {FinishOutcome("vanished"), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.outcome.String(), func(t *testing.T) {
+			// Act
+			got := tt.outcome.Requestable()
+
+			// Assert
+			if got != tt.want {
+				t.Errorf("Requestable() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestMarkFinishedReleasesTheQueueBypassHold(t *testing.T) {
+	tests := []struct {
+		name    string
+		by      FinishCause
+		outcome FinishOutcome
+	}{
+		{"a user's delivered finish", FinishByUser, OutcomeDelivered},
+		{"a user's abandoned finish", FinishByUser, OutcomeAbandoned},
+		{"a merge's landing", FinishByMerge, OutcomeLanded},
+		{"a daemon's finish", FinishByDaemon, OutcomeAbandoned},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -380,12 +453,12 @@ func TestMarkClosedReleasesTheQueueBypassHold(t *testing.T) {
 			s, _ := testStore(t)
 			ws := testLinkedWorkspace(t, s)
 			ctx := context.Background()
-			if err := s.TakeQueueBypass(ctx, ws.ID, firstClose); err != nil {
+			if err := s.TakeQueueBypass(ctx, ws.ID, firstFinish); err != nil {
 				t.Fatalf("TakeQueueBypass: %v", err)
 			}
 
 			// Act
-			err := s.MarkFinished(ctx, ws.ID, Finish{At: firstClose, By: tt.by, How: tt.how})
+			err := s.MarkFinished(ctx, ws.ID, Finish{At: firstFinish, By: tt.by, Outcome: tt.outcome})
 
 			// Assert
 			if err != nil {
@@ -399,5 +472,77 @@ func TestMarkClosedReleasesTheQueueBypassHold(t *testing.T) {
 				t.Fatalf("Holds = true after %s, want the hold released", tt.name)
 			}
 		})
+	}
+}
+
+// finishOutcomeFixture is a file at the layout before finish outcomes,
+// holding, under its repository's lead, a finished merged row, a finished unmerged row, an open merged row,
+// an open row whose standing request the previous build registered, and an
+// open row with none.
+func finishOutcomeFixture(t *testing.T) string {
+	t.Helper()
+	path := fixtureAt(t, stepNamed(t, "finish_outcomes")-1)
+	execRaw(t, path, `INSERT INTO repositories (id, dir, name, default_branch, place) VALUES ('repo-1', '/tmp/repo', 'repo', 'master', 1)
+		ON CONFLICT(id) DO UPDATE SET dir = excluded.dir`)
+	execRaw(t, path, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, closed, attention, is_current, created_at, leads)
+		VALUES ('ws-main', 'repo-1', '/tmp/repo', 'main', 'master', 'master', 0, 0, 0, 1, 'repository')`)
+	for _, row := range []struct {
+		id        string
+		closed    int
+		merged    any
+		requested any
+	}{
+		{id: "ws-landed", closed: 1, merged: 5},
+		{id: "ws-ended", closed: 1},
+		{id: "ws-open-merged", closed: 0, merged: 5},
+		{id: "ws-requested", closed: 0, requested: 7},
+		{id: "ws-plain", closed: 0},
+	} {
+		execRaw(t, path, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, closed, attention, is_current, created_at, merged_at, close_requested_at, close_requested_by)
+			VALUES (?, 'repo-1', '/tmp/' || ?, ?, ?, 'master', 'ws-main', ?, 0, 0, 1, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE 'agent' END)`,
+			row.id, row.id, row.id, row.id, row.closed, row.merged, row.requested, row.requested)
+	}
+	return path
+}
+
+func TestTheFinishOutcomeMigrationBackfillsWhatTheRecordProves(t *testing.T) {
+	tests := []struct {
+		name  string
+		query string
+		want  string
+	}{
+		{name: "a finished merged row landed", query: `SELECT coalesce(finish_outcome, 'null') FROM workspaces WHERE id = 'ws-landed'`, want: "landed"},
+		{name: "a finished unmerged row is unrecorded", query: `SELECT coalesce(finish_outcome, 'null') FROM workspaces WHERE id = 'ws-ended'`, want: "null"},
+		{name: "an open merged row has no outcome", query: `SELECT coalesce(finish_outcome, 'null') FROM workspaces WHERE id = 'ws-open-merged'`, want: "null"},
+		{name: "a standing request is delivered", query: `SELECT coalesce(finish_requested_outcome, 'null') FROM workspaces WHERE id = 'ws-requested'`, want: "delivered"},
+		{name: "a row with no request has no requested outcome", query: `SELECT coalesce(finish_requested_outcome, 'null') FROM workspaces WHERE id = 'ws-plain'`, want: "null"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			path := finishOutcomeFixture(t)
+
+			// Act
+			handle, err := Open(context.Background(), path, WithUnsyncedWrites(), WithLogger(dlog.NewTestLogger()))
+			if err != nil {
+				t.Fatalf("Open: %v", err)
+			}
+			handle.Close()
+
+			// Assert
+			if got := rawScalar[string](t, path, tt.query); got != tt.want {
+				t.Fatalf("%s = %q, want %q", tt.query, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestTheFinishOutcomeStepIsAdditive(t *testing.T) {
+	// Act
+	m := migrationTo(t, stepNamed(t, "finish_outcomes"))
+
+	// Assert
+	if m.Kind != MigrationAdditive {
+		t.Fatalf("the finish_outcomes step is %v, want additive: the previous build names neither column", m.Kind)
 	}
 }

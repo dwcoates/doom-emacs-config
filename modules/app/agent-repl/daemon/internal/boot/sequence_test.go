@@ -305,7 +305,7 @@ func TestAClosedWorkspaceIsSkipped(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
 	ws := h.register(t, t.TempDir(), sessionlock.StateHeld)
-	if err := h.db.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: time.Now(), By: wsm.FinishByUser}); err != nil {
+	if err := h.db.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: time.Now(), By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 
@@ -342,7 +342,7 @@ func TestBootReleasesAClosedWorkspacesServing(t *testing.T) {
 			h := newHarness(t)
 			ws := h.register(t, t.TempDir(), sessionlock.StateHeld)
 			if tt.closed {
-				if err := h.db.MarkFinished(ctx, ws.ID, wsm.Finish{At: time.Now(), By: wsm.FinishByUser}); err != nil {
+				if err := h.db.MarkFinished(ctx, ws.ID, wsm.Finish{At: time.Now(), By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
 					t.Fatalf("MarkFinished: %v", err)
 				}
 			}
@@ -1237,7 +1237,7 @@ func TestAnAlreadyClosedMissingDirectoryIsNeverRecreated(t *testing.T) {
 	h := newHarness(t)
 	dir := t.TempDir()
 	ws := h.register(t, dir, sessionlock.StateFree)
-	if err := h.db.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: time.Now(), By: wsm.FinishByUser}); err != nil {
+	if err := h.db.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: time.Now(), By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 	if err := os.RemoveAll(dir); err != nil {
@@ -1307,7 +1307,7 @@ func TestAnAlreadyClosedMissingDirectoryIsNotReClosed(t *testing.T) {
 	h := newHarness(t)
 	dir := t.TempDir()
 	ws := h.register(t, dir, sessionlock.StateFree)
-	if err := h.db.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: time.Now(), By: wsm.FinishByUser}); err != nil {
+	if err := h.db.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: time.Now(), By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 	if err := os.RemoveAll(dir); err != nil {
@@ -1825,7 +1825,7 @@ func TestABootStartsNoSessionForAClosedRow(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
 	ws := h.register(t, t.TempDir(), sessionlock.StateFree)
-	if err := h.db.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: time.Now(), By: wsm.FinishByUser}); err != nil {
+	if err := h.db.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: time.Now(), By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 

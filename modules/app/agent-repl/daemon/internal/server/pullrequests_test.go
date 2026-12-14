@@ -102,7 +102,7 @@ func TestSubscribePullRequestIsRefusedBeforeTheWatcher(t *testing.T) {
 		{name: "a closed subscriber", arrange: func(h *harness) *connect.Request[agentreplv1.SubscribePullRequestRequest] {
 			closeTestWorkspace(h)
 			return subscribePR("https://github.com/ChessCom/explanation-engine/pull/8047")
-		}, got: func(e *agentreplv1.SubscribePullRequestError) bool { return e.GetSubscriberClosed() != nil }},
+		}, got: func(e *agentreplv1.SubscribePullRequestError) bool { return e.GetSubscriberFinished() != nil }},
 		{name: "an unknown subscriber", arrange: func(*harness) *connect.Request[agentreplv1.SubscribePullRequestRequest] {
 			return connect.NewRequest(&agentreplv1.SubscribePullRequestRequest{Subscriber: &workspacev1.WorkspaceRef{Id: "ws-none"},
 				PullRequest: &agentreplv1.SubscribePullRequestRequest_Text{Text: "#1"}, Events: allEvents})

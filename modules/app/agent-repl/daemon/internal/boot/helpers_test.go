@@ -535,7 +535,7 @@ func newHarnessOn(t *testing.T, onFile bool, adjust ...func(*Deps, *harness)) *h
 			if ws.Leads == wsm.SpaceRepository {
 				return false, nil
 			}
-			return false, db.MarkFinished(ctx, ws.ID, wsm.Finish{At: time.Now(), By: wsm.FinishByDaemon})
+			return false, db.MarkFinished(ctx, ws.ID, wsm.Finish{At: time.Now(), By: wsm.FinishByDaemon, Outcome: wsm.OutcomeAbandoned})
 		},
 		Layout:     layout,
 		DB:         db,

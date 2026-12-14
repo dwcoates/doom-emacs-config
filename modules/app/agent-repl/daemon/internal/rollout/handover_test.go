@@ -1363,7 +1363,7 @@ func TestHandoverNeverTransfersAClosedWorkspace(t *testing.T) {
 			ws, _ := workspace(t)
 			shim := h.fleet.live[ws]
 			if tt.close {
-				if err := h.db.MarkFinished(ctx, ws, wsm.Finish{At: time.Now(), By: wsm.FinishByUser}); err != nil {
+				if err := h.db.MarkFinished(ctx, ws, wsm.Finish{At: time.Now(), By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
 					t.Fatalf("MarkFinished: %v", err)
 				}
 				// The stale record: a closed row a leaked path left served.

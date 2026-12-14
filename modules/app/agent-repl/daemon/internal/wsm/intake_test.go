@@ -89,7 +89,7 @@ func TestForgettingAnIntakeWorkspaceForgetsItsMark(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	ws := registerBornIntake(t, s, arrangeRepo(t, "repo"), "intake")
-	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByDaemon}); err != nil {
+	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByDaemon, Outcome: OutcomeAbandoned}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 

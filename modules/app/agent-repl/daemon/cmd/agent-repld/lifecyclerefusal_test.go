@@ -12,7 +12,6 @@ import (
 // lifecycleRefusals is each lifecycle verb's describer with its cases.
 var lifecycleRefusals = func() []describedRefusal {
 	open := &agentreplv1.OpenWorkspaceError{}
-	closing := &agentreplv1.CloseWorkspaceError{}
 	withdraw := &agentreplv1.WithdrawWorkspaceFinishError{}
 	kill := &agentreplv1.KillWorkspaceError{}
 	sel := &agentreplv1.SelectWorkspaceError{}
@@ -41,26 +40,20 @@ var lifecycleRefusals = func() []describedRefusal {
 				refusalCase{name: "not_merged", err: armed(open, "not_merged", nil),
 					want: "ws's merge has not landed, or it was reopened since, so there is no merge to revert; nothing was opened"},
 				refusalCase{name: "brief_missing", err: armedWith(open, "brief_missing", map[string]any{"detail": "absent"}),
-					want: "the merge-revert brief could not be composed (absent); nothing was opened"}),
+					want: "the merge-revert brief could not be composed (absent); nothing was opened"},
+				refusalCase{name: "purging", err: armed(open, "purging", nil),
+					want: "ws finished three days ago and is being purged, so it cannot be reopened; nothing was opened"}),
 				parentNotOpenCases(open, "open ws again")...),
 			describe: func(e proto.Message) (string, error) {
 				return describeOpenRefusal("ws", e.(*agentreplv1.OpenWorkspaceError))
 			}},
-		{name: "close", empty: closing, oneof: "cause",
-			cases: append(sharedWorkspaceCases(closing, "close it again", theFourWorkspaceArms...),
-				refusalCase{name: "blocked", err: armedWith(closing, "blocked", map[string]any{"summary": "a turn runs"}),
-					want: "ws has work in flight (a turn runs); the footer shows what blocks the close"},
-				openChildrenCase(closing, "close it again"), repositoryLeadCase(closing, "closed")),
-			describe: func(e proto.Message) (string, error) {
-				return describeCloseRefusal("ws", e.(*agentreplv1.CloseWorkspaceError))
-			}},
-		{name: "withdraw close", empty: withdraw, oneof: "cause",
+		{name: "withdraw finish", empty: withdraw, oneof: "cause",
 			cases: sharedWorkspaceCases(withdraw, "withdraw it again", theFourWorkspaceArms...),
 			describe: func(e proto.Message) (string, error) {
-				return describeWithdrawCloseRefusal("ws", e.(*agentreplv1.WithdrawWorkspaceFinishError))
+				return describeWithdrawFinishRefusal("ws", e.(*agentreplv1.WithdrawWorkspaceFinishError))
 			}},
 		{name: "kill", empty: kill, oneof: "cause",
-			cases: append(sharedWorkspaceCases(kill, "kill it again", theFourWorkspaceArms...), openChildrenCase(kill, "kill it again"), repositoryLeadCase(kill, "killed")),
+			cases: sharedWorkspaceCases(kill, "kill it again", theFourWorkspaceArms...),
 			describe: func(e proto.Message) (string, error) {
 				return describeKillRefusal("ws", e.(*agentreplv1.KillWorkspaceError))
 			}},
@@ -97,7 +90,7 @@ var lifecycleRefusals = func() []describedRefusal {
 			}},
 		{name: "compact", empty: compact, oneof: "cause",
 			cases: append(sharedWorkspaceCases(compact, "", "unknown_workspace", "workspace_ref_mismatch"),
-				refusalCase{name: "closed", err: armed(compact, "closed", nil), want: "ws is closed, so no session runs to compact"},
+				refusalCase{name: "finished", err: armed(compact, "finished", nil), want: "ws is closed, so no session runs to compact"},
 				refusalCase{name: "no_session", err: armed(compact, "no_session", nil), want: "ws has no session to compact"},
 				refusalCase{name: "cold_gate", err: armed(compact, "cold_gate", nil),
 					want: "ws is parked at its cold gate, where compacting is the gate's compact or compact-and-resume answer, which the user must ask for or approve; nothing was submitted"}),
@@ -106,7 +99,7 @@ var lifecycleRefusals = func() []describedRefusal {
 			}},
 		{name: "set_model", empty: setModel, oneof: "cause",
 			cases: append(sharedWorkspaceCases(setModel, "", "unknown_workspace", "workspace_ref_mismatch"),
-				refusalCase{name: "closed", err: armed(setModel, "closed", nil), want: "ws is closed, so no session runs to compact or set a model on"},
+				refusalCase{name: "finished", err: armed(setModel, "finished", nil), want: "ws is closed, so no session runs to compact or set a model on"},
 				refusalCase{name: "no_session", err: armed(setModel, "no_session", nil), want: "ws has no session to compact or set a model on"},
 				refusalCase{name: "cold_gate", err: armed(setModel, "cold_gate", nil),
 					want: "ws is parked at its cold gate, where compacting is the gate's compact or compact-and-resume answer, which the user must ask for or approve; nothing was compacted and the model is unchanged"},
@@ -139,7 +132,7 @@ var lifecycleRefusals = func() []describedRefusal {
 			}},
 		{name: "notify", empty: notify, oneof: "cause",
 			cases: append(sharedWorkspaceCases(notify, "", "unknown_workspace", "workspace_ref_mismatch"),
-				refusalCase{name: "workspace_closed", err: armed(notify, "workspace_closed", nil), want: "ws is closed, so a click on the banner would have no tab to select"},
+				refusalCase{name: "workspace_finished", err: armed(notify, "workspace_finished", nil), want: "ws is closed, so a click on the banner would have no tab to select"},
 				refusalCase{name: "no_banner_program", err: armedWith(notify, "no_banner_program", map[string]any{"cause": "no terminal-notifier"}),
 					want: "no desktop banner program could be found on this host (no terminal-notifier)"},
 				refusalCase{name: "standing_down", err: armed(notify, "standing_down", nil), want: "the daemon is standing down and starts no banner"}),
@@ -158,7 +151,7 @@ var lifecycleRefusals = func() []describedRefusal {
 			}},
 		{name: "keep-live", empty: keep, oneof: "cause",
 			cases: append(sharedWorkspaceCases(keep, "keep it live again", theFourWorkspaceArms...),
-				refusalCase{name: "closed", err: armed(keep, "closed", nil),
+				refusalCase{name: "finished", err: armed(keep, "finished", nil),
 					want: "ws is closed; the cache keeper gives a closed workspace one last keep-alive and then lets its cache lapse"},
 				refusalCase{name: "cold_gated", err: armed(keep, "cold_gated", nil),
 					want: "ws stands at its cold gate, which a keep-live never pays; pass the gate first (workspace pass-gate)"},

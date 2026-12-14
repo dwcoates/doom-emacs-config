@@ -84,22 +84,10 @@ func TestRepresentativeRPCHandlersRecordRequestBoundaries(t *testing.T) {
 			_, err := client.OpenWorkspace(ctx, req)
 			return err
 		}},
-		{name: "close workspace", operation: "daemon.server.close_workspace", invoke: func(ctx context.Context, client agentreplv1connect.AgentReplClient, id string) error {
-			req := connect.NewRequest(&agentreplv1.CloseWorkspaceRequest{})
-			req.Header().Set(requestIDHeader, id)
-			_, err := client.CloseWorkspace(ctx, req)
-			return err
-		}},
 		{name: "kill workspace", operation: "daemon.server.kill_workspace", invoke: func(ctx context.Context, client agentreplv1connect.AgentReplClient, id string) error {
 			req := connect.NewRequest(&agentreplv1.KillWorkspaceRequest{})
 			req.Header().Set(requestIDHeader, id)
 			_, err := client.KillWorkspace(ctx, req)
-			return err
-		}},
-		{name: "nuke workspace", operation: "daemon.server.nuke_workspace", invoke: func(ctx context.Context, client agentreplv1connect.AgentReplClient, id string) error {
-			req := connect.NewRequest(&agentreplv1.NukeWorkspaceRequest{})
-			req.Header().Set(requestIDHeader, id)
-			_, err := client.NukeWorkspace(ctx, req)
 			return err
 		}},
 		{name: "finish workspace", operation: "daemon.server.finish_workspace", invoke: func(ctx context.Context, client agentreplv1connect.AgentReplClient, id string) error {

@@ -53,8 +53,9 @@ import (
 //     overtook goes right behind them, ahead of every merge still waiting.
 //     Its workspace's one-shot standing is never touched.
 //   - PASSING THE GATE BY HIDING THE WORKSPACE TAKES IT OFF THE QUEUE
-//     (OnBacklogged, CauseBackloggedAtColdGate); killing it does through the close
-//     every kill makes (OnWorkspaceClosed).
+//     (OnBacklogged, CauseBackloggedAtColdGate). Killing it does not: a kill
+//     ends only the session, and the workspace stays open with its merge
+//     (2026-12-14-finished-is-the-only-ending.md, P1).
 //
 // THE GATE'S EDGES ARE APPLIED IN THE ORDER THEY HAPPENED. A raise and the
 // retirement after it arrive from the fleet's goroutines, and the raise's

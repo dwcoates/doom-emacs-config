@@ -69,8 +69,8 @@ const (
 	Created Kind = iota
 	// Landed: the derived workspace's branch landed in its target.
 	Landed
-	// ClosedWithoutLanding: the derived workspace closed and never landed.
-	ClosedWithoutLanding
+	// FinishedWithoutLanding: the derived workspace finished and never landed.
+	FinishedWithoutLanding
 	// Adopted: an existing workspace became a child of a parent (retarget).
 	// Only its new siblings are told; the workspace itself is told by the
 	// retarget notice.
@@ -84,8 +84,8 @@ func (k Kind) String() string {
 		return "created"
 	case Landed:
 		return "landed"
-	case ClosedWithoutLanding:
-		return "closed_without_landing"
+	case FinishedWithoutLanding:
+		return "finished_without_landing"
 	case Adopted:
 		return "adopted"
 	}
@@ -215,11 +215,12 @@ func (s *Service) Landed(ws ids.WorkspaceID) {
 	s.Report(Event{Kind: Landed, Workspace: wsm.Workspace{ID: ws}, unread: true})
 }
 
-// Closed implements wsedges.Observer: a workspace closing tells its sources
-// only when its branch never landed, since its landing was told at the edge.
+// Finished implements wsedges.Observer: a workspace finishing tells its
+// sources only when its branch never landed, since its landing was told at the
+// edge.
 func (s *Service) Finished(before wsm.Workspace, _ wsm.FinishOutcome) {
 	if before.MergedAt == nil {
-		s.Report(Event{Kind: ClosedWithoutLanding, Workspace: before})
+		s.Report(Event{Kind: FinishedWithoutLanding, Workspace: before})
 	}
 }
 
@@ -411,8 +412,8 @@ func kindWords(k Kind) string {
 		return "created"
 	case Landed:
 		return "landed"
-	case ClosedWithoutLanding:
-		return "closed without landing"
+	case FinishedWithoutLanding:
+		return "finished without landing"
 	case Adopted:
 		return "adopted"
 	}
@@ -445,8 +446,8 @@ func eventSentence(event Event) string {
 		return "It was just created, at branch `" + event.Workspace.Branch + "`."
 	case Landed:
 		return "Its branch `" + event.Workspace.Branch + "` just landed."
-	case ClosedWithoutLanding:
-		return "It just closed without its branch `" + event.Workspace.Branch + "` landing."
+	case FinishedWithoutLanding:
+		return "It just finished without its branch `" + event.Workspace.Branch + "` landing."
 	case Adopted:
 		return "It was just adopted under a parent."
 	}

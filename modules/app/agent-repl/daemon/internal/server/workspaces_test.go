@@ -171,39 +171,79 @@ func TestOwnedWorkspaceIsServed(t *testing.T) {
 	}
 }
 
-// TestCloseWorkspaceMapsTheBlockedArm pins that the verbs' close refusal reaches
-// the caller as CloseWorkspaceError.blocked.
-func TestCloseWorkspaceMapsTheBlockedArm(t *testing.T) {
-	// Arrange.
-	h := newHarness(t)
-	h.Verbs.closeErr = &workspace.Refusal{Arm: "blocked", Reason: "a turn is in flight"}
-
-	// Act.
-	resp, err := h.Client.CloseWorkspace(context.Background(),
-		connect.NewRequest(&agentreplv1.CloseWorkspaceRequest{Workspace: ref(), Requester: userRequester()}))
-
-	// Assert.
-	if err != nil {
-		t.Fatalf("CloseWorkspace: %v", err)
+// TestFinishWorkspaceMapsTheVerbsRefusalsOntoItsArms pins that each refusal a
+// delivered or abandoned finish meets reaches the caller on
+// FinishWorkspaceError's own arm, with its evidence.
+func TestFinishWorkspaceMapsTheVerbsRefusalsOntoItsArms(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		got  func(*agentreplv1.FinishWorkspaceError) bool
+	}{
+		{name: "blocked carries its five fields", err: &workspace.Refusal{
+			Rpc: "FinishWorkspace", Arm: "blocked", Reason: "2 held prompts are undelivered",
+			Fields: map[string]any{
+				"turn_in_flight": true,
+				"live_work":      uint32(3),
+				"held_prompts":   uint32(2),
+				"merge_queued":   true,
+				"summary":        "2 held prompts are undelivered",
+			},
+		}, got: func(e *agentreplv1.FinishWorkspaceError) bool {
+			b := e.GetBlocked()
+			return b.GetTurnInFlight() && b.GetLiveWork() == 3 && b.GetHeldPrompts() == 2 &&
+				b.GetMergeQueued() && b.GetSummary() == "2 held prompts are undelivered"
+		}},
+		{name: "a repository's lead", err: fmt.Errorf("finish: %w", wsm.ErrRepositoryLeadStaysOpen),
+			got: func(e *agentreplv1.FinishWorkspaceError) bool { return e.GetRepositoryLead() != nil }},
+		{name: "uncommitted changes", err: &workspace.Refusal{
+			Rpc: "FinishWorkspace", Arm: workspace.ArmUncommittedChanges, Reason: "the worktree holds uncommitted changes",
+			Fields: map[string]any{"dir": "/w/dirty", "detail": "the worktree holds uncommitted or untracked changes"},
+		}, got: func(e *agentreplv1.FinishWorkspaceError) bool {
+			u := e.GetUncommittedChanges()
+			return u.GetDir() == "/w/dirty" && u.GetDetail() == "the worktree holds uncommitted or untracked changes"
+		}},
+		{name: "the worktree's removal failed", err: &workspace.Refusal{
+			Rpc: "FinishWorkspace", Arm: workspace.ArmWorktreeRemovalFailed, Reason: "removing the worktree failed",
+			Fields: map[string]any{"dir": "/w/locked", "detail": "the worktree is locked"},
+		}, got: func(e *agentreplv1.FinishWorkspaceError) bool {
+			f := e.GetWorktreeRemovalFailed()
+			return f.GetDir() == "/w/locked" && f.GetDetail() == "the worktree is locked"
+		}},
 	}
-	if resp.Msg.GetError().GetBlocked() == nil {
-		t.Fatalf("result = %v, want blocked", resp.Msg.GetResult())
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+			h.Verbs.finishErr = tt.err
+
+			// Act.
+			resp, err := h.Client.FinishWorkspace(context.Background(), connect.NewRequest(deliveredFinish(userRequester(), false)))
+
+			// Assert.
+			if err != nil {
+				t.Fatalf("FinishWorkspace: %v", err)
+			}
+			if !tt.got(resp.Msg.GetError()) {
+				t.Fatalf("result = %v, want the %s arm", resp.Msg.GetResult(), tt.name)
+			}
+		})
 	}
 }
 
-// TestCloseWorkspaceAnswersAnUnresolvableRefInBand pins that a close naming
+// TestFinishWorkspaceAnswersAnUnresolvableRefInBand pins that a finish naming
 // no registered workspace, or naming one by a dir the registry disagrees
-// with, is answered on CloseWorkspaceError's own arm and closes nothing.
-func TestCloseWorkspaceAnswersAnUnresolvableRefInBand(t *testing.T) {
+// with, is answered on FinishWorkspaceError's own arm and finishes nothing.
+func TestFinishWorkspaceAnswersAnUnresolvableRefInBand(t *testing.T) {
 	tests := []struct {
 		name string
 		ref  *workspacev1.WorkspaceRef
-		got  func(*agentreplv1.CloseWorkspaceError) bool
+		got  func(*agentreplv1.FinishWorkspaceError) bool
 	}{
 		{name: "an unknown workspace", ref: &workspacev1.WorkspaceRef{Id: "ws-nope", Dir: "/tmp/ws-nope"},
-			got: func(e *agentreplv1.CloseWorkspaceError) bool { return e.GetUnknownWorkspace() != nil }},
+			got: func(e *agentreplv1.FinishWorkspaceError) bool { return e.GetUnknownWorkspace() != nil }},
 		{name: "a ref whose dir disagrees", ref: &workspacev1.WorkspaceRef{Id: string(testWorkspaceID), Dir: "/elsewhere"},
-			got: func(e *agentreplv1.CloseWorkspaceError) bool {
+			got: func(e *agentreplv1.FinishWorkspaceError) bool {
 				return e.GetWorkspaceRefMismatch().GetRegistryDir() == testWorkspaceDir
 			}},
 	}
@@ -211,44 +251,43 @@ func TestCloseWorkspaceAnswersAnUnresolvableRefInBand(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange.
 			h := newHarness(t)
+			req := deliveredFinish(userRequester(), false)
+			req.Workspace = tt.ref
 
 			// Act.
-			resp, err := h.Client.CloseWorkspace(context.Background(),
-				connect.NewRequest(&agentreplv1.CloseWorkspaceRequest{Workspace: tt.ref, Requester: userRequester()}))
+			resp, err := h.Client.FinishWorkspace(context.Background(), connect.NewRequest(req))
 
 			// Assert.
 			if err != nil {
-				t.Fatalf("CloseWorkspace = transport error %v, want the in-band arm", err)
+				t.Fatalf("FinishWorkspace = transport error %v, want the in-band arm", err)
 			}
 			if !tt.got(resp.Msg.GetError()) {
 				t.Fatalf("result = %v, want the %s arm", resp.Msg.GetResult(), tt.name)
 			}
-			if len(h.Verbs.closedBy) != 0 {
-				t.Fatalf("close causes = %v, want nothing closed", h.Verbs.closedBy)
+			if len(h.Verbs.finishes) != 0 {
+				t.Fatalf("finishes = %+v, want nothing finished", h.Verbs.finishes)
 			}
 		})
 	}
 }
 
-// TestCloseWorkspaceIsTheUsersClose pins that the rpc closes on the user's
-// behalf, which the close record keeps.
-func TestCloseWorkspaceIsTheUsersClose(t *testing.T) {
+// TestOpenWorkspaceMapsThePurgingArm pins that an open of a workspace whose
+// purge has begun reaches the caller as OpenWorkspaceError.purging.
+func TestOpenWorkspaceMapsThePurgingArm(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
+	h.Verbs.openErr = &workspace.Refusal{Rpc: "OpenWorkspace", Arm: workspace.ArmPurging, Reason: "the workspace is being purged"}
 
 	// Act.
-	resp, err := h.Client.CloseWorkspace(context.Background(),
-		connect.NewRequest(&agentreplv1.CloseWorkspaceRequest{Workspace: ref(), Requester: userRequester()}))
+	resp, err := h.Client.OpenWorkspace(context.Background(),
+		connect.NewRequest(&agentreplv1.OpenWorkspaceRequest{Workspace: ref()}))
 
 	// Assert.
 	if err != nil {
-		t.Fatalf("CloseWorkspace: %v", err)
+		t.Fatalf("OpenWorkspace: %v", err)
 	}
-	if resp.Msg.GetSuccess() == nil {
-		t.Fatalf("result = %v, want success", resp.Msg.GetResult())
-	}
-	if len(h.Verbs.closedBy) != 1 || h.Verbs.closedBy[0] != wsm.FinishByUser {
-		t.Fatalf("close causes = %v, want one by the user", h.Verbs.closedBy)
+	if resp.Msg.GetError().GetPurging() == nil {
+		t.Fatalf("result = %v, want purging", resp.Msg.GetResult())
 	}
 }
 
@@ -268,158 +307,6 @@ func TestCreateWorkspaceRefusesAnUnknownRepository(t *testing.T) {
 	}
 	if resp.Msg.GetError().GetUnknownRepository() == nil {
 		t.Fatalf("result = %v, want unknown_repository", resp.Msg.GetResult())
-	}
-}
-
-// ---------------------------------------------------------------------------
-// ForgetWorkspace. The verb, its three refusals and its command-file route all
-// existed before the endpoint did; these pin that the wire now carries them.
-// ---------------------------------------------------------------------------
-
-// TestForgetWorkspaceAnswersSuccessWhenTheVerbForgets pins the ordinary answer:
-// the record is gone and the caller is told so.
-func TestForgetWorkspaceAnswersSuccessWhenTheVerbForgets(t *testing.T) {
-	// Arrange.
-	h := newHarness(t)
-
-	// Act.
-	resp, err := h.Client.ForgetWorkspace(context.Background(),
-		connect.NewRequest(&agentreplv1.ForgetWorkspaceRequest{Workspace: ref()}))
-
-	// Assert.
-	if err != nil {
-		t.Fatalf("ForgetWorkspace: %v", err)
-	}
-	if resp.Msg.GetSuccess() == nil {
-		t.Fatalf("result = %v, want success", resp.Msg.GetResult())
-	}
-}
-
-// TestForgetWorkspaceMapsTheNotClosedArm pins the refusal that keeps the close
-// verb the one owner of the quiet requirement.
-func TestForgetWorkspaceMapsTheNotClosedArm(t *testing.T) {
-	// Arrange.
-	h := newHarness(t)
-	h.Verbs.forgetErr = &workspace.Refusal{
-		Rpc: "ForgetWorkspace", Arm: workspace.ArmNotClosed,
-		Reason: `workspace "ws-1" is open; close it before forgetting it`,
-	}
-
-	// Act.
-	resp, err := h.Client.ForgetWorkspace(context.Background(),
-		connect.NewRequest(&agentreplv1.ForgetWorkspaceRequest{Workspace: ref()}))
-
-	// Assert.
-	if err != nil {
-		t.Fatalf("ForgetWorkspace: %v", err)
-	}
-	if resp.Msg.GetError().GetNotClosed() == nil {
-		t.Fatalf("result = %v, want not_closed", resp.Msg.GetResult())
-	}
-}
-
-// TestForgetWorkspaceBlockedCarriesTheSameFiveFieldsACloseDoes pins that the
-// re-run quiet check states its evidence, not only a sentence: a hold outlives
-// a close when the close raced it, and the caller must be able to see it.
-func TestForgetWorkspaceBlockedCarriesTheSameFiveFieldsACloseDoes(t *testing.T) {
-	// Arrange.
-	h := newHarness(t)
-	h.Verbs.forgetErr = &workspace.Refusal{
-		Rpc: "ForgetWorkspace", Arm: "blocked", Reason: "2 held prompts are undelivered",
-		Fields: map[string]any{
-			"turn_in_flight": true,
-			"live_work":      uint32(3),
-			"held_prompts":   uint32(2),
-			"merge_queued":   true,
-			"summary":        "2 held prompts are undelivered",
-		},
-	}
-
-	// Act.
-	resp, err := h.Client.ForgetWorkspace(context.Background(),
-		connect.NewRequest(&agentreplv1.ForgetWorkspaceRequest{Workspace: ref()}))
-
-	// Assert.
-	if err != nil {
-		t.Fatalf("ForgetWorkspace: %v", err)
-	}
-	blocked := resp.Msg.GetError().GetBlocked()
-	if !blocked.GetTurnInFlight() || blocked.GetLiveWork() != 3 || blocked.GetHeldPrompts() != 2 ||
-		!blocked.GetMergeQueued() || blocked.GetSummary() != "2 held prompts are undelivered" {
-		t.Fatalf("blocked = %v, want all five fields as the composer stated them", blocked)
-	}
-}
-
-// TestForgetWorkspaceHasChildrenNamesTheChildren pins the REPEATED arm field:
-// the schema's parent_id is ON DELETE SET NULL, so the caller is owed the ids
-// it must deal with first rather than a count in a sentence.
-func TestForgetWorkspaceHasChildrenNamesTheChildren(t *testing.T) {
-	// Arrange.
-	h := newHarness(t)
-	h.Verbs.forgetErr = &workspace.Refusal{
-		Rpc: "ForgetWorkspace", Arm: workspace.ArmHasChildren,
-		Reason: `2 workspaces were spawned from "ws-1"; forget them first`,
-		Fields: map[string]any{"children": []string{"ws-2", "ws-3"}},
-	}
-
-	// Act.
-	resp, err := h.Client.ForgetWorkspace(context.Background(),
-		connect.NewRequest(&agentreplv1.ForgetWorkspaceRequest{Workspace: ref()}))
-
-	// Assert.
-	if err != nil {
-		t.Fatalf("ForgetWorkspace: %v", err)
-	}
-	got := resp.Msg.GetError().GetHasChildren().GetChildren()
-	if len(got) != 2 || got[0] != "ws-2" || got[1] != "ws-3" {
-		t.Fatalf("children = %v, want the two spawned ids", got)
-	}
-}
-
-// TestForgetWorkspaceAnswersTheMainWorktreeArm pins the main_worktree arm and
-// its count: a repository's main worktree stands while other workspaces are
-// registered under it.
-func TestForgetWorkspaceAnswersTheMainWorktreeArm(t *testing.T) {
-	// Arrange.
-	h := newHarness(t)
-	h.Verbs.forgetErr = &workspace.Refusal{
-		Rpc: "ForgetWorkspace", Arm: workspace.ArmMainWorktree,
-		Reason: `workspace "ws-1" is its repository's main worktree, and 2 other workspaces are registered under the repository`,
-		Fields: map[string]any{"other_workspaces": uint32(2)},
-	}
-
-	// Act.
-	resp, err := h.Client.ForgetWorkspace(context.Background(),
-		connect.NewRequest(&agentreplv1.ForgetWorkspaceRequest{Workspace: ref()}))
-
-	// Assert.
-	if err != nil {
-		t.Fatalf("ForgetWorkspace: %v", err)
-	}
-	if got := resp.Msg.GetError().GetMainWorktree(); got == nil || got.GetOtherWorkspaces() != 2 {
-		t.Fatalf("error = %v, want main_worktree with other_workspaces 2", resp.Msg.GetError())
-	}
-}
-
-// TestForgetWorkspaceRefusesAnUnknownWorkspace pins that the shared per-verb
-// resolution refuses before the verb is reached, as it does for every other
-// per-workspace rpc.
-func TestForgetWorkspaceRefusesAnUnknownWorkspace(t *testing.T) {
-	// Arrange.
-	h := newHarness(t)
-
-	// Act.
-	resp, err := h.Client.ForgetWorkspace(context.Background(),
-		connect.NewRequest(&agentreplv1.ForgetWorkspaceRequest{
-			Workspace: &workspacev1.WorkspaceRef{Id: "ws-nope"},
-		}))
-
-	// Assert.
-	if err != nil {
-		t.Fatalf("ForgetWorkspace: %v", err)
-	}
-	if resp.Msg.GetError().GetUnknownWorkspace() == nil {
-		t.Fatalf("result = %v, want unknown_workspace", resp.Msg.GetResult())
 	}
 }
 
@@ -1180,10 +1067,10 @@ func TestFamilyRefusalsReachEveryRpcThatCarriesThem(t *testing.T) {
 		call  func(h *harness) (bool, error)
 	}{
 		{
-			name:  "CloseWorkspace has_open_children",
-			setUp: func(h *harness) { h.Verbs.closeErr = fmt.Errorf("close: %w", familyChildren) },
+			name:  "FinishWorkspace has_open_children",
+			setUp: func(h *harness) { h.Verbs.finishErr = fmt.Errorf("finish: %w", familyChildren) },
 			call: func(h *harness) (bool, error) {
-				resp, err := h.Client.CloseWorkspace(context.Background(), connect.NewRequest(&agentreplv1.CloseWorkspaceRequest{Workspace: ref(), Requester: userRequester()}))
+				resp, err := h.Client.FinishWorkspace(context.Background(), connect.NewRequest(deliveredFinish(userRequester(), false)))
 				return err == nil && resp.Msg.GetError().GetHasOpenChildren() != nil, err
 			},
 		},
@@ -1196,10 +1083,10 @@ func TestFamilyRefusalsReachEveryRpcThatCarriesThem(t *testing.T) {
 			},
 		},
 		{
-			name:  "CloseWorkspace repository_lead",
-			setUp: func(h *harness) { h.Verbs.closeErr = fmt.Errorf("close: %w", wsm.ErrRepositoryLeadStaysOpen) },
+			name:  "FinishWorkspace repository_lead",
+			setUp: func(h *harness) { h.Verbs.finishErr = fmt.Errorf("finish: %w", wsm.ErrRepositoryLeadStaysOpen) },
 			call: func(h *harness) (bool, error) {
-				resp, err := h.Client.CloseWorkspace(context.Background(), connect.NewRequest(&agentreplv1.CloseWorkspaceRequest{Workspace: ref(), Requester: userRequester()}))
+				resp, err := h.Client.FinishWorkspace(context.Background(), connect.NewRequest(deliveredFinish(userRequester(), false)))
 				return err == nil && resp.Msg.GetError().GetRepositoryLead() != nil, err
 			},
 		},
@@ -1897,7 +1784,8 @@ func awaitClosed(t *testing.T, ch <-chan struct{}, what string) {
 // ownFinish is the workspace's deploy of its own work, asked by the user,
 // at the back of the queue.
 func ownFinish() *agentreplv1.FinishWorkspaceRequest {
-	return &agentreplv1.FinishWorkspaceRequest{Workspace: ref(), Requester: userRequester(), Placement: backPlacement()}
+	return &agentreplv1.FinishWorkspaceRequest{Workspace: ref(), Requester: userRequester(),
+		Outcome: &agentreplv1.FinishWorkspaceRequest_Land{Land: &agentreplv1.FinishWorkspaceLand{Placement: backPlacement()}}}
 }
 
 func strPtr(s string) *string { return &s }
@@ -1954,7 +1842,7 @@ func TestFinishWorkspaceMapsTheQueuesRefusalsOntoItsArms(t *testing.T) {
 
 func TestFinishWorkspaceMapsTheRequest(t *testing.T) {
 	front := ownFinish()
-	front.Placement = frontPlacement()
+	front.GetLand().Placement = frontPlacement()
 	asked := ownFinish()
 	asked.Requester = workspaceRequester(ref())
 	tests := []struct {
@@ -1986,15 +1874,19 @@ func TestFinishWorkspaceMapsTheRequest(t *testing.T) {
 			if got.By != tt.wantBy || got.Asker != tt.wantAsker {
 				t.Fatalf("request = %+v, want asked by %v (%q) in place", got, tt.wantBy, tt.wantAsker)
 			}
+			if len(h.Verbs.finishes) != 0 || len(h.Verbs.api.selfFinishes) != 0 || len(h.Verbs.api.standingFinishes) != 0 {
+				t.Fatalf("finishes %+v, self %+v, standing %+v; want a landing to end nothing itself",
+					h.Verbs.finishes, h.Verbs.api.selfFinishes, h.Verbs.api.standingFinishes)
+			}
 		})
 	}
 }
 
 func TestFinishWorkspaceJoinsWhereItsCreateFixed(t *testing.T) {
 	none := ownFinish()
-	none.Placement = nil
+	none.GetLand().Placement = nil
 	front := ownFinish()
-	front.Placement = frontPlacement()
+	front.GetLand().Placement = frontPlacement()
 	back := ownFinish()
 	tests := []struct {
 		name string
@@ -2098,13 +1990,16 @@ func TestFinishWorkspaceRefusesARequestMissingAChoiceAsInvalid(t *testing.T) {
 	noRequester := ownFinish()
 	noRequester.Requester = nil
 	noPlacement := ownFinish()
-	noPlacement.Placement = nil
+	noPlacement.GetLand().Placement = nil
+	noOutcome := ownFinish()
+	noOutcome.Outcome = nil
 	tests := []struct {
 		name string
 		req  *agentreplv1.FinishWorkspaceRequest
 	}{
 		{name: "no requester", req: noRequester},
 		{name: "no placement", req: noPlacement},
+		{name: "no outcome", req: noOutcome},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -2115,8 +2010,8 @@ func TestFinishWorkspaceRefusesARequestMissingAChoiceAsInvalid(t *testing.T) {
 			_, err := h.Client.FinishWorkspace(context.Background(), connect.NewRequest(tt.req))
 
 			// Assert.
-			if connect.CodeOf(err) != connect.CodeInvalidArgument || len(h.Merge.requests) != 0 {
-				t.Fatalf("FinishWorkspace = %v, requests %+v; want invalid_argument and none", err, h.Merge.requests)
+			if connect.CodeOf(err) != connect.CodeInvalidArgument || len(h.Merge.requests) != 0 || len(h.Verbs.finishes) != 0 {
+				t.Fatalf("FinishWorkspace = %v, requests %+v, finishes %+v; want invalid_argument and none", err, h.Merge.requests, h.Verbs.finishes)
 			}
 		})
 	}
@@ -2166,64 +2061,6 @@ func TestEveryRepositoryRPCFailsAnUnreadableRegistryAsInternal(t *testing.T) {
 				t.Fatalf("%s = %v, want an internal failure", tt.name, err)
 			}
 		})
-	}
-}
-
-// ---- NukeWorkspace ---------------------------------------------------------
-
-// TestANukeWhoseTeardownRefusesAnswersTheRefusalInBand pins a nuke with no
-// op_id: its teardown runs inside the request, so the teardown's refusal is
-// the request's answer, as its typed arm, and recorded.
-func TestANukeWhoseTeardownRefusesAnswersTheRefusalInBand(t *testing.T) {
-	// Arrange.
-	h := newHarness(t)
-	log := dlog.NewTestLogger()
-	h.Surfaces.workspace = log
-	h.Verbs.teardownErr = &workspace.Refusal{Rpc: "NukeWorkspace", Arm: workspace.ArmGitFailed, Reason: "the worktree is locked"}
-
-	// Act.
-	resp, err := h.Client.NukeWorkspace(context.Background(),
-		connect.NewRequest(&agentreplv1.NukeWorkspaceRequest{Workspace: ref()}))
-
-	// Assert.
-	if err != nil {
-		t.Fatalf("NukeWorkspace: %v", err)
-	}
-	if resp.Msg.GetError().GetGitFailed() == nil {
-		t.Fatalf("result = %v, want git_failed", resp.Msg.GetResult())
-	}
-	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Operation: "NukeWorkspace", Message: "answered a typed refusal",
-		Match: func(r dlog.Record) bool { return r.Context["arm"] == workspace.ArmGitFailed }}); !ok {
-		t.Fatalf("records = %+v, want the git_failed refusal recorded", log.Records())
-	}
-}
-
-// TestANukeWhoseTeardownSucceedsAnswersSuccessInBand pins a nuke with no
-// op_id whose teardown succeeds: the teardown runs inside the request, and
-// the request answers success only once it has.
-func TestANukeWhoseTeardownSucceedsAnswersSuccessInBand(t *testing.T) {
-	// Arrange.
-	h := newHarness(t)
-	h.Verbs.teardownRan = make(chan error, 1)
-
-	// Act.
-	resp, err := h.Client.NukeWorkspace(context.Background(),
-		connect.NewRequest(&agentreplv1.NukeWorkspaceRequest{Workspace: ref()}))
-
-	// Assert.
-	if err != nil {
-		t.Fatalf("NukeWorkspace: %v", err)
-	}
-	if resp.Msg.GetSuccess() == nil {
-		t.Fatalf("result = %v, want success", resp.Msg.GetResult())
-	}
-	select {
-	case ctxErr := <-h.Verbs.teardownRan:
-		if ctxErr != nil {
-			t.Fatalf("the teardown ran under an ended context: %v", ctxErr)
-		}
-	default:
-		t.Fatal("NukeWorkspace answered success without running the teardown")
 	}
 }
 
@@ -2656,7 +2493,7 @@ func TestCreateWorkspaceNamesAnUnknownContextWorkspace(t *testing.T) {
 // versioned is a finish request carrying INCREMENT.
 func versioned(increment *agentreplv1.MergeWorkspaceVersionIncrement) *agentreplv1.FinishWorkspaceRequest {
 	req := ownFinish()
-	req.VersionIncrement = increment
+	req.GetLand().VersionIncrement = increment
 	return req
 }
 
@@ -2960,7 +2797,7 @@ func TestFinishWorkspaceCarriesABehindPlacement(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
 	req := ownFinish()
-	req.Placement = behindPlacement(" two ")
+	req.GetLand().Placement = behindPlacement(" two ")
 
 	// Act.
 	if _, err := h.Client.FinishWorkspace(context.Background(), connect.NewRequest(req)); err != nil {
@@ -2979,7 +2816,7 @@ func TestFinishWorkspaceCarriesWhetherItsGateProfiles(t *testing.T) {
 			// Arrange.
 			h := newHarness(t)
 			req := ownFinish()
-			req.ProfileGate = asked
+			req.GetLand().ProfileGate = asked
 
 			// Act.
 			if _, err := h.Client.FinishWorkspace(context.Background(), connect.NewRequest(req)); err != nil {
@@ -2998,7 +2835,7 @@ func TestFinishWorkspaceRefusesABehindPlacementNamingNoMerge(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
 	req := ownFinish()
-	req.Placement = behindPlacement(" ")
+	req.GetLand().Placement = behindPlacement(" ")
 
 	// Act.
 	_, err := h.Client.FinishWorkspace(context.Background(), connect.NewRequest(req))
@@ -4137,7 +3974,7 @@ func TestFinishWorkspaceAnswersHowTheWorkLands(t *testing.T) {
 			h.Merge.remediations = map[ids.WorkspaceID]bool{testWorkspaceID: tt.remediation}
 			req := ownFinish()
 			if tt.noPlacement {
-				req.Placement = nil
+				req.GetLand().Placement = nil
 			}
 
 			// Act.

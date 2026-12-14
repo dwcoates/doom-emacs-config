@@ -176,11 +176,11 @@ func (r *resolver) row(rec wsm.Workspace, rc rowContext, log dlog.Logger) *front
 			Workspace: rec.Ref()},
 		// THE NAME WEARS ITS PREFIX (the priority icon first), decided once
 		// for every surface that draws the name (nameprefix).
-		Name:    &frontendv1.RosterRowName{Text: rec.Name, Prefix: nameprefix.Of(rec)},
-		Current: &frontendv1.RosterRowCurrent{Current: current},
-		When:    when(rec, mergeStartedAt, clock),
-		Detail:  detail(rec, s.summary, rc),
-		Finished:  &frontendv1.RosterRowFinished{Finished: closed},
+		Name:     &frontendv1.RosterRowName{Text: rec.Name, Prefix: nameprefix.Of(rec)},
+		Current:  &frontendv1.RosterRowCurrent{Current: current},
+		When:     when(rec, mergeStartedAt, clock),
+		Detail:   detail(rec, s.summary, rc),
+		Finished: &frontendv1.RosterRowFinished{Finished: closed},
 		// ALWAYS SET: an editor opens the workspace only once this leaves
 		// `pending`, so a row without it would never be opened.
 		Availability: availability(s),
@@ -447,10 +447,11 @@ func lastUpdated(rec wsm.Workspace, live *time.Time) *frontendv1.RosterRowLastUp
 	return &frontendv1.RosterRowLastUpdated{AtMs: latest.UnixMilli()}
 }
 
-// closure resolves the row's durable close record, or nil for an open
-// workspace and for a closed one whose close predates the record. A cause
-// outside wsm's declared set is impossible (the record refuses it at the write
-// and at the read), so reaching one here fails hard.
+// closure resolves the row's durable finish record, or nil for an open
+// workspace and for a finished one whose finish predates the record. A cause
+// or an outcome outside wsm's declared set is impossible (the record refuses
+// it at the write and at the read), so reaching one here fails hard. A finish
+// recorded before outcomes were leaves the outcome unassigned.
 func closure(rec wsm.Workspace, log dlog.Logger) *frontendv1.RosterRowFinish {
 	if rec.Finish == nil {
 		return nil
@@ -466,8 +467,20 @@ func closure(rec wsm.Workspace, log dlog.Logger) *frontendv1.RosterRowFinish {
 	case wsm.FinishByDaemon:
 		out.By = &frontendv1.RosterRowFinish_Daemon{Daemon: &frontendv1.RosterRowFinishByDaemon{}}
 	default:
-		log.Error("daemon.sidebar.closure", "the close record names an undeclared cause", dlog.Context{"closed_by": string(rec.Finish.By)})
-		panic(fmt.Sprintf("sidebar: workspace %s: undeclared close cause %q", rec.ID, rec.Finish.By))
+		log.Error("daemon.sidebar.closure", "the finish record names an undeclared cause", dlog.Context{"finished_by": string(rec.Finish.By)})
+		panic(fmt.Sprintf("sidebar: workspace %s: undeclared finish cause %q", rec.ID, rec.Finish.By))
+	}
+	switch rec.Finish.Outcome {
+	case wsm.OutcomeLanded:
+		out.Outcome = &frontendv1.RosterRowFinish_Landed{Landed: &frontendv1.RosterRowFinishLanded{}}
+	case wsm.OutcomeDelivered:
+		out.Outcome = &frontendv1.RosterRowFinish_Delivered{Delivered: &frontendv1.RosterRowFinishDelivered{}}
+	case wsm.OutcomeAbandoned:
+		out.Outcome = &frontendv1.RosterRowFinish_Abandoned{Abandoned: &frontendv1.RosterRowFinishAbandoned{}}
+	case wsm.OutcomeUnrecorded:
+	default:
+		log.Error("daemon.sidebar.closure", "the finish record names an undeclared outcome", dlog.Context{"finish_outcome": string(rec.Finish.Outcome)})
+		panic(fmt.Sprintf("sidebar: workspace %s: undeclared finish outcome %q", rec.ID, rec.Finish.Outcome))
 	}
 	return out
 }

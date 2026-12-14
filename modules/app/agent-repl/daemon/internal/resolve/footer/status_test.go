@@ -1362,11 +1362,11 @@ func TestABlockedCloseComposesItsReasons(t *testing.T) {
 	})
 
 	// Assert
-	closing := h.view(t).GetStrip().GetStatus().GetClosing()
+	closing := h.view(t).GetStrip().GetStatus().GetFinishing()
 	if closing.GetBlocked() == nil {
 		t.Fatalf("substatus = %+v, want blocked", closing.GetSubstatus())
 	}
-	got := closing.GetActivity().GetSalient().GetCloseBlocked().GetText()
+	got := closing.GetActivity().GetSalient().GetFinishBlocked().GetText()
 	if got != "a turn is in flight; 2 subagents and a shell are running" {
 		t.Fatalf("close-blocked text = %q, want the composed reasons", got)
 	}
@@ -1763,7 +1763,7 @@ func TestTheCloseRefusalStandsFromWhenItWasRefused(t *testing.T) {
 	h.r.SetParked(testWS, false)
 
 	// Assert
-	at := h.view(t).GetStrip().GetStatus().GetClosing().GetActivity().GetSalient().GetAt()
+	at := h.view(t).GetStrip().GetStatus().GetFinishing().GetActivity().GetSalient().GetAt()
 	if at.GetAtMs() != instant.UnixMilli() {
 		t.Fatalf("at = %d, want the instant the close was refused", at.GetAtMs())
 	}
@@ -2560,11 +2560,11 @@ func TestAStandingCloseDrawsTheClosingWaitingStep(t *testing.T) {
 	h.r.SetClosing(testWS, standingClose)
 
 	// Assert
-	closing := h.view(t).GetStrip().GetStatus().GetClosing()
+	closing := h.view(t).GetStrip().GetStatus().GetFinishing()
 	if closing.GetWaiting() == nil {
 		t.Fatalf("status = %q, substatus %+v; want closing · waiting", h.status(t), closing.GetSubstatus())
 	}
-	if got := closing.GetActivity().GetSalient().GetCloseBlocked().GetText(); got != standingClose.Detail {
+	if got := closing.GetActivity().GetSalient().GetFinishBlocked().GetText(); got != standingClose.Detail {
 		t.Fatalf("activity = %q, want the composed reasons %q", got, standingClose.Detail)
 	}
 }
@@ -2605,7 +2605,7 @@ func TestAOneTimeCloseRefusalKeepsItsRungOverATurn(t *testing.T) {
 	h.r.SetClosing(testWS, &CloseBlocked{Reason: "live_work", Detail: "work is live"})
 
 	// Assert
-	if h.view(t).GetStrip().GetStatus().GetClosing().GetBlocked() == nil {
+	if h.view(t).GetStrip().GetStatus().GetFinishing().GetBlocked() == nil {
 		t.Fatalf("status = %q, want closing · blocked", h.status(t))
 	}
 }

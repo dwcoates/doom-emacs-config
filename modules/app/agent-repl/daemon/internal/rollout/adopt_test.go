@@ -2354,7 +2354,7 @@ func TestAnAdoptionOfAClosedFreeLockStartsNoSession(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	ws := freeLockAdoptionLinked(t, h)
-	if err := h.db.MarkFinished(context.Background(), ws, wsm.Finish{At: time.Now(), By: wsm.FinishByUser}); err != nil {
+	if err := h.db.MarkFinished(context.Background(), ws, wsm.Finish{At: time.Now(), By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
 		t.Fatalf("MarkFinished: %v", err)
 	}
 
@@ -3050,7 +3050,7 @@ func incumbentRoster(ws ids.WorkspaceID) *agentreplv1.WatchWorkspaceRosterRespon
 			Basis:          &frontendv1.RosterPush_Whole{Whole: &frontendv1.RosterPushWhole{}},
 			Workspaces:     &frontendv1.WorkspaceRoster{},
 			RecentlyMerged: &frontendv1.RosterMergedSection{},
-			Closed: &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{{
+			Finished: &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{{
 				Row: &frontendv1.RosterRow{
 					Workspace: &frontendv1.RosterRowWorkspace{Workspace: &workspacev1.WorkspaceRef{Id: string(ws)}},
 					Status:    &frontendv1.RosterRow_Thinking{Thinking: &frontendv1.RosterRowStatusThinking{}},

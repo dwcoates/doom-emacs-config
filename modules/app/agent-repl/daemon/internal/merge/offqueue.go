@@ -32,8 +32,9 @@ const (
 	ArmBranchGone = "branch_gone"
 	// ArmAlreadyLanded refuses a requeue of a merge that landed.
 	ArmAlreadyLanded = "already_landed"
-	// ArmWorkspaceClosed refuses a requeue of a closed workspace's merge.
-	ArmWorkspaceClosed = "workspace_closed"
+	// ArmWorkspaceClosed refuses a requeue of a finished workspace's merge
+	// (RequeueMergeError.workspace_finished).
+	ArmWorkspaceClosed = "workspace_finished"
 	// ArmColdGated is DEPRECATED and never answered (2026-11-20): it refused
 	// a requeue of a merge whose workspace is parked at its cold gate. Such
 	// a requeue now goes in line and answers the gate by a compaction

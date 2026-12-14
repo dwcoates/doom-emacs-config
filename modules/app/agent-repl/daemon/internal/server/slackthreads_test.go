@@ -111,8 +111,8 @@ func TestSubscribeSlackThreadRefusesAClosedSubscriberBeforeTheWatcher(t *testing
 	resp, err := h.Client.SubscribeSlackThread(context.Background(), connect.NewRequest(&agentreplv1.SubscribeSlackThreadRequest{Subscriber: ref(), ThreadUrl: slackURL, Mode: respond()}))
 
 	// Assert
-	if err != nil || resp.Msg.GetError().GetSubscriberClosed() == nil || len(h.Watcher.asked) != 0 {
-		t.Fatalf("SubscribeSlackThread = %v, %v, passed %v; want subscriber_closed and nothing passed", resp, err, h.Watcher.asked)
+	if err != nil || resp.Msg.GetError().GetSubscriberFinished() == nil || len(h.Watcher.asked) != 0 {
+		t.Fatalf("SubscribeSlackThread = %v, %v, passed %v; want subscriber_finished and nothing passed", resp, err, h.Watcher.asked)
 	}
 }
 

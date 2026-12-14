@@ -103,7 +103,7 @@ func TestRequeueMergeAnswersEachRefusalAsItsArm(t *testing.T) {
 		{arm: merge.ArmStillQueued, want: func(e *agentreplv1.RequeueMergeError) bool { return e.GetStillQueued() != nil }},
 		{arm: merge.ArmBranchGone, want: func(e *agentreplv1.RequeueMergeError) bool { return e.GetBranchGone().GetBranch() == "feature" }},
 		{arm: merge.ArmAlreadyLanded, want: func(e *agentreplv1.RequeueMergeError) bool { return e.GetAlreadyLanded() != nil }},
-		{arm: merge.ArmWorkspaceClosed, want: func(e *agentreplv1.RequeueMergeError) bool { return e.GetWorkspaceClosed() != nil }},
+		{arm: merge.ArmWorkspaceClosed, want: func(e *agentreplv1.RequeueMergeError) bool { return e.GetWorkspaceFinished() != nil }},
 		{arm: merge.ArmColdGated, want: func(e *agentreplv1.RequeueMergeError) bool { return e.GetColdGated() != nil }},
 		{arm: merge.ArmPlacementBehindNotInLine, want: func(e *agentreplv1.RequeueMergeError) bool { return e.GetPlacementBehindNotInLine() != nil }},
 	}
