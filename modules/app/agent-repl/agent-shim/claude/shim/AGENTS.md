@@ -1372,6 +1372,9 @@ The contract is `endpoint_set_session_remote_control.proto`,
   requests before any first turn, so enabling needs no extra bring-up. The one
   session with no query is one whose query died (nothing restarts it): that is
   `no_session`.
+- **EVERY AGENT SESSION'S QUERY LOADS CLAUDE IN CHROME** (`--chrome`,
+  `CHROME_FLAG`, merged into `extraArgs` beside the echo flag in
+  `realQueryOptions`); chat sessions and `realInferenceOptions` never get it.
 - **EVERY AGENT SESSION'S QUERY ECHOES ITS USER MESSAGES**
   (`--replay-user-messages`, `REPLAY_USER_MESSAGES_FLAG`), so turning the
   bridge on needs no new vendor process. `src/engine/replays.ts` classifies
