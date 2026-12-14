@@ -506,3 +506,47 @@ func TestABackloggedMergeQueueLeadIsStillDrawnAsItsSpace(t *testing.T) {
 		t.Fatalf("the backlogged lead's row kind = %s, want merge_queue", got)
 	}
 }
+
+func TestAFoldedRepositoryDrawsNoMergeQueueSpace(t *testing.T) {
+	tests := []struct {
+		name           string
+		repoFolded     bool
+		wantSpace      bool
+		wantRowsInRepo []string
+	}{
+		{name: "an unfolded repository draws the queue's space", wantSpace: true,
+			wantRowsInRepo: []string{"parent", "[Merge queue: fix w-testing w-rebasing w-wait-1 w-wait-2 w-evicted]"}},
+		{name: "a folded repository draws the queue's rows in itself and no space",
+			repoFolded:     true,
+			wantRowsInRepo: []string{"parent", "fix", "w-testing", "w-rebasing", "w-wait-1", "w-wait-2", "w-evicted"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			f := newQueueFixture()
+			for i := range f.reg.Repositories {
+				f.reg.Repositories[i].Folded = tt.repoFolded
+			}
+			r.SetRegistry(f.reg)
+
+			// Act
+			queueAll(r, nil)
+
+			// Assert
+			roster := latest(t, r)
+			hasSpace := false
+			for _, child := range roster.GetRepository().GetSpaces()[0].GetChildren() {
+				if child.GetSpace().GetMergeQueue() != nil {
+					hasSpace = true
+				}
+			}
+			if hasSpace != tt.wantSpace {
+				t.Fatalf("a merge queue space is drawn = %v, want %v", hasSpace, tt.wantSpace)
+			}
+			if got := entryShape(roster.GetRepository().GetSpaces()[0]); !equal(got, tt.wantRowsInRepo) {
+				t.Fatalf("the repository's members = %v, want %v", got, tt.wantRowsInRepo)
+			}
+		})
+	}
+}
