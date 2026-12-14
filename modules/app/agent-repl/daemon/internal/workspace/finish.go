@@ -108,6 +108,7 @@ func (v *verbs) recordFinished(ctx context.Context, log dlog.Logger, record wsm.
 			"dir": record.Dir, "cause": err.Error(),
 		})
 	}
+	v.deps.Merge.OnWorkspaceFinished(ctx, record.ID)
 	v.republishRegistry(ctx, log, opFinish)
 }
 

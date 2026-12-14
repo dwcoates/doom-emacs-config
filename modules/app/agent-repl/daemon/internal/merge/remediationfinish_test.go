@@ -1573,3 +1573,127 @@ func TestARepositoryCheckingNoDeploysEndsOnlyAFinishItsDeployCovered(t *testing.
 		})
 	}
 }
+
+func TestARemediationFinishedBeforeItsFixDeploysHandsTheHoldBack(t *testing.T) {
+	tests := []struct {
+		name         string
+		step         wsm.RemediationStep
+		wantEscalate bool
+	}{
+		{name: "closed with no finish", wantEscalate: true},
+		{name: "closed while fixing", step: wsm.RemediationFixing, wantEscalate: true},
+		{name: "closed by its own deploy", step: wsm.RemediationDeploying},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := finishing(t)
+			ctx := context.Background()
+			if tt.step != "" {
+				if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted}); err != nil {
+					t.Fatal(err)
+				}
+				if tt.step == wsm.RemediationDeploying {
+					if _, err := h.db.AdvanceRemediationFinish(ctx, "ws-fixer", wsm.RemediationGating, wsm.RemediationLanding, deployStarted); err != nil {
+						t.Fatal(err)
+					}
+					if _, err := h.db.RecordRemediationLanded(ctx, "ws-fixer", tipAfter, nil, deployStarted); err != nil {
+						t.Fatal(err)
+					}
+				} else if _, err := h.db.AdvanceRemediationFinish(ctx, "ws-fixer", wsm.RemediationGating, tt.step, deployStarted); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			// Act
+			h.o.OnWorkspaceFinished(ctx, "ws-fixer")
+
+			// Assert
+			if m := owedCheck(t, h); (m != nil && m.Escalated()) != tt.wantEscalate {
+				t.Fatalf("check %+v, want escalated %v", m, tt.wantEscalate)
+			}
+			if h.bannerRaised(desktopnotify.KindDeployChecked) != tt.wantEscalate {
+				t.Fatalf("banner %v, want %v", h.bannerRaised(desktopnotify.KindDeployChecked), tt.wantEscalate)
+			}
+		})
+	}
+}
+
+func TestAFinishedLeadsEscalationFinishIsEnded(t *testing.T) {
+	// Arrange: the check is escalated, and the lead's finish for it
+	// stands at fixing.
+	h := finishing(t)
+	ctx := context.Background()
+	if _, err := h.db.EscalateDeployCheck(ctx, deployCheckKey(h), deployStarted, "{}"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted, ServesEscalation: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	h.o.OnWorkspaceFinished(ctx, "ws-fixer")
+
+	// Assert
+	f, err := h.db.RemediationFinishOf(ctx, "ws-fixer")
+	if err != nil || f != nil || owedCheck(t, h) != nil {
+		t.Fatalf("finish = %+v (%v), check %+v; want the escalation released and its finish ended", f, err, owedCheck(t, h))
+	}
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opRemediationFinish, Message: "a finished merge queue lead's finish was ended"}); !ok {
+		t.Fatalf("records = %+v, want the end recorded", h.logs.Records())
+	}
+}
+
+func TestAFinishedLeadsFinishLeavesTheQueueHeldOnlyByWhatOwesADecision(t *testing.T) {
+	tests := []struct {
+		name          string
+		dispatched    bool
+		step          wsm.RemediationStep
+		wantFinish    bool
+		wantHeld      bool
+		wantEscalated bool
+	}{
+		{name: "a dispatched fix's finish gating is ended and its escalated check holds the queue", dispatched: true, step: wsm.RemediationGating, wantHeld: true, wantEscalated: true},
+		{name: "a fix's finish gating with no check owed is ended and the queue advances", step: wsm.RemediationGating},
+		{name: "a fix's finish sent back to fix with no check owed is ended and the queue advances", step: wsm.RemediationFixing},
+		{name: "a finish deploying is left to its deploy, whose check takes the hold on", step: wsm.RemediationDeploying, wantFinish: true, wantHeld: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: a fix's finish, serving no escalation, as one a chain's
+			// end left standing.
+			h := checked(t)
+			withLead(t, h)
+			ctx := context.Background()
+			if tt.dispatched {
+				owe(t, h)
+				if _, err := h.db.DispatchDeployCheck(ctx, deployCheckKey(h), deployStarted, deployStarted, aFixerTurn); err != nil {
+					t.Fatal(err)
+				}
+			}
+			standFinish(t, h, deployCheckKey(h), tt.step, false)
+			var kicked []wsm.RepoKey
+			h.o.onKick = func(repo wsm.RepoKey) { kicked = append(kicked, repo) }
+
+			// Act
+			h.o.OnWorkspaceFinished(ctx, "ws-fixer")
+
+			// Assert
+			if f := finishOf(t, h); (f != nil) != tt.wantFinish {
+				t.Fatalf("finish %+v, want it standing %v", f, tt.wantFinish)
+			}
+			held, err := h.o.queueHeld(ctx, deployCheckKey(h))
+			if err != nil || held != tt.wantHeld {
+				t.Fatalf("queueHeld = (%v, %v), want %v", held, err, tt.wantHeld)
+			}
+			if tt.wantEscalated {
+				if m := owedCheck(t, h); m == nil || !m.Escalated() {
+					t.Fatalf("check %+v, want it escalated for the user", m)
+				}
+			}
+			if !tt.wantHeld && len(kicked) == 0 {
+				t.Fatal("the released queue was not kicked")
+			}
+		})
+	}
+}

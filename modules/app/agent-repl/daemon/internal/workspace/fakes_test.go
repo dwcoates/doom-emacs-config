@@ -2872,6 +2872,9 @@ func (q *fakeQueue) SubmitSessionAct(_ context.Context, ws ids.WorkspaceID, act 
 type fakeMerge struct {
 	merge.Orchestrator
 
+	// finished records every OnWorkspaceFinished, in order.
+	finished []ids.WorkspaceID
+
 	// productionStanding and productionStandingErr answer
 	// ProductionStandings, and standingsReads counts its calls.
 	productionStanding    merge.ProductionStanding
@@ -6046,4 +6049,9 @@ func (d *fakeDB) SetTreeWrapColumns(_ context.Context, id ids.WorkspaceID, colum
 	}
 	d.treeWrap[id] = *columns
 	return nil
+}
+
+// OnWorkspaceFinished records the finish the merge queue is told of.
+func (m *fakeMerge) OnWorkspaceFinished(_ context.Context, ws ids.WorkspaceID) {
+	m.finished = append(m.finished, ws)
 }

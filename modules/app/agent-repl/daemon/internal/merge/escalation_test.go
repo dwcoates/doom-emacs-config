@@ -800,3 +800,35 @@ func TestAnEscalationThatCannotBeRecordedStillNotifiesTheUser(t *testing.T) {
 		t.Fatalf("banners %+v, want the notice to say why the check is held", b)
 	}
 }
+
+func TestFinishingTheEscalationsLeadIsWhatReleasesItsHold(t *testing.T) {
+	tests := []struct {
+		name         string
+		closed       ids.WorkspaceID
+		wantReleased bool
+	}{
+		{name: "the user closes the lead the escalation waits on", closed: "ws-fixer", wantReleased: true},
+		{name: "another workspace closing leaves the hold", closed: theWorkspace},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := checked(t)
+			owe(t, h)
+			escalatedBy(t, h)
+
+			// Act
+			h.o.OnWorkspaceFinished(context.Background(), tt.closed)
+
+			// Assert
+			if released := owedCheck(t, h) == nil; released != tt.wantReleased {
+				t.Fatalf("released %v, want %v", released, tt.wantReleased)
+			}
+			_, recorded := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opDeployCheck,
+				Message: "the merge queue lead holding the escalation was finished; its check is released and the queue advances"})
+			if recorded != tt.wantReleased {
+				t.Fatalf("records = %v, want the release recorded %v", h.logs.Records(), tt.wantReleased)
+			}
+		})
+	}
+}

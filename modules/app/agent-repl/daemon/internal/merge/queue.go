@@ -2353,3 +2353,14 @@ func (o *orchestrator) refuseNoopPause(op string, paused bool, message logsite.M
 	o.deps.Log.Global().Log(dlog.LevelInfo, op, message, dlog.Context{"arm": arm})
 	return &RefusalError{Arm: arm, Reason: reason}
 }
+
+// OnWorkspaceFinished settles what a workspace's delivered or abandoned finish
+// ended: the request it held off its queue, which the finish dropped
+// (wsm.markFinishedInTx), so the roster stops drawing it, and, for a merge
+// queue lead, the check its queue holds it for (remediationFinished). A
+// finish never leaves a merge waiting or running: it is refused while one is
+// queued.
+func (o *orchestrator) OnWorkspaceFinished(ctx context.Context, ws ids.WorkspaceID) {
+	o.publishOffQueue(ctx)
+	o.remediationFinished(ctx, ws)
+}

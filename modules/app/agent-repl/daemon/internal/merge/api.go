@@ -289,6 +289,11 @@ type Orchestrator interface {
 	// for a prompt goes back in line once WS holds no prompt still to
 	// deliver.
 	StepAsideTurnEnded(ctx context.Context, ws ids.WorkspaceID)
+	// OnWorkspaceFinished settles what WS's delivered or abandoned finish
+	// ended: its dropped off-queue request is republished, and a merge queue
+	// lead's check is settled (a fix not yet deploying escalated, a finish not
+	// yet deploying ended, an escalation released).
+	OnWorkspaceFinished(ctx context.Context, ws ids.WorkspaceID)
 	// ColdGateRaised is told WS's session parked at its cold gate: its merge
 	// keeps its place in line and is skipped until the gate is passed, and a
 	// merge being worked on is put back at its place (coldgate.go). It

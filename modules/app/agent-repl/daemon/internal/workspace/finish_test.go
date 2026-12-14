@@ -26,12 +26,28 @@ func TestFinishSucceedsOnAQuietWorkspace(t *testing.T) {
 
 	// Act.
 	if err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered); err != nil {
-		t.Fatalf("Close: %v", err)
+		t.Fatalf("Finish: %v", err)
 	}
 
 	// Assert.
 	if !f.db.closedFlags["w1"] {
-		t.Fatal("Close() did not record the workspace as closed")
+		t.Fatal("Finish did not record the workspace as finished")
+	}
+}
+
+func TestFinishTellsTheMergeQueueWhatItEnded(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+
+	// Act.
+	if err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeAbandoned); err != nil {
+		t.Fatalf("Finish: %v", err)
+	}
+
+	// Assert.
+	if len(f.merge.finished) != 1 || f.merge.finished[0] != "w1" {
+		t.Fatalf("finishes told to the merge queue = %v, want [w1]", f.merge.finished)
 	}
 }
 
