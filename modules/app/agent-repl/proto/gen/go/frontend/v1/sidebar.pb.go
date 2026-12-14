@@ -5992,6 +5992,56 @@ func (*RosterRowDetachedLive) Descriptor() ([]byte, []int) {
 // row's own status mark on every other arm, `compacting` included. The glyph
 // is static. Tags 1 (`armed`) and 2 (`failed`) are RETIRED with the outcome
 // they carried: nothing draws a one-shot's outcome any more.
+// The ONE-SHOTS MEMBER marker: the row is drawn inside its repository's
+// one-shots space, as one of its members or nested under one. Empty: presence
+// is the fact.
+//
+// THE SPACE'S HEADER SAYS ONE-SHOT FOR ITS ROWS (owner ruling B22): the
+// one-shots space's header draws the one-shot glyph before its name, so a row
+// drawn inside it draws its ordinary status mark, never the one-shot glyph,
+// whatever RosterRow.one_shot says. A one-shot placed anywhere else carries
+// no marker and draws the glyph while it works, as RosterRowOneShot states.
+// The marker changes the sidebar's row alone: the feed and the footer read
+// RosterRow.one_shot as before.
+//
+// A row from a daemon that sends no marker is drawn as a one-shot outside the
+// space, so a member keeps the glyph until the daemon sends it.
+type RosterRowOneShotsMember struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RosterRowOneShotsMember) Reset() {
+	*x = RosterRowOneShotsMember{}
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[95]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RosterRowOneShotsMember) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RosterRowOneShotsMember) ProtoMessage() {}
+
+func (x *RosterRowOneShotsMember) ProtoReflect() protoreflect.Message {
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[95]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RosterRowOneShotsMember.ProtoReflect.Descriptor instead.
+func (*RosterRowOneShotsMember) Descriptor() ([]byte, []int) {
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{95}
+}
+
 type RosterRowOneShot struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -6000,7 +6050,7 @@ type RosterRowOneShot struct {
 
 func (x *RosterRowOneShot) Reset() {
 	*x = RosterRowOneShot{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[95]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6012,7 +6062,7 @@ func (x *RosterRowOneShot) String() string {
 func (*RosterRowOneShot) ProtoMessage() {}
 
 func (x *RosterRowOneShot) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[95]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6025,7 +6075,7 @@ func (x *RosterRowOneShot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowOneShot.ProtoReflect.Descriptor instead.
 func (*RosterRowOneShot) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{95}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{96}
 }
 
 // The OPEN-OWNED-PULL-REQUEST marker: the workspace owns a GitHub pull
@@ -6051,7 +6101,7 @@ type RosterRowOpenOwnedPullRequest struct {
 
 func (x *RosterRowOpenOwnedPullRequest) Reset() {
 	*x = RosterRowOpenOwnedPullRequest{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[96]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6063,7 +6113,7 @@ func (x *RosterRowOpenOwnedPullRequest) String() string {
 func (*RosterRowOpenOwnedPullRequest) ProtoMessage() {}
 
 func (x *RosterRowOpenOwnedPullRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[96]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6076,7 +6126,7 @@ func (x *RosterRowOpenOwnedPullRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowOpenOwnedPullRequest.ProtoReflect.Descriptor instead.
 func (*RosterRowOpenOwnedPullRequest) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{96}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{97}
 }
 
 // A WORKSPACE'S VISIBILITY: whether the user can see it, which decides every
@@ -6117,7 +6167,7 @@ type RosterRowVisibility struct {
 
 func (x *RosterRowVisibility) Reset() {
 	*x = RosterRowVisibility{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[97]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6129,7 +6179,7 @@ func (x *RosterRowVisibility) String() string {
 func (*RosterRowVisibility) ProtoMessage() {}
 
 func (x *RosterRowVisibility) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[97]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6142,7 +6192,7 @@ func (x *RosterRowVisibility) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowVisibility.ProtoReflect.Descriptor instead.
 func (*RosterRowVisibility) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{97}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *RosterRowVisibility) GetVisibility() isRosterRowVisibility_Visibility {
@@ -6213,7 +6263,7 @@ type RosterVisibilityNotVisible struct {
 
 func (x *RosterVisibilityNotVisible) Reset() {
 	*x = RosterVisibilityNotVisible{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[98]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6225,7 +6275,7 @@ func (x *RosterVisibilityNotVisible) String() string {
 func (*RosterVisibilityNotVisible) ProtoMessage() {}
 
 func (x *RosterVisibilityNotVisible) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[98]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6238,7 +6288,7 @@ func (x *RosterVisibilityNotVisible) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterVisibilityNotVisible.ProtoReflect.Descriptor instead.
 func (*RosterVisibilityNotVisible) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{98}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{99}
 }
 
 // The user can see the workspace and is not looking at it. Empty: the arm is
@@ -6251,7 +6301,7 @@ type RosterVisibilityUnselectedVisible struct {
 
 func (x *RosterVisibilityUnselectedVisible) Reset() {
 	*x = RosterVisibilityUnselectedVisible{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[99]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6263,7 +6313,7 @@ func (x *RosterVisibilityUnselectedVisible) String() string {
 func (*RosterVisibilityUnselectedVisible) ProtoMessage() {}
 
 func (x *RosterVisibilityUnselectedVisible) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[99]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6276,7 +6326,7 @@ func (x *RosterVisibilityUnselectedVisible) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use RosterVisibilityUnselectedVisible.ProtoReflect.Descriptor instead.
 func (*RosterVisibilityUnselectedVisible) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{99}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{100}
 }
 
 // The user is looking at the workspace. Empty: the arm is the state.
@@ -6288,7 +6338,7 @@ type RosterVisibilitySelected struct {
 
 func (x *RosterVisibilitySelected) Reset() {
 	*x = RosterVisibilitySelected{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[100]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6300,7 +6350,7 @@ func (x *RosterVisibilitySelected) String() string {
 func (*RosterVisibilitySelected) ProtoMessage() {}
 
 func (x *RosterVisibilitySelected) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[100]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6313,7 +6363,7 @@ func (x *RosterVisibilitySelected) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterVisibilitySelected.ProtoReflect.Descriptor instead.
 func (*RosterVisibilitySelected) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{100}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{101}
 }
 
 // The CONTEXT-HEAT marker: the workspace's context has reached 400,000 tokens
@@ -6334,7 +6384,7 @@ type RosterRowContextHeat struct {
 
 func (x *RosterRowContextHeat) Reset() {
 	*x = RosterRowContextHeat{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[101]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6346,7 +6396,7 @@ func (x *RosterRowContextHeat) String() string {
 func (*RosterRowContextHeat) ProtoMessage() {}
 
 func (x *RosterRowContextHeat) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[101]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6359,7 +6409,7 @@ func (x *RosterRowContextHeat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowContextHeat.ProtoReflect.Descriptor instead.
 func (*RosterRowContextHeat) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{101}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *RosterRowContextHeat) GetWindowFill() float64 {
@@ -6402,7 +6452,7 @@ type RosterRowMergeTurn struct {
 
 func (x *RosterRowMergeTurn) Reset() {
 	*x = RosterRowMergeTurn{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[102]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6414,7 +6464,7 @@ func (x *RosterRowMergeTurn) String() string {
 func (*RosterRowMergeTurn) ProtoMessage() {}
 
 func (x *RosterRowMergeTurn) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[102]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6427,7 +6477,7 @@ func (x *RosterRowMergeTurn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowMergeTurn.ProtoReflect.Descriptor instead.
 func (*RosterRowMergeTurn) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{102}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{103}
 }
 
 // The MERGE-PAUSED marker: the merge queue holding this row's merge is
@@ -6471,7 +6521,7 @@ type RosterRowMergePaused struct {
 
 func (x *RosterRowMergePaused) Reset() {
 	*x = RosterRowMergePaused{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[103]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6483,7 +6533,7 @@ func (x *RosterRowMergePaused) String() string {
 func (*RosterRowMergePaused) ProtoMessage() {}
 
 func (x *RosterRowMergePaused) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[103]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6496,7 +6546,7 @@ func (x *RosterRowMergePaused) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowMergePaused.ProtoReflect.Descriptor instead.
 func (*RosterRowMergePaused) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{103}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{104}
 }
 
 // The OPENING marker: the editor is opening this workspace right now. Empty:
@@ -6517,7 +6567,7 @@ type RosterRowOpening struct {
 
 func (x *RosterRowOpening) Reset() {
 	*x = RosterRowOpening{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[104]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6529,7 +6579,7 @@ func (x *RosterRowOpening) String() string {
 func (*RosterRowOpening) ProtoMessage() {}
 
 func (x *RosterRowOpening) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[104]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6542,7 +6592,7 @@ func (x *RosterRowOpening) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowOpening.ProtoReflect.Descriptor instead.
 func (*RosterRowOpening) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{104}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{105}
 }
 
 // WHAT A CLICK ON THE ROW DOES to bring its workspace in front of the user.
@@ -6573,7 +6623,7 @@ type RosterRowClick struct {
 
 func (x *RosterRowClick) Reset() {
 	*x = RosterRowClick{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[105]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6585,7 +6635,7 @@ func (x *RosterRowClick) String() string {
 func (*RosterRowClick) ProtoMessage() {}
 
 func (x *RosterRowClick) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[105]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6598,7 +6648,7 @@ func (x *RosterRowClick) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowClick.ProtoReflect.Descriptor instead.
 func (*RosterRowClick) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{105}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *RosterRowClick) GetClick() isRosterRowClick_Click {
@@ -6672,7 +6722,7 @@ type RosterRowClickSelect struct {
 
 func (x *RosterRowClickSelect) Reset() {
 	*x = RosterRowClickSelect{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[106]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6684,7 +6734,7 @@ func (x *RosterRowClickSelect) String() string {
 func (*RosterRowClickSelect) ProtoMessage() {}
 
 func (x *RosterRowClickSelect) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[106]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6697,7 +6747,7 @@ func (x *RosterRowClickSelect) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowClickSelect.ProtoReflect.Descriptor instead.
 func (*RosterRowClickSelect) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{106}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{107}
 }
 
 // The click shows a backlogged workspace again, then selects it. The push
@@ -6711,7 +6761,7 @@ type RosterRowClickShow struct {
 
 func (x *RosterRowClickShow) Reset() {
 	*x = RosterRowClickShow{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[107]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6723,7 +6773,7 @@ func (x *RosterRowClickShow) String() string {
 func (*RosterRowClickShow) ProtoMessage() {}
 
 func (x *RosterRowClickShow) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[107]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6736,7 +6786,7 @@ func (x *RosterRowClickShow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowClickShow.ProtoReflect.Descriptor instead.
 func (*RosterRowClickShow) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{107}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{108}
 }
 
 // The click reopens a closed workspace, then selects it: the daemon restores
@@ -6755,7 +6805,7 @@ type RosterRowClickReopen struct {
 
 func (x *RosterRowClickReopen) Reset() {
 	*x = RosterRowClickReopen{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[108]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6767,7 +6817,7 @@ func (x *RosterRowClickReopen) String() string {
 func (*RosterRowClickReopen) ProtoMessage() {}
 
 func (x *RosterRowClickReopen) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[108]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6780,7 +6830,7 @@ func (x *RosterRowClickReopen) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowClickReopen.ProtoReflect.Descriptor instead.
 func (*RosterRowClickReopen) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{108}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *RosterRowClickReopen) GetRevert() *RosterRowClickReopenRevert {
@@ -6803,7 +6853,7 @@ type RosterRowClickReopenRevert struct {
 
 func (x *RosterRowClickReopenRevert) Reset() {
 	*x = RosterRowClickReopenRevert{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[109]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6815,7 +6865,7 @@ func (x *RosterRowClickReopenRevert) String() string {
 func (*RosterRowClickReopenRevert) ProtoMessage() {}
 
 func (x *RosterRowClickReopenRevert) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[109]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6828,7 +6878,7 @@ func (x *RosterRowClickReopenRevert) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowClickReopenRevert.ProtoReflect.Descriptor instead.
 func (*RosterRowClickReopenRevert) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{109}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{110}
 }
 
 // The workspace's AVAILABILITY: whether the daemon has this workspace's
@@ -6874,7 +6924,7 @@ type RosterRowAvailability struct {
 
 func (x *RosterRowAvailability) Reset() {
 	*x = RosterRowAvailability{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[110]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6886,7 +6936,7 @@ func (x *RosterRowAvailability) String() string {
 func (*RosterRowAvailability) ProtoMessage() {}
 
 func (x *RosterRowAvailability) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[110]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6899,7 +6949,7 @@ func (x *RosterRowAvailability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowAvailability.ProtoReflect.Descriptor instead.
 func (*RosterRowAvailability) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{110}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *RosterRowAvailability) GetAvailability() isRosterRowAvailability_Availability {
@@ -6975,7 +7025,7 @@ type RosterRowAvailabilityPending struct {
 
 func (x *RosterRowAvailabilityPending) Reset() {
 	*x = RosterRowAvailabilityPending{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[111]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6987,7 +7037,7 @@ func (x *RosterRowAvailabilityPending) String() string {
 func (*RosterRowAvailabilityPending) ProtoMessage() {}
 
 func (x *RosterRowAvailabilityPending) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[111]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7000,7 +7050,7 @@ func (x *RosterRowAvailabilityPending) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowAvailabilityPending.ProtoReflect.Descriptor instead.
 func (*RosterRowAvailabilityPending) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{111}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{112}
 }
 
 // The workspace has nothing more to wait for; the workspace is opened.
@@ -7012,7 +7062,7 @@ type RosterRowAvailabilityAvailable struct {
 
 func (x *RosterRowAvailabilityAvailable) Reset() {
 	*x = RosterRowAvailabilityAvailable{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[112]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7024,7 +7074,7 @@ func (x *RosterRowAvailabilityAvailable) String() string {
 func (*RosterRowAvailabilityAvailable) ProtoMessage() {}
 
 func (x *RosterRowAvailabilityAvailable) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[112]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7037,7 +7087,7 @@ func (x *RosterRowAvailabilityAvailable) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowAvailabilityAvailable.ProtoReflect.Descriptor instead.
 func (*RosterRowAvailabilityAvailable) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{112}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{113}
 }
 
 // The bring-up ended without a session; the workspace is opened and draws
@@ -7050,7 +7100,7 @@ type RosterRowAvailabilityUnavailable struct {
 
 func (x *RosterRowAvailabilityUnavailable) Reset() {
 	*x = RosterRowAvailabilityUnavailable{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[113]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7062,7 +7112,7 @@ func (x *RosterRowAvailabilityUnavailable) String() string {
 func (*RosterRowAvailabilityUnavailable) ProtoMessage() {}
 
 func (x *RosterRowAvailabilityUnavailable) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[113]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7075,7 +7125,7 @@ func (x *RosterRowAvailabilityUnavailable) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowAvailabilityUnavailable.ProtoReflect.Descriptor instead.
 func (*RosterRowAvailabilityUnavailable) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{113}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{114}
 }
 
 // The selected workspace, by identity. Compared against RosterRowWorkspace,
@@ -7114,7 +7164,7 @@ type RosterCurrentWorkspace struct {
 
 func (x *RosterCurrentWorkspace) Reset() {
 	*x = RosterCurrentWorkspace{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[114]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7126,7 +7176,7 @@ func (x *RosterCurrentWorkspace) String() string {
 func (*RosterCurrentWorkspace) ProtoMessage() {}
 
 func (x *RosterCurrentWorkspace) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[114]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7139,7 +7189,7 @@ func (x *RosterCurrentWorkspace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterCurrentWorkspace.ProtoReflect.Descriptor instead.
 func (*RosterCurrentWorkspace) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{114}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *RosterCurrentWorkspace) GetWorkspace() *v1.WorkspaceRef {
@@ -7191,7 +7241,7 @@ type RosterRepositoryView struct {
 
 func (x *RosterRepositoryView) Reset() {
 	*x = RosterRepositoryView{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[115]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7203,7 +7253,7 @@ func (x *RosterRepositoryView) String() string {
 func (*RosterRepositoryView) ProtoMessage() {}
 
 func (x *RosterRepositoryView) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[115]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7216,7 +7266,7 @@ func (x *RosterRepositoryView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRepositoryView.ProtoReflect.Descriptor instead.
 func (*RosterRepositoryView) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{115}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *RosterRepositoryView) GetSpaces() []*RosterOpenRow {
@@ -7257,7 +7307,7 @@ type RosterOpenSection struct {
 
 func (x *RosterOpenSection) Reset() {
 	*x = RosterOpenSection{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[116]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7269,7 +7319,7 @@ func (x *RosterOpenSection) String() string {
 func (*RosterOpenSection) ProtoMessage() {}
 
 func (x *RosterOpenSection) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[116]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7282,7 +7332,7 @@ func (x *RosterOpenSection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterOpenSection.ProtoReflect.Descriptor instead.
 func (*RosterOpenSection) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{116}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *RosterOpenSection) GetLabel() *RosterLabel {
@@ -7344,7 +7394,7 @@ type RosterOpenSectionExpanded struct {
 
 func (x *RosterOpenSectionExpanded) Reset() {
 	*x = RosterOpenSectionExpanded{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[117]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7356,7 +7406,7 @@ func (x *RosterOpenSectionExpanded) String() string {
 func (*RosterOpenSectionExpanded) ProtoMessage() {}
 
 func (x *RosterOpenSectionExpanded) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[117]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7369,7 +7419,7 @@ func (x *RosterOpenSectionExpanded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterOpenSectionExpanded.ProtoReflect.Descriptor instead.
 func (*RosterOpenSectionExpanded) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{117}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{118}
 }
 
 // A collapsed open-workspaces section. DELIBERATELY EMPTY: the arm is the fact.
@@ -7381,7 +7431,7 @@ type RosterOpenSectionCollapsed struct {
 
 func (x *RosterOpenSectionCollapsed) Reset() {
 	*x = RosterOpenSectionCollapsed{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[118]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7393,7 +7443,7 @@ func (x *RosterOpenSectionCollapsed) String() string {
 func (*RosterOpenSectionCollapsed) ProtoMessage() {}
 
 func (x *RosterOpenSectionCollapsed) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[118]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7406,7 +7456,7 @@ func (x *RosterOpenSectionCollapsed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterOpenSectionCollapsed.ProtoReflect.Descriptor instead.
 func (*RosterOpenSectionCollapsed) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{118}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{119}
 }
 
 // AN OPEN-SECTION COUNT: how many rows a part of the Open section lists, and
@@ -7436,7 +7486,7 @@ type RosterOpenCount struct {
 
 func (x *RosterOpenCount) Reset() {
 	*x = RosterOpenCount{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[119]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7448,7 +7498,7 @@ func (x *RosterOpenCount) String() string {
 func (*RosterOpenCount) ProtoMessage() {}
 
 func (x *RosterOpenCount) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[119]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7461,7 +7511,7 @@ func (x *RosterOpenCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterOpenCount.ProtoReflect.Descriptor instead.
 func (*RosterOpenCount) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{119}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *RosterOpenCount) GetWorkspaces() uint32 {
@@ -7498,7 +7548,7 @@ type RosterFoldHides struct {
 
 func (x *RosterFoldHides) Reset() {
 	*x = RosterFoldHides{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[120]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7510,7 +7560,7 @@ func (x *RosterFoldHides) String() string {
 func (*RosterFoldHides) ProtoMessage() {}
 
 func (x *RosterFoldHides) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[120]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7523,7 +7573,7 @@ func (x *RosterFoldHides) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterFoldHides.ProtoReflect.Descriptor instead.
 func (*RosterFoldHides) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{120}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *RosterFoldHides) GetWorkspaces() uint32 {
@@ -7543,7 +7593,7 @@ type RosterSubsectionKey struct {
 
 func (x *RosterSubsectionKey) Reset() {
 	*x = RosterSubsectionKey{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[121]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7555,7 +7605,7 @@ func (x *RosterSubsectionKey) String() string {
 func (*RosterSubsectionKey) ProtoMessage() {}
 
 func (x *RosterSubsectionKey) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[121]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7568,7 +7618,7 @@ func (x *RosterSubsectionKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterSubsectionKey.ProtoReflect.Descriptor instead.
 func (*RosterSubsectionKey) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{121}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *RosterSubsectionKey) GetSubsectionId() string {
@@ -7599,7 +7649,7 @@ type RosterRepoDivergence struct {
 
 func (x *RosterRepoDivergence) Reset() {
 	*x = RosterRepoDivergence{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[122]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7611,7 +7661,7 @@ func (x *RosterRepoDivergence) String() string {
 func (*RosterRepoDivergence) ProtoMessage() {}
 
 func (x *RosterRepoDivergence) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[122]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7624,7 +7674,7 @@ func (x *RosterRepoDivergence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRepoDivergence.ProtoReflect.Descriptor instead.
 func (*RosterRepoDivergence) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{122}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *RosterRepoDivergence) GetState() isRosterRepoDivergence_State {
@@ -7713,7 +7763,7 @@ type RosterRepoDivergencePending struct {
 
 func (x *RosterRepoDivergencePending) Reset() {
 	*x = RosterRepoDivergencePending{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[123]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7725,7 +7775,7 @@ func (x *RosterRepoDivergencePending) String() string {
 func (*RosterRepoDivergencePending) ProtoMessage() {}
 
 func (x *RosterRepoDivergencePending) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[123]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7738,7 +7788,7 @@ func (x *RosterRepoDivergencePending) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRepoDivergencePending.ProtoReflect.Descriptor instead.
 func (*RosterRepoDivergencePending) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{123}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{124}
 }
 
 // The primary branch counted against its upstream after a fresh fetch.
@@ -7758,7 +7808,7 @@ type RosterRepoDivergenceCounted struct {
 
 func (x *RosterRepoDivergenceCounted) Reset() {
 	*x = RosterRepoDivergenceCounted{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[124]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7770,7 +7820,7 @@ func (x *RosterRepoDivergenceCounted) String() string {
 func (*RosterRepoDivergenceCounted) ProtoMessage() {}
 
 func (x *RosterRepoDivergenceCounted) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[124]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7783,7 +7833,7 @@ func (x *RosterRepoDivergenceCounted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRepoDivergenceCounted.ProtoReflect.Descriptor instead.
 func (*RosterRepoDivergenceCounted) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{124}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *RosterRepoDivergenceCounted) GetBranch() string {
@@ -7825,7 +7875,7 @@ type RosterRepoDivergenceNoUpstream struct {
 
 func (x *RosterRepoDivergenceNoUpstream) Reset() {
 	*x = RosterRepoDivergenceNoUpstream{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[125]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7837,7 +7887,7 @@ func (x *RosterRepoDivergenceNoUpstream) String() string {
 func (*RosterRepoDivergenceNoUpstream) ProtoMessage() {}
 
 func (x *RosterRepoDivergenceNoUpstream) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[125]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7850,7 +7900,7 @@ func (x *RosterRepoDivergenceNoUpstream) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRepoDivergenceNoUpstream.ProtoReflect.Descriptor instead.
 func (*RosterRepoDivergenceNoUpstream) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{125}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *RosterRepoDivergenceNoUpstream) GetBranch() string {
@@ -7872,7 +7922,7 @@ type RosterRepoDivergenceFailed struct {
 
 func (x *RosterRepoDivergenceFailed) Reset() {
 	*x = RosterRepoDivergenceFailed{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[126]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7884,7 +7934,7 @@ func (x *RosterRepoDivergenceFailed) String() string {
 func (*RosterRepoDivergenceFailed) ProtoMessage() {}
 
 func (x *RosterRepoDivergenceFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[126]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7897,7 +7947,7 @@ func (x *RosterRepoDivergenceFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRepoDivergenceFailed.ProtoReflect.Descriptor instead.
 func (*RosterRepoDivergenceFailed) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{126}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{127}
 }
 
 func (x *RosterRepoDivergenceFailed) GetReason() string {
@@ -7918,7 +7968,7 @@ type RosterRepoKey struct {
 
 func (x *RosterRepoKey) Reset() {
 	*x = RosterRepoKey{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[127]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7930,7 +7980,7 @@ func (x *RosterRepoKey) String() string {
 func (*RosterRepoKey) ProtoMessage() {}
 
 func (x *RosterRepoKey) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[127]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7943,7 +7993,7 @@ func (x *RosterRepoKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRepoKey.ProtoReflect.Descriptor instead.
 func (*RosterRepoKey) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{127}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *RosterRepoKey) GetRepository() *v1.RepositoryRef {
@@ -8035,7 +8085,7 @@ type RosterMergedSection struct {
 
 func (x *RosterMergedSection) Reset() {
 	*x = RosterMergedSection{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[128]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8047,7 +8097,7 @@ func (x *RosterMergedSection) String() string {
 func (*RosterMergedSection) ProtoMessage() {}
 
 func (x *RosterMergedSection) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[128]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8060,7 +8110,7 @@ func (x *RosterMergedSection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterMergedSection.ProtoReflect.Descriptor instead.
 func (*RosterMergedSection) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{128}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{129}
 }
 
 func (x *RosterMergedSection) GetHeader() *RosterSectionHeader {
@@ -8186,7 +8236,7 @@ type RosterMergedSectionExpanded struct {
 
 func (x *RosterMergedSectionExpanded) Reset() {
 	*x = RosterMergedSectionExpanded{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[129]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8198,7 +8248,7 @@ func (x *RosterMergedSectionExpanded) String() string {
 func (*RosterMergedSectionExpanded) ProtoMessage() {}
 
 func (x *RosterMergedSectionExpanded) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[129]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8211,7 +8261,7 @@ func (x *RosterMergedSectionExpanded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterMergedSectionExpanded.ProtoReflect.Descriptor instead.
 func (*RosterMergedSectionExpanded) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{129}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{130}
 }
 
 // THE IDENTITY OF ONE SET OF MERGED WORKSPACES: the roster revision
@@ -8229,7 +8279,7 @@ type RosterMergedRevision struct {
 
 func (x *RosterMergedRevision) Reset() {
 	*x = RosterMergedRevision{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[130]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8241,7 +8291,7 @@ func (x *RosterMergedRevision) String() string {
 func (*RosterMergedRevision) ProtoMessage() {}
 
 func (x *RosterMergedRevision) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[130]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8254,7 +8304,7 @@ func (x *RosterMergedRevision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterMergedRevision.ProtoReflect.Descriptor instead.
 func (*RosterMergedRevision) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{130}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *RosterMergedRevision) GetRevision() uint64 {
@@ -8273,7 +8323,7 @@ type RosterMergedSectionCollapsed struct {
 
 func (x *RosterMergedSectionCollapsed) Reset() {
 	*x = RosterMergedSectionCollapsed{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[131]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8285,7 +8335,7 @@ func (x *RosterMergedSectionCollapsed) String() string {
 func (*RosterMergedSectionCollapsed) ProtoMessage() {}
 
 func (x *RosterMergedSectionCollapsed) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[131]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8298,7 +8348,7 @@ func (x *RosterMergedSectionCollapsed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterMergedSectionCollapsed.ProtoReflect.Descriptor instead.
 func (*RosterMergedSectionCollapsed) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{131}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{132}
 }
 
 // A Recently Merged section the page fits by its share of the rail. DELIBERATELY EMPTY: the
@@ -8311,7 +8361,7 @@ type RosterMergedSectionFitted struct {
 
 func (x *RosterMergedSectionFitted) Reset() {
 	*x = RosterMergedSectionFitted{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[132]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8323,7 +8373,7 @@ func (x *RosterMergedSectionFitted) String() string {
 func (*RosterMergedSectionFitted) ProtoMessage() {}
 
 func (x *RosterMergedSectionFitted) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[132]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8336,7 +8386,7 @@ func (x *RosterMergedSectionFitted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterMergedSectionFitted.ProtoReflect.Descriptor instead.
 func (*RosterMergedSectionFitted) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{132}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{133}
 }
 
 // A Recently Merged section sized by hand: its viewport shows this many of its first lines
@@ -8353,7 +8403,7 @@ type RosterMergedSectionSized struct {
 
 func (x *RosterMergedSectionSized) Reset() {
 	*x = RosterMergedSectionSized{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[133]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8365,7 +8415,7 @@ func (x *RosterMergedSectionSized) String() string {
 func (*RosterMergedSectionSized) ProtoMessage() {}
 
 func (x *RosterMergedSectionSized) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[133]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8378,7 +8428,7 @@ func (x *RosterMergedSectionSized) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterMergedSectionSized.ProtoReflect.Descriptor instead.
 func (*RosterMergedSectionSized) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{133}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{134}
 }
 
 func (x *RosterMergedSectionSized) GetLines() uint32 {
@@ -8414,7 +8464,7 @@ type RosterMergedRepoGroup struct {
 
 func (x *RosterMergedRepoGroup) Reset() {
 	*x = RosterMergedRepoGroup{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[134]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[135]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8426,7 +8476,7 @@ func (x *RosterMergedRepoGroup) String() string {
 func (*RosterMergedRepoGroup) ProtoMessage() {}
 
 func (x *RosterMergedRepoGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[134]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[135]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8439,7 +8489,7 @@ func (x *RosterMergedRepoGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterMergedRepoGroup.ProtoReflect.Descriptor instead.
 func (*RosterMergedRepoGroup) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{134}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{135}
 }
 
 func (x *RosterMergedRepoGroup) GetKey() *RosterRepoKey {
@@ -8486,7 +8536,7 @@ type RosterMergedRepoGroupSummary struct {
 
 func (x *RosterMergedRepoGroupSummary) Reset() {
 	*x = RosterMergedRepoGroupSummary{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[135]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[136]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8498,7 +8548,7 @@ func (x *RosterMergedRepoGroupSummary) String() string {
 func (*RosterMergedRepoGroupSummary) ProtoMessage() {}
 
 func (x *RosterMergedRepoGroupSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[135]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[136]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8511,7 +8561,7 @@ func (x *RosterMergedRepoGroupSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterMergedRepoGroupSummary.ProtoReflect.Descriptor instead.
 func (*RosterMergedRepoGroupSummary) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{135}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{136}
 }
 
 func (x *RosterMergedRepoGroupSummary) GetCount() *RosterMergedRepoGroupCount {
@@ -8545,7 +8595,7 @@ type RosterMergedRepoGroupCount struct {
 
 func (x *RosterMergedRepoGroupCount) Reset() {
 	*x = RosterMergedRepoGroupCount{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[136]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[137]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8557,7 +8607,7 @@ func (x *RosterMergedRepoGroupCount) String() string {
 func (*RosterMergedRepoGroupCount) ProtoMessage() {}
 
 func (x *RosterMergedRepoGroupCount) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[136]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[137]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8570,7 +8620,7 @@ func (x *RosterMergedRepoGroupCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterMergedRepoGroupCount.ProtoReflect.Descriptor instead.
 func (*RosterMergedRepoGroupCount) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{136}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{137}
 }
 
 func (x *RosterMergedRepoGroupCount) GetMerges() uint32 {
@@ -8591,7 +8641,7 @@ type RosterMergedRepoGroupLatest struct {
 
 func (x *RosterMergedRepoGroupLatest) Reset() {
 	*x = RosterMergedRepoGroupLatest{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[137]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[138]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8603,7 +8653,7 @@ func (x *RosterMergedRepoGroupLatest) String() string {
 func (*RosterMergedRepoGroupLatest) ProtoMessage() {}
 
 func (x *RosterMergedRepoGroupLatest) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[137]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[138]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8616,7 +8666,7 @@ func (x *RosterMergedRepoGroupLatest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterMergedRepoGroupLatest.ProtoReflect.Descriptor instead.
 func (*RosterMergedRepoGroupLatest) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{137}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{138}
 }
 
 func (x *RosterMergedRepoGroupLatest) GetMergedAtMs() int64 {
@@ -8642,7 +8692,7 @@ type RosterMergedRepoGroupRecentMerge struct {
 
 func (x *RosterMergedRepoGroupRecentMerge) Reset() {
 	*x = RosterMergedRepoGroupRecentMerge{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[138]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[139]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8654,7 +8704,7 @@ func (x *RosterMergedRepoGroupRecentMerge) String() string {
 func (*RosterMergedRepoGroupRecentMerge) ProtoMessage() {}
 
 func (x *RosterMergedRepoGroupRecentMerge) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[138]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[139]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8667,7 +8717,7 @@ func (x *RosterMergedRepoGroupRecentMerge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterMergedRepoGroupRecentMerge.ProtoReflect.Descriptor instead.
 func (*RosterMergedRepoGroupRecentMerge) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{138}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{139}
 }
 
 func (x *RosterMergedRepoGroupRecentMerge) GetMergedAtMs() int64 {
@@ -8695,7 +8745,7 @@ type RosterMergedRepoGroupHeader struct {
 
 func (x *RosterMergedRepoGroupHeader) Reset() {
 	*x = RosterMergedRepoGroupHeader{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[139]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[140]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8707,7 +8757,7 @@ func (x *RosterMergedRepoGroupHeader) String() string {
 func (*RosterMergedRepoGroupHeader) ProtoMessage() {}
 
 func (x *RosterMergedRepoGroupHeader) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[139]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[140]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8720,7 +8770,7 @@ func (x *RosterMergedRepoGroupHeader) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterMergedRepoGroupHeader.ProtoReflect.Descriptor instead.
 func (*RosterMergedRepoGroupHeader) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{139}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{140}
 }
 
 func (x *RosterMergedRepoGroupHeader) GetLabel() *RosterLabel {
@@ -8781,7 +8831,7 @@ type RosterBacklogSection struct {
 
 func (x *RosterBacklogSection) Reset() {
 	*x = RosterBacklogSection{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[140]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[141]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8793,7 +8843,7 @@ func (x *RosterBacklogSection) String() string {
 func (*RosterBacklogSection) ProtoMessage() {}
 
 func (x *RosterBacklogSection) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[140]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[141]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8806,7 +8856,7 @@ func (x *RosterBacklogSection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterBacklogSection.ProtoReflect.Descriptor instead.
 func (*RosterBacklogSection) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{140}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{141}
 }
 
 func (x *RosterBacklogSection) GetHeader() *RosterSectionHeader {
@@ -8933,7 +8983,7 @@ type RosterBacklogSpaces struct {
 
 func (x *RosterBacklogSpaces) Reset() {
 	*x = RosterBacklogSpaces{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[141]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[142]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8945,7 +8995,7 @@ func (x *RosterBacklogSpaces) String() string {
 func (*RosterBacklogSpaces) ProtoMessage() {}
 
 func (x *RosterBacklogSpaces) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[141]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[142]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8958,7 +9008,7 @@ func (x *RosterBacklogSpaces) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterBacklogSpaces.ProtoReflect.Descriptor instead.
 func (*RosterBacklogSpaces) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{141}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{142}
 }
 
 func (x *RosterBacklogSpaces) GetRepositories() []*RosterBacklogRepository {
@@ -8989,7 +9039,7 @@ type RosterBacklogRepository struct {
 
 func (x *RosterBacklogRepository) Reset() {
 	*x = RosterBacklogRepository{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[142]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[143]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9001,7 +9051,7 @@ func (x *RosterBacklogRepository) String() string {
 func (*RosterBacklogRepository) ProtoMessage() {}
 
 func (x *RosterBacklogRepository) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[142]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[143]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9014,7 +9064,7 @@ func (x *RosterBacklogRepository) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterBacklogRepository.ProtoReflect.Descriptor instead.
 func (*RosterBacklogRepository) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{142}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{143}
 }
 
 func (x *RosterBacklogRepository) GetHeader() *RosterBacklogRepositoryHeader {
@@ -9051,7 +9101,7 @@ type RosterBacklogRepositoryHeader struct {
 
 func (x *RosterBacklogRepositoryHeader) Reset() {
 	*x = RosterBacklogRepositoryHeader{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[143]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[144]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9063,7 +9113,7 @@ func (x *RosterBacklogRepositoryHeader) String() string {
 func (*RosterBacklogRepositoryHeader) ProtoMessage() {}
 
 func (x *RosterBacklogRepositoryHeader) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[143]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[144]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9076,7 +9126,7 @@ func (x *RosterBacklogRepositoryHeader) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterBacklogRepositoryHeader.ProtoReflect.Descriptor instead.
 func (*RosterBacklogRepositoryHeader) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{143}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{144}
 }
 
 func (x *RosterBacklogRepositoryHeader) GetKey() *RosterRepoKey {
@@ -9104,7 +9154,7 @@ type RosterBacklogRepositoryName struct {
 
 func (x *RosterBacklogRepositoryName) Reset() {
 	*x = RosterBacklogRepositoryName{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[144]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[145]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9116,7 +9166,7 @@ func (x *RosterBacklogRepositoryName) String() string {
 func (*RosterBacklogRepositoryName) ProtoMessage() {}
 
 func (x *RosterBacklogRepositoryName) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[144]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[145]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9129,7 +9179,7 @@ func (x *RosterBacklogRepositoryName) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterBacklogRepositoryName.ProtoReflect.Descriptor instead.
 func (*RosterBacklogRepositoryName) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{144}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{145}
 }
 
 func (x *RosterBacklogRepositoryName) GetText() string {
@@ -9152,7 +9202,7 @@ type RosterBacklogSubsection struct {
 
 func (x *RosterBacklogSubsection) Reset() {
 	*x = RosterBacklogSubsection{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[145]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[146]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9164,7 +9214,7 @@ func (x *RosterBacklogSubsection) String() string {
 func (*RosterBacklogSubsection) ProtoMessage() {}
 
 func (x *RosterBacklogSubsection) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[145]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[146]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9177,7 +9227,7 @@ func (x *RosterBacklogSubsection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterBacklogSubsection.ProtoReflect.Descriptor instead.
 func (*RosterBacklogSubsection) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{145}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{146}
 }
 
 func (x *RosterBacklogSubsection) GetHeader() *RosterBacklogSubsectionHeader {
@@ -9216,7 +9266,7 @@ type RosterBacklogSubsectionHeader struct {
 
 func (x *RosterBacklogSubsectionHeader) Reset() {
 	*x = RosterBacklogSubsectionHeader{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[146]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[147]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9228,7 +9278,7 @@ func (x *RosterBacklogSubsectionHeader) String() string {
 func (*RosterBacklogSubsectionHeader) ProtoMessage() {}
 
 func (x *RosterBacklogSubsectionHeader) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[146]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[147]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9241,7 +9291,7 @@ func (x *RosterBacklogSubsectionHeader) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterBacklogSubsectionHeader.ProtoReflect.Descriptor instead.
 func (*RosterBacklogSubsectionHeader) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{146}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{147}
 }
 
 func (x *RosterBacklogSubsectionHeader) GetName() *RosterBacklogSubsectionName {
@@ -9313,7 +9363,7 @@ type RosterBacklogSubsectionName struct {
 
 func (x *RosterBacklogSubsectionName) Reset() {
 	*x = RosterBacklogSubsectionName{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[147]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[148]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9325,7 +9375,7 @@ func (x *RosterBacklogSubsectionName) String() string {
 func (*RosterBacklogSubsectionName) ProtoMessage() {}
 
 func (x *RosterBacklogSubsectionName) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[147]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[148]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9338,7 +9388,7 @@ func (x *RosterBacklogSubsectionName) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterBacklogSubsectionName.ProtoReflect.Descriptor instead.
 func (*RosterBacklogSubsectionName) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{147}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{148}
 }
 
 func (x *RosterBacklogSubsectionName) GetText() string {
@@ -9358,7 +9408,7 @@ type RosterBacklogSubsectionKindSubsection struct {
 
 func (x *RosterBacklogSubsectionKindSubsection) Reset() {
 	*x = RosterBacklogSubsectionKindSubsection{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[148]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[149]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9370,7 +9420,7 @@ func (x *RosterBacklogSubsectionKindSubsection) String() string {
 func (*RosterBacklogSubsectionKindSubsection) ProtoMessage() {}
 
 func (x *RosterBacklogSubsectionKindSubsection) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[148]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[149]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9383,7 +9433,7 @@ func (x *RosterBacklogSubsectionKindSubsection) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use RosterBacklogSubsectionKindSubsection.ProtoReflect.Descriptor instead.
 func (*RosterBacklogSubsectionKindSubsection) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{148}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{149}
 }
 
 // The repository's built-in one-shots space. DELIBERATELY EMPTY: the arm is
@@ -9396,7 +9446,7 @@ type RosterBacklogSubsectionKindOneShots struct {
 
 func (x *RosterBacklogSubsectionKindOneShots) Reset() {
 	*x = RosterBacklogSubsectionKindOneShots{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[149]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[150]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9408,7 +9458,7 @@ func (x *RosterBacklogSubsectionKindOneShots) String() string {
 func (*RosterBacklogSubsectionKindOneShots) ProtoMessage() {}
 
 func (x *RosterBacklogSubsectionKindOneShots) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[149]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[150]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9421,7 +9471,7 @@ func (x *RosterBacklogSubsectionKindOneShots) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use RosterBacklogSubsectionKindOneShots.ProtoReflect.Descriptor instead.
 func (*RosterBacklogSubsectionKindOneShots) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{149}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{150}
 }
 
 // How many backlogged workspaces a subsection's group holds.
@@ -9436,7 +9486,7 @@ type RosterBacklogSubsectionCount struct {
 
 func (x *RosterBacklogSubsectionCount) Reset() {
 	*x = RosterBacklogSubsectionCount{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[150]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[151]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9448,7 +9498,7 @@ func (x *RosterBacklogSubsectionCount) String() string {
 func (*RosterBacklogSubsectionCount) ProtoMessage() {}
 
 func (x *RosterBacklogSubsectionCount) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[150]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[151]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9461,7 +9511,7 @@ func (x *RosterBacklogSubsectionCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterBacklogSubsectionCount.ProtoReflect.Descriptor instead.
 func (*RosterBacklogSubsectionCount) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{150}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{151}
 }
 
 func (x *RosterBacklogSubsectionCount) GetMembers() uint32 {
@@ -9480,7 +9530,7 @@ type RosterBacklogSectionExpanded struct {
 
 func (x *RosterBacklogSectionExpanded) Reset() {
 	*x = RosterBacklogSectionExpanded{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[151]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[152]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9492,7 +9542,7 @@ func (x *RosterBacklogSectionExpanded) String() string {
 func (*RosterBacklogSectionExpanded) ProtoMessage() {}
 
 func (x *RosterBacklogSectionExpanded) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[151]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[152]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9505,7 +9555,7 @@ func (x *RosterBacklogSectionExpanded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterBacklogSectionExpanded.ProtoReflect.Descriptor instead.
 func (*RosterBacklogSectionExpanded) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{151}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{152}
 }
 
 // A collapsed backlog. DELIBERATELY EMPTY: the arm is the fact.
@@ -9517,7 +9567,7 @@ type RosterBacklogSectionCollapsed struct {
 
 func (x *RosterBacklogSectionCollapsed) Reset() {
 	*x = RosterBacklogSectionCollapsed{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[152]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[153]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9529,7 +9579,7 @@ func (x *RosterBacklogSectionCollapsed) String() string {
 func (*RosterBacklogSectionCollapsed) ProtoMessage() {}
 
 func (x *RosterBacklogSectionCollapsed) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[152]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[153]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9542,7 +9592,7 @@ func (x *RosterBacklogSectionCollapsed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterBacklogSectionCollapsed.ProtoReflect.Descriptor instead.
 func (*RosterBacklogSectionCollapsed) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{152}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{153}
 }
 
 // A Backlog section the page fits by its share of the rail. DELIBERATELY EMPTY: the
@@ -9555,7 +9605,7 @@ type RosterBacklogSectionFitted struct {
 
 func (x *RosterBacklogSectionFitted) Reset() {
 	*x = RosterBacklogSectionFitted{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[153]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[154]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9567,7 +9617,7 @@ func (x *RosterBacklogSectionFitted) String() string {
 func (*RosterBacklogSectionFitted) ProtoMessage() {}
 
 func (x *RosterBacklogSectionFitted) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[153]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[154]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9580,7 +9630,7 @@ func (x *RosterBacklogSectionFitted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterBacklogSectionFitted.ProtoReflect.Descriptor instead.
 func (*RosterBacklogSectionFitted) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{153}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{154}
 }
 
 // A Backlog section sized by hand: its viewport shows this many of its first lines
@@ -9597,7 +9647,7 @@ type RosterBacklogSectionSized struct {
 
 func (x *RosterBacklogSectionSized) Reset() {
 	*x = RosterBacklogSectionSized{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[154]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[155]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9609,7 +9659,7 @@ func (x *RosterBacklogSectionSized) String() string {
 func (*RosterBacklogSectionSized) ProtoMessage() {}
 
 func (x *RosterBacklogSectionSized) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[154]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[155]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9622,7 +9672,7 @@ func (x *RosterBacklogSectionSized) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterBacklogSectionSized.ProtoReflect.Descriptor instead.
 func (*RosterBacklogSectionSized) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{154}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{155}
 }
 
 func (x *RosterBacklogSectionSized) GetLines() uint32 {
@@ -9653,7 +9703,7 @@ type RosterSectionHeader struct {
 
 func (x *RosterSectionHeader) Reset() {
 	*x = RosterSectionHeader{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[155]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[156]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9665,7 +9715,7 @@ func (x *RosterSectionHeader) String() string {
 func (*RosterSectionHeader) ProtoMessage() {}
 
 func (x *RosterSectionHeader) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[155]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[156]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9678,7 +9728,7 @@ func (x *RosterSectionHeader) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterSectionHeader.ProtoReflect.Descriptor instead.
 func (*RosterSectionHeader) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{155}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{156}
 }
 
 func (x *RosterSectionHeader) GetLabel() *RosterLabel {
@@ -9707,7 +9757,7 @@ type RosterSectionCount struct {
 
 func (x *RosterSectionCount) Reset() {
 	*x = RosterSectionCount{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[156]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[157]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9719,7 +9769,7 @@ func (x *RosterSectionCount) String() string {
 func (*RosterSectionCount) ProtoMessage() {}
 
 func (x *RosterSectionCount) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[156]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[157]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9732,7 +9782,7 @@ func (x *RosterSectionCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterSectionCount.ProtoReflect.Descriptor instead.
 func (*RosterSectionCount) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{156}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{157}
 }
 
 func (x *RosterSectionCount) GetWorkspaces() uint32 {
@@ -9753,7 +9803,7 @@ type RosterLabel struct {
 
 func (x *RosterLabel) Reset() {
 	*x = RosterLabel{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[157]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[158]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9765,7 +9815,7 @@ func (x *RosterLabel) String() string {
 func (*RosterLabel) ProtoMessage() {}
 
 func (x *RosterLabel) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[157]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[158]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9778,7 +9828,7 @@ func (x *RosterLabel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterLabel.ProtoReflect.Descriptor instead.
 func (*RosterLabel) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{157}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{158}
 }
 
 func (x *RosterLabel) GetText() string {
@@ -9879,6 +9929,10 @@ type RosterRow struct {
 	// as a one-shot, for the workspace's whole life, absent for every other
 	// workspace. See RosterRowOneShot, which carries the mark's whole contract.
 	OneShot *RosterRowOneShot `protobuf:"bytes,59,opt,name=one_shot,json=oneShot,proto3,oneof" json:"one_shot,omitempty"`
+	// The row's ONE-SHOTS MEMBER marker: present exactly while the row is drawn
+	// inside its repository's one-shots space, absent for every other row. See
+	// RosterRowOneShotsMember, which carries the marker's whole contract.
+	OneShotsMember *RosterRowOneShotsMember `protobuf:"bytes,86,opt,name=one_shots_member,json=oneShotsMember,proto3,oneof" json:"one_shots_member,omitempty"`
 	// The row's OPENING marker: present while the editor is opening this
 	// workspace. See RosterRowOpening, which carries the marker's whole
 	// contract.
@@ -9996,7 +10050,7 @@ type RosterRow struct {
 
 func (x *RosterRow) Reset() {
 	*x = RosterRow{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[158]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[159]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10008,7 +10062,7 @@ func (x *RosterRow) String() string {
 func (*RosterRow) ProtoMessage() {}
 
 func (x *RosterRow) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[158]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[159]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10021,7 +10075,7 @@ func (x *RosterRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRow.ProtoReflect.Descriptor instead.
 func (*RosterRow) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{158}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{159}
 }
 
 func (x *RosterRow) GetWorkspace() *RosterRowWorkspace {
@@ -10125,6 +10179,13 @@ func (x *RosterRow) GetDetachedLive() *RosterRowDetachedLive {
 func (x *RosterRow) GetOneShot() *RosterRowOneShot {
 	if x != nil {
 		return x.OneShot
+	}
+	return nil
+}
+
+func (x *RosterRow) GetOneShotsMember() *RosterRowOneShotsMember {
+	if x != nil {
+		return x.OneShotsMember
 	}
 	return nil
 }
@@ -10891,7 +10952,7 @@ type RosterRowWorkspace struct {
 
 func (x *RosterRowWorkspace) Reset() {
 	*x = RosterRowWorkspace{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[159]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[160]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10903,7 +10964,7 @@ func (x *RosterRowWorkspace) String() string {
 func (*RosterRowWorkspace) ProtoMessage() {}
 
 func (x *RosterRowWorkspace) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[159]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[160]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10916,7 +10977,7 @@ func (x *RosterRowWorkspace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowWorkspace.ProtoReflect.Descriptor instead.
 func (*RosterRowWorkspace) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{159}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{160}
 }
 
 func (x *RosterRowWorkspace) GetWorkspace() *v1.WorkspaceRef {
@@ -10937,7 +10998,7 @@ type RosterRowRepository struct {
 
 func (x *RosterRowRepository) Reset() {
 	*x = RosterRowRepository{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[160]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[161]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10949,7 +11010,7 @@ func (x *RosterRowRepository) String() string {
 func (*RosterRowRepository) ProtoMessage() {}
 
 func (x *RosterRowRepository) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[160]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[161]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10962,7 +11023,7 @@ func (x *RosterRowRepository) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowRepository.ProtoReflect.Descriptor instead.
 func (*RosterRowRepository) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{160}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{161}
 }
 
 func (x *RosterRowRepository) GetName() string {
@@ -10989,7 +11050,7 @@ type RosterRowName struct {
 
 func (x *RosterRowName) Reset() {
 	*x = RosterRowName{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[161]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[162]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11001,7 +11062,7 @@ func (x *RosterRowName) String() string {
 func (*RosterRowName) ProtoMessage() {}
 
 func (x *RosterRowName) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[161]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[162]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11014,7 +11075,7 @@ func (x *RosterRowName) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowName.ProtoReflect.Descriptor instead.
 func (*RosterRowName) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{161}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{162}
 }
 
 func (x *RosterRowName) GetText() string {
@@ -11055,7 +11116,7 @@ type RosterRowLastSelected struct {
 
 func (x *RosterRowLastSelected) Reset() {
 	*x = RosterRowLastSelected{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[162]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[163]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11067,7 +11128,7 @@ func (x *RosterRowLastSelected) String() string {
 func (*RosterRowLastSelected) ProtoMessage() {}
 
 func (x *RosterRowLastSelected) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[162]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[163]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11080,7 +11141,7 @@ func (x *RosterRowLastSelected) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowLastSelected.ProtoReflect.Descriptor instead.
 func (*RosterRowLastSelected) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{162}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{163}
 }
 
 func (x *RosterRowLastSelected) GetAtMs() int64 {
@@ -11116,7 +11177,7 @@ type RosterRowLastInteracted struct {
 
 func (x *RosterRowLastInteracted) Reset() {
 	*x = RosterRowLastInteracted{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[163]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[164]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11128,7 +11189,7 @@ func (x *RosterRowLastInteracted) String() string {
 func (*RosterRowLastInteracted) ProtoMessage() {}
 
 func (x *RosterRowLastInteracted) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[163]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[164]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11141,7 +11202,7 @@ func (x *RosterRowLastInteracted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowLastInteracted.ProtoReflect.Descriptor instead.
 func (*RosterRowLastInteracted) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{163}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{164}
 }
 
 func (x *RosterRowLastInteracted) GetAtMs() int64 {
@@ -11181,7 +11242,7 @@ type RosterRowLastTurnEnded struct {
 
 func (x *RosterRowLastTurnEnded) Reset() {
 	*x = RosterRowLastTurnEnded{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[164]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[165]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11193,7 +11254,7 @@ func (x *RosterRowLastTurnEnded) String() string {
 func (*RosterRowLastTurnEnded) ProtoMessage() {}
 
 func (x *RosterRowLastTurnEnded) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[164]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[165]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11206,7 +11267,7 @@ func (x *RosterRowLastTurnEnded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowLastTurnEnded.ProtoReflect.Descriptor instead.
 func (*RosterRowLastTurnEnded) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{164}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{165}
 }
 
 func (x *RosterRowLastTurnEnded) GetAtMs() int64 {
@@ -11243,7 +11304,7 @@ type RosterRowLastTurnBoundary struct {
 
 func (x *RosterRowLastTurnBoundary) Reset() {
 	*x = RosterRowLastTurnBoundary{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[165]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[166]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11255,7 +11316,7 @@ func (x *RosterRowLastTurnBoundary) String() string {
 func (*RosterRowLastTurnBoundary) ProtoMessage() {}
 
 func (x *RosterRowLastTurnBoundary) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[165]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[166]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11268,7 +11329,7 @@ func (x *RosterRowLastTurnBoundary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowLastTurnBoundary.ProtoReflect.Descriptor instead.
 func (*RosterRowLastTurnBoundary) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{165}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{166}
 }
 
 func (x *RosterRowLastTurnBoundary) GetAtMs() int64 {
@@ -11298,7 +11359,7 @@ type RosterRowLastTurnStarted struct {
 
 func (x *RosterRowLastTurnStarted) Reset() {
 	*x = RosterRowLastTurnStarted{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[166]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[167]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11310,7 +11371,7 @@ func (x *RosterRowLastTurnStarted) String() string {
 func (*RosterRowLastTurnStarted) ProtoMessage() {}
 
 func (x *RosterRowLastTurnStarted) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[166]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[167]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11323,7 +11384,7 @@ func (x *RosterRowLastTurnStarted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowLastTurnStarted.ProtoReflect.Descriptor instead.
 func (*RosterRowLastTurnStarted) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{166}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{167}
 }
 
 func (x *RosterRowLastTurnStarted) GetAtMs() int64 {
@@ -11367,7 +11428,7 @@ type RosterRowClosure struct {
 
 func (x *RosterRowClosure) Reset() {
 	*x = RosterRowClosure{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[167]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[168]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11379,7 +11440,7 @@ func (x *RosterRowClosure) String() string {
 func (*RosterRowClosure) ProtoMessage() {}
 
 func (x *RosterRowClosure) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[167]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[168]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11392,7 +11453,7 @@ func (x *RosterRowClosure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowClosure.ProtoReflect.Descriptor instead.
 func (*RosterRowClosure) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{167}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{168}
 }
 
 func (x *RosterRowClosure) GetAtMs() int64 {
@@ -11506,7 +11567,7 @@ type RosterRowLastUpdated struct {
 
 func (x *RosterRowLastUpdated) Reset() {
 	*x = RosterRowLastUpdated{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[168]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[169]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11518,7 +11579,7 @@ func (x *RosterRowLastUpdated) String() string {
 func (*RosterRowLastUpdated) ProtoMessage() {}
 
 func (x *RosterRowLastUpdated) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[168]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[169]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11531,7 +11592,7 @@ func (x *RosterRowLastUpdated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowLastUpdated.ProtoReflect.Descriptor instead.
 func (*RosterRowLastUpdated) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{168}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{169}
 }
 
 func (x *RosterRowLastUpdated) GetAtMs() int64 {
@@ -11550,7 +11611,7 @@ type RosterRowClosureByUser struct {
 
 func (x *RosterRowClosureByUser) Reset() {
 	*x = RosterRowClosureByUser{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[169]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[170]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11562,7 +11623,7 @@ func (x *RosterRowClosureByUser) String() string {
 func (*RosterRowClosureByUser) ProtoMessage() {}
 
 func (x *RosterRowClosureByUser) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[169]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[170]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11575,7 +11636,7 @@ func (x *RosterRowClosureByUser) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowClosureByUser.ProtoReflect.Descriptor instead.
 func (*RosterRowClosureByUser) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{169}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{170}
 }
 
 // An agent closed the workspace. DELIBERATELY EMPTY: the arm is the fact.
@@ -11587,7 +11648,7 @@ type RosterRowClosureByAgent struct {
 
 func (x *RosterRowClosureByAgent) Reset() {
 	*x = RosterRowClosureByAgent{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[170]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[171]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11599,7 +11660,7 @@ func (x *RosterRowClosureByAgent) String() string {
 func (*RosterRowClosureByAgent) ProtoMessage() {}
 
 func (x *RosterRowClosureByAgent) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[170]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[171]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11612,7 +11673,7 @@ func (x *RosterRowClosureByAgent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowClosureByAgent.ProtoReflect.Descriptor instead.
 func (*RosterRowClosureByAgent) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{170}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{171}
 }
 
 // The workspace's merge closed it. DELIBERATELY EMPTY: the arm is the fact.
@@ -11624,7 +11685,7 @@ type RosterRowClosureByMerge struct {
 
 func (x *RosterRowClosureByMerge) Reset() {
 	*x = RosterRowClosureByMerge{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[171]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[172]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11636,7 +11697,7 @@ func (x *RosterRowClosureByMerge) String() string {
 func (*RosterRowClosureByMerge) ProtoMessage() {}
 
 func (x *RosterRowClosureByMerge) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[171]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[172]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11649,7 +11710,7 @@ func (x *RosterRowClosureByMerge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowClosureByMerge.ProtoReflect.Descriptor instead.
 func (*RosterRowClosureByMerge) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{171}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{172}
 }
 
 // The daemon closed the workspace unasked. DELIBERATELY EMPTY: the arm is the
@@ -11662,7 +11723,7 @@ type RosterRowClosureByDaemon struct {
 
 func (x *RosterRowClosureByDaemon) Reset() {
 	*x = RosterRowClosureByDaemon{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[172]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[173]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11674,7 +11735,7 @@ func (x *RosterRowClosureByDaemon) String() string {
 func (*RosterRowClosureByDaemon) ProtoMessage() {}
 
 func (x *RosterRowClosureByDaemon) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[172]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[173]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11687,7 +11748,7 @@ func (x *RosterRowClosureByDaemon) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowClosureByDaemon.ProtoReflect.Descriptor instead.
 func (*RosterRowClosureByDaemon) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{172}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{173}
 }
 
 // The row's selected-workspace highlight.
@@ -11700,7 +11761,7 @@ type RosterRowCurrent struct {
 
 func (x *RosterRowCurrent) Reset() {
 	*x = RosterRowCurrent{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[173]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[174]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11712,7 +11773,7 @@ func (x *RosterRowCurrent) String() string {
 func (*RosterRowCurrent) ProtoMessage() {}
 
 func (x *RosterRowCurrent) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[173]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[174]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11725,7 +11786,7 @@ func (x *RosterRowCurrent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowCurrent.ProtoReflect.Descriptor instead.
 func (*RosterRowCurrent) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{173}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{174}
 }
 
 func (x *RosterRowCurrent) GetCurrent() bool {
@@ -11781,7 +11842,7 @@ type RosterRowWhen struct {
 
 func (x *RosterRowWhen) Reset() {
 	*x = RosterRowWhen{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[174]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[175]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11793,7 +11854,7 @@ func (x *RosterRowWhen) String() string {
 func (*RosterRowWhen) ProtoMessage() {}
 
 func (x *RosterRowWhen) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[174]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[175]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11806,7 +11867,7 @@ func (x *RosterRowWhen) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowWhen.ProtoReflect.Descriptor instead.
 func (*RosterRowWhen) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{174}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{175}
 }
 
 func (x *RosterRowWhen) GetShown() isRosterRowWhen_Shown {
@@ -11913,7 +11974,7 @@ type RosterRowWhenBacklogged struct {
 
 func (x *RosterRowWhenBacklogged) Reset() {
 	*x = RosterRowWhenBacklogged{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[175]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[176]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11925,7 +11986,7 @@ func (x *RosterRowWhenBacklogged) String() string {
 func (*RosterRowWhenBacklogged) ProtoMessage() {}
 
 func (x *RosterRowWhenBacklogged) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[175]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[176]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11938,7 +11999,7 @@ func (x *RosterRowWhenBacklogged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowWhenBacklogged.ProtoReflect.Descriptor instead.
 func (*RosterRowWhenBacklogged) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{175}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{176}
 }
 
 func (x *RosterRowWhenBacklogged) GetAtMs() int64 {
@@ -11967,7 +12028,7 @@ type RosterRowWhenBackloggedCache struct {
 
 func (x *RosterRowWhenBackloggedCache) Reset() {
 	*x = RosterRowWhenBackloggedCache{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[176]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[177]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11979,7 +12040,7 @@ func (x *RosterRowWhenBackloggedCache) String() string {
 func (*RosterRowWhenBackloggedCache) ProtoMessage() {}
 
 func (x *RosterRowWhenBackloggedCache) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[176]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[177]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11992,7 +12053,7 @@ func (x *RosterRowWhenBackloggedCache) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowWhenBackloggedCache.ProtoReflect.Descriptor instead.
 func (*RosterRowWhenBackloggedCache) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{176}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{177}
 }
 
 func (x *RosterRowWhenBackloggedCache) GetLapsesAtMs() int64 {
@@ -12012,7 +12073,7 @@ type RosterRowWhenMerged struct {
 
 func (x *RosterRowWhenMerged) Reset() {
 	*x = RosterRowWhenMerged{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[177]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[178]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12024,7 +12085,7 @@ func (x *RosterRowWhenMerged) String() string {
 func (*RosterRowWhenMerged) ProtoMessage() {}
 
 func (x *RosterRowWhenMerged) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[177]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[178]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12037,7 +12098,7 @@ func (x *RosterRowWhenMerged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowWhenMerged.ProtoReflect.Descriptor instead.
 func (*RosterRowWhenMerged) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{177}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{178}
 }
 
 func (x *RosterRowWhenMerged) GetAtMs() int64 {
@@ -12060,7 +12121,7 @@ type RosterRowWhenTurnRunning struct {
 
 func (x *RosterRowWhenTurnRunning) Reset() {
 	*x = RosterRowWhenTurnRunning{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[178]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[179]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12072,7 +12133,7 @@ func (x *RosterRowWhenTurnRunning) String() string {
 func (*RosterRowWhenTurnRunning) ProtoMessage() {}
 
 func (x *RosterRowWhenTurnRunning) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[178]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[179]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12085,7 +12146,7 @@ func (x *RosterRowWhenTurnRunning) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowWhenTurnRunning.ProtoReflect.Descriptor instead.
 func (*RosterRowWhenTurnRunning) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{178}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{179}
 }
 
 func (x *RosterRowWhenTurnRunning) GetStartedAtMs() int64 {
@@ -12111,7 +12172,7 @@ type RosterRowWhenNoTurnRunning struct {
 
 func (x *RosterRowWhenNoTurnRunning) Reset() {
 	*x = RosterRowWhenNoTurnRunning{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[179]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[180]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12123,7 +12184,7 @@ func (x *RosterRowWhenNoTurnRunning) String() string {
 func (*RosterRowWhenNoTurnRunning) ProtoMessage() {}
 
 func (x *RosterRowWhenNoTurnRunning) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[179]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[180]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12136,7 +12197,7 @@ func (x *RosterRowWhenNoTurnRunning) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowWhenNoTurnRunning.ProtoReflect.Descriptor instead.
 func (*RosterRowWhenNoTurnRunning) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{179}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{180}
 }
 
 func (x *RosterRowWhenNoTurnRunning) GetLastTurnEndedAtMs() int64 {
@@ -12161,7 +12222,7 @@ type RosterRowWhenSyncMerging struct {
 
 func (x *RosterRowWhenSyncMerging) Reset() {
 	*x = RosterRowWhenSyncMerging{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[180]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[181]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12173,7 +12234,7 @@ func (x *RosterRowWhenSyncMerging) String() string {
 func (*RosterRowWhenSyncMerging) ProtoMessage() {}
 
 func (x *RosterRowWhenSyncMerging) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[180]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[181]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12186,7 +12247,7 @@ func (x *RosterRowWhenSyncMerging) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowWhenSyncMerging.ProtoReflect.Descriptor instead.
 func (*RosterRowWhenSyncMerging) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{180}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{181}
 }
 
 func (x *RosterRowWhenSyncMerging) GetStartedAtMs() int64 {
@@ -12213,7 +12274,7 @@ type RosterRowQueue struct {
 
 func (x *RosterRowQueue) Reset() {
 	*x = RosterRowQueue{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[181]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[182]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12225,7 +12286,7 @@ func (x *RosterRowQueue) String() string {
 func (*RosterRowQueue) ProtoMessage() {}
 
 func (x *RosterRowQueue) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[181]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[182]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12238,7 +12299,7 @@ func (x *RosterRowQueue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowQueue.ProtoReflect.Descriptor instead.
 func (*RosterRowQueue) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{181}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{182}
 }
 
 func (x *RosterRowQueue) GetStanding() isRosterRowQueue_Standing {
@@ -12335,7 +12396,7 @@ type RosterRowQueueWaiting struct {
 
 func (x *RosterRowQueueWaiting) Reset() {
 	*x = RosterRowQueueWaiting{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[182]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[183]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12347,7 +12408,7 @@ func (x *RosterRowQueueWaiting) String() string {
 func (*RosterRowQueueWaiting) ProtoMessage() {}
 
 func (x *RosterRowQueueWaiting) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[182]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[183]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12360,7 +12421,7 @@ func (x *RosterRowQueueWaiting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowQueueWaiting.ProtoReflect.Descriptor instead.
 func (*RosterRowQueueWaiting) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{182}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{183}
 }
 
 func (x *RosterRowQueueWaiting) GetPlace() *RosterRowQueuePlace {
@@ -12383,7 +12444,7 @@ type RosterRowQueuePlace struct {
 
 func (x *RosterRowQueuePlace) Reset() {
 	*x = RosterRowQueuePlace{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[183]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[184]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12395,7 +12456,7 @@ func (x *RosterRowQueuePlace) String() string {
 func (*RosterRowQueuePlace) ProtoMessage() {}
 
 func (x *RosterRowQueuePlace) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[183]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[184]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12408,7 +12469,7 @@ func (x *RosterRowQueuePlace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowQueuePlace.ProtoReflect.Descriptor instead.
 func (*RosterRowQueuePlace) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{183}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{184}
 }
 
 func (x *RosterRowQueuePlace) GetNumber() uint32 {
@@ -12422,14 +12483,18 @@ func (x *RosterRowQueuePlace) GetNumber() uint32 {
 type RosterRowQueueActive struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The step the merge stands on, as one word.
-	Word          *RosterRowQueueWord `protobuf:"bytes,1,opt,name=word,proto3" json:"word,omitempty"`
+	Word *RosterRowQueueWord `protobuf:"bytes,1,opt,name=word,proto3" json:"word,omitempty"`
+	// The status the member's own session stands on beneath its merge. See
+	// RosterRowQueueSessionStatus, which carries the field's whole contract.
+	// UNSET from a daemon that resolves none.
+	Session       *RosterRowQueueSessionStatus `protobuf:"bytes,2,opt,name=session,proto3,oneof" json:"session,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RosterRowQueueActive) Reset() {
 	*x = RosterRowQueueActive{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[184]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[185]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12441,7 +12506,7 @@ func (x *RosterRowQueueActive) String() string {
 func (*RosterRowQueueActive) ProtoMessage() {}
 
 func (x *RosterRowQueueActive) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[184]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[185]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12454,7 +12519,7 @@ func (x *RosterRowQueueActive) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowQueueActive.ProtoReflect.Descriptor instead.
 func (*RosterRowQueueActive) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{184}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{185}
 }
 
 func (x *RosterRowQueueActive) GetWord() *RosterRowQueueWord {
@@ -12462,6 +12527,79 @@ func (x *RosterRowQueueActive) GetWord() *RosterRowQueueWord {
 		return x.Word
 	}
 	return nil
+}
+
+func (x *RosterRowQueueActive) GetSession() *RosterRowQueueSessionStatus {
+	if x != nil {
+		return x.Session
+	}
+	return nil
+}
+
+// THE STATUS AN ACTIVE MEMBER'S SESSION STANDS ON beneath its merge: the arm
+// the row would carry if the workspace had no merge in flight, with the
+// vendor-wait hold applied exactly as to RosterRow.status. A merge that runs a
+// turn in the session ("fixing") stands on that turn's arm, the same arm its
+// RosterRow.status carries.
+//
+// WHICH ARM WINS: on the member's row in its merge queue's space, this arm
+// draws the status mark and decides the name's ink, and RosterRow.status
+// (`merging`, or the turn's arm) decides everything else the row draws. The
+// space's ring and the member's word already say its merge is running, so a
+// merging purple dot on every member says nothing a reader lacks, while the
+// session's own state (ready, still working, failed) is what the reader needs
+// to know about the workspace. Every other surface (the feed, the footer, the
+// editor) draws RosterRow.status alone.
+//
+// UNSET (a daemon that resolves none) leaves the row drawn from
+// RosterRow.status alone: the merging purple dot. A waiting member carries no
+// such status: it draws grey, dot and name, whatever its session does.
+type RosterRowQueueSessionStatus struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The arm's name: a `roster_status` key of proto/vocab/render-colors.json,
+	// snake_case as the file spells it, as frontend.v1.FeedChildMarkArm names
+	// its arm. Never `merging` or `merge_queued`, since it is resolved with no
+	// merge. The client refuses and reports a name the file does not hold.
+	Arm           string `protobuf:"bytes,1,opt,name=arm,proto3" json:"arm,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RosterRowQueueSessionStatus) Reset() {
+	*x = RosterRowQueueSessionStatus{}
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[186]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RosterRowQueueSessionStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RosterRowQueueSessionStatus) ProtoMessage() {}
+
+func (x *RosterRowQueueSessionStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[186]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RosterRowQueueSessionStatus.ProtoReflect.Descriptor instead.
+func (*RosterRowQueueSessionStatus) Descriptor() ([]byte, []int) {
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{186}
+}
+
+func (x *RosterRowQueueSessionStatus) GetArm() string {
+	if x != nil {
+		return x.Arm
+	}
+	return ""
 }
 
 // THE ONE PURPLE WORD a queue member draws after its name, always one word
@@ -12480,7 +12618,7 @@ type RosterRowQueueWord struct {
 
 func (x *RosterRowQueueWord) Reset() {
 	*x = RosterRowQueueWord{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[185]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[187]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12492,7 +12630,7 @@ func (x *RosterRowQueueWord) String() string {
 func (*RosterRowQueueWord) ProtoMessage() {}
 
 func (x *RosterRowQueueWord) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[185]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[187]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12505,7 +12643,7 @@ func (x *RosterRowQueueWord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowQueueWord.ProtoReflect.Descriptor instead.
 func (*RosterRowQueueWord) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{185}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{187}
 }
 
 func (x *RosterRowQueueWord) GetText() string {
@@ -12533,7 +12671,7 @@ type RosterRowQueueEvicted struct {
 
 func (x *RosterRowQueueEvicted) Reset() {
 	*x = RosterRowQueueEvicted{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[186]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[188]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12545,7 +12683,7 @@ func (x *RosterRowQueueEvicted) String() string {
 func (*RosterRowQueueEvicted) ProtoMessage() {}
 
 func (x *RosterRowQueueEvicted) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[186]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[188]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12558,7 +12696,7 @@ func (x *RosterRowQueueEvicted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowQueueEvicted.ProtoReflect.Descriptor instead.
 func (*RosterRowQueueEvicted) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{186}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{188}
 }
 
 func (x *RosterRowQueueEvicted) GetWord() *RosterRowQueueWord {
@@ -12593,7 +12731,7 @@ type RosterRowQueueRequeue struct {
 
 func (x *RosterRowQueueRequeue) Reset() {
 	*x = RosterRowQueueRequeue{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[187]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[189]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12605,7 +12743,7 @@ func (x *RosterRowQueueRequeue) String() string {
 func (*RosterRowQueueRequeue) ProtoMessage() {}
 
 func (x *RosterRowQueueRequeue) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[187]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[189]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12618,7 +12756,7 @@ func (x *RosterRowQueueRequeue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowQueueRequeue.ProtoReflect.Descriptor instead.
 func (*RosterRowQueueRequeue) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{187}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{189}
 }
 
 func (x *RosterRowQueueRequeue) GetMerge() *v1.WorkspaceRef {
@@ -12639,7 +12777,7 @@ type RosterRowQueueDiscard struct {
 
 func (x *RosterRowQueueDiscard) Reset() {
 	*x = RosterRowQueueDiscard{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[188]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[190]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12651,7 +12789,7 @@ func (x *RosterRowQueueDiscard) String() string {
 func (*RosterRowQueueDiscard) ProtoMessage() {}
 
 func (x *RosterRowQueueDiscard) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[188]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[190]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12664,7 +12802,7 @@ func (x *RosterRowQueueDiscard) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowQueueDiscard.ProtoReflect.Descriptor instead.
 func (*RosterRowQueueDiscard) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{188}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{190}
 }
 
 func (x *RosterRowQueueDiscard) GetMerge() *v1.WorkspaceRef {
@@ -12685,7 +12823,7 @@ type RosterRowQueueGithub struct {
 
 func (x *RosterRowQueueGithub) Reset() {
 	*x = RosterRowQueueGithub{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[189]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[191]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12697,7 +12835,7 @@ func (x *RosterRowQueueGithub) String() string {
 func (*RosterRowQueueGithub) ProtoMessage() {}
 
 func (x *RosterRowQueueGithub) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[189]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[191]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12710,7 +12848,7 @@ func (x *RosterRowQueueGithub) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowQueueGithub.ProtoReflect.Descriptor instead.
 func (*RosterRowQueueGithub) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{189}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{191}
 }
 
 func (x *RosterRowQueueGithub) GetPlace() *RosterRowQueueGithubPlace {
@@ -12734,7 +12872,7 @@ type RosterRowQueueGithubPlace struct {
 
 func (x *RosterRowQueueGithubPlace) Reset() {
 	*x = RosterRowQueueGithubPlace{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[190]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[192]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12746,7 +12884,7 @@ func (x *RosterRowQueueGithubPlace) String() string {
 func (*RosterRowQueueGithubPlace) ProtoMessage() {}
 
 func (x *RosterRowQueueGithubPlace) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[190]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[192]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12759,7 +12897,7 @@ func (x *RosterRowQueueGithubPlace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowQueueGithubPlace.ProtoReflect.Descriptor instead.
 func (*RosterRowQueueGithubPlace) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{190}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{192}
 }
 
 func (x *RosterRowQueueGithubPlace) GetPlace() uint32 {
@@ -12806,7 +12944,7 @@ type RosterRowDetail struct {
 
 func (x *RosterRowDetail) Reset() {
 	*x = RosterRowDetail{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[191]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[193]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12818,7 +12956,7 @@ func (x *RosterRowDetail) String() string {
 func (*RosterRowDetail) ProtoMessage() {}
 
 func (x *RosterRowDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[191]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[193]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12831,7 +12969,7 @@ func (x *RosterRowDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowDetail.ProtoReflect.Descriptor instead.
 func (*RosterRowDetail) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{191}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{193}
 }
 
 func (x *RosterRowDetail) GetBranch() *RosterRowDetailBranch {
@@ -12898,7 +13036,7 @@ type RosterRowDetailMergeStage struct {
 
 func (x *RosterRowDetailMergeStage) Reset() {
 	*x = RosterRowDetailMergeStage{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[192]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[194]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12910,7 +13048,7 @@ func (x *RosterRowDetailMergeStage) String() string {
 func (*RosterRowDetailMergeStage) ProtoMessage() {}
 
 func (x *RosterRowDetailMergeStage) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[192]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[194]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12923,7 +13061,7 @@ func (x *RosterRowDetailMergeStage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowDetailMergeStage.ProtoReflect.Descriptor instead.
 func (*RosterRowDetailMergeStage) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{192}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{194}
 }
 
 func (x *RosterRowDetailMergeStage) GetLabel() *RosterRowDetailMergeStageLabel {
@@ -13026,7 +13164,7 @@ type RosterRowDetailMergeStageLabel struct {
 
 func (x *RosterRowDetailMergeStageLabel) Reset() {
 	*x = RosterRowDetailMergeStageLabel{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[193]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[195]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13038,7 +13176,7 @@ func (x *RosterRowDetailMergeStageLabel) String() string {
 func (*RosterRowDetailMergeStageLabel) ProtoMessage() {}
 
 func (x *RosterRowDetailMergeStageLabel) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[193]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[195]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13051,7 +13189,7 @@ func (x *RosterRowDetailMergeStageLabel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowDetailMergeStageLabel.ProtoReflect.Descriptor instead.
 func (*RosterRowDetailMergeStageLabel) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{193}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{195}
 }
 
 func (x *RosterRowDetailMergeStageLabel) GetText() string {
@@ -13079,7 +13217,7 @@ type RosterRowDetailMergeStageLive struct {
 
 func (x *RosterRowDetailMergeStageLive) Reset() {
 	*x = RosterRowDetailMergeStageLive{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[194]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[196]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13091,7 +13229,7 @@ func (x *RosterRowDetailMergeStageLive) String() string {
 func (*RosterRowDetailMergeStageLive) ProtoMessage() {}
 
 func (x *RosterRowDetailMergeStageLive) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[194]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[196]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13104,7 +13242,7 @@ func (x *RosterRowDetailMergeStageLive) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowDetailMergeStageLive.ProtoReflect.Descriptor instead.
 func (*RosterRowDetailMergeStageLive) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{194}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{196}
 }
 
 func (x *RosterRowDetailMergeStageLive) GetStartedAtMs() int64 {
@@ -13127,7 +13265,7 @@ type RosterRowDetailMergeStageSucceeded struct {
 
 func (x *RosterRowDetailMergeStageSucceeded) Reset() {
 	*x = RosterRowDetailMergeStageSucceeded{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[195]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[197]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13139,7 +13277,7 @@ func (x *RosterRowDetailMergeStageSucceeded) String() string {
 func (*RosterRowDetailMergeStageSucceeded) ProtoMessage() {}
 
 func (x *RosterRowDetailMergeStageSucceeded) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[195]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[197]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13152,7 +13290,7 @@ func (x *RosterRowDetailMergeStageSucceeded) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use RosterRowDetailMergeStageSucceeded.ProtoReflect.Descriptor instead.
 func (*RosterRowDetailMergeStageSucceeded) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{195}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{197}
 }
 
 func (x *RosterRowDetailMergeStageSucceeded) GetStartedAtMs() int64 {
@@ -13182,7 +13320,7 @@ type RosterRowDetailMergeStageFailed struct {
 
 func (x *RosterRowDetailMergeStageFailed) Reset() {
 	*x = RosterRowDetailMergeStageFailed{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[196]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[198]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13194,7 +13332,7 @@ func (x *RosterRowDetailMergeStageFailed) String() string {
 func (*RosterRowDetailMergeStageFailed) ProtoMessage() {}
 
 func (x *RosterRowDetailMergeStageFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[196]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[198]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13207,7 +13345,7 @@ func (x *RosterRowDetailMergeStageFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowDetailMergeStageFailed.ProtoReflect.Descriptor instead.
 func (*RosterRowDetailMergeStageFailed) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{196}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{198}
 }
 
 func (x *RosterRowDetailMergeStageFailed) GetStartedAtMs() int64 {
@@ -13238,7 +13376,7 @@ type RosterRowDetailMergeStageHeld struct {
 
 func (x *RosterRowDetailMergeStageHeld) Reset() {
 	*x = RosterRowDetailMergeStageHeld{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[197]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[199]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13250,7 +13388,7 @@ func (x *RosterRowDetailMergeStageHeld) String() string {
 func (*RosterRowDetailMergeStageHeld) ProtoMessage() {}
 
 func (x *RosterRowDetailMergeStageHeld) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[197]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[199]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13263,7 +13401,7 @@ func (x *RosterRowDetailMergeStageHeld) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowDetailMergeStageHeld.ProtoReflect.Descriptor instead.
 func (*RosterRowDetailMergeStageHeld) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{197}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{199}
 }
 
 func (x *RosterRowDetailMergeStageHeld) GetStartedAtMs() int64 {
@@ -13295,7 +13433,7 @@ type RosterRowDetailChild struct {
 
 func (x *RosterRowDetailChild) Reset() {
 	*x = RosterRowDetailChild{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[198]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[200]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13307,7 +13445,7 @@ func (x *RosterRowDetailChild) String() string {
 func (*RosterRowDetailChild) ProtoMessage() {}
 
 func (x *RosterRowDetailChild) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[198]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[200]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13320,7 +13458,7 @@ func (x *RosterRowDetailChild) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowDetailChild.ProtoReflect.Descriptor instead.
 func (*RosterRowDetailChild) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{198}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{200}
 }
 
 func (x *RosterRowDetailChild) GetWorkspace() *v1.WorkspaceRef {
@@ -13354,7 +13492,7 @@ type RosterRowDetailChildReceded struct {
 
 func (x *RosterRowDetailChildReceded) Reset() {
 	*x = RosterRowDetailChildReceded{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[199]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[201]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13366,7 +13504,7 @@ func (x *RosterRowDetailChildReceded) String() string {
 func (*RosterRowDetailChildReceded) ProtoMessage() {}
 
 func (x *RosterRowDetailChildReceded) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[199]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[201]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13379,7 +13517,7 @@ func (x *RosterRowDetailChildReceded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowDetailChildReceded.ProtoReflect.Descriptor instead.
 func (*RosterRowDetailChildReceded) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{199}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{201}
 }
 
 // The workspace's own git branch. Display only — the join key is the dir.
@@ -13392,7 +13530,7 @@ type RosterRowDetailBranch struct {
 
 func (x *RosterRowDetailBranch) Reset() {
 	*x = RosterRowDetailBranch{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[200]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[202]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13404,7 +13542,7 @@ func (x *RosterRowDetailBranch) String() string {
 func (*RosterRowDetailBranch) ProtoMessage() {}
 
 func (x *RosterRowDetailBranch) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[200]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[202]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13417,7 +13555,7 @@ func (x *RosterRowDetailBranch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowDetailBranch.ProtoReflect.Descriptor instead.
 func (*RosterRowDetailBranch) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{200}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{202}
 }
 
 func (x *RosterRowDetailBranch) GetName() string {
@@ -13437,7 +13575,7 @@ type RosterRowDetailParentBranch struct {
 
 func (x *RosterRowDetailParentBranch) Reset() {
 	*x = RosterRowDetailParentBranch{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[201]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[203]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13449,7 +13587,7 @@ func (x *RosterRowDetailParentBranch) String() string {
 func (*RosterRowDetailParentBranch) ProtoMessage() {}
 
 func (x *RosterRowDetailParentBranch) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[201]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[203]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13462,7 +13600,7 @@ func (x *RosterRowDetailParentBranch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowDetailParentBranch.ProtoReflect.Descriptor instead.
 func (*RosterRowDetailParentBranch) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{201}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{203}
 }
 
 func (x *RosterRowDetailParentBranch) GetName() string {
@@ -13483,7 +13621,7 @@ type RosterRowDetailSummary struct {
 
 func (x *RosterRowDetailSummary) Reset() {
 	*x = RosterRowDetailSummary{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[202]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[204]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13495,7 +13633,7 @@ func (x *RosterRowDetailSummary) String() string {
 func (*RosterRowDetailSummary) ProtoMessage() {}
 
 func (x *RosterRowDetailSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[202]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[204]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13508,7 +13646,7 @@ func (x *RosterRowDetailSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowDetailSummary.ProtoReflect.Descriptor instead.
 func (*RosterRowDetailSummary) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{202}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{204}
 }
 
 func (x *RosterRowDetailSummary) GetText() string {
@@ -13530,7 +13668,7 @@ type RosterRowDetailCommits struct {
 
 func (x *RosterRowDetailCommits) Reset() {
 	*x = RosterRowDetailCommits{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[203]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[205]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13542,7 +13680,7 @@ func (x *RosterRowDetailCommits) String() string {
 func (*RosterRowDetailCommits) ProtoMessage() {}
 
 func (x *RosterRowDetailCommits) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[203]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[205]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13555,7 +13693,7 @@ func (x *RosterRowDetailCommits) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowDetailCommits.ProtoReflect.Descriptor instead.
 func (*RosterRowDetailCommits) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{203}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{205}
 }
 
 func (x *RosterRowDetailCommits) GetCount() uint32 {
@@ -13575,7 +13713,7 @@ type RosterRowClosed struct {
 
 func (x *RosterRowClosed) Reset() {
 	*x = RosterRowClosed{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[204]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[206]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13587,7 +13725,7 @@ func (x *RosterRowClosed) String() string {
 func (*RosterRowClosed) ProtoMessage() {}
 
 func (x *RosterRowClosed) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[204]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[206]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13600,7 +13738,7 @@ func (x *RosterRowClosed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowClosed.ProtoReflect.Descriptor instead.
 func (*RosterRowClosed) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{204}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{206}
 }
 
 func (x *RosterRowClosed) GetClosed() bool {
@@ -13618,7 +13756,7 @@ type RosterRowStatusSubmitting struct {
 
 func (x *RosterRowStatusSubmitting) Reset() {
 	*x = RosterRowStatusSubmitting{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[205]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[207]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13630,7 +13768,7 @@ func (x *RosterRowStatusSubmitting) String() string {
 func (*RosterRowStatusSubmitting) ProtoMessage() {}
 
 func (x *RosterRowStatusSubmitting) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[205]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[207]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13643,7 +13781,7 @@ func (x *RosterRowStatusSubmitting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusSubmitting.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusSubmitting) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{205}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{207}
 }
 
 type RosterRowStatusThinking struct {
@@ -13654,7 +13792,7 @@ type RosterRowStatusThinking struct {
 
 func (x *RosterRowStatusThinking) Reset() {
 	*x = RosterRowStatusThinking{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[206]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[208]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13666,7 +13804,7 @@ func (x *RosterRowStatusThinking) String() string {
 func (*RosterRowStatusThinking) ProtoMessage() {}
 
 func (x *RosterRowStatusThinking) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[206]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[208]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13679,7 +13817,7 @@ func (x *RosterRowStatusThinking) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusThinking.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusThinking) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{206}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{208}
 }
 
 // The row's status while a turn runs and its current request to the vendor
@@ -13692,7 +13830,7 @@ type RosterRowStatusAwaitingResponse struct {
 
 func (x *RosterRowStatusAwaitingResponse) Reset() {
 	*x = RosterRowStatusAwaitingResponse{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[207]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[209]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13704,7 +13842,7 @@ func (x *RosterRowStatusAwaitingResponse) String() string {
 func (*RosterRowStatusAwaitingResponse) ProtoMessage() {}
 
 func (x *RosterRowStatusAwaitingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[207]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[209]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13717,7 +13855,7 @@ func (x *RosterRowStatusAwaitingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusAwaitingResponse.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusAwaitingResponse) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{207}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{209}
 }
 
 // The row's status while a turn runs and the vendor has been silent past the
@@ -13730,7 +13868,7 @@ type RosterRowStatusVendorSilent struct {
 
 func (x *RosterRowStatusVendorSilent) Reset() {
 	*x = RosterRowStatusVendorSilent{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[208]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[210]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13742,7 +13880,7 @@ func (x *RosterRowStatusVendorSilent) String() string {
 func (*RosterRowStatusVendorSilent) ProtoMessage() {}
 
 func (x *RosterRowStatusVendorSilent) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[208]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[210]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13755,7 +13893,7 @@ func (x *RosterRowStatusVendorSilent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusVendorSilent.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusVendorSilent) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{208}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{210}
 }
 
 type RosterRowStatusClearing struct {
@@ -13766,7 +13904,7 @@ type RosterRowStatusClearing struct {
 
 func (x *RosterRowStatusClearing) Reset() {
 	*x = RosterRowStatusClearing{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[209]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[211]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13778,7 +13916,7 @@ func (x *RosterRowStatusClearing) String() string {
 func (*RosterRowStatusClearing) ProtoMessage() {}
 
 func (x *RosterRowStatusClearing) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[209]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[211]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13791,7 +13929,7 @@ func (x *RosterRowStatusClearing) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusClearing.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusClearing) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{209}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{211}
 }
 
 type RosterRowStatusCompacting struct {
@@ -13802,7 +13940,7 @@ type RosterRowStatusCompacting struct {
 
 func (x *RosterRowStatusCompacting) Reset() {
 	*x = RosterRowStatusCompacting{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[210]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[212]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13814,7 +13952,7 @@ func (x *RosterRowStatusCompacting) String() string {
 func (*RosterRowStatusCompacting) ProtoMessage() {}
 
 func (x *RosterRowStatusCompacting) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[210]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[212]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13827,7 +13965,7 @@ func (x *RosterRowStatusCompacting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusCompacting.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusCompacting) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{210}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{212}
 }
 
 // The row's status while a tool call waits on the user's consent.
@@ -13839,7 +13977,7 @@ type RosterRowStatusPermission struct {
 
 func (x *RosterRowStatusPermission) Reset() {
 	*x = RosterRowStatusPermission{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[211]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[213]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13851,7 +13989,7 @@ func (x *RosterRowStatusPermission) String() string {
 func (*RosterRowStatusPermission) ProtoMessage() {}
 
 func (x *RosterRowStatusPermission) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[211]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[213]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13864,7 +14002,7 @@ func (x *RosterRowStatusPermission) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusPermission.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusPermission) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{211}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{213}
 }
 
 // The row's status while a question batch waits on the user's answers.
@@ -13876,7 +14014,7 @@ type RosterRowStatusQuestion struct {
 
 func (x *RosterRowStatusQuestion) Reset() {
 	*x = RosterRowStatusQuestion{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[212]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[214]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13888,7 +14026,7 @@ func (x *RosterRowStatusQuestion) String() string {
 func (*RosterRowStatusQuestion) ProtoMessage() {}
 
 func (x *RosterRowStatusQuestion) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[212]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[214]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13901,7 +14039,7 @@ func (x *RosterRowStatusQuestion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusQuestion.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusQuestion) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{212}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{214}
 }
 
 type RosterRowStatusDone struct {
@@ -13912,7 +14050,7 @@ type RosterRowStatusDone struct {
 
 func (x *RosterRowStatusDone) Reset() {
 	*x = RosterRowStatusDone{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[213]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[215]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13924,7 +14062,7 @@ func (x *RosterRowStatusDone) String() string {
 func (*RosterRowStatusDone) ProtoMessage() {}
 
 func (x *RosterRowStatusDone) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[213]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[215]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13937,7 +14075,7 @@ func (x *RosterRowStatusDone) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusDone.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusDone) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{213}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{215}
 }
 
 type RosterRowStatusInterrupted struct {
@@ -13948,7 +14086,7 @@ type RosterRowStatusInterrupted struct {
 
 func (x *RosterRowStatusInterrupted) Reset() {
 	*x = RosterRowStatusInterrupted{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[214]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[216]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13960,7 +14098,7 @@ func (x *RosterRowStatusInterrupted) String() string {
 func (*RosterRowStatusInterrupted) ProtoMessage() {}
 
 func (x *RosterRowStatusInterrupted) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[214]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[216]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13973,7 +14111,7 @@ func (x *RosterRowStatusInterrupted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusInterrupted.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusInterrupted) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{214}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{216}
 }
 
 type RosterRowStatusTurnFailed struct {
@@ -13984,7 +14122,7 @@ type RosterRowStatusTurnFailed struct {
 
 func (x *RosterRowStatusTurnFailed) Reset() {
 	*x = RosterRowStatusTurnFailed{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[215]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[217]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13996,7 +14134,7 @@ func (x *RosterRowStatusTurnFailed) String() string {
 func (*RosterRowStatusTurnFailed) ProtoMessage() {}
 
 func (x *RosterRowStatusTurnFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[215]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[217]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14009,7 +14147,7 @@ func (x *RosterRowStatusTurnFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusTurnFailed.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusTurnFailed) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{215}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{217}
 }
 
 type RosterRowStatusReady struct {
@@ -14020,7 +14158,7 @@ type RosterRowStatusReady struct {
 
 func (x *RosterRowStatusReady) Reset() {
 	*x = RosterRowStatusReady{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[216]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[218]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14032,7 +14170,7 @@ func (x *RosterRowStatusReady) String() string {
 func (*RosterRowStatusReady) ProtoMessage() {}
 
 func (x *RosterRowStatusReady) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[216]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[218]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14045,7 +14183,7 @@ func (x *RosterRowStatusReady) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusReady.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusReady) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{216}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{218}
 }
 
 type RosterRowStatusIdleAsync struct {
@@ -14056,7 +14194,7 @@ type RosterRowStatusIdleAsync struct {
 
 func (x *RosterRowStatusIdleAsync) Reset() {
 	*x = RosterRowStatusIdleAsync{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[217]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[219]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14068,7 +14206,7 @@ func (x *RosterRowStatusIdleAsync) String() string {
 func (*RosterRowStatusIdleAsync) ProtoMessage() {}
 
 func (x *RosterRowStatusIdleAsync) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[217]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[219]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14081,7 +14219,7 @@ func (x *RosterRowStatusIdleAsync) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusIdleAsync.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusIdleAsync) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{217}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{219}
 }
 
 type RosterRowStatusVendorBlocked struct {
@@ -14092,7 +14230,7 @@ type RosterRowStatusVendorBlocked struct {
 
 func (x *RosterRowStatusVendorBlocked) Reset() {
 	*x = RosterRowStatusVendorBlocked{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[218]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[220]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14104,7 +14242,7 @@ func (x *RosterRowStatusVendorBlocked) String() string {
 func (*RosterRowStatusVendorBlocked) ProtoMessage() {}
 
 func (x *RosterRowStatusVendorBlocked) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[218]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[220]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14117,7 +14255,7 @@ func (x *RosterRowStatusVendorBlocked) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusVendorBlocked.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusVendorBlocked) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{218}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{220}
 }
 
 // The last turn died with agent-repl's own machinery.
@@ -14129,7 +14267,7 @@ type RosterRowStatusTurnDied struct {
 
 func (x *RosterRowStatusTurnDied) Reset() {
 	*x = RosterRowStatusTurnDied{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[219]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[221]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14141,7 +14279,7 @@ func (x *RosterRowStatusTurnDied) String() string {
 func (*RosterRowStatusTurnDied) ProtoMessage() {}
 
 func (x *RosterRowStatusTurnDied) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[219]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[221]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14154,7 +14292,7 @@ func (x *RosterRowStatusTurnDied) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusTurnDied.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusTurnDied) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{219}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{221}
 }
 
 // The vendor is retrying a failed mid-turn call.
@@ -14166,7 +14304,7 @@ type RosterRowStatusApiRetrying struct {
 
 func (x *RosterRowStatusApiRetrying) Reset() {
 	*x = RosterRowStatusApiRetrying{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[220]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[222]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14178,7 +14316,7 @@ func (x *RosterRowStatusApiRetrying) String() string {
 func (*RosterRowStatusApiRetrying) ProtoMessage() {}
 
 func (x *RosterRowStatusApiRetrying) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[220]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[222]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14191,7 +14329,7 @@ func (x *RosterRowStatusApiRetrying) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusApiRetrying.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusApiRetrying) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{220}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{222}
 }
 
 // The row's status while a close of the workspace stands refused.
@@ -14203,7 +14341,7 @@ type RosterRowStatusClosing struct {
 
 func (x *RosterRowStatusClosing) Reset() {
 	*x = RosterRowStatusClosing{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[221]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[223]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14215,7 +14353,7 @@ func (x *RosterRowStatusClosing) String() string {
 func (*RosterRowStatusClosing) ProtoMessage() {}
 
 func (x *RosterRowStatusClosing) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[221]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[223]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14228,7 +14366,7 @@ func (x *RosterRowStatusClosing) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusClosing.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusClosing) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{221}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{223}
 }
 
 // The row's status while the daemon itself cannot serve the workspace.
@@ -14240,7 +14378,7 @@ type RosterRowStatusDaemonImpaired struct {
 
 func (x *RosterRowStatusDaemonImpaired) Reset() {
 	*x = RosterRowStatusDaemonImpaired{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[222]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[224]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14252,7 +14390,7 @@ func (x *RosterRowStatusDaemonImpaired) String() string {
 func (*RosterRowStatusDaemonImpaired) ProtoMessage() {}
 
 func (x *RosterRowStatusDaemonImpaired) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[222]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[224]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14265,7 +14403,7 @@ func (x *RosterRowStatusDaemonImpaired) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusDaemonImpaired.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusDaemonImpaired) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{222}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{224}
 }
 
 // The row's status while the session waits on an interrupt landing.
@@ -14277,7 +14415,7 @@ type RosterRowStatusWaiting struct {
 
 func (x *RosterRowStatusWaiting) Reset() {
 	*x = RosterRowStatusWaiting{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[223]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[225]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14289,7 +14427,7 @@ func (x *RosterRowStatusWaiting) String() string {
 func (*RosterRowStatusWaiting) ProtoMessage() {}
 
 func (x *RosterRowStatusWaiting) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[223]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[225]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14302,7 +14440,7 @@ func (x *RosterRowStatusWaiting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusWaiting.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusWaiting) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{223}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{225}
 }
 
 // The row's status while the session is parked on its cold gate's answer.
@@ -14314,7 +14452,7 @@ type RosterRowStatusColdGate struct {
 
 func (x *RosterRowStatusColdGate) Reset() {
 	*x = RosterRowStatusColdGate{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[224]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[226]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14326,7 +14464,7 @@ func (x *RosterRowStatusColdGate) String() string {
 func (*RosterRowStatusColdGate) ProtoMessage() {}
 
 func (x *RosterRowStatusColdGate) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[224]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[226]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14339,7 +14477,7 @@ func (x *RosterRowStatusColdGate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusColdGate.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusColdGate) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{224}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{226}
 }
 
 type RosterRowStatusInit struct {
@@ -14350,7 +14488,7 @@ type RosterRowStatusInit struct {
 
 func (x *RosterRowStatusInit) Reset() {
 	*x = RosterRowStatusInit{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[225]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[227]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14362,7 +14500,7 @@ func (x *RosterRowStatusInit) String() string {
 func (*RosterRowStatusInit) ProtoMessage() {}
 
 func (x *RosterRowStatusInit) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[225]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[227]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14375,7 +14513,7 @@ func (x *RosterRowStatusInit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusInit.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusInit) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{225}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{227}
 }
 
 type RosterRowStatusSevered struct {
@@ -14386,7 +14524,7 @@ type RosterRowStatusSevered struct {
 
 func (x *RosterRowStatusSevered) Reset() {
 	*x = RosterRowStatusSevered{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[226]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[228]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14398,7 +14536,7 @@ func (x *RosterRowStatusSevered) String() string {
 func (*RosterRowStatusSevered) ProtoMessage() {}
 
 func (x *RosterRowStatusSevered) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[226]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[228]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14411,7 +14549,7 @@ func (x *RosterRowStatusSevered) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusSevered.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusSevered) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{226}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{228}
 }
 
 type RosterRowStatusStartFailed struct {
@@ -14422,7 +14560,7 @@ type RosterRowStatusStartFailed struct {
 
 func (x *RosterRowStatusStartFailed) Reset() {
 	*x = RosterRowStatusStartFailed{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[227]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[229]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14434,7 +14572,7 @@ func (x *RosterRowStatusStartFailed) String() string {
 func (*RosterRowStatusStartFailed) ProtoMessage() {}
 
 func (x *RosterRowStatusStartFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[227]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[229]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14447,7 +14585,7 @@ func (x *RosterRowStatusStartFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusStartFailed.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusStartFailed) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{227}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{229}
 }
 
 type RosterRowStatusDegraded struct {
@@ -14458,7 +14596,7 @@ type RosterRowStatusDegraded struct {
 
 func (x *RosterRowStatusDegraded) Reset() {
 	*x = RosterRowStatusDegraded{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[228]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[230]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14470,7 +14608,7 @@ func (x *RosterRowStatusDegraded) String() string {
 func (*RosterRowStatusDegraded) ProtoMessage() {}
 
 func (x *RosterRowStatusDegraded) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[228]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[230]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14483,7 +14621,7 @@ func (x *RosterRowStatusDegraded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusDegraded.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusDegraded) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{228}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{230}
 }
 
 // The vendor will not start; agent-repl is up.
@@ -14495,7 +14633,7 @@ type RosterRowStatusVendorFault struct {
 
 func (x *RosterRowStatusVendorFault) Reset() {
 	*x = RosterRowStatusVendorFault{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[229]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[231]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14507,7 +14645,7 @@ func (x *RosterRowStatusVendorFault) String() string {
 func (*RosterRowStatusVendorFault) ProtoMessage() {}
 
 func (x *RosterRowStatusVendorFault) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[229]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[231]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14520,7 +14658,7 @@ func (x *RosterRowStatusVendorFault) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusVendorFault.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusVendorFault) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{229}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{231}
 }
 
 // The machine is offline; agent-repl is up.
@@ -14532,7 +14670,7 @@ type RosterRowStatusNetworkFault struct {
 
 func (x *RosterRowStatusNetworkFault) Reset() {
 	*x = RosterRowStatusNetworkFault{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[230]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[232]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14544,7 +14682,7 @@ func (x *RosterRowStatusNetworkFault) String() string {
 func (*RosterRowStatusNetworkFault) ProtoMessage() {}
 
 func (x *RosterRowStatusNetworkFault) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[230]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[232]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14557,7 +14695,7 @@ func (x *RosterRowStatusNetworkFault) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusNetworkFault.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusNetworkFault) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{230}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{232}
 }
 
 type RosterRowStatusDead struct {
@@ -14568,7 +14706,7 @@ type RosterRowStatusDead struct {
 
 func (x *RosterRowStatusDead) Reset() {
 	*x = RosterRowStatusDead{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[231]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[233]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14580,7 +14718,7 @@ func (x *RosterRowStatusDead) String() string {
 func (*RosterRowStatusDead) ProtoMessage() {}
 
 func (x *RosterRowStatusDead) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[231]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[233]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14593,7 +14731,7 @@ func (x *RosterRowStatusDead) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusDead.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusDead) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{231}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{233}
 }
 
 type RosterRowStatusMerging struct {
@@ -14604,7 +14742,7 @@ type RosterRowStatusMerging struct {
 
 func (x *RosterRowStatusMerging) Reset() {
 	*x = RosterRowStatusMerging{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[232]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[234]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14616,7 +14754,7 @@ func (x *RosterRowStatusMerging) String() string {
 func (*RosterRowStatusMerging) ProtoMessage() {}
 
 func (x *RosterRowStatusMerging) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[232]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[234]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14629,7 +14767,7 @@ func (x *RosterRowStatusMerging) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusMerging.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusMerging) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{232}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{234}
 }
 
 type RosterRowStatusMergeQueued struct {
@@ -14640,7 +14778,7 @@ type RosterRowStatusMergeQueued struct {
 
 func (x *RosterRowStatusMergeQueued) Reset() {
 	*x = RosterRowStatusMergeQueued{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[233]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[235]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14652,7 +14790,7 @@ func (x *RosterRowStatusMergeQueued) String() string {
 func (*RosterRowStatusMergeQueued) ProtoMessage() {}
 
 func (x *RosterRowStatusMergeQueued) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[233]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[235]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14665,7 +14803,7 @@ func (x *RosterRowStatusMergeQueued) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusMergeQueued.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusMergeQueued) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{233}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{235}
 }
 
 type RosterRowStatusMergeFailed struct {
@@ -14676,7 +14814,7 @@ type RosterRowStatusMergeFailed struct {
 
 func (x *RosterRowStatusMergeFailed) Reset() {
 	*x = RosterRowStatusMergeFailed{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[234]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[236]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14688,7 +14826,7 @@ func (x *RosterRowStatusMergeFailed) String() string {
 func (*RosterRowStatusMergeFailed) ProtoMessage() {}
 
 func (x *RosterRowStatusMergeFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[234]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[236]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14701,7 +14839,7 @@ func (x *RosterRowStatusMergeFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusMergeFailed.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusMergeFailed) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{234}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{236}
 }
 
 type RosterRowStatusMerged struct {
@@ -14712,7 +14850,7 @@ type RosterRowStatusMerged struct {
 
 func (x *RosterRowStatusMerged) Reset() {
 	*x = RosterRowStatusMerged{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[235]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[237]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14724,7 +14862,7 @@ func (x *RosterRowStatusMerged) String() string {
 func (*RosterRowStatusMerged) ProtoMessage() {}
 
 func (x *RosterRowStatusMerged) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[235]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[237]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14737,7 +14875,7 @@ func (x *RosterRowStatusMerged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusMerged.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusMerged) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{235}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{237}
 }
 
 type RosterRowStatusNone struct {
@@ -14748,7 +14886,7 @@ type RosterRowStatusNone struct {
 
 func (x *RosterRowStatusNone) Reset() {
 	*x = RosterRowStatusNone{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[236]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[238]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14760,7 +14898,7 @@ func (x *RosterRowStatusNone) String() string {
 func (*RosterRowStatusNone) ProtoMessage() {}
 
 func (x *RosterRowStatusNone) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[236]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[238]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14773,7 +14911,7 @@ func (x *RosterRowStatusNone) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusNone.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusNone) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{236}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{238}
 }
 
 type RosterRowStatusInactive struct {
@@ -14784,7 +14922,7 @@ type RosterRowStatusInactive struct {
 
 func (x *RosterRowStatusInactive) Reset() {
 	*x = RosterRowStatusInactive{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[237]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[239]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14796,7 +14934,7 @@ func (x *RosterRowStatusInactive) String() string {
 func (*RosterRowStatusInactive) ProtoMessage() {}
 
 func (x *RosterRowStatusInactive) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[237]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[239]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14809,7 +14947,7 @@ func (x *RosterRowStatusInactive) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterRowStatusInactive.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusInactive) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{237}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{239}
 }
 
 // A backlogged row's number while the Backlog is shown.
@@ -14823,7 +14961,7 @@ type RosterBacklogRowKeyNumber struct {
 
 func (x *RosterBacklogRowKeyNumber) Reset() {
 	*x = RosterBacklogRowKeyNumber{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[238]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[240]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14835,7 +14973,7 @@ func (x *RosterBacklogRowKeyNumber) String() string {
 func (*RosterBacklogRowKeyNumber) ProtoMessage() {}
 
 func (x *RosterBacklogRowKeyNumber) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[238]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[240]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14848,7 +14986,7 @@ func (x *RosterBacklogRowKeyNumber) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterBacklogRowKeyNumber.ProtoReflect.Descriptor instead.
 func (*RosterBacklogRowKeyNumber) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{238}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{240}
 }
 
 func (x *RosterBacklogRowKeyNumber) GetNumber() uint32 {
@@ -14871,7 +15009,7 @@ type RosterMergedKeyTarget struct {
 
 func (x *RosterMergedKeyTarget) Reset() {
 	*x = RosterMergedKeyTarget{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[239]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[241]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14883,7 +15021,7 @@ func (x *RosterMergedKeyTarget) String() string {
 func (*RosterMergedKeyTarget) ProtoMessage() {}
 
 func (x *RosterMergedKeyTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[239]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[241]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14896,7 +15034,7 @@ func (x *RosterMergedKeyTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterMergedKeyTarget.ProtoReflect.Descriptor instead.
 func (*RosterMergedKeyTarget) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{239}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{241}
 }
 
 func (x *RosterMergedKeyTarget) GetNumber() uint32 {
@@ -14926,7 +15064,7 @@ type RosterMergedRowKeyNumber struct {
 
 func (x *RosterMergedRowKeyNumber) Reset() {
 	*x = RosterMergedRowKeyNumber{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[240]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[242]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14938,7 +15076,7 @@ func (x *RosterMergedRowKeyNumber) String() string {
 func (*RosterMergedRowKeyNumber) ProtoMessage() {}
 
 func (x *RosterMergedRowKeyNumber) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[240]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[242]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14951,7 +15089,7 @@ func (x *RosterMergedRowKeyNumber) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterMergedRowKeyNumber.ProtoReflect.Descriptor instead.
 func (*RosterMergedRowKeyNumber) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{240}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{242}
 }
 
 func (x *RosterMergedRowKeyNumber) GetNumber() uint32 {
@@ -15296,7 +15434,8 @@ const file_frontend_v1_sidebar_proto_rawDesc = "" +
 	"\x04page\"\x15\n" +
 	"\x13RosterRowPageLoaded\"\x17\n" +
 	"\x15RosterRowPageUnloaded\"\x17\n" +
-	"\x15RosterRowDetachedLive\"-\n" +
+	"\x15RosterRowDetachedLive\"\x19\n" +
+	"\x17RosterRowOneShotsMember\"-\n" +
 	"\x10RosterRowOneShotJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03R\x05armedR\x06failed\"\x1f\n" +
 	"\x1dRosterRowOpenOwnedPullRequest\"\x95\x02\n" +
 	"\x13RosterRowVisibility\x12J\n" +
@@ -15479,7 +15618,7 @@ const file_frontend_v1_sidebar_proto_rawDesc = "" +
 	"workspaces\x18\x01 \x01(\rR\n" +
 	"workspaces\"!\n" +
 	"\vRosterLabel\x12\x12\n" +
-	"\x04text\x18\x01 \x01(\tR\x04text\"\xb2&\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\"\x9c'\n" +
 	"\tRosterRow\x12=\n" +
 	"\tworkspace\x18\x01 \x01(\v2\x1f.frontend.v1.RosterRowWorkspaceR\tworkspace\x12B\n" +
 	"\tattention\x18  \x01(\v2\x1f.frontend.v1.RosterRowAttentionH\x01R\tattention\x88\x01\x01\x129\n" +
@@ -15496,18 +15635,19 @@ const file_frontend_v1_sidebar_proto_rawDesc = "" +
 	"\flast_updated\x18C \x01(\v2!.frontend.v1.RosterRowLastUpdatedR\vlastUpdated\x12F\n" +
 	"\favailability\x18& \x01(\v2\".frontend.v1.RosterRowAvailabilityR\favailability\x12L\n" +
 	"\rdetached_live\x18( \x01(\v2\".frontend.v1.RosterRowDetachedLiveH\vR\fdetachedLive\x88\x01\x01\x12=\n" +
-	"\bone_shot\x18; \x01(\v2\x1d.frontend.v1.RosterRowOneShotH\fR\aoneShot\x88\x01\x01\x12<\n" +
-	"\aopening\x18> \x01(\v2\x1d.frontend.v1.RosterRowOpeningH\rR\aopening\x88\x01\x01\x121\n" +
+	"\bone_shot\x18; \x01(\v2\x1d.frontend.v1.RosterRowOneShotH\fR\aoneShot\x88\x01\x01\x12S\n" +
+	"\x10one_shots_member\x18V \x01(\v2$.frontend.v1.RosterRowOneShotsMemberH\rR\x0eoneShotsMember\x88\x01\x01\x12<\n" +
+	"\aopening\x18> \x01(\v2\x1d.frontend.v1.RosterRowOpeningH\x0eR\aopening\x88\x01\x01\x121\n" +
 	"\x05click\x18T \x01(\v2\x1b.frontend.v1.RosterRowClickR\x05click\x126\n" +
-	"\x05queue\x18U \x01(\v2\x1b.frontend.v1.RosterRowQueueH\x0eR\x05queue\x88\x01\x01\x12I\n" +
-	"\fmerge_paused\x18D \x01(\v2!.frontend.v1.RosterRowMergePausedH\x0fR\vmergePaused\x88\x01\x01\x12C\n" +
+	"\x05queue\x18U \x01(\v2\x1b.frontend.v1.RosterRowQueueH\x0fR\x05queue\x88\x01\x01\x12I\n" +
+	"\fmerge_paused\x18D \x01(\v2!.frontend.v1.RosterRowMergePausedH\x10R\vmergePaused\x88\x01\x01\x12C\n" +
 	"\n" +
-	"merge_turn\x18J \x01(\v2\x1f.frontend.v1.RosterRowMergeTurnH\x10R\tmergeTurn\x88\x01\x01\x12f\n" +
-	"\x17open_owned_pull_request\x18L \x01(\v2*.frontend.v1.RosterRowOpenOwnedPullRequestH\x11R\x14openOwnedPullRequest\x88\x01\x01\x12@\n" +
+	"merge_turn\x18J \x01(\v2\x1f.frontend.v1.RosterRowMergeTurnH\x11R\tmergeTurn\x88\x01\x01\x12f\n" +
+	"\x17open_owned_pull_request\x18L \x01(\v2*.frontend.v1.RosterRowOpenOwnedPullRequestH\x12R\x14openOwnedPullRequest\x88\x01\x01\x12@\n" +
 	"\n" +
 	"visibility\x18N \x01(\v2 .frontend.v1.RosterRowVisibilityR\n" +
 	"visibility\x12I\n" +
-	"\fcontext_heat\x18O \x01(\v2!.frontend.v1.RosterRowContextHeatH\x12R\vcontextHeat\x88\x01\x01\x12.\n" +
+	"\fcontext_heat\x18O \x01(\v2!.frontend.v1.RosterRowContextHeatH\x13R\vcontextHeat\x88\x01\x01\x12.\n" +
 	"\x04page\x18R \x01(\v2\x1a.frontend.v1.RosterRowPageR\x04page\x12.\n" +
 	"\x04name\x18\x02 \x01(\v2\x1a.frontend.v1.RosterRowNameR\x04name\x12@\n" +
 	"\n" +
@@ -15573,7 +15713,8 @@ const file_frontend_v1_sidebar_proto_rawDesc = "" +
 	"\n" +
 	"\b_closureB\x10\n" +
 	"\x0e_detached_liveB\v\n" +
-	"\t_one_shotB\n" +
+	"\t_one_shotB\x13\n" +
+	"\x11_one_shots_memberB\n" +
 	"\n" +
 	"\b_openingB\b\n" +
 	"\x06_queueB\x0f\n" +
@@ -15653,9 +15794,14 @@ const file_frontend_v1_sidebar_proto_rawDesc = "" +
 	"\x15RosterRowQueueWaiting\x126\n" +
 	"\x05place\x18\x01 \x01(\v2 .frontend.v1.RosterRowQueuePlaceR\x05place\"-\n" +
 	"\x13RosterRowQueuePlace\x12\x16\n" +
-	"\x06number\x18\x01 \x01(\rR\x06number\"K\n" +
+	"\x06number\x18\x01 \x01(\rR\x06number\"\xa0\x01\n" +
 	"\x14RosterRowQueueActive\x123\n" +
-	"\x04word\x18\x01 \x01(\v2\x1f.frontend.v1.RosterRowQueueWordR\x04word\"(\n" +
+	"\x04word\x18\x01 \x01(\v2\x1f.frontend.v1.RosterRowQueueWordR\x04word\x12G\n" +
+	"\asession\x18\x02 \x01(\v2(.frontend.v1.RosterRowQueueSessionStatusH\x00R\asession\x88\x01\x01B\n" +
+	"\n" +
+	"\b_session\"/\n" +
+	"\x1bRosterRowQueueSessionStatus\x12\x10\n" +
+	"\x03arm\x18\x01 \x01(\tR\x03arm\"(\n" +
 	"\x12RosterRowQueueWord\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\"\xc8\x01\n" +
 	"\x15RosterRowQueueEvicted\x123\n" +
@@ -15770,7 +15916,7 @@ func file_frontend_v1_sidebar_proto_rawDescGZIP() []byte {
 	return file_frontend_v1_sidebar_proto_rawDescData
 }
 
-var file_frontend_v1_sidebar_proto_msgTypes = make([]protoimpl.MessageInfo, 241)
+var file_frontend_v1_sidebar_proto_msgTypes = make([]protoimpl.MessageInfo, 243)
 var file_frontend_v1_sidebar_proto_goTypes = []any{
 	(*RosterPush)(nil),                             // 0: frontend.v1.RosterPush
 	(*RosterPushWhole)(nil),                        // 1: frontend.v1.RosterPushWhole
@@ -15867,170 +16013,172 @@ var file_frontend_v1_sidebar_proto_goTypes = []any{
 	(*RosterRowPageLoaded)(nil),                    // 92: frontend.v1.RosterRowPageLoaded
 	(*RosterRowPageUnloaded)(nil),                  // 93: frontend.v1.RosterRowPageUnloaded
 	(*RosterRowDetachedLive)(nil),                  // 94: frontend.v1.RosterRowDetachedLive
-	(*RosterRowOneShot)(nil),                       // 95: frontend.v1.RosterRowOneShot
-	(*RosterRowOpenOwnedPullRequest)(nil),          // 96: frontend.v1.RosterRowOpenOwnedPullRequest
-	(*RosterRowVisibility)(nil),                    // 97: frontend.v1.RosterRowVisibility
-	(*RosterVisibilityNotVisible)(nil),             // 98: frontend.v1.RosterVisibilityNotVisible
-	(*RosterVisibilityUnselectedVisible)(nil),      // 99: frontend.v1.RosterVisibilityUnselectedVisible
-	(*RosterVisibilitySelected)(nil),               // 100: frontend.v1.RosterVisibilitySelected
-	(*RosterRowContextHeat)(nil),                   // 101: frontend.v1.RosterRowContextHeat
-	(*RosterRowMergeTurn)(nil),                     // 102: frontend.v1.RosterRowMergeTurn
-	(*RosterRowMergePaused)(nil),                   // 103: frontend.v1.RosterRowMergePaused
-	(*RosterRowOpening)(nil),                       // 104: frontend.v1.RosterRowOpening
-	(*RosterRowClick)(nil),                         // 105: frontend.v1.RosterRowClick
-	(*RosterRowClickSelect)(nil),                   // 106: frontend.v1.RosterRowClickSelect
-	(*RosterRowClickShow)(nil),                     // 107: frontend.v1.RosterRowClickShow
-	(*RosterRowClickReopen)(nil),                   // 108: frontend.v1.RosterRowClickReopen
-	(*RosterRowClickReopenRevert)(nil),             // 109: frontend.v1.RosterRowClickReopenRevert
-	(*RosterRowAvailability)(nil),                  // 110: frontend.v1.RosterRowAvailability
-	(*RosterRowAvailabilityPending)(nil),           // 111: frontend.v1.RosterRowAvailabilityPending
-	(*RosterRowAvailabilityAvailable)(nil),         // 112: frontend.v1.RosterRowAvailabilityAvailable
-	(*RosterRowAvailabilityUnavailable)(nil),       // 113: frontend.v1.RosterRowAvailabilityUnavailable
-	(*RosterCurrentWorkspace)(nil),                 // 114: frontend.v1.RosterCurrentWorkspace
-	(*RosterRepositoryView)(nil),                   // 115: frontend.v1.RosterRepositoryView
-	(*RosterOpenSection)(nil),                      // 116: frontend.v1.RosterOpenSection
-	(*RosterOpenSectionExpanded)(nil),              // 117: frontend.v1.RosterOpenSectionExpanded
-	(*RosterOpenSectionCollapsed)(nil),             // 118: frontend.v1.RosterOpenSectionCollapsed
-	(*RosterOpenCount)(nil),                        // 119: frontend.v1.RosterOpenCount
-	(*RosterFoldHides)(nil),                        // 120: frontend.v1.RosterFoldHides
-	(*RosterSubsectionKey)(nil),                    // 121: frontend.v1.RosterSubsectionKey
-	(*RosterRepoDivergence)(nil),                   // 122: frontend.v1.RosterRepoDivergence
-	(*RosterRepoDivergencePending)(nil),            // 123: frontend.v1.RosterRepoDivergencePending
-	(*RosterRepoDivergenceCounted)(nil),            // 124: frontend.v1.RosterRepoDivergenceCounted
-	(*RosterRepoDivergenceNoUpstream)(nil),         // 125: frontend.v1.RosterRepoDivergenceNoUpstream
-	(*RosterRepoDivergenceFailed)(nil),             // 126: frontend.v1.RosterRepoDivergenceFailed
-	(*RosterRepoKey)(nil),                          // 127: frontend.v1.RosterRepoKey
-	(*RosterMergedSection)(nil),                    // 128: frontend.v1.RosterMergedSection
-	(*RosterMergedSectionExpanded)(nil),            // 129: frontend.v1.RosterMergedSectionExpanded
-	(*RosterMergedRevision)(nil),                   // 130: frontend.v1.RosterMergedRevision
-	(*RosterMergedSectionCollapsed)(nil),           // 131: frontend.v1.RosterMergedSectionCollapsed
-	(*RosterMergedSectionFitted)(nil),              // 132: frontend.v1.RosterMergedSectionFitted
-	(*RosterMergedSectionSized)(nil),               // 133: frontend.v1.RosterMergedSectionSized
-	(*RosterMergedRepoGroup)(nil),                  // 134: frontend.v1.RosterMergedRepoGroup
-	(*RosterMergedRepoGroupSummary)(nil),           // 135: frontend.v1.RosterMergedRepoGroupSummary
-	(*RosterMergedRepoGroupCount)(nil),             // 136: frontend.v1.RosterMergedRepoGroupCount
-	(*RosterMergedRepoGroupLatest)(nil),            // 137: frontend.v1.RosterMergedRepoGroupLatest
-	(*RosterMergedRepoGroupRecentMerge)(nil),       // 138: frontend.v1.RosterMergedRepoGroupRecentMerge
-	(*RosterMergedRepoGroupHeader)(nil),            // 139: frontend.v1.RosterMergedRepoGroupHeader
-	(*RosterBacklogSection)(nil),                   // 140: frontend.v1.RosterBacklogSection
-	(*RosterBacklogSpaces)(nil),                    // 141: frontend.v1.RosterBacklogSpaces
-	(*RosterBacklogRepository)(nil),                // 142: frontend.v1.RosterBacklogRepository
-	(*RosterBacklogRepositoryHeader)(nil),          // 143: frontend.v1.RosterBacklogRepositoryHeader
-	(*RosterBacklogRepositoryName)(nil),            // 144: frontend.v1.RosterBacklogRepositoryName
-	(*RosterBacklogSubsection)(nil),                // 145: frontend.v1.RosterBacklogSubsection
-	(*RosterBacklogSubsectionHeader)(nil),          // 146: frontend.v1.RosterBacklogSubsectionHeader
-	(*RosterBacklogSubsectionName)(nil),            // 147: frontend.v1.RosterBacklogSubsectionName
-	(*RosterBacklogSubsectionKindSubsection)(nil),  // 148: frontend.v1.RosterBacklogSubsectionKindSubsection
-	(*RosterBacklogSubsectionKindOneShots)(nil),    // 149: frontend.v1.RosterBacklogSubsectionKindOneShots
-	(*RosterBacklogSubsectionCount)(nil),           // 150: frontend.v1.RosterBacklogSubsectionCount
-	(*RosterBacklogSectionExpanded)(nil),           // 151: frontend.v1.RosterBacklogSectionExpanded
-	(*RosterBacklogSectionCollapsed)(nil),          // 152: frontend.v1.RosterBacklogSectionCollapsed
-	(*RosterBacklogSectionFitted)(nil),             // 153: frontend.v1.RosterBacklogSectionFitted
-	(*RosterBacklogSectionSized)(nil),              // 154: frontend.v1.RosterBacklogSectionSized
-	(*RosterSectionHeader)(nil),                    // 155: frontend.v1.RosterSectionHeader
-	(*RosterSectionCount)(nil),                     // 156: frontend.v1.RosterSectionCount
-	(*RosterLabel)(nil),                            // 157: frontend.v1.RosterLabel
-	(*RosterRow)(nil),                              // 158: frontend.v1.RosterRow
-	(*RosterRowWorkspace)(nil),                     // 159: frontend.v1.RosterRowWorkspace
-	(*RosterRowRepository)(nil),                    // 160: frontend.v1.RosterRowRepository
-	(*RosterRowName)(nil),                          // 161: frontend.v1.RosterRowName
-	(*RosterRowLastSelected)(nil),                  // 162: frontend.v1.RosterRowLastSelected
-	(*RosterRowLastInteracted)(nil),                // 163: frontend.v1.RosterRowLastInteracted
-	(*RosterRowLastTurnEnded)(nil),                 // 164: frontend.v1.RosterRowLastTurnEnded
-	(*RosterRowLastTurnBoundary)(nil),              // 165: frontend.v1.RosterRowLastTurnBoundary
-	(*RosterRowLastTurnStarted)(nil),               // 166: frontend.v1.RosterRowLastTurnStarted
-	(*RosterRowClosure)(nil),                       // 167: frontend.v1.RosterRowClosure
-	(*RosterRowLastUpdated)(nil),                   // 168: frontend.v1.RosterRowLastUpdated
-	(*RosterRowClosureByUser)(nil),                 // 169: frontend.v1.RosterRowClosureByUser
-	(*RosterRowClosureByAgent)(nil),                // 170: frontend.v1.RosterRowClosureByAgent
-	(*RosterRowClosureByMerge)(nil),                // 171: frontend.v1.RosterRowClosureByMerge
-	(*RosterRowClosureByDaemon)(nil),               // 172: frontend.v1.RosterRowClosureByDaemon
-	(*RosterRowCurrent)(nil),                       // 173: frontend.v1.RosterRowCurrent
-	(*RosterRowWhen)(nil),                          // 174: frontend.v1.RosterRowWhen
-	(*RosterRowWhenBacklogged)(nil),                // 175: frontend.v1.RosterRowWhenBacklogged
-	(*RosterRowWhenBackloggedCache)(nil),           // 176: frontend.v1.RosterRowWhenBackloggedCache
-	(*RosterRowWhenMerged)(nil),                    // 177: frontend.v1.RosterRowWhenMerged
-	(*RosterRowWhenTurnRunning)(nil),               // 178: frontend.v1.RosterRowWhenTurnRunning
-	(*RosterRowWhenNoTurnRunning)(nil),             // 179: frontend.v1.RosterRowWhenNoTurnRunning
-	(*RosterRowWhenSyncMerging)(nil),               // 180: frontend.v1.RosterRowWhenSyncMerging
-	(*RosterRowQueue)(nil),                         // 181: frontend.v1.RosterRowQueue
-	(*RosterRowQueueWaiting)(nil),                  // 182: frontend.v1.RosterRowQueueWaiting
-	(*RosterRowQueuePlace)(nil),                    // 183: frontend.v1.RosterRowQueuePlace
-	(*RosterRowQueueActive)(nil),                   // 184: frontend.v1.RosterRowQueueActive
-	(*RosterRowQueueWord)(nil),                     // 185: frontend.v1.RosterRowQueueWord
-	(*RosterRowQueueEvicted)(nil),                  // 186: frontend.v1.RosterRowQueueEvicted
-	(*RosterRowQueueRequeue)(nil),                  // 187: frontend.v1.RosterRowQueueRequeue
-	(*RosterRowQueueDiscard)(nil),                  // 188: frontend.v1.RosterRowQueueDiscard
-	(*RosterRowQueueGithub)(nil),                   // 189: frontend.v1.RosterRowQueueGithub
-	(*RosterRowQueueGithubPlace)(nil),              // 190: frontend.v1.RosterRowQueueGithubPlace
-	(*RosterRowDetail)(nil),                        // 191: frontend.v1.RosterRowDetail
-	(*RosterRowDetailMergeStage)(nil),              // 192: frontend.v1.RosterRowDetailMergeStage
-	(*RosterRowDetailMergeStageLabel)(nil),         // 193: frontend.v1.RosterRowDetailMergeStageLabel
-	(*RosterRowDetailMergeStageLive)(nil),          // 194: frontend.v1.RosterRowDetailMergeStageLive
-	(*RosterRowDetailMergeStageSucceeded)(nil),     // 195: frontend.v1.RosterRowDetailMergeStageSucceeded
-	(*RosterRowDetailMergeStageFailed)(nil),        // 196: frontend.v1.RosterRowDetailMergeStageFailed
-	(*RosterRowDetailMergeStageHeld)(nil),          // 197: frontend.v1.RosterRowDetailMergeStageHeld
-	(*RosterRowDetailChild)(nil),                   // 198: frontend.v1.RosterRowDetailChild
-	(*RosterRowDetailChildReceded)(nil),            // 199: frontend.v1.RosterRowDetailChildReceded
-	(*RosterRowDetailBranch)(nil),                  // 200: frontend.v1.RosterRowDetailBranch
-	(*RosterRowDetailParentBranch)(nil),            // 201: frontend.v1.RosterRowDetailParentBranch
-	(*RosterRowDetailSummary)(nil),                 // 202: frontend.v1.RosterRowDetailSummary
-	(*RosterRowDetailCommits)(nil),                 // 203: frontend.v1.RosterRowDetailCommits
-	(*RosterRowClosed)(nil),                        // 204: frontend.v1.RosterRowClosed
-	(*RosterRowStatusSubmitting)(nil),              // 205: frontend.v1.RosterRowStatusSubmitting
-	(*RosterRowStatusThinking)(nil),                // 206: frontend.v1.RosterRowStatusThinking
-	(*RosterRowStatusAwaitingResponse)(nil),        // 207: frontend.v1.RosterRowStatusAwaitingResponse
-	(*RosterRowStatusVendorSilent)(nil),            // 208: frontend.v1.RosterRowStatusVendorSilent
-	(*RosterRowStatusClearing)(nil),                // 209: frontend.v1.RosterRowStatusClearing
-	(*RosterRowStatusCompacting)(nil),              // 210: frontend.v1.RosterRowStatusCompacting
-	(*RosterRowStatusPermission)(nil),              // 211: frontend.v1.RosterRowStatusPermission
-	(*RosterRowStatusQuestion)(nil),                // 212: frontend.v1.RosterRowStatusQuestion
-	(*RosterRowStatusDone)(nil),                    // 213: frontend.v1.RosterRowStatusDone
-	(*RosterRowStatusInterrupted)(nil),             // 214: frontend.v1.RosterRowStatusInterrupted
-	(*RosterRowStatusTurnFailed)(nil),              // 215: frontend.v1.RosterRowStatusTurnFailed
-	(*RosterRowStatusReady)(nil),                   // 216: frontend.v1.RosterRowStatusReady
-	(*RosterRowStatusIdleAsync)(nil),               // 217: frontend.v1.RosterRowStatusIdleAsync
-	(*RosterRowStatusVendorBlocked)(nil),           // 218: frontend.v1.RosterRowStatusVendorBlocked
-	(*RosterRowStatusTurnDied)(nil),                // 219: frontend.v1.RosterRowStatusTurnDied
-	(*RosterRowStatusApiRetrying)(nil),             // 220: frontend.v1.RosterRowStatusApiRetrying
-	(*RosterRowStatusClosing)(nil),                 // 221: frontend.v1.RosterRowStatusClosing
-	(*RosterRowStatusDaemonImpaired)(nil),          // 222: frontend.v1.RosterRowStatusDaemonImpaired
-	(*RosterRowStatusWaiting)(nil),                 // 223: frontend.v1.RosterRowStatusWaiting
-	(*RosterRowStatusColdGate)(nil),                // 224: frontend.v1.RosterRowStatusColdGate
-	(*RosterRowStatusInit)(nil),                    // 225: frontend.v1.RosterRowStatusInit
-	(*RosterRowStatusSevered)(nil),                 // 226: frontend.v1.RosterRowStatusSevered
-	(*RosterRowStatusStartFailed)(nil),             // 227: frontend.v1.RosterRowStatusStartFailed
-	(*RosterRowStatusDegraded)(nil),                // 228: frontend.v1.RosterRowStatusDegraded
-	(*RosterRowStatusVendorFault)(nil),             // 229: frontend.v1.RosterRowStatusVendorFault
-	(*RosterRowStatusNetworkFault)(nil),            // 230: frontend.v1.RosterRowStatusNetworkFault
-	(*RosterRowStatusDead)(nil),                    // 231: frontend.v1.RosterRowStatusDead
-	(*RosterRowStatusMerging)(nil),                 // 232: frontend.v1.RosterRowStatusMerging
-	(*RosterRowStatusMergeQueued)(nil),             // 233: frontend.v1.RosterRowStatusMergeQueued
-	(*RosterRowStatusMergeFailed)(nil),             // 234: frontend.v1.RosterRowStatusMergeFailed
-	(*RosterRowStatusMerged)(nil),                  // 235: frontend.v1.RosterRowStatusMerged
-	(*RosterRowStatusNone)(nil),                    // 236: frontend.v1.RosterRowStatusNone
-	(*RosterRowStatusInactive)(nil),                // 237: frontend.v1.RosterRowStatusInactive
-	(*RosterBacklogRowKeyNumber)(nil),              // 238: frontend.v1.RosterBacklogRowKeyNumber
-	(*RosterMergedKeyTarget)(nil),                  // 239: frontend.v1.RosterMergedKeyTarget
-	(*RosterMergedRowKeyNumber)(nil),               // 240: frontend.v1.RosterMergedRowKeyNumber
-	(*v1.WorkspaceRef)(nil),                        // 241: workspace.v1.WorkspaceRef
-	(*v11.NodeId)(nil),                             // 242: zettel.v1.NodeId
-	(*FeedId)(nil),                                 // 243: frontend.v1.FeedId
-	(*FeedColdGate)(nil),                           // 244: frontend.v1.FeedColdGate
-	(*v1.RepositoryRef)(nil),                       // 245: workspace.v1.RepositoryRef
-	(*WorkspaceNamePrefix)(nil),                    // 246: frontend.v1.WorkspaceNamePrefix
+	(*RosterRowOneShotsMember)(nil),                // 95: frontend.v1.RosterRowOneShotsMember
+	(*RosterRowOneShot)(nil),                       // 96: frontend.v1.RosterRowOneShot
+	(*RosterRowOpenOwnedPullRequest)(nil),          // 97: frontend.v1.RosterRowOpenOwnedPullRequest
+	(*RosterRowVisibility)(nil),                    // 98: frontend.v1.RosterRowVisibility
+	(*RosterVisibilityNotVisible)(nil),             // 99: frontend.v1.RosterVisibilityNotVisible
+	(*RosterVisibilityUnselectedVisible)(nil),      // 100: frontend.v1.RosterVisibilityUnselectedVisible
+	(*RosterVisibilitySelected)(nil),               // 101: frontend.v1.RosterVisibilitySelected
+	(*RosterRowContextHeat)(nil),                   // 102: frontend.v1.RosterRowContextHeat
+	(*RosterRowMergeTurn)(nil),                     // 103: frontend.v1.RosterRowMergeTurn
+	(*RosterRowMergePaused)(nil),                   // 104: frontend.v1.RosterRowMergePaused
+	(*RosterRowOpening)(nil),                       // 105: frontend.v1.RosterRowOpening
+	(*RosterRowClick)(nil),                         // 106: frontend.v1.RosterRowClick
+	(*RosterRowClickSelect)(nil),                   // 107: frontend.v1.RosterRowClickSelect
+	(*RosterRowClickShow)(nil),                     // 108: frontend.v1.RosterRowClickShow
+	(*RosterRowClickReopen)(nil),                   // 109: frontend.v1.RosterRowClickReopen
+	(*RosterRowClickReopenRevert)(nil),             // 110: frontend.v1.RosterRowClickReopenRevert
+	(*RosterRowAvailability)(nil),                  // 111: frontend.v1.RosterRowAvailability
+	(*RosterRowAvailabilityPending)(nil),           // 112: frontend.v1.RosterRowAvailabilityPending
+	(*RosterRowAvailabilityAvailable)(nil),         // 113: frontend.v1.RosterRowAvailabilityAvailable
+	(*RosterRowAvailabilityUnavailable)(nil),       // 114: frontend.v1.RosterRowAvailabilityUnavailable
+	(*RosterCurrentWorkspace)(nil),                 // 115: frontend.v1.RosterCurrentWorkspace
+	(*RosterRepositoryView)(nil),                   // 116: frontend.v1.RosterRepositoryView
+	(*RosterOpenSection)(nil),                      // 117: frontend.v1.RosterOpenSection
+	(*RosterOpenSectionExpanded)(nil),              // 118: frontend.v1.RosterOpenSectionExpanded
+	(*RosterOpenSectionCollapsed)(nil),             // 119: frontend.v1.RosterOpenSectionCollapsed
+	(*RosterOpenCount)(nil),                        // 120: frontend.v1.RosterOpenCount
+	(*RosterFoldHides)(nil),                        // 121: frontend.v1.RosterFoldHides
+	(*RosterSubsectionKey)(nil),                    // 122: frontend.v1.RosterSubsectionKey
+	(*RosterRepoDivergence)(nil),                   // 123: frontend.v1.RosterRepoDivergence
+	(*RosterRepoDivergencePending)(nil),            // 124: frontend.v1.RosterRepoDivergencePending
+	(*RosterRepoDivergenceCounted)(nil),            // 125: frontend.v1.RosterRepoDivergenceCounted
+	(*RosterRepoDivergenceNoUpstream)(nil),         // 126: frontend.v1.RosterRepoDivergenceNoUpstream
+	(*RosterRepoDivergenceFailed)(nil),             // 127: frontend.v1.RosterRepoDivergenceFailed
+	(*RosterRepoKey)(nil),                          // 128: frontend.v1.RosterRepoKey
+	(*RosterMergedSection)(nil),                    // 129: frontend.v1.RosterMergedSection
+	(*RosterMergedSectionExpanded)(nil),            // 130: frontend.v1.RosterMergedSectionExpanded
+	(*RosterMergedRevision)(nil),                   // 131: frontend.v1.RosterMergedRevision
+	(*RosterMergedSectionCollapsed)(nil),           // 132: frontend.v1.RosterMergedSectionCollapsed
+	(*RosterMergedSectionFitted)(nil),              // 133: frontend.v1.RosterMergedSectionFitted
+	(*RosterMergedSectionSized)(nil),               // 134: frontend.v1.RosterMergedSectionSized
+	(*RosterMergedRepoGroup)(nil),                  // 135: frontend.v1.RosterMergedRepoGroup
+	(*RosterMergedRepoGroupSummary)(nil),           // 136: frontend.v1.RosterMergedRepoGroupSummary
+	(*RosterMergedRepoGroupCount)(nil),             // 137: frontend.v1.RosterMergedRepoGroupCount
+	(*RosterMergedRepoGroupLatest)(nil),            // 138: frontend.v1.RosterMergedRepoGroupLatest
+	(*RosterMergedRepoGroupRecentMerge)(nil),       // 139: frontend.v1.RosterMergedRepoGroupRecentMerge
+	(*RosterMergedRepoGroupHeader)(nil),            // 140: frontend.v1.RosterMergedRepoGroupHeader
+	(*RosterBacklogSection)(nil),                   // 141: frontend.v1.RosterBacklogSection
+	(*RosterBacklogSpaces)(nil),                    // 142: frontend.v1.RosterBacklogSpaces
+	(*RosterBacklogRepository)(nil),                // 143: frontend.v1.RosterBacklogRepository
+	(*RosterBacklogRepositoryHeader)(nil),          // 144: frontend.v1.RosterBacklogRepositoryHeader
+	(*RosterBacklogRepositoryName)(nil),            // 145: frontend.v1.RosterBacklogRepositoryName
+	(*RosterBacklogSubsection)(nil),                // 146: frontend.v1.RosterBacklogSubsection
+	(*RosterBacklogSubsectionHeader)(nil),          // 147: frontend.v1.RosterBacklogSubsectionHeader
+	(*RosterBacklogSubsectionName)(nil),            // 148: frontend.v1.RosterBacklogSubsectionName
+	(*RosterBacklogSubsectionKindSubsection)(nil),  // 149: frontend.v1.RosterBacklogSubsectionKindSubsection
+	(*RosterBacklogSubsectionKindOneShots)(nil),    // 150: frontend.v1.RosterBacklogSubsectionKindOneShots
+	(*RosterBacklogSubsectionCount)(nil),           // 151: frontend.v1.RosterBacklogSubsectionCount
+	(*RosterBacklogSectionExpanded)(nil),           // 152: frontend.v1.RosterBacklogSectionExpanded
+	(*RosterBacklogSectionCollapsed)(nil),          // 153: frontend.v1.RosterBacklogSectionCollapsed
+	(*RosterBacklogSectionFitted)(nil),             // 154: frontend.v1.RosterBacklogSectionFitted
+	(*RosterBacklogSectionSized)(nil),              // 155: frontend.v1.RosterBacklogSectionSized
+	(*RosterSectionHeader)(nil),                    // 156: frontend.v1.RosterSectionHeader
+	(*RosterSectionCount)(nil),                     // 157: frontend.v1.RosterSectionCount
+	(*RosterLabel)(nil),                            // 158: frontend.v1.RosterLabel
+	(*RosterRow)(nil),                              // 159: frontend.v1.RosterRow
+	(*RosterRowWorkspace)(nil),                     // 160: frontend.v1.RosterRowWorkspace
+	(*RosterRowRepository)(nil),                    // 161: frontend.v1.RosterRowRepository
+	(*RosterRowName)(nil),                          // 162: frontend.v1.RosterRowName
+	(*RosterRowLastSelected)(nil),                  // 163: frontend.v1.RosterRowLastSelected
+	(*RosterRowLastInteracted)(nil),                // 164: frontend.v1.RosterRowLastInteracted
+	(*RosterRowLastTurnEnded)(nil),                 // 165: frontend.v1.RosterRowLastTurnEnded
+	(*RosterRowLastTurnBoundary)(nil),              // 166: frontend.v1.RosterRowLastTurnBoundary
+	(*RosterRowLastTurnStarted)(nil),               // 167: frontend.v1.RosterRowLastTurnStarted
+	(*RosterRowClosure)(nil),                       // 168: frontend.v1.RosterRowClosure
+	(*RosterRowLastUpdated)(nil),                   // 169: frontend.v1.RosterRowLastUpdated
+	(*RosterRowClosureByUser)(nil),                 // 170: frontend.v1.RosterRowClosureByUser
+	(*RosterRowClosureByAgent)(nil),                // 171: frontend.v1.RosterRowClosureByAgent
+	(*RosterRowClosureByMerge)(nil),                // 172: frontend.v1.RosterRowClosureByMerge
+	(*RosterRowClosureByDaemon)(nil),               // 173: frontend.v1.RosterRowClosureByDaemon
+	(*RosterRowCurrent)(nil),                       // 174: frontend.v1.RosterRowCurrent
+	(*RosterRowWhen)(nil),                          // 175: frontend.v1.RosterRowWhen
+	(*RosterRowWhenBacklogged)(nil),                // 176: frontend.v1.RosterRowWhenBacklogged
+	(*RosterRowWhenBackloggedCache)(nil),           // 177: frontend.v1.RosterRowWhenBackloggedCache
+	(*RosterRowWhenMerged)(nil),                    // 178: frontend.v1.RosterRowWhenMerged
+	(*RosterRowWhenTurnRunning)(nil),               // 179: frontend.v1.RosterRowWhenTurnRunning
+	(*RosterRowWhenNoTurnRunning)(nil),             // 180: frontend.v1.RosterRowWhenNoTurnRunning
+	(*RosterRowWhenSyncMerging)(nil),               // 181: frontend.v1.RosterRowWhenSyncMerging
+	(*RosterRowQueue)(nil),                         // 182: frontend.v1.RosterRowQueue
+	(*RosterRowQueueWaiting)(nil),                  // 183: frontend.v1.RosterRowQueueWaiting
+	(*RosterRowQueuePlace)(nil),                    // 184: frontend.v1.RosterRowQueuePlace
+	(*RosterRowQueueActive)(nil),                   // 185: frontend.v1.RosterRowQueueActive
+	(*RosterRowQueueSessionStatus)(nil),            // 186: frontend.v1.RosterRowQueueSessionStatus
+	(*RosterRowQueueWord)(nil),                     // 187: frontend.v1.RosterRowQueueWord
+	(*RosterRowQueueEvicted)(nil),                  // 188: frontend.v1.RosterRowQueueEvicted
+	(*RosterRowQueueRequeue)(nil),                  // 189: frontend.v1.RosterRowQueueRequeue
+	(*RosterRowQueueDiscard)(nil),                  // 190: frontend.v1.RosterRowQueueDiscard
+	(*RosterRowQueueGithub)(nil),                   // 191: frontend.v1.RosterRowQueueGithub
+	(*RosterRowQueueGithubPlace)(nil),              // 192: frontend.v1.RosterRowQueueGithubPlace
+	(*RosterRowDetail)(nil),                        // 193: frontend.v1.RosterRowDetail
+	(*RosterRowDetailMergeStage)(nil),              // 194: frontend.v1.RosterRowDetailMergeStage
+	(*RosterRowDetailMergeStageLabel)(nil),         // 195: frontend.v1.RosterRowDetailMergeStageLabel
+	(*RosterRowDetailMergeStageLive)(nil),          // 196: frontend.v1.RosterRowDetailMergeStageLive
+	(*RosterRowDetailMergeStageSucceeded)(nil),     // 197: frontend.v1.RosterRowDetailMergeStageSucceeded
+	(*RosterRowDetailMergeStageFailed)(nil),        // 198: frontend.v1.RosterRowDetailMergeStageFailed
+	(*RosterRowDetailMergeStageHeld)(nil),          // 199: frontend.v1.RosterRowDetailMergeStageHeld
+	(*RosterRowDetailChild)(nil),                   // 200: frontend.v1.RosterRowDetailChild
+	(*RosterRowDetailChildReceded)(nil),            // 201: frontend.v1.RosterRowDetailChildReceded
+	(*RosterRowDetailBranch)(nil),                  // 202: frontend.v1.RosterRowDetailBranch
+	(*RosterRowDetailParentBranch)(nil),            // 203: frontend.v1.RosterRowDetailParentBranch
+	(*RosterRowDetailSummary)(nil),                 // 204: frontend.v1.RosterRowDetailSummary
+	(*RosterRowDetailCommits)(nil),                 // 205: frontend.v1.RosterRowDetailCommits
+	(*RosterRowClosed)(nil),                        // 206: frontend.v1.RosterRowClosed
+	(*RosterRowStatusSubmitting)(nil),              // 207: frontend.v1.RosterRowStatusSubmitting
+	(*RosterRowStatusThinking)(nil),                // 208: frontend.v1.RosterRowStatusThinking
+	(*RosterRowStatusAwaitingResponse)(nil),        // 209: frontend.v1.RosterRowStatusAwaitingResponse
+	(*RosterRowStatusVendorSilent)(nil),            // 210: frontend.v1.RosterRowStatusVendorSilent
+	(*RosterRowStatusClearing)(nil),                // 211: frontend.v1.RosterRowStatusClearing
+	(*RosterRowStatusCompacting)(nil),              // 212: frontend.v1.RosterRowStatusCompacting
+	(*RosterRowStatusPermission)(nil),              // 213: frontend.v1.RosterRowStatusPermission
+	(*RosterRowStatusQuestion)(nil),                // 214: frontend.v1.RosterRowStatusQuestion
+	(*RosterRowStatusDone)(nil),                    // 215: frontend.v1.RosterRowStatusDone
+	(*RosterRowStatusInterrupted)(nil),             // 216: frontend.v1.RosterRowStatusInterrupted
+	(*RosterRowStatusTurnFailed)(nil),              // 217: frontend.v1.RosterRowStatusTurnFailed
+	(*RosterRowStatusReady)(nil),                   // 218: frontend.v1.RosterRowStatusReady
+	(*RosterRowStatusIdleAsync)(nil),               // 219: frontend.v1.RosterRowStatusIdleAsync
+	(*RosterRowStatusVendorBlocked)(nil),           // 220: frontend.v1.RosterRowStatusVendorBlocked
+	(*RosterRowStatusTurnDied)(nil),                // 221: frontend.v1.RosterRowStatusTurnDied
+	(*RosterRowStatusApiRetrying)(nil),             // 222: frontend.v1.RosterRowStatusApiRetrying
+	(*RosterRowStatusClosing)(nil),                 // 223: frontend.v1.RosterRowStatusClosing
+	(*RosterRowStatusDaemonImpaired)(nil),          // 224: frontend.v1.RosterRowStatusDaemonImpaired
+	(*RosterRowStatusWaiting)(nil),                 // 225: frontend.v1.RosterRowStatusWaiting
+	(*RosterRowStatusColdGate)(nil),                // 226: frontend.v1.RosterRowStatusColdGate
+	(*RosterRowStatusInit)(nil),                    // 227: frontend.v1.RosterRowStatusInit
+	(*RosterRowStatusSevered)(nil),                 // 228: frontend.v1.RosterRowStatusSevered
+	(*RosterRowStatusStartFailed)(nil),             // 229: frontend.v1.RosterRowStatusStartFailed
+	(*RosterRowStatusDegraded)(nil),                // 230: frontend.v1.RosterRowStatusDegraded
+	(*RosterRowStatusVendorFault)(nil),             // 231: frontend.v1.RosterRowStatusVendorFault
+	(*RosterRowStatusNetworkFault)(nil),            // 232: frontend.v1.RosterRowStatusNetworkFault
+	(*RosterRowStatusDead)(nil),                    // 233: frontend.v1.RosterRowStatusDead
+	(*RosterRowStatusMerging)(nil),                 // 234: frontend.v1.RosterRowStatusMerging
+	(*RosterRowStatusMergeQueued)(nil),             // 235: frontend.v1.RosterRowStatusMergeQueued
+	(*RosterRowStatusMergeFailed)(nil),             // 236: frontend.v1.RosterRowStatusMergeFailed
+	(*RosterRowStatusMerged)(nil),                  // 237: frontend.v1.RosterRowStatusMerged
+	(*RosterRowStatusNone)(nil),                    // 238: frontend.v1.RosterRowStatusNone
+	(*RosterRowStatusInactive)(nil),                // 239: frontend.v1.RosterRowStatusInactive
+	(*RosterBacklogRowKeyNumber)(nil),              // 240: frontend.v1.RosterBacklogRowKeyNumber
+	(*RosterMergedKeyTarget)(nil),                  // 241: frontend.v1.RosterMergedKeyTarget
+	(*RosterMergedRowKeyNumber)(nil),               // 242: frontend.v1.RosterMergedRowKeyNumber
+	(*v1.WorkspaceRef)(nil),                        // 243: workspace.v1.WorkspaceRef
+	(*v11.NodeId)(nil),                             // 244: zettel.v1.NodeId
+	(*FeedId)(nil),                                 // 245: frontend.v1.FeedId
+	(*FeedColdGate)(nil),                           // 246: frontend.v1.FeedColdGate
+	(*v1.RepositoryRef)(nil),                       // 247: workspace.v1.RepositoryRef
+	(*WorkspaceNamePrefix)(nil),                    // 248: frontend.v1.WorkspaceNamePrefix
 }
 var file_frontend_v1_sidebar_proto_depIdxs = []int32{
 	3,   // 0: frontend.v1.RosterPush.workspaces:type_name -> frontend.v1.WorkspaceRoster
-	128, // 1: frontend.v1.RosterPush.recently_merged:type_name -> frontend.v1.RosterMergedSection
+	129, // 1: frontend.v1.RosterPush.recently_merged:type_name -> frontend.v1.RosterMergedSection
 	84,  // 2: frontend.v1.RosterPush.closed:type_name -> frontend.v1.RosterClosedRows
 	1,   // 3: frontend.v1.RosterPush.whole:type_name -> frontend.v1.RosterPushWhole
 	2,   // 4: frontend.v1.RosterPush.change:type_name -> frontend.v1.RosterPushChange
-	158, // 5: frontend.v1.RosterPush.rows:type_name -> frontend.v1.RosterRow
-	115, // 6: frontend.v1.WorkspaceRoster.repository:type_name -> frontend.v1.RosterRepositoryView
-	140, // 7: frontend.v1.WorkspaceRoster.backlog:type_name -> frontend.v1.RosterBacklogSection
-	116, // 8: frontend.v1.WorkspaceRoster.open:type_name -> frontend.v1.RosterOpenSection
-	114, // 9: frontend.v1.WorkspaceRoster.current:type_name -> frontend.v1.RosterCurrentWorkspace
+	159, // 5: frontend.v1.RosterPush.rows:type_name -> frontend.v1.RosterRow
+	116, // 6: frontend.v1.WorkspaceRoster.repository:type_name -> frontend.v1.RosterRepositoryView
+	141, // 7: frontend.v1.WorkspaceRoster.backlog:type_name -> frontend.v1.RosterBacklogSection
+	117, // 8: frontend.v1.WorkspaceRoster.open:type_name -> frontend.v1.RosterOpenSection
+	115, // 9: frontend.v1.WorkspaceRoster.current:type_name -> frontend.v1.RosterCurrentWorkspace
 	43,  // 10: frontend.v1.WorkspaceRoster.version:type_name -> frontend.v1.RosterVersion
 	7,   // 11: frontend.v1.WorkspaceRoster.app_switcher:type_name -> frontend.v1.RosterAppSwitcher
 	12,  // 12: frontend.v1.WorkspaceRoster.section_menu:type_name -> frontend.v1.RosterSectionMenu
@@ -16054,13 +16202,13 @@ var file_frontend_v1_sidebar_proto_depIdxs = []int32{
 	19,  // 30: frontend.v1.RosterSectionMenuOption.shown:type_name -> frontend.v1.RosterSectionMenuOptionShown
 	21,  // 31: frontend.v1.RosterThreadSection.new_thread:type_name -> frontend.v1.RosterThreadNewButton
 	22,  // 32: frontend.v1.RosterThreadSection.rows:type_name -> frontend.v1.RosterThreadRow
-	241, // 33: frontend.v1.RosterThreadRow.thread:type_name -> workspace.v1.WorkspaceRef
+	243, // 33: frontend.v1.RosterThreadRow.thread:type_name -> workspace.v1.WorkspaceRef
 	39,  // 34: frontend.v1.RosterThreadRow.name:type_name -> frontend.v1.RosterThreadName
 	40,  // 35: frontend.v1.RosterThreadRow.summary:type_name -> frontend.v1.RosterThreadSummary
 	41,  // 36: frontend.v1.RosterThreadRow.current:type_name -> frontend.v1.RosterThreadCurrent
 	36,  // 37: frontend.v1.RosterThreadRow.standing:type_name -> frontend.v1.RosterThreadStanding
 	24,  // 38: frontend.v1.RosterThreadRow.outline:type_name -> frontend.v1.RosterThreadOutline
-	97,  // 39: frontend.v1.RosterThreadRow.visibility:type_name -> frontend.v1.RosterRowVisibility
+	98,  // 39: frontend.v1.RosterThreadRow.visibility:type_name -> frontend.v1.RosterRowVisibility
 	23,  // 40: frontend.v1.RosterThreadRow.last_interacted:type_name -> frontend.v1.RosterThreadLastInteracted
 	25,  // 41: frontend.v1.RosterThreadOutline.breadcrumb:type_name -> frontend.v1.RosterThreadOutlineBreadcrumb
 	30,  // 42: frontend.v1.RosterThreadOutline.rows:type_name -> frontend.v1.RosterThreadOutlineRow
@@ -16069,9 +16217,9 @@ var file_frontend_v1_sidebar_proto_depIdxs = []int32{
 	28,  // 45: frontend.v1.RosterThreadOutlineBreadcrumbWhole.crumbs:type_name -> frontend.v1.RosterThreadOutlineCrumb
 	28,  // 46: frontend.v1.RosterThreadOutlineBreadcrumbElided.first:type_name -> frontend.v1.RosterThreadOutlineCrumb
 	28,  // 47: frontend.v1.RosterThreadOutlineBreadcrumbElided.last:type_name -> frontend.v1.RosterThreadOutlineCrumb
-	242, // 48: frontend.v1.RosterThreadOutlineCrumb.node:type_name -> zettel.v1.NodeId
+	244, // 48: frontend.v1.RosterThreadOutlineCrumb.node:type_name -> zettel.v1.NodeId
 	29,  // 49: frontend.v1.RosterThreadOutlineCrumb.label:type_name -> frontend.v1.RosterThreadOutlineLabel
-	242, // 50: frontend.v1.RosterThreadOutlineRow.node:type_name -> zettel.v1.NodeId
+	244, // 50: frontend.v1.RosterThreadOutlineRow.node:type_name -> zettel.v1.NodeId
 	29,  // 51: frontend.v1.RosterThreadOutlineRow.label:type_name -> frontend.v1.RosterThreadOutlineLabel
 	31,  // 52: frontend.v1.RosterThreadOutlineRow.folded:type_name -> frontend.v1.RosterThreadOutlineFolded
 	32,  // 53: frontend.v1.RosterThreadOutlineRow.place:type_name -> frontend.v1.RosterThreadOutlinePlace
@@ -16080,30 +16228,30 @@ var file_frontend_v1_sidebar_proto_depIdxs = []int32{
 	35,  // 56: frontend.v1.RosterThreadOutlinePlace.shown:type_name -> frontend.v1.RosterThreadOutlineShown
 	37,  // 57: frontend.v1.RosterThreadStanding.open:type_name -> frontend.v1.RosterThreadOpen
 	38,  // 58: frontend.v1.RosterThreadStanding.archived:type_name -> frontend.v1.RosterThreadArchived
-	241, // 59: frontend.v1.RosterColdGate.workspace:type_name -> workspace.v1.WorkspaceRef
-	243, // 60: frontend.v1.RosterColdGate.row:type_name -> frontend.v1.FeedId
-	244, // 61: frontend.v1.RosterColdGate.gate:type_name -> frontend.v1.FeedColdGate
-	158, // 62: frontend.v1.RosterOpenRow.row:type_name -> frontend.v1.RosterRow
+	243, // 59: frontend.v1.RosterColdGate.workspace:type_name -> workspace.v1.WorkspaceRef
+	245, // 60: frontend.v1.RosterColdGate.row:type_name -> frontend.v1.FeedId
+	246, // 61: frontend.v1.RosterColdGate.gate:type_name -> frontend.v1.FeedColdGate
+	159, // 62: frontend.v1.RosterOpenRow.row:type_name -> frontend.v1.RosterRow
 	76,  // 63: frontend.v1.RosterOpenRow.tab:type_name -> frontend.v1.RosterOpenRowTab
 	44,  // 64: frontend.v1.RosterOpenRow.children:type_name -> frontend.v1.RosterOpenRow
 	71,  // 65: frontend.v1.RosterOpenRow.children_fold:type_name -> frontend.v1.RosterOpenRowChildrenFold
 	74,  // 66: frontend.v1.RosterOpenRow.repository_blocks:type_name -> frontend.v1.RosterOpenRowRepositoryBlock
 	68,  // 67: frontend.v1.RosterOpenRow.recency_gutter:type_name -> frontend.v1.RosterOpenRowRecencyGutter
 	64,  // 68: frontend.v1.RosterOpenRow.fold_cover:type_name -> frontend.v1.RosterOpenRowFoldCover
-	120, // 69: frontend.v1.RosterOpenRow.fold_hides:type_name -> frontend.v1.RosterFoldHides
+	121, // 69: frontend.v1.RosterOpenRow.fold_hides:type_name -> frontend.v1.RosterFoldHides
 	45,  // 70: frontend.v1.RosterOpenRow.space:type_name -> frontend.v1.RosterOpenRowSpace
 	46,  // 71: frontend.v1.RosterOpenRowSpace.name:type_name -> frontend.v1.RosterOpenRowSpaceName
 	47,  // 72: frontend.v1.RosterOpenRowSpace.repository:type_name -> frontend.v1.RosterOpenRowSpaceRepository
 	48,  // 73: frontend.v1.RosterOpenRowSpace.subsection:type_name -> frontend.v1.RosterOpenRowSpaceSubsection
 	50,  // 74: frontend.v1.RosterOpenRowSpace.one_shots:type_name -> frontend.v1.RosterOpenRowSpaceOneShots
 	52,  // 75: frontend.v1.RosterOpenRowSpace.merge_queue:type_name -> frontend.v1.RosterOpenRowSpaceMergeQueue
-	127, // 76: frontend.v1.RosterOpenRowSpaceRepository.key:type_name -> frontend.v1.RosterRepoKey
-	122, // 77: frontend.v1.RosterOpenRowSpaceRepository.divergence:type_name -> frontend.v1.RosterRepoDivergence
-	121, // 78: frontend.v1.RosterOpenRowSpaceSubsection.key:type_name -> frontend.v1.RosterSubsectionKey
+	128, // 76: frontend.v1.RosterOpenRowSpaceRepository.key:type_name -> frontend.v1.RosterRepoKey
+	123, // 77: frontend.v1.RosterOpenRowSpaceRepository.divergence:type_name -> frontend.v1.RosterRepoDivergence
+	122, // 78: frontend.v1.RosterOpenRowSpaceSubsection.key:type_name -> frontend.v1.RosterSubsectionKey
 	49,  // 79: frontend.v1.RosterOpenRowSpaceSubsection.count:type_name -> frontend.v1.RosterOpenRowSpaceSubsectionCount
-	121, // 80: frontend.v1.RosterOpenRowSpaceOneShots.key:type_name -> frontend.v1.RosterSubsectionKey
+	122, // 80: frontend.v1.RosterOpenRowSpaceOneShots.key:type_name -> frontend.v1.RosterSubsectionKey
 	51,  // 81: frontend.v1.RosterOpenRowSpaceOneShots.count:type_name -> frontend.v1.RosterOpenRowSpaceOneShotsCount
-	127, // 82: frontend.v1.RosterOpenRowSpaceMergeQueue.key:type_name -> frontend.v1.RosterRepoKey
+	128, // 82: frontend.v1.RosterOpenRowSpaceMergeQueue.key:type_name -> frontend.v1.RosterRepoKey
 	62,  // 83: frontend.v1.RosterOpenRowSpaceMergeQueue.running:type_name -> frontend.v1.RosterOpenRowSpaceMergeQueueRunning
 	63,  // 84: frontend.v1.RosterOpenRowSpaceMergeQueue.paused:type_name -> frontend.v1.RosterOpenRowSpaceMergeQueuePaused
 	55,  // 85: frontend.v1.RosterOpenRowSpaceMergeQueue.escalation:type_name -> frontend.v1.RosterOpenRowSpaceMergeQueueEscalation
@@ -16122,191 +16270,193 @@ var file_frontend_v1_sidebar_proto_depIdxs = []int32{
 	70,  // 98: frontend.v1.RosterOpenRowRecencyGutter.newer:type_name -> frontend.v1.RosterOpenRowRecencyGutterNewer
 	72,  // 99: frontend.v1.RosterOpenRowChildrenFold.expanded:type_name -> frontend.v1.RosterOpenRowChildrenExpanded
 	73,  // 100: frontend.v1.RosterOpenRowChildrenFold.collapsed:type_name -> frontend.v1.RosterOpenRowChildrenCollapsed
-	245, // 101: frontend.v1.RosterOpenRowRepositoryBlock.repository:type_name -> workspace.v1.RepositoryRef
+	247, // 101: frontend.v1.RosterOpenRowRepositoryBlock.repository:type_name -> workspace.v1.RepositoryRef
 	75,  // 102: frontend.v1.RosterOpenRowRepositoryBlock.divider:type_name -> frontend.v1.RosterOpenRowRepositoryDivider
 	44,  // 103: frontend.v1.RosterOpenRowRepositoryBlock.rows:type_name -> frontend.v1.RosterOpenRow
-	241, // 104: frontend.v1.RosterOpenRowRepositoryDivider.main_workspace:type_name -> workspace.v1.WorkspaceRef
+	243, // 104: frontend.v1.RosterOpenRowRepositoryDivider.main_workspace:type_name -> workspace.v1.WorkspaceRef
 	77,  // 105: frontend.v1.RosterOpenRowTab.numbered:type_name -> frontend.v1.RosterOpenRowTabNumbered
 	78,  // 106: frontend.v1.RosterOpenRowTab.folded:type_name -> frontend.v1.RosterOpenRowTabFolded
 	79,  // 107: frontend.v1.RosterOpenRowTab.untabbed:type_name -> frontend.v1.RosterOpenRowTabUntabbed
 	80,  // 108: frontend.v1.RosterOpenRowTab.unnumbered:type_name -> frontend.v1.RosterOpenRowTabUnnumbered
 	82,  // 109: frontend.v1.RosterBacklogRows.rows:type_name -> frontend.v1.RosterBacklogRow
-	158, // 110: frontend.v1.RosterBacklogRow.row:type_name -> frontend.v1.RosterRow
-	238, // 111: frontend.v1.RosterBacklogRow.key_number:type_name -> frontend.v1.RosterBacklogRowKeyNumber
+	159, // 110: frontend.v1.RosterBacklogRow.row:type_name -> frontend.v1.RosterRow
+	240, // 111: frontend.v1.RosterBacklogRow.key_number:type_name -> frontend.v1.RosterBacklogRowKeyNumber
 	86,  // 112: frontend.v1.RosterMergedRows.rows:type_name -> frontend.v1.RosterMergedRow
 	85,  // 113: frontend.v1.RosterClosedRows.rows:type_name -> frontend.v1.RosterClosedRow
-	158, // 114: frontend.v1.RosterClosedRow.row:type_name -> frontend.v1.RosterRow
-	158, // 115: frontend.v1.RosterMergedRow.row:type_name -> frontend.v1.RosterRow
-	240, // 116: frontend.v1.RosterMergedRow.key_number:type_name -> frontend.v1.RosterMergedRowKeyNumber
-	213, // 117: frontend.v1.RosterRowIdleAsyncUnread.done:type_name -> frontend.v1.RosterRowStatusDone
-	214, // 118: frontend.v1.RosterRowIdleAsyncUnread.interrupted:type_name -> frontend.v1.RosterRowStatusInterrupted
-	215, // 119: frontend.v1.RosterRowIdleAsyncUnread.turn_failed:type_name -> frontend.v1.RosterRowStatusTurnFailed
+	159, // 114: frontend.v1.RosterClosedRow.row:type_name -> frontend.v1.RosterRow
+	159, // 115: frontend.v1.RosterMergedRow.row:type_name -> frontend.v1.RosterRow
+	242, // 116: frontend.v1.RosterMergedRow.key_number:type_name -> frontend.v1.RosterMergedRowKeyNumber
+	215, // 117: frontend.v1.RosterRowIdleAsyncUnread.done:type_name -> frontend.v1.RosterRowStatusDone
+	216, // 118: frontend.v1.RosterRowIdleAsyncUnread.interrupted:type_name -> frontend.v1.RosterRowStatusInterrupted
+	217, // 119: frontend.v1.RosterRowIdleAsyncUnread.turn_failed:type_name -> frontend.v1.RosterRowStatusTurnFailed
 	92,  // 120: frontend.v1.RosterRowPage.loaded:type_name -> frontend.v1.RosterRowPageLoaded
 	93,  // 121: frontend.v1.RosterRowPage.unloaded:type_name -> frontend.v1.RosterRowPageUnloaded
-	98,  // 122: frontend.v1.RosterRowVisibility.not_visible:type_name -> frontend.v1.RosterVisibilityNotVisible
-	99,  // 123: frontend.v1.RosterRowVisibility.unselected_visible:type_name -> frontend.v1.RosterVisibilityUnselectedVisible
-	100, // 124: frontend.v1.RosterRowVisibility.selected:type_name -> frontend.v1.RosterVisibilitySelected
-	106, // 125: frontend.v1.RosterRowClick.select:type_name -> frontend.v1.RosterRowClickSelect
-	107, // 126: frontend.v1.RosterRowClick.show:type_name -> frontend.v1.RosterRowClickShow
-	108, // 127: frontend.v1.RosterRowClick.reopen:type_name -> frontend.v1.RosterRowClickReopen
-	109, // 128: frontend.v1.RosterRowClickReopen.revert:type_name -> frontend.v1.RosterRowClickReopenRevert
-	111, // 129: frontend.v1.RosterRowAvailability.pending:type_name -> frontend.v1.RosterRowAvailabilityPending
-	112, // 130: frontend.v1.RosterRowAvailability.available:type_name -> frontend.v1.RosterRowAvailabilityAvailable
-	113, // 131: frontend.v1.RosterRowAvailability.unavailable:type_name -> frontend.v1.RosterRowAvailabilityUnavailable
-	241, // 132: frontend.v1.RosterCurrentWorkspace.workspace:type_name -> workspace.v1.WorkspaceRef
-	241, // 133: frontend.v1.RosterCurrentWorkspace.departure_landing:type_name -> workspace.v1.WorkspaceRef
+	99,  // 122: frontend.v1.RosterRowVisibility.not_visible:type_name -> frontend.v1.RosterVisibilityNotVisible
+	100, // 123: frontend.v1.RosterRowVisibility.unselected_visible:type_name -> frontend.v1.RosterVisibilityUnselectedVisible
+	101, // 124: frontend.v1.RosterRowVisibility.selected:type_name -> frontend.v1.RosterVisibilitySelected
+	107, // 125: frontend.v1.RosterRowClick.select:type_name -> frontend.v1.RosterRowClickSelect
+	108, // 126: frontend.v1.RosterRowClick.show:type_name -> frontend.v1.RosterRowClickShow
+	109, // 127: frontend.v1.RosterRowClick.reopen:type_name -> frontend.v1.RosterRowClickReopen
+	110, // 128: frontend.v1.RosterRowClickReopen.revert:type_name -> frontend.v1.RosterRowClickReopenRevert
+	112, // 129: frontend.v1.RosterRowAvailability.pending:type_name -> frontend.v1.RosterRowAvailabilityPending
+	113, // 130: frontend.v1.RosterRowAvailability.available:type_name -> frontend.v1.RosterRowAvailabilityAvailable
+	114, // 131: frontend.v1.RosterRowAvailability.unavailable:type_name -> frontend.v1.RosterRowAvailabilityUnavailable
+	243, // 132: frontend.v1.RosterCurrentWorkspace.workspace:type_name -> workspace.v1.WorkspaceRef
+	243, // 133: frontend.v1.RosterCurrentWorkspace.departure_landing:type_name -> workspace.v1.WorkspaceRef
 	44,  // 134: frontend.v1.RosterRepositoryView.spaces:type_name -> frontend.v1.RosterOpenRow
-	119, // 135: frontend.v1.RosterRepositoryView.open_count:type_name -> frontend.v1.RosterOpenCount
-	157, // 136: frontend.v1.RosterOpenSection.label:type_name -> frontend.v1.RosterLabel
-	117, // 137: frontend.v1.RosterOpenSection.expanded:type_name -> frontend.v1.RosterOpenSectionExpanded
-	118, // 138: frontend.v1.RosterOpenSection.collapsed:type_name -> frontend.v1.RosterOpenSectionCollapsed
-	123, // 139: frontend.v1.RosterRepoDivergence.pending:type_name -> frontend.v1.RosterRepoDivergencePending
-	124, // 140: frontend.v1.RosterRepoDivergence.counted:type_name -> frontend.v1.RosterRepoDivergenceCounted
-	125, // 141: frontend.v1.RosterRepoDivergence.no_upstream:type_name -> frontend.v1.RosterRepoDivergenceNoUpstream
-	126, // 142: frontend.v1.RosterRepoDivergence.failed:type_name -> frontend.v1.RosterRepoDivergenceFailed
-	245, // 143: frontend.v1.RosterRepoKey.repository:type_name -> workspace.v1.RepositoryRef
-	155, // 144: frontend.v1.RosterMergedSection.header:type_name -> frontend.v1.RosterSectionHeader
-	134, // 145: frontend.v1.RosterMergedSection.groups:type_name -> frontend.v1.RosterMergedRepoGroup
-	130, // 146: frontend.v1.RosterMergedSection.merged_revision:type_name -> frontend.v1.RosterMergedRevision
-	239, // 147: frontend.v1.RosterMergedSection.key_targets:type_name -> frontend.v1.RosterMergedKeyTarget
-	129, // 148: frontend.v1.RosterMergedSection.expanded:type_name -> frontend.v1.RosterMergedSectionExpanded
-	131, // 149: frontend.v1.RosterMergedSection.collapsed:type_name -> frontend.v1.RosterMergedSectionCollapsed
-	132, // 150: frontend.v1.RosterMergedSection.fitted:type_name -> frontend.v1.RosterMergedSectionFitted
-	133, // 151: frontend.v1.RosterMergedSection.sized:type_name -> frontend.v1.RosterMergedSectionSized
-	127, // 152: frontend.v1.RosterMergedRepoGroup.key:type_name -> frontend.v1.RosterRepoKey
-	139, // 153: frontend.v1.RosterMergedRepoGroup.header:type_name -> frontend.v1.RosterMergedRepoGroupHeader
-	135, // 154: frontend.v1.RosterMergedRepoGroup.summary:type_name -> frontend.v1.RosterMergedRepoGroupSummary
-	136, // 155: frontend.v1.RosterMergedRepoGroupSummary.count:type_name -> frontend.v1.RosterMergedRepoGroupCount
-	137, // 156: frontend.v1.RosterMergedRepoGroupSummary.latest:type_name -> frontend.v1.RosterMergedRepoGroupLatest
-	138, // 157: frontend.v1.RosterMergedRepoGroupSummary.recent:type_name -> frontend.v1.RosterMergedRepoGroupRecentMerge
-	157, // 158: frontend.v1.RosterMergedRepoGroupHeader.label:type_name -> frontend.v1.RosterLabel
-	155, // 159: frontend.v1.RosterBacklogSection.header:type_name -> frontend.v1.RosterSectionHeader
+	120, // 135: frontend.v1.RosterRepositoryView.open_count:type_name -> frontend.v1.RosterOpenCount
+	158, // 136: frontend.v1.RosterOpenSection.label:type_name -> frontend.v1.RosterLabel
+	118, // 137: frontend.v1.RosterOpenSection.expanded:type_name -> frontend.v1.RosterOpenSectionExpanded
+	119, // 138: frontend.v1.RosterOpenSection.collapsed:type_name -> frontend.v1.RosterOpenSectionCollapsed
+	124, // 139: frontend.v1.RosterRepoDivergence.pending:type_name -> frontend.v1.RosterRepoDivergencePending
+	125, // 140: frontend.v1.RosterRepoDivergence.counted:type_name -> frontend.v1.RosterRepoDivergenceCounted
+	126, // 141: frontend.v1.RosterRepoDivergence.no_upstream:type_name -> frontend.v1.RosterRepoDivergenceNoUpstream
+	127, // 142: frontend.v1.RosterRepoDivergence.failed:type_name -> frontend.v1.RosterRepoDivergenceFailed
+	247, // 143: frontend.v1.RosterRepoKey.repository:type_name -> workspace.v1.RepositoryRef
+	156, // 144: frontend.v1.RosterMergedSection.header:type_name -> frontend.v1.RosterSectionHeader
+	135, // 145: frontend.v1.RosterMergedSection.groups:type_name -> frontend.v1.RosterMergedRepoGroup
+	131, // 146: frontend.v1.RosterMergedSection.merged_revision:type_name -> frontend.v1.RosterMergedRevision
+	241, // 147: frontend.v1.RosterMergedSection.key_targets:type_name -> frontend.v1.RosterMergedKeyTarget
+	130, // 148: frontend.v1.RosterMergedSection.expanded:type_name -> frontend.v1.RosterMergedSectionExpanded
+	132, // 149: frontend.v1.RosterMergedSection.collapsed:type_name -> frontend.v1.RosterMergedSectionCollapsed
+	133, // 150: frontend.v1.RosterMergedSection.fitted:type_name -> frontend.v1.RosterMergedSectionFitted
+	134, // 151: frontend.v1.RosterMergedSection.sized:type_name -> frontend.v1.RosterMergedSectionSized
+	128, // 152: frontend.v1.RosterMergedRepoGroup.key:type_name -> frontend.v1.RosterRepoKey
+	140, // 153: frontend.v1.RosterMergedRepoGroup.header:type_name -> frontend.v1.RosterMergedRepoGroupHeader
+	136, // 154: frontend.v1.RosterMergedRepoGroup.summary:type_name -> frontend.v1.RosterMergedRepoGroupSummary
+	137, // 155: frontend.v1.RosterMergedRepoGroupSummary.count:type_name -> frontend.v1.RosterMergedRepoGroupCount
+	138, // 156: frontend.v1.RosterMergedRepoGroupSummary.latest:type_name -> frontend.v1.RosterMergedRepoGroupLatest
+	139, // 157: frontend.v1.RosterMergedRepoGroupSummary.recent:type_name -> frontend.v1.RosterMergedRepoGroupRecentMerge
+	158, // 158: frontend.v1.RosterMergedRepoGroupHeader.label:type_name -> frontend.v1.RosterLabel
+	156, // 159: frontend.v1.RosterBacklogSection.header:type_name -> frontend.v1.RosterSectionHeader
 	81,  // 160: frontend.v1.RosterBacklogSection.backlog_rows:type_name -> frontend.v1.RosterBacklogRows
-	141, // 161: frontend.v1.RosterBacklogSection.spaces:type_name -> frontend.v1.RosterBacklogSpaces
-	151, // 162: frontend.v1.RosterBacklogSection.expanded:type_name -> frontend.v1.RosterBacklogSectionExpanded
-	152, // 163: frontend.v1.RosterBacklogSection.collapsed:type_name -> frontend.v1.RosterBacklogSectionCollapsed
-	153, // 164: frontend.v1.RosterBacklogSection.fitted:type_name -> frontend.v1.RosterBacklogSectionFitted
-	154, // 165: frontend.v1.RosterBacklogSection.sized:type_name -> frontend.v1.RosterBacklogSectionSized
-	142, // 166: frontend.v1.RosterBacklogSpaces.repositories:type_name -> frontend.v1.RosterBacklogRepository
-	143, // 167: frontend.v1.RosterBacklogRepository.header:type_name -> frontend.v1.RosterBacklogRepositoryHeader
+	142, // 161: frontend.v1.RosterBacklogSection.spaces:type_name -> frontend.v1.RosterBacklogSpaces
+	152, // 162: frontend.v1.RosterBacklogSection.expanded:type_name -> frontend.v1.RosterBacklogSectionExpanded
+	153, // 163: frontend.v1.RosterBacklogSection.collapsed:type_name -> frontend.v1.RosterBacklogSectionCollapsed
+	154, // 164: frontend.v1.RosterBacklogSection.fitted:type_name -> frontend.v1.RosterBacklogSectionFitted
+	155, // 165: frontend.v1.RosterBacklogSection.sized:type_name -> frontend.v1.RosterBacklogSectionSized
+	143, // 166: frontend.v1.RosterBacklogSpaces.repositories:type_name -> frontend.v1.RosterBacklogRepository
+	144, // 167: frontend.v1.RosterBacklogRepository.header:type_name -> frontend.v1.RosterBacklogRepositoryHeader
 	82,  // 168: frontend.v1.RosterBacklogRepository.rows:type_name -> frontend.v1.RosterBacklogRow
-	145, // 169: frontend.v1.RosterBacklogRepository.subsections:type_name -> frontend.v1.RosterBacklogSubsection
-	127, // 170: frontend.v1.RosterBacklogRepositoryHeader.key:type_name -> frontend.v1.RosterRepoKey
-	144, // 171: frontend.v1.RosterBacklogRepositoryHeader.name:type_name -> frontend.v1.RosterBacklogRepositoryName
-	146, // 172: frontend.v1.RosterBacklogSubsection.header:type_name -> frontend.v1.RosterBacklogSubsectionHeader
+	146, // 169: frontend.v1.RosterBacklogRepository.subsections:type_name -> frontend.v1.RosterBacklogSubsection
+	128, // 170: frontend.v1.RosterBacklogRepositoryHeader.key:type_name -> frontend.v1.RosterRepoKey
+	145, // 171: frontend.v1.RosterBacklogRepositoryHeader.name:type_name -> frontend.v1.RosterBacklogRepositoryName
+	147, // 172: frontend.v1.RosterBacklogSubsection.header:type_name -> frontend.v1.RosterBacklogSubsectionHeader
 	82,  // 173: frontend.v1.RosterBacklogSubsection.rows:type_name -> frontend.v1.RosterBacklogRow
-	147, // 174: frontend.v1.RosterBacklogSubsectionHeader.name:type_name -> frontend.v1.RosterBacklogSubsectionName
-	148, // 175: frontend.v1.RosterBacklogSubsectionHeader.subsection:type_name -> frontend.v1.RosterBacklogSubsectionKindSubsection
-	149, // 176: frontend.v1.RosterBacklogSubsectionHeader.one_shots:type_name -> frontend.v1.RosterBacklogSubsectionKindOneShots
-	150, // 177: frontend.v1.RosterBacklogSubsectionHeader.count:type_name -> frontend.v1.RosterBacklogSubsectionCount
-	157, // 178: frontend.v1.RosterSectionHeader.label:type_name -> frontend.v1.RosterLabel
-	156, // 179: frontend.v1.RosterSectionHeader.count:type_name -> frontend.v1.RosterSectionCount
-	159, // 180: frontend.v1.RosterRow.workspace:type_name -> frontend.v1.RosterRowWorkspace
+	148, // 174: frontend.v1.RosterBacklogSubsectionHeader.name:type_name -> frontend.v1.RosterBacklogSubsectionName
+	149, // 175: frontend.v1.RosterBacklogSubsectionHeader.subsection:type_name -> frontend.v1.RosterBacklogSubsectionKindSubsection
+	150, // 176: frontend.v1.RosterBacklogSubsectionHeader.one_shots:type_name -> frontend.v1.RosterBacklogSubsectionKindOneShots
+	151, // 177: frontend.v1.RosterBacklogSubsectionHeader.count:type_name -> frontend.v1.RosterBacklogSubsectionCount
+	158, // 178: frontend.v1.RosterSectionHeader.label:type_name -> frontend.v1.RosterLabel
+	157, // 179: frontend.v1.RosterSectionHeader.count:type_name -> frontend.v1.RosterSectionCount
+	160, // 180: frontend.v1.RosterRow.workspace:type_name -> frontend.v1.RosterRowWorkspace
 	87,  // 181: frontend.v1.RosterRow.attention:type_name -> frontend.v1.RosterRowAttention
 	88,  // 182: frontend.v1.RosterRow.viewed:type_name -> frontend.v1.RosterRowViewed
 	89,  // 183: frontend.v1.RosterRow.idle_async_unread:type_name -> frontend.v1.RosterRowIdleAsyncUnread
 	90,  // 184: frontend.v1.RosterRow.reviving:type_name -> frontend.v1.RosterRowReviving
-	162, // 185: frontend.v1.RosterRow.last_selected:type_name -> frontend.v1.RosterRowLastSelected
-	163, // 186: frontend.v1.RosterRow.last_interacted:type_name -> frontend.v1.RosterRowLastInteracted
-	164, // 187: frontend.v1.RosterRow.last_turn_ended:type_name -> frontend.v1.RosterRowLastTurnEnded
-	165, // 188: frontend.v1.RosterRow.last_turn_boundary:type_name -> frontend.v1.RosterRowLastTurnBoundary
-	166, // 189: frontend.v1.RosterRow.last_turn_started:type_name -> frontend.v1.RosterRowLastTurnStarted
-	167, // 190: frontend.v1.RosterRow.closure:type_name -> frontend.v1.RosterRowClosure
-	168, // 191: frontend.v1.RosterRow.last_updated:type_name -> frontend.v1.RosterRowLastUpdated
-	110, // 192: frontend.v1.RosterRow.availability:type_name -> frontend.v1.RosterRowAvailability
+	163, // 185: frontend.v1.RosterRow.last_selected:type_name -> frontend.v1.RosterRowLastSelected
+	164, // 186: frontend.v1.RosterRow.last_interacted:type_name -> frontend.v1.RosterRowLastInteracted
+	165, // 187: frontend.v1.RosterRow.last_turn_ended:type_name -> frontend.v1.RosterRowLastTurnEnded
+	166, // 188: frontend.v1.RosterRow.last_turn_boundary:type_name -> frontend.v1.RosterRowLastTurnBoundary
+	167, // 189: frontend.v1.RosterRow.last_turn_started:type_name -> frontend.v1.RosterRowLastTurnStarted
+	168, // 190: frontend.v1.RosterRow.closure:type_name -> frontend.v1.RosterRowClosure
+	169, // 191: frontend.v1.RosterRow.last_updated:type_name -> frontend.v1.RosterRowLastUpdated
+	111, // 192: frontend.v1.RosterRow.availability:type_name -> frontend.v1.RosterRowAvailability
 	94,  // 193: frontend.v1.RosterRow.detached_live:type_name -> frontend.v1.RosterRowDetachedLive
-	95,  // 194: frontend.v1.RosterRow.one_shot:type_name -> frontend.v1.RosterRowOneShot
-	104, // 195: frontend.v1.RosterRow.opening:type_name -> frontend.v1.RosterRowOpening
-	105, // 196: frontend.v1.RosterRow.click:type_name -> frontend.v1.RosterRowClick
-	181, // 197: frontend.v1.RosterRow.queue:type_name -> frontend.v1.RosterRowQueue
-	103, // 198: frontend.v1.RosterRow.merge_paused:type_name -> frontend.v1.RosterRowMergePaused
-	102, // 199: frontend.v1.RosterRow.merge_turn:type_name -> frontend.v1.RosterRowMergeTurn
-	96,  // 200: frontend.v1.RosterRow.open_owned_pull_request:type_name -> frontend.v1.RosterRowOpenOwnedPullRequest
-	97,  // 201: frontend.v1.RosterRow.visibility:type_name -> frontend.v1.RosterRowVisibility
-	101, // 202: frontend.v1.RosterRow.context_heat:type_name -> frontend.v1.RosterRowContextHeat
-	91,  // 203: frontend.v1.RosterRow.page:type_name -> frontend.v1.RosterRowPage
-	161, // 204: frontend.v1.RosterRow.name:type_name -> frontend.v1.RosterRowName
-	160, // 205: frontend.v1.RosterRow.repository:type_name -> frontend.v1.RosterRowRepository
-	205, // 206: frontend.v1.RosterRow.submitting:type_name -> frontend.v1.RosterRowStatusSubmitting
-	206, // 207: frontend.v1.RosterRow.thinking:type_name -> frontend.v1.RosterRowStatusThinking
-	207, // 208: frontend.v1.RosterRow.awaiting_response:type_name -> frontend.v1.RosterRowStatusAwaitingResponse
-	208, // 209: frontend.v1.RosterRow.vendor_silent:type_name -> frontend.v1.RosterRowStatusVendorSilent
-	209, // 210: frontend.v1.RosterRow.clearing:type_name -> frontend.v1.RosterRowStatusClearing
-	210, // 211: frontend.v1.RosterRow.compacting:type_name -> frontend.v1.RosterRowStatusCompacting
-	211, // 212: frontend.v1.RosterRow.permission:type_name -> frontend.v1.RosterRowStatusPermission
-	212, // 213: frontend.v1.RosterRow.question:type_name -> frontend.v1.RosterRowStatusQuestion
-	213, // 214: frontend.v1.RosterRow.done:type_name -> frontend.v1.RosterRowStatusDone
-	214, // 215: frontend.v1.RosterRow.interrupted:type_name -> frontend.v1.RosterRowStatusInterrupted
-	215, // 216: frontend.v1.RosterRow.turn_failed:type_name -> frontend.v1.RosterRowStatusTurnFailed
-	216, // 217: frontend.v1.RosterRow.ready:type_name -> frontend.v1.RosterRowStatusReady
-	217, // 218: frontend.v1.RosterRow.idle_async:type_name -> frontend.v1.RosterRowStatusIdleAsync
-	218, // 219: frontend.v1.RosterRow.vendor_blocked:type_name -> frontend.v1.RosterRowStatusVendorBlocked
-	229, // 220: frontend.v1.RosterRow.vendor_fault:type_name -> frontend.v1.RosterRowStatusVendorFault
-	230, // 221: frontend.v1.RosterRow.network_fault:type_name -> frontend.v1.RosterRowStatusNetworkFault
-	225, // 222: frontend.v1.RosterRow.init:type_name -> frontend.v1.RosterRowStatusInit
-	226, // 223: frontend.v1.RosterRow.severed:type_name -> frontend.v1.RosterRowStatusSevered
-	227, // 224: frontend.v1.RosterRow.start_failed:type_name -> frontend.v1.RosterRowStatusStartFailed
-	228, // 225: frontend.v1.RosterRow.degraded:type_name -> frontend.v1.RosterRowStatusDegraded
-	231, // 226: frontend.v1.RosterRow.dead:type_name -> frontend.v1.RosterRowStatusDead
-	219, // 227: frontend.v1.RosterRow.turn_died:type_name -> frontend.v1.RosterRowStatusTurnDied
-	232, // 228: frontend.v1.RosterRow.merging:type_name -> frontend.v1.RosterRowStatusMerging
-	233, // 229: frontend.v1.RosterRow.merge_queued:type_name -> frontend.v1.RosterRowStatusMergeQueued
-	234, // 230: frontend.v1.RosterRow.merge_failed:type_name -> frontend.v1.RosterRowStatusMergeFailed
-	235, // 231: frontend.v1.RosterRow.merged:type_name -> frontend.v1.RosterRowStatusMerged
-	236, // 232: frontend.v1.RosterRow.none:type_name -> frontend.v1.RosterRowStatusNone
-	237, // 233: frontend.v1.RosterRow.inactive:type_name -> frontend.v1.RosterRowStatusInactive
-	220, // 234: frontend.v1.RosterRow.api_retrying:type_name -> frontend.v1.RosterRowStatusApiRetrying
-	221, // 235: frontend.v1.RosterRow.closing:type_name -> frontend.v1.RosterRowStatusClosing
-	222, // 236: frontend.v1.RosterRow.daemon_impaired:type_name -> frontend.v1.RosterRowStatusDaemonImpaired
-	223, // 237: frontend.v1.RosterRow.waiting:type_name -> frontend.v1.RosterRowStatusWaiting
-	224, // 238: frontend.v1.RosterRow.cold_gate:type_name -> frontend.v1.RosterRowStatusColdGate
-	173, // 239: frontend.v1.RosterRow.current:type_name -> frontend.v1.RosterRowCurrent
-	174, // 240: frontend.v1.RosterRow.when:type_name -> frontend.v1.RosterRowWhen
-	191, // 241: frontend.v1.RosterRow.detail:type_name -> frontend.v1.RosterRowDetail
-	204, // 242: frontend.v1.RosterRow.closed:type_name -> frontend.v1.RosterRowClosed
-	241, // 243: frontend.v1.RosterRowWorkspace.workspace:type_name -> workspace.v1.WorkspaceRef
-	246, // 244: frontend.v1.RosterRowName.prefix:type_name -> frontend.v1.WorkspaceNamePrefix
-	169, // 245: frontend.v1.RosterRowClosure.user:type_name -> frontend.v1.RosterRowClosureByUser
-	170, // 246: frontend.v1.RosterRowClosure.agent:type_name -> frontend.v1.RosterRowClosureByAgent
-	171, // 247: frontend.v1.RosterRowClosure.merge:type_name -> frontend.v1.RosterRowClosureByMerge
-	172, // 248: frontend.v1.RosterRowClosure.daemon:type_name -> frontend.v1.RosterRowClosureByDaemon
-	177, // 249: frontend.v1.RosterRowWhen.merged:type_name -> frontend.v1.RosterRowWhenMerged
-	175, // 250: frontend.v1.RosterRowWhen.backlogged:type_name -> frontend.v1.RosterRowWhenBacklogged
-	178, // 251: frontend.v1.RosterRowWhen.turn_running:type_name -> frontend.v1.RosterRowWhenTurnRunning
-	179, // 252: frontend.v1.RosterRowWhen.no_turn_running:type_name -> frontend.v1.RosterRowWhenNoTurnRunning
-	180, // 253: frontend.v1.RosterRowWhen.sync_merging:type_name -> frontend.v1.RosterRowWhenSyncMerging
-	176, // 254: frontend.v1.RosterRowWhenBacklogged.cache:type_name -> frontend.v1.RosterRowWhenBackloggedCache
-	182, // 255: frontend.v1.RosterRowQueue.waiting:type_name -> frontend.v1.RosterRowQueueWaiting
-	184, // 256: frontend.v1.RosterRowQueue.active:type_name -> frontend.v1.RosterRowQueueActive
-	186, // 257: frontend.v1.RosterRowQueue.evicted:type_name -> frontend.v1.RosterRowQueueEvicted
-	189, // 258: frontend.v1.RosterRowQueue.github:type_name -> frontend.v1.RosterRowQueueGithub
-	183, // 259: frontend.v1.RosterRowQueueWaiting.place:type_name -> frontend.v1.RosterRowQueuePlace
-	185, // 260: frontend.v1.RosterRowQueueActive.word:type_name -> frontend.v1.RosterRowQueueWord
-	185, // 261: frontend.v1.RosterRowQueueEvicted.word:type_name -> frontend.v1.RosterRowQueueWord
-	187, // 262: frontend.v1.RosterRowQueueEvicted.requeue:type_name -> frontend.v1.RosterRowQueueRequeue
-	188, // 263: frontend.v1.RosterRowQueueEvicted.discard:type_name -> frontend.v1.RosterRowQueueDiscard
-	241, // 264: frontend.v1.RosterRowQueueRequeue.merge:type_name -> workspace.v1.WorkspaceRef
-	241, // 265: frontend.v1.RosterRowQueueDiscard.merge:type_name -> workspace.v1.WorkspaceRef
-	190, // 266: frontend.v1.RosterRowQueueGithub.place:type_name -> frontend.v1.RosterRowQueueGithubPlace
-	200, // 267: frontend.v1.RosterRowDetail.branch:type_name -> frontend.v1.RosterRowDetailBranch
-	201, // 268: frontend.v1.RosterRowDetail.parent_branch:type_name -> frontend.v1.RosterRowDetailParentBranch
-	202, // 269: frontend.v1.RosterRowDetail.summary:type_name -> frontend.v1.RosterRowDetailSummary
-	203, // 270: frontend.v1.RosterRowDetail.commits:type_name -> frontend.v1.RosterRowDetailCommits
-	198, // 271: frontend.v1.RosterRowDetail.children:type_name -> frontend.v1.RosterRowDetailChild
-	192, // 272: frontend.v1.RosterRowDetail.merge_stages:type_name -> frontend.v1.RosterRowDetailMergeStage
-	193, // 273: frontend.v1.RosterRowDetailMergeStage.label:type_name -> frontend.v1.RosterRowDetailMergeStageLabel
-	194, // 274: frontend.v1.RosterRowDetailMergeStage.live:type_name -> frontend.v1.RosterRowDetailMergeStageLive
-	195, // 275: frontend.v1.RosterRowDetailMergeStage.succeeded:type_name -> frontend.v1.RosterRowDetailMergeStageSucceeded
-	196, // 276: frontend.v1.RosterRowDetailMergeStage.failed:type_name -> frontend.v1.RosterRowDetailMergeStageFailed
-	197, // 277: frontend.v1.RosterRowDetailMergeStage.held:type_name -> frontend.v1.RosterRowDetailMergeStageHeld
-	241, // 278: frontend.v1.RosterRowDetailChild.workspace:type_name -> workspace.v1.WorkspaceRef
-	199, // 279: frontend.v1.RosterRowDetailChild.receded:type_name -> frontend.v1.RosterRowDetailChildReceded
-	241, // 280: frontend.v1.RosterMergedKeyTarget.workspace:type_name -> workspace.v1.WorkspaceRef
-	281, // [281:281] is the sub-list for method output_type
-	281, // [281:281] is the sub-list for method input_type
-	281, // [281:281] is the sub-list for extension type_name
-	281, // [281:281] is the sub-list for extension extendee
-	0,   // [0:281] is the sub-list for field type_name
+	96,  // 194: frontend.v1.RosterRow.one_shot:type_name -> frontend.v1.RosterRowOneShot
+	95,  // 195: frontend.v1.RosterRow.one_shots_member:type_name -> frontend.v1.RosterRowOneShotsMember
+	105, // 196: frontend.v1.RosterRow.opening:type_name -> frontend.v1.RosterRowOpening
+	106, // 197: frontend.v1.RosterRow.click:type_name -> frontend.v1.RosterRowClick
+	182, // 198: frontend.v1.RosterRow.queue:type_name -> frontend.v1.RosterRowQueue
+	104, // 199: frontend.v1.RosterRow.merge_paused:type_name -> frontend.v1.RosterRowMergePaused
+	103, // 200: frontend.v1.RosterRow.merge_turn:type_name -> frontend.v1.RosterRowMergeTurn
+	97,  // 201: frontend.v1.RosterRow.open_owned_pull_request:type_name -> frontend.v1.RosterRowOpenOwnedPullRequest
+	98,  // 202: frontend.v1.RosterRow.visibility:type_name -> frontend.v1.RosterRowVisibility
+	102, // 203: frontend.v1.RosterRow.context_heat:type_name -> frontend.v1.RosterRowContextHeat
+	91,  // 204: frontend.v1.RosterRow.page:type_name -> frontend.v1.RosterRowPage
+	162, // 205: frontend.v1.RosterRow.name:type_name -> frontend.v1.RosterRowName
+	161, // 206: frontend.v1.RosterRow.repository:type_name -> frontend.v1.RosterRowRepository
+	207, // 207: frontend.v1.RosterRow.submitting:type_name -> frontend.v1.RosterRowStatusSubmitting
+	208, // 208: frontend.v1.RosterRow.thinking:type_name -> frontend.v1.RosterRowStatusThinking
+	209, // 209: frontend.v1.RosterRow.awaiting_response:type_name -> frontend.v1.RosterRowStatusAwaitingResponse
+	210, // 210: frontend.v1.RosterRow.vendor_silent:type_name -> frontend.v1.RosterRowStatusVendorSilent
+	211, // 211: frontend.v1.RosterRow.clearing:type_name -> frontend.v1.RosterRowStatusClearing
+	212, // 212: frontend.v1.RosterRow.compacting:type_name -> frontend.v1.RosterRowStatusCompacting
+	213, // 213: frontend.v1.RosterRow.permission:type_name -> frontend.v1.RosterRowStatusPermission
+	214, // 214: frontend.v1.RosterRow.question:type_name -> frontend.v1.RosterRowStatusQuestion
+	215, // 215: frontend.v1.RosterRow.done:type_name -> frontend.v1.RosterRowStatusDone
+	216, // 216: frontend.v1.RosterRow.interrupted:type_name -> frontend.v1.RosterRowStatusInterrupted
+	217, // 217: frontend.v1.RosterRow.turn_failed:type_name -> frontend.v1.RosterRowStatusTurnFailed
+	218, // 218: frontend.v1.RosterRow.ready:type_name -> frontend.v1.RosterRowStatusReady
+	219, // 219: frontend.v1.RosterRow.idle_async:type_name -> frontend.v1.RosterRowStatusIdleAsync
+	220, // 220: frontend.v1.RosterRow.vendor_blocked:type_name -> frontend.v1.RosterRowStatusVendorBlocked
+	231, // 221: frontend.v1.RosterRow.vendor_fault:type_name -> frontend.v1.RosterRowStatusVendorFault
+	232, // 222: frontend.v1.RosterRow.network_fault:type_name -> frontend.v1.RosterRowStatusNetworkFault
+	227, // 223: frontend.v1.RosterRow.init:type_name -> frontend.v1.RosterRowStatusInit
+	228, // 224: frontend.v1.RosterRow.severed:type_name -> frontend.v1.RosterRowStatusSevered
+	229, // 225: frontend.v1.RosterRow.start_failed:type_name -> frontend.v1.RosterRowStatusStartFailed
+	230, // 226: frontend.v1.RosterRow.degraded:type_name -> frontend.v1.RosterRowStatusDegraded
+	233, // 227: frontend.v1.RosterRow.dead:type_name -> frontend.v1.RosterRowStatusDead
+	221, // 228: frontend.v1.RosterRow.turn_died:type_name -> frontend.v1.RosterRowStatusTurnDied
+	234, // 229: frontend.v1.RosterRow.merging:type_name -> frontend.v1.RosterRowStatusMerging
+	235, // 230: frontend.v1.RosterRow.merge_queued:type_name -> frontend.v1.RosterRowStatusMergeQueued
+	236, // 231: frontend.v1.RosterRow.merge_failed:type_name -> frontend.v1.RosterRowStatusMergeFailed
+	237, // 232: frontend.v1.RosterRow.merged:type_name -> frontend.v1.RosterRowStatusMerged
+	238, // 233: frontend.v1.RosterRow.none:type_name -> frontend.v1.RosterRowStatusNone
+	239, // 234: frontend.v1.RosterRow.inactive:type_name -> frontend.v1.RosterRowStatusInactive
+	222, // 235: frontend.v1.RosterRow.api_retrying:type_name -> frontend.v1.RosterRowStatusApiRetrying
+	223, // 236: frontend.v1.RosterRow.closing:type_name -> frontend.v1.RosterRowStatusClosing
+	224, // 237: frontend.v1.RosterRow.daemon_impaired:type_name -> frontend.v1.RosterRowStatusDaemonImpaired
+	225, // 238: frontend.v1.RosterRow.waiting:type_name -> frontend.v1.RosterRowStatusWaiting
+	226, // 239: frontend.v1.RosterRow.cold_gate:type_name -> frontend.v1.RosterRowStatusColdGate
+	174, // 240: frontend.v1.RosterRow.current:type_name -> frontend.v1.RosterRowCurrent
+	175, // 241: frontend.v1.RosterRow.when:type_name -> frontend.v1.RosterRowWhen
+	193, // 242: frontend.v1.RosterRow.detail:type_name -> frontend.v1.RosterRowDetail
+	206, // 243: frontend.v1.RosterRow.closed:type_name -> frontend.v1.RosterRowClosed
+	243, // 244: frontend.v1.RosterRowWorkspace.workspace:type_name -> workspace.v1.WorkspaceRef
+	248, // 245: frontend.v1.RosterRowName.prefix:type_name -> frontend.v1.WorkspaceNamePrefix
+	170, // 246: frontend.v1.RosterRowClosure.user:type_name -> frontend.v1.RosterRowClosureByUser
+	171, // 247: frontend.v1.RosterRowClosure.agent:type_name -> frontend.v1.RosterRowClosureByAgent
+	172, // 248: frontend.v1.RosterRowClosure.merge:type_name -> frontend.v1.RosterRowClosureByMerge
+	173, // 249: frontend.v1.RosterRowClosure.daemon:type_name -> frontend.v1.RosterRowClosureByDaemon
+	178, // 250: frontend.v1.RosterRowWhen.merged:type_name -> frontend.v1.RosterRowWhenMerged
+	176, // 251: frontend.v1.RosterRowWhen.backlogged:type_name -> frontend.v1.RosterRowWhenBacklogged
+	179, // 252: frontend.v1.RosterRowWhen.turn_running:type_name -> frontend.v1.RosterRowWhenTurnRunning
+	180, // 253: frontend.v1.RosterRowWhen.no_turn_running:type_name -> frontend.v1.RosterRowWhenNoTurnRunning
+	181, // 254: frontend.v1.RosterRowWhen.sync_merging:type_name -> frontend.v1.RosterRowWhenSyncMerging
+	177, // 255: frontend.v1.RosterRowWhenBacklogged.cache:type_name -> frontend.v1.RosterRowWhenBackloggedCache
+	183, // 256: frontend.v1.RosterRowQueue.waiting:type_name -> frontend.v1.RosterRowQueueWaiting
+	185, // 257: frontend.v1.RosterRowQueue.active:type_name -> frontend.v1.RosterRowQueueActive
+	188, // 258: frontend.v1.RosterRowQueue.evicted:type_name -> frontend.v1.RosterRowQueueEvicted
+	191, // 259: frontend.v1.RosterRowQueue.github:type_name -> frontend.v1.RosterRowQueueGithub
+	184, // 260: frontend.v1.RosterRowQueueWaiting.place:type_name -> frontend.v1.RosterRowQueuePlace
+	187, // 261: frontend.v1.RosterRowQueueActive.word:type_name -> frontend.v1.RosterRowQueueWord
+	186, // 262: frontend.v1.RosterRowQueueActive.session:type_name -> frontend.v1.RosterRowQueueSessionStatus
+	187, // 263: frontend.v1.RosterRowQueueEvicted.word:type_name -> frontend.v1.RosterRowQueueWord
+	189, // 264: frontend.v1.RosterRowQueueEvicted.requeue:type_name -> frontend.v1.RosterRowQueueRequeue
+	190, // 265: frontend.v1.RosterRowQueueEvicted.discard:type_name -> frontend.v1.RosterRowQueueDiscard
+	243, // 266: frontend.v1.RosterRowQueueRequeue.merge:type_name -> workspace.v1.WorkspaceRef
+	243, // 267: frontend.v1.RosterRowQueueDiscard.merge:type_name -> workspace.v1.WorkspaceRef
+	192, // 268: frontend.v1.RosterRowQueueGithub.place:type_name -> frontend.v1.RosterRowQueueGithubPlace
+	202, // 269: frontend.v1.RosterRowDetail.branch:type_name -> frontend.v1.RosterRowDetailBranch
+	203, // 270: frontend.v1.RosterRowDetail.parent_branch:type_name -> frontend.v1.RosterRowDetailParentBranch
+	204, // 271: frontend.v1.RosterRowDetail.summary:type_name -> frontend.v1.RosterRowDetailSummary
+	205, // 272: frontend.v1.RosterRowDetail.commits:type_name -> frontend.v1.RosterRowDetailCommits
+	200, // 273: frontend.v1.RosterRowDetail.children:type_name -> frontend.v1.RosterRowDetailChild
+	194, // 274: frontend.v1.RosterRowDetail.merge_stages:type_name -> frontend.v1.RosterRowDetailMergeStage
+	195, // 275: frontend.v1.RosterRowDetailMergeStage.label:type_name -> frontend.v1.RosterRowDetailMergeStageLabel
+	196, // 276: frontend.v1.RosterRowDetailMergeStage.live:type_name -> frontend.v1.RosterRowDetailMergeStageLive
+	197, // 277: frontend.v1.RosterRowDetailMergeStage.succeeded:type_name -> frontend.v1.RosterRowDetailMergeStageSucceeded
+	198, // 278: frontend.v1.RosterRowDetailMergeStage.failed:type_name -> frontend.v1.RosterRowDetailMergeStageFailed
+	199, // 279: frontend.v1.RosterRowDetailMergeStage.held:type_name -> frontend.v1.RosterRowDetailMergeStageHeld
+	243, // 280: frontend.v1.RosterRowDetailChild.workspace:type_name -> workspace.v1.WorkspaceRef
+	201, // 281: frontend.v1.RosterRowDetailChild.receded:type_name -> frontend.v1.RosterRowDetailChildReceded
+	243, // 282: frontend.v1.RosterMergedKeyTarget.workspace:type_name -> workspace.v1.WorkspaceRef
+	283, // [283:283] is the sub-list for method output_type
+	283, // [283:283] is the sub-list for method input_type
+	283, // [283:283] is the sub-list for extension type_name
+	283, // [283:283] is the sub-list for extension extendee
+	0,   // [0:283] is the sub-list for field type_name
 }
 
 func init() { file_frontend_v1_sidebar_proto_init() }
@@ -16397,51 +16547,51 @@ func file_frontend_v1_sidebar_proto_init() {
 		(*RosterRowPage_Loaded)(nil),
 		(*RosterRowPage_Unloaded)(nil),
 	}
-	file_frontend_v1_sidebar_proto_msgTypes[97].OneofWrappers = []any{
+	file_frontend_v1_sidebar_proto_msgTypes[98].OneofWrappers = []any{
 		(*RosterRowVisibility_NotVisible)(nil),
 		(*RosterRowVisibility_UnselectedVisible)(nil),
 		(*RosterRowVisibility_Selected)(nil),
 	}
-	file_frontend_v1_sidebar_proto_msgTypes[105].OneofWrappers = []any{
+	file_frontend_v1_sidebar_proto_msgTypes[106].OneofWrappers = []any{
 		(*RosterRowClick_Select)(nil),
 		(*RosterRowClick_Show)(nil),
 		(*RosterRowClick_Reopen)(nil),
 	}
-	file_frontend_v1_sidebar_proto_msgTypes[108].OneofWrappers = []any{}
-	file_frontend_v1_sidebar_proto_msgTypes[110].OneofWrappers = []any{
+	file_frontend_v1_sidebar_proto_msgTypes[109].OneofWrappers = []any{}
+	file_frontend_v1_sidebar_proto_msgTypes[111].OneofWrappers = []any{
 		(*RosterRowAvailability_Pending)(nil),
 		(*RosterRowAvailability_Available)(nil),
 		(*RosterRowAvailability_Unavailable)(nil),
 	}
-	file_frontend_v1_sidebar_proto_msgTypes[114].OneofWrappers = []any{}
-	file_frontend_v1_sidebar_proto_msgTypes[116].OneofWrappers = []any{
+	file_frontend_v1_sidebar_proto_msgTypes[115].OneofWrappers = []any{}
+	file_frontend_v1_sidebar_proto_msgTypes[117].OneofWrappers = []any{
 		(*RosterOpenSection_Expanded)(nil),
 		(*RosterOpenSection_Collapsed)(nil),
 	}
-	file_frontend_v1_sidebar_proto_msgTypes[122].OneofWrappers = []any{
+	file_frontend_v1_sidebar_proto_msgTypes[123].OneofWrappers = []any{
 		(*RosterRepoDivergence_Pending)(nil),
 		(*RosterRepoDivergence_Counted)(nil),
 		(*RosterRepoDivergence_NoUpstream)(nil),
 		(*RosterRepoDivergence_Failed)(nil),
 	}
-	file_frontend_v1_sidebar_proto_msgTypes[128].OneofWrappers = []any{
+	file_frontend_v1_sidebar_proto_msgTypes[129].OneofWrappers = []any{
 		(*RosterMergedSection_Expanded)(nil),
 		(*RosterMergedSection_Collapsed)(nil),
 		(*RosterMergedSection_Fitted)(nil),
 		(*RosterMergedSection_Sized)(nil),
 	}
-	file_frontend_v1_sidebar_proto_msgTypes[138].OneofWrappers = []any{}
-	file_frontend_v1_sidebar_proto_msgTypes[140].OneofWrappers = []any{
+	file_frontend_v1_sidebar_proto_msgTypes[139].OneofWrappers = []any{}
+	file_frontend_v1_sidebar_proto_msgTypes[141].OneofWrappers = []any{
 		(*RosterBacklogSection_Expanded)(nil),
 		(*RosterBacklogSection_Collapsed)(nil),
 		(*RosterBacklogSection_Fitted)(nil),
 		(*RosterBacklogSection_Sized)(nil),
 	}
-	file_frontend_v1_sidebar_proto_msgTypes[146].OneofWrappers = []any{
+	file_frontend_v1_sidebar_proto_msgTypes[147].OneofWrappers = []any{
 		(*RosterBacklogSubsectionHeader_Subsection)(nil),
 		(*RosterBacklogSubsectionHeader_OneShots)(nil),
 	}
-	file_frontend_v1_sidebar_proto_msgTypes[158].OneofWrappers = []any{
+	file_frontend_v1_sidebar_proto_msgTypes[159].OneofWrappers = []any{
 		(*RosterRow_Submitting)(nil),
 		(*RosterRow_Thinking)(nil),
 		(*RosterRow_AwaitingResponse)(nil),
@@ -16476,43 +16626,44 @@ func file_frontend_v1_sidebar_proto_init() {
 		(*RosterRow_Waiting)(nil),
 		(*RosterRow_ColdGate)(nil),
 	}
-	file_frontend_v1_sidebar_proto_msgTypes[161].OneofWrappers = []any{}
-	file_frontend_v1_sidebar_proto_msgTypes[167].OneofWrappers = []any{
+	file_frontend_v1_sidebar_proto_msgTypes[162].OneofWrappers = []any{}
+	file_frontend_v1_sidebar_proto_msgTypes[168].OneofWrappers = []any{
 		(*RosterRowClosure_User)(nil),
 		(*RosterRowClosure_Agent)(nil),
 		(*RosterRowClosure_Merge)(nil),
 		(*RosterRowClosure_Daemon)(nil),
 	}
-	file_frontend_v1_sidebar_proto_msgTypes[174].OneofWrappers = []any{
+	file_frontend_v1_sidebar_proto_msgTypes[175].OneofWrappers = []any{
 		(*RosterRowWhen_Merged)(nil),
 		(*RosterRowWhen_Backlogged)(nil),
 		(*RosterRowWhen_TurnRunning)(nil),
 		(*RosterRowWhen_NoTurnRunning)(nil),
 		(*RosterRowWhen_SyncMerging)(nil),
 	}
-	file_frontend_v1_sidebar_proto_msgTypes[175].OneofWrappers = []any{}
-	file_frontend_v1_sidebar_proto_msgTypes[179].OneofWrappers = []any{}
-	file_frontend_v1_sidebar_proto_msgTypes[181].OneofWrappers = []any{
+	file_frontend_v1_sidebar_proto_msgTypes[176].OneofWrappers = []any{}
+	file_frontend_v1_sidebar_proto_msgTypes[180].OneofWrappers = []any{}
+	file_frontend_v1_sidebar_proto_msgTypes[182].OneofWrappers = []any{
 		(*RosterRowQueue_Waiting)(nil),
 		(*RosterRowQueue_Active)(nil),
 		(*RosterRowQueue_Evicted)(nil),
 		(*RosterRowQueue_Github)(nil),
 	}
-	file_frontend_v1_sidebar_proto_msgTypes[191].OneofWrappers = []any{}
-	file_frontend_v1_sidebar_proto_msgTypes[192].OneofWrappers = []any{
+	file_frontend_v1_sidebar_proto_msgTypes[185].OneofWrappers = []any{}
+	file_frontend_v1_sidebar_proto_msgTypes[193].OneofWrappers = []any{}
+	file_frontend_v1_sidebar_proto_msgTypes[194].OneofWrappers = []any{
 		(*RosterRowDetailMergeStage_Live)(nil),
 		(*RosterRowDetailMergeStage_Succeeded)(nil),
 		(*RosterRowDetailMergeStage_Failed)(nil),
 		(*RosterRowDetailMergeStage_Held)(nil),
 	}
-	file_frontend_v1_sidebar_proto_msgTypes[197].OneofWrappers = []any{}
+	file_frontend_v1_sidebar_proto_msgTypes[199].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_frontend_v1_sidebar_proto_rawDesc), len(file_frontend_v1_sidebar_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   241,
+			NumMessages:   243,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
