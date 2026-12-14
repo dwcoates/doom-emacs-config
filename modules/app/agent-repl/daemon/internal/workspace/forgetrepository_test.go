@@ -66,6 +66,24 @@ func TestForgetRepositoryDeletesTheRepositoryAndAnswersItsWorkspaces(t *testing.
 	requireRecord(t, f, "info", opForgetRepository, "forgot the repository; no file was touched")
 }
 
+func TestForgetRepositoryTellsTheMergeQueueEachForgottenWorkspaceEnded(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	repo, workspaces := forgettableRepository(t, f, "repo-a", "", 2)
+	pointGitAt(f, repo.Dir)
+
+	// Act
+	_, err := f.verbs.ForgetRepository(context.Background(), repoFile(t, repo.Dir))
+
+	// Assert
+	if err != nil {
+		t.Fatalf("ForgetRepository: %v", err)
+	}
+	if len(f.merge.finished) != len(workspaces) {
+		t.Fatalf("the merge queue was told of %v, want one end for each of the %d forgotten workspaces", f.merge.finished, len(workspaces))
+	}
+}
+
 func TestForgetRepositoryTouchesNoFile(t *testing.T) {
 	// Arrange
 	f := newFixture(t)

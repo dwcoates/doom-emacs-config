@@ -245,6 +245,9 @@ func (v *verbs) forgetRepository(ctx context.Context, log dlog.Logger, repositor
 			continue
 		}
 		forgotten.Workspaces = append(forgotten.Workspaces, ws)
+		// THE RECORDS' DELETION ENDED ANY REQUEST THE WORKSPACE HELD OFF
+		// ITS QUEUE, so the roster stops drawing it, as a finish's does.
+		v.deps.Merge.OnWorkspaceFinished(ctx, ws.ID)
 		// A failed eviction is a leak rather than a correctness failure, as
 		// in a workspace's forget: the records are already gone.
 		if err := v.deps.Log.Evict(ws.Dir); err != nil {

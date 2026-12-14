@@ -43,7 +43,7 @@ func countedFromListing(t *testing.T, s *store) []WorkspaceCount {
 	for _, w := range listed {
 		standing := StandingOpen
 		switch {
-		case w.Closed:
+		case w.Finished:
 			standing = StandingClosed
 		case w.Backlogged:
 			standing = StandingBacklogged
@@ -78,8 +78,8 @@ func TestCountWorkspacesCountsWhatTheListingLoads(t *testing.T) {
 	if err := s.SetBacklogged(ctx, hidden.ID, true, backloggedAtInstant); err != nil {
 		t.Fatalf("SetBacklogged: %v", err)
 	}
-	if err := s.MarkClosed(ctx, done.ID, Closure{At: backloggedAtInstant, By: CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := s.MarkFinished(ctx, done.ID, Finish{At: backloggedAtInstant, By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 
 	// Act

@@ -177,7 +177,8 @@ func (d *Daemon) forgetRepository(repo string, evict bool) {
 	case evict && forget.Msg.GetError().GetMergePending() != nil:
 		pending := forget.Msg.GetError().GetMergePending().GetWorkspace()
 		evicted, err := d.Client().UpdateMergeQueue(d.ctx, connect.NewRequest(&agentreplv1.UpdateMergeQueueRequest{
-			Action: &agentreplv1.UpdateMergeQueueRequest_Evict{Evict: &agentreplv1.UpdateMergeQueueEvict{Workspace: pending}},
+			Requester: User(),
+			Action:    &agentreplv1.UpdateMergeQueueRequest_Evict{Evict: &agentreplv1.UpdateMergeQueueEvict{Workspace: pending}},
 		}))
 		if err != nil || evicted.Msg.GetSuccess() == nil {
 			d.t.Errorf("harness: retire the repository %s from the shared daemon: evict %s's merge = (%v, %v)", repo, pending.GetDir(), evicted, err)
