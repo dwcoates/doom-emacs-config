@@ -52,9 +52,10 @@ type OpenedFold struct {
 // nothing; a parent chain that cycles is a broken store and fails the write.
 func (s *store) ExpandChildrenWithAncestry(ctx context.Context, id WorkspaceID) ([]OpenedFold, error) {
 	var opened []OpenedFold
+	var walked []ancestorStep
 	err := s.write(ctx, "daemon.wsm.expand_children_with_ancestry", dlog.Context{"workspace": string(id)},
 		func(ctx context.Context, tx *sql.Tx) error {
-			opened = nil
+			opened, walked = nil, nil
 			res, err := tx.ExecContext(ctx, `UPDATE workspaces SET children_folded = 0 WHERE id = ?`, id)
 			if err != nil {
 				return err
@@ -84,6 +85,7 @@ func (s *store) ExpandChildrenWithAncestry(ctx context.Context, id WorkspaceID) 
 				if err := scanWorkspaceRow(ctx, tx, WorkspaceID(ancestor), "parent_id, children_folded, leads, repo_id", &parent, &folded, &leads, &repo); err != nil {
 					return err
 				}
+				walked = append(walked, ancestorStep{id: WorkspaceID(ancestor), leads: leads, wasFolded: folded})
 				if !folded {
 					continue
 				}
@@ -97,7 +99,36 @@ func (s *store) ExpandChildrenWithAncestry(ctx context.Context, id WorkspaceID) 
 	if err != nil {
 		return nil, err
 	}
+	s.logAncestryWalk(id, walked)
 	return opened, nil
+}
+
+// ancestorStep is one ancestor ExpandChildrenWithAncestry walked: its id,
+// what it leads, and whether its fold was closed before the write.
+type ancestorStep struct {
+	id        WorkspaceID
+	leads     string
+	wasFolded bool
+}
+
+// logAncestryWalk records, once the write committed, the parent chain walked
+// above workspace ID: one record per ancestor, naming its id and leads kind,
+// and whether its fold was opened by this write or already open, so a fold
+// that changed is tied to the expand that changed it.
+func (s *store) logAncestryWalk(id WorkspaceID, walked []ancestorStep) {
+	const op = "daemon.wsm.expand_children_with_ancestry"
+	chain := make([]string, len(walked))
+	for i, step := range walked {
+		chain[i] = string(step.id)
+	}
+	for _, step := range walked {
+		fields := dlog.Context{"workspace": string(id), "ancestor": string(step.id), "leads": step.leads, "parent_chain": chain}
+		if step.wasFolded {
+			s.log.Info(op, "opened the fold of an ancestor of the expanded workspace", fields)
+		} else {
+			s.log.Info(op, "the fold of an ancestor of the expanded workspace was already open", fields)
+		}
+	}
 }
 
 // openedFoldOf is the fold a lead's or a parent's children fold is drawn as,

@@ -18,6 +18,7 @@ import {
   trackDaemonFold,
 } from "../../src/sidebar/fold.js";
 import { spaceFoldKey } from "../../src/sidebar/context.js";
+import { foldViewKey } from "../../src/sidebar/view.js";
 import { spyLog } from "../log-spy.js";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import { appContext, sidebarContext } from "./harness.js";
@@ -149,6 +150,63 @@ describe("trackDaemonFold", () => {
 
     // Assert
     expect(section.classList.contains("folded")).toBe(wireFolded);
+  });
+
+  it("logs at info a fold the daemon changed that this page did not ask for", () => {
+    // Arrange
+    const sc = sidebarContext();
+    trackDaemonFold(document.createElement("div"), "sub:1", false, sc);
+    const info = spyLog("info");
+
+    // Act
+    trackDaemonFold(document.createElement("div"), "sub:1", true, sc);
+
+    // Assert
+    expect(info).toHaveBeenCalledWith(
+      "a roster push repainted a fold this page did not ask for",
+      expect.objectContaining({
+        operation: "sidebar.fold.repainted-from-daemon",
+        context: { section: "sub:1", previous_fold: false, fold: true },
+      }),
+    );
+  });
+
+  it("logs nothing for the first draw of a fold", () => {
+    // Arrange
+    const info = spyLog("info");
+
+    // Act
+    trackDaemonFold(document.createElement("div"), "sub:1", true, sidebarContext());
+
+    // Assert
+    expect(info).not.toHaveBeenCalled();
+  });
+
+  it("logs nothing when a push repeats the fold already drawn", () => {
+    // Arrange
+    const sc = sidebarContext();
+    trackDaemonFold(document.createElement("div"), "sub:1", true, sc);
+    const info = spyLog("info");
+
+    // Act
+    trackDaemonFold(document.createElement("div"), "sub:1", true, sc);
+
+    // Assert
+    expect(info).not.toHaveBeenCalled();
+  });
+
+  it("logs nothing when the push carries the fold this page asked for", () => {
+    // Arrange
+    const sc = sidebarContext();
+    trackDaemonFold(document.createElement("div"), "sub:1", false, sc);
+    sc.view.ask(foldViewKey("sub:1"), true);
+    const info = spyLog("info");
+
+    // Act
+    trackDaemonFold(document.createElement("div"), "sub:1", true, sc);
+
+    // Assert
+    expect(info).not.toHaveBeenCalled();
   });
 });
 

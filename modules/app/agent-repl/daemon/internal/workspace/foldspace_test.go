@@ -3,6 +3,7 @@ package workspace
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -1106,51 +1107,69 @@ func expandedParent(t *testing.T, f *fixture, id ids.WorkspaceID, folded bool) {
 	f.db.workspaces[id] = record
 }
 
-func TestExpandingASpaceCollapsesTheOtherExpandedSpacesOffItsPath(t *testing.T) {
+func TestExpandingASpaceLeavesEveryOtherFoldUntouched(t *testing.T) {
 	tests := []struct {
-		name       string
-		arrange    func(f *fixture)
-		expand     ids.WorkspaceID
-		wantFolded map[ids.WorkspaceID]bool
+		name    string
+		arrange func(f *fixture)
+		expand  ids.WorkspaceID
+		// open reads whether the fold under test is open after the expand.
+		open func(f *fixture) bool
 	}{
 		{
-			name: "an expanded sibling collapses",
+			name: "an expanded sibling parent workspace stays expanded",
 			arrange: func(f *fixture) {
 				expandedParent(t, f, "a", false)
 				expandedParent(t, f, "b", true)
 			},
-			expand:     "b",
-			wantFolded: map[ids.WorkspaceID]bool{"a": true, "b": false},
+			expand: "b",
+			open:   func(f *fixture) bool { return !f.db.workspaces["a"].ChildrenFolded },
 		},
 		{
-			name: "an expanded space below the expanded one keeps its fold",
+			name: "an expanded space below the expanded one stays expanded",
 			arrange: func(f *fixture) {
 				expandedParent(t, f, "a", false)
 				expandedParent(t, f, "top", true)
 				parentOf(f, "top", "a")
 			},
-			expand:     "top",
-			wantFolded: map[ids.WorkspaceID]bool{"a": false, "top": false},
+			expand: "top",
+			open:   func(f *fixture) bool { return !f.db.workspaces["a"].ChildrenFolded },
 		},
 		{
-			name: "the ancestors above the expanded space stay expanded",
+			name: "an expanded sibling repository stays expanded",
+			arrange: func(f *fixture) {
+				f.db.repositories = append(f.db.repositories, wsm.Repository{ID: "repo-a"}, wsm.Repository{ID: "repo-b", Folded: true})
+				spaceLead(f, "lead-repo-a", "repo-a", wsm.SpaceRepository)
+				spaceLead(f, "lead-repo-b", "repo-b", wsm.SpaceRepository)
+			},
+			expand: "lead-repo-b",
+			open: func(f *fixture) bool {
+				for _, r := range f.db.repositories {
+					if r.ID == "repo-a" {
+						return !r.Folded
+					}
+				}
+				return false
+			},
+		},
+		{
+			name: "an expanded subsection stays expanded",
+			arrange: func(f *fixture) {
+				expandedParent(t, f, "b", true)
+				f.db.subsections = append(f.db.subsections, wsm.Subsection{ID: "sub-open", Repo: "repo-1", Name: "open", Place: 0})
+			},
+			expand: "b",
+			open:   func(f *fixture) bool { return !f.db.subsections[0].Folded },
+		},
+		{
+			name: "the expanded space's ancestor stays expanded while an unrelated one does too",
 			arrange: func(f *fixture) {
 				expandedParent(t, f, "top", false)
 				expandedParent(t, f, "mid", true)
 				parentOf(f, "top", "mid")
 				expandedParent(t, f, "other", false)
 			},
-			expand:     "mid",
-			wantFolded: map[ids.WorkspaceID]bool{"top": false, "mid": false, "other": true},
-		},
-		{
-			name: "a collapsed sibling stays collapsed",
-			arrange: func(f *fixture) {
-				expandedParent(t, f, "a", true)
-				expandedParent(t, f, "b", true)
-			},
-			expand:     "b",
-			wantFolded: map[ids.WorkspaceID]bool{"a": true, "b": false},
+			expand: "mid",
+			open:   func(f *fixture) bool { return !f.db.workspaces["other"].ChildrenFolded },
 		},
 	}
 	for _, tt := range tests {
@@ -1166,10 +1185,8 @@ func TestExpandingASpaceCollapsesTheOtherExpandedSpacesOffItsPath(t *testing.T) 
 			if err != nil {
 				t.Fatalf("FoldSpace: %v", err)
 			}
-			for id, want := range tt.wantFolded {
-				if got := f.db.workspaces[id].ChildrenFolded; got != want {
-					t.Errorf("workspace %s children folded = %v, want %v", id, got, want)
-				}
+			if !tt.open(f) {
+				t.Fatal("an expand collapsed another fold")
 			}
 		})
 	}
@@ -1192,14 +1209,14 @@ func TestExpandingASpaceNeverSelectsOrStandsDownAnyWorkspace(t *testing.T) {
 		t.Fatalf("FoldSpace: %v", err)
 	}
 	if !f.db.workspaces["a-kid"].Current {
-		t.Fatal("the sweep moved the selection off the current workspace")
+		t.Fatal("the expand moved the selection off the current workspace")
 	}
-	if slices.Contains(f.standDowns, ids.WorkspaceID("a-kid")) || slices.Contains(f.standDowns, ids.WorkspaceID("b-kid")) {
-		t.Fatalf("stand-downs = %v, want neither the current workspace nor the expanded space's member", f.standDowns)
+	if len(f.standDowns) != 0 {
+		t.Fatalf("stand-downs = %v, want none", f.standDowns)
 	}
 }
 
-func TestCollapsingASpaceSweepsNoOtherSpace(t *testing.T) {
+func TestCollapsingASpaceTouchesNoOtherSpace(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
 	expandedParent(t, f, "a", false)
@@ -1217,26 +1234,72 @@ func TestCollapsingASpaceSweepsNoOtherSpace(t *testing.T) {
 	}
 }
 
-func TestExpandingASpaceSurfacesAFailedListingAtError(t *testing.T) {
-	// Arrange
-	f := newFixture(t)
-	expandedParent(t, f, "b", true)
-	f.db.listWorkspacesErr = errors.New("disk I/O error")
-
-	// Act
-	err := f.verbs.FoldSpace(context.Background(), "b", false, testRequester)
-
-	// Assert
-	if err == nil {
-		t.Fatal("a failed listing was answered as success")
+func TestEveryFoldRecordCarriesTheFoldAskedAsItsFlag(t *testing.T) {
+	tests := []struct {
+		name string
+		fold func(f *fixture, folded bool) error
+		op   string
+	}{
+		{"a repository", func(f *fixture, folded bool) error {
+			f.db.repositories = append(f.db.repositories, wsm.Repository{ID: "repo-1", Folded: !folded})
+			return foldRepository(context.Background(), f, "repo-1", folded, testRequester)
+		}, opFoldRepository},
+		{"a subsection", func(f *fixture, folded bool) error {
+			f.db.subsections = append(f.db.subsections, wsm.Subsection{ID: "sub-1", Repo: "repo-1", Name: "s", Place: 0})
+			return foldSubsection(context.Background(), f, "sub-1", folded, testRequester)
+		}, opFoldSubsection},
+		{"a parent workspace's children", func(f *fixture, folded bool) error {
+			expandedParent(t, f, "p", !folded)
+			return f.verbs.FoldSpace(context.Background(), "p", folded, testRequester)
+		}, opFoldChildren},
 	}
-	found := false
-	for _, r := range f.log.logger.Records() {
-		if r.Level == dlog.LevelError && r.Operation == opFoldChildren {
-			found = true
+	for _, tt := range tests {
+		for _, folded := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s folded=%v", tt.name, folded), func(t *testing.T) {
+				// Arrange
+				f := newFixture(t)
+
+				// Act
+				err := tt.fold(f, folded)
+
+				// Assert
+				if err != nil {
+					t.Fatalf("fold: %v", err)
+				}
+				seen := 0
+				for _, r := range f.log.logger.Records() {
+					if r.Operation != tt.op {
+						continue
+					}
+					seen++
+					if got := r.Context["folded"]; got != folded {
+						t.Errorf("record %q carries folded = %v, want %v", r.Message, got, folded)
+					}
+				}
+				if seen == 0 {
+					t.Fatalf("no %s record was written", tt.op)
+				}
+			})
 		}
 	}
-	if !found {
-		t.Fatal("the failed listing was not recorded at error")
+}
+
+func TestAFoldRecordsFlagIsNotShadowedByAnOuterContext(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	expandedParent(t, f, "p", false)
+	outer := f.log.logger.With(dlog.Context{"folded": false})
+
+	// Act
+	err := f.verbs.(*verbs).foldTabs(context.Background(), outer, f.verbs.(*verbs).spaceFold(context.Background(), f.db.workspaces["p"], true))
+
+	// Assert
+	if err != nil {
+		t.Fatalf("foldTabs: %v", err)
+	}
+	for _, r := range f.log.logger.Records() {
+		if r.Operation == opFoldChildren && r.Context["folded"] != true {
+			t.Errorf("record %q carries folded = %v, want true", r.Message, r.Context["folded"])
+		}
 	}
 }
