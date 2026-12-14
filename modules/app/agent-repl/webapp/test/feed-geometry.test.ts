@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { boxRect, settableScrollTop } from "./dom-rect.js";
 import { blankView, feedGeometry, GEOMETRY_TAIL_ROWS, type FeedGeometry } from "../src/feed-geometry.js";
+import { RESPONSE_RUN_ITEM_CLASS } from "../src/feed/response-run.js";
 import { drawRootFeedShell } from "./root-feed-shell.js";
 
 /** Give EL a laid-out box at TOP (viewport coordinates) of HEIGHT. */
@@ -28,6 +29,15 @@ function row(rows: HTMLElement, scrollTop: number, top: number, height: number):
   const el = document.createElement("article");
   el.className = "feed-item";
   el.setAttribute("data-feed-row", `r${top}`);
+  rows.append(el);
+  place(el, 100 - scrollTop + top, height);
+  return el;
+}
+
+/** A wrapper the arrangement draws in ROWS around several rows (CLASS_NAME), at content offset TOP, HEIGHT tall. */
+function wrapper(rows: HTMLElement, className: string, scrollTop: number, top: number, height: number): HTMLElement {
+  const el = document.createElement("article");
+  el.className = `feed-item ${className}`;
   rows.append(el);
   place(el, 100 - scrollTop + top, height);
   return el;
@@ -91,6 +101,53 @@ describe("feedGeometry", () => {
 
     // Assert
     expect(g).toMatchObject({ root_rows: 2, rows_in_view: 2 });
+  });
+
+  it.each([
+    ["a response run", RESPONSE_RUN_ITEM_CLASS],
+    ["a tool group", "feed-group-item"],
+  ])("counts %s wrapping several rows as a root item in view", (_name, className) => {
+    // Arrange -- 2026-12-14 15:14: the view rested on the last turn's
+    // response run, below the last lone row, and was read as blank.
+    const { rows } = shell(2798, 3758, 960);
+    row(rows, 2798, 2603, 60);
+    wrapper(rows, className, 2798, 2671, 1071);
+
+    // Act
+    const g = geometry();
+
+    // Assert
+    expect([g.root_rows, g.rows_in_view, blankView(g)]).toEqual([2, 1, false]);
+  });
+
+  it("describes a wrapper among the last root items", () => {
+    // Arrange
+    const { rows } = shell(0, 2000, 400);
+    row(rows, 0, 0, 50);
+    wrapper(rows, RESPONSE_RUN_ITEM_CLASS, 0, 58, 300);
+
+    // Act
+    const g = geometry();
+
+    // Assert
+    expect(g.tail.map((b) => [b.what, b.top, b.height])).toEqual([
+      ["article.feed-item", 0, 50],
+      [`article.feed-item.${RESPONSE_RUN_ITEM_CLASS}`, 58, 300],
+    ]);
+  });
+
+  it("states no top for a root item that is not displayed", () => {
+    // Arrange -- a concluded turn's end row is display: none; its zero rect
+    // would otherwise read as the view's own top.
+    const { rows } = shell(2798, 3758, 960);
+    row(rows, 2798, 2603, 60);
+    row(rows, 2798, 0, 0).style.display = "none";
+
+    // Act
+    const g = geometry();
+
+    // Assert
+    expect(g.tail.map((b) => [b.top, b.display])).toEqual([[2603, "block"], [null, "none"]]);
   });
 
   it("does not count a row drawn outside the feed's row list", () => {

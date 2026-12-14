@@ -12,7 +12,7 @@
  * Positions are in the scroll box's content coordinates (0 is the top of what
  * it scrolls), so they compare directly with `scroll_top`.
  */
-import { FEED_ROW_ATTRIBUTE, ROOT_ROWS_SELECTOR } from "./feed/row-id.js";
+import { ROOT_ROWS_SELECTOR } from "./feed/row-id.js";
 
 /** How many of the feed's last root rows the geometry describes. */
 export const GEOMETRY_TAIL_ROWS = 3;
@@ -21,8 +21,13 @@ export const GEOMETRY_TAIL_ROWS = 3;
 export interface BoxGeometry {
   /** Its tag, id and classes. */
   readonly what: string;
-  /** Its top, in the scroll box's content coordinates. */
-  readonly top: number;
+  /**
+   * Its top, in the scroll box's content coordinates, or null when it is not
+   * displayed: a `display: none` box has no position, and its zero rect would
+   * read as the view's own top (2026-12-14: a hidden turn end read as the
+   * feed's last row standing at the view).
+   */
+  readonly top: number | null;
   readonly height: number;
   readonly opacity: string;
   readonly visibility: string;
@@ -34,13 +39,17 @@ export interface FeedGeometry {
   readonly scroll_top: number;
   readonly scroll_height: number;
   readonly client_height: number;
-  /** The root rows of `#feed`, in its row list (`ROOT_ROWS_SELECTOR`). */
+  /**
+   * The root items of `#feed`: every child of its row list
+   * (`ROOT_ROWS_SELECTOR`), a lone row or the response run or tool group
+   * wrapping several, which carries no `data-feed-row` of its own.
+   */
   readonly root_rows: number;
   /** How many of them meet the viewport. */
   readonly rows_in_view: number;
   /** Every child of the scroll box, `#feed` and the trays included. */
   readonly children: readonly BoxGeometry[];
-  /** The last GEOMETRY_TAIL_ROWS root rows. */
+  /** The last GEOMETRY_TAIL_ROWS root items. */
   readonly tail: readonly BoxGeometry[];
 }
 
@@ -57,16 +66,19 @@ export function feedGeometry(doc: Document): FeedGeometry | null {
     const style = view.getComputedStyle(el);
     return {
       what: label(el),
-      top: Math.round(rect.top - boxTop + scrollTop),
+      top: style.display === "none" ? null : Math.round(rect.top - boxTop + scrollTop),
       height: Math.round(rect.height),
       opacity: style.opacity,
       visibility: style.visibility,
       display: style.display,
     };
   };
-  // A feed whose row list is not drawn yet holds no rows.
+  // A feed whose row list is not drawn yet holds no rows. EVERY CHILD of the
+  // list is a root item (the arrangement places nothing else there), so a
+  // view resting on a response run or a tool group is never read as blank
+  // (2026-12-14 15:14: a view on the last turn's run warned 8 times).
   const list = feed.querySelector(ROOT_ROWS_SELECTOR);
-  const rows = list === null ? [] : [...list.children].filter((el) => el.hasAttribute(FEED_ROW_ATTRIBUTE));
+  const rows = list === null ? [] : [...list.children];
   const viewTop = boxTop;
   const viewBottom = boxTop + box.clientHeight;
   const inView = rows.filter((row) => {
