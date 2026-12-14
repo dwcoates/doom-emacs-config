@@ -109,6 +109,7 @@ func TestAQueueMembersRowCarriesItsStanding(t *testing.T) {
 		{name: "a merge at work draws its step's word", ws: "w-testing", want: "active:testing"},
 		{name: "a merge repairing its rebase draws fixing", ws: "w-rebasing", want: "active:fixing"},
 		{name: "a merge at work in a paused queue draws paused", ws: "w-testing", pause: &wsm.MergeQueuePause{}, want: "active:paused"},
+		{name: "a repairing member behind the head keeps fixing in a paused queue", ws: "w-rebasing", pause: &wsm.MergeQueuePause{}, want: "active:fixing"},
 		{name: "a waiting merge draws its place among the waiting", ws: "w-wait-2", want: "waiting:3"},
 		{name: "an evicted merge draws evicted and its controls", ws: "w-evicted", want: "evicted:evicted:w-evicted"},
 		{name: "the lead's own fix draws no standing", ws: "w-fix", want: "none"},
@@ -183,6 +184,26 @@ func TestAnActiveMembersSessionArmIsNeverAMerge(t *testing.T) {
 	row := openRowOf(t, latest(t, r), "w-testing").GetRow()
 	if status, session := statusName(row), row.GetQueue().GetActive().GetSession().GetArm(); status != "merging" || session == "merging" || session == "merge_queued" || session == "" {
 		t.Fatalf("status = %q, session = %q; want the row merging and its session on an arm of its own", status, session)
+	}
+}
+
+func TestARepairingHeadKeepsFixingInAPausedQueue(t *testing.T) {
+	// Arrange
+	r, _ := newResolver(t)
+	r.SetRegistry(newQueueFixture().reg)
+	queueAll(r, &wsm.MergeQueuePause{})
+
+	// Act
+	r.SetMerge("w-testing", footer.MergeFacts{State: "merging", Step: footer.StepFixing})
+
+	// Assert: a repair is a running turn the pause does not stop, so the
+	// header alone says the queue is paused.
+	roster := latest(t, r)
+	if got := standingName(openRowOf(t, roster, "w-testing").GetRow().GetQueue()); got != "active:fixing" {
+		t.Fatalf("the repairing head's standing = %s, want active:fixing", got)
+	}
+	if queueSpaceOf(t, roster).GetSpace().GetMergeQueue().GetPaused() == nil {
+		t.Fatalf("the queue's header draws no pause, want the header to say the queue is paused")
 	}
 }
 
