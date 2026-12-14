@@ -111,6 +111,13 @@ func (q queueSpace) member(ws wsm.Workspace) bool {
 	return !(led && ws.Parent != nil && *ws.Parent == lead && ws.ParentFollows)
 }
 
+// evicted reports whether ID's merge stands off its queue, the standing
+// drawn with the word "evicted".
+func (q queueSpace) evicted(id ids.WorkspaceID) bool {
+	s, ok := q.standings[id]
+	return ok && s.tier == tierEvicted
+}
+
 // compare orders two members as A15 draws them: the active band, the one
 // furthest along first; then the waiting band by place; then the evicted
 // band, oldest departure first.
