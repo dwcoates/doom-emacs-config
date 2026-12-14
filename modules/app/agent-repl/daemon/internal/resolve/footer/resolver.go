@@ -404,7 +404,7 @@ type publication struct {
 	// sessionChanged reports that the status the session stands on beneath
 	// its merge moved (sessionStatusOf), which a queue member's mark draws.
 	sessionChanged bool
-	jumps             []dlog.Context
+	jumps          []dlog.Context
 }
 
 // publishLocked renders the workspace's view, notes what moved, and publishes
