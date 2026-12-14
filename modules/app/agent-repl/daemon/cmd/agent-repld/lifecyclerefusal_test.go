@@ -13,7 +13,7 @@ import (
 var lifecycleRefusals = func() []describedRefusal {
 	open := &agentreplv1.OpenWorkspaceError{}
 	closing := &agentreplv1.CloseWorkspaceError{}
-	withdraw := &agentreplv1.WithdrawWorkspaceCloseError{}
+	withdraw := &agentreplv1.WithdrawWorkspaceFinishError{}
 	kill := &agentreplv1.KillWorkspaceError{}
 	sel := &agentreplv1.SelectWorkspaceError{}
 	restart := &agentreplv1.RestartWorkspaceError{}
@@ -57,7 +57,7 @@ var lifecycleRefusals = func() []describedRefusal {
 		{name: "withdraw close", empty: withdraw, oneof: "cause",
 			cases: sharedWorkspaceCases(withdraw, "withdraw it again", theFourWorkspaceArms...),
 			describe: func(e proto.Message) (string, error) {
-				return describeWithdrawCloseRefusal("ws", e.(*agentreplv1.WithdrawWorkspaceCloseError))
+				return describeWithdrawCloseRefusal("ws", e.(*agentreplv1.WithdrawWorkspaceFinishError))
 			}},
 		{name: "kill", empty: kill, oneof: "cause",
 			cases: append(sharedWorkspaceCases(kill, "kill it again", theFourWorkspaceArms...), openChildrenCase(kill, "kill it again"), repositoryLeadCase(kill, "killed")),

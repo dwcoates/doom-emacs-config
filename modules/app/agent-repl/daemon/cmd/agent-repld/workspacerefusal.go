@@ -56,7 +56,7 @@ func describeFinishRefusal(ws string, e *agentreplv1.FinishWorkspaceError) (stri
 	case *agentreplv1.FinishWorkspaceError_VersionIncrementUnexpected:
 		return fmt.Sprintf("%s does not land on a versioned main branch; finish it again without -version-part or -changelog-line", ws), nil
 	case *agentreplv1.FinishWorkspaceError_HasOpenChildren:
-		return fmt.Sprintf("%s has %d open children; resolve and close each before finishing it", ws, len(r.HasOpenChildren.Children)), nil
+		return fmt.Sprintf("%s has %d open children; land or finish each before finishing it", ws, len(r.HasOpenChildren.Children)), nil
 	case *agentreplv1.FinishWorkspaceError_RequesterMayNotLand:
 		return fmt.Sprintf("the requester is neither %s, nor its owner, nor the user, so it may not finish it", ws), nil
 	case *agentreplv1.FinishWorkspaceError_NoBranchCheckedOut:
@@ -72,6 +72,14 @@ func describeFinishRefusal(ws string, e *agentreplv1.FinishWorkspaceError) (stri
 	case *agentreplv1.FinishWorkspaceError_PlacementConflictsWithStored:
 		return fmt.Sprintf("%s's create fixed its finish at the %s of the merge queue, and this finish asked for %s; finish again with no -placement",
 			ws, placementSpelled(r.PlacementConflictsWithStored.GetStored()), placementSpelled(r.PlacementConflictsWithStored.GetRequested())), nil
+	case *agentreplv1.FinishWorkspaceError_Blocked:
+		return fmt.Sprintf("%s has work in flight (%s); the footer shows what blocks the finish", ws, r.Blocked.GetSummary()), nil
+	case *agentreplv1.FinishWorkspaceError_RepositoryLead:
+		return sayRepositoryLead(ws, "finished"), nil
+	case *agentreplv1.FinishWorkspaceError_UncommittedChanges:
+		return fmt.Sprintf("%s's worktree %s holds uncommitted or untracked changes, which a delivered finish would remove; commit them, or finish it with -outcome abandoned", ws, r.UncommittedChanges.GetDir()), nil
+	case *agentreplv1.FinishWorkspaceError_WorktreeRemovalFailed:
+		return fmt.Sprintf("%s's worktree %s could not be removed (%s); its session is ended and it stays open", ws, r.WorktreeRemovalFailed.GetDir(), r.WorktreeRemovalFailed.GetDetail()), nil
 	}
 	return "", fmt.Errorf("%w: finishing %s: %v", errUndescribedWorkspaceRefusal, ws, e)
 }
@@ -84,8 +92,8 @@ func describeOneShotRefusal(ws string, e *agentreplv1.SetWorkspaceOneShotError) 
 		return sayNoWorkspace(ws), nil
 	case *agentreplv1.SetWorkspaceOneShotError_WorkspaceRefMismatch:
 		return sayLivesElsewhere(ws, r.WorkspaceRefMismatch.GetRegistryDir(), "the request"), nil
-	case *agentreplv1.SetWorkspaceOneShotError_Closed:
-		return fmt.Sprintf("%s is closed", ws), nil
+	case *agentreplv1.SetWorkspaceOneShotError_Finished:
+		return fmt.Sprintf("%s is finished", ws), nil
 	case *agentreplv1.SetWorkspaceOneShotError_NoCreationJob:
 		return fmt.Sprintf("%s records no creation job to mark; "+restateLanding+", then mark it again", ws, ws), nil
 	case *agentreplv1.SetWorkspaceOneShotError_RequesterMayNotSet:
@@ -279,7 +287,7 @@ func describeCorrespondenceRefusal(ws string, e *agentreplv1.SetWorkspaceCorresp
 		return sayNoWorkspace(ws), nil
 	case *agentreplv1.SetWorkspaceCorrespondenceError_WorkspaceRefMismatch:
 		return sayLivesElsewhere(ws, r.WorkspaceRefMismatch.GetRegistryDir(), "the request"), nil
-	case *agentreplv1.SetWorkspaceCorrespondenceError_Closed:
+	case *agentreplv1.SetWorkspaceCorrespondenceError_Finished:
 		return fmt.Sprintf("%s is closed, so it runs no agent to wait", ws), nil
 	case *agentreplv1.SetWorkspaceCorrespondenceError_UnknownAwaited:
 		return fmt.Sprintf("the awaited workspace %s is not registered, or is %s itself", r.UnknownAwaited.GetAwaited().GetDir(), ws), nil

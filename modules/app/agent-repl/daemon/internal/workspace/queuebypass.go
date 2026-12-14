@@ -406,7 +406,7 @@ func (v *verbs) restateQueueBypass(ctx context.Context, log dlog.Logger, repo id
 		return
 	}
 	for _, record := range workspaces {
-		if record.Repo != repo || record.Closed {
+		if record.Repo != repo || record.Finished {
 			continue
 		}
 		chip, err := v.queueBypassChip(ctx, record)

@@ -179,7 +179,7 @@ func (h *harness) register(name string) wsm.Workspace {
 
 func (h *harness) close(w wsm.Workspace) {
 	h.t.Helper()
-	if err := h.db.MarkClosed(context.Background(), w.ID, wsm.Closure{At: instant, By: wsm.CloseByUser}); err != nil {
+	if err := h.db.MarkFinished(context.Background(), w.ID, wsm.Finish{At: instant, By: wsm.FinishByUser}); err != nil {
 		h.t.Fatal(err)
 	}
 }

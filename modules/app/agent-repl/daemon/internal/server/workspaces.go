@@ -415,7 +415,7 @@ func (s *server) closeAfterOf(ctx context.Context, rpc string, resp *agentreplv1
 		return refuseIt(fmt.Sprintf("no workspace %s is registered", closes))
 	case err != nil:
 		return "", failResolution(s.log, rpc, fmt.Errorf("read the close-after workspace %s: %w", closes, err)), true
-	case record.Closed:
+	case record.Finished:
 		return refuseIt(fmt.Sprintf("the workspace %s is closed", closes))
 	case record.Repo != repository.ID:
 		return refuseIt(fmt.Sprintf("the workspace %s is of another repository", closes))
@@ -665,7 +665,7 @@ func (r openProgressReporter) Stage(stage workspace.OpenStage) {
 	case workspace.OpenStageCheckingWorktree:
 		wire.Stage = &agentreplv1.WorkspaceOpenStage_CheckingWorktree{CheckingWorktree: &agentreplv1.WorkspaceOpenStageCheckingWorktree{}}
 	case workspace.OpenStageClearingClosed:
-		wire.Stage = &agentreplv1.WorkspaceOpenStage_ClearingClosed{ClearingClosed: &agentreplv1.WorkspaceOpenStageClearingClosed{}}
+		wire.Stage = &agentreplv1.WorkspaceOpenStage_ClearingFinished{ClearingFinished: &agentreplv1.WorkspaceOpenStageClearingFinished{}}
 	case workspace.OpenStageCheckingBuild:
 		wire.Stage = &agentreplv1.WorkspaceOpenStage_CheckingBuild{CheckingBuild: &agentreplv1.WorkspaceOpenStageCheckingBuild{}}
 	case workspace.OpenStageRestoringWorktree:
@@ -963,96 +963,40 @@ func (s *server) OpenWorkspace(
 	return connect.NewResponse(resp), nil
 }
 
-// CloseWorkspace tears down a workspace's editor state. It requires quiet, and
-// the refusal manifests in the footer as well as in this answer.
-func (s *server) CloseWorkspace(
-	ctx context.Context,
-	req *connect.Request[agentreplv1.CloseWorkspaceRequest],
-) (*connect.Response[agentreplv1.CloseWorkspaceResponse], error) {
-	const rpc = "CloseWorkspace"
-	if err := validateWorkspaceRequester("requester", req.Msg.GetRequester()); err != nil {
-		return nil, err
-	}
-	resp := &agentreplv1.CloseWorkspaceResponse{}
-	subject, cerr, done := s.subjectFor(ctx, rpc, req.Msg.GetWorkspace(), resp)
-	if done {
-		return answer(resp, cerr)
-	}
-	ws := subject.Record.ID
-	success := &agentreplv1.CloseWorkspaceSuccess{Outcome: &agentreplv1.CloseWorkspaceSuccess_Closed{Closed: &agentreplv1.CloseWorkspaceSuccessClosed{}}}
-	// A CLOSE THAT STANDS answers what it waits on, and the daemon carries it
-	// out once nothing blocks it (workspace.StandingCloses).
-	stands := func(waits *workspace.CloseWaits) {
-		if waits != nil {
-			success.Outcome = &agentreplv1.CloseWorkspaceSuccess_Stands{Stands: &agentreplv1.CloseWorkspaceSuccessStands{Waits: waits.Proto()}}
-		}
-	}
-	by, asker := askerOf(req.Msg.GetRequester())
-	cause := wsm.CloseByAgent
-	if by == merge.RequestedByUser {
-		cause = wsm.CloseByUser
-	}
-	switch {
-	case by == merge.RequestedByAgent && asker == ws:
-		later, waits, err := s.deps.Verbs.CloseSelf(ctx, ws)
-		if err != nil {
-			return answer(resp, s.answerRefusal(subject.Log, rpc, resp, err, nil))
-		}
-		if later {
-			success.Outcome = &agentreplv1.CloseWorkspaceSuccess_ClosesWhenTurnEnds{ClosesWhenTurnEnds: &agentreplv1.CloseWorkspaceSuccessClosesWhenTurnEnds{}}
-		}
-		stands(waits)
-	case req.Msg.GetStand():
-		waits, err := s.deps.Verbs.CloseStanding(ctx, ws, cause)
-		if err != nil {
-			return answer(resp, s.answerRefusal(subject.Log, rpc, resp, err, nil))
-		}
-		stands(waits)
-	default:
-		if err := s.deps.Verbs.Close(ctx, ws, cause); err != nil {
-			return answer(resp, s.answerRefusal(subject.Log, rpc, resp, err, nil))
-		}
-	}
-	// The verb moved the session's standing or the composer's gate; the host
-	// view is recomposed from what the change left behind.
-	s.PublishHostWorkspace(ctx, ws)
-	resp.Result = &agentreplv1.CloseWorkspaceResponse_Success{Success: success}
-	return connect.NewResponse(resp), nil
-}
-
-// WithdrawWorkspaceClose takes back the workspace's standing close request,
+// WithdrawWorkspaceFinish takes back the workspace's standing finish request,
 // answering whether one stood.
-func (s *server) WithdrawWorkspaceClose(
+func (s *server) WithdrawWorkspaceFinish(
 	ctx context.Context,
-	req *connect.Request[agentreplv1.WithdrawWorkspaceCloseRequest],
-) (*connect.Response[agentreplv1.WithdrawWorkspaceCloseResponse], error) {
-	const rpc = "WithdrawWorkspaceClose"
+	req *connect.Request[agentreplv1.WithdrawWorkspaceFinishRequest],
+) (*connect.Response[agentreplv1.WithdrawWorkspaceFinishResponse], error) {
+	const rpc = "WithdrawWorkspaceFinish"
 	if err := validateWorkspaceRequester("requester", req.Msg.GetRequester()); err != nil {
 		return nil, err
 	}
-	resp := &agentreplv1.WithdrawWorkspaceCloseResponse{}
+	resp := &agentreplv1.WithdrawWorkspaceFinishResponse{}
 	subject, cerr, done := s.subjectFor(ctx, rpc, req.Msg.GetWorkspace(), resp)
 	if done {
 		return answer(resp, cerr)
 	}
-	withdrawn, err := s.deps.Verbs.WithdrawCloseRequest(ctx, subject.Record.ID, workspace.WithdrawnByRequest)
+	withdrawn, err := s.deps.Verbs.WithdrawFinishRequest(ctx, subject.Record.ID, workspace.WithdrawnByRequest)
 	if err != nil {
 		return answer(resp, s.answerRefusal(subject.Log, rpc, resp, err, nil))
 	}
-	success := &agentreplv1.WithdrawWorkspaceCloseSuccess{Outcome: &agentreplv1.WithdrawWorkspaceCloseSuccess_NoneStood{NoneStood: &agentreplv1.WithdrawWorkspaceCloseSuccessNoneStood{}}}
+	success := &agentreplv1.WithdrawWorkspaceFinishSuccess{Outcome: &agentreplv1.WithdrawWorkspaceFinishSuccess_NoneStood{NoneStood: &agentreplv1.WithdrawWorkspaceFinishSuccessNoneStood{}}}
 	if withdrawn {
-		success.Outcome = &agentreplv1.WithdrawWorkspaceCloseSuccess_Withdrawn{Withdrawn: &agentreplv1.WithdrawWorkspaceCloseSuccessWithdrawn{}}
+		success.Outcome = &agentreplv1.WithdrawWorkspaceFinishSuccess_Withdrawn{Withdrawn: &agentreplv1.WithdrawWorkspaceFinishSuccessWithdrawn{}}
 	}
-	resp.Result = &agentreplv1.WithdrawWorkspaceCloseResponse_Success{Success: success}
+	resp.Result = &agentreplv1.WithdrawWorkspaceFinishResponse_Success{Success: success}
 	return connect.NewResponse(resp), nil
 }
 
-// KillWorkspace is the big red button: forced session death, never blocking.
+// KillWorkspace is the big red button for a session: forced session death,
+// never blocking. The workspace stays open.
 //
 // A REQUEST CARRYING AN op_id IS ACKED AT ONCE (owner ruling, 2026-09-29):
-// the fast half refuses what it must and marks the workspace closed, the rpc
-// answers `accepted`, and the session's death runs detached, its end pushed
-// on mutation_progress. Without one the rpc answers once the session is dead.
+// the fast half refuses what it must, the rpc answers `accepted`, and the
+// session's death runs detached, its end pushed on mutation_progress. Without
+// one the rpc answers once the session is dead.
 func (s *server) KillWorkspace(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.KillWorkspaceRequest],
@@ -1091,41 +1035,6 @@ func (s *server) KillWorkspace(
 	return connect.NewResponse(resp), nil
 }
 
-// NukeWorkspace destroys data: kill if live, then delete the worktree and the
-// branch, then forget the record. An op_id acks at once, as KillWorkspace's
-// does, and a git failure after the ack is pushed as the typed `git_failed`.
-func (s *server) NukeWorkspace(
-	ctx context.Context,
-	req *connect.Request[agentreplv1.NukeWorkspaceRequest],
-) (*connect.Response[agentreplv1.NukeWorkspaceResponse], error) {
-	const rpc = "NukeWorkspace"
-	resp := &agentreplv1.NukeWorkspaceResponse{}
-	subject, cerr, done := s.subjectFor(ctx, rpc, req.Msg.GetWorkspace(), resp)
-	if done {
-		return answer(resp, cerr)
-	}
-	teardown, err := s.deps.Verbs.BeginNuke(ctx, subject.Record.ID)
-	if err != nil {
-		return answer(resp, s.answerRefusal(subject.Log, rpc, resp, err, nil))
-	}
-	if opID := req.Msg.GetOpId(); opID != "" {
-		s.runDetachedTeardown(ctx, subject.Log, rpc, opID, teardown, func(err error) {
-			s.publishNukeEnd(subject.Log, rpc, opID, err)
-		})
-		resp.Result = &agentreplv1.NukeWorkspaceResponse_Accepted{
-			Accepted: &agentreplv1.NukeWorkspaceAccepted{OpId: opID},
-		}
-		return connect.NewResponse(resp), nil
-	}
-	if err := teardown(ctx); err != nil {
-		return answer(resp, s.answerRefusal(subject.Log, rpc, resp, err, nil))
-	}
-	resp.Result = &agentreplv1.NukeWorkspaceResponse_Success{
-		Success: &agentreplv1.NukeWorkspaceSuccess{},
-	}
-	return connect.NewResponse(resp), nil
-}
-
 // runDetachedTeardown runs an accepted verb's teardown to completion in its
 // own goroutine, under a context detached from the accepting request (a client
 // that hangs up must never cut a session kill or a `git worktree remove`
@@ -1145,7 +1054,7 @@ func (s *server) runDetachedTeardown(ctx context.Context, log dlog.Logger, rpc, 
 func (s *server) publishKillEnd(log dlog.Logger, opID string, err error) {
 	progress := &agentreplv1.WorkspaceKillProgress{}
 	if err != nil {
-		log.Error(opServerTeardown, "an accepted kill's teardown failed; the workspace stays closed", dlog.Context{
+		log.Error(opServerTeardown, "an accepted kill's teardown failed", dlog.Context{
 			"rpc": "KillWorkspace", "op_id": opID, "cause": err.Error(),
 		})
 		progress.Step = &agentreplv1.WorkspaceKillProgress_Failed{Failed: &agentreplv1.WorkspaceKillFailed{Internal: err.Error()}}
@@ -1159,73 +1068,19 @@ func (s *server) publishKillEnd(log dlog.Logger, opID string, err error) {
 	})
 }
 
-// publishNukeEnd pushes an accepted nuke's one terminal event: a typed refusal
-// the synchronous form would have answered on `error`, or an internal failure.
-func (s *server) publishNukeEnd(log dlog.Logger, rpc, opID string, err error) {
-	progress := &agentreplv1.WorkspaceNukeProgress{}
-	switch {
-	case err == nil:
-		log.Info(opServerTeardown, "an accepted nuke's teardown finished", dlog.Context{"rpc": rpc, "op_id": opID})
-		progress.Step = &agentreplv1.WorkspaceNukeProgress_Succeeded{Succeeded: &agentreplv1.WorkspaceNukeSucceeded{}}
-	default:
-		failed := &agentreplv1.WorkspaceNukeFailed{}
-		if resp := (&agentreplv1.NukeWorkspaceResponse{}); s.refuseOnto(log, rpc, resp, err) {
-			failed.Cause = &agentreplv1.WorkspaceNukeFailed_Refusal{Refusal: resp.GetError()}
-		}
-		if failed.Cause == nil {
-			log.Error(opServerTeardown, "an accepted nuke's teardown failed; the workspace stays closed", dlog.Context{
-				"rpc": rpc, "op_id": opID, "cause": err.Error(),
-			})
-			failed.Cause = &agentreplv1.WorkspaceNukeFailed_Internal{Internal: err.Error()}
-		}
-		progress.Step = &agentreplv1.WorkspaceNukeProgress_Failed{Failed: failed}
-	}
-	s.MutationProgress(&agentreplv1.WorkspaceMutationProgress{
-		OpId:  opID,
-		Event: &agentreplv1.WorkspaceMutationProgress_Nuke{Nuke: progress},
-	})
-}
-
-// opServerTeardown records the detached teardown of an accepted kill or nuke.
+// opServerTeardown records the detached teardown of an accepted kill.
 const opServerTeardown = "daemon.server.workspace_teardown"
-
-// ForgetWorkspace removes a CLOSED workspace's registry record and touches no
-// file. It is the undo for a registration, and the verb it delegates to owns
-// every refusal: an open workspace, a workspace that is not quiet, and a
-// workspace others were spawned from. The roster's new state arrives on its
-// own stream, as a nuke's does.
-//
-// No PublishHostWorkspace follows it, deliberately, and this is the one
-// lifecycle verb where that is so: the record the host view is composed FROM
-// is gone by the time the verb returns, so a recompose could only fail to
-// resolve the workspace it was asked to draw.
-func (s *server) ForgetWorkspace(
-	ctx context.Context,
-	req *connect.Request[agentreplv1.ForgetWorkspaceRequest],
-) (*connect.Response[agentreplv1.ForgetWorkspaceResponse], error) {
-	const rpc = "ForgetWorkspace"
-	resp := &agentreplv1.ForgetWorkspaceResponse{}
-	subject, cerr, done := s.subjectFor(ctx, rpc, req.Msg.GetWorkspace(), resp)
-	if done {
-		return answer(resp, cerr)
-	}
-	if err := s.deps.Verbs.Forget(ctx, subject.Record.ID); err != nil {
-		return answer(resp, s.answerRefusal(subject.Log, rpc, resp, err, nil))
-	}
-	resp.Result = &agentreplv1.ForgetWorkspaceResponse_Success{
-		Success: &agentreplv1.ForgetWorkspaceSuccess{},
-	}
-	return connect.NewResponse(resp), nil
-}
 
 // finishRenames spells the queue's refusals as FinishWorkspace's own arms.
 var finishRenames = map[string]string{
 	merge.ArmAlreadyMerging: "already_deploying",
 }
 
-// FinishWorkspace enqueues the deploy of a finished workspace's own branch,
-// which runs in that workspace by its repository's deploy config. Its life
-// from there is that workspace's bubble.
+// FinishWorkspace ends a workspace, the one way a workspace ends, as its
+// outcome says: a LANDING enqueues the deploy of the workspace's own branch,
+// which runs in that workspace by its repository's deploy config and finishes
+// it as landed once it deploys; a DELIVERED or ABANDONED finish ends it once it
+// is quiet (finishEnding).
 func (s *server) FinishWorkspace(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.FinishWorkspaceRequest],
@@ -1239,34 +1094,97 @@ func (s *server) FinishWorkspace(
 	if done {
 		return answer(resp, cerr)
 	}
-	// A DEPLOY REMEDIATION OR ESCALATION LANDS DIRECTLY, by its recorded
-	// role: its finish runs the full gate, lands on the main branch and
-	// deploys, never through the queue (merge.FinishRemediation).
-	remediation, err := s.deps.Merge.LandsDirectly(ctx, subject.Record.ID)
-	if err != nil {
-		subject.Log.Error("daemon.server.finish_workspace", "could not read whether the finishing workspace lands directly; nothing was finished", dlog.Context{"rpc": rpc, "error": err.Error()})
-		return nil, connect.NewError(connect.CodeInternal, err)
+	var success *agentreplv1.FinishWorkspaceSuccess
+	switch outcome := req.Msg.GetOutcome().(type) {
+	case *agentreplv1.FinishWorkspaceRequest_Land:
+		success, cerr, done = s.finishLanding(ctx, subject, rpc, resp, req.Msg, outcome.Land)
+	case *agentreplv1.FinishWorkspaceRequest_Delivered:
+		success, cerr, done = s.finishEnding(ctx, subject, rpc, resp, req.Msg.GetRequester(), wsm.OutcomeDelivered, outcome.Delivered.GetStand())
+	case *agentreplv1.FinishWorkspaceRequest_Abandoned:
+		success, cerr, done = s.finishEnding(ctx, subject, rpc, resp, req.Msg.GetRequester(), wsm.OutcomeAbandoned, outcome.Abandoned.GetStand())
+	default:
+		panic(fmt.Sprintf("server: FinishWorkspace with outcome %T, which the request's validation refuses", outcome))
 	}
-	success := &agentreplv1.FinishWorkspaceSuccess{Landing: &agentreplv1.FinishWorkspaceSuccess_Queued{Queued: &agentreplv1.FinishWorkspaceSuccessQueued{}}}
-	if remediation {
-		if err := s.deps.Merge.FinishRemediation(ctx, subject.Record.ID, versionIncrement(req.Msg.GetVersionIncrement())); err != nil {
-			return answer(resp, s.answerRefusal(subject.Log, rpc, resp, err, finishRenames))
-		}
-		success.Landing = &agentreplv1.FinishWorkspaceSuccess_LandingDirectly{LandingDirectly: &agentreplv1.FinishWorkspaceSuccessLandingDirectly{}}
-	} else {
-		placement, refused, cerr := s.finishPlacement(ctx, subject, rpc, resp, req.Msg)
-		if refused || cerr != nil {
-			return answer(resp, cerr)
-		}
-		if err := s.deps.Merge.Enqueue(ctx, finishRequest(subject.Record.ID, req.Msg, placement)); err != nil {
-			return answer(resp, s.answerRefusal(subject.Log, rpc, resp, err, finishRenames))
-		}
+	if done {
+		return answer(resp, cerr)
 	}
 	// The verb moved the session's standing or the composer's gate; the host
 	// view is recomposed from what the change left behind.
 	s.PublishHostWorkspace(ctx, subject.Record.ID)
 	resp.Result = &agentreplv1.FinishWorkspaceResponse_Success{Success: success}
 	return connect.NewResponse(resp), nil
+}
+
+// finishLanding is a landing's finish: a deploy remediation or escalation
+// lands directly, by its recorded role (merge.FinishRemediation); every other
+// workspace's deploy joins its repository's merge queue. DONE reports that
+// RESP or CERR holds the answer.
+func (s *server) finishLanding(ctx context.Context, subject resolved, rpc string, resp *agentreplv1.FinishWorkspaceResponse, req *agentreplv1.FinishWorkspaceRequest, land *agentreplv1.FinishWorkspaceLand) (*agentreplv1.FinishWorkspaceSuccess, *connect.Error, bool) {
+	remediation, err := s.deps.Merge.LandsDirectly(ctx, subject.Record.ID)
+	if err != nil {
+		subject.Log.Error("daemon.server.finish_workspace", "could not read whether the finishing workspace lands directly; nothing was finished", dlog.Context{"rpc": rpc, "error": err.Error()})
+		return nil, connect.NewError(connect.CodeInternal, err), true
+	}
+	if remediation {
+		if err := s.deps.Merge.FinishRemediation(ctx, subject.Record.ID, versionIncrement(land.GetVersionIncrement())); err != nil {
+			return nil, s.answerRefusal(subject.Log, rpc, resp, err, finishRenames), true
+		}
+		return &agentreplv1.FinishWorkspaceSuccess{Outcome: &agentreplv1.FinishWorkspaceSuccess_LandingDirectly{LandingDirectly: &agentreplv1.FinishWorkspaceSuccessLandingDirectly{}}}, nil, false
+	}
+	placement, refused, cerr := s.finishPlacement(ctx, subject, rpc, resp, land)
+	if refused || cerr != nil {
+		return nil, cerr, true
+	}
+	if err := s.deps.Merge.Enqueue(ctx, finishRequest(subject.Record.ID, req.GetRequester(), land, placement)); err != nil {
+		return nil, s.answerRefusal(subject.Log, rpc, resp, err, finishRenames), true
+	}
+	return &agentreplv1.FinishWorkspaceSuccess{Outcome: &agentreplv1.FinishWorkspaceSuccess_Queued{Queued: &agentreplv1.FinishWorkspaceSuccessQueued{}}}, nil, false
+}
+
+// finishEnding is a delivered or abandoned finish as OUTCOME: a workspace
+// finishing itself always stands, finishing when its asking turn ends or once
+// what else blocks it clears (workspace.FinishSelf); a finish asked to STAND
+// stands while something that clears on its own blocks it
+// (workspace.FinishStanding); any other is the one-time finish, refused while
+// the workspace is not quiet (workspace.Finish). DONE reports that RESP or
+// CERR holds the answer.
+func (s *server) finishEnding(ctx context.Context, subject resolved, rpc string, resp *agentreplv1.FinishWorkspaceResponse, requester *agentreplv1.WorkspaceRequester, outcome wsm.FinishOutcome, stand bool) (*agentreplv1.FinishWorkspaceSuccess, *connect.Error, bool) {
+	ws := subject.Record.ID
+	success := &agentreplv1.FinishWorkspaceSuccess{Outcome: &agentreplv1.FinishWorkspaceSuccess_Finished{Finished: &agentreplv1.FinishWorkspaceSuccessFinished{}}}
+	// A FINISH THAT STANDS answers what it waits on, and the daemon carries it
+	// out once nothing blocks it (workspace.StandingFinishes).
+	stands := func(waits *workspace.FinishWaits) {
+		if waits != nil {
+			success.Outcome = &agentreplv1.FinishWorkspaceSuccess_Stands{Stands: &agentreplv1.FinishWorkspaceSuccessStands{Waits: waits.Proto()}}
+		}
+	}
+	by, asker := askerOf(requester)
+	cause := wsm.FinishByAgent
+	if by == merge.RequestedByUser {
+		cause = wsm.FinishByUser
+	}
+	switch {
+	case by == merge.RequestedByAgent && asker == ws:
+		later, waits, err := s.deps.Verbs.FinishSelf(ctx, ws, outcome)
+		if err != nil {
+			return nil, s.answerRefusal(subject.Log, rpc, resp, err, nil), true
+		}
+		if later {
+			success.Outcome = &agentreplv1.FinishWorkspaceSuccess_FinishesWhenTurnEnds{FinishesWhenTurnEnds: &agentreplv1.FinishWorkspaceSuccessFinishesWhenTurnEnds{}}
+		}
+		stands(waits)
+	case stand:
+		waits, err := s.deps.Verbs.FinishStanding(ctx, ws, cause, outcome)
+		if err != nil {
+			return nil, s.answerRefusal(subject.Log, rpc, resp, err, nil), true
+		}
+		stands(waits)
+	default:
+		if err := s.deps.Verbs.Finish(ctx, ws, cause, outcome); err != nil {
+			return nil, s.answerRefusal(subject.Log, rpc, resp, err, nil), true
+		}
+	}
+	return success, nil, false
 }
 
 // finishPlacement answers where SUBJECT's finish through the queue joins it:
@@ -1276,7 +1194,7 @@ func (s *server) FinishWorkspace(
 // must (InvalidArgument). REFUSED reports that RESP holds the refusal. The
 // stored placement is derived from the workspace's creation job, which the
 // head does not carry, so the whole row is read (wsm.WorkspaceHead).
-func (s *server) finishPlacement(ctx context.Context, subject resolved, rpc string, resp *agentreplv1.FinishWorkspaceResponse, req *agentreplv1.FinishWorkspaceRequest) (*agentreplv1.MergeQueuePlacement, bool, *connect.Error) {
+func (s *server) finishPlacement(ctx context.Context, subject resolved, rpc string, resp *agentreplv1.FinishWorkspaceResponse, req *agentreplv1.FinishWorkspaceLand) (*agentreplv1.MergeQueuePlacement, bool, *connect.Error) {
 	record, err := s.wholeRow(ctx, subject)
 	if err != nil {
 		return nil, false, failResolution(subject.Log, rpc, err)
@@ -1324,12 +1242,12 @@ func finishPlacementOf(p *agentreplv1.MergeQueuePlacement) wsm.FinishPlacement {
 	return wsm.FinishPlacementAsked
 }
 
-// finishRequest reads the request into the orchestrator's request: the
-// workspace's own branch, in place, asked by the requester and joining the
-// queue at PLACEMENT. It closes the workspace once its deploy succeeds.
-func finishRequest(ws ids.WorkspaceID, req *agentreplv1.FinishWorkspaceRequest, placement *agentreplv1.MergeQueuePlacement) merge.Request {
+// finishRequest reads a landing into the orchestrator's request: the
+// workspace's own branch, in place, asked by REQUESTER and joining the queue
+// at PLACEMENT. It finishes the workspace as landed once its deploy succeeds.
+func finishRequest(ws ids.WorkspaceID, requester *agentreplv1.WorkspaceRequester, req *agentreplv1.FinishWorkspaceLand, placement *agentreplv1.MergeQueuePlacement) merge.Request {
 	out := merge.Request{Workspace: ws}
-	out.By, out.Asker = askerOf(req.GetRequester())
+	out.By, out.Asker = askerOf(requester)
 	out.Source = wsm.MergeSource{Kind: wsm.MergeSourceOwnBranch}
 	out.Source.Front = placement.GetFront() != nil
 	out.PlaceBehind = placedBehind(placement)

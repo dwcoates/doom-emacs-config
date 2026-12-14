@@ -511,7 +511,7 @@ func TestASubagentFailureDoesNotBlockTheRow(t *testing.T) {
 func TestRowIsInactiveWhenClosedWithNoLiveSession(t *testing.T) {
 	// Arrange.
 	closed := workspace(string(theWS), "one")
-	closed.Closed = true
+	closed.Finished = true
 
 	// Act.
 	r := arrange(t, closed)
@@ -525,7 +525,7 @@ func TestRowIsInactiveWhenClosedWithNoLiveSession(t *testing.T) {
 func TestRowIsNotInactiveWhenClosedWithASessionStillLive(t *testing.T) {
 	// Arrange.
 	closed := workspace(string(theWS), "one")
-	closed.Closed = true
+	closed.Finished = true
 
 	// Act: closed is orthogonal to the lifecycle — a live session still has one.
 	r := live(t, arrange(t, closed))
@@ -540,7 +540,7 @@ func TestRowIsInactiveWhenClosedWithItsSessionParked(t *testing.T) {
 	// Arrange: a landed workspace, its shim stopped, its session recorded
 	// parked, as every ordered stop records it.
 	closed := workspace(string(theWS), "one")
-	closed.Closed = true
+	closed.Finished = true
 	r := live(t, arrange(t, closed))
 	r.OnLink(theWS, shimclient.LinkDead)
 	reg := registry(closed)
@@ -594,7 +594,7 @@ func TestMergeStateNoneLeavesTheSessionLifecycleStanding(t *testing.T) {
 func TestInactiveDominatesTheMergePipeline(t *testing.T) {
 	// Arrange.
 	closed := workspace(string(theWS), "one")
-	closed.Closed = true
+	closed.Finished = true
 	r := arrange(t, closed)
 
 	// Act.
@@ -2024,7 +2024,7 @@ func TestARedialingLinkOutranksTheVendorStartRun(t *testing.T) {
 func TestTheOpeningMarkerAndTheInactiveArm(t *testing.T) {
 	closedWS := func() wsm.Workspace {
 		ws := workspace(string(theWS), "one")
-		ws.Closed = true
+		ws.Finished = true
 		return ws
 	}
 	cases := []struct {

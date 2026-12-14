@@ -18,12 +18,12 @@ import (
 )
 
 // standingRequest is a fixture whose w1 holds a standing close request by BY.
-func standingRequest(t *testing.T, by wsm.CloseCause) *fixture {
+func standingRequest(t *testing.T, by wsm.FinishCause) *fixture {
 	t.Helper()
 	f := newFixture(t)
 	f.workspace("w1", t.TempDir())
-	if err := f.db.RequestClose(context.Background(), "w1", wsm.CloseRequest{At: instantFor(f), By: by}); err != nil {
-		t.Fatalf("RequestClose: %v", err)
+	if err := f.db.RequestFinish(context.Background(), "w1", wsm.FinishRequest{At: instantFor(f), By: by}); err != nil {
+		t.Fatalf("RequestFinish: %v", err)
 	}
 	return f
 }
@@ -53,14 +53,14 @@ func TestCloseStandingClosesAQuietWorkspaceNow(t *testing.T) {
 	f.workspace("w1", t.TempDir())
 
 	// Act
-	waits, err := f.verbs.CloseStanding(context.Background(), "w1", wsm.CloseByUser)
+	waits, err := f.verbs.CloseStanding(context.Background(), "w1", wsm.FinishByUser)
 
 	// Assert
 	if err != nil || waits != nil {
 		t.Fatalf("CloseStanding = %+v, %v; want closed now", waits, err)
 	}
-	if closures := f.db.closures["w1"]; len(closures) != 1 || closures[0].By != wsm.CloseByUser || f.db.workspaces["w1"].CloseRequest != nil {
-		t.Fatalf("closures %+v, request %+v; want one close by the user and no request", closures, f.db.workspaces["w1"].CloseRequest)
+	if closures := f.db.closures["w1"]; len(closures) != 1 || closures[0].By != wsm.FinishByUser || f.db.workspaces["w1"].FinishRequest != nil {
+		t.Fatalf("closures %+v, request %+v; want one close by the user and no request", closures, f.db.workspaces["w1"].FinishRequest)
 	}
 }
 
@@ -76,14 +76,14 @@ func TestCloseStandingStandsOnEachBlockerThatClearsOnItsOwn(t *testing.T) {
 			tt.arrange(f)
 
 			// Act
-			waits, err := f.verbs.CloseStanding(context.Background(), "w1", wsm.CloseByAgent)
+			waits, err := f.verbs.CloseStanding(context.Background(), "w1", wsm.FinishByAgent)
 
 			// Assert
 			if err != nil || waits == nil || waits.None() {
 				t.Fatalf("CloseStanding = %+v, %v; want it to stand", waits, err)
 			}
-			request := f.db.workspaces["w1"].CloseRequest
-			if f.db.closedFlags["w1"] || request == nil || request.By != wsm.CloseByAgent {
+			request := f.db.workspaces["w1"].FinishRequest
+			if f.db.closedFlags["w1"] || request == nil || request.By != wsm.FinishByAgent {
 				t.Fatalf("closed %v, request %+v; want open with the agent's request", f.db.closedFlags["w1"], request)
 			}
 			if blocked := f.footer.closing["w1"]; blocked == nil || !blocked.Standing || blocked.Detail == "" {
@@ -111,7 +111,7 @@ func TestCloseStandingLeavesTheMergesTurnRunning(t *testing.T) {
 	f.merge.facts["w1"] = footer.MergeFacts{State: "enqueuing"}
 
 	// Act
-	waits, err := f.verbs.CloseStanding(context.Background(), "w1", wsm.CloseByAgent)
+	waits, err := f.verbs.CloseStanding(context.Background(), "w1", wsm.FinishByAgent)
 
 	// Assert
 	if err != nil || waits == nil || waits.Blocked == nil {
@@ -123,7 +123,7 @@ func TestCloseStandingLeavesTheMergesTurnRunning(t *testing.T) {
 	if len(f.shim.killedTurns) != 0 {
 		t.Fatalf("killed turns = %+v, want the merge's turn left running", f.shim.killedTurns)
 	}
-	if request := f.db.workspaces["w1"].CloseRequest; f.db.closedFlags["w1"] || request == nil {
+	if request := f.db.workspaces["w1"].FinishRequest; f.db.closedFlags["w1"] || request == nil {
 		t.Fatalf("closed %v, request %+v; want open with the request standing", f.db.closedFlags["w1"], request)
 	}
 }
@@ -136,11 +136,11 @@ func TestCloseStandingWhoseRequestCannotBeRegisteredStandsNothing(t *testing.T) 
 	f.db.requestCloseErr = errors.New("db gone")
 
 	// Act
-	_, err := f.verbs.CloseStanding(context.Background(), "w1", wsm.CloseByUser)
+	_, err := f.verbs.CloseStanding(context.Background(), "w1", wsm.FinishByUser)
 
 	// Assert
-	if err == nil || f.db.workspaces["w1"].CloseRequest != nil || f.footer.closing["w1"] != nil || len(f.standingCloses.reconsidered) != 0 {
-		t.Fatalf("CloseStanding = %v, request %+v, footer %+v; want a failure and nothing standing", err, f.db.workspaces["w1"].CloseRequest, f.footer.closing["w1"])
+	if err == nil || f.db.workspaces["w1"].FinishRequest != nil || f.footer.closing["w1"] != nil || len(f.standingCloses.reconsidered) != 0 {
+		t.Fatalf("CloseStanding = %v, request %+v, footer %+v; want a failure and nothing standing", err, f.db.workspaces["w1"].FinishRequest, f.footer.closing["w1"])
 	}
 	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "error", Operation: opStandingClose, Message: "could not register the standing close request"}); !ok {
 		t.Fatalf("no error record: %+v", f.log.logger.Records())
@@ -155,12 +155,12 @@ func TestReconsideringLeavesAWorkspaceWithNoRequestAlone(t *testing.T) {
 		{name: "no request stands", arrange: func(f *fixture) {}},
 		{name: "the workspace is closed", arrange: func(f *fixture) {
 			ws := f.db.workspaces["w1"]
-			ws.Closed, ws.CloseRequest = true, &wsm.CloseRequest{By: wsm.CloseByAgent}
+			ws.Finished, ws.FinishRequest = true, &wsm.FinishRequest{By: wsm.FinishByAgent}
 			f.db.workspaces["w1"] = ws
 		}},
 		{name: "another daemon serves it", arrange: func(f *fixture) {
 			ws := f.db.workspaces["w1"]
-			ws.CloseRequest = &wsm.CloseRequest{By: wsm.CloseByAgent}
+			ws.FinishRequest = &wsm.FinishRequest{By: wsm.FinishByAgent}
 			f.db.workspaces["w1"] = ws
 			f.owner.standing = StandingTransferringAway
 		}},
@@ -184,7 +184,7 @@ func TestReconsideringLeavesAWorkspaceWithNoRequestAlone(t *testing.T) {
 }
 
 func TestEachBlockerClearingClosesTheStandingRequest(t *testing.T) {
-	for _, by := range []wsm.CloseCause{wsm.CloseByAgent, wsm.CloseByUser} {
+	for _, by := range []wsm.FinishCause{wsm.FinishByAgent, wsm.FinishByUser} {
 		for _, tt := range blockers {
 			t.Run(string(by)+"/"+tt.name, func(t *testing.T) {
 				// Arrange: the request stood on the blocker, which has cleared.
@@ -205,8 +205,8 @@ func TestEachBlockerClearingClosesTheStandingRequest(t *testing.T) {
 				if closures := f.db.closures["w1"]; len(closures) != 1 || closures[0].By != by {
 					t.Fatalf("closures = %+v, want one close as the request's asker %q", closures, by)
 				}
-				if f.db.workspaces["w1"].CloseRequest != nil || f.footer.closing["w1"] != nil {
-					t.Fatalf("request %+v, footer %+v; want both gone with the close", f.db.workspaces["w1"].CloseRequest, f.footer.closing["w1"])
+				if f.db.workspaces["w1"].FinishRequest != nil || f.footer.closing["w1"] != nil {
+					t.Fatalf("request %+v, footer %+v; want both gone with the close", f.db.workspaces["w1"].FinishRequest, f.footer.closing["w1"])
 				}
 			})
 		}
@@ -226,15 +226,15 @@ func TestARemainingBlockerKeepsTheStandingRequestWaiting(t *testing.T) {
 	for _, tt := range blockers {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			f := standingRequest(t, wsm.CloseByAgent)
+			f := standingRequest(t, wsm.FinishByAgent)
 			tt.arrange(f)
 
 			// Act
 			err := f.verbs.ReconsiderCloseRequest(context.Background(), "w1")
 
 			// Assert
-			if err != nil || f.db.closedFlags["w1"] || f.db.workspaces["w1"].CloseRequest == nil {
-				t.Fatalf("ReconsiderCloseRequest = %v, closed %v, request %+v; want it waiting", err, f.db.closedFlags["w1"], f.db.workspaces["w1"].CloseRequest)
+			if err != nil || f.db.closedFlags["w1"] || f.db.workspaces["w1"].FinishRequest == nil {
+				t.Fatalf("ReconsiderCloseRequest = %v, closed %v, request %+v; want it waiting", err, f.db.closedFlags["w1"], f.db.workspaces["w1"].FinishRequest)
 			}
 			if len(f.shim.killedTurns) != 0 {
 				t.Fatalf("killed turns = %+v, want no turn cut short by a standing close", f.shim.killedTurns)
@@ -251,15 +251,15 @@ func TestARemainingBlockerKeepsTheStandingRequestWaiting(t *testing.T) {
 
 func TestAStandingCloseBlockedAgainAsItIsCarriedOutKeepsWaiting(t *testing.T) {
 	// Arrange: a child opened between the judgment and the close's write.
-	f := standingRequest(t, wsm.CloseByAgent)
+	f := standingRequest(t, wsm.FinishByAgent)
 	f.db.setClosedErr = errOpenChildren
 
 	// Act
 	err := f.verbs.ReconsiderCloseRequest(context.Background(), "w1")
 
 	// Assert
-	if err != nil || f.db.closedFlags["w1"] || f.db.workspaces["w1"].CloseRequest == nil {
-		t.Fatalf("ReconsiderCloseRequest = %v, closed %v, request %+v; want it still standing", err, f.db.closedFlags["w1"], f.db.workspaces["w1"].CloseRequest)
+	if err != nil || f.db.closedFlags["w1"] || f.db.workspaces["w1"].FinishRequest == nil {
+		t.Fatalf("ReconsiderCloseRequest = %v, closed %v, request %+v; want it still standing", err, f.db.closedFlags["w1"], f.db.workspaces["w1"].FinishRequest)
 	}
 	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "info", Operation: opStandingClose,
 		Message: "the standing close was blocked again as it was carried out; it keeps waiting"}); !ok {
@@ -269,14 +269,14 @@ func TestAStandingCloseBlockedAgainAsItIsCarriedOutKeepsWaiting(t *testing.T) {
 
 func TestReconsideringFailsLoudlyOnAFailedRead(t *testing.T) {
 	// Arrange
-	f := standingRequest(t, wsm.CloseByAgent)
+	f := standingRequest(t, wsm.FinishByAgent)
 	f.db.noOpenChildrenErr = errors.New("db gone")
 
 	// Act
 	err := f.verbs.ReconsiderCloseRequest(context.Background(), "w1")
 
 	// Assert
-	if err == nil || f.db.closedFlags["w1"] || f.db.workspaces["w1"].CloseRequest == nil {
+	if err == nil || f.db.closedFlags["w1"] || f.db.workspaces["w1"].FinishRequest == nil {
 		t.Fatalf("ReconsiderCloseRequest = %v, closed %v; want a failure, open, still standing", err, f.db.closedFlags["w1"])
 	}
 	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "error", Operation: opClose, Message: "could not read whether the workspace has open children"}); !ok {
@@ -286,10 +286,10 @@ func TestReconsideringFailsLoudlyOnAFailedRead(t *testing.T) {
 
 func TestReconsideringEveryRequestJudgesEachOne(t *testing.T) {
 	// Arrange: w1 is quiet, w2 still has a held prompt.
-	f := standingRequest(t, wsm.CloseByAgent)
+	f := standingRequest(t, wsm.FinishByAgent)
 	f.workspace("w2", t.TempDir())
-	if err := f.db.RequestClose(context.Background(), "w2", wsm.CloseRequest{By: wsm.CloseByUser}); err != nil {
-		t.Fatalf("RequestClose: %v", err)
+	if err := f.db.RequestFinish(context.Background(), "w2", wsm.FinishRequest{By: wsm.FinishByUser}); err != nil {
+		t.Fatalf("RequestFinish: %v", err)
 	}
 	f.db.held["w2"] = []wsm.HeldPrompt{{Turn: "held-1"}}
 
@@ -304,7 +304,7 @@ func TestReconsideringEveryRequestJudgesEachOne(t *testing.T) {
 
 func TestReconsideringEveryRequestFailsWhenTheRequestsCannotBeRead(t *testing.T) {
 	// Arrange
-	f := standingRequest(t, wsm.CloseByAgent)
+	f := standingRequest(t, wsm.FinishByAgent)
 	f.db.closeRequestsErr = errors.New("db gone")
 
 	// Act
@@ -335,17 +335,17 @@ func TestWithdrawingTheCloseRequest(t *testing.T) {
 			f.workspace("w1", t.TempDir())
 			if tt.standing {
 				f.db.held["w1"] = []wsm.HeldPrompt{{Turn: "held-1"}}
-				if _, err := f.verbs.CloseStanding(context.Background(), "w1", wsm.CloseByAgent); err != nil {
+				if _, err := f.verbs.CloseStanding(context.Background(), "w1", wsm.FinishByAgent); err != nil {
 					t.Fatalf("CloseStanding: %v", err)
 				}
 			}
 
 			// Act
-			withdrawn, err := f.verbs.WithdrawCloseRequest(context.Background(), "w1", WithdrawnByUserPrompt)
+			withdrawn, err := f.verbs.WithdrawFinishRequest(context.Background(), "w1", WithdrawnByUserPrompt)
 
 			// Assert
-			if err != nil || withdrawn != tt.wantWithdrawn || f.db.workspaces["w1"].CloseRequest != nil || f.footer.closing["w1"] != nil {
-				t.Fatalf("WithdrawCloseRequest = %v, %v, request %+v, footer %+v; want withdrawn %v and nothing left standing", withdrawn, err, f.db.workspaces["w1"].CloseRequest, f.footer.closing["w1"], tt.wantWithdrawn)
+			if err != nil || withdrawn != tt.wantWithdrawn || f.db.workspaces["w1"].FinishRequest != nil || f.footer.closing["w1"] != nil {
+				t.Fatalf("WithdrawFinishRequest = %v, %v, request %+v, footer %+v; want withdrawn %v and nothing left standing", withdrawn, err, f.db.workspaces["w1"].FinishRequest, f.footer.closing["w1"], tt.wantWithdrawn)
 			}
 			_, logged := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "info", Operation: opStandingClose, Message: "withdrew the standing close request; the workspace stays open"})
 			if logged != tt.wantWithdrawn {
@@ -357,9 +357,9 @@ func TestWithdrawingTheCloseRequest(t *testing.T) {
 
 func TestAWithdrawnRequestIsNeverCarriedOut(t *testing.T) {
 	// Arrange
-	f := standingRequest(t, wsm.CloseByAgent)
-	if _, err := f.verbs.WithdrawCloseRequest(context.Background(), "w1", WithdrawnByRequest); err != nil {
-		t.Fatalf("WithdrawCloseRequest: %v", err)
+	f := standingRequest(t, wsm.FinishByAgent)
+	if _, err := f.verbs.WithdrawFinishRequest(context.Background(), "w1", WithdrawnByRequest); err != nil {
+		t.Fatalf("WithdrawFinishRequest: %v", err)
 	}
 
 	// Act
@@ -373,15 +373,15 @@ func TestAWithdrawnRequestIsNeverCarriedOut(t *testing.T) {
 
 func TestAWithdrawalThatFailsIsLoud(t *testing.T) {
 	// Arrange
-	f := standingRequest(t, wsm.CloseByAgent)
+	f := standingRequest(t, wsm.FinishByAgent)
 	f.db.withdrawCloseErr = errors.New("db gone")
 
 	// Act
-	_, err := f.verbs.WithdrawCloseRequest(context.Background(), "w1", WithdrawnByRequest)
+	_, err := f.verbs.WithdrawFinishRequest(context.Background(), "w1", WithdrawnByRequest)
 
 	// Assert
-	if err == nil || f.db.workspaces["w1"].CloseRequest == nil {
-		t.Fatalf("WithdrawCloseRequest = %v, request %+v; want a failure and the request standing", err, f.db.workspaces["w1"].CloseRequest)
+	if err == nil || f.db.workspaces["w1"].FinishRequest == nil {
+		t.Fatalf("WithdrawFinishRequest = %v, request %+v; want a failure and the request standing", err, f.db.workspaces["w1"].FinishRequest)
 	}
 	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "error", Operation: opStandingClose, Message: "could not withdraw the standing close request"}); !ok {
 		t.Fatalf("no error record: %+v", f.log.logger.Records())
@@ -448,7 +448,7 @@ func TestTheCloseWaitsOnTheWireCarryEveryBlocker(t *testing.T) {
 
 func TestMessageFieldsCarriesEveryScalarFieldWithItsDefault(t *testing.T) {
 	// Arrange
-	m := &agentreplv1.CloseWorkspaceBlocked{LiveWork: 2, Summary: "busy"}
+	m := &agentreplv1.WorkspaceFinishBlocked{LiveWork: 2, Summary: "busy"}
 
 	// Act
 	got := messageFields(m)
@@ -469,7 +469,7 @@ func TestMessageFieldsRefusesANonScalarField(t *testing.T) {
 	}()
 
 	// Act
-	messageFields(&agentreplv1.WorkspaceCloseWaits{})
+	messageFields(&agentreplv1.WorkspaceFinishWaits{})
 }
 
 // THE REFUSAL AND THE STANDING CLOSE SHARE ONE MAPPING: the `blocked` arm's
@@ -482,7 +482,7 @@ func TestTheBlockedRefusalAndTheStandingCloseCarryTheSameEvidence(t *testing.T) 
 	blocked := &footer.CloseBlocked{HeldPrompts: 1, Detail: "1 held prompts have not been delivered; release or drop them first", Reason: "held_prompts"}
 
 	// Act
-	err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+	err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser)
 
 	// Assert
 	refusal := asRefusal(t, err, "blocked")

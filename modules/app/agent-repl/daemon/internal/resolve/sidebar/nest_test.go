@@ -184,11 +184,11 @@ func TestRecentlyMergedIsFlat(t *testing.T) {
 	r, _ := newResolver(t)
 	parent := workspace("w-parent", "parent")
 	parent.MergedAt = at(0)
-	parent.Closed = true
+	parent.Finished = true
 	child := workspace("w-child", "child")
 	child.Parent = &parent.ID
 	child.MergedAt = at(0)
-	child.Closed = true
+	child.Finished = true
 
 	// Act.
 	r.SetRegistry(registry(parent, child))
@@ -427,7 +427,7 @@ func TestADescendantStandingInForAClosedChildJoinsItsRepositorysBlock(t *testing
 	r, _ := newResolver(t)
 	parent := placed(workspace("w-p", "parent"), 1)
 	closedChild := placed(workspace("w-c", "closed"), 2)
-	closedChild.Closed = true
+	closedChild.Finished = true
 	closedChild.Parent = &parent.ID
 	grandchild := placed(workspace("w-g", "grandchild"), 3)
 	grandchild.Repo, grandchild.Dir = otherRepo.ID, "/repos/two/w-g"
@@ -582,7 +582,7 @@ func TestABlockDividerNamesItsRepositorysMainWorkspace(t *testing.T) {
 			reg := blockFamily()
 			if tc.main {
 				main := placed(workspace("w-beta-main", "main (beta)"), 9)
-				main.Repo, main.Dir, main.Closed = otherRepo.ID, otherRepo.Dir, tc.closed
+				main.Repo, main.Dir, main.Finished = otherRepo.ID, otherRepo.Dir, tc.closed
 				main.Leads = wsm.SpaceRepository
 				reg.Workspaces = append(reg.Workspaces, main)
 			}

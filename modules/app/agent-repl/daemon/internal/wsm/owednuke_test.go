@@ -13,11 +13,11 @@ func TestOweNukeMarksTheWorkspaceOwingANuke(t *testing.T) {
 	at := time.Unix(1_700_000_000, 0)
 
 	// Act
-	err := s.OweNuke(context.Background(), ws.ID, at)
+	err := s.OwePurge(context.Background(), ws.ID, at)
 
 	// Assert
 	if err != nil {
-		t.Fatalf("OweNuke: %v", err)
+		t.Fatalf("OwePurge: %v", err)
 	}
 	listed, err := s.ListWorkspaces(context.Background())
 	if err != nil {
@@ -27,8 +27,8 @@ func TestOweNukeMarksTheWorkspaceOwingANuke(t *testing.T) {
 	if owing == nil {
 		t.Fatalf("ListWorkspaces = %+v, want the workspace %s", listed, ws.ID)
 	}
-	if got := owing.NukeOwedAt; got == nil || !got.Equal(at) {
-		t.Fatalf("NukeOwedAt = %v, want %v", got, at)
+	if got := owing.PurgeOwedAt; got == nil || !got.Equal(at) {
+		t.Fatalf("PurgeOwedAt = %v, want %v", got, at)
 	}
 }
 
@@ -42,7 +42,7 @@ func TestAWorkspaceOwesNoNukeUntilOneBegins(t *testing.T) {
 
 	// Assert
 	owing := workspaceIn(listed, ws.ID)
-	if err != nil || owing == nil || owing.NukeOwedAt != nil {
+	if err != nil || owing == nil || owing.PurgeOwedAt != nil {
 		t.Fatalf("ListWorkspaces = (%+v, %v), want the workspace %s owing no nuke", listed, err, ws.ID)
 	}
 }
@@ -52,11 +52,11 @@ func TestOweNukeRefusesAnUnknownWorkspace(t *testing.T) {
 	s, _ := testStore(t)
 
 	// Act
-	err := s.OweNuke(context.Background(), "no-such-workspace", time.Unix(1, 0))
+	err := s.OwePurge(context.Background(), "no-such-workspace", time.Unix(1, 0))
 
 	// Assert
 	if err == nil {
-		t.Fatal("OweNuke accepted a workspace the registry does not hold")
+		t.Fatal("OwePurge accepted a workspace the registry does not hold")
 	}
 }
 
@@ -64,8 +64,8 @@ func TestForgetRetiresTheOwedNukeWithTheRow(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	ws := testWorkspace(t, s)
-	if err := s.OweNuke(context.Background(), ws.ID, time.Unix(1, 0)); err != nil {
-		t.Fatalf("OweNuke: %v", err)
+	if err := s.OwePurge(context.Background(), ws.ID, time.Unix(1, 0)); err != nil {
+		t.Fatalf("OwePurge: %v", err)
 	}
 
 	// Act
@@ -99,7 +99,7 @@ func TestTheOwedNukeStepAddsAnUnsetMark(t *testing.T) {
 		t.Fatalf("ListWorkspaces = (%+v, %v), want the fixture's workspaces", listed, err)
 	}
 	for _, ws := range listed {
-		if ws.NukeOwedAt != nil {
+		if ws.PurgeOwedAt != nil {
 			t.Fatalf("workspace %s owes a nuke after the step, want none", ws.ID)
 		}
 	}

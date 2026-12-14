@@ -366,7 +366,7 @@ func TestARecountThatRacedItsTeardownIsNotAFault(t *testing.T) {
 		}},
 		{name: "closed meanwhile", movedOn: "closed", moveOn: func(h *harness) {
 			rec := h.db.records[theWorkspace]
-			rec.Closed = true
+			rec.Finished = true
 			h.db.records[theWorkspace] = rec
 		}},
 		{name: "forgotten meanwhile", movedOn: "forgotten", moveOn: func(h *harness) {

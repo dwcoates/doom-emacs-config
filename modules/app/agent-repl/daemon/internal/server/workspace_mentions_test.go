@@ -53,9 +53,9 @@ var mentionNow = time.Date(2026, 11, 17, 12, 0, 0, 0, time.UTC)
 // mentionNow.
 func closedRow(id, name string, ago time.Duration) *frontendv1.RosterRow {
 	row := mentionRow(id, name).GetRow()
-	row.Closure = &frontendv1.RosterRowClosure{
+	row.Closure = &frontendv1.RosterRowFinish{
 		AtMs: mentionNow.Add(-ago).UnixMilli(),
-		By:   &frontendv1.RosterRowClosure_User{User: &frontendv1.RosterRowClosureByUser{}},
+		By:   &frontendv1.RosterRowFinish_User{User: &frontendv1.RosterRowFinishByUser{}},
 	}
 	return row
 }
@@ -77,7 +77,7 @@ type mentionInput struct {
 // openOnly is ROSTER as a push whose closed stream is empty, beside no merged
 // rows.
 func openOnly(roster *frontendv1.WorkspaceRoster) mentionInput {
-	return mentionInput{push: &frontendv1.RosterPush{Workspaces: roster, Closed: &frontendv1.RosterClosedRows{}}}
+	return mentionInput{push: &frontendv1.RosterPush{Workspaces: roster, Closed: &frontendv1.RosterFinishedRows{}}}
 }
 
 // withClosed is ROSTER beside MERGED merged rows, with CLOSED in the push's
@@ -86,7 +86,7 @@ func withClosed(roster *frontendv1.WorkspaceRoster, merged, closed []*frontendv1
 	in := openOnly(roster)
 	in.merged = merged
 	for _, row := range closed {
-		in.push.Closed.Rows = append(in.push.Closed.Rows, &frontendv1.RosterClosedRow{Row: row})
+		in.push.Closed.Rows = append(in.push.Closed.Rows, &frontendv1.RosterFinishedRow{Row: row})
 	}
 	return in
 }
@@ -104,7 +104,7 @@ func targetNames(targets *frontendv1.WorkspaceMentionTargets) []string {
 		pair := target.GetName().GetText() + "=" + target.GetWorkspace().GetId()
 		switch target.GetStanding().(type) {
 		case *frontendv1.WorkspaceMentionTarget_Open:
-		case *frontendv1.WorkspaceMentionTarget_Closed:
+		case *frontendv1.WorkspaceMentionTarget_Finished:
 			pair += " (closed)"
 		default:
 			panic("a mention target carries no standing: " + pair)
@@ -417,7 +417,7 @@ func TestMentionTargetsTrackerReadsMergedRowsOnlyWhenTheMergedStreamChanges(t *t
 	first := &frontendv1.RosterMergedSection{}
 	second := &frontendv1.RosterMergedSection{}
 	push := func(section *frontendv1.RosterMergedSection) *frontendv1.RosterPush {
-		return &frontendv1.RosterPush{Workspaces: mentionRoster(nil), RecentlyMerged: section, Closed: &frontendv1.RosterClosedRows{}}
+		return &frontendv1.RosterPush{Workspaces: mentionRoster(nil), RecentlyMerged: section, Closed: &frontendv1.RosterFinishedRows{}}
 	}
 
 	steps := []struct {

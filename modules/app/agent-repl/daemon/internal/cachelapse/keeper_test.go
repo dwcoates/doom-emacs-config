@@ -538,7 +538,7 @@ func visible() wsm.Workspace {
 }
 
 func closed() wsm.Workspace {
-	return wsm.Workspace{ID: theWorkspace, Closed: true, LastWorkAt: lastWorked()}
+	return wsm.Workspace{ID: theWorkspace, Finished: true, LastWorkAt: lastWorked()}
 }
 
 // selectedBacklogged is a backlogged workspace the user is looking at.
@@ -926,11 +926,11 @@ func TestReconcileArmsTheBeatToMatchTheVisibility(t *testing.T) {
 	mergedAt := now
 	merged.MergedAt = &mergedAt
 	closedBacklogged := backlogged()
-	closedBacklogged.Closed = true
+	closedBacklogged.Finished = true
 	closedOwed := closed()
-	closedOwed.Closure = &wsm.Closure{At: now.Add(-time.Minute), By: wsm.CloseByUser}
+	closedOwed.Finish = &wsm.Finish{At: now.Add(-time.Minute), By: wsm.FinishByUser}
 	closedSpent := closed()
-	closedSpent.Closure = &wsm.Closure{At: now.Add(-time.Hour), By: wsm.CloseByUser}
+	closedSpent.Finish = &wsm.Finish{At: now.Add(-time.Hour), By: wsm.FinishByUser}
 	tests := []struct {
 		name  string
 		rec   wsm.Workspace
@@ -1215,7 +1215,7 @@ func TestRunTimesTheBeatFromATurnCloseRecordedAfterTheFreeEdge(t *testing.T) {
 func TestRunSendsAClosedWorkspacesLastKeepalive(t *testing.T) {
 	// Arrange
 	rec := beatable(closed(), KeepaliveInterval+time.Minute)
-	rec.Closure = &wsm.Closure{At: now, By: wsm.CloseByUser}
+	rec.Finish = &wsm.Finish{At: now, By: wsm.FinishByUser}
 	h := newHarness(t, backlogged())
 	h.shim.answer = sent()
 	h.shim.beaten = make(chan struct{}, 1)

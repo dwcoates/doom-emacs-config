@@ -33,7 +33,7 @@ func failingCreate(t *testing.T, f *fixture, closed bool) CreateSpec {
 	spec := standardSpec(t, f)
 	f.git.mainWorktree = spec.RepoDir
 	f.git.createErr = errors.New("fatal: a branch named 'ABC/fix' already exists")
-	f.db.with(wsm.Workspace{ID: mainWorkspaceID, Dir: spec.RepoDir, Repo: "repo-main", Name: "main", Closed: closed})
+	f.db.with(wsm.Workspace{ID: mainWorkspaceID, Dir: spec.RepoDir, Repo: "repo-main", Name: "main", Finished: closed})
 	f.briefs[BriefCreateFailed] = prompts.Prompt{
 		Name:         BriefCreateFailed,
 		Body:         "in {{repository}} asked {{request}} failed {{cause}} see {{agent_repl_dir}}",

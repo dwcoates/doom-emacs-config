@@ -499,8 +499,8 @@ func TestAnArrangementMovesNoOtherRepositorysPlaces(t *testing.T) {
 // children can still meet (a gesture close of one is refused).
 func closeFor(t *testing.T, s *store, ws WorkspaceID) {
 	t.Helper()
-	if err := s.MarkClosed(context.Background(), ws, Closure{At: time.Unix(100, 0), By: CloseByDaemon}); err != nil {
-		t.Fatalf("MarkClosed(%s): %v", ws, err)
+	if err := s.MarkFinished(context.Background(), ws, Finish{At: time.Unix(100, 0), By: FinishByDaemon}); err != nil {
+		t.Fatalf("MarkFinished(%s): %v", ws, err)
 	}
 }
 

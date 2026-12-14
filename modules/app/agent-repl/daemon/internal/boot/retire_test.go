@@ -49,8 +49,8 @@ func (h *harness) registerUnderRepo(t *testing.T, dir, repoDir string) wsm.Works
 
 func (h *harness) closeWorkspace(t *testing.T, ws wsm.Workspace) {
 	t.Helper()
-	if err := h.db.MarkClosed(context.Background(), ws.ID, wsm.Closure{At: time.Now(), By: wsm.CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed(%s): %v", ws.ID, err)
+	if err := h.db.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: time.Now(), By: wsm.FinishByUser}); err != nil {
+		t.Fatalf("MarkFinished(%s): %v", ws.ID, err)
 	}
 }
 

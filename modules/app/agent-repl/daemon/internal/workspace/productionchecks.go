@@ -88,7 +88,7 @@ func (v *verbs) RestateProductionChecks(ctx context.Context, scope merge.Reposit
 	}
 	restated := 0
 	for _, record := range workspaces {
-		if record.Repo != repo || record.Closed || record.IsThread() {
+		if record.Repo != repo || record.Finished || record.IsThread() {
 			continue
 		}
 		v.deps.Topbar.SetProductionChecks(record.ID, chip)

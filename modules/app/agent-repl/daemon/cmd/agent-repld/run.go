@@ -1431,7 +1431,7 @@ func expectBootReconnects(ctx context.Context, db interface {
 	}
 	var open []ids.WorkspaceID
 	for _, w := range workspaces {
-		if !w.Closed && !w.Backlogged {
+		if !w.Finished && !w.Backlogged {
 			open = append(open, w.ID)
 		}
 	}

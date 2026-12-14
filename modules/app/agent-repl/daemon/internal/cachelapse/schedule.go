@@ -216,8 +216,8 @@ func (k *Keeper) beatPlanFor(ctx context.Context, log dlog.Logger, ws ids.Worksp
 		switch {
 		case queued:
 			return false
-		case record.Closed:
-			return record.Closure == nil || !clock.Before(record.Closure.At)
+		case record.Finished:
+			return record.Finish == nil || !clock.Before(record.Finish.At)
 		case record.KeepaliveHeld():
 			return record.BackloggedAt == nil || !clock.Before(*record.BackloggedAt)
 		default:

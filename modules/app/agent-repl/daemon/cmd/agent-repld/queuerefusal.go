@@ -78,7 +78,7 @@ func describeRequeueRefusal(ws string, e *agentreplv1.RequeueMergeError) (string
 		return fmt.Sprintf("%s's merge already landed, which ended its request and closed its workspace", ws), nil
 	case *agentreplv1.RequeueMergeError_PlacementBehindNotInLine:
 		return sayBehindNotInLine(ws, r.PlacementBehindNotInLine), nil
-	case *agentreplv1.RequeueMergeError_WorkspaceClosed:
+	case *agentreplv1.RequeueMergeError_WorkspaceFinished:
 		return fmt.Sprintf("%s was closed since it was named, and a merge request never outlives its workspace's close", ws), nil
 	case *agentreplv1.RequeueMergeError_NotInCatalog:
 		return fmt.Sprintf("-model names a model not in the catalog %s's login last served, or the login has served none", ws), nil
@@ -182,7 +182,7 @@ func describeQueueSubscribeRefusal(subscriber string, e *agentreplv1.SubscribeMe
 		return sayNoWorkspace(subscriber), nil
 	case *agentreplv1.SubscribeMergeQueueError_UnknownRepository:
 		return noRepositoryFlag, nil
-	case *agentreplv1.SubscribeMergeQueueError_SubscriberClosed:
+	case *agentreplv1.SubscribeMergeQueueError_SubscriberFinished:
 		return saySubscriberClosed(subscriber), nil
 	}
 	return "", undescribed("subscribing "+subscriber+" to the merge queues", e)

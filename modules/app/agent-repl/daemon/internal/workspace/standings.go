@@ -125,7 +125,7 @@ func (v *verbs) TakeBackOneShot(ctx context.Context, ws ids.WorkspaceID, by OneS
 	if err != nil {
 		return err
 	}
-	if !record.OneShot || record.Closed {
+	if !record.OneShot || record.Finished {
 		return nil
 	}
 	if by == TakenBackByUserPrompt {
@@ -200,7 +200,7 @@ func (v *verbs) restoreAwaiting(ctx context.Context, log dlog.Logger, record wsm
 
 // standingOpen refuses a standing on a closed workspace.
 func (v *verbs) standingOpen(log dlog.Logger, rpc string, record wsm.Workspace) error {
-	if record.Closed {
+	if record.Finished {
 		return refuse(log, rpc, ArmClosed, "a closed workspace runs no agent whose work could stand anywhere", false)
 	}
 	return nil

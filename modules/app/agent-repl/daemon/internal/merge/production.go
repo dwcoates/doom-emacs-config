@@ -285,7 +285,7 @@ func (o *orchestrator) endClosedChildren(ctx context.Context, q checkedQueue, fi
 		case err != nil:
 			o.deployCheckFailedUnder(ctx, opProduction, withField(fields, "child", string(child.Workspace)), logsite.Msg("could not read a production child's workspace"), err)
 			continue
-		case !record.Closed:
+		case !record.Finished:
 			continue
 		case record.MergedAt != nil:
 			how, at = wsm.ProductionChildLanded, *record.MergedAt

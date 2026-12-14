@@ -206,7 +206,7 @@ func (s *Service) Edges() Edges { return Edges{s: s} }
 type Edges struct{ s *Service }
 
 // Closed implements wsedges.Observer.
-func (e Edges) Closed(before wsm.Workspace, _ wsm.CloseHow) {
+func (e Edges) Finished(before wsm.Workspace, _ wsm.FinishOutcome) {
 	e.s.loop.Report(closeEvent{ws: before.ID})
 }
 
@@ -279,8 +279,8 @@ func (s *Service) create(ctx context.Context, req Request) (*agentreplv1.GatherW
 	case err != nil:
 		log.Error(op, "could not read the gather's caller; no gather is made", dlog.WithCause(fields, err))
 		return nil, fmt.Errorf("read the caller %q: %w", req.Caller, err)
-	case caller.Closed:
-		return gatherError(&agentreplv1.GatherWorkspacesError{Cause: &agentreplv1.GatherWorkspacesError_CallerClosed{CallerClosed: &agentreplv1.GatherWorkspacesCallerClosed{}}}), nil
+	case caller.Finished:
+		return gatherError(&agentreplv1.GatherWorkspacesError{Cause: &agentreplv1.GatherWorkspacesError_CallerFinished{CallerFinished: &agentreplv1.GatherWorkspacesCallerFinished{}}}), nil
 	}
 	if made, found, err := s.deps.DB.GatherByKey(ctx, req.Key); err != nil {
 		log.Error(op, "could not read whether the key already made a gather; no gather is made", dlog.WithCause(fields, err))
@@ -360,7 +360,7 @@ func resolveName(registry []wsm.Workspace, name string, caller ids.WorkspaceID) 
 		if w.Name != name {
 			continue
 		}
-		if w.Closed {
+		if w.Finished {
 			closed = true
 		} else {
 			open = append(open, w)
@@ -378,7 +378,7 @@ func resolveName(registry []wsm.Workspace, name string, caller ids.WorkspaceID) 
 		}
 		return wsm.Workspace{}, &agentreplv1.GatherRefusal{Cause: &agentreplv1.GatherRefusal_AmbiguousName{AmbiguousName: &agentreplv1.GatherRefusalAmbiguousName{Workspaces: refs}}}
 	case closed:
-		return wsm.Workspace{}, &agentreplv1.GatherRefusal{Cause: &agentreplv1.GatherRefusal_Closed{Closed: &agentreplv1.GatherRefusalClosed{}}}
+		return wsm.Workspace{}, &agentreplv1.GatherRefusal{Cause: &agentreplv1.GatherRefusal_Finished{Finished: &agentreplv1.GatherRefusalFinished{}}}
 	}
 	return wsm.Workspace{}, &agentreplv1.GatherRefusal{Cause: &agentreplv1.GatherRefusal_UnknownWorkspace{UnknownWorkspace: &agentreplv1.GatherRefusalUnknownWorkspace{}}}
 }
@@ -616,7 +616,7 @@ func (s *Service) tell(ctx context.Context, prompts prompthandler.Submitter, g w
 		log.Error(op, "could not read the gather's caller; the notice is told at the next event or boot", dlog.WithCause(fields, err))
 		return false
 	}
-	if caller.Closed {
+	if caller.Finished {
 		log.Info(op, "the gather's caller is closed; the notice is not told, and `workspace gather-status` still reads it", fields)
 		return true
 	}
@@ -664,7 +664,7 @@ func (bootEvent) handle(ctx context.Context, s *Service, prompts prompthandler.S
 			}
 			w, err := s.deps.DB.Workspace(ctx, t.Workspace)
 			switch {
-			case errors.Is(err, wsm.ErrNotFound), err == nil && w.Closed:
+			case errors.Is(err, wsm.ErrNotFound), err == nil && w.Finished:
 				if _, err := s.deps.DB.ResolveGatherTarget(ctx, g.ID, t.Workspace, wsm.GatherResolution{Kind: wsm.GatherClosed, At: s.deps.Clock.Now()}); err != nil {
 					log.Error(op, "could not record a target that closed while no daemon served; it stays outstanding", dlog.WithCause(fields, err))
 				}
@@ -803,7 +803,7 @@ func resolvedProto(t wsm.GatherTarget) *agentreplv1.GatherResolvedTarget {
 	case wsm.GatherAnswered:
 		out.Resolution = &agentreplv1.GatherResolvedTarget_Answered{Answered: &agentreplv1.GatherResolvedTargetAnswered{Text: t.Resolution.Text}}
 	case wsm.GatherClosed:
-		out.Resolution = &agentreplv1.GatherResolvedTarget_Closed{Closed: &agentreplv1.GatherResolvedTargetClosed{}}
+		out.Resolution = &agentreplv1.GatherResolvedTarget_Finished{Finished: &agentreplv1.GatherResolvedTargetFinished{}}
 	default:
 		panic(fmt.Sprintf("gather: undeclared resolution %q", t.Resolution.Kind))
 	}

@@ -157,7 +157,7 @@ func TestDescendantMembersHoldTheCurrentWorkspaceOnlyBelowTheRoot(t *testing.T) 
 	if members.HoldsCurrent(&Workspace{ID: root, Current: true}) {
 		t.Fatal("the current parent is held by its own children's fold")
 	}
-	closed := Workspace{ID: "child", Parent: &root, Current: true, Closed: true}
+	closed := Workspace{ID: "child", Parent: &root, Current: true, Finished: true}
 	if members.HoldsCurrent(&closed) {
 		t.Fatal("a closed current child is held by the fold")
 	}

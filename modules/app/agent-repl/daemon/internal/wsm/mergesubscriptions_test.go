@@ -176,8 +176,8 @@ func TestAClosedWorkspaceCannotSubscribe(t *testing.T) {
 	// Arrange
 	s, log := testStore(t)
 	ws := testLinkedWorkspace(t, s)
-	if err := s.MarkClosed(context.Background(), ws.ID, Closure{At: instant, By: CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByUser}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 
 	// Act
@@ -241,11 +241,11 @@ func TestClosingAWorkspaceEndsEverySubscriptionItHolds(t *testing.T) {
 	mustSubscribe(t, s, kept)
 
 	// Act
-	err := s.MarkClosed(context.Background(), closing.ID, Closure{At: instant, By: CloseByUser})
+	err := s.MarkFinished(context.Background(), closing.ID, Finish{At: instant, By: FinishByUser})
 
 	// Assert
 	if err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+		t.Fatalf("MarkFinished: %v", err)
 	}
 	if got := subscriptionsOf(t, s); !reflect.DeepEqual(got, []MergeQueueSubscription{kept}) {
 		t.Fatalf("subscriptions = %+v, want only the other workspace's", got)
@@ -265,11 +265,11 @@ func TestClosingAWorkspaceWithNoSubscriptionRecordsNone(t *testing.T) {
 	ws := testLinkedWorkspace(t, s)
 
 	// Act
-	err := s.MarkClosed(context.Background(), ws.ID, Closure{At: instant, By: CloseByUser})
+	err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByUser})
 
 	// Assert
 	if err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+		t.Fatalf("MarkFinished: %v", err)
 	}
 	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Message: "the close ended the workspace's merge queue subscriptions"}); ok {
 		t.Fatalf("a close with no subscription recorded ending some: %+v", log.Records())
@@ -281,8 +281,8 @@ func TestReopeningAWorkspaceDoesNotRestoreItsSubscriptions(t *testing.T) {
 	s, _ := testStore(t)
 	ws := testLinkedWorkspace(t, s)
 	mustSubscribe(t, s, subscription(ws.ID, EveryRepository))
-	if err := s.MarkClosed(context.Background(), ws.ID, Closure{At: instant, By: CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByUser}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 
 	// Act

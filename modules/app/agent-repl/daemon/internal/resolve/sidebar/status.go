@@ -72,7 +72,7 @@ func openingOver(s *wsState, arm string) string {
 // (a81ce54cb8), a landed workspace's stopped shim otherwise drew the footer's
 // dead link as `dead` once its session record arrived.
 func sessionArm(s *wsState, rec wsm.Workspace, session *wsm.Session, status *frontendv1.FooterStatus, now time.Time, log dlog.Logger) string {
-	if rec.Closed && (!s.live(session) || parked(session)) {
+	if rec.Finished && (!s.live(session) || parked(session)) {
 		return "inactive"
 	}
 	if backloggedColdGate(rec, now) {
@@ -173,7 +173,7 @@ func projectArm(status *frontendv1.FooterStatus, log dlog.Logger) string {
 		return "init"
 	case *frontendv1.FooterStatus_NetworkFault:
 		return "network_fault"
-	case *frontendv1.FooterStatus_Closing:
+	case *frontendv1.FooterStatus_Finishing:
 		return "closing"
 	case *frontendv1.FooterStatus_VendorFault:
 		return vendorFaultArm(arm.VendorFault)

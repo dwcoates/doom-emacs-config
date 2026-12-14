@@ -244,7 +244,7 @@ func (r *Recounter) movedOn(ctx context.Context, ws ids.WorkspaceID, dir string)
 		return ""
 	case record.MergedAt != nil:
 		return "merged"
-	case record.Closed:
+	case record.Finished:
 		return "closed"
 	case r.deps.WorktreeGone(dir):
 		return "worktree removed"

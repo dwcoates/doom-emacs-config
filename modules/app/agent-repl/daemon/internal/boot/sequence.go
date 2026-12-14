@@ -78,7 +78,7 @@ func (s *sequence) Run(ctx context.Context) (Report, error) {
 	// so no step below reads a row it forgets. A joining daemon writes
 	// nothing, so it leaves them to the incumbent's next boot.
 	if !s.Joining() {
-		if err := s.deps.FinishOwedNukes(ctx); err != nil {
+		if err := s.deps.FinishOwedPurges(ctx); err != nil {
 			log.Error("daemon.boot.run", "the owed nukes could not be finished", dlog.Context{
 				"error": err.Error(),
 			})
@@ -318,14 +318,14 @@ func (s *sequence) sweepStaleSockets(log dlog.Logger, report *Report) {
 
 // releaseClosedServing heals every CLOSED workspace whose row still names a
 // serving instance or a spawned shim pid. A closed workspace is served by no
-// daemon, and every close releases both in the same write (wsm.MarkClosed), so
+// daemon, and every close releases both in the same write (wsm.MarkFinished), so
 // such a row is an invariant violation a leaked close path left behind — it is
 // repaired through that same helper and stated at ERROR. Left alone, every
 // later handover transferred it (2026-09-27, 498b3b658c074bf4).
 func (s *sequence) releaseClosedServing(ctx context.Context, log dlog.Logger, workspaces []wsm.Workspace, report *Report) error {
 	const op = "daemon.boot.release_closed_serving"
 	for _, ws := range workspaces {
-		if !ws.Closed {
+		if !ws.Finished {
 			continue
 		}
 		owner, err := s.deps.DB.Serving(ctx, ws.ID)
@@ -346,7 +346,10 @@ func (s *sequence) releaseClosedServing(ctx context.Context, log dlog.Logger, wo
 			fields["spawned_shim_pid"] = ws.SpawnedShim.PID
 		}
 		log.Error(op, "a closed workspace was still recorded as served; its serving ownership is released", fields)
-		if err := s.deps.DB.MarkClosed(ctx, ws.ID, wsm.Closure{At: s.now(), By: wsm.CloseByDaemon}); err != nil {
+		// The row is finished already, so its first finish's record stands and
+		// this finish only releases the serving ownership (wsm.MarkFinished);
+		// the record it would have written is never read.
+		if err := s.deps.DB.MarkFinished(ctx, ws.ID, wsm.Finish{At: s.now(), By: wsm.FinishByDaemon, Outcome: wsm.OutcomeAbandoned}); err != nil {
 			fields["error"] = err.Error()
 			log.Error(op, "could not release a closed workspace's serving ownership", fields)
 			return fmt.Errorf("boot: release the serving ownership of closed workspace %s: %w", ws.ID, err)
@@ -382,7 +385,7 @@ func (s *sequence) closeMissingDirs(ctx context.Context, log dlog.Logger, worksp
 		ws := &workspaces[i]
 		// A WORKSPACE THAT OWES ITS WORKTREE HAS NO DIRECTORY YET, and none is
 		// gone: the owed-worktree service makes it (owedworktrees).
-		if ws.Closed || ws.WorktreeOwed() {
+		if ws.Finished || ws.WorktreeOwed() {
 			continue
 		}
 		_, statErr := os.Stat(ws.Dir)
@@ -416,7 +419,7 @@ func (s *sequence) closeMissingDirs(ctx context.Context, log dlog.Logger, worksp
 		}
 		// The LOCAL row is closed with the durable one, so every step below
 		// this reads the workspace as the closed row it now is.
-		ws.Closed = true
+		ws.Finished = true
 		report.MissingDirClosed = append(report.MissingDirClosed, ws.ID)
 	}
 	return nil
@@ -461,7 +464,7 @@ func (s *sequence) adopt(ctx context.Context, log dlog.Logger, workspaces []wsm.
 	var clientless []wsm.Workspace
 	var survivors []*survivor
 	for _, ws := range workspaces {
-		if ws.Closed {
+		if ws.Finished {
 			log.Debug("daemon.boot.adopt", "a closed workspace has no shim to adopt", dlog.Context{
 				"workspace_id": string(ws.ID),
 			})

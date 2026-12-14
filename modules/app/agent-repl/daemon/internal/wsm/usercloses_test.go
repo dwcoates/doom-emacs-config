@@ -25,7 +25,7 @@ func TestTheUsersCloseOfTheLastOpenWorkspaceRemovesItsSubsection(t *testing.T) {
 	// Arrange
 	s, log := testStore(t)
 	a, b, sub := userSubsectionPair(t, s)
-	closeWorkspaceBy(t, s, a.ID, CloseByAgent)
+	closeWorkspaceBy(t, s, a.ID, FinishByAgent)
 
 	// Act
 	closeWorkspace(t, s, b.ID)
@@ -56,7 +56,7 @@ func TestTheUsersCloseLeavesAnAgentSubsectionToThePrune(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateAgentSubsection: %v", err)
 	}
-	closeWorkspaceBy(t, s, a.ID, CloseByAgent)
+	closeWorkspaceBy(t, s, a.ID, FinishByAgent)
 
 	// Act
 	closeWorkspace(t, s, b.ID)
@@ -81,7 +81,7 @@ func TestTheUsersCloseOfAChildWhoseRootIsClosedRemovesTheRootsSubsection(t *test
 	child := registerChild(t, s, repoDir, "child", root.ID)
 	sub := mustSubsection(t, s, root.Repo, "family")
 	mustPlace(t, s, root.ID, &sub.ID, AtEnd{})
-	closeWorkspaceBy(t, s, root.ID, CloseByMerge)
+	closeWorkspaceBy(t, s, root.ID, FinishByMerge)
 
 	// Act
 	closeWorkspace(t, s, child.ID)
@@ -113,7 +113,7 @@ func TestTheUsersCloseKeepsASubsectionWithAnOpenWorkspace(t *testing.T) {
 }
 
 func TestACloseNotTheUsersKeepsTheUsersEmptiedSubsection(t *testing.T) {
-	for _, cause := range []CloseCause{CloseByAgent, CloseByMerge, CloseByDaemon} {
+	for _, cause := range []FinishCause{FinishByAgent, FinishByMerge, FinishByDaemon} {
 		t.Run(string(cause), func(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
@@ -137,7 +137,7 @@ func TestTheUsersCloseOfAnAlreadyClosedWorkspaceRemovesNothing(t *testing.T) {
 	s, _ := testStore(t)
 	a, b, sub := userSubsectionPair(t, s)
 	closeWorkspace(t, s, a.ID)
-	closeWorkspaceBy(t, s, b.ID, CloseByAgent)
+	closeWorkspaceBy(t, s, b.ID, FinishByAgent)
 
 	// Act
 	closeWorkspace(t, s, b.ID)
@@ -159,15 +159,15 @@ func TestAUsersCloseWhoseSubsectionRemovalFailsCommitsNothing(t *testing.T) {
 	}
 
 	// Act
-	err := s.MarkClosed(context.Background(), b.ID, Closure{At: backloggedAtInstant, By: CloseByUser})
+	err := s.MarkFinished(context.Background(), b.ID, Finish{At: backloggedAtInstant, By: FinishByUser})
 
 	// Assert
 	if err == nil {
-		t.Fatal("MarkClosed succeeded with a subsection removal that cannot run")
+		t.Fatal("MarkFinished succeeded with a subsection removal that cannot run")
 	}
 	got, readErr := s.Workspace(context.Background(), b.ID)
-	if readErr != nil || got.Closed {
-		t.Fatalf("closed = %v (%v), want the close rolled back", got.Closed, readErr)
+	if readErr != nil || got.Finished {
+		t.Fatalf("closed = %v (%v), want the close rolled back", got.Finished, readErr)
 	}
 	if _, ok := listedSubsection(t, s, sub.ID); !ok {
 		t.Fatal("the subsection is gone after a rolled-back close")

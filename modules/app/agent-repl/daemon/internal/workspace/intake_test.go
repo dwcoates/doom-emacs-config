@@ -222,7 +222,7 @@ func TestATurnEndRetiresAQuietIntakeWorkspace(t *testing.T) {
 		t.Fatal("the retired intake workspace was not closed")
 	}
 	for _, closure := range closures {
-		if closure.By != wsm.CloseByDaemon {
+		if closure.By != wsm.FinishByDaemon {
 			t.Errorf("closure by %q, want every close of the retirement recorded as the daemon's", closure.By)
 		}
 	}
@@ -235,8 +235,8 @@ func TestATurnEndRetiresAnIntakeWorkspaceThatAlsoAskedToCloseItself(t *testing.T
 	// Arrange
 	f := newFixture(t)
 	ws := intakeWorkspace(t, f)
-	if err := f.db.RequestClose(context.Background(), ws.ID, wsm.CloseRequest{At: f.verbs.(*verbs).now(), By: wsm.CloseByAgent}); err != nil {
-		t.Fatalf("RequestClose: %v", err)
+	if err := f.db.RequestFinish(context.Background(), ws.ID, wsm.FinishRequest{At: f.verbs.(*verbs).now(), By: wsm.FinishByAgent}); err != nil {
+		t.Fatalf("RequestFinish: %v", err)
 	}
 
 	// Act

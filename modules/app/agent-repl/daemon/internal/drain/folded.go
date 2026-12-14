@@ -105,7 +105,7 @@ func (c *controller) ResumeFolded(ctx context.Context) {
 	resumed, spared := []string{}, map[string]string{}
 	for _, ws := range workspaces {
 		session, found := sessions[ws.ID]
-		if _, isFolded := folded[ws.ID]; !isFolded || ws.Closed || !found || session.Terminal != nil {
+		if _, isFolded := folded[ws.ID]; !isFolded || ws.Finished || !found || session.Terminal != nil {
 			continue
 		}
 		if spare, ok := ws.FoldSpare(); ok {

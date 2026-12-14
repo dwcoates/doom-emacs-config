@@ -153,7 +153,7 @@ type hostRig struct {
 func newHostRig(t *testing.T) *hostRig {
 	t.Helper()
 	r := &hostRig{
-		db: &fakeHostDB{workspaces: map[wsm.WorkspaceID]wsm.Workspace{"w1": {ID: "w1"}, "gone": {ID: "gone", Closed: true}},
+		db: &fakeHostDB{workspaces: map[wsm.WorkspaceID]wsm.Workspace{"w1": {ID: "w1"}, "gone": {ID: "gone", Finished: true}},
 			repositories: []wsm.Repository{{ID: "r1", Dir: "/r1"}}, requests: map[string]wsm.WorkspaceID{}, claims: map[string]bool{}},
 		prompts: &fakePrompts{}, holds: &fakeHolds{}, verbs: &fakeVerbs{}, deployments: &fakeDeployments{}, comments: &fakeComments{}, hotspot: hotspotpace.New(dlog.NewTestLogger()),
 		notices: &briefprompttest.Meter{}, log: dlog.NewTestLogger(),

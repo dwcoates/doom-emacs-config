@@ -25,7 +25,7 @@ func TestAPullRequestHasOneOwningWorkspace(t *testing.T) {
 			}
 		}, wantOwned: true},
 		{name: "a second workspace owns it once the first closes", release: func(t *testing.T, s *store, owner WorkspaceID) {
-			if err := s.MarkClosed(context.Background(), owner, Closure{At: instant, By: CloseByUser}); err != nil {
+			if err := s.MarkFinished(context.Background(), owner, Finish{At: instant, By: FinishByUser}); err != nil {
 				t.Fatal(err)
 			}
 		}, wantOwned: true},
@@ -86,7 +86,7 @@ func TestTheStoreHoldsNoSecondOwner(t *testing.T) {
 func TestPullRequestOwnerOfAnswersTheCanonicalOwnedLinksWorkspace(t *testing.T) {
 	closeAt := func(t *testing.T, s *store, ws WorkspaceID, at time.Time) {
 		t.Helper()
-		if err := s.MarkClosed(context.Background(), ws, Closure{At: at, By: CloseByUser}); err != nil {
+		if err := s.MarkFinished(context.Background(), ws, Finish{At: at, By: FinishByUser}); err != nil {
 			t.Fatal(err)
 		}
 	}

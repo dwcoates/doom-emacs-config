@@ -99,7 +99,7 @@ func TestKillRecordsTheUsersClose(t *testing.T) {
 		t.Fatalf("close records = %+v, want the fast half's and the teardown's", closures)
 	}
 	for _, closure := range closures {
-		if closure.By != wsm.CloseByUser || closure.At.IsZero() {
+		if closure.By != wsm.FinishByUser || closure.At.IsZero() {
 			t.Fatalf("close record = %+v, want the user's with its instant", closure)
 		}
 	}
@@ -736,7 +736,7 @@ func TestNukeOwesItselfBeforeItDestroysAnything(t *testing.T) {
 	if !slices.Equal(f.db.owedNukes, []ids.WorkspaceID{"w1"}) {
 		t.Fatalf("owed nukes = %v, want w1", f.db.owedNukes)
 	}
-	if f.db.workspaces["w1"].NukeOwedAt == nil {
+	if f.db.workspaces["w1"].PurgeOwedAt == nil {
 		t.Fatal("the stopped nuke's record carries no owed mark")
 	}
 }
@@ -793,16 +793,16 @@ func TestFinishOwedNukes(t *testing.T) {
 			f := newFixture(t)
 			f.workspace("w-clean", t.TempDir())
 			ws := f.workspace("w-owed", t.TempDir())
-			ws.NukeOwedAt = &owed
+			ws.PurgeOwedAt = &owed
 			f.db.with(ws)
 			f.git.nukeErr = tt.gitErr
 
 			// Act.
-			err := f.verbs.(*verbs).FinishOwedNukes(context.Background())
+			err := f.verbs.(*verbs).FinishOwedPurges(context.Background())
 
 			// Assert.
 			if err != nil {
-				t.Fatalf("FinishOwedNukes: %v", err)
+				t.Fatalf("FinishOwedPurges: %v", err)
 			}
 			if !slices.Equal(f.db.forgotten, tt.wantForgotten) {
 				t.Fatalf("forgotten = %v, want %v", f.db.forgotten, tt.wantForgotten)
@@ -831,11 +831,11 @@ func TestFinishOwedNukesSurfacesAnUnreadableRegistry(t *testing.T) {
 	f.db.listWorkspacesErr = errors.New("the database is gone")
 
 	// Act.
-	err := f.verbs.(*verbs).FinishOwedNukes(context.Background())
+	err := f.verbs.(*verbs).FinishOwedPurges(context.Background())
 
 	// Assert.
 	if err == nil || !strings.Contains(err.Error(), "the database is gone") {
-		t.Fatalf("FinishOwedNukes = %v, want the list failure", err)
+		t.Fatalf("FinishOwedPurges = %v, want the list failure", err)
 	}
 	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opNuke, Message: "could not list the workspaces to finish the owed nukes"}); !ok {
 		t.Fatalf("records = %+v, want the failure at ERROR", f.log.logger.Records())

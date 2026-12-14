@@ -14,8 +14,8 @@ func TestATurnEndOfAWorkspaceThatIsNoIntakeDoesNothing(t *testing.T) {
 	// Arrange: even a standing close request is not this edge's to judge.
 	f := newFixture(t)
 	f.workspace("w1", t.TempDir())
-	if err := f.db.RequestClose(context.Background(), "w1", wsm.CloseRequest{By: wsm.CloseByAgent}); err != nil {
-		t.Fatalf("RequestClose: %v", err)
+	if err := f.db.RequestFinish(context.Background(), "w1", wsm.FinishRequest{By: wsm.FinishByAgent}); err != nil {
+		t.Fatalf("RequestFinish: %v", err)
 	}
 
 	// Act

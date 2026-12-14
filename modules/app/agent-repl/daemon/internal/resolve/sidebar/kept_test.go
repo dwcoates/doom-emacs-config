@@ -30,7 +30,7 @@ func realisticRegistry() []wsm.Workspace {
 	out := make([]wsm.Workspace, 0, realisticOpen+realisticClosed)
 	for i := range realisticOpen + realisticClosed {
 		ws := workspace(fmt.Sprintf("ws%04d", i), fmt.Sprintf("name%04d", i))
-		ws.Closed = i >= realisticOpen
+		ws.Finished = i >= realisticOpen
 		out = append(out, ws)
 	}
 	return out
@@ -213,7 +213,7 @@ func TestARegistryInstallRendersWhatItChanged(t *testing.T) {
 			}
 		}},
 		{name: "a closed child derives its parent too", change: func(reg *sidebar.Registry) {
-			reg.Workspaces[1].Closed = true
+			reg.Workspaces[1].Finished = true
 		}, wantArms: 2, check: func(t *testing.T, push *frontendv1.RosterPush) {
 			children := rowOf(t, push, parent.ID).GetDetail().GetChildren()
 			if len(children) != 1 || children[0].GetReceded() == nil {
@@ -330,7 +330,7 @@ func TestARowsLogSinkIsResolvedAgainOnlyForAnOpenWorkspaceThatFellBack(t *testin
 			surfaces := newCountedSurfaces()
 			r := newResolverOn(t, surfaces)
 			gone := workspace("gone", "gone")
-			gone.Closed = tc.closed
+			gone.Finished = tc.closed
 			surfaces.refuse(gone.Dir)
 			r.SetRegistry(registry(gone))
 			r.OnLink(gone.ID, shimclient.LinkConnected)

@@ -244,7 +244,7 @@ func liveShapeRegistry() sidebar.Registry {
 	for i := range 660 {
 		ws := base("merged", i)
 		at := epoch.Add(-time.Duration(i) * time.Minute)
-		ws.Closed, ws.MergedAt = true, &at
+		ws.Finished, ws.MergedAt = true, &at
 		add(ws)
 	}
 	for i := range 500 {
@@ -254,7 +254,7 @@ func liveShapeRegistry() sidebar.Registry {
 			backlogged := epoch
 			ws.Backlogged, ws.BackloggedAt = true, &backlogged
 		case i%5 == 1 || i%5 == 2:
-			ws.Closed = true
+			ws.Finished = true
 		}
 		add(ws)
 	}

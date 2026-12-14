@@ -78,10 +78,10 @@ type cliClient struct {
 	treeWrap *agentreplv1.UpdateTreeWrapColumnsResponse
 	// prompted answers SubmitPrompt, an empty answer when nil.
 	prompted *agentreplv1.SubmitPromptResponse
-	// closed answers CloseWorkspace and withdrawn WithdrawWorkspaceClose,
+	// closed answers CloseWorkspace and withdrawn WithdrawWorkspaceFinish,
 	// an empty answer when nil.
 	closed    *agentreplv1.CloseWorkspaceResponse
-	withdrawn *agentreplv1.WithdrawWorkspaceCloseResponse
+	withdrawn *agentreplv1.WithdrawWorkspaceFinishResponse
 }
 
 func (c *cliClient) RegisterRepository(_ context.Context, req *connect.Request[agentreplv1.RegisterRepositoryRequest]) (*connect.Response[agentreplv1.RegisterRepositoryResponse], error) {
@@ -224,11 +224,11 @@ func (c *cliClient) CloseWorkspace(_ context.Context, req *connect.Request[agent
 	return connect.NewResponse(&agentreplv1.CloseWorkspaceResponse{}), c.record(req.Msg)
 }
 
-func (c *cliClient) WithdrawWorkspaceClose(_ context.Context, req *connect.Request[agentreplv1.WithdrawWorkspaceCloseRequest]) (*connect.Response[agentreplv1.WithdrawWorkspaceCloseResponse], error) {
+func (c *cliClient) WithdrawWorkspaceFinish(_ context.Context, req *connect.Request[agentreplv1.WithdrawWorkspaceFinishRequest]) (*connect.Response[agentreplv1.WithdrawWorkspaceFinishResponse], error) {
 	if c.withdrawn != nil {
 		return connect.NewResponse(c.withdrawn), c.record(req.Msg)
 	}
-	return connect.NewResponse(&agentreplv1.WithdrawWorkspaceCloseResponse{}), c.record(req.Msg)
+	return connect.NewResponse(&agentreplv1.WithdrawWorkspaceFinishResponse{}), c.record(req.Msg)
 }
 
 func (c *cliClient) KillWorkspace(_ context.Context, req *connect.Request[agentreplv1.KillWorkspaceRequest]) (*connect.Response[agentreplv1.KillWorkspaceResponse], error) {
@@ -4902,7 +4902,7 @@ func TestWorkspaceCloseAsksTheCloseToStandAndSaysWhenItDoes(t *testing.T) {
 		{name: "a close that closed says nothing more", answer: &agentreplv1.CloseWorkspaceResponse{Result: &agentreplv1.CloseWorkspaceResponse_Success{Success: &agentreplv1.CloseWorkspaceSuccess{
 			Outcome: &agentreplv1.CloseWorkspaceSuccess_Closed{Closed: &agentreplv1.CloseWorkspaceSuccessClosed{}}}}}},
 		{name: "a close that stands says what it waits on and how to withdraw it", answer: &agentreplv1.CloseWorkspaceResponse{Result: &agentreplv1.CloseWorkspaceResponse_Success{Success: &agentreplv1.CloseWorkspaceSuccess{
-			Outcome: &agentreplv1.CloseWorkspaceSuccess_Stands{Stands: &agentreplv1.CloseWorkspaceSuccessStands{Waits: &agentreplv1.WorkspaceCloseWaits{
+			Outcome: &agentreplv1.CloseWorkspaceSuccess_Stands{Stands: &agentreplv1.CloseWorkspaceSuccessStands{Waits: &agentreplv1.WorkspaceFinishWaits{
 				OpenChildren: &agentreplv1.WorkspaceHasOpenChildren{Children: []*workspacev1.WorkspaceRef{{Id: "ws-child"}}}}}}}}},
 			wantNote: "peer's close now stands, waiting on 1 open children and 0 open workspaces landing into it; agent-repl closes peer once nothing blocks it, unless it is withdrawn first with `agent-repld workspace close peer -cancel`"},
 	}
@@ -4930,25 +4930,25 @@ func TestWorkspaceCloseAsksTheCloseToStandAndSaysWhenItDoes(t *testing.T) {
 func TestWorkspaceCloseCancelWithdrawsTheStandingClose(t *testing.T) {
 	tests := []struct {
 		name     string
-		success  *agentreplv1.WithdrawWorkspaceCloseSuccess
+		success  *agentreplv1.WithdrawWorkspaceFinishSuccess
 		wantNote string
 	}{
-		{name: "a close stood", success: &agentreplv1.WithdrawWorkspaceCloseSuccess{Outcome: &agentreplv1.WithdrawWorkspaceCloseSuccess_Withdrawn{Withdrawn: &agentreplv1.WithdrawWorkspaceCloseSuccessWithdrawn{}}},
+		{name: "a close stood", success: &agentreplv1.WithdrawWorkspaceFinishSuccess{Outcome: &agentreplv1.WithdrawWorkspaceFinishSuccess_Withdrawn{Withdrawn: &agentreplv1.WithdrawWorkspaceFinishSuccessWithdrawn{}}},
 			wantNote: "withdrew peer's standing close; it stays open"},
-		{name: "none stood", success: &agentreplv1.WithdrawWorkspaceCloseSuccess{Outcome: &agentreplv1.WithdrawWorkspaceCloseSuccess_NoneStood{NoneStood: &agentreplv1.WithdrawWorkspaceCloseSuccessNoneStood{}}},
+		{name: "none stood", success: &agentreplv1.WithdrawWorkspaceFinishSuccess{Outcome: &agentreplv1.WithdrawWorkspaceFinishSuccess_NoneStood{NoneStood: &agentreplv1.WithdrawWorkspaceFinishSuccessNoneStood{}}},
 			wantNote: "no close of peer stood, so nothing changed"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			f := newCLIFixture()
-			f.client.withdrawn = &agentreplv1.WithdrawWorkspaceCloseResponse{Result: &agentreplv1.WithdrawWorkspaceCloseResponse_Success{Success: tt.success}}
+			f.client.withdrawn = &agentreplv1.WithdrawWorkspaceFinishResponse{Result: &agentreplv1.WithdrawWorkspaceFinishResponse_Success{Success: tt.success}}
 
 			// Act
 			code := f.run(workspaceNoun, "close", "peer", "-cancel")
 
 			// Assert
-			req := only[*agentreplv1.WithdrawWorkspaceCloseRequest](t, f)
+			req := only[*agentreplv1.WithdrawWorkspaceFinishRequest](t, f)
 			if code != exitSuccess || req.GetWorkspace().GetId() != "ws-peer" || req.GetRequester() == nil {
 				t.Fatalf("exit %d, request %v; want peer's close withdrawn", code, req)
 			}
@@ -4962,8 +4962,8 @@ func TestWorkspaceCloseCancelWithdrawsTheStandingClose(t *testing.T) {
 func TestWorkspaceCloseCancelSaysARefusal(t *testing.T) {
 	// Arrange
 	f := newCLIFixture()
-	f.client.withdrawn = &agentreplv1.WithdrawWorkspaceCloseResponse{Result: &agentreplv1.WithdrawWorkspaceCloseResponse_Error{Error: &agentreplv1.WithdrawWorkspaceCloseError{
-		Cause: &agentreplv1.WithdrawWorkspaceCloseError_UnknownWorkspace{UnknownWorkspace: &agentreplv1.WithdrawWorkspaceCloseUnknownWorkspace{}}}}}
+	f.client.withdrawn = &agentreplv1.WithdrawWorkspaceFinishResponse{Result: &agentreplv1.WithdrawWorkspaceFinishResponse_Error{Error: &agentreplv1.WithdrawWorkspaceFinishError{
+		Cause: &agentreplv1.WithdrawWorkspaceFinishError_UnknownWorkspace{UnknownWorkspace: &agentreplv1.WithdrawWorkspaceFinishUnknownWorkspace{}}}}}
 
 	// Act
 	code := f.run(workspaceNoun, "close", "peer", "-cancel")

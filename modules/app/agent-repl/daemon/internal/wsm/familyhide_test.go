@@ -76,7 +76,7 @@ func TestHideFamilyLeavesAClosedChildClosed(t *testing.T) {
 	// Arrange
 	f := newFamily(t)
 	mustHide(t, f.s, f.child.ID)
-	mustClose(t, f.s, f.child.ID, CloseByUser)
+	mustClose(t, f.s, f.child.ID, FinishByUser)
 
 	// Act
 	members, err := f.s.HideFamily(context.Background(), f.parent.ID, time.Unix(10, 0))
@@ -148,7 +148,7 @@ func TestShowFamilyLeavesWhatTheUserHidOrClosedAsItIs(t *testing.T) {
 			if _, err := f.s.HideFamily(context.Background(), f.parent.ID, time.Unix(10, 0)); err != nil {
 				t.Fatal(err)
 			}
-			mustClose(t, f.s, f.child.ID, CloseByDaemon)
+			mustClose(t, f.s, f.child.ID, FinishByDaemon)
 		}},
 	}
 	for _, tt := range tests {

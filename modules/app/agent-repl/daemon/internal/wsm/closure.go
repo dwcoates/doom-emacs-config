@@ -8,37 +8,43 @@ import (
 	"time"
 )
 
-// This file is the durable half of a workspace's CLOSE RECORD
-// (frontend.v1.RosterRowClosure, docs/protobuf-design/roster-closure.md):
-// when the workspace was closed, and who closed it, so the editor's switcher
-// can offer the workspaces the USER most recently put away and leave out the
-// ones the daemon or an agent closed on its own.
+// This file is the durable half of a workspace's FINISH RECORD
+// (frontend.v1.RosterRowFinish,
+// docs/protobuf-design/2026-12-14-finished-is-the-only-ending.md): when the
+// workspace finished, who finished it, and how its work ended, so the editor's
+// switcher can offer the workspaces the USER most recently put away and leave
+// out the ones the daemon or an agent finished on its own.
+//
+// FINISHING IS THE ONLY WAY A WORKSPACE ENDS (owner ruling, 2026-12-14). The
+// row's layout keeps the names an earlier build gave its columns: `closed` is
+// the finished flag, and `closure_at` and `closure_by` are the finish's instant
+// and cause. Renaming them would break the build serving beside this one
+// during a handover, which still reads and writes them.
 
 // closureDDL is the layout-52 addition. It adds:
 //
-//   - workspaces.closure_at: when the workspace was closed, in nanoseconds.
-//   - workspaces.closure_by: who closed it, a CloseCause.
+//   - workspaces.closure_at: when the workspace finished, in nanoseconds.
+//   - workspaces.closure_by: who finished it, a FinishCause.
 //
-// Both stand and fall together, and only on a closed row. A row already
-// closed when the columns land keeps NULL in both: nothing records when or by
-// whom it was closed, so none is guessed.
+// Both stand and fall together, and only on a finished row. A row already
+// finished when the columns land keeps NULL in both: nothing records when or
+// by whom it finished, so none is guessed.
 //
-// IT IS ADDITIVE: the previous build names neither column, so a close it
-// writes leaves both NULL, which reads as a close with no record.
+// IT IS ADDITIVE: the previous build names neither column, so a finish it
+// writes leaves both NULL, which reads as a finish with no record.
 const closureDDL = `
 ALTER TABLE workspaces ADD COLUMN closure_at INTEGER;
 ALTER TABLE workspaces ADD COLUMN closure_by TEXT;
 `
 
 // closureHowDDL is the layout-219 addition: how each workspace ended
-// (workspaces.closure_how, a CloseHow's name), so a find answers a kill apart
-// from a close, and which child each folded production child was folded into
-// (production_children.folded_into), and every site each production child
-// was given, at its dispatch or by a fold, which outlives its ownership
-// (production_child_named_sites), seeded from the sites owned and fixed now.
-// IT IS ADDITIVE: two nullable columns and a table the previous build never
-// names. A close it writes leaves closure_how NULL, read as HowUnrecorded, as
-// every close made before this layout is.
+// (workspaces.closure_how: closed, killed or nuked), and which child each
+// folded production child was folded into (production_children.folded_into),
+// and every site each production child was given, at its dispatch or by a
+// fold, which outlives its ownership (production_child_named_sites), seeded
+// from the sites owned and fixed now. No build past layout 257 writes or reads
+// closure_how: a workspace ends only by finishing, and finish_outcome says how
+// its work ended (finishOutcomeDDL).
 const closureHowDDL = `
 ALTER TABLE workspaces ADD COLUMN closure_how TEXT;
 ALTER TABLE production_children ADD COLUMN folded_into TEXT;
@@ -51,136 +57,147 @@ INSERT OR IGNORE INTO production_child_named_sites (workspace_id, site) SELECT w
 INSERT OR IGNORE INTO production_child_named_sites (workspace_id, site) SELECT workspace_id, site FROM production_fixed_sites;
 `
 
-// CloseCause says who closed a workspace.
-type CloseCause string
+// finishOutcomeDDL is the layout-257 addition: how each finished workspace's
+// work ended (workspaces.finish_outcome, a FinishOutcome), and the outcome a
+// standing finish request records when it is carried out
+// (workspaces.finish_requested_outcome).
+//
+// A row finished before outcomes were recorded is read as landed when its
+// merge landed (merged_at), the one outcome its record proves; every other
+// such row keeps NULL, which reads as OutcomeUnrecorded. A standing request
+// registered before outcomes were is read as delivered: the build that took
+// it ended only work that was done, through a self-close or a close once
+// every pull request merged.
+//
+// IT IS ADDITIVE: the previous build names neither column. A finish it writes
+// leaves finish_outcome NULL (unrecorded); a request it registers leaves
+// finish_requested_outcome NULL, which finishRequestOf reads as delivered for
+// the same reason the backfill does.
+const finishOutcomeDDL = `
+ALTER TABLE workspaces ADD COLUMN finish_outcome TEXT;
+ALTER TABLE workspaces ADD COLUMN finish_requested_outcome TEXT;
+UPDATE workspaces SET finish_outcome = 'landed' WHERE closed = 1 AND merged_at IS NOT NULL;
+UPDATE workspaces SET finish_requested_outcome = 'delivered' WHERE close_requested_at IS NOT NULL;
+`
 
-// The causes a close can have. A closed set: a stored value outside it is a
+// FinishCause says who finished a workspace.
+type FinishCause string
+
+// The causes a finish can have. A closed set: a stored value outside it is a
 // corrupt row.
 const (
-	// CloseByUser is the user's own gesture: CloseWorkspace or KillWorkspace.
-	CloseByUser CloseCause = "user"
-	// CloseByAgent is an agent's request, through a workspace command file.
-	CloseByAgent CloseCause = "agent"
-	// CloseByMerge is the merge that landed the workspace.
-	CloseByMerge CloseCause = "merge"
-	// CloseByDaemon is the daemon itself, unasked: the workspace's directory
-	// was gone, a closed row's serving ownership was released, or the merge a
-	// hidden merge workspace existed to run ended without landing.
-	CloseByDaemon CloseCause = "daemon"
+	// FinishByUser is the user's own gesture: FinishWorkspace from the editor.
+	FinishByUser FinishCause = "user"
+	// FinishByAgent is an agent's request, through the agent API.
+	FinishByAgent FinishCause = "agent"
+	// FinishByMerge is the merge that landed the workspace.
+	FinishByMerge FinishCause = "merge"
+	// FinishByDaemon is the daemon itself, unasked: the workspace's directory
+	// was gone, every pull request it owned merged, or the merge a hidden merge
+	// workspace existed to run ended without landing.
+	FinishByDaemon FinishCause = "daemon"
 )
 
 // valid reports whether a cause is one of the declared ones.
-func (c CloseCause) valid() bool {
+func (c FinishCause) valid() bool {
 	switch c {
-	case CloseByUser, CloseByAgent, CloseByMerge, CloseByDaemon:
+	case FinishByUser, FinishByAgent, FinishByMerge, FinishByDaemon:
 		return true
 	}
 	return false
 }
 
-// IsGesture reports whether a close is someone's ASK (the user's or an
+// IsGesture reports whether a finish is someone's ASK (the user's or an
 // agent's) rather than the daemon recording what already happened (a merge
 // landed, a directory vanished). Only an ask is refused by the family rules
 // (family.go).
-func (c CloseCause) IsGesture() bool {
-	return c == CloseByUser || c == CloseByAgent
+func (c FinishCause) IsGesture() bool {
+	return c == FinishByUser || c == FinishByAgent
 }
 
-// CloseHow says how a workspace ended, as the edge that tells its followers
-// puts it: closed, killed or nuked. THE ZERO VALUE IS A CLOSE, so a close
-// path that names nothing (a landing's close, the daemon's housekeeping, the
-// user's close) is told as a close.
-type CloseHow int
+// FinishOutcome says how a finished workspace's work ended
+// (agentrepl.v1.FinishWorkspaceRequest.outcome).
+type FinishOutcome string
 
-// The ways a workspace ends.
+// The outcomes a finish records.
 const (
-	// HowClosed is every close that is not a kill or a nuke.
-	HowClosed CloseHow = iota
-	// HowKilled is the forced stop (KillWorkspace): the session is killed and
-	// the workspace closes, with its worktree, branch and records kept.
-	HowKilled
-	// HowNuked is NukeWorkspace: the session is killed, the worktree and
-	// branch destroyed, and the record forgotten.
-	HowNuked
-	// HowUnrecorded is a close record read back with no kind: a close made
-	// before the daemon recorded how a workspace ended (closureHowDDL). It is
-	// only ever read, never written.
-	HowUnrecorded
+	// OutcomeLanded is work that landed: its merge, or every pull request the
+	// workspace owned merged.
+	OutcomeLanded FinishOutcome = "landed"
+	// OutcomeDelivered is work that ended with nothing to land.
+	OutcomeDelivered FinishOutcome = "delivered"
+	// OutcomeAbandoned is work that was given up.
+	OutcomeAbandoned FinishOutcome = "abandoned"
+	// OutcomeUnrecorded is a finish record read back with no outcome: one made
+	// before the daemon recorded outcomes (finishOutcomeDDL). It is only ever
+	// read, never written.
+	OutcomeUnrecorded FinishOutcome = ""
 )
 
-// String names how in a notice.
-func (h CloseHow) String() string {
-	switch h {
-	case HowClosed:
-		return "closed"
-	case HowKilled:
-		return "killed"
-	case HowNuked:
-		return "nuked"
-	case HowUnrecorded:
+// stored reports whether O is an outcome a finish writes: never
+// OutcomeUnrecorded, which only a record read back carries.
+func (o FinishOutcome) stored() bool {
+	switch o {
+	case OutcomeLanded, OutcomeDelivered, OutcomeAbandoned:
+		return true
+	}
+	return false
+}
+
+// Requestable reports whether O is an outcome a standing finish request may
+// carry: a landing waits in its merge queue, never as a standing request.
+func (o FinishOutcome) Requestable() bool {
+	return o == OutcomeDelivered || o == OutcomeAbandoned
+}
+
+// String names the outcome in a record or a notice.
+func (o FinishOutcome) String() string {
+	if o == OutcomeUnrecorded {
 		return "unrecorded"
 	}
-	return fmt.Sprintf("CloseHow(%d)", int(h))
+	return string(o)
 }
 
-// Closure is a closed workspace's close record.
-type Closure struct {
-	// At is when the workspace was closed.
+// Finish is a finished workspace's finish record.
+type Finish struct {
+	// At is when the workspace finished.
 	At time.Time
-	// By is who closed it.
-	By CloseCause
-	// How is how it ended: told with the close edge to the workspace's
-	// followers (wsedges), and stored with the record, so a find answers it
-	// (closureHowDDL). A record read back from before it was stored is
-	// HowUnrecorded.
-	How CloseHow
+	// By is who finished it.
+	By FinishCause
+	// Outcome is how its work ended: told with the finish edge to the
+	// workspace's followers (wsedges), and stored with the record, so a find
+	// answers it. A record read back from before it was stored is
+	// OutcomeUnrecorded.
+	Outcome FinishOutcome
 }
 
-// decodeClosure rebuilds a row's close record. The instant and the cause are
-// written in one statement (MarkClosed) and cleared in one (Reopen), and only
-// a closed row carries them, so a row with one and not the other, or an open
-// row with either, is corrupt.
-func decodeClosure(ws Workspace, at sql.NullInt64, by, how sql.NullString) (*Closure, error) {
-	if how.Valid && !at.Valid {
-		return nil, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "closure_how", Err: errors.New("only a close record carries how the workspace ended")}
+// decodeFinish rebuilds a row's finish record. The instant and the cause are
+// written in one statement (MarkFinished) and cleared in one (Reopen), and
+// only a finished row carries them, so a row with one and not the other, or an
+// open row with either, is corrupt.
+func decodeFinish(ws Workspace, at sql.NullInt64, by, outcome sql.NullString) (*Finish, error) {
+	if outcome.Valid && !at.Valid {
+		return nil, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "finish_outcome", Err: errors.New("only a finish record carries how the work ended")}
 	}
 	if at.Valid != by.Valid {
-		return nil, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "closure_by", Err: errors.New("a close records its instant and its cause together")}
+		return nil, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "closure_by", Err: errors.New("a finish records its instant and its cause together")}
 	}
 	if !at.Valid {
 		return nil, nil
 	}
-	if !ws.Closed {
-		return nil, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "closure_at", Err: errors.New("only a closed workspace carries a close record")}
+	if !ws.Finished {
+		return nil, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "closure_at", Err: errors.New("only a finished workspace carries a finish record")}
 	}
-	cause := CloseCause(by.String)
+	cause := FinishCause(by.String)
 	if !cause.valid() {
-		return nil, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "closure_by", Err: fmt.Errorf("unknown close cause %q", by.String)}
+		return nil, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "closure_by", Err: fmt.Errorf("unknown finish cause %q", by.String)}
 	}
-	kind := HowUnrecorded
-	if how.Valid {
-		var ok bool
-		if kind, ok = closeHowNamed(how.String); !ok {
-			return nil, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "closure_how", Err: fmt.Errorf("unknown close kind %q", how.String)}
+	kind := OutcomeUnrecorded
+	if outcome.Valid {
+		kind = FinishOutcome(outcome.String)
+		if !kind.stored() {
+			return nil, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "finish_outcome", Err: fmt.Errorf("unknown finish outcome %q", outcome.String)}
 		}
 	}
-	return &Closure{At: sqlrows.FromNanos(at.Int64), By: cause, How: kind}, nil
-}
-
-// closeHowNamed is the CloseHow a stored closure_how names: one a close
-// writes. HowUnrecorded is never stored, so it names none.
-func closeHowNamed(name string) (CloseHow, bool) {
-	for _, how := range []CloseHow{HowClosed, HowKilled, HowNuked} {
-		if how.String() == name {
-			return how, true
-		}
-	}
-	return 0, false
-}
-
-// stored reports whether H is a kind a close writes: never HowUnrecorded,
-// which only a record read back carries.
-func (h CloseHow) stored() bool {
-	_, ok := closeHowNamed(h.String())
-	return ok
+	return &Finish{At: sqlrows.FromNanos(at.Int64), By: cause, Outcome: kind}, nil
 }

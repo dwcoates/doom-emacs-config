@@ -223,12 +223,12 @@ func (v *verbs) retireIntake(ctx context.Context, ws ids.WorkspaceID) error {
 		return err
 	}
 	v.republishRegistry(ctx, log, opIntakeRetire)
-	if err := v.kill(ctx, log, ws, wsm.CloseByDaemon); err != nil {
-		log.Error(opIntakeRetire, "could not stop the intake workspace's session; it is closed and its worktree is kept", dlog.WithCause(fields, err))
+	if _, err := v.endSession(ctx, log, ws, "intake retirement"); err != nil {
+		log.Error(opIntakeRetire, "could not stop the intake workspace's session; it is finished and its worktree is kept", dlog.WithCause(fields, err))
 		return fmt.Errorf("retire the intake workspace %q: %w", ws, err)
 	}
-	if err := v.destroyStorage(ctx, log, record); err != nil {
-		log.Error(opIntakeRetire, "could not destroy the intake workspace's worktree and branch; it is closed and they are kept", dlog.WithCause(fields, err))
+	if err := v.destroyStorage(ctx, log, opIntakeRetire, record); err != nil {
+		log.Error(opIntakeRetire, "could not destroy the intake workspace's worktree and branch; it is finished and they are kept", dlog.WithCause(fields, err))
 		return fmt.Errorf("retire the intake workspace %q: %w", ws, err)
 	}
 	log.Info(opIntakeRetire, "retired the intake workspace: its session stopped, its worktree and branch destroyed", fields)
@@ -255,11 +255,12 @@ func (v *verbs) closeQuietIntake(ctx context.Context, log dlog.Logger, ws ids.Wo
 		log.Info(opIntakeRetire, "the intake workspace's turn ended with something still standing; it is retired at a later turn's end", fields)
 		return false, nil
 	}
-	// THE CLOSE IS RECORDED BEFORE THE SESSION DIES, as a kill's is: a closed
-	// workspace's session is never brought back.
-	if err := v.deps.DB.MarkClosed(ctx, ws, wsm.Closure{At: v.now(), By: wsm.CloseByDaemon}); err != nil {
-		log.Error(opIntakeRetire, "could not record the intake workspace's close; it is kept", dlog.WithCause(fields, err))
-		return false, fmt.Errorf("retire the intake workspace %q: record closed: %w", ws, err)
+	// THE FINISH IS RECORDED BEFORE THE SESSION DIES: a finished workspace's
+	// session is never brought back. An intake workspace's work is the routing
+	// it delivered.
+	if err := v.deps.DB.MarkFinished(ctx, ws, wsm.Finish{At: v.now(), By: wsm.FinishByDaemon, Outcome: wsm.OutcomeDelivered}); err != nil {
+		log.Error(opIntakeRetire, "could not record the intake workspace's finish; it is kept", dlog.WithCause(fields, err))
+		return false, fmt.Errorf("retire the intake workspace %q: record finished: %w", ws, err)
 	}
 	return true, nil
 }

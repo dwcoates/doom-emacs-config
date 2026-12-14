@@ -138,11 +138,11 @@ func TestWorkspaceLinksOutliveTheWorkspacesClose(t *testing.T) {
 	applyLinkSteps(t, s, ws.ID, []linkStep{setLink(linkURL(1), "one a")})
 
 	// Act
-	err := s.MarkClosed(context.Background(), ws.ID, Closure{At: instant, By: CloseByUser})
+	err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByUser})
 
 	// Assert
 	if err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+		t.Fatalf("MarkFinished: %v", err)
 	}
 	got, err := s.WorkspaceLinks(context.Background(), ws.ID)
 	if err != nil || len(got) != 1 || got[0].URL != linkURL(1) {

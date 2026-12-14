@@ -198,9 +198,8 @@ var cliNouns = map[string]map[string]cliCommand{
 		"summary":                {usage: "summary WS -long LONG_SUMMARY -short SHORT_SUMMARY", run: workspaceSummary},
 		"activity":               {usage: "activity WS -text ACTIVITY", run: workspaceActivity},
 		"link":                   {usage: "link WS (-url URL -label TEXT -owned [-announces URL]|-reference | -relabel URL -to TEXT [-relabel URL -to TEXT]... | -remove URL | -show URL [-show URL]... | -clear)", run: workspaceLink},
-		"finished":               {usage: "finished WS [-placement back|front|behind=MERGE] [-version-part minor|patch -changelog-line TEXT] [-as-user]", run: workspaceFinished},
+		"finished":               {usage: "finished WS [-outcome landed|delivered|abandoned] [-placement back|front|behind=MERGE] [-version-part minor|patch -changelog-line TEXT] [-profile-gate] [-as-user] | finished WS -cancel [-as-user]", run: workspaceFinished},
 		"open":                   {usage: "open WS", run: workspaceOpen},
-		"close":                  {usage: "close WS [-as-user] [-cancel]", run: workspaceClose},
 		"kill":                   {usage: "kill WS", run: workspaceKill},
 		"select":                 {usage: "select WS", run: workspaceSelect},
 		"restart":                {usage: "restart WS [-when-idle]", run: workspaceRestart},
@@ -210,7 +209,7 @@ var cliNouns = map[string]map[string]cliCommand{
 		"model":                  {usage: agentverbs.ModelUsage, run: workspaceModel},
 		"status":                 {usage: "status WS", run: workspaceStatus},
 		"list":                   {usage: "list [-login here|WS | -login-root ROOT]", run: workspaceList},
-		"find":                   {usage: "find [-repository here|DIR] [-since WHEN] [-until WHEN] [-turned-since WHEN] [-turned-until WHEN] [-standing open|closed|landed] [-text TEXT] [-created-by WS] [-parent WS] [-ended-since WHEN] [-login here|WS | -login-root ROOT] [-limit N|-all]", run: workspaceFind},
+		"find":                   {usage: "find [-repository here|DIR] [-since WHEN] [-until WHEN] [-turned-since WHEN] [-turned-until WHEN] [-standing open|finished|landed] [-text TEXT] [-created-by WS] [-parent WS] [-ended-since WHEN] [-login here|WS | -login-root ROOT] [-limit N|-all]", run: workspaceFind},
 		"subscribe":              {usage: "subscribe WS -events " + allNoticeEvents, run: workspaceSubscribe},
 		"unsubscribe":            {usage: "unsubscribe WS", run: workspaceUnsubscribe},
 		"pr-subscribe":           {usage: "pr-subscribe WS -pr URL|#N|OWNER/REPO#N [-events " + allPullRequestEvents + "]", run: workspacePullRequestSubscribe},
@@ -1616,12 +1615,20 @@ func priorityOf(text string) (*agentreplv1.WorkspacePriority, error) {
 	return nil, fmt.Errorf("-priority is p05, p1, p2, p3 or none, not %q", text)
 }
 
+// workspaceFinished ends WS, the one way a workspace ends, as -outcome says
+// (agentrepl.v1.FinishWorkspaceRequest.outcome): landed runs its repository's
+// deploy on its branch (the default), and delivered or abandoned ends it once
+// it is quiet, the finish STANDING while something that clears on its own
+// blocks it (FinishWorkspaceDelivered.stand). -cancel withdraws a standing
+// finish instead (WithdrawWorkspaceFinish).
 func workspaceFinished(c *cliCall, args []string) int {
 	fs, stateDir := c.flags()
-	place := fs.String("placement", "", "back, front or behind=MERGE; a finish through the merge queue names one, a direct landing none")
+	outcome := fs.String("outcome", "landed", "how the work ended: landed (run the repository's deploy), delivered (nothing to land) or abandoned")
+	place := fs.String("placement", "", "back, front or behind=MERGE; a landing through the merge queue names one, a direct landing none")
 	part := fs.String("version-part", "", "minor or patch, for a deploy onto a versioned repository's main branch")
 	line := fs.String("changelog-line", "", "the version tag's changelog line")
 	profileGate := fs.Bool("profile-gate", false, "profile the deploy's test gate: every unit and the production processes its tests start write CPU profiles beside the gate's run log")
+	cancel := fs.Bool("cancel", false, "withdraw the workspace's standing finish instead of finishing it")
 	asUser := fs.Bool("as-user", false, "the user asks, not the calling workspace")
 	named, ref, rest, ok := c.namedWorkspaceArg(fs, stateDir, args)
 	if !ok {
@@ -1630,29 +1637,80 @@ func workspaceFinished(c *cliCall, args []string) int {
 	if len(rest) != 0 {
 		return c.usageFailed("nothing but the workspace is positional")
 	}
-	// A FINISH THROUGH THE QUEUE NAMES ITS PLACE, and the daemon refuses one
-	// that does not; a deploy remediation or escalation lands directly and
-	// names none (FinishWorkspaceRequest.placement).
-	var where *agentreplv1.MergeQueuePlacement
-	if *place != "" {
-		var err error
-		if where, err = placement(*place); err != nil {
-			return c.usageFailed("%v", err)
-		}
-	}
-	version, err := versionIncrement(*part, *line)
-	if err != nil {
-		return c.usageFailed("%v", err)
-	}
 	requester, ok := c.requester(*asUser)
 	if !ok {
 		return exitFailure
 	}
-	resp, err := c.client.FinishWorkspace(c.ctx, connect.NewRequest(&agentreplv1.FinishWorkspaceRequest{Workspace: ref, Requester: requester,
-		Placement: where, VersionIncrement: version, ProfileGate: *profileGate}))
-	return answerDescribed(c, resp, err, func(msg *agentreplv1.FinishWorkspaceResponse) (string, error) {
+	landing := *place != "" || *part != "" || *line != "" || *profileGate
+	if *cancel {
+		if landing || flagSet(fs, "outcome") {
+			return c.usageFailed("-cancel withdraws a standing finish and takes no -outcome, -placement, -version-part, -changelog-line or -profile-gate")
+		}
+		resp, err := c.client.WithdrawWorkspaceFinish(c.ctx, connect.NewRequest(&agentreplv1.WithdrawWorkspaceFinishRequest{Workspace: ref, Requester: requester}))
+		code := answerDescribed(c, resp, err, func(msg *agentreplv1.WithdrawWorkspaceFinishResponse) (string, error) {
+			return describeWithdrawFinishRefusal(named, msg.GetError())
+		})
+		if code == exitSuccess && resp != nil {
+			c.noted("%s", sayWithdrawn(named, resp.Msg.GetSuccess()))
+		}
+		return code
+	}
+	req := &agentreplv1.FinishWorkspaceRequest{Workspace: ref, Requester: requester}
+	switch *outcome {
+	case "landed":
+		// A LANDING THROUGH THE QUEUE NAMES ITS PLACE, and the daemon refuses
+		// one that does not; a deploy remediation or escalation lands
+		// directly and names none (FinishWorkspaceLand.placement).
+		var where *agentreplv1.MergeQueuePlacement
+		if *place != "" {
+			var err error
+			if where, err = placement(*place); err != nil {
+				return c.usageFailed("%v", err)
+			}
+		}
+		version, err := versionIncrement(*part, *line)
+		if err != nil {
+			return c.usageFailed("%v", err)
+		}
+		req.Outcome = &agentreplv1.FinishWorkspaceRequest_Land{Land: &agentreplv1.FinishWorkspaceLand{Placement: where, VersionIncrement: version, ProfileGate: *profileGate}}
+	case "delivered":
+		if landing {
+			return c.usageFailed("-placement, -version-part, -changelog-line and -profile-gate are a landing's; a delivered finish takes none")
+		}
+		req.Outcome = &agentreplv1.FinishWorkspaceRequest_Delivered{Delivered: &agentreplv1.FinishWorkspaceDelivered{Stand: true}}
+	case "abandoned":
+		if landing {
+			return c.usageFailed("-placement, -version-part, -changelog-line and -profile-gate are a landing's; an abandoned finish takes none")
+		}
+		req.Outcome = &agentreplv1.FinishWorkspaceRequest_Abandoned{Abandoned: &agentreplv1.FinishWorkspaceAbandoned{Stand: true}}
+	default:
+		return c.usageFailed("-outcome is landed, delivered or abandoned, not %q", *outcome)
+	}
+	resp, err := c.client.FinishWorkspace(c.ctx, connect.NewRequest(req))
+	code := answerDescribed(c, resp, err, func(msg *agentreplv1.FinishWorkspaceResponse) (string, error) {
 		return describeFinishRefusal(named, msg.GetError())
 	})
+	if code == exitSuccess && resp != nil {
+		switch success := resp.Msg.GetSuccess(); {
+		case success.GetStands() != nil:
+			c.noted("%s", sayFinishStands(named, success.GetStands().GetWaits()))
+		case success.GetFinishesWhenTurnEnds() != nil:
+			c.noted("%s finishes when this turn ends", named)
+		}
+	}
+	return code
+}
+
+// flagSet reports whether NAME was given on the command line, rather than
+// left at its default.
+func flagSet(fs *flag.FlagSet, name string) bool {
+	set := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == name {
+			set = true
+		}
+	})
+	return set
 }
 
 func workspaceOpen(c *cliCall, args []string) int {
@@ -1670,44 +1728,6 @@ func workspaceOpen(c *cliCall, args []string) int {
 	return answerDescribed(c, resp, err, func(msg *agentreplv1.OpenWorkspaceResponse) (string, error) {
 		return describeOpenRefusal(named, msg.GetError())
 	})
-}
-
-// workspaceClose closes WS, and the close STANDS when something that clears
-// on its own blocks it (agentrepl.v1.CloseWorkspaceRequest.stand): agent-repl
-// closes WS once nothing blocks it. -cancel withdraws a standing close
-// instead (WithdrawWorkspaceClose).
-func workspaceClose(c *cliCall, args []string) int {
-	fs, stateDir := c.flags()
-	asUser := fs.Bool("as-user", false, "the user asks, not the calling workspace")
-	cancel := fs.Bool("cancel", false, "withdraw the workspace's standing close instead of closing it")
-	named, ref, rest, ok := c.namedWorkspaceArg(fs, stateDir, args)
-	if !ok || len(rest) != 0 {
-		return exitFailure
-	}
-	requester, ok := c.requester(*asUser)
-	if !ok {
-		return exitFailure
-	}
-	if *cancel {
-		resp, err := c.client.WithdrawWorkspaceClose(c.ctx, connect.NewRequest(&agentreplv1.WithdrawWorkspaceCloseRequest{Workspace: ref, Requester: requester}))
-		code := answerDescribed(c, resp, err, func(msg *agentreplv1.WithdrawWorkspaceCloseResponse) (string, error) {
-			return describeWithdrawCloseRefusal(named, msg.GetError())
-		})
-		if code == exitSuccess && resp != nil {
-			c.noted("%s", sayWithdrawn(named, resp.Msg.GetSuccess()))
-		}
-		return code
-	}
-	resp, err := c.client.CloseWorkspace(c.ctx, connect.NewRequest(&agentreplv1.CloseWorkspaceRequest{Workspace: ref, Requester: requester, Stand: true}))
-	code := answerDescribed(c, resp, err, func(msg *agentreplv1.CloseWorkspaceResponse) (string, error) {
-		return describeCloseRefusal(named, msg.GetError())
-	})
-	if code == exitSuccess && resp != nil {
-		if stands := resp.Msg.GetSuccess().GetStands(); stands != nil {
-			c.noted("%s", sayCloseStands(named, stands.GetWaits()))
-		}
-	}
-	return code
 }
 
 func workspaceKill(c *cliCall, args []string) int {
@@ -1982,12 +2002,12 @@ func workspaceFind(c *cliCall, args []string) int {
 	case "":
 	case "open":
 		req.Standing = &agentreplv1.FindWorkspacesStanding{Standing: &agentreplv1.FindWorkspacesStanding_Open{Open: &agentreplv1.FindWorkspacesStandingOpen{}}}
-	case "closed":
-		req.Standing = &agentreplv1.FindWorkspacesStanding{Standing: &agentreplv1.FindWorkspacesStanding_Closed{Closed: &agentreplv1.FindWorkspacesStandingClosed{}}}
+	case "finished":
+		req.Standing = &agentreplv1.FindWorkspacesStanding{Standing: &agentreplv1.FindWorkspacesStanding_Finished{Finished: &agentreplv1.FindWorkspacesStandingFinished{}}}
 	case "landed":
 		req.Standing = &agentreplv1.FindWorkspacesStanding{Standing: &agentreplv1.FindWorkspacesStanding_Landed{Landed: &agentreplv1.FindWorkspacesStandingLanded{}}}
 	default:
-		return c.usageFailed("-standing is open, closed or landed, not %q", *standing)
+		return c.usageFailed("-standing is open, finished or landed, not %q", *standing)
 	}
 	if *text != "" {
 		req.Text = text

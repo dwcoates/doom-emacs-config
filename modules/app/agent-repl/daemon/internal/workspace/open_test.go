@@ -77,7 +77,7 @@ func TestOpenClearsTheClosedFlag(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)
 	ws := f.workspace("w1", t.TempDir())
-	ws.Closed = true
+	ws.Finished = true
 	f.db.with(ws)
 
 	// Act.
@@ -107,7 +107,7 @@ func TestOpenOfAClosedWorkspaceClaimsServingInTheReopen(t *testing.T) {
 			// Arrange.
 			f := newFixture(t)
 			ws := f.workspace("w1", t.TempDir())
-			ws.Closed = true
+			ws.Finished = true
 			f.db.with(ws)
 			f.fleet.live["w1"] = tt.live
 
@@ -139,7 +139,7 @@ func TestOpenTakesAOneShotBack(t *testing.T) {
 			// Arrange
 			f := newFixture(t)
 			ws := f.workspace("w1", t.TempDir())
-			ws.Closed = tt.closed
+			ws.Finished = tt.closed
 			ws.OneShot = true
 			f.db.with(ws)
 			f.db.jobs["w1"] = wsm.CreationJob{Workspace: "w1", OneShot: true}
@@ -160,7 +160,7 @@ func TestOpenSurfacesAOneShotThatCannotBeTakenBack(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
 	ws := f.workspace("w1", t.TempDir())
-	ws.Closed, ws.OneShot = true, true
+	ws.Finished, ws.OneShot = true, true
 	f.db.with(ws)
 	f.db.jobs["w1"] = wsm.CreationJob{Workspace: "w1", OneShot: true}
 	f.db.setOneShotErr = errors.New("db gone")
@@ -269,7 +269,7 @@ func TestOpenClearsTheClosedFlagOfARestoredWorkspace(t *testing.T) {
 	// Arrange: boot closed the row when it found the directory gone.
 	f := newFixture(t)
 	ws := goneWorkspace(t, f)
-	ws.Closed = true
+	ws.Finished = true
 	f.db.with(ws)
 	withBranch(f, ws)
 
@@ -905,7 +905,7 @@ func TestOpenReportsItsStagesInOrder(t *testing.T) {
 			name: "a closed workspace also reports the flag being cleared",
 			setup: func(_ *testing.T, f *fixture) {
 				ws := f.db.workspaces["w1"]
-				ws.Closed = true
+				ws.Finished = true
 				f.db.with(ws)
 			},
 			want: []OpenStage{
@@ -1122,7 +1122,7 @@ func mergedWorkspace(t *testing.T, f *fixture) wsm.Workspace {
 	ws := goneWorkspace(t, f)
 	merged := time.Unix(1, 0)
 	ws.MergedAt = &merged
-	ws.Closed = true
+	ws.Finished = true
 	ws.ParentBranch = "master"
 	f.db.with(ws)
 	f.git.existingBranches = map[string]bool{ws.Branch: true, ws.ParentBranch: true}
@@ -1259,7 +1259,7 @@ func TestOpenFailsLoudlyWhenTheMergedAdvanceCannotRun(t *testing.T) {
 			f := newFixture(t)
 			ws := f.workspace("w1", t.TempDir())
 			merged := time.Unix(1, 0)
-			ws.MergedAt, ws.Closed, ws.ParentBranch = &merged, true, "master"
+			ws.MergedAt, ws.Finished, ws.ParentBranch = &merged, true, "master"
 			f.db.with(ws)
 			f.git.existingBranches = map[string]bool{ws.Branch: true, ws.ParentBranch: true}
 			tc.arrange(f)
@@ -1301,7 +1301,7 @@ func TestOpenReopensAMergedRowACrashLeftOpen(t *testing.T) {
 	// Arrange: the queue stamps merged_at before it closes the row.
 	f := newFixture(t)
 	ws := mergedWorkspace(t, f)
-	ws.Closed = false
+	ws.Finished = false
 	f.db.with(ws)
 
 	// Act.
@@ -1357,7 +1357,7 @@ func TestOpenTouchesNoMergeOfAWorkspaceThatIsNotMerged(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)
 	ws := f.workspace("w1", t.TempDir())
-	ws.Closed, ws.ParentBranch = true, "master"
+	ws.Finished, ws.ParentBranch = true, "master"
 	f.db.with(ws)
 
 	// Act.
@@ -1394,7 +1394,7 @@ func TestOpenRefusesAClosedChildOfAParentThatIsNotOpenBeforeStartingAnything(t *
 	f := newFixture(t)
 	f.workspace("parent", t.TempDir())
 	ws := f.workspace("w1", t.TempDir())
-	ws.Closed = true
+	ws.Finished = true
 	parent := ids.WorkspaceID("parent")
 	ws.Parent = &parent
 	f.db.with(ws)
@@ -1435,7 +1435,7 @@ func TestOpenAnswersAReopenTheFamilyRulesRefuse(t *testing.T) {
 	// Arrange -- the parent closed between the read and the re-open.
 	f := newFixture(t)
 	ws := f.workspace("w1", t.TempDir())
-	ws.Closed = true
+	ws.Finished = true
 	f.db.with(ws)
 	f.db.setClosedErr = errParentNotOpen
 
@@ -1450,7 +1450,7 @@ func TestOpenFailsWhenTheParentCannotBeRead(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)
 	ws := f.workspace("w1", t.TempDir())
-	ws.Closed = true
+	ws.Finished = true
 	parent := ids.WorkspaceID("parent")
 	ws.Parent = &parent
 	f.db.with(ws)
@@ -1491,7 +1491,7 @@ func TestOpenCutsAMergedWorkspacesLandedBranchAgain(t *testing.T) {
 			f := newFixture(t)
 			ws := goneWorkspace(t, f)
 			ws.MergedAt = tc.mergedAt
-			ws.Closed = true
+			ws.Finished = true
 			ws.ParentBranch = "master"
 			f.db.with(ws)
 			f.git.existingBranches = map[string]bool{"master": tc.parentExists}
@@ -1544,7 +1544,7 @@ func TestOpenFailsLoudlyWhenAMergedWorkspacesBranchCannotBeCutAgain(t *testing.T
 			f := newFixture(t)
 			ws := goneWorkspace(t, f)
 			ws.MergedAt = &merged
-			ws.Closed = true
+			ws.Finished = true
 			ws.ParentBranch = "master"
 			f.db.with(ws)
 			f.git.existingBranches = map[string]bool{"master": true}
@@ -1561,7 +1561,7 @@ func TestOpenFailsLoudlyWhenAMergedWorkspacesBranchCannotBeCutAgain(t *testing.T
 			if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opOpen, Message: tc.wantMessage}); !ok {
 				t.Fatalf("no ERROR %s record %q: %+v", opOpen, tc.wantMessage, f.log.logger.Records())
 			}
-			if f.db.workspaces[ws.ID].Closed != true {
+			if f.db.workspaces[ws.ID].Finished != true {
 				t.Fatal("the workspace was reopened although its worktree was not restored")
 			}
 		})

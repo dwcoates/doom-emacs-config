@@ -17,19 +17,19 @@ var (
 func TestMarkClosedRecordsTheClose(t *testing.T) {
 	tests := []struct {
 		name   string
-		first  *Closure // the close already standing, nil for an open row
-		second Closure
-		want   Closure
+		first  *Finish // the close already standing, nil for an open row
+		second Finish
+		want   Finish
 	}{
-		{name: "an open row takes the close", second: Closure{At: secondClose, By: CloseByDaemon}, want: Closure{At: secondClose, By: CloseByDaemon}},
-		{name: "a second daemon close keeps the first", first: &Closure{At: firstClose, By: CloseByDaemon}, second: Closure{At: secondClose, By: CloseByDaemon}, want: Closure{At: firstClose, By: CloseByDaemon}},
-		{name: "a second user close keeps the first", first: &Closure{At: firstClose, By: CloseByUser}, second: Closure{At: secondClose, By: CloseByUser}, want: Closure{At: firstClose, By: CloseByUser}},
-		{name: "a user close takes over the daemon's", first: &Closure{At: firstClose, By: CloseByDaemon}, second: Closure{At: secondClose, By: CloseByUser}, want: Closure{At: secondClose, By: CloseByUser}},
-		{name: "a user close takes over an agent's", first: &Closure{At: firstClose, By: CloseByAgent}, second: Closure{At: secondClose, By: CloseByUser}, want: Closure{At: secondClose, By: CloseByUser}},
-		{name: "a merge close never takes over the user's", first: &Closure{At: firstClose, By: CloseByUser}, second: Closure{At: secondClose, By: CloseByMerge}, want: Closure{At: firstClose, By: CloseByUser}},
-		{name: "a kill is recorded as a kill", second: Closure{At: secondClose, By: CloseByUser, How: HowKilled}, want: Closure{At: secondClose, By: CloseByUser, How: HowKilled}},
-		{name: "the user's kill takes over the daemon's close, with its kind", first: &Closure{At: firstClose, By: CloseByDaemon}, second: Closure{At: secondClose, By: CloseByUser, How: HowKilled}, want: Closure{At: secondClose, By: CloseByUser, How: HowKilled}},
-		{name: "a second close keeps the first's kind", first: &Closure{At: firstClose, By: CloseByUser, How: HowKilled}, second: Closure{At: secondClose, By: CloseByUser}, want: Closure{At: firstClose, By: CloseByUser, How: HowKilled}},
+		{name: "an open row takes the close", second: Finish{At: secondClose, By: FinishByDaemon}, want: Finish{At: secondClose, By: FinishByDaemon}},
+		{name: "a second daemon close keeps the first", first: &Finish{At: firstClose, By: FinishByDaemon}, second: Finish{At: secondClose, By: FinishByDaemon}, want: Finish{At: firstClose, By: FinishByDaemon}},
+		{name: "a second user close keeps the first", first: &Finish{At: firstClose, By: FinishByUser}, second: Finish{At: secondClose, By: FinishByUser}, want: Finish{At: firstClose, By: FinishByUser}},
+		{name: "a user close takes over the daemon's", first: &Finish{At: firstClose, By: FinishByDaemon}, second: Finish{At: secondClose, By: FinishByUser}, want: Finish{At: secondClose, By: FinishByUser}},
+		{name: "a user close takes over an agent's", first: &Finish{At: firstClose, By: FinishByAgent}, second: Finish{At: secondClose, By: FinishByUser}, want: Finish{At: secondClose, By: FinishByUser}},
+		{name: "a merge close never takes over the user's", first: &Finish{At: firstClose, By: FinishByUser}, second: Finish{At: secondClose, By: FinishByMerge}, want: Finish{At: firstClose, By: FinishByUser}},
+		{name: "a kill is recorded as a kill", second: Finish{At: secondClose, By: FinishByUser, How: HowKilled}, want: Finish{At: secondClose, By: FinishByUser, How: HowKilled}},
+		{name: "the user's kill takes over the daemon's close, with its kind", first: &Finish{At: firstClose, By: FinishByDaemon}, second: Finish{At: secondClose, By: FinishByUser, How: HowKilled}, want: Finish{At: secondClose, By: FinishByUser, How: HowKilled}},
+		{name: "a second close keeps the first's kind", first: &Finish{At: firstClose, By: FinishByUser, How: HowKilled}, second: Finish{At: secondClose, By: FinishByUser}, want: Finish{At: firstClose, By: FinishByUser, How: HowKilled}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -38,14 +38,14 @@ func TestMarkClosedRecordsTheClose(t *testing.T) {
 			s, _ := testStore(t)
 			ws := testLinkedWorkspace(t, s)
 			if tt.first != nil {
-				if err := s.MarkClosed(ctx, ws.ID, *tt.first); err != nil {
-					t.Fatalf("MarkClosed(first): %v", err)
+				if err := s.MarkFinished(ctx, ws.ID, *tt.first); err != nil {
+					t.Fatalf("MarkFinished(first): %v", err)
 				}
 			}
 
 			// Act
-			if err := s.MarkClosed(ctx, ws.ID, tt.second); err != nil {
-				t.Fatalf("MarkClosed: %v", err)
+			if err := s.MarkFinished(ctx, ws.ID, tt.second); err != nil {
+				t.Fatalf("MarkFinished: %v", err)
 			}
 
 			// Assert
@@ -53,11 +53,11 @@ func TestMarkClosedRecordsTheClose(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Workspace: %v", err)
 			}
-			if !got.Closed || got.Closure == nil {
-				t.Fatalf("closed = %v, closure = %v, want a closed row with a record", got.Closed, got.Closure)
+			if !got.Finished || got.Finish == nil {
+				t.Fatalf("closed = %v, closure = %v, want a closed row with a record", got.Finished, got.Finish)
 			}
-			if !got.Closure.At.Equal(tt.want.At) || got.Closure.By != tt.want.By || got.Closure.How != tt.want.How {
-				t.Fatalf("closure = %+v, want %+v", *got.Closure, tt.want)
+			if !got.Finish.At.Equal(tt.want.At) || got.Finish.By != tt.want.By || got.Finish.How != tt.want.How {
+				t.Fatalf("closure = %+v, want %+v", *got.Finish, tt.want)
 			}
 		})
 	}
@@ -71,8 +71,8 @@ func TestMarkClosedRecordsALegacyCloseTheUserMakes(t *testing.T) {
 	corrupt(t, s, `UPDATE workspaces SET closed = 1 WHERE id = ?`, ws.ID)
 
 	// Act
-	if err := s.MarkClosed(ctx, ws.ID, Closure{At: secondClose, By: CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := s.MarkFinished(ctx, ws.ID, Finish{At: secondClose, By: FinishByUser}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 
 	// Assert
@@ -80,8 +80,8 @@ func TestMarkClosedRecordsALegacyCloseTheUserMakes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Workspace: %v", err)
 	}
-	if got.Closure == nil || got.Closure.By != CloseByUser || !got.Closure.At.Equal(secondClose) {
-		t.Fatalf("closure = %v, want the user's close at %v", got.Closure, secondClose)
+	if got.Finish == nil || got.Finish.By != FinishByUser || !got.Finish.At.Equal(secondClose) {
+		t.Fatalf("closure = %v, want the user's close at %v", got.Finish, secondClose)
 	}
 }
 
@@ -93,8 +93,8 @@ func TestMarkClosedLeavesALegacyCloseUnrecordedForTheDaemon(t *testing.T) {
 	corrupt(t, s, `UPDATE workspaces SET closed = 1 WHERE id = ?`, ws.ID)
 
 	// Act: the boot re-closes it to release its serving ownership.
-	if err := s.MarkClosed(ctx, ws.ID, Closure{At: secondClose, By: CloseByDaemon}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := s.MarkFinished(ctx, ws.ID, Finish{At: secondClose, By: FinishByDaemon}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 
 	// Assert
@@ -102,8 +102,8 @@ func TestMarkClosedLeavesALegacyCloseUnrecordedForTheDaemon(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Workspace: %v", err)
 	}
-	if got.Closure != nil {
-		t.Fatalf("closure = %+v, want none: the daemon cannot vouch for the old close", *got.Closure)
+	if got.Finish != nil {
+		t.Fatalf("closure = %+v, want none: the daemon cannot vouch for the old close", *got.Finish)
 	}
 }
 
@@ -114,11 +114,11 @@ func TestMarkClosedRefusesAnUndeclaredCause(t *testing.T) {
 	ws := testWorkspace(t, s)
 
 	// Act
-	err := s.MarkClosed(ctx, ws.ID, Closure{At: firstClose, By: CloseCause("someone")})
+	err := s.MarkFinished(ctx, ws.ID, Finish{At: firstClose, By: FinishCause("someone")})
 
 	// Assert
 	if err == nil {
-		t.Fatalf("MarkClosed with an undeclared cause succeeded")
+		t.Fatalf("MarkFinished with an undeclared cause succeeded")
 	}
 	if !loggedOperation(log, "daemon.wsm.mark_closed", "error") {
 		t.Fatalf("the refusal was not logged at error: %v", log.Records())
@@ -127,8 +127,8 @@ func TestMarkClosedRefusesAnUndeclaredCause(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Workspace: %v", err)
 	}
-	if got.Closed || got.Closure != nil {
-		t.Fatalf("closed = %v, closure = %v, want the row untouched", got.Closed, got.Closure)
+	if got.Finished || got.Finish != nil {
+		t.Fatalf("closed = %v, closure = %v, want the row untouched", got.Finished, got.Finish)
 	}
 }
 
@@ -140,8 +140,8 @@ func TestReopenClearsTheCloseRecord(t *testing.T) {
 	ctx := context.Background()
 	s, _ := testStore(t)
 	ws := testLinkedWorkspace(t, s)
-	if err := s.MarkClosed(ctx, ws.ID, Closure{At: firstClose, By: CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := s.MarkFinished(ctx, ws.ID, Finish{At: firstClose, By: FinishByUser}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 
 	// Act
@@ -154,8 +154,8 @@ func TestReopenClearsTheCloseRecord(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Workspace: %v", err)
 	}
-	if got.Closed || got.Closure != nil {
-		t.Fatalf("closed = %v, closure = %v, want an open row with no record", got.Closed, got.Closure)
+	if got.Finished || got.Finish != nil {
+		t.Fatalf("closed = %v, closure = %v, want an open row with no record", got.Finished, got.Finish)
 	}
 }
 
@@ -168,8 +168,8 @@ func mergedAndClosed(t *testing.T, s *store, ws Workspace) {
 	if err := s.SetMergedAt(ctx, ws.ID, firstClose, &commits); err != nil {
 		t.Fatalf("SetMergedAt: %v", err)
 	}
-	if err := s.MarkClosed(ctx, ws.ID, Closure{At: firstClose, By: CloseByMerge}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := s.MarkFinished(ctx, ws.ID, Finish{At: firstClose, By: FinishByMerge}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 }
 
@@ -221,8 +221,8 @@ func TestReopenOpensAMergedWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Workspace: %v", err)
 	}
-	if got.Closed || got.Closure != nil || got.MergedAt != nil {
-		t.Fatalf("closed = %v, closure = %v, merged_at = %v, want an open, unmerged row", got.Closed, got.Closure, got.MergedAt)
+	if got.Finished || got.Finish != nil || got.MergedAt != nil {
+		t.Fatalf("closed = %v, closure = %v, merged_at = %v, want an open, unmerged row", got.Finished, got.Finish, got.MergedAt)
 	}
 }
 
@@ -233,8 +233,8 @@ func TestReopenKeepsTheLiveCountOfAWorkspaceThatIsNotMerged(t *testing.T) {
 	if _, err := s.SetLiveCommitCount(context.Background(), ws.ID, 3); err != nil {
 		t.Fatalf("SetLiveCommitCount: %v", err)
 	}
-	if err := s.MarkClosed(context.Background(), ws.ID, Closure{At: firstClose, By: CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: firstClose, By: FinishByUser}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 
 	// Act
@@ -298,11 +298,11 @@ func TestMarkClosedRefusesAKindNoCloseWrites(t *testing.T) {
 	ws := testWorkspace(t, s)
 
 	// Act
-	err := s.MarkClosed(ctx, ws.ID, Closure{At: firstClose, By: CloseByUser, How: HowUnrecorded})
+	err := s.MarkFinished(ctx, ws.ID, Finish{At: firstClose, By: FinishByUser, How: HowUnrecorded})
 
 	// Assert: refused, recorded at error, and the row untouched.
 	if err == nil {
-		t.Fatalf("MarkClosed as %s succeeded", HowUnrecorded)
+		t.Fatalf("MarkFinished as %s succeeded", HowUnrecorded)
 	}
 	if !loggedOperation(log, "daemon.wsm.mark_closed", "error") {
 		t.Fatalf("the refusal was not logged at error: %v", log.Records())
@@ -311,8 +311,8 @@ func TestMarkClosedRefusesAKindNoCloseWrites(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Workspace: %v", err)
 	}
-	if got.Closed || got.Closure != nil {
-		t.Fatalf("closed = %v, closure = %v, want the row untouched", got.Closed, got.Closure)
+	if got.Finished || got.Finish != nil {
+		t.Fatalf("closed = %v, closure = %v, want the row untouched", got.Finished, got.Finish)
 	}
 }
 
@@ -321,8 +321,8 @@ func TestACloseRecordedBeforeItsKindReadsUnrecorded(t *testing.T) {
 	ctx := context.Background()
 	s, _ := testStore(t)
 	ws := testLinkedWorkspace(t, s)
-	if err := s.MarkClosed(ctx, ws.ID, Closure{At: firstClose, By: CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := s.MarkFinished(ctx, ws.ID, Finish{At: firstClose, By: FinishByUser}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 	corrupt(t, s, `UPDATE workspaces SET closure_how = NULL WHERE id = ?`, ws.ID)
 
@@ -330,14 +330,14 @@ func TestACloseRecordedBeforeItsKindReadsUnrecorded(t *testing.T) {
 	got, err := s.Workspace(ctx, ws.ID)
 
 	// Assert
-	if err != nil || got.Closure == nil || got.Closure.How != HowUnrecorded {
-		t.Fatalf("Workspace = %+v, %v; want a close of unrecorded kind", got.Closure, err)
+	if err != nil || got.Finish == nil || got.Finish.How != HowUnrecorded {
+		t.Fatalf("Workspace = %+v, %v; want a close of unrecorded kind", got.Finish, err)
 	}
 }
 
 func TestDecodeClosureRefusesACorruptKind(t *testing.T) {
 	at := sql.NullInt64{Int64: 1, Valid: true}
-	by := sql.NullString{String: string(CloseByUser), Valid: true}
+	by := sql.NullString{String: string(FinishByUser), Valid: true}
 	tests := []struct {
 		name string
 		ws   Workspace
@@ -345,9 +345,9 @@ func TestDecodeClosureRefusesACorruptKind(t *testing.T) {
 		by   sql.NullString
 		how  sql.NullString
 	}{
-		{name: "a kind with no close record", ws: Workspace{ID: "w1", Closed: true}, how: sql.NullString{String: "killed", Valid: true}},
-		{name: "a kind no close writes", ws: Workspace{ID: "w1", Closed: true}, at: at, by: by, how: sql.NullString{String: "unrecorded", Valid: true}},
-		{name: "an unknown kind", ws: Workspace{ID: "w1", Closed: true}, at: at, by: by, how: sql.NullString{String: "vanished", Valid: true}},
+		{name: "a kind with no close record", ws: Workspace{ID: "w1", Finished: true}, how: sql.NullString{String: "killed", Valid: true}},
+		{name: "a kind no close writes", ws: Workspace{ID: "w1", Finished: true}, at: at, by: by, how: sql.NullString{String: "unrecorded", Valid: true}},
+		{name: "an unknown kind", ws: Workspace{ID: "w1", Finished: true}, at: at, by: by, how: sql.NullString{String: "vanished", Valid: true}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -366,13 +366,13 @@ func TestDecodeClosureRefusesACorruptKind(t *testing.T) {
 func TestMarkClosedReleasesTheQueueBypassHold(t *testing.T) {
 	tests := []struct {
 		name string
-		by   CloseCause
+		by   FinishCause
 		how  CloseHow
 	}{
-		{"a user's close", CloseByUser, HowClosed},
-		{"a kill", CloseByUser, HowKilled},
-		{"a nuke", CloseByUser, HowNuked},
-		{"a daemon's close", CloseByDaemon, HowClosed},
+		{"a user's close", FinishByUser, HowClosed},
+		{"a kill", FinishByUser, HowKilled},
+		{"a nuke", FinishByUser, HowNuked},
+		{"a daemon's close", FinishByDaemon, HowClosed},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -385,11 +385,11 @@ func TestMarkClosedReleasesTheQueueBypassHold(t *testing.T) {
 			}
 
 			// Act
-			err := s.MarkClosed(ctx, ws.ID, Closure{At: firstClose, By: tt.by, How: tt.how})
+			err := s.MarkFinished(ctx, ws.ID, Finish{At: firstClose, By: tt.by, How: tt.how})
 
 			// Assert
 			if err != nil {
-				t.Fatalf("MarkClosed: %v", err)
+				t.Fatalf("MarkFinished: %v", err)
 			}
 			got, err := s.QueueBypass(ctx, ws.ID)
 			if err != nil {

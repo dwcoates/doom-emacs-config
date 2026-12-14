@@ -109,10 +109,11 @@ func Standard(edit func(*agentreplv1.CreateWorkspaceStandard)) CreateEdit {
 // FinishEdit changes a FinishWorkspace request.
 type FinishEdit func(*agentreplv1.FinishWorkspaceRequest)
 
-// FinishRequest is a FinishWorkspace request of WS's own work, asked by the
-// user at the back of the queue; EDITS change it.
+// FinishRequest is a FinishWorkspace request landing WS's own work, asked by
+// the user at the back of the queue; EDITS change it.
 func FinishRequest(ws *workspacev1.WorkspaceRef, edits ...FinishEdit) *agentreplv1.FinishWorkspaceRequest {
-	req := &agentreplv1.FinishWorkspaceRequest{Workspace: ws, Requester: User(), Placement: Back()}
+	req := &agentreplv1.FinishWorkspaceRequest{Workspace: ws, Requester: User(),
+		Outcome: &agentreplv1.FinishWorkspaceRequest_Land{Land: &agentreplv1.FinishWorkspaceLand{Placement: Back()}}}
 	for _, edit := range edits {
 		edit(req)
 	}
@@ -121,7 +122,7 @@ func FinishRequest(ws *workspacev1.WorkspaceRef, edits ...FinishEdit) *agentrepl
 
 // AtFront places a deploy at the front of its queue.
 func AtFront() FinishEdit {
-	return func(req *agentreplv1.FinishWorkspaceRequest) { req.Placement = Front() }
+	return func(req *agentreplv1.FinishWorkspaceRequest) { req.GetLand().Placement = Front() }
 }
 
 // IsLandingDeployed reports whether a run-log record is the ONE deploy a

@@ -72,7 +72,7 @@ func (h *Host) SubmitNotice(_ context.Context, req *watcherv1.SubmitNoticeReques
 	if h.Gone {
 		h.mu.Unlock()
 		return &watcherv1.SubmitNoticeResponse{Result: &watcherv1.SubmitNoticeResponse_Error{Error: &watcherv1.SubmitNoticeError{
-			Cause: &watcherv1.SubmitNoticeError_WorkspaceClosed{WorkspaceClosed: &watcherv1.SubmitNoticeWorkspaceClosed{}}}}}, nil
+			Cause: &watcherv1.SubmitNoticeError_WorkspaceFinished{WorkspaceFinished: &watcherv1.SubmitNoticeWorkspaceFinished{}}}}}, nil
 	}
 	if h.turns == nil {
 		h.turns = map[string]string{}

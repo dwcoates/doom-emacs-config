@@ -86,7 +86,7 @@ func FooterClaim(status *frontendv1.FooterStatus) (Claim, bool) {
 		return Starting, true
 	case *frontendv1.FooterStatus_NetworkFault:
 		return NetworkFault, true
-	case *frontendv1.FooterStatus_Closing:
+	case *frontendv1.FooterStatus_Finishing:
 		return Closing, true
 	case *frontendv1.FooterStatus_MergeFailed:
 		return MergeFailed, true

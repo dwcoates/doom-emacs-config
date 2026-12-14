@@ -477,7 +477,7 @@ type FooterStatus struct {
 	//	*FooterStatus_Background
 	//	*FooterStatus_VendorFault
 	//	*FooterStatus_AgentReplFault
-	//	*FooterStatus_Closing
+	//	*FooterStatus_Finishing
 	//	*FooterStatus_Loading
 	//	*FooterStatus_MergeFailed
 	//	*FooterStatus_Merged
@@ -602,10 +602,10 @@ func (x *FooterStatus) GetAgentReplFault() *FooterStatusAgentReplFault {
 	return nil
 }
 
-func (x *FooterStatus) GetClosing() *FooterStatusClosing {
+func (x *FooterStatus) GetFinishing() *FooterStatusFinishing {
 	if x != nil {
-		if x, ok := x.Status.(*FooterStatus_Closing); ok {
-			return x.Closing
+		if x, ok := x.Status.(*FooterStatus_Finishing); ok {
+			return x.Finishing
 		}
 	}
 	return nil
@@ -768,9 +768,9 @@ type FooterStatus_AgentReplFault struct {
 	AgentReplFault *FooterStatusAgentReplFault `protobuf:"bytes,9,opt,name=agent_repl_fault,json=agentReplFault,proto3,oneof"`
 }
 
-type FooterStatus_Closing struct {
-	// A close was requested and has not completed.
-	Closing *FooterStatusClosing `protobuf:"bytes,10,opt,name=closing,proto3,oneof"`
+type FooterStatus_Finishing struct {
+	// A finish was requested and has not completed.
+	Finishing *FooterStatusFinishing `protobuf:"bytes,10,opt,name=finishing,proto3,oneof"`
 }
 
 type FooterStatus_Loading struct {
@@ -881,7 +881,7 @@ func (*FooterStatus_VendorFault) isFooterStatus_Status() {}
 
 func (*FooterStatus_AgentReplFault) isFooterStatus_Status() {}
 
-func (*FooterStatus_Closing) isFooterStatus_Status() {}
+func (*FooterStatus_Finishing) isFooterStatus_Status() {}
 
 func (*FooterStatus_Loading) isFooterStatus_Status() {}
 
@@ -10680,38 +10680,38 @@ func (x *FooterStatusActivityVendorStart) GetText() string {
 	return ""
 }
 
-// A close was requested and has not completed.
-type FooterStatusClosing struct {
+// A delivered or abandoned finish was requested and has not completed.
+type FooterStatusFinishing struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The close's step. UNSET while the close proceeds unremarkably; the
+	// The finish's step. UNSET while the finish proceeds unremarkably; the
 	// family anticipates a graceful-drain step if one is ever wanted.
 	//
 	// Types that are valid to be assigned to Substatus:
 	//
-	//	*FooterStatusClosing_Blocked
-	//	*FooterStatusClosing_Waiting
-	Substatus isFooterStatusClosing_Substatus `protobuf_oneof:"substatus"`
+	//	*FooterStatusFinishing_Blocked
+	//	*FooterStatusFinishing_Waiting
+	Substatus isFooterStatusFinishing_Substatus `protobuf_oneof:"substatus"`
 	// The activity cell. ALWAYS SET: the enduring tier guarantees the cell has
 	// something to draw under every status.
-	Activity      *FooterStatusClosingActivity `protobuf:"bytes,2,opt,name=activity,proto3" json:"activity,omitempty"`
+	Activity      *FooterStatusFinishingActivity `protobuf:"bytes,2,opt,name=activity,proto3" json:"activity,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *FooterStatusClosing) Reset() {
-	*x = FooterStatusClosing{}
+func (x *FooterStatusFinishing) Reset() {
+	*x = FooterStatusFinishing{}
 	mi := &file_frontend_v1_footer_proto_msgTypes[151]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *FooterStatusClosing) String() string {
+func (x *FooterStatusFinishing) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*FooterStatusClosing) ProtoMessage() {}
+func (*FooterStatusFinishing) ProtoMessage() {}
 
-func (x *FooterStatusClosing) ProtoReflect() protoreflect.Message {
+func (x *FooterStatusFinishing) ProtoReflect() protoreflect.Message {
 	mi := &file_frontend_v1_footer_proto_msgTypes[151]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -10723,86 +10723,86 @@ func (x *FooterStatusClosing) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use FooterStatusClosing.ProtoReflect.Descriptor instead.
-func (*FooterStatusClosing) Descriptor() ([]byte, []int) {
+// Deprecated: Use FooterStatusFinishing.ProtoReflect.Descriptor instead.
+func (*FooterStatusFinishing) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_footer_proto_rawDescGZIP(), []int{151}
 }
 
-func (x *FooterStatusClosing) GetSubstatus() isFooterStatusClosing_Substatus {
+func (x *FooterStatusFinishing) GetSubstatus() isFooterStatusFinishing_Substatus {
 	if x != nil {
 		return x.Substatus
 	}
 	return nil
 }
 
-func (x *FooterStatusClosing) GetBlocked() *FooterSubStatusCloseBlocked {
+func (x *FooterStatusFinishing) GetBlocked() *FooterSubStatusFinishBlocked {
 	if x != nil {
-		if x, ok := x.Substatus.(*FooterStatusClosing_Blocked); ok {
+		if x, ok := x.Substatus.(*FooterStatusFinishing_Blocked); ok {
 			return x.Blocked
 		}
 	}
 	return nil
 }
 
-func (x *FooterStatusClosing) GetWaiting() *FooterSubStatusCloseWaiting {
+func (x *FooterStatusFinishing) GetWaiting() *FooterSubStatusFinishWaiting {
 	if x != nil {
-		if x, ok := x.Substatus.(*FooterStatusClosing_Waiting); ok {
+		if x, ok := x.Substatus.(*FooterStatusFinishing_Waiting); ok {
 			return x.Waiting
 		}
 	}
 	return nil
 }
 
-func (x *FooterStatusClosing) GetActivity() *FooterStatusClosingActivity {
+func (x *FooterStatusFinishing) GetActivity() *FooterStatusFinishingActivity {
 	if x != nil {
 		return x.Activity
 	}
 	return nil
 }
 
-type isFooterStatusClosing_Substatus interface {
-	isFooterStatusClosing_Substatus()
+type isFooterStatusFinishing_Substatus interface {
+	isFooterStatusFinishing_Substatus()
 }
 
-type FooterStatusClosing_Blocked struct {
-	// The close is refused while work is live; the activity line carries
+type FooterStatusFinishing_Blocked struct {
+	// The finish is refused while work is live; the activity line carries
 	// the daemon's composed reasons.
-	Blocked *FooterSubStatusCloseBlocked `protobuf:"bytes,1,opt,name=blocked,proto3,oneof"`
+	Blocked *FooterSubStatusFinishBlocked `protobuf:"bytes,1,opt,name=blocked,proto3,oneof"`
 }
 
-type FooterStatusClosing_Waiting struct {
-	// The workspace's standing close request waits for what blocks it to
-	// clear, and the daemon closes the workspace then; the activity line
+type FooterStatusFinishing_Waiting struct {
+	// The workspace's standing finish request waits for what blocks it to
+	// clear, and the daemon finishes the workspace then; the activity line
 	// carries the composed reasons. It yields to a turn in flight and to a
 	// wait on the user, which draw instead while they last.
-	Waiting *FooterSubStatusCloseWaiting `protobuf:"bytes,3,opt,name=waiting,proto3,oneof"`
+	Waiting *FooterSubStatusFinishWaiting `protobuf:"bytes,3,opt,name=waiting,proto3,oneof"`
 }
 
-func (*FooterStatusClosing_Blocked) isFooterStatusClosing_Substatus() {}
+func (*FooterStatusFinishing_Blocked) isFooterStatusFinishing_Substatus() {}
 
-func (*FooterStatusClosing_Waiting) isFooterStatusClosing_Substatus() {}
+func (*FooterStatusFinishing_Waiting) isFooterStatusFinishing_Substatus() {}
 
-// The close is refused while work is live.
-type FooterSubStatusCloseBlocked struct {
+// The finish is refused while work is live.
+type FooterSubStatusFinishBlocked struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *FooterSubStatusCloseBlocked) Reset() {
-	*x = FooterSubStatusCloseBlocked{}
+func (x *FooterSubStatusFinishBlocked) Reset() {
+	*x = FooterSubStatusFinishBlocked{}
 	mi := &file_frontend_v1_footer_proto_msgTypes[152]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *FooterSubStatusCloseBlocked) String() string {
+func (x *FooterSubStatusFinishBlocked) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*FooterSubStatusCloseBlocked) ProtoMessage() {}
+func (*FooterSubStatusFinishBlocked) ProtoMessage() {}
 
-func (x *FooterSubStatusCloseBlocked) ProtoReflect() protoreflect.Message {
+func (x *FooterSubStatusFinishBlocked) ProtoReflect() protoreflect.Message {
 	mi := &file_frontend_v1_footer_proto_msgTypes[152]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -10814,32 +10814,32 @@ func (x *FooterSubStatusCloseBlocked) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use FooterSubStatusCloseBlocked.ProtoReflect.Descriptor instead.
-func (*FooterSubStatusCloseBlocked) Descriptor() ([]byte, []int) {
+// Deprecated: Use FooterSubStatusFinishBlocked.ProtoReflect.Descriptor instead.
+func (*FooterSubStatusFinishBlocked) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_footer_proto_rawDescGZIP(), []int{152}
 }
 
-// A standing close request waits for its blockers to clear.
-type FooterSubStatusCloseWaiting struct {
+// A standing finish request waits for its blockers to clear.
+type FooterSubStatusFinishWaiting struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *FooterSubStatusCloseWaiting) Reset() {
-	*x = FooterSubStatusCloseWaiting{}
+func (x *FooterSubStatusFinishWaiting) Reset() {
+	*x = FooterSubStatusFinishWaiting{}
 	mi := &file_frontend_v1_footer_proto_msgTypes[153]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *FooterSubStatusCloseWaiting) String() string {
+func (x *FooterSubStatusFinishWaiting) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*FooterSubStatusCloseWaiting) ProtoMessage() {}
+func (*FooterSubStatusFinishWaiting) ProtoMessage() {}
 
-func (x *FooterSubStatusCloseWaiting) ProtoReflect() protoreflect.Message {
+func (x *FooterSubStatusFinishWaiting) ProtoReflect() protoreflect.Message {
 	mi := &file_frontend_v1_footer_proto_msgTypes[153]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -10851,8 +10851,8 @@ func (x *FooterSubStatusCloseWaiting) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use FooterSubStatusCloseWaiting.ProtoReflect.Descriptor instead.
-func (*FooterSubStatusCloseWaiting) Descriptor() ([]byte, []int) {
+// Deprecated: Use FooterSubStatusFinishWaiting.ProtoReflect.Descriptor instead.
+func (*FooterSubStatusFinishWaiting) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_footer_proto_rawDescGZIP(), []int{153}
 }
 
@@ -11132,36 +11132,36 @@ func (*FooterStatusStartingSalient_Notification) isFooterStatusStartingSalient_K
 
 func (*FooterStatusStartingSalient_Fault) isFooterStatusStartingSalient_Kind() {}
 
-// The activity cell while closing: the salient line, or the transient over
+// The activity cell while finishing: the salient line, or the transient over
 // the enduring line.
-type FooterStatusClosingActivity struct {
+type FooterStatusFinishingActivity struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// WHICH TIER the daemon resolved. Exactly one is set, and a push with
 	// neither is malformed.
 	//
 	// Types that are valid to be assigned to Tier:
 	//
-	//	*FooterStatusClosingActivity_Salient
-	//	*FooterStatusClosingActivity_Unpinned
-	Tier          isFooterStatusClosingActivity_Tier `protobuf_oneof:"tier"`
+	//	*FooterStatusFinishingActivity_Salient
+	//	*FooterStatusFinishingActivity_Unpinned
+	Tier          isFooterStatusFinishingActivity_Tier `protobuf_oneof:"tier"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *FooterStatusClosingActivity) Reset() {
-	*x = FooterStatusClosingActivity{}
+func (x *FooterStatusFinishingActivity) Reset() {
+	*x = FooterStatusFinishingActivity{}
 	mi := &file_frontend_v1_footer_proto_msgTypes[157]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *FooterStatusClosingActivity) String() string {
+func (x *FooterStatusFinishingActivity) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*FooterStatusClosingActivity) ProtoMessage() {}
+func (*FooterStatusFinishingActivity) ProtoMessage() {}
 
-func (x *FooterStatusClosingActivity) ProtoReflect() protoreflect.Message {
+func (x *FooterStatusFinishingActivity) ProtoReflect() protoreflect.Message {
 	mi := &file_frontend_v1_footer_proto_msgTypes[157]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -11173,59 +11173,59 @@ func (x *FooterStatusClosingActivity) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use FooterStatusClosingActivity.ProtoReflect.Descriptor instead.
-func (*FooterStatusClosingActivity) Descriptor() ([]byte, []int) {
+// Deprecated: Use FooterStatusFinishingActivity.ProtoReflect.Descriptor instead.
+func (*FooterStatusFinishingActivity) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_footer_proto_rawDescGZIP(), []int{157}
 }
 
-func (x *FooterStatusClosingActivity) GetTier() isFooterStatusClosingActivity_Tier {
+func (x *FooterStatusFinishingActivity) GetTier() isFooterStatusFinishingActivity_Tier {
 	if x != nil {
 		return x.Tier
 	}
 	return nil
 }
 
-func (x *FooterStatusClosingActivity) GetSalient() *FooterStatusClosingSalient {
+func (x *FooterStatusFinishingActivity) GetSalient() *FooterStatusFinishingSalient {
 	if x != nil {
-		if x, ok := x.Tier.(*FooterStatusClosingActivity_Salient); ok {
+		if x, ok := x.Tier.(*FooterStatusFinishingActivity_Salient); ok {
 			return x.Salient
 		}
 	}
 	return nil
 }
 
-func (x *FooterStatusClosingActivity) GetUnpinned() *FooterActivityTransientOverEnduring {
+func (x *FooterStatusFinishingActivity) GetUnpinned() *FooterActivityTransientOverEnduring {
 	if x != nil {
-		if x, ok := x.Tier.(*FooterStatusClosingActivity_Unpinned); ok {
+		if x, ok := x.Tier.(*FooterStatusFinishingActivity_Unpinned); ok {
 			return x.Unpinned
 		}
 	}
 	return nil
 }
 
-type isFooterStatusClosingActivity_Tier interface {
-	isFooterStatusClosingActivity_Tier()
+type isFooterStatusFinishingActivity_Tier interface {
+	isFooterStatusFinishingActivity_Tier()
 }
 
-type FooterStatusClosingActivity_Salient struct {
-	// A condition that blocks the close stands.
-	Salient *FooterStatusClosingSalient `protobuf:"bytes,1,opt,name=salient,proto3,oneof"`
+type FooterStatusFinishingActivity_Salient struct {
+	// A condition that blocks the finish stands.
+	Salient *FooterStatusFinishingSalient `protobuf:"bytes,1,opt,name=salient,proto3,oneof"`
 }
 
-type FooterStatusClosingActivity_Unpinned struct {
+type FooterStatusFinishingActivity_Unpinned struct {
 	// Nothing salient stands: the newest transient (if any) over the
 	// enduring line.
 	Unpinned *FooterActivityTransientOverEnduring `protobuf:"bytes,2,opt,name=unpinned,proto3,oneof"`
 }
 
-func (*FooterStatusClosingActivity_Salient) isFooterStatusClosingActivity_Tier() {}
+func (*FooterStatusFinishingActivity_Salient) isFooterStatusFinishingActivity_Tier() {}
 
-func (*FooterStatusClosingActivity_Unpinned) isFooterStatusClosingActivity_Tier() {}
+func (*FooterStatusFinishingActivity_Unpinned) isFooterStatusFinishingActivity_Tier() {}
 
-// The salient kinds legal while closing. The refusal ranks first, because it
+// The salient kinds legal while finishing. The refusal ranks first, because it
 // explains the `vendor_fault` step; then a deploy's progress and the push
 // notification, in that order.
-type FooterStatusClosingSalient struct {
+type FooterStatusFinishingSalient struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// When this line began standing; the client ticks the relative age.
 	At *FooterStatusActivityAt `protobuf:"bytes,1,opt,name=at,proto3" json:"at,omitempty"`
@@ -11233,28 +11233,28 @@ type FooterStatusClosingSalient struct {
 	//
 	// Types that are valid to be assigned to Kind:
 	//
-	//	*FooterStatusClosingSalient_CloseBlocked
-	//	*FooterStatusClosingSalient_Update
-	//	*FooterStatusClosingSalient_Notification
-	Kind          isFooterStatusClosingSalient_Kind `protobuf_oneof:"kind"`
+	//	*FooterStatusFinishingSalient_FinishBlocked
+	//	*FooterStatusFinishingSalient_Update
+	//	*FooterStatusFinishingSalient_Notification
+	Kind          isFooterStatusFinishingSalient_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *FooterStatusClosingSalient) Reset() {
-	*x = FooterStatusClosingSalient{}
+func (x *FooterStatusFinishingSalient) Reset() {
+	*x = FooterStatusFinishingSalient{}
 	mi := &file_frontend_v1_footer_proto_msgTypes[158]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *FooterStatusClosingSalient) String() string {
+func (x *FooterStatusFinishingSalient) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*FooterStatusClosingSalient) ProtoMessage() {}
+func (*FooterStatusFinishingSalient) ProtoMessage() {}
 
-func (x *FooterStatusClosingSalient) ProtoReflect() protoreflect.Message {
+func (x *FooterStatusFinishingSalient) ProtoReflect() protoreflect.Message {
 	mi := &file_frontend_v1_footer_proto_msgTypes[158]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -11266,81 +11266,81 @@ func (x *FooterStatusClosingSalient) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use FooterStatusClosingSalient.ProtoReflect.Descriptor instead.
-func (*FooterStatusClosingSalient) Descriptor() ([]byte, []int) {
+// Deprecated: Use FooterStatusFinishingSalient.ProtoReflect.Descriptor instead.
+func (*FooterStatusFinishingSalient) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_footer_proto_rawDescGZIP(), []int{158}
 }
 
-func (x *FooterStatusClosingSalient) GetAt() *FooterStatusActivityAt {
+func (x *FooterStatusFinishingSalient) GetAt() *FooterStatusActivityAt {
 	if x != nil {
 		return x.At
 	}
 	return nil
 }
 
-func (x *FooterStatusClosingSalient) GetKind() isFooterStatusClosingSalient_Kind {
+func (x *FooterStatusFinishingSalient) GetKind() isFooterStatusFinishingSalient_Kind {
 	if x != nil {
 		return x.Kind
 	}
 	return nil
 }
 
-func (x *FooterStatusClosingSalient) GetCloseBlocked() *FooterStatusActivityCloseBlocked {
+func (x *FooterStatusFinishingSalient) GetFinishBlocked() *FooterStatusActivityFinishBlocked {
 	if x != nil {
-		if x, ok := x.Kind.(*FooterStatusClosingSalient_CloseBlocked); ok {
-			return x.CloseBlocked
+		if x, ok := x.Kind.(*FooterStatusFinishingSalient_FinishBlocked); ok {
+			return x.FinishBlocked
 		}
 	}
 	return nil
 }
 
-func (x *FooterStatusClosingSalient) GetUpdate() *FooterStatusActivityUpdate {
+func (x *FooterStatusFinishingSalient) GetUpdate() *FooterStatusActivityUpdate {
 	if x != nil {
-		if x, ok := x.Kind.(*FooterStatusClosingSalient_Update); ok {
+		if x, ok := x.Kind.(*FooterStatusFinishingSalient_Update); ok {
 			return x.Update
 		}
 	}
 	return nil
 }
 
-func (x *FooterStatusClosingSalient) GetNotification() *FooterStatusActivityNotification {
+func (x *FooterStatusFinishingSalient) GetNotification() *FooterStatusActivityNotification {
 	if x != nil {
-		if x, ok := x.Kind.(*FooterStatusClosingSalient_Notification); ok {
+		if x, ok := x.Kind.(*FooterStatusFinishingSalient_Notification); ok {
 			return x.Notification
 		}
 	}
 	return nil
 }
 
-type isFooterStatusClosingSalient_Kind interface {
-	isFooterStatusClosingSalient_Kind()
+type isFooterStatusFinishingSalient_Kind interface {
+	isFooterStatusFinishingSalient_Kind()
 }
 
-type FooterStatusClosingSalient_CloseBlocked struct {
-	// WHY the close is blocked, in concise plain English resolved by the
+type FooterStatusFinishingSalient_FinishBlocked struct {
+	// WHY the finish is blocked, in concise plain English resolved by the
 	// daemon ("a turn is in flight; 2 subagents and a shell are running"),
-	// standing until the close is retried or withdrawn.
-	CloseBlocked *FooterStatusActivityCloseBlocked `protobuf:"bytes,2,opt,name=close_blocked,json=closeBlocked,proto3,oneof"`
+	// standing until the finish is retried or withdrawn.
+	FinishBlocked *FooterStatusActivityFinishBlocked `protobuf:"bytes,2,opt,name=finish_blocked,json=finishBlocked,proto3,oneof"`
 }
 
-type FooterStatusClosingSalient_Update struct {
+type FooterStatusFinishingSalient_Update struct {
 	// A DEPLOY'S PROGRESS. STATUS-INDEPENDENT: every status arm's salient
 	// oneof carries it. See FooterStatusActivityUpdate.
 	Update *FooterStatusActivityUpdate `protobuf:"bytes,3,opt,name=update,proto3,oneof"`
 }
 
-type FooterStatusClosingSalient_Notification struct {
+type FooterStatusFinishingSalient_Notification struct {
 	// THE AGENT'S PUSH NOTIFICATION, standing until the next prompt is
 	// submitted. STATUS-INDEPENDENT: every status arm's salient oneof carries
 	// it.
 	Notification *FooterStatusActivityNotification `protobuf:"bytes,5,opt,name=notification,proto3,oneof"`
 }
 
-func (*FooterStatusClosingSalient_CloseBlocked) isFooterStatusClosingSalient_Kind() {}
+func (*FooterStatusFinishingSalient_FinishBlocked) isFooterStatusFinishingSalient_Kind() {}
 
-func (*FooterStatusClosingSalient_Update) isFooterStatusClosingSalient_Kind() {}
+func (*FooterStatusFinishingSalient_Update) isFooterStatusFinishingSalient_Kind() {}
 
-func (*FooterStatusClosingSalient_Notification) isFooterStatusClosingSalient_Kind() {}
+func (*FooterStatusFinishingSalient_Notification) isFooterStatusFinishingSalient_Kind() {}
 
 // A final response is being rewritten from words highlighted in it. It
 // declares no substatus oneof: the response's own bubble shows which response
@@ -12558,8 +12558,8 @@ func (x *FooterStatusActivityBlockedOnUser) GetDetail() string {
 	return ""
 }
 
-// The close-blocked reasons line.
-type FooterStatusActivityCloseBlocked struct {
+// The finish-blocked reasons line.
+type FooterStatusActivityFinishBlocked struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The composed reasons, drawn verbatim.
 	Text          string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
@@ -12567,20 +12567,20 @@ type FooterStatusActivityCloseBlocked struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *FooterStatusActivityCloseBlocked) Reset() {
-	*x = FooterStatusActivityCloseBlocked{}
+func (x *FooterStatusActivityFinishBlocked) Reset() {
+	*x = FooterStatusActivityFinishBlocked{}
 	mi := &file_frontend_v1_footer_proto_msgTypes[178]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *FooterStatusActivityCloseBlocked) String() string {
+func (x *FooterStatusActivityFinishBlocked) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*FooterStatusActivityCloseBlocked) ProtoMessage() {}
+func (*FooterStatusActivityFinishBlocked) ProtoMessage() {}
 
-func (x *FooterStatusActivityCloseBlocked) ProtoReflect() protoreflect.Message {
+func (x *FooterStatusActivityFinishBlocked) ProtoReflect() protoreflect.Message {
 	mi := &file_frontend_v1_footer_proto_msgTypes[178]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -12592,12 +12592,12 @@ func (x *FooterStatusActivityCloseBlocked) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use FooterStatusActivityCloseBlocked.ProtoReflect.Descriptor instead.
-func (*FooterStatusActivityCloseBlocked) Descriptor() ([]byte, []int) {
+// Deprecated: Use FooterStatusActivityFinishBlocked.ProtoReflect.Descriptor instead.
+func (*FooterStatusActivityFinishBlocked) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_footer_proto_rawDescGZIP(), []int{178}
 }
 
-func (x *FooterStatusActivityCloseBlocked) GetText() string {
+func (x *FooterStatusActivityFinishBlocked) GetText() string {
 	if x != nil {
 		return x.Text
 	}
@@ -20265,7 +20265,7 @@ const file_frontend_v1_footer_proto_rawDesc = "" +
 	"\x06status\x18\x01 \x01(\v2\x19.frontend.v1.FooterStatusR\x06status\x12.\n" +
 	"\x05clock\x18\x04 \x01(\v2\x18.frontend.v1.FooterClockR\x05clock\x125\n" +
 	"\x06tokens\x18\x05 \x01(\v2\x1d.frontend.v1.FooterTokensCellR\x06tokens\x12=\n" +
-	"\tlive_work\x18\x06 \x01(\v2 .frontend.v1.FooterLiveWorkChipsR\bliveWork\"\xb1\n" +
+	"\tlive_work\x18\x06 \x01(\v2 .frontend.v1.FooterLiveWorkChipsR\bliveWork\"\xb7\n" +
 	"\n" +
 	"\fFooterStatus\x123\n" +
 	"\x04idle\x18\x01 \x01(\v2\x1d.frontend.v1.FooterStatusIdleH\x00R\x04idle\x12<\n" +
@@ -20277,9 +20277,9 @@ const file_frontend_v1_footer_proto_rawDesc = "" +
 	"background\x18\x06 \x01(\v2#.frontend.v1.FooterStatusBackgroundH\x00R\n" +
 	"background\x12I\n" +
 	"\fvendor_fault\x18\a \x01(\v2$.frontend.v1.FooterStatusVendorFaultH\x00R\vvendorFault\x12S\n" +
-	"\x10agent_repl_fault\x18\t \x01(\v2'.frontend.v1.FooterStatusAgentReplFaultH\x00R\x0eagentReplFault\x12<\n" +
-	"\aclosing\x18\n" +
-	" \x01(\v2 .frontend.v1.FooterStatusClosingH\x00R\aclosing\x12<\n" +
+	"\x10agent_repl_fault\x18\t \x01(\v2'.frontend.v1.FooterStatusAgentReplFaultH\x00R\x0eagentReplFault\x12B\n" +
+	"\tfinishing\x18\n" +
+	" \x01(\v2\".frontend.v1.FooterStatusFinishingH\x00R\tfinishing\x12<\n" +
 	"\aloading\x18\v \x01(\v2 .frontend.v1.FooterStatusLoadingH\x00R\aloading\x12I\n" +
 	"\fmerge_failed\x18\r \x01(\v2$.frontend.v1.FooterStatusMergeFailedH\x00R\vmergeFailed\x129\n" +
 	"\x06merged\x18\x0e \x01(\v2\x1f.frontend.v1.FooterStatusMergedH\x00R\x06merged\x12F\n" +
@@ -20781,14 +20781,14 @@ const file_frontend_v1_footer_proto_rawDesc = "" +
 	"\x04kindJ\x04\b\a\x10\bJ\x04\b\x05\x10\x06J\x04\b\b\x10\tR\x0econtext_budgetR\n" +
 	"rate_limitR\fvendor_start\"D\n" +
 	"\x1fFooterStatusActivityVendorStart\x12\x12\n" +
-	"\x04text\x18\x01 \x01(\tR\x04textJ\x04\b\x02\x10\x03R\asign_in\"\xf4\x01\n" +
-	"\x13FooterStatusClosing\x12D\n" +
-	"\ablocked\x18\x01 \x01(\v2(.frontend.v1.FooterSubStatusCloseBlockedH\x00R\ablocked\x12D\n" +
-	"\awaiting\x18\x03 \x01(\v2(.frontend.v1.FooterSubStatusCloseWaitingH\x00R\awaiting\x12D\n" +
-	"\bactivity\x18\x02 \x01(\v2(.frontend.v1.FooterStatusClosingActivityR\bactivityB\v\n" +
-	"\tsubstatus\"\x1d\n" +
-	"\x1bFooterSubStatusCloseBlocked\"\x1d\n" +
-	"\x1bFooterSubStatusCloseWaiting\"]\n" +
+	"\x04text\x18\x01 \x01(\tR\x04textJ\x04\b\x02\x10\x03R\asign_in\"\xfa\x01\n" +
+	"\x15FooterStatusFinishing\x12E\n" +
+	"\ablocked\x18\x01 \x01(\v2).frontend.v1.FooterSubStatusFinishBlockedH\x00R\ablocked\x12E\n" +
+	"\awaiting\x18\x03 \x01(\v2).frontend.v1.FooterSubStatusFinishWaitingH\x00R\awaiting\x12F\n" +
+	"\bactivity\x18\x02 \x01(\v2*.frontend.v1.FooterStatusFinishingActivityR\bactivityB\v\n" +
+	"\tsubstatus\"\x1e\n" +
+	"\x1cFooterSubStatusFinishBlocked\"\x1e\n" +
+	"\x1cFooterSubStatusFinishWaiting\"]\n" +
 	"\x14FooterStatusStarting\x12E\n" +
 	"\bactivity\x18\x01 \x01(\v2).frontend.v1.FooterStatusStartingActivityR\bactivity\"\xbc\x01\n" +
 	"\x1cFooterStatusStartingActivity\x12D\n" +
@@ -20801,14 +20801,14 @@ const file_frontend_v1_footer_proto_rawDesc = "" +
 	"\x06update\x18\x03 \x01(\v2'.frontend.v1.FooterStatusActivityUpdateH\x00R\x06update\x12S\n" +
 	"\fnotification\x18\x04 \x01(\v2-.frontend.v1.FooterStatusActivityNotificationH\x00R\fnotification\x12>\n" +
 	"\x05fault\x18\x05 \x01(\v2&.frontend.v1.FooterStatusActivityFaultH\x00R\x05faultB\x06\n" +
-	"\x04kind\"\xba\x01\n" +
-	"\x1bFooterStatusClosingActivity\x12C\n" +
-	"\asalient\x18\x01 \x01(\v2'.frontend.v1.FooterStatusClosingSalientH\x00R\asalient\x12N\n" +
+	"\x04kind\"\xbe\x01\n" +
+	"\x1dFooterStatusFinishingActivity\x12E\n" +
+	"\asalient\x18\x01 \x01(\v2).frontend.v1.FooterStatusFinishingSalientH\x00R\asalient\x12N\n" +
 	"\bunpinned\x18\x02 \x01(\v20.frontend.v1.FooterActivityTransientOverEnduringH\x00R\bunpinnedB\x06\n" +
-	"\x04tier\"\xef\x02\n" +
-	"\x1aFooterStatusClosingSalient\x123\n" +
-	"\x02at\x18\x01 \x01(\v2#.frontend.v1.FooterStatusActivityAtR\x02at\x12T\n" +
-	"\rclose_blocked\x18\x02 \x01(\v2-.frontend.v1.FooterStatusActivityCloseBlockedH\x00R\fcloseBlocked\x12A\n" +
+	"\x04tier\"\xf4\x02\n" +
+	"\x1cFooterStatusFinishingSalient\x123\n" +
+	"\x02at\x18\x01 \x01(\v2#.frontend.v1.FooterStatusActivityAtR\x02at\x12W\n" +
+	"\x0efinish_blocked\x18\x02 \x01(\v2..frontend.v1.FooterStatusActivityFinishBlockedH\x00R\rfinishBlocked\x12A\n" +
 	"\x06update\x18\x03 \x01(\v2'.frontend.v1.FooterStatusActivityUpdateH\x00R\x06update\x12S\n" +
 	"\fnotification\x18\x05 \x01(\v2-.frontend.v1.FooterStatusActivityNotificationH\x00R\fnotificationB\x06\n" +
 	"\x04kindJ\x04\b\x06\x10\aJ\x04\b\x04\x10\x05R\x0econtext_budgetR\n" +
@@ -20873,8 +20873,8 @@ const file_frontend_v1_footer_proto_rawDesc = "" +
 	"\"FooterStatusActivityAuthenticating\x12\x12\n" +
 	"\x04line\x18\x01 \x01(\tR\x04line\";\n" +
 	"!FooterStatusActivityBlockedOnUser\x12\x16\n" +
-	"\x06detail\x18\x01 \x01(\tR\x06detail\"6\n" +
-	" FooterStatusActivityCloseBlocked\x12\x12\n" +
+	"\x06detail\x18\x01 \x01(\tR\x06detail\"7\n" +
+	"!FooterStatusActivityFinishBlocked\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\"6\n" +
 	" FooterStatusActivityNotification\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\"\xbd\x01\n" +
@@ -21495,14 +21495,14 @@ var file_frontend_v1_footer_proto_goTypes = []any{
 	(*FooterStatusAgentReplFaultActivity)(nil),                // 149: frontend.v1.FooterStatusAgentReplFaultActivity
 	(*FooterStatusAgentReplFaultSalient)(nil),                 // 150: frontend.v1.FooterStatusAgentReplFaultSalient
 	(*FooterStatusActivityVendorStart)(nil),                   // 151: frontend.v1.FooterStatusActivityVendorStart
-	(*FooterStatusClosing)(nil),                               // 152: frontend.v1.FooterStatusClosing
-	(*FooterSubStatusCloseBlocked)(nil),                       // 153: frontend.v1.FooterSubStatusCloseBlocked
-	(*FooterSubStatusCloseWaiting)(nil),                       // 154: frontend.v1.FooterSubStatusCloseWaiting
+	(*FooterStatusFinishing)(nil),                             // 152: frontend.v1.FooterStatusFinishing
+	(*FooterSubStatusFinishBlocked)(nil),                      // 153: frontend.v1.FooterSubStatusFinishBlocked
+	(*FooterSubStatusFinishWaiting)(nil),                      // 154: frontend.v1.FooterSubStatusFinishWaiting
 	(*FooterStatusStarting)(nil),                              // 155: frontend.v1.FooterStatusStarting
 	(*FooterStatusStartingActivity)(nil),                      // 156: frontend.v1.FooterStatusStartingActivity
 	(*FooterStatusStartingSalient)(nil),                       // 157: frontend.v1.FooterStatusStartingSalient
-	(*FooterStatusClosingActivity)(nil),                       // 158: frontend.v1.FooterStatusClosingActivity
-	(*FooterStatusClosingSalient)(nil),                        // 159: frontend.v1.FooterStatusClosingSalient
+	(*FooterStatusFinishingActivity)(nil),                     // 158: frontend.v1.FooterStatusFinishingActivity
+	(*FooterStatusFinishingSalient)(nil),                      // 159: frontend.v1.FooterStatusFinishingSalient
 	(*FooterStatusUpdating)(nil),                              // 160: frontend.v1.FooterStatusUpdating
 	(*FooterStatusUpdatingActivity)(nil),                      // 161: frontend.v1.FooterStatusUpdatingActivity
 	(*FooterStatusUpdatingSalient)(nil),                       // 162: frontend.v1.FooterStatusUpdatingSalient
@@ -21522,7 +21522,7 @@ var file_frontend_v1_footer_proto_goTypes = []any{
 	(*FooterStatusActivityRetryingAwaitingNetwork)(nil),       // 176: frontend.v1.FooterStatusActivityRetryingAwaitingNetwork
 	(*FooterStatusActivityAuthenticating)(nil),                // 177: frontend.v1.FooterStatusActivityAuthenticating
 	(*FooterStatusActivityBlockedOnUser)(nil),                 // 178: frontend.v1.FooterStatusActivityBlockedOnUser
-	(*FooterStatusActivityCloseBlocked)(nil),                  // 179: frontend.v1.FooterStatusActivityCloseBlocked
+	(*FooterStatusActivityFinishBlocked)(nil),                 // 179: frontend.v1.FooterStatusActivityFinishBlocked
 	(*FooterStatusActivityNotification)(nil),                  // 180: frontend.v1.FooterStatusActivityNotification
 	(*FooterActivityTransientOverEnduring)(nil),               // 181: frontend.v1.FooterActivityTransientOverEnduring
 	(*FooterActivityTransient)(nil),                           // 182: frontend.v1.FooterActivityTransient
@@ -21669,7 +21669,7 @@ var file_frontend_v1_footer_proto_depIdxs = []int32{
 	99,  // 12: frontend.v1.FooterStatus.background:type_name -> frontend.v1.FooterStatusBackground
 	103, // 13: frontend.v1.FooterStatus.vendor_fault:type_name -> frontend.v1.FooterStatusVendorFault
 	140, // 14: frontend.v1.FooterStatus.agent_repl_fault:type_name -> frontend.v1.FooterStatusAgentReplFault
-	152, // 15: frontend.v1.FooterStatus.closing:type_name -> frontend.v1.FooterStatusClosing
+	152, // 15: frontend.v1.FooterStatus.finishing:type_name -> frontend.v1.FooterStatusFinishing
 	163, // 16: frontend.v1.FooterStatus.loading:type_name -> frontend.v1.FooterStatusLoading
 	76,  // 17: frontend.v1.FooterStatus.merge_failed:type_name -> frontend.v1.FooterStatusMergeFailed
 	81,  // 18: frontend.v1.FooterStatus.merged:type_name -> frontend.v1.FooterStatusMerged
@@ -21870,9 +21870,9 @@ var file_frontend_v1_footer_proto_depIdxs = []int32{
 	116, // 213: frontend.v1.FooterStatusAgentReplFaultSalient.fault:type_name -> frontend.v1.FooterStatusActivityFault
 	117, // 214: frontend.v1.FooterStatusAgentReplFaultSalient.update:type_name -> frontend.v1.FooterStatusActivityUpdate
 	180, // 215: frontend.v1.FooterStatusAgentReplFaultSalient.notification:type_name -> frontend.v1.FooterStatusActivityNotification
-	153, // 216: frontend.v1.FooterStatusClosing.blocked:type_name -> frontend.v1.FooterSubStatusCloseBlocked
-	154, // 217: frontend.v1.FooterStatusClosing.waiting:type_name -> frontend.v1.FooterSubStatusCloseWaiting
-	158, // 218: frontend.v1.FooterStatusClosing.activity:type_name -> frontend.v1.FooterStatusClosingActivity
+	153, // 216: frontend.v1.FooterStatusFinishing.blocked:type_name -> frontend.v1.FooterSubStatusFinishBlocked
+	154, // 217: frontend.v1.FooterStatusFinishing.waiting:type_name -> frontend.v1.FooterSubStatusFinishWaiting
+	158, // 218: frontend.v1.FooterStatusFinishing.activity:type_name -> frontend.v1.FooterStatusFinishingActivity
 	156, // 219: frontend.v1.FooterStatusStarting.activity:type_name -> frontend.v1.FooterStatusStartingActivity
 	157, // 220: frontend.v1.FooterStatusStartingActivity.salient:type_name -> frontend.v1.FooterStatusStartingSalient
 	181, // 221: frontend.v1.FooterStatusStartingActivity.unpinned:type_name -> frontend.v1.FooterActivityTransientOverEnduring
@@ -21881,12 +21881,12 @@ var file_frontend_v1_footer_proto_depIdxs = []int32{
 	117, // 224: frontend.v1.FooterStatusStartingSalient.update:type_name -> frontend.v1.FooterStatusActivityUpdate
 	180, // 225: frontend.v1.FooterStatusStartingSalient.notification:type_name -> frontend.v1.FooterStatusActivityNotification
 	116, // 226: frontend.v1.FooterStatusStartingSalient.fault:type_name -> frontend.v1.FooterStatusActivityFault
-	159, // 227: frontend.v1.FooterStatusClosingActivity.salient:type_name -> frontend.v1.FooterStatusClosingSalient
-	181, // 228: frontend.v1.FooterStatusClosingActivity.unpinned:type_name -> frontend.v1.FooterActivityTransientOverEnduring
-	170, // 229: frontend.v1.FooterStatusClosingSalient.at:type_name -> frontend.v1.FooterStatusActivityAt
-	179, // 230: frontend.v1.FooterStatusClosingSalient.close_blocked:type_name -> frontend.v1.FooterStatusActivityCloseBlocked
-	117, // 231: frontend.v1.FooterStatusClosingSalient.update:type_name -> frontend.v1.FooterStatusActivityUpdate
-	180, // 232: frontend.v1.FooterStatusClosingSalient.notification:type_name -> frontend.v1.FooterStatusActivityNotification
+	159, // 227: frontend.v1.FooterStatusFinishingActivity.salient:type_name -> frontend.v1.FooterStatusFinishingSalient
+	181, // 228: frontend.v1.FooterStatusFinishingActivity.unpinned:type_name -> frontend.v1.FooterActivityTransientOverEnduring
+	170, // 229: frontend.v1.FooterStatusFinishingSalient.at:type_name -> frontend.v1.FooterStatusActivityAt
+	179, // 230: frontend.v1.FooterStatusFinishingSalient.finish_blocked:type_name -> frontend.v1.FooterStatusActivityFinishBlocked
+	117, // 231: frontend.v1.FooterStatusFinishingSalient.update:type_name -> frontend.v1.FooterStatusActivityUpdate
+	180, // 232: frontend.v1.FooterStatusFinishingSalient.notification:type_name -> frontend.v1.FooterStatusActivityNotification
 	161, // 233: frontend.v1.FooterStatusUpdating.activity:type_name -> frontend.v1.FooterStatusUpdatingActivity
 	162, // 234: frontend.v1.FooterStatusUpdatingActivity.salient:type_name -> frontend.v1.FooterStatusUpdatingSalient
 	181, // 235: frontend.v1.FooterStatusUpdatingActivity.unpinned:type_name -> frontend.v1.FooterActivityTransientOverEnduring
@@ -22074,7 +22074,7 @@ func file_frontend_v1_footer_proto_init() {
 		(*FooterStatus_Background)(nil),
 		(*FooterStatus_VendorFault)(nil),
 		(*FooterStatus_AgentReplFault)(nil),
-		(*FooterStatus_Closing)(nil),
+		(*FooterStatus_Finishing)(nil),
 		(*FooterStatus_Loading)(nil),
 		(*FooterStatus_MergeFailed)(nil),
 		(*FooterStatus_Merged)(nil),
@@ -22312,8 +22312,8 @@ func file_frontend_v1_footer_proto_init() {
 		(*FooterStatusAgentReplFaultSalient_Notification)(nil),
 	}
 	file_frontend_v1_footer_proto_msgTypes[151].OneofWrappers = []any{
-		(*FooterStatusClosing_Blocked)(nil),
-		(*FooterStatusClosing_Waiting)(nil),
+		(*FooterStatusFinishing_Blocked)(nil),
+		(*FooterStatusFinishing_Waiting)(nil),
 	}
 	file_frontend_v1_footer_proto_msgTypes[155].OneofWrappers = []any{
 		(*FooterStatusStartingActivity_Salient)(nil),
@@ -22326,13 +22326,13 @@ func file_frontend_v1_footer_proto_init() {
 		(*FooterStatusStartingSalient_Fault)(nil),
 	}
 	file_frontend_v1_footer_proto_msgTypes[157].OneofWrappers = []any{
-		(*FooterStatusClosingActivity_Salient)(nil),
-		(*FooterStatusClosingActivity_Unpinned)(nil),
+		(*FooterStatusFinishingActivity_Salient)(nil),
+		(*FooterStatusFinishingActivity_Unpinned)(nil),
 	}
 	file_frontend_v1_footer_proto_msgTypes[158].OneofWrappers = []any{
-		(*FooterStatusClosingSalient_CloseBlocked)(nil),
-		(*FooterStatusClosingSalient_Update)(nil),
-		(*FooterStatusClosingSalient_Notification)(nil),
+		(*FooterStatusFinishingSalient_FinishBlocked)(nil),
+		(*FooterStatusFinishingSalient_Update)(nil),
+		(*FooterStatusFinishingSalient_Notification)(nil),
 	}
 	file_frontend_v1_footer_proto_msgTypes[160].OneofWrappers = []any{
 		(*FooterStatusUpdatingActivity_Salient)(nil),

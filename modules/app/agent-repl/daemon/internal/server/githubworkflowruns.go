@@ -45,7 +45,7 @@ func (s *server) SubscribeGithubWorkflowRun(
 		return connect.NewResponse(resp), nil
 	}
 	if subscriber.Record.Closed {
-		return refuse(&agentreplv1.SubscribeGithubWorkflowRunError{Cause: &agentreplv1.SubscribeGithubWorkflowRunError_SubscriberClosed{SubscriberClosed: &agentreplv1.SubscribeGithubWorkflowRunSubscriberClosed{}}},
+		return refuse(&agentreplv1.SubscribeGithubWorkflowRunError{Cause: &agentreplv1.SubscribeGithubWorkflowRunError_SubscriberFinished{SubscriberFinished: &agentreplv1.SubscribeGithubWorkflowRunSubscriberFinished{}}},
 			"a closed workspace runs no agent to tell")
 	}
 	var key wsm.GithubWorkflowRunKey

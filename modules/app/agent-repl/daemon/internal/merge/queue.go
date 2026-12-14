@@ -1002,7 +1002,7 @@ func (o *orchestrator) requeuePendingResume(ctx context.Context, ws ids.Workspac
 func (o *orchestrator) OnWorkspaceClosed(ctx context.Context, ws ids.WorkspaceID) {
 	const op = "daemon.merge.workspace_closed"
 	// THE CLOSE ENDED ANY REQUEST THE WORKSPACE HELD OFF ITS QUEUE
-	// (wsm.markClosedInTx), so the roster stops drawing it.
+	// (wsm.markFinishedInTx), so the roster stops drawing it.
 	o.publishOffQueue(ctx)
 	// A REMEDIATION CLOSED BEFORE ITS FIX DEPLOYS HANDS ITS HOLD BACK.
 	o.remediationClosed(ctx, ws)
@@ -1212,7 +1212,7 @@ func (o *orchestrator) leftFirst(ctx context.Context, ws ids.WorkspaceID, repo w
 		fields["merged_at"] = record.MergedAt.UTC().Format(time.RFC3339Nano)
 		log.Info(op, "the merge had already landed when the drop came; nothing is taken off", fields)
 		return nil
-	case record.Closed:
+	case record.Finished:
 		log.Info(op, "the merge had already left its queue with its workspace's close when the drop came; nothing is taken off", fields)
 		return nil
 	}

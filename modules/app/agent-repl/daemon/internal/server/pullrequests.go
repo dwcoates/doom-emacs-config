@@ -79,7 +79,7 @@ func (s *server) SubscribePullRequest(
 		return connect.NewResponse(resp), nil
 	}
 	if subscriber.Record.Closed {
-		return refuse(&agentreplv1.SubscribePullRequestError{Cause: &agentreplv1.SubscribePullRequestError_SubscriberClosed{SubscriberClosed: &agentreplv1.SubscribePullRequestSubscriberClosed{}}},
+		return refuse(&agentreplv1.SubscribePullRequestError{Cause: &agentreplv1.SubscribePullRequestError_SubscriberFinished{SubscriberFinished: &agentreplv1.SubscribePullRequestSubscriberFinished{}}},
 			"a closed workspace runs no agent to tell")
 	}
 	pr, unparsable, err := s.pullRequestOf(ctx, subscriber.Record.Dir, req.Msg)

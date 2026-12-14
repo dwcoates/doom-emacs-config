@@ -12,8 +12,8 @@ import (
 func closedUnder(t *testing.T, s *store, repoDir string) Workspace {
 	t.Helper()
 	ws := registerUnder(t, s, repoDir)
-	if err := s.MarkClosed(context.Background(), ws.ID, Closure{At: time.Now(), By: CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: time.Now(), By: FinishByUser}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 	return ws
 }

@@ -75,11 +75,11 @@ func (v *verbs) Status(ctx context.Context, ws ids.WorkspaceID) (*agentreplv1.Wo
 	if err := v.relationshipOf(ctx, record, out); err != nil {
 		return nil, err
 	}
-	if err := v.closeRequestOf(ctx, record, out); err != nil {
+	if err := v.finishRequestOf(ctx, record, out); err != nil {
 		return nil, err
 	}
-	if record.Closed {
-		out.Standing = &agentreplv1.WorkspaceStatusStanding{Standing: &agentreplv1.WorkspaceStatusStanding_Closed{Closed: &agentreplv1.WorkspaceStatusClosed{}}}
+	if record.Finished {
+		out.Standing = &agentreplv1.WorkspaceStatusStanding{Standing: &agentreplv1.WorkspaceStatusStanding_Finished{Finished: &agentreplv1.WorkspaceStatusFinished{}}}
 		return out, nil
 	}
 	activity, err := v.activityOf(ws)
@@ -187,7 +187,7 @@ func ActivityOf(status *frontendv1.FooterStatus) (*agentreplv1.WorkspaceStatusAc
 	switch arm := status.GetStatus().(type) {
 	case *frontendv1.FooterStatus_Idle, *frontendv1.FooterStatus_Interrupted, *frontendv1.FooterStatus_Merged,
 		*frontendv1.FooterStatus_TurnFailed, *frontendv1.FooterStatus_Background, *frontendv1.FooterStatus_MergeFailed,
-		*frontendv1.FooterStatus_Closing:
+		*frontendv1.FooterStatus_Finishing:
 		return idle, true
 	case *frontendv1.FooterStatus_Working, *frontendv1.FooterStatus_Updating:
 		return running, true
@@ -221,28 +221,36 @@ func mergingActivity() *agentreplv1.WorkspaceStatusActivity {
 	return &agentreplv1.WorkspaceStatusActivity{Activity: &agentreplv1.WorkspaceStatusActivity_Merging{Merging: &agentreplv1.WorkspaceStatusActivityMerging{}}}
 }
 
-// closeRequestOf fills OUT's standing close request from RECORD: when it was
-// registered, who asked, and what blocks the close as the status is read.
-// Nothing is filled while none stands.
-func (v *verbs) closeRequestOf(ctx context.Context, record wsm.Workspace, out *agentreplv1.WorkspaceStatus) error {
-	request := record.CloseRequest
+// finishRequestOf fills OUT's standing finish request from RECORD: when it was
+// registered, who asked, the outcome it records, and what blocks the finish as
+// the status is read. Nothing is filled while none stands.
+func (v *verbs) finishRequestOf(ctx context.Context, record wsm.Workspace, out *agentreplv1.WorkspaceStatus) error {
+	request := record.FinishRequest
 	if request == nil {
 		return nil
 	}
 	log := v.deps.Log.Global().With(dlog.Context{"workspace": string(record.ID)})
-	waits, err := v.closeWaits(ctx, log, record, request.By, false)
+	waits, err := v.finishWaits(ctx, log, record, request.By, false)
 	if err != nil {
 		return fmt.Errorf("status: %w", err)
 	}
-	status := &agentreplv1.WorkspaceStatusCloseRequest{RequestedAtMs: request.At.UnixMilli(), Waits: waits.Proto()}
+	status := &agentreplv1.WorkspaceStatusFinishRequest{RequestedAtMs: request.At.UnixMilli(), Waits: waits.Proto()}
 	switch request.By {
-	case wsm.CloseByUser:
-		status.RequestedBy = &agentreplv1.WorkspaceStatusCloseRequest_User{User: &agentreplv1.WorkspaceStatusCloseRequestByUser{}}
-	case wsm.CloseByAgent:
-		status.RequestedBy = &agentreplv1.WorkspaceStatusCloseRequest_Agent{Agent: &agentreplv1.WorkspaceStatusCloseRequestByAgent{}}
+	case wsm.FinishByUser:
+		status.RequestedBy = &agentreplv1.WorkspaceStatusFinishRequest_User{User: &agentreplv1.WorkspaceStatusFinishRequestByUser{}}
+	case wsm.FinishByAgent:
+		status.RequestedBy = &agentreplv1.WorkspaceStatusFinishRequest_Agent{Agent: &agentreplv1.WorkspaceStatusFinishRequestByAgent{}}
 	default:
-		panic(fmt.Sprintf("workspace: %s's standing close request names the cause %q, which the registry never stores", record.ID, request.By))
+		panic(fmt.Sprintf("workspace: %s's standing finish request names the cause %q, which the registry never stores", record.ID, request.By))
 	}
-	out.CloseRequest = status
+	switch request.Outcome {
+	case wsm.OutcomeDelivered:
+		status.Outcome = &agentreplv1.WorkspaceStatusFinishRequest_Delivered{Delivered: &agentreplv1.WorkspaceStatusFinishRequestDelivered{}}
+	case wsm.OutcomeAbandoned:
+		status.Outcome = &agentreplv1.WorkspaceStatusFinishRequest_Abandoned{Abandoned: &agentreplv1.WorkspaceStatusFinishRequestAbandoned{}}
+	default:
+		panic(fmt.Sprintf("workspace: %s's standing finish request records the outcome %s, which no request carries", record.ID, request.Outcome))
+	}
+	out.FinishRequest = status
 	return nil
 }

@@ -203,7 +203,7 @@ func TestASyncWaitsForTheNextSweep(t *testing.T) {
 func TestAClosedMainWorkspaceIsFastForwardedWithoutItsTurnHold(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.store.main.Closed = true
+	r.store.main.Finished = true
 
 	// Act
 	r.sync(behind(0, 1))
@@ -338,7 +338,7 @@ func TestANewUpstreamCommitIsToldAgain(t *testing.T) {
 func TestAClosedMainWorkspaceIsReopenedToBeTold(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.store.main.Closed = true
+	r.store.main.Finished = true
 
 	// Act
 	r.sync(behind(1, 1))

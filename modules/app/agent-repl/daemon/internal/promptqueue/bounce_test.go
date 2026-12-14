@@ -820,7 +820,7 @@ func TestADepartureDecidesTheRegisteredBounceAtOnce(t *testing.T) {
 			}
 			registerBehindWork(t, h, req)
 			if tc.closed {
-				h.db.workspaces[theWorkspace] = wsm.Workspace{ID: theWorkspace, Dir: "/tmp/ws-1", Closed: true}
+				h.db.workspaces[theWorkspace] = wsm.Workspace{ID: theWorkspace, Dir: "/tmp/ws-1", Finished: true}
 			}
 			if tc.forgotten {
 				h.db.workspaceErr = wsm.ErrNotFound
@@ -1078,7 +1078,7 @@ func TestADeathWithNoBounceBringsTheSessionBack(t *testing.T) {
 		{
 			name: "a closed workspace's shim is not",
 			arrange: func(h *harness) {
-				h.db.workspaces[theWorkspace] = wsm.Workspace{ID: theWorkspace, Dir: "/tmp/ws-1", Closed: true}
+				h.db.workspaces[theWorkspace] = wsm.Workspace{ID: theWorkspace, Dir: "/tmp/ws-1", Finished: true}
 			},
 			departure: departedUnasked,
 		},

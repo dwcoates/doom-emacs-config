@@ -224,7 +224,7 @@ func TestStatusListsTheOpenChildrenInPlaceOrder(t *testing.T) {
 	f.db.workspaces[parent] = wsm.Workspace{ID: parent, Dir: "/wt/parent"}
 	f.db.workspaces["ws-b"] = wsm.Workspace{ID: "ws-b", Dir: "/wt/b", Parent: &parent, Place: 2}
 	f.db.workspaces["ws-a"] = wsm.Workspace{ID: "ws-a", Dir: "/wt/a", Parent: &parent, Place: 1, Backlogged: true}
-	f.db.workspaces["ws-closed"] = wsm.Workspace{ID: "ws-closed", Dir: "/wt/closed", Parent: &parent, Closed: true}
+	f.db.workspaces["ws-closed"] = wsm.Workspace{ID: "ws-closed", Dir: "/wt/closed", Parent: &parent, Finished: true}
 	f.footer.statuses = map[ids.WorkspaceID]*frontendv1.FooterStatus{parent: footerIdle()}
 
 	// Act
@@ -272,7 +272,7 @@ func TestStatusAnswersAClosedOrBackloggedWorkspace(t *testing.T) {
 		wantClosed     bool
 		wantBacklogged bool
 	}{
-		{name: "a closed workspace", record: wsm.Workspace{ID: "ws-1", Closed: true}, wantClosed: true},
+		{name: "a closed workspace", record: wsm.Workspace{ID: "ws-1", Finished: true}, wantClosed: true},
 		{name: "a backlogged workspace", record: wsm.Workspace{ID: "ws-1", Backlogged: true}, wantBacklogged: true},
 	}
 	for _, tt := range tests {
@@ -566,17 +566,17 @@ func TestStatusAnswersTheStandingCloseRequest(t *testing.T) {
 	at := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	tests := []struct {
 		name     string
-		request  *wsm.CloseRequest
+		request  *wsm.FinishRequest
 		children error
-		check    func(t *testing.T, got *agentreplv1.WorkspaceStatusCloseRequest)
+		check    func(t *testing.T, got *agentreplv1.WorkspaceStatusFinishRequest)
 	}{
-		{name: "none stands", check: func(t *testing.T, got *agentreplv1.WorkspaceStatusCloseRequest) {
+		{name: "none stands", check: func(t *testing.T, got *agentreplv1.WorkspaceStatusFinishRequest) {
 			if got != nil {
 				t.Fatalf("close request = %v, want none", got)
 			}
 		}},
-		{name: "an agent's request waiting on a child", request: &wsm.CloseRequest{At: at, By: wsm.CloseByAgent}, children: errOpenChildren,
-			check: func(t *testing.T, got *agentreplv1.WorkspaceStatusCloseRequest) {
+		{name: "an agent's request waiting on a child", request: &wsm.FinishRequest{At: at, By: wsm.FinishByAgent}, children: errOpenChildren,
+			check: func(t *testing.T, got *agentreplv1.WorkspaceStatusFinishRequest) {
 				if got.GetAgent() == nil || got.GetRequestedAtMs() != at.UnixMilli() {
 					t.Fatalf("close request = %v, want the agent's, at %d", got, at.UnixMilli())
 				}
@@ -584,8 +584,8 @@ func TestStatusAnswersTheStandingCloseRequest(t *testing.T) {
 					t.Fatalf("waits = %v, want the open child w2 alone", got.GetWaits())
 				}
 			}},
-		{name: "the user's request nothing blocks any more", request: &wsm.CloseRequest{At: at, By: wsm.CloseByUser},
-			check: func(t *testing.T, got *agentreplv1.WorkspaceStatusCloseRequest) {
+		{name: "the user's request nothing blocks any more", request: &wsm.FinishRequest{At: at, By: wsm.FinishByUser},
+			check: func(t *testing.T, got *agentreplv1.WorkspaceStatusFinishRequest) {
 				if got.GetUser() == nil || got.GetWaits() == nil || got.GetWaits().GetBlocked() != nil || got.GetWaits().GetOpenChildren() != nil {
 					t.Fatalf("close request = %v, want the user's, waiting on nothing", got)
 				}
@@ -595,7 +595,7 @@ func TestStatusAnswersTheStandingCloseRequest(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			f := newFixture(t)
-			f.db.workspaces["ws-1"] = wsm.Workspace{ID: "ws-1", Name: "one", CloseRequest: tt.request}
+			f.db.workspaces["ws-1"] = wsm.Workspace{ID: "ws-1", Name: "one", FinishRequest: tt.request}
 			f.db.noOpenChildrenErr = tt.children
 			f.footer.statuses = map[ids.WorkspaceID]*frontendv1.FooterStatus{"ws-1": footerIdle()}
 
@@ -614,7 +614,7 @@ func TestStatusAnswersTheStandingCloseRequest(t *testing.T) {
 func TestStatusFailsWhenTheStandingClosesBlockersCannotBeRead(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	f.db.workspaces["ws-1"] = wsm.Workspace{ID: "ws-1", Name: "one", CloseRequest: &wsm.CloseRequest{By: wsm.CloseByAgent}}
+	f.db.workspaces["ws-1"] = wsm.Workspace{ID: "ws-1", Name: "one", FinishRequest: &wsm.FinishRequest{By: wsm.FinishByAgent}}
 	f.db.noOpenChildrenErr = errors.New("db gone")
 
 	// Act

@@ -226,10 +226,10 @@ func TestEachEdgeIsToldToTheSubscribersThatAskedForIt(t *testing.T) {
 		{name: "a turn ending", edge: func(s *Service) { s.TurnEnded(followed) }, event: wsm.WorkspaceEventTurnEnded, words: "ended a turn."},
 		{name: "an ask opening", edge: func(s *Service) { s.NeedsInput(followed) }, event: wsm.WorkspaceEventNeedsInput, words: "is waiting on the user"},
 		{name: "a landing", edge: func(s *Service) { s.Landed(followed) }, event: wsm.WorkspaceEventDeployed, words: "deployed: its change is merged and, where its repository's deploy is checked, the check approved it."},
-		{name: "a close", edge: func(s *Service) { s.Closed(wsm.Workspace{ID: followed}, wsm.HowClosed) }, event: wsm.WorkspaceEventClosed, words: "closed."},
-		{name: "a kill", edge: func(s *Service) { s.Closed(wsm.Workspace{ID: followed}, wsm.HowKilled) }, event: wsm.WorkspaceEventClosed,
+		{name: "a close", edge: func(s *Service) { s.Closed(wsm.Workspace{ID: followed}, wsm.HowClosed) }, event: wsm.WorkspaceEventFinished, words: "closed."},
+		{name: "a kill", edge: func(s *Service) { s.Closed(wsm.Workspace{ID: followed}, wsm.HowKilled) }, event: wsm.WorkspaceEventFinished,
 			words: "was killed: its session was force-stopped, and its worktree, branch and records are kept."},
-		{name: "a nuke", edge: func(s *Service) { s.Closed(wsm.Workspace{ID: followed}, wsm.HowNuked) }, event: wsm.WorkspaceEventClosed,
+		{name: "a nuke", edge: func(s *Service) { s.Closed(wsm.Workspace{ID: followed}, wsm.HowNuked) }, event: wsm.WorkspaceEventFinished,
 			words: "was nuked: its worktree, branch and record are destroyed"},
 		{name: "a deploy the lead approved", edge: func(s *Service) {
 			s.DeployJudged(merge.DeployJudgment{Repo: "repo", Landed: []ids.WorkspaceID{followed}, Approved: true, Outcome: "approved"})
@@ -397,7 +397,7 @@ func TestStatusWordsStatesTheStatus(t *testing.T) {
 	ownerRef := &workspacev1.WorkspaceRef{Id: "ws-owner", Dir: "/wt/owner"}
 	into := &agentreplv1.WorkspaceStatusMergeTarget{Target: &agentreplv1.WorkspaceStatusMergeTarget_Workspace{Workspace: &agentreplv1.WorkspaceStatusMergeTargetWorkspace{
 		Workspace: ownerRef}}}
-	closed := &agentreplv1.WorkspaceStatusStanding{Standing: &agentreplv1.WorkspaceStatusStanding_Closed{Closed: &agentreplv1.WorkspaceStatusClosed{}}}
+	closed := &agentreplv1.WorkspaceStatusStanding{Standing: &agentreplv1.WorkspaceStatusStanding_Finished{Closed: &agentreplv1.WorkspaceStatusFinished{}}}
 	tests := []struct {
 		name   string
 		status func() *agentreplv1.WorkspaceStatus
@@ -451,13 +451,13 @@ func TestANewEdgeSupersedesTheSubscribersUntoldNoticeAndSaysItsChangesFirst(t *t
 func TestTheSupersedingNoticeCarriesTheStatusAsItNowStands(t *testing.T) {
 	// Arrange: the workspace ran a turn, then closed.
 	f := newFixture()
-	f.subs.subs = []wsm.WorkspaceSubscription{subscribed(watcherA, wsm.WorkspaceEventTurnStarted, wsm.WorkspaceEventClosed)}
+	f.subs.subs = []wsm.WorkspaceSubscription{subscribed(watcherA, wsm.WorkspaceEventTurnStarted, wsm.WorkspaceEventFinished)}
 	reads := 0
 	f.status = func() *agentreplv1.WorkspaceStatus {
 		reads++
 		st := idleStatus()
 		if reads > 1 {
-			st.Standing = &agentreplv1.WorkspaceStatusStanding{Standing: &agentreplv1.WorkspaceStatusStanding_Closed{Closed: &agentreplv1.WorkspaceStatusClosed{}}}
+			st.Standing = &agentreplv1.WorkspaceStatusStanding{Standing: &agentreplv1.WorkspaceStatusStanding_Finished{Closed: &agentreplv1.WorkspaceStatusFinished{}}}
 		}
 		return st
 	}
@@ -539,8 +539,8 @@ func TestEventSentencePanicsOnAPullRequestMismatchedToItsEvent(t *testing.T) {
 		{name: "another event naming a pull request", event: wsm.WorkspaceEventTurnEnded, pr: pr},
 		{name: "an event that carries no detail told with one", event: wsm.WorkspaceEventTurnEnded, detail: "surprise"},
 		{name: "a cold gate told with a detail", event: wsm.WorkspaceEventColdGated, detail: "surprise"},
-		{name: "a close told with no how", event: wsm.WorkspaceEventClosed},
-		{name: "a close told with a how no close has", event: wsm.WorkspaceEventClosed, detail: "vanished"},
+		{name: "a close told with no how", event: wsm.WorkspaceEventFinished},
+		{name: "a close told with a how no close has", event: wsm.WorkspaceEventFinished, detail: "vanished"},
 		{name: "an eviction told with no reason", event: wsm.WorkspaceEventEvicted},
 	}
 	for _, tt := range tests {
@@ -563,7 +563,7 @@ func TestEveryDeclaredWorkspaceNoticeEventHasItsStoreEvent(t *testing.T) {
 		agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_TURN_STARTED: wsm.WorkspaceEventTurnStarted,
 		agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_TURN_ENDED:   wsm.WorkspaceEventTurnEnded,
 		agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_NEEDS_INPUT:  wsm.WorkspaceEventNeedsInput,
-		agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_CLOSED:       wsm.WorkspaceEventClosed,
+		agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_FINISHED:       wsm.WorkspaceEventFinished,
 		agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_PULL_REQUEST: wsm.WorkspaceEventPullRequest,
 		agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_DEPLOYED:     wsm.WorkspaceEventDeployed,
 		agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_EVICTED:      wsm.WorkspaceEventEvicted,
@@ -599,7 +599,7 @@ func TestTheLifecycleBundleIsWhatASubscriptionNamingNoEventsHolds(t *testing.T) 
 		bundle = agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_LIFECYCLE
 		turn   = agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_TURN_ENDED
 	)
-	lifecycle := wsm.NewWorkspaceEvents(wsm.WorkspaceEventClosed, wsm.WorkspaceEventDeployed, wsm.WorkspaceEventEvicted, wsm.WorkspaceEventColdGated)
+	lifecycle := wsm.NewWorkspaceEvents(wsm.WorkspaceEventFinished, wsm.WorkspaceEventDeployed, wsm.WorkspaceEventEvicted, wsm.WorkspaceEventColdGated)
 	tests := []struct {
 		name   string
 		events []agentreplv1.WorkspaceNoticeEvent
@@ -647,9 +647,9 @@ func TestANoticeHeadlineSaysHowACloseEndedAndWhetherADeployFailed(t *testing.T) 
 		detail string
 		want   string
 	}{
-		{name: "a close", event: wsm.WorkspaceEventClosed, detail: "closed", want: "workspace `followed`: closed"},
-		{name: "a kill", event: wsm.WorkspaceEventClosed, detail: "killed", want: "workspace `followed`: killed"},
-		{name: "a nuke", event: wsm.WorkspaceEventClosed, detail: "nuked", want: "workspace `followed`: nuked"},
+		{name: "a close", event: wsm.WorkspaceEventFinished, detail: "closed", want: "workspace `followed`: closed"},
+		{name: "a kill", event: wsm.WorkspaceEventFinished, detail: "killed", want: "workspace `followed`: killed"},
+		{name: "a nuke", event: wsm.WorkspaceEventFinished, detail: "nuked", want: "workspace `followed`: nuked"},
 		{name: "a deploy whose build runs", event: wsm.WorkspaceEventDeployed, want: "workspace `followed`: deployed"},
 		{name: "a deploy that failed", event: wsm.WorkspaceEventDeployed, detail: "the build failed", want: "workspace `followed`: deploy failed"},
 		{name: "a cold gate", event: wsm.WorkspaceEventColdGated, want: "workspace `followed`: cold gated"},
@@ -977,7 +977,7 @@ func TestTheVerdictOnAJudgedLandingIsToldToWhoeverFollowsItsDeployedChange(t *te
 		{name: "an explicit subscriber to deployed is told at the verdict", approved: true, outcome: "approved",
 			events: wsm.NewWorkspaceEvents(wsm.WorkspaceEventDeployed), want: briefText + "workspace `followed`: deployed|"},
 		{name: "an explicit subscriber to something else is told nothing", approved: true, outcome: "approved",
-			events: wsm.NewWorkspaceEvents(wsm.WorkspaceEventClosed)},
+			events: wsm.NewWorkspaceEvents(wsm.WorkspaceEventFinished)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

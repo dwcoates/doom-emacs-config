@@ -376,7 +376,7 @@ func childMenu(children []ClosedChild) *frontendv1.TopbarTitleChildMenu {
 	for _, child := range children {
 		item := &frontendv1.TopbarTitleChildMenuItem{
 			Name:   &frontendv1.TopbarTitleChildMenuItemName{Text: child.Name},
-			Badge:  &frontendv1.TopbarTitleChildMenuItemBadge{Standing: &frontendv1.TopbarTitleChildMenuItemBadge_Closed{Closed: &frontendv1.TopbarTitleChildMenuItemBadgeClosed{}}},
+			Badge:  &frontendv1.TopbarTitleChildMenuItemBadge{Standing: &frontendv1.TopbarTitleChildMenuItemBadge_Finished{Finished: &frontendv1.TopbarTitleChildMenuItemBadgeFinished{}}},
 			Select: &frontendv1.TopbarTitleChildMenuItemSelect{Target: child.Ref},
 		}
 		if child.Merged {

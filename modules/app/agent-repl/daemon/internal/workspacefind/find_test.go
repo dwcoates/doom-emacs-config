@@ -58,10 +58,10 @@ func fixture() Records {
 	open := record("open", "footer-fix", doom, 0)
 	open.LastActivityAt = ptr(at(9))
 	closed := record("closed", "topbar-title", doom, 2)
-	closed.Closed = true
-	closed.Closure = &wsm.Closure{At: at(4), By: wsm.CloseByUser}
+	closed.Finished = true
+	closed.Finish = &wsm.Finish{At: at(4), By: wsm.FinishByUser}
 	landed := record("landed", "store-prune", other, 5)
-	landed.Closed = true
+	landed.Finished = true
 	landed.MergedAt = ptr(at(6))
 	creator := wsm.WorkspaceID("open")
 	landed.RequestedBy = &creator
@@ -150,7 +150,7 @@ func TestFindNarrowsByEveryCriterion(t *testing.T) {
 func TestFindEndedSinceDropsACloseWithNoRecordedInstant(t *testing.T) {
 	// Arrange: a workspace a build before close records closed.
 	records := fixture()
-	records.Workspaces[1].Closure = nil
+	records.Workspaces[1].Finish = nil
 
 	// Act
 	got, err := Find(records, Query{EndedSince: ptr(at(0))})
@@ -266,7 +266,7 @@ func TestLastActiveAtIsTheLatestEdge(t *testing.T) {
 			w.LastActivityAt = ptr(at(3))
 			w.LastTurnEndedAt = ptr(at(4))
 		}, want: at(4)},
-		{name: "a close", edit: func(w *wsm.Workspace) { w.Closure = &wsm.Closure{At: at(5)} }, want: at(5)},
+		{name: "a close", edit: func(w *wsm.Workspace) { w.Finish = &wsm.Finish{At: at(5)} }, want: at(5)},
 		{name: "a landing", edit: func(w *wsm.Workspace) { w.MergedAt = ptr(at(6)) }, want: at(6)},
 	}
 	for _, tt := range tests {

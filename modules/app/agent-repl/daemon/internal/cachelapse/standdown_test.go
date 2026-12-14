@@ -129,8 +129,8 @@ func TestEachOwnerIsGivenByWhyNoBeatIsOwed(t *testing.T) {
 		}, want: ownerCold},
 		{name: "a closed workspace whose last beat is spent", arrange: func(h *harness) {
 			rec := idleWarm()
-			rec.Closed = true
-			rec.Closure = &wsm.Closure{At: now.Add(-3 * time.Hour)}
+			rec.Finished = true
+			rec.Finish = &wsm.Finish{At: now.Add(-3 * time.Hour)}
 			h.db.records[theWorkspace] = rec
 		}, want: ownerCold},
 		{name: "a session idle past the cutoff before its beat", arrange: func(h *harness) {
@@ -915,8 +915,8 @@ func TestClosingAWorkspaceInRemoteControlStandsNothingDown(t *testing.T) {
 	// Arrange: closed now, its cache warm, no resource allocation holding it,
 	// and remote control on, as a workspace's mode stands by default.
 	rec := warm()
-	rec.Closed = true
-	rec.Closure = &wsm.Closure{At: now}
+	rec.Finished = true
+	rec.Finish = &wsm.Finish{At: now}
 	h := newHarness(t, rec)
 	h.hold = func(ids.WorkspaceID) wsm.ShimHold { return wsm.ShimHold{} }
 	h.db.remote = map[ids.WorkspaceID]bool{theWorkspace: true}
@@ -941,8 +941,8 @@ func TestAClosedWorkspacesSessionIsParkedAtOnceAndOwesOneLastBeat(t *testing.T) 
 	// Arrange: closed now, its cache warm from a turn ten minutes ago, and no
 	// resource allocation holding it, as the roster says of a closed workspace.
 	rec := warm()
-	rec.Closed = true
-	rec.Closure = &wsm.Closure{At: now}
+	rec.Finished = true
+	rec.Finish = &wsm.Finish{At: now}
 	h := newHarness(t, rec)
 	h.hold = func(ids.WorkspaceID) wsm.ShimHold { return wsm.ShimHold{} }
 

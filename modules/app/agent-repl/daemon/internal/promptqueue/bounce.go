@@ -576,7 +576,7 @@ func (q *queue) decideDeparture(ws ids.WorkspaceID, departed Watcher, departure 
 			log.Error(opBounce, "the shim departed under a registered bounce and its workspace could not be read; the bounce is failed rather than left waiting",
 				dlog.Merge(fields, dlog.Context{"cause": recordErr.Error()}))
 			unregister = fmt.Errorf("bounce %q: read the workspace after its shim departed: %w", ws, recordErr)
-		case record.Closed:
+		case record.Finished:
 			fields["why"] = "the workspace is closed"
 			unregister = bounce.ErrUnregistered
 		}
@@ -639,7 +639,7 @@ func (q *queue) reviveAfterDeath(ws ids.WorkspaceID, state *wsState, record wsm.
 	case recordErr != nil:
 		log.Error(opRevive, "the shim died and its workspace could not be read; its session is not brought back", dlog.Context{"cause": recordErr.Error()})
 		return
-	case record.Closed:
+	case record.Finished:
 		log.Debug(opRevive, "the shim of a closed workspace died; nothing is brought back", nil)
 		return
 	}

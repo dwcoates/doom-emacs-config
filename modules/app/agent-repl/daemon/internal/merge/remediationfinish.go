@@ -990,7 +990,7 @@ func (o *orchestrator) closeRemediation(ctx context.Context, f wsm.RemediationFi
 	if err != nil {
 		return err
 	}
-	if record.Closed {
+	if record.Finished {
 		return nil
 	}
 	// THE DEPLOY MEDIATOR STAYS OPEN (owner ruling, 2026-11-17): warm, in
@@ -1003,7 +1003,7 @@ func (o *orchestrator) closeRemediation(ctx context.Context, f wsm.RemediationFi
 	if err := o.deps.DB.SetMergedAt(ctx, f.Workspace, o.deps.Now(), nil); err != nil {
 		return err
 	}
-	if err := o.deps.DB.MarkClosed(ctx, f.Workspace, wsm.Closure{At: o.deps.Now(), By: wsm.CloseByMerge}); err != nil {
+	if err := o.deps.DB.MarkFinished(ctx, f.Workspace, wsm.Finish{At: o.deps.Now(), By: wsm.FinishByMerge, Outcome: wsm.OutcomeLanded}); err != nil {
 		return err
 	}
 	main, err := o.deps.Git.MainWorktree(ctx, record.Dir)

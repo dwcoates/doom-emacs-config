@@ -154,8 +154,8 @@ func TestARefusedSubscriptionLinksNothing(t *testing.T) {
 	parent := testLinkedWorkspace(t, s)
 	child := testLinkedWorkspaceNamed(t, s, "child").ID
 	mustSetLink(t, s, child, ownedSet(followedPRURL, prKey))
-	if err := s.MarkClosed(context.Background(), parent.ID, Closure{At: instant, By: CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := s.MarkFinished(context.Background(), parent.ID, Finish{At: instant, By: FinishByUser}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 
 	// Act

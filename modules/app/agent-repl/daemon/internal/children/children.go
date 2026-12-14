@@ -208,7 +208,7 @@ func (t *Tracker) redrawSubscriptionsLocked(subscriber ids.WorkspaceID) {
 		}
 		open := footer.OpenChild{Ref: record.Ref(), Name: record.Name, Columns: t.columns[followed], OpenedAt: since}
 		switch m, marked := t.marks[followed]; {
-		case record.MergeSettled(), record.Closed:
+		case record.MergeSettled(), record.Finished:
 			open.Settled = true
 		case !marked:
 			continue
@@ -257,10 +257,10 @@ func (t *Tracker) SetRegistry(reg sidebar.Registry) {
 		if ok && prev.Parent != nil && (ws.Parent == nil || *ws.Parent != *prev.Parent) {
 			parents[*prev.Parent] = true
 		}
-		if t.openLocked(ws.ID) != !ws.Closed {
+		if t.openLocked(ws.ID) != !ws.Finished {
 			parents[ws.ID] = true
 		}
-		if ws.Closed {
+		if ws.Finished {
 			delete(t.followings, ws.ID)
 			closing = append(closing, ws.ID)
 		}
@@ -340,7 +340,7 @@ func (t *Tracker) SetSharedColumns(ws ids.WorkspaceID, columns topbar.SharedColu
 func (t *Tracker) openLocked(ws ids.WorkspaceID) bool {
 	record, ok := t.records[ws]
 	_, removed := t.removed[ws]
-	return ok && !removed && !record.Closed
+	return ok && !removed && !record.Finished
 }
 
 // forgetLocked drops what was last drawn and handed for PARENT, so its
@@ -403,7 +403,7 @@ func (t *Tracker) redrawLocked(parent ids.WorkspaceID) {
 		withholding := false
 		switch {
 		case removed:
-		case !child.Closed:
+		case !child.Finished:
 			row, ok := t.openChildLocked(child)
 			if !ok {
 				if !t.withheld[child.ID] {
@@ -453,8 +453,8 @@ func endedAt(child wsm.Workspace) time.Time {
 	switch {
 	case child.MergedAt != nil:
 		return *child.MergedAt
-	case child.Closure != nil:
-		return child.Closure.At
+	case child.Finish != nil:
+		return child.Finish.At
 	}
 	return time.Time{}
 }
@@ -476,7 +476,7 @@ func (t *Tracker) openChildLocked(child wsm.Workspace) (footer.OpenChild, bool) 
 // bubbleLocked is CHILD's bubble as it stands.
 func (t *Tracker) bubbleLocked(child wsm.Workspace) *frontendv1.FeedChild {
 	removedAt, removed := t.removed[child.ID]
-	open := !child.Closed && !removed
+	open := !child.Finished && !removed
 	head := &frontendv1.FeedChildHead{
 		Name:     &frontendv1.FeedChildName{Text: child.Name},
 		Standing: t.standingLocked(child, removed, removedAt),
@@ -517,8 +517,8 @@ func (t *Tracker) standingLocked(child wsm.Workspace, removed bool, removedAt ti
 		return &frontendv1.FeedChildStanding{Standing: &frontendv1.FeedChildStanding_Removed{Removed: &frontendv1.FeedChildStandingRemoved{RemovedAtMs: removedAt.UnixMilli()}}}
 	case child.MergeSettled():
 		return &frontendv1.FeedChildStanding{Standing: &frontendv1.FeedChildStanding_Merged{Merged: &frontendv1.FeedChildStandingMerged{}}}
-	case child.Closed:
-		return &frontendv1.FeedChildStanding{Standing: &frontendv1.FeedChildStanding_Closed{Closed: &frontendv1.FeedChildStandingClosed{}}}
+	case child.Finished:
+		return &frontendv1.FeedChildStanding{Standing: &frontendv1.FeedChildStanding_Finished{Finished: &frontendv1.FeedChildStandingFinished{}}}
 	}
 	switch t.marks[child.ID].Arm {
 	case "merging":

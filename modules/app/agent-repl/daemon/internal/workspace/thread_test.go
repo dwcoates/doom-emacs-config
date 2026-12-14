@@ -405,7 +405,7 @@ func heldThread(t *testing.T, f *fixture, closed bool) wsm.Workspace {
 		t.Fatalf("CreateThread: %v", err)
 	}
 	if closed {
-		record.Closed = true
+		record.Finished = true
 		f.db.with(record)
 	}
 	return record
@@ -437,7 +437,7 @@ func TestReRegisteringAClosedThreadReopensIt(t *testing.T) {
 	again, err := f.verbs.Register(context.Background(), thread.Dir, wsm.RegisterFacts{})
 
 	// Assert
-	if err != nil || again.Closed {
+	if err != nil || again.Finished {
 		t.Fatalf("Register = %+v, %v, want the thread re-opened", again, err)
 	}
 }

@@ -32,7 +32,7 @@ func leadIn(t *testing.T, h *harness, ws ids.WorkspaceID, closed bool) {
 	t.Helper()
 	ctx := context.Background()
 	h.db.mu.Lock()
-	h.db.workspaces[ws] = wsm.Workspace{ID: ws, Name: wsm.MergeQueueLeadName, Repo: theRepository, Closed: closed}
+	h.db.workspaces[ws] = wsm.Workspace{ID: ws, Name: wsm.MergeQueueLeadName, Repo: theRepository, Finished: closed}
 	h.db.mu.Unlock()
 	if err := h.db.RecordMergeQueueLead(ctx, deployCheckKey(h), ws); err != nil {
 		t.Fatal(err)
@@ -431,8 +431,8 @@ func TestTheStandingFixerStaysOpenAfterItsFixDeploys(t *testing.T) {
 	h.db.mu.Lock()
 	record := h.db.workspaces["ws-fixer"]
 	h.db.mu.Unlock()
-	if err != nil || record.Closed {
-		t.Fatalf("closeRemediation = %v, closed %v; want the fixer left open", err, record.Closed)
+	if err != nil || record.Finished {
+		t.Fatalf("closeRemediation = %v, closed %v; want the fixer left open", err, record.Finished)
 	}
 	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opRemediationFinish,
 		Message: "the landed fix deployed; the merge queue lead stays open for the next brief"}); !ok {

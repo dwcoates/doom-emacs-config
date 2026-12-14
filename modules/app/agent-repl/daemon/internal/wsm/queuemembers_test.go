@@ -206,8 +206,8 @@ func TestLeavingTheQueue(t *testing.T) {
 			if err := s.RemoveMergeQueueEntry(context.Background(), f.repo, f.child.ID, "evicted"); err != nil {
 				t.Fatalf("RemoveMergeQueueEntry: %v", err)
 			}
-			if err := s.MarkClosed(context.Background(), f.child.ID, Closure{At: instant, By: CloseByUser}); err != nil {
-				t.Fatalf("MarkClosed: %v", err)
+			if err := s.MarkFinished(context.Background(), f.child.ID, Finish{At: instant, By: FinishByUser}); err != nil {
+				t.Fatalf("MarkFinished: %v", err)
 			}
 		}},
 	}

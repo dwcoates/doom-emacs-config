@@ -100,9 +100,9 @@ func TestAWithdrawnStandingCloseIsNotCarriedOut(t *testing.T) {
 	f := newRetargetFamily(t, harness.Opts{}, nil)
 	settleParentNotice(t, f, "created-notice", 1)
 	standParentClose(t, f)
-	withdrawn, err := f.d.Client().WithdrawWorkspaceClose(f.d.Ctx(), connect.NewRequest(&agentreplv1.WithdrawWorkspaceCloseRequest{Requester: harness.User(), Workspace: f.parent}))
+	withdrawn, err := f.d.Client().WithdrawWorkspaceFinish(f.d.Ctx(), connect.NewRequest(&agentreplv1.WithdrawWorkspaceFinishRequest{Requester: harness.User(), Workspace: f.parent}))
 	if err != nil || withdrawn.Msg.GetSuccess().GetWithdrawn() == nil {
-		t.Fatalf("WithdrawWorkspaceClose = (%v, %v), want withdrawn", withdrawn, err)
+		t.Fatalf("WithdrawWorkspaceFinish = (%v, %v), want withdrawn", withdrawn, err)
 	}
 
 	// Act

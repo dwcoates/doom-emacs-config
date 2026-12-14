@@ -40,7 +40,7 @@ func uncasedArms(empty proto.Message, oneof string, cased []proto.Message) []pro
 }
 
 func TestUncasedArms(t *testing.T) {
-	closed := &agentreplv1.SetWorkspaceOneShotError{Cause: &agentreplv1.SetWorkspaceOneShotError_Closed{Closed: &agentreplv1.SetWorkspaceOneShotClosed{}}}
+	closed := &agentreplv1.SetWorkspaceOneShotError{Cause: &agentreplv1.SetWorkspaceOneShotError_Finished{Closed: &agentreplv1.SetWorkspaceOneShotFinished{}}}
 	all := make([]proto.Message, 0, len(oneShotRefusalCases))
 	for _, tt := range oneShotRefusalCases {
 		all = append(all, tt.err)
@@ -164,7 +164,7 @@ func TestArmed(t *testing.T) {
 		want  proto.Message
 	}{
 		{name: "a nil value sets an empty arm", arm: "closed",
-			want: &agentreplv1.SetWorkspaceOneShotError{Cause: &agentreplv1.SetWorkspaceOneShotError_Closed{Closed: &agentreplv1.SetWorkspaceOneShotClosed{}}}},
+			want: &agentreplv1.SetWorkspaceOneShotError{Cause: &agentreplv1.SetWorkspaceOneShotError_Finished{Closed: &agentreplv1.SetWorkspaceOneShotFinished{}}}},
 		{name: "a value is set as the arm", arm: "workspace_ref_mismatch", value: &agentreplv1.SetWorkspaceOneShotWorkspaceRefMismatch{RegistryDir: "/w"},
 			want: &agentreplv1.SetWorkspaceOneShotError{Cause: &agentreplv1.SetWorkspaceOneShotError_WorkspaceRefMismatch{WorkspaceRefMismatch: &agentreplv1.SetWorkspaceOneShotWorkspaceRefMismatch{RegistryDir: "/w"}}}},
 	}
@@ -298,7 +298,7 @@ func TestArmVariants(t *testing.T) {
 		md   protoreflect.MessageDescriptor
 		want int
 	}{
-		{name: "a message with no oneof is one empty variant", md: (&agentreplv1.SetWorkspaceOneShotClosed{}).ProtoReflect().Descriptor(), want: 1},
+		{name: "a message with no oneof is one empty variant", md: (&agentreplv1.SetWorkspaceOneShotFinished{}).ProtoReflect().Descriptor(), want: 1},
 		{name: "each arm of a oneof is a variant", md: (&agentreplv1.SetWorkspaceOneShotError{}).ProtoReflect().Descriptor(), want: 6},
 		{name: "a nested oneof is enumerated within its arm", md: (&agentreplv1.SetWorkspaceBackloggedError{}).ProtoReflect().Descriptor(), want: 6 + 3},
 		{name: "a singular field's oneof is enumerated", md: (&agentreplv1.CommentOnPullRequestNotPosted{}).ProtoReflect().Descriptor(), want: 5},

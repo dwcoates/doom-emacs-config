@@ -795,7 +795,7 @@ func TestRunArmsEveryWorkspacesBeatAtTheStart(t *testing.T) {
 
 func TestScheduleBeatsAWorkspaceWithAMergeQueued(t *testing.T) {
 	spentClose := closed()
-	spentClose.Closure = &wsm.Closure{At: now.Add(-time.Hour)}
+	spentClose.Finish = &wsm.Finish{At: now.Add(-time.Hour)}
 	tests := []struct {
 		name string
 		rec  wsm.Workspace
@@ -825,7 +825,7 @@ func TestScheduleBeatsAWorkspaceWithAMergeQueued(t *testing.T) {
 // Keeper restores it before each beat its queued entry is still owed.
 func TestScheduleArmsTheRestoreOfAParkedWorkspaceWithAMergeQueued(t *testing.T) {
 	spentClose := closed()
-	spentClose.Closure = &wsm.Closure{At: now.Add(-time.Hour)}
+	spentClose.Finish = &wsm.Finish{At: now.Add(-time.Hour)}
 	tests := []struct {
 		name string
 		rec  wsm.Workspace

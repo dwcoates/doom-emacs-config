@@ -2150,9 +2150,10 @@ func validateOpenInEditorRequest(req *agentreplv1.OpenInEditorRequest) *connect.
 	return nil
 }
 
-// validateFinishWorkspaceRequest is FinishWorkspaceRequest's base function: the
-// workspace's ref, its requester and, when it names one, its placement. Only
-// a finish through the queue needs a placement, and only the workspace's
+// validateFinishWorkspaceRequest is FinishWorkspaceRequest's base function:
+// the workspace's ref, its requester and its outcome, which is required; for
+// a landing, its placement when it names one and its version increment. Only
+// a landing through the queue needs a placement, and only the workspace's
 // recorded role says whether it lands directly, so the requirement is the
 // queue branch's (validateQueuedFinishPlacement).
 func validateFinishWorkspaceRequest(req *agentreplv1.FinishWorkspaceRequest) *connect.Error {
@@ -2162,23 +2163,30 @@ func validateFinishWorkspaceRequest(req *agentreplv1.FinishWorkspaceRequest) *co
 	if err := validateWorkspaceRequester("requester", req.GetRequester()); err != nil {
 		return err
 	}
-	if p := req.GetPlacement(); p != nil {
-		if err := validateMergeQueuePlacement("placement", p); err != nil {
+	switch req.GetOutcome().(type) {
+	case *agentreplv1.FinishWorkspaceRequest_Land:
+		land := req.GetLand()
+		if p := land.GetPlacement(); p != nil {
+			if err := validateMergeQueuePlacement("land.placement", p); err != nil {
+				return err
+			}
+		}
+		if err := validateMergeWorkspaceVersionIncrement("land.version_increment", land.GetVersionIncrement()); err != nil {
 			return err
 		}
-	}
-	if err := validateMergeWorkspaceVersionIncrement("version_increment", req.GetVersionIncrement()); err != nil {
-		return err
+	case *agentreplv1.FinishWorkspaceRequest_Delivered, *agentreplv1.FinishWorkspaceRequest_Abandoned:
+	default:
+		return invalid("outcome", "a finish names how the work ended: land, delivered or abandoned")
 	}
 	return nil
 }
 
-// validateQueuedFinishPlacement refuses a finish through the queue that names
+// validateQueuedFinishPlacement refuses a landing through the queue that names
 // no placement: where it joins the line is the asker's to say
-// (FinishWorkspaceRequest.placement). A direct landing never reads one.
-func validateQueuedFinishPlacement(req *agentreplv1.FinishWorkspaceRequest) *connect.Error {
+// (FinishWorkspaceLand.placement). A direct landing never reads one.
+func validateQueuedFinishPlacement(req *agentreplv1.FinishWorkspaceLand) *connect.Error {
 	if req.GetPlacement() == nil {
-		return invalid("placement", "a finish through the merge queue names its placement (back, front or behind)")
+		return invalid("land.placement", "a landing through the merge queue names its placement (back, front or behind)")
 	}
 	return nil
 }

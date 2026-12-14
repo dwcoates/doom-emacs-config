@@ -329,7 +329,7 @@ type harness struct {
 	homeEnsures       atomic.Int64
 	homeEnsureErr     error
 	mainEnsuresAtHome int64
-	// nukeFinishes counts the boot's FinishOwedNukes calls; finishNukes, when
+	// nukeFinishes counts the boot's FinishOwedPurges calls; finishNukes, when
 	// set, is what each does, and nukeFinishErr is what they answer.
 	nukeFinishes  atomic.Int64
 	finishNukes   func(ctx context.Context)
@@ -491,7 +491,7 @@ func newHarnessOn(t *testing.T, onFile bool, adjust ...func(*Deps, *harness)) *h
 			h.threadOpens.Add(1)
 			return h.threadOpenErr
 		},
-		FinishOwedNukes: func(ctx context.Context) error {
+		FinishOwedPurges: func(ctx context.Context) error {
 			h.nukeFinishes.Add(1)
 			if h.finishNukes != nil {
 				h.finishNukes(ctx)
@@ -535,7 +535,7 @@ func newHarnessOn(t *testing.T, onFile bool, adjust ...func(*Deps, *harness)) *h
 			if ws.Leads == wsm.SpaceRepository {
 				return false, nil
 			}
-			return false, db.MarkClosed(ctx, ws.ID, wsm.Closure{At: time.Now(), By: wsm.CloseByDaemon})
+			return false, db.MarkFinished(ctx, ws.ID, wsm.Finish{At: time.Now(), By: wsm.FinishByDaemon})
 		},
 		Layout:     layout,
 		DB:         db,

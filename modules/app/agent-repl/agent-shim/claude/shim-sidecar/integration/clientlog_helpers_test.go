@@ -270,5 +270,5 @@ func (f *fakeClientLog) awaitRequest(ctx context.Context, match func(*agentreplv
 // workspaces stream ROSTER.
 func firstPush(roster *frontendv1.WorkspaceRoster) *frontendv1.RosterPush {
 	return &frontendv1.RosterPush{Revision: 1, Workspaces: roster,
-		RecentlyMerged: &frontendv1.RosterMergedSection{}, Closed: &frontendv1.RosterClosedRows{}}
+		RecentlyMerged: &frontendv1.RosterMergedSection{}, Closed: &frontendv1.RosterFinishedRows{}}
 }

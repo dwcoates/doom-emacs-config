@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	conversationv1 "agentrepl/proto/conversation/v1"
@@ -396,24 +397,35 @@ func (f *verbsForwarder) retireIntakeAtTurnEnd(ctx context.Context, ws ids.Works
 	return verbs.RetireIntakeAtTurnEnd(ctx, ws)
 }
 
-// reconsiderCloseRequest is the standing closes' judgment of one workspace's
-// request (workspace.StandingCloses), read out of the verbs, which are built
-// after the edges.
-func (f *verbsForwarder) reconsiderCloseRequest(ctx context.Context, ws ids.WorkspaceID) error {
-	verbs, err := f.bound("a standing close request was judged")
+// reconsiderFinishRequest is the standing finishes' judgment of one
+// workspace's request (workspace.StandingFinishes), read out of the verbs,
+// which are built after the edges.
+func (f *verbsForwarder) reconsiderFinishRequest(ctx context.Context, ws ids.WorkspaceID) error {
+	verbs, err := f.bound("a standing finish request was judged")
 	if err != nil {
 		return err
 	}
-	return verbs.ReconsiderCloseRequest(ctx, ws)
+	return verbs.ReconsiderFinishRequest(ctx, ws)
 }
 
-// reconsiderCloseRequests is the standing closes' judgment of every request.
-func (f *verbsForwarder) reconsiderCloseRequests(ctx context.Context) error {
-	verbs, err := f.bound("every standing close request was judged")
+// reconsiderFinishRequests is the standing finishes' judgment of every
+// request.
+func (f *verbsForwarder) reconsiderFinishRequests(ctx context.Context) error {
+	verbs, err := f.bound("every standing finish request was judged")
 	if err != nil {
 		return err
 	}
-	return verbs.ReconsiderCloseRequests(ctx)
+	return verbs.ReconsiderFinishRequests(ctx)
+}
+
+// purgeDue is the purger's pass over the finished workspaces
+// (workspace.Purger), read out of the verbs, which are built after the edges.
+func (f *verbsForwarder) purgeDue(ctx context.Context, now time.Time, skip func(ids.WorkspaceID) bool) (workspace.PurgePass, []workspace.PurgeFailure, error) {
+	verbs, err := f.bound("the finished workspaces were purged")
+	if err != nil {
+		return workspace.PurgePass{}, nil, err
+	}
+	return verbs.PurgeDue(ctx, now, skip)
 }
 
 // watcherHostVerbs are the workspace verbs the Watcher's host service drives
@@ -513,15 +525,17 @@ func (p productionChildren) Undo(ctx context.Context, ws ids.WorkspaceID) error 
 	if err != nil {
 		return err
 	}
-	return verbs.Nuke(ctx, ws)
+	return verbs.UndoCreation(ctx, ws)
 }
 
+// Close finishes a folded child as abandoned: another child took over its
+// work, which the find answers as folded (production_children.folded_into).
 func (p productionChildren) Close(ctx context.Context, ws ids.WorkspaceID) error {
-	verbs, err := p.f.bound("the repository lead closed a folded child")
+	verbs, err := p.f.bound("the repository lead finished a folded child")
 	if err != nil {
 		return err
 	}
-	return verbs.Close(ctx, ws, wsm.CloseByDaemon)
+	return verbs.Finish(ctx, ws, wsm.FinishByDaemon, wsm.OutcomeAbandoned)
 }
 
 func (d deployChecks) Reopen(ctx context.Context, ws ids.WorkspaceID) error {
@@ -530,17 +544,6 @@ func (d deployChecks) Reopen(ctx context.Context, ws ids.WorkspaceID) error {
 		return err
 	}
 	return verbs.Open(ctx, ws, nil)
-}
-
-func (d deployChecks) CloseSelf(ctx context.Context, ws ids.WorkspaceID) (bool, error) {
-	verbs, err := d.f.bound("the merge queue closed a deploy check workspace")
-	if err != nil {
-		return false, err
-	}
-	// A CLOSE SOMETHING ELSE BLOCKS STANDS, and the standing closes carry it
-	// out; what it waits on is the footer's and the workspace's status's.
-	later, _, err := verbs.CloseSelf(ctx, ws)
-	return later, err
 }
 
 func (d deployChecks) Refresh(ctx context.Context, ws ids.WorkspaceID) error {

@@ -23,7 +23,7 @@ func TestCloseSucceedsOnAQuietWorkspace(t *testing.T) {
 	f.workspace("w1", t.TempDir())
 
 	// Act.
-	if err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser); err != nil {
+	if err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
 
@@ -36,10 +36,10 @@ func TestCloseSucceedsOnAQuietWorkspace(t *testing.T) {
 func TestCloseRecordsWhoAskedForIt(t *testing.T) {
 	tests := []struct {
 		name string
-		by   wsm.CloseCause
+		by   wsm.FinishCause
 	}{
-		{name: "the user's close", by: wsm.CloseByUser},
-		{name: "an agent's close", by: wsm.CloseByAgent},
+		{name: "the user's close", by: wsm.FinishByUser},
+		{name: "an agent's close", by: wsm.FinishByAgent},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -71,7 +71,7 @@ func TestCloseInterruptsATurnInFlightThenCloses(t *testing.T) {
 	runningTurn(f, 0)
 
 	// Act.
-	err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+	err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser)
 
 	// Assert: the turn is stopped ahead of the close, which is not refused.
 	if err != nil {
@@ -105,7 +105,7 @@ func TestCloseLeavesATurnAloneWhenSomethingElseBlocksIt(t *testing.T) {
 			f.running.Turn = &turn
 
 			// Act.
-			err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+			err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser)
 
 			// Assert.
 			if err == nil || !isCloseRefusal(err) {
@@ -134,7 +134,7 @@ func TestACloseWhoseInterruptFailsClosesNothing(t *testing.T) {
 	f.shim.killTurnErr = errors.New("shim unreachable")
 
 	// Act.
-	err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+	err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser)
 
 	// Assert.
 	if err == nil {
@@ -157,7 +157,7 @@ func TestCloseRefusesLiveDetachedWork(t *testing.T) {
 	}
 
 	// Act.
-	err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+	err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser)
 
 	// Assert.
 	asRefusal(t, err, "blocked")
@@ -173,7 +173,7 @@ func TestCloseRefusesHeldPrompts(t *testing.T) {
 	f.db.held["w1"] = []wsm.HeldPrompt{{Workspace: "w1", Turn: "t1"}}
 
 	// Act.
-	err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+	err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser)
 
 	// Assert.
 	asRefusal(t, err, "blocked")
@@ -193,7 +193,7 @@ func TestCloseRefusesALiveDetachedShellWithNoTurnOpen(t *testing.T) {
 	f.running.LiveWork = sessionwatcher.LiveWorkSet{Shells: []*conversationv1.DetachedWorkId{{Value: "work-close-1"}}}
 
 	// Act.
-	err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+	err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser)
 
 	// Assert.
 	asRefusal(t, err, "blocked")
@@ -225,7 +225,7 @@ func TestCloseIsNotBlockedByHoldsTheHeldSectionDoesNotDraw(t *testing.T) {
 			f.db.held["w1"] = []wsm.HeldPrompt{tt.hold}
 
 			// Act.
-			err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+			err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser)
 
 			// Assert.
 			if err != nil {
@@ -243,7 +243,7 @@ func TestCloseIsAllowedWithAStandingColdGate(t *testing.T) {
 	f.footer.coldGates["w1"] = footer.ColdGate{Standing: true}
 
 	// Act.
-	err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+	err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser)
 
 	// Assert.
 	if err != nil {
@@ -258,7 +258,7 @@ func TestCloseIsAllowedWithAFinishedMerge(t *testing.T) {
 	f.merge.facts["w1"] = footer.MergeFacts{State: "merged"}
 
 	// Act.
-	err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+	err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser)
 
 	// Assert.
 	if err != nil {
@@ -273,7 +273,7 @@ func TestCloseIsAllowedWithNoLiveSession(t *testing.T) {
 	f.hasSession = false
 
 	// Act.
-	err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+	err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser)
 
 	// Assert.
 	if err != nil {
@@ -290,7 +290,7 @@ func TestCloseManifestsTheRefusalInTheFooter(t *testing.T) {
 	}
 
 	// Act.
-	_ = f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+	_ = f.verbs.Close(context.Background(), "w1", wsm.FinishByUser)
 
 	// Assert.
 	blocked := f.footer.closing["w1"]
@@ -305,7 +305,7 @@ func TestCloseRetiresTheFooterRefusalOnSuccess(t *testing.T) {
 	f.workspace("w1", t.TempDir())
 
 	// Act.
-	if err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser); err != nil {
+	if err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
 
@@ -321,7 +321,7 @@ func TestCloseEvictsTheWorkspaceLogSink(t *testing.T) {
 	ws := f.workspace("w1", t.TempDir())
 
 	// Act.
-	if err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser); err != nil {
+	if err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
 
@@ -338,7 +338,7 @@ func TestCloseLeavesTheSessionAlone(t *testing.T) {
 	f.fleet.live["w1"] = true
 
 	// Act.
-	if err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser); err != nil {
+	if err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
 
@@ -356,7 +356,7 @@ func TestCloseSucceedsWhenTheSinkEvictionFails(t *testing.T) {
 	f.log.evictErr = errors.New("the sink is already closed")
 
 	// Act.
-	err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+	err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser)
 
 	// Assert.
 	if err != nil {
@@ -377,7 +377,7 @@ func TestCloseRefusalIsNotLoggedAsAWarning(t *testing.T) {
 	}
 
 	// Act.
-	_ = f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+	_ = f.verbs.Close(context.Background(), "w1", wsm.FinishByUser)
 
 	// Assert.
 	for _, record := range f.log.logger.Records() {
@@ -394,7 +394,7 @@ func TestCloseRefusesAMergeWaitingInLine(t *testing.T) {
 	f.merge.facts["w1"] = footer.MergeFacts{State: "queued", Step: footer.StepEnqueued, QueuePlace: 2, QueueWaiting: 2}
 
 	// Act.
-	err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+	err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser)
 
 	// Assert.
 	asRefusal(t, err, "blocked")
@@ -410,7 +410,7 @@ func TestCloseAnswersAParentWithOpenChildren(t *testing.T) {
 	f.db.setClosedErr = errOpenChildren
 
 	// Act.
-	err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+	err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser)
 
 	// Assert.
 	requireFamilyAnswer(t, f, err, errOpenChildren, opClose)
@@ -470,8 +470,8 @@ func TestTellOwnedPullRequestsMerged(t *testing.T) {
 			if err != nil {
 				t.Fatalf("TellOwnedPullRequestsMerged: %v", err)
 			}
-			if f.db.closedFlags["w1"] || f.db.workspaces["w1"].CloseRequest != nil {
-				t.Fatalf("closed %v, close requested %v; want the workspace left open with no close request", f.db.closedFlags["w1"], f.db.workspaces["w1"].CloseRequest != nil)
+			if f.db.closedFlags["w1"] || f.db.workspaces["w1"].FinishRequest != nil {
+				t.Fatalf("closed %v, close requested %v; want the workspace left open with no close request", f.db.closedFlags["w1"], f.db.workspaces["w1"].FinishRequest != nil)
 			}
 			var told []string
 			for _, sub := range f.queue.submissions {
@@ -512,7 +512,7 @@ func TestCloseRefusesAWorkspaceWhoseMergeStandsOnItsQueueWithNoFacts(t *testing.
 		name  string
 		close func(f *fixture) error
 	}{
-		{name: "a close", close: func(f *fixture) error { return f.verbs.Close(context.Background(), "w1", wsm.CloseByUser) }},
+		{name: "a close", close: func(f *fixture) error { return f.verbs.Close(context.Background(), "w1", wsm.FinishByUser) }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -544,7 +544,7 @@ func TestCloseWhoseMergeQueuesCannotBeReadClosesNothing(t *testing.T) {
 	f.db.mergeQueuesErr = errors.New("database locked")
 
 	// Act.
-	err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+	err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser)
 
 	// Assert.
 	if err == nil || !strings.Contains(err.Error(), "database locked") {
@@ -567,15 +567,15 @@ func TestCloseWhoseMergeQueuesCannotBeReadClosesNothing(t *testing.T) {
 func TestCloseJudgesTheFamilyRuleOnlyForAnOpenWorkspacesGesture(t *testing.T) {
 	tests := []struct {
 		name      string
-		by        wsm.CloseCause
+		by        wsm.FinishCause
 		closed    bool
 		wantAsked bool
 	}{
-		{name: "the user's close", by: wsm.CloseByUser, wantAsked: true},
-		{name: "an agent's close", by: wsm.CloseByAgent, wantAsked: true},
-		{name: "a merge's close", by: wsm.CloseByMerge},
-		{name: "the daemon's close", by: wsm.CloseByDaemon},
-		{name: "a user's close of a closed workspace", by: wsm.CloseByUser, closed: true},
+		{name: "the user's close", by: wsm.FinishByUser, wantAsked: true},
+		{name: "an agent's close", by: wsm.FinishByAgent, wantAsked: true},
+		{name: "a merge's close", by: wsm.FinishByMerge},
+		{name: "the daemon's close", by: wsm.FinishByDaemon},
+		{name: "a user's close of a closed workspace", by: wsm.FinishByUser, closed: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -583,7 +583,7 @@ func TestCloseJudgesTheFamilyRuleOnlyForAnOpenWorkspacesGesture(t *testing.T) {
 			f := newFixture(t)
 			f.workspace("w1", t.TempDir())
 			ws := f.db.workspaces["w1"]
-			ws.Closed = tt.closed
+			ws.Finished = tt.closed
 			f.db.workspaces["w1"] = ws
 
 			// Act
@@ -607,7 +607,7 @@ func TestCloseRefusesAParentWithOpenChildrenBeforeItsWrite(t *testing.T) {
 	f.db.noOpenChildrenErr = errOpenChildren
 
 	// Act
-	err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+	err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser)
 
 	// Assert
 	requireFamilyAnswer(t, f, err, errOpenChildren, opClose)
@@ -623,7 +623,7 @@ func TestCloseFailsWhenItsOpenChildrenCannotBeRead(t *testing.T) {
 	f.db.noOpenChildrenErr = errors.New("db gone")
 
 	// Act
-	err := f.verbs.Close(context.Background(), "w1", wsm.CloseByUser)
+	err := f.verbs.Close(context.Background(), "w1", wsm.FinishByUser)
 
 	// Assert
 	if err == nil || isCloseRefusal(err) || len(f.db.closures["w1"]) != 0 {
@@ -680,8 +680,8 @@ func TestCloseSelfWithItsAskingTurnRunningStandsOnThatTurnAlone(t *testing.T) {
 	if err != nil || !later || waits != nil {
 		t.Fatalf("CloseSelf = %v, %+v, %v; want closes when the turn ends", later, waits, err)
 	}
-	request := f.db.workspaces["w1"].CloseRequest
-	if f.db.closedFlags["w1"] || request == nil || request.By != wsm.CloseByAgent {
+	request := f.db.workspaces["w1"].FinishRequest
+	if f.db.closedFlags["w1"] || request == nil || request.By != wsm.FinishByAgent {
 		t.Fatalf("closed %v, request %+v; want open with the agent's request standing", f.db.closedFlags["w1"], request)
 	}
 	if len(f.shim.killedTurns) != 0 {
@@ -704,7 +704,7 @@ func TestCloseSelfWithNoTurnRunningClosesNow(t *testing.T) {
 	if err != nil || later || waits != nil {
 		t.Fatalf("CloseSelf = %v, %+v, %v; want closed now", later, waits, err)
 	}
-	if closures := f.db.closures["w1"]; len(closures) != 1 || closures[0].By != wsm.CloseByAgent {
+	if closures := f.db.closures["w1"]; len(closures) != 1 || closures[0].By != wsm.FinishByAgent {
 		t.Fatalf("closures = %+v, want one by the agent", closures)
 	}
 }
@@ -742,8 +742,8 @@ func TestCloseSelfStandsOnEverythingButItsOwnTurn(t *testing.T) {
 				t.Fatalf("CloseSelf = %v, %+v, %v; want it to stand", later, waits, err)
 			}
 			tt.check(t, waits)
-			if f.db.workspaces["w1"].CloseRequest == nil || f.db.closedFlags["w1"] {
-				t.Fatalf("request %+v, closed %v; want standing and open", f.db.workspaces["w1"].CloseRequest, f.db.closedFlags["w1"])
+			if f.db.workspaces["w1"].FinishRequest == nil || f.db.closedFlags["w1"] {
+				t.Fatalf("request %+v, closed %v; want standing and open", f.db.workspaces["w1"].FinishRequest, f.db.closedFlags["w1"])
 			}
 			if blocked := f.footer.closing["w1"]; blocked == nil || !blocked.Standing {
 				t.Fatalf("footer = %+v, want the standing close waiting", blocked)
@@ -777,8 +777,8 @@ func TestCloseSelfFails(t *testing.T) {
 			if _, refused := AsRefusal(err); err == nil || refused {
 				t.Fatalf("CloseSelf = %v, want a hard failure", err)
 			}
-			if f.db.closedFlags["w1"] || f.db.workspaces["w1"].CloseRequest != nil || len(f.standingCloses.reconsidered) != 0 {
-				t.Fatalf("closed %v, request %+v, reconsidered %v; want nothing changed", f.db.closedFlags["w1"], f.db.workspaces["w1"].CloseRequest, f.standingCloses.reconsidered)
+			if f.db.closedFlags["w1"] || f.db.workspaces["w1"].FinishRequest != nil || len(f.standingCloses.reconsidered) != 0 {
+				t.Fatalf("closed %v, request %+v, reconsidered %v; want nothing changed", f.db.closedFlags["w1"], f.db.workspaces["w1"].FinishRequest, f.standingCloses.reconsidered)
 			}
 			if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "error", Operation: tt.operation, Message: tt.message}); !ok {
 				t.Errorf("no error record %q: %+v", tt.message, f.log.logger.Records())
@@ -792,7 +792,7 @@ func TestCloseQuietlyIsRefusedByATurnInFlight(t *testing.T) {
 	f := selfClosing(t)
 
 	// Act
-	err := f.verbs.(*verbs).closeQuietly(context.Background(), "w1", wsm.CloseByAgent)
+	err := f.verbs.(*verbs).closeQuietly(context.Background(), "w1", wsm.FinishByAgent)
 
 	// Assert
 	refusal := asRefusal(t, err, "blocked")

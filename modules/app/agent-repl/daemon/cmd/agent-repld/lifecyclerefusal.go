@@ -48,43 +48,21 @@ func describeOpenRefusal(ws string, e *agentreplv1.OpenWorkspaceError) (string, 
 	return "", undescribed("opening "+ws, e)
 }
 
-// describeCloseRefusal says in one plain sentence why WS was not closed.
-// Every CloseWorkspaceError arm has its own sentence.
-func describeCloseRefusal(ws string, e *agentreplv1.CloseWorkspaceError) (string, error) {
-	switch r := e.GetCause().(type) {
-	case *agentreplv1.CloseWorkspaceError_Blocked:
-		return fmt.Sprintf("%s has work in flight (%s); the footer shows what blocks the close", ws, r.Blocked.GetSummary()), nil
-	case *agentreplv1.CloseWorkspaceError_UnknownWorkspace:
-		return sayNoWorkspace(ws), nil
-	case *agentreplv1.CloseWorkspaceError_WorkspaceRefMismatch:
-		return sayLivesElsewhere(ws, r.WorkspaceRefMismatch.GetRegistryDir(), "the request"), nil
-	case *agentreplv1.CloseWorkspaceError_TransferringAway:
-		return sayHandedOver(ws, r.TransferringAway.GetAddress(), "close it again"), nil
-	case *agentreplv1.CloseWorkspaceError_NotYetAdopted:
-		return sayNotYetAdopted(ws, "close it again"), nil
-	case *agentreplv1.CloseWorkspaceError_HasOpenChildren:
-		return sayOpenChildren(ws, r.HasOpenChildren, "close it again"), nil
-	case *agentreplv1.CloseWorkspaceError_RepositoryLead:
-		return sayRepositoryLead(ws, "closed"), nil
-	}
-	return "", undescribed("closing "+ws, e)
-}
-
-// describeWithdrawCloseRefusal says in one plain sentence why WS's standing
-// close was not withdrawn. Every WithdrawWorkspaceCloseError arm has its own
+// describeWithdrawFinishRefusal says in one plain sentence why WS's standing
+// finish was not withdrawn. Every WithdrawWorkspaceFinishError arm has its own
 // sentence.
-func describeWithdrawCloseRefusal(ws string, e *agentreplv1.WithdrawWorkspaceCloseError) (string, error) {
+func describeWithdrawFinishRefusal(ws string, e *agentreplv1.WithdrawWorkspaceFinishError) (string, error) {
 	switch r := e.GetCause().(type) {
-	case *agentreplv1.WithdrawWorkspaceCloseError_UnknownWorkspace:
+	case *agentreplv1.WithdrawWorkspaceFinishError_UnknownWorkspace:
 		return sayNoWorkspace(ws), nil
-	case *agentreplv1.WithdrawWorkspaceCloseError_WorkspaceRefMismatch:
+	case *agentreplv1.WithdrawWorkspaceFinishError_WorkspaceRefMismatch:
 		return sayLivesElsewhere(ws, r.WorkspaceRefMismatch.GetRegistryDir(), "the request"), nil
-	case *agentreplv1.WithdrawWorkspaceCloseError_TransferringAway:
+	case *agentreplv1.WithdrawWorkspaceFinishError_TransferringAway:
 		return sayHandedOver(ws, r.TransferringAway.GetAddress(), "withdraw it again"), nil
-	case *agentreplv1.WithdrawWorkspaceCloseError_NotYetAdopted:
+	case *agentreplv1.WithdrawWorkspaceFinishError_NotYetAdopted:
 		return sayNotYetAdopted(ws, "withdraw it again"), nil
 	}
-	return "", undescribed("withdrawing the close of "+ws, e)
+	return "", undescribed("withdrawing the finish of "+ws, e)
 }
 
 // describeKillRefusal says in one plain sentence why WS was not killed. Every
@@ -99,10 +77,6 @@ func describeKillRefusal(ws string, e *agentreplv1.KillWorkspaceError) (string, 
 		return sayHandedOver(ws, r.TransferringAway.GetAddress(), "kill it again"), nil
 	case *agentreplv1.KillWorkspaceError_NotYetAdopted:
 		return sayNotYetAdopted(ws, "kill it again"), nil
-	case *agentreplv1.KillWorkspaceError_HasOpenChildren:
-		return sayOpenChildren(ws, r.HasOpenChildren, "kill it again"), nil
-	case *agentreplv1.KillWorkspaceError_RepositoryLead:
-		return sayRepositoryLead(ws, "killed"), nil
 	}
 	return "", undescribed("killing "+ws, e)
 }
@@ -193,7 +167,7 @@ func describeCompactRefusal(ws string, e *agentreplv1.CompactWorkspaceError) (st
 		return sayNoWorkspace(ws), nil
 	case *agentreplv1.CompactWorkspaceError_WorkspaceRefMismatch:
 		return sayLivesElsewhere(ws, r.WorkspaceRefMismatch.GetRegistryDir(), "the request"), nil
-	case *agentreplv1.CompactWorkspaceError_Closed:
+	case *agentreplv1.CompactWorkspaceError_Finished:
 		return fmt.Sprintf("%s is closed, so no session runs to compact", ws), nil
 	case *agentreplv1.CompactWorkspaceError_NoSession:
 		return fmt.Sprintf("%s has no session to compact", ws), nil
@@ -211,7 +185,7 @@ func describeSetWorkspaceModelRefusal(ws, model string, e *agentreplv1.SetWorksp
 		return sayNoWorkspace(ws), nil
 	case *agentreplv1.SetWorkspaceModelError_WorkspaceRefMismatch:
 		return sayLivesElsewhere(ws, r.WorkspaceRefMismatch.GetRegistryDir(), "the request"), nil
-	case *agentreplv1.SetWorkspaceModelError_Closed:
+	case *agentreplv1.SetWorkspaceModelError_Finished:
 		return fmt.Sprintf("%s is closed, so no session runs to compact or set a model on", ws), nil
 	case *agentreplv1.SetWorkspaceModelError_NoSession:
 		return fmt.Sprintf("%s has no session to compact or set a model on", ws), nil
@@ -272,7 +246,7 @@ func describeNotifyRefusal(ws string, e *agentreplv1.NotifyWorkspaceError) (stri
 		return sayNoWorkspace(ws), nil
 	case *agentreplv1.NotifyWorkspaceError_WorkspaceRefMismatch:
 		return sayLivesElsewhere(ws, r.WorkspaceRefMismatch.GetRegistryDir(), "the request"), nil
-	case *agentreplv1.NotifyWorkspaceError_WorkspaceClosed:
+	case *agentreplv1.NotifyWorkspaceError_WorkspaceFinished:
 		return fmt.Sprintf("%s is closed, so a click on the banner would have no tab to select", ws), nil
 	case *agentreplv1.NotifyWorkspaceError_NoBannerProgram:
 		return fmt.Sprintf("no desktop banner program could be found on this host (%s)", r.NoBannerProgram.GetCause()), nil
@@ -316,7 +290,7 @@ func describeKeepLiveRefusal(ws string, e *agentreplv1.KeepLiveWorkspaceError) (
 		return sayHandedOver(ws, r.TransferringAway.GetAddress(), "keep it live again"), nil
 	case *agentreplv1.KeepLiveWorkspaceError_NotYetAdopted:
 		return sayNotYetAdopted(ws, "keep it live again"), nil
-	case *agentreplv1.KeepLiveWorkspaceError_Closed:
+	case *agentreplv1.KeepLiveWorkspaceError_Finished:
 		return fmt.Sprintf("%s is closed; the cache keeper gives a closed workspace one last keep-alive and then lets its cache lapse", ws), nil
 	case *agentreplv1.KeepLiveWorkspaceError_ColdGated:
 		return fmt.Sprintf("%s stands at its cold gate, which a keep-live never pays; pass the gate first (workspace pass-gate)", ws), nil

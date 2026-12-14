@@ -71,7 +71,7 @@ func (r *TurnEdgeRunner) NeedsInput(ids.WorkspaceID) {}
 func (r *TurnEdgeRunner) Landed(ids.WorkspaceID) {}
 
 // Closed implements wsedges.Observer: no turn-edge work waits on a close.
-func (r *TurnEdgeRunner) Closed(wsm.Workspace, wsm.CloseHow) {}
+func (r *TurnEdgeRunner) Finished(wsm.Workspace, wsm.FinishOutcome) {}
 
 // PullRequestOwned implements wsedges.Observer: no turn-edge work waits on a
 // pull request.

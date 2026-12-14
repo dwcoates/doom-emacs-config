@@ -268,9 +268,9 @@ func (o *orchestrator) Requeue(ctx context.Context, req Requeue) (Requeued, erro
 // merge standing in line, or no request at all.
 func (o *orchestrator) offQueueRecord(ctx context.Context, op string, log dlog.Logger, record wsm.Workspace, fields dlog.Context) (wsm.OffQueueMerge, error) {
 	ws := record.ID
-	if record.Closed {
+	if record.Finished {
 		refusal := refuse(ArmWorkspaceClosed, ws, "the merge's workspace is closed, and a closed workspace holds no request")
-		if record.Closure != nil && record.Closure.By == wsm.CloseByMerge {
+		if record.Finish != nil && record.Finish.By == wsm.FinishByMerge {
 			refusal = refuse(ArmAlreadyLanded, ws, "the merge landed, and its landing closed its workspace")
 		}
 		logRefusal(log, op, logsite.Msg("refused a closed workspace's merge"), fields, refusal)
@@ -315,7 +315,7 @@ func (o *orchestrator) Discard(ctx context.Context, ws ids.WorkspaceID) error {
 	}
 	// A CLOSED WORKSPACE HOLDS NOTHING TO DISCARD: its close ended any
 	// request it held.
-	if record.Closed {
+	if record.Finished {
 		refusal := refuse(ArmUnknownMerge, ws, "the merge's workspace is closed, and a closed workspace holds no request")
 		logRefusal(log, op, logsite.Msg("refused a discard of a closed workspace's merge"), fields, refusal)
 		return refusal

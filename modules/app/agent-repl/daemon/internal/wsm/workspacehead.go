@@ -51,7 +51,7 @@ type WorkspaceHead struct {
 // Head is the workspace's head: the columns WorkspaceHead reads, as this
 // full row holds them.
 func (ws Workspace) Head() WorkspaceHead {
-	return WorkspaceHead{ID: ws.ID, Kind: ws.Kind, Repo: ws.Repo, Dir: ws.Dir, Name: ws.Name, Closed: ws.Closed, Merged: ws.MergedAt != nil, Life: ws.Life, Leads: ws.Leads}
+	return WorkspaceHead{ID: ws.ID, Kind: ws.Kind, Repo: ws.Repo, Dir: ws.Dir, Name: ws.Name, Closed: ws.Finished, Merged: ws.MergedAt != nil, Life: ws.Life, Leads: ws.Leads}
 }
 
 // MergeSettled reports whether the workspace's merge has settled

@@ -1,5 +1,7 @@
 // endpoint_open_workspace.proto — OpenWorkspace. SIDEBAR section.
-// Open a registered-but-closed workspace: the daemon brings its session up; the roster row moves accordingly.
+// Open a registered workspace that is finished: the daemon checks its worktree
+// out again from its branch when its directory is gone, and brings its session
+// up; the roster row moves accordingly.
 
 syntax = "proto3";
 
@@ -96,8 +98,16 @@ message OpenWorkspaceError {
     // The workspace's parent is backlogged or closed, and reopening it would make an
     // open child of a parent outside the Open section.
     WorkspaceParentNotOpen parent_not_open = 13;
+    // The workspace is being purged: its finish is three days old, and its
+    // transcripts and record are being deleted (FinishWorkspace). Nothing
+    // was opened, and once the purge ends the workspace is gone.
+    OpenWorkspacePurging purging = 14;
   }
 }
+
+// The refusal of an open that met the workspace's purge. Carries nothing: the
+// workspace is about to leave the registry.
+message OpenWorkspacePurging {}
 // The refusal of a revert asked of a workspace with no landed merge. Carries
 // nothing: the workspace's own row already says it is not merged.
 message OpenWorkspaceNotMerged {}

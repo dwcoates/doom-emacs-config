@@ -337,20 +337,21 @@ const (
 	// ArmLaunchFailed is an OpenExternal whose launcher would not run. It
 	// carries the launcher's own account of the failure as `detail`.
 	ArmLaunchFailed = "launch_failed"
-	// ArmGitFailed is a NukeWorkspace whose destruction of the worktree and
-	// branch failed in git, or a CreateProject whose `git init` or empty first
-	// commit failed (its directory removed). It carries git's OWN account as
+	// ArmGitFailed is a CreateProject whose `git init` or empty first commit
+	// failed (its directory removed). It carries git's OWN account as
 	// `detail`.
 	ArmGitFailed = "git_failed"
-	// ArmThreadDeleteFailed is a NukeWorkspace of a zettel chat thread whose
-	// graph or directory could not be deleted. It carries the failure's own
-	// account as `detail`.
-	ArmThreadDeleteFailed = "thread_delete_failed"
-	// ArmNotClosed is a ForgetWorkspace on a workspace that is still open.
-	// Forget is a registry act with no way to tear editor state down, and the
-	// close verb owns the quiet requirement it would otherwise have to
-	// duplicate or bypass.
-	ArmNotClosed = "not_closed"
+	// ArmUncommittedChanges is a delivered FinishWorkspace whose worktree
+	// holds uncommitted or untracked changes, which the finish would remove.
+	// It carries the worktree as `dir` and the account as `detail`.
+	ArmUncommittedChanges = "uncommitted_changes"
+	// ArmPurging is an OpenWorkspace of a workspace whose purge has begun
+	// (purge.go): its transcripts and record are being deleted.
+	ArmPurging = "purging"
+	// ArmWorktreeRemovalFailed is a FinishWorkspace whose worktree could not
+	// be removed. It carries the worktree as `dir` and git's or the file
+	// system's own account as `detail`.
+	ArmWorktreeRemovalFailed = "worktree_removal_failed"
 	// ArmUnreadable is a ListWorkspaceTranscripts whose shim could not read the
 	// vendor project directory. It carries the path and the read's own account.
 	ArmUnreadable = "unreadable"
@@ -377,17 +378,6 @@ const (
 	// names the conversation the user chose, and the ordinary open path brings
 	// it up next.
 	ArmStartFailed = "start_failed"
-	// ArmHasChildren is a ForgetWorkspace on a workspace other workspaces were
-	// spawned from. The schema nulls their parent_id rather than refusing, so
-	// the forget would silently flatten a fork's lineage. It carries the
-	// children's ids as `children`.
-	ArmHasChildren = "has_children"
-	// ArmMainWorktree is a ForgetWorkspace on a repository's main-worktree
-	// workspace while other workspaces are registered under the repository:
-	// the main worktree's workspace stands as long as its repository is known
-	// (wsm.ErrMainWorktreeInUse). It carries the count of the others as
-	// `other_workspaces`.
-	ArmMainWorktree = "main_worktree"
 )
 
 // Refusal is a state the daemon must refuse for which the contract has no

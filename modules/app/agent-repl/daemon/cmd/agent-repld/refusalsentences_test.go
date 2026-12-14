@@ -116,10 +116,10 @@ func TestTheSharedNestedRefusalSentences(t *testing.T) {
 			return sayParentNotOpen(&agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Backlogged{Backlogged: &agentreplv1.WorkspaceParentNotOpenBacklogged{}}}, "open it again")
 		}, want: "the parent /w/p is backlogged; show it, then open it again"},
 		{name: "parent closed", say: func() (string, error) {
-			return sayParentNotOpen(&agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Closed{Closed: &agentreplv1.WorkspaceParentNotOpenClosed{}}}, "open it again")
+			return sayParentNotOpen(&agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Finished{Closed: &agentreplv1.WorkspaceParentNotOpenFinished{}}}, "open it again")
 		}, want: "the parent /w/p is closed; reopen it, then open it again"},
 		{name: "parent closing", say: func() (string, error) {
-			return sayParentNotOpen(&agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Closing{Closing: &agentreplv1.WorkspaceParentNotOpenClosing{}}}, "open it again")
+			return sayParentNotOpen(&agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Finishing{Closing: &agentreplv1.WorkspaceParentNotOpenFinishing{}}}, "open it again")
 		}, want: "the parent /w/p closes once its queued merge lands, so it takes no open child"},
 		{name: "invalid last component", say: func() (string, error) {
 			return sayInvalidName(&agentreplv1.CreateWorkspaceInvalidName{Name: "a/B", Component: "B", Rule: &agentreplv1.CreateWorkspaceInvalidName_Slug{Slug: &agentreplv1.CreateWorkspaceInvalidNameSlug{}}})

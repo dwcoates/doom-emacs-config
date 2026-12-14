@@ -307,7 +307,7 @@ type rosterStreams struct {
 	// rows is each open and backlogged row's content as last sent, by workspace id.
 	rows           map[string]*frontendv1.RosterRow
 	recentlyMerged *frontendv1.RosterMergedSection
-	closed         *frontendv1.RosterClosedRows
+	closed         *frontendv1.RosterFinishedRows
 }
 
 // unsent answers the wire push for PUSH, the whole roster off the topic, and
@@ -329,7 +329,7 @@ func (r *rosterStreams) unsent(push *frontendv1.RosterPush) *frontendv1.RosterPu
 			Workspaces:     tree,
 			Rows:           rows,
 			RecentlyMerged: push.RecentlyMerged,
-			Closed:         push.Closed,
+			Finished:         push.Finished,
 		}
 		r.sentFirst = true
 	} else {
@@ -347,9 +347,9 @@ func (r *rosterStreams) unsent(push *frontendv1.RosterPush) *frontendv1.RosterPu
 		if push.RecentlyMerged != r.recentlyMerged {
 			merged = push.RecentlyMerged
 		}
-		var closed *frontendv1.RosterClosedRows
-		if push.Closed != r.closed {
-			closed = push.Closed
+		var closed *frontendv1.RosterFinishedRows
+		if push.Finished != r.closed {
+			closed = push.Finished
 		}
 		out = &frontendv1.RosterPush{
 			Revision:       push.GetRevision(),
@@ -357,11 +357,11 @@ func (r *rosterStreams) unsent(push *frontendv1.RosterPush) *frontendv1.RosterPu
 			Workspaces:     changedTree,
 			Rows:           changedRows,
 			RecentlyMerged: merged,
-			Closed:         closed,
+			Finished:         closed,
 		}
 	}
 	r.revision, r.tree, r.rows = push.GetRevision(), tree, rosterwalk.RowsByID(rows)
-	r.recentlyMerged, r.closed = push.RecentlyMerged, push.Closed
+	r.recentlyMerged, r.closed = push.RecentlyMerged, push.Finished
 	return out
 }
 

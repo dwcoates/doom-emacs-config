@@ -142,9 +142,9 @@ func TestWorkspaceEndedAt(t *testing.T) {
 		wantEnded bool
 	}{
 		{name: "an open workspace has not ended", ws: Workspace{}},
-		{name: "a landed workspace ended at its landing", ws: Workspace{Closed: true, MergedAt: &merged, Closure: &Closure{At: closed}}, want: &merged, wantEnded: true},
-		{name: "a closed workspace ended at its close", ws: Workspace{Closed: true, Closure: &Closure{At: closed}}, want: &closed, wantEnded: true},
-		{name: "a close with no record ended at no known instant", ws: Workspace{Closed: true}, wantEnded: true},
+		{name: "a landed workspace ended at its landing", ws: Workspace{Finished: true, MergedAt: &merged, Finish: &Finish{At: closed}}, want: &merged, wantEnded: true},
+		{name: "a closed workspace ended at its close", ws: Workspace{Finished: true, Finish: &Finish{At: closed}}, want: &closed, wantEnded: true},
+		{name: "a close with no record ended at no known instant", ws: Workspace{Finished: true}, wantEnded: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

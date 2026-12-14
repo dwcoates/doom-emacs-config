@@ -49,7 +49,7 @@ func normalizeDir(dir string) (string, error) {
 // the row, so it cannot drift from the closes it summarizes: CloseTurn's one
 // write of closed_at is the only edge, and turns_by_workspace keeps the MAX an
 // index range.
-const workspaceColumns = `id, repo_id, dir, name, branch, parent_branch, ` + readParentColumn + `, ` + readParentFollowsColumn + `, closed, attention, priority, task_id, last_selected_at, last_activity_at, merged_at, spawned_shim_pid, spawned_shim_start, created_at, result_end, backlogged, backlogged_at, landing_compact_requester, landing_close_after, landing_cleanup_dir, landing_profile_gate, commit_count, place, cache_lapses_at, cache_lapse_gated_tokens, closure_at, closure_by, closure_how, status_changed_at, is_current, ` + workspaceSubsectionColumn + `, context_from, requested_by, close_requested_at, close_requested_by, awaiting_correspondence, kind, last_keepalive_at, cache_cold_turn_at, conversation_bound_at, nuke_owed_at, keepalive_owed_none_at, keepalive_owed_from, settings_visit_at, last_work_at, viewed_status, last_interacted_at, ` +
+const workspaceColumns = `id, repo_id, dir, name, branch, parent_branch, ` + readParentColumn + `, ` + readParentFollowsColumn + `, closed, attention, priority, task_id, last_selected_at, last_activity_at, merged_at, spawned_shim_pid, spawned_shim_start, created_at, result_end, backlogged, backlogged_at, landing_compact_requester, landing_close_after, landing_cleanup_dir, landing_profile_gate, commit_count, place, cache_lapses_at, cache_lapse_gated_tokens, closure_at, closure_by, finish_outcome, status_changed_at, is_current, ` + workspaceSubsectionColumn + `, context_from, requested_by, close_requested_at, close_requested_by, finish_requested_outcome, awaiting_correspondence, kind, last_keepalive_at, cache_cold_turn_at, conversation_bound_at, nuke_owed_at, keepalive_owed_none_at, keepalive_owed_from, settings_visit_at, last_work_at, viewed_status, last_interacted_at, ` +
 	`EXISTS (SELECT 1 FROM creation_jobs WHERE creation_jobs.workspace_id = workspaces.id AND creation_jobs.one_shot = 1), ` +
 	`EXISTS (SELECT 1 FROM merge_queue WHERE merge_queue.workspace_id = workspaces.id), ` +
 	`(SELECT MAX(turns.closed_at) FROM turns WHERE turns.workspace_id = workspaces.id), ` +
@@ -107,13 +107,14 @@ func scanWorkspace(row interface{ Scan(...any) error }) (Workspace, error) {
 		gated         sql.NullInt64
 		closedAt      sql.NullInt64
 		closedBy      sql.NullString
-		closedHow     sql.NullString
+		finishOutcome sql.NullString
 		statusChanged sql.NullInt64
 		subsection    sql.NullString
 		contextFrom   sql.NullString
 		requestedBy   sql.NullString
 		closeAt       sql.NullInt64
 		closeBy       sql.NullString
+		closeOutcome  sql.NullString
 		awaiting      sql.NullString
 		kind          string
 		lastKeepalive sql.NullInt64
@@ -133,7 +134,7 @@ func scanWorkspace(row interface{ Scan(...any) error }) (Workspace, error) {
 		worktreeOwed  sql.NullInt64
 		owedFailure   sql.NullString
 	)
-	if err := row.Scan(&ws.ID, &ws.Repo, &ws.Dir, &ws.Name, &ws.Branch, &ws.ParentBranch, &parent, &ws.ParentFollows, &ws.Closed, &ws.Attention, &priority, &task, &selected, &activity, &merged, &spawned, &spawnedStart, &created, &end, &ws.Backlogged, &backloggedAt, &compact, &closes, &cleanDir, &profileGate, &commits, &ws.Place, &lapsesAt, &gated, &closedAt, &closedBy, &closedHow, &statusChanged, &ws.Current, &subsection, &contextFrom, &requestedBy, &closeAt, &closeBy, &awaiting, &kind, &lastKeepalive, &cacheCold, &boundAt, &nukeOwed, &owedNone, &owedFrom, &visitAt, &lastWork, &viewedStatus, &interacted, &ws.OneShot, &ws.MergePending, &ended, &started, &asked, &mergeTurn, &landsInto, &ws.ChildrenFolded, &ws.KeepaliveRunBeats, &visibility, &leads, &worktreeOwed, &owedFailure, &ws.AutoCompactionOff, &ws.EmojiAck, &ws.FinishPlacement, &ws.QueueBypassHeld, &ws.Intake, &ws.Life, &ws.QueueJoined); err != nil {
+	if err := row.Scan(&ws.ID, &ws.Repo, &ws.Dir, &ws.Name, &ws.Branch, &ws.ParentBranch, &parent, &ws.ParentFollows, &ws.Finished, &ws.Attention, &priority, &task, &selected, &activity, &merged, &spawned, &spawnedStart, &created, &end, &ws.Backlogged, &backloggedAt, &compact, &closes, &cleanDir, &profileGate, &commits, &ws.Place, &lapsesAt, &gated, &closedAt, &closedBy, &finishOutcome, &statusChanged, &ws.Current, &subsection, &contextFrom, &requestedBy, &closeAt, &closeBy, &closeOutcome, &awaiting, &kind, &lastKeepalive, &cacheCold, &boundAt, &nukeOwed, &owedNone, &owedFrom, &visitAt, &lastWork, &viewedStatus, &interacted, &ws.OneShot, &ws.MergePending, &ended, &started, &asked, &mergeTurn, &landsInto, &ws.ChildrenFolded, &ws.KeepaliveRunBeats, &visibility, &leads, &worktreeOwed, &owedFailure, &ws.AutoCompactionOff, &ws.EmojiAck, &ws.FinishPlacement, &ws.QueueBypassHeld, &ws.Intake, &ws.Life, &ws.QueueJoined); err != nil {
 		return Workspace{}, err
 	}
 	var err error
@@ -220,15 +221,15 @@ func scanWorkspace(row interface{ Scan(...any) error }) (Workspace, error) {
 	ws.LastAskedAt = optTime(asked)
 	ws.MergeTurnStartedAt = optTime(mergeTurn)
 	ws.StatusChangedAt = optTime(statusChanged)
-	standing, err := closeRequestOf(closeAt, closeBy)
+	standing, err := finishRequestOf(closeAt, closeBy, closeOutcome)
 	if err != nil {
 		return Workspace{}, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "close_requested_by", Err: err}
 	}
-	ws.CloseRequest = standing
+	ws.FinishRequest = standing
 	ws.LastKeepaliveAt = optTime(lastKeepalive)
 	ws.CacheColdTurnAt = optTime(cacheCold)
 	ws.ConversationBoundAt = optTime(boundAt)
-	ws.NukeOwedAt = optTime(nukeOwed)
+	ws.PurgeOwedAt = optTime(nukeOwed)
 	ws.KeepaliveOwedNoneAt = optTime(owedNone)
 	ws.KeepaliveOwedFrom = optTime(owedFrom)
 	ws.SettingsVisitAt = optTime(visitAt)
@@ -258,11 +259,11 @@ func scanWorkspace(row interface{ Scan(...any) error }) (Workspace, error) {
 		return Workspace{}, err
 	}
 	ws.CacheLapse = lapse
-	closure, err := decodeClosure(ws, closedAt, closedBy, closedHow)
+	closure, err := decodeFinish(ws, closedAt, closedBy, finishOutcome)
 	if err != nil {
 		return Workspace{}, err
 	}
-	ws.Closure = closure
+	ws.Finish = closure
 	count, err := decodeCommitCount(ws.ID, commits)
 	if err != nil {
 		return Workspace{}, err
@@ -414,20 +415,20 @@ func (s *store) RegisterWorkspace(ctx context.Context, dir string, facts Registe
 		if err != nil {
 			return err
 		}
-		// A WORKSPACE BORN CLOSED carries its close record from the insert,
-		// so the row is never open for an instant (closure.go: the instant and
-		// the cause stand and fall with `closed`).
-		var closureAt, closureBy, closureHow any
-		if facts.Closure != nil {
-			if !facts.Closure.By.valid() {
-				return fmt.Errorf("wsm: register %s: unknown close cause %q", normalized, facts.Closure.By)
+		// A WORKSPACE BORN FINISHED carries its finish record from the
+		// insert, so the row is never open for an instant (closure.go: the
+		// instant, the cause and the outcome stand and fall with the flag).
+		var closureAt, closureBy, finishOutcome any
+		if facts.Finish != nil {
+			if !facts.Finish.By.valid() {
+				return fmt.Errorf("wsm: register %s: unknown finish cause %q", normalized, facts.Finish.By)
 			}
-			if !facts.Closure.How.stored() {
-				return fmt.Errorf("wsm: register %s: a close is never written as %s", normalized, facts.Closure.How)
+			if !facts.Finish.Outcome.stored() {
+				return fmt.Errorf("wsm: register %s: a finish is never written as %s", normalized, facts.Finish.Outcome)
 			}
-			out.Closed = true
-			out.Closure = facts.Closure
-			closureAt, closureBy, closureHow = sqlrows.Nanos(facts.Closure.At), string(facts.Closure.By), facts.Closure.How.String()
+			out.Finished = true
+			out.Finish = facts.Finish
+			closureAt, closureBy, finishOutcome = sqlrows.Nanos(facts.Finish.At), string(facts.Finish.By), string(facts.Finish.Outcome)
 		}
 		// A WORKSPACE NAMING NO PARENT IS FILED IN ITS REPOSITORY'S OWN SPACE,
 		// as its lead's quiet member (spaces.go); a placement the insert
@@ -442,9 +443,9 @@ func (s *store) RegisterWorkspace(ctx context.Context, dir string, facts Registe
 			storedParent = &lead
 		}
 		_, err = tx.ExecContext(ctx,
-			`INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, parent_follows, leads, closed, attention, priority, task_id, is_current, last_selected_at, merged_at, serving_instance, created_at, landing_compact_requester, landing_close_after, landing_cleanup_dir, landing_profile_gate, place, context_from, requested_by, closure_at, closure_by, closure_how)
+			`INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, parent_follows, leads, closed, attention, priority, task_id, is_current, last_selected_at, merged_at, serving_instance, created_at, landing_compact_requester, landing_close_after, landing_cleanup_dir, landing_profile_gate, place, context_from, requested_by, closure_at, closure_by, finish_outcome)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, 0, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			out.ID, out.Repo, out.Dir, out.Name, out.Branch, out.ParentBranch, nullWorkspace(storedParent), out.ParentFollows, string(out.Leads), out.Closed, priority, sqlrows.Nanos(out.CreatedAt), compactRequester, closeAfter, cleanupDir, profileGate, out.Place, nullWorkspace(out.ContextFrom), nullWorkspace(out.RequestedBy), closureAt, closureBy, closureHow)
+			out.ID, out.Repo, out.Dir, out.Name, out.Branch, out.ParentBranch, nullWorkspace(storedParent), out.ParentFollows, string(out.Leads), out.Finished, priority, sqlrows.Nanos(out.CreatedAt), compactRequester, closeAfter, cleanupDir, profileGate, out.Place, nullWorkspace(out.ContextFrom), nullWorkspace(out.RequestedBy), closureAt, closureBy, finishOutcome)
 		if err != nil {
 			return err
 		}
@@ -839,41 +840,42 @@ func requireOneRow(res sql.Result, what string) error {
 	return nil
 }
 
-// MarkClosed records that a workspace's editor state is torn down, and, in the
-// same statement, WHEN and BY WHOM (frontend.v1.RosterRowClosure).
+// MarkFinished records that a workspace FINISHED, and, in the same statement,
+// WHEN, BY WHOM and HOW ITS WORK ENDED (frontend.v1.RosterRowFinish). It is
+// the one helper every finish goes through, and finishing is the only way a
+// workspace ends.
 //
-// A CLOSED WORKSPACE IS SERVED BY NO DAEMON. Closing releases the serving
+// A FINISHED WORKSPACE IS SERVED BY NO DAEMON. Finishing releases the serving
 // ownership and clears the recorded spawned shim pid IN THE SAME UPDATE that
-// sets closed, so no close path (kill, close, teardown, merge terminal, boot's
-// missing-directory close) can leave a closed row a later handover transfers.
-// This is the one helper every close goes through.
+// sets the flag, so no finish path (a finish, a merge's landing, boot's
+// missing-directory finish) can leave a finished row a later handover
+// transfers.
 //
-// A GESTURE NEVER CLOSES A PARENT OVER ITS OPEN CHILDREN: a close by the user
-// or an agent (CloseCause.IsGesture) of a workspace with an open descendant is
-// refused with HasOpenChildrenError, nothing written (family.go).
+// A GESTURE NEVER FINISHES A PARENT OVER ITS OPEN CHILDREN: a finish by the
+// user or an agent (FinishCause.IsGesture) of a workspace with an open
+// descendant is refused with HasOpenChildrenError, nothing written
+// (family.go).
 //
-// THE FIRST CLOSE IS THE ONE RECORDED: a row already closed keeps its record
-// (a kill marks the row closed before its teardown and again after it, and a
-// boot re-closes a row to release its serving ownership), except that a USER
-// close takes over a record the user did not make -- the user killing a
-// workspace the daemon had closed is the user's kill.
-func (s *store) MarkClosed(ctx context.Context, id WorkspaceID, closure Closure) error {
-	const op = "daemon.wsm.mark_closed"
-	fields := dlog.Context{"workspace": string(id), "closure_at": closure.At, "closure_by": string(closure.By)}
-	if !closure.By.valid() {
-		err := fmt.Errorf("wsm: workspace %s: unknown close cause %q", id, closure.By)
-		s.log.Error(op, "refused a close with no declared cause", withError(fields, err))
+// THE FIRST FINISH IS THE ONE RECORDED: a row already finished keeps its
+// record (a boot finishes a finished row again only to release its serving
+// ownership).
+func (s *store) MarkFinished(ctx context.Context, id WorkspaceID, finish Finish) error {
+	const op = "daemon.wsm.mark_finished"
+	fields := dlog.Context{"workspace": string(id), "finish_at": finish.At, "finish_by": string(finish.By), "finish_outcome": finish.Outcome.String()}
+	if !finish.By.valid() {
+		err := fmt.Errorf("wsm: workspace %s: unknown finish cause %q", id, finish.By)
+		s.log.Error(op, "refused a finish with no declared cause", withError(fields, err))
 		return err
 	}
-	if !closure.How.stored() {
-		err := fmt.Errorf("wsm: workspace %s: a close is never written as %s", id, closure.How)
-		s.log.Error(op, "refused a close of a kind no close writes", withError(fields, err))
+	if !finish.Outcome.stored() {
+		err := fmt.Errorf("wsm: workspace %s: a finish is never written as %s", id, finish.Outcome)
+		s.log.Error(op, "refused a finish with no outcome", withError(fields, err))
 		return err
 	}
 	var effects closeEffects
 	err := s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		var err error
-		effects, err = markClosedInTx(ctx, tx, id, closure)
+		effects, err = markFinishedInTx(ctx, tx, id, finish)
 		return err
 	})
 	if err != nil {
@@ -900,10 +902,10 @@ type closeEffects struct {
 	removedSubsection *Subsection
 }
 
-// markClosedInTx is THE ONE CLOSE WRITE, run inside the caller's transaction,
-// so a close is the same statement wherever it is made. The cause is
-// validated by the caller.
-func markClosedInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, closure Closure) (closeEffects, error) {
+// markFinishedInTx is THE ONE FINISH WRITE, run inside the caller's
+// transaction, so a finish is the same statement wherever it is made. The
+// cause and the outcome are validated by the caller.
+func markFinishedInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, finish Finish) (closeEffects, error) {
 	var (
 		effects closeEffects
 		closed  bool
@@ -912,29 +914,29 @@ func markClosedInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, closure Clo
 	if err != nil {
 		return closeEffects{}, err
 	}
-	// A REPOSITORY'S LEAD NEVER CLOSES, whoever asks (family.go): the daemon's
-	// own closes are refused too.
+	// A REPOSITORY'S LEAD NEVER FINISHES, whoever asks (family.go): the
+	// daemon's own finishes are refused too.
 	if !closed {
 		if err := refuseRepositoryLead(ctx, tx, id); err != nil {
 			return closeEffects{}, err
 		}
 	}
-	// A USER'S OR AN AGENT'S CLOSE OF A WORKSPACE WITH OPEN CHILDREN IS
-	// REFUSED (family.go). The daemon's own closes record what already
-	// happened, and a row already closed is no close at all.
-	if !closed && closure.By.IsGesture() {
+	// A USER'S OR AN AGENT'S FINISH OF A WORKSPACE WITH OPEN CHILDREN IS
+	// REFUSED (family.go). The daemon's own finishes record what already
+	// happened, and a row already finished is no finish at all.
+	if !closed && finish.By.IsGesture() {
 		if err := refuseOpenChildren(ctx, tx, id); err != nil {
 			return closeEffects{}, err
 		}
 	}
-	// `restamp` is evaluated against the row as it stood BEFORE this
-	// update: SQLite reads every right-hand side off the old row.
-	const restamp = `(closed = 0 OR (? = 'user' AND closure_by IS NOT 'user'))`
-	res, err := tx.ExecContext(ctx, `UPDATE workspaces SET closed = 1, serving_instance = NULL, spawned_shim_pid = NULL, spawned_shim_start = NULL, close_requested_at = NULL, close_requested_by = NULL, awaiting_correspondence = NULL, `+
-		`closure_at = CASE WHEN `+restamp+` THEN ? ELSE closure_at END, `+
-		`closure_by = CASE WHEN `+restamp+` THEN ? ELSE closure_by END, `+
-		`closure_how = CASE WHEN `+restamp+` THEN ? ELSE closure_how END WHERE id = ?`,
-		string(closure.By), sqlrows.Nanos(closure.At), string(closure.By), string(closure.By), string(closure.By), closure.How.String(), id)
+	// The record is written only by the finish that ends the row's open life:
+	// SQLite reads every right-hand side off the row as it stood BEFORE this
+	// update, so `closed = 0` is the old flag.
+	res, err := tx.ExecContext(ctx, `UPDATE workspaces SET closed = 1, serving_instance = NULL, spawned_shim_pid = NULL, spawned_shim_start = NULL, close_requested_at = NULL, close_requested_by = NULL, finish_requested_outcome = NULL, awaiting_correspondence = NULL, `+
+		`closure_at = CASE WHEN closed = 0 THEN ? ELSE closure_at END, `+
+		`closure_by = CASE WHEN closed = 0 THEN ? ELSE closure_by END, `+
+		`finish_outcome = CASE WHEN closed = 0 THEN ? ELSE finish_outcome END WHERE id = ?`,
+		sqlrows.Nanos(finish.At), string(finish.By), string(finish.Outcome), id)
 	if err != nil {
 		return closeEffects{}, err
 	}
@@ -965,7 +967,7 @@ func markClosedInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, closure Clo
 	// THE USER'S CLOSE OF A SUBSECTION'S LAST OPEN WORKSPACE removes the
 	// subsection (usercloses.go). Only the close that ends the row's open
 	// life counts: a row already closed was not emptied by this one.
-	if !closed && closure.By == CloseByUser {
+	if !closed && finish.By == FinishByUser {
 		if effects.removedSubsection, err = removeSubsectionUserCloseEmptied(ctx, tx, id); err != nil {
 			return closeEffects{}, err
 		}
@@ -1009,7 +1011,7 @@ func (s *store) logCloseEffects(op string, id WorkspaceID, effects closeEffects)
 // the record, a merge's settlement and the serving ownership.
 //
 // A REOPENED WORKSPACE IS SERVED BY THE DAEMON REOPENING IT, claimed in the
-// same update that clears the flag: the mirror of MarkClosed's release. The
+// same update that clears the flag: the mirror of MarkFinished's release. The
 // claim used to be left to the bring-up, and a close leaves the session
 // alone, so a workspace reopened while its shim still ran brought nothing up
 // and stood open with no owner. Its live shim was then handed over only
@@ -1037,11 +1039,16 @@ func (s *store) Reopen(ctx context.Context, id WorkspaceID, serving InstanceID) 
 		return err
 	}
 	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
-		var merged sql.NullInt64
+		var merged, purgeOwed sql.NullInt64
 		var backlogged, closed bool
 		var life uint64
-		if err := scanWorkspaceRow(ctx, tx, id, "merged_at, backlogged, closed, life", &merged, &backlogged, &closed, &life); err != nil {
+		if err := scanWorkspaceRow(ctx, tx, id, "merged_at, backlogged, closed, life, nuke_owed_at", &merged, &backlogged, &closed, &life, &purgeOwed); err != nil {
 			return err
+		}
+		// A WORKSPACE WHOSE PURGE HAS BEGUN IS NEVER REOPENED: its transcripts
+		// and record are being deleted (OwePurge).
+		if purgeOwed.Valid {
+			return fmt.Errorf("wsm: workspace %s: %w", id, ErrPurgeOwed)
 		}
 		// A CLOSED CHILD IS RE-OPENED ONLY UNDER AN OPEN PARENT (family.go).
 		// A workspace already open is no re-open, so a legacy open child is
@@ -1057,6 +1064,7 @@ func (s *store) Reopen(ctx context.Context, id WorkspaceID, serving InstanceID) 
 			{name: "closure_at", value: nil},
 			{name: "closure_by", value: nil},
 			{name: "closure_how", value: nil},
+			{name: "finish_outcome", value: nil},
 			{name: "serving_instance", value: string(serving)},
 		}
 		// A REOPEN STARTS A NEW LIFE: every follow the Watcher held for the

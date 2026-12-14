@@ -251,7 +251,7 @@ var salientMessages = []proto.Message{
 	&frontendv1.FooterStatusAgentReplFaultSalient{},
 	&frontendv1.FooterStatusStartingSalient{},
 	&frontendv1.FooterStatusNetworkFaultSalient{},
-	&frontendv1.FooterStatusClosingSalient{},
+	&frontendv1.FooterStatusFinishingSalient{},
 	&frontendv1.FooterStatusLoadingSalient{},
 }
 

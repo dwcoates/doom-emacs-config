@@ -335,8 +335,8 @@ message FooterStatus {
     // start, or the daemon itself is impaired. BLUE: the workspace is
     // unusable and the composer is CLOSED. It outranks every other fault.
     FooterStatusAgentReplFault agent_repl_fault = 9;
-    // A close was requested and has not completed.
-    FooterStatusClosing closing = 10;
+    // A finish was requested and has not completed.
+    FooterStatusFinishing finishing = 10;
     // MOMENTARY: context is being injected (memory, skills); falls back on
     // the next frame.
     FooterStatusLoading loading = 11;
@@ -1889,28 +1889,28 @@ message FooterStatusActivityVendorStart {
   reserved "sign_in";
 }
 
-// A close was requested and has not completed.
-message FooterStatusClosing {
-  // The close's step. UNSET while the close proceeds unremarkably; the
+// A delivered or abandoned finish was requested and has not completed.
+message FooterStatusFinishing {
+  // The finish's step. UNSET while the finish proceeds unremarkably; the
   // family anticipates a graceful-drain step if one is ever wanted.
   oneof substatus {
-    // The close is refused while work is live; the activity line carries
+    // The finish is refused while work is live; the activity line carries
     // the daemon's composed reasons.
-    FooterSubStatusCloseBlocked blocked = 1;
-    // The workspace's standing close request waits for what blocks it to
-    // clear, and the daemon closes the workspace then; the activity line
+    FooterSubStatusFinishBlocked blocked = 1;
+    // The workspace's standing finish request waits for what blocks it to
+    // clear, and the daemon finishes the workspace then; the activity line
     // carries the composed reasons. It yields to a turn in flight and to a
     // wait on the user, which draw instead while they last.
-    FooterSubStatusCloseWaiting waiting = 3;
+    FooterSubStatusFinishWaiting waiting = 3;
   }
   // The activity cell. ALWAYS SET: the enduring tier guarantees the cell has
   // something to draw under every status.
-  FooterStatusClosingActivity activity = 2;
+  FooterStatusFinishingActivity activity = 2;
 }
-// The close is refused while work is live.
-message FooterSubStatusCloseBlocked {}
-// A standing close request waits for its blockers to clear.
-message FooterSubStatusCloseWaiting {}
+// The finish is refused while work is live.
+message FooterSubStatusFinishBlocked {}
+// A standing finish request waits for its blockers to clear.
+message FooterSubStatusFinishWaiting {}
 
 // The session is booting. GREY: an expected step, never a fault.
 message FooterStatusStarting {
@@ -1956,31 +1956,31 @@ message FooterStatusStartingSalient {
     FooterStatusActivityFault fault = 5;
   }
 }
-// The activity cell while closing: the salient line, or the transient over
+// The activity cell while finishing: the salient line, or the transient over
 // the enduring line.
-message FooterStatusClosingActivity {
+message FooterStatusFinishingActivity {
   // WHICH TIER the daemon resolved. Exactly one is set, and a push with
   // neither is malformed.
   oneof tier {
-    // A condition that blocks the close stands.
-    FooterStatusClosingSalient salient = 1;
+    // A condition that blocks the finish stands.
+    FooterStatusFinishingSalient salient = 1;
     // Nothing salient stands: the newest transient (if any) over the
     // enduring line.
     FooterActivityTransientOverEnduring unpinned = 2;
   }
 }
-// The salient kinds legal while closing. The refusal ranks first, because it
+// The salient kinds legal while finishing. The refusal ranks first, because it
 // explains the `vendor_fault` step; then a deploy's progress and the push
 // notification, in that order.
-message FooterStatusClosingSalient {
+message FooterStatusFinishingSalient {
   // When this line began standing; the client ticks the relative age.
   FooterStatusActivityAt at = 1;
   // The one salient line.
   oneof kind {
-    // WHY the close is blocked, in concise plain English resolved by the
+    // WHY the finish is blocked, in concise plain English resolved by the
     // daemon ("a turn is in flight; 2 subagents and a shell are running"),
-    // standing until the close is retried or withdrawn.
-    FooterStatusActivityCloseBlocked close_blocked = 2;
+    // standing until the finish is retried or withdrawn.
+    FooterStatusActivityFinishBlocked finish_blocked = 2;
     // A DEPLOY'S PROGRESS. STATUS-INDEPENDENT: every status arm's salient
     // oneof carries it. See FooterStatusActivityUpdate.
     FooterStatusActivityUpdate update = 3;
@@ -2189,8 +2189,8 @@ message FooterStatusActivityBlockedOnUser {
   string detail = 1;
 }
 
-// The close-blocked reasons line.
-message FooterStatusActivityCloseBlocked {
+// The finish-blocked reasons line.
+message FooterStatusActivityFinishBlocked {
   // The composed reasons, drawn verbatim.
   string text = 1;
 }

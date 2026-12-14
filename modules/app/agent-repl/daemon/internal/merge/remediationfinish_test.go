@@ -119,7 +119,7 @@ func TestARemediationFinishGatesLandsDirectlyAndDeploys(t *testing.T) {
 	h.db.mu.Lock()
 	closed, closure, merged := h.db.closed["ws-fixer"], h.db.closures["ws-fixer"], !h.db.mergedAt["ws-fixer"].IsZero()
 	h.db.mu.Unlock()
-	if !closed || closure.By != wsm.CloseByMerge || !merged {
+	if !closed || closure.By != wsm.FinishByMerge || !merged {
 		t.Fatalf("closed %v by %q, merged %v; want it closed as a landed merge", closed, closure.By, merged)
 	}
 	if h.rollout.fired != 1 {

@@ -115,8 +115,8 @@ func TestSubscribeGithubWorkflowRunRefuses(t *testing.T) {
 		}, want: ErrNotFound},
 		{name: "a closed subscriber", arrange: func(t *testing.T, s *rig) GithubWorkflowRunSubscription {
 			ws := testWorkspace(t, s)
-			if err := s.daemon.MarkClosed(context.Background(), ws.ID, wsm.Closure{At: instant, By: wsm.CloseByUser}); err != nil {
-				t.Fatalf("MarkClosed: %v", err)
+			if err := s.daemon.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: instant, By: wsm.FinishByUser}); err != nil {
+				t.Fatalf("MarkFinished: %v", err)
 			}
 			return runSub(ws.ID)
 		}, want: ErrSubscriberClosed},
@@ -273,8 +273,8 @@ func TestOweGithubWorkflowRunCompletionRefuses(t *testing.T) {
 		}, want: ErrNotFound},
 		{name: "a closed subscriber", arrange: func(t *testing.T, s *rig) GithubWorkflowRunCompletion {
 			ws := testWorkspace(t, s)
-			if err := s.daemon.MarkClosed(context.Background(), ws.ID, wsm.Closure{At: instant, By: wsm.CloseByUser}); err != nil {
-				t.Fatalf("MarkClosed: %v", err)
+			if err := s.daemon.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: instant, By: wsm.FinishByUser}); err != nil {
+				t.Fatalf("MarkFinished: %v", err)
 			}
 			return completion(ws.ID, false)
 		}, want: ErrSubscriberClosed},
@@ -397,11 +397,11 @@ func TestClosingASubscriberEndsItsGithubWorkflowRunSubscriptionsAndNotices(t *te
 	}
 
 	// Act
-	err := s.daemon.MarkClosed(context.Background(), closing.ID, wsm.Closure{At: instant, By: wsm.CloseByUser})
+	err := s.daemon.MarkFinished(context.Background(), closing.ID, wsm.Finish{At: instant, By: wsm.FinishByUser})
 
 	// Assert
 	if err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+		t.Fatalf("MarkFinished: %v", err)
 	}
 	if len(runSubsOf(t, s, closing.ID)) != 0 || len(runSubsOf(t, s, other.ID)) != 1 {
 		t.Fatal("the closed workspace's subscription survived, or the other's did not")

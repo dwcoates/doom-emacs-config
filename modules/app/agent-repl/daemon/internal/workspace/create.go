@@ -603,7 +603,7 @@ func (v *verbs) unmaterialize(ctx context.Context, log dlog.Logger, cause error,
 	var undo error
 	if registered != nil {
 		fields["workspace"] = string(registered.ID)
-		undo = v.nuke(ctx, log, *registered)
+		undo = v.undoCreation(ctx, log, *registered)
 	} else {
 		undo = v.deps.Git.Nuke(ctx, repoDir, worktreeDir, branch)
 	}
@@ -981,7 +981,7 @@ func (v *verbs) refuseHeldLocked(ctx context.Context, log dlog.Logger, branch st
 			}
 			continue
 		}
-		if record.Closed && !record.Current {
+		if record.Finished && !record.Current {
 			released, err := v.releaseMergedHolder(ctx, log, branch, record)
 			if err != nil {
 				return nil, err
@@ -995,7 +995,7 @@ func (v *verbs) refuseHeldLocked(ctx context.Context, log dlog.Logger, branch st
 			map[string]any{
 				"branch":    branch,
 				"workspace": record.Ref(),
-				"open":      !record.Closed,
+				"open":      !record.Finished,
 			})
 	}
 	return landed, nil
@@ -1463,7 +1463,7 @@ func (v *verbs) placementOwed(ctx context.Context, log dlog.Logger, record wsm.W
 		// A LEAD IS NEVER GATHERED: the repository's own lead is open always
 		// and top-level, as the structure of its space, never one of the
 		// workspaces a new subsection gathers.
-		if ws.Repo == record.Repo && ws.ID != record.ID && ws.Parent == nil && ws.Subsection == nil && !ws.Closed && ws.Leads == wsm.LeadsNothing {
+		if ws.Repo == record.Repo && ws.ID != record.ID && ws.Parent == nil && ws.Subsection == nil && !ws.Finished && ws.Leads == wsm.LeadsNothing {
 			unsectioned++
 		}
 	}

@@ -188,7 +188,7 @@ func (v *verbs) forgetRepository(ctx context.Context, log dlog.Logger, repositor
 			continue
 		}
 		wsLog.Info(opForgetRepository, "standing the workspace's live session down before its repository is forgotten", nil)
-		if _, err := v.endSession(ctx, wsLog, ws.ID); err != nil {
+		if _, err := v.endSession(ctx, wsLog, ws.ID, "ForgetRepository"); err != nil {
 			wsLog.Error(opForgetRepository, "the workspace's session could not be stood down; the repository was not forgotten", dlog.Context{
 				"cause": err.Error(),
 			})
@@ -228,7 +228,7 @@ func (v *verbs) forgetRepository(ctx context.Context, log dlog.Logger, repositor
 		}
 		wsLog := log.With(dlog.Context{dlog.KeyWorkspaceID: string(ws)})
 		wsLog.Warn(opForgetRepository, "a workspace registered while its repository was being forgotten went with it; standing its session down", nil)
-		if _, err := v.endSession(ctx, wsLog, ws); err != nil {
+		if _, err := v.endSession(ctx, wsLog, ws, "ForgetRepository"); err != nil {
 			wsLog.Error(opForgetRepository, "the late workspace's session could not be stood down after its records were deleted", dlog.Context{"cause": err.Error()})
 			return ForgottenRepository{}, fmt.Errorf("forget repository %q: stand %q down: %w", repository.Dir, ws, err)
 		}

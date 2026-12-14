@@ -234,12 +234,12 @@ type Deps struct {
 	// registered opens on it. It runs after the gone repositories are retired
 	// and before EnsureMainWorktrees. Required.
 	EnsureHomeRepository func(ctx context.Context) error
-	// FinishOwedNukes finishes every nuke that stopped part way
-	// (workspace.Verbs.FinishOwedNukes). It runs before the registry is read,
+	// FinishOwedPurges finishes every nuke that stopped part way
+	// (workspace.Verbs.FinishOwedPurges). It runs before the registry is read,
 	// so no step below reads a row the sweep forgot; a nuke that fails again
 	// is its own ERROR and stays owed, and only an unreadable registry fails
 	// the boot. Required.
-	FinishOwedNukes func(ctx context.Context) error
+	FinishOwedPurges func(ctx context.Context) error
 	// FinishMovingMoves finishes every rename's move that had stood its
 	// workspace's shim down (workspace.Verbs.FinishMovingMoves). It runs
 	// before the registry is read, so the boot reads each workspace at the
@@ -434,7 +434,7 @@ func New(deps Deps) (Sequence, error) {
 		return nil, missing("a main-worktree ensurer")
 	case deps.EnsureHomeRepository == nil:
 		return nil, missing("a home-repository ensurer")
-	case deps.FinishOwedNukes == nil:
+	case deps.FinishOwedPurges == nil:
 		return nil, missing("an owed-nuke finisher")
 	case deps.FinishMovingMoves == nil:
 		return nil, missing("an owed-move finisher")

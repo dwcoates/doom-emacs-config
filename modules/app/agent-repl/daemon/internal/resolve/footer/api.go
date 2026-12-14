@@ -186,7 +186,7 @@ type CloseBlocked struct {
 	// "open_children".
 	Reason string
 	// Detail is the human-readable sentence the footer draws. It is also the
-	// `summary` CloseWorkspaceBlocked carries: ONE composed sentence, so a
+	// `summary` WorkspaceFinishBlocked carries: ONE composed sentence, so a
 	// caller with no footer reads exactly what the footer's activity line
 	// shows (landing 7).
 	Detail string

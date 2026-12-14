@@ -46,6 +46,13 @@ func (v *verbs) Open(ctx context.Context, ws ids.WorkspaceID, progress OpenProgr
 	if err != nil {
 		return err
 	}
+	// A WORKSPACE WHOSE PURGE HAS BEGUN IS NEVER OPENED (purge.go): its
+	// transcripts and record are being deleted, and nothing restores its
+	// worktree. The re-open below refuses it in its own transaction too
+	// (wsm.ErrPurgeOwed), which is the guarantee.
+	if record.PurgeOwedAt != nil {
+		return refusePurging(log, ws)
+	}
 
 	// A WORKSPACE WHOSE DIRECTORY IS GONE IS RESTORED FROM ITS BRANCH. Boot
 	// CLOSES such a row (internal/boot's closeMissingDirs), but the row is
@@ -64,7 +71,7 @@ func (v *verbs) Open(ctx context.Context, ws ids.WorkspaceID, progress OpenProgr
 	// Asked before anything is restored or brought up, so a refused open
 	// starts nothing; the re-open below checks again in its own transaction,
 	// which is the guarantee.
-	if record.Closed && record.Parent != nil {
+	if record.Finished && record.Parent != nil {
 		if err := v.requireOpenParent(ctx, log, opOpen, *record.Parent); err != nil {
 			return fmt.Errorf("open %q: %w", ws, err)
 		}
@@ -98,11 +105,14 @@ func (v *verbs) Open(ctx context.Context, ws ids.WorkspaceID, progress OpenProgr
 	// A MERGED ROW IS REOPENED EVEN WHEN IT IS NOT CLOSED: the merge queue
 	// stamps merged_at before it closes the row, so a crash can leave an open
 	// one, and an open workspace is never merged (wsm.Reopen).
-	if record.Closed || record.MergedAt != nil {
+	if record.Finished || record.MergedAt != nil {
 		reportOpenStage(progress, OpenStageClearingClosed)
 		if err := v.deps.DB.Reopen(ctx, ws, v.deps.Instance); err != nil {
 			if refusedByFamily(log, opOpen, err) {
 				return err
+			}
+			if errors.Is(err, wsm.ErrPurgeOwed) {
+				return refusePurging(log, ws)
 			}
 			log.Error(opOpen, "could not clear the closed flag", dlog.Context{
 				"merged": record.MergedAt != nil, "cause": err.Error()})
@@ -149,7 +159,7 @@ func (v *verbs) Open(ctx context.Context, ws ids.WorkspaceID, progress OpenProgr
 	// A CLOSED ONE-SHOT REOPENED IS THE USER'S AGAIN: it no longer finishes
 	// unattended, so its mark goes. Cleared once the row is open, because a
 	// closed workspace's standing is not asked about.
-	if record.Closed {
+	if record.Finished {
 		if err := v.TakeBackOneShot(ctx, ws, TakenBackByReopen); err != nil {
 			return fmt.Errorf("open %q: %w", ws, err)
 		}
@@ -165,7 +175,7 @@ func (v *verbs) Open(ctx context.Context, ws ids.WorkspaceID, progress OpenProgr
 // parked session are deliberately NOT among them.
 //
 // EVERY BLOCKER IS COMPUTED, not just the first one that fires: the refusal
-// carries all four counts as evidence (CloseWorkspaceBlocked, landing 7) and
+// carries all four counts as evidence (WorkspaceFinishBlocked, landing 7) and
 // the footer draws the same composed sentence, so the check answers the whole
 // picture and the ORDER below only decides which one the sentence leads with.
 func (v *verbs) closeBlocker(ctx context.Context, ws ids.WorkspaceID) (*footer.CloseBlocked, error) {
@@ -615,4 +625,11 @@ func (v *verbs) parentHoldsAll(ctx context.Context, record wsm.Workspace) (kept,
 		return "the branch holds commits its parent does not", "", nil
 	}
 	return "", "", nil
+}
+
+// refusePurging refuses an open of WS, whose purge has begun, with
+// ArmPurging.
+func refusePurging(log dlog.Logger, ws ids.WorkspaceID) *Refusal {
+	return refuse(log, "OpenWorkspace", ArmPurging,
+		fmt.Sprintf("workspace %q is being purged: its finish is three days old, and its transcripts and record are being deleted", ws), false)
 }

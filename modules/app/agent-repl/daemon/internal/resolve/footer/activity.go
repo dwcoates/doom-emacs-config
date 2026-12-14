@@ -286,20 +286,20 @@ func (r *resolver) startingActivity(s *wsState) *frontendv1.FooterStatusStarting
 // closingActivity resolves the cell while closing: the refusal first, because
 // it explains the `closing · blocked` step; then the shared salient lines; then
 // unpinned.
-func (r *resolver) closingActivity(s *wsState) *frontendv1.FooterStatusClosingActivity {
+func (r *resolver) closingActivity(s *wsState) *frontendv1.FooterStatusFinishingActivity {
 	if s.closing != nil {
-		return &frontendv1.FooterStatusClosingActivity{Tier: &frontendv1.FooterStatusClosingActivity_Salient{
-			Salient: &frontendv1.FooterStatusClosingSalient{
+		return &frontendv1.FooterStatusFinishingActivity{Tier: &frontendv1.FooterStatusFinishingActivity_Salient{
+			Salient: &frontendv1.FooterStatusFinishingSalient{
 				At: stamp(s.closingAt),
-				Kind: &frontendv1.FooterStatusClosingSalient_CloseBlocked{
-					CloseBlocked: &frontendv1.FooterStatusActivityCloseBlocked{Text: s.closing.Detail}},
+				Kind: &frontendv1.FooterStatusFinishingSalient_FinishBlocked{
+					FinishBlocked: &frontendv1.FooterStatusActivityFinishBlocked{Text: s.closing.Detail}},
 			}}}
 	}
 	if line, ok := r.sharedSalient(s); ok {
-		return &frontendv1.FooterStatusClosingActivity{Tier: &frontendv1.FooterStatusClosingActivity_Salient{
-			Salient: fillShared(&frontendv1.FooterStatusClosingSalient{}, line)}}
+		return &frontendv1.FooterStatusFinishingActivity{Tier: &frontendv1.FooterStatusFinishingActivity_Salient{
+			Salient: fillShared(&frontendv1.FooterStatusFinishingSalient{}, line)}}
 	}
-	return &frontendv1.FooterStatusClosingActivity{Tier: &frontendv1.FooterStatusClosingActivity_Unpinned{Unpinned: r.unpinned(s)}}
+	return &frontendv1.FooterStatusFinishingActivity{Tier: &frontendv1.FooterStatusFinishingActivity_Unpinned{Unpinned: r.unpinned(s)}}
 }
 
 // loadingActivity resolves the cell while context is injected: the injected

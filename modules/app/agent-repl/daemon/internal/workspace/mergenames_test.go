@@ -145,7 +145,7 @@ func TestCreateRefusesASuppliedNameAnUnlandedWorkspaceHolds(t *testing.T) {
 		},
 		{
 			name:    "a closed workspace that never landed",
-			holder:  wsm.Workspace{ID: "ws-inv", Name: "ABC/ramdisk-leak-investigation", Branch: "ABC/ramdisk-leak-investigation", Repo: "repo-1", Closed: true},
+			holder:  wsm.Workspace{ID: "ws-inv", Name: "ABC/ramdisk-leak-investigation", Branch: "ABC/ramdisk-leak-investigation", Repo: "repo-1", Finished: true},
 			wantArm: ArmNameHeld,
 		},
 		{
@@ -156,7 +156,7 @@ func TestCreateRefusesASuppliedNameAnUnlandedWorkspaceHolds(t *testing.T) {
 		},
 		{
 			name:      "a landed workspace frees its name",
-			holder:    wsm.Workspace{ID: "ws-inv", Name: "ABC/ramdisk-leak-investigation", Branch: "ABC/ramdisk-leak-investigation", Repo: "repo-1", Closed: true, MergedAt: &merged},
+			holder:    wsm.Workspace{ID: "ws-inv", Name: "ABC/ramdisk-leak-investigation", Branch: "ABC/ramdisk-leak-investigation", Repo: "repo-1", Finished: true, MergedAt: &merged},
 			wantBuilt: true,
 		},
 	}
@@ -231,7 +231,7 @@ func TestCreateRetiresAClosedHolderWhoseWorkIsAllMerged(t *testing.T) {
 			t.Setenv(LegacyPrefixEnv, "")
 			repoDir := mainWorktree(t, f)
 			holder := wsm.Workspace{ID: "ws-inv", Name: "ABC/ramdisk-investigation-retired", Branch: "ABC/ramdisk-investigation", Repo: f.db.repositories[0].ID,
-				Closed: true, ParentBranch: "master", Dir: t.TempDir()}
+				Finished: true, ParentBranch: "master", Dir: t.TempDir()}
 			f.git.existingBranches = map[string]bool{"master": true}
 			tc.arrange(f, &holder)
 			f.db.with(holder)
@@ -284,7 +284,7 @@ func TestCreateBuildsAtTheDirectoryARetiredHolderLeft(t *testing.T) {
 		t.Fatalf("normalizeDir: %v", err)
 	}
 	f.db.with(wsm.Workspace{ID: "ws-inv", Kind: wsm.WorkspaceKindRepository, Name: "ABC/ramdisk-investigation", Branch: "ABC/ramdisk-investigation", Repo: f.db.repositories[0].ID,
-		Closed: true, ParentBranch: "master", Dir: derived})
+		Finished: true, ParentBranch: "master", Dir: derived})
 	f.git.existingBranches = map[string]bool{"master": true}
 
 	// Act
@@ -313,7 +313,7 @@ func TestCreateFailsLoudlyWhenAClosedHoldersWorkCannotBeJudged(t *testing.T) {
 	t.Setenv(LegacyPrefixEnv, "")
 	repoDir := mainWorktree(t, f)
 	f.db.with(wsm.Workspace{ID: "ws-inv", Name: "ABC/ramdisk-investigation", Branch: "ABC/ramdisk-investigation", Repo: f.db.repositories[0].ID,
-		Closed: true, ParentBranch: "master", Dir: t.TempDir()})
+		Finished: true, ParentBranch: "master", Dir: t.TempDir()})
 	f.git.existingBranches = map[string]bool{"master": true}
 	f.git.ancestorErr = errors.New("git gone")
 
@@ -403,7 +403,7 @@ func TestCreateRefusesASuppliedNameWhoseBranchExistsUnheld(t *testing.T) {
 			t.Setenv(LegacyPrefixEnv, "")
 			repo := mainWorktree(t, f)
 			for _, landed := range tc.landed {
-				landed.Repo, landed.Dir, landed.Closed = "repo-1", t.TempDir(), true
+				landed.Repo, landed.Dir, landed.Finished = "repo-1", t.TempDir(), true
 				f.db.with(landed)
 			}
 			f.git.existingBranches = map[string]bool{branch: true}

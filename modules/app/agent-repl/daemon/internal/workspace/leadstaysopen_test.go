@@ -16,9 +16,9 @@ func TestEveryVerbTakingAWorkspaceOutOfTheOpenSectionRefusesARepositoryLead(t *t
 		op   string
 		verb func(v Verbs, ws ids.WorkspaceID) error
 	}{
-		{name: "close", op: opClose, verb: func(v Verbs, ws ids.WorkspaceID) error { return v.Close(context.Background(), ws, wsm.CloseByUser) }},
+		{name: "close", op: opClose, verb: func(v Verbs, ws ids.WorkspaceID) error { return v.Close(context.Background(), ws, wsm.FinishByUser) }},
 		{name: "a standing close", op: opStandingClose, verb: func(v Verbs, ws ids.WorkspaceID) error {
-			_, err := v.CloseStanding(context.Background(), ws, wsm.CloseByAgent)
+			_, err := v.CloseStanding(context.Background(), ws, wsm.FinishByAgent)
 			return err
 		}},
 		{name: "an agent's own close", op: opClose, verb: func(v Verbs, ws ids.WorkspaceID) error {

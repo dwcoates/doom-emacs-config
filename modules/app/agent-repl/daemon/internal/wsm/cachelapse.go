@@ -63,7 +63,7 @@ func decodeCacheLapse(ws Workspace, lapsesAt, gated sql.NullInt64) (*CacheLapse,
 		}
 		return nil, nil
 	}
-	if !ws.Backlogged && !ws.Closed {
+	if !ws.Backlogged && !ws.Finished {
 		return nil, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "cache_lapses_at", Err: errors.New("only a backlogged or closed workspace carries a projected cache lapse")}
 	}
 	lapse := &CacheLapse{LapsesAt: sqlrows.FromNanos(lapsesAt.Int64)}

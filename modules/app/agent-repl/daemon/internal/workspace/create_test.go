@@ -2300,7 +2300,7 @@ func TestCreateLeavesAClosedOwnerClosed(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange.
 			f, spec, owner, _ := derivationFixture(t)
-			owner.Closed = true
+			owner.Finished = true
 			f.db.with(owner)
 			id := owner.ID
 			spec.Parent = &id
@@ -3107,7 +3107,7 @@ func TestCreateAsksToGatherOnlyWithEnoughUnsectionedWorkspaces(t *testing.T) {
 	}{
 		{name: "two open unsectioned roots", others: []func(*wsm.Workspace){nil, nil}, want: true},
 		{name: "one open unsectioned root", others: []func(*wsm.Workspace){nil}, want: false},
-		{name: "a closed one does not count", others: []func(*wsm.Workspace){nil, func(w *wsm.Workspace) { w.Closed = true }}, want: false},
+		{name: "a closed one does not count", others: []func(*wsm.Workspace){nil, func(w *wsm.Workspace) { w.Finished = true }}, want: false},
 		{name: "a sectioned one does not count", others: []func(*wsm.Workspace){nil, func(w *wsm.Workspace) { w.Subsection = &sub }}, want: false},
 		{name: "a child does not count", others: []func(*wsm.Workspace){nil, func(w *wsm.Workspace) { w.Parent = &parent }}, want: false},
 		{name: "a lead does not count", others: []func(*wsm.Workspace){nil, func(w *wsm.Workspace) { w.Leads = wsm.SpaceMergeQueue }}, want: false},

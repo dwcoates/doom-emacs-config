@@ -217,7 +217,7 @@ func (s *Service) Landed(ws ids.WorkspaceID) {
 
 // Closed implements wsedges.Observer: a workspace closing tells its sources
 // only when its branch never landed, since its landing was told at the edge.
-func (s *Service) Closed(before wsm.Workspace, _ wsm.CloseHow) {
+func (s *Service) Finished(before wsm.Workspace, _ wsm.FinishOutcome) {
 	if before.MergedAt == nil {
 		s.Report(Event{Kind: ClosedWithoutLanding, Workspace: before})
 	}
@@ -373,7 +373,7 @@ func (s *Service) notify(ctx context.Context, prompts prompthandler.Submitter, t
 		log.Error(op, "could not read a derived workspace's source; it is not told", dlog.WithCause(fields, err))
 		return
 	}
-	if source.Closed {
+	if source.Finished {
 		log.Info(op, "a derived workspace's source is closed; it runs no session to tell", fields)
 		return
 	}

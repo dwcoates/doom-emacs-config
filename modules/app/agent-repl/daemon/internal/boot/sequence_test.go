@@ -305,8 +305,8 @@ func TestAClosedWorkspaceIsSkipped(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
 	ws := h.register(t, t.TempDir(), sessionlock.StateHeld)
-	if err := h.db.MarkClosed(context.Background(), ws.ID, wsm.Closure{At: time.Now(), By: wsm.CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := h.db.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: time.Now(), By: wsm.FinishByUser}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 
 	// Act.
@@ -342,8 +342,8 @@ func TestBootReleasesAClosedWorkspacesServing(t *testing.T) {
 			h := newHarness(t)
 			ws := h.register(t, t.TempDir(), sessionlock.StateHeld)
 			if tt.closed {
-				if err := h.db.MarkClosed(ctx, ws.ID, wsm.Closure{At: time.Now(), By: wsm.CloseByUser}); err != nil {
-					t.Fatalf("MarkClosed: %v", err)
+				if err := h.db.MarkFinished(ctx, ws.ID, wsm.Finish{At: time.Now(), By: wsm.FinishByUser}); err != nil {
+					t.Fatalf("MarkFinished: %v", err)
 				}
 			}
 			// The stale claim a leaked close path left behind.
@@ -1114,7 +1114,7 @@ func TestAWorkspaceWhoseDirectoryIsGoneIsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Workspace(%v): %v", ws.ID, err)
 	}
-	if !record.Closed {
+	if !record.Finished {
 		t.Fatalf("workspace %v is still open; a directory that is gone must close the row", ws.ID)
 	}
 }
@@ -1153,7 +1153,7 @@ func TestAnOpenWorkspaceWhoseBranchSurvivesIsRecreatedNotClosed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Workspace(%v): %v", ws.ID, err)
 	}
-	if record.Closed {
+	if record.Finished {
 		t.Fatalf("workspace %v was closed though its worktree was recreated", ws.ID)
 	}
 }
@@ -1226,8 +1226,8 @@ func TestAWorkspaceWhoseRestoreFailsIsClosedAndTheBootCompletes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Workspace(%v): %v", ws.ID, err)
 	}
-	if record.Closure == nil || record.Closure.By != wsm.CloseByDaemon {
-		t.Fatalf("close record = %v, want the daemon's own close", record.Closure)
+	if record.Finish == nil || record.Finish.By != wsm.FinishByDaemon {
+		t.Fatalf("close record = %v, want the daemon's own close", record.Finish)
 	}
 }
 
@@ -1237,8 +1237,8 @@ func TestAnAlreadyClosedMissingDirectoryIsNeverRecreated(t *testing.T) {
 	h := newHarness(t)
 	dir := t.TempDir()
 	ws := h.register(t, dir, sessionlock.StateFree)
-	if err := h.db.MarkClosed(context.Background(), ws.ID, wsm.Closure{At: time.Now(), By: wsm.CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := h.db.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: time.Now(), By: wsm.FinishByUser}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 	if err := os.RemoveAll(dir); err != nil {
 		t.Fatalf("remove the workspace directory: %v", err)
@@ -1294,7 +1294,7 @@ func TestAWorkspaceWhoseDirectoryExistsIsLeftOpen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Workspace(%v): %v", ws.ID, err)
 	}
-	if record.Closed {
+	if record.Finished {
 		t.Fatalf("workspace %v was closed though its directory is there", ws.ID)
 	}
 }
@@ -1307,8 +1307,8 @@ func TestAnAlreadyClosedMissingDirectoryIsNotReClosed(t *testing.T) {
 	h := newHarness(t)
 	dir := t.TempDir()
 	ws := h.register(t, dir, sessionlock.StateFree)
-	if err := h.db.MarkClosed(context.Background(), ws.ID, wsm.Closure{At: time.Now(), By: wsm.CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := h.db.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: time.Now(), By: wsm.FinishByUser}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 	if err := os.RemoveAll(dir); err != nil {
 		t.Fatalf("remove the workspace directory: %v", err)
@@ -1825,8 +1825,8 @@ func TestABootStartsNoSessionForAClosedRow(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
 	ws := h.register(t, t.TempDir(), sessionlock.StateFree)
-	if err := h.db.MarkClosed(context.Background(), ws.ID, wsm.Closure{At: time.Now(), By: wsm.CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := h.db.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: time.Now(), By: wsm.FinishByUser}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 
 	// Act.
@@ -3029,7 +3029,7 @@ func TestTheBootFinishesTheOwedNukesBeforeItReadsTheRegistry(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	if got := h.nukeFinishes.Load(); got != 1 {
-		t.Fatalf("FinishOwedNukes calls = %d, want 1", got)
+		t.Fatalf("FinishOwedPurges calls = %d, want 1", got)
 	}
 	if slices.Contains(report.MissingDirClosed, ws.ID) || slices.Contains(report.MissingDirRestored, ws.ID) {
 		t.Fatalf("report = %+v, want the nuked workspace read by no later step", report)
@@ -3068,7 +3068,7 @@ func TestAJoiningDaemonFinishesNoOwedNuke(t *testing.T) {
 
 	// Assert
 	if got := h.nukeFinishes.Load(); got != 0 {
-		t.Fatalf("FinishOwedNukes calls = %d on a joining daemon, want 0", got)
+		t.Fatalf("FinishOwedPurges calls = %d on a joining daemon, want 0", got)
 	}
 }
 
@@ -3076,7 +3076,7 @@ func TestNewRefusesASequenceWithNoOwedNukeFinisher(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	deps := h.deps
-	deps.FinishOwedNukes = nil
+	deps.FinishOwedPurges = nil
 
 	// Act
 	_, err := New(deps)

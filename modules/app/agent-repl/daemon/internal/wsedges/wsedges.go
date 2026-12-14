@@ -14,7 +14,7 @@
 //   - a branch lands where the merge queue reports the landing
 //     (merge.QueueChangeLanded), which covers a landing that keeps its
 //     workspace open as well as one that closes it;
-//   - a workspace closes in the registry's MarkClosed, which every close path
+//   - a workspace closes in the registry's MarkFinished, which every close path
 //     goes through (ReportingEdges);
 //   - a workspace takes a pull request as its own in the registry's
 //     SetWorkspaceLink, the one write of an owned link (ReportingEdges);
@@ -60,10 +60,10 @@ type Observer interface {
 	NeedsInput(ws ids.WorkspaceID)
 	// Landed: WS's merge landed in its target.
 	Landed(ws ids.WorkspaceID)
-	// Closed: an open workspace closed; BEFORE is it as it stood just before,
-	// so its MergedAt says whether its branch landed. HOW is how it ended
-	// (closed, killed or nuked).
-	Closed(before wsm.Workspace, how wsm.CloseHow)
+	// Finished: an open workspace finished; BEFORE is it as it stood just
+	// before, so its MergedAt says whether its branch landed. OUTCOME is how
+	// its work ended (landed, delivered or abandoned).
+	Finished(before wsm.Workspace, outcome wsm.FinishOutcome)
 	// PullRequestOwned: WS stored an owned link to PR, a GitHub pull request
 	// it did not own before.
 	PullRequestOwned(ws ids.WorkspaceID, pr wsm.PullRequestKey)
@@ -119,10 +119,10 @@ func (h *Hub) Landed(ws ids.WorkspaceID) {
 	}
 }
 
-// Closed implements Observer.
-func (h *Hub) Closed(before wsm.Workspace, how wsm.CloseHow) {
+// Finished implements Observer.
+func (h *Hub) Finished(before wsm.Workspace, outcome wsm.FinishOutcome) {
 	for _, o := range h.observers {
-		o.Closed(before, how)
+		o.Finished(before, outcome)
 	}
 }
 
@@ -184,7 +184,7 @@ func (h *Hub) Subscribed(ids.WorkspaceID, wsm.RepoKey, uint64) {}
 //
 // A CLOSE of an open workspace is told: every close path -- the user's close
 // and kill, a landing's close, the daemon's boot housekeeping -- goes through
-// MarkClosed, so wrapping it is what makes a close that tells nobody
+// MarkFinished, so wrapping it is what makes a close that tells nobody
 // unrepresentable, rather than a hook each path must remember. Re-closing a
 // closed row tells nothing.
 //
@@ -203,18 +203,18 @@ type reportingDB struct {
 	log dlog.Logger
 }
 
-func (d reportingDB) MarkClosed(ctx context.Context, id wsm.WorkspaceID, closure wsm.Closure) error {
+func (d reportingDB) MarkFinished(ctx context.Context, id wsm.WorkspaceID, finish wsm.Finish) error {
 	before, err := d.DB.Workspace(ctx, id)
 	if err != nil {
-		d.log.Error(op, "could not read a workspace before closing it, so the close is refused rather than left untold",
-			dlog.WithCause(dlog.Context{"workspace": string(id), "closure_by": string(closure.By)}, err))
-		return fmt.Errorf("wsedges: read %s before its close: %w", id, err)
+		d.log.Error(op, "could not read a workspace before finishing it, so the finish is refused rather than left untold",
+			dlog.WithCause(dlog.Context{"workspace": string(id), "finish_by": string(finish.By)}, err))
+		return fmt.Errorf("wsedges: read %s before its finish: %w", id, err)
 	}
-	if err := d.DB.MarkClosed(ctx, id, closure); err != nil {
+	if err := d.DB.MarkFinished(ctx, id, finish); err != nil {
 		return err
 	}
-	if !before.Closed {
-		d.hub.Closed(before, closure.How)
+	if !before.Finished {
+		d.hub.Finished(before, finish.Outcome)
 	}
 	return nil
 }

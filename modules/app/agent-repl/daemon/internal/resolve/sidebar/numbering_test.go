@@ -41,7 +41,7 @@ func numberingRegistry() sidebar.Registry {
 	reopened := placed(workspace("m", "reopened"), 9)
 	reopened.MergedAt = at(0)
 	closed := placed(workspace("x", "closed"), 4)
-	closed.Closed = true
+	closed.Finished = true
 	folded := wsm.Repository{ID: "repo-3", Dir: "/repos/three", Name: "gamma", DefaultBranch: "main", Folded: true, Place: 3}
 	c1 := placed(workspace("c1", "c1"), 8)
 	c1.Repo = folded.ID
@@ -118,7 +118,7 @@ func TestAnOpenChildOfAClosedParentTakesItsParentsPlace(t *testing.T) {
 	r, _ := newResolver(t)
 	first := placed(workspace("first", "first"), 1)
 	parent := placed(workspace("p", "parent"), 2)
-	parent.Closed = true
+	parent.Finished = true
 	kid := placed(workspace("k", "kid"), 9)
 	kid.Parent = &parent.ID
 	last := placed(workspace("last", "last"), 3)

@@ -54,7 +54,7 @@ func (s *server) FindPullRequestOwner(
 	}
 	owned := &agentreplv1.FindPullRequestOwnerOwned{Workspace: record.Ref()}
 	if owner.Closed {
-		owned.Standing = &agentreplv1.FindPullRequestOwnerOwned_Closed{Closed: &agentreplv1.FindPullRequestOwnerClosed{}}
+		owned.Standing = &agentreplv1.FindPullRequestOwnerOwned_Finished{Finished: &agentreplv1.FindPullRequestOwnerFinished{}}
 	} else {
 		owned.Standing = &agentreplv1.FindPullRequestOwnerOwned_Open{Open: &agentreplv1.FindPullRequestOwnerOpen{}}
 	}

@@ -18,7 +18,7 @@ type endingDB struct {
 	err error
 }
 
-func (e *endingDB) MarkClosed(context.Context, wsm.WorkspaceID, wsm.Closure) error { return e.err }
+func (e *endingDB) MarkFinished(context.Context, wsm.WorkspaceID, wsm.Finish) error { return e.err }
 
 func (e *endingDB) Forget(context.Context, wsm.WorkspaceID) (wsm.ForgetReport, error) {
 	return wsm.ForgetReport{}, e.err
@@ -53,7 +53,7 @@ func TestDropBannersOnEnd(t *testing.T) {
 		reason string
 	}{
 		{name: "a close", write: func(db wsm.DB) error {
-			return db.MarkClosed(context.Background(), "ws1", wsm.Closure{At: time.Unix(0, 0), By: wsm.CloseByUser})
+			return db.MarkFinished(context.Background(), "ws1", wsm.Finish{At: time.Unix(0, 0), By: wsm.FinishByUser})
 		}, reason: "ws1: the workspace was closed"},
 		{name: "a forget", write: func(db wsm.DB) error {
 			_, err := db.Forget(context.Background(), "ws1")

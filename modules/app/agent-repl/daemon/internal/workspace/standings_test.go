@@ -111,7 +111,7 @@ func TestSetOneShotRefuses(t *testing.T) {
 	}{
 		{name: "a closed workspace", arrange: func(f *fixture) {
 			ws := f.db.workspaces["w1"]
-			ws.Closed = true
+			ws.Finished = true
 			f.db.with(ws)
 		}, arm: ArmClosed},
 		{name: "a stranger asking", arrange: func(*fixture) {}, asker: idOf("ws-stranger"), arm: ArmRequesterMayNotSet},
@@ -290,7 +290,7 @@ func TestTakeBackOneShotLeavesAClosedWorkspacesMark(t *testing.T) {
 	// Arrange -- a finished one-shot keeps its mark until it is reopened.
 	f := markedOneShot(t)
 	ws := f.db.workspaces["w1"]
-	ws.Closed = true
+	ws.Finished = true
 	f.db.workspaces["w1"] = ws
 
 	// Act

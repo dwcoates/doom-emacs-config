@@ -285,7 +285,7 @@ func TestSetNameRefusesANameAlreadyHeld(t *testing.T) {
 			f.db.with(wsm.Workspace{ID: "w2", Name: "something-else", Branch: "better-name", Dir: t.TempDir(), Repo: "repo-1"})
 		}},
 		{name: "a closed workspace's name", holder: "w2", arrange: func(t *testing.T, f *fixture) {
-			f.db.with(wsm.Workspace{ID: "w2", Name: "better-name", Branch: "better-name", Dir: t.TempDir(), Repo: "repo-1", Closed: true})
+			f.db.with(wsm.Workspace{ID: "w2", Name: "better-name", Branch: "better-name", Dir: t.TempDir(), Repo: "repo-1", Finished: true})
 		}},
 		{name: "a create's claim in flight", arrange: func(t *testing.T, f *fixture) {
 			v := f.mutable(t)
@@ -509,7 +509,7 @@ func TestSetNameOfAClosedWorkspaceMovesItAtOnce(t *testing.T) {
 	// Arrange
 	f := renameFixture(t)
 	ws := f.db.workspaces["w1"]
-	ws.Closed = true
+	ws.Finished = true
 	f.db.workspaces["w1"] = ws
 	f.git.existingBranches = map[string]bool{"ABC/sample": true}
 	to := targetOf(t, f, "w1", "better-name")

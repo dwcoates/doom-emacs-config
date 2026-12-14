@@ -101,7 +101,7 @@ func TestSetWorkspaceModelIsRefused(t *testing.T) {
 		{name: "a closed workspace", model: "opus", untouched: true, wantLevel: "info", wantArm: "closed",
 			arrange: func(h *harness) {
 				ws := h.DB.workspaces[testWorkspaceID]
-				ws.Closed = true
+				ws.Finished = true
 				h.DB.workspaces[testWorkspaceID] = ws
 			},
 			got: func(e *agentreplv1.SetWorkspaceModelError) bool { return e.GetClosed() != nil }},

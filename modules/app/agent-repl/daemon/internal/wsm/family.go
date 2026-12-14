@@ -21,7 +21,7 @@ import (
 // under a closed parent:
 //
 //   - A WORKSPACE WITH OPEN CHILDREN STAYS OPEN (refuseOpenChildren): it is
-//     not closed by the user or an agent (MarkClosed), or
+//     not closed by the user or an agent (MarkFinished), or
 //     queued for a merge whose landing closes it (requestMerge). An open
 //     workspace whose merge LANDS INTO it (Workspace.LandsInto) holds it open
 //     the same way, child or not: its branch is where that work goes.

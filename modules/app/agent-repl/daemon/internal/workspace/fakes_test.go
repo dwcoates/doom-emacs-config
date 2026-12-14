@@ -379,9 +379,9 @@ type fakeDB struct {
 	placementChecks    []wsm.RegisterPlacement
 	// reopened records every Reopen, in order.
 	reopened []ids.WorkspaceID
-	// closures is every close record MarkClosed was handed, in order, per
+	// closures is every close record MarkFinished was handed, in order, per
 	// workspace.
-	closures map[ids.WorkspaceID][]wsm.Closure
+	closures map[ids.WorkspaceID][]wsm.Finish
 	// setClosedErr makes the closed-flag write fail, which the map cannot.
 	setClosedErr error
 	// noOpenChildrenErr is what RequireNoOpenChildren answers, and
@@ -418,7 +418,7 @@ type fakeDB struct {
 	forgottenRepositories []ids.RepoID
 	forgetRepositoryErr   error
 	lateWorkspaces        []ids.WorkspaceID
-	// owedNukes is every nuke OweNuke recorded, in order; oweNukeErr fails it.
+	// owedNukes is every nuke OwePurge recorded, in order; oweNukeErr fails it.
 	owedNukes  []ids.WorkspaceID
 	oweNukeErr error
 	// owedPlacements are the workspaces whose next prompt owes the placement
@@ -738,7 +738,7 @@ func newFakeDB() *fakeDB {
 		closedFlags: map[ids.WorkspaceID]bool{},
 		intakes:     map[ids.WorkspaceID]bool{},
 		intakeCards: map[ids.WorkspaceID]wsm.IntakeCard{},
-		closures:    map[ids.WorkspaceID][]wsm.Closure{},
+		closures:    map[ids.WorkspaceID][]wsm.Finish{},
 		priorities:  map[ids.WorkspaceID]*wsm.Priority{},
 		attention:   map[ids.WorkspaceID]bool{},
 		terminals:   map[ids.WorkspaceID]wsm.SessionTerminal{},
@@ -818,12 +818,12 @@ func (d *fakeDB) RegisterWorkspace(_ context.Context, dir string, facts wsm.Regi
 	// marks it, and a repository's lead is never born closed.
 	if wsm.IsMainWorktree(dir, facts.RepoDir) {
 		ws.Leads = wsm.SpaceRepository
-		if facts.Closure != nil || facts.Backlogged {
+		if facts.Finish != nil || facts.Backlogged {
 			return wsm.Workspace{}, false, fmt.Errorf("fake: workspace at %s leads its repository: %w", dir, wsm.ErrRepositoryLeadStaysOpen)
 		}
 	}
-	if facts.Closure != nil {
-		ws.Closed, ws.Closure = true, facts.Closure
+	if facts.Finish != nil {
+		ws.Finished, ws.Finish = true, facts.Finish
 	}
 	// BORN BACKLOGGED, BORN AN INTAKE, BORN PLACED, BORN WITH ITS ORIGINATOR,
 	// as the store's insert does.
@@ -927,7 +927,7 @@ func listedLeadKind(kind wsm.SpaceKind) bool {
 func (d *fakeDB) heldSpaceLeads() []wsm.Workspace {
 	var out []wsm.Workspace
 	for _, ws := range d.workspaces {
-		if !listedLeadKind(ws.Leads) && !ws.Closed {
+		if !listedLeadKind(ws.Leads) && !ws.Finished {
 			out = append(out, ws)
 		}
 	}
@@ -1356,8 +1356,8 @@ func (d *fakeDB) Lease(context.Context, ids.WorkspaceID) (wsm.Lease, bool, error
 	return *d.lease, true, nil
 }
 
-// RequestClose registers the fake's record's close request.
-func (d *fakeDB) RequestClose(_ context.Context, id ids.WorkspaceID, request wsm.CloseRequest) error {
+// RequestFinish registers the fake's record's close request.
+func (d *fakeDB) RequestFinish(_ context.Context, id ids.WorkspaceID, request wsm.FinishRequest) error {
 	if d.requestCloseErr != nil {
 		return d.requestCloseErr
 	}
@@ -1365,7 +1365,7 @@ func (d *fakeDB) RequestClose(_ context.Context, id ids.WorkspaceID, request wsm
 	if !ok {
 		return fmt.Errorf("fake: no such workspace %s: %w", id, wsm.ErrNotFound)
 	}
-	ws.CloseRequest = &request
+	ws.FinishRequest = &request
 	d.workspaces[id] = ws
 	if d.onRequestClose != nil {
 		d.onRequestClose()
@@ -1373,27 +1373,27 @@ func (d *fakeDB) RequestClose(_ context.Context, id ids.WorkspaceID, request wsm
 	return nil
 }
 
-// WithdrawCloseRequest clears the fake's request, answering whether one
+// WithdrawFinishRequest clears the fake's request, answering whether one
 // stood.
-func (d *fakeDB) WithdrawCloseRequest(_ context.Context, id ids.WorkspaceID) (bool, error) {
+func (d *fakeDB) WithdrawFinishRequest(_ context.Context, id ids.WorkspaceID) (bool, error) {
 	if d.withdrawCloseErr != nil {
 		return false, d.withdrawCloseErr
 	}
 	ws := d.workspaces[id]
-	stood := ws.CloseRequest != nil
-	ws.CloseRequest = nil
+	stood := ws.FinishRequest != nil
+	ws.FinishRequest = nil
 	d.workspaces[id] = ws
 	return stood, nil
 }
 
-// CloseRequests answers every open record whose request stands, sorted.
-func (d *fakeDB) CloseRequests(context.Context) ([]ids.WorkspaceID, error) {
+// FinishRequests answers every open record whose request stands, sorted.
+func (d *fakeDB) FinishRequests(context.Context) ([]ids.WorkspaceID, error) {
 	if d.closeRequestsErr != nil {
 		return nil, d.closeRequestsErr
 	}
 	var out []ids.WorkspaceID
 	for id, ws := range d.workspaces {
-		if ws.CloseRequest != nil && !ws.Closed {
+		if ws.FinishRequest != nil && !ws.Finished {
 			out = append(out, id)
 		}
 	}
@@ -1421,7 +1421,7 @@ func (d *fakeDB) CardAddressees(context.Context, wsm.IntakeCard) (wsm.CardAddres
 	return d.cardAddressees, d.cardAddresseesErr
 }
 
-func (d *fakeDB) MarkClosed(_ context.Context, id ids.WorkspaceID, closure wsm.Closure) error {
+func (d *fakeDB) MarkFinished(_ context.Context, id ids.WorkspaceID, closure wsm.Finish) error {
 	if d.setClosedErr != nil {
 		return d.setClosedErr
 	}
@@ -1430,8 +1430,8 @@ func (d *fakeDB) MarkClosed(_ context.Context, id ids.WorkspaceID, closure wsm.C
 	// The record reads closed from here on, as the store's does, so a
 	// roster read after the close carries it closed.
 	if ws, ok := d.workspaces[id]; ok {
-		ws.Closed = true
-		ws.CloseRequest = nil
+		ws.Finished = true
+		ws.FinishRequest = nil
 		d.workspaces[id] = ws
 	}
 	return nil
@@ -1446,7 +1446,7 @@ func (d *fakeDB) Reopen(_ context.Context, id ids.WorkspaceID, serving ids.Insta
 	d.reopenClaims = append(d.reopenClaims, servingClaim{ws: id, instance: serving})
 	// The record reads open from here on, as the store's does.
 	if ws, ok := d.workspaces[id]; ok {
-		ws.Closed = false
+		ws.Finished = false
 		d.workspaces[id] = ws
 	}
 	return nil
@@ -1605,7 +1605,7 @@ func (d *fakeDB) HideFamily(_ context.Context, root ids.WorkspaceID, at time.Tim
 	var members []ids.WorkspaceID
 	for _, id := range slices.Sorted(maps.Keys(d.workspaces)) {
 		ws := d.workspaces[id]
-		if id == root || ws.Closed || ws.Backlogged || !d.descends(id, root) {
+		if id == root || ws.Finished || ws.Backlogged || !d.descends(id, root) {
 			continue
 		}
 		stamped := at
@@ -1637,7 +1637,7 @@ func (d *fakeDB) ShowFamily(_ context.Context, root ids.WorkspaceID) ([]ids.Work
 	d.workspaces[root] = ws
 	var members []ids.WorkspaceID
 	for _, id := range slices.Sorted(maps.Keys(d.workspaces)) {
-		if d.backloggedWith[id] != root || d.workspaces[id].Closed {
+		if d.backloggedWith[id] != root || d.workspaces[id].Finished {
 			continue
 		}
 		member := d.workspaces[id]
@@ -1669,13 +1669,13 @@ func (d *fakeDB) SetPriority(_ context.Context, id ids.WorkspaceID, p *wsm.Prior
 	return nil
 }
 
-func (d *fakeDB) OweNuke(_ context.Context, id ids.WorkspaceID, at time.Time) error {
+func (d *fakeDB) OwePurge(_ context.Context, id ids.WorkspaceID, at time.Time) error {
 	if d.oweNukeErr != nil {
 		return d.oweNukeErr
 	}
 	d.owedNukes = append(d.owedNukes, id)
 	if ws, ok := d.workspaces[id]; ok {
-		ws.NukeOwedAt = &at
+		ws.PurgeOwedAt = &at
 		d.workspaces[id] = ws
 	}
 	return nil
@@ -5403,7 +5403,7 @@ func (f *fakeDB) OpenChildren(_ context.Context, parent ids.WorkspaceID) ([]wsm.
 	}
 	var children []wsm.Workspace
 	for _, ws := range f.workspaces {
-		if ws.Parent != nil && *ws.Parent == parent && ws.ID != parent && !ws.Closed {
+		if ws.Parent != nil && *ws.Parent == parent && ws.ID != parent && !ws.Finished {
 			children = append(children, ws)
 		}
 	}

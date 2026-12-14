@@ -223,7 +223,7 @@ func (c *controller) relaunchOnce(ctx context.Context, ws ids.WorkspaceID, reaso
 		c.log.Error(opRelaunch, "could not read whether the workspace is closed before its shim is replaced", dlog.WithCause(fields, err))
 		return nil, Resumed{}, fmt.Errorf("rollout: relaunch %q: read the workspace: %w", ws, err)
 	}
-	if record.Closed {
+	if record.Finished {
 		c.log.Info(opRelaunch, "the workspace closed before its shim was replaced; a closed workspace's session is never brought back, so the bounce is dropped", fields)
 		return nil, Resumed{}, fmt.Errorf("rollout: relaunch %q: the workspace is closed: %w", ws, bounce.ErrUnregistered)
 	}
@@ -769,7 +769,7 @@ func (c *controller) closedUnder(ctx context.Context, ws ids.WorkspaceID, fields
 		c.log.Error(opRelaunch, "could not read whether the workspace was closed under its relaunch", dlog.WithCause(fields, err))
 		return false
 	}
-	return record.Closed
+	return record.Finished
 }
 
 // recordRelaunchFault records a resume that failed hard as the WORKSPACE'S OWN

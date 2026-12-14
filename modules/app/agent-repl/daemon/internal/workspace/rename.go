@@ -121,7 +121,7 @@ func (v *verbs) SetName(ctx context.Context, ws ids.WorkspaceID, requested strin
 		return Renamed{Name: name}, nil
 	}
 	renamed := Renamed{Name: name, Move: MoveOwed, To: *target}
-	if record.Closed {
+	if record.Finished {
 		// NOTHING SERVES A CLOSED WORKSPACE, so its move runs now.
 		if err := v.ApplyOwedMove(ctx, ws); err != nil {
 			return Renamed{}, fmt.Errorf("rename %q: move it: %w", ws, err)

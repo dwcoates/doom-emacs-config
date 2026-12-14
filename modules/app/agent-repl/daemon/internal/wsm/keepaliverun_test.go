@@ -192,8 +192,8 @@ func TestEndKeepaliveRun(t *testing.T) {
 		{name: "a run of a closed workspace ended closed", arrange: func(t *testing.T, s *store, ws WorkspaceID) {
 			closeTurnAt(t, s, ws, instant)
 			beatAt(t, s, ws, instant.Add(time.Hour))
-			if err := s.MarkClosed(context.Background(), ws, Closure{At: instant.Add(2 * time.Hour), By: CloseByUser}); err != nil {
-				t.Fatalf("MarkClosed: %v", err)
+			if err := s.MarkFinished(context.Background(), ws, Finish{At: instant.Add(2 * time.Hour), By: FinishByUser}); err != nil {
+				t.Fatalf("MarkFinished: %v", err)
 			}
 		}, ending: RunEndingClosure, want: KeepaliveRun{Beats: 1, End: KeepaliveRunClosed}, ended: true},
 		{name: "a reopen ends no standing run", arrange: func(t *testing.T, s *store, ws WorkspaceID) {
@@ -204,8 +204,8 @@ func TestEndKeepaliveRun(t *testing.T) {
 			closeTurnAt(t, s, ws, instant)
 			beatAt(t, s, ws, instant.Add(time.Hour))
 			closeTurnAt(t, s, ws, instant.Add(2*time.Hour))
-			if err := s.MarkClosed(context.Background(), ws, Closure{At: instant.Add(3 * time.Hour), By: CloseByUser}); err != nil {
-				t.Fatalf("MarkClosed: %v", err)
+			if err := s.MarkFinished(context.Background(), ws, Finish{At: instant.Add(3 * time.Hour), By: FinishByUser}); err != nil {
+				t.Fatalf("MarkFinished: %v", err)
 			}
 		}, ending: RunEndingClosure, want: KeepaliveRun{Beats: 1, End: KeepaliveRunResumed}, ended: true},
 	}

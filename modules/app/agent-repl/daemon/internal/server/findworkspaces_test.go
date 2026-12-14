@@ -42,7 +42,7 @@ func findRoster(openStatus func(*frontendv1.RosterRow)) *frontendv1.RosterPush {
 		Workspaces: &frontendv1.WorkspaceRoster{Repository: &frontendv1.RosterRepositoryView{
 			Spaces: []*frontendv1.RosterOpenRow{{Row: open}}}},
 		RecentlyMerged: &frontendv1.RosterMergedSection{},
-		Closed:         &frontendv1.RosterClosedRows{},
+		Closed:         &frontendv1.RosterFinishedRows{},
 	}
 }
 
@@ -70,7 +70,7 @@ func findHarness(t *testing.T, opts ...option) *harness {
 	merged := time.UnixMilli(5_000)
 	h.DB.workspaces = map[ids.WorkspaceID]wsm.Workspace{
 		"ws-open":   {ID: "ws-open", Repo: repo.ID, Dir: "/src/open", Name: "open-one", Branch: "open-one", CreatedAt: created, LastActivityAt: ptrTo(time.UnixMilli(9_000))},
-		"ws-landed": {ID: "ws-landed", Repo: repo.ID, Dir: "/src/landed", Name: "landed-one", Branch: "landed-one", CreatedAt: created, Closed: true, MergedAt: &merged},
+		"ws-landed": {ID: "ws-landed", Repo: repo.ID, Dir: "/src/landed", Name: "landed-one", Branch: "landed-one", CreatedAt: created, Finished: true, MergedAt: &merged},
 	}
 	h.DB.summaries = map[ids.WorkspaceID]wsm.WorkspaceSummary{"ws-open": {Long: "The footer stalls. Fix its detail.", Short: "Fix the footer"}}
 	h.DB.sessions = map[ids.WorkspaceID]wsm.Session{
@@ -164,7 +164,7 @@ func TestFindWorkspacesMapsTheRequestOntoTheQuery(t *testing.T) {
 		{name: "open", req: &agentreplv1.FindWorkspacesRequest{Standing: &agentreplv1.FindWorkspacesStanding{
 			Standing: &agentreplv1.FindWorkspacesStanding_Open{Open: &agentreplv1.FindWorkspacesStandingOpen{}}}}, want: []string{"open-one"}},
 		{name: "closed", req: &agentreplv1.FindWorkspacesRequest{Standing: &agentreplv1.FindWorkspacesStanding{
-			Standing: &agentreplv1.FindWorkspacesStanding_Closed{Closed: &agentreplv1.FindWorkspacesStandingClosed{}}}}, want: []string{"landed-one"}},
+			Standing: &agentreplv1.FindWorkspacesStanding_Finished{Closed: &agentreplv1.FindWorkspacesStandingFinished{}}}}, want: []string{"landed-one"}},
 		{name: "landed", req: &agentreplv1.FindWorkspacesRequest{Standing: &agentreplv1.FindWorkspacesStanding{
 			Standing: &agentreplv1.FindWorkspacesStanding_Landed{Landed: &agentreplv1.FindWorkspacesStandingLanded{}}}}, want: []string{"landed-one"}},
 		{name: "a window after the landing", req: &agentreplv1.FindWorkspacesRequest{Window: &agentreplv1.FindWorkspacesWindow{SinceMs: ptrTo(int64(6_000))}}, want: []string{"open-one"}},
@@ -217,7 +217,7 @@ func TestFindWorkspacesAnswersAClosedWorkspaceWithItsCloseInstant(t *testing.T) 
 	// Arrange
 	h := findHarness(t)
 	h.DB.workspaces["ws-closed"] = wsm.Workspace{ID: "ws-closed", Repo: "repo-1", Dir: "/src/closed", Name: "closed-one",
-		CreatedAt: time.UnixMilli(1_000), Closed: true, Closure: &wsm.Closure{At: time.UnixMilli(3_000), By: wsm.CloseByAgent}}
+		CreatedAt: time.UnixMilli(1_000), Finished: true, Finish: &wsm.Finish{At: time.UnixMilli(3_000), By: wsm.FinishByAgent}}
 
 	// Act
 	resp, err := h.Client.FindWorkspaces(context.Background(), connect.NewRequest(&agentreplv1.FindWorkspacesRequest{Text: ptrTo("closed-one")}))
@@ -322,24 +322,24 @@ func TestFindWorkspacesByAnUnknownParentIsAnAnswer(t *testing.T) {
 func TestFindWorkspacesAnswersHowAClosedWorkspaceEnded(t *testing.T) {
 	cases := []struct {
 		name    string
-		closure *wsm.Closure
+		closure *wsm.Finish
 		fold    ids.WorkspaceID
 		want    func(*agentreplv1.FoundWorkspaceClosedHow) bool
 	}{
-		{name: "a close", closure: &wsm.Closure{At: time.UnixMilli(3_000), By: wsm.CloseByAgent, How: wsm.HowClosed},
+		{name: "a close", closure: &wsm.Finish{At: time.UnixMilli(3_000), By: wsm.FinishByAgent, How: wsm.HowClosed},
 			want: func(h *agentreplv1.FoundWorkspaceClosedHow) bool { return h.GetClosed() != nil }},
-		{name: "a kill", closure: &wsm.Closure{At: time.UnixMilli(3_000), By: wsm.CloseByUser, How: wsm.HowKilled},
+		{name: "a kill", closure: &wsm.Finish{At: time.UnixMilli(3_000), By: wsm.FinishByUser, How: wsm.HowKilled},
 			want: func(h *agentreplv1.FoundWorkspaceClosedHow) bool { return h.GetKilled() != nil }},
-		{name: "a close recorded before its kind", closure: &wsm.Closure{At: time.UnixMilli(3_000), By: wsm.CloseByUser, How: wsm.HowUnrecorded},
+		{name: "a close recorded before its kind", closure: &wsm.Finish{At: time.UnixMilli(3_000), By: wsm.FinishByUser, How: wsm.HowUnrecorded},
 			want: func(h *agentreplv1.FoundWorkspaceClosedHow) bool { return h.GetUnrecorded() != nil }},
-		{name: "a nuke whose record is not yet forgotten", closure: &wsm.Closure{At: time.UnixMilli(3_000), By: wsm.CloseByUser, How: wsm.HowNuked},
+		{name: "a nuke whose record is not yet forgotten", closure: &wsm.Finish{At: time.UnixMilli(3_000), By: wsm.FinishByUser, How: wsm.HowNuked},
 			want: func(h *agentreplv1.FoundWorkspaceClosedHow) bool { return h.GetNuked() != nil }},
 		{name: "a close with no record", want: func(h *agentreplv1.FoundWorkspaceClosedHow) bool { return h.GetUnrecorded() != nil }},
-		{name: "a fold names the child it went into", closure: &wsm.Closure{At: time.UnixMilli(3_000), By: wsm.CloseByDaemon, How: wsm.HowClosed}, fold: "ws-open",
+		{name: "a fold names the child it went into", closure: &wsm.Finish{At: time.UnixMilli(3_000), By: wsm.FinishByDaemon, How: wsm.HowClosed}, fold: "ws-open",
 			want: func(h *agentreplv1.FoundWorkspaceClosedHow) bool {
 				return h.GetFolded().GetInto().GetDir() == "/src/open"
 			}},
-		{name: "a fold into a forgotten child names none", closure: &wsm.Closure{At: time.UnixMilli(3_000), By: wsm.CloseByDaemon, How: wsm.HowClosed}, fold: "ws-gone",
+		{name: "a fold into a forgotten child names none", closure: &wsm.Finish{At: time.UnixMilli(3_000), By: wsm.FinishByDaemon, How: wsm.HowClosed}, fold: "ws-gone",
 			want: func(h *agentreplv1.FoundWorkspaceClosedHow) bool {
 				return h.GetFolded() != nil && h.GetFolded().Into == nil
 			}},
@@ -349,7 +349,7 @@ func TestFindWorkspacesAnswersHowAClosedWorkspaceEnded(t *testing.T) {
 			// Arrange
 			h := findHarness(t)
 			h.DB.workspaces["ws-closed"] = wsm.Workspace{ID: "ws-closed", Repo: "repo-1", Dir: "/src/closed", Name: "closed-one",
-				CreatedAt: time.UnixMilli(1_000), Closed: true, Closure: tc.closure}
+				CreatedAt: time.UnixMilli(1_000), Finished: true, Finish: tc.closure}
 			if tc.fold != "" {
 				h.DB.folds = map[ids.WorkspaceID]ids.WorkspaceID{"ws-closed": tc.fold}
 			}
@@ -471,7 +471,7 @@ func TestFindWorkspacesReadsTheRegistryAsOneSnapshot(t *testing.T) {
 // closedUndrawn adds a closed workspace the roster draws no row of.
 func closedUndrawn(h *harness) {
 	h.DB.workspaces["ws-closed"] = wsm.Workspace{ID: "ws-closed", Repo: "repo-1", Dir: "/src/closed", Name: "closed-one",
-		CreatedAt: time.UnixMilli(1_000), Closed: true}
+		CreatedAt: time.UnixMilli(1_000), Finished: true}
 }
 
 // foundByName answers RESP's records by name.

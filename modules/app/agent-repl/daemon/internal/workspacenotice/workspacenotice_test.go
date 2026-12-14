@@ -283,7 +283,7 @@ func TestDeliverDoesNotTellAClosedSource(t *testing.T) {
 	// Arrange
 	f := newFixture()
 	closed := f.reg.byID[source]
-	closed.Closed = true
+	closed.Finished = true
 	f.reg.byID[source] = closed
 
 	// Act

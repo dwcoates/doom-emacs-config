@@ -120,14 +120,14 @@ func registry(workspaces ...wsm.Workspace) sidebar.Registry {
 // closedRegistry is registry with the parent closed.
 func closedRegistry(workspaces ...wsm.Workspace) sidebar.Registry {
 	reg := registry(workspaces...)
-	reg.Workspaces[0].Closed = true
+	reg.Workspaces[0].Finished = true
 	return reg
 }
 
 // closedAndOpenChildren are an abandoned child and a working one.
 func closedAndOpenChildren() []wsm.Workspace {
 	abandoned := child(childA, "abandoned", 0)
-	abandoned.Closed, abandoned.Closure = true, &wsm.Closure{At: epoch.Add(time.Hour)}
+	abandoned.Finished, abandoned.Finish = true, &wsm.Finish{At: epoch.Add(time.Hour)}
 	return []wsm.Workspace{abandoned, child(childB, "working", time.Minute)}
 }
 
@@ -234,9 +234,9 @@ func TestAChildsStandingFollowsItsArmAndItsRecord(t *testing.T) {
 		{name: "a child waiting in its queue", arm: "merge_queued", want: "waiting", wantMark: true},
 		{name: "a child being merged", arm: "merging", want: "merging", wantMark: true},
 		{name: "a backlogged child", arm: "ready", record: func(ws *wsm.Workspace) { ws.Backlogged = true }, want: "open"},
-		{name: "a landed child", arm: "merged", record: func(ws *wsm.Workspace) { ws.Closed, ws.MergedAt = true, &merged }, want: "merged"},
+		{name: "a landed child", arm: "merged", record: func(ws *wsm.Workspace) { ws.Finished, ws.MergedAt = true, &merged }, want: "merged"},
 		{name: "a child closed without landing", arm: "ready", record: func(ws *wsm.Workspace) {
-			ws.Closed, ws.Closure = true, &wsm.Closure{At: merged}
+			ws.Finished, ws.Finish = true, &wsm.Finish{At: merged}
 		}, want: "closed"},
 	}
 	for _, tt := range tests {
@@ -278,7 +278,7 @@ func TestARemovedChildKeepsItsBubbleWithNoDoorAndLeavesBothLists(t *testing.T) {
 	f := newFixture()
 	merged := epoch.Add(30 * time.Minute)
 	landed := child(childA, "fix-a", 0)
-	landed.Closed, landed.MergedAt = true, &merged
+	landed.Finished, landed.MergedAt = true, &merged
 	f.t.SetRegistry(registry(landed))
 
 	// Act: the registry stops carrying it.
@@ -299,9 +299,9 @@ func TestEachChildIsInExactlyOneOfTheFooterAndTheMenu(t *testing.T) {
 	f := newFixture()
 	early, late := epoch.Add(time.Hour), epoch.Add(2*time.Hour)
 	mergedChild := child(childA, "landed", 0)
-	mergedChild.Closed, mergedChild.MergedAt = true, &early
+	mergedChild.Finished, mergedChild.MergedAt = true, &early
 	closedChild := child(childB, "abandoned", time.Minute)
-	closedChild.Closed, closedChild.Closure = true, &wsm.Closure{At: late}
+	closedChild.Finished, closedChild.Finish = true, &wsm.Finish{At: late}
 	reopened := child("ws-c", "reopened", 2*time.Minute)
 	reopened.MergedAt = &early
 	open := child("ws-d", "working", 3*time.Minute)

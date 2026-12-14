@@ -774,7 +774,7 @@ func TestAClosedChildIsEndedByThePassAsLandedOrClosed(t *testing.T) {
 			}
 			h.db.mu.Lock()
 			record := h.db.workspaces[made[0].ID]
-			record.Closed = true
+			record.Finished = true
 			if tc.merged {
 				record.MergedAt = &landedAt
 			}

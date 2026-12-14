@@ -125,7 +125,7 @@ func TestAllRows(t *testing.T) {
 					Repository: &frontendv1.RosterRepositoryView{Spaces: []*frontendv1.RosterOpenRow{open("o", open("o1"))}},
 					Backlog:    &frontendv1.RosterBacklogSection{BacklogRows: &frontendv1.RosterBacklogRows{Rows: []*frontendv1.RosterBacklogRow{backlogRow("h"), backlogRow("h1")}}},
 				},
-				Closed: &frontendv1.RosterClosedRows{Rows: []*frontendv1.RosterClosedRow{{Row: row("c")}}},
+				Finished: &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{{Row: row("c")}}},
 			},
 			want: []string{"o", "o1", "h", "h1", "c"},
 		},
@@ -138,7 +138,7 @@ func TestAllRows(t *testing.T) {
 		},
 		{
 			name: "a push with no workspaces stream lists the closed stream alone",
-			push: &frontendv1.RosterPush{Closed: &frontendv1.RosterClosedRows{Rows: []*frontendv1.RosterClosedRow{{Row: row("c")}}}},
+			push: &frontendv1.RosterPush{Finished: &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{{Row: row("c")}}}},
 			want: []string{"c"},
 		},
 		{
@@ -163,7 +163,7 @@ func TestAllRows(t *testing.T) {
 
 func TestClosedRowsListsTheClosedStreamInOrder(t *testing.T) {
 	// Arrange.
-	closed := &frontendv1.RosterClosedRows{Rows: []*frontendv1.RosterClosedRow{{Row: row("a")}, {Row: row("b")}}}
+	closed := &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{{Row: row("a")}, {Row: row("b")}}}
 
 	// Act / Assert.
 	if got, want := ids(ClosedRows(closed)), []string{"a", "b"}; !slices.Equal(got, want) {

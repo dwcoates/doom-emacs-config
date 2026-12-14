@@ -150,8 +150,8 @@ func TestTheTakeoverLeavesAClosedWorkspaceAlone(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	ws := orphanLinked(t, h)
-	if err := h.db.MarkClosed(context.Background(), ws, wsm.Closure{At: time.Now(), By: wsm.CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := h.db.MarkFinished(context.Background(), ws, wsm.Finish{At: time.Now(), By: wsm.FinishByUser}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 
 	// Act
@@ -352,8 +352,8 @@ func TestTheTakeoverStartsNoSessionForAClosedWorkspace(t *testing.T) {
 	h := newHarness(t)
 	ws := orphanLinked(t, h)
 	lockOf(t, h, ws, sessionlock.StateFree)
-	if err := h.db.MarkClosed(context.Background(), ws, wsm.Closure{At: time.Now(), By: wsm.CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := h.db.MarkFinished(context.Background(), ws, wsm.Finish{At: time.Now(), By: wsm.FinishByUser}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 
 	// Act
@@ -421,8 +421,8 @@ func TestTheTakeoverSettlesEachRowItDecidesOnce(t *testing.T) {
 		}},
 		{name: "a closed row", arrange: func(t *testing.T, h *harness) ids.WorkspaceID {
 			ws := orphanLinked(t, h)
-			if err := h.db.MarkClosed(context.Background(), ws, wsm.Closure{At: time.Now(), By: wsm.CloseByUser}); err != nil {
-				t.Fatalf("MarkClosed: %v", err)
+			if err := h.db.MarkFinished(context.Background(), ws, wsm.Finish{At: time.Now(), By: wsm.FinishByUser}); err != nil {
+				t.Fatalf("MarkFinished: %v", err)
 			}
 			return ws
 		}},

@@ -23,7 +23,7 @@ import (
 func mergedAt(id string, ago time.Duration) wsm.Workspace {
 	ws := workspace(id, id)
 	ws.MergedAt = at(-ago)
-	ws.Closed = true
+	ws.Finished = true
 	return ws
 }
 
@@ -185,7 +185,7 @@ func TestTheMergedToken(t *testing.T) {
 			before: registry(mergedAt("m", time.Hour)),
 			after: func() sidebar.Registry {
 				ws := mergedAt("m", time.Hour)
-				ws.Closed = false
+				ws.Finished = false
 				return registry(ws)
 			}(),
 			wantMoved: true,

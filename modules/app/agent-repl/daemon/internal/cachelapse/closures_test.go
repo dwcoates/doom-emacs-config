@@ -18,7 +18,7 @@ type closingDB struct {
 	wrote []string
 }
 
-func (c *closingDB) MarkClosed(_ context.Context, id wsm.WorkspaceID, _ wsm.Closure) error {
+func (c *closingDB) MarkFinished(_ context.Context, id wsm.WorkspaceID, _ wsm.Finish) error {
 	c.wrote = append(c.wrote, "close "+string(id))
 	return c.err
 }
@@ -39,7 +39,7 @@ func TestObserveClosures(t *testing.T) {
 		wrote string
 	}{
 		{name: "a close", write: func(db wsm.DB) error {
-			return db.MarkClosed(context.Background(), theWorkspace, wsm.Closure{At: now, By: wsm.CloseByUser})
+			return db.MarkFinished(context.Background(), theWorkspace, wsm.Finish{At: now, By: wsm.FinishByUser})
 		}, wrote: "close " + string(theWorkspace)},
 		{name: "a reopen", write: func(db wsm.DB) error {
 			return db.Reopen(context.Background(), theWorkspace, "instance-a")

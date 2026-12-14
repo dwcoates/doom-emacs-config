@@ -164,11 +164,11 @@ func listOf(ws wsm.Workspace) list {
 		return listThreads
 	case leadAlwaysListed(ws):
 		return listOpen
-	case ws.Closed && ws.Intake:
+	case ws.Finished && ws.Intake:
 		return listNone
 	case ws.InMergedBand():
 		return listMerged
-	case ws.Closed:
+	case ws.Finished:
 		return listClosed
 	case ws.Backlogged:
 		return listBacklog

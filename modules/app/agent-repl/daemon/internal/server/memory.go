@@ -35,7 +35,7 @@ func (s *server) GetMemoryOverview(
 	}
 	open := make([]ids.WorkspaceID, 0, len(records))
 	for _, record := range records {
-		if !record.Closed {
+		if !record.Finished {
 			open = append(open, record.ID)
 		}
 	}

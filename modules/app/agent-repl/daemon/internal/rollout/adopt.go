@@ -1005,15 +1005,15 @@ func (c *controller) adopt(ctx context.Context, ws ids.WorkspaceID, source strin
 	runs := false
 	var up []wsm.Workspace
 	var facts map[wsm.WorkspaceID]bringup.WasUp
-	if !dial && !record.Closed {
+	if !dial && !record.Finished {
 		up, _, facts, _ = c.takeoverSplit(ctx, []wsm.Workspace{record}, fields)
 		runs = len(up) == 1
 	}
-	sessionless := !dial && !record.Closed && runs
+	sessionless := !dial && !record.Finished && runs
 	// A WORKSPACE THAT RUNS NOTHING MAY STILL HAVE A LISTENER: an inert shim
 	// the incumbent held and detached, whose lock reads free. It is stood
 	// down once the workspace is this daemon's (standDownInert).
-	withheldInert := !dial && !record.Closed && !runs
+	withheldInert := !dial && !record.Finished && !runs
 	bringup.RaiseMarkers(c.deps.BringingUp, up, facts)
 	if err := c.deps.PublishViews(ctx, ws); err != nil {
 		c.log.Error(opAdopt, "could not publish the workspace's fresh views", dlog.WithCause(fields, err))

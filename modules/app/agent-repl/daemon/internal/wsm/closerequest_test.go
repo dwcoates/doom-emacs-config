@@ -13,27 +13,27 @@ func TestTheCloseRequestRoundTripsAndWithdrawsOnce(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	ws := testLinkedWorkspace(t, s)
-	want := CloseRequest{At: instant, By: CloseByAgent}
+	want := FinishRequest{At: instant, By: FinishByAgent}
 
 	// Act
-	setErr := s.RequestClose(context.Background(), ws.ID, want)
+	setErr := s.RequestFinish(context.Background(), ws.ID, want)
 	stood, readErr := s.Workspace(context.Background(), ws.ID)
-	first, firstErr := s.WithdrawCloseRequest(context.Background(), ws.ID)
-	second, secondErr := s.WithdrawCloseRequest(context.Background(), ws.ID)
+	first, firstErr := s.WithdrawFinishRequest(context.Background(), ws.ID)
+	second, secondErr := s.WithdrawFinishRequest(context.Background(), ws.ID)
 	cleared, clearedErr := s.Workspace(context.Background(), ws.ID)
 
 	// Assert
 	if err := errors.Join(setErr, readErr, firstErr, secondErr, clearedErr); err != nil {
 		t.Fatalf("errors: %v", err)
 	}
-	if stood.CloseRequest == nil || *stood.CloseRequest != want {
-		t.Errorf("stood = %+v, want %+v", stood.CloseRequest, want)
+	if stood.FinishRequest == nil || *stood.FinishRequest != want {
+		t.Errorf("stood = %+v, want %+v", stood.FinishRequest, want)
 	}
 	if !first || second {
 		t.Errorf("withdrawals = %v, %v; want the first alone to find the request", first, second)
 	}
-	if cleared.CloseRequest != nil {
-		t.Errorf("cleared = %+v, want none", cleared.CloseRequest)
+	if cleared.FinishRequest != nil {
+		t.Errorf("cleared = %+v, want none", cleared.FinishRequest)
 	}
 }
 
@@ -41,35 +41,35 @@ func TestARequestReplacesTheOneThatStood(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	ws := testLinkedWorkspace(t, s)
-	later := CloseRequest{At: instant.Add(time.Minute), By: CloseByUser}
-	if err := s.RequestClose(context.Background(), ws.ID, CloseRequest{At: instant, By: CloseByAgent}); err != nil {
-		t.Fatalf("RequestClose: %v", err)
+	later := FinishRequest{At: instant.Add(time.Minute), By: FinishByUser}
+	if err := s.RequestFinish(context.Background(), ws.ID, FinishRequest{At: instant, By: FinishByAgent}); err != nil {
+		t.Fatalf("RequestFinish: %v", err)
 	}
 
 	// Act
-	err := s.RequestClose(context.Background(), ws.ID, later)
+	err := s.RequestFinish(context.Background(), ws.ID, later)
 
 	// Assert
 	got, readErr := s.Workspace(context.Background(), ws.ID)
-	if err != nil || readErr != nil || got.CloseRequest == nil || *got.CloseRequest != later {
-		t.Fatalf("request = %+v (%v, %v), want %+v", got.CloseRequest, err, readErr, later)
+	if err != nil || readErr != nil || got.FinishRequest == nil || *got.FinishRequest != later {
+		t.Fatalf("request = %+v (%v, %v), want %+v", got.FinishRequest, err, readErr, later)
 	}
 }
 
 func TestOnlyAGesturesCloseMayStand(t *testing.T) {
-	for _, by := range []CloseCause{CloseByMerge, CloseByDaemon} {
+	for _, by := range []FinishCause{FinishByMerge, FinishByDaemon} {
 		t.Run(string(by), func(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
 			ws := testWorkspace(t, s)
 
 			// Act
-			err := s.RequestClose(context.Background(), ws.ID, CloseRequest{At: instant, By: by})
+			err := s.RequestFinish(context.Background(), ws.ID, FinishRequest{At: instant, By: by})
 
 			// Assert
 			got, readErr := s.Workspace(context.Background(), ws.ID)
-			if err == nil || readErr != nil || got.CloseRequest != nil {
-				t.Fatalf("RequestClose = %v, request %+v; want a refusal and nothing written", err, got.CloseRequest)
+			if err == nil || readErr != nil || got.FinishRequest != nil {
+				t.Fatalf("RequestFinish = %v, request %+v; want a refusal and nothing written", err, got.FinishRequest)
 			}
 		})
 	}
@@ -79,17 +79,17 @@ func TestEveryCloseClearsTheCloseRequest(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	ws := testLinkedWorkspace(t, s)
-	if err := s.RequestClose(context.Background(), ws.ID, CloseRequest{At: instant, By: CloseByAgent}); err != nil {
-		t.Fatalf("RequestClose: %v", err)
+	if err := s.RequestFinish(context.Background(), ws.ID, FinishRequest{At: instant, By: FinishByAgent}); err != nil {
+		t.Fatalf("RequestFinish: %v", err)
 	}
 
 	// Act
-	err := s.MarkClosed(context.Background(), ws.ID, Closure{At: instant, By: CloseByMerge})
+	err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByMerge})
 
 	// Assert
 	got, readErr := s.Workspace(context.Background(), ws.ID)
-	if err != nil || readErr != nil || got.CloseRequest != nil {
-		t.Fatalf("after the close: %+v (%v, %v); want no request", got.CloseRequest, err, readErr)
+	if err != nil || readErr != nil || got.FinishRequest != nil {
+		t.Fatalf("after the close: %+v (%v, %v); want no request", got.FinishRequest, err, readErr)
 	}
 }
 
@@ -98,11 +98,11 @@ func TestRequestingTheCloseOfAnUnregisteredWorkspaceFails(t *testing.T) {
 	s, _ := testStore(t)
 
 	// Act
-	err := s.RequestClose(context.Background(), "ws-none", CloseRequest{At: instant, By: CloseByUser})
+	err := s.RequestFinish(context.Background(), "ws-none", FinishRequest{At: instant, By: FinishByUser})
 
 	// Assert
 	if err == nil {
-		t.Fatal("RequestClose = nil, want a failure")
+		t.Fatal("RequestFinish = nil, want a failure")
 	}
 }
 
@@ -112,17 +112,17 @@ func TestCloseRequestsListsOnlyOpenWorkspacesWhoseRequestStands(t *testing.T) {
 	standing := testLinkedWorkspace(t, s)
 	none := testLinkedWorkspaceNamed(t, s, "none")
 	for _, ws := range []Workspace{standing} {
-		if err := s.RequestClose(context.Background(), ws.ID, CloseRequest{At: instant, By: CloseByAgent}); err != nil {
-			t.Fatalf("RequestClose: %v", err)
+		if err := s.RequestFinish(context.Background(), ws.ID, FinishRequest{At: instant, By: FinishByAgent}); err != nil {
+			t.Fatalf("RequestFinish: %v", err)
 		}
 	}
 
 	// Act
-	got, err := s.CloseRequests(context.Background())
+	got, err := s.FinishRequests(context.Background())
 
 	// Assert
 	if err != nil || !slices.Equal(got, []WorkspaceID{standing.ID}) {
-		t.Fatalf("CloseRequests = %v (%v), want only %s (not %s)", got, err, standing.ID, none.ID)
+		t.Fatalf("FinishRequests = %v (%v), want only %s (not %s)", got, err, standing.ID, none.ID)
 	}
 }
 

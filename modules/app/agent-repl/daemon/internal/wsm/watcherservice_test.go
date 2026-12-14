@@ -177,7 +177,7 @@ func TestAnOwnedLinkMakesItsWorkspaceTheOwnerUntilItIsNoLongerOwned(t *testing.T
 			}
 		}},
 		{name: "the workspace closed", release: func(t *testing.T, s *store, ws WorkspaceID) {
-			if err := s.MarkClosed(context.Background(), ws, Closure{At: instant, By: CloseByUser}); err != nil {
+			if err := s.MarkFinished(context.Background(), ws, Finish{At: instant, By: FinishByUser}); err != nil {
 				t.Fatal(err)
 			}
 		}},
@@ -207,7 +207,7 @@ func TestAReopenStartsTheWorkspacesNextLife(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	ws := testLinkedWorkspace(t, s).ID
-	if err := s.MarkClosed(context.Background(), ws, Closure{At: instant, By: CloseByUser}); err != nil {
+	if err := s.MarkFinished(context.Background(), ws, Finish{At: instant, By: FinishByUser}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -261,7 +261,7 @@ func TestALinkDrawsItsFollowThroughTheAttach(t *testing.T) {
 		}, want: &LinkFollow{Ended: &PullRequestEnd{Merged: true, MergeSHA: "abc"}}},
 		{name: "a follow of the workspace's last life", arrange: func(t *testing.T, r *watcherRig, ws WorkspaceID) {
 			r.follow(t, ws)
-			if err := r.MarkClosed(context.Background(), ws, Closure{At: instant, By: CloseByUser}); err != nil {
+			if err := r.MarkFinished(context.Background(), ws, Finish{At: instant, By: FinishByUser}); err != nil {
 				t.Fatal(err)
 			}
 			if err := r.Reopen(context.Background(), ws, "test-instance"); err != nil {

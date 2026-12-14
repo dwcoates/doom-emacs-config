@@ -109,8 +109,8 @@ func TestSubscribeGithubMergeQueueRefuses(t *testing.T) {
 		}, want: ErrNotFound},
 		{name: "a closed subscriber", arrange: func(t *testing.T, s *rig) GithubMergeQueueSubscription {
 			ws := testWorkspace(t, s)
-			if err := s.daemon.MarkClosed(context.Background(), ws.ID, wsm.Closure{At: instant, By: wsm.CloseByUser}); err != nil {
-				t.Fatalf("MarkClosed: %v", err)
+			if err := s.daemon.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: instant, By: wsm.FinishByUser}); err != nil {
+				t.Fatalf("MarkFinished: %v", err)
 			}
 			return queueSub(ws.ID, "a")
 		}, want: ErrSubscriberClosed},
@@ -309,11 +309,11 @@ func TestClosingASubscriberEndsItsGithubMergeQueueSubscriptionsAndNotices(t *tes
 	}
 
 	// Act
-	err := s.daemon.MarkClosed(context.Background(), closing.ID, wsm.Closure{At: instant, By: wsm.CloseByUser})
+	err := s.daemon.MarkFinished(context.Background(), closing.ID, wsm.Finish{At: instant, By: wsm.FinishByUser})
 
 	// Assert
 	if err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+		t.Fatalf("MarkFinished: %v", err)
 	}
 	if len(queueSubsOf(t, s, closing.ID)) != 0 || len(queueSubsOf(t, s, other.ID)) != 1 {
 		t.Fatalf("subscriptions: closing %d, other %d; want 0 and 1", len(queueSubsOf(t, s, closing.ID)), len(queueSubsOf(t, s, other.ID)))

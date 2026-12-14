@@ -164,6 +164,10 @@ type Resolver interface {
 	// one of another under every root, for a worktree that moved. A root with
 	// no folder to move has nothing to do.
 	MoveProject(ctx context.Context, fromCWD, toCWD string) error
+	// DeleteProject deletes the vendor's project folder of one directory
+	// under every root: every transcript filed under it, with its sidecar
+	// directory. A root with no folder for it has nothing to delete.
+	DeleteProject(ctx context.Context, cwd string) error
 	// NewestTranscript answers the most-recent transcript already on disk for a
 	// workspace, so a bring-up that has NO session record of its own can adopt
 	// and continue it rather than mint an empty new conversation. It probes ONLY

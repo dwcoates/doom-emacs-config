@@ -152,7 +152,7 @@ const (
 func (c *controller) orphanVerdict(ws wsm.Workspace, fields dlog.Context) orphanVerdict {
 	probeUntold := logsite.Msg("the workspace lock probe could not tell; a shim that may be running is not recovered")
 	wsFields := dlog.Merge(fields, dlog.Context{"workspace": string(ws.ID)})
-	if ws.Closed {
+	if ws.Finished {
 		return orphanNone
 	}
 	if _, live := c.deps.Shims.Client(ws.ID); live {

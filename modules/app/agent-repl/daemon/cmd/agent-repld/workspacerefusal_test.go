@@ -66,7 +66,7 @@ var oneShotRefusalCases = []refusalCase{
 		want: "the daemon has no workspace ws"},
 	{name: "workspace_ref_mismatch", err: &agentreplv1.SetWorkspaceOneShotError{Cause: &agentreplv1.SetWorkspaceOneShotError_WorkspaceRefMismatch{WorkspaceRefMismatch: &agentreplv1.SetWorkspaceOneShotWorkspaceRefMismatch{RegistryDir: "/w/ws"}}},
 		want: "ws lives at /w/ws, not at the directory the request named"},
-	{name: "closed", err: &agentreplv1.SetWorkspaceOneShotError{Cause: &agentreplv1.SetWorkspaceOneShotError_Closed{Closed: &agentreplv1.SetWorkspaceOneShotClosed{}}},
+	{name: "closed", err: &agentreplv1.SetWorkspaceOneShotError{Cause: &agentreplv1.SetWorkspaceOneShotError_Finished{Closed: &agentreplv1.SetWorkspaceOneShotFinished{}}},
 		want: "ws is closed"},
 	{name: "no_creation_job", err: &agentreplv1.SetWorkspaceOneShotError{Cause: &agentreplv1.SetWorkspaceOneShotError_NoCreationJob{NoCreationJob: &agentreplv1.SetWorkspaceOneShotNoCreationJob{}}},
 		want: "ws records no creation job to mark; record it by restating where the workspace lands: `agent-repld workspace set ws -lands-into main` (or `-lands-into WS`), then mark it again"},
@@ -178,9 +178,9 @@ func parentNotOpenCases(empty proto.Message, again string) []refusalCase {
 	return []refusalCase{
 		{name: "parent_not_open/backlogged", err: armed(empty, "parent_not_open", &agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Backlogged{Backlogged: &agentreplv1.WorkspaceParentNotOpenBacklogged{}}}),
 			want: "the parent /w/p is backlogged; show it, then " + again},
-		{name: "parent_not_open/closed", err: armed(empty, "parent_not_open", &agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Closed{Closed: &agentreplv1.WorkspaceParentNotOpenClosed{}}}),
+		{name: "parent_not_open/closed", err: armed(empty, "parent_not_open", &agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Finished{Closed: &agentreplv1.WorkspaceParentNotOpenFinished{}}}),
 			want: "the parent /w/p is closed; reopen it, then " + again},
-		{name: "parent_not_open/closing", err: armed(empty, "parent_not_open", &agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Closing{Closing: &agentreplv1.WorkspaceParentNotOpenClosing{}}}),
+		{name: "parent_not_open/closing", err: armed(empty, "parent_not_open", &agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Finishing{Closing: &agentreplv1.WorkspaceParentNotOpenFinishing{}}}),
 			want: "the parent /w/p closes once its queued merge lands, so it takes no open child"},
 	}
 }

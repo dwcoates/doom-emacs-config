@@ -44,7 +44,7 @@ func tree(rows []*frontendv1.RosterOpenRow, sub []*frontendv1.RosterOpenRow, bac
 
 func queueStreams(push *frontendv1.RosterPush) *frontendv1.RosterPush {
 	push.RecentlyMerged = &frontendv1.RosterMergedSection{}
-	push.Closed = &frontendv1.RosterClosedRows{}
+	push.Finished = &frontendv1.RosterFinishedRows{}
 	return push
 }
 
@@ -162,7 +162,7 @@ func TestHoldAWholePushJoinsItsRows(t *testing.T) {
 func TestHoldAWholePushMissingAStreamIsABreach(t *testing.T) {
 	// Arrange
 	push := wholePush(3, sampleTree())
-	push.Closed = nil
+	push.Finished = nil
 
 	// Act
 	_, err := Hold(nil, push)
@@ -217,7 +217,7 @@ func TestHoldARowOnlyChangeReplacesOnlyThatRow(t *testing.T) {
 	if nameOf(held, "a1") != "A1" {
 		t.Errorf("Hold changed the roster it was given")
 	}
-	if next.RecentlyMerged != held.RecentlyMerged || next.Closed != held.Closed {
+	if next.RecentlyMerged != held.RecentlyMerged || next.Finished != held.Finished {
 		t.Errorf("a stream the change left out was not kept as held")
 	}
 }

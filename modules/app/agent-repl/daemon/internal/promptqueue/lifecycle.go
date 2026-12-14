@@ -536,7 +536,7 @@ func (q *queue) reviveForLease(ctx context.Context, ws ids.WorkspaceID, log dlog
 			dlog.Context{"cause": err.Error()})
 		return
 	}
-	if record.Closed {
+	if record.Finished {
 		log.Info(opLeaseChange, "the lease ended on a closed workspace; its holds wait for it to be opened again, and no revival starts", nil)
 		return
 	}

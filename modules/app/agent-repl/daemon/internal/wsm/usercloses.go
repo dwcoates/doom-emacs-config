@@ -17,7 +17,7 @@ import (
 // for the user's close alone. A user's subsection emptied any
 // other way (a drag out, an agent's or a merge's close) still survives empty.
 //
-// THE REMOVAL RIDES THE ONE CLOSE WRITE (markClosedInTx), so a close, a kill
+// THE REMOVAL RIDES THE ONE CLOSE WRITE (markFinishedInTx), so a close, a kill
 // and a nuke, which all record a CloseByUser close through it, remove the
 // subsection in the same transaction that closes its last workspace.
 

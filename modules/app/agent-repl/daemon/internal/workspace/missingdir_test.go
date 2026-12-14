@@ -79,7 +79,7 @@ func TestSettleMissingDirectory(t *testing.T) {
 			if tt.wantRestored && len(closures) != 0 {
 				t.Fatalf("closures = %+v, want none for a recreated workspace", closures)
 			}
-			if !tt.wantRestored && (len(closures) != 1 || closures[0].By != wsm.CloseByDaemon) {
+			if !tt.wantRestored && (len(closures) != 1 || closures[0].By != wsm.FinishByDaemon) {
 				t.Fatalf("closures = %+v, want one close by the daemon", closures)
 			}
 			record, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: testMissingDirOp, Message: tt.wantMessage})
@@ -109,7 +109,7 @@ func TestSettleMissingDirectoryLeavesAWorkspaceThatOwesANuke(t *testing.T) {
 	withBranch(f, ws)
 	owed := time.Unix(5, 0)
 	ws = f.db.workspaces["w1"]
-	ws.NukeOwedAt = &owed
+	ws.PurgeOwedAt = &owed
 	f.db.with(ws)
 
 	// Act.
@@ -204,11 +204,11 @@ func TestSettleMissingDirectoryActsOnTheRowReadAfterTheStat(t *testing.T) {
 		landed func(ws wsm.Workspace) wsm.Workspace
 	}{
 		{name: "merged and closed meanwhile", landed: func(ws wsm.Workspace) wsm.Workspace {
-			ws.MergedAt, ws.Closed = &merged, true
+			ws.MergedAt, ws.Finished = &merged, true
 			return ws
 		}},
 		{name: "closed meanwhile", landed: func(ws wsm.Workspace) wsm.Workspace {
-			ws.Closed = true
+			ws.Finished = true
 			return ws
 		}},
 	}
@@ -592,7 +592,7 @@ func TestSettleGoneDirectory(t *testing.T) {
 				owed := wsmtest.LeadWorktreeOwedAt
 				ws.WorktreeOwedAt = &owed
 			}
-			ws.Closed = tc.closed
+			ws.Finished = tc.closed
 			f.db.with(ws)
 			if tc.closed {
 				f.db.closedFlags["w1"] = true

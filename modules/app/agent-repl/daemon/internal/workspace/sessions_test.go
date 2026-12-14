@@ -1745,7 +1745,7 @@ func TestStartRefusesAClosedWorkspace(t *testing.T) {
 			// Arrange: a workspace a kill marked closed.
 			f := newFleetFixture(t)
 			ws := f.workspace("w1")
-			ws.Closed = true
+			ws.Finished = true
 			f.db.with(ws)
 			if tt.reopen {
 				if err := f.db.Reopen(context.Background(), ws.ID, "instance-1"); err != nil {

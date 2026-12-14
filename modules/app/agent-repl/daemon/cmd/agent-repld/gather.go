@@ -105,7 +105,7 @@ func describeGatherRefusal(e *agentreplv1.GatherWorkspacesError) (string, error)
 	switch cause := e.GetCause().(type) {
 	case *agentreplv1.GatherWorkspacesError_UnknownCaller:
 		return "this workspace is unknown to the daemon, so it cannot gather", nil
-	case *agentreplv1.GatherWorkspacesError_CallerClosed:
+	case *agentreplv1.GatherWorkspacesError_CallerFinished:
 		return "this workspace is closed, so no answer could reach it", nil
 	case *agentreplv1.GatherWorkspacesError_NoneAccepted:
 		lines := make([]string, 0, len(cause.NoneAccepted.GetRefused()))
@@ -132,7 +132,7 @@ func describeGatherTargetRefusal(r *agentreplv1.GatherRefusedTarget) (string, er
 	switch cause := r.GetCause().GetCause().(type) {
 	case *agentreplv1.GatherRefusal_UnknownWorkspace:
 		return sayNoWorkspace(name), nil
-	case *agentreplv1.GatherRefusal_Closed:
+	case *agentreplv1.GatherRefusal_Finished:
 		return fmt.Sprintf("%s is closed, so it is not gathered from", name), nil
 	case *agentreplv1.GatherRefusal_IsCaller:
 		return fmt.Sprintf("%s is this workspace, which never gathers from itself", name), nil

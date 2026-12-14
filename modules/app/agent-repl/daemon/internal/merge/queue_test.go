@@ -2493,8 +2493,8 @@ func TestAKilledWorkspacesQueuedMergeKeepsNoRequest(t *testing.T) {
 	// Arrange: a kill marks the workspace closed before its merge is dropped.
 	h := newHarness(t)
 	enqueue(t, h)
-	if err := h.db.MarkClosed(context.Background(), theWorkspace, wsm.Closure{By: wsm.CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := h.db.MarkFinished(context.Background(), theWorkspace, wsm.Finish{By: wsm.FinishByUser}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 
 	// Act.
@@ -2735,7 +2735,7 @@ func TestADropWhoseEntryAlreadyLeftIsAnsweredByWhyItLeft(t *testing.T) {
 		{
 			name: "the workspace's close ends the request",
 			leave: func(t *testing.T, h *harness) {
-				setRecord(h, theWorkspace, func(r *wsm.Workspace) { r.Closed = true })
+				setRecord(h, theWorkspace, func(r *wsm.Workspace) { r.Finished = true })
 				if err := h.db.RemoveMergeQueueEntry(context.Background(), h.repoKey(), theWorkspace, wsm.MergeLeftWorkspaceClosed); err != nil {
 					t.Fatalf("RemoveMergeQueueEntry: %v", err)
 				}

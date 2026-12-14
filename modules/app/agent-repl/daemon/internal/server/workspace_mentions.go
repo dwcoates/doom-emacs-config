@@ -96,8 +96,8 @@ func mentionTargets(push *frontendRoster, merged []*frontendv1.RosterRow, viewer
 	}
 	live = append(live, rosterwalk.BacklogRows(roster)...)
 	since := now.Add(-RecentlyClosedMentionWindow).UnixMilli()
-	for _, row := range append(append([]*frontendv1.RosterRow(nil), merged...), rosterwalk.ClosedRows(push.GetClosed())...) {
-		if row.Closure != nil && row.GetClosure().GetAtMs() >= since {
+	for _, row := range append(append([]*frontendv1.RosterRow(nil), merged...), rosterwalk.ClosedRows(push.GetFinished())...) {
+		if row.Finish != nil && row.GetFinish().GetAtMs() >= since {
 			closed = append(closed, row)
 		}
 	}
@@ -138,7 +138,7 @@ func mentionTargets(push *frontendRoster, merged []*frontendv1.RosterRow, viewer
 			continue
 		}
 		add(row, closedByName[row.GetName().GetText()], func(t *frontendv1.WorkspaceMentionTarget) {
-			t.Standing = &frontendv1.WorkspaceMentionTarget_Closed{Closed: &frontendv1.WorkspaceMentionTargetClosed{}}
+			t.Standing = &frontendv1.WorkspaceMentionTarget_Finished{Finished: &frontendv1.WorkspaceMentionTargetFinished{}}
 		})
 	}
 	return targets

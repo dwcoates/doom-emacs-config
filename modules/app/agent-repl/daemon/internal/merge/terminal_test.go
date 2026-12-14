@@ -182,7 +182,7 @@ func TestMergedWorkspaceIsClosedAndStamped(t *testing.T) {
 	if h.db.mergedAt[theWorkspace].IsZero() {
 		t.Fatal("the merged workspace was not stamped with when it landed")
 	}
-	if closure := h.db.closures[theWorkspace]; closure.By != wsm.CloseByMerge || closure.At.IsZero() {
+	if closure := h.db.closures[theWorkspace]; closure.By != wsm.FinishByMerge || closure.At.IsZero() {
 		t.Fatalf("close record = %+v, want the merge's with its instant", closure)
 	}
 }
@@ -2916,7 +2916,7 @@ func TestAOneShotWhoseCloseAfterClosedMeanwhileClosesNothingMore(t *testing.T) {
 
 	// Act.
 	landOneShot(t, h, &wsm.LandingEffects{CloseAfter: otherWorkspace}, func() {
-		setRecord(h, otherWorkspace, func(ws *wsm.Workspace) { ws.Closed = true })
+		setRecord(h, otherWorkspace, func(ws *wsm.Workspace) { ws.Finished = true })
 	})
 
 	// Assert.

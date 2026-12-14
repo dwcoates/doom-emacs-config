@@ -213,7 +213,7 @@ func (s *server) SubmitPrompt(
 		}
 		// THE USER WORKING WITH THE WORKSPACE AGAIN WITHDRAWS ITS STANDING
 		// CLOSE, so it is never closed under them.
-		if _, err := s.deps.Verbs.WithdrawCloseRequest(ctx, subject.Record.ID, workspace.WithdrawnByUserPrompt); err != nil {
+		if _, err := s.deps.Verbs.WithdrawFinishRequest(ctx, subject.Record.ID, workspace.WithdrawnByUserPrompt); err != nil {
 			return nil, fail(subject.Log, rpc, err)
 		}
 	}

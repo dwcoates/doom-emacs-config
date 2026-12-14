@@ -68,8 +68,8 @@ type fakeDB struct {
 	// links are each workspace's stored links, and linksErr fails their read.
 	links    map[ids.WorkspaceID][]wsm.WorkspaceLink
 	linksErr error
-	// markClosedErr fails MarkClosed, and closeCalls counts every
-	// MarkClosed each workspace was handed.
+	// markClosedErr fails MarkFinished, and closeCalls counts every
+	// MarkFinished each workspace was handed.
 	markClosedErr error
 	closeCalls    map[ids.WorkspaceID]int
 
@@ -269,7 +269,7 @@ type fakeDB struct {
 	mergedAt      map[ids.WorkspaceID]time.Time
 	landedCommits map[ids.WorkspaceID]uint32
 	closed        map[ids.WorkspaceID]bool
-	closures      map[ids.WorkspaceID]wsm.Closure
+	closures      map[ids.WorkspaceID]wsm.Finish
 	// offQueue are the requests standing off their queues, by workspace
 	// (wsm/offqueue.go), and offQueueErr fails their reads.
 	offQueue    map[ids.WorkspaceID]wsm.OffQueueMerge
@@ -426,7 +426,7 @@ func newFakeDB() *fakeDB {
 		mergedAt:      map[ids.WorkspaceID]time.Time{},
 		landedCommits: map[ids.WorkspaceID]uint32{},
 		closed:        map[ids.WorkspaceID]bool{},
-		closures:      map[ids.WorkspaceID]wsm.Closure{},
+		closures:      map[ids.WorkspaceID]wsm.Finish{},
 		offQueue:      map[ids.WorkspaceID]wsm.OffQueueMerge{},
 		policies:      map[wsm.LeaseID]wsm.LeasePolicy{},
 		progress:      map[ids.WorkspaceID]wsm.MergeProgress{},
@@ -1286,7 +1286,7 @@ func (f *fakeDB) WorkspaceLinks(_ context.Context, id ids.WorkspaceID) ([]wsm.Wo
 	return f.links[id], nil
 }
 
-func (f *fakeDB) MarkClosed(_ context.Context, id ids.WorkspaceID, closure wsm.Closure) error {
+func (f *fakeDB) MarkFinished(_ context.Context, id ids.WorkspaceID, closure wsm.Finish) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.shut {
@@ -1301,7 +1301,7 @@ func (f *fakeDB) MarkClosed(_ context.Context, id ids.WorkspaceID, closure wsm.C
 	}
 	f.closed[id] = true
 	f.closures[id] = closure
-	// A CLOSE ENDS THE WORKSPACE'S REQUEST OFF ITS QUEUE (wsm.markClosedInTx).
+	// A CLOSE ENDS THE WORKSPACE'S REQUEST OFF ITS QUEUE (wsm.markFinishedInTx).
 	delete(f.offQueue, id)
 	return nil
 }

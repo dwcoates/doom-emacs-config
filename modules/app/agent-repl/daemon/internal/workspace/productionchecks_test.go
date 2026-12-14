@@ -82,7 +82,7 @@ func TestRestateProductionChecksReachesEveryOpenWorkspaceOfTheRepository(t *test
 	f.workspace("w1", t.TempDir())
 	f.workspace("w2", t.TempDir())
 	closed := f.workspace("w3", t.TempDir())
-	closed.Closed = true
+	closed.Finished = true
 	f.db.with(closed)
 	other := f.workspace("w4", t.TempDir())
 	other.Repo = "repo-2"

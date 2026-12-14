@@ -309,10 +309,10 @@ func TestAWorkspaceBornClosedCarriesItsCloseRecord(t *testing.T) {
 	s, _ := testStore(t)
 	repo := t.TempDir()
 	registerMain(t, s, repo)
-	closure := Closure{At: instant, By: CloseByDaemon}
+	closure := Finish{At: instant, By: FinishByDaemon}
 
 	// Act: a linked worktree, since a repository's lead is never closed.
-	got, _, err := s.RegisterWorkspace(context.Background(), t.TempDir(), RegisterFacts{RepoDir: repo, Branch: "feature", ParentBranch: "master", Closure: &closure})
+	got, _, err := s.RegisterWorkspace(context.Background(), t.TempDir(), RegisterFacts{RepoDir: repo, Branch: "feature", ParentBranch: "master", Finish: &closure})
 
 	// Assert
 	if err != nil {
@@ -323,8 +323,8 @@ func TestAWorkspaceBornClosedCarriesItsCloseRecord(t *testing.T) {
 		t.Fatalf("Workspace: %v", err)
 	}
 	for name, ws := range map[string]Workspace{"answered": got, "stored": stored} {
-		if !ws.Closed || ws.Closure == nil || ws.Closure.By != CloseByDaemon || !ws.Closure.At.Equal(instant) {
-			t.Fatalf("%s workspace = closed %v closure %+v, want closed by the daemon at %v", name, ws.Closed, ws.Closure, instant)
+		if !ws.Finished || ws.Finish == nil || ws.Finish.By != FinishByDaemon || !ws.Finish.At.Equal(instant) {
+			t.Fatalf("%s workspace = closed %v closure %+v, want closed by the daemon at %v", name, ws.Finished, ws.Finish, instant)
 		}
 	}
 }
@@ -335,7 +335,7 @@ func TestABornClosedRegistrationWithAnUndeclaredCauseIsRefusedWritingNothing(t *
 	repo := t.TempDir()
 
 	// Act
-	_, _, err := s.RegisterWorkspace(context.Background(), repo, RegisterFacts{RepoDir: repo, Closure: &Closure{At: instant, By: "nobody"}})
+	_, _, err := s.RegisterWorkspace(context.Background(), repo, RegisterFacts{RepoDir: repo, Finish: &Finish{At: instant, By: "nobody"}})
 
 	// Assert
 	if err == nil {
@@ -356,10 +356,10 @@ func TestAnAnnouncementOfAnOpenWorkspaceIgnoresABornClosedFact(t *testing.T) {
 	}
 
 	// Act
-	again, created, err := s.RegisterWorkspace(context.Background(), repo, RegisterFacts{RepoDir: repo, Closure: &Closure{At: instant, By: CloseByDaemon}})
+	again, created, err := s.RegisterWorkspace(context.Background(), repo, RegisterFacts{RepoDir: repo, Finish: &Finish{At: instant, By: FinishByDaemon}})
 
 	// Assert
-	if err != nil || created || again.ID != open.ID || again.Closed {
+	if err != nil || created || again.ID != open.ID || again.Finished {
 		t.Fatalf("RegisterWorkspace again = %+v created %v err %v, want the open row answered unchanged", again, created, err)
 	}
 }
@@ -554,8 +554,8 @@ func TestMarkClosedRecordsTheTeardown(t *testing.T) {
 	ws := testLinkedWorkspace(t, s)
 
 	// Act
-	if err := s.MarkClosed(context.Background(), ws.ID, Closure{At: time.Now(), By: CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: time.Now(), By: FinishByUser}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 
 	// Assert
@@ -563,8 +563,8 @@ func TestMarkClosedRecordsTheTeardown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Workspace: %v", err)
 	}
-	if !got.Closed {
-		t.Fatalf("closed = false after MarkClosed")
+	if !got.Finished {
+		t.Fatalf("closed = false after MarkFinished")
 	}
 }
 
@@ -573,11 +573,11 @@ func TestMarkClosedRefusesAnUnknownWorkspace(t *testing.T) {
 	s, _ := testStore(t)
 
 	// Act
-	err := s.MarkClosed(context.Background(), WorkspaceID("absent"), Closure{At: time.Now(), By: CloseByUser})
+	err := s.MarkFinished(context.Background(), WorkspaceID("absent"), Finish{At: time.Now(), By: FinishByUser})
 
 	// Assert
 	if !errors.Is(err, ErrNotFound) {
-		t.Fatalf("MarkClosed = %v, want ErrNotFound", err)
+		t.Fatalf("MarkFinished = %v, want ErrNotFound", err)
 	}
 }
 
@@ -592,7 +592,7 @@ func TestCloseAndReopenOwnership(t *testing.T) {
 		{
 			name: "a close releases serving and clears the spawned shim pid",
 			write: func(ctx context.Context, s *store, id WorkspaceID) error {
-				return s.MarkClosed(ctx, id, Closure{At: time.Now(), By: CloseByUser})
+				return s.MarkFinished(ctx, id, Finish{At: time.Now(), By: FinishByUser})
 			},
 			wantOwner: nil,
 			wantPID:   false,
@@ -606,7 +606,7 @@ func TestCloseAndReopenOwnership(t *testing.T) {
 		{
 			name: "a reopen of a closed row claims back the serving its close released",
 			write: func(ctx context.Context, s *store, id WorkspaceID) error {
-				if err := s.MarkClosed(ctx, id, Closure{At: time.Now(), By: CloseByDaemon}); err != nil {
+				if err := s.MarkFinished(ctx, id, Finish{At: time.Now(), By: FinishByDaemon}); err != nil {
 					return err
 				}
 				return s.Reopen(ctx, id, testServing)
@@ -666,8 +666,8 @@ func TestReopenRefusesAnEmptyServingInstance(t *testing.T) {
 	ctx := context.Background()
 	s, log := testStore(t)
 	ws := testLinkedWorkspace(t, s)
-	if err := s.MarkClosed(ctx, ws.ID, Closure{At: firstClose, By: CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := s.MarkFinished(ctx, ws.ID, Finish{At: firstClose, By: FinishByUser}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 
 	// Act
@@ -684,7 +684,7 @@ func TestReopenRefusesAnEmptyServingInstance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Workspace: %v", err)
 	}
-	if !got.Closed {
+	if !got.Finished {
 		t.Fatalf("the refused re-open opened the row")
 	}
 }
@@ -2878,11 +2878,11 @@ func TestABackloggedFormerChildNoLongerHoldsItsParentOpen(t *testing.T) {
 	mustHide(t, f.s, f.child.ID)
 
 	// Act
-	err := f.s.MarkClosed(context.Background(), f.parent.ID, Closure{At: time.Unix(10, 0), By: CloseByUser})
+	err := f.s.MarkFinished(context.Background(), f.parent.ID, Finish{At: time.Unix(10, 0), By: FinishByUser})
 
 	// Assert
-	if err != nil || !workspaceNow(t, f.s, f.parent.ID).Closed {
-		t.Fatalf("MarkClosed = %v; want the parent closed past its backlogged former child", err)
+	if err != nil || !workspaceNow(t, f.s, f.parent.ID).Finished {
+		t.Fatalf("MarkFinished = %v; want the parent closed past its backlogged former child", err)
 	}
 }
 

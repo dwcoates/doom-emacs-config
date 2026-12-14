@@ -17,8 +17,8 @@ func TestTheAwaitingMarkRoundTripsAndClears(t *testing.T) {
 			}
 		}},
 		{name: "cleared by the workspace's close", clear: func(t *testing.T, s *store, ws, _ Workspace) {
-			if err := s.MarkClosed(context.Background(), ws.ID, Closure{At: instant, By: CloseByUser}); err != nil {
-				t.Fatalf("MarkClosed: %v", err)
+			if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByUser}); err != nil {
+				t.Fatalf("MarkFinished: %v", err)
 			}
 		}},
 		{name: "cleared by the awaited workspace's forget", clear: func(t *testing.T, s *store, _, awaited Workspace) {

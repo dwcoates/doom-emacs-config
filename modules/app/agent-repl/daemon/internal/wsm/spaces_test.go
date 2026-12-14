@@ -150,8 +150,8 @@ func TestDeleteSubsectionClosesItsLeadAndFilesItsMembersInTheRepository(t *testi
 		t.Fatalf("DeleteSubsection: %v", err)
 	}
 	lead, err := s.Workspace(context.Background(), WorkspaceID(sub.ID))
-	if err != nil || !lead.Closed || lead.Closure == nil || lead.Closure.By != CloseByDaemon {
-		t.Fatalf("lead = closed %v (%+v), %v; want it closed by the daemon, findable", lead.Closed, lead.Closure, err)
+	if err != nil || !lead.Finished || lead.Finish == nil || lead.Finish.By != FinishByDaemon {
+		t.Fatalf("lead = closed %v (%+v), %v; want it closed by the daemon, findable", lead.Finished, lead.Finish, err)
 	}
 	if parent, follows := storedParentOf(t, s, ws.ID); parent != string(repositoryLeadOf(t, s, ws.Repo)) || follows {
 		t.Fatalf("member's parent = %s (follows %v), want its repository lead's quiet child", parent, follows)
@@ -176,12 +176,12 @@ func TestAnEmptiedAgentSubsectionClosesItsLead(t *testing.T) {
 	}
 
 	// Act
-	closeWorkspaceBy(t, s, member.ID, CloseByAgent)
+	closeWorkspaceBy(t, s, member.ID, FinishByAgent)
 
 	// Assert
 	lead, err := s.Workspace(context.Background(), WorkspaceID(sub.ID))
-	if err != nil || !lead.Closed {
-		t.Fatalf("lead = closed %v, %v; want the pruned subsection's lead closed", lead.Closed, err)
+	if err != nil || !lead.Finished {
+		t.Fatalf("lead = closed %v, %v; want the pruned subsection's lead closed", lead.Finished, err)
 	}
 	if lead.RequestedBy == nil || *lead.RequestedBy != creator.ID {
 		t.Fatalf("lead's creator = %v, want %s", lead.RequestedBy, creator.ID)

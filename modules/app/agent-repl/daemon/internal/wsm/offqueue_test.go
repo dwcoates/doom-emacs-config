@@ -66,7 +66,7 @@ func TestAnExitShortOfALandingKeepsTheRequestOffTheQueue(t *testing.T) {
 			if !reflect.DeepEqual(rec.Source, fullRequest) {
 				t.Fatalf("kept request = %+v, want %+v", rec.Source, fullRequest)
 			}
-			if workspaceNow(t, s, ws.ID).Closed {
+			if workspaceNow(t, s, ws.ID).Finished {
 				t.Fatal("the exit closed the merge's workspace")
 			}
 			if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: dlog.LevelInfo,
@@ -106,8 +106,8 @@ func TestAClosedWorkspacesExitKeepsNoRequest(t *testing.T) {
 	ws := testLinkedWorkspace(t, s)
 	repo := RepoKey(t.TempDir())
 	queuedWith(t, s, repo, ws.ID, fullRequest)
-	if err := s.MarkClosed(context.Background(), ws.ID, Closure{At: instant, By: CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByUser}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 
 	// Act
@@ -246,11 +246,11 @@ func TestAWorkspacesCloseEndsItsRequestOffTheQueue(t *testing.T) {
 	}
 
 	// Act
-	err := s.MarkClosed(context.Background(), ws.ID, Closure{At: instant, By: CloseByUser})
+	err := s.MarkFinished(context.Background(), ws.ID, Finish{At: instant, By: FinishByUser})
 
 	// Assert
 	if err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+		t.Fatalf("MarkFinished: %v", err)
 	}
 	if rec, found, _ := s.OffQueueMergeOf(context.Background(), ws.ID); found {
 		t.Fatalf("the close left the request standing: %+v", rec)
@@ -487,7 +487,7 @@ func TestDiscardOffQueueMergeEndsTheRequest(t *testing.T) {
 	if _, found, _ := s.OffQueueMergeOf(context.Background(), ws.ID); found {
 		t.Fatal("the discard left the request standing")
 	}
-	if workspaceNow(t, s, ws.ID).Closed {
+	if workspaceNow(t, s, ws.ID).Finished {
 		t.Fatal("discarding a workspace's own merge closed the workspace")
 	}
 	if !loggedOperation(log, "daemon.wsm.discard_off_queue_merge", "info") {

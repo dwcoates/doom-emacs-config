@@ -431,9 +431,9 @@ type Verbs interface {
 	// does not hold it: agent-repl is always a known project. An empty DIR
 	// registers nothing. The boot calls it before EnsureMainWorktrees.
 	EnsureHomeRepository(ctx context.Context, dir string) error
-	// FinishOwedNukes finishes every nuke that stopped part way, leaving one
-	// that fails again owed. The boot calls it before it reads the registry.
-	FinishOwedNukes(ctx context.Context) error
+	// FinishOwedPurges finishes every purge that stopped part way, leaving
+	// one that fails again owed. The boot calls it before it reads the registry.
+	FinishOwedPurges(ctx context.Context) error
 	// TakeOwedPlacementNote answers the subsection placement note a
 	// prompt-less root's first prompt owes, and the restore that owes it
 	// again when the queue refuses the prompt (prompthandler.OwedPlacements).
@@ -505,11 +505,20 @@ type Verbs interface {
 	// brief that cannot be composed ArmBriefMissing, both before anything is
 	// opened.
 	OpenToRevertMerge(ctx context.Context, ws ids.WorkspaceID, progress OpenProgress) error
-	// Close tears down a workspace's editor state. It REQUIRES QUIET: no turn
-	// in flight, no live work, no held prompts, no queued merge. The refusal
-	// manifests in the footer, not only in the answer. BY is who asked for it,
-	// which the close record keeps.
-	Close(ctx context.Context, ws ids.WorkspaceID, by wsm.CloseCause) error
+	// Finish ends a workspace whose work was delivered or abandoned
+	// (finish.go): its session ends, its worktree is removed, and the finish
+	// is recorded with BY and OUTCOME. It REQUIRES QUIET: no turn in flight,
+	// no live work, no held prompts, no queued merge. The refusal manifests in
+	// the footer, not only in the answer.
+	Finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome) error
+	// UndoCreation takes back a workspace the daemon created and must not
+	// keep: it is finished as abandoned, its worktree and branch destroyed,
+	// and it is purged at once (purge.go).
+	UndoCreation(ctx context.Context, ws ids.WorkspaceID) error
+	// PurgeDue purges every finished workspace due at NOW (purge.go), oldest
+	// first, leaving out the ones SKIP names, and answers what it purged,
+	// when the next one is due, and the purges that failed.
+	PurgeDue(ctx context.Context, now time.Time, skip func(ids.WorkspaceID) bool) (PurgePass, []PurgeFailure, error)
 	// SetOneShot marks a workspace a one-shot, or unmarks it, as the asker
 	// (nil for the user) asks, answering the completion directive a marked
 	// workspace follows (standings.go).
@@ -544,29 +553,31 @@ type Verbs interface {
 	RefreshDeployCheck(ctx context.Context, ws ids.WorkspaceID) error
 	// ResumeDeployCheck shows a backlogged deploy check workspace again.
 	ResumeDeployCheck(ctx context.Context, ws ids.WorkspaceID) error
-	// CloseSelf is the workspace's own agent closing it, which always stands
-	// (close.go): it closes now when nothing blocks it and no turn runs, and
-	// otherwise registers the standing close request, answering true when the
-	// asking turn is all it waits on, and what else it waits on otherwise.
-	CloseSelf(ctx context.Context, ws ids.WorkspaceID) (bool, *CloseWaits, error)
-	// CloseStanding is a close by BY that stands when something that clears
-	// on its own blocks it (standingclose.go), answering nil when it closed
-	// now and what the standing request waits on otherwise.
-	CloseStanding(ctx context.Context, ws ids.WorkspaceID, by wsm.CloseCause) (*CloseWaits, error)
-	// ReconsiderCloseRequest judges WS's standing close request again and
-	// closes the workspace once nothing blocks it (StandingCloses calls it).
-	ReconsiderCloseRequest(ctx context.Context, ws ids.WorkspaceID) error
-	// ReconsiderCloseRequests judges every standing close request again.
-	ReconsiderCloseRequests(ctx context.Context) error
-	// WithdrawCloseRequest withdraws WS's standing close request, as BY says,
-	// answering whether one stood.
-	WithdrawCloseRequest(ctx context.Context, ws ids.WorkspaceID, by CloseWithdrawal) (bool, error)
+	// FinishSelf is the workspace's own agent finishing it as OUTCOME, which
+	// always stands (finish.go): it finishes now when nothing blocks it and no
+	// turn runs, and otherwise registers the standing finish request,
+	// answering true when the asking turn is all it waits on, and what else it
+	// waits on otherwise.
+	FinishSelf(ctx context.Context, ws ids.WorkspaceID, outcome wsm.FinishOutcome) (bool, *FinishWaits, error)
+	// FinishStanding is a finish by BY as OUTCOME that stands when something
+	// that clears on its own blocks it (standingfinish.go), answering nil when
+	// it finished now and what the standing request waits on otherwise.
+	FinishStanding(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome) (*FinishWaits, error)
+	// ReconsiderFinishRequest judges WS's standing finish request again and
+	// finishes the workspace once nothing blocks it (StandingFinishes calls
+	// it).
+	ReconsiderFinishRequest(ctx context.Context, ws ids.WorkspaceID) error
+	// ReconsiderFinishRequests judges every standing finish request again.
+	ReconsiderFinishRequests(ctx context.Context) error
+	// WithdrawFinishRequest withdraws WS's standing finish request, as BY
+	// says, answering whether one stood.
+	WithdrawFinishRequest(ctx context.Context, ws ids.WorkspaceID, by FinishWithdrawal) (bool, error)
 	// RetireIntakeAtTurnEnd retires an intake workspace at each of its turns'
 	// ends (IntakeRetirements calls it); any other workspace is left alone.
 	RetireIntakeAtTurnEnd(ctx context.Context, ws ids.WorkspaceID) error
 	// TellOwnedPullRequestsMerged tells WS, once, that every pull request it
-	// owns has merged (wsm.OwnedPullRequestsMerged), and that closing it is
-	// its own to do; nothing closes it for its merged pull requests.
+	// owns has merged (wsm.OwnedPullRequestsMerged), and that finishing it is
+	// its own to do; nothing finishes it for its merged pull requests.
 	// PullRequestEnded calls it on each followed pull request's merge.
 	TellOwnedPullRequestsMerged(ctx context.Context, ws ids.WorkspaceID) error
 	// RepublishLinks reads WS's links again and hands the topbar and the
@@ -592,25 +603,14 @@ type Verbs interface {
 	// it is WS's own, at the end of each of WS's turns (BypassTurnEnds calls
 	// it).
 	LetQueueThroughAfterBypassTurn(ctx context.Context, ws ids.WorkspaceID) error
-	// Kill is the big red button: forced session death, never blocks, data
-	// survives. It is BeginKill and its Teardown, run in one call.
+	// Kill is the big red button for a session: forced session death, never
+	// blocks; the workspace stays open and its data survives. It is BeginKill
+	// and its Teardown, run in one call.
 	Kill(ctx context.Context, ws ids.WorkspaceID) error
-	// BeginKill is a kill's fast half: every refusal, the queued merge
-	// dropped, the workspace marked closed. Its Teardown kills the session, and
-	// a caller that answered its client in between runs it detached.
+	// BeginKill is a kill's fast half: every refusal. Its Teardown kills the
+	// session, and a caller that answered its client in between runs it
+	// detached.
 	BeginKill(ctx context.Context, ws ids.WorkspaceID) (Teardown, error)
-	// Nuke destroys data: kill if live, then delete the worktree and the
-	// branch, then forget the record. A nuked workspace LEAVES the roster. It
-	// is BeginNuke and its Teardown, run in one call.
-	Nuke(ctx context.Context, ws ids.WorkspaceID) error
-	// BeginNuke is a nuke's fast half, as BeginKill is a kill's.
-	BeginNuke(ctx context.Context, ws ids.WorkspaceID) (Teardown, error)
-	// Forget removes a CLOSED workspace's registry record, and its repository
-	// record when no other workspace references that repository. It destroys
-	// no files: the directory survives and re-registering it mints a fresh
-	// record. It refuses an open workspace, a workspace that is not quiet, and
-	// a workspace others were spawned from.
-	Forget(ctx context.Context, ws ids.WorkspaceID) error
 	// Restart bounces the workspace's shim IMMEDIATELY, always: it ends any
 	// vendor-start retry run, force-ends the running turn with a bounded call,
 	// asks the rollout for a FORCED bounce, and pushes the reload_webapp once
@@ -1010,10 +1010,10 @@ type Deps struct {
 	Derived DerivedReporter
 	Feed    feed.Resolver
 	Footer  footer.Resolver
-	// StandingCloses is told each workspace whose standing close request was
+	// StandingFinishes is told each workspace whose standing finish request was
 	// just registered, so it judges the request again on its own loop
-	// (StandingCloses.Reconsider).
-	StandingCloses CloseRequestReporter
+	// (StandingFinishes.Reconsider).
+	StandingFinishes FinishRequestReporter
 	Topbar         topbar.Resolver
 	Sidebar        sidebar.Resolver
 	Host           HostRelay
@@ -1537,8 +1537,8 @@ func New(deps Deps) (Verbs, error) {
 		return nil, missing("a feed resolver")
 	case deps.Footer == nil:
 		return nil, missing("a footer resolver")
-	case deps.StandingCloses == nil:
-		return nil, missing("the standing closes")
+	case deps.StandingFinishes == nil:
+		return nil, missing("the standing finishes")
 	case deps.Topbar == nil:
 		return nil, missing("a topbar resolver")
 	case deps.Sidebar == nil:
@@ -1678,8 +1678,8 @@ func (h SelectionHistory) String() string {
 	panic(fmt.Sprintf("workspace: unknown SelectionHistory %d", int(h)))
 }
 
-// CloseRequestReporter is told a workspace whose standing close request must
-// be judged again (StandingCloses implements it). It only appends.
-type CloseRequestReporter interface {
+// FinishRequestReporter is told a workspace whose standing finish request
+// must be judged again (StandingFinishes implements it). It only appends.
+type FinishRequestReporter interface {
 	Reconsider(ws ids.WorkspaceID)
 }

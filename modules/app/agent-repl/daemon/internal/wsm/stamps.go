@@ -28,8 +28,8 @@ func (ws Workspace) Stamps() []Stamp {
 			stamps = append(stamps, Stamp{At: *stamp.at, Signal: stamp.signal})
 		}
 	}
-	if ws.Closure != nil {
-		stamps = append(stamps, Stamp{At: ws.Closure.At, Signal: "workspace_closed"})
+	if ws.Finish != nil {
+		stamps = append(stamps, Stamp{At: ws.Finish.At, Signal: "workspace_closed"})
 	}
 	return stamps
 }

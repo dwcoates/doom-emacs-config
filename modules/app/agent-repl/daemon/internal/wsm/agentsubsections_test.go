@@ -28,15 +28,15 @@ func listedSubsection(t *testing.T, s *store, id SubsectionID) (Subsection, bool
 // closeWorkspace closes WS as the user does.
 func closeWorkspace(t *testing.T, s *store, ws WorkspaceID) {
 	t.Helper()
-	closeWorkspaceBy(t, s, ws, CloseByUser)
+	closeWorkspaceBy(t, s, ws, FinishByUser)
 }
 
 // closeWorkspaceBy closes WS for CAUSE: a landing closes a parent whose
 // children are still open, which the user's close refuses.
-func closeWorkspaceBy(t *testing.T, s *store, ws WorkspaceID, cause CloseCause) {
+func closeWorkspaceBy(t *testing.T, s *store, ws WorkspaceID, cause FinishCause) {
 	t.Helper()
-	if err := s.MarkClosed(context.Background(), ws, Closure{At: backloggedAtInstant, By: cause}); err != nil {
-		t.Fatalf("MarkClosed(%s): %v", ws, err)
+	if err := s.MarkFinished(context.Background(), ws, Finish{At: backloggedAtInstant, By: cause}); err != nil {
+		t.Fatalf("MarkFinished(%s): %v", ws, err)
 	}
 }
 
@@ -145,7 +145,7 @@ func TestAnAgentSubsectionStaysWhileOneConstituentIsOpen(t *testing.T) {
 		}},
 		{name: "every root closed but a child open", close: func(t *testing.T, s *store, a, b, _ Workspace) {
 			closeWorkspace(t, s, a.ID)
-			closeWorkspaceBy(t, s, b.ID, CloseByMerge)
+			closeWorkspaceBy(t, s, b.ID, FinishByMerge)
 		}},
 	}
 	for _, tt := range tests {

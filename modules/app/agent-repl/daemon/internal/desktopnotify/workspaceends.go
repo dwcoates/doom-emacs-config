@@ -12,7 +12,7 @@ type BannerDropper interface {
 	Drop(ws ids.WorkspaceID, reason string)
 }
 
-// DropBannersOnEnd wraps a state client so every close (MarkClosed) and
+// DropBannersOnEnd wraps a state client so every close (MarkFinished) and
 // forget (Forget) it records lets go of the workspace's held banner, after
 // the write. Nothing else about the client changes.
 //
@@ -30,9 +30,9 @@ type bannerDroppingDB struct {
 	banners BannerDropper
 }
 
-// MarkClosed records the close, then drops the workspace's banner.
-func (o *bannerDroppingDB) MarkClosed(ctx context.Context, id wsm.WorkspaceID, closure wsm.Closure) error {
-	if err := o.DB.MarkClosed(ctx, id, closure); err != nil {
+// MarkFinished records the close, then drops the workspace's banner.
+func (o *bannerDroppingDB) MarkFinished(ctx context.Context, id wsm.WorkspaceID, closure wsm.Finish) error {
+	if err := o.DB.MarkFinished(ctx, id, closure); err != nil {
 		return err
 	}
 	o.banners.Drop(id, "the workspace was closed")

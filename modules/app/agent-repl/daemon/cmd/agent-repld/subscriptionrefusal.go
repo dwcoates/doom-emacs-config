@@ -20,7 +20,7 @@ func describeWorkspaceSubscribeRefusal(subscriber, followed string, e *agentrepl
 		return sayNoWorkspace(subscriber), nil
 	case *agentreplv1.SubscribeWorkspaceError_UnknownFollowed:
 		return sayNoWorkspace(followed), nil
-	case *agentreplv1.SubscribeWorkspaceError_SubscriberClosed:
+	case *agentreplv1.SubscribeWorkspaceError_SubscriberFinished:
 		return saySubscriberClosed(subscriber), nil
 	case *agentreplv1.SubscribeWorkspaceError_FollowsItself:
 		return fmt.Sprintf("%s is the subscriber itself, which never follows itself", followed), nil
@@ -46,7 +46,7 @@ func describePullRequestSubscribeRefusal(subscriber string, e *agentreplv1.Subsc
 	switch r := e.GetCause().(type) {
 	case *agentreplv1.SubscribePullRequestError_UnknownSubscriber:
 		return sayNoWorkspace(subscriber), nil
-	case *agentreplv1.SubscribePullRequestError_SubscriberClosed:
+	case *agentreplv1.SubscribePullRequestError_SubscriberFinished:
 		return saySubscriberClosed(subscriber), nil
 	case *agentreplv1.SubscribePullRequestError_Unparsable:
 		return fmt.Sprintf("%q names no pull request (%s)", r.Unparsable.GetText(), r.Unparsable.GetReason()), nil
@@ -89,7 +89,7 @@ func describeGithubQueueSubscribeRefusal(subscriber string, e *agentreplv1.Subsc
 	switch r := e.GetCause().(type) {
 	case *agentreplv1.SubscribeGithubMergeQueueError_UnknownSubscriber:
 		return sayNoWorkspace(subscriber), nil
-	case *agentreplv1.SubscribeGithubMergeQueueError_SubscriberClosed:
+	case *agentreplv1.SubscribeGithubMergeQueueError_SubscriberFinished:
 		return saySubscriberClosed(subscriber), nil
 	case *agentreplv1.SubscribeGithubMergeQueueError_NotOnGithub:
 		return sayNotOnGithub(subscriber, r.NotOnGithub.GetOrigin()), nil
@@ -135,7 +135,7 @@ func describeGithubRunSubscribeRefusal(subscriber string, e *agentreplv1.Subscri
 	switch r := e.GetCause().(type) {
 	case *agentreplv1.SubscribeGithubWorkflowRunError_UnknownSubscriber:
 		return sayNoWorkspace(subscriber), nil
-	case *agentreplv1.SubscribeGithubWorkflowRunError_SubscriberClosed:
+	case *agentreplv1.SubscribeGithubWorkflowRunError_SubscriberFinished:
 		return saySubscriberClosed(subscriber), nil
 	case *agentreplv1.SubscribeGithubWorkflowRunError_Unparsable:
 		return fmt.Sprintf("%q names no workflow run (%s)", r.Unparsable.GetText(), r.Unparsable.GetReason()), nil

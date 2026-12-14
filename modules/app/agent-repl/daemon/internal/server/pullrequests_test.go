@@ -50,7 +50,7 @@ func subscribePR(text string) *connect.Request[agentreplv1.SubscribePullRequestR
 // closeTestWorkspace marks the harness's workspace closed.
 func closeTestWorkspace(h *harness) {
 	ws := h.DB.workspaces[testWorkspaceID]
-	ws.Closed = true
+	ws.Finished = true
 	h.DB.workspaces[testWorkspaceID] = ws
 }
 

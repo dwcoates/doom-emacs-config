@@ -136,7 +136,7 @@ func TestAMergeLeavingTheQueueUnlandedIsItsSubjectsEviction(t *testing.T) {
 	}
 }
 
-// closesDB is a registry whose MarkClosed is recorded and may fail.
+// closesDB is a registry whose MarkFinished is recorded and may fail.
 type closesDB struct {
 	wsm.DB
 	ws       wsm.Workspace
@@ -149,7 +149,7 @@ func (d *closesDB) Workspace(context.Context, wsm.WorkspaceID) (wsm.Workspace, e
 	return d.ws, d.readErr
 }
 
-func (d *closesDB) MarkClosed(context.Context, wsm.WorkspaceID, wsm.Closure) error {
+func (d *closesDB) MarkFinished(context.Context, wsm.WorkspaceID, wsm.Finish) error {
 	if d.closeErr != nil {
 		return d.closeErr
 	}
@@ -167,7 +167,7 @@ func TestReportingEdgesTellsTheCloseOfAnOpenWorkspace(t *testing.T) {
 		{name: "an open workspace closing is told", ws: wsm.Workspace{ID: ws}, want: []string{"closed:ws-1:closed"}},
 		{name: "a kill is told as a kill", ws: wsm.Workspace{ID: ws}, how: wsm.HowKilled, want: []string{"closed:ws-1:killed"}},
 		{name: "a nuke is told as a nuke", ws: wsm.Workspace{ID: ws}, how: wsm.HowNuked, want: []string{"closed:ws-1:nuked"}},
-		{name: "re-closing a closed workspace tells nothing", ws: wsm.Workspace{ID: ws, Closed: true}},
+		{name: "re-closing a closed workspace tells nothing", ws: wsm.Workspace{ID: ws, Finished: true}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -177,11 +177,11 @@ func TestReportingEdgesTellsTheCloseOfAnOpenWorkspace(t *testing.T) {
 			db := ReportingEdges(inner, New(r), dlog.NewTestLogger())
 
 			// Act
-			err := db.MarkClosed(context.Background(), ws, wsm.Closure{By: wsm.CloseByUser, How: tt.how})
+			err := db.MarkFinished(context.Background(), ws, wsm.Finish{By: wsm.FinishByUser, How: tt.how})
 
 			// Assert
 			if err != nil || inner.closed != 1 {
-				t.Fatalf("MarkClosed = %v, inner closes = %d, want the close made", err, inner.closed)
+				t.Fatalf("MarkFinished = %v, inner closes = %d, want the close made", err, inner.closed)
 			}
 			if !slices.Equal(r.got, tt.want) {
 				t.Errorf("told %v, want %v", r.got, tt.want)
@@ -209,11 +209,11 @@ func TestReportingEdgesCloseFails(t *testing.T) {
 			db := ReportingEdges(tt.inner, New(r), log)
 
 			// Act
-			err := db.MarkClosed(context.Background(), ws, wsm.Closure{By: wsm.CloseByUser})
+			err := db.MarkFinished(context.Background(), ws, wsm.Finish{By: wsm.FinishByUser})
 
 			// Assert
 			if err == nil || tt.inner.closed != tt.closes || len(r.got) != 0 {
-				t.Fatalf("MarkClosed = %v, closes %d, told %v; want a failure that closes and tells nothing", err, tt.inner.closed, r.got)
+				t.Fatalf("MarkFinished = %v, closes %d, told %v; want a failure that closes and tells nothing", err, tt.inner.closed, r.got)
 			}
 			if tt.message != "" {
 				if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: op, Message: tt.message}); !ok {

@@ -739,7 +739,7 @@ type fakeVerbs struct {
 	sectionSizeErr error
 	closeErr       error
 	// closedBy is every cause Close was asked with, in order.
-	closedBy  []wsm.CloseCause
+	closedBy  []wsm.FinishCause
 	openErr   error
 	forgetErr error
 
@@ -1265,10 +1265,10 @@ type agentAPI struct {
 	selfCloseWaits *workspace.CloseWaits
 	// standingCloses records every CloseStanding's cause; standingWaits is
 	// what each answers it waits on, and standingErr refuses it.
-	standingCloses []wsm.CloseCause
+	standingCloses []wsm.FinishCause
 	standingWaits  *workspace.CloseWaits
 	standingErr    error
-	// withdrawals records every WithdrawCloseRequest; withdrawn is what each
+	// withdrawals records every WithdrawFinishRequest; withdrawn is what each
 	// answers, and withdrawErr fails it.
 	withdrawals []fakeWithdrawal
 	withdrawn   bool
@@ -1285,7 +1285,7 @@ type agentAPI struct {
 	prompts *fakePrompts
 }
 
-// fakeWithdrawal is one WithdrawCloseRequest the fake verbs were asked for.
+// fakeWithdrawal is one WithdrawFinishRequest the fake verbs were asked for.
 type fakeWithdrawal struct {
 	ws ids.WorkspaceID
 	by workspace.CloseWithdrawal
@@ -1326,12 +1326,12 @@ func (f *fakeVerbs) CloseSelf(_ context.Context, ws ids.WorkspaceID) (bool, *wor
 	return f.api.closesLater, f.api.selfCloseWaits, f.api.closeSelfErr
 }
 
-func (f *fakeVerbs) CloseStanding(_ context.Context, _ ids.WorkspaceID, by wsm.CloseCause) (*workspace.CloseWaits, error) {
+func (f *fakeVerbs) CloseStanding(_ context.Context, _ ids.WorkspaceID, by wsm.FinishCause) (*workspace.CloseWaits, error) {
 	f.api.standingCloses = append(f.api.standingCloses, by)
 	return f.api.standingWaits, f.api.standingErr
 }
 
-func (f *fakeVerbs) WithdrawCloseRequest(_ context.Context, ws ids.WorkspaceID, by workspace.CloseWithdrawal) (bool, error) {
+func (f *fakeVerbs) WithdrawFinishRequest(_ context.Context, ws ids.WorkspaceID, by workspace.CloseWithdrawal) (bool, error) {
 	f.api.withdrawals = append(f.api.withdrawals, fakeWithdrawal{ws: ws, by: by, submitsBefore: f.promptsHandedOn()})
 	return f.api.withdrawn, f.api.withdrawErr
 }
@@ -1363,7 +1363,7 @@ func (f *fakeVerbs) SetCorrespondence(_ context.Context, ws ids.WorkspaceID, ask
 	return f.api.awaitErr
 }
 
-func (f *fakeVerbs) Close(_ context.Context, _ ids.WorkspaceID, by wsm.CloseCause) error {
+func (f *fakeVerbs) Close(_ context.Context, _ ids.WorkspaceID, by wsm.FinishCause) error {
 	f.closedBy = append(f.closedBy, by)
 	return f.closeErr
 }

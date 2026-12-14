@@ -119,7 +119,7 @@ func (s *store) ReleaseQueueBypass(ctx context.Context, id WorkspaceID) error {
 }
 
 // releaseQueueBypassInTx deletes workspace ID's hold row inside the caller's
-// transaction, answering whether it held one. A close runs it (markClosedInTx).
+// transaction, answering whether it held one. A close runs it (markFinishedInTx).
 func releaseQueueBypassInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID) (bool, error) {
 	res, err := tx.ExecContext(ctx, `DELETE FROM queue_bypass_holders WHERE workspace_id = ?`, id)
 	if err != nil {

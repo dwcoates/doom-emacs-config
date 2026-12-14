@@ -247,7 +247,7 @@ func TestCloseWorkspaceIsTheUsersClose(t *testing.T) {
 	if resp.Msg.GetSuccess() == nil {
 		t.Fatalf("result = %v, want success", resp.Msg.GetResult())
 	}
-	if len(h.Verbs.closedBy) != 1 || h.Verbs.closedBy[0] != wsm.CloseByUser {
+	if len(h.Verbs.closedBy) != 1 || h.Verbs.closedBy[0] != wsm.FinishByUser {
 		t.Fatalf("close causes = %v, want one by the user", h.Verbs.closedBy)
 	}
 }
@@ -872,7 +872,7 @@ func openStageArm(stage *agentreplv1.WorkspaceOpenStage) string {
 		return "checking_worktree"
 	case *agentreplv1.WorkspaceOpenStage_StartingSession:
 		return "starting_session"
-	case *agentreplv1.WorkspaceOpenStage_ClearingClosed:
+	case *agentreplv1.WorkspaceOpenStage_ClearingFinished:
 		return "clearing_closed"
 	case *agentreplv1.WorkspaceOpenStage_CheckingBuild:
 		return "checking_build"
@@ -4381,7 +4381,7 @@ func TestCreateWorkspaceRefusesACloseAfterItCannotClose(t *testing.T) {
 		{name: "an unregistered workspace", arrange: func(h *harness, _ *agentreplv1.CreateWorkspaceRequest) { delete(h.DB.workspaces, closer) }},
 		{name: "a closed workspace", arrange: func(h *harness, _ *agentreplv1.CreateWorkspaceRequest) {
 			ws := h.DB.workspaces[closer]
-			ws.Closed = true
+			ws.Finished = true
 			h.DB.workspaces[closer] = ws
 		}},
 		{name: "a workspace of another repository", arrange: func(h *harness, _ *agentreplv1.CreateWorkspaceRequest) {

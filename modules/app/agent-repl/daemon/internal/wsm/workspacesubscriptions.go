@@ -56,7 +56,7 @@ const (
 	// (WorkspaceEventDeployed). Layout 235 rewrites a stored subscription that
 	// held the bit to hold WorkspaceEventDeployed's (retiredlandedevent.go).
 	workspaceEventRetiredLanded
-	WorkspaceEventClosed
+	WorkspaceEventFinished
 	WorkspaceEventPullRequest
 	// WorkspaceEventDeployed is the workspace's change deployed: its merge left
 	// the deploy queue with nothing more owed. Where the merge queue lead
@@ -75,7 +75,7 @@ const (
 
 // workspaceEvents is every declared event, in order.
 var workspaceEvents = []WorkspaceEvent{
-	WorkspaceEventTurnStarted, WorkspaceEventTurnEnded, WorkspaceEventNeedsInput, WorkspaceEventClosed,
+	WorkspaceEventTurnStarted, WorkspaceEventTurnEnded, WorkspaceEventNeedsInput, WorkspaceEventFinished,
 	WorkspaceEventPullRequest, WorkspaceEventDeployed, WorkspaceEventEvicted, WorkspaceEventColdGated,
 }
 
@@ -90,8 +90,8 @@ func (e WorkspaceEvent) String() string {
 		return "needs_input"
 	case workspaceEventRetiredLanded:
 		return "retired_landed"
-	case WorkspaceEventClosed:
-		return "closed"
+	case WorkspaceEventFinished:
+		return "finished"
 	case WorkspaceEventPullRequest:
 		return "pull_request"
 	case WorkspaceEventDeployed:
@@ -127,7 +127,7 @@ func AllWorkspaceEvents() WorkspaceEvents { return NewWorkspaceEvents(workspaceE
 // own is not an outcome either; it is how a follower finds a pull request to
 // follow.
 func LifecycleWorkspaceEvents() WorkspaceEvents {
-	return NewWorkspaceEvents(WorkspaceEventClosed, WorkspaceEventDeployed, WorkspaceEventEvicted, WorkspaceEventColdGated)
+	return NewWorkspaceEvents(WorkspaceEventFinished, WorkspaceEventDeployed, WorkspaceEventEvicted, WorkspaceEventColdGated)
 }
 
 // Members are the set's events, in declared order.

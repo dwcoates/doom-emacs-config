@@ -1937,7 +1937,7 @@ func wholePush(revision uint64) *frontendv1.RosterPush {
 		Revision:       revision,
 		Workspaces:     &frontendv1.WorkspaceRoster{},
 		RecentlyMerged: &frontendv1.RosterMergedSection{},
-		Closed:         &frontendv1.RosterClosedRows{},
+		Closed:         &frontendv1.RosterFinishedRows{},
 	}
 }
 

@@ -52,7 +52,7 @@ func DescendantMembers(all []Workspace, root WorkspaceID) FoldMembers {
 // StandsDown reports whether collapsing the section stands WS's session
 // down: WS is a member and still open.
 func (m FoldMembers) StandsDown(ws Workspace) bool {
-	return m(ws) && !ws.Closed
+	return m(ws) && !ws.Finished
 }
 
 // HoldsCurrent reports whether WS is the current workspace and collapsing
@@ -87,7 +87,7 @@ const (
 // lapse stands it down as before.
 func (ws Workspace) FoldSpare() (FoldSpare, bool) {
 	switch {
-	case ws.Closed || ws.Backlogged:
+	case ws.Finished || ws.Backlogged:
 		return "", false
 	case ws.OneShot:
 		return FoldSpareOneShot, true
