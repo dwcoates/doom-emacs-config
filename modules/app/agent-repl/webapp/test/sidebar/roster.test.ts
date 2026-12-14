@@ -11,7 +11,7 @@ import {
   RosterOpenRowRecencyGutterSchema,
   RosterSectionHeaderSchema,
   RosterBacklogSectionSchema,
-  RosterClosedRowsSchema,
+  RosterFinishedRowsSchema,
   RosterCurrentWorkspaceSchema,
   WorkspaceRosterSchema,
   RosterFoldHidesSchema,
@@ -92,7 +92,7 @@ const VIEW_UNKNOWN_WORKSPACE = create(UpdateSidebarViewResponseSchema, {
   result: { case: "error", value: { cause: { case: "unknownWorkspace", value: {} } } },
 });
 /** One settled merge, so the merged band draws. */
-const MERGED_ROW = row({ id: "ws-9", closed: true, status: { case: "merged", value: {} } });
+const MERGED_ROW = row({ id: "ws-9", finished: true, status: { case: "merged", value: {} } });
 /** One hidden workspace, so the backlog draws. */
 const BACKLOG_ROW = row({ id: "ws-8" });
 
@@ -196,7 +196,7 @@ describe("the sections", () => {
   });
 
   it.each([".repo-section"])("draws no fold triangle on the %s header, the header itself the fold control", (selector) => {
-    const merged = row({ id: "ws-m", closed: true, when: { case: "merged", value: { atMs: BigInt(NOW) } } });
+    const merged = row({ id: "ws-m", finished: true, when: { case: "merged", value: { atMs: BigInt(NOW) } } });
     const drawn = drawWorkspaceRoster(roster({ repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1" })] })], merged: mergedSection([merged], false) }), sidebarContext());
     const header = pane(drawn).querySelector<HTMLElement>(`${selector} > .repo-head`)!;
     expect([header.querySelector(".tri"), header.hasAttribute("data-section-fold"), header.textContent?.includes("▾")]).toEqual([null, true, false]);
@@ -477,7 +477,7 @@ describe("drawHeadedSection", () => {
   });
 
   it("draws every row it is handed, a receded one included", () => {
-    const section = draw(wire({ rows: [row({ id: "ws-receded", closed: true })] }), sidebarContext(), "p", SHAPE);
+    const section = draw(wire({ rows: [row({ id: "ws-receded", finished: true })] }), sidebarContext(), "p", SHAPE);
     expect(section.querySelector("[data-roster-row='ws-receded']")).not.toBeNull();
   });
 
@@ -548,10 +548,10 @@ describe("recently merged", () => {
     });
   }
 
-  it("keeps a merged row, which is closed on the wire, in the band", () => {
+  it("keeps a merged row, which is finished on the wire, in the band", () => {
     const drawn = drawWorkspaceRoster(
       roster({ shown: "recentlyMerged", merged: mergedSection([
-          row({ id: "ws-9", closed: true, status: { case: "merged", value: {} } }),
+          row({ id: "ws-9", finished: true, status: { case: "merged", value: {} } }),
         ]),
       }),
       sidebarContext(),
@@ -793,7 +793,7 @@ describe("a section's folded count", () => {
 
 describe("the Recently Merged section's header", () => {
   const mergedAt = (id: string, atMs: number) =>
-    row({ id, closed: true, status: { case: "merged", value: {} }, when: { case: "merged", value: { atMs: BigInt(atMs) } } });
+    row({ id, finished: true, status: { case: "merged", value: {} }, when: { case: "merged", value: { atMs: BigInt(atMs) } } });
   const drawBand = (rows = [mergedAt("ws-1", NOW)], collapsed = false, sc = sidebarContext()): HTMLElement =>
     drawWorkspaceRoster(roster({ shown: "recentlyMerged", merged: mergedSection(rows, collapsed) }), sc);
   const head = (drawn: HTMLElement): HTMLElement => pane(drawn).querySelector(".merged-section > .repo-head") as HTMLElement;
@@ -909,7 +909,7 @@ describe("the Recently Merged section's header", () => {
   });
 
   it("refuses a loaded merged row whose when-column is on another arm than merged", () => {
-    const bad = row({ id: "ws-1", closed: true, when: { case: "turnRunning", value: { startedAtMs: BigInt(NOW) } } });
+    const bad = row({ id: "ws-1", finished: true, when: { case: "turnRunning", value: { startedAtMs: BigInt(NOW) } } });
     expect(() => drawBand([bad])).toThrow(MalformedView);
   });
 });
@@ -1011,7 +1011,7 @@ describe("the Recently Merged heading's commit hover", () => {
   const merged = (id: string, atMs: number, commits?: number) =>
     row({
       id,
-      closed: true,
+      finished: true,
       status: { case: "merged", value: {} },
       when: { case: "merged", value: { atMs: BigInt(atMs) } },
       detail: commits === undefined ? {} : { commits: { count: commits } },
@@ -1083,7 +1083,7 @@ describe("drawSectionLabel", () => {
       roster({
         shown,
         repos: [repoSection({ id: "repo-1", label: "alpha" })],
-        merged: mergedBand([mergedGroup({ id: "repo-1", label: "alpha", rows: [row({ id: "ws-m", closed: true })] })], false),
+        merged: mergedBand([mergedGroup({ id: "repo-1", label: "alpha", rows: [row({ id: "ws-m", finished: true })] })], false),
       }),
       sidebarContext(),
     );
@@ -1094,7 +1094,7 @@ describe("drawSectionLabel", () => {
 });
 
 describe("recently merged repository groups", () => {
-  const merge = (id: string) => row({ id, closed: true, status: { case: "merged", value: {} } });
+  const merge = (id: string) => row({ id, finished: true, status: { case: "merged", value: {} } });
   const groupsIn = (drawn: HTMLElement): HTMLElement[] => [
     ...pane(drawn).querySelectorAll<HTMLElement>(".merged-section > .rows > .merged-group"),
   ];
@@ -1132,7 +1132,7 @@ describe("recently merged repository groups", () => {
 
   it("states each row's merged instant for the fit", () => {
     const drawn = drawWorkspaceRoster(
-      roster({ shown: "recentlyMerged", merged: mergedBand([mergedGroup({ id: "alpha", rows: [row({ id: "ws-a", closed: true, when: { case: "merged", value: { atMs: 42n } } })] })], false) }),
+      roster({ shown: "recentlyMerged", merged: mergedBand([mergedGroup({ id: "alpha", rows: [row({ id: "ws-a", finished: true, when: { case: "merged", value: { atMs: 42n } } })] })], false) }),
       sidebarContext(),
     );
     expect(groupsIn(drawn)[0].querySelector(":scope > .rows > .ws")?.getAttribute("data-merged-at")).toBe("42");
@@ -1399,7 +1399,7 @@ describe("the Open header and the Recently Merged section's layout", () => {
     pane(drawn).querySelector<HTMLElement>(`:scope > .${OPEN_SECTION_CLASS} > .repo-head`)!;
   const mergedRegion = (drawn: HTMLElement): HTMLElement => pane(drawn).querySelector<HTMLElement>(".merged-section > .rows")!;
   const merged = (id: string) =>
-    row({ id, closed: true, status: { case: "merged", value: {} }, when: { case: "merged", value: { atMs: BigInt(NOW) } } });
+    row({ id, finished: true, status: { case: "merged", value: {} }, when: { case: "merged", value: { atMs: BigInt(NOW) } } });
   const withMerged = (groups: ReturnType<typeof mergedGroup>[] = []) => roster({ shown: "recentlyMerged", merged: mergedBand(groups, false) });
 
   it("draws only the new-project plus beside the heading on the OPEN header line, no merge-queue control", () => {
@@ -1798,7 +1798,7 @@ describe("the roster drawer: a push redraws only what it changed", () => {
     const first = everyStream();
     const [open, hidden, merged] = sectionsOf(drawer.draw(first));
     // Act: the push replaces the recently merged stream alone, which the section shown does not draw.
-    const next = { ...first, revision: 2n, recentlyMerged: mergedBand([mergedGroup({ id: "a", rows: [row({ id: "ws-7", closed: true, status: { case: "merged", value: {} } }), MERGED_ROW] })], false) };
+    const next = { ...first, revision: 2n, recentlyMerged: mergedBand([mergedGroup({ id: "a", rows: [row({ id: "ws-7", finished: true, status: { case: "merged", value: {} } }), MERGED_ROW] })], false) };
     const after = sectionsOf(drawer.draw(next));
     // Assert
     expect([after[0] === open, after[1] === hidden, after[2] === merged]).toEqual([true, true, true]);
@@ -1811,7 +1811,7 @@ describe("the roster drawer: a push redraws only what it changed", () => {
     first.workspaces.sectionMenu = sectionMenu("recentlyMerged");
     const [, , merged] = sectionsOf(drawer.draw(first));
     // Act: the push replaces the recently merged stream alone.
-    const next = { ...first, revision: 2n, recentlyMerged: mergedBand([mergedGroup({ id: "a", rows: [row({ id: "ws-7", closed: true, status: { case: "merged", value: {} } }), MERGED_ROW] })], false) };
+    const next = { ...first, revision: 2n, recentlyMerged: mergedBand([mergedGroup({ id: "a", rows: [row({ id: "ws-7", finished: true, status: { case: "merged", value: {} } }), MERGED_ROW] })], false) };
     const after = sectionsOf(drawer.draw(next));
     // Assert
     expect([merged !== null, after[2] === merged]).toEqual([true, false]);
@@ -1834,10 +1834,10 @@ describe("the roster drawer: a push redraws only what it changed", () => {
     drawer.draw(first);
     const capture = captureLogRecords("debug");
     // Act
-    drawer.draw({ ...first, revision: 7n, closed: create(RosterClosedRowsSchema, {}) });
+    drawer.draw({ ...first, revision: 7n, finished: create(RosterFinishedRowsSchema, {}) });
     // Assert
     const record = await forwardedRecord(capture, "sidebar.roster");
-    expect(record.context).toMatchObject({ revision: "7", changed_streams: ["closed"], redrawn_sections: 0 });
+    expect(record.context).toMatchObject({ revision: "7", changed_streams: ["finished"], redrawn_sections: 0 });
   });
 
   it("redraws the Recently Merged section when its loaded pages change, though its stream did not", () => {
@@ -1929,7 +1929,7 @@ describe("the roster drawer: a push redraws only what it changed", () => {
 describe("the recently merged rows' stylesheet", () => {
   /** A Recently Merged group drawing ROWS merges, shown. */
   const drawnGroup = (rows: number): HTMLElement => {
-    const merges = Array.from({ length: rows }, (_, i) => row({ id: `ws-${i}`, closed: true, status: { case: "merged", value: {} } }));
+    const merges = Array.from({ length: rows }, (_, i) => row({ id: `ws-${i}`, finished: true, status: { case: "merged", value: {} } }));
     const drawn = drawWorkspaceRoster(
       roster({
         shown: "recentlyMerged",

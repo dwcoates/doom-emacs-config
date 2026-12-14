@@ -126,12 +126,8 @@
 (declare-function agent-repl-wire-encode-bind-workspace-session-request "wire-verbs" (request))
 (declare-function agent-repl-wire-decode-bind-workspace-session-response "wire-verbs" (json))
 (declare-function agent-repl-wire-decode-open-workspace-response "wire-verbs" (alist))
-(declare-function agent-repl-wire-encode-close-workspace-request "wire-verbs" (request))
-(declare-function agent-repl-wire-decode-close-workspace-response "wire-verbs" (alist))
 (declare-function agent-repl-wire-encode-kill-workspace-request "wire-verbs" (request))
 (declare-function agent-repl-wire-decode-kill-workspace-response "wire-verbs" (alist))
-(declare-function agent-repl-wire-encode-nuke-workspace-request "wire-verbs" (request))
-(declare-function agent-repl-wire-decode-nuke-workspace-response "wire-verbs" (alist))
 (declare-function agent-repl-wire-encode-finish-workspace-request "wire-verbs" (request))
 (declare-function agent-repl-wire-decode-finish-workspace-response "wire-verbs" (alist))
 (declare-function agent-repl-wire-encode-restart-workspace-request "wire-verbs" (request))
@@ -437,7 +433,7 @@ never sent twice.")
   "GetWorkspaceStatus"
   agent-repl-wire-encode-get-workspace-status-request
   agent-repl-wire-decode-get-workspace-status-response
-  "Ask the daemon for a workspace's status, open or closed.
+  "Ask the daemon for a workspace's status, open or finished.
 Emacs reads only its standing: whether the workspace is still open.")
 
 (agent-repl-rpc--defverb agent-repl-rpc-report-user-interaction
@@ -516,7 +512,7 @@ section, and every later create can name it.")
   "OpenWorkspace"
   agent-repl-wire-encode-open-workspace-request
   agent-repl-wire-decode-open-workspace-response
-  "Re-open a closed workspace, named by the ref of its closed roster row.")
+  "Re-open a finished workspace, named by the ref of its finished roster row.")
 
 (agent-repl-rpc--defverb agent-repl-rpc-list-workspace-transcripts
   "ListWorkspaceTranscripts"
@@ -537,31 +533,19 @@ on the named conversation through the ORDINARY resume, so a cold
 conversation comes up parked at its cold gate.  The id is an ECHO of a
 value `ListWorkspaceTranscripts\' served; a client never invents one.")
 
-(agent-repl-rpc--defverb agent-repl-rpc-close-workspace
-  "CloseWorkspace"
-  agent-repl-wire-encode-close-workspace-request
-  agent-repl-wire-decode-close-workspace-response
-  "Close a workspace, leaving its worktree in place.
-The error oneof carries a `blocked' arm; the caller treats it as an
-answer, not as a failure.")
-
 (agent-repl-rpc--defverb agent-repl-rpc-kill-workspace
   "KillWorkspace"
   agent-repl-wire-encode-kill-workspace-request
   agent-repl-wire-decode-kill-workspace-response
-  "Kill a workspace's session without destroying its data.")
-
-(agent-repl-rpc--defverb agent-repl-rpc-nuke-workspace
-  "NukeWorkspace"
-  agent-repl-wire-encode-nuke-workspace-request
-  agent-repl-wire-decode-nuke-workspace-response
-  "Destroy a workspace and its worktree.  A nuked row leaves the roster.")
+  "Kill a workspace's session by force.  The workspace stays open.")
 
 (agent-repl-rpc--defverb agent-repl-rpc-finish-workspace
   "FinishWorkspace"
   agent-repl-wire-encode-finish-workspace-request
   agent-repl-wire-decode-finish-workspace-response
-  "Enqueue a finished workspace's deploy.  Emacs holds no deploy state whatsoever.")
+  "End a workspace: land it (enqueue its deploy), or finish it now.
+A finish now is delivered or abandoned.  Emacs holds no deploy state
+whatsoever.")
 
 (agent-repl-rpc--defverb agent-repl-rpc-restart-workspace
   "RestartWorkspace"

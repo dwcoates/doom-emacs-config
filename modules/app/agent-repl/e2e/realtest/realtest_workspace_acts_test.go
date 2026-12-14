@@ -766,39 +766,26 @@ func wsActRequireDynamicRepository(ctx context.Context, t *testing.T, client *Cl
 	t.Logf("a dynamic create would take its repository from the scratch repository %s", want)
 }
 
-// wsActCloseWorkspace closes the named workspace through the close command.
+// wsActFinishWorkspace finishes the named workspace, as abandoned, through
+// the finish command.
 //
-// The name is passed as the command's own optional argument, which is the
-// argument that exists so a caller with a workspace in hand does not go
-// through the picker; nothing is stubbed.
-func wsActCloseWorkspace(ctx context.Context, client *Client, name string) error {
-	_, err := client.Read(ctx, fmt.Sprintf(`(progn (agent-repl-close-workspace %q) t)`, name))
+// The name and the outcome are passed as the command's own optional
+// arguments, which exist so a caller with a workspace and an outcome in hand
+// goes through neither the picker nor the delivered-or-abandoned question;
+// nothing is stubbed. Abandoned, because a realtest's scratch work is given
+// up, and an abandoned finish is never refused for uncommitted changes.
+func wsActFinishWorkspace(ctx context.Context, client *Client, name string) error {
+	_, err := client.Read(ctx, fmt.Sprintf(`(progn (agent-repl-finish-workspace %q :abandoned) t)`, name))
 	return err
 }
 
-// wsActOpenWorkspace re-opens a closed workspace through `SPC TAB O`'s
+// wsActOpenWorkspace re-opens a finished workspace through `SPC TAB O`'s
 // command, choosing `name` from its picker.
 func wsActOpenWorkspace(ctx context.Context, client *Client, name string) error {
 	form := fmt.Sprintf(`(progn
   (require 'cl-lib)
   (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) %q)))
     (call-interactively #'agent-repl-open-workspace))
-  t)`, name)
-	_, err := client.Read(ctx, form)
-	return err
-}
-
-// wsActNukeWorkspace destroys the named workspace through the nuke command.
-//
-// The confirmation is answered, and nothing else is: `agent-repl-nuke-workspace`
-// asks `yes-or-no-p` before it acts because this is the one verb that destroys
-// data, and a headless run has nobody to answer it. Every other step is the
-// command's own.
-func wsActNukeWorkspace(ctx context.Context, client *Client, name string) error {
-	form := fmt.Sprintf(`(progn
-  (require 'cl-lib)
-  (cl-letf (((symbol-function 'yes-or-no-p) (lambda (&rest _) t)))
-    (agent-repl-nuke-workspace %q))
   t)`, name)
 	_, err := client.Read(ctx, form)
 	return err
@@ -1455,324 +1442,83 @@ func wsActMergeSources(enumerated, extra []Source) []Source {
 
 // ---- Cleanup ----------------------------------------------------------
 
-// wsActCleanupCreated destroys a workspace this run created, whatever the test
-// did with it.
+// wsActCleanupCreated finishes a workspace this run created, as abandoned,
+// whatever the test did with it.
 //
 // It is registered the moment the workspace exists and runs from `t.Cleanup`,
-// so a test that fails between the create and the delete still leaves the
-// owner's registry without the row it added. A workspace the test already
-// nuked is gone from the database by then, and the cleanup answers that by
-// doing nothing rather than by nuking again.
+// so a test that fails between the create and its own finish still leaves the
+// workspace finished: its worktree removed and its record the daemon's to
+// purge three days later. A workspace already finished (or already purged) is
+// answered by doing nothing.
 func wsActCleanupCreated(ctx context.Context, t *testing.T, client *Client, dbPath string, ws Workspace, name string) {
 	t.Helper()
-	all, _, _, err := wsActWorkspacesNow(ctx, dbPath)
-	if err != nil {
-		t.Errorf("cleanup: read the state database to decide whether %s (%s) still exists: %v", ws.ID, name, err)
-		return
-	}
-	if _, still := wsActWorkspaceByID(all, ws.ID); !still {
-		t.Logf("cleanup: workspace %s (%s) is already gone from the registry", ws.ID, name)
-		return
-	}
-	t.Logf("cleanup: nuking the workspace this run created, %s (%s) at %s", ws.ID, name, ws.Dir)
-	if err := wsActNukeWorkspace(ctx, client, name); err != nil {
-		t.Errorf("cleanup: nuke the workspace %s (%s) this run created: %v. It is LEFT IN THE REGISTRY "+
-			"and its worktree is LEFT ON DISK at %s", ws.ID, name, err, ws.Dir)
-		return
-	}
-	remaining := wsActWaitForDB(ctx, t, fmt.Sprintf("cleanup: the registry to forget %s", name), dbPath,
-		func(all []Workspace) bool {
-			_, still := wsActWorkspaceByID(all, ws.ID)
-			return !still
-		})
-	if _, still := wsActWorkspaceByID(remaining, ws.ID); still {
-		t.Errorf("cleanup: the nuke of %s (%s) was sent but the registry still holds the record, so the "+
-			"run LEAVES AN ORPHAN the owner has to remove", ws.ID, name)
-	}
+	wsActFinishLeftOpen(ctx, t, client, dbPath, ws, name, "created")
 }
 
-// wsActForgetCeiling bounds how long a forget the daemon accepted may take to
-// remove a workspace's registry row as the snapshot this cleanup reads sees
-// it, the way wsActChordCeiling is generous past what a chord's own prompt
-// normally takes.
-const wsActForgetCeiling = 30 * time.Second
-
-// wsActForgetReasonRe matches the daemon's own account of a refused verb,
-// `intended arm: <Rpc>Error.<Arm>: <reason>` (daemon/internal/workspace
-// /refusal.go's Refusal.Error).
-var wsActForgetReasonRe = regexp.MustCompile(`ForgetWorkspace`)
-
-// wsActForgetReason best-effort reads the daemon's own global log for the
-// latest record, since `since`, that names both the forget arm and the
-// workspace id — so a refusal is reported in the daemon's own words rather
-// than left as a bare "it did not happen".
+// wsActCleanupRegistered finishes a workspace this run registered, as
+// abandoned, so the run leaves no OPEN row behind it. Finishing is the one way
+// a workspace ends: the record is the daemon's to purge three days later, so
+// nothing forgets it here.
 //
-// BEST-EFFORT, NOT A SECOND VERDICT: nothing here fails the test. A daemon log
-// that has rotated out from under a slow forget, or a record this regexp does
-// not match, answers the empty string, and the caller states plainly that no
-// explanation was found rather than fabricating one.
-func wsActForgetReason(stateDir string, since time.Time, id string) string {
-	path := filepath.Join(stateDir, "logs", "daemon.run.log")
-	file, err := os.Open(path)
-	if err != nil {
-		return ""
-	}
-	defer file.Close()
-
-	var latest string
-	var latestAt time.Time
-	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 0, 1<<20), 1<<24)
-	for scanner.Scan() {
-		text := scanner.Text()
-		if strings.TrimSpace(text) == "" {
-			continue
-		}
-		var rec record
-		if err := json.Unmarshal([]byte(text), &rec); err != nil {
-			continue
-		}
-		at, parseErr := time.Parse(time.RFC3339Nano, rec.Timestamp)
-		if parseErr != nil || at.Before(since) {
-			continue
-		}
-		if !wsActForgetReasonRe.MatchString(rec.Message) {
-			continue
-		}
-		if !strings.Contains(rec.Message, id) && rec.WorkspaceID != id {
-			continue
-		}
-		if latest == "" || at.After(latestAt) {
-			latest, latestAt = rec.Message, at
-		}
-	}
-	return latest
-}
-
-// wsActWaitForForgetGone polls the registry, on wsActForgetCeiling rather than
-// wsActActCeiling, until id is gone, and answers whether it left within that
-// wait. It is its own function rather than a wsActWaitForDB call because that
-// helper's ceiling is the much longer wsActActCeiling, sized for a create or a
-// nuke to reach the daemon and the log; a forget round-trips through a 250ms
-// poll (commandfile.DefaultInterval) and a ceiling thirty times that already
-// generously covers a slow sweep.
-func wsActWaitForForgetGone(ctx context.Context, t *testing.T, dbPath, name, id string) bool {
-	t.Helper()
-	var gone bool
-	waitUntil(ctx, t, fmt.Sprintf("cleanup: the registry to forget %s", name), wsActForgetCeiling, func() bool {
-		all, _, _, err := wsActWorkspacesNow(ctx, dbPath)
-		if err != nil {
-			return false
-		}
-		_, still := wsActWorkspaceByID(all, id)
-		gone = !still
-		return gone
-	})
-	return gone
-}
-
-// wsActForgetDeps abstracts the collaborators the forget step needs, so the
-// decision logic below — issue for the right id, wait, report a refusal
-// loudly without failing the test — is testable without a live daemon, a real
-// state database, or a real Emacs.
-type wsActForgetDeps struct {
-	// IssueForget asks the daemon to forget id (ForgetWorkspace). An error is
-	// the daemon's refusal, or no daemon to ask.
-	IssueForget func(id string) error
-	// WaitGone polls the registry until id is no longer in it, up to
-	// wsActForgetCeiling, and answers whether it is gone.
-	WaitGone func(id string) bool
-	// Reason best-effort explains why a forget did not take. May be nil.
-	Reason func(id string) string
-}
-
-// wsActForget drives one forget through deps and reports the outcome on t.
-//
-// IT NEVER FAILS THE TEST. Cleanup runs after the test's own verdict, and a
-// forget the daemon refuses or a request the harness could not even issue is a
-// residue to report, not a defect this cleanup pass gets to fail the run over
-// — the run has already been judged. Losing that residue silently would be
-// worse than reporting it, so every path here ends in a t.Logf that says
-// plainly what is left and, where it can be learned, why.
-func wsActForget(t *testing.T, deps wsActForgetDeps, ws Workspace, name string) {
-	t.Helper()
-
-	if err := deps.IssueForget(ws.ID); err != nil {
-		t.Logf("REGISTRY RESIDUE, for the owner to rule on: forgetting %s (%s) at %s was not taken: %v. "+
-			"The row and the repository record minted with it are LEFT IN THE REGISTRY.", ws.ID, name, ws.Dir, err)
-		return
-	}
-
-	if deps.WaitGone(ws.ID) {
-		t.Logf("cleanup: forgot the workspace this run registered, %s (%s); the registry holds no trace of it "+
-			"or of the repository record minted with it", ws.ID, name)
-		return
-	}
-
-	reason := ""
-	if deps.Reason != nil {
-		reason = deps.Reason(ws.ID)
-	}
-	if reason == "" {
-		reason = "no explanation for the refusal was found in the daemon's own log within the wait"
-	}
-	t.Logf("REGISTRY RESIDUE, for the owner to rule on: this run leaves ONE closed workspace row (%s, %s) "+
-		"and the repository row minted with it, both naming %s. The daemon took the forget but did not "+
-		"remove the record: %s.", ws.ID, name, ws.Dir, reason)
-}
-
-// wsActCleanupRegistered closes a workspace this run registered, then
-// FORGETS it through the daemon's ForgetWorkspace, so the run leaves the registry
-// exactly as it found it whenever the daemon accepts the forget.
-//
-// CLOSE, THEN FORGET, IN THAT ORDER: `Forget` refuses an open workspace
-// (daemon/internal/workspace/forget.go), so the close this cleanup already
-// performed — and its own wait for the row to read back closed — must land
-// before the forget is even requested.
-//
-// FORGET ONLY WHAT THIS RUN REGISTERED. The id this cleanup forgets is the one
-// the register act minted and this test has been asserting against the whole
-// time; before issuing the forget, the row is re-read by that same id and its
-// directory is checked against the directory this run owns. A mismatch here
-// would mean the identity this test has been asserting on all along was never
-// what it appeared to be, which is worth failing loudly over rather than
-// forgetting a row on someone else's say-so.
+// FINISH ONLY WHAT THIS RUN REGISTERED. The row is re-read by the id the
+// register act minted and its directory is checked against the directory this
+// run owns before anything is asked: a mismatch would mean the identity this
+// test has been asserting on all along was never what it appeared to be.
 func wsActCleanupRegistered(ctx context.Context, t *testing.T, client *Client, dbPath string, ws Workspace, name string) {
 	t.Helper()
-	all, _, closed, err := wsActWorkspacesNow(ctx, dbPath)
+	wsActFinishLeftOpen(ctx, t, client, dbPath, ws, name, "registered")
+}
+
+// wsActFinishLeftOpen is the one cleanup both kinds share: when ws is still
+// open in the registry under the directory this run owns, it is finished as
+// abandoned and the registry is waited on until it reads back finished.
+func wsActFinishLeftOpen(ctx context.Context, t *testing.T, client *Client, dbPath string, ws Workspace, name, how string) {
+	t.Helper()
+	_, open, _, err := wsActWorkspacesNow(ctx, dbPath)
 	if err != nil {
 		t.Errorf("cleanup: read the state database to decide whether %s (%s) is still open: %v", ws.ID, name, err)
 		return
 	}
-	if _, gone := wsActWorkspaceByID(all, ws.ID); !gone {
-		t.Logf("cleanup: the registered workspace %s (%s) is already gone from the registry", ws.ID, name)
-		return
-	}
-	if _, alreadyClosed := wsActWorkspaceByID(closed, ws.ID); !alreadyClosed {
-		t.Logf("cleanup: closing the workspace this run registered, %s (%s) at %s", ws.ID, name, ws.Dir)
-		if err := wsActCloseWorkspace(ctx, client, name); err != nil {
-			t.Errorf("cleanup: close the registered workspace %s (%s): %v. Its tab is LEFT STANDING",
-				ws.ID, name, err)
-			return
-		}
-		wsActWaitForDB(ctx, t, fmt.Sprintf("cleanup: the registry to mark %s closed", name), dbPath,
-			func(all []Workspace) bool {
-				_, _, closedNow, readErr := wsActWorkspacesNow(ctx, dbPath)
-				if readErr != nil {
-					return false
-				}
-				_, isClosed := wsActWorkspaceByID(closedNow, ws.ID)
-				return isClosed
-			})
-	}
-
-	// Re-read by id and verify ownership before forgetting anything.
-	allNow, _, closedNow, err := wsActWorkspacesNow(ctx, dbPath)
-	if err != nil {
-		t.Errorf("cleanup: re-read the state database before forgetting %s (%s): %v. The row is LEFT "+
-			"IN THE REGISTRY.", ws.ID, name, err)
-		return
-	}
-	current, stillThere := wsActWorkspaceByID(allNow, ws.ID)
-	if !stillThere {
-		t.Logf("cleanup: %s (%s) left the registry on its own before this cleanup could forget it", ws.ID, name)
+	current, stillOpen := wsActWorkspaceByID(open, ws.ID)
+	if !stillOpen {
+		t.Logf("cleanup: the %s workspace %s (%s) is not open in the registry; nothing to finish", how, ws.ID, name)
 		return
 	}
 	if !wsActSameDir(current.Dir, ws.Dir) {
-		t.Errorf("cleanup: refusing to forget %s (%s): the registry now names %s for this id, not the "+
-			"directory this run registered (%s). Forgetting it would risk deleting a record this run never "+
-			"created; the row is LEFT IN THE REGISTRY for the owner to inspect.",
-			ws.ID, name, current.Dir, ws.Dir)
+		t.Errorf("cleanup: refusing to finish %s (%s): the registry now names %s for this id, not the "+
+			"directory this run %s (%s). The row is LEFT OPEN for the owner to inspect.",
+			ws.ID, name, current.Dir, how, ws.Dir)
 		return
 	}
-	if _, isClosed := wsActWorkspaceByID(closedNow, ws.ID); !isClosed {
-		t.Errorf("cleanup: refusing to forget %s (%s): the registry still shows it open, and forget refuses "+
-			"an open workspace. The row is LEFT IN THE REGISTRY.", ws.ID, name)
+	t.Logf("cleanup: finishing, as abandoned, the workspace this run %s, %s (%s) at %s", how, ws.ID, name, ws.Dir)
+	if err := wsActFinishWorkspace(ctx, client, name); err != nil {
+		t.Errorf("cleanup: finish the %s workspace %s (%s): %v. It is LEFT OPEN in the registry",
+			how, ws.ID, name, err)
 		return
 	}
-
-	stateDir := filepath.Dir(dbPath)
-	requestedAt := time.Now()
-	deps := wsActForgetDeps{
-		IssueForget: func(id string) error { return DaemonVerbs(stateDir).Forget(ctx, id) },
-		WaitGone: func(id string) bool {
-			return wsActWaitForForgetGone(ctx, t, dbPath, name, id)
-		},
-		Reason: func(id string) string { return wsActForgetReason(stateDir, requestedAt, id) },
-	}
-	wsActForget(t, deps, ws, name)
-}
-
-// ---- Unit tests for the forget helpers ---------------------------------
-//
-// These start no editor and no daemon: wsActForget takes its collaborators as
-// wsActForgetDeps, which is what lets its decision logic — issue for the right
-// id, wait, report a refusal without failing the calling test — be exercised
-// directly. TestWsActCleanupRegisteredForgetsNothingWhenAlreadyGone goes one
-// layer up, through the real database-reading fixture state_test.go already
-// built (crashedWALFixture, snapshotsUnder), because that early-return
-// happens before wsActCleanupRegistered ever touches its `client` argument.
-
-// TestWsActForgetRefusalIsReportedNotFailed is the edge case "a refused forget
-// is reported and does not fail the test": wsActForget must state the residue
-// loudly (t.Logf) rather than fail the calling test (t.Errorf/t.Fatalf), since
-// the cleanup it runs from executes after the realtest's own verdict.
-func TestWsActForgetRefusalIsReportedNotFailed(t *testing.T) {
-	// Arrange.
-	ws := Workspace{ID: "ws-refused", Dir: "/repos/refused"}
-	deps := wsActForgetDeps{
-		IssueForget: func(id string) error { return nil },
-		WaitGone:    func(id string) bool { return false },
-		Reason:      func(id string) string { return "workspace has forks naming it as parent" },
-	}
-
-	// Act.
-	ok := t.Run("forget", func(t *testing.T) {
-		wsActForget(t, deps, ws, "refused-name")
-	})
-
-	// Assert.
-	if !ok {
-		t.Fatalf("a refused forget must be reported without failing the calling test, but the subtest failed")
+	wsActWaitForDB(ctx, t, fmt.Sprintf("cleanup: the registry to mark %s finished", name), dbPath,
+		func(all []Workspace) bool {
+			_, openNow, _, readErr := wsActWorkspacesNow(ctx, dbPath)
+			if readErr != nil {
+				return false
+			}
+			_, isOpen := wsActWorkspaceByID(openNow, ws.ID)
+			return !isOpen
+		})
+	if _, openNow, _, err := wsActWorkspacesNow(ctx, dbPath); err != nil {
+		t.Errorf("cleanup: re-read the state database after finishing %s (%s): %v", ws.ID, name, err)
+	} else if _, isOpen := wsActWorkspaceByID(openNow, ws.ID); isOpen {
+		t.Errorf("cleanup: the finish of %s (%s) was sent but the registry still holds it open, so the run "+
+			"LEAVES AN OPEN ROW the owner has to finish", ws.ID, name)
 	}
 }
 
-// TestWsActForgetIssueFailureIsReportedNotFailed is the same non-failure
-// contract for the other way a forget can come up short: the harness could
-// not even write the command file (the ingress directory is unwritable, say).
-// That is a harness failure rather than a daemon refusal, and it still must
-// not fail the calling test for the same reason: cleanup runs after the
-// verdict.
-func TestWsActForgetIssueFailureIsReportedNotFailed(t *testing.T) {
-	// Arrange.
-	ws := Workspace{ID: "ws-unwritable", Dir: "/repos/unwritable"}
-	deps := wsActForgetDeps{
-		IssueForget: func(id string) error {
-			return fmt.Errorf("the daemon refused to forget %s: has_children", id)
-		},
-		WaitGone: func(id string) bool {
-			t.Fatalf("WaitGone must not be consulted when the forget could not even be issued")
-			return false
-		},
-	}
-
-	// Act.
-	ok := t.Run("forget", func(t *testing.T) {
-		wsActForget(t, deps, ws, "unwritable-name")
-	})
-
-	// Assert.
-	if !ok {
-		t.Fatalf("an issue failure must be reported without failing the calling test, but the subtest failed")
-	}
-}
-
-// TestWsActCleanupRegisteredForgetsNothingWhenAlreadyGone is the edge case "a
-// run that registered nothing forgets nothing": a workspace id this run never
-// put in the registry (or that some other actor already removed) must never
-// reach a forget at all. `client` is passed as nil because this early-return
+// TestWsActCleanupRegisteredFinishesNothingWhenNotOpen is the edge case "a
+// run that registered nothing finishes nothing": a workspace id this run never
+// put in the registry (or that some other actor already finished) must never
+// reach a finish at all. `client` is passed as nil because this early-return
 // path is reached before wsActCleanupRegistered ever uses it.
-func TestWsActCleanupRegisteredForgetsNothingWhenAlreadyGone(t *testing.T) {
+func TestWsActCleanupRegisteredFinishesNothingWhenNotOpen(t *testing.T) {
 	// Arrange.
 	snapshotsUnder(t)
 	dbPath := crashedWALFixture(t)

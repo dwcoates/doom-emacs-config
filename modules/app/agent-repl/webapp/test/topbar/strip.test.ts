@@ -356,11 +356,11 @@ function plainNamePaint(): Record<string, string> {
   return paint(heading.querySelector(".topbar-workspace-name")!);
 }
 
-/** A summary's child menu: one merged child with a summary, one closed child without. */
+/** A summary's child menu: one merged child with a summary, one finished child without. */
 const MENU = {
   items: [
     { title: { text: "Fix the flaky test" }, name: { text: "fix-flaky" }, badge: { standing: { case: "merged" as const, value: {} } }, select: { target: { id: "ws-merged" } } },
-    { name: { text: "try-idea" }, badge: { standing: { case: "closed" as const, value: {} } }, select: { target: { id: "ws-closed" } } },
+    { name: { text: "try-idea" }, badge: { standing: { case: "finished" as const, value: {} } }, select: { target: { id: "ws-finished" } } },
   ],
 };
 
@@ -940,7 +940,7 @@ describe("the summary's child menu", () => {
   it("opens the menu of the children that are not open on a click of the summary", () => {
     const { host } = openMenu();
     const rows = [...(openPanel(host)?.querySelectorAll<HTMLElement>(".topbar-child-option") ?? [])];
-    expect(rows.map((r) => r.getAttribute("data-child"))).toEqual(["ws-merged", "ws-closed"]);
+    expect(rows.map((r) => r.getAttribute("data-child"))).toEqual(["ws-merged", "ws-finished"]);
   });
 
   it("titles a row by the child's summary over its name, or by its name alone", () => {
@@ -955,7 +955,7 @@ describe("the summary's child menu", () => {
   it("badges each row by how the child stands", () => {
     const { host } = openMenu();
     const badges = [...(openPanel(host)?.querySelectorAll(".topbar-child-badge") ?? [])];
-    expect(badges.map((b) => b.getAttribute("data-badge"))).toEqual(["merged", "closed"]);
+    expect(badges.map((b) => b.getAttribute("data-badge"))).toEqual(["merged", "finished"]);
   });
 
   it("ends each row's first line with its badge, which right-aligns it", () => {
@@ -966,9 +966,9 @@ describe("the summary's child menu", () => {
 
   it("selects the child a row names and closes the menu", async () => {
     const { host, asked } = openMenu();
-    openPanel(host)?.querySelector<HTMLElement>('[data-child="ws-closed"]')?.click();
+    openPanel(host)?.querySelector<HTMLElement>('[data-child="ws-finished"]')?.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect([asked, openPanel(host)]).toEqual([["ws-closed"], null]);
+    expect([asked, openPanel(host)]).toEqual([["ws-finished"], null]);
   });
 
   it("takes no click on a summary with no child menu", () => {
@@ -981,7 +981,7 @@ describe("the summary's child menu", () => {
 
   it("refuses a row with no select", () => {
     const { host, tc } = topbarContext();
-    const broken = { items: [{ name: { text: "x" }, badge: { standing: { case: "closed" as const, value: {} } } }] };
+    const broken = { items: [{ name: { text: "x" }, badge: { standing: { case: "finished" as const, value: {} } } }] };
     const title = drawTopbarTitle(create(TopbarTitleSchema, { text: "Wire up the backoff", childMenu: broken }), tc);
     host.append(title);
     expect(() => drawTitleChildMenu(create(TopbarTitleSchema, { childMenu: broken }).childMenu!, tc)).toThrow(MalformedView);

@@ -473,8 +473,8 @@ describe("composerClosedFor", () => {
     ["a vendor start being retried", "vendorFault", "vendorRetry", false],
     ["a vendor that refused to start", "vendorFault", "vendorRejection", false],
     ["a call the vendor retries", "vendorFault", "apiRetrying", false],
-    ["a close under way", "closing", "blocked", true],
-    ["a standing close waiting, which a prompt withdraws", "closing", "waiting", false],
+    ["a finish under way", "finishing", "blocked", true],
+    ["a standing finish waiting, which a prompt withdraws", "finishing", "waiting", false],
     ["a turn that died with agent-repl's machinery", "agentReplFault", "turnDied", false],
     ["a red status", "working", undefined, false],
     ["a merge in flight, purple, holding its prompts", "merging", "testing", false],
@@ -491,9 +491,9 @@ describe("composerClosedFor", () => {
     expect(got).toBe(closed);
   });
 
-  it("declares the turn-died fault (owner ruling 2026-10-06) and the standing close as its composer-open exceptions", () => {
+  it("declares the turn-died fault (owner ruling 2026-10-06) and the standing finish as its composer-open exceptions", () => {
     // Assert
-    expect(renderColors.composer_open_substatuses).toEqual({ agent_repl_fault: ["turn_died"], closing: ["waiting"] });
+    expect(renderColors.composer_open_substatuses).toEqual({ agent_repl_fault: ["turn_died"], finishing: ["waiting"] });
   });
 });
 

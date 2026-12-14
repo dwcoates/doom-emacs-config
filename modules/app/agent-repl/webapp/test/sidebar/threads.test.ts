@@ -11,7 +11,7 @@ import { RequestNewThreadResponseSchema } from "../../../proto/gen/ts/agentrepl/
 import { SelectInEditorResponseSchema, type SelectInEditorRequest } from "../../../proto/gen/ts/agentrepl/v1/endpoint_select_in_editor_pb";
 import { ShowSidebarAppResponseSchema, type ShowSidebarAppRequest } from "../../../proto/gen/ts/agentrepl/v1/endpoint_show_sidebar_app_pb";
 import { ShowChatNodeResponseSchema, type ShowChatNodeRequest } from "../../../proto/gen/ts/agentrepl/v1/endpoint_show_chat_node_pb";
-import { CloseWorkspaceResponseSchema, type CloseWorkspaceRequest } from "../../../proto/gen/ts/agentrepl/v1/endpoint_close_workspace_pb";
+import { FinishWorkspaceResponseSchema, type FinishWorkspaceRequest } from "../../../proto/gen/ts/agentrepl/v1/endpoint_finish_workspace_pb";
 import { SearchChatsResponseSchema, type SearchChatsRequest } from "../../../proto/gen/ts/agentrepl/v1/endpoint_search_chats_pb";
 import { ARCHIVED_HEADING, OPEN_HEADING, labelOutline } from "../../src/sidebar/threads.js";
 import { UpdateSidebarViewResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_sidebar_view_pb";
@@ -239,8 +239,8 @@ describe("the Chat app's archived threads", () => {
 
 describe("a thread row's menu", () => {
   it.each([
-    ["an open thread", false, ["close", "nuke"], ["Archive", "Delete…"]],
-    ["an archived thread", true, ["open", "nuke"], ["Restore", "Delete…"]],
+    ["an open thread", false, [""], ["Archive…"]],
+    ["an archived thread", true, ["open"], ["Restore"]],
   ])("offers %s's verbs under the thread's names for them", async (_name, archived, verbs, labels) => {
     // Arrange
     const host = mount([roster({ chat: [{ id: "t-1", name: "why", archived }] })]);
@@ -253,28 +253,27 @@ describe("a thread row's menu", () => {
     const menu = host.querySelector<HTMLElement>('[data-roster-row="t-1"] > .sb-menu')!;
     expect(menu.hidden).toBe(false);
     const items = [...menu.querySelectorAll(":scope > .sb-menu-row > .sb-menu-item")];
-    expect(items.map((b) => b.getAttribute("data-verb") ?? "")).toEqual([verbs[0], ""]);
+    expect(items.map((b) => b.getAttribute("data-verb") ?? "")).toEqual(verbs);
     expect(items.map((b) => b.textContent)).toEqual(labels);
-    expect(menu.querySelector('[data-verb="nuke"]')?.textContent).toBe("Delete");
   });
 
-  it("archives the thread by closing its workspace", async () => {
+  it.each(["delivered", "abandoned"] as const)("archives the thread by finishing its workspace as %s", async (outcome) => {
     // Arrange
-    const closed: CloseWorkspaceRequest[] = [];
+    const finished: FinishWorkspaceRequest[] = [];
     const host = mount([roster({ chat: [{ id: "t-1", name: "why" }] })], {
-      closeWorkspace: (request) => {
-        closed.push(request);
-        return create(CloseWorkspaceResponseSchema, { result: { case: "success", value: {} } });
+      finishWorkspace: (request) => {
+        finished.push(request);
+        return create(FinishWorkspaceResponseSchema, { result: { case: "success", value: { outcome: { case: "finished", value: {} } } } });
       },
     });
     await settle();
     await click(host.querySelector('[data-roster-row="t-1"] .sb-more'));
 
     // Act
-    await click(host.querySelector('[data-roster-row="t-1"] [data-verb="close"]'));
+    await click(host.querySelector(`[data-roster-row="t-1"] [data-verb="finish"][data-outcome="${outcome}"]`));
 
     // Assert
-    expect(closed.map((r) => r.workspace?.id)).toEqual(["t-1"]);
+    expect(finished.map((r) => [r.workspace?.id, r.outcome.case])).toEqual([["t-1", outcome]]);
   });
 
   it("does not select the thread when its menu is opened", async () => {

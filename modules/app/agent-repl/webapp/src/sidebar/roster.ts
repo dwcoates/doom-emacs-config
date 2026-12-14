@@ -7,7 +7,7 @@
  *
  * THE ROSTER IS FOUR SNAPSHOT STREAMS (`roster-streams.ts`): the workspaces
  * (the open sections and the backlog), the merge queue, the Recently
- * Merged summary and the closed rows, which no section draws. A stream a push
+ * Merged summary and the finished rows, which no section draws. A stream a push
  * did not replace is the very snapshot already drawn, so its sections are
  * kept without even being compared; a replaced one is compared section by
  * section, and only what changed is drawn anew.
@@ -379,7 +379,7 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
     repos = nextRepos;
 
     // THE OPEN SECTION'S COUNT IS PATCHED IN PLACE (owner report, 2026-11-06):
-    // a workspace opened or closed changes only the heading's count, and
+    // a workspace opened or finished changes only the heading's count, and
     // drawing the section anew brings a new rows region that starts at its
     // top, so the rail scrolled to the top and back (`scrollKept`) and
     // flashed its bar. The section keeps its box and its scroll position.
@@ -1320,7 +1320,7 @@ export function mergedTodayCommitsText(today: MergedRowFacts[]): string {
  *
  * A SECTION THAT DRAWS NO ROW IS NOT DRAWN. The wire always carries it, so
  * the emptiness is answered here, off the daemon's own count of the rows it
- * shows (closed rows ride the wire but are never drawn): a heading over
+ * shows (finished rows ride the wire but are never drawn): a heading over
  * nothing is a fold toggle onto nothing.
  *
  * ITS ROWS SCROLL once the rail is out of room: `fitBands` (band-fit.ts)
@@ -1515,7 +1515,7 @@ export function drawRosterLabel(u: RosterLabel, path: string): string {
 /**
  * The rows region of a section at PATH, in the resolver's render order, each
  * row with its family. The daemon lists each state on its own (open, backlogged,
- * merged), so every row it sends is drawn: a closed workspace is in none of
+ * merged), so every row it sends is drawn: a finished workspace is in none of
  * these lists, and an open workspace whose parent is not open already stands
  * in its parent's place. A row is drawn from what it carries, whichever
  * section it sits in (`drawRosterRow`).

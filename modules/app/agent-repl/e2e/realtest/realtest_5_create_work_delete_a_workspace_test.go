@@ -361,35 +361,43 @@ func TestRealtestCreateWorkDeleteAWorkspace(t *testing.T) {
 	preserved := wsActPreserveSinks(created)
 	t.Logf("preserved %d of the created workspace's log targets for the harvest", len(preserved))
 
-	// ---- The act: delete ----------------------------------------------
+	// ---- The act: finish ----------------------------------------------
 	//
-	// NUKE, not close and not kill. The plan says the tab goes away and the
-	// lead's assertion says no orphan is left, and nuke is the one verb that
-	// deletes the worktree, deletes the branch AND forgets the registry
-	// record. Close and kill both leave the row standing, closed.
+	// FINISH, as abandoned. Finishing is the one way a workspace ends
+	// (docs/protobuf-design/2026-12-14-finished-is-the-only-ending.md): the
+	// tab goes, the worktree is removed and the record reads back finished,
+	// which the daemon purges three days later on its own. Abandoned, because
+	// this run's scratch work is given up and a delivered finish would be
+	// refused for its uncommitted changes.
 
 	deleteStarted := time.Now()
-	if err := wsActNukeWorkspace(ctx, client, tabName); err != nil {
-		t.Fatalf("delete the created workspace %s (%s): %v", created.ID, tabName, err)
+	if err := wsActFinishWorkspace(ctx, client, tabName); err != nil {
+		t.Fatalf("finish the created workspace %s (%s): %v", created.ID, tabName, err)
 	}
 
-	afterDelete := wsActWaitForDB(ctx, t, "the registry to forget the deleted workspace", dbPath,
+	wsActWaitForDB(ctx, t, "the registry to mark the finished workspace finished", dbPath,
 		func(all []Workspace) bool {
-			_, still := wsActWorkspaceByID(all, created.ID)
-			return !still
+			_, openNow, _, readErr := wsActWorkspacesNow(ctx, dbPath)
+			if readErr != nil {
+				return false
+			}
+			_, isOpen := wsActWorkspaceByID(openNow, created.ID)
+			return !isOpen
 		})
-	if leftover, still := wsActWorkspaceByID(afterDelete, created.ID); still {
-		t.Errorf("the delete was sent and the state database still holds the record for %s (%s) at %s: "+
-			"the workspace is an ORPHAN", leftover.ID, leftover.Name, leftover.Dir)
+	if _, openNow, _, err := wsActWorkspacesNow(ctx, dbPath); err != nil {
+		t.Fatalf("read the state database after the finish: %v", err)
+	} else if row, isOpen := wsActWorkspaceByID(openNow, created.ID); isOpen {
+		t.Errorf("the finish was sent and the state database still holds %s (%s) at %s OPEN: "+
+			"the workspace never ended", row.ID, row.Name, row.Dir)
 	} else {
-		t.Logf("the registry forgot the workspace %s after %s", created.ID,
+		t.Logf("the registry holds the workspace %s finished after %s", created.ID,
 			time.Since(deleteStarted).Round(time.Millisecond))
 	}
 
 	afterTabs := wsActWaitForTabs(ctx, t, fmt.Sprintf("the tab bar to drop the tab for %q", tabName), client,
 		func(tabs []string) bool { return !wsActHasTab(tabs, tabName) })
 	if wsActHasTab(afterTabs, tabName) {
-		t.Errorf("the workspace %s (%s) was deleted and the tab bar's own order still holds its tab: "+
+		t.Errorf("the workspace %s (%s) was finished and the tab bar's own order still holds its tab: "+
 			"the drawn order is %v", created.ID, tabName, afterTabs)
 	} else {
 		t.Logf("the tab bar dropped %q; the order is now %v", tabName, afterTabs)
@@ -397,20 +405,20 @@ func TestRealtestCreateWorkDeleteAWorkspace(t *testing.T) {
 
 	finalRows, err := wsActRosterRows(ctx, client)
 	if err != nil {
-		t.Fatalf("read the roster after the delete: %v", err)
+		t.Fatalf("read the roster after the finish: %v", err)
 	}
-	if row, still := wsActRowByID(finalRows, created.ID); still {
-		t.Errorf("the workspace %s was deleted and Emacs's roster still holds a row for it (%q, closed=%v): "+
-			"the editor was never told the record is gone", created.ID, row.Name, row.Closed)
+	if row, still := wsActRowByID(finalRows, created.ID); still && !row.Closed {
+		t.Errorf("the workspace %s was finished and Emacs's roster still holds its row open (%q): "+
+			"the editor was never told it finished", created.ID, row.Name)
 	}
 
 	if _, err := os.Stat(created.Dir); err == nil {
-		t.Errorf("the workspace %s was deleted and its worktree is still on disk at %s: the delete left an "+
+		t.Errorf("the workspace %s was finished and its worktree is still on disk at %s: the finish left an "+
 			"orphaned working tree", created.ID, created.Dir)
 	} else if !os.IsNotExist(err) {
-		t.Errorf("check whether the deleted workspace's worktree %s is gone: %v", created.Dir, err)
+		t.Errorf("check whether the finished workspace's worktree %s is gone: %v", created.Dir, err)
 	} else {
-		t.Logf("the deleted workspace's worktree %s is gone from disk", created.Dir)
+		t.Logf("the finished workspace's worktree %s is gone from disk", created.Dir)
 	}
 
 	// The teardown record is reported rather than required. It is written on

@@ -6,10 +6,6 @@ import { captureLogRecords, forwardedRecord, forwardedRecords } from "../log-cap
 import { isHandoverArm } from "../../src/sidebar/handover.js";
 import { SELECT_WORKSPACE_EXPECTED_ARMS } from "../../src/rpc/refusal.js";
 import {
-  CloseWorkspaceErrorSchema,
-  CloseWorkspaceResponseSchema,
-} from "../../../proto/gen/ts/agentrepl/v1/endpoint_close_workspace_pb";
-import {
   OpenWorkspaceErrorSchema,
   OpenWorkspaceResponseSchema,
   OpenWorkspaceLockHolderUnavailableSchema,
@@ -28,10 +24,6 @@ import {
   FinishWorkspaceResponseSchema,
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_finish_workspace_pb";
 import {
-  NukeWorkspaceErrorSchema,
-  NukeWorkspaceResponseSchema,
-} from "../../../proto/gen/ts/agentrepl/v1/endpoint_nuke_workspace_pb";
-import {
   RestartWorkspaceErrorSchema,
   RestartWorkspaceResponseSchema,
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_restart_workspace_pb";
@@ -48,12 +40,11 @@ import { WorkspaceRefSchema } from "../../../proto/gen/ts/workspace/v1/workspace
 import { LockHolderFailureSchema } from "../../../proto/gen/ts/conversation/v1/session_pb";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import {
-  buildCloseWorkspaceRequest,
   buildKillWorkspaceRequest,
   killWorkspaceRefusal,
   setWorkspaceBackloggedRefusal,
   buildFinishWorkspaceRequest,
-  buildNukeWorkspaceRequest,
+  buildLandWorkspaceRequest,
   buildOpenWorkspaceRequest,
   buildRevertMergeRequest,
   buildRestartWorkspaceRequest,
@@ -62,13 +53,12 @@ import {
   buildSetWorkspacePriorityRequest,
   buildSetWorkspaceBackloggedRequest,
   drawKillConfirm,
-  drawNukeConfirm,
-  closeWorkspaceRefusal,
+  drawFinishChoice,
   drawRowMenu,
   drawThreadMenu,
   verbLabel,
   finishWorkspaceRefusal,
-  nukeWorkspaceRefusal,
+  finishWorkspaceCall,
   lockHolderHowText,
   openWorkspaceRefusal,
   fireVerb,
@@ -134,26 +124,34 @@ describe("the requests each verb is", () => {
     expect(buildRevertMergeRequest(TARGET_WS).revertMerge).toBeDefined();
   });
 
-  it("addresses CloseWorkspace with the row's echoed identity", () => {
-    expect(buildCloseWorkspaceRequest(TARGET_WS).workspace).toEqual(TARGET_WS);
-  });
-
   it("addresses KillWorkspace with the row's echoed identity", () => {
     expect(buildKillWorkspaceRequest(TARGET_WS).workspace).toEqual(TARGET_WS);
   });
 
-  it("addresses NukeWorkspace with the row's echoed identity", () => {
-    expect(buildNukeWorkspaceRequest(TARGET_WS).workspace).toEqual(TARGET_WS);
+  it.each(["delivered", "abandoned"] as const)("addresses the %s FinishWorkspace with the row's echoed identity", (outcome) => {
+    expect(buildFinishWorkspaceRequest(TARGET_WS, outcome).workspace).toEqual(TARGET_WS);
   });
 
-  it("addresses FinishWorkspace with the row's echoed identity", () => {
-    expect(buildFinishWorkspaceRequest(TARGET_WS).workspace).toEqual(TARGET_WS);
+  it.each(["delivered", "abandoned"] as const)("asks the %s FinishWorkspace as the user", (outcome) => {
+    expect(buildFinishWorkspaceRequest(TARGET_WS, outcome).requester?.asker.case).toBe("user");
   });
 
-  it("asks FinishWorkspace as the user at the back of the queue", () => {
-    const req = buildFinishWorkspaceRequest(TARGET_WS);
-    expect(req.requester?.asker.case).toBe("user");
-    expect(req.placement?.place.case).toBe("back");
+  it.each(["delivered", "abandoned"] as const)("sends the %s outcome arm, never standing", (outcome) => {
+    const req = buildFinishWorkspaceRequest(TARGET_WS, outcome);
+    expect([req.outcome.case, req.outcome.value]).toMatchObject([outcome, { stand: false }]);
+  });
+
+  it("addresses the land's FinishWorkspace with the row's echoed identity", () => {
+    expect(buildLandWorkspaceRequest(TARGET_WS).workspace).toEqual(TARGET_WS);
+  });
+
+  it("asks the land's FinishWorkspace as the user", () => {
+    expect(buildLandWorkspaceRequest(TARGET_WS).requester?.asker.case).toBe("user");
+  });
+
+  it("sends the land arm at the back of the queue", () => {
+    const req = buildLandWorkspaceRequest(TARGET_WS);
+    expect([req.outcome.case, req.outcome.case === "land" ? req.outcome.value.placement?.place.case : undefined]).toEqual(["land", "back"]);
   });
 
   it("echoes the row's workspace on the one-mode restart request", () => {
@@ -189,8 +187,9 @@ describe("the menu", () => {
     // that only reveals it.
     expect(verbs).toEqual([
       "open",
-      "close",
       "finish",
+      "finish",
+      "land",
       "restart",
       "priority",
       "priority",
@@ -198,7 +197,6 @@ describe("the menu", () => {
       "priority",
       "priority",
       "kill",
-      "nuke",
     ]);
   });
 
@@ -223,7 +221,7 @@ describe("the menu", () => {
   });
 });
 
-describe("the two destructive verbs", () => {
+describe("the two verbs that ask first", () => {
   it("asks before killing a session", async () => {
     const t = target();
     const menu = drawRowMenu(t);
@@ -242,33 +240,30 @@ describe("the two destructive verbs", () => {
     expect(entry.querySelectorAll(".sb-confirm").length).toBe(1);
   });
 
-  it("keeps the nuke confirmation unarmed until the name is typed back", () => {
-    const confirm = drawNukeConfirm(target());
-    const go = confirm.querySelector(".sb-confirm-go") as Control;
-    expect(go.classList.contains("armed")).toBe(false);
+  it("asks how the work ended before finishing a workspace", async () => {
+    const menu = drawRowMenu(target());
+    const entry = (menu.querySelector("[data-verb='finish']") as HTMLElement).closest(".sb-menu-row") as HTMLElement;
+    await click(entry.querySelector(".sb-menu-item") as Element);
+    expect((entry.querySelector(".sb-confirm-finish") as HTMLElement).hidden).toBe(false);
   });
 
-  it("refuses a near-miss of the typed name", () => {
-    const confirm = drawNukeConfirm(target());
-    const typed = confirm.querySelector(".sb-confirm-name") as HTMLInputElement;
-    const go = confirm.querySelector(".sb-confirm-go") as Control;
-    typed.value = "seve";
-    typed.dispatchEvent(new Event("input"));
-    expect(go.classList.contains("armed")).toBe(false);
+  it("offers a delivered and an abandoned finish, and no third choice", () => {
+    const t = target();
+    const outcomes = [...drawFinishChoice(t.sc, t.workspace, t.kind).querySelectorAll("[data-verb='finish']")].map((el) =>
+      el.getAttribute("data-outcome"),
+    );
+    expect(outcomes).toEqual(["delivered", "abandoned"]);
   });
 
-  it("arms once the name matches exactly", () => {
-    const confirm = drawNukeConfirm(target());
-    const typed = confirm.querySelector(".sb-confirm-name") as HTMLInputElement;
-    const go = confirm.querySelector(".sb-confirm-go") as Control;
-    typed.value = "seven";
-    typed.dispatchEvent(new Event("input"));
-    expect(go.classList.contains("armed")).toBe(true);
+  it("says a finish removes the worktree and keeps the branch", () => {
+    const t = target();
+    const note = drawFinishChoice(t.sc, t.workspace, t.kind).querySelector(".sb-confirm-note");
+    expect(note?.textContent).toContain("Its worktree is removed; the branch stays.");
   });
 
-  it("says what a kill costs and what it spares", () => {
+  it("says a kill leaves the workspace open", () => {
     const note = drawKillConfirm(target()).querySelector(".sb-confirm-note");
-    expect(note?.textContent).toContain("worktree and branch survive");
+    expect(note?.textContent).toContain("The workspace stays open.");
   });
 });
 
@@ -291,7 +286,8 @@ const CAUSE_FILL: Readonly<Record<string, Record<string, unknown>>> = {
   lockHolderUnavailable: {
     failure: { binary: "/b/shim-lock", how: { case: "exited", value: { code: 1, stderr: "EACCES" } } },
   },
-  gitFailed: { detail: "worktree is dirty" },
+  uncommittedChanges: { dir: "/w/seven", detail: "M a.go" },
+  worktreeRemovalFailed: { dir: "/w/seven", detail: "git worktree remove failed" },
   noDeployConfig: { path: "/r/.agent-repl/deploy.yaml" },
   deployConfigInvalid: { path: "/r/.agent-repl/deploy.yaml", detail: "pre_deploy is required" },
   briefMissing: { detail: "the workspace-merge-revert brief is unreadable" },
@@ -317,20 +313,6 @@ const VERBS: readonly VerbUnderTest[] = [
     responseSchema: OpenWorkspaceResponseSchema,
     errorSchema: OpenWorkspaceErrorSchema,
     call: (t, control) => runOpenWorkspace(control, t.sc, buildOpenWorkspaceRequest(TARGET_WS)),
-  },
-  {
-    rpc: "CloseWorkspace",
-    method: "closeWorkspace",
-    responseSchema: CloseWorkspaceResponseSchema,
-    errorSchema: CloseWorkspaceErrorSchema,
-    call: (t, control) =>
-      runVerb(control, {
-        sc: t.sc,
-        rpc: "CloseWorkspace",
-        call: (client) => client.closeWorkspace(buildCloseWorkspaceRequest(TARGET_WS)),
-        schema: CloseWorkspaceResponseSchema,
-        refusalText: (cause) => closeWorkspaceRefusal(cause as never),
-      }),
   },
   {
     rpc: "KillWorkspace",
@@ -361,20 +343,6 @@ const VERBS: readonly VerbUnderTest[] = [
       }),
   },
   {
-    rpc: "NukeWorkspace",
-    method: "nukeWorkspace",
-    responseSchema: NukeWorkspaceResponseSchema,
-    errorSchema: NukeWorkspaceErrorSchema,
-    call: (t, control) =>
-      runVerb(control, {
-        sc: t.sc,
-        rpc: "NukeWorkspace",
-        call: (client) => client.nukeWorkspace(buildNukeWorkspaceRequest(TARGET_WS)),
-        schema: NukeWorkspaceResponseSchema,
-        refusalText: (cause) => nukeWorkspaceRefusal(cause as never),
-      }),
-  },
-  {
     rpc: "FinishWorkspace",
     method: "finishWorkspace",
     responseSchema: FinishWorkspaceResponseSchema,
@@ -383,10 +351,17 @@ const VERBS: readonly VerbUnderTest[] = [
       runVerb(control, {
         sc: t.sc,
         rpc: "FinishWorkspace",
-        call: (client) => client.finishWorkspace(buildFinishWorkspaceRequest(TARGET_WS)),
+        call: (client) => client.finishWorkspace(buildLandWorkspaceRequest(TARGET_WS)),
         schema: FinishWorkspaceResponseSchema,
-        refusalText: (cause) => finishWorkspaceRefusal(cause as never),
+        refusalText: (cause) => finishWorkspaceRefusal(cause as never, "land"),
       }),
+  },
+  {
+    rpc: "FinishWorkspace (delivered)",
+    method: "finishWorkspace",
+    responseSchema: FinishWorkspaceResponseSchema,
+    errorSchema: FinishWorkspaceErrorSchema,
+    call: (t, control) => runVerb(control, finishWorkspaceCall(t.sc, TARGET_WS, "delivered")),
   },
   {
     rpc: "RestartWorkspace",
@@ -747,9 +722,34 @@ describe("the cross-cutting causes, worded once", () => {
 });
 
 describe("the per-rpc causes, worded at their own site", () => {
-  it("points a blocked close at the footer, which carries the reasons", async () => {
-    const refusal = await refuseWith(verbNamed("CloseWorkspace"), "blocked");
-    expect(refusal?.textContent).toBe("close refused: work in flight (see the footer)");
+  it("points a blocked finish at the footer, which carries the reasons", async () => {
+    const refusal = await refuseWith(verbNamed("FinishWorkspace (delivered)"), "blocked");
+    expect(refusal?.textContent).toBe("finish refused: work in flight (see the footer)");
+  });
+
+  it("names the directory whose uncommitted changes refuse a delivered finish", async () => {
+    const refusal = await refuseWith(verbNamed("FinishWorkspace (delivered)"), "uncommittedChanges");
+    expect(refusal?.textContent).toBe("finish refused: /w/seven has uncommitted changes (M a.go); commit them, or finish it as abandoned");
+  });
+
+  it("carries the detail of a worktree that could not be removed", async () => {
+    const refusal = await refuseWith(verbNamed("FinishWorkspace (delivered)"), "worktreeRemovalFailed");
+    expect(refusal?.textContent).toBe("the worktree /w/seven could not be removed: git worktree remove failed");
+  });
+
+  it("names a delivered finish's open children as the finish's own refusal", async () => {
+    const refusal = await refuseWith(verbNamed("FinishWorkspace (delivered)"), "hasOpenChildren");
+    expect(refusal?.textContent).toBe("finish refused: child is still open under this workspace; finish it first");
+  });
+
+  it("names a landing's open children as its one-shot merge's refusal", async () => {
+    const refusal = await refuseWith(verbNamed("FinishWorkspace"), "hasOpenChildren");
+    expect(refusal?.textContent).toBe("parent still has open child workspaces (child); resolve and finish all of them before a one-shot merge");
+  });
+
+  it("says a workspace being purged cannot be reopened", async () => {
+    const refusal = await refuseWith(verbNamed("OpenWorkspace"), "purging");
+    expect(refusal?.textContent).toBe("this workspace is being purged and cannot be reopened");
   });
 
   it("names the session a missing transcript belongs to", async () => {
@@ -857,11 +857,6 @@ describe("the per-rpc causes, worded at their own site", () => {
     expect(refusal?.textContent).toContain("no other process owns this conversation");
   });
 
-  it("carries git's own detail when a nuke fails", async () => {
-    const refusal = await refuseWith(verbNamed("NukeWorkspace"), "gitFailed");
-    expect(refusal?.textContent).toContain("worktree is dirty");
-  });
-
   it("says a deploy is already queued", async () => {
     const refusal = await refuseWith(verbNamed("FinishWorkspace"), "alreadyQueued");
     expect(refusal?.textContent).toContain("already in the queue");
@@ -886,40 +881,40 @@ describe("the per-rpc causes, worded at their own site", () => {
 describe("a refusal", () => {
   it("renders at the control that made the call", async () => {
     const t = target({
-      closeWorkspace: () =>
-        create(CloseWorkspaceResponseSchema, {
+      finishWorkspace: () =>
+        create(FinishWorkspaceResponseSchema, {
           result: { case: "error", value: { cause: { case: "blocked", value: {} } } },
         }),
     });
     const menu = drawRowMenu(t);
     document.body.replaceChildren(menu);
-    await click(menu.querySelector("[data-verb='close']") as Element);
+    await click(menu.querySelector("[data-verb='finish'][data-outcome='delivered']") as Element);
     const refusal = menu.querySelector(".refusal[data-arm]");
     expect(refusal?.getAttribute("data-arm")).toBe("blocked");
   });
 
   it("re-enables the control so the user can try again", async () => {
     const t = target({
-      closeWorkspace: () =>
-        create(CloseWorkspaceResponseSchema, {
+      finishWorkspace: () =>
+        create(FinishWorkspaceResponseSchema, {
           result: { case: "error", value: { cause: { case: "blocked", value: {} } } },
         }),
     });
     const menu = drawRowMenu(t);
-    const button = menu.querySelector("[data-verb='close']") as Control;
+    const button = menu.querySelector("[data-verb='finish'][data-outcome='delivered']") as Control;
     await click(button);
     expect(button.disabled).toBe(false);
   });
 
   it("replaces a previous attempt's refusal rather than stacking one", async () => {
     const t = target({
-      closeWorkspace: () =>
-        create(CloseWorkspaceResponseSchema, {
+      finishWorkspace: () =>
+        create(FinishWorkspaceResponseSchema, {
           result: { case: "error", value: { cause: { case: "blocked", value: {} } } },
         }),
     });
     const menu = drawRowMenu(t);
-    const button = menu.querySelector("[data-verb='close']") as Element;
+    const button = menu.querySelector("[data-verb='finish'][data-outcome='delivered']") as Element;
     await click(button);
     await click(button);
     expect(menu.querySelectorAll(".sb-refusal").length).toBe(1);
@@ -1071,7 +1066,7 @@ describe("a successful verb", () => {
 });
 
 describe("the in-flight lockout", () => {
-  const CLOSED = () => create(CloseWorkspaceResponseSchema, { result: { case: "success", value: {} } });
+  const FINISHED = () => create(FinishWorkspaceResponseSchema, { result: { case: "success", value: { outcome: { case: "finished", value: {} } } } });
   const SELECTED = () =>
     create(SelectInEditorResponseSchema, { result: { case: "success", value: { route: { case: "relayed", value: {} } } } });
 
@@ -1087,8 +1082,8 @@ describe("the in-flight lockout", () => {
 
   it("locks a harmful verb's control out while it is in flight", async () => {
     // Arrange
-    const menu = drawRowMenu(target({ closeWorkspace: CLOSED }));
-    const button = menu.querySelector("[data-verb='close']") as Control;
+    const menu = drawRowMenu(target({ finishWorkspace: FINISHED }));
+    const button = menu.querySelector("[data-verb='finish'][data-outcome='delivered']") as Control;
 
     // Act
     const settled = click(button);
@@ -1100,8 +1095,8 @@ describe("the in-flight lockout", () => {
   });
 
   it("re-enables a harmful verb's control once it succeeds", async () => {
-    const menu = drawRowMenu(target({ closeWorkspace: CLOSED }));
-    const button = menu.querySelector("[data-verb='close']") as Control;
+    const menu = drawRowMenu(target({ finishWorkspace: FINISHED }));
+    const button = menu.querySelector("[data-verb='finish'][data-outcome='delivered']") as Control;
     await click(button);
     expect([button.classList.contains("is-busy"), button.disabled]).toEqual([false, false]);
   });
@@ -1164,23 +1159,24 @@ describe("a response with no outcome arm", () => {
 });
 
 describe("the menu's own controls, clicked", () => {
-  it("finishes through FinishWorkspace with the row's echoed identity", async () => {
+  it("lands through FinishWorkspace's land arm with the row's echoed identity", async () => {
     // Arrange
     let seen: unknown = null;
     const t = target({
       finishWorkspace: (req: unknown) => {
-        seen = (req as { workspace?: unknown }).workspace;
-        return create(FinishWorkspaceResponseSchema, { result: { case: "success", value: {} } });
+        const asked = req as { workspace?: unknown; outcome: { case?: string } };
+        seen = [asked.workspace, asked.outcome.case];
+        return create(FinishWorkspaceResponseSchema, { result: { case: "success", value: { outcome: { case: "queued", value: {} } } } });
       },
     });
     const menu = drawRowMenu(t);
     // Act
-    await click(menu.querySelector("[data-verb='finish']") as Element);
+    await click(menu.querySelector("[data-verb='land']") as Element);
     // Assert
-    expect(seen).toEqual(TARGET_WS);
+    expect(seen).toEqual([TARGET_WS, "land"]);
   });
 
-  it("draws a finish refusal at the finish control itself", async () => {
+  it("draws a land refusal at the land control itself", async () => {
     const t = target({
       finishWorkspace: () =>
         create(FinishWorkspaceResponseSchema, {
@@ -1188,9 +1184,40 @@ describe("the menu's own controls, clicked", () => {
         }),
     });
     const menu = drawRowMenu(t);
-    const button = menu.querySelector("[data-verb='finish']") as HTMLElement;
+    const button = menu.querySelector("[data-verb='land']") as HTMLElement;
     await click(button);
     expect(button.nextElementSibling?.textContent).toBe("this workspace is already deploying");
+  });
+
+  it.each(["delivered", "abandoned"] as const)("finishes as %s through FinishWorkspace with the row's echoed identity", async (outcome) => {
+    // Arrange
+    let seen: unknown = null;
+    const t = target({
+      finishWorkspace: (req: unknown) => {
+        const asked = req as { workspace?: unknown; outcome: { case?: string } };
+        seen = [asked.workspace, asked.outcome.case];
+        return create(FinishWorkspaceResponseSchema, { result: { case: "success", value: { outcome: { case: "finished", value: {} } } } });
+      },
+    });
+    const menu = drawRowMenu(t);
+    // Act
+    await click(menu.querySelector(`[data-verb='finish'][data-outcome='${outcome}']`) as Element);
+    // Assert
+    expect(seen).toEqual([TARGET_WS, outcome]);
+  });
+
+  it("keeps the finish choice folded until its entry is opened", () => {
+    const menu = drawRowMenu(target());
+    expect((menu.querySelector(".sb-confirm-finish") as HTMLElement).hidden).toBe(true);
+  });
+
+  it("folds the finish choice away again on a second click", async () => {
+    const menu = drawRowMenu(target());
+    const entry = (menu.querySelector("[data-verb='finish']") as HTMLElement).closest(".sb-menu-row") as HTMLElement;
+    const disclosure = entry.querySelector(".sb-menu-item") as Element;
+    await click(disclosure);
+    await click(disclosure);
+    expect((entry.querySelector(".sb-confirm-finish") as HTMLElement).hidden).toBe(true);
   });
 
   it("restarts from the one restart entry", async () => {
@@ -1219,63 +1246,6 @@ describe("the menu's own controls, clicked", () => {
     const button = menu.querySelector("[data-verb='restart']") as HTMLElement;
     await click(button);
     expect(button.nextElementSibling?.getAttribute("data-arm")).toBe("relaunchFailed");
-  });
-
-  it("keeps the nuke confirmation folded until its entry is opened", () => {
-    const menu = drawRowMenu(target());
-    const confirm = menu.querySelector(".sb-confirm-nuke") as HTMLElement;
-    expect(confirm.hidden).toBe(true);
-  });
-
-  it("reveals the nuke confirmation when its entry is clicked", async () => {
-    const menu = drawRowMenu(target());
-    const entry = (menu.querySelector("[data-verb='nuke']") as HTMLElement).closest(
-      ".sb-menu-row",
-    ) as HTMLElement;
-    await click(entry.querySelector(".sb-menu-item") as Element);
-    expect((entry.querySelector(".sb-confirm-nuke") as HTMLElement).hidden).toBe(false);
-  });
-
-  it("folds the nuke confirmation away again on a second click", async () => {
-    const menu = drawRowMenu(target());
-    const entry = (menu.querySelector("[data-verb='nuke']") as HTMLElement).closest(
-      ".sb-menu-row",
-    ) as HTMLElement;
-    const disclosure = entry.querySelector(".sb-menu-item") as Element;
-    await click(disclosure);
-    await click(disclosure);
-    expect((entry.querySelector(".sb-confirm-nuke") as HTMLElement).hidden).toBe(true);
-  });
-
-  it("nukes through NukeWorkspace with the row's echoed identity", async () => {
-    let seen: unknown = null;
-    const t = target({
-      nukeWorkspace: (req: unknown) => {
-        seen = (req as { workspace?: unknown }).workspace;
-        return create(NukeWorkspaceResponseSchema, { result: { case: "success", value: {} } });
-      },
-    });
-    const confirm = drawNukeConfirm(t);
-    await click(confirm.querySelector("[data-verb='nuke']") as Element);
-    expect(seen).toEqual(TARGET_WS);
-  });
-
-  it("draws a nuke refusal at the go button that made the call", async () => {
-    const t = target({
-      nukeWorkspace: () =>
-        create(NukeWorkspaceResponseSchema, {
-          result: {
-            case: "error",
-            value: { cause: { case: "gitFailed", value: { detail: "worktree is dirty" } } },
-          },
-        }),
-    });
-    const confirm = drawNukeConfirm(t);
-    const go = confirm.querySelector("[data-verb='nuke']") as HTMLElement;
-    await click(go);
-    expect(go.nextElementSibling?.textContent).toBe(
-      "git refused to remove the worktree: worktree is dirty",
-    );
   });
 
   it("kills through KillWorkspace with the row's echoed identity", async () => {
@@ -1342,9 +1312,7 @@ describe("the menu's own controls, clicked", () => {
 describe("a repository's lead refused out of the open workspaces", () => {
   const LEAD = { case: "repositoryLead", value: {} } as never;
   it.each([
-    ["close", () => closeWorkspaceRefusal(LEAD)],
-    ["nuke", () => nukeWorkspaceRefusal(LEAD)],
-    ["kill", () => killWorkspaceRefusal(LEAD)],
+    ["finish", () => finishWorkspaceRefusal(LEAD, "delivered")],
     ["hide", () => setWorkspaceBackloggedRefusal(LEAD)],
   ])("words the %s refusal", (gesture, word) => {
     expect(word()).toBe(
@@ -1357,9 +1325,7 @@ describe("an arm no wording table knows", () => {
   /** Each per-endpoint wording function, with an arm none of them declares. */
   const WORDINGS: ReadonlyArray<readonly [string, (cause: never) => string]> = [
     ["OpenWorkspaceError.cause", openWorkspaceRefusal],
-    ["CloseWorkspaceError.cause", closeWorkspaceRefusal],
-    ["NukeWorkspaceError.cause", nukeWorkspaceRefusal],
-    ["FinishWorkspaceError.cause", finishWorkspaceRefusal],
+    ["FinishWorkspaceError.cause", (cause: never) => finishWorkspaceRefusal(cause, "delivered")],
   ];
 
   it.each(WORDINGS)("refuses %s rather than inventing a sentence", (path, word) => {
@@ -1422,29 +1388,27 @@ describe("a chat thread's verbs", () => {
 
   it.each([
     ["open", "Restore"],
-    ["close", "Archive"],
-    ["nuke", "Delete"],
+    ["finish", "Archive"],
     ["kill", "Kill"],
   ] as const)("calls %s %s", (verb, label) => {
     expect(verbLabel(verb, "thread")).toBe(label);
   });
 
   it("keeps the workspace names on a workspace row", () => {
-    expect(["open", "close", "nuke"].map((v) => verbLabel(v as "open" | "close" | "nuke", "workspace"))).toEqual(["Open", "Close", "Nuke"]);
+    expect((["open", "finish", "land"] as const).map((v) => verbLabel(v, "workspace"))).toEqual(["Open", "Finish", "Land"]);
   });
 
   it.each([
-    [false, "close"],
-    [true, "open"],
-  ])("offers archived=%s its one standing verb and delete", (archived, verb) => {
+    [false, ["finish", "finish"]],
+    [true, ["open"]],
+  ])("offers archived=%s its one standing verb", (archived, verbs) => {
     const menu = drawThreadMenu(thread(), archived);
-    const verbs = [...menu.querySelectorAll("[data-verb]")].map((el) => el.getAttribute("data-verb"));
-    expect(verbs).toEqual([verb, "nuke"]);
-    expect(menu.hidden).toBe(true);
+    expect([[...menu.querySelectorAll("[data-verb]")].map((el) => el.getAttribute("data-verb")), menu.hidden]).toEqual([verbs, true]);
   });
 
-  it("says what deleting a thread destroys", () => {
-    const note = drawNukeConfirm(thread()).querySelector(".sb-confirm-note")?.textContent;
-    expect(note).toBe('Deletes the thread and everything asked in it. Type "seven" to confirm.');
+  it("asks how an archived thread ended", () => {
+    const t = thread();
+    const note = drawFinishChoice(t.sc, t.workspace, t.kind).querySelector(".sb-confirm-note")?.textContent;
+    expect(note).toBe("Archive the thread? Was it delivered or abandoned?");
   });
 });

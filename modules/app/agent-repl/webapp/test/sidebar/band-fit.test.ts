@@ -76,7 +76,7 @@ interface Drawing {
 /** A rail drawn as production draws it: the section shown. */
 function drawn({ shown = "open", rows = 0 }: Drawing): { scroller: HTMLElement; pane: HTMLElement } {
   const ids = (prefix: string): string[] => Array.from({ length: rows }, (_, i) => `${prefix}-${i}`);
-  const merged = (id: string) => row({ id, closed: true, status: { case: "merged", value: {} }, when: { case: "merged", value: { atMs: BigInt(NOW) } } });
+  const merged = (id: string) => row({ id, finished: true, status: { case: "merged", value: {} }, when: { case: "merged", value: { atMs: BigInt(NOW) } } });
   const scroller = document.createElement("div");
   scroller.className = "sb-scroll";
   scroller.appendChild(

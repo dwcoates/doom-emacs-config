@@ -3,7 +3,7 @@
  *
  * Emacs keeps exactly one WKWebView on screen, at this page, and asks it to
  * hold one iframe per open workspace (`ensure`), to show the one the user
- * stands in (`show`), and to drop one whose workspace closed (`remove`). Why
+ * stands in (`show`), and to drop one whose workspace finished (`remove`). Why
  * one web view instead of one per workspace is protocol.ts's account: an
  * iframe of a page on screen is never suspended, so every workspace page is
  * live and current before the user ever switches to it.

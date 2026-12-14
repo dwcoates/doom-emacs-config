@@ -10,10 +10,10 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { createRouterTransport } from "@connectrpc/connect";
 import { AgentRepl } from "../../../proto/gen/ts/agentrepl/v1/service_pb";
 import {
-  CloseWorkspaceResponseSchema,
-  type CloseWorkspaceRequest,
-  type CloseWorkspaceResponse,
-} from "../../../proto/gen/ts/agentrepl/v1/endpoint_close_workspace_pb";
+  FinishWorkspaceResponseSchema,
+  type FinishWorkspaceRequest,
+  type FinishWorkspaceResponse,
+} from "../../../proto/gen/ts/agentrepl/v1/endpoint_finish_workspace_pb";
 import {
   InterruptResponseSchema,
   type InterruptRequest,
@@ -119,15 +119,15 @@ export class Channel<T> {
 export interface FooterScript {
   /** May answer late, so a case can land a push before the answer does. */
   interrupt?: (req: InterruptRequest) => InterruptResponse | Promise<InterruptResponse>;
-  /** Answers a child row's X; closes successfully when absent. */
-  closeWorkspace?: (req: CloseWorkspaceRequest) => CloseWorkspaceResponse;
+  /** Answers a child row's X; finishes successfully when absent. */
+  finishWorkspace?: (req: FinishWorkspaceRequest) => FinishWorkspaceResponse;
 }
 
 /** Every request the scripted daemon received, in order. */
 export interface FooterCalls {
   watchFooter: WatchFooterRequest[];
   interrupt: InterruptRequest[];
-  closeWorkspace: CloseWorkspaceRequest[];
+  finishWorkspace: FinishWorkspaceRequest[];
 }
 
 export interface Harness {
@@ -139,7 +139,7 @@ export interface Harness {
 
 /** A context whose client speaks to the scripted daemon. */
 export function harness(script: FooterScript = {}): Harness {
-  const calls: FooterCalls = { watchFooter: [], interrupt: [], closeWorkspace: [] };
+  const calls: FooterCalls = { watchFooter: [], interrupt: [], finishWorkspace: [] };
   const sink = new RecordingSink();
   const tail = new Channel<WatchFooterResponse>();
   const transport = createRouterTransport(({ service }) => {
@@ -148,11 +148,11 @@ export function harness(script: FooterScript = {}): Harness {
         calls.watchFooter.push(req);
         yield* tail.iterate();
       },
-      closeWorkspace: (req) => {
-        calls.closeWorkspace.push(req);
+      finishWorkspace: (req) => {
+        calls.finishWorkspace.push(req);
         return (
-          script.closeWorkspace?.(req) ??
-          create(CloseWorkspaceResponseSchema, { result: { case: "success", value: {} } })
+          script.finishWorkspace?.(req) ??
+          create(FinishWorkspaceResponseSchema, { result: { case: "success", value: { outcome: { case: "finished", value: {} } } } })
         );
       },
       interrupt: async (req) => {

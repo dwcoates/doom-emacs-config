@@ -89,15 +89,12 @@ logging rung that never signals, so the stub is a no-op: the typed
     ("KillWorkspace"
      agent-repl-wire-encode-kill-workspace-request
      agent-repl-wire-decode-kill-workspace-response)
-    ("NukeWorkspace"
-     agent-repl-wire-encode-nuke-workspace-request
-     agent-repl-wire-decode-nuke-workspace-response)
     ("FinishWorkspace"
      agent-repl-wire-encode-finish-workspace-request
      agent-repl-wire-decode-finish-workspace-response))
   "The verbs whose result arms are both empty.
 All but FinishWorkspace also take a {workspace}-only request; FinishWorkspace
-names its requester and placement as well, so the request tests read
+names its requester and outcome as well, so the request tests read
 `agent-repl-test-wire-verbs--simple-request-verbs'.")
 
 (defconst agent-repl-test-wire-verbs--simple-request-verbs
@@ -121,10 +118,7 @@ names its requester and placement as well, so the request tests read
     ("agentrepl/v1/endpoint_open_workspace.pb.go" "OpenWorkspaceResponse")
     ("agentrepl/v1/endpoint_list_workspace_transcripts.pb.go" "ListWorkspaceTranscriptsResponse")
     ("agentrepl/v1/endpoint_bind_workspace_session.pb.go" "BindWorkspaceSessionResponse")
-    ("agentrepl/v1/endpoint_close_workspace.pb.go" "CloseWorkspaceResponse")
     ("agentrepl/v1/endpoint_kill_workspace.pb.go" "KillWorkspaceResponse"
-     ("accepted" "error" "success"))
-    ("agentrepl/v1/endpoint_nuke_workspace.pb.go" "NukeWorkspaceResponse"
      ("accepted" "error" "success"))
     ("agentrepl/v1/endpoint_finish_workspace.pb.go" "FinishWorkspaceResponse")
     ("agentrepl/v1/endpoint_restart_workspace.pb.go" "RestartWorkspaceResponse"
@@ -596,103 +590,54 @@ success says how the work lands (its own tests below)."
 
 
 (ert-deftest agent-repl-test-wire-verbs-finish-success-says-how-the-work-lands ()
-  "FinishWorkspaceSuccess decodes whether the work queued or lands directly."
+  "FinishWorkspaceSuccess decodes whether a landing queued or lands directly."
   (agent-repl-test-wire-verbs--with-common
     (should (equal (list (agent-repl-wire-decode-finish-workspace-response
                           (agent-repl-test-wire-verbs--parse "{\"success\":{\"queued\":{}}}"))
                          (agent-repl-wire-decode-finish-workspace-response
                           (agent-repl-test-wire-verbs--parse "{\"success\":{\"landingDirectly\":{}}}")))
-                   '((:arm :success :value (:landing (:arm :queued :value nil)))
-                     (:arm :success :value (:landing (:arm :landing-directly :value nil))))))))
+                   '((:arm :success :value (:outcome (:arm :queued :value nil)))
+                     (:arm :success :value (:outcome (:arm :landing-directly :value nil))))))))
 
-(ert-deftest agent-repl-test-wire-verbs-finish-success-without-a-landing-is-a-breach ()
-  "A FinishWorkspaceSuccess that says nothing of how the work lands is refused."
+(ert-deftest agent-repl-test-wire-verbs-finish-success-finished ()
+  "A delivered or abandoned finish carried out now decodes to the `finished' outcome."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (agent-repl-wire-decode-finish-workspace-response
+                    (agent-repl-test-wire-verbs--parse "{\"success\":{\"finished\":{}}}"))
+                   '(:arm :success :value (:outcome (:arm :finished :value nil)))))))
+
+(ert-deftest agent-repl-test-wire-verbs-finish-success-finishes-when-turn-ends-is-a-breach ()
+  "Only a workspace finishing itself is told its finish waits for its turn, so
+that outcome answering the editor\='s finish is a contract breach."
+  (agent-repl-test-wire-verbs--with-common
+    (should-error (agent-repl-wire-decode-finish-workspace-response
+                   (agent-repl-test-wire-verbs--parse "{\"success\":{\"finishesWhenTurnEnds\":{}}}"))
+                  :type 'agent-repl-wire-error)))
+
+(ert-deftest agent-repl-test-wire-verbs-finish-success-stands-is-a-breach ()
+  "Only a finish that asked to stand is told it stands, and the editor\='s
+finish never asks, so that outcome answering it is a contract breach."
+  (agent-repl-test-wire-verbs--with-common
+    (should-error (agent-repl-wire-decode-finish-workspace-response
+                   (agent-repl-test-wire-verbs--parse "{\"success\":{\"stands\":{}}}"))
+                  :type 'agent-repl-wire-error)))
+
+(ert-deftest agent-repl-test-wire-verbs-finish-success-outcome-arms-pinned ()
+  "FinishWorkspaceSuccess's outcome is `queued\', `landing_directly\' and
+`finished\', decoded here, `finishes_when_turn_ends\', which answers only a
+workspace finishing itself, and `stands\', which answers only a finish that
+asked to stand."
+  (should (equal (sort (agent-repl-test--generated-oneof-arms
+                        "agentrepl/v1/endpoint_finish_workspace.pb.go" "FinishWorkspaceSuccess")
+                       #'string<)
+                 '("finished" "finishesWhenTurnEnds" "landingDirectly" "queued" "stands"))))
+
+(ert-deftest agent-repl-test-wire-verbs-finish-success-without-an-outcome-is-a-breach ()
+  "A FinishWorkspaceSuccess that says nothing of how the work ended is refused."
   (agent-repl-test-wire-verbs--with-common
     (should-error (agent-repl-wire-decode-finish-workspace-response
                    (agent-repl-test-wire-verbs--parse "{\"success\":{}}"))
                   :type 'agent-repl-wire-error)))
-
-
-;;;; ---- CloseWorkspace --------------------------------------------------
-
-(ert-deftest agent-repl-test-wire-verbs-close-request-echoes-ref ()
-  "CloseWorkspaceRequest echoes the WorkspaceRef verbatim."
-  (agent-repl-test-wire-verbs--with-common
-    (should (equal (agent-repl-wire-encode-close-workspace-request
-                    (list :workspace agent-repl-test-wire-verbs--ref :requester '(:arm :user)))
-                   '((workspace . ((id . "ws-1") (dir . "/w/one")))
-                     (requester . ((user))))))))
-
-(ert-deftest agent-repl-test-wire-verbs-close-request-without-requester-refused ()
-  "A close naming no requester is refused before the send: nothing is implied."
-  (agent-repl-test-wire-verbs--with-common
-    (should (equal (cdr (should-error
-                         (agent-repl-wire-encode-close-workspace-request
-                          (list :workspace agent-repl-test-wire-verbs--ref))
-                         :type 'agent-repl-wire-error))
-                   '("CloseWorkspaceRequest" "requester" "required field is unset")))))
-
-(ert-deftest agent-repl-test-wire-verbs-close-response-blocked ()
-  "A blocked close decodes to the cause arm; the reasons ride the footer."
-  (agent-repl-test-wire-verbs--with-common
-    (should (equal (agent-repl-wire-decode-close-workspace-response
-                    (agent-repl-test-wire-verbs--parse "{\"error\":{\"blocked\":{}}}"))
-                   (list :arm :error :value
-                         (list :cause (list :arm :blocked :value
-                                            '(:turn-in-flight nil :live-work 0 :held-prompts 0 :merge-queued nil :summary ""))))))))
-
-(ert-deftest agent-repl-test-wire-verbs-close-response-error-without-cause ()
-  "A close error with no cause arm set is a contract breach."
-  (agent-repl-test-wire-verbs--with-common
-    (should-error (agent-repl-wire-decode-close-workspace-response
-                   (agent-repl-test-wire-verbs--parse "{\"error\":{}}"))
-                  :type 'agent-repl-wire-error)))
-
-(ert-deftest agent-repl-test-wire-verbs-close-response-unknown-cause ()
-  "A future close-refusal arm arrives as an unknown key and is loud."
-  (agent-repl-test-wire-verbs--with-common
-    (should-error (agent-repl-wire-decode-close-workspace-response
-                   (agent-repl-test-wire-verbs--parse "{\"error\":{\"heldPrompts\":{}}}"))
-                  :type 'agent-repl-wire-error)))
-
-(ert-deftest agent-repl-test-wire-verbs-close-response-success ()
-  "A done close decodes to the success arm's `closed' outcome."
-  (agent-repl-test-wire-verbs--with-common
-    (should (equal (agent-repl-wire-decode-close-workspace-response
-                    (agent-repl-test-wire-verbs--parse "{\"success\":{\"closed\":{}}}"))
-                   '(:arm :success :value (:outcome (:arm :closed :value nil)))))))
-
-(ert-deftest agent-repl-test-wire-verbs-close-response-success-without-outcome ()
-  "A close success naming no outcome is a contract breach."
-  (agent-repl-test-wire-verbs--with-common
-    (should-error (agent-repl-wire-decode-close-workspace-response
-                   (agent-repl-test-wire-verbs--parse "{\"success\":{}}"))
-                  :type 'agent-repl-wire-error)))
-
-(ert-deftest agent-repl-test-wire-verbs-close-response-closes-when-turn-ends-is-a-breach ()
-  "Only a workspace closing itself is told its close waits for its turn, so
-that outcome answering the editor\='s close is a contract breach."
-  (agent-repl-test-wire-verbs--with-common
-    (should-error (agent-repl-wire-decode-close-workspace-response
-                   (agent-repl-test-wire-verbs--parse "{\"success\":{\"closesWhenTurnEnds\":{}}}"))
-                  :type 'agent-repl-wire-error)))
-
-(ert-deftest agent-repl-test-wire-verbs-close-response-stands-is-a-breach ()
-  "Only a close that asked to stand is told it stands, and the editor\='s
-close never asks, so that outcome answering it is a contract breach."
-  (agent-repl-test-wire-verbs--with-common
-    (should-error (agent-repl-wire-decode-close-workspace-response
-                   (agent-repl-test-wire-verbs--parse "{\"success\":{\"stands\":{}}}"))
-                  :type 'agent-repl-wire-error)))
-
-(ert-deftest agent-repl-test-wire-verbs-close-success-outcome-arms-pinned ()
-  "CloseWorkspaceSuccess's outcome is `closed\', decoded here,
-`closes_when_turn_ends\', which answers only a workspace closing itself, and
-`stands\', which answers only a close that asked to stand."
-  (should (equal (sort (agent-repl-test--generated-oneof-arms
-                        "agentrepl/v1/endpoint_close_workspace.pb.go" "CloseWorkspaceSuccess")
-                       #'string<)
-                 '("closed" "closesWhenTurnEnds" "stands"))))
 
 
 ;;;; ---- RestartWorkspace ------------------------------------------------
@@ -2190,15 +2135,6 @@ the form is its prompt and nothing else."
                   "CreateWorkspaceOneShot")
                  nil)))
 
-(ert-deftest agent-repl-test-wire-verbs-close-cause-arms-pinned ()
-  "CloseWorkspaceError's cause oneof has exactly the arms this codec decodes."
-  (should (equal (sort (agent-repl-test--generated-oneof-arms
-                        "agentrepl/v1/endpoint_close_workspace.pb.go"
-                        "CloseWorkspaceError")
-                       #'string<)
-                 '("blocked" "hasOpenChildren" "notYetAdopted" "repositoryLead" "transferringAway"
-                   "unknownWorkspace" "workspaceRefMismatch"))))
-
 (ert-deftest agent-repl-test-wire-verbs-submit-outcome-arms-pinned ()
   "SubmitPromptSuccess's outcome oneof has exactly the seven arms decoded here."
   (should (equal (sort (agent-repl-test--generated-oneof-arms
@@ -2732,104 +2668,20 @@ at."
                    (agent-repl-test-wire-verbs--parse "{\"noSuchArm\":{}}"))
                   :type 'agent-repl-wire-error)))
 
+(ert-deftest agent-repl-test-wire-verbs-open-error-purging-arm ()
+  "OpenWorkspaceError's `purging' arm decodes empty: the finished workspace
+is being purged."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (agent-repl-wire-decode-open-workspace-error
+                    (agent-repl-test-wire-verbs--parse "{\"purging\":{}}"))
+                   '(:cause (:arm :purging :value nil))))))
+
 (ert-deftest agent-repl-test-wire-verbs-open-error-arms-pinned ()
   "OpenWorkspaceError's arm set is exactly what the frozen schema declares."
   (should (equal (sort (agent-repl-test--generated-oneof-arms
                         "agentrepl/v1/endpoint_open_workspace.pb.go" "OpenWorkspaceError")
                        #'string<)
-                 (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "sessionDeleted" "transcriptMissing" "spawnFailed" "vendorStartFailed" "lockHolderUnavailable" "worktreeUnrestorable" "notMerged" "briefMissing" "parentNotOpen")
-                       #'string<))))
-
-(ert-deftest agent-repl-test-wire-verbs-close-error-blocked-arm ()
-  "CloseWorkspaceError's `blocked' arm decodes with everything it carries."
-  (agent-repl-test-wire-verbs--with-common
-    (should (equal (agent-repl-wire-decode-close-workspace-error
-                    (agent-repl-test-wire-verbs--parse "{\"blocked\":{}}"))
-                   '(:cause (:arm :blocked :value (:turn-in-flight nil :live-work 0 :held-prompts 0 :merge-queued nil :summary "")))))))
-
-(ert-deftest agent-repl-test-wire-verbs-close-blocked-evidence ()
-  "CloseWorkspaceBlocked decodes every evidence field it carries."
-  (agent-repl-test-wire-verbs--with-common
-    (should (equal (agent-repl-wire-decode-close-workspace-blocked
-                    (agent-repl-test-wire-verbs--parse
-                     "{\"turnInFlight\":true,\"liveWork\":2,\"heldPrompts\":1,\"mergeQueued\":true,\"summary\":\"a turn is running\"}"))
-                   '(:turn-in-flight t :live-work 2 :held-prompts 1
-                     :merge-queued t :summary "a turn is running")))))
-
-(ert-deftest agent-repl-test-wire-verbs-close-blocked-defaults ()
-  "CloseWorkspaceBlocked's omitted scalars are the proto3 defaults."
-  (agent-repl-test-wire-verbs--with-common
-    (should (equal (agent-repl-wire-decode-close-workspace-blocked
-                    (agent-repl-test-wire-verbs--parse "{}"))
-                   '(:turn-in-flight nil :live-work 0 :held-prompts 0 :merge-queued nil :summary "")))))
-
-(ert-deftest agent-repl-test-wire-verbs-close-blocked-negative-live-work ()
-  "A negative uint32 in CloseWorkspaceBlocked is a contract breach."
-  (agent-repl-test-wire-verbs--with-common
-    (should-error (agent-repl-wire-decode-close-workspace-blocked
-                   (agent-repl-test-wire-verbs--parse "{\"liveWork\":-1}"))
-                  :type 'agent-repl-wire-error)))
-
-(ert-deftest agent-repl-test-wire-verbs-close-blocked-unknown-field ()
-  "An unknown field on CloseWorkspaceBlocked is refused, not dropped."
-  (agent-repl-test-wire-verbs--with-common
-    (should-error (agent-repl-wire-decode-close-workspace-blocked
-                   (agent-repl-test-wire-verbs--parse "{\"nope\":1}"))
-                  :type 'agent-repl-wire-error)))
-
-(ert-deftest agent-repl-test-wire-verbs-close-error-unknown-workspace-arm ()
-  "CloseWorkspaceError's `unknown_workspace' arm decodes with everything it
-carries."
-  (agent-repl-test-wire-verbs--with-common
-    (should (equal (agent-repl-wire-decode-close-workspace-error
-                    (agent-repl-test-wire-verbs--parse "{\"unknownWorkspace\":{}}"))
-                   '(:cause (:arm :unknown-workspace :value nil))))))
-
-(ert-deftest agent-repl-test-wire-verbs-close-error-workspace-ref-mismatch-arm ()
-  "CloseWorkspaceError's `workspace_ref_mismatch' arm decodes with everything
-it carries."
-  (agent-repl-test-wire-verbs--with-common
-    (should (equal (agent-repl-wire-decode-close-workspace-error
-                    (agent-repl-test-wire-verbs--parse "{\"workspaceRefMismatch\":{\"registryDir\":\"/w/registry\"}}"))
-                   '(:cause (:arm :workspace-ref-mismatch :value (:registry-dir "/w/registry")))))))
-
-(ert-deftest agent-repl-test-wire-verbs-close-error-transferring-away-arm ()
-  "CloseWorkspaceError's `transferring_away' arm decodes with everything it
-carries."
-  (agent-repl-test-wire-verbs--with-common
-    (should (equal (agent-repl-wire-decode-close-workspace-error
-                    (agent-repl-test-wire-verbs--parse "{\"transferringAway\":{\"address\":\"127.0.0.1:9999\"}}"))
-                   '(:cause (:arm :transferring-away :value (:address "127.0.0.1:9999")))))))
-
-(ert-deftest agent-repl-test-wire-verbs-close-error-not-yet-adopted-arm ()
-  "CloseWorkspaceError's `not_yet_adopted' arm decodes with everything it
-carries."
-  (agent-repl-test-wire-verbs--with-common
-    (should (equal (agent-repl-wire-decode-close-workspace-error
-                    (agent-repl-test-wire-verbs--parse "{\"notYetAdopted\":{}}"))
-                   '(:cause (:arm :not-yet-adopted :value (:address nil)))))))
-
-(ert-deftest agent-repl-test-wire-verbs-close-error-unset-cause-is-a-breach ()
-  "CloseWorkspaceError with no arm set says nothing actionable, so it is a
-breach."
-  (agent-repl-test-wire-verbs--with-common
-    (should-error (agent-repl-wire-decode-close-workspace-error (agent-repl-test-wire-verbs--parse "{}"))
-                  :type 'agent-repl-wire-error)))
-
-(ert-deftest agent-repl-test-wire-verbs-close-error-unknown-arm-is-a-breach ()
-  "An arm CloseWorkspaceError does not declare here is refused, never guessed
-at."
-  (agent-repl-test-wire-verbs--with-common
-    (should-error (agent-repl-wire-decode-close-workspace-error
-                   (agent-repl-test-wire-verbs--parse "{\"noSuchArm\":{}}"))
-                  :type 'agent-repl-wire-error)))
-
-(ert-deftest agent-repl-test-wire-verbs-close-error-arms-pinned ()
-  "CloseWorkspaceError's arm set is exactly what the frozen schema declares."
-  (should (equal (sort (agent-repl-test--generated-oneof-arms
-                        "agentrepl/v1/endpoint_close_workspace.pb.go" "CloseWorkspaceError")
-                       #'string<)
-                 (sort (list "blocked" "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "hasOpenChildren" "repositoryLead")
+                 (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "sessionDeleted" "transcriptMissing" "spawnFailed" "vendorStartFailed" "lockHolderUnavailable" "worktreeUnrestorable" "notMerged" "briefMissing" "parentNotOpen" "purging")
                        #'string<))))
 
 (ert-deftest agent-repl-test-wire-verbs-kill-error-unknown-workspace-arm ()
@@ -2882,11 +2734,9 @@ at."
 ;;;; ---- A repository's lead refused out of the open workspaces --------
 
 (ert-deftest agent-repl-test-wire-verbs-repository-lead-arm-decodes-on-every-verb ()
-  "The `repository_lead' arm decodes empty on close, kill, nuke and backlog."
+  "The `repository_lead' arm decodes empty on finish and backlog."
   (agent-repl-test-wire-verbs--with-common
-    (dolist (decode (list #'agent-repl-wire-decode-close-workspace-error
-                          #'agent-repl-wire-decode-kill-workspace-error
-                          #'agent-repl-wire-decode-nuke-workspace-error
+    (dolist (decode (list #'agent-repl-wire-decode-finish-workspace-error
                           #'agent-repl-wire-decode-set-workspace-backlogged-error))
       (should (equal (funcall decode (agent-repl-test-wire-verbs--parse "{\"repositoryLead\":{}}"))
                      '(:cause (:arm :repository-lead :value nil)))))))
@@ -2896,119 +2746,116 @@ at."
   (should (equal (sort (agent-repl-test--generated-oneof-arms
                         "agentrepl/v1/endpoint_kill_workspace.pb.go" "KillWorkspaceError")
                        #'string<)
-                 (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "hasOpenChildren" "repositoryLead")
+                 (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted")
                        #'string<))))
 
-(ert-deftest agent-repl-test-wire-verbs-nuke-error-unknown-workspace-arm ()
-  "NukeWorkspaceError's `unknown_workspace' arm decodes with everything it
-carries."
+(ert-deftest agent-repl-test-wire-verbs-kill-error-family-arms-are-retired ()
+  "A kill leaves the workspace open, so neither family refusal answers it:
+`has_open_children' and `repository_lead' are refused as unknown fields."
   (agent-repl-test-wire-verbs--with-common
-    (should (equal (agent-repl-wire-decode-nuke-workspace-error
-                    (agent-repl-test-wire-verbs--parse "{\"unknownWorkspace\":{}}"))
-                   '(:cause (:arm :unknown-workspace :value nil))))))
-
-(ert-deftest agent-repl-test-wire-verbs-nuke-error-workspace-ref-mismatch-arm ()
-  "NukeWorkspaceError's `workspace_ref_mismatch' arm decodes with everything it
-carries."
-  (agent-repl-test-wire-verbs--with-common
-    (should (equal (agent-repl-wire-decode-nuke-workspace-error
-                    (agent-repl-test-wire-verbs--parse "{\"workspaceRefMismatch\":{\"registryDir\":\"/w/registry\"}}"))
-                   '(:cause (:arm :workspace-ref-mismatch :value (:registry-dir "/w/registry")))))))
-
-(ert-deftest agent-repl-test-wire-verbs-nuke-error-transferring-away-arm ()
-  "NukeWorkspaceError's `transferring_away' arm decodes with everything it
-carries."
-  (agent-repl-test-wire-verbs--with-common
-    (should (equal (agent-repl-wire-decode-nuke-workspace-error
-                    (agent-repl-test-wire-verbs--parse "{\"transferringAway\":{\"address\":\"127.0.0.1:9999\"}}"))
-                   '(:cause (:arm :transferring-away :value (:address "127.0.0.1:9999")))))))
-
-(ert-deftest agent-repl-test-wire-verbs-nuke-error-not-yet-adopted-arm ()
-  "NukeWorkspaceError's `not_yet_adopted' arm decodes with everything it
-carries."
-  (agent-repl-test-wire-verbs--with-common
-    (should (equal (agent-repl-wire-decode-nuke-workspace-error
-                    (agent-repl-test-wire-verbs--parse "{\"notYetAdopted\":{}}"))
-                   '(:cause (:arm :not-yet-adopted :value (:address nil)))))))
-
-(ert-deftest agent-repl-test-wire-verbs-nuke-error-git-failed-arm ()
-  "NukeWorkspaceError's `git_failed' arm decodes with everything it carries."
-  (agent-repl-test-wire-verbs--with-common
-    (should (equal (agent-repl-wire-decode-nuke-workspace-error
-                    (agent-repl-test-wire-verbs--parse "{\"gitFailed\":{\"detail\":\"fatal: locked\"}}"))
-                   '(:cause (:arm :git-failed :value (:detail "fatal: locked")))))))
-
-(ert-deftest agent-repl-test-wire-verbs-nuke-error-unset-cause-is-a-breach ()
-  "NukeWorkspaceError with no arm set says nothing actionable, so it is a
-breach."
-  (agent-repl-test-wire-verbs--with-common
-    (should-error (agent-repl-wire-decode-nuke-workspace-error (agent-repl-test-wire-verbs--parse "{}"))
-                  :type 'agent-repl-wire-error)))
-
-(ert-deftest agent-repl-test-wire-verbs-nuke-error-unknown-arm-is-a-breach ()
-  "An arm NukeWorkspaceError does not declare here is refused, never guessed
-at."
-  (agent-repl-test-wire-verbs--with-common
-    (should-error (agent-repl-wire-decode-nuke-workspace-error
-                   (agent-repl-test-wire-verbs--parse "{\"noSuchArm\":{}}"))
-                  :type 'agent-repl-wire-error)))
-
-(ert-deftest agent-repl-test-wire-verbs-nuke-error-arms-pinned ()
-  "NukeWorkspaceError's arm set is exactly what the frozen schema declares."
-  (should (equal (sort (agent-repl-test--generated-oneof-arms
-                        "agentrepl/v1/endpoint_nuke_workspace.pb.go" "NukeWorkspaceError")
-                       #'string<)
-                 (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "gitFailed" "hasOpenChildren"
-                             "threadDeleteFailed" "repositoryLead")
-                       #'string<))))
-
-(ert-deftest agent-repl-test-wire-verbs-nuke-error-thread-delete-failed-arm ()
-  "NukeWorkspaceError's `thread_delete_failed' arm decodes with its detail."
-  (agent-repl-test-wire-verbs--with-common
-    (should (equal (agent-repl-wire-decode-nuke-workspace-error
-                    (agent-repl-test-wire-verbs--parse "{\"threadDeleteFailed\":{\"detail\":\"zettel down\"}}"))
-                   '(:cause (:arm :thread-delete-failed :value (:detail "zettel down")))))))
+    (dolist (arm '("hasOpenChildren" "repositoryLead"))
+      (should-error (agent-repl-wire-decode-kill-workspace-error
+                     (agent-repl-test-wire-verbs--parse (format "{\"%s\":{}}" arm)))
+                    :type 'agent-repl-wire-error))))
 
 ;;;; ---- FinishWorkspaceRequest ---------------------------------------
 
 (defun agent-repl-test-wire-verbs--finish-request (&rest edits)
-  "A user\='s back-of-queue FinishWorkspaceRequest for the fixture ref, with
-EDITS (a plist) replacing its fields."
+  "A user\='s back-of-queue landing FinishWorkspaceRequest for the fixture
+ref, with EDITS (a plist) replacing its fields."
   (let ((request (list :workspace agent-repl-test-wire-verbs--ref
                        :requester '(:arm :user)
-                       :placement '(:arm :back))))
+                       :outcome '(:arm :land :value (:placement (:arm :back))))))
     (while edits
       (setq request (plist-put request (pop edits) (pop edits))))
     request))
 
 (ert-deftest agent-repl-test-wire-verbs-finish-request-encodes-its-three-fields ()
-  "A finish request spells its workspace, its requester and its placement."
+  "A landing spells its workspace, its requester and its land arm\='s placement."
   (agent-repl-test-wire-verbs--with-common
     (should (equal (json-serialize (agent-repl-wire-encode-finish-workspace-request
                                     (agent-repl-test-wire-verbs--finish-request)))
                    (concat "{\"workspace\":{\"id\":\"ws-1\",\"dir\":\"/w/one\"},"
                            "\"requester\":{\"user\":{}},"
-                           "\"placement\":{\"back\":{}}}")))))
+                           "\"land\":{\"placement\":{\"back\":{}}}}")))))
 
 (ert-deftest agent-repl-test-wire-verbs-finish-request-front-placement ()
-  "A front placement spells the empty `front' arm."
+  "A front placement spells the land arm\='s empty `front' arm."
   (agent-repl-test-wire-verbs--with-common
-    (should (equal (cdr (assq 'placement
+    (should (equal (cdr (assq 'land
                               (agent-repl-wire-encode-finish-workspace-request
-                               (agent-repl-test-wire-verbs--finish-request :placement '(:arm :front)))))
-                   '((front))))))
+                               (agent-repl-test-wire-verbs--finish-request
+                                :outcome '(:arm :land :value (:placement (:arm :front)))))))
+                   '((placement (front)))))))
+
+(ert-deftest agent-repl-test-wire-verbs-finish-request-delivered ()
+  "A delivered finish that does not stand spells the empty `delivered' arm."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (json-serialize (agent-repl-wire-encode-finish-workspace-request
+                                    (agent-repl-test-wire-verbs--finish-request
+                                     :outcome '(:arm :delivered :value (:stand nil)))))
+                   (concat "{\"workspace\":{\"id\":\"ws-1\",\"dir\":\"/w/one\"},"
+                           "\"requester\":{\"user\":{}},"
+                           "\"delivered\":{}}")))))
+
+(ert-deftest agent-repl-test-wire-verbs-finish-request-abandoned ()
+  "An abandoned finish that does not stand spells the empty `abandoned' arm."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (json-serialize (agent-repl-wire-encode-finish-workspace-request
+                                    (agent-repl-test-wire-verbs--finish-request
+                                     :outcome '(:arm :abandoned :value (:stand nil)))))
+                   (concat "{\"workspace\":{\"id\":\"ws-1\",\"dir\":\"/w/one\"},"
+                           "\"requester\":{\"user\":{}},"
+                           "\"abandoned\":{}}")))))
+
+(ert-deftest agent-repl-test-wire-verbs-finish-request-a-standing-finish-says-so ()
+  "A finish that asks to stand writes `stand' true inside its arm."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (cdr (assq 'abandoned
+                              (agent-repl-wire-encode-finish-workspace-request
+                               (agent-repl-test-wire-verbs--finish-request
+                                :outcome '(:arm :abandoned :value (:stand t))))))
+                   '((stand . t))))))
+
+(ert-deftest agent-repl-test-wire-verbs-finish-request-a-landing-without-a-placement-is-refused ()
+  "A landing naming no placement is refused: nothing is implied."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (cdr (should-error
+                         (agent-repl-wire-encode-finish-workspace-request
+                          (agent-repl-test-wire-verbs--finish-request
+                           :outcome '(:arm :land :value (:placement nil))))
+                         :type 'agent-repl-wire-error))
+                   '("FinishWorkspaceLand" "placement" "required field is unset")))))
+
+(ert-deftest agent-repl-test-wire-verbs-finish-request-an-unknown-outcome-is-refused ()
+  "An outcome the contract does not name is refused before the send."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (cdr (should-error
+                         (agent-repl-wire-encode-finish-workspace-request
+                          (agent-repl-test-wire-verbs--finish-request :outcome '(:arm :closed :value nil)))
+                         :type 'agent-repl-wire-error))
+                   '("FinishWorkspaceRequest" "outcome" "unknown oneof arm")))))
 
 (ert-deftest agent-repl-test-wire-verbs-finish-request-refuses-an-unset-field ()
-  "A finish request naming no workspace, requester or placement is refused:
-nothing is implied."
+  "A finish request naming no workspace or requester is refused: nothing is
+implied."
   (agent-repl-test-wire-verbs--with-common
-    (dolist (field '(:workspace :requester :placement))
+    (dolist (field '(:workspace :requester))
       (should (equal (cdr (should-error
                            (agent-repl-wire-encode-finish-workspace-request
                             (agent-repl-test-wire-verbs--finish-request field nil))
                            :type 'agent-repl-wire-error))
                      (list "FinishWorkspaceRequest" (substring (symbol-name field) 1)
                            "required field is unset"))))))
+
+(ert-deftest agent-repl-test-wire-verbs-finish-request-refuses-an-unset-outcome ()
+  "A finish request naming no outcome is refused: nothing is implied."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (cdr (should-error
+                         (agent-repl-wire-encode-finish-workspace-request
+                          (agent-repl-test-wire-verbs--finish-request :outcome nil))
+                         :type 'agent-repl-wire-error))
+                   '("FinishWorkspaceRequest" "outcome" "oneof is unset")))))
 
 ;;;; ---- FinishWorkspaceError -------------------------------------------
 
@@ -3147,6 +2994,67 @@ the frozen schema declares."
                        #'string<)
                  (sort (list "unversionedRepository" "notDefaultBranch") #'string<))))
 
+(ert-deftest agent-repl-test-wire-verbs-finish-error-blocked-arm ()
+  "FinishWorkspaceError's `blocked' arm decodes with everything it carries."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (agent-repl-wire-decode-finish-workspace-error
+                    (agent-repl-test-wire-verbs--parse "{\"blocked\":{}}"))
+                   '(:cause (:arm :blocked :value (:turn-in-flight nil :live-work 0 :held-prompts 0 :merge-queued nil :summary "")))))))
+
+(ert-deftest agent-repl-test-wire-verbs-finish-blocked-evidence ()
+  "WorkspaceFinishBlocked decodes every evidence field it carries."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (agent-repl-wire-decode-workspace-finish-blocked
+                    (agent-repl-test-wire-verbs--parse
+                     "{\"turnInFlight\":true,\"liveWork\":2,\"heldPrompts\":1,\"mergeQueued\":true,\"summary\":\"a turn is running\"}"))
+                   '(:turn-in-flight t :live-work 2 :held-prompts 1
+                     :merge-queued t :summary "a turn is running")))))
+
+(ert-deftest agent-repl-test-wire-verbs-finish-blocked-negative-live-work ()
+  "A negative uint32 in WorkspaceFinishBlocked is a contract breach."
+  (agent-repl-test-wire-verbs--with-common
+    (should-error (agent-repl-wire-decode-workspace-finish-blocked
+                   (agent-repl-test-wire-verbs--parse "{\"liveWork\":-1}"))
+                  :type 'agent-repl-wire-error)))
+
+(ert-deftest agent-repl-test-wire-verbs-finish-blocked-unknown-field ()
+  "An unknown field on WorkspaceFinishBlocked is refused, not dropped."
+  (agent-repl-test-wire-verbs--with-common
+    (should-error (agent-repl-wire-decode-workspace-finish-blocked
+                   (agent-repl-test-wire-verbs--parse "{\"nope\":1}"))
+                  :type 'agent-repl-wire-error)))
+
+(ert-deftest agent-repl-test-wire-verbs-finish-error-repository-lead-arm ()
+  "FinishWorkspaceError's `repository_lead' arm decodes empty."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (agent-repl-wire-decode-finish-workspace-error
+                    (agent-repl-test-wire-verbs--parse "{\"repositoryLead\":{}}"))
+                   '(:cause (:arm :repository-lead :value nil))))))
+
+(ert-deftest agent-repl-test-wire-verbs-finish-error-uncommitted-changes-arm ()
+  "FinishWorkspaceError's `uncommitted_changes' arm decodes its dir and detail."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (agent-repl-wire-decode-finish-workspace-error
+                    (agent-repl-test-wire-verbs--parse
+                     "{\"uncommittedChanges\":{\"dir\":\"/w/one\",\"detail\":\"M a.el\"}}"))
+                   '(:cause (:arm :uncommitted-changes :value (:dir "/w/one" :detail "M a.el")))))))
+
+(ert-deftest agent-repl-test-wire-verbs-finish-error-worktree-removal-failed-arm ()
+  "FinishWorkspaceError's `worktree_removal_failed' arm decodes its dir and detail."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (agent-repl-wire-decode-finish-workspace-error
+                    (agent-repl-test-wire-verbs--parse
+                     "{\"worktreeRemovalFailed\":{\"dir\":\"/w/one\",\"detail\":\"busy\"}}"))
+                   '(:cause (:arm :worktree-removal-failed :value (:dir "/w/one" :detail "busy")))))))
+
+(ert-deftest agent-repl-test-wire-verbs-finish-error-dir-detail-refuses-an-unknown-field ()
+  "A (dir, detail) finish refusal carrying anything else is refused."
+  (agent-repl-test-wire-verbs--with-common
+    (should-error (agent-repl-wire-decode-finish-workspace-error
+                   (agent-repl-test-wire-verbs--parse
+                    "{\"uncommittedChanges\":{\"dir\":\"/w/one\",\"extra\":1}}"))
+                  :type 'agent-repl-wire-error)))
+
 (ert-deftest agent-repl-test-wire-verbs-finish-error-unset-cause-is-a-breach ()
   "FinishWorkspaceError with no arm set says nothing actionable, so it is a
 breach."
@@ -3167,7 +3075,7 @@ at."
   (should (equal (sort (agent-repl-test--generated-oneof-arms
                         "agentrepl/v1/endpoint_finish_workspace.pb.go" "FinishWorkspaceError")
                        #'string<)
-                 (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "noLayoutFacts" "sessionDeleted" "alreadyQueued" "alreadyDeploying" "versionIncrementRequired" "versionIncrementUnexpected" "requesterMayNotLand" "noBranchCheckedOut" "hasOpenChildren" "noDeployConfig" "deployConfigInvalid" "placementBehindNotInLine" "mergeOffQueue" "placementConflictsWithStored")
+                 (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "noLayoutFacts" "sessionDeleted" "alreadyQueued" "alreadyDeploying" "versionIncrementRequired" "versionIncrementUnexpected" "requesterMayNotLand" "noBranchCheckedOut" "hasOpenChildren" "noDeployConfig" "deployConfigInvalid" "placementBehindNotInLine" "mergeOffQueue" "placementConflictsWithStored" "blocked" "repositoryLead" "uncommittedChanges" "worktreeRemovalFailed")
                        #'string<))))
 
 (ert-deftest agent-repl-test-wire-verbs-finish-error-placement-conflicts-with-stored-arm ()
@@ -5971,25 +5879,21 @@ dir and the temporary root it carries."
                    "Anything" (agent-repl-test-wire-verbs--parse "{\"detail\":\"x\",\"cause\":\"y\"}"))
                   :type 'agent-repl-wire-error)))
 
-;;;; ---- KillWorkspace / NukeWorkspace: the immediate ack --------------
+;;;; ---- KillWorkspace: the immediate ack -------------------------------
 
-(ert-deftest agent-repl-test-wire-verbs-kill-and-nuke-requests-carry-the-op-id ()
-  "An op id rides a kill's and a nuke's request, opting into the immediate ack."
+(ert-deftest agent-repl-test-wire-verbs-kill-request-carries-the-op-id ()
+  "An op id rides a kill's request, opting into the immediate ack."
   (agent-repl-test-wire-verbs--with-common
-   (dolist (encode '(agent-repl-wire-encode-kill-workspace-request
-                     agent-repl-wire-encode-nuke-workspace-request))
-     (should (equal (cdr (assq 'opId (funcall encode
-                                              (list :workspace agent-repl-test-wire-verbs--ref
-                                                    :op-id "op-7"))))
-                    "op-7")))))
+   (should (equal (cdr (assq 'opId (agent-repl-wire-encode-kill-workspace-request
+                                    (list :workspace agent-repl-test-wire-verbs--ref
+                                          :op-id "op-7"))))
+                  "op-7"))))
 
-(ert-deftest agent-repl-test-wire-verbs-kill-and-nuke-decode-the-accepted-arm ()
+(ert-deftest agent-repl-test-wire-verbs-kill-decodes-the-accepted-arm ()
   "The immediate ack decodes to the accepted arm, echoing the op id."
-  (dolist (decode '(agent-repl-wire-decode-kill-workspace-response
-                    agent-repl-wire-decode-nuke-workspace-response))
-    (should (equal (funcall decode (agent-repl-test-wire-verbs--parse
-                                    "{\"accepted\":{\"opId\":\"op-7\"}}"))
-                   '(:arm :accepted :value (:op-id "op-7"))))))
+  (should (equal (agent-repl-wire-decode-kill-workspace-response
+                  (agent-repl-test-wire-verbs--parse "{\"accepted\":{\"opId\":\"op-7\"}}"))
+                 '(:arm :accepted :value (:op-id "op-7")))))
 
 ;;;; ---- OpenWorkspace: the optional correlation id ----------------------
 
@@ -7078,12 +6982,9 @@ or optional message alike."
   "What `agent-repl-test-wire-verbs--open-children-json' decodes to.")
 
 (ert-deftest agent-repl-test-wire-verbs-every-has-open-children-arm-decodes-alike ()
-  "Close, kill, nuke, finish and hide decode `has_open_children' with its parent and children."
+  "Finish and hide decode `has_open_children' with its parent and children."
   (agent-repl-test-wire-verbs--with-common
-    (dolist (decoder '(agent-repl-wire-decode-close-workspace-error
-                       agent-repl-wire-decode-kill-workspace-error
-                       agent-repl-wire-decode-nuke-workspace-error
-                       agent-repl-wire-decode-finish-workspace-error
+    (dolist (decoder '(agent-repl-wire-decode-finish-workspace-error
                        agent-repl-wire-decode-set-workspace-backlogged-error))
       (should (equal (funcall decoder (agent-repl-test-wire-verbs--parse agent-repl-test-wire-verbs--open-children-json))
                      agent-repl-test-wire-verbs--open-children-decoded)))))
@@ -7091,7 +6992,7 @@ or optional message alike."
 (ert-deftest agent-repl-test-wire-verbs-has-open-children-naming-nobody-is-a-breach ()
   "The contract says the children and the workspaces landing into it are never both empty."
   (agent-repl-test-wire-verbs--with-common
-    (should-error (agent-repl-wire-decode-close-workspace-error
+    (should-error (agent-repl-wire-decode-finish-workspace-error
                    (agent-repl-test-wire-verbs--parse
                     "{\"hasOpenChildren\":{\"parent\":{\"id\":\"p\",\"dir\":\"/w/p\"},\"children\":[],\"landingInto\":[]}}"))
                   :type 'agent-repl-wire-error)))
@@ -7099,7 +7000,7 @@ or optional message alike."
 (ert-deftest agent-repl-test-wire-verbs-has-open-children-naming-only-workspaces-landing-into-it ()
   "A workspace held open only by workspaces landing into it decodes them as `:landing-into'."
   (agent-repl-test-wire-verbs--with-common
-    (should (equal (agent-repl-wire-decode-close-workspace-error
+    (should (equal (agent-repl-wire-decode-finish-workspace-error
                     (agent-repl-test-wire-verbs--parse
                      "{\"hasOpenChildren\":{\"parent\":{\"id\":\"p\",\"dir\":\"/w/p\"},\"landingInto\":[{\"id\":\"l\",\"dir\":\"/w/lander\"}]}}"))
                    '(:cause (:arm :has-open-children
@@ -7112,7 +7013,7 @@ or optional message alike."
     (dolist (decoder '(agent-repl-wire-decode-open-workspace-error
                        agent-repl-wire-decode-create-workspace-error
                        agent-repl-wire-decode-set-workspace-backlogged-error))
-      (dolist (state '(("backlogged" . :backlogged) ("closed" . :closed) ("closing" . :closing)))
+      (dolist (state '(("backlogged" . :backlogged) ("finished" . :finished) ("finishing" . :finishing)))
         (should (equal (funcall decoder (agent-repl-test-wire-verbs--parse
                                          (format "{\"parentNotOpen\":{\"parent\":{\"id\":\"p\",\"dir\":\"/w/p\"},\"%s\":{}}}"
                                                  (car state))))
@@ -7300,12 +7201,19 @@ and why."
       (should (eq (plist-get response :arm) :success))
       (should (eq (plist-get (plist-get (plist-get (plist-get response :value) :status) :standing) :arm) :open)))))
 
-(ert-deftest agent-repl-test-wire-verbs-get-workspace-status-decodes-a-closed-standing ()
-  "A status of a closed workspace decodes to its closed standing."
+(ert-deftest agent-repl-test-wire-verbs-get-workspace-status-decodes-a-finished-standing ()
+  "A status of a finished workspace decodes to its finished standing."
   (agent-repl-test-wire-verbs--with-common
     (let ((response (agent-repl-wire-decode-get-workspace-status-response
-                     '((success (status (standing (closed))))))))
-      (should (eq (plist-get (plist-get (plist-get (plist-get response :value) :status) :standing) :arm) :closed)))))
+                     '((success (status (standing (finished))))))))
+      (should (eq (plist-get (plist-get (plist-get (plist-get response :value) :status) :standing) :arm) :finished)))))
+
+(ert-deftest agent-repl-test-wire-verbs-get-workspace-status-refuses-the-renamed-closed-standing ()
+  "The `closed' standing is `finished' now: the old key is refused."
+  (agent-repl-test-wire-verbs--with-common
+    (should-error (agent-repl-wire-decode-get-workspace-status-response
+                   '((success (status (standing (closed))))))
+                  :type 'agent-repl-wire-error)))
 
 (ert-deftest agent-repl-test-wire-verbs-get-workspace-status-decodes-an-unknown-workspace ()
   "A workspace the daemon no longer knows decodes to its error arm."
@@ -7324,20 +7232,20 @@ and why."
                        #'string<))))
 
 (ert-deftest agent-repl-test-wire-verbs-get-workspace-status-accepts-the-summaries-and-activity ()
-  "A closed status carrying its long and short summaries and turn activity decodes."
+  "A finished status carrying its long and short summaries and turn activity decodes."
   (agent-repl-test-wire-verbs--with-common
     (let ((response (agent-repl-wire-decode-get-workspace-status-response
-                     '((success (status (standing (closed)) (oneShot . t)
+                     '((success (status (standing (finished)) (oneShot . t)
                                         (longSummary . "Fixing the prompt summary.")
                                         (shortSummary . "Fix the prompt summary.")
                                         (turnActivity . "Fixed the prompt summary.")))))))
-      (should (eq (plist-get (plist-get (plist-get (plist-get response :value) :status) :standing) :arm) :closed)))))
+      (should (eq (plist-get (plist-get (plist-get (plist-get response :value) :status) :standing) :arm) :finished)))))
 
 (ert-deftest agent-repl-test-wire-verbs-get-workspace-status-refuses-an-unknown-field ()
   "A status field the contract does not declare is refused, not ignored."
   (agent-repl-test-wire-verbs--with-common
     (should-error (agent-repl-wire-decode-get-workspace-status-response
-                   '((success (status (standing (closed)) (notAField . 1))))))))
+                   '((success (status (standing (finished)) (notAField . 1))))))))
 
 (ert-deftest agent-repl-test-wire-verbs-create-success-without-a-gate-holds-nothing ()
   "A create whose prompt was not held at a cold gate decodes no hold."

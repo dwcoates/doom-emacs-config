@@ -29,7 +29,7 @@ import {
   RosterMergedRepoGroupSchema,
   RosterMergedRowSchema,
   RosterMergedSectionSchema,
-  RosterClosedRowsSchema,
+  RosterFinishedRowsSchema,
   WorkspaceRosterSchema,
   type RosterBacklogSection,
   type RosterOpenSection,
@@ -244,7 +244,7 @@ export function pushOf(streams: RosterStreams, only?: readonly RosterStreamName[
       revision: streams.revision,
       ...(carries("workspaces") ? { workspaces: streams.workspaces } : {}),
       ...(carries("recently_merged") ? { recentlyMerged: streams.recentlyMerged } : {}),
-      ...(carries("closed") ? { closed: streams.closed } : {}),
+      ...(carries("finished") ? { finished: streams.finished } : {}),
     },
     only === undefined && base === undefined ? undefined : (base ?? streams.revision - 1n),
   );
@@ -278,7 +278,7 @@ export function row(init: {
   dir?: string;
   status?: MessageInitShape<typeof RosterRowSchema>["status"];
   current?: boolean;
-  closed?: boolean;
+  finished?: boolean;
   attention?: boolean;
   /** The VIEWED marker: present means the daemon holds this row PARTIAL. */
   viewed?: boolean;
@@ -326,7 +326,7 @@ export function row(init: {
     },
     status: init.status ?? { case: "ready", value: {} },
     current: { current: init.current ?? false },
-    closed: { closed: init.closed ?? false },
+    finished: { finished: init.finished ?? false },
     when: { shown: init.when ?? { case: "noTurnRunning", value: {} } },
     detail: init.detail ?? {},
     click: init.click ?? { click: { case: "select", value: {} } },
@@ -740,7 +740,7 @@ export function roster(init: {
     revision: init.revision ?? 1n,
     workspaces,
     recentlyMerged: init.merged ?? mergedSection(),
-    closed: create(RosterClosedRowsSchema, {}),
+    finished: create(RosterFinishedRowsSchema, {}),
   };
 }
 

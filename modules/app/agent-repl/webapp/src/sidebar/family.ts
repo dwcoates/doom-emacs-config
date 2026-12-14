@@ -26,7 +26,7 @@ import type {
  * its state, and every member of its family is in the same list, so a row
  * draws its family exactly as the wire nests it: the daemon has already put an
  * open workspace whose parent is not open in its parent's place, and no list
- * carries a closed row for a client to drop.
+ * carries a finished row for a client to drop.
  */
 export interface RowFamily {
   /** The row as every list draws it. */

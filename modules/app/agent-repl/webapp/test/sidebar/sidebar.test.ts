@@ -238,7 +238,7 @@ describe("the rail's Recently Merged groups and section", () => {
     const host = document.createElement("nav");
     document.body.replaceChildren(host);
     const focus = manualFocus();
-    mountSidebar(host, ctxFor([roster({ shown: "recentlyMerged", merged: mergedSection([row({ id: "ws-9", closed: true })], false) })]), {
+    mountSidebar(host, ctxFor([roster({ shown: "recentlyMerged", merged: mergedSection([row({ id: "ws-9", finished: true })], false) })]), {
       timers: fakeTimers(),
       focusLeft: focus,
     });
@@ -257,7 +257,7 @@ describe("the rail's Recently Merged groups and section", () => {
     const host = document.createElement("nav");
     document.body.replaceChildren(host);
     const focus = manualFocus();
-    mountSidebar(host, ctxFor([roster({ shown: "recentlyMerged", merged: mergedSection([row({ id: "ws-9", closed: true })], false) })]), {
+    mountSidebar(host, ctxFor([roster({ shown: "recentlyMerged", merged: mergedSection([row({ id: "ws-9", finished: true })], false) })]), {
       timers: fakeTimers(),
       focusLeft: focus,
     });
@@ -2039,7 +2039,7 @@ describe("mounting the rail: the roster's three streams", () => {
     };
   }
   /** One repository's merged group, every stream's Recently Merged section. */
-  const MERGED_BAND = mergedBand([mergedGroup({ id: "repo-1", rows: [row({ id: "ws-m", closed: true, status: { case: "merged", value: {} } })] })], false);
+  const MERGED_BAND = mergedBand([mergedGroup({ id: "repo-1", rows: [row({ id: "ws-m", finished: true, status: { case: "merged", value: {} } })] })], false);
   /** Every stream drawn: a repository's row named NAME and a merged group. */
   const every = (name: string, revision = 1n): RosterStreams =>
     roster({
@@ -2065,13 +2065,13 @@ describe("mounting the rail: the roster's three streams", () => {
     const capture = captureLogRecords("debug");
     const rail = mountStreams();
     // Act
-    await rail.push(create(RosterPushSchema, { ...pushOf(every("first")), recentlyMerged: undefined, closed: undefined }));
+    await rail.push(create(RosterPushSchema, { ...pushOf(every("first")), recentlyMerged: undefined, finished: undefined }));
     // Assert
     const record = await forwardedRecord(capture, "rpc.stream-frame-undecodable");
     expect([record.level.case, record.context?.path, record.context?.cause]).toEqual([
       "error",
       "WatchWorkspaceRosterResponse.streams",
-      "a whole push carries every stream; revision 1 lacks recently_merged, closed",
+      "a whole push carries every stream; revision 1 lacks recently_merged, finished",
     ]);
     rail.dispose();
   });
@@ -2133,7 +2133,7 @@ describe("mounting the rail: the roster's three streams", () => {
       },
     };
   }
-  const merged = (id: string) => row({ id, closed: true, status: { case: "merged", value: {} } });
+  const merged = (id: string) => row({ id, finished: true, status: { case: "merged", value: {} } });
   /** The roster before ws-1 merges (token 1), and after (token 2): ws-1 leaves the open section for the band. */
   const beforeMerge = (): RosterStreams =>
     roster({

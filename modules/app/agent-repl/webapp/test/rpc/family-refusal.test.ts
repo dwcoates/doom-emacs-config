@@ -29,7 +29,7 @@ describe("hasOpenChildrenSentence", () => {
     {
       name: "one child is named and closing it is asked for",
       children: [{ id: "c1", dir: "/w/doom/child-a" }],
-      want: "close refused: child-a is still open under this workspace; close it first",
+      want: "finish refused: child-a is still open under this workspace; finish it first",
     },
     {
       name: "several children are all named",
@@ -37,12 +37,12 @@ describe("hasOpenChildrenSentence", () => {
         { id: "c1", dir: "/w/doom/child-a" },
         { id: "c2", dir: "/w/doom/child-b" },
       ],
-      want: "close refused: child-a, child-b are still open under this workspace; close them first",
+      want: "finish refused: child-a, child-b are still open under this workspace; finish them first",
     },
     {
       name: "a child with no directory is named by its id",
       children: [{ id: "c1", dir: "" }],
-      want: "close refused: c1 is still open under this workspace; close it first",
+      want: "finish refused: c1 is still open under this workspace; finish it first",
     },
   ])("$name", ({ children, want }) => {
     // Arrange
@@ -50,8 +50,8 @@ describe("hasOpenChildrenSentence", () => {
     // Act
     const said = hasOpenChildrenSentence(
       u,
-      "CloseWorkspaceError.has_open_children",
-      "close",
+      "FinishWorkspaceError.has_open_children",
+      "finish",
     );
     // Assert
     expect(said).toBe(want);
@@ -64,8 +64,8 @@ describe("hasOpenChildrenSentence", () => {
     expect(() =>
       hasOpenChildrenSentence(
         u,
-        "CloseWorkspaceError.has_open_children",
-        "close",
+        "FinishWorkspaceError.has_open_children",
+        "finish",
       ),
     ).toThrow(MalformedView);
   });
@@ -80,12 +80,12 @@ describe("hasOpenChildrenSentence", () => {
     // Act
     const said = hasOpenChildrenSentence(
       u,
-      "CloseWorkspaceError.has_open_children",
-      "close",
+      "FinishWorkspaceError.has_open_children",
+      "finish",
     );
     // Assert
     expect(said).toBe(
-      "close refused: child-a, lander are still open under or landing into this workspace; close them first",
+      "finish refused: child-a, lander are still open under or landing into this workspace; finish them first",
     );
   });
 });
@@ -104,11 +104,11 @@ describe("mergeHasOpenChildrenSentence", () => {
     );
     // Assert
     expect(said).toBe(
-      "parent-ws still has open workspaces under or landing into it (lander); resolve and close all of them before a one-shot merge",
+      "parent-ws still has open workspaces under or landing into it (lander); resolve and finish all of them before a one-shot merge",
     );
   });
 
-  it("names the parent and its children and asks for them to be resolved and closed before a one-shot merge", () => {
+  it("names the parent and its children and asks for them to be resolved and finished before a one-shot merge", () => {
     // Arrange
     const u = openChildren([{ id: "c1", dir: "/w/doom/child-a" }]);
     // Act
@@ -118,7 +118,7 @@ describe("mergeHasOpenChildrenSentence", () => {
     );
     // Assert
     expect(said).toBe(
-      "parent-ws still has open child workspaces (child-a); resolve and close all of them before a one-shot merge",
+      "parent-ws still has open child workspaces (child-a); resolve and finish all of them before a one-shot merge",
     );
   });
 
@@ -151,14 +151,14 @@ describe("parentNotOpenSentence", () => {
       want: "reopen refused: its parent parent-ws is backlogged; show the parent first",
     },
     {
-      name: "a closed parent is to be reopened first",
-      state: { case: "closed", value: {} } as const,
-      want: "reopen refused: its parent parent-ws is closed; reopen the parent first",
+      name: "a finished parent is to be reopened first",
+      state: { case: "finished", value: {} } as const,
+      want: "reopen refused: its parent parent-ws is finished; reopen the parent first",
     },
     {
-      name: "a closing parent's queued merge is named",
-      state: { case: "closing", value: {} } as const,
-      want: "reopen refused: its parent parent-ws closes once its queued merge lands",
+      name: "a finishing parent's queued merge is named",
+      state: { case: "finishing", value: {} } as const,
+      want: "reopen refused: its parent parent-ws finishes once its queued merge lands",
     },
   ])("$name", ({ state, want }) => {
     // Arrange

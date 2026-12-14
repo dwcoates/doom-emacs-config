@@ -50,7 +50,7 @@ status arm and whatever else the case is about.  Its page verdict is
 `loaded' unless a fragment states one."
   (concat "{\"workspace\":{\"workspace\":{\"id\":\"ws-1\",\"dir\":\"/w/1\"}},"
           "\"name\":{\"text\":\"fix-flaky\"},"
-          "\"current\":{},\"when\":{\"noTurnRunning\":{}},\"detail\":{},\"closed\":{},"
+          "\"current\":{},\"when\":{\"noTurnRunning\":{}},\"detail\":{},\"finished\":{},"
           "\"availability\":{\"available\":{}},\"click\":{\"select\":{}}"
           (if last-updated (concat ",\"lastUpdated\":" last-updated) "")
           (if (seq-some (lambda (f) (string-prefix-p "\"visibility\":" f)) fragments)
@@ -95,7 +95,7 @@ See `agent-repl-test-wire-roster--row-json'."
                    :last-turn-ended nil
                    :last-turn-boundary nil
                    :last-turn-started nil
-                   :closure nil
+                   :finish nil
                    :last-updated (:at-ms 1)
                    :availability (:arm :available :value nil)
                    :name (:text "fix-flaky" :prefix nil)
@@ -104,7 +104,7 @@ See `agent-repl-test-wire-roster--row-json'."
                    :current (:current nil)
                    :when (:arm :no-turn-running :value (:last-turn-ended-at-ms nil))
                    :detail (:branch nil :parent-branch nil :summary nil :commits nil :children nil)
-                   :closed (:closed nil)))))
+                   :finished (:finished nil)))))
 
 (ert-deftest agent-repl-test-wire-roster-row-accepts-its-merge-queue-standing ()
   "A row's merge queue standing is accepted and not decoded."
@@ -553,46 +553,80 @@ LAST-UPDATED is the field's raw JSON, or nil to leave the field absent."
                    "{\"atMs\":\"1\",\"by\":\"emacs\"}"))
                  '("RosterRowLastUpdated" by "unknown field"))))
 
-(ert-deftest agent-repl-test-wire-roster-row-decodes-the-close-record ()
-  "A row carrying `closure' decodes its durable close instant and its cause."
+(ert-deftest agent-repl-test-wire-roster-row-decodes-the-finish-record ()
+  "A row carrying `finish' decodes its durable finish instant, its cause and its outcome."
   (should (equal (plist-get (agent-repl-test-wire-roster--decode
                              #'agent-repl-wire-decode-roster-row
                              (agent-repl-test-wire-roster--row
                               "\"inactive\":{}"
-                              "\"closure\":{\"atMs\":\"1756400000000\",\"user\":{}}"))
-                            :closure)
-                 '(:at-ms 1756400000000 :by (:arm :user :value nil)))))
+                              "\"finish\":{\"atMs\":\"1756400000000\",\"user\":{},\"delivered\":{}}"))
+                            :finish)
+                 '(:at-ms 1756400000000 :by (:arm :user :value nil)
+                   :outcome (:arm :delivered :value nil)))))
 
-(ert-deftest agent-repl-test-wire-roster-row-closure-decodes-every-cause ()
-  "Every declared close cause decodes to its own keyword."
-  (dolist (arm agent-repl-wire-roster-row-closure-by-arms)
+(ert-deftest agent-repl-test-wire-roster-row-refuses-the-retired-closure ()
+  "The renamed `closure' field is refused as an unknown field."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-row
+                  (agent-repl-test-wire-roster--row
+                   "\"inactive\":{}"
+                   "\"closure\":{\"atMs\":\"1\",\"user\":{}}"))
+                 '("RosterRow" closure "unknown field"))))
+
+(ert-deftest agent-repl-test-wire-roster-row-finish-decodes-every-cause ()
+  "Every declared finish cause decodes to its own keyword."
+  (dolist (arm agent-repl-wire-roster-row-finish-by-arms)
     (should (equal (plist-get (agent-repl-test-wire-roster--decode
-                               #'agent-repl-wire-decode-roster-row-closure
+                               #'agent-repl-wire-decode-roster-row-finish
                                (format "{\"atMs\":\"1\",\"%s\":{}}" (nth 0 arm)))
                               :by)
                    (list :arm (nth 1 arm) :value nil)))))
 
-(ert-deftest agent-repl-test-wire-roster-row-closure-refuses-an-unset-cause ()
-  "A close record with no cause is a breach, never a default."
+(ert-deftest agent-repl-test-wire-roster-row-finish-decodes-every-outcome ()
+  "Every declared finish outcome decodes to its own keyword."
+  (dolist (arm agent-repl-wire-roster-row-finish-outcome-arms)
+    (should (equal (plist-get (agent-repl-test-wire-roster--decode
+                               #'agent-repl-wire-decode-roster-row-finish
+                               (format "{\"atMs\":\"1\",\"user\":{},\"%s\":{}}" (nth 0 arm)))
+                              :outcome)
+                   (list :arm (nth 1 arm) :value nil)))))
+
+(ert-deftest agent-repl-test-wire-roster-row-finish-without-an-outcome-decodes-nil ()
+  "A finish recorded before outcomes were states none: its outcome is nil."
+  (should (equal (agent-repl-test-wire-roster--decode
+                  #'agent-repl-wire-decode-roster-row-finish
+                  "{\"atMs\":\"1\",\"merge\":{}}")
+                 '(:at-ms 1 :by (:arm :merge :value nil) :outcome nil))))
+
+(ert-deftest agent-repl-test-wire-roster-row-finish-refuses-two-outcomes ()
+  "A finish stating two outcomes is a breach."
   (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-row-closure
+                  #'agent-repl-wire-decode-roster-row-finish
+                  "{\"atMs\":\"1\",\"user\":{},\"delivered\":{},\"abandoned\":{}}")
+                 '("RosterRowFinish" outcome "oneof has more than one arm set"))))
+
+(ert-deftest agent-repl-test-wire-roster-row-finish-refuses-an-unset-cause ()
+  "A finish record with no cause is a breach, never a default."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-row-finish
                   "{\"atMs\":\"1\"}")
-                 '("RosterRowClosure" by "oneof is unset"))))
+                 '("RosterRowFinish" by "oneof is unset"))))
 
-(ert-deftest agent-repl-test-wire-roster-row-closure-refuses-an-unknown-field ()
-  "`RosterRowClosure' carries only its instant and its cause."
+(ert-deftest agent-repl-test-wire-roster-row-finish-refuses-an-unknown-field ()
+  "`RosterRowFinish' carries only its instant, its cause and its outcome."
   (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-row-closure
+                  #'agent-repl-wire-decode-roster-row-finish
                   "{\"atMs\":\"1\",\"user\":{},\"why\":\"x\"}")
-                 '("RosterRowClosure" why "unknown field"))))
+                 '("RosterRowFinish" why "unknown field"))))
 
-(ert-deftest agent-repl-test-wire-roster-row-closure-arms-match-the-contract ()
-  "The cause table names exactly the generated oneof's arms."
+(ert-deftest agent-repl-test-wire-roster-row-finish-arms-match-the-contract ()
+  "The cause and outcome tables together name exactly the generated oneofs' arms."
   (should (equal (sort (mapcar (lambda (arm) (symbol-name (nth 0 arm)))
-                               agent-repl-wire-roster-row-closure-by-arms)
+                               (append agent-repl-wire-roster-row-finish-by-arms
+                                       agent-repl-wire-roster-row-finish-outcome-arms))
                        #'string<)
                  (sort (agent-repl-test--generated-oneof-arms
-                        "frontend/v1/sidebar.pb.go" "RosterRowClosure")
+                        "frontend/v1/sidebar.pb.go" "RosterRowFinish")
                        #'string<))))
 
 (ert-deftest agent-repl-test-wire-roster-row-decodes-every-status-arm ()
@@ -635,9 +669,9 @@ arriving as an unknown field on some later push."
                   agent-repl-wire-roster-row-status-arms)
                  '(:arm :cold-gate :value nil))))
 
-(ert-deftest agent-repl-test-wire-roster-decodes-the-closing-arm ()
-  "The closing arm decodes to its keyword: a refused close."
-  (should (memq :closing agent-repl-wire-roster-row-status-keywords)))
+(ert-deftest agent-repl-test-wire-roster-decodes-the-finishing-arm ()
+  "The finishing arm decodes to its keyword: a refused or standing finish."
+  (should (memq :finishing agent-repl-wire-roster-row-status-keywords)))
 
 (ert-deftest agent-repl-test-wire-roster-decodes-the-daemon-impaired-arm ()
   "The daemon-impaired arm decodes to its keyword."
@@ -768,7 +802,7 @@ reserved."
   (should (equal (agent-repl-test-wire-roster--breach
                   #'agent-repl-wire-decode-roster-row
                   (concat "{\"name\":{\"text\":\"n\"},\"ready\":{},\"availability\":{\"available\":{}},\"click\":{\"select\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},\"current\":{},"
-                          "\"when\":{\"noTurnRunning\":{}},\"detail\":{},\"closed\":{}}"))
+                          "\"when\":{\"noTurnRunning\":{}},\"detail\":{},\"finished\":{}}"))
                  '("RosterRow" workspace "required message field is absent"))))
 
 (ert-deftest agent-repl-test-wire-roster-row-without-a-name-is-a-breach ()
@@ -776,28 +810,38 @@ reserved."
   (should (equal (agent-repl-test-wire-roster--breach
                   #'agent-repl-wire-decode-roster-row
                   (concat "{\"workspace\":{\"workspace\":{\"id\":\"w\"}},\"ready\":{},\"availability\":{\"available\":{}},\"click\":{\"select\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},"
-                          "\"current\":{},\"when\":{\"noTurnRunning\":{}},\"detail\":{},\"closed\":{}}"))
+                          "\"current\":{},\"when\":{\"noTurnRunning\":{}},\"detail\":{},\"finished\":{}}"))
                  '("RosterRow" name "required message field is absent"))))
 
-(ert-deftest agent-repl-test-wire-roster-row-without-closed-is-a-breach ()
+(ert-deftest agent-repl-test-wire-roster-row-without-finished-is-a-breach ()
   "The receded-styling element is stated by the resolver, always."
   (should (equal (agent-repl-test-wire-roster--breach
                   #'agent-repl-wire-decode-roster-row
                   (concat "{\"workspace\":{\"workspace\":{\"id\":\"w\"}},"
                           "\"name\":{\"text\":\"n\"},\"ready\":{},\"availability\":{\"available\":{}},\"click\":{\"select\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},\"current\":{},"
                           "\"when\":{\"noTurnRunning\":{}},\"detail\":{}}"))
-                 '("RosterRow" closed "required message field is absent"))))
+                 '("RosterRow" finished "required message field is absent"))))
 
-(ert-deftest agent-repl-test-wire-roster-row-closed-true-decodes-to-t ()
-  "A closed row is switchable but its panes are dismissed."
+(ert-deftest agent-repl-test-wire-roster-row-refuses-the-renamed-closed-flag ()
+  "A row's `closed' flag is `finished' now: the old key is an unknown field."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-row
+                  (concat "{\"workspace\":{\"workspace\":{\"id\":\"w\"}},"
+                          "\"name\":{\"text\":\"n\"},\"ready\":{},\"availability\":{\"available\":{}},\"click\":{\"select\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},"
+                          "\"current\":{},\"when\":{\"noTurnRunning\":{}},\"detail\":{},"
+                          "\"closed\":{\"closed\":true}}"))
+                 '("RosterRow" closed "unknown field"))))
+
+(ert-deftest agent-repl-test-wire-roster-row-finished-true-decodes-to-t ()
+  "A finished row is switchable but its panes are dismissed."
   (should (equal (plist-get (agent-repl-test-wire-roster--decode
                              #'agent-repl-wire-decode-roster-row
                              (concat "{\"workspace\":{\"workspace\":{\"id\":\"w\"}},"
                                      "\"name\":{\"text\":\"n\"},\"ready\":{},\"availability\":{\"available\":{}},\"click\":{\"select\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},"
                                      "\"current\":{},\"when\":{\"noTurnRunning\":{}},\"detail\":{},"
-                                     "\"closed\":{\"closed\":true}}"))
-                            :closed)
-                 '(:closed t))))
+                                     "\"finished\":{\"finished\":true}}"))
+                            :finished)
+                 '(:finished t))))
 
 ;;;; ---- The when column ----
 
@@ -1054,7 +1098,7 @@ message."
                   #'agent-repl-wire-decode-roster-row
                   (concat "{\"workspace\":{\"workspace\":{\"id\":\"w\"}},"
                           "\"name\":{\"text\":\"n\"},\"ready\":{},\"availability\":{\"available\":{}},\"click\":{\"select\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},\"current\":{},"
-                          "\"detail\":{},\"closed\":{}}"))
+                          "\"detail\":{},\"finished\":{}}"))
                  '("RosterRow" when "required message field is absent"))))
 
 ;;;; ---- The detail panel ----
@@ -1171,7 +1215,7 @@ message."
                   #'agent-repl-wire-decode-roster-row
                   (concat "{\"workspace\":{\"workspace\":{\"id\":\"w\"}},"
                           "\"name\":{\"text\":\"n\"},\"ready\":{},\"availability\":{\"available\":{}},\"click\":{\"select\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},\"current\":{},"
-                          "\"when\":{\"noTurnRunning\":{}},\"closed\":{}}"))
+                          "\"when\":{\"noTurnRunning\":{}},\"finished\":{}}"))
                  '("RosterRow" detail "required message field is absent"))))
 
 ;;;; ---- The lists' rows ----
@@ -1429,10 +1473,10 @@ The row is uncovered: no fold covers it, and it carries its identity alone."
                   (format "{\"row\":%s,\"children\":[]}" agent-repl-test-wire-roster--identity-row))
                  '("RosterBacklogRow" children "unknown field"))))
 
-(ert-deftest agent-repl-test-wire-roster-merged-and-closed-rows-nest-nothing ()
-  "A merged or a closed row stands alone: a family on it is an unknown field."
+(ert-deftest agent-repl-test-wire-roster-merged-and-finished-rows-nest-nothing ()
+  "A merged or a finished row stands alone: a family on it is an unknown field."
   (dolist (spec '((agent-repl-wire-decode-roster-merged-row "RosterMergedRow")
-                  (agent-repl-wire-decode-roster-closed-row "RosterClosedRow")))
+                  (agent-repl-wire-decode-roster-finished-row "RosterFinishedRow")))
     (should (equal (agent-repl-test-wire-roster--breach
                     (car spec)
                     (format "{\"row\":%s,\"children\":[]}" (agent-repl-test-wire-roster--row "\"merged\":{}")))
@@ -1444,7 +1488,7 @@ The row is uncovered: no fold covers it, and it carries its identity alone."
                             (format "{\"row\":%s}" agent-repl-test-wire-roster--identity-row))
                       (list #'agent-repl-wire-decode-roster-merged-rows
                             (format "{\"row\":%s}" (agent-repl-test-wire-roster--row "\"ready\":{}")))
-                      (list #'agent-repl-wire-decode-roster-closed-rows
+                      (list #'agent-repl-wire-decode-roster-finished-rows
                             (format "{\"row\":%s}" (agent-repl-test-wire-roster--row "\"ready\":{}")))))
     (let ((rows (plist-get (agent-repl-test-wire-roster--decode
                             (car spec) (format "{\"rows\":[%s,%s]}" (cadr spec) (cadr spec)))
@@ -1456,7 +1500,7 @@ The row is uncovered: no fold covers it, and it carries its identity alone."
   "Every list's rows decode through `agent-repl-wire--decode-row-list'.
 A hand-rolled list decoder would skip the shared helper and fail here."
   (dolist (decoder '(agent-repl-wire-decode-roster-backlog-rows
-                     agent-repl-wire-decode-roster-merged-rows agent-repl-wire-decode-roster-closed-rows))
+                     agent-repl-wire-decode-roster-merged-rows agent-repl-wire-decode-roster-finished-rows))
     (let ((calls 0))
       (cl-letf* ((shared (symbol-function 'agent-repl-wire--decode-row-list))
                  ((symbol-function 'agent-repl-wire--decode-row-list)
@@ -2184,13 +2228,13 @@ TAB is the tab's JSON member, untabbed by default."
           "\"groups\":[],\"mergedRevision\":{\"revision\":\"3\"},\"collapsed\":{}}")
   "An empty Recently Merged stream's snapshot, its merged set at revision 3.")
 
-(defconst agent-repl-test-wire-roster--closed-json
+(defconst agent-repl-test-wire-roster--finished-json
   (concat "{\"rows\":[{\"row\":" (agent-repl-test-wire-roster--row "\"ready\":{}") "}]}")
-  "A closed stream's snapshot holding one row.")
+  "A finished stream's snapshot holding one row.")
 
 (defun agent-repl-test-wire-roster--push (&rest absent)
   "Return a whole `RosterPush' JSON at revision 12 carrying every stream but ABSENT.
-ABSENT are wire keys: `workspaces', `recentlyMerged', `closed'.
+ABSENT are wire keys: `workspaces', `recentlyMerged', `finished'.
 The push is the subscription's whole roster: its basis is `whole' and it
 carries no row, since its tree lists none."
   (concat "{\"revision\":\"12\",\"whole\":{}"
@@ -2200,7 +2244,7 @@ carries no row, since its tree lists none."
                (format ",\"%s\":%s" (car member) (cdr member))))
            (list (cons 'workspaces agent-repl-test-wire-roster--roster-json)
                  (cons 'recentlyMerged agent-repl-test-wire-roster--recently-merged-json)
-                 (cons 'closed agent-repl-test-wire-roster--closed-json))
+                 (cons 'finished agent-repl-test-wire-roster--finished-json))
            "")
           "}"))
 
@@ -2216,9 +2260,9 @@ carries no row, since its tree lists none."
                        :recently-merged (agent-repl-test-wire-roster--decode
                                          #'agent-repl-wire-decode-roster-merged-section
                                          agent-repl-test-wire-roster--recently-merged-json)
-                       :closed (agent-repl-test-wire-roster--decode
-                                #'agent-repl-wire-decode-roster-closed-rows
-                                agent-repl-test-wire-roster--closed-json)
+                       :finished (agent-repl-test-wire-roster--decode
+                                  #'agent-repl-wire-decode-roster-finished-rows
+                                agent-repl-test-wire-roster--finished-json)
                        :basis '(:arm :whole :value nil)
                        :rows nil))))
 
@@ -2278,23 +2322,30 @@ carried, KEY's decoded value, and the push revision."
                #'agent-repl-wire-decode-roster-push
                (agent-repl-test-wire-roster--push wire))))
     (list (seq-filter (lambda (k) (plist-get push k))
-                      '(:workspaces :recently-merged :closed))
+                      '(:workspaces :recently-merged :finished))
           (plist-get push key)
           (plist-get push :revision))))
 
 (ert-deftest agent-repl-test-wire-roster-a-push-without-workspaces-decodes-it-unset ()
   "An absent workspaces stream decodes nil (unchanged), the others carried."
   (should (equal (agent-repl-test-wire-roster--absent-stream 'workspaces :workspaces)
-                 '((:recently-merged :closed) nil 12))))
+                 '((:recently-merged :finished) nil 12))))
 
 (ert-deftest agent-repl-test-wire-roster-a-push-without-recently-merged-decodes-it-unset ()
   "An absent Recently Merged stream decodes nil (unchanged), the others carried."
   (should (equal (agent-repl-test-wire-roster--absent-stream 'recentlyMerged :recently-merged)
-                 '((:workspaces :closed) nil 12))))
+                 '((:workspaces :finished) nil 12))))
 
-(ert-deftest agent-repl-test-wire-roster-a-push-without-the-closed-stream-decodes-it-unset ()
-  "An absent closed stream decodes nil (unchanged), the others carried."
-  (should (equal (agent-repl-test-wire-roster--absent-stream 'closed :closed)
+(ert-deftest agent-repl-test-wire-roster-a-push-refuses-the-renamed-closed-stream ()
+  "The roster's `closed' stream is `finished' now: the old key is an unknown field."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-push
+                  "{\"revision\":\"5\",\"whole\":{},\"closed\":{\"rows\":[]}}")
+                 '("RosterPush" closed "unknown field"))))
+
+(ert-deftest agent-repl-test-wire-roster-a-push-without-the-finished-stream-decodes-it-unset ()
+  "An absent finished stream decodes nil (unchanged), the others carried."
+  (should (equal (agent-repl-test-wire-roster--absent-stream 'finished :finished)
                  '((:workspaces :recently-merged) nil 12))))
 
 (ert-deftest agent-repl-test-wire-roster-a-push-of-no-stream-decodes-its-revision-alone ()
@@ -2302,7 +2353,7 @@ carried, KEY's decoded value, and the push revision."
   (should (equal (agent-repl-test-wire-roster--decode
                   #'agent-repl-wire-decode-roster-push
                   "{\"revision\":\"5\",\"change\":{\"baseRevision\":\"4\"}}")
-                 '(:revision 5 :workspaces nil :recently-merged nil :closed nil
+                 '(:revision 5 :workspaces nil :recently-merged nil :finished nil
                    :basis (:arm :change :value (:base-revision 4)) :rows nil))))
 
 (ert-deftest agent-repl-test-wire-roster-a-push-refuses-an-unknown-field ()
@@ -2323,8 +2374,8 @@ carrying it is an unknown field."
   "A carried stream is decoded whole: a breach inside it refuses the push."
   (should (equal (agent-repl-test-wire-roster--breach
                   #'agent-repl-wire-decode-roster-push
-                  "{\"revision\":\"5\",\"whole\":{},\"closed\":{\"rows\":[],\"extra\":1}}")
-                 '("RosterClosedRows" extra "unknown field"))))
+                  "{\"revision\":\"5\",\"whole\":{},\"finished\":{\"rows\":[],\"extra\":1}}")
+                 '("RosterFinishedRows" extra "unknown field"))))
 
 ;;;; ---- The rpc ----
 
@@ -2472,7 +2523,7 @@ for its keys and its decode, through the shared helper."
                   #'agent-repl-wire-decode-roster-row
                   (concat "{\"workspace\":{\"workspace\":{\"id\":\"w\"}},"
                           "\"name\":{\"text\":\"n\"},\"ready\":{},\"availability\":{\"available\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},\"current\":{},"
-                          "\"when\":{\"noTurnRunning\":{}},\"detail\":{},\"closed\":{}}"))
+                          "\"when\":{\"noTurnRunning\":{}},\"detail\":{},\"finished\":{}}"))
                  '("RosterRow" click "required message field is absent"))))
 
 ;;;; ---- RosterRow.availability ----
@@ -2507,7 +2558,7 @@ for its keys and its decode, through the shared helper."
                   #'agent-repl-wire-decode-roster-row
                   (concat "{\"workspace\":{\"workspace\":{\"id\":\"w\"}},"
                           "\"name\":{\"text\":\"n\"},\"ready\":{},\"current\":{},"
-                          "\"when\":{\"noTurnRunning\":{}},\"detail\":{},\"closed\":{},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},\"click\":{\"select\":{}}}"))
+                          "\"when\":{\"noTurnRunning\":{}},\"detail\":{},\"finished\":{},\"lastUpdated\":{\"atMs\":\"1\"},\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}},\"click\":{\"select\":{}}}"))
                  '("RosterRow" availability "required message field is absent"))))
 
 (ert-deftest agent-repl-test-wire-roster-section-header-decodes-its-count ()

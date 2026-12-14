@@ -29,7 +29,7 @@ export const REQUEUE_MERGE_SENTENCES = {
   versionIncrementUnexpected: () => "this merge carries a version increment it does not need",
   versionAlreadyRecorded: () => "this merge keeps the version increment it was asked for",
   placementBehindNotInLine: () => "the merge it was placed behind is not in line",
-  workspaceClosed: () => "this merge's workspace is closed",
+  workspaceFinished: () => "this merge's workspace is finished",
   notInCatalog: () => "that model is not in this login's catalog",
   coldGated: () => "this merge's workspace is parked at its cold gate; answer the gate first",
 } satisfies SentenceTable;

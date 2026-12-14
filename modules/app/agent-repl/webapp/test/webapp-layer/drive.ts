@@ -215,7 +215,7 @@ export async function type(
  *
  * ON A HEALTHY CHAIN THIS WAIT IS ZERO ROUNDS: `driveTurn` only returns once
  * the turn's own rows are drawn, and the unary answers long before them. It
- * bounds a composer that is CLOSED (the footer reading merging, closing or
+ * bounds a composer that is CLOSED (the footer reading merging, finishing or
  * disconnected), which is a fault to name rather than a press to drop.
  *
  * @alias the same number as TURN_BUDGET_MS, under the name of what it bounds.

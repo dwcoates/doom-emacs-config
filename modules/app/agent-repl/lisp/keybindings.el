@@ -160,10 +160,10 @@ the module."
        :desc "New one-shot workspace" "o" #'agent-repl-create-oneshot
        :desc "New one-shot workspace (pick model)" "C-o" #'agent-repl-create-oneshot-with-model
        :desc "New one-shot fixing the current workspace" "M-o" #'agent-repl-create-oneshot-for-current-workspace
-       :desc "Re-open a closed workspace" "C-r" #'agent-repl-open-workspace
+       :desc "Re-open a finished workspace" "C-r" #'agent-repl-open-workspace
        :desc "Hide current workspace (off the tab bar)" "h" #'agent-repl-hide-workspace
        :desc "Show a backlogged workspace and switch to it" "H" #'agent-repl-show-backlogged-workspace
-       :desc "Finish current workspace (deploys, closes once deployed)" "M" #'agent-repl-finish-workspace
+       :desc "Land workspace (deploys, finishes once deployed)" "M" #'agent-repl-land-workspace
        :desc "Open most recent workspace" "R" #'agent-repl-open-most-recent-workspace
        :desc "Switch to the previously selected workspace or thread" "TAB" #'agent-repl-switch-to-previous-workspace
        :desc "Switch to the workspace that most recently finished" "g" #'agent-repl-switch-to-last-finished-workspace
@@ -305,15 +305,14 @@ structurally; see the commentary above."
 (map! :leader
       (:prefix ("j" . "claude")
        :desc "Enqueue input as deferred prompt"    "RET" #'agent-repl-queue-deferred-prompt
-       :desc "Close workspace (view only)"         "d"   #'agent-repl-close-workspace
+       :desc "Finish workspace (delivered or abandoned)" "d" #'agent-repl-finish-workspace
        :desc "Update GitHub PR description"        "r"   #'agent-repl-update-pr
        :desc "Rebase branch onto origin/master"    "b"   #'agent-repl-rebase-onto-origin-master
        :desc "Push master as a release"            "C-<return>" #'agent-repl-push-release
        :desc "Toggle debug logging"                "D"   #'agent-repl-toggle-debug
        :desc "Set durable log level"               "L"   #'agent-repl-set-log-file-level
        :desc "Toggle verbose to disk"              "V"   #'agent-repl-toggle-verbose-to-disk
-       :desc "Kill workspace session (forced)"     "x"   #'agent-repl-kill-workspace
-       :desc "NUKE workspace (deletes data)"       "X"   #'agent-repl-nuke-workspace
+       :desc "Kill workspace session (forced; workspace stays open)" "x" #'agent-repl-kill-workspace
        :desc "Set/clear workspace priority"       "p"   #'agent-repl-set-priority
        :desc "Workspace notes"                    "n"   #'agent-repl-notes-open
        :desc "Keep-alive to every backlogged workspace" "R"  #'agent-repl-send-backlogged-keepalives
@@ -389,8 +388,8 @@ structurally; see the commentary above."
 
 ;; NO `+workspace/kill' ADVICE.  It used to tear an agent session down
 ;; before the perspective went away, because Emacs owned the session.  It
-;; does not: CloseWorkspace is a VIEW act that leaves the session running,
-;; KillWorkspace is the forced death, and both are the daemon's.  An advice
+;; does not: FinishWorkspace ends a workspace, KillWorkspace is the forced
+;; death of its session alone, and both are the daemon's.  An advice
 ;; that killed a session behind the user's persp-kill would now be Emacs
 ;; inventing a lifecycle decision the contract gives it no say in.
 

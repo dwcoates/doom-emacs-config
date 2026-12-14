@@ -131,24 +131,12 @@ func (s *fakeServer) OpenWorkspace(ctx context.Context, req *connect.Request[v1.
 	return handleUnary[v1.OpenWorkspaceRequest, v1.OpenWorkspaceResponse](ctx, s, "OpenWorkspace", req.Msg)
 }
 
-func (s *fakeServer) CloseWorkspace(ctx context.Context, req *connect.Request[v1.CloseWorkspaceRequest]) (*connect.Response[v1.CloseWorkspaceResponse], error) {
-	return handleUnary[v1.CloseWorkspaceRequest, v1.CloseWorkspaceResponse](ctx, s, "CloseWorkspace", req.Msg)
-}
-
 func (s *fakeServer) WithdrawWorkspaceFinish(ctx context.Context, req *connect.Request[v1.WithdrawWorkspaceFinishRequest]) (*connect.Response[v1.WithdrawWorkspaceFinishResponse], error) {
 	return handleUnary[v1.WithdrawWorkspaceFinishRequest, v1.WithdrawWorkspaceFinishResponse](ctx, s, "WithdrawWorkspaceFinish", req.Msg)
 }
 
 func (s *fakeServer) KillWorkspace(ctx context.Context, req *connect.Request[v1.KillWorkspaceRequest]) (*connect.Response[v1.KillWorkspaceResponse], error) {
 	return handleUnary[v1.KillWorkspaceRequest, v1.KillWorkspaceResponse](ctx, s, "KillWorkspace", req.Msg)
-}
-
-func (s *fakeServer) NukeWorkspace(ctx context.Context, req *connect.Request[v1.NukeWorkspaceRequest]) (*connect.Response[v1.NukeWorkspaceResponse], error) {
-	return handleUnary[v1.NukeWorkspaceRequest, v1.NukeWorkspaceResponse](ctx, s, "NukeWorkspace", req.Msg)
-}
-
-func (s *fakeServer) ForgetWorkspace(ctx context.Context, req *connect.Request[v1.ForgetWorkspaceRequest]) (*connect.Response[v1.ForgetWorkspaceResponse], error) {
-	return handleUnary[v1.ForgetWorkspaceRequest, v1.ForgetWorkspaceResponse](ctx, s, "ForgetWorkspace", req.Msg)
 }
 
 func (s *fakeServer) FinishWorkspace(ctx context.Context, req *connect.Request[v1.FinishWorkspaceRequest]) (*connect.Response[v1.FinishWorkspaceResponse], error) {

@@ -6,7 +6,7 @@
  * `frontend.v1.RosterRow` and every message is one box, so nothing here is
  * derived: the highlight comes from `RosterRowCurrent.current` (never from
  * comparing against `WorkspaceRoster.current`), the receded styling from
- * `RosterRowClosed.closed`, the display mode from `RosterRowViewed` (see
+ * `RosterRowFinished.finished`, the display mode from `RosterRowViewed` (see
  * `viewed.ts`, which decides it from the wire alone), the badge from the
  * resolver-composed label, and
  * the when-column from whichever arm the daemon chose — this end applies no
@@ -36,7 +36,7 @@ import type {
   RosterRow,
   RosterRowClick,
   RosterRowAttention,
-  RosterRowClosed,
+  RosterRowFinished,
   RosterRowCurrent,
   RosterRowIdleAsyncUnread,
   RosterRowDetail,
@@ -213,9 +213,9 @@ export function drawRosterRow(
     requireMessage(u.current, `${path}.current`),
     `${path}.current`,
   );
-  const closed = drawRosterRowClosed(
-    requireMessage(u.closed, `${path}.closed`),
-    `${path}.closed`,
+  const finished = drawRosterRowFinished(
+    requireMessage(u.finished, `${path}.finished`),
+    `${path}.finished`,
   );
   const returns = rowReturns(u.click, `${path}.click`);
   const opening = u.opening !== undefined && drawRosterRowOpening(u.opening, `${path}.opening`);
@@ -225,7 +225,7 @@ export function drawRosterRow(
       workspace: workspace.id,
       status: status.case,
       current,
-      closed,
+      finished,
       opening,
       children: kin.children?.length ?? 0,
       repositoryBlocks: kin.repositoryBlocks?.length ?? 0,
@@ -260,9 +260,9 @@ export function drawRosterRow(
   // current, and no push from before that moment moves the highlight back.
   const highlighted = drawnHighlight(sc, workspace, current);
   paintCurrent(ws, highlighted);
-  if (closed) ws.setAttribute("data-closed", "true");
-  // A CLOSED ROW RECEDES (owner request, 2026-10-13).
-  if (closed) ws.classList.add("receded");
+  if (finished) ws.setAttribute("data-finished", "true");
+  // A FINISHED ROW RECEDES (owner request, 2026-10-13).
+  if (finished) ws.classList.add("receded");
   // THE HIGHLIGHTED ROW'S NUMBER IS WHITE (selection-fade.ts): a row drawn
   // highlighted moves the highlight to it, and a redraw mid-fade joins the
   // fade where the clock says it has got to.
@@ -779,9 +779,9 @@ export function drawRosterRowOpening(u: RosterRowOpening, path: string): boolean
 }
 
 /** The receded styling: the workspace exists, its panes are dismissed. */
-export function drawRosterRowClosed(u: RosterRowClosed, path: string): boolean {
+export function drawRosterRowFinished(u: RosterRowFinished, path: string): boolean {
   void path;
-  return u.closed;
+  return u.finished;
 }
 
 /**
@@ -932,7 +932,7 @@ export function drawRosterRowDetail(u: RosterRowDetail, path: string): HTMLEleme
   }
   // THE CHILDREN BLOCK IS DRAWN IF AND ONLY IF THERE ARE CHILDREN (owner
   // request, 2026-10-20): every workspace whose recorded parent is this one,
-  // wherever the rail draws it, so a child that is closed, merged or backlogged
+  // wherever the rail draws it, so a child that is finished, merged or backlogged
   // is still named here.
   if (u.children.length > 0) {
     requireFactHome("children", "panel");
@@ -1247,7 +1247,7 @@ export function noteSelectRoute(response: SelectInEditorResponse, workspace: Wor
  *   - `show`: SHOW a backlogged workspace again (owner request, 2026-10-13);
  *     the push that follows moves it back into its groupings and onto the tab
  *     bar.
- *   - `reopen`: REOPEN a closed workspace, and when its merge landed
+ *   - `reopen`: REOPEN a finished workspace, and when its merge landed
  *     (`RosterRowClickReopen.revert`) the choice to REOPEN IT AND REVERT ITS
  *     MERGE (owner requests, 2026-10-14 and 2026-10-15). Either way the daemon
  *     restores its worktree and brings its session back, and the push moves
@@ -1287,11 +1287,11 @@ export const SHOW_RETURN: RowReturn = {
     }),
 };
 
-/** The `reopen` click's return: reopen a closed workspace. */
+/** The `reopen` click's return: reopen a finished workspace. */
 export const REOPEN_RETURN: RowReturn = {
   label: "Reopen",
   operation: "sidebar.row.reopen",
-  message: log.message("reopening a closed workspace from the rail"),
+  message: log.message("reopening a finished workspace from the rail"),
   resetsDeploysFolds: true,
   bringBack: (line, sc, workspace) => runOpenWorkspace(line, sc, buildOpenWorkspaceRequest(workspace)),
 };

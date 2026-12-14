@@ -85,7 +85,7 @@ presence itself is the fact for RosterRowDetail's three lines."
             (current . ((current . :false)))
             (when . ((noTurnRunning . ())))
             (detail . ())
-            (closed . ((closed . :false)))
+            (finished . ((finished . :false)))
             (availability . ((available . ())))
             (click . ((select . ())))
             (lastUpdated . ((atMs . "1")))
@@ -302,7 +302,7 @@ fall back to, and inventing one would paint a wrong tab silently."
                        (current . ((current . :false)))
                        (when . ((noTurnRunning . ())))
                        (detail . ())
-                       (closed . ((closed . :false)))))))
+                       (finished . ((finished . :false)))))))
       ;; Assert.
       (agent-repl-itest--await-log daemon "elisp.rpc.push-invalid" "error")
       (should (agent-repl-itest--logged-p daemon "elisp.rpc.push-invalid" "error")))))
@@ -320,7 +320,7 @@ Losing the roster would lose the ONLY source of which workspaces exist."
                        (current . ((current . :false)))
                        (when . ((noTurnRunning . ())))
                        (detail . ())
-                       (closed . ((closed . :false)))))))
+                       (finished . ((finished . :false)))))))
       (agent-repl-itest--await-log daemon "elisp.rpc.push-invalid" "error")
       ;; Act.
       (agent-repl-itest-roster--push
@@ -583,7 +583,7 @@ leaves the roster entirely."
        daemon (agent-repl-itest-roster--roster
                (list (agent-repl-itest-roster--row
                       "itest-close" "itest-close" 'merged
-                      '(closed . ((closed . t)))))))
+                      '(finished . ((finished . t)))))))
       ;; Assert.
       (agent-repl-itest--wait-until
        (lambda () (not (agent-repl--ws-by-ref-id "itest-close")))
@@ -647,7 +647,7 @@ fresh connect must not open a tab just because it is on the roster."
                (list (agent-repl-itest-roster--row "ws-open" "ws-open" 'ready)
                      (agent-repl-itest-roster--row
                       "ws-gone" "ws-gone" 'merged
-                      '(closed . ((closed . t)))))))
+                      '(finished . ((finished . t)))))))
       ;; Assert.
       (agent-repl-itest--wait-until
        (lambda () (equal (agent-repl-roster-tab-order) '("ws-open")))
@@ -763,7 +763,7 @@ the repo section's row alone, and only that row is on the bar."
   (agent-repl-itest--with-fake-daemon daemon
     (agent-repl-itest-roster--with-subscription daemon
       (let ((merged-row (agent-repl-itest-roster--row "ws-merged" "ws-merged" 'merged
-                                                      '(closed . ((closed . t))))))
+                                                      '(finished . ((finished . t))))))
         ;; Act.
         (agent-repl-itest-roster--push
          daemon (agent-repl-itest-roster--roster
@@ -994,8 +994,8 @@ breach, exactly like an unset oneof."
       (should (agent-repl-itest-roster--push-invalid-carries-raw
                daemon "missing-current-marker")))))
 
-(ert-deftest agent-repl-itest-roster-row-missing-closed-is-refused ()
-  "A row with no `closed' field at all is a contract breach: ERROR, dropped."
+(ert-deftest agent-repl-itest-roster-row-missing-finished-is-refused ()
+  "A row with no `finished' field at all is a contract breach: ERROR, dropped."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon
     (agent-repl-itest-roster--with-subscription daemon
@@ -1003,12 +1003,12 @@ breach, exactly like an unset oneof."
       (agent-repl-itest-roster--push
        daemon (agent-repl-itest-roster--roster
                (list (agent-repl-itest-roster--row-missing
-                      "missing-closed-marker" "missing-closed-marker" 'ready 'closed))))
+                      "missing-finished-marker" "missing-finished-marker" 'ready 'finished))))
       ;; Assert.
       (agent-repl-itest--await-log daemon "elisp.rpc.push-invalid" "error")
       (should (agent-repl-itest--logged-p daemon "elisp.rpc.push-invalid" "error"))
       (should (agent-repl-itest-roster--push-invalid-carries-raw
-               daemon "missing-closed-marker")))))
+               daemon "missing-finished-marker")))))
 
 (ert-deftest agent-repl-itest-roster-roster-missing-repository-is-refused ()
   "A `WorkspaceRoster' with no `repository' field at all: ERROR, dropped.
@@ -1548,7 +1548,7 @@ repeatedly against a tab that is already gone."
        daemon (agent-repl-itest-roster--roster
                (list (agent-repl-itest-roster--row
                       "itest-idem" "itest-idem" 'merged
-                      '(closed . ((closed . t)))))))
+                      '(finished . ((finished . t)))))))
       (agent-repl-itest--await-log daemon "elisp.roster.tab-teardown")
       ;; Act: the same closed row is pushed again, plus a fresh open row so
       ;; the second push's application is observable.
@@ -1556,7 +1556,7 @@ repeatedly against a tab that is already gone."
        daemon (agent-repl-itest-roster--roster
                (list (agent-repl-itest-roster--row
                       "itest-idem" "itest-idem" 'merged
-                      '(closed . ((closed . t))))
+                      '(finished . ((finished . t))))
                      (agent-repl-itest-roster--row
                       "itest-idem-2" "itest-idem-2" 'ready))))
       (agent-repl-itest--wait-until
@@ -1587,7 +1587,7 @@ nothing is dropped as invalid."
            daemon (agent-repl-itest-roster--roster
                    (list (agent-repl-itest-roster--row
                           "itest-lag" "itest-lag" 'merged
-                          '(closed . ((closed . t)))
+                          '(finished . ((finished . t)))
                           '(current . ((current . t))))
                          (agent-repl-itest-roster--row
                           "itest-live" "itest-live" 'ready))
@@ -1650,7 +1650,7 @@ pinned directly."
                (current . ((current . :false)))
                (when . ((noTurnRunning . ())))
                (detail . nil)
-               (closed . ((closed . :false))))])))))
+               (finished . ((finished . :false))))])))))
    :type 'agent-repl-wire-error))
 
 (defun agent-repl-itest-roster--host-live (composer)
@@ -1737,7 +1737,7 @@ whole, never half-applied, and never as an invalid push."
        daemon (agent-repl-itest-roster--roster
                (list (agent-repl-itest-roster--row "itest-collide-live" "live" 'ready)
                      (agent-repl-itest-roster--row
-                      "itest-collide-dead" "dead" 'merged '(closed . ((closed . t)))))))
+                      "itest-collide-dead" "dead" 'merged '(finished . ((finished . t)))))))
       (agent-repl-itest--wait-until
        (lambda () (not (agent-repl--ws-by-ref-id "itest-collide-dead")))
        nil "the dead row's tab to be torn down")
@@ -1903,7 +1903,7 @@ open again rather than silently resurrecting the tombstone."
       (agent-repl-itest-roster--push
        daemon (agent-repl-itest-roster--roster
                (list (agent-repl-itest-roster--row
-                      "itest-reopen" "itest-reopen" 'merged '(closed . ((closed . t)))))))
+                      "itest-reopen" "itest-reopen" 'merged '(finished . ((finished . t)))))))
       (agent-repl-itest--wait-until
        (lambda () (not (agent-repl--ws-by-ref-id "itest-reopen"))) nil "the teardown")
       ;; Act: reopen the SAME id.

@@ -13,7 +13,7 @@ import {
 export interface MentionTargetInit {
   name: { text: string };
   workspace: { id: string; dir: string };
-  standing: { case: "open" | "closed"; value: Record<string, never> };
+  standing: { case: "open" | "finished"; value: Record<string, never> };
 }
 
 /** An open target naming NAME, its workspace id ID (`ws-<name>`) at DIR (`/w/<name>`). */
@@ -21,9 +21,9 @@ export function openTarget(name: string, id = `ws-${name}`, dir = `/w/${name}`):
   return { name: { text: name }, workspace: { id, dir }, standing: { case: "open", value: {} } };
 }
 
-/** A recently closed target naming NAME, as `openTarget` but closed. */
-export function closedTarget(name: string, id = `ws-${name}`, dir = `/w/${name}`): MentionTargetInit {
-  return { ...openTarget(name, id, dir), standing: { case: "closed", value: {} } };
+/** A recently finished target naming NAME, as `openTarget` but finished. */
+export function finishedTarget(name: string, id = `ws-${name}`, dir = `/w/${name}`): MentionTargetInit {
+  return { ...openTarget(name, id, dir), standing: { case: "finished", value: {} } };
 }
 
 /** The served set holding TARGETS, in order. */

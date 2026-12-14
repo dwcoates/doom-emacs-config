@@ -1517,7 +1517,7 @@ closed over the subscribe-time name would keep updating the OLD key
 after `agent-repl-host-rename' moved the entry — the renamed tab's gate
 would then never advance again.  The REF ID is the tab identity, so the
 current name is looked up from it; the subscribe-time name is the
-fallback for the one case the id no longer resolves (a closed or
+fallback for the one case the id no longer resolves (a finished or
 tombstoned workspace), where it is the best name the record has."
   ;; NO WORKSPACE EVER HOLDS TWO STREAMS.  The roster's tab-open and the
   ;; panels' arrival both subscribe, and a second subscribe that overwrote
@@ -1608,7 +1608,7 @@ nothing moves: two workspaces would otherwise share one stream."
 (defun agent-repl-host-forget (ws)
   "Drop every trace of WS from this file, cancelling its stream first.
 Called when a workspace's tab is torn down; the daemon-side session is
-untouched, because closing a tab is a VIEW act."
+untouched, because tearing a tab down is a VIEW act."
   (agent-repl-host-unsubscribe ws)
   ;; A call held for WS is the user's: it goes before WS is forgotten.
   (agent-repl-host--release-held ws "forgotten")
@@ -3144,8 +3144,8 @@ detached, is walked onto NEW in one batched registration
 ;; tab tombstones it through `agent-repl--ws-del', so that is where its host
 ;; entry dies too: an entry kept past the teardown is re-registered on the
 ;; next promotion (`agent-repl-host-on-link-promote'), and the daemon refuses
-;; a workspace it closed, killed or nuked.  MEASURED, 2026-09-29T17:15:29: two
-;; workspaces nuked hours earlier were re-registered on a deploy's promotion
+;; a workspace that finished.  MEASURED, 2026-09-29T17:15:29: two
+;; workspaces destroyed hours earlier were re-registered on a deploy's promotion
 ;; and refused with `not-a-worktree'.
 (add-hook 'agent-repl-ws-del-hook #'agent-repl-host-forget)
 (add-hook 'agent-repl-link-up-functions #'agent-repl-host-on-link-up)

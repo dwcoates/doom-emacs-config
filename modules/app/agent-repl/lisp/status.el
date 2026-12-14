@@ -631,7 +631,7 @@ sits flush on the bar with no ground of its own.  See
     (:start-failed    . "blue")
 
     (:network-fault   . "blue")
-    (:closing         . "blue")
+    (:finishing         . "blue")
     (:daemon-impaired . "blue")
 
     (:vendor-blocked  . "turquoise")
@@ -698,7 +698,7 @@ BLUE, the workspace is unusable right now (an agent-repl fault --
 `:severed\=', `:dead\=', `:start-failed\=',
 `:turn-died\=' (the last turn died with agent-repl\='s machinery),
 `:daemon-impaired\=' (the daemon itself cannot serve) -- a refused close
-`:closing\=', or the NETWORK FAULT `:network-fault\=').  A gate on the
+`:finishing\=', or the NETWORK FAULT `:network-fault\=').  A gate on the
 user -- `:permission\=', `:question\=' and `:cold-gate\=' -- is green,
 the same green as `:done\=' (owner ruling 2026-10-08), and so is
 `:waiting\=' (an interrupt landing).  Owner ruling 2026-10-02:
@@ -1019,9 +1019,9 @@ text\='s ink."
                         'agent-repl-tab-init
                         agent-repl--color-init-blue))
     ;; A REFUSED CLOSE and an IMPAIRED DAEMON are BLUE, as the footer's
-    ;; `closing' and `agent_repl_fault · daemon_impaired' are: the workspace
+    ;; `finishing' and `agent_repl_fault · daemon_impaired' are: the workspace
     ;; cannot be used as asked right now.
-    (:closing . ,(agent-repl--tab-palette-row
+    (:finishing . ,(agent-repl--tab-palette-row
                   'agent-repl-tab-init
                   agent-repl--color-init-blue))
     (:daemon-impaired . ,(agent-repl--tab-palette-row

@@ -86,15 +86,9 @@ would abort the very branch a test is asserting."
     ("OpenWorkspace" agent-repl-rpc-open-workspace
      agent-repl-wire-encode-open-workspace-request
      agent-repl-wire-decode-open-workspace-response)
-    ("CloseWorkspace" agent-repl-rpc-close-workspace
-     agent-repl-wire-encode-close-workspace-request
-     agent-repl-wire-decode-close-workspace-response)
     ("KillWorkspace" agent-repl-rpc-kill-workspace
      agent-repl-wire-encode-kill-workspace-request
      agent-repl-wire-decode-kill-workspace-response)
-    ("NukeWorkspace" agent-repl-rpc-nuke-workspace
-     agent-repl-wire-encode-nuke-workspace-request
-     agent-repl-wire-decode-nuke-workspace-response)
     ("FinishWorkspace" agent-repl-rpc-finish-workspace
      agent-repl-wire-encode-finish-workspace-request
      agent-repl-wire-decode-finish-workspace-response)
@@ -403,14 +397,14 @@ missing here or there is a broken seam.")
       (cl-letf (((symbol-function 'agent-repl-connect-unary)
                  (lambda (_conn _method _json &rest keys)
                    (funcall (plist-get keys :on-response) '((error . nil)))))
-                ((symbol-function 'agent-repl-wire-encode-close-workspace-request)
+                ((symbol-function 'agent-repl-wire-encode-finish-workspace-request)
                  (lambda (_r) nil))
-                ((symbol-function 'agent-repl-wire-decode-close-workspace-response)
+                ((symbol-function 'agent-repl-wire-decode-finish-workspace-response)
                  (lambda (_a) '(:arm :error :value (:arm :blocked :value nil)))))
         ;; Act
-        (agent-repl-rpc-close-workspace nil '(:workspace (:id "w1"))
-                                        :on-response (lambda (p) (setq response p))
-                                        :on-failure (lambda (d) (setq failure d))))
+        (agent-repl-rpc-finish-workspace nil '(:workspace (:id "w1"))
+                                         :on-response (lambda (p) (setq response p))
+                                         :on-failure (lambda (d) (setq failure d))))
       ;; Assert
       (should (eq (plist-get response :arm) :error))
       (should (null failure)))))

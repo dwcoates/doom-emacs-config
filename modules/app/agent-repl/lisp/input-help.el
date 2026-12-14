@@ -167,20 +167,19 @@
                 (agent-repl-fork-workspace-into-primary-static "Fork into a named workspace off the main branch, with no prompt.")
                 (agent-repl-add-project-workspace "Add a project from a directory.")
                 (agent-repl-register-repository "Register the repository a picked file is inside.")
-                (agent-repl-open-workspace "Re-open a closed workspace.")))
+                (agent-repl-open-workspace "Re-open a finished workspace.")))
     (:id managing
      :group "Workspaces"
      :title "Managing workspaces"
-     :bindings ((agent-repl-finish-workspace "Finish this workspace: deploy its work, and close it once deployed.")
+     :bindings ((agent-repl-land-workspace "Land this workspace: deploy its work, and finish it once deployed.")
                 (agent-repl-hide-workspace "Hide this workspace from the tab bar.")
                 (agent-repl-show-backlogged-workspace "Show a backlogged workspace again and switch to it.")
                 (agent-repl-workspace-move "Move this workspace onto the tab at a digit (0 is 10).")
                 (agent-repl-set-priority "Set or clear this workspace's priority.")
                 (agent-repl-bind-conversation "Point this workspace at another of its conversations.")
                 (agent-repl-restart-workspace "Restart this workspace's session and page.")
-                (agent-repl-close-workspace "Close this workspace's view.")
-                (agent-repl-kill-workspace "Kill this workspace's session by force.")
-                (agent-repl-nuke-workspace "Destroy this workspace, its worktree and its branch.")
+                (agent-repl-finish-workspace "Finish this workspace, its work delivered or abandoned.")
+                (agent-repl-kill-workspace "Kill this workspace's session by force; the workspace stays open.")
                 (agent-repl-copy-workspace-name "Copy this workspace's name.")
                 (agent-repl-notes-open "Open this workspace's notes.")))
     (:id threads

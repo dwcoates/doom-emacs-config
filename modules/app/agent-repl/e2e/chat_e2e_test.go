@@ -9,7 +9,6 @@
 package e2e
 
 import (
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -186,9 +185,13 @@ func testAChatThreadLivesItsWholeLife(t *testing.T) {
 		t.Fatalf("RestartWorkspace = %v, %v", resp, err)
 	}
 
-	// ---- Archived, a thread is listed last; restored, it answers again ----
-	if resp, err := w.Client().CloseWorkspace(ctx, connect.NewRequest(&agentreplv1.CloseWorkspaceRequest{Workspace: thread, Requester: harness.User()})); err != nil || resp.Msg.GetSuccess() == nil {
-		t.Fatalf("CloseWorkspace = %v, %v", resp, err)
+	// ---- Finished, a thread is archived and listed last; restored, it
+	// answers again ----
+	if resp, err := w.Client().FinishWorkspace(ctx, connect.NewRequest(&agentreplv1.FinishWorkspaceRequest{
+		Workspace: thread, Requester: harness.User(),
+		Outcome: &agentreplv1.FinishWorkspaceRequest_Delivered{Delivered: &agentreplv1.FinishWorkspaceDelivered{}},
+	})); err != nil || resp.Msg.GetSuccess().GetFinished() == nil {
+		t.Fatalf("FinishWorkspace = %v, %v", resp, err)
 	}
 	harness.AwaitView(t, ctx, roster, "the thread archived", func(r *frontendv1.RosterPush) bool {
 		row := threadRow(r, thread)
@@ -204,24 +207,6 @@ func testAChatThreadLivesItsWholeLife(t *testing.T) {
 	stack.SubmitPrompt(t, w, thread, "Still there?")
 	harness.AwaitView(t, ctx, chat, "the restored thread's answer", func(v *frontendv1.ChatView) bool {
 		return settled(v, 3, "Still there?")
-	})
-
-	// ---- Deleted, the thread and its graph are gone ----
-	chat.Close()
-	if resp, err := w.Client().NukeWorkspace(ctx, connect.NewRequest(&agentreplv1.NukeWorkspaceRequest{Workspace: thread})); err != nil || resp.Msg.GetSuccess() == nil {
-		t.Fatalf("NukeWorkspace = %v, %v", resp, err)
-	}
-	if nodes := graphOf(t, w, thread); len(nodes) != 0 {
-		t.Fatalf("graph after delete = %v, want none", nodes)
-	}
-	if _, statErr := os.Stat(thread.GetDir()); !os.IsNotExist(statErr) {
-		t.Fatalf("the thread's directory survived its delete: %v", statErr)
-	}
-	if got := searched(t, w, "sunset"); len(got) != 0 {
-		t.Fatalf("SearchChats(sunset) after delete = %v, want none", got)
-	}
-	harness.AwaitView(t, ctx, roster, "the thread gone from the list", func(r *frontendv1.RosterPush) bool {
-		return threadRow(r, thread) == nil
 	})
 
 	// ---- A thread started by a long question, watched by nothing, is named

@@ -47,7 +47,7 @@ function recording(): { asked: UpdateSidebarViewRequest[]; first: Promise<Update
 
 /** A roster with a repository, a merge and a backlogged workspace, showing SHOWN. */
 function every(shown: TestShownSection) {
-  const merged = row({ id: "ws-m", closed: true, status: { case: "merged", value: {} }, when: { case: "merged", value: { atMs: BigInt(NOW) } } });
+  const merged = row({ id: "ws-m", finished: true, status: { case: "merged", value: {} }, when: { case: "merged", value: { atMs: BigInt(NOW) } } });
   return roster({
     shown,
     repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-o" })] })],

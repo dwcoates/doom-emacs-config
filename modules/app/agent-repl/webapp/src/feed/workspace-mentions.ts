@@ -7,7 +7,7 @@
  * mention targets (`WatchWorkspaceMentions`, frontend.v1.WorkspaceMentionTargets),
  * the very set the daemon serves this workspace's composer as the names it
  * completes, so a name the composer completes is always a link here. It holds
- * the workspaces that are not closed and those closed within the daemon's
+ * the workspaces that are not finished and those finished within the daemon's
  * recent window. The page never decides on its own that a word names a
  * workspace; it only finds the served names in what it drew.
  *
@@ -23,7 +23,7 @@
  * LINKED ON EVERY PAINT AND ON EVERY PUSH. A scope is linked on each paint
  * (`linkWorkspaceMentionsInText`, a slot mark, so a repaint keeps the links),
  * and each push re-links every scope already drawn, so a workspace opened
- * after a response was written gains its links and a closed one loses them.
+ * after a response was written gains its links and a finished one loses them.
  * Re-linking first unwraps every mention, so it is idempotent.
  *
  * A TREE IS FITTED TO ITS MENTIONS. A mention drawn in place of a code span
@@ -36,8 +36,8 @@
  * (feed/merge/jump.ts), delegated from the feed's scroll zone so a mention
  * drawn after the install is handled too. The target's standing, as the
  * daemon served it, picks the jump: an open workspace is selected
- * (`SelectInEditor`), and a recently closed one is reopened (`OpenWorkspace`)
- * and then selected, as the sidebar's closed entries are. A mention looks the
+ * (`SelectInEditor`), and a recently finished one is reopened (`OpenWorkspace`)
+ * and then selected, as the sidebar's finished entries are. A mention looks the
  * same either way. A mention is an anchor
  * with NO href, so neither the prose link router nor the navigation guard
  * (link.ts) ever takes its click.
@@ -88,7 +88,7 @@ const MENTION_JUMP: JumpSite = {
 /** A character a workspace name is made of: a plain-text mention has none on either side. */
 const NAME_CHAR = String.raw`[\p{L}\p{N}_-]`;
 
-/** Whether a served target is open or recently closed, the arm the daemon set. */
+/** Whether a served target is open or recently finished, the arm the daemon set. */
 type Standing = NonNullable<WorkspaceMentionTarget["standing"]["case"]>;
 
 /** One served target: the workspace a click reaches and how. */
@@ -270,7 +270,7 @@ export function resetMentionTargets(): void {
 
 /**
  * Switch to the workspace a click on a mention names, reopening it first when
- * the daemon served it closed. Delegated from ROOT, in the capture phase so a
+ * the daemon served it finished. Delegated from ROOT, in the capture phase so a
  * bubble's own click affordances never see it. A refused or failed open or
  * select is drawn at the mention and recorded once by the jump.
  */

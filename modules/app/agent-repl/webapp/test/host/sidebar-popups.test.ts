@@ -50,7 +50,7 @@ function keepScrollTops(): () => void {
   };
 }
 
-/** A row's verb menu, as the rail draws it (sidebar/verbs.ts): a plain verb, and one with a typed confirmation. */
+/** A row's verb menu, shaped as the rail draws one (sidebar/verbs.ts): a plain verb, and a confirmation holding a typed field. */
 const MENU =
   '<div class="sb-menu list-rows">' +
   '<div class="sb-menu-row"><button class="sb-menu-item" data-verb="open">Open</button></div>' +

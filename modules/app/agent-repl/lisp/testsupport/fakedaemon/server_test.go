@@ -217,6 +217,65 @@ func TestDefaultPlanRollbackCarriesAToken(t *testing.T) {
 	}
 }
 
+func TestDefaultFinishWorkspaceAnswersEachOutcome(t *testing.T) {
+	tests := []struct {
+		name    string
+		request *agentreplv1.FinishWorkspaceRequest
+		want    string
+	}{
+		{
+			name: "a landing is queued",
+			request: &agentreplv1.FinishWorkspaceRequest{
+				Outcome: &agentreplv1.FinishWorkspaceRequest_Land{Land: &agentreplv1.FinishWorkspaceLand{
+					Placement: &agentreplv1.MergeQueuePlacement{Place: &agentreplv1.MergeQueuePlacement_Back{Back: &agentreplv1.MergeQueuePlacementBack{}}},
+				}},
+			},
+			want: "queued",
+		},
+		{
+			name: "a delivered finish is finished",
+			request: &agentreplv1.FinishWorkspaceRequest{
+				Outcome: &agentreplv1.FinishWorkspaceRequest_Delivered{Delivered: &agentreplv1.FinishWorkspaceDelivered{}},
+			},
+			want: "finished",
+		},
+		{
+			name: "an abandoned finish is finished",
+			request: &agentreplv1.FinishWorkspaceRequest{
+				Outcome: &agentreplv1.FinishWorkspaceRequest_Abandoned{Abandoned: &agentreplv1.FinishWorkspaceAbandoned{}},
+			},
+			want: "finished",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			_, baseURL := newTestServer(t)
+			client := newTestClient(t, baseURL)
+			tc.request.Workspace = &workspaceRef
+			tc.request.Requester = &agentreplv1.WorkspaceRequester{Asker: &agentreplv1.WorkspaceRequester_User{User: &agentreplv1.WorkspaceRequesterUser{}}}
+
+			// Act.
+			resp, err := client.FinishWorkspace(context.Background(), connect.NewRequest(tc.request))
+			if err != nil {
+				t.Fatalf("FinishWorkspace: %v", err)
+			}
+
+			// Assert.
+			got := ""
+			switch resp.Msg.GetSuccess().GetOutcome().(type) {
+			case *agentreplv1.FinishWorkspaceSuccess_Queued:
+				got = "queued"
+			case *agentreplv1.FinishWorkspaceSuccess_Finished:
+				got = "finished"
+			}
+			if got != tc.want {
+				t.Fatalf("FinishWorkspace default is %v, want success.%s", resp.Msg, tc.want)
+			}
+		})
+	}
+}
+
 func TestDefaultRollBackIsSuccess(t *testing.T) {
 	// Arrange.
 	_, baseURL := newTestServer(t)

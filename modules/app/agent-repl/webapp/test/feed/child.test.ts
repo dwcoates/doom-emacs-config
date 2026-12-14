@@ -67,7 +67,7 @@ describe("drawFeedChild: the head", () => {
     ["waiting in its queue", { case: "merging" as const, value: { stage: { case: "waiting" as const, value: {} } } }, "waiting"],
     ["being merged", { case: "merging" as const, value: { stage: { case: "merging" as const, value: {} } } }, "merging"],
     ["landed", { case: "merged" as const, value: {} }, "merged"],
-    ["closed", { case: "closed" as const, value: {} }, "closed"],
+    ["finished", { case: "finished" as const, value: {} }, "finished"],
     ["removed", { case: "removed" as const, value: { removedAtMs: 990_000n } }, "removed"],
   ])("badges a child %s", (_name, standing, word) => {
     const u = child();

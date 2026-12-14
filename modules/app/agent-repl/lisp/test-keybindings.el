@@ -49,11 +49,10 @@
 
 (ert-deftest agent-repl-test-keybindings-workspace-verbs-are-defined ()
   "The SPC j / SPC TAB workspace verbs all exist."
-  (dolist (cmd '(agent-repl-close-workspace
+  (dolist (cmd '(agent-repl-finish-workspace
+                 agent-repl-land-workspace
                  agent-repl-kill-workspace
-                 agent-repl-nuke-workspace
                  agent-repl-open-workspace
-                 agent-repl-finish-workspace
                  agent-repl-restart-workspace
                  agent-repl-create-workspace
                  agent-repl-create-workspace-explanation-engine
@@ -317,9 +316,9 @@ so the absence is asserted rather than assumed."
 (ert-deftest agent-repl-test-keybindings-installs-no-kill-advice ()
   "The `+workspace/kill' advice is gone.
 It used to tear an agent session down before the perspective went away,
-because Emacs owned the session. It does not: CloseWorkspace is a VIEW
-act that leaves the session running and KillWorkspace is the forced
-death, both the daemon's. An advice killing a session behind a
+because Emacs owned the session. It does not: FinishWorkspace ends a
+workspace and KillWorkspace is the forced death of its session alone,
+both the daemon's. An advice killing a session behind a
 persp-kill would be Emacs inventing a lifecycle decision the contract
 gives it no say in."
   (should-not (fboundp 'agent-repl--kill-before-workspace-delete)))
@@ -462,10 +461,58 @@ walked for KEY followed by its #\\='COMMAND."
   (should (eq (agent-repl-test-keybindings--leader-prefix-binding "TAB" "M-o")
               'agent-repl-create-oneshot-for-current-workspace)))
 
-(ert-deftest agent-repl-test-keybindings-spc-tab-c-r-reopens-a-closed-workspace ()
-  "`SPC TAB C-r\=' re-opens a closed workspace, moved off `SPC TAB O\='."
+(ert-deftest agent-repl-test-keybindings-spc-tab-c-r-reopens-a-finished-workspace ()
+  "`SPC TAB C-r\=' re-opens a finished workspace, moved off `SPC TAB O\='."
   (should (eq (agent-repl-test-keybindings--leader-prefix-binding "TAB" "C-r")
               'agent-repl-open-workspace)))
+
+(ert-deftest agent-repl-test-keybindings-spc-tab-c-r-is-described-as-reopening-a-finished-workspace ()
+  "`SPC TAB C-r\=' is described as re-opening a FINISHED workspace."
+  (should (string-match-p
+           (regexp-quote "\"Re-open a finished workspace\" \"C-r\"")
+           (agent-repl-test-keybindings--source))))
+
+(ert-deftest agent-repl-test-keybindings-spc-tab-m-lands-the-workspace ()
+  "`SPC TAB M\=' lands the workspace: its deploy, finishing it once deployed."
+  (should (eq (agent-repl-test-keybindings--leader-prefix-binding "TAB" "M")
+              'agent-repl-land-workspace)))
+
+(ert-deftest agent-repl-test-keybindings-spc-tab-m-is-described-as-a-landing ()
+  "`SPC TAB M\=' says it deploys and finishes once deployed."
+  (should (string-match-p
+           (regexp-quote "\"Land workspace (deploys, finishes once deployed)\" \"M\"")
+           (agent-repl-test-keybindings--source))))
+
+(ert-deftest agent-repl-test-keybindings-spc-j-d-finishes-the-workspace ()
+  "`SPC j d\=' finishes the workspace, delivered or abandoned."
+  (should (eq (agent-repl-test-keybindings--leader-prefix-binding '("j" . "claude") "d")
+              'agent-repl-finish-workspace)))
+
+(ert-deftest agent-repl-test-keybindings-spc-j-d-is-described-as-a-finish ()
+  "`SPC j d\=' says the finish is delivered or abandoned."
+  (should (string-match-p
+           (regexp-quote "\"Finish workspace (delivered or abandoned)\" \"d\"")
+           (agent-repl-test-keybindings--source))))
+
+(ert-deftest agent-repl-test-keybindings-spc-j-x-kills-the-session ()
+  "`SPC j x\=' kills the workspace\='s session."
+  (should (eq (agent-repl-test-keybindings--leader-prefix-binding '("j" . "claude") "x")
+              'agent-repl-kill-workspace)))
+
+(ert-deftest agent-repl-test-keybindings-spc-j-x-says-the-workspace-stays-open ()
+  "`SPC j x\=' says the kill is forced and the workspace stays open."
+  (should (string-match-p
+           (regexp-quote "\"Kill workspace session (forced; workspace stays open)\" \"x\"")
+           (agent-repl-test-keybindings--source))))
+
+(ert-deftest agent-repl-test-keybindings-spc-j-capital-x-is-unbound ()
+  "`SPC j X\=' bound the nuke, which is gone with no replacement."
+  (should-not (agent-repl-test-keybindings--leader-prefix-binding '("j" . "claude") "X")))
+
+(ert-deftest agent-repl-test-keybindings-close-and-nuke-commands-are-gone ()
+  "The close and the nuke left the contract; their commands left with them."
+  (dolist (cmd '(agent-repl-close-workspace agent-repl-nuke-workspace))
+    (should-not (fboundp cmd))))
 
 (ert-deftest agent-repl-test-keybindings-spc-tab-h-hides-the-workspace ()
   "`SPC TAB h\=' hides the current workspace: off the tab bar, into the sidebar's backlog."

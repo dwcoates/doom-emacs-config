@@ -44,9 +44,12 @@ import (
 //   - WHICH registry rows name a directory under a given prefix
 //     (`LeftoverWorkspaces`);
 //   - how to say so to a human (`DescribeLeftovers`);
-//   - how to remove them THROUGH THE PRODUCT (`CleanLeftovers`) — close, then
-//     forget, through the daemon's CloseWorkspace and ForgetWorkspace, never
-//     by writing to the owner's database.
+//   - how to remove them THROUGH THE PRODUCT (`CleanLeftovers`) — finish
+//     each, as abandoned, through the daemon's FinishWorkspace, never by
+//     writing to the owner's database. A finished workspace's worktree is
+//     removed with the finish, and the daemon purges its record three days
+//     later (docs/protobuf-design/2026-12-14-finished-is-the-only-ending.md,
+//     P4): finishing is the one way a workspace ends, so nothing forgets one.
 //
 // NOTHING HERE EVER DELETES A ROW ITSELF. The registry is the daemon's, and a
 // harness that edited it directly would be repairing the evidence rather than
@@ -67,11 +70,10 @@ const leftoverPrefixEnv = "AGENT_REPL_REALTEST_LEFTOVER_PREFIX"
 // has to work out what to run.
 const LeftoverRemedy = "bin/realtest.sh --clean-leftovers"
 
-// leftoverCleanCeiling bounds how long one close or one forget may take to
-// show up in the registry.
+// leftoverCleanCeiling bounds how long one finish may take to show up in the
+// registry.
 //
-// It is wsActForgetCeiling's reasoning: the daemon answers a close and a
-// forget inside the call, and thirty seconds is generous past the snapshot
+// The daemon answers a finish inside the call, and thirty seconds is generous past the snapshot
 // this reads catching up under a slow sweep, without turning an unreachable
 // daemon into a run that hangs.
 //
@@ -85,13 +87,11 @@ var leftoverCleanCeiling = 30 * time.Second
 // A var for the same reason leftoverCleanCeiling is one.
 var leftoverPollInterval = 250 * time.Millisecond
 
-// LeftoverRow is one registry row naming a directory under the prefix, with
-// the one thing the removal path turns on: `Forget` refuses an OPEN workspace
-// (daemon/internal/workspace/forget.go), so a row's closed state decides
-// whether a close has to happen first.
+// LeftoverRow is one OPEN registry row naming a directory under the prefix:
+// the one kind the removal path still has to finish. A finished row is the
+// daemon's to purge, so it is no leftover.
 type LeftoverRow struct {
 	Workspace
-	Closed bool
 }
 
 // UnderDir reports whether dir lies at or beneath prefix.
@@ -149,27 +149,23 @@ func resolveThroughAncestor(p string) string {
 	}
 }
 
-// LeftoverWorkspaces returns every registry row, open or closed, whose
-// directory lies under prefix.
+// LeftoverWorkspaces returns every OPEN registry row whose directory lies
+// under prefix.
 //
-// CLOSED ROWS COUNT. A closed workspace is still a registry row naming a
-// deleted directory, it is still what the module's stale-registration warning
-// fires on, and it is still something the owner has to remove by hand. "Left
-// the state as it was found" admits no closed-row exception.
+// FINISHED ROWS DO NOT COUNT. Finishing is the one way a workspace ends: it
+// removes the worktree, and the daemon purges the finished record three days
+// later on its own (docs/protobuf-design/2026-12-14-finished-is-the-only-
+// ending.md, P3 and P4). A finished row is therefore the product's state as it
+// is meant to be, not a residue a realtest left behind; an open one is.
 func LeftoverWorkspaces(ctx context.Context, dbPath, prefix string) ([]LeftoverRow, error) {
-	open, closed, err := ReadWorkspaces(ctx, dbPath)
+	open, _, err := ReadWorkspaces(ctx, dbPath)
 	if err != nil {
 		return nil, fmt.Errorf("read the registry to look for rows under %s: %w", prefix, err)
 	}
 	var rows []LeftoverRow
 	for _, ws := range open {
 		if UnderDir(ws.Dir, prefix) {
-			rows = append(rows, LeftoverRow{Workspace: ws, Closed: false})
-		}
-	}
-	for _, ws := range closed {
-		if UnderDir(ws.Dir, prefix) {
-			rows = append(rows, LeftoverRow{Workspace: ws, Closed: true})
+			rows = append(rows, LeftoverRow{Workspace: ws})
 		}
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].ID < rows[j].ID })
@@ -177,20 +173,17 @@ func LeftoverWorkspaces(ctx context.Context, dbPath, prefix string) ([]LeftoverR
 }
 
 // DescribeLeftovers renders the rows the way every refusal reports them: one
-// line per row, naming the id, the name, the directory, whether that directory
-// still exists, and whether the row is open or closed.
+// line per row, naming the id, the name, the directory, and whether that
+// directory still exists. Every row is open.
 //
 // Whether the directory is still there is printed because it is the difference
 // between a row the owner might still want (its worktree is on disk) and a row
 // that can only ever produce the stale-registration warning.
 func DescribeLeftovers(prefix string, rows []LeftoverRow) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%d workspace row(s) in the registry name a directory under %s:\n", len(rows), prefix)
+	fmt.Fprintf(&b, "%d open workspace row(s) in the registry name a directory under %s:\n", len(rows), prefix)
 	for _, row := range rows {
 		state := "open"
-		if row.Closed {
-			state = "closed"
-		}
 		onDisk := "MISSING"
 		if info, err := os.Stat(row.Dir); err == nil && info.IsDir() {
 			onDisk = "on disk"
@@ -202,15 +195,14 @@ func DescribeLeftovers(prefix string, rows []LeftoverRow) string {
 
 // LeftoverVerbs are the daemon verbs a clean asks for.
 type LeftoverVerbs interface {
-	// Close closes the workspace, as the user.
-	Close(ctx context.Context, id string) error
-	// Forget removes the closed workspace's registry record.
-	Forget(ctx context.Context, id string) error
+	// Finish finishes the workspace as abandoned, as the user, without
+	// standing: its session stops and its worktree is removed.
+	Finish(ctx context.Context, id string) error
 }
 
 // DaemonVerbs is the LeftoverVerbs of the daemon serving STATEDIR: its own
-// CloseWorkspace and ForgetWorkspace rpcs, over the address its daemon.addr
-// advertises. They are the same doors the editor's close and forget take.
+// FinishWorkspace rpc, over the address its daemon.addr advertises. It is the
+// same door the editor's finish takes.
 func DaemonVerbs(stateDir string) LeftoverVerbs { return daemonVerbs{stateDir: stateDir} }
 
 type daemonVerbs struct{ stateDir string }
@@ -223,50 +215,32 @@ func (d daemonVerbs) client() (agentreplv1connect.AgentReplClient, error) {
 	return daemonStopClient(addr), nil
 }
 
-func (d daemonVerbs) Close(ctx context.Context, id string) error {
+func (d daemonVerbs) Finish(ctx context.Context, id string) error {
 	client, err := d.client()
 	if err != nil {
 		return err
 	}
-	resp, err := client.CloseWorkspace(ctx, connect.NewRequest(&agentreplv1.CloseWorkspaceRequest{
+	resp, err := client.FinishWorkspace(ctx, connect.NewRequest(&agentreplv1.FinishWorkspaceRequest{
 		Workspace: &workspacev1.WorkspaceRef{Id: id},
 		Requester: &agentreplv1.WorkspaceRequester{Asker: &agentreplv1.WorkspaceRequester_User{User: &agentreplv1.WorkspaceRequesterUser{}}},
+		Outcome:   &agentreplv1.FinishWorkspaceRequest_Abandoned{Abandoned: &agentreplv1.FinishWorkspaceAbandoned{}},
 	}))
 	if err != nil {
-		return fmt.Errorf("CloseWorkspace %s: %w", id, err)
+		return fmt.Errorf("FinishWorkspace %s: %w", id, err)
 	}
 	if refused := resp.Msg.GetError(); refused != nil {
-		return fmt.Errorf("the daemon refused to close %s: %v", id, refused)
+		return fmt.Errorf("the daemon refused to finish %s: %v", id, refused)
 	}
 	return nil
 }
 
-func (d daemonVerbs) Forget(ctx context.Context, id string) error {
-	client, err := d.client()
-	if err != nil {
-		return err
-	}
-	resp, err := client.ForgetWorkspace(ctx, connect.NewRequest(&agentreplv1.ForgetWorkspaceRequest{Workspace: &workspacev1.WorkspaceRef{Id: id}}))
-	if err != nil {
-		return fmt.Errorf("ForgetWorkspace %s: %w", id, err)
-	}
-	if refused := resp.Msg.GetError(); refused != nil {
-		return fmt.Errorf("the daemon refused to forget %s: %v", id, refused)
-	}
-	return nil
-}
-
-// CleanLeftovers removes every row under prefix THROUGH THE DAEMON and answers
-// what survived.
-//
-// CLOSE, THEN FORGET, IN THAT ORDER, per row: `Forget` refuses an open
-// workspace, so a row that is still open is closed first and the close is
-// waited for in the registry before the forget is even requested.
+// CleanLeftovers finishes every open row under prefix THROUGH THE DAEMON, as
+// abandoned, and answers what is still open.
 //
 // It reports progress through `log` rather than through a testing.T, because
 // its callers are a test, a sweep-end hook and an operator command, and only
 // one of those has a T. An error answer is reserved for "the registry could
-// not be read at all"; a row the daemon declined to forget is not an error but
+// not be read at all"; a row the daemon declined to finish is not an error but
 // a SURVIVOR, returned so the caller can fail on it with the evidence in hand.
 func CleanLeftovers(ctx context.Context, dbPath string, verbs LeftoverVerbs, prefix string, log func(string)) ([]LeftoverRow, error) {
 	if log == nil {
@@ -279,33 +253,18 @@ func CleanLeftovers(ctx context.Context, dbPath string, verbs LeftoverVerbs, pre
 	if len(rows) == 0 {
 		return nil, nil
 	}
-	log(fmt.Sprintf("removing %d leftover workspace row(s) under %s through the daemon", len(rows), prefix))
+	log(fmt.Sprintf("finishing %d leftover open workspace row(s) under %s through the daemon", len(rows), prefix))
 
 	for _, row := range rows {
-		if !row.Closed {
-			if err := verbs.Close(ctx, row.ID); err != nil {
-				log(fmt.Sprintf("could not have the daemon close %s (%s): %v", row.ID, row.Name, err))
-				continue
-			}
-			log(fmt.Sprintf("the daemon closed %s (%s)", row.ID, row.Name))
-			if !pollUntil(ctx, leftoverCleanCeiling, leftoverPollInterval, func() bool {
-				return leftoverRowIsClosed(ctx, dbPath, row.ID)
-			}) {
-				log(fmt.Sprintf("%s (%s) did not read back closed within %s, so no forget was requested for it: "+
-					"forget refuses an open workspace", row.ID, row.Name, leftoverCleanCeiling))
-				continue
-			}
-		}
-		if err := verbs.Forget(ctx, row.ID); err != nil {
-			log(fmt.Sprintf("could not have the daemon forget %s (%s): %v", row.ID, row.Name, err))
+		if err := verbs.Finish(ctx, row.ID); err != nil {
+			log(fmt.Sprintf("could not have the daemon finish %s (%s): %v", row.ID, row.Name, err))
 			continue
 		}
-		log(fmt.Sprintf("the daemon forgot %s (%s)", row.ID, row.Name))
+		log(fmt.Sprintf("the daemon finished %s (%s)", row.ID, row.Name))
 		if !pollUntil(ctx, leftoverCleanCeiling, leftoverPollInterval, func() bool {
-			return !leftoverRowExists(ctx, dbPath, row.ID)
+			return leftoverRowIsFinished(ctx, dbPath, row.ID)
 		}) {
-			log(fmt.Sprintf("%s (%s) is still in the registry %s after the forget was requested",
-				row.ID, row.Name, leftoverCleanCeiling))
+			log(fmt.Sprintf("%s (%s) did not read back finished within %s", row.ID, row.Name, leftoverCleanCeiling))
 		}
 	}
 
@@ -316,39 +275,21 @@ func CleanLeftovers(ctx context.Context, dbPath string, verbs LeftoverVerbs, pre
 	return remaining, nil
 }
 
-// leftoverRowIsClosed answers whether the registry now holds id as closed. A
-// read that fails answers false rather than propagating: the caller is polling,
-// and a transient snapshot failure is a reason to look again, not a verdict.
-func leftoverRowIsClosed(ctx context.Context, dbPath, id string) bool {
-	_, closed, err := ReadWorkspaces(ctx, dbPath)
+// leftoverRowIsFinished answers whether the registry now holds id as finished,
+// or no longer holds it at all. A read that fails answers false rather than
+// propagating: the caller is polling, and a transient snapshot failure is a
+// reason to look again, not a verdict.
+func leftoverRowIsFinished(ctx context.Context, dbPath, id string) bool {
+	open, _, err := ReadWorkspaces(ctx, dbPath)
 	if err != nil {
 		return false
 	}
-	for _, ws := range closed {
+	for _, ws := range open {
 		if ws.ID == id {
-			return true
+			return false
 		}
 	}
-	return false
-}
-
-// leftoverRowExists answers whether the registry still holds id at all, open or
-// closed. A read that fails answers TRUE — the opposite default to
-// leftoverRowIsClosed, and deliberately so: this one gates "the row is gone",
-// and a failed read must never be reported as a removal.
-func leftoverRowExists(ctx context.Context, dbPath, id string) bool {
-	open, closed, err := ReadWorkspaces(ctx, dbPath)
-	if err != nil {
-		return true
-	}
-	for _, list := range [][]Workspace{open, closed} {
-		for _, ws := range list {
-			if ws.ID == id {
-				return true
-			}
-		}
-	}
-	return false
+	return true
 }
 
 // pollUntil re-reads a predicate until it holds or the ceiling expires, and

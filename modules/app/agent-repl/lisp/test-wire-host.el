@@ -555,10 +555,10 @@ A hand-rolled copy of either would drift from the shared shape and fail here."
                              (concat "{\"mentionTargets\":{\"targets\":["
                                      "{\"name\":{\"text\":\"beta\"},\"workspace\":{\"id\":\"b\",\"dir\":\"/w/b\"},"
                                      "\"open\":{},\"repository\":{\"name\":\"doom\"}},"
-                                     "{\"name\":{\"text\":\"alpha\"},\"workspace\":{\"id\":\"a\",\"dir\":\"/w/a\"},\"closed\":{}}]}}"))
+                                     "{\"name\":{\"text\":\"alpha\"},\"workspace\":{\"id\":\"a\",\"dir\":\"/w/a\"},\"finished\":{}}]}}"))
                             :value)
                  '((:name "beta" :workspace (:id "b" :dir "/w/b") :standing (:arm :open :value nil) :repository "doom")
-                   (:name "alpha" :workspace (:id "a" :dir "/w/a") :standing (:arm :closed :value nil) :repository nil)))))
+                   (:name "alpha" :workspace (:id "a" :dir "/w/a") :standing (:arm :finished :value nil) :repository nil)))))
 
 (ert-deftest agent-repl-test-wire-host-mention-targets-absent-list-is-empty ()
   "A set with no targets decodes to the empty list, protojson's omitted field."
@@ -599,11 +599,18 @@ A hand-rolled copy of either would drift from the shared shape and fail here."
                  '("WorkspaceMentionTarget" standing "oneof is unset"))))
 
 (ert-deftest agent-repl-test-wire-host-mention-target-both-standings-is-a-breach ()
-  "A target stating both open and closed is a contract breach."
+  "A target stating both open and finished is a contract breach."
   (should (equal (agent-repl-test-wire-host--breach
                   #'agent-repl-wire-decode-workspace-mention-target
-                  "{\"name\":{\"text\":\"a\"},\"workspace\":{\"id\":\"1\",\"dir\":\"/w/1\"},\"open\":{},\"closed\":{}}")
+                  "{\"name\":{\"text\":\"a\"},\"workspace\":{\"id\":\"1\",\"dir\":\"/w/1\"},\"open\":{},\"finished\":{}}")
                  '("WorkspaceMentionTarget" standing "oneof has more than one arm set"))))
+
+(ert-deftest agent-repl-test-wire-host-mention-target-renamed-closed-standing-is-a-breach ()
+  "A target's `closed' standing is `finished' now: the old key is an unknown field."
+  (should (equal (agent-repl-test-wire-host--breach
+                  #'agent-repl-wire-decode-workspace-mention-target
+                  "{\"name\":{\"text\":\"a\"},\"workspace\":{\"id\":\"1\",\"dir\":\"/w/1\"},\"closed\":{}}")
+                 '("WorkspaceMentionTarget" closed "unknown field"))))
 
 (ert-deftest agent-repl-test-wire-host-mention-target-an-unknown-field-is-a-breach ()
   "A field the target does not declare is a contract breach."
@@ -1843,7 +1850,7 @@ OpenTabs streams."
 (defconst agent-repl-test-wire-host--row-json
   (concat "{\"workspace\":{\"workspace\":{\"id\":\"w1\",\"dir\":\"/t/w1\"}},"
           "\"name\":{\"text\":\"one\"},"
-          "\"current\":{},\"when\":{\"noTurnRunning\":{}},\"detail\":{},\"closed\":{},"
+          "\"current\":{},\"when\":{\"noTurnRunning\":{}},\"detail\":{},\"finished\":{},"
           "\"availability\":{\"available\":{}},\"click\":{\"select\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"ready\":{},"
           "\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}}}")
   "A minimal valid RosterRow for workspace w1.")
@@ -2303,9 +2310,9 @@ address the workspace registers at."
   "RegisterWorkspaceError's `parent_not_open' arm decodes its parent and state."
   (should (equal (agent-repl-test-wire-host--decode
                   #'agent-repl-wire-decode-register-workspace-error
-                  "{\"parentNotOpen\":{\"parent\":{\"id\":\"p\",\"dir\":\"/w/p\"},\"closed\":{}}}")
+                  "{\"parentNotOpen\":{\"parent\":{\"id\":\"p\",\"dir\":\"/w/p\"},\"finished\":{}}}")
                  '(:cause (:arm :parent-not-open
-                           :value (:parent (:id "p" :dir "/w/p") :state (:arm :closed :value nil)))))))
+                           :value (:parent (:id "p" :dir "/w/p") :state (:arm :finished :value nil)))))))
 
 (ert-deftest agent-repl-test-wire-host-select-error-unknown-workspace-arm ()
   "SelectWorkspaceError's `unknown_workspace' arm decodes with everything it
@@ -2730,25 +2737,11 @@ replaces it."
                          :value (list :op-id "op-k"
                                       :event (list :arm :kill :value (cadr case))))))))
 
-(ert-deftest agent-repl-test-wire-host-mutation-progress-nuke-ends ()
-  "An accepted nuke's end decodes, its git refusal as the typed arm."
-  (let* ((decoded (agent-repl-test-wire-host--decode
-                   #'agent-repl-wire-decode-watch-daemon-response
-                   (concat "{\"mutationProgress\":{\"opId\":\"op-n\",\"nuke\":"
-                           "{\"failed\":{\"refusal\":{\"gitFailed\":{\"detail\":\"locked\"}}}}}}")))
-         (step (plist-get (plist-get (plist-get decoded :value) :event) :value))
-         (cause (plist-get step :value)))
-    (should (eq (plist-get step :arm) :failed))
-    (should (eq (plist-get cause :arm) :refusal))
-    (should (eq (plist-get (plist-get (plist-get cause :value) :cause) :arm) :git-failed))))
-
-(ert-deftest agent-repl-test-wire-host-mutation-progress-nuke-succeeded ()
-  "An accepted nuke's success decodes to the empty succeeded arm."
-  (should (equal (agent-repl-test-wire-host--decode
-                  #'agent-repl-wire-decode-watch-daemon-response
-                  "{\"mutationProgress\":{\"opId\":\"op-n\",\"nuke\":{\"succeeded\":{}}}}")
-                 '(:arm :mutation-progress
-                   :value (:op-id "op-n" :event (:arm :nuke :value (:arm :succeeded :value nil)))))))
+(ert-deftest agent-repl-test-wire-host-mutation-progress-nuke-is-retired ()
+  "The retired nuke event is refused, never decoded: the nuke left the contract."
+  (should-error (agent-repl-test-wire-host--decode
+                 #'agent-repl-wire-decode-watch-daemon-response
+                 "{\"mutationProgress\":{\"opId\":\"op-n\",\"nuke\":{\"succeeded\":{}}}}")))
 
 (ert-deftest agent-repl-test-wire-host-mutation-progress-failed-refusal ()
   "A failed push with a typed refusal decodes to the CreateWorkspaceError arm."
@@ -2823,11 +2816,16 @@ replaces it."
   (should-error (agent-repl-test-wire-host--decode
                  #'agent-repl-wire-decode-workspace-open-stage "{\"reviving\":{}}")))
 
-(ert-deftest agent-repl-test-wire-host-open-stage-clearing-closed ()
-  "The conditional clearing_closed arm decodes to `:clearing-closed'."
+(ert-deftest agent-repl-test-wire-host-open-stage-clearing-finished ()
+  "The conditional clearing_finished arm decodes to `:clearing-finished'."
   (should (eq (agent-repl-test-wire-host--decode
-               #'agent-repl-wire-decode-workspace-open-stage "{\"clearingClosed\":{}}")
-              :clearing-closed)))
+               #'agent-repl-wire-decode-workspace-open-stage "{\"clearingFinished\":{}}")
+              :clearing-finished)))
+
+(ert-deftest agent-repl-test-wire-host-open-stage-clearing-closed-is-retired ()
+  "The renamed clearing_closed arm is refused, never decoded."
+  (should-error (agent-repl-test-wire-host--decode
+                 #'agent-repl-wire-decode-workspace-open-stage "{\"clearingClosed\":{}}")))
 
 (ert-deftest agent-repl-test-wire-host-open-stage-checking-build ()
   "The checking_build arm decodes to `:checking-build'."

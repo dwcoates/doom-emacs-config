@@ -3879,7 +3879,7 @@ while it stayed open for the deploy, and its records warned stale-registration."
     (agent-repl-test--with-gone-workspace "class-landed-ws"
       (cl-letf (((symbol-function 'agent-repl-roster-row-for-ws)
                  (lambda (_ws) (list :status (list :arm :inactive :value nil)
-                                     :closed (list :closed nil)
+                                     :finished (list :finished nil)
                                      :when (list :arm :merged :value (list :at-ms 1000))))))
         ;; Act / Assert
         (should (eq (agent-repl--central-log-fallback-class "class-landed-ws")
@@ -3890,7 +3890,7 @@ while it stayed open for the deploy, and its records warned stale-registration."
   (agent-repl-test--with-clean-state
     (cl-letf (((symbol-function 'agent-repl-roster-row-for-ws)
                (lambda (_ws) (list :status (list :arm :inactive :value nil)
-                                   :closed (list :closed nil)
+                                   :finished (list :finished nil)
                                    :when (list :arm :merged :value (list :at-ms 1000))))))
       ;; Act / Assert
       (should (agent-repl--log-workspace-detached-p "class-landed-ws")))))
@@ -3930,7 +3930,7 @@ while it stayed open for the deploy, and its records warned stale-registration."
     (agent-repl-test--with-gone-workspace "class-closed-ws"
       (cl-letf (((symbol-function 'agent-repl-roster-row-for-ws)
                  (lambda (_ws) (list :status (list :arm :ready :value nil)
-                                     :closed (list :closed t)))))
+                                     :finished (list :finished t)))))
         ;; Act / Assert
         (should (eq (agent-repl--central-log-fallback-class "class-closed-ws")
                     'merge-departure))))))
@@ -3952,7 +3952,7 @@ while it stayed open for the deploy, and its records warned stale-registration."
     (agent-repl-test--with-gone-workspace "class-idle-ws"
       (cl-letf (((symbol-function 'agent-repl-roster-row-for-ws)
                  (lambda (_ws) (list :status (list :arm :ready :value nil)
-                                     :closed (list :closed nil))))
+                                     :finished (list :finished nil))))
                 ((symbol-function 'agent-repl-host--live-composer-arm)
                  (lambda (_ws) :open)))
         ;; Act / Assert

@@ -61,7 +61,6 @@
 (declare-function agent-repl-wire-decode-create-workspace-error "wire-verbs")
 (declare-function agent-repl-wire-decode-create-workspace-waiting-for-network "wire-verbs")
 (declare-function agent-repl-wire-decode-create-workspace-waiting-for-requester-turn "wire-verbs")
-(declare-function agent-repl-wire-decode-nuke-workspace-error "wire-verbs")
 (declare-function agent-repl-wire-decode-daemon-fault "wire-verbs")
 (declare-function agent-repl-wire-decode-persistent-wifi-state "wire-verbs")
 (declare-function agent-repl-wire--raw "wire-common")
@@ -737,12 +736,12 @@ their slash, CHANNELS without their hash."
 The plist is (:name NAME :workspace WORKSPACE :standing STANDING
 :repository REPOSITORY).  NAME is the name string, WORKSPACE its
 `WorkspaceRef' plist, STANDING the oneof `(:arm ARM :value nil)' whose ARM
-is `:open' or `:closed' (closed within the daemon's recent window; never
-unset), and REPOSITORY the repository's name string, or nil when the daemon
-stated none."
+is `:open' or `:finished' (finished within the daemon's recent
+window; never unset), and REPOSITORY the repository's name string, or
+nil when the daemon stated none."
   (let* ((message "WorkspaceMentionTarget")
          (object (agent-repl-wire--object message value)))
-    (agent-repl-wire--check-keys "WorkspaceMentionTarget" object '(name workspace open closed repository))
+    (agent-repl-wire--check-keys "WorkspaceMentionTarget" object '(name workspace open finished repository))
     (agent-repl-wire--decoded
      message
      (list :name (agent-repl-wire--decode-message
@@ -752,7 +751,7 @@ stated none."
            :standing (agent-repl-wire--decode-oneof
                       message 'standing object
                       `((open :open ,(lambda (v) (agent-repl-wire--decode-empty "WorkspaceMentionTargetOpen" v)))
-                        (closed :closed ,(lambda (v) (agent-repl-wire--decode-empty "WorkspaceMentionTargetClosed" v)))))
+                        (finished :finished ,(lambda (v) (agent-repl-wire--decode-empty "WorkspaceMentionTargetFinished" v)))))
            :repository (agent-repl-wire--decode-optional-message
                         message 'repository object
                         #'agent-repl-wire-decode-workspace-mention-repository)))))
@@ -2235,9 +2234,9 @@ misread."
   "Decode VALUE as the empty `WorkspaceOpenStageStartingSession'."
   (agent-repl-wire--decode-empty "WorkspaceOpenStageStartingSession" value))
 
-(defun agent-repl-wire-decode-workspace-open-stage-clearing-closed (value)
-  "Decode VALUE as the empty `WorkspaceOpenStageClearingClosed'."
-  (agent-repl-wire--decode-empty "WorkspaceOpenStageClearingClosed" value))
+(defun agent-repl-wire-decode-workspace-open-stage-clearing-finished (value)
+  "Decode VALUE as the empty `WorkspaceOpenStageClearingFinished'."
+  (agent-repl-wire--decode-empty "WorkspaceOpenStageClearingFinished" value))
 
 (defun agent-repl-wire-decode-workspace-open-stage-checking-build (value)
   "Decode VALUE as the empty `WorkspaceOpenStageCheckingBuild'."
@@ -2251,14 +2250,14 @@ misread."
   "Decode `WorkspaceOpenStage' from VALUE into the stage keyword.
 THE SET ARM IS THE STAGE, and every arm is an empty message, so the
 keyword is the whole fact: `:checking-worktree', `:restoring-worktree',
-`:starting-session', `:clearing-closed' or
+`:starting-session', `:clearing-finished' or
 `:checking-build'.  An arm this codec does not hold is refused as an
 unknown field by the key check -- logged at ERROR and signalled, never a
 stage guessed at or dropped -- and an unset oneof is refused likewise."
   (let ((object (agent-repl-wire--object "WorkspaceOpenStage" value)))
     (agent-repl-wire--check-keys "WorkspaceOpenStage" object
                                  '(checkingWorktree restoringWorktree startingSession
-                                   clearingClosed checkingBuild))
+                                   clearingFinished checkingBuild))
     (agent-repl-wire--decoded
      "WorkspaceOpenStage"
      (plist-get
@@ -2268,8 +2267,8 @@ stage guessed at or dropped -- and an unset oneof is refused likewise."
                            agent-repl-wire-decode-workspace-open-stage-checking-worktree)
          (startingSession :starting-session
                           agent-repl-wire-decode-workspace-open-stage-starting-session)
-         (clearingClosed :clearing-closed
-                         agent-repl-wire-decode-workspace-open-stage-clearing-closed)
+         (clearingFinished :clearing-finished
+                           agent-repl-wire-decode-workspace-open-stage-clearing-finished)
          (checkingBuild :checking-build
                         agent-repl-wire-decode-workspace-open-stage-checking-build)
          (restoringWorktree :restoring-worktree
@@ -2316,35 +2315,6 @@ THE ARM IS THE END of an accepted kill: `succeeded' or `failed'."
      '((succeeded :succeeded agent-repl-wire-decode-workspace-kill-succeeded)
        (failed :failed agent-repl-wire-decode-workspace-kill-failed)))))
 
-(defun agent-repl-wire-decode-workspace-nuke-succeeded (value)
-  "Decode VALUE as the empty `WorkspaceNukeSucceeded'."
-  (agent-repl-wire--decode-empty "WorkspaceNukeSucceeded" value))
-
-(defun agent-repl-wire-decode-workspace-nuke-failed-refusal (value)
-  "Decode `WorkspaceNukeFailed''s `refusal' arm — a NukeWorkspaceError."
-  (agent-repl-wire-decode-nuke-workspace-error value))
-
-(defun agent-repl-wire-decode-workspace-nuke-failed (value)
-  "Decode `WorkspaceNukeFailed' from VALUE into `(:arm ARM :value V)'.
-THE ARM IS THE KIND OF FAILURE: a typed `refusal' (after the ack, only
-`git_failed') or an `internal' sentence."
-  (let ((object (agent-repl-wire--object "WorkspaceNukeFailed" value)))
-    (agent-repl-wire--check-keys "WorkspaceNukeFailed" object '(refusal internal))
-    (agent-repl-wire--decode-oneof
-     "WorkspaceNukeFailed" 'cause object
-     '((refusal :refusal agent-repl-wire-decode-workspace-nuke-failed-refusal)
-       (internal :internal identity)))))
-
-(defun agent-repl-wire-decode-workspace-nuke-progress (value)
-  "Decode `WorkspaceNukeProgress' from VALUE into `(:arm STEP :value V)'.
-THE ARM IS THE END of an accepted nuke: `succeeded' or `failed'."
-  (let ((object (agent-repl-wire--object "WorkspaceNukeProgress" value)))
-    (agent-repl-wire--check-keys "WorkspaceNukeProgress" object '(succeeded failed))
-    (agent-repl-wire--decode-oneof
-     "WorkspaceNukeProgress" 'step object
-     '((succeeded :succeeded agent-repl-wire-decode-workspace-nuke-succeeded)
-       (failed :failed agent-repl-wire-decode-workspace-nuke-failed)))))
-
 (defun agent-repl-wire-decode-workspace-mutation-progress-create (value)
   "Decode `WorkspaceMutationProgress''s `create' event arm from VALUE."
   (agent-repl-wire-decode-workspace-create-progress value))
@@ -2357,17 +2327,13 @@ THE ARM IS THE END of an accepted nuke: `succeeded' or `failed'."
   "Decode `WorkspaceMutationProgress''s `kill' event arm from VALUE."
   (agent-repl-wire-decode-workspace-kill-progress value))
 
-(defun agent-repl-wire-decode-workspace-mutation-progress-nuke (value)
-  "Decode `WorkspaceMutationProgress''s `nuke' event arm from VALUE."
-  (agent-repl-wire-decode-workspace-nuke-progress value))
-
 (defun agent-repl-wire-decode-workspace-mutation-progress (value)
   "Decode `WorkspaceMutationProgress' from VALUE.
 Returns `(:op-id ID :event (:arm ARM :value V))'.  THE OP ID IS THE
 CORRELATION KEY: a client matches this push to the operation it issued by
 it, and drops any it does not recognize."
   (let ((object (agent-repl-wire--object "WorkspaceMutationProgress" value)))
-    (agent-repl-wire--check-keys "WorkspaceMutationProgress" object '(opId create open kill nuke))
+    (agent-repl-wire--check-keys "WorkspaceMutationProgress" object '(opId create open kill))
     (agent-repl-wire--decoded
      "WorkspaceMutationProgress"
      (list :op-id (agent-repl-wire--decode-string "WorkspaceMutationProgress" 'opId object)
@@ -2378,9 +2344,7 @@ it, and drops any it does not recognize."
                      (open :open
                            agent-repl-wire-decode-workspace-mutation-progress-open)
                      (kill :kill
-                           agent-repl-wire-decode-workspace-mutation-progress-kill)
-                     (nuke :nuke
-                           agent-repl-wire-decode-workspace-mutation-progress-nuke)))))))
+                           agent-repl-wire-decode-workspace-mutation-progress-kill)))))))
 
 (defun agent-repl-wire-decode-daemon-standing-fault-fault (value)
   "Decode `DaemonStandingFault''s `fault' field VALUE as a `DaemonFault'.

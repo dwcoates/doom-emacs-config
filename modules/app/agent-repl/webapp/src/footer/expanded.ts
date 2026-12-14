@@ -34,7 +34,7 @@
  * screen, animated off the shared ticker.
  */
 import { armButtonRole, createControl } from "../control.js";
-import { closeWorkspaceCall, fireVerb } from "../sidebar/verbs.js";
+import { drawFinishChoice } from "../sidebar/verbs.js";
 import type { WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import type {
   FooterAgentRow,
@@ -1014,7 +1014,7 @@ const CHILD_JUMP: JumpSite = {
 /** What differs between a child's row and a subscription's, which is otherwise the same row. */
 interface ChildRowKind {
   readonly jump: JumpSite;
-  /** Whether the row's trailing X closes the workspace: a child's, never a followed workspace's. */
+  /** Whether the row's trailing X finishes the workspace: a child's, never a followed workspace's. */
   readonly closable: boolean;
 }
 
@@ -1072,7 +1072,7 @@ export function drawFooterExpandedChildren(
  * icon and the name's color are the child's sidebar row's (owner request,
  * 2026-12-02): the one status mark (`drawStatusMark`) and the sidebar's own
  * name ink (`statusNameTone`), drawn from `FooterChildRow.mark`. A followed
- * workspace that has merged or closed has no mark: no icon, and its name in
+ * workspace that has merged or finished has no mark: no icon, and its name in
  * the muted grey. One row tall: the child's turn activity is not drawn
  * here (owner ruling, 2026-12-01), so the summary column is the only words
  * the row carries beside the name.
@@ -1115,21 +1115,30 @@ export function drawFooterChildRow(
 }
 
 /**
- * The row's trailing X (owner request, 2026-11-30): closes the child exactly
- * as the sidebar's Close verb does, and never also selects it.
+ * The row's trailing X (owner request, 2026-11-30): finishes the child exactly
+ * as the sidebar's Finish verb does, asking the same delivered-or-abandoned
+ * choice, and never also selects it.
  */
 export function drawFooterChildRowClose(target: WorkspaceRef, deps: ExpandedDeps): HTMLElement {
+  // The row's trailing CELL holds the X and, revealed under it, the choice.
+  const cell = document.createElement("span");
+  cell.className = "footer-row-close";
   const button = createControl();
-  button.className = "footer-row-close";
+  button.className = "footer-row-close-x";
   button.textContent = "✕";
-  button.title = "Close this workspace";
-  button.setAttribute("aria-label", "Close this workspace");
+  button.title = "Finish this workspace";
+  button.setAttribute("aria-label", "Finish this workspace");
+  const choice = drawFinishChoice(deps, target, "workspace");
+  choice.hidden = true;
   button.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();
-    void fireVerb(button, closeWorkspaceCall(deps, target));
+    choice.hidden = !choice.hidden;
   });
-  return button;
+  // A click inside the choice is never the row's jump.
+  choice.addEventListener("click", (event) => event.stopPropagation());
+  cell.append(button, choice);
+  return cell;
 }
 
 /**

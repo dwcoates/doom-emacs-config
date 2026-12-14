@@ -6,7 +6,7 @@
  * rule this file exists to hold, plus the three shapes a refusal can take:
  *
  *   - a TYPED arm (SubmitPrompt.merging, Interrupt.confirm_required,
- *     CloseWorkspace.blocked) drawn with its own words,
+ *     FinishWorkspace.blocked) drawn with its own words,
  *   - an EMPTY error message, which most methods still are today: the client
  *     has nothing to say but the rpc's name, and must say that rather than
  *     nothing,
@@ -22,7 +22,7 @@ import { create } from "@bufbuild/protobuf";
 import { AdoptWebWorkspaceResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_adopt_web_workspace_pb";
 import { SubmitPromptResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_submit_prompt_pb";
 import { InterruptResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_interrupt_pb";
-import { CloseWorkspaceResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_close_workspace_pb";
+import { FinishWorkspaceResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_finish_workspace_pb";
 import { SetModelResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_set_model_pb";
 import { AnswerPermissionResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_answer_permission_pb";
 import { UpdateHeldPromptResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_held_prompt_pb";
@@ -267,20 +267,20 @@ describe("Interrupt refused for confirmation", () => {
   });
 });
 
-describe("CloseWorkspace refused as blocked", () => {
+describe("a delivered FinishWorkspace refused as blocked", () => {
   it("draws the refusal at the sidebar's own control", async () => {
     // Arrange
     harness = await startHarness({
       arrange: (fake) => fake.setRoster(roster({ rows: [rosterRow({ id: WORKSPACE_ID })] })),
     });
     harness.fake.answer(
-      "closeWorkspace",
-      create(CloseWorkspaceResponseSchema, {
+      "finishWorkspace",
+      create(FinishWorkspaceResponseSchema, {
         result: { case: "error", value: { cause: { case: "blocked", value: {} } } },
       }),
     );
     // Act
-    await harness.click(`[data-roster-row="${WORKSPACE_ID}"] [data-verb="close"]`);
+    await harness.click(`[data-roster-row="${WORKSPACE_ID}"] [data-verb="finish"][data-outcome="delivered"]`);
     // Assert
     expect(
       harness.$(`[data-roster-row="${WORKSPACE_ID}"] .refusal[data-arm]`)?.dataset.arm,
@@ -293,13 +293,13 @@ describe("CloseWorkspace refused as blocked", () => {
       arrange: (fake) => fake.setRoster(roster({ rows: [rosterRow({ id: WORKSPACE_ID })] })),
     });
     harness.fake.answer(
-      "closeWorkspace",
-      create(CloseWorkspaceResponseSchema, {
+      "finishWorkspace",
+      create(FinishWorkspaceResponseSchema, {
         result: { case: "error", value: { cause: { case: "blocked", value: {} } } },
       }),
     );
     // Act
-    await harness.click(`[data-roster-row="${WORKSPACE_ID}"] [data-verb="close"]`);
+    await harness.click(`[data-roster-row="${WORKSPACE_ID}"] [data-verb="finish"][data-outcome="delivered"]`);
     // Assert
     expect(harness.$(`[data-roster-row="${WORKSPACE_ID}"]`)).not.toBeNull();
   });
@@ -628,13 +628,6 @@ const REFUSAL_SITES: RefusalSite[] = [
     arrange: (h) => h.fake.pushRow(WORKSPACE_ID, ROOT_FEED, mergeQueueOfferRow()),
   },
   {
-    name: "CloseWorkspace",
-    rpc: "closeWorkspace",
-    click: `[data-roster-row="${WORKSPACE_ID}"] [data-verb="close"]`,
-    site: `[data-roster-row="${WORKSPACE_ID}"]`,
-    arrange: (h) => h.fake.setRoster(roster({ rows: [rosterRow({ id: WORKSPACE_ID })] })),
-  },
-  {
     name: "KillWorkspace",
     rpc: "killWorkspace",
     click: `[data-roster-row="${WORKSPACE_ID}"] [data-verb="kill"]`,
@@ -642,16 +635,16 @@ const REFUSAL_SITES: RefusalSite[] = [
     arrange: (h) => h.fake.setRoster(roster({ rows: [rosterRow({ id: WORKSPACE_ID })] })),
   },
   {
-    name: "NukeWorkspace",
-    rpc: "nukeWorkspace",
-    click: `[data-roster-row="${WORKSPACE_ID}"] [data-verb="nuke"]`,
+    name: "FinishWorkspace (land)",
+    rpc: "finishWorkspace",
+    click: `[data-roster-row="${WORKSPACE_ID}"] [data-verb="land"]`,
     site: `[data-roster-row="${WORKSPACE_ID}"]`,
     arrange: (h) => h.fake.setRoster(roster({ rows: [rosterRow({ id: WORKSPACE_ID })] })),
   },
   {
-    name: "FinishWorkspace",
+    name: "FinishWorkspace (delivered)",
     rpc: "finishWorkspace",
-    click: `[data-roster-row="${WORKSPACE_ID}"] [data-verb="finish"]`,
+    click: `[data-roster-row="${WORKSPACE_ID}"] [data-verb="finish"][data-outcome="delivered"]`,
     site: `[data-roster-row="${WORKSPACE_ID}"]`,
     arrange: (h) => h.fake.setRoster(roster({ rows: [rosterRow({ id: WORKSPACE_ID })] })),
   },
@@ -820,9 +813,7 @@ async function provoke(testCase: RefusalSite, arm: string): Promise<Harness> {
  * workspace (or waited out), and never drawn as a refusal at the control.
  */
 const SIDEBAR_VERB_RPCS: ReadonlySet<string> = new Set([
-  "closeWorkspace",
   "killWorkspace",
-  "nukeWorkspace",
   "finishWorkspace",
   "restartWorkspace",
   "openWorkspace",

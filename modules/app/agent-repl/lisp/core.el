@@ -1488,8 +1488,8 @@ otherwise the record is a routing invariant violation.")
 (defvar agent-repl--departed-log-workspaces (make-hash-table :test #'equal)
   "Names of workspaces whose departure THIS EDITOR ordered.
 
-A workspace does not leave all at once.  The editor asks for the nuke, the
-daemon removes the worktree and answers, and only then are the tab, the
+A workspace does not leave all at once.  The editor asks for the finish,
+the daemon removes the worktree and answers, and only then are the tab, the
 streams, the buffers and finally the registry row taken down.  Records go on
 being written for the whole of that window — a roster reconcile, a stream
 cancellation, a panel switch — and each of them is attributed to a workspace
@@ -1543,7 +1543,7 @@ announcement, and the same popup, as any other."
 
 (declare-function agent-repl-roster-row-for-ws "agent-repl-roster" (ws))
 (declare-function agent-repl-roster-row-status "agent-repl-roster" (row))
-(declare-function agent-repl-roster-row-closed-p "agent-repl-roster" (row))
+(declare-function agent-repl-roster-row-finished-p "agent-repl-roster" (row))
 (declare-function agent-repl-roster-row-merged-at "agent-repl-roster" (row))
 (declare-function agent-repl-host--live-composer-arm "agent-repl-host" (ws))
 
@@ -1552,12 +1552,12 @@ announcement, and the same popup, as any other."
 A merge that lands closes its workspace and removes its worktree, and it
 may have been asked for anywhere -- this editor, the webapp's sidebar, an
 agent's command file.  Its removal therefore reaches this editor as a
-directory that is simply gone, ahead of the roster push that closes the
+directory that is simply gone, ahead of the roster push that finishes the
 row (measured 2026-10-06: worktree removed at .325, a record at .340 found
-it gone, the closed row arrived at .383).  What the daemon HAS already
+it gone, the finished row arrived at .383).  What the daemon HAS already
 said by then is that the merge is under way: WS's roster row is `:merging'
 or `:merged' from the merge's admission on, its host composer is
-`:merging', and the closed row follows.  Any of those makes the missing
+`:merging', and the finished row follows.  Any of those makes the missing
 directory the merge's own work.  Read through roster.el and host.el only
 when they are loaded; core.el is below both.
 
@@ -1574,7 +1574,7 @@ read `:inactive', and a page-unload record 40s later was announced as a
            (let ((row (agent-repl-roster-row-for-ws ws)))
              (and row
                   (or (memq (agent-repl-roster-row-status row) '(:merging :merged))
-                      (agent-repl-roster-row-closed-p row)
+                      (agent-repl-roster-row-finished-p row)
                       (and (fboundp 'agent-repl-roster-row-merged-at)
                            (agent-repl-roster-row-merged-at row)))
                   t)))
@@ -2339,8 +2339,8 @@ the daemon ages its own."
 (declare-function agent-repl-roster-merged-entries "roster" (conn on-entries on-failure))
 
 (defun agent-repl--roster-workspace-dirs ()
-  "Return every workspace directory the last roster push names, CLOSED included.
-Nil before the first push.  A closed workspace has no tab and no entry in
+  "Return every workspace directory the last roster push names, FINISHED included.
+Nil before the first push.  A finished workspace has no tab and no entry in
 `agent-repl--workspaces', so the roster is the only thing in this runtime
 that still names its directory -- and with it the canonical link that names
 its log target.  A MERGED workspace is in no roster stream: its directory
@@ -2499,7 +2499,7 @@ foreign link is the workspace's, not ours.  The next record the workspace
 writes mints a fresh target and a fresh link, exactly as a first open does.
 
 Registered on `agent-repl-roster-update-functions', because the roster is the
-one place a CLOSED workspace's directory is still named.  A MERGED
+one place a FINISHED workspace's directory is still named.  A MERGED
 workspace\='s is named on the merged pages, read when ROSTER\='s merged set
 changes (`agent-repl--retire-dangling-merged-log-links')."
   (agent-repl--retire-dangling-emacs-log-links-in (agent-repl--roster-workspace-dirs))

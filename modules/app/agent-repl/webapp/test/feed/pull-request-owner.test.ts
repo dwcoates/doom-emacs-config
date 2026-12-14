@@ -30,7 +30,7 @@ afterEach(() => {
 const URL = "https://github.com/ChessCom/explanation-engine/pull/42";
 const OWNER = create(WorkspaceRefSchema, { id: "ws-owner", dir: "/w/owner" });
 
-function owned(standing: "open" | "closed"): FindPullRequestOwnerResponse {
+function owned(standing: "open" | "finished"): FindPullRequestOwnerResponse {
   return create(FindPullRequestOwnerResponseSchema, {
     result: { case: "success", value: { answer: { case: "owned", value: { workspace: OWNER, standing: { case: standing, value: {} } } } } },
   });
@@ -77,8 +77,8 @@ describe("jumpToPullRequestOwner", () => {
     expect([calls, anchor.children.length, outcome]).toEqual([[`find ${URL}`, `select ws-owner from ${WORKSPACE.id}`], 0, "handled"]);
   });
 
-  it("reopens a closed owner, then selects it", async () => {
-    const { calls, outcome } = await shiftClick(owned("closed"));
+  it("reopens a finished owner, then selects it", async () => {
+    const { calls, outcome } = await shiftClick(owned("finished"));
     expect([calls, outcome]).toEqual([[`find ${URL}`, "open ws-owner", `select ws-owner from ${WORKSPACE.id}`], "handled"]);
   });
 

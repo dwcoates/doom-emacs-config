@@ -143,8 +143,8 @@ export function drawFeedChildStanding(u: FeedChildStanding): HTMLElement | null 
       if (standing.value.version !== undefined) badge.append(" ", drawFeedChildVersion(standing.value.version));
       return badge;
     }
-    case "closed":
-      return mergeBadge("closed", "is-abandoned");
+    case "finished":
+      return mergeBadge("finished", "is-abandoned");
     case "removed":
       return mergeBadge("removed", "is-abandoned");
     default:

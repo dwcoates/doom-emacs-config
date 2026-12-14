@@ -729,7 +729,7 @@ surface rather than be absorbed.
 The ONLY sanctioned caller is the roster's purge of a tombstone whose
 name the daemon now gives another workspace
 \(`agent-repl-roster--purge-foreign-tombstone'): the daemon frees a name
-once its workspace is forgotten or nuked, so the identity it held there is
+once its workspace is purged, so the identity it held there is
 one nothing can revive."
   (unless (agent-repl--ws-known-p ws)
     (agent-repl--log ws "ws-forget: REJECT ws={ws} reason=unregistered" :ws (prin1-to-string ws))
@@ -772,11 +772,11 @@ no-silent-fallback rule).  Returns nil on success."
   "Clear WS's tombstone so the name is LIVE again, returning non-nil when it moved.
 The counterpart of `agent-repl--ws-del' and the only sanctioned way to
 un-tombstone a name.  `--ws-del' does not `remhash' -- it stamps
-`:killed-at' -- so a name that is closed and later REOPENED under the
+`:killed-at' -- so a name that is finished and later REOPENED under the
 same daemon identity would otherwise stay tombstoned forever: every
 filtered iterator, `--ws-live-p', `--live-ws-names' and
 `--ws-by-ref-id' skip it, which means the reopened workspace has no tab
-and nothing to answer with.  fanout §8 makes a `closed = false' row an
+and nothing to answer with.  fanout §8 makes a `finished = false' row an
 ensure-a-tab, so the reopen path must be able to bring the name back.
 
 Only `:killed-at' is cleared.  `:last-killed-at' SURVIVES on purpose: it
@@ -1028,7 +1028,7 @@ THE REF ID IS THE TAB IDENTITY: it is daemon-minted, opaque and compared
 byte-wise, so a workspace is found by it and never by its display name
 \(names collide across repos) or its directory (paths have many
 spellings).  Tombstoned entries are excluded — a tombstone has no tab,
-so answering with one would resurrect a closed workspace."
+so answering with one would resurrect a finished workspace."
   (let ((found nil))
     (maphash (lambda (name plist)
                (when (and (null found)
@@ -1036,7 +1036,7 @@ so answering with one would resurrect a closed workspace."
                  (setq found name)))
              agent-repl--workspaces)
     ;; A LOOKUP IS NOT AN EVENT, found or not.  Every caller treats a miss as
-    ;; an ordinary answer (a roster row with no tab, a closed workspace), and
+    ;; an ordinary answer (a roster row with no tab, a finished workspace), and
     ;; one for which a miss means something records it in its own terms.
     ;; Recording every miss here was the single largest record of a switch
     ;; (812 per switch, the roster's Recently Merged rows; 2026-10-15).
@@ -1089,7 +1089,7 @@ Returns:
 
   nil  — a TOMBSTONED workspace, or one the roster has not spoken about
          yet.  Both are honestly \"no state to draw\": a tombstone is a
-         workspace closed locally, and a workspace with no row is one the
+         workspace torn down locally, and a workspace with no row is one the
          daemon has not reported on.  Renderers draw an uncoloured tab
          for either rather than inventing an arm.
 
@@ -1131,7 +1131,7 @@ Returns:
     (:question       . "❓")
     (:waiting        . "❓")
     (:cold-gate      . "❄️")
-    (:closing        . "🚪")
+    (:finishing      . "🚪")
     (:daemon-impaired . "🔧")
     (:vendor-blocked . "⛔")
     (:vendor-fault   . "⛔")
@@ -1234,10 +1234,8 @@ and buffers, removes WS from `agent-repl--workspaces', kills every
 remaining buffer (and attached process) that belongs to the persp via
 `agent-repl--kill-workspace-buffers', and finally lands the user and
 kills the persp workspace via `agent-repl--ws-land-then-kill'.  Designed
-to be reusable from
-`agent-repl-kill-workspace' (one-shot),
-`agent-repl-kill-all-workspaces' (loop), and
-`agent-repl-close-workspace'.
+to be reusable from a finish\='s tab teardown
+\(`agent-repl-verbs--teardown-tab').
 
 When PRESERVE-ENTRY is non-nil, the `agent-repl--workspaces' hashmap
 entry is retained — every other teardown step runs as usual (agent
@@ -2021,8 +2019,8 @@ subsection, then its repository, then its repository's main workspace
 -- which the roster states for the selected workspace
 \(`agent-repl-roster-departure-landing').  A hide and a fold land by the
 same rule in the daemon, so every way a workspace leaves the bar lands
-the same.  How WS closed does not matter -- the user's close, kill or
-nuke and an implicit close such as a landed merge all reach this one
+the same.  How WS finished does not matter -- the user's finish and an
+implicit finish such as a landed merge all reach this one
 rule through `agent-repl--land-before-teardown' -- and it is only ever
 asked when the user stands on WS (the landing is not owed otherwise).
 

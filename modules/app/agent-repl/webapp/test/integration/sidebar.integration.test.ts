@@ -303,11 +303,18 @@ describe("row decoration", () => {
     expect(harness.$(`[data-roster-row="${WORKSPACE_ID}"] [data-detail]`)).toBeNull();
   });
 
-  it("does not mark an open row closed", async () => {
+  it("does not mark an open row finished", async () => {
     // Arrange / Act
-    await withRoster({ rows: [rosterRow({ closed: false })] });
+    await withRoster({ rows: [rosterRow({ finished: false })] });
     // Assert
-    expect(harness.$(`[data-roster-row="${WORKSPACE_ID}"]`)?.dataset.closed).toBeUndefined();
+    expect(harness.$(`[data-roster-row="${WORKSPACE_ID}"]`)?.dataset.finished).toBeUndefined();
+  });
+
+  it("marks a finished row finished", async () => {
+    // Arrange / Act
+    await withRoster({ rows: [rosterRow({ finished: true })] });
+    // Assert
+    expect(harness.$(`[data-roster-row="${WORKSPACE_ID}"]`)?.dataset.finished).toBe("true");
   });
 
   it("nests a child row inside its parent", async () => {
@@ -502,23 +509,23 @@ describe("selecting a workspace", () => {
   });
 });
 
-/** Each workspace verb, with the rpc it must call. */
+/** Each workspace verb, the control that sends it, and the rpc it must call. */
 const WORKSPACE_VERBS = [
-  { verb: "open", rpc: "openWorkspace" as const },
-  { verb: "close", rpc: "closeWorkspace" as const },
-  { verb: "kill", rpc: "killWorkspace" as const },
-  { verb: "nuke", rpc: "nukeWorkspace" as const },
-  { verb: "finish", rpc: "finishWorkspace" as const },
-  { verb: "restart", rpc: "restartWorkspace" as const },
-  { verb: "priority", rpc: "setWorkspacePriority" as const },
+  { verb: "open", control: '[data-verb="open"]', rpc: "openWorkspace" as const },
+  { verb: "finish delivered", control: '[data-verb="finish"][data-outcome="delivered"]', rpc: "finishWorkspace" as const },
+  { verb: "finish abandoned", control: '[data-verb="finish"][data-outcome="abandoned"]', rpc: "finishWorkspace" as const },
+  { verb: "kill", control: '[data-verb="kill"]', rpc: "killWorkspace" as const },
+  { verb: "land", control: '[data-verb="land"]', rpc: "finishWorkspace" as const },
+  { verb: "restart", control: '[data-verb="restart"]', rpc: "restartWorkspace" as const },
+  { verb: "priority", control: '[data-verb="priority"]', rpc: "setWorkspacePriority" as const },
 ];
 
-describe.each(WORKSPACE_VERBS)("the $verb verb", ({ verb, rpc }) => {
+describe.each(WORKSPACE_VERBS)("the $verb verb", ({ control, rpc }) => {
   it("calls its own rpc", async () => {
     // Arrange
     await withRoster({ rows: [rosterRow({ id: "ws-target" })] });
     // Act
-    await harness.click(`[data-roster-row="ws-target"] [data-verb="${verb}"]`);
+    await harness.click(`[data-roster-row="ws-target"] ${control}`);
     // Assert
     expect(harness.fake.calls(rpc)).toHaveLength(1);
   });
@@ -527,23 +534,35 @@ describe.each(WORKSPACE_VERBS)("the $verb verb", ({ verb, rpc }) => {
     // Arrange
     await withRoster({ rows: [rosterRow({ id: "ws-target" })] });
     // Act
-    await harness.click(`[data-roster-row="ws-target"] [data-verb="${verb}"]`);
+    await harness.click(`[data-roster-row="ws-target"] ${control}`);
     // Assert
     const [request] = harness.fake.calls<{ workspace?: { id: string } }>(rpc);
     expect(request.workspace?.id).toBe("ws-target");
   });
 });
 
-describe("the finish verb's ask", () => {
+describe("the land verb's ask", () => {
   it("asks as the user at the back of the queue", async () => {
     // Arrange
     await withRoster({ rows: [rosterRow({ id: "ws-target" })] });
     // Act
-    await harness.click('[data-roster-row="ws-target"] [data-verb="finish"]');
+    await harness.click('[data-roster-row="ws-target"] [data-verb="land"]');
     // Assert
     const [request] = harness.fake.calls<FinishWorkspaceRequest>("finishWorkspace");
     expect(request.requester?.asker.case).toBe("user");
-    expect(request.placement?.place.case).toBe("back");
+    expect(request.outcome.case === "land" ? request.outcome.value.placement?.place.case : request.outcome.case).toBe("back");
+  });
+});
+
+describe("the finish verb's ask", () => {
+  it.each(["delivered", "abandoned"] as const)("sends the %s outcome without standing", async (outcome) => {
+    // Arrange
+    await withRoster({ rows: [rosterRow({ id: "ws-target" })] });
+    // Act
+    await harness.click(`[data-roster-row="ws-target"] [data-verb="finish"][data-outcome="${outcome}"]`);
+    // Assert
+    const [request] = harness.fake.calls<FinishWorkspaceRequest>("finishWorkspace");
+    expect([request.requester?.asker.case, request.outcome.case, request.outcome.value]).toMatchObject(["user", outcome, { stand: false }]);
   });
 });
 

@@ -454,7 +454,7 @@ at INFO and reattaches to the live daemon rather than calling it lost."
 ;;;; ---- agentrepl.v1 family.proto ----
 ;;
 ;; THE TWO FAMILY REFUSALS, one decoder each, which every error that can
-;; carry them (CloseWorkspace, KillWorkspace, NukeWorkspace, FinishWorkspace,
+;; carry them (FinishWorkspace,
 ;; SetWorkspaceBacklogged, OpenWorkspace, CreateWorkspace, RegisterWorkspace)
 ;; decodes its arm through.
 
@@ -485,10 +485,10 @@ both empty, so a refusal naming neither is refused as malformed."
 
 (defun agent-repl-wire-decode-workspace-parent-not-open (value)
   "Decode VALUE as `WorkspaceParentNotOpen', a plist `(:parent REF :state ARM)'.
-The arm is `:backlogged', `:closed' or `:closing' (a queued merge closes the
-parent once it lands); it is never unset."
+The arm is `:backlogged', `:finished' or `:finishing' (a queued merge
+finishes the parent once it lands); it is never unset."
   (let ((object (agent-repl-wire--object "WorkspaceParentNotOpen" value)))
-    (agent-repl-wire--check-keys "WorkspaceParentNotOpen" object '(parent backlogged closed closing))
+    (agent-repl-wire--check-keys "WorkspaceParentNotOpen" object '(parent backlogged finished finishing))
     (agent-repl-wire--decoded
      "WorkspaceParentNotOpen"
      (list :parent (agent-repl-wire--decode-message
@@ -497,8 +497,8 @@ parent once it lands); it is never unset."
            :state (agent-repl-wire--decode-oneof
                    "WorkspaceParentNotOpen" 'state object
                    `((backlogged :backlogged ,(lambda (v) (agent-repl-wire--decode-empty "WorkspaceParentNotOpenBacklogged" v)))
-                     (closed :closed ,(lambda (v) (agent-repl-wire--decode-empty "WorkspaceParentNotOpenClosed" v)))
-                     (closing :closing ,(lambda (v) (agent-repl-wire--decode-empty "WorkspaceParentNotOpenClosing" v)))))))))
+                     (finished :finished ,(lambda (v) (agent-repl-wire--decode-empty "WorkspaceParentNotOpenFinished" v)))
+                     (finishing :finishing ,(lambda (v) (agent-repl-wire--decode-empty "WorkspaceParentNotOpenFinishing" v)))))))))
 
 (defun agent-repl-wire-encode-workspace-ref (value)
   "Encode the WorkspaceRef plist VALUE as a protojson alist.

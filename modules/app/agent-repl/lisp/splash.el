@@ -106,7 +106,7 @@ one block, as Doom's own banner does."
     ("Open workspace"
      :icon (nerd-icons-octicon "nf-oct-briefcase" :face 'doom-dashboard-menu-title)
      :action agent-repl-switch-to-project)
-    ("Re-open a closed workspace"
+    ("Re-open a finished workspace"
      :icon (nerd-icons-octicon "nf-oct-history" :face 'doom-dashboard-menu-title)
      :action agent-repl-open-workspace)
     ("Help"

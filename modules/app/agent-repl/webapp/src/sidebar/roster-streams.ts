@@ -4,7 +4,7 @@
  * is carried whole).
  *
  * The roster is three streams on one push: the workspaces, the Recently
- * Merged summary and the closed rows. A stream a push carries is
+ * Merged summary and the finished rows. A stream a push carries is
  * that stream's new snapshot and REPLACES the copy held here, and a stream a
  * push leaves out is UNCHANGED, never empty. The WORKSPACES stream splits
  * once more: its tree states structure with each row reduced to its identity,
@@ -37,7 +37,7 @@
  */
 import type {
   RosterBacklogRow,
-  RosterClosedRows,
+  RosterFinishedRows,
   RosterMergedSection,
   RosterOpenRow,
   RosterPush,
@@ -59,15 +59,15 @@ export interface RosterStreams {
   readonly workspaces: WorkspaceRoster;
   /** The RECENTLY MERGED stream: the band's summary, never a merged row. */
   readonly recentlyMerged: RosterMergedSection;
-  /** The CLOSED stream: the closed, never-merged rows, drawn by no rail section. */
-  readonly closed: RosterClosedRows;
+  /** The FINISHED stream: the finished, never-merged rows, drawn by no rail section. */
+  readonly finished: RosterFinishedRows;
 }
 
 /** The streams' names, as the log and a refusal spell them. */
-export type RosterStreamName = "workspaces" | "recently_merged" | "closed";
+export type RosterStreamName = "workspaces" | "recently_merged" | "finished";
 
 /** The streams in the wire's order. */
-export const ROSTER_STREAMS: readonly RosterStreamName[] = ["workspaces", "recently_merged", "closed"];
+export const ROSTER_STREAMS: readonly RosterStreamName[] = ["workspaces", "recently_merged", "finished"];
 
 /** One subscription's copy of the streams. */
 export interface RosterIntake {
@@ -90,7 +90,7 @@ export function carriedStreams(push: RosterPush): RosterStreamName[] {
   const carried: RosterStreamName[] = [];
   if (push.workspaces !== undefined) carried.push("workspaces");
   if (push.recentlyMerged !== undefined) carried.push("recently_merged");
-  if (push.closed !== undefined) carried.push("closed");
+  if (push.finished !== undefined) carried.push("finished");
   return carried;
 }
 
@@ -104,7 +104,7 @@ export function changedStreams(a: RosterStreams | null, b: RosterStreams): Roste
   const changed: RosterStreamName[] = [];
   if (a.workspaces !== b.workspaces) changed.push("workspaces");
   if (a.recentlyMerged !== b.recentlyMerged) changed.push("recently_merged");
-  if (a.closed !== b.closed) changed.push("closed");
+  if (a.finished !== b.finished) changed.push("finished");
   return changed;
 }
 
@@ -262,7 +262,7 @@ export function createRosterIntake(): RosterIntake {
           revision: push.revision,
           workspaces: joinTree(requireMessage(push.workspaces, `${PUSH_PATH}.workspaces`), carried, new Map(), push.revision),
           recentlyMerged: requireMessage(push.recentlyMerged, `${PUSH_PATH}.recently_merged`),
-          closed: requireMessage(push.closed, `${PUSH_PATH}.closed`),
+          finished: requireMessage(push.finished, `${PUSH_PATH}.finished`),
         };
       } else if (basis.case === "change") {
         const base = (basis.value as { baseRevision: bigint }).baseRevision;
@@ -274,7 +274,7 @@ export function createRosterIntake(): RosterIntake {
           revision: push.revision,
           workspaces: joinTree(tree, carried, heldRows, push.revision),
           recentlyMerged: push.recentlyMerged ?? held.recentlyMerged,
-          closed: push.closed ?? held.closed,
+          finished: push.finished ?? held.finished,
         };
       } else {
         return unreachablePushArm(`${PUSH_PATH}.basis`, arm);

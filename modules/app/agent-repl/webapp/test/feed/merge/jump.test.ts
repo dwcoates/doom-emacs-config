@@ -249,8 +249,8 @@ describe("jumpForStanding", () => {
     expect(jumpForStanding("open", "Test.standing")).toBe(jumpToWorkspace);
   });
 
-  it("reopens a closed target before selecting it", () => {
-    expect(jumpForStanding("closed", "Test.standing")).toBe(openAndJumpToWorkspace);
+  it("reopens a finished target before selecting it", () => {
+    expect(jumpForStanding("finished", "Test.standing")).toBe(openAndJumpToWorkspace);
   });
 
   it("refuses a standing it does not know as a malformed view naming the served field", () => {
