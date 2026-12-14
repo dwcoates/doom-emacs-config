@@ -6504,10 +6504,11 @@ func (*RosterRowMergePaused) Descriptor() ([]byte, []int) {
 //
 // PRESENT exactly while an OpenTabs names the workspace and has not answered
 // it `opened` yet, and only then; the row's status is `inactive` for as long
-// as it stands. NOT SELECTABLE: a click on a row carrying the marker does
-// nothing until the workspace is open, when the marker drops and the row
-// draws its real status. A daemon that restarted under open tabs never draws
-// it for them.
+// as it stands. SELECTABLE (owner request, 2026-12-14, superseding the ruling
+// of 2026-10-12 that it took no click): a click on a row carrying the marker
+// selects the workspace as any row's does, and the editor lands on it once
+// it is open, when the marker drops and the row draws its real status. A
+// daemon that restarted under open tabs never draws it for them.
 type RosterRowOpening struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -6556,9 +6557,6 @@ func (*RosterRowOpening) Descriptor() ([]byte, []int) {
 // A DOUBLE CLICK RENAMES THE WORKSPACE ONLY UNDER `select`. The two clicks of
 // a double click each run the row's click, and under any other arm the click
 // moves the row to another list, which would take it away under the rename.
-//
-// A row that carries the OPENING marker (RosterRowOpening) takes no click at
-// all while the marker stands, whatever this says.
 type RosterRowClick struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The gesture; exactly one arm is set.

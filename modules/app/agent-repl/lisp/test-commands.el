@@ -2314,7 +2314,7 @@ switch, show and reopen boundaries record onto
     (should (equal agent-repl-test-commands--switched "third"))))
 
 (ert-deftest agent-repl-test-commands-switch-to-workspace-on-a-held-tab-is-a-no-op ()
-  "A tab still opening is not selectable, as its sidebar row is not."
+  "A tab still opening is not drawn on the bar, so its number key does nothing."
   (agent-repl-test-commands--with-numbered-bar '("first" "opening" "third") nil '("opening") "first"
     (agent-repl-switch-to-workspace 2)
     (should-not agent-repl-test-commands--switched)))

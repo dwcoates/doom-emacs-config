@@ -5490,14 +5490,6 @@ describe("the rail's marks", () => {
     expect(rule).toMatch(/(?:^|;)\s*color:\s*var\(--name-tone\)/);
   });
 
-  it("offers no click on a row still opening", () => {
-    // Arrange / Act
-    const rule = declarationsOf('#ws-sidebar .ws[data-opening="true"] > .row');
-
-    // Assert
-    expect(rule).toMatch(/cursor:\s*default/);
-  });
-
   it("draws a grey arm's dot muted", () => {
     // Arrange / Act
     const rule = declarationsOf(`${MARK_SCOPE} .st.tone-none[data-glyph="dot"]`);

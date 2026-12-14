@@ -219,6 +219,7 @@ export function drawRosterRow(
     `${path}.closed`,
   );
   const returns = rowReturns(u.click, `${path}.click`);
+  const opening = u.opening !== undefined && drawRosterRowOpening(u.opening, `${path}.opening`);
   log.debug("drawing a roster row", {
     operation: "sidebar.row",
     context: {
@@ -226,6 +227,7 @@ export function drawRosterRow(
       status: status.case,
       current,
       closed,
+      opening,
       children: kin.children?.length ?? 0,
       repositoryBlocks: kin.repositoryBlocks?.length ?? 0,
     },
@@ -267,29 +269,21 @@ export function drawRosterRow(
   // 2026-10-06), so its openness is the page's own and survives a redraw.
   if (sc.openDetails.has(workspace.id)) ws.classList.add("open");
 
-  // A WORKSPACE BEING OPENED IS NOT SELECTABLE (owner ruling, 2026-10-12):
-  // its row carries the `opening` marker over the grey `inactive` arm, and a
-  // click does nothing until the daemon answers it open, when the marker
-  // drops and the row draws its real status and selects again.
-  const opening = u.opening !== undefined && drawRosterRowOpening(u.opening, `${path}.opening`);
-  if (opening) ws.setAttribute("data-opening", "true");
+  // A WORKSPACE BEING OPENED IS SELECTABLE (owner request, 2026-12-14, which
+  // supersedes the ruling of 2026-10-12 that it took no click): its row draws
+  // the grey `inactive` arm while the `opening` marker stands, and a click
+  // selects it like any row. The editor lands on it once the daemon answers
+  // it open (roster.el `agent-repl-roster-apply-current`), so an open that
+  // takes minutes never leaves its row dead to the click.
   const line = document.createElement("div");
   line.className = "row";
-  if (opening) line.setAttribute("aria-disabled", "true");
-  else line.setAttribute("data-select", "");
+  line.setAttribute("data-select", "");
   // THE SPACE A PARENT ROW LEADS FOLDS ON A CLICK OF THE ROW WHILE IT IS THE
   // SELECTION (owner rulings B8 and B9): the row's own children fold, held by
   // the daemon (`fold.ts`). A row with no children has no fold.
   const fold = childrenFold === undefined ? undefined : spaceFold(ws, sc, workspace, childrenFold, `${familyPath}.childrenFold`);
   line.addEventListener("click", (event) => {
     event.preventDefault();
-    if (opening) {
-      log.debug("a click on a workspace still opening selects nothing", {
-        operation: "sidebar.row.select-opening",
-        context: { workspace: workspace.id },
-      });
-      return;
-    }
     if (returns.length > 0) {
       clickReturningRow(returns, ws, line, sc, workspace);
       return;
@@ -782,8 +776,8 @@ export function drawRosterRowMergePaused(u: RosterRowMergePaused, path: string):
 
 /**
  * The OPENING marker: the editor is opening this workspace. EMPTY — presence
- * is the fact — so this answers `true` for a marker that is there at all; the
- * row takes no click while it stands.
+ * is the fact — so this answers `true` for a marker that is there at all. The
+ * row still selects on a click while it stands.
  */
 export function drawRosterRowOpening(u: RosterRowOpening, path: string): boolean {
   void u;

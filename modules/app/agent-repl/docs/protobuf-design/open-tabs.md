@@ -45,8 +45,10 @@ workspace's web page was checked by Emacs alone, never by the daemon.
    workspace waits on another.
 4. A DAEMON-ONLY RESTART NEVER CLOSES A TAB. Hot reloads keep every open tab
    standing while sessions and pages reconnect beneath them.
-5. A WORKSPACE BEING OPENED IS NOT SELECTABLE. Its sidebar row is grey
-   (`opening`) and a click does nothing until it is open.
+5. A WORKSPACE BEING OPENED IS SELECTABLE FROM THE SIDEBAR (owner request,
+   2026-12-14, superseding the ruling of 2026-10-12 that it took no click).
+   Its sidebar row is grey (`opening`), a click selects it, and the editor
+   lands on it once it is open.
 
 ## Landed changes
 
@@ -83,7 +85,7 @@ workspace's web page was checked by Emacs alone, never by the daemon.
   connection.
 
 ### RosterRow.status `opening` (field 60)
-- WHAT: grey, not selectable; drawn only while an OpenTabs names the
+- WHAT: grey, still selectable from the sidebar; drawn only while an OpenTabs names the
   workspace and has not answered it `opened`.
 - WHY: principle 5. Keyed on an open in flight (not "not acked since boot") so
   a daemon restart under open tabs never greys them (principle 4).
