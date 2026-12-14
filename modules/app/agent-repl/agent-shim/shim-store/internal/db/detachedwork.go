@@ -25,9 +25,10 @@ import (
 // construction (resolveDetachedRowKey); two is a broken invariant, refused as
 // a storage failure rather than chosen between.
 //
-// THE KIND IS SERVED AS RECORDED. The `detached` marker (an announcement that
-// continued a unit and stated no kind the store classifies) is the `unstated`
-// arm, never a guess; a kind the store never writes is a corrupt record.
+// THE KIND IS SERVED AS RECORDED. The `detached` marker (a row recorded before
+// the store read a `detached`-origin announcement's own kind, and never
+// classified by a later write) is the `unstated` arm, never a guess; a kind the
+// store never writes is a corrupt record.
 
 // detachedWorkByUnitSQL binds the origin unit. At package scope so the suite
 // EXPLAINs the production text itself.

@@ -21,7 +21,7 @@ const (
 func detachedBashRun(handle, originUnit string) *conversationv1.AgentDetachedWork {
 	return detachedWork(handle, originUnit, &conversationv1.DetachedWorkDetached_Requested{
 		Requested: &conversationv1.DetachedCauseRequested{},
-	})
+	}, bashKind())
 }
 
 func TestABashRunFrameJoinsTheRowItsAnnouncementAlreadyOpened(t *testing.T) {
@@ -144,9 +144,7 @@ func TestANonTerminalOriginFrameLeavesTheDetachedRowOpen(t *testing.T) {
 }
 
 func TestADetachedOriginArmRecordsTheUnitItLeft(t *testing.T) {
-	// Arrange: only the `created` arm carries a DetachableWork, so a `detached`
-	// announcement states no kind — the store refuses to guess one and records
-	// the unit it left, which is the join that matters.
+	// Arrange
 	d, _ := newStore(t)
 
 	// Act
@@ -157,17 +155,46 @@ func TestADetachedOriginArmRecordsTheUnitItLeft(t *testing.T) {
 	if got := scalar[string](t, d, `SELECT origin_unit FROM detached_work WHERE work_id = ?`, bashHandle); got != bashRunID {
 		t.Fatalf("origin_unit = %q, want %q", got, bashRunID)
 	}
-	if got := scalar[string](t, d, `SELECT kind FROM detached_work WHERE work_id = ?`, bashHandle); got != detachedKindDetached {
-		t.Fatalf("kind = %q, want %q — the announcement did not say what kind of work left", got, detachedKindDetached)
+}
+
+func TestADetachedOriginArmRecordsTheKindItStates(t *testing.T) {
+	// The kind rides the announcement on every origin, so a `detached` one is
+	// recorded as the work it is: a restarted shim asking the record what a
+	// backgrounded task was got "live work of no recorded kind" while the
+	// store recorded every such run under the unclassified marker
+	// (2026-12-14, task bhh46x5cd).
+	tests := []struct {
+		name string
+		kind *conversationv1.DetachedWorkKind
+		want string
+	}{
+		{name: "subagent", kind: subagentKind("agent-2"), want: detachedKindSubagent},
+		{name: "bash", kind: bashKind(), want: detachedKindBash},
+		{name: "workflow", kind: workflowKind(), want: detachedKindWorkflow},
+		{name: "monitor", kind: monitorKind(), want: detachedKindMonitor},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			// Arrange
+			d, _ := newStore(t)
+
+			// Act
+			writeOK(t, d, pageEntry("w1", "detached:work-1", "agent-1",
+				frameItem(detachedFrame("agent-1", detachedWork("work-1", "act-1", causeRequestedArm(), test.kind)))))
+
+			// Assert
+			if got := scalar[string](t, d, `SELECT kind FROM detached_work WHERE work_id = 'work-1'`); got != test.want {
+				t.Fatalf("kind = %q, want %q", got, test.want)
+			}
+		})
 	}
 }
 
-func TestARunFrameNeverDowngradesTheKindAnAnnouncementSet(t *testing.T) {
-	// Arrange: a `detached` announcement records the unspecific marker; the
-	// run's own frames know it is a shell run.
+func TestARunFrameClassifiesARowHeldUnderTheDetachedMarker(t *testing.T) {
+	// Arrange: a row a store file still holds under the marker from before
+	// every announcement's kind was recorded.
 	d, _ := newStore(t)
-	writeOK(t, d, pageEntry("w1", "detached:"+bashHandle, "agent-1",
-		frameItem(detachedFrame("agent-1", detachedBashRun(bashHandle, bashRunID)))))
+	seedDetachedMarkerRow(t, d, bashHandle, bashRunID)
 
 	// Act
 	writeOK(t, d, bashEntry("w2", "bash:"+bashRunID+":start", bashRunID, bashStart()))
@@ -175,6 +202,31 @@ func TestARunFrameNeverDowngradesTheKindAnAnnouncementSet(t *testing.T) {
 	// Assert
 	if got := scalar[string](t, d, `SELECT kind FROM detached_work WHERE work_id = ?`, bashHandle); got != detachedKindBash {
 		t.Fatalf("kind = %q, want %q", got, detachedKindBash)
+	}
+}
+
+func TestAnAnnouncementClassifiesARowHeldUnderTheDetachedMarker(t *testing.T) {
+	// Arrange
+	d, _ := newStore(t)
+	seedDetachedMarkerRow(t, d, "work-1", "act-1")
+
+	// Act
+	writeOK(t, d, pageEntry("w1", "detached:work-1", "agent-1",
+		frameItem(detachedFrame("agent-1", detachedWork("work-1", "act-1", causeRequestedArm(), subagentKind("agent-2"))))))
+
+	// Assert
+	if got := scalar[string](t, d, `SELECT kind FROM detached_work WHERE work_id = 'work-1'`); got != detachedKindSubagent {
+		t.Fatalf("kind = %q, want %q", got, detachedKindSubagent)
+	}
+}
+
+// seedDetachedMarkerRow writes a row under the `detached` marker, which no
+// write records any longer, as a store file written before may still hold.
+func seedDetachedMarkerRow(t *testing.T, d *DB, workID, originUnit string) {
+	t.Helper()
+	if _, err := d.sql.Exec(`INSERT INTO detached_work (work_id, kind, origin_unit, announced_at_ms) VALUES (?, ?, ?, 1)`,
+		workID, detachedKindDetached, originUnit); err != nil {
+		t.Fatalf("seed: %v", err)
 	}
 }
 

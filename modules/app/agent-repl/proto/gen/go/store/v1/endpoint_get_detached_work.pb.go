@@ -413,10 +413,10 @@ type GetDetachedWorkKind_Monitor struct {
 }
 
 type GetDetachedWorkKind_Unstated struct {
-	// The record holds the work, but every write it took stated no kind the
-	// store classifies: an announcement on the `detached` origin, which
-	// continues a unit rather than describing the work. AN ANSWER, never a
-	// kind to guess: the caller treats it as no kind at all.
+	// The record holds the work under no kind the store classifies: a row a
+	// store file still holds from before the store recorded the kind a
+	// `detached`-origin announcement states, which no later write classified.
+	// AN ANSWER, never a kind to guess: the caller treats it as no kind at all.
 	Unstated *GetDetachedWorkKindUnstated `protobuf:"bytes,5,opt,name=unstated,proto3,oneof"`
 }
 

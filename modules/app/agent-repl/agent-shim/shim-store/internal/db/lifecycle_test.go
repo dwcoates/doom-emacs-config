@@ -371,7 +371,7 @@ func TestAnUnknownRecordedIsolationIsAStorageFailure(t *testing.T) {
 // subagent `sub-1` ran, announced in the MAIN agent's book (the vendor's task
 // stream is session-wide), detached from the unit `act-shell`.
 func subagentShellAnnouncedByMain(declaredOwner string) *storev1.StoreEntry {
-	work := detachedWork("act-shell", "act-shell", causeRequestedArm())
+	work := detachedWork("act-shell", "act-shell", causeRequestedArm(), bashKind())
 	if declaredOwner != "" {
 		work.Owner = &conversationv1.AgentId{Value: declaredOwner}
 	}
@@ -515,7 +515,7 @@ func TestUnitRowKeyIsTheActivityRowsUpsertKey(t *testing.T) {
 
 func TestAnAnnouncementAndARunFrameNameTheSameUnitRow(t *testing.T) {
 	// Arrange: the two writers of a run's owner read the same unit row.
-	work := detachedWork("act-shell", "act-shell", causeRequestedArm())
+	work := detachedWork("act-shell", "act-shell", causeRequestedArm(), bashKind())
 
 	// Act
 	fromAnnouncement := spawningUnitKey(work, sql.NullString{String: "act-shell", Valid: true})

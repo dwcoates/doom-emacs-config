@@ -22,14 +22,15 @@ const (
 )
 
 // detachedRunFrame announces that a run DETACHED from the in-turn unit
-// originActID, addressed by the handle workID. It is the `detached` origin arm:
-// the announcement states no kind, because the consumer already has the unit.
+// originActID, addressed by the handle workID. It is the `detached` origin arm,
+// and it states the run's kind, a shell, as every announcement does.
 func detachedRunFrame(owner, workID, originActID string) *conversationv1.AgentFrame {
 	return &conversationv1.AgentFrame{
 		AgentId: agentID(owner),
 		Result: &conversationv1.AgentFrame_DetachedWork{
 			DetachedWork: &conversationv1.AgentDetachedWork{
 				Work: detachedWorkID(workID),
+				Kind: bashKind(),
 				Origin: &conversationv1.AgentDetachedWork_Detached{
 					Detached: &conversationv1.DetachedWorkDetached{
 						DetachedFromId: activityID(originActID),

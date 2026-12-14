@@ -466,11 +466,12 @@ type detachedRow struct {
 // COALESCE ON EVERY OPTIONAL COLUMN, and the kind never downgrades: the two
 // writers of this table see different halves of the same run. The announcement
 // knows the kind and the origin unit; the run's own frames know the run
-// identity and, for a `detached` origin, no kind at all. Letting either clobber
-// the other's half with a NULL would lose the only copy of it.
+// identity. Letting either clobber the other's half with a NULL would lose the
+// only copy of it.
 //
 // A SPECIFIC KIND IS FINAL. The one change a kind may take is out of the
-// unspecific `detached` marker, into the kind a later write states. A write
+// unspecific `detached` marker a store file may still hold from before every
+// announcement's kind was recorded, into the kind a later write states. A write
 // naming a DIFFERENT specific kind than the row holds is a producer that
 // mistook the work for something else, and it never relabels the row: a shim
 // reconciliation that could not find a subagent's spawn unit in its book once

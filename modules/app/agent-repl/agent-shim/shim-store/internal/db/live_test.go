@@ -865,7 +865,7 @@ func TestLiveWorkEndsARunWhoseHandleIsItsOwnOriginUnit(t *testing.T) {
 	// so one id names both.
 	const coincident = "work-and-run-coincide"
 	d, _ := newStore(t)
-	writeOK(t, d, pageEntry("w0", "u0", "agent-main", frameItem(detachedFrame("agent-main", detachedWork(coincident, coincident, causeRequestedArm())))))
+	writeOK(t, d, pageEntry("w0", "u0", "agent-main", frameItem(detachedFrame("agent-main", detachedWork(coincident, coincident, causeRequestedArm(), bashKind())))))
 	writeOK(t, d, bashEntry("w1", "bash:"+coincident+":start", coincident, bashStart()))
 
 	// Act

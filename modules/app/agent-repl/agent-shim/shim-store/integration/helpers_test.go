@@ -1531,6 +1531,7 @@ func detachedBashFrame(owner, workID, commandLine string, at int64) *conversatio
 		Result: &conversationv1.AgentFrame_DetachedWork{
 			DetachedWork: &conversationv1.AgentDetachedWork{
 				Work: detachedWorkID(workID),
+				Kind: bashKind(),
 				Origin: &conversationv1.AgentDetachedWork_Created{
 					Created: &conversationv1.DetachedWorkCreated{
 						WorkCreated: &conversationv1.DetachableWork{
@@ -1541,6 +1542,12 @@ func detachedBashFrame(owner, workID, commandLine string, at int64) *conversatio
 			},
 		},
 	}
+}
+
+// bashKind is a shell's conversation.v1.DetachedWorkKind, which every
+// announcement of one states.
+func bashKind() *conversationv1.DetachedWorkKind {
+	return &conversationv1.DetachedWorkKind{Kind: &conversationv1.DetachedWorkKind_Bash{Bash: &conversationv1.DetachedWorkKindBash{}}}
 }
 
 func bashCommand(line string) *conversationv1.AgentBashCommand {

@@ -9,6 +9,7 @@ import { create } from "@bufbuild/protobuf";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { detachedWorkKind } from "../../src/convert/detached.js";
 import { conversationv1 } from "../../src/proto.js";
 import { activityUpsertKey, detachedWorkUpsertKey, promptUpsertKey } from "../../src/store/keys.js";
 import type { PersistEntry } from "../../src/store/persistence.js";
@@ -216,6 +217,7 @@ export function bashAnnouncementEntry(book = agent("book-1")): PersistEntry {
           case: "detachedWork",
           value: create(conversationv1.AgentDetachedWorkSchema, {
             work,
+            kind: detachedWorkKind({ kind: "bash" }),
             origin: {
               case: "detached",
               value: create(conversationv1.DetachedWorkDetachedSchema, {
