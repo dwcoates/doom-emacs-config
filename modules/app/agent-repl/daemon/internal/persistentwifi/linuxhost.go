@@ -290,16 +290,6 @@ func (h *linuxHost) JoinHotspot(ctx context.Context, device, hotspot, from strin
 	return join, nil
 }
 
-// JoinKnown joins NetworkManager's saved connection for network, under
-// JoinHotspot's guard on from (onlyFrom).
-func (h *linuxHost) JoinKnown(ctx context.Context, device, network, from string) (hotspotJoin, error) {
-	join := hotspotJoin{network: network, steps: dlog.Context{}}
-	if err := h.onlyFrom(ctx, device, from); err != nil {
-		return join, err
-	}
-	return join, h.joinSaved(ctx, device, network)
-}
-
 // onlyFrom answers nil while device is on from (sameNetwork) or on no
 // network, else errOnOtherNetwork naming the network it is on, or why the
 // link could not be read.

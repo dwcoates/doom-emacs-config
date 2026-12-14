@@ -15,12 +15,9 @@
 //   scan --out FILE        the joined network and every visible one
 //   hotspot --name NAME [--from NETWORK] --out FILE
 //                          ask the phone hotspot named NAME to start, and
-//                          join it (hotspot.swift's joinHotspot)
-//   join --name NAME [--from NETWORK] --out FILE
-//                          join the known network NAME (hotspot.swift's
-//                          joinKnown)
-//                          Both joins associate only while the interface is on
-//                          NETWORK or on none (hotspot.swift's joinGuard).
+//                          join it (hotspot.swift's joinHotspot), only while
+//                          the interface is on NETWORK or on none
+//                          (hotspot.swift's joinGuard)
 //   authorize --out FILE   ask for Location Services (the one prompt), and
 //                          write the answer once the owner gave it
 //
@@ -52,9 +49,6 @@ struct Answer: Encodable {
     let error: String?
     // hotspot is the hotspot verb's join; nil for every other verb.
     var hotspot: HotspotAnswer? = nil
-    // join is the join verb's join of a known network; nil for every other
-    // verb.
-    var join: HotspotAnswer? = nil
     // standing_ms is how long CoreLocation took to tell the standing, from
     // the manager's creation; nil when it was never heard. It measures
     // standingBound under the host's real load.
@@ -118,17 +112,6 @@ func hotspot(verb: String, name: String, from: String?, authorization: String) -
                   visible: [], error: nil, hotspot: joined)
 }
 
-// join is the join verb's answer: the join of the known network NAME,
-// leaving at most FROM, with the credentials macOS holds for it.
-func join(verb: String, name: String, from: String?, authorization: String) -> Answer {
-    guard let iface = CWWiFiClient.shared().interface() else {
-        return Answer(verb: verb, authorization: authorization, interface: nil, current: nil, visible: [], error: "no Wi-Fi interface")
-    }
-    let joined = joinKnown(name, from: from, radio: CoreWLANRadio(iface: iface), elapsed: elapsed)
-    return Answer(verb: verb, authorization: authorization, interface: iface.interfaceName, current: iface.ssid(),
-                  visible: [], error: nil, join: joined)
-}
-
 // elapsed starts a step's clock: the milliseconds since its call.
 func elapsed() -> () -> Int {
     let start = DispatchTime.now()
@@ -171,8 +154,6 @@ final class Listener: NSObject, CLLocationManagerDelegate {
             let authorization = authorizationName(status)
             if verb == "hotspot", let name {
                 write(hotspot(verb: verb, name: name, from: from, authorization: authorization), to: out)
-            } else if verb == "join", let name {
-                write(join(verb: verb, name: name, from: from, authorization: authorization), to: out)
             } else {
                 write(scan(verb: verb, authorization: authorization), to: out)
             }

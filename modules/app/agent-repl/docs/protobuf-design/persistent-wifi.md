@@ -354,7 +354,7 @@ quiet state, not the switch.
     the hotspot, and not at all otherwise.
   - Supersedes section 11's saved-network walk and the 20s grace.
 
-### 13. The failover joins only the hotspot; saved networks are macOS's (2026-11-26, no wire change; a known network in sight for over 30s SUPERSEDED by section 18)
+### 13. The failover joins only the hotspot; saved networks are macOS's (2026-11-26, no wire change; a known network in sight is given the 30s window of section 18)
 
 - WHAT: with the lid closed and the mode on, a Wi-Fi interface joined to
   nothing is answered by joining the configured hotspot, and nothing else.
@@ -610,84 +610,82 @@ quiet state, not the switch.
   - A hotspot that connects and gives no address is a failed join, retried on
     the failover's schedule.
 
-### 18. Known Wi-Fi supersedes the hotspot (2026-12-02, no wire change)
+### 18. Known Wi-Fi is given macOS's auto-join before the hotspot (2026-12-02, reworked 2026-12-04, no wire change)
 
-- WHAT (owner ruling, 2026-12-02): with the lid closed and the mode on, a
-  known network (one in `networksetup -listpreferredwirelessnetworks`, other
-  than the hotspot) wins over the phone hotspot
+- WHAT (owner ruling, 2026-12-02, reworked 2026-12-04): with the lid closed
+  and the mode on, a known network (one in `networksetup
+  -listpreferredwirelessnetworks`, other than the hotspot) in sight wins over
+  the phone hotspot while macOS can still join it
   (`daemon/internal/persistentwifi/supersede.go`).
   - An attempt of the failover never joins the hotspot while a known network
-    is in sight (`chooseOnLoss`): it leaves the network to macOS's auto-join,
-    and joins it itself once it has been in sight for more than 30s.
-  - While the Mac is on the hotspot, the hotspot watch scans every 10s and
-    joins a known network once it has been in sight for more than 30s
-    without a break (`watchStep`). A scan that does not see it, or one that
-    could not be read, restarts its wait. The watch scans once when the Mac
-    is joined, to learn whether the network is the hotspot, and not again
-    until the network changes while it is not.
-  - Every join names the network the daemon read the interface on when it
-    chose the join (`--from`), and the helper associates only while the
-    interface is still on it or on none (`wifi-helper/hotspot.swift`'s
-    `joinGuard`): the hotspot join checks right after the phone's wake and
-    right before its associate, the known join right before its join. A refusal is the stage `on_other_network`, never a
-    failure.
-  - The known join is the helper's `join` verb, run as `networksetup
-    -setairportnetwork <device> <ssid>` with no password, which scans for the
-    network and joins it with the credentials macOS holds. CoreWLAN's
-    `associate(to:password: nil)` was tried first and failed with `tmpErr`
-    after 843ms on SpectrumSetup-9D, having dropped the hotspot (2026-12-02
-    17:46:14); macOS's own auto-join then took the network. Whether
-    `networksetup` joins a secured saved network unattended is unverified (no
-    network may be switched while developing): a failure is a `join_failed`
-    that bars the network, and the failover takes the Mac back to the hotspot.
-    A failed join may leave the Mac on no network, and that is left to the
-    failover, which already handles every loss of Wi-Fi, instead of a second
-    recovery path in the join. Its bound is 42s, three times the 14.1s of its
-    two steps measured apart: a scan for one network 4.2s (2026-11-26) and
-    airportd's join of a saved network 0.57s to 9.9s over five auto-joins
-    (2026-12-02); the helper's own bound is 35s. The wait for the address is
-    the hotspot's, 6s (`addressBound`; known networks bound in 0.99s to 2.15s
-    over ten joins, 2026-12-02).
+    has been in sight for no more than 30s (`chooseOnLoss`): the Mac is left
+    to macOS's auto-join. A scan that does not see the network, or one that
+    could not be read, restarts its wait, and a loss ending ends every wait.
+  - Once a known network has been in sight for more than 30s and the Mac
+    still has no Wi-Fi, macOS did not join it, and the attempt joins the
+    hotspot.
+  - Every hotspot join names the network the daemon read the interface on
+    when it chose the join (`--from`), and the helper associates only while
+    the interface is still on it or on none
+    (`wifi-helper/hotspot.swift`'s `joinGuard`), checking right after the
+    phone's wake and right before its associate. A refusal is the stage
+    `on_other_network`, never a failure.
+  - Joined, the hotspot stays: agent-repl never leaves it, and no scan runs
+    while the Mac is on it.
+- AGENT-REPL NEVER JOINS A KNOWN NETWORK ITSELF. The first version did, in
+  two forms, and neither can work for a network with a password. The saved
+  passwords sit in the System keychain, which only airportd reads without an
+  admin prompt:
+  - CoreWLAN's `associate(to:password: nil)` failed with `tmpErr` after 843ms
+    on SpectrumSetup-9D and dropped the hotspot (2026-12-02 17:46:14).
+  - `networksetup -setairportnetwork en0 <ssid>` with no password failed the
+    same way on Ellsworth_bedroom (2026-12-04 12:47:38): airportd logged
+    `hasPassword=0` and `Missing password for upper auth 8`, `error code
+    -3900`, and networksetup exited 0 printing the failure. At lid open the
+    working join came from WiFiAgent with `hasPassword=1`.
+  - So a known network is joined only by macOS's own auto-join. The helper's
+    `join` verb, `joinKnown`, `joinSaved`, the daemon's `JoinKnown` and the
+    bar on a failed known join are removed. NetworkManager's `nmcli device
+    wifi connect` does join a saved network with its stored secrets on
+    Linux, but the design has no known join of its own there either.
+- DECISION: the Mac stays on the hotspot once joined, instead of leaving it
+  for macOS's auto-join to take a known network. That would be sound only if
+  auto-join reliably joined once the hotspot is left, which nothing here can
+  show: a network whose Auto-Join is off in macOS (2026-12-04: Ellsworth_bedroom,
+  `Known network profile is disabled`) is never joined by macOS, and the
+  setting lives in the root-only `/Library/Preferences/com.apple.wifi.known-networks.plist`,
+  which agent-repl does not read (the owner has not ruled on a sudo grant
+  for it). Leaving the hotspot could leave the Mac on no network. The same
+  limit is why the window ends in the hotspot: a known network macOS has
+  not joined in 30s is one it will not join.
 - WHY: on 2026-12-02 the Mac stayed on the hotspot with 282 Burger Guest
-  saved, set to auto-join and in range: macOS never leaves a working network
-  for a known one, lid open or closed, so section 12's "the hotspot stays"
-  left the Mac on the phone indefinitely. Its reason, an idle hotspot that
-  stops broadcasting and cannot be rejoined unattended, no longer holds,
-  because the failover wakes the phone through sharingd (section 14). And a
-  known network macOS joined during the hotspot join's 2-8s of wake and scan
-  was dropped by the hotspot's associate, whose only check was whether the
-  hotspot itself was already joined.
+  saved, set to auto-join and in range, and a known network macOS joined
+  during the hotspot join's 2-8s of wake and scan was dropped by the
+  hotspot's associate, whose only check was whether the hotspot itself was
+  already joined.
 - WHICH GUARANTEE IS STRUCTURAL:
-  - IMPOSSIBLE: the hotspot is joined while the attempt's own scan saw a
-    known network in sight; the hotspot's associate drops a network macOS
-    joined before the helper's last check.
+  - IMPOSSIBLE: the hotspot is joined inside the window while the attempt's
+    own scan saw a known network in sight; the hotspot's associate drops a
+    network macOS joined before the helper's last check.
   - Only UNLIKELY: macOS finishing a join in the microseconds between the
     helper's last check and CoreWLAN's associate, or a known network coming
-    into sight after the survey. Both land the Mac on the hotspot, and the
-    watch leaves it for the known network 30s later, so every interleaving
-    ends on the known network.
+    into sight after the survey. Both land the Mac on the hotspot, where it
+    stays until the hotspot is lost and the failover runs this choice again.
   - On Linux the guard is a read before `nmcli device wifi connect`
     (`linuxHost.onlyFrom`): only UNLIKELY across the whole call.
   - The guard reads the interface's network through CoreWLAN, which names it
     only to a helper allowed Location Services; without the permission the
     scans fail too, which is recorded at ERROR once.
-- NO PING-PONG: a known join that does not take (the helper fails, or no
-  address comes within 6s) bars that network. A barred network is never
-  chosen, by the watch or as a reason to keep off the hotspot, until a scan
-  finds it out of sight (recorded) or the quiet state ends. The failover's
-  loss handling then takes the Mac to the hotspot even with the barred
-  network in sight, and the Mac stays there.
 - Consequences:
-  - Every decision is recorded through the controller's logger: each
-    attempt's choice (`join_hotspot`, `wait_for_known`, `join_known`) with
-    every known network in sight, its time in sight and signal, the barred
-    ones and why; each watch decision (INFO on a change, DEBUG while it
-    repeats); each known join's one record (`joinStepRecord`, as the
-    hotspot's, with `scan_ms` and `join_ms`); a bar, and its lift.
-  - With the lid open, or the mode off, neither the failover nor the watch
-    runs, and every sighting and bar is forgotten.
-  - The Run loop keeps its one timer: the sooner of the failover's retry and
-    the watch's next scan (`nextStepIn`).
+  - Every attempt's choice (`join_hotspot`, `wait_for_known`) is recorded
+    through the controller's logger with every known network in sight, its
+    time in sight and signal, and why.
+  - With the lid open, or the mode off, nothing runs, and every sighting is
+    forgotten.
+  - The Run loop keeps its one timer, the failover's retry
+    (`failoverRetryIn`).
+  - The 2026-11-18 "the hotspot stays" ruling stands, as section 12 recorded
+    it.
 
 ### 19. On the hotspot: slower background network work, and an opt-in WARP pause (2026-12-02)
 

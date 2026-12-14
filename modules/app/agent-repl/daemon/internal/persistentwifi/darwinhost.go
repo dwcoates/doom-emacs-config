@@ -90,28 +90,13 @@ func parseBluetoothPower(out string) (string, error) {
 // 15:40-15:49), so the helper's own associate is the join (owner ruling,
 // 2026-12-02).
 func (h *darwinHost) JoinHotspot(ctx context.Context, _, hotspot, from string) (hotspotJoin, error) {
-	return h.helperJoin(ctx, verbHotspot, hotspot, from, "the hotspot join", func(a hotspotAnswer) *helperHotspotJoin { return a.Hotspot })
-}
-
-// JoinKnown is the helper's join verb (wifi-helper/hotspot.swift's
-// joinKnown): CoreWLAN's associate with the known network, handed no
-// password, so macOS joins it with the credentials it holds.
-func (h *darwinHost) JoinKnown(ctx context.Context, _, network, from string) (hotspotJoin, error) {
-	return h.helperJoin(ctx, verbJoin, network, from, "the join of "+network, func(a hotspotAnswer) *helperHotspotJoin { return a.Join })
-}
-
-// helperJoin is THE ONE launch and reading of a Wi-Fi helper join: VERB
-// joining NAME, leaving at most FROM (`--from`; none when empty), its answer
-// the join PICK reads out of the helper's answer. WHAT names the join in an
-// error.
-func (h *darwinHost) helperJoin(ctx context.Context, verb, name, from, what string, pick func(hotspotAnswer) *helperHotspotJoin) (hotspotJoin, error) {
-	flags := []string{"--name", name}
+	flags := []string{"--name", hotspot}
 	if from != "" {
 		flags = append(flags, "--from", from)
 	}
 	var answer hotspotAnswer
-	waitLost, err := h.runHelper(ctx, verb, flags, &answer)
-	join := hotspotJoin{network: name, steps: dlog.Context{}}
+	waitLost, err := h.runHelper(ctx, verbHotspot, flags, &answer)
+	join := hotspotJoin{network: hotspot, steps: dlog.Context{}}
 	if err != nil {
 		return join, err
 	}
@@ -121,9 +106,9 @@ func (h *darwinHost) helperJoin(ctx context.Context, verb, name, from, what stri
 	if answer.Error != "" {
 		return join, fmt.Errorf("the Wi-Fi helper's %s", answer.Error)
 	}
-	j := pick(answer)
+	j := answer.Hotspot
 	if j == nil {
-		return join, fmt.Errorf("the Wi-Fi helper's %s answer named no join", verb)
+		return join, fmt.Errorf("the Wi-Fi helper's %s answer named no join", verbHotspot)
 	}
 	if j.Network != "" {
 		join.network = j.Network
@@ -143,7 +128,7 @@ func (h *darwinHost) helperJoin(ctx context.Context, verb, name, from, what stri
 	if j.Stage == hotspotJoined {
 		return join, nil
 	}
-	return join, hotspotJoinFailed(what, name, answer, j)
+	return join, hotspotJoinFailed(hotspot, answer, j)
 }
 
 // SavedNetworks reads `networksetup -listpreferredwirelessnetworks <device>`

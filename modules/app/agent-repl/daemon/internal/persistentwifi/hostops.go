@@ -37,9 +37,6 @@ type Host interface {
 	// when it chose the join; empty, none) or on none, and answers
 	// errOnOtherNetwork otherwise.
 	JoinHotspot(ctx context.Context, device, hotspot, from string) (hotspotJoin, error)
-	// JoinKnown joins device to the known network named network with the
-	// credentials the host holds for it, under JoinHotspot's guard on from.
-	JoinKnown(ctx context.Context, device, network, from string) (hotspotJoin, error)
 	// SavedNetworks names the networks device's host has saved, which it
 	// joins on its own.
 	SavedNetworks(ctx context.Context, device string) ([]string, error)

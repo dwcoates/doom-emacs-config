@@ -35,34 +35,11 @@ func (c *Controller) tick(ctx context.Context) {
 		rd = c.holdModeLocked(ctx, rd, "beat")
 	}
 	c.holdEnergyLocked(ctx, rd.energy, "beat")
-	if !c.quiet || rd.state.GetOn() == nil {
-		// THE SWITCH NEVER OUTLIVES THE QUIET STATE OR THE MODE: the next
-		// closed lid starts with nothing seen and nothing barred.
-		c.resetSupersedeLocked()
-	}
 	attempt, due := c.failoverDueLocked(ctx, rd)
-	watch, watchDue := c.watchDueLocked(ctx, rd)
 	c.mu.Unlock()
-	switch {
-	case due:
+	if due {
 		c.attemptFailover(attempt, rd)
-	case watchDue:
-		c.watchStep(watch, rd)
 	}
-}
-
-// nextStepIn answers how long until the failover's or the hotspot watch's
-// next step is due, whichever is sooner, and whether one is waiting at all.
-func (c *Controller) nextStepIn() (time.Duration, bool) {
-	retry, retrying := c.failoverRetryIn()
-	watch, watching := c.watchIn()
-	switch {
-	case retrying && watching:
-		return min(retry, watch), true
-	case retrying:
-		return retry, true
-	}
-	return watch, watching
 }
 
 // failoverRetryIn answers how long until the Wi-Fi failover's next step is
@@ -88,9 +65,9 @@ func (c *Controller) failoverRetryIn() (time.Duration, bool) {
 // a known network is in sight (chooseOnLoss, owner ruling 2026-12-02). A
 // known network in sight is macOS's own auto-join to rejoin (owner ruling,
 // 2026-11-26: macOS rejoined saved networks with the lid closed, while this
-// daemon's own immediate rejoin of them fought it), until it has been in
-// sight for more than supersedeAfter; then the failover joins it, never
-// taking a network macOS joined meanwhile (Host.JoinKnown's guard). It
+// daemon's own immediate rejoin of them fought it), for supersedeAfter; if
+// the Mac still has no Wi-Fi after it, the failover joins the hotspot, never
+// taking a network macOS joined meanwhile (Host.JoinHotspot's guard). It
 // answers the attempt that is due, if one is.
 //
 // IT NEVER POWER-CYCLES THE RADIO, and it never acts with the lid open. On
@@ -123,32 +100,30 @@ func (c *Controller) failoverDueLocked(ctx context.Context, rd reading) (failove
 		return failoverAttempt{}, false
 	}
 	c.failover.attempts++
-	attempt := c.startAttemptLocked(ctx, c.failover.attempts, failoverWants, "failover")
+	attempt := c.startAttemptLocked(ctx, c.failover.attempts, failoverWants)
 	c.log.Info(opFailover, "a Wi-Fi failover attempt starts", dlog.Context{
 		"device": rd.device, "attempt": attempt.number, "lost_for": now.Sub(c.failover.lost).String()})
 	return attempt, true
 }
 
-// failoverAttempt is one failover attempt or hotspot watch scan in flight:
-// its context, which leaving the quiet state cancels
-// (abandonFailoverLocked), its number (zero for the watch's), the standing
-// it acts on (failoverWants, watchWants), and which of the two runs it.
+// failoverAttempt is one failover attempt in flight: its context, which
+// leaving the quiet state cancels (abandonFailoverLocked), its number, and the
+// standing it acts on (failoverWants).
 type failoverAttempt struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	number int
 	wants  func(*persistentwifiv1.PersistentWifiState) bool
-	by     string
 }
 
-// startAttemptLocked is THE ONE start of a failover attempt or hotspot watch
-// scan: its context, a child of CTX that leaving the quiet state cancels
-// (failoverCancel, abandonFailoverLocked), NUMBER, the standing WANTS it
-// acts on, and BY, which runs it. Caller holds mu.
-func (c *Controller) startAttemptLocked(ctx context.Context, number int, wants func(*persistentwifiv1.PersistentWifiState) bool, by string) failoverAttempt {
+// startAttemptLocked is THE ONE start of a failover attempt: its context, a
+// child of CTX that leaving the quiet state cancels (failoverCancel,
+// abandonFailoverLocked), NUMBER, and the standing WANTS it acts on. Caller
+// holds mu.
+func (c *Controller) startAttemptLocked(ctx context.Context, number int, wants func(*persistentwifiv1.PersistentWifiState) bool) failoverAttempt {
 	attemptCtx, cancel := context.WithCancel(ctx)
 	c.failoverCancel = cancel
-	return failoverAttempt{ctx: attemptCtx, cancel: cancel, number: number, wants: wants, by: by}
+	return failoverAttempt{ctx: attemptCtx, cancel: cancel, number: number, wants: wants}
 }
 
 // endAttempt is THE ONE end of what startAttemptLocked started: its context
@@ -188,26 +163,14 @@ func (c *Controller) attemptFailover(attempt failoverAttempt, rd reading) {
 	}
 	c.mu.Lock()
 	view := c.observeKnownLocked(survey.scan, survey.scanErr, survey.saved, survey.savedErr, c.clock.Now())
-	choice, due, why := chooseOnLoss(view)
-	fields := view.fields()
-	fields["attempt"], fields["choice"], fields["why"], fields["hotspot"] = attempt.number, string(choice), why, c.cfg.Hotspot
-	c.log.Info(opFailover, "the Wi-Fi failover chose between known Wi-Fi and the hotspot", fields)
+	choice, why := chooseOnLoss(view)
+	c.recordChoiceLocked(attempt, view, choice, why)
 	if choice == lossWaitKnown {
 		c.failover.failed(c.clock.Now())
 		c.mu.Unlock()
 		return
 	}
 	c.mu.Unlock()
-	if choice == lossJoinKnown {
-		c.joinKnownStep(attempt, rd, due, survey.from(), why)
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		if !c.failover.lost.IsZero() {
-			// Not joined: the next attempt is on the retry schedule.
-			c.failover.failed(c.clock.Now())
-		}
-		return
-	}
 	c.joinHotspotStep(attempt, rd, survey.from())
 }
 
@@ -372,7 +335,7 @@ func (c *Controller) stillWanted(attempt failoverAttempt, step string) bool {
 		return true
 	}
 	c.log.Info(opFailover, "a Wi-Fi failover attempt was abandoned: the quiet state ended, the mode changed or the daemon stood down", dlog.Context{
-		"attempt": attempt.number, "by": attempt.by, "before": step, "quiet": c.quiet, "lid": c.lid.name()})
+		"attempt": attempt.number, "before": step, "quiet": c.quiet, "lid": c.lid.name()})
 	return false
 }
 
@@ -429,13 +392,11 @@ func (c *Controller) joinHotspotStep(attempt failoverAttempt, rd reading, from s
 			"hotspot": outcome.network, "wifi": wifiArm(after.state), "was": c.failoverCause,
 			"attempts": attempt.number,
 		})
-		// THE HOTSPOT IS LEFT FOR KNOWN WI-FI (owner ruling, 2026-12-02,
-		// superseding the 2026-11-18 "the hotspot stays"): macOS never leaves
-		// a working network for a known one, lid open or closed, so the
-		// hotspot watch (watchStep) joins a known network once it has been in
-		// sight for more than supersedeAfter. The old reason, an idle hotspot
-		// that stops broadcasting and cannot be rejoined, no longer holds: the
-		// failover wakes the phone through sharingd.
+		// THE HOTSPOT STAYS (owner ruling, 2026-11-18, restored 2026-12-04):
+		// agent-repl cannot join a known network itself (supersede.go), and
+		// leaving the hotspot for macOS's auto-join to take a known one could
+		// leave the Mac on no network. A closed lid keeps the hotspot until
+		// the Mac loses it; with the lid open macOS roams on its own.
 		c.endFailoverLocked()
 		return
 	}
@@ -498,20 +459,11 @@ func (c *Controller) stillLost(attempt failoverAttempt) (reading, bool) {
 	return rd, false
 }
 
-// hotspotJoinRecord is THE ONE record of a hotspot join: joinStepRecord, and
-// the hotspot it named.
-func hotspotJoinRecord(device string, attempt int, hotspot string, step hotspotStep, took time.Duration) dlog.Context {
-	record := joinStepRecord(device, attempt, step, took)
-	record["hotspot"] = hotspot
-	return record
-}
-
-// joinStepRecord is the record every helper join keeps, the hotspot's and the
-// known network's: the interface, the network it joined or tried, how long
-// the join took and whether its bound cut it, whether it joined, the
-// outcome's arm, its detail when it did not, and what each of the host's join
-// steps took.
-func joinStepRecord(device string, attempt int, step hotspotStep, took time.Duration) dlog.Context {
+// hotspotJoinRecord is THE ONE record of a hotspot join: the interface, the
+// hotspot it named, the network it joined or tried, how long the join took and
+// whether its bound cut it, whether it joined, the outcome's arm, its detail
+// when it did not, and what each of the host's join steps took.
+func hotspotJoinRecord(device string, attempt int, hotspotName string, step hotspotStep, took time.Duration) dlog.Context {
 	outcome := step.outcome
 	network, cause := "", ""
 	switch outcome.arm {
@@ -522,7 +474,7 @@ func joinStepRecord(device string, attempt int, step hotspotStep, took time.Dura
 	default:
 		cause = string(outcome.arm)
 	}
-	record := dlog.Context{"device": device, "network": network, "took_ms": took.Milliseconds(), "took_bound": step.cut,
+	record := dlog.Context{"device": device, "hotspot": hotspotName, "network": network, "took_ms": took.Milliseconds(), "took_bound": step.cut,
 		"joined": cause == "", "attempt": attempt, "outcome": string(outcome.arm)}
 	for k, v := range step.steps {
 		record[k] = v
@@ -538,6 +490,9 @@ func joinStepRecord(device string, attempt int, step hotspotStep, took time.Dura
 func (c *Controller) endFailoverLocked() {
 	c.failoverCause = ""
 	c.failover = failoverSchedule{}
+	// THE SIGHTINGS NEVER OUTLIVE THE LOSS: a run in sight is only continuous
+	// across the surveys of one loss.
+	c.known = knownSightings{}
 }
 
 // recordLossLocked is THE RECORD OF A LOSS: once per loss, at the beat that

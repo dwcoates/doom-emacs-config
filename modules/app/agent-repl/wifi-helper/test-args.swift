@@ -28,13 +28,9 @@ struct ArgsTests {
         check("a hotspot without a name is refused", parseArgs(["hotspot", "--out", "/tmp/a"]), nil)
         check("a hotspot names the network the daemon read the interface on", parseArgs(["hotspot", "--name", "Phone", "--from", "Cafe", "--out", "/tmp/a"]),
               Invocation(verb: "hotspot", out: "/tmp/a", name: "Phone", from: "Cafe"))
-        check("a join names its known network and answer file", parseArgs(["join", "--name", "Home", "--out", "/tmp/a"]),
-              Invocation(verb: "join", out: "/tmp/a", name: "Home"))
-        check("a join names the network it leaves, its flags in any order", parseArgs(["join", "--from", "Phone", "--out", "/tmp/a", "--name", "Home"]),
-              Invocation(verb: "join", out: "/tmp/a", name: "Home", from: "Phone"))
-        check("a join without a name is refused", parseArgs(["join", "--from", "Phone", "--out", "/tmp/a"]), nil)
+        check("a join verb is refused: agent-repl never joins a known network itself", parseArgs(["join", "--name", "Home", "--out", "/tmp/a"]), nil)
         check("a scan with a from is refused", parseArgs(["scan", "--from", "Phone", "--out", "/tmp/a"]), nil)
-        check("an empty from is refused", parseArgs(["join", "--name", "Home", "--from", "", "--out", "/tmp/a"]), nil)
+        check("an empty from is refused", parseArgs(["hotspot", "--name", "Phone", "--from", "", "--out", "/tmp/a"]), nil)
         check("a scan with a name is refused", parseArgs(["scan", "--name", "Phone", "--out", "/tmp/a"]), nil)
         check("an unknown verb is refused", parseArgs(["leave", "--out", "/tmp/a"]), nil)
         check("an unknown flag is refused", parseArgs(["scan", "--file", "/tmp/a"]), nil)

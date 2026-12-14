@@ -154,8 +154,8 @@ func TestAScanThatNamesNoNetworkIsAnErrorOnceAndTheHotspotIsStillTried(t *testin
 }
 
 // TestAJoinedHotspotEndsTheFailover pins the failover's end once the hotspot
-// is joined: nothing more is retried, and leaving the hotspot for known Wi-Fi
-// is the hotspot watch's (supersede.go).
+// is joined: nothing more is retried, and the Mac stays on the hotspot
+// (supersede.go).
 func TestAJoinedHotspotEndsTheFailover(t *testing.T) {
 	// Arrange: no saved network but the hotspot, which joins.
 	h := lostClosed(t)
@@ -992,13 +992,13 @@ func TestAnAttemptStartsCancellableByTheQuietStateAndEndsClean(t *testing.T) {
 
 	// Act: start, then leave the quiet state.
 	h.c.mu.Lock()
-	attempt := h.c.startAttemptLocked(context.Background(), 4, watchWants, "watch")
+	attempt := h.c.startAttemptLocked(context.Background(), 4, failoverWants)
 	h.c.abandonFailoverLocked()
 	h.c.mu.Unlock()
 
 	// Assert: leaving the quiet state cancelled it.
-	if attempt.ctx.Err() == nil || attempt.number != 4 || attempt.by != "watch" {
-		t.Fatalf("attempt = %+v (err %v), want number 4 by the watch, cancelled", attempt, attempt.ctx.Err())
+	if attempt.ctx.Err() == nil || attempt.number != 4 {
+		t.Fatalf("attempt = %+v (err %v), want number 4, cancelled", attempt, attempt.ctx.Err())
 	}
 
 	// Act: end it.
