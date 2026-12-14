@@ -100,7 +100,18 @@ export function trackDaemonFold(
   sc: SidebarContext,
   paint: (section: HTMLElement, folded: boolean) => void = paintSectionFold,
 ): void {
-  const folded = sc.view.track(foldViewKey(foldKey), wireFolded, (value) => paint(section, value));
+  const key = foldViewKey(foldKey);
+  const before = sc.view.standing(key);
+  const folded = sc.view.track(key, wireFolded, (value) => paint(section, value));
+  // A FOLD THIS PAGE DID NOT ASK FOR, repainted from the daemon, is recorded
+  // at info: it ties a fold that moved on screen to the daemon's own fold
+  // record rather than to a gesture of this page.
+  if (typeof before.wire === "boolean" && before.wire !== wireFolded && !before.asked) {
+    log.info("a roster push repainted a fold this page did not ask for", {
+      operation: "sidebar.fold.repainted-from-daemon",
+      context: { section: foldKey, previous_fold: before.wire, fold: wireFolded },
+    });
+  }
   section.classList.toggle(FOLDED_CLASS, folded);
 }
 

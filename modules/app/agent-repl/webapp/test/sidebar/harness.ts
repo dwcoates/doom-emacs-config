@@ -203,6 +203,7 @@ export function sidebarContext(
     ctx,
     view: {
       track: (key, wire, paint) => own.track(key, wire, paint),
+      standing: (key) => view.standing(key),
       ask: (key, value) => view.ask(key, value),
       abandon: (key, token) => view.abandon(key, token),
       repaintHeld: () => view.repaintHeld(),

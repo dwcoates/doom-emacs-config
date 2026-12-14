@@ -47,6 +47,7 @@ export function openScope(rail: RailContext): DrawScope {
     midDeploy: rail.midDeploy,
     view: {
       track: (key, wire, paint) => viewScope.track(key, wire, paint),
+      standing: (key) => rail.view.standing(key),
       ask: (key, value) => rail.view.ask(key, value),
       abandon: (key, token) => rail.view.abandon(key, token),
     },

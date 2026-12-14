@@ -73,6 +73,12 @@ export function paintFoldControl(control: HTMLElement, folded: boolean): void {
   control.setAttribute("data-folded", folded ? "true" : "false");
 }
 
+/** A piece of the view as it stands: its last wire value, and whether an ask of this page is held. */
+export interface ViewStanding {
+  wire: ViewValue | undefined;
+  asked: boolean;
+}
+
 /** What a drawn section reaches of the view: its copies, and the page's asks. */
 export interface DrawnView {
   /**
@@ -83,6 +89,11 @@ export interface DrawnView {
    * A held ask the wire now agrees with is released here.
    */
   track<T extends ViewValue>(key: string, wire: T, paint: ViewPaint<T>): T;
+  /**
+   * What the view stands at for KEY before the next push: the wire value last
+   * drawn (undefined when none was), and whether this page's own ask is held.
+   */
+  standing(key: string): ViewStanding;
   /** Paint an asked value on every copy at once and hold it. Answers its token. */
   ask<T extends ViewValue>(key: string, value: T): number;
   /** The ask under TOKEN failed: release it and repaint from the wire. */
@@ -98,6 +109,8 @@ export interface DrawnView {
  * its own. There is no copy outside a scope to drop wholesale.
  */
 export interface SidebarView {
+  /** `DrawnView.standing`. */
+  standing(key: string): ViewStanding;
   /** `DrawnView.ask`. */
   ask<T extends ViewValue>(key: string, value: T): number;
   /** `DrawnView.abandon`. */
@@ -163,6 +176,7 @@ export function createSidebarView(): SidebarView {
   };
 
   return {
+    standing: (key) => ({ wire: wire.get(key), asked: held.has(key) }),
     ask<T extends ViewValue>(key: string, value: T): number {
       const token = nextToken++;
       held.set(key, { token, value });

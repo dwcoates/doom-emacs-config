@@ -331,3 +331,75 @@ func TestExpandChildrenWithAncestryRefusesAnUnknownWorkspaceAndWritesNothing(t *
 		t.Fatalf("folds above (root, child, subsection, repository) = %v, want all still folded", folds)
 	}
 }
+
+func TestExpandChildrenWithAncestryLogsTheParentChainItWalked(t *testing.T) {
+	// Arrange
+	s, log := testStore(t)
+	w := newChildrenFoldWorld(t, s)
+	if err := s.SetChildrenFolded(context.Background(), w.child.ID, true); err != nil {
+		t.Fatalf("SetChildrenFolded: %v", err)
+	}
+	tests := []struct {
+		name     string
+		ancestor WorkspaceID
+		message  string
+	}{
+		{"a folded ancestor is logged as opened", w.child.ID, "opened the fold of an ancestor of the expanded workspace"},
+		{"an open ancestor is logged as already open", w.root.ID, "the fold of an ancestor of the expanded workspace was already open"},
+	}
+
+	// Act
+	if _, err := s.ExpandChildrenWithAncestry(context.Background(), w.grandchild.ID); err != nil {
+		t.Fatalf("ExpandChildrenWithAncestry: %v", err)
+	}
+
+	// Assert
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got []dlog.Record
+			for _, r := range log.Records() {
+				if r.Operation == "daemon.wsm.expand_children_with_ancestry" && r.Context["ancestor"] == string(tt.ancestor) {
+					got = append(got, r)
+				}
+			}
+			if len(got) != 1 {
+				t.Fatalf("records for ancestor %s = %d, want 1", tt.ancestor, len(got))
+			}
+			r := got[0]
+			if r.Level != "info" && r.Level != dlog.LevelInfo {
+				t.Fatalf("level = %v, want info", r.Level)
+			}
+			if r.Message != tt.message {
+				t.Fatalf("message = %q, want %q", r.Message, tt.message)
+			}
+			if r.Context["workspace"] != string(w.grandchild.ID) {
+				t.Fatalf("workspace = %v, want %s", r.Context["workspace"], w.grandchild.ID)
+			}
+			chain, _ := r.Context["parent_chain"].([]string)
+			if len(chain) < 2 || chain[0] != string(w.child.ID) || chain[1] != string(w.root.ID) {
+				t.Fatalf("parent_chain = %v, want it to start at %s then %s", chain, w.child.ID, w.root.ID)
+			}
+			if _, ok := r.Context["leads"]; !ok {
+				t.Fatal("record names no leads kind")
+			}
+		})
+	}
+}
+
+func TestExpandChildrenWithAncestryLogsNothingWhenTheWriteFails(t *testing.T) {
+	// Arrange
+	s, log := testStore(t)
+
+	// Act
+	_, err := s.ExpandChildrenWithAncestry(context.Background(), "no-such-workspace")
+
+	// Assert
+	if err == nil {
+		t.Fatal("an unknown workspace was expanded")
+	}
+	for _, r := range log.Records() {
+		if r.Message == "opened the fold of an ancestor of the expanded workspace" {
+			t.Fatalf("a failed write logged an ancestor open: %+v", r)
+		}
+	}
+}
