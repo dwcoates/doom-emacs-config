@@ -12,6 +12,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsm/wsmtest"
 )
 
 // foldRepository folds repository REPO's space through FoldSpace, naming its
@@ -36,7 +37,14 @@ func foldSubsection(ctx context.Context, f *fixture, sub ids.SubsectionID, folde
 // KIND in REPO, unless it is there already, and answers it.
 func spaceLead(f *fixture, id ids.WorkspaceID, repo ids.RepoID, kind wsm.SpaceKind) ids.WorkspaceID {
 	if _, ok := f.db.workspaces[id]; !ok {
-		f.db.workspaces[id] = wsm.Workspace{ID: id, Repo: repo, Leads: kind}
+		lead := wsm.Workspace{ID: id, Repo: repo, Leads: kind}
+		// A lead made with its space that the fixture makes no worktree for
+		// owes it, as the store holds one (wsmtest.SpaceLeads).
+		if kind.MadeWithItsSpace() {
+			owed := wsmtest.LeadWorktreeOwedAt
+			lead.WorktreeOwedAt = &owed
+		}
+		f.db.workspaces[id] = lead
 	}
 	return id
 }

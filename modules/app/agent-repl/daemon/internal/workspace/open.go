@@ -379,11 +379,16 @@ func (v *verbs) restoreWorktree(ctx context.Context, log dlog.Logger, record wsm
 	// (landedbranch.Retire): its work lives in its parent branch, which is
 	// where a reopened merged workspace starts anyway (advanceMerged). So its
 	// branch is cut again at the parent's tip.
+	//
+	// A SPACE'S LEAD MADE WITH ITS SPACE is cut again there too: its branch
+	// is the daemon's own, first cut at that same tip (owedworktrees), so
+	// with the branch gone the lead's worktree is made again as it was made
+	// first, rather than its space ending for want of it.
 	recut := false
-	if !exists && record.MergedAt != nil && record.ParentBranch != "" {
+	if !exists && (record.MergedAt != nil || record.Leads.MadeWithItsSpace()) && record.ParentBranch != "" {
 		parentExists, err := v.deps.Git.BranchExists(ctx, repoDir, record.ParentBranch)
 		if err != nil {
-			log.Error(opOpen, "could not tell whether the merged workspace's parent branch still exists", dlog.Context{
+			log.Error(opOpen, "could not tell whether the workspace's parent branch still exists", dlog.Context{
 				"dir": record.Dir, "branch": record.Branch, "parent_branch": record.ParentBranch, "repository": repoDir, "cause": err.Error(),
 			})
 			return nil, fmt.Errorf("open %q: probe parent branch %q: %w", record.ID, record.ParentBranch, err)
@@ -403,8 +408,11 @@ func (v *verbs) restoreWorktree(ctx context.Context, log dlog.Logger, record wsm
 	restored := "restored its worktree from its branch"
 	if recut {
 		restored = "cut its landed branch again at its parent branch's tip"
+		if record.MergedAt == nil {
+			restored = "cut its space's lead's branch again at its parent branch's tip"
+		}
 		if err := v.deps.Git.CreateWorktree(ctx, repoDir, record.Branch, record.ParentBranch, record.Dir); err != nil {
-			log.Error(opOpen, "could not cut the merged workspace's branch again at its parent branch's tip", dlog.Context{
+			log.Error(opOpen, "could not cut the workspace's branch again at its parent branch's tip", dlog.Context{
 				"dir": record.Dir, "branch": record.Branch, "parent_branch": record.ParentBranch, "repository": repoDir, "cause": err.Error(),
 			})
 			return nil, fmt.Errorf("open %q: cut %q again at %q: %w", record.ID, record.Branch, record.ParentBranch, err)

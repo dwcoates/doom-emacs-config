@@ -902,11 +902,35 @@ func (d *fakeDB) ListWorkspaces(context.Context) ([]wsm.Workspace, error) {
 	if d.listWorkspacesErr != nil {
 		return nil, d.listWorkspacesErr
 	}
+	// AS THE STORE LISTS THEM (wsm's listWorkspaces): a subsection's or the
+	// one-shots' lead is no listed workspace, and the arrangement carries it
+	// as a space lead (ReadArrangement).
 	out := make([]wsm.Workspace, 0, len(d.workspaces))
 	for _, ws := range d.workspaces {
+		if !listedLeadKind(ws.Leads) {
+			continue
+		}
 		out = append(out, ws)
 	}
 	return out, nil
+}
+
+// listedLeadKind reports whether the store lists a workspace leading a space
+// of KIND among its workspaces (wsm's listWorkspaces).
+func listedLeadKind(kind wsm.SpaceKind) bool {
+	return kind != wsm.SpaceSubsection && kind != wsm.SpaceOneShots
+}
+
+// heldSpaceLeads answers the open subsection and one-shots leads the fake
+// holds, which ListWorkspaces leaves out, as wsm's listSpaceLeads does.
+func (d *fakeDB) heldSpaceLeads() []wsm.Workspace {
+	var out []wsm.Workspace
+	for _, ws := range d.workspaces {
+		if !listedLeadKind(ws.Leads) && !ws.Closed {
+			out = append(out, ws)
+		}
+	}
+	return out
 }
 
 func (d *fakeDB) ListRepositories(context.Context) ([]wsm.Repository, error) {
@@ -957,8 +981,9 @@ func (d *fakeDB) ReadArrangement(ctx context.Context) (wsm.Arrangement, error) {
 	if err != nil {
 		return wsm.Arrangement{}, err
 	}
-	return wsm.Arrangement{Workspaces: workspaces, Repositories: repositories, Subsections: d.subsections,
-		SpaceLeads: wsmtest.SpaceLeads(workspaces, repositories, d.subsections)}, nil
+	held := d.heldSpaceLeads()
+	leads := append(held, wsmtest.SpaceLeads(append(slices.Clone(workspaces), held...), repositories, d.subsections)...)
+	return wsm.Arrangement{Workspaces: workspaces, Repositories: repositories, Subsections: d.subsections, SpaceLeads: leads}, nil
 }
 
 // arrange records one arrangement write, or fails it with arrangeErr.
