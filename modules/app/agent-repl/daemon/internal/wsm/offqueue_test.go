@@ -594,3 +594,45 @@ func TestRequeueOffQueueMergeWithAModelAndNoSessionChangesNothing(t *testing.T) 
 		t.Fatalf("the refused requeue left %d entries in line", len(entries))
 	}
 }
+
+func TestARequestForABranchEndsTheOtherRequestsOffTheQueueForIt(t *testing.T) {
+	tests := []struct {
+		name       string
+		offRequest MergeSource
+		request    MergeSource
+		wantKept   bool
+	}{
+		{name: "a request naming the branch of a recorded request", offRequest: fullRequest, request: MergeSource{Kind: MergeSourceBranch, Branch: "feature"}},
+		{name: "a request naming the branch of an own-branch request recorded with none", offRequest: MergeSource{Kind: MergeSourceOwnBranch}, request: MergeSource{Kind: MergeSourceBranch, Branch: "feature"}},
+		{name: "a request naming another branch", offRequest: fullRequest, request: MergeSource{Kind: MergeSourceBranch, Branch: "other"}, wantKept: true},
+		{name: "a request recorded with no branch", offRequest: fullRequest, request: MergeSource{Kind: MergeSourceOwnBranch}, wantKept: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s, _ := testStore(t)
+			evicted := testWorkspace(t, s)
+			requester := testWorkspaceNamed(t, s, "landing-child")
+			repo := RepoKey(t.TempDir())
+			queuedWith(t, s, repo, evicted.ID, tt.offRequest)
+			if err := s.RemoveMergeQueueEntry(context.Background(), repo, evicted.ID, "evicted"); err != nil {
+				t.Fatalf("RemoveMergeQueueEntry: %v", err)
+			}
+
+			// Act
+			err := s.RequestMerge(context.Background(), repo, requester.ID, tt.request, instant.Add(time.Hour))
+
+			// Assert
+			if err != nil {
+				t.Fatalf("RequestMerge: %v", err)
+			}
+			_, found, err := s.OffQueueMergeOf(context.Background(), evicted.ID)
+			if err != nil {
+				t.Fatalf("OffQueueMergeOf: %v", err)
+			}
+			if found != tt.wantKept {
+				t.Fatalf("the earlier request's record kept = %v, want %v", found, tt.wantKept)
+			}
+		})
+	}
+}

@@ -390,6 +390,22 @@ func refuseOffQueue(ctx context.Context, tx *sql.Tx, id WorkspaceID) error {
 	return &MergeOffQueueError{Workspace: id, Cause: cause}
 }
 
+// supersedeOffQueueOfBranch ends every request standing off its queue, of a
+// workspace other than ID, that lands BRANCH: a request just put in line for
+// that branch (a landing child's, or one asked for by name) is the same work
+// back on its queue, so the earlier request's record, which the roster draws
+// as "evicted", must not stand beside it. A request with no branch recorded
+// (an earlier build's) supersedes nothing.
+func supersedeOffQueueOfBranch(ctx context.Context, tx *sql.Tx, id WorkspaceID, branch string) error {
+	if branch == "" {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx, `DELETE FROM off_queue_merges
+ WHERE workspace_id <> ?
+   AND COALESCE(source_branch, (SELECT w.branch FROM workspaces w WHERE w.id = off_queue_merges.workspace_id)) = ?`, id, branch)
+	return err
+}
+
 // DiscardOffQueueMerge ends workspace ID's request off its queue without
 // landing it: the record goes, and nothing else. A workspace with no record
 // is ErrNotFound. An async merge's discard closes its merge workspace instead
