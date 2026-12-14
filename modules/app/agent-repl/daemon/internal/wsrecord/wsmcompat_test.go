@@ -55,8 +55,23 @@ func TestTheReaderReadsWhatWsmWrites(t *testing.T) {
 	if errWorkspaces != nil || errRepos != nil {
 		t.Fatalf("read: %v, %v", errWorkspaces, errRepos)
 	}
-	if len(gotWorkspaces) != len(wantWorkspaces) || len(gotRepos) != len(wantRepos) {
-		t.Fatalf("read %d workspaces and %d repositories, wsm %d and %d", len(gotWorkspaces), len(gotRepos), len(wantWorkspaces), len(wantRepos))
+	if len(gotRepos) != len(wantRepos) {
+		t.Fatalf("read %d repositories, wsm %d", len(gotRepos), len(wantRepos))
+	}
+	// THE READER READS EVERY ROW, so it holds the subsection and one-shots leads
+	// wsm's listing leaves out: each workspace wsm lists is read, and the
+	// reader's extra rows are those leads alone.
+	read := map[string]bool{}
+	for _, listed := range gotWorkspaces {
+		read[string(listed.ID)] = true
+	}
+	for _, listed := range wantWorkspaces {
+		if !read[string(listed.ID)] {
+			t.Fatalf("wsm lists workspace %s, the reader did not read it", listed.ID)
+		}
+	}
+	if len(gotWorkspaces) <= len(wantWorkspaces) {
+		t.Fatalf("read %d workspaces, wsm lists %d: the reader must also hold the space leads wsm leaves out", len(gotWorkspaces), len(wantWorkspaces))
 	}
 	// THE LISTING ALSO HOLDS THE REPOSITORY'S MERGE QUEUE LEAD, so the closed
 	// workspace is found by its id in each.
