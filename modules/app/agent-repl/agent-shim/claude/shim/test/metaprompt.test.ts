@@ -274,26 +274,37 @@ describe("this repository's committed metaprompt", () => {
     expect(text).not.toContain("(a child's question, turn end, landing, or close)");
   });
 
-  it("says agent-repl closes a workspace once every pull request it owns has merged", () => {
+  it("tells a workspace that owns pull requests to finish once agent-repl says they all merged", () => {
     // Arrange
     const home = homeOnThisRepository();
     // Act
     const text = readMetaprompt(home);
     // Assert
-    expect(text).toContain("agent-repl closes a workspace once every pull request it owns has merged");
-    expect(text).toContain("so the workspace never closes itself while it owns a pull request");
-    expect(text).not.toContain("may close itself, after telling its parent");
+    expect(text).toContain("A workspace that owns pull requests finishes once agent-repl says they all merged");
+    expect(text).toContain("A workspace that owns a pull request never finishes itself while one it owns is unmerged");
+    expect(text).not.toContain("agent-repl closes a workspace once every pull request it owns has merged");
   });
 
-  it("requires a workspace whose work has all landed, with nothing outstanding, to close itself unasked", () => {
+  it("makes finishing, with an outcome, the only way a workspace ends", () => {
     // Arrange
     const home = homeOnThisRepository();
     // Act
     const text = readMetaprompt(home);
     // Assert
-    expect(text).toContain("When a workspace finds all its work landed and nothing outstanding with me, it runs `agent-repld workspace close here` in that same turn, without asking.");
-    expect(text).toContain("A workspace that owns a pull request not yet merged waits for agent-repl's close, below.");
-    expect(text).not.toContain("so the workspace never closes itself for a merge");
+    expect(text).toContain("A workspace ends only by finishing, with an outcome: landed, delivered, or abandoned (owner ruling, 2026-12-14).");
+    expect(text).toContain("A kill ends only the session, never the workspace.");
+    expect(text).not.toContain("`agent-repld workspace close here`");
+  });
+
+  it("requires a workspace whose work is all done, with nothing outstanding, to finish itself unasked", () => {
+    // Arrange
+    const home = homeOnThisRepository();
+    // Act
+    const text = readMetaprompt(home);
+    // Assert
+    expect(text).toContain("When a workspace finds all its work done and nothing outstanding with me, it finishes itself in that same turn, without asking.");
+    expect(text).toContain("Work with nothing left to land finishes as delivered: `agent-repld workspace finished here -outcome delivered`.");
+    expect(text).toContain("A workspace that owns a pull request not yet merged waits for agent-repl's notice, below.");
   });
 
   it("requires a workspace to store its task's link and every resource its work creates, unasked", () => {
@@ -321,15 +332,15 @@ describe("this repository's committed metaprompt", () => {
     expect(text).toContain("A GNS subpage the work adds under a page the workspace does not own is stored owned");
   });
 
-  it("says a close something still blocks stands until agent-repl carries it out, and what withdraws it", () => {
+  it("says a finish something still blocks stands until agent-repl carries it out, and what withdraws it", () => {
     // Arrange
     const home = homeOnThisRepository();
     // Act
     const text = readMetaprompt(home);
     // Assert
-    expect(text).toContain("A workspace's close that something still blocks stands as its close request, and agent-repl closes the workspace once nothing blocks it.");
-    expect(text).toContain("So a workspace never promises to close again once a child closes, nor asks to be prompted for it: its close already stands.");
-    expect(text).toContain("The request is withdrawn by `agent-repld workspace close here -cancel`, by any prompt I send the workspace, and by my releasing one of its held prompts.");
+    expect(text).toContain("A workspace's delivered or abandoned finish that something still blocks stands as its finish request, and agent-repl finishes the workspace once nothing blocks it.");
+    expect(text).toContain("So a workspace never promises to finish again once a child finishes, nor asks to be prompted for it: its finish already stands.");
+    expect(text).toContain("The request is withdrawn by `agent-repld workspace finished here -cancel`, by any prompt I send the workspace, and by my releasing one of its held prompts.");
   });
 
   it("requires every open pull request an agent makes to be shown in the menu, and owned links ahead of references", () => {

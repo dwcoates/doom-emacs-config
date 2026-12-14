@@ -39,7 +39,7 @@ This workspace lands its work through its repository's merge queue.
   - Only incomplete work waits: a partial feature, or an addendum not yet finished.
   - A fix or feature is often landed through a landing child and then tweaked in later changes, and each later complete change lands the same way.
 - Every offer to merge a workspace or branch MUST name which mode the merge would run in.
-  - An offer is made only where the merge is not already prescribed above, such as a one-shot that would close this workspace.
-  - A one-shot merge makes the workspace unavailable while the merge runs, and closes the workspace once it lands.
+  - An offer is made only where the merge is not already prescribed above, such as a one-shot that would finish this workspace.
+  - A one-shot merge makes the workspace unavailable while the merge runs, and finishes the workspace once it lands.
   - A landing child keeps the workspace open and available, both while the child's merge runs and after it lands.
   - Never offer a merge without its mode, because the two modes leave me with different workspaces afterwards.

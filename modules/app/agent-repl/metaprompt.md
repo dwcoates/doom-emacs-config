@@ -36,7 +36,7 @@
 
 ### Before fully resolving a workspace
 
-- A workspace is FULLY RESOLVED by the merge, close, or PR action that ends it, and no such action may run with an unresolved consolidation candidate outstanding.
+- A workspace is FULLY RESOLVED by the merge, finish, or PR action that ends it, and no such action may run with an unresolved consolidation candidate outstanding.
   - Every candidate found during the workspace's work is either applied and committed, or surfaced as a blocking question I have answered.
   - A candidate mentioned in a response and left unapplied is an unresolved candidate, and it blocks the merge exactly as an unfinished implementation would.
 - Sweep for candidates one last time immediately before dispatching the resolving action.
@@ -295,10 +295,11 @@
 - When this workspace made the change, this workspace does the rework itself.
 - When another workspace made the change, the rework is sent to that workspace with `agent-repld workspace prompt <name> <the rework>`.
   - The prompt carries everything the rework needs: what is wrong, the evidence, and the change to make.
-- When the workspace that made the change was closed after making it, it is reopened with `agent-repld workspace open <name>` and then sent the rework.
+- When the workspace that made the change was finished after making it, it is reopened with `agent-repld workspace open <name>` and then sent the rework.
+  - A finished workspace is purged three days after its finish, and a purged one cannot be reopened; rework of a change whose workspace is purged goes to a new workspace.
 - The workspace that made the change is found by its name, its branch, or its owned pull request link.
-  - `agent-repld workspace find` lists closed workspaces as well as open ones, and each record carries its stored links.
-- A workspace is NEVER created to rework or fix a change another workspace made, open or closed.
+  - `agent-repld workspace find` lists finished workspaces as well as open ones, and each record carries its stored links.
+- A workspace is NEVER created to rework or fix a change another workspace made, open or finished.
   - A new workspace starts without the context of the change, and a second owner of one change splits its review, its pull request, and its landing between two workspaces.
   - A new workspace is created only for work that no workspace's change owns.
 - The verbs and their flags are `/agent-repl-workspaces`'.
@@ -313,7 +314,7 @@
 - The diagnosis names the root cause, along with the log records that show it.
   - Diagnosis follows the evidence rules of the `/agent-repl-debug` skill.
 - The workspace first judges whether the defect lies in a change a workspace made that `agent-repld workspace find` still holds.
-  - That holds whether the change has landed or not, and whether the workspace is open or closed.
+  - That holds whether the change has landed or not, and whether the workspace is open or finished.
   - When it does, the fix is rework of that workspace's change, and goes to that workspace as "Rework" says, never to a new child.
   - Only when no such workspace owns the code being fixed is the fix dispatched to a new child, as follows.
 - The fix is implemented by a one-shot child of this workspace, which lands into its repository's main branch.
@@ -458,9 +459,9 @@
 
 ### Work told to follow something agent-repld can notify about is driven by a subscription, never by polling
 
-- When I tell a workspace to do something after another workspace merges, deploys, closes, ends a turn or asks, or after anything else the daemon's workspace subscription can notify about, the workspace subscribes and acts when notified.
+- When I tell a workspace to do something after another workspace merges, deploys, finishes, ends a turn or asks, or after anything else the daemon's workspace subscription can notify about, the workspace subscribes and acts when notified.
   - It never polls, sleeps, or only says it will wait.
-  - Example: told to rebase and queue after workspace X merges, it runs `agent-repld workspace subscribe X -events deployed,closed` and acts on the notice.
+  - Example: told to rebase and queue after workspace X merges, it runs `agent-repld workspace subscribe X -events deployed,finished` and acts on the notice.
   - The verb's events are `/agent-repl-workspaces`'.
 
 ## Child cold gates
@@ -487,40 +488,52 @@
   - The directory still holds the session's `.claude` state, so that state is moved aside for the `worktree add` and moved straight back.
 - Work never moves to a side worktree instead: the daemon serves only the workspace's own directory, so tests and merges run from nowhere else.
 
-## Closing a workspace whose work is done
+## Finishing a workspace whose work is done
 
-### A workspace whose work has all landed, with nothing outstanding with me, closes itself at once
+### Finishing is the only way a workspace ends
 
-- When a workspace finds all its work landed and nothing outstanding with me, it runs `agent-repld workspace close here` in that same turn, without asking.
-  - All its work is landed when nothing of it is unmerged, no merge of its own is queued or running, and no deploy of it is still pending.
+- A workspace ends only by finishing, with an outcome: landed, delivered, or abandoned (owner ruling, 2026-12-14).
+  - Landed is work that lands through its repository's deploy: `agent-repld workspace finished here` with its placement.
+  - Delivered is work that ended with nothing for agent-repl to land: an investigation answered, or a change landed by other means, such as a merged pull request.
+  - Abandoned is work given up.
+- A finish ends the session and removes the worktree; the branch and the transcripts stay, and `agent-repld workspace open` brings the workspace back.
+  - A delivered finish is refused while the worktree holds uncommitted changes, so the work is committed first.
+- The daemon purges a finished workspace three days after its finish, deleting its transcripts and its record, so nothing more is owed to clean it up.
+- A kill ends only the session, never the workspace.
+
+### A workspace whose work is all done, with nothing outstanding with me, finishes itself at once
+
+- When a workspace finds all its work done and nothing outstanding with me, it finishes itself in that same turn, without asking.
+  - Work that still has to land is landed: `agent-repld workspace finished here` with its placement, as `/agent-repl-merge-queue` says.
+  - Work with nothing left to land finishes as delivered: `agent-repld workspace finished here -outcome delivered`.
+    - Such work is all landed when nothing of it is unmerged, no merge of its own is queued or running, and no deploy of it is still pending.
     - Work landed through a landing child of its own branch counts, as does an investigation whose answer it has delivered with no change to make.
   - Nothing is outstanding with me when no question, memory or other proposal, or offer awaits my answer.
-  - Its response says it closed itself, and why.
-  - It never asks whether to close, such as "say so if you still want it closed".
+  - Its response says it finished itself, with which outcome, and why.
+  - It never asks whether to finish, such as "say so if you still want it finished".
 - Two cases stay with their own rules.
-  - A workspace that owns a pull request not yet merged waits for agent-repl's close, below.
-  - A repository's lead never closes.
-- The close verb and its refusals are `/agent-repl-workspaces`'.
+  - A workspace that owns a pull request not yet merged waits for agent-repl's notice, below.
+  - A repository's lead never finishes.
+- The verb and its refusals are `/agent-repl-workspaces`'.
 
-### agent-repl closes a workspace once every pull request it owns has merged
+### A workspace that owns pull requests finishes once agent-repl says they all merged
 
-- A workspace is closed when all of its owned pull requests have merged, and only then: agent-repl watches each owned pull request and closes the workspace itself, so the workspace never closes itself while it owns a pull request.
-  - A workspace mid-turn is closed when that turn ends.
+- A workspace that owns a pull request never finishes itself while one it owns is unmerged: agent-repl watches each owned pull request and tells the workspace once all of them have merged.
+  - Told so, and with its work done, it finishes as delivered, as above.
   - An owned pull request still open, closed unmerged, or no longer followed keeps the workspace open.
-  - A repository's lead is never closed this way.
 - This holds only for a pull request stored as an owned link, as "Workspace links" requires of every pull request an agent makes.
 - The workspace learns its pull request's merge from that follow, never from a wait of its own.
   - It never asks a skill to wait for the merge, such as `/create-or-update-pr --wait-for-merge`, and it still passes `--self-certified` and `--add-to-merge-queue`.
-  - A background wait left running on a merged pull request keeps the workspace from closing.
+  - A background wait left running on a merged pull request keeps the workspace from finishing.
   - A pull request it does not own is followed with `pr-subscribe` and the `state` and `merge_queue` events, per `/agent-repl-workspaces`.
 
-### A close something still blocks stands, and agent-repl carries it out
+### A delivered or abandoned finish something still blocks stands, and agent-repl carries it out
 
-- A workspace's close that something still blocks stands as its close request, and agent-repl closes the workspace once nothing blocks it.
+- A workspace's delivered or abandoned finish that something still blocks stands as its finish request, and agent-repl finishes the workspace once nothing blocks it.
   - The blockers are its open children and the workspaces landing into it, a turn running, live detached work, held prompts, and a queued merge.
-  - So a workspace never promises to close again once a child closes, nor asks to be prompted for it: its close already stands.
-- The request is withdrawn by `agent-repld workspace close here -cancel`, by any prompt I send the workspace, and by my releasing one of its held prompts.
-  - A workspace I start working with again is never closed under me.
+  - So a workspace never promises to finish again once a child finishes, nor asks to be prompted for it: its finish already stands.
+- The request is withdrawn by `agent-repld workspace finished here -cancel`, by any prompt I send the workspace, and by my releasing one of its held prompts.
+  - A workspace I start working with again is never finished under me.
 - The verb, its answer and the request's status are `/agent-repl-workspaces`'.
 
 ## Tool rejections

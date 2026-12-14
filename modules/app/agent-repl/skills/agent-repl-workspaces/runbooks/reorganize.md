@@ -33,8 +33,8 @@ user in the same response what it reorganized and why.
      committed or left uncommitted in its own repository stays on its
      branch: rename this workspace to the piece it now holds (`workspace set
      here -name NAME`), keep it open, and name it in TEXT among the
-     workspaces the governor adopts. With no such work, run `workspace close
-     here` once the governor has adopted this workspace's children.
+     workspaces the governor adopts. With no such work, run `workspace finished
+     here -outcome delivered` once the governor has adopted this workspace's children.
 4. Edits made by hand in another repository's checkout move to that
    repository's one workspace: `SHA=$(git -C <checkout> stash create "<what>")`,
    then `git stash apply <SHA>` in the workspace's worktree, then restore

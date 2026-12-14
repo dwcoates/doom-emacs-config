@@ -208,14 +208,14 @@ Every agent knows which workspace it runs in.
 
 Agents work with agent-repl through the `agent-repld` command line and four skills:
 
-- `/agent-repl-workspaces` creates workspaces, prompts them, reads their status, closes and compacts them, and follows them.
+- `/agent-repl-workspaces` creates workspaces, prompts them, reads their status, finishes and compacts them, and follows them.
   - A prompt one workspace's agent sends another is drawn in the receiving feed with a left arrow, then the sending workspace's name, as every agent-to-agent prompt is.
   - The sending feed draws it too, with the receiving workspace's name, then a right arrow, and says when the prompt was held or refused.
   - A held prompt from another workspace never folds into one of yours, or yours into it.
     - The held section offers no fold between them, and the classifier never folds them together.
   - Every create states where the new workspace is cut from and lands, and whether it starts fresh or forks a conversation.
   - Every workspace lands its own work, a child included; its parent and you may land it too.
-  - An agent kills a workspace, or answers its cold gate, only when you asked for it or approved it.
+  - An agent kills a workspace's session, or answers its cold gate, only when you asked for it or approved it.
 - `/agent-repl-merge-queue` lands work and controls the queue.
 - `/agent-repl-runtime` builds, deploys and checks the runtime, holds the queue's rollouts, evaluates elisp in this Emacs, and arranges the sidebar.
 - `/agent-repl-debug`, `/agent-repl-profile`, `/agent-repl-tests` and `/agent-repl-install` investigate, profile, test and set up.
@@ -226,6 +226,20 @@ Two marks an agent sets on its own workspace show on every surface:
 - **Awaiting another workspace.** An agent that ends its turn to wait for another workspace's answer marks its workspace awaiting it.
   - The workspace is drawn in the background status (yellow) while no turn runs, and the footer names the workspace it waits for.
   - The agent clears the mark when the answer arrives.
+
+## Finishing a workspace
+
+- **Finishing is the only way a workspace ends.** It records how the work ended:
+  - landed: `SPC TAB M` runs the repository's deploy on the workspace's branch, and the workspace finishes once it deploys;
+  - delivered: the work ended with nothing to land, such as an answered question;
+  - abandoned: the work was given up.
+- `SPC j d` finishes the current workspace, asking whether its work was delivered or abandoned.
+  - A delivered finish is refused while the worktree holds uncommitted changes; commit them, or finish it as abandoned.
+  - A workspace that is still busy (a turn running, held prompts, a merge in line, open children) is not finished, and the footer says why.
+- **A finished workspace keeps its branch and its conversation, and loses its worktree.**
+  - Reopening it (`SPC TAB C-r`) checks its branch out again and resumes its conversation.
+- **Three days after it finishes, a workspace is purged**: its conversation and its record are deleted, and only its branch stays. A purged workspace cannot be reopened.
+- `SPC j x` kills a workspace's session; the workspace stays open, and your next prompt brings its session back.
 
 ## The summary and the workspace's links
 
@@ -272,7 +286,7 @@ The top bar's heading is the workspace's summary in purple, and its name beneath
 - `agent-repld workspace pr-unsubscribe WS -pr URL` stops following one; agents never do this themselves.
 - The daemon reads GitHub as your `gh` login, so it needs `gh auth login` done once.
 - Shift-clicking a link to a pull request in a prompt or response bubble switches to the workspace that owns it, rather than opening the link.
-  - An open owner is selected. A closed one, such as a workspace closed when its pull request merged, is reopened and then selected.
+  - An open owner is selected. A finished one, such as a workspace finished once its pull request merged, is reopened and then selected.
   - When no workspace owns the pull request, the link says so and nothing opens.
   - Shift-clicking a link that is not a pull request opens it as a plain click does.
 
@@ -293,7 +307,7 @@ The top bar's heading is the workspace's summary in purple, and its name beneath
   - After 20 posts the subscription switches itself to listen and says so in the thread; switching it back with `agent-repld workspace slack-mode WS -thread URL -mode respond` is your approval for 20 more.
   - A post you approve in listen mode goes through with `-force`.
 - `agent-repld workspace slack-subscriptions WS` lists what a workspace follows, `agent-repld workspace slack-tail WS -thread URL` reads the thread's latest messages, and `agent-repld workspace slack-unsubscribe WS -thread URL` (or `slack-close`) stops following one, saying so in the thread.
-- A subscription ends when its workspace closes, and is kept across restarts.
+- A subscription ends when its workspace finishes, and is kept across restarts.
 - `agent-repld workspace create ... -slack-thread URL -slack-subscribe MODE` creates a workspace already subscribed to the thread.
 - The daemon reads Slack as your `gns` login, so it needs the GNS command line installed and `gns auth login` done once.
   - `agent-repld slack status` shows the login, every subscription and whether its stream is working, and the emoji reactions below.
@@ -305,7 +319,7 @@ The top bar's heading is the workspace's summary in purple, and its name beneath
   - A check that fails is made up by the next one, which reads on from the last check that worked, up to 8 hours back.
   - Each message and emoji fires once, ever.
   - Reactions already on messages when the settings are first complete never fire; only ones you add afterwards do.
-- Firing creates a backlogged intake workspace that reads the thread, names the task, and forks itself into the workspace that does it, then closes.
+- Firing creates a backlogged intake workspace that reads the thread, names the task, and forks itself into the workspace that does it, then finishes.
 - The settings are the daemon's, set from a shell:
   - `agent-repld slack watch-user U…` is your Slack member id, from your Slack profile's "Copy member ID".
   - `agent-repld slack repository here|DIR` is the repository the workspaces are created in.
@@ -323,7 +337,7 @@ The top bar's heading is the workspace's summary in purple, and its name beneath
 
 - When a merge lands on a registered repository's main branch on GitHub, the daemon fast-forwards that repository's main checkout within about a minute.
 - It waits for the main workspace's running turn to end, and for the repository's merge queue to be empty, before it moves anything.
-- When the fast-forward cannot be made, the daemon asks the repository's main workspace to repair the checkout, reopening it if it is closed.
+- When the fast-forward cannot be made, the daemon asks the repository's main workspace to repair the checkout, reopening it if it is finished.
   - Examples are a branch with its own commits, or local changes in the way.
   - Each failure is asked about once.
 - A fetch that fails for lack of a network is only logged.
@@ -359,7 +373,7 @@ A rename changes the workspace's name and nothing else.
   - lowercase words joined by hyphens;
   - optionally a prefix such as `ABC/`.
 - **A name already in use is refused:**
-  - another workspace's name or branch, open or closed;
+  - another workspace's name or branch, open or finished;
   - a name a pending merge or create is about to take.
 - **Agents rename their own workspace, without asking, when its task has clearly moved away from its name.**
 - **The running session learns its new name only at its next start.**
@@ -383,14 +397,14 @@ A priority marks a workspace P0.5, P1, P2 or P3, highest first.
 ## Landing a branch, and landing children
 
 - **A workspace lands its own work by finishing, in place.**
-  - A one-shot runs the merge in your workspace: your agent resolves its conflicts and fixes its tests in the bubble's tabs, your prompts are held until it ends, and your workspace closes once it lands.
+  - A one-shot runs the merge in your workspace: your agent resolves its conflicts and fixes its tests in the bubble's tabs, your prompts are held until it ends, and your workspace finishes once it lands.
     - The prompts you queued before the agent asked for it are sent to the agent at once, in order, without interrupting it, so it answers them before the merge starts.
     - Prompts you send once the merge is running wait for it to end.
     - A one-shot that fails leaves your workspace open, and the agent is told why.
 - **An agent finishes its own workspace (`agent-repld workspace finished here`, through `/agent-repl-merge-queue`) only when your workspace is done once it deploys.**
   - What finishing does is the repository's own `.agent-repl/lifecycle.yaml`: for agent-repl, the branch lands on master and the runtime rolls out. A repository without the file refuses it (see `/agent-repl-workspaces`).
   - The workspace is marked a one-shot at once, so its tab and its sidebar row show the one-shot mark (a red-and-white target) while the agent keeps working.
-  - When the turn ends, the workspace's branch merges in place, and the workspace closes once the merge lands.
+  - When the turn ends, the workspace's branch merges in place, and the workspace finishes once the merge lands.
   - Work left uncommitted when the turn ends fails the merge, and the workspace stays open.
   - `SPC TAB M` and the sidebar's Finish are the same.
   - The main workspace (the repository's own checkout) never one-shots.
@@ -399,12 +413,12 @@ A priority marks a workspace P0.5, P1, P2 or P3, highest first.
   - The child is a one-shot workspace cut from the branch's tip when it is created, so what lands is fixed then; commits added to the branch afterwards are not taken.
   - It is an ordinary workspace: it is never hidden, has its own tab and sidebar row, and lands itself by finishing like any one-shot.
   - The create can carry what the landing does besides landing:
-    - `-close-after <workspace>` closes another workspace once the child lands, such as the subagent workspace the work came from;
+    - `-close-after <workspace>` finishes another workspace once the child lands, such as the subagent workspace the work came from;
     - `-cleanup-source-worktree` removes the worktree that had the branch checked out once it lands; branches are kept;
     - `-compact-requester-after` compacts the asking workspace's conversation after the landing notice;
     - `-profile-gate` profiles the deploy gate of the landing.
   - The main workspace can ask for a landing child; it lands in the repository's own checkout.
-- **When a landing child lands, its parent is told in one line, and the child closes.**
+- **When a landing child lands, its parent is told in one line, and the child finishes.**
   - Nothing is mirrored into the parent's feed: the child's turns stay in the child.
   - A child that did not land stays open where it stopped, for you or its parent to finish.
 
@@ -424,7 +438,7 @@ A workspace created from another is its child. Every child is drawn in three pla
   - Beneath that line, in grey, a row reads what the child's last turn did, once the child's agent has said so: agents set it before ending each turn that answers with a full tree.
   - The chip carries `? N` beside its count while N children wait on a question or a permission.
 - **A click on the top bar's summary drops a menu of the children that are not open.**
-  - A row's title is the child's short summary and its second line the child's name, with a `merged` or `closed` badge; clicking it selects the child.
+  - A row's title is the child's short summary and its second line the child's name, with a `merged` or `finished` badge; clicking it selects the child.
   - The most recently ended child comes first.
   - A child you reopen is open again, so it leaves the menu and joins the footer.
 - **A child shows in exactly one of the footer and the menu.** A removed child is in neither; its bubble alone keeps it, standing `removed`.
@@ -783,7 +797,7 @@ The input window underlines misspelled words as you type.
 - A word you type in the input window completes to the name of any open workspace that has a part starting with that word.
   - A name's parts are split at `-`, `_` and `.`.
   - Typing `agent-repl-ski`, `skill` or `repl-ski` offers `agent-repl-skill-migration` while that workspace is open.
-  - Closed workspaces are never offered.
+  - Finished workspaces are never offered.
 - A word matches only from the start of a part, so ordinary prose doesn't offer workspaces.
   - `on` never offers `agent-repl-skill-migration`.
 - A word that begins with `/` completes against slash commands instead.
@@ -820,7 +834,7 @@ The input window underlines misspelled words as you type.
   - `SPC TAB C-o` asks for the model too.
 - It is cut from the repository's primary branch and merges back into it.
 - It appears in its repository's "One-shots" subsection, already filed there when it first shows in the sidebar.
-  - The daemon creates the subsection with the first such one-shot, and removes it once its last workspace is closed, killed, nuked, landed or dragged out.
+  - The daemon creates the subsection with the first such one-shot, and removes it once its last workspace is finished, landed or dragged out.
   - Only one-shots you start with `SPC TAB o`, `SPC TAB M-o` or `SPC TAB O` join it, never a one-shot a workspace's agent creates.
   - It is drawn inside a thin grey ring, around its header and its workspaces, at the bottom of its repository.
   - Its name is led by the one-shot mark, the same target a working one-shot's row shows in place of its dot.
@@ -861,7 +875,7 @@ The input window underlines misspelled words as you type.
   - Several one-shots can each wait on their own pull request at once, so one slow review holds no other one-shot back.
   - The post-deploy stage still runs one deploy at a time, in the order the one-shots finished.
   - A one-shot whose pull request merged first waits for the ones ahead of it, and its footer reads `awaiting turn: N ahead`.
-- Re-opening a closed workspace is `SPC TAB C-r`.
+- Re-opening a finished workspace is `SPC TAB C-r`.
 
 ## One-shot commissions across a crash
 
@@ -895,7 +909,7 @@ A project agent-repl knows always has a workspace for its main worktree.
 - Adding a project by any means registers its main worktree as a workspace.
   - This covers `SPC TAB p` on any of the project's worktrees, `SPC j .`, the sidebar's new-project "+", and creating a workspace in it.
   - Adding a linked worktree registers the main worktree as well, closed rather than opened.
-    - It is in the switcher (`SPC p p`) as a closed workspace, and opening it is an ordinary open.
+    - It is in the switcher (`SPC p p`) as a finished workspace, and opening it is an ordinary open.
   - Adding the main worktree itself opens it, as before.
 - The main-worktree workspace stays registered as long as the project does.
   - Closing it is allowed, and it stays registered while closed.

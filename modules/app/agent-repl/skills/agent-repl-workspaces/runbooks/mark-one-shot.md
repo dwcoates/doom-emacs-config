@@ -10,7 +10,7 @@
   itself again, unattended, when the user meant to keep working in it.
   - The daemon clears the mark itself when the user takes the workspace back:
     a prompt the user submits from the editor or the webapp clears it before
-    the prompt is delivered, and so does reopening a closed one-shot.
+    the prompt is delivered, and so does reopening a finished one-shot.
   - A prompt from another workspace, or one the daemon submits, leaves it.
     When such a prompt asks a one-shot that finished for more work, or the
     workspace was restored to do more, run `workspace set here -not-one-shot`

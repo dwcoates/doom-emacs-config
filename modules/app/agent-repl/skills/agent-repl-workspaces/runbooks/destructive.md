@@ -3,6 +3,10 @@
 - **CRITICAL: `workspace kill` runs ONLY when the user explicitly asked for
   that act or explicitly approved it.** The daemon cannot observe that
   approval, so this rule is yours to keep.
+- `workspace kill WS` ends only WS's SESSION: the workspace stays open and its
+  next prompt resumes it. Ending a workspace is `workspace finished`
+  (`finish-open`). Nothing deletes a workspace's files by hand: the daemon
+  purges a finished workspace three days after its finish.
 - `workspace pass-gate WS` passes WS's standing cold gate by the Haiku
   summarizer's compaction of all its context; the prompts the user left held
   at the gate stay held for the user. It takes no answer and no flags: paying

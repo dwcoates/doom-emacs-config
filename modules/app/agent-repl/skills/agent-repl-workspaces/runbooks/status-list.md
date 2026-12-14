@@ -22,8 +22,8 @@
     absent when none was ever distilled.
   - `createdAtMs`, `lastActiveAtMs`: unix milliseconds encoded as JSON STRINGS
     (protojson `int64`), so compare them with `tonumber`.
-  - `standing`: exactly one key of `open` (`{}`), `closed` (`{}` or
-    `{closedAtMs}`) or `landed` (`{landedAtMs}`).
+  - `standing`: exactly one key of `open` (`{}`), `finished` (`{}` or
+    `{finishedAtMs, outcome}`, the outcome `delivered`, `abandoned` or `folded`, absent when none was recorded) or `landed` (`{landedAtMs}`).
   - `createdBy`, `parent`: `{id, dir}` when set.
   - `roster.section`: exactly one key of `open`, `backlog` or `merged` (each `{}`).
   - `roster.status.arm`: the live status name, e.g. `thinking`, `submitting`,

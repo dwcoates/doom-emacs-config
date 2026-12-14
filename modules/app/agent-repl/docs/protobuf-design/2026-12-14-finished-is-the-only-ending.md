@@ -35,10 +35,11 @@ purged automatically three days later.
 
 - In the owner's terms: finished carries an outcome, landed, delivered or
   abandoned (owner answer "sure", 2026-12-14).
-  - Landed: the workspace's work landed (its merge, or every pull request it
-    owns merged).
-  - Delivered: the work ended with nothing to land, such as an answered
-    question or a finished investigation.
+  - Landed: the workspace's work landed through its repository's deploy
+    (its merge).
+  - Delivered: the work ended with nothing for agent-repl to land, such as an
+    answered question, a finished investigation, or a change landed by other
+    means (every pull request the workspace owns merged).
   - Abandoned: the work was given up.
 - Consequences: `FinishWorkspaceRequest` carries a oneof of the three, and the
   land-only fields (placement, version increment, gate profiling) move into the
@@ -175,3 +176,22 @@ Autonomous mode. Stages walked in order:
   JSON keys (the editor's tab set, the webapp's receded rows, the switcher)
   reads `finished` and `finish`. The feed and topbar child badge word
   "closed" becomes "finished".
+
+### L3. The footer's finish states, a reopen during a purge, and the parent's finishing arm
+
+- What changed: the footer's `FooterStatusClosing` family became
+  `FooterStatusFinishing` (`finishing = 10`, `FooterSubStatusFinishBlocked`,
+  `FooterSubStatusFinishWaiting`, `FooterStatusFinishingActivity`,
+  `FooterStatusFinishingSalient`, and `FooterStatusActivityFinishBlocked` at
+  `finish_blocked = 2`). `WorkspaceParentNotOpenClosing` became
+  `WorkspaceParentNotOpenFinishing` (`finishing = 4`). `OpenWorkspaceError`
+  gained `purging = 14` (`OpenWorkspacePurging`).
+- Why: P1 (the footer draws a delivered or abandoned finish that is blocked or
+  stands), and P4 (a reopen asked while a purge runs is an ordinary answer).
+- Consequences:
+  - The purge and a reopen can never both go ahead: the purge's owed mark is
+    written in the transaction that reads the row finished
+    (`wsm.OwePurge`, `ErrNotFinished`), and a reopen refuses a row that owes a
+    purge (`wsm.Reopen`, `ErrPurgeOwed`, mapped onto `purging`).
+  - A purge runs only in the serving daemon: the purger is one of the daemon's
+    background loops, which run only while it serves.

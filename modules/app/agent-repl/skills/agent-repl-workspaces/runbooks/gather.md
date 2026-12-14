@@ -13,7 +13,7 @@
   to send a reply.
 - The answer prints the gather's ref (`success.gather.id`), the accepted
   targets, and every refused target with its typed cause: an unknown or
-  closed name, a name several open workspaces share, this workspace itself, a
+  finished name, a name several open workspaces share, this workspace itself, a
   question or permission waiting on the user, a merge in progress, or the
   submission's own `workspace prompt` refusal (the fan-out cap).
   stderr says one sentence per refused target. A refused target is not part
@@ -28,10 +28,10 @@
     ended_without_response, faulted).
   - After it, EACH LATER ANSWER as its own notice, naming the workspace and
     how many are still outstanding.
-  - A target that closes before answering resolves as `closed`.
+  - A target that finishes before answering resolves as `finished`.
   - Each notice carries an `agentrepl.v1.GatherNotice` as JSON in a fenced
     block: `firstUpdate` (`trigger` allResolved|timedOut, `resolved[]` each
-    with `target.name` and `answered.text` or `closed`, `outstanding[]` each
+    with `target.name` and `answered.text` or `finished`, `outstanding[]` each
     with `target.name` and its reason arm) or `laterAnswer` (`resolved`,
     `outstandingCount`). Read those fields; do not parse the sentences.
 - After `workspace gather` returns, end the turn to wait (mark this workspace

@@ -17,7 +17,7 @@ You are the INTAKE for a Slack-thread-triggered task. The triggering message is 
    - It answers `waiting_for_requester_turn`: agent-repl makes the fork once this turn ends, and the fork carries this whole turn. That is success, not an error.
    - If the create is refused for the name (`invalid_name`, or the name is already taken), choose another name and run it again.
 
-5. Then run `agent-repld workspace close here`. The close happens when this turn ends.
+5. Then run `agent-repld workspace finished here -outcome delivered`. The finish happens when this turn ends.
 
 6. End the turn. You do NOT do the work, you post nothing to Slack, and you edit no files.
 

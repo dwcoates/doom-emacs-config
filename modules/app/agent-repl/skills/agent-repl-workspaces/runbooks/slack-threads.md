@@ -54,7 +54,7 @@
     `workspace slack-unsubscribe WS -thread URL` (alias
     `workspace slack-close`, prefer that word when the user says "close") ends it,
     announcing the detach. A subscription also ends when the workspace
-    closes; a fork or a moved workspace subscribes again.
+    finishes; a fork or a moved workspace subscribes again.
   - Daemon-wide: `slack status` shows the gns login, every subscription and
     the reaction initiator. Its settings are set ONLY through
     `slack watch-user USER_ID`, `slack repository here|DIR`,
@@ -67,4 +67,4 @@
     - Firing creates a backlogged intake workspace that reads the thread, names
       the task and forks itself into the bound workspace (`-slack-thread`
       with `-originator emoji-ack` for announced, or `-slack-subscribe MODE`
-      for subscribed; `-one-shot` and `-priority` as bound), then closes.
+      for subscribed; `-one-shot` and `-priority` as bound), then finishes.

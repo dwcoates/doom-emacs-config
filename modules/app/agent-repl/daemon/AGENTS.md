@@ -261,10 +261,11 @@ mechanics (`integration/shareddaemon_test.go`).
   workspace id (`"turn-vendor-started-" + f.ws.GetId()`), and so does a URL a
   shared stub records (the browser launcher's).
 - **The view retires its slice when the case ends** (`retireSlice`,
-  `integration/harness/view.go`): KillWorkspace, ForgetWorkspace, and any held
-  prompts a forget is blocked by dropped first, before the case's sweep, and
-  last the main worktree of every repository the slice is in, which
-  registering a linked worktree registers beside it, closed. The daemon
+  `integration/harness/view.go`): KillWorkspace ends each workspace's session,
+  and ForgetRepository then forgets every repository the slice is in whole
+  (a merge still pending under one is evicted first), before the case's
+  sweep. The case minted each such repository, so nothing of another case's
+  goes with it. The daemon
   therefore holds only the running cases' workspaces and repositories; one
   that kept every finished case's cost more CPU than a daemon per case.
 - **A case that changes state the whole daemon owns joins its group**:
@@ -1643,8 +1644,9 @@ Owner rulings, 2026-09-30 (`internal/merge`; the contract is
   prompt is logged and the merge still lands.
 - **ONE SLOT PER REPOSITORY.** The pump grants the slot to the queue front; the
   repository's kernel lock travels with it.
-- **EVERY END GOES THROUGH THE ONE TEARDOWN.** Evict, the dequeue answer and a
-  workspace close ABANDON a running merge (`abandonRunning`); the teardown
+- **EVERY END GOES THROUGH THE ONE TEARDOWN.** Evict and the dequeue answer
+  ABANDON a running merge (`abandonRunning`); a workspace never finishes
+  with a merge queued, so no finish abandons one; the teardown
   releases the lease, the queue entry, the open ledger intervals, the scratch
   tree, a made worktree (kept when the area is conflicts) and the slot. The
   terminal (bubble head and footer facts) is published right after the lease
@@ -1942,11 +1944,11 @@ refused every prompt (`elisp.input.gate-refused gate=:restarting`) for hours.
   the successor during a handover, and a mid-work holdout drew `idle_async`
   while the incumbent published `thinking` six times (2026-11-13). Covered
   by `TestADeployHandoverDrawsAMidWorkHoldoutsRowFromTheIncumbent`.
-- **A closed workspace is served by no daemon.** `wsm.MarkClosed` is the
-  one close write and clears `serving_instance` and `spawned_shim_pid` in the
-  same update, so every close path releases serving. `served` never transfers
-  a closed row (one with a live session is stood down), and boot
-  (`daemon.boot.release_closed_serving`) heals a closed-but-served row at
+- **A finished workspace is served by no daemon.** `wsm.MarkFinished` is the
+  one finish write and clears `serving_instance` and `spawned_shim_pid` in the
+  same update, so every finish path releases serving. `served` never transfers
+  a finished row (one with a live session is stood down), and boot
+  (`daemon.boot.release_closed_serving`) heals a finished-but-served row at
   ERROR.
 - **The serving row arbitrates a released workspace.** The successor's
   adoption and the incumbent's reclaim both go through
@@ -3969,12 +3971,8 @@ origin (`internal/wsedges`) and reaches `internal/workspacesubs`:
   whose `Cause` is the reason a follower reads.
 - `cold_gated` is a gate a shim judged just now (`workspace.Deps.ColdGateRaised`
   with `judged`), not a recorded gate raised again.
-- `closed` carries how: `wsm.Closure.How` (closed, killed or nuked), set by
-  `workspace/teardown.go`'s `markClosedFirst` and told with the close edge. It
-  is never stored, so a closure read back carries the zero value. A nuke
-  forgets the workspace right after its close edge, so a nuked notice is told
-  only if the notifier reaches the edge before the forget deletes the
-  subscription.
+- `finished` carries the outcome: `wsm.Finish.Outcome` (landed, delivered or
+  abandoned), stored with the finish record and told with the finish edge.
 
 ## A merge queue subscription tells the agent, under the hood
 

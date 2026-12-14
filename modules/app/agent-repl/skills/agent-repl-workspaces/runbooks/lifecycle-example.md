@@ -48,4 +48,4 @@ queue_drained:
 | the rollout, as a deploy hook calling `roll-out-landing` | when a requested rollout fires (after the deploy's report) |
 | what runs once the queue fully depletes (`queue_drained`) | when it is owed, that it runs with the queue's admissions held, and that a failure leaves it owed |
 | whether a kind keeps its built-in default, replaces it, or keeps it beside its own hooks (`builtin: {}`) | the defaults' text, and that the originator is the creator's to state, never inferred |
-| | holding the deploy stage, the hand-back of a failure, closing the workspace on success, the bubble, footer and roster |
+| | holding the deploy stage, the hand-back of a failure, finishing the workspace on success, the bubble, footer and roster |
