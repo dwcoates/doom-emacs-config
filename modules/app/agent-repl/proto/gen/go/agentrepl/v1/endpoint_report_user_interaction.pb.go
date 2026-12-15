@@ -55,8 +55,9 @@ type ReportUserInteractionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The workspace the user interacted with.
 	Workspace *v1.WorkspaceRef `protobuf:"bytes,1,opt,name=workspace,proto3" json:"workspace,omitempty"`
-	// What the user did. Every kind has the same effect; the kind is carried
-	// so the daemon's record names what made the workspace viewed.
+	// What the user did. Every kind but left_with_draft has the same effect
+	// (the workspace is viewed); the kind is carried so the daemon's record
+	// names what changed the workspace's viewed marker.
 	Interaction   *UserInteraction `protobuf:"bytes,2,opt,name=interaction,proto3" json:"interaction,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -117,6 +118,7 @@ type UserInteraction struct {
 	//	*UserInteraction_FeedScrolled
 	//	*UserInteraction_ComposerTyped
 	//	*UserInteraction_FeedNavigated
+	//	*UserInteraction_LeftWithDraft
 	Kind          isUserInteraction_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -186,6 +188,15 @@ func (x *UserInteraction) GetFeedNavigated() *UserInteractionFeedNavigated {
 	return nil
 }
 
+func (x *UserInteraction) GetLeftWithDraft() *UserInteractionLeftWithDraft {
+	if x != nil {
+		if x, ok := x.Kind.(*UserInteraction_LeftWithDraft); ok {
+			return x.LeftWithDraft
+		}
+	}
+	return nil
+}
+
 type isUserInteraction_Kind interface {
 	isUserInteraction_Kind()
 }
@@ -209,11 +220,21 @@ type UserInteraction_FeedNavigated struct {
 	FeedNavigated *UserInteractionFeedNavigated `protobuf:"bytes,3,opt,name=feed_navigated,json=feedNavigated,proto3,oneof"`
 }
 
+type UserInteraction_LeftWithDraft struct {
+	// The user switched away from the workspace with text still in its
+	// composer. UNLIKE EVERY OTHER ARM it lowers the viewed marker instead of
+	// raising it (the unsent text is work the workspace still owes the user's
+	// attention), and it stamps no interaction recency.
+	LeftWithDraft *UserInteractionLeftWithDraft `protobuf:"bytes,4,opt,name=left_with_draft,json=leftWithDraft,proto3,oneof"`
+}
+
 func (*UserInteraction_FeedScrolled) isUserInteraction_Kind() {}
 
 func (*UserInteraction_ComposerTyped) isUserInteraction_Kind() {}
 
 func (*UserInteraction_FeedNavigated) isUserInteraction_Kind() {}
+
+func (*UserInteraction_LeftWithDraft) isUserInteraction_Kind() {}
 
 // The reader scrolled the feed. Empty: the arm is the act.
 type UserInteractionFeedScrolled struct {
@@ -327,6 +348,44 @@ func (*UserInteractionFeedNavigated) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDescGZIP(), []int{4}
 }
 
+// The user switched away with text left in the composer. Empty: the arm is
+// the act.
+type UserInteractionLeftWithDraft struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UserInteractionLeftWithDraft) Reset() {
+	*x = UserInteractionLeftWithDraft{}
+	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UserInteractionLeftWithDraft) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UserInteractionLeftWithDraft) ProtoMessage() {}
+
+func (x *UserInteractionLeftWithDraft) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UserInteractionLeftWithDraft.ProtoReflect.Descriptor instead.
+func (*UserInteractionLeftWithDraft) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDescGZIP(), []int{5}
+}
+
 // THE ARM IS THE OUTCOME.
 type ReportUserInteractionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -341,7 +400,7 @@ type ReportUserInteractionResponse struct {
 
 func (x *ReportUserInteractionResponse) Reset() {
 	*x = ReportUserInteractionResponse{}
-	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -353,7 +412,7 @@ func (x *ReportUserInteractionResponse) String() string {
 func (*ReportUserInteractionResponse) ProtoMessage() {}
 
 func (x *ReportUserInteractionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -366,7 +425,7 @@ func (x *ReportUserInteractionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportUserInteractionResponse.ProtoReflect.Descriptor instead.
 func (*ReportUserInteractionResponse) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDescGZIP(), []int{5}
+	return file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ReportUserInteractionResponse) GetResult() isReportUserInteractionResponse_Result {
@@ -420,7 +479,7 @@ type ReportUserInteractionSuccess struct {
 
 func (x *ReportUserInteractionSuccess) Reset() {
 	*x = ReportUserInteractionSuccess{}
-	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -432,7 +491,7 @@ func (x *ReportUserInteractionSuccess) String() string {
 func (*ReportUserInteractionSuccess) ProtoMessage() {}
 
 func (x *ReportUserInteractionSuccess) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -445,7 +504,7 @@ func (x *ReportUserInteractionSuccess) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportUserInteractionSuccess.ProtoReflect.Descriptor instead.
 func (*ReportUserInteractionSuccess) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDescGZIP(), []int{6}
+	return file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDescGZIP(), []int{7}
 }
 
 // Arms derived from the daemon's refusal sites, exactly SelectWorkspace's:
@@ -467,7 +526,7 @@ type ReportUserInteractionError struct {
 
 func (x *ReportUserInteractionError) Reset() {
 	*x = ReportUserInteractionError{}
-	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -479,7 +538,7 @@ func (x *ReportUserInteractionError) String() string {
 func (*ReportUserInteractionError) ProtoMessage() {}
 
 func (x *ReportUserInteractionError) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -492,7 +551,7 @@ func (x *ReportUserInteractionError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportUserInteractionError.ProtoReflect.Descriptor instead.
 func (*ReportUserInteractionError) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDescGZIP(), []int{7}
+	return file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ReportUserInteractionError) GetCause() isReportUserInteractionError_Cause {
@@ -580,7 +639,7 @@ type ReportUserInteractionUnknownWorkspace struct {
 
 func (x *ReportUserInteractionUnknownWorkspace) Reset() {
 	*x = ReportUserInteractionUnknownWorkspace{}
-	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -592,7 +651,7 @@ func (x *ReportUserInteractionUnknownWorkspace) String() string {
 func (*ReportUserInteractionUnknownWorkspace) ProtoMessage() {}
 
 func (x *ReportUserInteractionUnknownWorkspace) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -605,7 +664,7 @@ func (x *ReportUserInteractionUnknownWorkspace) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use ReportUserInteractionUnknownWorkspace.ProtoReflect.Descriptor instead.
 func (*ReportUserInteractionUnknownWorkspace) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDescGZIP(), []int{8}
+	return file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDescGZIP(), []int{9}
 }
 
 // The echoed dir disagrees with the registry's.
@@ -619,7 +678,7 @@ type ReportUserInteractionWorkspaceRefMismatch struct {
 
 func (x *ReportUserInteractionWorkspaceRefMismatch) Reset() {
 	*x = ReportUserInteractionWorkspaceRefMismatch{}
-	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -631,7 +690,7 @@ func (x *ReportUserInteractionWorkspaceRefMismatch) String() string {
 func (*ReportUserInteractionWorkspaceRefMismatch) ProtoMessage() {}
 
 func (x *ReportUserInteractionWorkspaceRefMismatch) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -644,7 +703,7 @@ func (x *ReportUserInteractionWorkspaceRefMismatch) ProtoReflect() protoreflect.
 
 // Deprecated: Use ReportUserInteractionWorkspaceRefMismatch.ProtoReflect.Descriptor instead.
 func (*ReportUserInteractionWorkspaceRefMismatch) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDescGZIP(), []int{9}
+	return file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ReportUserInteractionWorkspaceRefMismatch) GetRegistryDir() string {
@@ -665,7 +724,7 @@ type ReportUserInteractionTransferringAway struct {
 
 func (x *ReportUserInteractionTransferringAway) Reset() {
 	*x = ReportUserInteractionTransferringAway{}
-	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -677,7 +736,7 @@ func (x *ReportUserInteractionTransferringAway) String() string {
 func (*ReportUserInteractionTransferringAway) ProtoMessage() {}
 
 func (x *ReportUserInteractionTransferringAway) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -690,7 +749,7 @@ func (x *ReportUserInteractionTransferringAway) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use ReportUserInteractionTransferringAway.ProtoReflect.Descriptor instead.
 func (*ReportUserInteractionTransferringAway) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDescGZIP(), []int{10}
+	return file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ReportUserInteractionTransferringAway) GetAddress() string {
@@ -715,7 +774,7 @@ type ReportUserInteractionNotYetAdopted struct {
 
 func (x *ReportUserInteractionNotYetAdopted) Reset() {
 	*x = ReportUserInteractionNotYetAdopted{}
-	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -727,7 +786,7 @@ func (x *ReportUserInteractionNotYetAdopted) String() string {
 func (*ReportUserInteractionNotYetAdopted) ProtoMessage() {}
 
 func (x *ReportUserInteractionNotYetAdopted) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -740,7 +799,7 @@ func (x *ReportUserInteractionNotYetAdopted) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use ReportUserInteractionNotYetAdopted.ProtoReflect.Descriptor instead.
 func (*ReportUserInteractionNotYetAdopted) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDescGZIP(), []int{11}
+	return file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ReportUserInteractionNotYetAdopted) GetAddress() string {
@@ -757,15 +816,17 @@ const file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDesc = "" +
 	"3agentrepl/v1/endpoint_report_user_interaction.proto\x12\fagentrepl.v1\x1a\x1cworkspace/v1/workspace.proto\"\x99\x01\n" +
 	"\x1cReportUserInteractionRequest\x128\n" +
 	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\x12?\n" +
-	"\vinteraction\x18\x02 \x01(\v2\x1d.agentrepl.v1.UserInteractionR\vinteraction\"\x95\x02\n" +
+	"\vinteraction\x18\x02 \x01(\v2\x1d.agentrepl.v1.UserInteractionR\vinteraction\"\xeb\x02\n" +
 	"\x0fUserInteraction\x12P\n" +
 	"\rfeed_scrolled\x18\x01 \x01(\v2).agentrepl.v1.UserInteractionFeedScrolledH\x00R\ffeedScrolled\x12S\n" +
 	"\x0ecomposer_typed\x18\x02 \x01(\v2*.agentrepl.v1.UserInteractionComposerTypedH\x00R\rcomposerTyped\x12S\n" +
-	"\x0efeed_navigated\x18\x03 \x01(\v2*.agentrepl.v1.UserInteractionFeedNavigatedH\x00R\rfeedNavigatedB\x06\n" +
+	"\x0efeed_navigated\x18\x03 \x01(\v2*.agentrepl.v1.UserInteractionFeedNavigatedH\x00R\rfeedNavigated\x12T\n" +
+	"\x0fleft_with_draft\x18\x04 \x01(\v2*.agentrepl.v1.UserInteractionLeftWithDraftH\x00R\rleftWithDraftB\x06\n" +
 	"\x04kind\"\x1d\n" +
 	"\x1bUserInteractionFeedScrolled\"\x1e\n" +
 	"\x1cUserInteractionComposerTyped\"\x1e\n" +
-	"\x1cUserInteractionFeedNavigated\"\xb3\x01\n" +
+	"\x1cUserInteractionFeedNavigated\"\x1e\n" +
+	"\x1cUserInteractionLeftWithDraft\"\xb3\x01\n" +
 	"\x1dReportUserInteractionResponse\x12F\n" +
 	"\asuccess\x18\x01 \x01(\v2*.agentrepl.v1.ReportUserInteractionSuccessH\x00R\asuccess\x12@\n" +
 	"\x05error\x18\x02 \x01(\v2(.agentrepl.v1.ReportUserInteractionErrorH\x00R\x05errorB\b\n" +
@@ -799,39 +860,41 @@ func file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDescGZIP() []by
 	return file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDescData
 }
 
-var file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_agentrepl_v1_endpoint_report_user_interaction_proto_goTypes = []any{
 	(*ReportUserInteractionRequest)(nil),              // 0: agentrepl.v1.ReportUserInteractionRequest
 	(*UserInteraction)(nil),                           // 1: agentrepl.v1.UserInteraction
 	(*UserInteractionFeedScrolled)(nil),               // 2: agentrepl.v1.UserInteractionFeedScrolled
 	(*UserInteractionComposerTyped)(nil),              // 3: agentrepl.v1.UserInteractionComposerTyped
 	(*UserInteractionFeedNavigated)(nil),              // 4: agentrepl.v1.UserInteractionFeedNavigated
-	(*ReportUserInteractionResponse)(nil),             // 5: agentrepl.v1.ReportUserInteractionResponse
-	(*ReportUserInteractionSuccess)(nil),              // 6: agentrepl.v1.ReportUserInteractionSuccess
-	(*ReportUserInteractionError)(nil),                // 7: agentrepl.v1.ReportUserInteractionError
-	(*ReportUserInteractionUnknownWorkspace)(nil),     // 8: agentrepl.v1.ReportUserInteractionUnknownWorkspace
-	(*ReportUserInteractionWorkspaceRefMismatch)(nil), // 9: agentrepl.v1.ReportUserInteractionWorkspaceRefMismatch
-	(*ReportUserInteractionTransferringAway)(nil),     // 10: agentrepl.v1.ReportUserInteractionTransferringAway
-	(*ReportUserInteractionNotYetAdopted)(nil),        // 11: agentrepl.v1.ReportUserInteractionNotYetAdopted
-	(*v1.WorkspaceRef)(nil),                           // 12: workspace.v1.WorkspaceRef
+	(*UserInteractionLeftWithDraft)(nil),              // 5: agentrepl.v1.UserInteractionLeftWithDraft
+	(*ReportUserInteractionResponse)(nil),             // 6: agentrepl.v1.ReportUserInteractionResponse
+	(*ReportUserInteractionSuccess)(nil),              // 7: agentrepl.v1.ReportUserInteractionSuccess
+	(*ReportUserInteractionError)(nil),                // 8: agentrepl.v1.ReportUserInteractionError
+	(*ReportUserInteractionUnknownWorkspace)(nil),     // 9: agentrepl.v1.ReportUserInteractionUnknownWorkspace
+	(*ReportUserInteractionWorkspaceRefMismatch)(nil), // 10: agentrepl.v1.ReportUserInteractionWorkspaceRefMismatch
+	(*ReportUserInteractionTransferringAway)(nil),     // 11: agentrepl.v1.ReportUserInteractionTransferringAway
+	(*ReportUserInteractionNotYetAdopted)(nil),        // 12: agentrepl.v1.ReportUserInteractionNotYetAdopted
+	(*v1.WorkspaceRef)(nil),                           // 13: workspace.v1.WorkspaceRef
 }
 var file_agentrepl_v1_endpoint_report_user_interaction_proto_depIdxs = []int32{
-	12, // 0: agentrepl.v1.ReportUserInteractionRequest.workspace:type_name -> workspace.v1.WorkspaceRef
+	13, // 0: agentrepl.v1.ReportUserInteractionRequest.workspace:type_name -> workspace.v1.WorkspaceRef
 	1,  // 1: agentrepl.v1.ReportUserInteractionRequest.interaction:type_name -> agentrepl.v1.UserInteraction
 	2,  // 2: agentrepl.v1.UserInteraction.feed_scrolled:type_name -> agentrepl.v1.UserInteractionFeedScrolled
 	3,  // 3: agentrepl.v1.UserInteraction.composer_typed:type_name -> agentrepl.v1.UserInteractionComposerTyped
 	4,  // 4: agentrepl.v1.UserInteraction.feed_navigated:type_name -> agentrepl.v1.UserInteractionFeedNavigated
-	6,  // 5: agentrepl.v1.ReportUserInteractionResponse.success:type_name -> agentrepl.v1.ReportUserInteractionSuccess
-	7,  // 6: agentrepl.v1.ReportUserInteractionResponse.error:type_name -> agentrepl.v1.ReportUserInteractionError
-	8,  // 7: agentrepl.v1.ReportUserInteractionError.unknown_workspace:type_name -> agentrepl.v1.ReportUserInteractionUnknownWorkspace
-	9,  // 8: agentrepl.v1.ReportUserInteractionError.workspace_ref_mismatch:type_name -> agentrepl.v1.ReportUserInteractionWorkspaceRefMismatch
-	10, // 9: agentrepl.v1.ReportUserInteractionError.transferring_away:type_name -> agentrepl.v1.ReportUserInteractionTransferringAway
-	11, // 10: agentrepl.v1.ReportUserInteractionError.not_yet_adopted:type_name -> agentrepl.v1.ReportUserInteractionNotYetAdopted
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	5,  // 5: agentrepl.v1.UserInteraction.left_with_draft:type_name -> agentrepl.v1.UserInteractionLeftWithDraft
+	7,  // 6: agentrepl.v1.ReportUserInteractionResponse.success:type_name -> agentrepl.v1.ReportUserInteractionSuccess
+	8,  // 7: agentrepl.v1.ReportUserInteractionResponse.error:type_name -> agentrepl.v1.ReportUserInteractionError
+	9,  // 8: agentrepl.v1.ReportUserInteractionError.unknown_workspace:type_name -> agentrepl.v1.ReportUserInteractionUnknownWorkspace
+	10, // 9: agentrepl.v1.ReportUserInteractionError.workspace_ref_mismatch:type_name -> agentrepl.v1.ReportUserInteractionWorkspaceRefMismatch
+	11, // 10: agentrepl.v1.ReportUserInteractionError.transferring_away:type_name -> agentrepl.v1.ReportUserInteractionTransferringAway
+	12, // 11: agentrepl.v1.ReportUserInteractionError.not_yet_adopted:type_name -> agentrepl.v1.ReportUserInteractionNotYetAdopted
+	12, // [12:12] is the sub-list for method output_type
+	12, // [12:12] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_report_user_interaction_proto_init() }
@@ -843,25 +906,26 @@ func file_agentrepl_v1_endpoint_report_user_interaction_proto_init() {
 		(*UserInteraction_FeedScrolled)(nil),
 		(*UserInteraction_ComposerTyped)(nil),
 		(*UserInteraction_FeedNavigated)(nil),
+		(*UserInteraction_LeftWithDraft)(nil),
 	}
-	file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[5].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[6].OneofWrappers = []any{
 		(*ReportUserInteractionResponse_Success)(nil),
 		(*ReportUserInteractionResponse_Error)(nil),
 	}
-	file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[7].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[8].OneofWrappers = []any{
 		(*ReportUserInteractionError_UnknownWorkspace)(nil),
 		(*ReportUserInteractionError_WorkspaceRefMismatch)(nil),
 		(*ReportUserInteractionError_TransferringAway)(nil),
 		(*ReportUserInteractionError_NotYetAdopted)(nil),
 	}
-	file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[11].OneofWrappers = []any{}
+	file_agentrepl_v1_endpoint_report_user_interaction_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDesc), len(file_agentrepl_v1_endpoint_report_user_interaction_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

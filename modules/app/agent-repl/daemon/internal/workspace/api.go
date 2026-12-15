@@ -645,7 +645,8 @@ type Verbs interface {
 	// RecordInteraction records that the user interacted with this workspace
 	// (KIND names how): its interaction instant is stamped durably and the
 	// roster draws its row viewed until its next status change, on any status
-	// (sidebar.Resolver.SetInteracted). Idempotent, and it revives nothing:
+	// (sidebar.Resolver.SetInteracted). A left_with_draft kind lowers it instead
+	// (sidebar.Resolver.SetUnviewed). Idempotent, and it revives nothing:
 	// interacting with a workspace's page is not prompting it.
 	RecordInteraction(ctx context.Context, ws ids.WorkspaceID, kind Interaction) error
 	// SetPriority sets or clears the roster priority badge.

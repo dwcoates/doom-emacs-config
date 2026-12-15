@@ -200,6 +200,12 @@ type Resolver interface {
 	// every arm; there is no lowering setter, because a status change is what
 	// lowers the viewed marker.
 	SetInteracted(ws ids.WorkspaceID, at time.Time)
+	// SetUnviewed lowers the workspace's viewed fact because the user switched
+	// away with text still in its composer
+	// (agentrepl.v1.UserInteractionLeftWithDraft): the row is drawn unviewed
+	// until the user's next interaction, and its interaction recency stands.
+	// Idempotent: a row that is not viewed changes nothing.
+	SetUnviewed(ws ids.WorkspaceID)
 	// SetStateUnreported installs, or lifts, the fact that a shim taken back
 	// after a failed handover has not re-reported its session state: the
 	// degraded rung, drawn `degraded`.

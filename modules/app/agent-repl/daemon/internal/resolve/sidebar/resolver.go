@@ -1251,6 +1251,27 @@ func (r *resolver) SetInteracted(ws ids.WorkspaceID, at time.Time) {
 		})
 }
 
+// SetUnviewed lowers the workspace's viewed fact because the user switched
+// away with text still in its composer (agentrepl.v1.UserInteraction's
+// left_with_draft): the row is drawn unviewed again until the user's next
+// interaction. It is the one lowering that is not a status change or a turn's
+// start, and it leaves the interaction recency as it stands. A row that is
+// not viewed publishes nothing.
+func (r *resolver) SetUnviewed(ws ids.WorkspaceID) {
+	r.mutateWorkspaceIf(ws, "daemon.sidebar.set_unviewed",
+		logsite.Msg("the roster lowered the workspace's viewed fact for the draft the user left in its composer"),
+		nil, func(s *wsState, log dlog.Logger) bool {
+			if !s.clearViewedForTurn() {
+				log.Debug("daemon.sidebar.unviewed_already",
+					"the row was not viewed, so leaving a draft in its composer changes nothing", nil)
+				return false
+			}
+			log.Info("daemon.sidebar.viewed_cleared_by_draft",
+				"the user left a draft in the composer, so the row is no longer viewed", nil)
+			return true
+		})
+}
+
 // newestInteracted reports whether WS, whose facts are S, is already the
 // workspace the user interacted with most recently: no other registry
 // workspace's interaction instant is newer than its own. The caller holds

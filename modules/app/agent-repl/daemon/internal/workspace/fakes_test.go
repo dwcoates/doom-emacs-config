@@ -3513,6 +3513,9 @@ type fakeSidebar struct {
 	selected   []ids.WorkspaceID
 	// interacted records every interaction the roster was told, in order.
 	interacted []interaction
+	// unviewed records every workspace the roster was told to lower the
+	// viewed fact of (SetUnviewed), in order.
+	unviewed []ids.WorkspaceID
 	// reviving records every REVIVING edge, in order.
 	reviving []revivingEdge
 	// calls records the ORDER the resolver was told things in, which is what
@@ -3634,6 +3637,13 @@ func (s *fakeSidebar) SetInteracted(ws ids.WorkspaceID, at time.Time) {
 	defer s.mu.Unlock()
 	s.interacted = append(s.interacted, interaction{ws: ws, at: at})
 	s.calls = append(s.calls, "interacted")
+}
+
+func (s *fakeSidebar) SetUnviewed(ws ids.WorkspaceID) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.unviewed = append(s.unviewed, ws)
+	s.calls = append(s.calls, "unviewed")
 }
 
 func (s *fakeSidebar) SetReviving(ws ids.WorkspaceID, reviving bool) {

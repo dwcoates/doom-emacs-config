@@ -41,7 +41,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_report_user_interaction.proto.
  */
 export const file_agentrepl_v1_endpoint_report_user_interaction: GenFile = /*@__PURE__*/
-  fileDesc("CjNhZ2VudHJlcGwvdjEvZW5kcG9pbnRfcmVwb3J0X3VzZXJfaW50ZXJhY3Rpb24ucHJvdG8SDGFnZW50cmVwbC52MSKBAQocUmVwb3J0VXNlckludGVyYWN0aW9uUmVxdWVzdBItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEjIKC2ludGVyYWN0aW9uGAIgASgLMh0uYWdlbnRyZXBsLnYxLlVzZXJJbnRlcmFjdGlvbiLpAQoPVXNlckludGVyYWN0aW9uEkIKDWZlZWRfc2Nyb2xsZWQYASABKAsyKS5hZ2VudHJlcGwudjEuVXNlckludGVyYWN0aW9uRmVlZFNjcm9sbGVkSAASRAoOY29tcG9zZXJfdHlwZWQYAiABKAsyKi5hZ2VudHJlcGwudjEuVXNlckludGVyYWN0aW9uQ29tcG9zZXJUeXBlZEgAEkQKDmZlZWRfbmF2aWdhdGVkGAMgASgLMiouYWdlbnRyZXBsLnYxLlVzZXJJbnRlcmFjdGlvbkZlZWROYXZpZ2F0ZWRIAEIGCgRraW5kIh0KG1VzZXJJbnRlcmFjdGlvbkZlZWRTY3JvbGxlZCIeChxVc2VySW50ZXJhY3Rpb25Db21wb3NlclR5cGVkIh4KHFVzZXJJbnRlcmFjdGlvbkZlZWROYXZpZ2F0ZWQiowEKHVJlcG9ydFVzZXJJbnRlcmFjdGlvblJlc3BvbnNlEj0KB3N1Y2Nlc3MYASABKAsyKi5hZ2VudHJlcGwudjEuUmVwb3J0VXNlckludGVyYWN0aW9uU3VjY2Vzc0gAEjkKBWVycm9yGAIgASgLMiguYWdlbnRyZXBsLnYxLlJlcG9ydFVzZXJJbnRlcmFjdGlvbkVycm9ySABCCAoGcmVzdWx0Ih4KHFJlcG9ydFVzZXJJbnRlcmFjdGlvblN1Y2Nlc3Mi8QIKGlJlcG9ydFVzZXJJbnRlcmFjdGlvbkVycm9yElAKEXVua25vd25fd29ya3NwYWNlGAEgASgLMjMuYWdlbnRyZXBsLnYxLlJlcG9ydFVzZXJJbnRlcmFjdGlvblVua25vd25Xb3Jrc3BhY2VIABJZChZ3b3Jrc3BhY2VfcmVmX21pc21hdGNoGAIgASgLMjcuYWdlbnRyZXBsLnYxLlJlcG9ydFVzZXJJbnRlcmFjdGlvbldvcmtzcGFjZVJlZk1pc21hdGNoSAASUAoRdHJhbnNmZXJyaW5nX2F3YXkYAyABKAsyMy5hZ2VudHJlcGwudjEuUmVwb3J0VXNlckludGVyYWN0aW9uVHJhbnNmZXJyaW5nQXdheUgAEksKD25vdF95ZXRfYWRvcHRlZBgEIAEoCzIwLmFnZW50cmVwbC52MS5SZXBvcnRVc2VySW50ZXJhY3Rpb25Ob3RZZXRBZG9wdGVkSABCBwoFY2F1c2UiJwolUmVwb3J0VXNlckludGVyYWN0aW9uVW5rbm93bldvcmtzcGFjZSJBCilSZXBvcnRVc2VySW50ZXJhY3Rpb25Xb3Jrc3BhY2VSZWZNaXNtYXRjaBIUCgxyZWdpc3RyeV9kaXIYASABKAkiOAolUmVwb3J0VXNlckludGVyYWN0aW9uVHJhbnNmZXJyaW5nQXdheRIPCgdhZGRyZXNzGAEgASgJIkYKIlJlcG9ydFVzZXJJbnRlcmFjdGlvbk5vdFlldEFkb3B0ZWQSFAoHYWRkcmVzcxgBIAEoCUgAiAEBQgoKCF9hZGRyZXNzQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_workspace_v1_workspace]);
+  fileDesc("CjNhZ2VudHJlcGwvdjEvZW5kcG9pbnRfcmVwb3J0X3VzZXJfaW50ZXJhY3Rpb24ucHJvdG8SDGFnZW50cmVwbC52MSKBAQocUmVwb3J0VXNlckludGVyYWN0aW9uUmVxdWVzdBItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEjIKC2ludGVyYWN0aW9uGAIgASgLMh0uYWdlbnRyZXBsLnYxLlVzZXJJbnRlcmFjdGlvbiKwAgoPVXNlckludGVyYWN0aW9uEkIKDWZlZWRfc2Nyb2xsZWQYASABKAsyKS5hZ2VudHJlcGwudjEuVXNlckludGVyYWN0aW9uRmVlZFNjcm9sbGVkSAASRAoOY29tcG9zZXJfdHlwZWQYAiABKAsyKi5hZ2VudHJlcGwudjEuVXNlckludGVyYWN0aW9uQ29tcG9zZXJUeXBlZEgAEkQKDmZlZWRfbmF2aWdhdGVkGAMgASgLMiouYWdlbnRyZXBsLnYxLlVzZXJJbnRlcmFjdGlvbkZlZWROYXZpZ2F0ZWRIABJFCg9sZWZ0X3dpdGhfZHJhZnQYBCABKAsyKi5hZ2VudHJlcGwudjEuVXNlckludGVyYWN0aW9uTGVmdFdpdGhEcmFmdEgAQgYKBGtpbmQiHQobVXNlckludGVyYWN0aW9uRmVlZFNjcm9sbGVkIh4KHFVzZXJJbnRlcmFjdGlvbkNvbXBvc2VyVHlwZWQiHgocVXNlckludGVyYWN0aW9uRmVlZE5hdmlnYXRlZCIeChxVc2VySW50ZXJhY3Rpb25MZWZ0V2l0aERyYWZ0IqMBCh1SZXBvcnRVc2VySW50ZXJhY3Rpb25SZXNwb25zZRI9CgdzdWNjZXNzGAEgASgLMiouYWdlbnRyZXBsLnYxLlJlcG9ydFVzZXJJbnRlcmFjdGlvblN1Y2Nlc3NIABI5CgVlcnJvchgCIAEoCzIoLmFnZW50cmVwbC52MS5SZXBvcnRVc2VySW50ZXJhY3Rpb25FcnJvckgAQggKBnJlc3VsdCIeChxSZXBvcnRVc2VySW50ZXJhY3Rpb25TdWNjZXNzIvECChpSZXBvcnRVc2VySW50ZXJhY3Rpb25FcnJvchJQChF1bmtub3duX3dvcmtzcGFjZRgBIAEoCzIzLmFnZW50cmVwbC52MS5SZXBvcnRVc2VySW50ZXJhY3Rpb25Vbmtub3duV29ya3NwYWNlSAASWQoWd29ya3NwYWNlX3JlZl9taXNtYXRjaBgCIAEoCzI3LmFnZW50cmVwbC52MS5SZXBvcnRVc2VySW50ZXJhY3Rpb25Xb3Jrc3BhY2VSZWZNaXNtYXRjaEgAElAKEXRyYW5zZmVycmluZ19hd2F5GAMgASgLMjMuYWdlbnRyZXBsLnYxLlJlcG9ydFVzZXJJbnRlcmFjdGlvblRyYW5zZmVycmluZ0F3YXlIABJLCg9ub3RfeWV0X2Fkb3B0ZWQYBCABKAsyMC5hZ2VudHJlcGwudjEuUmVwb3J0VXNlckludGVyYWN0aW9uTm90WWV0QWRvcHRlZEgAQgcKBWNhdXNlIicKJVJlcG9ydFVzZXJJbnRlcmFjdGlvblVua25vd25Xb3Jrc3BhY2UiQQopUmVwb3J0VXNlckludGVyYWN0aW9uV29ya3NwYWNlUmVmTWlzbWF0Y2gSFAoMcmVnaXN0cnlfZGlyGAEgASgJIjgKJVJlcG9ydFVzZXJJbnRlcmFjdGlvblRyYW5zZmVycmluZ0F3YXkSDwoHYWRkcmVzcxgBIAEoCSJGCiJSZXBvcnRVc2VySW50ZXJhY3Rpb25Ob3RZZXRBZG9wdGVkEhQKB2FkZHJlc3MYASABKAlIAIgBAUIKCghfYWRkcmVzc0IqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_workspace_v1_workspace]);
 
 /**
  * @generated from message agentrepl.v1.ReportUserInteractionRequest
@@ -55,8 +55,9 @@ export type ReportUserInteractionRequest = Message<"agentrepl.v1.ReportUserInter
   workspace?: WorkspaceRef | undefined;
 
   /**
-   * What the user did. Every kind has the same effect; the kind is carried
-   * so the daemon's record names what made the workspace viewed.
+   * What the user did. Every kind but left_with_draft has the same effect
+   * (the workspace is viewed); the kind is carried so the daemon's record
+   * names what changed the workspace's viewed marker.
    *
    * @generated from field: agentrepl.v1.UserInteraction interaction = 2;
    */
@@ -110,6 +111,17 @@ export type UserInteraction = Message<"agentrepl.v1.UserInteraction"> & {
      */
     value: UserInteractionFeedNavigated;
     case: "feedNavigated";
+  } | {
+    /**
+     * The user switched away from the workspace with text still in its
+     * composer. UNLIKE EVERY OTHER ARM it lowers the viewed marker instead of
+     * raising it (the unsent text is work the workspace still owes the user's
+     * attention), and it stamps no interaction recency.
+     *
+     * @generated from field: agentrepl.v1.UserInteractionLeftWithDraft left_with_draft = 4;
+     */
+    value: UserInteractionLeftWithDraft;
+    case: "leftWithDraft";
   } | { case: undefined; value?: undefined };
 };
 
@@ -167,6 +179,22 @@ export const UserInteractionFeedNavigatedSchema: GenMessage<UserInteractionFeedN
   messageDesc(file_agentrepl_v1_endpoint_report_user_interaction, 4);
 
 /**
+ * The user switched away with text left in the composer. Empty: the arm is
+ * the act.
+ *
+ * @generated from message agentrepl.v1.UserInteractionLeftWithDraft
+ */
+export type UserInteractionLeftWithDraft = Message<"agentrepl.v1.UserInteractionLeftWithDraft"> & {
+};
+
+/**
+ * Describes the message agentrepl.v1.UserInteractionLeftWithDraft.
+ * Use `create(UserInteractionLeftWithDraftSchema)` to create a new message.
+ */
+export const UserInteractionLeftWithDraftSchema: GenMessage<UserInteractionLeftWithDraft> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_report_user_interaction, 5);
+
+/**
  * THE ARM IS THE OUTCOME.
  *
  * @generated from message agentrepl.v1.ReportUserInteractionResponse
@@ -195,7 +223,7 @@ export type ReportUserInteractionResponse = Message<"agentrepl.v1.ReportUserInte
  * Use `create(ReportUserInteractionResponseSchema)` to create a new message.
  */
 export const ReportUserInteractionResponseSchema: GenMessage<ReportUserInteractionResponse> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_user_interaction, 5);
+  messageDesc(file_agentrepl_v1_endpoint_report_user_interaction, 6);
 
 /**
  * Recorded; the roster stream carries the row's viewed marker and its
@@ -211,7 +239,7 @@ export type ReportUserInteractionSuccess = Message<"agentrepl.v1.ReportUserInter
  * Use `create(ReportUserInteractionSuccessSchema)` to create a new message.
  */
 export const ReportUserInteractionSuccessSchema: GenMessage<ReportUserInteractionSuccess> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_user_interaction, 6);
+  messageDesc(file_agentrepl_v1_endpoint_report_user_interaction, 7);
 
 /**
  * Arms derived from the daemon's refusal sites, exactly SelectWorkspace's:
@@ -265,7 +293,7 @@ export type ReportUserInteractionError = Message<"agentrepl.v1.ReportUserInterac
  * Use `create(ReportUserInteractionErrorSchema)` to create a new message.
  */
 export const ReportUserInteractionErrorSchema: GenMessage<ReportUserInteractionError> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_user_interaction, 7);
+  messageDesc(file_agentrepl_v1_endpoint_report_user_interaction, 8);
 
 /**
  * The workspace id is not in the daemon's registry. Empty: the arm is the
@@ -281,7 +309,7 @@ export type ReportUserInteractionUnknownWorkspace = Message<"agentrepl.v1.Report
  * Use `create(ReportUserInteractionUnknownWorkspaceSchema)` to create a new message.
  */
 export const ReportUserInteractionUnknownWorkspaceSchema: GenMessage<ReportUserInteractionUnknownWorkspace> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_user_interaction, 8);
+  messageDesc(file_agentrepl_v1_endpoint_report_user_interaction, 9);
 
 /**
  * The echoed dir disagrees with the registry's.
@@ -302,7 +330,7 @@ export type ReportUserInteractionWorkspaceRefMismatch = Message<"agentrepl.v1.Re
  * Use `create(ReportUserInteractionWorkspaceRefMismatchSchema)` to create a new message.
  */
 export const ReportUserInteractionWorkspaceRefMismatchSchema: GenMessage<ReportUserInteractionWorkspaceRefMismatch> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_user_interaction, 9);
+  messageDesc(file_agentrepl_v1_endpoint_report_user_interaction, 10);
 
 /**
  * This daemon released the workspace to a successor.
@@ -323,7 +351,7 @@ export type ReportUserInteractionTransferringAway = Message<"agentrepl.v1.Report
  * Use `create(ReportUserInteractionTransferringAwaySchema)` to create a new message.
  */
 export const ReportUserInteractionTransferringAwaySchema: GenMessage<ReportUserInteractionTransferringAway> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_user_interaction, 10);
+  messageDesc(file_agentrepl_v1_endpoint_report_user_interaction, 11);
 
 /**
  * A joining daemon has not finished adopting this workspace yet.
@@ -348,5 +376,5 @@ export type ReportUserInteractionNotYetAdopted = Message<"agentrepl.v1.ReportUse
  * Use `create(ReportUserInteractionNotYetAdoptedSchema)` to create a new message.
  */
 export const ReportUserInteractionNotYetAdoptedSchema: GenMessage<ReportUserInteractionNotYetAdopted> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_user_interaction, 11);
+  messageDesc(file_agentrepl_v1_endpoint_report_user_interaction, 12);
 

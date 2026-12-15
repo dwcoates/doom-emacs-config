@@ -180,6 +180,53 @@ func TestTheViewedFactIsReportedWhenSetAndWhenATurnClearsIt(t *testing.T) {
 	}
 }
 
+func TestLeavingADraftLowersTheViewedFactAndReportsIt(t *testing.T) {
+	// Arrange.
+	r, reports := viewedResolver(t, &wsm.TurnResult{End: wsm.TurnResultDone}, "")
+	r.SetInteracted(theWS, afterTurnEnd)
+
+	// Act.
+	r.SetUnviewed(theWS)
+
+	// Assert: the row is unviewed and the durable record is told.
+	if row := onlyRow(t, r); row.GetViewed() != nil {
+		t.Fatalf("row viewed = %v, want absent after the draft was left", row.GetViewed())
+	}
+	want := []viewedReport{{ws: theWS, arm: "done"}, {ws: theWS, arm: ""}}
+	if !slices.Equal(*reports, want) {
+		t.Fatalf("viewed reports = %+v, want %+v", *reports, want)
+	}
+}
+
+func TestLeavingADraftOnAnUnviewedRowReportsNothing(t *testing.T) {
+	// Arrange.
+	r, reports := viewedResolver(t, &wsm.TurnResult{End: wsm.TurnResultDone}, "")
+
+	// Act.
+	r.SetUnviewed(theWS)
+
+	// Assert.
+	if len(*reports) != 0 {
+		t.Fatalf("viewed reports = %+v, want none", *reports)
+	}
+}
+
+func TestInteractingAgainAfterLeavingADraftViewsTheRowAgain(t *testing.T) {
+	// Arrange.
+	r, reports := viewedResolver(t, &wsm.TurnResult{End: wsm.TurnResultDone}, "")
+	r.SetInteracted(theWS, afterTurnEnd)
+	r.SetUnviewed(theWS)
+
+	// Act.
+	r.SetInteracted(theWS, afterTurnEnd.Add(time.Second))
+
+	// Assert.
+	want := []viewedReport{{ws: theWS, arm: "done"}, {ws: theWS, arm: ""}, {ws: theWS, arm: "done"}}
+	if !slices.Equal(*reports, want) {
+		t.Fatalf("viewed reports = %+v, want %+v", *reports, want)
+	}
+}
+
 func TestARepeatedInteractionReportsTheViewedFactOnce(t *testing.T) {
 	// Arrange.
 	r, reports := viewedResolver(t, &wsm.TurnResult{End: wsm.TurnResultDone}, "")
