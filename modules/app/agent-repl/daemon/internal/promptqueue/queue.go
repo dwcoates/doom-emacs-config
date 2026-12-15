@@ -11,6 +11,7 @@ import (
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 
+	"agent-repld/internal/bounce"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/holdfold"
 	"agent-repld/internal/ids"
@@ -242,11 +243,13 @@ type queue struct {
 	// nothing, because the state client it would read is about to close and
 	// every registered bounce ends with the process anyway.
 	exiting bool
-	// life is the queue's own lifetime, ended by Drain: a goroutine that waits
-	// on an edge the queue does not own (a session's facts arriving) waits
-	// under it, so Drain's join is never held by a watcher that never answers.
+	// life is the queue's own lifetime, ended by Drain with bounce.ErrExiting.
+	// EVERY GOROUTINE DRAIN JOINS RUNS UNDER IT: one that waits on an edge the
+	// queue does not own (a session's facts arriving, a shim standing down, a
+	// vendor start retrying on its backoff) stops when Drain ends it, so the
+	// join is never held by work that would otherwise run for minutes.
 	life    context.Context
-	endLife context.CancelFunc
+	endLife context.CancelCauseFunc
 
 	// editSeq mints each edit's identity; guarded by mu.
 	editSeq uint64
@@ -329,7 +332,7 @@ func newQueue(deps Deps) (*queue, error) {
 		deps:   deps,
 		states: make(map[ids.WorkspaceID]*wsState),
 	}
-	q.life, q.endLife = context.WithCancel(context.Background())
+	q.life, q.endLife = context.WithCancelCause(context.Background())
 	// THE QUEUE'S OWN MUTEX IS DAEMON-WIDE: every workspace's Submit takes
 	// it, so its stall is recorded in the run log. It lives as long as the
 	// process, so it is never unwatched.
@@ -499,6 +502,19 @@ func (q *queue) holdUnder(ctx context.Context, ws ids.WorkspaceID, turn ids.Turn
 	return held, nil
 }
 
+// underLife answers a context carrying CTX's values that ends when the queue's
+// lifetime does, with its cause (bounce.ErrExiting), and never with CTX's own
+// cancellation: the work Drain joins outlives the request that started it,
+// never the daemon. stop releases it once that work is over.
+func (q *queue) underLife(ctx context.Context) (context.Context, func()) {
+	bounded, cancel := context.WithCancelCause(context.WithoutCancel(ctx))
+	unhook := context.AfterFunc(q.life, func() { cancel(context.Cause(q.life)) })
+	return bounded, func() {
+		unhook()
+		cancel(nil)
+	}
+}
+
 // waitForClassifications joins every in-flight classification goroutine. It is
 // unexported and exists for the package's own tests, which must observe a
 // verdict without sleeping for it.
@@ -513,7 +529,7 @@ func (q *queue) Drain(bound time.Duration) bool {
 	q.mu.Lock()
 	q.exiting = true
 	q.mu.Unlock()
-	q.endLife()
+	q.endLife(bounce.ErrExiting)
 	left := make(chan struct{})
 	// inflight: joined: the function that starts it waits for it.
 	go func() {

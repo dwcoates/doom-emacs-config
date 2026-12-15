@@ -268,6 +268,11 @@ func (v *verbs) finishRestart(ctx context.Context, log dlog.Logger, ws ids.Works
 		// adopted it runs the restart -- and the webapp reload after it.
 		log.Info(opRestart, "the restart was handed to the daemon the workspace moved to, which runs it after its adoption", dlog.Context{"force": force})
 		return
+	case bounce.OutcomeExited:
+		// The daemon exited while the restart ran: nothing failed, and no
+		// reload follows a restart that did not finish.
+		log.Info(opRestart, "the daemon exited while the restart ran; it did not finish", dlog.Context{"force": force, "cause": err.Error()})
+		return
 	case bounce.OutcomeDeferred:
 		// The registry keeps a deferred bounce's Done for the rerun, so being
 		// told a deferral is its contract broken; it is never read as a

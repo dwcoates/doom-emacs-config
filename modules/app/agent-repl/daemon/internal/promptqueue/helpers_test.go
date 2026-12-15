@@ -1908,7 +1908,12 @@ type harness struct {
 	revivals   int
 	reviveErr  error
 	reviveHook func()
-	noSession  bool
+	// reviveUntilEnded, when set, holds every revival until its context
+	// ends, answering that context's cause, after telling reviveStarted.
+	// It is how a test keeps a revival in flight across the exit's Drain.
+	reviveUntilEnded bool
+	reviveStarted    chan struct{}
+	noSession        bool
 	// notStarted keeps the client and the watcher while the shim holds no
 	// started session: a relaunch's installed shim, a vendor start retried.
 	notStarted bool
@@ -2001,6 +2006,11 @@ func newHarness(t *testing.T) *harness {
 			}
 			if h.reviveHook != nil {
 				h.reviveHook()
+			}
+			if h.reviveUntilEnded {
+				h.reviveStarted <- struct{}{}
+				<-ctx.Done()
+				return fmt.Errorf("revive: %w", context.Cause(ctx))
 			}
 			return h.reviveErr
 		},

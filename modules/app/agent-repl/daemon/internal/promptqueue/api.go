@@ -684,9 +684,6 @@ type Deps struct {
 	// the person attached. REQUIRED -- a nil default here is what made an
 	// attached image invisible for a whole live session.
 	ResolveImage feed.ImageResolver
-	// Lifetime is the daemon's serving lifetime, which a bounce the registry
-	// runs is bounded by. nil leaves it bounded by the process alone.
-	Lifetime context.Context
 	// Now supplies the instants the queue stamps. nil means time.Now.
 	Now func() time.Time
 	// Stat reads a workspace directory before a dead shim's session is

@@ -530,6 +530,41 @@ func TestARestartWhoseCallerLeavesAnswersTheCallersEnd(t *testing.T) {
 	awaitRecord(t, f, "error", opRestart)
 }
 
+func TestARestartTheExitEndedIsRecordedAsTheExits(t *testing.T) {
+	// Arrange: the daemon exits while the restart's bounce runs.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	f.rollout.relaunchErr = fmt.Errorf("rollout: relaunch: stand down: %w", bounce.ErrExiting)
+
+	// Act.
+	err := f.verbs.Restart(context.Background(), "w1")
+
+	// Assert: the restart did not happen, nothing failed, and nothing reloads.
+	f.rollout.awaitRelaunch(t)
+	if err == nil {
+		t.Fatal("Restart = nil, want the restart answered as not done")
+	}
+	const want = "the daemon exited while the restart ran; it did not finish"
+	found := false
+	for _, r := range f.log.logger.Records() {
+		if r.Operation != opRestart {
+			continue
+		}
+		if r.Level == dlog.LevelError || r.Level == dlog.LevelWarn {
+			t.Fatalf("a restart the exit ended was recorded at %s: %q", r.Level, r.Message)
+		}
+		if r.Level == dlog.LevelInfo && r.Message == want {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("records = %+v, want %q at INFO", f.log.logger.Records(), want)
+	}
+	if got := f.rollout.reloadCalls(); len(got) != 0 {
+		t.Fatalf("webapp reloads = %v, want none for a restart that did not finish", got)
+	}
+}
+
 // TestAnUnregisteredRestartAnswersSuccess covers nothing left to replace: the
 // restart's purpose already holds.
 func TestAnUnregisteredRestartAnswersSuccess(t *testing.T) {

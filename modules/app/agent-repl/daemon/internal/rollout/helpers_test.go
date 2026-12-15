@@ -655,6 +655,8 @@ type fakeFleet struct {
 	adoptErr    map[ids.WorkspaceID]error
 	installErr  map[ids.WorkspaceID]error
 	resumeErr   map[ids.WorkspaceID]error
+	// onResume, when set, is called as a Resume begins, before it answers.
+	onResume func()
 	// resumeErrOnce is what the NEXT Resume of a workspace answers, once.
 	resumeErrOnce map[ids.WorkspaceID]error
 	resumeCold    map[ids.WorkspaceID]*conversationv1.SessionCold
@@ -961,6 +963,9 @@ func (f *fakeFleet) StandDown(ctx context.Context, ws ids.WorkspaceID) error {
 
 func (f *fakeFleet) Resume(_ context.Context, ws ids.WorkspaceID, _ shimclient.Client) (Resumed, error) {
 	f.order.record("resume")
+	if f.onResume != nil {
+		f.onResume()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if err := f.resumeErr[ws]; err != nil {

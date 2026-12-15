@@ -659,7 +659,7 @@ func (q *queue) reviveAfterDeath(ws ids.WorkspaceID, state *wsState, record wsm.
 		return
 	}
 	log.Info(opRevive, "the shim died on its own; its session is brought back now", nil)
-	q.reviveInBackground(q.lifetime(), ws, revivalRelaunch, log)
+	q.reviveInBackground(q.life, ws, revivalRelaunch, log)
 }
 
 // unregisterReplacementLocked drops the registered bounce's REPLACEMENT stage
@@ -917,7 +917,7 @@ func (q *queue) startBounceLocked(d *delivery, log dlog.Logger) bool {
 	inflight.ForWorkspace(string(d.ws)).Go(func() {
 		defer q.bouncing.Done()
 		for stage := first; stage != nil; {
-			err := stage.req.Run(q.lifetime(), ws)
+			err := stage.req.Run(q.life, ws)
 			stage = q.finishStage(ws, stage, err, log)
 		}
 	})
@@ -1442,13 +1442,4 @@ func (q *queue) inFlight(ws ids.WorkspaceID) (turn bool, detached int, free bool
 		return turn, detached, watcher.Free()
 	}
 	return turn, detached, !turn && detached == 0
-}
-
-// lifetime is the context a bounce runs on: the daemon's serving lifetime when
-// one is wired, else a context bounded by the process alone.
-func (q *queue) lifetime() context.Context {
-	if q.deps.Lifetime != nil {
-		return q.deps.Lifetime
-	}
-	return context.Background()
 }
