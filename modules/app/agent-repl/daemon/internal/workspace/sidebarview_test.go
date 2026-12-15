@@ -430,6 +430,9 @@ func TestSizeSectionsSurfacesAFailedWriteAtError(t *testing.T) {
 	if len(f.sidebar.registries) != 0 {
 		t.Fatalf("roster republications = %d, want none for a failed write", len(f.sidebar.registries))
 	}
+	if len(f.sidebar.picked) != 0 {
+		t.Fatalf("roster was told the picks %v for a failed write, want none", f.sidebar.picked)
+	}
 }
 
 func TestShowSectionRecordsTheSectionAndRepublishesTheRoster(t *testing.T) {
@@ -454,6 +457,9 @@ func TestShowSectionRecordsTheSectionAndRepublishesTheRoster(t *testing.T) {
 			}
 			if got := f.sidebar.registries[0].View.Shown; got != tt.section {
 				t.Fatalf("republished shown section = %v, want %v", got, tt.section)
+			}
+			if len(f.sidebar.picked) != 1 || f.sidebar.picked[0] != tt.section {
+				t.Fatalf("roster was told the picks %v, want [%v]", f.sidebar.picked, tt.section)
 			}
 		})
 	}

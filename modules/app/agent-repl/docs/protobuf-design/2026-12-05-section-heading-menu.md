@@ -46,6 +46,12 @@ A6, A14, A17, B24, B25; section 4, "Section heading"). Designed autonomously.
 
 - `sidebar_view.shown_section`, an additive column defaulting to Open,
   written by `show_section`.
+- Amended 2026-12-15: the shown section follows the selection. The resolver
+  (`followshown.go`) moves it to the selected workspace's section on every new
+  selection and every standing change of that workspace, and a hand pick
+  (`show_section`) is browsed until the next such move. The stored value is
+  the pick, and the roster draws the resolver's settled section. This
+  supersedes A14's "nothing returns the rail to Open on its own".
 
 ### 4. Sweep
 

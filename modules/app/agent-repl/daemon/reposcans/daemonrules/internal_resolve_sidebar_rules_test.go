@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/token"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -230,4 +231,45 @@ func TestTheSelectionChangesOnlyThroughMoveSelection(t *testing.T) {
 	if len(offenders) > 0 {
 		t.Fatalf("these sites install the selection, want moveSelection alone so the visit edges are noted: %v", offenders)
 	}
+}
+
+// TestEverySelectionInstallGoesThroughTheSharedFunctions pins the structure:
+// the selection is assigned only by moveSelection (and cleared by
+// forgetNuked), and applyBatch settles the shown section after every
+// mutation, so no install can move the selection without the section
+// following (followshown.go).
+func TestEverySelectionInstallGoesThroughTheSharedFunctions(t *testing.T) {
+	// Arrange
+	assign := regexp.MustCompile(`state\.selected\s*=[^=]`)
+	funcLine := regexp.MustCompile(`^func (?:\([^)]*\) )?(\w+)`)
+	owners := map[string]bool{"moveSelection": true, "forgetNuked": true}
+	var stray []string
+
+	// Act
+	files := sourcescan.Production(t, internalResolveSidebarDir)
+	for _, file := range files {
+		fn := ""
+		for _, line := range strings.Split(string(file.Source), "\n") {
+			if m := funcLine.FindStringSubmatch(line); m != nil {
+				fn = m[1]
+			}
+			if assign.MatchString(line) && !owners[fn] {
+				stray = append(stray, file.Name+": "+strings.TrimSpace(line))
+			}
+		}
+	}
+
+	// Assert
+	if len(stray) > 0 {
+		t.Errorf("these sites assign the selection outside moveSelection and forgetNuked: %v", stray)
+	}
+	for _, file := range files {
+		if file.Name == "resolver.go" {
+			if !strings.Contains(string(file.Source), "m.changed = m.apply(m.log)\n\t\t// THE SHOWN SECTION IS SETTLED") {
+				t.Error("applyBatch does not settle the shown section right after applying each mutation")
+			}
+			return
+		}
+	}
+	t.Error("resolver.go is not among the package's production sources")
 }

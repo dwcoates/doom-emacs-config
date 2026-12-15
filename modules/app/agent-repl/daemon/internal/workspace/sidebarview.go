@@ -43,7 +43,16 @@ func (v *verbs) FoldOpenSection(ctx context.Context, folded bool) error {
 // heading shows exactly one of three, and showing the one shown is success.
 func (v *verbs) ShowSection(ctx context.Context, section wsm.ShownSection) error {
 	return v.recordView(ctx, opShowSection, "the section the heading shows", dlog.Context{"section": section.String()},
-		func(ctx context.Context) error { return v.deps.DB.SetShownSection(ctx, section) })
+		func(ctx context.Context) error {
+			if err := v.deps.DB.SetShownSection(ctx, section); err != nil {
+				return err
+			}
+			// THE ROSTER TAKES THE PICK DIRECTLY: a pick equal to the stored one
+			// changes no registry, yet it moves the shown section off the one
+			// the selection moved it to.
+			v.deps.Sidebar.PickSection(section)
+			return nil
+		})
 }
 
 // SizeSections records the heights of the band sections CHANGES names, in

@@ -232,7 +232,8 @@ type SidebarView struct {
 	// BacklogHeight is the backlog's height.
 	BacklogHeight SectionHeight
 	// Shown is which of Open, Recently Merged and Backlog the section heading
-	// shows.
+	// was last picked to show. The roster draws the section the resolver
+	// settled, which follows the selection (resolve/sidebar/followshown.go).
 	Shown ShownSection
 	// KeysNarrowedTo is the lead of the space the number keys were last
 	// narrowed to by a select, nil for none. The roster narrows by it only

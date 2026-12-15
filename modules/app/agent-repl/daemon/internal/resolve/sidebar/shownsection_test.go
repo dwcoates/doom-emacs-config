@@ -171,6 +171,9 @@ func TestTheNarrowingNumbersNothingWhileAnotherSectionIsShown(t *testing.T) {
 	// Act
 	r.SetRegistrySelected(reg, "w2", sidebar.SelectStamp{})
 	liveRegistry(r, reg)
+	// The selection moved the shown section to Open, so the Backlog is shown
+	// by a hand pick (followshown.go).
+	r.PickSection(wsm.ShowsBacklog)
 
 	// Assert
 	for _, row := range rosterwalk.FlattenOpen(latest(t, r).GetRepository().GetSpaces()) {

@@ -97,9 +97,14 @@ The settled rulings and their reasons are in
 - The shown section's own header is the heading (`section-heading.ts`),
   wrapped in the rail's one title menu (`title-menu.ts`), the app switcher's
   too: a click drops the menu of `section_menu.options`, and a pick asks
-  UpdateSidebarView `show_section`. The heading never folds, and nothing
-  returns the rail to Open on its own: the three sections' wire folds and
-  heights are the build before this one's, and are not read.
+  UpdateSidebarView `show_section`. The heading never folds. The daemon moves
+  the shown section to the one the selected workspace is drawn in on every
+  new selection and every standing change of the selected workspace
+  (backlogged, landed, reopened), whatever made it
+  (`daemon/internal/resolve/sidebar/followshown.go`), so the webapp never
+  derives it: a hand pick is browsed until the next such move. The three
+  sections' wire folds and heights are the build before this one's, and are
+  not read.
 - A backlogged or merged row's `key_number` is painted as given in the slot
   an open row's tab number takes (`tab-numbers.ts` `fillNumberSlot`).
 
