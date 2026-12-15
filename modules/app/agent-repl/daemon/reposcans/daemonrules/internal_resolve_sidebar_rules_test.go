@@ -193,3 +193,41 @@ func TestEveryQueuePartIsFiledThroughOnQueue(t *testing.T) {
 		t.Fatalf("%s stamps a queue's hold %d times, want once, in onQueue", internalResolveSidebarDir, stamps)
 	}
 }
+
+// TestTheSelectionChangesOnlyThroughMoveSelection pins that every install of
+// the roster's selection goes through moveSelection, which notes the visit
+// edges, so no path can move the selection without starting the leave grace.
+// forgetNuked may only clear it.
+func TestTheSelectionChangesOnlyThroughMoveSelection(t *testing.T) {
+	sourcescan.InPackage(t, internalResolveSidebarDir)
+	// Arrange
+	allowed := map[string]bool{"moveSelection": true, "forgetNuked": true}
+	var offenders []string
+
+	// Act
+	sourcescan.EachSourceIn(t, ".", false, func(fset *token.FileSet, file *ast.File) {
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || allowed[fn.Name.Name] {
+				continue
+			}
+			ast.Inspect(fn, func(n ast.Node) bool {
+				assign, ok := n.(*ast.AssignStmt)
+				if !ok {
+					return true
+				}
+				for _, lhs := range assign.Lhs {
+					if strings.HasSuffix(exprText(lhs), "state.selected") {
+						offenders = append(offenders, fset.Position(assign.Pos()).String())
+					}
+				}
+				return true
+			})
+		}
+	})
+
+	// Assert
+	if len(offenders) > 0 {
+		t.Fatalf("these sites install the selection, want moveSelection alone so the visit edges are noted: %v", offenders)
+	}
+}
