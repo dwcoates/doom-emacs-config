@@ -223,9 +223,9 @@ func (m checkoutUnread) LeadOf(context.Context, wsm.SpaceKind, wsm.RepoID) (wsm.
 	return wsm.Lead{}, false, nil
 }
 
-func (m checkoutUnread) Workspace(context.Context, wsm.WorkspaceID) (wsm.Workspace, error) {
-	m.t.Error("a workspace was read for a card that was never drawn")
-	return wsm.Workspace{}, nil
+func (m checkoutUnread) WorkspaceName(context.Context, wsm.WorkspaceID) (string, error) {
+	m.t.Error("a workspace was named for a card that was never drawn")
+	return "", nil
 }
 
 func TestAHotReloadWhoseRepositoryCannotBeResolvedDrawsNoCardAndSaysWhy(t *testing.T) {
