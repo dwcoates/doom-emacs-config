@@ -1705,7 +1705,7 @@ describe("a page nobody sees", () => {
     ctx.quiesce();
   });
 
-  it("opens no stream and subscribes nothing after its stream ends", async () => {
+  it("attaches again, and subscribes nothing, after its stream ends", async () => {
     // Arrange.
     const { client, daemon } = fakeDaemon();
     const seen = fakePageSeen(false);
@@ -1738,10 +1738,127 @@ describe("a page nobody sees", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     await settle();
 
-    // Assert.
-    expect(daemon.streamOpens.filter((name) => name === "WatchPage")).toHaveLength(1);
+    // Assert: the daemon counts the page's view by its stream
+    // (2026-12-15 13:47:51, daemon.pageheld.views cause=emacs_only).
+    expect(daemon.streamOpens.filter((name) => name === "WatchPage")).toHaveLength(2);
     expect(daemon.subscribes.length).toBe(subscribedBefore);
     controller.abort();
+    ctx.quiesce();
+  });
+
+  it("subscribes again once a reader sees it", async () => {
+    // Arrange.
+    const { client, daemon } = fakeDaemon();
+    const seen = fakePageSeen(false);
+    const ctx = contextFor(client, new RecordingSink(), seen);
+    await settle();
+    daemon.send(attached());
+    await settle();
+    daemon.send(pageEnding());
+    daemon.endPageStream();
+    await settle();
+    daemon.send(attached(2n));
+    await settle();
+    const controller = new AbortController();
+    void (async () => {
+      for await (const _ of ctx.streams.watch("footer", { workspace: WORKSPACE }, controller.signal)) {
+        // Nothing to draw.
+      }
+    })().catch(() => undefined);
+    await settle();
+    const subscribedWhileHidden = daemon.subscribes.length;
+
+    // Act.
+    seen.set(true);
+    await settle();
+
+    // Assert.
+    expect([subscribedWhileHidden, daemon.subscribes.length]).toEqual([0, 1]);
+    controller.abort();
+    ctx.quiesce();
+  });
+
+  it("tells no attach listener while no reader sees it, and tells it once one does", async () => {
+    // Arrange.
+    const { client, daemon } = fakeDaemon();
+    const seen = fakePageSeen(false);
+    const ctx = contextFor(client, new RecordingSink(), seen);
+    await settle();
+    daemon.send(attached());
+    await settle();
+    let told = 0;
+    ctx.streams.onAttached(() => {
+      told += 1;
+    });
+    daemon.send(pageEnding());
+    daemon.endPageStream();
+    await settle();
+    daemon.send(attached(2n));
+    await settle();
+    const toldWhileHidden = told;
+
+    // Act.
+    seen.set(true);
+    await settle();
+
+    // Assert.
+    expect([toldWhileHidden, told]).toEqual([0, 1]);
+    ctx.quiesce();
+  });
+
+  it("tells no attach listener at its wake while its stream is not attached", async () => {
+    // Arrange.
+    const { client, daemon } = fakeDaemon();
+    const seen = fakePageSeen(false);
+    const ctx = contextFor(client, new RecordingSink(), seen);
+    await settle();
+    daemon.send(attached());
+    await settle();
+    let told = 0;
+    ctx.streams.onAttached(() => {
+      told += 1;
+    });
+    daemon.send(pageEnding());
+    daemon.endPageStream();
+    await settle();
+
+    // Act: a reader sees it before the reopened stream attaches.
+    seen.set(true);
+    await settle();
+
+    // Assert.
+    expect(told).toBe(0);
+    ctx.quiesce();
+  });
+
+  it("refuses a subscription its cancel released from waiting on a reader", async () => {
+    // Arrange: a handle of its own, whose page nobody sees.
+    const { client, daemon } = fakeDaemon();
+    const ctx = contextFor(client, new RecordingSink());
+    await settle();
+    const handle = startPageStreams(ctx, "page-2", { seen: fakePageSeen(false) });
+    await settle();
+    daemon.send(attached());
+    await settle();
+    daemon.send(pageEnding());
+    daemon.endPageStream();
+    await settle();
+    let failure: unknown;
+    void (async () => {
+      for await (const _ of handle.watch("footer", { workspace: WORKSPACE }, new AbortController().signal)) {
+        // Nothing to draw.
+      }
+    })().catch((err: unknown) => {
+      failure = err;
+    });
+    await settle();
+
+    // Act.
+    handle.cancel();
+    await settle();
+
+    // Assert.
+    expect([(failure as Error | undefined)?.name, daemon.subscribes.length]).toEqual(["PageDetached", 0]);
     ctx.quiesce();
   });
 
@@ -1772,7 +1889,7 @@ describe("a page nobody sees", () => {
     ctx.quiesce();
   });
 
-  it("attaches again once a reader sees it", async () => {
+  it("attaches only once again when a reader sees it", async () => {
     // Arrange.
     const { client, daemon } = fakeDaemon();
     const seen = fakePageSeen(false);
@@ -1788,7 +1905,7 @@ describe("a page nobody sees", () => {
     seen.set(true);
     await settle();
 
-    // Assert.
+    // Assert: the reopen did not wait for the reader, so seeing opens no more.
     expect(daemon.streamOpens.filter((name) => name === "WatchPage")).toHaveLength(2);
     ctx.quiesce();
   });
