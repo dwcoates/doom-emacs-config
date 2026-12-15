@@ -5577,3 +5577,40 @@ describe("createFeedController: every row's hover stamp", () => {
     });
   });
 });
+
+describe("createFeedController: the empty-feed prompt", () => {
+  const prompt = (host: HTMLElement): HTMLElement | null =>
+    host.querySelector(".feed-empty-prompt");
+
+  it("is absent before any page arrived", () => {
+    const { host } = fixture();
+    expect(prompt(host)).toBeNull();
+  });
+
+  it("reads Send a prompt once an empty first page arrived", () => {
+    const { controller, host } = fixture();
+    controller.applyPage(page([]), "replace");
+    expect(prompt(host)?.textContent).toBe("Send a prompt");
+  });
+
+  it("is detached once a row arrives", () => {
+    const { controller, host } = fixture();
+    controller.applyPage(page([]), "replace");
+    controller.upsert(userPromptRow("a", "1"));
+    expect(prompt(host)).toBeNull();
+  });
+
+  it("is absent from a page that has rows", () => {
+    const { controller, host } = fixture();
+    controller.applyPage(page([userPromptRow("a", "1")]), "replace");
+    expect(prompt(host)).toBeNull();
+  });
+
+  it("is never drawn in a sub-feed", () => {
+    const { controller, host } = fixture(harness(), {}, {
+      feed: { kind: "bubble", value: "x" } as unknown as FeedId,
+    });
+    controller.applyPage(page([]), "replace");
+    expect(prompt(host)).toBeNull();
+  });
+});

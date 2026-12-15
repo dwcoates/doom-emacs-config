@@ -2476,6 +2476,22 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
   pointer-events: none;
 }
 
+/* THE EMPTY-FEED PROMPT (feed/feed-view.ts): a feed that has never emitted
+   anything reads "Send a prompt" at the center of the feed viewport, in a
+   bubble's face at three times a bubble's size. #feed-scroll is the nearest
+   positioned ancestor. */
+.feed-empty-prompt {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  font-family: var(--bubble-font-family);
+  font-size: calc(var(--bubble-font-rem) * 3rem * var(--feed-text-scale));
+  color: var(--muted);
+}
+
 #feed {
   /* No bottom padding: the gap below the last row is the band's trailing
      spacer (#feed-scroll::after), which the held section also rests on. */

@@ -394,6 +394,15 @@ export function createFeedController(
   // `has_more` and detached otherwise, never merely hidden.
   opts.host.append(errorSlot, bodyMount);
 
+  // THE EMPTY-FEED PROMPT: a root feed whose first page arrived with no rows
+  // has never emitted anything, so it says what the reader does next. It is
+  // ATTACHED only while that holds (never merely hidden), and never before a
+  // page arrived, so a feed still loading does not claim to be empty.
+  const emptyPrompt = document.createElement("div");
+  emptyPrompt.className = "feed-empty-prompt";
+  emptyPrompt.textContent = "Send a prompt";
+  let pageArrived = false;
+
   const controller: FeedController = {
     element: opts.host,
     applyPage,
@@ -458,7 +467,14 @@ export function createFeedController(
     return listeners.add(fn);
   }
 
+  function syncEmptyPrompt(): void {
+    const empty = opts.feed === "root" && pageArrived && order.length === 0;
+    if (empty) opts.host.append(emptyPrompt);
+    else emptyPrompt.remove();
+  }
+
   function announce(): void {
+    syncEmptyPrompt();
     listeners.notify();
     markLatestPrompt();
     stopEndedTurns();
@@ -573,6 +589,7 @@ export function createFeedController(
           adoptPageRow(incoming[i], keys[i]);
         if (placement === "replace") reopenMergeBubbles(keptOpen);
         logPagePlaced(placement, keys);
+        pageArrived = true;
         // A ROW THE REPLACE DID NOT SERVE AGAIN IS GONE: its keys drop rather
         // than linger for a row that will never be drawn.
         if (placement === "replace")
