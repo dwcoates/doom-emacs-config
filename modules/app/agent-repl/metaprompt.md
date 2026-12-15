@@ -493,7 +493,7 @@
 ### Finishing is the only way a workspace ends
 
 - A workspace ends only by finishing, with an outcome: landed, delivered, or abandoned (owner ruling, 2026-12-14).
-  - Landed is work that lands through its repository's deploy: `agent-repld workspace finished here` with its placement.
+  - Landed is work that lands through its repository's deploy: `agent-repld workspace finished here -placement back`, or `-placement front` for a hotfix.
   - Delivered is work that ended with nothing for agent-repl to land: an investigation answered, or a change landed by other means, such as a merged pull request.
   - Abandoned is work given up.
 - A finish ends the session and removes the worktree; the branch and the transcripts stay, and `agent-repld workspace open` brings the workspace back.
@@ -504,7 +504,7 @@
 ### A workspace whose work is all done, with nothing outstanding with me, finishes itself at once
 
 - When a workspace finds all its work done and nothing outstanding with me, it finishes itself in that same turn, without asking.
-  - Work that still has to land is landed: `agent-repld workspace finished here` with its placement, as `/agent-repl-merge-queue` says.
+  - Work that still has to land is landed: `agent-repld workspace finished here -placement back`, as `/agent-repl-merge-queue` says.
   - Work with nothing left to land finishes as delivered: `agent-repld workspace finished here -outcome delivered`.
     - Such work is all landed when nothing of it is unmerged, no merge of its own is queued or running, and no deploy of it is still pending.
     - Work landed through a landing child of its own branch counts, as does an investigation whose answer it has delivered with no change to make.
