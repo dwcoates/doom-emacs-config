@@ -734,6 +734,38 @@ A CONTENTS of nil means the file is absent — the legal no-daemon state."
       ;; Assert
       (should (equal answer '((success . ((workspace . ((id . "w1")))))))))))
 
+(defun agent-repl-test-connect--answer-with-a-signalling-handler ()
+  "Answer a unary exchange whose ON-RESPONSE signals; return what ON-FAILURE got."
+  (let ((conn (agent-repl-test-connect--conn))
+        (failure :none))
+    (agent-repl-connect-unary conn "SelectWorkspace" "{}"
+                              :on-response (lambda (_alist) (error "no tab to land on"))
+                              :on-failure (lambda (d) (setq failure d)))
+    (let ((record (agent-repl-test-connect--last-spawn)))
+      (agent-repl-test-connect--feed
+       record (agent-repl-test-connect--http 200 "{\"success\":{}}"))
+      (agent-repl-test-connect--exit record))
+    failure))
+
+(ert-deftest agent-repl-test-connect-unary-contains-an-on-response-exception ()
+  "An ON-RESPONSE that signals does not escape the exchange and runs no ON-FAILURE."
+  ;; Arrange
+  (agent-repl-test-connect--with-transport
+    ;; Act
+    (let ((failure (agent-repl-test-connect--answer-with-a-signalling-handler)))
+      ;; Assert
+      (should (eq failure :none)))))
+
+(ert-deftest agent-repl-test-connect-unary-logs-an-on-response-exception ()
+  "A contained ON-RESPONSE exception is recorded at ERROR with its method and error."
+  ;; Arrange
+  (agent-repl-test-connect--with-transport
+    ;; Act
+    (agent-repl-test-connect--answer-with-a-signalling-handler)
+    ;; Assert
+    (should (agent-repl-test-connect--logs-matching
+             'error "elisp\\.connect\\.response-handler-error method=\"SelectWorkspace\" error=(error \"no tab to land on\")"))))
+
 (defun agent-repl-test-connect--timed-keys (open)
   "Answer the stall-culprit keys timed while OPEN dials an exchange that is answered and ended.
 OPEN is called with a connection and opens one exchange on it."

@@ -222,6 +222,27 @@ left waiting on a callback that will not come."
                                      on-response on-failure fail timeout))
        fail))))
 
+;; ONLY THE CODEC'S REFUSAL MAKES A MESSAGE INVALID.  The handler a decoded
+;; message is handed to runs outside the decode's guard: a handler that
+;; signals (a frame follow onto a workspace with no tab, 2026-12-15) was
+;; recorded as `push-invalid' and `response-invalid', every push and every
+;; SelectWorkspace answer "undecodable" while the codec had accepted each
+;; one, and the unary answer's ON-FAILURE then ran after its ON-RESPONSE.
+;; A handler's own signal is the transport's to contain and record
+;; (connect.el: `push-handler-error', `response-handler-error').
+
+(defun agent-repl-rpc--decode (decoder alist on-invalid)
+  "Decode ALIST with DECODER, answering a one-element list of the message.
+A codec that signals is a refusal: ON-INVALID is called with the error
+and the answer is nil.  The list form keeps a message that decodes to
+nil apart from a refusal.  Nothing but the decode runs under the guard,
+so the caller hands the message on outside it."
+  (condition-case err
+      (list (agent-repl-wire-call 'decode decoder alist))
+    (error
+     (funcall on-invalid err)
+     nil)))
+
 (defun agent-repl-rpc--send-unary (conn method json decoder log-scope
                                         on-response on-failure fail timeout)
   "Send the serialized JSON to METHOD on CONN and decode the answer with DECODER.
@@ -235,19 +256,20 @@ ON-FAILURE."
    :timeout timeout
    :on-response
    (lambda (alist)
-     (condition-case err
-         (let ((decoded (agent-repl-wire-call 'decode decoder alist)))
-           (agent-repl--log log-scope "elisp.rpc.answer method={method} arm={arm}"
-                            :method (prin1-to-string method) :arm (prin1-to-string (plist-get decoded :arm)))
-           (when on-response (funcall on-response decoded)))
-       (error
-        (agent-repl--error log-scope "elisp.rpc.response-invalid method={method} error={error} body={body}"
-                           :method (prin1-to-string method) :error (prin1-to-string err)
-                           :body (agent-repl-rpc--logged-body alist))
-        (when on-failure
-          (funcall on-failure
-                   (list :kind :malformed :code nil :status 200
-                         :message (format "%s: undecodable response (%S)" method err)))))))
+     (when-let ((decoded
+                 (agent-repl-rpc--decode
+                  decoder alist
+                  (lambda (err)
+                    (agent-repl--error log-scope "elisp.rpc.response-invalid method={method} error={error} body={body}"
+                                       :method (prin1-to-string method) :error (prin1-to-string err)
+                                       :body (agent-repl-rpc--logged-body alist))
+                    (when on-failure
+                      (funcall on-failure
+                               (list :kind :malformed :code nil :status 200
+                                     :message (format "%s: undecodable response (%S)" method err))))))))
+       (agent-repl--log log-scope "elisp.rpc.answer method={method} arm={arm}"
+                        :method (prin1-to-string method) :arm (prin1-to-string (plist-get (car decoded) :arm)))
+       (when on-response (funcall on-response (car decoded)))))
    :on-failure fail))
 
 (defun agent-repl-rpc--unary-sync (conn method encoder decoder request &optional timeout)
@@ -285,8 +307,9 @@ every record's one cut)."
 (defun agent-repl-rpc--stream (conn method encoder decoder request on-push on-close
                                     &optional on-open)
   "Open server-streaming METHOD on CONN and decode each push.
-A push that fails to decode is logged at ERROR (`elisp.rpc.push-invalid')
-with the head of its JSON (`agent-repl-rpc--logged-body') and DROPPED —
+A push that fails to decode (`agent-repl-rpc--decode') is logged at ERROR
+\(`elisp.rpc.push-invalid') with the head of its JSON
+\(`agent-repl-rpc--logged-body') and DROPPED —
 the subscription survives, because the daemon is the authority and the
 next push may well be sound.
 An ON-PUSH that itself signals is contained by connect.el at the filter
@@ -302,11 +325,13 @@ and so needs no codec."
     (agent-repl-connect-stream
      conn method json
      (lambda (alist)
-       (condition-case err
-           (funcall on-push (agent-repl-wire-call 'decode decoder alist))
-         (error
-          (agent-repl--error log-scope "elisp.rpc.push-invalid method={method} error={error} body={body}"
-                             :method (prin1-to-string method) :error (prin1-to-string err) :body (prin1-to-string (agent-repl-rpc--logged-body alist))))))
+       (when-let ((decoded
+                   (agent-repl-rpc--decode
+                    decoder alist
+                    (lambda (err)
+                      (agent-repl--error log-scope "elisp.rpc.push-invalid method={method} error={error} body={body}"
+                                         :method (prin1-to-string method) :error (prin1-to-string err) :body (prin1-to-string (agent-repl-rpc--logged-body alist)))))))
+         (funcall on-push (car decoded))))
      (lambda (outcome)
        (agent-repl--info log-scope "elisp.rpc.stream-close method={method} outcome={outcome}" :method (prin1-to-string method) :outcome (prin1-to-string (car outcome)))
        (when on-close (funcall on-close outcome)))
