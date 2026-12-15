@@ -2049,10 +2049,11 @@ and loaded no page."
       (agent-repl-host--put "alpha" :detached t)
       (cl-letf (((symbol-function 'agent-repl-host-ref) (lambda (_ws) '(:id "ws-1" :dir "/w")))
                 ((symbol-function 'agent-repl-host-conn) (lambda (_ws) nil))
-                ((symbol-function 'agent-repl-link-live) (lambda () live)))
+                ((symbol-function 'agent-repl-link-live) (lambda () live))
+                ((symbol-function 'agent-repl-editor-instance) (lambda () "emacs-1-2.5")))
         ;; Act / Assert
         (should (equal (agent-repl-frontend-webview-url "alpha")
-                       "http://ws-ws-1.localhost:50074/?workspace=ws-1&dir=%2Fw&log_level=info"))))))
+                       "http://ws-ws-1.localhost:50074/?workspace=ws-1&dir=%2Fw&editor=emacs-1-2.5&log_level=info"))))))
 
 ;;;; ---- Reloading the webview -------------------------------------------
 
