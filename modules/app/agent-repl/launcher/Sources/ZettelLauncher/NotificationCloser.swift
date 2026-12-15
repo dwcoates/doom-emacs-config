@@ -95,6 +95,12 @@ public struct ScreenScan: Equatable, Sendable {
     /// that never held a notification and is empty is a layout this launcher
     /// does not recognize.
     public var emptyWindows: [String: String]
+    /// Each window whose role Accessibility could not read and that shows no
+    /// notification group, by key, with its layout, which carries the error
+    /// the read answered. A banner's window being torn down reads so (seen
+    /// in the launcher's log, 2026-12-04 to 2026-12-15: windows that held a
+    /// notification read as `?`, with no children).
+    public var unreadableWindows: [String: String]
     /// The key of each window holding at least one notification.
     public var notificationWindows: Set<String>
     /// The key of each entry of the window list that is Notification
@@ -105,11 +111,13 @@ public struct ScreenScan: Equatable, Sendable {
     public var vanishedWindows: Set<String>
 
     public init(notifications: [ShownNotification], unrecognizedWindows: [String: String] = [:],
-                emptyWindows: [String: String] = [:], notificationWindows: Set<String> = [],
+                emptyWindows: [String: String] = [:], unreadableWindows: [String: String] = [:],
+                notificationWindows: Set<String> = [],
                 applicationEntries: Set<String> = [], vanishedWindows: Set<String> = []) {
         self.notifications = notifications
         self.unrecognizedWindows = unrecognizedWindows
         self.emptyWindows = emptyWindows
+        self.unreadableWindows = unreadableWindows
         self.notificationWindows = notificationWindows
         self.applicationEntries = applicationEntries
         self.vanishedWindows = vanishedWindows
@@ -213,16 +221,25 @@ public final class NotificationCloser {
         for (window, layout) in scan.unrecognizedWindows.sorted(by: { $0.key < $1.key }) where !reportedWindows.contains(window) {
             warnUnrecognized(window, layout)
         }
+        for (window, layout) in scan.unreadableWindows.sorted(by: { $0.key < $1.key }) where !reportedWindows.contains(window) {
+            if heldNotification.contains(window) {
+                log.debug(CloserOp.close, "a Notification Center window became unreadable as its notification left", ["window": window, "layout": layout])
+            } else {
+                log.warn(CloserOp.close, "Accessibility could not read a Notification Center window, so a notification in it stays on screen until a later read finds it",
+                         ["window": window, "layout": layout])
+            }
+        }
         for window in scan.applicationEntries.sorted() where !reportedWindows.contains(window) {
             log.debug(CloserOp.close, "Notification Center listed its application element among its windows; it holds no notification", ["window": window])
         }
         for window in scan.vanishedWindows.sorted() where !reportedWindows.contains(window) {
             log.debug(CloserOp.close, "a Notification Center window closed while it was read", ["window": window])
         }
-        reportedWindows = Set(scan.unrecognizedWindows.keys).union(scan.emptyWindows.keys)
+        reportedWindows = Set(scan.unrecognizedWindows.keys).union(scan.emptyWindows.keys).union(scan.unreadableWindows.keys)
             .union(scan.applicationEntries).union(scan.vanishedWindows)
         heldNotification = heldNotification.union(scan.notificationWindows)
-            .intersection(scan.notificationWindows.union(scan.unrecognizedWindows.keys).union(scan.emptyWindows.keys))
+            .intersection(scan.notificationWindows.union(scan.unrecognizedWindows.keys).union(scan.emptyWindows.keys)
+                .union(scan.unreadableWindows.keys))
         let now = scheduler.now()
         var shown: Set<String> = []
         for notification in scan.notifications {
