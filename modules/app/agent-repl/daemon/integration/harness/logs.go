@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"agentrepl/logging/sockethold"
 	"bufio"
 	"bytes"
 	"context"
@@ -1181,4 +1182,35 @@ func unexpectedWarnings(records []LogRecord, expected func(LogRecord) bool) []Lo
 		}
 	}
 	return out
+}
+
+// holderTakes are the milliseconds each take of the shared listener from the
+// socket holder took, as RECORDS tell them: the INFO record sharedTake writes
+// per take (daemon.cmd.holder, took_ms), in record order. A take that failed
+// its bound is an ERROR record the sweep already fails the test on, so only
+// the takes that got through are measured here.
+func holderTakes(records []LogRecord) []int64 {
+	var out []int64
+	for _, r := range records {
+		if r.Operation != "daemon.cmd.holder" || r.Level != "info" {
+			continue
+		}
+		took, ok := r.Context["took_ms"].(float64)
+		if !ok {
+			continue
+		}
+		out = append(out, int64(took))
+	}
+	return out
+}
+
+// reportHolderTakes prints this daemon's holder take times into the test's
+// output, so the merge queue's archived gate run keeps the measurement
+// sockethold.TakeBound is sized from (2026-12-14: a take ran past the bound
+// under an oversubscribed host, and no passing test's take times had been
+// kept to size it from again).
+func (d *Daemon) reportHolderTakes() {
+	if takes := holderTakes(d.sweptRecords()); len(takes) > 0 {
+		d.t.Logf("harness: holder takes %v ms (bound %d ms, sized from a measured %d ms)", takes, sockethold.TakeBound.Milliseconds(), sockethold.TakeMeasured.Milliseconds())
+	}
 }

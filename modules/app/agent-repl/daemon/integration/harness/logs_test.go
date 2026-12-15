@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -788,5 +789,24 @@ func TestAwaitUnscopedRunLogRecordNeverOffersAWorkspacesRecord(t *testing.T) {
 	// Assert
 	if got.Message != "daemon-wide" {
 		t.Fatalf("record = %+v, want the record naming no workspace", got)
+	}
+}
+
+func TestHolderTakesReadsEachTakeThatGotThrough(t *testing.T) {
+	// Arrange
+	records := []LogRecord{
+		{Level: "info", Operation: "daemon.cmd.holder", Context: map[string]any{"took_ms": float64(12)}},
+		{Level: "error", Operation: "daemon.cmd.holder", Context: map[string]any{"took_ms": float64(251)}},
+		{Level: "info", Operation: "daemon.boot.run", Context: map[string]any{"took_ms": float64(7)}},
+		{Level: "info", Operation: "daemon.cmd.holder", Context: map[string]any{"address": "127.0.0.1:1"}},
+		{Level: "info", Operation: "daemon.cmd.holder", Context: map[string]any{"took_ms": float64(3)}},
+	}
+
+	// Act
+	got := holderTakes(records)
+
+	// Assert
+	if !reflect.DeepEqual(got, []int64{12, 3}) {
+		t.Fatalf("holderTakes = %v, want the two takes that got through, in order", got)
 	}
 }
