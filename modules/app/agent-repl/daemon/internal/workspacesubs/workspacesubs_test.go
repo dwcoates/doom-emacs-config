@@ -120,15 +120,24 @@ func (j *fakeJudging) LandingAwaitsJudgment(context.Context, ids.WorkspaceID) (b
 	return j.awaits, j.err
 }
 
-// fakeRecords answers the landed workspace's record, or err.
+// fakeRecords answers every workspace's record as record, or err; a
+// workspace named in byID answers its own record instead.
 type fakeRecords struct {
 	record wsm.Workspace
 	err    error
+	byID   map[wsm.WorkspaceID]wsm.Workspace
+	errFor map[wsm.WorkspaceID]error
 }
 
 func (r *fakeRecords) Workspace(_ context.Context, id wsm.WorkspaceID) (wsm.Workspace, error) {
+	if err := r.errFor[id]; err != nil {
+		return wsm.Workspace{}, err
+	}
 	if r.err != nil {
 		return wsm.Workspace{}, r.err
+	}
+	if own, ok := r.byID[id]; ok {
+		return own, nil
 	}
 	record := r.record
 	record.ID = id
@@ -1068,5 +1077,44 @@ func TestANoticeSaysWhyItsSubscriberIsTold(t *testing.T) {
 				t.Errorf("why = %q, want it to say %q", got, tt.wantWhy)
 			}
 		})
+	}
+}
+
+func TestASubscriberWhoseFinishStandsIsToldNothing(t *testing.T) {
+	// Arrange: watcherA's delivered finish stands on the followed child.
+	f := newFixture()
+	f.subs.subs = []wsm.WorkspaceSubscription{subscribed(watcherA, wsm.WorkspaceEventFinished), subscribed(watcherB, wsm.WorkspaceEventFinished)}
+	f.records.byID = map[wsm.WorkspaceID]wsm.Workspace{watcherA: {ID: watcherA, FinishRequest: &wsm.FinishRequest{By: wsm.FinishByUser, Outcome: wsm.OutcomeDelivered}}}
+
+	// Act
+	f.s.Finished(wsm.Workspace{ID: followed}, wsm.OutcomeDelivered)
+	f.deliverAll()
+
+	// Assert
+	if len(f.prompts.got) != 1 || f.prompts.got[0].ws != watcherB {
+		t.Fatalf("submitted = %+v, want only the subscriber whose finish does not stand", f.prompts.got)
+	}
+	if _, ok := dlog.FindRecord(f.logs.Records(), dlog.RecordQuery{Level: "info", Operation: op, Message: "a subscriber whose finish stands is not told of the edge; its session ends once nothing blocks the finish"}); !ok {
+		t.Fatalf("records = %v, want the skipped subscriber recorded", f.logs.Records())
+	}
+}
+
+func TestASubscriberWhoseRecordCannotBeReadIsNotToldAndRecorded(t *testing.T) {
+	// Arrange
+	f := newFixture()
+	f.subs.subs = []wsm.WorkspaceSubscription{subscribed(watcherA, wsm.WorkspaceEventFinished)}
+	f.records.errFor = map[wsm.WorkspaceID]error{watcherA: errors.New("wsm: not found")}
+
+	// Act
+	f.s.Finished(wsm.Workspace{ID: followed}, wsm.OutcomeDelivered)
+	f.deliverAll()
+
+	// Assert
+	if len(f.prompts.got) != 0 {
+		t.Fatalf("submitted = %+v, want nothing for a subscriber whose record could not be read", f.prompts.got)
+	}
+	rec, ok := dlog.FindRecord(f.logs.Records(), dlog.RecordQuery{Level: "error", Operation: op})
+	if !ok || rec.Context["subscriber"] != string(watcherA) {
+		t.Fatalf("records = %v, want the unread subscriber at ERROR", f.logs.Records())
 	}
 }
