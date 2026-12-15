@@ -64,9 +64,13 @@ INSERT OR IGNORE INTO production_child_named_sites (workspace_id, site) SELECT w
 //
 // A row finished before outcomes were recorded is read as landed when its
 // merge landed (merged_at), the one outcome its record proves; every other
-// such row keeps NULL, which reads as OutcomeUnrecorded. A standing request
-// registered before outcomes were is read as delivered: the build that took
-// it ended only work that was done, through a self-close or a close once
+// such row keeps NULL, which reads as OutcomeUnrecorded. Only a row carrying a
+// finish record (closure_at) takes the outcome: decodeFinish refuses an
+// outcome on a row with none, and a row finished before finish records existed
+// (layout 218) has none, so writing it would corrupt the row (on 2026-12-14 the
+// backfill wrote it onto 123 such rows and the build never booted). A standing
+// request registered before outcomes were is read as delivered: the build that
+// took it ended only work that was done, through a self-close or a close once
 // every pull request merged.
 //
 // IT IS ADDITIVE: the previous build names neither column. A finish it writes
@@ -76,8 +80,20 @@ INSERT OR IGNORE INTO production_child_named_sites (workspace_id, site) SELECT w
 const finishOutcomeDDL = `
 ALTER TABLE workspaces ADD COLUMN finish_outcome TEXT;
 ALTER TABLE workspaces ADD COLUMN finish_requested_outcome TEXT;
-UPDATE workspaces SET finish_outcome = 'landed' WHERE closed = 1 AND merged_at IS NOT NULL;
+UPDATE workspaces SET finish_outcome = 'landed' WHERE closed = 1 AND merged_at IS NOT NULL AND closure_at IS NOT NULL;
 UPDATE workspaces SET finish_requested_outcome = 'delivered' WHERE close_requested_at IS NOT NULL;
+`
+
+// finishOutcomeOnRecordsDDL is the layout-258 repair: a file the layout-257
+// step migrated before its backfill was bounded to rows with a finish record
+// carries an outcome on rows with none, which decodeFinish refuses. Only the
+// outcome is cleared; the rows read as OutcomeUnrecorded, as the backfill now
+// leaves them.
+//
+// IT IS ADDITIVE: it writes a value no build reads on a row no build decodes
+// with it set, and the previous build names neither column.
+const finishOutcomeOnRecordsDDL = `
+UPDATE workspaces SET finish_outcome = NULL WHERE closure_at IS NULL;
 `
 
 // FinishCause says who finished a workspace.
