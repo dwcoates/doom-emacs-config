@@ -331,6 +331,7 @@ cat >"$R/tour-logs.jsonl" <<'EOF'
 {"timestamp":"2026-10-12T12:01:00.310-04:00","runtime":"emacs","operation":"x","message":"elisp.webhost.show ws=a id=s2","workspace_id":"A"}
 {"timestamp":"2026-10-12T12:01:00.320-04:00","runtime":"emacs","operation":"x","message":"elisp.panels.webview-on-switch: ws=a command=nil from-window=nil window=w windows=1 size=1x1 xwidgets=1 view=same selected=nil","workspace_id":"A"}
 {"timestamp":"2026-10-12T12:01:00.330-04:00","runtime":"webapp","operation":"webhost.stall","message":"stalled","workspace_id":"","context":{"blocked_ms":120}}
+{"timestamp":"2026-10-12T12:01:00.335-04:00","runtime":"webapp","operation":"page.stall","message":"stalled","workspace_id":"A","context":{"blocked_ms":60}}
 {"timestamp":"2026-10-12T12:01:00.340-04:00","runtime":"webapp","operation":"sidebar.roster-draw","message":"drew","workspace_id":"","context":{"draw_ms":6}}
 {"timestamp":"2026-10-12T12:01:00.350-04:00","runtime":"webapp","operation":"page.switched-to","message":"switched","workspace_id":"A","context":{"connection_id":"c1"}}
 {"timestamp":"2026-10-12T12:01:00.400-04:00","runtime":"webapp","operation":"page.shown-frame","message":"frame","workspace_id":"A","context":{"connection_id":"c1"}}
@@ -358,7 +359,7 @@ if grep -q 'Records per key: 7 in all (emacs 5, webapp 2).' <<<"$fast"; then
 else
     fail "a switch tour's section gives the records each runtime wrote per key" "$tour_report"
 fi
-if grep -q 'Main-thread stalls: 1, 120ms blocked in all, the longest 120ms.' <<<"$fast"; then
+if grep -q 'Main-thread stalls: 2, 180ms blocked in all, the longest 120ms.' <<<"$fast"; then
     pass "a switch tour's stalls are only those inside its window"
 else
     fail "a switch tour's stalls are only those inside its window" "$tour_report"

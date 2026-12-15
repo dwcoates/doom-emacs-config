@@ -917,7 +917,10 @@ func switchTourTables(w io.Writer, records []record) {
 				told++
 			case isPageShownFrame(x):
 				frames++
-			case x.Runtime == "webapp" && x.Operation == "webhost.stall":
+			// EACH DOCUMENT'S OWN PROCESS STALLS ON ITS OWN (2026-12-14): a
+			// workspace page records `page.stall`, a webhost document
+			// `webhost.stall`, and the tour counts them all.
+			case x.Runtime == "webapp" && (x.Operation == "webhost.stall" || x.Operation == "page.stall"):
 				stalls = append(stalls, contextMillis(x, "blocked_ms"))
 			case x.Runtime == "webapp" && x.Operation == "sidebar.roster-draw":
 				drawMs = append(drawMs, contextMillis(x, "draw_ms"))
