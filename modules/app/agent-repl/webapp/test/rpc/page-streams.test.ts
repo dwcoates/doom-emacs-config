@@ -174,6 +174,8 @@ interface FakeDaemon {
   answerNextSubscribePageGone(): void;
   /** Answer the next SubscribePage with no outcome set. */
   answerNextSubscribeEmpty(): void;
+  /** Hold the next SubscribePage unanswered until its caller cancels it. */
+  holdNextSubscribe(): void;
 }
 
 /**
@@ -195,6 +197,7 @@ function fakeDaemon(): { client: ReturnType<typeof createAgentReplClient>; daemo
   let unsubscribeRefusal: ConnectError | null = null;
   let goneNext = false;
   let emptyNext = false;
+  let holdNext = false;
 
   const state: FakeDaemon = {
     streamOpens,
@@ -221,6 +224,9 @@ function fakeDaemon(): { client: ReturnType<typeof createAgentReplClient>; daemo
     answerNextSubscribeEmpty(): void {
       emptyNext = true;
     },
+    holdNextSubscribe(): void {
+      holdNext = true;
+    },
   };
 
   const transport = createRouterTransport(({ service }) => {
@@ -241,9 +247,13 @@ function fakeDaemon(): { client: ReturnType<typeof createAgentReplClient>; daemo
           });
         }
       },
-      subscribePage: (req) => {
+      subscribePage: async (req, context) => {
         if (refusal !== null) throw refusal;
         subscribes.push(req);
+        if (holdNext) {
+          holdNext = false;
+          await new Promise<void>((resolve) => context.signal.addEventListener("abort", () => resolve(), { once: true }));
+        }
         if (goneNext) {
           goneNext = false;
           return PAGE_GONE;
@@ -1147,6 +1157,35 @@ describe("the page's one standing stream", () => {
     expect(footerSeen).toEqual([99n]);
     expect(topbarSeen).toEqual([]);
     controller.abort();
+    ctx.quiesce();
+  });
+
+  it("records a SubscribePage its caller cancelled in flight as a cancel, never a transport failure", async () => {
+    // Arrange: the daemon holds the subscribe unanswered, so the cancel lands
+    // while the call is in flight, as a reconnect's does.
+    const h = captureLogRecords();
+    const { client, daemon } = fakeDaemon();
+    const ctx = contextFor(client, new RecordingSink());
+    await settle();
+    daemon.send(attached());
+    await settle();
+    daemon.holdNextSubscribe();
+    const controller = new AbortController();
+    const watching = (async () => {
+      for await (const _ of ctx.streams.watch("footer", { workspace: WORKSPACE }, controller.signal)) {
+        // Never reached.
+      }
+    })().catch(() => undefined);
+    await settle();
+
+    // Act.
+    controller.abort();
+    await watching;
+    await settle();
+
+    // Assert.
+    const failures = (await forwardedRecords(h)).filter((r) => r.operation === "rpc.unary-transport-failure");
+    expect([daemon.subscribes.length, failures.length, standingClientFailure()]).toEqual([1, 0, null]);
     ctx.quiesce();
   });
 
