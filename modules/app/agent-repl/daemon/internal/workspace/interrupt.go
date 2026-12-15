@@ -310,6 +310,11 @@ func (v *verbs) interruptTurn(ctx context.Context, log dlog.Logger, ws ids.Works
 	log.Info(opInterrupt, "interrupted the running turn", dlog.Context{
 		"turn": string(*running.Turn), "force": confirm, "live_agent_count": liveAgents,
 	})
+	// THE CONFIRMED KILL MAKES THE TURN STOPPING for the queue, forced or
+	// not: until its terminal closes it, no prompt is judged against it,
+	// joins it, or interrupts it again (2026-12-14: a prompt sent three
+	// seconds after a kill the vendor never answered joined the killed turn).
+	v.deps.TurnStops.OnTurnStopping(ctx, ws, *running.Turn)
 	return InterruptOutcome{Turn: true}, nil
 }
 
