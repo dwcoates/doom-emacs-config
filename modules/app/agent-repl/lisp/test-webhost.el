@@ -862,6 +862,11 @@ Every ERROR record is collected into `errors'."
                   (agent-repl-test--record-into errors)))
          ,@body))))
 
+(defun agent-repl-test-wh--url-and-why (id)
+  "The url and the reason of page ID's entry."
+  (let ((entry (gethash id agent-repl--webhost-pages)))
+    (list (plist-get entry :url) (plist-get entry :why))))
+
 (ert-deftest agent-repl-test-wh-loading-the-code-converts-every-old-page-entry ()
   "Loading webhost.el over bare-URL entries leaves each in the new shape with a reason.
 A running Emacs hot-loads the code over its own pages; no ERROR is recorded."
@@ -873,10 +878,12 @@ A running Emacs hot-loads the code over its own pages; no ERROR is recorded."
     ;; Act
     (load (expand-file-name "webhost.el" agent-repl-test-wh--lisp-dir) nil t)
     ;; Assert
-    (should (equal (gethash "id-alpha" agent-repl--webhost-pages) '(:url "http://ws-alpha.localhost:1/" :why shown)))
-    (should (equal (gethash "id-beta" agent-repl--webhost-pages) '(:url "http://ws-beta.localhost:1/" :why slot)))
-    (should (equal (gethash "id-gamma" agent-repl--webhost-pages)
-                   '(:url "http://ws-gamma.localhost:1/" :why held-before-reasons)))
+    ;; The load also defers each page that holds no view (these hold none), so
+    ;; the entry gains `:deferred'; the conversion is its url and its reason.
+    (should (equal (agent-repl-test-wh--url-and-why "id-alpha") '("http://ws-alpha.localhost:1/" shown)))
+    (should (equal (agent-repl-test-wh--url-and-why "id-beta") '("http://ws-beta.localhost:1/" slot)))
+    (should (equal (agent-repl-test-wh--url-and-why "id-gamma")
+                   '("http://ws-gamma.localhost:1/" held-before-reasons)))
     (should-not errors)))
 
 (ert-deftest agent-repl-test-wh-converting-names-the-reason-the-workspace-shows-now ()
