@@ -250,6 +250,7 @@ var cliNouns = map[string]map[string]cliCommand{
 		"resume":             {usage: "resume -repository here|DIR|all", run: queuePause(false)},
 		"release-escalation": {usage: "release-escalation -repository here|DIR", run: queueReleaseEscalation},
 		"give-up":            {usage: "give-up -reason TEXT", run: queueGiveUp},
+		"already-landed":     {usage: "already-landed -reason TEXT", run: queueAlreadyLanded},
 		"subscribe":          {usage: "subscribe [-repository here|DIR]", run: queueSubscribe},
 		"check":              {usage: "check approve|escalate [-problems]|dispatch -summary TEXT (problems are JSON on stdin) | check ignore -operation OP [-message TEXT] -why TEXT | check unignore -operation OP [-message TEXT]", run: queueDeployCheck},
 		"unsubscribe":        {usage: "unsubscribe [-repository here|DIR]", run: queueUnsubscribe},
@@ -3036,6 +3037,17 @@ var queueGiveUp = queueOwnRepair("give-up", "why the repair cannot be finished, 
 	func(ref *workspacev1.WorkspaceRef, reason string) *agentreplv1.UpdateMergeQueueRequest {
 		return &agentreplv1.UpdateMergeQueueRequest{Action: &agentreplv1.UpdateMergeQueueRequest_GiveUp{
 			GiveUp: &agentreplv1.UpdateMergeQueueGiveUp{Workspace: ref, Reason: reason}}}
+	})
+
+// queueAlreadyLanded declares, from the conflict resolution the queue gave
+// the calling workspace, that the target already carries all of its branch's
+// work (agentrepl.v1.UpdateMergeQueueRequest.already_landed): a rebase that
+// then drops every commit concludes the merge with nothing to land.
+var queueAlreadyLanded = queueOwnRepair("already-landed", "where the target carries the branch's work, in a sentence or two (required)",
+	"-reason says where the target carries the branch's work",
+	func(ref *workspacev1.WorkspaceRef, reason string) *agentreplv1.UpdateMergeQueueRequest {
+		return &agentreplv1.UpdateMergeQueueRequest{Action: &agentreplv1.UpdateMergeQueueRequest_AlreadyLanded{
+			AlreadyLanded: &agentreplv1.UpdateMergeQueueAlreadyLanded{Workspace: ref, Reason: reason}}}
 	})
 
 // queueOwnRepair is a merge-queue verb only a merge's own agent sends from

@@ -4487,7 +4487,7 @@ func TestGiveUpRefusesWhatItCannotSend(t *testing.T) {
 // agent sends from its repair turn shares queueOwnRepair's shape: each refuses
 // a named merge in queueOwnRepair's own words.
 func TestEveryOwnRepairVerbIsQueueOwnRepairs(t *testing.T) {
-	for _, verb := range []string{"give-up"} {
+	for _, verb := range []string{"give-up", "already-landed"} {
 		t.Run(verb, func(t *testing.T) {
 			// Arrange
 			f := newCLIFixture()
@@ -4498,6 +4498,49 @@ func TestEveryOwnRepairVerbIsQueueOwnRepairs(t *testing.T) {
 			// Assert
 			if code == exitSuccess || !strings.Contains(f.errOut.String(), verb+" takes no merge: an agent acts only on its own workspace's merge") {
 				t.Fatalf("exit %d, stderr %q; want queueOwnRepair's refusal", code, f.errOut.String())
+			}
+		})
+	}
+}
+
+func TestAlreadyLandedNamesTheCallersOwnMergeAndItsReason(t *testing.T) {
+	// Arrange
+	f := newCLIFixture()
+
+	// Act
+	code := f.run(mergeQueueNoun, "already-landed", "-reason", "master carries it as 774e33bd4b")
+
+	// Assert
+	if code != exitSuccess {
+		t.Fatalf("exit %d, stderr %q", code, f.errOut.String())
+	}
+	req := only[*agentreplv1.UpdateMergeQueueRequest](t, f)
+	landed := req.GetAlreadyLanded()
+	if landed.GetWorkspace().GetId() != "ws-caller" || landed.GetReason() != "master carries it as 774e33bd4b" || req.GetRequester().GetWorkspace().GetWorkspace().GetId() != "ws-caller" {
+		t.Fatalf("request = %v, want the caller's own merge declared by the caller, with its reason", req)
+	}
+}
+
+func TestAlreadyLandedRefusesWhatItCannotSend(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{name: "no reason", args: []string{"already-landed"}},
+		{name: "a blank reason", args: []string{"already-landed", "-reason", "  "}},
+		{name: "another merge", args: []string{"already-landed", "-reason", "why", "ws-other"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newCLIFixture()
+
+			// Act
+			code := f.run(mergeQueueNoun, tt.args...)
+
+			// Assert
+			if code == exitSuccess || len(f.client.requests) != 0 {
+				t.Fatalf("exit %d, sent %d; want a usage failure and nothing sent", code, len(f.client.requests))
 			}
 		})
 	}
