@@ -83,9 +83,10 @@ type fakeDB struct {
 	testCases      map[ids.WorkspaceID][]*testrunv1.TestSelection
 	recordCasesErr error
 
-	// clearResolvedErr fails ClearResolvedRebase, and recordResolvedErr
-	// RecordResolvedRebase.
+	// clearResolvedErr fails ClearResolvedRebase, declareLandedErr
+	// DeclareAlreadyLanded, and recordResolvedErr RecordResolvedRebase.
 	clearResolvedErr  error
+	declareLandedErr  error
 	recordResolvedErr error
 
 	// progressHistory is every progress record written, in order.
@@ -1904,6 +1905,29 @@ func (f *fakeDB) ClearResolvedRebase(_ context.Context, repo wsm.RepoKey, id ids
 		}
 	}
 	return false, fmt.Errorf("clear the resolved rebase of %s: %w", id, wsm.ErrNotFound)
+}
+
+// DeclareAlreadyLanded records REASON on the resolved rebase of ID's entry, as
+// the durable queue does; declareLandedErr fails it.
+func (f *fakeDB) DeclareAlreadyLanded(_ context.Context, repo wsm.RepoKey, id ids.WorkspaceID, reason string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.declareLandedErr != nil {
+		return f.declareLandedErr
+	}
+	for i, entry := range f.queues[repo] {
+		if entry.Workspace != id {
+			continue
+		}
+		if entry.Resolved == nil {
+			return fmt.Errorf("declare the branch of %s already landed with no resolved rebase", id)
+		}
+		resolved := *entry.Resolved
+		resolved.AlreadyLanded = reason
+		f.queues[repo][i].Resolved = &resolved
+		return nil
+	}
+	return fmt.Errorf("declare the branch of %s already landed: %w", id, wsm.ErrNotFound)
 }
 
 // stampLocked stands ENTRY on SLOT at AT, moving its clock by the store's one

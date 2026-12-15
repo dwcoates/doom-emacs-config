@@ -213,6 +213,10 @@ type Orchestrator interface {
 	// GiveUp ends WS's merge at its own agent's word, from a repair turn the
 	// queue gave it, saying REASON (giveup.go).
 	GiveUp(ctx context.Context, ws ids.WorkspaceID, reason string) error
+	// AlreadyLanded records WS's own agent's declaration, from the conflict
+	// resolution the queue gave it, that the target already carries all of
+	// its branch's work, saying REASON (alreadylanded.go).
+	AlreadyLanded(ctx context.Context, ws ids.WorkspaceID, reason string) error
 	// Requeue puts a merge that left its queue without landing back in line
 	// as itself: the same workspace, branch and request (offqueue.go).
 	Requeue(ctx context.Context, req Requeue) (Requeued, error)

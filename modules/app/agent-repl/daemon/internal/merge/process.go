@@ -596,20 +596,24 @@ func (r *run) replayLoop(ctx context.Context, p *replay, step gitclient.RebaseSt
 		}
 		resolvedAt = -1
 		if step.Done {
-			if err := r.keptCommits(ctx, p, tip, targetBranch); err != nil {
+			landed, err := r.keptCommits(ctx, p, tip, targetBranch)
+			if err != nil {
 				return nil, err
 			}
 			// THE RESOLVED REBASE STANDS NO LONGER: the fact it was recorded
 			// by (promptConflict) is retired with it, so no later rebase is
-			// ever taken for it.
-			if _, err := r.o.deps.DB.ClearResolvedRebase(ctx, r.repo, r.ws); err != nil {
-				return nil, fmt.Errorf("merge: clearing the resolved rebase of %s once its rebase onto %s finished: %w", branch, short(tip), err)
+			// ever taken for it. A merge it concludes keeps it until its
+			// entry goes with the conclusion, so a restart before the
+			// conclusion is recorded reads the same declaration again.
+			if landed == nil {
+				if _, err := r.o.deps.DB.ClearResolvedRebase(ctx, r.repo, r.ws); err != nil {
+					return nil, fmt.Errorf("merge: clearing the resolved rebase of %s once its rebase onto %s finished: %w", branch, short(tip), err)
+				}
 			}
+			r.replayed(ctx, p, true)
+			return landed, nil
 		}
-		r.replayed(ctx, p, step.Done)
-		if step.Done {
-			return nil, nil
-		}
+		r.replayed(ctx, p, false)
 		if err := r.checkpoint(ctx, TabRebasing, func(d *progressDoc) { d.Replayed = p.done }); err != nil {
 			return nil, err
 		}
@@ -627,32 +631,90 @@ func (r *run) replayLoop(ctx context.Context, p *replay, step gitclient.RebaseSt
 // commits were dropped by its conflict resolution, and its merge then failed
 // on a branch left empty on master's tip). The merge fails loudly naming
 // both; nothing is lost.
-func (r *run) keptCommits(ctx context.Context, p *replay, tip, targetBranch string) error {
+//
+// A DROP THE CONFLICT RESOLUTION DECLARED IS NO LOSS (2026-12-14:
+// purge-unregistered-worktree's one commit duplicated a fix already on
+// master, and its merge failed at ERROR). When the resolved rebase carries
+// its repairing turn's declaration that the target already carries all of
+// the branch's work (wsm.ResolvedRebase.AlreadyLanded), a rebase that drops
+// every commit leaves the branch on the tip, where the declaration says its
+// work is: the merge at the front concludes as already on the target with
+// nothing to land, and a waiting merge's rebase leaves that conclusion to the
+// front (landedOn). A declared rebase that still KEEPS a commit contradicts
+// its declaration, and fails loudly as an undeclared drop does, the branch
+// put back. It answers the concluded outcome, nil when the merge goes on.
+func (r *run) keptCommits(ctx context.Context, p *replay, tip, targetBranch string) (*outcome, error) {
 	dir, branch := r.subject.dir, r.subject.branch
 	if len(p.commits) == 0 {
-		return nil
+		return nil, nil
 	}
 	empty, err := r.git.IsAncestor(ctx, dir, branch, tip)
 	if err != nil {
-		return fmt.Errorf("merge: asking whether the rebase left %s any commit beyond %s: %w", branch, short(tip), err)
+		return nil, fmt.Errorf("merge: asking whether the rebase left %s any commit beyond %s: %w", branch, short(tip), err)
 	}
-	if !empty {
-		return nil
+	entry, err := r.o.entryOf(ctx, r.repo, r.ws)
+	if err != nil {
+		return nil, fmt.Errorf("merge: reading whether the conflict resolution of %s declared its work already on %s: %w", branch, targetBranch, err)
+	}
+	declared := ""
+	if entry.Resolved != nil {
+		declared = entry.Resolved.AlreadyLanded
 	}
 	fields := dlog.Context{"workspace": string(r.ws), "branch": branch, "worktree": dir, "tip": tip, "head": p.head, "commits": len(p.commits)}
+	switch {
+	case !empty && declared == "":
+		return nil, nil
+	case empty && declared != "":
+		return r.declaredLanded(ctx, tip, targetBranch, withField(fields, "declared", declared)), nil
+	case !empty:
+		return nil, r.putBack(ctx, p, withField(fields, "declared", declared), true,
+			fmt.Sprintf("the rebase of %s onto %s kept a commit of the work its conflict resolution declared already on %s (%s)", branch, targetBranch, targetBranch, declared))
+	}
+	return nil, r.putBack(ctx, p, fields, false,
+		fmt.Sprintf("the rebase of %s onto %s dropped all %d of its commits", branch, targetBranch, len(p.commits)))
+}
+
+// declaredLanded concludes a rebase onto TIP that dropped every commit its
+// conflict resolution declared already on TARGETBRANCH (keptCommits): the
+// branch stays on the tip, and the merge at the front concludes as already on the target,
+// with nothing to land. A waiting merge's rebase concludes nothing, and the
+// front finds its branch already on the target (landedOn). FIELDS carry the
+// rebase and the declaration.
+func (r *run) declaredLanded(ctx context.Context, tip, targetBranch string, fields dlog.Context) *outcome {
+	r.rebasing.Lines = append(r.rebasing.Lines, textLine(fmt.Sprintf("the conflict resolution found the branch's work already on %s; nothing to merge", targetBranch)))
+	if r.background {
+		r.o.log(ctx, r.ws).Info("daemon.merge.rebase", "the rebase dropped every commit its conflict resolution declared already on the target; the branch stands on the tip, and the merge concludes with nothing to land once it heads the queue", fields)
+		return nil
+	}
+	r.o.log(ctx, r.ws).Info("daemon.merge.rebase", "the rebase dropped every commit its conflict resolution declared already on the target; the merge concludes with nothing to land", fields)
+	return &outcome{landed: tip, target: targetBranch, alreadyOn: targetBranch}
+}
+
+// putBack puts the branch back at P's head, where it stood before a rebase
+// whose result keptCommits refuses, records the refusal at ERROR under FIELDS,
+// and answers the merge's failure, opening on WHAT. CONTRADICTED is a rebase
+// that kept a commit its conflict resolution declared already on the target;
+// otherwise the rebase dropped every commit undeclared.
+func (r *run) putBack(ctx context.Context, p *replay, fields dlog.Context, contradicted bool, what string) error {
+	branch, log := r.subject.branch, r.o.log(ctx, r.ws)
+	fields = withField(fields, "refused", what)
 	if p.head == "" {
-		r.o.log(ctx, r.ws).Error("daemon.merge.rebase", "the rebase dropped every commit of the branch, and no head before it was recorded to put it back at", fields)
-		r.rebaseFailed(ctx, p, errors.New("the rebase dropped every commit"))
-		return fmt.Errorf("merge: the rebase of %s onto %s dropped all %d of its commits, and no head before it was recorded", branch, targetBranch, len(p.commits))
+		log.Error("daemon.merge.rebase", "the rebase's result is refused, and no head before it was recorded to put the branch back at", fields)
+		r.rebaseFailed(ctx, p, errors.New(what))
+		return fmt.Errorf("merge: %s, and no head before it was recorded", what)
 	}
-	if err := r.git.RestoreBranchHead(ctx, dir, p.head); err != nil {
-		r.o.log(ctx, r.ws).Error("daemon.merge.rebase", "the rebase dropped every commit of the branch, and the branch could not be put back where it stood", withField(fields, "error", err.Error()))
+	if err := r.git.RestoreBranchHead(ctx, r.subject.dir, p.head); err != nil {
+		log.Error("daemon.merge.rebase", "the rebase's result is refused, and the branch could not be put back where it stood", withField(fields, "error", err.Error()))
 		r.rebaseFailed(ctx, p, err)
-		return fmt.Errorf("merge: the rebase of %s onto %s dropped all %d of its commits, and putting it back at %s failed: %w", branch, targetBranch, len(p.commits), short(p.head), err)
+		return fmt.Errorf("merge: %s, and putting it back at %s failed: %w", what, short(p.head), err)
 	}
-	r.o.log(ctx, r.ws).Error("daemon.merge.rebase", "the rebase dropped every commit of the branch; the branch is put back where it stood before the rebase and the merge fails", fields)
-	r.rebaseFailed(ctx, p, errors.New("the rebase dropped every commit"))
-	return fmt.Errorf("merge: the rebase of %s onto %s dropped all %d of its commits; %s is put back at %s", branch, targetBranch, len(p.commits), branch, short(p.head))
+	if contradicted {
+		log.Error("daemon.merge.rebase", "the conflict resolution declared the branch's work already on the target, yet the rebase kept a commit of it; the branch is put back where it stood before the rebase and the merge fails", fields)
+	} else {
+		log.Error("daemon.merge.rebase", "the rebase dropped every commit of the branch; the branch is put back where it stood before the rebase and the merge fails", fields)
+	}
+	r.rebaseFailed(ctx, p, errors.New(what))
+	return fmt.Errorf("merge: %s; %s is put back at %s", what, branch, short(p.head))
 }
 
 // resumeRebase goes on with a rebase a restart interrupted, from where GIT
@@ -710,11 +772,12 @@ func (r *run) resumeRebase(ctx context.Context, p *replay, tip, targetBranch, br
 			"workspace": string(r.ws), "worktree": dir, "total": len(p.commits)})
 		p.done = max(len(p.commits)-1, 0)
 		r.resumeReplay(p)
-		if err := r.keptCommits(ctx, p, tip, targetBranch); err != nil {
+		landed, err := r.keptCommits(ctx, p, tip, targetBranch)
+		if err != nil {
 			return nil, err
 		}
 		r.replayed(ctx, p, true)
-		return nil, nil
+		return landed, nil
 	}
 	head, err := r.git.ResolveRef(ctx, dir, branch)
 	if err != nil {
