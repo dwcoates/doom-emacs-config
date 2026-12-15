@@ -1849,9 +1849,11 @@ How the daemon puts each component into service:
      stream ends. Emacs accepts a link on `elisp_current` only, so it
      reloads and dials again before any stream or call reaches a daemon
      whose contract is newer than its elisp (`lisp/daemon-link.el`). And a
-     stale webview `reload_webapp` naming the fresh build. Every page lives in
-     Emacs's one host web view, so Emacs reloads the host once per build
-     however many workspaces are told (`agent-repl-webhost-reload-onto`).
+     stale webview `reload_webapp` naming the fresh build. Emacs reloads
+     the webapp in every view once per build (the shown page in its own
+     view, the webhost's chrome view and the sidebar; every other page is
+     deferred until it is shown) however many workspaces are told
+     (`agent-repl-webhost-reload-onto`).
      A host still stale after its reload was pushed is judged by its RELOAD
      GENERATION (`agentrepl.v1.WebhostPage.reload_generation`, owner ruling
      2026-11-13): Emacs counts the host's loads since it created it and
@@ -3046,13 +3048,16 @@ and a reader who does not know the code cannot.
 | footer | the progress footer at the bottom of a page (`webapp/src/footer/`); its detail section is the "expanded footer" | status bar |
 | feed | a workspace page's conversation (`webapp/src/feed/`) | transcript view, log |
 | tab bar | Emacs's row of workspace tabs | tab strip |
-| webhost | the one web view Emacs shows, holding every workspace page as an iframe (`lisp/webhost.el`, `webapp/src/host/`, the webapp at `?host=1`) | host, host page, wrapper, shell page |
+| webhost | the chrome view: the web view a workspace's slot shows while it has no page loaded, drawing its gate and load button (`lisp/webhost.el`, `webapp/src/host/host.ts`, the webapp at `?host=1`) | host, host page, wrapper, shell page |
 | daemon, shim, sidecar, store, webapp | the cooperating programs (`daemon/`, `agent-shim/`, `shim-claude-sidecar`, `shim-store`, `webapp/`) | backend, server, agent process |
 
 "HOST" ALONE NAMES NOTHING, so it is never written bare (owner ruling,
 2026-10-13). It has meant three things here, and a reader cannot tell which:
 
-- the one web view holding every workspace page: write **webhost**;
+- the web view that draws where a workspace has no page loaded (its gate
+  and load button), the webapp at `?host=1`: write **webhost**, or the
+  webhost's **chrome view**; each workspace page is a web view of its own,
+  a **page view** (`lisp/webhost.el`);
 - Emacs in its role toward the daemon (registering, selecting and watching
   workspaces, `lisp/host.el`): write **Emacs**, or name the message or rpc in full
   (`agentrepl.v1.WatchHostWorkspace`, `HostWorkspace.gate`);
@@ -3713,8 +3718,8 @@ may never come.
 **THE COMPOSER'S NOTICES ARE THE EDITOR'S TRANSIENTS.** The composer has no
 mode line (owner ruling, 2026-10-31). A refused or unanswered send, a
 held-prompt edit beginning, and the count of prompts waiting for the daemon
-are handed by Emacs to the page through the web view host
-(`agent-repl--input-notify`, `showEditorNotice`), because most of them happen
+are handed by Emacs to the page through its web view
+(`agent-repl--input-notify`, the page message `editorNotice`), because most of them happen
 while the daemon cannot be reached. The page composes the
 `frontend.v1.FooterActivityTransientEditorNotice` transient itself, stamped
 with its arrival and the one window, and it joins the transient tier like any

@@ -948,8 +948,8 @@ non-nil says the daemon announced the ending first; the hooks read it as
       ;; This Emacs runs the checkout's elisp: the stream's verdict, which
       ;; accepts the link.
       (:elisp-current (agent-repl-link--elisp-current conn value))
-      ;; A deploy found the web view host on an older webapp: the host is
-      ;; reloaded onto it, on the daemon it belongs on (webhost.el).
+      ;; A deploy found the webhost's chrome view on an older webapp: every
+      ;; view is reloaded onto it, on the daemon it belongs on (webhost.el).
       (:reload-webhost (agent-repl-webhost-reload-onto (plist-get value :build)))
       ;; The daemon's standing loud faults (a failed deploy, whoever started
       ;; it): each one not yet surfaced is echoed and recorded at ERROR.
