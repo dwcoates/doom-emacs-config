@@ -2336,7 +2336,7 @@ the daemon ages its own."
 (defvar agent-repl-roster--stream-conn)
 (declare-function agent-repl-roster-walk "roster")
 (declare-function agent-repl-roster-row-ref "roster")
-(declare-function agent-repl-roster-merged-entries "roster" (conn on-entries on-failure))
+(declare-function agent-repl-roster-merged-entries "roster" (conn on-entries on-failure &optional mixed))
 
 (defun agent-repl--roster-workspace-dirs ()
   "Return every workspace directory the last roster push names, FINISHED included.

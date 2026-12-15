@@ -2759,14 +2759,16 @@ free, and the stale address it left behind is what the boot overwrites."
                        "agent-repl: connecting to the daemon…"))))))
 
 (ert-deftest agent-repl-test-daemon-a-build-failure-echoes-through-the-log-function ()
-  "A failure the user must act on reaches the echo area as a LOGGED line."
+  "A failure the user must act on reaches the echo area as a LOGGED line.
+The line leads with a static word (`build failure:'), which is what gives
+the record one operation instead of its formatted detail."
   (agent-repl-test-daemon--with-harness
     (agent-repl-test-daemon--capturing-echoes
       ;; Act
       (agent-repl-daemon--report-build-failure "build failed (exit 2)")
       ;; Assert
       (should (equal agent-repl-test-daemon--echoes
-                     '("agent-repl: build failed (exit 2)"))))))
+                     '("agent-repl: build failure: build failed (exit 2)"))))))
 
 (ert-deftest agent-repl-test-daemon-a-launch-failure-echoes-through-the-log-function ()
   "Same one-call rule for the daemon that never launched at all."
@@ -2776,7 +2778,7 @@ free, and the stale address it left behind is what the boot overwrites."
       (agent-repl-daemon--report-launch-failure "the daemon needs a state root")
       ;; Assert
       (should (equal agent-repl-test-daemon--echoes
-                     '("agent-repl: the daemon needs a state root"))))))
+                     '("agent-repl: launch failure: the daemon needs a state root"))))))
 
 (ert-deftest agent-repl-test-daemon-a-failure-echoes-even-while-the-minibuffer-is-busy ()
   "The guard covers PROGRESS, never a failure: this one is worth interrupting."
@@ -2787,7 +2789,7 @@ free, and the stale address it left behind is what the boot overwrites."
         (agent-repl-daemon--report-launch-failure "no state root"))
       ;; Assert
       (should (equal agent-repl-test-daemon--echoes
-                     '("agent-repl: no state root"))))))
+                     '("agent-repl: launch failure: no state root"))))))
 
 ;;;; ---- The open-progress feed moves the segment, never a line ----
 
@@ -3130,8 +3132,7 @@ REPORT is a failure reporter taking DETAIL; the operation is the one its
     (cl-letf (((symbol-function 'agent-repl--emit-backend-phase)
                (lambda (_ws site &rest values)
                  (setq operation (agent-repl-log-site-record-operation site values))))
-              ((symbol-function 'agent-repl-daemon--refresh-segment) #'ignore)
-              ((symbol-function 'agent-repl-popup-show) #'ignore))
+              ((symbol-function 'agent-repl-daemon--refresh-segment) #'ignore))
       (funcall report detail))
     operation))
 
