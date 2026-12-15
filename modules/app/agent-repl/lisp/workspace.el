@@ -2293,6 +2293,11 @@ No-op when persp-mode is not loaded or WS has no live persp."
                            :buf (agent-repl--safe-buffer-name buf)))
          (t (agent-repl-window--delete-buffer-windows buf :ws ws)))))))
 
+(defvar agent-repl--ws-persp-kill-asked nil
+  "The workspace whose perspective `agent-repl--ws-persp-kill' is killing.
+Bound only around that function's `persp-kill'; read through
+`agent-repl--ws-persp-kill-asked-p'.")
+
 (defun agent-repl--ws-persp-kill (ws)
   "Kill the perspective named WS via the low-level `persp-kill'.
 No-op when `persp-kill' is unbound.  This is the
@@ -2314,8 +2319,18 @@ cannot retire a strongly dedicated window, and agent-repl's panels are
 exactly that -- see that function's docstring."
   (when (fboundp 'persp-kill)
     (agent-repl--ws-retire-persp-windows ws)
-    (prog1 (persp-kill ws)
+    (prog1 (let ((agent-repl--ws-persp-kill-asked ws))
+             (persp-kill ws))
       (agent-repl--ws-repaint-sidebar ws "persp-kill"))))
+
+(defun agent-repl--ws-persp-kill-asked-p (ws)
+  "Return non-nil when the persp kill of WS now running is agent-repl's own.
+Only `agent-repl--ws-persp-kill' asks for one, and it binds
+`agent-repl--ws-persp-kill-asked' to WS around the kill, so a
+`persp-before-kill-functions' handler tells agent-repl's kill of WS from
+any other: Doom's `+workspace/kill', persp-mode's autokill of a persp
+whose last buffer left."
+  (equal agent-repl--ws-persp-kill-asked ws))
 
 (defun agent-repl--ws-remove-buffer (buffer)
   "Detach BUFFER from its perspective via `persp-remove-buffer'.
