@@ -63,6 +63,8 @@ external boundaries, so each view is a live temp buffer standing for it."
                         buf)))
                    ((symbol-function 'agent-repl--frontend-webview-live-widget)
                     (lambda (buf) (and (buffer-live-p buf) (intern (buffer-name buf)))))
+                   ((symbol-function 'agent-repl--frontend-owned-widget)
+                    (lambda (buf) (and (buffer-live-p buf) (intern (buffer-name buf)))))
                    ((symbol-function 'agent-repl--webview-watch-load) #'ignore)
                    ((symbol-function 'agent-repl--frontend-attach-hidden) #'ignore)
                    ((symbol-function 'agent-repl--frontend-resize-widget) #'ignore)

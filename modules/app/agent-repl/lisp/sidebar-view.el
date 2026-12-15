@@ -46,7 +46,7 @@
 (declare-function agent-repl-tabbar-apply-row-count "status" ())
 (declare-function agent-repl-persistent-wifi-quiet-p "persistent-wifi" ())
 (declare-function agent-repl--now-unix-ms "agent-repl-core" ())
-(declare-function agent-repl--frontend-webview-live-widget "frontend" (buf))
+(declare-function agent-repl--frontend-owned-widget "frontend" (buf))
 (declare-function agent-repl--frontend-webview-execute-script-value "frontend" (xw script callback))
 (declare-function agent-repl--frontend-webview-navigate-widget "frontend" (xwidget uri))
 (declare-function agent-repl--frontend-kill-webview "frontend" (buf))
@@ -125,7 +125,7 @@ daemon serves a webapp older than this elisp, which no reload fixes.")
 (defun agent-repl-sidebar-view-xwidget ()
   "Return the sidebar's live xwidget, or nil when there is no sidebar."
   (when-let ((buf (agent-repl-sidebar-view-buffer)))
-    (agent-repl--frontend-webview-live-widget buf)))
+    (agent-repl--frontend-owned-widget buf)))
 
 (defun agent-repl-sidebar-view-url (conn)
   "Return the sidebar page's URL on CONN's daemon.
@@ -160,7 +160,7 @@ kept for the session.  No window is touched."
              (buf (agent-repl--webview-make-hidden
                    (agent-repl-webhost-document-url url) agent-repl-sidebar-view-buffer-name #'agent-repl--sidebar-view-refuse-kill
                    #'agent-repl--sidebar-view-kill-buffer "the sidebar's web view"))
-             (xw (agent-repl--frontend-webview-live-widget buf)))
+             (xw (agent-repl--frontend-owned-widget buf)))
         (setq agent-repl--sidebar-view-buffer buf
               agent-repl--sidebar-view-url url
               agent-repl--sidebar-view-daemon-origin nil)

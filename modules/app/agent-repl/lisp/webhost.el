@@ -71,7 +71,8 @@
 (declare-function agent-repl-connect-connection-address "connect" (conn))
 (declare-function agent-repl--frontend-make-webview-buffer "frontend" (url))
 (declare-function agent-repl-dividers-fix-fringes "dividers" (buf width))
-(declare-function agent-repl--frontend-webview-live-widget "frontend" (buf))
+(declare-function agent-repl--frontend-owned-widget "frontend" (buf))
+(defvar agent-repl--owning-workspace)
 (declare-function agent-repl--frontend-webview-execute-script-value "frontend" (xw script callback))
 (declare-function agent-repl--frontend-webview-navigate-widget "frontend" (xwidget uri))
 (declare-function agent-repl--frontend-webview-uri "frontend" (xwidget))
@@ -219,9 +220,13 @@ A buffer that merely carries the host's name is not the host.")
   (and (buffer-live-p agent-repl--webhost-buffer) agent-repl--webhost-buffer))
 
 (defun agent-repl-webhost-xwidget ()
-  "Return the chrome view's live xwidget, or nil when there is none."
+  "Return the chrome view's live xwidget, or nil when there is none.
+The xwidget its buffer owns (`agent-repl--frontend-owned-widget'): a host
+read through its display spec was lost when a slot's kill blanked that
+spec, and was created again, the last one left alive (2026-12-15: 23
+chrome views, each with its web content process)."
   (when-let ((buf (agent-repl-webhost-buffer)))
-    (agent-repl--frontend-webview-live-widget buf)))
+    (agent-repl--frontend-owned-widget buf)))
 
 (defun agent-repl-webhost-origin (conn)
   "Return the host page's origin on CONN's daemon.
@@ -547,7 +552,7 @@ page drawn (`agent-repl-webhost-slot-xwidget')."
                        (let ((agent-repl--webhost-killing t))
                          (agent-repl--frontend-kill-webview buf)))
                      "the webhost's chrome view")))
-             (xw (agent-repl--frontend-webview-live-widget buf)))
+             (xw (agent-repl--frontend-owned-widget buf)))
         (setq agent-repl--webhost-buffer buf
               agent-repl--webhost-url url)
         (agent-repl--webhost-watch-load xw)
@@ -570,7 +575,7 @@ of the buffer, and signals an error naming WHAT.  Returns the buffer."
       (rename-buffer name t)
       (add-hook 'kill-buffer-query-functions refuse-kill nil t))
     (agent-repl-dividers-fix-fringes buf 0)
-    (unless (agent-repl--frontend-webview-live-widget buf)
+    (unless (agent-repl--frontend-owned-widget buf)
       (funcall kill buf)
       (error "agent-repl: %s was created without a live xwidget" what))
     buf))
@@ -811,7 +816,7 @@ A perspective that kills its buffers would otherwise end a page Emacs holds."
 (defun agent-repl--webhost-view-xwidget (view)
   "VIEW's live xwidget, or nil when its buffer holds none."
   (let ((buf (agent-repl-webhost-view-buffer view)))
-    (and (buffer-live-p buf) (agent-repl--frontend-webview-live-widget buf))))
+    (and (buffer-live-p buf) (agent-repl--frontend-owned-widget buf))))
 
 (defun agent-repl--webhost-anchor-window ()
   "The window a page view is attached to while hidden.
@@ -886,9 +891,8 @@ WHY names the end in the record."
                          :buffer (buffer-name buf))
       (error "agent-repl webhost: page view %s outlived its kill (%s)"
              (agent-repl-webhost-view-id view) why)))
-  ;; THE KILL RELEASED EVERY SLOT THAT DISPLAYED THE VIEW; its own slot is
-  ;; pointed again now, in the same command, so no redisplay shows it empty.
-  (agent-repl--webhost-refresh-slot (agent-repl-webhost-view-id view))
+  ;; THE KILL POINTED EVERY SLOT THAT DISPLAYED THE VIEW at what outlives
+  ;; it, in the same command (`agent-repl--frontend-release-slots').
   (agent-repl--log agent-repl--webhost-central "elisp.webhost.page-view-ended id={id} why={why}"
                    :id (agent-repl-webhost-view-id view) :why why))
 
@@ -948,25 +952,42 @@ view stays held rather than leaking an untracked buffer and process."
 
 ;;;; ---- Slots -------------------------------------------------------------------
 
+(defun agent-repl--webhost-ready-page-xwidget (ws)
+  "The live xwidget of WS's page once it has drawn, or nil."
+  (let* ((id (agent-repl--webhost-id ws))
+         (view (and id (gethash id agent-repl--webhost-views))))
+    (and view (agent-repl-webhost-view-ready view) (agent-repl--webhost-view-xwidget view))))
+
 (defun agent-repl-webhost-slot-xwidget (ws)
   "The xwidget WS's slot displays: its page once ready, else the chrome view.
 A page not yet drawn, or none at all, is the chrome view's place: it draws
 the background every page shares, a held-back page's load button, and a
 gate standing on a workspace with no page (webapp/src/host/host.ts).  The
 chrome view is created when it is first needed."
-  (let* ((id (agent-repl--webhost-id ws))
-         (view (and id (gethash id agent-repl--webhost-views))))
-    (or (and view (agent-repl-webhost-view-ready view) (agent-repl--webhost-view-xwidget view))
-        (agent-repl-webhost-ensure))))
+  (or (agent-repl--webhost-ready-page-xwidget ws)
+      (agent-repl-webhost-ensure)))
 
-(defun agent-repl--webhost-refresh-slot (id)
-  "Make page ID's workspace's slot display what it should now, when it stands."
-  (when-let* ((ws (agent-repl--webhost-ws-of id))
-              (buf (agent-repl--ws-get ws :frontend-buffer))
+(defun agent-repl-webhost-slot-successor (ws dying)
+  "What WS's slot displays once the xwidget DYING is gone, or nil for nothing.
+The choice `agent-repl-webhost-slot-xwidget' makes, less DYING, and
+creating nothing: the chrome view dying is the host going down
+\(`agent-repl-webhost-kill'), which must not raise a new one."
+  (seq-find (lambda (xw) (and xw (not (eq xw dying))))
+            (list (agent-repl--webhost-ready-page-xwidget ws)
+                  (agent-repl-webhost-xwidget))))
+
+(defun agent-repl--webhost-point-slot (ws)
+  "Make WS's slot display what it should now, when it stands."
+  (when-let* ((buf (agent-repl--ws-get ws :frontend-buffer))
               ((buffer-live-p buf)))
     (when (agent-repl--frontend-slot-display buf (agent-repl-webhost-slot-xwidget ws))
       (agent-repl--log ws "elisp.webhost.slot-displays ws={ws} what={what}"
                        :ws ws :what (if (agent-repl-webhost-page-ready-p ws) "page" "chrome")))))
+
+(defun agent-repl--webhost-refresh-slot (id)
+  "Make page ID's workspace's slot display what it should now, when it stands."
+  (when-let ((ws (agent-repl--webhost-ws-of id)))
+    (agent-repl--webhost-point-slot ws)))
 
 (defun agent-repl-webhost-page-ready-p (ws)
   "Non-nil when WS's slot displays WS's own page."
@@ -1361,6 +1382,9 @@ A switch the user began to WS (`agent-repl-webhost-note-switch\=') rides
 the show, so the page can measure it."
   (let ((id (agent-repl--webhost-id ws))
         (switch-started (agent-repl--webhost-take-switch-start ws)))
+    ;; A SHOWN SLOT DISPLAYS WHAT IT SHOULD, page or no page, so nothing
+    ;; that left it displaying nothing outlives the workspace's next show.
+    (agent-repl--webhost-point-slot ws)
     (when (fboundp 'agent-repl-page-unload-note-shown)
       (agent-repl-page-unload-note-shown ws))
     (when (and id (not (equal id agent-repl--webhost-shown)))
@@ -1924,29 +1948,58 @@ this runs, so it defers nothing."
 
 (agent-repl--webhost-migrate-viewless-pages)
 
-(defun agent-repl--webhost-kill-untracked-page-buffers ()
-  "Kill every page view buffer no view table holds, and answer how many.
-A LOAD OF THIS FILE OVER EARLIER STATE CAN FIND PAGE BUFFERS NOTHING HOLDS:
-a build whose kill could stop to ask forgot each view before its buffer
-died (2026-12-15: six page buffers, each with its web content process, left
-alive behind an answered or pending prompt).  Each is recorded and killed,
-so its process ends with it.  A fresh Emacs has none, so it kills nothing."
-  (let ((tracked nil) (killed 0))
+(defun agent-repl--webhost-untracked-kind (buf tracked)
+  "The kind of web view BUF is when nothing holds it: `page', `chrome', or nil.
+TRACKED lists the buffers this module holds."
+  (unless (memq buf tracked)
+    (let ((name (buffer-name buf)))
+      (cond ((string-prefix-p agent-repl--webhost-page-buffer-prefix name) 'page)
+            ((string-prefix-p agent-repl-webhost-buffer-name name) 'chrome)))))
+
+(defun agent-repl--webhost-kill-untracked-buffers ()
+  "Kill every page or chrome view buffer nothing holds; answer how many.
+A LOAD OF THIS FILE OVER EARLIER STATE CAN FIND WEB VIEWS NOTHING HOLDS:
+a build whose kill could stop to ask forgot each page view before its
+buffer died (2026-12-15: six page buffers, each with its web content
+process, left alive behind an answered or pending prompt), and a build that
+read the chrome view through its display spec lost it when a slot's kill
+blanked that spec, and created another (2026-12-15: 23 chrome views).
+Each is recorded and killed, so its process ends with it, and the slots
+displaying it are pointed at what outlives it in the same kill
+\(`agent-repl--frontend-release-slots').  A fresh Emacs has none, so it
+kills nothing."
+  (let ((tracked (delq nil (list (agent-repl-webhost-buffer))))
+        (killed 0))
     (dolist (table (list agent-repl--webhost-views agent-repl--webhost-incoming))
       (maphash (lambda (_id view) (push (agent-repl-webhost-view-buffer view) tracked)) table))
     (dolist (buf (buffer-list))
-      (when (and (string-prefix-p agent-repl--webhost-page-buffer-prefix (buffer-name buf))
-                 (not (memq buf tracked)))
+      (when-let ((kind (agent-repl--webhost-untracked-kind buf tracked)))
         (agent-repl--info agent-repl--webhost-central
-                          "elisp.webhost.untracked-page-buffer-killed buffer={buffer}"
-                          :buffer (buffer-name buf))
-        (let ((id (agent-repl--webhost-page-buffer-id buf)))
-          (agent-repl--frontend-kill-webview buf)
-          (agent-repl--webhost-refresh-slot id))
+                          "elisp.webhost.untracked-view-buffer-killed buffer={buffer} kind={kind}"
+                          :buffer (buffer-name buf) :kind kind)
+        (let ((agent-repl--webhost-killing t))
+          (agent-repl--frontend-kill-webview buf))
         (setq killed (1+ killed))))
     killed))
 
-(agent-repl--webhost-kill-untracked-page-buffers)
+(agent-repl--webhost-kill-untracked-buffers)
+
+(defun agent-repl--webhost-point-every-slot ()
+  "Point every standing workspace slot at its display; answer how many changed.
+A LOAD OF THIS FILE OVER EARLIER STATE CAN FIND SLOTS DISPLAYING NOTHING: a
+build whose slot release took a slot's kill for the chrome view's left every
+pageless workspace's slot blank (2026-12-15), and nothing pointed them
+again.  A fresh Emacs has no slot, so it points nothing."
+  (let ((pointed 0))
+    (dolist (buf (buffer-list))
+      (when-let ((ws (buffer-local-value 'agent-repl--owning-workspace buf)))
+        (when (and (eq buf (agent-repl--ws-get ws :frontend-buffer))
+                   (agent-repl--frontend-slot-display buf (agent-repl-webhost-slot-xwidget ws)))
+          (agent-repl--info ws "elisp.webhost.slot-repointed ws={ws}" :ws ws)
+          (setq pointed (1+ pointed)))))
+    pointed))
+
+(agent-repl--webhost-point-every-slot)
 
 (agent-repl--webhost-rewatch)
 
