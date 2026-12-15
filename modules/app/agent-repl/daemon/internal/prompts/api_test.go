@@ -377,6 +377,22 @@ func TestTheRebaseConflictBriefKeepsItsPlaceholderSet(t *testing.T) {
 	}
 }
 
+func TestTheRebaseConflictBriefOffersTheAlreadyLandedDeclaration(t *testing.T) {
+	// Arrange.
+	const verb = "agent-repld merge-queue already-landed -reason"
+
+	// Act.
+	got, err := Load(repoPromptsDir, "merge-conflict-resolve")
+
+	// Assert.
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if !strings.Contains(got.Body, verb) {
+		t.Fatalf("merge-conflict-resolve names no %q", verb)
+	}
+}
+
 func TestTheFixCommitBriefKeepsItsPlaceholderSet(t *testing.T) {
 	// Arrange.
 	want := []string{"source_branch", "worktree_dir", "target_branch", "prompt", "max_prompts"}

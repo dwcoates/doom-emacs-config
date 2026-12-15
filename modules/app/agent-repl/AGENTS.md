@@ -1576,6 +1576,18 @@ like an improvement still needs that conversation. Code:
   (`prompts/merge-conflict-resolve.md`, `prompts/merge-test-failure-resolve.md`)
   forbid leaving a repair broken, unresolved or uncommitted to make the merge
   fail, and say what the give-up leaves the agent (`run.afterGiveUp`).
+- **A branch whose work is already on the target is declared, never dropped
+  in silence** (2026-12-14). From a conflict resolution, the merge's own agent
+  runs `agentrepl.v1.UpdateMergeQueueRequest.already_landed`
+  (`agent-repld merge-queue already-landed -reason TEXT`) when the target
+  already carries all of the branch's work under other commits, and resolves
+  the commit to change nothing. The declaration is recorded on the merge's
+  resolved rebase (`wsm.ResolvedRebase.AlreadyLanded`), so a rebase that then
+  keeps none of the branch's commits concludes as already on the target with
+  nothing to land (`run.keptCommits`), at INFO. An undeclared rebase that
+  drops every commit, or a declared one that keeps a commit, puts the branch
+  back and fails the merge at ERROR. A declaration from a workspace running no
+  conflict resolution is refused `no_repair_turn`.
 - **A rebase never fails on uncommitted changes it meets.** When the
   worktree is dirty at the rebase's clean check, or git refuses to start the
   rebase over changes (`gitclient.ErrDirtyWorktree`), the merge keeps its
