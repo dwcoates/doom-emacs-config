@@ -920,7 +920,7 @@ func TestOrderKeysAreSpelledByFeedorder(t *testing.T) {
 	// Act
 	base := entryBase(orderClass(planeLive), &conversationv1.ConversationPlace{AtMs: 7, Ordinal: 2})
 	inherited := entryBase(orderClass(planeInherited), &conversationv1.ConversationPlace{AtMs: 7})
-	follower, _ := r.mintOrder(s, f, "row-1")
+	follower, _ := r.mintOrder(s, f, "row-1", false)
 
 	// Assert
 	if want := feedorder.EntryBase(feedorder.ClassOwn, 7, 2); base != want {
@@ -931,5 +931,162 @@ func TestOrderKeysAreSpelledByFeedorder(t *testing.T) {
 	}
 	if want := feedorder.Follower(feedorder.EntryBase(feedorder.ClassOwn, at.UnixMilli(), 0), 1); follower != want {
 		t.Fatalf("mintOrder = %q, want %q", follower, want)
+	}
+}
+
+// ---- a row only this daemon draws at its key is keyed at its own moment ----
+
+// handover is a predecessor daemon that replayed turn-1's prompt (at 100, the
+// turn still open) and then mirrored turn-2's prompt live at 500, and its
+// successor, which replays both prompts and ends turn-1 from the orphaned
+// close a boot recorded for it: the 2026-12-14 container-sidebar-overhaul
+// handover, where both daemons minted turn-1's prompt's first follower.
+func handover(t *testing.T) (predecessor, successor *harness) {
+	t.Helper()
+	predecessor = newHarness(t)
+	predecessor.replay(placedPage(&conversationv1.HistoryFloor{},
+		pagedEntry{atMs: 100, entry: promptEntry("turn-1", "the first prompt")},
+	))
+	predecessor.nowMs = 500
+	predecessor.mirror("turn-2", "the second prompt")
+
+	successor = newHarness(t)
+	successor.closes = map[ids.TurnID]wsm.RecordedClose{"turn-1": {How: wsm.CloseOrphaned, At: closedAt}}
+	successor.replay(placedPage(&conversationv1.HistoryFloor{},
+		pagedEntry{atMs: 600, entry: promptEntry("turn-2", "the second prompt")},
+		pagedEntry{atMs: 100, entry: promptEntry("turn-1", "the first prompt")},
+	))
+	return predecessor, successor
+}
+
+func TestADaemonAfterAHandoverMintsNoKeyItsPredecessorMinted(t *testing.T) {
+	// Arrange, Act
+	predecessor, successor := handover(t)
+	ending := successor.orderOf(rootFeed(), successor.turnEndedRowID("turn-1"))
+	mirrored := predecessor.orderOf(rootFeed(), predecessor.promptRowID("turn-2"))
+
+	t.Run("the orphaned ending takes no key the predecessor gave another row", func(t *testing.T) {
+		// Assert
+		for _, row := range predecessor.rows(rootFeed()) {
+			if row.GetOrder().GetKey() == ending && row.GetId().GetValue() != successor.turnEndedRowID("turn-1") {
+				t.Fatalf("the successor's ending holds %q, which the predecessor gave row %s", ending, row.GetId().GetValue())
+			}
+		}
+	})
+	t.Run("the orphaned ending sorts after its turn's prompt", func(t *testing.T) {
+		// Assert
+		if prompt := successor.orderOf(rootFeed(), successor.promptRowID("turn-1")); ending == "" || !(prompt < ending) {
+			t.Fatalf("ending key %q, want it after its prompt's %q", ending, prompt)
+		}
+	})
+	t.Run("the orphaned ending sorts before the next prompt as either daemon keyed it", func(t *testing.T) {
+		// Assert
+		if next := successor.orderOf(rootFeed(), successor.promptRowID("turn-2")); !(ending < next && ending < mirrored) {
+			t.Fatalf("ending key %q, want it before the next prompt's %q and its mirror's %q", ending, next, mirrored)
+		}
+	})
+}
+
+func TestAMirroredPromptIsKeyedAtTheMomentItIsMade(t *testing.T) {
+	// Arrange, Act
+	predecessor, _ := handover(t)
+	prompt := predecessor.orderOf(rootFeed(), predecessor.promptRowID("turn-1"))
+
+	t.Run("the key is the moment's first follower", func(t *testing.T) {
+		// Assert
+		want := feedorder.Follower(feedorder.EntryBase(feedorder.ClassOwn, 500, 0), 1)
+		if got := predecessor.orderOf(rootFeed(), predecessor.promptRowID("turn-2")); got != want {
+			t.Fatalf("mirror key %q, want %q", got, want)
+		}
+	})
+	t.Run("the base it declined is recorded at info", func(t *testing.T) {
+		// Assert
+		records := predecessor.recordsAt("info", "daemon.feed.row_keyed_at_moment")
+		if len(records) != 1 || records[0].Context["base"] != prompt ||
+			records[0].Context["row"] != predecessor.promptRowID("turn-2") || records[0].Context["feed"] == "" {
+			t.Fatalf("records = %+v, want one naming the feed, the mirror and the base %q", records, prompt)
+		}
+	})
+	t.Run("the placement says how it was keyed", func(t *testing.T) {
+		// Assert
+		if !predecessor.hasRecordWith("info", "daemon.feed.row_placed", "how", "own_moment") {
+			t.Fatal("the mirror's placement does not say it was keyed at its own moment")
+		}
+	})
+}
+
+func TestARowOnlyThisDaemonDrawsFollowsItsOwnMoment(t *testing.T) {
+	// Arrange
+	predecessor, _ := handover(t)
+	predecessor.nowMs = 700
+
+	// Act
+	predecessor.mirror("turn-3", "the third prompt")
+
+	// Assert
+	want := feedorder.Follower(feedorder.EntryBase(feedorder.ClassOwn, 500, 0), 2)
+	if got := predecessor.orderOf(rootFeed(), predecessor.promptRowID("turn-3")); got != want {
+		t.Fatalf("second mirror key %q, want %q", got, want)
+	}
+}
+
+func TestARowOnlyThisDaemonDrawsStillSortsAfterARowStampedPastTheClock(t *testing.T) {
+	// Arrange: the clock stands behind the place of the row the mirror would
+	// follow.
+	h := newHarness(t)
+	h.replay(placedPage(&conversationv1.HistoryFloor{},
+		pagedEntry{atMs: 900, entry: promptEntry("turn-1", "the first prompt")},
+	))
+	h.nowMs = 500
+
+	// Act
+	h.mirror("turn-2", "the second prompt")
+
+	// Assert
+	got, prompt := h.orderOf(rootFeed(), h.promptRowID("turn-2")), h.orderOf(rootFeed(), h.promptRowID("turn-1"))
+	if want := feedorder.Follower(feedorder.EntryBase(feedorder.ClassOwn, 901, 0), 1); got != want || !(prompt < got) {
+		t.Fatalf("mirror key %q, want %q, after the prompt's %q", got, want, prompt)
+	}
+}
+
+func TestAnUnreadablePredecessorIsAnErrorAndTheRowIsKeyedAtItsMoment(t *testing.T) {
+	// Arrange
+	at := time.UnixMilli(0x1a2b3c)
+	r, log := daemonOverWith(t, newFakeDurableRows(), func(d *Deps) { d.Now = func() time.Time { return at } })
+	_ = feedRows(r, rootFeed())
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	s := r.state(testWorkspace)
+	f := r.feed(s, rootFeed())
+
+	// Act
+	base := r.ownMoment(s, f, "row-1", feedorder.ClassOwn, "2zzzzzzzzzzzzzzzz0000000000000000")
+
+	// Assert
+	if want := feedorder.EntryBase(feedorder.ClassOwn, at.UnixMilli(), 0); base != want {
+		t.Fatalf("ownMoment = %q, want %q", base, want)
+	}
+	if !hasRecordIn(log, "error", "daemon.feed.predecessor_unreadable") {
+		t.Fatalf("records = %+v, want the unreadable predecessor at error", log.Records())
+	}
+}
+
+func TestADurableRowDrawnLiveFollowsTheRowBeforeIt(t *testing.T) {
+	// Arrange: a durable row's key is restored and reserved by a new daemon,
+	// so it follows the row before it as it always has.
+	h := newHarness(t)
+	h.deliverPromptAt("turn-1", "the prompt", 100)
+	head := mergeHeadRow("landed")
+
+	// Act
+	h.resolver.UpsertDurable(testWorkspace, rootFeed(), head)
+
+	// Assert
+	rows := h.rows(rootFeed())
+	if len(rows) != 2 || rows[1].GetId().GetValue() != head.GetId().GetValue() {
+		t.Fatalf("rows = %v, want the durable row after the prompt", rowIDs(rows))
+	}
+	if want := feedorder.Follower(rows[0].GetOrder().GetKey(), 1); rows[1].GetOrder().GetKey() != want {
+		t.Fatalf("durable key %q, want %q", rows[1].GetOrder().GetKey(), want)
 	}
 }

@@ -82,6 +82,9 @@ func (r *resolver) endClosedTurn(s *wsState, turn ids.TurnID, close wsm.Recorded
 	}
 	defer s.leavingEntry()()
 	at := r.outputPlacement(s, &turn)
+	// A replay draws this ending again from the same record, as the same
+	// follower of its turn's rows, in every daemon (order.go).
+	at.persists = true
 	ended := r.closedEnding(s, turn, close)
 
 	r.disarmTurnStalls(s, string(turn))

@@ -617,8 +617,12 @@ func TestTurnBoundaries(t *testing.T) {
 			name: "prompts and final responses interleave in feed order",
 			draw: func(h *harness) {
 				h.deliverPromptAt("t1", "question t1", 1_000)
+				// The answers state no place, so each is keyed at the moment
+				// the daemon draws it (order.go), within its own turn.
+				h.nowMs = 1_050
 				h.concludeAnswer("t1", "u-t1", "answer t1")
 				h.deliverPromptAt("t2", "question t2", 1_100)
+				h.nowMs = 1_150
 				h.concludeAnswer("t2", "u-t2", "answer t2")
 			},
 			want: func(h *harness) []TurnBoundary {
@@ -635,6 +639,9 @@ func TestTurnBoundaries(t *testing.T) {
 			name: "a turn with no final response yet contributes only its prompt",
 			draw: func(h *harness) {
 				h.deliverPromptAt("t1", "question t1", 1_000)
+				// The answers state no place, so each is keyed at the moment
+				// the daemon draws it (order.go), within its own turn.
+				h.nowMs = 1_050
 				h.concludeAnswer("t1", "u-t1", "answer t1")
 				h.deliverPromptAt("t2", "question t2", 1_100)
 			},

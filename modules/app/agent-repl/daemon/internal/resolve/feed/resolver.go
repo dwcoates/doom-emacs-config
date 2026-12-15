@@ -644,6 +644,9 @@ type feedState struct {
 	// followers is, per entry base, how many rows have been minted to follow
 	// it (order.go).
 	followers map[string]uint32
+	// ownMoments are the bases this daemon keyed rows only it draws at their
+	// keys at (order.go, ownMoment): the only bases such a row follows.
+	ownMoments map[string]bool
 	// seq is the publication counter: every upsert publication takes the next
 	// value, and a watch token pins to one.
 	seq uint64
@@ -911,6 +914,7 @@ func (r *resolver) feed(s *wsState, addr feedid.Feed) *feedState {
 		sentDrawn:  map[string]bool{},
 		entryRows:  map[string]uint32{},
 		followers:  map[string]uint32{},
+		ownMoments: map[string]bool{},
 		retention:  r.deps.TailRetention,
 		subs:       map[*tailSub]struct{}{},
 	}
@@ -961,7 +965,7 @@ func (r *resolver) firstRank(s *wsState, f *feedState, id string, at placement) 
 	if !at.moment.IsZero() {
 		return rowRank{plane: planeLive, key: mintAtMoment(f, at.moment)}, "moment"
 	}
-	key, how := r.mintOrder(s, f, id)
+	key, how := r.mintOrder(s, f, id, at.persists)
 	return rowRank{plane: s.plane, key: key}, how
 }
 
@@ -1045,6 +1049,13 @@ type placement struct {
 	// moment, when set, is the moment a row is keyed at at its first draw,
 	// in place of following the row before it (UpsertDurableAt).
 	moment time.Time
+	// persists marks a row every daemon draws at the key it is minted here: a
+	// durable row, whose key a new daemon restores and reserves (durable.go),
+	// and a turn's ending drawn from its recorded close, which a replay draws
+	// again as the same follower of its turn's rows (turnclosed.go). Only such
+	// a row, drawn live outside an entry, follows a base another daemon may
+	// number; every other is keyed at a moment of its own (order.go).
+	persists bool
 }
 
 // pinIntent is what one publication does to a row's pinned condition.
@@ -1743,6 +1754,7 @@ func (r *resolver) drawDurable(s *wsState, at placement, row *frontendv1.FeedRow
 	r.settleMergeFold(s, at.feed, row)
 	f, id := r.feed(s, at.feed), row.GetId().GetValue()
 	prior, seen := f.rank[id]
+	at.persists = true
 	r.upsert(s, at, row, true)
 	settledFrom := ""
 	if seen && feedorder.IsPin(prior.key) && f.rank[id].key != prior.key {

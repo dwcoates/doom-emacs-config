@@ -10,6 +10,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
+	"agent-repld/internal/feedorder"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/wsm"
 )
@@ -455,5 +456,22 @@ func TestAReplayedTurnsRecordedEndingIsDrawnAtItsRecordedAddress(t *testing.T) {
 	ending := testEncode(feedid.Ref{WS: testWorkspace, Feed: feedid.Feed{Merge: &lease}, Row: feedid.RowKey{Kind: feedid.KindTurnEnded, ID: "turn-1"}}).GetValue()
 	if _, found := h.findRow(feedid.Feed{Merge: &lease}, ending); !found {
 		t.Fatalf("tab rows = %v, want the recorded ending %q among them", rowIDs(h.rows(feedid.Feed{Merge: &lease})), ending)
+	}
+}
+
+func TestATurnClosedLiveFollowsItsTurnsRowsAsAReplayKeysIt(t *testing.T) {
+	// Arrange: the clock stands far past the turn's rows, so an ending keyed
+	// at its own moment would not follow them.
+	h := newHarness(t)
+	h.deliverPromptAt("turn-1", "the prompt", 100)
+	h.sendAt(settledResponse("unit-1", "the answer"), 200)
+
+	// Act
+	h.closeTurn("turn-1", wsm.CloseOrphaned)
+
+	// Assert
+	answer := h.orderOf(rootFeed(), h.responseRowID("unit-1"))
+	if got := h.orderOf(rootFeed(), h.turnEndedRowID("turn-1")); got != feedorder.Follower(answer, 1) {
+		t.Fatalf("ending key %q, want the first follower of its answer's %q", got, answer)
 	}
 }
