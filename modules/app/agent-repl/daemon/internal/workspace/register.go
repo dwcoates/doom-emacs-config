@@ -279,7 +279,7 @@ func (v *verbs) settleRegistered(ctx context.Context, global dlog.Logger, normal
 	// A BORN-CLOSED REGISTRATION RE-OPENS NOTHING (facts.Closure): it is the
 	// daemon's own guarantee that the main worktree exists, never Emacs
 	// meaning to hold it.
-	if !created && record.Closed && facts.Closure == nil {
+	if !created && record.Finished && facts.Finish == nil {
 		if err := v.deps.DB.Reopen(ctx, record.ID, v.deps.Instance); err != nil {
 			// A CLOSED CHILD OF A PARENT THAT IS NOT OPEN STAYS CLOSED
 			// (wsm/family.go): the announcement is refused parent_not_open.
@@ -291,7 +291,7 @@ func (v *verbs) settleRegistered(ctx context.Context, global dlog.Logger, normal
 			})
 			return wsm.Workspace{}, fmt.Errorf("register %q: re-open the closed workspace: %w", normalized, err)
 		}
-		record.Closed = false
+		record.Finished = false
 		log.Info(opRegister, "the announcement re-opened a closed workspace", dlog.Context{
 			"workspace": string(record.ID), "dir": record.Dir,
 		})
@@ -345,10 +345,10 @@ func (v *verbs) admit(ctx context.Context, log dlog.Logger, record wsm.Workspace
 	// THIS DAEMON SERVES IT from here. The claim is what a handover hands
 	// over, and what tells a joining successor which workspaces are still the
 	// incumbent's; a workspace nobody claimed is transferred by nobody. A
-	// closed workspace is served by nobody (MarkClosed releases the claim), so
+	// closed workspace is served by nobody (MarkFinished releases the claim), so
 	// one born closed claims nothing. A workspace handed to the successor
 	// never reaches here: registerRow refused it (refuseHandedAway).
-	if !record.Closed {
+	if !record.Finished {
 		if err := v.deps.DB.ClaimServing(ctx, record.ID, v.deps.Instance); err != nil {
 			log.Error(opRegister, "could not claim the workspace's serving ownership", dlog.Context{
 				"workspace": string(record.ID), "instance": string(v.deps.Instance), "cause": err.Error(),
@@ -912,7 +912,7 @@ func (v *verbs) settleGoneDirectory(ctx context.Context, ws wsm.Workspace) (bool
 	if !errors.Is(statErr, fs.ErrNotExist) {
 		return true, nil
 	}
-	if !ws.Closed {
+	if !ws.Finished {
 		restored, err := v.SettleMissingDirectory(ctx, opRegister, ws, statErr)
 		if err != nil {
 			return false, err

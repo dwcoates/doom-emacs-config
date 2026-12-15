@@ -167,7 +167,7 @@ export const STATUS_WAVE_CYCLE_MS = STATUS_WAVE_PERIOD_MS * 2;
  * makes the bulge travel rather than the whole word breathing in unison.
  *
  * A tenth of the period. Across the longest waving words (`working`,
- * `loading`, `merging`, `closing`, seven letters each) that spreads the word
+ * `loading`, `merging`, seven letters each) that spreads the word
  * over 1560ms of the 5200ms cycle — far enough apart to read as a bulge moving
  * along the letters, near enough that the word never comes apart into seven
  * unrelated animations.
@@ -225,7 +225,7 @@ export const STATUS_WAVE_PROGRESS = "progress";
  * `working` is the turn itself and carries every one of its steps —
  * `submitting`, the main agent's own steps (`thinking`, `executing`,
  * `reading`, …), and the two context cuts `clearing` and `compacting`. `loading` is a context item being taken on, `updating` a final
- * response being rewritten, `merging` a merge running, `closing` a teardown
+ * response being rewritten, `merging` a merge running, `finishing` a teardown
  * running: each is an operation underway.
  *
  * Everything else stands still because the session does: `waiting` is waiting on
@@ -238,21 +238,21 @@ export const WAVING_STATUS_ARMS: ReadonlySet<string> = new Set([
   "loading",
   "updating",
   "merging",
-  "closing",
+  "finishing",
 ]);
 
 /**
  * The steps of a waving arm that stand still, keyed `arm/step`.
  *
  * A step IS the status word (`statusCellWord`), so a step that waits rather
- * than gets somewhere reads as waiting does: a close that is blocked or that
+ * than gets somewhere reads as waiting does: a finish that is blocked or that
  * stands waiting for what blocks it, and a merge waiting in the queue, on the
  * deploys ahead, on a workspace coming free or on the user. A turn waiting on the vendor still waves: the vendor is
  * producing the reply.
  */
 export const STILL_STATUS_STEPS: ReadonlySet<string> = new Set([
-  statusStepKey("closing", "blocked"),
-  statusStepKey("closing", "waiting"),
+  statusStepKey("finishing", "blocked"),
+  statusStepKey("finishing", "waiting"),
   statusStepKey("merging", "enqueued"),
   statusStepKey("merging", "awaitingTurn"),
   statusStepKey("merging", "awaitingFree"),

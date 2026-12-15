@@ -104,7 +104,7 @@ var corpusWorkspaceRows = []corpusStep{
 		if err != nil {
 			return err
 		}
-		if err := db.MarkClosed(ctx, ws.ID, Closure{At: time.Now(), By: CloseByUser, How: HowClosed}); err != nil {
+		if err := db.MarkFinished(ctx, ws.ID, Finish{At: time.Now(), By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
 			return err
 		}
 		gated := uint64(1000)
@@ -179,7 +179,7 @@ var corpusWorkspaceRows = []corpusStep{
 		if err != nil {
 			return err
 		}
-		return db.RequestClose(ctx, ws.ID, CloseRequest{At: time.Now(), By: CloseByAgent})
+		return db.RequestFinish(ctx, ws.ID, FinishRequest{At: time.Now(), By: FinishByAgent, Outcome: OutcomeDelivered})
 	}},
 	{"the current workspace", func(ctx context.Context, db DB, c *corpus) error {
 		return db.SetCurrent(ctx, c.feature.ID, time.Now())
@@ -388,8 +388,8 @@ var readWorkspaceRows = []readStep{
 		_, err := db.ServingOf(ctx, ids)
 		return err
 	}},
-	{"CloseRequests", func(ctx context.Context, db DB, _ *probeScope) error {
-		_, err := db.CloseRequests(ctx)
+	{"FinishRequests", func(ctx context.Context, db DB, _ *probeScope) error {
+		_, err := db.FinishRequests(ctx)
 		return err
 	}},
 	{"CreationJob", eachWorkspace(func(ctx context.Context, db DB, ws Workspace) error {

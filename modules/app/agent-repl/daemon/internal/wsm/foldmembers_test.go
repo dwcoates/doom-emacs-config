@@ -26,7 +26,7 @@ func TestFoldMembers(t *testing.T) {
 		{"a subsection holds the workspace sitting in it", SubsectionMembers(sub), Workspace{Repo: "repo-1", Subsection: &sub}, true, true},
 		{"a subsection does not hold a workspace in another subsection", SubsectionMembers(sub), Workspace{Repo: "repo-1", Subsection: &other}, false, false},
 		{"a subsection does not hold a workspace in no subsection", SubsectionMembers(sub), Workspace{Repo: "repo-1"}, false, false},
-		{"a closed member is not stood down", RepositoryMembers(filed, "repo-1"), Workspace{ID: "w", Repo: "repo-1", Closed: true}, true, false},
+		{"a closed member is not stood down", RepositoryMembers(filed, "repo-1"), Workspace{ID: "w", Repo: "repo-1", Finished: true}, true, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -49,7 +49,7 @@ func TestFoldMembersHoldsCurrent(t *testing.T) {
 	}{
 		{"no current workspace is held by no section", nil, false},
 		{"an open current member is held", &Workspace{ID: "w", Repo: "repo-1"}, true},
-		{"a closed current member is not held", &Workspace{ID: "w", Repo: "repo-1", Closed: true}, false},
+		{"a closed current member is not held", &Workspace{ID: "w", Repo: "repo-1", Finished: true}, false},
 		{"a current workspace of another repository is not held", &Workspace{ID: "x", Repo: "repo-2"}, false},
 	}
 	for _, tt := range tests {
@@ -74,9 +74,9 @@ func TestWorkspaceFoldSpare(t *testing.T) {
 		{"a workspace with a merge pending is spared", Workspace{MergePending: true}, FoldSpareMergePending, true},
 		{"a one-shot with a merge pending is spared as a one-shot", Workspace{OneShot: true, MergePending: true}, FoldSpareOneShot, true},
 		{"a backlogged one-shot is spared nothing", Workspace{OneShot: true, Backlogged: true}, "", false},
-		{"a closed one-shot is spared nothing", Workspace{OneShot: true, Closed: true}, "", false},
+		{"a closed one-shot is spared nothing", Workspace{OneShot: true, Finished: true}, "", false},
 		{"a backlogged workspace with a merge pending is spared nothing", Workspace{MergePending: true, Backlogged: true}, "", false},
-		{"a closed workspace with a merge pending is spared nothing", Workspace{MergePending: true, Closed: true}, "", false},
+		{"a closed workspace with a merge pending is spared nothing", Workspace{MergePending: true, Finished: true}, "", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

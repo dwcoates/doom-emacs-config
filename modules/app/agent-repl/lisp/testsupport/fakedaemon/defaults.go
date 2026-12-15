@@ -225,6 +225,20 @@ func specializeDefault(method string, req, out proto.Message) error {
 		}
 		turnID.Set(valueFd, protoreflect.ValueOfString("turn-"+stringField(req, "idempotency_key")))
 		return nil
+	case "FinishWorkspace":
+		// FinishWorkspaceSuccess.outcome resolved to `queued` by fillRequired,
+		// which is a landing's answer. A delivered or abandoned finish is
+		// carried out at once, so the daemon answers it `finished`.
+		finish, ok := req.(*agentreplv1.FinishWorkspaceRequest)
+		if !ok {
+			return fmt.Errorf("FinishWorkspace: request is %T", req)
+		}
+		switch finish.GetOutcome().(type) {
+		case *agentreplv1.FinishWorkspaceRequest_Delivered, *agentreplv1.FinishWorkspaceRequest_Abandoned:
+			out.(*agentreplv1.FinishWorkspaceResponse).GetSuccess().Outcome =
+				&agentreplv1.FinishWorkspaceSuccess_Finished{Finished: &agentreplv1.FinishWorkspaceSuccessFinished{}}
+		}
+		return nil
 	case "PlanRollback":
 		// PlanRollbackSuccess.outcome resolved to `plan` by fillRequired; its
 		// token is daemon-minted and a client refuses an empty one, so the

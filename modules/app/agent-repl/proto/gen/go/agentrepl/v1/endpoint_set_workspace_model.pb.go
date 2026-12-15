@@ -234,7 +234,7 @@ type SetWorkspaceModelError struct {
 	//
 	//	*SetWorkspaceModelError_UnknownWorkspace
 	//	*SetWorkspaceModelError_WorkspaceRefMismatch
-	//	*SetWorkspaceModelError_Closed
+	//	*SetWorkspaceModelError_Finished
 	//	*SetWorkspaceModelError_NoSession
 	//	*SetWorkspaceModelError_ColdGate
 	//	*SetWorkspaceModelError_ModelNotInCatalog
@@ -302,10 +302,10 @@ func (x *SetWorkspaceModelError) GetWorkspaceRefMismatch() *SetWorkspaceModelWor
 	return nil
 }
 
-func (x *SetWorkspaceModelError) GetClosed() *SetWorkspaceModelClosed {
+func (x *SetWorkspaceModelError) GetFinished() *SetWorkspaceModelFinished {
 	if x != nil {
-		if x, ok := x.Cause.(*SetWorkspaceModelError_Closed); ok {
-			return x.Closed
+		if x, ok := x.Cause.(*SetWorkspaceModelError_Finished); ok {
+			return x.Finished
 		}
 	}
 	return nil
@@ -388,9 +388,9 @@ type SetWorkspaceModelError_WorkspaceRefMismatch struct {
 	WorkspaceRefMismatch *SetWorkspaceModelWorkspaceRefMismatch `protobuf:"bytes,2,opt,name=workspace_ref_mismatch,json=workspaceRefMismatch,proto3,oneof"`
 }
 
-type SetWorkspaceModelError_Closed struct {
-	// The workspace is closed: no session runs to compact.
-	Closed *SetWorkspaceModelClosed `protobuf:"bytes,3,opt,name=closed,proto3,oneof"`
+type SetWorkspaceModelError_Finished struct {
+	// The workspace is finished: no session runs to compact.
+	Finished *SetWorkspaceModelFinished `protobuf:"bytes,3,opt,name=finished,proto3,oneof"`
 }
 
 type SetWorkspaceModelError_NoSession struct {
@@ -434,7 +434,7 @@ func (*SetWorkspaceModelError_UnknownWorkspace) isSetWorkspaceModelError_Cause()
 
 func (*SetWorkspaceModelError_WorkspaceRefMismatch) isSetWorkspaceModelError_Cause() {}
 
-func (*SetWorkspaceModelError_Closed) isSetWorkspaceModelError_Cause() {}
+func (*SetWorkspaceModelError_Finished) isSetWorkspaceModelError_Cause() {}
 
 func (*SetWorkspaceModelError_NoSession) isSetWorkspaceModelError_Cause() {}
 
@@ -531,26 +531,26 @@ func (x *SetWorkspaceModelWorkspaceRefMismatch) GetRegistryDir() string {
 	return ""
 }
 
-type SetWorkspaceModelClosed struct {
+type SetWorkspaceModelFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SetWorkspaceModelClosed) Reset() {
-	*x = SetWorkspaceModelClosed{}
+func (x *SetWorkspaceModelFinished) Reset() {
+	*x = SetWorkspaceModelFinished{}
 	mi := &file_agentrepl_v1_endpoint_set_workspace_model_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SetWorkspaceModelClosed) String() string {
+func (x *SetWorkspaceModelFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SetWorkspaceModelClosed) ProtoMessage() {}
+func (*SetWorkspaceModelFinished) ProtoMessage() {}
 
-func (x *SetWorkspaceModelClosed) ProtoReflect() protoreflect.Message {
+func (x *SetWorkspaceModelFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_set_workspace_model_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -562,8 +562,8 @@ func (x *SetWorkspaceModelClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SetWorkspaceModelClosed.ProtoReflect.Descriptor instead.
-func (*SetWorkspaceModelClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use SetWorkspaceModelFinished.ProtoReflect.Descriptor instead.
+func (*SetWorkspaceModelFinished) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_set_workspace_model_proto_rawDescGZIP(), []int{6}
 }
 
@@ -905,11 +905,11 @@ const file_agentrepl_v1_endpoint_set_workspace_model_proto_rawDesc = "" +
 	"\asuccess\x18\x01 \x01(\v2&.agentrepl.v1.SetWorkspaceModelSuccessH\x00R\asuccess\x12<\n" +
 	"\x05error\x18\x02 \x01(\v2$.agentrepl.v1.SetWorkspaceModelErrorH\x00R\x05errorB\b\n" +
 	"\x06result\"\x1a\n" +
-	"\x18SetWorkspaceModelSuccess\"\xf9\x06\n" +
+	"\x18SetWorkspaceModelSuccess\"\xff\x06\n" +
 	"\x16SetWorkspaceModelError\x12^\n" +
 	"\x11unknown_workspace\x18\x01 \x01(\v2/.agentrepl.v1.SetWorkspaceModelUnknownWorkspaceH\x00R\x10unknownWorkspace\x12k\n" +
-	"\x16workspace_ref_mismatch\x18\x02 \x01(\v23.agentrepl.v1.SetWorkspaceModelWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12?\n" +
-	"\x06closed\x18\x03 \x01(\v2%.agentrepl.v1.SetWorkspaceModelClosedH\x00R\x06closed\x12I\n" +
+	"\x16workspace_ref_mismatch\x18\x02 \x01(\v23.agentrepl.v1.SetWorkspaceModelWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12E\n" +
+	"\bfinished\x18\x03 \x01(\v2'.agentrepl.v1.SetWorkspaceModelFinishedH\x00R\bfinished\x12I\n" +
 	"\n" +
 	"no_session\x18\x04 \x01(\v2(.agentrepl.v1.SetWorkspaceModelNoSessionH\x00R\tnoSession\x12F\n" +
 	"\tcold_gate\x18\x05 \x01(\v2'.agentrepl.v1.SetWorkspaceModelColdGateH\x00R\bcoldGate\x12^\n" +
@@ -922,8 +922,8 @@ const file_agentrepl_v1_endpoint_set_workspace_model_proto_rawDesc = "" +
 	"\x05cause\"#\n" +
 	"!SetWorkspaceModelUnknownWorkspace\"J\n" +
 	"%SetWorkspaceModelWorkspaceRefMismatch\x12!\n" +
-	"\fregistry_dir\x18\x01 \x01(\tR\vregistryDir\"\x19\n" +
-	"\x17SetWorkspaceModelClosed\"\x1c\n" +
+	"\fregistry_dir\x18\x01 \x01(\tR\vregistryDir\"\x1b\n" +
+	"\x19SetWorkspaceModelFinished\"\x1c\n" +
 	"\x1aSetWorkspaceModelNoSession\"\x1b\n" +
 	"\x19SetWorkspaceModelColdGate\"\x86\x01\n" +
 	"\x1dSetWorkspaceModelNotInCatalog\x12\x14\n" +
@@ -962,7 +962,7 @@ var file_agentrepl_v1_endpoint_set_workspace_model_proto_goTypes = []any{
 	(*SetWorkspaceModelError)(nil),                // 3: agentrepl.v1.SetWorkspaceModelError
 	(*SetWorkspaceModelUnknownWorkspace)(nil),     // 4: agentrepl.v1.SetWorkspaceModelUnknownWorkspace
 	(*SetWorkspaceModelWorkspaceRefMismatch)(nil), // 5: agentrepl.v1.SetWorkspaceModelWorkspaceRefMismatch
-	(*SetWorkspaceModelClosed)(nil),               // 6: agentrepl.v1.SetWorkspaceModelClosed
+	(*SetWorkspaceModelFinished)(nil),             // 6: agentrepl.v1.SetWorkspaceModelFinished
 	(*SetWorkspaceModelNoSession)(nil),            // 7: agentrepl.v1.SetWorkspaceModelNoSession
 	(*SetWorkspaceModelColdGate)(nil),             // 8: agentrepl.v1.SetWorkspaceModelColdGate
 	(*SetWorkspaceModelNotInCatalog)(nil),         // 9: agentrepl.v1.SetWorkspaceModelNotInCatalog
@@ -982,7 +982,7 @@ var file_agentrepl_v1_endpoint_set_workspace_model_proto_depIdxs = []int32{
 	3,  // 4: agentrepl.v1.SetWorkspaceModelResponse.error:type_name -> agentrepl.v1.SetWorkspaceModelError
 	4,  // 5: agentrepl.v1.SetWorkspaceModelError.unknown_workspace:type_name -> agentrepl.v1.SetWorkspaceModelUnknownWorkspace
 	5,  // 6: agentrepl.v1.SetWorkspaceModelError.workspace_ref_mismatch:type_name -> agentrepl.v1.SetWorkspaceModelWorkspaceRefMismatch
-	6,  // 7: agentrepl.v1.SetWorkspaceModelError.closed:type_name -> agentrepl.v1.SetWorkspaceModelClosed
+	6,  // 7: agentrepl.v1.SetWorkspaceModelError.finished:type_name -> agentrepl.v1.SetWorkspaceModelFinished
 	7,  // 8: agentrepl.v1.SetWorkspaceModelError.no_session:type_name -> agentrepl.v1.SetWorkspaceModelNoSession
 	8,  // 9: agentrepl.v1.SetWorkspaceModelError.cold_gate:type_name -> agentrepl.v1.SetWorkspaceModelColdGate
 	9,  // 10: agentrepl.v1.SetWorkspaceModelError.model_not_in_catalog:type_name -> agentrepl.v1.SetWorkspaceModelNotInCatalog
@@ -1010,7 +1010,7 @@ func file_agentrepl_v1_endpoint_set_workspace_model_proto_init() {
 	file_agentrepl_v1_endpoint_set_workspace_model_proto_msgTypes[3].OneofWrappers = []any{
 		(*SetWorkspaceModelError_UnknownWorkspace)(nil),
 		(*SetWorkspaceModelError_WorkspaceRefMismatch)(nil),
-		(*SetWorkspaceModelError_Closed)(nil),
+		(*SetWorkspaceModelError_Finished)(nil),
 		(*SetWorkspaceModelError_NoSession)(nil),
 		(*SetWorkspaceModelError_ColdGate)(nil),
 		(*SetWorkspaceModelError_ModelNotInCatalog)(nil),

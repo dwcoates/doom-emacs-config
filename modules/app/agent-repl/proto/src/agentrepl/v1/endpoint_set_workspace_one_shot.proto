@@ -84,8 +84,8 @@ message SetWorkspaceOneShotError {
     SetWorkspaceOneShotUnknownWorkspace unknown_workspace = 1;
     // The echoed dir disagrees with the registry's dir for this id.
     SetWorkspaceOneShotWorkspaceRefMismatch workspace_ref_mismatch = 2;
-    // The workspace is closed.
-    SetWorkspaceOneShotClosed closed = 3;
+    // The workspace is finished.
+    SetWorkspaceOneShotFinished finished = 3;
     // The workspace records no creation job to mark: the editor registered
     // it, or its create was cut short. Restating where it lands
     // (SetWorkspaceParentRequest.landing_target) records one, after which
@@ -113,7 +113,7 @@ message SetWorkspaceOneShotWorkspaceRefMismatch {
   // The dir the registry holds for this id.
   string registry_dir = 1;
 }
-message SetWorkspaceOneShotClosed {}
+message SetWorkspaceOneShotFinished {}
 message SetWorkspaceOneShotNoCreationJob {}
 message SetWorkspaceOneShotRequesterMayNotSet {}
 // A mark on a repository's main workspace. Empty: the arm is the whole

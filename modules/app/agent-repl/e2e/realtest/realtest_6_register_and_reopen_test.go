@@ -285,14 +285,14 @@ func TestRealtestRegisterAndReopen(t *testing.T) {
 			"log says the tab was drawn", registered.ID, tabName)
 	}
 
-	// ---- The act: close it, and keep it re-openable --------------------
+	// ---- The act: finish it, and keep it re-openable -------------------
 
 	closeStarted := time.Now()
-	if err := wsActCloseWorkspace(ctx, client, tabName); err != nil {
-		t.Fatalf("close the registered workspace %s (%q): %v", registered.ID, tabName, err)
+	if err := wsActFinishWorkspace(ctx, client, tabName); err != nil {
+		t.Fatalf("finish the registered workspace %s (%q): %v", registered.ID, tabName, err)
 	}
 
-	afterClose := wsActWaitForDB(ctx, t, "the registry to mark the workspace closed", dbPath,
+	afterClose := wsActWaitForDB(ctx, t, "the registry to mark the workspace finished", dbPath,
 		func(all []Workspace) bool {
 			_, _, closedNow, readErr := wsActWorkspacesNow(ctx, dbPath)
 			if readErr != nil {
@@ -302,19 +302,19 @@ func TestRealtestRegisterAndReopen(t *testing.T) {
 			return isClosed
 		})
 	if _, still := wsActWorkspaceByID(afterClose, registered.ID); !still {
-		t.Fatalf("closing the workspace %s (%q) removed its record from the state database entirely, so there "+
-			"is nothing left to re-open. Close is a VIEW act; forgetting the record is what nuke does",
+		t.Fatalf("finishing the workspace %s (%q) removed its record from the state database entirely, so there "+
+			"is nothing left to re-open. A finished record stands until the daemon purges it three days later",
 			registered.ID, tabName)
 	}
 	_, _, closedNow, err := wsActWorkspacesNow(ctx, dbPath)
 	if err != nil {
-		t.Fatalf("read the state database after the close: %v", err)
+		t.Fatalf("read the state database after the finish: %v", err)
 	}
 	if _, isClosed := wsActWorkspaceByID(closedNow, registered.ID); !isClosed {
-		t.Errorf("the close was sent and the state database still holds workspace %s (%q) as OPEN, so nothing "+
-			"marked it closed", registered.ID, tabName)
+		t.Errorf("the finish was sent and the state database still holds workspace %s (%q) as OPEN, so nothing "+
+			"marked it finished", registered.ID, tabName)
 	} else {
-		t.Logf("the registry holds %s as closed and re-openable, %s after the close",
+		t.Logf("the registry holds %s as finished and re-openable, %s after the finish",
 			registered.ID, time.Since(closeStarted).Round(time.Millisecond))
 	}
 

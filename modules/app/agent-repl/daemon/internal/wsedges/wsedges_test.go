@@ -24,8 +24,8 @@ func (r *recorder) TurnEndedUnobserved(ws ids.WorkspaceID) {
 }
 func (r *recorder) NeedsInput(ws ids.WorkspaceID) { r.got = append(r.got, "needs_input:"+string(ws)) }
 func (r *recorder) Landed(ws ids.WorkspaceID)     { r.got = append(r.got, "landed:"+string(ws)) }
-func (r *recorder) Closed(before wsm.Workspace, how wsm.CloseHow) {
-	r.got = append(r.got, "closed:"+string(before.ID)+":"+how.String())
+func (r *recorder) Finished(before wsm.Workspace, outcome wsm.FinishOutcome) {
+	r.got = append(r.got, "finished:"+string(before.ID)+":"+outcome.String())
 }
 func (r *recorder) Evicted(ws ids.WorkspaceID, reason string) {
 	r.got = append(r.got, "evicted:"+string(ws)+":"+reason)
@@ -60,9 +60,9 @@ func TestTheHubTellsEveryObserverEveryEdge(t *testing.T) {
 		{name: "a turn ending unobserved", edge: func(h *Hub) { h.TurnEndedUnobserved(ws) }, want: "turn_ended_unobserved:ws-1"},
 		{name: "an ask opening", edge: func(h *Hub) { h.NeedsInput(ws) }, want: "needs_input:ws-1"},
 		{name: "a landing", edge: func(h *Hub) { h.Landed(ws) }, want: "landed:ws-1"},
-		{name: "a close", edge: func(h *Hub) { h.Closed(wsm.Workspace{ID: ws}, wsm.HowClosed) }, want: "closed:ws-1:closed"},
-		{name: "a kill", edge: func(h *Hub) { h.Closed(wsm.Workspace{ID: ws}, wsm.HowKilled) }, want: "closed:ws-1:killed"},
-		{name: "a nuke", edge: func(h *Hub) { h.Closed(wsm.Workspace{ID: ws}, wsm.HowNuked) }, want: "closed:ws-1:nuked"},
+		{name: "a landed finish", edge: func(h *Hub) { h.Finished(wsm.Workspace{ID: ws}, wsm.OutcomeLanded) }, want: "finished:ws-1:landed"},
+		{name: "a delivered finish", edge: func(h *Hub) { h.Finished(wsm.Workspace{ID: ws}, wsm.OutcomeDelivered) }, want: "finished:ws-1:delivered"},
+		{name: "an abandoned finish", edge: func(h *Hub) { h.Finished(wsm.Workspace{ID: ws}, wsm.OutcomeAbandoned) }, want: "finished:ws-1:abandoned"},
 		{name: "an eviction", edge: func(h *Hub) { h.Evicted(ws, "dequeued") }, want: "evicted:ws-1:dequeued"},
 		{name: "a cold gate", edge: func(h *Hub) { h.ColdGated(ws) }, want: "cold_gated:ws-1"},
 		{name: "a pull request taken as the workspace's own", edge: func(h *Hub) { h.PullRequestOwned(ws, pr) }, want: "pull_request:ws-1:acme/definitions#7"},
@@ -136,7 +136,7 @@ func TestAMergeLeavingTheQueueUnlandedIsItsSubjectsEviction(t *testing.T) {
 	}
 }
 
-// closesDB is a registry whose MarkClosed is recorded and may fail.
+// closesDB is a registry whose MarkFinished is recorded and may fail.
 type closesDB struct {
 	wsm.DB
 	ws       wsm.Workspace
@@ -149,7 +149,7 @@ func (d *closesDB) Workspace(context.Context, wsm.WorkspaceID) (wsm.Workspace, e
 	return d.ws, d.readErr
 }
 
-func (d *closesDB) MarkClosed(context.Context, wsm.WorkspaceID, wsm.Closure) error {
+func (d *closesDB) MarkFinished(context.Context, wsm.WorkspaceID, wsm.Finish) error {
 	if d.closeErr != nil {
 		return d.closeErr
 	}
@@ -157,17 +157,17 @@ func (d *closesDB) MarkClosed(context.Context, wsm.WorkspaceID, wsm.Closure) err
 	return nil
 }
 
-func TestReportingEdgesTellsTheCloseOfAnOpenWorkspace(t *testing.T) {
+func TestReportingEdgesTellsTheFinishOfAnOpenWorkspace(t *testing.T) {
 	tests := []struct {
-		name string
-		ws   wsm.Workspace
-		how  wsm.CloseHow
-		want []string
+		name    string
+		ws      wsm.Workspace
+		outcome wsm.FinishOutcome
+		want    []string
 	}{
-		{name: "an open workspace closing is told", ws: wsm.Workspace{ID: ws}, want: []string{"closed:ws-1:closed"}},
-		{name: "a kill is told as a kill", ws: wsm.Workspace{ID: ws}, how: wsm.HowKilled, want: []string{"closed:ws-1:killed"}},
-		{name: "a nuke is told as a nuke", ws: wsm.Workspace{ID: ws}, how: wsm.HowNuked, want: []string{"closed:ws-1:nuked"}},
-		{name: "re-closing a closed workspace tells nothing", ws: wsm.Workspace{ID: ws, Closed: true}},
+		{name: "an open workspace finishing as delivered is told", ws: wsm.Workspace{ID: ws}, outcome: wsm.OutcomeDelivered, want: []string{"finished:ws-1:delivered"}},
+		{name: "an abandoned finish is told as abandoned", ws: wsm.Workspace{ID: ws}, outcome: wsm.OutcomeAbandoned, want: []string{"finished:ws-1:abandoned"}},
+		{name: "a landed finish is told as landed", ws: wsm.Workspace{ID: ws}, outcome: wsm.OutcomeLanded, want: []string{"finished:ws-1:landed"}},
+		{name: "finishing a finished workspace again tells nothing", ws: wsm.Workspace{ID: ws, Finished: true}, outcome: wsm.OutcomeAbandoned},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -177,11 +177,11 @@ func TestReportingEdgesTellsTheCloseOfAnOpenWorkspace(t *testing.T) {
 			db := ReportingEdges(inner, New(r), dlog.NewTestLogger())
 
 			// Act
-			err := db.MarkClosed(context.Background(), ws, wsm.Closure{By: wsm.CloseByUser, How: tt.how})
+			err := db.MarkFinished(context.Background(), ws, wsm.Finish{By: wsm.FinishByUser, Outcome: tt.outcome})
 
 			// Assert
 			if err != nil || inner.closed != 1 {
-				t.Fatalf("MarkClosed = %v, inner closes = %d, want the close made", err, inner.closed)
+				t.Fatalf("MarkFinished = %v, inner closes = %d, want the close made", err, inner.closed)
 			}
 			if !slices.Equal(r.got, tt.want) {
 				t.Errorf("told %v, want %v", r.got, tt.want)
@@ -198,7 +198,7 @@ func TestReportingEdgesCloseFails(t *testing.T) {
 		message string
 	}{
 		{name: "a workspace that cannot be read is not closed", inner: &closesDB{readErr: errors.New("disk gone")},
-			message: "could not read a workspace before closing it, so the close is refused rather than left untold"},
+			message: "could not read a workspace before finishing it, so the finish is refused rather than left untold"},
 		{name: "a close that fails is told to nobody", inner: &closesDB{ws: wsm.Workspace{ID: ws}, closeErr: errors.New("disk gone")}},
 	}
 	for _, tt := range tests {
@@ -209,11 +209,11 @@ func TestReportingEdgesCloseFails(t *testing.T) {
 			db := ReportingEdges(tt.inner, New(r), log)
 
 			// Act
-			err := db.MarkClosed(context.Background(), ws, wsm.Closure{By: wsm.CloseByUser})
+			err := db.MarkFinished(context.Background(), ws, wsm.Finish{By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned})
 
 			// Assert
 			if err == nil || tt.inner.closed != tt.closes || len(r.got) != 0 {
-				t.Fatalf("MarkClosed = %v, closes %d, told %v; want a failure that closes and tells nothing", err, tt.inner.closed, r.got)
+				t.Fatalf("MarkFinished = %v, closes %d, told %v; want a failure that closes and tells nothing", err, tt.inner.closed, r.got)
 			}
 			if tt.message != "" {
 				if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: op, Message: tt.message}); !ok {

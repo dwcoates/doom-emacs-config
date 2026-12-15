@@ -323,14 +323,19 @@ func (r *run) stampClosed(ctx context.Context, log dlog.Logger, op string, lande
 		return
 	}
 	for _, closes := range closings {
+		// A LANDED FINISH IS RECORDED ONLY OVER A STAMPED LANDING: a finished
+		// workspace whose work landed always carries when (merged_at), so a
+		// stamp that failed leaves the workspace open rather than finished as
+		// landed with no landing on record.
 		if err := r.o.deps.DB.SetMergedAt(ctx, closes, r.o.deps.Now(), landed); err != nil {
-			log.Error(op, "could not stamp the merge's landing", dlog.Context{"workspace": string(closes), "error": err.Error()})
+			log.Error(op, "could not stamp the merge's landing; the workspace is left open", dlog.Context{"workspace": string(closes), "error": err.Error()})
+			continue
 		}
-		// A WORKSPACE IS CLOSED ONLY ONCE ITS OWNED PULL REQUESTS HAVE MERGED
-		// (owner ruling, 2026-11-10). A deploy that hands its work to a pull
-		// request ends before GitHub merges it, so the workspace stays open,
-		// and the pull request watcher tells it when the last one merges,
-		// closing it being its own (TellOwnedPullRequestsMerged).
+		// A WORKSPACE IS FINISHED ONLY ONCE ITS OWNED PULL REQUESTS HAVE
+		// MERGED (owner ruling, 2026-11-10). A deploy that hands its work to a
+		// pull request ends before GitHub merges it, so the workspace stays
+		// open, and the pull request watcher tells it when the last one
+		// merges, finishing it being its own (TellOwnedPullRequestsMerged).
 		if open, err := r.awaitsOwnedPullRequests(ctx, closes); err != nil {
 			log.Error(op, "could not read whether the merged workspace's owned pull requests have merged; it is left open", dlog.Context{"workspace": string(closes), "error": err.Error()})
 			continue
@@ -338,8 +343,8 @@ func (r *run) stampClosed(ctx context.Context, log dlog.Logger, op string, lande
 			log.Info(op, "the merged workspace owns pull requests not yet merged; it stays open until they merge", dlog.Context{"workspace": string(closes)})
 			continue
 		}
-		if err := r.o.deps.DB.MarkClosed(ctx, closes, wsm.Closure{At: r.o.deps.Now(), By: wsm.CloseByMerge}); err != nil {
-			log.Error(op, "could not close the merged workspace", dlog.Context{"workspace": string(closes), "error": err.Error()})
+		if err := r.o.deps.DB.MarkFinished(ctx, closes, wsm.Finish{At: r.o.deps.Now(), By: wsm.FinishByMerge, Outcome: wsm.OutcomeLanded}); err != nil {
+			log.Error(op, "could not finish the merged workspace", dlog.Context{"workspace": string(closes), "error": err.Error()})
 		}
 	}
 	closes := closings[0]
@@ -388,7 +393,7 @@ func (r *run) readClosings(ctx context.Context, log dlog.Logger) []ids.Workspace
 		log.Error("daemon.merge.teardown", "could not read the workspace a one-shot closes once it lands; it is kept open", dlog.Context{
 			"workspace": string(r.ws), "close_after": string(also), "error": err.Error()})
 		return out
-	case record.Closed:
+	case record.Finished:
 		log.Info("daemon.merge.teardown", "the workspace a one-shot closes once it lands is already closed", dlog.Context{
 			"workspace": string(r.ws), "close_after": string(also)})
 		return out

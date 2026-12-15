@@ -338,7 +338,6 @@ func TestKillWorkspaceForceKillsTheSessionAndReapsTheShim(t *testing.T) {
 	// five failures, and it is what put thirteen records in a realtest run.
 	f.shim.ExpectStartSession()
 	host := f.d.WatchHost(f.ws)
-	roster := f.d.WatchRoster()
 
 	// Act
 	resp, err := f.d.Client().KillWorkspace(f.d.Ctx(), connect.NewRequest(&agentreplv1.KillWorkspaceRequest{Workspace: f.ws}))
@@ -368,15 +367,16 @@ func TestKillWorkspaceForceKillsTheSessionAndReapsTheShim(t *testing.T) {
 	})
 	_ = awaitRow_
 
-	// Assert: the roster shows the killed workspace INACTIVE. A kill marks the
-	// workspace closed in its fast half, before its session dies, so the tab
-	// goes the moment the verb is accepted (BeginKill); a closed workspace with
-	// nothing live behind it is `inactive`, which sits above every session
-	// state (sidebar status.go), so the session's death never reads `dead`.
-	awaitRoster(t, f.d, roster, "the roster row inactive and closed", func(r *frontendv1.RosterPush) bool {
-		row := rosterRow(r, f.ws.GetId())
-		return row != nil && row.GetInactive() != nil && row.GetClosed().GetClosed()
+	// Assert: the killed workspace stays OPEN. A kill ends only the session
+	// (finishing is the only way a workspace ends), so the roster, read fresh
+	// once the session's terminal is recorded, still carries the row open and
+	// its tab stays.
+	got := awaitRoster(t, f.d, f.d.WatchRoster(), "the killed row on the roster", func(r *frontendv1.RosterPush) bool {
+		return rosterRow(r, f.ws.GetId()) != nil
 	})
+	if row := rosterRow(got, f.ws.GetId()); row.GetFinished().GetFinished() {
+		t.Fatalf("the killed row = %v, want it open", row)
+	}
 }
 
 func TestHibernationParksAnIdleSessionAndRevivesOnPrompt(t *testing.T) {

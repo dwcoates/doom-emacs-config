@@ -379,9 +379,9 @@ type fakeDB struct {
 	placementChecks    []wsm.RegisterPlacement
 	// reopened records every Reopen, in order.
 	reopened []ids.WorkspaceID
-	// closures is every close record MarkClosed was handed, in order, per
+	// closures is every close record MarkFinished was handed, in order, per
 	// workspace.
-	closures map[ids.WorkspaceID][]wsm.Closure
+	closures map[ids.WorkspaceID][]wsm.Finish
 	// setClosedErr makes the closed-flag write fail, which the map cannot.
 	setClosedErr error
 	// noOpenChildrenErr is what RequireNoOpenChildren answers, and
@@ -410,6 +410,8 @@ type fakeDB struct {
 	// fake's own map cannot do either on its own.
 	forgetReport wsm.ForgetReport
 	forgetErr    error
+	// forgetErrFor fails Forget for the workspaces it names alone.
+	forgetErrFor map[ids.WorkspaceID]error
 	// forgottenRepositories is every repository ForgetRepository deleted, in
 	// order; forgetRepositoryErr makes it fail, deleting nothing.
 	// lateWorkspaces are workspace ids its report names beside the
@@ -418,7 +420,10 @@ type fakeDB struct {
 	forgottenRepositories []ids.RepoID
 	forgetRepositoryErr   error
 	lateWorkspaces        []ids.WorkspaceID
-	// owedNukes is every nuke OweNuke recorded, in order; oweNukeErr fails it.
+	// spaceLeads are space leads' ids its report names beside the listed
+	// workspaces, as deleted and as space leads: rows no listing carries.
+	spaceLeads []ids.WorkspaceID
+	// owedNukes is every nuke OwePurge recorded, in order; oweNukeErr fails it.
 	owedNukes  []ids.WorkspaceID
 	oweNukeErr error
 	// owedPlacements are the workspaces whose next prompt owes the placement
@@ -738,7 +743,7 @@ func newFakeDB() *fakeDB {
 		closedFlags: map[ids.WorkspaceID]bool{},
 		intakes:     map[ids.WorkspaceID]bool{},
 		intakeCards: map[ids.WorkspaceID]wsm.IntakeCard{},
-		closures:    map[ids.WorkspaceID][]wsm.Closure{},
+		closures:    map[ids.WorkspaceID][]wsm.Finish{},
 		priorities:  map[ids.WorkspaceID]*wsm.Priority{},
 		attention:   map[ids.WorkspaceID]bool{},
 		terminals:   map[ids.WorkspaceID]wsm.SessionTerminal{},
@@ -818,12 +823,12 @@ func (d *fakeDB) RegisterWorkspace(_ context.Context, dir string, facts wsm.Regi
 	// marks it, and a repository's lead is never born closed.
 	if wsm.IsMainWorktree(dir, facts.RepoDir) {
 		ws.Leads = wsm.SpaceRepository
-		if facts.Closure != nil || facts.Backlogged {
+		if facts.Finish != nil || facts.Backlogged {
 			return wsm.Workspace{}, false, fmt.Errorf("fake: workspace at %s leads its repository: %w", dir, wsm.ErrRepositoryLeadStaysOpen)
 		}
 	}
-	if facts.Closure != nil {
-		ws.Closed, ws.Closure = true, facts.Closure
+	if facts.Finish != nil {
+		ws.Finished, ws.Finish = true, facts.Finish
 	}
 	// BORN BACKLOGGED, BORN AN INTAKE, BORN PLACED, BORN WITH ITS ORIGINATOR,
 	// as the store's insert does.
@@ -927,7 +932,7 @@ func listedLeadKind(kind wsm.SpaceKind) bool {
 func (d *fakeDB) heldSpaceLeads() []wsm.Workspace {
 	var out []wsm.Workspace
 	for _, ws := range d.workspaces {
-		if !listedLeadKind(ws.Leads) && !ws.Closed {
+		if !listedLeadKind(ws.Leads) && !ws.Finished {
 			out = append(out, ws)
 		}
 	}
@@ -1356,8 +1361,8 @@ func (d *fakeDB) Lease(context.Context, ids.WorkspaceID) (wsm.Lease, bool, error
 	return *d.lease, true, nil
 }
 
-// RequestClose registers the fake's record's close request.
-func (d *fakeDB) RequestClose(_ context.Context, id ids.WorkspaceID, request wsm.CloseRequest) error {
+// RequestFinish registers the fake's record's close request.
+func (d *fakeDB) RequestFinish(_ context.Context, id ids.WorkspaceID, request wsm.FinishRequest) error {
 	if d.requestCloseErr != nil {
 		return d.requestCloseErr
 	}
@@ -1365,7 +1370,7 @@ func (d *fakeDB) RequestClose(_ context.Context, id ids.WorkspaceID, request wsm
 	if !ok {
 		return fmt.Errorf("fake: no such workspace %s: %w", id, wsm.ErrNotFound)
 	}
-	ws.CloseRequest = &request
+	ws.FinishRequest = &request
 	d.workspaces[id] = ws
 	if d.onRequestClose != nil {
 		d.onRequestClose()
@@ -1373,27 +1378,27 @@ func (d *fakeDB) RequestClose(_ context.Context, id ids.WorkspaceID, request wsm
 	return nil
 }
 
-// WithdrawCloseRequest clears the fake's request, answering whether one
+// WithdrawFinishRequest clears the fake's request, answering whether one
 // stood.
-func (d *fakeDB) WithdrawCloseRequest(_ context.Context, id ids.WorkspaceID) (bool, error) {
+func (d *fakeDB) WithdrawFinishRequest(_ context.Context, id ids.WorkspaceID) (bool, error) {
 	if d.withdrawCloseErr != nil {
 		return false, d.withdrawCloseErr
 	}
 	ws := d.workspaces[id]
-	stood := ws.CloseRequest != nil
-	ws.CloseRequest = nil
+	stood := ws.FinishRequest != nil
+	ws.FinishRequest = nil
 	d.workspaces[id] = ws
 	return stood, nil
 }
 
-// CloseRequests answers every open record whose request stands, sorted.
-func (d *fakeDB) CloseRequests(context.Context) ([]ids.WorkspaceID, error) {
+// FinishRequests answers every open record whose request stands, sorted.
+func (d *fakeDB) FinishRequests(context.Context) ([]ids.WorkspaceID, error) {
 	if d.closeRequestsErr != nil {
 		return nil, d.closeRequestsErr
 	}
 	var out []ids.WorkspaceID
 	for id, ws := range d.workspaces {
-		if ws.CloseRequest != nil && !ws.Closed {
+		if ws.FinishRequest != nil && !ws.Finished {
 			out = append(out, id)
 		}
 	}
@@ -1421,7 +1426,7 @@ func (d *fakeDB) CardAddressees(context.Context, wsm.IntakeCard) (wsm.CardAddres
 	return d.cardAddressees, d.cardAddresseesErr
 }
 
-func (d *fakeDB) MarkClosed(_ context.Context, id ids.WorkspaceID, closure wsm.Closure) error {
+func (d *fakeDB) MarkFinished(_ context.Context, id ids.WorkspaceID, closure wsm.Finish) error {
 	if d.setClosedErr != nil {
 		return d.setClosedErr
 	}
@@ -1430,8 +1435,8 @@ func (d *fakeDB) MarkClosed(_ context.Context, id ids.WorkspaceID, closure wsm.C
 	// The record reads closed from here on, as the store's does, so a
 	// roster read after the close carries it closed.
 	if ws, ok := d.workspaces[id]; ok {
-		ws.Closed = true
-		ws.CloseRequest = nil
+		ws.Finished = true
+		ws.FinishRequest = nil
 		d.workspaces[id] = ws
 	}
 	return nil
@@ -1446,7 +1451,7 @@ func (d *fakeDB) Reopen(_ context.Context, id ids.WorkspaceID, serving ids.Insta
 	d.reopenClaims = append(d.reopenClaims, servingClaim{ws: id, instance: serving})
 	// The record reads open from here on, as the store's does.
 	if ws, ok := d.workspaces[id]; ok {
-		ws.Closed = false
+		ws.Finished = false
 		d.workspaces[id] = ws
 	}
 	return nil
@@ -1605,7 +1610,7 @@ func (d *fakeDB) HideFamily(_ context.Context, root ids.WorkspaceID, at time.Tim
 	var members []ids.WorkspaceID
 	for _, id := range slices.Sorted(maps.Keys(d.workspaces)) {
 		ws := d.workspaces[id]
-		if id == root || ws.Closed || ws.Backlogged || !d.descends(id, root) {
+		if id == root || ws.Finished || ws.Backlogged || !d.descends(id, root) {
 			continue
 		}
 		stamped := at
@@ -1637,7 +1642,7 @@ func (d *fakeDB) ShowFamily(_ context.Context, root ids.WorkspaceID) ([]ids.Work
 	d.workspaces[root] = ws
 	var members []ids.WorkspaceID
 	for _, id := range slices.Sorted(maps.Keys(d.workspaces)) {
-		if d.backloggedWith[id] != root || d.workspaces[id].Closed {
+		if d.backloggedWith[id] != root || d.workspaces[id].Finished {
 			continue
 		}
 		member := d.workspaces[id]
@@ -1669,13 +1674,13 @@ func (d *fakeDB) SetPriority(_ context.Context, id ids.WorkspaceID, p *wsm.Prior
 	return nil
 }
 
-func (d *fakeDB) OweNuke(_ context.Context, id ids.WorkspaceID, at time.Time) error {
+func (d *fakeDB) OwePurge(_ context.Context, id ids.WorkspaceID, at time.Time) error {
 	if d.oweNukeErr != nil {
 		return d.oweNukeErr
 	}
 	d.owedNukes = append(d.owedNukes, id)
 	if ws, ok := d.workspaces[id]; ok {
-		ws.NukeOwedAt = &at
+		ws.PurgeOwedAt = &at
 		d.workspaces[id] = ws
 	}
 	return nil
@@ -1705,6 +1710,9 @@ func (d *fakeDB) Forget(_ context.Context, id ids.WorkspaceID) (wsm.ForgetReport
 	if d.forgetErr != nil {
 		return wsm.ForgetReport{}, d.forgetErr
 	}
+	if err := d.forgetErrFor[id]; err != nil {
+		return wsm.ForgetReport{}, err
+	}
 	d.forgotten = append(d.forgotten, id)
 	delete(d.workspaces, id)
 	return d.forgetReport, nil
@@ -1727,6 +1735,8 @@ func (d *fakeDB) ForgetRepository(_ context.Context, id ids.RepoID) (wsm.RetireR
 		}
 	}
 	report.Workspaces = append(report.Workspaces, d.lateWorkspaces...)
+	report.Workspaces = append(report.Workspaces, d.spaceLeads...)
+	report.SpaceLeads = slices.Sorted(slices.Values(d.spaceLeads))
 	slices.Sort(report.Workspaces)
 	d.repositories = slices.DeleteFunc(d.repositories, func(r wsm.Repository) bool { return r.ID == id })
 	d.forgottenRepositories = append(d.forgottenRepositories, id)
@@ -2297,6 +2307,10 @@ type fakeGit struct {
 	// removedClean records every RemoveCleanWorktree; removeCleanErr fails it.
 	removedClean   []nukedWorktree
 	removeCleanErr error
+	// removed records every RemoveWorktree (the forced removal); removeErr
+	// fails it.
+	removed   []nukedWorktree
+	removeErr error
 	// fastForwarded records every FastForward as "dir->commit";
 	// fastForwardErr fails it.
 	fastForwarded  []string
@@ -2349,6 +2363,14 @@ func (g *fakeGit) RemoveCleanWorktree(_ context.Context, repoDir, worktreeDir st
 		return g.removeCleanErr
 	}
 	g.removedClean = append(g.removedClean, nukedWorktree{RepoDir: repoDir, WorktreeDir: worktreeDir})
+	return nil
+}
+
+func (g *fakeGit) RemoveWorktree(_ context.Context, repoDir, worktreeDir string) error {
+	if g.removeErr != nil {
+		return g.removeErr
+	}
+	g.removed = append(g.removed, nukedWorktree{RepoDir: repoDir, WorktreeDir: worktreeDir})
 	return nil
 }
 
@@ -2632,6 +2654,19 @@ type fakeAccounts struct {
 	// does not care still gets a one-root machine.
 	roster    []account.Account
 	rosterErr error
+	// deletedProjects records every DeleteProject's directory, in order;
+	// deleteProjectErr fails it.
+	deletedProjects  []string
+	deleteProjectErr error
+}
+
+// DeleteProject records the directory whose transcripts were deleted.
+func (a *fakeAccounts) DeleteProject(_ context.Context, cwd string) error {
+	if a.deleteProjectErr != nil {
+		return a.deleteProjectErr
+	}
+	a.deletedProjects = append(a.deletedProjects, cwd)
+	return nil
 }
 
 type movedTranscript struct{ Path, ToConfigDir, WorkspaceDir string }
@@ -2837,6 +2872,9 @@ func (q *fakeQueue) SubmitSessionAct(_ context.Context, ws ids.WorkspaceID, act 
 type fakeMerge struct {
 	merge.Orchestrator
 
+	// finished records every OnWorkspaceFinished, in order.
+	finished []ids.WorkspaceID
+
 	// productionStanding and productionStandingErr answer
 	// ProductionStandings, and standingsReads counts its calls.
 	productionStanding    merge.ProductionStanding
@@ -2851,7 +2889,6 @@ type fakeMerge struct {
 	// queued reports the workspace's sync merge is queued, so OnInterrupt
 	// raises the merge-queue question.
 	queued bool
-	closed []ids.WorkspaceID
 	// backlogged are the workspaces OnBacklogged was told of, in order.
 	backlogged []ids.WorkspaceID
 	// linksChanged records every WorkspaceLinksChanged.
@@ -2959,10 +2996,6 @@ func (m *fakeMerge) Facts(ws ids.WorkspaceID) (footer.MergeFacts, bool) {
 func (m *fakeMerge) OnInterrupt(_ context.Context, ws ids.WorkspaceID) bool {
 	m.interrupted = append(m.interrupted, ws)
 	return m.queued
-}
-
-func (m *fakeMerge) OnWorkspaceClosed(_ context.Context, ws ids.WorkspaceID) {
-	m.closed = append(m.closed, ws)
 }
 
 // OnBacklogged records the backlogged workspace.
@@ -3287,7 +3320,7 @@ type fakeFooter struct {
 	mainAgents   []string
 	historyPages []int
 
-	closing      map[ids.WorkspaceID]*footer.CloseBlocked
+	closing      map[ids.WorkspaceID]*footer.FinishBlocked
 	closingSet   int
 	coldGates    map[ids.WorkspaceID]footer.ColdGate
 	interrupting map[ids.WorkspaceID]bool
@@ -3352,14 +3385,14 @@ func (f *fakeFooter) OnHistoryPage(_ ids.WorkspaceID, _ *conversationv1.AgentId,
 
 func newFakeFooter() *fakeFooter {
 	return &fakeFooter{
-		closing:      map[ids.WorkspaceID]*footer.CloseBlocked{},
+		closing:      map[ids.WorkspaceID]*footer.FinishBlocked{},
 		coldGates:    map[ids.WorkspaceID]footer.ColdGate{},
 		interrupting: map[ids.WorkspaceID]bool{},
 		startFailed:  map[ids.WorkspaceID]*footer.StartFailed{},
 	}
 }
 
-func (f *fakeFooter) SetClosing(ws ids.WorkspaceID, blocked *footer.CloseBlocked) {
+func (f *fakeFooter) SetFinishing(ws ids.WorkspaceID, blocked *footer.FinishBlocked) {
 	f.closing[ws] = blocked
 	f.closingSet++
 }
@@ -4481,9 +4514,9 @@ type fixture struct {
 	// turnEnds are the turn-end latches a create held for its requester's
 	// turn resumes on.
 	turnEnds *turnlatch.Latches
-	// standingCloses records every workspace a registered close request
+	// standingFinishes records every workspace a registered close request
 	// owed a judgment (CloseRequestReporter).
-	standingCloses *fakeStandingCloses
+	standingFinishes *fakeStandingFinishes
 	// recovered are the reporters answered for a held create's ops, by op.
 	recovered map[string]*recordingProgress
 	// recoveredMu guards recovered.
@@ -4609,38 +4642,38 @@ func newFixture(t *testing.T) *fixture {
 		db:            newFakeDB(),
 		// The main worktree is a REAL worktree directory: every registration
 		// of a linked worktree registers it first.
-		git:            &fakeGit{defaultBranch: "master", currentBranch: "feature", commonDir: "/repo", mainWorktree: worktreeDir(t), defaultOrigin: "git@github.com:ChessCom/fixture-repo.git"},
-		account:        &fakeAccounts{configDir: "/config"},
-		pullOwners:     pullrefs.Owners{},
-		queue:          newFakeQueue(),
-		merge:          newFakeMerge(),
-		rollout:        &fakeRollout{done: make(chan struct{}, 8)},
-		feed:           &fakeFeed{},
-		footer:         newFakeFooter(),
-		sidebar:        &fakeSidebar{},
-		health:         &fakeHealth{},
-		host:           &fakeHost{},
-		banners:        &fakeBanners{},
-		browser:        &fakeBrowser{},
-		configuration:  &unconfiguredtest.Recorder{},
-		hooks:          &fakeHookRunner{},
-		lifecycle:      &fakeLifecycle{},
-		stateDir:       t.TempDir(),
-		follows:        &fakeWatcherFollows{},
-		fleet:          newFakeSessions(),
-		threads:        &fakeThreadGraphs{},
-		shim:           &fakeShim{},
-		owner:          &fakeOwnership{standing: StandingOwned},
-		cards:          newFakeCards(),
-		summaries:      &fakeSummaries{},
-		log:            newFakeSurfaces(),
-		headless:       &fakeHeadless{answers: []headlessAnswer{{text: FixtureMintedName}}},
-		network:        newFakeNetwork(),
-		turnEnds:       turnlatch.New(),
-		standingCloses: &fakeStandingCloses{},
-		recovered:      map[string]*recordingProgress{},
-		briefs:         map[string]prompts.Prompt{},
-		derived:        &fakeDerived{},
+		git:              &fakeGit{defaultBranch: "master", currentBranch: "feature", commonDir: "/repo", mainWorktree: worktreeDir(t), defaultOrigin: "git@github.com:ChessCom/fixture-repo.git"},
+		account:          &fakeAccounts{configDir: "/config"},
+		pullOwners:       pullrefs.Owners{},
+		queue:            newFakeQueue(),
+		merge:            newFakeMerge(),
+		rollout:          &fakeRollout{done: make(chan struct{}, 8)},
+		feed:             &fakeFeed{},
+		footer:           newFakeFooter(),
+		sidebar:          &fakeSidebar{},
+		health:           &fakeHealth{},
+		host:             &fakeHost{},
+		banners:          &fakeBanners{},
+		browser:          &fakeBrowser{},
+		configuration:    &unconfiguredtest.Recorder{},
+		hooks:            &fakeHookRunner{},
+		lifecycle:        &fakeLifecycle{},
+		stateDir:         t.TempDir(),
+		follows:          &fakeWatcherFollows{},
+		fleet:            newFakeSessions(),
+		threads:          &fakeThreadGraphs{},
+		shim:             &fakeShim{},
+		owner:            &fakeOwnership{standing: StandingOwned},
+		cards:            newFakeCards(),
+		summaries:        &fakeSummaries{},
+		log:              newFakeSurfaces(),
+		headless:         &fakeHeadless{answers: []headlessAnswer{{text: FixtureMintedName}}},
+		network:          newFakeNetwork(),
+		turnEnds:         turnlatch.New(),
+		standingFinishes: &fakeStandingFinishes{},
+		recovered:        map[string]*recordingProgress{},
+		briefs:           map[string]prompts.Prompt{},
+		derived:          &fakeDerived{},
 	}
 	f.queue.db = f.db
 	f.fleet.db = f.db
@@ -4666,12 +4699,12 @@ func newFixture(t *testing.T) *fixture {
 	t.Cleanup(endLife)
 	f.life = life
 	verbs, err := New(Deps{
-		OwedWorktrees:  f.owedWorktrees,
-		Instance:       fixtureInstance,
-		Network:        f.network,
-		TurnEnds:       f.turnEnds,
-		StandingCloses: f.standingCloses,
-		Lifetime:       life,
+		OwedWorktrees:    f.owedWorktrees,
+		Instance:         fixtureInstance,
+		Network:          f.network,
+		TurnEnds:         f.turnEnds,
+		StandingFinishes: f.standingFinishes,
+		Lifetime:         life,
 		CreateProgressFor: func(opID string) CreateProgress {
 			f.recoveredMu.Lock()
 			defer f.recoveredMu.Unlock()
@@ -5403,7 +5436,7 @@ func (f *fakeDB) OpenChildren(_ context.Context, parent ids.WorkspaceID) ([]wsm.
 	}
 	var children []wsm.Workspace
 	for _, ws := range f.workspaces {
-		if ws.Parent != nil && *ws.Parent == parent && ws.ID != parent && !ws.Closed {
+		if ws.Parent != nil && *ws.Parent == parent && ws.ID != parent && !ws.Finished {
 			children = append(children, ws)
 		}
 	}
@@ -5489,7 +5522,7 @@ var errOpenChildren = &wsm.HasOpenChildrenError{
 }
 
 // errParentNotOpen is a family rule refusing a child of a closed parent.
-var errParentNotOpen = &wsm.ParentNotOpenError{Parent: wsm.FamilyRef{ID: "parent", Dir: "/w/parent"}, State: wsm.ParentClosed}
+var errParentNotOpen = &wsm.ParentNotOpenError{Parent: wsm.FamilyRef{ID: "parent", Dir: "/w/parent"}, State: wsm.ParentFinished}
 
 // requireFamilyAnswer fails unless ERR is WANT, recorded under OPERATION at
 // INFO and never at ERROR: a family refusal is an answer, not a failure.
@@ -5966,12 +5999,12 @@ func (a *fakeAccounts) MoveProject(_ context.Context, from, to string) error {
 	return nil
 }
 
-// fakeStandingCloses records each workspace whose standing close request was
+// fakeStandingFinishes records each workspace whose standing close request was
 // owed a judgment.
-type fakeStandingCloses struct{ reconsidered []ids.WorkspaceID }
+type fakeStandingFinishes struct{ reconsidered []ids.WorkspaceID }
 
 // Reconsider implements CloseRequestReporter.
-func (f *fakeStandingCloses) Reconsider(ws ids.WorkspaceID) {
+func (f *fakeStandingFinishes) Reconsider(ws ids.WorkspaceID) {
 	f.reconsidered = append(f.reconsidered, ws)
 }
 
@@ -6016,4 +6049,9 @@ func (d *fakeDB) SetTreeWrapColumns(_ context.Context, id ids.WorkspaceID, colum
 	}
 	d.treeWrap[id] = *columns
 	return nil
+}
+
+// OnWorkspaceFinished records the finish the merge queue is told of.
+func (m *fakeMerge) OnWorkspaceFinished(_ context.Context, ws ids.WorkspaceID) {
+	m.finished = append(m.finished, ws)
 }

@@ -124,8 +124,8 @@ func TestRegisterLandsWorkspacesOnPlaces(t *testing.T) {
 			for _, ws := range tc.given {
 				registered := registerIn(t, s, repoDir, ws.name, ws.priority)
 				if ws.closed {
-					if err := s.MarkClosed(context.Background(), registered.ID, Closure{At: time.Now(), By: CloseByUser}); err != nil {
-						t.Fatalf("MarkClosed: %v", err)
+					if err := s.MarkFinished(context.Background(), registered.ID, Finish{At: time.Now(), By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
+						t.Fatalf("MarkFinished: %v", err)
 					}
 				}
 			}
@@ -344,8 +344,8 @@ func TestReopeningAClosedWorkspaceRestoresItsPlace(t *testing.T) {
 	registerIn(t, s, repoDir, "a", nil)
 	b := registerIn(t, s, repoDir, "b", nil)
 	registerIn(t, s, repoDir, "c", nil)
-	if err := s.MarkClosed(context.Background(), b.ID, Closure{At: time.Now(), By: CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := s.MarkFinished(context.Background(), b.ID, Finish{At: time.Now(), By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 	registerIn(t, s, repoDir, "d", nil)
 	before := orderedNames(t, s)

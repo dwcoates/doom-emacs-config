@@ -20,8 +20,6 @@ import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { CreateWorkspaceError, CreateWorkspaceWaitingForNetwork, CreateWorkspaceWaitingForRequesterTurn } from "./endpoint_create_workspace_pb";
 import { file_agentrepl_v1_endpoint_create_workspace } from "./endpoint_create_workspace_pb";
-import type { NukeWorkspaceError } from "./endpoint_nuke_workspace_pb";
-import { file_agentrepl_v1_endpoint_nuke_workspace } from "./endpoint_nuke_workspace_pb";
 import type { WorkspaceRef } from "../../workspace/v1/workspace_pb";
 import { file_workspace_v1_workspace } from "../../workspace/v1/workspace_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -30,7 +28,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/workspace_mutation_progress.proto.
  */
 export const file_agentrepl_v1_workspace_mutation_progress: GenFile = /*@__PURE__*/
-  fileDesc("Ci5hZ2VudHJlcGwvdjEvd29ya3NwYWNlX211dGF0aW9uX3Byb2dyZXNzLnByb3RvEgxhZ2VudHJlcGwudjEiiwIKGVdvcmtzcGFjZU11dGF0aW9uUHJvZ3Jlc3MSDQoFb3BfaWQYASABKAkSNwoGY3JlYXRlGAIgASgLMiUuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUNyZWF0ZVByb2dyZXNzSAASMwoEb3BlbhgDIAEoCzIjLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VPcGVuUHJvZ3Jlc3NIABIzCgRraWxsGAQgASgLMiMuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUtpbGxQcm9ncmVzc0gAEjMKBG51a2UYBSABKAsyIy5hZ2VudHJlcGwudjEuV29ya3NwYWNlTnVrZVByb2dyZXNzSABCBwoFZXZlbnQijwEKFVdvcmtzcGFjZUtpbGxQcm9ncmVzcxI5CglzdWNjZWVkZWQYASABKAsyJC5hZ2VudHJlcGwudjEuV29ya3NwYWNlS2lsbFN1Y2NlZWRlZEgAEjMKBmZhaWxlZBgCIAEoCzIhLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VLaWxsRmFpbGVkSABCBgoEc3RlcCIYChZXb3Jrc3BhY2VLaWxsU3VjY2VlZGVkIicKE1dvcmtzcGFjZUtpbGxGYWlsZWQSEAoIaW50ZXJuYWwYASABKAkijwEKFVdvcmtzcGFjZU51a2VQcm9ncmVzcxI5CglzdWNjZWVkZWQYASABKAsyJC5hZ2VudHJlcGwudjEuV29ya3NwYWNlTnVrZVN1Y2NlZWRlZEgAEjMKBmZhaWxlZBgCIAEoCzIhLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VOdWtlRmFpbGVkSABCBgoEc3RlcCIYChZXb3Jrc3BhY2VOdWtlU3VjY2VlZGVkImcKE1dvcmtzcGFjZU51a2VGYWlsZWQSMwoHcmVmdXNhbBgBIAEoCzIgLmFnZW50cmVwbC52MS5OdWtlV29ya3NwYWNlRXJyb3JIABISCghpbnRlcm5hbBgCIAEoCUgAQgcKBWNhdXNlIl0KFVdvcmtzcGFjZU9wZW5Qcm9ncmVzcxI3Cg1lbnRlcmVkX3N0YWdlGAIgASgLMiAuYWdlbnRyZXBsLnYxLldvcmtzcGFjZU9wZW5TdGFnZUoECAEQAlIFc3RhZ2UirgMKEldvcmtzcGFjZU9wZW5TdGFnZRJNChFjaGVja2luZ193b3JrdHJlZRgBIAEoCzIwLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VPcGVuU3RhZ2VDaGVja2luZ1dvcmt0cmVlSAASSwoQc3RhcnRpbmdfc2Vzc2lvbhgCIAEoCzIvLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VPcGVuU3RhZ2VTdGFydGluZ1Nlc3Npb25IABJJCg9jbGVhcmluZ19jbG9zZWQYBCABKAsyLi5hZ2VudHJlcGwudjEuV29ya3NwYWNlT3BlblN0YWdlQ2xlYXJpbmdDbG9zZWRIABJHCg5jaGVja2luZ19idWlsZBgFIAEoCzItLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VPcGVuU3RhZ2VDaGVja2luZ0J1aWxkSAASTwoScmVzdG9yaW5nX3dvcmt0cmVlGAYgASgLMjEuYWdlbnRyZXBsLnYxLldvcmtzcGFjZU9wZW5TdGFnZVJlc3RvcmluZ1dvcmt0cmVlSABCBwoFc3RhZ2VKBAgDEARSCHJldml2aW5nIiQKIldvcmtzcGFjZU9wZW5TdGFnZUNoZWNraW5nV29ya3RyZWUiIwohV29ya3NwYWNlT3BlblN0YWdlU3RhcnRpbmdTZXNzaW9uIiIKIFdvcmtzcGFjZU9wZW5TdGFnZUNsZWFyaW5nQ2xvc2VkIiEKH1dvcmtzcGFjZU9wZW5TdGFnZUNoZWNraW5nQnVpbGQiJQojV29ya3NwYWNlT3BlblN0YWdlUmVzdG9yaW5nV29ya3RyZWUiigMKF1dvcmtzcGFjZUNyZWF0ZVByb2dyZXNzEjsKDWVudGVyZWRfc3RhZ2UYBCABKAsyIi5hZ2VudHJlcGwudjEuV29ya3NwYWNlQ3JlYXRlU3RhZ2VIABI7CglzdWNjZWVkZWQYAiABKAsyJi5hZ2VudHJlcGwudjEuV29ya3NwYWNlQ3JlYXRlU3VjY2VlZGVkSAASNQoGZmFpbGVkGAMgASgLMiMuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUNyZWF0ZUZhaWxlZEgAEk0KE3dhaXRpbmdfZm9yX25ldHdvcmsYBSABKAsyLi5hZ2VudHJlcGwudjEuQ3JlYXRlV29ya3NwYWNlV2FpdGluZ0Zvck5ldHdvcmtIABJaChp3YWl0aW5nX2Zvcl9yZXF1ZXN0ZXJfdHVybhgGIAEoCzI0LmFnZW50cmVwbC52MS5DcmVhdGVXb3Jrc3BhY2VXYWl0aW5nRm9yUmVxdWVzdGVyVHVybkgAQgYKBHN0ZXBKBAgBEAJSBXN0YWdlImsKFVdvcmtzcGFjZUNyZWF0ZUZhaWxlZBI1CgdyZWZ1c2FsGAEgASgLMiIuYWdlbnRyZXBsLnYxLkNyZWF0ZVdvcmtzcGFjZUVycm9ySAASEgoIaW50ZXJuYWwYAiABKAlIAEIHCgVjYXVzZSKIAgoUV29ya3NwYWNlQ3JlYXRlU3RhZ2USRwoNZGVyaXZpbmdfbmFtZRgBIAEoCzIuLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VDcmVhdGVTdGFnZURlcml2aW5nTmFtZUgAEk8KEWNyZWF0aW5nX3dvcmt0cmVlGAIgASgLMjIuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUNyZWF0ZVN0YWdlQ3JlYXRpbmdXb3JrdHJlZUgAEk0KEHN0YXJ0aW5nX3Nlc3Npb24YAyABKAsyMS5hZ2VudHJlcGwudjEuV29ya3NwYWNlQ3JlYXRlU3RhZ2VTdGFydGluZ1Nlc3Npb25IAEIHCgVzdGFnZSIiCiBXb3Jrc3BhY2VDcmVhdGVTdGFnZURlcml2aW5nTmFtZSImCiRXb3Jrc3BhY2VDcmVhdGVTdGFnZUNyZWF0aW5nV29ya3RyZWUiJQojV29ya3NwYWNlQ3JlYXRlU3RhZ2VTdGFydGluZ1Nlc3Npb24iVwoYV29ya3NwYWNlQ3JlYXRlU3VjY2VlZGVkEi0KCXdvcmtzcGFjZRgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSDAoEbmFtZRgCIAEoCUIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_agentrepl_v1_endpoint_create_workspace, file_agentrepl_v1_endpoint_nuke_workspace, file_workspace_v1_workspace]);
+  fileDesc("Ci5hZ2VudHJlcGwvdjEvd29ya3NwYWNlX211dGF0aW9uX3Byb2dyZXNzLnByb3RvEgxhZ2VudHJlcGwudjEi4gEKGVdvcmtzcGFjZU11dGF0aW9uUHJvZ3Jlc3MSDQoFb3BfaWQYASABKAkSNwoGY3JlYXRlGAIgASgLMiUuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUNyZWF0ZVByb2dyZXNzSAASMwoEb3BlbhgDIAEoCzIjLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VPcGVuUHJvZ3Jlc3NIABIzCgRraWxsGAQgASgLMiMuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUtpbGxQcm9ncmVzc0gAQgcKBWV2ZW50SgQIBRAGUgRudWtlIo8BChVXb3Jrc3BhY2VLaWxsUHJvZ3Jlc3MSOQoJc3VjY2VlZGVkGAEgASgLMiQuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUtpbGxTdWNjZWVkZWRIABIzCgZmYWlsZWQYAiABKAsyIS5hZ2VudHJlcGwudjEuV29ya3NwYWNlS2lsbEZhaWxlZEgAQgYKBHN0ZXAiGAoWV29ya3NwYWNlS2lsbFN1Y2NlZWRlZCInChNXb3Jrc3BhY2VLaWxsRmFpbGVkEhAKCGludGVybmFsGAEgASgJIl0KFVdvcmtzcGFjZU9wZW5Qcm9ncmVzcxI3Cg1lbnRlcmVkX3N0YWdlGAIgASgLMiAuYWdlbnRyZXBsLnYxLldvcmtzcGFjZU9wZW5TdGFnZUoECAEQAlIFc3RhZ2UisgMKEldvcmtzcGFjZU9wZW5TdGFnZRJNChFjaGVja2luZ193b3JrdHJlZRgBIAEoCzIwLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VPcGVuU3RhZ2VDaGVja2luZ1dvcmt0cmVlSAASSwoQc3RhcnRpbmdfc2Vzc2lvbhgCIAEoCzIvLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VPcGVuU3RhZ2VTdGFydGluZ1Nlc3Npb25IABJNChFjbGVhcmluZ19maW5pc2hlZBgEIAEoCzIwLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VPcGVuU3RhZ2VDbGVhcmluZ0ZpbmlzaGVkSAASRwoOY2hlY2tpbmdfYnVpbGQYBSABKAsyLS5hZ2VudHJlcGwudjEuV29ya3NwYWNlT3BlblN0YWdlQ2hlY2tpbmdCdWlsZEgAEk8KEnJlc3RvcmluZ193b3JrdHJlZRgGIAEoCzIxLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VPcGVuU3RhZ2VSZXN0b3JpbmdXb3JrdHJlZUgAQgcKBXN0YWdlSgQIAxAEUghyZXZpdmluZyIkCiJXb3Jrc3BhY2VPcGVuU3RhZ2VDaGVja2luZ1dvcmt0cmVlIiMKIVdvcmtzcGFjZU9wZW5TdGFnZVN0YXJ0aW5nU2Vzc2lvbiIkCiJXb3Jrc3BhY2VPcGVuU3RhZ2VDbGVhcmluZ0ZpbmlzaGVkIiEKH1dvcmtzcGFjZU9wZW5TdGFnZUNoZWNraW5nQnVpbGQiJQojV29ya3NwYWNlT3BlblN0YWdlUmVzdG9yaW5nV29ya3RyZWUiigMKF1dvcmtzcGFjZUNyZWF0ZVByb2dyZXNzEjsKDWVudGVyZWRfc3RhZ2UYBCABKAsyIi5hZ2VudHJlcGwudjEuV29ya3NwYWNlQ3JlYXRlU3RhZ2VIABI7CglzdWNjZWVkZWQYAiABKAsyJi5hZ2VudHJlcGwudjEuV29ya3NwYWNlQ3JlYXRlU3VjY2VlZGVkSAASNQoGZmFpbGVkGAMgASgLMiMuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUNyZWF0ZUZhaWxlZEgAEk0KE3dhaXRpbmdfZm9yX25ldHdvcmsYBSABKAsyLi5hZ2VudHJlcGwudjEuQ3JlYXRlV29ya3NwYWNlV2FpdGluZ0Zvck5ldHdvcmtIABJaChp3YWl0aW5nX2Zvcl9yZXF1ZXN0ZXJfdHVybhgGIAEoCzI0LmFnZW50cmVwbC52MS5DcmVhdGVXb3Jrc3BhY2VXYWl0aW5nRm9yUmVxdWVzdGVyVHVybkgAQgYKBHN0ZXBKBAgBEAJSBXN0YWdlImsKFVdvcmtzcGFjZUNyZWF0ZUZhaWxlZBI1CgdyZWZ1c2FsGAEgASgLMiIuYWdlbnRyZXBsLnYxLkNyZWF0ZVdvcmtzcGFjZUVycm9ySAASEgoIaW50ZXJuYWwYAiABKAlIAEIHCgVjYXVzZSKIAgoUV29ya3NwYWNlQ3JlYXRlU3RhZ2USRwoNZGVyaXZpbmdfbmFtZRgBIAEoCzIuLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VDcmVhdGVTdGFnZURlcml2aW5nTmFtZUgAEk8KEWNyZWF0aW5nX3dvcmt0cmVlGAIgASgLMjIuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUNyZWF0ZVN0YWdlQ3JlYXRpbmdXb3JrdHJlZUgAEk0KEHN0YXJ0aW5nX3Nlc3Npb24YAyABKAsyMS5hZ2VudHJlcGwudjEuV29ya3NwYWNlQ3JlYXRlU3RhZ2VTdGFydGluZ1Nlc3Npb25IAEIHCgVzdGFnZSIiCiBXb3Jrc3BhY2VDcmVhdGVTdGFnZURlcml2aW5nTmFtZSImCiRXb3Jrc3BhY2VDcmVhdGVTdGFnZUNyZWF0aW5nV29ya3RyZWUiJQojV29ya3NwYWNlQ3JlYXRlU3RhZ2VTdGFydGluZ1Nlc3Npb24iVwoYV29ya3NwYWNlQ3JlYXRlU3VjY2VlZGVkEi0KCXdvcmtzcGFjZRgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSDAoEbmFtZRgCIAEoCUIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_agentrepl_v1_endpoint_create_workspace, file_workspace_v1_workspace]);
 
 /**
  * One staged-progress push for one in-flight workspace mutation.
@@ -48,9 +46,6 @@ export type WorkspaceMutationProgress = Message<"agentrepl.v1.WorkspaceMutationP
   opId: string;
 
   /**
-   * THE ARM IS THE MUTATION. Each mutation kind owns its own progress shape,
-   * so a new mutation's stages never disturb another's.
-   *
    * @generated from oneof agentrepl.v1.WorkspaceMutationProgress.event
    */
   event: {
@@ -71,12 +66,6 @@ export type WorkspaceMutationProgress = Message<"agentrepl.v1.WorkspaceMutationP
      */
     value: WorkspaceKillProgress;
     case: "kill";
-  } | {
-    /**
-     * @generated from field: agentrepl.v1.WorkspaceNukeProgress nuke = 5;
-     */
-    value: WorkspaceNukeProgress;
-    case: "nuke";
   } | { case: undefined; value?: undefined };
 };
 
@@ -88,9 +77,9 @@ export const WorkspaceMutationProgressSchema: GenMessage<WorkspaceMutationProgre
   messageDesc(file_agentrepl_v1_workspace_mutation_progress, 0);
 
 /**
- * The END of a KillWorkspace answered `accepted`. The workspace was already
- * closed at the ack, so this carries only whether its session's teardown
- * finished. EXACTLY ONE is pushed per accepted kill.
+ * The END of a KillWorkspace answered `accepted`: whether its session's
+ * teardown finished. The workspace stays open either way. EXACTLY ONE is pushed
+ * per accepted kill.
  *
  * @generated from message agentrepl.v1.WorkspaceKillProgress
  */
@@ -108,7 +97,7 @@ export type WorkspaceKillProgress = Message<"agentrepl.v1.WorkspaceKillProgress"
     case: "succeeded";
   } | {
     /**
-     * The teardown failed. The workspace stays closed.
+     * The teardown failed.
      *
      * @generated from field: agentrepl.v1.WorkspaceKillFailed failed = 2;
      */
@@ -158,90 +147,6 @@ export const WorkspaceKillFailedSchema: GenMessage<WorkspaceKillFailed> = /*@__P
   messageDesc(file_agentrepl_v1_workspace_mutation_progress, 3);
 
 /**
- * The END of a NukeWorkspace answered `accepted`, as WorkspaceKillProgress is
- * a kill's. EXACTLY ONE is pushed per accepted nuke.
- *
- * @generated from message agentrepl.v1.WorkspaceNukeProgress
- */
-export type WorkspaceNukeProgress = Message<"agentrepl.v1.WorkspaceNukeProgress"> & {
-  /**
-   * @generated from oneof agentrepl.v1.WorkspaceNukeProgress.step
-   */
-  step: {
-    /**
-     * The session is dead, the worktree and branch are deleted, and the
-     * record is forgotten; the row leaves the roster.
-     *
-     * @generated from field: agentrepl.v1.WorkspaceNukeSucceeded succeeded = 1;
-     */
-    value: WorkspaceNukeSucceeded;
-    case: "succeeded";
-  } | {
-    /**
-     * The destruction failed. The workspace stays closed and recorded.
-     *
-     * @generated from field: agentrepl.v1.WorkspaceNukeFailed failed = 2;
-     */
-    value: WorkspaceNukeFailed;
-    case: "failed";
-  } | { case: undefined; value?: undefined };
-};
-
-/**
- * Describes the message agentrepl.v1.WorkspaceNukeProgress.
- * Use `create(WorkspaceNukeProgressSchema)` to create a new message.
- */
-export const WorkspaceNukeProgressSchema: GenMessage<WorkspaceNukeProgress> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 4);
-
-/**
- * @generated from message agentrepl.v1.WorkspaceNukeSucceeded
- */
-export type WorkspaceNukeSucceeded = Message<"agentrepl.v1.WorkspaceNukeSucceeded"> & {
-};
-
-/**
- * Describes the message agentrepl.v1.WorkspaceNukeSucceeded.
- * Use `create(WorkspaceNukeSucceededSchema)` to create a new message.
- */
-export const WorkspaceNukeSucceededSchema: GenMessage<WorkspaceNukeSucceeded> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 5);
-
-/**
- * @generated from message agentrepl.v1.WorkspaceNukeFailed
- */
-export type WorkspaceNukeFailed = Message<"agentrepl.v1.WorkspaceNukeFailed"> & {
-  /**
-   * @generated from oneof agentrepl.v1.WorkspaceNukeFailed.cause
-   */
-  cause: {
-    /**
-     * A typed refusal the synchronous form answers on `error`: after the
-     * ack, only `git_failed` can arrive here.
-     *
-     * @generated from field: agentrepl.v1.NukeWorkspaceError refusal = 1;
-     */
-    value: NukeWorkspaceError;
-    case: "refusal";
-  } | {
-    /**
-     * An internal failure; this is the human sentence a client shows.
-     *
-     * @generated from field: string internal = 2;
-     */
-    value: string;
-    case: "internal";
-  } | { case: undefined; value?: undefined };
-};
-
-/**
- * Describes the message agentrepl.v1.WorkspaceNukeFailed.
- * Use `create(WorkspaceNukeFailedSchema)` to create a new message.
- */
-export const WorkspaceNukeFailedSchema: GenMessage<WorkspaceNukeFailed> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 6);
-
-/**
  * The progress of one OpenWorkspace — a workspace being RESTORED rather than
  * made. THE TERMINAL OUTCOME IS NOT HERE: unlike a create, an open is answered
  * SYNCHRONOUSLY on its own rpc (OpenWorkspaceResponse), so the success and
@@ -266,7 +171,7 @@ export type WorkspaceOpenProgress = Message<"agentrepl.v1.WorkspaceOpenProgress"
  * Use `create(WorkspaceOpenProgressSchema)` to create a new message.
  */
 export const WorkspaceOpenProgressSchema: GenMessage<WorkspaceOpenProgress> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 7);
+  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 4);
 
 /**
  * The stages an open passes through while its rpc is in flight. Emitted only
@@ -309,13 +214,13 @@ export type WorkspaceOpenStage = Message<"agentrepl.v1.WorkspaceOpenStage"> & {
     /**
      * Tag 3 (`reviving`) is RETIRED: an open lifts no park, because it starts
      * no shim (owner ruling, 2026-10-28).
-     * The daemon is clearing the workspace's closed flag, which is what puts
+     * The daemon is clearing the workspace's finished flag, which is what puts
      * its row back among the open ones.
      *
-     * @generated from field: agentrepl.v1.WorkspaceOpenStageClearingClosed clearing_closed = 4;
+     * @generated from field: agentrepl.v1.WorkspaceOpenStageClearingFinished clearing_finished = 4;
      */
-    value: WorkspaceOpenStageClearingClosed;
-    case: "clearingClosed";
+    value: WorkspaceOpenStageClearingFinished;
+    case: "clearingFinished";
   } | {
     /**
      * The daemon is checking the shim against the deployed build and bouncing
@@ -343,7 +248,7 @@ export type WorkspaceOpenStage = Message<"agentrepl.v1.WorkspaceOpenStage"> & {
  * Use `create(WorkspaceOpenStageSchema)` to create a new message.
  */
 export const WorkspaceOpenStageSchema: GenMessage<WorkspaceOpenStage> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 8);
+  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 5);
 
 /**
  * The worktree check. It carries nothing: the arm being set is the whole fact.
@@ -358,7 +263,7 @@ export type WorkspaceOpenStageCheckingWorktree = Message<"agentrepl.v1.Workspace
  * Use `create(WorkspaceOpenStageCheckingWorktreeSchema)` to create a new message.
  */
 export const WorkspaceOpenStageCheckingWorktreeSchema: GenMessage<WorkspaceOpenStageCheckingWorktree> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 9);
+  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 6);
 
 /**
  * The session bring-up. It carries nothing: the arm being set is the whole
@@ -374,23 +279,23 @@ export type WorkspaceOpenStageStartingSession = Message<"agentrepl.v1.WorkspaceO
  * Use `create(WorkspaceOpenStageStartingSessionSchema)` to create a new message.
  */
 export const WorkspaceOpenStageStartingSessionSchema: GenMessage<WorkspaceOpenStageStartingSession> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 10);
+  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 7);
 
 /**
- * The closed-flag clear. It carries nothing: the arm being set is the whole
+ * The finished-flag clear. It carries nothing: the arm being set is the whole
  * fact.
  *
- * @generated from message agentrepl.v1.WorkspaceOpenStageClearingClosed
+ * @generated from message agentrepl.v1.WorkspaceOpenStageClearingFinished
  */
-export type WorkspaceOpenStageClearingClosed = Message<"agentrepl.v1.WorkspaceOpenStageClearingClosed"> & {
+export type WorkspaceOpenStageClearingFinished = Message<"agentrepl.v1.WorkspaceOpenStageClearingFinished"> & {
 };
 
 /**
- * Describes the message agentrepl.v1.WorkspaceOpenStageClearingClosed.
- * Use `create(WorkspaceOpenStageClearingClosedSchema)` to create a new message.
+ * Describes the message agentrepl.v1.WorkspaceOpenStageClearingFinished.
+ * Use `create(WorkspaceOpenStageClearingFinishedSchema)` to create a new message.
  */
-export const WorkspaceOpenStageClearingClosedSchema: GenMessage<WorkspaceOpenStageClearingClosed> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 11);
+export const WorkspaceOpenStageClearingFinishedSchema: GenMessage<WorkspaceOpenStageClearingFinished> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 8);
 
 /**
  * The build check. It carries nothing: the arm being set is the whole fact.
@@ -405,7 +310,7 @@ export type WorkspaceOpenStageCheckingBuild = Message<"agentrepl.v1.WorkspaceOpe
  * Use `create(WorkspaceOpenStageCheckingBuildSchema)` to create a new message.
  */
 export const WorkspaceOpenStageCheckingBuildSchema: GenMessage<WorkspaceOpenStageCheckingBuild> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 12);
+  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 9);
 
 /**
  * The worktree restore. It carries nothing: the arm being set is the whole
@@ -421,7 +326,7 @@ export type WorkspaceOpenStageRestoringWorktree = Message<"agentrepl.v1.Workspac
  * Use `create(WorkspaceOpenStageRestoringWorktreeSchema)` to create a new message.
  */
 export const WorkspaceOpenStageRestoringWorktreeSchema: GenMessage<WorkspaceOpenStageRestoringWorktree> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 13);
+  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 10);
 
 /**
  * The progress of one CreateWorkspace, from just after the ack to the terminal
@@ -503,7 +408,7 @@ export type WorkspaceCreateProgress = Message<"agentrepl.v1.WorkspaceCreateProgr
  * Use `create(WorkspaceCreateProgressSchema)` to create a new message.
  */
 export const WorkspaceCreateProgressSchema: GenMessage<WorkspaceCreateProgress> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 14);
+  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 11);
 
 /**
  * The terminal failure of a background create. THE ARM IS THE KIND OF FAILURE,
@@ -544,7 +449,7 @@ export type WorkspaceCreateFailed = Message<"agentrepl.v1.WorkspaceCreateFailed"
  * Use `create(WorkspaceCreateFailedSchema)` to create a new message.
  */
 export const WorkspaceCreateFailedSchema: GenMessage<WorkspaceCreateFailed> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 15);
+  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 12);
 
 /**
  * A stage a create passes through between the ack and its terminal outcome.
@@ -603,7 +508,7 @@ export type WorkspaceCreateStage = Message<"agentrepl.v1.WorkspaceCreateStage"> 
  * Use `create(WorkspaceCreateStageSchema)` to create a new message.
  */
 export const WorkspaceCreateStageSchema: GenMessage<WorkspaceCreateStage> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 16);
+  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 13);
 
 /**
  * The naming stage. It carries nothing: the arm being set is the whole fact.
@@ -618,7 +523,7 @@ export type WorkspaceCreateStageDerivingName = Message<"agentrepl.v1.WorkspaceCr
  * Use `create(WorkspaceCreateStageDerivingNameSchema)` to create a new message.
  */
 export const WorkspaceCreateStageDerivingNameSchema: GenMessage<WorkspaceCreateStageDerivingName> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 17);
+  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 14);
 
 /**
  * The worktree stage. It carries nothing: the arm being set is the whole fact.
@@ -633,7 +538,7 @@ export type WorkspaceCreateStageCreatingWorktree = Message<"agentrepl.v1.Workspa
  * Use `create(WorkspaceCreateStageCreatingWorktreeSchema)` to create a new message.
  */
 export const WorkspaceCreateStageCreatingWorktreeSchema: GenMessage<WorkspaceCreateStageCreatingWorktree> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 18);
+  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 15);
 
 /**
  * The session bring-up stage. It carries nothing: the arm being set is the
@@ -649,7 +554,7 @@ export type WorkspaceCreateStageStartingSession = Message<"agentrepl.v1.Workspac
  * Use `create(WorkspaceCreateStageStartingSessionSchema)` to create a new message.
  */
 export const WorkspaceCreateStageStartingSessionSchema: GenMessage<WorkspaceCreateStageStartingSession> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 19);
+  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 16);
 
 /**
  * The terminal success of a create, on the progress channel.
@@ -681,5 +586,5 @@ export type WorkspaceCreateSucceeded = Message<"agentrepl.v1.WorkspaceCreateSucc
  * Use `create(WorkspaceCreateSucceededSchema)` to create a new message.
  */
 export const WorkspaceCreateSucceededSchema: GenMessage<WorkspaceCreateSucceeded> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 20);
+  messageDesc(file_agentrepl_v1_workspace_mutation_progress, 17);
 

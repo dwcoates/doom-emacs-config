@@ -59,8 +59,8 @@ message CompactWorkspaceError {
     CompactWorkspaceUnknownWorkspace unknown_workspace = 1;
     // The echoed dir disagrees with the registry's dir for this id.
     CompactWorkspaceWorkspaceRefMismatch workspace_ref_mismatch = 2;
-    // The workspace is closed: no session runs to compact.
-    CompactWorkspaceClosed closed = 3;
+    // The workspace is finished: no session runs to compact.
+    CompactWorkspaceFinished finished = 3;
     // The workspace has no session to submit to.
     CompactWorkspaceNoSession no_session = 5;
     // The session is parked at its cold gate. Compacting there is passing
@@ -75,6 +75,6 @@ message CompactWorkspaceWorkspaceRefMismatch {
   // The dir the registry holds for this id.
   string registry_dir = 1;
 }
-message CompactWorkspaceClosed {}
+message CompactWorkspaceFinished {}
 message CompactWorkspaceNoSession {}
 message CompactWorkspaceColdGate {}

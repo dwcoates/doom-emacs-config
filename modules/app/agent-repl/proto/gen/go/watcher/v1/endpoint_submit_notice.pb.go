@@ -693,7 +693,7 @@ type SubmitNoticeError struct {
 	// Types that are valid to be assigned to Cause:
 	//
 	//	*SubmitNoticeError_UnknownWorkspace
-	//	*SubmitNoticeError_WorkspaceClosed
+	//	*SubmitNoticeError_WorkspaceFinished
 	Cause         isSubmitNoticeError_Cause `protobuf_oneof:"cause"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -745,10 +745,10 @@ func (x *SubmitNoticeError) GetUnknownWorkspace() *SubmitNoticeUnknownWorkspace 
 	return nil
 }
 
-func (x *SubmitNoticeError) GetWorkspaceClosed() *SubmitNoticeWorkspaceClosed {
+func (x *SubmitNoticeError) GetWorkspaceFinished() *SubmitNoticeWorkspaceFinished {
 	if x != nil {
-		if x, ok := x.Cause.(*SubmitNoticeError_WorkspaceClosed); ok {
-			return x.WorkspaceClosed
+		if x, ok := x.Cause.(*SubmitNoticeError_WorkspaceFinished); ok {
+			return x.WorkspaceFinished
 		}
 	}
 	return nil
@@ -763,15 +763,15 @@ type SubmitNoticeError_UnknownWorkspace struct {
 	UnknownWorkspace *SubmitNoticeUnknownWorkspace `protobuf:"bytes,1,opt,name=unknown_workspace,json=unknownWorkspace,proto3,oneof"`
 }
 
-type SubmitNoticeError_WorkspaceClosed struct {
-	// The workspace is closed and runs no agent to tell: the notice is
-	// dropped, and the close has already ended the subscription.
-	WorkspaceClosed *SubmitNoticeWorkspaceClosed `protobuf:"bytes,2,opt,name=workspace_closed,json=workspaceClosed,proto3,oneof"`
+type SubmitNoticeError_WorkspaceFinished struct {
+	// The workspace is finished and runs no agent to tell: the notice is
+	// dropped, and the finish has already ended the subscription.
+	WorkspaceFinished *SubmitNoticeWorkspaceFinished `protobuf:"bytes,2,opt,name=workspace_finished,json=workspaceFinished,proto3,oneof"`
 }
 
 func (*SubmitNoticeError_UnknownWorkspace) isSubmitNoticeError_Cause() {}
 
-func (*SubmitNoticeError_WorkspaceClosed) isSubmitNoticeError_Cause() {}
+func (*SubmitNoticeError_WorkspaceFinished) isSubmitNoticeError_Cause() {}
 
 // The workspace is unknown. DELIBERATELY EMPTY.
 type SubmitNoticeUnknownWorkspace struct {
@@ -810,27 +810,27 @@ func (*SubmitNoticeUnknownWorkspace) Descriptor() ([]byte, []int) {
 	return file_watcher_v1_endpoint_submit_notice_proto_rawDescGZIP(), []int{12}
 }
 
-// The workspace is closed. DELIBERATELY EMPTY.
-type SubmitNoticeWorkspaceClosed struct {
+// The workspace is finished. DELIBERATELY EMPTY.
+type SubmitNoticeWorkspaceFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SubmitNoticeWorkspaceClosed) Reset() {
-	*x = SubmitNoticeWorkspaceClosed{}
+func (x *SubmitNoticeWorkspaceFinished) Reset() {
+	*x = SubmitNoticeWorkspaceFinished{}
 	mi := &file_watcher_v1_endpoint_submit_notice_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SubmitNoticeWorkspaceClosed) String() string {
+func (x *SubmitNoticeWorkspaceFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SubmitNoticeWorkspaceClosed) ProtoMessage() {}
+func (*SubmitNoticeWorkspaceFinished) ProtoMessage() {}
 
-func (x *SubmitNoticeWorkspaceClosed) ProtoReflect() protoreflect.Message {
+func (x *SubmitNoticeWorkspaceFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_watcher_v1_endpoint_submit_notice_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -842,8 +842,8 @@ func (x *SubmitNoticeWorkspaceClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SubmitNoticeWorkspaceClosed.ProtoReflect.Descriptor instead.
-func (*SubmitNoticeWorkspaceClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use SubmitNoticeWorkspaceFinished.ProtoReflect.Descriptor instead.
+func (*SubmitNoticeWorkspaceFinished) Descriptor() ([]byte, []int) {
 	return file_watcher_v1_endpoint_submit_notice_proto_rawDescGZIP(), []int{13}
 }
 
@@ -882,13 +882,13 @@ const file_watcher_v1_endpoint_submit_notice_proto_rawDesc = "" +
 	"\x05error\x18\x02 \x01(\v2\x1d.watcher.v1.SubmitNoticeErrorH\x00R\x05errorB\b\n" +
 	"\x06result\")\n" +
 	"\x13SubmitNoticeSuccess\x12\x12\n" +
-	"\x04turn\x18\x01 \x01(\tR\x04turn\"\xcb\x01\n" +
+	"\x04turn\x18\x01 \x01(\tR\x04turn\"\xd1\x01\n" +
 	"\x11SubmitNoticeError\x12W\n" +
-	"\x11unknown_workspace\x18\x01 \x01(\v2(.watcher.v1.SubmitNoticeUnknownWorkspaceH\x00R\x10unknownWorkspace\x12T\n" +
-	"\x10workspace_closed\x18\x02 \x01(\v2'.watcher.v1.SubmitNoticeWorkspaceClosedH\x00R\x0fworkspaceClosedB\a\n" +
+	"\x11unknown_workspace\x18\x01 \x01(\v2(.watcher.v1.SubmitNoticeUnknownWorkspaceH\x00R\x10unknownWorkspace\x12Z\n" +
+	"\x12workspace_finished\x18\x02 \x01(\v2).watcher.v1.SubmitNoticeWorkspaceFinishedH\x00R\x11workspaceFinishedB\a\n" +
 	"\x05cause\"\x1e\n" +
-	"\x1cSubmitNoticeUnknownWorkspace\"\x1d\n" +
-	"\x1bSubmitNoticeWorkspaceClosedB&Z$agentrepl/proto/watcher/v1;watcherv1b\x06proto3"
+	"\x1cSubmitNoticeUnknownWorkspace\"\x1f\n" +
+	"\x1dSubmitNoticeWorkspaceFinishedB&Z$agentrepl/proto/watcher/v1;watcherv1b\x06proto3"
 
 var (
 	file_watcher_v1_endpoint_submit_notice_proto_rawDescOnce sync.Once
@@ -917,7 +917,7 @@ var file_watcher_v1_endpoint_submit_notice_proto_goTypes = []any{
 	(*SubmitNoticeSuccess)(nil),               // 10: watcher.v1.SubmitNoticeSuccess
 	(*SubmitNoticeError)(nil),                 // 11: watcher.v1.SubmitNoticeError
 	(*SubmitNoticeUnknownWorkspace)(nil),      // 12: watcher.v1.SubmitNoticeUnknownWorkspace
-	(*SubmitNoticeWorkspaceClosed)(nil),       // 13: watcher.v1.SubmitNoticeWorkspaceClosed
+	(*SubmitNoticeWorkspaceFinished)(nil),     // 13: watcher.v1.SubmitNoticeWorkspaceFinished
 	(*WatcherRequestId)(nil),                  // 14: watcher.v1.WatcherRequestId
 	(*Workspace)(nil),                         // 15: watcher.v1.Workspace
 }
@@ -935,7 +935,7 @@ var file_watcher_v1_endpoint_submit_notice_proto_depIdxs = []int32{
 	10, // 10: watcher.v1.SubmitNoticeResponse.success:type_name -> watcher.v1.SubmitNoticeSuccess
 	11, // 11: watcher.v1.SubmitNoticeResponse.error:type_name -> watcher.v1.SubmitNoticeError
 	12, // 12: watcher.v1.SubmitNoticeError.unknown_workspace:type_name -> watcher.v1.SubmitNoticeUnknownWorkspace
-	13, // 13: watcher.v1.SubmitNoticeError.workspace_closed:type_name -> watcher.v1.SubmitNoticeWorkspaceClosed
+	13, // 13: watcher.v1.SubmitNoticeError.workspace_finished:type_name -> watcher.v1.SubmitNoticeWorkspaceFinished
 	14, // [14:14] is the sub-list for method output_type
 	14, // [14:14] is the sub-list for method input_type
 	14, // [14:14] is the sub-list for extension type_name
@@ -966,7 +966,7 @@ func file_watcher_v1_endpoint_submit_notice_proto_init() {
 	}
 	file_watcher_v1_endpoint_submit_notice_proto_msgTypes[11].OneofWrappers = []any{
 		(*SubmitNoticeError_UnknownWorkspace)(nil),
-		(*SubmitNoticeError_WorkspaceClosed)(nil),
+		(*SubmitNoticeError_WorkspaceFinished)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

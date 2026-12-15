@@ -429,7 +429,7 @@ func (c *controller) cycleDown(ctx context.Context, ws ids.WorkspaceID, beat tim
 			log.Error(op, "could not read whether the workspace has a merge queued; its stand-down is dropped", dlog.WithCause(fields, err))
 			return withheldSettled, CycleOutcome{Failed: true, Why: "could not read whether the workspace has a merge queued; its stand-down is dropped"}
 		}
-		if record.Closed && !queued {
+		if record.Finished && !queued {
 			log.Debug(op, "the workspace is closed; its cache's lapse stands it down", fields)
 			return withheldSettled, CycleOutcome{Why: "the workspace is closed; its cache's lapse stands it down"}
 		}

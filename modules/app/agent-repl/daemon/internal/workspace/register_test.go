@@ -622,7 +622,7 @@ func TestPublishRegistryClosesAWorkspaceWhoseDirectoryIsGone(t *testing.T) {
 	if !f.db.closedFlags[record.ID] {
 		t.Fatalf("workspace %v is still open; a directory that is gone must close the row", record.ID)
 	}
-	if closures := f.db.closures[record.ID]; len(closures) != 1 || closures[0].By != wsm.CloseByDaemon {
+	if closures := f.db.closures[record.ID]; len(closures) != 1 || closures[0].By != wsm.FinishByDaemon {
 		t.Fatalf("close records = %+v, want one by the daemon", closures)
 	}
 }
@@ -655,7 +655,7 @@ func TestPublishRegistryPushesTheMissingDirectoryRowAsClosed(t *testing.T) {
 			continue
 		}
 		found = true
-		if !ws.Closed {
+		if !ws.Finished {
 			t.Fatalf("the published row for %v is open; the roster must carry it closed", record.ID)
 		}
 	}
@@ -703,7 +703,7 @@ func TestRegisterReopensAClosedWorkspace(t *testing.T) {
 		t.Fatalf("first Register: %v", err)
 	}
 	closed := first
-	closed.Closed = true
+	closed.Finished = true
 	f.db.with(closed)
 
 	// Act.
@@ -714,7 +714,7 @@ func TestRegisterReopensAClosedWorkspace(t *testing.T) {
 
 	// Assert: the same workspace, re-opened through the registry's Reopen,
 	// which keeps its place on the bar.
-	if again.Closed {
+	if again.Finished {
 		t.Fatalf("Register answered workspace %v still closed; announcing a directory must re-open it", again.ID)
 	}
 	if again.ID != first.ID {
@@ -734,7 +734,7 @@ func TestRegisterReopenClaimsServingForThisDaemon(t *testing.T) {
 		t.Fatalf("first Register: %v", err)
 	}
 	closed := first
-	closed.Closed = true
+	closed.Finished = true
 	f.db.with(closed)
 
 	// Act.
@@ -761,7 +761,7 @@ func TestRegisterClearsTheClosedFlagOnTheRecord(t *testing.T) {
 		t.Fatalf("first Register: %v", err)
 	}
 	closed := first
-	closed.Closed = true
+	closed.Finished = true
 	f.db.with(closed)
 
 	// Act.
@@ -811,7 +811,7 @@ func TestRegisterSurfacesAFailedReopen(t *testing.T) {
 		t.Fatalf("first Register: %v", err)
 	}
 	closed := first
-	closed.Closed = true
+	closed.Finished = true
 	f.db.with(closed)
 	f.db.setClosedErr = errors.New("the registry is read-only")
 
@@ -1035,7 +1035,7 @@ func TestRegisterAnswersARefusedReopen(t *testing.T) {
 		t.Fatalf("first Register: %v", err)
 	}
 	closed := first
-	closed.Closed = true
+	closed.Finished = true
 	f.db.with(closed)
 	f.db.setClosedErr = errParentNotOpen
 
@@ -1101,8 +1101,8 @@ func TestTheEnsuredMainWorktreeIsItsRepositorysOpenLead(t *testing.T) {
 	if !ok {
 		t.Fatalf("no workspace is registered at the main worktree %s", f.git.mainWorktree)
 	}
-	if main.Closed || main.Closure != nil {
-		t.Fatalf("main worktree workspace = closed %v closure %+v, want it open: a repository's lead is never closed", main.Closed, main.Closure)
+	if main.Finished || main.Finish != nil {
+		t.Fatalf("main worktree workspace = closed %v closure %+v, want it open: a repository's lead is never closed", main.Finished, main.Finish)
 	}
 }
 
@@ -1157,7 +1157,7 @@ func TestAnAlreadyRegisteredMainWorktreeIsLeftAsItStands(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange.
 			f := newFixture(t)
-			main := wsm.Workspace{ID: "ws-main", Dir: f.git.mainWorktree, Repo: "repo-1", Closed: tt.closed}
+			main := wsm.Workspace{ID: "ws-main", Dir: f.git.mainWorktree, Repo: "repo-1", Finished: tt.closed}
 			// The row's repository is held, as the schema's foreign key
 			// requires of every workspace row.
 			f.db.repositories = append(f.db.repositories, wsm.Repository{ID: "repo-1", Dir: f.git.mainWorktree})
@@ -1190,8 +1190,8 @@ func TestRegisteringTheMainWorktreeItselfRegistersItOnce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Register: %v", err)
 	}
-	if len(f.db.registered) != 1 || record.Closed {
-		t.Fatalf("registrations = %+v, closed = %v; want the main worktree registered once, open", f.db.registered, record.Closed)
+	if len(f.db.registered) != 1 || record.Finished {
+		t.Fatalf("registrations = %+v, closed = %v; want the main worktree registered once, open", f.db.registered, record.Finished)
 	}
 }
 
@@ -1199,11 +1199,11 @@ func TestABornClosedRegistrationOfAClosedRowReopensNothing(t *testing.T) {
 	// Arrange: the row appeared between the lookup and the registration.
 	f := newFixture(t)
 	f.db.repositories = append(f.db.repositories, wsm.Repository{ID: "repo-1", Dir: f.git.mainWorktree})
-	f.db.with(wsm.Workspace{ID: "ws-main", Dir: f.git.mainWorktree, Repo: "repo-1", Closed: true})
+	f.db.with(wsm.Workspace{ID: "ws-main", Dir: f.git.mainWorktree, Repo: "repo-1", Finished: true})
 
 	// Act.
 	_, _, err := f.verbs.(*verbs).register(context.Background(), f.git.mainWorktree, wsm.RegisterFacts{
-		RepoDir: f.git.mainWorktree, Closure: &wsm.Closure{At: time.Unix(1, 0), By: wsm.CloseByDaemon},
+		RepoDir: f.git.mainWorktree, Finish: &wsm.Finish{At: time.Unix(1, 0), By: wsm.FinishByDaemon, Outcome: wsm.OutcomeAbandoned},
 	})
 
 	// Assert.
@@ -1289,7 +1289,7 @@ func TestEnsureMainWorktreesRegistersEveryMissingOneAsItsOpenLead(t *testing.T) 
 	if len(f.db.registered) != 1 || f.db.registerDir != missing || f.db.registered[0].DefaultBranch != "trunk" {
 		t.Fatalf("registrations = %+v at %q, want the missing main worktree's alone", f.db.registered, f.db.registerDir)
 	}
-	if ws, _ := registeredAt(f, missing); ws.Closed {
+	if ws, _ := registeredAt(f, missing); ws.Finished {
 		t.Fatalf("the ensured main worktree is closed, want it open: a repository's lead is never closed")
 	}
 	if len(f.sidebar.registries) != 1 {
@@ -1592,7 +1592,7 @@ func TestReRegisteringAWorkspaceByItsStanding(t *testing.T) {
 			}
 			if tt.closed {
 				closed := record
-				closed.Closed = true
+				closed.Finished = true
 				f.db.with(closed)
 			}
 			before := claimsOf(f, record.ID)

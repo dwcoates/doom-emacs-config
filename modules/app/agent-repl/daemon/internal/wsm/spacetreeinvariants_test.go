@@ -202,7 +202,7 @@ func TestARepositorysWorkspacesGoChildrenFirst(t *testing.T) {
 	corrupt(t, s, `UPDATE workspaces SET parent_id = ?, parent_follows = 1 WHERE id = ?`, *f.id("top"), foreign.ID)
 	repo := f.byName["top"].Repo
 	for _, name := range []string{"leaf", "middle", "top"} {
-		closeWorkspaceBy(t, s, *f.id(name), CloseByDaemon)
+		closeWorkspaceBy(t, s, *f.id(name), FinishByDaemon)
 	}
 
 	// Act

@@ -45,8 +45,7 @@
  * KILLING THE WORKSPACE IS NOT A REMEDIATION EITHER (owner request,
  * 2026-10-17). The grey "kill workspace" button ending the row sends
  * `KillWorkspace` — the same forced session death the sidebar's Kill sends,
- * which leaves the worktree and branch standing — and answers nothing about the
- * gate.
+ * which leaves the workspace open — and answers nothing about the gate.
  *
  * EVERY COMPACT VALUE IS ECHOED FROM THE MENU. The summarizer is the served
  * `AgentModel` handed back whole; the scope is one of the served enum values.
@@ -708,7 +707,7 @@ function hideWorkspace(rc: RowContext, actions: HTMLElement, buttons: readonly C
 
 /**
  * Kill the workspace's session, and nothing else: the gate is not answered,
- * and the worktree and branch survive, as for every kill.
+ * and the workspace stays open, as for every kill.
  */
 function killWorkspace(rc: RowContext, actions: HTMLElement, buttons: readonly Control[]): Promise<void> {
   return workspaceVerbFromGate(rc, actions, buttons, {

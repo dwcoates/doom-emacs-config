@@ -66,10 +66,10 @@ func sayRepositoryLead(ws, doing string) string {
 	return fmt.Sprintf("%s is its repository's lead, which is never %s; fold the repository's section to put it away", ws, doing)
 }
 
-// sayCloseStands is the sentence a close that stands tells its caller: what
-// it waits on, that agent-repl closes WS once nothing blocks it, and how to
+// sayFinishStands is the sentence a finish that stands tells its caller: what
+// it waits on, that agent-repl finishes WS once nothing blocks it, and how to
 // withdraw it.
-func sayCloseStands(ws string, waits *agentreplv1.WorkspaceCloseWaits) string {
+func sayFinishStands(ws string, waits *agentreplv1.WorkspaceFinishWaits) string {
 	var on []string
 	if b := waits.GetBlocked(); b != nil {
 		on = append(on, b.GetSummary())
@@ -77,17 +77,17 @@ func sayCloseStands(ws string, waits *agentreplv1.WorkspaceCloseWaits) string {
 	if f := waits.GetOpenChildren(); f != nil {
 		on = append(on, fmt.Sprintf("%d open children and %d open workspaces landing into it", len(f.Children), len(f.LandingInto)))
 	}
-	return fmt.Sprintf("%s's close now stands, waiting on %s; agent-repl closes %s once nothing blocks it, unless it is withdrawn first with `agent-repld workspace close %s -cancel` (any prompt the user sends it withdraws it too)",
+	return fmt.Sprintf("%s's finish now stands, waiting on %s; agent-repl finishes %s once nothing blocks it, unless it is withdrawn first with `agent-repld workspace finished %s -cancel` (any prompt the user sends it withdraws it too)",
 		ws, strings.Join(on, "; and "), ws, ws)
 }
 
-// sayWithdrawn is the sentence a withdrawal of WS's standing close tells its
+// sayWithdrawn is the sentence a withdrawal of WS's standing finish tells its
 // caller.
-func sayWithdrawn(ws string, success *agentreplv1.WithdrawWorkspaceCloseSuccess) string {
+func sayWithdrawn(ws string, success *agentreplv1.WithdrawWorkspaceFinishSuccess) string {
 	if success.GetWithdrawn() != nil {
-		return fmt.Sprintf("withdrew %s's standing close; it stays open", ws)
+		return fmt.Sprintf("withdrew %s's standing finish; it stays open", ws)
 	}
-	return fmt.Sprintf("no close of %s stood, so nothing changed", ws)
+	return fmt.Sprintf("no finish of %s stood, so nothing changed", ws)
 }
 
 // sayParentNotOpen is the parent_not_open sentence, AGAIN being what to do
@@ -97,9 +97,9 @@ func sayParentNotOpen(e *agentreplv1.WorkspaceParentNotOpen, again string) (stri
 	switch e.GetState().(type) {
 	case *agentreplv1.WorkspaceParentNotOpen_Backlogged:
 		return fmt.Sprintf("the parent %s is backlogged; show it, then %s", parent, again), nil
-	case *agentreplv1.WorkspaceParentNotOpen_Closed:
+	case *agentreplv1.WorkspaceParentNotOpen_Finished:
 		return fmt.Sprintf("the parent %s is closed; reopen it, then %s", parent, again), nil
-	case *agentreplv1.WorkspaceParentNotOpen_Closing:
+	case *agentreplv1.WorkspaceParentNotOpen_Finishing:
 		return fmt.Sprintf("the parent %s closes once its queued merge lands, so it takes no open child", parent), nil
 	}
 	return "", undescribed("parent_not_open", e)

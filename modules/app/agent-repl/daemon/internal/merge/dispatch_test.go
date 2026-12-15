@@ -45,7 +45,7 @@ func withRemediation(t *testing.T, h *harness) {
 	t.Helper()
 	ctx := context.Background()
 	h.db.mu.Lock()
-	h.db.workspaces["ws-fixer"] = wsm.Workspace{ID: "ws-fixer", Name: "deploy-fixer", Repo: theRepository, Closed: true}
+	h.db.workspaces["ws-fixer"] = wsm.Workspace{ID: "ws-fixer", Name: "deploy-fixer", Repo: theRepository, Finished: true}
 	h.db.mu.Unlock()
 	if err := h.db.RecordMergeQueueLead(ctx, deployCheckKey(h), "ws-fixer"); err != nil {
 		t.Fatal(err)

@@ -546,9 +546,9 @@ const MOVE_SITES: MoveSite[] = [
     arrange: (h) => h.fake.setHeld(WORKSPACE_ID, heldSection({ items: [heldPromptItem()] })),
   },
   {
-    name: "CloseWorkspace (a sidebar verb)",
-    rpc: "closeWorkspace",
-    click: '[data-roster-row="ws-1"] [data-verb="close"]',
+    name: "FinishWorkspace (a sidebar verb)",
+    rpc: "finishWorkspace",
+    click: '[data-roster-row="ws-1"] [data-verb="finish"][data-outcome="delivered"]',
     arrange: (h) => h.fake.setRoster(roster({ rows: [rosterRow({ id: WORKSPACE_ID })] })),
   },
   {
@@ -660,10 +660,10 @@ describe("a transferring_away refusal adopted on this page's own build", () => {
   const refuseAsMoved = async (): Promise<void> => {
     harness = await startHarness();
     await harness.fake.awaitStream("watchFooter");
-    harness.fake.refuse("closeWorkspace", "transferringAway");
+    harness.fake.refuse("finishWorkspace", "transferringAway");
     harness.fake.setRoster(roster({ rows: [rosterRow({ id: WORKSPACE_ID })] }));
     await harness.settle();
-    await harness.click('[data-roster-row="ws-1"] [data-verb="close"]');
+    await harness.click('[data-roster-row="ws-1"] [data-verb="finish"][data-outcome="delivered"]');
     await harness.settle();
   };
 

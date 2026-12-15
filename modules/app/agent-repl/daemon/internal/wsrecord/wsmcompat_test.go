@@ -34,7 +34,7 @@ func TestTheReaderReadsWhatWsmWrites(t *testing.T) {
 	if err := db.SetMergedAt(ctx, ws.ID, merged, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.MarkClosed(ctx, ws.ID, wsm.Closure{At: merged.Add(time.Minute), By: wsm.CloseByMerge}); err != nil {
+	if err := db.MarkFinished(ctx, ws.ID, wsm.Finish{At: merged.Add(time.Minute), By: wsm.FinishByMerge, Outcome: wsm.OutcomeAbandoned}); err != nil {
 		t.Fatal(err)
 	}
 	wantWorkspaces, err := db.ListWorkspaces(ctx)
@@ -91,14 +91,14 @@ func TestTheReaderReadsWhatWsmWrites(t *testing.T) {
 		t.Fatalf("wsm listed no closed workspace %s", ws.ID)
 	}
 	if got.ID != want.ID || got.Repo != want.Repo || got.Dir != want.Dir || got.Name != want.Name || got.Branch != want.Branch ||
-		got.ParentBranch != want.ParentBranch || got.Closed != want.Closed || !got.CreatedAt.Equal(want.CreatedAt) {
+		got.ParentBranch != want.ParentBranch || got.Closed != want.Finished || !got.CreatedAt.Equal(want.CreatedAt) {
 		t.Errorf("read %+v, wsm %+v", got, want)
 	}
 	if got.MergedAt == nil || !got.MergedAt.Equal(*want.MergedAt) {
 		t.Errorf("read merged %v, wsm %v", got.MergedAt, want.MergedAt)
 	}
-	if got.Closure == nil || !got.Closure.At.Equal(want.Closure.At) || string(got.Closure.By) != string(want.Closure.By) {
-		t.Errorf("read closure %+v, wsm %+v", got.Closure, want.Closure)
+	if got.Closure == nil || !got.Closure.At.Equal(want.Finish.At) || string(got.Closure.By) != string(want.Finish.By) {
+		t.Errorf("read closure %+v, wsm %+v", got.Closure, want.Finish)
 	}
 	if got.LastTouched().At != want.LastTouched().At || got.LastTouched().Signal != want.LastTouched().Signal {
 		t.Errorf("LastTouched %+v, wsm %+v", got.LastTouched(), want.LastTouched())
@@ -112,10 +112,10 @@ func TestTheReaderReadsWhatWsmWrites(t *testing.T) {
 // TestTheCloseCausesAreWsms holds the respelled closed set to wsm's.
 func TestTheCloseCausesAreWsms(t *testing.T) {
 	for _, pair := range [][2]string{
-		{string(wsrecord.CloseByUser), string(wsm.CloseByUser)},
-		{string(wsrecord.CloseByAgent), string(wsm.CloseByAgent)},
-		{string(wsrecord.CloseByMerge), string(wsm.CloseByMerge)},
-		{string(wsrecord.CloseByDaemon), string(wsm.CloseByDaemon)},
+		{string(wsrecord.CloseByUser), string(wsm.FinishByUser)},
+		{string(wsrecord.CloseByAgent), string(wsm.FinishByAgent)},
+		{string(wsrecord.CloseByMerge), string(wsm.FinishByMerge)},
+		{string(wsrecord.CloseByDaemon), string(wsm.FinishByDaemon)},
 	} {
 		if pair[0] != pair[1] {
 			t.Errorf("wsrecord spells %q, wsm %q", pair[0], pair[1])

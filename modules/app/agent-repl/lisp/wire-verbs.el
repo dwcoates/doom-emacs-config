@@ -4,7 +4,7 @@
 
 ;; The protojson CODEC for the agentrepl.v1 WORKSPACE VERBS and DAEMON-ADMIN
 ;; verbs Emacs calls: CreateWorkspace, RegisterRepository, OpenWorkspace,
-;; CloseWorkspace, KillWorkspace, NukeWorkspace, FinishWorkspace,
+;; KillWorkspace, FinishWorkspace, WithdrawWorkspaceFinish,
 ;; RestartWorkspace, SetWorkspacePriority, SetWorkspaceBacklogged,
 ;; SwapWorkspaces, MoveWorkspace, SubmitPrompt, UpdateShutdownSchedule, Deploy,
 ;; UpdateMergeQueue, UpdateRemoteControlMode, DaemonHealth, SessionHealth
@@ -229,7 +229,7 @@ SUCCESS and ERROR are the two arms' use-site decoders."
 (defun agent-repl-wire-verbs--decode-accepting-result (message json success error accepted)
   "Decode MESSAGE's `result' oneof from JSON, with its option-B `accepted' arm.
 A verb whose request carries an op id is answered `accepted' in place of
-`success' (CreateWorkspace, KillWorkspace, NukeWorkspace): three arms, not
+`success' (CreateWorkspace, KillWorkspace): three arms, not
 the standard two.  SUCCESS, ERROR and ACCEPTED are the arms' decoders."
   (agent-repl-wire-verbs--check-keys message json '(success error accepted))
   (agent-repl-wire-verbs--decode-oneof
@@ -1196,12 +1196,17 @@ never an ownership conflict."
   "Decode OpenWorkspaceError's `brief_missing' cause arm from JSON."
   (agent-repl-wire-decode-open-workspace-brief-missing json))
 
+(defun agent-repl-wire-decode-open-workspace-error-purging (json)
+  "Decode OpenWorkspaceError's `purging' cause arm from JSON.  Empty: the
+finished workspace is being purged, so it cannot be reopened."
+  (agent-repl-wire-verbs--decode-empty "OpenWorkspacePurging" json))
+
 (defun agent-repl-wire-decode-open-workspace-error (json)
   "Decode OpenWorkspaceError from JSON into (:cause (:arm ARM :value V)).
 THE ARM IS THE REFUSAL, so an unset cause is a contract breach and an
 arm this codec does not know is refused as an unknown field."
   (let ((message "OpenWorkspaceError"))
-    (agent-repl-wire-verbs--check-keys message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted sessionDeleted transcriptMissing spawnFailed vendorStartFailed lockHolderUnavailable worktreeUnrestorable notMerged briefMissing parentNotOpen))
+    (agent-repl-wire-verbs--check-keys message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted sessionDeleted transcriptMissing spawnFailed vendorStartFailed lockHolderUnavailable worktreeUnrestorable notMerged briefMissing parentNotOpen purging))
     (list :cause
           (agent-repl-wire-verbs--decode-oneof
            message "cause" json
@@ -1217,7 +1222,8 @@ arm this codec does not know is refused as an unknown field."
          (list 'worktreeUnrestorable :worktree-unrestorable #'agent-repl-wire-decode-open-workspace-error-worktree-unrestorable)
          (list 'notMerged :not-merged #'agent-repl-wire-decode-open-workspace-error-not-merged)
          (list 'briefMissing :brief-missing #'agent-repl-wire-decode-open-workspace-error-brief-missing)
-         agent-repl-wire-verbs--parent-not-open-arm)))))
+         agent-repl-wire-verbs--parent-not-open-arm
+         (list 'purging :purging #'agent-repl-wire-decode-open-workspace-error-purging))))))
 
 (defun agent-repl-wire-decode-open-workspace-response-success (json)
   "Decode OpenWorkspaceResponse's `success' arm from JSON."
@@ -1578,138 +1584,6 @@ the ordinary open path is what brings it up next."
    #'agent-repl-wire-decode-bind-workspace-session-response-error))
 
 
-;;;; ---- CloseWorkspace -------------------------------------------------
-
-(defun agent-repl-wire-encode-close-workspace-request-workspace (ref)
-  "Encode CloseWorkspaceRequest's `workspace' use site from REF."
-  (agent-repl-wire-encode-workspace-ref ref))
-
-(defun agent-repl-wire-encode-close-workspace-request (request)
-  "Encode CloseWorkspaceRequest from plist REQUEST (:workspace REF
-:requester REQUESTER).  Both are required: nothing is implied."
-  (agent-repl--log '(:agent-repl-context "a codec call outside a request has no workspace") "elisp.wire.verbs-encode-close-workspace-request")
-  (let ((message "CloseWorkspaceRequest"))
-    (list (cons 'workspace
-                (agent-repl-wire-encode-close-workspace-request-workspace
-                 (agent-repl-wire-verbs--require message "workspace" (plist-get request :workspace))))
-          (cons 'requester
-                (agent-repl-wire-encode-workspace-requester
-                 (agent-repl-wire-verbs--require message "requester" (plist-get request :requester)))))))
-
-(defun agent-repl-wire-decode-close-workspace-success-closed (json)
-  "Decode CloseWorkspaceSuccessClosed from JSON.  Empty: the close happened."
-  (agent-repl-wire-verbs--decode-empty "CloseWorkspaceSuccessClosed" json))
-
-(defun agent-repl-wire-decode-close-workspace-success (json)
-  "Decode CloseWorkspaceSuccess from JSON into (:outcome (:arm :closed)).
-`closes_when_turn_ends\' and `stands\' are not decoded: the first answers
-only a workspace closing itself mid-turn, the second only a close that asked
-to stand, and every close the editor sends is the user\='s and never asks
-to stand, so either answering the editor is a breach."
-  (let ((message "CloseWorkspaceSuccess"))
-    (agent-repl-wire-verbs--check-keys message json '(closed))
-    (list :outcome
-          (agent-repl-wire-verbs--decode-oneof
-           message "outcome" json
-           (list (list 'closed :closed #'agent-repl-wire-decode-close-workspace-success-closed))))))
-
-(defun agent-repl-wire-decode-close-workspace-blocked (json)
-  "Decode CloseWorkspaceBlocked from JSON into a plist.
-The plist is (`:turn-in-flight' `:live-work' `:held-prompts'
-`:merge-queued' `:summary') -- the daemon's own close-blocked evidence,
-with `summary' its composed sentence over the other four.  A caller with
-no footer in front of it can say WHY the close was refused; the footer
-itself stays the place the reasons are read."
-  (let ((message "CloseWorkspaceBlocked"))
-    (agent-repl-wire-verbs--check-keys
-     message json '(turnInFlight liveWork heldPrompts mergeQueued summary))
-    (list :turn-in-flight (agent-repl-wire--decode-bool message 'turnInFlight json)
-          :live-work (agent-repl-wire--decode-uint32 message 'liveWork json)
-          :held-prompts (agent-repl-wire--decode-uint32 message 'heldPrompts json)
-          :merge-queued (agent-repl-wire--decode-bool message 'mergeQueued json)
-          :summary (agent-repl-wire-verbs--decode-string message 'summary json))))
-
-(defun agent-repl-wire-decode-close-workspace-unknown-workspace (json)
-  "Decode CloseWorkspaceUnknownWorkspace from JSON.  Empty: The workspace id is
-not in the daemon's registry."
-  (agent-repl-wire-verbs--decode-empty "CloseWorkspaceUnknownWorkspace" json))
-
-(defun agent-repl-wire-decode-close-workspace-workspace-ref-mismatch (json)
-  "Decode CloseWorkspaceWorkspaceRefMismatch from JSON into a plist
-(`:registry-dir').
-The echoed dir disagrees with the registry's dir for this id."
-  (let ((message "CloseWorkspaceWorkspaceRefMismatch"))
-    (agent-repl-wire-verbs--check-keys message json '(registryDir))
-    (list :registry-dir (agent-repl-wire-verbs--decode-string
-                       message 'registryDir json))))
-
-(defun agent-repl-wire-decode-close-workspace-transferring-away (json)
-  "Decode CloseWorkspaceTransferringAway from JSON into a plist (`:address').
-This daemon released the workspace to a successor; dial `address'."
-  (let ((message "CloseWorkspaceTransferringAway"))
-    (agent-repl-wire-verbs--check-keys message json '(address))
-    (list :address (agent-repl-wire-verbs--decode-string
-                       message 'address json))))
-
-(defun agent-repl-wire-decode-close-workspace-not-yet-adopted (json)
-  "Decode CloseWorkspaceNotYetAdopted from JSON into (:address A).
-A joining daemon has not adopted this workspace yet; A is the daemon
-serving it meanwhile, nil when none does."
-  (agent-repl-wire-decode-not-yet-adopted "CloseWorkspaceNotYetAdopted" json))
-
-(defun agent-repl-wire-decode-close-workspace-error-blocked (json)
-  "Decode CloseWorkspaceError's `blocked' cause arm from JSON."
-  (agent-repl-wire-decode-close-workspace-blocked json))
-
-(defun agent-repl-wire-decode-close-workspace-error-unknown-workspace (json)
-  "Decode CloseWorkspaceError's `unknown_workspace' cause arm from JSON."
-  (agent-repl-wire-decode-close-workspace-unknown-workspace json))
-
-(defun agent-repl-wire-decode-close-workspace-error-workspace-ref-mismatch (json)
-  "Decode CloseWorkspaceError's `workspace_ref_mismatch' cause arm from JSON."
-  (agent-repl-wire-decode-close-workspace-workspace-ref-mismatch json))
-
-(defun agent-repl-wire-decode-close-workspace-error-transferring-away (json)
-  "Decode CloseWorkspaceError's `transferring_away' cause arm from JSON."
-  (agent-repl-wire-decode-close-workspace-transferring-away json))
-
-(defun agent-repl-wire-decode-close-workspace-error-not-yet-adopted (json)
-  "Decode CloseWorkspaceError's `not_yet_adopted' cause arm from JSON."
-  (agent-repl-wire-decode-close-workspace-not-yet-adopted json))
-
-(defun agent-repl-wire-decode-close-workspace-error (json)
-  "Decode CloseWorkspaceError from JSON into (:cause (:arm ARM :value V)).
-THE ARM IS THE REFUSAL, so an unset cause is a contract breach and an
-arm this codec does not know is refused as an unknown field."
-  (let ((message "CloseWorkspaceError"))
-    (agent-repl-wire-verbs--check-keys message json '(blocked unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted hasOpenChildren repositoryLead))
-    (list :cause
-          (agent-repl-wire-verbs--decode-oneof
-           message "cause" json
-           (list (list 'blocked :blocked #'agent-repl-wire-decode-close-workspace-error-blocked)
-         (list 'unknownWorkspace :unknown-workspace #'agent-repl-wire-decode-close-workspace-error-unknown-workspace)
-         (list 'workspaceRefMismatch :workspace-ref-mismatch #'agent-repl-wire-decode-close-workspace-error-workspace-ref-mismatch)
-         (list 'transferringAway :transferring-away #'agent-repl-wire-decode-close-workspace-error-transferring-away)
-         (list 'notYetAdopted :not-yet-adopted #'agent-repl-wire-decode-close-workspace-error-not-yet-adopted)
-         agent-repl-wire-verbs--has-open-children-arm
-         agent-repl-wire-verbs--repository-lead-arm)))))
-
-(defun agent-repl-wire-decode-close-workspace-response-success (json)
-  "Decode CloseWorkspaceResponse's `success' arm from JSON."
-  (agent-repl-wire-decode-close-workspace-success json))
-
-(defun agent-repl-wire-decode-close-workspace-response-error (json)
-  "Decode CloseWorkspaceResponse's `error' arm from JSON."
-  (agent-repl-wire-decode-close-workspace-error json))
-
-(defun agent-repl-wire-decode-close-workspace-response (json)
-  "Decode CloseWorkspaceResponse from JSON into (:arm ARM :value V)."
-  (agent-repl-wire-verbs--decode-result
-   "CloseWorkspaceResponse" json
-   #'agent-repl-wire-decode-close-workspace-response-success
-   #'agent-repl-wire-decode-close-workspace-response-error))
-
-
 ;;;; ---- KillWorkspace --------------------------------------------------
 
 (defun agent-repl-wire-encode-kill-workspace-request-workspace (ref)
@@ -1719,8 +1593,9 @@ arm this codec does not know is refused as an unknown field."
 (defun agent-repl-wire-encode-kill-workspace-request (request)
   "Encode KillWorkspaceRequest from plist REQUEST (:workspace REF :op-id ID).
 THE OP ID OPTS INTO THE IMMEDIATE ACK: present, the daemon answers
-`accepted' once the workspace is closed and pushes the teardown\='s end on
-WatchDaemon keyed on it; absent, the rpc answers once the teardown is done."
+`accepted' once it has refused nothing and pushes the session\='s end on
+WatchDaemon keyed on it; absent, the rpc answers once the session is down.
+A kill ends the SESSION only: the workspace stays open."
   (agent-repl--log '(:agent-repl-context "a codec call outside a request has no workspace") "elisp.wire.verbs-encode-kill-workspace-request")
   (agent-repl-wire-verbs--append-op-id
    (list (cons 'workspace
@@ -1782,16 +1657,14 @@ serving it meanwhile, nil when none does."
 THE ARM IS THE REFUSAL, so an unset cause is a contract breach and an
 arm this codec does not know is refused as an unknown field."
   (let ((message "KillWorkspaceError"))
-    (agent-repl-wire-verbs--check-keys message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted hasOpenChildren repositoryLead))
+    (agent-repl-wire-verbs--check-keys message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted))
     (list :cause
           (agent-repl-wire-verbs--decode-oneof
            message "cause" json
            (list (list 'unknownWorkspace :unknown-workspace #'agent-repl-wire-decode-kill-workspace-error-unknown-workspace)
          (list 'workspaceRefMismatch :workspace-ref-mismatch #'agent-repl-wire-decode-kill-workspace-error-workspace-ref-mismatch)
          (list 'transferringAway :transferring-away #'agent-repl-wire-decode-kill-workspace-error-transferring-away)
-         (list 'notYetAdopted :not-yet-adopted #'agent-repl-wire-decode-kill-workspace-error-not-yet-adopted)
-         agent-repl-wire-verbs--has-open-children-arm
-         agent-repl-wire-verbs--repository-lead-arm)))))
+         (list 'notYetAdopted :not-yet-adopted #'agent-repl-wire-decode-kill-workspace-error-not-yet-adopted))))))
 
 (defun agent-repl-wire-decode-kill-workspace-response-success (json)
   "Decode KillWorkspaceResponse's `success' arm from JSON."
@@ -1803,8 +1676,8 @@ arm this codec does not know is refused as an unknown field."
 
 (defun agent-repl-wire-decode-kill-workspace-accepted (json)
   "Decode KillWorkspaceAccepted from JSON into (:op-id ID).
-The immediate ack: the workspace is closed and its teardown detached; the
-teardown\='s end arrives on the WatchDaemon progress channel."
+The immediate ack: the kill is under way and detached; the session\='s end
+arrives on the WatchDaemon progress channel.  The workspace stays open."
   (list :op-id
         (agent-repl-wire-verbs--decode-string "KillWorkspaceAccepted" 'opId json)))
 
@@ -1821,151 +1694,45 @@ teardown\='s end arrives on the WatchDaemon progress channel."
    #'agent-repl-wire-decode-kill-workspace-response-accepted))
 
 
-;;;; ---- NukeWorkspace --------------------------------------------------
-
-(defun agent-repl-wire-encode-nuke-workspace-request-workspace (ref)
-  "Encode NukeWorkspaceRequest's `workspace' use site from REF."
-  (agent-repl-wire-encode-workspace-ref ref))
-
-(defun agent-repl-wire-encode-nuke-workspace-request (request)
-  "Encode NukeWorkspaceRequest from plist REQUEST (:workspace REF :op-id ID).
-THE OP ID OPTS INTO THE IMMEDIATE ACK: present, the daemon answers
-`accepted' once the workspace is closed and pushes the teardown\='s end on
-WatchDaemon keyed on it; absent, the rpc answers once the teardown is done."
-  (agent-repl--log '(:agent-repl-context "a codec call outside a request has no workspace") "elisp.wire.verbs-encode-nuke-workspace-request")
-  (agent-repl-wire-verbs--append-op-id
-   (list (cons 'workspace
-               (agent-repl-wire-encode-nuke-workspace-request-workspace
-                (agent-repl-wire-verbs--require "NukeWorkspaceRequest" "workspace"
-                                                 (plist-get request :workspace)))))
-   request))
-
-(defun agent-repl-wire-decode-nuke-workspace-success (json)
-  "Decode NukeWorkspaceSuccess from JSON.  Empty: the effects ride the streams."
-  (agent-repl-wire-verbs--decode-empty "NukeWorkspaceSuccess" json))
-
-(defun agent-repl-wire-decode-nuke-workspace-unknown-workspace (json)
-  "Decode NukeWorkspaceUnknownWorkspace from JSON.  Empty: The workspace id is
-not in the daemon's registry."
-  (agent-repl-wire-verbs--decode-empty "NukeWorkspaceUnknownWorkspace" json))
-
-(defun agent-repl-wire-decode-nuke-workspace-workspace-ref-mismatch (json)
-  "Decode NukeWorkspaceWorkspaceRefMismatch from JSON into a plist (`:registry-
-dir').
-The echoed dir disagrees with the registry's dir for this id."
-  (let ((message "NukeWorkspaceWorkspaceRefMismatch"))
-    (agent-repl-wire-verbs--check-keys message json '(registryDir))
-    (list :registry-dir (agent-repl-wire-verbs--decode-string
-                       message 'registryDir json))))
-
-(defun agent-repl-wire-decode-nuke-workspace-transferring-away (json)
-  "Decode NukeWorkspaceTransferringAway from JSON into a plist (`:address').
-This daemon released the workspace to a successor; dial `address'."
-  (let ((message "NukeWorkspaceTransferringAway"))
-    (agent-repl-wire-verbs--check-keys message json '(address))
-    (list :address (agent-repl-wire-verbs--decode-string
-                       message 'address json))))
-
-(defun agent-repl-wire-decode-nuke-workspace-not-yet-adopted (json)
-  "Decode NukeWorkspaceNotYetAdopted from JSON into (:address A).
-A joining daemon has not adopted this workspace yet; A is the daemon
-serving it meanwhile, nil when none does."
-  (agent-repl-wire-decode-not-yet-adopted "NukeWorkspaceNotYetAdopted" json))
-
-(defun agent-repl-wire-decode-nuke-workspace-git-failed (json)
-  "Decode NukeWorkspaceGitFailed from JSON into a plist (`:detail').
-A git operation failed mid-delete."
-  (agent-repl-wire-verbs--decode-detail "NukeWorkspaceGitFailed" json))
-
-(defun agent-repl-wire-decode-nuke-workspace-thread-delete-failed (json)
-  "Decode NukeWorkspaceThreadDeleteFailed from JSON into a plist (`:detail').
-A chat thread's graph or directory could not be deleted."
-  (agent-repl-wire-verbs--decode-detail "NukeWorkspaceThreadDeleteFailed" json))
-
-(defun agent-repl-wire-decode-nuke-workspace-error-unknown-workspace (json)
-  "Decode NukeWorkspaceError's `unknown_workspace' cause arm from JSON."
-  (agent-repl-wire-decode-nuke-workspace-unknown-workspace json))
-
-(defun agent-repl-wire-decode-nuke-workspace-error-workspace-ref-mismatch (json)
-  "Decode NukeWorkspaceError's `workspace_ref_mismatch' cause arm from JSON."
-  (agent-repl-wire-decode-nuke-workspace-workspace-ref-mismatch json))
-
-(defun agent-repl-wire-decode-nuke-workspace-error-transferring-away (json)
-  "Decode NukeWorkspaceError's `transferring_away' cause arm from JSON."
-  (agent-repl-wire-decode-nuke-workspace-transferring-away json))
-
-(defun agent-repl-wire-decode-nuke-workspace-error-not-yet-adopted (json)
-  "Decode NukeWorkspaceError's `not_yet_adopted' cause arm from JSON."
-  (agent-repl-wire-decode-nuke-workspace-not-yet-adopted json))
-
-(defun agent-repl-wire-decode-nuke-workspace-error-git-failed (json)
-  "Decode NukeWorkspaceError's `git_failed' cause arm from JSON."
-  (agent-repl-wire-decode-nuke-workspace-git-failed json))
-
-(defun agent-repl-wire-decode-nuke-workspace-error-thread-delete-failed (json)
-  "Decode NukeWorkspaceError's `thread_delete_failed' cause arm from JSON."
-  (agent-repl-wire-decode-nuke-workspace-thread-delete-failed json))
-
-(defun agent-repl-wire-decode-nuke-workspace-error (json)
-  "Decode NukeWorkspaceError from JSON into (:cause (:arm ARM :value V)).
-THE ARM IS THE REFUSAL, so an unset cause is a contract breach and an
-arm this codec does not know is refused as an unknown field."
-  (let ((message "NukeWorkspaceError"))
-    (agent-repl-wire-verbs--check-keys message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted gitFailed hasOpenChildren threadDeleteFailed repositoryLead))
-    (list :cause
-          (agent-repl-wire-verbs--decode-oneof
-           message "cause" json
-           (list (list 'unknownWorkspace :unknown-workspace #'agent-repl-wire-decode-nuke-workspace-error-unknown-workspace)
-         (list 'workspaceRefMismatch :workspace-ref-mismatch #'agent-repl-wire-decode-nuke-workspace-error-workspace-ref-mismatch)
-         (list 'transferringAway :transferring-away #'agent-repl-wire-decode-nuke-workspace-error-transferring-away)
-         (list 'notYetAdopted :not-yet-adopted #'agent-repl-wire-decode-nuke-workspace-error-not-yet-adopted)
-         (list 'gitFailed :git-failed #'agent-repl-wire-decode-nuke-workspace-error-git-failed)
-         (list 'threadDeleteFailed :thread-delete-failed
-               #'agent-repl-wire-decode-nuke-workspace-error-thread-delete-failed)
-         agent-repl-wire-verbs--has-open-children-arm
-         agent-repl-wire-verbs--repository-lead-arm)))))
-
-(defun agent-repl-wire-decode-nuke-workspace-response-success (json)
-  "Decode NukeWorkspaceResponse's `success' arm from JSON."
-  (agent-repl-wire-decode-nuke-workspace-success json))
-
-(defun agent-repl-wire-decode-nuke-workspace-response-error (json)
-  "Decode NukeWorkspaceResponse's `error' arm from JSON."
-  (agent-repl-wire-decode-nuke-workspace-error json))
-
-(defun agent-repl-wire-decode-nuke-workspace-accepted (json)
-  "Decode NukeWorkspaceAccepted from JSON into (:op-id ID).
-The immediate ack: the workspace is closed and its teardown detached; the
-teardown\='s end arrives on the WatchDaemon progress channel."
-  (list :op-id
-        (agent-repl-wire-verbs--decode-string "NukeWorkspaceAccepted" 'opId json)))
-
-(defun agent-repl-wire-decode-nuke-workspace-response-accepted (json)
-  "Decode NukeWorkspaceResponse's `accepted' arm from JSON."
-  (agent-repl-wire-decode-nuke-workspace-accepted json))
-
-(defun agent-repl-wire-decode-nuke-workspace-response (json)
-  "Decode NukeWorkspaceResponse from JSON into (:arm ARM :value V)."
-  (agent-repl-wire-verbs--decode-accepting-result
-   "NukeWorkspaceResponse" json
-   #'agent-repl-wire-decode-nuke-workspace-response-success
-   #'agent-repl-wire-decode-nuke-workspace-response-error
-   #'agent-repl-wire-decode-nuke-workspace-response-accepted))
-
-
 ;;;; ---- FinishWorkspace ------------------------------------------------
 
 (defun agent-repl-wire-encode-finish-workspace-request-workspace (ref)
   "Encode FinishWorkspaceRequest's `workspace' use site from REF."
   (agent-repl-wire-encode-workspace-ref ref))
 
+(defun agent-repl-wire-encode-finish-workspace-land (land)
+  "Encode FinishWorkspaceLand from plist LAND (:placement PLACEMENT).
+The editor\='s landing carries a placement and nothing else: the user\='s
+own deploy needs no version increment, and it never profiles its gate."
+  (list (cons 'placement
+              (agent-repl-wire-encode-merge-queue-placement
+               (agent-repl-wire-verbs--require "FinishWorkspaceLand" "placement"
+                                                (plist-get land :placement))))))
+
+(defun agent-repl-wire-encode-finish-workspace-stand (message value)
+  "Encode MESSAGE, a delivered or abandoned finish, from plist VALUE (:stand S).
+Only a TRUE stand is written: false is the field\='s default, and the
+arm\='s presence is what says how the work ended."
+  (ignore message)
+  (when (plist-get value :stand)
+    (list (cons 'stand t))))
+
+(defun agent-repl-wire-encode-finish-workspace-delivered (value)
+  "Encode FinishWorkspaceDelivered from plist VALUE (:stand S)."
+  (agent-repl-wire-encode-finish-workspace-stand "FinishWorkspaceDelivered" value))
+
+(defun agent-repl-wire-encode-finish-workspace-abandoned (value)
+  "Encode FinishWorkspaceAbandoned from plist VALUE (:stand S)."
+  (agent-repl-wire-encode-finish-workspace-stand "FinishWorkspaceAbandoned" value))
+
 (defun agent-repl-wire-encode-finish-workspace-request (request)
   "Encode FinishWorkspaceRequest from plist REQUEST.
-REQUEST is (:workspace REF :requester REQUESTER :placement PLACEMENT).
-`workspace\' is the workspace whose work is finished; what its deploy then
-does is its repository\='s `.agent-repl/lifecycle.yaml\'.  All three are
-required -- nothing is implied.  The editor carries no version increment:
-the user\='s own deploy needs none."
+REQUEST is (:workspace REF :requester REQUESTER :outcome OUTCOME).
+`workspace\' is the workspace that ends.  OUTCOME is how its work ended:
+\(:arm :land :value (:placement P)) lands it through its repository\='s
+`.agent-repl/lifecycle.yaml\', (:arm :delivered :value (:stand S)) and
+\(:arm :abandoned :value (:stand S)) finish it with nothing to land.  All
+three are required -- nothing is implied."
   (agent-repl--log '(:agent-repl-context "a codec call outside a request has no workspace") "elisp.wire.verbs-encode-finish-workspace-request")
   (let ((message "FinishWorkspaceRequest"))
     (list (cons 'workspace
@@ -1974,24 +1741,70 @@ the user\='s own deploy needs none."
           (cons 'requester
                 (agent-repl-wire-encode-workspace-requester
                  (agent-repl-wire-verbs--require message "requester" (plist-get request :requester))))
-          (cons 'placement
-                (agent-repl-wire-encode-merge-queue-placement
-                 (agent-repl-wire-verbs--require message "placement" (plist-get request :placement)))))))
+          (agent-repl-wire-verbs--encode-oneof
+           message "outcome" (plist-get request :outcome)
+           (list (list :land 'land #'agent-repl-wire-encode-finish-workspace-land)
+                 (list :delivered 'delivered #'agent-repl-wire-encode-finish-workspace-delivered)
+                 (list :abandoned 'abandoned #'agent-repl-wire-encode-finish-workspace-abandoned))))))
 
 (defun agent-repl-wire-decode-finish-workspace-success (json)
-  "Decode FinishWorkspaceSuccess from JSON into (:landing (:arm ARM :value nil)).
-ARM is `:queued' (the deploy joined its queue) or `:landing-directly' (a
-deploy remediation workspace, whose finish lands without the queue).  The
-landing is never unset."
+  "Decode FinishWorkspaceSuccess from JSON into (:outcome (:arm ARM :value nil)).
+ARM is `:queued' (a landing joined its queue), `:landing-directly' (a
+deploy remediation workspace, whose landing goes without the queue) or
+`:finished' (a delivered or abandoned finish, carried out now).
+`finishes_when_turn_ends\' and `stands\' are not decoded: the first answers
+only a workspace finishing itself mid-turn, the second only a finish that
+asked to stand, and every finish the editor sends is the user\='s and never
+asks to stand, so either answering the editor is a breach."
   (let ((message "FinishWorkspaceSuccess"))
-    (agent-repl-wire-verbs--check-keys message json '(queued landingDirectly))
-    (list :landing
+    (agent-repl-wire-verbs--check-keys message json '(queued landingDirectly finished))
+    (list :outcome
           (agent-repl-wire-verbs--decode-oneof
-           message "landing" json
+           message "outcome" json
            (list (list 'queued :queued
                        (agent-repl-wire-verbs--empty-arm "FinishWorkspaceSuccessQueued"))
                  (list 'landingDirectly :landing-directly
-                       (agent-repl-wire-verbs--empty-arm "FinishWorkspaceSuccessLandingDirectly")))))))
+                       (agent-repl-wire-verbs--empty-arm "FinishWorkspaceSuccessLandingDirectly"))
+                 (list 'finished :finished
+                       (agent-repl-wire-verbs--empty-arm "FinishWorkspaceSuccessFinished")))))))
+
+(defun agent-repl-wire-decode-workspace-finish-blocked (json)
+  "Decode WorkspaceFinishBlocked from JSON into a plist.
+The plist is (`:turn-in-flight' `:live-work' `:held-prompts'
+`:merge-queued' `:summary') -- the daemon's own finish-blocked evidence,
+with `summary' its composed sentence over the other four.  A caller with
+no footer in front of it can say WHY the finish was refused; the footer
+itself stays the place the reasons are read."
+  (let ((message "WorkspaceFinishBlocked"))
+    (agent-repl-wire-verbs--check-keys
+     message json '(turnInFlight liveWork heldPrompts mergeQueued summary))
+    (list :turn-in-flight (agent-repl-wire--decode-bool message 'turnInFlight json)
+          :live-work (agent-repl-wire--decode-uint32 message 'liveWork json)
+          :held-prompts (agent-repl-wire--decode-uint32 message 'heldPrompts json)
+          :merge-queued (agent-repl-wire--decode-bool message 'mergeQueued json)
+          :summary (agent-repl-wire-verbs--decode-string message 'summary json))))
+
+(defun agent-repl-wire-decode-finish-workspace-error-blocked (json)
+  "Decode FinishWorkspaceError's `blocked' cause arm from JSON."
+  (agent-repl-wire-decode-workspace-finish-blocked json))
+
+(defun agent-repl-wire-decode-finish-workspace-dir-detail (message json)
+  "Decode MESSAGE, a (dir, detail) refusal, from JSON into (:dir D :detail T)."
+  (agent-repl-wire-verbs--check-keys message json '(dir detail))
+  (list :dir (agent-repl-wire-verbs--decode-string message 'dir json)
+        :detail (agent-repl-wire-verbs--decode-string message 'detail json)))
+
+(defun agent-repl-wire-decode-finish-workspace-uncommitted-changes (json)
+  "Decode FinishWorkspaceUncommittedChanges from JSON into (:dir D :detail T).
+A delivered finish found uncommitted changes in the worktree it would
+remove; nothing was recorded."
+  (agent-repl-wire-decode-finish-workspace-dir-detail "FinishWorkspaceUncommittedChanges" json))
+
+(defun agent-repl-wire-decode-finish-workspace-worktree-removal-failed (json)
+  "Decode FinishWorkspaceWorktreeRemovalFailed from JSON into (:dir D :detail T).
+The worktree could not be removed: the session is stopped and the
+workspace stays open."
+  (agent-repl-wire-decode-finish-workspace-dir-detail "FinishWorkspaceWorktreeRemovalFailed" json))
 
 (defun agent-repl-wire-decode-finish-workspace-unknown-workspace (json)
   "Decode FinishWorkspaceUnknownWorkspace from JSON.  Empty: The workspace id
@@ -2148,7 +1961,7 @@ and the other one the finish named.  Nothing was recorded."
 THE ARM IS THE REFUSAL, so an unset cause is a contract breach and an
 arm this codec does not know is refused as an unknown field."
   (let ((message "FinishWorkspaceError"))
-    (agent-repl-wire-verbs--check-keys message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted noLayoutFacts sessionDeleted alreadyQueued alreadyDeploying versionIncrementRequired versionIncrementUnexpected requesterMayNotLand noBranchCheckedOut hasOpenChildren noDeployConfig deployConfigInvalid placementBehindNotInLine mergeOffQueue placementConflictsWithStored))
+    (agent-repl-wire-verbs--check-keys message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted noLayoutFacts sessionDeleted alreadyQueued alreadyDeploying versionIncrementRequired versionIncrementUnexpected requesterMayNotLand noBranchCheckedOut hasOpenChildren noDeployConfig deployConfigInvalid placementBehindNotInLine mergeOffQueue placementConflictsWithStored blocked repositoryLead uncommittedChanges worktreeRemovalFailed))
     (list :cause
           (agent-repl-wire-verbs--decode-oneof
            message "cause" json
@@ -2172,7 +1985,13 @@ arm this codec does not know is refused as an unknown field."
                  (list 'mergeOffQueue :merge-off-queue
                        #'agent-repl-wire-decode-finish-workspace-merge-off-queue)
                  (list 'placementConflictsWithStored :placement-conflicts-with-stored
-                       #'agent-repl-wire-decode-finish-workspace-placement-conflicts-with-stored))))))
+                       #'agent-repl-wire-decode-finish-workspace-placement-conflicts-with-stored)
+                 (list 'blocked :blocked #'agent-repl-wire-decode-finish-workspace-error-blocked)
+                 agent-repl-wire-verbs--repository-lead-arm
+                 (list 'uncommittedChanges :uncommitted-changes
+                       #'agent-repl-wire-decode-finish-workspace-uncommitted-changes)
+                 (list 'worktreeRemovalFailed :worktree-removal-failed
+                       #'agent-repl-wire-decode-finish-workspace-worktree-removal-failed))))))
 
 (defun agent-repl-wire-decode-finish-workspace-response-success (json)
   "Decode FinishWorkspaceResponse's `success' arm from JSON."
@@ -6839,23 +6658,23 @@ CAUSE a conversation.v1.VendorCallCause spelling such as
   (agent-repl-wire-verbs--check-keys "WorkspaceStatusOpen" json '(activity))
   nil)
 
-(defun agent-repl-wire-decode-workspace-status-closed (json)
-  "Decode the empty WorkspaceStatusClosed from JSON."
-  (agent-repl-wire-verbs--decode-empty "WorkspaceStatusClosed" json))
+(defun agent-repl-wire-decode-workspace-status-finished (json)
+  "Decode the empty WorkspaceStatusFinished from JSON."
+  (agent-repl-wire-verbs--decode-empty "WorkspaceStatusFinished" json))
 
 (defun agent-repl-wire-decode-workspace-status-standing (json)
-  "Decode WorkspaceStatusStanding from JSON into (:arm :open|:closed :value V)."
+  "Decode WorkspaceStatusStanding from JSON into (:arm :open|:finished :value V)."
   (let ((message "WorkspaceStatusStanding"))
-    (agent-repl-wire-verbs--check-keys message json '(open closed))
+    (agent-repl-wire-verbs--check-keys message json '(open finished))
     (agent-repl-wire-verbs--decode-oneof
      message "standing" json
      (list (list 'open :open #'agent-repl-wire-decode-workspace-status-open)
-           (list 'closed :closed #'agent-repl-wire-decode-workspace-status-closed)))))
+           (list 'finished :finished #'agent-repl-wire-decode-workspace-status-finished)))))
 
 (defconst agent-repl-wire-workspace-status-keys
   '(workspace name branch mergeTarget backlogged standing oneShot awaiting repository
     links relationship owner createdBy children longSummary shortSummary turnActivity
-    closeRequest)
+    finishRequest)
   "The JSON names of every WorkspaceStatus field workspace_status.proto declares.
 A test pins this list to the proto, so a field the daemon adds is accepted.")
 

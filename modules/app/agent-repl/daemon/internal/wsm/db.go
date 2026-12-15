@@ -113,11 +113,11 @@ type DB interface {
 	// SetVisibilities persists each named workspace's visibility
 	// (visibilitystate.go), in one write.
 	SetVisibilities(ctx context.Context, changes map[WorkspaceID]Visibility) error
-	// MarkClosed records that a workspace's editor state is torn down, when,
-	// and by whom; the first close's record stands (see the store's doc).
-	MarkClosed(ctx context.Context, id WorkspaceID, closure Closure) error
-	// OweNuke records that a nuke of the workspace began (owednuke.go).
-	OweNuke(ctx context.Context, id WorkspaceID, at time.Time) error
+	// MarkFinished records that a workspace finished: when, by whom and how its
+	// work ended; the first finish's record stands (see the store's doc).
+	MarkFinished(ctx context.Context, id WorkspaceID, finish Finish) error
+	// OwePurge records that a purge of the workspace began (owednuke.go).
+	OwePurge(ctx context.Context, id WorkspaceID, at time.Time) error
 	// OwePlacementNote records that the workspace's next prompt owes the
 	// subsection placement note (owedplacement.go).
 	OwePlacementNote(ctx context.Context, id WorkspaceID, at time.Time) error
@@ -1065,14 +1065,14 @@ type DB interface {
 	// MarkCacheCold records a workspace's prompt cache as cold at its current
 	// turn clock, answering the clock it recorded (cachecold.go).
 	MarkCacheCold(ctx context.Context, id WorkspaceID) (*time.Time, error)
-	// RequestClose registers a workspace's standing close request, replacing
+	// RequestFinish registers a workspace's standing close request, replacing
 	// one that stood (closerequest.go).
-	RequestClose(ctx context.Context, id WorkspaceID, request CloseRequest) error
-	// WithdrawCloseRequest clears a workspace's standing close request in one
+	RequestFinish(ctx context.Context, id WorkspaceID, request FinishRequest) error
+	// WithdrawFinishRequest clears a workspace's standing close request in one
 	// statement, answering whether one stood.
-	WithdrawCloseRequest(ctx context.Context, id WorkspaceID) (bool, error)
-	// CloseRequests answers every open workspace whose close request stands.
-	CloseRequests(ctx context.Context) ([]WorkspaceID, error)
+	WithdrawFinishRequest(ctx context.Context, id WorkspaceID) (bool, error)
+	// FinishRequests answers every open workspace whose close request stands.
+	FinishRequests(ctx context.Context) ([]WorkspaceID, error)
 	// RefusePlacement answers the typed refusal of placing a new workspace in
 	// a repository, nil when it would be accepted (registerplacement.go).
 	RefusePlacement(ctx context.Context, repoDir string, p RegisterPlacement, parent *WorkspaceID) error

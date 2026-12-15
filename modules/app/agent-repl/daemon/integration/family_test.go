@@ -9,15 +9,22 @@ import (
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
+	workspacev1 "agentrepl/proto/workspace/v1"
 
 	"agent-repld/integration/harness"
 )
 
 // family_test.go exercises the family rules (agentrepl.v1 family.proto) end to
-// end: a parent with an open child is not closed, killed or backlogged, a child is
+// end: a parent with an open child is not finished or backlogged, a child is
 // not made under a parent that is not open, and two workspaces that are not
 // siblings do not swap places. Each refusal names the blocking workspace and
 // changes nothing the roster shows.
+
+// deliveredFinish is the user's delivered finish of WS, asked to STAND or not.
+func deliveredFinish(ws *workspacev1.WorkspaceRef, stand bool) *agentreplv1.FinishWorkspaceRequest {
+	return &agentreplv1.FinishWorkspaceRequest{Requester: harness.User(), Workspace: ws,
+		Outcome: &agentreplv1.FinishWorkspaceRequest_Delivered{Delivered: &agentreplv1.FinishWorkspaceDelivered{Stand: stand}}}
+}
 
 // requireOpenChildRefusal fails unless ARM names F's parent and its one child.
 func requireOpenChildRefusal(t *testing.T, f *retargetFamily, arm *agentreplv1.WorkspaceHasOpenChildren) {
@@ -38,7 +45,7 @@ func requireStillNested(t *testing.T, f *retargetFamily) {
 }
 
 // settleParentNotice ends the Nth notice F's parent receives about its child
-// (the child's creation is the first, its close the second) and waits for the
+// (the child's creation is the first, its finish the second) and waits for the
 // turn's durable close: each notice opens a turn on the parent, and a close is
 // refused while a turn runs.
 func settleParentNotice(t *testing.T, f *retargetFamily, unit string, n int) {
@@ -49,18 +56,18 @@ func settleParentNotice(t *testing.T, f *retargetFamily, unit string, n int) {
 	f.d.AwaitTurnsClosed(f.parent.GetDir(), n)
 }
 
-func TestAParentWithAnOpenChildIsNotClosed(t *testing.T) {
+func TestAParentWithAnOpenChildIsNotFinished(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	f := newRetargetFamily(t, harness.Opts{}, nil)
 	settleParentNotice(t, f, "created-notice", 1)
 
 	// Act
-	resp, err := f.d.Client().CloseWorkspace(f.d.Ctx(), connect.NewRequest(&agentreplv1.CloseWorkspaceRequest{Requester: harness.User(), Workspace: f.parent}))
+	resp, err := f.d.Client().FinishWorkspace(f.d.Ctx(), connect.NewRequest(deliveredFinish(f.parent, false)))
 
 	// Assert
 	if err != nil {
-		t.Fatalf("CloseWorkspace = error %v", err)
+		t.Fatalf("FinishWorkspace = error %v", err)
 	}
 	requireOpenChildRefusal(t, f, resp.Msg.GetError().GetHasOpenChildren())
 	requireStillNested(t, f)

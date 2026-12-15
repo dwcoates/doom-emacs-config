@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
-import { CloseWorkspaceResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_close_workspace_pb";
+import { FinishWorkspaceResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_finish_workspace_pb";
 import {
   FooterChildRowSchema,
   FooterExpandedSchema,
@@ -1442,26 +1442,37 @@ describe("the children panel's columns", () => {
     ]);
   });
 
-  it("closes the child from the X, without selecting it", async () => {
+  it("reveals the finish choice from the X, finishing nothing and selecting nothing", async () => {
     // Arrange
     const { panel, revealed, h } = drawPanel("children", { children: [CHILD_ROW] });
     // Act
-    panel.querySelector<HTMLElement>(".footer-row-close")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    panel.querySelector<HTMLElement>(".footer-row-close-x")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await settle();
     // Assert
-    expect([h.calls.closeWorkspace.map((r) => r.workspace?.id), revealed]).toEqual([["ws-child"], []]);
+    expect([panel.querySelector<HTMLElement>(".footer-row-close .sb-confirm")?.hidden, h.calls.finishWorkspace, revealed]).toEqual([false, [], []]);
   });
 
-  it("draws the daemon's refusal of the close beside the X", async () => {
+  it.each(["delivered", "abandoned"] as const)("finishes the child as %s from the X's choice, without selecting it", async (outcome) => {
+    // Arrange
+    const { panel, revealed, h } = drawPanel("children", { children: [CHILD_ROW] });
+    panel.querySelector<HTMLElement>(".footer-row-close-x")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    // Act
+    panel.querySelector<HTMLElement>(`.footer-row-close [data-outcome="${outcome}"]`)?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await settle();
+    // Assert
+    expect([h.calls.finishWorkspace.map((r) => [r.workspace?.id, r.outcome.case]), revealed]).toEqual([[["ws-child", outcome]], []]);
+  });
+
+  it("draws the daemon's refusal of the finish beside the choice", async () => {
     // Arrange
     const { panel } = drawPanel("children", { children: [CHILD_ROW] }, true, undefined, {
-      closeWorkspace: () =>
-        create(CloseWorkspaceResponseSchema, {
+      finishWorkspace: () =>
+        create(FinishWorkspaceResponseSchema, {
           result: { case: "error", value: { cause: { case: "blocked", value: {} } } },
         }),
     });
     // Act
-    panel.querySelector<HTMLElement>(".footer-row-close")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    panel.querySelector<HTMLElement>('.footer-row-close [data-outcome="delivered"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await settle();
     // Assert
     expect(panel.querySelector(".refusal[data-arm]")?.getAttribute("data-arm")).toBe("blocked");

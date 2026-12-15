@@ -57,7 +57,7 @@ import type {
   FooterStatusActivityAt,
   FooterStatusActivityAuthenticating,
   FooterStatusActivityBlockedOnUser,
-  FooterStatusActivityCloseBlocked,
+  FooterStatusActivityFinishBlocked,
   FooterStatusActivityColdGateCost,
   FooterStatusActivityCompaction,
   FooterStatusActivityFault,
@@ -83,8 +83,8 @@ import type {
   FooterStatusNetworkFaultActivity,
   FooterStatusNetworkFaultSalient,
   FooterStatusActivityNetworkOffline,
-  FooterStatusClosingActivity,
-  FooterStatusClosingSalient,
+  FooterStatusFinishingActivity,
+  FooterStatusFinishingSalient,
   FooterStatusAgentReplFaultActivity,
   FooterStatusStartingActivity,
   FooterStatusAgentReplFaultSalient,
@@ -170,7 +170,7 @@ export type FooterActivity =
   | FooterStatusAgentReplFaultActivity
   | FooterStatusStartingActivity
   | FooterStatusNetworkFaultActivity
-  | FooterStatusClosingActivity
+  | FooterStatusFinishingActivity
   | FooterStatusLoadingActivity
   | FooterStatusUpdatingActivity;
 
@@ -188,7 +188,7 @@ export type FooterSalient =
   | FooterStatusAgentReplFaultSalient
   | FooterStatusStartingSalient
   | FooterStatusNetworkFaultSalient
-  | FooterStatusClosingSalient
+  | FooterStatusFinishingSalient
   | FooterStatusLoadingSalient
   | FooterStatusUpdatingSalient;
 
@@ -455,8 +455,8 @@ function drawSalientKind(
       return drawFooterStatusActivityTurnEnded(kind.value, deps, path);
     case "offline":
       return drawFooterStatusActivityNetworkOffline(kind.value);
-    case "closeBlocked":
-      return drawFooterStatusActivityCloseBlocked(kind.value);
+    case "finishBlocked":
+      return drawFooterStatusActivityFinishBlocked(kind.value);
     case "notification":
       return drawFooterStatusActivityNotification(kind.value);
     default: {
@@ -1242,11 +1242,11 @@ function appendWaitingCounts(
   }
 }
 
-/** The close-blocked reasons, verbatim. */
-export function drawFooterStatusActivityCloseBlocked(
-  u: FooterStatusActivityCloseBlocked,
+/** The finish-blocked reasons, verbatim. */
+export function drawFooterStatusActivityFinishBlocked(
+  u: FooterStatusActivityFinishBlocked,
 ): HTMLElement {
-  return textLine("footer-activity-close-blocked", u.text);
+  return textLine("footer-activity-finish-blocked", u.text);
 }
 
 /** The auth prompt line, verbatim. */

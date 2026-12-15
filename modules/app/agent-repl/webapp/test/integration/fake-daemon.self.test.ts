@@ -89,9 +89,7 @@ describe("every rpc answers", () => {
       ["answerColdGate", client.answerColdGate({ workspace, gate: feedId("g"), choice: { case: "pay", value: {} } })],
       ["createWorkspace", client.createWorkspace({ form: { case: "standard", value: {} } })],
       ["openWorkspace", client.openWorkspace({ workspace })],
-      ["closeWorkspace", client.closeWorkspace({ workspace })],
       ["killWorkspace", client.killWorkspace({ workspace })],
-      ["nukeWorkspace", client.nukeWorkspace({ workspace })],
       ["finishWorkspace", client.finishWorkspace({ workspace })],
       ["restartWorkspace", client.restartWorkspace({ workspace })],
       ["setWorkspacePriority", client.setWorkspacePriority({ workspace })],
@@ -796,8 +794,8 @@ describe("typed refusals", () => {
     // Arrange: the whole cross-cutting set on a representative rpc.
     const served: string[] = [];
     for (const arm of CROSS_CUTTING) {
-      fake.refuse("closeWorkspace", arm);
-      const response = await client.closeWorkspace({ workspace: workspaceRef() });
+      fake.refuse("killWorkspace", arm);
+      const response = await client.killWorkspace({ workspace: workspaceRef() });
       if (response.result.case === "error") served.push(response.result.value.cause.case ?? "");
     }
     // Assert

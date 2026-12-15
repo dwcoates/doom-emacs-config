@@ -159,7 +159,7 @@ func TestRosterPublishesTheWholeRosterOnEveryPush(t *testing.T) {
 		t.Fatal("the push carried no repository grouping")
 	case push.GetRecentlyMerged() == nil:
 		t.Fatal("the push carried no recently-merged stream")
-	case push.GetClosed() == nil:
+	case push.GetFinished() == nil:
 		t.Fatal("the push carried no closed stream")
 	}
 }
@@ -1068,7 +1068,7 @@ func TestEachStreamCarriesItsOwnSnapshot(t *testing.T) {
 	// one; each repository draws its merge queue's space, empty or not.
 	r, _ := newResolver(t)
 	closed := workspace("c", "closed")
-	closed.Closed = true
+	closed.Finished = true
 	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Workspaces: []ids.WorkspaceID{"o"}, Line: inLine("o")})
 
 	// Act.
@@ -1082,7 +1082,7 @@ func TestEachStreamCarriesItsOwnSnapshot(t *testing.T) {
 		want []string
 	}{
 		{name: "workspaces holds the open and backlogged rows", got: rowNames(rosterwalk.AllRows(&frontendv1.RosterPush{Workspaces: push.GetWorkspaces()})), want: []string{"main (alpha)", "deploy-mediator", "open", "main (beta)", "deploy-mediator", "hidden"}},
-		{name: "closed holds the closed row", got: rowNames(rosterwalk.ClosedRows(push.GetClosed())), want: []string{"closed"}},
+		{name: "closed holds the closed row", got: rowNames(rosterwalk.ClosedRows(push.GetFinished())), want: []string{"closed"}},
 		{name: "recently merged holds the merge's summary", got: []string{fmt.Sprint(push.GetRecentlyMerged().GetHeader().GetCount().GetWorkspaces())}, want: []string{"1"}},
 	}
 	for _, tt := range tests {
@@ -1101,9 +1101,9 @@ func TestARetiredIntakeWorkspaceIsListedNowhere(t *testing.T) {
 	open := backloggedWorkspace("i", "intake-open")
 	open.Intake = true
 	retired := workspace("r", "intake-retired")
-	retired.Intake, retired.Closed = true, true
+	retired.Intake, retired.Finished = true, true
 	closed := workspace("c", "closed")
-	closed.Closed = true
+	closed.Finished = true
 
 	// Act.
 	r.SetRegistry(registry(open, retired, closed))
@@ -1115,7 +1115,7 @@ func TestARetiredIntakeWorkspaceIsListedNowhere(t *testing.T) {
 		got  []string
 		want []string
 	}{
-		{name: "the closed list leaves the retired intake out", got: rowNames(rosterwalk.ClosedRows(push.GetClosed())), want: []string{"closed"}},
+		{name: "the closed list leaves the retired intake out", got: rowNames(rosterwalk.ClosedRows(push.GetFinished())), want: []string{"closed"}},
 		{name: "the open intake is still in the backlog", got: rowNames(rosterwalk.AllRows(&frontendv1.RosterPush{Workspaces: push.GetWorkspaces()})), want: []string{"main (alpha)", "deploy-mediator", "intake-open"}},
 	}
 	for _, tt := range tests {
@@ -1129,7 +1129,7 @@ func TestARetiredIntakeWorkspaceIsListedNowhere(t *testing.T) {
 
 // streamPointers names the message each stream of PUSH is.
 func streamPointers(push *frontendv1.RosterPush) [3]proto.Message {
-	return [3]proto.Message{push.GetWorkspaces(), push.GetRecentlyMerged(), push.GetClosed()}
+	return [3]proto.Message{push.GetWorkspaces(), push.GetRecentlyMerged(), push.GetFinished()}
 }
 
 func TestAnUnchangedStreamKeepsTheLastPushsMessage(t *testing.T) {
@@ -1139,7 +1139,7 @@ func TestAnUnchangedStreamKeepsTheLastPushsMessage(t *testing.T) {
 		closedRows
 	)
 	closed := workspace("c", "closed")
-	closed.Closed = true
+	closed.Finished = true
 	tests := []struct {
 		name string
 		act  func(r sidebar.Resolver)
@@ -1227,7 +1227,7 @@ func TestAMergeQueueReStampThatChangesNothingPublishesNothing(t *testing.T) {
 
 func TestATransitionMovesEveryStreamItTouchesInOnePush(t *testing.T) {
 	reopened := mergedAt("w", time.Hour)
-	reopened.Closed = false
+	reopened.Finished = false
 	tests := []struct {
 		name          string
 		before, after sidebar.Registry

@@ -184,7 +184,7 @@ func TestRowOfAMergedWorkspaceIsResolvedOnDemand(t *testing.T) {
 	// Arrange: a merged workspace beside an open one.
 	merged := workspace("m", "merged")
 	merged.MergedAt = at(0)
-	merged.Closed = true
+	merged.Finished = true
 	r := arrange(t, merged, workspace(string(theWS), "one"))
 
 	// Act.

@@ -24,9 +24,9 @@ func locateRegistry() []wsm.WorkspaceHead {
 		wsm.Workspace{ID: "ws-open", Dir: "/wt/open", Name: "open-one"},
 		wsm.Workspace{ID: "ws-backlogged", Dir: "/wt/backlogged", Name: "backlogged-one", Backlogged: true},
 		wsm.Workspace{ID: "ws-nested", Dir: "/wt/open/nested", Name: "nested-one"},
-		wsm.Workspace{ID: "ws-drawn", Dir: "/wt/drawn", Name: "drawn-one", Closed: true},
-		wsm.Workspace{ID: "ws-gone", Dir: "/wt/gone", Name: "gone-one", Closed: true},
-		wsm.Workspace{ID: "ws-merged", Dir: "/wt/merged", Name: "merged-one", Closed: true, MergedAt: &landed},
+		wsm.Workspace{ID: "ws-drawn", Dir: "/wt/drawn", Name: "drawn-one", Finished: true},
+		wsm.Workspace{ID: "ws-gone", Dir: "/wt/gone", Name: "gone-one", Finished: true},
+		wsm.Workspace{ID: "ws-merged", Dir: "/wt/merged", Name: "merged-one", Finished: true, MergedAt: &landed},
 		wsm.Workspace{ID: "ws-thread", Dir: "/wt/open", Name: "open-one", Kind: wsm.WorkspaceKindThread},
 	)
 }
@@ -46,7 +46,7 @@ func epoch() time.Time { return time.UnixMilli(1_700_000_000_000) }
 // locatePush draws the closed ws-drawn on the closed stream.
 func locatePush() *frontendv1.RosterPush {
 	row := &frontendv1.RosterRow{Workspace: &frontendv1.RosterRowWorkspace{Workspace: &workspacev1.WorkspaceRef{Id: "ws-drawn", Dir: "/wt/drawn"}}}
-	return &frontendv1.RosterPush{Closed: &frontendv1.RosterClosedRows{Rows: []*frontendv1.RosterClosedRow{{Row: row}}}}
+	return &frontendv1.RosterPush{Finished: &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{{Row: row}}}}
 }
 
 func TestLocate(t *testing.T) {
@@ -104,8 +104,8 @@ func TestLocateAnswersEveryWorkspaceOfAName(t *testing.T) {
 func TestLocateContainingPrefersTheOpenWorkspaceAtAReusedDirectory(t *testing.T) {
 	// Arrange: a drawn closed workspace and an open one at the same worktree,
 	// the closed one first in registry order.
-	registry := heads(wsm.Workspace{ID: "ws-old", Dir: "/wt/reused", Closed: true}, wsm.Workspace{ID: "ws-new", Dir: "/wt/reused"})
-	roster := &frontendv1.RosterPush{Closed: &frontendv1.RosterClosedRows{Rows: []*frontendv1.RosterClosedRow{{
+	registry := heads(wsm.Workspace{ID: "ws-old", Dir: "/wt/reused", Finished: true}, wsm.Workspace{ID: "ws-new", Dir: "/wt/reused"})
+	roster := &frontendv1.RosterPush{Finished: &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{{
 		Row: &frontendv1.RosterRow{Workspace: &frontendv1.RosterRowWorkspace{Workspace: &workspacev1.WorkspaceRef{Id: "ws-old"}}}}}}}
 
 	// Act
@@ -310,7 +310,7 @@ func TestLocateAnswersTheLeadsOfASpaceAfterTheWorkspacesOfItsName(t *testing.T) 
 	workspaces := heads(wsm.Workspace{ID: "ws-doom", Dir: "/wt/doom", Name: "doom"}, wsm.Workspace{ID: "ws-both", Dir: "/wt/both", Name: "doom"})
 	spaces := heads(
 		wsm.Workspace{ID: "ws-main", Dir: "/repos/doom", Name: "main (doom)", Leads: wsm.SpaceRepository},
-		wsm.Workspace{ID: "ws-ended", Dir: "/wt/ended", Name: "doom", Leads: wsm.SpaceSubsection, Closed: true},
+		wsm.Workspace{ID: "ws-ended", Dir: "/wt/ended", Name: "doom", Leads: wsm.SpaceSubsection, Finished: true},
 		wsm.Workspace{ID: "ws-both", Dir: "/wt/both", Name: "doom"},
 	)
 

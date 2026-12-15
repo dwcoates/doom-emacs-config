@@ -345,18 +345,11 @@ func (s *requestLoggingServer) OpenWorkspace(
 	return serveUnary(s, ctx, "OpenWorkspace", req, s.server.OpenWorkspace)
 }
 
-func (s *requestLoggingServer) CloseWorkspace(
+func (s *requestLoggingServer) WithdrawWorkspaceFinish(
 	ctx context.Context,
-	req *connect.Request[agentreplv1.CloseWorkspaceRequest],
-) (*connect.Response[agentreplv1.CloseWorkspaceResponse], error) {
-	return serveUnary(s, ctx, "CloseWorkspace", req, s.server.CloseWorkspace)
-}
-
-func (s *requestLoggingServer) WithdrawWorkspaceClose(
-	ctx context.Context,
-	req *connect.Request[agentreplv1.WithdrawWorkspaceCloseRequest],
-) (*connect.Response[agentreplv1.WithdrawWorkspaceCloseResponse], error) {
-	return serveUnary(s, ctx, "WithdrawWorkspaceClose", req, s.server.WithdrawWorkspaceClose)
+	req *connect.Request[agentreplv1.WithdrawWorkspaceFinishRequest],
+) (*connect.Response[agentreplv1.WithdrawWorkspaceFinishResponse], error) {
+	return serveUnary(s, ctx, "WithdrawWorkspaceFinish", req, s.server.WithdrawWorkspaceFinish)
 }
 
 func (s *requestLoggingServer) KillWorkspace(
@@ -364,20 +357,6 @@ func (s *requestLoggingServer) KillWorkspace(
 	req *connect.Request[agentreplv1.KillWorkspaceRequest],
 ) (*connect.Response[agentreplv1.KillWorkspaceResponse], error) {
 	return serveUnary(s, ctx, "KillWorkspace", req, s.server.KillWorkspace)
-}
-
-func (s *requestLoggingServer) NukeWorkspace(
-	ctx context.Context,
-	req *connect.Request[agentreplv1.NukeWorkspaceRequest],
-) (*connect.Response[agentreplv1.NukeWorkspaceResponse], error) {
-	return serveUnary(s, ctx, "NukeWorkspace", req, s.server.NukeWorkspace)
-}
-
-func (s *requestLoggingServer) ForgetWorkspace(
-	ctx context.Context,
-	req *connect.Request[agentreplv1.ForgetWorkspaceRequest],
-) (*connect.Response[agentreplv1.ForgetWorkspaceResponse], error) {
-	return serveUnary(s, ctx, "ForgetWorkspace", req, s.server.ForgetWorkspace)
 }
 
 func (s *requestLoggingServer) FinishWorkspace(

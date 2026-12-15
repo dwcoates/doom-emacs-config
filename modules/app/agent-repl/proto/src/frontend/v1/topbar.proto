@@ -636,14 +636,14 @@ message TopbarTitleChildMenuItemBadge {
   oneof standing {
     // The child landed: "merged", in green.
     TopbarTitleChildMenuItemBadgeMerged merged = 1;
-    // The child closed without landing: "closed", in the muted grey.
-    TopbarTitleChildMenuItemBadgeClosed closed = 2;
+    // The child finished without landing: "finished", in the muted grey.
+    TopbarTitleChildMenuItemBadgeFinished finished = 2;
   }
 }
 // The child landed.
 message TopbarTitleChildMenuItemBadgeMerged {}
-// The child closed without landing.
-message TopbarTitleChildMenuItemBadgeClosed {}
+// The child finished without landing.
+message TopbarTitleChildMenuItemBadgeFinished {}
 // A click on the row selects the child: agentrepl.v1.SelectWorkspace with
 // `target`, which reopens a closed child, the same switch the sidebar row
 // makes.

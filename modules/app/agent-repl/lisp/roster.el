@@ -15,7 +15,7 @@
 ;; - the subscription (started on link-up, restarted after a link bounce);
 ;; - THE STREAMS: each push (`frontend.v1.RosterPush') carries the roster's
 ;;   three streams -- the workspaces, the Recently Merged summary and the
-;;   closed rows -- each absent when it did not change, and
+;;   finished rows -- each absent when it did not change, and
 ;;   the workspaces stream's ROWS apart from its tree, only the rows that
 ;;   changed.  The latest snapshot of each is held
 ;;   (`agent-repl-roster--streams'); a subscription's first push is WHOLE
@@ -27,11 +27,11 @@
 ;; - THE MERGED PAGES: a merged workspace is in no stream, so a reader that
 ;;   needs one pages `ListMergedWorkspaces' (`agent-repl-roster-merged-entries-sync',
 ;;   `agent-repl-roster-merged-entries');
-;; - TAB RECONCILIATION from the rows' `closed' flag: a row with
-;;   `closed = false' has a tab, one with `closed = true' has none, and the
+;; - TAB RECONCILIATION from the rows' `finished' flag: a row with
+;;   `finished = false' has a tab, one with `finished = true' has none, and the
 ;;   tab order is the roster's walk order strictly (repositories' spaces in
 ;;   order, each the one tree of its lead's row and the lead's children,
-;;   depth-first, then the backlogged rows, then the closed rows).
+;;   depth-first, then the backlogged rows, then the finished rows).
 ;;   The task view is IGNORED: it is the same rows regrouped, and drawing
 ;;   both would double every tab;
 ;; - TAB IDENTITY IS THE REF ID.  A row whose id matches an existing tab is
@@ -137,7 +137,7 @@ it (2026-12-05, sidebar-spaces-stage-2).")
 (defvar agent-repl-roster-view nil
   "The last accepted roster, assembled from its streams, or nil before one.
 ONE PLIST, so its readers read one roster: the WORKSPACES stream\='s keys
-\(`agent-repl-wire-decode-workspace-roster'), plus `:closed' (the closed
+\(`agent-repl-wire-decode-workspace-roster'), plus `:finished' (the finished
 stream), `:recently-merged' (the Recently Merged summary, never a row)
 and `:revision', the PUSH\='s revision.  A whole push REPLACES this value
 outright; a change replaces the streams and rows it carries and keeps the
@@ -145,13 +145,13 @@ ones it leaves out, a row change altering the rows it names in place
 \(`agent-repl-roster-apply-push').")
 
 (defconst agent-repl-roster-stream-keys
-  '(:workspaces :recently-merged :closed)
+  '(:workspaces :recently-merged :finished)
   "The roster\='s three streams, as `RosterPush' decodes their keys.")
 
 (defvar agent-repl-roster--streams nil
   "The latest snapshot of each roster stream, or nil before any push.
 A plist `(:stream S :revision R :workspaces W :recently-merged M
-:closed C)': S is the subscription the snapshots came
+:finished C)': S is the subscription the snapshots came
 on, and a push on any OTHER subscription is that subscription\='s first,
 which must carry every stream (`agent-repl-roster-apply-push').  It
 mirrors what the daemon holds this Emacs was sent, so it is replaced on
@@ -258,7 +258,7 @@ sides and the roster on each side (`agent-repl-roster--decision').")
 (defvar agent-repl-roster--rows-by-id (make-hash-table :test 'equal)
   "Ref id -> the decoded `RosterRow' the last accepted push carried.
 status.el reads a workspace's paint out of this table, so it is indexed
-from EVERY row (closed ones included): a closed row has no tab, but a
+from EVERY row ((finished ones included)): a finished row has no tab, but a
 caller that names it still deserves the daemon's answer rather than a
 guess.")
 
@@ -379,27 +379,27 @@ and works out nothing of its own (owner ruling, 2026-11-21).  ROW is a
 workspace row or a thread row: both carry the one visibility."
   (not (eq (plist-get row :visibility) :not-visible)))
 
-(defun agent-repl-roster-row-closed-p (row)
+(defun agent-repl-roster-row-finished-p (row)
   "Return non-nil when ROW is CLOSED: no tab, whatever its lifecycle."
-  (eq (plist-get (plist-get row :closed) :closed) t))
+  (eq (plist-get (plist-get row :finished) :finished) t))
 
-(defun agent-repl-roster-row-closed-by-user-at (row)
+(defun agent-repl-roster-row-finished-by-user-at (row)
   "Return the epoch-ms instant the USER closed ROW, or nil.
-Nil for an open row, for one the daemon, an agent or a merge closed, and
-for a close that predates the daemon's record (`RosterRowClosure')."
-  (and (eq (agent-repl-roster-row-closed-by row) :user)
-       (agent-repl-roster-row-closed-at row)))
+Nil for an open row, for one the daemon, an agent or a merge finished, and
+for a finish that predates the daemon's record (`RosterRowFinish')."
+  (and (eq (agent-repl-roster-row-finished-by row) :user)
+       (agent-repl-roster-row-finished-at row)))
 
-(defun agent-repl-roster-row-closed-at (row)
+(defun agent-repl-roster-row-finished-at (row)
   "Return the epoch-ms instant ROW was closed, by any cause, or nil.
-Nil for an open row and for a close that predates the daemon's record
-\(`RosterRowClosure')."
-  (plist-get (plist-get row :closure) :at-ms))
+Nil for an open row and for a finish that predates the daemon's record
+\(`RosterRowFinish')."
+  (plist-get (plist-get row :finish) :at-ms))
 
-(defun agent-repl-roster-row-closed-by (row)
+(defun agent-repl-roster-row-finished-by (row)
   "Return who closed ROW: `:user', `:agent', `:merge' or `:daemon', or nil.
-Nil for an open row and for a close that predates the daemon's record."
-  (plist-get (plist-get (plist-get row :closure) :by) :arm))
+Nil for an open row and for a finish that predates the daemon's record."
+  (plist-get (plist-get (plist-get row :finish) :by) :arm))
 
 (defun agent-repl-roster-row-merged-at (row)
   "Return the epoch-ms instant ROW's merge landed, or nil.
@@ -432,7 +432,7 @@ text the topbar draws over the workspace's name."
 (defun agent-repl-roster-row-repository-name (row)
   "Return the name of ROW's repository, or nil when the daemon states none.
 `frontend.v1.RosterRow.repository', on every list's rows: a hidden, merged
-or closed row sits in no repository space, and an open child may be of
+or finished row sits in no repository space, and an open child may be of
 another repository than the space it is drawn in, so the row's own field
 is the one answer.  Nil when ROW is nil or its repository is unregistered."
   (plist-get (plist-get row :repository) :name))
@@ -489,12 +489,12 @@ works \(`agent-repl-status-tab-glyph')."
 (defun agent-repl-roster--walk-rows (rows label section acc collapsed)
   "Walk the list rows ROWS depth-first under LABEL, pushing entries onto ACC.
 ROWS are one list's own row type (`RosterOpenRow', `RosterBacklogRow',
-`RosterMergedRow', `RosterClosedRow'), each a plist carrying the shared
+`RosterMergedRow', `RosterFinishedRow'), each a plist carrying the shared
 `:row' and, for the lists that nest, its family (`agent-repl-roster-row-kin').
 Each entry is `(:row ROW :label LABEL :section SECTION :collapsed C
 :untabbed U :tab TAB :space SPACE)'.
 SECTION names which list the row sits in -- `:repository' (the Open
-section), `:backlog', `:merged' or `:closed' -- so a reader that treats them
+section), `:backlog', `:merged' or `:finished' -- so a reader that treats them
 differently asks the walk rather than re-deriving membership from a row's
 own fields.  COLLAPSED is called with each list row and answers whether its
 workspace is folded off the bar's drawing, numbering and navigation.
@@ -634,7 +634,7 @@ numbers are the bar's (`agent-repl-roster--misnumbered').  A BACKLOGGED
 WORKSPACE IS WALKED AS A FOLDED ONE IS: it keeps an undrawn tab (its session
 is untouched, so its perspective stays), `:collapsed' taking it off the
 bar's drawing, numbering and navigation by the one hiding machinery there
-is.  Closed rows have no tab; they are walked for the readers that reach
+is.  Finished rows have no tab; they are walked for the readers that reach
 every workspace (the switcher, the log retention).
 
 A MERGED WORKSPACE IS IN NO STREAM, so the walk holds none: a reader that
@@ -655,7 +655,7 @@ needs merged rows pages them (`agent-repl-roster-merged-entries-sync')."
        acc
        (lambda (_) t)))
     (agent-repl-roster--walk-rows
-     (plist-get (plist-get roster :closed) :rows) nil :closed acc (lambda (_) t))
+     (plist-get (plist-get roster :finished) :rows) nil :finished acc (lambda (_) t))
     (nreverse (car acc))))
 
 (defun agent-repl-roster--space-holds-id-p (lead id)
@@ -918,7 +918,7 @@ with the repo label rather than resolved by dropping a tab."
   "Return the WALKED entries that have a tab, in the tab bar's order.
 THE OPEN SECTION IS THE TAB BAR (`agent-repl-roster-walk'): every open row
 is a tab, drawn at its number or folded, and every backlogged workspace keeps
-an undrawn one.  Merged and closed rows have none."
+an undrawn one.  Merged and finished rows have none."
   (seq-filter (lambda (entry) (memq (plist-get entry :section) '(:repository :backlog)))
               walked))
 
@@ -1004,7 +1004,7 @@ workspace two ways: the push is unusable and is dropped rather than drawn."
 The Open section's walk is the order, and THE VISIBILITY IS THE
 MEMBERSHIP (`agent-repl-roster-row-visible-p'): Emacs opens a workspace only
 while the daemon says it is visible or the selection, so a folded or backlogged
-workspace the user cannot see, and every merged or closed row, gets none,
+workspace the user cannot see, and every merged or finished row, gets none,
 and costs this editor nothing (owner ruling, 2026-11-21).
 
 `:collapsed' is a tab off the bar, and `:backlogged' the user\='s hide.  A
@@ -1014,15 +1014,15 @@ hidden, and the others stay open with their tabs off the bar.
 
 THE ROWS IT REFUSES A TAB ARE RECORDED.  This predicate is the whole
 answer to \"why is there no tab for that workspace\", and it used to give
-it silently: a register whose row came back CLOSED produced no tab, and
+it silently: a register whose row came back FINISHED produced no tab, and
 nothing anywhere said the roster had been asked for one and declined.
-Once per push over every closed row, which is why it is DEBUG."
+Once per push over every finished row, which is why it is DEBUG."
   (let* ((all (agent-repl-roster-walk roster))
          (entries (agent-repl-roster--tab-bar-entries all))
          (collisions (agent-repl-roster--colliding-names entries)))
     (dolist (entry all)
       (let ((row (plist-get entry :row)))
-        (when (agent-repl-roster-row-closed-p row)
+        (when (agent-repl-roster-row-finished-p row)
           (agent-repl--log-decision (list 'roster-no-tab (agent-repl-roster-row-id row))
                                     (agent-repl-roster-row-name row)
                                     '(:agent-repl-central
@@ -1061,7 +1061,7 @@ Once per push over every closed row, which is why it is DEBUG."
 (defun agent-repl-roster-threads (&optional roster)
   "Return ROSTER's OPEN thread rows, the one last asked a question first.
 ROSTER defaults to the last accepted roster (`agent-repl-roster-view').
-An archived thread's workspace is closed, so Emacs opens no workspace for
+An archived thread's workspace is finished, so Emacs opens no workspace for
 it and offers it to no thread command: the sidebar restores it."
   (cl-remove-if-not (lambda (row)
                       (eq (plist-get (plist-get row :standing) :arm) :open))
@@ -1177,7 +1177,7 @@ nor `:backlogged': its page loads, it is only never drawn."
 (defun agent-repl-roster--placements (roster)
   "Return where ROSTER places every row it lists, keyed by ref id.
 Each value is `(:section S :visibility V)': S the walk\='s section
-\(`:repository', `:backlog', `:closed'), or `:thread' for an open thread;
+\(`:repository', `:backlog', `:finished'), or `:thread' for an open thread;
 V the row\='s visibility as the daemon stamped it."
   (let ((rows (make-hash-table :test 'equal)))
     (dolist (entry (agent-repl-roster-walk roster))
@@ -1242,12 +1242,12 @@ DECIDED is the roster facts that asked for it, recorded with the open."
          (rehold (and (agent-repl--ws-tombstoned-p name)
                       (equal (plist-get (agent-repl--ws-get name :ref) :id) (plist-get desired :id))
                       (agent-repl--ws-get name :released))))
-    ;; A row that went `closed = true' and came back tore its tab down, and
+    ;; A row that went `finished = true' and came back tore its tab down, and
     ;; `--ws-del' TOMBSTONES rather than removes: the name still carries
     ;; `:killed-at', so `--ws-by-ref-id', `--live-ws-names' and every
     ;; filtered iterator skip it.  Reopening it without clearing that stamp
     ;; would write the ref and the dir onto a name that stays dead --
-    ;; `closed = false' would never actually "ensure a tab exists" (fanout
+    ;; `finished = false' would never actually "ensure a tab exists" (fanout
     ;; §8).  The tombstone is cleared through workspace.el's own revive
     ;; boundary, which keeps `:last-killed-at' so the previous close stays
     ;; on the record.
@@ -1357,7 +1357,7 @@ RELEASED non-nil marks a workspace the roster still lists open but no
 longer marks visible (frontend.v1.RosterRowVisibility): it is only closed
 in this editor, and its tombstone says so (`:released'), so its next open is a
 re-hold rather than a workspace becoming open (`agent-repl-roster--open-tab').
-IDEMPOTENT, because CloseWorkspace's own success tears the tab down too
+IDEMPOTENT, because a finish's own success tears the tab down too
 and the roster push that follows must not care which of the two got
 there first.
 
@@ -1452,7 +1452,7 @@ nothing, or selects NAME itself."
   "Return the ids ROSTER lists open, held here or not, as a hash set.
 Its Open section's and its backlog's rows and its open threads: the
 workspaces this editor closes only because they stopped being held, never
-because they closed."
+because they finished."
   (let ((ids (make-hash-table :test 'equal)))
     (dolist (entry (agent-repl-roster-walk roster))
       (when (memq (plist-get entry :section) '(:repository :backlog))
@@ -1484,7 +1484,7 @@ back to the central sink, with the name kept in the message text."
 (defun agent-repl-roster--purge-foreign-tombstone (name id)
   "Purge the tombstone under NAME when it is not the workspace ID's.
 THE DAEMON NAMES WORKSPACES, and it frees a name once its workspace is
-forgotten or nuked, so a row the roster names NAME is the one workspace
+forgotten or purged, so a row the roster names NAME is the one workspace
 holding it.  A tombstone Emacs keeps under NAME for another workspace --
 its ref names another id, or none -- is one the daemon no longer knows by
 that name, and kept it refused the rename onto NAME
@@ -1585,9 +1585,9 @@ open, rename and tear down nothing."
 
 (defun agent-repl-roster-reconcile (roster)
   "Bring the tab bar in line with ROSTER and return the tab names in order.
-Opens a tab for each `closed = false' row that has none, renames the tab
+Opens a tab for each `finished = false' row that has none, renames the tab
 whose row's name changed, tears down every roster-owned tab whose row is
-gone or closed, and sets the tab ORDER to the walk order strictly.
+gone or finished, and sets the tab ORDER to the walk order strictly.
 
 A PUSH THAT CHANGES NOTHING THE WALK READS WALKS NOTHING (2026-11-23).  A
 push that moved only statuses hands the walk the same desired rows, and the
@@ -1866,7 +1866,7 @@ nil when the roster has no row for WS; otherwise
 THE ONE RECENCY ORDER: the recency walk (`s-[', `s-]'), the jump to the
 previous workspace and the jump to the most recent workspace
 \(`agent-repl--roster-recent-names') all order by it, so none can
-disagree about which workspace came before.  The landing after a close
+disagree about which workspace came before.  The landing after a finish
 is the daemon's own rule instead (`agent-repl-roster-departure-landing').
 The daemon is its source: Emacs keeps no history of its own.
 
@@ -2509,10 +2509,10 @@ order, or nil when the push was dropped."
 
 (defun agent-repl-roster--assemble (streams)
   "Return the one roster plist STREAMS, `agent-repl-roster--streams', assemble.
-The workspaces stream\='s keys, then `:closed', `:recently-merged' and
+The workspaces stream\='s keys, then `:finished', `:recently-merged' and
 the push\='s `:revision' (`agent-repl-roster-view')."
   (append (list :revision (plist-get streams :revision)
-                :closed (plist-get streams :closed)
+                :finished (plist-get streams :finished)
                 :recently-merged (plist-get streams :recently-merged))
           (plist-get streams :workspaces)))
 
@@ -2591,7 +2591,7 @@ node was filled."
 A row change that leaves these as they were cannot change a tab, its name,
 its order or its visibility (`agent-repl-roster-desired-tabs'), so it skips
 the reconcile walk."
-  (list (agent-repl-roster-row-closed-p row)
+  (list (agent-repl-roster-row-finished-p row)
         (agent-repl-roster-row-name row)
         (plist-get row :visibility)
         (agent-repl-roster-row-availability row)
@@ -2626,10 +2626,10 @@ replaced it."
 
 (defun agent-repl-roster--complete-streams (held push)
   "Return HELD, the streams of the standing subscription, with PUSH\='s other
-streams laid over it: the recently merged summary and the closed rows it
+streams laid over it: the recently merged summary and the finished rows it
 carries.  The tree and the revision are the caller\='s."
   (let ((streams (copy-sequence held)))
-    (dolist (key '(:recently-merged :closed))
+    (dolist (key '(:recently-merged :finished))
       (when (plist-get push key)
         (setq streams (plist-put streams key (plist-get push key)))))
     streams))
@@ -2753,7 +2753,7 @@ gap, logged at ERROR, and the stream is opened again
               (agent-repl-roster--log-change push)
               (agent-repl-roster-apply (agent-repl-roster--assemble streams) stream))))))
        (t
-        (let ((verdict (if (and (null (plist-get push :closed))
+        (let ((verdict (if (and (null (plist-get push :finished))
                                 (equal (plist-get agent-repl-roster-view :revision)
                                        (plist-get held :revision))
                                 (eq agent-repl-roster--view-stream stream))

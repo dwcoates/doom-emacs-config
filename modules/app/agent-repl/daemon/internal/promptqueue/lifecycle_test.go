@@ -1206,7 +1206,7 @@ func TestALeaseEndingOnAClosedWorkspaceRevivesNothing(t *testing.T) {
 	// Arrange: the workspace was killed, which closes it, as its lease drops.
 	h := sessionlessHoldWhoseLeaseEnds(t)
 	closed := h.db.workspaces[theWorkspace]
-	closed.Closed = true
+	closed.Finished = true
 	h.db.workspaces[theWorkspace] = closed
 
 	// Act

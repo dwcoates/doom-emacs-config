@@ -130,8 +130,8 @@ func TestClosingAWorkspaceEndsItsUntoldNotices(t *testing.T) {
 	}
 
 	// Act
-	if err := s.MarkClosed(context.Background(), closing.ID, Closure{At: instant, By: CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := s.MarkFinished(context.Background(), closing.ID, Finish{At: instant, By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 
 	// Assert

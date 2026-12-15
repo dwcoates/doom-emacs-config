@@ -1,10 +1,11 @@
 // endpoint_find_workspaces.proto — FindWorkspaces: the workspaces the
-// daemon's registry holds, open or closed, narrowed by what the caller asks
+// daemon's registry holds, open or finished, narrowed by what the caller asks
 // for, each with its name and its summary. AGENT API section. A pull,
 // answered inside the caller's turn: for an agent looking for the workspace
 // that did some piece of work (which one fixed the footer last week? what ran
-// in this repository yesterday?), including workspaces closed long ago, which
-// the roster no longer shows. It is ALSO the one record of a workspace the
+// in this repository yesterday?), including finished workspaces the roster no
+// longer shows. A workspace purged three days after it finished
+// (FinishWorkspace) is gone from the registry and never answered. It is ALSO the one record of a workspace the
 // agent API answers for the workspaces the sidebar draws now (on_roster):
 // each such record carries the roster section and live status it is drawn
 // with, so one record shape serves `workspace find` and `workspace list`.
@@ -27,7 +28,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_find_workspaces.proto.
  */
 export const file_agentrepl_v1_endpoint_find_workspaces: GenFile = /*@__PURE__*/
-  fileDesc("CithZ2VudHJlcGwvdjEvZW5kcG9pbnRfZmluZF93b3Jrc3BhY2VzLnByb3RvEgxhZ2VudHJlcGwudjEi5QUKFUZpbmRXb3Jrc3BhY2VzUmVxdWVzdBI0CgpyZXBvc2l0b3J5GAEgASgLMhsud29ya3NwYWNlLnYxLlJlcG9zaXRvcnlSZWZIAIgBARI3CgZ3aW5kb3cYAiABKAsyIi5hZ2VudHJlcGwudjEuRmluZFdvcmtzcGFjZXNXaW5kb3dIAYgBARI7CghzdGFuZGluZxgDIAEoCzIkLmFnZW50cmVwbC52MS5GaW5kV29ya3NwYWNlc1N0YW5kaW5nSAKIAQESEQoEdGV4dBgEIAEoCUgDiAEBEhIKBWxpbWl0GAUgASgNSASIAQESMwoKY3JlYXRlZF9ieRgGIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWZIBYgBARI8Cglvbl9yb3N0ZXIYByABKAsyJC5hZ2VudHJlcGwudjEuRmluZFdvcmtzcGFjZXNPblJvc3RlckgGiAEBEi8KBmNhbGxlchgIIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWZIB4gBARI1CgVsb2dpbhgJIAEoCzIhLmFnZW50cmVwbC52MS5GaW5kV29ya3NwYWNlc0xvZ2luSAiIAQESOwoGdHVybmVkGAogASgLMiYuYWdlbnRyZXBsLnYxLkZpbmRXb3Jrc3BhY2VzVHVybldpbmRvd0gJiAEBEi8KBnBhcmVudBgLIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWZICogBARIbCg5lbmRlZF9zaW5jZV9tcxgMIAEoA0gLiAEBQg0KC19yZXBvc2l0b3J5QgkKB193aW5kb3dCCwoJX3N0YW5kaW5nQgcKBV90ZXh0QggKBl9saW1pdEINCgtfY3JlYXRlZF9ieUIMCgpfb25fcm9zdGVyQgkKB19jYWxsZXJCCAoGX2xvZ2luQgkKB190dXJuZWRCCQoHX3BhcmVudEIRCg9fZW5kZWRfc2luY2VfbXMiagoTRmluZFdvcmtzcGFjZXNMb2dpbhIyCgxvZl93b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmSAASFgoMYWNjb3VudF9yb290GAIgASgJSABCBwoFbG9naW4iGAoWRmluZFdvcmtzcGFjZXNPblJvc3RlciJiChhGaW5kV29ya3NwYWNlc1R1cm5XaW5kb3cSFQoIc2luY2VfbXMYASABKANIAIgBARIVCgh1bnRpbF9tcxgCIAEoA0gBiAEBQgsKCV9zaW5jZV9tc0ILCglfdW50aWxfbXMiXgoURmluZFdvcmtzcGFjZXNXaW5kb3cSFQoIc2luY2VfbXMYASABKANIAIgBARIVCgh1bnRpbF9tcxgCIAEoA0gBiAEBQgsKCV9zaW5jZV9tc0ILCglfdW50aWxfbXMi2gEKFkZpbmRXb3Jrc3BhY2VzU3RhbmRpbmcSOAoEb3BlbhgBIAEoCzIoLmFnZW50cmVwbC52MS5GaW5kV29ya3NwYWNlc1N0YW5kaW5nT3BlbkgAEjwKBmNsb3NlZBgCIAEoCzIqLmFnZW50cmVwbC52MS5GaW5kV29ya3NwYWNlc1N0YW5kaW5nQ2xvc2VkSAASPAoGbGFuZGVkGAMgASgLMiouYWdlbnRyZXBsLnYxLkZpbmRXb3Jrc3BhY2VzU3RhbmRpbmdMYW5kZWRIAEIKCghzdGFuZGluZyIcChpGaW5kV29ya3NwYWNlc1N0YW5kaW5nT3BlbiIeChxGaW5kV29ya3NwYWNlc1N0YW5kaW5nQ2xvc2VkIh4KHEZpbmRXb3Jrc3BhY2VzU3RhbmRpbmdMYW5kZWQijgEKFkZpbmRXb3Jrc3BhY2VzUmVzcG9uc2USNgoHc3VjY2VzcxgBIAEoCzIjLmFnZW50cmVwbC52MS5GaW5kV29ya3NwYWNlc1N1Y2Nlc3NIABIyCgVlcnJvchgCIAEoCzIhLmFnZW50cmVwbC52MS5GaW5kV29ya3NwYWNlc0Vycm9ySABCCAoGcmVzdWx0IqEBChVGaW5kV29ya3NwYWNlc1N1Y2Nlc3MSPwoIY29tcGxldGUYASABKAsyKy5hZ2VudHJlcGwudjEuRmluZFdvcmtzcGFjZXNTdWNjZXNzQ29tcGxldGVIABI9CgdwYXJ0aWFsGAIgASgLMiouYWdlbnRyZXBsLnYxLkZpbmRXb3Jrc3BhY2VzU3VjY2Vzc1BhcnRpYWxIAEIICgZleHRlbnQiUQodRmluZFdvcmtzcGFjZXNTdWNjZXNzQ29tcGxldGUSMAoKd29ya3NwYWNlcxgBIAMoCzIcLmFnZW50cmVwbC52MS5Gb3VuZFdvcmtzcGFjZSJhChxGaW5kV29ya3NwYWNlc1N1Y2Nlc3NQYXJ0aWFsEjAKCndvcmtzcGFjZXMYASADKAsyHC5hZ2VudHJlcGwudjEuRm91bmRXb3Jrc3BhY2USDwoHb21pdHRlZBgCIAEoDSKOBQoORm91bmRXb3Jrc3BhY2USLQoJd29ya3NwYWNlGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIMCgRuYW1lGAIgASgJEg4KBmJyYW5jaBgDIAEoCRIvCgpyZXBvc2l0b3J5GAQgASgLMhsud29ya3NwYWNlLnYxLlJlcG9zaXRvcnlSZWYSGQoMbG9uZ19zdW1tYXJ5GBAgASgJSACIAQESGgoNc2hvcnRfc3VtbWFyeRgFIAEoCUgBiAEBEhUKDWNyZWF0ZWRfYXRfbXMYBiABKAMSGQoRbGFzdF9hY3RpdmVfYXRfbXMYByABKAMSNgoIc3RhbmRpbmcYCCABKAsyJC5hZ2VudHJlcGwudjEuRm91bmRXb3Jrc3BhY2VTdGFuZGluZxIzCgpjcmVhdGVkX2J5GAkgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZkgCiAEBEi8KBnBhcmVudBgKIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWZIA4gBARI3CgZyb3N0ZXIYCyABKAsyIi5hZ2VudHJlcGwudjEuRm91bmRXb3Jrc3BhY2VSb3N0ZXJIBIgBARIPCgdjYWxsaW5nGAwgASgIEhcKCmNvbmZpZ19kaXIYDiABKAlIBYgBARIcCg9sYXN0X3R1cm5fYXRfbXMYDyABKANIBogBAUIPCg1fbG9uZ19zdW1tYXJ5QhAKDl9zaG9ydF9zdW1tYXJ5Qg0KC19jcmVhdGVkX2J5QgkKB19wYXJlbnRCCQoHX3Jvc3RlckINCgtfY29uZmlnX2RpckISChBfbGFzdF90dXJuX2F0X21zSgQIDRAOUgVtZXJnZSKMAQoURm91bmRXb3Jrc3BhY2VSb3N0ZXISOgoHc2VjdGlvbhgBIAEoCzIpLmFnZW50cmVwbC52MS5Gb3VuZFdvcmtzcGFjZVJvc3RlclNlY3Rpb24SOAoGc3RhdHVzGAIgASgLMiguYWdlbnRyZXBsLnYxLkZvdW5kV29ya3NwYWNlUm9zdGVyU3RhdHVzIu8BChtGb3VuZFdvcmtzcGFjZVJvc3RlclNlY3Rpb24SPQoEb3BlbhgBIAEoCzItLmFnZW50cmVwbC52MS5Gb3VuZFdvcmtzcGFjZVJvc3RlclNlY3Rpb25PcGVuSAASQwoHYmFja2xvZxgCIAEoCzIwLmFnZW50cmVwbC52MS5Gb3VuZFdvcmtzcGFjZVJvc3RlclNlY3Rpb25CYWNrbG9nSAASQQoGbWVyZ2VkGAMgASgLMi8uYWdlbnRyZXBsLnYxLkZvdW5kV29ya3NwYWNlUm9zdGVyU2VjdGlvbk1lcmdlZEgAQgkKB3NlY3Rpb24iIQofRm91bmRXb3Jrc3BhY2VSb3N0ZXJTZWN0aW9uT3BlbiIkCiJGb3VuZFdvcmtzcGFjZVJvc3RlclNlY3Rpb25CYWNrbG9nIiMKIUZvdW5kV29ya3NwYWNlUm9zdGVyU2VjdGlvbk1lcmdlZCIpChpGb3VuZFdvcmtzcGFjZVJvc3RlclN0YXR1cxILCgNhcm0YASABKAki2gEKFkZvdW5kV29ya3NwYWNlU3RhbmRpbmcSOAoEb3BlbhgBIAEoCzIoLmFnZW50cmVwbC52MS5Gb3VuZFdvcmtzcGFjZVN0YW5kaW5nT3BlbkgAEjwKBmNsb3NlZBgCIAEoCzIqLmFnZW50cmVwbC52MS5Gb3VuZFdvcmtzcGFjZVN0YW5kaW5nQ2xvc2VkSAASPAoGbGFuZGVkGAMgASgLMiouYWdlbnRyZXBsLnYxLkZvdW5kV29ya3NwYWNlU3RhbmRpbmdMYW5kZWRIAEIKCghzdGFuZGluZyIcChpGb3VuZFdvcmtzcGFjZVN0YW5kaW5nT3BlbiJ+ChxGb3VuZFdvcmtzcGFjZVN0YW5kaW5nQ2xvc2VkEhkKDGNsb3NlZF9hdF9tcxgBIAEoA0gAiAEBEjIKA2hvdxgCIAEoCzIlLmFnZW50cmVwbC52MS5Gb3VuZFdvcmtzcGFjZUNsb3NlZEhvd0IPCg1fY2xvc2VkX2F0X21zIuECChdGb3VuZFdvcmtzcGFjZUNsb3NlZEhvdxI9CgZjbG9zZWQYASABKAsyKy5hZ2VudHJlcGwudjEuRm91bmRXb3Jrc3BhY2VDbG9zZWRIb3dDbG9zZWRIABI9CgZraWxsZWQYAiABKAsyKy5hZ2VudHJlcGwudjEuRm91bmRXb3Jrc3BhY2VDbG9zZWRIb3dLaWxsZWRIABI9CgZmb2xkZWQYAyABKAsyKy5hZ2VudHJlcGwudjEuRm91bmRXb3Jrc3BhY2VDbG9zZWRIb3dGb2xkZWRIABJFCgp1bnJlY29yZGVkGAQgASgLMi8uYWdlbnRyZXBsLnYxLkZvdW5kV29ya3NwYWNlQ2xvc2VkSG93VW5yZWNvcmRlZEgAEjsKBW51a2VkGAUgASgLMiouYWdlbnRyZXBsLnYxLkZvdW5kV29ya3NwYWNlQ2xvc2VkSG93TnVrZWRIAEIFCgNob3ciHwodRm91bmRXb3Jrc3BhY2VDbG9zZWRIb3dDbG9zZWQiHwodRm91bmRXb3Jrc3BhY2VDbG9zZWRIb3dLaWxsZWQiVwodRm91bmRXb3Jrc3BhY2VDbG9zZWRIb3dGb2xkZWQSLQoEaW50bxgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWZIAIgBAUIHCgVfaW50byIjCiFGb3VuZFdvcmtzcGFjZUNsb3NlZEhvd1VucmVjb3JkZWQiHgocRm91bmRXb3Jrc3BhY2VDbG9zZWRIb3dOdWtlZCI0ChxGb3VuZFdvcmtzcGFjZVN0YW5kaW5nTGFuZGVkEhQKDGxhbmRlZF9hdF9tcxgBIAEoAyLeAwoTRmluZFdvcmtzcGFjZXNFcnJvchJLChJ1bmtub3duX3JlcG9zaXRvcnkYASABKAsyLS5hZ2VudHJlcGwudjEuRmluZFdvcmtzcGFjZXNVbmtub3duUmVwb3NpdG9yeUgAEkUKD3Vua25vd25fY3JlYXRvchgCIAEoCzIqLmFnZW50cmVwbC52MS5GaW5kV29ya3NwYWNlc1Vua25vd25DcmVhdG9ySAASQwoOdW5rbm93bl9jYWxsZXIYAyABKAsyKS5hZ2VudHJlcGwudjEuRmluZFdvcmtzcGFjZXNVbmtub3duQ2FsbGVySAASVAoXdW5rbm93bl9sb2dpbl93b3Jrc3BhY2UYBCABKAsyMS5hZ2VudHJlcGwudjEuRmluZFdvcmtzcGFjZXNVbmtub3duTG9naW5Xb3Jrc3BhY2VIABJKChJ1bmtub3duX2xvZ2luX3Jvb3QYBSABKAsyLC5hZ2VudHJlcGwudjEuRmluZFdvcmtzcGFjZXNVbmtub3duTG9naW5Sb290SAASQwoOdW5rbm93bl9wYXJlbnQYBiABKAsyKS5hZ2VudHJlcGwudjEuRmluZFdvcmtzcGFjZXNVbmtub3duUGFyZW50SABCBwoFY2F1c2UiIQofRmluZFdvcmtzcGFjZXNVbmtub3duUmVwb3NpdG9yeSIeChxGaW5kV29ya3NwYWNlc1Vua25vd25DcmVhdG9yIh0KG0ZpbmRXb3Jrc3BhY2VzVW5rbm93bkNhbGxlciIlCiNGaW5kV29ya3NwYWNlc1Vua25vd25Mb2dpbldvcmtzcGFjZSIdChtGaW5kV29ya3NwYWNlc1Vua25vd25QYXJlbnQiLwoeRmluZFdvcmtzcGFjZXNVbmtub3duTG9naW5Sb290Eg0KBWtub3duGAEgAygJQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_workspace_v1_workspace]);
+  fileDesc("CithZ2VudHJlcGwvdjEvZW5kcG9pbnRfZmluZF93b3Jrc3BhY2VzLnByb3RvEgxhZ2VudHJlcGwudjEi5QUKFUZpbmRXb3Jrc3BhY2VzUmVxdWVzdBI0CgpyZXBvc2l0b3J5GAEgASgLMhsud29ya3NwYWNlLnYxLlJlcG9zaXRvcnlSZWZIAIgBARI3CgZ3aW5kb3cYAiABKAsyIi5hZ2VudHJlcGwudjEuRmluZFdvcmtzcGFjZXNXaW5kb3dIAYgBARI7CghzdGFuZGluZxgDIAEoCzIkLmFnZW50cmVwbC52MS5GaW5kV29ya3NwYWNlc1N0YW5kaW5nSAKIAQESEQoEdGV4dBgEIAEoCUgDiAEBEhIKBWxpbWl0GAUgASgNSASIAQESMwoKY3JlYXRlZF9ieRgGIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWZIBYgBARI8Cglvbl9yb3N0ZXIYByABKAsyJC5hZ2VudHJlcGwudjEuRmluZFdvcmtzcGFjZXNPblJvc3RlckgGiAEBEi8KBmNhbGxlchgIIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWZIB4gBARI1CgVsb2dpbhgJIAEoCzIhLmFnZW50cmVwbC52MS5GaW5kV29ya3NwYWNlc0xvZ2luSAiIAQESOwoGdHVybmVkGAogASgLMiYuYWdlbnRyZXBsLnYxLkZpbmRXb3Jrc3BhY2VzVHVybldpbmRvd0gJiAEBEi8KBnBhcmVudBgLIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWZICogBARIbCg5lbmRlZF9zaW5jZV9tcxgMIAEoA0gLiAEBQg0KC19yZXBvc2l0b3J5QgkKB193aW5kb3dCCwoJX3N0YW5kaW5nQgcKBV90ZXh0QggKBl9saW1pdEINCgtfY3JlYXRlZF9ieUIMCgpfb25fcm9zdGVyQgkKB19jYWxsZXJCCAoGX2xvZ2luQgkKB190dXJuZWRCCQoHX3BhcmVudEIRCg9fZW5kZWRfc2luY2VfbXMiagoTRmluZFdvcmtzcGFjZXNMb2dpbhIyCgxvZl93b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmSAASFgoMYWNjb3VudF9yb290GAIgASgJSABCBwoFbG9naW4iGAoWRmluZFdvcmtzcGFjZXNPblJvc3RlciJiChhGaW5kV29ya3NwYWNlc1R1cm5XaW5kb3cSFQoIc2luY2VfbXMYASABKANIAIgBARIVCgh1bnRpbF9tcxgCIAEoA0gBiAEBQgsKCV9zaW5jZV9tc0ILCglfdW50aWxfbXMiXgoURmluZFdvcmtzcGFjZXNXaW5kb3cSFQoIc2luY2VfbXMYASABKANIAIgBARIVCgh1bnRpbF9tcxgCIAEoA0gBiAEBQgsKCV9zaW5jZV9tc0ILCglfdW50aWxfbXMi3gEKFkZpbmRXb3Jrc3BhY2VzU3RhbmRpbmcSOAoEb3BlbhgBIAEoCzIoLmFnZW50cmVwbC52MS5GaW5kV29ya3NwYWNlc1N0YW5kaW5nT3BlbkgAEkAKCGZpbmlzaGVkGAIgASgLMiwuYWdlbnRyZXBsLnYxLkZpbmRXb3Jrc3BhY2VzU3RhbmRpbmdGaW5pc2hlZEgAEjwKBmxhbmRlZBgDIAEoCzIqLmFnZW50cmVwbC52MS5GaW5kV29ya3NwYWNlc1N0YW5kaW5nTGFuZGVkSABCCgoIc3RhbmRpbmciHAoaRmluZFdvcmtzcGFjZXNTdGFuZGluZ09wZW4iIAoeRmluZFdvcmtzcGFjZXNTdGFuZGluZ0ZpbmlzaGVkIh4KHEZpbmRXb3Jrc3BhY2VzU3RhbmRpbmdMYW5kZWQijgEKFkZpbmRXb3Jrc3BhY2VzUmVzcG9uc2USNgoHc3VjY2VzcxgBIAEoCzIjLmFnZW50cmVwbC52MS5GaW5kV29ya3NwYWNlc1N1Y2Nlc3NIABIyCgVlcnJvchgCIAEoCzIhLmFnZW50cmVwbC52MS5GaW5kV29ya3NwYWNlc0Vycm9ySABCCAoGcmVzdWx0IqEBChVGaW5kV29ya3NwYWNlc1N1Y2Nlc3MSPwoIY29tcGxldGUYASABKAsyKy5hZ2VudHJlcGwudjEuRmluZFdvcmtzcGFjZXNTdWNjZXNzQ29tcGxldGVIABI9CgdwYXJ0aWFsGAIgASgLMiouYWdlbnRyZXBsLnYxLkZpbmRXb3Jrc3BhY2VzU3VjY2Vzc1BhcnRpYWxIAEIICgZleHRlbnQiUQodRmluZFdvcmtzcGFjZXNTdWNjZXNzQ29tcGxldGUSMAoKd29ya3NwYWNlcxgBIAMoCzIcLmFnZW50cmVwbC52MS5Gb3VuZFdvcmtzcGFjZSJhChxGaW5kV29ya3NwYWNlc1N1Y2Nlc3NQYXJ0aWFsEjAKCndvcmtzcGFjZXMYASADKAsyHC5hZ2VudHJlcGwudjEuRm91bmRXb3Jrc3BhY2USDwoHb21pdHRlZBgCIAEoDSKOBQoORm91bmRXb3Jrc3BhY2USLQoJd29ya3NwYWNlGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIMCgRuYW1lGAIgASgJEg4KBmJyYW5jaBgDIAEoCRIvCgpyZXBvc2l0b3J5GAQgASgLMhsud29ya3NwYWNlLnYxLlJlcG9zaXRvcnlSZWYSGQoMbG9uZ19zdW1tYXJ5GBAgASgJSACIAQESGgoNc2hvcnRfc3VtbWFyeRgFIAEoCUgBiAEBEhUKDWNyZWF0ZWRfYXRfbXMYBiABKAMSGQoRbGFzdF9hY3RpdmVfYXRfbXMYByABKAMSNgoIc3RhbmRpbmcYCCABKAsyJC5hZ2VudHJlcGwudjEuRm91bmRXb3Jrc3BhY2VTdGFuZGluZxIzCgpjcmVhdGVkX2J5GAkgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZkgCiAEBEi8KBnBhcmVudBgKIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWZIA4gBARI3CgZyb3N0ZXIYCyABKAsyIi5hZ2VudHJlcGwudjEuRm91bmRXb3Jrc3BhY2VSb3N0ZXJIBIgBARIPCgdjYWxsaW5nGAwgASgIEhcKCmNvbmZpZ19kaXIYDiABKAlIBYgBARIcCg9sYXN0X3R1cm5fYXRfbXMYDyABKANIBogBAUIPCg1fbG9uZ19zdW1tYXJ5QhAKDl9zaG9ydF9zdW1tYXJ5Qg0KC19jcmVhdGVkX2J5QgkKB19wYXJlbnRCCQoHX3Jvc3RlckINCgtfY29uZmlnX2RpckISChBfbGFzdF90dXJuX2F0X21zSgQIDRAOUgVtZXJnZSKMAQoURm91bmRXb3Jrc3BhY2VSb3N0ZXISOgoHc2VjdGlvbhgBIAEoCzIpLmFnZW50cmVwbC52MS5Gb3VuZFdvcmtzcGFjZVJvc3RlclNlY3Rpb24SOAoGc3RhdHVzGAIgASgLMiguYWdlbnRyZXBsLnYxLkZvdW5kV29ya3NwYWNlUm9zdGVyU3RhdHVzIu8BChtGb3VuZFdvcmtzcGFjZVJvc3RlclNlY3Rpb24SPQoEb3BlbhgBIAEoCzItLmFnZW50cmVwbC52MS5Gb3VuZFdvcmtzcGFjZVJvc3RlclNlY3Rpb25PcGVuSAASQwoHYmFja2xvZxgCIAEoCzIwLmFnZW50cmVwbC52MS5Gb3VuZFdvcmtzcGFjZVJvc3RlclNlY3Rpb25CYWNrbG9nSAASQQoGbWVyZ2VkGAMgASgLMi8uYWdlbnRyZXBsLnYxLkZvdW5kV29ya3NwYWNlUm9zdGVyU2VjdGlvbk1lcmdlZEgAQgkKB3NlY3Rpb24iIQofRm91bmRXb3Jrc3BhY2VSb3N0ZXJTZWN0aW9uT3BlbiIkCiJGb3VuZFdvcmtzcGFjZVJvc3RlclNlY3Rpb25CYWNrbG9nIiMKIUZvdW5kV29ya3NwYWNlUm9zdGVyU2VjdGlvbk1lcmdlZCIpChpGb3VuZFdvcmtzcGFjZVJvc3RlclN0YXR1cxILCgNhcm0YASABKAki3gEKFkZvdW5kV29ya3NwYWNlU3RhbmRpbmcSOAoEb3BlbhgBIAEoCzIoLmFnZW50cmVwbC52MS5Gb3VuZFdvcmtzcGFjZVN0YW5kaW5nT3BlbkgAEkAKCGZpbmlzaGVkGAIgASgLMiwuYWdlbnRyZXBsLnYxLkZvdW5kV29ya3NwYWNlU3RhbmRpbmdGaW5pc2hlZEgAEjwKBmxhbmRlZBgDIAEoCzIqLmFnZW50cmVwbC52MS5Gb3VuZFdvcmtzcGFjZVN0YW5kaW5nTGFuZGVkSABCCgoIc3RhbmRpbmciHAoaRm91bmRXb3Jrc3BhY2VTdGFuZGluZ09wZW4iqAEKHkZvdW5kV29ya3NwYWNlU3RhbmRpbmdGaW5pc2hlZBIbCg5maW5pc2hlZF9hdF9tcxgBIAEoA0gAiAEBEj8KB291dGNvbWUYAyABKAsyKS5hZ2VudHJlcGwudjEuRm91bmRXb3Jrc3BhY2VGaW5pc2hPdXRjb21lSAGIAQFCEQoPX2ZpbmlzaGVkX2F0X21zQgoKCF9vdXRjb21lSgQIAhADUgNob3ci/QEKG0ZvdW5kV29ya3NwYWNlRmluaXNoT3V0Y29tZRJHCglkZWxpdmVyZWQYASABKAsyMi5hZ2VudHJlcGwudjEuRm91bmRXb3Jrc3BhY2VGaW5pc2hPdXRjb21lRGVsaXZlcmVkSAASRwoJYWJhbmRvbmVkGAIgASgLMjIuYWdlbnRyZXBsLnYxLkZvdW5kV29ya3NwYWNlRmluaXNoT3V0Y29tZUFiYW5kb25lZEgAEkEKBmZvbGRlZBgDIAEoCzIvLmFnZW50cmVwbC52MS5Gb3VuZFdvcmtzcGFjZUZpbmlzaE91dGNvbWVGb2xkZWRIAEIJCgdvdXRjb21lIiYKJEZvdW5kV29ya3NwYWNlRmluaXNoT3V0Y29tZURlbGl2ZXJlZCImCiRGb3VuZFdvcmtzcGFjZUZpbmlzaE91dGNvbWVBYmFuZG9uZWQiWwohRm91bmRXb3Jrc3BhY2VGaW5pc2hPdXRjb21lRm9sZGVkEi0KBGludG8YASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmSACIAQFCBwoFX2ludG8iNAocRm91bmRXb3Jrc3BhY2VTdGFuZGluZ0xhbmRlZBIUCgxsYW5kZWRfYXRfbXMYASABKAMi3gMKE0ZpbmRXb3Jrc3BhY2VzRXJyb3ISSwoSdW5rbm93bl9yZXBvc2l0b3J5GAEgASgLMi0uYWdlbnRyZXBsLnYxLkZpbmRXb3Jrc3BhY2VzVW5rbm93blJlcG9zaXRvcnlIABJFCg91bmtub3duX2NyZWF0b3IYAiABKAsyKi5hZ2VudHJlcGwudjEuRmluZFdvcmtzcGFjZXNVbmtub3duQ3JlYXRvckgAEkMKDnVua25vd25fY2FsbGVyGAMgASgLMikuYWdlbnRyZXBsLnYxLkZpbmRXb3Jrc3BhY2VzVW5rbm93bkNhbGxlckgAElQKF3Vua25vd25fbG9naW5fd29ya3NwYWNlGAQgASgLMjEuYWdlbnRyZXBsLnYxLkZpbmRXb3Jrc3BhY2VzVW5rbm93bkxvZ2luV29ya3NwYWNlSAASSgoSdW5rbm93bl9sb2dpbl9yb290GAUgASgLMiwuYWdlbnRyZXBsLnYxLkZpbmRXb3Jrc3BhY2VzVW5rbm93bkxvZ2luUm9vdEgAEkMKDnVua25vd25fcGFyZW50GAYgASgLMikuYWdlbnRyZXBsLnYxLkZpbmRXb3Jrc3BhY2VzVW5rbm93blBhcmVudEgAQgcKBWNhdXNlIiEKH0ZpbmRXb3Jrc3BhY2VzVW5rbm93blJlcG9zaXRvcnkiHgocRmluZFdvcmtzcGFjZXNVbmtub3duQ3JlYXRvciIdChtGaW5kV29ya3NwYWNlc1Vua25vd25DYWxsZXIiJQojRmluZFdvcmtzcGFjZXNVbmtub3duTG9naW5Xb3Jrc3BhY2UiHQobRmluZFdvcmtzcGFjZXNVbmtub3duUGFyZW50Ii8KHkZpbmRXb3Jrc3BhY2VzVW5rbm93bkxvZ2luUm9vdBINCgVrbm93bhgBIAMoCUIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_workspace_v1_workspace]);
 
 /**
  * What to find. EVERY SET CRITERION MUST HOLD, and an unset one narrows
@@ -141,11 +142,11 @@ export type FindWorkspacesRequest = Message<"agentrepl.v1.FindWorkspacesRequest"
 
   /**
    * Only workspaces that had not ended by this instant, unix milliseconds:
-   * those open now, and those that landed or closed at or after it. A
+   * those open now, and those that landed or finished at or after it. A
    * workspace ends when its merge lands (FoundWorkspaceStandingLanded) or it
-   * closes (FoundWorkspaceStandingClosed.closed_at_ms). A closed workspace
-   * whose close instant was never recorded ended before any instant asked
-   * for, and is left out. UNSET = however long ago it ended.
+   * finishes (FoundWorkspaceStandingFinished.finished_at_ms). A finished
+   * workspace whose finish instant was never recorded ended before any
+   * instant asked for, and is left out. UNSET = however long ago it ended.
    *
    * @generated from field: optional int64 ended_since_ms = 12;
    */
@@ -257,7 +258,7 @@ export const FindWorkspacesTurnWindowSchema: GenMessage<FindWorkspacesTurnWindow
  * A window of time a workspace's life must overlap: the workspace was created
  * no later than its end, and was last active no earlier than its start. A
  * workspace's LAST ACTIVE instant is the latest of its creation, its last
- * turn's start or end, its close and its landing, so a workspace that was
+ * turn's start or end, its finish and its landing, so a workspace that was
  * working at any moment of the window is found, and one that merely existed
  * before or after it is not.
  *
@@ -290,7 +291,7 @@ export const FindWorkspacesWindowSchema: GenMessage<FindWorkspacesWindow> = /*@_
 
 /**
  * The standing to narrow to. THE ARM IS THE STANDING ASKED FOR. The arms
- * overlap by design: every landed workspace is also closed, and `closed`
+ * overlap by design: every landed workspace is also finished, and `finished`
  * finds it as well as `landed` does.
  *
  * @generated from message agentrepl.v1.FindWorkspacesStanding
@@ -309,12 +310,12 @@ export type FindWorkspacesStanding = Message<"agentrepl.v1.FindWorkspacesStandin
     case: "open";
   } | {
     /**
-     * Workspaces closed now, landed or not.
+     * Workspaces finished now, landed or not.
      *
-     * @generated from field: agentrepl.v1.FindWorkspacesStandingClosed closed = 2;
+     * @generated from field: agentrepl.v1.FindWorkspacesStandingFinished finished = 2;
      */
-    value: FindWorkspacesStandingClosed;
-    case: "closed";
+    value: FindWorkspacesStandingFinished;
+    case: "finished";
   } | {
     /**
      * Workspaces whose branch landed (their merge completed).
@@ -349,18 +350,18 @@ export const FindWorkspacesStandingOpenSchema: GenMessage<FindWorkspacesStanding
   messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 6);
 
 /**
- * Closed workspaces, landed or not. No fields.
+ * Finished workspaces, landed or not. No fields.
  *
- * @generated from message agentrepl.v1.FindWorkspacesStandingClosed
+ * @generated from message agentrepl.v1.FindWorkspacesStandingFinished
  */
-export type FindWorkspacesStandingClosed = Message<"agentrepl.v1.FindWorkspacesStandingClosed"> & {
+export type FindWorkspacesStandingFinished = Message<"agentrepl.v1.FindWorkspacesStandingFinished"> & {
 };
 
 /**
- * Describes the message agentrepl.v1.FindWorkspacesStandingClosed.
- * Use `create(FindWorkspacesStandingClosedSchema)` to create a new message.
+ * Describes the message agentrepl.v1.FindWorkspacesStandingFinished.
+ * Use `create(FindWorkspacesStandingFinishedSchema)` to create a new message.
  */
-export const FindWorkspacesStandingClosedSchema: GenMessage<FindWorkspacesStandingClosed> = /*@__PURE__*/
+export const FindWorkspacesStandingFinishedSchema: GenMessage<FindWorkspacesStandingFinished> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 7);
 
 /**
@@ -497,7 +498,7 @@ export const FindWorkspacesSuccessPartialSchema: GenMessage<FindWorkspacesSucces
  */
 export type FoundWorkspace = Message<"agentrepl.v1.FoundWorkspace"> & {
   /**
-   * The workspace, as the registry holds it. Open or closed, it is the ref
+   * The workspace, as the registry holds it. Open or finished, it is the ref
    * every other agent call takes (GetWorkspaceStatus, OpenWorkspace).
    *
    * @generated from field: workspace.v1.WorkspaceRef workspace = 1;
@@ -529,7 +530,7 @@ export type FoundWorkspace = Message<"agentrepl.v1.FoundWorkspace"> & {
   /**
    * The workspace's long summary: two to four sentences describing its task,
    * as its agent last set it (SetWorkspaceSummary), kept across restarts and
-   * the workspace's close. UNSET while none stands (a workspace that never
+   * the workspace's finish. UNSET while none stands (a workspace that never
    * took a prompt, one whose summary was dropped with its conversation, or
    * one whose agent has set only a short summary).
    *
@@ -540,7 +541,7 @@ export type FoundWorkspace = Message<"agentrepl.v1.FoundWorkspace"> & {
   /**
    * The workspace's short summary: the one-sentence statement of its task the
    * topbar draws as its title, as its agent last set it and kept across
-   * restarts and the workspace's close. UNSET while none stands.
+   * restarts and the workspace's finish. UNSET while none stands.
    *
    * @generated from field: optional string short_summary = 5;
    */
@@ -587,7 +588,7 @@ export type FoundWorkspace = Message<"agentrepl.v1.FoundWorkspace"> & {
   /**
    * Where the sidebar roster draws the workspace and the live status it draws
    * it with, as the roster last resolved stands. UNSET when the roster draws
-   * no row of it in its open, backlog or recently merged section: a closed
+   * no row of it in its open, backlog or recently merged section: a finished
    * workspace that never merged.
    *
    * @generated from field: optional agentrepl.v1.FoundWorkspaceRoster roster = 11;
@@ -701,7 +702,7 @@ export type FoundWorkspaceRosterSection = Message<"agentrepl.v1.FoundWorkspaceRo
   } | {
     /**
      * The recently merged band (frontend.v1.RosterPush.recently_merged):
-     * landed and closed. The band draws every such workspace, paged on
+     * landed and finished. The band draws every such workspace, paged on
      * demand (ListMergedWorkspaces), so the registry answers it: no stream
      * carries a merged row.
      *
@@ -793,9 +794,9 @@ export const FoundWorkspaceRosterStatusSchema: GenMessage<FoundWorkspaceRosterSt
   messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 19);
 
 /**
- * Whether a found workspace is open, closed, or landed. THE ARM IS THE
+ * Whether a found workspace is open, finished, or landed. THE ARM IS THE
  * STANDING, and exactly one holds: a landed workspace is answered as landed,
- * never also as closed.
+ * never also as finished.
  *
  * @generated from message agentrepl.v1.FoundWorkspaceStanding
  */
@@ -811,10 +812,10 @@ export type FoundWorkspaceStanding = Message<"agentrepl.v1.FoundWorkspaceStandin
     case: "open";
   } | {
     /**
-     * @generated from field: agentrepl.v1.FoundWorkspaceStandingClosed closed = 2;
+     * @generated from field: agentrepl.v1.FoundWorkspaceStandingFinished finished = 2;
      */
-    value: FoundWorkspaceStandingClosed;
-    case: "closed";
+    value: FoundWorkspaceStandingFinished;
+    case: "finished";
   } | {
     /**
      * @generated from field: agentrepl.v1.FoundWorkspaceStandingLanded landed = 3;
@@ -847,135 +848,118 @@ export const FoundWorkspaceStandingOpenSchema: GenMessage<FoundWorkspaceStanding
   messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 21);
 
 /**
- * Closed without its branch landing.
+ * Finished without its branch landing.
  *
- * @generated from message agentrepl.v1.FoundWorkspaceStandingClosed
+ * @generated from message agentrepl.v1.FoundWorkspaceStandingFinished
  */
-export type FoundWorkspaceStandingClosed = Message<"agentrepl.v1.FoundWorkspaceStandingClosed"> & {
+export type FoundWorkspaceStandingFinished = Message<"agentrepl.v1.FoundWorkspaceStandingFinished"> & {
   /**
-   * When it was closed, unix milliseconds. UNSET for a workspace whose close
-   * predates the daemon recording close instants.
+   * When it finished, unix milliseconds. UNSET for a workspace whose finish
+   * predates the daemon recording finish instants.
    *
-   * @generated from field: optional int64 closed_at_ms = 1;
+   * @generated from field: optional int64 finished_at_ms = 1;
    */
-  closedAtMs?: bigint | undefined;
+  finishedAtMs?: bigint | undefined;
 
   /**
-   * How it ended.
+   * How its work ended. UNSET for a workspace whose finish predates the daemon
+   * recording outcomes: nothing says how it ended.
    *
-   * @generated from field: agentrepl.v1.FoundWorkspaceClosedHow how = 2;
+   * @generated from field: optional agentrepl.v1.FoundWorkspaceFinishOutcome outcome = 3;
    */
-  how?: FoundWorkspaceClosedHow | undefined;
+  outcome?: FoundWorkspaceFinishOutcome | undefined;
 };
 
 /**
- * Describes the message agentrepl.v1.FoundWorkspaceStandingClosed.
- * Use `create(FoundWorkspaceStandingClosedSchema)` to create a new message.
+ * Describes the message agentrepl.v1.FoundWorkspaceStandingFinished.
+ * Use `create(FoundWorkspaceStandingFinishedSchema)` to create a new message.
  */
-export const FoundWorkspaceStandingClosedSchema: GenMessage<FoundWorkspaceStandingClosed> = /*@__PURE__*/
+export const FoundWorkspaceStandingFinishedSchema: GenMessage<FoundWorkspaceStandingFinished> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 22);
 
 /**
- * How a closed workspace that never landed ended. THE ARM IS HOW, and
- * exactly one holds.
+ * How a finished workspace that never landed ended. THE ARM IS THE OUTCOME,
+ * and exactly one holds; a landed workspace is answered as
+ * FoundWorkspaceStandingLanded instead.
  *
- * @generated from message agentrepl.v1.FoundWorkspaceClosedHow
+ * @generated from message agentrepl.v1.FoundWorkspaceFinishOutcome
  */
-export type FoundWorkspaceClosedHow = Message<"agentrepl.v1.FoundWorkspaceClosedHow"> & {
+export type FoundWorkspaceFinishOutcome = Message<"agentrepl.v1.FoundWorkspaceFinishOutcome"> & {
   /**
-   * @generated from oneof agentrepl.v1.FoundWorkspaceClosedHow.how
+   * @generated from oneof agentrepl.v1.FoundWorkspaceFinishOutcome.outcome
    */
-  how: {
+  outcome: {
     /**
-     * Closed: by the user, an agent, or the daemon.
+     * Its work was delivered with nothing to land
+     * (FinishWorkspaceDelivered).
      *
-     * @generated from field: agentrepl.v1.FoundWorkspaceClosedHowClosed closed = 1;
+     * @generated from field: agentrepl.v1.FoundWorkspaceFinishOutcomeDelivered delivered = 1;
      */
-    value: FoundWorkspaceClosedHowClosed;
-    case: "closed";
+    value: FoundWorkspaceFinishOutcomeDelivered;
+    case: "delivered";
   } | {
     /**
-     * Killed: its session force-stopped, its worktree, branch and records
-     * kept (KillWorkspace).
+     * Its work was given up (FinishWorkspaceAbandoned).
      *
-     * @generated from field: agentrepl.v1.FoundWorkspaceClosedHowKilled killed = 2;
+     * @generated from field: agentrepl.v1.FoundWorkspaceFinishOutcomeAbandoned abandoned = 2;
      */
-    value: FoundWorkspaceClosedHowKilled;
-    case: "killed";
+    value: FoundWorkspaceFinishOutcomeAbandoned;
+    case: "abandoned";
   } | {
     /**
-     * Folded into another child of its repository lead, which took over
-     * its work (UpdateProductionCheck's fold).
+     * Folded into another child of its repository lead, which took over its
+     * work (UpdateProductionCheck's fold).
      *
-     * @generated from field: agentrepl.v1.FoundWorkspaceClosedHowFolded folded = 3;
+     * @generated from field: agentrepl.v1.FoundWorkspaceFinishOutcomeFolded folded = 3;
      */
-    value: FoundWorkspaceClosedHowFolded;
+    value: FoundWorkspaceFinishOutcomeFolded;
     case: "folded";
-  } | {
-    /**
-     * Closed before the daemon recorded how a workspace ended.
-     *
-     * @generated from field: agentrepl.v1.FoundWorkspaceClosedHowUnrecorded unrecorded = 4;
-     */
-    value: FoundWorkspaceClosedHowUnrecorded;
-    case: "unrecorded";
-  } | {
-    /**
-     * Nuked (NukeWorkspace): its session killed, and its worktree, branch
-     * and record being destroyed. A nuke closes the record first and forgets
-     * it once the teardown is done, so the record is found only while that
-     * teardown runs or after it failed partway.
-     *
-     * @generated from field: agentrepl.v1.FoundWorkspaceClosedHowNuked nuked = 5;
-     */
-    value: FoundWorkspaceClosedHowNuked;
-    case: "nuked";
   } | { case: undefined; value?: undefined };
 };
 
 /**
- * Describes the message agentrepl.v1.FoundWorkspaceClosedHow.
- * Use `create(FoundWorkspaceClosedHowSchema)` to create a new message.
+ * Describes the message agentrepl.v1.FoundWorkspaceFinishOutcome.
+ * Use `create(FoundWorkspaceFinishOutcomeSchema)` to create a new message.
  */
-export const FoundWorkspaceClosedHowSchema: GenMessage<FoundWorkspaceClosedHow> = /*@__PURE__*/
+export const FoundWorkspaceFinishOutcomeSchema: GenMessage<FoundWorkspaceFinishOutcome> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 23);
 
 /**
- * Closed. No fields.
+ * Delivered. No fields.
  *
- * @generated from message agentrepl.v1.FoundWorkspaceClosedHowClosed
+ * @generated from message agentrepl.v1.FoundWorkspaceFinishOutcomeDelivered
  */
-export type FoundWorkspaceClosedHowClosed = Message<"agentrepl.v1.FoundWorkspaceClosedHowClosed"> & {
+export type FoundWorkspaceFinishOutcomeDelivered = Message<"agentrepl.v1.FoundWorkspaceFinishOutcomeDelivered"> & {
 };
 
 /**
- * Describes the message agentrepl.v1.FoundWorkspaceClosedHowClosed.
- * Use `create(FoundWorkspaceClosedHowClosedSchema)` to create a new message.
+ * Describes the message agentrepl.v1.FoundWorkspaceFinishOutcomeDelivered.
+ * Use `create(FoundWorkspaceFinishOutcomeDeliveredSchema)` to create a new message.
  */
-export const FoundWorkspaceClosedHowClosedSchema: GenMessage<FoundWorkspaceClosedHowClosed> = /*@__PURE__*/
+export const FoundWorkspaceFinishOutcomeDeliveredSchema: GenMessage<FoundWorkspaceFinishOutcomeDelivered> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 24);
 
 /**
- * Killed. No fields.
+ * Abandoned. No fields.
  *
- * @generated from message agentrepl.v1.FoundWorkspaceClosedHowKilled
+ * @generated from message agentrepl.v1.FoundWorkspaceFinishOutcomeAbandoned
  */
-export type FoundWorkspaceClosedHowKilled = Message<"agentrepl.v1.FoundWorkspaceClosedHowKilled"> & {
+export type FoundWorkspaceFinishOutcomeAbandoned = Message<"agentrepl.v1.FoundWorkspaceFinishOutcomeAbandoned"> & {
 };
 
 /**
- * Describes the message agentrepl.v1.FoundWorkspaceClosedHowKilled.
- * Use `create(FoundWorkspaceClosedHowKilledSchema)` to create a new message.
+ * Describes the message agentrepl.v1.FoundWorkspaceFinishOutcomeAbandoned.
+ * Use `create(FoundWorkspaceFinishOutcomeAbandonedSchema)` to create a new message.
  */
-export const FoundWorkspaceClosedHowKilledSchema: GenMessage<FoundWorkspaceClosedHowKilled> = /*@__PURE__*/
+export const FoundWorkspaceFinishOutcomeAbandonedSchema: GenMessage<FoundWorkspaceFinishOutcomeAbandoned> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 25);
 
 /**
  * Folded into another child.
  *
- * @generated from message agentrepl.v1.FoundWorkspaceClosedHowFolded
+ * @generated from message agentrepl.v1.FoundWorkspaceFinishOutcomeFolded
  */
-export type FoundWorkspaceClosedHowFolded = Message<"agentrepl.v1.FoundWorkspaceClosedHowFolded"> & {
+export type FoundWorkspaceFinishOutcomeFolded = Message<"agentrepl.v1.FoundWorkspaceFinishOutcomeFolded"> & {
   /**
    * The child it was folded into. UNSET when the registry no longer holds
    * that workspace: the fold records it by id alone.
@@ -986,44 +970,14 @@ export type FoundWorkspaceClosedHowFolded = Message<"agentrepl.v1.FoundWorkspace
 };
 
 /**
- * Describes the message agentrepl.v1.FoundWorkspaceClosedHowFolded.
- * Use `create(FoundWorkspaceClosedHowFoldedSchema)` to create a new message.
+ * Describes the message agentrepl.v1.FoundWorkspaceFinishOutcomeFolded.
+ * Use `create(FoundWorkspaceFinishOutcomeFoldedSchema)` to create a new message.
  */
-export const FoundWorkspaceClosedHowFoldedSchema: GenMessage<FoundWorkspaceClosedHowFolded> = /*@__PURE__*/
+export const FoundWorkspaceFinishOutcomeFoldedSchema: GenMessage<FoundWorkspaceFinishOutcomeFolded> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 26);
 
 /**
- * How it ended was not recorded. No fields.
- *
- * @generated from message agentrepl.v1.FoundWorkspaceClosedHowUnrecorded
- */
-export type FoundWorkspaceClosedHowUnrecorded = Message<"agentrepl.v1.FoundWorkspaceClosedHowUnrecorded"> & {
-};
-
-/**
- * Describes the message agentrepl.v1.FoundWorkspaceClosedHowUnrecorded.
- * Use `create(FoundWorkspaceClosedHowUnrecordedSchema)` to create a new message.
- */
-export const FoundWorkspaceClosedHowUnrecordedSchema: GenMessage<FoundWorkspaceClosedHowUnrecorded> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 27);
-
-/**
- * Nuked, its record not yet forgotten. No fields.
- *
- * @generated from message agentrepl.v1.FoundWorkspaceClosedHowNuked
- */
-export type FoundWorkspaceClosedHowNuked = Message<"agentrepl.v1.FoundWorkspaceClosedHowNuked"> & {
-};
-
-/**
- * Describes the message agentrepl.v1.FoundWorkspaceClosedHowNuked.
- * Use `create(FoundWorkspaceClosedHowNukedSchema)` to create a new message.
- */
-export const FoundWorkspaceClosedHowNukedSchema: GenMessage<FoundWorkspaceClosedHowNuked> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 28);
-
-/**
- * Its branch landed, and the workspace is closed.
+ * Its branch landed, and the workspace is finished.
  *
  * @generated from message agentrepl.v1.FoundWorkspaceStandingLanded
  */
@@ -1041,7 +995,7 @@ export type FoundWorkspaceStandingLanded = Message<"agentrepl.v1.FoundWorkspaceS
  * Use `create(FoundWorkspaceStandingLandedSchema)` to create a new message.
  */
 export const FoundWorkspaceStandingLandedSchema: GenMessage<FoundWorkspaceStandingLanded> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 29);
+  messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 27);
 
 /**
  * Validation failures (a blank text or account root, a zero limit, a
@@ -1111,7 +1065,7 @@ export type FindWorkspacesError = Message<"agentrepl.v1.FindWorkspacesError"> & 
  * Use `create(FindWorkspacesErrorSchema)` to create a new message.
  */
 export const FindWorkspacesErrorSchema: GenMessage<FindWorkspacesError> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 30);
+  messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 28);
 
 /**
  * Empty: the echoed ref is the only identity involved.
@@ -1126,7 +1080,7 @@ export type FindWorkspacesUnknownRepository = Message<"agentrepl.v1.FindWorkspac
  * Use `create(FindWorkspacesUnknownRepositorySchema)` to create a new message.
  */
 export const FindWorkspacesUnknownRepositorySchema: GenMessage<FindWorkspacesUnknownRepository> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 31);
+  messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 29);
 
 /**
  * Empty: the echoed ref is the only identity involved.
@@ -1141,7 +1095,7 @@ export type FindWorkspacesUnknownCreator = Message<"agentrepl.v1.FindWorkspacesU
  * Use `create(FindWorkspacesUnknownCreatorSchema)` to create a new message.
  */
 export const FindWorkspacesUnknownCreatorSchema: GenMessage<FindWorkspacesUnknownCreator> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 32);
+  messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 30);
 
 /**
  * Empty: the echoed ref is the only identity involved.
@@ -1156,7 +1110,7 @@ export type FindWorkspacesUnknownCaller = Message<"agentrepl.v1.FindWorkspacesUn
  * Use `create(FindWorkspacesUnknownCallerSchema)` to create a new message.
  */
 export const FindWorkspacesUnknownCallerSchema: GenMessage<FindWorkspacesUnknownCaller> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 33);
+  messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 31);
 
 /**
  * Empty: the echoed ref is the only identity involved.
@@ -1171,7 +1125,7 @@ export type FindWorkspacesUnknownLoginWorkspace = Message<"agentrepl.v1.FindWork
  * Use `create(FindWorkspacesUnknownLoginWorkspaceSchema)` to create a new message.
  */
 export const FindWorkspacesUnknownLoginWorkspaceSchema: GenMessage<FindWorkspacesUnknownLoginWorkspace> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 34);
+  messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 32);
 
 /**
  * Empty: the echoed ref is the only identity involved.
@@ -1186,7 +1140,7 @@ export type FindWorkspacesUnknownParent = Message<"agentrepl.v1.FindWorkspacesUn
  * Use `create(FindWorkspacesUnknownParentSchema)` to create a new message.
  */
 export const FindWorkspacesUnknownParentSchema: GenMessage<FindWorkspacesUnknownParent> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 35);
+  messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 33);
 
 /**
  * The account roots the daemon does know, so the caller can say which one it
@@ -1206,5 +1160,5 @@ export type FindWorkspacesUnknownLoginRoot = Message<"agentrepl.v1.FindWorkspace
  * Use `create(FindWorkspacesUnknownLoginRootSchema)` to create a new message.
  */
 export const FindWorkspacesUnknownLoginRootSchema: GenMessage<FindWorkspacesUnknownLoginRoot> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 36);
+  messageDesc(file_agentrepl_v1_endpoint_find_workspaces, 34);
 

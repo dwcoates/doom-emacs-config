@@ -253,7 +253,7 @@ var errTurnRunning = errors.New("mainsync: the main workspace is running a turn"
 // workspace's held turn sequence when it is open. DEFERRED is a turn already
 // running, which the sync waits out to the next sweep.
 func (s *Syncer) fastForward(ctx context.Context, main wsm.Workspace, dir, upstream string) (err error, deferred bool) {
-	if main.Closed {
+	if main.Finished {
 		return s.deps.Git.FastForward(ctx, dir, upstream), false
 	}
 	var ffErr error
@@ -339,7 +339,7 @@ func (s *Syncer) tell(ctx context.Context, prompts prompthandler.Submitter, main
 		s.deps.Log.Info(opSync, "the main checkout still cannot be fast-forwarded, as its workspace was already told", fields)
 		return
 	}
-	if main.Closed {
+	if main.Finished {
 		if err := s.deps.Open(ctx, main.ID); err != nil {
 			s.deps.Log.Error(opSync, "could not reopen the main workspace to tell it the failed sync; it is told on a later sweep", dlog.WithCause(fields, err))
 			return

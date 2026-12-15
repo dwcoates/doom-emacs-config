@@ -75,8 +75,8 @@ func (r *resolver) appSwitcher() *frontendv1.RosterAppSwitcher {
 func (r *resolver) threadSection(threads []wsm.Workspace) *frontendv1.RosterThreadSection {
 	sorted := append([]wsm.Workspace(nil), threads...)
 	sort.SliceStable(sorted, func(i, j int) bool {
-		if sorted[i].Closed != sorted[j].Closed {
-			return !sorted[i].Closed
+		if sorted[i].Finished != sorted[j].Finished {
+			return !sorted[i].Finished
 		}
 		a, b := sorted[i].AskedAt(), sorted[j].AskedAt()
 		if !a.Equal(b) {
@@ -117,7 +117,7 @@ func (r *resolver) threadSection(threads []wsm.Workspace) *frontendv1.RosterThre
 // threadStanding is a thread's standing: archived when its workspace is
 // closed, open otherwise.
 func threadStanding(ws wsm.Workspace) *frontendv1.RosterThreadStanding {
-	if ws.Closed {
+	if ws.Finished {
 		return &frontendv1.RosterThreadStanding{Standing: &frontendv1.RosterThreadStanding_Archived{Archived: &frontendv1.RosterThreadArchived{}}}
 	}
 	return &frontendv1.RosterThreadStanding{Standing: &frontendv1.RosterThreadStanding_Open{Open: &frontendv1.RosterThreadOpen{}}}

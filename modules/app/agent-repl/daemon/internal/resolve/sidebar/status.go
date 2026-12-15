@@ -72,7 +72,7 @@ func openingOver(s *wsState, arm string) string {
 // (a81ce54cb8), a landed workspace's stopped shim otherwise drew the footer's
 // dead link as `dead` once its session record arrived.
 func sessionArm(s *wsState, rec wsm.Workspace, session *wsm.Session, status *frontendv1.FooterStatus, now time.Time, log dlog.Logger) string {
-	if rec.Closed && (!s.live(session) || parked(session)) {
+	if rec.Finished && (!s.live(session) || parked(session)) {
 		return "inactive"
 	}
 	if backloggedColdGate(rec, now) {
@@ -173,8 +173,8 @@ func projectArm(status *frontendv1.FooterStatus, log dlog.Logger) string {
 		return "init"
 	case *frontendv1.FooterStatus_NetworkFault:
 		return "network_fault"
-	case *frontendv1.FooterStatus_Closing:
-		return "closing"
+	case *frontendv1.FooterStatus_Finishing:
+		return "finishing"
 	case *frontendv1.FooterStatus_VendorFault:
 		return vendorFaultArm(arm.VendorFault)
 	case *frontendv1.FooterStatus_Degraded:
@@ -526,9 +526,9 @@ func setStatus(row *frontendv1.RosterRow, arm string, log dlog.Logger) {
 	case "none":
 		log.Debug("daemon.sidebar.status_decision", "selected a roster status branch: case \"none\"", dlog.Context{"function": "status", "branch": "case \"none\""})
 		row.Status = &frontendv1.RosterRow_None{None: &frontendv1.RosterRowStatusNone{}}
-	case "closing":
-		log.Debug("daemon.sidebar.status_decision", "selected a roster status branch: case \"closing\"", dlog.Context{"function": "status", "branch": "case \"closing\""})
-		row.Status = &frontendv1.RosterRow_Closing{Closing: &frontendv1.RosterRowStatusClosing{}}
+	case "finishing":
+		log.Debug("daemon.sidebar.status_decision", "selected a roster status branch: case \"finishing\"", dlog.Context{"function": "status", "branch": "case \"finishing\""})
+		row.Status = &frontendv1.RosterRow_Finishing{Finishing: &frontendv1.RosterRowStatusFinishing{}}
 	case "daemon_impaired":
 		log.Debug("daemon.sidebar.status_decision", "selected a roster status branch: case \"daemon_impaired\"", dlog.Context{"function": "status", "branch": "case \"daemon_impaired\""})
 		row.Status = &frontendv1.RosterRow_DaemonImpaired{DaemonImpaired: &frontendv1.RosterRowStatusDaemonImpaired{}}

@@ -267,7 +267,7 @@ func (v *verbs) oweCompaction(ctx context.Context, verb string, ws wsm.Workspace
 		return log, false, nil
 	}
 	if v.deps.Sessions.Live(ws) {
-		if _, err := v.endSession(ctx, log, ws); err != nil {
+		if _, err := v.endSession(ctx, log, ws, "deploy check compaction"); err != nil {
 			return nil, false, fmt.Errorf("compact the deploy check %s: end the session: %w", ws, err)
 		}
 	}

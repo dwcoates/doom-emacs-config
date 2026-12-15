@@ -250,7 +250,7 @@ export function bindTitleChildMenu(element: HTMLElement, menu: TopbarTitleChildM
  * one that stopped being open most recently first, its short summary as its
  * title and its name as the dim second line (its name alone when it never
  * set a summary), and its standing's badge in the right margin. A click on a
- * row selects the child, reopening a closed one, and closes the menu.
+ * row selects the child, reopening a finished one, and closes the menu.
  */
 export function drawTitleChildMenu(menu: TopbarTitleChildMenu, tc: TopbarContext): HTMLElement {
   const list = document.createElement("div");

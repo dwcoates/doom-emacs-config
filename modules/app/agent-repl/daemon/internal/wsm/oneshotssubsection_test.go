@@ -137,12 +137,12 @@ func TestTheOneShotsSpaceStandsOnlyWhileItHoldsAnOpenOneShot(t *testing.T) {
 			closeWorkspace(t, s, b.ID)
 		}},
 		{name: "they land", empty: func(t *testing.T, s *store, a, b Workspace) {
-			closeWorkspaceBy(t, s, a.ID, CloseByMerge)
-			closeWorkspaceBy(t, s, b.ID, CloseByMerge)
+			closeWorkspaceBy(t, s, a.ID, FinishByMerge)
+			closeWorkspaceBy(t, s, b.ID, FinishByMerge)
 		}},
 		{name: "they close themselves", empty: func(t *testing.T, s *store, a, b Workspace) {
-			closeWorkspaceBy(t, s, a.ID, CloseByAgent)
-			closeWorkspaceBy(t, s, b.ID, CloseByDaemon)
+			closeWorkspaceBy(t, s, a.ID, FinishByAgent)
+			closeWorkspaceBy(t, s, b.ID, FinishByDaemon)
 		}},
 		{name: "they are dragged out", empty: func(t *testing.T, s *store, a, b Workspace) {
 			mustPlace(t, s, a.ID, nil, AtEnd{})
@@ -166,8 +166,8 @@ func TestTheOneShotsSpaceStandsOnlyWhileItHoldsAnOpenOneShot(t *testing.T) {
 				t.Fatal("the empty one-shots space still stands")
 			}
 			lead, err := s.Workspace(context.Background(), WorkspaceID(sub))
-			if err != nil || lead.Closed {
-				t.Fatalf("the one-shots lead = closed %v, %v; want it open, a built-in space is never removed", lead.Closed, err)
+			if err != nil || lead.Finished {
+				t.Fatalf("the one-shots lead = closed %v, %v; want it open, a built-in space is never removed", lead.Finished, err)
 			}
 			if _, pruned := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opPruneAgentSubsection}); pruned {
 				t.Fatal("the one-shots space was recorded pruned")

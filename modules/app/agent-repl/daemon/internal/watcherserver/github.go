@@ -52,7 +52,7 @@ func (s *Server) SubscribeGithubMergeQueue(ctx context.Context, req *connect.Req
 	held, err := s.deps.Store.SubscribeGithubMergeQueue(ctx, sub)
 	if closed, gone := subscriberGone(err); gone {
 		if closed {
-			return refuse(&watcherv1.SubscribeGithubMergeQueueError{Cause: &watcherv1.SubscribeGithubMergeQueueError_SubscriberClosed{SubscriberClosed: &watcherv1.SubscribeGithubMergeQueueSubscriberClosed{}}},
+			return refuse(&watcherv1.SubscribeGithubMergeQueueError{Cause: &watcherv1.SubscribeGithubMergeQueueError_SubscriberFinished{SubscriberFinished: &watcherv1.SubscribeGithubMergeQueueSubscriberFinished{}}},
 				"the workspace closed while the subscription was taken")
 		}
 		return refuse(&watcherv1.SubscribeGithubMergeQueueError{Cause: &watcherv1.SubscribeGithubMergeQueueError_UnknownSubscriber{UnknownSubscriber: &watcherv1.SubscribeGithubMergeQueueUnknownSubscriber{}}},
@@ -156,7 +156,7 @@ func (s *Server) SubscribeGithubWorkflowRun(ctx context.Context, req *connect.Re
 	}
 	gone := func(closed bool) (*connect.Response[watcherv1.SubscribeGithubWorkflowRunResponse], error) {
 		if closed {
-			return refuse(&watcherv1.SubscribeGithubWorkflowRunError{Cause: &watcherv1.SubscribeGithubWorkflowRunError_SubscriberClosed{SubscriberClosed: &watcherv1.SubscribeGithubWorkflowRunSubscriberClosed{}}},
+			return refuse(&watcherv1.SubscribeGithubWorkflowRunError{Cause: &watcherv1.SubscribeGithubWorkflowRunError_SubscriberFinished{SubscriberFinished: &watcherv1.SubscribeGithubWorkflowRunSubscriberFinished{}}},
 				"the workspace closed while the subscription was taken")
 		}
 		return refuse(&watcherv1.SubscribeGithubWorkflowRunError{Cause: &watcherv1.SubscribeGithubWorkflowRunError_UnknownSubscriber{UnknownSubscriber: &watcherv1.SubscribeGithubWorkflowRunUnknownSubscriber{}}},

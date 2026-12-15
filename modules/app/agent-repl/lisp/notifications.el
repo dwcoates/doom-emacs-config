@@ -40,7 +40,7 @@
 
 (declare-function agent-repl-host-request-switch-ref "host" (ref trigger))
 (declare-function agent-repl-roster-row-of-id "roster" (id))
-(declare-function agent-repl-roster-row-closed-p "roster" (row))
+(declare-function agent-repl-roster-row-finished-p "roster" (row))
 (declare-function agent-repl--ws-by-ref-id "workspace" (id))
 (declare-function agent-repl-serial-create "core" (&rest slots))
 (declare-function agent-repl-serial-send-to-newest "core" (serial report scope label send))
@@ -192,7 +192,7 @@ like any other switch; `:nothing-held' is a gain with no banner held, and
      (let* ((ref (plist-get (plist-get claim :value) :workspace))
             (id (plist-get ref :id))
             (row (agent-repl-roster-row-of-id id)))
-       (if (and row (not (agent-repl-roster-row-closed-p row)))
+       (if (and row (not (agent-repl-roster-row-finished-p row)))
            ;; AN OPEN WORKSPACE IS LANDED ON, held here or not: a folded or
            ;; backlogged one is opened by the roster push its selection brings
            ;; (`agent-repl-host-request-switch-ref').
@@ -201,7 +201,7 @@ like any other switch; `:nothing-held' is a gain with no banner held, and
                                "elisp.notifications.claim banner id={id} held={held}"
                                :id id :held (and (agent-repl--ws-by-ref-id id) t))
              (agent-repl-host-request-switch-ref ref 'notification-focus))
-         ;; THE BANNER'S WORKSPACE IS CLOSED, or gone from the roster, since the
+         ;; THE BANNER'S WORKSPACE IS FINISHED, or gone from the roster, since the
          ;; banner was made: there is nowhere to land, so the user stays where
          ;; they are.
          (agent-repl--info agent-repl--focus-log-scope

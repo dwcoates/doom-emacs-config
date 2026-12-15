@@ -61,7 +61,7 @@ func TestSendBackloggedKeepalivesAsksEveryBackloggedWorkspaceAndNoOther(t *testi
 	// Arrange
 	merged := workspaceNamed("c-merged")
 	merged.MergedAt = merged.BackloggedAt
-	merged.Closed = true
+	merged.Finished = true
 	shown := workspaceNamed("b-shown")
 	shown.Backlogged, shown.BackloggedAt = false, nil
 	shims := map[ids.WorkspaceID]*fakeShim{}

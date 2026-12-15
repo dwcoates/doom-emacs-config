@@ -51,7 +51,7 @@ import type {
   FooterStatusBackground,
   FooterStatusVendorFault,
   FooterStatusNetworkFault,
-  FooterStatusClosing,
+  FooterStatusFinishing,
   FooterStatusAgentReplFault,
   FooterStatusIdle,
   FooterStatusInterrupted,
@@ -214,7 +214,7 @@ type SubStatusOneof =
   | FooterStatusVendorFault["substatus"]
   | FooterStatusAgentReplFault["substatus"]
   | FooterStatusNetworkFault["substatus"]
-  | FooterStatusClosing["substatus"]
+  | FooterStatusFinishing["substatus"]
   | FooterStatusLoading["substatus"]
   | FooterStatusMergeFailed["substatus"]
   | FooterStatusDegraded["substatus"];
@@ -398,7 +398,7 @@ function statusParts(
     case "vendorFault":
     case "agentReplFault":
     case "networkFault":
-    case "closing":
+    case "finishing":
     case "degraded":
     case "waiting":
     case "loading":

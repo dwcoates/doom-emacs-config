@@ -3,7 +3,7 @@
  *
  * WHY IT EXISTS (owner request, 2026-10-27). A push whose section changed
  * draws that section anew (`roster.ts` `keepOrDraw`): the Open section on
- * every workspace opened or closed, Deploys on every landing and every merge
+ * every workspace opened or finished, Deploys on every landing and every merge
  * queue change. The new section brings a new rows region, and a new region
  * starts at its top, so restoring a workspace from Deploys threw both
  * sections back to their tops. A kept region can be moved by a draw too: its

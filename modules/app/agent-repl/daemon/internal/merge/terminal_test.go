@@ -182,7 +182,7 @@ func TestMergedWorkspaceIsClosedAndStamped(t *testing.T) {
 	if h.db.mergedAt[theWorkspace].IsZero() {
 		t.Fatal("the merged workspace was not stamped with when it landed")
 	}
-	if closure := h.db.closures[theWorkspace]; closure.By != wsm.CloseByMerge || closure.At.IsZero() {
+	if closure := h.db.closures[theWorkspace]; closure.By != wsm.FinishByMerge || closure.At.IsZero() {
 		t.Fatalf("close record = %+v, want the merge's with its instant", closure)
 	}
 }
@@ -1541,7 +1541,7 @@ func TestNoAdmissionStepBeginsOnceTheDrainHasBegun(t *testing.T) {
 	}
 }
 
-// --- dequeue, evict, workspace close and resume each release everything ---
+// --- dequeue, evict and resume each release everything ---
 //
 // Before this a dequeue of a RUNNING merge only dropped a queue row that the
 // run then held on to: the lease (parked), the queue entry and the repository
@@ -1567,9 +1567,6 @@ var resolutions = []resolution{
 		if err := h.o.AnswerQueueOffer(ctx, theWorkspace, QueueOfferEvict); err != nil {
 			t.Errorf("AnswerQueueOffer: %v", err)
 		}
-	}},
-	{name: "its workspace closed", resolve: func(t *testing.T, h *harness, ctx context.Context) {
-		h.o.OnWorkspaceClosed(ctx, theWorkspace)
 	}},
 }
 
@@ -1747,14 +1744,14 @@ func TestAnAbandonedRunningMergeNeverLands(t *testing.T) {
 }
 
 // TestAnAbandonWhileTheRebaseRunsLetsItFinishAndStartsNoMoreGit covers the
-// 2026-11-26 race: a workspace closed while its merge's `git rebase` ran
-// killed git halfway through writing its state, and the abandoned terminal's
-// abort then met a rebase git could not abort. The rebase in flight now runs
-// whole, the run's next git is refused, and the merge ends abandoned with no
-// ERROR record.
+// 2026-11-26 race: a merge abandoned while its `git rebase` ran killed git
+// halfway through writing its state, and the abandoned terminal's abort then
+// met a rebase git could not abort. The rebase in flight now runs whole, the
+// run's next git is refused, and the merge ends abandoned with no ERROR
+// record.
 func TestAnAbandonWhileTheRebaseRunsLetsItFinishAndStartsNoMoreGit(t *testing.T) {
 	// Arrange: a two-commit rebase whose start is held in flight, and the
-	// workspace closed while it runs; git is released once the run's context
+	// merge evicted while it runs; git is released once the run's context
 	// carries the abandonment.
 	h := newHarness(t)
 	landing(h, 2)
@@ -1766,14 +1763,15 @@ func TestAnAbandonWhileTheRebaseRunsLetsItFinishAndStartsNoMoreGit(t *testing.T)
 	if !running {
 		t.Fatal("no run holds the rebase in flight")
 	}
-	closed := make(chan struct{})
+	evicted := make(chan error, 1)
 	go func() {
-		defer close(closed)
-		h.o.OnWorkspaceClosed(context.Background(), theWorkspace)
+		evicted <- h.o.Evict(context.Background(), theWorkspace)
 	}()
 	receiveWithin(t, r.ctx.Done(), "the abandonment reaching the running merge")
 	close(release)
-	<-closed
+	if err := <-evicted; err != nil {
+		t.Fatalf("Evict: %v", err)
+	}
 	<-done
 
 	// Act and Assert: each observation of the one scenario.
@@ -2916,7 +2914,7 @@ func TestAOneShotWhoseCloseAfterClosedMeanwhileClosesNothingMore(t *testing.T) {
 
 	// Act.
 	landOneShot(t, h, &wsm.LandingEffects{CloseAfter: otherWorkspace}, func() {
-		setRecord(h, otherWorkspace, func(ws *wsm.Workspace) { ws.Closed = true })
+		setRecord(h, otherWorkspace, func(ws *wsm.Workspace) { ws.Finished = true })
 	})
 
 	// Assert.
@@ -3003,5 +3001,34 @@ func TestEndedAbandoned(t *testing.T) {
 				t.Fatalf("endedAbandoned() = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+// A landed finish is recorded only over a stamped landing: a stamp that failed
+// leaves the workspace open, and says so.
+func TestALandingWhoseStampFailsLeavesTheWorkspaceOpen(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.emacsRepo()
+	h.landsCleanly("abc123def4567")
+	h.git.changed = []string{"modules/app/agent-repl/daemon/x.go"}
+	h.gatePasses("daemon")
+	h.db.setMergedAtErr = errors.New("disk gone")
+	enqueue(t, h)
+
+	// Act
+	if err := h.admit(context.Background()); err != nil {
+		t.Fatalf("the merge failed: %v", err)
+	}
+
+	// Assert
+	h.db.mu.Lock()
+	closed := h.db.closed[theWorkspace]
+	h.db.mu.Unlock()
+	if closed {
+		t.Fatal("a landing whose stamp failed finished the workspace")
+	}
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Message: "could not stamp the merge's landing; the workspace is left open"}); !ok {
+		t.Fatalf("records = %+v, want the failed stamp recorded at error", h.logs.Records())
 	}
 }

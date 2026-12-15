@@ -7,7 +7,7 @@
   - agent-repl makes a lead with its space and keeps it for as long as the space stands.
   - Agents address a space by its own name: the repository's name, the subsection's name, `merge queue`, or the one-shots' name (`agent-repld workspace prompt <space> ...`).
 - A space's members are its lead's children.
-  - `agent-repld workspace spaces here` reads the repository's spaces and their members, and `agent-repld workspace find -parent here -all` reads this space's members open or closed.
+  - `agent-repld workspace spaces here` reads the repository's spaces and their members, and `agent-repld workspace find -parent here -all` reads this space's members open or finished.
 - A lead is told only of the members it created itself.
   - A workspace filed into the space, by the user or by another agent, is a member the lead is never told of; the lead reads it when it needs to.
 - A lead is never a one-shot and is never filed into another space: the daemon refuses both.

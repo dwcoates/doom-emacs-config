@@ -57,7 +57,7 @@
   - `agent-repld merge-queue status -repository here` shows it: its `advance` stands `checking`, or the lead's finish is landing.
 - While a deploy check is at work, this workspace never contends with it.
   - It never lands, deploys, bounces or restarts anything, pauses the queue, or runs a full suite.
-  - It never prompts, closes, compacts or otherwise acts on the lead's workspace.
+  - It never prompts, finishes, compacts or otherwise acts on the lead's workspace.
   - A direct landing's deploy replaces the check the lead is deciding, and its handover moves the lead's session mid-turn; a full suite takes the host's cores from the lead's own gate.
   - It works its next change meanwhile, running only the tests that change adds or changes.
 - Watch the lead as it runs: follow every check through its stages until it ends, with `merge-queue status`, the logs, and the lead's own turns.

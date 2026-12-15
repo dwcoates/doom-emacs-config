@@ -153,6 +153,15 @@ func TestOnePageHoldsEveryViewOverOneConnection(t *testing.T) {
 	})); err != nil {
 		t.Fatalf("UpdateShutdownSchedule{schedule} = error %v, want a success", err)
 	}
+	// The schedule takes a drain lease of every workspace, and a lease still
+	// held keeps the repository from being forgotten when the case ends.
+	t.Cleanup(func() {
+		if _, err := f.d.Client().UpdateShutdownSchedule(context.Background(), connect.NewRequest(&agentreplv1.UpdateShutdownScheduleRequest{
+			Action: &agentreplv1.UpdateShutdownScheduleRequest_Cancel{Cancel: &agentreplv1.UpdateShutdownScheduleCancel{}},
+		})); err != nil {
+			t.Errorf("UpdateShutdownSchedule{cancel} = error %v, want a success", err)
+		}
+	})
 
 	// Assert: every subscription is heard from, each in the arm its own rpc
 	// owns, and the page never opened a second connection.

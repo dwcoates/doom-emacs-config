@@ -206,7 +206,7 @@ func (o *orchestrator) leadOf(ctx context.Context, r leadRole, q checkedQueue, f
 		case err != nil:
 			o.deps.Log.Global().Error(opDeployCheck, "could not read the lead", withField(withField(fields, "workspace", string(recorded.Workspace)), "error", err.Error()))
 			return standing{}, err
-		case record.Closed:
+		case record.Finished:
 			if err := o.deps.DeployChecks.Reopen(ctx, recorded.Workspace); err != nil {
 				o.deps.Log.Global().Error(opDeployCheck, "the lead could not be reopened", withField(withField(fields, "workspace", string(recorded.Workspace)), "error", err.Error()))
 				return standing{}, fmt.Errorf("merge: reopen the %s lead %s: %w", r.role, recorded.Workspace, err)

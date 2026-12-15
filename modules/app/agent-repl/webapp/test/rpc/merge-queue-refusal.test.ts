@@ -30,7 +30,7 @@ describe("requeueMergeRefusal", () => {
     { arm: "versionIncrementUnexpected", value: {}, want: "this merge carries a version increment it does not need" },
     { arm: "versionAlreadyRecorded", value: {}, want: "this merge keeps the version increment it was asked for" },
     { arm: "placementBehindNotInLine", value: {}, want: "the merge it was placed behind is not in line" },
-    { arm: "workspaceClosed", value: {}, want: "this merge's workspace is closed" },
+    { arm: "workspaceFinished", value: {}, want: "this merge's workspace is finished" },
     { arm: "notInCatalog", value: {}, want: "that model is not in this login's catalog" },
     { arm: "coldGated", value: {}, want: "this merge's workspace is parked at its cold gate; answer the gate first" },
   ])("words $arm", ({ arm, value, want }) => {

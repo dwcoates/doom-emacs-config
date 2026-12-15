@@ -18,7 +18,7 @@ func TestWithheld(t *testing.T) {
 		{name: "a workspace in a collapsed section is withheld collapsed", ws: Workspace{}, repoFolded: true, want: WithheldCollapsed},
 		{name: "a backlogged workspace in a collapsed section is withheld backlogged", ws: Workspace{Backlogged: true}, repoFolded: true, want: WithheldBacklogged},
 		{name: "a reopened merged workspace the user hid is withheld backlogged", ws: Workspace{Backlogged: true, MergedAt: &merged}, want: WithheldBacklogged},
-		{name: "a settled merge ignores its backlogged flag", ws: Workspace{Backlogged: true, Closed: true, MergedAt: &merged}, want: Drawn},
+		{name: "a settled merge ignores its backlogged flag", ws: Workspace{Backlogged: true, Finished: true, MergedAt: &merged}, want: Drawn},
 		{name: "a merged workspace follows its repository's fold", ws: Workspace{MergedAt: &merged}, repoFolded: true, want: WithheldCollapsed},
 		{name: "the selection in a collapsed section is withheld collapsed by the sections alone", ws: Workspace{Current: true}, repoFolded: true, want: WithheldCollapsed},
 	}
@@ -45,7 +45,7 @@ func TestInBacklog(t *testing.T) {
 		{name: "an ordinary workspace is not", ws: Workspace{}, want: false},
 		{name: "a backlogged workspace is", ws: Workspace{Backlogged: true}, want: true},
 		{name: "a reopened merged backlogged workspace is", ws: Workspace{Backlogged: true, MergedAt: &merged}, want: true},
-		{name: "a settled merge that was backlogged is not", ws: Workspace{Backlogged: true, Closed: true, MergedAt: &merged}, want: false},
+		{name: "a settled merge that was backlogged is not", ws: Workspace{Backlogged: true, Finished: true, MergedAt: &merged}, want: false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -68,9 +68,9 @@ func TestMergeSettled(t *testing.T) {
 		want bool
 	}{
 		{name: "an open workspace has not", ws: Workspace{}, want: false},
-		{name: "a closed workspace that never merged has not", ws: Workspace{Closed: true}, want: false},
+		{name: "a closed workspace that never merged has not", ws: Workspace{Finished: true}, want: false},
 		{name: "a reopened merged workspace has not", ws: Workspace{MergedAt: &merged}, want: false},
-		{name: "a closed merged workspace has", ws: Workspace{Closed: true, MergedAt: &merged}, want: true},
+		{name: "a closed merged workspace has", ws: Workspace{Finished: true, MergedAt: &merged}, want: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -92,10 +92,10 @@ func TestInMergedBand(t *testing.T) {
 		ws   Workspace
 		want bool
 	}{
-		{name: "a settled merge is", ws: Workspace{Closed: true, MergedAt: &merged}, want: true},
+		{name: "a settled merge is", ws: Workspace{Finished: true, MergedAt: &merged}, want: true},
 		{name: "a reopened merged workspace is not", ws: Workspace{MergedAt: &merged}, want: false},
-		{name: "a closed workspace that never merged is not", ws: Workspace{Closed: true}, want: false},
-		{name: "a settled chat thread is not", ws: Workspace{Kind: WorkspaceKindThread, Closed: true, MergedAt: &merged}, want: false},
+		{name: "a closed workspace that never merged is not", ws: Workspace{Finished: true}, want: false},
+		{name: "a settled chat thread is not", ws: Workspace{Kind: WorkspaceKindThread, Finished: true, MergedAt: &merged}, want: false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -119,10 +119,10 @@ func TestLetsCacheLapse(t *testing.T) {
 	}{
 		{name: "an open visible workspace does not", ws: Workspace{}, want: false},
 		{name: "a backlogged workspace does", ws: Workspace{Backlogged: true}, want: true},
-		{name: "a closed workspace does", ws: Workspace{Closed: true}, want: true},
-		{name: "a closed backlogged workspace does", ws: Workspace{Backlogged: true, Closed: true}, want: true},
+		{name: "a closed workspace does", ws: Workspace{Finished: true}, want: true},
+		{name: "a closed backlogged workspace does", ws: Workspace{Backlogged: true, Finished: true}, want: true},
 		{name: "a reopened merged backlogged workspace does", ws: Workspace{Backlogged: true, MergedAt: &merged}, want: true},
-		{name: "a merged closed workspace does", ws: Workspace{Closed: true, MergedAt: &merged}, want: true},
+		{name: "a merged closed workspace does", ws: Workspace{Finished: true, MergedAt: &merged}, want: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -163,7 +163,7 @@ func TestEveryVisibleWorkspaceRuns(t *testing.T) {
 	merged := time.Unix(100, 0)
 	for mask := 0; mask < 1<<6; mask++ {
 		bit := func(i int) bool { return mask&(1<<i) != 0 }
-		ws := Workspace{Backlogged: bit(0), Closed: bit(1), Current: bit(2), OneShot: bit(3)}
+		ws := Workspace{Backlogged: bit(0), Finished: bit(1), Current: bit(2), OneShot: bit(3)}
 		if bit(4) {
 			ws.Leads = SpaceMergeQueue
 		}
@@ -196,7 +196,7 @@ func TestRuns(t *testing.T) {
 		{name: "a workspace that is not visible does not run", ws: Workspace{}, want: false},
 		{name: "a collapsed workspace that is not visible does not run", ws: Workspace{}, repoFolded: true, want: false},
 		{name: "a backlogged workspace with a merge queued runs", ws: Workspace{Backlogged: true}, mergeQueued: true, want: true},
-		{name: "a closed workspace with a merge queued runs", ws: Workspace{Closed: true}, mergeQueued: true, want: true},
+		{name: "a closed workspace with a merge queued runs", ws: Workspace{Finished: true}, mergeQueued: true, want: true},
 		{name: "a collapsed one-shot runs, as the fold spares it", ws: Workspace{OneShot: true}, repoFolded: true, want: true},
 		{name: "a collapsed workspace with a merge pending runs, as the fold spares it", ws: Workspace{MergePending: true}, repoFolded: true, want: true},
 		{name: "a backlogged one-shot does not run, as only a fold spares", ws: Workspace{OneShot: true, Backlogged: true}, want: false},
@@ -265,7 +265,7 @@ func TestLetsCacheLapseOfASelectedWorkspace(t *testing.T) {
 		want bool
 	}{
 		{name: "a selected backlogged workspace keeps its cache warm", ws: Workspace{Backlogged: true, Current: true}, want: false},
-		{name: "a selected closed workspace lets its cache lapse", ws: Workspace{Closed: true, Current: true}, want: true},
+		{name: "a selected closed workspace lets its cache lapse", ws: Workspace{Finished: true, Current: true}, want: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

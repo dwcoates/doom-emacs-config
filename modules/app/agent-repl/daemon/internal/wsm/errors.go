@@ -484,3 +484,11 @@ type MergePlaceOutOfRangeError struct {
 func (e *MergePlaceOutOfRangeError) Error() string {
 	return fmt.Sprintf("wsm: waiting place %d is past the last of the %d merges waiting", e.Index, e.Waiting)
 }
+
+// ErrNotFinished is returned when a purge is asked of a workspace that is open:
+// only a finished workspace is purged (OwePurge).
+var ErrNotFinished = errors.New("wsm: the workspace is not finished")
+
+// ErrPurgeOwed is returned when a reopen is asked of a workspace whose purge
+// has begun (Reopen): its transcripts and record are being deleted.
+var ErrPurgeOwed = errors.New("wsm: the workspace is being purged")

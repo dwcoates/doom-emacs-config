@@ -2025,11 +2025,11 @@ the webapp's sidebar may drop an empty section.
 
 Owner request, 2026-10-14. `SPC p p` (`agent-repl-switch-to-project`) offers
 the open workspaces, the backlogged ones, the 25 most recently MERGED and the 25
-the USER most recently closed or killed (`agent-repl--switch-curated`). "The
-user closed it" is the daemon's close record (`frontend.v1.RosterRowClosure`,
-its `user` arm: CloseWorkspace or KillWorkspace), never inferred in Emacs: a
-workspace the daemon, an agent or a merge closed is left out, and so is one
-whose close predates the record. `SPC p P`
+the USER most recently finished (`agent-repl--switch-curated`). "The user
+finished it" is the daemon's finish record (`frontend.v1.RosterRowFinish`, its
+`user` arm: FinishWorkspace from the editor), never inferred in Emacs: a
+workspace the daemon, an agent or a merge finished is left out, and so is one
+whose finish predates the record. `SPC p P`
 (`agent-repl-switch-to-any-workspace`) offers every known workspace, which is
 what `SPC p p` offered before.
 
@@ -3127,7 +3127,7 @@ refines the idle rung's detail (an unread turn end).
 | Green | Ready for you: idle, or waiting on your input. | Yes | ready, done, interrupted; a permission gate (roster and footer `permission`), a question gate (roster and footer `question`) and a cold gate (roster `cold_gate`, footer `waiting · cold_gate`), the same green as done; waiting (an interrupt landing); a merge that landed (`merged`) or failed (`merge_failed`, owner ruling 2026-10-13: its merge glyph is inked red, `glyph_inks`); footer `idle`, `waiting`, `interrupted`; a Stop hook's deliberate stop and a deferred tool read as done |
 | Purple | A merge is in progress; the daemon holds the workspace. | No: the composer is closed. | `merge_queued` (in line, or holding the workspace until it falls free; footer `merging · enqueued` or `merging · awaiting_free`, owner ruling 2026-10-13), `merging`; and, as a row marker beside any status rather than a status, an async merge of the workspace's own branch (the sidebar's plain dot and the tab's `[N]` bracket, owner request 2026-10-13) |
 | Turquoise | Something unexpected went wrong and wants your attention, but the workspace is usable. | Yes | roster `turn_failed` (a failed turn restored from the durable record only; live, a failed turn stands as its fault, below); `degraded`; every VENDOR FAULT: roster `vendor_fault` / footer `vendor_fault · vendor_retry`, `vendor_rejection`, `vendor_failed` (the vendor will not start), roster `vendor_blocked` / footer `vendor_fault · auth`, `usage_limit`, `billing`, `vendor_error` (a vendor or account block, and every turn the vendor ended or refused, until the next turn starts), roster and footer `api_retrying` (the vendor is retrying the turn's failed API call) |
-| Blue | The workspace is unusable right now. | No: the composer is closed (except under `turn_died` and a standing close's `closing · waiting`, declared in `composer_open_substatuses`). | every AGENT-REPL FAULT: roster `severed`, `dead`, `start_failed`, `turn_died`, `daemon_impaired` / footer `agent_repl_fault · degraded`, `severed`, `dead`, `start_failed`, `daemon_impaired`, `turn_died` (the last turn's vendor query or agent process died, until the next turn starts); every NETWORK FAULT: roster `network_fault` / footer `network_fault · offline`; a refused close: roster and footer `closing`; a standing close request waiting on its blockers: footer `closing · waiting` (`waiting to close`), which yields to a turn in flight and to a wait on the user |
+| Blue | The workspace is unusable right now. | No: the composer is closed (except under `turn_died` and a standing finish's `finishing · waiting`, declared in `composer_open_substatuses`). | every AGENT-REPL FAULT: roster `severed`, `dead`, `start_failed`, `turn_died`, `daemon_impaired` / footer `agent_repl_fault · degraded`, `severed`, `dead`, `start_failed`, `daemon_impaired`, `turn_died` (the last turn's vendor query or agent process died, until the next turn starts); every NETWORK FAULT: roster `network_fault` / footer `network_fault · offline`; a refused close: roster and footer `closing`; a standing close request waiting on its blockers: footer `closing · waiting` (`waiting to close`), which yields to a turn in flight and to a wait on the user |
 | Grey (uncolored) | Nothing is wrong and nothing runs. | Yes | `none` (never had a session); `inactive`, incidentally inactive (no open perspective, or being opened, the row's `opening` marker, which still selects on a click); a booting session, roster `init` / footer `starting` (owner ruling 2026-10-13: an expected step, never a fault, so the composer stays open and a prompt is held until the session is up) |
 
 ### The vendor-wait grace

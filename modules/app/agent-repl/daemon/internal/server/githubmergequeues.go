@@ -45,7 +45,7 @@ func (s *server) SubscribeGithubMergeQueue(
 		return connect.NewResponse(resp), nil
 	}
 	if subscriber.Record.Closed {
-		return refuse(&agentreplv1.SubscribeGithubMergeQueueError{Cause: &agentreplv1.SubscribeGithubMergeQueueError_SubscriberClosed{SubscriberClosed: &agentreplv1.SubscribeGithubMergeQueueSubscriberClosed{}}},
+		return refuse(&agentreplv1.SubscribeGithubMergeQueueError{Cause: &agentreplv1.SubscribeGithubMergeQueueError_SubscriberFinished{SubscriberFinished: &agentreplv1.SubscribeGithubMergeQueueSubscriberFinished{}}},
 			"a closed workspace runs no agent to tell")
 	}
 	owner, repo := req.Msg.GetNamed().GetOwner(), req.Msg.GetNamed().GetRepo()

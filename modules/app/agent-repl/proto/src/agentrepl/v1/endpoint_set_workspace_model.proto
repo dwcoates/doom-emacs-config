@@ -54,8 +54,8 @@ message SetWorkspaceModelError {
     SetWorkspaceModelUnknownWorkspace unknown_workspace = 1;
     // The echoed dir disagrees with the registry's dir for this id.
     SetWorkspaceModelWorkspaceRefMismatch workspace_ref_mismatch = 2;
-    // The workspace is closed: no session runs to compact.
-    SetWorkspaceModelClosed closed = 3;
+    // The workspace is finished: no session runs to compact.
+    SetWorkspaceModelFinished finished = 3;
     // The workspace has no session to compact or set a model on.
     SetWorkspaceModelNoSession no_session = 4;
     // The session is parked at its cold gate. Nothing was compacted and the
@@ -79,7 +79,7 @@ message SetWorkspaceModelWorkspaceRefMismatch {
   // The dir the registry holds for this id.
   string registry_dir = 1;
 }
-message SetWorkspaceModelClosed {}
+message SetWorkspaceModelFinished {}
 message SetWorkspaceModelNoSession {}
 message SetWorkspaceModelColdGate {}
 message SetWorkspaceModelNotInCatalog {

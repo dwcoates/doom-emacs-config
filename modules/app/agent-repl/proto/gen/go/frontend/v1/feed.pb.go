@@ -21553,7 +21553,7 @@ type FeedChildStanding struct {
 	//	*FeedChildStanding_Open
 	//	*FeedChildStanding_Merging
 	//	*FeedChildStanding_Merged
-	//	*FeedChildStanding_Closed
+	//	*FeedChildStanding_Finished
 	//	*FeedChildStanding_Removed
 	Standing      isFeedChildStanding_Standing `protobuf_oneof:"standing"`
 	unknownFields protoimpl.UnknownFields
@@ -21624,10 +21624,10 @@ func (x *FeedChildStanding) GetMerged() *FeedChildStandingMerged {
 	return nil
 }
 
-func (x *FeedChildStanding) GetClosed() *FeedChildStandingClosed {
+func (x *FeedChildStanding) GetFinished() *FeedChildStandingFinished {
 	if x != nil {
-		if x, ok := x.Standing.(*FeedChildStanding_Closed); ok {
-			return x.Closed
+		if x, ok := x.Standing.(*FeedChildStanding_Finished); ok {
+			return x.Finished
 		}
 	}
 	return nil
@@ -21663,9 +21663,9 @@ type FeedChildStanding_Merged struct {
 	Merged *FeedChildStandingMerged `protobuf:"bytes,3,opt,name=merged,proto3,oneof"`
 }
 
-type FeedChildStanding_Closed struct {
-	// The child closed without landing.
-	Closed *FeedChildStandingClosed `protobuf:"bytes,4,opt,name=closed,proto3,oneof"`
+type FeedChildStanding_Finished struct {
+	// The child finished without landing.
+	Finished *FeedChildStandingFinished `protobuf:"bytes,4,opt,name=finished,proto3,oneof"`
 }
 
 type FeedChildStanding_Removed struct {
@@ -21680,7 +21680,7 @@ func (*FeedChildStanding_Merging) isFeedChildStanding_Standing() {}
 
 func (*FeedChildStanding_Merged) isFeedChildStanding_Standing() {}
 
-func (*FeedChildStanding_Closed) isFeedChildStanding_Standing() {}
+func (*FeedChildStanding_Finished) isFeedChildStanding_Standing() {}
 
 func (*FeedChildStanding_Removed) isFeedChildStanding_Standing() {}
 
@@ -21930,27 +21930,27 @@ func (x *FeedChildStandingMerged) GetVersion() *FeedChildVersion {
 	return nil
 }
 
-// The child closed without landing. Badge word "closed".
-type FeedChildStandingClosed struct {
+// The child finished without landing. Badge word "finished".
+type FeedChildStandingFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *FeedChildStandingClosed) Reset() {
-	*x = FeedChildStandingClosed{}
+func (x *FeedChildStandingFinished) Reset() {
+	*x = FeedChildStandingFinished{}
 	mi := &file_frontend_v1_feed_proto_msgTypes[347]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *FeedChildStandingClosed) String() string {
+func (x *FeedChildStandingFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*FeedChildStandingClosed) ProtoMessage() {}
+func (*FeedChildStandingFinished) ProtoMessage() {}
 
-func (x *FeedChildStandingClosed) ProtoReflect() protoreflect.Message {
+func (x *FeedChildStandingFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_frontend_v1_feed_proto_msgTypes[347]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -21962,8 +21962,8 @@ func (x *FeedChildStandingClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use FeedChildStandingClosed.ProtoReflect.Descriptor instead.
-func (*FeedChildStandingClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use FeedChildStandingFinished.ProtoReflect.Descriptor instead.
+func (*FeedChildStandingFinished) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_feed_proto_rawDescGZIP(), []int{347}
 }
 
@@ -32779,12 +32779,12 @@ const file_frontend_v1_feed_proto_rawDesc = "" +
 	"\fpull_request\x18\x02 \x01(\v2'.frontend.v1.FeedChildTargetPullRequestH\x00R\vpullRequest\x88\x01\x01B\x0f\n" +
 	"\r_pull_request\".\n" +
 	"\x1aFeedChildTargetPullRequest\x12\x10\n" +
-	"\x03url\x18\x01 \x01(\tR\x03url\"\xdf\x02\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\"\xe5\x02\n" +
 	"\x11FeedChildStanding\x128\n" +
 	"\x04open\x18\x01 \x01(\v2\".frontend.v1.FeedChildStandingOpenH\x00R\x04open\x12A\n" +
 	"\amerging\x18\x02 \x01(\v2%.frontend.v1.FeedChildStandingMergingH\x00R\amerging\x12>\n" +
-	"\x06merged\x18\x03 \x01(\v2$.frontend.v1.FeedChildStandingMergedH\x00R\x06merged\x12>\n" +
-	"\x06closed\x18\x04 \x01(\v2$.frontend.v1.FeedChildStandingClosedH\x00R\x06closed\x12A\n" +
+	"\x06merged\x18\x03 \x01(\v2$.frontend.v1.FeedChildStandingMergedH\x00R\x06merged\x12D\n" +
+	"\bfinished\x18\x04 \x01(\v2&.frontend.v1.FeedChildStandingFinishedH\x00R\bfinished\x12A\n" +
 	"\aremoved\x18\x05 \x01(\v2%.frontend.v1.FeedChildStandingRemovedH\x00R\aremovedB\n" +
 	"\n" +
 	"\bstanding\"\x17\n" +
@@ -32798,8 +32798,8 @@ const file_frontend_v1_feed_proto_rawDesc = "" +
 	"\x17FeedChildStandingMerged\x12<\n" +
 	"\aversion\x18\x01 \x01(\v2\x1d.frontend.v1.FeedChildVersionH\x00R\aversion\x88\x01\x01B\n" +
 	"\n" +
-	"\b_version\"\x19\n" +
-	"\x17FeedChildStandingClosed\">\n" +
+	"\b_version\"\x1b\n" +
+	"\x19FeedChildStandingFinished\">\n" +
 	"\x18FeedChildStandingRemoved\x12\"\n" +
 	"\rremoved_at_ms\x18\x01 \x01(\x03R\vremovedAtMs\"\xf3\x01\n" +
 	"\x10FeedChildVersion\x12>\n" +
@@ -33669,7 +33669,7 @@ var file_frontend_v1_feed_proto_goTypes = []any{
 	(*FeedChildStandingMergingWaiting)(nil),             // 344: frontend.v1.FeedChildStandingMergingWaiting
 	(*FeedChildStandingMergingMerging)(nil),             // 345: frontend.v1.FeedChildStandingMergingMerging
 	(*FeedChildStandingMerged)(nil),                     // 346: frontend.v1.FeedChildStandingMerged
-	(*FeedChildStandingClosed)(nil),                     // 347: frontend.v1.FeedChildStandingClosed
+	(*FeedChildStandingFinished)(nil),                   // 347: frontend.v1.FeedChildStandingFinished
 	(*FeedChildStandingRemoved)(nil),                    // 348: frontend.v1.FeedChildStandingRemoved
 	(*FeedChildVersion)(nil),                            // 349: frontend.v1.FeedChildVersion
 	(*FeedChildVersionLeading)(nil),                     // 350: frontend.v1.FeedChildVersionLeading
@@ -34256,7 +34256,7 @@ var file_frontend_v1_feed_proto_depIdxs = []int32{
 	342, // 421: frontend.v1.FeedChildStanding.open:type_name -> frontend.v1.FeedChildStandingOpen
 	343, // 422: frontend.v1.FeedChildStanding.merging:type_name -> frontend.v1.FeedChildStandingMerging
 	346, // 423: frontend.v1.FeedChildStanding.merged:type_name -> frontend.v1.FeedChildStandingMerged
-	347, // 424: frontend.v1.FeedChildStanding.closed:type_name -> frontend.v1.FeedChildStandingClosed
+	347, // 424: frontend.v1.FeedChildStanding.finished:type_name -> frontend.v1.FeedChildStandingFinished
 	348, // 425: frontend.v1.FeedChildStanding.removed:type_name -> frontend.v1.FeedChildStandingRemoved
 	344, // 426: frontend.v1.FeedChildStandingMerging.waiting:type_name -> frontend.v1.FeedChildStandingMergingWaiting
 	345, // 427: frontend.v1.FeedChildStandingMerging.merging:type_name -> frontend.v1.FeedChildStandingMergingMerging
@@ -34850,7 +34850,7 @@ func file_frontend_v1_feed_proto_init() {
 		(*FeedChildStanding_Open)(nil),
 		(*FeedChildStanding_Merging)(nil),
 		(*FeedChildStanding_Merged)(nil),
-		(*FeedChildStanding_Closed)(nil),
+		(*FeedChildStanding_Finished)(nil),
 		(*FeedChildStanding_Removed)(nil),
 	}
 	file_frontend_v1_feed_proto_msgTypes[343].OneofWrappers = []any{

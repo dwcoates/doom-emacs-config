@@ -224,7 +224,7 @@ func TestStatusListsTheOpenChildrenInPlaceOrder(t *testing.T) {
 	f.db.workspaces[parent] = wsm.Workspace{ID: parent, Dir: "/wt/parent"}
 	f.db.workspaces["ws-b"] = wsm.Workspace{ID: "ws-b", Dir: "/wt/b", Parent: &parent, Place: 2}
 	f.db.workspaces["ws-a"] = wsm.Workspace{ID: "ws-a", Dir: "/wt/a", Parent: &parent, Place: 1, Backlogged: true}
-	f.db.workspaces["ws-closed"] = wsm.Workspace{ID: "ws-closed", Dir: "/wt/closed", Parent: &parent, Closed: true}
+	f.db.workspaces["ws-closed"] = wsm.Workspace{ID: "ws-closed", Dir: "/wt/closed", Parent: &parent, Finished: true}
 	f.footer.statuses = map[ids.WorkspaceID]*frontendv1.FooterStatus{parent: footerIdle()}
 
 	// Act
@@ -265,14 +265,14 @@ func TestStatusFailsWhenItsChildrenCannotBeRead(t *testing.T) {
 	}
 }
 
-func TestStatusAnswersAClosedOrBackloggedWorkspace(t *testing.T) {
+func TestStatusAnswersAFinishedOrBackloggedWorkspace(t *testing.T) {
 	tests := []struct {
 		name           string
 		record         wsm.Workspace
-		wantClosed     bool
+		wantFinished   bool
 		wantBacklogged bool
 	}{
-		{name: "a closed workspace", record: wsm.Workspace{ID: "ws-1", Closed: true}, wantClosed: true},
+		{name: "a finished workspace", record: wsm.Workspace{ID: "ws-1", Finished: true}, wantFinished: true},
 		{name: "a backlogged workspace", record: wsm.Workspace{ID: "ws-1", Backlogged: true}, wantBacklogged: true},
 	}
 	for _, tt := range tests {
@@ -289,8 +289,8 @@ func TestStatusAnswersAClosedOrBackloggedWorkspace(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Status: %v", err)
 			}
-			if (got.GetStanding().GetClosed() != nil) != tt.wantClosed || got.GetBacklogged() != tt.wantBacklogged {
-				t.Errorf("Status = %+v, want closed %v backlogged %v", got, tt.wantClosed, tt.wantBacklogged)
+			if (got.GetStanding().GetFinished() != nil) != tt.wantFinished || got.GetBacklogged() != tt.wantBacklogged {
+				t.Errorf("Status = %+v, want finished %v backlogged %v", got, tt.wantFinished, tt.wantBacklogged)
 			}
 		})
 	}
@@ -562,32 +562,32 @@ func TestStatusRefusesWhenTheLinksCannotBeRead(t *testing.T) {
 	}
 }
 
-func TestStatusAnswersTheStandingCloseRequest(t *testing.T) {
+func TestStatusAnswersTheStandingFinishRequest(t *testing.T) {
 	at := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	tests := []struct {
 		name     string
-		request  *wsm.CloseRequest
+		request  *wsm.FinishRequest
 		children error
-		check    func(t *testing.T, got *agentreplv1.WorkspaceStatusCloseRequest)
+		check    func(t *testing.T, got *agentreplv1.WorkspaceStatusFinishRequest)
 	}{
-		{name: "none stands", check: func(t *testing.T, got *agentreplv1.WorkspaceStatusCloseRequest) {
+		{name: "none stands", check: func(t *testing.T, got *agentreplv1.WorkspaceStatusFinishRequest) {
 			if got != nil {
 				t.Fatalf("close request = %v, want none", got)
 			}
 		}},
-		{name: "an agent's request waiting on a child", request: &wsm.CloseRequest{At: at, By: wsm.CloseByAgent}, children: errOpenChildren,
-			check: func(t *testing.T, got *agentreplv1.WorkspaceStatusCloseRequest) {
-				if got.GetAgent() == nil || got.GetRequestedAtMs() != at.UnixMilli() {
-					t.Fatalf("close request = %v, want the agent's, at %d", got, at.UnixMilli())
+		{name: "an agent's request waiting on a child", request: &wsm.FinishRequest{At: at, By: wsm.FinishByAgent, Outcome: wsm.OutcomeDelivered}, children: errOpenChildren,
+			check: func(t *testing.T, got *agentreplv1.WorkspaceStatusFinishRequest) {
+				if got.GetAgent() == nil || got.GetRequestedAtMs() != at.UnixMilli() || got.GetDelivered() == nil {
+					t.Fatalf("finish request = %v, want the agent's delivered request, at %d", got, at.UnixMilli())
 				}
 				if kids := got.GetWaits().GetOpenChildren().GetChildren(); len(kids) != 1 || kids[0].GetId() != "w2" || got.GetWaits().GetBlocked() != nil {
 					t.Fatalf("waits = %v, want the open child w2 alone", got.GetWaits())
 				}
 			}},
-		{name: "the user's request nothing blocks any more", request: &wsm.CloseRequest{At: at, By: wsm.CloseByUser},
-			check: func(t *testing.T, got *agentreplv1.WorkspaceStatusCloseRequest) {
-				if got.GetUser() == nil || got.GetWaits() == nil || got.GetWaits().GetBlocked() != nil || got.GetWaits().GetOpenChildren() != nil {
-					t.Fatalf("close request = %v, want the user's, waiting on nothing", got)
+		{name: "the user's request nothing blocks any more", request: &wsm.FinishRequest{At: at, By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned},
+			check: func(t *testing.T, got *agentreplv1.WorkspaceStatusFinishRequest) {
+				if got.GetUser() == nil || got.GetAbandoned() == nil || got.GetWaits() == nil || got.GetWaits().GetBlocked() != nil || got.GetWaits().GetOpenChildren() != nil {
+					t.Fatalf("finish request = %v, want the user's abandoned request, waiting on nothing", got)
 				}
 			}},
 	}
@@ -595,7 +595,7 @@ func TestStatusAnswersTheStandingCloseRequest(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			f := newFixture(t)
-			f.db.workspaces["ws-1"] = wsm.Workspace{ID: "ws-1", Name: "one", CloseRequest: tt.request}
+			f.db.workspaces["ws-1"] = wsm.Workspace{ID: "ws-1", Name: "one", FinishRequest: tt.request}
 			f.db.noOpenChildrenErr = tt.children
 			f.footer.statuses = map[ids.WorkspaceID]*frontendv1.FooterStatus{"ws-1": footerIdle()}
 
@@ -606,15 +606,15 @@ func TestStatusAnswersTheStandingCloseRequest(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Status: %v", err)
 			}
-			tt.check(t, got.GetCloseRequest())
+			tt.check(t, got.GetFinishRequest())
 		})
 	}
 }
 
-func TestStatusFailsWhenTheStandingClosesBlockersCannotBeRead(t *testing.T) {
+func TestStatusFailsWhenTheStandingFinishBlockersCannotBeRead(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	f.db.workspaces["ws-1"] = wsm.Workspace{ID: "ws-1", Name: "one", CloseRequest: &wsm.CloseRequest{By: wsm.CloseByAgent}}
+	f.db.workspaces["ws-1"] = wsm.Workspace{ID: "ws-1", Name: "one", FinishRequest: &wsm.FinishRequest{By: wsm.FinishByAgent, Outcome: wsm.OutcomeDelivered}}
 	f.db.noOpenChildrenErr = errors.New("db gone")
 
 	// Act
@@ -624,7 +624,7 @@ func TestStatusFailsWhenTheStandingClosesBlockersCannotBeRead(t *testing.T) {
 	if err == nil {
 		t.Fatal("Status = nil, want the failed read")
 	}
-	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "error", Operation: opClose, Message: "could not read whether the workspace has open children"}); !ok {
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "error", Operation: opFinish, Message: "could not read whether the workspace has open children"}); !ok {
 		t.Fatalf("no error record: %+v", f.log.logger.Records())
 	}
 }

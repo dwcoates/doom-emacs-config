@@ -71,16 +71,16 @@ message FindPullRequestOwnerOwned {
   oneof standing {
     // The owner is open: the click selects it.
     FindPullRequestOwnerOpen open = 2;
-    // The owner is closed: the click reopens it, then selects it.
-    FindPullRequestOwnerClosed closed = 3;
+    // The owner is finished: the click reopens it, then selects it.
+    FindPullRequestOwnerFinished finished = 3;
   }
 }
 
 // The owner is open. DELIBERATELY EMPTY: the arm is the standing.
 message FindPullRequestOwnerOpen {}
 
-// The owner is closed. DELIBERATELY EMPTY: the arm is the standing.
-message FindPullRequestOwnerClosed {}
+// The owner is finished. DELIBERATELY EMPTY: the arm is the standing.
+message FindPullRequestOwnerFinished {}
 
 // No workspace owns the pull request. DELIBERATELY EMPTY: the arm is the
 // answer.

@@ -71,8 +71,8 @@ func TestRecordPullRequestStateAnswersTheWorkspacesToRedraw(t *testing.T) {
 			linkPR(t, s, linking.ID, statePR)
 			linkPR(t, s, closed.ID, statePR)
 			linkPR(t, s, unrelated.ID, other)
-			if err := s.daemon.MarkClosed(context.Background(), closed.ID, wsm.Closure{At: instant, By: wsm.CloseByUser}); err != nil {
-				t.Fatalf("MarkClosed: %v", err)
+			if err := s.daemon.MarkFinished(context.Background(), closed.ID, wsm.Finish{At: instant, By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
+				t.Fatalf("MarkFinished: %v", err)
 			}
 			for _, prior := range tt.prior {
 				recordState(t, s, statePR, prior)
@@ -172,8 +172,8 @@ func TestLinkedPullRequestsAreTheOnesWhoseStateCanChange(t *testing.T) {
 	if _, err := s.daemon.SetWorkspaceLink(context.Background(), a.ID, wsm.LinkSet{URL: "https://example.com/doc", Label: "The design doc"}); err != nil {
 		t.Fatalf("SetWorkspaceLink: %v", err)
 	}
-	if err := s.daemon.MarkClosed(context.Background(), gone.ID, wsm.Closure{At: instant, By: wsm.CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := s.daemon.MarkFinished(context.Background(), gone.ID, wsm.Finish{At: instant, By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 	recordState(t, s, open, PullRequestStateOpen)
 	recordState(t, s, closed, PullRequestStateClosed)

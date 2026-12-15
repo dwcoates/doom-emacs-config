@@ -9,7 +9,7 @@ func Siblings(all []Workspace, ws Workspace) []Workspace {
 	}
 	var out []Workspace
 	for _, other := range all {
-		if other.ID == ws.ID || other.Closed || other.Parent == nil || *other.Parent != *ws.Parent {
+		if other.ID == ws.ID || other.Finished || other.Parent == nil || *other.Parent != *ws.Parent {
 			continue
 		}
 		out = append(out, other)

@@ -96,7 +96,7 @@ func (d *standingDaemon) WatchWorkspaceRoster(ctx context.Context, _ *connect.Re
 	if err := out.Send(&agentreplv1.WatchWorkspaceRosterResponse{
 		Push: &agentreplv1.WatchWorkspaceRosterResponse_Streams{Streams: &frontendv1.RosterPush{
 			Revision: 1, Workspaces: d.roster,
-			RecentlyMerged: &frontendv1.RosterMergedSection{}, Closed: &frontendv1.RosterClosedRows{}}},
+			RecentlyMerged: &frontendv1.RosterMergedSection{}, Finished: &frontendv1.RosterFinishedRows{}}},
 	}); err != nil {
 		return err
 	}

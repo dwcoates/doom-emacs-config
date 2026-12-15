@@ -21,14 +21,17 @@ func TestARepositoryLeadIsNeverBackloggedOrClosed(t *testing.T) {
 			_, err := s.HideFamily(context.Background(), lead, instant)
 			return err
 		}},
-		{name: "the user's close", write: func(s *store, lead WorkspaceID) error {
-			return s.MarkClosed(context.Background(), lead, Closure{At: instant, By: CloseByUser})
+		{name: "the user's delivered finish", write: func(s *store, lead WorkspaceID) error {
+			return s.MarkFinished(context.Background(), lead, Finish{At: instant, By: FinishByUser, Outcome: OutcomeDelivered})
 		}},
-		{name: "the daemon's own close", write: func(s *store, lead WorkspaceID) error {
-			return s.MarkClosed(context.Background(), lead, Closure{At: instant, By: CloseByDaemon})
+		{name: "the user's abandoned finish", write: func(s *store, lead WorkspaceID) error {
+			return s.MarkFinished(context.Background(), lead, Finish{At: instant, By: FinishByUser, Outcome: OutcomeAbandoned})
 		}},
-		{name: "a standing close request", write: func(s *store, lead WorkspaceID) error {
-			return s.RequestClose(context.Background(), lead, CloseRequest{At: instant, By: CloseByAgent})
+		{name: "the daemon's own finish", write: func(s *store, lead WorkspaceID) error {
+			return s.MarkFinished(context.Background(), lead, Finish{At: instant, By: FinishByDaemon, Outcome: OutcomeAbandoned})
+		}},
+		{name: "a standing finish request", write: func(s *store, lead WorkspaceID) error {
+			return s.RequestFinish(context.Background(), lead, FinishRequest{At: instant, By: FinishByAgent, Outcome: OutcomeDelivered})
 		}},
 	}
 	for _, tt := range tests {
@@ -209,8 +212,8 @@ func TestARestoredLeadCarriesNoCacheLapseAndTheRegistryDecodes(t *testing.T) {
 				t.Fatalf("ListWorkspaces = %v, want the whole registry decoded", err)
 			}
 			for _, ws := range workspaces {
-				if (ws.ID == "ws-lead-hidden" || ws.ID == "ws-lead-closed") && (ws.Backlogged || ws.Closed || ws.CacheLapse != nil) {
-					t.Errorf("%s = backlogged %v closed %v lapse %+v, want it restored with no lapse", ws.ID, ws.Backlogged, ws.Closed, ws.CacheLapse)
+				if (ws.ID == "ws-lead-hidden" || ws.ID == "ws-lead-closed") && (ws.Backlogged || ws.Finished || ws.CacheLapse != nil) {
+					t.Errorf("%s = backlogged %v closed %v lapse %+v, want it restored with no lapse", ws.ID, ws.Backlogged, ws.Finished, ws.CacheLapse)
 				}
 			}
 			if got := rawScalar[int](t, path, `SELECT life FROM workspaces WHERE id = 'ws-lead-closed'`); got != 1 {

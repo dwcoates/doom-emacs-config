@@ -153,7 +153,7 @@ type hostRig struct {
 func newHostRig(t *testing.T) *hostRig {
 	t.Helper()
 	r := &hostRig{
-		db: &fakeHostDB{workspaces: map[wsm.WorkspaceID]wsm.Workspace{"w1": {ID: "w1"}, "gone": {ID: "gone", Closed: true}},
+		db: &fakeHostDB{workspaces: map[wsm.WorkspaceID]wsm.Workspace{"w1": {ID: "w1"}, "gone": {ID: "gone", Finished: true}},
 			repositories: []wsm.Repository{{ID: "r1", Dir: "/r1"}}, requests: map[string]wsm.WorkspaceID{}, claims: map[string]bool{}},
 		prompts: &fakePrompts{}, holds: &fakeHolds{}, verbs: &fakeVerbs{}, deployments: &fakeDeployments{}, comments: &fakeComments{}, hotspot: hotspotpace.New(dlog.NewTestLogger()),
 		notices: &briefprompttest.Meter{}, log: dlog.NewTestLogger(),
@@ -228,7 +228,7 @@ func TestSubmitNoticeAnswersAWorkspaceThatCannotBeTold(t *testing.T) {
 		arm  func(*watcherv1.SubmitNoticeError) bool
 	}{
 		{name: "an unknown workspace", ws: "absent", arm: func(e *watcherv1.SubmitNoticeError) bool { return e.GetUnknownWorkspace() != nil }},
-		{name: "a closed workspace", ws: "gone", arm: func(e *watcherv1.SubmitNoticeError) bool { return e.GetWorkspaceClosed() != nil }},
+		{name: "a closed workspace", ws: "gone", arm: func(e *watcherv1.SubmitNoticeError) bool { return e.GetWorkspaceFinished() != nil }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

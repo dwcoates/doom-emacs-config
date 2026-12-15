@@ -144,9 +144,9 @@ func (k *Keeper) beginKeepLive(ctx context.Context, ws ids.WorkspaceID, done cha
 		log.Error(opDrive, "could not read the workspace to keep it live", dlog.Context{"cause": err.Error()})
 		done <- keepLiveError(registryUnreadable(err.Error()))
 		return
-	case record.Closed:
-		refuse("closed", &agentreplv1.KeepLiveWorkspaceError{Cause: &agentreplv1.KeepLiveWorkspaceError_Closed{
-			Closed: &agentreplv1.KeepLiveWorkspaceClosed{},
+	case record.Finished:
+		refuse("closed", &agentreplv1.KeepLiveWorkspaceError{Cause: &agentreplv1.KeepLiveWorkspaceError_Finished{
+			Finished: &agentreplv1.KeepLiveWorkspaceFinished{},
 		}}, nil)
 		return
 	}

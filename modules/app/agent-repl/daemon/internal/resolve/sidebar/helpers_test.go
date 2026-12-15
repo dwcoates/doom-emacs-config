@@ -373,7 +373,7 @@ func latestPush(t *testing.T, r sidebar.Resolver) *frontendv1.RosterPush {
 	if !ok {
 		t.Fatal("the roster published nothing")
 	}
-	if push.Workspaces == nil || push.RecentlyMerged == nil || push.Closed == nil {
+	if push.Workspaces == nil || push.RecentlyMerged == nil || push.Finished == nil {
 		t.Fatalf("the roster published a push missing a stream: %v", push)
 	}
 	return push
@@ -624,8 +624,8 @@ func statusName(row *frontendv1.RosterRow) string {
 		return "none"
 	case *frontendv1.RosterRow_Inactive:
 		return "inactive"
-	case *frontendv1.RosterRow_Closing:
-		return "closing"
+	case *frontendv1.RosterRow_Finishing:
+		return "finishing"
 	case *frontendv1.RosterRow_DaemonImpaired:
 		return "daemon_impaired"
 	case *frontendv1.RosterRow_ColdGate:

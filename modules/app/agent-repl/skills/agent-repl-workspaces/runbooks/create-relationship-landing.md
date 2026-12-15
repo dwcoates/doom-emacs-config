@@ -9,9 +9,9 @@ not the relationship's default, its landing target:
     with it. WS is its parent and OWNER: the sidebar nests it under WS (under
     a divider naming its repository when that is not WS's), WS FOLLOWS it
     automatically without `workspace subscribe` (WS is told its questions,
-    its landing and its close; NOT its turn ends, see "TURN-END
-    SUBSCRIPTIONS" in `subscribe.md`), and WS reviews it and closes
-    it. WS cannot be closed, backlogged, finished or merged away while the child
+    its landing and its finish; NOT its turn ends, see "TURN-END
+    SUBSCRIPTIONS" in `subscribe.md`), and WS reviews it and finishes
+    it. WS cannot be finished, backlogged or merged away while the child
     is open. A `-parent` naming a space instead makes it a quiet member of
     that space (`create-placement`).
   - `peer` is tangential, self-sufficient, fire-and-forget: in its
@@ -48,7 +48,7 @@ one repository, except the move in `reorganize.md`):
 
 - Rework or a fix to a change another workspace made is never a created
   workspace; it is sent to that workspace with `workspace prompt`
-  (reopened with `workspace open` first if closed), per the metaprompt's
+  (reopened with `workspace open` first if finished), per the metaprompt's
   "Rework" section.
 - EVERY WORKSPACE LANDS ITSELF, whatever its relationship and context,
   one-shot or not: a child still nests under its parent and is followed by

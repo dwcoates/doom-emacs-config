@@ -16,7 +16,7 @@ import (
 // is a directory nobody sweeps — which is exactly the world a leftover clean
 // meets when the daemon is gone, and the world the survivor path exists for.
 
-// leftoverFixture is a registry holding one open and one closed workspace
+// leftoverFixture is a registry holding one open and one finished workspace
 // under `run`, plus one workspace belonging to the owner that no run may
 // touch. It answers the database path and the run directory.
 func leftoverFixture(t *testing.T) (dbPath, runDir string) {
@@ -34,7 +34,7 @@ func leftoverFixture(t *testing.T) (dbPath, runDir string) {
 	stmts := []string{
 		`CREATE TABLE workspaces (id TEXT PRIMARY KEY, dir TEXT, name TEXT, closed INTEGER);`,
 		`INSERT INTO workspaces VALUES ('ws-open', '` + runDir + `/scratch-repo-worktrees/ws-open', 'rt-open', 0);`,
-		`INSERT INTO workspaces VALUES ('ws-closed', '` + runDir + `/scratch-repo-worktrees/ws-closed', 'rt-closed', 1);`,
+		`INSERT INTO workspaces VALUES ('ws-finished', '` + runDir + `/scratch-repo-worktrees/ws-finished', 'rt-finished', 1);`,
 		`INSERT INTO workspaces VALUES ('ws-owner', '/Users/owner/repos/real', 'owner', 0);`,
 	}
 	for _, stmt := range stmts {
@@ -152,11 +152,10 @@ func TestUnderDirMatchesAMissingDirectoryUnderASymlinkedPrefix(t *testing.T) {
 	}
 }
 
-// TestLeftoverWorkspacesFindsOpenAndClosedRowsUnderTheRunDirectory is the
-// central claim: a closed row counts. The owner's stale-registration warning
-// fires on a closed row exactly as it does on an open one, and a clean that
-// ignored them would leave the very row the 2026-09-13 complaint was about.
-func TestLeftoverWorkspacesFindsOpenAndClosedRowsUnderTheRunDirectory(t *testing.T) {
+// TestLeftoverWorkspacesFindsOnlyTheOpenRowUnderTheRunDirectory is the
+// central claim: an open row is a leftover, and a finished one is not, since
+// the daemon purges a finished record on its own three days after the finish.
+func TestLeftoverWorkspacesFindsOnlyTheOpenRowUnderTheRunDirectory(t *testing.T) {
 	// Arrange.
 	dbPath, runDir := leftoverFixture(t)
 
@@ -167,14 +166,8 @@ func TestLeftoverWorkspacesFindsOpenAndClosedRowsUnderTheRunDirectory(t *testing
 	if err != nil {
 		t.Fatalf("read the leftovers: %v", err)
 	}
-	if len(rows) != 2 {
-		t.Fatalf("expected the open row and the closed row, got %d: %+v", len(rows), rows)
-	}
-	if rows[0].ID != "ws-closed" || !rows[0].Closed {
-		t.Errorf("expected the closed row to be reported as closed, got %+v", rows[0])
-	}
-	if rows[1].ID != "ws-open" || rows[1].Closed {
-		t.Errorf("expected the open row to be reported as open, got %+v", rows[1])
+	if len(rows) != 1 || rows[0].ID != "ws-open" {
+		t.Fatalf("expected the open row alone, got %d: %+v", len(rows), rows)
 	}
 }
 
@@ -205,41 +198,36 @@ func TestLeftoverWorkspacesLeavesTheOwnersOwnRowsAlone(t *testing.T) {
 func TestDescribeLeftoversNamesEveryRowAndItsDirectory(t *testing.T) {
 	// Arrange.
 	rows := []LeftoverRow{
-		{Workspace: Workspace{ID: "ws-1", Dir: "/state/realtest/run/ws-1", Name: "one"}, Closed: true},
+		{Workspace: Workspace{ID: "ws-1", Dir: "/state/realtest/run/ws-1", Name: "one"}},
 	}
 
 	// Act.
 	text := DescribeLeftovers("/state/realtest/run", rows)
 
 	// Assert.
-	for _, want := range []string{"ws-1", "/state/realtest/run/ws-1", "closed", "MISSING"} {
+	for _, want := range []string{"ws-1", "/state/realtest/run/ws-1", "open", "MISSING"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the description does not name %q:\n%s", want, text)
 		}
 	}
 }
 
-// recordingVerbs is a daemon that takes every close and forget and changes
-// nothing, recording "<verb> <workspace>" for each.
+// recordingVerbs is a daemon that takes every finish and changes nothing,
+// recording "<verb> <workspace>" for each.
 type recordingVerbs struct{ calls map[string]int }
 
 func newRecordingVerbs() *recordingVerbs { return &recordingVerbs{calls: map[string]int{}} }
 
-func (r *recordingVerbs) Close(_ context.Context, id string) error {
-	r.calls["close "+id]++
+func (r *recordingVerbs) Finish(_ context.Context, id string) error {
+	r.calls["finish "+id]++
 	return nil
 }
 
-func (r *recordingVerbs) Forget(_ context.Context, id string) error {
-	r.calls["forget "+id]++
-	return nil
-}
-
-// TestCleanLeftoversReportsWhatSurvivedWhenTheDaemonRemovesNothing is the
+// TestCleanLeftoversReportsWhatSurvivedWhenTheDaemonFinishesNothing is the
 // failure edge, and the one the sweep's verdict rests on: with no row ever
-// leaving the registry, every row is still there afterwards and the caller is
-// told so rather than being told the clean succeeded.
-func TestCleanLeftoversReportsWhatSurvivedWhenTheDaemonRemovesNothing(t *testing.T) {
+// reading back finished, the open row is still there afterwards and the
+// caller is told so rather than being told the clean succeeded.
+func TestCleanLeftoversReportsWhatSurvivedWhenTheDaemonFinishesNothing(t *testing.T) {
 	// Arrange.
 	dbPath, runDir := leftoverFixture(t)
 	shrinkLeftoverWaits(t)
@@ -251,17 +239,16 @@ func TestCleanLeftoversReportsWhatSurvivedWhenTheDaemonRemovesNothing(t *testing
 	if err != nil {
 		t.Fatalf("clean the leftovers: %v", err)
 	}
-	if len(remaining) != 2 {
-		t.Fatalf("no row left the registry, so both rows must be reported as survivors; got %d: %+v",
+	if len(remaining) != 1 || remaining[0].ID != "ws-open" {
+		t.Fatalf("the open row never read back finished, so it must be reported as the survivor; got %d: %+v",
 			len(remaining), remaining)
 	}
 }
 
-// TestCleanLeftoversAsksTheDaemonToCloseAnOpenRowBeforeForgettingIt is the
-// ordering edge: `Forget` refuses an open workspace (daemon/internal/workspace
-// /forget.go), so a clean that asked for the forget first would be refused
-// every time and would report a product defect that is really its own.
-func TestCleanLeftoversAsksTheDaemonToCloseAnOpenRowBeforeForgettingIt(t *testing.T) {
+// TestCleanLeftoversFinishesTheOpenRowAndLeavesTheFinishedOne is the asks
+// edge: the open row is finished once, and the finished row, the daemon's to
+// purge, is asked nothing.
+func TestCleanLeftoversFinishesTheOpenRowAndLeavesTheFinishedOne(t *testing.T) {
 	// Arrange.
 	dbPath, runDir := leftoverFixture(t)
 	shrinkLeftoverWaits(t)
@@ -272,13 +259,12 @@ func TestCleanLeftoversAsksTheDaemonToCloseAnOpenRowBeforeForgettingIt(t *testin
 		t.Fatalf("clean the leftovers: %v", err)
 	}
 
-	// Assert: the open row got a close and, since it never read back closed,
-	// no forget; the closed row got a forget and no close.
-	if verbs.calls["close ws-open"] != 1 || verbs.calls["forget ws-open"] != 0 {
-		t.Errorf("the open row must be closed once and, never reading back closed, not forgotten: %v", verbs.calls)
+	// Assert.
+	if verbs.calls["finish ws-open"] != 1 {
+		t.Errorf("the open row must be finished once: %v", verbs.calls)
 	}
-	if verbs.calls["forget ws-closed"] != 1 || verbs.calls["close ws-closed"] != 0 {
-		t.Errorf("the closed row must be forgotten once and not closed again: %v", verbs.calls)
+	if verbs.calls["finish ws-finished"] != 0 {
+		t.Errorf("the finished row must be asked nothing: %v", verbs.calls)
 	}
 }
 

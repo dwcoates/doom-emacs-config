@@ -91,7 +91,7 @@ func (s *Server) SubscribeSlackThread(ctx context.Context, req *connect.Request[
 	}
 	if closed, gone := subscriberGone(err); gone {
 		if closed {
-			return refuse(&watcherv1.SubscribeSlackThreadError{Cause: &watcherv1.SubscribeSlackThreadError_SubscriberClosed{SubscriberClosed: &watcherv1.SubscribeSlackThreadSubscriberClosed{}}},
+			return refuse(&watcherv1.SubscribeSlackThreadError{Cause: &watcherv1.SubscribeSlackThreadError_SubscriberFinished{SubscriberFinished: &watcherv1.SubscribeSlackThreadSubscriberFinished{}}},
 				"the workspace closed while the subscription was taken")
 		}
 		return unknown()

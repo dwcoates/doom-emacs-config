@@ -432,7 +432,7 @@ describe("the bubble composer's gate", () => {
     ).toBe(false);
   });
 
-  it.each(["closing", "agentReplFault", "networkFault"])("closes while the footer is %s", async (status) => {
+  it.each(["finishing", "agentReplFault", "networkFault"])("closes while the footer is %s", async (status) => {
     // Arrange / Act
     await withBubble(status);
     // Assert

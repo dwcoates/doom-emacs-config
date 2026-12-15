@@ -107,7 +107,7 @@ func (s *server) SubscribeSlackThread(
 		return answer(resp, refused)
 	}
 	if subscriber.Record.Closed {
-		return answer(resp, s.refuse(subscriber.Log, rpc, resp, refusal{Arm: "subscriber_closed", Reason: "a closed workspace runs no agent to tell", Info: true}))
+		return answer(resp, s.refuse(subscriber.Log, rpc, resp, refusal{Arm: "subscriber_finished", Reason: "a finished workspace runs no agent to tell", Info: true}))
 	}
 	out, err := s.deps.Watcher.SubscribeSlackThread(ctx, &watcherv1.SubscribeSlackThreadRequest{Subscriber: watcherWorkspace(subscriber.Record),
 		SubscriberLife: watcherLife(subscriber.Record), ThreadUrl: req.Msg.GetThreadUrl(),

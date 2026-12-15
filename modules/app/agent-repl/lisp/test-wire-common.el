@@ -1245,10 +1245,10 @@ RECORDS names a variable the caller has bound."
 
 (ert-deftest agent-repl-test-wire-common-a-parent-not-open-state-names-its-own-message-in-a-breach ()
   "Each state arm is its own empty message (`WorkspaceParentNotOpenBacklogged',
-`...Closed', `...Closing'), so a payload on one is refused under that name."
+`...Finished', `...Finishing'), so a payload on one is refused under that name."
   (dolist (case '(("backlogged" . "WorkspaceParentNotOpenBacklogged")
-                  ("closed" . "WorkspaceParentNotOpenClosed")
-                  ("closing" . "WorkspaceParentNotOpenClosing")))
+                  ("finished" . "WorkspaceParentNotOpenFinished")
+                  ("finishing" . "WorkspaceParentNotOpenFinishing")))
     (should (equal (agent-repl-test-wire-common--breach
                     (lambda ()
                       (agent-repl-wire-decode-workspace-parent-not-open
@@ -1256,6 +1256,17 @@ RECORDS names a variable the caller has bound."
                         (format "{\"parent\":{\"id\":\"p\",\"dir\":\"/w/p\"},\"%s\":{\"extra\":1}}"
                                 (car case))))))
                    (list (cdr case) 'extra "unknown field")))))
+
+(ert-deftest agent-repl-test-wire-common-a-parent-not-open-refuses-the-renamed-closed-states ()
+  "The `closed' and `closing' states are `finished' and `finishing' now:
+either old key is an unknown field."
+  (dolist (old '("closed" "closing"))
+    (should (equal (agent-repl-test-wire-common--breach
+                    (lambda ()
+                      (agent-repl-wire-decode-workspace-parent-not-open
+                       (agent-repl-test-wire-common--parse
+                        (format "{\"parent\":{\"id\":\"p\",\"dir\":\"/w/p\"},\"%s\":{}}" old)))))
+                   (list "WorkspaceParentNotOpen" (intern old) "unknown field")))))
 
 ;;;; ---- A message whose only fields are one oneof's arms ----
 

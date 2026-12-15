@@ -68,10 +68,10 @@ func requireParentNotOpen(t *testing.T, err error, parent Workspace, state Paren
 	}
 }
 
-func mustClose(t *testing.T, s *store, id WorkspaceID, by CloseCause) {
+func mustClose(t *testing.T, s *store, id WorkspaceID, by FinishCause) {
 	t.Helper()
-	if err := s.MarkClosed(context.Background(), id, Closure{At: time.Unix(10, 0), By: by}); err != nil {
-		t.Fatalf("MarkClosed(%s): %v", id, err)
+	if err := s.MarkFinished(context.Background(), id, Finish{At: time.Unix(10, 0), By: by, Outcome: OutcomeAbandoned}); err != nil {
+		t.Fatalf("MarkFinished(%s): %v", id, err)
 	}
 }
 
@@ -111,17 +111,17 @@ func legacyQueueClosingMergeOf(t *testing.T, s *store, id WorkspaceID) {
 }
 
 func TestMarkClosedRefusesAGestureOnAParentWithOpenChildren(t *testing.T) {
-	for _, by := range []CloseCause{CloseByUser, CloseByAgent} {
+	for _, by := range []FinishCause{FinishByUser, FinishByAgent} {
 		t.Run(string(by), func(t *testing.T) {
 			// Arrange
 			f := newFamily(t)
 
 			// Act
-			err := f.s.MarkClosed(context.Background(), f.parent.ID, Closure{At: time.Unix(10, 0), By: by})
+			err := f.s.MarkFinished(context.Background(), f.parent.ID, Finish{At: time.Unix(10, 0), By: by, Outcome: OutcomeAbandoned})
 
 			// Assert
 			requireHasOpenChildren(t, err, f.parent, f.child)
-			if workspaceNow(t, f.s, f.parent.ID).Closed {
+			if workspaceNow(t, f.s, f.parent.ID).Finished {
 				t.Fatalf("the parent was closed by a refused close")
 			}
 		})
@@ -129,19 +129,19 @@ func TestMarkClosedRefusesAGestureOnAParentWithOpenChildren(t *testing.T) {
 }
 
 func TestMarkClosedRecordsTheDaemonsOwnCloseOverOpenChildren(t *testing.T) {
-	for _, by := range []CloseCause{CloseByMerge, CloseByDaemon} {
+	for _, by := range []FinishCause{FinishByMerge, FinishByDaemon} {
 		t.Run(string(by), func(t *testing.T) {
 			// Arrange
 			f := newFamily(t)
 
 			// Act
-			err := f.s.MarkClosed(context.Background(), f.parent.ID, Closure{At: time.Unix(10, 0), By: by})
+			err := f.s.MarkFinished(context.Background(), f.parent.ID, Finish{At: time.Unix(10, 0), By: by, Outcome: OutcomeAbandoned})
 
 			// Assert
 			if err != nil {
-				t.Fatalf("MarkClosed: %v", err)
+				t.Fatalf("MarkFinished: %v", err)
 			}
-			if !workspaceNow(t, f.s, f.parent.ID).Closed {
+			if !workspaceNow(t, f.s, f.parent.ID).Finished {
 				t.Fatalf("the parent is open after the daemon's close")
 			}
 		})
@@ -154,7 +154,7 @@ func TestMarkClosedCountsALegacyBackloggedChildAsOpen(t *testing.T) {
 	legacyHide(t, f.s, f.child.ID)
 
 	// Act
-	err := f.s.MarkClosed(context.Background(), f.parent.ID, Closure{At: time.Unix(10, 0), By: CloseByUser})
+	err := f.s.MarkFinished(context.Background(), f.parent.ID, Finish{At: time.Unix(10, 0), By: FinishByUser, Outcome: OutcomeAbandoned})
 
 	// Assert
 	requireHasOpenChildren(t, err, f.parent, f.child)
@@ -164,10 +164,10 @@ func TestMarkClosedNamesAnOpenGrandchildUnderAClosedChild(t *testing.T) {
 	// Arrange -- a family that broke the rule before it existed.
 	f := newFamily(t)
 	grandchild := registerChild(t, f.s, f.repoDir, "grandchild", f.child.ID)
-	mustClose(t, f.s, f.child.ID, CloseByDaemon)
+	mustClose(t, f.s, f.child.ID, FinishByDaemon)
 
 	// Act
-	err := f.s.MarkClosed(context.Background(), f.parent.ID, Closure{At: time.Unix(10, 0), By: CloseByUser})
+	err := f.s.MarkFinished(context.Background(), f.parent.ID, Finish{At: time.Unix(10, 0), By: FinishByUser, Outcome: OutcomeAbandoned})
 
 	// Assert
 	requireHasOpenChildren(t, err, f.parent, grandchild)
@@ -176,28 +176,28 @@ func TestMarkClosedNamesAnOpenGrandchildUnderAClosedChild(t *testing.T) {
 func TestMarkClosedClosesAParentWhoseChildrenAreClosed(t *testing.T) {
 	// Arrange
 	f := newFamily(t)
-	mustClose(t, f.s, f.child.ID, CloseByUser)
+	mustClose(t, f.s, f.child.ID, FinishByUser)
 
 	// Act
-	err := f.s.MarkClosed(context.Background(), f.parent.ID, Closure{At: time.Unix(10, 0), By: CloseByUser})
+	err := f.s.MarkFinished(context.Background(), f.parent.ID, Finish{At: time.Unix(10, 0), By: FinishByUser, Outcome: OutcomeAbandoned})
 
 	// Assert
 	if err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+		t.Fatalf("MarkFinished: %v", err)
 	}
 }
 
 func TestMarkClosedRestampsAClosedParentOverALegacyOpenChild(t *testing.T) {
 	// Arrange -- a closed row is no close at all, so it is not refused.
 	f := newFamily(t)
-	mustClose(t, f.s, f.parent.ID, CloseByDaemon)
+	mustClose(t, f.s, f.parent.ID, FinishByDaemon)
 
 	// Act
-	err := f.s.MarkClosed(context.Background(), f.parent.ID, Closure{At: time.Unix(20, 0), By: CloseByUser})
+	err := f.s.MarkFinished(context.Background(), f.parent.ID, Finish{At: time.Unix(20, 0), By: FinishByUser, Outcome: OutcomeAbandoned})
 
 	// Assert
 	if err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+		t.Fatalf("MarkFinished: %v", err)
 	}
 }
 
@@ -219,7 +219,7 @@ func TestSetBackloggedHidesAFamilyChildFirst(t *testing.T) {
 	// Arrange
 	f := newFamily(t)
 	mustHide(t, f.s, f.child.ID)
-	mustClose(t, f.s, f.child.ID, CloseByUser)
+	mustClose(t, f.s, f.child.ID, FinishByUser)
 
 	// Act
 	err := f.s.SetBacklogged(context.Background(), f.parent.ID, true, time.Unix(10, 0))
@@ -254,8 +254,8 @@ func TestShowingABackloggedChildRequiresAnOpenParent(t *testing.T) {
 		state ParentState
 	}{
 		{name: "a backlogged parent", state: ParentBacklogged, setUp: func(t *testing.T, f family) { legacyHide(t, f.s, f.parent.ID) }},
-		{name: "a closed parent", state: ParentClosed, setUp: func(t *testing.T, f family) { mustClose(t, f.s, f.parent.ID, CloseByDaemon) }},
-		{name: "a closing parent", state: ParentClosing, setUp: func(t *testing.T, f family) { legacyQueueClosingMergeOf(t, f.s, f.parent.ID) }},
+		{name: "a closed parent", state: ParentFinished, setUp: func(t *testing.T, f family) { mustClose(t, f.s, f.parent.ID, FinishByDaemon) }},
+		{name: "a closing parent", state: ParentFinishing, setUp: func(t *testing.T, f family) { legacyQueueClosingMergeOf(t, f.s, f.parent.ID) }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -296,14 +296,14 @@ func TestReopenRefusesAChildWhoseParentIsNotOpen(t *testing.T) {
 		setUp func(t *testing.T, f family)
 		state ParentState
 	}{
-		{name: "a closed parent", state: ParentClosed, setUp: func(t *testing.T, f family) { mustClose(t, f.s, f.parent.ID, CloseByUser) }},
+		{name: "a closed parent", state: ParentFinished, setUp: func(t *testing.T, f family) { mustClose(t, f.s, f.parent.ID, FinishByUser) }},
 		{name: "a backlogged parent", state: ParentBacklogged, setUp: func(t *testing.T, f family) { mustHide(t, f.s, f.parent.ID) }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			f := newFamily(t)
-			mustClose(t, f.s, f.child.ID, CloseByUser)
+			mustClose(t, f.s, f.child.ID, FinishByUser)
 			tt.setUp(t, f)
 
 			// Act
@@ -311,7 +311,7 @@ func TestReopenRefusesAChildWhoseParentIsNotOpen(t *testing.T) {
 
 			// Assert
 			requireParentNotOpen(t, err, f.parent, tt.state)
-			if !workspaceNow(t, f.s, f.child.ID).Closed {
+			if !workspaceNow(t, f.s, f.child.ID).Finished {
 				t.Fatalf("the child was re-opened by a refused re-open")
 			}
 		})
@@ -321,7 +321,7 @@ func TestReopenRefusesAChildWhoseParentIsNotOpen(t *testing.T) {
 func TestReopenOfAnOpenLegacyChildIsNoReopen(t *testing.T) {
 	// Arrange -- an open child of a closed parent, from before the rules.
 	f := newFamily(t)
-	mustClose(t, f.s, f.parent.ID, CloseByDaemon)
+	mustClose(t, f.s, f.parent.ID, FinishByDaemon)
 
 	// Act
 	err := f.s.Reopen(context.Background(), f.child.ID, testServing)
@@ -339,8 +339,8 @@ func TestRegisterWorkspaceRefusesAChildOfAParentThatIsNotOpen(t *testing.T) {
 		state ParentState
 	}{
 		{name: "a backlogged parent", state: ParentBacklogged, setUp: func(t *testing.T, s *store, p Workspace) { mustHide(t, s, p.ID) }},
-		{name: "a closed parent", state: ParentClosed, setUp: func(t *testing.T, s *store, p Workspace) { mustClose(t, s, p.ID, CloseByUser) }},
-		{name: "a closing parent", state: ParentClosing, setUp: func(t *testing.T, s *store, p Workspace) { queueClosingMergeOf(t, s, p.ID) }},
+		{name: "a closed parent", state: ParentFinished, setUp: func(t *testing.T, s *store, p Workspace) { mustClose(t, s, p.ID, FinishByUser) }},
+		{name: "a closing parent", state: ParentFinishing, setUp: func(t *testing.T, s *store, p Workspace) { queueClosingMergeOf(t, s, p.ID) }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -414,13 +414,13 @@ func TestRequireOpenParentAnswersTheRefusalWithoutLoggingAFailure(t *testing.T) 
 	// Arrange
 	s, log := testStore(t)
 	parent := testLinkedWorkspace(t, s)
-	mustClose(t, s, parent.ID, CloseByUser)
+	mustClose(t, s, parent.ID, FinishByUser)
 
 	// Act
 	err := s.RequireOpenParent(context.Background(), parent.ID)
 
 	// Assert
-	requireParentNotOpen(t, err, parent, ParentClosed)
+	requireParentNotOpen(t, err, parent, ParentFinished)
 	for _, rec := range log.Records() {
 		if rec.Level == dlog.LevelError {
 			t.Fatalf("a refused parent was logged at ERROR: %+v", rec)
@@ -543,12 +543,12 @@ func TestAWorkspaceSomethingLandsIntoStaysOpen(t *testing.T) {
 	f.retarget(t, s, "child", "target")
 
 	// Act
-	err := s.MarkClosed(context.Background(), *f.id("target"), Closure{At: time.Unix(10, 0), By: CloseByUser})
+	err := s.MarkFinished(context.Background(), *f.id("target"), Finish{At: time.Unix(10, 0), By: FinishByUser, Outcome: OutcomeAbandoned})
 
 	// Assert
 	var refused *HasOpenChildrenError
 	if !errors.As(err, &refused) {
-		t.Fatalf("MarkClosed = %v, want a HasOpenChildrenError", err)
+		t.Fatalf("MarkFinished = %v, want a HasOpenChildrenError", err)
 	}
 	child, lander := f.byName["child"], f.byName["lander"]
 	if !reflect.DeepEqual(refused.Children, []FamilyRef{child.FamilyRef()}) ||
@@ -588,7 +588,7 @@ func TestOpenChildrenAnswersTheOpenDirectChildrenInPlaceOrder(t *testing.T) {
 	f.retarget(t, s, "second", "parent")
 	f.retarget(t, s, "closed", "parent")
 	f.retarget(t, s, "grandchild", "first")
-	mustClose(t, s, *f.id("closed"), CloseByUser)
+	mustClose(t, s, *f.id("closed"), FinishByUser)
 
 	// Act
 	got, err := s.OpenChildren(context.Background(), *f.id("parent"))
@@ -657,8 +657,8 @@ func TestFamilyRefusalsNameEachWorkspaceByItsName(t *testing.T) {
 		},
 		{
 			name: "parent not open",
-			err:  &ParentNotOpenError{Parent: FamilyRef{ID: "ws-p", Dir: "/w/p", Name: "parent"}, State: ParentClosed},
-			want: "wsm: parent parent (ws-p) is closed",
+			err:  &ParentNotOpenError{Parent: FamilyRef{ID: "ws-p", Dir: "/w/p", Name: "parent"}, State: ParentFinished},
+			want: "wsm: parent parent (ws-p) is finished",
 		},
 	}
 	for _, tt := range tests {

@@ -107,7 +107,7 @@ func (ws Workspace) KeptWarm(mergeQueued bool) bool {
 // the roster draws by it, and the arrangement resolves a dragged row by it
 // (standing).
 func (ws Workspace) ListedOpen() bool {
-	return !ws.Closed && !ws.Backlogged
+	return !ws.Finished && !ws.Backlogged
 }
 
 // LetsCacheLapse reports whether the workspace's prompt cache is left to lapse
@@ -121,7 +121,7 @@ func (ws Workspace) ListedOpen() bool {
 // warm (KeepaliveHeld, owner ruling 2026-10-17); a closed one lapses whether
 // or not it is still the selection.
 func (ws Workspace) LetsCacheLapse() bool {
-	return ws.KeepaliveHeld() || ws.Closed
+	return ws.KeepaliveHeld() || ws.Finished
 }
 
 // Runs reports whether the daemon runs the workspace's session (owner

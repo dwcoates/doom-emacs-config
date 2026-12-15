@@ -155,9 +155,9 @@ func (h *Host) SubmitNotice(ctx context.Context, req *connect.Request[watcherv1.
 		return connect.NewResponse(resp), nil
 	case err != nil:
 		return nil, h.fail(rpc, fields, err)
-	case record.Closed:
+	case record.Finished:
 		h.deps.Log.Info(opHost, "a Watcher notice names a closed workspace; it is dropped", fields)
-		resp.Result = &watcherv1.SubmitNoticeResponse_Error{Error: &watcherv1.SubmitNoticeError{Cause: &watcherv1.SubmitNoticeError_WorkspaceClosed{WorkspaceClosed: &watcherv1.SubmitNoticeWorkspaceClosed{}}}}
+		resp.Result = &watcherv1.SubmitNoticeResponse_Error{Error: &watcherv1.SubmitNoticeError{Cause: &watcherv1.SubmitNoticeError_WorkspaceFinished{WorkspaceFinished: &watcherv1.SubmitNoticeWorkspaceFinished{}}}}
 		return connect.NewResponse(resp), nil
 	}
 	outcome, err := h.deps.Prompts.Submit(ctx, ws, workspace.SaidText(req.Msg.GetText()), key, origin, nil, delivery, nil)

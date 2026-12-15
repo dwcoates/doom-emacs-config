@@ -30,8 +30,8 @@
 ;; back on `C-c C-k' (`agent-repl-interrupt-turn', verbs.el) against the
 ;; `Interrupt' verb's `turn' target, restored by owner order; the fan-wide
 ;; and detached-work stops remain the footer's, whose `all_agents' and
-;; FeedId targets need feed vocabulary this client does not hold.  Close,
-;; kill and nuke: `verbs.el' owns them as thin wrappers now.  The per-workspace
+;; FeedId targets need feed vocabulary this client does not hold.  Finish,
+;; land and kill: `verbs.el' owns them as thin wrappers now.  The per-workspace
 ;; clipboard: dead with the host command loop that populated it.
 
 ;;; Code:
@@ -119,7 +119,7 @@
 (declare-function agent-repl-roster-last-started-name "agent-repl-roster" (names))
 (declare-function agent-repl-roster-last-turn-started-ms "agent-repl-roster" (ws))
 (declare-function agent-repl-roster-row-ref "agent-repl-roster" (row))
-(declare-function agent-repl-roster-row-closed-p "agent-repl-roster" (row))
+(declare-function agent-repl-roster-row-finished-p "agent-repl-roster" (row))
 (declare-function agent-repl-roster-row-name "agent-repl-roster" (row))
 (declare-function agent-repl-roster-row-name-prefix "agent-repl-roster" (row))
 (declare-function agent-repl-roster-row-repository-name "agent-repl-roster" (row))
@@ -135,9 +135,9 @@
 (declare-function agent-repl-roster-row-status "agent-repl-roster" (row))
 (declare-function agent-repl-roster-row-instant-ms "agent-repl-roster" (row field))
 (declare-function agent-repl-roster-row-merged-at "agent-repl-roster" (row))
-(declare-function agent-repl-roster-row-closed-by-user-at "agent-repl-roster" (row))
-(declare-function agent-repl-roster-row-closed-at "agent-repl-roster" (row))
-(declare-function agent-repl-roster-row-closed-by "agent-repl-roster" (row))
+(declare-function agent-repl-roster-row-finished-by-user-at "agent-repl-roster" (row))
+(declare-function agent-repl-roster-row-finished-at "agent-repl-roster" (row))
+(declare-function agent-repl-roster-row-finished-by "agent-repl-roster" (row))
 (declare-function agent-repl-roster-row-commit-count "agent-repl-roster" (row))
 (declare-function agent-repl-roster-row-summary "agent-repl-roster" (row))
 (declare-function agent-repl-status-roster-mark "agent-repl-status" (arm &optional glyph))
@@ -782,35 +782,36 @@ that is not a workspace arms nothing either -- there is no panel to show."
 
 (defconst agent-repl--switch-state-labels
   '((:open . "")
-    (:closed . "closed")
+    (:finished . "finished")
     (:not-here . "not open here"))
   "The state column's word for each state a switcher candidate can be in.
 
-A CLOSED WORKSPACE IS STILL A WORKSPACE YOU CAN SWITCH TO, so it is
-offered -- but picking it costs a daemon round trip and a session
-revival, which picking an open one does not.  The user is owed that
-difference before they press RET, and text is the whole of how it is
-said: no face, no styling, nothing the column could disagree with when
-the row's real state changes underneath it.  A backlogged or merged row says
+A FINISHED WORKSPACE IS STILL A WORKSPACE YOU CAN SWITCH TO, so it is
+offered -- but picking it costs a daemon round trip, its worktree
+checked out again and a session revival, which picking an open one does
+not.  The user is owed that difference before they press RET, and text
+is the whole of how it is said: no face, no styling, nothing the column
+could disagree with when the
+row's real state changes underneath it.  A backlogged or merged row says
 so in its place instead (`agent-repl--switch-state-label'), and the word
 \"merged\" takes the merge purple every other surface paints a merge in.")
 
 (defconst agent-repl--switch-recent-limit 25
   "How many workspaces of each RECENT kind `SPC p p' offers.
-The most recently MERGED and the ones the USER most recently closed or
-killed, this many of each (owner request, 2026-10-14): enough to reach
+The most recently MERGED and the ones the USER most recently finished,
+this many of each (owner request, 2026-10-14): enough to reach
 yesterday's work, few enough that the list stays a list of what is
 current.  `SPC p P' offers every known workspace regardless.")
 
-(defconst agent-repl--switch-closed-window-ms (* 3 24 60 60 1000)
-  "How long `SPC p p' offers a workspace after it was closed, in ms.
-Three days whoever closed it (owner request, 2026-11-17), so a workspace an
-agent or the daemon closed is reachable while it is still recent work.
-A workspace a merge closed is offered for
+(defconst agent-repl--switch-finished-window-ms (* 3 24 60 60 1000)
+  "How long `SPC p p' offers a workspace after it finished, in ms.
+Three days whoever finished it (owner request, 2026-11-17), so a workspace an
+agent or the daemon finished is reachable while it is still recent work.
+A workspace a merge finished is offered for
 `agent-repl--switch-merged-window-ms' instead.")
 
 (defconst agent-repl--switch-merged-window-ms (* 24 60 60 1000)
-  "How long `SPC p p' offers a workspace after a merge closed it, in ms.
+  "How long `SPC p p' offers a workspace after a merge finished it, in ms.
 One day (owner request, 2026-11-17).")
 
 (defconst agent-repl--switch-backlogged-glyph "◌"
@@ -855,7 +856,7 @@ known workspace, so it reads every page until the last."
   "Return every KNOWN workspace the `SPC p p' switcher can land on.
 THE SWITCHER IS NOT LIMITED TO VISIBLE WORKSPACES: it is the way to
 select one that is not visible (one a fold hides, a backlogged one) or
-not even open (a closed or merged one).  Selecting it gives it its
+not even open (a finished or merged one).  Selecting it gives it its
 allocations while it is selected (webapp/src/sidebar/AGENTS.md).
 With ALL non-nil, every merged workspace is among them; otherwise only
 the merged pages `SPC p p' can offer from (`agent-repl--switch-merged-pages').
@@ -865,7 +866,7 @@ here (owner ruling, 2026-09-20).  The switcher used to complete over
 `agent-repl--live-ws-names' -- an entry in Emacs's own registry with no
 `:killed-at' tombstone -- which is the set of workspaces that happen to
 have a PERSPECTIVE IN THIS EMACS right now.  Three kinds of workspace
-are real and were unreachable through it: one that was closed or killed,
+are real and were unreachable through it: one that was finished,
 one the daemon knows that this Emacs has not reconciled yet (a
 just-registered repo whose landing is still pending), and one with no
 local perspective yet for any other reason.
@@ -881,11 +882,11 @@ Each entry is a plist:
   :dir    the workspace directory, used only to break a name collision
   :ref    the daemon-minted `WorkspaceRef', the only openable identity
   :ws     the local workspace name when one is standing, else nil
-  :state  `:open' (a tab is here), `:closed' (the roster says closed) or
+  :state  `:open' (a tab is here), `:finished' (the roster says finished) or
           `:not-here' (the daemon knows it, this Emacs has no tab)
   :row    the roster row, nil for a live local workspace with none yet
   :section  the roster section the row sits in (`:repository',
-          `:backlog', `:closed' (`agent-repl-roster-walk') or `:merged'
+          `:backlog', `:finished' (`agent-repl-roster-walk') or `:merged'
           (a merged page), nil without a row
   :space  the space the row's workspace leads, nil for every other row:
           a lead is offered under its space's name
@@ -916,7 +917,7 @@ excludes them at its source."
                         :ref ref
                         :ws ws
                         :state (cond (ws :open)
-                                     ((agent-repl-roster-row-closed-p row) :closed)
+                                     ((agent-repl-roster-row-finished-p row) :finished)
                                      (t :not-here))
                         :row row
                         :section (plist-get walked :section)
@@ -1006,7 +1007,7 @@ invariant."
   "Return the `agent-repl--switch-recent-limit' ENTRIES latest by INSTANT.
 INSTANT answers an entry's epoch-ms instant; newest first.  Every entry
 handed here states one -- a merged row states when it landed, and a
-user-closed row when it was closed, by construction of the lists -- so
+user-finished row when it finished, by construction of the lists -- so
 an entry without one is a violated invariant and fails hard."
   (dolist (entry entries)
     (unless (funcall instant entry)
@@ -1040,56 +1041,56 @@ order: `sort' is stable."
         (lambda (a b) (> (agent-repl--switch-selected-ms a)
                          (agent-repl--switch-selected-ms b)))))
 
-(defun agent-repl--switch-closed-recently-p (row now-ms)
-  "Return non-nil when ROW was closed recently enough for `SPC p p' at NOW-MS.
-A merged row, or one a merge closed, within
-`agent-repl--switch-merged-window-ms' of its merge or close; any other
-closed row within
-`agent-repl--switch-closed-window-ms' of its close.  A close that predates
-the daemon's record states no instant, and is never recent."
+(defun agent-repl--switch-finished-recently-p (row now-ms)
+  "Return non-nil when ROW finished recently enough for `SPC p p' at NOW-MS.
+A merged row, or one a merge finished, within
+`agent-repl--switch-merged-window-ms' of its merge or finish; any other
+finished row within
+`agent-repl--switch-finished-window-ms' of its finish.  A finish that
+predates the daemon's record states no instant, and is never recent."
   (let ((merged-at (agent-repl-roster-row-merged-at row)))
     (if merged-at
         (< (- now-ms merged-at) agent-repl--switch-merged-window-ms)
-      (let ((closed-at (agent-repl-roster-row-closed-at row)))
-        (and closed-at
-             (< (- now-ms closed-at)
-                (if (eq (agent-repl-roster-row-closed-by row) :merge)
+      (let ((finished-at (agent-repl-roster-row-finished-at row)))
+        (and finished-at
+             (< (- now-ms finished-at)
+                (if (eq (agent-repl-roster-row-finished-by row) :merge)
                     agent-repl--switch-merged-window-ms
-                  agent-repl--switch-closed-window-ms)))))))
+                  agent-repl--switch-finished-window-ms)))))))
 
 (defun agent-repl--switch-curated (entries now-ms)
   "Return the ENTRIES `SPC p p' offers, read at NOW-MS.
 
 THE WORKSPACES THAT ARE CURRENT, AND THE RECENT ONES (owner request,
-2026-10-14): every open workspace, every backlogged one, every one closed
-recently (`agent-repl--switch-closed-recently-p': three days after any
-close, one after a merge, owner request 2026-11-17), and beyond those the
+2026-10-14): every open workspace, every backlogged one, every one finished
+recently (`agent-repl--switch-finished-recently-p': three days after any
+finish, one after a merge, owner request 2026-11-17), and beyond those the
 `agent-repl--switch-recent-limit' most recently MERGED, and as many of the
-ones the USER most recently closed or killed -- by their own gesture,
-which the daemon's close record says (`RosterRowClosure').  An older
-workspace the daemon, an agent or a merge closed is left to `SPC p P', and
-so is one whose close predates that record: nothing says when it closed.
+ones the USER most recently finished -- by their own gesture, which the
+daemon's finish record says (`RosterRowFinish').  An older workspace the
+daemon, an agent or a merge finished is left to `SPC p P', and so is one
+whose finish predates that record: nothing says when it finished.
 
 A live local workspace with no roster row yet is open by construction --
 a tab is standing for it here -- and is never dropped.
 
 The order they are offered in is `agent-repl--switch-by-recency''s, applied
 by the caller."
-  (let (open backlogged recent merged closed)
+  (let (open backlogged recent merged finished)
     (dolist (entry entries)
       (let ((row (plist-get entry :row)))
         (pcase (plist-get entry :section)
           (:backlog (push entry backlogged))
-          (:merged (if (agent-repl--switch-closed-recently-p row now-ms)
+          (:merged (if (agent-repl--switch-finished-recently-p row now-ms)
                        (push entry recent)
                      (push entry merged)))
           (_ (cond
-              ((or (null row) (not (agent-repl-roster-row-closed-p row)))
+              ((or (null row) (not (agent-repl-roster-row-finished-p row)))
                (push entry open))
-              ((agent-repl--switch-closed-recently-p row now-ms)
+              ((agent-repl--switch-finished-recently-p row now-ms)
                (push entry recent))
-              ((agent-repl-roster-row-closed-by-user-at row)
-               (push entry closed)))))))
+              ((agent-repl-roster-row-finished-by-user-at row)
+               (push entry finished)))))))
     (append (nreverse open)
             (nreverse backlogged)
             (nreverse recent)
@@ -1097,8 +1098,8 @@ by the caller."
              (nreverse merged)
              (lambda (entry) (agent-repl-roster-row-merged-at (plist-get entry :row))))
             (agent-repl--switch-most-recent
-             (nreverse closed)
-             (lambda (entry) (agent-repl-roster-row-closed-by-user-at (plist-get entry :row)))))))
+             (nreverse finished)
+             (lambda (entry) (agent-repl-roster-row-finished-by-user-at (plist-get entry :row)))))))
 
 (defun agent-repl--switch-repository-main (alist ws)
   "Return ALIST's display name for WS's repository's main workspace, or nil.
@@ -1190,7 +1191,7 @@ ranking logs the read's narrowed top candidates at debug."
 
 (defun agent-repl--switch-mark (entry)
   "Return the mark ENTRY's line opens with: its status as the sidebar shows it.
-A closed or merged workspace is the sidebar's grey dot; a backlogged one
+A finished or merged workspace is the sidebar's grey dot; a backlogged one
 draws `agent-repl--switch-backlogged-glyph' in its status color, a
 repository's lead `agent-repl--switch-repository-glyph'; every other
 row draws the sidebar's own mark for its status arm
@@ -1201,7 +1202,7 @@ carries yet has no status to show, and draws the default glyph, grey."
      ((null row)
       (propertize agent-repl-ws-state-icon-default 'face 'shadow))
      ((or (eq (plist-get entry :section) :merged)
-          (agent-repl-roster-row-closed-p row))
+          (agent-repl-roster-row-finished-p row))
       (propertize (agent-repl-status--glyph-char agent-repl-status-dot-glyph)
                   'face 'shadow))
      ((eq (plist-get entry :section) :backlog)
@@ -1464,9 +1465,9 @@ daemon-minted and there is no spelling of it Emacs could construct."
   "Switch to a current or recent workspace, or to PROJECT.
 
 With no argument, completes over the open and backlogged workspaces, the
-most recently merged and the ones the user most recently closed -- the
+most recently merged and the ones the user most recently finished -- the
 daemon's roster is the source of what exists -- most recently selected
-first, and stands on the chosen one, opening it first when it is closed
+first, and stands on the chosen one, opening it first when it is finished
 or has no tab here.  See
 `agent-repl--switch-to-known-workspace'; `agent-repl-switch-to-any-workspace'
 offers every known workspace.
@@ -1502,7 +1503,7 @@ two timers."
 
 (defun agent-repl-switch-to-any-workspace ()
   "Switch to ANY known workspace, opening it first when it is not here.
-Every workspace the daemon's roster carries, closed and merged ones
+Every workspace the daemon's roster carries, finished and merged ones
 however old, beside every live local one: what `SPC p p' offers when the
 work wanted is no longer current or recent.  See
 `agent-repl--switch-to-known-workspace'."
@@ -1519,7 +1520,7 @@ rather than sticking on the second-most-recent workspace.")
 A row whose workspace Emacs has not opened yet names none, so it is left out."
   (let (names)
     (dolist (row (agent-repl-verbs--all-rows))
-      (unless (agent-repl-roster-row-closed-p row)
+      (unless (agent-repl-roster-row-finished-p row)
         (let* ((ref (agent-repl-roster-row-ref row))
                (ws (and ref (agent-repl--ws-by-ref-id (plist-get ref :id)))))
           (when ws (push ws names)))))
@@ -2042,7 +2043,7 @@ selecting the workspace: `:select' switches to it by its ref, which
 reaches a workspace this editor does not hold
 \(`agent-repl-host-request-switch-ref'); `:show' shows a backlogged one
 again and lands on it (`agent-repl-verb-show-ref'); `:reopen' reopens a
-closed or merged one and lands on its tab, as the switcher does.  A
+finished or merged one and lands on its tab, as the switcher does.  A
 merged workspace\='s reopen is the plain one: reverting its merge is a
 choice the rail offers, never a key press.  A number no row carries is a
 REPORTED no-op, as a press past the bar\='s end is.  LOG-WS is the record\='s

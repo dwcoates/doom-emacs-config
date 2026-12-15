@@ -32,8 +32,9 @@ const (
 	ArmBranchGone = "branch_gone"
 	// ArmAlreadyLanded refuses a requeue of a merge that landed.
 	ArmAlreadyLanded = "already_landed"
-	// ArmWorkspaceClosed refuses a requeue of a closed workspace's merge.
-	ArmWorkspaceClosed = "workspace_closed"
+	// ArmWorkspaceClosed refuses a requeue of a finished workspace's merge
+	// (RequeueMergeError.workspace_finished).
+	ArmWorkspaceClosed = "workspace_finished"
 	// ArmColdGated is DEPRECATED and never answered (2026-11-20): it refused
 	// a requeue of a merge whose workspace is parked at its cold gate. Such
 	// a requeue now goes in line and answers the gate by a compaction
@@ -268,9 +269,9 @@ func (o *orchestrator) Requeue(ctx context.Context, req Requeue) (Requeued, erro
 // merge standing in line, or no request at all.
 func (o *orchestrator) offQueueRecord(ctx context.Context, op string, log dlog.Logger, record wsm.Workspace, fields dlog.Context) (wsm.OffQueueMerge, error) {
 	ws := record.ID
-	if record.Closed {
+	if record.Finished {
 		refusal := refuse(ArmWorkspaceClosed, ws, "the merge's workspace is closed, and a closed workspace holds no request")
-		if record.Closure != nil && record.Closure.By == wsm.CloseByMerge {
+		if record.Finish != nil && record.Finish.By == wsm.FinishByMerge {
 			refusal = refuse(ArmAlreadyLanded, ws, "the merge landed, and its landing closed its workspace")
 		}
 		logRefusal(log, op, logsite.Msg("refused a closed workspace's merge"), fields, refusal)
@@ -315,7 +316,7 @@ func (o *orchestrator) Discard(ctx context.Context, ws ids.WorkspaceID) error {
 	}
 	// A CLOSED WORKSPACE HOLDS NOTHING TO DISCARD: its close ended any
 	// request it held.
-	if record.Closed {
+	if record.Finished {
 		refusal := refuse(ArmUnknownMerge, ws, "the merge's workspace is closed, and a closed workspace holds no request")
 		logRefusal(log, op, logsite.Msg("refused a discard of a closed workspace's merge"), fields, refusal)
 		return refusal

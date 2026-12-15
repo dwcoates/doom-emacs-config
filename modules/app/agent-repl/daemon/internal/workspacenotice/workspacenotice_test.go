@@ -180,7 +180,7 @@ func TestRecipients(t *testing.T) {
 			want: []Recipient{{Source: source, Context: true}}},
 		{name: "a landed child tells the parent it landed into", ws: derived(idp(owner), idp(source), nil), kind: Landed,
 			want: []Recipient{{Source: owner, Branch: true}, {Source: source, Context: true}}},
-		{name: "a child closed without landing tells its parent in its other roles", ws: derived(idp(owner), idp(owner), nil), kind: ClosedWithoutLanding,
+		{name: "a child finished without landing tells its parent in its other roles", ws: derived(idp(owner), idp(owner), nil), kind: FinishedWithoutLanding,
 			want: []Recipient{{Source: owner, Branch: true, Context: true}}},
 		{name: "a workspace that is every source is told once", ws: derived(idp(owner), idp(owner), nil), kind: Created,
 			want: []Recipient{{Source: owner, Owner: true, Branch: true, Context: true}}},
@@ -198,7 +198,7 @@ func TestRecipients(t *testing.T) {
 		{name: "a quiet child's creation tells its context source and never its parent", ws: quiet(idp(owner), idp(source)), kind: Created,
 			want: []Recipient{{Source: source, Context: true}}},
 		{name: "a quiet child's landing never tells the parent it landed into", ws: quiet(idp(owner), nil), kind: Landed},
-		{name: "a quiet child's close never tells its parent in any role", ws: quiet(idp(owner), idp(owner)), kind: ClosedWithoutLanding},
+		{name: "a quiet child's finish never tells its parent in any role", ws: quiet(idp(owner), idp(owner)), kind: FinishedWithoutLanding},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -241,7 +241,7 @@ func TestDeliverTellsEachEventKindBriefly(t *testing.T) {
 	}{
 		{kind: Created, label: "created", event: "It was just created, at branch `b-child`."},
 		{kind: Landed, label: "landed", event: "Its branch `b-child` just landed."},
-		{kind: ClosedWithoutLanding, label: "closed without landing", event: "It just closed without its branch `b-child` landing."},
+		{kind: FinishedWithoutLanding, label: "finished without landing", event: "It just finished without its branch `b-child` landing."},
 	}
 	for _, tc := range tests {
 		t.Run(tc.kind.String(), func(t *testing.T) {
@@ -283,7 +283,7 @@ func TestDeliverDoesNotTellAClosedSource(t *testing.T) {
 	// Arrange
 	f := newFixture()
 	closed := f.reg.byID[source]
-	closed.Closed = true
+	closed.Finished = true
 	f.reg.byID[source] = closed
 
 	// Act
@@ -428,8 +428,8 @@ func TestTheEdgesReportOnlyTheDerivedEvents(t *testing.T) {
 		{name: "a turn ending unobserved reports nothing", edge: func(s *Service) { s.TurnEndedUnobserved(child) }},
 		{name: "an ask opening reports nothing", edge: func(s *Service) { s.NeedsInput(child) }},
 		{name: "a landing reports the landing", edge: func(s *Service) { s.Landed(child) }, want: []Kind{Landed}},
-		{name: "a close after a landing reports nothing more", edge: func(s *Service) { s.Closed(wsm.Workspace{ID: child, MergedAt: &landedAt}, wsm.HowClosed) }},
-		{name: "a close without a landing reports it", edge: func(s *Service) { s.Closed(wsm.Workspace{ID: child}, wsm.HowClosed) }, want: []Kind{ClosedWithoutLanding}},
+		{name: "a finish after a landing reports nothing more", edge: func(s *Service) { s.Finished(wsm.Workspace{ID: child, MergedAt: &landedAt}, wsm.OutcomeLanded) }},
+		{name: "a finish without a landing reports it", edge: func(s *Service) { s.Finished(wsm.Workspace{ID: child}, wsm.OutcomeAbandoned) }, want: []Kind{FinishedWithoutLanding}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

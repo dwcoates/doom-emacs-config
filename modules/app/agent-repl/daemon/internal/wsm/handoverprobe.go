@@ -159,7 +159,7 @@ func ProbeEveryWrite(ctx context.Context, db DB, root string) error {
 		return fmt.Errorf("wsm: write probe: list the workspaces to quiesce: %w", err)
 	}
 	for _, ws := range workspaces {
-		if ws.Closure != nil {
+		if ws.Finish != nil {
 			continue
 		}
 		lease, err := db.AcquireLease(ctx, ws.ID, HolderRestart, PolicyHold)

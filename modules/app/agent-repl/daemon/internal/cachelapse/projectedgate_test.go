@@ -193,7 +193,7 @@ func TestRaiseGateLeavesAWorkspaceItShouldNotRaiseFor(t *testing.T) {
 	backlogged := visibleWorkspace()
 	backlogged.Backlogged = true
 	closed := visibleWorkspace()
-	closed.Closed = true
+	closed.Finished = true
 	tests := []struct {
 		name string
 		rec  wsm.Workspace

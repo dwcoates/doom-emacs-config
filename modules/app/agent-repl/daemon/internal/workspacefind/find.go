@@ -143,10 +143,10 @@ func LastActiveAt(ws wsm.Workspace) time.Time {
 // closedAt is when WS was closed, nil while open or when its close predates
 // the close record.
 func closedAt(ws wsm.Workspace) *time.Time {
-	if ws.Closure == nil {
+	if ws.Finish == nil {
 		return nil
 	}
-	return &ws.Closure.At
+	return &ws.Finish.At
 }
 
 // IsAgentWorkspace reports whether WS is a piece of work an agent looks for:
@@ -338,9 +338,9 @@ func inStanding(ws wsm.Workspace, standing Standing) bool {
 	case AnyStanding:
 		return true
 	case OpenStanding:
-		return !ws.Closed
+		return !ws.Finished
 	case ClosedStanding:
-		return ws.Closed
+		return ws.Finished
 	case LandedStanding:
 		return ws.MergedAt != nil
 	default:

@@ -1956,8 +1956,8 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
   from { color: var(--tab-number-color); }
 }
 
-/* A RECEDED ROW stays listed but steps back: a closed (or merged)
-   workspace (frontend.v1.RosterRowClosed). The row's PARTS recede rather than the row, so
+/* A RECEDED ROW stays listed but steps back: a finished (or merged)
+   workspace (frontend.v1.RosterRowFinished). The row's PARTS recede rather than the row, so
    its quiet "⋯" control keeps its own rest and hover (A17: the standard row). */
 #ws-sidebar { --receded-opacity: 0.55; }
 #ws-sidebar .ws.receded > .row > :not(.sb-more) { opacity: var(--receded-opacity); }
@@ -7304,10 +7304,8 @@ bubble-body.bubble-body { display: block; }
 }
 #ws-sidebar:not(.sb-hover-suspended) .sb-menu-item:hover { background: var(--menu-hover-bg); }
 #ws-sidebar .sb-menu-item[aria-disabled="true"] { color: var(--muted); cursor: default; }
-#ws-sidebar .sb-menu-destructive .sb-menu-item { color: var(--err); }
 #ws-sidebar .sb-confirm { padding: 0.3rem 0.6rem 0.5rem; }
 #ws-sidebar .sb-confirm-note { color: var(--muted); font-size: 0.72rem; margin-bottom: 0.3rem; }
-#ws-sidebar .sb-confirm-name { width: 100%; margin-bottom: 0.3rem; }
 #ws-sidebar .sb-confirm-go {
   border: 1px solid var(--err);
   border-radius: 6px;
@@ -7317,15 +7315,6 @@ bubble-body.bubble-body { display: block; }
   font-size: 0.72rem;
   padding: 0.1rem 0.5rem;
   cursor: pointer;
-}
-/* Unarmed until the workspace's name is typed back: the nuke button recedes
-   to the ordinary border until the typing matches, and only then wears the
-   error hue in full. */
-#ws-sidebar .sb-confirm-go { border-color: var(--border); color: var(--muted); }
-#ws-sidebar .sb-confirm-go.armed,
-#ws-sidebar .sb-menu-row:not(.sb-menu-destructive) .sb-confirm-go {
-  border-color: var(--err);
-  color: var(--err);
 }
 
 /* A refusal is said AT THE CONTROL that made the call, in the rail's error
@@ -7580,7 +7569,8 @@ bubble-body.bubble-body { display: block; }
 .footer-row-caret { opacity: 0.6; }
 /* A child row's trailing X: a touch larger than the caret it replaced, muted
    until hovered, and the one cell of the row that does not select the child. */
-.footer-row-close {
+.footer-row-close { position: relative; }
+.footer-row-close-x {
   font: inherit;
   font-size: 1.05em;
   line-height: 1;
@@ -7590,7 +7580,22 @@ bubble-body.bubble-body { display: block; }
   padding: 0 2px;
   cursor: pointer;
 }
-.footer-row-close:hover { color: var(--err); }
+.footer-row-close-x:hover { color: var(--err); }
+/* The X's finish choice (delivered or abandoned), revealed under the X and
+   over the rows below, so the row's grid keeps its cells. */
+.footer-row-close > .sb-confirm {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 5;
+  width: max-content;
+  max-width: 22rem;
+  white-space: normal;
+  padding: 0.3rem 0.6rem 0.5rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.footer-row-close > .sb-confirm .sb-confirm-note { color: var(--muted); font-size: 0.72rem; margin-bottom: 0.3rem; }
 /* A jump that could not land says so at the row it was clicked on. */
 .footer-row-unreachable { color: var(--err); font-style: italic; }
 /* Presence markers (persistent, recurring, durable): a word, not a badge —
@@ -8960,10 +8965,10 @@ html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="st
   color: var(--err);
 }
 /* THE SUMMARY'S CHILD MENU (TopbarTitle.child_menu) wears the link menu's
-   look: a child that landed is badged green, one closed without landing in
+   look: a child that landed is badged green, one finished without landing in
    the muted grey. The summary takes a pointer while the menu stands, and is
    never underlined. */
-.topbar-child-badge[data-badge="closed"] {
+.topbar-child-badge[data-badge="finished"] {
   color: var(--muted);
 }
 .topbar-title-menu {

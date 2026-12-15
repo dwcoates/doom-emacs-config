@@ -68,8 +68,8 @@ message SubscribeSlackThreadError {
   oneof cause {
     // The subscriber is not in the daemon's registry.
     SubscribeSlackThreadUnknownSubscriber unknown_subscriber = 1;
-    // The subscriber is closed: it runs no agent to tell.
-    SubscribeSlackThreadSubscriberClosed subscriber_closed = 2;
+    // The subscriber is finished: it runs no agent to tell.
+    SubscribeSlackThreadSubscriberFinished subscriber_finished = 2;
     // Slack could not be reached through `gns`, or it refused the thread, so
     // the thread's root and the pipe's head are unknown.
     SubscribeSlackThreadUnreachable unreachable = 3;
@@ -79,8 +79,8 @@ message SubscribeSlackThreadError {
 // The subscriber id is not in the daemon's registry. DELIBERATELY EMPTY.
 message SubscribeSlackThreadUnknownSubscriber {}
 
-// The subscriber is closed. DELIBERATELY EMPTY.
-message SubscribeSlackThreadSubscriberClosed {}
+// The subscriber is finished. DELIBERATELY EMPTY.
+message SubscribeSlackThreadSubscriberFinished {}
 
 // Slack could not be read.
 message SubscribeSlackThreadUnreachable {

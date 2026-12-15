@@ -16,18 +16,21 @@ func TestEveryVerbTakingAWorkspaceOutOfTheOpenSectionRefusesARepositoryLead(t *t
 		op   string
 		verb func(v Verbs, ws ids.WorkspaceID) error
 	}{
-		{name: "close", op: opClose, verb: func(v Verbs, ws ids.WorkspaceID) error { return v.Close(context.Background(), ws, wsm.CloseByUser) }},
-		{name: "a standing close", op: opStandingClose, verb: func(v Verbs, ws ids.WorkspaceID) error {
-			_, err := v.CloseStanding(context.Background(), ws, wsm.CloseByAgent)
+		{name: "a delivered finish", op: opFinish, verb: func(v Verbs, ws ids.WorkspaceID) error {
+			return v.Finish(context.Background(), ws, wsm.FinishByUser, wsm.OutcomeDelivered)
+		}},
+		{name: "an abandoned finish", op: opFinish, verb: func(v Verbs, ws ids.WorkspaceID) error {
+			return v.Finish(context.Background(), ws, wsm.FinishByUser, wsm.OutcomeAbandoned)
+		}},
+		{name: "a standing finish", op: opStandingFinish, verb: func(v Verbs, ws ids.WorkspaceID) error {
+			_, err := v.FinishStanding(context.Background(), ws, wsm.FinishByAgent, wsm.OutcomeDelivered)
 			return err
 		}},
-		{name: "an agent's own close", op: opClose, verb: func(v Verbs, ws ids.WorkspaceID) error {
-			_, _, err := v.CloseSelf(context.Background(), ws)
+		{name: "an agent's own finish", op: opFinish, verb: func(v Verbs, ws ids.WorkspaceID) error {
+			_, _, err := v.FinishSelf(context.Background(), ws, wsm.OutcomeDelivered)
 			return err
 		}},
 		{name: "backlog", op: opSetBacklogged, verb: func(v Verbs, ws ids.WorkspaceID) error { return v.SetBacklogged(context.Background(), ws, true) }},
-		{name: "kill", op: opKill, verb: func(v Verbs, ws ids.WorkspaceID) error { return v.Kill(context.Background(), ws) }},
-		{name: "nuke", op: opNuke, verb: func(v Verbs, ws ids.WorkspaceID) error { return v.Nuke(context.Background(), ws) }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

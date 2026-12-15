@@ -80,10 +80,6 @@ func TestCreateWorkspaceStandardDerivesTheSlugCreatesTheBranchAndSubmitsTheIniti
 
 // ---- Deploy hooks ----
 
-// ---- NukeWorkspace: kill-before-destroy ordering, and a git failure ----
-
-// ---- CloseWorkspace: blocked by live detached work with no turn open ----
-
 // ---- create* helpers (prefixed create* so they cannot collide) ----
 
 // createRepositoryRef registers a fresh workspace under a repository and

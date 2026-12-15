@@ -59,7 +59,7 @@
      (:checking-worktree . "checking the workspace's worktree…")
      (:restoring-worktree . "restoring the workspace's deleted worktree from its branch…")
      (:starting-session . "starting the workspace's session…")
-     (:clearing-closed . "clearing the workspace's closed flag…")
+     (:clearing-finished . "clearing the workspace's finished flag…")
      (:checking-build . "checking the workspace's build…")
      (:completed . "workspace opened: %s")
      (:failed . "opening the workspace FAILED: %s"))
@@ -303,13 +303,10 @@ for another client's op, or a replayed stale one, is expected."
         (pcase arm
           (:create (agent-repl-mutation-progress--dispatch-create op-id callbacks value))
           (:open (agent-repl-mutation-progress--dispatch-open op-id callbacks value))
-          ;; A kill's failure is a bare sentence; a nuke's is arm-shaped,
-          ;; exactly as a create's is.
+          ;; A kill's failure is a bare sentence.
           (:kill (agent-repl-mutation-progress--dispatch-steps
                   op-id callbacks value
                   (lambda (failed) (list :internal (plist-get failed :internal)))))
-          (:nuke (agent-repl-mutation-progress--dispatch-steps
-                  op-id callbacks value #'agent-repl-mutation-progress--arm-failure))
           (_
            (agent-repl--error agent-repl-mutation-progress--scope
                               "elisp.mutation-progress.unknown-mutation op-id={op_id} arm={arm}"

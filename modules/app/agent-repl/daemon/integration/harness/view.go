@@ -92,11 +92,13 @@ func (d *Daemon) View(t testing.TB) *Daemon {
 }
 
 // retireSlice takes every workspace the view registered out of the shared
-// process when its test ends, latest first (a repository's main worktree is
-// forgotten last, taking the repository with it): KillWorkspace, which
-// closes it and ends its session whatever it was doing, then
-// ForgetWorkspace, which removes its record. A workspace the test itself
-// already removed is gone, which is what the retirement wants.
+// process when its test ends: each one's session is killed, whatever it was
+// doing (KillWorkspace, which leaves the workspace open), and then every
+// repository the slice's workspaces are in is forgotten whole
+// (ForgetRepository), its main worktree and every workspace under it with it.
+// The case minted each such repository, so nothing of another case's goes
+// with it. A workspace the test itself already removed is gone, which is what
+// the retirement wants.
 //
 // A CASE'S SLICE ENDS WITH THE CASE. A shared process that kept every
 // finished case's workspace held the whole suite's by its end, and its
@@ -113,129 +115,79 @@ func (d *Daemon) retireSlice() {
 	}
 	// Read before anything is forgotten: a forgotten workspace no longer
 	// names its repository.
-	mains := d.unclaimedMainWorktrees(slice)
+	repos := repositoriesOf(d.everyWorkspace("retire the slice"), slice)
 	for i := len(slice) - 1; i >= 0; i-- {
-		d.retire(slice[i], true)
+		d.killRetired(slice[i])
 	}
-	for _, main := range mains {
-		d.retire(main, true)
+	for _, repo := range repos {
+		d.forgetRepository(repo, true)
 	}
 }
 
-// unclaimedMainWorktrees answers the main worktree of every repository a
-// workspace of SLICE is in, where that main worktree is not itself in SLICE:
-// the one registering a linked worktree registers beside it, closed. The
-// case minted the repository, so its main worktree is the case's too, and a
-// main worktree left behind keeps its repository on every later case's
-// sidebar.
-func (d *Daemon) unclaimedMainWorktrees(slice []*workspacev1.WorkspaceRef) []*workspacev1.WorkspaceRef {
-	d.t.Helper()
-	return mainWorktreesBeside(d.everyWorkspace("retire the slice"), slice)
-}
-
-// mainWorktreesBeside is unclaimedMainWorktrees' choice among FOUND, every
-// workspace the daemon holds.
-func mainWorktreesBeside(found []*agentreplv1.FoundWorkspace, slice []*workspacev1.WorkspaceRef) []*workspacev1.WorkspaceRef {
-	inSlice := make(map[string]bool, len(slice))
+// repositoriesOf answers the repository directory of every workspace of SLICE
+// that FOUND, every workspace the daemon holds, still holds, each once, in
+// the slice's order.
+func repositoriesOf(found []*agentreplv1.FoundWorkspace, slice []*workspacev1.WorkspaceRef) []string {
+	byID := make(map[string]string, len(found))
+	for _, w := range found {
+		byID[w.GetWorkspace().GetId()] = w.GetRepository().GetDir()
+	}
+	seen := map[string]bool{}
+	var repos []string
 	for _, ws := range slice {
-		inSlice[ws.GetId()] = true
-	}
-	repos := map[string]bool{}
-	for _, w := range found {
-		if inSlice[w.GetWorkspace().GetId()] {
-			repos[canonicalDir(w.GetRepository().GetDir())] = true
+		repo, ok := byID[ws.GetId()]
+		if !ok || seen[canonicalDir(repo)] {
+			continue
 		}
+		seen[canonicalDir(repo)] = true
+		repos = append(repos, repo)
 	}
-	var mains []*workspacev1.WorkspaceRef
-	for _, w := range found {
-		repo := canonicalDir(w.GetRepository().GetDir())
-		if repos[repo] && !inSlice[w.GetWorkspace().GetId()] && canonicalDir(w.GetWorkspace().GetDir()) == repo {
-			mains = append(mains, w.GetWorkspace())
-		}
-	}
-	return mains
+	return repos
 }
 
-// retire kills and forgets one workspace of the slice. A workspace with open
-// children (a fork, a create the case made through the daemon) has them
-// retired first, as the kill names them, and is killed again once.
-func (d *Daemon) retire(ws *workspacev1.WorkspaceRef, childrenFirst bool) {
+// killRetired kills one workspace's session; a workspace the test already
+// removed is gone, which is what the retirement wants.
+func (d *Daemon) killRetired(ws *workspacev1.WorkspaceRef) {
 	d.t.Helper()
 	kill, err := d.Client().KillWorkspace(d.ctx, connect.NewRequest(&agentreplv1.KillWorkspaceRequest{Workspace: ws}))
 	if err != nil {
 		d.t.Errorf("harness: retire %s from the shared daemon: KillWorkspace = error %v", ws.GetDir(), err)
 		return
 	}
-	switch {
-	case kill.Msg.GetError().GetUnknownWorkspace() != nil:
-		return
-	case kill.Msg.GetError().GetRepositoryLead() != nil:
-		// A repository's lead is never killed: it is forgotten open, as
-		// the last workspace its repository leaves with.
-		d.forgetRetired(ws, true)
-		return
-	case childrenFirst && kill.Msg.GetError().GetHasOpenChildren() != nil:
-		for _, child := range kill.Msg.GetError().GetHasOpenChildren().GetChildren() {
-			d.retire(child, true)
-		}
-		d.retire(ws, false)
-		return
-	case kill.Msg.GetSuccess() == nil:
+	if kill.Msg.GetError().GetUnknownWorkspace() == nil && kill.Msg.GetSuccess() == nil {
 		d.t.Errorf("harness: retire %s from the shared daemon: KillWorkspace = %v, want a success", ws.GetDir(), kill.Msg)
-		return
 	}
-	d.forgetRetired(ws, true)
 }
 
-// forgetRetired forgets a killed workspace of the slice. A forget blocked by
-// held prompts (undelivered user intent the kill does not touch) drops them
-// and forgets again, once; one whose closed children stand is forgotten after
-// them, once; a repository's main worktree that other workspaces
-// of its repository still stand beside (ones the case created through the
-// daemon) has them retired first, and is forgotten again, once.
-func (d *Daemon) forgetRetired(ws *workspacev1.WorkspaceRef, dropHeld bool) {
+// forgetRepository forgets the repository at REPO, every workspace under it
+// with it. A merge still pending under it is evicted first (the slice's
+// session is dead, so no merge of it can land) and the forget asked again,
+// once; a repository already gone is what the retirement wants.
+func (d *Daemon) forgetRepository(repo string, evict bool) {
 	d.t.Helper()
-	forget, err := d.Client().ForgetWorkspace(d.ctx, connect.NewRequest(&agentreplv1.ForgetWorkspaceRequest{Workspace: ws}))
+	forget, err := d.Client().ForgetRepository(d.ctx, connect.NewRequest(&agentreplv1.ForgetRepositoryRequest{
+		Target: &agentreplv1.ForgetRepositoryRequest_Containing{Containing: &agentreplv1.ForgetRepositoryContaining{Path: repo}},
+	}))
 	if err != nil {
-		d.t.Errorf("harness: retire %s from the shared daemon: ForgetWorkspace = error %v", ws.GetDir(), err)
+		d.t.Errorf("harness: retire the repository %s from the shared daemon: ForgetRepository = error %v", repo, err)
 		return
 	}
 	switch {
-	case forget.Msg.GetSuccess() != nil, forget.Msg.GetError().GetUnknownWorkspace() != nil:
-	case dropHeld && forget.Msg.GetError().GetBlocked().GetHeldPrompts() > 0:
-		d.dropHeld(ws)
-		d.forgetRetired(ws, false)
-	case dropHeld && forget.Msg.GetError().GetHasChildren() != nil:
-		// A CLOSED CHILD is no open child, so the kill went through, but a
-		// forget would flatten its lineage: it is retired first.
-		for _, child := range forget.Msg.GetError().GetHasChildren().GetChildren() {
-			d.retire(&workspacev1.WorkspaceRef{Id: child}, true)
+	case forget.Msg.GetSuccess() != nil, forget.Msg.GetError().GetUnknownRepository() != nil, forget.Msg.GetError().GetNotInARepository() != nil:
+	case evict && forget.Msg.GetError().GetMergePending() != nil:
+		pending := forget.Msg.GetError().GetMergePending().GetWorkspace()
+		evicted, err := d.Client().UpdateMergeQueue(d.ctx, connect.NewRequest(&agentreplv1.UpdateMergeQueueRequest{
+			Requester: User(),
+			Action:    &agentreplv1.UpdateMergeQueueRequest_Evict{Evict: &agentreplv1.UpdateMergeQueueEvict{Workspace: pending}},
+		}))
+		if err != nil || evicted.Msg.GetSuccess() == nil {
+			d.t.Errorf("harness: retire the repository %s from the shared daemon: evict %s's merge = (%v, %v)", repo, pending.GetDir(), evicted, err)
+			return
 		}
-		d.forgetRetired(ws, false)
-	case dropHeld && forget.Msg.GetError().GetMainWorktree() != nil:
-		for _, mate := range d.repositoryMates(ws) {
-			d.retire(mate, true)
-		}
-		d.forgetRetired(ws, false)
+		d.forgetRepository(repo, false)
 	default:
-		d.t.Errorf("harness: retire %s from the shared daemon: ForgetWorkspace = %v, want a success", ws.GetDir(), forget.Msg)
+		d.t.Errorf("harness: retire the repository %s from the shared daemon: ForgetRepository = %v, want a success", repo, forget.Msg)
 	}
-}
-
-// repositoryMates answers every other workspace registered under the
-// repository whose main worktree MAIN is (FindWorkspaces), by its directory's
-// canonical form.
-func (d *Daemon) repositoryMates(main *workspacev1.WorkspaceRef) []*workspacev1.WorkspaceRef {
-	d.t.Helper()
-	found := d.everyWorkspace("retire " + main.GetDir())
-	repo := canonicalDir(main.GetDir())
-	var mates []*workspacev1.WorkspaceRef
-	for _, w := range found {
-		if w.GetWorkspace().GetId() != main.GetId() && canonicalDir(w.GetRepository().GetDir()) == repo {
-			mates = append(mates, w.GetWorkspace())
-		}
-	}
-	return mates
 }
 
 // everyWorkspace answers every workspace the daemon holds, in one answer: a

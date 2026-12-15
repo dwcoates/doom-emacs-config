@@ -53,10 +53,10 @@ type lifecycleSink struct {
 	// deploy check settles a dispatched fixer's check at each of its turns'
 	// ends, after the queue stamped the turn's close.
 	deployCheck turnEndNotifiee
-	// standingCloses judges a standing close request again when its
+	// standingFinishes judges a standing close request again when its
 	// workspace falls free: its last turn or detached item ended.
-	standingCloses freeNotifiee
-	log            dlog.Logger
+	standingFinishes freeNotifiee
+	log              dlog.Logger
 	// linksMu guards detached: the workspaces whose link is down, so a link
 	// coming back is told from its first attachment (reattached).
 	linksMu  sync.Mutex
@@ -485,7 +485,7 @@ func (s *lifecycleSink) replaceShim(ws ids.WorkspaceID, reason rollout.RelaunchR
 func (s *lifecycleSink) OnFree(ws ids.WorkspaceID, workEnded bool) {
 	s.queue.OnFree(ws)
 	s.retryWithheld(ws, "free")
-	s.standingCloses.FellFree(ws)
+	s.standingFinishes.FellFree(ws)
 	if s.caches == nil {
 		s.log.Error("daemon.cmd.lifecycle", "a session fell free before the cache keeper was wired; its next keep-alive was not timed", dlog.Context{
 			"workspace": string(ws), "invariant_violation": "the cache keeper is bound before any session starts",

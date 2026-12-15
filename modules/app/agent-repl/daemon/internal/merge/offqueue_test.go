@@ -175,10 +175,10 @@ func TestRequeueRefusals(t *testing.T) {
 			h.git.mu.Unlock()
 		}, want: ArmBranchGone},
 		{name: "a merge whose landing closed its workspace", arrange: func(t *testing.T, h *harness) {
-			closeWith(h, wsm.CloseByMerge)
+			closeWith(h, wsm.FinishByMerge)
 		}, want: ArmAlreadyLanded},
 		{name: "a closed workspace", arrange: func(t *testing.T, h *harness) {
-			closeWith(h, wsm.CloseByUser)
+			closeWith(h, wsm.FinishByUser)
 		}, want: ArmWorkspaceClosed},
 		{name: "a placement behind a merge not in line", arrange: func(t *testing.T, h *harness) { evicted(t, h) },
 			req: Requeue{PlaceBehind: "nobody"}, want: ArmPlacementBehindNotInLine},
@@ -280,11 +280,11 @@ func TestRequeueOfAWorkspaceParkedAtItsColdGate(t *testing.T) {
 }
 
 // closeWith closes the harness workspace as BY closes it.
-func closeWith(h *harness, by wsm.CloseCause) {
+func closeWith(h *harness, by wsm.FinishCause) {
 	h.db.mu.Lock()
 	defer h.db.mu.Unlock()
 	w := h.db.workspaces[theWorkspace]
-	w.Closed, w.Closure = true, &wsm.Closure{By: by}
+	w.Finished, w.Finish = true, &wsm.Finish{By: by, Outcome: wsm.OutcomeAbandoned}
 	h.db.workspaces[theWorkspace] = w
 }
 
@@ -334,7 +334,7 @@ func TestDiscardRefusals(t *testing.T) {
 	}{
 		{name: "a workspace whose merge holds no request", arrange: func(*testing.T, *harness) {}, want: ArmUnknownMerge},
 		{name: "a merge standing in line", arrange: func(t *testing.T, h *harness) { enqueue(t, h) }, want: ArmStillQueued},
-		{name: "a closed workspace", arrange: func(t *testing.T, h *harness) { closeWith(h, wsm.CloseByUser) }, want: ArmUnknownMerge},
+		{name: "a closed workspace", arrange: func(t *testing.T, h *harness) { closeWith(h, wsm.FinishByUser) }, want: ArmUnknownMerge},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -469,20 +469,6 @@ func TestEveryExitCauseKeepsOrEndsItsRequest(t *testing.T) {
 				t.Errorf("%s (%q): ends %v, kept %v, no exit %v; want exactly one fate", name, cause, wsm.EndsRequest(cause), kept, notQueueExits[cause])
 			}
 		})
-	}
-}
-
-func TestARunningMergeWhoseWorkspaceClosedKeepsNoRequestAndPanicsNothing(t *testing.T) {
-	// Arrange and Act: the merge, held inside its gate, abandoned because its
-	// workspace closed, with its workspace not yet marked closed.
-	h := ended(t, phaseRunning, resolutions[2])
-
-	// Assert
-	if _, ok := h.entryOf(theWorkspace); ok {
-		t.Fatal("the abandoned merge is still queued")
-	}
-	if rec, kept, _ := h.db.OffQueueMergeOf(context.Background(), theWorkspace); kept {
-		t.Fatalf("a merge whose workspace closed kept a request: %+v", rec)
 	}
 }
 

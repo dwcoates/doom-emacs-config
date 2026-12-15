@@ -1937,7 +1937,7 @@ func wholePush(revision uint64) *frontendv1.RosterPush {
 		Revision:       revision,
 		Workspaces:     &frontendv1.WorkspaceRoster{},
 		RecentlyMerged: &frontendv1.RosterMergedSection{},
-		Closed:         &frontendv1.RosterClosedRows{},
+		Finished:       &frontendv1.RosterFinishedRows{},
 	}
 }
 
@@ -1954,7 +1954,7 @@ func pushWith(roster *frontendv1.WorkspaceRoster, revision uint64) *frontendv1.R
 func nextPush(before *frontendv1.RosterPush) *frontendv1.RosterPush {
 	return &frontendv1.RosterPush{Revision: before.GetRevision() + 1,
 		Workspaces:     &frontendv1.WorkspaceRoster{Open: &frontendv1.RosterOpenSection{}},
-		RecentlyMerged: before.RecentlyMerged, Closed: before.Closed}
+		RecentlyMerged: before.RecentlyMerged, Finished: before.Finished}
 }
 
 // carried names the streams a wire push carries.
@@ -1966,19 +1966,19 @@ func carried(push *frontendv1.RosterPush) []string {
 	if push.RecentlyMerged != nil {
 		out = append(out, "recently_merged")
 	}
-	if push.Closed != nil {
-		out = append(out, "closed")
+	if push.Finished != nil {
+		out = append(out, "finished")
 	}
 	return out
 }
 
-var everyStream = []string{"workspaces", "recently_merged", "closed"}
+var everyStream = []string{"workspaces", "recently_merged", "finished"}
 
 func TestRosterStreamsSendOnlyWhatTheSubscriptionHasNotSeen(t *testing.T) {
 	first := wholePush(1)
 	second := nextPush(first)
 	third := &frontendv1.RosterPush{Revision: 3, Workspaces: second.Workspaces,
-		RecentlyMerged: &frontendv1.RosterMergedSection{}, Closed: second.Closed}
+		RecentlyMerged: &frontendv1.RosterMergedSection{}, Finished: second.Finished}
 	tests := []struct {
 		name   string
 		pushes []*frontendv1.RosterPush

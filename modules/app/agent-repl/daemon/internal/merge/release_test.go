@@ -107,20 +107,6 @@ func TestEvictingARunningMergeClosesItsBubble(t *testing.T) {
 	}
 }
 
-func TestAMergeGivenUpUnderAClosedWorkspaceKeepsItsBubbleOpen(t *testing.T) {
-	// Arrange.
-	h := newHarness(t)
-	enqueue(t, h)
-
-	// Act.
-	h.o.OnWorkspaceClosed(context.Background(), theWorkspace)
-
-	// Assert.
-	if folds := h.feed.foldsOf(theWorkspace); len(folds) != 0 {
-		t.Fatalf("folds = %+v, want none: a merge given up under its workspace closing is no release", folds)
-	}
-}
-
 func TestAReleasedMergesBubbleSettlesOutOfItsPinnedSpot(t *testing.T) {
 	// Arrange: a queued sync merge's head is drawn pinned.
 	h := newHarness(t)

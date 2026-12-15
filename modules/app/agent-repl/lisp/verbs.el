@@ -10,21 +10,22 @@
 ;; than in the answer this file reads.  A verb here that started doing work
 ;; of its own would be re-growing the machinery the overhaul removed.
 ;;
-;; THE VOCABULARY, renamed to match the contract: doom's old "kill" (remove
-;; from the editor) is CLOSE; doom's old "nuke" is KILL; NUKE is reserved
-;; for the one verb that destroys data.
+;; THE VOCABULARY, matching the contract: FINISHING IS THE ONLY WAY A
+;; WORKSPACE ENDS, with an outcome (landed, delivered or abandoned).  A
+;; finished workspace keeps its branch and transcripts and loses its
+;; worktree; the daemon purges it three days later.
 ;;
-;;   CloseWorkspace   a VIEW act -- the tab goes, the session is UNTOUCHED.
+;;   FinishWorkspace  delivered or abandoned: the workspace ends now.
 ;;                    Requires quiet; a refusal manifests in the WEBAPP
 ;;                    FOOTER, so Emacs draws no dialog and leaves the tab.
-;;   KillWorkspace    forced session death.  Never blocks, never warns.
-;;                    The worktree and branch survive.
-;;   NukeWorkspace    DATA DESTRUCTION: worktree and branch deleted.  The
-;;                    one verb this file confirms before sending.
-;;   OpenWorkspace    opens a closed row; any revival is the daemon's.
-;;   FinishWorkspace  success means ENQUEUED.  Emacs holds NO deploy state.
-;;                    Emacs merges only a workspace's OWN branch, as a
-;;                    one-shot (`one_shot.own_branch') that closes it.
+;;                    The tab goes on the `finished' answer.
+;;                    land: success means ENQUEUED.  Emacs holds NO deploy
+;;                    state; the workspace finishes once its deploy lands.
+;;   KillWorkspace    forced SESSION death.  Never blocks.  The workspace
+;;                    stays open and keeps its tab; its next prompt
+;;                    resumes the session.
+;;   OpenWorkspace    reopens a finished row, checking its worktree out
+;;                    again from its branch; any revival is the daemon's.
 ;;   RestartWorkspace the daemon owns everything the restart entails.
 ;;   CreateWorkspace  the daemon names and creates everything; the caller
 ;;                    supplies facts and the workspace appears on the
@@ -118,9 +119,7 @@
 (defvar agent-repl-image-prompt-map)
 (declare-function agent-repl--input-rollback-done "agent-repl-input" (ws success))
 (declare-function agent-repl--input-rollback-refusal-text "agent-repl-input" (cause))
-(declare-function agent-repl-rpc-close-workspace "agent-repl-rpc" (conn request &rest keys))
 (declare-function agent-repl-rpc-kill-workspace "agent-repl-rpc" (conn request &rest keys))
-(declare-function agent-repl-rpc-nuke-workspace "agent-repl-rpc" (conn request &rest keys))
 (declare-function agent-repl-rpc-open-workspace "agent-repl-rpc" (conn request &rest keys))
 (declare-function agent-repl-rpc-finish-workspace "agent-repl-rpc" (conn request &rest keys))
 (declare-function agent-repl-rpc-restart-workspace "agent-repl-rpc" (conn request &rest keys))
@@ -158,7 +157,7 @@
 (declare-function agent-repl-roster-flatten "agent-repl-roster" (rows))
 (declare-function agent-repl-roster-row-ref "agent-repl-roster" (row))
 (declare-function agent-repl-roster-row-name "agent-repl-roster" (row))
-(declare-function agent-repl-roster-row-closed-p "agent-repl-roster" (row))
+(declare-function agent-repl-roster-row-finished-p "agent-repl-roster" (row))
 (declare-function agent-repl-roster-threads "agent-repl-roster" (&optional roster))
 (declare-function agent-repl-roster-thread-workspace-name "agent-repl-roster" (row))
 (declare-function agent-repl-host-request-switch "agent-repl-host" (ws trigger))
@@ -189,9 +188,9 @@ the roster; there is no spelling of it Emacs could construct from a path,
 so a workspace without one cannot be addressed at all."
   (agent-repl--ws-require-known ws "verb workspace resolution")
   (or (agent-repl-host-ref ws)
-      ;; A CLOSED WORKSPACE HAS NO TAB, and so no host entry, but it is still
-      ;; a roster row carrying the daemon's ref -- and killing or nuking it is
-      ;; an ordinary act (a close leaves the session running).
+      ;; A FINISHED WORKSPACE HAS NO TAB, and so no host entry, but it is
+      ;; still a roster row carrying the daemon's ref, which reopening it
+      ;; names.
       (agent-repl-verbs--roster-ref ws)
       (progn
         (agent-repl--warn ws "elisp.verbs.no-ref ws={ws}" :ws ws)
@@ -347,9 +346,9 @@ sentence the shim and the daemon word it with."
   (if (string-empty-p stderr) "" (format " (%s)" stderr)))
 
 ;; A FAMILY STAYS IN ONE LIST OF THE ROSTER (agentrepl.v1 family.proto): a
-;; workspace with open children is not closed, killed, nuked or merged closed
-;; (a close or kill offers to take the children too; a backlog hides them), and no open child is made, re-opened or shown under a parent
-;; that is backlogged, closed or closing.  Both refusals are ANSWERS, not faults,
+;; workspace with open children is not finished or merged
+;; (a finish offers to take the children too; a backlog hides them), and no open child is made, re-opened or shown under a parent
+;; that is backlogged, finished or finishing.  Both refusals are ANSWERS, not faults,
 ;; and every verb that can meet one words it here, naming the workspaces in
 ;; the way, as the sidebar words it (webapp `rpc/family-refusal.ts').
 
@@ -364,7 +363,7 @@ sentence the shim and the daemon word it with."
   "Word the family refusal KEYWORD of verb OP from its FIELDS, or nil.
 KEYWORD `:has-open-children' names the parent's open children and the
 open workspaces landing into it, and for a merge (OP \"merge\") asks for
-them to be resolved and closed before a one-shot merge;
+them to be resolved and finished before a one-shot merge;
 `:parent-not-open' names the parent and what to do about it;
 `:repository-lead' says the repository's lead always stays open and
 folding the repository puts it away.  Nil for any other arm, which is
@@ -377,18 +376,18 @@ not a family refusal."
             (landers (plist-get fields :landing-into))
             (where (if landers "under or landing into this workspace" "under this workspace")))
        (if (equal op "merge")
-           (format "%s still has open %s (%s); resolve and close all of them before a one-shot merge"
+           (format "%s still has open %s (%s); resolve and finish all of them before a one-shot merge"
                    (agent-repl-verbs--ref-label (plist-get fields :parent))
                    (if landers "workspaces under or landing into it" "child workspaces")
                    names)
-         (format "%s refused: %s %s still open %s; close %s first"
+         (format "%s refused: %s %s still open %s; finish %s first"
                  op names (if one "is" "are") where (if one "it" "them")))))
     (:parent-not-open
      (let ((parent (agent-repl-verbs--ref-label (plist-get fields :parent))))
        (pcase (plist-get (plist-get fields :state) :arm)
          (:backlogged (format "%s refused: its parent %s is backlogged; show the parent first" op parent))
-         (:closed (format "%s refused: its parent %s is closed; reopen the parent first" op parent))
-         (:closing (format "%s refused: its parent %s closes once its queued merge lands" op parent))
+         (:finished (format "%s refused: its parent %s is finished; reopen the parent first" op parent))
+         (:finishing (format "%s refused: its parent %s finishes once its queued merge lands" op parent))
          (state (error "agent-repl-verbs: parent_not_open state %S has no wording" state)))))
     (:repository-lead
      (format "%s refused: this is the repository's lead, which always stays open; fold the repository to put it away" op))))
@@ -548,7 +547,7 @@ way.  RPC, CONN, REQUEST and the remaining KEYS pass through unchanged."
 (defun agent-repl-verbs--teardown-tab (ws op)
   "Tear WS's tab down after OP succeeded.
 Idempotent, and deliberately so: the roster's own reconciliation tears the
-same tab down when the closed row arrives, and whichever gets there first
+same tab down when the finished row arrives, and whichever gets there first
 must leave the other a no-op."
   (agent-repl--info ws "elisp.verbs.teardown ws={ws} op={op}" :ws ws :op op)
   (agent-repl--kill-one-workspace ws))
@@ -559,7 +558,7 @@ must leave the other a no-op."
 ;; these helpers only pick values out of the last decoded view.  A row's own
 ;; fields are read through roster.el's ONE set of row readers
 ;; (`agent-repl-roster-row-ref', `agent-repl-roster-row-name',
-;; `agent-repl-roster-row-closed-p'), never a second spelling here.
+;; `agent-repl-roster-row-finished-p'), never a second spelling here.
 
 (defun agent-repl-verbs--roster-or-view (roster)
   "Return ROSTER, or `agent-repl-roster-view' when ROSTER is nil.
@@ -586,12 +585,12 @@ signalled, never answered as no merges."
   (mapcar (lambda (entry) (plist-get entry :row))
           (agent-repl-roster-merged-entries-sync (agent-repl-verbs--conn))))
 
-(defun agent-repl-verbs--closed-rows (&optional roster)
-  "Return the CLOSED rows -- exactly what OpenWorkspace can reopen.
-ROSTER\='s (default `agent-repl-roster-view') closed rows in walk order,
+(defun agent-repl-verbs--finished-rows (&optional roster)
+  "Return the FINISHED rows -- exactly what OpenWorkspace can reopen.
+ROSTER\='s (default `agent-repl-roster-view') finished rows in walk order,
 then every merged workspace (`agent-repl-verbs--merged-rows'), which is
-closed too and reopens the same way."
-  (append (cl-remove-if-not #'agent-repl-roster-row-closed-p
+finished too and reopens the same way."
+  (append (cl-remove-if-not #'agent-repl-roster-row-finished-p
                             (agent-repl-verbs--all-rows roster))
           (agent-repl-verbs--merged-rows)))
 
@@ -656,151 +655,129 @@ asks for WS's own OP again.  On no nothing is sent."
         (funcall next open))))
     t))
 
-(defun agent-repl-verb-close (ws &optional cascade done)
-  "Close WS: a VIEW act.  The daemon-shim session is untouched.
-A workspace with open children offers to close them too (y or n) rather
-than refusing; CASCADE answers that offer in advance and DONE is called
-once WS is closed.
+(defconst agent-repl-verbs-finish-outcomes
+  '(("delivered" . :delivered) ("abandoned" . :abandoned))
+  "The outcomes a user\='s finish names, by the word the user picks.
+DELIVERED: the work ended with nothing to land.  ABANDONED: it was given
+up, and its uncommitted changes go with the worktree.  A landing is its
+own verb (`agent-repl-verb-land').")
+
+(defun agent-repl-verb-finish (ws outcome &optional cascade done)
+  "Finish WS now with OUTCOME, `:delivered' or `:abandoned'.
+The daemon stops WS\='s session, removes its worktree (the branch stays)
+and records the finish; the tab goes on its `finished\=' answer.  The
+finish never asks to stand, so a blocked one is answered at once.
+A workspace with open children offers to finish them too, with the same
+outcome (y or n), rather than refusing; CASCADE answers that offer in
+advance and DONE is called once WS is finished.
 A BLOCKED refusal draws NO dialog and leaves the tab in place.  The
 reasons are composed by the daemon onto the workspace footer, which is
 where the user reads them; the refusal also carries the daemon\='s own
 `summary\=' sentence, echoed to the echo area so a caller with no footer in
 front of it can still say why."
   (let ((ref (agent-repl-verbs--ref ws)))
+    ;; The worktree goes as soon as the daemon finishes WS, which is BEFORE
+    ;; the answer arrives and before the tab teardown; records written in
+    ;; between are attributed to a workspace whose registered directory has
+    ;; already gone.  The order is what explains that, so it is declared at
+    ;; the moment it is given rather than when it completes.
+    (agent-repl--log-note-workspace-departing ws)
     (agent-repl-verbs--send
-     #'agent-repl-rpc-close-workspace (agent-repl-verbs--conn ws)
-     (list :workspace ref :requester (list :arm :user))
-     :ws ws :op "close"
-     :on-success (lambda (_)
-                   (agent-repl-verbs--teardown-tab ws "close")
-                   (when done (funcall done)))
+     #'agent-repl-rpc-finish-workspace (agent-repl-verbs--conn ws)
+     (list :workspace ref :requester (list :arm :user)
+           :outcome (list :arm outcome :value (list :stand nil)))
+     :ws ws :op "finish"
+     :on-success
+     (lambda (value)
+       (let ((arm (plist-get (plist-get value :outcome) :arm)))
+         (if (eq arm :finished)
+             (progn
+               (agent-repl-verbs--teardown-tab ws "finish")
+               (when done (funcall done)))
+           ;; A delivered or abandoned finish is answered `finished' and
+           ;; nothing else: a landing\='s arm here is a breach.
+           (agent-repl--log-forget-workspace-departure ws)
+           (agent-repl--error ws "elisp.verbs.finish-unexpected-outcome ws={ws} outcome={outcome} arm={arm}"
+                              :ws ws :outcome (prin1-to-string outcome) :arm (prin1-to-string arm))
+           (message "agent-repl: finish of %s answered %s, not finished; its tab stays" ws arm))))
      :on-error
      (lambda (value)
-       ;; `blocked' is the ONE arm this verb draws itself, because its
-       ;; treatment is prescribed: no dialog, the tab stays, and the reasons
-       ;; are read from the footer the daemon composed them onto.  Every
-       ;; other arm is not claimed, and falls through to the generic
-       ;; refusal handling.
+       ;; A REFUSED finish removed nothing, so the order above is withdrawn.
+       (agent-repl--log-forget-workspace-departure ws)
+       ;; `blocked' is drawn here, because its treatment is prescribed: no
+       ;; dialog, the tab stays, and the reasons are read from the footer the
+       ;; daemon composed them onto.  `uncommitted_changes' is an ordinary
+       ;; answer the user resolves.  Every other arm is not claimed, and
+       ;; falls through to the generic refusal handling.
        (let ((refusal (agent-repl-verbs--refusal-arm value)))
-         (cond
-          ((eq (plist-get refusal :arm) :has-open-children)
-           (agent-repl-verbs--offer-family-cascade
-            ws "close" (plist-get refusal :value) cascade #'agent-repl-verb-close
-            (lambda () (agent-repl-verb-close ws cascade done))))
-          ((eq (plist-get refusal :arm) :blocked)
-           (let* ((blocked (plist-get refusal :value))
-                  (summary (plist-get blocked :summary)))
-             (agent-repl--info
-              ws "elisp.verbs.close-blocked ws={ws} turn={turn} live={live} held={held} merge={merge}"
-              :ws ws :turn (prin1-to-string (plist-get blocked :turn-in-flight)) :live (prin1-to-string (plist-get blocked :live-work))
-              :held (prin1-to-string (plist-get blocked :held-prompts)) :merge (prin1-to-string (plist-get blocked :merge-queued)))
-             ;; The daemon composes the sentence; when it sent one it is
-             ;; echoed verbatim, so a user with no footer in front of them
-             ;; still reads WHY.  Without one the footer stays the answer.
-             (message "close blocked -- %s"
-                      (if (and (stringp summary) (not (string-empty-p summary)))
-                          summary
-                        "see the workspace footer")))
-           t)))))))
+         (pcase (plist-get refusal :arm)
+           (:has-open-children
+            (agent-repl-verbs--offer-family-cascade
+             ws "finish" (plist-get refusal :value) cascade
+             (lambda (member cascade next) (agent-repl-verb-finish member outcome cascade next))
+             (lambda () (agent-repl-verb-finish ws outcome cascade done))))
+           (:blocked
+            (let* ((blocked (plist-get refusal :value))
+                   (summary (plist-get blocked :summary)))
+              (agent-repl--info
+               ws "elisp.verbs.finish-blocked ws={ws} turn={turn} live={live} held={held} merge={merge}"
+               :ws ws :turn (prin1-to-string (plist-get blocked :turn-in-flight)) :live (prin1-to-string (plist-get blocked :live-work))
+               :held (prin1-to-string (plist-get blocked :held-prompts)) :merge (prin1-to-string (plist-get blocked :merge-queued)))
+              ;; The daemon composes the sentence; when it sent one it is
+              ;; echoed verbatim, so a user with no footer in front of them
+              ;; still reads WHY.  Without one the footer stays the answer.
+              (message "finish blocked -- %s"
+                       (if (and (stringp summary) (not (string-empty-p summary)))
+                           summary
+                         "see the workspace footer")))
+            t)
+           (:uncommitted-changes
+            (let ((fields (plist-get refusal :value)))
+              (agent-repl--info ws "elisp.verbs.finish-uncommitted ws={ws} dir={dir}"
+                                :ws ws :dir (prin1-to-string (plist-get fields :dir)))
+              (message "finish refused: %s has uncommitted changes (%s); commit them, or finish it as abandoned"
+                       (plist-get fields :dir) (plist-get fields :detail)))
+            t)))))))
 
-(defconst agent-repl-verbs--teardown-scope
-  '(:agent-repl-central "a teardown's end arrives after its workspace's tab is gone")
-  "The log scope for an accepted kill's or nuke's end.
-The tab, and with it the workspace's own log routing, is gone by the time
-the daemon pushes the end, so the end is recorded centrally.")
-
-(cl-defun agent-repl-verbs--send-teardown (ws op rpc &key on-error done)
-  "Send the teardown verb OP (\"kill\" or \"nuke\") for WS through RPC.
-THE TAB CLOSES ON THE DAEMON\='S ACK, NOT ON THE TEARDOWN\='S END (owner
-ruling, 2026-09-29).  The request carries a minted op id, so the daemon
-answers `accepted' the moment it has refused nothing and marked the
-workspace closed -- the roster already says so everywhere -- and tears the
-session (and for a nuke the worktree and branch) down in the background.
-The tab goes on that ack; the teardown\='s end arrives on the progress
-channel, where a failure is recorded at ERROR and echoed.
-
-A daemon that answered `success' synchronously (an op id it did not honor)
-tore everything down already, so the tab goes then too.  ON-ERROR, when
-given, sees a synchronous refusal first and may claim it, as the shared
-dispatcher\='s ON-ERROR does.  Every path that ends the op without a
-progress push forgets it."
+(defun agent-repl-verb-kill (ws)
+  "Kill WS's session by force.  The workspace stays open with its tab.
+The request carries a minted op id, so the daemon answers `accepted\=' the
+moment it has refused nothing, and stops the session in the background;
+the stop\='s end arrives on the progress channel, where a failure is
+recorded at ERROR and echoed.  The tab is never torn down: WS stays open,
+and its next prompt resumes the session."
   (let ((ref (agent-repl-verbs--ref ws))
         (op-id (agent-repl-mutation-progress-new-op-id)))
     (agent-repl-mutation-progress-register
      op-id
      :on-succeeded
      (lambda (_)
-       (agent-repl--info agent-repl-verbs--teardown-scope
-                         "elisp.verbs.{op}-teardown-finished ws={ws} op-id={op_id}" :op op :ws ws :op_id op-id))
+       (agent-repl--info ws "elisp.verbs.kill-finished ws={ws} op-id={op_id}" :ws ws :op_id op-id))
      :on-failed
      (lambda (arm value)
-       (agent-repl--error agent-repl-verbs--teardown-scope
-                          "elisp.verbs.{op}-teardown-failed ws={ws} op-id={op_id} arm={arm} value={value}"
-                          :op op :ws ws :op_id op-id :arm (prin1-to-string arm) :value (prin1-to-string value))
-       (message "agent-repl: %s of %s FAILED after its tab closed: %s"
-                op ws (agent-repl-verbs--teardown-failure-sentence arm value))))
+       (agent-repl--error ws "elisp.verbs.kill-failed ws={ws} op-id={op_id} arm={arm} value={value}"
+                          :ws ws :op_id op-id :arm (prin1-to-string arm) :value (prin1-to-string value))
+       (message "agent-repl: kill of %s FAILED: %s"
+                ws (agent-repl-verbs--kill-failure-sentence arm value))))
     (agent-repl-verbs--send-op
-     op-id rpc (agent-repl-verbs--conn ws)
+     op-id #'agent-repl-rpc-kill-workspace (agent-repl-verbs--conn ws)
      (list :workspace ref :op-id op-id)
-     :ws ws :op op
+     :ws ws :op "kill"
      :on-accepted (lambda (_)
-                    (agent-repl-verbs--teardown-tab ws op)
-                    (when done (funcall done)))
+                    (agent-repl--info ws "elisp.verbs.kill-accepted ws={ws} op-id={op_id}" :ws ws :op_id op-id))
      :on-success (lambda (_)
-                   (agent-repl-verbs--teardown-tab ws op)
-                   (when done (funcall done)))
-     :on-error on-error)))
+                   (agent-repl--info ws "elisp.verbs.kill-done ws={ws}" :ws ws)))))
 
-(defun agent-repl-verbs--teardown-failure-sentence (arm value)
-  "Word a teardown failure ARM with VALUE for the echo area.
-`:internal' carries the daemon\='s own sentence; `:refusal' a typed error,
-worded as the refusal dispatcher words one."
+(defun agent-repl-verbs--kill-failure-sentence (arm value)
+  "Word a kill failure ARM with VALUE for the echo area.
+`:internal' carries the daemon\='s own sentence, the whole account of a
+kill that failed after its ack."
   (pcase arm
     (:internal value)
-    (:refusal
-     (let* ((refusal (agent-repl-verbs--refusal-arm value))
-            (keyword (plist-get refusal :arm)))
-       (format "%s%s"
-               (if keyword (substring (symbol-name keyword) 1) "unstated")
-               (agent-repl-verbs--refusal-fields refusal))))
     (_ (format "%S %S" arm value))))
 
-(defun agent-repl-verb-kill (ws &optional cascade done)
-  "Kill WS's session by force.  The worktree and branch survive.
-The tab closes on the daemon\='s ack (`agent-repl-verbs--send-teardown').
-A workspace with open children offers to kill them too (y or n) rather
-than refusing; CASCADE answers that offer in advance and DONE is called
-once WS is killed."
-  (agent-repl-verbs--send-teardown
-   ws "kill" #'agent-repl-rpc-kill-workspace
-   :done done
-   :on-error
-   (lambda (value)
-     (let ((refusal (agent-repl-verbs--refusal-arm value)))
-       (when (eq (plist-get refusal :arm) :has-open-children)
-         (agent-repl-verbs--offer-family-cascade
-          ws "kill" (plist-get refusal :value) cascade #'agent-repl-verb-kill
-          (lambda () (agent-repl-verb-kill ws cascade done))))))))
-
-(defun agent-repl-verb-nuke (ws)
-  "Destroy WS: its session, its worktree and its branch.  Unrecoverable.
-The tab closes on the daemon\='s ack (`agent-repl-verbs--send-teardown')."
-  ;; The worktree goes as soon as the daemon acts, which is BEFORE the
-  ;; answer arrives and well before the tab teardown; records written in
-  ;; between are attributed to a workspace whose registered directory has
-  ;; already gone.  The order is what explains that, so the order is
-  ;; declared at the moment it is given rather than when it completes.
-  (agent-repl--log-note-workspace-departing ws)
-  (agent-repl-verbs--send-teardown
-   ws "nuke" #'agent-repl-rpc-nuke-workspace
-   ;; A REFUSED nuke destroyed nothing, so the order above is withdrawn and
-   ;; the arm is left unclaimed for the generic refusal handling.
-   :on-error (lambda (_value)
-               (agent-repl--log-forget-workspace-departure ws)
-               nil)))
-
 (defun agent-repl-verb-open (ref)
-  "Open the closed workspace named by REF.  Any revival is the daemon's.
+  "Open the finished workspace named by REF.  Any revival is the daemon's.
 The tab arrives through the roster push, not through this answer.
 
 THE WAIT IS REPORTED, not only its outcome.  A re-open sits inside the
@@ -836,24 +813,24 @@ nothing on the stream would ever retire the registration."
                     (plist-get ref :id) "reopened")
                    (agent-repl-workspace-progress-report :open :completed name)))))
 
-(defun agent-repl-verb-finish (ws)
-  "Enqueue the deploy of WS\='s finished work, run in WS.
+(defun agent-repl-verb-land (ws)
+  "Enqueue the deploy of WS\='s work, run in WS: a finish whose outcome is LANDED.
 Success means ENQUEUED.  The request is asked by the user and joins the
 back of the queue; what the deploy does is WS\='s repository\='s own
 `.agent-repl/lifecycle.yaml\=', and a repository with none refuses it.  WS
-closes once its deploy succeeds.  A failed deploy never closes it, and
+finishes once its deploy succeeds.  A failed deploy never finishes it, and
 its failure is handed back to WS\='s conversation.
 
 Emacs holds NO deploy state whatsoever: the deploy\='s whole life from the
 queue onward is WS\='s own feed bubble, footer and roster row."
   (let ((ref (agent-repl-verbs--ref ws)))
-    (agent-repl--info ws "elisp.verbs.finish ws={ws}" :ws ws)
+    (agent-repl--info ws "elisp.verbs.land ws={ws}" :ws ws)
     (agent-repl-verbs--send
      #'agent-repl-rpc-finish-workspace (agent-repl-verbs--conn ws)
      (list :workspace ref
            :requester (list :arm :user)
-           :placement (list :arm :back))
-     :ws ws :op "finish"
+           :outcome (list :arm :land :value (list :placement (list :arm :back))))
+     :ws ws :op "land"
      :on-success (lambda (_) (message "deploy enqueued")))))
 
 (defun agent-repl-verb-restart (ws)
@@ -1701,7 +1678,7 @@ THE ANSWER IS WHEN THE WORKSPACE EXISTS.  A minted `WorkspaceRef\' is the
 one place the identity is known before the roster push carries it, so
 every verb that stands on a workspace it just asked for stands on it HERE
 -- `RegisterWorkspace\''s ref for onboarding a directory, the open of a
-closed workspace from the switcher.  A CREATE never comes here: no
+finished workspace from the switcher.  A CREATE never comes here: no
 creation moves the user (`agent-repl-verb-create\=').  Standing on the
 directory any earlier is standing on a dir that is not a workspace yet:
 `agent-repl-switch-to-project\' finds nothing to arm and Doom\'s
@@ -1896,7 +1873,7 @@ pending ref is cleared before the landing runs or is withdrawn."
         ;; times out -- a tab that never arrives simply leaves the landing
         ;; pending -- and for as long as that lasted the log went silent
         ;; between `pending-landing-registered\=' and nothing at all: a
-        ;; register whose row came back CLOSED drew no tab, and three minutes
+        ;; register whose row came back FINISHED drew no tab, and three minutes
         ;; of waiting left no record saying what was being waited for.  Once
         ;; per push, which is why it is DEBUG.
         (agent-repl--log '(:agent-repl-central
@@ -2227,52 +2204,60 @@ and a doctor reading only the pull would miss them."
 
 ;;;; ---- Interactive commands ---------------------------------------------
 
-(defun agent-repl-close-workspace (&optional ws)
-  "Close the current workspace (`SPC j x')."
+(defun agent-repl-verbs--read-finish-outcome (ws)
+  "Ask how WS\='s work ended: `:delivered' or `:abandoned'.
+The question has no default, so no keypress finishes a workspace without
+saying how its work ended."
+  (let ((choice (completing-read (format "Finish %s -- was the work delivered or abandoned? " ws)
+                                 (mapcar #'car agent-repl-verbs-finish-outcomes) nil t)))
+    (or (cdr (assoc choice agent-repl-verbs-finish-outcomes))
+        (user-error "agent-repl: finish %s: choose delivered or abandoned" ws))))
+
+(defun agent-repl-finish-workspace (&optional ws outcome)
+  "Finish the current workspace, delivered or abandoned (`SPC j d\=').
+Asks whether the work was delivered (nothing to land) or abandoned (given
+up); OUTCOME, `:delivered' or `:abandoned', answers that in advance.  The
+workspace\='s session stops, its worktree is removed (the branch stays),
+and the daemon purges it three days later.  A landing is
+`agent-repl-land-workspace\='."
   (interactive)
-  (agent-repl-verb-close (agent-repl-verbs--target-ws ws "Close workspace: ")))
+  (let* ((ws (agent-repl-verbs--target-ws ws "Finish workspace: "))
+         (outcome (or outcome (agent-repl-verbs--read-finish-outcome ws))))
+    (agent-repl--info ws "elisp.verbs.finish-chosen ws={ws} outcome={outcome}"
+                      :ws ws :outcome (prin1-to-string outcome))
+    (agent-repl-verb-finish ws outcome)))
 
 (defun agent-repl-kill-workspace (&optional ws)
   "Kill the current workspace's session by force (`SPC j x').
 Confirms first with a y/n question (owner ruling, 2026-09-27): the kill
-ends the session and closes the workspace's tab, so a stray keypress must
-not do it."
+ends the session mid-turn, so a stray keypress must not do it.  The
+workspace stays open and keeps its tab."
   (interactive)
-  (let ((ws (agent-repl-verbs--target-ws ws "Kill workspace: ")))
-    (if (y-or-n-p (format "Kill workspace %s? " ws))
+  (let ((ws (agent-repl-verbs--target-ws ws "Kill workspace session: ")))
+    (if (y-or-n-p (format "Kill the session of workspace %s? " ws))
         (agent-repl-verb-kill ws)
       (agent-repl--info ws "elisp.verbs.kill-declined ws={ws}" :ws ws))))
 
-(defun agent-repl-nuke-workspace (&optional ws)
-  "Destroy the current workspace, its worktree and its branch.
-Confirms first: this is the ONE verb that destroys data, and it is
-unrecoverable by design."
-  (interactive)
-  (let ((ws (agent-repl-verbs--target-ws ws "Nuke workspace: ")))
-    (if (yes-or-no-p (format "Nuke %s?  Its worktree and branch are DELETED: " ws))
-        (agent-repl-verb-nuke ws)
-      (agent-repl--info ws "elisp.verbs.nuke-declined ws={ws}" :ws ws))))
-
 (defun agent-repl-open-workspace ()
-  "Re-open a closed workspace, chosen from the roster's closed rows."
+  "Re-open a finished workspace, chosen from the roster's finished rows."
   (interactive)
-  (let* ((rows (agent-repl-verbs--closed-rows))
+  (let* ((rows (agent-repl-verbs--finished-rows))
          (candidates (mapcar (lambda (row)
                                (cons (agent-repl-roster-row-name row)
                                      (agent-repl-roster-row-ref row)))
                              rows)))
     (unless candidates
-      (user-error "agent-repl: the roster lists no closed workspaces"))
+      (user-error "agent-repl: the roster lists no finished workspaces"))
     (let* ((choice (completing-read "Open workspace: " (mapcar #'car candidates) nil t))
            (ref (cdr (assoc choice candidates))))
       (agent-repl--info '(:agent-repl-central "workspace creation and daemon administration can precede workspace ownership") "elisp.verbs.open-chosen name={name}" :name choice)
       (agent-repl-verb-open ref))))
 
-(defun agent-repl-finish-workspace (&optional ws)
-  "Enqueue the deploy of the current workspace\='s finished work (`SPC TAB M\=').
-The workspace closes once its deploy succeeds."
+(defun agent-repl-land-workspace (&optional ws)
+  "Land the current workspace: enqueue its deploy (`SPC TAB M\=').
+The workspace finishes, as landed, once its deploy succeeds."
   (interactive)
-  (agent-repl-verb-finish (agent-repl-verbs--target-ws ws "Finish workspace: ")))
+  (agent-repl-verb-land (agent-repl-verbs--target-ws ws "Land workspace: ")))
 
 (defun agent-repl-restart-workspace (&optional ws)
   "Restart the current workspace's backend and webapp page (`SPC o C-c').
@@ -2346,7 +2331,7 @@ row in that section, or picking it from `SPC TAB H', shows it again."
 (defun agent-repl-verbs--backlog-rows (&optional roster)
   "Return the rows of ROSTER's backlog, in walk order.
 ROSTER defaults to `agent-repl-roster-view'.  The backlog holds open
-workspaces only (a closed one is in the closed list), so every row is one
+workspaces only (a finished one is in the finished list), so every row is one
 to switch back to."
   (let ((roster (agent-repl-verbs--roster-or-view roster)))
     (agent-repl-roster-flatten

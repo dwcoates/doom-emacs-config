@@ -24,7 +24,7 @@ import (
 //
 // A REQUEST NEVER OUTLIVES ITS WORKSPACE. Closing the workspace (killing or
 // nuking it, or the discard of an async merge) is itself an explicit end, so
-// markClosedInTx deletes the record in the close's own transaction, and a
+// markFinishedInTx deletes the record in the close's own transaction, and a
 // closed workspace's exit records none.
 //
 // THE RECORD IS KEYED BY WORKSPACE ALONE. A workspace holds one merge, in
@@ -409,7 +409,7 @@ func supersedeOffQueueOfBranch(ctx context.Context, tx *sql.Tx, id WorkspaceID, 
 // DiscardOffQueueMerge ends workspace ID's request off its queue without
 // landing it: the record goes, and nothing else. A workspace with no record
 // is ErrNotFound. An async merge's discard closes its merge workspace instead
-// (markClosedInTx deletes the record with the close), so this is a workspace's
+// (markFinishedInTx deletes the record with the close), so this is a workspace's
 // own merge's discard.
 func (s *store) DiscardOffQueueMerge(ctx context.Context, id WorkspaceID) error {
 	const op = "daemon.wsm.discard_off_queue_merge"

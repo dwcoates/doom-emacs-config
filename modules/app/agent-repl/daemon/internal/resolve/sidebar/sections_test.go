@@ -38,7 +38,7 @@ func TestRepoSectionDrawsEvenWithNoRows(t *testing.T) {
 	r, _ := newResolver(t)
 	merged := workspace("w-merged", "merged")
 	merged.MergedAt = at(0)
-	merged.Closed = true
+	merged.Finished = true
 
 	// Act.
 	r.SetRegistry(registry(merged))
@@ -80,7 +80,7 @@ func TestRecentlyMergedHoistsOutOfTheRepositoryGrouping(t *testing.T) {
 	r, _ := newResolver(t)
 	merged := workspace("w-merged", "merged")
 	merged.MergedAt = at(0)
-	merged.Closed = true
+	merged.Finished = true
 
 	// Act.
 	r.SetRegistry(registry(merged, workspace("w-live", "live")))
@@ -97,7 +97,7 @@ func TestRecentlyMergedCarriesTheMergedRow(t *testing.T) {
 	r, _ := newResolver(t)
 	merged := workspace("w-merged", "merged")
 	merged.MergedAt = at(0)
-	merged.Closed = true
+	merged.Finished = true
 
 	// Act.
 	r.SetRegistry(registry(merged))
@@ -185,13 +185,13 @@ func TestEveryRegisteredWorkspaceIsResolvableFromTheRoster(t *testing.T) {
 		return ws
 	}
 	close := func(ws wsm.Workspace) wsm.Workspace {
-		ws.Closed = true
+		ws.Finished = true
 		return ws
 	}
 	merge := func(ws wsm.Workspace) wsm.Workspace {
 		at := epoch
 		ws.MergedAt = &at
-		ws.Closed = true
+		ws.Finished = true
 		return ws
 	}
 
@@ -368,7 +368,7 @@ func TestRepoSectionCountLeavesOutAClosedRow(t *testing.T) {
 	// no client draws.
 	r, _ := newResolver(t)
 	closed := workspace("w-closed", "closed")
-	closed.Closed = true
+	closed.Finished = true
 
 	// Act.
 	r.SetRegistry(registry(workspace("w-live", "live"), closed))
@@ -385,7 +385,7 @@ func TestRepoSectionCountKeepsALiveChildOfAClosedParent(t *testing.T) {
 	// drops while hoisting the child into its place.
 	r, _ := newResolver(t)
 	parent := workspace("w-parent", "parent")
-	parent.Closed = true
+	parent.Finished = true
 	child := workspace("w-child", "child")
 	child.Parent = &parent.ID
 
@@ -418,10 +418,10 @@ func TestTheRecentlyMergedHeaderCountsEveryMerge(t *testing.T) {
 	r, _ := newResolver(t)
 	first := workspace("w-a", "a")
 	first.MergedAt = at(0)
-	first.Closed = true
+	first.Finished = true
 	second := workspace("w-b", "b")
 	second.MergedAt = at(1)
-	second.Closed = true
+	second.Finished = true
 
 	// Act.
 	r.SetRegistry(registry(first, second, workspace("w-live", "live")))
@@ -526,7 +526,7 @@ func TestAClosedBackloggedWorkspaceIsInNoSection(t *testing.T) {
 	// Arrange: a closed workspace is listed nowhere but recently merged.
 	r, _ := newResolver(t)
 	closed := backloggedWorkspace("w-closed", "closed")
-	closed.Closed = true
+	closed.Finished = true
 
 	// Act.
 	r.SetRegistry(registry(closed, backloggedWorkspace("w-open", "open")))
@@ -546,7 +546,7 @@ func TestAMergedBackloggedWorkspaceFilesUnderRecentlyMerged(t *testing.T) {
 	r, _ := newResolver(t)
 	merged := backloggedWorkspace("w-merged", "merged")
 	merged.MergedAt = at(0)
-	merged.Closed = true
+	merged.Finished = true
 
 	// Act.
 	r.SetRegistry(registry(merged))
@@ -594,7 +594,7 @@ func mergedIn(id string, repository wsm.Repository, d time.Duration) wsm.Workspa
 	ws := workspace(id, id)
 	ws.Repo = repository.ID
 	ws.MergedAt = at(d)
-	ws.Closed = true
+	ws.Finished = true
 	return ws
 }
 
@@ -839,7 +839,7 @@ func TestAMergedBackloggedRowCountsFromItsMerge(t *testing.T) {
 	r, _ := newResolver(t)
 	ws := backloggedAt(workspace("w1", "one"), time.Hour)
 	ws.MergedAt = at(2 * time.Hour)
-	ws.Closed = true
+	ws.Finished = true
 
 	// Act.
 	r.SetRegistry(registry(ws))
@@ -902,10 +902,10 @@ func TestTheOpenCountCountsTheRowsTheOpenSectionLists(t *testing.T) {
 	other := workspace("w-other", "other")
 	other.Repo = otherRepo.ID
 	closed := workspace("w-closed", "closed")
-	closed.Closed = true
+	closed.Finished = true
 	merged := workspace("w-merged", "merged")
 	merged.MergedAt = at(0)
-	merged.Closed = true
+	merged.Finished = true
 	reg := twoRepoRegistry(parent, child, other, closed, backloggedWorkspace("w-hidden", "hidden"), merged)
 
 	// Act.

@@ -188,7 +188,7 @@ func (v *verbs) forgetRepository(ctx context.Context, log dlog.Logger, repositor
 			continue
 		}
 		wsLog.Info(opForgetRepository, "standing the workspace's live session down before its repository is forgotten", nil)
-		if _, err := v.endSession(ctx, wsLog, ws.ID); err != nil {
+		if _, err := v.endSession(ctx, wsLog, ws.ID, "ForgetRepository"); err != nil {
 			wsLog.Error(opForgetRepository, "the workspace's session could not be stood down; the repository was not forgotten", dlog.Context{
 				"cause": err.Error(),
 			})
@@ -219,6 +219,12 @@ func (v *verbs) forgetRepository(ctx context.Context, log dlog.Logger, repositor
 	for _, ws := range workspaces {
 		listed[ws.ID] = true
 	}
+	// A SPACE'S LEAD IS NEVER LISTED (wsm.ListWorkspaces carries no
+	// subsection or one-shots lead) and never runs a session, so its deletion
+	// is no late arrival.
+	for _, ws := range report.SpaceLeads {
+		listed[ws] = true
+	}
 	// A WORKSPACE REGISTERED UNDER THE REPOSITORY AFTER IT WAS LISTED went
 	// with it too, its session never stood down above; it is stood down now,
 	// by its id, which still names its shim.
@@ -228,7 +234,7 @@ func (v *verbs) forgetRepository(ctx context.Context, log dlog.Logger, repositor
 		}
 		wsLog := log.With(dlog.Context{dlog.KeyWorkspaceID: string(ws)})
 		wsLog.Warn(opForgetRepository, "a workspace registered while its repository was being forgotten went with it; standing its session down", nil)
-		if _, err := v.endSession(ctx, wsLog, ws); err != nil {
+		if _, err := v.endSession(ctx, wsLog, ws, "ForgetRepository"); err != nil {
 			wsLog.Error(opForgetRepository, "the late workspace's session could not be stood down after its records were deleted", dlog.Context{"cause": err.Error()})
 			return ForgottenRepository{}, fmt.Errorf("forget repository %q: stand %q down: %w", repository.Dir, ws, err)
 		}
@@ -239,6 +245,9 @@ func (v *verbs) forgetRepository(ctx context.Context, log dlog.Logger, repositor
 			continue
 		}
 		forgotten.Workspaces = append(forgotten.Workspaces, ws)
+		// THE RECORDS' DELETION ENDED ANY REQUEST THE WORKSPACE HELD OFF
+		// ITS QUEUE, so the roster stops drawing it, as a finish's does.
+		v.deps.Merge.OnWorkspaceFinished(ctx, ws.ID)
 		// A failed eviction is a leak rather than a correctness failure, as
 		// in a workspace's forget: the records are already gone.
 		if err := v.deps.Log.Evict(ws.Dir); err != nil {

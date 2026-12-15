@@ -65,8 +65,8 @@ message NotifyWorkspaceError {
     NotifyWorkspaceUnknownWorkspace unknown_workspace = 1;
     // The echoed dir disagrees with the registry's dir for this id.
     NotifyWorkspaceWorkspaceRefMismatch workspace_ref_mismatch = 2;
-    // The workspace is closed, so a click would have no tab to select.
-    NotifyWorkspaceWorkspaceClosed workspace_closed = 3;
+    // The workspace is finished, so a click would have no tab to select.
+    NotifyWorkspaceWorkspaceFinished workspace_finished = 3;
     // No desktop banner program could be resolved on this host.
     NotifyWorkspaceNoBannerProgram no_banner_program = 4;
     // The daemon is standing down and starts no banner.
@@ -88,9 +88,9 @@ message NotifyWorkspaceWorkspaceRefMismatch {
   string registry_dir = 2;
 }
 
-// The workspace is closed: its tab is gone, so a banner whose click selects it
+// The workspace is finished: its tab is gone, so a banner whose click selects it
 // would lead nowhere. DELIBERATELY EMPTY.
-message NotifyWorkspaceWorkspaceClosed {}
+message NotifyWorkspaceWorkspaceFinished {}
 
 // No desktop banner program could be resolved at the daemon's boot
 // (notify-send on Linux; macOS's banners are the Zettel app's, which always

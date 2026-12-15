@@ -162,12 +162,12 @@ func (f *fixture) adopt(ws ids.WorkspaceID) {
 }
 
 // row is a roster row of WS drawing STATUS (nil: no arm this build decodes).
-func row(ws string, status func(*frontendv1.RosterRow)) *frontendv1.RosterClosedRow {
+func row(ws string, status func(*frontendv1.RosterRow)) *frontendv1.RosterFinishedRow {
 	r := &frontendv1.RosterRow{Workspace: &frontendv1.RosterRowWorkspace{Workspace: &workspacev1.WorkspaceRef{Id: ws}}}
 	if status != nil {
 		status(r)
 	}
-	return &frontendv1.RosterClosedRow{Row: r}
+	return &frontendv1.RosterFinishedRow{Row: r}
 }
 
 func thinking(r *frontendv1.RosterRow) {
@@ -179,15 +179,15 @@ func done(r *frontendv1.RosterRow) {
 }
 
 // rosterFrame is one WHOLE roster push whose closed stream carries ROWS.
-func rosterFrame(rows ...*frontendv1.RosterClosedRow) *agentreplv1.WatchWorkspaceRosterResponse {
-	return wholeFrame(&frontendv1.RosterPush{Closed: &frontendv1.RosterClosedRows{Rows: rows}})
+func rosterFrame(rows ...*frontendv1.RosterFinishedRow) *agentreplv1.WatchWorkspaceRosterResponse {
+	return wholeFrame(&frontendv1.RosterPush{Finished: &frontendv1.RosterFinishedRows{Rows: rows}})
 }
 
 // wire cuts PUSH's workspaces tree to identities beside its rows, as the
 // daemon sends it; a push with no workspaces carries none of either.
 func wire(push *frontendv1.RosterPush) *frontendv1.RosterPush {
 	out := &frontendv1.RosterPush{Revision: push.Revision, Workspaces: push.Workspaces,
-		RecentlyMerged: push.RecentlyMerged, Closed: push.Closed}
+		RecentlyMerged: push.RecentlyMerged, Finished: push.Finished}
 	if push.Workspaces != nil {
 		out.Workspaces, out.Rows = rosterwalk.Split(push.Workspaces)
 	}
@@ -198,15 +198,15 @@ func wire(push *frontendv1.RosterPush) *frontendv1.RosterPush {
 // (the ones PUSH leaves out empty) and every row.
 func wholeFrame(push *frontendv1.RosterPush) *agentreplv1.WatchWorkspaceRosterResponse {
 	whole := &frontendv1.RosterPush{Revision: 1, Workspaces: push.Workspaces,
-		RecentlyMerged: push.RecentlyMerged, Closed: push.Closed}
+		RecentlyMerged: push.RecentlyMerged, Finished: push.Finished}
 	if whole.Workspaces == nil {
 		whole.Workspaces = &frontendv1.WorkspaceRoster{}
 	}
 	if whole.RecentlyMerged == nil {
 		whole.RecentlyMerged = &frontendv1.RosterMergedSection{}
 	}
-	if whole.Closed == nil {
-		whole.Closed = &frontendv1.RosterClosedRows{}
+	if whole.Finished == nil {
+		whole.Finished = &frontendv1.RosterFinishedRows{}
 	}
 	out := wire(whole)
 	out.Basis = &frontendv1.RosterPush_Whole{Whole: &frontendv1.RosterPushWhole{}}
@@ -217,7 +217,7 @@ func wholeFrame(push *frontendv1.RosterPush) *agentreplv1.WatchWorkspaceRosterRe
 // carrying the streams PUSH sets and, with a workspaces tree, its rows.
 func changeFrame(push *frontendv1.RosterPush) *agentreplv1.WatchWorkspaceRosterResponse {
 	change := &frontendv1.RosterPush{Revision: 2, Workspaces: push.Workspaces,
-		RecentlyMerged: push.RecentlyMerged, Closed: push.Closed}
+		RecentlyMerged: push.RecentlyMerged, Finished: push.Finished}
 	out := wire(change)
 	out.Basis = &frontendv1.RosterPush_Change{Change: &frontendv1.RosterPushChange{BaseRevision: 1}}
 	return streamsFrame(out)
@@ -230,7 +230,7 @@ func streamsFrame(push *frontendv1.RosterPush) *agentreplv1.WatchWorkspaceRoster
 
 // workspacesStream is a workspaces stream drawing OPEN in the open section
 // and BACKLOGGED in the backlog.
-func workspacesStream(open, backlog []*frontendv1.RosterClosedRow) *frontendv1.WorkspaceRoster {
+func workspacesStream(open, backlog []*frontendv1.RosterFinishedRow) *frontendv1.WorkspaceRoster {
 	var entries []*frontendv1.RosterOpenRow
 	for _, r := range open {
 		entries = append(entries, &frontendv1.RosterOpenRow{Row: r.GetRow()})
@@ -291,24 +291,24 @@ func TestARosterPushMirrorsTheRowsNotYetAdopted(t *testing.T) {
 	cases := []struct {
 		name    string
 		adopted []ids.WorkspaceID
-		rows    []*frontendv1.RosterClosedRow
+		rows    []*frontendv1.RosterFinishedRow
 		want    map[ids.WorkspaceID]string
 	}{
 		{
 			name: "a row not yet adopted draws the incumbent's arm",
-			rows: []*frontendv1.RosterClosedRow{row("ws-a", thinking)},
+			rows: []*frontendv1.RosterFinishedRow{row("ws-a", thinking)},
 			want: map[ids.WorkspaceID]string{"ws-a": "thinking"},
 		},
 		{
 			name:    "a row already adopted is this daemon's own",
 			adopted: []ids.WorkspaceID{"ws-a"},
-			rows:    []*frontendv1.RosterClosedRow{row("ws-a", thinking), row("ws-b", done)},
+			rows:    []*frontendv1.RosterFinishedRow{row("ws-a", thinking), row("ws-b", done)},
 			want:    map[ids.WorkspaceID]string{"ws-b": "done"},
 		},
 		{
 			name:    "a roster of adopted rows mirrors nothing",
 			adopted: []ids.WorkspaceID{"ws-a"},
-			rows:    []*frontendv1.RosterClosedRow{row("ws-a", thinking)},
+			rows:    []*frontendv1.RosterFinishedRow{row("ws-a", thinking)},
 			want:    nil,
 		},
 	}
@@ -344,33 +344,33 @@ func TestAPartialPushKeepsTheStreamsItLeavesOut(t *testing.T) {
 		{
 			name: "the first push mirrors the open, backlogged and closed rows",
 			first: &frontendv1.RosterPush{
-				Workspaces: workspacesStream([]*frontendv1.RosterClosedRow{row("ws-o", thinking)}, []*frontendv1.RosterClosedRow{row("ws-h", done)}),
-				Closed:     &frontendv1.RosterClosedRows{Rows: []*frontendv1.RosterClosedRow{row("ws-c", done)}},
+				Workspaces: workspacesStream([]*frontendv1.RosterFinishedRow{row("ws-o", thinking)}, []*frontendv1.RosterFinishedRow{row("ws-h", done)}),
+				Finished:   &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{row("ws-c", done)}},
 			},
 			want: map[ids.WorkspaceID]string{"ws-o": "thinking", "ws-h": "done", "ws-c": "done"},
 		},
 		{
 			name: "a push of the workspaces stream alone keeps the closed rows",
 			first: &frontendv1.RosterPush{
-				Workspaces: workspacesStream([]*frontendv1.RosterClosedRow{row("ws-o", thinking)}, nil),
-				Closed:     &frontendv1.RosterClosedRows{Rows: []*frontendv1.RosterClosedRow{row("ws-c", done)}},
+				Workspaces: workspacesStream([]*frontendv1.RosterFinishedRow{row("ws-o", thinking)}, nil),
+				Finished:   &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{row("ws-c", done)}},
 			},
-			next: &frontendv1.RosterPush{Workspaces: workspacesStream([]*frontendv1.RosterClosedRow{row("ws-o", done)}, nil)},
+			next: &frontendv1.RosterPush{Workspaces: workspacesStream([]*frontendv1.RosterFinishedRow{row("ws-o", done)}, nil)},
 			want: map[ids.WorkspaceID]string{"ws-o": "done", "ws-c": "done"},
 		},
 		{
 			name: "a push of the closed stream alone keeps the open rows",
 			first: &frontendv1.RosterPush{
-				Workspaces: workspacesStream([]*frontendv1.RosterClosedRow{row("ws-o", thinking)}, nil),
-				Closed:     &frontendv1.RosterClosedRows{Rows: []*frontendv1.RosterClosedRow{row("ws-c", done)}},
+				Workspaces: workspacesStream([]*frontendv1.RosterFinishedRow{row("ws-o", thinking)}, nil),
+				Finished:   &frontendv1.RosterFinishedRows{Rows: []*frontendv1.RosterFinishedRow{row("ws-c", done)}},
 			},
-			next: &frontendv1.RosterPush{Closed: &frontendv1.RosterClosedRows{}},
+			next: &frontendv1.RosterPush{Finished: &frontendv1.RosterFinishedRows{}},
 			want: map[ids.WorkspaceID]string{"ws-o": "thinking"},
 		},
 		{
 			name: "a push of the other streams alone changes nothing",
 			first: &frontendv1.RosterPush{
-				Workspaces: workspacesStream([]*frontendv1.RosterClosedRow{row("ws-o", thinking)}, nil),
+				Workspaces: workspacesStream([]*frontendv1.RosterFinishedRow{row("ws-o", thinking)}, nil),
 			},
 			next: &frontendv1.RosterPush{RecentlyMerged: &frontendv1.RosterMergedSection{}},
 			want: map[ids.WorkspaceID]string{"ws-o": "thinking"},

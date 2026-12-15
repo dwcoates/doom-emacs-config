@@ -347,7 +347,7 @@ type NotifyWorkspaceError struct {
 	//
 	//	*NotifyWorkspaceError_UnknownWorkspace
 	//	*NotifyWorkspaceError_WorkspaceRefMismatch
-	//	*NotifyWorkspaceError_WorkspaceClosed
+	//	*NotifyWorkspaceError_WorkspaceFinished
 	//	*NotifyWorkspaceError_NoBannerProgram
 	//	*NotifyWorkspaceError_StandingDown
 	Cause         isNotifyWorkspaceError_Cause `protobuf_oneof:"cause"`
@@ -410,10 +410,10 @@ func (x *NotifyWorkspaceError) GetWorkspaceRefMismatch() *NotifyWorkspaceWorkspa
 	return nil
 }
 
-func (x *NotifyWorkspaceError) GetWorkspaceClosed() *NotifyWorkspaceWorkspaceClosed {
+func (x *NotifyWorkspaceError) GetWorkspaceFinished() *NotifyWorkspaceWorkspaceFinished {
 	if x != nil {
-		if x, ok := x.Cause.(*NotifyWorkspaceError_WorkspaceClosed); ok {
-			return x.WorkspaceClosed
+		if x, ok := x.Cause.(*NotifyWorkspaceError_WorkspaceFinished); ok {
+			return x.WorkspaceFinished
 		}
 	}
 	return nil
@@ -451,9 +451,9 @@ type NotifyWorkspaceError_WorkspaceRefMismatch struct {
 	WorkspaceRefMismatch *NotifyWorkspaceWorkspaceRefMismatch `protobuf:"bytes,2,opt,name=workspace_ref_mismatch,json=workspaceRefMismatch,proto3,oneof"`
 }
 
-type NotifyWorkspaceError_WorkspaceClosed struct {
-	// The workspace is closed, so a click would have no tab to select.
-	WorkspaceClosed *NotifyWorkspaceWorkspaceClosed `protobuf:"bytes,3,opt,name=workspace_closed,json=workspaceClosed,proto3,oneof"`
+type NotifyWorkspaceError_WorkspaceFinished struct {
+	// The workspace is finished, so a click would have no tab to select.
+	WorkspaceFinished *NotifyWorkspaceWorkspaceFinished `protobuf:"bytes,3,opt,name=workspace_finished,json=workspaceFinished,proto3,oneof"`
 }
 
 type NotifyWorkspaceError_NoBannerProgram struct {
@@ -470,7 +470,7 @@ func (*NotifyWorkspaceError_UnknownWorkspace) isNotifyWorkspaceError_Cause() {}
 
 func (*NotifyWorkspaceError_WorkspaceRefMismatch) isNotifyWorkspaceError_Cause() {}
 
-func (*NotifyWorkspaceError_WorkspaceClosed) isNotifyWorkspaceError_Cause() {}
+func (*NotifyWorkspaceError_WorkspaceFinished) isNotifyWorkspaceError_Cause() {}
 
 func (*NotifyWorkspaceError_NoBannerProgram) isNotifyWorkspaceError_Cause() {}
 
@@ -577,28 +577,28 @@ func (x *NotifyWorkspaceWorkspaceRefMismatch) GetRegistryDir() string {
 	return ""
 }
 
-// The workspace is closed: its tab is gone, so a banner whose click selects it
+// The workspace is finished: its tab is gone, so a banner whose click selects it
 // would lead nowhere. DELIBERATELY EMPTY.
-type NotifyWorkspaceWorkspaceClosed struct {
+type NotifyWorkspaceWorkspaceFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *NotifyWorkspaceWorkspaceClosed) Reset() {
-	*x = NotifyWorkspaceWorkspaceClosed{}
+func (x *NotifyWorkspaceWorkspaceFinished) Reset() {
+	*x = NotifyWorkspaceWorkspaceFinished{}
 	mi := &file_agentrepl_v1_endpoint_notify_workspace_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *NotifyWorkspaceWorkspaceClosed) String() string {
+func (x *NotifyWorkspaceWorkspaceFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*NotifyWorkspaceWorkspaceClosed) ProtoMessage() {}
+func (*NotifyWorkspaceWorkspaceFinished) ProtoMessage() {}
 
-func (x *NotifyWorkspaceWorkspaceClosed) ProtoReflect() protoreflect.Message {
+func (x *NotifyWorkspaceWorkspaceFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_notify_workspace_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -610,8 +610,8 @@ func (x *NotifyWorkspaceWorkspaceClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use NotifyWorkspaceWorkspaceClosed.ProtoReflect.Descriptor instead.
-func (*NotifyWorkspaceWorkspaceClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use NotifyWorkspaceWorkspaceFinished.ProtoReflect.Descriptor instead.
+func (*NotifyWorkspaceWorkspaceFinished) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_notify_workspace_proto_rawDescGZIP(), []int{8}
 }
 
@@ -719,11 +719,11 @@ const file_agentrepl_v1_endpoint_notify_workspace_proto_rawDesc = "" +
 	"\n" +
 	"\bdelivery\"\x18\n" +
 	"\x16NotifyWorkspacePosting\"\x1e\n" +
-	"\x1cNotifyWorkspaceEditorFocused\"\xf1\x03\n" +
+	"\x1cNotifyWorkspaceEditorFocused\"\xf7\x03\n" +
 	"\x14NotifyWorkspaceError\x12\\\n" +
 	"\x11unknown_workspace\x18\x01 \x01(\v2-.agentrepl.v1.NotifyWorkspaceUnknownWorkspaceH\x00R\x10unknownWorkspace\x12i\n" +
-	"\x16workspace_ref_mismatch\x18\x02 \x01(\v21.agentrepl.v1.NotifyWorkspaceWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12Y\n" +
-	"\x10workspace_closed\x18\x03 \x01(\v2,.agentrepl.v1.NotifyWorkspaceWorkspaceClosedH\x00R\x0fworkspaceClosed\x12Z\n" +
+	"\x16workspace_ref_mismatch\x18\x02 \x01(\v21.agentrepl.v1.NotifyWorkspaceWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12_\n" +
+	"\x12workspace_finished\x18\x03 \x01(\v2..agentrepl.v1.NotifyWorkspaceWorkspaceFinishedH\x00R\x11workspaceFinished\x12Z\n" +
 	"\x11no_banner_program\x18\x04 \x01(\v2,.agentrepl.v1.NotifyWorkspaceNoBannerProgramH\x00R\x0fnoBannerProgram\x12P\n" +
 	"\rstanding_down\x18\x05 \x01(\v2).agentrepl.v1.NotifyWorkspaceStandingDownH\x00R\fstandingDownB\a\n" +
 	"\x05cause\"[\n" +
@@ -731,8 +731,8 @@ const file_agentrepl_v1_endpoint_notify_workspace_proto_rawDesc = "" +
 	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\"\x82\x01\n" +
 	"#NotifyWorkspaceWorkspaceRefMismatch\x128\n" +
 	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\x12!\n" +
-	"\fregistry_dir\x18\x02 \x01(\tR\vregistryDir\" \n" +
-	"\x1eNotifyWorkspaceWorkspaceClosed\"6\n" +
+	"\fregistry_dir\x18\x02 \x01(\tR\vregistryDir\"\"\n" +
+	" NotifyWorkspaceWorkspaceFinished\"6\n" +
 	"\x1eNotifyWorkspaceNoBannerProgram\x12\x14\n" +
 	"\x05cause\x18\x01 \x01(\tR\x05cause\"\x1d\n" +
 	"\x1bNotifyWorkspaceStandingDownB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
@@ -759,7 +759,7 @@ var file_agentrepl_v1_endpoint_notify_workspace_proto_goTypes = []any{
 	(*NotifyWorkspaceError)(nil),                // 5: agentrepl.v1.NotifyWorkspaceError
 	(*NotifyWorkspaceUnknownWorkspace)(nil),     // 6: agentrepl.v1.NotifyWorkspaceUnknownWorkspace
 	(*NotifyWorkspaceWorkspaceRefMismatch)(nil), // 7: agentrepl.v1.NotifyWorkspaceWorkspaceRefMismatch
-	(*NotifyWorkspaceWorkspaceClosed)(nil),      // 8: agentrepl.v1.NotifyWorkspaceWorkspaceClosed
+	(*NotifyWorkspaceWorkspaceFinished)(nil),    // 8: agentrepl.v1.NotifyWorkspaceWorkspaceFinished
 	(*NotifyWorkspaceNoBannerProgram)(nil),      // 9: agentrepl.v1.NotifyWorkspaceNoBannerProgram
 	(*NotifyWorkspaceStandingDown)(nil),         // 10: agentrepl.v1.NotifyWorkspaceStandingDown
 	(*v1.WorkspaceRef)(nil),                     // 11: workspace.v1.WorkspaceRef
@@ -772,7 +772,7 @@ var file_agentrepl_v1_endpoint_notify_workspace_proto_depIdxs = []int32{
 	4,  // 4: agentrepl.v1.NotifyWorkspaceSuccess.editor_focused:type_name -> agentrepl.v1.NotifyWorkspaceEditorFocused
 	6,  // 5: agentrepl.v1.NotifyWorkspaceError.unknown_workspace:type_name -> agentrepl.v1.NotifyWorkspaceUnknownWorkspace
 	7,  // 6: agentrepl.v1.NotifyWorkspaceError.workspace_ref_mismatch:type_name -> agentrepl.v1.NotifyWorkspaceWorkspaceRefMismatch
-	8,  // 7: agentrepl.v1.NotifyWorkspaceError.workspace_closed:type_name -> agentrepl.v1.NotifyWorkspaceWorkspaceClosed
+	8,  // 7: agentrepl.v1.NotifyWorkspaceError.workspace_finished:type_name -> agentrepl.v1.NotifyWorkspaceWorkspaceFinished
 	9,  // 8: agentrepl.v1.NotifyWorkspaceError.no_banner_program:type_name -> agentrepl.v1.NotifyWorkspaceNoBannerProgram
 	10, // 9: agentrepl.v1.NotifyWorkspaceError.standing_down:type_name -> agentrepl.v1.NotifyWorkspaceStandingDown
 	11, // 10: agentrepl.v1.NotifyWorkspaceUnknownWorkspace.workspace:type_name -> workspace.v1.WorkspaceRef
@@ -800,7 +800,7 @@ func file_agentrepl_v1_endpoint_notify_workspace_proto_init() {
 	file_agentrepl_v1_endpoint_notify_workspace_proto_msgTypes[5].OneofWrappers = []any{
 		(*NotifyWorkspaceError_UnknownWorkspace)(nil),
 		(*NotifyWorkspaceError_WorkspaceRefMismatch)(nil),
-		(*NotifyWorkspaceError_WorkspaceClosed)(nil),
+		(*NotifyWorkspaceError_WorkspaceFinished)(nil),
 		(*NotifyWorkspaceError_NoBannerProgram)(nil),
 		(*NotifyWorkspaceError_StandingDown)(nil),
 	}

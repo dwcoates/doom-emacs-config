@@ -112,7 +112,7 @@ func TestSubscribingRefusesAClosedOrUnknownSubscriber(t *testing.T) {
 		{name: "an unknown subscriber", setup: func(t *testing.T, s *rig) WorkspaceID { return "ws-nobody" }, want: ErrNotFound},
 		{name: "a closed subscriber", setup: func(t *testing.T, s *rig) WorkspaceID {
 			ws := testWorkspace(t, s)
-			if err := s.daemon.MarkClosed(context.Background(), ws.ID, wsm.Closure{At: instant, By: wsm.CloseByUser}); err != nil {
+			if err := s.daemon.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: instant, By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
 				t.Fatal(err)
 			}
 			return ws.ID
@@ -413,7 +413,7 @@ func TestUnsubscribingEndsTheSubscriptionAndItsRows(t *testing.T) {
 			}
 		}},
 		{name: "the subscriber's close, swept", end: func(t *testing.T, s *rig, ws WorkspaceID) {
-			if err := s.daemon.MarkClosed(context.Background(), ws, wsm.Closure{At: instant, By: wsm.CloseByUser}); err != nil {
+			if err := s.daemon.MarkFinished(context.Background(), ws, wsm.Finish{At: instant, By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
 				t.Fatal(err)
 			}
 			if subs := slackSubsOf(t, s, ws); len(subs) != 0 {

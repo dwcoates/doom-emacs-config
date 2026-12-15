@@ -28,7 +28,7 @@ describe("FOOTER_STATUS_CASES: the arm set is the schema's", () => {
       [
         "agentReplFault",
         "background",
-        "closing",
+        "finishing",
         "degraded",
         "networkFault",
         "vendorFault",
@@ -89,14 +89,14 @@ describe("statusArmClass", () => {
     ["degraded", "tone-turquoise"],
     ["merged", "tone-green"],
     ["background", "tone-yellow"],
-    // blocked is blue, like disconnected and closing: a blocked session cannot
+    // blocked is blue, like disconnected and finishing: a blocked session cannot
     // proceed until something outside it changes, which renders the agent
     // unusable — the same claim, and the same color, as the roster's
     // vendor_blocked.
     ["vendorFault", "tone-turquoise"],
     ["agentReplFault", "tone-blue"],
     ["networkFault", "tone-blue"],
-    ["closing", "tone-blue"],
+    ["finishing", "tone-blue"],
     ["loading", "tone-red"],
   ])("gives %s the class %s", (arm, expected) => {
     expect(statusArmClass(arm)).toBe(expected);

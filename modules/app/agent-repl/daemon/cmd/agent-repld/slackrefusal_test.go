@@ -22,7 +22,7 @@ var slackRefusals = func() []describedRefusal {
 		{name: "slack subscribe", empty: subscribe, oneof: "cause",
 			cases: []refusalCase{
 				{name: "unknown_subscriber", err: armed(subscribe, "unknown_subscriber", nil), want: noWorkspace},
-				{name: "subscriber_closed", err: armed(subscribe, "subscriber_closed", nil), want: "ws is closed, so it follows no thread"},
+				{name: "subscriber_finished", err: armed(subscribe, "subscriber_finished", nil), want: "ws is closed, so it follows no thread"},
 				{name: "unreachable", err: armedWith(subscribe, "unreachable", map[string]any{"detail": "timed out"}),
 					want: "the thread could not be followed: Slack could not be reached through gns (timed out)"},
 			},

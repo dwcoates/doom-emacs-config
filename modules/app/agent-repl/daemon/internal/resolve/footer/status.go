@@ -89,7 +89,7 @@ func (r *resolver) rung(claim ladder.Claim, s *wsState, log dlog.Logger) *fronte
 		return r.starting(s, log)
 	case ladder.NetworkFault:
 		return r.networkFault(s, log)
-	case ladder.Closing:
+	case ladder.Finishing:
 		return r.closing(s, log)
 	case ladder.MergeFailed:
 		return r.mergeFailed(s, log)
@@ -372,17 +372,17 @@ func (r *resolver) closing(s *wsState, log dlog.Logger) *frontendv1.FooterStatus
 	if s.closing == nil {
 		return nil
 	}
-	arm := &frontendv1.FooterStatusClosing{Activity: r.closingActivity(s)}
+	arm := &frontendv1.FooterStatusFinishing{Activity: r.closingActivity(s)}
 	switch {
 	case !s.closing.Standing:
-		arm.Substatus = &frontendv1.FooterStatusClosing_Blocked{Blocked: &frontendv1.FooterSubStatusCloseBlocked{}}
+		arm.Substatus = &frontendv1.FooterStatusFinishing_Blocked{Blocked: &frontendv1.FooterSubStatusFinishBlocked{}}
 	case s.turnRunning() || waitsOnUser(s):
 		log.Debug("daemon.footer.status_decision", "the standing close yields to the work in flight", dlog.Context{"function": "closing", "branch": "standing close yields"})
 		return nil
 	default:
-		arm.Substatus = &frontendv1.FooterStatusClosing_Waiting{Waiting: &frontendv1.FooterSubStatusCloseWaiting{}}
+		arm.Substatus = &frontendv1.FooterStatusFinishing_Waiting{Waiting: &frontendv1.FooterSubStatusFinishWaiting{}}
 	}
-	return &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Closing{Closing: arm}}
+	return &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Finishing{Finishing: arm}}
 }
 
 // waitsOnUser reports whether the waiting rung draws for S: the conditions of
@@ -946,8 +946,8 @@ func statusName(status *frontendv1.FooterStatus) string {
 		return "agent_repl_fault"
 	case *frontendv1.FooterStatus_Starting:
 		return "starting"
-	case *frontendv1.FooterStatus_Closing:
-		return "closing"
+	case *frontendv1.FooterStatus_Finishing:
+		return "finishing"
 	case *frontendv1.FooterStatus_Loading:
 		return "loading"
 	case *frontendv1.FooterStatus_Updating:

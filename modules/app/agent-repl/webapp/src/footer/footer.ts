@@ -44,7 +44,7 @@
  * (src/footer/moved.ts), over the hover stamp too: nothing updates after it.
  *
  * `onStatus` EXISTS FOR THE COMPOSERS. R7 disables a bubble composer while the
- * footer reads merging, closing or disconnected, and the footer's stream is the
+ * footer reads merging, finishing or disconnected, and the footer's stream is the
  * one place that fact arrives — so the status ARM is published to subscribers
  * rather than read back out of the DOM. A subscriber joining late is told the
  * current arm immediately, because a composer mounted mid-merge must not wait

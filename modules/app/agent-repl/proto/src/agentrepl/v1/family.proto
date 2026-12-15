@@ -4,10 +4,10 @@
 // another's branch needs that branch to stay, so a parent, or a workspace
 // another lands into, may not leave the Open section while such a workspace is
 // still open: a workspace with open children
-// cannot be backlogged, closed, killed, nuked, or merged by a merge that closes
-// it, and a workspace cannot be made, moved or brought back as the open child
-// of a parent that is backlogged, closed, or closing (a merge waiting in its
-// repository's queue closes it once it lands). A BACKLOGGED CHILD COUNTS AS OPEN:
+// cannot be backlogged, finished, or merged by a merge that finishes it, and a
+// workspace cannot be made, moved or brought back as the open child of a
+// parent that is backlogged, finished, or finishing (a merge waiting in its
+// repository's queue finishes it once it lands). A BACKLOGGED CHILD COUNTS AS OPEN:
 // hiding keeps its session, so a family is backlogged child first.
 
 syntax = "proto3";
@@ -19,19 +19,19 @@ import "workspace/v1/workspace.proto";
 option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
 
 // The workspace is its repository's lead (its main workspace), which never
-// leaves the Open section: it is never backlogged, closed, killed or nuked
-// (owner ruling, 2026-12-05). Nothing was changed. A repository is put away by
+// leaves the Open section: it is never backlogged or finished (owner ruling,
+// 2026-12-05). Nothing was changed. A repository is put away by
 // folding its section, which keeps its lead open. DELIBERATELY EMPTY: the
 // request named the workspace, and the arm is the fact.
 message WorkspaceLeadsRepository {}
 
 // The workspace still has open children, so the request would leave them
 // without their parent in the Open section. Nothing was changed. The user
-// closes (or merges) every child first, then asks again.
+// finishes (or lands) every child first, then asks again.
 message WorkspaceHasOpenChildren {
   // The workspace the request would have taken out of the Open section, as
   // the registry holds it. For a merge it is the workspace the merge would
-  // close: the requester of a one-shot merge, or the workspace an async
+  // finish: the requester of a one-shot merge, or the workspace an async
   // merge's one-shot names.
   workspace.v1.WorkspaceRef parent = 1;
   // Every open child of `parent`, backlogged ones included, in the roster's order.
@@ -53,22 +53,23 @@ message WorkspaceParentNotOpen {
   oneof state {
     // The parent is backlogged.
     WorkspaceParentNotOpenBacklogged backlogged = 2;
-    // The parent is closed.
-    WorkspaceParentNotOpenClosed closed = 3;
-    // The parent is open, but a merge waiting in its repository's queue closes
-    // it once it lands: its own one-shot merge, or a one-shot child whose
-    // `close_after` names it (agentrepl.v1.CreateWorkspaceOneShot). A child made now would be left open under a closed
-    // parent the moment that merge lands.
-    WorkspaceParentNotOpenClosing closing = 4;
+    // The parent is finished.
+    WorkspaceParentNotOpenFinished finished = 3;
+    // The parent is open, but a merge waiting in its repository's queue
+    // finishes it once it lands: its own one-shot merge, or a one-shot child
+    // whose `close_after` names it (agentrepl.v1.CreateWorkspaceOneShot). A
+    // child made now would be left open under a finished parent the moment
+    // that merge lands.
+    WorkspaceParentNotOpenFinishing finishing = 4;
   }
 }
 
 // The parent is backlogged. DELIBERATELY EMPTY: the arm is the fact.
 message WorkspaceParentNotOpenBacklogged {}
 
-// The parent is closed. DELIBERATELY EMPTY: the arm is the fact.
-message WorkspaceParentNotOpenClosed {}
+// The parent is finished. DELIBERATELY EMPTY: the arm is the fact.
+message WorkspaceParentNotOpenFinished {}
 
-// A queued merge closes the parent once it lands. DELIBERATELY EMPTY: the arm
+// A queued merge finishes the parent once it lands. DELIBERATELY EMPTY: the arm
 // is the fact, and the merge queue shows the merge.
-message WorkspaceParentNotOpenClosing {}
+message WorkspaceParentNotOpenFinishing {}

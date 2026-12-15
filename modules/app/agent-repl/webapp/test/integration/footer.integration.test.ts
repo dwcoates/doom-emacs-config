@@ -166,10 +166,10 @@ describe("the status cell", () => {
   });
 
   it("reads a compound substatus arm as lowercase words separated by spaces", async () => {
-    // Arrange / Act: FooterSubStatusCloseBlocked under `closing`.
-    await withFooter({ status: "closing", substatus: "blocked" });
+    // Arrange / Act: FooterSubStatusFinishBlocked under `finishing`.
+    await withFooter({ status: "finishing", substatus: "blocked" });
     // Assert
-    expect(harness.$('[data-component="footer"]')?.textContent).toContain("close blocked");
+    expect(harness.$('[data-component="footer"]')?.textContent).toContain("finish blocked");
   });
 
   it("reads the conflict resolution merging substatus as two words", async () => {

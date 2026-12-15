@@ -78,10 +78,8 @@ type cliClient struct {
 	treeWrap *agentreplv1.UpdateTreeWrapColumnsResponse
 	// prompted answers SubmitPrompt, an empty answer when nil.
 	prompted *agentreplv1.SubmitPromptResponse
-	// closed answers CloseWorkspace and withdrawn WithdrawWorkspaceClose,
-	// an empty answer when nil.
-	closed    *agentreplv1.CloseWorkspaceResponse
-	withdrawn *agentreplv1.WithdrawWorkspaceCloseResponse
+	// withdrawn answers WithdrawWorkspaceFinish, an empty answer when nil.
+	withdrawn *agentreplv1.WithdrawWorkspaceFinishResponse
 }
 
 func (c *cliClient) RegisterRepository(_ context.Context, req *connect.Request[agentreplv1.RegisterRepositoryRequest]) (*connect.Response[agentreplv1.RegisterRepositoryResponse], error) {
@@ -156,7 +154,7 @@ func (c *cliClient) FinishWorkspace(_ context.Context, req *connect.Request[agen
 	if c.finish != nil {
 		return connect.NewResponse(c.finish), nil
 	}
-	return connect.NewResponse(&agentreplv1.FinishWorkspaceResponse{Result: &agentreplv1.FinishWorkspaceResponse_Success{Success: &agentreplv1.FinishWorkspaceSuccess{Landing: &agentreplv1.FinishWorkspaceSuccess_Queued{Queued: &agentreplv1.FinishWorkspaceSuccessQueued{}}}}}), nil
+	return connect.NewResponse(&agentreplv1.FinishWorkspaceResponse{Result: &agentreplv1.FinishWorkspaceResponse_Success{Success: &agentreplv1.FinishWorkspaceSuccess{Outcome: &agentreplv1.FinishWorkspaceSuccess_Queued{Queued: &agentreplv1.FinishWorkspaceSuccessQueued{}}}}}), nil
 }
 
 func (c *cliClient) GetWorkspaceStatus(_ context.Context, req *connect.Request[agentreplv1.GetWorkspaceStatusRequest]) (*connect.Response[agentreplv1.GetWorkspaceStatusResponse], error) {
@@ -217,18 +215,11 @@ func (c *cliClient) GetGatherStatus(_ context.Context, req *connect.Request[agen
 	return connect.NewResponse(&agentreplv1.GetGatherStatusResponse{}), c.record(req.Msg)
 }
 
-func (c *cliClient) CloseWorkspace(_ context.Context, req *connect.Request[agentreplv1.CloseWorkspaceRequest]) (*connect.Response[agentreplv1.CloseWorkspaceResponse], error) {
-	if c.closed != nil {
-		return connect.NewResponse(c.closed), c.record(req.Msg)
-	}
-	return connect.NewResponse(&agentreplv1.CloseWorkspaceResponse{}), c.record(req.Msg)
-}
-
-func (c *cliClient) WithdrawWorkspaceClose(_ context.Context, req *connect.Request[agentreplv1.WithdrawWorkspaceCloseRequest]) (*connect.Response[agentreplv1.WithdrawWorkspaceCloseResponse], error) {
+func (c *cliClient) WithdrawWorkspaceFinish(_ context.Context, req *connect.Request[agentreplv1.WithdrawWorkspaceFinishRequest]) (*connect.Response[agentreplv1.WithdrawWorkspaceFinishResponse], error) {
 	if c.withdrawn != nil {
 		return connect.NewResponse(c.withdrawn), c.record(req.Msg)
 	}
-	return connect.NewResponse(&agentreplv1.WithdrawWorkspaceCloseResponse{}), c.record(req.Msg)
+	return connect.NewResponse(&agentreplv1.WithdrawWorkspaceFinishResponse{}), c.record(req.Msg)
 }
 
 func (c *cliClient) KillWorkspace(_ context.Context, req *connect.Request[agentreplv1.KillWorkspaceRequest]) (*connect.Response[agentreplv1.KillWorkspaceResponse], error) {
@@ -1061,13 +1052,13 @@ func TestFinishedNamesItsPlacement(t *testing.T) {
 			if code != tt.code {
 				t.Fatalf("exit %d, stderr %q; want %d", code, f.errOut.String(), tt.code)
 			}
-			if tt.front && only[*agentreplv1.FinishWorkspaceRequest](t, f).GetPlacement().GetFront() == nil {
+			if tt.front && only[*agentreplv1.FinishWorkspaceRequest](t, f).GetLand().GetPlacement().GetFront() == nil {
 				t.Error("the deploy was not placed at the front")
 			}
-			if tt.behind != "" && only[*agentreplv1.FinishWorkspaceRequest](t, f).GetPlacement().GetBehind().GetMerge() != tt.behind {
+			if tt.behind != "" && only[*agentreplv1.FinishWorkspaceRequest](t, f).GetLand().GetPlacement().GetBehind().GetMerge() != tt.behind {
 				t.Errorf("the deploy was not placed behind %s", tt.behind)
 			}
-			if tt.none && only[*agentreplv1.FinishWorkspaceRequest](t, f).GetPlacement() != nil {
+			if tt.none && only[*agentreplv1.FinishWorkspaceRequest](t, f).GetLand().GetPlacement() != nil {
 				t.Error("a finish naming no placement sent one")
 			}
 		})
@@ -1764,7 +1755,7 @@ func TestSubscribeReadsItsEvents(t *testing.T) {
 		code       int
 		wantEvents int
 	}{
-		{name: "known events", events: []string{"-events", "deployed, closed"}, code: exitSuccess, wantEvents: 2},
+		{name: "known events", events: []string{"-events", "deployed, finished"}, code: exitSuccess, wantEvents: 2},
 		{name: "the pull request event", events: []string{"-events", "pull_request,deployed"}, code: exitSuccess, wantEvents: 2},
 		{name: "the new outcome events", events: []string{"-events", "deployed,evicted,cold_gated"}, code: exitSuccess, wantEvents: 3},
 		{name: "the lifecycle bundle", events: []string{"-events", "lifecycle"}, code: exitSuccess, wantEvents: 1},
@@ -2231,11 +2222,11 @@ func TestAFinishAsksForItsGateProfiledOnlyWithTheFlag(t *testing.T) {
 	}{
 		{name: "a finish asking", args: []string{"finished", "here", "-placement", "back", "-profile-gate"}, want: true,
 			got: func(t *testing.T, f *cliFixture) bool {
-				return only[*agentreplv1.FinishWorkspaceRequest](t, f).GetProfileGate()
+				return only[*agentreplv1.FinishWorkspaceRequest](t, f).GetLand().GetProfileGate()
 			}},
 		{name: "a finish not asking", args: []string{"finished", "here", "-placement", "back"}, want: false,
 			got: func(t *testing.T, f *cliFixture) bool {
-				return only[*agentreplv1.FinishWorkspaceRequest](t, f).GetProfileGate()
+				return only[*agentreplv1.FinishWorkspaceRequest](t, f).GetLand().GetProfileGate()
 			}},
 	}
 	for _, tt := range tests {
@@ -3368,7 +3359,7 @@ func TestFindSendsEveryNarrowingItNames(t *testing.T) {
 			return r.GetWindow().GetUntilMs() == time.Date(2026, 10, 20, 8, 0, 0, 0, time.UTC).UnixMilli() && r.GetWindow().SinceMs == nil
 		}},
 		{name: "-standing open", args: []string{"-standing", "open"}, check: func(r *agentreplv1.FindWorkspacesRequest) bool { return r.GetStanding().GetOpen() != nil }},
-		{name: "-standing closed", args: []string{"-standing", "closed"}, check: func(r *agentreplv1.FindWorkspacesRequest) bool { return r.GetStanding().GetClosed() != nil }},
+		{name: "-standing finished", args: []string{"-standing", "finished"}, check: func(r *agentreplv1.FindWorkspacesRequest) bool { return r.GetStanding().GetFinished() != nil }},
 		{name: "-standing landed", args: []string{"-standing", "landed"}, check: func(r *agentreplv1.FindWorkspacesRequest) bool { return r.GetStanding().GetLanded() != nil }},
 		{name: "-text", args: []string{"-text", "footer"}, check: func(r *agentreplv1.FindWorkspacesRequest) bool { return r.GetText() == "footer" }},
 		{name: "-created-by here is the caller", args: []string{"-created-by", "here"}, check: func(r *agentreplv1.FindWorkspacesRequest) bool {
@@ -3472,7 +3463,7 @@ func TestFindRefusesAMalformedCommandBeforeCallingTheDaemon(t *testing.T) {
 		{name: "a positional", args: []string{"footer"}, want: "nothing is positional"},
 		{name: "-limit with -all", args: []string{"-limit", "3", "-all"}, want: "-limit and -all are exclusive"},
 		{name: "a zero limit", args: []string{"-limit", "0"}, want: "-limit is at least 1"},
-		{name: "an unknown standing", args: []string{"-standing", "merged"}, want: `-standing is open, closed or landed, not "merged"`},
+		{name: "an unknown standing", args: []string{"-standing", "merged"}, want: `-standing is open, finished or landed, not "merged"`},
 		{name: "an unreadable since", args: []string{"-since", "last week"}, want: `-since: "last week" is no age`},
 		{name: "an unreadable turned-since", args: []string{"-turned-since", "yesterday"}, want: `-turned-since: "yesterday" is no age`},
 		{name: "an unreadable ended-since", args: []string{"-ended-since", "yesterday"}, want: `-ended-since: "yesterday" is no age`},
@@ -4893,32 +4884,113 @@ func TestQueueMoveRefusesAPlacementItCannotReadAndSendsNothing(t *testing.T) {
 	}
 }
 
-func TestWorkspaceCloseAsksTheCloseToStandAndSaysWhenItDoes(t *testing.T) {
+func TestWorkspaceFinishedSendsItsOutcome(t *testing.T) {
 	tests := []struct {
-		name     string
-		answer   *agentreplv1.CloseWorkspaceResponse
-		wantNote string
+		name  string
+		args  []string
+		check func(*agentreplv1.FinishWorkspaceRequest) bool
 	}{
-		{name: "a close that closed says nothing more", answer: &agentreplv1.CloseWorkspaceResponse{Result: &agentreplv1.CloseWorkspaceResponse_Success{Success: &agentreplv1.CloseWorkspaceSuccess{
-			Outcome: &agentreplv1.CloseWorkspaceSuccess_Closed{Closed: &agentreplv1.CloseWorkspaceSuccessClosed{}}}}}},
-		{name: "a close that stands says what it waits on and how to withdraw it", answer: &agentreplv1.CloseWorkspaceResponse{Result: &agentreplv1.CloseWorkspaceResponse_Success{Success: &agentreplv1.CloseWorkspaceSuccess{
-			Outcome: &agentreplv1.CloseWorkspaceSuccess_Stands{Stands: &agentreplv1.CloseWorkspaceSuccessStands{Waits: &agentreplv1.WorkspaceCloseWaits{
-				OpenChildren: &agentreplv1.WorkspaceHasOpenChildren{Children: []*workspacev1.WorkspaceRef{{Id: "ws-child"}}}}}}}}},
-			wantNote: "peer's close now stands, waiting on 1 open children and 0 open workspaces landing into it; agent-repl closes peer once nothing blocks it, unless it is withdrawn first with `agent-repld workspace close peer -cancel`"},
+		{name: "no -outcome is a landing", args: []string{"peer", "-placement", "back"}, check: func(r *agentreplv1.FinishWorkspaceRequest) bool {
+			return r.GetLand().GetPlacement().GetBack() != nil
+		}},
+		{name: "-outcome landed is a landing", args: []string{"peer", "-outcome", "landed", "-placement", "front"}, check: func(r *agentreplv1.FinishWorkspaceRequest) bool {
+			return r.GetLand().GetPlacement().GetFront() != nil
+		}},
+		{name: "-outcome delivered asks to stand", args: []string{"peer", "-outcome", "delivered"}, check: func(r *agentreplv1.FinishWorkspaceRequest) bool {
+			return r.GetDelivered().GetStand()
+		}},
+		{name: "-outcome abandoned asks to stand", args: []string{"peer", "-outcome", "abandoned"}, check: func(r *agentreplv1.FinishWorkspaceRequest) bool {
+			return r.GetAbandoned().GetStand()
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			f := newCLIFixture()
-			f.client.closed = tt.answer
 
 			// Act
-			code := f.run(workspaceNoun, "close", "peer")
+			code := f.run(workspaceNoun, append([]string{"finished"}, tt.args...)...)
 
 			// Assert
-			req := only[*agentreplv1.CloseWorkspaceRequest](t, f)
-			if code != exitSuccess || !req.GetStand() || req.GetWorkspace().GetId() != "ws-peer" {
-				t.Fatalf("exit %d, request %v; want peer's close asked to stand", code, req)
+			if code != exitSuccess {
+				t.Fatalf("exit %d, stderr %q", code, f.errOut.String())
+			}
+			req := only[*agentreplv1.FinishWorkspaceRequest](t, f)
+			if req.GetWorkspace().GetId() != "ws-peer" || req.GetRequester() == nil || !tt.check(req) {
+				t.Fatalf("request = %v, want peer's finish with its outcome", req)
+			}
+		})
+	}
+}
+
+func TestWorkspaceFinishedRefusesAMisusedFlag(t *testing.T) {
+	tests := []struct {
+		name   string
+		args   []string
+		stderr string
+	}{
+		{name: "an unknown -outcome", args: []string{"peer", "-outcome", "closed"}, stderr: `-outcome is landed, delivered or abandoned, not "closed"`},
+		{name: "-placement with delivered", args: []string{"peer", "-outcome", "delivered", "-placement", "back"}, stderr: "a delivered finish takes none"},
+		{name: "-version-part with delivered", args: []string{"peer", "-outcome", "delivered", "-version-part", "minor"}, stderr: "a delivered finish takes none"},
+		{name: "-changelog-line with abandoned", args: []string{"peer", "-outcome", "abandoned", "-changelog-line", "x"}, stderr: "an abandoned finish takes none"},
+		{name: "-profile-gate with abandoned", args: []string{"peer", "-outcome", "abandoned", "-profile-gate"}, stderr: "an abandoned finish takes none"},
+		{name: "-cancel with -outcome", args: []string{"peer", "-cancel", "-outcome", "delivered"}, stderr: "-cancel withdraws a standing finish"},
+		{name: "-cancel with -outcome landed, its default spelled out", args: []string{"peer", "-cancel", "-outcome", "landed"}, stderr: "-cancel withdraws a standing finish"},
+		{name: "-cancel with -placement", args: []string{"peer", "-cancel", "-placement", "back"}, stderr: "-cancel withdraws a standing finish"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newCLIFixture()
+
+			// Act
+			code := f.run(workspaceNoun, append([]string{"finished"}, tt.args...)...)
+
+			// Assert
+			if code != exitFailure || !strings.Contains(f.errOut.String(), tt.stderr) {
+				t.Fatalf("exit %d, stderr %q; want a usage failure saying %q", code, f.errOut.String(), tt.stderr)
+			}
+			for _, req := range f.client.requests {
+				switch req.(type) {
+				case *agentreplv1.FinishWorkspaceRequest, *agentreplv1.WithdrawWorkspaceFinishRequest:
+					t.Fatalf("requests = %v, want no finish and no withdrawal", f.client.requests)
+				}
+			}
+		})
+	}
+}
+
+func TestWorkspaceFinishedSaysWhenTheFinishWaits(t *testing.T) {
+	success := func(s *agentreplv1.FinishWorkspaceSuccess) *agentreplv1.FinishWorkspaceResponse {
+		return &agentreplv1.FinishWorkspaceResponse{Result: &agentreplv1.FinishWorkspaceResponse_Success{Success: s}}
+	}
+	tests := []struct {
+		name     string
+		answer   *agentreplv1.FinishWorkspaceResponse
+		wantNote string
+	}{
+		{name: "a finish that finished says nothing more", answer: success(&agentreplv1.FinishWorkspaceSuccess{
+			Outcome: &agentreplv1.FinishWorkspaceSuccess_Finished{Finished: &agentreplv1.FinishWorkspaceSuccessFinished{}}})},
+		{name: "a finish at the turn's end says so", answer: success(&agentreplv1.FinishWorkspaceSuccess{
+			Outcome: &agentreplv1.FinishWorkspaceSuccess_FinishesWhenTurnEnds{FinishesWhenTurnEnds: &agentreplv1.FinishWorkspaceSuccessFinishesWhenTurnEnds{}}}),
+			wantNote: "peer finishes when this turn ends"},
+		{name: "a finish that stands says what it waits on and how to withdraw it", answer: success(&agentreplv1.FinishWorkspaceSuccess{
+			Outcome: &agentreplv1.FinishWorkspaceSuccess_Stands{Stands: &agentreplv1.FinishWorkspaceSuccessStands{Waits: &agentreplv1.WorkspaceFinishWaits{
+				OpenChildren: &agentreplv1.WorkspaceHasOpenChildren{Children: []*workspacev1.WorkspaceRef{{Id: "ws-child"}}}}}}}),
+			wantNote: "peer's finish now stands, waiting on 1 open children and 0 open workspaces landing into it; agent-repl finishes peer once nothing blocks it, unless it is withdrawn first with `agent-repld workspace finished peer -cancel`"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newCLIFixture()
+			f.client.finish = tt.answer
+
+			// Act
+			code := f.run(workspaceNoun, "finished", "peer", "-outcome", "delivered")
+
+			// Assert
+			if code != exitSuccess {
+				t.Fatalf("exit %d, stderr %q", code, f.errOut.String())
 			}
 			if got := f.errOut.String(); (tt.wantNote == "") != (got == "") || !strings.Contains(got, tt.wantNote) {
 				t.Fatalf("stderr %q, want the note %q", got, tt.wantNote)
@@ -4927,30 +4999,30 @@ func TestWorkspaceCloseAsksTheCloseToStandAndSaysWhenItDoes(t *testing.T) {
 	}
 }
 
-func TestWorkspaceCloseCancelWithdrawsTheStandingClose(t *testing.T) {
+func TestWorkspaceFinishedCancelWithdrawsTheStandingFinish(t *testing.T) {
 	tests := []struct {
 		name     string
-		success  *agentreplv1.WithdrawWorkspaceCloseSuccess
+		success  *agentreplv1.WithdrawWorkspaceFinishSuccess
 		wantNote string
 	}{
-		{name: "a close stood", success: &agentreplv1.WithdrawWorkspaceCloseSuccess{Outcome: &agentreplv1.WithdrawWorkspaceCloseSuccess_Withdrawn{Withdrawn: &agentreplv1.WithdrawWorkspaceCloseSuccessWithdrawn{}}},
-			wantNote: "withdrew peer's standing close; it stays open"},
-		{name: "none stood", success: &agentreplv1.WithdrawWorkspaceCloseSuccess{Outcome: &agentreplv1.WithdrawWorkspaceCloseSuccess_NoneStood{NoneStood: &agentreplv1.WithdrawWorkspaceCloseSuccessNoneStood{}}},
-			wantNote: "no close of peer stood, so nothing changed"},
+		{name: "a finish stood", success: &agentreplv1.WithdrawWorkspaceFinishSuccess{Outcome: &agentreplv1.WithdrawWorkspaceFinishSuccess_Withdrawn{Withdrawn: &agentreplv1.WithdrawWorkspaceFinishSuccessWithdrawn{}}},
+			wantNote: "withdrew peer's standing finish; it stays open"},
+		{name: "none stood", success: &agentreplv1.WithdrawWorkspaceFinishSuccess{Outcome: &agentreplv1.WithdrawWorkspaceFinishSuccess_NoneStood{NoneStood: &agentreplv1.WithdrawWorkspaceFinishSuccessNoneStood{}}},
+			wantNote: "no finish of peer stood, so nothing changed"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			f := newCLIFixture()
-			f.client.withdrawn = &agentreplv1.WithdrawWorkspaceCloseResponse{Result: &agentreplv1.WithdrawWorkspaceCloseResponse_Success{Success: tt.success}}
+			f.client.withdrawn = &agentreplv1.WithdrawWorkspaceFinishResponse{Result: &agentreplv1.WithdrawWorkspaceFinishResponse_Success{Success: tt.success}}
 
 			// Act
-			code := f.run(workspaceNoun, "close", "peer", "-cancel")
+			code := f.run(workspaceNoun, "finished", "peer", "-cancel")
 
 			// Assert
-			req := only[*agentreplv1.WithdrawWorkspaceCloseRequest](t, f)
+			req := only[*agentreplv1.WithdrawWorkspaceFinishRequest](t, f)
 			if code != exitSuccess || req.GetWorkspace().GetId() != "ws-peer" || req.GetRequester() == nil {
-				t.Fatalf("exit %d, request %v; want peer's close withdrawn", code, req)
+				t.Fatalf("exit %d, request %v; want peer's finish withdrawn", code, req)
 			}
 			if !strings.Contains(f.errOut.String(), tt.wantNote) {
 				t.Fatalf("stderr %q, want %q", f.errOut.String(), tt.wantNote)
@@ -4959,14 +5031,14 @@ func TestWorkspaceCloseCancelWithdrawsTheStandingClose(t *testing.T) {
 	}
 }
 
-func TestWorkspaceCloseCancelSaysARefusal(t *testing.T) {
+func TestWorkspaceFinishedCancelSaysARefusal(t *testing.T) {
 	// Arrange
 	f := newCLIFixture()
-	f.client.withdrawn = &agentreplv1.WithdrawWorkspaceCloseResponse{Result: &agentreplv1.WithdrawWorkspaceCloseResponse_Error{Error: &agentreplv1.WithdrawWorkspaceCloseError{
-		Cause: &agentreplv1.WithdrawWorkspaceCloseError_UnknownWorkspace{UnknownWorkspace: &agentreplv1.WithdrawWorkspaceCloseUnknownWorkspace{}}}}}
+	f.client.withdrawn = &agentreplv1.WithdrawWorkspaceFinishResponse{Result: &agentreplv1.WithdrawWorkspaceFinishResponse_Error{Error: &agentreplv1.WithdrawWorkspaceFinishError{
+		Cause: &agentreplv1.WithdrawWorkspaceFinishError_UnknownWorkspace{UnknownWorkspace: &agentreplv1.WithdrawWorkspaceFinishUnknownWorkspace{}}}}}
 
 	// Act
-	code := f.run(workspaceNoun, "close", "peer", "-cancel")
+	code := f.run(workspaceNoun, "finished", "peer", "-cancel")
 
 	// Assert
 	if code != exitRefused || !strings.Contains(f.errOut.String(), sayNoWorkspace("peer")) || strings.Contains(f.errOut.String(), "withdrew") {

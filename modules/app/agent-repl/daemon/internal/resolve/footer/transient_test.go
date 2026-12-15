@@ -45,8 +45,8 @@ func unpinnedOf(status *frontendv1.FooterStatus) unpinnedCell {
 		return arm.VendorFault.GetActivity().GetUnpinned()
 	case *frontendv1.FooterStatus_AgentReplFault:
 		return arm.AgentReplFault.GetActivity().GetUnpinned()
-	case *frontendv1.FooterStatus_Closing:
-		return arm.Closing.GetActivity().GetUnpinned()
+	case *frontendv1.FooterStatus_Finishing:
+		return arm.Finishing.GetActivity().GetUnpinned()
 	case *frontendv1.FooterStatus_Loading:
 		return arm.Loading.GetActivity().GetUnpinned()
 	default:

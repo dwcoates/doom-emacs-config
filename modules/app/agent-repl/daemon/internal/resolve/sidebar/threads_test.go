@@ -96,7 +96,7 @@ func TestArchivedThreadsFollowEveryOpenThread(t *testing.T) {
 	// Arrange: the archived thread is the one asked last.
 	r, _ := newResolver(t)
 	archived, open := thread("t-1", "archived", at(2*time.Minute)), thread("t-2", "open", at(time.Minute))
-	archived.Closed = true
+	archived.Finished = true
 
 	// Act
 	r.SetRegistry(withThreads(archived, open))

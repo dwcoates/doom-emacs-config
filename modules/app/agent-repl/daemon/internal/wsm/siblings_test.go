@@ -20,7 +20,7 @@ func TestSiblings(t *testing.T) {
 		{name: "a child of another parent is no sibling", ws: me,
 			all: []Workspace{me, {ID: "a", Parent: &q}}},
 		{name: "a closed child is no sibling", ws: me,
-			all: []Workspace{me, {ID: "a", Parent: &p, Closed: true}}},
+			all: []Workspace{me, {ID: "a", Parent: &p, Finished: true}}},
 		{name: "a top-level workspace has no siblings", ws: Workspace{ID: "top"},
 			all: []Workspace{{ID: "x"}, {ID: "y"}}},
 		{name: "a top-level workspace is no one's sibling", ws: me,

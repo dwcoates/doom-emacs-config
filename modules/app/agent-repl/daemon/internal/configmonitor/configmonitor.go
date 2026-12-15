@@ -193,7 +193,7 @@ func (m *Monitor) deliver(ctx context.Context, prompts prompthandler.Submitter, 
 		m.forget(key)
 		log.Error(op, "could not read the workspace that met an unconfigured feature; it is not told", dlog.WithCause(fields, err))
 		return
-	case record.Closed:
+	case record.Finished:
 		m.forget(key)
 		log.Info(op, "the workspace that met an unconfigured feature is closed; it runs no session to tell", fields)
 		return

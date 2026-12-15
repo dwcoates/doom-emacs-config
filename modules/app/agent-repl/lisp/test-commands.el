@@ -612,7 +612,7 @@ AT-MS, or 0 when neither is given: every row states one."
         :current (list :current nil)
         :when '(:arm :no-turn-running :value nil)
         :detail (list :branch nil :parent-branch nil :summary nil)
-        :closed (list :closed (and closed t))))
+        :finished (list :finished (and closed t))))
 
 (defun agent-repl-test-commands--roster (rows &optional backlogged merged)
   "Return a decoded roster carrying ROWS: the open ones in one repo space.
@@ -624,8 +624,8 @@ the closed stream, as the daemon lists it.  BACKLOGGED is the backlog's
 rows.  MERGED are merged rows, which no stream carries: the Recently
 Merged summary only counts them, and their rows are paged
 \(`agent-repl-test-commands--with-merged-pages')."
-  (let* ((open (seq-remove #'agent-repl-roster-row-closed-p rows))
-         (closed (seq-filter #'agent-repl-roster-row-closed-p rows))
+  (let* ((open (seq-remove #'agent-repl-roster-row-finished-p rows))
+         (closed (seq-filter #'agent-repl-roster-row-finished-p rows))
          (main (seq-find (lambda (row) (equal (plist-get (agent-repl-roster-row-ref row) :dir) "/tmp"))
                          open))
          (lead (or main (agent-repl-test-commands--main-row "id-repo-main" nil))))
@@ -642,14 +642,14 @@ Merged summary only counts them, and their rows are paged
                                               (list (list :header (list :label (list :text "repo"))
                                                           :summary (list :count (list :merges (length merged))))))
                                  :merged-revision (list :revision 1))
-          :closed (agent-repl-test--closed-rows closed)
+          :finished (agent-repl-test--finished-rows closed)
           :current nil)))
 
 (defun agent-repl-test-commands--closed-row (name by at-ms &optional selected-ms)
-  "Return a decoded CLOSED roster row for NAME, closed BY (an arm) at AT-MS.
-BY nil is a close that predates the daemon's record: no `closure'.
+  "Return a decoded FINISHED roster row for NAME, finished BY (an arm) at AT-MS.
+BY nil is a finish that predates the daemon's record: no `finish'.
 SELECTED-MS is its last-selected instant, 100 when not given."
-  (append (list :closure (and by (list :at-ms at-ms :by (list :arm by :value nil))))
+  (append (list :finish (and by (list :at-ms at-ms :by (list :arm by :value nil))))
           (agent-repl-test-commands--row name (concat "id-" name) (or selected-ms 100) t at-ms)))
 
 (defun agent-repl-test-commands--merged-row (name at-ms &optional selected-ms)
@@ -926,7 +926,7 @@ for, each landing as an activation."
                ((symbol-function 'agent-repl--ws-log-name) (lambda (ws) ws))
                ((symbol-function 'agent-repl--ws-known-p) (lambda (_ws) nil))
                ((symbol-function 'agent-repl-verbs--all-rows) (lambda () ,rows))
-               ((symbol-function 'agent-repl-roster-row-closed-p) (lambda (_row) nil))
+               ((symbol-function 'agent-repl-roster-row-finished-p) (lambda (_row) nil))
                ((symbol-function 'agent-repl-roster-row-ref) (lambda (row) (list :id row)))
                ((symbol-function 'agent-repl-roster-last-interacted-ms)
                 (lambda (ws) (agent-repl-test-commands--history-ms history ws)))
@@ -2621,7 +2621,7 @@ and `--switched' to the workspace whose switch was requested of the daemon."
   ;; Arrange / Act
   (let ((alist (agent-repl--switch-display-alist
                 '((:name "api" :dir "/a/api" :ref nil :ws "api" :state :open)
-                  (:name "api" :dir "/b/api" :ref nil :ws nil :state :closed)))))
+                  (:name "api" :dir "/b/api" :ref nil :ws nil :state :finished)))))
     ;; Assert
     (should (equal (mapcar #'car alist) '("api [/a/api]" "api [/b/api]")))))
 
@@ -2702,7 +2702,7 @@ and `--switched' to the workspace whose switch was requested of the daemon."
   ;; Arrange
   (agent-repl-test-commands--switcher nil nil
     (cl-letf (((symbol-function 'agent-repl--switch-candidates)
-               (lambda (&optional _all) '((:name "orphan" :dir nil :ref nil :ws nil :state :closed))))
+               (lambda (&optional _all) '((:name "orphan" :dir nil :ref nil :ws nil :state :finished))))
               ((symbol-function 'completing-read)
                (agent-repl-test-commands--pick "orphan")))
       ;; Act / Assert
@@ -2985,7 +2985,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
   ;; Arrange
   (let ((rows (list (agent-repl-test-commands--row "open" "id-open" 100)
                     (agent-repl-test-commands--closed-row
-                     "by-agent" :agent (agent-repl-test-commands--ago agent-repl--switch-closed-window-ms)))))
+                     "by-agent" :agent (agent-repl-test-commands--ago agent-repl--switch-finished-window-ms)))))
     ;; Act / Assert
     (should (equal (agent-repl-test-commands--offered-at rows) '("open" "repo")))))
 
@@ -3036,7 +3036,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
   "Past three days, a workspace the user closed is still offered within the limit."
   ;; Arrange
   (let ((rows (list (agent-repl-test-commands--closed-row
-                     "mine" :user (agent-repl-test-commands--ago (* 2 agent-repl--switch-closed-window-ms))))))
+                     "mine" :user (agent-repl-test-commands--ago (* 2 agent-repl--switch-finished-window-ms))))))
     ;; Act / Assert
     (should (equal (agent-repl-test-commands--offered-at rows) '("mine" "repo")))))
 
@@ -3146,15 +3146,15 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
 (ert-deftest agent-repl-test-commands-switch-state-label-names-the-section-first ()
   "Where a workspace sits outranks how it would open."
   (should (equal (agent-repl--switch-state-label '(:section :backlog :state :open)) "backlogged"))
-  (should (equal (agent-repl--switch-state-label '(:section :merged :state :closed)) "merged"))
-  (should (equal (agent-repl--switch-state-label '(:section :repository :state :closed)) "closed"))
+  (should (equal (agent-repl--switch-state-label '(:section :merged :state :finished)) "merged"))
+  (should (equal (agent-repl--switch-state-label '(:section :repository :state :finished)) "finished"))
   (should (equal (agent-repl--switch-state-label '(:section :repository :state :not-here)) "not open here"))
   (should (equal (agent-repl--switch-state-label '(:section nil :state :open)) "")))
 
 (ert-deftest agent-repl-test-commands-switch-state-label-merged-is-the-merge-purple ()
   "The merged label is drawn in the merge purple every surface shares."
   ;; Arrange / Act
-  (let ((label (agent-repl--switch-state-label '(:section :merged :state :closed))))
+  (let ((label (agent-repl--switch-state-label '(:section :merged :state :finished))))
     ;; Assert
     (should (equal (get-text-property 0 'face label)
                    (list :foreground agent-repl--color-merging-purple)))))
@@ -3162,7 +3162,7 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
 (ert-deftest agent-repl-test-commands-switch-state-label-others-take-no-face ()
   "Every label but merged is plain text."
   (dolist (entry '((:section :backlog :state :open)
-                   (:section :repository :state :closed)
+                   (:section :repository :state :finished)
                    (:section :repository :state :not-here)))
     (should-not (text-properties-at 0 (agent-repl--switch-state-label entry)))))
 
@@ -3512,7 +3512,7 @@ candidate staying the name alone."
 (ert-deftest agent-repl-test-commands-switch-affixation-keeps-the-merged-purple ()
   "A merged row's state column keeps its purple over the annotation face."
   ;; Arrange
-  (let* ((alist (list (cons "m" (list :row nil :section :merged :state :closed))))
+  (let* ((alist (list (cons "m" (list :row nil :section :merged :state :finished))))
          (affix (agent-repl--switch-affixation alist 0)))
     ;; Act
     (let* ((columns (nth 2 (car (funcall affix '("m")))))

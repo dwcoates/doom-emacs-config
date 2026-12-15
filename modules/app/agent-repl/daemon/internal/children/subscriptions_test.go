@@ -41,8 +41,8 @@ func TestSubscriptionsPanel(t *testing.T) {
 	}{
 		{"an open followed workspace reads its arm", followed(nil), &sidebar.Mark{Arm: "working", Tone: "red"}, "working", false, true},
 		{"an open workspace with no arm yet waits", followed(nil), nil, "", false, false},
-		{"a merged followed workspace is settled with no mark", followed(func(w *wsm.Workspace) { w.Closed, w.MergedAt = true, &merged }), nil, "", true, true},
-		{"a closed followed workspace is settled with no mark", followed(func(w *wsm.Workspace) { w.Closed = true }), nil, "", true, true},
+		{"a merged followed workspace is settled with no mark", followed(func(w *wsm.Workspace) { w.Finished, w.MergedAt = true, &merged }), nil, "", true, true},
+		{"a closed followed workspace is settled with no mark", followed(func(w *wsm.Workspace) { w.Finished = true }), nil, "", true, true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -80,8 +80,8 @@ func TestSubscriptionsPanel(t *testing.T) {
 func TestSubscriptionsAreOrderedOldestFirstAndEndWithUnfollow(t *testing.T) {
 	// Arrange
 	f := newFixture()
-	other := wsm.Workspace{ID: "ws-other", Name: "other", Repo: "repo-1", Closed: true}
-	f.t.SetRegistry(registry(followed(func(w *wsm.Workspace) { w.Closed = true }), other))
+	other := wsm.Workspace{ID: "ws-other", Name: "other", Repo: "repo-1", Finished: true}
+	f.t.SetRegistry(registry(followed(func(w *wsm.Workspace) { w.Finished = true }), other))
 
 	// Act
 	f.t.Follow(parent, followedWS, epoch.Add(2*time.Hour))
@@ -104,12 +104,12 @@ func TestStoredSubscriptionsDrawWhenTheSubscriberOpensAndDropWhenItCloses(t *tes
 	}
 
 	// Act
-	f.t.SetRegistry(registry(followed(func(w *wsm.Workspace) { w.Closed = true })))
+	f.t.SetRegistry(registry(followed(func(w *wsm.Workspace) { w.Finished = true })))
 
 	// Assert
 	wantNames(t, f, []string{"followed"})
-	f.t.SetRegistry(closedRegistry(followed(func(w *wsm.Workspace) { w.Closed = true })))
-	f.t.SetRegistry(registry(followed(func(w *wsm.Workspace) { w.Closed = true })))
+	f.t.SetRegistry(closedRegistry(followed(func(w *wsm.Workspace) { w.Finished = true })))
+	f.t.SetRegistry(registry(followed(func(w *wsm.Workspace) { w.Finished = true })))
 	wantNames(t, f, nil)
 }
 

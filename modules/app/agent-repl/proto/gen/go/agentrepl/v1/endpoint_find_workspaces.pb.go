@@ -1,10 +1,11 @@
 // endpoint_find_workspaces.proto — FindWorkspaces: the workspaces the
-// daemon's registry holds, open or closed, narrowed by what the caller asks
+// daemon's registry holds, open or finished, narrowed by what the caller asks
 // for, each with its name and its summary. AGENT API section. A pull,
 // answered inside the caller's turn: for an agent looking for the workspace
 // that did some piece of work (which one fixed the footer last week? what ran
-// in this repository yesterday?), including workspaces closed long ago, which
-// the roster no longer shows. It is ALSO the one record of a workspace the
+// in this repository yesterday?), including finished workspaces the roster no
+// longer shows. A workspace purged three days after it finished
+// (FinishWorkspace) is gone from the registry and never answered. It is ALSO the one record of a workspace the
 // agent API answers for the workspaces the sidebar draws now (on_roster):
 // each such record carries the roster section and live status it is drawn
 // with, so one record shape serves `workspace find` and `workspace list`.
@@ -90,11 +91,11 @@ type FindWorkspacesRequest struct {
 	// unknown_parent answer.
 	Parent *v1.WorkspaceRef `protobuf:"bytes,11,opt,name=parent,proto3,oneof" json:"parent,omitempty"`
 	// Only workspaces that had not ended by this instant, unix milliseconds:
-	// those open now, and those that landed or closed at or after it. A
+	// those open now, and those that landed or finished at or after it. A
 	// workspace ends when its merge lands (FoundWorkspaceStandingLanded) or it
-	// closes (FoundWorkspaceStandingClosed.closed_at_ms). A closed workspace
-	// whose close instant was never recorded ended before any instant asked
-	// for, and is left out. UNSET = however long ago it ended.
+	// finishes (FoundWorkspaceStandingFinished.finished_at_ms). A finished
+	// workspace whose finish instant was never recorded ended before any
+	// instant asked for, and is left out. UNSET = however long ago it ended.
 	EndedSinceMs  *int64 `protobuf:"varint,12,opt,name=ended_since_ms,json=endedSinceMs,proto3,oneof" json:"ended_since_ms,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -410,7 +411,7 @@ func (x *FindWorkspacesTurnWindow) GetUntilMs() int64 {
 // A window of time a workspace's life must overlap: the workspace was created
 // no later than its end, and was last active no earlier than its start. A
 // workspace's LAST ACTIVE instant is the latest of its creation, its last
-// turn's start or end, its close and its landing, so a workspace that was
+// turn's start or end, its finish and its landing, so a workspace that was
 // working at any moment of the window is found, and one that merely existed
 // before or after it is not.
 type FindWorkspacesWindow struct {
@@ -470,14 +471,14 @@ func (x *FindWorkspacesWindow) GetUntilMs() int64 {
 }
 
 // The standing to narrow to. THE ARM IS THE STANDING ASKED FOR. The arms
-// overlap by design: every landed workspace is also closed, and `closed`
+// overlap by design: every landed workspace is also finished, and `finished`
 // finds it as well as `landed` does.
 type FindWorkspacesStanding struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Standing:
 	//
 	//	*FindWorkspacesStanding_Open
-	//	*FindWorkspacesStanding_Closed
+	//	*FindWorkspacesStanding_Finished
 	//	*FindWorkspacesStanding_Landed
 	Standing      isFindWorkspacesStanding_Standing `protobuf_oneof:"standing"`
 	unknownFields protoimpl.UnknownFields
@@ -530,10 +531,10 @@ func (x *FindWorkspacesStanding) GetOpen() *FindWorkspacesStandingOpen {
 	return nil
 }
 
-func (x *FindWorkspacesStanding) GetClosed() *FindWorkspacesStandingClosed {
+func (x *FindWorkspacesStanding) GetFinished() *FindWorkspacesStandingFinished {
 	if x != nil {
-		if x, ok := x.Standing.(*FindWorkspacesStanding_Closed); ok {
-			return x.Closed
+		if x, ok := x.Standing.(*FindWorkspacesStanding_Finished); ok {
+			return x.Finished
 		}
 	}
 	return nil
@@ -557,9 +558,9 @@ type FindWorkspacesStanding_Open struct {
 	Open *FindWorkspacesStandingOpen `protobuf:"bytes,1,opt,name=open,proto3,oneof"`
 }
 
-type FindWorkspacesStanding_Closed struct {
-	// Workspaces closed now, landed or not.
-	Closed *FindWorkspacesStandingClosed `protobuf:"bytes,2,opt,name=closed,proto3,oneof"`
+type FindWorkspacesStanding_Finished struct {
+	// Workspaces finished now, landed or not.
+	Finished *FindWorkspacesStandingFinished `protobuf:"bytes,2,opt,name=finished,proto3,oneof"`
 }
 
 type FindWorkspacesStanding_Landed struct {
@@ -569,7 +570,7 @@ type FindWorkspacesStanding_Landed struct {
 
 func (*FindWorkspacesStanding_Open) isFindWorkspacesStanding_Standing() {}
 
-func (*FindWorkspacesStanding_Closed) isFindWorkspacesStanding_Standing() {}
+func (*FindWorkspacesStanding_Finished) isFindWorkspacesStanding_Standing() {}
 
 func (*FindWorkspacesStanding_Landed) isFindWorkspacesStanding_Standing() {}
 
@@ -610,27 +611,27 @@ func (*FindWorkspacesStandingOpen) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{6}
 }
 
-// Closed workspaces, landed or not. No fields.
-type FindWorkspacesStandingClosed struct {
+// Finished workspaces, landed or not. No fields.
+type FindWorkspacesStandingFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *FindWorkspacesStandingClosed) Reset() {
-	*x = FindWorkspacesStandingClosed{}
+func (x *FindWorkspacesStandingFinished) Reset() {
+	*x = FindWorkspacesStandingFinished{}
 	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *FindWorkspacesStandingClosed) String() string {
+func (x *FindWorkspacesStandingFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*FindWorkspacesStandingClosed) ProtoMessage() {}
+func (*FindWorkspacesStandingFinished) ProtoMessage() {}
 
-func (x *FindWorkspacesStandingClosed) ProtoReflect() protoreflect.Message {
+func (x *FindWorkspacesStandingFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -642,8 +643,8 @@ func (x *FindWorkspacesStandingClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use FindWorkspacesStandingClosed.ProtoReflect.Descriptor instead.
-func (*FindWorkspacesStandingClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use FindWorkspacesStandingFinished.ProtoReflect.Descriptor instead.
+func (*FindWorkspacesStandingFinished) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{7}
 }
 
@@ -957,7 +958,7 @@ func (x *FindWorkspacesSuccessPartial) GetOmitted() uint32 {
 // One workspace found: what it is called, what it did, where and when.
 type FoundWorkspace struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The workspace, as the registry holds it. Open or closed, it is the ref
+	// The workspace, as the registry holds it. Open or finished, it is the ref
 	// every other agent call takes (GetWorkspaceStatus, OpenWorkspace).
 	Workspace *v1.WorkspaceRef `protobuf:"bytes,1,opt,name=workspace,proto3" json:"workspace,omitempty"`
 	// The workspace's name, as the roster draws it.
@@ -969,13 +970,13 @@ type FoundWorkspace struct {
 	Repository *v1.RepositoryRef `protobuf:"bytes,4,opt,name=repository,proto3" json:"repository,omitempty"`
 	// The workspace's long summary: two to four sentences describing its task,
 	// as its agent last set it (SetWorkspaceSummary), kept across restarts and
-	// the workspace's close. UNSET while none stands (a workspace that never
+	// the workspace's finish. UNSET while none stands (a workspace that never
 	// took a prompt, one whose summary was dropped with its conversation, or
 	// one whose agent has set only a short summary).
 	LongSummary *string `protobuf:"bytes,16,opt,name=long_summary,json=longSummary,proto3,oneof" json:"long_summary,omitempty"`
 	// The workspace's short summary: the one-sentence statement of its task the
 	// topbar draws as its title, as its agent last set it and kept across
-	// restarts and the workspace's close. UNSET while none stands.
+	// restarts and the workspace's finish. UNSET while none stands.
 	ShortSummary *string `protobuf:"bytes,5,opt,name=short_summary,json=shortSummary,proto3,oneof" json:"short_summary,omitempty"`
 	// When the workspace was created, unix milliseconds.
 	CreatedAtMs int64 `protobuf:"varint,6,opt,name=created_at_ms,json=createdAtMs,proto3" json:"created_at_ms,omitempty"`
@@ -992,7 +993,7 @@ type FoundWorkspace struct {
 	Parent *v1.WorkspaceRef `protobuf:"bytes,10,opt,name=parent,proto3,oneof" json:"parent,omitempty"`
 	// Where the sidebar roster draws the workspace and the live status it draws
 	// it with, as the roster last resolved stands. UNSET when the roster draws
-	// no row of it in its open, backlog or recently merged section: a closed
+	// no row of it in its open, backlog or recently merged section: a finished
 	// workspace that never merged.
 	Roster *FoundWorkspaceRoster `protobuf:"bytes,11,opt,name=roster,proto3,oneof" json:"roster,omitempty"`
 	// TRUE for the record of the workspace the request names as its caller
@@ -1310,7 +1311,7 @@ type FoundWorkspaceRosterSection_Backlog struct {
 
 type FoundWorkspaceRosterSection_Merged struct {
 	// The recently merged band (frontend.v1.RosterPush.recently_merged):
-	// landed and closed. The band draws every such workspace, paged on
+	// landed and finished. The band draws every such workspace, paged on
 	// demand (ListMergedWorkspaces), so the registry answers it: no stream
 	// carries a merged row.
 	Merged *FoundWorkspaceRosterSectionMerged `protobuf:"bytes,3,opt,name=merged,proto3,oneof"`
@@ -1486,15 +1487,15 @@ func (x *FoundWorkspaceRosterStatus) GetArm() string {
 	return ""
 }
 
-// Whether a found workspace is open, closed, or landed. THE ARM IS THE
+// Whether a found workspace is open, finished, or landed. THE ARM IS THE
 // STANDING, and exactly one holds: a landed workspace is answered as landed,
-// never also as closed.
+// never also as finished.
 type FoundWorkspaceStanding struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Standing:
 	//
 	//	*FoundWorkspaceStanding_Open
-	//	*FoundWorkspaceStanding_Closed
+	//	*FoundWorkspaceStanding_Finished
 	//	*FoundWorkspaceStanding_Landed
 	Standing      isFoundWorkspaceStanding_Standing `protobuf_oneof:"standing"`
 	unknownFields protoimpl.UnknownFields
@@ -1547,10 +1548,10 @@ func (x *FoundWorkspaceStanding) GetOpen() *FoundWorkspaceStandingOpen {
 	return nil
 }
 
-func (x *FoundWorkspaceStanding) GetClosed() *FoundWorkspaceStandingClosed {
+func (x *FoundWorkspaceStanding) GetFinished() *FoundWorkspaceStandingFinished {
 	if x != nil {
-		if x, ok := x.Standing.(*FoundWorkspaceStanding_Closed); ok {
-			return x.Closed
+		if x, ok := x.Standing.(*FoundWorkspaceStanding_Finished); ok {
+			return x.Finished
 		}
 	}
 	return nil
@@ -1573,8 +1574,8 @@ type FoundWorkspaceStanding_Open struct {
 	Open *FoundWorkspaceStandingOpen `protobuf:"bytes,1,opt,name=open,proto3,oneof"`
 }
 
-type FoundWorkspaceStanding_Closed struct {
-	Closed *FoundWorkspaceStandingClosed `protobuf:"bytes,2,opt,name=closed,proto3,oneof"`
+type FoundWorkspaceStanding_Finished struct {
+	Finished *FoundWorkspaceStandingFinished `protobuf:"bytes,2,opt,name=finished,proto3,oneof"`
 }
 
 type FoundWorkspaceStanding_Landed struct {
@@ -1583,7 +1584,7 @@ type FoundWorkspaceStanding_Landed struct {
 
 func (*FoundWorkspaceStanding_Open) isFoundWorkspaceStanding_Standing() {}
 
-func (*FoundWorkspaceStanding_Closed) isFoundWorkspaceStanding_Standing() {}
+func (*FoundWorkspaceStanding_Finished) isFoundWorkspaceStanding_Standing() {}
 
 func (*FoundWorkspaceStanding_Landed) isFoundWorkspaceStanding_Standing() {}
 
@@ -1624,32 +1625,33 @@ func (*FoundWorkspaceStandingOpen) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{21}
 }
 
-// Closed without its branch landing.
-type FoundWorkspaceStandingClosed struct {
+// Finished without its branch landing.
+type FoundWorkspaceStandingFinished struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// When it was closed, unix milliseconds. UNSET for a workspace whose close
-	// predates the daemon recording close instants.
-	ClosedAtMs *int64 `protobuf:"varint,1,opt,name=closed_at_ms,json=closedAtMs,proto3,oneof" json:"closed_at_ms,omitempty"`
-	// How it ended.
-	How           *FoundWorkspaceClosedHow `protobuf:"bytes,2,opt,name=how,proto3" json:"how,omitempty"`
+	// When it finished, unix milliseconds. UNSET for a workspace whose finish
+	// predates the daemon recording finish instants.
+	FinishedAtMs *int64 `protobuf:"varint,1,opt,name=finished_at_ms,json=finishedAtMs,proto3,oneof" json:"finished_at_ms,omitempty"`
+	// How its work ended. UNSET for a workspace whose finish predates the daemon
+	// recording outcomes: nothing says how it ended.
+	Outcome       *FoundWorkspaceFinishOutcome `protobuf:"bytes,3,opt,name=outcome,proto3,oneof" json:"outcome,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *FoundWorkspaceStandingClosed) Reset() {
-	*x = FoundWorkspaceStandingClosed{}
+func (x *FoundWorkspaceStandingFinished) Reset() {
+	*x = FoundWorkspaceStandingFinished{}
 	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *FoundWorkspaceStandingClosed) String() string {
+func (x *FoundWorkspaceStandingFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*FoundWorkspaceStandingClosed) ProtoMessage() {}
+func (*FoundWorkspaceStandingFinished) ProtoMessage() {}
 
-func (x *FoundWorkspaceStandingClosed) ProtoReflect() protoreflect.Message {
+func (x *FoundWorkspaceStandingFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1661,55 +1663,54 @@ func (x *FoundWorkspaceStandingClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use FoundWorkspaceStandingClosed.ProtoReflect.Descriptor instead.
-func (*FoundWorkspaceStandingClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use FoundWorkspaceStandingFinished.ProtoReflect.Descriptor instead.
+func (*FoundWorkspaceStandingFinished) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{22}
 }
 
-func (x *FoundWorkspaceStandingClosed) GetClosedAtMs() int64 {
-	if x != nil && x.ClosedAtMs != nil {
-		return *x.ClosedAtMs
+func (x *FoundWorkspaceStandingFinished) GetFinishedAtMs() int64 {
+	if x != nil && x.FinishedAtMs != nil {
+		return *x.FinishedAtMs
 	}
 	return 0
 }
 
-func (x *FoundWorkspaceStandingClosed) GetHow() *FoundWorkspaceClosedHow {
+func (x *FoundWorkspaceStandingFinished) GetOutcome() *FoundWorkspaceFinishOutcome {
 	if x != nil {
-		return x.How
+		return x.Outcome
 	}
 	return nil
 }
 
-// How a closed workspace that never landed ended. THE ARM IS HOW, and
-// exactly one holds.
-type FoundWorkspaceClosedHow struct {
+// How a finished workspace that never landed ended. THE ARM IS THE OUTCOME,
+// and exactly one holds; a landed workspace is answered as
+// FoundWorkspaceStandingLanded instead.
+type FoundWorkspaceFinishOutcome struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Types that are valid to be assigned to How:
+	// Types that are valid to be assigned to Outcome:
 	//
-	//	*FoundWorkspaceClosedHow_Closed
-	//	*FoundWorkspaceClosedHow_Killed
-	//	*FoundWorkspaceClosedHow_Folded
-	//	*FoundWorkspaceClosedHow_Unrecorded
-	//	*FoundWorkspaceClosedHow_Nuked
-	How           isFoundWorkspaceClosedHow_How `protobuf_oneof:"how"`
+	//	*FoundWorkspaceFinishOutcome_Delivered
+	//	*FoundWorkspaceFinishOutcome_Abandoned
+	//	*FoundWorkspaceFinishOutcome_Folded
+	Outcome       isFoundWorkspaceFinishOutcome_Outcome `protobuf_oneof:"outcome"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *FoundWorkspaceClosedHow) Reset() {
-	*x = FoundWorkspaceClosedHow{}
+func (x *FoundWorkspaceFinishOutcome) Reset() {
+	*x = FoundWorkspaceFinishOutcome{}
 	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *FoundWorkspaceClosedHow) String() string {
+func (x *FoundWorkspaceFinishOutcome) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*FoundWorkspaceClosedHow) ProtoMessage() {}
+func (*FoundWorkspaceFinishOutcome) ProtoMessage() {}
 
-func (x *FoundWorkspaceClosedHow) ProtoReflect() protoreflect.Message {
+func (x *FoundWorkspaceFinishOutcome) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1721,128 +1722,93 @@ func (x *FoundWorkspaceClosedHow) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use FoundWorkspaceClosedHow.ProtoReflect.Descriptor instead.
-func (*FoundWorkspaceClosedHow) Descriptor() ([]byte, []int) {
+// Deprecated: Use FoundWorkspaceFinishOutcome.ProtoReflect.Descriptor instead.
+func (*FoundWorkspaceFinishOutcome) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{23}
 }
 
-func (x *FoundWorkspaceClosedHow) GetHow() isFoundWorkspaceClosedHow_How {
+func (x *FoundWorkspaceFinishOutcome) GetOutcome() isFoundWorkspaceFinishOutcome_Outcome {
 	if x != nil {
-		return x.How
+		return x.Outcome
 	}
 	return nil
 }
 
-func (x *FoundWorkspaceClosedHow) GetClosed() *FoundWorkspaceClosedHowClosed {
+func (x *FoundWorkspaceFinishOutcome) GetDelivered() *FoundWorkspaceFinishOutcomeDelivered {
 	if x != nil {
-		if x, ok := x.How.(*FoundWorkspaceClosedHow_Closed); ok {
-			return x.Closed
+		if x, ok := x.Outcome.(*FoundWorkspaceFinishOutcome_Delivered); ok {
+			return x.Delivered
 		}
 	}
 	return nil
 }
 
-func (x *FoundWorkspaceClosedHow) GetKilled() *FoundWorkspaceClosedHowKilled {
+func (x *FoundWorkspaceFinishOutcome) GetAbandoned() *FoundWorkspaceFinishOutcomeAbandoned {
 	if x != nil {
-		if x, ok := x.How.(*FoundWorkspaceClosedHow_Killed); ok {
-			return x.Killed
+		if x, ok := x.Outcome.(*FoundWorkspaceFinishOutcome_Abandoned); ok {
+			return x.Abandoned
 		}
 	}
 	return nil
 }
 
-func (x *FoundWorkspaceClosedHow) GetFolded() *FoundWorkspaceClosedHowFolded {
+func (x *FoundWorkspaceFinishOutcome) GetFolded() *FoundWorkspaceFinishOutcomeFolded {
 	if x != nil {
-		if x, ok := x.How.(*FoundWorkspaceClosedHow_Folded); ok {
+		if x, ok := x.Outcome.(*FoundWorkspaceFinishOutcome_Folded); ok {
 			return x.Folded
 		}
 	}
 	return nil
 }
 
-func (x *FoundWorkspaceClosedHow) GetUnrecorded() *FoundWorkspaceClosedHowUnrecorded {
-	if x != nil {
-		if x, ok := x.How.(*FoundWorkspaceClosedHow_Unrecorded); ok {
-			return x.Unrecorded
-		}
-	}
-	return nil
+type isFoundWorkspaceFinishOutcome_Outcome interface {
+	isFoundWorkspaceFinishOutcome_Outcome()
 }
 
-func (x *FoundWorkspaceClosedHow) GetNuked() *FoundWorkspaceClosedHowNuked {
-	if x != nil {
-		if x, ok := x.How.(*FoundWorkspaceClosedHow_Nuked); ok {
-			return x.Nuked
-		}
-	}
-	return nil
+type FoundWorkspaceFinishOutcome_Delivered struct {
+	// Its work was delivered with nothing to land
+	// (FinishWorkspaceDelivered).
+	Delivered *FoundWorkspaceFinishOutcomeDelivered `protobuf:"bytes,1,opt,name=delivered,proto3,oneof"`
 }
 
-type isFoundWorkspaceClosedHow_How interface {
-	isFoundWorkspaceClosedHow_How()
+type FoundWorkspaceFinishOutcome_Abandoned struct {
+	// Its work was given up (FinishWorkspaceAbandoned).
+	Abandoned *FoundWorkspaceFinishOutcomeAbandoned `protobuf:"bytes,2,opt,name=abandoned,proto3,oneof"`
 }
 
-type FoundWorkspaceClosedHow_Closed struct {
-	// Closed: by the user, an agent, or the daemon.
-	Closed *FoundWorkspaceClosedHowClosed `protobuf:"bytes,1,opt,name=closed,proto3,oneof"`
+type FoundWorkspaceFinishOutcome_Folded struct {
+	// Folded into another child of its repository lead, which took over its
+	// work (UpdateProductionCheck's fold).
+	Folded *FoundWorkspaceFinishOutcomeFolded `protobuf:"bytes,3,opt,name=folded,proto3,oneof"`
 }
 
-type FoundWorkspaceClosedHow_Killed struct {
-	// Killed: its session force-stopped, its worktree, branch and records
-	// kept (KillWorkspace).
-	Killed *FoundWorkspaceClosedHowKilled `protobuf:"bytes,2,opt,name=killed,proto3,oneof"`
-}
+func (*FoundWorkspaceFinishOutcome_Delivered) isFoundWorkspaceFinishOutcome_Outcome() {}
 
-type FoundWorkspaceClosedHow_Folded struct {
-	// Folded into another child of its repository lead, which took over
-	// its work (UpdateProductionCheck's fold).
-	Folded *FoundWorkspaceClosedHowFolded `protobuf:"bytes,3,opt,name=folded,proto3,oneof"`
-}
+func (*FoundWorkspaceFinishOutcome_Abandoned) isFoundWorkspaceFinishOutcome_Outcome() {}
 
-type FoundWorkspaceClosedHow_Unrecorded struct {
-	// Closed before the daemon recorded how a workspace ended.
-	Unrecorded *FoundWorkspaceClosedHowUnrecorded `protobuf:"bytes,4,opt,name=unrecorded,proto3,oneof"`
-}
+func (*FoundWorkspaceFinishOutcome_Folded) isFoundWorkspaceFinishOutcome_Outcome() {}
 
-type FoundWorkspaceClosedHow_Nuked struct {
-	// Nuked (NukeWorkspace): its session killed, and its worktree, branch
-	// and record being destroyed. A nuke closes the record first and forgets
-	// it once the teardown is done, so the record is found only while that
-	// teardown runs or after it failed partway.
-	Nuked *FoundWorkspaceClosedHowNuked `protobuf:"bytes,5,opt,name=nuked,proto3,oneof"`
-}
-
-func (*FoundWorkspaceClosedHow_Closed) isFoundWorkspaceClosedHow_How() {}
-
-func (*FoundWorkspaceClosedHow_Killed) isFoundWorkspaceClosedHow_How() {}
-
-func (*FoundWorkspaceClosedHow_Folded) isFoundWorkspaceClosedHow_How() {}
-
-func (*FoundWorkspaceClosedHow_Unrecorded) isFoundWorkspaceClosedHow_How() {}
-
-func (*FoundWorkspaceClosedHow_Nuked) isFoundWorkspaceClosedHow_How() {}
-
-// Closed. No fields.
-type FoundWorkspaceClosedHowClosed struct {
+// Delivered. No fields.
+type FoundWorkspaceFinishOutcomeDelivered struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *FoundWorkspaceClosedHowClosed) Reset() {
-	*x = FoundWorkspaceClosedHowClosed{}
+func (x *FoundWorkspaceFinishOutcomeDelivered) Reset() {
+	*x = FoundWorkspaceFinishOutcomeDelivered{}
 	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *FoundWorkspaceClosedHowClosed) String() string {
+func (x *FoundWorkspaceFinishOutcomeDelivered) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*FoundWorkspaceClosedHowClosed) ProtoMessage() {}
+func (*FoundWorkspaceFinishOutcomeDelivered) ProtoMessage() {}
 
-func (x *FoundWorkspaceClosedHowClosed) ProtoReflect() protoreflect.Message {
+func (x *FoundWorkspaceFinishOutcomeDelivered) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1854,32 +1820,32 @@ func (x *FoundWorkspaceClosedHowClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use FoundWorkspaceClosedHowClosed.ProtoReflect.Descriptor instead.
-func (*FoundWorkspaceClosedHowClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use FoundWorkspaceFinishOutcomeDelivered.ProtoReflect.Descriptor instead.
+func (*FoundWorkspaceFinishOutcomeDelivered) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{24}
 }
 
-// Killed. No fields.
-type FoundWorkspaceClosedHowKilled struct {
+// Abandoned. No fields.
+type FoundWorkspaceFinishOutcomeAbandoned struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *FoundWorkspaceClosedHowKilled) Reset() {
-	*x = FoundWorkspaceClosedHowKilled{}
+func (x *FoundWorkspaceFinishOutcomeAbandoned) Reset() {
+	*x = FoundWorkspaceFinishOutcomeAbandoned{}
 	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *FoundWorkspaceClosedHowKilled) String() string {
+func (x *FoundWorkspaceFinishOutcomeAbandoned) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*FoundWorkspaceClosedHowKilled) ProtoMessage() {}
+func (*FoundWorkspaceFinishOutcomeAbandoned) ProtoMessage() {}
 
-func (x *FoundWorkspaceClosedHowKilled) ProtoReflect() protoreflect.Message {
+func (x *FoundWorkspaceFinishOutcomeAbandoned) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1891,13 +1857,13 @@ func (x *FoundWorkspaceClosedHowKilled) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use FoundWorkspaceClosedHowKilled.ProtoReflect.Descriptor instead.
-func (*FoundWorkspaceClosedHowKilled) Descriptor() ([]byte, []int) {
+// Deprecated: Use FoundWorkspaceFinishOutcomeAbandoned.ProtoReflect.Descriptor instead.
+func (*FoundWorkspaceFinishOutcomeAbandoned) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{25}
 }
 
 // Folded into another child.
-type FoundWorkspaceClosedHowFolded struct {
+type FoundWorkspaceFinishOutcomeFolded struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The child it was folded into. UNSET when the registry no longer holds
 	// that workspace: the fold records it by id alone.
@@ -1906,20 +1872,20 @@ type FoundWorkspaceClosedHowFolded struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *FoundWorkspaceClosedHowFolded) Reset() {
-	*x = FoundWorkspaceClosedHowFolded{}
+func (x *FoundWorkspaceFinishOutcomeFolded) Reset() {
+	*x = FoundWorkspaceFinishOutcomeFolded{}
 	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *FoundWorkspaceClosedHowFolded) String() string {
+func (x *FoundWorkspaceFinishOutcomeFolded) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*FoundWorkspaceClosedHowFolded) ProtoMessage() {}
+func (*FoundWorkspaceFinishOutcomeFolded) ProtoMessage() {}
 
-func (x *FoundWorkspaceClosedHowFolded) ProtoReflect() protoreflect.Message {
+func (x *FoundWorkspaceFinishOutcomeFolded) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1931,93 +1897,19 @@ func (x *FoundWorkspaceClosedHowFolded) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use FoundWorkspaceClosedHowFolded.ProtoReflect.Descriptor instead.
-func (*FoundWorkspaceClosedHowFolded) Descriptor() ([]byte, []int) {
+// Deprecated: Use FoundWorkspaceFinishOutcomeFolded.ProtoReflect.Descriptor instead.
+func (*FoundWorkspaceFinishOutcomeFolded) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{26}
 }
 
-func (x *FoundWorkspaceClosedHowFolded) GetInto() *v1.WorkspaceRef {
+func (x *FoundWorkspaceFinishOutcomeFolded) GetInto() *v1.WorkspaceRef {
 	if x != nil {
 		return x.Into
 	}
 	return nil
 }
 
-// How it ended was not recorded. No fields.
-type FoundWorkspaceClosedHowUnrecorded struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *FoundWorkspaceClosedHowUnrecorded) Reset() {
-	*x = FoundWorkspaceClosedHowUnrecorded{}
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[27]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *FoundWorkspaceClosedHowUnrecorded) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*FoundWorkspaceClosedHowUnrecorded) ProtoMessage() {}
-
-func (x *FoundWorkspaceClosedHowUnrecorded) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[27]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use FoundWorkspaceClosedHowUnrecorded.ProtoReflect.Descriptor instead.
-func (*FoundWorkspaceClosedHowUnrecorded) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{27}
-}
-
-// Nuked, its record not yet forgotten. No fields.
-type FoundWorkspaceClosedHowNuked struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *FoundWorkspaceClosedHowNuked) Reset() {
-	*x = FoundWorkspaceClosedHowNuked{}
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[28]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *FoundWorkspaceClosedHowNuked) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*FoundWorkspaceClosedHowNuked) ProtoMessage() {}
-
-func (x *FoundWorkspaceClosedHowNuked) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[28]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use FoundWorkspaceClosedHowNuked.ProtoReflect.Descriptor instead.
-func (*FoundWorkspaceClosedHowNuked) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{28}
-}
-
-// Its branch landed, and the workspace is closed.
+// Its branch landed, and the workspace is finished.
 type FoundWorkspaceStandingLanded struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// When its merge landed, unix milliseconds.
@@ -2028,7 +1920,7 @@ type FoundWorkspaceStandingLanded struct {
 
 func (x *FoundWorkspaceStandingLanded) Reset() {
 	*x = FoundWorkspaceStandingLanded{}
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[29]
+	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2040,7 +1932,7 @@ func (x *FoundWorkspaceStandingLanded) String() string {
 func (*FoundWorkspaceStandingLanded) ProtoMessage() {}
 
 func (x *FoundWorkspaceStandingLanded) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[29]
+	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2053,7 +1945,7 @@ func (x *FoundWorkspaceStandingLanded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FoundWorkspaceStandingLanded.ProtoReflect.Descriptor instead.
 func (*FoundWorkspaceStandingLanded) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{29}
+	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *FoundWorkspaceStandingLanded) GetLandedAtMs() int64 {
@@ -2083,7 +1975,7 @@ type FindWorkspacesError struct {
 
 func (x *FindWorkspacesError) Reset() {
 	*x = FindWorkspacesError{}
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[30]
+	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2095,7 +1987,7 @@ func (x *FindWorkspacesError) String() string {
 func (*FindWorkspacesError) ProtoMessage() {}
 
 func (x *FindWorkspacesError) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[30]
+	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2108,7 +2000,7 @@ func (x *FindWorkspacesError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindWorkspacesError.ProtoReflect.Descriptor instead.
 func (*FindWorkspacesError) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{30}
+	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *FindWorkspacesError) GetCause() isFindWorkspacesError_Cause {
@@ -2228,7 +2120,7 @@ type FindWorkspacesUnknownRepository struct {
 
 func (x *FindWorkspacesUnknownRepository) Reset() {
 	*x = FindWorkspacesUnknownRepository{}
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[31]
+	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2240,7 +2132,7 @@ func (x *FindWorkspacesUnknownRepository) String() string {
 func (*FindWorkspacesUnknownRepository) ProtoMessage() {}
 
 func (x *FindWorkspacesUnknownRepository) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[31]
+	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2253,7 +2145,7 @@ func (x *FindWorkspacesUnknownRepository) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindWorkspacesUnknownRepository.ProtoReflect.Descriptor instead.
 func (*FindWorkspacesUnknownRepository) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{31}
+	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{29}
 }
 
 // Empty: the echoed ref is the only identity involved.
@@ -2265,7 +2157,7 @@ type FindWorkspacesUnknownCreator struct {
 
 func (x *FindWorkspacesUnknownCreator) Reset() {
 	*x = FindWorkspacesUnknownCreator{}
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[32]
+	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2277,7 +2169,7 @@ func (x *FindWorkspacesUnknownCreator) String() string {
 func (*FindWorkspacesUnknownCreator) ProtoMessage() {}
 
 func (x *FindWorkspacesUnknownCreator) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[32]
+	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2290,7 +2182,7 @@ func (x *FindWorkspacesUnknownCreator) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindWorkspacesUnknownCreator.ProtoReflect.Descriptor instead.
 func (*FindWorkspacesUnknownCreator) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{32}
+	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{30}
 }
 
 // Empty: the echoed ref is the only identity involved.
@@ -2302,7 +2194,7 @@ type FindWorkspacesUnknownCaller struct {
 
 func (x *FindWorkspacesUnknownCaller) Reset() {
 	*x = FindWorkspacesUnknownCaller{}
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[33]
+	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2314,7 +2206,7 @@ func (x *FindWorkspacesUnknownCaller) String() string {
 func (*FindWorkspacesUnknownCaller) ProtoMessage() {}
 
 func (x *FindWorkspacesUnknownCaller) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[33]
+	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2327,7 +2219,7 @@ func (x *FindWorkspacesUnknownCaller) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindWorkspacesUnknownCaller.ProtoReflect.Descriptor instead.
 func (*FindWorkspacesUnknownCaller) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{33}
+	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{31}
 }
 
 // Empty: the echoed ref is the only identity involved.
@@ -2339,7 +2231,7 @@ type FindWorkspacesUnknownLoginWorkspace struct {
 
 func (x *FindWorkspacesUnknownLoginWorkspace) Reset() {
 	*x = FindWorkspacesUnknownLoginWorkspace{}
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[34]
+	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2351,7 +2243,7 @@ func (x *FindWorkspacesUnknownLoginWorkspace) String() string {
 func (*FindWorkspacesUnknownLoginWorkspace) ProtoMessage() {}
 
 func (x *FindWorkspacesUnknownLoginWorkspace) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[34]
+	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2364,7 +2256,7 @@ func (x *FindWorkspacesUnknownLoginWorkspace) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use FindWorkspacesUnknownLoginWorkspace.ProtoReflect.Descriptor instead.
 func (*FindWorkspacesUnknownLoginWorkspace) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{34}
+	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{32}
 }
 
 // Empty: the echoed ref is the only identity involved.
@@ -2376,7 +2268,7 @@ type FindWorkspacesUnknownParent struct {
 
 func (x *FindWorkspacesUnknownParent) Reset() {
 	*x = FindWorkspacesUnknownParent{}
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[35]
+	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2388,7 +2280,7 @@ func (x *FindWorkspacesUnknownParent) String() string {
 func (*FindWorkspacesUnknownParent) ProtoMessage() {}
 
 func (x *FindWorkspacesUnknownParent) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[35]
+	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2401,7 +2293,7 @@ func (x *FindWorkspacesUnknownParent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindWorkspacesUnknownParent.ProtoReflect.Descriptor instead.
 func (*FindWorkspacesUnknownParent) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{35}
+	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{33}
 }
 
 // The account roots the daemon does know, so the caller can say which one it
@@ -2415,7 +2307,7 @@ type FindWorkspacesUnknownLoginRoot struct {
 
 func (x *FindWorkspacesUnknownLoginRoot) Reset() {
 	*x = FindWorkspacesUnknownLoginRoot{}
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[36]
+	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2427,7 +2319,7 @@ func (x *FindWorkspacesUnknownLoginRoot) String() string {
 func (*FindWorkspacesUnknownLoginRoot) ProtoMessage() {}
 
 func (x *FindWorkspacesUnknownLoginRoot) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[36]
+	mi := &file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2440,7 +2332,7 @@ func (x *FindWorkspacesUnknownLoginRoot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindWorkspacesUnknownLoginRoot.ProtoReflect.Descriptor instead.
 func (*FindWorkspacesUnknownLoginRoot) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{36}
+	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *FindWorkspacesUnknownLoginRoot) GetKnown() []string {
@@ -2500,15 +2392,15 @@ const file_agentrepl_v1_endpoint_find_workspaces_proto_rawDesc = "" +
 	"\bsince_ms\x18\x01 \x01(\x03H\x00R\asinceMs\x88\x01\x01\x12\x1e\n" +
 	"\buntil_ms\x18\x02 \x01(\x03H\x01R\auntilMs\x88\x01\x01B\v\n" +
 	"\t_since_msB\v\n" +
-	"\t_until_ms\"\xf0\x01\n" +
+	"\t_until_ms\"\xf6\x01\n" +
 	"\x16FindWorkspacesStanding\x12>\n" +
-	"\x04open\x18\x01 \x01(\v2(.agentrepl.v1.FindWorkspacesStandingOpenH\x00R\x04open\x12D\n" +
-	"\x06closed\x18\x02 \x01(\v2*.agentrepl.v1.FindWorkspacesStandingClosedH\x00R\x06closed\x12D\n" +
+	"\x04open\x18\x01 \x01(\v2(.agentrepl.v1.FindWorkspacesStandingOpenH\x00R\x04open\x12J\n" +
+	"\bfinished\x18\x02 \x01(\v2,.agentrepl.v1.FindWorkspacesStandingFinishedH\x00R\bfinished\x12D\n" +
 	"\x06landed\x18\x03 \x01(\v2*.agentrepl.v1.FindWorkspacesStandingLandedH\x00R\x06landedB\n" +
 	"\n" +
 	"\bstanding\"\x1c\n" +
-	"\x1aFindWorkspacesStandingOpen\"\x1e\n" +
-	"\x1cFindWorkspacesStandingClosed\"\x1e\n" +
+	"\x1aFindWorkspacesStandingOpen\" \n" +
+	"\x1eFindWorkspacesStandingFinished\"\x1e\n" +
 	"\x1cFindWorkspacesStandingLanded\"\x9e\x01\n" +
 	"\x16FindWorkspacesResponse\x12?\n" +
 	"\asuccess\x18\x01 \x01(\v2#.agentrepl.v1.FindWorkspacesSuccessH\x00R\asuccess\x129\n" +
@@ -2567,35 +2459,30 @@ const file_agentrepl_v1_endpoint_find_workspaces_proto_rawDesc = "" +
 	"\"FoundWorkspaceRosterSectionBacklog\"#\n" +
 	"!FoundWorkspaceRosterSectionMerged\".\n" +
 	"\x1aFoundWorkspaceRosterStatus\x12\x10\n" +
-	"\x03arm\x18\x01 \x01(\tR\x03arm\"\xf0\x01\n" +
+	"\x03arm\x18\x01 \x01(\tR\x03arm\"\xf6\x01\n" +
 	"\x16FoundWorkspaceStanding\x12>\n" +
-	"\x04open\x18\x01 \x01(\v2(.agentrepl.v1.FoundWorkspaceStandingOpenH\x00R\x04open\x12D\n" +
-	"\x06closed\x18\x02 \x01(\v2*.agentrepl.v1.FoundWorkspaceStandingClosedH\x00R\x06closed\x12D\n" +
+	"\x04open\x18\x01 \x01(\v2(.agentrepl.v1.FoundWorkspaceStandingOpenH\x00R\x04open\x12J\n" +
+	"\bfinished\x18\x02 \x01(\v2,.agentrepl.v1.FoundWorkspaceStandingFinishedH\x00R\bfinished\x12D\n" +
 	"\x06landed\x18\x03 \x01(\v2*.agentrepl.v1.FoundWorkspaceStandingLandedH\x00R\x06landedB\n" +
 	"\n" +
 	"\bstanding\"\x1c\n" +
-	"\x1aFoundWorkspaceStandingOpen\"\x8f\x01\n" +
-	"\x1cFoundWorkspaceStandingClosed\x12%\n" +
-	"\fclosed_at_ms\x18\x01 \x01(\x03H\x00R\n" +
-	"closedAtMs\x88\x01\x01\x127\n" +
-	"\x03how\x18\x02 \x01(\v2%.agentrepl.v1.FoundWorkspaceClosedHowR\x03howB\x0f\n" +
-	"\r_closed_at_ms\"\x8c\x03\n" +
-	"\x17FoundWorkspaceClosedHow\x12E\n" +
-	"\x06closed\x18\x01 \x01(\v2+.agentrepl.v1.FoundWorkspaceClosedHowClosedH\x00R\x06closed\x12E\n" +
-	"\x06killed\x18\x02 \x01(\v2+.agentrepl.v1.FoundWorkspaceClosedHowKilledH\x00R\x06killed\x12E\n" +
-	"\x06folded\x18\x03 \x01(\v2+.agentrepl.v1.FoundWorkspaceClosedHowFoldedH\x00R\x06folded\x12Q\n" +
+	"\x1aFoundWorkspaceStandingOpen\"\xbf\x01\n" +
+	"\x1eFoundWorkspaceStandingFinished\x12)\n" +
+	"\x0efinished_at_ms\x18\x01 \x01(\x03H\x00R\ffinishedAtMs\x88\x01\x01\x12H\n" +
+	"\aoutcome\x18\x03 \x01(\v2).agentrepl.v1.FoundWorkspaceFinishOutcomeH\x01R\aoutcome\x88\x01\x01B\x11\n" +
+	"\x0f_finished_at_msB\n" +
 	"\n" +
-	"unrecorded\x18\x04 \x01(\v2/.agentrepl.v1.FoundWorkspaceClosedHowUnrecordedH\x00R\n" +
-	"unrecorded\x12B\n" +
-	"\x05nuked\x18\x05 \x01(\v2*.agentrepl.v1.FoundWorkspaceClosedHowNukedH\x00R\x05nukedB\x05\n" +
-	"\x03how\"\x1f\n" +
-	"\x1dFoundWorkspaceClosedHowClosed\"\x1f\n" +
-	"\x1dFoundWorkspaceClosedHowKilled\"]\n" +
-	"\x1dFoundWorkspaceClosedHowFolded\x123\n" +
+	"\b_outcomeJ\x04\b\x02\x10\x03R\x03how\"\x9b\x02\n" +
+	"\x1bFoundWorkspaceFinishOutcome\x12R\n" +
+	"\tdelivered\x18\x01 \x01(\v22.agentrepl.v1.FoundWorkspaceFinishOutcomeDeliveredH\x00R\tdelivered\x12R\n" +
+	"\tabandoned\x18\x02 \x01(\v22.agentrepl.v1.FoundWorkspaceFinishOutcomeAbandonedH\x00R\tabandoned\x12I\n" +
+	"\x06folded\x18\x03 \x01(\v2/.agentrepl.v1.FoundWorkspaceFinishOutcomeFoldedH\x00R\x06foldedB\t\n" +
+	"\aoutcome\"&\n" +
+	"$FoundWorkspaceFinishOutcomeDelivered\"&\n" +
+	"$FoundWorkspaceFinishOutcomeAbandoned\"a\n" +
+	"!FoundWorkspaceFinishOutcomeFolded\x123\n" +
 	"\x04into\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefH\x00R\x04into\x88\x01\x01B\a\n" +
-	"\x05_into\"#\n" +
-	"!FoundWorkspaceClosedHowUnrecorded\"\x1e\n" +
-	"\x1cFoundWorkspaceClosedHowNuked\"@\n" +
+	"\x05_into\"@\n" +
 	"\x1cFoundWorkspaceStandingLanded\x12 \n" +
 	"\flanded_at_ms\x18\x01 \x01(\x03R\n" +
 	"landedAtMs\"\xc8\x04\n" +
@@ -2627,73 +2514,71 @@ func file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescGZIP() []byte {
 	return file_agentrepl_v1_endpoint_find_workspaces_proto_rawDescData
 }
 
-var file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
+var file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_agentrepl_v1_endpoint_find_workspaces_proto_goTypes = []any{
-	(*FindWorkspacesRequest)(nil),               // 0: agentrepl.v1.FindWorkspacesRequest
-	(*FindWorkspacesLogin)(nil),                 // 1: agentrepl.v1.FindWorkspacesLogin
-	(*FindWorkspacesOnRoster)(nil),              // 2: agentrepl.v1.FindWorkspacesOnRoster
-	(*FindWorkspacesTurnWindow)(nil),            // 3: agentrepl.v1.FindWorkspacesTurnWindow
-	(*FindWorkspacesWindow)(nil),                // 4: agentrepl.v1.FindWorkspacesWindow
-	(*FindWorkspacesStanding)(nil),              // 5: agentrepl.v1.FindWorkspacesStanding
-	(*FindWorkspacesStandingOpen)(nil),          // 6: agentrepl.v1.FindWorkspacesStandingOpen
-	(*FindWorkspacesStandingClosed)(nil),        // 7: agentrepl.v1.FindWorkspacesStandingClosed
-	(*FindWorkspacesStandingLanded)(nil),        // 8: agentrepl.v1.FindWorkspacesStandingLanded
-	(*FindWorkspacesResponse)(nil),              // 9: agentrepl.v1.FindWorkspacesResponse
-	(*FindWorkspacesSuccess)(nil),               // 10: agentrepl.v1.FindWorkspacesSuccess
-	(*FindWorkspacesSuccessComplete)(nil),       // 11: agentrepl.v1.FindWorkspacesSuccessComplete
-	(*FindWorkspacesSuccessPartial)(nil),        // 12: agentrepl.v1.FindWorkspacesSuccessPartial
-	(*FoundWorkspace)(nil),                      // 13: agentrepl.v1.FoundWorkspace
-	(*FoundWorkspaceRoster)(nil),                // 14: agentrepl.v1.FoundWorkspaceRoster
-	(*FoundWorkspaceRosterSection)(nil),         // 15: agentrepl.v1.FoundWorkspaceRosterSection
-	(*FoundWorkspaceRosterSectionOpen)(nil),     // 16: agentrepl.v1.FoundWorkspaceRosterSectionOpen
-	(*FoundWorkspaceRosterSectionBacklog)(nil),  // 17: agentrepl.v1.FoundWorkspaceRosterSectionBacklog
-	(*FoundWorkspaceRosterSectionMerged)(nil),   // 18: agentrepl.v1.FoundWorkspaceRosterSectionMerged
-	(*FoundWorkspaceRosterStatus)(nil),          // 19: agentrepl.v1.FoundWorkspaceRosterStatus
-	(*FoundWorkspaceStanding)(nil),              // 20: agentrepl.v1.FoundWorkspaceStanding
-	(*FoundWorkspaceStandingOpen)(nil),          // 21: agentrepl.v1.FoundWorkspaceStandingOpen
-	(*FoundWorkspaceStandingClosed)(nil),        // 22: agentrepl.v1.FoundWorkspaceStandingClosed
-	(*FoundWorkspaceClosedHow)(nil),             // 23: agentrepl.v1.FoundWorkspaceClosedHow
-	(*FoundWorkspaceClosedHowClosed)(nil),       // 24: agentrepl.v1.FoundWorkspaceClosedHowClosed
-	(*FoundWorkspaceClosedHowKilled)(nil),       // 25: agentrepl.v1.FoundWorkspaceClosedHowKilled
-	(*FoundWorkspaceClosedHowFolded)(nil),       // 26: agentrepl.v1.FoundWorkspaceClosedHowFolded
-	(*FoundWorkspaceClosedHowUnrecorded)(nil),   // 27: agentrepl.v1.FoundWorkspaceClosedHowUnrecorded
-	(*FoundWorkspaceClosedHowNuked)(nil),        // 28: agentrepl.v1.FoundWorkspaceClosedHowNuked
-	(*FoundWorkspaceStandingLanded)(nil),        // 29: agentrepl.v1.FoundWorkspaceStandingLanded
-	(*FindWorkspacesError)(nil),                 // 30: agentrepl.v1.FindWorkspacesError
-	(*FindWorkspacesUnknownRepository)(nil),     // 31: agentrepl.v1.FindWorkspacesUnknownRepository
-	(*FindWorkspacesUnknownCreator)(nil),        // 32: agentrepl.v1.FindWorkspacesUnknownCreator
-	(*FindWorkspacesUnknownCaller)(nil),         // 33: agentrepl.v1.FindWorkspacesUnknownCaller
-	(*FindWorkspacesUnknownLoginWorkspace)(nil), // 34: agentrepl.v1.FindWorkspacesUnknownLoginWorkspace
-	(*FindWorkspacesUnknownParent)(nil),         // 35: agentrepl.v1.FindWorkspacesUnknownParent
-	(*FindWorkspacesUnknownLoginRoot)(nil),      // 36: agentrepl.v1.FindWorkspacesUnknownLoginRoot
-	(*v1.RepositoryRef)(nil),                    // 37: workspace.v1.RepositoryRef
-	(*v1.WorkspaceRef)(nil),                     // 38: workspace.v1.WorkspaceRef
+	(*FindWorkspacesRequest)(nil),                // 0: agentrepl.v1.FindWorkspacesRequest
+	(*FindWorkspacesLogin)(nil),                  // 1: agentrepl.v1.FindWorkspacesLogin
+	(*FindWorkspacesOnRoster)(nil),               // 2: agentrepl.v1.FindWorkspacesOnRoster
+	(*FindWorkspacesTurnWindow)(nil),             // 3: agentrepl.v1.FindWorkspacesTurnWindow
+	(*FindWorkspacesWindow)(nil),                 // 4: agentrepl.v1.FindWorkspacesWindow
+	(*FindWorkspacesStanding)(nil),               // 5: agentrepl.v1.FindWorkspacesStanding
+	(*FindWorkspacesStandingOpen)(nil),           // 6: agentrepl.v1.FindWorkspacesStandingOpen
+	(*FindWorkspacesStandingFinished)(nil),       // 7: agentrepl.v1.FindWorkspacesStandingFinished
+	(*FindWorkspacesStandingLanded)(nil),         // 8: agentrepl.v1.FindWorkspacesStandingLanded
+	(*FindWorkspacesResponse)(nil),               // 9: agentrepl.v1.FindWorkspacesResponse
+	(*FindWorkspacesSuccess)(nil),                // 10: agentrepl.v1.FindWorkspacesSuccess
+	(*FindWorkspacesSuccessComplete)(nil),        // 11: agentrepl.v1.FindWorkspacesSuccessComplete
+	(*FindWorkspacesSuccessPartial)(nil),         // 12: agentrepl.v1.FindWorkspacesSuccessPartial
+	(*FoundWorkspace)(nil),                       // 13: agentrepl.v1.FoundWorkspace
+	(*FoundWorkspaceRoster)(nil),                 // 14: agentrepl.v1.FoundWorkspaceRoster
+	(*FoundWorkspaceRosterSection)(nil),          // 15: agentrepl.v1.FoundWorkspaceRosterSection
+	(*FoundWorkspaceRosterSectionOpen)(nil),      // 16: agentrepl.v1.FoundWorkspaceRosterSectionOpen
+	(*FoundWorkspaceRosterSectionBacklog)(nil),   // 17: agentrepl.v1.FoundWorkspaceRosterSectionBacklog
+	(*FoundWorkspaceRosterSectionMerged)(nil),    // 18: agentrepl.v1.FoundWorkspaceRosterSectionMerged
+	(*FoundWorkspaceRosterStatus)(nil),           // 19: agentrepl.v1.FoundWorkspaceRosterStatus
+	(*FoundWorkspaceStanding)(nil),               // 20: agentrepl.v1.FoundWorkspaceStanding
+	(*FoundWorkspaceStandingOpen)(nil),           // 21: agentrepl.v1.FoundWorkspaceStandingOpen
+	(*FoundWorkspaceStandingFinished)(nil),       // 22: agentrepl.v1.FoundWorkspaceStandingFinished
+	(*FoundWorkspaceFinishOutcome)(nil),          // 23: agentrepl.v1.FoundWorkspaceFinishOutcome
+	(*FoundWorkspaceFinishOutcomeDelivered)(nil), // 24: agentrepl.v1.FoundWorkspaceFinishOutcomeDelivered
+	(*FoundWorkspaceFinishOutcomeAbandoned)(nil), // 25: agentrepl.v1.FoundWorkspaceFinishOutcomeAbandoned
+	(*FoundWorkspaceFinishOutcomeFolded)(nil),    // 26: agentrepl.v1.FoundWorkspaceFinishOutcomeFolded
+	(*FoundWorkspaceStandingLanded)(nil),         // 27: agentrepl.v1.FoundWorkspaceStandingLanded
+	(*FindWorkspacesError)(nil),                  // 28: agentrepl.v1.FindWorkspacesError
+	(*FindWorkspacesUnknownRepository)(nil),      // 29: agentrepl.v1.FindWorkspacesUnknownRepository
+	(*FindWorkspacesUnknownCreator)(nil),         // 30: agentrepl.v1.FindWorkspacesUnknownCreator
+	(*FindWorkspacesUnknownCaller)(nil),          // 31: agentrepl.v1.FindWorkspacesUnknownCaller
+	(*FindWorkspacesUnknownLoginWorkspace)(nil),  // 32: agentrepl.v1.FindWorkspacesUnknownLoginWorkspace
+	(*FindWorkspacesUnknownParent)(nil),          // 33: agentrepl.v1.FindWorkspacesUnknownParent
+	(*FindWorkspacesUnknownLoginRoot)(nil),       // 34: agentrepl.v1.FindWorkspacesUnknownLoginRoot
+	(*v1.RepositoryRef)(nil),                     // 35: workspace.v1.RepositoryRef
+	(*v1.WorkspaceRef)(nil),                      // 36: workspace.v1.WorkspaceRef
 }
 var file_agentrepl_v1_endpoint_find_workspaces_proto_depIdxs = []int32{
-	37, // 0: agentrepl.v1.FindWorkspacesRequest.repository:type_name -> workspace.v1.RepositoryRef
+	35, // 0: agentrepl.v1.FindWorkspacesRequest.repository:type_name -> workspace.v1.RepositoryRef
 	4,  // 1: agentrepl.v1.FindWorkspacesRequest.window:type_name -> agentrepl.v1.FindWorkspacesWindow
 	5,  // 2: agentrepl.v1.FindWorkspacesRequest.standing:type_name -> agentrepl.v1.FindWorkspacesStanding
-	38, // 3: agentrepl.v1.FindWorkspacesRequest.created_by:type_name -> workspace.v1.WorkspaceRef
+	36, // 3: agentrepl.v1.FindWorkspacesRequest.created_by:type_name -> workspace.v1.WorkspaceRef
 	2,  // 4: agentrepl.v1.FindWorkspacesRequest.on_roster:type_name -> agentrepl.v1.FindWorkspacesOnRoster
-	38, // 5: agentrepl.v1.FindWorkspacesRequest.caller:type_name -> workspace.v1.WorkspaceRef
+	36, // 5: agentrepl.v1.FindWorkspacesRequest.caller:type_name -> workspace.v1.WorkspaceRef
 	1,  // 6: agentrepl.v1.FindWorkspacesRequest.login:type_name -> agentrepl.v1.FindWorkspacesLogin
 	3,  // 7: agentrepl.v1.FindWorkspacesRequest.turned:type_name -> agentrepl.v1.FindWorkspacesTurnWindow
-	38, // 8: agentrepl.v1.FindWorkspacesRequest.parent:type_name -> workspace.v1.WorkspaceRef
-	38, // 9: agentrepl.v1.FindWorkspacesLogin.of_workspace:type_name -> workspace.v1.WorkspaceRef
+	36, // 8: agentrepl.v1.FindWorkspacesRequest.parent:type_name -> workspace.v1.WorkspaceRef
+	36, // 9: agentrepl.v1.FindWorkspacesLogin.of_workspace:type_name -> workspace.v1.WorkspaceRef
 	6,  // 10: agentrepl.v1.FindWorkspacesStanding.open:type_name -> agentrepl.v1.FindWorkspacesStandingOpen
-	7,  // 11: agentrepl.v1.FindWorkspacesStanding.closed:type_name -> agentrepl.v1.FindWorkspacesStandingClosed
+	7,  // 11: agentrepl.v1.FindWorkspacesStanding.finished:type_name -> agentrepl.v1.FindWorkspacesStandingFinished
 	8,  // 12: agentrepl.v1.FindWorkspacesStanding.landed:type_name -> agentrepl.v1.FindWorkspacesStandingLanded
 	10, // 13: agentrepl.v1.FindWorkspacesResponse.success:type_name -> agentrepl.v1.FindWorkspacesSuccess
-	30, // 14: agentrepl.v1.FindWorkspacesResponse.error:type_name -> agentrepl.v1.FindWorkspacesError
+	28, // 14: agentrepl.v1.FindWorkspacesResponse.error:type_name -> agentrepl.v1.FindWorkspacesError
 	11, // 15: agentrepl.v1.FindWorkspacesSuccess.complete:type_name -> agentrepl.v1.FindWorkspacesSuccessComplete
 	12, // 16: agentrepl.v1.FindWorkspacesSuccess.partial:type_name -> agentrepl.v1.FindWorkspacesSuccessPartial
 	13, // 17: agentrepl.v1.FindWorkspacesSuccessComplete.workspaces:type_name -> agentrepl.v1.FoundWorkspace
 	13, // 18: agentrepl.v1.FindWorkspacesSuccessPartial.workspaces:type_name -> agentrepl.v1.FoundWorkspace
-	38, // 19: agentrepl.v1.FoundWorkspace.workspace:type_name -> workspace.v1.WorkspaceRef
-	37, // 20: agentrepl.v1.FoundWorkspace.repository:type_name -> workspace.v1.RepositoryRef
+	36, // 19: agentrepl.v1.FoundWorkspace.workspace:type_name -> workspace.v1.WorkspaceRef
+	35, // 20: agentrepl.v1.FoundWorkspace.repository:type_name -> workspace.v1.RepositoryRef
 	20, // 21: agentrepl.v1.FoundWorkspace.standing:type_name -> agentrepl.v1.FoundWorkspaceStanding
-	38, // 22: agentrepl.v1.FoundWorkspace.created_by:type_name -> workspace.v1.WorkspaceRef
-	38, // 23: agentrepl.v1.FoundWorkspace.parent:type_name -> workspace.v1.WorkspaceRef
+	36, // 22: agentrepl.v1.FoundWorkspace.created_by:type_name -> workspace.v1.WorkspaceRef
+	36, // 23: agentrepl.v1.FoundWorkspace.parent:type_name -> workspace.v1.WorkspaceRef
 	14, // 24: agentrepl.v1.FoundWorkspace.roster:type_name -> agentrepl.v1.FoundWorkspaceRoster
 	15, // 25: agentrepl.v1.FoundWorkspaceRoster.section:type_name -> agentrepl.v1.FoundWorkspaceRosterSection
 	19, // 26: agentrepl.v1.FoundWorkspaceRoster.status:type_name -> agentrepl.v1.FoundWorkspaceRosterStatus
@@ -2701,26 +2586,24 @@ var file_agentrepl_v1_endpoint_find_workspaces_proto_depIdxs = []int32{
 	17, // 28: agentrepl.v1.FoundWorkspaceRosterSection.backlog:type_name -> agentrepl.v1.FoundWorkspaceRosterSectionBacklog
 	18, // 29: agentrepl.v1.FoundWorkspaceRosterSection.merged:type_name -> agentrepl.v1.FoundWorkspaceRosterSectionMerged
 	21, // 30: agentrepl.v1.FoundWorkspaceStanding.open:type_name -> agentrepl.v1.FoundWorkspaceStandingOpen
-	22, // 31: agentrepl.v1.FoundWorkspaceStanding.closed:type_name -> agentrepl.v1.FoundWorkspaceStandingClosed
-	29, // 32: agentrepl.v1.FoundWorkspaceStanding.landed:type_name -> agentrepl.v1.FoundWorkspaceStandingLanded
-	23, // 33: agentrepl.v1.FoundWorkspaceStandingClosed.how:type_name -> agentrepl.v1.FoundWorkspaceClosedHow
-	24, // 34: agentrepl.v1.FoundWorkspaceClosedHow.closed:type_name -> agentrepl.v1.FoundWorkspaceClosedHowClosed
-	25, // 35: agentrepl.v1.FoundWorkspaceClosedHow.killed:type_name -> agentrepl.v1.FoundWorkspaceClosedHowKilled
-	26, // 36: agentrepl.v1.FoundWorkspaceClosedHow.folded:type_name -> agentrepl.v1.FoundWorkspaceClosedHowFolded
-	27, // 37: agentrepl.v1.FoundWorkspaceClosedHow.unrecorded:type_name -> agentrepl.v1.FoundWorkspaceClosedHowUnrecorded
-	28, // 38: agentrepl.v1.FoundWorkspaceClosedHow.nuked:type_name -> agentrepl.v1.FoundWorkspaceClosedHowNuked
-	38, // 39: agentrepl.v1.FoundWorkspaceClosedHowFolded.into:type_name -> workspace.v1.WorkspaceRef
-	31, // 40: agentrepl.v1.FindWorkspacesError.unknown_repository:type_name -> agentrepl.v1.FindWorkspacesUnknownRepository
-	32, // 41: agentrepl.v1.FindWorkspacesError.unknown_creator:type_name -> agentrepl.v1.FindWorkspacesUnknownCreator
-	33, // 42: agentrepl.v1.FindWorkspacesError.unknown_caller:type_name -> agentrepl.v1.FindWorkspacesUnknownCaller
-	34, // 43: agentrepl.v1.FindWorkspacesError.unknown_login_workspace:type_name -> agentrepl.v1.FindWorkspacesUnknownLoginWorkspace
-	36, // 44: agentrepl.v1.FindWorkspacesError.unknown_login_root:type_name -> agentrepl.v1.FindWorkspacesUnknownLoginRoot
-	35, // 45: agentrepl.v1.FindWorkspacesError.unknown_parent:type_name -> agentrepl.v1.FindWorkspacesUnknownParent
-	46, // [46:46] is the sub-list for method output_type
-	46, // [46:46] is the sub-list for method input_type
-	46, // [46:46] is the sub-list for extension type_name
-	46, // [46:46] is the sub-list for extension extendee
-	0,  // [0:46] is the sub-list for field type_name
+	22, // 31: agentrepl.v1.FoundWorkspaceStanding.finished:type_name -> agentrepl.v1.FoundWorkspaceStandingFinished
+	27, // 32: agentrepl.v1.FoundWorkspaceStanding.landed:type_name -> agentrepl.v1.FoundWorkspaceStandingLanded
+	23, // 33: agentrepl.v1.FoundWorkspaceStandingFinished.outcome:type_name -> agentrepl.v1.FoundWorkspaceFinishOutcome
+	24, // 34: agentrepl.v1.FoundWorkspaceFinishOutcome.delivered:type_name -> agentrepl.v1.FoundWorkspaceFinishOutcomeDelivered
+	25, // 35: agentrepl.v1.FoundWorkspaceFinishOutcome.abandoned:type_name -> agentrepl.v1.FoundWorkspaceFinishOutcomeAbandoned
+	26, // 36: agentrepl.v1.FoundWorkspaceFinishOutcome.folded:type_name -> agentrepl.v1.FoundWorkspaceFinishOutcomeFolded
+	36, // 37: agentrepl.v1.FoundWorkspaceFinishOutcomeFolded.into:type_name -> workspace.v1.WorkspaceRef
+	29, // 38: agentrepl.v1.FindWorkspacesError.unknown_repository:type_name -> agentrepl.v1.FindWorkspacesUnknownRepository
+	30, // 39: agentrepl.v1.FindWorkspacesError.unknown_creator:type_name -> agentrepl.v1.FindWorkspacesUnknownCreator
+	31, // 40: agentrepl.v1.FindWorkspacesError.unknown_caller:type_name -> agentrepl.v1.FindWorkspacesUnknownCaller
+	32, // 41: agentrepl.v1.FindWorkspacesError.unknown_login_workspace:type_name -> agentrepl.v1.FindWorkspacesUnknownLoginWorkspace
+	34, // 42: agentrepl.v1.FindWorkspacesError.unknown_login_root:type_name -> agentrepl.v1.FindWorkspacesUnknownLoginRoot
+	33, // 43: agentrepl.v1.FindWorkspacesError.unknown_parent:type_name -> agentrepl.v1.FindWorkspacesUnknownParent
+	44, // [44:44] is the sub-list for method output_type
+	44, // [44:44] is the sub-list for method input_type
+	44, // [44:44] is the sub-list for extension type_name
+	44, // [44:44] is the sub-list for extension extendee
+	0,  // [0:44] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_find_workspaces_proto_init() }
@@ -2737,7 +2620,7 @@ func file_agentrepl_v1_endpoint_find_workspaces_proto_init() {
 	file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[4].OneofWrappers = []any{}
 	file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[5].OneofWrappers = []any{
 		(*FindWorkspacesStanding_Open)(nil),
-		(*FindWorkspacesStanding_Closed)(nil),
+		(*FindWorkspacesStanding_Finished)(nil),
 		(*FindWorkspacesStanding_Landed)(nil),
 	}
 	file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[9].OneofWrappers = []any{
@@ -2756,19 +2639,17 @@ func file_agentrepl_v1_endpoint_find_workspaces_proto_init() {
 	}
 	file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[20].OneofWrappers = []any{
 		(*FoundWorkspaceStanding_Open)(nil),
-		(*FoundWorkspaceStanding_Closed)(nil),
+		(*FoundWorkspaceStanding_Finished)(nil),
 		(*FoundWorkspaceStanding_Landed)(nil),
 	}
 	file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[22].OneofWrappers = []any{}
 	file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[23].OneofWrappers = []any{
-		(*FoundWorkspaceClosedHow_Closed)(nil),
-		(*FoundWorkspaceClosedHow_Killed)(nil),
-		(*FoundWorkspaceClosedHow_Folded)(nil),
-		(*FoundWorkspaceClosedHow_Unrecorded)(nil),
-		(*FoundWorkspaceClosedHow_Nuked)(nil),
+		(*FoundWorkspaceFinishOutcome_Delivered)(nil),
+		(*FoundWorkspaceFinishOutcome_Abandoned)(nil),
+		(*FoundWorkspaceFinishOutcome_Folded)(nil),
 	}
 	file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[26].OneofWrappers = []any{}
-	file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[30].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_find_workspaces_proto_msgTypes[28].OneofWrappers = []any{
 		(*FindWorkspacesError_UnknownRepository)(nil),
 		(*FindWorkspacesError_UnknownCreator)(nil),
 		(*FindWorkspacesError_UnknownCaller)(nil),
@@ -2782,7 +2663,7 @@ func file_agentrepl_v1_endpoint_find_workspaces_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_endpoint_find_workspaces_proto_rawDesc), len(file_agentrepl_v1_endpoint_find_workspaces_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   37,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

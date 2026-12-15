@@ -747,12 +747,12 @@ func TestTheColorAssignmentsFollowTheOwnersColorMeaningsWithNothingParked(t *tes
 // so the one exception there was (`blocked · api_retrying`) is gone. Two are
 // declared today: `agent_repl_fault · turn_died` (owner ruling, 2026-10-06),
 // whose fault stands until the next turn starts, so a closed composer would
-// make it permanent; and `closing · waiting`, a standing close request, which
+// make it permanent; and `finishing · waiting`, a standing close request, which
 // a prompt the user sends withdraws.
 func TestTheDeclaredComposerOpenSubstatuses(t *testing.T) {
 	// Arrange.
 	c := loadColors(t)
-	want := map[string][]string{"agent_repl_fault": {"turn_died"}, "closing": {"waiting"}}
+	want := map[string][]string{"agent_repl_fault": {"turn_died"}, "finishing": {"waiting"}}
 
 	// Act.
 	got := c.ComposerOpenSubstatuses

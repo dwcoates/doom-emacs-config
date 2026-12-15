@@ -3312,7 +3312,7 @@ type TopbarTitleChildMenuItemBadge struct {
 	// Types that are valid to be assigned to Standing:
 	//
 	//	*TopbarTitleChildMenuItemBadge_Merged
-	//	*TopbarTitleChildMenuItemBadge_Closed
+	//	*TopbarTitleChildMenuItemBadge_Finished
 	Standing      isTopbarTitleChildMenuItemBadge_Standing `protobuf_oneof:"standing"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3364,10 +3364,10 @@ func (x *TopbarTitleChildMenuItemBadge) GetMerged() *TopbarTitleChildMenuItemBad
 	return nil
 }
 
-func (x *TopbarTitleChildMenuItemBadge) GetClosed() *TopbarTitleChildMenuItemBadgeClosed {
+func (x *TopbarTitleChildMenuItemBadge) GetFinished() *TopbarTitleChildMenuItemBadgeFinished {
 	if x != nil {
-		if x, ok := x.Standing.(*TopbarTitleChildMenuItemBadge_Closed); ok {
-			return x.Closed
+		if x, ok := x.Standing.(*TopbarTitleChildMenuItemBadge_Finished); ok {
+			return x.Finished
 		}
 	}
 	return nil
@@ -3382,14 +3382,14 @@ type TopbarTitleChildMenuItemBadge_Merged struct {
 	Merged *TopbarTitleChildMenuItemBadgeMerged `protobuf:"bytes,1,opt,name=merged,proto3,oneof"`
 }
 
-type TopbarTitleChildMenuItemBadge_Closed struct {
-	// The child closed without landing: "closed", in the muted grey.
-	Closed *TopbarTitleChildMenuItemBadgeClosed `protobuf:"bytes,2,opt,name=closed,proto3,oneof"`
+type TopbarTitleChildMenuItemBadge_Finished struct {
+	// The child finished without landing: "finished", in the muted grey.
+	Finished *TopbarTitleChildMenuItemBadgeFinished `protobuf:"bytes,2,opt,name=finished,proto3,oneof"`
 }
 
 func (*TopbarTitleChildMenuItemBadge_Merged) isTopbarTitleChildMenuItemBadge_Standing() {}
 
-func (*TopbarTitleChildMenuItemBadge_Closed) isTopbarTitleChildMenuItemBadge_Standing() {}
+func (*TopbarTitleChildMenuItemBadge_Finished) isTopbarTitleChildMenuItemBadge_Standing() {}
 
 // The child landed.
 type TopbarTitleChildMenuItemBadgeMerged struct {
@@ -3428,27 +3428,27 @@ func (*TopbarTitleChildMenuItemBadgeMerged) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{51}
 }
 
-// The child closed without landing.
-type TopbarTitleChildMenuItemBadgeClosed struct {
+// The child finished without landing.
+type TopbarTitleChildMenuItemBadgeFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *TopbarTitleChildMenuItemBadgeClosed) Reset() {
-	*x = TopbarTitleChildMenuItemBadgeClosed{}
+func (x *TopbarTitleChildMenuItemBadgeFinished) Reset() {
+	*x = TopbarTitleChildMenuItemBadgeFinished{}
 	mi := &file_frontend_v1_topbar_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *TopbarTitleChildMenuItemBadgeClosed) String() string {
+func (x *TopbarTitleChildMenuItemBadgeFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*TopbarTitleChildMenuItemBadgeClosed) ProtoMessage() {}
+func (*TopbarTitleChildMenuItemBadgeFinished) ProtoMessage() {}
 
-func (x *TopbarTitleChildMenuItemBadgeClosed) ProtoReflect() protoreflect.Message {
+func (x *TopbarTitleChildMenuItemBadgeFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_frontend_v1_topbar_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -3460,8 +3460,8 @@ func (x *TopbarTitleChildMenuItemBadgeClosed) ProtoReflect() protoreflect.Messag
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use TopbarTitleChildMenuItemBadgeClosed.ProtoReflect.Descriptor instead.
-func (*TopbarTitleChildMenuItemBadgeClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use TopbarTitleChildMenuItemBadgeFinished.ProtoReflect.Descriptor instead.
+func (*TopbarTitleChildMenuItemBadgeFinished) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{52}
 }
 
@@ -5169,14 +5169,14 @@ const file_frontend_v1_topbar_proto_rawDesc = "" +
 	"\x1dTopbarTitleChildMenuItemTitle\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\"2\n" +
 	"\x1cTopbarTitleChildMenuItemName\x12\x12\n" +
-	"\x04text\x18\x01 \x01(\tR\x04text\"\xc3\x01\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\"\xc9\x01\n" +
 	"\x1dTopbarTitleChildMenuItemBadge\x12J\n" +
-	"\x06merged\x18\x01 \x01(\v20.frontend.v1.TopbarTitleChildMenuItemBadgeMergedH\x00R\x06merged\x12J\n" +
-	"\x06closed\x18\x02 \x01(\v20.frontend.v1.TopbarTitleChildMenuItemBadgeClosedH\x00R\x06closedB\n" +
+	"\x06merged\x18\x01 \x01(\v20.frontend.v1.TopbarTitleChildMenuItemBadgeMergedH\x00R\x06merged\x12P\n" +
+	"\bfinished\x18\x02 \x01(\v22.frontend.v1.TopbarTitleChildMenuItemBadgeFinishedH\x00R\bfinishedB\n" +
 	"\n" +
 	"\bstanding\"%\n" +
-	"#TopbarTitleChildMenuItemBadgeMerged\"%\n" +
-	"#TopbarTitleChildMenuItemBadgeClosed\"T\n" +
+	"#TopbarTitleChildMenuItemBadgeMerged\"'\n" +
+	"%TopbarTitleChildMenuItemBadgeFinished\"T\n" +
 	"\x1eTopbarTitleChildMenuItemSelect\x122\n" +
 	"\x06target\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\x06target\",\n" +
 	"\x16TopbarTitleDescription\x12\x12\n" +
@@ -5336,7 +5336,7 @@ var file_frontend_v1_topbar_proto_goTypes = []any{
 	(*TopbarTitleChildMenuItemName)(nil),                      // 50: frontend.v1.TopbarTitleChildMenuItemName
 	(*TopbarTitleChildMenuItemBadge)(nil),                     // 51: frontend.v1.TopbarTitleChildMenuItemBadge
 	(*TopbarTitleChildMenuItemBadgeMerged)(nil),               // 52: frontend.v1.TopbarTitleChildMenuItemBadgeMerged
-	(*TopbarTitleChildMenuItemBadgeClosed)(nil),               // 53: frontend.v1.TopbarTitleChildMenuItemBadgeClosed
+	(*TopbarTitleChildMenuItemBadgeFinished)(nil),             // 53: frontend.v1.TopbarTitleChildMenuItemBadgeFinished
 	(*TopbarTitleChildMenuItemSelect)(nil),                    // 54: frontend.v1.TopbarTitleChildMenuItemSelect
 	(*TopbarTitleDescription)(nil),                            // 55: frontend.v1.TopbarTitleDescription
 	(*TopbarWorkspaceNameLinks)(nil),                          // 56: frontend.v1.TopbarWorkspaceNameLinks
@@ -5435,7 +5435,7 @@ var file_frontend_v1_topbar_proto_depIdxs = []int32{
 	51, // 62: frontend.v1.TopbarTitleChildMenuItem.badge:type_name -> frontend.v1.TopbarTitleChildMenuItemBadge
 	54, // 63: frontend.v1.TopbarTitleChildMenuItem.select:type_name -> frontend.v1.TopbarTitleChildMenuItemSelect
 	52, // 64: frontend.v1.TopbarTitleChildMenuItemBadge.merged:type_name -> frontend.v1.TopbarTitleChildMenuItemBadgeMerged
-	53, // 65: frontend.v1.TopbarTitleChildMenuItemBadge.closed:type_name -> frontend.v1.TopbarTitleChildMenuItemBadgeClosed
+	53, // 65: frontend.v1.TopbarTitleChildMenuItemBadge.finished:type_name -> frontend.v1.TopbarTitleChildMenuItemBadgeFinished
 	80, // 66: frontend.v1.TopbarTitleChildMenuItemSelect.target:type_name -> workspace.v1.WorkspaceRef
 	57, // 67: frontend.v1.TopbarWorkspaceNameLinks.menu:type_name -> frontend.v1.TopbarWorkspaceNameLinkMenu
 	58, // 68: frontend.v1.TopbarWorkspaceNameLinkMenu.items:type_name -> frontend.v1.TopbarWorkspaceNameLinkMenuItem
@@ -5520,7 +5520,7 @@ func file_frontend_v1_topbar_proto_init() {
 	file_frontend_v1_topbar_proto_msgTypes[47].OneofWrappers = []any{}
 	file_frontend_v1_topbar_proto_msgTypes[50].OneofWrappers = []any{
 		(*TopbarTitleChildMenuItemBadge_Merged)(nil),
-		(*TopbarTitleChildMenuItemBadge_Closed)(nil),
+		(*TopbarTitleChildMenuItemBadge_Finished)(nil),
 	}
 	file_frontend_v1_topbar_proto_msgTypes[55].OneofWrappers = []any{
 		(*TopbarWorkspaceNameLinks_Menu)(nil),

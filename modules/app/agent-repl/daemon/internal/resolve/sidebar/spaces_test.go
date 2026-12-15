@@ -296,7 +296,7 @@ func TestARepositoryLeadIsDrawnAsItsHeaderWhateverItsOwnState(t *testing.T) {
 		mark func(ws *wsm.Workspace)
 	}{
 		{name: "backlogged", mark: func(ws *wsm.Workspace) { ws.Backlogged = true }},
-		{name: "closed", mark: func(ws *wsm.Workspace) { ws.Closed = true }},
+		{name: "closed", mark: func(ws *wsm.Workspace) { ws.Finished = true }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -316,7 +316,7 @@ func TestARepositoryLeadIsDrawnAsItsHeaderWhateverItsOwnState(t *testing.T) {
 			if rowFor(backlogRows(push.GetWorkspaces()), "w-lead") != nil {
 				t.Fatal("the lead is listed in the backlog too")
 			}
-			if rowFor(rosterwalk.ClosedRows(push.GetClosed()), "w-lead") != nil {
+			if rowFor(rosterwalk.ClosedRows(push.GetFinished()), "w-lead") != nil {
 				t.Fatal("the lead is listed in the closed stream too")
 			}
 		})

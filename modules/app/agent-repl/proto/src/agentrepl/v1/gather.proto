@@ -59,8 +59,8 @@ message GatherRefusal {
     // have is `closed` instead, and one several open workspaces have is
     // `ambiguous_name`.
     GatherRefusalUnknownWorkspace unknown_workspace = 1;
-    // The workspace is closed: it runs no session to answer.
-    GatherRefusalClosed closed = 2;
+    // The workspace is finished: it runs no session to answer.
+    GatherRefusalFinished finished = 2;
     // The name is the caller's own: a workspace never gathers from itself.
     GatherRefusalIsCaller is_caller = 3;
     // A question or a permission ask waits on the user, so the prompt would
@@ -84,8 +84,8 @@ message GatherRefusalAmbiguousName {
   // Each open workspace with the name, so the caller can tell them apart.
   repeated workspace.v1.WorkspaceRef workspaces = 1;
 }
-// The workspace is closed. No fields.
-message GatherRefusalClosed {}
+// The workspace is finished. No fields.
+message GatherRefusalFinished {}
 // The target is the caller. No fields.
 message GatherRefusalIsCaller {}
 // An ask waits on the user. No fields: `workspace status` names it.
@@ -103,9 +103,9 @@ message GatherResolvedTarget {
   oneof resolution {
     // The turn the prompt went into ended on a final response.
     GatherResolvedTargetAnswered answered = 3;
-    // The workspace closed, or was forgotten, before it answered. It never
+    // The workspace finished, or was forgotten, before it answered. It never
     // answers after.
-    GatherResolvedTargetClosed closed = 4;
+    GatherResolvedTargetFinished finished = 4;
   }
 }
 // The target's answer.
@@ -113,8 +113,8 @@ message GatherResolvedTargetAnswered {
   // The final response's text, in markdown, exactly as the feed settled it.
   string text = 1;
 }
-// The target closed unanswered. No fields.
-message GatherResolvedTargetClosed {}
+// The target finished unanswered. No fields.
+message GatherResolvedTargetFinished {}
 
 // A target that has not resolved, with why, as it stands when the notice or
 // the status read was made.

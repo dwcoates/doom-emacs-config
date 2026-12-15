@@ -1,6 +1,6 @@
 ---
 name: agent-repl-merge-queue
-description: 'Land work through the agent-repl merge queue, the ONLY way into master in this repository, and control the queue. A merge is one of two kinds. Finishing THIS WORKSPACE (`workspace finished here`) deploys its own branch as its repository''s `.agent-repl/lifecycle.yaml` says (for agent-repl: landed where its landing target says, then the runtime rolled out), in place once the current turn ends, holding the feed, and closes this workspace once the deploy succeeds (a failure leaves it open and is reported back). A LANDING CHILD (`workspace create -relationship child -one-shot -source-branch BRANCH`) lands a NAMED BRANCH (one cut by hand, or any workspace''s, whoever owns it), or this workspace''s own branch while it stays open, in a visible one-shot child cut from that branch while this workspace keeps working, optionally closing another workspace, removing the branch''s worktree, compacting this workspace or profiling the merge gate once it lands; its landing reaches this workspace as one line. Any merge may go to the FRONT of the queue (a hotfix), and a merge that must run before the one ALREADY RUNNING commandeers its spot. A deploy onto a versioned repository''s main branch (agent-repl''s master) names how it moves the version (minor or patch) and its changelog line. Also reads the queue''s status, prints its plain-text summary for reading on a phone, takes a merge off it, puts a merge that left the queue without landing back in line as itself (requeue), discards one, moves a waiting merge up, down, or to any place in one call (front, back, behind a merge, or an index), pauses, hard-stops or resumes a queue, and subscribes this workspace to a queue''s depletion, pause and resume (following one workspace''s merge is `workspace subscribe`, `/agent-repl-workspaces`). Use whenever work is finished and must reach master or a parent workspace, whenever a tangential fix or an attempt to test on master should land while work goes on, whenever you would otherwise run git merge, commit, cherry-pick or push onto master, whenever a queued merge must be removed or moved, a merge that failed or was evicted must go back in line or be discarded, or the queue paused, hard-stopped, resumed or followed. Holding a repository''s deploys is /agent-repl-runtime''s.'
+description: 'Land work through the agent-repl merge queue, the ONLY way into master in this repository, and control the queue. A merge is one of two kinds. Finishing THIS WORKSPACE (`workspace finished here`) deploys its own branch as its repository''s `.agent-repl/lifecycle.yaml` says (for agent-repl: landed where its landing target says, then the runtime rolled out), in place once the current turn ends, holding the feed, and finishes this workspace as landed once the deploy succeeds, removing its worktree and keeping its branch (a failure leaves it open and is reported back). A LANDING CHILD (`workspace create -relationship child -one-shot -source-branch BRANCH`) lands a NAMED BRANCH (one cut by hand, or any workspace''s, whoever owns it), or this workspace''s own branch while it stays open, in a visible one-shot child cut from that branch while this workspace keeps working, optionally finishing another workspace, removing the branch''s worktree, compacting this workspace or profiling the merge gate once it lands; its landing reaches this workspace as one line. Any merge may go to the FRONT of the queue (a hotfix), and a merge that must run before the one ALREADY RUNNING commandeers its spot. A deploy onto a versioned repository''s main branch (agent-repl''s master) names how it moves the version (minor or patch) and its changelog line. Also reads the queue''s status, prints its plain-text summary for reading on a phone, takes a merge off it, puts a merge that left the queue without landing back in line as itself (requeue), discards one, moves a waiting merge up, down, or to any place in one call (front, back, behind a merge, or an index), pauses, hard-stops or resumes a queue, and subscribes this workspace to a queue''s depletion, pause and resume (following one workspace''s merge is `workspace subscribe`, `/agent-repl-workspaces`). Use whenever work is finished and must reach master or a parent workspace, whenever a tangential fix or an attempt to test on master should land while work goes on, whenever you would otherwise run git merge, commit, cherry-pick or push onto master, whenever a queued merge must be removed or moved, a merge that failed or was evicted must go back in line or be discarded, or the queue paused, hard-stopped, resumed or followed. Holding a repository''s deploys is /agent-repl-runtime''s.'
 argument-hint: "here [front] [minor|patch <changelog-line>] | land-child <branch> ... | status | summary [-repository here|DIR|-all] [-window AGE] | dequeue | requeue | discard | move-up | move-down | move | pause [-hard] [-to-land] | resume | subscribe | unsubscribe"
 allowed-tools: Bash(~/.claude/skills/agent-repl-merge-queue/agent-repld:*)
 ---
@@ -52,7 +52,7 @@ Before a landing child:
 
 - The branch holds exactly the work to land, committed, with its tests passed.
 - Any existing branch may be landed, whichever workspace owns it, open or
-  closed; who owns it is never a refusal. To land THIS workspace's own work,
+  finished; who owns it is never a refusal. To land THIS workspace's own work,
   finish the workspace (`workspace finished here`) unless it must land while
   this workspace keeps working.
 - The child works on a NEW branch cut at the branch's tip when it is created;
@@ -93,7 +93,7 @@ Either kind (a landing child's placement and version go on its own
 
 ## 1. Request it
 
-- Finish this workspace: `workspace finished here -placement back|front
+- Finish this workspace (outcome `landed`, the default; `-outcome delivered` and `abandoned` land nothing and take none of these flags): `workspace finished here -placement back|front
   [-version-part ... -changelog-line ...]`.
 - Landing child: `workspace create -repository here -relationship child
   -parent here -lands-into main -source-branch BRANCH -context fork -fork here
@@ -104,8 +104,8 @@ Either kind (a landing child's placement and version go on its own
   - The child is drawn in this workspace's feed as a bubble (its name opens
     it, with its short and long summary, bordered in its status color while
     open) and listed in the footer's children panel while open, then in the
-    topbar summary's click menu once merged or closed. A child acknowledged
-    merged is closed.
+    topbar summary's click menu once merged or finished. A child acknowledged
+    merged is finished.
 - Refused: report the printed arm verbatim and STOP.
 
 ## 2. End the turn
@@ -262,9 +262,9 @@ Either kind (a landing child's placement and version go on its own
     compaction of the whole conversation with Haiku, keeping the prompts held
     at the gate. The merge resumes at its place once the session is up.
   - Refusals: `unknown_merge`, `still_queued`, `branch_gone`,
-    `already_landed`, `workspace_closed`, `placement_behind_not_in_line`,
+    `already_landed`, `workspace_finished`, `placement_behind_not_in_line`,
     `not_in_catalog`.
-- `merge-queue discard MERGE|here` ends a request off the queue, closing no
+- `merge-queue discard MERGE|here` ends a request off the queue, finishing no
   workspace. No branch is ever deleted. A merge still in line is refused
   `still_queued` (dequeue first).
 - `workspace finished` answers at once: the
@@ -325,7 +325,7 @@ Either kind (a landing child's placement and version go on its own
   one short line naming the queue, when the queue AS A WHOLE depletes, is
   paused, or is resumed, instead of polling it. It is never told what one
   merge does (put in line, started, stepped, landed, failed, taken off,
-  deployed). It ends on `merge-queue unsubscribe`, on the workspace's close,
+  deployed). It ends on `merge-queue unsubscribe`, on the workspace's finish,
   and on its own when a queue in scope depletes, that notice being its last
   (subscribe again to follow the next work).
 - To watch ONE workspace's merge land, deploy or be evicted, subscribe to that
@@ -335,7 +335,7 @@ Either kind (a landing child's placement and version go on its own
   deploy, after any remediations, and elsewhere when its merge lands; a deploy
   the lead never approved is told as failed, and means the change is NOT
   known to be running), evicted (with the reason),
-  closed (as closed, killed or nuked) and cold_gated. WS need not have a merge
+  finished (its notice says how the work ended: landed, delivered or abandoned) and cold_gated. WS need not have a merge
   in line yet, and each workspace watched takes its own subscription, which
   ends on its terminal notice or on `workspace unsubscribe WS`. Waiting for
   'after X lands' is this, never a queue subscription.

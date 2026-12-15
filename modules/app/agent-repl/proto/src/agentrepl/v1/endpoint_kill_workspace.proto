@@ -1,16 +1,18 @@
-// endpoint_kill_workspace.proto — KillWorkspace: the big red button. SIDEBAR
-// section. Forced session death: the daemon tears down its shim connections
-// AND the shim itself — the shim's forced kill underneath, so the turn and
-// every live task die with it. NEVER blocks, NEVER warns, checks nothing:
-// killing the work IS the stated intent. The worktree and branch SURVIVE —
-// destroying data is NukeWorkspace's, never this verb's. The host command
-// is a thin wrapper: send, await the ack, then tear the tab down.
-
+// endpoint_kill_workspace.proto — KillWorkspace: the big red button for a
+// SESSION. SIDEBAR section. Forced session death: the daemon tears down its
+// shim connections AND the shim itself — the shim's forced kill underneath, so
+// the turn and every live task die with it. NEVER blocks, NEVER warns, checks
+// nothing: killing the work IS the stated intent.
+//
+// A KILL ENDS THE SESSION, NEVER THE WORKSPACE (owner ruling, 2026-12-14:
+// finishing is the only way a workspace ends). The workspace stays open, its
+// tab stays, and its worktree, branch and records survive; the session's
+// terminal is rehydratable, so the next prompt resumes the conversation.
+// The host command is a thin wrapper: send, await the ack.
 syntax = "proto3";
 
 package agentrepl.v1;
 
-import "agentrepl/v1/family.proto";
 import "workspace/v1/workspace.proto";
 
 option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
@@ -18,13 +20,11 @@ option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
 message KillWorkspaceRequest {
   workspace.v1.WorkspaceRef workspace = 1;
   // A CLIENT-MINTED OPERATION ID, as CreateWorkspaceRequest.op_id is: PRESENCE
-  // IS OPT-IN TO THE IMMEDIATE ACK (owner ruling, 2026-09-29: the tab closes
-  // the moment the daemon acks, never after the teardown). A request that
-  // carries one is answered `accepted` as soon as the daemon has refused
-  // nothing and marked the workspace CLOSED (so the roster says so
-  // everywhere); the teardown then KILLS THE SESSION in the background, detached from
-  // this request's context, and its end rides WatchDaemon's
-  // `mutation_progress` keyed on this id (WorkspaceMutationProgress.kill).
+  // IS OPT-IN TO THE IMMEDIATE ACK. A request that carries one is answered
+  // `accepted` as soon as the daemon has refused nothing; the teardown then
+  // KILLS THE SESSION in the background, detached from this request's context,
+  // and its end rides WatchDaemon's `mutation_progress` keyed on this id
+  // (WorkspaceMutationProgress.kill).
   // UNSET = the synchronous form: the rpc answers `success` once the teardown
   // is done. The ownership refusals are answered on `error` in both forms.
   optional string op_id = 2;
@@ -33,25 +33,31 @@ message KillWorkspaceRequest {
 // THE ARM IS THE OUTCOME.
 message KillWorkspaceResponse {
   oneof result {
-    // Dead — connections down, shim gone; the roster's new state arrives on
-    // its stream.
+    // The session is dead — connections down, shim gone; the workspace stays
+    // open, and the roster's new state arrives on its stream.
     KillWorkspaceSuccess success = 1;
     KillWorkspaceError error = 2;
     // THE IMMEDIATE ACK. Answered, instead of `success`, precisely when the
-    // request carried an `op_id`: the workspace is closed and its teardown is
-    // running; its end arrives on `mutation_progress` under the same id.
+    // request carried an `op_id`: the session's teardown is running; its end
+    // arrives on `mutation_progress` under the same id.
     KillWorkspaceAccepted accepted = 3;
   }
 }
-// The immediate ack: the workspace is closed and its teardown detached.
+// The immediate ack: the session's teardown is detached.
 message KillWorkspaceAccepted {
   // The op_id the request supplied, echoed back.
   string op_id = 1;
 }
+// The session is dead. No fields.
 message KillWorkspaceSuccess {}
 // Arms derived from the daemon's refusal sites (landing 4, 2026-08-29).
 // Validation failures (unset field, UNSPECIFIED enum, blank string) are Connect InvalidArgument, never an arm.
 message KillWorkspaceError {
+  // Tags 5 and 6 (`has_open_children`, `repository_lead`) are RETIRED: a kill
+  // ends only the session, so neither a parent's open children nor a
+  // repository's lead refuses one.
+  reserved 5, 6;
+  reserved "has_open_children", "repository_lead";
   oneof cause {
     // The workspace id is not in the daemon's registry.
     KillWorkspaceUnknownWorkspace unknown_workspace = 1;
@@ -61,11 +67,6 @@ message KillWorkspaceError {
     KillWorkspaceTransferringAway transferring_away = 3;
     // A joining daemon has not finished adopting this workspace yet.
     KillWorkspaceNotYetAdopted not_yet_adopted = 4;
-    // The workspace has open children (backlogged ones included), and killing it
-    // would leave them without their parent in the Open section.
-    WorkspaceHasOpenChildren has_open_children = 5;
-    // The workspace is its repository's lead, which is never killed.
-    WorkspaceLeadsRepository repository_lead = 6;
   }
 }
 message KillWorkspaceUnknownWorkspace {}

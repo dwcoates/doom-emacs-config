@@ -541,6 +541,9 @@ var migrations = []migration{
 	{To: 255, Name: "merge_queue_members", Kind: MigrationAdditive, DDL: mergeQueueMembersDDL, Rewrite: fileMergeQueueMembers},
 	// IT IS ADDITIVE: one index the previous build never names.
 	{To: 256, Name: "workspaces_by_parent", Kind: MigrationAdditive, DDL: workspacesByParentDDL},
+	// IT IS ADDITIVE: two nullable columns the previous build never names
+	// (closure.go).
+	{To: 257, Name: "finish_outcomes", Kind: MigrationAdditive, DDL: finishOutcomeDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

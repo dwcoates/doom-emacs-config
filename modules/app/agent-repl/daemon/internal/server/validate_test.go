@@ -784,16 +784,26 @@ func TestEachRequestValidatorNamesTheFieldItRefusesWithTargetsAndSources(t *test
 			req.Requester = nil
 			return validateFinishWorkspaceRequest(req)
 		}, field: "requester"},
-		{name: "a queued finish with no placement", check: func() *connect.Error {
+		{name: "finish with no outcome", check: func() *connect.Error {
 			req := ownFinish()
-			req.Placement = nil
-			return validateQueuedFinishPlacement(req)
-		}, field: "placement"},
-		{name: "finish with a placement naming no arm", check: func() *connect.Error {
-			req := ownFinish()
-			req.Placement = &agentreplv1.MergeQueuePlacement{}
+			req.Outcome = nil
 			return validateFinishWorkspaceRequest(req)
-		}, field: "placement"},
+		}, field: "outcome"},
+		{name: "a queued landing with no placement", check: func() *connect.Error {
+			land := ownFinish().GetLand()
+			land.Placement = nil
+			return validateQueuedFinishPlacement(land)
+		}, field: "land.placement"},
+		{name: "a landing with a placement naming no arm", check: func() *connect.Error {
+			req := ownFinish()
+			req.GetLand().Placement = &agentreplv1.MergeQueuePlacement{}
+			return validateFinishWorkspaceRequest(req)
+		}, field: "land.placement"},
+		{name: "a landing with a version increment naming no arm", check: func() *connect.Error {
+			req := ownFinish()
+			req.GetLand().VersionIncrement = &agentreplv1.MergeWorkspaceVersionIncrement{}
+			return validateFinishWorkspaceRequest(req)
+		}, field: "land.version_increment.increment"},
 		{name: "submit prompt with no said", check: func() *connect.Error {
 			req := submitRequest()
 			req.Said = nil
@@ -927,6 +937,12 @@ func TestEachRequestValidatorAcceptsAWellFormedRequestWithTargetsAndSources(t *t
 			},
 		},
 		{name: "finish a workspace", check: func() *connect.Error { return validateFinishWorkspaceRequest(ownFinish()) }},
+		{name: "finish a workspace as delivered", check: func() *connect.Error {
+			return validateFinishWorkspaceRequest(deliveredFinish(userRequester(), false))
+		}},
+		{name: "finish a workspace as abandoned", check: func() *connect.Error {
+			return validateFinishWorkspaceRequest(abandonedFinish(userRequester(), true))
+		}},
 		{name: "create a standard workspace", check: func() *connect.Error { return validateCreateWorkspaceRequest(validCreate(nil)) }},
 		{name: "create a child that forks another workspace", check: func() *connect.Error {
 			return validateCreateWorkspaceRequest(validCreate(func(r *agentreplv1.CreateWorkspaceRequest) {

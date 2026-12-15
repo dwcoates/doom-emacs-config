@@ -66,14 +66,14 @@ func (v *verbs) SettleMissingDirectory(ctx context.Context, op string, ws wsm.Wo
 		log.Info(op, "the workspace's directory is not made yet because it still owes its worktree; it is left for its owed create", fields)
 		return false, nil
 	}
-	if ws.Closed {
+	if ws.Finished {
 		log.Info(op, "the workspace directory is gone and the workspace was closed meanwhile; it is left closed", fields)
 		return false, nil
 	}
 	// A WORKSPACE THAT OWES A NUKE IS LEFT FOR THE NUKE: its tree is gone
 	// because the nuke set it aside, and restoring it from the branch the
 	// nuke has yet to delete would bring back what is being destroyed.
-	if ws.NukeOwedAt != nil {
+	if ws.PurgeOwedAt != nil {
 		log.Info(op, "the workspace directory is gone because a nuke is under way; it is left for the nuke to finish", fields)
 		return false, nil
 	}
@@ -111,11 +111,13 @@ func (v *verbs) SettleMissingDirectory(ctx context.Context, op string, ws wsm.Wo
 	if err != nil {
 		fields["restore_error"] = err.Error()
 	}
-	if err := v.deps.DB.MarkClosed(ctx, ws.ID, wsm.Closure{At: v.now(), By: wsm.CloseByDaemon}); err != nil {
+	// A WORKSPACE WHOSE DIRECTORY IS GONE FOR GOOD IS ABANDONED: nothing is
+	// left of its worktree to deliver or land.
+	if err := v.deps.DB.MarkFinished(ctx, ws.ID, wsm.Finish{At: v.now(), By: wsm.FinishByDaemon, Outcome: wsm.OutcomeAbandoned}); err != nil {
 		fields["cause"] = err.Error()
-		log.Error(op, "a workspace whose directory is gone could not be closed", fields)
-		return false, fmt.Errorf("close the missing-directory workspace %q: %w", ws.ID, err)
+		log.Error(op, "a workspace whose directory is gone could not be finished", fields)
+		return false, fmt.Errorf("finish the missing-directory workspace %q: %w", ws.ID, err)
 	}
-	log.Info(op, "the workspace directory is gone; the workspace is closed", fields)
+	log.Info(op, "the workspace directory is gone; the workspace is finished as abandoned", fields)
 	return false, nil
 }

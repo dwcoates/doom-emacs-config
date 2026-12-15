@@ -645,20 +645,20 @@ func TestResolveRefRefusesOnceTheDaemonIsShuttingDown(t *testing.T) {
 // TestSetArmFillsARepeatedStringField pins that an arm carrying a LIST states
 // its evidence. A repeated string's Kind() is StringKind, so before the list
 // branch existed the copy tried a `value.(string)` on a slice, failed it, and
-// left ForgetWorkspaceHasChildren.children empty beside a sentence saying the
-// workspace has children.
+// left a repeated field (OpenWorkspaceTranscriptMissing.searched_paths) empty
+// beside a sentence naming its evidence.
 func TestSetArmFillsARepeatedStringField(t *testing.T) {
 	// Arrange.
-	resp := &agentreplv1.ForgetWorkspaceResponse{}
+	resp := &agentreplv1.OpenWorkspaceResponse{}
 
 	// Act.
-	ok := setResponseError(resp, workspace.ArmHasChildren,
-		map[string]any{"children": []string{"ws-2", "ws-3"}})
+	ok := setResponseError(resp, workspace.ArmTranscriptMissing,
+		map[string]any{"searched_paths": []string{"/a", "/b"}})
 
 	// Assert.
-	got := resp.GetError().GetHasChildren().GetChildren()
-	if !ok || len(got) != 2 || got[0] != "ws-2" || got[1] != "ws-3" {
-		t.Fatalf("setResponseError = %v, children = %v, want the two spawned ids", ok, got)
+	got := resp.GetError().GetTranscriptMissing().GetSearchedPaths()
+	if !ok || len(got) != 2 || got[0] != "/a" || got[1] != "/b" {
+		t.Fatalf("setResponseError = %v, searched paths = %v, want the two paths", ok, got)
 	}
 }
 
@@ -667,15 +667,15 @@ func TestSetArmFillsARepeatedStringField(t *testing.T) {
 // wrong one; the refusal's prose still states the evidence.
 func TestSetArmLeavesARepeatedFieldUnsetForAWrongValueType(t *testing.T) {
 	// Arrange.
-	resp := &agentreplv1.ForgetWorkspaceResponse{}
+	resp := &agentreplv1.OpenWorkspaceResponse{}
 
 	// Act.
-	ok := setResponseError(resp, workspace.ArmHasChildren, map[string]any{"children": "ws-2"})
+	ok := setResponseError(resp, workspace.ArmTranscriptMissing, map[string]any{"searched_paths": "/a"})
 
 	// Assert: the ARM is still answered — only its evidence is missing.
-	if !ok || len(resp.GetError().GetHasChildren().GetChildren()) != 0 {
-		t.Fatalf("setResponseError = %v, children = %v, want the arm answered with no children",
-			ok, resp.GetError().GetHasChildren().GetChildren())
+	if resp.GetError().GetTranscriptMissing() == nil || !ok || len(resp.GetError().GetTranscriptMissing().GetSearchedPaths()) != 0 {
+		t.Fatalf("setResponseError = %v, searched paths = %v, want the arm answered with no paths",
+			ok, resp.GetError().GetTranscriptMissing().GetSearchedPaths())
 	}
 }
 
@@ -851,10 +851,10 @@ func TestRefuseOntoSetsTheTypedRefusalTheRPCWouldAnswer(t *testing.T) {
 			// Arrange.
 			h := newHarness(t)
 			s := h.Server.(*server)
-			resp := &agentreplv1.NukeWorkspaceResponse{}
+			resp := &agentreplv1.CreateProjectResponse{}
 
 			// Act.
-			got := s.refuseOnto(s.log, "NukeWorkspace", resp, tt.err)
+			got := s.refuseOnto(s.log, "CreateProject", resp, tt.err)
 
 			// Assert.
 			if got != tt.wantSet {
@@ -899,8 +899,8 @@ var familyChildren = &wsm.HasOpenChildrenError{
 // the wire names workspaces.
 func TestFamilyRefusalMapsOpenChildrenOntoItsArm(t *testing.T) {
 	// Arrange.
-	resp := &agentreplv1.CloseWorkspaceResponse{}
-	r, ok := familyRefusal(fmt.Errorf("close: %w", familyChildren))
+	resp := &agentreplv1.FinishWorkspaceResponse{}
+	r, ok := familyRefusal(fmt.Errorf("finish: %w", familyChildren))
 
 	// Act.
 	set := ok && setResponseError(resp, r.Arm, r.Fields)
@@ -933,8 +933,8 @@ func TestFamilyRefusalMapsEachParentStateOntoItsArm(t *testing.T) {
 		want  func(*agentreplv1.WorkspaceParentNotOpen) bool
 	}{
 		{wsm.ParentBacklogged, func(m *agentreplv1.WorkspaceParentNotOpen) bool { return m.GetBacklogged() != nil }},
-		{wsm.ParentClosed, func(m *agentreplv1.WorkspaceParentNotOpen) bool { return m.GetClosed() != nil }},
-		{wsm.ParentClosing, func(m *agentreplv1.WorkspaceParentNotOpen) bool { return m.GetClosing() != nil }},
+		{wsm.ParentFinished, func(m *agentreplv1.WorkspaceParentNotOpen) bool { return m.GetFinished() != nil }},
+		{wsm.ParentFinishing, func(m *agentreplv1.WorkspaceParentNotOpen) bool { return m.GetFinishing() != nil }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.state.String(), func(t *testing.T) {

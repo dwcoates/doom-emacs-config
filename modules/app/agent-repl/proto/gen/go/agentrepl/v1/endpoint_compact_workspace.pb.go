@@ -277,7 +277,7 @@ type CompactWorkspaceError struct {
 	//
 	//	*CompactWorkspaceError_UnknownWorkspace
 	//	*CompactWorkspaceError_WorkspaceRefMismatch
-	//	*CompactWorkspaceError_Closed
+	//	*CompactWorkspaceError_Finished
 	//	*CompactWorkspaceError_NoSession
 	//	*CompactWorkspaceError_ColdGate
 	Cause         isCompactWorkspaceError_Cause `protobuf_oneof:"cause"`
@@ -340,10 +340,10 @@ func (x *CompactWorkspaceError) GetWorkspaceRefMismatch() *CompactWorkspaceWorks
 	return nil
 }
 
-func (x *CompactWorkspaceError) GetClosed() *CompactWorkspaceClosed {
+func (x *CompactWorkspaceError) GetFinished() *CompactWorkspaceFinished {
 	if x != nil {
-		if x, ok := x.Cause.(*CompactWorkspaceError_Closed); ok {
-			return x.Closed
+		if x, ok := x.Cause.(*CompactWorkspaceError_Finished); ok {
+			return x.Finished
 		}
 	}
 	return nil
@@ -381,9 +381,9 @@ type CompactWorkspaceError_WorkspaceRefMismatch struct {
 	WorkspaceRefMismatch *CompactWorkspaceWorkspaceRefMismatch `protobuf:"bytes,2,opt,name=workspace_ref_mismatch,json=workspaceRefMismatch,proto3,oneof"`
 }
 
-type CompactWorkspaceError_Closed struct {
-	// The workspace is closed: no session runs to compact.
-	Closed *CompactWorkspaceClosed `protobuf:"bytes,3,opt,name=closed,proto3,oneof"`
+type CompactWorkspaceError_Finished struct {
+	// The workspace is finished: no session runs to compact.
+	Finished *CompactWorkspaceFinished `protobuf:"bytes,3,opt,name=finished,proto3,oneof"`
 }
 
 type CompactWorkspaceError_NoSession struct {
@@ -403,7 +403,7 @@ func (*CompactWorkspaceError_UnknownWorkspace) isCompactWorkspaceError_Cause() {
 
 func (*CompactWorkspaceError_WorkspaceRefMismatch) isCompactWorkspaceError_Cause() {}
 
-func (*CompactWorkspaceError_Closed) isCompactWorkspaceError_Cause() {}
+func (*CompactWorkspaceError_Finished) isCompactWorkspaceError_Cause() {}
 
 func (*CompactWorkspaceError_NoSession) isCompactWorkspaceError_Cause() {}
 
@@ -490,26 +490,26 @@ func (x *CompactWorkspaceWorkspaceRefMismatch) GetRegistryDir() string {
 	return ""
 }
 
-type CompactWorkspaceClosed struct {
+type CompactWorkspaceFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CompactWorkspaceClosed) Reset() {
-	*x = CompactWorkspaceClosed{}
+func (x *CompactWorkspaceFinished) Reset() {
+	*x = CompactWorkspaceFinished{}
 	mi := &file_agentrepl_v1_endpoint_compact_workspace_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CompactWorkspaceClosed) String() string {
+func (x *CompactWorkspaceFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CompactWorkspaceClosed) ProtoMessage() {}
+func (*CompactWorkspaceFinished) ProtoMessage() {}
 
-func (x *CompactWorkspaceClosed) ProtoReflect() protoreflect.Message {
+func (x *CompactWorkspaceFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_compact_workspace_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -521,8 +521,8 @@ func (x *CompactWorkspaceClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CompactWorkspaceClosed.ProtoReflect.Descriptor instead.
-func (*CompactWorkspaceClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use CompactWorkspaceFinished.ProtoReflect.Descriptor instead.
+func (*CompactWorkspaceFinished) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_compact_workspace_proto_rawDescGZIP(), []int{7}
 }
 
@@ -614,19 +614,19 @@ const file_agentrepl_v1_endpoint_compact_workspace_proto_rawDesc = "" +
 	"\asuccess\x18\x01 \x01(\v2%.agentrepl.v1.CompactWorkspaceSuccessH\x00R\asuccess\x12;\n" +
 	"\x05error\x18\x02 \x01(\v2#.agentrepl.v1.CompactWorkspaceErrorH\x00R\x05errorB\b\n" +
 	"\x06result\"\x19\n" +
-	"\x17CompactWorkspaceSuccess\"\xcb\x03\n" +
+	"\x17CompactWorkspaceSuccess\"\xd1\x03\n" +
 	"\x15CompactWorkspaceError\x12]\n" +
 	"\x11unknown_workspace\x18\x01 \x01(\v2..agentrepl.v1.CompactWorkspaceUnknownWorkspaceH\x00R\x10unknownWorkspace\x12j\n" +
-	"\x16workspace_ref_mismatch\x18\x02 \x01(\v22.agentrepl.v1.CompactWorkspaceWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12>\n" +
-	"\x06closed\x18\x03 \x01(\v2$.agentrepl.v1.CompactWorkspaceClosedH\x00R\x06closed\x12H\n" +
+	"\x16workspace_ref_mismatch\x18\x02 \x01(\v22.agentrepl.v1.CompactWorkspaceWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12D\n" +
+	"\bfinished\x18\x03 \x01(\v2&.agentrepl.v1.CompactWorkspaceFinishedH\x00R\bfinished\x12H\n" +
 	"\n" +
 	"no_session\x18\x05 \x01(\v2'.agentrepl.v1.CompactWorkspaceNoSessionH\x00R\tnoSession\x12E\n" +
 	"\tcold_gate\x18\x06 \x01(\v2&.agentrepl.v1.CompactWorkspaceColdGateH\x00R\bcoldGateB\a\n" +
 	"\x05causeJ\x04\b\x04\x10\x05R\amerging\"\"\n" +
 	" CompactWorkspaceUnknownWorkspace\"I\n" +
 	"$CompactWorkspaceWorkspaceRefMismatch\x12!\n" +
-	"\fregistry_dir\x18\x01 \x01(\tR\vregistryDir\"\x18\n" +
-	"\x16CompactWorkspaceClosed\"\x1b\n" +
+	"\fregistry_dir\x18\x01 \x01(\tR\vregistryDir\"\x1a\n" +
+	"\x18CompactWorkspaceFinished\"\x1b\n" +
 	"\x19CompactWorkspaceNoSession\"\x1a\n" +
 	"\x18CompactWorkspaceColdGateB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
 
@@ -651,7 +651,7 @@ var file_agentrepl_v1_endpoint_compact_workspace_proto_goTypes = []any{
 	(*CompactWorkspaceError)(nil),                // 4: agentrepl.v1.CompactWorkspaceError
 	(*CompactWorkspaceUnknownWorkspace)(nil),     // 5: agentrepl.v1.CompactWorkspaceUnknownWorkspace
 	(*CompactWorkspaceWorkspaceRefMismatch)(nil), // 6: agentrepl.v1.CompactWorkspaceWorkspaceRefMismatch
-	(*CompactWorkspaceClosed)(nil),               // 7: agentrepl.v1.CompactWorkspaceClosed
+	(*CompactWorkspaceFinished)(nil),             // 7: agentrepl.v1.CompactWorkspaceFinished
 	(*CompactWorkspaceNoSession)(nil),            // 8: agentrepl.v1.CompactWorkspaceNoSession
 	(*CompactWorkspaceColdGate)(nil),             // 9: agentrepl.v1.CompactWorkspaceColdGate
 	(*v1.WorkspaceRef)(nil),                      // 10: workspace.v1.WorkspaceRef
@@ -665,7 +665,7 @@ var file_agentrepl_v1_endpoint_compact_workspace_proto_depIdxs = []int32{
 	4,  // 4: agentrepl.v1.CompactWorkspaceResponse.error:type_name -> agentrepl.v1.CompactWorkspaceError
 	5,  // 5: agentrepl.v1.CompactWorkspaceError.unknown_workspace:type_name -> agentrepl.v1.CompactWorkspaceUnknownWorkspace
 	6,  // 6: agentrepl.v1.CompactWorkspaceError.workspace_ref_mismatch:type_name -> agentrepl.v1.CompactWorkspaceWorkspaceRefMismatch
-	7,  // 7: agentrepl.v1.CompactWorkspaceError.closed:type_name -> agentrepl.v1.CompactWorkspaceClosed
+	7,  // 7: agentrepl.v1.CompactWorkspaceError.finished:type_name -> agentrepl.v1.CompactWorkspaceFinished
 	8,  // 8: agentrepl.v1.CompactWorkspaceError.no_session:type_name -> agentrepl.v1.CompactWorkspaceNoSession
 	9,  // 9: agentrepl.v1.CompactWorkspaceError.cold_gate:type_name -> agentrepl.v1.CompactWorkspaceColdGate
 	10, // [10:10] is the sub-list for method output_type
@@ -689,7 +689,7 @@ func file_agentrepl_v1_endpoint_compact_workspace_proto_init() {
 	file_agentrepl_v1_endpoint_compact_workspace_proto_msgTypes[4].OneofWrappers = []any{
 		(*CompactWorkspaceError_UnknownWorkspace)(nil),
 		(*CompactWorkspaceError_WorkspaceRefMismatch)(nil),
-		(*CompactWorkspaceError_Closed)(nil),
+		(*CompactWorkspaceError_Finished)(nil),
 		(*CompactWorkspaceError_NoSession)(nil),
 		(*CompactWorkspaceError_ColdGate)(nil),
 	}

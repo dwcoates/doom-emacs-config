@@ -3,6 +3,7 @@ package workspace
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -77,7 +78,7 @@ func TestOpenClearsTheClosedFlag(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)
 	ws := f.workspace("w1", t.TempDir())
-	ws.Closed = true
+	ws.Finished = true
 	f.db.with(ws)
 
 	// Act.
@@ -107,7 +108,7 @@ func TestOpenOfAClosedWorkspaceClaimsServingInTheReopen(t *testing.T) {
 			// Arrange.
 			f := newFixture(t)
 			ws := f.workspace("w1", t.TempDir())
-			ws.Closed = true
+			ws.Finished = true
 			f.db.with(ws)
 			f.fleet.live["w1"] = tt.live
 
@@ -139,7 +140,7 @@ func TestOpenTakesAOneShotBack(t *testing.T) {
 			// Arrange
 			f := newFixture(t)
 			ws := f.workspace("w1", t.TempDir())
-			ws.Closed = tt.closed
+			ws.Finished = tt.closed
 			ws.OneShot = true
 			f.db.with(ws)
 			f.db.jobs["w1"] = wsm.CreationJob{Workspace: "w1", OneShot: true}
@@ -160,7 +161,7 @@ func TestOpenSurfacesAOneShotThatCannotBeTakenBack(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
 	ws := f.workspace("w1", t.TempDir())
-	ws.Closed, ws.OneShot = true, true
+	ws.Finished, ws.OneShot = true, true
 	f.db.with(ws)
 	f.db.jobs["w1"] = wsm.CreationJob{Workspace: "w1", OneShot: true}
 	f.db.setOneShotErr = errors.New("db gone")
@@ -269,7 +270,7 @@ func TestOpenClearsTheClosedFlagOfARestoredWorkspace(t *testing.T) {
 	// Arrange: boot closed the row when it found the directory gone.
 	f := newFixture(t)
 	ws := goneWorkspace(t, f)
-	ws.Closed = true
+	ws.Finished = true
 	f.db.with(ws)
 	withBranch(f, ws)
 
@@ -905,7 +906,7 @@ func TestOpenReportsItsStagesInOrder(t *testing.T) {
 			name: "a closed workspace also reports the flag being cleared",
 			setup: func(_ *testing.T, f *fixture) {
 				ws := f.db.workspaces["w1"]
-				ws.Closed = true
+				ws.Finished = true
 				f.db.with(ws)
 			},
 			want: []OpenStage{
@@ -1122,7 +1123,7 @@ func mergedWorkspace(t *testing.T, f *fixture) wsm.Workspace {
 	ws := goneWorkspace(t, f)
 	merged := time.Unix(1, 0)
 	ws.MergedAt = &merged
-	ws.Closed = true
+	ws.Finished = true
 	ws.ParentBranch = "master"
 	f.db.with(ws)
 	f.git.existingBranches = map[string]bool{ws.Branch: true, ws.ParentBranch: true}
@@ -1259,7 +1260,7 @@ func TestOpenFailsLoudlyWhenTheMergedAdvanceCannotRun(t *testing.T) {
 			f := newFixture(t)
 			ws := f.workspace("w1", t.TempDir())
 			merged := time.Unix(1, 0)
-			ws.MergedAt, ws.Closed, ws.ParentBranch = &merged, true, "master"
+			ws.MergedAt, ws.Finished, ws.ParentBranch = &merged, true, "master"
 			f.db.with(ws)
 			f.git.existingBranches = map[string]bool{ws.Branch: true, ws.ParentBranch: true}
 			tc.arrange(f)
@@ -1301,7 +1302,7 @@ func TestOpenReopensAMergedRowACrashLeftOpen(t *testing.T) {
 	// Arrange: the queue stamps merged_at before it closes the row.
 	f := newFixture(t)
 	ws := mergedWorkspace(t, f)
-	ws.Closed = false
+	ws.Finished = false
 	f.db.with(ws)
 
 	// Act.
@@ -1357,7 +1358,7 @@ func TestOpenTouchesNoMergeOfAWorkspaceThatIsNotMerged(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)
 	ws := f.workspace("w1", t.TempDir())
-	ws.Closed, ws.ParentBranch = true, "master"
+	ws.Finished, ws.ParentBranch = true, "master"
 	f.db.with(ws)
 
 	// Act.
@@ -1394,7 +1395,7 @@ func TestOpenRefusesAClosedChildOfAParentThatIsNotOpenBeforeStartingAnything(t *
 	f := newFixture(t)
 	f.workspace("parent", t.TempDir())
 	ws := f.workspace("w1", t.TempDir())
-	ws.Closed = true
+	ws.Finished = true
 	parent := ids.WorkspaceID("parent")
 	ws.Parent = &parent
 	f.db.with(ws)
@@ -1435,7 +1436,7 @@ func TestOpenAnswersAReopenTheFamilyRulesRefuse(t *testing.T) {
 	// Arrange -- the parent closed between the read and the re-open.
 	f := newFixture(t)
 	ws := f.workspace("w1", t.TempDir())
-	ws.Closed = true
+	ws.Finished = true
 	f.db.with(ws)
 	f.db.setClosedErr = errParentNotOpen
 
@@ -1450,7 +1451,7 @@ func TestOpenFailsWhenTheParentCannotBeRead(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)
 	ws := f.workspace("w1", t.TempDir())
-	ws.Closed = true
+	ws.Finished = true
 	parent := ids.WorkspaceID("parent")
 	ws.Parent = &parent
 	f.db.with(ws)
@@ -1491,7 +1492,7 @@ func TestOpenCutsAMergedWorkspacesLandedBranchAgain(t *testing.T) {
 			f := newFixture(t)
 			ws := goneWorkspace(t, f)
 			ws.MergedAt = tc.mergedAt
-			ws.Closed = true
+			ws.Finished = true
 			ws.ParentBranch = "master"
 			f.db.with(ws)
 			f.git.existingBranches = map[string]bool{"master": tc.parentExists}
@@ -1544,7 +1545,7 @@ func TestOpenFailsLoudlyWhenAMergedWorkspacesBranchCannotBeCutAgain(t *testing.T
 			f := newFixture(t)
 			ws := goneWorkspace(t, f)
 			ws.MergedAt = &merged
-			ws.Closed = true
+			ws.Finished = true
 			ws.ParentBranch = "master"
 			f.db.with(ws)
 			f.git.existingBranches = map[string]bool{"master": true}
@@ -1561,7 +1562,7 @@ func TestOpenFailsLoudlyWhenAMergedWorkspacesBranchCannotBeCutAgain(t *testing.T
 			if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opOpen, Message: tc.wantMessage}); !ok {
 				t.Fatalf("no ERROR %s record %q: %+v", opOpen, tc.wantMessage, f.log.logger.Records())
 			}
-			if f.db.workspaces[ws.ID].Closed != true {
+			if f.db.workspaces[ws.ID].Finished != true {
 				t.Fatal("the workspace was reopened although its worktree was not restored")
 			}
 		})
@@ -1697,5 +1698,50 @@ func TestPendingMergeOfSurfacesAnUnreadableQueue(t *testing.T) {
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "database locked") || pending {
 		t.Fatalf("pendingMergeOf = (%v, %v), want the read's failure", pending, err)
+	}
+}
+
+// TestOpenRefusesAWorkspaceWhosePurgeHasBegun covers both readings of a purge
+// under way: the record read ahead of the open, and the re-open's own
+// transaction (wsm.ErrPurgeOwed), which is the guarantee. Either answers
+// `purging` and starts nothing.
+func TestOpenRefusesAWorkspaceWhosePurgeHasBegun(t *testing.T) {
+	owed := time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name    string
+		arrange func(f *fixture, ws wsm.Workspace)
+	}{
+		{name: "the record owes its purge", arrange: func(f *fixture, ws wsm.Workspace) {
+			ws.PurgeOwedAt = &owed
+			f.db.with(ws)
+		}},
+		{name: "the re-open finds the purge owed", arrange: func(f *fixture, _ wsm.Workspace) {
+			f.db.setClosedErr = fmt.Errorf("wsm: workspace w1: %w", wsm.ErrPurgeOwed)
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			ws := f.workspace("w1", t.TempDir())
+			ws.Finished = true
+			f.db.with(ws)
+			tt.arrange(f, ws)
+
+			// Act.
+			err := f.verbs.Open(context.Background(), "w1", nil)
+
+			// Assert.
+			asRefusal(t, err, ArmPurging)
+			if len(f.db.reopened) != 0 || len(f.fleet.started) != 0 || len(f.git.restored) != 0 {
+				t.Fatalf("reopened %v, started %v, restored %+v; want nothing opened", f.db.reopened, f.fleet.started, f.git.restored)
+			}
+			if _, ok := refusalRecord(f, ArmPurging); !ok {
+				t.Fatalf("records = %+v, want the refusal recorded", f.log.logger.Records())
+			}
+			if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opOpen}); ok {
+				t.Fatalf("records = %+v, want the refusal an answer, never an error", f.log.logger.Records())
+			}
+		})
 	}
 }

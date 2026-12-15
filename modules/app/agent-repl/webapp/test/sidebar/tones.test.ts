@@ -206,7 +206,7 @@ describe("the rail's one animation", () => {
     },
   );
 
-  it.each(["permission", "question", "coldGate", "waiting", "ready", "done", "interrupted", "turnFailed", "dead", "none", "inactive", "closing", "daemonImpaired", "mergeQueued", "mergeFailed", "merged"] as const)(
+  it.each(["permission", "question", "coldGate", "waiting", "ready", "done", "interrupted", "turnFailed", "dead", "none", "inactive", "finishing", "daemonImpaired", "mergeQueued", "mergeFailed", "merged"] as const)(
     "is still on %s",
     (arm) => {
       expect(armMotion(arm)).toBe("still");

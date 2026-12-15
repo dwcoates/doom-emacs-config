@@ -453,7 +453,7 @@ type SubscribePullRequestError struct {
 	// Types that are valid to be assigned to Cause:
 	//
 	//	*SubscribePullRequestError_UnknownSubscriber
-	//	*SubscribePullRequestError_SubscriberClosed
+	//	*SubscribePullRequestError_SubscriberFinished
 	//	*SubscribePullRequestError_Unreadable
 	Cause         isSubscribePullRequestError_Cause `protobuf_oneof:"cause"`
 	unknownFields protoimpl.UnknownFields
@@ -506,10 +506,10 @@ func (x *SubscribePullRequestError) GetUnknownSubscriber() *SubscribePullRequest
 	return nil
 }
 
-func (x *SubscribePullRequestError) GetSubscriberClosed() *SubscribePullRequestSubscriberClosed {
+func (x *SubscribePullRequestError) GetSubscriberFinished() *SubscribePullRequestSubscriberFinished {
 	if x != nil {
-		if x, ok := x.Cause.(*SubscribePullRequestError_SubscriberClosed); ok {
-			return x.SubscriberClosed
+		if x, ok := x.Cause.(*SubscribePullRequestError_SubscriberFinished); ok {
+			return x.SubscriberFinished
 		}
 	}
 	return nil
@@ -533,10 +533,10 @@ type SubscribePullRequestError_UnknownSubscriber struct {
 	UnknownSubscriber *SubscribePullRequestUnknownSubscriber `protobuf:"bytes,1,opt,name=unknown_subscriber,json=unknownSubscriber,proto3,oneof"`
 }
 
-type SubscribePullRequestError_SubscriberClosed struct {
-	// The subscriber is closed: it runs no agent to tell, and a close is
-	// what ends a subscription, so one taken while closed would never end.
-	SubscriberClosed *SubscribePullRequestSubscriberClosed `protobuf:"bytes,2,opt,name=subscriber_closed,json=subscriberClosed,proto3,oneof"`
+type SubscribePullRequestError_SubscriberFinished struct {
+	// The subscriber is finished: it runs no agent to tell, and a finish is
+	// what ends a subscription, so one taken while finished would never end.
+	SubscriberFinished *SubscribePullRequestSubscriberFinished `protobuf:"bytes,2,opt,name=subscriber_finished,json=subscriberFinished,proto3,oneof"`
 }
 
 type SubscribePullRequestError_Unreadable struct {
@@ -547,7 +547,7 @@ type SubscribePullRequestError_Unreadable struct {
 
 func (*SubscribePullRequestError_UnknownSubscriber) isSubscribePullRequestError_Cause() {}
 
-func (*SubscribePullRequestError_SubscriberClosed) isSubscribePullRequestError_Cause() {}
+func (*SubscribePullRequestError_SubscriberFinished) isSubscribePullRequestError_Cause() {}
 
 func (*SubscribePullRequestError_Unreadable) isSubscribePullRequestError_Cause() {}
 
@@ -588,27 +588,27 @@ func (*SubscribePullRequestUnknownSubscriber) Descriptor() ([]byte, []int) {
 	return file_watcher_v1_endpoint_subscribe_pull_request_proto_rawDescGZIP(), []int{7}
 }
 
-// The subscriber is closed. DELIBERATELY EMPTY.
-type SubscribePullRequestSubscriberClosed struct {
+// The subscriber is finished. DELIBERATELY EMPTY.
+type SubscribePullRequestSubscriberFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SubscribePullRequestSubscriberClosed) Reset() {
-	*x = SubscribePullRequestSubscriberClosed{}
+func (x *SubscribePullRequestSubscriberFinished) Reset() {
+	*x = SubscribePullRequestSubscriberFinished{}
 	mi := &file_watcher_v1_endpoint_subscribe_pull_request_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SubscribePullRequestSubscriberClosed) String() string {
+func (x *SubscribePullRequestSubscriberFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SubscribePullRequestSubscriberClosed) ProtoMessage() {}
+func (*SubscribePullRequestSubscriberFinished) ProtoMessage() {}
 
-func (x *SubscribePullRequestSubscriberClosed) ProtoReflect() protoreflect.Message {
+func (x *SubscribePullRequestSubscriberFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_watcher_v1_endpoint_subscribe_pull_request_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -620,8 +620,8 @@ func (x *SubscribePullRequestSubscriberClosed) ProtoReflect() protoreflect.Messa
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SubscribePullRequestSubscriberClosed.ProtoReflect.Descriptor instead.
-func (*SubscribePullRequestSubscriberClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use SubscribePullRequestSubscriberFinished.ProtoReflect.Descriptor instead.
+func (*SubscribePullRequestSubscriberFinished) Descriptor() ([]byte, []int) {
 	return file_watcher_v1_endpoint_subscribe_pull_request_proto_rawDescGZIP(), []int{8}
 }
 
@@ -701,16 +701,16 @@ const file_watcher_v1_endpoint_subscribe_pull_request_proto_rawDesc = "" +
 	"\fsubscription\x18\x01 \x01(\v2#.watcher.v1.PullRequestSubscriptionR\fsubscription\"r\n" +
 	"'SubscribePullRequestSuccessResubscribed\x12G\n" +
 	"\fsubscription\x18\x01 \x01(\v2#.watcher.v1.PullRequestSubscriptionR\fsubscription\")\n" +
-	"'SubscribePullRequestSuccessAlreadyEnded\"\xb7\x02\n" +
+	"'SubscribePullRequestSuccessAlreadyEnded\"\xbd\x02\n" +
 	"\x19SubscribePullRequestError\x12b\n" +
-	"\x12unknown_subscriber\x18\x01 \x01(\v21.watcher.v1.SubscribePullRequestUnknownSubscriberH\x00R\x11unknownSubscriber\x12_\n" +
-	"\x11subscriber_closed\x18\x02 \x01(\v20.watcher.v1.SubscribePullRequestSubscriberClosedH\x00R\x10subscriberClosed\x12L\n" +
+	"\x12unknown_subscriber\x18\x01 \x01(\v21.watcher.v1.SubscribePullRequestUnknownSubscriberH\x00R\x11unknownSubscriber\x12e\n" +
+	"\x13subscriber_finished\x18\x02 \x01(\v22.watcher.v1.SubscribePullRequestSubscriberFinishedH\x00R\x12subscriberFinished\x12L\n" +
 	"\n" +
 	"unreadable\x18\x04 \x01(\v2*.watcher.v1.SubscribePullRequestUnreadableH\x00R\n" +
 	"unreadableB\a\n" +
 	"\x05cause\"'\n" +
-	"%SubscribePullRequestUnknownSubscriber\"&\n" +
-	"$SubscribePullRequestSubscriberClosed\"\\\n" +
+	"%SubscribePullRequestUnknownSubscriber\"(\n" +
+	"&SubscribePullRequestSubscriberFinished\"\\\n" +
 	"\x1eSubscribePullRequestUnreadable\x12:\n" +
 	"\x05cause\x18\x01 \x01(\v2$.watcher.v1.PullRequestGitHubFailureR\x05causeB&Z$agentrepl/proto/watcher/v1;watcherv1b\x06proto3"
 
@@ -736,7 +736,7 @@ var file_watcher_v1_endpoint_subscribe_pull_request_proto_goTypes = []any{
 	(*SubscribePullRequestSuccessAlreadyEnded)(nil), // 5: watcher.v1.SubscribePullRequestSuccessAlreadyEnded
 	(*SubscribePullRequestError)(nil),               // 6: watcher.v1.SubscribePullRequestError
 	(*SubscribePullRequestUnknownSubscriber)(nil),   // 7: watcher.v1.SubscribePullRequestUnknownSubscriber
-	(*SubscribePullRequestSubscriberClosed)(nil),    // 8: watcher.v1.SubscribePullRequestSubscriberClosed
+	(*SubscribePullRequestSubscriberFinished)(nil),  // 8: watcher.v1.SubscribePullRequestSubscriberFinished
 	(*SubscribePullRequestUnreadable)(nil),          // 9: watcher.v1.SubscribePullRequestUnreadable
 	(*Workspace)(nil),                               // 10: watcher.v1.Workspace
 	(*WorkspaceLife)(nil),                           // 11: watcher.v1.WorkspaceLife
@@ -761,7 +761,7 @@ var file_watcher_v1_endpoint_subscribe_pull_request_proto_depIdxs = []int32{
 	15, // 11: watcher.v1.SubscribePullRequestSuccessSubscribed.subscription:type_name -> watcher.v1.PullRequestSubscription
 	15, // 12: watcher.v1.SubscribePullRequestSuccessResubscribed.subscription:type_name -> watcher.v1.PullRequestSubscription
 	7,  // 13: watcher.v1.SubscribePullRequestError.unknown_subscriber:type_name -> watcher.v1.SubscribePullRequestUnknownSubscriber
-	8,  // 14: watcher.v1.SubscribePullRequestError.subscriber_closed:type_name -> watcher.v1.SubscribePullRequestSubscriberClosed
+	8,  // 14: watcher.v1.SubscribePullRequestError.subscriber_finished:type_name -> watcher.v1.SubscribePullRequestSubscriberFinished
 	9,  // 15: watcher.v1.SubscribePullRequestError.unreadable:type_name -> watcher.v1.SubscribePullRequestUnreadable
 	16, // 16: watcher.v1.SubscribePullRequestUnreadable.cause:type_name -> watcher.v1.PullRequestGitHubFailure
 	17, // [17:17] is the sub-list for method output_type
@@ -789,7 +789,7 @@ func file_watcher_v1_endpoint_subscribe_pull_request_proto_init() {
 	}
 	file_watcher_v1_endpoint_subscribe_pull_request_proto_msgTypes[6].OneofWrappers = []any{
 		(*SubscribePullRequestError_UnknownSubscriber)(nil),
-		(*SubscribePullRequestError_SubscriberClosed)(nil),
+		(*SubscribePullRequestError_SubscriberFinished)(nil),
 		(*SubscribePullRequestError_Unreadable)(nil),
 	}
 	type x struct{}

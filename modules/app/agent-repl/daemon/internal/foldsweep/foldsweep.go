@@ -188,10 +188,10 @@ func spareReason(c candidate, all []wsm.Workspace, prompted map[ids.WorkspaceID]
 		if !c.members(ws) {
 			continue
 		}
-		if !ws.Closed {
+		if !ws.Finished {
 			hasOpenMember = true
 		}
-		if ws.Current && !ws.Closed {
+		if ws.Current && !ws.Finished {
 			return "holds_current_workspace"
 		}
 		if at, ok := prompted[ws.ID]; ok && now.Sub(at) < IdleAfter {

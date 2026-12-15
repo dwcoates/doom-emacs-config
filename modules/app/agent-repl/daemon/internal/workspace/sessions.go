@@ -1486,7 +1486,7 @@ func (f *Fleet) start(ctx context.Context, ws ids.WorkspaceID, rebind bool) erro
 	// reads the record after the mark refuses here, and one already under
 	// way is stood down by the kill's stop. The open verb marks it open
 	// before anything starts it.
-	if record.Closed {
+	if record.Finished {
 		err := fmt.Errorf("start session for %q: %w", ws, bringup.ErrWorkspaceClosed)
 		f.deps.Log.Global().Info(opBringUp, "refused to start a session in a closed workspace; only the open verb brings it back", dlog.Context{
 			"workspace": string(ws), "dir": record.Dir, "cause": err.Error(),

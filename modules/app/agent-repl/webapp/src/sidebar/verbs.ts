@@ -8,11 +8,13 @@
  * roster's new state arrives separately on the stream — so a success draws
  * NOTHING and simply lets the next push replace the row.
  *
- * THE TWO DESTRUCTIVE VERBS ASK FIRST, and they ask differently because they
- * destroy different things. `kill` ends a session and keeps the worktree, so a
- * single confirm is proportionate. `nuke` DELETES THE WORKTREE AND BRANCH,
- * unrecoverably, so it demands the workspace's name typed back — the one
- * gesture that cannot be made by a mis-aimed click.
+ * THE TWO VERBS THAT END SOMETHING ASK FIRST. `kill` ends the session and
+ * leaves the workspace open, so a single confirm is proportionate. `finish`
+ * ENDS THE WORKSPACE, the only way one ends (agentrepl.v1.FinishWorkspace):
+ * it asks whether the work was delivered or abandoned, and the answer is the
+ * outcome the request carries, so no click finishes a workspace without
+ * saying which. `land` is the other finish: it deploys the branch, and the
+ * workspace finishes once the deploy lands.
  *
  * WHY THE MENU IS BUILT HERE RATHER THAN IN `row.ts`. The row draws a
  * workspace; this draws what can be DONE to one, which is a different surface
@@ -21,13 +23,6 @@
  */
 import { createControl, isControl, type Control } from "../control.js";
 import { create, type Message, type MessageInitShape } from "@bufbuild/protobuf";
-import {
-  CloseWorkspaceRequestSchema,
-  CloseWorkspaceResponseSchema,
-  type CloseWorkspaceError,
-  type CloseWorkspaceRequest,
-  type CloseWorkspaceResponse,
-} from "../../../proto/gen/ts/agentrepl/v1/endpoint_close_workspace_pb";
 import {
   KillWorkspaceRequestSchema,
   KillWorkspaceResponseSchema,
@@ -39,13 +34,8 @@ import {
   FinishWorkspaceResponseSchema,
   type FinishWorkspaceError,
   type FinishWorkspaceRequest,
+  type FinishWorkspaceResponse,
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_finish_workspace_pb";
-import {
-  NukeWorkspaceRequestSchema,
-  NukeWorkspaceResponseSchema,
-  type NukeWorkspaceError,
-  type NukeWorkspaceRequest,
-} from "../../../proto/gen/ts/agentrepl/v1/endpoint_nuke_workspace_pb";
 import type { LockHolderFailure } from "../../../proto/gen/ts/conversation/v1/session_pb";
 import {
   OpenWorkspaceRequestSchema,
@@ -97,10 +87,9 @@ const log = createLogger("webapp.sidebar.verbs");
 /** The verbs a row's menu offers, exactly as `data-verb` spells them. */
 export type Verb =
   | "open"
-  | "close"
-  | "kill"
-  | "nuke"
   | "finish"
+  | "land"
+  | "kill"
   | "restart"
   | "priority";
 
@@ -119,7 +108,7 @@ export interface VerbTarget {
   sc: SidebarContext;
   /** The row's echoed identity — never rebuilt, never parsed. */
   workspace: WorkspaceRef;
-  /** The row's display name, which is what `nuke` asks to be typed back. */
+  /** The row's display name. */
   name: string;
   /** The row's kind, which names its verbs. */
   kind: RowKind;
@@ -128,23 +117,21 @@ export interface VerbTarget {
 /** What each menu entry is labelled. */
 const VERB_LABELS: Readonly<Record<Verb, string>> = {
   open: "Open",
-  close: "Close",
-  kill: "Kill",
-  nuke: "Nuke",
   finish: "Finish",
+  land: "Land",
+  kill: "Kill",
   restart: "Restart",
   priority: "Priority",
 };
 
 /**
  * What a chat thread calls the verbs it shares (owner ruling, 2026-10-24: a
- * thread is archived, restored and deleted like any workspace): closing
- * archives it, opening restores it, nuking deletes it.
+ * thread is archived and restored like any workspace): finishing archives
+ * it, opening restores it.
  */
 const THREAD_LABELS: Readonly<Partial<Record<Verb, string>>> = {
   open: "Restore",
-  close: "Archive",
-  nuke: "Delete",
+  finish: "Archive",
 };
 
 /** What VERB is labelled on a row of KIND. */
@@ -177,12 +164,11 @@ export function drawRowMenu(target: VerbTarget, discard?: WorkspaceRef): HTMLEle
   // Drawn with every row and REVEALED by the "⋯" control; see `toggleRowMenu`.
   menu.hidden = true;
   menu.appendChild(simpleVerbItem("open", target));
-  menu.appendChild(simpleVerbItem("close", target));
-  menu.appendChild(simpleVerbItem("finish", target));
+  menu.appendChild(drawFinishItem(target));
+  menu.appendChild(simpleVerbItem("land", target));
   menu.appendChild(simpleVerbItem("restart", target));
   menu.appendChild(drawPriorityItem(target));
   menu.appendChild(drawKillItem(target));
-  menu.appendChild(drawNukeItem(target));
   // AN EVICTED MERGE'S DISCARD IS IN ITS ROW'S MENU (the approved mock,
   // `queue-space.ts`): it ends the merge's request, and the workspace returns
   // to the parent it had before it joined the queue.
@@ -215,21 +201,20 @@ function drawDiscardMergeItem(target: VerbTarget, merge: WorkspaceRef): HTMLElem
 }
 
 /**
- * A chat thread row's verb menu: archive (or restore, when ARCHIVED) and
- * delete, drawn hidden like every row's menu and revealed the same way.
+ * A chat thread row's verb menu: archive (or restore, when ARCHIVED), drawn
+ * hidden like every row's menu and revealed the same way.
  */
 export function drawThreadMenu(target: VerbTarget, archived: boolean): HTMLElement {
   const menu = document.createElement("div");
   menu.className = "sb-menu list-rows";
   menu.hidden = true;
-  menu.appendChild(simpleVerbItem(archived ? "open" : "close", target));
-  menu.appendChild(drawNukeItem(target));
+  menu.appendChild(archived ? simpleVerbItem("open", target) : drawFinishItem(target));
   return menu;
 }
 
 /** The verbs whose whole interaction is one click. */
 function simpleVerbItem(
-  verb: "open" | "close" | "finish" | "restart",
+  verb: "open" | "land" | "restart",
   target: VerbTarget,
 ): HTMLElement {
   const row = menuRow();
@@ -249,7 +234,7 @@ function simpleVerbItem(
 
 /** Issue one of the plain verbs and say at the button what came back. */
 async function runSimpleVerb(
-  verb: "open" | "close" | "finish" | "restart",
+  verb: "open" | "land" | "restart",
   target: VerbTarget,
   button: Control,
 ): Promise<void> {
@@ -257,16 +242,13 @@ async function runSimpleVerb(
     case "open":
       await runOpenWorkspace(button, target.sc, buildOpenWorkspaceRequest(target.workspace));
       return;
-    case "close":
-      await runVerb(button, closeWorkspaceCall(target.sc, target.workspace));
-      return;
-    case "finish":
+    case "land":
       await runVerb(button, {
         sc: target.sc,
         rpc: "FinishWorkspace",
-        call: (client) => client.finishWorkspace(buildFinishWorkspaceRequest(target.workspace)),
+        call: (client) => client.finishWorkspace(buildLandWorkspaceRequest(target.workspace)),
         schema: FinishWorkspaceResponseSchema,
-        refusalText: (cause) => finishWorkspaceRefusal(cause as CauseOf<FinishWorkspaceError>),
+        refusalText: (cause) => finishWorkspaceRefusal(cause as CauseOf<FinishWorkspaceError>, "land"),
       });
       return;
     case "restart":
@@ -282,7 +264,70 @@ async function runSimpleVerb(
   }
 }
 
-/** Kill: one confirm step, because the worktree survives it. */
+/**
+ * Finish: the disclosure that asks how the work ended, delivered or abandoned,
+ * because finishing ends the workspace and removes its worktree.
+ */
+function drawFinishItem(target: VerbTarget): HTMLElement {
+  const row = menuRow();
+  const button = disclosureButton(`${verbLabel("finish", target.kind)}…`);
+  const choice = drawFinishChoice(target.sc, target.workspace, target.kind);
+  choice.hidden = true;
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    choice.hidden = !choice.hidden;
+  });
+  row.appendChild(button);
+  row.appendChild(choice);
+  return row;
+}
+
+/** How a finish the user asks for says the work ended, as `data-outcome` spells it. */
+export type FinishOutcome = "delivered" | "abandoned";
+
+/** Each outcome's button label. */
+const FINISH_OUTCOME_LABELS: Readonly<Record<FinishOutcome, string>> = {
+  delivered: "Delivered",
+  abandoned: "Abandoned",
+};
+
+/**
+ * THE FINISH CHOICE: what finishing does, and one button per outcome, each
+ * sending FinishWorkspace with that outcome. There is no default: the reader
+ * picks one. Every control that finishes a workspace draws this (the rail's
+ * Finish, the footer's child X).
+ */
+export function drawFinishChoice(
+  sc: Pick<SidebarContext, "ctx">,
+  workspace: WorkspaceRef,
+  kind: RowKind,
+): HTMLElement {
+  const confirm = document.createElement("div");
+  confirm.className = "sb-confirm sb-confirm-finish";
+  const note = document.createElement("div");
+  note.className = "sb-confirm-note";
+  note.textContent =
+    kind === "thread"
+      ? "Archive the thread? Was it delivered or abandoned?"
+      : "Finish the workspace? Its worktree is removed; the branch stays. Was the work delivered or abandoned?";
+  confirm.appendChild(note);
+  for (const outcome of ["delivered", "abandoned"] as const) {
+    const go = verbButton("finish", kind);
+    go.classList.add("sb-confirm-go");
+    go.setAttribute("data-outcome", outcome);
+    go.textContent = FINISH_OUTCOME_LABELS[outcome];
+    go.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      void fireVerb(go, finishWorkspaceCall(sc, workspace, outcome));
+    });
+    confirm.appendChild(go);
+  }
+  return confirm;
+}
+
+/** Kill: one confirm step, because the workspace stays open. */
 function drawKillItem(target: VerbTarget): HTMLElement {
   const row = menuRow();
   const button = disclosureButton("Kill…");
@@ -304,7 +349,7 @@ export function drawKillConfirm(target: VerbTarget): HTMLElement {
   confirm.className = "sb-confirm";
   const note = document.createElement("div");
   note.className = "sb-confirm-note";
-  note.textContent = "Kill the session? The worktree and branch survive.";
+  note.textContent = "Kill the session? The workspace stays open.";
   confirm.appendChild(note);
   const go = verbButton("kill", target.kind);
   go.classList.add("sb-confirm-go");
@@ -318,74 +363,6 @@ export function drawKillConfirm(target: VerbTarget): HTMLElement {
       call: (client) => client.killWorkspace(buildKillWorkspaceRequest(target.workspace)),
       schema: KillWorkspaceResponseSchema,
       refusalText: (cause) => killWorkspaceRefusal(cause as CauseOf<KillWorkspaceError>),
-    });
-  });
-  confirm.appendChild(go);
-  return confirm;
-}
-
-/** Nuke: the name typed back, because this one deletes data for good. */
-function drawNukeItem(target: VerbTarget): HTMLElement {
-  const row = menuRow();
-  row.classList.add("sb-menu-destructive");
-  const button = disclosureButton(`${verbLabel("nuke", target.kind)}…`);
-  const confirm = drawNukeConfirm(target);
-  confirm.hidden = true;
-  button.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    confirm.hidden = !confirm.hidden;
-  });
-  row.appendChild(button);
-  row.appendChild(confirm);
-  return row;
-}
-
-/** What a nuke destroys, by the row's kind. */
-const NUKE_DESTROYS: Readonly<Record<RowKind, string>> = {
-  workspace: "Deletes the worktree and branch.",
-  thread: "Deletes the thread and everything asked in it.",
-};
-
-/**
- * The nuke confirmation.
- *
- * The go button stays DISABLED until the typed text equals the workspace's
- * name exactly. Nothing about that is a formality: this is the only verb in
- * the contract that destroys data, and the typing is the deliberation.
- */
-export function drawNukeConfirm(target: VerbTarget): HTMLElement {
-  const confirm = document.createElement("div");
-  confirm.className = "sb-confirm sb-confirm-nuke";
-  const note = document.createElement("div");
-  note.className = "sb-confirm-note";
-  note.textContent = `${NUKE_DESTROYS[target.kind]} Type "${target.name}" to confirm.`;
-  confirm.appendChild(note);
-
-  const typed = document.createElement("input");
-  typed.type = "text";
-  typed.className = "sb-confirm-name";
-  typed.setAttribute("name", "confirm_name");
-  confirm.appendChild(typed);
-
-  const go = verbButton("nuke", target.kind);
-  go.classList.add("sb-confirm-go");
-  // The typed name is the deliberation the drawer asks for; it marks the
-  // button as armed rather than disabling it, because `[data-verb="nuke"]` is
-  // the contract's nuke control and a control the contract names must be
-  // clickable wherever it is drawn.
-  typed.addEventListener("input", () => {
-    go.classList.toggle("armed", typed.value === target.name);
-  });
-  go.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    void fireVerb(go, {
-      sc: target.sc,
-      rpc: "NukeWorkspace",
-      call: (client) => client.nukeWorkspace(buildNukeWorkspaceRequest(target.workspace)),
-      schema: NukeWorkspaceResponseSchema,
-      refusalText: (cause) => nukeWorkspaceRefusal(cause as CauseOf<NukeWorkspaceError>),
     });
   });
   confirm.appendChild(go);
@@ -479,8 +456,8 @@ export interface VerbCall<Res extends VerbResponse> {
    * The verb is IDEMPOTENT: a repeat click asks for what the first already
    * asked (a select), so it does no harm and the control is never locked out,
    * not even while the call is in flight. Every select runs through
-   * `runSelectVerb`, which sets this; a verb whose repeat does harm (close,
-   * finish, open) leaves it unset and is locked out until it answers.
+   * `runSelectVerb`, which sets this; a verb whose repeat does harm (finish,
+   * land, open) leaves it unset and is locked out until it answers.
    */
   idempotent?: true;
   /**
@@ -733,6 +710,8 @@ export function openWorkspaceRefusal(cause: CauseOf<OpenWorkspaceError>): string
       return `the merge could not be reverted: ${cause.value.detail}`;
     case "parentNotOpen":
       return parentNotOpenSentence(cause.value, "OpenWorkspaceError.parent_not_open", "reopen");
+    case "purging":
+      return "this workspace is being purged and cannot be reopened";
     default:
       return unreachableArm("OpenWorkspaceError.cause", cause.case);
   }
@@ -766,53 +745,12 @@ function stderrSuffix(stderr: string): string {
 }
 
 /**
- * CloseWorkspace's own arm.
- *
- * The reasons are deliberately not restated: the footer carries them, pushed
- * beside this answer, so the row points at the footer rather than guessing.
+ * KillWorkspace's own arms: none. A kill leaves the workspace open, so no
+ * family rule refuses it, and every arm it answers is one of the cross-cutting
+ * four. A table, because the feed's cold gate offers the same kill and words
+ * its refusal from the same table.
  */
-export function closeWorkspaceRefusal(cause: CauseOf<CloseWorkspaceError>): string {
-  switch (cause.case) {
-    case "blocked":
-      return "close refused: work in flight (see the footer)";
-    case "hasOpenChildren":
-      return hasOpenChildrenSentence(cause.value, "CloseWorkspaceError.has_open_children", "close");
-    case "repositoryLead":
-      return repositoryLeadSentence("close");
-    default:
-      return unreachableArm("CloseWorkspaceError.cause", cause.case);
-  }
-}
-
-/**
- * NukeWorkspace's own arms: what would not be destroyed, by the workspace's
- * kind (a git workspace's worktree, a chat thread's graph or directory).
- */
-export function nukeWorkspaceRefusal(cause: CauseOf<NukeWorkspaceError>): string {
-  switch (cause.case) {
-    case "gitFailed":
-      return `git refused to remove the worktree: ${cause.value.detail}`;
-    case "threadDeleteFailed":
-      return `the thread could not be deleted: ${cause.value.detail}`;
-    case "hasOpenChildren":
-      return hasOpenChildrenSentence(cause.value, "NukeWorkspaceError.has_open_children", "nuke");
-    case "repositoryLead":
-      return repositoryLeadSentence("nuke");
-    default:
-      return unreachableArm("NukeWorkspaceError.cause", cause.case);
-  }
-}
-
-/**
- * KillWorkspace's own arm: the family rule a kill shares with a close. A
- * table rather than a switch, because the feed's cold gate offers the same
- * kill and words its refusal from the same table.
- */
-export const KILL_WORKSPACE_SENTENCES = {
-  hasOpenChildren: (v: WorkspaceHasOpenChildren) =>
-    hasOpenChildrenSentence(v, "KillWorkspaceError.has_open_children", "kill"),
-  repositoryLead: () => repositoryLeadSentence("kill"),
-} satisfies SentenceTable;
+export const KILL_WORKSPACE_SENTENCES = {} satisfies SentenceTable;
 
 /**
  * SetWorkspaceBacklogged's own arms: the family rules a hide and a show keep. A
@@ -836,8 +774,15 @@ export function setWorkspaceBackloggedRefusal(cause: CauseOf<SetWorkspaceBacklog
   return refusalOf(cause, SET_WORKSPACE_BACKLOGGED_SENTENCES, "SetWorkspaceBackloggedError.cause").text;
 }
 
-/** FinishWorkspace's own arms, in plain words. */
-export function finishWorkspaceRefusal(cause: CauseOf<FinishWorkspaceError>): string {
+/**
+ * FinishWorkspace's own arms, in plain words. OUTCOME is the finish asked for:
+ * a landing's open children stand in the way of its one-shot merge, a
+ * delivered or abandoned finish's in the way of the finish itself.
+ */
+export function finishWorkspaceRefusal(
+  cause: CauseOf<FinishWorkspaceError>,
+  outcome: FinishOutcome | "land",
+): string {
   switch (cause.case) {
     case "noLayoutFacts":
       return "the daemon has no layout facts for this workspace to deploy from";
@@ -856,7 +801,9 @@ export function finishWorkspaceRefusal(cause: CauseOf<FinishWorkspaceError>): st
     case "versionIncrementUnexpected":
       return "this deploy does not move the repository's version";
     case "hasOpenChildren":
-      return mergeHasOpenChildrenSentence(cause.value, "FinishWorkspaceError.has_open_children");
+      return outcome === "land"
+        ? mergeHasOpenChildrenSentence(cause.value, "FinishWorkspaceError.has_open_children")
+        : hasOpenChildrenSentence(cause.value, "FinishWorkspaceError.has_open_children", "finish");
     case "noDeployConfig":
       return `the repository states no deploy: ${cause.value.path} does not exist`;
     case "deployConfigInvalid":
@@ -867,6 +814,16 @@ export function finishWorkspaceRefusal(cause: CauseOf<FinishWorkspaceError>): st
       return "this workspace's merge left the queue without landing and still stands; requeue or discard it in the merge queue";
     case "placementConflictsWithStored":
       return "this workspace was made to join the queue at a place of its own; finish it without naming another";
+    case "blocked":
+      // The reasons are the footer's, pushed beside this answer, so the row
+      // points at the footer rather than restating them.
+      return "finish refused: work in flight (see the footer)";
+    case "repositoryLead":
+      return repositoryLeadSentence("finish");
+    case "uncommittedChanges":
+      return `finish refused: ${cause.value.dir} has uncommitted changes (${cause.value.detail}); commit them, or finish it as abandoned`;
+    case "worktreeRemovalFailed":
+      return `the worktree ${cause.value.dir} could not be removed: ${cause.value.detail}`;
     default:
       return unreachableArm("FinishWorkspaceError.cause", cause.case);
   }
@@ -979,7 +936,7 @@ export function buildSelectInEditorRequest(
   });
 }
 
-/** OpenWorkspace: bring a registered-but-closed workspace back up. */
+/** OpenWorkspace: bring a finished workspace back up. */
 export function buildOpenWorkspaceRequest(workspace: WorkspaceRef): OpenWorkspaceRequest {
   return create(OpenWorkspaceRequestSchema, { workspace });
 }
@@ -992,52 +949,57 @@ export function buildRevertMergeRequest(workspace: WorkspaceRef): OpenWorkspaceR
   return create(OpenWorkspaceRequestSchema, { workspace, revertMerge: {} });
 }
 
-/** The one CloseWorkspace call every close control runs: the sidebar menu's and the footer's child X. */
-export function closeWorkspaceCall(
+/**
+ * The one FinishWorkspace call every finish control runs, for OUTCOME: the
+ * rail's Finish choice and the footer's child X.
+ */
+export function finishWorkspaceCall(
   sc: Pick<SidebarContext, "ctx">,
   workspace: WorkspaceRef,
-): VerbCall<CloseWorkspaceResponse> {
+  outcome: FinishOutcome,
+): VerbCall<FinishWorkspaceResponse> {
   return {
     sc,
-    rpc: "CloseWorkspace",
-    call: (client) => client.closeWorkspace(buildCloseWorkspaceRequest(workspace)),
-    schema: CloseWorkspaceResponseSchema,
-    refusalText: (cause) => closeWorkspaceRefusal(cause as CauseOf<CloseWorkspaceError>),
+    rpc: "FinishWorkspace",
+    call: (client) => client.finishWorkspace(buildFinishWorkspaceRequest(workspace, outcome)),
+    schema: FinishWorkspaceResponseSchema,
+    refusalText: (cause) => finishWorkspaceRefusal(cause as CauseOf<FinishWorkspaceError>, outcome),
+    context: { outcome },
   };
 }
 
-/** CloseWorkspace: the user's soft close, which refuses while work is in flight. */
-export function buildCloseWorkspaceRequest(workspace: WorkspaceRef): CloseWorkspaceRequest {
-  return create(CloseWorkspaceRequestSchema, {
+/**
+ * FinishWorkspace as the user's delivered or abandoned finish. It does not
+ * stand (`stand` false): a finish that cannot happen now is refused at once,
+ * its reasons in the footer, rather than left waiting.
+ */
+export function buildFinishWorkspaceRequest(workspace: WorkspaceRef, outcome: FinishOutcome): FinishWorkspaceRequest {
+  return create(FinishWorkspaceRequestSchema, {
     workspace,
     requester: userRequester(),
+    outcome: { case: outcome, value: { stand: false } },
   });
 }
 
-/** KillWorkspace: forced session death; the worktree survives. */
+/** KillWorkspace: forced session death; the workspace stays open. */
 export function buildKillWorkspaceRequest(workspace: WorkspaceRef): KillWorkspaceRequest {
   return create(KillWorkspaceRequestSchema, { workspace });
 }
 
-/** NukeWorkspace: the one verb that destroys data. */
-export function buildNukeWorkspaceRequest(workspace: WorkspaceRef): NukeWorkspaceRequest {
-  return create(NukeWorkspaceRequestSchema, { workspace });
-}
-
 /**
- * FinishWorkspace: enqueue; the deploy's life thereafter is the feed's.
+ * FinishWorkspace's land: enqueue; the deploy's life thereafter is the feed's.
  *
- * The rail's Finish verb is "this workspace's work is done": the user's ask
- * at the back of the queue, run in place and closing the workspace once its
- * deploy succeeds; what the deploy does is the repository's deploy config. An
- * async merge names a branch and is an agent's to ask for; the rail has no
- * such affordance.
+ * The rail's Land verb is "this workspace's work is done and lands": the
+ * user's ask at the back of the queue, run in place and finishing the
+ * workspace once its deploy succeeds; what the deploy does is the
+ * repository's deploy config. An async merge names a branch and is an agent's
+ * to ask for; the rail has no such affordance.
  */
-export function buildFinishWorkspaceRequest(workspace: WorkspaceRef): FinishWorkspaceRequest {
+export function buildLandWorkspaceRequest(workspace: WorkspaceRef): FinishWorkspaceRequest {
   return create(FinishWorkspaceRequestSchema, {
     workspace,
     requester: userRequester(),
-    placement: { place: { case: "back", value: {} } },
+    outcome: { case: "land", value: { placement: { place: { case: "back", value: {} } } } },
   });
 }
 

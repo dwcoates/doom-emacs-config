@@ -63,7 +63,7 @@ interface Ask {
 
 /** A group of repository ID holding N merged rows, ws-<id>-0 first. */
 function groupOf(id: string, n: number): RosterMergedRepoGroup {
-  return mergedGroup({ id, rows: Array.from({ length: n }, (_, i) => row({ id: `ws-${id}-${i}`, closed: true })) });
+  return mergedGroup({ id, rows: Array.from({ length: n }, (_, i) => row({ id: `ws-${id}-${i}`, finished: true })) });
 }
 
 /**

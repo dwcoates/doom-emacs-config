@@ -194,9 +194,9 @@ func (s *Service) DeployJudged(j merge.DeployJudgment) {
 	}
 }
 
-// Closed implements wsedges.Observer.
-func (s *Service) Closed(before wsm.Workspace, how wsm.CloseHow) {
-	s.loop.Report(edge{ws: before.ID, event: wsm.WorkspaceEventClosed, detail: how.String()})
+// Finished implements wsedges.Observer.
+func (s *Service) Finished(before wsm.Workspace, outcome wsm.FinishOutcome) {
+	s.loop.Report(edge{ws: before.ID, event: wsm.WorkspaceEventFinished, detail: outcome.String()})
 }
 
 // Evicted implements wsedges.Observer.
@@ -379,11 +379,11 @@ func NoticeValues(event wsm.WorkspaceEvent, detail string, sentences []string, s
 }
 
 // labelWords is the notice's headline words for EVENT: its name, except that a
-// close says how it ended (closed, killed or nuked) and a deploy says whether
-// it failed.
+// finish says how its work ended (landed, delivered or abandoned) and a deploy
+// says whether it failed.
 func labelWords(event wsm.WorkspaceEvent, detail string) string {
 	switch {
-	case event == wsm.WorkspaceEventClosed:
+	case event == wsm.WorkspaceEventFinished:
 		return detail
 	case event == wsm.WorkspaceEventDeployed && detail != "":
 		return "deploy failed"
@@ -405,11 +405,11 @@ func EventSentence(name string, event wsm.WorkspaceEvent, pr wsm.PullRequestKey,
 	if (event == wsm.WorkspaceEventPullRequest) != pr.Valid() {
 		panic(fmt.Sprintf("workspacesubs: event %s told with pull request %q", event, pr))
 	}
-	carriesDetail := event == wsm.WorkspaceEventClosed || event == wsm.WorkspaceEventEvicted || event == wsm.WorkspaceEventDeployed
+	carriesDetail := event == wsm.WorkspaceEventFinished || event == wsm.WorkspaceEventEvicted || event == wsm.WorkspaceEventDeployed
 	if !carriesDetail && detail != "" {
 		panic(fmt.Sprintf("workspacesubs: event %s told with detail %q", event, detail))
 	}
-	if (event == wsm.WorkspaceEventClosed || event == wsm.WorkspaceEventEvicted) && detail == "" {
+	if (event == wsm.WorkspaceEventFinished || event == wsm.WorkspaceEventEvicted) && detail == "" {
 		panic(fmt.Sprintf("workspacesubs: event %s told with no detail", event))
 	}
 	subject := "`" + name + "` "
@@ -420,16 +420,16 @@ func EventSentence(name string, event wsm.WorkspaceEvent, pr wsm.PullRequestKey,
 		return subject + "ended a turn."
 	case wsm.WorkspaceEventNeedsInput:
 		return subject + "is waiting on the user: a question or a permission is open."
-	case wsm.WorkspaceEventClosed:
+	case wsm.WorkspaceEventFinished:
 		switch detail {
-		case wsm.HowClosed.String():
-			return subject + "closed."
-		case wsm.HowKilled.String():
-			return subject + "was killed: its session was force-stopped, and its worktree, branch and records are kept."
-		case wsm.HowNuked.String():
-			return subject + "was nuked: its worktree, branch and record are destroyed, so it can no longer be read."
+		case wsm.OutcomeLanded.String():
+			return subject + "finished: its work landed."
+		case wsm.OutcomeDelivered.String():
+			return subject + "finished: its work was delivered with nothing to land."
+		case wsm.OutcomeAbandoned.String():
+			return subject + "finished: its work was abandoned."
 		}
-		panic(fmt.Sprintf("workspacesubs: a close told with how %q", detail))
+		panic(fmt.Sprintf("workspacesubs: a finish told with outcome %q", detail))
 	case wsm.WorkspaceEventDeployed:
 		if detail != "" {
 			return subject + "landed, but its deploy failed (" + detail + "): its change is not known to be running."
@@ -457,7 +457,7 @@ func StatusWords(status *agentreplv1.WorkspaceStatus) string {
 		b.WriteString("lands on the primary branch")
 	}
 	b.WriteString("; ")
-	if status.GetStanding().GetClosed() != nil {
+	if status.GetStanding().GetFinished() != nil {
 		b.WriteString("closed")
 	} else {
 		b.WriteString("open, " + activityWords(status.GetStanding().GetOpen().GetActivity()))
@@ -514,8 +514,8 @@ func EventProto(e wsm.WorkspaceEvent) agentreplv1.WorkspaceNoticeEvent {
 		return agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_TURN_ENDED
 	case wsm.WorkspaceEventNeedsInput:
 		return agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_NEEDS_INPUT
-	case wsm.WorkspaceEventClosed:
-		return agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_CLOSED
+	case wsm.WorkspaceEventFinished:
+		return agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_FINISHED
 	case wsm.WorkspaceEventPullRequest:
 		return agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_PULL_REQUEST
 	case wsm.WorkspaceEventDeployed:

@@ -1356,17 +1356,17 @@ func TestABlockedCloseComposesItsReasons(t *testing.T) {
 	connected(h)
 
 	// Act
-	h.r.SetClosing(testWS, &CloseBlocked{
+	h.r.SetFinishing(testWS, &FinishBlocked{
 		Reason: "live_work",
 		Detail: "a turn is in flight; 2 subagents and a shell are running",
 	})
 
 	// Assert
-	closing := h.view(t).GetStrip().GetStatus().GetClosing()
+	closing := h.view(t).GetStrip().GetStatus().GetFinishing()
 	if closing.GetBlocked() == nil {
 		t.Fatalf("substatus = %+v, want blocked", closing.GetSubstatus())
 	}
-	got := closing.GetActivity().GetSalient().GetCloseBlocked().GetText()
+	got := closing.GetActivity().GetSalient().GetFinishBlocked().GetText()
 	if got != "a turn is in flight; 2 subagents and a shell are running" {
 		t.Fatalf("close-blocked text = %q, want the composed reasons", got)
 	}
@@ -1376,13 +1376,13 @@ func TestClearingTheCloseRefusalLeavesClosing(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
-	h.r.SetClosing(testWS, &CloseBlocked{Reason: "live_work", Detail: "work is live"})
+	h.r.SetFinishing(testWS, &FinishBlocked{Reason: "live_work", Detail: "work is live"})
 
 	// Act
-	h.r.SetClosing(testWS, nil)
+	h.r.SetFinishing(testWS, nil)
 
 	// Assert
-	if got := h.status(t); got == "closing" {
+	if got := h.status(t); got == "finishing" {
 		t.Fatalf("status = %q, want the close refusal cleared", got)
 	}
 }
@@ -1756,14 +1756,14 @@ func TestTheCloseRefusalStandsFromWhenItWasRefused(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
-	h.r.SetClosing(testWS, &CloseBlocked{Reason: "turn_in_flight", Detail: "a turn is in flight"})
+	h.r.SetFinishing(testWS, &FinishBlocked{Reason: "turn_in_flight", Detail: "a turn is in flight"})
 	h.clock.Advance(time.Minute)
 
 	// Act
 	h.r.SetParked(testWS, false)
 
 	// Assert
-	at := h.view(t).GetStrip().GetStatus().GetClosing().GetActivity().GetSalient().GetAt()
+	at := h.view(t).GetStrip().GetStatus().GetFinishing().GetActivity().GetSalient().GetAt()
 	if at.GetAtMs() != instant.UnixMilli() {
 		t.Fatalf("at = %d, want the instant the close was refused", at.GetAtMs())
 	}
@@ -2549,7 +2549,7 @@ func TestATurnEndUnderAnImpairedDaemonDrawsDaemonImpaired(t *testing.T) {
 }
 
 // standingClose is a standing close request waiting on a child.
-var standingClose = &CloseBlocked{Reason: "open_children", Detail: "waiting to close until its open children close: child", Standing: true}
+var standingClose = &FinishBlocked{Reason: "open_children", Detail: "waiting to close until its open children close: child", Standing: true}
 
 func TestAStandingCloseDrawsTheClosingWaitingStep(t *testing.T) {
 	// Arrange
@@ -2557,14 +2557,14 @@ func TestAStandingCloseDrawsTheClosingWaitingStep(t *testing.T) {
 	connected(h)
 
 	// Act
-	h.r.SetClosing(testWS, standingClose)
+	h.r.SetFinishing(testWS, standingClose)
 
 	// Assert
-	closing := h.view(t).GetStrip().GetStatus().GetClosing()
+	closing := h.view(t).GetStrip().GetStatus().GetFinishing()
 	if closing.GetWaiting() == nil {
 		t.Fatalf("status = %q, substatus %+v; want closing · waiting", h.status(t), closing.GetSubstatus())
 	}
-	if got := closing.GetActivity().GetSalient().GetCloseBlocked().GetText(); got != standingClose.Detail {
+	if got := closing.GetActivity().GetSalient().GetFinishBlocked().GetText(); got != standingClose.Detail {
 		t.Fatalf("activity = %q, want the composed reasons %q", got, standingClose.Detail)
 	}
 }
@@ -2586,7 +2586,7 @@ func TestAStandingCloseYieldsToWorkInFlight(t *testing.T) {
 			tt.arrange(h)
 
 			// Act
-			h.r.SetClosing(testWS, standingClose)
+			h.r.SetFinishing(testWS, standingClose)
 
 			// Assert
 			if got := h.status(t); got != tt.want {
@@ -2602,10 +2602,10 @@ func TestAOneTimeCloseRefusalKeepsItsRungOverATurn(t *testing.T) {
 	inTurn(h)
 
 	// Act
-	h.r.SetClosing(testWS, &CloseBlocked{Reason: "live_work", Detail: "work is live"})
+	h.r.SetFinishing(testWS, &FinishBlocked{Reason: "live_work", Detail: "work is live"})
 
 	// Assert
-	if h.view(t).GetStrip().GetStatus().GetClosing().GetBlocked() == nil {
+	if h.view(t).GetStrip().GetStatus().GetFinishing().GetBlocked() == nil {
 		t.Fatalf("status = %q, want closing · blocked", h.status(t))
 	}
 }

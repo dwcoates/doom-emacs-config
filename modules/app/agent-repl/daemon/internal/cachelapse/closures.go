@@ -13,7 +13,7 @@ type ClosureSink interface {
 	ClosureChanged(ws ids.WorkspaceID)
 }
 
-// ObserveClosures wraps a state client so every close (MarkClosed) and reopen
+// ObserveClosures wraps a state client so every close (MarkFinished) and reopen
 // (Reopen) it records is told to SINK, after the write. Nothing else about
 // the client changes.
 //
@@ -32,9 +32,9 @@ type closureObservedDB struct {
 	sink ClosureSink
 }
 
-// MarkClosed records the close, then tells the sink.
-func (o *closureObservedDB) MarkClosed(ctx context.Context, id wsm.WorkspaceID, closure wsm.Closure) error {
-	if err := o.DB.MarkClosed(ctx, id, closure); err != nil {
+// MarkFinished records the close, then tells the sink.
+func (o *closureObservedDB) MarkFinished(ctx context.Context, id wsm.WorkspaceID, closure wsm.Finish) error {
+	if err := o.DB.MarkFinished(ctx, id, closure); err != nil {
 		return err
 	}
 	o.sink.ClosureChanged(id)

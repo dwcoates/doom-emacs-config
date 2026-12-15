@@ -219,9 +219,9 @@ with its callbacks in `answers', so a test answers each one itself."
   (declare (indent 1))
   `(cl-letf (((symbol-function 'agent-repl-roster-row-of-id)
               (lambda (id) (let ((row (assoc id ,rows)))
-                             (and row (list :closed (list :closed (if (cdr row) t :false)))))))
-             ((symbol-function 'agent-repl-roster-row-closed-p)
-              (lambda (row) (eq (plist-get (plist-get row :closed) :closed) t))))
+                             (and row (list :finished (list :finished (if (cdr row) t :false)))))))
+             ((symbol-function 'agent-repl-roster-row-finished-p)
+              (lambda (row) (eq (plist-get (plist-get row :finished) :finished) t))))
      ,@body))
 
 (ert-deftest agent-repl-test-focus-gain-claim-selects-the-banners-workspace ()

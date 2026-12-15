@@ -11,11 +11,11 @@ import (
 )
 
 // closeRequestDDL is the layout-215 addition: the workspace's STANDING CLOSE
-// REQUEST (agentrepl.v1.CloseWorkspaceRequest.stand), when it was registered
-// and who asked (a CloseCause). DURABLE because the daemon carries the close
+// REQUEST, now its standing finish request (FinishRequest), when it was
+// registered and who asked (a FinishCause). DURABLE because the daemon carries the close
 // out on an edge that may come after a restart or a handover: a request the
 // restart forgot would leave the workspace open for good. Every close clears
-// it (MarkClosed), so a request never outlives its workspace's close.
+// it (MarkFinished), so a request never outlives its workspace's close.
 //
 // IT IS ADDITIVE: every self-close mark (close_when_turn_ends) becomes an
 // agent's request, and triggers keep the old column equal to the request
@@ -50,55 +50,82 @@ DROP TRIGGER workspaces_close_request_writes_self_close;
 ALTER TABLE workspaces DROP COLUMN close_when_turn_ends;
 `
 
-// CloseRequest is a workspace's standing close request: the daemon closes the
-// workspace as By once nothing blocks the close, unless it is withdrawn first.
-type CloseRequest struct {
+// FinishRequest is a workspace's STANDING FINISH REQUEST: the daemon finishes
+// the workspace as By, with Outcome, once nothing blocks the finish, unless it
+// is withdrawn first. The columns keep the names an earlier build gave them
+// (close_requested_at, close_requested_by), which the build serving beside
+// this one during a handover still reads.
+type FinishRequest struct {
 	// At is when the request was registered.
 	At time.Time
-	// By is who asked, and the cause the close it carries out records: the
+	// By is who asked, and the cause the finish it carries out records: the
 	// user or an agent.
-	By CloseCause
+	By FinishCause
+	// Outcome is how the work ended, recorded by the finish it carries out:
+	// delivered or abandoned. A landing never stands as a request; it waits
+	// in its merge queue.
+	Outcome FinishOutcome
 }
 
-// closeRequestOf reads a row's request columns, nil while none stands. A
-// stored cause outside the declared set is a corrupt row.
-func closeRequestOf(at sql.NullInt64, by sql.NullString) (*CloseRequest, error) {
+// finishRequestOf reads a row's request columns, nil while none stands. A
+// stored cause outside the declared set, or a stored outcome a request cannot
+// carry, is a corrupt row. A request with no stored outcome was registered by
+// a build that recorded none, and reads as delivered (finishOutcomeDDL).
+func finishRequestOf(at sql.NullInt64, by, outcome sql.NullString) (*FinishRequest, error) {
 	if !at.Valid {
 		return nil, nil
 	}
-	cause := CloseCause(by.String)
+	cause := FinishCause(by.String)
 	if !cause.IsGesture() {
-		return nil, fmt.Errorf("wsm: a standing close request names the cause %q, which is not a user's or an agent's", by.String)
+		return nil, fmt.Errorf("wsm: a standing finish request names the cause %q, which is not a user's or an agent's", by.String)
 	}
-	return &CloseRequest{At: sqlrows.FromNanos(at.Int64), By: cause}, nil
+	kind := OutcomeDelivered
+	if outcome.Valid {
+		kind = FinishOutcome(outcome.String)
+		if !kind.Requestable() {
+			return nil, fmt.Errorf("wsm: a standing finish request names the outcome %q, which a request cannot carry", outcome.String)
+		}
+	}
+	return &FinishRequest{At: sqlrows.FromNanos(at.Int64), By: cause, Outcome: kind}, nil
 }
 
-// RequestClose registers REQUEST as the workspace's standing close request,
-// replacing one that stood. Only a user's or an agent's ask may stand: any
-// other cause is a caller's defect and is refused before anything is written.
-func (s *store) RequestClose(ctx context.Context, id WorkspaceID, request CloseRequest) error {
+// RequestFinish registers REQUEST as the workspace's standing finish request,
+// replacing one that stood. Only a user's or an agent's ask may stand, and only
+// a delivered or abandoned one: anything else is a caller's defect and is
+// refused before anything is written, and recorded at error.
+func (s *store) RequestFinish(ctx context.Context, id WorkspaceID, request FinishRequest) error {
+	const op = "daemon.wsm.request_finish"
+	fields := dlog.Context{"workspace": string(id), "at": request.At, "by": string(request.By), "outcome": request.Outcome.String()}
 	if !request.By.IsGesture() {
-		return fmt.Errorf("wsm: a close request by %q cannot stand; only a user's or an agent's can", request.By)
+		err := fmt.Errorf("wsm: a finish request by %q cannot stand; only a user's or an agent's can", request.By)
+		s.log.Error(op, "refused a standing finish request no user or agent asked for", withError(fields, err))
+		return err
 	}
-	return s.write(ctx, "daemon.wsm.request_close", dlog.Context{"workspace": string(id), "at": request.At, "by": string(request.By)}, func(ctx context.Context, tx *sql.Tx) error {
-		// A REPOSITORY'S LEAD IS NEVER ASKED TO CLOSE (family.go).
+	if !request.Outcome.Requestable() {
+		err := fmt.Errorf("wsm: a finish request recording %s cannot stand; only a delivered or abandoned one can", request.Outcome)
+		s.log.Error(op, "refused a standing finish request that is neither delivered nor abandoned", withError(fields, err))
+		return err
+	}
+	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
+		// A REPOSITORY'S LEAD IS NEVER ASKED TO FINISH (family.go).
 		if err := refuseRepositoryLead(ctx, tx, id); err != nil {
 			return err
 		}
 		return updateWorkspaceColumns(ctx, tx, id,
 			workspaceColumn{name: "close_requested_at", value: sqlrows.Nanos(request.At)},
-			workspaceColumn{name: "close_requested_by", value: string(request.By)})
+			workspaceColumn{name: "close_requested_by", value: string(request.By)},
+			workspaceColumn{name: "finish_requested_outcome", value: string(request.Outcome)})
 	})
 }
 
-// WithdrawCloseRequest clears the workspace's standing close request and
+// WithdrawFinishRequest clears the workspace's standing finish request and
 // answers whether one stood. THE CHECK AND THE CLEAR ARE ONE STATEMENT, so two
 // withdrawals racing never both report one.
-func (s *store) WithdrawCloseRequest(ctx context.Context, id WorkspaceID) (bool, error) {
-	const op = "daemon.wsm.withdraw_close_request"
+func (s *store) WithdrawFinishRequest(ctx context.Context, id WorkspaceID) (bool, error) {
+	const op = "daemon.wsm.withdraw_finish_request"
 	var withdrawn bool
 	err := s.write(ctx, op, dlog.Context{"workspace": string(id)}, func(ctx context.Context, tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE workspaces SET close_requested_at = NULL, close_requested_by = NULL WHERE id = ? AND close_requested_at IS NOT NULL`, id)
+		res, err := tx.ExecContext(ctx, `UPDATE workspaces SET close_requested_at = NULL, close_requested_by = NULL, finish_requested_outcome = NULL WHERE id = ? AND close_requested_at IS NOT NULL`, id)
 		if err != nil {
 			return err
 		}
@@ -108,24 +135,24 @@ func (s *store) WithdrawCloseRequest(ctx context.Context, id WorkspaceID) (bool,
 	return withdrawn, err
 }
 
-// CloseRequests answers every open workspace whose close request stands, in
+// FinishRequests answers every open workspace whose finish request stands, in
 // no particular order.
-func (s *store) CloseRequests(ctx context.Context) ([]WorkspaceID, error) {
+func (s *store) FinishRequests(ctx context.Context) ([]WorkspaceID, error) {
 	rows, err := s.q(ctx).QueryContext(ctx, `SELECT id FROM workspaces WHERE close_requested_at IS NOT NULL AND closed = 0`)
 	if err != nil {
-		return nil, fmt.Errorf("wsm: read the standing close requests: %w", err)
+		return nil, fmt.Errorf("wsm: read the standing finish requests: %w", err)
 	}
 	defer rows.Close()
 	var out []WorkspaceID
 	for rows.Next() {
 		var id WorkspaceID
 		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("wsm: read a standing close request: %w", err)
+			return nil, fmt.Errorf("wsm: read a standing finish request: %w", err)
 		}
 		out = append(out, id)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("wsm: read the standing close requests: %w", err)
+		return nil, fmt.Errorf("wsm: read the standing finish requests: %w", err)
 	}
 	return out, nil
 }

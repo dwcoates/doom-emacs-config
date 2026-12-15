@@ -79,7 +79,7 @@ func families(run []wsm.Workspace, order blockOrder, log dlog.Logger) []Arranged
 		var out []ArrangedWorkspace
 		for _, w := range ws {
 			children := list(tree.children[w.ID])
-			if w.Closed {
+			if w.Finished {
 				out = append(out, children...)
 				continue
 			}

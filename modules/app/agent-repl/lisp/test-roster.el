@@ -24,7 +24,7 @@
 
 (defun agent-repl-test-roster--row (id name status &rest overrides)
   "Return a decoded `RosterRow' plist for ID, NAME and STATUS.
-OVERRIDES is a plist merged over the defaults: `:closed', `:children' (the
+OVERRIDES is a plist merged over the defaults: `:finished', `:children' (the
 row's family, recorded through `agent-repl-test--with-family'),
 `:attention', `:priority', `:viewed', `:idle-async-unread' (a turn-end
 arm keyword), `:detached-live', `:one-shot'
@@ -49,8 +49,8 @@ default `:available'), `:repository' (the repository's name, default none)."
           :current (list :current (or (plist-get overrides :current) :false))
           :when (list :arm nil :value nil)
           :detail (list :branch nil :parent-branch nil :summary nil)
-          :closed (list :closed (if (plist-member overrides :closed)
-                                    (plist-get overrides :closed)
+          :finished (list :finished (if (plist-member overrides :finished)
+                                    (plist-get overrides :finished)
                                   :false)))
       ;; THE VISIBILITY is the daemon's; the fixtures stamp it as the
       ;; daemon would (`agent-repl-test--stamp-visibility') unless
@@ -81,22 +81,22 @@ stream, so ROWS are only counted."
                        :latest (list :merged-at-ms 1)
                        :recent nil)))
 
-(cl-defun agent-repl-test-roster--roster (&key spaces backlog merged closed current threads)
+(cl-defun agent-repl-test-roster--roster (&key spaces backlog merged finished current threads)
   "Return an assembled roster view from SPACES, BACKLOG, MERGED and CURRENT.
 The shape `agent-repl-roster-view' holds: the workspaces stream\='s keys
-with `:closed' and `:recently-merged' beside them.  SPACES\=' open rows get
+with `:finished' and `:recently-merged' beside them.  SPACES\=' open rows get
 their tabs numbered as the daemon numbers them
 \(`agent-repl-test--number-tabs').  BACKLOG is the backlog's rows;
 the section itself is always there, expanded, as the daemon always sends
 it.  MERGED are merged workspaces\=' rows, which no stream carries: the
-Recently Merged summary only counts them, in one group.  CLOSED is the
-closed stream's rows.  THREADS are the thread section's rows, each
+Recently Merged summary only counts them, in one group.  FINISHED is the
+finished stream's rows.  THREADS are the thread section's rows, each
 `(ID . NAME)', the one last interacted with first."
   (list :repository (list :spaces (agent-repl-test--number-tabs spaces))
         :backlog (list :header (list :label (list :text "Backlog"))
                       :backlog-rows (agent-repl-test--backlog-rows backlog)
                       :fold (list :arm :expanded :value nil))
-        :closed (agent-repl-test--closed-rows closed)
+        :finished (agent-repl-test--finished-rows finished)
         :recently-merged (list :header (list :label (list :text "Recently Merged")
                                              :count (list :workspaces (length merged)))
                                :groups (and merged
@@ -722,7 +722,7 @@ each ref id that has a live tab here to its name."
   (let ((roster (agent-repl-test-roster--roster
                  :spaces (list (agent-repl-test-roster--space
                                   "repo" (list (agent-repl-test-roster--row "a" "a" :ready))))
-                 :closed (list (agent-repl-test-roster--row "x" "x" :ready :closed t)))))
+                 :finished (list (agent-repl-test-roster--row "x" "x" :ready :finished t)))))
     ;; Act
     (let ((ids (mapcar (lambda (e) (agent-repl-roster-row-id (plist-get e :row)))
                        (agent-repl-roster-walk roster))))
@@ -739,14 +739,14 @@ each ref id that has a live tab here to its name."
                                          "p" "p" :ready
                                          :children (list (agent-repl-test-roster--row "c" "c" :ready))))))
                  :backlog (list (agent-repl-test-roster--row "h" "h" :ready))
-                 :closed (list (agent-repl-test-roster--row "x" "x" :ready :closed t)))))
+                 :finished (list (agent-repl-test-roster--row "x" "x" :ready :finished t)))))
     ;; Act
     (let ((sections (mapcar (lambda (e) (cons (agent-repl-roster-row-id (plist-get e :row))
                                               (plist-get e :section)))
                             (agent-repl-roster-walk roster))))
       ;; Assert
       (should (equal sections '(("lead-alpha" . :repository) ("p" . :repository) ("c" . :repository)
-                                ("h" . :backlog) ("x" . :closed)))))))
+                                ("h" . :backlog) ("x" . :finished)))))))
 
 ;;;; ---- Reconciliation ----
 
@@ -803,7 +803,7 @@ the rest of its life."
   ;; Arrange
   (agent-repl-test-roster--with-editor
     (let ((roster (agent-repl-test-roster--roster
-                   :closed (list (agent-repl-test-roster--row "a" "gone" :dead :closed t)))))
+                   :finished (list (agent-repl-test-roster--row "a" "gone" :dead :finished t)))))
       ;; Act
       (agent-repl-roster-apply roster)
       ;; Assert
@@ -820,7 +820,7 @@ the rest of its life."
     ;; Act
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :closed (list (agent-repl-test-roster--row "a" "fix-login" :ready :closed t))))
+      :finished (list (agent-repl-test-roster--row "a" "fix-login" :ready :finished t))))
     ;; Assert
     (should (equal (agent-repl-test-roster--tabs) nil))))
 
@@ -1033,7 +1033,7 @@ not the first tab: one rule for every close (owner request, 2026-11-24)."
           :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "a" "first" :ready)
                                         (agent-repl-test-roster--row "b" "second" :ready))))
-          :merged (list (agent-repl-test-roster--row "c" "third" :merged :closed t))))))
+          :merged (list (agent-repl-test-roster--row "c" "third" :merged :finished t))))))
     ;; Assert
     (should (equal agent-repl-test-roster--switched '("second")))))
 
@@ -1328,7 +1328,7 @@ over for the landing the daemon names."
                                                    :last-interacted '(:at-ms 100))
                                         (plist-put (agent-repl-test-roster--row "b" "second" :ready)
                                                    :last-interacted '(:at-ms 900)))))
-          :merged (list (plist-put (agent-repl-test-roster--row "c" "third" :merged :closed t)
+          :merged (list (plist-put (agent-repl-test-roster--row "c" "third" :merged :finished t)
                                    :last-interacted '(:at-ms 1000)))))))
     ;; Assert
     (should (equal agent-repl-test-roster--switched '("first")))))
@@ -1998,7 +1998,7 @@ Open section instead."
     ;; Act
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :merged (list (agent-repl-test-roster--row "m" "landed" :merged :closed t))))
+      :merged (list (agent-repl-test-roster--row "m" "landed" :merged :finished t))))
     ;; Assert
     (should (equal (agent-repl-test-roster--tabs) nil))))
 
@@ -3697,7 +3697,7 @@ saying the roster had been asked for one and declined."
          (agent-repl-test-roster--roster
           :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row
-                                         "shut" "scratch-repo" :ready :closed t)))))))
+                                         "shut" "scratch-repo" :ready :finished t)))))))
       ;; Assert
       (should (seq-some (lambda (text)
                           (string-search "elisp.roster.no-tab: id=shut name=scratch-repo reason=closed"
@@ -4110,7 +4110,7 @@ saying the roster had been asked for one and declined."
       (agent-repl-test-roster--roster
        :spaces (list (agent-repl-test-roster--space
                         "open" (list (agent-repl-test-roster--row "w1" "one" :ready))))
-       :closed (list (agent-repl-test-roster--row "w2" "two" :ready :closed t))))
+       :finished (list (agent-repl-test-roster--row "w2" "two" :ready :finished t))))
      ;; Assert
      (should (member "two" agent-repl-test-roster--killed))
      (should-not (agent-repl--ws-get "two" :released)))))
@@ -4163,7 +4163,7 @@ saying the roster had been asked for one and declined."
           (agent-repl-test-roster--roster
            :spaces (list (agent-repl-test-roster--space
                             "open" (list (agent-repl-test-roster--row "w1" "one" :ready))))
-           :closed (list (agent-repl-test-roster--row "w2" "two" :ready :closed t))))
+           :finished (list (agent-repl-test-roster--row "w2" "two" :ready :finished t))))
          (setq arrived nil)
          ;; Act
          (agent-repl-roster-reconcile (agent-repl-test-roster--fold-roster nil)))
@@ -4177,7 +4177,7 @@ saying the roster had been asked for one and declined."
                  :spaces (list (agent-repl-test-roster--space
                                   "shut" (list (agent-repl-test-roster--row "w1" "one" :ready)) t))
                  :backlog (list (agent-repl-test-roster--row "w2" "two" :ready))
-                 :closed (list (agent-repl-test-roster--row "w3" "three" :ready :closed t))
+                 :finished (list (agent-repl-test-roster--row "w3" "three" :ready :finished t))
                  :threads '(("t1" . "why")))))
     ;; Act
     (let ((ids (agent-repl-roster--listed-open-ids roster)))
@@ -4438,7 +4438,7 @@ Its own fold is EXPANDED here: that fold is the sidebar's, never the bar's."
                   :spaces (list (agent-repl-test-roster--space
                                    "open" (list (agent-repl-test-roster--row "w1" "one" :ready))))
                   :backlog (list (agent-repl-test-roster--row "w2" "two" :ready))
-                  :closed (list (agent-repl-test-roster--row "w3" "three" :ready :closed t))))))
+                  :finished (list (agent-repl-test-roster--row "w3" "three" :ready :finished t))))))
     (should (equal (mapcar (lambda (entry) (agent-repl-roster-row-id (plist-get entry :row))) walked)
                    '("lead-open" "w1" "w2" "w3")))))
 
@@ -4665,46 +4665,46 @@ The repository's lead is a row too, and records its own."
 
 ;;;; ---- Reading the switcher's facts off a row ----
 
-(ert-deftest agent-repl-test-roster-row-closed-at-reads-every-cause ()
-  "A recorded close states its instant whoever closed it."
+(ert-deftest agent-repl-test-roster-row-finished-at-reads-every-cause ()
+  "A recorded finish states its instant whoever finished it."
   ;; Arrange / Act / Assert
   (dolist (arm '(:user :agent :merge :daemon))
-    (should (equal (agent-repl-roster-row-closed-at
-                    (list :closure (list :at-ms 42 :by (list :arm arm :value nil))))
+    (should (equal (agent-repl-roster-row-finished-at
+                    (list :finish (list :at-ms 42 :by (list :arm arm :value nil))))
                    42))))
 
-(ert-deftest agent-repl-test-roster-row-closed-at-of-an-unrecorded-close-is-nil ()
-  "A close with no record states no instant."
+(ert-deftest agent-repl-test-roster-row-finished-at-of-an-unrecorded-finish-is-nil ()
+  "A finish with no record states no instant."
   ;; Arrange / Act / Assert
-  (should-not (agent-repl-roster-row-closed-at '(:closure nil))))
+  (should-not (agent-repl-roster-row-finished-at '(:finish nil))))
 
-(ert-deftest agent-repl-test-roster-row-closed-by-reads-the-cause ()
-  "A recorded close names who closed it."
+(ert-deftest agent-repl-test-roster-row-finished-by-reads-the-cause ()
+  "A recorded finish names who finished it."
   ;; Arrange / Act / Assert
-  (should (eq (agent-repl-roster-row-closed-by
-               '(:closure (:at-ms 42 :by (:arm :daemon :value nil))))
+  (should (eq (agent-repl-roster-row-finished-by
+               '(:finish (:at-ms 42 :by (:arm :daemon :value nil))))
               :daemon)))
 
-(ert-deftest agent-repl-test-roster-row-closed-by-of-an-unrecorded-close-is-nil ()
-  "A close with no record names no cause."
+(ert-deftest agent-repl-test-roster-row-finished-by-of-an-unrecorded-finish-is-nil ()
+  "A finish with no record names no cause."
   ;; Arrange / Act / Assert
-  (should-not (agent-repl-roster-row-closed-by '(:closure nil))))
+  (should-not (agent-repl-roster-row-finished-by '(:finish nil))))
 
-(ert-deftest agent-repl-test-roster-row-closed-by-user-at-reads-a-users-close ()
-  "A user's close answers its instant."
-  (should (equal (agent-repl-roster-row-closed-by-user-at
-                  '(:closure (:at-ms 42 :by (:arm :user :value nil))))
+(ert-deftest agent-repl-test-roster-row-finished-by-user-at-reads-a-users-finish ()
+  "A user's finish answers its instant."
+  (should (equal (agent-repl-roster-row-finished-by-user-at
+                  '(:finish (:at-ms 42 :by (:arm :user :value nil))))
                  42)))
 
-(ert-deftest agent-repl-test-roster-row-closed-by-user-at-ignores-every-other-cause ()
-  "A close the user did not make answers nil."
+(ert-deftest agent-repl-test-roster-row-finished-by-user-at-ignores-every-other-cause ()
+  "A finish the user did not make answers nil."
   (dolist (arm '(:agent :merge :daemon))
-    (should-not (agent-repl-roster-row-closed-by-user-at
-                 (list :closure (list :at-ms 42 :by (list :arm arm :value nil)))))))
+    (should-not (agent-repl-roster-row-finished-by-user-at
+                 (list :finish (list :at-ms 42 :by (list :arm arm :value nil)))))))
 
-(ert-deftest agent-repl-test-roster-row-closed-by-user-at-of-an-unrecorded-close-is-nil ()
-  "A row with no close record answers nil."
-  (should-not (agent-repl-roster-row-closed-by-user-at '(:closure nil))))
+(ert-deftest agent-repl-test-roster-row-finished-by-user-at-of-an-unrecorded-finish-is-nil ()
+  "A row with no finish record answers nil."
+  (should-not (agent-repl-roster-row-finished-by-user-at '(:finish nil))))
 
 (ert-deftest agent-repl-test-roster-row-merged-at-reads-the-merged-arm ()
   "A merged row's when-column carries when its merge landed."
@@ -4999,7 +4999,7 @@ push is the whole roster when nothing is held yet or ABSENT holds
 row carried as the wire carries them (`agent-repl-test-roster--split')."
   (let ((workspaces (copy-sequence roster))
         (whole (or (memq :whole absent) (null agent-repl-roster--streams))))
-    (dolist (key '(:closed :recently-merged :revision))
+    (dolist (key '(:finished :recently-merged :revision))
       (cl-remf workspaces key))
     (let* ((split (agent-repl-test-roster--split workspaces))
            (push (list :revision revision
@@ -5011,7 +5011,7 @@ row carried as the wire carries them (`agent-repl-test-roster--split')."
                                       :value (list :base-revision
                                                    (plist-get agent-repl-roster--streams :revision))))
                        :recently-merged (plist-get roster :recently-merged)
-                       :closed (plist-get roster :closed))))
+                       :finished (plist-get roster :finished))))
       (dolist (key (remq :whole absent))
         (setq push (plist-put push key nil)))
       (when (memq :workspaces absent)
@@ -5032,18 +5032,18 @@ the closed and merged streams beside them, and the push revision."
                  (agent-repl-test-roster--roster
                   :spaces (list (agent-repl-test-roster--space
                                    "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))
-                  :closed (list (agent-repl-test-roster--row "x" "gone" :ready :closed t)))
+                  :finished (list (agent-repl-test-roster--row "x" "gone" :ready :finished t)))
                  4)))
       ;; Act
       (agent-repl-roster-apply-push push)
       ;; Assert
       (should (equal (list (plist-get agent-repl-roster-view :revision)
                            (plist-get agent-repl-roster-view :recently-merged)
-                           (plist-get agent-repl-roster-view :closed)
+                           (plist-get agent-repl-roster-view :finished)
                            (plist-get agent-repl-roster-view :repository))
                      (list 4
                            (plist-get push :recently-merged)
-                           (plist-get push :closed)
+                           (plist-get push :finished)
                            (plist-get (plist-get push :workspaces) :repository)))))))
 
 (ert-deftest agent-repl-test-roster-an-incomplete-first-push-is-refused-at-error ()
@@ -5054,10 +5054,10 @@ the closed and merged streams beside them, and the push revision."
       (cl-letf (((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
         ;; Act
         (agent-repl-roster-apply-push
-         (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs "a") 4 :closed)))
+         (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs "a") 4 :finished)))
       ;; Assert
       (should (equal errors
-                     '("elisp.roster.push: refused reason=first-push-incomplete missing=(:closed) revision=4"))))))
+                     '("elisp.roster.push: refused reason=first-push-incomplete missing=(:finished) revision=4"))))))
 
 (ert-deftest agent-repl-test-roster-an-incomplete-first-push-leaves-the-view-and-streams ()
   "A refused first push is never half-applied: no view, no snapshots, no tab."
@@ -5065,7 +5065,7 @@ the closed and merged streams beside them, and the push revision."
     ;; Act
     (let ((answer (agent-repl-roster-apply-push
                    (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs "a") 4
-                                                 :closed))))
+                                                 :finished))))
       ;; Assert
       (should (equal (list answer agent-repl-roster-view agent-repl-roster--streams
                            (agent-repl-test-roster--tabs))
@@ -5080,7 +5080,7 @@ the closed and merged streams beside them, and the push revision."
     (let ((held agent-repl-roster-view))
       ;; Act
       (agent-repl-roster-apply-push
-       (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs "b") 1 :closed :whole)
+       (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs "b") 1 :finished :whole)
        'new-stream)
       ;; Assert
       (should (eq agent-repl-roster-view held)))))
@@ -5095,7 +5095,7 @@ the workspaces stream is replaced."
       (agent-repl-test-roster--roster
        :spaces (list (agent-repl-test-roster--space
                         "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))
-       :closed (list (agent-repl-test-roster--row "x" "gone" :ready :closed t)))
+       :finished (list (agent-repl-test-roster--row "x" "gone" :ready :finished t)))
       4))
     ;; Act
     (agent-repl-roster-apply-push
@@ -5104,7 +5104,7 @@ the workspaces stream is replaced."
        :spaces (list (agent-repl-test-roster--space
                         "repo" (list (agent-repl-test-roster--row "a" "one" :ready)
                                      (agent-repl-test-roster--row "b" "two" :ready)))))
-      5 :closed :recently-merged))
+      5 :finished :recently-merged))
     ;; Assert
     (should (equal (agent-repl-test-roster--ids) '("lead-repo" "a" "b" "x")))))
 
@@ -5118,7 +5118,7 @@ the workspaces stream is replaced."
     (agent-repl-roster-apply-push
      (agent-repl-test-roster--push
       (agent-repl-test-roster--roster
-       :closed (list (agent-repl-test-roster--row "x" "gone" :ready :closed t)))
+       :finished (list (agent-repl-test-roster--row "x" "gone" :ready :finished t)))
       5 :workspaces :recently-merged))
     ;; Assert
     (should (equal (agent-repl-test-roster--ids) '("lead-repo" "a" "b" "x")))))
@@ -5132,7 +5132,7 @@ raises what every revision reader compares against."
      (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs "a") 4))
     ;; Act
     (agent-repl-roster-apply-push
-     (list :revision 9 :closed '(:rows nil)
+     (list :revision 9 :finished '(:rows nil)
            :basis '(:arm :change :value (:base-revision 4))))
     ;; Assert
     (should (equal (agent-repl-roster--held-revision) 9))))
@@ -5143,7 +5143,7 @@ raises what every revision reader compares against."
     ;; Arrange
     (agent-repl-roster-apply-push
      (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs "a") 4))
-    (agent-repl-roster-apply-push (list :revision 9 :closed '(:rows nil)
+    (agent-repl-roster-apply-push (list :revision 9 :finished '(:rows nil)
                                         :basis '(:arm :change :value (:base-revision 4))))
     (let ((held (gethash "a" agent-repl-roster--rows-by-id)))
       ;; Act
@@ -5166,7 +5166,7 @@ what it sent, while the view stays the last accepted one."
       (cl-letf (((symbol-function 'agent-repl--emit-error) #'ignore))
         ;; Act
         (agent-repl-roster-apply-push
-         (agent-repl-test-roster--push duplicate 5 :closed :recently-merged)))
+         (agent-repl-test-roster--push duplicate 5 :finished :recently-merged)))
       ;; Assert
       (should (equal (list (eq agent-repl-roster-view held)
                            (plist-get agent-repl-roster--streams :revision)
@@ -5419,7 +5419,7 @@ The answer is an alist of (SYMBOL . CALLS), the functions still running."
                                                  (agent-repl-test-roster--row "c" "three" :ready)))))))
       ;; Act
       (agent-repl-roster-apply-push
-       (let ((push (agent-repl-test-roster--push grown 5 :recently-merged :closed)))
+       (let ((push (agent-repl-test-roster--push grown 5 :recently-merged :finished)))
          (plist-put push :rows (list (agent-repl-test-roster--row "c" "three" :ready)))))
       ;; Assert
       (should (equal (mapcar (lambda (node)
@@ -5442,7 +5442,7 @@ The answer is an alist of (SYMBOL . CALLS), the functions still running."
       ;; Act
       (cl-letf (((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
         (agent-repl-roster-apply-push
-         (plist-put (agent-repl-test-roster--push grown 5 :recently-merged :closed)
+         (plist-put (agent-repl-test-roster--push grown 5 :recently-merged :finished)
                     :rows nil)))
       ;; Assert
       (should (equal errors '("elisp.roster.push: refused reason=row-content-missing id=c revision=5")))
@@ -5459,7 +5459,7 @@ The answer is an alist of (SYMBOL . CALLS), the functions still running."
       (cl-letf (((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
         (agent-repl-roster-apply-push
          (plist-put (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :ready) 5
-                                                  :recently-merged :closed)
+                                                  :recently-merged :finished)
                     :rows (list (agent-repl-test-roster--row "a" "one" :ready)
                                 (agent-repl-test-roster--row "ghost" "g" :ready)))))
       ;; Assert
@@ -5477,7 +5477,7 @@ The answer is an alist of (SYMBOL . CALLS), the functions still running."
                   :spaces (list (agent-repl-test-roster--space
                                    "repo" (list (agent-repl-test-roster--row "b" "two" :ready)
                                                 (agent-repl-test-roster--row "a" "one" :ready)))))
-                 5 :recently-merged :closed)
+                 5 :recently-merged :finished)
                 :rows nil))
     ;; Act
     (agent-repl-roster-apply-push
@@ -5494,7 +5494,7 @@ The answer is an alist of (SYMBOL . CALLS), the functions still running."
 MORE non-nil makes it a `more' page, else the last."
   (let ((rows (list :rows (mapcar (lambda (id)
                                     (list :row (agent-repl-test-roster--row
-                                                id (concat "m-" id) :merged :closed t)))
+                                                id (concat "m-" id) :merged :finished t)))
                                   ids))))
     (list :arm :success
           :value (list :revision (list :revision token)
@@ -6115,10 +6115,10 @@ The repository's lead, `lead-repo', takes no tab."
           (plist-put (agent-repl-test-roster--roster
                       :spaces (list (agent-repl-test-roster--space
                                        "open" (list (agent-repl-test-roster--row "w1" "one" :ready))))
-                      :closed (list (agent-repl-test-roster--row "w2" "two" :ready :closed t)))
+                      :finished (list (agent-repl-test-roster--row "w2" "two" :ready :finished t)))
                      :revision 3)))
        ;; Assert
-       (should (string-match-p " released=nil section=:closed .* was-section=:repository "
+       (should (string-match-p " released=nil section=:finished .* was-section=:repository "
                                (agent-repl-test-roster--record-text infos "elisp.roster.tab-teardown: ws=two")))))))
 
 (ert-deftest agent-repl-test-roster-a-first-roster-records-no-prior-row ()

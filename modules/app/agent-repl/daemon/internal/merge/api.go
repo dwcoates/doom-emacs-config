@@ -289,12 +289,11 @@ type Orchestrator interface {
 	// for a prompt goes back in line once WS holds no prompt still to
 	// deliver.
 	StepAsideTurnEnded(ctx context.Context, ws ids.WorkspaceID)
-	// OnWorkspaceClosed abandons a workspace's merge when the workspace
-	// itself is torn down (killed or nuked), recording the close as the
-	// abandon cause: a request or a waiting merge leaves its queue, and a
-	// running one is ended through the one release path. It is a no-op for a
-	// workspace with no merge.
-	OnWorkspaceClosed(ctx context.Context, ws ids.WorkspaceID)
+	// OnWorkspaceFinished settles what WS's delivered or abandoned finish
+	// ended: its dropped off-queue request is republished, and a merge queue
+	// lead's check is settled (a fix not yet deploying escalated, a finish not
+	// yet deploying ended, an escalation released).
+	OnWorkspaceFinished(ctx context.Context, ws ids.WorkspaceID)
 	// ColdGateRaised is told WS's session parked at its cold gate: its merge
 	// keeps its place in line and is skipped until the gate is passed, and a
 	// merge being worked on is put back at its place (coldgate.go). It
@@ -947,10 +946,6 @@ type DeployCheckWorkspaces interface {
 	// Reopen opens a closed remediation workspace again, its worktree cut
 	// again on its branch at the main branch's tip.
 	Reopen(ctx context.Context, ws ids.WorkspaceID) error
-	// CloseSelf closes a deploy check workspace, at its running turn's end
-	// when one runs, answering whether it waits for that end. A close
-	// something else blocks stands until that clears.
-	CloseSelf(ctx context.Context, ws ids.WorkspaceID) (bool, error)
 	// Resume shows a backlogged deploy check workspace again: the lead
 	// stands in sight for good, so any hide of it is undone.
 	Resume(ctx context.Context, ws ids.WorkspaceID) error

@@ -111,7 +111,7 @@ func BacklogRows(roster *frontendv1.WorkspaceRoster) []*frontendv1.RosterRow {
 
 // ClosedRows lists every row of the closed stream's snapshot
 // (frontend.v1.RosterPush.closed).
-func ClosedRows(closed *frontendv1.RosterClosedRows) []*frontendv1.RosterRow {
+func ClosedRows(closed *frontendv1.RosterFinishedRows) []*frontendv1.RosterRow {
 	var out []*frontendv1.RosterRow
 	for _, row := range closed.GetRows() {
 		out = append(out, row.GetRow())
@@ -132,7 +132,7 @@ func AllRows(push *frontendv1.RosterPush) []*frontendv1.RosterRow {
 		out = append(out, open.GetRow())
 	}
 	out = append(out, BacklogRows(push.GetWorkspaces())...)
-	return append(out, ClosedRows(push.GetClosed())...)
+	return append(out, ClosedRows(push.GetFinished())...)
 }
 
 // FindOpen answers the open row of workspace ID among ROWS and their

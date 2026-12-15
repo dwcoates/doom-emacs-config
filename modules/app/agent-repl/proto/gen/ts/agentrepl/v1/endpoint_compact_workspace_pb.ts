@@ -30,7 +30,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_compact_workspace.proto.
  */
 export const file_agentrepl_v1_endpoint_compact_workspace: GenFile = /*@__PURE__*/
-  fileDesc("Ci1hZ2VudHJlcGwvdjEvZW5kcG9pbnRfY29tcGFjdF93b3Jrc3BhY2UucHJvdG8SDGFnZW50cmVwbC52MSLVAQoXQ29tcGFjdFdvcmtzcGFjZVJlcXVlc3QSLQoJd29ya3NwYWNlGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIzCglyZXF1ZXN0ZXIYAiABKAsyIC5hZ2VudHJlcGwudjEuV29ya3NwYWNlUmVxdWVzdGVyEkUKDGluc3RydWN0aW9ucxgDIAEoCzIqLmFnZW50cmVwbC52MS5Db21wYWN0V29ya3NwYWNlSW5zdHJ1Y3Rpb25zSACIAQFCDwoNX2luc3RydWN0aW9ucyIsChxDb21wYWN0V29ya3NwYWNlSW5zdHJ1Y3Rpb25zEgwKBHRleHQYASABKAkilAEKGENvbXBhY3RXb3Jrc3BhY2VSZXNwb25zZRI4CgdzdWNjZXNzGAEgASgLMiUuYWdlbnRyZXBsLnYxLkNvbXBhY3RXb3Jrc3BhY2VTdWNjZXNzSAASNAoFZXJyb3IYAiABKAsyIy5hZ2VudHJlcGwudjEuQ29tcGFjdFdvcmtzcGFjZUVycm9ySABCCAoGcmVzdWx0IhkKF0NvbXBhY3RXb3Jrc3BhY2VTdWNjZXNzIoYDChVDb21wYWN0V29ya3NwYWNlRXJyb3ISSwoRdW5rbm93bl93b3Jrc3BhY2UYASABKAsyLi5hZ2VudHJlcGwudjEuQ29tcGFjdFdvcmtzcGFjZVVua25vd25Xb3Jrc3BhY2VIABJUChZ3b3Jrc3BhY2VfcmVmX21pc21hdGNoGAIgASgLMjIuYWdlbnRyZXBsLnYxLkNvbXBhY3RXb3Jrc3BhY2VXb3Jrc3BhY2VSZWZNaXNtYXRjaEgAEjYKBmNsb3NlZBgDIAEoCzIkLmFnZW50cmVwbC52MS5Db21wYWN0V29ya3NwYWNlQ2xvc2VkSAASPQoKbm9fc2Vzc2lvbhgFIAEoCzInLmFnZW50cmVwbC52MS5Db21wYWN0V29ya3NwYWNlTm9TZXNzaW9uSAASOwoJY29sZF9nYXRlGAYgASgLMiYuYWdlbnRyZXBsLnYxLkNvbXBhY3RXb3Jrc3BhY2VDb2xkR2F0ZUgAQgcKBWNhdXNlSgQIBBAFUgdtZXJnaW5nIiIKIENvbXBhY3RXb3Jrc3BhY2VVbmtub3duV29ya3NwYWNlIjwKJENvbXBhY3RXb3Jrc3BhY2VXb3Jrc3BhY2VSZWZNaXNtYXRjaBIUCgxyZWdpc3RyeV9kaXIYASABKAkiGAoWQ29tcGFjdFdvcmtzcGFjZUNsb3NlZCIbChlDb21wYWN0V29ya3NwYWNlTm9TZXNzaW9uIhoKGENvbXBhY3RXb3Jrc3BhY2VDb2xkR2F0ZUIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_agentrepl_v1_workspace_topology, file_workspace_v1_workspace]);
+  fileDesc("Ci1hZ2VudHJlcGwvdjEvZW5kcG9pbnRfY29tcGFjdF93b3Jrc3BhY2UucHJvdG8SDGFnZW50cmVwbC52MSLVAQoXQ29tcGFjdFdvcmtzcGFjZVJlcXVlc3QSLQoJd29ya3NwYWNlGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIzCglyZXF1ZXN0ZXIYAiABKAsyIC5hZ2VudHJlcGwudjEuV29ya3NwYWNlUmVxdWVzdGVyEkUKDGluc3RydWN0aW9ucxgDIAEoCzIqLmFnZW50cmVwbC52MS5Db21wYWN0V29ya3NwYWNlSW5zdHJ1Y3Rpb25zSACIAQFCDwoNX2luc3RydWN0aW9ucyIsChxDb21wYWN0V29ya3NwYWNlSW5zdHJ1Y3Rpb25zEgwKBHRleHQYASABKAkilAEKGENvbXBhY3RXb3Jrc3BhY2VSZXNwb25zZRI4CgdzdWNjZXNzGAEgASgLMiUuYWdlbnRyZXBsLnYxLkNvbXBhY3RXb3Jrc3BhY2VTdWNjZXNzSAASNAoFZXJyb3IYAiABKAsyIy5hZ2VudHJlcGwudjEuQ29tcGFjdFdvcmtzcGFjZUVycm9ySABCCAoGcmVzdWx0IhkKF0NvbXBhY3RXb3Jrc3BhY2VTdWNjZXNzIooDChVDb21wYWN0V29ya3NwYWNlRXJyb3ISSwoRdW5rbm93bl93b3Jrc3BhY2UYASABKAsyLi5hZ2VudHJlcGwudjEuQ29tcGFjdFdvcmtzcGFjZVVua25vd25Xb3Jrc3BhY2VIABJUChZ3b3Jrc3BhY2VfcmVmX21pc21hdGNoGAIgASgLMjIuYWdlbnRyZXBsLnYxLkNvbXBhY3RXb3Jrc3BhY2VXb3Jrc3BhY2VSZWZNaXNtYXRjaEgAEjoKCGZpbmlzaGVkGAMgASgLMiYuYWdlbnRyZXBsLnYxLkNvbXBhY3RXb3Jrc3BhY2VGaW5pc2hlZEgAEj0KCm5vX3Nlc3Npb24YBSABKAsyJy5hZ2VudHJlcGwudjEuQ29tcGFjdFdvcmtzcGFjZU5vU2Vzc2lvbkgAEjsKCWNvbGRfZ2F0ZRgGIAEoCzImLmFnZW50cmVwbC52MS5Db21wYWN0V29ya3NwYWNlQ29sZEdhdGVIAEIHCgVjYXVzZUoECAQQBVIHbWVyZ2luZyIiCiBDb21wYWN0V29ya3NwYWNlVW5rbm93bldvcmtzcGFjZSI8CiRDb21wYWN0V29ya3NwYWNlV29ya3NwYWNlUmVmTWlzbWF0Y2gSFAoMcmVnaXN0cnlfZGlyGAEgASgJIhoKGENvbXBhY3RXb3Jrc3BhY2VGaW5pc2hlZCIbChlDb21wYWN0V29ya3NwYWNlTm9TZXNzaW9uIhoKGENvbXBhY3RXb3Jrc3BhY2VDb2xkR2F0ZUIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_agentrepl_v1_workspace_topology, file_workspace_v1_workspace]);
 
 /**
  * @generated from message agentrepl.v1.CompactWorkspaceRequest
@@ -161,12 +161,12 @@ export type CompactWorkspaceError = Message<"agentrepl.v1.CompactWorkspaceError"
     case: "workspaceRefMismatch";
   } | {
     /**
-     * The workspace is closed: no session runs to compact.
+     * The workspace is finished: no session runs to compact.
      *
-     * @generated from field: agentrepl.v1.CompactWorkspaceClosed closed = 3;
+     * @generated from field: agentrepl.v1.CompactWorkspaceFinished finished = 3;
      */
-    value: CompactWorkspaceClosed;
-    case: "closed";
+    value: CompactWorkspaceFinished;
+    case: "finished";
   } | {
     /**
      * The workspace has no session to submit to.
@@ -229,16 +229,16 @@ export const CompactWorkspaceWorkspaceRefMismatchSchema: GenMessage<CompactWorks
   messageDesc(file_agentrepl_v1_endpoint_compact_workspace, 6);
 
 /**
- * @generated from message agentrepl.v1.CompactWorkspaceClosed
+ * @generated from message agentrepl.v1.CompactWorkspaceFinished
  */
-export type CompactWorkspaceClosed = Message<"agentrepl.v1.CompactWorkspaceClosed"> & {
+export type CompactWorkspaceFinished = Message<"agentrepl.v1.CompactWorkspaceFinished"> & {
 };
 
 /**
- * Describes the message agentrepl.v1.CompactWorkspaceClosed.
- * Use `create(CompactWorkspaceClosedSchema)` to create a new message.
+ * Describes the message agentrepl.v1.CompactWorkspaceFinished.
+ * Use `create(CompactWorkspaceFinishedSchema)` to create a new message.
  */
-export const CompactWorkspaceClosedSchema: GenMessage<CompactWorkspaceClosed> = /*@__PURE__*/
+export const CompactWorkspaceFinishedSchema: GenMessage<CompactWorkspaceFinished> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_compact_workspace, 7);
 
 /**

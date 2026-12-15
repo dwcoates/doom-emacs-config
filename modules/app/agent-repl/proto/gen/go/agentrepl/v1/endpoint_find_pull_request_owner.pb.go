@@ -280,7 +280,7 @@ type FindPullRequestOwnerOwned struct {
 	// Types that are valid to be assigned to Standing:
 	//
 	//	*FindPullRequestOwnerOwned_Open
-	//	*FindPullRequestOwnerOwned_Closed
+	//	*FindPullRequestOwnerOwned_Finished
 	Standing      isFindPullRequestOwnerOwned_Standing `protobuf_oneof:"standing"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -339,10 +339,10 @@ func (x *FindPullRequestOwnerOwned) GetOpen() *FindPullRequestOwnerOpen {
 	return nil
 }
 
-func (x *FindPullRequestOwnerOwned) GetClosed() *FindPullRequestOwnerClosed {
+func (x *FindPullRequestOwnerOwned) GetFinished() *FindPullRequestOwnerFinished {
 	if x != nil {
-		if x, ok := x.Standing.(*FindPullRequestOwnerOwned_Closed); ok {
-			return x.Closed
+		if x, ok := x.Standing.(*FindPullRequestOwnerOwned_Finished); ok {
+			return x.Finished
 		}
 	}
 	return nil
@@ -357,14 +357,14 @@ type FindPullRequestOwnerOwned_Open struct {
 	Open *FindPullRequestOwnerOpen `protobuf:"bytes,2,opt,name=open,proto3,oneof"`
 }
 
-type FindPullRequestOwnerOwned_Closed struct {
-	// The owner is closed: the click reopens it, then selects it.
-	Closed *FindPullRequestOwnerClosed `protobuf:"bytes,3,opt,name=closed,proto3,oneof"`
+type FindPullRequestOwnerOwned_Finished struct {
+	// The owner is finished: the click reopens it, then selects it.
+	Finished *FindPullRequestOwnerFinished `protobuf:"bytes,3,opt,name=finished,proto3,oneof"`
 }
 
 func (*FindPullRequestOwnerOwned_Open) isFindPullRequestOwnerOwned_Standing() {}
 
-func (*FindPullRequestOwnerOwned_Closed) isFindPullRequestOwnerOwned_Standing() {}
+func (*FindPullRequestOwnerOwned_Finished) isFindPullRequestOwnerOwned_Standing() {}
 
 // The owner is open. DELIBERATELY EMPTY: the arm is the standing.
 type FindPullRequestOwnerOpen struct {
@@ -403,27 +403,27 @@ func (*FindPullRequestOwnerOpen) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_find_pull_request_owner_proto_rawDescGZIP(), []int{4}
 }
 
-// The owner is closed. DELIBERATELY EMPTY: the arm is the standing.
-type FindPullRequestOwnerClosed struct {
+// The owner is finished. DELIBERATELY EMPTY: the arm is the standing.
+type FindPullRequestOwnerFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *FindPullRequestOwnerClosed) Reset() {
-	*x = FindPullRequestOwnerClosed{}
+func (x *FindPullRequestOwnerFinished) Reset() {
+	*x = FindPullRequestOwnerFinished{}
 	mi := &file_agentrepl_v1_endpoint_find_pull_request_owner_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *FindPullRequestOwnerClosed) String() string {
+func (x *FindPullRequestOwnerFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*FindPullRequestOwnerClosed) ProtoMessage() {}
+func (*FindPullRequestOwnerFinished) ProtoMessage() {}
 
-func (x *FindPullRequestOwnerClosed) ProtoReflect() protoreflect.Message {
+func (x *FindPullRequestOwnerFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_find_pull_request_owner_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -435,8 +435,8 @@ func (x *FindPullRequestOwnerClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use FindPullRequestOwnerClosed.ProtoReflect.Descriptor instead.
-func (*FindPullRequestOwnerClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use FindPullRequestOwnerFinished.ProtoReflect.Descriptor instead.
+func (*FindPullRequestOwnerFinished) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_find_pull_request_owner_proto_rawDescGZIP(), []int{5}
 }
 
@@ -530,15 +530,15 @@ const file_agentrepl_v1_endpoint_find_pull_request_owner_proto_rawDesc = "" +
 	"\x05owned\x18\x01 \x01(\v2'.agentrepl.v1.FindPullRequestOwnerOwnedH\x00R\x05owned\x12E\n" +
 	"\aunowned\x18\x02 \x01(\v2).agentrepl.v1.FindPullRequestOwnerUnownedH\x00R\aunowned\x12\\\n" +
 	"\x10not_pull_request\x18\x03 \x01(\v20.agentrepl.v1.FindPullRequestOwnerNotPullRequestH\x00R\x0enotPullRequestB\b\n" +
-	"\x06answer\"\xe3\x01\n" +
+	"\x06answer\"\xe9\x01\n" +
 	"\x19FindPullRequestOwnerOwned\x128\n" +
 	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\x12<\n" +
-	"\x04open\x18\x02 \x01(\v2&.agentrepl.v1.FindPullRequestOwnerOpenH\x00R\x04open\x12B\n" +
-	"\x06closed\x18\x03 \x01(\v2(.agentrepl.v1.FindPullRequestOwnerClosedH\x00R\x06closedB\n" +
+	"\x04open\x18\x02 \x01(\v2&.agentrepl.v1.FindPullRequestOwnerOpenH\x00R\x04open\x12H\n" +
+	"\bfinished\x18\x03 \x01(\v2*.agentrepl.v1.FindPullRequestOwnerFinishedH\x00R\bfinishedB\n" +
 	"\n" +
 	"\bstanding\"\x1a\n" +
-	"\x18FindPullRequestOwnerOpen\"\x1c\n" +
-	"\x1aFindPullRequestOwnerClosed\"\x1d\n" +
+	"\x18FindPullRequestOwnerOpen\"\x1e\n" +
+	"\x1cFindPullRequestOwnerFinished\"\x1d\n" +
 	"\x1bFindPullRequestOwnerUnowned\"$\n" +
 	"\"FindPullRequestOwnerNotPullRequestB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
 
@@ -561,7 +561,7 @@ var file_agentrepl_v1_endpoint_find_pull_request_owner_proto_goTypes = []any{
 	(*FindPullRequestOwnerSuccess)(nil),        // 2: agentrepl.v1.FindPullRequestOwnerSuccess
 	(*FindPullRequestOwnerOwned)(nil),          // 3: agentrepl.v1.FindPullRequestOwnerOwned
 	(*FindPullRequestOwnerOpen)(nil),           // 4: agentrepl.v1.FindPullRequestOwnerOpen
-	(*FindPullRequestOwnerClosed)(nil),         // 5: agentrepl.v1.FindPullRequestOwnerClosed
+	(*FindPullRequestOwnerFinished)(nil),       // 5: agentrepl.v1.FindPullRequestOwnerFinished
 	(*FindPullRequestOwnerUnowned)(nil),        // 6: agentrepl.v1.FindPullRequestOwnerUnowned
 	(*FindPullRequestOwnerNotPullRequest)(nil), // 7: agentrepl.v1.FindPullRequestOwnerNotPullRequest
 	(*v1.WorkspaceRef)(nil),                    // 8: workspace.v1.WorkspaceRef
@@ -573,7 +573,7 @@ var file_agentrepl_v1_endpoint_find_pull_request_owner_proto_depIdxs = []int32{
 	7, // 3: agentrepl.v1.FindPullRequestOwnerSuccess.not_pull_request:type_name -> agentrepl.v1.FindPullRequestOwnerNotPullRequest
 	8, // 4: agentrepl.v1.FindPullRequestOwnerOwned.workspace:type_name -> workspace.v1.WorkspaceRef
 	4, // 5: agentrepl.v1.FindPullRequestOwnerOwned.open:type_name -> agentrepl.v1.FindPullRequestOwnerOpen
-	5, // 6: agentrepl.v1.FindPullRequestOwnerOwned.closed:type_name -> agentrepl.v1.FindPullRequestOwnerClosed
+	5, // 6: agentrepl.v1.FindPullRequestOwnerOwned.finished:type_name -> agentrepl.v1.FindPullRequestOwnerFinished
 	7, // [7:7] is the sub-list for method output_type
 	7, // [7:7] is the sub-list for method input_type
 	7, // [7:7] is the sub-list for extension type_name
@@ -596,7 +596,7 @@ func file_agentrepl_v1_endpoint_find_pull_request_owner_proto_init() {
 	}
 	file_agentrepl_v1_endpoint_find_pull_request_owner_proto_msgTypes[3].OneofWrappers = []any{
 		(*FindPullRequestOwnerOwned_Open)(nil),
-		(*FindPullRequestOwnerOwned_Closed)(nil),
+		(*FindPullRequestOwnerOwned_Finished)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

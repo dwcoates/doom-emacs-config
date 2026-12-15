@@ -161,7 +161,7 @@ func TestSweepFoldsWhatNoMemberWasPromptedInSixHours(t *testing.T) {
 			name: "a section with only closed members is not folded",
 			mutate: func(db *fakeDB) {
 				for i := range db.arr.Workspaces {
-					db.arr.Workspaces[i].Closed = true
+					db.arr.Workspaces[i].Finished = true
 				}
 			},
 		},

@@ -104,9 +104,9 @@ message SubscribeGithubWorkflowRunError {
   oneof cause {
     // The subscriber is not in the daemon's registry.
     SubscribeGithubWorkflowRunUnknownSubscriber unknown_subscriber = 1;
-    // The subscriber is closed: it runs no agent to tell, and a close is
-    // what ends a subscription, so one taken while closed would never end.
-    SubscribeGithubWorkflowRunSubscriberClosed subscriber_closed = 2;
+    // The subscriber is finished: it runs no agent to tell, and a finish is
+    // what ends a subscription, so one taken while finished would never end.
+    SubscribeGithubWorkflowRunSubscriberFinished subscriber_finished = 2;
     // The address names no github.com workflow run.
     SubscribeGithubWorkflowRunUnparsable unparsable = 3;
     // The subscriber's repository is not on github.com.
@@ -120,8 +120,8 @@ message SubscribeGithubWorkflowRunError {
 // The subscriber id is not in the daemon's registry. DELIBERATELY EMPTY.
 message SubscribeGithubWorkflowRunUnknownSubscriber {}
 
-// The subscriber is closed. DELIBERATELY EMPTY.
-message SubscribeGithubWorkflowRunSubscriberClosed {}
+// The subscriber is finished. DELIBERATELY EMPTY.
+message SubscribeGithubWorkflowRunSubscriberFinished {}
 
 // The address could not be read as a run.
 message SubscribeGithubWorkflowRunUnparsable {

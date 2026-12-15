@@ -315,7 +315,7 @@ func TestDeliveringAFeatureAlreadyToldSendsNothing(t *testing.T) {
 func TestDeliveringToAClosedWorkspaceSendsNothingAndForgetsTheReport(t *testing.T) {
 	// Arrange
 	f := newFixture()
-	f.store.workspaces[ws] = wsm.Workspace{ID: ws, Closed: true}
+	f.store.workspaces[ws] = wsm.Workspace{ID: ws, Finished: true}
 	f.m.reported[reportKey{ws: ws, feature: "slack_team"}] = struct{}{}
 
 	// Act

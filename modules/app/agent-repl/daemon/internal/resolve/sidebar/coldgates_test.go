@@ -23,7 +23,7 @@ func TestTheRosterCarriesTheShownColdGates(t *testing.T) {
 	backlogged := workspace("w2", "two")
 	backlogged.Backlogged, backlogged.BackloggedAt = true, at(time.Hour)
 	closed := workspace("w3", "three")
-	closed.Closed = true
+	closed.Finished = true
 	row := &frontendv1.FeedId{Value: "cold-gate:w1"}
 	tests := []struct {
 		name   string

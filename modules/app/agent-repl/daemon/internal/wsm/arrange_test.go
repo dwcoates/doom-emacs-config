@@ -1468,8 +1468,8 @@ func TestPlacingAFamilyLeavesEveryOneShotMark(t *testing.T) {
 				parent := registerIn(t, s, repoDir, "parent", nil)
 				done := registerChild(t, s, repoDir, "done", parent.ID)
 				markOneShot(t, s, done)
-				if err := s.MarkClosed(context.Background(), done.ID, Closure{At: backloggedAtInstant, By: CloseByUser}); err != nil {
-					t.Fatalf("MarkClosed: %v", err)
+				if err := s.MarkFinished(context.Background(), done.ID, Finish{At: backloggedAtInstant, By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
+					t.Fatalf("MarkFinished: %v", err)
 				}
 				return parent.ID, []WorkspaceID{done.ID}
 			},

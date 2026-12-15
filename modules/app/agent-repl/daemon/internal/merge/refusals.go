@@ -70,9 +70,9 @@ const (
 	// ArmNotSubscribed refuses an unsubscribe naming a workspace and scope
 	// with no merge queue subscription (UpdateMergeQueueError.not_subscribed).
 	ArmNotSubscribed = "not_subscribed"
-	// ArmSubscriberClosed refuses a subscription of a closed workspace
-	// (UpdateMergeQueueError.subscriber_closed).
-	ArmSubscriberClosed = "subscriber_closed"
+	// ArmSubscriberClosed refuses a subscription of a finished workspace
+	// (SubscribeMergeQueueError.subscriber_finished).
+	ArmSubscriberClosed = "subscriber_finished"
 	// ArmUnknownBranch refuses an async request whose branch does not exist
 	// (CreateWorkspaceError.async_merge_unknown_branch).
 	ArmUnknownBranch = "async_merge_unknown_branch"

@@ -3200,7 +3200,7 @@ the vendor (submitting, awaiting a response, a silent vendor) is blue too
   ;; Act / Assert
   (should (equal (sort (agent-repl-test-status--arms-taking "blue") #'string<)
                  (sort (list :severed :dead :start-failed :turn-died :network-fault
-                             :closing :daemon-impaired
+                             :finishing :daemon-impaired
                              :submitting :awaiting-response :vendor-silent)
                        #'string<))))
 

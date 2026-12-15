@@ -49,10 +49,9 @@ import (
 // holding the queue for nobody: a gate given up past MaxFixAttempts, and a
 // lead whose failed gate sent it back to fix and that stopped without
 // finishing again (settleStoppedFix). An owed check is escalated to the user
-// first, and holds the queue for them; with none owed the queue advances. A
-// closed lead's finish not yet deploying ends too (remediationClosed),
-// and so does a finish deploying in a repository that checks no deploys,
-// whose deploy owes no check there (endUncheckedDeploys). A CHAIN'S END NEVER
+// first, and holds the queue for them; with none owed the queue advances. So
+// does a finish deploying in a repository that checks no deploys, whose
+// deploy owes no check there (endUncheckedDeploys). A CHAIN'S END NEVER
 // ENDS A FINISH UNDER WAY (wsm.EndRemediationFinishesOf forgets only deployed
 // ones): an approval of an earlier deploy leaves the fix's finish holding the
 // queue.
@@ -990,7 +989,7 @@ func (o *orchestrator) closeRemediation(ctx context.Context, f wsm.RemediationFi
 	if err != nil {
 		return err
 	}
-	if record.Closed {
+	if record.Finished {
 		return nil
 	}
 	// THE DEPLOY MEDIATOR STAYS OPEN (owner ruling, 2026-11-17): warm, in
@@ -1003,7 +1002,7 @@ func (o *orchestrator) closeRemediation(ctx context.Context, f wsm.RemediationFi
 	if err := o.deps.DB.SetMergedAt(ctx, f.Workspace, o.deps.Now(), nil); err != nil {
 		return err
 	}
-	if err := o.deps.DB.MarkClosed(ctx, f.Workspace, wsm.Closure{At: o.deps.Now(), By: wsm.CloseByMerge}); err != nil {
+	if err := o.deps.DB.MarkFinished(ctx, f.Workspace, wsm.Finish{At: o.deps.Now(), By: wsm.FinishByMerge, Outcome: wsm.OutcomeLanded}); err != nil {
 		return err
 	}
 	main, err := o.deps.Git.MainWorktree(ctx, record.Dir)
@@ -1021,19 +1020,19 @@ func (o *orchestrator) closeRemediation(ctx context.Context, f wsm.RemediationFi
 	return nil
 }
 
-// remediationClosed settles the check merge queue lead WS's queue holds it
-// for when the user closes it: a fix dispatched and not yet deploying is
+// remediationFinished settles the check merge queue lead WS's queue holds it
+// for when the lead is finished: a fix dispatched and not yet deploying is
 // escalated for it, since nobody else fixes the deploy; an escalation is
-// released, the close being the user's ruling that the queue moves on
+// released, the finish being the ruling that the queue moves on
 // (owner ruling, 2026-11-16); and a finish not yet deploying ends, since
 // nobody finishes it now and it would hold the queue for nobody. A finish
 // deploying is left to its deploy, which owes the next check. Any other
-// workspace's close is no check's.
-func (o *orchestrator) remediationClosed(ctx context.Context, ws ids.WorkspaceID) {
+// workspace's finish is no check's.
+func (o *orchestrator) remediationFinished(ctx context.Context, ws ids.WorkspaceID) {
 	fields := dlog.Context{"workspace": string(ws)}
 	repo, isLead, err := o.queueOfLead(ctx, wsm.SpaceMergeQueue, ws)
 	if err != nil {
-		o.deps.Log.Global().Error(opRemediationFinish, "could not read whether a closed workspace was a merge queue lead", withField(fields, "error", err.Error()))
+		o.deps.Log.Global().Error(opRemediationFinish, "could not read whether a finished workspace was a merge queue lead", withField(fields, "error", err.Error()))
 		return
 	}
 	if !isLead {
@@ -1042,12 +1041,12 @@ func (o *orchestrator) remediationClosed(ctx context.Context, ws ids.WorkspaceID
 	fields["repo"] = string(repo)
 	m, err := o.deps.DB.DeployCheckOf(ctx, repo)
 	if err != nil {
-		o.deps.Log.Global().Error(opRemediationFinish, "could not read the check a closed merge queue lead held its queue for", withField(fields, "error", err.Error()))
+		o.deps.Log.Global().Error(opRemediationFinish, "could not read the check a finished merge queue lead held its queue for", withField(fields, "error", err.Error()))
 		return
 	}
 	f, err := o.deps.DB.RemediationFinishOf(ctx, ws)
 	if err != nil {
-		o.deps.Log.Global().Error(opRemediationFinish, "could not read a closed merge queue lead's finish", withField(fields, "error", err.Error()))
+		o.deps.Log.Global().Error(opRemediationFinish, "could not read a finished merge queue lead's finish", withField(fields, "error", err.Error()))
 		return
 	}
 	deploying := f != nil && (f.Step == wsm.RemediationDeploying || f.Step == wsm.RemediationDeployed)
@@ -1055,36 +1054,36 @@ func (o *orchestrator) remediationClosed(ctx context.Context, ws ids.WorkspaceID
 	// holds the queue for the user across its finish's end.
 	dispatched := m != nil && m.Dispatched && !deploying
 	if dispatched {
-		summary := "the merge queue lead was closed before its fix landed; the queue waits for you"
+		summary := "the merge queue lead was finished before its fix landed; the queue waits for you"
 		if err := o.escalateForLead(ctx, repo, summary, fields); err != nil {
-			o.deps.Log.Global().Error(opRemediationFinish, "the merge queue lead closed before its fix landed, and its chain could not be escalated; the queue stays held", withField(fields, "error", err.Error()))
+			o.deps.Log.Global().Error(opRemediationFinish, "the merge queue lead finished before its fix landed, and its chain could not be escalated; the queue stays held", withField(fields, "error", err.Error()))
 			return
 		}
 	}
 	if f != nil && !deploying {
 		ended, err := o.deps.DB.EndRemediationFinish(ctx, ws)
 		if err != nil {
-			o.deps.Log.Global().Error(opRemediationFinish, "a closed merge queue lead's finish could not be ended; it holds the queue", withField(fields, "error", err.Error()))
+			o.deps.Log.Global().Error(opRemediationFinish, "a finished merge queue lead's finish could not be ended; it holds the queue", withField(fields, "error", err.Error()))
 			return
 		}
 		if ended {
 			// THE FINISH HELD THE QUEUE: with it gone the queue advances
 			// unless a check holds it still.
-			o.deps.Log.Global().Info(opRemediationFinish, "a closed merge queue lead's finish was ended", fields)
+			o.deps.Log.Global().Info(opRemediationFinish, "a finished merge queue lead's finish was ended", fields)
 			o.republishDeployCheck(ctx, repo)
 			o.kick(repo)
 		}
 	}
-	// AN ESCALATION IS RELEASED ONCE NO FINISH OF THE CLOSED MEDIATOR HOLDS
+	// AN ESCALATION IS RELEASED ONCE NO FINISH OF THE FINISHED MEDIATOR HOLDS
 	// THE QUEUE, so its release's record names what holds the queue after it.
 	if !dispatched && m != nil && m.Escalated() {
 		_ = o.releaseEscalated(ctx, repo, *m, escalationRelease{
 			released: checkRelease{
-				unread:   logsite.Msg("the user closed the merge queue lead holding the escalation; its check is released; what holds the queue after it could not be read, and the queue is kicked to read it again"),
-				held:     logsite.Msg("the user closed the merge queue lead holding the escalation; its check is released; the queue stays held for {holder}"),
-				advances: logsite.Msg("the user closed the merge queue lead holding the escalation; its check is released and the queue advances"),
+				unread:   logsite.Msg("the merge queue lead holding the escalation was finished; its check is released; what holds the queue after it could not be read, and the queue is kicked to read it again"),
+				held:     logsite.Msg("the merge queue lead holding the escalation was finished; its check is released; the queue stays held for {holder}"),
+				advances: logsite.Msg("the merge queue lead holding the escalation was finished; its check is released and the queue advances"),
 			},
-			unreleased: logsite.Msg("the user closed the merge queue lead holding the escalation, but its check could not be released; the queue stays held"),
+			unreleased: logsite.Msg("the merge queue lead holding the escalation was finished, but its check could not be released; the queue stays held"),
 		}, fields)
 	}
 }

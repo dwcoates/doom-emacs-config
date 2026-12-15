@@ -75,10 +75,10 @@ func TestARefusedCloseDrawsTheRowClosing(t *testing.T) {
 	r := live(t, arrange(t))
 
 	// Act
-	footerOf(t, r).SetClosing(theWS, &footer.CloseBlocked{Reason: "held_prompts", Detail: "a prompt is held"})
+	footerOf(t, r).SetFinishing(theWS, &footer.FinishBlocked{Reason: "held_prompts", Detail: "a prompt is held"})
 
 	// Assert
-	if got := statusName(onlyRow(t, r)); got != "closing" {
+	if got := statusName(onlyRow(t, r)); got != "finishing" {
 		t.Fatalf("status = %q, want closing", got)
 	}
 }
@@ -181,7 +181,7 @@ func TestAProjectedRowRecordsNoClaimViolation(t *testing.T) {
 	r := live(t, arrange(t))
 
 	// Act
-	footerOf(t, r).SetClosing(theWS, &footer.CloseBlocked{Reason: "held_prompts", Detail: "a prompt is held"})
+	footerOf(t, r).SetFinishing(theWS, &footer.FinishBlocked{Reason: "held_prompts", Detail: "a prompt is held"})
 	onlyRow(t, r)
 
 	// Assert

@@ -755,8 +755,8 @@ func TestEachArmResolvesItsSalientKindsInPrecedenceThenUnpinnedWithNoStoppedMerg
 		}, "agent_repl_fault", "salient.start_failed"},
 		{"a refused close outranks a deploy", func(h *harness) {
 			deploying(h)
-			h.r.SetClosing(testWS, &CloseBlocked{Reason: "turn_in_flight", Detail: "a turn is in flight"})
-		}, "closing", "salient.close_blocked"},
+			h.r.SetFinishing(testWS, &FinishBlocked{Reason: "turn_in_flight", Detail: "a turn is in flight"})
+		}, "finishing", "salient.finish_blocked"},
 		{"loading, the injected item is the transient", func(h *harness) {
 			h.r.SetTurn(testWS, &TurnStarted{At: instant})
 			h.r.OnActivity(testWS, mainAgent, memoryInjection("CLAUDE.md"))

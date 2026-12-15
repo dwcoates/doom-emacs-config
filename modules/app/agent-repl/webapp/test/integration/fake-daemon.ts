@@ -102,9 +102,7 @@ import { AnswerColdGateResponseSchema } from "../../../proto/gen/ts/agentrepl/v1
 import { CreateWorkspaceResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_create_workspace_pb";
 import { ArrangeSidebarResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_arrange_sidebar_pb";
 import { OpenWorkspaceResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_open_workspace_pb";
-import { CloseWorkspaceResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_close_workspace_pb";
 import { KillWorkspaceResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_kill_workspace_pb";
-import { NukeWorkspaceResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_nuke_workspace_pb";
 import { FinishWorkspaceResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_finish_workspace_pb";
 import { RestartWorkspaceResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_restart_workspace_pb";
 import { SetWorkspacePriorityResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_set_workspace_priority_pb";
@@ -1372,21 +1370,9 @@ export function createFakeDaemon(): FakeDaemon {
           result: { case: "success", value: {} },
         });
       },
-      closeWorkspace(request) {
-        record("closeWorkspace", request);
-        return answerFor("closeWorkspace", CloseWorkspaceResponseSchema, {
-          result: { case: "success", value: {} },
-        });
-      },
       killWorkspace(request) {
         record("killWorkspace", request);
         return answerFor("killWorkspace", KillWorkspaceResponseSchema, {
-          result: { case: "success", value: {} },
-        });
-      },
-      nukeWorkspace(request) {
-        record("nukeWorkspace", request);
-        return answerFor("nukeWorkspace", NukeWorkspaceResponseSchema, {
           result: { case: "success", value: {} },
         });
       },

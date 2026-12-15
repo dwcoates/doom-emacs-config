@@ -50,8 +50,7 @@ import "agentrepl/v1/endpoint_change_workspace_links.proto";
 import "agentrepl/v1/endpoint_client_log.proto";
 import "agentrepl/v1/endpoint_close_feed_image.proto";
 import "agentrepl/v1/endpoint_close_login.proto";
-import "agentrepl/v1/endpoint_close_workspace.proto";
-import "agentrepl/v1/endpoint_withdraw_workspace_close.proto";
+import "agentrepl/v1/endpoint_withdraw_workspace_finish.proto";
 import "agentrepl/v1/endpoint_compact_workspace.proto";
 import "agentrepl/v1/endpoint_set_workspace_model.proto";
 import "agentrepl/v1/endpoint_create_task.proto";
@@ -70,7 +69,6 @@ import "agentrepl/v1/endpoint_finish_workspace.proto";
 import "agentrepl/v1/endpoint_fold_held_prompt.proto";
 import "agentrepl/v1/endpoint_fold_merge_bubble.proto";
 import "agentrepl/v1/endpoint_forget_repository.proto";
-import "agentrepl/v1/endpoint_forget_workspace.proto";
 import "agentrepl/v1/endpoint_get_feed_page.proto";
 import "agentrepl/v1/endpoint_get_memory_overview.proto";
 import "agentrepl/v1/endpoint_get_merge_queue_status.proto";
@@ -93,7 +91,6 @@ import "agentrepl/v1/endpoint_list_workspace_transcripts.proto";
 import "agentrepl/v1/endpoint_load_feed_through.proto";
 import "agentrepl/v1/endpoint_report_user_interaction.proto";
 import "agentrepl/v1/endpoint_move_workspace.proto";
-import "agentrepl/v1/endpoint_nuke_workspace.proto";
 import "agentrepl/v1/endpoint_notify_workspace.proto";
 import "agentrepl/v1/endpoint_pass_cold_gate.proto";
 import "agentrepl/v1/endpoint_open_external.proto";
@@ -383,7 +380,8 @@ service AgentRepl {
   // The sidebar's new-project form asks it. See endpoint_create_project.proto.
   rpc CreateProject(CreateProjectRequest) returns (CreateProjectResponse);
 
-  // Open a registered-but-closed workspace.
+  // Open a registered workspace that is finished, checking its worktree out
+  // again from its branch.
   rpc OpenWorkspace(OpenWorkspaceRequest) returns (OpenWorkspaceResponse);
 
   // Every vendor conversation filed under the workspace's directory, with
@@ -397,22 +395,17 @@ service AgentRepl {
   // cold one comes up parked at its cold gate.
   rpc BindWorkspaceSession(BindWorkspaceSessionRequest) returns (BindWorkspaceSessionResponse);
 
-  // Tear down a workspace's editor state without merging — the only teardown.
-  rpc CloseWorkspace(CloseWorkspaceRequest) returns (CloseWorkspaceResponse);
-  // Take back a workspace's standing close request, so it is not closed once
-  // its blockers clear.
-  rpc WithdrawWorkspaceClose(WithdrawWorkspaceCloseRequest) returns (WithdrawWorkspaceCloseResponse);
-  // The big red button: forced session death, never blocks, data survives.
+  // Take back a workspace's standing finish request, so it is not finished
+  // once its blockers clear.
+  rpc WithdrawWorkspaceFinish(WithdrawWorkspaceFinishRequest) returns (WithdrawWorkspaceFinishResponse);
+  // The big red button for a session: forced session death, never blocks; the
+  // workspace stays open and its data survives.
   rpc KillWorkspace(KillWorkspaceRequest) returns (KillWorkspaceResponse);
-  // Data destruction: kill if live, then delete worktree and branch.
-  rpc NukeWorkspace(NukeWorkspaceRequest) returns (NukeWorkspaceResponse);
-  // Remove a CLOSED workspace's registry record; every file survives. The
-  // undo for a registration. See endpoint_forget_workspace.proto.
-  rpc ForgetWorkspace(ForgetWorkspaceRequest) returns (ForgetWorkspaceResponse);
 
-  // This workspace's work is finished: run its repository's deploy on its own
-  // branch; its life from there is the feed's bubble. See
-  // endpoint_finish_workspace.proto.
+  // THE ONE WAY A WORKSPACE ENDS: its work landed, was delivered with nothing
+  // to land, or was abandoned. A landing runs its repository's deploy on its
+  // own branch; every finish removes the worktree, and the daemon purges a
+  // finished workspace three days later. See endpoint_finish_workspace.proto.
   rpc FinishWorkspace(FinishWorkspaceRequest) returns (FinishWorkspaceResponse);
   // Compact a workspace's conversation through its prompt queue. See
   // endpoint_compact_workspace.proto.

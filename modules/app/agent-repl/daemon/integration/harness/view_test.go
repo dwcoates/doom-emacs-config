@@ -14,8 +14,6 @@ import (
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	"agentrepl/proto/agentrepl/v1/agentreplv1connect"
-	conversationv1 "agentrepl/proto/conversation/v1"
-	frontendv1 "agentrepl/proto/frontend/v1"
 	workspacev1 "agentrepl/proto/workspace/v1"
 
 	"connectrpc.com/connect"
@@ -574,14 +572,17 @@ func TestAViewsStreamsSettleAgainstTheView(t *testing.T) {
 }
 
 // retiringClient is registeringClient that also answers the retirement's
-// calls from scripts, recording each call as "<verb> <id>".
+// calls from scripts, recording each call as "<verb> <id or path>".
 type retiringClient struct {
 	registeringClient
-	refs    map[string]*workspacev1.WorkspaceRef
-	calls   *[]string
-	kill    func(id string) (*agentreplv1.KillWorkspaceResponse, error)
-	forgets map[string][]*agentreplv1.ForgetWorkspaceResponse
-	held    []string
+	refs  map[string]*workspacev1.WorkspaceRef
+	calls *[]string
+	kill  func(id string) (*agentreplv1.KillWorkspaceResponse, error)
+	// forgets scripts ForgetRepository's answers by the path it names, a
+	// success once a path's script is spent.
+	forgets map[string][]*agentreplv1.ForgetRepositoryResponse
+	// evict answers UpdateMergeQueue's eviction, a success when nil.
+	evict *agentreplv1.UpdateMergeQueueResponse
 	// found answers FindWorkspaces.
 	found []*agentreplv1.FoundWorkspace
 }
@@ -611,50 +612,61 @@ func (c retiringClient) KillWorkspace(_ context.Context, req *connect.Request[ag
 	return connect.NewResponse(&agentreplv1.KillWorkspaceResponse{Result: &agentreplv1.KillWorkspaceResponse_Success{Success: &agentreplv1.KillWorkspaceSuccess{}}}), nil
 }
 
-func (c retiringClient) ForgetWorkspace(_ context.Context, req *connect.Request[agentreplv1.ForgetWorkspaceRequest]) (*connect.Response[agentreplv1.ForgetWorkspaceResponse], error) {
-	id := req.Msg.GetWorkspace().GetId()
-	*c.calls = append(*c.calls, "forget "+id)
-	if script := c.forgets[id]; len(script) > 0 {
-		c.forgets[id] = script[1:]
+func (c retiringClient) ForgetRepository(_ context.Context, req *connect.Request[agentreplv1.ForgetRepositoryRequest]) (*connect.Response[agentreplv1.ForgetRepositoryResponse], error) {
+	path := req.Msg.GetContaining().GetPath()
+	*c.calls = append(*c.calls, "forget "+path)
+	if script := c.forgets[path]; len(script) > 0 {
+		c.forgets[path] = script[1:]
 		return connect.NewResponse(script[0]), nil
 	}
-	return connect.NewResponse(&agentreplv1.ForgetWorkspaceResponse{Result: &agentreplv1.ForgetWorkspaceResponse_Success{Success: &agentreplv1.ForgetWorkspaceSuccess{}}}), nil
+	return connect.NewResponse(&agentreplv1.ForgetRepositoryResponse{Result: &agentreplv1.ForgetRepositoryResponse_Success{Success: &agentreplv1.ForgetRepositorySuccess{}}}), nil
 }
 
-func (c retiringClient) OpenFeed(_ context.Context, req *connect.Request[agentreplv1.OpenFeedRequest]) (*connect.Response[agentreplv1.OpenFeedResponse], error) {
-	*c.calls = append(*c.calls, "open_feed "+req.Msg.GetWorkspace().GetId())
-	held := &frontendv1.FeedHeld{}
-	for _, turn := range c.held {
-		held.Items = append(held.Items, &frontendv1.FeedHeldItem{Item: &frontendv1.FeedHeldItem_Prompt{Prompt: &frontendv1.HeldPrompt{Turn: &conversationv1.TurnId{Value: turn}}}})
+func (c retiringClient) UpdateMergeQueue(_ context.Context, req *connect.Request[agentreplv1.UpdateMergeQueueRequest]) (*connect.Response[agentreplv1.UpdateMergeQueueResponse], error) {
+	*c.calls = append(*c.calls, "evict "+req.Msg.GetEvict().GetWorkspace().GetId())
+	if c.evict != nil {
+		return connect.NewResponse(c.evict), nil
 	}
-	return connect.NewResponse(&agentreplv1.OpenFeedResponse{Result: &agentreplv1.OpenFeedResponse_Success{Success: &agentreplv1.OpenFeedSuccess{Held: held}}}), nil
+	return connect.NewResponse(&agentreplv1.UpdateMergeQueueResponse{Result: &agentreplv1.UpdateMergeQueueResponse_Success{Success: &agentreplv1.UpdateMergeQueueSuccess{}}}), nil
 }
 
-func (c retiringClient) UpdateHeldPrompt(_ context.Context, req *connect.Request[agentreplv1.UpdateHeldPromptRequest]) (*connect.Response[agentreplv1.UpdateHeldPromptResponse], error) {
-	*c.calls = append(*c.calls, "drop "+req.Msg.GetTurn().GetValue())
-	return connect.NewResponse(&agentreplv1.UpdateHeldPromptResponse{Result: &agentreplv1.UpdateHeldPromptResponse_Success{Success: &agentreplv1.UpdateHeldPromptSuccess{}}}), nil
+func forgetError(e *agentreplv1.ForgetRepositoryError) *agentreplv1.ForgetRepositoryResponse {
+	return &agentreplv1.ForgetRepositoryResponse{Result: &agentreplv1.ForgetRepositoryResponse_Error{Error: e}}
 }
 
-func forgetError(e *agentreplv1.ForgetWorkspaceError) *agentreplv1.ForgetWorkspaceResponse {
-	return &agentreplv1.ForgetWorkspaceResponse{Result: &agentreplv1.ForgetWorkspaceResponse_Error{Error: e}}
+// mergePendingOf is ForgetRepository's merge_pending refusal naming WS.
+func mergePendingOf(ws string) *agentreplv1.ForgetRepositoryResponse {
+	return forgetError(&agentreplv1.ForgetRepositoryError{Cause: &agentreplv1.ForgetRepositoryError_MergePending{
+		MergePending: &agentreplv1.ForgetRepositoryMergePending{Workspace: &workspacev1.WorkspaceRef{Id: ws}}}})
 }
 
 func TestAViewRetiresItsWorkspacesWhenItsTestEnds(t *testing.T) {
+	const repo, other = "/r/repo", "/r/other"
+	inRepo := func(id, repo string) *agentreplv1.FoundWorkspace {
+		return &agentreplv1.FoundWorkspace{Workspace: &workspacev1.WorkspaceRef{Id: id}, Repository: &workspacev1.RepositoryRef{Dir: repo}}
+	}
+	oneRepository := []*agentreplv1.FoundWorkspace{inRepo("w1", repo), inRepo("w2", repo)}
 	cases := []struct {
 		name      string
 		kill      func(id string) (*agentreplv1.KillWorkspaceResponse, error)
-		forgets   map[string][]*agentreplv1.ForgetWorkspaceResponse
-		held      []string
-		found     func(d1, d2 string) []*agentreplv1.FoundWorkspace
+		forgets   map[string][]*agentreplv1.ForgetRepositoryResponse
+		evict     *agentreplv1.UpdateMergeQueueResponse
+		found     []*agentreplv1.FoundWorkspace
 		wantCalls []string
 		wantFail  string
 	}{
 		{
-			name:      "every workspace is killed and forgotten, latest first",
-			wantCalls: []string{"find", "kill w2", "forget w2", "kill w1", "forget w1"},
+			name:      "every workspace is killed, latest first, and their repository forgotten once",
+			found:     oneRepository,
+			wantCalls: []string{"find", "kill w2", "kill w1", "forget " + repo},
 		},
 		{
-			name: "a workspace the test already removed is passed over",
+			name:      "each repository of the slice is forgotten in the slice's order",
+			found:     []*agentreplv1.FoundWorkspace{inRepo("w2", other), inRepo("w1", repo)},
+			wantCalls: []string{"find", "kill w2", "kill w1", "forget " + repo, "forget " + other},
+		},
+		{
+			name: "a workspace the test already removed is passed over and names no repository",
 			kill: func(id string) (*agentreplv1.KillWorkspaceResponse, error) {
 				return &agentreplv1.KillWorkspaceResponse{Result: &agentreplv1.KillWorkspaceResponse_Error{Error: &agentreplv1.KillWorkspaceError{
 					Cause: &agentreplv1.KillWorkspaceError_UnknownWorkspace{UnknownWorkspace: &agentreplv1.KillWorkspaceUnknownWorkspace{}}}}}, nil
@@ -662,54 +674,42 @@ func TestAViewRetiresItsWorkspacesWhenItsTestEnds(t *testing.T) {
 			wantCalls: []string{"find", "kill w2", "kill w1"},
 		},
 		{
-			name: "a forget its held prompts block drops them and forgets again",
-			forgets: map[string][]*agentreplv1.ForgetWorkspaceResponse{"w2": {forgetError(&agentreplv1.ForgetWorkspaceError{
-				Cause: &agentreplv1.ForgetWorkspaceError_Blocked{Blocked: &agentreplv1.ForgetWorkspaceBlocked{HeldPrompts: 1}}})}},
-			held:      []string{"t1"},
-			wantCalls: []string{"find", "kill w2", "forget w2", "open_feed w2", "drop t1", "forget w2", "kill w1", "forget w1"},
+			name:  "a repository already gone is what the retirement wants",
+			found: oneRepository,
+			forgets: map[string][]*agentreplv1.ForgetRepositoryResponse{repo: {forgetError(&agentreplv1.ForgetRepositoryError{
+				Cause: &agentreplv1.ForgetRepositoryError_UnknownRepository{UnknownRepository: &agentreplv1.ForgetRepositoryUnknownRepository{}}})}},
+			wantCalls: []string{"find", "kill w2", "kill w1", "forget " + repo},
 		},
 		{
-			name: "a main worktree's repository mates are retired before it is forgotten",
-			forgets: map[string][]*agentreplv1.ForgetWorkspaceResponse{"w1": {forgetError(&agentreplv1.ForgetWorkspaceError{
-				Cause: &agentreplv1.ForgetWorkspaceError_MainWorktree{MainWorktree: &agentreplv1.ForgetWorkspaceMainWorktree{OtherWorkspaces: 1}}})}},
-			found: func(d1, d2 string) []*agentreplv1.FoundWorkspace {
-				return []*agentreplv1.FoundWorkspace{
-					{Workspace: &workspacev1.WorkspaceRef{Id: "w1", Dir: d1}, Repository: &workspacev1.RepositoryRef{Dir: d1}},
-					{Workspace: &workspacev1.WorkspaceRef{Id: "m1"}, Repository: &workspacev1.RepositoryRef{Dir: d1}},
-					{Workspace: &workspacev1.WorkspaceRef{Id: "x1"}, Repository: &workspacev1.RepositoryRef{Dir: d2 + "-elsewhere"}},
-				}
-			},
-			wantCalls: []string{"find", "kill w2", "forget w2", "kill w1", "forget w1", "find", "kill m1", "forget m1", "forget w1"},
+			name:      "a pending merge is evicted and the repository forgotten again",
+			found:     oneRepository,
+			forgets:   map[string][]*agentreplv1.ForgetRepositoryResponse{repo: {mergePendingOf("w2")}},
+			wantCalls: []string{"find", "kill w2", "kill w1", "forget " + repo, "evict w2", "forget " + repo},
 		},
 		{
-			name: "a workspace's closed children are retired before it is forgotten",
-			forgets: map[string][]*agentreplv1.ForgetWorkspaceResponse{"w2": {forgetError(&agentreplv1.ForgetWorkspaceError{
-				Cause: &agentreplv1.ForgetWorkspaceError_HasChildren{HasChildren: &agentreplv1.ForgetWorkspaceHasChildren{Children: []string{"c1"}}}})}},
-			wantCalls: []string{"find", "kill w2", "forget w2", "kill c1", "forget c1", "forget w2", "kill w1", "forget w1"},
+			name:      "a merge still pending after the eviction fails the test",
+			found:     oneRepository,
+			forgets:   map[string][]*agentreplv1.ForgetRepositoryResponse{repo: {mergePendingOf("w2"), mergePendingOf("w2")}},
+			wantCalls: []string{"find", "kill w2", "kill w1", "forget " + repo, "evict w2", "forget " + repo},
+			wantFail:  "ForgetRepository = error:{merge_pending",
 		},
 		{
-			name: "a workspace's open children are retired before it",
-			kill: func() func(id string) (*agentreplv1.KillWorkspaceResponse, error) {
-				refused := false
-				return func(id string) (*agentreplv1.KillWorkspaceResponse, error) {
-					if id == "w2" && !refused {
-						refused = true
-						return &agentreplv1.KillWorkspaceResponse{Result: &agentreplv1.KillWorkspaceResponse_Error{Error: &agentreplv1.KillWorkspaceError{
-							Cause: &agentreplv1.KillWorkspaceError_HasOpenChildren{HasOpenChildren: &agentreplv1.WorkspaceHasOpenChildren{
-								Children: []*workspacev1.WorkspaceRef{{Id: "c1"}}}}}}}, nil
-					}
-					return &agentreplv1.KillWorkspaceResponse{Result: &agentreplv1.KillWorkspaceResponse_Success{Success: &agentreplv1.KillWorkspaceSuccess{}}}, nil
-				}
-			}(),
-			wantCalls: []string{"find", "kill w2", "kill c1", "forget c1", "kill w2", "forget w2", "kill w1", "forget w1"},
+			name:    "a refused eviction fails the test and forgets nothing more",
+			found:   oneRepository,
+			forgets: map[string][]*agentreplv1.ForgetRepositoryResponse{repo: {mergePendingOf("w2")}},
+			evict: &agentreplv1.UpdateMergeQueueResponse{Result: &agentreplv1.UpdateMergeQueueResponse_Error{Error: &agentreplv1.UpdateMergeQueueError{
+				Cause: &agentreplv1.UpdateMergeQueueError_NoSuchQueuedMerge{NoSuchQueuedMerge: &agentreplv1.UpdateMergeQueueNoSuchQueuedMerge{}}}}},
+			wantCalls: []string{"find", "kill w2", "kill w1", "forget " + repo, "evict w2"},
+			wantFail:  "retire the repository " + repo + " from the shared daemon: evict",
 		},
 		{
-			name: "a refused kill fails the test and forgets nothing",
+			name:  "a refused kill fails the test and the repository is still forgotten",
+			found: oneRepository,
 			kill: func(id string) (*agentreplv1.KillWorkspaceResponse, error) {
 				return &agentreplv1.KillWorkspaceResponse{Result: &agentreplv1.KillWorkspaceResponse_Error{Error: &agentreplv1.KillWorkspaceError{
 					Cause: &agentreplv1.KillWorkspaceError_TransferringAway{TransferringAway: &agentreplv1.KillWorkspaceTransferringAway{}}}}}, nil
 			},
-			wantCalls: []string{"find", "kill w2", "kill w1"},
+			wantCalls: []string{"find", "kill w2", "kill w1", "forget " + repo},
 			wantFail:  "KillWorkspace = error:{transferring_away",
 		},
 		{
@@ -721,11 +721,12 @@ func TestAViewRetiresItsWorkspacesWhenItsTestEnds(t *testing.T) {
 			wantFail:  "KillWorkspace = error connection refused",
 		},
 		{
-			name: "a refused forget fails the test",
-			forgets: map[string][]*agentreplv1.ForgetWorkspaceResponse{"w1": {forgetError(&agentreplv1.ForgetWorkspaceError{
-				Cause: &agentreplv1.ForgetWorkspaceError_NotClosed{NotClosed: &agentreplv1.ForgetWorkspaceNotClosed{}}})}},
-			wantCalls: []string{"find", "kill w2", "forget w2", "kill w1", "forget w1"},
-			wantFail:  "ForgetWorkspace = error:{not_closed",
+			name:  "a refused forget fails the test",
+			found: oneRepository,
+			forgets: map[string][]*agentreplv1.ForgetRepositoryResponse{repo: {forgetError(&agentreplv1.ForgetRepositoryError{
+				Cause: &agentreplv1.ForgetRepositoryError_TransferringAway{TransferringAway: &agentreplv1.ForgetRepositoryTransferringAway{}}})}},
+			wantCalls: []string{"find", "kill w2", "kill w1", "forget " + repo},
+			wantFail:  "ForgetRepository = error:{transferring_away",
 		},
 	}
 	for _, tc := range cases {
@@ -736,12 +737,7 @@ func TestAViewRetiresItsWorkspacesWhenItsTestEnds(t *testing.T) {
 			var calls []string
 			owner.client = retiringClient{
 				refs:  map[string]*workspacev1.WorkspaceRef{d1: {Id: "w1", Dir: d1}, d2: {Id: "w2", Dir: d2}},
-				calls: &calls, kill: tc.kill, forgets: tc.forgets, held: tc.held,
-			}
-			if tc.found != nil {
-				client := owner.client.(retiringClient)
-				client.found = tc.found(d1, d2)
-				owner.client = client
+				calls: &calls, kill: tc.kill, forgets: tc.forgets, evict: tc.evict, found: tc.found,
 			}
 			tb := NewRecordingTB(t, "TestRetires")
 			view := owner.View(tb)
@@ -807,12 +803,12 @@ func TestTheBarrierAsksAboutAViewsOwnWorkspacesOnly(t *testing.T) {
 	}
 }
 
-func TestMainWorktreesBesideTheSlice(t *testing.T) {
+func TestRepositoriesOfTheSlice(t *testing.T) {
 	// Every directory is a plain path no symlink resolves, so canonicalDir
 	// answers it as given.
-	found := func(id, dir, repo string) *agentreplv1.FoundWorkspace {
+	found := func(id, repo string) *agentreplv1.FoundWorkspace {
 		return &agentreplv1.FoundWorkspace{
-			Workspace:  &workspacev1.WorkspaceRef{Id: id, Dir: dir},
+			Workspace:  &workspacev1.WorkspaceRef{Id: id},
 			Repository: &workspacev1.RepositoryRef{Dir: repo},
 		}
 	}
@@ -824,42 +820,44 @@ func TestMainWorktreesBesideTheSlice(t *testing.T) {
 		want  []string
 	}{
 		{
-			name:  "a linked worktree's main worktree is taken",
-			found: []*agentreplv1.FoundWorkspace{found("main", "/r/a", "/r/a"), found("linked", "/r/a-one", "/r/a")},
+			name:  "a slice's workspace names its repository",
+			found: []*agentreplv1.FoundWorkspace{found("linked", "/r/a")},
 			slice: []*workspacev1.WorkspaceRef{ref("linked")},
-			want:  []string{"main"},
+			want:  []string{"/r/a"},
 		},
 		{
-			name:  "a main worktree in the slice is not taken twice",
-			found: []*agentreplv1.FoundWorkspace{found("main", "/r/a", "/r/a"), found("linked", "/r/a-one", "/r/a")},
-			slice: []*workspacev1.WorkspaceRef{ref("main"), ref("linked")},
-			want:  nil,
+			name:  "two workspaces of one repository name it once",
+			found: []*agentreplv1.FoundWorkspace{found("one", "/r/a"), found("two", "/r/a")},
+			slice: []*workspacev1.WorkspaceRef{ref("one"), ref("two")},
+			want:  []string{"/r/a"},
 		},
 		{
-			name:  "another repository's main worktree is left alone",
-			found: []*agentreplv1.FoundWorkspace{found("other", "/r/b", "/r/b"), found("linked", "/r/a-one", "/r/a")},
-			slice: []*workspacev1.WorkspaceRef{ref("linked")},
-			want:  nil,
+			name:  "repositories come in the slice's order",
+			found: []*agentreplv1.FoundWorkspace{found("one", "/r/a"), found("two", "/r/b")},
+			slice: []*workspacev1.WorkspaceRef{ref("two"), ref("one")},
+			want:  []string{"/r/b", "/r/a"},
 		},
 		{
-			name:  "a linked worktree beside the slice's is no main worktree",
-			found: []*agentreplv1.FoundWorkspace{found("linked", "/r/a-one", "/r/a"), found("created", "/r/a-two", "/r/a")},
+			name:  "a workspace outside the slice names nothing",
+			found: []*agentreplv1.FoundWorkspace{found("other", "/r/b"), found("linked", "/r/a")},
 			slice: []*workspacev1.WorkspaceRef{ref("linked")},
-			want:  nil,
+			want:  []string{"/r/a"},
+		},
+		{
+			name:  "a slice's workspace the daemon no longer holds names nothing",
+			found: []*agentreplv1.FoundWorkspace{found("linked", "/r/a")},
+			slice: []*workspacev1.WorkspaceRef{ref("gone"), ref("linked")},
+			want:  []string{"/r/a"},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act.
-			got := mainWorktreesBeside(tc.found, tc.slice)
+			got := repositoriesOf(tc.found, tc.slice)
 
 			// Assert.
-			var ids []string
-			for _, ws := range got {
-				ids = append(ids, ws.GetId())
-			}
-			if !reflect.DeepEqual(ids, tc.want) {
-				t.Fatalf("mainWorktreesBeside = %v, want %v", ids, tc.want)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("repositoriesOf = %v, want %v", got, tc.want)
 			}
 		})
 	}

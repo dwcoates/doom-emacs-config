@@ -14,7 +14,7 @@ func describeSlackSubscribeRefusal(ws string, e *agentreplv1.SubscribeSlackThrea
 	switch r := e.GetCause().(type) {
 	case *agentreplv1.SubscribeSlackThreadError_UnknownSubscriber:
 		return sayNoWorkspace(ws), nil
-	case *agentreplv1.SubscribeSlackThreadError_SubscriberClosed:
+	case *agentreplv1.SubscribeSlackThreadError_SubscriberFinished:
 		return fmt.Sprintf("%s is closed, so it follows no thread", ws), nil
 	case *agentreplv1.SubscribeSlackThreadError_Unreachable:
 		return saySlackUnreachable("the thread could not be followed", r.Unreachable.GetDetail()), nil

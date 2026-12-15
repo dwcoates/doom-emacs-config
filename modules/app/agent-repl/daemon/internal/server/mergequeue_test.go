@@ -213,7 +213,7 @@ func TestSubscribeMergeQueueRefuses(t *testing.T) {
 	}{
 		{name: "a closed subscriber", arrange: func(h *harness) {
 			h.Merge.subscribeErr = &merge.RefusalError{Arm: merge.ArmSubscriberClosed, Reason: "closed"}
-		}, got: func(e *agentreplv1.SubscribeMergeQueueError) bool { return e.GetSubscriberClosed() != nil }},
+		}, got: func(e *agentreplv1.SubscribeMergeQueueError) bool { return e.GetSubscriberFinished() != nil }},
 		{name: "an unknown repository", arrange: func(h *harness) {
 			h.Merge.subscribeErr = &merge.RefusalError{Arm: merge.ArmUnknownRepository, Reason: "none"}
 		}, got: func(e *agentreplv1.SubscribeMergeQueueError) bool { return e.GetUnknownRepository() != nil }},

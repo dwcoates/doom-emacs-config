@@ -59,7 +59,7 @@ func TestGatherSaysEachRefusedTargetOfAGatherItMade(t *testing.T) {
 	f.client.gathered = &agentreplv1.GatherWorkspacesResponse{Result: &agentreplv1.GatherWorkspacesResponse_Success{Success: &agentreplv1.GatherWorkspacesSuccess{
 		Gather:   &agentreplv1.GatherRef{Id: "g-1"},
 		Accepted: []*agentreplv1.GatherTarget{{Name: "a"}},
-		Refused:  []*agentreplv1.GatherRefusedTarget{{Name: "b", Cause: &agentreplv1.GatherRefusal{Cause: &agentreplv1.GatherRefusal_Closed{Closed: &agentreplv1.GatherRefusalClosed{}}}}},
+		Refused:  []*agentreplv1.GatherRefusedTarget{{Name: "b", Cause: &agentreplv1.GatherRefusal{Cause: &agentreplv1.GatherRefusal_Finished{Finished: &agentreplv1.GatherRefusalFinished{}}}}},
 	}}}
 
 	// Act
@@ -75,7 +75,7 @@ func TestGatherThatMadeNoGatherExitsRefused(t *testing.T) {
 	// Arrange
 	f := newCLIFixture()
 	f.client.gathered = &agentreplv1.GatherWorkspacesResponse{Result: &agentreplv1.GatherWorkspacesResponse_Error{Error: &agentreplv1.GatherWorkspacesError{
-		Cause: &agentreplv1.GatherWorkspacesError_CallerClosed{CallerClosed: &agentreplv1.GatherWorkspacesCallerClosed{}}}}}
+		Cause: &agentreplv1.GatherWorkspacesError_CallerFinished{CallerFinished: &agentreplv1.GatherWorkspacesCallerFinished{}}}}}
 
 	// Act
 	code := f.run(workspaceNoun, "gather", "-workspaces", "a", "-prompt", "status?")
@@ -124,11 +124,11 @@ var gatherRefusalCases = []struct {
 }{
 	{name: "unknown_caller", err: &agentreplv1.GatherWorkspacesError{Cause: &agentreplv1.GatherWorkspacesError_UnknownCaller{UnknownCaller: &agentreplv1.GatherWorkspacesUnknownCaller{}}},
 		want: "this workspace is unknown to the daemon, so it cannot gather"},
-	{name: "caller_closed", err: &agentreplv1.GatherWorkspacesError{Cause: &agentreplv1.GatherWorkspacesError_CallerClosed{CallerClosed: &agentreplv1.GatherWorkspacesCallerClosed{}}},
+	{name: "caller_closed", err: &agentreplv1.GatherWorkspacesError{Cause: &agentreplv1.GatherWorkspacesError_CallerFinished{CallerFinished: &agentreplv1.GatherWorkspacesCallerFinished{}}},
 		want: "this workspace is closed, so no answer could reach it"},
 	{name: "none_accepted", err: &agentreplv1.GatherWorkspacesError{Cause: &agentreplv1.GatherWorkspacesError_NoneAccepted{NoneAccepted: &agentreplv1.GatherWorkspacesNoneAccepted{
 		Refused: []*agentreplv1.GatherRefusedTarget{
-			{Name: "a", Cause: &agentreplv1.GatherRefusal{Cause: &agentreplv1.GatherRefusal_Closed{Closed: &agentreplv1.GatherRefusalClosed{}}}},
+			{Name: "a", Cause: &agentreplv1.GatherRefusal{Cause: &agentreplv1.GatherRefusal_Finished{Finished: &agentreplv1.GatherRefusalFinished{}}}},
 			{Name: "b", Cause: &agentreplv1.GatherRefusal{Cause: &agentreplv1.GatherRefusal_Merging{Merging: &agentreplv1.GatherRefusalMerging{}}}},
 		}}}},
 		want: "no target took the prompt, so no gather was made: a is closed, so it is not gathered from; b is being merged, so it is not gathered from"},
@@ -168,7 +168,7 @@ var gatherTargetRefusalCases = []struct {
 }{
 	{name: "unknown_workspace", cause: &agentreplv1.GatherRefusal{Cause: &agentreplv1.GatherRefusal_UnknownWorkspace{UnknownWorkspace: &agentreplv1.GatherRefusalUnknownWorkspace{}}},
 		want: sayNoWorkspace("peer")},
-	{name: "closed", cause: &agentreplv1.GatherRefusal{Cause: &agentreplv1.GatherRefusal_Closed{Closed: &agentreplv1.GatherRefusalClosed{}}},
+	{name: "closed", cause: &agentreplv1.GatherRefusal{Cause: &agentreplv1.GatherRefusal_Finished{Finished: &agentreplv1.GatherRefusalFinished{}}},
 		want: "peer is closed, so it is not gathered from"},
 	{name: "is_caller", cause: &agentreplv1.GatherRefusal{Cause: &agentreplv1.GatherRefusal_IsCaller{IsCaller: &agentreplv1.GatherRefusalIsCaller{}}},
 		want: "peer is this workspace, which never gathers from itself"},

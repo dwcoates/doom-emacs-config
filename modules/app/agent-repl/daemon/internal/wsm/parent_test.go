@@ -476,7 +476,7 @@ func TestSetParentRefusesALandingTargetItCannotLandIn(t *testing.T) {
 			return main.ID
 		}, wantRefusal: ParentUnknownLandingTarget},
 		{name: "a closed workspace", into: func(t *testing.T, s *store, f parentFamily) WorkspaceID {
-			mustClose(t, s, *f.id("other"), CloseByUser)
+			mustClose(t, s, *f.id("other"), FinishByUser)
 			return *f.id("other")
 		}, wantFamily: true},
 	}

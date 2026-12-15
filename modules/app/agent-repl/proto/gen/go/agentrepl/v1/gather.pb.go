@@ -208,7 +208,7 @@ type GatherRefusal struct {
 	// Types that are valid to be assigned to Cause:
 	//
 	//	*GatherRefusal_UnknownWorkspace
-	//	*GatherRefusal_Closed
+	//	*GatherRefusal_Finished
 	//	*GatherRefusal_IsCaller
 	//	*GatherRefusal_NeedsInput
 	//	*GatherRefusal_Merging
@@ -265,10 +265,10 @@ func (x *GatherRefusal) GetUnknownWorkspace() *GatherRefusalUnknownWorkspace {
 	return nil
 }
 
-func (x *GatherRefusal) GetClosed() *GatherRefusalClosed {
+func (x *GatherRefusal) GetFinished() *GatherRefusalFinished {
 	if x != nil {
-		if x, ok := x.Cause.(*GatherRefusal_Closed); ok {
-			return x.Closed
+		if x, ok := x.Cause.(*GatherRefusal_Finished); ok {
+			return x.Finished
 		}
 	}
 	return nil
@@ -330,9 +330,9 @@ type GatherRefusal_UnknownWorkspace struct {
 	UnknownWorkspace *GatherRefusalUnknownWorkspace `protobuf:"bytes,1,opt,name=unknown_workspace,json=unknownWorkspace,proto3,oneof"`
 }
 
-type GatherRefusal_Closed struct {
-	// The workspace is closed: it runs no session to answer.
-	Closed *GatherRefusalClosed `protobuf:"bytes,2,opt,name=closed,proto3,oneof"`
+type GatherRefusal_Finished struct {
+	// The workspace is finished: it runs no session to answer.
+	Finished *GatherRefusalFinished `protobuf:"bytes,2,opt,name=finished,proto3,oneof"`
 }
 
 type GatherRefusal_IsCaller struct {
@@ -366,7 +366,7 @@ type GatherRefusal_AmbiguousName struct {
 
 func (*GatherRefusal_UnknownWorkspace) isGatherRefusal_Cause() {}
 
-func (*GatherRefusal_Closed) isGatherRefusal_Cause() {}
+func (*GatherRefusal_Finished) isGatherRefusal_Cause() {}
 
 func (*GatherRefusal_IsCaller) isGatherRefusal_Cause() {}
 
@@ -461,27 +461,27 @@ func (x *GatherRefusalAmbiguousName) GetWorkspaces() []*v1.WorkspaceRef {
 	return nil
 }
 
-// The workspace is closed. No fields.
-type GatherRefusalClosed struct {
+// The workspace is finished. No fields.
+type GatherRefusalFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GatherRefusalClosed) Reset() {
-	*x = GatherRefusalClosed{}
+func (x *GatherRefusalFinished) Reset() {
+	*x = GatherRefusalFinished{}
 	mi := &file_agentrepl_v1_gather_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GatherRefusalClosed) String() string {
+func (x *GatherRefusalFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GatherRefusalClosed) ProtoMessage() {}
+func (*GatherRefusalFinished) ProtoMessage() {}
 
-func (x *GatherRefusalClosed) ProtoReflect() protoreflect.Message {
+func (x *GatherRefusalFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_gather_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -493,8 +493,8 @@ func (x *GatherRefusalClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GatherRefusalClosed.ProtoReflect.Descriptor instead.
-func (*GatherRefusalClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use GatherRefusalFinished.ProtoReflect.Descriptor instead.
+func (*GatherRefusalFinished) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_gather_proto_rawDescGZIP(), []int{6}
 }
 
@@ -621,7 +621,7 @@ type GatherResolvedTarget struct {
 	// Types that are valid to be assigned to Resolution:
 	//
 	//	*GatherResolvedTarget_Answered
-	//	*GatherResolvedTarget_Closed
+	//	*GatherResolvedTarget_Finished
 	Resolution    isGatherResolvedTarget_Resolution `protobuf_oneof:"resolution"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -687,10 +687,10 @@ func (x *GatherResolvedTarget) GetAnswered() *GatherResolvedTargetAnswered {
 	return nil
 }
 
-func (x *GatherResolvedTarget) GetClosed() *GatherResolvedTargetClosed {
+func (x *GatherResolvedTarget) GetFinished() *GatherResolvedTargetFinished {
 	if x != nil {
-		if x, ok := x.Resolution.(*GatherResolvedTarget_Closed); ok {
-			return x.Closed
+		if x, ok := x.Resolution.(*GatherResolvedTarget_Finished); ok {
+			return x.Finished
 		}
 	}
 	return nil
@@ -705,15 +705,15 @@ type GatherResolvedTarget_Answered struct {
 	Answered *GatherResolvedTargetAnswered `protobuf:"bytes,3,opt,name=answered,proto3,oneof"`
 }
 
-type GatherResolvedTarget_Closed struct {
-	// The workspace closed, or was forgotten, before it answered. It never
+type GatherResolvedTarget_Finished struct {
+	// The workspace finished, or was forgotten, before it answered. It never
 	// answers after.
-	Closed *GatherResolvedTargetClosed `protobuf:"bytes,4,opt,name=closed,proto3,oneof"`
+	Finished *GatherResolvedTargetFinished `protobuf:"bytes,4,opt,name=finished,proto3,oneof"`
 }
 
 func (*GatherResolvedTarget_Answered) isGatherResolvedTarget_Resolution() {}
 
-func (*GatherResolvedTarget_Closed) isGatherResolvedTarget_Resolution() {}
+func (*GatherResolvedTarget_Finished) isGatherResolvedTarget_Resolution() {}
 
 // The target's answer.
 type GatherResolvedTargetAnswered struct {
@@ -761,27 +761,27 @@ func (x *GatherResolvedTargetAnswered) GetText() string {
 	return ""
 }
 
-// The target closed unanswered. No fields.
-type GatherResolvedTargetClosed struct {
+// The target finished unanswered. No fields.
+type GatherResolvedTargetFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GatherResolvedTargetClosed) Reset() {
-	*x = GatherResolvedTargetClosed{}
+func (x *GatherResolvedTargetFinished) Reset() {
+	*x = GatherResolvedTargetFinished{}
 	mi := &file_agentrepl_v1_gather_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GatherResolvedTargetClosed) String() string {
+func (x *GatherResolvedTargetFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GatherResolvedTargetClosed) ProtoMessage() {}
+func (*GatherResolvedTargetFinished) ProtoMessage() {}
 
-func (x *GatherResolvedTargetClosed) ProtoReflect() protoreflect.Message {
+func (x *GatherResolvedTargetFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_gather_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -793,8 +793,8 @@ func (x *GatherResolvedTargetClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GatherResolvedTargetClosed.ProtoReflect.Descriptor instead.
-func (*GatherResolvedTargetClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use GatherResolvedTargetFinished.ProtoReflect.Descriptor instead.
+func (*GatherResolvedTargetFinished) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_gather_proto_rawDescGZIP(), []int{12}
 }
 
@@ -1876,10 +1876,10 @@ const file_agentrepl_v1_gather_proto_rawDesc = "" +
 	"\tworkspace\x18\x02 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\"\\\n" +
 	"\x13GatherRefusedTarget\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x121\n" +
-	"\x05cause\x18\x02 \x01(\v2\x1b.agentrepl.v1.GatherRefusalR\x05cause\"\x9c\x04\n" +
+	"\x05cause\x18\x02 \x01(\v2\x1b.agentrepl.v1.GatherRefusalR\x05cause\"\xa2\x04\n" +
 	"\rGatherRefusal\x12Z\n" +
-	"\x11unknown_workspace\x18\x01 \x01(\v2+.agentrepl.v1.GatherRefusalUnknownWorkspaceH\x00R\x10unknownWorkspace\x12;\n" +
-	"\x06closed\x18\x02 \x01(\v2!.agentrepl.v1.GatherRefusalClosedH\x00R\x06closed\x12B\n" +
+	"\x11unknown_workspace\x18\x01 \x01(\v2+.agentrepl.v1.GatherRefusalUnknownWorkspaceH\x00R\x10unknownWorkspace\x12A\n" +
+	"\bfinished\x18\x02 \x01(\v2#.agentrepl.v1.GatherRefusalFinishedH\x00R\bfinished\x12B\n" +
 	"\tis_caller\x18\x03 \x01(\v2#.agentrepl.v1.GatherRefusalIsCallerH\x00R\bisCaller\x12H\n" +
 	"\vneeds_input\x18\x04 \x01(\v2%.agentrepl.v1.GatherRefusalNeedsInputH\x00R\n" +
 	"needsInput\x12>\n" +
@@ -1891,21 +1891,21 @@ const file_agentrepl_v1_gather_proto_rawDesc = "" +
 	"\x1aGatherRefusalAmbiguousName\x12:\n" +
 	"\n" +
 	"workspaces\x18\x01 \x03(\v2\x1a.workspace.v1.WorkspaceRefR\n" +
-	"workspaces\"\x15\n" +
-	"\x13GatherRefusalClosed\"\x17\n" +
+	"workspaces\"\x17\n" +
+	"\x15GatherRefusalFinished\"\x17\n" +
 	"\x15GatherRefusalIsCaller\"\x19\n" +
 	"\x17GatherRefusalNeedsInput\"\x16\n" +
-	"\x14GatherRefusalMerging\"\x95\x02\n" +
+	"\x14GatherRefusalMerging\"\x9b\x02\n" +
 	"\x14GatherResolvedTarget\x122\n" +
 	"\x06target\x18\x01 \x01(\v2\x1a.agentrepl.v1.GatherTargetR\x06target\x12-\n" +
 	"\x13resolved_at_unix_ms\x18\x02 \x01(\x03R\x10resolvedAtUnixMs\x12H\n" +
-	"\banswered\x18\x03 \x01(\v2*.agentrepl.v1.GatherResolvedTargetAnsweredH\x00R\banswered\x12B\n" +
-	"\x06closed\x18\x04 \x01(\v2(.agentrepl.v1.GatherResolvedTargetClosedH\x00R\x06closedB\f\n" +
+	"\banswered\x18\x03 \x01(\v2*.agentrepl.v1.GatherResolvedTargetAnsweredH\x00R\banswered\x12H\n" +
+	"\bfinished\x18\x04 \x01(\v2*.agentrepl.v1.GatherResolvedTargetFinishedH\x00R\bfinishedB\f\n" +
 	"\n" +
 	"resolution\"2\n" +
 	"\x1cGatherResolvedTargetAnswered\x12\x12\n" +
-	"\x04text\x18\x01 \x01(\tR\x04text\"\x1c\n" +
-	"\x1aGatherResolvedTargetClosed\"\xc1\x04\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\"\x1e\n" +
+	"\x1cGatherResolvedTargetFinished\"\xc1\x04\n" +
 	"\x17GatherOutstandingTarget\x122\n" +
 	"\x06target\x18\x01 \x01(\v2\x1a.agentrepl.v1.GatherTargetR\x06target\x12H\n" +
 	"\aworking\x18\x02 \x01(\v2,.agentrepl.v1.GatherOutstandingTargetWorkingH\x00R\aworking\x12?\n" +
@@ -1981,13 +1981,13 @@ var file_agentrepl_v1_gather_proto_goTypes = []any{
 	(*GatherRefusal)(nil),                               // 3: agentrepl.v1.GatherRefusal
 	(*GatherRefusalUnknownWorkspace)(nil),               // 4: agentrepl.v1.GatherRefusalUnknownWorkspace
 	(*GatherRefusalAmbiguousName)(nil),                  // 5: agentrepl.v1.GatherRefusalAmbiguousName
-	(*GatherRefusalClosed)(nil),                         // 6: agentrepl.v1.GatherRefusalClosed
+	(*GatherRefusalFinished)(nil),                       // 6: agentrepl.v1.GatherRefusalFinished
 	(*GatherRefusalIsCaller)(nil),                       // 7: agentrepl.v1.GatherRefusalIsCaller
 	(*GatherRefusalNeedsInput)(nil),                     // 8: agentrepl.v1.GatherRefusalNeedsInput
 	(*GatherRefusalMerging)(nil),                        // 9: agentrepl.v1.GatherRefusalMerging
 	(*GatherResolvedTarget)(nil),                        // 10: agentrepl.v1.GatherResolvedTarget
 	(*GatherResolvedTargetAnswered)(nil),                // 11: agentrepl.v1.GatherResolvedTargetAnswered
-	(*GatherResolvedTargetClosed)(nil),                  // 12: agentrepl.v1.GatherResolvedTargetClosed
+	(*GatherResolvedTargetFinished)(nil),                // 12: agentrepl.v1.GatherResolvedTargetFinished
 	(*GatherOutstandingTarget)(nil),                     // 13: agentrepl.v1.GatherOutstandingTarget
 	(*GatherOutstandingTargetWorking)(nil),              // 14: agentrepl.v1.GatherOutstandingTargetWorking
 	(*GatherOutstandingTargetHeld)(nil),                 // 15: agentrepl.v1.GatherOutstandingTargetHeld
@@ -2012,7 +2012,7 @@ var file_agentrepl_v1_gather_proto_depIdxs = []int32{
 	30, // 0: agentrepl.v1.GatherTarget.workspace:type_name -> workspace.v1.WorkspaceRef
 	3,  // 1: agentrepl.v1.GatherRefusedTarget.cause:type_name -> agentrepl.v1.GatherRefusal
 	4,  // 2: agentrepl.v1.GatherRefusal.unknown_workspace:type_name -> agentrepl.v1.GatherRefusalUnknownWorkspace
-	6,  // 3: agentrepl.v1.GatherRefusal.closed:type_name -> agentrepl.v1.GatherRefusalClosed
+	6,  // 3: agentrepl.v1.GatherRefusal.finished:type_name -> agentrepl.v1.GatherRefusalFinished
 	7,  // 4: agentrepl.v1.GatherRefusal.is_caller:type_name -> agentrepl.v1.GatherRefusalIsCaller
 	8,  // 5: agentrepl.v1.GatherRefusal.needs_input:type_name -> agentrepl.v1.GatherRefusalNeedsInput
 	9,  // 6: agentrepl.v1.GatherRefusal.merging:type_name -> agentrepl.v1.GatherRefusalMerging
@@ -2021,7 +2021,7 @@ var file_agentrepl_v1_gather_proto_depIdxs = []int32{
 	30, // 9: agentrepl.v1.GatherRefusalAmbiguousName.workspaces:type_name -> workspace.v1.WorkspaceRef
 	1,  // 10: agentrepl.v1.GatherResolvedTarget.target:type_name -> agentrepl.v1.GatherTarget
 	11, // 11: agentrepl.v1.GatherResolvedTarget.answered:type_name -> agentrepl.v1.GatherResolvedTargetAnswered
-	12, // 12: agentrepl.v1.GatherResolvedTarget.closed:type_name -> agentrepl.v1.GatherResolvedTargetClosed
+	12, // 12: agentrepl.v1.GatherResolvedTarget.finished:type_name -> agentrepl.v1.GatherResolvedTargetFinished
 	1,  // 13: agentrepl.v1.GatherOutstandingTarget.target:type_name -> agentrepl.v1.GatherTarget
 	14, // 14: agentrepl.v1.GatherOutstandingTarget.working:type_name -> agentrepl.v1.GatherOutstandingTargetWorking
 	15, // 15: agentrepl.v1.GatherOutstandingTarget.held:type_name -> agentrepl.v1.GatherOutstandingTargetHeld
@@ -2061,7 +2061,7 @@ func file_agentrepl_v1_gather_proto_init() {
 	file_agentrepl_v1_endpoint_submit_prompt_proto_init()
 	file_agentrepl_v1_gather_proto_msgTypes[3].OneofWrappers = []any{
 		(*GatherRefusal_UnknownWorkspace)(nil),
-		(*GatherRefusal_Closed)(nil),
+		(*GatherRefusal_Finished)(nil),
 		(*GatherRefusal_IsCaller)(nil),
 		(*GatherRefusal_NeedsInput)(nil),
 		(*GatherRefusal_Merging)(nil),
@@ -2070,7 +2070,7 @@ func file_agentrepl_v1_gather_proto_init() {
 	}
 	file_agentrepl_v1_gather_proto_msgTypes[10].OneofWrappers = []any{
 		(*GatherResolvedTarget_Answered)(nil),
-		(*GatherResolvedTarget_Closed)(nil),
+		(*GatherResolvedTarget_Finished)(nil),
 	}
 	file_agentrepl_v1_gather_proto_msgTypes[13].OneofWrappers = []any{
 		(*GatherOutstandingTarget_Working)(nil),

@@ -30,8 +30,8 @@ import (
 //	    adding its own rows on top of a mess nobody noticed.
 //	mode=clean,  prefix=<this run's directory>     at the END of the sweep,
 //	    however the sweep ended — passed, failed or panicked. Every row this
-//	    run created is closed and forgotten through the daemon, and a row that
-//	    survives fails the sweep with the ids named.
+//	    run left open is finished, as abandoned, through the daemon, and a row
+//	    that stays open fails the sweep with the ids named.
 //	mode=clean,  prefix=~/.claude-emacs/realtest   for `--clean-leftovers`,
 //	    the operator's own way to clear what an older sweep left.
 
@@ -66,7 +66,7 @@ func TestCleanRealtestLeftovers(t *testing.T) {
 			t.Fatalf("read the registry for rows under %s: %v", prefix, err)
 		}
 		if len(rows) == 0 {
-			t.Logf("no workspace row in %s names a directory under %s", dbPath, prefix)
+			t.Logf("no open workspace row in %s names a directory under %s", dbPath, prefix)
 			return
 		}
 		t.Errorf("%s\n%s\nEach of these is a registry row a previous sweep created and never removed. "+
@@ -79,11 +79,11 @@ func TestCleanRealtestLeftovers(t *testing.T) {
 			t.Fatalf("clean the rows under %s: %v", prefix, err)
 		}
 		if len(remaining) == 0 {
-			t.Logf("no workspace row in %s names a directory under %s", dbPath, prefix)
+			t.Logf("no open workspace row in %s names a directory under %s", dbPath, prefix)
 			return
 		}
-		t.Errorf("%s\n%s\nThese were asked to close and forget through the daemon's CloseWorkspace and "+
-			"ForgetWorkspace and are still in the registry. Either no daemon is serving %s, or it refused; the "+
+		t.Errorf("%s\n%s\nThese were asked to finish, as abandoned, through the daemon's FinishWorkspace "+
+			"and are still open in the registry. Either no daemon is serving %s, or it refused; the "+
 			"daemon's own log (%s) carries the refusal.\nRemedy once a daemon is serving: %s",
 			leftoverFindingName, DescribeLeftovers(prefix, remaining), stateDir,
 			filepath.Join(stateDir, "logs", "daemon.run.log"), LeftoverRemedy)

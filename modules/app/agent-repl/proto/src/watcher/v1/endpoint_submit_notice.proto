@@ -104,14 +104,14 @@ message SubmitNoticeError {
   oneof cause {
     // The workspace is not in the daemon's registry: the notice is dropped.
     SubmitNoticeUnknownWorkspace unknown_workspace = 1;
-    // The workspace is closed and runs no agent to tell: the notice is
-    // dropped, and the close has already ended the subscription.
-    SubmitNoticeWorkspaceClosed workspace_closed = 2;
+    // The workspace is finished and runs no agent to tell: the notice is
+    // dropped, and the finish has already ended the subscription.
+    SubmitNoticeWorkspaceFinished workspace_finished = 2;
   }
 }
 
 // The workspace is unknown. DELIBERATELY EMPTY.
 message SubmitNoticeUnknownWorkspace {}
 
-// The workspace is closed. DELIBERATELY EMPTY.
-message SubmitNoticeWorkspaceClosed {}
+// The workspace is finished. DELIBERATELY EMPTY.
+message SubmitNoticeWorkspaceFinished {}

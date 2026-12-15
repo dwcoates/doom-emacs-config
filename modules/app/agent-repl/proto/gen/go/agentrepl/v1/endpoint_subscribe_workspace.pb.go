@@ -60,10 +60,9 @@ const (
 	WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_TURN_ENDED WorkspaceNoticeEvent = 2
 	// A question or a permission was opened and waits on the user.
 	WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_NEEDS_INPUT WorkspaceNoticeEvent = 3
-	// The followed workspace closed, however it closed. The notice says HOW:
-	// closed (the user's or an agent's close, or the daemon's own), killed
-	// (the forced stop), or nuked (its worktree, branch and record destroyed).
-	WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_CLOSED WorkspaceNoticeEvent = 5
+	// The followed workspace finished (FinishWorkspace, the one way a workspace
+	// ends). The notice says how its work ended: landed, delivered or abandoned.
+	WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_FINISHED WorkspaceNoticeEvent = 5
 	// The followed workspace took a GitHub pull request as its own: it stored
 	// an owned link to one (agentrepl.v1.WorkspaceLinkOwned). The notice names
 	// the pull request, so a follower in any repository can follow it to its
@@ -91,7 +90,7 @@ const (
 	// cover it: that event is only an open question or permission. Told when a
 	// shim judges the gate, not when a recorded gate is raised again.
 	WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_COLD_GATED WorkspaceNoticeEvent = 9
-	// A request-only BUNDLE, never sent in a notice: CLOSED, DEPLOYED, EVICTED
+	// A request-only BUNDLE, never sent in a notice: FINISHED, DEPLOYED, EVICTED
 	// and COLD_GATED, the outcomes of a workspace's work. Turn events
 	// (TURN_STARTED, TURN_ENDED) and NEEDS_INPUT are NOT in it: each notice
 	// wakes the subscriber at the cost of a full read of its context, and a
@@ -106,7 +105,7 @@ var (
 		1:  "WORKSPACE_NOTICE_EVENT_TURN_STARTED",
 		2:  "WORKSPACE_NOTICE_EVENT_TURN_ENDED",
 		3:  "WORKSPACE_NOTICE_EVENT_NEEDS_INPUT",
-		5:  "WORKSPACE_NOTICE_EVENT_CLOSED",
+		5:  "WORKSPACE_NOTICE_EVENT_FINISHED",
 		6:  "WORKSPACE_NOTICE_EVENT_PULL_REQUEST",
 		7:  "WORKSPACE_NOTICE_EVENT_DEPLOYED",
 		8:  "WORKSPACE_NOTICE_EVENT_EVICTED",
@@ -118,7 +117,7 @@ var (
 		"WORKSPACE_NOTICE_EVENT_TURN_STARTED": 1,
 		"WORKSPACE_NOTICE_EVENT_TURN_ENDED":   2,
 		"WORKSPACE_NOTICE_EVENT_NEEDS_INPUT":  3,
-		"WORKSPACE_NOTICE_EVENT_CLOSED":       5,
+		"WORKSPACE_NOTICE_EVENT_FINISHED":     5,
 		"WORKSPACE_NOTICE_EVENT_PULL_REQUEST": 6,
 		"WORKSPACE_NOTICE_EVENT_DEPLOYED":     7,
 		"WORKSPACE_NOTICE_EVENT_EVICTED":      8,
@@ -528,7 +527,7 @@ type SubscribeWorkspaceError struct {
 	//
 	//	*SubscribeWorkspaceError_UnknownSubscriber
 	//	*SubscribeWorkspaceError_UnknownFollowed
-	//	*SubscribeWorkspaceError_SubscriberClosed
+	//	*SubscribeWorkspaceError_SubscriberFinished
 	//	*SubscribeWorkspaceError_FollowsItself
 	Cause         isSubscribeWorkspaceError_Cause `protobuf_oneof:"cause"`
 	unknownFields protoimpl.UnknownFields
@@ -590,10 +589,10 @@ func (x *SubscribeWorkspaceError) GetUnknownFollowed() *SubscribeWorkspaceUnknow
 	return nil
 }
 
-func (x *SubscribeWorkspaceError) GetSubscriberClosed() *SubscribeWorkspaceSubscriberClosed {
+func (x *SubscribeWorkspaceError) GetSubscriberFinished() *SubscribeWorkspaceSubscriberFinished {
 	if x != nil {
-		if x, ok := x.Cause.(*SubscribeWorkspaceError_SubscriberClosed); ok {
-			return x.SubscriberClosed
+		if x, ok := x.Cause.(*SubscribeWorkspaceError_SubscriberFinished); ok {
+			return x.SubscriberFinished
 		}
 	}
 	return nil
@@ -622,10 +621,10 @@ type SubscribeWorkspaceError_UnknownFollowed struct {
 	UnknownFollowed *SubscribeWorkspaceUnknownFollowed `protobuf:"bytes,2,opt,name=unknown_followed,json=unknownFollowed,proto3,oneof"`
 }
 
-type SubscribeWorkspaceError_SubscriberClosed struct {
-	// The subscriber is closed: it runs no agent to tell, and a close is what
-	// ends a subscription, so one taken while closed would never end.
-	SubscriberClosed *SubscribeWorkspaceSubscriberClosed `protobuf:"bytes,3,opt,name=subscriber_closed,json=subscriberClosed,proto3,oneof"`
+type SubscribeWorkspaceError_SubscriberFinished struct {
+	// The subscriber is finished: it runs no agent to tell, and a finish is what
+	// ends a subscription, so one taken while finished would never end.
+	SubscriberFinished *SubscribeWorkspaceSubscriberFinished `protobuf:"bytes,3,opt,name=subscriber_finished,json=subscriberFinished,proto3,oneof"`
 }
 
 type SubscribeWorkspaceError_FollowsItself struct {
@@ -637,7 +636,7 @@ func (*SubscribeWorkspaceError_UnknownSubscriber) isSubscribeWorkspaceError_Caus
 
 func (*SubscribeWorkspaceError_UnknownFollowed) isSubscribeWorkspaceError_Cause() {}
 
-func (*SubscribeWorkspaceError_SubscriberClosed) isSubscribeWorkspaceError_Cause() {}
+func (*SubscribeWorkspaceError_SubscriberFinished) isSubscribeWorkspaceError_Cause() {}
 
 func (*SubscribeWorkspaceError_FollowsItself) isSubscribeWorkspaceError_Cause() {}
 
@@ -713,26 +712,26 @@ func (*SubscribeWorkspaceUnknownFollowed) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_subscribe_workspace_proto_rawDescGZIP(), []int{8}
 }
 
-type SubscribeWorkspaceSubscriberClosed struct {
+type SubscribeWorkspaceSubscriberFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SubscribeWorkspaceSubscriberClosed) Reset() {
-	*x = SubscribeWorkspaceSubscriberClosed{}
+func (x *SubscribeWorkspaceSubscriberFinished) Reset() {
+	*x = SubscribeWorkspaceSubscriberFinished{}
 	mi := &file_agentrepl_v1_endpoint_subscribe_workspace_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SubscribeWorkspaceSubscriberClosed) String() string {
+func (x *SubscribeWorkspaceSubscriberFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SubscribeWorkspaceSubscriberClosed) ProtoMessage() {}
+func (*SubscribeWorkspaceSubscriberFinished) ProtoMessage() {}
 
-func (x *SubscribeWorkspaceSubscriberClosed) ProtoReflect() protoreflect.Message {
+func (x *SubscribeWorkspaceSubscriberFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_subscribe_workspace_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -744,8 +743,8 @@ func (x *SubscribeWorkspaceSubscriberClosed) ProtoReflect() protoreflect.Message
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SubscribeWorkspaceSubscriberClosed.ProtoReflect.Descriptor instead.
-func (*SubscribeWorkspaceSubscriberClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use SubscribeWorkspaceSubscriberFinished.ProtoReflect.Descriptor instead.
+func (*SubscribeWorkspaceSubscriberFinished) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_subscribe_workspace_proto_rawDescGZIP(), []int{9}
 }
 
@@ -810,23 +809,23 @@ const file_agentrepl_v1_endpoint_subscribe_workspace_proto_rawDesc = "" +
 	"\fresubscribed\x18\x02 \x01(\v28.agentrepl.v1.SubscribeWorkspaceSuccessTakenResubscribedH\x00R\fresubscribedB\a\n" +
 	"\x05taken\"*\n" +
 	"(SubscribeWorkspaceSuccessTakenSubscribed\",\n" +
-	"*SubscribeWorkspaceSuccessTakenResubscribed\"\x9d\x03\n" +
+	"*SubscribeWorkspaceSuccessTakenResubscribed\"\xa3\x03\n" +
 	"\x17SubscribeWorkspaceError\x12b\n" +
 	"\x12unknown_subscriber\x18\x01 \x01(\v21.agentrepl.v1.SubscribeWorkspaceUnknownSubscriberH\x00R\x11unknownSubscriber\x12\\\n" +
-	"\x10unknown_followed\x18\x02 \x01(\v2/.agentrepl.v1.SubscribeWorkspaceUnknownFollowedH\x00R\x0funknownFollowed\x12_\n" +
-	"\x11subscriber_closed\x18\x03 \x01(\v20.agentrepl.v1.SubscribeWorkspaceSubscriberClosedH\x00R\x10subscriberClosed\x12V\n" +
+	"\x10unknown_followed\x18\x02 \x01(\v2/.agentrepl.v1.SubscribeWorkspaceUnknownFollowedH\x00R\x0funknownFollowed\x12e\n" +
+	"\x13subscriber_finished\x18\x03 \x01(\v22.agentrepl.v1.SubscribeWorkspaceSubscriberFinishedH\x00R\x12subscriberFinished\x12V\n" +
 	"\x0efollows_itself\x18\x04 \x01(\v2-.agentrepl.v1.SubscribeWorkspaceFollowsItselfH\x00R\rfollowsItselfB\a\n" +
 	"\x05cause\"%\n" +
 	"#SubscribeWorkspaceUnknownSubscriber\"#\n" +
-	"!SubscribeWorkspaceUnknownFollowed\"$\n" +
-	"\"SubscribeWorkspaceSubscriberClosed\"!\n" +
-	"\x1fSubscribeWorkspaceFollowsItself*\xbd\x03\n" +
+	"!SubscribeWorkspaceUnknownFollowed\"&\n" +
+	"$SubscribeWorkspaceSubscriberFinished\"!\n" +
+	"\x1fSubscribeWorkspaceFollowsItself*\xbf\x03\n" +
 	"\x14WorkspaceNoticeEvent\x12&\n" +
 	"\"WORKSPACE_NOTICE_EVENT_UNSPECIFIED\x10\x00\x12'\n" +
 	"#WORKSPACE_NOTICE_EVENT_TURN_STARTED\x10\x01\x12%\n" +
 	"!WORKSPACE_NOTICE_EVENT_TURN_ENDED\x10\x02\x12&\n" +
-	"\"WORKSPACE_NOTICE_EVENT_NEEDS_INPUT\x10\x03\x12!\n" +
-	"\x1dWORKSPACE_NOTICE_EVENT_CLOSED\x10\x05\x12'\n" +
+	"\"WORKSPACE_NOTICE_EVENT_NEEDS_INPUT\x10\x03\x12#\n" +
+	"\x1fWORKSPACE_NOTICE_EVENT_FINISHED\x10\x05\x12'\n" +
 	"#WORKSPACE_NOTICE_EVENT_PULL_REQUEST\x10\x06\x12#\n" +
 	"\x1fWORKSPACE_NOTICE_EVENT_DEPLOYED\x10\a\x12\"\n" +
 	"\x1eWORKSPACE_NOTICE_EVENT_EVICTED\x10\b\x12%\n" +
@@ -859,7 +858,7 @@ var file_agentrepl_v1_endpoint_subscribe_workspace_proto_goTypes = []any{
 	(*SubscribeWorkspaceError)(nil),                    // 7: agentrepl.v1.SubscribeWorkspaceError
 	(*SubscribeWorkspaceUnknownSubscriber)(nil),        // 8: agentrepl.v1.SubscribeWorkspaceUnknownSubscriber
 	(*SubscribeWorkspaceUnknownFollowed)(nil),          // 9: agentrepl.v1.SubscribeWorkspaceUnknownFollowed
-	(*SubscribeWorkspaceSubscriberClosed)(nil),         // 10: agentrepl.v1.SubscribeWorkspaceSubscriberClosed
+	(*SubscribeWorkspaceSubscriberFinished)(nil),       // 10: agentrepl.v1.SubscribeWorkspaceSubscriberFinished
 	(*SubscribeWorkspaceFollowsItself)(nil),            // 11: agentrepl.v1.SubscribeWorkspaceFollowsItself
 	(*v1.WorkspaceRef)(nil),                            // 12: workspace.v1.WorkspaceRef
 	(*WorkspaceStatus)(nil),                            // 13: agentrepl.v1.WorkspaceStatus
@@ -876,7 +875,7 @@ var file_agentrepl_v1_endpoint_subscribe_workspace_proto_depIdxs = []int32{
 	6,  // 8: agentrepl.v1.SubscribeWorkspaceSuccessTaken.resubscribed:type_name -> agentrepl.v1.SubscribeWorkspaceSuccessTakenResubscribed
 	8,  // 9: agentrepl.v1.SubscribeWorkspaceError.unknown_subscriber:type_name -> agentrepl.v1.SubscribeWorkspaceUnknownSubscriber
 	9,  // 10: agentrepl.v1.SubscribeWorkspaceError.unknown_followed:type_name -> agentrepl.v1.SubscribeWorkspaceUnknownFollowed
-	10, // 11: agentrepl.v1.SubscribeWorkspaceError.subscriber_closed:type_name -> agentrepl.v1.SubscribeWorkspaceSubscriberClosed
+	10, // 11: agentrepl.v1.SubscribeWorkspaceError.subscriber_finished:type_name -> agentrepl.v1.SubscribeWorkspaceSubscriberFinished
 	11, // 12: agentrepl.v1.SubscribeWorkspaceError.follows_itself:type_name -> agentrepl.v1.SubscribeWorkspaceFollowsItself
 	13, // [13:13] is the sub-list for method output_type
 	13, // [13:13] is the sub-list for method input_type
@@ -902,7 +901,7 @@ func file_agentrepl_v1_endpoint_subscribe_workspace_proto_init() {
 	file_agentrepl_v1_endpoint_subscribe_workspace_proto_msgTypes[6].OneofWrappers = []any{
 		(*SubscribeWorkspaceError_UnknownSubscriber)(nil),
 		(*SubscribeWorkspaceError_UnknownFollowed)(nil),
-		(*SubscribeWorkspaceError_SubscriberClosed)(nil),
+		(*SubscribeWorkspaceError_SubscriberFinished)(nil),
 		(*SubscribeWorkspaceError_FollowsItself)(nil),
 	}
 	type x struct{}

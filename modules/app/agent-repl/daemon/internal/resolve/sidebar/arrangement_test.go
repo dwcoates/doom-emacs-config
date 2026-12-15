@@ -282,7 +282,7 @@ func TestTheTabBarKeepsAFamilyContiguous(t *testing.T) {
 func TestTheTabBarPutsAClosedParentsChildrenInItsPlace(t *testing.T) {
 	// Arrange: the sidebar hoists a closed parent's live child into its place.
 	parent := placed(workspace("w-p", "parent"), 1)
-	parent.Closed = true
+	parent.Finished = true
 	sibling := placed(workspace("w-s", "sibling"), 2)
 	child := placed(workspace("w-k", "child"), 3)
 	child.Parent = &parent.ID
@@ -403,12 +403,12 @@ func TestArrangedListsAnEmptySubsection(t *testing.T) {
 func TestArrangedLeavesOutClosedAndMergedWorkspacesAndHoistsAClosedParentsChildren(t *testing.T) {
 	// Arrange
 	parent := placed(workspace("w-p", "parent"), 1)
-	parent.Closed = true
+	parent.Finished = true
 	child := placed(workspace("w-k", "child"), 2)
 	child.Parent = &parent.ID
 	merged := placed(workspace("w-m", "merged"), 3)
 	merged.MergedAt = at(0)
-	merged.Closed = true
+	merged.Finished = true
 	backlogged := placed(backloggedWorkspace("w-h", "hidden"), 4)
 
 	// Act
@@ -488,7 +488,7 @@ func TestAClosedRowsHoistedChildrenStandWhereItStood(t *testing.T) {
 	// child is drawn there, above the subsection.
 	foo := subsection("sub-foo", "foo", 1)
 	parent := placed(workspace("w-p", "parent"), 1)
-	parent.Closed = true
+	parent.Finished = true
 	child := placed(workspace("w-k", "child"), 4)
 	child.Parent = &parent.ID
 	reg := registry(parent, child, in(placed(workspace("w-d", "d"), 2), foo), placed(workspace("w-b", "b"), 3))
@@ -513,7 +513,7 @@ func marked(ws wsm.Workspace) wsm.Workspace {
 
 // closedWorkspace is WS closed.
 func closedWorkspace(ws wsm.Workspace) wsm.Workspace {
-	ws.Closed = true
+	ws.Finished = true
 	return ws
 }
 

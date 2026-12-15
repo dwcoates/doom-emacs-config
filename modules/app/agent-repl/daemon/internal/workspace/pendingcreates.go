@@ -645,7 +645,7 @@ func (v *verbs) tellRequesterDequeued(ctx context.Context, log dlog.Logger, spec
 		log.Error(opPendingCreate, "the held create's requester could not be read; it is not told how the create ended", dlog.Context{"cause": err.Error()})
 		return
 	}
-	if requester.Closed {
+	if requester.Finished {
 		log.Info(opPendingCreate, "the held create's requester has closed; it is not told how the create ended", nil)
 		return
 	}

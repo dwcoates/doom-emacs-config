@@ -64,7 +64,7 @@ func TestSubscribeSlackThreadAnswersItsRefusals(t *testing.T) {
 		{name: "a subscriber that closed meanwhile", arrange: func(r *rig) *connect.Request[watcherv1.SubscribeSlackThreadRequest] {
 			r.slack.err = watcherstore.ErrSubscriberClosed
 			return subscribeSlack(r)
-		}, arm: func(e *watcherv1.SubscribeSlackThreadError) bool { return e.GetSubscriberClosed() != nil }},
+		}, arm: func(e *watcherv1.SubscribeSlackThreadError) bool { return e.GetSubscriberFinished() != nil }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

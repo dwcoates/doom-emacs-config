@@ -229,10 +229,10 @@ func TestRecentlyMergedOrdersByMergeTimeNewestFirst(t *testing.T) {
 	r, _ := newResolver(t)
 	older := placed(workspace("w-older", "older"), 1)
 	older.MergedAt = at(0)
-	older.Closed = true
+	older.Finished = true
 	newer := placed(workspace("w-newer", "newer"), 2)
 	newer.MergedAt = at(time.Hour)
-	newer.Closed = true
+	newer.Finished = true
 
 	// Act.
 	r.SetRegistry(registry(older, newer))
@@ -301,7 +301,7 @@ func TestSortMergedNewestFirstRefusesARowWithNoMergeInstant(t *testing.T) {
 // withMergedAt stamps WS merged at AT.
 func withMergedAt(ws wsm.Workspace, at *time.Time) wsm.Workspace {
 	ws.MergedAt = at
-	ws.Closed = true
+	ws.Finished = true
 	return ws
 }
 
@@ -391,7 +391,7 @@ func TestTheTabBarLeavesOutClosedWorkspaces(t *testing.T) {
 	// Arrange.
 	r, _ := newResolver(t)
 	closed := placed(workspace("w-x", "closed"), 1)
-	closed.Closed = true
+	closed.Finished = true
 
 	// Act.
 	r.SetRegistry(registry(closed, placed(workspace("w-a", "a"), 2)))
@@ -438,7 +438,7 @@ func TestAMergedWorkspaceHasNoTab(t *testing.T) {
 	r, _ := newResolver(t)
 	merged := placed(workspace("w-m", "merged"), 1)
 	merged.MergedAt = at(0)
-	merged.Closed = true
+	merged.Finished = true
 
 	// Act.
 	r.SetRegistry(registry(merged, placed(workspace("w-a", "a"), 2)))
@@ -474,7 +474,7 @@ func tabsRegistry() sidebar.Registry {
 	collapsed := placed(workspace("w-c", "collapsed"), 2)
 	collapsed.Repo = folded.ID
 	closed := placed(workspace("w-x", "closed"), 4)
-	closed.Closed = true
+	closed.Finished = true
 	reg := registry(placed(workspace("w-d", "drawn"), 3), collapsed, closed, placed(backloggedWorkspace("w-h", "hidden"), 1))
 	reg.Repositories = append(reg.Repositories, folded)
 	return reg

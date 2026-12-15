@@ -993,43 +993,6 @@ func (o *orchestrator) requeuePendingResume(ctx context.Context, ws ids.Workspac
 	return nil
 }
 
-// OnWorkspaceClosed abandons a workspace's WAITING merge when the workspace
-// itself is torn down. A queued merge whose workspace is killed or nuked can
-// never run, and left on the queue it would block the repository's queue
-// forever on a workspace that is not there; abandoning it records WHY in the
-// bubble instead. Nothing is dropped when the merge has already been admitted:
-// a run in flight ends on its own terminal, not on this one.
-func (o *orchestrator) OnWorkspaceClosed(ctx context.Context, ws ids.WorkspaceID) {
-	const op = "daemon.merge.workspace_closed"
-	// THE CLOSE ENDED ANY REQUEST THE WORKSPACE HELD OFF ITS QUEUE
-	// (wsm.markClosedInTx), so the roster stops drawing it.
-	o.publishOffQueue(ctx)
-	// A REMEDIATION CLOSED BEFORE ITS FIX DEPLOYS HANDS ITS HOLD BACK.
-	o.remediationClosed(ctx, ws)
-	if _, running := o.runFor(ws); running {
-		// A RUNNING MERGE ENDS WITH ITS WORKSPACE TOO. Left alone, a merge
-		// running on a workspace that is gone would hold its lease for ever.
-		if err := o.dequeue(ctx, ws, CauseWorkspaceClosed); err != nil {
-			o.log(ctx, ws).Error(op, "could not abandon the running merge of a torn-down workspace",
-				dlog.Context{"workspace": string(ws), "error": err.Error()})
-		}
-		return
-	}
-	if _, err := o.queueOf(ctx, ws); err != nil {
-		// A REFUSAL IS THE ORDINARY ANSWER — this workspace simply had no
-		// queued merge. Anything else is a store failure and is surfaced.
-		if _, refused := Refused(err); !refused {
-			o.log(ctx, ws).Error(op, "could not tell whether a torn-down workspace had a queued merge",
-				dlog.Context{"workspace": string(ws), "error": err.Error()})
-		}
-		return
-	}
-	if err := o.dequeue(ctx, ws, CauseWorkspaceClosed); err != nil {
-		o.log(ctx, ws).Error(op, "could not abandon the queued merge of a torn-down workspace",
-			dlog.Context{"workspace": string(ws), "error": err.Error()})
-	}
-}
-
 // dropQueued takes one workspace off its queue with the cause it was dropped
 // for, and publishes the abandoned terminal. A merge only REQUESTED -- its
 // requesting turn still running -- has its wait withdrawn and draws nothing:
@@ -1212,7 +1175,7 @@ func (o *orchestrator) leftFirst(ctx context.Context, ws ids.WorkspaceID, repo w
 		fields["merged_at"] = record.MergedAt.UTC().Format(time.RFC3339Nano)
 		log.Info(op, "the merge had already landed when the drop came; nothing is taken off", fields)
 		return nil
-	case record.Closed:
+	case record.Finished:
 		log.Info(op, "the merge had already left its queue with its workspace's close when the drop came; nothing is taken off", fields)
 		return nil
 	}
@@ -2389,4 +2352,15 @@ func (o *orchestrator) refuseNoopPause(op string, paused bool, message logsite.M
 	}
 	o.deps.Log.Global().Log(dlog.LevelInfo, op, message, dlog.Context{"arm": arm})
 	return &RefusalError{Arm: arm, Reason: reason}
+}
+
+// OnWorkspaceFinished settles what a workspace's delivered or abandoned finish
+// ended: the request it held off its queue, which the finish dropped
+// (wsm.markFinishedInTx), so the roster stops drawing it, and, for a merge
+// queue lead, the check its queue holds it for (remediationFinished). A
+// finish never leaves a merge waiting or running: it is refused while one is
+// queued.
+func (o *orchestrator) OnWorkspaceFinished(ctx context.Context, ws ids.WorkspaceID) {
+	o.publishOffQueue(ctx)
+	o.remediationFinished(ctx, ws)
 }

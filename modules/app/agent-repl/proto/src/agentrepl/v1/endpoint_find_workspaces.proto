@@ -1,10 +1,11 @@
 // endpoint_find_workspaces.proto — FindWorkspaces: the workspaces the
-// daemon's registry holds, open or closed, narrowed by what the caller asks
+// daemon's registry holds, open or finished, narrowed by what the caller asks
 // for, each with its name and its summary. AGENT API section. A pull,
 // answered inside the caller's turn: for an agent looking for the workspace
 // that did some piece of work (which one fixed the footer last week? what ran
-// in this repository yesterday?), including workspaces closed long ago, which
-// the roster no longer shows. It is ALSO the one record of a workspace the
+// in this repository yesterday?), including finished workspaces the roster no
+// longer shows. A workspace purged three days after it finished
+// (FinishWorkspace) is gone from the registry and never answered. It is ALSO the one record of a workspace the
 // agent API answers for the workspaces the sidebar draws now (on_roster):
 // each such record carries the roster section and live status it is drawn
 // with, so one record shape serves `workspace find` and `workspace list`.
@@ -73,11 +74,11 @@ message FindWorkspacesRequest {
   // unknown_parent answer.
   optional workspace.v1.WorkspaceRef parent = 11;
   // Only workspaces that had not ended by this instant, unix milliseconds:
-  // those open now, and those that landed or closed at or after it. A
+  // those open now, and those that landed or finished at or after it. A
   // workspace ends when its merge lands (FoundWorkspaceStandingLanded) or it
-  // closes (FoundWorkspaceStandingClosed.closed_at_ms). A closed workspace
-  // whose close instant was never recorded ended before any instant asked
-  // for, and is left out. UNSET = however long ago it ended.
+  // finishes (FoundWorkspaceStandingFinished.finished_at_ms). A finished
+  // workspace whose finish instant was never recorded ended before any
+  // instant asked for, and is left out. UNSET = however long ago it ended.
   optional int64 ended_since_ms = 12;
 }
 
@@ -120,7 +121,7 @@ message FindWorkspacesTurnWindow {
 // A window of time a workspace's life must overlap: the workspace was created
 // no later than its end, and was last active no earlier than its start. A
 // workspace's LAST ACTIVE instant is the latest of its creation, its last
-// turn's start or end, its close and its landing, so a workspace that was
+// turn's start or end, its finish and its landing, so a workspace that was
 // working at any moment of the window is found, and one that merely existed
 // before or after it is not.
 message FindWorkspacesWindow {
@@ -133,22 +134,22 @@ message FindWorkspacesWindow {
 }
 
 // The standing to narrow to. THE ARM IS THE STANDING ASKED FOR. The arms
-// overlap by design: every landed workspace is also closed, and `closed`
+// overlap by design: every landed workspace is also finished, and `finished`
 // finds it as well as `landed` does.
 message FindWorkspacesStanding {
   oneof standing {
     // Workspaces open now.
     FindWorkspacesStandingOpen open = 1;
-    // Workspaces closed now, landed or not.
-    FindWorkspacesStandingClosed closed = 2;
+    // Workspaces finished now, landed or not.
+    FindWorkspacesStandingFinished finished = 2;
     // Workspaces whose branch landed (their merge completed).
     FindWorkspacesStandingLanded landed = 3;
   }
 }
 // Open workspaces. No fields.
 message FindWorkspacesStandingOpen {}
-// Closed workspaces, landed or not. No fields.
-message FindWorkspacesStandingClosed {}
+// Finished workspaces, landed or not. No fields.
+message FindWorkspacesStandingFinished {}
 // Landed workspaces. No fields.
 message FindWorkspacesStandingLanded {}
 
@@ -184,7 +185,7 @@ message FindWorkspacesSuccessPartial {
 
 // One workspace found: what it is called, what it did, where and when.
 message FoundWorkspace {
-  // The workspace, as the registry holds it. Open or closed, it is the ref
+  // The workspace, as the registry holds it. Open or finished, it is the ref
   // every other agent call takes (GetWorkspaceStatus, OpenWorkspace).
   workspace.v1.WorkspaceRef workspace = 1;
   // The workspace's name, as the roster draws it.
@@ -196,13 +197,13 @@ message FoundWorkspace {
   workspace.v1.RepositoryRef repository = 4;
   // The workspace's long summary: two to four sentences describing its task,
   // as its agent last set it (SetWorkspaceSummary), kept across restarts and
-  // the workspace's close. UNSET while none stands (a workspace that never
+  // the workspace's finish. UNSET while none stands (a workspace that never
   // took a prompt, one whose summary was dropped with its conversation, or
   // one whose agent has set only a short summary).
   optional string long_summary = 16;
   // The workspace's short summary: the one-sentence statement of its task the
   // topbar draws as its title, as its agent last set it and kept across
-  // restarts and the workspace's close. UNSET while none stands.
+  // restarts and the workspace's finish. UNSET while none stands.
   optional string short_summary = 5;
   // When the workspace was created, unix milliseconds.
   int64 created_at_ms = 6;
@@ -219,7 +220,7 @@ message FoundWorkspace {
   optional workspace.v1.WorkspaceRef parent = 10;
   // Where the sidebar roster draws the workspace and the live status it draws
   // it with, as the roster last resolved stands. UNSET when the roster draws
-  // no row of it in its open, backlog or recently merged section: a closed
+  // no row of it in its open, backlog or recently merged section: a finished
   // workspace that never merged.
   optional FoundWorkspaceRoster roster = 11;
   // TRUE for the record of the workspace the request names as its caller
@@ -274,7 +275,7 @@ message FoundWorkspaceRosterSection {
     // backlogged by the user.
     FoundWorkspaceRosterSectionBacklog backlog = 2;
     // The recently merged band (frontend.v1.RosterPush.recently_merged):
-    // landed and closed. The band draws every such workspace, paged on
+    // landed and finished. The band draws every such workspace, paged on
     // demand (ListMergedWorkspaces), so the registry answers it: no stream
     // carries a merged row.
     FoundWorkspaceRosterSectionMerged merged = 3;
@@ -300,63 +301,58 @@ message FoundWorkspaceRosterStatus {
   string arm = 1;
 }
 
-// Whether a found workspace is open, closed, or landed. THE ARM IS THE
+// Whether a found workspace is open, finished, or landed. THE ARM IS THE
 // STANDING, and exactly one holds: a landed workspace is answered as landed,
-// never also as closed.
+// never also as finished.
 message FoundWorkspaceStanding {
   oneof standing {
     FoundWorkspaceStandingOpen open = 1;
-    FoundWorkspaceStandingClosed closed = 2;
+    FoundWorkspaceStandingFinished finished = 2;
     FoundWorkspaceStandingLanded landed = 3;
   }
 }
 // Open now. No fields.
 message FoundWorkspaceStandingOpen {}
-// Closed without its branch landing.
-message FoundWorkspaceStandingClosed {
-  // When it was closed, unix milliseconds. UNSET for a workspace whose close
-  // predates the daemon recording close instants.
-  optional int64 closed_at_ms = 1;
-  // How it ended.
-  FoundWorkspaceClosedHow how = 2;
+// Finished without its branch landing.
+message FoundWorkspaceStandingFinished {
+  // Tag 2 (`how`: closed, killed, nuked) is RETIRED: a workspace ends only by
+  // finishing, and `outcome` says how its work ended.
+  reserved 2;
+  reserved "how";
+  // When it finished, unix milliseconds. UNSET for a workspace whose finish
+  // predates the daemon recording finish instants.
+  optional int64 finished_at_ms = 1;
+  // How its work ended. UNSET for a workspace whose finish predates the daemon
+  // recording outcomes: nothing says how it ended.
+  optional FoundWorkspaceFinishOutcome outcome = 3;
 }
 
-// How a closed workspace that never landed ended. THE ARM IS HOW, and
-// exactly one holds.
-message FoundWorkspaceClosedHow {
-  oneof how {
-    // Closed: by the user, an agent, or the daemon.
-    FoundWorkspaceClosedHowClosed closed = 1;
-    // Killed: its session force-stopped, its worktree, branch and records
-    // kept (KillWorkspace).
-    FoundWorkspaceClosedHowKilled killed = 2;
-    // Folded into another child of its repository lead, which took over
-    // its work (UpdateProductionCheck's fold).
-    FoundWorkspaceClosedHowFolded folded = 3;
-    // Closed before the daemon recorded how a workspace ended.
-    FoundWorkspaceClosedHowUnrecorded unrecorded = 4;
-    // Nuked (NukeWorkspace): its session killed, and its worktree, branch
-    // and record being destroyed. A nuke closes the record first and forgets
-    // it once the teardown is done, so the record is found only while that
-    // teardown runs or after it failed partway.
-    FoundWorkspaceClosedHowNuked nuked = 5;
+// How a finished workspace that never landed ended. THE ARM IS THE OUTCOME,
+// and exactly one holds; a landed workspace is answered as
+// FoundWorkspaceStandingLanded instead.
+message FoundWorkspaceFinishOutcome {
+  oneof outcome {
+    // Its work was delivered with nothing to land
+    // (FinishWorkspaceDelivered).
+    FoundWorkspaceFinishOutcomeDelivered delivered = 1;
+    // Its work was given up (FinishWorkspaceAbandoned).
+    FoundWorkspaceFinishOutcomeAbandoned abandoned = 2;
+    // Folded into another child of its repository lead, which took over its
+    // work (UpdateProductionCheck's fold).
+    FoundWorkspaceFinishOutcomeFolded folded = 3;
   }
 }
-// Closed. No fields.
-message FoundWorkspaceClosedHowClosed {}
-// Killed. No fields.
-message FoundWorkspaceClosedHowKilled {}
+// Delivered. No fields.
+message FoundWorkspaceFinishOutcomeDelivered {}
+// Abandoned. No fields.
+message FoundWorkspaceFinishOutcomeAbandoned {}
 // Folded into another child.
-message FoundWorkspaceClosedHowFolded {
+message FoundWorkspaceFinishOutcomeFolded {
   // The child it was folded into. UNSET when the registry no longer holds
   // that workspace: the fold records it by id alone.
   optional workspace.v1.WorkspaceRef into = 1;
 }
-// How it ended was not recorded. No fields.
-message FoundWorkspaceClosedHowUnrecorded {}
-// Nuked, its record not yet forgotten. No fields.
-message FoundWorkspaceClosedHowNuked {}
-// Its branch landed, and the workspace is closed.
+// Its branch landed, and the workspace is finished.
 message FoundWorkspaceStandingLanded {
   // When its merge landed, unix milliseconds.
   int64 landed_at_ms = 1;

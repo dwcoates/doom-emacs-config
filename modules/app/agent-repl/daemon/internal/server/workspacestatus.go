@@ -74,7 +74,7 @@ func (s *server) SubscribeWorkspace(
 	})
 	switch {
 	case errors.Is(err, wsm.ErrSubscriberClosed):
-		return answer(resp, s.refuse(log, rpc, resp, s.fill(refusal{Arm: "subscriber_closed", Reason: "a closed workspace runs no agent to tell", Info: true})))
+		return answer(resp, s.refuse(log, rpc, resp, s.fill(refusal{Arm: "subscriber_finished", Reason: "a finished workspace runs no agent to tell", Info: true})))
 	case errors.Is(err, wsm.ErrUnknownFollowed), errors.Is(err, wsm.ErrNotFound):
 		// The two were resolved above; one forgotten since is an answer.
 		arm := "unknown_followed"

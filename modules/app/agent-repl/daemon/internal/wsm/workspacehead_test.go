@@ -258,9 +258,9 @@ func TestTheMergedSetIsSpelledOnceForTheHeadAndTheRow(t *testing.T) {
 	}{
 		{name: "open and unmerged", ws: Workspace{Kind: WorkspaceKindRepository}},
 		{name: "open and merged: open beats merged", ws: Workspace{Kind: WorkspaceKindRepository, MergedAt: &landed}},
-		{name: "closed and unmerged", ws: Workspace{Kind: WorkspaceKindRepository, Closed: true}},
-		{name: "closed and merged", ws: Workspace{Kind: WorkspaceKindRepository, Closed: true, MergedAt: &landed}, wantSettled: true, wantBand: true},
-		{name: "a closed merged thread is in no merged band", ws: Workspace{Kind: WorkspaceKindThread, Closed: true, MergedAt: &landed}, wantSettled: true},
+		{name: "closed and unmerged", ws: Workspace{Kind: WorkspaceKindRepository, Finished: true}},
+		{name: "closed and merged", ws: Workspace{Kind: WorkspaceKindRepository, Finished: true, MergedAt: &landed}, wantSettled: true, wantBand: true},
+		{name: "a closed merged thread is in no merged band", ws: Workspace{Kind: WorkspaceKindThread, Finished: true, MergedAt: &landed}, wantSettled: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

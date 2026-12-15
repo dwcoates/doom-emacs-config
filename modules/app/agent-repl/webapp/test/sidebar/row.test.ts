@@ -89,7 +89,7 @@ import { createLogger } from "../../src/log.js";
 
 /** The click a backlogged row states (frontend.v1.RosterRowClick.show). */
 const SHOW_CLICK = { click: { case: "show", value: {} } } as const;
-/** The click a closed row that never merged states: reopen, with nothing to revert. */
+/** The click a finished row that never merged states: reopen, with nothing to revert. */
 const REOPEN_CLICK = { click: { case: "reopen", value: {} } } as const;
 /** The click a merged row states: reopen, offering to revert the merge. */
 const REVERT_CLICK = { click: { case: "reopen", value: { revert: {} } } } as const;
@@ -304,14 +304,14 @@ describe("the highlight and the receded styling", () => {
     expect(background).toBe("var(--row-highlight-tint)");
   });
 
-  it("recedes a closed workspace", () => {
-    const drawn = drawRosterRow(row({ id: "ws-1", closed: true }), sidebarContext(), "R");
-    expect(drawn.getAttribute("data-closed")).toBe("true");
+  it("recedes a finished workspace", () => {
+    const drawn = drawRosterRow(row({ id: "ws-1", finished: true }), sidebarContext(), "R");
+    expect(drawn.getAttribute("data-finished")).toBe("true");
   });
 
   it("leaves an open workspace unreceded", () => {
-    const drawn = drawRosterRow(row({ id: "ws-1", closed: false }), sidebarContext(), "R");
-    expect(drawn.hasAttribute("data-closed")).toBe(false);
+    const drawn = drawRosterRow(row({ id: "ws-1", finished: false }), sidebarContext(), "R");
+    expect(drawn.hasAttribute("data-finished")).toBe(false);
   });
 });
 
@@ -503,11 +503,11 @@ describe("the when-column", () => {
   });
 
   it.each([
-    { name: "a row", closed: false },
-    { name: "a receded row", closed: true },
-  ])("takes $name's ⋯ off the line, in the duration's place", ({ closed }) => {
+    { name: "a row", finished: false },
+    { name: "a receded row", finished: true },
+  ])("takes $name's ⋯ off the line, in the duration's place", ({ finished }) => {
     // Arrange
-    const drawn = drawRosterRow(row({ id: "ws-1", closed }), sidebarContext(), "R");
+    const drawn = drawRosterRow(row({ id: "ws-1", finished }), sidebarContext(), "R");
     // Act
     const position = inRail(drawn, () => cascadedValue(moreOf(drawn), "position"));
     // Assert
@@ -515,11 +515,11 @@ describe("the when-column", () => {
   });
 
   it.each([
-    { name: "a row", closed: false },
-    { name: "a receded row", closed: true },
-  ])("draws $name's ⋯ unseen at rest", ({ closed }) => {
+    { name: "a row", finished: false },
+    { name: "a receded row", finished: true },
+  ])("draws $name's ⋯ unseen at rest", ({ finished }) => {
     // Arrange
-    const drawn = drawRosterRow(row({ id: "ws-1", closed }), sidebarContext(), "R");
+    const drawn = drawRosterRow(row({ id: "ws-1", finished }), sidebarContext(), "R");
     // Act
     const opacity = inRail(drawn, () => cascadedValue(moreOf(drawn), "opacity"));
     // Assert
@@ -528,7 +528,7 @@ describe("the when-column", () => {
 
   it("recedes a receded row's parts but its ⋯", () => {
     // Arrange
-    const drawn = drawRosterRow(row({ id: "ws-1", closed: true }), sidebarContext(), "R");
+    const drawn = drawRosterRow(row({ id: "ws-1", finished: true }), sidebarContext(), "R");
     // Act
     const opacities = inRail(drawn, () => [
       cascadedValue(drawn.querySelector(":scope > .row > .name") as HTMLElement, "opacity"),
@@ -736,7 +736,7 @@ describe("the detail panel", () => {
         },
       }),
     );
-    const drawn = drawRosterRow(row({ id: "ws-1", closed: true, click: REVERT_CLICK }), sc, "R");
+    const drawn = drawRosterRow(row({ id: "ws-1", finished: true, click: REVERT_CLICK }), sc, "R");
 
     paintRowDetail(drawn, true);
     await new Promise((resolve) => globalThis.setTimeout(resolve, 0));
@@ -836,7 +836,7 @@ describe("the family", () => {
 
   it("draws every child the wire nests, a receded one included", () => {
     // The daemon lists each state on its own, so a row it nests is drawn.
-    const drawn = drawRosterFamily(openRow(row({ id: "ws-1", children: [row({ id: "ws-2", closed: true })] })), sidebarContext(), "R");
+    const drawn = drawRosterFamily(openRow(row({ id: "ws-1", children: [row({ id: "ws-2", finished: true })] })), sidebarContext(), "R");
     expect(drawn.querySelector(".kids [data-roster-row='ws-2']")).not.toBeNull();
   });
 
@@ -1271,7 +1271,7 @@ describe("rowReturns", () => {
   it.each([
     { name: "offers no return for a click that selects", click: { click: { case: "select", value: {} } } as const, want: [] },
     { name: "shows a backlogged workspace again", click: SHOW_CLICK, want: [SHOW_RETURN] },
-    { name: "reopens a closed workspace with nothing to revert", click: REOPEN_CLICK, want: [REOPEN_RETURN] },
+    { name: "reopens a finished workspace with nothing to revert", click: REOPEN_CLICK, want: [REOPEN_RETURN] },
     { name: "offers the reopen, then the revert, for a merged workspace", click: REVERT_CLICK, want: [REOPEN_RETURN, REVERT_RETURN] },
   ])("$name", ({ click, want }) => {
     expect(rowReturns(row({ id: "ws-1", click }).click, "R.click")).toEqual(want);
@@ -1299,7 +1299,7 @@ describe("the reopen click offering the revert", () => {
 
   /** A merged row drawn against SC, and its choice list. */
   function mergedRow(sc: ReturnType<typeof sidebarContext>): { drawn: HTMLElement; choices: HTMLElement } {
-    const drawn = drawRosterRow(row({ id: "ws-1", closed: true, click: REVERT_CLICK }), sc, "R");
+    const drawn = drawRosterRow(row({ id: "ws-1", finished: true, click: REVERT_CLICK }), sc, "R");
     return { drawn, choices: drawn.querySelector(":scope > .sb-return-choices") as HTMLElement };
   }
 
@@ -1414,7 +1414,7 @@ describe("the reopen click with nothing to revert", () => {
         },
       }),
     );
-    const drawn = drawRosterRow(row({ id: "ws-1", closed: true, click: REOPEN_CLICK }), sc, "R");
+    const drawn = drawRosterRow(row({ id: "ws-1", finished: true, click: REOPEN_CLICK }), sc, "R");
     await click(drawn.querySelector("[data-select]") as Element);
     expect(calls).toEqual(["open:ws-1", "select:ws-1"]);
   });
@@ -2001,7 +2001,7 @@ describe("a malformed row", () => {
       workspace: { workspace: { id: "ws-1", dir: "/w" } },
       name: { text: "one" },
       current: { current: false },
-      closed: { closed: false },
+      finished: { finished: false },
       when: {},
       detail: {},
     });
@@ -2013,7 +2013,7 @@ describe("a malformed row", () => {
       name: { text: "one" },
       status: { case: "ready", value: {} },
       current: { current: false },
-      closed: { closed: false },
+      finished: { finished: false },
       when: {},
       detail: {},
     });
@@ -2025,7 +2025,7 @@ describe("a malformed row", () => {
       workspace: { workspace: { id: "ws-1", dir: "/w" } },
       status: { case: "ready", value: {} },
       current: { current: false },
-      closed: { closed: false },
+      finished: { finished: false },
       when: {},
       detail: {},
     });
@@ -2037,7 +2037,7 @@ describe("a malformed row", () => {
       workspace: { workspace: { id: "ws-1", dir: "/w" } },
       name: { text: "one" },
       status: { case: "ready", value: {} },
-      closed: { closed: false },
+      finished: { finished: false },
       when: {},
       detail: {},
     });
@@ -2062,7 +2062,7 @@ describe("a malformed row", () => {
       name: { text: "one" },
       status: { case: "ready", value: {} },
       current: { current: false },
-      closed: { closed: false },
+      finished: { finished: false },
       detail: {},
     });
     expect(() => drawRosterRow(malformed, sidebarContext(), "R")).toThrow(MalformedView);
@@ -2074,7 +2074,7 @@ describe("a malformed row", () => {
       name: { text: "one" },
       status: { case: "ready", value: {} },
       current: { current: false },
-      closed: { closed: false },
+      finished: { finished: false },
       when: {},
     });
     expect(() => drawRosterRow(malformed, sidebarContext(), "R")).toThrow(MalformedView);
@@ -2090,7 +2090,7 @@ describe("a malformed row", () => {
       workspace: { workspace: { id: "ws-2", dir: "/w" } },
       name: { text: "two" },
       current: { current: false },
-      closed: { closed: false },
+      finished: { finished: false },
       when: {},
       detail: {},
     });
@@ -2330,7 +2330,7 @@ describe("the detail panel opens on hover", () => {
       make: () =>
         row({
           id: "ws-1",
-          closed: true,
+          finished: true,
           status: { case: "merged", value: {} },
           when: { case: "merged", value: { atMs: BigInt(NOW) } },
           click: REVERT_CLICK,
@@ -2543,7 +2543,7 @@ describe("the detail panel leaves the rail and stays inside the window", () => {
     expect(panelOf(drawn).style.top).toBe("40px");
   });
 
-  it("leaves a closed row's panel unplaced", () => {
+  it("leaves a finished row's panel unplaced", () => {
     // ARRANGE
     const drawn = drawRosterRow(row({ id: "ws-1" }), sidebarContext(), "R");
     const host = document.createElement("div");
@@ -3161,7 +3161,7 @@ describe("one row in every list", () => {
   const CLICKS = [
     { name: "an open row", click: undefined },
     { name: "a backlogged row", click: SHOW_CLICK },
-    { name: "a closed row", click: REOPEN_CLICK },
+    { name: "a finished row", click: REOPEN_CLICK },
     { name: "a merged row", click: REVERT_CLICK },
   ];
 
@@ -3219,11 +3219,11 @@ describe("one row in every list", () => {
   });
 
   it.each([
-    { name: "a closed row recedes", closed: true, click: REVERT_CLICK, want: true },
-    { name: "a backlogged row does not recede", closed: false, click: SHOW_CLICK, want: false },
-    { name: "an open row does not recede", closed: false, click: undefined, want: false },
-  ])("$name", ({ closed, click, want }) => {
-    const drawn = drawRosterRow(row({ id: "ws-1", closed, click }), sidebarContext(), "R");
+    { name: "a finished row recedes", finished: true, click: REVERT_CLICK, want: true },
+    { name: "a backlogged row does not recede", finished: false, click: SHOW_CLICK, want: false },
+    { name: "an open row does not recede", finished: false, click: undefined, want: false },
+  ])("$name", ({ finished, click, want }) => {
+    const drawn = drawRosterRow(row({ id: "ws-1", finished, click }), sidebarContext(), "R");
     expect(drawn.classList.contains("receded")).toBe(want);
   });
 
@@ -3233,11 +3233,11 @@ describe("one row in every list", () => {
   });
 
   it.each([
-    { name: "an open row", closed: false, row: "1", when: "var(--receded-opacity)" },
-    { name: "a receded row", closed: true, row: "1", when: "var(--receded-opacity)" },
-  ] as const)("draws $name's when-column at the one receded grey", ({ closed, row: rowOpacity, when }) => {
+    { name: "an open row", finished: false, row: "1", when: "var(--receded-opacity)" },
+    { name: "a receded row", finished: true, row: "1", when: "var(--receded-opacity)" },
+  ] as const)("draws $name's when-column at the one receded grey", ({ finished, row: rowOpacity, when }) => {
     // Arrange
-    const drawn = drawRosterRow(row({ id: "ws-1", closed }), sidebarContext(), "R");
+    const drawn = drawRosterRow(row({ id: "ws-1", finished }), sidebarContext(), "R");
     // Act
     const opacities = inRail(drawn, () => [
       cascadedValue(drawn.querySelector(":scope > .row") as HTMLElement, "opacity") || "1",
@@ -3528,14 +3528,14 @@ describe("a backlogged or merged row's key number", () => {
   });
 
   it("paints a merged row's key number as given, out of sequence included", () => {
-    const merged = row({ id: "ws-m", closed: true, status: { case: "merged", value: {} } });
+    const merged = row({ id: "ws-m", finished: true, status: { case: "merged", value: {} } });
     const drawn = drawRosterFamily(create(RosterMergedRowSchema, { row: merged, keyNumber: { number: 7 } }), sidebarContext(), "M");
     expect(slotOf(drawn).textContent).toBe("7");
   });
 
   it.each([
     ["backlogged", () => create(RosterBacklogRowSchema, { row: row({ id: "ws-b" }) })],
-    ["merged", () => create(RosterMergedRowSchema, { row: row({ id: "ws-m", closed: true, status: { case: "merged", value: {} } }) })],
+    ["merged", () => create(RosterMergedRowSchema, { row: row({ id: "ws-m", finished: true, status: { case: "merged", value: {} } }) })],
   ] as const)("paints nothing in a %s row with no key number", (_kind, make) => {
     const drawn = drawRosterFamily(make(), sidebarContext(), "R");
     expect([slotOf(drawn).textContent, slotOf(drawn).hasAttribute("data-tab-number")]).toEqual(["", false]);

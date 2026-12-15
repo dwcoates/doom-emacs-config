@@ -51,7 +51,7 @@ func TestSubscribeGithubMergeQueueAnswersItsRefusals(t *testing.T) {
 			r.prs.queueErr = &ghclient.Failure{Kind: ghclient.KindUnreachable, Message: "down"}
 		}, arm: func(e *watcherv1.SubscribeGithubMergeQueueError) bool { return e.GetUnreadable() != nil }},
 		{name: "a closed subscriber", arrange: func(t *testing.T, r *rig) { r.close(t) },
-			arm: func(e *watcherv1.SubscribeGithubMergeQueueError) bool { return e.GetSubscriberClosed() != nil }},
+			arm: func(e *watcherv1.SubscribeGithubMergeQueueError) bool { return e.GetSubscriberFinished() != nil }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -140,7 +140,7 @@ func TestSubscribeGithubWorkflowRunAnswersItsRefusals(t *testing.T) {
 		{name: "a closed subscriber", arrange: func(t *testing.T, r *rig) {
 			r.prs.run = prwatch.Run{Status: "queued", ReadAt: instant}
 			r.close(t)
-		}, arm: func(e *watcherv1.SubscribeGithubWorkflowRunError) bool { return e.GetSubscriberClosed() != nil }},
+		}, arm: func(e *watcherv1.SubscribeGithubWorkflowRunError) bool { return e.GetSubscriberFinished() != nil }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

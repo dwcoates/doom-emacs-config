@@ -1445,7 +1445,7 @@ name, MEMBERS the authored rows beneath it, in drawn order.
     (current . ((current . :false)))
     (when . ((noTurnRunning . ())))
     (detail . ())
-    (closed . ((closed . :false)))
+    (finished . ((finished . :false)))
     (availability . ((available . ())))
     (click . ((select . ())))
     (lastUpdated . ((atMs . "1")))
@@ -1468,19 +1468,19 @@ with its tab (untabbed on a space's header, else numbered in the Open
 section's walk or folded under a collapsed space), its fold cover, and its
 children's fold; a hidden row nesting its family -- the family taken off
 the shared row, every row given the page verdict `loaded' unless it states
-one, and every closed row of the Open tree moved to the `closed' list.  A
+one, and every finished row of the Open tree moved to the `finished' list.  A
 row's children fold covers every row beneath it except a subsection's
 header, whose rows answer only to its own fold.  A merged group\='s rows
 are in no stream: the group carries their SUMMARY (its count), and the
 Recently Merged header their count, beside the merged set\='s token.  A
-ROSTER already in that shape (it carries `closed') is handed back as it
+ROSTER already in that shape (it carries `finished') is handed back as it
 is.  It also carries the app sections every roster does
 \(`agent-repl-itest--with-apps').  `agent-repl-itest--streams' splits the
 answer into the push\='s streams."
   (setq roster (agent-repl-itest--with-apps roster))
-  (if (assq 'closed roster)
+  (if (assq 'finished roster)
       roster
-    (let ((next 0) closed)
+    (let ((next 0) finished)
       (cl-labels ((bare (row)
                     ;; EVERY ROW CARRIES THE DAEMON'S PAGE VERDICT
                     ;; (frontend.v1.RosterRowPage); a fixture that does not
@@ -1490,7 +1490,7 @@ answer into the push\='s streams."
                                             'space (assq-delete-all 'children (copy-alist row))))))
                       (if (assq 'page out) out (append out '((page . ((loaded . ()))))))))
                   (family (row) (or (alist-get 'children row) []))
-                  (closed-p (row) (eq (alist-get 'closed (alist-get 'closed row)) t))
+                  (finished-p (row) (eq (alist-get 'finished (alist-get 'finished row)) t))
                   (subsection-header-p (space)
                     (seq-some (lambda (arm) (assq arm space)) '(subsection oneShots mergeQueue)))
                   (open-row (row folded)
@@ -1516,8 +1516,8 @@ answer into the push\='s streams."
                   (open-rows (rows folded)
                     (let (out)
                       (seq-doseq (row (or rows []))
-                        (if (closed-p row)
-                            (push `((row . ,(bare row))) closed)
+                        (if (finished-p row)
+                            (push `((row . ,(bare row))) finished)
                           (push (open-row row folded) out)))
                       (vconcat (nreverse out))))
                   (hidden-row (row)
@@ -1535,7 +1535,7 @@ answer into the push\='s streams."
           (append
            `((repository . ,(cons (cons 'spaces spaces) (assq-delete-all 'spaces (copy-alist repository))))
              (backlog . ,(relist hidden 'backlogRows `((rows . ,(vconcat (seq-map #'hidden-row (or (rows-of hidden) [])))))))
-             (closed . ((rows . ,(vconcat (nreverse closed))))))
+             (finished . ((rows . ,(vconcat (nreverse finished))))))
            (when merged
              (let* ((groups (or (alist-get 'groups merged) []))
                     (count (apply #'+ 0 (seq-map (lambda (group) (length (or (rows-of group) []))) groups)))
@@ -1600,7 +1600,7 @@ not do.  REVISION defaults to 1."
   (let* ((listed (agent-repl-itest--listed roster))
          (cut (agent-repl-itest--cut-rows
                (seq-remove (lambda (entry)
-                             (memq (car entry) '(recentlyMerged closed revision)))
+                             (memq (car entry) '(recentlyMerged finished revision)))
                            listed))))
     (append
      `((revision . ,(number-to-string (or revision 1)))
@@ -1609,7 +1609,7 @@ not do.  REVISION defaults to 1."
        (whole . ()))
      (seq-filter #'identity
                  (mapcar (lambda (key) (assq key listed))
-                         '(recentlyMerged closed))))))
+                         '(recentlyMerged finished))))))
 
 (provide 'test-integration-helpers)
 

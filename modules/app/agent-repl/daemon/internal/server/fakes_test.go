@@ -737,11 +737,10 @@ type fakeVerbs struct {
 	// sectionSizeErr is what each answers.
 	sectionSizes   [][]wsm.SectionHeightChange
 	sectionSizeErr error
-	closeErr       error
-	// closedBy is every cause Close was asked with, in order.
-	closedBy  []wsm.CloseCause
-	openErr   error
-	forgetErr error
+	finishErr      error
+	// finishes is every Finish the handler made, in order.
+	finishes []fakeFinish
+	openErr  error
 
 	// openStages are replayed into whatever reporter the rpc armed, and
 	// openProgress is the reporter itself so a test can assert its absence.
@@ -870,11 +869,6 @@ func (f *fakeVerbs) RollBack(_ context.Context, _ ids.WorkspaceID, req workspace
 // BeginKill answers the scripted fast half and a teardown that reports the
 // context it ran under.
 func (f *fakeVerbs) BeginKill(context.Context, ids.WorkspaceID) (workspace.Teardown, error) {
-	return f.begin()
-}
-
-// BeginNuke is BeginKill for a nuke.
-func (f *fakeVerbs) BeginNuke(context.Context, ids.WorkspaceID) (workspace.Teardown, error) {
 	return f.begin()
 }
 
@@ -1256,19 +1250,20 @@ type interactionCall struct {
 // agentAPI is what the fake verbs answer, and record, for the agent API's
 // verbs.
 type agentAPI struct {
-	status       *agentreplv1.WorkspaceStatus
-	statusErr    error
-	selfCloses   []ids.WorkspaceID
-	closesLater  bool
-	closeSelfErr error
-	// selfCloseWaits is what a self-close answers it stands on.
-	selfCloseWaits *workspace.CloseWaits
-	// standingCloses records every CloseStanding's cause; standingWaits is
-	// what each answers it waits on, and standingErr refuses it.
-	standingCloses []wsm.CloseCause
-	standingWaits  *workspace.CloseWaits
-	standingErr    error
-	// withdrawals records every WithdrawCloseRequest; withdrawn is what each
+	status    *agentreplv1.WorkspaceStatus
+	statusErr error
+	// selfFinishes records every FinishSelf's outcome; finishesLater and
+	// selfFinishWaits are what each answers, and finishSelfErr refuses it.
+	selfFinishes    []fakeSelfFinish
+	finishesLater   bool
+	finishSelfErr   error
+	selfFinishWaits *workspace.FinishWaits
+	// standingFinishes records every FinishStanding; standingWaits is what
+	// each answers it waits on, and standingErr refuses it.
+	standingFinishes []fakeFinish
+	standingWaits    *workspace.FinishWaits
+	standingErr      error
+	// withdrawals records every WithdrawFinishRequest; withdrawn is what each
 	// answers, and withdrawErr fails it.
 	withdrawals []fakeWithdrawal
 	withdrawn   bool
@@ -1285,10 +1280,10 @@ type agentAPI struct {
 	prompts *fakePrompts
 }
 
-// fakeWithdrawal is one WithdrawCloseRequest the fake verbs were asked for.
+// fakeWithdrawal is one WithdrawFinishRequest the fake verbs were asked for.
 type fakeWithdrawal struct {
 	ws ids.WorkspaceID
-	by workspace.CloseWithdrawal
+	by workspace.FinishWithdrawal
 	// submitsBefore is how many prompts had been handed on when it was asked
 	// for, -1 when the test wired no prompts.
 	submitsBefore int
@@ -1321,17 +1316,30 @@ func (f *fakeVerbs) Status(context.Context, ids.WorkspaceID) (*agentreplv1.Works
 	return f.api.status, f.api.statusErr
 }
 
-func (f *fakeVerbs) CloseSelf(_ context.Context, ws ids.WorkspaceID) (bool, *workspace.CloseWaits, error) {
-	f.api.selfCloses = append(f.api.selfCloses, ws)
-	return f.api.closesLater, f.api.selfCloseWaits, f.api.closeSelfErr
+// fakeFinish is one Finish or FinishStanding the fake verbs were asked for.
+type fakeFinish struct {
+	ws      ids.WorkspaceID
+	by      wsm.FinishCause
+	outcome wsm.FinishOutcome
 }
 
-func (f *fakeVerbs) CloseStanding(_ context.Context, _ ids.WorkspaceID, by wsm.CloseCause) (*workspace.CloseWaits, error) {
-	f.api.standingCloses = append(f.api.standingCloses, by)
+// fakeSelfFinish is one FinishSelf the fake verbs were asked for.
+type fakeSelfFinish struct {
+	ws      ids.WorkspaceID
+	outcome wsm.FinishOutcome
+}
+
+func (f *fakeVerbs) FinishSelf(_ context.Context, ws ids.WorkspaceID, outcome wsm.FinishOutcome) (bool, *workspace.FinishWaits, error) {
+	f.api.selfFinishes = append(f.api.selfFinishes, fakeSelfFinish{ws: ws, outcome: outcome})
+	return f.api.finishesLater, f.api.selfFinishWaits, f.api.finishSelfErr
+}
+
+func (f *fakeVerbs) FinishStanding(_ context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome) (*workspace.FinishWaits, error) {
+	f.api.standingFinishes = append(f.api.standingFinishes, fakeFinish{ws: ws, by: by, outcome: outcome})
 	return f.api.standingWaits, f.api.standingErr
 }
 
-func (f *fakeVerbs) WithdrawCloseRequest(_ context.Context, ws ids.WorkspaceID, by workspace.CloseWithdrawal) (bool, error) {
+func (f *fakeVerbs) WithdrawFinishRequest(_ context.Context, ws ids.WorkspaceID, by workspace.FinishWithdrawal) (bool, error) {
 	f.api.withdrawals = append(f.api.withdrawals, fakeWithdrawal{ws: ws, by: by, submitsBefore: f.promptsHandedOn()})
 	return f.api.withdrawn, f.api.withdrawErr
 }
@@ -1363,12 +1371,10 @@ func (f *fakeVerbs) SetCorrespondence(_ context.Context, ws ids.WorkspaceID, ask
 	return f.api.awaitErr
 }
 
-func (f *fakeVerbs) Close(_ context.Context, _ ids.WorkspaceID, by wsm.CloseCause) error {
-	f.closedBy = append(f.closedBy, by)
-	return f.closeErr
+func (f *fakeVerbs) Finish(_ context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome) error {
+	f.finishes = append(f.finishes, fakeFinish{ws: ws, by: by, outcome: outcome})
+	return f.finishErr
 }
-
-func (f *fakeVerbs) Forget(context.Context, ids.WorkspaceID) error { return f.forgetErr }
 
 func (f *fakeVerbs) AnswerPermission(_ context.Context, _ ids.WorkspaceID, answer *conversationv1.AgentAnswer) error {
 	f.permissionAnswers = append(f.permissionAnswers, answer)

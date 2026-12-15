@@ -1464,7 +1464,7 @@ stamps every push."
   (if (plist-member row :visibility)
       row
     (let ((current (eq (plist-get (plist-get row :current) :current) t))
-          (closed (eq (plist-get (plist-get row :closed) :closed) t)))
+          (closed (eq (plist-get (plist-get row :finished) :finished) t)))
       (append row (list :visibility (cond (current :selected)
                                           ((and drawn (not closed)) :unselected-visible)
                                           (t :not-visible)))))))
@@ -1484,8 +1484,8 @@ A backlogged row is visible only while it is the selection
   "Return fixture ROWS as a decoded `RosterMergedRows'."
   (list :rows (mapcar (lambda (row) (list :row row)) rows)))
 
-(defun agent-repl-test--closed-rows (rows)
-  "Return fixture ROWS as a decoded `RosterClosedRows'."
+(defun agent-repl-test--finished-rows (rows)
+  "Return fixture ROWS as a decoded `RosterFinishedRows'."
   (list :rows (mapcar (lambda (row) (list :row row)) rows)))
 
 (declare-function agent-repl-roster-row-kin "agent-repl-roster" (wrapped))

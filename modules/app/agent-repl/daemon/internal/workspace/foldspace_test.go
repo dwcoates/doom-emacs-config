@@ -111,7 +111,7 @@ func TestFoldRepositorySurfacesAFailedWriteAtError(t *testing.T) {
 // inRepo files a fixture workspace under a repository.
 func inRepo(f *fixture, ws ids.WorkspaceID, repo ids.RepoID, closed bool) {
 	record := f.db.workspaces[ws]
-	record.Repo, record.Closed = repo, closed
+	record.Repo, record.Finished = repo, closed
 	f.db.workspaces[ws] = record
 }
 
@@ -416,7 +416,7 @@ func TestFoldTabs(t *testing.T) {
 			f := newFixture(t)
 			f.workspace("held", t.TempDir())
 			closed := f.workspace("closed-held", t.TempDir())
-			closed.Closed = true
+			closed.Finished = true
 			f.db.with(closed)
 			f.workspace("other", t.TempDir())
 			log := f.log.logger

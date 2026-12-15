@@ -95,9 +95,9 @@ type Workspace struct {
 	// RequestedBy is the workspace whose agent asked for this one's creation,
 	// nil when the user asked or the workspace was registered.
 	RequestedBy *WorkspaceID
-	// CloseRequest is the workspace's standing close request
+	// FinishRequest is the workspace's standing close request
 	// (closerequest.go), nil while none stands.
-	CloseRequest *CloseRequest
+	FinishRequest *FinishRequest
 	// LastKeepaliveAt is when the daemon last sent the workspace's keep-alive
 	// (lastkeepalive.go); nil when it never has. CacheClock combines it with
 	// LastTurnEndedAt.
@@ -109,10 +109,10 @@ type Workspace struct {
 	// closed before it was the other conversation's, so CacheClock leaves it
 	// out.
 	ConversationBoundAt *time.Time
-	// NukeOwedAt is when a nuke of the workspace began, set while one that
+	// PurgeOwedAt is when a purge of the workspace began, set while one that
 	// stopped part way is owed (owednuke.go); nil otherwise. The boot finishes
 	// it, and nothing restores the worktree of a workspace that owes one.
-	NukeOwedAt *time.Time
+	PurgeOwedAt *time.Time
 	// KeepaliveOwedNoneAt is when the keeper decided the workspace owes no
 	// keep-alive, set while that decision stands (keepaliveowing.go); nil
 	// while it owes them.
@@ -152,11 +152,11 @@ type Workspace struct {
 	// Awaiting is the workspace this one awaits correspondence from
 	// (standings.go), nil while it awaits none.
 	Awaiting *WorkspaceID
-	// Closed reports whether the workspace's editor state has been torn down.
-	Closed bool
-	// Closure is when the workspace was closed and by whom (MarkClosed); nil
+	// Finished reports whether the workspace's editor state has been torn down.
+	Finished bool
+	// Finish is when the workspace was closed and by whom (MarkFinished); nil
 	// while it is open, and on a closed row whose close predates the record.
-	Closure *Closure
+	Finish *Finish
 	// Attention marks the roster's attention badge; set on a host
 	// notification, cleared on SelectWorkspace.
 	Attention bool
@@ -421,6 +421,10 @@ type RetireReport struct {
 	RepositoryDir string
 	// Workspaces are the workspace records that went with it, in id order.
 	Workspaces []WorkspaceID
+	// SpaceLeads are those of Workspaces that led a subsection or a one-shots
+	// space, in id order: rows no listing carries (listWorkspaces) and no
+	// session ever ran in.
+	SpaceLeads []WorkspaceID
 }
 
 // RegisterFacts are the facts Emacs supplies when it announces a workspace.
@@ -465,12 +469,12 @@ type RegisterFacts struct {
 	// the workspace lands on. An announcement of an already-registered
 	// workspace ignores it.
 	Priority *Priority
-	// Closure, when set, makes a MINTED workspace born closed with this close
+	// Finish, when set, makes a MINTED workspace born closed with this close
 	// record: it exists without being open. Only the daemon's own
 	// main-worktree guarantee supplies it (a repository's main worktree is
 	// registered whenever the repository is known, and is not opened by
 	// that). An announcement of an already-registered workspace ignores it.
-	Closure *Closure
+	Finish *Finish
 	// CreationJob is the id the creation path minted and recorded the
 	// workspace's creation job under before materializing it, empty for every
 	// other registration. A row registered with it TAKES that id, and its job
@@ -1766,10 +1770,10 @@ func (w Workspace) EndedAt() (at *time.Time, ended bool) {
 	switch {
 	case w.MergedAt != nil:
 		return w.MergedAt, true
-	case w.Closed && w.Closure != nil:
-		return &w.Closure.At, true
+	case w.Finished && w.Finish != nil:
+		return &w.Finish.At, true
 	}
-	return nil, w.Closed
+	return nil, w.Finished
 }
 
 // LeadsRepository reports whether the workspace leads its repository's own

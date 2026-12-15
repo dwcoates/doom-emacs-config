@@ -60,9 +60,9 @@ func TestAMergeQueueSubscriptionSurvivesADaemonRestart(t *testing.T) {
 	}
 }
 
-// A SUBSCRIPTION ENDS WITH ITS WORKSPACE'S CLOSE, and a closed workspace
+// A SUBSCRIPTION ENDS WITH ITS WORKSPACE'S FINISH, and a finished workspace
 // cannot take one.
-func TestClosingAWorkspaceEndsItsMergeQueueSubscription(t *testing.T) {
+func TestFinishingAWorkspaceEndsItsMergeQueueSubscription(t *testing.T) {
 	t.Parallel()
 	// Arrange.
 	d := canonicalView(t)
@@ -73,15 +73,16 @@ func TestClosingAWorkspaceEndsItsMergeQueueSubscription(t *testing.T) {
 	}
 
 	// Act.
-	if _, err := d.Client().CloseWorkspace(d.Ctx(), connect.NewRequest(&agentreplv1.CloseWorkspaceRequest{Requester: harness.User(), Workspace: ws})); err != nil {
-		t.Fatalf("CloseWorkspace: %v", err)
+	resp, err := d.Client().FinishWorkspace(d.Ctx(), connect.NewRequest(deliveredFinish(ws, false)))
+	if err != nil || resp.Msg.GetSuccess().GetFinished() == nil {
+		t.Fatalf("FinishWorkspace = (%v, %v), want finished", resp, err)
 	}
 
 	// Assert.
 	if got := unsubscribeEvery(t, d, ws); got.GetSuccess().GetNotSubscribed() == nil {
-		t.Fatalf("unsubscribe after the close = %v, want not_subscribed: the close ended it", got)
+		t.Fatalf("unsubscribe after the finish = %v, want not_subscribed: the finish ended it", got)
 	}
-	if got := subscribeEvery(t, d, ws); got.GetError().GetSubscriberClosed() == nil {
-		t.Fatalf("subscribe while closed = %v, want subscriber_closed", got)
+	if got := subscribeEvery(t, d, ws); got.GetError().GetSubscriberFinished() == nil {
+		t.Fatalf("subscribe while finished = %v, want subscriber_finished", got)
 	}
 }

@@ -6,7 +6,7 @@
   - The pull request is known: `workspace pr-subscribe here -pr URL -events
     state,merge_queue`. Act when the `state` notice says it merged.
   - The pull request is not opened yet: `workspace subscribe OTHER -events
-    closed`, naming OTHER by its workspace name, in any repository. The
+    finished`, naming OTHER by its workspace name, in any repository. The
     daemon follows the merge of every pull request OTHER owns or comes to
     own for this workspace (`subscribe.md`), so its merge is told without a
     `pr-subscribe`; add `merge_queue` progress by `pr-subscribe` only when

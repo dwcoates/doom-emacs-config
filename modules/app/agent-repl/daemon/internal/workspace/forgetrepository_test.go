@@ -66,6 +66,24 @@ func TestForgetRepositoryDeletesTheRepositoryAndAnswersItsWorkspaces(t *testing.
 	requireRecord(t, f, "info", opForgetRepository, "forgot the repository; no file was touched")
 }
 
+func TestForgetRepositoryTellsTheMergeQueueEachForgottenWorkspaceEnded(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	repo, workspaces := forgettableRepository(t, f, "repo-a", "", 2)
+	pointGitAt(f, repo.Dir)
+
+	// Act
+	_, err := f.verbs.ForgetRepository(context.Background(), repoFile(t, repo.Dir))
+
+	// Assert
+	if err != nil {
+		t.Fatalf("ForgetRepository: %v", err)
+	}
+	if len(f.merge.finished) != len(workspaces) {
+		t.Fatalf("the merge queue was told of %v, want one end for each of the %d forgotten workspaces", f.merge.finished, len(workspaces))
+	}
+}
+
 func TestForgetRepositoryTouchesNoFile(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
@@ -208,6 +226,32 @@ func TestForgetRepositoryStandsDownAWorkspaceRegisteredWhileItWasForgotten(t *te
 		t.Fatalf("stopped = %+v, want the late workspace stood down", f.fleet.stopped)
 	}
 	requireRecord(t, f, "warn", opForgetRepository, "a workspace registered while its repository was being forgotten went with it; standing its session down")
+}
+
+func TestForgetRepositoryTakesASpaceLeadItsListingLeftOutForNoLateArrival(t *testing.T) {
+	// Arrange: the repository's one-shots lead, which no listing carries.
+	f := newFixture(t)
+	repo, _ := forgettableRepository(t, f, "repo-a", "", 0)
+	pointGitAt(f, repo.Dir)
+	f.db.spaceLeads = []ids.WorkspaceID{"one-shots-lead"}
+
+	// Act
+	_, err := f.verbs.ForgetRepository(context.Background(), repo.Dir)
+
+	// Assert: nothing stood down for it, and no late arrival recorded.
+	if err != nil {
+		t.Fatalf("ForgetRepository: %v", err)
+	}
+	for _, stop := range f.fleet.stopped {
+		if stop.WS == "one-shots-lead" {
+			t.Fatalf("stopped = %+v, want the space lead left alone: it runs no session", f.fleet.stopped)
+		}
+	}
+	for _, r := range f.log.logger.Records() {
+		if r.Level == "warn" && r.Operation == opForgetRepository {
+			t.Fatalf("records = %+v, want no late arrival warned of", f.log.logger.Records())
+		}
+	}
 }
 
 func TestForgetRepositoryRefusesARepositoryItDoesNotKnow(t *testing.T) {

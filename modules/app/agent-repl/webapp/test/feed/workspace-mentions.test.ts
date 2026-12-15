@@ -38,7 +38,7 @@ import { plainProse, servedProse } from "../prose.js";
 import { scriptedAppContext } from "../rpc/app-context.js";
 import { captureLogRecords, forwardedRecord, forwardedRecords } from "../log-capture.js";
 import { RecordingSink, WORKSPACE } from "./harness.js";
-import { closedTarget, mentionTargets, openTarget } from "./mention-targets.js";
+import { finishedTarget, mentionTargets, openTarget } from "./mention-targets.js";
 
 afterEach(() => {
   resetMentionTargets();
@@ -372,18 +372,18 @@ describe("readMentionTargets", () => {
   });
 });
 
-describe("a recently closed target", () => {
+describe("a recently finished target", () => {
   it("links exactly as an open target does", () => {
     // ARRANGE
-    applyMentionTargets(mentionTargets(openTarget("alpha"), closedTarget("gone")), () => []);
+    applyMentionTargets(mentionTargets(openTarget("alpha"), finishedTarget("gone")), () => []);
     const root = tree("<code>alpha</code> and <code>gone</code>");
     // ACT
     linkWorkspaceMentionsInText(root);
     // ASSERT
-    const [open, closed] = [...root.querySelectorAll(`.${WORKSPACE_MENTION_CLASS}`)];
+    const [open, finished] = [...root.querySelectorAll(`.${WORKSPACE_MENTION_CLASS}`)];
     expect(mentions(root)).toEqual(["alpha=ws-alpha", "gone=ws-gone"]);
-    expect(closed.className).toBe(open.className);
-    expect(closed.tagName).toBe(open.tagName);
+    expect(finished.className).toBe(open.className);
+    expect(finished.tagName).toBe(open.tagName);
   });
 });
 
@@ -436,9 +436,9 @@ describe("installWorkspaceMentionClicks", () => {
     return { order, opens, selects, uninstall };
   }
 
-  it("reopens a closed target's workspace, then selects it", async () => {
+  it("reopens a finished target's workspace, then selects it", async () => {
     // ARRANGE
-    applyMentionTargets(mentionTargets(closedTarget("gone")), () => []);
+    applyMentionTargets(mentionTargets(finishedTarget("gone")), () => []);
     const root = tree("<code>gone</code>");
     linkWorkspaceMentionsInText(root);
     const { order, opens, selects, uninstall } = reopeningPage(root, "success");
@@ -469,7 +469,7 @@ describe("installWorkspaceMentionClicks", () => {
   it("draws a refused reopen at the mention, records it once, and selects nothing", async () => {
     // ARRANGE
     const capture = captureLogRecords();
-    applyMentionTargets(mentionTargets(closedTarget("gone")), () => []);
+    applyMentionTargets(mentionTargets(finishedTarget("gone")), () => []);
     const root = tree("<code>gone</code>");
     linkWorkspaceMentionsInText(root);
     const { order, opens, uninstall } = reopeningPage(root, "refused");

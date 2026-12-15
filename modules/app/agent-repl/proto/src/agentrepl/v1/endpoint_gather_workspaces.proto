@@ -61,16 +61,16 @@ message GatherWorkspacesError {
   oneof cause {
     // The caller is not in the daemon's registry.
     GatherWorkspacesUnknownCaller unknown_caller = 1;
-    // The caller is closed: it runs no agent to tell.
-    GatherWorkspacesCallerClosed caller_closed = 2;
+    // The caller is finished: it runs no agent to tell.
+    GatherWorkspacesCallerFinished caller_finished = 2;
     // Every target was refused, so no gather was made.
     GatherWorkspacesNoneAccepted none_accepted = 3;
   }
 }
 // The caller is unknown. No fields.
 message GatherWorkspacesUnknownCaller {}
-// The caller is closed. No fields.
-message GatherWorkspacesCallerClosed {}
+// The caller is finished. No fields.
+message GatherWorkspacesCallerFinished {}
 // No target took the prompt.
 message GatherWorkspacesNoneAccepted {
   // Every target, with why it was refused, in the order named.

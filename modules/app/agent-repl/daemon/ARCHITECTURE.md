@@ -477,7 +477,7 @@ type Orchestrator interface {
   Evict(ctx, ws) error                           // a waiting merge leaves the queue; a RUNNING or PARKED one is abandoned
   AnswerQueueOffer(ctx, ws, answer) error        // AnswerMergeQueueOffer: evict | prioritize | cancel
   OnInterrupt(ctx, ws) bool                      // raises the question on an idle sync merge's pinned head
-  OnWorkspaceClosed(ctx, ws)                     // abandons the workspace's merge, waiting or running
+  OnWorkspaceFinished(ctx, ws)                   // settles what a delivered or abandoned finish ended: its off-queue request, a lead's check
   RouteParked(ctx, ws, turn, said) error         // a parked merge's guidance: delivered to the workspace's own session and answered
   RetireConcluded(ctx, ws)                       // a failed/merged state retires once the workspace moves on
   Facts(ws) (MergeFacts, bool)                   // for the footer/sidebar

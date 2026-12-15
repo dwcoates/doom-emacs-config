@@ -38,7 +38,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_subscribe_workspace.proto.
  */
 export const file_agentrepl_v1_endpoint_subscribe_workspace: GenFile = /*@__PURE__*/
-  fileDesc("Ci9hZ2VudHJlcGwvdjEvZW5kcG9pbnRfc3Vic2NyaWJlX3dvcmtzcGFjZS5wcm90bxIMYWdlbnRyZXBsLnYxIq0BChlTdWJzY3JpYmVXb3Jrc3BhY2VSZXF1ZXN0Ei4KCnN1YnNjcmliZXIYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEiwKCGZvbGxvd2VkGAIgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIyCgZldmVudHMYAyADKA4yIi5hZ2VudHJlcGwudjEuV29ya3NwYWNlTm90aWNlRXZlbnQimgEKGlN1YnNjcmliZVdvcmtzcGFjZVJlc3BvbnNlEjoKB3N1Y2Nlc3MYASABKAsyJy5hZ2VudHJlcGwudjEuU3Vic2NyaWJlV29ya3NwYWNlU3VjY2Vzc0gAEjYKBWVycm9yGAIgASgLMiUuYWdlbnRyZXBsLnYxLlN1YnNjcmliZVdvcmtzcGFjZUVycm9ySABCCAoGcmVzdWx0IocBChlTdWJzY3JpYmVXb3Jrc3BhY2VTdWNjZXNzEjsKBXRha2VuGAEgASgLMiwuYWdlbnRyZXBsLnYxLlN1YnNjcmliZVdvcmtzcGFjZVN1Y2Nlc3NUYWtlbhItCgZzdGF0dXMYAiABKAsyHS5hZ2VudHJlcGwudjEuV29ya3NwYWNlU3RhdHVzIskBCh5TdWJzY3JpYmVXb3Jrc3BhY2VTdWNjZXNzVGFrZW4STAoKc3Vic2NyaWJlZBgBIAEoCzI2LmFnZW50cmVwbC52MS5TdWJzY3JpYmVXb3Jrc3BhY2VTdWNjZXNzVGFrZW5TdWJzY3JpYmVkSAASUAoMcmVzdWJzY3JpYmVkGAIgASgLMjguYWdlbnRyZXBsLnYxLlN1YnNjcmliZVdvcmtzcGFjZVN1Y2Nlc3NUYWtlblJlc3Vic2NyaWJlZEgAQgcKBXRha2VuIioKKFN1YnNjcmliZVdvcmtzcGFjZVN1Y2Nlc3NUYWtlblN1YnNjcmliZWQiLAoqU3Vic2NyaWJlV29ya3NwYWNlU3VjY2Vzc1Rha2VuUmVzdWJzY3JpYmVkItgCChdTdWJzY3JpYmVXb3Jrc3BhY2VFcnJvchJPChJ1bmtub3duX3N1YnNjcmliZXIYASABKAsyMS5hZ2VudHJlcGwudjEuU3Vic2NyaWJlV29ya3NwYWNlVW5rbm93blN1YnNjcmliZXJIABJLChB1bmtub3duX2ZvbGxvd2VkGAIgASgLMi8uYWdlbnRyZXBsLnYxLlN1YnNjcmliZVdvcmtzcGFjZVVua25vd25Gb2xsb3dlZEgAEk0KEXN1YnNjcmliZXJfY2xvc2VkGAMgASgLMjAuYWdlbnRyZXBsLnYxLlN1YnNjcmliZVdvcmtzcGFjZVN1YnNjcmliZXJDbG9zZWRIABJHCg5mb2xsb3dzX2l0c2VsZhgEIAEoCzItLmFnZW50cmVwbC52MS5TdWJzY3JpYmVXb3Jrc3BhY2VGb2xsb3dzSXRzZWxmSABCBwoFY2F1c2UiJQojU3Vic2NyaWJlV29ya3NwYWNlVW5rbm93blN1YnNjcmliZXIiIwohU3Vic2NyaWJlV29ya3NwYWNlVW5rbm93bkZvbGxvd2VkIiQKIlN1YnNjcmliZVdvcmtzcGFjZVN1YnNjcmliZXJDbG9zZWQiIQofU3Vic2NyaWJlV29ya3NwYWNlRm9sbG93c0l0c2VsZiq9AwoUV29ya3NwYWNlTm90aWNlRXZlbnQSJgoiV09SS1NQQUNFX05PVElDRV9FVkVOVF9VTlNQRUNJRklFRBAAEicKI1dPUktTUEFDRV9OT1RJQ0VfRVZFTlRfVFVSTl9TVEFSVEVEEAESJQohV09SS1NQQUNFX05PVElDRV9FVkVOVF9UVVJOX0VOREVEEAISJgoiV09SS1NQQUNFX05PVElDRV9FVkVOVF9ORUVEU19JTlBVVBADEiEKHVdPUktTUEFDRV9OT1RJQ0VfRVZFTlRfQ0xPU0VEEAUSJwojV09SS1NQQUNFX05PVElDRV9FVkVOVF9QVUxMX1JFUVVFU1QQBhIjCh9XT1JLU1BBQ0VfTk9USUNFX0VWRU5UX0RFUExPWUVEEAcSIgoeV09SS1NQQUNFX05PVElDRV9FVkVOVF9FVklDVEVEEAgSJQohV09SS1NQQUNFX05PVElDRV9FVkVOVF9DT0xEX0dBVEVEEAkSJAogV09SS1NQQUNFX05PVElDRV9FVkVOVF9MSUZFQ1lDTEUQCiIECAQQBCodV09SS1NQQUNFX05PVElDRV9FVkVOVF9MQU5ERURCKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z", [file_agentrepl_v1_workspace_status, file_workspace_v1_workspace]);
+  fileDesc("Ci9hZ2VudHJlcGwvdjEvZW5kcG9pbnRfc3Vic2NyaWJlX3dvcmtzcGFjZS5wcm90bxIMYWdlbnRyZXBsLnYxIq0BChlTdWJzY3JpYmVXb3Jrc3BhY2VSZXF1ZXN0Ei4KCnN1YnNjcmliZXIYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEiwKCGZvbGxvd2VkGAIgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIyCgZldmVudHMYAyADKA4yIi5hZ2VudHJlcGwudjEuV29ya3NwYWNlTm90aWNlRXZlbnQimgEKGlN1YnNjcmliZVdvcmtzcGFjZVJlc3BvbnNlEjoKB3N1Y2Nlc3MYASABKAsyJy5hZ2VudHJlcGwudjEuU3Vic2NyaWJlV29ya3NwYWNlU3VjY2Vzc0gAEjYKBWVycm9yGAIgASgLMiUuYWdlbnRyZXBsLnYxLlN1YnNjcmliZVdvcmtzcGFjZUVycm9ySABCCAoGcmVzdWx0IocBChlTdWJzY3JpYmVXb3Jrc3BhY2VTdWNjZXNzEjsKBXRha2VuGAEgASgLMiwuYWdlbnRyZXBsLnYxLlN1YnNjcmliZVdvcmtzcGFjZVN1Y2Nlc3NUYWtlbhItCgZzdGF0dXMYAiABKAsyHS5hZ2VudHJlcGwudjEuV29ya3NwYWNlU3RhdHVzIskBCh5TdWJzY3JpYmVXb3Jrc3BhY2VTdWNjZXNzVGFrZW4STAoKc3Vic2NyaWJlZBgBIAEoCzI2LmFnZW50cmVwbC52MS5TdWJzY3JpYmVXb3Jrc3BhY2VTdWNjZXNzVGFrZW5TdWJzY3JpYmVkSAASUAoMcmVzdWJzY3JpYmVkGAIgASgLMjguYWdlbnRyZXBsLnYxLlN1YnNjcmliZVdvcmtzcGFjZVN1Y2Nlc3NUYWtlblJlc3Vic2NyaWJlZEgAQgcKBXRha2VuIioKKFN1YnNjcmliZVdvcmtzcGFjZVN1Y2Nlc3NUYWtlblN1YnNjcmliZWQiLAoqU3Vic2NyaWJlV29ya3NwYWNlU3VjY2Vzc1Rha2VuUmVzdWJzY3JpYmVkItwCChdTdWJzY3JpYmVXb3Jrc3BhY2VFcnJvchJPChJ1bmtub3duX3N1YnNjcmliZXIYASABKAsyMS5hZ2VudHJlcGwudjEuU3Vic2NyaWJlV29ya3NwYWNlVW5rbm93blN1YnNjcmliZXJIABJLChB1bmtub3duX2ZvbGxvd2VkGAIgASgLMi8uYWdlbnRyZXBsLnYxLlN1YnNjcmliZVdvcmtzcGFjZVVua25vd25Gb2xsb3dlZEgAElEKE3N1YnNjcmliZXJfZmluaXNoZWQYAyABKAsyMi5hZ2VudHJlcGwudjEuU3Vic2NyaWJlV29ya3NwYWNlU3Vic2NyaWJlckZpbmlzaGVkSAASRwoOZm9sbG93c19pdHNlbGYYBCABKAsyLS5hZ2VudHJlcGwudjEuU3Vic2NyaWJlV29ya3NwYWNlRm9sbG93c0l0c2VsZkgAQgcKBWNhdXNlIiUKI1N1YnNjcmliZVdvcmtzcGFjZVVua25vd25TdWJzY3JpYmVyIiMKIVN1YnNjcmliZVdvcmtzcGFjZVVua25vd25Gb2xsb3dlZCImCiRTdWJzY3JpYmVXb3Jrc3BhY2VTdWJzY3JpYmVyRmluaXNoZWQiIQofU3Vic2NyaWJlV29ya3NwYWNlRm9sbG93c0l0c2VsZiq/AwoUV29ya3NwYWNlTm90aWNlRXZlbnQSJgoiV09SS1NQQUNFX05PVElDRV9FVkVOVF9VTlNQRUNJRklFRBAAEicKI1dPUktTUEFDRV9OT1RJQ0VfRVZFTlRfVFVSTl9TVEFSVEVEEAESJQohV09SS1NQQUNFX05PVElDRV9FVkVOVF9UVVJOX0VOREVEEAISJgoiV09SS1NQQUNFX05PVElDRV9FVkVOVF9ORUVEU19JTlBVVBADEiMKH1dPUktTUEFDRV9OT1RJQ0VfRVZFTlRfRklOSVNIRUQQBRInCiNXT1JLU1BBQ0VfTk9USUNFX0VWRU5UX1BVTExfUkVRVUVTVBAGEiMKH1dPUktTUEFDRV9OT1RJQ0VfRVZFTlRfREVQTE9ZRUQQBxIiCh5XT1JLU1BBQ0VfTk9USUNFX0VWRU5UX0VWSUNURUQQCBIlCiFXT1JLU1BBQ0VfTk9USUNFX0VWRU5UX0NPTERfR0FURUQQCRIkCiBXT1JLU1BBQ0VfTk9USUNFX0VWRU5UX0xJRkVDWUNMRRAKIgQIBBAEKh1XT1JLU1BBQ0VfTk9USUNFX0VWRU5UX0xBTkRFREIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_agentrepl_v1_workspace_status, file_workspace_v1_workspace]);
 
 /**
  * @generated from message agentrepl.v1.SubscribeWorkspaceRequest
@@ -230,13 +230,13 @@ export type SubscribeWorkspaceError = Message<"agentrepl.v1.SubscribeWorkspaceEr
     case: "unknownFollowed";
   } | {
     /**
-     * The subscriber is closed: it runs no agent to tell, and a close is what
-     * ends a subscription, so one taken while closed would never end.
+     * The subscriber is finished: it runs no agent to tell, and a finish is what
+     * ends a subscription, so one taken while finished would never end.
      *
-     * @generated from field: agentrepl.v1.SubscribeWorkspaceSubscriberClosed subscriber_closed = 3;
+     * @generated from field: agentrepl.v1.SubscribeWorkspaceSubscriberFinished subscriber_finished = 3;
      */
-    value: SubscribeWorkspaceSubscriberClosed;
-    case: "subscriberClosed";
+    value: SubscribeWorkspaceSubscriberFinished;
+    case: "subscriberFinished";
   } | {
     /**
      * The followed workspace is the subscriber itself.
@@ -282,16 +282,16 @@ export const SubscribeWorkspaceUnknownFollowedSchema: GenMessage<SubscribeWorksp
   messageDesc(file_agentrepl_v1_endpoint_subscribe_workspace, 8);
 
 /**
- * @generated from message agentrepl.v1.SubscribeWorkspaceSubscriberClosed
+ * @generated from message agentrepl.v1.SubscribeWorkspaceSubscriberFinished
  */
-export type SubscribeWorkspaceSubscriberClosed = Message<"agentrepl.v1.SubscribeWorkspaceSubscriberClosed"> & {
+export type SubscribeWorkspaceSubscriberFinished = Message<"agentrepl.v1.SubscribeWorkspaceSubscriberFinished"> & {
 };
 
 /**
- * Describes the message agentrepl.v1.SubscribeWorkspaceSubscriberClosed.
- * Use `create(SubscribeWorkspaceSubscriberClosedSchema)` to create a new message.
+ * Describes the message agentrepl.v1.SubscribeWorkspaceSubscriberFinished.
+ * Use `create(SubscribeWorkspaceSubscriberFinishedSchema)` to create a new message.
  */
-export const SubscribeWorkspaceSubscriberClosedSchema: GenMessage<SubscribeWorkspaceSubscriberClosed> = /*@__PURE__*/
+export const SubscribeWorkspaceSubscriberFinishedSchema: GenMessage<SubscribeWorkspaceSubscriberFinished> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_subscribe_workspace, 9);
 
 /**
@@ -344,13 +344,12 @@ export enum WorkspaceNoticeEvent {
   NEEDS_INPUT = 3,
 
   /**
-   * The followed workspace closed, however it closed. The notice says HOW:
-   * closed (the user's or an agent's close, or the daemon's own), killed
-   * (the forced stop), or nuked (its worktree, branch and record destroyed).
+   * The followed workspace finished (FinishWorkspace, the one way a workspace
+   * ends). The notice says how its work ended: landed, delivered or abandoned.
    *
-   * @generated from enum value: WORKSPACE_NOTICE_EVENT_CLOSED = 5;
+   * @generated from enum value: WORKSPACE_NOTICE_EVENT_FINISHED = 5;
    */
-  CLOSED = 5,
+  FINISHED = 5,
 
   /**
    * The followed workspace took a GitHub pull request as its own: it stored
@@ -400,7 +399,7 @@ export enum WorkspaceNoticeEvent {
   COLD_GATED = 9,
 
   /**
-   * A request-only BUNDLE, never sent in a notice: CLOSED, DEPLOYED, EVICTED
+   * A request-only BUNDLE, never sent in a notice: FINISHED, DEPLOYED, EVICTED
    * and COLD_GATED, the outcomes of a workspace's work. Turn events
    * (TURN_STARTED, TURN_ENDED) and NEEDS_INPUT are NOT in it: each notice
    * wakes the subscriber at the cost of a full read of its context, and a

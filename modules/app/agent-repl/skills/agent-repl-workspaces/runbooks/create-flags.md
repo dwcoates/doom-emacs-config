@@ -52,7 +52,7 @@
   may prune it.
 - Afterwards, tell the user each workspace's name and what it was asked to do.
 - The workspaces a new one derives from (its parent, and the one it forks) are
-  told when it is created, when it lands and when it closes without landing.
+  told when it is created, when it lands and when it finishes without landing.
   Nothing needs to be relayed by hand.
 - Usage: `agent-repld workspace create -repository here|DIR -relationship
   child|peer [-parent WS] [-lands-into WS|main] [-origin-master]
@@ -69,7 +69,7 @@
 - `-context transcript -transcript PATH` forks a transcript file whose
   workspace is gone (`create-context-fork`).
 - One-shot landing effects, each only with `-one-shot`:
-  - `-close-after WS` closes WS once the one-shot lands. Refused
+  - `-close-after WS` finishes WS once the one-shot lands. Refused
     `unknown_close_after` when WS is not open, is another repository's, or is
     the requester.
   - `-cleanup-source-worktree` removes the worktree that had the source branch
@@ -85,5 +85,5 @@
   -prompt TEXT`. Its landing reaches the parent as ONE line. Children are
   never hidden: the parent sees each child as a bubble in its feed (name
   clickable, summary, a status-colored border while open), its open children
-  in the footer children panel, and its merged or closed children in the
+  in the footer children panel, and its merged or finished children in the
   topbar summary's click menu.

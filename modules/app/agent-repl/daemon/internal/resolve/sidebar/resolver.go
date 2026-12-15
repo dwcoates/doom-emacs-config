@@ -306,7 +306,7 @@ func (r *resolver) Topic() *publish.Topic[*frontendv1.RosterPush] { return &r.to
 func (r *resolver) logFor(ws ids.WorkspaceID) dlog.Logger {
 	if rec, ok := r.state.record(ws); ok {
 		k := r.state.keptOf(ws)
-		if k.log != nil && k.logDir == rec.Dir && (!k.logCentral || rec.Closed) {
+		if k.log != nil && k.logDir == rec.Dir && (!k.logCentral || rec.Finished) {
 			return k.log
 		}
 		log, err := r.log.Workspace(rec.Dir)
@@ -534,8 +534,8 @@ func (r *resolver) resolvePush(log dlog.Logger, cause string) *frontendv1.Roster
 	if reuse(streams.RecentlyMerged, r.last.RecentlyMerged) {
 		streams.RecentlyMerged = r.last.RecentlyMerged
 	}
-	if reuse(streams.Closed, r.last.Closed) {
-		streams.Closed = r.last.Closed
+	if reuse(streams.Finished, r.last.Finished) {
+		streams.Finished = r.last.Finished
 	}
 	if !changed {
 		return r.last
@@ -720,7 +720,7 @@ func (r *resolver) render(log dlog.Logger, cause string) (*frontendv1.RosterPush
 	out := &frontendv1.RosterPush{
 		Workspaces:     workspaces,
 		RecentlyMerged: r.mergedSection(lists.merged, token, log),
-		Closed:         r.closedRows(r.state.index.closed, rc, log),
+		Finished:       r.closedRows(r.state.index.closed, rc, log),
 	}
 	workspaces.AppSwitcher = r.appSwitcher()
 	workspaces.SectionMenu = sectionMenu(r.state.reg.View.Shown)
@@ -1156,7 +1156,7 @@ func (r *resolver) coldGatedFolded(reg Registry) Registry {
 func (r *resolver) coldGates() []*frontendv1.RosterColdGate {
 	var out []*frontendv1.RosterColdGate
 	for _, ws := range r.state.reg.Workspaces {
-		if ws.Closed || ws.Backlogged || ws.IsThread() {
+		if ws.Finished || ws.Backlogged || ws.IsThread() {
 			continue
 		}
 		g, ok := r.state.gates[ws.ID]

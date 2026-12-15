@@ -96,7 +96,7 @@ A `:children' override is the row's family, recorded through
                    :current (list :current nil)
                    :when '(:arm :no-turn-running :value nil)
                    :detail (list :branch nil :parent-branch nil :summary nil)
-                   :closed (list :closed nil)))
+                   :finished (list :finished nil)))
         (children nil))
     (while overrides
       (let ((key (pop overrides)) (value (pop overrides)))
@@ -119,7 +119,7 @@ of its own so no lookup by directory ever finds it by accident."
 
 (defun agent-repl-test-verbs--roster (rows &optional merged-rows spaces hidden-rows)
   "Return an assembled roster view carrying ROWS: the open ones in one repo space.
-A closed one of ROWS is listed in the closed stream, as the daemon lists it.
+A finished one of ROWS is listed in the finished stream, as the daemon lists it.
 MERGED-ROWS are only counted by the Recently Merged summary: a merged
 workspace is in no stream, and its row is paged
 \(`agent-repl-test-verbs--merged').  SPACES, when given, replace the one
@@ -130,7 +130,7 @@ space.  BACKLOG-ROWS, when given, are the backlog's rows."
                (or spaces
                    (list (agent-repl-test-verbs--space
                           (agent-repl-test-verbs--repo-ref) "repo-one"
-                          (seq-remove #'agent-repl-roster-row-closed-p rows))))))
+                          (seq-remove #'agent-repl-roster-row-finished-p rows))))))
         :backlog (list :header (list :label (list :text "Backlog"))
                       :backlog-rows (agent-repl-test--backlog-rows hidden-rows))
         :recently-merged (list :header (list :label (list :text "Recently Merged")
@@ -140,13 +140,19 @@ space.  BACKLOG-ROWS, when given, are the backlog's rows."
                                                         :header (list :label (list :text "repo-one"))
                                                         :summary (list :count (list :merges (length merged-rows))))))
                                :merged-revision (list :revision 1))
-        :closed (agent-repl-test--closed-rows (seq-filter #'agent-repl-roster-row-closed-p rows))
+        :finished (agent-repl-test--finished-rows (seq-filter #'agent-repl-roster-row-finished-p rows))
         :current nil))
 
 (defvar agent-repl-test-verbs--merged nil
   "The merged rows the stubbed daemon pages, in one last page.
 A merged workspace is in no roster stream, so a lookup reaches it only
 through `ListMergedWorkspaces'.")
+
+(defconst agent-repl-test-verbs--finished
+  '((:finish . (:response (:arm :success :value (:outcome (:arm :finished :value nil))))))
+  "The answers alist for a delivered or abandoned finish carried out now.
+A finish\='s success names its outcome, so the bare success other verbs
+answer would be a landing\='s breach here.")
 
 (defvar agent-repl-test-verbs--merged-pages-read nil
   "How many merged pages were asked for under `agent-repl-test-verbs--with'.")
@@ -159,6 +165,9 @@ or `(:failure PLIST)', delivered to `:on-failure'.  An op with no entry
 answers a bare success, which is what almost every verb's success is."
   (declare (indent 1))
   `(let ((agent-repl-test-verbs--sent nil)
+         ;; A finish orders its workspace's departure; each test's orders
+         ;; are its own.
+         (agent-repl--departed-log-workspaces (make-hash-table :test #'equal))
          (agent-repl-verbs--pending-landing nil)
          (agent-repl-verbs--pending-landing-dispatched-at nil)
          (agent-repl-verbs--pending-landing-lander nil)
@@ -238,12 +247,8 @@ answers a bare success, which is what almost every verb's success is."
                          agent-repl-test-verbs--messages)
                    nil))
                 ((symbol-function 'display-buffer) (lambda (&rest _) nil))
-                ((symbol-function 'agent-repl-rpc-close-workspace)
-                 (agent-repl-test-verbs--stub :close))
                 ((symbol-function 'agent-repl-rpc-kill-workspace)
                  (agent-repl-test-verbs--stub :kill))
-                ((symbol-function 'agent-repl-rpc-nuke-workspace)
-                 (agent-repl-test-verbs--stub :nuke))
                 ((symbol-function 'agent-repl-rpc-open-workspace)
                  (agent-repl-test-verbs--stub :open))
                 ((symbol-function 'agent-repl-rpc-finish-workspace)
@@ -343,15 +348,26 @@ answers a bare success, which is what almost every verb's success is."
   "The relationship REQUEST's creation form carries."
   (plist-get (plist-get (plist-get request :form) :value) :relationship))
 
-(ert-deftest agent-repl-verbs-close-echoes-the-ref ()
-  "CloseWorkspace carries the daemon-minted ref verbatim."
+(ert-deftest agent-repl-verbs-finish-delivered-echoes-the-ref-and-the-outcome ()
+  "A delivered FinishWorkspace carries the ref verbatim, the user, and an
+outcome that does not stand."
   ;; Arrange / Act
-  (agent-repl-test-verbs--with nil
-    (agent-repl-verb-close "ws-one")
+  (agent-repl-test-verbs--with agent-repl-test-verbs--finished
+    (agent-repl-verb-finish "ws-one" :delivered)
     ;; Assert
-    (should (equal (agent-repl-test-verbs--request :close)
+    (should (equal (agent-repl-test-verbs--request :finish)
                    (list :workspace (agent-repl-test-verbs--ref)
-                         :requester '(:arm :user))))))
+                         :requester '(:arm :user)
+                         :outcome '(:arm :delivered :value (:stand nil)))))))
+
+(ert-deftest agent-repl-verbs-finish-abandoned-sends-the-abandoned-outcome ()
+  "An abandoned FinishWorkspace names the `abandoned' arm, which does not stand."
+  ;; Arrange / Act
+  (agent-repl-test-verbs--with agent-repl-test-verbs--finished
+    (agent-repl-verb-finish "ws-one" :abandoned)
+    ;; Assert
+    (should (equal (plist-get (agent-repl-test-verbs--request :finish) :outcome)
+                   '(:arm :abandoned :value (:stand nil))))))
 
 (ert-deftest agent-repl-verbs-kill-echoes-the-ref ()
   "KillWorkspace carries the ref, and a minted op id opting into the ack."
@@ -361,56 +377,48 @@ answers a bare success, which is what almost every verb's success is."
       (should (equal (plist-get request :workspace) (agent-repl-test-verbs--ref)))
       (should (stringp (plist-get request :op-id))))))
 
-(ert-deftest agent-repl-verbs-nuke-echoes-the-ref ()
-  "NukeWorkspace carries the ref, and a minted op id opting into the ack."
-  (agent-repl-test-verbs--with nil
-    (agent-repl-verb-nuke "ws-one")
-    (let ((request (agent-repl-test-verbs--request :nuke)))
-      (should (equal (plist-get request :workspace) (agent-repl-test-verbs--ref)))
-      (should (stringp (plist-get request :op-id))))))
-
-(ert-deftest agent-repl-verbs-nuke-declares-the-departure-it-orders ()
+(ert-deftest agent-repl-verbs-finish-declares-the-departure-it-orders ()
   "The worktree goes before the answer lands, so the ORDER is what is recorded."
   (let ((agent-repl--departed-log-workspaces (make-hash-table :test #'equal)))
     (agent-repl-test-verbs--with
-        '((:nuke . (:failure (:detail "the daemon never answered"))))
+        '((:finish . (:failure (:detail "the daemon never answered"))))
       ;; Act
-      (agent-repl-verb-nuke "ws-one")
+      (agent-repl-verb-finish "ws-one" :abandoned)
       ;; Assert
       (should (agent-repl--log-workspace-departing-p "ws-one")))))
 
-(ert-deftest agent-repl-verbs-a-refused-nuke-withdraws-the-departure ()
-  "A nuke the daemon refused destroyed nothing, so nothing is excused."
+(ert-deftest agent-repl-verbs-a-refused-finish-withdraws-the-departure ()
+  "A finish the daemon refused removed nothing, so nothing is excused."
   (let ((agent-repl--departed-log-workspaces (make-hash-table :test #'equal)))
     (agent-repl-test-verbs--with
-        '((:nuke . (:response (:arm :error :value (:cause (:arm :blocked :value nil))))))
+        '((:finish . (:response (:arm :error :value (:cause (:arm :unknown-workspace :value nil))))))
       ;; Act
-      (agent-repl-verb-nuke "ws-one")
+      (agent-repl-verb-finish "ws-one" :delivered)
       ;; Assert
       (should-not (agent-repl--log-workspace-departing-p "ws-one")))))
 
-(ert-deftest agent-repl-verbs-a-refused-nuke-still-reaches-the-generic-handling ()
+(ert-deftest agent-repl-verbs-a-refused-finish-still-reaches-the-generic-handling ()
   "Withdrawing the order claims no arm: the refusal is reported as ever."
   (let ((agent-repl--departed-log-workspaces (make-hash-table :test #'equal)))
     (agent-repl-test-verbs--with
-        '((:nuke . (:response (:arm :error :value (:cause (:arm :blocked :value nil))))))
+        '((:finish . (:response (:arm :error :value (:cause (:arm :unknown-workspace :value nil))))))
       ;; Act
-      (agent-repl-verb-nuke "ws-one")
+      (agent-repl-verb-finish "ws-one" :delivered)
       ;; Assert
-      (should (agent-repl-test-verbs--messaged-p "nuke refused: blocked")))))
+      (should (agent-repl-test-verbs--messaged-p "finish refused: unknown-workspace")))))
 
-(ert-deftest agent-repl-verbs-finish-sends-the-users-ask-at-the-back ()
-  "FinishWorkspace from Emacs is the user\='s ask at the back of the queue,
+(ert-deftest agent-repl-verbs-land-sends-the-users-ask-at-the-back ()
+  "A landing from Emacs is the user\='s ask at the back of the queue,
 naming the workspace and nothing its repository\='s deploy config decides."
   ;; Arrange
   (agent-repl-test-verbs--with nil
     ;; Act
-    (agent-repl-verb-finish "ws-one")
+    (agent-repl-verb-land "ws-one")
     ;; Assert
     (should (equal (agent-repl-test-verbs--request :finish)
                    (list :workspace (agent-repl-test-verbs--ref)
                          :requester '(:arm :user)
-                         :placement '(:arm :back))))))
+                         :outcome '(:arm :land :value (:placement (:arm :back))))))))
 
 (ert-deftest agent-repl-verbs-open-echoes-the-given-ref ()
   "OpenWorkspace carries the closed row's own ref, not the current one's."
@@ -1394,101 +1402,144 @@ A backlogged workspace the user is not on has no tab here, so nothing is address
 
 ;;;; ---- Ack handling: one test per outcome ----
 
-(ert-deftest agent-repl-verbs-close-success-tears-the-tab-down ()
-  "A quiet close proceeds with the view teardown."
-  (agent-repl-test-verbs--with nil
-    (agent-repl-verb-close "ws-one")
+(ert-deftest agent-repl-verbs-finish-success-tears-the-tab-down ()
+  "A finish answered `finished' proceeds with the view teardown."
+  (agent-repl-test-verbs--with agent-repl-test-verbs--finished
+    (agent-repl-verb-finish "ws-one" :delivered)
     (should (equal agent-repl-test-verbs--torn-down '("ws-one")))))
 
-(ert-deftest agent-repl-verbs-close-blocked-leaves-the-tab ()
-  "A BLOCKED close draws no dialog and leaves the tab in place."
+(ert-deftest agent-repl-verbs-finish-answered-a-landings-outcome-keeps-the-tab ()
+  "A delivered finish answered `queued' is a breach: recorded at ERROR and
+said, the tab left in place."
+  (let ((agent-repl--departed-log-workspaces (make-hash-table :test #'equal))
+        errors)
+    (agent-repl-test-verbs--with
+        '((:finish . (:response (:arm :success :value (:outcome (:arm :queued :value nil))))))
+      (cl-letf (((symbol-function 'agent-repl--emit-error)
+                 (agent-repl-test--record-into errors)))
+        ;; Act
+        (agent-repl-verb-finish "ws-one" :delivered))
+      ;; Assert
+      (should-not agent-repl-test-verbs--torn-down)
+      (should (cl-some (lambda (e) (string-match-p "elisp.verbs.finish-unexpected-outcome ws=ws-one" e)) errors))
+      (should (agent-repl-test-verbs--messaged-p "finish of ws-one answered :queued, not finished"))
+      (should-not (agent-repl--log-workspace-departing-p "ws-one")))))
+
+(ert-deftest agent-repl-verbs-finish-blocked-leaves-the-tab ()
+  "A BLOCKED finish draws no dialog and leaves the tab in place."
   (agent-repl-test-verbs--with
-      '((:close . (:response (:arm :error :value (:cause (:arm :blocked :value nil))))))
-    (agent-repl-verb-close "ws-one")
+      '((:finish . (:response (:arm :error :value (:cause (:arm :blocked :value nil))))))
+    (agent-repl-verb-finish "ws-one" :delivered)
     (should-not agent-repl-test-verbs--torn-down)))
 
-(ert-deftest agent-repl-verbs-close-blocked-names-the-footer ()
+(ert-deftest agent-repl-verbs-finish-blocked-names-the-footer ()
   "The blocked message sends the user to the footer, which carries the reasons."
   (agent-repl-test-verbs--with
-      '((:close . (:response (:arm :error :value (:cause (:arm :blocked :value nil))))))
-    (agent-repl-verb-close "ws-one")
+      '((:finish . (:response (:arm :error :value (:cause (:arm :blocked :value nil))))))
+    (agent-repl-verb-finish "ws-one" :delivered)
     (should (agent-repl-test-verbs--messaged-p
-             "close blocked -- see the workspace footer"))))
+             "finish blocked -- see the workspace footer"))))
 
-(ert-deftest agent-repl-verbs-close-blocked-echoes-the-summary ()
+(ert-deftest agent-repl-verbs-finish-blocked-echoes-the-summary ()
   "The daemon's own composed sentence is echoed verbatim when it sent one."
   (agent-repl-test-verbs--with
-      '((:close . (:response (:arm :error
+      '((:finish . (:response (:arm :error
                               :value (:cause (:arm :blocked
                                               :value (:turn-in-flight t :live-work 0
                                                       :held-prompts 0 :merge-queued nil
                                                       :summary "a turn is running")))))))
-    (agent-repl-verb-close "ws-one")
-    (should (agent-repl-test-verbs--messaged-p "close blocked -- a turn is running"))))
+    (agent-repl-verb-finish "ws-one" :delivered)
+    (should (agent-repl-test-verbs--messaged-p "finish blocked -- a turn is running"))))
 
-(ert-deftest agent-repl-verbs-close-blocked-empty-summary-names-the-footer ()
+(ert-deftest agent-repl-verbs-finish-blocked-empty-summary-names-the-footer ()
   "With no composed sentence the footer stays the place the reasons are read."
   (agent-repl-test-verbs--with
-      '((:close . (:response (:arm :error
+      '((:finish . (:response (:arm :error
                               :value (:cause (:arm :blocked
                                               :value (:turn-in-flight nil :live-work 2
                                                       :held-prompts 0 :merge-queued nil
                                                       :summary "")))))))
-    (agent-repl-verb-close "ws-one")
+    (agent-repl-verb-finish "ws-one" :delivered)
     (should (agent-repl-test-verbs--messaged-p
-             "close blocked -- see the workspace footer"))))
+             "finish blocked -- see the workspace footer"))))
 
-(ert-deftest agent-repl-verbs-close-blocked-with-evidence-leaves-the-tab ()
+(ert-deftest agent-repl-verbs-finish-blocked-with-evidence-leaves-the-tab ()
   "Evidence on the refusal does not make it any less a refusal."
   (agent-repl-test-verbs--with
-      '((:close . (:response (:arm :error
+      '((:finish . (:response (:arm :error
                               :value (:cause (:arm :blocked
                                               :value (:turn-in-flight t :live-work 1
                                                       :held-prompts 3 :merge-queued t
                                                       :summary "busy")))))))
-    (agent-repl-verb-close "ws-one")
+    (agent-repl-verb-finish "ws-one" :delivered)
     (should-not agent-repl-test-verbs--torn-down)))
 
-(ert-deftest agent-repl-verbs-close-transport-failure-leaves-the-tab ()
+(ert-deftest agent-repl-verbs-finish-uncommitted-changes-says-what-to-do ()
+  "A delivered finish refused for uncommitted changes names the directory,
+the daemon's detail, and the two ways on; the tab stays."
+  (agent-repl-test-verbs--with
+      '((:finish . (:response (:arm :error
+                              :value (:cause (:arm :uncommitted-changes
+                                              :value (:dir "/w/one" :detail "M a.el")))))))
+    (agent-repl-verb-finish "ws-one" :delivered)
+    (should (agent-repl-test-verbs--messaged-p
+             "finish refused: /w/one has uncommitted changes (M a.el); commit them, or finish it as abandoned"))
+    (should-not (agent-repl-test-verbs--messaged-p "finish refused: uncommitted-changes"))
+    (should-not agent-repl-test-verbs--torn-down)))
+
+(ert-deftest agent-repl-verbs-finish-worktree-removal-failed-names-the-arm ()
+  "A finish whose worktree could not be removed is reported with its fields;
+the workspace stays open, so the tab stays."
+  (agent-repl-test-verbs--with
+      '((:finish . (:response (:arm :error
+                              :value (:cause (:arm :worktree-removal-failed
+                                              :value (:dir "/w/one" :detail "busy")))))))
+    (agent-repl-verb-finish "ws-one" :abandoned)
+    (should (agent-repl-test-verbs--messaged-p "finish refused: worktree-removal-failed"))
+    (should (agent-repl-test-verbs--messaged-p "busy"))
+    (should-not agent-repl-test-verbs--torn-down)))
+
+(ert-deftest agent-repl-verbs-finish-repository-lead-is-a-family-answer ()
+  "A finish of a repository's lead is worded as the family rule it is."
+  (agent-repl-test-verbs--with
+      '((:finish . (:response (:arm :error
+                              :value (:cause (:arm :repository-lead :value nil))))))
+    (agent-repl-verb-finish "ws-one" :delivered)
+    (should (agent-repl-test-verbs--messaged-p
+             "finish refused: this is the repository's lead, which always stays open"))
+    (should-not agent-repl-test-verbs--torn-down)))
+
+(ert-deftest agent-repl-verbs-finish-transport-failure-leaves-the-tab ()
   "Nobody answering is not permission to tear the tab down."
-  (agent-repl-test-verbs--with '((:close . (:failure (:kind :transport))))
-    (agent-repl-verb-close "ws-one")
+  (agent-repl-test-verbs--with '((:finish . (:failure (:kind :transport))))
+    (agent-repl-verb-finish "ws-one" :delivered)
     (should-not agent-repl-test-verbs--torn-down)))
 
-(ert-deftest agent-repl-verbs-kill-success-tears-the-tab-down ()
-  "A kill's success proceeds with the view teardown."
+(ert-deftest agent-repl-verbs-kill-success-keeps-the-tab ()
+  "A kill ends the session only: its success leaves the tab standing."
   (agent-repl-test-verbs--with nil
     (agent-repl-verb-kill "ws-one")
-    (should (equal agent-repl-test-verbs--torn-down '("ws-one")))))
+    (should-not agent-repl-test-verbs--torn-down)))
 
-(ert-deftest agent-repl-verbs-nuke-success-tears-the-tab-down ()
-  "A nuke's success proceeds with the view teardown."
-  (agent-repl-test-verbs--with nil
-    (agent-repl-verb-nuke "ws-one")
-    (should (equal agent-repl-test-verbs--torn-down '("ws-one")))))
+;;;; ---- Kill: the session's end arrives on the channel ----
 
-;;;; ---- Kill and nuke: the tab closes on the ack ----
+(ert-deftest agent-repl-verbs-an-accepted-kill-keeps-the-tab ()
+  "The daemon's `accepted' ack leaves the tab standing: the workspace stays open."
+  (agent-repl-test-verbs--with '((:kill . (:response (:arm :accepted :value (:op-id "op")))))
+    ;; Act
+    (agent-repl-verb-kill "ws-one")
+    ;; Assert
+    (should-not agent-repl-test-verbs--torn-down)))
 
-(ert-deftest agent-repl-verbs-an-accepted-teardown-closes-the-tab-at-once ()
-  "The daemon's `accepted' ack tears the tab down; the teardown's end is later."
-  (dolist (verb '((:kill . agent-repl-verb-kill) (:nuke . agent-repl-verb-nuke)))
-    (let ((agent-repl--departed-log-workspaces (make-hash-table :test #'equal)))
-      (agent-repl-test-verbs--with
-          (list (cons (car verb) '(:response (:arm :accepted :value (:op-id "op")))))
-        ;; Act
-        (funcall (cdr verb) "ws-one")
-        ;; Assert
-        (should (equal agent-repl-test-verbs--torn-down '("ws-one")))))))
-
-(ert-deftest agent-repl-verbs-an-accepted-teardown-awaits-its-end-on-the-channel ()
+(ert-deftest agent-repl-verbs-an-accepted-kill-awaits-its-end-on-the-channel ()
   "The op stays registered after the ack: its end arrives on the channel."
   (agent-repl-test-verbs--with '((:kill . (:response (:arm :accepted :value (:op-id "op")))))
     (agent-repl-verb-kill "ws-one")
     (should (gethash (plist-get (agent-repl-test-verbs--request :kill) :op-id)
                      agent-repl-mutation-progress--pending))))
 
-(ert-deftest agent-repl-verbs-a-failed-teardown-is-recorded-and-echoed ()
-  "A teardown that failed after its tab closed is an ERROR and an echo."
+(ert-deftest agent-repl-verbs-a-failed-kill-is-recorded-and-echoed ()
+  "A kill that failed after its ack is an ERROR and an echo; the tab stays."
   (agent-repl-test-verbs--with '((:kill . (:response (:arm :accepted :value (:op-id "op")))))
     (agent-repl-verb-kill "ws-one")
     (let ((op-id (plist-get (agent-repl-test-verbs--request :kill) :op-id))
@@ -1500,23 +1551,11 @@ A backlogged workspace the user is not on has no tab here, so nothing is address
          (list :op-id op-id
                :event '(:arm :kill :value (:arm :failed :value (:internal "could not stop"))))))
       ;; Assert
-      (should (cl-some (lambda (e) (string-match-p "elisp.verbs.kill-teardown-failed ws=ws-one" e)) errors))
-      (should (agent-repl-test-verbs--messaged-p "kill of ws-one FAILED after its tab closed: could not stop")))))
+      (should (cl-some (lambda (e) (string-match-p "elisp.verbs.kill-failed ws=ws-one" e)) errors))
+      (should (agent-repl-test-verbs--messaged-p "kill of ws-one FAILED: could not stop"))
+      (should-not agent-repl-test-verbs--torn-down))))
 
-(ert-deftest agent-repl-verbs-a-failed-nuke-words-its-typed-refusal ()
-  "A nuke's typed git refusal is echoed as the arm and its fields."
-  (let ((agent-repl--departed-log-workspaces (make-hash-table :test #'equal)))
-    (agent-repl-test-verbs--with '((:nuke . (:response (:arm :accepted :value (:op-id "op")))))
-      (agent-repl-verb-nuke "ws-one")
-      ;; Act
-      (cl-letf (((symbol-function 'agent-repl--emit-error) #'ignore))
-        (agent-repl-mutation-progress-handle
-         (list :op-id (plist-get (agent-repl-test-verbs--request :nuke) :op-id)
-               :event '(:arm :nuke :value (:arm :failed :value (:arm :refusal :value (:cause (:arm :git-failed :value (:detail "locked")))))))))
-      ;; Assert
-      (should (agent-repl-test-verbs--messaged-p "nuke of ws-one FAILED after its tab closed: git-failed")))))
-
-(ert-deftest agent-repl-verbs-a-refused-teardown-forgets-its-op-and-keeps-the-tab ()
+(ert-deftest agent-repl-verbs-a-refused-kill-forgets-its-op-and-keeps-the-tab ()
   "A synchronous refusal ends the op: nothing will be pushed for it."
   (agent-repl-test-verbs--with
       '((:kill . (:response (:arm :error :value (:cause (:arm :unknown-workspace :value nil))))))
@@ -1525,18 +1564,18 @@ A backlogged workspace the user is not on has no tab here, so nothing is address
                          agent-repl-mutation-progress--pending))
     (should-not agent-repl-test-verbs--torn-down)))
 
-(ert-deftest agent-repl-verbs-an-unanswered-teardown-forgets-its-op-and-keeps-the-tab ()
-  "Nobody answering ends the op too, and is no permission to close the tab."
+(ert-deftest agent-repl-verbs-an-unanswered-kill-forgets-its-op-and-keeps-the-tab ()
+  "Nobody answering ends the op too."
   (agent-repl-test-verbs--with '((:kill . (:failure (:kind :transport))))
     (agent-repl-verb-kill "ws-one")
     (should-not (gethash (plist-get (agent-repl-test-verbs--request :kill) :op-id)
                          agent-repl-mutation-progress--pending))
     (should-not agent-repl-test-verbs--torn-down)))
 
-(ert-deftest agent-repl-verbs-finish-success-says-enqueued-only ()
-  "Finish success means ENQUEUED; Emacs holds no further deploy state."
+(ert-deftest agent-repl-verbs-land-success-says-enqueued-only ()
+  "A landing's success means ENQUEUED; Emacs holds no further deploy state."
   (agent-repl-test-verbs--with nil
-    (agent-repl-verb-finish "ws-one")
+    (agent-repl-verb-land "ws-one")
     (should (agent-repl-test-verbs--messaged-p "deploy enqueued"))
     (should-not agent-repl-test-verbs--torn-down)))
 
@@ -1559,8 +1598,8 @@ A backlogged workspace the user is not on has no tab here, so nothing is address
   (agent-repl-test-verbs--with
       '((:finish . (:response (:arm :error
                               :value (:cause (:arm :already-queued :value nil))))))
-    (agent-repl-verb-finish "ws-one")
-    (should (agent-repl-test-verbs--messaged-p "finish refused: already-queued"))))
+    (agent-repl-verb-land "ws-one")
+    (should (agent-repl-test-verbs--messaged-p "land refused: already-queued"))))
 
 (ert-deftest agent-repl-verbs-refusal-draws-an-unmodelled-arm-too ()
   "An arm this file has never heard of still reaches the user by name.
@@ -1687,8 +1726,8 @@ daemon starts sending it, with no table to update here."
   (agent-repl-test-verbs--with
       '((:finish . (:response (:arm :error
                               :value (:cause (:arm :already-deploying :value nil))))))
-    (agent-repl-verb-finish "ws-one")
-    (should (agent-repl-test-verbs--messaged-p "finish refused: already-deploying"))
+    (agent-repl-verb-land "ws-one")
+    (should (agent-repl-test-verbs--messaged-p "land refused: already-deploying"))
     (should-not (agent-repl-test-verbs--messaged-p "already-deploying ("))))
 
 (ert-deftest agent-repl-verbs-transferring-away-goes-to-the-handover ()
@@ -1697,7 +1736,7 @@ daemon starts sending it, with no table to update here."
       '((:finish . (:response (:arm :error
                               :value (:cause (:arm :transferring-away
                                               :value (:address "127.0.0.1:9999")))))))
-    (agent-repl-verb-finish "ws-one")
+    (agent-repl-verb-land "ws-one")
     (should (equal (length agent-repl-test-verbs--handover) 1))
     (should (equal (car (car agent-repl-test-verbs--handover)) "ws-one"))
     (should (equal (plist-get (nth 1 (car agent-repl-test-verbs--handover)) :value)
@@ -1709,7 +1748,7 @@ daemon starts sending it, with no table to update here."
       '((:finish . (:response (:arm :error
                               :value (:cause (:arm :transferring-away
                                               :value (:address "127.0.0.1:9999")))))))
-    (agent-repl-verb-finish "ws-one")
+    (agent-repl-verb-land "ws-one")
     (should-not (agent-repl-test-verbs--messaged-p "refused"))))
 
 (ert-deftest agent-repl-verbs-not-yet-adopted-goes-to-the-handover ()
@@ -1722,31 +1761,62 @@ daemon starts sending it, with no table to update here."
     (should-not (agent-repl-test-verbs--messaged-p "refused"))))
 
 (ert-deftest agent-repl-verbs-handover-refusal-changes-no-editor-state ()
-  "A handover refusal is not a close: the tab stays where it is."
+  "A handover refusal is not a finish: the tab stays where it is."
   (agent-repl-test-verbs--with
-      '((:close . (:response (:arm :error
+      '((:finish . (:response (:arm :error
                               :value (:cause (:arm :not-yet-adopted :value nil))))))
-    (agent-repl-verb-close "ws-one")
+    (agent-repl-verb-finish "ws-one" :delivered)
     (should-not agent-repl-test-verbs--torn-down)))
 
-(ert-deftest agent-repl-verbs-close-non-blocked-arm-falls-through ()
-  "Close claims only `blocked'; every other arm gets the generic report."
+(ert-deftest agent-repl-verbs-finish-non-blocked-arm-falls-through ()
+  "A finish claims only `blocked' and `uncommitted_changes'; every other arm
+gets the generic report."
   (agent-repl-test-verbs--with
-      '((:close . (:response (:arm :error
+      '((:finish . (:response (:arm :error
                               :value (:cause (:arm :unknown-workspace :value nil))))))
-    (agent-repl-verb-close "ws-one")
-    (should (agent-repl-test-verbs--messaged-p "close refused: unknown-workspace"))
+    (agent-repl-verb-finish "ws-one" :delivered)
+    (should (agent-repl-test-verbs--messaged-p "finish refused: unknown-workspace"))
     (should-not agent-repl-test-verbs--torn-down)))
 
-(ert-deftest agent-repl-verbs-close-blocked-still-draws-the-footer-message ()
-  "Close's one claimed arm keeps its prescribed treatment."
+(ert-deftest agent-repl-verbs-finish-blocked-still-draws-the-footer-message ()
+  "A finish's claimed `blocked' arm keeps its prescribed treatment."
   (agent-repl-test-verbs--with
-      '((:close . (:response (:arm :error
+      '((:finish . (:response (:arm :error
                               :value (:cause (:arm :blocked :value nil))))))
-    (agent-repl-verb-close "ws-one")
+    (agent-repl-verb-finish "ws-one" :delivered)
     (should (agent-repl-test-verbs--messaged-p
-             "close blocked -- see the workspace footer"))
-    (should-not (agent-repl-test-verbs--messaged-p "close refused"))))
+             "finish blocked -- see the workspace footer"))
+    (should-not (agent-repl-test-verbs--messaged-p "finish refused"))))
+
+(ert-deftest agent-repl-verbs-finish-open-children-offer-the-cascade-with-the-same-outcome ()
+  "A finish refused for open children offers to finish them too, each with
+the finish's own outcome, then asks for the workspace again."
+  (let ((answers (list (cons :finish
+                             (list :response
+                                   (list :arm :error
+                                         :value (list :cause
+                                                      (list :arm :has-open-children
+                                                            :value (list :parent '(:id "p" :dir "/w/parent")
+                                                                         :children '((:id "c" :dir "ws-kid"))
+                                                                         :landing-into nil))))))))
+        finished)
+    (agent-repl-test-verbs--with answers
+      (cl-letf (((symbol-function 'y-or-n-p) (lambda (_p) t))
+                ((symbol-function 'agent-repl-verb-finish)
+                 (let ((real (symbol-function 'agent-repl-verb-finish)))
+                   (lambda (ws outcome &optional cascade done)
+                     (push (list ws outcome) finished)
+                     ;; Only the first ask reaches the daemon: the child and
+                     ;; the resend are recorded, so the scripted refusal is
+                     ;; met exactly once.
+                     (if (= (length finished) 1)
+                         (funcall real ws outcome cascade done)
+                       (when done (funcall done)))))))
+        ;; Act
+        (agent-repl-verb-finish "ws-one" :abandoned))
+      ;; Assert: the child first, with the same outcome, then the parent again.
+      (should (equal (reverse finished)
+                     '(("ws-one" :abandoned) ("ws-kid" :abandoned) ("ws-one" :abandoned)))))))
 
 (ert-deftest agent-repl-verbs-create-refusal-names-its-arm ()
   "A create refusal reports the daemon's own reason, e.g. an unknown repo."
@@ -2065,24 +2135,82 @@ to the staged progress the daemon pushes on the WatchDaemon channel."
   "A workspace with no daemon identity cannot be addressed at all."
   (agent-repl-test-verbs--with nil
     (cl-letf (((symbol-function 'agent-repl-host-ref) (lambda (_ws) nil)))
-      (should-error (agent-repl-verb-close "ws-one") :type 'user-error)
+      (should-error (agent-repl-verb-finish "ws-one" :delivered) :type 'user-error)
       (should-not agent-repl-test-verbs--sent))))
 
 ;;;; ---- Interactive command behavior ----
 
-(ert-deftest agent-repl-verbs-nuke-command-confirms-before-sending ()
-  "The one data-destroying verb asks first."
-  (agent-repl-test-verbs--with nil
-    (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_p) t)))
-      (agent-repl-nuke-workspace)
-      (should (agent-repl-test-verbs--request :nuke)))))
+(ert-deftest agent-repl-verbs-finish-command-asks-delivered-or-abandoned ()
+  "`SPC j d' asks how the work ended, offering exactly delivered and
+abandoned, requiring a match and naming no default."
+  (agent-repl-test-verbs--with agent-repl-test-verbs--finished
+    (let (asked)
+      (cl-letf (((symbol-function 'completing-read)
+                 (lambda (_prompt candidates &optional _pred require-match _initial _hist default)
+                   (setq asked (list candidates require-match default))
+                   "delivered")))
+        ;; Act
+        (agent-repl-finish-workspace))
+      ;; Assert
+      (should (equal asked '(("delivered" "abandoned") t nil))))))
 
-(ert-deftest agent-repl-verbs-nuke-command-declined-sends-nothing ()
-  "Declining the nuke confirmation sends no request."
-  (agent-repl-test-verbs--with nil
-    (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_p) nil)))
-      (agent-repl-nuke-workspace)
+(ert-deftest agent-repl-verbs-finish-command-sends-delivered-when-chosen ()
+  "Choosing delivered sends the delivered arm, not standing."
+  (agent-repl-test-verbs--with agent-repl-test-verbs--finished
+    (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "delivered")))
+      ;; Act
+      (agent-repl-finish-workspace))
+    ;; Assert
+    (should (equal (plist-get (agent-repl-test-verbs--request :finish) :outcome)
+                   '(:arm :delivered :value (:stand nil))))))
+
+(ert-deftest agent-repl-verbs-finish-command-sends-abandoned-when-chosen ()
+  "Choosing abandoned sends the abandoned arm, not standing."
+  (agent-repl-test-verbs--with agent-repl-test-verbs--finished
+    (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "abandoned")))
+      ;; Act
+      (agent-repl-finish-workspace))
+    ;; Assert
+    (should (equal (plist-get (agent-repl-test-verbs--request :finish) :outcome)
+                   '(:arm :abandoned :value (:stand nil))))))
+
+(ert-deftest agent-repl-verbs-finish-command-with-no-answer-sends-nothing ()
+  "An empty answer is no outcome: nothing finishes, and the user is told."
+  (agent-repl-test-verbs--with agent-repl-test-verbs--finished
+    (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "")))
+      ;; Act / Assert
+      (should-error (agent-repl-finish-workspace) :type 'user-error)
       (should-not agent-repl-test-verbs--sent))))
+
+(ert-deftest agent-repl-verbs-finish-command-tears-the-tab-down-when-finished ()
+  "The command's finish tears the tab down on the `finished' answer."
+  (agent-repl-test-verbs--with agent-repl-test-verbs--finished
+    (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "delivered")))
+      ;; Act
+      (agent-repl-finish-workspace))
+    ;; Assert
+    (should (equal agent-repl-test-verbs--torn-down '("ws-one")))))
+
+(ert-deftest agent-repl-verbs-finish-command-takes-an-outcome-in-advance ()
+  "A caller naming the outcome is not asked."
+  (agent-repl-test-verbs--with agent-repl-test-verbs--finished
+    (cl-letf (((symbol-function 'completing-read)
+               (lambda (&rest _) (error "the outcome must not be asked"))))
+      ;; Act
+      (agent-repl-finish-workspace "ws-one" :abandoned))
+    ;; Assert
+    (should (equal (plist-get (agent-repl-test-verbs--request :finish) :outcome)
+                   '(:arm :abandoned :value (:stand nil))))))
+
+(ert-deftest agent-repl-verbs-nuke-command-is-gone ()
+  "The nuke left the contract with no replacement: its command is gone."
+  (should-not (fboundp 'agent-repl-nuke-workspace))
+  (should-not (fboundp 'agent-repl-verb-nuke)))
+
+(ert-deftest agent-repl-verbs-close-command-is-gone ()
+  "The close left the contract: the finish is the one way a workspace ends."
+  (should-not (fboundp 'agent-repl-close-workspace))
+  (should-not (fboundp 'agent-repl-verb-close)))
 
 (ert-deftest agent-repl-verbs-kill-command-confirms-before-sending ()
   "`SPC j x' asks y/n first, and a yes sends the kill."
@@ -2119,12 +2247,12 @@ to the staged progress the daemon pushes on the WatchDaemon channel."
     (should-not (plist-member (agent-repl-test-verbs--request :restart) :force))))
 
 (ert-deftest agent-repl-verbs-open-command-offers-only-closed-rows ()
-  "The open picker's candidates are exactly the roster's CLOSED rows."
+  "The open picker's candidates are exactly the roster's FINISHED rows."
   (let* ((open-row (agent-repl-test-verbs--row :name (list :text "open-row")))
          (closed-row (agent-repl-test-verbs--row
                       :workspace (list :workspace (agent-repl-test-verbs--ref "cid" "/tmp/c"))
                       :name (list :text "closed-row")
-                      :closed (list :closed t)))
+                      :finished (list :finished t)))
          (agent-repl-roster-view (agent-repl-test-verbs--roster (list open-row closed-row)))
          (offered nil))
     (agent-repl-test-verbs--with nil
@@ -2136,7 +2264,7 @@ to the staged progress the daemon pushes on the WatchDaemon channel."
                        (agent-repl-test-verbs--ref "cid" "/tmp/c")))))))
 
 (ert-deftest agent-repl-verbs-open-command-refuses-with-no-closed-rows ()
-  "With nothing closed there is nothing to open, and that is a refusal."
+  "With nothing finished there is nothing to open, and that is a refusal."
   (let ((agent-repl-roster-view
          (agent-repl-test-verbs--roster (list (agent-repl-test-verbs--row)))))
     (agent-repl-test-verbs--with nil
@@ -2146,27 +2274,27 @@ to the staged progress the daemon pushes on the WatchDaemon channel."
   "A closed CHILD row is reachable: the walk is depth-first over children."
   (let* ((child (agent-repl-test-verbs--row
                  :workspace (list :workspace (agent-repl-test-verbs--ref "kid" "/tmp/kid"))
-                 :name (list :text "kid") :closed (list :closed t)))
+                 :name (list :text "kid") :finished (list :finished t)))
          (parent (agent-repl-test-verbs--row :children (list child)))
          (roster (agent-repl-test-verbs--roster (list parent))))
     (agent-repl-test-verbs--with nil
       (should (equal (mapcar #'agent-repl-roster-row-name
-                             (agent-repl-verbs--closed-rows roster))
+                             (agent-repl-verbs--finished-rows roster))
                      '("kid"))))))
 
 (ert-deftest agent-repl-verbs-closed-rows-includes-the-merged-pages ()
   "Every merged workspace is paged after the closed stream's rows: it reopens too."
   (let* ((closed (agent-repl-test-verbs--row
                   :workspace (list :workspace (agent-repl-test-verbs--ref "c" "/tmp/c"))
-                  :name (list :text "closed-one") :closed (list :closed t)))
+                  :name (list :text "closed-one") :finished (list :finished t)))
          (roster (agent-repl-test-verbs--roster (list closed)))
          (agent-repl-test-verbs--merged
           (list (agent-repl-test-verbs--row
                  :workspace (list :workspace (agent-repl-test-verbs--ref "m" "/tmp/m"))
-                 :name (list :text "merged-one") :closed (list :closed t)))))
+                 :name (list :text "merged-one") :finished (list :finished t)))))
     (agent-repl-test-verbs--with nil
       (should (equal (mapcar #'agent-repl-roster-row-name
-                             (agent-repl-verbs--closed-rows roster))
+                             (agent-repl-verbs--finished-rows roster))
                      '("closed-one" "merged-one"))))))
 
 (ert-deftest agent-repl-verbs-open-command-surfaces-a-merged-page-it-could-not-read ()
@@ -4759,8 +4887,8 @@ pause sent."
                                 :value (:cause (:arm :already-queued :value nil))))))
       (cl-letf (((symbol-function 'agent-repl--emit-warn)
                  (agent-repl-test--record-into messages)))
-        (agent-repl-verb-finish "ws-one")))
-    (should (cl-find-if (lambda (text) (string-prefix-p "elisp.verbs.finish-refused" text))
+        (agent-repl-verb-land "ws-one")))
+    (should (cl-find-if (lambda (text) (string-prefix-p "elisp.verbs.land-refused" text))
                         messages))))
 
 ;;;; ---- Current-perspective target resolution ----
@@ -4779,61 +4907,62 @@ persp-mode perspective such as \"main\" appears in the registry."
              ((symbol-function 'agent-repl--ws-current-name) (lambda () ,current)))
      ,@body))
 
-(ert-deftest agent-repl-verbs-close-with-an-empty-registry-refuses ()
+(ert-deftest agent-repl-verbs-finish-with-an-empty-registry-refuses-before-asking ()
   "No registered workspace at all: the picker's refusal, and no wire call."
   ;; Arrange
   (agent-repl-test-verbs--with nil
     (agent-repl-test-verbs--with-registry nil nil "main"
       ;; Act / Assert
-      (should (equal (should-error (agent-repl-close-workspace) :type 'user-error)
+      (should (equal (should-error (agent-repl-finish-workspace) :type 'user-error)
                      '(user-error "No agent-repl workspaces registered")))
       (should (null agent-repl-test-verbs--sent)))))
 
-(ert-deftest agent-repl-verbs-close-with-only-pseudo-workspaces-refuses ()
+(ert-deftest agent-repl-verbs-finish-with-only-pseudo-workspaces-refuses ()
   "A registry holding only persp-mode's own perspectives is an EMPTY registry."
   (agent-repl-test-verbs--with nil
     (agent-repl-test-verbs--with-registry '("main" "none") nil "main"
-      (should (equal (should-error (agent-repl-close-workspace) :type 'user-error)
+      (should (equal (should-error (agent-repl-finish-workspace nil :delivered) :type 'user-error)
                      '(user-error "No agent-repl workspaces registered"))))))
 
-(ert-deftest agent-repl-verbs-close-from-a-pseudo-perspective-picks ()
+(ert-deftest agent-repl-verbs-finish-from-a-pseudo-perspective-picks ()
   "Current is \"main\" but real workspaces exist: the user PICKS one."
   (agent-repl-test-verbs--with nil
     (agent-repl-test-verbs--with-registry '("main" "ws-one") '(("ws-one" . "/tmp/ws-one")) "main"
       (cl-letf (((symbol-function 'agent-repl--read-known-workspace)
                  (lambda (_prompt) "ws-one")))
-        (agent-repl-close-workspace))
-      (should (equal (agent-repl-test-verbs--request :close)
+        (agent-repl-finish-workspace nil :delivered))
+      (should (equal (agent-repl-test-verbs--request :finish)
                      (list :workspace (agent-repl-test-verbs--ref)
-                           :requester '(:arm :user)))))))
+                           :requester '(:arm :user)
+                           :outcome '(:arm :delivered :value (:stand nil))))))))
 
-(ert-deftest agent-repl-verbs-close-from-a-registered-workspace-acts-on-it ()
+(ert-deftest agent-repl-verbs-finish-from-a-registered-workspace-acts-on-it ()
   "A registered current workspace is acted on directly, with no picker."
   (agent-repl-test-verbs--with nil
     (agent-repl-test-verbs--with-registry '("ws-one") '(("ws-one" . "/tmp/ws-one")) "ws-one"
       (cl-letf (((symbol-function 'agent-repl--read-known-workspace)
                  (lambda (_prompt) (error "the picker must not run"))))
-        (agent-repl-close-workspace))
-      (should (agent-repl-test-verbs--request :close)))))
+        (agent-repl-finish-workspace nil :delivered))
+      (should (agent-repl-test-verbs--request :finish)))))
 
-(ert-deftest agent-repl-verbs-close-without-a-ref-keeps-the-identity-refusal ()
+(ert-deftest agent-repl-verbs-finish-without-a-ref-keeps-the-identity-refusal ()
   "A REAL registered workspace with no daemon ref still refuses on identity."
   (agent-repl-test-verbs--with nil
     (agent-repl-test-verbs--with-registry '("ws-one") '(("ws-one" . "/tmp/ws-one")) "ws-one"
       (cl-letf (((symbol-function 'agent-repl-host-ref) (lambda (_ws) nil)))
-        (should (equal (should-error (agent-repl-close-workspace) :type 'user-error)
+        (should (equal (should-error (agent-repl-finish-workspace nil :delivered) :type 'user-error)
                        '(user-error "agent-repl: workspace ws-one has no daemon identity yet")))))))
 
 (ert-deftest agent-repl-verbs-a-closed-workspace-is-addressed-by-its-roster-ref ()
-  "A closed workspace has no tab and no host entry; its roster row's ref serves."
+  "A finished workspace has no tab and no host entry; its roster row's ref serves."
   (agent-repl-test-verbs--with nil
     (agent-repl-test-verbs--with-registry '("ws-one") '(("ws-one" . "/tmp/ws-one")) "ws-one"
       (let ((agent-repl-roster-view
              (list :repository (list :spaces nil)
-                   :closed (agent-repl-test--closed-rows
+                   :finished (agent-repl-test--finished-rows
                             (list (list :workspace (list :workspace '(:id "id-1" :dir "/tmp/ws-one"))
                                         :name '(:text "ws-one")
-                                        :closed '(:closed t)))))))
+                                        :finished '(:finished t)))))))
         (cl-letf (((symbol-function 'agent-repl-host-ref) (lambda (_ws) nil)))
           (should (equal (agent-repl-verbs--ref "ws-one") '(:id "id-1" :dir "/tmp/ws-one"))))))))
 
@@ -4843,10 +4972,10 @@ persp-mode perspective such as \"main\" appears in the registry."
     (agent-repl-test-verbs--with-registry '("ws-one") '(("ws-one" . "/tmp/ws-one")) "ws-one"
       (let ((agent-repl-roster-view
              (list :repository (list :spaces nil)
-                   :closed (agent-repl-test--closed-rows
+                   :finished (agent-repl-test--finished-rows
                             (list (list :workspace (list :workspace '(:id "id-1" :dir "/tmp/ws-one"))
                                         :name '(:text "ws-one")
-                                        :closed '(:closed t)))))))
+                                        :finished '(:finished t)))))))
         (cl-letf (((symbol-function 'agent-repl-host-ref) (lambda (_ws) nil)))
           (agent-repl-verbs--ref "ws-one")
           (should (= agent-repl-test-verbs--merged-pages-read 0)))))))
@@ -4859,7 +4988,7 @@ persp-mode perspective such as \"main\" appears in the registry."
             (agent-repl-test-verbs--merged
              (list (list :workspace (list :workspace '(:id "id-m" :dir "/tmp/ws-one"))
                          :name '(:text "ws-one")
-                         :closed '(:closed t)))))
+                         :finished '(:finished t)))))
         (cl-letf (((symbol-function 'agent-repl-host-ref) (lambda (_ws) nil)))
           (should (equal (agent-repl-verbs--ref "ws-one") '(:id "id-m" :dir "/tmp/ws-one"))))))))
 
@@ -4869,10 +4998,10 @@ persp-mode perspective such as \"main\" appears in the registry."
     (agent-repl-test-verbs--with-registry '("ws-one") '(("ws-one" . "/tmp/ws-one")) "ws-one"
       (let ((agent-repl-roster-view
              (list :repository (list :spaces nil)
-                   :closed (agent-repl-test--closed-rows
+                   :finished (agent-repl-test--finished-rows
                             (list (list :workspace (list :workspace '(:id "id-2" :dir "/other/ws-one"))
                                         :name '(:text "ws-one")
-                                        :closed '(:closed t)))))))
+                                        :finished '(:finished t)))))))
         (should-not (agent-repl-verbs--roster-ref "ws-one"))))))
 
 (ert-deftest agent-repl-verbs-kill-with-an-empty-registry-refuses ()
@@ -4891,38 +5020,39 @@ persp-mode perspective such as \"main\" appears in the registry."
                      '(user-error "No agent-repl workspaces registered")))
       (should (null agent-repl-test-verbs--sent)))))
 
-(ert-deftest agent-repl-verbs-finish-command-asks-as-the-user-at-the-back ()
-  "`SPC TAB M\=' finishes the current workspace: the user\='s ask, at the back
+(ert-deftest agent-repl-verbs-land-command-asks-as-the-user-at-the-back ()
+  "`SPC TAB M\=' lands the current workspace: the user\='s ask, at the back
 of the queue, naming nothing the repository\='s deploy config decides."
   ;; Arrange
   (agent-repl-test-verbs--with nil
     (agent-repl-test-verbs--with-registry '("ws-one") '(("ws-one" . "/tmp/ws-one")) "ws-one"
       ;; Act
       (let ((current-prefix-arg nil))
-        (call-interactively #'agent-repl-finish-workspace))
+        (call-interactively #'agent-repl-land-workspace))
       ;; Assert
       (let ((request (agent-repl-test-verbs--request :finish)))
         (should (equal (plist-get request :requester) '(:arm :user)))
-        (should (equal (plist-get request :placement) '(:arm :back)))))))
+        (should (equal (plist-get request :outcome)
+                       '(:arm :land :value (:placement (:arm :back)))))))))
 
-(ert-deftest agent-repl-verbs-finish-command-ignores-a-prefix ()
-  "`C-u SPC TAB M\=' is the same finish: deploying work while its workspace
+(ert-deftest agent-repl-verbs-land-command-ignores-a-prefix ()
+  "`C-u SPC TAB M\=' is the same landing: deploying work while its workspace
 goes on is an async merge, which Emacs does not offer."
   ;; Arrange
   (agent-repl-test-verbs--with nil
     (agent-repl-test-verbs--with-registry '("ws-one") '(("ws-one" . "/tmp/ws-one")) "ws-one"
       ;; Act
       (let ((current-prefix-arg '(4)))
-        (call-interactively #'agent-repl-finish-workspace))
+        (call-interactively #'agent-repl-land-workspace))
       ;; Assert
-      (should (equal (plist-get (agent-repl-test-verbs--request :finish) :placement)
-                     '(:arm :back))))))
+      (should (equal (plist-get (agent-repl-test-verbs--request :finish) :outcome)
+                     '(:arm :land :value (:placement (:arm :back))))))))
 
-(ert-deftest agent-repl-verbs-finish-with-an-empty-registry-refuses ()
-  "And finish, which shares the same current-perspective default."
+(ert-deftest agent-repl-verbs-land-with-an-empty-registry-refuses ()
+  "And land, which shares the same current-perspective default."
   (agent-repl-test-verbs--with nil
     (agent-repl-test-verbs--with-registry nil nil "main"
-      (should (equal (should-error (agent-repl-finish-workspace) :type 'user-error)
+      (should (equal (should-error (agent-repl-land-workspace) :type 'user-error)
                      '(user-error "No agent-repl workspaces registered")))
       (should (null agent-repl-test-verbs--sent)))))
 
@@ -5797,45 +5927,45 @@ ANSWER is (KEY . VALUE): the callback KEY the fake dispatcher invokes."
 
 (ert-deftest agent-repl-verbs-family-sentence-says-a-repository-lead-stays-open ()
   "The repository_lead refusal says the lead always stays open and how to put it away."
-  (should (equal (agent-repl-verbs-family-sentence "close" :repository-lead nil)
-                 "close refused: this is the repository's lead, which always stays open; fold the repository to put it away")))
+  (should (equal (agent-repl-verbs-family-sentence "finish" :repository-lead nil)
+                 "finish refused: this is the repository's lead, which always stays open; fold the repository to put it away")))
 
 (ert-deftest agent-repl-verbs-family-sentence-names-the-open-children ()
-  "A refusal for open children names each of them, and what to close."
+  "A refusal for open children names each of them, and what to finish."
   (should (equal (agent-repl-verbs-family-sentence
-                  "close" :has-open-children
+                  "finish" :has-open-children
                   '(:parent (:id "p" :dir "/w/parent") :children ((:id "a" :dir "/w/child-a"))))
-                 "close refused: child-a is still open under this workspace; close it first"))
+                 "finish refused: child-a is still open under this workspace; finish it first"))
   (should (equal (agent-repl-verbs-family-sentence
                   "hide" :has-open-children
                   '(:parent (:id "p" :dir "/w/parent")
                     :children ((:id "a" :dir "/w/child-a") (:id "b" :dir ""))))
-                 "hide refused: child-a, b are still open under this workspace; close them first")))
+                 "hide refused: child-a, b are still open under this workspace; finish them first")))
 
 (ert-deftest agent-repl-verbs-family-sentence-names-the-workspaces-landing-into-it ()
   "A refusal for workspaces landing into the parent names them with its children."
   (should (equal (agent-repl-verbs-family-sentence
-                  "close" :has-open-children
+                  "finish" :has-open-children
                   '(:parent (:id "p" :dir "/w/parent") :children ((:id "a" :dir "/w/child-a"))
                     :landing-into ((:id "l" :dir "/w/lander"))))
-                 "close refused: child-a, lander are still open under or landing into this workspace; close them first"))
+                 "finish refused: child-a, lander are still open under or landing into this workspace; finish them first"))
   (should (equal (agent-repl-verbs-family-sentence
                   "merge" :has-open-children
                   '(:parent (:id "p" :dir "/w/parent") :landing-into ((:id "l" :dir "/w/lander"))))
-                 "parent still has open workspaces under or landing into it (lander); resolve and close all of them before a one-shot merge")))
+                 "parent still has open workspaces under or landing into it (lander); resolve and finish all of them before a one-shot merge")))
 
 (ert-deftest agent-repl-verbs-family-sentence-asks-a-merge-to-resolve-the-children-first ()
-  "A merge refused for open children asks them resolved and closed before a one-shot merge."
+  "A merge refused for open children asks them resolved and finished before a one-shot merge."
   (should (equal (agent-repl-verbs-family-sentence
                   "merge" :has-open-children
                   '(:parent (:id "p" :dir "/w/parent") :children ((:id "a" :dir "/w/child-a"))))
-                 "parent still has open child workspaces (child-a); resolve and close all of them before a one-shot merge")))
+                 "parent still has open child workspaces (child-a); resolve and finish all of them before a one-shot merge")))
 
 (ert-deftest agent-repl-verbs-family-sentence-names-the-parent-and-its-state ()
   "A refusal for a parent that is not open says which parent and what to do."
   (dolist (spec '((:backlogged "open refused: its parent parent is backlogged; show the parent first")
-                  (:closed "open refused: its parent parent is closed; reopen the parent first")
-                  (:closing "open refused: its parent parent closes once its queued merge lands")))
+                  (:finished "open refused: its parent parent is finished; reopen the parent first")
+                  (:finishing "open refused: its parent parent finishes once its queued merge lands")))
     (should (equal (agent-repl-verbs-family-sentence
                     "open" :parent-not-open
                     (list :parent '(:id "p" :dir "/w/parent") :state (list :arm (car spec) :value nil)))
@@ -5848,7 +5978,7 @@ ANSWER is (KEY . VALUE): the callback KEY the fake dispatcher invokes."
 
 (ert-deftest agent-repl-verbs-family-sentence-is-nil-for-any-other-arm ()
   "Only the two family refusals are worded here."
-  (should-not (agent-repl-verbs-family-sentence "close" :blocked nil)))
+  (should-not (agent-repl-verbs-family-sentence "finish" :blocked nil)))
 
 (ert-deftest agent-repl-verbs-a-family-refusal-is-said-in-words-at-info ()
   "The refusal reporter records a family refusal at INFO and says it in words."
@@ -5860,21 +5990,21 @@ ANSWER is (KEY . VALUE): the callback KEY the fake dispatcher invokes."
               ((symbol-function 'message) (lambda (fmt &rest args) (setq said (apply #'format fmt args)))))
       ;; Act
       (agent-repl-verbs--on-refusal
-       "ws" "close"
+       "ws" "finish"
        '(:cause (:arm :has-open-children
                  :value (:parent (:id "p" :dir "/w/parent") :children ((:id "a" :dir "/w/child-a")))))))
     ;; Assert
-    (should (equal said "agent-repl: close refused: child-a is still open under this workspace; close it first"))
-    (should (seq-some (lambda (text) (string-prefix-p "elisp.verbs.close-family-refused" text)) infos))
+    (should (equal said "agent-repl: finish refused: child-a is still open under this workspace; finish it first"))
+    (should (seq-some (lambda (text) (string-prefix-p "elisp.verbs.finish-family-refused" text)) infos))
     (should (null warns))))
 
 (ert-deftest agent-repl-verbs-register-words-a-parent-not-open ()
-  "An announcement refused for a closed parent names the parent."
+  "An announcement refused for a finished parent names the parent."
   (should (equal (agent-repl-verbs-register-refusal-sentence
                   "/w/child"
                   '(:cause (:arm :parent-not-open
-                            :value (:parent (:id "p" :dir "/w/parent") :state (:arm :closed :value nil)))))
-                 "register refused: its parent parent is closed; reopen the parent first")))
+                            :value (:parent (:id "p" :dir "/w/parent") :state (:arm :finished :value nil)))))
+                 "register refused: its parent parent is finished; reopen the parent first")))
 
 (ert-deftest agent-repl-verbs-register-words-a-transferring-away ()
   "An announcement refused for a workspace handed to the successor names the
@@ -6234,7 +6364,7 @@ Return a plist of the `:text' read, the `:allowed' value of
               ((symbol-function 'agent-repl--emit-info) #'ignore)
               ((symbol-function 'message) #'ignore))
       (agent-repl-verbs--offer-family-cascade
-       "ws-one" "close" agent-repl-test-verbs--family-fields cascade
+       "ws-one" "finish" agent-repl-test-verbs--family-fields cascade
        (lambda (dir cascade done)
          (push (list dir cascade) verbed)
          (funcall done))
@@ -6255,25 +6385,15 @@ Return a plist of the `:text' read, the `:allowed' value of
   (should (equal (agent-repl-test-verbs--offer nil t)
                  '((("/w/l" t) ("/w/b" t) ("/w/a" t)) 1 0))))
 
-(ert-deftest agent-repl-verbs-close-with-open-children-declined-leaves-the-tab ()
-  "A close refused for open children, with n answered, tears nothing down and says so."
+(ert-deftest agent-repl-verbs-finish-with-open-children-declined-leaves-the-tab ()
+  "A finish refused for open children, with n answered, tears nothing down and says so."
   (agent-repl-test-verbs--with
-      `((:close . (:response (:arm :error :value (:cause (:arm :has-open-children
+      `((:finish . (:response (:arm :error :value (:cause (:arm :has-open-children
                                                           :value ,agent-repl-test-verbs--family-fields))))))
     (cl-letf (((symbol-function 'y-or-n-p) (lambda (_) nil)))
-      (agent-repl-verb-close "ws-one")
+      (agent-repl-verb-finish "ws-one" :delivered)
       (should-not agent-repl-test-verbs--torn-down)
-      (should (agent-repl-test-verbs--messaged-p "close of parent cancelled")))))
-
-(ert-deftest agent-repl-verbs-kill-with-open-children-declined-leaves-the-tab ()
-  "A kill refused for open children, with n answered, tears nothing down and says so."
-  (agent-repl-test-verbs--with
-      `((:kill . (:response (:arm :error :value (:cause (:arm :has-open-children
-                                                         :value ,agent-repl-test-verbs--family-fields))))))
-    (cl-letf (((symbol-function 'y-or-n-p) (lambda (_) nil)))
-      (agent-repl-verb-kill "ws-one")
-      (should-not agent-repl-test-verbs--torn-down)
-      (should (agent-repl-test-verbs--messaged-p "kill of parent cancelled")))))
+      (should (agent-repl-test-verbs--messaged-p "finish of parent cancelled")))))
 
 ;;;; ---- Creations from a zettel chat carry its context ----
 

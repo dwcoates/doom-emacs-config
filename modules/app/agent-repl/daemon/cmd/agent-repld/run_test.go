@@ -2365,7 +2365,7 @@ func TestABootExpectsEveryOpenWorkspacesStreamsBack(t *testing.T) {
 	var rec restarttimingtest.Recorder
 	r := restarttiming.NewReconnects(&rec, restarttiming.NoWindows{}, func() time.Time { return started.Add(2 * time.Second) })
 	db := fakeWorkspaceList{workspaces: []wsm.Workspace{
-		{ID: "open"}, {ID: "backlogged", Backlogged: true}, {ID: "closed", Closed: true},
+		{ID: "open"}, {ID: "backlogged", Backlogged: true}, {ID: "closed", Finished: true},
 	}}
 
 	// Act

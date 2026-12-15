@@ -26,7 +26,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_gather_workspaces.proto.
  */
 export const file_agentrepl_v1_endpoint_gather_workspaces: GenFile = /*@__PURE__*/
-  fileDesc("Ci1hZ2VudHJlcGwvdjEvZW5kcG9pbnRfZ2F0aGVyX3dvcmtzcGFjZXMucHJvdG8SDGFnZW50cmVwbC52MSKuAQoXR2F0aGVyV29ya3NwYWNlc1JlcXVlc3QSKgoGY2FsbGVyGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIUCgx0YXJnZXRfbmFtZXMYAiADKAkSJwoEc2FpZBgDIAEoCzIZLmNvbnZlcnNhdGlvbi52MS5Vc2VyU2FpZBIPCgdhc191c2VyGAQgASgIEhcKD2lkZW1wb3RlbmN5X2tleRgFIAEoCSKUAQoYR2F0aGVyV29ya3NwYWNlc1Jlc3BvbnNlEjgKB3N1Y2Nlc3MYASABKAsyJS5hZ2VudHJlcGwudjEuR2F0aGVyV29ya3NwYWNlc1N1Y2Nlc3NIABI0CgVlcnJvchgCIAEoCzIjLmFnZW50cmVwbC52MS5HYXRoZXJXb3Jrc3BhY2VzRXJyb3JIAEIICgZyZXN1bHQiwQEKF0dhdGhlcldvcmtzcGFjZXNTdWNjZXNzEicKBmdhdGhlchgBIAEoCzIXLmFnZW50cmVwbC52MS5HYXRoZXJSZWYSLAoIYWNjZXB0ZWQYAiADKAsyGi5hZ2VudHJlcGwudjEuR2F0aGVyVGFyZ2V0EjIKB3JlZnVzZWQYAyADKAsyIS5hZ2VudHJlcGwudjEuR2F0aGVyUmVmdXNlZFRhcmdldBIbChNkZWFkbGluZV9hdF91bml4X21zGAQgASgDIvEBChVHYXRoZXJXb3Jrc3BhY2VzRXJyb3ISRQoOdW5rbm93bl9jYWxsZXIYASABKAsyKy5hZ2VudHJlcGwudjEuR2F0aGVyV29ya3NwYWNlc1Vua25vd25DYWxsZXJIABJDCg1jYWxsZXJfY2xvc2VkGAIgASgLMiouYWdlbnRyZXBsLnYxLkdhdGhlcldvcmtzcGFjZXNDYWxsZXJDbG9zZWRIABJDCg1ub25lX2FjY2VwdGVkGAMgASgLMiouYWdlbnRyZXBsLnYxLkdhdGhlcldvcmtzcGFjZXNOb25lQWNjZXB0ZWRIAEIHCgVjYXVzZSIfCh1HYXRoZXJXb3Jrc3BhY2VzVW5rbm93bkNhbGxlciIeChxHYXRoZXJXb3Jrc3BhY2VzQ2FsbGVyQ2xvc2VkIlIKHEdhdGhlcldvcmtzcGFjZXNOb25lQWNjZXB0ZWQSMgoHcmVmdXNlZBgBIAMoCzIhLmFnZW50cmVwbC52MS5HYXRoZXJSZWZ1c2VkVGFyZ2V0QipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_agentrepl_v1_gather, file_conversation_v1_user, file_workspace_v1_workspace]);
+  fileDesc("Ci1hZ2VudHJlcGwvdjEvZW5kcG9pbnRfZ2F0aGVyX3dvcmtzcGFjZXMucHJvdG8SDGFnZW50cmVwbC52MSKuAQoXR2F0aGVyV29ya3NwYWNlc1JlcXVlc3QSKgoGY2FsbGVyGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIUCgx0YXJnZXRfbmFtZXMYAiADKAkSJwoEc2FpZBgDIAEoCzIZLmNvbnZlcnNhdGlvbi52MS5Vc2VyU2FpZBIPCgdhc191c2VyGAQgASgIEhcKD2lkZW1wb3RlbmN5X2tleRgFIAEoCSKUAQoYR2F0aGVyV29ya3NwYWNlc1Jlc3BvbnNlEjgKB3N1Y2Nlc3MYASABKAsyJS5hZ2VudHJlcGwudjEuR2F0aGVyV29ya3NwYWNlc1N1Y2Nlc3NIABI0CgVlcnJvchgCIAEoCzIjLmFnZW50cmVwbC52MS5HYXRoZXJXb3Jrc3BhY2VzRXJyb3JIAEIICgZyZXN1bHQiwQEKF0dhdGhlcldvcmtzcGFjZXNTdWNjZXNzEicKBmdhdGhlchgBIAEoCzIXLmFnZW50cmVwbC52MS5HYXRoZXJSZWYSLAoIYWNjZXB0ZWQYAiADKAsyGi5hZ2VudHJlcGwudjEuR2F0aGVyVGFyZ2V0EjIKB3JlZnVzZWQYAyADKAsyIS5hZ2VudHJlcGwudjEuR2F0aGVyUmVmdXNlZFRhcmdldBIbChNkZWFkbGluZV9hdF91bml4X21zGAQgASgDIvUBChVHYXRoZXJXb3Jrc3BhY2VzRXJyb3ISRQoOdW5rbm93bl9jYWxsZXIYASABKAsyKy5hZ2VudHJlcGwudjEuR2F0aGVyV29ya3NwYWNlc1Vua25vd25DYWxsZXJIABJHCg9jYWxsZXJfZmluaXNoZWQYAiABKAsyLC5hZ2VudHJlcGwudjEuR2F0aGVyV29ya3NwYWNlc0NhbGxlckZpbmlzaGVkSAASQwoNbm9uZV9hY2NlcHRlZBgDIAEoCzIqLmFnZW50cmVwbC52MS5HYXRoZXJXb3Jrc3BhY2VzTm9uZUFjY2VwdGVkSABCBwoFY2F1c2UiHwodR2F0aGVyV29ya3NwYWNlc1Vua25vd25DYWxsZXIiIAoeR2F0aGVyV29ya3NwYWNlc0NhbGxlckZpbmlzaGVkIlIKHEdhdGhlcldvcmtzcGFjZXNOb25lQWNjZXB0ZWQSMgoHcmVmdXNlZBgBIAMoCzIhLmFnZW50cmVwbC52MS5HYXRoZXJSZWZ1c2VkVGFyZ2V0QipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_agentrepl_v1_gather, file_conversation_v1_user, file_workspace_v1_workspace]);
 
 /**
  * @generated from message agentrepl.v1.GatherWorkspacesRequest
@@ -174,12 +174,12 @@ export type GatherWorkspacesError = Message<"agentrepl.v1.GatherWorkspacesError"
     case: "unknownCaller";
   } | {
     /**
-     * The caller is closed: it runs no agent to tell.
+     * The caller is finished: it runs no agent to tell.
      *
-     * @generated from field: agentrepl.v1.GatherWorkspacesCallerClosed caller_closed = 2;
+     * @generated from field: agentrepl.v1.GatherWorkspacesCallerFinished caller_finished = 2;
      */
-    value: GatherWorkspacesCallerClosed;
-    case: "callerClosed";
+    value: GatherWorkspacesCallerFinished;
+    case: "callerFinished";
   } | {
     /**
      * Every target was refused, so no gather was made.
@@ -214,18 +214,18 @@ export const GatherWorkspacesUnknownCallerSchema: GenMessage<GatherWorkspacesUnk
   messageDesc(file_agentrepl_v1_endpoint_gather_workspaces, 4);
 
 /**
- * The caller is closed. No fields.
+ * The caller is finished. No fields.
  *
- * @generated from message agentrepl.v1.GatherWorkspacesCallerClosed
+ * @generated from message agentrepl.v1.GatherWorkspacesCallerFinished
  */
-export type GatherWorkspacesCallerClosed = Message<"agentrepl.v1.GatherWorkspacesCallerClosed"> & {
+export type GatherWorkspacesCallerFinished = Message<"agentrepl.v1.GatherWorkspacesCallerFinished"> & {
 };
 
 /**
- * Describes the message agentrepl.v1.GatherWorkspacesCallerClosed.
- * Use `create(GatherWorkspacesCallerClosedSchema)` to create a new message.
+ * Describes the message agentrepl.v1.GatherWorkspacesCallerFinished.
+ * Use `create(GatherWorkspacesCallerFinishedSchema)` to create a new message.
  */
-export const GatherWorkspacesCallerClosedSchema: GenMessage<GatherWorkspacesCallerClosed> = /*@__PURE__*/
+export const GatherWorkspacesCallerFinishedSchema: GenMessage<GatherWorkspacesCallerFinished> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_gather_workspaces, 5);
 
 /**

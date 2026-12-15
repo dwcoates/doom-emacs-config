@@ -80,7 +80,7 @@ func TestFindPullRequestOwnerAnswersWhatTheUrlNames(t *testing.T) {
 			if owned.GetWorkspace().GetId() != tt.wantID || owned.GetWorkspace().GetDir() != ref.GetDir() {
 				t.Fatalf("owner = %v, want %s at %s", owned.GetWorkspace(), tt.wantID, ref.GetDir())
 			}
-			if (owned.GetClosed() != nil) != tt.wantClosed || (owned.GetOpen() != nil) == tt.wantClosed {
+			if (owned.GetFinished() != nil) != tt.wantClosed || (owned.GetOpen() != nil) == tt.wantClosed {
 				t.Fatalf("standing = %v, want closed %v", owned, tt.wantClosed)
 			}
 		})

@@ -1,7 +1,6 @@
 // endpoint_forget_repository.proto — ForgetRepository: agent-repl stops
 // knowing a repository. SIDEBAR section. It is the undo for
-// RegisterRepository, and it is to a repository what ForgetWorkspace is to
-// one workspace:
+// RegisterRepository:
 //
 //   - Every session of every workspace registered under the repository is
 //     stood down (its shim and its agents), open workspaces included.
@@ -15,9 +14,10 @@
 //     editor and the webapp drop the rows when the roster that no longer
 //     holds them arrives.
 //
-// A forget of an OPEN workspace is allowed here, unlike ForgetWorkspace's,
-// because the caller is discarding the whole repository: there is no other
-// workspace of it left for the discarded state to matter to.
+// A forget of an OPEN workspace is allowed here, unlike any other end of a
+// workspace (FinishWorkspace), because the caller is discarding the whole
+// repository: there is no other workspace of it left for the discarded state to
+// matter to.
 //
 // A MERGE IS NEVER FORGOTTEN UNDER ITS DRIVER. A repository with a merge
 // running or waiting on its queue is refused before any session is stood

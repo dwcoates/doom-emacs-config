@@ -1225,7 +1225,7 @@ func TestForwardStatesNoReplacementWhenARereadConfirmsTheSameRef(t *testing.T) {
 // workspaces stream ROSTER.
 func firstPush(roster *frontendv1.WorkspaceRoster) *frontendv1.RosterPush {
 	return &frontendv1.RosterPush{Revision: 1, Workspaces: roster,
-		RecentlyMerged: &frontendv1.RosterMergedSection{}, Closed: &frontendv1.RosterClosedRows{}}
+		RecentlyMerged: &frontendv1.RosterMergedSection{}, Finished: &frontendv1.RosterFinishedRows{}}
 }
 
 func TestWorkspaceRefInRosterReadsEveryStreamOfTheFirstPush(t *testing.T) {
@@ -1244,7 +1244,7 @@ func TestWorkspaceRefInRosterReadsEveryStreamOfTheFirstPush(t *testing.T) {
 			out.Workspaces.Backlog.BacklogRows.Rows = []*frontendv1.RosterBacklogRow{{Row: backlog}}
 		}
 		if closed != nil {
-			out.Closed.Rows = []*frontendv1.RosterClosedRow{{Row: closed}}
+			out.Finished.Rows = []*frontendv1.RosterFinishedRow{{Row: closed}}
 		}
 		return out
 	}

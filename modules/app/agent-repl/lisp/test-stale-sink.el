@@ -22,7 +22,7 @@
   "The ref the daemon named the workspace by.")
 
 (defun agent-repl-test-stale-sink--standing (arm)
-  "A daemon answer whose workspace stands ARM, `:open' or `:closed'."
+  "A daemon answer whose workspace stands ARM, `:open' or `:finished'."
   (list :response (list :arm :success :value (list :status (list :standing (list :arm arm :value nil))))))
 
 (defmacro agent-repl-test-stale-sink--with (&rest body)
@@ -32,7 +32,7 @@
          (agent-repl-test-stale-sink--asked nil)
          (agent-repl-test-stale-sink--records nil)
          (agent-repl-test-stale-sink--warnings nil)
-         (agent-repl-test-stale-sink--answer (agent-repl-test-stale-sink--standing :closed))
+         (agent-repl-test-stale-sink--answer (agent-repl-test-stale-sink--standing :finished))
          (agent-repl-test-stale-sink--link 'conn))
      (cl-letf (((symbol-function 'agent-repl-link-live) (lambda () agent-repl-test-stale-sink--link))
                ((symbol-function 'agent-repl--ws-get)

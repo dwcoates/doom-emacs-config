@@ -85,7 +85,7 @@ Redraws are recorded in `reloads'; centering pads to the width as Doom's does."
   "The shortcuts are the five agent-repl ones, Add a project first."
   (should (equal (mapcar #'car agent-repl-splash-menu-sections)
                  '("Add a project" "New project workspace" "Open workspace"
-                   "Re-open a closed workspace" "Help"))))
+                   "Re-open a finished workspace" "Help"))))
 
 (ert-deftest agent-repl-test-splash-menu-actions-are-commands ()
   "Every shortcut runs an interactive command, the one its label names."

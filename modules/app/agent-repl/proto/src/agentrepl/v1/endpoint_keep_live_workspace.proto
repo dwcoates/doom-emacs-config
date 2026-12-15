@@ -160,8 +160,8 @@ message KeepLiveWorkspaceError {
     KeepLiveWorkspaceTransferringAway transferring_away = 3;
     // A joining daemon has not finished adopting this workspace yet.
     KeepLiveWorkspaceNotYetAdopted not_yet_adopted = 4;
-    // The workspace is closed.
-    KeepLiveWorkspaceClosed closed = 5;
+    // The workspace is finished.
+    KeepLiveWorkspaceFinished finished = 5;
     // The workspace stands at its cold gate.
     KeepLiveWorkspaceColdGated cold_gated = 6;
     // The cache keeper owes the workspace no keep-alive.
@@ -203,9 +203,9 @@ message KeepLiveWorkspaceNotYetAdopted {
   optional string address = 1;
 }
 
-// A closed workspace gets its one last keep-alive from the cache keeper and
-// then lapses; the verb sends it none.
-message KeepLiveWorkspaceClosed {}
+// A finished workspace runs no session: its finish stopped it, so there is no
+// cache to keep warm.
+message KeepLiveWorkspaceFinished {}
 
 // The workspace stands at its cold gate, which the verb never pays: the
 // caller passes the gate explicitly (PassColdGate or the gate card) first.

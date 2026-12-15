@@ -261,7 +261,7 @@ func findQueryOf(req *agentreplv1.FindWorkspacesRequest) workspacefind.Query {
 		switch req.GetStanding().GetStanding().(type) {
 		case *agentreplv1.FindWorkspacesStanding_Open:
 			q.Standing = workspacefind.OpenStanding
-		case *agentreplv1.FindWorkspacesStanding_Closed:
+		case *agentreplv1.FindWorkspacesStanding_Finished:
 			q.Standing = workspacefind.ClosedStanding
 		case *agentreplv1.FindWorkspacesStanding_Landed:
 			q.Standing = workspacefind.LandedStanding
@@ -307,13 +307,13 @@ func foundWorkspaceOf(f workspacefind.Found, byID map[wsm.WorkspaceID]wsm.Worksp
 	switch {
 	case ws.MergedAt != nil:
 		standing.Standing = &agentreplv1.FoundWorkspaceStanding_Landed{Landed: &agentreplv1.FoundWorkspaceStandingLanded{LandedAtMs: ws.MergedAt.UnixMilli()}}
-	case ws.Closed:
-		closed := &agentreplv1.FoundWorkspaceStandingClosed{How: closedHowOf(ws, byID, folds)}
-		if ws.Closure != nil {
-			at := ws.Closure.At.UnixMilli()
-			closed.ClosedAtMs = &at
+	case ws.Finished:
+		finished := &agentreplv1.FoundWorkspaceStandingFinished{Outcome: finishOutcomeOf(ws, byID, folds)}
+		if ws.Finish != nil {
+			at := ws.Finish.At.UnixMilli()
+			finished.FinishedAtMs = &at
 		}
-		standing.Standing = &agentreplv1.FoundWorkspaceStanding_Closed{Closed: closed}
+		standing.Standing = &agentreplv1.FoundWorkspaceStanding_Finished{Finished: finished}
 	default:
 		standing.Standing = &agentreplv1.FoundWorkspaceStanding_Open{Open: &agentreplv1.FoundWorkspaceStandingOpen{}}
 	}
@@ -352,40 +352,39 @@ func foundWorkspaceOf(f workspacefind.Found, byID map[wsm.WorkspaceID]wsm.Worksp
 	}
 }
 
-// closedHowOf renders how closed workspace WS ended: folded when FOLDS names
-// it (naming the child it went into by its record in BYID, when the listing
-// still holds it), else by the kind its close recorded.
-func closedHowOf(ws wsm.Workspace, byID map[wsm.WorkspaceID]wsm.Workspace, folds map[wsm.WorkspaceID]wsm.WorkspaceID) *agentreplv1.FoundWorkspaceClosedHow {
-	how := &agentreplv1.FoundWorkspaceClosedHow{}
+// finishOutcomeOf renders how finished workspace WS's work ended: folded when
+// FOLDS names it (naming the child it went into by its record in BYID, when
+// the listing still holds it), else by the outcome its finish recorded; nil
+// for a finish recorded before outcomes were.
+func finishOutcomeOf(ws wsm.Workspace, byID map[wsm.WorkspaceID]wsm.Workspace, folds map[wsm.WorkspaceID]wsm.WorkspaceID) *agentreplv1.FoundWorkspaceFinishOutcome {
+	out := &agentreplv1.FoundWorkspaceFinishOutcome{}
 	if into, folded := folds[ws.ID]; folded {
-		arm := &agentreplv1.FoundWorkspaceClosedHowFolded{}
+		arm := &agentreplv1.FoundWorkspaceFinishOutcomeFolded{}
 		// A FOLD RECORDS ITS SURVIVOR BY ID ALONE (no foreign key), so a
 		// survivor the listing no longer holds is answered as none.
 		if record, ok := byID[into]; ok {
 			arm.Into = record.Ref()
 		}
-		how.How = &agentreplv1.FoundWorkspaceClosedHow_Folded{Folded: arm}
-		return how
+		out.Outcome = &agentreplv1.FoundWorkspaceFinishOutcome_Folded{Folded: arm}
+		return out
 	}
-	kind := wsm.HowUnrecorded
-	if ws.Closure != nil {
-		kind = ws.Closure.How
+	kind := wsm.OutcomeUnrecorded
+	if ws.Finish != nil {
+		kind = ws.Finish.Outcome
 	}
 	switch kind {
-	case wsm.HowClosed:
-		how.How = &agentreplv1.FoundWorkspaceClosedHow_Closed{Closed: &agentreplv1.FoundWorkspaceClosedHowClosed{}}
-	case wsm.HowKilled:
-		how.How = &agentreplv1.FoundWorkspaceClosedHow_Killed{Killed: &agentreplv1.FoundWorkspaceClosedHowKilled{}}
-	case wsm.HowNuked:
-		// A NUKE CLOSES THE RECORD BEFORE ITS TEARDOWN and forgets it after,
-		// so a find made meanwhile, or after a teardown that failed, finds it.
-		how.How = &agentreplv1.FoundWorkspaceClosedHow_Nuked{Nuked: &agentreplv1.FoundWorkspaceClosedHowNuked{}}
-	case wsm.HowUnrecorded:
-		how.How = &agentreplv1.FoundWorkspaceClosedHow_Unrecorded{Unrecorded: &agentreplv1.FoundWorkspaceClosedHowUnrecorded{}}
+	case wsm.OutcomeDelivered:
+		out.Outcome = &agentreplv1.FoundWorkspaceFinishOutcome_Delivered{Delivered: &agentreplv1.FoundWorkspaceFinishOutcomeDelivered{}}
+	case wsm.OutcomeAbandoned:
+		out.Outcome = &agentreplv1.FoundWorkspaceFinishOutcome_Abandoned{Abandoned: &agentreplv1.FoundWorkspaceFinishOutcomeAbandoned{}}
+	case wsm.OutcomeUnrecorded:
+		return nil
 	default:
-		panic(fmt.Sprintf("server: workspace %s is registered closed as %s, which no registered workspace can be", ws.ID, kind))
+		// A LANDED FINISH IS ANSWERED AS LANDED (FoundWorkspaceStandingLanded):
+		// its merge stamps merged_at before the finish is recorded.
+		panic(fmt.Sprintf("server: workspace %s is finished as %s with no landing recorded, which no finish writes", ws.ID, kind))
 	}
-	return how
+	return out
 }
 
 // foundRosterOf renders how the roster draws a found workspace, nil when it

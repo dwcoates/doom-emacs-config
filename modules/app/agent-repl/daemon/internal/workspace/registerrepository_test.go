@@ -509,7 +509,7 @@ func TestRegisterRepositoryMintsTheRepositoryThroughItsMainWorktreesRegistration
 	if len(f.db.registered) != 1 || f.db.registerDir != dir || f.db.registered[0].RepoDir != dir {
 		t.Fatalf("registrations = %+v at %q, want the main worktree's own alone", f.db.registered, f.db.registerDir)
 	}
-	if registered.Workspace.Repo != registered.Repository.ID || registered.Workspace.Closed {
+	if registered.Workspace.Repo != registered.Repository.ID || registered.Workspace.Finished {
 		t.Fatalf("answer = %+v, want the open main worktree under the minted repository", registered)
 	}
 }

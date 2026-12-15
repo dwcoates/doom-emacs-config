@@ -909,7 +909,7 @@ func TestAHeldCreatesRequesterIsToldOnlyWhileOpen(t *testing.T) {
 			name: "a closed requester is not told",
 			arrange: func(f *fixture, requester ids.WorkspaceID) {
 				ws := f.db.workspaces[requester]
-				ws.Closed = true
+				ws.Finished = true
 				f.db.workspaces[requester] = ws
 			},
 			level: dlog.LevelInfo, said: saidNotTold,

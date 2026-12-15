@@ -123,11 +123,12 @@ func insertLead(ctx context.Context, tx *sql.Tx, repo RepoID, kind SpaceKind, na
 	return id, err
 }
 
-// closeLead ends the space ID leads by closing its lead inside TX, with the
-// one close write every workspace's close takes (markClosedInTx), as the
-// daemon's own close.
+// closeLead ends the space ID leads by finishing its lead inside TX, with the
+// one finish write every workspace's finish takes (markFinishedInTx), as the
+// daemon's own finish. A lead's work is its space's, which ended with nothing
+// of its own to land: it is delivered.
 func closeLead(ctx context.Context, tx *sql.Tx, id WorkspaceID, at time.Time) error {
-	_, err := markClosedInTx(ctx, tx, id, Closure{At: at, By: CloseByDaemon})
+	_, err := markFinishedInTx(ctx, tx, id, Finish{At: at, By: FinishByDaemon, Outcome: OutcomeDelivered})
 	return err
 }
 

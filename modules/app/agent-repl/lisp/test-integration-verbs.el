@@ -11,8 +11,8 @@
 ;; legitimately assert is the REQUEST it sent and the editor-state update it
 ;; made, never a git effect.
 ;;
-;; Vocabulary note (doom-speak realigned to the contract): doom's old "kill"
-;; is CLOSE, doom's old "nuke" is KILL, and NUKE destroys data.
+;; Vocabulary note (the contract's): FINISH is the only way a workspace
+;; ends (landed, delivered or abandoned), and KILL ends its session alone.
 
 ;;; Code:
 
@@ -24,11 +24,10 @@
       nil t)
 
 ;; Production names this suite depends on (verbs.el, §9; host.el, §7).
-(declare-function agent-repl-verb-close "verbs")
 (declare-function agent-repl-verb-kill "verbs")
-(declare-function agent-repl-verb-nuke "verbs")
 (declare-function agent-repl-verb-open "verbs")
 (declare-function agent-repl-verb-finish "verbs")
+(declare-function agent-repl-verb-land "verbs")
 (declare-function agent-repl-verb-restart "verbs")
 (declare-function agent-repl-verb-create "verbs")
 (declare-function agent-repl-verb-set-priority "verbs")
@@ -174,63 +173,77 @@ them."
 
 ;;;; ---- Per-verb requests ----
 
-(ert-deftest agent-repl-itest-verbs-close-echoes-the-ref ()
-  "CloseWorkspace sends the workspace's ref, echoed verbatim.
-Close is a VIEW act: fast ack, tab gone, the daemon-to-shim session
-UNTOUCHED."
+(ert-deftest agent-repl-itest-verbs-finish-delivered-sends-the-ref-and-the-outcome ()
+  "A delivered finish sends the workspace's ref, echoed verbatim, and its outcome.
+The finish does not stand: a blocked one is answered at once."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon
     (agent-repl-itest-verbs--with-workspace daemon ref
       ;; Act.
-      (agent-repl-verb-close agent-repl-itest-verbs--ws)
-      (agent-repl-itest--await-call daemon "CloseWorkspace")
+      (agent-repl-verb-finish agent-repl-itest-verbs--ws :delivered)
+      (agent-repl-itest--await-call daemon "FinishWorkspace")
       ;; Assert.
-      (should (equal (agent-repl-itest--body-field
-                      (agent-repl-itest-verbs--body daemon "CloseWorkspace")
-                      'workspace 'id)
-                     (plist-get ref :id))))))
+      (let ((body (agent-repl-itest-verbs--body daemon "FinishWorkspace")))
+        (should (equal (agent-repl-itest--body-field body 'workspace 'id)
+                       (plist-get ref :id)))
+        (should (assq 'delivered body))
+        (should-not (assq 'land body))))))
 
-(ert-deftest agent-repl-itest-verbs-close-success-tears-the-tab-down ()
-  "A Close success removes the tab; the roster's reconciliation agrees.
+(ert-deftest agent-repl-itest-verbs-finish-abandoned-sends-the-abandoned-outcome ()
+  "An abandoned finish sends the `abandoned' arm and no other."
+  ;; Arrange.
+  (agent-repl-itest--with-fake-daemon daemon
+    (agent-repl-itest-verbs--with-workspace daemon ref
+      (ignore ref)
+      ;; Act.
+      (agent-repl-verb-finish agent-repl-itest-verbs--ws :abandoned)
+      (agent-repl-itest--await-call daemon "FinishWorkspace")
+      ;; Assert.
+      (let ((body (agent-repl-itest-verbs--body daemon "FinishWorkspace")))
+        (should (assq 'abandoned body))
+        (should-not (assq 'delivered body))))))
+
+(ert-deftest agent-repl-itest-verbs-finish-success-tears-the-tab-down ()
+  "A finish answered `finished' removes the tab; the roster's reconciliation agrees.
 Teardown is idempotent against the roster push that follows."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon
     (agent-repl-itest-verbs--with-workspace daemon ref
       (ignore ref)
       ;; Act.
-      (agent-repl-verb-close agent-repl-itest-verbs--ws)
-      (agent-repl-itest--await-call daemon "CloseWorkspace")
+      (agent-repl-verb-finish agent-repl-itest-verbs--ws :delivered)
+      (agent-repl-itest--await-call daemon "FinishWorkspace")
       ;; Assert: LIVENESS is what a torn-down tab loses.  `--ws-del'
       ;; TOMBSTONES the entry by design — the identity record survives so
       ;; reverse-lookups and the revival picker still resolve it — so
       ;; `--ws-known-p' stays true and says nothing about the tab.
       (agent-repl-itest--wait-until
        (lambda () (not (agent-repl--ws-live-p agent-repl-itest-verbs--ws)))
-       nil "the closed workspace's tab to go away")
+       nil "the finished workspace's tab to go away")
       (should-not (agent-repl--ws-live-p agent-repl-itest-verbs--ws)))))
 
-(ert-deftest agent-repl-itest-verbs-close-blocked-keeps-the-tab ()
-  "A `blocked' close keeps the tab and raises NO dialog.
+(ert-deftest agent-repl-itest-verbs-finish-blocked-keeps-the-tab ()
+  "A `blocked' finish keeps the tab and raises NO dialog.
 The refusal manifests in the WEBAPP FOOTER with daemon-composed reasons;
-the response carries only the blocked cause arm.  Close REQUIRES QUIET —
+the response carries only the blocked cause arm.  A finish REQUIRES QUIET —
 undelivered user intent may never be silently discarded."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon
-    (agent-repl-itest--script daemon "CloseWorkspace"
+    (agent-repl-itest--script daemon "FinishWorkspace"
                               '((error . ((blocked . ())))))
     (agent-repl-itest-verbs--with-workspace daemon ref
       (ignore ref)
       ;; Act.
-      (agent-repl-verb-close agent-repl-itest-verbs--ws)
-      (agent-repl-itest--await-call daemon "CloseWorkspace")
+      (agent-repl-verb-finish agent-repl-itest-verbs--ws :delivered)
+      (agent-repl-itest--await-call daemon "FinishWorkspace")
       ;; Assert: the workspace survives, and the fact is logged rather than
       ;; put in front of the user as an Emacs dialog.
-      (agent-repl-itest--await-log daemon "elisp.verbs.close-blocked" "info")
+      (agent-repl-itest--await-log daemon "elisp.verbs.finish-blocked" "info")
       (should (agent-repl--ws-live-p agent-repl-itest-verbs--ws)))))
 
 (ert-deftest agent-repl-itest-verbs-kill-echoes-the-ref ()
   "KillWorkspace sends the ref; it never blocks and never warns.
-The big red button: forced session death, worktree and branch survive."
+The big red button: forced session death; the workspace stays open."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon
     (agent-repl-itest-verbs--with-workspace daemon ref
@@ -243,24 +256,9 @@ The big red button: forced session death, worktree and branch survive."
                       'workspace 'id)
                      (plist-get ref :id))))))
 
-(ert-deftest agent-repl-itest-verbs-nuke-echoes-the-ref ()
-  "NukeWorkspace sends the ref; the daemon kills first, then destroys data.
-A nuked row LEAVES the roster entirely rather than going closed (E5)."
-  ;; Arrange.
-  (agent-repl-itest--with-fake-daemon daemon
-    (agent-repl-itest-verbs--with-workspace daemon ref
-      ;; Act.
-      (agent-repl-verb-nuke agent-repl-itest-verbs--ws)
-      (agent-repl-itest--await-call daemon "NukeWorkspace")
-      ;; Assert.
-      (should (equal (agent-repl-itest--body-field
-                      (agent-repl-itest-verbs--body daemon "NukeWorkspace")
-                      'workspace 'id)
-                     (plist-get ref :id))))))
-
 (ert-deftest agent-repl-itest-verbs-open-echoes-a-closed-rows-ref ()
   "OpenWorkspace just opens; any revival happens under the hood.
-Its ref comes from a CLOSED roster row, which is the only place Emacs can
+Its ref comes from a FINISHED roster row, which is the only place Emacs can
 learn about a workspace it has no tab for."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon
@@ -274,15 +272,15 @@ learn about a workspace it has no tab for."
                       'workspace 'id)
                      (plist-get ref :id))))))
 
-(ert-deftest agent-repl-itest-verbs-finish-enqueues-and-keeps-no-state ()
-  "FinishWorkspace success means ENQUEUED, and Emacs keeps no deploy state.
+(ert-deftest agent-repl-itest-verbs-land-enqueues-and-keeps-no-state ()
+  "A landing\='s FinishWorkspace success means ENQUEUED, and Emacs keeps no deploy state.
 The deploy's whole life from there is the webapp feed's bubble and the
 roster/footer; Emacs's durable merged memory was REMOVED."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon
     (agent-repl-itest-verbs--with-workspace daemon ref
       ;; Act.
-      (agent-repl-verb-finish agent-repl-itest-verbs--ws)
+      (agent-repl-verb-land agent-repl-itest-verbs--ws)
       (agent-repl-itest--await-call daemon "FinishWorkspace")
       ;; Assert: the request carried the ref, and the tab is untouched — a
       ;; merged tab is neither hidden nor greyed by Emacs.
@@ -676,11 +674,11 @@ daemon could not be reached."
     (agent-repl-itest-verbs--with-workspace daemon ref
       (ignore ref)
       ;; Act.
-      (agent-repl-verb-finish agent-repl-itest-verbs--ws)
+      (agent-repl-verb-land agent-repl-itest-verbs--ws)
       (agent-repl-itest--await-call daemon "FinishWorkspace")
       ;; Assert.
-      (agent-repl-itest--await-log daemon "elisp.verbs.finish-refused" "warn")
-      (should (agent-repl-itest--logged-p daemon "elisp.verbs.finish-refused" "warn")))))
+      (agent-repl-itest--await-log daemon "elisp.verbs.land-refused" "warn")
+      (should (agent-repl-itest--logged-p daemon "elisp.verbs.land-refused" "warn")))))
 
 (ert-deftest agent-repl-itest-verbs-transport-failure-logs-an-error ()
   "A verb whose daemon has gone away logs an ERROR, loudly.
@@ -692,17 +690,17 @@ loudly — no staleness machinery softens it."
       (ignore ref)
       (agent-repl-itest--stop-daemon daemon t)
       ;; Act.
-      (ignore-errors (agent-repl-verb-finish agent-repl-itest-verbs--ws))
+      (ignore-errors (agent-repl-verb-land agent-repl-itest-verbs--ws))
       ;; Assert.
       (agent-repl-itest--wait-until
        (lambda () (agent-repl-itest--logged-p daemon "elisp.verbs.transport-failure" "error"))
        nil "the transport-failure log line")
       (should (agent-repl-itest--logged-p daemon "elisp.verbs.transport-failure" "error")))))
 
-;;;; ---- Close then kill on a workspace with a live panel ----
+;;;; ---- Finish then kill on a workspace with a live panel ----
 
-(ert-deftest agent-repl-itest-verbs-close-then-kill-both-reach-the-daemon ()
-  "Close and kill run back to back over a live panel, and both are sent."
+(ert-deftest agent-repl-itest-verbs-finish-then-kill-both-reach-the-daemon ()
+  "Finish and kill run back to back over a live panel, and both are sent."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon
     (agent-repl-itest-verbs--with-workspace daemon ref
@@ -712,16 +710,16 @@ loudly — no staleness machinery softens it."
             (progn
               (agent-repl--ws-put agent-repl-itest-verbs--ws :input-buffer panel)
               ;; Act.
-              (agent-repl-verb-close agent-repl-itest-verbs--ws)
+              (agent-repl-verb-finish agent-repl-itest-verbs--ws :delivered)
               (agent-repl-verb-kill agent-repl-itest-verbs--ws)
               ;; Assert.
-              (agent-repl-itest--await-call daemon "CloseWorkspace")
+              (agent-repl-itest--await-call daemon "FinishWorkspace")
               (agent-repl-itest--await-call daemon "KillWorkspace"))
           (agent-repl--ws-put agent-repl-itest-verbs--ws :input-buffer nil)
           (when (buffer-live-p panel) (kill-buffer panel)))))))
 
-(ert-deftest agent-repl-itest-verbs-close-then-kill-leaves-the-tab-torn-down-and-emacs-answering ()
-  "After close then kill over a live panel the tab is gone and the editor still answers.
+(ert-deftest agent-repl-itest-verbs-finish-then-kill-leaves-the-tab-torn-down-and-emacs-answering ()
+  "After finish then kill over a live panel the tab is gone and the editor still answers.
 The recursion this pins -- a teardown re-entering a sentinel that kills
 the buffer that ran it -- shows only as a command loop that stops, so the
 test finishing, and a fresh round trip being served, is the assertion."
@@ -734,24 +732,24 @@ test finishing, and a fresh round trip being served, is the assertion."
             (progn
               (agent-repl--ws-put agent-repl-itest-verbs--ws :input-buffer panel)
               ;; Act.
-              (agent-repl-verb-close agent-repl-itest-verbs--ws)
+              (agent-repl-verb-finish agent-repl-itest-verbs--ws :delivered)
               (agent-repl-verb-kill agent-repl-itest-verbs--ws)
               (agent-repl-itest--await-call daemon "KillWorkspace")
               (agent-repl-itest--wait-until
                (lambda () (not (agent-repl--ws-live-p agent-repl-itest-verbs--ws)))
-               nil "the tab to go away after close then kill")
+               nil "the tab to go away after finish then kill")
               ;; Assert: the wait above was served by the live command loop.
               (should-not (agent-repl--ws-live-p agent-repl-itest-verbs--ws)))
           (agent-repl--ws-put agent-repl-itest-verbs--ws :input-buffer nil)
           (when (buffer-live-p panel) (kill-buffer panel)))))))
 
-;;;; ---- Kill/Nuke success: tear the tab down (audit finding 69) ----
+;;;; ---- Kill success: the workspace stays open ----
 
-(ert-deftest agent-repl-itest-verbs-kill-success-tears-the-tab-down ()
-  "A Kill success removes the tab, exactly like Close.
-Pins fanout \"Kill/Nuke success -> tear the tab down\" (elisp-fanout.md
-§9): a stuck tab after a successful forced kill would strand the user on
-a session the daemon has already torn down."
+(ert-deftest agent-repl-itest-verbs-kill-success-keeps-the-tab ()
+  "A Kill success leaves the tab standing: a kill ends the SESSION only.
+The workspace stays open and its next prompt resumes the session, so
+tearing its tab down would strand the user off a workspace that is still
+theirs."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon
     (agent-repl-itest-verbs--with-workspace daemon ref
@@ -759,37 +757,10 @@ a session the daemon has already torn down."
       ;; Act.
       (agent-repl-verb-kill agent-repl-itest-verbs--ws)
       (agent-repl-itest--await-call daemon "KillWorkspace")
-      ;; Assert: "Kill/Nuke success -> tear the tab down" (elisp-fanout.md §9).
-      ;; LIVENESS is what a torn-down tab loses, exactly as the Close case
-      ;; pins: `--ws-del' TOMBSTONES the entry so reverse-lookups and the
-      ;; revival picker still resolve it, which leaves `--ws-known-p' true
-      ;; and saying nothing about the tab.
-      (agent-repl-itest--wait-until
-       (lambda () (not (agent-repl--ws-live-p agent-repl-itest-verbs--ws)))
-       nil "the killed workspace's tab to go away")
-      (should-not (agent-repl--ws-live-p agent-repl-itest-verbs--ws)))))
-
-(ert-deftest agent-repl-itest-verbs-nuke-success-tears-the-tab-down ()
-  "A Nuke success removes the tab, exactly like Close and Kill.
-Pins fanout \"Kill/Nuke success -> tear the tab down\" (elisp-fanout.md
-§9): a nuked workspace whose tab lingers would let the user act on a
-worktree and branch that are already deleted."
-  ;; Arrange.
-  (agent-repl-itest--with-fake-daemon daemon
-    (agent-repl-itest-verbs--with-workspace daemon ref
-      (ignore ref)
-      ;; Act.
-      (agent-repl-verb-nuke agent-repl-itest-verbs--ws)
-      (agent-repl-itest--await-call daemon "NukeWorkspace")
-      ;; Assert: "Kill/Nuke success -> tear the tab down" (elisp-fanout.md §9).
-      ;; LIVENESS is what a torn-down tab loses, exactly as the Close case
-      ;; pins: `--ws-del' TOMBSTONES the entry so reverse-lookups and the
-      ;; revival picker still resolve it, which leaves `--ws-known-p' true
-      ;; and saying nothing about the tab.
-      (agent-repl-itest--wait-until
-       (lambda () (not (agent-repl--ws-live-p agent-repl-itest-verbs--ws)))
-       nil "the nuked workspace's tab to go away")
-      (should-not (agent-repl--ws-live-p agent-repl-itest-verbs--ws)))))
+      ;; Assert: the success is recorded, and it is ordered after any
+      ;; teardown the answer would have run, so the tab is still standing.
+      (agent-repl-itest--await-log daemon "elisp.verbs.kill-done" "info")
+      (should (agent-repl--ws-live-p agent-repl-itest-verbs--ws)))))
 
 ;;;; ---- Success messages (audit finding 70) ----
 
@@ -817,8 +788,8 @@ announced a restart still under way."
            nil "the restart's done record")
           (should (cl-some (lambda (m) (string-match-p "elisp\\.verbs\\.restart-done" m)) messages)))))))
 
-(ert-deftest agent-repl-itest-verbs-finish-success-messages-deploy-enqueued ()
-  "A Finish success reports itself as exactly \"deploy enqueued\".
+(ert-deftest agent-repl-itest-verbs-land-success-messages-deploy-enqueued ()
+  "A landing\='s success reports itself as exactly \"deploy enqueued\".
 Emacs holds no deploy state, so this message is the whole of what the
 user learns from the ack."
   ;; Arrange.
@@ -831,7 +802,7 @@ user learns from the ack."
                      (push (apply #'format fmt args) messages)
                      nil)))
           ;; Act.
-          (agent-repl-verb-finish agent-repl-itest-verbs--ws)
+          (agent-repl-verb-land agent-repl-itest-verbs--ws)
           (agent-repl-itest--await-call daemon "FinishWorkspace")
           ;; Assert: "Finish success -> `message \"deploy enqueued\"'".
           ;; WAIT FOR THE MESSAGE THIS TEST IS ABOUT, not for "some message":
@@ -846,17 +817,17 @@ user learns from the ack."
            nil "the deploy success message")
           (should (member "deploy enqueued" messages)))))))
 
-;;;; ---- Close `blocked' messaging, no dialog (audit finding 71) ----
+;;;; ---- Finish `blocked' messaging, no dialog (audit finding 71) ----
 
-(ert-deftest agent-repl-itest-verbs-close-blocked-messages-without-a-dialog ()
-  "A `blocked' close messages the exact footer-pointer text and raises no dialog.
-Pins fanout \"Close `blocked' -> log INFO + `message \"close blocked --
+(ert-deftest agent-repl-itest-verbs-finish-blocked-messages-without-a-dialog ()
+  "A `blocked' finish messages the exact footer-pointer text and raises no dialog.
+Pins fanout \"Close `blocked' -> log INFO + `message \"finish blocked --
 see the workspace footer\"', no dialog\" (elisp-fanout.md §9);
 `y-or-n-p'/`yes-or-no-p' are wired to ERROR so any dialog attempt fails
 this test loudly rather than hanging a batch run."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon
-    (agent-repl-itest--script daemon "CloseWorkspace" '((error . ((blocked . ())))))
+    (agent-repl-itest--script daemon "FinishWorkspace" '((error . ((blocked . ())))))
     (agent-repl-itest-verbs--with-workspace daemon ref
       (ignore ref)
       (let (messages)
@@ -869,37 +840,53 @@ this test loudly rather than hanging a batch run."
                   ((symbol-function 'yes-or-no-p)
                    (lambda (&rest _) (error "agent-repl-itest: a dialog was raised"))))
           ;; Act.
-          (agent-repl-verb-close agent-repl-itest-verbs--ws)
-          (agent-repl-itest--await-call daemon "CloseWorkspace")
+          (agent-repl-verb-finish agent-repl-itest-verbs--ws :delivered)
+          (agent-repl-itest--await-call daemon "FinishWorkspace")
           ;; Assert: the exact footer-pointer text, and no dialog function ran
           ;; (a run would have signalled out of the `cl-letf' stubs above).
           ;; WAIT FOR THE MESSAGE THIS TEST IS ABOUT, not for "some message":
           ;; every ladder rung below `agent-repl--error' emits through
           ;; `message' (quietly, via `agent-repl--emit-message'), so the
-          ;; `elisp.verbs.send' info record close itself writes is already in
+          ;; `elisp.verbs.send' info record the finish itself writes is already in
           ;; this list before the daemon has even been asked -- waiting on a
           ;; non-empty list is therefore satisfied by the send log and races
           ;; the refusal reply that produces the footer pointer.
           (agent-repl-itest--wait-until
-           (lambda () (member "close blocked -- see the workspace footer" messages))
-           nil "the close-blocked message")
-          (should (member "close blocked -- see the workspace footer" messages)))))))
+           (lambda () (member "finish blocked -- see the workspace footer" messages))
+           nil "the finish-blocked message")
+          (should (member "finish blocked -- see the workspace footer" messages)))))))
 
 ;;;; ---- Raw-wire explicit-false assertions (audit findings 72, 73) ----
 
-(ert-deftest agent-repl-itest-verbs-finish-sends-the-users-ask-on-the-raw-wire ()
-  "Emacs's finish reaches the daemon as the user's ask at the back of the queue."
+(ert-deftest agent-repl-itest-verbs-land-sends-the-users-ask-on-the-raw-wire ()
+  "Emacs's landing reaches the daemon as the user's ask at the back of the queue."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon
     (agent-repl-itest-verbs--with-workspace daemon ref
       (ignore ref)
       ;; Act.
-      (agent-repl-verb-finish agent-repl-itest-verbs--ws)
+      (agent-repl-verb-land agent-repl-itest-verbs--ws)
       (agent-repl-itest--await-call daemon "FinishWorkspace")
       ;; Assert.
       (let ((raw (car (agent-repl-itest--call-raw-bodies daemon "FinishWorkspace"))))
         (should (string-match-p
-                 (regexp-quote "\"requester\":{\"user\":{}},\"placement\":{\"back\":{}}")
+                 (regexp-quote "\"requester\":{\"user\":{}},\"land\":{\"placement\":{\"back\":{}}}")
+                 raw))))))
+
+(ert-deftest agent-repl-itest-verbs-finish-sends-a-finish-that-does-not-stand-on-the-raw-wire ()
+  "Emacs's finish reaches the daemon as the user's ask, its outcome arm empty:
+`stand' false is omitted, so the finish never stands."
+  ;; Arrange.
+  (agent-repl-itest--with-fake-daemon daemon
+    (agent-repl-itest-verbs--with-workspace daemon ref
+      (ignore ref)
+      ;; Act.
+      (agent-repl-verb-finish agent-repl-itest-verbs--ws :abandoned)
+      (agent-repl-itest--await-call daemon "FinishWorkspace")
+      ;; Assert.
+      (let ((raw (car (agent-repl-itest--call-raw-bodies daemon "FinishWorkspace"))))
+        (should (string-match-p
+                 (regexp-quote "\"requester\":{\"user\":{}},\"abandoned\":{}")
                  raw))))))
 
 ;;;; ---- CreateWorkspaceRequest fields (audit finding 75) ----
@@ -1180,8 +1167,8 @@ identity cannot be addressed at all, and the failure must happen before
 any bytes leave Emacs."
   ;; Arrange / Act / Assert.
   (agent-repl-itest--with-fake-daemon daemon
-    (should-error (agent-repl-verb-close "itest-verbs-never-registered") :type 'user-error)
-    (should (null (agent-repl-itest--calls daemon "CloseWorkspace")))))
+    (should-error (agent-repl-verb-finish "itest-verbs-never-registered" :delivered) :type 'user-error)
+    (should (null (agent-repl-itest--calls daemon "FinishWorkspace")))))
 
 ;;;; ---- CONN resolution across a handover (audit finding 82) ----
 
@@ -1207,22 +1194,22 @@ that answers, so this is the only shutdown Emacs itself ever sends."
 
 ;;;; ---- Success-ack log lines, named per verbs.el's vocabulary (finding 91, partial) ----
 
-(ert-deftest agent-repl-itest-verbs-close-success-logs-its-ack ()
-  "A Close success logs `elisp.verbs.ack' naming op=close.
-verbs.el's vocabulary names CloseWorkspace \"a VIEW act\"; its success
-ack must be findable in the production log by that op."
+(ert-deftest agent-repl-itest-verbs-finish-success-logs-its-ack ()
+  "A finish's success logs `elisp.verbs.ack' naming op=finish.
+verbs.el's vocabulary names a delivered or abandoned finish the end of a
+workspace; its success ack must be findable in the production log by that op."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon
     (agent-repl-itest-verbs--with-workspace daemon ref
       (ignore ref)
       ;; Act.
-      (agent-repl-verb-close agent-repl-itest-verbs--ws)
-      (agent-repl-itest--await-call daemon "CloseWorkspace")
+      (agent-repl-verb-finish agent-repl-itest-verbs--ws :delivered)
+      (agent-repl-itest--await-call daemon "FinishWorkspace")
       ;; Assert.
       (agent-repl-itest--wait-until
-       (lambda () (agent-repl-itest-verbs--ack-logged-p daemon "close"))
-       nil "the close success ack log line")
-      (should (agent-repl-itest-verbs--ack-logged-p daemon "close")))))
+       (lambda () (agent-repl-itest-verbs--ack-logged-p daemon "finish"))
+       nil "the finish success ack log line")
+      (should (agent-repl-itest-verbs--ack-logged-p daemon "finish")))))
 
 (ert-deftest agent-repl-itest-verbs-kill-success-logs-its-ack ()
   "A Kill success logs `elisp.verbs.ack' naming op=kill.
@@ -1241,26 +1228,9 @@ success ack must be findable in the production log by that op."
        nil "the kill success ack log line")
       (should (agent-repl-itest-verbs--ack-logged-p daemon "kill")))))
 
-(ert-deftest agent-repl-itest-verbs-nuke-success-logs-its-ack ()
-  "A Nuke success logs `elisp.verbs.ack' naming op=nuke.
-verbs.el's vocabulary names NukeWorkspace \"DATA DESTRUCTION\"; its
-success ack must be findable in the production log by that op."
-  ;; Arrange.
-  (agent-repl-itest--with-fake-daemon daemon
-    (agent-repl-itest-verbs--with-workspace daemon ref
-      (ignore ref)
-      ;; Act.
-      (agent-repl-verb-nuke agent-repl-itest-verbs--ws)
-      (agent-repl-itest--await-call daemon "NukeWorkspace")
-      ;; Assert.
-      (agent-repl-itest--wait-until
-       (lambda () (agent-repl-itest-verbs--ack-logged-p daemon "nuke"))
-       nil "the nuke success ack log line")
-      (should (agent-repl-itest-verbs--ack-logged-p daemon "nuke")))))
-
 (ert-deftest agent-repl-itest-verbs-open-success-logs-its-ack ()
   "An Open success logs `elisp.verbs.ack' naming op=open.
-verbs.el's vocabulary names OpenWorkspace \"opens a closed row\"; its
+verbs.el's vocabulary names OpenWorkspace \"reopens a finished row\"; its
 success ack must be findable in the production log by that op."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon
@@ -1276,22 +1246,22 @@ success ack must be findable in the production log by that op."
          nil "the open success ack log line")
         (should (agent-repl-itest-verbs--ack-logged-p daemon "open"))))))
 
-(ert-deftest agent-repl-itest-verbs-finish-success-logs-its-ack ()
-  "A Finish success logs `elisp.verbs.ack' naming op=finish.
-verbs.el's vocabulary names FinishWorkspace's success as \"ENQUEUED\"; its
+(ert-deftest agent-repl-itest-verbs-land-success-logs-its-ack ()
+  "A landing\='s success logs `elisp.verbs.ack' naming op=land.
+verbs.el's vocabulary names a landing's success as \"ENQUEUED\"; its
 success ack must be findable in the production log by that op."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon
     (agent-repl-itest-verbs--with-workspace daemon ref
       (ignore ref)
       ;; Act.
-      (agent-repl-verb-finish agent-repl-itest-verbs--ws)
+      (agent-repl-verb-land agent-repl-itest-verbs--ws)
       (agent-repl-itest--await-call daemon "FinishWorkspace")
       ;; Assert.
       (agent-repl-itest--wait-until
-       (lambda () (agent-repl-itest-verbs--ack-logged-p daemon "finish"))
-       nil "the finish success ack log line")
-      (should (agent-repl-itest-verbs--ack-logged-p daemon "finish")))))
+       (lambda () (agent-repl-itest-verbs--ack-logged-p daemon "land"))
+       nil "the land success ack log line")
+      (should (agent-repl-itest-verbs--ack-logged-p daemon "land")))))
 
 (ert-deftest agent-repl-itest-verbs-restart-success-logs-its-ack ()
   "A Restart success logs `elisp.verbs.ack' naming op=restart.
@@ -1337,7 +1307,6 @@ log by that op."
 
 (declare-function agent-repl-link-connect "daemon-link")
 (declare-function agent-repl-link-teardown "daemon-link")
-(declare-function agent-repl-nuke-workspace "verbs")
 (declare-function agent-repl-restart-workspace "verbs")
 (declare-function agent-repl--ws-current-name "workspace")
 (defvar agent-repl-link-up-functions)
@@ -1399,12 +1368,12 @@ address."
       (agent-repl-itest--push primary "host" '((transferred . ()))
                               (plist-get ref :id))
       (agent-repl-itest--await-call primary "AdoptHostWorkspace")
-      (agent-repl-verb-close agent-repl-itest-verbs--ws)
+      (agent-repl-verb-finish agent-repl-itest-verbs--ws :delivered)
       ;; Assert.
-      (agent-repl-itest--await-call primary "CloseWorkspace")))))
+      (agent-repl-itest--await-call primary "FinishWorkspace")))))
 
 ;; audit-2 #24
-(ert-deftest agent-repl-itest-verbs-finish-transferring-away-routes-to-the-handover ()
+(ert-deftest agent-repl-itest-verbs-land-transferring-away-routes-to-the-handover ()
   "`transferring_away' on a verb ack is HANDOVER NEWS, not a refusal to report.
 verbs.el `agent-repl-verbs--handover-arms' + fanout §7 HANDOVER REDIAL.
 Reporting it would be telling the user something went wrong during the
@@ -1423,14 +1392,14 @@ drawn, and the workspace is adopted on the primary link instead."
             (cl-letf (((symbol-function 'message)
                        (lambda (fmt &rest args) (push (apply #'format fmt args) messages))))
               ;; Act.
-              (agent-repl-verb-finish agent-repl-itest-verbs--ws)
+              (agent-repl-verb-land agent-repl-itest-verbs--ws)
               (agent-repl-itest--await-call primary "FinishWorkspace"))
             ;; Assert.
             (agent-repl-itest--await-log
-             primary "elisp.verbs.finish-handover-refusal" "info")
+             primary "elisp.verbs.land-handover-refusal" "info")
             (should (null (agent-repl-itest--log-entries
-                           primary "elisp.verbs.finish-refused" "warn")))
-            (should-not (seq-some (lambda (m) (string-match-p "finish refused" m)) messages))
+                           primary "elisp.verbs.land-refused" "warn")))
+            (should-not (seq-some (lambda (m) (string-match-p "land refused" m)) messages))
             ;; The adopt goes out on the primary link: its daemon
             ;; forwards it to the successor over the shared address.
             (agent-repl-itest--await-call primary "AdoptHostWorkspace")
@@ -1441,7 +1410,7 @@ drawn, and the workspace is adopted on the primary link instead."
                            (plist-get ref :id)))))))))
 
 ;; audit-2 #24
-(ert-deftest agent-repl-itest-verbs-finish-not-yet-adopted-routes-to-the-handover ()
+(ert-deftest agent-repl-itest-verbs-land-not-yet-adopted-routes-to-the-handover ()
   "`not_yet_adopted' on a verb ack is the OTHER silent handover arm.
 fanout §7: the successor has not finished adopting the workspace yet, so
 the adopt is retried once its `WatchDaemon' is accepted.  Nothing is
@@ -1457,17 +1426,17 @@ drawn here either."
             (cl-letf (((symbol-function 'message)
                        (lambda (fmt &rest args) (push (apply #'format fmt args) messages))))
               ;; Act: the refusal arrives before any successor stands.
-              (agent-repl-verb-finish agent-repl-itest-verbs--ws)
+              (agent-repl-verb-land agent-repl-itest-verbs--ws)
               (agent-repl-itest--await-call primary "FinishWorkspace")
               (agent-repl-itest--await-log
-               primary "elisp.verbs.finish-handover-refusal" "info")
+               primary "elisp.verbs.land-handover-refusal" "info")
               ;; The successor is announced and accepted only now.
               (agent-repl-itest-verbs--announce
                primary (agent-repl-itest-daemon-address successor)))
             ;; Assert.
             (should (null (agent-repl-itest--log-entries
-                           primary "elisp.verbs.finish-refused" "warn")))
-            (should-not (seq-some (lambda (m) (string-match-p "finish refused" m)) messages))
+                           primary "elisp.verbs.land-refused" "warn")))
+            (should-not (seq-some (lambda (m) (string-match-p "land refused" m)) messages))
             ;; The adopt goes out on the primary link: its daemon
             ;; forwards it to the successor over the shared address.
             (agent-repl-itest--await-call primary "AdoptHostWorkspace")
@@ -1490,24 +1459,24 @@ never recorded, which is exactly the fact a refusal reader needs."
     (agent-repl-itest-verbs--with-workspace daemon ref
       (ignore ref)
       ;; Act.
-      (agent-repl-verb-finish agent-repl-itest-verbs--ws)
-      (agent-repl-itest--await-log daemon "elisp.verbs.finish-refused" "warn")
+      (agent-repl-verb-land agent-repl-itest-verbs--ws)
+      (agent-repl-itest--await-log daemon "elisp.verbs.land-refused" "warn")
       ;; Assert.
       (should (seq-some
                (lambda (s) (string-match-p ":already-queued" s))
                (agent-repl-itest-verbs--log-arguments
-                daemon "elisp.verbs.finish-refused" "warn"))))))
+                daemon "elisp.verbs.land-refused" "warn"))))))
 
 ;; audit-2 #25
 (ert-deftest agent-repl-itest-verbs-refusal-fields-reach-the-context-and-the-message ()
   "A PAYLOAD-BEARING refusal arm's own fields reach both surfaces.
-`CloseWorkspaceWorkspaceRefMismatch{registry_dir}' is useless without the
-dir: verbs.el renders \"close refused: workspace-ref-mismatch <fields>\"
+`FinishWorkspaceWorkspaceRefMismatch{registry_dir}' is useless without the
+dir: verbs.el renders \"finish refused: workspace-ref-mismatch <fields>\"
 and logs the same fields in the context, so both are asserted."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon
     (agent-repl-itest--script
-     daemon "CloseWorkspace"
+     daemon "FinishWorkspace"
      '((error . ((workspaceRefMismatch . ((registryDir . "/x")))))))
     (agent-repl-itest-verbs--with-workspace daemon ref
       (ignore ref)
@@ -1515,14 +1484,14 @@ and logs the same fields in the context, so both are asserted."
         (cl-letf (((symbol-function 'message)
                    (lambda (fmt &rest args) (push (apply #'format fmt args) messages))))
           ;; Act.
-          (agent-repl-verb-close agent-repl-itest-verbs--ws)
-          (agent-repl-itest--await-log daemon "elisp.verbs.close-refused" "warn"))
+          (agent-repl-verb-finish agent-repl-itest-verbs--ws :delivered)
+          (agent-repl-itest--await-log daemon "elisp.verbs.finish-refused" "warn"))
         ;; Assert.
         (should (seq-some (lambda (s) (string-match-p "/x" s))
                           (agent-repl-itest-verbs--log-arguments
-                           daemon "elisp.verbs.close-refused" "warn")))
+                           daemon "elisp.verbs.finish-refused" "warn")))
         (should (seq-some
-                 (lambda (m) (string-match-p "close refused: workspace-ref-mismatch" m))
+                 (lambda (m) (string-match-p "finish refused: workspace-ref-mismatch" m))
                  messages))
         (should (seq-some (lambda (m) (string-match-p "/x" m)) messages))))))
 
@@ -1582,44 +1551,6 @@ levels onto each other would pass.  THE ARM IS THE PRIORITY LEVEL."
                             (agent-repl-itest--body-field body 'priority))))))))))
 
 ;; audit-2 #30
-(ert-deftest agent-repl-itest-verbs-nuke-declined-at-the-confirm-sends-nothing ()
-  "Declining the nuke confirm sends NOTHING and keeps the tab.
-fanout §9: \"`agent-repl-nuke-workspace' (y/n confirm: data
-destruction)\".  This is the ONE verb that destroys data unrecoverably, so
-the confirm is part of the contract rather than a courtesy."
-  ;; Arrange.
-  (agent-repl-itest--with-fake-daemon daemon
-    (agent-repl-itest-verbs--with-workspace daemon ref
-      (ignore ref)
-      (cl-letf (((symbol-function 'yes-or-no-p) (lambda (&rest _) nil))
-                ((symbol-function 'y-or-n-p) (lambda (&rest _) nil)))
-        ;; Act.
-        (agent-repl-nuke-workspace agent-repl-itest-verbs--ws)
-        ;; Assert.
-        (should (null (agent-repl-itest--calls daemon "NukeWorkspace")))
-        (should (agent-repl--ws-known-p agent-repl-itest-verbs--ws))))))
-
-;; audit-2 #30
-(ert-deftest agent-repl-itest-verbs-nuke-confirmed-sends-the-verb ()
-  "CONFIRMING the nuke sends exactly one NukeWorkspace.
-The other half of the confirm: a guard that refused both answers would
-pass the declining test on its own."
-  ;; Arrange.
-  (agent-repl-itest--with-fake-daemon daemon
-    (agent-repl-itest-verbs--with-workspace daemon ref
-      (cl-letf (((symbol-function 'yes-or-no-p) (lambda (&rest _) t))
-                ((symbol-function 'y-or-n-p) (lambda (&rest _) t)))
-        ;; Act.
-        (agent-repl-nuke-workspace agent-repl-itest-verbs--ws)
-        (agent-repl-itest--await-call daemon "NukeWorkspace")
-        ;; Assert.
-        (should (equal 1 (length (agent-repl-itest--calls daemon "NukeWorkspace"))))
-        (should (equal (agent-repl-itest--body-field
-                        (agent-repl-itest-verbs--body daemon "NukeWorkspace")
-                        'workspace 'id)
-                       (plist-get ref :id)))))))
-
-;; audit-2 #30
 (ert-deftest agent-repl-itest-verbs-interactive-restart-ignores-a-prefix ()
   "`SPC o C-c' with a PREFIX ARGUMENT is the same immediate restart on the raw wire.
 There is no force mode: the prefix argument changes nothing, and the request
@@ -1677,12 +1608,12 @@ report a workspace the daemon has never heard of as fine."
   `((id . "repo-itest") (dir . ,(agent-repl-itest--fixture-dir "verbs-repo")))
   "`agent-repl-itest-verbs--repo' as protojson, for building roster pushes.")
 
-(cl-defun agent-repl-itest-verbs--roster-row (id dir &key closed name)
+(cl-defun agent-repl-itest-verbs--roster-row (id dir &key finished name)
   "Return a minimal, valid RosterRow protojson alist for workspace ID/DIR.
 Every non-optional field is populated, matching what `agent-repl-roster-apply'
 requires to decode at all (an unset `status' oneof or a missing `closed'
 message are the invariant breaches audit-2's roster findings pin
-elsewhere).  CLOSED renders the row closed (`RosterRowClosed'); NAME
+elsewhere).  FINISHED renders the row finished (`RosterRowFinished'); NAME
 overrides the display name, defaulting to ID."
   `((workspace . ((workspace . ((id . ,id) (dir . ,dir)))))
     (name . ((text . ,(or name id))))
@@ -1690,12 +1621,12 @@ overrides the display name, defaulting to ID."
     (current . ((current . :false)))
     (when . ((noTurnRunning . ())))
     (detail . ())
-    (closed . ((closed . ,(if closed t :false))))
+    (finished . ((finished . ,(if finished t :false))))
     (availability . ((available . ())))
     (click . ((select . ())))
     (lastUpdated . ((atMs . "1")))
     ;; The daemon shows an open row and never a closed one (wsm.Visibility).
-    (visibility . ,(if closed '((notVisible . ())) '((unselectedVisible . ()))))))
+    (visibility . ,(if finished '((notVisible . ())) '((unselectedVisible . ()))))))
 
 (defun agent-repl-itest-verbs--roster (rows)
   "Return a WorkspaceRoster protojson alist carrying ROWS in the fixture space.
@@ -2048,7 +1979,7 @@ though the open row is present on the same roster."
        daemon (list (agent-repl-itest-verbs--roster-row
                      "itest-open-ws" (agent-repl-itest--fixture-dir "itest-open-ws"))
                     (agent-repl-itest-verbs--roster-row
-                     "itest-closed-ws" (agent-repl-itest--fixture-dir "itest-closed-ws") :closed t))
+                     "itest-closed-ws" (agent-repl-itest--fixture-dir "itest-closed-ws") :finished t))
         (let (offered)
           (cl-letf (((symbol-function 'completing-read)
                      (lambda (prompt candidates &rest _)
@@ -2217,7 +2148,7 @@ pre-existing suite scripts only `linkSevered'."
 
 ;; audit-3 #56
 (ert-deftest agent-repl-itest-verbs-transport-failure-messages-the-exact-per-op-text ()
-  "A transport failure messages EXACTLY \"finish failed -- the daemon did not
+  "A transport failure messages EXACTLY \"land failed -- the daemon did not
 answer\", not merely an ERROR log line.
 Pins fanout §9 `agent-repl--error' + `message': the pre-existing
 `agent-repl-itest-verbs-transport-failure-logs-an-error' asserts only the
@@ -2231,19 +2162,19 @@ log side, leaving the user-facing text (`--send''s `:on-failure') unpinned."
         (cl-letf (((symbol-function 'message)
                    (lambda (fmt &rest args) (push (apply #'format fmt args) messages))))
           ;; Act.
-          (ignore-errors (agent-repl-verb-finish agent-repl-itest-verbs--ws))
+          (ignore-errors (agent-repl-verb-land agent-repl-itest-verbs--ws))
           ;; Assert.
           (agent-repl-itest--wait-until
            (lambda ()
              (seq-some (lambda (m)
                          (string-match-p
-                          (regexp-quote "finish failed -- the daemon did not answer") m))
+                          (regexp-quote "land failed -- the daemon did not answer") m))
                        messages))
-           nil "the exact finish transport-failure message")
+           nil "the exact land transport-failure message")
           (should (seq-some
                    (lambda (m)
                      (string-match-p
-                      (regexp-quote "finish failed -- the daemon did not answer") m))
+                      (regexp-quote "land failed -- the daemon did not answer") m))
                    messages)))))))
 
 ;;;; ---- #57: a restart's success says nothing to the user

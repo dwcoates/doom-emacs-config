@@ -52,7 +52,7 @@ func (l *Latches) TurnEnded(ws ids.WorkspaceID) { l.release(ws) }
 func (l *Latches) TurnEndedUnobserved(ws ids.WorkspaceID) { l.release(ws) }
 
 // Closed implements wsedges.Observer: a closed workspace ends no further turn.
-func (l *Latches) Closed(before wsm.Workspace, _ wsm.CloseHow) { l.release(before.ID) }
+func (l *Latches) Finished(before wsm.Workspace, _ wsm.FinishOutcome) { l.release(before.ID) }
 
 // TurnStarted implements wsedges.Observer: no latch waits on a start.
 func (l *Latches) TurnStarted(ids.WorkspaceID) {}

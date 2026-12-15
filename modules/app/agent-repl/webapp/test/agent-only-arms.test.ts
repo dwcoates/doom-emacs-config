@@ -20,7 +20,7 @@ describe("the agent-only refusal arms", () => {
   });
 
   it("keeps every arm of an rpc that has no agent-only ones", () => {
-    expect(userRefusalArms("closeWorkspace", ["blocked", "unknownWorkspace"])).toEqual([
+    expect(userRefusalArms("finishWorkspace", ["blocked", "unknownWorkspace"])).toEqual([
       "blocked",
       "unknownWorkspace",
     ]);

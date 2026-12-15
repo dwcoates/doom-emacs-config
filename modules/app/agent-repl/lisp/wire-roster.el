@@ -6,7 +6,7 @@
 ;; STREAM: it carries no workspace, every client watches the same roster, and
 ;; the daemon's stream order is the only order.  Its response wraps one
 ;; `frontend.v1.RosterPush': the roster's three streams (the workspaces,
-;; the Recently Merged summary and the closed rows), each absent when
+;; the Recently Merged summary and the finished rows), each absent when
 ;; unchanged, with the workspaces stream's rows carried apart from
 ;; its tree and only when they changed, under a whole or change basis.  A
 ;; merged workspace is in no stream: its row is paged by
@@ -207,15 +207,15 @@ deliberately so: the resolver states it once."
      (list :current (agent-repl-wire--decode-bool
                      "RosterRowCurrent" 'current object)))))
 
-(defun agent-repl-wire-decode-roster-row-closed (value)
-  "Decode VALUE as `RosterRowClosed', a plist `(:closed)'.
-Closed is ORTHOGONAL to the lifecycle, which is why it is not a status arm."
-  (let ((object (agent-repl-wire--object "RosterRowClosed" value)))
-    (agent-repl-wire--check-keys "RosterRowClosed" object '(closed))
+(defun agent-repl-wire-decode-roster-row-finished (value)
+  "Decode VALUE as `RosterRowFinished', a plist `(:finished)'.
+Finished is ORTHOGONAL to the lifecycle, which is why it is not a status arm."
+  (let ((object (agent-repl-wire--object "RosterRowFinished" value)))
+    (agent-repl-wire--check-keys "RosterRowFinished" object '(finished))
     (agent-repl-wire--decoded
-     "RosterRowClosed"
-     (list :closed (agent-repl-wire--decode-bool
-                    "RosterRowClosed" 'closed object)))))
+     "RosterRowFinished"
+     (list :finished (agent-repl-wire--decode-bool
+                      "RosterRowFinished" 'finished object)))))
 
 (defun agent-repl-wire-decode-roster-row-attention (value)
   "Decode VALUE as `RosterRowAttention' and return t.
@@ -442,7 +442,7 @@ because the codec refuses unknown fields."
 (defun agent-repl-wire-decode-roster-row-click-reopen (value)
   "Decode VALUE as `RosterRowClickReopen', a plist `(:revert REVERT)'.
 REVERT is t for a workspace whose merge landed, which the click may
-reopen to revert that merge, and nil for one that closed without merging."
+reopen to revert that merge, and nil for one that finished without merging."
   (let ((object (agent-repl-wire--object "RosterRowClickReopen" value)))
     (agent-repl-wire--check-keys "RosterRowClickReopen" object '(revert))
     (agent-repl-wire--decoded
@@ -560,48 +560,71 @@ by the daemon.  Every row carries it.  Emacs orders by it and never
 draws it \(`agent-repl--switch-curated')."
   (agent-repl-wire-roster--decode-instant "RosterRowLastUpdated" value))
 
-;;;; ---- The close record ----
+;;;; ---- The finish record ----
 
-(defun agent-repl-wire-decode-roster-row-closure-by-user (value)
-  "Decode VALUE as the empty `RosterRowClosureByUser': the user closed it."
-  (agent-repl-wire--decode-empty "RosterRowClosureByUser" value))
+(defun agent-repl-wire-decode-roster-row-finish-by-user (value)
+  "Decode VALUE as the empty `RosterRowFinishByUser': the user finished it."
+  (agent-repl-wire--decode-empty "RosterRowFinishByUser" value))
 
-(defun agent-repl-wire-decode-roster-row-closure-by-agent (value)
-  "Decode VALUE as the empty `RosterRowClosureByAgent': an agent closed it."
-  (agent-repl-wire--decode-empty "RosterRowClosureByAgent" value))
+(defun agent-repl-wire-decode-roster-row-finish-by-agent (value)
+  "Decode VALUE as the empty `RosterRowFinishByAgent': an agent finished it."
+  (agent-repl-wire--decode-empty "RosterRowFinishByAgent" value))
 
-(defun agent-repl-wire-decode-roster-row-closure-by-merge (value)
-  "Decode VALUE as the empty `RosterRowClosureByMerge': its merge closed it."
-  (agent-repl-wire--decode-empty "RosterRowClosureByMerge" value))
+(defun agent-repl-wire-decode-roster-row-finish-by-merge (value)
+  "Decode VALUE as the empty `RosterRowFinishByMerge': its merge finished it."
+  (agent-repl-wire--decode-empty "RosterRowFinishByMerge" value))
 
-(defun agent-repl-wire-decode-roster-row-closure-by-daemon (value)
-  "Decode VALUE as the empty `RosterRowClosureByDaemon': the daemon closed it."
-  (agent-repl-wire--decode-empty "RosterRowClosureByDaemon" value))
+(defun agent-repl-wire-decode-roster-row-finish-by-daemon (value)
+  "Decode VALUE as the empty `RosterRowFinishByDaemon': the daemon finished it."
+  (agent-repl-wire--decode-empty "RosterRowFinishByDaemon" value))
 
-(defconst agent-repl-wire-roster-row-closure-by-arms
-  '((user :user agent-repl-wire-decode-roster-row-closure-by-user)
-    (agent :agent agent-repl-wire-decode-roster-row-closure-by-agent)
-    (merge :merge agent-repl-wire-decode-roster-row-closure-by-merge)
-    (daemon :daemon agent-repl-wire-decode-roster-row-closure-by-daemon))
-  "`RosterRowClosure.by''s arm table: (WIRE-KEY ARM-KEYWORD DECODER).")
+(defconst agent-repl-wire-roster-row-finish-by-arms
+  '((user :user agent-repl-wire-decode-roster-row-finish-by-user)
+    (agent :agent agent-repl-wire-decode-roster-row-finish-by-agent)
+    (merge :merge agent-repl-wire-decode-roster-row-finish-by-merge)
+    (daemon :daemon agent-repl-wire-decode-roster-row-finish-by-daemon))
+  "`RosterRowFinish.by''s arm table: (WIRE-KEY ARM-KEYWORD DECODER).")
 
-(defun agent-repl-wire-decode-roster-row-closure (value)
-  "Decode VALUE as `RosterRowClosure', a plist `(:at-ms MS :by ONEOF)'.
-The DURABLE instant the workspace was closed, epoch MILLISECONDS, and who
-closed it, read from the daemon's record so it survives an Emacs restart.
-Emacs filters and orders by it and never draws it (the `SPC p p'
-switcher offers the workspaces the user most recently closed).  AN UNSET
-`by' IS INVALID and is rejected loudly."
-  (let ((object (agent-repl-wire--object "RosterRowClosure" value)))
+(defun agent-repl-wire-decode-roster-row-finish-landed (value)
+  "Decode VALUE as the empty `RosterRowFinishLanded': the work landed."
+  (agent-repl-wire--decode-empty "RosterRowFinishLanded" value))
+
+(defun agent-repl-wire-decode-roster-row-finish-delivered (value)
+  "Decode VALUE as the empty `RosterRowFinishDelivered': nothing to land."
+  (agent-repl-wire--decode-empty "RosterRowFinishDelivered" value))
+
+(defun agent-repl-wire-decode-roster-row-finish-abandoned (value)
+  "Decode VALUE as the empty `RosterRowFinishAbandoned': the work was given up."
+  (agent-repl-wire--decode-empty "RosterRowFinishAbandoned" value))
+
+(defconst agent-repl-wire-roster-row-finish-outcome-arms
+  '((landed :landed agent-repl-wire-decode-roster-row-finish-landed)
+    (delivered :delivered agent-repl-wire-decode-roster-row-finish-delivered)
+    (abandoned :abandoned agent-repl-wire-decode-roster-row-finish-abandoned))
+  "`RosterRowFinish.outcome''s arm table: (WIRE-KEY ARM-KEYWORD DECODER).")
+
+(defun agent-repl-wire-decode-roster-row-finish (value)
+  "Decode VALUE as `RosterRowFinish', a plist `(:at-ms MS :by ONEOF :outcome O)'.
+The DURABLE instant the workspace finished, epoch MILLISECONDS, who
+finished it, and how its work ended, read from the daemon's record so it
+survives an Emacs restart.  Emacs filters and orders by it and never draws
+it (the `SPC p p' switcher offers the workspaces that most recently
+finished).  AN UNSET `by' IS INVALID and is rejected loudly.  O is nil for
+a finish recorded before outcomes were: nothing says how that work ended."
+  (let ((object (agent-repl-wire--object "RosterRowFinish" value)))
     (agent-repl-wire--check-keys
-     "RosterRowClosure" object
-     (cons 'atMs (mapcar #'car agent-repl-wire-roster-row-closure-by-arms)))
+     "RosterRowFinish" object
+     (cons 'atMs (append (mapcar #'car agent-repl-wire-roster-row-finish-by-arms)
+                         (mapcar #'car agent-repl-wire-roster-row-finish-outcome-arms))))
     (agent-repl-wire--decoded
-     "RosterRowClosure"
-     (list :at-ms (agent-repl-wire--decode-int64 "RosterRowClosure" 'atMs object)
+     "RosterRowFinish"
+     (list :at-ms (agent-repl-wire--decode-int64 "RosterRowFinish" 'atMs object)
            :by (agent-repl-wire--decode-oneof
-                "RosterRowClosure" 'by object
-                agent-repl-wire-roster-row-closure-by-arms)))))
+                "RosterRowFinish" 'by object
+                agent-repl-wire-roster-row-finish-by-arms)
+           :outcome (agent-repl-wire--decode-oneof
+                     "RosterRowFinish" 'outcome object
+                     agent-repl-wire-roster-row-finish-outcome-arms t)))))
 
 ;;;; ---- The when column ----
 ;;
@@ -885,10 +908,11 @@ This machine cannot reach the network: a network fault."
   "Decode VALUE as the empty `RosterRowStatusApiRetrying'."
   (agent-repl-wire--decode-empty "RosterRowStatusApiRetrying" value))
 
-(defun agent-repl-wire-decode-roster-row-status-closing (value)
-  "Decode VALUE as the empty `RosterRowStatusClosing'.
-A close of the workspace was refused: the footer's `closing' status."
-  (agent-repl-wire--decode-empty "RosterRowStatusClosing" value))
+(defun agent-repl-wire-decode-roster-row-status-finishing (value)
+  "Decode VALUE as the empty `RosterRowStatusFinishing'.
+A finish of the workspace was refused or stands: the footer's `finishing'
+status."
+  (agent-repl-wire--decode-empty "RosterRowStatusFinishing" value))
 
 (defun agent-repl-wire-decode-roster-row-status-daemon-impaired (value)
   "Decode VALUE as the empty `RosterRowStatusDaemonImpaired'.
@@ -976,7 +1000,7 @@ The session is parked on its cold gate's answer."
                   agent-repl-wire-decode-roster-row-status-network-fault)
     (apiRetrying :api-retrying
                  agent-repl-wire-decode-roster-row-status-api-retrying)
-    (closing :closing agent-repl-wire-decode-roster-row-status-closing)
+    (finishing :finishing agent-repl-wire-decode-roster-row-status-finishing)
     (daemonImpaired :daemon-impaired
                     agent-repl-wire-decode-roster-row-status-daemon-impaired)
     (waiting :waiting agent-repl-wire-decode-roster-row-status-waiting)
@@ -1031,7 +1055,7 @@ unknown field by the row's key check."
    "RosterRow" 'status value agent-repl-wire-roster-row-status-arms))
 
 (defconst agent-repl-wire--roster-row-keys
-  (append '(workspace attention viewed idleAsyncUnread reviving page detachedLive oneShot oneShotsMember opening click mergePaused mergeTurn openOwnedPullRequest contextHeat visibility lastSelected lastInteracted lastTurnEnded lastTurnBoundary lastTurnStarted closure lastUpdated availability name repository current when detail closed queue)
+  (append '(workspace attention viewed idleAsyncUnread reviving page detachedLive oneShot oneShotsMember opening click mergePaused mergeTurn openOwnedPullRequest contextHeat visibility lastSelected lastInteracted lastTurnEnded lastTurnBoundary lastTurnStarted finish lastUpdated availability name repository current when detail finished queue)
           (mapcar #'car agent-repl-wire-roster-row-status-arms))
   "Every key `RosterRow' may carry: its own fields plus the 22 status arms.
 `queue', the row's standing in a merge queue, is accepted and not decoded:
@@ -1066,11 +1090,11 @@ Returns `(:workspace W :attention A :viewed V
 :merge-paused MP :merge-turn MT :open-owned-pull-request OP
 :context-heat CH :visibility VIS
 :last-selected L :last-interacted LI :last-turn-ended LT
-:last-turn-boundary LB :last-turn-started LS :closure CL
+:last-turn-boundary LB :last-turn-started LS :finish FIN
 :last-updated LU
 :availability AV
 :name N :repository REPO :status
-S :current C :when WHEN :detail D :closed CLOSED)', with the message tree
+S :current C :when WHEN :detail D :finished FINISHED)', with the message tree
 preserved as the contract spells it.  A row carries no family: each list
 nests its rows in its own row type (`RosterOpenRow')."
   (let ((object (agent-repl-wire--object "RosterRow" value)))
@@ -1143,9 +1167,9 @@ nests its rows in its own row type (`RosterOpenRow')."
            :last-turn-started (agent-repl-wire--decode-optional-message
                                "RosterRow" 'lastTurnStarted object
                                #'agent-repl-wire-decode-roster-row-last-turn-started)
-           :closure (agent-repl-wire--decode-optional-message
-                     "RosterRow" 'closure object
-                     #'agent-repl-wire-decode-roster-row-closure)
+           :finish (agent-repl-wire--decode-optional-message
+                    "RosterRow" 'finish object
+                    #'agent-repl-wire-decode-roster-row-finish)
            :last-updated (agent-repl-wire--decode-message
                           "RosterRow" 'lastUpdated object
                           #'agent-repl-wire-decode-roster-row-last-updated)
@@ -1168,9 +1192,9 @@ nests its rows in its own row type (`RosterOpenRow')."
            :detail (agent-repl-wire--decode-message
                     "RosterRow" 'detail object
                     #'agent-repl-wire-decode-roster-row-detail)
-           :closed (agent-repl-wire--decode-message
-                    "RosterRow" 'closed object
-                    #'agent-repl-wire-decode-roster-row-closed))))))
+           :finished (agent-repl-wire--decode-message
+                      "RosterRow" 'finished object
+                      #'agent-repl-wire-decode-roster-row-finished))))))
 
 (defun agent-repl-wire--check-roster-row-idle-async-unread (row)
   "Return the decoded ROW, refusing an unread-turn-end marker off `idle_async'.
@@ -1188,14 +1212,14 @@ other arm is a contract breach, refused loudly rather than drawn."
 ;;;; ---- The lists' rows ----
 ;;
 ;; EACH LIST WRAPS THE SHARED ROW IN ITS OWN ROW TYPE: an open row states its
-;; tab and nests its open family, and a backlogged, a merged or a closed row
+;; tab and nests its open family, and a backlogged, a merged or a finished row
 ;; stands alone.  The roster lists every workspace in
 ;; exactly one of them.
 
 (defun agent-repl-wire--decode-row-list (message-name value decode-row)
   "Decode VALUE as MESSAGE-NAME, one list's rows: a plist `(:rows LIST)'.
 Every such message (`RosterBacklogRows', `RosterMergedRows',
-`RosterClosedRows') is one repeated `rows' field in drawn order, each
+`RosterFinishedRows') is one repeated `rows' field in drawn order, each
 element decoded by DECODE-ROW."
   (let ((object (agent-repl-wire--object message-name value)))
     (agent-repl-wire--check-keys message-name object '(rows))
@@ -1541,20 +1565,20 @@ Recently Merged is the section shown (B25), nil while another section is."
   "Decode VALUE as `RosterMergedRows', a plist `(:rows MERGED-ROWS)'."
   (agent-repl-wire--decode-row-list "RosterMergedRows" value #'agent-repl-wire-decode-roster-merged-row))
 
-(defun agent-repl-wire-decode-roster-closed-row (value)
-  "Decode VALUE as `RosterClosedRow', a plist `(:row ROW)'.  It nests nothing."
-  (let ((object (agent-repl-wire--object "RosterClosedRow" value)))
-    (agent-repl-wire--check-keys "RosterClosedRow" object '(row))
+(defun agent-repl-wire-decode-roster-finished-row (value)
+  "Decode VALUE as `RosterFinishedRow', a plist `(:row ROW)'.  It nests nothing."
+  (let ((object (agent-repl-wire--object "RosterFinishedRow" value)))
+    (agent-repl-wire--check-keys "RosterFinishedRow" object '(row))
     (agent-repl-wire--decoded
-     "RosterClosedRow"
+     "RosterFinishedRow"
      (list :row (agent-repl-wire--decode-message
-                 "RosterClosedRow" 'row object #'agent-repl-wire-decode-roster-row)))))
+                 "RosterFinishedRow" 'row object #'agent-repl-wire-decode-roster-row)))))
 
-(defun agent-repl-wire-decode-roster-closed-rows (value)
-  "Decode VALUE as `RosterClosedRows', a plist `(:rows CLOSED-ROWS)'.
-Every closed workspace that is not a recent merge, which no section draws
-but the editor's switcher reaches."
-  (agent-repl-wire--decode-row-list "RosterClosedRows" value #'agent-repl-wire-decode-roster-closed-row))
+(defun agent-repl-wire-decode-roster-finished-rows (value)
+  "Decode VALUE as `RosterFinishedRows', a plist `(:rows FINISHED-ROWS)'.
+Every finished workspace that is not a recent merge, which no section
+draws but the editor's switcher reaches."
+  (agent-repl-wire--decode-row-list "RosterFinishedRows" value #'agent-repl-wire-decode-roster-finished-row))
 
 ;;;; ---- Sections ----
 
@@ -2436,7 +2460,7 @@ N is the revision of the push the subscription was sent immediately before."
 
 (defun agent-repl-wire-decode-roster-push (value)
   "Decode VALUE as `RosterPush', the roster\='s streams and rows.
-Returns `(:revision N :workspaces W :recently-merged M :closed C
+Returns `(:revision N :workspaces W :recently-merged M :finished F
 :basis B :rows ROWS)'.  B is `(:arm :whole :value nil)' for the
 subscription\='s whole roster or `(:arm :change :value (:base-revision N))'
 for a change to the push before it; an unset basis is a breach.  W is the
@@ -2450,7 +2474,7 @@ the rows."
   (let ((object (agent-repl-wire--object "RosterPush" value)))
     (agent-repl-wire--check-keys
      "RosterPush" object
-     '(revision workspaces recentlyMerged closed whole change rows))
+     '(revision workspaces recentlyMerged finished whole change rows))
     (agent-repl-wire--decoded
      "RosterPush"
      (list :revision (agent-repl-wire--decode-uint64 "RosterPush" 'revision object)
@@ -2460,9 +2484,9 @@ the rows."
            :recently-merged (agent-repl-wire--decode-optional-message
                              "RosterPush" 'recentlyMerged object
                              #'agent-repl-wire-decode-roster-merged-section)
-           :closed (agent-repl-wire--decode-optional-message
-                    "RosterPush" 'closed object
-                    #'agent-repl-wire-decode-roster-closed-rows)
+           :finished (agent-repl-wire--decode-optional-message
+                      "RosterPush" 'finished object
+                      #'agent-repl-wire-decode-roster-finished-rows)
            :basis (agent-repl-wire--decode-oneof
                    "RosterPush" 'basis object
                    '((whole :whole agent-repl-wire-decode-roster-push-whole)

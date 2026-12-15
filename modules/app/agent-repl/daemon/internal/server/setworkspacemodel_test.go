@@ -98,13 +98,13 @@ func TestSetWorkspaceModelIsRefused(t *testing.T) {
 		{name: "a login that served no catalog", model: "opus", untouched: true, wantLevel: "info", wantArm: "model_catalog_unknown",
 			arrange: func(h *harness) { h.Verbs.creationCatalog = workspace.CreationCatalog{ConfigDir: "/home/.claude"} },
 			got:     func(e *agentreplv1.SetWorkspaceModelError) bool { return e.GetModelCatalogUnknown() != nil }},
-		{name: "a closed workspace", model: "opus", untouched: true, wantLevel: "info", wantArm: "closed",
+		{name: "a finished workspace", model: "opus", untouched: true, wantLevel: "info", wantArm: "finished",
 			arrange: func(h *harness) {
 				ws := h.DB.workspaces[testWorkspaceID]
-				ws.Closed = true
+				ws.Finished = true
 				h.DB.workspaces[testWorkspaceID] = ws
 			},
-			got: func(e *agentreplv1.SetWorkspaceModelError) bool { return e.GetClosed() != nil }},
+			got: func(e *agentreplv1.SetWorkspaceModelError) bool { return e.GetFinished() != nil }},
 		{name: "a session at its cold gate", model: "opus", wantLevel: "debug", wantArm: "cold_gate",
 			arrange: func(h *harness) { h.Prompts.err = &workspace.Refusal{Arm: "cold_gate", Reason: "cold"} },
 			got:     func(e *agentreplv1.SetWorkspaceModelError) bool { return e.GetColdGate() != nil }},

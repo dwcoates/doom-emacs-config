@@ -61,7 +61,7 @@ describe("createRosterIntake", () => {
     const held = intake.apply(pushOf(streams));
     // Assert
     expect(equals(WorkspaceRosterSchema, held.workspaces, streams.workspaces)).toBe(true);
-    expect([held.recentlyMerged === streams.recentlyMerged, held.closed === streams.closed]).toEqual([true, true]);
+    expect([held.recentlyMerged === streams.recentlyMerged, held.finished === streams.finished]).toEqual([true, true]);
   });
 
   it("replaces a stream a change carries with that change's snapshot", () => {
@@ -82,13 +82,13 @@ describe("createRosterIntake", () => {
     // Act
     const held = intake.apply(pushOf(roster({ revision: 2n }), []));
     // Assert
-    expect([held.workspaces === before.workspaces, held.recentlyMerged === before.recentlyMerged, held.closed === before.closed]).toEqual([true, true, true]);
+    expect([held.workspaces === before.workspaces, held.recentlyMerged === before.recentlyMerged, held.finished === before.finished]).toEqual([true, true, true]);
   });
 
   it("answers the push's revision", () => {
     const intake = createRosterIntake();
     intake.apply(pushOf(first()));
-    expect(intake.apply(pushOf(roster({ revision: 9n }), ["closed"], 1n)).revision).toBe(9n);
+    expect(intake.apply(pushOf(roster({ revision: 9n }), ["finished"], 1n)).revision).toBe(9n);
   });
 
   it("replaces one row's content from a change carrying that row alone, leaving every other row the very object", () => {
@@ -178,9 +178,9 @@ describe("createRosterIntake", () => {
 
   it("keeps nothing of a whole push it refused, and takes the next change as a gap", () => {
     const intake = createRosterIntake();
-    expect(() => intake.apply(create(RosterPushSchema, { ...pushOf(first()), closed: undefined }))).toThrow(MalformedView);
+    expect(() => intake.apply(create(RosterPushSchema, { ...pushOf(first()), finished: undefined }))).toThrow(MalformedView);
     expect(intake.latest()).toBeNull();
-    expect(() => intake.apply(pushOf(roster({ revision: 2n }), ["closed"], 1n))).toThrow(RosterGap);
+    expect(() => intake.apply(pushOf(roster({ revision: 2n }), ["finished"], 1n))).toThrow(RosterGap);
   });
 
   it("takes a change whose base is not the revision held as a gap naming all three revisions", () => {
@@ -217,10 +217,10 @@ describe("createRosterIntake", () => {
     intake.apply(pushOf(first()));
     const capture = captureLogRecords("debug");
     // Act
-    intake.apply(pushOf(roster({ revision: 2n }), ["closed"], 1n));
+    intake.apply(pushOf(roster({ revision: 2n }), ["finished"], 1n));
     // Assert
     const record = await forwardedRecord(capture, "sidebar.roster-push");
-    expect(record.context).toMatchObject({ revision: "2", carried: ["closed"], basis: "change", rows: 0 });
+    expect(record.context).toMatchObject({ revision: "2", carried: ["finished"], basis: "change", rows: 0 });
   });
 });
 
@@ -257,7 +257,7 @@ describe("applyOrReopen", () => {
 
 describe("carriedStreams", () => {
   it.each([
-    { name: "names every stream a whole push carries", only: undefined, want: ["workspaces", "recently_merged", "closed"] },
+    { name: "names every stream a whole push carries", only: undefined, want: ["workspaces", "recently_merged", "finished"] },
     { name: "names only the streams a partial push carries", only: ["recently_merged"] as const, want: ["recently_merged"] },
     { name: "names nothing for a push carrying no stream", only: [] as const, want: [] },
   ])("$name", ({ only, want }) => {
@@ -267,13 +267,13 @@ describe("carriedStreams", () => {
 
 describe("changedStreams", () => {
   it("names every stream before anything was drawn", () => {
-    expect(changedStreams(null, first())).toEqual(["workspaces", "recently_merged", "closed"]);
+    expect(changedStreams(null, first())).toEqual(["workspaces", "recently_merged", "finished"]);
   });
 
   it("names only the streams whose snapshot was replaced", () => {
     const before = first();
-    const after = { ...before, revision: 2n, closed: roster().closed };
-    expect(changedStreams(before, after)).toEqual(["closed"]);
+    const after = { ...before, revision: 2n, finished: roster().finished };
+    expect(changedStreams(before, after)).toEqual(["finished"]);
   });
 
   it("names a stream replaced by an equal snapshot, since snapshots are compared by identity", () => {

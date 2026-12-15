@@ -217,10 +217,10 @@ func (r *resolver) repoQueues(log dlog.Logger) map[ids.RepoID]repoQueue {
 			continue
 		}
 		// A CLOSE ENDS THE REQUEST in the close's own store write
-		// (wsm.markClosedInTx), and the roster learns of the close from the
+		// (wsm.markFinishedInTx), and the roster learns of the close from the
 		// registry before the orchestrator's next set arrives, so a closed
 		// workspace's merge is already gone.
-		if ws.Closed {
+		if ws.Finished {
 			continue
 		}
 		rq := out[ws.Repo]
@@ -615,7 +615,7 @@ func (g backlogGrouping) message(rows map[ids.WorkspaceID]*frontendv1.RosterBack
 // closedRows resolves the closed list: the closed workspaces that never
 // merged, in roster order, which CLOSED is already in (registryIndex). No sidebar section draws it; the editor offers them
 // again and routes their records by it.
-func (r *resolver) closedRows(closed []wsm.Workspace, rc rowContext, log dlog.Logger) *frontendv1.RosterClosedRows {
+func (r *resolver) closedRows(closed []wsm.Workspace, rc rowContext, log dlog.Logger) *frontendv1.RosterFinishedRows {
 	built := r.stats.rowsBuilt
 	rows := make([]*frontendv1.RosterRow, 0, len(closed))
 	for _, ws := range closed {
@@ -626,18 +626,18 @@ func (r *resolver) closedRows(closed []wsm.Workspace, rc rowContext, log dlog.Lo
 	// render drew, which that push carries or equals. It is answered as that
 	// push's message, which the push compares by pointer rather than walking
 	// every closed row (resolvePush).
-	if r.last != nil && r.stats.rowsBuilt == built && sameWorkspaces(r.last.GetClosed().GetRows(), closed) {
-		return r.last.Closed
+	if r.last != nil && r.stats.rowsBuilt == built && sameWorkspaces(r.last.GetFinished().GetRows(), closed) {
+		return r.last.Finished
 	}
-	out := &frontendv1.RosterClosedRows{Rows: make([]*frontendv1.RosterClosedRow, 0, len(rows))}
+	out := &frontendv1.RosterFinishedRows{Rows: make([]*frontendv1.RosterFinishedRow, 0, len(rows))}
 	for _, row := range rows {
-		out.Rows = append(out.Rows, &frontendv1.RosterClosedRow{Row: row})
+		out.Rows = append(out.Rows, &frontendv1.RosterFinishedRow{Row: row})
 	}
 	return out
 }
 
 // sameWorkspaces reports whether ROWS are CLOSED's rows, in order.
-func sameWorkspaces(rows []*frontendv1.RosterClosedRow, closed []wsm.Workspace) bool {
+func sameWorkspaces(rows []*frontendv1.RosterFinishedRow, closed []wsm.Workspace) bool {
 	if len(rows) != len(closed) {
 		return false
 	}

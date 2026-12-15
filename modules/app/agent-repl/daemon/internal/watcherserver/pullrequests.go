@@ -44,7 +44,7 @@ func (s *Server) SubscribePullRequest(ctx context.Context, req *connect.Request[
 	}
 	gone := func(closed bool, reason string) (*connect.Response[watcherv1.SubscribePullRequestResponse], error) {
 		if closed {
-			return refuse(&watcherv1.SubscribePullRequestError{Cause: &watcherv1.SubscribePullRequestError_SubscriberClosed{SubscriberClosed: &watcherv1.SubscribePullRequestSubscriberClosed{}}}, reason)
+			return refuse(&watcherv1.SubscribePullRequestError{Cause: &watcherv1.SubscribePullRequestError_SubscriberFinished{SubscriberFinished: &watcherv1.SubscribePullRequestSubscriberFinished{}}}, reason)
 		}
 		return refuse(&watcherv1.SubscribePullRequestError{Cause: &watcherv1.SubscribePullRequestError_UnknownSubscriber{UnknownSubscriber: &watcherv1.SubscribePullRequestUnknownSubscriber{}}}, reason)
 	}

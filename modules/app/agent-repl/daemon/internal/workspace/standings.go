@@ -36,8 +36,9 @@ const (
 
 // The standings' refusal arms.
 const (
-	// ArmClosed is a standing set on a closed workspace.
-	ArmClosed = "closed"
+	// ArmClosed is a standing set on a finished workspace (the `finished`
+	// arm of each standing's error).
+	ArmClosed = "finished"
 	// ArmNoCreationJob is a one-shot mark on a registered workspace, which
 	// records no creation to mark.
 	ArmNoCreationJob = "no_creation_job"
@@ -125,7 +126,7 @@ func (v *verbs) TakeBackOneShot(ctx context.Context, ws ids.WorkspaceID, by OneS
 	if err != nil {
 		return err
 	}
-	if !record.OneShot || record.Closed {
+	if !record.OneShot || record.Finished {
 		return nil
 	}
 	if by == TakenBackByUserPrompt {
@@ -200,7 +201,7 @@ func (v *verbs) restoreAwaiting(ctx context.Context, log dlog.Logger, record wsm
 
 // standingOpen refuses a standing on a closed workspace.
 func (v *verbs) standingOpen(log dlog.Logger, rpc string, record wsm.Workspace) error {
-	if record.Closed {
+	if record.Finished {
 		return refuse(log, rpc, ArmClosed, "a closed workspace runs no agent whose work could stand anywhere", false)
 	}
 	return nil

@@ -11,7 +11,7 @@ import {
   RosterPushSchema,
   RosterPushWholeSchema,
   RosterRowSchema,
-  type RosterClosedRows,
+  type RosterFinishedRows,
   type RosterMergedSection,
   type RosterPush,
   type RosterRow,
@@ -24,7 +24,7 @@ export interface JoinedPush {
   revision: bigint;
   workspaces?: WorkspaceRoster;
   recentlyMerged?: RosterMergedSection;
-  closed?: RosterClosedRows;
+  finished?: RosterFinishedRows;
 }
 
 /**
@@ -46,7 +46,7 @@ export function wirePush(parts: JoinedPush, base?: bigint): RosterPush {
     revision: parts.revision,
     ...(tree !== undefined ? { workspaces: tree, rows } : {}),
     ...(parts.recentlyMerged !== undefined ? { recentlyMerged: parts.recentlyMerged } : {}),
-    ...(parts.closed !== undefined ? { closed: parts.closed } : {}),
+    ...(parts.finished !== undefined ? { finished: parts.finished } : {}),
     basis:
       base === undefined
         ? { case: "whole", value: create(RosterPushWholeSchema, {}) }
@@ -60,6 +60,6 @@ export function wholeWire(joined: RosterPush): RosterPush {
     revision: joined.revision,
     workspaces: joined.workspaces,
     recentlyMerged: joined.recentlyMerged,
-    closed: joined.closed,
+    finished: joined.finished,
   });
 }

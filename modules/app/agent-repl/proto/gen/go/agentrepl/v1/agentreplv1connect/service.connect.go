@@ -151,19 +151,11 @@ const (
 	// AgentReplBindWorkspaceSessionProcedure is the fully-qualified name of the AgentRepl's
 	// BindWorkspaceSession RPC.
 	AgentReplBindWorkspaceSessionProcedure = "/agentrepl.v1.AgentRepl/BindWorkspaceSession"
-	// AgentReplCloseWorkspaceProcedure is the fully-qualified name of the AgentRepl's CloseWorkspace
-	// RPC.
-	AgentReplCloseWorkspaceProcedure = "/agentrepl.v1.AgentRepl/CloseWorkspace"
-	// AgentReplWithdrawWorkspaceCloseProcedure is the fully-qualified name of the AgentRepl's
-	// WithdrawWorkspaceClose RPC.
-	AgentReplWithdrawWorkspaceCloseProcedure = "/agentrepl.v1.AgentRepl/WithdrawWorkspaceClose"
+	// AgentReplWithdrawWorkspaceFinishProcedure is the fully-qualified name of the AgentRepl's
+	// WithdrawWorkspaceFinish RPC.
+	AgentReplWithdrawWorkspaceFinishProcedure = "/agentrepl.v1.AgentRepl/WithdrawWorkspaceFinish"
 	// AgentReplKillWorkspaceProcedure is the fully-qualified name of the AgentRepl's KillWorkspace RPC.
 	AgentReplKillWorkspaceProcedure = "/agentrepl.v1.AgentRepl/KillWorkspace"
-	// AgentReplNukeWorkspaceProcedure is the fully-qualified name of the AgentRepl's NukeWorkspace RPC.
-	AgentReplNukeWorkspaceProcedure = "/agentrepl.v1.AgentRepl/NukeWorkspace"
-	// AgentReplForgetWorkspaceProcedure is the fully-qualified name of the AgentRepl's ForgetWorkspace
-	// RPC.
-	AgentReplForgetWorkspaceProcedure = "/agentrepl.v1.AgentRepl/ForgetWorkspace"
 	// AgentReplFinishWorkspaceProcedure is the fully-qualified name of the AgentRepl's FinishWorkspace
 	// RPC.
 	AgentReplFinishWorkspaceProcedure = "/agentrepl.v1.AgentRepl/FinishWorkspace"
@@ -595,11 +587,8 @@ var (
 	agentReplOpenWorkspaceMethodDescriptor                      = agentReplServiceDescriptor.Methods().ByName("OpenWorkspace")
 	agentReplListWorkspaceTranscriptsMethodDescriptor           = agentReplServiceDescriptor.Methods().ByName("ListWorkspaceTranscripts")
 	agentReplBindWorkspaceSessionMethodDescriptor               = agentReplServiceDescriptor.Methods().ByName("BindWorkspaceSession")
-	agentReplCloseWorkspaceMethodDescriptor                     = agentReplServiceDescriptor.Methods().ByName("CloseWorkspace")
-	agentReplWithdrawWorkspaceCloseMethodDescriptor             = agentReplServiceDescriptor.Methods().ByName("WithdrawWorkspaceClose")
+	agentReplWithdrawWorkspaceFinishMethodDescriptor            = agentReplServiceDescriptor.Methods().ByName("WithdrawWorkspaceFinish")
 	agentReplKillWorkspaceMethodDescriptor                      = agentReplServiceDescriptor.Methods().ByName("KillWorkspace")
-	agentReplNukeWorkspaceMethodDescriptor                      = agentReplServiceDescriptor.Methods().ByName("NukeWorkspace")
-	agentReplForgetWorkspaceMethodDescriptor                    = agentReplServiceDescriptor.Methods().ByName("ForgetWorkspace")
 	agentReplFinishWorkspaceMethodDescriptor                    = agentReplServiceDescriptor.Methods().ByName("FinishWorkspace")
 	agentReplCompactWorkspaceMethodDescriptor                   = agentReplServiceDescriptor.Methods().ByName("CompactWorkspace")
 	agentReplSetWorkspaceModelMethodDescriptor                  = agentReplServiceDescriptor.Methods().ByName("SetWorkspaceModel")
@@ -875,7 +864,8 @@ type AgentReplClient interface {
 	// first commit, and its repository registered with its main worktree open.
 	// The sidebar's new-project form asks it. See endpoint_create_project.proto.
 	CreateProject(context.Context, *connect.Request[v1.CreateProjectRequest]) (*connect.Response[v1.CreateProjectResponse], error)
-	// Open a registered-but-closed workspace.
+	// Open a registered workspace that is finished, checking its worktree out
+	// again from its branch.
 	OpenWorkspace(context.Context, *connect.Request[v1.OpenWorkspaceRequest]) (*connect.Response[v1.OpenWorkspaceResponse], error)
 	// Every vendor conversation filed under the workspace's directory, with
 	// what each would cost to resume. A pull: the set changes only when a
@@ -884,21 +874,16 @@ type AgentReplClient interface {
 	// Point the workspace at one of those conversations. A session swap, so a
 	// cold one comes up parked at its cold gate.
 	BindWorkspaceSession(context.Context, *connect.Request[v1.BindWorkspaceSessionRequest]) (*connect.Response[v1.BindWorkspaceSessionResponse], error)
-	// Tear down a workspace's editor state without merging — the only teardown.
-	CloseWorkspace(context.Context, *connect.Request[v1.CloseWorkspaceRequest]) (*connect.Response[v1.CloseWorkspaceResponse], error)
-	// Take back a workspace's standing close request, so it is not closed once
-	// its blockers clear.
-	WithdrawWorkspaceClose(context.Context, *connect.Request[v1.WithdrawWorkspaceCloseRequest]) (*connect.Response[v1.WithdrawWorkspaceCloseResponse], error)
-	// The big red button: forced session death, never blocks, data survives.
+	// Take back a workspace's standing finish request, so it is not finished
+	// once its blockers clear.
+	WithdrawWorkspaceFinish(context.Context, *connect.Request[v1.WithdrawWorkspaceFinishRequest]) (*connect.Response[v1.WithdrawWorkspaceFinishResponse], error)
+	// The big red button for a session: forced session death, never blocks; the
+	// workspace stays open and its data survives.
 	KillWorkspace(context.Context, *connect.Request[v1.KillWorkspaceRequest]) (*connect.Response[v1.KillWorkspaceResponse], error)
-	// Data destruction: kill if live, then delete worktree and branch.
-	NukeWorkspace(context.Context, *connect.Request[v1.NukeWorkspaceRequest]) (*connect.Response[v1.NukeWorkspaceResponse], error)
-	// Remove a CLOSED workspace's registry record; every file survives. The
-	// undo for a registration. See endpoint_forget_workspace.proto.
-	ForgetWorkspace(context.Context, *connect.Request[v1.ForgetWorkspaceRequest]) (*connect.Response[v1.ForgetWorkspaceResponse], error)
-	// This workspace's work is finished: run its repository's deploy on its own
-	// branch; its life from there is the feed's bubble. See
-	// endpoint_finish_workspace.proto.
+	// THE ONE WAY A WORKSPACE ENDS: its work landed, was delivered with nothing
+	// to land, or was abandoned. A landing runs its repository's deploy on its
+	// own branch; every finish removes the worktree, and the daemon purges a
+	// finished workspace three days later. See endpoint_finish_workspace.proto.
 	FinishWorkspace(context.Context, *connect.Request[v1.FinishWorkspaceRequest]) (*connect.Response[v1.FinishWorkspaceResponse], error)
 	// Compact a workspace's conversation through its prompt queue. See
 	// endpoint_compact_workspace.proto.
@@ -1622,34 +1607,16 @@ func NewAgentReplClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(agentReplBindWorkspaceSessionMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
-		closeWorkspace: connect.NewClient[v1.CloseWorkspaceRequest, v1.CloseWorkspaceResponse](
+		withdrawWorkspaceFinish: connect.NewClient[v1.WithdrawWorkspaceFinishRequest, v1.WithdrawWorkspaceFinishResponse](
 			httpClient,
-			baseURL+AgentReplCloseWorkspaceProcedure,
-			connect.WithSchema(agentReplCloseWorkspaceMethodDescriptor),
-			connect.WithClientOptions(opts...),
-		),
-		withdrawWorkspaceClose: connect.NewClient[v1.WithdrawWorkspaceCloseRequest, v1.WithdrawWorkspaceCloseResponse](
-			httpClient,
-			baseURL+AgentReplWithdrawWorkspaceCloseProcedure,
-			connect.WithSchema(agentReplWithdrawWorkspaceCloseMethodDescriptor),
+			baseURL+AgentReplWithdrawWorkspaceFinishProcedure,
+			connect.WithSchema(agentReplWithdrawWorkspaceFinishMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
 		killWorkspace: connect.NewClient[v1.KillWorkspaceRequest, v1.KillWorkspaceResponse](
 			httpClient,
 			baseURL+AgentReplKillWorkspaceProcedure,
 			connect.WithSchema(agentReplKillWorkspaceMethodDescriptor),
-			connect.WithClientOptions(opts...),
-		),
-		nukeWorkspace: connect.NewClient[v1.NukeWorkspaceRequest, v1.NukeWorkspaceResponse](
-			httpClient,
-			baseURL+AgentReplNukeWorkspaceProcedure,
-			connect.WithSchema(agentReplNukeWorkspaceMethodDescriptor),
-			connect.WithClientOptions(opts...),
-		),
-		forgetWorkspace: connect.NewClient[v1.ForgetWorkspaceRequest, v1.ForgetWorkspaceResponse](
-			httpClient,
-			baseURL+AgentReplForgetWorkspaceProcedure,
-			connect.WithSchema(agentReplForgetWorkspaceMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
 		finishWorkspace: connect.NewClient[v1.FinishWorkspaceRequest, v1.FinishWorkspaceResponse](
@@ -2558,11 +2525,8 @@ type agentReplClient struct {
 	openWorkspace                      *connect.Client[v1.OpenWorkspaceRequest, v1.OpenWorkspaceResponse]
 	listWorkspaceTranscripts           *connect.Client[v1.ListWorkspaceTranscriptsRequest, v1.ListWorkspaceTranscriptsResponse]
 	bindWorkspaceSession               *connect.Client[v1.BindWorkspaceSessionRequest, v1.BindWorkspaceSessionResponse]
-	closeWorkspace                     *connect.Client[v1.CloseWorkspaceRequest, v1.CloseWorkspaceResponse]
-	withdrawWorkspaceClose             *connect.Client[v1.WithdrawWorkspaceCloseRequest, v1.WithdrawWorkspaceCloseResponse]
+	withdrawWorkspaceFinish            *connect.Client[v1.WithdrawWorkspaceFinishRequest, v1.WithdrawWorkspaceFinishResponse]
 	killWorkspace                      *connect.Client[v1.KillWorkspaceRequest, v1.KillWorkspaceResponse]
-	nukeWorkspace                      *connect.Client[v1.NukeWorkspaceRequest, v1.NukeWorkspaceResponse]
-	forgetWorkspace                    *connect.Client[v1.ForgetWorkspaceRequest, v1.ForgetWorkspaceResponse]
 	finishWorkspace                    *connect.Client[v1.FinishWorkspaceRequest, v1.FinishWorkspaceResponse]
 	compactWorkspace                   *connect.Client[v1.CompactWorkspaceRequest, v1.CompactWorkspaceResponse]
 	setWorkspaceModel                  *connect.Client[v1.SetWorkspaceModelRequest, v1.SetWorkspaceModelResponse]
@@ -2905,29 +2869,14 @@ func (c *agentReplClient) BindWorkspaceSession(ctx context.Context, req *connect
 	return c.bindWorkspaceSession.CallUnary(ctx, req)
 }
 
-// CloseWorkspace calls agentrepl.v1.AgentRepl.CloseWorkspace.
-func (c *agentReplClient) CloseWorkspace(ctx context.Context, req *connect.Request[v1.CloseWorkspaceRequest]) (*connect.Response[v1.CloseWorkspaceResponse], error) {
-	return c.closeWorkspace.CallUnary(ctx, req)
-}
-
-// WithdrawWorkspaceClose calls agentrepl.v1.AgentRepl.WithdrawWorkspaceClose.
-func (c *agentReplClient) WithdrawWorkspaceClose(ctx context.Context, req *connect.Request[v1.WithdrawWorkspaceCloseRequest]) (*connect.Response[v1.WithdrawWorkspaceCloseResponse], error) {
-	return c.withdrawWorkspaceClose.CallUnary(ctx, req)
+// WithdrawWorkspaceFinish calls agentrepl.v1.AgentRepl.WithdrawWorkspaceFinish.
+func (c *agentReplClient) WithdrawWorkspaceFinish(ctx context.Context, req *connect.Request[v1.WithdrawWorkspaceFinishRequest]) (*connect.Response[v1.WithdrawWorkspaceFinishResponse], error) {
+	return c.withdrawWorkspaceFinish.CallUnary(ctx, req)
 }
 
 // KillWorkspace calls agentrepl.v1.AgentRepl.KillWorkspace.
 func (c *agentReplClient) KillWorkspace(ctx context.Context, req *connect.Request[v1.KillWorkspaceRequest]) (*connect.Response[v1.KillWorkspaceResponse], error) {
 	return c.killWorkspace.CallUnary(ctx, req)
-}
-
-// NukeWorkspace calls agentrepl.v1.AgentRepl.NukeWorkspace.
-func (c *agentReplClient) NukeWorkspace(ctx context.Context, req *connect.Request[v1.NukeWorkspaceRequest]) (*connect.Response[v1.NukeWorkspaceResponse], error) {
-	return c.nukeWorkspace.CallUnary(ctx, req)
-}
-
-// ForgetWorkspace calls agentrepl.v1.AgentRepl.ForgetWorkspace.
-func (c *agentReplClient) ForgetWorkspace(ctx context.Context, req *connect.Request[v1.ForgetWorkspaceRequest]) (*connect.Response[v1.ForgetWorkspaceResponse], error) {
-	return c.forgetWorkspace.CallUnary(ctx, req)
 }
 
 // FinishWorkspace calls agentrepl.v1.AgentRepl.FinishWorkspace.
@@ -3764,7 +3713,8 @@ type AgentReplHandler interface {
 	// first commit, and its repository registered with its main worktree open.
 	// The sidebar's new-project form asks it. See endpoint_create_project.proto.
 	CreateProject(context.Context, *connect.Request[v1.CreateProjectRequest]) (*connect.Response[v1.CreateProjectResponse], error)
-	// Open a registered-but-closed workspace.
+	// Open a registered workspace that is finished, checking its worktree out
+	// again from its branch.
 	OpenWorkspace(context.Context, *connect.Request[v1.OpenWorkspaceRequest]) (*connect.Response[v1.OpenWorkspaceResponse], error)
 	// Every vendor conversation filed under the workspace's directory, with
 	// what each would cost to resume. A pull: the set changes only when a
@@ -3773,21 +3723,16 @@ type AgentReplHandler interface {
 	// Point the workspace at one of those conversations. A session swap, so a
 	// cold one comes up parked at its cold gate.
 	BindWorkspaceSession(context.Context, *connect.Request[v1.BindWorkspaceSessionRequest]) (*connect.Response[v1.BindWorkspaceSessionResponse], error)
-	// Tear down a workspace's editor state without merging — the only teardown.
-	CloseWorkspace(context.Context, *connect.Request[v1.CloseWorkspaceRequest]) (*connect.Response[v1.CloseWorkspaceResponse], error)
-	// Take back a workspace's standing close request, so it is not closed once
-	// its blockers clear.
-	WithdrawWorkspaceClose(context.Context, *connect.Request[v1.WithdrawWorkspaceCloseRequest]) (*connect.Response[v1.WithdrawWorkspaceCloseResponse], error)
-	// The big red button: forced session death, never blocks, data survives.
+	// Take back a workspace's standing finish request, so it is not finished
+	// once its blockers clear.
+	WithdrawWorkspaceFinish(context.Context, *connect.Request[v1.WithdrawWorkspaceFinishRequest]) (*connect.Response[v1.WithdrawWorkspaceFinishResponse], error)
+	// The big red button for a session: forced session death, never blocks; the
+	// workspace stays open and its data survives.
 	KillWorkspace(context.Context, *connect.Request[v1.KillWorkspaceRequest]) (*connect.Response[v1.KillWorkspaceResponse], error)
-	// Data destruction: kill if live, then delete worktree and branch.
-	NukeWorkspace(context.Context, *connect.Request[v1.NukeWorkspaceRequest]) (*connect.Response[v1.NukeWorkspaceResponse], error)
-	// Remove a CLOSED workspace's registry record; every file survives. The
-	// undo for a registration. See endpoint_forget_workspace.proto.
-	ForgetWorkspace(context.Context, *connect.Request[v1.ForgetWorkspaceRequest]) (*connect.Response[v1.ForgetWorkspaceResponse], error)
-	// This workspace's work is finished: run its repository's deploy on its own
-	// branch; its life from there is the feed's bubble. See
-	// endpoint_finish_workspace.proto.
+	// THE ONE WAY A WORKSPACE ENDS: its work landed, was delivered with nothing
+	// to land, or was abandoned. A landing runs its repository's deploy on its
+	// own branch; every finish removes the worktree, and the daemon purges a
+	// finished workspace three days later. See endpoint_finish_workspace.proto.
 	FinishWorkspace(context.Context, *connect.Request[v1.FinishWorkspaceRequest]) (*connect.Response[v1.FinishWorkspaceResponse], error)
 	// Compact a workspace's conversation through its prompt queue. See
 	// endpoint_compact_workspace.proto.
@@ -4507,34 +4452,16 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(agentReplBindWorkspaceSessionMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
-	agentReplCloseWorkspaceHandler := connect.NewUnaryHandler(
-		AgentReplCloseWorkspaceProcedure,
-		svc.CloseWorkspace,
-		connect.WithSchema(agentReplCloseWorkspaceMethodDescriptor),
-		connect.WithHandlerOptions(opts...),
-	)
-	agentReplWithdrawWorkspaceCloseHandler := connect.NewUnaryHandler(
-		AgentReplWithdrawWorkspaceCloseProcedure,
-		svc.WithdrawWorkspaceClose,
-		connect.WithSchema(agentReplWithdrawWorkspaceCloseMethodDescriptor),
+	agentReplWithdrawWorkspaceFinishHandler := connect.NewUnaryHandler(
+		AgentReplWithdrawWorkspaceFinishProcedure,
+		svc.WithdrawWorkspaceFinish,
+		connect.WithSchema(agentReplWithdrawWorkspaceFinishMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
 	agentReplKillWorkspaceHandler := connect.NewUnaryHandler(
 		AgentReplKillWorkspaceProcedure,
 		svc.KillWorkspace,
 		connect.WithSchema(agentReplKillWorkspaceMethodDescriptor),
-		connect.WithHandlerOptions(opts...),
-	)
-	agentReplNukeWorkspaceHandler := connect.NewUnaryHandler(
-		AgentReplNukeWorkspaceProcedure,
-		svc.NukeWorkspace,
-		connect.WithSchema(agentReplNukeWorkspaceMethodDescriptor),
-		connect.WithHandlerOptions(opts...),
-	)
-	agentReplForgetWorkspaceHandler := connect.NewUnaryHandler(
-		AgentReplForgetWorkspaceProcedure,
-		svc.ForgetWorkspace,
-		connect.WithSchema(agentReplForgetWorkspaceMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
 	agentReplFinishWorkspaceHandler := connect.NewUnaryHandler(
@@ -5480,16 +5407,10 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 			agentReplListWorkspaceTranscriptsHandler.ServeHTTP(w, r)
 		case AgentReplBindWorkspaceSessionProcedure:
 			agentReplBindWorkspaceSessionHandler.ServeHTTP(w, r)
-		case AgentReplCloseWorkspaceProcedure:
-			agentReplCloseWorkspaceHandler.ServeHTTP(w, r)
-		case AgentReplWithdrawWorkspaceCloseProcedure:
-			agentReplWithdrawWorkspaceCloseHandler.ServeHTTP(w, r)
+		case AgentReplWithdrawWorkspaceFinishProcedure:
+			agentReplWithdrawWorkspaceFinishHandler.ServeHTTP(w, r)
 		case AgentReplKillWorkspaceProcedure:
 			agentReplKillWorkspaceHandler.ServeHTTP(w, r)
-		case AgentReplNukeWorkspaceProcedure:
-			agentReplNukeWorkspaceHandler.ServeHTTP(w, r)
-		case AgentReplForgetWorkspaceProcedure:
-			agentReplForgetWorkspaceHandler.ServeHTTP(w, r)
 		case AgentReplFinishWorkspaceProcedure:
 			agentReplFinishWorkspaceHandler.ServeHTTP(w, r)
 		case AgentReplCompactWorkspaceProcedure:
@@ -5939,24 +5860,12 @@ func (UnimplementedAgentReplHandler) BindWorkspaceSession(context.Context, *conn
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.BindWorkspaceSession is not implemented"))
 }
 
-func (UnimplementedAgentReplHandler) CloseWorkspace(context.Context, *connect.Request[v1.CloseWorkspaceRequest]) (*connect.Response[v1.CloseWorkspaceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.CloseWorkspace is not implemented"))
-}
-
-func (UnimplementedAgentReplHandler) WithdrawWorkspaceClose(context.Context, *connect.Request[v1.WithdrawWorkspaceCloseRequest]) (*connect.Response[v1.WithdrawWorkspaceCloseResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.WithdrawWorkspaceClose is not implemented"))
+func (UnimplementedAgentReplHandler) WithdrawWorkspaceFinish(context.Context, *connect.Request[v1.WithdrawWorkspaceFinishRequest]) (*connect.Response[v1.WithdrawWorkspaceFinishResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.WithdrawWorkspaceFinish is not implemented"))
 }
 
 func (UnimplementedAgentReplHandler) KillWorkspace(context.Context, *connect.Request[v1.KillWorkspaceRequest]) (*connect.Response[v1.KillWorkspaceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.KillWorkspace is not implemented"))
-}
-
-func (UnimplementedAgentReplHandler) NukeWorkspace(context.Context, *connect.Request[v1.NukeWorkspaceRequest]) (*connect.Response[v1.NukeWorkspaceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.NukeWorkspace is not implemented"))
-}
-
-func (UnimplementedAgentReplHandler) ForgetWorkspace(context.Context, *connect.Request[v1.ForgetWorkspaceRequest]) (*connect.Response[v1.ForgetWorkspaceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.ForgetWorkspace is not implemented"))
 }
 
 func (UnimplementedAgentReplHandler) FinishWorkspace(context.Context, *connect.Request[v1.FinishWorkspaceRequest]) (*connect.Response[v1.FinishWorkspaceResponse], error) {

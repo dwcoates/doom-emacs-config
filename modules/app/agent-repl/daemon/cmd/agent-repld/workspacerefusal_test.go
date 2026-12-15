@@ -40,7 +40,7 @@ var finishRefusalCases = []refusalCase{
 	{name: "version_increment_unexpected", err: &agentreplv1.FinishWorkspaceError{Cause: &agentreplv1.FinishWorkspaceError_VersionIncrementUnexpected{VersionIncrementUnexpected: &agentreplv1.MergeWorkspaceVersionIncrementUnexpected{}}},
 		want: "ws does not land on a versioned main branch; finish it again without -version-part or -changelog-line"},
 	{name: "has_open_children", err: &agentreplv1.FinishWorkspaceError{Cause: &agentreplv1.FinishWorkspaceError_HasOpenChildren{HasOpenChildren: &agentreplv1.WorkspaceHasOpenChildren{Children: []*workspacev1.WorkspaceRef{{Id: "c1"}, {Id: "c2"}}}}},
-		want: "ws has 2 open children; resolve and close each before finishing it"},
+		want: "ws has 2 open children; land or finish each before finishing it"},
 	{name: "requester_may_not_land", err: &agentreplv1.FinishWorkspaceError{Cause: &agentreplv1.FinishWorkspaceError_RequesterMayNotLand{RequesterMayNotLand: &agentreplv1.FinishWorkspaceRequesterMayNotLand{}}},
 		want: "the requester is neither ws, nor its owner, nor the user, so it may not finish it"},
 	{name: "no_branch_checked_out", err: &agentreplv1.FinishWorkspaceError{Cause: &agentreplv1.FinishWorkspaceError_NoBranchCheckedOut{NoBranchCheckedOut: &agentreplv1.FinishWorkspaceNoBranchCheckedOut{Dir: "/w/ws"}}},
@@ -58,6 +58,13 @@ var finishRefusalCases = []refusalCase{
 		Requested: &agentreplv1.MergeQueuePlacement{Place: &agentreplv1.MergeQueuePlacement_Behind{Behind: &agentreplv1.MergeQueuePlacementBehind{Merge: "other"}}},
 	}}},
 		want: "ws's create fixed its finish at the front of the merge queue, and this finish asked for behind=other; finish again with no -placement"},
+	{name: "blocked", err: &agentreplv1.FinishWorkspaceError{Cause: &agentreplv1.FinishWorkspaceError_Blocked{Blocked: &agentreplv1.WorkspaceFinishBlocked{Summary: "a turn runs"}}},
+		want: "ws has work in flight (a turn runs); the footer shows what blocks the finish"},
+	repositoryLeadCase(&agentreplv1.FinishWorkspaceError{}, "finished"),
+	{name: "uncommitted_changes", err: &agentreplv1.FinishWorkspaceError{Cause: &agentreplv1.FinishWorkspaceError_UncommittedChanges{UncommittedChanges: &agentreplv1.FinishWorkspaceUncommittedChanges{Dir: "/w/ws", Detail: "M a.go"}}},
+		want: "ws's worktree /w/ws holds uncommitted or untracked changes, which a delivered finish would remove; commit them, or finish it with -outcome abandoned"},
+	{name: "worktree_removal_failed", err: &agentreplv1.FinishWorkspaceError{Cause: &agentreplv1.FinishWorkspaceError_WorktreeRemovalFailed{WorktreeRemovalFailed: &agentreplv1.FinishWorkspaceWorktreeRemovalFailed{Dir: "/w/ws", Detail: "locked"}}},
+		want: "ws's worktree /w/ws could not be removed (locked); its session is ended and it stays open"},
 }
 
 // oneShotRefusalCases holds one case per SetWorkspaceOneShotError arm.
@@ -66,8 +73,8 @@ var oneShotRefusalCases = []refusalCase{
 		want: "the daemon has no workspace ws"},
 	{name: "workspace_ref_mismatch", err: &agentreplv1.SetWorkspaceOneShotError{Cause: &agentreplv1.SetWorkspaceOneShotError_WorkspaceRefMismatch{WorkspaceRefMismatch: &agentreplv1.SetWorkspaceOneShotWorkspaceRefMismatch{RegistryDir: "/w/ws"}}},
 		want: "ws lives at /w/ws, not at the directory the request named"},
-	{name: "closed", err: &agentreplv1.SetWorkspaceOneShotError{Cause: &agentreplv1.SetWorkspaceOneShotError_Closed{Closed: &agentreplv1.SetWorkspaceOneShotClosed{}}},
-		want: "ws is closed"},
+	{name: "finished", err: &agentreplv1.SetWorkspaceOneShotError{Cause: &agentreplv1.SetWorkspaceOneShotError_Finished{Finished: &agentreplv1.SetWorkspaceOneShotFinished{}}},
+		want: "ws is finished"},
 	{name: "no_creation_job", err: &agentreplv1.SetWorkspaceOneShotError{Cause: &agentreplv1.SetWorkspaceOneShotError_NoCreationJob{NoCreationJob: &agentreplv1.SetWorkspaceOneShotNoCreationJob{}}},
 		want: "ws records no creation job to mark; record it by restating where the workspace lands: `agent-repld workspace set ws -lands-into main` (or `-lands-into WS`), then mark it again"},
 	{name: "requester_may_not_set", err: &agentreplv1.SetWorkspaceOneShotError{Cause: &agentreplv1.SetWorkspaceOneShotError_RequesterMayNotSet{RequesterMayNotSet: &agentreplv1.SetWorkspaceOneShotRequesterMayNotSet{}}},
@@ -178,9 +185,9 @@ func parentNotOpenCases(empty proto.Message, again string) []refusalCase {
 	return []refusalCase{
 		{name: "parent_not_open/backlogged", err: armed(empty, "parent_not_open", &agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Backlogged{Backlogged: &agentreplv1.WorkspaceParentNotOpenBacklogged{}}}),
 			want: "the parent /w/p is backlogged; show it, then " + again},
-		{name: "parent_not_open/closed", err: armed(empty, "parent_not_open", &agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Closed{Closed: &agentreplv1.WorkspaceParentNotOpenClosed{}}}),
+		{name: "parent_not_open/closed", err: armed(empty, "parent_not_open", &agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Finished{Finished: &agentreplv1.WorkspaceParentNotOpenFinished{}}}),
 			want: "the parent /w/p is closed; reopen it, then " + again},
-		{name: "parent_not_open/closing", err: armed(empty, "parent_not_open", &agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Closing{Closing: &agentreplv1.WorkspaceParentNotOpenClosing{}}}),
+		{name: "parent_not_open/closing", err: armed(empty, "parent_not_open", &agentreplv1.WorkspaceParentNotOpen{Parent: parent, State: &agentreplv1.WorkspaceParentNotOpen_Finishing{Finishing: &agentreplv1.WorkspaceParentNotOpenFinishing{}}}),
 			want: "the parent /w/p closes once its queued merge lands, so it takes no open child"},
 	}
 }
@@ -288,7 +295,7 @@ var workspaceSettingRefusals = func() []describedRefusal {
 			}},
 		{name: "correspondence", empty: correspondence, oneof: "cause",
 			cases: append(sharedWorkspaceCases(correspondence, "", "unknown_workspace", "workspace_ref_mismatch"),
-				refusalCase{name: "closed", err: armed(correspondence, "closed", nil), want: "ws is closed, so it runs no agent to wait"},
+				refusalCase{name: "finished", err: armed(correspondence, "finished", nil), want: "ws is closed, so it runs no agent to wait"},
 				refusalCase{name: "unknown_awaited", err: armed(correspondence, "unknown_awaited", &agentreplv1.SetWorkspaceCorrespondenceUnknownAwaited{Awaited: &workspacev1.WorkspaceRef{Dir: "/w/a"}}),
 					want: "the awaited workspace /w/a is not registered, or is ws itself"},
 				refusalCase{name: "requester_may_not_set", err: armed(correspondence, "requester_may_not_set", nil),

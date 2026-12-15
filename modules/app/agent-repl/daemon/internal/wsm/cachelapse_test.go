@@ -26,8 +26,8 @@ func backloggedWorkspace(t *testing.T, s *store) Workspace {
 func closedWorkspace(t *testing.T, s *store) Workspace {
 	t.Helper()
 	ws := testLinkedWorkspace(t, s)
-	if err := s.MarkClosed(context.Background(), ws.ID, Closure{At: backloggedAtInstant, By: CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: backloggedAtInstant, By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 	return ws
 }
@@ -36,8 +36,8 @@ func closedWorkspace(t *testing.T, s *store) Workspace {
 func closedBackloggedWorkspace(t *testing.T, s *store) Workspace {
 	t.Helper()
 	ws := backloggedWorkspace(t, s)
-	if err := s.MarkClosed(context.Background(), ws.ID, Closure{At: backloggedAtInstant, By: CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+	if err := s.MarkFinished(context.Background(), ws.ID, Finish{At: backloggedAtInstant, By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
+		t.Fatalf("MarkFinished: %v", err)
 	}
 	return ws
 }

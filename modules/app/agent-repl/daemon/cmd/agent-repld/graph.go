@@ -440,7 +440,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// ---- the lifecycle edges, before anything holds the state client ----
 	//
 	// EVERY CLOSE AND EVERY NEWLY OWNED PULL REQUEST IS AN EDGE: the state
-	// client every component below holds is the one whose MarkClosed and
+	// client every component below holds is the one whose MarkFinished and
 	// SetWorkspaceLink tell the edges (wsedges.ReportingEdges), so no path can
 	// close a workspace, or store an owned pull request, untold. Each observer only appends;
 	// its loop runs on the notice lifetime, handed the prompt handler built
@@ -480,9 +480,13 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		Log:         p.Surfaces,
 	})
 	intakeRetirements := workspace.NewIntakeRetirements(verbsRef.retireIntakeAtTurnEnd, log)
-	// A STANDING CLOSE REQUEST is judged again on every edge that can clear
-	// what blocks it, never by polling (workspace.StandingCloses).
-	standingCloses := workspace.NewStandingCloses(verbsRef.reconsiderCloseRequest, verbsRef.reconsiderCloseRequests, log)
+	// A STANDING FINISH REQUEST is judged again on every edge that can clear
+	// what blocks it, never by polling (workspace.StandingFinishes).
+	standingFinishes := workspace.NewStandingFinishes(verbsRef.reconsiderFinishRequest, verbsRef.reconsiderFinishRequests, log)
+	// A FINISHED WORKSPACE IS PURGED three days after its finish, by a purger
+	// that sleeps until the next one is due and that a finish wakes
+	// (workspace.Purger).
+	purger := workspace.NewPurger(verbsRef.purgeDue, time.Now, log)
 	bypassTurnEnds := workspace.NewBypassTurnEnds(verbsRef.letQueueThroughAfterBypassTurn, log)
 	// A CREATE HELD FOR ITS REQUESTER'S TURN resumes on these latches, which
 	// only the turn-end and close edges release.
@@ -497,7 +501,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		Clock:   clock.System{},
 		Log:     p.Surfaces,
 	})
-	edges := wsedges.New(derivedNotices, followNotices, intakeRetirements, standingCloses, bypassTurnEnds, turnEnds, gathers.Edges())
+	edges := wsedges.New(derivedNotices, followNotices, intakeRetirements, standingFinishes, purger, bypassTurnEnds, turnEnds, gathers.Edges())
 	p.DB = wsedges.ReportingEdges(p.DB, edges, log)
 
 	judge, err := buildJudge(p.Contracts, guard, headlessClient, paths.PromptsDir)
@@ -986,7 +990,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	var queue promptqueue.Service
 	healthRef := &healthForwarder{}
 	rolloutRef := &rolloutForwarder{}
-	lifecycle := &lifecycleSink{verbs: verbsRef, relay: relay, health: healthRef, builds: rolloutRef, sessions: p.DB, deployCheck: deployCheck, standingCloses: standingCloses, log: log}
+	lifecycle := &lifecycleSink{verbs: verbsRef, relay: relay, health: healthRef, builds: rolloutRef, sessions: p.DB, deployCheck: deployCheck, standingFinishes: standingFinishes, log: log}
 
 	// THE INSTALLED SHIM BUNDLE, guarded: a spawn holds it from the hash it
 	// stamps the shim with until the shim has answered, and a deploy replaces
@@ -1386,7 +1390,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		Footer:         footerResolver,
 		Sidebar:        sidebarResolver,
 		Edges:          edges,
-		Holds:          holdsTellingStandingCloses{Sink: feedResolver, changed: standingCloses.HoldsChanged},
+		Holds:          holdsTellingStandingFinishes{Sink: feedResolver, changed: standingFinishes.HoldsChanged},
 		Client:         fleet.Sender,
 		Revive:         fleet.Start,
 		Watcher:        fleet.Watcher,
@@ -1909,12 +1913,12 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		OwedWorktrees: owedWorktrees,
 		Lifecycle:     deployConfig,
 		Instance:      p.Instance,
-		// A NUKED THREAD'S GRAPH is deleted through the chat service, which
+		// A PURGED THREAD'S GRAPH is deleted through the chat service, which
 		// also forgets what it held of the thread.
 		Threads: chatService,
-		// A standing close request just registered is judged again on the
-		// standing closes' own loop.
-		StandingCloses: standingCloses,
+		// A standing finish request just registered is judged again on the
+		// standing finishes' own loop.
+		StandingFinishes: standingFinishes,
 		// Every cold gate answered lands in the metrics surface.
 		ColdGateAnswers: p.Metrics,
 		Creates:         creates,
@@ -2208,6 +2212,12 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		{Name: "branch_commits", Run: commitRecounter.Run},
 		{Name: "cache_lapse", Run: cacheKeeper.Run},
 		{Name: "owed_worktrees", Run: owedWorktrees.Run},
+		// THE PURGE IS THE SERVING DAEMON'S: background loops run only while
+		// this daemon serves, so no two daemons purge at once.
+		{Name: "purge", Run: func(ctx context.Context) error {
+			purger.Run(ctx)
+			return ctx.Err()
+		}},
 		// THE DIGEST WATCH DIALS ONLY ONCE THE STANDALONE STEP HAS RETURNED,
 		// for the reason the persistent-wifi standing watch does.
 		{Name: "news_digest_standing", Run: afterGate(standalones, digest.Run)},
@@ -2330,7 +2340,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			EnsureHomeRepository: func(ctx context.Context) error {
 				return verbs.EnsureHomeRepository(ctx, homeRepositoryCheckout(paths.Checkout, os.Getenv))
 			},
-			FinishOwedNukes:        verbs.FinishOwedNukes,
+			FinishOwedPurges:       verbs.FinishOwedPurges,
 			FinishMovingMoves:      verbs.FinishMovingMoves,
 			OpenThreads:            verbs.OpenThreads,
 			SettleMissingDirectory: verbs.SettleMissingDirectory,
@@ -2420,12 +2430,12 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 				func(ctx context.Context) { gathers.Run(ctx, handler) },
 				func(ctx context.Context) { mainSync.Run(ctx, handler) },
 				intakeRetirements.Run,
-				standingCloses.Run,
+				standingFinishes.Run,
 				bypassTurnEnds.Run)
 		}),
 		StopShims:    stopEveryShim(fleet, supervisor, rootLossShimStopBound),
 		AwaitCreates: awaitCreatesAtExit(creates, holdoutWarnEvery, time.After, log),
-		SettleBoot:   settleThenCheck(freshBootSettle(p.Opts.joining != "", rolloutController), deployCheck, standingCloses),
+		SettleBoot:   settleThenCheck(freshBootSettle(p.Opts.joining != "", rolloutController), deployCheck, standingFinishes),
 	}, nil
 }
 

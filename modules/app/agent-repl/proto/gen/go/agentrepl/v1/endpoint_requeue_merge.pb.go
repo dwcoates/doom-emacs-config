@@ -265,7 +265,7 @@ type RequeueMergeError struct {
 	//	*RequeueMergeError_BranchGone
 	//	*RequeueMergeError_AlreadyLanded
 	//	*RequeueMergeError_PlacementBehindNotInLine
-	//	*RequeueMergeError_WorkspaceClosed
+	//	*RequeueMergeError_WorkspaceFinished
 	//	*RequeueMergeError_NotInCatalog
 	//	*RequeueMergeError_ColdGated
 	Cause         isRequeueMergeError_Cause `protobuf_oneof:"cause"`
@@ -373,10 +373,10 @@ func (x *RequeueMergeError) GetPlacementBehindNotInLine() *MergeQueuePlacementBe
 	return nil
 }
 
-func (x *RequeueMergeError) GetWorkspaceClosed() *RequeueMergeWorkspaceClosed {
+func (x *RequeueMergeError) GetWorkspaceFinished() *RequeueMergeWorkspaceFinished {
 	if x != nil {
-		if x, ok := x.Cause.(*RequeueMergeError_WorkspaceClosed); ok {
-			return x.WorkspaceClosed
+		if x, ok := x.Cause.(*RequeueMergeError_WorkspaceFinished); ok {
+			return x.WorkspaceFinished
 		}
 	}
 	return nil
@@ -443,10 +443,10 @@ type RequeueMergeError_PlacementBehindNotInLine struct {
 	PlacementBehindNotInLine *MergeQueuePlacementBehindNotInLine `protobuf:"bytes,10,opt,name=placement_behind_not_in_line,json=placementBehindNotInLine,proto3,oneof"`
 }
 
-type RequeueMergeError_WorkspaceClosed struct {
-	// The merge's workspace is closed (a request never outlives its
-	// workspace's close, so this is a workspace closed since it was named).
-	WorkspaceClosed *RequeueMergeWorkspaceClosed `protobuf:"bytes,11,opt,name=workspace_closed,json=workspaceClosed,proto3,oneof"`
+type RequeueMergeError_WorkspaceFinished struct {
+	// The merge's workspace is finished (a request never outlives its
+	// workspace's finish, so this is a workspace finished since it was named).
+	WorkspaceFinished *RequeueMergeWorkspaceFinished `protobuf:"bytes,11,opt,name=workspace_finished,json=workspaceFinished,proto3,oneof"`
 }
 
 type RequeueMergeError_NotInCatalog struct {
@@ -480,7 +480,7 @@ func (*RequeueMergeError_AlreadyLanded) isRequeueMergeError_Cause() {}
 
 func (*RequeueMergeError_PlacementBehindNotInLine) isRequeueMergeError_Cause() {}
 
-func (*RequeueMergeError_WorkspaceClosed) isRequeueMergeError_Cause() {}
+func (*RequeueMergeError_WorkspaceFinished) isRequeueMergeError_Cause() {}
 
 func (*RequeueMergeError_NotInCatalog) isRequeueMergeError_Cause() {}
 
@@ -724,27 +724,27 @@ func (*RequeueMergeAlreadyLanded) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_requeue_merge_proto_rawDescGZIP(), []int{9}
 }
 
-// The workspace is closed. No fields: the arm is the fact.
-type RequeueMergeWorkspaceClosed struct {
+// The workspace is finished. No fields: the arm is the fact.
+type RequeueMergeWorkspaceFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *RequeueMergeWorkspaceClosed) Reset() {
-	*x = RequeueMergeWorkspaceClosed{}
+func (x *RequeueMergeWorkspaceFinished) Reset() {
+	*x = RequeueMergeWorkspaceFinished{}
 	mi := &file_agentrepl_v1_endpoint_requeue_merge_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *RequeueMergeWorkspaceClosed) String() string {
+func (x *RequeueMergeWorkspaceFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*RequeueMergeWorkspaceClosed) ProtoMessage() {}
+func (*RequeueMergeWorkspaceFinished) ProtoMessage() {}
 
-func (x *RequeueMergeWorkspaceClosed) ProtoReflect() protoreflect.Message {
+func (x *RequeueMergeWorkspaceFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_requeue_merge_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -756,8 +756,8 @@ func (x *RequeueMergeWorkspaceClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use RequeueMergeWorkspaceClosed.ProtoReflect.Descriptor instead.
-func (*RequeueMergeWorkspaceClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use RequeueMergeWorkspaceFinished.ProtoReflect.Descriptor instead.
+func (*RequeueMergeWorkspaceFinished) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_requeue_merge_proto_rawDescGZIP(), []int{10}
 }
 
@@ -854,7 +854,7 @@ const file_agentrepl_v1_endpoint_requeue_merge_proto_rawDesc = "" +
 	"\x06result\"C\n" +
 	"\x13RequeueMergeSuccess\x12\x1f\n" +
 	"\bposition\x18\x01 \x01(\rH\x00R\bposition\x88\x01\x01B\v\n" +
-	"\t_position\"\xdd\a\n" +
+	"\t_position\"\xe3\a\n" +
 	"\x11RequeueMergeError\x12Y\n" +
 	"\x11unknown_workspace\x18\x01 \x01(\v2*.agentrepl.v1.RequeueMergeUnknownWorkspaceH\x00R\x10unknownWorkspace\x12f\n" +
 	"\x16workspace_ref_mismatch\x18\x02 \x01(\v2..agentrepl.v1.RequeueMergeWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12M\n" +
@@ -864,8 +864,8 @@ const file_agentrepl_v1_endpoint_requeue_merge_proto_rawDesc = "" +
 	"branchGone\x12P\n" +
 	"\x0ealready_landed\x18\x06 \x01(\v2'.agentrepl.v1.RequeueMergeAlreadyLandedH\x00R\ralreadyLanded\x12r\n" +
 	"\x1cplacement_behind_not_in_line\x18\n" +
-	" \x01(\v20.agentrepl.v1.MergeQueuePlacementBehindNotInLineH\x00R\x18placementBehindNotInLine\x12V\n" +
-	"\x10workspace_closed\x18\v \x01(\v2).agentrepl.v1.RequeueMergeWorkspaceClosedH\x00R\x0fworkspaceClosed\x12N\n" +
+	" \x01(\v20.agentrepl.v1.MergeQueuePlacementBehindNotInLineH\x00R\x18placementBehindNotInLine\x12\\\n" +
+	"\x12workspace_finished\x18\v \x01(\v2+.agentrepl.v1.RequeueMergeWorkspaceFinishedH\x00R\x11workspaceFinished\x12N\n" +
 	"\x0enot_in_catalog\x18\f \x01(\v2&.agentrepl.v1.RequeueMergeNotInCatalogH\x00R\fnotInCatalog\x12D\n" +
 	"\n" +
 	"cold_gated\x18\r \x01(\v2#.agentrepl.v1.RequeueMergeColdGatedH\x00R\tcoldGatedB\a\n" +
@@ -878,8 +878,8 @@ const file_agentrepl_v1_endpoint_requeue_merge_proto_rawDesc = "" +
 	"\x17RequeueMergeStillQueued\"0\n" +
 	"\x16RequeueMergeBranchGone\x12\x16\n" +
 	"\x06branch\x18\x01 \x01(\tR\x06branch\"\x1b\n" +
-	"\x19RequeueMergeAlreadyLanded\"\x1d\n" +
-	"\x1bRequeueMergeWorkspaceClosed\"\x1a\n" +
+	"\x19RequeueMergeAlreadyLanded\"\x1f\n" +
+	"\x1dRequeueMergeWorkspaceFinished\"\x1a\n" +
 	"\x18RequeueMergeNotInCatalog\"\x17\n" +
 	"\x15RequeueMergeColdGatedB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
 
@@ -907,7 +907,7 @@ var file_agentrepl_v1_endpoint_requeue_merge_proto_goTypes = []any{
 	(*RequeueMergeStillQueued)(nil),            // 7: agentrepl.v1.RequeueMergeStillQueued
 	(*RequeueMergeBranchGone)(nil),             // 8: agentrepl.v1.RequeueMergeBranchGone
 	(*RequeueMergeAlreadyLanded)(nil),          // 9: agentrepl.v1.RequeueMergeAlreadyLanded
-	(*RequeueMergeWorkspaceClosed)(nil),        // 10: agentrepl.v1.RequeueMergeWorkspaceClosed
+	(*RequeueMergeWorkspaceFinished)(nil),      // 10: agentrepl.v1.RequeueMergeWorkspaceFinished
 	(*RequeueMergeNotInCatalog)(nil),           // 11: agentrepl.v1.RequeueMergeNotInCatalog
 	(*RequeueMergeColdGated)(nil),              // 12: agentrepl.v1.RequeueMergeColdGated
 	(*v1.WorkspaceRef)(nil),                    // 13: workspace.v1.WorkspaceRef
@@ -930,7 +930,7 @@ var file_agentrepl_v1_endpoint_requeue_merge_proto_depIdxs = []int32{
 	8,  // 10: agentrepl.v1.RequeueMergeError.branch_gone:type_name -> agentrepl.v1.RequeueMergeBranchGone
 	9,  // 11: agentrepl.v1.RequeueMergeError.already_landed:type_name -> agentrepl.v1.RequeueMergeAlreadyLanded
 	17, // 12: agentrepl.v1.RequeueMergeError.placement_behind_not_in_line:type_name -> agentrepl.v1.MergeQueuePlacementBehindNotInLine
-	10, // 13: agentrepl.v1.RequeueMergeError.workspace_closed:type_name -> agentrepl.v1.RequeueMergeWorkspaceClosed
+	10, // 13: agentrepl.v1.RequeueMergeError.workspace_finished:type_name -> agentrepl.v1.RequeueMergeWorkspaceFinished
 	11, // 14: agentrepl.v1.RequeueMergeError.not_in_catalog:type_name -> agentrepl.v1.RequeueMergeNotInCatalog
 	12, // 15: agentrepl.v1.RequeueMergeError.cold_gated:type_name -> agentrepl.v1.RequeueMergeColdGated
 	16, // [16:16] is the sub-list for method output_type
@@ -960,7 +960,7 @@ func file_agentrepl_v1_endpoint_requeue_merge_proto_init() {
 		(*RequeueMergeError_BranchGone)(nil),
 		(*RequeueMergeError_AlreadyLanded)(nil),
 		(*RequeueMergeError_PlacementBehindNotInLine)(nil),
-		(*RequeueMergeError_WorkspaceClosed)(nil),
+		(*RequeueMergeError_WorkspaceFinished)(nil),
 		(*RequeueMergeError_NotInCatalog)(nil),
 		(*RequeueMergeError_ColdGated)(nil),
 	}

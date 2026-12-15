@@ -83,7 +83,7 @@ func TestRowOfAnUnregisteredRepositoryNamesNoneAndIsRecorded(t *testing.T) {
 	// Assert: the closed list, which groups nothing, still carries the row,
 	// naming no repository, and the violation is recorded with the
 	// repository it names.
-	rows := rosterwalk.ClosedRows(latestPush(t, r).GetClosed())
+	rows := rosterwalk.ClosedRows(latestPush(t, r).GetFinished())
 	if len(rows) != 1 || rows[0].Repository != nil {
 		t.Fatalf("closed rows = %v, want the stray carried with no repository", rows)
 	}
@@ -539,7 +539,7 @@ func TestTheRowCarriesTheDurableLastSelectedInstant(t *testing.T) {
 			r, _ := newResolver(t)
 			ws := workspace("w1", "one")
 			ws.LastSelectedAt = tc.selected
-			ws.Closed = tc.closed
+			ws.Finished = tc.closed
 
 			// Act.
 			r.SetRegistry(registry(ws))
@@ -587,7 +587,7 @@ func TestMergedBeatsARunningTurnInTheWhenColumn(t *testing.T) {
 	// Arrange.
 	ws := workspace(string(theWS), "one")
 	ws.MergedAt = at(time.Hour)
-	ws.Closed = true
+	ws.Finished = true
 	r := live(t, arrange(t, ws))
 
 	// Act.
@@ -684,7 +684,7 @@ func TestRowDetailCarriesTheCommitCount(t *testing.T) {
 			count := tc.count
 			ws.CommitCount = &count
 			if tc.merged {
-				ws.MergedAt, ws.Closed = &merged, true
+				ws.MergedAt, ws.Finished = &merged, true
 			}
 
 			// Act.
@@ -756,13 +756,13 @@ func TestRowDetailListsTheWorkspacesChildren(t *testing.T) {
 		},
 		{
 			name:     "a closed child is listed receded",
-			children: []wsm.Workspace{child("w-a", "a", 1, func(ws *wsm.Workspace) { ws.Closed = true })},
+			children: []wsm.Workspace{child("w-a", "a", 1, func(ws *wsm.Workspace) { ws.Finished = true })},
 			want:     []listed{{name: "a", receded: true}},
 		},
 		{
 			name: "a merged child is listed receded",
 			children: []wsm.Workspace{child("w-a", "a", 1, func(ws *wsm.Workspace) {
-				ws.Closed, ws.MergedAt = true, &later
+				ws.Finished, ws.MergedAt = true, &later
 			})},
 			want: []listed{{name: "a", receded: true}},
 		},
@@ -862,13 +862,13 @@ func TestRowRecedesWhenTheWorkspaceIsClosed(t *testing.T) {
 	// Arrange.
 	r, _ := newResolver(t)
 	closed := workspace("w1", "one")
-	closed.Closed = true
+	closed.Finished = true
 
 	// Act.
 	r.SetRegistry(registry(closed))
 
 	// Assert.
-	if !onlyRow(t, r).GetClosed().GetClosed() {
+	if !onlyRow(t, r).GetFinished().GetFinished() {
 		t.Fatal("a closed workspace's row did not recede")
 	}
 }
@@ -883,7 +883,7 @@ func TestAReopenedMergedRowDoesNotRecede(t *testing.T) {
 	r.SetRegistry(registry(reopened))
 
 	// Assert.
-	if onlyRow(t, r).GetClosed().GetClosed() {
+	if onlyRow(t, r).GetFinished().GetFinished() {
 		t.Fatal("a reopened merged workspace's row receded")
 	}
 }
@@ -893,20 +893,21 @@ func TestRowRecedesWhenTheWorkspaceMerged(t *testing.T) {
 	r, _ := newResolver(t)
 	merged := workspace("w1", "one")
 	merged.MergedAt = at(0)
-	merged.Closed = true
+	merged.Finished = true
 
 	// Act.
 	r.SetRegistry(registry(merged))
 
 	// Assert.
 	row := rowFor(mergedRows(t, r), "w1")
-	if !row.GetClosed().GetClosed() {
+	if !row.GetFinished().GetFinished() {
 		t.Fatal("a merged workspace's row did not recede")
 	}
 }
 
-func TestRowRecedesWhenTheSessionWasKilled(t *testing.T) {
-	// Arrange.
+func TestAKilledSessionsRowIsNotFinished(t *testing.T) {
+	// Arrange: a kill ends the session, never the workspace, which keeps its
+	// tab.
 	r, _ := newResolver(t)
 	reg := registry(workspace("w1", "one"))
 	reg.Sessions = []wsm.Session{{
@@ -918,8 +919,8 @@ func TestRowRecedesWhenTheSessionWasKilled(t *testing.T) {
 	r.SetRegistry(reg)
 
 	// Assert.
-	if !onlyRow(t, r).GetClosed().GetClosed() {
-		t.Fatal("a killed session's row did not recede")
+	if onlyRow(t, r).GetFinished().GetFinished() {
+		t.Fatal("a killed session's row reads as finished")
 	}
 }
 
@@ -936,7 +937,7 @@ func TestRowDoesNotRecedeOnAnOrdinarySessionDeath(t *testing.T) {
 	r.SetRegistry(reg)
 
 	// Assert.
-	if onlyRow(t, r).GetClosed().GetClosed() {
+	if onlyRow(t, r).GetFinished().GetFinished() {
 		t.Fatal("a shim death receded the row")
 	}
 }
@@ -955,7 +956,7 @@ func TestRowDoesNotRecedeOnceAKilledSessionsTerminalIsRetired(t *testing.T) {
 	r.SetRegistry(reg)
 
 	// Assert.
-	if onlyRow(t, r).GetClosed().GetClosed() {
+	if onlyRow(t, r).GetFinished().GetFinished() {
 		t.Fatal("a session whose terminal was retired receded the row")
 	}
 }
@@ -966,7 +967,7 @@ func TestRowDoesNotRecedeWhileTheWorkspaceIsOpen(t *testing.T) {
 	r.SetRegistry(registry(workspace("w1", "one")))
 
 	// Assert.
-	if onlyRow(t, r).GetClosed().GetClosed() {
+	if onlyRow(t, r).GetFinished().GetFinished() {
 		t.Fatal("an open workspace's row receded")
 	}
 }
@@ -1657,7 +1658,7 @@ func TestTheRowCarriesTheDurableLastTurnEndedInstant(t *testing.T) {
 			r, _ := newResolver(t)
 			ws := workspace("w1", "one")
 			ws.LastTurnEndedAt = tc.ended
-			ws.Closed = tc.closed
+			ws.Finished = tc.closed
 
 			// Act.
 			r.SetRegistry(registry(ws))
@@ -1699,28 +1700,28 @@ func TestTheLastTurnEndedInstantIsNotTheSelectionInstant(t *testing.T) {
 func TestTheRowCarriesTheDurableCloseRecord(t *testing.T) {
 	cases := []struct {
 		name    string
-		closure *wsm.Closure
+		closure *wsm.Finish
 		wantArm string // the set `by` arm, "" for an unset field
 	}{
 		{name: "an open workspace carries none", closure: nil, wantArm: ""},
-		{name: "the user's close", closure: &wsm.Closure{At: *at(time.Hour), By: wsm.CloseByUser}, wantArm: "user"},
-		{name: "an agent's close", closure: &wsm.Closure{At: *at(time.Hour), By: wsm.CloseByAgent}, wantArm: "agent"},
-		{name: "a merge's close", closure: &wsm.Closure{At: *at(time.Hour), By: wsm.CloseByMerge}, wantArm: "merge"},
-		{name: "the daemon's close", closure: &wsm.Closure{At: *at(time.Hour), By: wsm.CloseByDaemon}, wantArm: "daemon"},
+		{name: "the user's close", closure: &wsm.Finish{At: *at(time.Hour), By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}, wantArm: "user"},
+		{name: "an agent's close", closure: &wsm.Finish{At: *at(time.Hour), By: wsm.FinishByAgent, Outcome: wsm.OutcomeAbandoned}, wantArm: "agent"},
+		{name: "a merge's close", closure: &wsm.Finish{At: *at(time.Hour), By: wsm.FinishByMerge, Outcome: wsm.OutcomeAbandoned}, wantArm: "merge"},
+		{name: "the daemon's close", closure: &wsm.Finish{At: *at(time.Hour), By: wsm.FinishByDaemon, Outcome: wsm.OutcomeAbandoned}, wantArm: "daemon"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange.
 			r, _ := newResolver(t)
 			ws := workspace("w1", "one")
-			ws.Closure = tc.closure
-			ws.Closed = tc.closure != nil
+			ws.Finish = tc.closure
+			ws.Finished = tc.closure != nil
 
 			// Act.
 			r.SetRegistry(registry(ws))
 
 			// Assert.
-			got := onlyRow(t, r).GetClosure()
+			got := onlyRow(t, r).GetFinish()
 			if tc.wantArm == "" {
 				if got != nil {
 					t.Fatalf("closure = %v, want unset", got)
@@ -1755,8 +1756,8 @@ func TestAnUndeclaredCloseCauseFailsHard(t *testing.T) {
 	// Arrange.
 	r, log := newResolver(t)
 	ws := workspace("w1", "one")
-	ws.Closed = true
-	ws.Closure = &wsm.Closure{At: *at(time.Hour), By: wsm.CloseCause("someone")}
+	ws.Finished = true
+	ws.Finish = &wsm.Finish{At: *at(time.Hour), By: wsm.FinishCause("someone"), Outcome: wsm.OutcomeAbandoned}
 	// The footer is bound first and the roster settled, so the footer's
 	// posted status edges are applied before the install: the install's
 	// render then runs on this goroutine, whose panic the test recovers,
@@ -1777,6 +1778,74 @@ func TestAnUndeclaredCloseCauseFailsHard(t *testing.T) {
 			}
 		}
 		t.Fatalf("the undeclared cause was not logged at error: %v", log.Records())
+	}()
+	fan.Resolver.SetRegistry(registry(ws))
+}
+
+func TestTheRowsFinishRecordCarriesItsOutcome(t *testing.T) {
+	cases := []struct {
+		name    string
+		outcome wsm.FinishOutcome
+		wantArm string // the set `outcome` arm, "" for an unset field
+	}{
+		{name: "a landing", outcome: wsm.OutcomeLanded, wantArm: "landed"},
+		{name: "a delivered finish", outcome: wsm.OutcomeDelivered, wantArm: "delivered"},
+		{name: "an abandoned finish", outcome: wsm.OutcomeAbandoned, wantArm: "abandoned"},
+		{name: "a finish recorded before outcomes leaves it unassigned", outcome: wsm.OutcomeUnrecorded, wantArm: ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			r, _ := newResolver(t)
+			ws := workspace("w1", "one")
+			ws.Finished = true
+			ws.Finish = &wsm.Finish{At: *at(time.Hour), By: wsm.FinishByUser, Outcome: tc.outcome}
+
+			// Act.
+			r.SetRegistry(registry(ws))
+
+			// Assert.
+			got := onlyRow(t, r).GetFinish()
+			if got == nil {
+				t.Fatal("finish unset, want the record")
+			}
+			arm := ""
+			switch {
+			case got.GetLanded() != nil:
+				arm = "landed"
+			case got.GetDelivered() != nil:
+				arm = "delivered"
+			case got.GetAbandoned() != nil:
+				arm = "abandoned"
+			}
+			if arm != tc.wantArm {
+				t.Fatalf("finish outcome = %q, want %q", arm, tc.wantArm)
+			}
+		})
+	}
+}
+
+func TestAnUndeclaredFinishOutcomeFailsHard(t *testing.T) {
+	// Arrange.
+	r, log := newResolver(t)
+	ws := workspace("w1", "one")
+	ws.Finished = true
+	ws.Finish = &wsm.Finish{At: *at(time.Hour), By: wsm.FinishByUser, Outcome: wsm.FinishOutcome("vanished")}
+	// Bound and settled first, as TestAnUndeclaredCloseCauseFailsHard does,
+	// so the install's render runs on this goroutine.
+	fan := r.(*fanned)
+	fan.bindRegistry(registry(ws))
+	r.Settle()
+
+	// Act.
+	defer func() {
+		// Assert.
+		if recover() == nil {
+			t.Fatal("an undeclared finish outcome did not fail hard")
+		}
+		if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.sidebar.closure", Message: "the finish record names an undeclared outcome"}); !ok {
+			t.Fatalf("the undeclared outcome was not logged at error: %v", log.Records())
+		}
 	}()
 	fan.Resolver.SetRegistry(registry(ws))
 }
@@ -2245,7 +2314,7 @@ func TestARepeatedInteractionPublishesOnlyWhenItReordersTheRecency(t *testing.T)
 
 func TestRowStatesWhatAClickOnItDoes(t *testing.T) {
 	reopened := mergedAt("w-reopened", time.Hour)
-	reopened.Closed = false
+	reopened.Finished = false
 	cases := []struct {
 		name string
 		ws   wsm.Workspace

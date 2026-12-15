@@ -163,8 +163,8 @@ func TestSubscribePullRequestRefuses(t *testing.T) {
 		}, want: ErrNotFound},
 		{name: "a closed subscriber", arrange: func(t *testing.T, s *rig) PullRequestSubscription {
 			ws := testWorkspace(t, s)
-			if err := s.daemon.MarkClosed(context.Background(), ws.ID, wsm.Closure{At: instant, By: wsm.CloseByUser}); err != nil {
-				t.Fatalf("MarkClosed: %v", err)
+			if err := s.daemon.MarkFinished(context.Background(), ws.ID, wsm.Finish{At: instant, By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
+				t.Fatalf("MarkFinished: %v", err)
 			}
 			return requested(ws.ID, "", PullRequestEventComment)
 		}, want: ErrSubscriberClosed},
@@ -373,12 +373,12 @@ func TestClosingASubscriberEndsItsPullRequestSubscriptionsAndNotices(t *testing.
 	}
 
 	// Act
-	err := s.daemon.MarkClosed(context.Background(), closing.ID, wsm.Closure{At: instant, By: wsm.CloseByUser})
+	err := s.daemon.MarkFinished(context.Background(), closing.ID, wsm.Finish{At: instant, By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned})
 
 	// Assert: the close ends them at once, without a write to the
 	// Watcher's file (the life rule, store.go).
 	if err != nil {
-		t.Fatalf("MarkClosed: %v", err)
+		t.Fatalf("MarkFinished: %v", err)
 	}
 	if len(subsOf(t, s, closing.ID)) != 0 || len(subsOf(t, s, other.ID)) != 1 {
 		t.Fatalf("subscriptions: closing %d, other %d; want 0 and 1", len(subsOf(t, s, closing.ID)), len(subsOf(t, s, other.ID)))

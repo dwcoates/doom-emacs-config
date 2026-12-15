@@ -522,8 +522,8 @@ describe("the salient kinds", () => {
       "the next prompt restarts it",
     ],
     [
-      "closing",
-      "closeBlocked",
+      "finishing",
+      "finishBlocked",
       { text: "a turn is in flight" },
       "a turn is in flight",
     ],

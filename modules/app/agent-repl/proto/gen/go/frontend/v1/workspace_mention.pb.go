@@ -127,7 +127,7 @@ type WorkspaceMentionTarget struct {
 	// Types that are valid to be assigned to Standing:
 	//
 	//	*WorkspaceMentionTarget_Open
-	//	*WorkspaceMentionTarget_Closed
+	//	*WorkspaceMentionTarget_Finished
 	Standing isWorkspaceMentionTarget_Standing `protobuf_oneof:"standing"`
 	// The repository the workspace belongs to, which the composer annotates
 	// the completion with. UNSET only for a workspace whose repository the
@@ -198,10 +198,10 @@ func (x *WorkspaceMentionTarget) GetOpen() *WorkspaceMentionTargetOpen {
 	return nil
 }
 
-func (x *WorkspaceMentionTarget) GetClosed() *WorkspaceMentionTargetClosed {
+func (x *WorkspaceMentionTarget) GetFinished() *WorkspaceMentionTargetFinished {
 	if x != nil {
-		if x, ok := x.Standing.(*WorkspaceMentionTarget_Closed); ok {
-			return x.Closed
+		if x, ok := x.Standing.(*WorkspaceMentionTarget_Finished); ok {
+			return x.Finished
 		}
 	}
 	return nil
@@ -223,15 +223,15 @@ type WorkspaceMentionTarget_Open struct {
 	Open *WorkspaceMentionTargetOpen `protobuf:"bytes,3,opt,name=open,proto3,oneof"`
 }
 
-type WorkspaceMentionTarget_Closed struct {
-	// The workspace closed within the recent window: a click reopens it,
+type WorkspaceMentionTarget_Finished struct {
+	// The workspace finished within the recent window: a click reopens it,
 	// then selects it.
-	Closed *WorkspaceMentionTargetClosed `protobuf:"bytes,4,opt,name=closed,proto3,oneof"`
+	Finished *WorkspaceMentionTargetFinished `protobuf:"bytes,4,opt,name=finished,proto3,oneof"`
 }
 
 func (*WorkspaceMentionTarget_Open) isWorkspaceMentionTarget_Standing() {}
 
-func (*WorkspaceMentionTarget_Closed) isWorkspaceMentionTarget_Standing() {}
+func (*WorkspaceMentionTarget_Finished) isWorkspaceMentionTarget_Standing() {}
 
 // The repository a mention target's workspace belongs to, as the composer's
 // completion annotation draws it.
@@ -318,29 +318,29 @@ func (*WorkspaceMentionTargetOpen) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_workspace_mention_proto_rawDescGZIP(), []int{3}
 }
 
-// A recently closed mention target. DELIBERATELY EMPTY: the arm is the fact,
+// A recently finished mention target. DELIBERATELY EMPTY: the arm is the fact,
 // and a click on it reopens the workspace before selecting it, as the
-// sidebar's closed entries do.
-type WorkspaceMentionTargetClosed struct {
+// sidebar's finished entries do.
+type WorkspaceMentionTargetFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *WorkspaceMentionTargetClosed) Reset() {
-	*x = WorkspaceMentionTargetClosed{}
+func (x *WorkspaceMentionTargetFinished) Reset() {
+	*x = WorkspaceMentionTargetFinished{}
 	mi := &file_frontend_v1_workspace_mention_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *WorkspaceMentionTargetClosed) String() string {
+func (x *WorkspaceMentionTargetFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*WorkspaceMentionTargetClosed) ProtoMessage() {}
+func (*WorkspaceMentionTargetFinished) ProtoMessage() {}
 
-func (x *WorkspaceMentionTargetClosed) ProtoReflect() protoreflect.Message {
+func (x *WorkspaceMentionTargetFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_frontend_v1_workspace_mention_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -352,8 +352,8 @@ func (x *WorkspaceMentionTargetClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use WorkspaceMentionTargetClosed.ProtoReflect.Descriptor instead.
-func (*WorkspaceMentionTargetClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use WorkspaceMentionTargetFinished.ProtoReflect.Descriptor instead.
+func (*WorkspaceMentionTargetFinished) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_workspace_mention_proto_rawDescGZIP(), []int{4}
 }
 
@@ -412,12 +412,12 @@ const file_frontend_v1_workspace_mention_proto_rawDesc = "" +
 	"\n" +
 	"#frontend/v1/workspace_mention.proto\x12\vfrontend.v1\x1a\x1cworkspace/v1/workspace.proto\"X\n" +
 	"\x17WorkspaceMentionTargets\x12=\n" +
-	"\atargets\x18\x01 \x03(\v2#.frontend.v1.WorkspaceMentionTargetR\atargets\"\xf6\x02\n" +
+	"\atargets\x18\x01 \x03(\v2#.frontend.v1.WorkspaceMentionTargetR\atargets\"\xfc\x02\n" +
 	"\x16WorkspaceMentionTarget\x125\n" +
 	"\x04name\x18\x01 \x01(\v2!.frontend.v1.WorkspaceMentionNameR\x04name\x128\n" +
 	"\tworkspace\x18\x02 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\x12=\n" +
-	"\x04open\x18\x03 \x01(\v2'.frontend.v1.WorkspaceMentionTargetOpenH\x00R\x04open\x12C\n" +
-	"\x06closed\x18\x04 \x01(\v2).frontend.v1.WorkspaceMentionTargetClosedH\x00R\x06closed\x12L\n" +
+	"\x04open\x18\x03 \x01(\v2'.frontend.v1.WorkspaceMentionTargetOpenH\x00R\x04open\x12I\n" +
+	"\bfinished\x18\x04 \x01(\v2+.frontend.v1.WorkspaceMentionTargetFinishedH\x00R\bfinished\x12L\n" +
 	"\n" +
 	"repository\x18\x05 \x01(\v2'.frontend.v1.WorkspaceMentionRepositoryH\x01R\n" +
 	"repository\x88\x01\x01B\n" +
@@ -426,8 +426,8 @@ const file_frontend_v1_workspace_mention_proto_rawDesc = "" +
 	"\v_repository\"0\n" +
 	"\x1aWorkspaceMentionRepository\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"\x1c\n" +
-	"\x1aWorkspaceMentionTargetOpen\"\x1e\n" +
-	"\x1cWorkspaceMentionTargetClosed\"*\n" +
+	"\x1aWorkspaceMentionTargetOpen\" \n" +
+	"\x1eWorkspaceMentionTargetFinished\"*\n" +
 	"\x14WorkspaceMentionName\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04textB(Z&agentrepl/proto/frontend/v1;frontendv1b\x06proto3"
 
@@ -445,20 +445,20 @@ func file_frontend_v1_workspace_mention_proto_rawDescGZIP() []byte {
 
 var file_frontend_v1_workspace_mention_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_frontend_v1_workspace_mention_proto_goTypes = []any{
-	(*WorkspaceMentionTargets)(nil),      // 0: frontend.v1.WorkspaceMentionTargets
-	(*WorkspaceMentionTarget)(nil),       // 1: frontend.v1.WorkspaceMentionTarget
-	(*WorkspaceMentionRepository)(nil),   // 2: frontend.v1.WorkspaceMentionRepository
-	(*WorkspaceMentionTargetOpen)(nil),   // 3: frontend.v1.WorkspaceMentionTargetOpen
-	(*WorkspaceMentionTargetClosed)(nil), // 4: frontend.v1.WorkspaceMentionTargetClosed
-	(*WorkspaceMentionName)(nil),         // 5: frontend.v1.WorkspaceMentionName
-	(*v1.WorkspaceRef)(nil),              // 6: workspace.v1.WorkspaceRef
+	(*WorkspaceMentionTargets)(nil),        // 0: frontend.v1.WorkspaceMentionTargets
+	(*WorkspaceMentionTarget)(nil),         // 1: frontend.v1.WorkspaceMentionTarget
+	(*WorkspaceMentionRepository)(nil),     // 2: frontend.v1.WorkspaceMentionRepository
+	(*WorkspaceMentionTargetOpen)(nil),     // 3: frontend.v1.WorkspaceMentionTargetOpen
+	(*WorkspaceMentionTargetFinished)(nil), // 4: frontend.v1.WorkspaceMentionTargetFinished
+	(*WorkspaceMentionName)(nil),           // 5: frontend.v1.WorkspaceMentionName
+	(*v1.WorkspaceRef)(nil),                // 6: workspace.v1.WorkspaceRef
 }
 var file_frontend_v1_workspace_mention_proto_depIdxs = []int32{
 	1, // 0: frontend.v1.WorkspaceMentionTargets.targets:type_name -> frontend.v1.WorkspaceMentionTarget
 	5, // 1: frontend.v1.WorkspaceMentionTarget.name:type_name -> frontend.v1.WorkspaceMentionName
 	6, // 2: frontend.v1.WorkspaceMentionTarget.workspace:type_name -> workspace.v1.WorkspaceRef
 	3, // 3: frontend.v1.WorkspaceMentionTarget.open:type_name -> frontend.v1.WorkspaceMentionTargetOpen
-	4, // 4: frontend.v1.WorkspaceMentionTarget.closed:type_name -> frontend.v1.WorkspaceMentionTargetClosed
+	4, // 4: frontend.v1.WorkspaceMentionTarget.finished:type_name -> frontend.v1.WorkspaceMentionTargetFinished
 	2, // 5: frontend.v1.WorkspaceMentionTarget.repository:type_name -> frontend.v1.WorkspaceMentionRepository
 	6, // [6:6] is the sub-list for method output_type
 	6, // [6:6] is the sub-list for method input_type
@@ -474,7 +474,7 @@ func file_frontend_v1_workspace_mention_proto_init() {
 	}
 	file_frontend_v1_workspace_mention_proto_msgTypes[1].OneofWrappers = []any{
 		(*WorkspaceMentionTarget_Open)(nil),
-		(*WorkspaceMentionTarget_Closed)(nil),
+		(*WorkspaceMentionTarget_Finished)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

@@ -1788,7 +1788,7 @@ export const FOOTER_STATUS_SUBSTATUSES: Record<string, readonly string[]> = {
   // arm, with no substatus.
   starting: [],
   networkFault: ["offline"],
-  closing: ["blocked"],
+  finishing: ["blocked"],
   loading: ["memory", "invoked", "discovered", "listing"],
   // A final response being updated (owner request, 2026-10-30): its own red
   // arm, with no substatus.
@@ -1922,7 +1922,7 @@ export const FOOTER_SALIENT_KINDS: Record<string, object> = {
   authenticating: { line: "opening the login terminal" },
   fault: { kind: "link_severed", detail: "the socket closed" },
   startFailed: { detail: "exit 1: no module", droppedPrompts: 0 },
-  closeBlocked: { text: "a turn is live" },
+  finishBlocked: { text: "a turn is live" },
   notification: { text: "the agent addressed you" },
   vendorStart: { text: "Claude SDK did not start (attempt 3): overloaded · retrying" },
   offline: { text: "cannot reach api.anthropic.com: no route to host" },
@@ -1960,7 +1960,7 @@ export const FOOTER_STATUS_SALIENTS: Record<string, readonly string[]> = {
   agentReplFault: ["startFailed", "fault", "update", "turnEnded", ...SHARED_SALIENTS],
   starting: ["startFailed", "fault", "update", ...SHARED_SALIENTS],
   networkFault: ["offline", "update", ...SHARED_SALIENTS],
-  closing: ["closeBlocked", "update", ...SHARED_SALIENTS],
+  finishing: ["finishBlocked", "update", ...SHARED_SALIENTS],
   loading: ["update", ...SHARED_SALIENTS],
   updating: ["update", ...SHARED_SALIENTS],
 };
@@ -2533,7 +2533,7 @@ type RosterRowInit = {
   /** The priority icon the name's prefix wears; omitted = unprioritized. */
   priority?: PriorityArm;
   current?: boolean;
-  closed?: boolean;
+  finished?: boolean;
   detail?: boolean;
   /** The when-column's arm; omitted = no turn running. `whenAtMs` is the merged instant or the turn's start. */
   when?: "merged" | "turnRunning" | "noTurnRunning";
@@ -2578,7 +2578,7 @@ export function rosterRow(init?: RosterRowInit): RosterRow {
             parentBranch: { name: "master" },
             summary: { text: "the integration suite" },
           },
-    closed: { closed: init?.closed ?? false },
+    finished: { finished: init?.finished ?? false },
     click:
       init?.click ??
       (init?.status === "merged"
@@ -2663,7 +2663,7 @@ export function roster(init?: {
       fold: init?.mergedCollapsed === false ? { case: "expanded", value: {} } : { case: "collapsed", value: {} },
       height: { case: "fitted", value: {} },
     },
-    closed: {},
+    finished: {},
   });
   for (const group of built.recentlyMerged?.groups ?? []) MERGED_ROWS.set(group, merged);
   return built;

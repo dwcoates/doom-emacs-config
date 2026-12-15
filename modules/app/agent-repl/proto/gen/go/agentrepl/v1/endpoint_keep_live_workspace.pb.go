@@ -943,7 +943,7 @@ type KeepLiveWorkspaceError struct {
 	//	*KeepLiveWorkspaceError_WorkspaceRefMismatch
 	//	*KeepLiveWorkspaceError_TransferringAway
 	//	*KeepLiveWorkspaceError_NotYetAdopted
-	//	*KeepLiveWorkspaceError_Closed
+	//	*KeepLiveWorkspaceError_Finished
 	//	*KeepLiveWorkspaceError_ColdGated
 	//	*KeepLiveWorkspaceError_OwesNoKeepalive
 	//	*KeepLiveWorkspaceError_CacheLapsed
@@ -1030,10 +1030,10 @@ func (x *KeepLiveWorkspaceError) GetNotYetAdopted() *KeepLiveWorkspaceNotYetAdop
 	return nil
 }
 
-func (x *KeepLiveWorkspaceError) GetClosed() *KeepLiveWorkspaceClosed {
+func (x *KeepLiveWorkspaceError) GetFinished() *KeepLiveWorkspaceFinished {
 	if x != nil {
-		if x, ok := x.Cause.(*KeepLiveWorkspaceError_Closed); ok {
-			return x.Closed
+		if x, ok := x.Cause.(*KeepLiveWorkspaceError_Finished); ok {
+			return x.Finished
 		}
 	}
 	return nil
@@ -1135,9 +1135,9 @@ type KeepLiveWorkspaceError_NotYetAdopted struct {
 	NotYetAdopted *KeepLiveWorkspaceNotYetAdopted `protobuf:"bytes,4,opt,name=not_yet_adopted,json=notYetAdopted,proto3,oneof"`
 }
 
-type KeepLiveWorkspaceError_Closed struct {
-	// The workspace is closed.
-	Closed *KeepLiveWorkspaceClosed `protobuf:"bytes,5,opt,name=closed,proto3,oneof"`
+type KeepLiveWorkspaceError_Finished struct {
+	// The workspace is finished.
+	Finished *KeepLiveWorkspaceFinished `protobuf:"bytes,5,opt,name=finished,proto3,oneof"`
 }
 
 type KeepLiveWorkspaceError_ColdGated struct {
@@ -1188,7 +1188,7 @@ func (*KeepLiveWorkspaceError_TransferringAway) isKeepLiveWorkspaceError_Cause()
 
 func (*KeepLiveWorkspaceError_NotYetAdopted) isKeepLiveWorkspaceError_Cause() {}
 
-func (*KeepLiveWorkspaceError_Closed) isKeepLiveWorkspaceError_Cause() {}
+func (*KeepLiveWorkspaceError_Finished) isKeepLiveWorkspaceError_Cause() {}
 
 func (*KeepLiveWorkspaceError_ColdGated) isKeepLiveWorkspaceError_Cause() {}
 
@@ -1382,28 +1382,28 @@ func (x *KeepLiveWorkspaceNotYetAdopted) GetAddress() string {
 	return ""
 }
 
-// A closed workspace gets its one last keep-alive from the cache keeper and
-// then lapses; the verb sends it none.
-type KeepLiveWorkspaceClosed struct {
+// A finished workspace runs no session: its finish stopped it, so there is no
+// cache to keep warm.
+type KeepLiveWorkspaceFinished struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *KeepLiveWorkspaceClosed) Reset() {
-	*x = KeepLiveWorkspaceClosed{}
+func (x *KeepLiveWorkspaceFinished) Reset() {
+	*x = KeepLiveWorkspaceFinished{}
 	mi := &file_agentrepl_v1_endpoint_keep_live_workspace_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *KeepLiveWorkspaceClosed) String() string {
+func (x *KeepLiveWorkspaceFinished) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*KeepLiveWorkspaceClosed) ProtoMessage() {}
+func (*KeepLiveWorkspaceFinished) ProtoMessage() {}
 
-func (x *KeepLiveWorkspaceClosed) ProtoReflect() protoreflect.Message {
+func (x *KeepLiveWorkspaceFinished) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_keep_live_workspace_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1415,8 +1415,8 @@ func (x *KeepLiveWorkspaceClosed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use KeepLiveWorkspaceClosed.ProtoReflect.Descriptor instead.
-func (*KeepLiveWorkspaceClosed) Descriptor() ([]byte, []int) {
+// Deprecated: Use KeepLiveWorkspaceFinished.ProtoReflect.Descriptor instead.
+func (*KeepLiveWorkspaceFinished) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_keep_live_workspace_proto_rawDescGZIP(), []int{19}
 }
 
@@ -2022,13 +2022,13 @@ const file_agentrepl_v1_endpoint_keep_live_workspace_proto_rawDesc = "" +
 	"\x06detail\x18\x01 \x01(\tR\x06detail\"B\n" +
 	"!KeepLiveWorkspaceBusyDetachedWork\x12\x1d\n" +
 	"\n" +
-	"live_items\x18\x01 \x01(\rR\tliveItems\"\x8c\t\n" +
+	"live_items\x18\x01 \x01(\rR\tliveItems\"\x92\t\n" +
 	"\x16KeepLiveWorkspaceError\x12^\n" +
 	"\x11unknown_workspace\x18\x01 \x01(\v2/.agentrepl.v1.KeepLiveWorkspaceUnknownWorkspaceH\x00R\x10unknownWorkspace\x12k\n" +
 	"\x16workspace_ref_mismatch\x18\x02 \x01(\v23.agentrepl.v1.KeepLiveWorkspaceWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12^\n" +
 	"\x11transferring_away\x18\x03 \x01(\v2/.agentrepl.v1.KeepLiveWorkspaceTransferringAwayH\x00R\x10transferringAway\x12V\n" +
-	"\x0fnot_yet_adopted\x18\x04 \x01(\v2,.agentrepl.v1.KeepLiveWorkspaceNotYetAdoptedH\x00R\rnotYetAdopted\x12?\n" +
-	"\x06closed\x18\x05 \x01(\v2%.agentrepl.v1.KeepLiveWorkspaceClosedH\x00R\x06closed\x12I\n" +
+	"\x0fnot_yet_adopted\x18\x04 \x01(\v2,.agentrepl.v1.KeepLiveWorkspaceNotYetAdoptedH\x00R\rnotYetAdopted\x12E\n" +
+	"\bfinished\x18\x05 \x01(\v2'.agentrepl.v1.KeepLiveWorkspaceFinishedH\x00R\bfinished\x12I\n" +
 	"\n" +
 	"cold_gated\x18\x06 \x01(\v2(.agentrepl.v1.KeepLiveWorkspaceColdGatedH\x00R\tcoldGated\x12\\\n" +
 	"\x11owes_no_keepalive\x18\a \x01(\v2..agentrepl.v1.KeepLiveWorkspaceOwesNoKeepaliveH\x00R\x0fowesNoKeepalive\x12O\n" +
@@ -2049,8 +2049,8 @@ const file_agentrepl_v1_endpoint_keep_live_workspace_proto_rawDesc = "" +
 	"\x1eKeepLiveWorkspaceNotYetAdopted\x12\x1d\n" +
 	"\aaddress\x18\x01 \x01(\tH\x00R\aaddress\x88\x01\x01B\n" +
 	"\n" +
-	"\b_address\"\x19\n" +
-	"\x17KeepLiveWorkspaceClosed\"\x1c\n" +
+	"\b_address\"\x1b\n" +
+	"\x19KeepLiveWorkspaceFinished\"\x1c\n" +
 	"\x1aKeepLiveWorkspaceColdGated\":\n" +
 	" KeepLiveWorkspaceOwesNoKeepalive\x12\x16\n" +
 	"\x06reason\x18\x01 \x01(\tR\x06reason\"@\n" +
@@ -2111,7 +2111,7 @@ var file_agentrepl_v1_endpoint_keep_live_workspace_proto_goTypes = []any{
 	(*KeepLiveWorkspaceWorkspaceRefMismatch)(nil), // 16: agentrepl.v1.KeepLiveWorkspaceWorkspaceRefMismatch
 	(*KeepLiveWorkspaceTransferringAway)(nil),     // 17: agentrepl.v1.KeepLiveWorkspaceTransferringAway
 	(*KeepLiveWorkspaceNotYetAdopted)(nil),        // 18: agentrepl.v1.KeepLiveWorkspaceNotYetAdopted
-	(*KeepLiveWorkspaceClosed)(nil),               // 19: agentrepl.v1.KeepLiveWorkspaceClosed
+	(*KeepLiveWorkspaceFinished)(nil),             // 19: agentrepl.v1.KeepLiveWorkspaceFinished
 	(*KeepLiveWorkspaceColdGated)(nil),            // 20: agentrepl.v1.KeepLiveWorkspaceColdGated
 	(*KeepLiveWorkspaceOwesNoKeepalive)(nil),      // 21: agentrepl.v1.KeepLiveWorkspaceOwesNoKeepalive
 	(*KeepLiveWorkspaceCacheLapsed)(nil),          // 22: agentrepl.v1.KeepLiveWorkspaceCacheLapsed
@@ -2144,7 +2144,7 @@ var file_agentrepl_v1_endpoint_keep_live_workspace_proto_depIdxs = []int32{
 	16, // 15: agentrepl.v1.KeepLiveWorkspaceError.workspace_ref_mismatch:type_name -> agentrepl.v1.KeepLiveWorkspaceWorkspaceRefMismatch
 	17, // 16: agentrepl.v1.KeepLiveWorkspaceError.transferring_away:type_name -> agentrepl.v1.KeepLiveWorkspaceTransferringAway
 	18, // 17: agentrepl.v1.KeepLiveWorkspaceError.not_yet_adopted:type_name -> agentrepl.v1.KeepLiveWorkspaceNotYetAdopted
-	19, // 18: agentrepl.v1.KeepLiveWorkspaceError.closed:type_name -> agentrepl.v1.KeepLiveWorkspaceClosed
+	19, // 18: agentrepl.v1.KeepLiveWorkspaceError.finished:type_name -> agentrepl.v1.KeepLiveWorkspaceFinished
 	20, // 19: agentrepl.v1.KeepLiveWorkspaceError.cold_gated:type_name -> agentrepl.v1.KeepLiveWorkspaceColdGated
 	21, // 20: agentrepl.v1.KeepLiveWorkspaceError.owes_no_keepalive:type_name -> agentrepl.v1.KeepLiveWorkspaceOwesNoKeepalive
 	22, // 21: agentrepl.v1.KeepLiveWorkspaceError.cache_lapsed:type_name -> agentrepl.v1.KeepLiveWorkspaceCacheLapsed
@@ -2195,7 +2195,7 @@ func file_agentrepl_v1_endpoint_keep_live_workspace_proto_init() {
 		(*KeepLiveWorkspaceError_WorkspaceRefMismatch)(nil),
 		(*KeepLiveWorkspaceError_TransferringAway)(nil),
 		(*KeepLiveWorkspaceError_NotYetAdopted)(nil),
-		(*KeepLiveWorkspaceError_Closed)(nil),
+		(*KeepLiveWorkspaceError_Finished)(nil),
 		(*KeepLiveWorkspaceError_ColdGated)(nil),
 		(*KeepLiveWorkspaceError_OwesNoKeepalive)(nil),
 		(*KeepLiveWorkspaceError_CacheLapsed)(nil),

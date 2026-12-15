@@ -643,15 +643,15 @@ func TestBootClosesAWorkspaceWhoseDirectoryAndBranchAreGone(t *testing.T) {
 			r.Context["error"] != nil
 	})
 
-	// Assert: and the roster Emacs receives carries the row as closed, so no
+	// Assert: and the roster Emacs receives carries the row as finished, so no
 	// tab is opened for it.
 	roster := nd.WatchRoster()
 	got := awaitRoster(t, nd, roster, "the missing-directory row receded", func(r *frontendv1.RosterPush) bool {
 		row := rosterRow(r, ws.GetId())
-		return row != nil && row.GetClosed().GetClosed()
+		return row != nil && row.GetFinished().GetFinished()
 	})
-	if row := rosterRow(got, ws.GetId()); row == nil || !row.GetClosed().GetClosed() {
-		t.Fatalf("the row for %s = %v, want it carried as closed", ws.GetId(), row)
+	if row := rosterRow(got, ws.GetId()); row == nil || !row.GetFinished().GetFinished() {
+		t.Fatalf("the row for %s = %v, want it carried as finished", ws.GetId(), row)
 	}
 }
 

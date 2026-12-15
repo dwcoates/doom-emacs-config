@@ -91,7 +91,7 @@ func TestEnsureHomeRepository(t *testing.T) {
 				t.Fatalf("ListWorkspaces: %v", err)
 			}
 			for _, ws := range workspaces {
-				if ws.Dir == dir && !ws.Closed {
+				if ws.Dir == dir && !ws.Finished {
 					return
 				}
 			}

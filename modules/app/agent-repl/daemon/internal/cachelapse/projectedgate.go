@@ -120,8 +120,8 @@ func (k *Keeper) raiseGate(ctx context.Context, ws ids.WorkspaceID, now time.Tim
 	}
 	// A BACKLOGGED OR CLOSED WORKSPACE'S LAPSE IS THE LAPSE'S (lapse): its session
 	// is stood down, and the gate it will ask is shown with the workspace.
-	if record.Closed || record.InBacklog() {
-		log.Debug(opGate, "the workspace is backlogged or closed; its cache lapse owns it, and no gate is raised", dlog.Context{"closed": record.Closed})
+	if record.Finished || record.InBacklog() {
+		log.Debug(opGate, "the workspace is backlogged or closed; its cache lapse owns it, and no gate is raised", dlog.Context{"closed": record.Finished})
 		return
 	}
 	if _, standing := k.deps.ColdGate(ws); standing {
