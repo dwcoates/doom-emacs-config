@@ -16,6 +16,7 @@
 (declare-function agent-repl-input-hidden-p "window" (ws))
 (declare-function agent-repl--open-progress-placeholder "open-progress" (ws))
 (declare-function agent-repl-held-ingress-refresh "held-ingress" (ws))
+(declare-function agent-repl--kill-buffer-unasked "core" (buf))
 (declare-function agent-repl--agent-panel-buffer-p "core")
 (declare-function agent-repl--align-buffer-to-ws-dir "status")
 (declare-function agent-repl-status-flash-switched-tab "status" (ws))
@@ -1797,8 +1798,7 @@ buffer as well, and a teardown must change nothing about another
 workspace."
   (when (agent-repl--ws-system-available-p)
     (when-let ((persp (agent-repl--ws-resolve-persp ws)))
-      (let ((bufs (agent-repl--ws-buffers persp))
-            (kill-buffer-query-functions nil))
+      (let ((bufs (agent-repl--ws-buffers persp)))
         (agent-repl--log ws "kill-workspace-buffers: count={count}" :count (length bufs))
         (dolist (buf bufs)
           (condition-case err
@@ -1825,7 +1825,7 @@ workspace."
                       (agent-repl--schedule-sigkill proc))
                     (with-current-buffer buf
                       (set-buffer-modified-p nil))
-                    (kill-buffer buf))
+                    (agent-repl--kill-buffer-unasked buf))
                   (agent-repl--log ws "kill-workspace-buffers: buf={buf} done elapsed={elapsed}s"
                                     :buf buf-name :elapsed (format "%.3f" (- (float-time) t-buf))))))
             (error

@@ -63,6 +63,7 @@
 (declare-function agent-repl-sidebar-view-set-quiet "sidebar-view" (quiet))
 (defvar agent-repl-persistent-wifi-quiet-functions)
 (declare-function agent-repl-host-report-page-unloading "host" (ws on-reported on-not-reported))
+(declare-function agent-repl--kill-buffer-unasked "core" (buf))
 (declare-function agent-repl--now-unix-ms "agent-repl-core" ())
 (declare-function agent-repl-host-ref "host" (ws))
 (declare-function agent-repl-link-live "daemon-link" ())
@@ -780,9 +781,12 @@ its draw.")
 A page URL carries no reload generation, which only the chrome view's and
 the sidebar's documents state (`agent-repl-webhost-document-url').")
 
+(defconst agent-repl--webhost-page-buffer-prefix " *agent-page-"
+  "What every page view buffer's name starts with.")
+
 (defun agent-repl--webhost-page-buffer-name (id)
   "The hidden buffer page ID's view lives in."
-  (format " *agent-page-%s*" id))
+  (format "%s%s*" agent-repl--webhost-page-buffer-prefix id))
 
 (defun agent-repl--webhost-refuse-page-kill ()
   "Keep a page view's buffer alive against every kill but this module's own.
@@ -862,9 +866,16 @@ WHY names the end in the record."
   (when-let ((timer (agent-repl-webhost-view-timer view)))
     (cancel-timer timer))
   (let ((buf (agent-repl-webhost-view-buffer view)))
-    (when (buffer-live-p buf)
-      (let ((agent-repl--webhost-killing t))
-        (agent-repl--frontend-kill-webview buf))))
+    (unless (let ((agent-repl--webhost-killing t))
+              (agent-repl--frontend-kill-webview buf))
+      ;; A KILL THAT LEAVES THE BUFFER ALIVE LEAKS ITS PROCESS: it is
+      ;; recorded and signalled, and the caller still holds the view.
+      (agent-repl--error (agent-repl--webhost-answer-ws (list :id (agent-repl-webhost-view-id view)))
+                         "elisp.webhost.page-view-kill-failed id={id} why={why} buffer={buffer}"
+                         :id (agent-repl-webhost-view-id view) :why why
+                         :buffer (buffer-name buf))
+      (error "agent-repl webhost: page view %s outlived its kill (%s)"
+             (agent-repl-webhost-view-id view) why)))
   (agent-repl--log agent-repl--webhost-central "elisp.webhost.page-view-ended id={id} why={why}"
                    :id (agent-repl-webhost-view-id view) :why why))
 
@@ -902,13 +913,15 @@ presence carries."
     view))
 
 (defun agent-repl--webhost-drop-views (id why)
-  "End page ID's view and any replacement, forgetting both."
+  "End page ID's view and any replacement, forgetting each once it is dead.
+A view is forgotten only after its kill: a kill that fails signals, and the
+view stays held rather than leaking an untracked buffer and process."
   (when-let ((incoming (gethash id agent-repl--webhost-incoming)))
-    (remhash id agent-repl--webhost-incoming)
-    (agent-repl--webhost-kill-view incoming why))
+    (agent-repl--webhost-kill-view incoming why)
+    (remhash id agent-repl--webhost-incoming))
   (when-let ((view (gethash id agent-repl--webhost-views)))
-    (remhash id agent-repl--webhost-views)
-    (agent-repl--webhost-kill-view view why)))
+    (agent-repl--webhost-kill-view view why)
+    (remhash id agent-repl--webhost-views)))
 
 (defun agent-repl--webhost-view-of-xwidget (xw)
   "The view, current or replacing, whose xwidget is XW, or nil."
@@ -1897,6 +1910,28 @@ this runs, so it defers nothing."
 (agent-repl--webhost-migrate-page-entries)
 
 (agent-repl--webhost-migrate-viewless-pages)
+
+(defun agent-repl--webhost-kill-untracked-page-buffers ()
+  "Kill every page view buffer no view table holds, and answer how many.
+A LOAD OF THIS FILE OVER EARLIER STATE CAN FIND PAGE BUFFERS NOTHING HOLDS:
+a build whose kill could stop to ask forgot each view before its buffer
+died (2026-12-15: six page buffers, each with its web content process, left
+alive behind an answered or pending prompt).  Each is recorded and killed,
+so its process ends with it.  A fresh Emacs has none, so it kills nothing."
+  (let ((tracked nil) (killed 0))
+    (dolist (table (list agent-repl--webhost-views agent-repl--webhost-incoming))
+      (maphash (lambda (_id view) (push (agent-repl-webhost-view-buffer view) tracked)) table))
+    (dolist (buf (buffer-list))
+      (when (and (string-prefix-p agent-repl--webhost-page-buffer-prefix (buffer-name buf))
+                 (not (memq buf tracked)))
+        (agent-repl--info agent-repl--webhost-central
+                          "elisp.webhost.untracked-page-buffer-killed buffer={buffer}"
+                          :buffer (buffer-name buf))
+        (agent-repl--kill-buffer-unasked buf)
+        (setq killed (1+ killed))))
+    killed))
+
+(agent-repl--webhost-kill-untracked-page-buffers)
 
 (agent-repl--webhost-rewatch)
 

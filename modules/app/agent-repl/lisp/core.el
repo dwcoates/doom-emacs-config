@@ -24,6 +24,25 @@
 
 (require 'cl-lib)
 
+;;;; ---- Killing a buffer without a query ----
+
+(defun agent-repl--kill-buffer-unasked (buf)
+  "Kill BUF without running any `kill-buffer-query-functions'.
+Answers non-nil when BUF is dead afterwards.
+THE QUERY LIST IS BOUND INSIDE BUF.  `kill-buffer' runs BUF's own list, so
+binding the list in the caller's buffer clears it only when neither buffer
+has a local value: a caller with a local list of its own left the default
+standing, BUF's local list ran up to its `t', and the global
+`xwidget-kill-buffer-query-function' asked whether to kill a buffer that
+has xwidgets (2026-12-15, page views killed from workspace teardowns).
+Every kill agent-repl means to make goes through here, so none can stop
+to ask."
+  (when (buffer-live-p buf)
+    (with-current-buffer buf
+      (let ((kill-buffer-query-functions nil))
+        (kill-buffer buf))))
+  (not (buffer-live-p buf)))
+
 ;;;; ---- Timer registry ----
 ;;
 ;; Every long-lived agent-repl timer is armed under a KEY through

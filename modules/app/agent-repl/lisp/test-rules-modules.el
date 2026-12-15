@@ -393,6 +393,29 @@ goes through `agent-repl-plural-noun'."
       ;; Assert.
       (should (null (mapcar #'file-name-nondirectory offenders))))))
 
+(ert-deftest agent-repl-test-core-every-unasked-kill-goes-through-the-shared-helper ()
+  "No source but core.el binds the kill query list away itself: every kill
+agent-repl means to make goes through `agent-repl--kill-buffer-unasked'."
+  ;; Arrange.
+  (let* ((dir agent-repl-test-core--lisp-dir)
+         (sources (seq-remove (lambda (f)
+                                (let ((name (file-name-nondirectory f)))
+                                  (or (string-prefix-p "test-" name) (equal name "core.el"))))
+                              (directory-files dir t "\\.el\\'")))
+         (hand-rolled (rx "(kill-buffer-query-functions nil)")))
+    ;; Act.
+    (let ((offenders (seq-filter (lambda (f)
+                                   (with-temp-buffer
+                                     (insert-file-contents f)
+                                     (re-search-forward hand-rolled nil t)))
+                                 sources)))
+      ;; Assert.
+      (should (null (mapcar #'file-name-nondirectory offenders)))
+      (dolist (name '("frontend.el" "worktree.el" "panels.el"))
+        (with-temp-buffer
+          (insert-file-contents (expand-file-name name dir))
+          (should (search-forward "(agent-repl--kill-buffer-unasked" nil t)))))))
+
 (ert-deftest agent-repl-test-core-display-width-is-the-tab-bars-measure ()
   "The tab bar's packer measures its entries through `agent-repl-display-width'."
   (with-temp-buffer

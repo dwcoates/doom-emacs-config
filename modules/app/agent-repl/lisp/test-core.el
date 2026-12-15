@@ -7843,3 +7843,50 @@ Answer every (LEVEL SCOPE FORMAT) the flush logged."
       ;; Assert
       (should (equal errors '("elisp.test.op-failed ws=ws1 cause=(error \"Boom\")"))))))
 
+
+;;;; ---- Killing a buffer without a query ----
+
+(ert-deftest agent-repl-test-core-kill-buffer-unasked-runs-no-query-from-a-caller-with-its-own-list ()
+  "A caller buffer with a local query list kills a target whose local list ends in t without any query running."
+  (let* ((queried nil)
+         (global-query (lambda () (setq queried t) nil))
+         (target (generate-new-buffer " *kill-unasked-target*"))
+         (caller (generate-new-buffer " *kill-unasked-caller*")))
+    (unwind-protect
+        (progn
+          ;; Arrange
+          (add-hook 'kill-buffer-query-functions global-query)
+          (with-current-buffer target
+            (add-hook 'kill-buffer-query-functions (lambda () t) nil t))
+          (with-current-buffer caller
+            (add-hook 'kill-buffer-query-functions (lambda () t) nil t)
+            ;; Act
+            (should (agent-repl--kill-buffer-unasked target)))
+          ;; Assert
+          (should-not (buffer-live-p target))
+          (should-not queried))
+      (remove-hook 'kill-buffer-query-functions global-query)
+      (when (buffer-live-p target) (let ((kill-buffer-query-functions nil)) (kill-buffer target)))
+      (kill-buffer caller))))
+
+(ert-deftest agent-repl-test-core-kill-buffer-unasked-answers-a-dead-buffer-dead ()
+  "A buffer already dead is answered dead, with nothing killed."
+  (let ((buf (generate-new-buffer " *kill-unasked-dead*")))
+    ;; Arrange
+    (kill-buffer buf)
+    ;; Act / Assert
+    (should (agent-repl--kill-buffer-unasked buf))))
+
+(ert-deftest agent-repl-test-core-kill-buffer-unasked-answers-a-surviving-buffer-alive ()
+  "A buffer a `kill-buffer-hook' keeps alive is answered nil, so the caller can record it."
+  (let ((buf (generate-new-buffer " *kill-unasked-survivor*")))
+    (unwind-protect
+        (progn
+          ;; Arrange
+          (with-current-buffer buf
+            (add-hook 'kill-buffer-hook (lambda () (error "Kept")) nil t))
+          ;; Act / Assert
+          (should-error (agent-repl--kill-buffer-unasked buf))
+          (should (buffer-live-p buf)))
+      (with-current-buffer buf (setq-local kill-buffer-hook nil))
+      (kill-buffer buf))))
