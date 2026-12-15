@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 
+	"agentrepl/logging/logsite"
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 	workspacev1 "agentrepl/proto/workspace/v1"
 
+	"agent-repld/internal/ctxend"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/resolve/footer"
@@ -34,7 +36,8 @@ func (v *verbs) Status(ctx context.Context, ws ids.WorkspaceID) (*agentreplv1.Wo
 		return nil, refuse(v.deps.Log.Global(), "GetWorkspaceStatus", ArmUnknownWorkspace, fmt.Sprintf("no workspace %q is registered", ws), true)
 	}
 	if err != nil {
-		v.deps.Log.Global().Error(opStatus, "could not read the workspace whose status was asked", dlog.WithCause(dlog.Context{"workspace": string(ws)}, err))
+		v.logStatusRead(err, logsite.Msg("the workspace whose status was asked was not read: the status request ended first"),
+			logsite.Msg("could not read the workspace whose status was asked"), dlog.Context{"workspace": string(ws)})
 		return nil, fmt.Errorf("status: read %q: %w", ws, err)
 	}
 	target, err := v.mergeTargetOf(ctx, record)
@@ -43,17 +46,20 @@ func (v *verbs) Status(ctx context.Context, ws ids.WorkspaceID) (*agentreplv1.Wo
 	}
 	links, err := v.deps.DB.WorkspaceLinks(ctx, ws)
 	if err != nil {
-		v.deps.Log.Global().Error(opStatus, "could not read the links of the workspace whose status was asked", dlog.WithCause(dlog.Context{"workspace": string(ws)}, err))
+		v.logStatusRead(err, logsite.Msg("the links of the workspace whose status was asked were not read: the status request ended first"),
+			logsite.Msg("could not read the links of the workspace whose status was asked"), dlog.Context{"workspace": string(ws)})
 		return nil, fmt.Errorf("status: read the links of %q: %w", ws, err)
 	}
 	summary, hasSummary, err := v.deps.DB.WorkspaceSummaryOf(ctx, ws)
 	if err != nil {
-		v.deps.Log.Global().Error(opStatus, "could not read the summary of the workspace whose status was asked", dlog.WithCause(dlog.Context{"workspace": string(ws)}, err))
+		v.logStatusRead(err, logsite.Msg("the summary of the workspace whose status was asked was not read: the status request ended first"),
+			logsite.Msg("could not read the summary of the workspace whose status was asked"), dlog.Context{"workspace": string(ws)})
 		return nil, fmt.Errorf("status: read the summary of %q: %w", ws, err)
 	}
 	turnActivity, hasActivity, err := v.deps.DB.WorkspaceActivityOf(ctx, ws)
 	if err != nil {
-		v.deps.Log.Global().Error(opStatus, "could not read the activity of the workspace whose status was asked", dlog.WithCause(dlog.Context{"workspace": string(ws)}, err))
+		v.logStatusRead(err, logsite.Msg("the activity of the workspace whose status was asked was not read: the status request ended first"),
+			logsite.Msg("could not read the activity of the workspace whose status was asked"), dlog.Context{"workspace": string(ws)})
 		return nil, fmt.Errorf("status: read the activity of %q: %w", ws, err)
 	}
 	out := &agentreplv1.WorkspaceStatus{
@@ -133,7 +139,8 @@ func (v *verbs) relationshipOf(ctx context.Context, record wsm.Workspace, out *a
 	}
 	children, err := v.deps.DB.OpenChildren(ctx, record.ID)
 	if err != nil {
-		v.deps.Log.Global().Error(opStatus, "could not read the open children of the workspace whose status was asked", dlog.WithCause(dlog.Context{"workspace": string(record.ID)}, err))
+		v.logStatusRead(err, logsite.Msg("the open children of the workspace whose status was asked were not read: the status request ended first"),
+			logsite.Msg("could not read the open children of the workspace whose status was asked"), dlog.Context{"workspace": string(record.ID)})
 		return fmt.Errorf("status: open children of %q: %w", record.ID, err)
 	}
 	for _, child := range children {
@@ -149,10 +156,19 @@ func (v *verbs) relationshipOf(ctx context.Context, record wsm.Workspace, out *a
 func (v *verbs) refOf(ctx context.Context, id ids.WorkspaceID, what string) (*workspacev1.WorkspaceRef, error) {
 	record, err := v.deps.DB.Workspace(ctx, id)
 	if err != nil {
-		v.deps.Log.Global().With(dlog.WithCause(dlog.Context{"workspace": string(id)}, err)).Error(opStatus, "could not read {what} to name it in a workspace's status", dlog.Context{"what": what})
+		v.logStatusRead(err, logsite.Msg("{what} was not read to name it in a workspace's status: the status request ended first"),
+			logsite.Msg("could not read {what} to name it in a workspace's status"), dlog.Context{"workspace": string(id), "what": what})
 		return nil, fmt.Errorf("status: read %s %q: %w", what, id, err)
 	}
 	return record.Ref(), nil
+}
+
+// logStatusRead records a registry read of a status request that answered
+// ERR, through the one split every such read takes (ctxend): at INFO with CUT
+// when the request ended first, since a client that left before its answer is
+// no failure, and at error with FAILED otherwise.
+func (v *verbs) logStatusRead(err error, cut, failed logsite.Message, fields dlog.Context) {
+	ctxend.Log(err, v.deps.Log.Global(), dlog.LevelInfo, opStatus, cut, failed, dlog.WithCause(fields, err))
 }
 
 // activityOf projects an open workspace's footer status onto what an agent
