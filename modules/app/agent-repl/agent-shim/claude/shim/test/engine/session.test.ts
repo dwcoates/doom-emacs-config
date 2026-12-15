@@ -3349,7 +3349,7 @@ describe("a prompt joining the running turn", () => {
           turn_id: "turn-1",
           bound_ms: 200,
           measured_ms: 0,
-          reason: "the vendor never answered the stop within the bound; the shim concluded the interrupted turn itself",
+          detail: "the vendor never answered the stop within the bound; the shim concluded the interrupted turn itself",
         },
       });
     });
@@ -21046,12 +21046,12 @@ describe("an agent's prompt delivered as a peer message", () => {
     await vendorRuns(h, joined ?? "", "turn-2");
 
     // Assert
-    expect(logRecordsSince(mark).find((entry) => entry.message.startsWith("concluded a stopped turn the vendor never answered"))).toMatchObject({
+    expect(logRecordsSince(mark).find((entry) => entry.message.startsWith("concluded a stopped turn whose stop result the vendor passed over"))).toMatchObject({
       level: "error",
       context: {
         turn_id: "turn-1",
         bound_ms: 200,
-        reason: "the vendor started its next command before it answered the stop; the shim concluded the interrupted turn itself",
+        detail: "the vendor started its next command before it answered the stop; the shim concluded the interrupted turn itself",
       },
     });
   });

@@ -3415,9 +3415,9 @@ export function createEngine(deps: EngineDeps): SessionEngine {
         turn_id: waiting.into.id.value,
         bound_ms: STOP_RESULT_BOUND_MS,
         measured_ms: measuredMs,
-        reason: "the vendor started its next command before it answered the stop; the shim concluded the interrupted turn itself",
+        detail: "the vendor started its next command before it answered the stop; the shim concluded the interrupted turn itself",
       },
-      "concluded a stopped turn the vendor never answered: the shim wrote its interrupted terminal",
+      "concluded a stopped turn whose stop result the vendor passed over for its next command: the shim wrote its interrupted terminal",
     );
     openJoinAsOwnTurn("the vendor started it past a stopped turn whose stop result never came");
   }
@@ -4342,7 +4342,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
         turn_id: turn.value,
         bound_ms: STOP_RESULT_BOUND_MS,
         measured_ms: deps.nowMs() - issuedAtMs,
-        reason: "the vendor never answered the stop within the bound; the shim concluded the interrupted turn itself",
+        detail: "the vendor never answered the stop within the bound; the shim concluded the interrupted turn itself",
       },
       "concluded a stopped turn the vendor never answered: the shim wrote its interrupted terminal",
     );
