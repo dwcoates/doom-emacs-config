@@ -137,8 +137,7 @@ reason the detachment happens — the kill must not stop to ask."
       (set-process-query-on-exit-flag proc nil)
       (set-process-sentinel proc #'ignore)
       (set-process-filter proc #'ignore))
-    (let ((kill-buffer-query-functions nil))
-      (kill-buffer buf))))
+    (agent-repl--kill-buffer-unasked buf)))
 
 ;;;; ---- The async git boundary -------------------------------------------
 

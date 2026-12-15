@@ -406,9 +406,9 @@ Only the selected frame decides: one page is shown at a time."
 raises a blocking yes-or-no minibuffer prompt for any buffer holding
 xwidgets; every frontend kill site is an INTENTIONAL teardown (rebind,
 close-panel, workspace kill), so the prompt is suppressed — left in
-place it deadlocks non-interactive callers like the kill hook."
-  (let ((kill-buffer-query-functions nil))
-    (kill-buffer buf)))
+place it deadlocks non-interactive callers like the kill hook.  Answers
+non-nil when BUF is dead afterwards (`agent-repl--kill-buffer-unasked')."
+  (agent-repl--kill-buffer-unasked buf))
 
 (defun agent-repl--frontend-detach-webview (ws buf)
   "Kill webview slot BUF, drop WS\='s page, and clear WS\='s binding, in order.
