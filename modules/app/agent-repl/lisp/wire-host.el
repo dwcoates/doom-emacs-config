@@ -1608,7 +1608,8 @@ and PID the page view's web content process when it has one,
        (:not-held notHeld ,(lambda (v) (agent-repl-wire--encode-empty "ReportPageStateNotHeld" v)))))))
 
 (defun agent-repl-wire-encode-report-page-state-request (value)
-  "Encode ReportPageStateRequest VALUE `(:workspace REF :report REPORT :editor ID)'.
+  "Encode ReportPageStateRequest VALUE.
+VALUE is `(:workspace REF :report REPORT :editor ID)'.
 Emacs's report of whether its web view holds the workspace's page, and
 why; REPORT is as `agent-repl-wire-encode-report-page-state-request-report'
 takes it, and ID is this Emacs process's identity
