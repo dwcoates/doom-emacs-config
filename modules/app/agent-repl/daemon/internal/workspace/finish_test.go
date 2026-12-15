@@ -44,13 +44,18 @@ func TestFinishTakesTheWorkspacesLeaseAndReleasesItOnceRecorded(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)
 	f.workspace("w1", t.TempDir())
+	heldWhenTheMergeQueueWasTold := true
+	f.merge.onFinished = func(ids.WorkspaceID) { heldWhenTheMergeQueueWasTold = f.db.lease != nil }
 
 	// Act.
 	if err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered); err != nil {
 		t.Fatalf("Finish: %v", err)
 	}
 
-	// Assert.
+	// Assert: released before the tail that submits the merge queue's notice to the workspace.
+	if heldWhenTheMergeQueueWasTold {
+		t.Fatal("the finish's lease was still held when the merge queue was told, so its notice would be refused")
+	}
 	if len(f.db.leaseTakes) != 1 || f.db.leaseTakes[0].Holder != wsm.HolderFinish || f.db.leaseTakes[0].Policy != wsm.PolicyRefuse {
 		t.Fatalf("lease takes = %+v, want one finish lease refusing new prompts", f.db.leaseTakes)
 	}

@@ -826,6 +826,13 @@ func (s *store) writeTx(ctx context.Context, op string, fields dlog.Context, fn 
 			s.log.Debug(op, "the thread directory is already registered; nothing was written", withError(fields, err))
 			return err
 		}
+		// A FINISHED WORKSPACE REFUSING A HOLD is the store answering what a
+		// relaunch or a finish asked (leases.go); the caller states the end
+		// at its own level.
+		if errors.Is(err, ErrFinished) {
+			s.log.Debug(op, "the workspace is finished; the write was refused", withError(fields, err))
+			return err
+		}
 		s.writeEnded(err, op, logsite.Msg("refused the write"), withError(fields, err))
 		return err
 	}

@@ -237,6 +237,11 @@ func (h LeaseHolder) String() string {
 // valid reports whether the holder is one of the declared arms.
 func (h LeaseHolder) valid() bool { return h >= HolderMerge && h <= HolderFinish }
 
+// occupiesOpenOnly reports whether a holder's lease is refused on a finished
+// workspace (ErrFinished): the holders that start or end the workspace's
+// session, which a finished workspace never has again.
+func (h LeaseHolder) occupiesOpenOnly() bool { return h == HolderRestart || h == HolderFinish }
+
 // String names a lease policy, for logs and refusals.
 func (p LeasePolicy) String() string {
 	switch p {

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+	"sync"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 
@@ -67,7 +68,10 @@ func (v *verbs) finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCau
 	// the worktree the finish was removing (2026-12-14 22:27:28,
 	// landed-record-gone-compaction). The lease is released however the
 	// finish ends, and the queue is told, so a bounce held behind it is
-	// judged again: against a finished workspace, which drops it.
+	// judged again: against a finished workspace, which drops it. It is
+	// released AS SOON AS THE RECORD IS WRITTEN, before the finish's tail
+	// submits to the workspace (the merge queue's finished-without-landing
+	// notice), which the lease would refuse.
 	release, err := v.occupyForFinish(ctx, log, record)
 	if err != nil {
 		return err
@@ -100,6 +104,7 @@ func (v *verbs) finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCau
 		log.Error(opFinish, "could not record the finish; the session is ended and the worktree removed, and the workspace stays open", dlog.Context{"outcome": outcome.String(), "cause": err.Error()})
 		return fmt.Errorf("finish %q: %w", ws, err)
 	}
+	release()
 	v.recordFinished(ctx, log, record, outcome)
 	return nil
 }
@@ -134,17 +139,24 @@ func (v *verbs) occupyForFinish(ctx context.Context, log dlog.Logger, record wsm
 		log.Error(opFinish, "could not take the workspace's lease for the finish; nothing was changed", dlog.Context{"cause": err.Error()})
 		return nil, fmt.Errorf("finish %q: take the lease: %w", ws, err)
 	}
+	var once sync.Once
 	return func() {
-		detached := context.WithoutCancel(ctx)
-		if err := v.deps.DB.ReleaseLease(detached, lease.ID); err != nil {
-			// THE LEASE DIES WITH THIS PROCESS (no lease outlives its owner),
-			// so a release that failed leaks nothing past the daemon; until
-			// then the workspace reads occupied, which this record explains.
-			log.Error(opFinish, "could not release the finish's lease; the workspace reads occupied until this daemon exits", dlog.Context{"lease": string(lease.ID), "cause": err.Error()})
-			return
-		}
-		v.deps.Queue.OnLeaseChanged(ws)
+		once.Do(func() { v.releaseFinishLease(ctx, log, ws, lease) })
 	}, nil
+}
+
+// releaseFinishLease gives the finish's LEASE back and tells the queue of
+// the change, so a bounce held behind it is judged again.
+func (v *verbs) releaseFinishLease(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, lease wsm.Lease) {
+	detached := context.WithoutCancel(ctx)
+	if err := v.deps.DB.ReleaseLease(detached, lease.ID); err != nil {
+		// THE LEASE DIES WITH THIS PROCESS (no lease outlives its owner), so
+		// a release that failed leaks nothing past the daemon; until then
+		// the workspace reads occupied, which this record explains.
+		log.Error(opFinish, "could not release the finish's lease; the workspace reads occupied until this daemon exits", dlog.Context{"lease": string(lease.ID), "cause": err.Error()})
+		return
+	}
+	v.deps.Queue.OnLeaseChanged(ws)
 }
 
 // recordFinished is every finish's tail once the record is written: the
