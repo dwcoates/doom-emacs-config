@@ -143,6 +143,10 @@ type Resolver interface {
 	// names carries that gutter (frontend.v1.RosterOpenRow.recency_gutter),
 	// and every other row none. ErrNoEmacsStream when no stream stands.
 	ReportRecencyReach(reach RecencyReach) error
+	// PickSection records the section the heading's menu picked as the one
+	// shown, until the next selection, or standing change of the selected
+	// workspace, moves it (the shown section follows the selection).
+	PickSection(section wsm.ShownSection)
 	// SetSelected records the user's selection, which also clears that
 	// workspace's attention marker.
 	SetSelected(ws ids.WorkspaceID)

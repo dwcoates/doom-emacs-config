@@ -1081,6 +1081,8 @@ The top bar's phone chip, on the left after the account and just left of the wif
   - The workspaces that merged recently are listed below a grey rule, under "RECENTLY DEPLOYED".
     - The number beside "RECENTLY DEPLOYED" counts today's merges.
     - Its workspaces show while it is the section shown, picked from the section heading's menu.
+    - Selecting a workspace, or a selected workspace's landing, backlogging or reopening, moves the shown section to the one that workspace is in, so the selected workspace is always drawn selected.
+    - Picking another section by hand while a workspace is selected shows it until the next such move.
   - The "DEPLOYS" heading is always purple.
 - **The time at the right of an open workspace's row is its running turn's duration.**
   - It reads the same number as the footer's turn clock.

@@ -530,6 +530,9 @@ type rosterState struct {
 	regSeen bool
 	// workspaces are the live halves, by workspace.
 	workspaces map[ids.WorkspaceID]*wsState
+	// follow is the shown section and what it last followed (followshown.go);
+	// every reader of the shown section reads follow.shown.
+	follow shownFollow
 	// selected is the user's selection, which the daemon stamps the moment
 	// SelectWorkspace arrives rather than waiting for WSM to echo it back.
 	selected *ids.WorkspaceID

@@ -3510,6 +3510,8 @@ type fakeSidebar struct {
 	// several goroutines at once.
 	mu         sync.Mutex
 	registries []sidebar.Registry
+	// picked are the sections the roster was told the heading picked.
+	picked []wsm.ShownSection
 	selected   []ids.WorkspaceID
 	// interacted records every interaction the roster was told, in order.
 	interacted []interaction
@@ -3612,6 +3614,13 @@ func (s *fakeSidebar) SetSelection(sel wsm.Selection, stamp sidebar.SelectStamp)
 	s.stamps = append(s.stamps, stamp)
 	s.calls = append(s.calls, "selection")
 	return true
+}
+
+func (s *fakeSidebar) PickSection(section wsm.ShownSection) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.picked = append(s.picked, section)
+	s.calls = append(s.calls, "pick_section")
 }
 
 func (s *fakeSidebar) SetSelected(ws ids.WorkspaceID) {

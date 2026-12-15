@@ -84,7 +84,7 @@ func numberBacklog(rows []*frontendv1.RosterBacklogRow) {
 // mergedKeysShown reports whether the merged rows carry their number keys:
 // Recently Merged is the section shown.
 func (r *resolver) mergedKeysShown() bool {
-	return r.state.reg.View.Shown == wsm.ShowsRecentlyMerged
+	return r.state.follow.shown == wsm.ShowsRecentlyMerged
 }
 
 // mergedKeyNumbers answers each merged workspace's number key while Recently

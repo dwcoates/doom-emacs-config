@@ -388,6 +388,10 @@ func (r *resolver) applyBatch(batch []*mutation) batchOutcome {
 			m.log = r.logFor(m.ws)
 		}
 		m.changed = m.apply(m.log)
+		// THE SHOWN SECTION IS SETTLED AGAINST THE SELECTION after every
+		// mutation, so no path that moves the selection or a workspace's
+		// standing can leave the selection drawn outside the shown section.
+		r.settleShown()
 		if !m.changed {
 			continue
 		}
@@ -724,7 +728,7 @@ func (r *resolver) render(log dlog.Logger, cause string) (*frontendv1.RosterPush
 		Finished:       r.closedRows(r.state.index.closed, rc, log),
 	}
 	workspaces.AppSwitcher = r.appSwitcher()
-	workspaces.SectionMenu = sectionMenu(r.state.reg.View.Shown)
+	workspaces.SectionMenu = sectionMenu(r.state.follow.shown)
 	workspaces.Threads = r.threadSection(lists.threads)
 	workspaces.ColdGates = r.coldGates()
 	if cur := r.currentWorkspace(reg, tabsOf(spaces)); cur != nil {
