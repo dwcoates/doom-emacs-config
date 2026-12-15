@@ -17,10 +17,13 @@ import (
 // check's release, which is the one place the verdict is known
 // (releaseCheck), and is told from there, never by a poll or a delay.
 //
-// THE LANDINGS A VERDICT COVERS are read from the landings' own durable
+// THE LANDINGS A VERDICT COVERS are taken from the landings' own durable
 // record (wsm merge_landings): every landing recorded at or before the
-// released check's deploy. A verdict that could not be told leaves its
-// parents' updates unspent, so the next verdict covers them again.
+// released check's deploy whose verdict was not told yet, marked told as they
+// are taken (TakeUnjudgedMergeLandings), so each landing hears one verdict
+// (2026-12-14: every release re-told every landing ever recorded, and the
+// purged ones among them failed to read, 902 times in two releases). A take
+// that failed marks nothing and tells no one, so the next verdict covers them.
 
 const opJudgment = "daemon.merge.judgment"
 
@@ -63,9 +66,9 @@ func approvedOutcome(outcome string) bool {
 func (o *orchestrator) judgeLandings(ctx context.Context, repo wsm.RepoKey, m wsm.DeployCheck, outcome string) {
 	approved := approvedOutcome(outcome)
 	fields := dlog.Context{"repo": string(repo), "outcome": outcome, "owed_at": m.OwedAt.UTC().Format(time.RFC3339Nano)}
-	landings, _, err := o.deps.DB.MergeLandingsIn(ctx, repo, time.Unix(0, 0), m.OwedAt)
+	landings, err := o.deps.DB.TakeUnjudgedMergeLandings(ctx, repo, m.OwedAt, o.deps.Now())
 	if err != nil {
-		o.deps.Log.Global().Error(opJudgment, "could not read the landings the released check covers; their parents are not told its verdict, and the next verdict covers them", dlog.WithCause(fields, err))
+		o.deps.Log.Global().Error(opJudgment, "could not take the landings the released check covers; their parents are not told its verdict, and the next verdict covers them", dlog.WithCause(fields, err))
 		return
 	}
 	seen := map[ids.WorkspaceID]bool{}
@@ -105,17 +108,14 @@ func (o *orchestrator) LandingAwaitsJudgment(ctx context.Context, ws ids.Workspa
 		if err != nil || !checked {
 			return false, err
 		}
-		landings, _, err := o.deps.DB.MergeLandingsIn(ctx, key, time.Unix(0, 0), o.deps.Now())
+		awaits, err := o.deps.DB.UnjudgedLandingOf(ctx, key, ws)
 		if err != nil {
 			return false, err
 		}
-		for _, landing := range landings {
-			if landing.Workspace == ws {
-				o.deps.Log.Global().Info(opJudgment, "a landing awaits its deploy's verdict", fields)
-				return true, nil
-			}
+		if awaits {
+			o.deps.Log.Global().Info(opJudgment, "a landing awaits its deploy's verdict", fields)
 		}
-		return false, nil
+		return awaits, nil
 	}
 	return false, fmt.Errorf("merge: %s's repository %s is not registered", ws, record.Repo)
 }

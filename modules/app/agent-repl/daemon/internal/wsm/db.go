@@ -558,6 +558,13 @@ type DB interface {
 	// MergeLandingsIn answers a repository's landings in [since, until],
 	// oldest first, and the instant recording began.
 	MergeLandingsIn(ctx context.Context, repo RepoKey, since, until time.Time) ([]MergeLanding, time.Time, error)
+	// TakeUnjudgedMergeLandings marks every landing of a repository at or
+	// before an instant whose deploy verdict has not been told as told now,
+	// and answers them oldest first (mergelandings.go).
+	TakeUnjudgedMergeLandings(ctx context.Context, repo RepoKey, until, at time.Time) ([]MergeLanding, error)
+	// UnjudgedLandingOf reports whether a workspace has a landing on a
+	// repository whose deploy verdict has not been told.
+	UnjudgedLandingOf(ctx context.Context, repo RepoKey, ws WorkspaceID) (bool, error)
 	// CoverUndeployedLandings marks every waiting landing covered by the
 	// deploy committing now, and answers how many it newly covered.
 	CoverUndeployedLandings(ctx context.Context) (int, error)

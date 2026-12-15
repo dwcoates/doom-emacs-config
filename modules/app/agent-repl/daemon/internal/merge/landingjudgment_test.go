@@ -177,3 +177,41 @@ func TestALandingAwaitsJudgmentOnlyInACheckedRepositoryWhereItLanded(t *testing.
 		})
 	}
 }
+
+func TestASecondReleaseTellsNoVerdictToALandingAlreadyTold(t *testing.T) {
+	// Arrange: one landing, told the verdict of a first release.
+	h := checked(t)
+	owe(t, h)
+	withLead(t, h)
+	recordLandings(t, h, map[ids.WorkspaceID]time.Time{"ws-a": deployStarted.Add(-time.Minute)})
+	h.o.judgeLandings(context.Background(), deployCheckKey(h), *owedCheck(t, h), DeployCheckApproved)
+	if told := h.judged.verdicts(); len(told) != 1 {
+		t.Fatalf("first verdicts = %v, want one", told)
+	}
+
+	// Act
+	h.o.judgeLandings(context.Background(), deployCheckKey(h), *owedCheck(t, h), DeployCheckApproved)
+
+	// Assert
+	if verdicts := h.judged.verdicts(); len(verdicts) != 1 {
+		t.Fatalf("verdicts = %v, want the first only: a landing hears one verdict", verdicts)
+	}
+}
+
+func TestALandingToldItsVerdictAwaitsJudgmentNoMore(t *testing.T) {
+	// Arrange
+	h := checked(t)
+	owe(t, h)
+	withLead(t, h)
+	recordLandings(t, h, map[ids.WorkspaceID]time.Time{theWorkspace: deployStarted.Add(-time.Minute)})
+	before, beforeErr := h.o.LandingAwaitsJudgment(context.Background(), theWorkspace)
+
+	// Act
+	h.o.judgeLandings(context.Background(), deployCheckKey(h), *owedCheck(t, h), DeployCheckApproved)
+	after, afterErr := h.o.LandingAwaitsJudgment(context.Background(), theWorkspace)
+
+	// Assert
+	if beforeErr != nil || afterErr != nil || !before || after {
+		t.Fatalf("awaits before %v (%v), after %v (%v); want true then false", before, beforeErr, after, afterErr)
+	}
+}
