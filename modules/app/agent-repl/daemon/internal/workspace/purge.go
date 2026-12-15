@@ -8,6 +8,9 @@ import (
 	"sync"
 	"time"
 
+	"agentrepl/logging/logsite"
+
+	"agent-repld/internal/ctxend"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/wsm"
@@ -185,7 +188,10 @@ func (v *verbs) PurgeDue(ctx context.Context, now time.Time, skip func(ids.Works
 	log := v.deps.Log.Global()
 	all, err := v.deps.DB.ListWorkspaces(ctx)
 	if err != nil {
-		log.Error(opPurge, "could not list the workspaces to purge the finished ones", dlog.Context{"cause": err.Error()})
+		ctxend.Log(err, log, dlog.LevelInfo, opPurge,
+			logsite.Msg("the pass that purges the finished workspaces ended with its call before it read them; the next pass reads them"),
+			logsite.Msg("could not list the workspaces to purge the finished ones"),
+			dlog.Context{"cause": err.Error()})
 		return PurgePass{}, nil, fmt.Errorf("purge the finished workspaces: list the workspaces: %w", err)
 	}
 	type due struct {
@@ -353,6 +359,11 @@ func (p *Purger) Run(ctx context.Context) {
 // finished workspace is due (zero when none is).
 func (p *Purger) once(ctx context.Context) time.Time {
 	pass, failures, err := p.pass(ctx, p.now(), p.skip)
+	if ctx.Err() != nil {
+		// THE DAEMON IS STOPPING: what the pass left owed or due is the next
+		// daemon's, and a cut-short purge is no failure to record.
+		return time.Time{}
+	}
 	if err != nil {
 		// The pass recorded its own failure; the next finish wakes it again.
 		return time.Time{}

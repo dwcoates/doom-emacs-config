@@ -4616,6 +4616,28 @@ func TestARetirementThatCannotBeWrittenTellsTheQueueNothing(t *testing.T) {
 	}
 }
 
+func TestARetirementEndedByItsCallIsNoFailure(t *testing.T) {
+	// Arrange
+	f := newFleetFixture(t)
+	ws := f.workspace("ws-cold-cut")
+	f.db.gates[ws.ID] = recordedGate()
+	f.db.setGateErr = context.Canceled
+
+	// Act
+	err := f.fleet.retireRecordedGate(context.Background(), ws.ID, "a session came up")
+
+	// Assert
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("retireRecordedGate = %v, want the cancellation answered", err)
+	}
+	if rec, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opColdGate}); ok {
+		t.Fatalf("recorded %+v at error, want the cut call at info", rec)
+	}
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opColdGate, Message: "the workspace's recorded cold gate was not retired because the call ended; a later start raises it again"}); !ok {
+		t.Fatalf("records = %+v, want the cut call at info", f.log.logger.Records())
+	}
+}
+
 // ---- the gate's compact-and-resume button follows the held prompts ----
 
 // lastGateStanding answers the standing gate the last synthesized row drew.

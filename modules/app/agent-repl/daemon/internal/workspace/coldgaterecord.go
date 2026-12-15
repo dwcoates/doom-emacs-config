@@ -8,6 +8,9 @@ import (
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 
+	"agentrepl/logging/logsite"
+
+	"agent-repld/internal/ctxend"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/opentabs"
@@ -91,7 +94,9 @@ func (f *Fleet) raiseRecordedGateOnly(ctx context.Context, ws ids.WorkspaceID) (
 func (f *Fleet) retireRecordedGate(ctx context.Context, ws ids.WorkspaceID, why string) error {
 	cleared, err := f.deps.DB.ClearColdGate(ctx, ws)
 	if err != nil {
-		f.logFor(ctx, ws).Error(opColdGate, "could not retire the workspace's recorded cold gate; a later start raises it again",
+		ctxend.Log(err, f.logFor(ctx, ws), dlog.LevelInfo, opColdGate,
+			logsite.Msg("the workspace's recorded cold gate was not retired because the call ended; a later start raises it again"),
+			logsite.Msg("could not retire the workspace's recorded cold gate; a later start raises it again"),
 			dlog.Context{"why": why, "cause": err.Error()})
 		return fmt.Errorf("retire the recorded cold gate of %q: %w", ws, err)
 	}

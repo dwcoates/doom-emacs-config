@@ -376,6 +376,28 @@ func TestPurgeDueFailsWhenTheRegistryCannotBeRead(t *testing.T) {
 	}
 }
 
+func TestPurgeDueCutShortByTheDaemonStoppingIsNoFailure(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	f.db.listWorkspacesErr = context.Canceled
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	// Act
+	_, _, err := f.verbs.PurgeDue(ctx, finishedAt, func(ids.WorkspaceID) bool { return false })
+
+	// Assert
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("PurgeDue = %v, want the cancellation", err)
+	}
+	if rec, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opPurge}); ok {
+		t.Fatalf("recorded %+v at error, want none: the stop is no fault", rec)
+	}
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opPurge, Message: "the pass that purges the finished workspaces ended with its call before it read them; the next pass reads them"}); !ok {
+		t.Fatalf("records = %+v, want the stop at info", f.log.logger.Records())
+	}
+}
+
 // TestFinishOwedPurges covers the boot's sweep: an owed purge is finished, one
 // that fails again stays owed with its ERROR, and a finished workspace that
 // owes none is left alone.
