@@ -39,7 +39,7 @@
 ;; ingested entry, so that push is the edge the line goes away on.
 ;;
 ;; THE PAGE DRAWS THEM TOO.  On the same edges the whole list of entries is
-;; handed to the workspace's page through the web view host
+;; handed to the workspace's page through its web view
 ;; (`agent-repl-webhost-set-held-ingress'), whenever its keys changed.  The
 ;; page draws them while it cannot reach the daemon, so a prompt sent during
 ;; an outage shows in the feed as taken instead of nowhere, and nobody sends

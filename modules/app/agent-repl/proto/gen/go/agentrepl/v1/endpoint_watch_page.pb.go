@@ -60,6 +60,7 @@
 package agentreplv1
 
 import (
+	v1 "agentrepl/proto/workspace/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -86,14 +87,18 @@ type WatchPageRequest struct {
 	// end, and the second is issued its own `PageAttachment`, so a call still
 	// carrying the first's is answered `page_gone`.
 	Page string `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
-	// PRESENT ONLY ON THE PAGE STREAMS OF EMACS'S OWN WEB VIEWS: the web view
-	// host's and the sidebar's (webapp/src/host/document.ts). They are the
-	// documents a handover no longer reloads, so each states the webapp build it
-	// was loaded from, and a deploy that built another reloads them
-	// (WatchDaemonResponse.reload_webhost: Emacs reloads the host, and the
-	// sidebar with it). Absent on every workspace page, which states its build on
-	// WatchWebWorkspace.
-	Webhost       *WebhostPage `protobuf:"bytes,2,opt,name=webhost,proto3,oneof" json:"webhost,omitempty"`
+	// WHICH DOCUMENT OPENS THE STREAM. Every web document Emacs shows is one of
+	// two kinds, each in a web view of its own and so in a WebKit web content
+	// process of its own: one of Emacs's own web views (the chrome webhost and
+	// the sidebar), or one workspace's page. The set arm IS the kind. Unset is a
+	// document of a build before the arm, which the daemon serves and counts as
+	// neither.
+	//
+	// Types that are valid to be assigned to Document:
+	//
+	//	*WatchPageRequest_Webhost
+	//	*WatchPageRequest_WorkspacePage
+	Document      isWatchPageRequest_Document `protobuf_oneof:"document"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -135,9 +140,101 @@ func (x *WatchPageRequest) GetPage() string {
 	return ""
 }
 
+func (x *WatchPageRequest) GetDocument() isWatchPageRequest_Document {
+	if x != nil {
+		return x.Document
+	}
+	return nil
+}
+
 func (x *WatchPageRequest) GetWebhost() *WebhostPage {
 	if x != nil {
-		return x.Webhost
+		if x, ok := x.Document.(*WatchPageRequest_Webhost); ok {
+			return x.Webhost
+		}
+	}
+	return nil
+}
+
+func (x *WatchPageRequest) GetWorkspacePage() *WorkspacePageDocument {
+	if x != nil {
+		if x, ok := x.Document.(*WatchPageRequest_WorkspacePage); ok {
+			return x.WorkspacePage
+		}
+	}
+	return nil
+}
+
+type isWatchPageRequest_Document interface {
+	isWatchPageRequest_Document()
+}
+
+type WatchPageRequest_Webhost struct {
+	// One of EMACS'S OWN WEB VIEWS: the chrome webhost's or the sidebar's
+	// (webapp/src/host/document.ts). They are the documents a handover no
+	// longer reloads, so each states the webapp build it was loaded from, and
+	// a deploy that built another reloads them
+	// (WatchDaemonResponse.reload_webhost: Emacs reloads the host, and the
+	// sidebar with it).
+	Webhost *WebhostPage `protobuf:"bytes,2,opt,name=webhost,proto3,oneof"`
+}
+
+type WatchPageRequest_WorkspacePage struct {
+	// One WORKSPACE'S PAGE, in the page view Emacs keeps for it. The daemon
+	// counts the page views whose stream stands as the pages Emacs's web
+	// views hold (daemon/internal/pageheld), so the count can never name a
+	// page no web view holds: the stream ends with the view's document. The
+	// page states its build on WatchWebWorkspace, not here.
+	WorkspacePage *WorkspacePageDocument `protobuf:"bytes,3,opt,name=workspace_page,json=workspacePage,proto3,oneof"`
+}
+
+func (*WatchPageRequest_Webhost) isWatchPageRequest_Document() {}
+
+func (*WatchPageRequest_WorkspacePage) isWatchPageRequest_Document() {}
+
+// A workspace page's stream: which workspace's page view opened it.
+type WorkspacePageDocument struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The workspace whose page this document is. Required: a page document
+	// with no workspace is a malformed request (Connect InvalidArgument).
+	Workspace     *v1.WorkspaceRef `protobuf:"bytes,1,opt,name=workspace,proto3" json:"workspace,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkspacePageDocument) Reset() {
+	*x = WorkspacePageDocument{}
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspacePageDocument) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspacePageDocument) ProtoMessage() {}
+
+func (x *WorkspacePageDocument) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspacePageDocument.ProtoReflect.Descriptor instead.
+func (*WorkspacePageDocument) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *WorkspacePageDocument) GetWorkspace() *v1.WorkspaceRef {
+	if x != nil {
+		return x.Workspace
 	}
 	return nil
 }
@@ -175,7 +272,7 @@ type WebhostPage struct {
 
 func (x *WebhostPage) Reset() {
 	*x = WebhostPage{}
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[1]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -187,7 +284,7 @@ func (x *WebhostPage) String() string {
 func (*WebhostPage) ProtoMessage() {}
 
 func (x *WebhostPage) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[1]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -200,7 +297,7 @@ func (x *WebhostPage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WebhostPage.ProtoReflect.Descriptor instead.
 func (*WebhostPage) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{1}
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *WebhostPage) GetWebappBuild() string {
@@ -233,7 +330,7 @@ type WatchPageResponse struct {
 
 func (x *WatchPageResponse) Reset() {
 	*x = WatchPageResponse{}
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[2]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -245,7 +342,7 @@ func (x *WatchPageResponse) String() string {
 func (*WatchPageResponse) ProtoMessage() {}
 
 func (x *WatchPageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[2]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -258,7 +355,7 @@ func (x *WatchPageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchPageResponse.ProtoReflect.Descriptor instead.
 func (*WatchPageResponse) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{2}
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *WatchPageResponse) GetFrame() isWatchPageResponse_Frame {
@@ -366,7 +463,7 @@ type PageAttached struct {
 
 func (x *PageAttached) Reset() {
 	*x = PageAttached{}
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[3]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -378,7 +475,7 @@ func (x *PageAttached) String() string {
 func (*PageAttached) ProtoMessage() {}
 
 func (x *PageAttached) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[3]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -391,7 +488,7 @@ func (x *PageAttached) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageAttached.ProtoReflect.Descriptor instead.
 func (*PageAttached) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{3}
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *PageAttached) GetWebappBuild() string {
@@ -432,7 +529,7 @@ type PageAttachment struct {
 
 func (x *PageAttachment) Reset() {
 	*x = PageAttachment{}
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[4]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -444,7 +541,7 @@ func (x *PageAttachment) String() string {
 func (*PageAttachment) ProtoMessage() {}
 
 func (x *PageAttachment) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[4]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -457,7 +554,7 @@ func (x *PageAttachment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageAttachment.ProtoReflect.Descriptor instead.
 func (*PageAttachment) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{4}
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *PageAttachment) GetInstance() string {
@@ -493,6 +590,8 @@ type PageFrame struct {
 	//	*PageFrame_LoginTerminal
 	//	*PageFrame_Chat
 	//	*PageFrame_WorkspaceMentions
+	//	*PageFrame_SidebarPopups
+	//	*PageFrame_SidebarPopupReplies
 	Payload       isPageFrame_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -500,7 +599,7 @@ type PageFrame struct {
 
 func (x *PageFrame) Reset() {
 	*x = PageFrame{}
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -512,7 +611,7 @@ func (x *PageFrame) String() string {
 func (*PageFrame) ProtoMessage() {}
 
 func (x *PageFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -525,7 +624,7 @@ func (x *PageFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageFrame.ProtoReflect.Descriptor instead.
 func (*PageFrame) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{5}
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *PageFrame) GetSubscription() string {
@@ -623,6 +722,24 @@ func (x *PageFrame) GetWorkspaceMentions() *WatchWorkspaceMentionsResponse {
 	return nil
 }
 
+func (x *PageFrame) GetSidebarPopups() *WatchSidebarPopupsResponse {
+	if x != nil {
+		if x, ok := x.Payload.(*PageFrame_SidebarPopups); ok {
+			return x.SidebarPopups
+		}
+	}
+	return nil
+}
+
+func (x *PageFrame) GetSidebarPopupReplies() *WatchSidebarPopupRepliesResponse {
+	if x != nil {
+		if x, ok := x.Payload.(*PageFrame_SidebarPopupReplies); ok {
+			return x.SidebarPopupReplies
+		}
+	}
+	return nil
+}
+
 type isPageFrame_Payload interface {
 	isPageFrame_Payload()
 }
@@ -665,6 +782,16 @@ type PageFrame_WorkspaceMentions struct {
 	WorkspaceMentions *WatchWorkspaceMentionsResponse `protobuf:"bytes,11,opt,name=workspace_mentions,json=workspaceMentions,proto3,oneof"`
 }
 
+type PageFrame_SidebarPopups struct {
+	// A workspace page's copy of the sidebar's popups (WatchSidebarPopups).
+	SidebarPopups *WatchSidebarPopupsResponse `protobuf:"bytes,12,opt,name=sidebar_popups,json=sidebarPopups,proto3,oneof"`
+}
+
+type PageFrame_SidebarPopupReplies struct {
+	// The sidebar's replies from the pages' popup copies (WatchSidebarPopupReplies).
+	SidebarPopupReplies *WatchSidebarPopupRepliesResponse `protobuf:"bytes,13,opt,name=sidebar_popup_replies,json=sidebarPopupReplies,proto3,oneof"`
+}
+
 func (*PageFrame_Roster) isPageFrame_Payload() {}
 
 func (*PageFrame_WebWorkspace) isPageFrame_Payload() {}
@@ -682,6 +809,10 @@ func (*PageFrame_LoginTerminal) isPageFrame_Payload() {}
 func (*PageFrame_Chat) isPageFrame_Payload() {}
 
 func (*PageFrame_WorkspaceMentions) isPageFrame_Payload() {}
+
+func (*PageFrame_SidebarPopups) isPageFrame_Payload() {}
+
+func (*PageFrame_SidebarPopupReplies) isPageFrame_Payload() {}
 
 // A subscription that has ended, AND WHY.
 //
@@ -708,7 +839,7 @@ type PageSubscriptionEnded struct {
 
 func (x *PageSubscriptionEnded) Reset() {
 	*x = PageSubscriptionEnded{}
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -720,7 +851,7 @@ func (x *PageSubscriptionEnded) String() string {
 func (*PageSubscriptionEnded) ProtoMessage() {}
 
 func (x *PageSubscriptionEnded) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -733,7 +864,7 @@ func (x *PageSubscriptionEnded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageSubscriptionEnded.ProtoReflect.Descriptor instead.
 func (*PageSubscriptionEnded) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{6}
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *PageSubscriptionEnded) GetSubscription() string {
@@ -837,7 +968,7 @@ type PageSubscriptionUnsubscribed struct {
 
 func (x *PageSubscriptionUnsubscribed) Reset() {
 	*x = PageSubscriptionUnsubscribed{}
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -849,7 +980,7 @@ func (x *PageSubscriptionUnsubscribed) String() string {
 func (*PageSubscriptionUnsubscribed) ProtoMessage() {}
 
 func (x *PageSubscriptionUnsubscribed) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -862,7 +993,7 @@ func (x *PageSubscriptionUnsubscribed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageSubscriptionUnsubscribed.ProtoReflect.Descriptor instead.
 func (*PageSubscriptionUnsubscribed) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{7}
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{8}
 }
 
 // Presence is the fact: the source finished of its own accord.
@@ -874,7 +1005,7 @@ type PageSubscriptionSourceEnded struct {
 
 func (x *PageSubscriptionSourceEnded) Reset() {
 	*x = PageSubscriptionSourceEnded{}
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -886,7 +1017,7 @@ func (x *PageSubscriptionSourceEnded) String() string {
 func (*PageSubscriptionSourceEnded) ProtoMessage() {}
 
 func (x *PageSubscriptionSourceEnded) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -899,7 +1030,7 @@ func (x *PageSubscriptionSourceEnded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageSubscriptionSourceEnded.ProtoReflect.Descriptor instead.
 func (*PageSubscriptionSourceEnded) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{8}
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{9}
 }
 
 // Presence is the fact: the serving daemon ended the view cleanly, and the
@@ -912,7 +1043,7 @@ type PageSubscriptionMoved struct {
 
 func (x *PageSubscriptionMoved) Reset() {
 	*x = PageSubscriptionMoved{}
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -924,7 +1055,7 @@ func (x *PageSubscriptionMoved) String() string {
 func (*PageSubscriptionMoved) ProtoMessage() {}
 
 func (x *PageSubscriptionMoved) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -937,7 +1068,7 @@ func (x *PageSubscriptionMoved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageSubscriptionMoved.ProtoReflect.Descriptor instead.
 func (*PageSubscriptionMoved) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{9}
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{10}
 }
 
 // A subscription that ended in FAILURE, carrying the error verbatim.
@@ -977,7 +1108,7 @@ type PageSubscriptionFailed struct {
 
 func (x *PageSubscriptionFailed) Reset() {
 	*x = PageSubscriptionFailed{}
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -989,7 +1120,7 @@ func (x *PageSubscriptionFailed) String() string {
 func (*PageSubscriptionFailed) ProtoMessage() {}
 
 func (x *PageSubscriptionFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1002,7 +1133,7 @@ func (x *PageSubscriptionFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageSubscriptionFailed.ProtoReflect.Descriptor instead.
 func (*PageSubscriptionFailed) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{10}
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *PageSubscriptionFailed) GetCode() string {
@@ -1043,7 +1174,7 @@ type PageSubscriptionWithheld struct {
 
 func (x *PageSubscriptionWithheld) Reset() {
 	*x = PageSubscriptionWithheld{}
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1055,7 +1186,7 @@ func (x *PageSubscriptionWithheld) String() string {
 func (*PageSubscriptionWithheld) ProtoMessage() {}
 
 func (x *PageSubscriptionWithheld) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1068,7 +1199,7 @@ func (x *PageSubscriptionWithheld) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageSubscriptionWithheld.ProtoReflect.Descriptor instead.
 func (*PageSubscriptionWithheld) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{11}
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{12}
 }
 
 // The successor daemon a handed-away workspace now belongs to.
@@ -1083,7 +1214,7 @@ type PageSubscriptionHandedAway struct {
 
 func (x *PageSubscriptionHandedAway) Reset() {
 	*x = PageSubscriptionHandedAway{}
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[12]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1095,7 +1226,7 @@ func (x *PageSubscriptionHandedAway) String() string {
 func (*PageSubscriptionHandedAway) ProtoMessage() {}
 
 func (x *PageSubscriptionHandedAway) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[12]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1108,7 +1239,7 @@ func (x *PageSubscriptionHandedAway) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageSubscriptionHandedAway.ProtoReflect.Descriptor instead.
 func (*PageSubscriptionHandedAway) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{12}
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *PageSubscriptionHandedAway) GetAddress() string {
@@ -1150,6 +1281,8 @@ type SubscribePageRequest struct {
 	//	*SubscribePageRequest_LoginTerminal
 	//	*SubscribePageRequest_Chat
 	//	*SubscribePageRequest_WorkspaceMentions
+	//	*SubscribePageRequest_SidebarPopups
+	//	*SubscribePageRequest_SidebarPopupReplies
 	Request       isSubscribePageRequest_Request `protobuf_oneof:"request"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1157,7 +1290,7 @@ type SubscribePageRequest struct {
 
 func (x *SubscribePageRequest) Reset() {
 	*x = SubscribePageRequest{}
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[13]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1169,7 +1302,7 @@ func (x *SubscribePageRequest) String() string {
 func (*SubscribePageRequest) ProtoMessage() {}
 
 func (x *SubscribePageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[13]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1182,7 +1315,7 @@ func (x *SubscribePageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubscribePageRequest.ProtoReflect.Descriptor instead.
 func (*SubscribePageRequest) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{13}
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SubscribePageRequest) GetPage() string {
@@ -1294,6 +1427,24 @@ func (x *SubscribePageRequest) GetWorkspaceMentions() *WatchWorkspaceMentionsReq
 	return nil
 }
 
+func (x *SubscribePageRequest) GetSidebarPopups() *WatchSidebarPopupsRequest {
+	if x != nil {
+		if x, ok := x.Request.(*SubscribePageRequest_SidebarPopups); ok {
+			return x.SidebarPopups
+		}
+	}
+	return nil
+}
+
+func (x *SubscribePageRequest) GetSidebarPopupReplies() *WatchSidebarPopupRepliesRequest {
+	if x != nil {
+		if x, ok := x.Request.(*SubscribePageRequest_SidebarPopupReplies); ok {
+			return x.SidebarPopupReplies
+		}
+	}
+	return nil
+}
+
 type isSubscribePageRequest_Request interface {
 	isSubscribePageRequest_Request()
 }
@@ -1336,6 +1487,16 @@ type SubscribePageRequest_WorkspaceMentions struct {
 	WorkspaceMentions *WatchWorkspaceMentionsRequest `protobuf:"bytes,12,opt,name=workspace_mentions,json=workspaceMentions,proto3,oneof"`
 }
 
+type SubscribePageRequest_SidebarPopups struct {
+	// A workspace page's copy of the sidebar's popups (WatchSidebarPopups).
+	SidebarPopups *WatchSidebarPopupsRequest `protobuf:"bytes,14,opt,name=sidebar_popups,json=sidebarPopups,proto3,oneof"`
+}
+
+type SubscribePageRequest_SidebarPopupReplies struct {
+	// The sidebar's replies from the pages' popup copies (WatchSidebarPopupReplies).
+	SidebarPopupReplies *WatchSidebarPopupRepliesRequest `protobuf:"bytes,15,opt,name=sidebar_popup_replies,json=sidebarPopupReplies,proto3,oneof"`
+}
+
 func (*SubscribePageRequest_Roster) isSubscribePageRequest_Request() {}
 
 func (*SubscribePageRequest_WebWorkspace) isSubscribePageRequest_Request() {}
@@ -1354,6 +1515,10 @@ func (*SubscribePageRequest_Chat) isSubscribePageRequest_Request() {}
 
 func (*SubscribePageRequest_WorkspaceMentions) isSubscribePageRequest_Request() {}
 
+func (*SubscribePageRequest_SidebarPopups) isSubscribePageRequest_Request() {}
+
+func (*SubscribePageRequest_SidebarPopupReplies) isSubscribePageRequest_Request() {}
+
 // THE ARM IS THE OUTCOME. There is no error arm: a refused subscription is a
 // Connect error, as a refused `Watch*` open is.
 type SubscribePageResponse struct {
@@ -1368,7 +1533,7 @@ type SubscribePageResponse struct {
 
 func (x *SubscribePageResponse) Reset() {
 	*x = SubscribePageResponse{}
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1380,7 +1545,7 @@ func (x *SubscribePageResponse) String() string {
 func (*SubscribePageResponse) ProtoMessage() {}
 
 func (x *SubscribePageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1393,7 +1558,7 @@ func (x *SubscribePageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubscribePageResponse.ProtoReflect.Descriptor instead.
 func (*SubscribePageResponse) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{14}
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SubscribePageResponse) GetResult() isSubscribePageResponse_Result {
@@ -1437,7 +1602,7 @@ type SubscribePageSuccess struct {
 
 func (x *SubscribePageSuccess) Reset() {
 	*x = SubscribePageSuccess{}
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[15]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1449,7 +1614,7 @@ func (x *SubscribePageSuccess) String() string {
 func (*SubscribePageSuccess) ProtoMessage() {}
 
 func (x *SubscribePageSuccess) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[15]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1462,7 +1627,7 @@ func (x *SubscribePageSuccess) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubscribePageSuccess.ProtoReflect.Descriptor instead.
 func (*SubscribePageSuccess) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{15}
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SubscribePageSuccess) GetOutcome() isSubscribePageSuccess_Outcome {
@@ -1521,7 +1686,7 @@ type SubscribePageSubscribed struct {
 
 func (x *SubscribePageSubscribed) Reset() {
 	*x = SubscribePageSubscribed{}
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[16]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1533,7 +1698,7 @@ func (x *SubscribePageSubscribed) String() string {
 func (*SubscribePageSubscribed) ProtoMessage() {}
 
 func (x *SubscribePageSubscribed) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[16]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1546,7 +1711,7 @@ func (x *SubscribePageSubscribed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubscribePageSubscribed.ProtoReflect.Descriptor instead.
 func (*SubscribePageSubscribed) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{16}
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{17}
 }
 
 // Presence is the fact: the attachment the call carried is over.
@@ -1558,7 +1723,7 @@ type SubscribePagePageGone struct {
 
 func (x *SubscribePagePageGone) Reset() {
 	*x = SubscribePagePageGone{}
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[17]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1570,7 +1735,7 @@ func (x *SubscribePagePageGone) String() string {
 func (*SubscribePagePageGone) ProtoMessage() {}
 
 func (x *SubscribePagePageGone) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[17]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1583,7 +1748,7 @@ func (x *SubscribePagePageGone) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubscribePagePageGone.ProtoReflect.Descriptor instead.
 func (*SubscribePagePageGone) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{17}
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{18}
 }
 
 // Ends one subscription without disturbing the page's other ones.
@@ -1600,7 +1765,7 @@ type UnsubscribePageRequest struct {
 
 func (x *UnsubscribePageRequest) Reset() {
 	*x = UnsubscribePageRequest{}
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1612,7 +1777,7 @@ func (x *UnsubscribePageRequest) String() string {
 func (*UnsubscribePageRequest) ProtoMessage() {}
 
 func (x *UnsubscribePageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1625,7 +1790,7 @@ func (x *UnsubscribePageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnsubscribePageRequest.ProtoReflect.Descriptor instead.
 func (*UnsubscribePageRequest) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{18}
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *UnsubscribePageRequest) GetPage() string {
@@ -1661,7 +1826,7 @@ type UnsubscribePageResponse struct {
 
 func (x *UnsubscribePageResponse) Reset() {
 	*x = UnsubscribePageResponse{}
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1673,7 +1838,7 @@ func (x *UnsubscribePageResponse) String() string {
 func (*UnsubscribePageResponse) ProtoMessage() {}
 
 func (x *UnsubscribePageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1686,19 +1851,22 @@ func (x *UnsubscribePageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnsubscribePageResponse.ProtoReflect.Descriptor instead.
 func (*UnsubscribePageResponse) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{19}
+	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP(), []int{20}
 }
 
 var File_agentrepl_v1_endpoint_watch_page_proto protoreflect.FileDescriptor
 
 const file_agentrepl_v1_endpoint_watch_page_proto_rawDesc = "" +
 	"\n" +
-	"&agentrepl/v1/endpoint_watch_page.proto\x12\fagentrepl.v1\x1a'agentrepl/v1/daemon_stream_ending.proto\x1a2agentrepl/v1/endpoint_watch_workspace_roster.proto\x1a/agentrepl/v1/endpoint_watch_web_workspace.proto\x1a(agentrepl/v1/endpoint_watch_daemon.proto\x1a(agentrepl/v1/endpoint_watch_topbar.proto\x1a(agentrepl/v1/endpoint_watch_footer.proto\x1a&agentrepl/v1/endpoint_watch_feed.proto\x1a0agentrepl/v1/endpoint_watch_login_terminal.proto\x1a&agentrepl/v1/endpoint_watch_chat.proto\x1a4agentrepl/v1/endpoint_watch_workspace_mentions.proto\"l\n" +
+	"&agentrepl/v1/endpoint_watch_page.proto\x12\fagentrepl.v1\x1a'agentrepl/v1/daemon_stream_ending.proto\x1a2agentrepl/v1/endpoint_watch_workspace_roster.proto\x1a/agentrepl/v1/endpoint_watch_web_workspace.proto\x1a(agentrepl/v1/endpoint_watch_daemon.proto\x1a(agentrepl/v1/endpoint_watch_topbar.proto\x1a(agentrepl/v1/endpoint_watch_footer.proto\x1a&agentrepl/v1/endpoint_watch_feed.proto\x1a0agentrepl/v1/endpoint_watch_login_terminal.proto\x1a&agentrepl/v1/endpoint_watch_chat.proto\x1a4agentrepl/v1/endpoint_watch_workspace_mentions.proto\x1a0agentrepl/v1/endpoint_watch_sidebar_popups.proto\x1a7agentrepl/v1/endpoint_watch_sidebar_popup_replies.proto\x1a\x1cworkspace/v1/workspace.proto\"\xb7\x01\n" +
 	"\x10WatchPageRequest\x12\x12\n" +
-	"\x04page\x18\x01 \x01(\tR\x04page\x128\n" +
-	"\awebhost\x18\x02 \x01(\v2\x19.agentrepl.v1.WebhostPageH\x00R\awebhost\x88\x01\x01B\n" +
+	"\x04page\x18\x01 \x01(\tR\x04page\x125\n" +
+	"\awebhost\x18\x02 \x01(\v2\x19.agentrepl.v1.WebhostPageH\x00R\awebhost\x12L\n" +
+	"\x0eworkspace_page\x18\x03 \x01(\v2#.agentrepl.v1.WorkspacePageDocumentH\x00R\rworkspacePageB\n" +
 	"\n" +
-	"\b_webhost\"x\n" +
+	"\bdocument\"Q\n" +
+	"\x15WorkspacePageDocument\x128\n" +
+	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\"x\n" +
 	"\vWebhostPage\x12!\n" +
 	"\fwebapp_build\x18\x01 \x01(\tR\vwebappBuild\x120\n" +
 	"\x11reload_generation\x18\x02 \x01(\rH\x00R\x10reloadGeneration\x88\x01\x01B\x14\n" +
@@ -1716,7 +1884,7 @@ const file_agentrepl_v1_endpoint_watch_page_proto_rawDesc = "" +
 	"attachment\"H\n" +
 	"\x0ePageAttachment\x12\x1a\n" +
 	"\binstance\x18\x01 \x01(\tR\binstance\x12\x1a\n" +
-	"\bsequence\x18\x02 \x01(\x04R\bsequence\"\xad\x05\n" +
+	"\bsequence\x18\x02 \x01(\x04R\bsequence\"\xe6\x06\n" +
 	"\tPageFrame\x12\"\n" +
 	"\fsubscription\x18\x01 \x01(\tR\fsubscription\x12D\n" +
 	"\x06roster\x18\x02 \x01(\v2*.agentrepl.v1.WatchWorkspaceRosterResponseH\x00R\x06roster\x12N\n" +
@@ -1728,7 +1896,9 @@ const file_agentrepl_v1_endpoint_watch_page_proto_rawDesc = "" +
 	"\x0elogin_terminal\x18\t \x01(\v2!.agentrepl.v1.LoginTerminalOutputH\x00R\rloginTerminal\x125\n" +
 	"\x04chat\x18\n" +
 	" \x01(\v2\x1f.agentrepl.v1.WatchChatResponseH\x00R\x04chat\x12]\n" +
-	"\x12workspace_mentions\x18\v \x01(\v2,.agentrepl.v1.WatchWorkspaceMentionsResponseH\x00R\x11workspaceMentionsB\t\n" +
+	"\x12workspace_mentions\x18\v \x01(\v2,.agentrepl.v1.WatchWorkspaceMentionsResponseH\x00R\x11workspaceMentions\x12Q\n" +
+	"\x0esidebar_popups\x18\f \x01(\v2(.agentrepl.v1.WatchSidebarPopupsResponseH\x00R\rsidebarPopups\x12d\n" +
+	"\x15sidebar_popup_replies\x18\r \x01(\v2..agentrepl.v1.WatchSidebarPopupRepliesResponseH\x00R\x13sidebarPopupRepliesB\t\n" +
 	"\apayloadJ\x04\b\a\x10\bR\x05holds\"\xe1\x02\n" +
 	"\x15PageSubscriptionEnded\x12\"\n" +
 	"\fsubscription\x18\x01 \x01(\tR\fsubscription\x12P\n" +
@@ -1750,7 +1920,7 @@ const file_agentrepl_v1_endpoint_watch_page_proto_rawDesc = "" +
 	"\t_withheld\"\x1a\n" +
 	"\x18PageSubscriptionWithheld\"6\n" +
 	"\x1aPageSubscriptionHandedAway\x12\x18\n" +
-	"\aaddress\x18\x01 \x01(\tR\aaddress\"\x88\x06\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\"\xbf\a\n" +
 	"\x14SubscribePageRequest\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\tR\x04page\x12<\n" +
 	"\n" +
@@ -1766,7 +1936,9 @@ const file_agentrepl_v1_endpoint_watch_page_proto_rawDesc = "" +
 	"\x0elogin_terminal\x18\n" +
 	" \x01(\v2'.agentrepl.v1.WatchLoginTerminalRequestH\x00R\rloginTerminal\x124\n" +
 	"\x04chat\x18\v \x01(\v2\x1e.agentrepl.v1.WatchChatRequestH\x00R\x04chat\x12\\\n" +
-	"\x12workspace_mentions\x18\f \x01(\v2+.agentrepl.v1.WatchWorkspaceMentionsRequestH\x00R\x11workspaceMentionsB\t\n" +
+	"\x12workspace_mentions\x18\f \x01(\v2+.agentrepl.v1.WatchWorkspaceMentionsRequestH\x00R\x11workspaceMentions\x12P\n" +
+	"\x0esidebar_popups\x18\x0e \x01(\v2'.agentrepl.v1.WatchSidebarPopupsRequestH\x00R\rsidebarPopups\x12c\n" +
+	"\x15sidebar_popup_replies\x18\x0f \x01(\v2-.agentrepl.v1.WatchSidebarPopupRepliesRequestH\x00R\x13sidebarPopupRepliesB\t\n" +
 	"\arequestJ\x04\b\b\x10\tR\x05holds\"a\n" +
 	"\x15SubscribePageResponse\x12>\n" +
 	"\asuccess\x18\x01 \x01(\v2\".agentrepl.v1.SubscribePageSuccessH\x00R\asuccessB\b\n" +
@@ -1799,89 +1971,101 @@ func file_agentrepl_v1_endpoint_watch_page_proto_rawDescGZIP() []byte {
 	return file_agentrepl_v1_endpoint_watch_page_proto_rawDescData
 }
 
-var file_agentrepl_v1_endpoint_watch_page_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_agentrepl_v1_endpoint_watch_page_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_agentrepl_v1_endpoint_watch_page_proto_goTypes = []any{
-	(*WatchPageRequest)(nil),               // 0: agentrepl.v1.WatchPageRequest
-	(*WebhostPage)(nil),                    // 1: agentrepl.v1.WebhostPage
-	(*WatchPageResponse)(nil),              // 2: agentrepl.v1.WatchPageResponse
-	(*PageAttached)(nil),                   // 3: agentrepl.v1.PageAttached
-	(*PageAttachment)(nil),                 // 4: agentrepl.v1.PageAttachment
-	(*PageFrame)(nil),                      // 5: agentrepl.v1.PageFrame
-	(*PageSubscriptionEnded)(nil),          // 6: agentrepl.v1.PageSubscriptionEnded
-	(*PageSubscriptionUnsubscribed)(nil),   // 7: agentrepl.v1.PageSubscriptionUnsubscribed
-	(*PageSubscriptionSourceEnded)(nil),    // 8: agentrepl.v1.PageSubscriptionSourceEnded
-	(*PageSubscriptionMoved)(nil),          // 9: agentrepl.v1.PageSubscriptionMoved
-	(*PageSubscriptionFailed)(nil),         // 10: agentrepl.v1.PageSubscriptionFailed
-	(*PageSubscriptionWithheld)(nil),       // 11: agentrepl.v1.PageSubscriptionWithheld
-	(*PageSubscriptionHandedAway)(nil),     // 12: agentrepl.v1.PageSubscriptionHandedAway
-	(*SubscribePageRequest)(nil),           // 13: agentrepl.v1.SubscribePageRequest
-	(*SubscribePageResponse)(nil),          // 14: agentrepl.v1.SubscribePageResponse
-	(*SubscribePageSuccess)(nil),           // 15: agentrepl.v1.SubscribePageSuccess
-	(*SubscribePageSubscribed)(nil),        // 16: agentrepl.v1.SubscribePageSubscribed
-	(*SubscribePagePageGone)(nil),          // 17: agentrepl.v1.SubscribePagePageGone
-	(*UnsubscribePageRequest)(nil),         // 18: agentrepl.v1.UnsubscribePageRequest
-	(*UnsubscribePageResponse)(nil),        // 19: agentrepl.v1.UnsubscribePageResponse
-	(*DaemonStreamEnding)(nil),             // 20: agentrepl.v1.DaemonStreamEnding
-	(*WatchWorkspaceRosterResponse)(nil),   // 21: agentrepl.v1.WatchWorkspaceRosterResponse
-	(*WatchWebWorkspaceResponse)(nil),      // 22: agentrepl.v1.WatchWebWorkspaceResponse
-	(*WatchDaemonResponse)(nil),            // 23: agentrepl.v1.WatchDaemonResponse
-	(*WatchTopbarResponse)(nil),            // 24: agentrepl.v1.WatchTopbarResponse
-	(*WatchFooterResponse)(nil),            // 25: agentrepl.v1.WatchFooterResponse
-	(*WatchFeedResponse)(nil),              // 26: agentrepl.v1.WatchFeedResponse
-	(*LoginTerminalOutput)(nil),            // 27: agentrepl.v1.LoginTerminalOutput
-	(*WatchChatResponse)(nil),              // 28: agentrepl.v1.WatchChatResponse
-	(*WatchWorkspaceMentionsResponse)(nil), // 29: agentrepl.v1.WatchWorkspaceMentionsResponse
-	(*WatchWorkspaceRosterRequest)(nil),    // 30: agentrepl.v1.WatchWorkspaceRosterRequest
-	(*WatchWebWorkspaceRequest)(nil),       // 31: agentrepl.v1.WatchWebWorkspaceRequest
-	(*WatchDaemonRequest)(nil),             // 32: agentrepl.v1.WatchDaemonRequest
-	(*WatchTopbarRequest)(nil),             // 33: agentrepl.v1.WatchTopbarRequest
-	(*WatchFooterRequest)(nil),             // 34: agentrepl.v1.WatchFooterRequest
-	(*WatchFeedRequest)(nil),               // 35: agentrepl.v1.WatchFeedRequest
-	(*WatchLoginTerminalRequest)(nil),      // 36: agentrepl.v1.WatchLoginTerminalRequest
-	(*WatchChatRequest)(nil),               // 37: agentrepl.v1.WatchChatRequest
-	(*WatchWorkspaceMentionsRequest)(nil),  // 38: agentrepl.v1.WatchWorkspaceMentionsRequest
+	(*WatchPageRequest)(nil),                 // 0: agentrepl.v1.WatchPageRequest
+	(*WorkspacePageDocument)(nil),            // 1: agentrepl.v1.WorkspacePageDocument
+	(*WebhostPage)(nil),                      // 2: agentrepl.v1.WebhostPage
+	(*WatchPageResponse)(nil),                // 3: agentrepl.v1.WatchPageResponse
+	(*PageAttached)(nil),                     // 4: agentrepl.v1.PageAttached
+	(*PageAttachment)(nil),                   // 5: agentrepl.v1.PageAttachment
+	(*PageFrame)(nil),                        // 6: agentrepl.v1.PageFrame
+	(*PageSubscriptionEnded)(nil),            // 7: agentrepl.v1.PageSubscriptionEnded
+	(*PageSubscriptionUnsubscribed)(nil),     // 8: agentrepl.v1.PageSubscriptionUnsubscribed
+	(*PageSubscriptionSourceEnded)(nil),      // 9: agentrepl.v1.PageSubscriptionSourceEnded
+	(*PageSubscriptionMoved)(nil),            // 10: agentrepl.v1.PageSubscriptionMoved
+	(*PageSubscriptionFailed)(nil),           // 11: agentrepl.v1.PageSubscriptionFailed
+	(*PageSubscriptionWithheld)(nil),         // 12: agentrepl.v1.PageSubscriptionWithheld
+	(*PageSubscriptionHandedAway)(nil),       // 13: agentrepl.v1.PageSubscriptionHandedAway
+	(*SubscribePageRequest)(nil),             // 14: agentrepl.v1.SubscribePageRequest
+	(*SubscribePageResponse)(nil),            // 15: agentrepl.v1.SubscribePageResponse
+	(*SubscribePageSuccess)(nil),             // 16: agentrepl.v1.SubscribePageSuccess
+	(*SubscribePageSubscribed)(nil),          // 17: agentrepl.v1.SubscribePageSubscribed
+	(*SubscribePagePageGone)(nil),            // 18: agentrepl.v1.SubscribePagePageGone
+	(*UnsubscribePageRequest)(nil),           // 19: agentrepl.v1.UnsubscribePageRequest
+	(*UnsubscribePageResponse)(nil),          // 20: agentrepl.v1.UnsubscribePageResponse
+	(*v1.WorkspaceRef)(nil),                  // 21: workspace.v1.WorkspaceRef
+	(*DaemonStreamEnding)(nil),               // 22: agentrepl.v1.DaemonStreamEnding
+	(*WatchWorkspaceRosterResponse)(nil),     // 23: agentrepl.v1.WatchWorkspaceRosterResponse
+	(*WatchWebWorkspaceResponse)(nil),        // 24: agentrepl.v1.WatchWebWorkspaceResponse
+	(*WatchDaemonResponse)(nil),              // 25: agentrepl.v1.WatchDaemonResponse
+	(*WatchTopbarResponse)(nil),              // 26: agentrepl.v1.WatchTopbarResponse
+	(*WatchFooterResponse)(nil),              // 27: agentrepl.v1.WatchFooterResponse
+	(*WatchFeedResponse)(nil),                // 28: agentrepl.v1.WatchFeedResponse
+	(*LoginTerminalOutput)(nil),              // 29: agentrepl.v1.LoginTerminalOutput
+	(*WatchChatResponse)(nil),                // 30: agentrepl.v1.WatchChatResponse
+	(*WatchWorkspaceMentionsResponse)(nil),   // 31: agentrepl.v1.WatchWorkspaceMentionsResponse
+	(*WatchSidebarPopupsResponse)(nil),       // 32: agentrepl.v1.WatchSidebarPopupsResponse
+	(*WatchSidebarPopupRepliesResponse)(nil), // 33: agentrepl.v1.WatchSidebarPopupRepliesResponse
+	(*WatchWorkspaceRosterRequest)(nil),      // 34: agentrepl.v1.WatchWorkspaceRosterRequest
+	(*WatchWebWorkspaceRequest)(nil),         // 35: agentrepl.v1.WatchWebWorkspaceRequest
+	(*WatchDaemonRequest)(nil),               // 36: agentrepl.v1.WatchDaemonRequest
+	(*WatchTopbarRequest)(nil),               // 37: agentrepl.v1.WatchTopbarRequest
+	(*WatchFooterRequest)(nil),               // 38: agentrepl.v1.WatchFooterRequest
+	(*WatchFeedRequest)(nil),                 // 39: agentrepl.v1.WatchFeedRequest
+	(*WatchLoginTerminalRequest)(nil),        // 40: agentrepl.v1.WatchLoginTerminalRequest
+	(*WatchChatRequest)(nil),                 // 41: agentrepl.v1.WatchChatRequest
+	(*WatchWorkspaceMentionsRequest)(nil),    // 42: agentrepl.v1.WatchWorkspaceMentionsRequest
+	(*WatchSidebarPopupsRequest)(nil),        // 43: agentrepl.v1.WatchSidebarPopupsRequest
+	(*WatchSidebarPopupRepliesRequest)(nil),  // 44: agentrepl.v1.WatchSidebarPopupRepliesRequest
 }
 var file_agentrepl_v1_endpoint_watch_page_proto_depIdxs = []int32{
-	1,  // 0: agentrepl.v1.WatchPageRequest.webhost:type_name -> agentrepl.v1.WebhostPage
-	3,  // 1: agentrepl.v1.WatchPageResponse.attached:type_name -> agentrepl.v1.PageAttached
-	5,  // 2: agentrepl.v1.WatchPageResponse.push:type_name -> agentrepl.v1.PageFrame
-	6,  // 3: agentrepl.v1.WatchPageResponse.ended:type_name -> agentrepl.v1.PageSubscriptionEnded
-	20, // 4: agentrepl.v1.WatchPageResponse.ending:type_name -> agentrepl.v1.DaemonStreamEnding
-	4,  // 5: agentrepl.v1.PageAttached.attachment:type_name -> agentrepl.v1.PageAttachment
-	21, // 6: agentrepl.v1.PageFrame.roster:type_name -> agentrepl.v1.WatchWorkspaceRosterResponse
-	22, // 7: agentrepl.v1.PageFrame.web_workspace:type_name -> agentrepl.v1.WatchWebWorkspaceResponse
-	23, // 8: agentrepl.v1.PageFrame.daemon:type_name -> agentrepl.v1.WatchDaemonResponse
-	24, // 9: agentrepl.v1.PageFrame.topbar:type_name -> agentrepl.v1.WatchTopbarResponse
-	25, // 10: agentrepl.v1.PageFrame.footer:type_name -> agentrepl.v1.WatchFooterResponse
-	26, // 11: agentrepl.v1.PageFrame.feed:type_name -> agentrepl.v1.WatchFeedResponse
-	27, // 12: agentrepl.v1.PageFrame.login_terminal:type_name -> agentrepl.v1.LoginTerminalOutput
-	28, // 13: agentrepl.v1.PageFrame.chat:type_name -> agentrepl.v1.WatchChatResponse
-	29, // 14: agentrepl.v1.PageFrame.workspace_mentions:type_name -> agentrepl.v1.WatchWorkspaceMentionsResponse
-	7,  // 15: agentrepl.v1.PageSubscriptionEnded.unsubscribed:type_name -> agentrepl.v1.PageSubscriptionUnsubscribed
-	8,  // 16: agentrepl.v1.PageSubscriptionEnded.source_ended:type_name -> agentrepl.v1.PageSubscriptionSourceEnded
-	10, // 17: agentrepl.v1.PageSubscriptionEnded.failed:type_name -> agentrepl.v1.PageSubscriptionFailed
-	9,  // 18: agentrepl.v1.PageSubscriptionEnded.moved:type_name -> agentrepl.v1.PageSubscriptionMoved
-	12, // 19: agentrepl.v1.PageSubscriptionFailed.handed_away:type_name -> agentrepl.v1.PageSubscriptionHandedAway
-	11, // 20: agentrepl.v1.PageSubscriptionFailed.withheld:type_name -> agentrepl.v1.PageSubscriptionWithheld
-	4,  // 21: agentrepl.v1.SubscribePageRequest.attachment:type_name -> agentrepl.v1.PageAttachment
-	30, // 22: agentrepl.v1.SubscribePageRequest.roster:type_name -> agentrepl.v1.WatchWorkspaceRosterRequest
-	31, // 23: agentrepl.v1.SubscribePageRequest.web_workspace:type_name -> agentrepl.v1.WatchWebWorkspaceRequest
-	32, // 24: agentrepl.v1.SubscribePageRequest.daemon:type_name -> agentrepl.v1.WatchDaemonRequest
-	33, // 25: agentrepl.v1.SubscribePageRequest.topbar:type_name -> agentrepl.v1.WatchTopbarRequest
-	34, // 26: agentrepl.v1.SubscribePageRequest.footer:type_name -> agentrepl.v1.WatchFooterRequest
-	35, // 27: agentrepl.v1.SubscribePageRequest.feed:type_name -> agentrepl.v1.WatchFeedRequest
-	36, // 28: agentrepl.v1.SubscribePageRequest.login_terminal:type_name -> agentrepl.v1.WatchLoginTerminalRequest
-	37, // 29: agentrepl.v1.SubscribePageRequest.chat:type_name -> agentrepl.v1.WatchChatRequest
-	38, // 30: agentrepl.v1.SubscribePageRequest.workspace_mentions:type_name -> agentrepl.v1.WatchWorkspaceMentionsRequest
-	15, // 31: agentrepl.v1.SubscribePageResponse.success:type_name -> agentrepl.v1.SubscribePageSuccess
-	16, // 32: agentrepl.v1.SubscribePageSuccess.subscribed:type_name -> agentrepl.v1.SubscribePageSubscribed
-	17, // 33: agentrepl.v1.SubscribePageSuccess.page_gone:type_name -> agentrepl.v1.SubscribePagePageGone
-	4,  // 34: agentrepl.v1.UnsubscribePageRequest.attachment:type_name -> agentrepl.v1.PageAttachment
-	35, // [35:35] is the sub-list for method output_type
-	35, // [35:35] is the sub-list for method input_type
-	35, // [35:35] is the sub-list for extension type_name
-	35, // [35:35] is the sub-list for extension extendee
-	0,  // [0:35] is the sub-list for field type_name
+	2,  // 0: agentrepl.v1.WatchPageRequest.webhost:type_name -> agentrepl.v1.WebhostPage
+	1,  // 1: agentrepl.v1.WatchPageRequest.workspace_page:type_name -> agentrepl.v1.WorkspacePageDocument
+	21, // 2: agentrepl.v1.WorkspacePageDocument.workspace:type_name -> workspace.v1.WorkspaceRef
+	4,  // 3: agentrepl.v1.WatchPageResponse.attached:type_name -> agentrepl.v1.PageAttached
+	6,  // 4: agentrepl.v1.WatchPageResponse.push:type_name -> agentrepl.v1.PageFrame
+	7,  // 5: agentrepl.v1.WatchPageResponse.ended:type_name -> agentrepl.v1.PageSubscriptionEnded
+	22, // 6: agentrepl.v1.WatchPageResponse.ending:type_name -> agentrepl.v1.DaemonStreamEnding
+	5,  // 7: agentrepl.v1.PageAttached.attachment:type_name -> agentrepl.v1.PageAttachment
+	23, // 8: agentrepl.v1.PageFrame.roster:type_name -> agentrepl.v1.WatchWorkspaceRosterResponse
+	24, // 9: agentrepl.v1.PageFrame.web_workspace:type_name -> agentrepl.v1.WatchWebWorkspaceResponse
+	25, // 10: agentrepl.v1.PageFrame.daemon:type_name -> agentrepl.v1.WatchDaemonResponse
+	26, // 11: agentrepl.v1.PageFrame.topbar:type_name -> agentrepl.v1.WatchTopbarResponse
+	27, // 12: agentrepl.v1.PageFrame.footer:type_name -> agentrepl.v1.WatchFooterResponse
+	28, // 13: agentrepl.v1.PageFrame.feed:type_name -> agentrepl.v1.WatchFeedResponse
+	29, // 14: agentrepl.v1.PageFrame.login_terminal:type_name -> agentrepl.v1.LoginTerminalOutput
+	30, // 15: agentrepl.v1.PageFrame.chat:type_name -> agentrepl.v1.WatchChatResponse
+	31, // 16: agentrepl.v1.PageFrame.workspace_mentions:type_name -> agentrepl.v1.WatchWorkspaceMentionsResponse
+	32, // 17: agentrepl.v1.PageFrame.sidebar_popups:type_name -> agentrepl.v1.WatchSidebarPopupsResponse
+	33, // 18: agentrepl.v1.PageFrame.sidebar_popup_replies:type_name -> agentrepl.v1.WatchSidebarPopupRepliesResponse
+	8,  // 19: agentrepl.v1.PageSubscriptionEnded.unsubscribed:type_name -> agentrepl.v1.PageSubscriptionUnsubscribed
+	9,  // 20: agentrepl.v1.PageSubscriptionEnded.source_ended:type_name -> agentrepl.v1.PageSubscriptionSourceEnded
+	11, // 21: agentrepl.v1.PageSubscriptionEnded.failed:type_name -> agentrepl.v1.PageSubscriptionFailed
+	10, // 22: agentrepl.v1.PageSubscriptionEnded.moved:type_name -> agentrepl.v1.PageSubscriptionMoved
+	13, // 23: agentrepl.v1.PageSubscriptionFailed.handed_away:type_name -> agentrepl.v1.PageSubscriptionHandedAway
+	12, // 24: agentrepl.v1.PageSubscriptionFailed.withheld:type_name -> agentrepl.v1.PageSubscriptionWithheld
+	5,  // 25: agentrepl.v1.SubscribePageRequest.attachment:type_name -> agentrepl.v1.PageAttachment
+	34, // 26: agentrepl.v1.SubscribePageRequest.roster:type_name -> agentrepl.v1.WatchWorkspaceRosterRequest
+	35, // 27: agentrepl.v1.SubscribePageRequest.web_workspace:type_name -> agentrepl.v1.WatchWebWorkspaceRequest
+	36, // 28: agentrepl.v1.SubscribePageRequest.daemon:type_name -> agentrepl.v1.WatchDaemonRequest
+	37, // 29: agentrepl.v1.SubscribePageRequest.topbar:type_name -> agentrepl.v1.WatchTopbarRequest
+	38, // 30: agentrepl.v1.SubscribePageRequest.footer:type_name -> agentrepl.v1.WatchFooterRequest
+	39, // 31: agentrepl.v1.SubscribePageRequest.feed:type_name -> agentrepl.v1.WatchFeedRequest
+	40, // 32: agentrepl.v1.SubscribePageRequest.login_terminal:type_name -> agentrepl.v1.WatchLoginTerminalRequest
+	41, // 33: agentrepl.v1.SubscribePageRequest.chat:type_name -> agentrepl.v1.WatchChatRequest
+	42, // 34: agentrepl.v1.SubscribePageRequest.workspace_mentions:type_name -> agentrepl.v1.WatchWorkspaceMentionsRequest
+	43, // 35: agentrepl.v1.SubscribePageRequest.sidebar_popups:type_name -> agentrepl.v1.WatchSidebarPopupsRequest
+	44, // 36: agentrepl.v1.SubscribePageRequest.sidebar_popup_replies:type_name -> agentrepl.v1.WatchSidebarPopupRepliesRequest
+	16, // 37: agentrepl.v1.SubscribePageResponse.success:type_name -> agentrepl.v1.SubscribePageSuccess
+	17, // 38: agentrepl.v1.SubscribePageSuccess.subscribed:type_name -> agentrepl.v1.SubscribePageSubscribed
+	18, // 39: agentrepl.v1.SubscribePageSuccess.page_gone:type_name -> agentrepl.v1.SubscribePagePageGone
+	5,  // 40: agentrepl.v1.UnsubscribePageRequest.attachment:type_name -> agentrepl.v1.PageAttachment
+	41, // [41:41] is the sub-list for method output_type
+	41, // [41:41] is the sub-list for method input_type
+	41, // [41:41] is the sub-list for extension type_name
+	41, // [41:41] is the sub-list for extension extendee
+	0,  // [0:41] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_watch_page_proto_init() }
@@ -1899,15 +2083,20 @@ func file_agentrepl_v1_endpoint_watch_page_proto_init() {
 	file_agentrepl_v1_endpoint_watch_login_terminal_proto_init()
 	file_agentrepl_v1_endpoint_watch_chat_proto_init()
 	file_agentrepl_v1_endpoint_watch_workspace_mentions_proto_init()
-	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[0].OneofWrappers = []any{}
-	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[1].OneofWrappers = []any{}
-	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[2].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_watch_sidebar_popups_proto_init()
+	file_agentrepl_v1_endpoint_watch_sidebar_popup_replies_proto_init()
+	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[0].OneofWrappers = []any{
+		(*WatchPageRequest_Webhost)(nil),
+		(*WatchPageRequest_WorkspacePage)(nil),
+	}
+	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[2].OneofWrappers = []any{}
+	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[3].OneofWrappers = []any{
 		(*WatchPageResponse_Attached)(nil),
 		(*WatchPageResponse_Push)(nil),
 		(*WatchPageResponse_Ended)(nil),
 		(*WatchPageResponse_Ending)(nil),
 	}
-	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[5].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[6].OneofWrappers = []any{
 		(*PageFrame_Roster)(nil),
 		(*PageFrame_WebWorkspace)(nil),
 		(*PageFrame_Daemon)(nil),
@@ -1917,15 +2106,17 @@ func file_agentrepl_v1_endpoint_watch_page_proto_init() {
 		(*PageFrame_LoginTerminal)(nil),
 		(*PageFrame_Chat)(nil),
 		(*PageFrame_WorkspaceMentions)(nil),
+		(*PageFrame_SidebarPopups)(nil),
+		(*PageFrame_SidebarPopupReplies)(nil),
 	}
-	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[6].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[7].OneofWrappers = []any{
 		(*PageSubscriptionEnded_Unsubscribed)(nil),
 		(*PageSubscriptionEnded_SourceEnded)(nil),
 		(*PageSubscriptionEnded_Failed)(nil),
 		(*PageSubscriptionEnded_Moved)(nil),
 	}
-	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[10].OneofWrappers = []any{}
-	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[13].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[11].OneofWrappers = []any{}
+	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[14].OneofWrappers = []any{
 		(*SubscribePageRequest_Roster)(nil),
 		(*SubscribePageRequest_WebWorkspace)(nil),
 		(*SubscribePageRequest_Daemon)(nil),
@@ -1935,11 +2126,13 @@ func file_agentrepl_v1_endpoint_watch_page_proto_init() {
 		(*SubscribePageRequest_LoginTerminal)(nil),
 		(*SubscribePageRequest_Chat)(nil),
 		(*SubscribePageRequest_WorkspaceMentions)(nil),
-	}
-	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[14].OneofWrappers = []any{
-		(*SubscribePageResponse_Success)(nil),
+		(*SubscribePageRequest_SidebarPopups)(nil),
+		(*SubscribePageRequest_SidebarPopupReplies)(nil),
 	}
 	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[15].OneofWrappers = []any{
+		(*SubscribePageResponse_Success)(nil),
+	}
+	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[16].OneofWrappers = []any{
 		(*SubscribePageSuccess_Subscribed)(nil),
 		(*SubscribePageSuccess_PageGone)(nil),
 	}
@@ -1949,7 +2142,7 @@ func file_agentrepl_v1_endpoint_watch_page_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_endpoint_watch_page_proto_rawDesc), len(file_agentrepl_v1_endpoint_watch_page_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

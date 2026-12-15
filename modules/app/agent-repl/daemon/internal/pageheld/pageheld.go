@@ -4,24 +4,22 @@
 // two can disagree, and a workspace that is visible with its page unloaded is
 // never counted loaded.
 //
-// TWO PARTIES REPORT IT, AND THE WEB HOST IS THE TRUTH OF WHAT IS HELD. Emacs
-// reports why each page was loaded and what it asked the host to hold
-// (agentrepl.v1 ReportPageState); the web host's census reports the frames it
-// actually holds (webapp/src/host/load-census.ts). The two can differ: Emacs
-// records a page as held before the host has it (a call made while no host
-// stands is replayed only when the host loads, and a host reload retires every
-// frame until that replay), and a host call that failed leaves the host short
-// of what Emacs asked. So the count (Snapshot) is the host's frames, each
+// TWO PARTIES REPORT IT, AND THE PAGE VIEWS ARE THE TRUTH OF WHAT IS HELD.
+// Each workspace page is a web view of its own, in a web content process of
+// its own (2026-12-14). Emacs reports why each page was loaded, and the
+// process its view runs in (agentrepl.v1 ReportPageState); each page's
+// document opens a WatchPage stream naming its workspace
+// (WatchPageRequest.workspace_page), which stands exactly as long as the
+// document does (ViewAttached, ViewGone). The two can differ: Emacs records a
+// page held before its document has attached, and a view whose load failed
+// never attaches. So the count (Snapshot) is the page views that stand, each
 // labelled with the reason Emacs gave or LoadUnreported, and the two parties
-// are compared on every census (HostReported) so a disagreement that stands
-// is recorded.
+// are compared every TickEvery (Run) so a disagreement that stands is
+// recorded.
 //
-// THE HOST'S FRAMES ARE SCOPED TO ITS PAGE STREAM, as Emacs's report is to the
-// workspace's host stream: a census is taken only from a web host document
-// whose WatchPage stream stands here (HostAttached), and its frames are
-// forgotten when that stream ends (HostGone), all under the table's one lock.
-// So an editor that exits, taking its web host with it, can never leave a
-// page counted that no web view holds.
+// EACH PAGE VIEW'S PROCESS stands with Emacs's report of the page (Processes):
+// the Resource Manager's footprint records and the stall beat name the page
+// each web content process holds from it.
 //
 // THE STATE IS SCOPED TO THE WORKSPACE'S HOST STREAM: the server forgets a
 // workspace's page when its last WatchHostWorkspace stream ends (Forget), so
@@ -31,11 +29,15 @@
 package pageheld
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"slices"
 	"sync"
+	"time"
 
+	"agent-repld/internal/clock"
+	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 )
 
@@ -61,9 +63,9 @@ const (
 // LoadReasons is every load reason, for a caller that serves each from 0.
 var LoadReasons = []LoadReason{LoadShown, LoadAllocated, LoadSlot, LoadRequested, LoadUngated, LoadHeldBeforeReasons, LoadUnnamed}
 
-// LoadUnreported labels a page the web host holds that Emacs reports no load
+// LoadUnreported labels a page view that stands that Emacs reports no load
 // of. It is never a reason Emacs gives: only Snapshot answers it, for the
-// gauge to count every page the host holds.
+// gauge to count every page view that stands.
 const LoadUnreported LoadReason = "unreported"
 
 // UnloadReason is why a page was dropped.
@@ -89,49 +91,86 @@ type Telemetry interface {
 	CountPageUnload(reason UnloadReason)
 }
 
-// Table holds every page Emacs reports held, with its load reason, and every
-// frame the web host reports holding, by workspace.
+// Process is the web content process a page view runs in, as Emacs reported
+// it: Known is false while the view has none yet (or Emacs's build does not
+// report it).
+type Process struct {
+	PID   int
+	Known bool
+}
+
+// ProcessOf answers the known process PID.
+func ProcessOf(pid int) Process {
+	if pid <= 0 {
+		panic(fmt.Sprintf("pageheld: a page view's process is a positive pid, not %d", pid))
+	}
+	return Process{PID: pid, Known: true}
+}
+
+// NoProcess is a page view whose process Emacs has not reported.
+var NoProcess = Process{}
+
+// held is Emacs's report of one page.
+type held struct {
+	reason  LoadReason
+	process Process
+}
+
+// TickEvery is how often the two parties are compared: the page census's
+// period (webapp CENSUS_EVERY_MS), so a report in flight has a whole period to
+// land before its absence counts.
+const TickEvery = time.Minute
+
+// op is the operation every record of a disagreement is written under.
+const op = "daemon.pageheld.views"
+
+// Table holds every page Emacs reports held, with its load reason and its
+// process, and every page view whose stream stands, by workspace.
 type Table struct {
 	telemetry Telemetry
+	log       dlog.Logger
 	mu        sync.Mutex
-	// held is Emacs's report: what it asked the host to hold, and why.
-	held map[ids.WorkspaceID]LoadReason
-	// hosts counts the standing page streams of each web host document, by
-	// its connection.
-	hosts map[string]int
-	// frames is the web host's last report of the frames it holds; nil until
-	// its first, and again once the stream of the document that sent it ends.
-	frames map[ids.WorkspaceID]struct{}
-	// framesFrom is the connection of the document whose report frames is.
-	framesFrom string
+	// held is Emacs's report: the pages it holds, why, and in which process.
+	held map[ids.WorkspaceID]held
+	// views counts the standing page streams of each workspace's page view,
+	// and viewOf names the workspace of each page stream by its page id.
+	views  map[ids.WorkspaceID]int
+	viewOf map[string]ids.WorkspaceID
 	// emacsChanged holds every workspace Emacs reported on since the last
-	// census tick.
+	// tick.
 	emacsChanged map[ids.WorkspaceID]struct{}
-	// pending is every disagreement the last census tick found, by workspace.
+	// pending is every disagreement the last tick found, by workspace.
 	pending map[ids.WorkspaceID]Cause
 	// standing is every cause recorded and not yet cleared.
 	standing map[Cause]bool
 }
 
-// New answers an empty table that counts its changes through TELEMETRY, which
-// is required: pass the off metrics surface to count nothing.
-func New(telemetry Telemetry) *Table {
+// New answers an empty table that counts its changes through TELEMETRY and
+// records its disagreements on LOG, both required: pass the off metrics
+// surface to count nothing.
+func New(telemetry Telemetry, log dlog.Logger) *Table {
 	if telemetry == nil {
 		panic("pageheld: a table counts its changes; pass the off metrics surface to count nothing")
 	}
+	if log == nil {
+		panic("pageheld: a table records its disagreements; a logger is required")
+	}
 	return &Table{
 		telemetry:    telemetry,
-		held:         map[ids.WorkspaceID]LoadReason{},
-		hosts:        map[string]int{},
+		log:          log,
+		held:         map[ids.WorkspaceID]held{},
+		views:        map[ids.WorkspaceID]int{},
+		viewOf:       map[string]ids.WorkspaceID{},
 		emacsChanged: map[ids.WorkspaceID]struct{}{},
 		pending:      map[ids.WorkspaceID]Cause{},
 		standing:     map[Cause]bool{},
 	}
 }
 
-// Loaded records WS's page just loaded for REASON, and counts the load.
-func (t *Table) Loaded(ws ids.WorkspaceID, reason LoadReason) {
-	t.set(ws, reason)
+// Loaded records WS's page just loaded for REASON in PROCESS, and counts the
+// load.
+func (t *Table) Loaded(ws ids.WorkspaceID, reason LoadReason, process Process) {
+	t.set(ws, reason, process)
 	t.telemetry.CountPageLoad(reason)
 }
 
@@ -142,8 +181,10 @@ func (t *Table) Unloaded(ws ids.WorkspaceID, reason UnloadReason) {
 }
 
 // Held records Emacs's restatement that it holds WS's page, loaded for
-// REASON. Nothing is counted.
-func (t *Table) Held(ws ids.WorkspaceID, reason LoadReason) { t.set(ws, reason) }
+// REASON, in PROCESS. Nothing is counted.
+func (t *Table) Held(ws ids.WorkspaceID, reason LoadReason, process Process) {
+	t.set(ws, reason, process)
+}
 
 // Forget records that no page of WS is held: Emacs's restatement that it
 // holds none, or the workspace's last host stream ending. Nothing is counted.
@@ -154,25 +195,25 @@ func (t *Table) Forget(ws ids.WorkspaceID) {
 	t.emacsChanged[ws] = struct{}{}
 }
 
-func (t *Table) set(ws ids.WorkspaceID, reason LoadReason) {
+func (t *Table) set(ws ids.WorkspaceID, reason LoadReason, process Process) {
 	if !validLoad(reason) {
 		panic(fmt.Sprintf("pageheld: a page of %s was loaded for %q, which LoadReasons does not hold", ws, reason))
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.held[ws] = reason
+	t.held[ws] = held{reason: reason, process: process}
 	t.emacsChanged[ws] = struct{}{}
 }
 
-// Snapshot answers every page the web host holds, labelled with the reason
-// Emacs gave for its load or LoadUnreported, by workspace: a copy. Before the
-// host's first census it answers none, since nothing yet says what it holds.
+// Snapshot answers every page view that stands, labelled with the reason
+// Emacs gave for its load or LoadUnreported, by workspace: a copy.
 func (t *Table) Snapshot() map[ids.WorkspaceID]LoadReason {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	out := make(map[ids.WorkspaceID]LoadReason, len(t.frames))
-	for ws := range t.frames {
-		reason, reported := t.held[ws]
+	out := make(map[ids.WorkspaceID]LoadReason, len(t.views))
+	for ws := range t.views {
+		h, reported := t.held[ws]
+		reason := h.reason
 		if !reported {
 			reason = LoadUnreported
 		}
@@ -186,110 +227,149 @@ func (t *Table) Snapshot() map[ids.WorkspaceID]LoadReason {
 func (t *Table) Reported() map[ids.WorkspaceID]LoadReason {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return maps.Clone(t.held)
+	out := make(map[ids.WorkspaceID]LoadReason, len(t.held))
+	for ws, h := range t.held {
+		out[ws] = h.reason
+	}
+	return out
 }
 
-// Cause is which way a disagreement between the web host's frames and
-// Emacs's report runs.
+// Processes answers the workspace of every page whose view's process Emacs
+// reported, by pid: a copy.
+func (t *Table) Processes() map[int]ids.WorkspaceID {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := map[int]ids.WorkspaceID{}
+	for ws, h := range t.held {
+		if h.process.Known {
+			out[h.process.PID] = ws
+		}
+	}
+	return out
+}
+
+// ProcessOf answers the process of WS's page view, false when Emacs holds no
+// page of WS or has not reported its process.
+func (t *Table) ProcessOf(ws ids.WorkspaceID) (int, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	h, ok := t.held[ws]
+	if !ok || !h.process.Known {
+		return 0, false
+	}
+	return h.process.PID, true
+}
+
+// Cause is which way a disagreement between the page views and Emacs's report
+// runs.
 type Cause string
 
 // The causes of a disagreement.
 const (
-	// HostOnly: the host holds a frame for a workspace Emacs reports no page
-	// of.
-	HostOnly Cause = "host_only"
-	// EmacsOnly: Emacs reports a page held that the host holds no frame for.
+	// ViewOnly: a page view stands for a workspace Emacs reports no page of.
+	ViewOnly Cause = "view_only"
+	// EmacsOnly: Emacs reports a page held whose view has no stream here.
 	EmacsOnly Cause = "emacs_only"
 )
 
 // Causes is every cause, in the order a check reports them.
-var Causes = []Cause{HostOnly, EmacsOnly}
+var Causes = []Cause{ViewOnly, EmacsOnly}
 
 // Disagreement is one cause found standing, with what each party holds.
 type Disagreement struct {
 	Cause Cause
 	// Workspaces are the workspaces that disagree this way, sorted.
 	Workspaces []ids.WorkspaceID
-	// Host is every workspace the host holds a frame for, sorted.
-	Host []ids.WorkspaceID
+	// Views is every workspace whose page view stands, sorted.
+	Views []ids.WorkspaceID
 	// Emacs is every workspace Emacs reports a page held for, sorted.
 	Emacs []ids.WorkspaceID
 }
 
-// Check is what one host census settled: the causes that began standing and
-// the causes that cleared.
+// Check is what one tick settled: the causes that began standing and the
+// causes that cleared.
 type Check struct {
 	Began   []Disagreement
 	Cleared []Cause
 }
 
-// HostAttached records that a page stream of the web host document on
-// connection CONN stands: its census is taken from now on.
-func (t *Table) HostAttached(conn string) {
+// ViewAttached records that the page stream PAGE of WS's page view stands:
+// the view is counted from now on.
+func (t *Table) ViewAttached(page string, ws ids.WorkspaceID) {
+	if page == "" || ws == "" {
+		panic(fmt.Sprintf("pageheld: a page view's stream names its page and its workspace, not %q and %q", page, ws))
+	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.hosts[conn]++
+	if _, standing := t.viewOf[page]; standing {
+		panic(fmt.Sprintf("pageheld: page stream %q attached twice", page))
+	}
+	t.viewOf[page] = ws
+	t.views[ws]++
+	t.settleLocked()
 }
 
-// HostGone records that a page stream of the document on CONN ended. When it
-// was the document's last, its census is taken no more, and the frames it
-// reported are forgotten along with any disagreement still pending; a cause
-// already recorded stands until a later census clears it.
-func (t *Table) HostGone(conn string) {
+// ViewGone records that the page stream PAGE ended. When it was its
+// workspace's last, the view is counted no more.
+func (t *Table) ViewGone(page string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.hosts[conn] == 0 {
-		panic(fmt.Sprintf("pageheld: the page stream of web host document %q ended, and none stood", conn))
+	ws, standing := t.viewOf[page]
+	if !standing {
+		panic(fmt.Sprintf("pageheld: page stream %q ended, and none stood", page))
 	}
-	t.hosts[conn]--
-	if t.hosts[conn] > 0 {
-		return
+	delete(t.viewOf, page)
+	if t.views[ws]--; t.views[ws] == 0 {
+		delete(t.views, ws)
 	}
-	delete(t.hosts, conn)
-	if t.framesFrom == conn {
-		t.frames, t.framesFrom = nil, ""
-		t.pending = map[ids.WorkspaceID]Cause{}
-	}
+	t.settleLocked()
 }
 
-// HostReported records FRAMES, the workspaces the web host document on CONN
-// holds a frame for, as the truth Snapshot counts, and compares them with
-// Emacs's report. It answers false, taking nothing, when no page stream of
-// that document stands here.
-//
-// A DISAGREEMENT IS RECORDED ONLY WHEN IT STANDS ACROSS TWO CENSUS TICKS.
-// Emacs's reports and the host's census reach the daemon on two separate
-// connections, so a load or an unload in flight shows one party ahead of the
-// other for the milliseconds the report takes. A workspace counts as
-// disagreeing when it disagreed the same way at the previous TICK, at this one
-// and at every report between, and Emacs reported nothing of it since the
-// previous tick: a report in flight would have to take a whole census period
-// (load-census.ts CENSUS_EVERY_MS) to pass for one. A census that is not a
-// tick (the host's frames changed) updates the truth and drops any pending
-// disagreement it no longer shows, and begins none.
-//
-// Each cause begins once, while any of its workspaces stands, and clears once
-// no workspace disagrees that way.
-func (t *Table) HostReported(conn string, frames []ids.WorkspaceID, tick bool) (Check, bool) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.hosts[conn] == 0 {
-		return Check{}, false
-	}
-	t.framesFrom = conn
-	t.frames = make(map[ids.WorkspaceID]struct{}, len(frames))
-	for _, ws := range frames {
-		t.frames[ws] = struct{}{}
-	}
+// settleLocked drops every pending disagreement the views no longer show, so
+// one that went away between ticks is never confirmed. The caller holds t.mu.
+func (t *Table) settleLocked() {
 	now := t.disagreementsLocked()
 	for ws, cause := range t.pending {
 		if now[ws] != cause {
 			delete(t.pending, ws)
 		}
 	}
-	if !tick {
-		return Check{}, true
+}
+
+// Run compares the two parties every TickEvery on CLOCK until CTX ends,
+// recording each cause that begins at WARN, once, with both sets, and its
+// clearing at INFO.
+func (t *Table) Run(ctx context.Context, c clock.Clock) error {
+	return clock.Repeat(ctx, c, TickEvery, TickEvery, func(context.Context) { t.record(t.Tick()) })
+}
+
+func (t *Table) record(check Check) {
+	for _, d := range check.Began {
+		t.log.Warn(op, "the page views that stand and the pages Emacs reports holding disagree; the count follows the views", dlog.Context{
+			"cause": string(d.Cause), "workspaces": names(d.Workspaces),
+			"page_views": names(d.Views), "emacs_pages": names(d.Emacs),
+		})
 	}
+	for _, cause := range check.Cleared {
+		t.log.Info(op, "the page views and Emacs's report agree again", dlog.Context{"cause": string(cause)})
+	}
+}
+
+// Tick compares the page views with Emacs's report.
+//
+// A DISAGREEMENT IS RECORDED ONLY WHEN IT STANDS ACROSS TWO TICKS. Emacs's
+// reports and the page streams reach the daemon on separate connections, so a
+// load or an unload in flight shows one party ahead of the other for the
+// moments a page takes to attach. A workspace counts as disagreeing when it
+// disagreed the same way at the previous tick, at this one and at every view
+// change between, and Emacs reported nothing of it since the previous tick.
+//
+// Each cause begins once, while any of its workspaces stands, and clears once
+// no workspace disagrees that way.
+func (t *Table) Tick() Check {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	now := t.disagreementsLocked()
 	confirmed := map[Cause][]ids.WorkspaceID{}
 	for ws, cause := range now {
 		_, changed := t.emacsChanged[ws]
@@ -305,7 +385,7 @@ func (t *Table) HostReported(conn string, frames []ids.WorkspaceID, tick bool) (
 		if wss := confirmed[cause]; len(wss) > 0 && !t.standing[cause] {
 			t.standing[cause] = true
 			check.Began = append(check.Began, Disagreement{
-				Cause: cause, Workspaces: slices.Sorted(slices.Values(wss)), Host: slices.Sorted(maps.Keys(t.frames)), Emacs: slices.Sorted(maps.Keys(t.held)),
+				Cause: cause, Workspaces: slices.Sorted(slices.Values(wss)), Views: slices.Sorted(maps.Keys(t.views)), Emacs: slices.Sorted(maps.Keys(t.held)),
 			})
 		}
 		if t.standing[cause] && !holds(now, cause) {
@@ -313,20 +393,20 @@ func (t *Table) HostReported(conn string, frames []ids.WorkspaceID, tick bool) (
 			check.Cleared = append(check.Cleared, cause)
 		}
 	}
-	return check, true
+	return check
 }
 
 // disagreementsLocked answers every workspace the two parties disagree on,
 // with which way. The caller holds t.mu.
 func (t *Table) disagreementsLocked() map[ids.WorkspaceID]Cause {
 	out := map[ids.WorkspaceID]Cause{}
-	for ws := range t.frames {
+	for ws := range t.views {
 		if _, reported := t.held[ws]; !reported {
-			out[ws] = HostOnly
+			out[ws] = ViewOnly
 		}
 	}
 	for ws := range t.held {
-		if _, framed := t.frames[ws]; !framed {
+		if _, viewed := t.views[ws]; !viewed {
 			out[ws] = EmacsOnly
 		}
 	}
@@ -349,4 +429,13 @@ func validLoad(r LoadReason) bool {
 		}
 	}
 	return false
+}
+
+// names answers WSS as strings, for a record's context.
+func names(wss []ids.WorkspaceID) []string {
+	out := make([]string, len(wss))
+	for i, ws := range wss {
+		out[i] = string(ws)
+	}
+	return out
 }

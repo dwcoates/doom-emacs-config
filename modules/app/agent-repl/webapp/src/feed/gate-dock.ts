@@ -20,24 +20,17 @@ import { installCardDock, type CardDock } from "./card-dock.js";
 
 const log = createLogger("webapp.feed.gate-dock");
 
-/**
- * The class a page's root wears while the webhost draws its gate
- * (host/gate.ts): the page draws no standing gate, in its feed or its dock.
- */
-export const WEBHOST_GATE_CLASS = "webhost-gate";
-
 /** The class the docked card wears. */
 export const DOCKED_CARD_CLASS = "cold-gate-docked";
 /** The class the docked card's (hidden) home row wears. */
 export const DOCKED_ROW_CLASS = "gate-docked-row";
-/** The custom property the webhost's gate takes the composer's told height from. */
+/** The custom property a dock (the page's, or the webhost's gate) takes the composer's told height from. */
 export const DOCK_HEIGHT_PROPERTY = "--gate-dock-height";
 
 /** What `installGateDock` hands back. */
 export type GateDock = CardDock;
 
-/** Record a gate's docking. A page on its own has no composer slot to take,
- * so the dock is its card's own height. */
+/** Record a gate's docking. */
 function recordDocked(): void {
   log.info("a gate stands; its banner docks below the footer", {
     operation: "feed.gate-dock.docked",
@@ -61,18 +54,13 @@ export function installGateDock(feed: HTMLElement, dock: HTMLElement): GateDock 
 }
 
 /**
- * The page's part in drawing its gate. A page IN THE WEBHOST (EMBEDDED) draws
- * no standing gate: the webhost draws it (host/gate.ts), and the page's root
- * wears `WEBHOST_GATE_CLASS`, which hides the standing row. A page on its own
- * docks its gate in DOCK. Answers the dock installed, or null in the webhost.
+ * Give DOCK the slot Emacs told for the page's gate: the input window's
+ * height, PIXELS, which the dock takes at least (styles.css `#gate-dock`).
  */
-export function installPageGate(doc: Document, embedded: boolean, feed: HTMLElement, dock: HTMLElement): GateDock | null {
-  if (embedded) {
-    doc.documentElement.classList.add(WEBHOST_GATE_CLASS);
-    log.info("the page is in the webhost, which draws its gate; the page draws no standing gate", {
-      operation: "feed.gate-dock.webhost",
-    });
-    return null;
-  }
-  return installGateDock(feed, dock);
+export function setGateDockSlot(dock: HTMLElement, pixels: number): void {
+  dock.style.setProperty(DOCK_HEIGHT_PROPERTY, `${pixels}px`);
+  log.info("Emacs told the gate's slot; the dock takes at least its height", {
+    operation: "feed.gate-dock.slot",
+    context: { pixels },
+  });
 }

@@ -33,8 +33,11 @@
  */
 import { readWebappBuild } from "./webapp-build.js";
 import { logBootTiming } from "./boot-timing.js";
-import { pageRestyleTurns } from "./host/restyle-turn.js";
-import { installPageGate } from "./feed/gate-dock.js";
+import { installGateDock, setGateDockSlot } from "./feed/gate-dock.js";
+import { pageSidebarOffset } from "./host/sidebar-offset.js";
+import { installPopupLayer, SIDEBAR_DISMISS_KEY_CAUSE } from "./host/sidebar-popups.js";
+import { pagePopupRelay } from "./host/sidebar-popup-relay.js";
+import { overlayDismissal } from "./overlay/dismiss.js";
 import { installAskTray } from "./feed/ask-tray.js";
 import "./styles.css";
 // The chat's serif (styles.css, `.chat-col`), bundled so every machine draws
@@ -75,6 +78,7 @@ import { createLogger, logLevelSelection, renderMessage, type LogMessage } from 
 import { LevelWindow, selectLevel } from "../../agent-shim/logging/ts/level-window.js";
 import { installPagePresenceLog } from "./page-presence.js";
 import { installPageCensus } from "./page-census.js";
+import { installPageStallProbe } from "./page-stall-probe.js";
 import { pageAfter } from "./every.js";
 import { endPageAtPagehide, stopAtPageTeardown } from "./page-teardown.js";
 import { connectToHost } from "./host/embed.js";
@@ -171,7 +175,7 @@ export async function boot(): Promise<void> {
     // LOGGED rather than thrown past the reporter.
     const shell = shellElements(document);
 
-    // Joined before anything draws, so the host's first word (shown or not)
+    // Joined before anything draws, so Emacs's first word (shown or not)
     // reaches the page before the rail decides what it can skip.
     // The editor's own held-prompt ingress entries, which the held section
     // draws while this page cannot reach the daemon (held/section.ts).
@@ -189,16 +193,19 @@ export async function boot(): Promise<void> {
       editorNotices,
       focusLeft: pageFocusLeft(),
       webhostPresses: pageWebhostPresses(document),
-      restyleTurns: pageRestyleTurns(document),
+      gateSlot: (pixels) => setGateDockSlot(shell.gateDock, pixels),
+      sidebarOffset: pageSidebarOffset(document),
     });
 
     // The page's presence — hidden/shown, focused/blurred, resized, and the
     // repaint after each — is recorded from here on (src/page-presence.ts).
     const presenceLog = installPagePresenceLog();
     stopAtPageTeardown(() => presenceLog.stop());
-    // THE PAGE STATES ITS OWN SIZE (page-census.ts): the webhost holding it
-    // cannot read a cross-origin page's document.
+    // THE PAGE STATES ITS OWN SIZE (page-census.ts) AND ITS OWN PROCESS'S
+    // STALLS (page-stall-probe.ts): each page is a web view of its own, in a web
+    // content process of its own.
     stopAtPageTeardown(installPageCensus(document, pageAfter));
+    stopAtPageTeardown(installPageStallProbe(document));
 
     // THE TOPBAR IS MOUNTED HERE, BEFORE ANY STREAM; the stream itself waits
     // for `watch`, after adoption.
@@ -255,7 +262,7 @@ export async function boot(): Promise<void> {
       stopAtPageTeardown(watchReloadBlank(pagePresence(), latencyEnv, (kind, seconds) => latencies.record(kind, seconds)));
       stopAtPageTeardown(watchViewedDowntime(pagePresence(), latencyEnv, (kind, seconds) => latencies.record(kind, seconds)));
     }
-    // A STALL OF THIS PAGE'S MAIN THREAD while it is seen (page-stall.ts).
+    // A STALL OF THIS PAGE'S MAIN THREAD while it is seen (page-stall-probe.ts).
     stopAtPageTeardown(watchPageStall(
       pagePresence(),
       {
@@ -375,10 +382,9 @@ export async function boot(): Promise<void> {
     }
 
     // A STANDING GATE DOCKS AT THE BOTTOM EDGE while Emacs hides the input
-    // window over it; both read the daemon's one cold-gate standing. IN THE
-    // WEBHOST the gate is the webhost's (host/gate.ts), drawn while this page
-    // may still be loading, so the page draws no standing gate at all.
-    installPageGate(document, pagePresence().embedded, shell.feed, shell.gateDock);
+    // window over it, in the slot Emacs tells (`gateDock`); both read the
+    // daemon's one cold-gate standing.
+    installGateDock(shell.feed, shell.gateDock);
     // AN OPEN QUESTION OR PERMISSION IS DRAWN BELOW THE HELD PROMPTS, the
     // scroll zone's last region.
     installAskTray(shell.feed, shell.askTray);
@@ -407,6 +413,27 @@ export async function boot(): Promise<void> {
     // A PAGE THE WEBHOST IS NOT SHOWING RUNS NO ANIMATIONS, and resumes each
     // where it would have been when shown (host/unshown-animations.ts).
     if (pagePresence().embedded) pauseAnimationsWhileUnshown(liveUnshownAnimationsEnv(document, pagePresence()));
+
+    // THE SIDEBAR'S HOVER POPUPS ARE DRAWN OVER THE FEED BY THE SHOWN PAGE
+    // (host/sidebar-popups.ts), relayed through the daemon
+    // (host/sidebar-popup-relay.ts), at the row's height in the sidebar plus
+    // the sidebar's offset Emacs measures (host/sidebar-offset.ts).
+    if (pagePresence().embedded) {
+      const sidebarOffset = pageSidebarOffset(document);
+      const popups = installPopupLayer({
+        doc: document,
+        win: window,
+        transport: pagePopupRelay(ctx, pagePresence()),
+        onOffset: (listener) => {
+          listener(sidebarOffset.pixels());
+          return sidebarOffset.onChange(listener);
+        },
+        // A DISMISS KEY IN THE SIDEBAR closes every overlay over this feed,
+        // which the sidebar cannot reach (overlay/dismiss.ts).
+        sidebarDismissKey: () => void overlayDismissal(document).dismiss(SIDEBAR_DISMISS_KEY_CAUSE),
+      });
+      stopAtPageTeardown(() => popups.dispose());
+    }
 
     // A CHAT THREAD'S PAGE HAS NO FOOTER (owner request, 2026-10-25): its
     // composer is Emacs's and no webview composer is gated on a status, so

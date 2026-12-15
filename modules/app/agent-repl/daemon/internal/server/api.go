@@ -304,6 +304,9 @@ type Deps struct {
 	// reports them, each forgotten when its workspace's last host stream
 	// ends. REQUIRED.
 	HeldPages *pageheld.Table
+	// PopupRelay carries the sidebar's popups to the shown page and the
+	// page's gestures back (internal/popuprelay). REQUIRED.
+	PopupRelay PopupRelay
 	// VendorSpend records what ReportVendorSpend accepts: the daemon's metrics
 	// surface, whose off value records nothing. REQUIRED.
 	VendorSpend VendorSpendRecorder
@@ -740,6 +743,8 @@ func New(deps Deps) (Server, error) {
 		return nil, missing("a latency recorder")
 	case deps.HeldPages == nil:
 		return nil, missing("the held-page table")
+	case deps.PopupRelay == nil:
+		return nil, missing("the sidebar popup relay")
 	case deps.VendorSpend == nil:
 		return nil, missing("a vendor spend recorder")
 	case deps.RPCs == nil:
@@ -770,7 +775,7 @@ func New(deps Deps) (Server, error) {
 		return nil, missing("the editor's opens")
 	case deps.StallBeat == nil:
 		return nil, missing("the stall beat detector")
-	case deps.HeldPages == nil:
+	case deps.Pages == nil:
 		return nil, missing("the superseded-page tracker")
 	case deps.WebappDist == "":
 		return nil, missing("the webapp dist directory")

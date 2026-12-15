@@ -919,7 +919,9 @@ so the webview would not land in the main area at all."
   "require-xwidget is a no-op on a build that has xwidget support."
   ;; Arrange
   (cl-letf (((symbol-function 'agent-repl--frontend-xwidget-available-p)
-             (lambda () t)))
+             (lambda () t))
+((symbol-function 'agent-repl--frontend-page-views-available-p)
+ (lambda () t)))
     ;; Act / Assert
     (should-not (agent-repl--frontend-require-xwidget))))
 
@@ -974,6 +976,102 @@ A user hitting this has no working frontend, so a bare diagnosis strands them."
     (let ((remedy (agent-repl--xwidget-remedy)))
       ;; Assert
       (should (string-match-p "\\./configure --with-xwidgets" remedy)))))
+
+;;;; ---- Page views: the zettel-emacs primitives ------------------------------
+
+(ert-deftest agent-repl-test-frontend-require-xwidget-refuses-without-the-page-primitives ()
+  "An xwidget Emacs without zettel-emacs's page primitives opens no workspace page."
+  ;; Arrange
+  (cl-letf (((symbol-function 'agent-repl--frontend-xwidget-available-p) (lambda () t))
+            ((symbol-function 'agent-repl--frontend-page-views-available-p) (lambda () nil))
+            ((symbol-function 'agent-repl--emit-error) #'ignore))
+    ;; Act
+    (let ((err (should-error (agent-repl--frontend-require-xwidget) :type 'user-error)))
+      ;; Assert
+      (should (string-match-p "xwidget-agent-repl-pages" (cadr err))))))
+
+(ert-deftest agent-repl-test-frontend-require-xwidget-records-the-missing-primitives-at-error ()
+  "The refusal for want of the page primitives reaches the canonical error log."
+  ;; Arrange
+  (let ((errors nil))
+    (cl-letf (((symbol-function 'agent-repl--frontend-xwidget-available-p) (lambda () t))
+              ((symbol-function 'agent-repl--frontend-page-views-available-p) (lambda () nil))
+              ((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
+      ;; Act
+      (ignore-errors (agent-repl--frontend-require-xwidget "alpha")))
+    ;; Assert
+    (should (string-match-p "page-views-unavailable" (car errors)))))
+
+(ert-deftest agent-repl-test-frontend-precreate-refuses-without-the-page-primitives ()
+  "A workspace is owed no page by an Emacs that cannot keep one live."
+  ;; Arrange
+  (agent-repl-test--with-clean-state
+    (cl-letf (((symbol-function 'agent-repl--ws-live-p) (lambda (_ws) t))
+              ((symbol-function 'agent-repl--ws-gui-frontend-p) (lambda (_ws) t))
+              ((symbol-function 'agent-repl-host-ref) (lambda (_ws) '(:id "ws-1" :dir "/w")))
+              ((symbol-function 'agent-repl--frontend-xwidget-available-p) (lambda () t))
+              ((symbol-function 'agent-repl--frontend-page-views-available-p) (lambda () nil)))
+      ;; Act / Assert
+      (should (eq (agent-repl--frontend-precreate-refusal "alpha") :no-page-views)))))
+
+(ert-deftest agent-repl-test-frontend-the-startup-warns-without-the-page-primitives ()
+  "An xwidget Emacs without the page primitives is told so at once, at ERROR."
+  ;; Arrange
+  (let ((errors nil) (warned nil))
+    (cl-letf (((symbol-function 'featurep) (lambda (feature &rest _) (eq feature 'xwidget-internal)))
+              ((symbol-function 'display-warning) (lambda (&rest args) (push args warned)))
+              ((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
+      ;; Act
+      (let ((result (agent-repl--frontend-check-page-views)))
+        ;; Assert
+        (should result)
+        (should (= 1 (length warned)))
+        (should (string-match-p "page-views-missing" (car errors)))))))
+
+(ert-deftest agent-repl-test-frontend-the-startup-is-quiet-with-the-page-primitives ()
+  "An Emacs with the page primitives is told nothing."
+  ;; Arrange
+  (cl-letf (((symbol-function 'featurep) (lambda (_feature &rest _) t))
+            ((symbol-function 'display-warning) (lambda (&rest _) (error "warned"))))
+    ;; Act / Assert
+    (should-not (agent-repl--frontend-check-page-views))))
+
+(ert-deftest agent-repl-test-frontend-the-page-primitives-are-external-boundaries ()
+  "Each page primitive wrapper is registered, so an unmocked call fails loudly."
+  (dolist (fn '(agent-repl--frontend-attach-hidden
+                agent-repl--frontend-webview-process-id
+                agent-repl--frontend-widget-view-window))
+    (should (memq fn agent-repl--external-boundary-functions))))
+
+(ert-deftest agent-repl-test-frontend-a-slot-displays-the-xwidget-it-is-handed ()
+  "A slot made for an xwidget displays it."
+  ;; Act
+  (let ((buf (agent-repl--frontend-make-slot-buffer " *slot-test*" 'xw-a)))
+    (unwind-protect
+        ;; Assert
+        (with-current-buffer buf
+          (should (equal (get-text-property (point-min) 'display) '(xwidget :xwidget xw-a))))
+      (kill-buffer buf))))
+
+(ert-deftest agent-repl-test-frontend-a-slot-moves-to-another-xwidget ()
+  "A slot handed another xwidget displays it, and says it changed."
+  (let ((buf (agent-repl--frontend-make-slot-buffer " *slot-test*" 'xw-a)))
+    (unwind-protect
+        (progn
+          ;; Act
+          (should (agent-repl--frontend-slot-display buf 'xw-b))
+          ;; Assert
+          (with-current-buffer buf
+            (should (equal (get-text-property (point-min) 'display) '(xwidget :xwidget xw-b)))))
+      (kill-buffer buf))))
+
+(ert-deftest agent-repl-test-frontend-a-slot-handed-its-own-xwidget-changes-nothing ()
+  "A slot already displaying the xwidget handed it answers nil."
+  (let ((buf (agent-repl--frontend-make-slot-buffer " *slot-test*" 'xw-a)))
+    (unwind-protect
+        ;; Act / Assert
+        (should-not (agent-repl--frontend-slot-display buf 'xw-a))
+      (kill-buffer buf))))
 
 ;;;; ---- open-panel ------------------------------------------------------------------
 
@@ -1034,6 +1132,8 @@ exact failure seen live in the fresh instance."
   (agent-repl-test--with-frontend-ws "ws1" '(:project-dir "/w")
     (cl-letf (((symbol-function 'agent-repl--frontend-xwidget-available-p)
                (lambda () t))
+((symbol-function 'agent-repl--frontend-page-views-available-p)
+ (lambda () t))
               ((symbol-function 'agent-repl--ws-current-name) (lambda () "ws1"))
               ((symbol-function 'agent-repl--gui-open) #'ignore))
       ;; Act
@@ -1807,8 +1907,12 @@ and loaded no page."
           (progn
             (agent-repl--ws-put "alpha" :frontend-buffer buf)
             (agent-repl-test-frontend--with-ref '(:id "ws-1" :dir "/w") "127.0.0.1:9"
-              ;; THE HOST HOLDS THE PAGE: only a held page is reloaded.
-              (puthash "ws-1" (list :url "http://ws-1.localhost:8/" :why 'shown) agent-repl--webhost-pages)
+              ;; THE PAGE IS HELD, in a view at its URL: only a held page is
+              ;; reloaded, and one at its URL is reloaded in its own view.
+              (let ((url (agent-repl-frontend-webview-url "alpha")))
+                (puthash "ws-1" (list :url url :why 'shown) agent-repl--webhost-pages)
+                (puthash "ws-1" (agent-repl-webhost--view-create :id "ws-1" :url url :buffer buf)
+                         agent-repl--webhost-views))
               (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget)
                          (lambda (_buf) 'widget))
                         ((symbol-function 'agent-repl--frontend-webview-navigate-widget)
@@ -1865,7 +1969,8 @@ and loaded no page."
                (lambda (_ws) '(:id "ws-1" :dir "/w")))
               ((symbol-function 'agent-repl-open-tabs-backlogged-p) (lambda (_ws) t))
               ((symbol-function 'agent-repl--ws-current-name) (lambda () "alpha"))
-              ((symbol-function 'agent-repl--frontend-xwidget-available-p) (lambda () t)))
+              ((symbol-function 'agent-repl--frontend-xwidget-available-p) (lambda () t))
+              ((symbol-function 'agent-repl--frontend-page-views-available-p) (lambda () t)))
       ;; Act / Assert
       (should-not (agent-repl--frontend-precreate-refusal "alpha")))))
 
@@ -1903,6 +2008,8 @@ Only the page went (page-unload.el); its return is the slot's showing."
               ((symbol-function 'agent-repl-host-ref)
                (lambda (_ws) '(:id "ws-1" :dir "/w")))
               ((symbol-function 'agent-repl--frontend-xwidget-available-p)
+               (lambda () t))
+              ((symbol-function 'agent-repl--frontend-page-views-available-p)
                (lambda () t)))
       ;; Act / Assert
       (should (null (agent-repl--frontend-precreate-refusal "alpha"))))))
@@ -2623,22 +2730,12 @@ in for the keys' behavior before the chords existed."
        (agent-repl-frontend-webview-mode 1)
        ,@body)))
 
-(defun agent-repl-test--copy-answer (text focused)
-  "The JSON the page answers the request being waited on with."
-  (json-encode `((id . ,agent-repl--frontend-copy-waiting)
-                 (text . ,text)
-                 (focused . ,(if focused t :json-false)))))
-
 (defmacro agent-repl-test--answering (text focused &rest body)
-  "Run BODY with the page answering TEXT and FOCUSED at once.
-The read channel calls the callback symbol synchronously, as the
-xwidget event handler would once the answer arrives."
+  "Run BODY with the slot holding TEXT selected, FOCUSED or not.
+What Emacs mirrors of the page (`agent-repl-webhost-selection')."
   (declare (indent 2))
-  `(cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget)
-              (lambda (_buf) 'live-widget))
-             ((symbol-function 'agent-repl--frontend-webview-execute-script-value)
-              (lambda (_xw _script callback)
-                (funcall callback (agent-repl-test--copy-answer ,text ,focused)))))
+  `(cl-letf (((symbol-function 'agent-repl-webhost-selection)
+              (lambda (_ws) (list :text ,text :focused ,focused :held nil))))
      ,@body))
 
 (defun agent-repl-test--press (keys)
@@ -2807,10 +2904,9 @@ Binds `resized' to the resize calls made, newest first."
     (should (equal (list agent-repl-test--copy-ran kill-ring) '((y) nil)))))
 
 (ert-deftest agent-repl-test-copy-no-live-webview-runs-the-old-binding ()
-  "A buffer with no live page to ask falls through to the old binding."
+  "A workspace with no slot standing falls through to the old binding."
   (agent-repl-test--with-copy-buffer
-    (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget)
-               (lambda (_buf) nil)))
+    (cl-letf (((symbol-function 'agent-repl-webhost-selection) (lambda (_ws) nil)))
       ;; Act
       (agent-repl-test--press "y"))
     ;; Assert
@@ -2825,95 +2921,6 @@ Binds `resized' to the resize calls made, newest first."
       (agent-repl-test--press "C-c"))
     ;; Assert
     (should (equal agent-repl-test--copy-ran '(c-c-c-k)))))
-
-(ert-deftest agent-repl-test-copy-replays-keys-typed-while-waiting ()
-  "Keys read while the page answers are replayed after the copy, in order."
-  (agent-repl-test--with-copy-buffer
-    (let ((script '(?a ?b answer)))
-      (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget)
-                 (lambda (_buf) 'live-widget))
-                ((symbol-function 'agent-repl--frontend-webview-execute-script-value)
-                 #'ignore)
-                ((symbol-function 'agent-repl--frontend-read-event)
-                 (lambda ()
-                   (let ((next (pop script)))
-                     (if (not (eq next 'answer))
-                         next
-                       (agent-repl--frontend-copy-answered
-                        (agent-repl-test--copy-answer "x" t))
-                       (pop unread-command-events))))))
-        ;; Act
-        (agent-repl-test--press "y")))
-    ;; Assert
-    (should (equal unread-command-events '(?a ?b)))))
-
-(ert-deftest agent-repl-test-copy-c-g-while-waiting-quits ()
-  "`C-g' read while waiting abandons the wait with a quit."
-  (agent-repl-test--with-copy-buffer
-    (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget)
-               (lambda (_buf) 'live-widget))
-              ((symbol-function 'agent-repl--frontend-webview-execute-script-value)
-               #'ignore)
-              ((symbol-function 'agent-repl--frontend-read-event)
-               (lambda () ?\C-g)))
-      ;; Act
-      (let ((outcome (condition-case nil
-                         (progn (agent-repl-test--press "y") 'returned)
-                       (quit 'quit))))
-        ;; Assert
-        (should (eq outcome 'quit))))))
-
-(ert-deftest agent-repl-test-copy-c-g-while-waiting-clears-the-wait ()
-  "An abandoned wait leaves no request standing."
-  (agent-repl-test--with-copy-buffer
-    (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget)
-               (lambda (_buf) 'live-widget))
-              ((symbol-function 'agent-repl--frontend-webview-execute-script-value)
-               #'ignore)
-              ((symbol-function 'agent-repl--frontend-read-event)
-               (lambda () ?\C-g)))
-      ;; Act
-      (condition-case nil (agent-repl-test--press "y") (quit nil))
-      ;; Assert
-      (should (null agent-repl--frontend-copy-waiting)))))
-
-(ert-deftest agent-repl-test-copy-wait-leaves-no-wake-event-behind ()
-  "The wake event an answer queues never outlives the wait."
-  (agent-repl-test--with-copy-buffer
-    (agent-repl-test--answering "boot_failed" t
-      ;; Act
-      (agent-repl-test--press "y"))
-    ;; Assert
-    (should-not (memq agent-repl--frontend-copy-wake-event unread-command-events))))
-
-(ert-deftest agent-repl-test-copy-stale-answer-wakes-nothing ()
-  "An answer to a request nobody waits on queues no wake event."
-  ;; Arrange
-  (let ((unread-command-events nil)
-        (agent-repl--frontend-copy-waiting 7))
-    ;; Act
-    (agent-repl--frontend-copy-answered "{\"id\":6,\"text\":\"x\",\"focused\":true}")
-    ;; Assert
-    (should (null unread-command-events))))
-
-(ert-deftest agent-repl-test-copy-unreadable-answer-signals ()
-  "An answer that is not the script's JSON object is an error."
-  (should-error (agent-repl--frontend-copy-parse "not json")))
-
-(ert-deftest agent-repl-test-copy-unreadable-answer-is-logged ()
-  "An unreadable answer reaches the canonical error log."
-  ;; Arrange
-  (let ((errors nil))
-    (cl-letf (((symbol-function 'agent-repl--emit-error)
-               (agent-repl-test--record-into errors)))
-      ;; Act
-      (ignore-errors (agent-repl--frontend-copy-parse "not json")))
-    ;; Assert
-    (should (string-match-p "copy-selection: unreadable answer" (car errors)))))
-
-(ert-deftest agent-repl-test-copy-answer-without-id-signals ()
-  "An answer with no integer id is refused."
-  (should-error (agent-repl--frontend-copy-parse "{\"text\":\"x\"}")))
 
 (ert-deftest agent-repl-test-copy-null-selection-object-signals ()
   "A page with no selection object is an invariant violation."
@@ -2937,13 +2944,6 @@ Binds `resized' to the resize calls made, newest first."
 
 ;;;; ---- The composer's Command-c copies the held response highlight ----
 
-(defun agent-repl-test--held-copy-answer (held)
-  "The JSON the page answers the waited request with, holding HELD (nil for none)."
-  (json-encode `((id . ,agent-repl--frontend-copy-waiting)
-                 (text . "")
-                 (focused . :json-false)
-                 (held . ,held))))
-
 (defun agent-repl-test--copy-record-s-c ()
   "Stand-in for `s-c' before the composer's chord: records that it ran."
   (interactive)
@@ -2952,8 +2952,8 @@ Binds `resized' to the resize calls made, newest first."
 (defmacro agent-repl-test--with-composer-copy (held &rest body)
   "Run BODY in a composer-like buffer whose workspace's page holds HELD.
 Its local map binds `s-c' to a recorder standing in for the key's
-behavior before the chord existed.  Binds `asked' to how many times the
-page was asked."
+behavior before the chord existed.  Binds `asked' to how many times
+Emacs's mirror of the page was read."
   (declare (indent 1))
   `(let ((agent-repl-test--copy-ran nil)
          (unread-command-events nil)
@@ -2969,12 +2969,11 @@ page was asked."
            (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "ws-1"))
                      ((symbol-function 'agent-repl--ws-get)
                       (lambda (_ws key) (and (eq key :frontend-buffer) webview)))
-                     ((symbol-function 'agent-repl--frontend-webview-live-widget)
-                      (lambda (_buf) 'live-widget))
-                     ((symbol-function 'agent-repl--frontend-webview-execute-script-value)
-                      (lambda (_xw _script callback)
+                     ((symbol-function 'agent-repl-webhost-selection)
+                      (lambda (ws)
                         (cl-incf asked)
-                        (funcall callback (agent-repl-test--held-copy-answer ,held))))
+                        (and (agent-repl--ws-get ws :frontend-buffer)
+                             (list :text "" :focused nil :held ,held))))
                      ((symbol-function 'this-command-keys-vector) (lambda () (kbd "s-c"))))
              ,@body))
        (kill-buffer webview))))
@@ -3053,7 +3052,7 @@ page was asked."
       ;; Act
       (agent-repl-frontend-copy-held))
     ;; Assert
-    (should (equal (list agent-repl-test--copy-ran asked) '((s-c) 0)))))
+    (should (equal agent-repl-test--copy-ran '(s-c)))))
 
 (ert-deftest agent-repl-test-composer-copy-is-logged ()
   "The copy's decision is recorded."
@@ -3079,23 +3078,6 @@ page was asked."
   "No answer at all decides `no-webview'."
   (should (eq (agent-repl--frontend-held-copy-decision nil) 'no-webview)))
 
-(ert-deftest agent-repl-test-copy-script-answers-the-held-highlight ()
-  "The script answers the host's held words beside the selection."
-  (should (string-match-p "held:held" (agent-repl--frontend-copy-script 1))))
-
-(ert-deftest agent-repl-test-copy-script-answers-its-request-id ()
-  "The script names its request id in the answer it builds."
-  (should (string-match-p "id:42," (agent-repl--frontend-copy-script 42))))
-
-(ert-deftest agent-repl-test-copy-script-reads-the-hosts-selection ()
-  "The script answers from the host's mirror of the shown page's selection."
-  (should (string-match-p "h\\.selection()" (agent-repl--frontend-copy-script 1))))
-
-(ert-deftest agent-repl-test-copy-script-answers-an-empty-selection-without-a-host ()
-  "With no host there is nothing to copy, so the key falls through."
-  (should (string-search "if(!h){return JSON.stringify({id:1,text:'',focused:false,held:null});}"
-                         (agent-repl--frontend-copy-script 1))))
-
 (ert-deftest agent-repl-test-webview-read-channel-injects-into-a-live-webview ()
   "A read into a live webview is injected and answers non-nil."
   ;; Arrange
@@ -3107,10 +3089,10 @@ page was asked."
       (with-temp-buffer
         ;; Act
         (let ((result (agent-repl--frontend-webview-read-script
-                       (current-buffer) "1" 'agent-repl--frontend-copy-answered)))
+                       (current-buffer) "1" 'agent-repl--frontend-webview-live-widget)))
           ;; Assert
           (should (equal (list result injected)
-                         '(t (live-widget "1" agent-repl--frontend-copy-answered)))))))))
+                         '(t (live-widget "1" agent-repl--frontend-webview-live-widget)))))))))
 
 (ert-deftest agent-repl-test-webview-read-channel-skips-a-dead-webview ()
   "A buffer with no live webview injects nothing and answers nil."
@@ -3118,7 +3100,7 @@ page was asked."
              (lambda (_buf) nil)))
     (with-temp-buffer
       (should-not (agent-repl--frontend-webview-read-script
-                   (current-buffer) "1" 'agent-repl--frontend-copy-answered)))))
+                   (current-buffer) "1" 'agent-repl--frontend-webview-live-widget)))))
 
 (ert-deftest agent-repl-test-webview-read-channel-logs-a-refused-callback ()
   "A refused callback reaches the canonical error log."
@@ -3137,11 +3119,11 @@ page was asked."
 
 (defmacro agent-repl-test--with-view-presence-stubs (view &rest body)
   "Run BODY with the xwidget primitives stubbed to display VIEW.
-The current window shows the buffer, the host web view lives, and
+The current window shows the buffer, which displays a live web view, and
 `xwidget-view-lookup' answers VIEW (a symbol stands in for a view)."
   (declare (indent 1))
   `(let ((agent-repl-frontend--last-view-on-switch (make-hash-table :test #'equal)))
-     (cl-letf (((symbol-function 'agent-repl-webhost-xwidget) (lambda () 'xw))
+     (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget) (lambda (_buf) 'xw))
                ((symbol-function 'xwidget-view-lookup) (lambda (_x &optional _w) ,view)))
        ,@body)))
 
@@ -3172,7 +3154,7 @@ The current window shows the buffer, the host web view lives, and
     (set-window-buffer (selected-window) (current-buffer))
     (let ((view 'view-a)
           (agent-repl-frontend--last-view-on-switch (make-hash-table :test #'equal)))
-      (cl-letf (((symbol-function 'agent-repl-webhost-xwidget) (lambda () 'xw))
+      (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget) (lambda (_buf) 'xw))
                 ((symbol-function 'xwidget-view-lookup) (lambda (_x &optional _w) view)))
         (agent-repl-frontend--view-presence "ws" (current-buffer))
         (setq view 'view-b)

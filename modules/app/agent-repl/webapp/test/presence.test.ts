@@ -249,12 +249,17 @@ describe("downtimeStartedAt", () => {
 });
 
 describe("pageIsEmbedded", () => {
-  it("is false for a top-level window", () => {
+  it("is false for a window with no Emacs message handler", () => {
     expect(pageIsEmbedded(window)).toBe(false);
   });
 
-  it("is true for a window whose parent is another", () => {
-    expect(pageIsEmbedded({ parent: window } as unknown as Window)).toBe(true);
+  it("is true for a window in an Emacs web view, which carries its message handler", () => {
+    const win = { webkit: { messageHandlers: { agentRepl: { postMessage: () => undefined } } } };
+    expect(pageIsEmbedded(win as unknown as Window)).toBe(true);
+  });
+
+  it("is false for an iframe's window, which no Emacs web view holds", () => {
+    expect(pageIsEmbedded({ parent: window } as unknown as Window)).toBe(false);
   });
 });
 

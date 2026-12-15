@@ -1,13 +1,20 @@
 // Package webfootprint records the memory footprint of every WebKit web
 // content process on the host, once a minute.
 //
-// WHY IT EXISTS (2026-10-15). Every workspace page is an iframe of the one
-// webhost, so all of them live in ONE web content process. On 2026-10-15
+// WHY IT EXISTS (2026-10-15). Every workspace page was then an iframe of the
+// one webhost, so all of them lived in ONE web content process. On 2026-10-15
 // that process had run 25 hours and stood at a 10 GB footprint (1.8 GB
 // resident), and its main thread stalled every 30 seconds for 0.4-1.5s
 // (`webhost.stall`). Nothing recorded the footprint, so whether it grows
 // with the day, and whether the stalls follow it, could not be read from
 // the logs.
+//
+// EACH PROCESS NAMES ITS PAGE (2026-12-14). Each workspace page is now a web
+// view of its own, in a process of its own, so a sample names the workspace
+// whose page each process holds: the daemon answers every page view's process
+// as Emacs reported it (procmetrics.HostProcesses.Pages), asked once per
+// sample. A process no page view claims (the webhost's, the sidebar's, another
+// app's) is listed with no workspace.
 //
 // The footprint is macOS's phys_footprint: what the kernel charges the
 // process, compressed and swapped pages included, which resident size alone
@@ -41,6 +48,9 @@ type Deps struct {
 	Reader procmetrics.Reader
 	Clock  clock.Clock
 	Log    dlog.Logger
+	// Peer answers the daemon's page view processes; an unreachable daemon
+	// answers none, and the sample names no page.
+	Peer procmetrics.DaemonPeer
 }
 
 // Sampler samples the web content processes' footprints.
@@ -53,11 +63,13 @@ type Sampler struct {
 }
 
 // Reading is one sample's measure: when it was read, how many web content
-// processes the host ran, and the largest one's footprint.
+// processes the host ran, the largest one's footprint, and every process it
+// read, largest first.
 type Reading struct {
 	At           time.Time
 	Processes    int
 	LargestBytes int64
+	Footprints   []Process
 }
 
 // Latest answers the last sample that read every process, false before one
@@ -70,8 +82,8 @@ func (s *Sampler) Latest() (Reading, bool) {
 
 // New builds a sampler.
 func New(deps Deps) (*Sampler, error) {
-	if deps.Reader == nil || deps.Clock == nil || deps.Log == nil {
-		return nil, errors.New("webfootprint: a reader, a clock and a logger are required")
+	if deps.Reader == nil || deps.Clock == nil || deps.Log == nil || deps.Peer == nil {
+		return nil, errors.New("webfootprint: a reader, a clock, a logger and the daemon peer are required")
 	}
 	return &Sampler{deps: deps}, nil
 }
@@ -82,6 +94,9 @@ type Process struct {
 	FootprintBytes int64
 	ResidentBytes  int64
 	Elapsed        string
+	// Workspace is the workspace whose page the process holds, empty for a
+	// process no page view claims.
+	Workspace string
 }
 
 // Run samples every Every until ctx ends.
@@ -114,18 +129,26 @@ func (s *Sampler) Sample(context.Context) {
 		read = append(read, p)
 	}
 	procs = read
+	pages := s.deps.Peer.Processes().Pages
+	for i := range procs {
+		procs[i].Workspace = pages[procs[i].PID]
+	}
 	sort.Slice(procs, func(i, j int) bool { return procs[i].FootprintBytes > procs[j].FootprintBytes })
 	listed := make([]map[string]any, 0, len(procs))
 	for _, p := range procs {
-		listed = append(listed, map[string]any{
+		entry := map[string]any{
 			"pid": p.PID, "footprint_mb": p.FootprintBytes >> 20, "resident_mb": p.ResidentBytes >> 20, "elapsed": p.Elapsed,
-		})
+		}
+		if p.Workspace != "" {
+			entry["workspace"] = p.Workspace
+		}
+		listed = append(listed, entry)
 	}
 	largest := int64(0)
 	if len(procs) > 0 {
 		largest = procs[0].FootprintBytes >> 20
 	}
-	reading := Reading{At: s.deps.Clock.Now(), Processes: len(procs)}
+	reading := Reading{At: s.deps.Clock.Now(), Processes: len(procs), Footprints: append([]Process(nil), procs...)}
 	if len(procs) > 0 {
 		reading.LargestBytes = procs[0].FootprintBytes
 	}

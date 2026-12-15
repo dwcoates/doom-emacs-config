@@ -1126,6 +1126,23 @@ func (s *server) ReportPageUnloading(
 	return connect.NewResponse(resp), nil
 }
 
+// pageProcess answers the page view's process a report names, NoProcess when
+// it names none (validateReportPageStateRequest refused a zero pid).
+func pageProcess(p *agentreplv1.PageWebProcess) pageheld.Process {
+	if p == nil {
+		return pageheld.NoProcess
+	}
+	return pageheld.ProcessOf(int(p.GetPid()))
+}
+
+// pageProcessContext adds PROCESS's pid to CTX when the report named one.
+func pageProcessContext(ctx dlog.Context, process pageheld.Process) dlog.Context {
+	if process.Known {
+		ctx["web_process_pid"] = process.PID
+	}
+	return ctx
+}
+
 // ReportPageState records whether Emacs's web view holds a workspace's page,
 // and why it was loaded, in the held-page table (pageheld): a load or an
 // unload counted once, a restatement counted never. The state lasts while the
@@ -1150,10 +1167,11 @@ func (s *server) ReportPageState(
 	switch report := req.Msg.GetReport().(type) {
 	case *agentreplv1.ReportPageStateRequest_Loaded:
 		reason := pageLoadReason(report.Loaded.GetReason())
+		process := pageProcess(report.Loaded.WebProcess)
 		arm = "loaded"
-		apply = func() { s.deps.HeldPages.Loaded(ws, reason) }
+		apply = func() { s.deps.HeldPages.Loaded(ws, reason, process) }
 		applied = func() {
-			subject.Log.Info(opPageState, "Emacs loaded the workspace's page", dlog.Context{"report": arm, "reason": string(reason)})
+			subject.Log.Info(opPageState, "Emacs loaded the workspace's page", pageProcessContext(dlog.Context{"report": arm, "reason": string(reason)}, process))
 		}
 	case *agentreplv1.ReportPageStateRequest_Unloaded:
 		reason := pageUnloadReason(report.Unloaded.GetReason())
@@ -1164,10 +1182,11 @@ func (s *server) ReportPageState(
 		}
 	case *agentreplv1.ReportPageStateRequest_Held:
 		reason := pageLoadReason(report.Held.GetReason())
+		process := pageProcess(report.Held.WebProcess)
 		arm = "held"
-		apply = func() { s.deps.HeldPages.Held(ws, reason) }
+		apply = func() { s.deps.HeldPages.Held(ws, reason, process) }
 		applied = func() {
-			subject.Log.Debug(opPageState, "Emacs restated that it holds the workspace's page", dlog.Context{"report": arm, "reason": string(reason)})
+			subject.Log.Debug(opPageState, "Emacs restated that it holds the workspace's page", pageProcessContext(dlog.Context{"report": arm, "reason": string(reason)}, process))
 		}
 	case *agentreplv1.ReportPageStateRequest_NotHeld:
 		arm = "not_held"

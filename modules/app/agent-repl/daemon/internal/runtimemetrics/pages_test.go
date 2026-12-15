@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/pageheld"
 	"agent-repld/internal/sessionwhy"
@@ -31,14 +32,15 @@ func pagesCensus() sessionwhy.Census {
 func TestLoadedPagesAreServedByReasonAndSessionState(t *testing.T) {
 	// Arrange
 	s, _ := openSurface(t)
-	pages := pageheld.New(s)
-	pages.Held("a", pageheld.LoadAllocated)
-	pages.Held("k", pageheld.LoadSlot)
-	pages.Held("i", pageheld.LoadShown)
-	pages.Held("p", pageheld.LoadShown)
-	pages.Held("n", pageheld.LoadSlot)
-	pages.HostAttached("host")
-	pages.HostReported("host", []ids.WorkspaceID{"a", "k", "i", "p", "n"}, false)
+	pages := pageheld.New(s, dlog.NewTestLogger())
+	pages.Held("a", pageheld.LoadAllocated, pageheld.NoProcess)
+	pages.Held("k", pageheld.LoadSlot, pageheld.NoProcess)
+	pages.Held("i", pageheld.LoadShown, pageheld.NoProcess)
+	pages.Held("p", pageheld.LoadShown, pageheld.NoProcess)
+	pages.Held("n", pageheld.LoadSlot, pageheld.NoProcess)
+	for _, ws := range []ids.WorkspaceID{"a", "k", "i", "p", "n"} {
+		pages.ViewAttached("view-"+string(ws), ws)
+	}
 	recorded := func(context.Context) (map[ids.WorkspaceID]bool, error) {
 		return map[ids.WorkspaceID]bool{"p": true}, nil
 	}
@@ -59,14 +61,15 @@ func TestLoadedPagesAreServedByReasonAndSessionState(t *testing.T) {
 	)
 }
 
-func TestTheLoadedPagesAreTheHostsFrames(t *testing.T) {
+func TestTheLoadedPagesAreThePageViews(t *testing.T) {
 	// Arrange
 	s, _ := openSurface(t)
-	pages := pageheld.New(s)
-	pages.Held("a", pageheld.LoadAllocated)
-	pages.Held("gone", pageheld.LoadShown)
-	pages.HostAttached("host")
-	pages.HostReported("host", []ids.WorkspaceID{"a", "k"}, false)
+	pages := pageheld.New(s, dlog.NewTestLogger())
+	pages.Held("a", pageheld.LoadAllocated, pageheld.NoProcess)
+	pages.Held("gone", pageheld.LoadShown, pageheld.NoProcess)
+	for _, ws := range []ids.WorkspaceID{"a", "k"} {
+		pages.ViewAttached("view-"+string(ws), ws)
+	}
 	none := func(context.Context) (map[ids.WorkspaceID]bool, error) { return nil, nil }
 	if err := s.RegisterPages(pages, pagesCensus(), none); err != nil {
 		t.Fatalf("RegisterPages: %v", err)
@@ -81,15 +84,15 @@ func TestTheLoadedPagesAreTheHostsFrames(t *testing.T) {
 		`agentrepl_pages_loaded{reason="unreported",session="keepalive"} 1`,
 	)
 	if strings.Contains(body, PagesLoadedName+`{reason="shown"`) {
-		t.Fatalf("a page Emacs reports but the host does not hold was served:\n%s", body)
+		t.Fatalf("a page Emacs reports whose view has no stream was served:\n%s", body)
 	}
 }
 
-func TestNoPageIsServedBeforeTheHostsFirstCensus(t *testing.T) {
+func TestNoPageIsServedBeforeAnyPageViewAttaches(t *testing.T) {
 	// Arrange
 	s, _ := openSurface(t)
-	pages := pageheld.New(s)
-	pages.Held("a", pageheld.LoadAllocated)
+	pages := pageheld.New(s, dlog.NewTestLogger())
+	pages.Held("a", pageheld.LoadAllocated, pageheld.NoProcess)
 	none := func(context.Context) (map[ids.WorkspaceID]bool, error) { return nil, nil }
 	if err := s.RegisterPages(pages, pagesCensus(), none); err != nil {
 		t.Fatalf("RegisterPages: %v", err)
@@ -100,18 +103,19 @@ func TestNoPageIsServedBeforeTheHostsFirstCensus(t *testing.T) {
 
 	// Assert
 	if strings.Contains(body, PagesLoadedName+"{") {
-		t.Fatalf("a page was served before the host said what it holds:\n%s", body)
+		t.Fatalf("a page was served before its view attached:\n%s", body)
 	}
 }
 
 func TestPagesWhoseSessionsCannotBeReadAreOmittedAndSaidOnce(t *testing.T) {
 	// Arrange
 	s, logs := openSurface(t)
-	pages := pageheld.New(s)
-	pages.Held("p", pageheld.LoadShown)
-	pages.Held("a", pageheld.LoadAllocated)
-	pages.HostAttached("host")
-	pages.HostReported("host", []ids.WorkspaceID{"p", "a"}, false)
+	pages := pageheld.New(s, dlog.NewTestLogger())
+	pages.Held("p", pageheld.LoadShown, pageheld.NoProcess)
+	pages.Held("a", pageheld.LoadAllocated, pageheld.NoProcess)
+	for _, ws := range []ids.WorkspaceID{"p", "a"} {
+		pages.ViewAttached("view-"+string(ws), ws)
+	}
 	failing := func(context.Context) (map[ids.WorkspaceID]bool, error) { return nil, errors.New("state closed") }
 	if err := s.RegisterPages(pages, pagesCensus(), failing); err != nil {
 		t.Fatalf("RegisterPages: %v", err)
@@ -146,13 +150,14 @@ func TestPagesWhoseSessionsCannotBeReadAreOmittedAndSaidOnce(t *testing.T) {
 func TestAScrapeReadsTheSessionRecordsOnceHoweverManyPagesItServes(t *testing.T) {
 	// Arrange
 	s, _ := openSurface(t)
-	pages := pageheld.New(s)
+	pages := pageheld.New(s, dlog.NewTestLogger())
 	served := []ids.WorkspaceID{"a", "p1", "p2", "p3", "n1", "n2"}
 	for _, ws := range served {
-		pages.Held(ws, pageheld.LoadShown)
+		pages.Held(ws, pageheld.LoadShown, pageheld.NoProcess)
 	}
-	pages.HostAttached("host")
-	pages.HostReported("host", served, false)
+	for _, ws := range served {
+		pages.ViewAttached("view-"+string(ws), ws)
+	}
 	var reads int
 	recorded := func(context.Context) (map[ids.WorkspaceID]bool, error) {
 		reads++
@@ -179,10 +184,11 @@ func TestAScrapeReadsTheSessionRecordsOnceHoweverManyPagesItServes(t *testing.T)
 func TestTheSessionRecordsReadHasItsMeasuredBound(t *testing.T) {
 	// Arrange
 	s, _ := openSurface(t)
-	pages := pageheld.New(s)
-	pages.Held("p1", pageheld.LoadShown)
-	pages.HostAttached("host")
-	pages.HostReported("host", []ids.WorkspaceID{"p1"}, false)
+	pages := pageheld.New(s, dlog.NewTestLogger())
+	pages.Held("p1", pageheld.LoadShown, pageheld.NoProcess)
+	for _, ws := range []ids.WorkspaceID{"p1"} {
+		pages.ViewAttached("view-"+string(ws), ws)
+	}
 	var deadline time.Time
 	recorded := func(ctx context.Context) (map[ids.WorkspaceID]bool, error) {
 		deadline, _ = ctx.Deadline()
@@ -204,11 +210,12 @@ func TestTheSessionRecordsReadHasItsMeasuredBound(t *testing.T) {
 func TestAScrapeWhosePagesAllHoldAShimReadsNoSessionRecord(t *testing.T) {
 	// Arrange
 	s, _ := openSurface(t)
-	pages := pageheld.New(s)
-	pages.Held("a", pageheld.LoadAllocated)
-	pages.Held("k", pageheld.LoadSlot)
-	pages.HostAttached("host")
-	pages.HostReported("host", []ids.WorkspaceID{"a", "k"}, false)
+	pages := pageheld.New(s, dlog.NewTestLogger())
+	pages.Held("a", pageheld.LoadAllocated, pageheld.NoProcess)
+	pages.Held("k", pageheld.LoadSlot, pageheld.NoProcess)
+	for _, ws := range []ids.WorkspaceID{"a", "k"} {
+		pages.ViewAttached("view-"+string(ws), ws)
+	}
 	var reads int
 	recorded := func(context.Context) (map[ids.WorkspaceID]bool, error) {
 		reads++
@@ -234,10 +241,10 @@ func TestAScrapeWhosePagesAllHoldAShimReadsNoSessionRecord(t *testing.T) {
 func TestPageLoadsAndUnloadsAreCountedFromZero(t *testing.T) {
 	// Arrange
 	s, _ := openSurface(t)
-	pages := pageheld.New(s)
+	pages := pageheld.New(s, dlog.NewTestLogger())
 
 	// Act
-	pages.Loaded("a", pageheld.LoadShown)
+	pages.Loaded("a", pageheld.LoadShown, pageheld.NoProcess)
 	pages.Unloaded("a", pageheld.UnloadDeallocated)
 	body := scrape(t, s)
 

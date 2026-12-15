@@ -12,7 +12,6 @@ import { RosterColdGateSchema, type RosterColdGate } from "../../../proto/gen/ts
 import { WorkspaceRefSchema } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import { createTicker } from "../../src/clock.js";
 import { DOCKED_CARD_CLASS, DOCK_HEIGHT_PROPERTY } from "../../src/feed/gate-dock.js";
-import { GATE_ANSWERING_EVENT } from "../../src/feed/asks/cold-gate.js";
 import { createAgentReplClient } from "../../src/rpc/client.js";
 import { createWebhostGate, GATE_BAND_PROPERTY, WEBHOST_GATE_ID, type WebhostGate } from "../../src/host/gate.js";
 import { captureLogRecords, forwardedRecords } from "../log-capture.js";
@@ -45,7 +44,6 @@ let el: HTMLElement;
 let gate: WebhostGate;
 let heights: number;
 let resized: (() => void) | null;
-let dismissed: string[];
 let answered: AnswerColdGateRequest[];
 
 beforeEach(() => {
@@ -55,7 +53,6 @@ beforeEach(() => {
   document.body.replaceChildren(el);
   heights = 160;
   resized = null;
-  dismissed = [];
   answered = [];
   const transport = createRouterTransport(({ service }) => {
     service(AgentRepl, {
@@ -83,7 +80,6 @@ beforeEach(() => {
         resized = null;
       };
     },
-    dismissOverlays: (id) => dismissed.push(id),
   });
   // Emacs tells each gated workspace's slot as it hides its input window.
   gate.setSlot("a", 120);
@@ -293,18 +289,6 @@ describe("the webhost's gate", () => {
 
     // Assert
     expect(answered.map((r) => [r.workspace?.id, r.gate?.value])).toEqual([["a", "cold-gate:a:vendor-1"]]);
-  });
-
-  it("closes the shown page's news digest when its gate is answered", () => {
-    // Arrange
-    gate.setGates([rosterGate("a")]);
-    gate.setShown("a");
-
-    // Act
-    drawn()?.dispatchEvent(new CustomEvent(GATE_ANSWERING_EVENT, { bubbles: true }));
-
-    // Assert
-    expect(dismissed).toEqual(["a"]);
   });
 
   it("records a roster gate missing its card as an error and draws nothing", async () => {

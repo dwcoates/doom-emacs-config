@@ -2,6 +2,7 @@ package resourcesclient
 
 import (
 	"errors"
+	"maps"
 	"reflect"
 	"testing"
 	"time"
@@ -58,8 +59,9 @@ func TestWebTranslatesTheReadingOneToOne(t *testing.T) {
 		wantRead bool
 	}{
 		{"before the first reading", &fakeService{snap: &rmv1.SnapshotResponse{}}, WebReading{}, false},
-		{"a reading", &fakeService{snap: &rmv1.SnapshotResponse{WebSampled: true, Web: &rmv1.WebFootprint{AtUnixMicros: at.UnixMicro(), Processes: 3, LargestBytes: 99}}},
-			WebReading{At: at, Processes: 3, LargestBytes: 99}, true},
+		{"a reading", &fakeService{snap: &rmv1.SnapshotResponse{WebSampled: true, Web: &rmv1.WebFootprint{AtUnixMicros: at.UnixMicro(), Processes: 3, LargestBytes: 99,
+			ProcessFootprints: []*rmv1.WebFootprintProcess{{Pid: 41, Bytes: 99}, {Pid: 57, Bytes: 12}}}}},
+			WebReading{At: at, Processes: 3, LargestBytes: 99, Footprints: map[int]int64{41: 99, 57: 12}}, true},
 		{"an unreachable service", &fakeService{err: connect.NewError(connect.CodeUnavailable, errors.New("down"))}, WebReading{}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -67,7 +69,7 @@ func TestWebTranslatesTheReadingOneToOne(t *testing.T) {
 
 			got, read := c.Web().Latest()
 
-			if read != tc.wantRead || !got.At.Equal(tc.want.At) || got.Processes != tc.want.Processes || got.LargestBytes != tc.want.LargestBytes {
+			if read != tc.wantRead || !got.At.Equal(tc.want.At) || got.Processes != tc.want.Processes || got.LargestBytes != tc.want.LargestBytes || !maps.Equal(got.Footprints, tc.want.Footprints) {
 				t.Fatalf("Latest = (%+v, %v), want (%+v, %v)", got, read, tc.want, tc.wantRead)
 			}
 		})

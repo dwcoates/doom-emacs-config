@@ -10,14 +10,13 @@
 // agentrepl_page_unloads_total) and the sidebar's count of loaded pages learn
 // why each page was loaded and what Emacs asked the web view to hold.
 //
-// THE WEB HOST'S FRAMES ARE THE TRUTH OF WHICH PAGES ARE HELD. Emacs records a
-// page held before the host has it (a call made while no host stands waits for
-// the host's replay, and a host reload retires every frame until it), and a
-// host call that failed leaves the host short of what Emacs asked. So the
-// counts read the frames the web host's census names (webapp/src/host/
-// load-census.ts, `webhost.census` `frames`), each labelled with the reason
-// this report gave, and the daemon records any disagreement between the two
-// that stands (daemon/internal/pageheld).
+// THE PAGE VIEWS THAT REGISTERED ARE THE TRUTH OF WHICH PAGES ARE HELD. Each
+// workspace page is a web view of its own, and its document opens a WatchPage
+// stream naming its workspace (WatchPageRequest.workspace_page). Emacs records
+// a page held before its document has attached, and a view whose load failed
+// never attaches. So the counts read the page documents whose streams stand,
+// each labelled with the reason this report gave, and the daemon records any
+// disagreement between the two that stands (daemon/internal/pageheld).
 //
 // THE STATE IS SCOPED TO THE WORKSPACE'S HOST STREAM. The daemon holds what
 // this report says only while a WatchHostWorkspace stream of the workspace
@@ -76,6 +75,10 @@ message ReportPageStateRequest {
 message ReportPageStateLoaded {
   // Why the page was loaded.
   ReportPageStateLoadReason reason = 1;
+  // The page view's web content process, when the view already runs one.
+  // UNSET when WebKit has not started its process yet: Emacs then restates
+  // the page `held` with the process as soon as it has one.
+  optional PageWebProcess web_process = 2;
 }
 
 // An unload that just happened.
@@ -88,6 +91,26 @@ message ReportPageStateUnloaded {
 message ReportPageStateHeld {
   // Why the page the web view holds was loaded: the reason of its last load.
   ReportPageStateLoadReason reason = 1;
+  // The page view's web content process now. UNSET while WebKit has not
+  // started one. Emacs restates `held` whenever the view's process changes (its
+  // first process, or a new one after WebKit relaunched a crashed or killed
+  // one), so the daemon's record of it is never older than the last change.
+  optional PageWebProcess web_process = 2;
+}
+
+// THE WEB CONTENT PROCESS A WORKSPACE'S PAGE VIEW RUNS IN. Each workspace page
+// is its own web view, and each web view its own WebKit web content process,
+// so a process holds exactly one page. The daemon joins it with the Resource
+// Manager's per-process footprints (resourcemanager.v1.WebFootprintProcess) to
+// name the page each process holds, and the stall beat states the beating
+// page's own footprint (daemon/internal/stallbeat). The pid stands only while
+// the page's report stands: an `unloaded` or `not_held` report, or the end of
+// the workspace's last host stream, forgets it with the page.
+message PageWebProcess {
+  // The process id WebKit reports for the view (NS: the view's
+  // `_webProcessIdentifier`). Always nonzero: a view with no process yet
+  // sends no PageWebProcess.
+  uint32 pid = 1;
 }
 
 // A restatement that the web view holds no page for the workspace.

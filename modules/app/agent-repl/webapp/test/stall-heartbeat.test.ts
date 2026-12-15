@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-// The stall probe's worker heartbeat. See src/host/stall-heartbeat.ts.
+// The stall probe's worker heartbeat. See src/stall-heartbeat.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { workerHeartbeat } from "../../src/host/stall-heartbeat.js";
+import { workerHeartbeat } from "../src/stall-heartbeat.js";
 
 class FakeWorker {
   static last: FakeWorker | null = null;

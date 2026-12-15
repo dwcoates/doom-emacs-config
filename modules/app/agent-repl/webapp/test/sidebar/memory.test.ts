@@ -33,7 +33,7 @@ import {
 } from "../../src/sidebar/memory.js";
 import type { SidebarContext } from "../../src/sidebar/context.js";
 import { createDropdowns } from "../../src/sidebar/dropdowns.js";
-import { recordingPopupMirror } from "../host/popup-channel.js";
+import { recordingPopupMirror } from "../host/popup-transport.js";
 import { appContext, fakeTicker } from "./harness.js";
 
 const MIB = 1024 * 1024;

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
+import { workerHeartbeat } from "../src/stall-heartbeat.js";
 import { installJsdomCapabilities } from "./jsdom-capabilities.js";
 
 describe("the jsdom capabilities", () => {
@@ -13,6 +14,20 @@ describe("the jsdom capabilities", () => {
 
     // Assert
     expect(present()).toBe(true);
+  });
+
+  it("installs a Worker that never beats, so a page's stall heartbeat can start", () => {
+    // Arrange
+    installJsdomCapabilities();
+
+    // Act
+    const stop = workerHeartbeat(250, () => {
+      throw new Error("the stub worker beat");
+    });
+    stop();
+
+    // Assert
+    expect(typeof stop).toBe("function");
   });
 
   it("answers a navigation timing entry, which jsdom never records", () => {

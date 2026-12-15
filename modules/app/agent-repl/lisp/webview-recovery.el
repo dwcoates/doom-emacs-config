@@ -4,20 +4,20 @@
 
 ;; SLOTS ARE MADE AHEAD OF THE LOOK.  Every eligible workspace gets its
 ;; webview slot the moment it is buildable -- on the link-up, on every roster
-;; push, when its tab is created -- and its page in the host web view
-;; (webhost.el) only when the page is wanted: on screen, or working
+;; push, when its tab is created -- and its page, a web view of its own
+;; (webhost.el), only when the page is wanted: on screen, or working
 ;; (page-unload.el, owner ruling 2026-10-29).  Any other slot's page loads at
-;; its show.  A slot is a buffer and a page is one call to the host, so every
+;; its show.  A slot is a buffer and a page is one view to make, so every
 ;; owed slot is made in one immediate pass; nothing is staggered or queued.
 ;;
-;; THE HOST IS MADE REGARDLESS OF FOCUS (owner ruling, 2026-10-12): a page
+;; A PAGE IS MADE REGARDLESS OF FOCUS (owner ruling, 2026-10-12): a page
 ;; is loaded when its workspace is asked open, whether or not Emacs is the
 ;; focused app.  A WITHHELD workspace (backlogged, or in a collapsed repository
 ;; section) is owed no page: it runs nothing (open-tabs.el).
 
 ;; THE STALE-WEBVIEW SWEEP IS GONE, and so is every script it drove.  A
 ;; rebuilt webapp reaches every page through the daemon's own
-;; `reload_webapp' push (frontend.el reloads the host), and a daemon handover
+;; `reload_webapp' push (frontend.el reloads the views), and a daemon handover
 ;; re-points a page as a side effect.
 
 ;;; Code:

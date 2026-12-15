@@ -227,7 +227,7 @@ the load landed last, so the daemon counted a page no web view held."
 (ert-deftest agent-repl-test-pr-a-deferred-page-is-restated-not-held ()
   "A page a host reload deferred is held here, not by the host: it restates not-held.
 2026-11-27: every handover restated a dozen deferred pages held against a
-census of a few frames (daemon.server.host_frames cause=emacs_only)."
+census of a few frames (daemon.pageheld.views cause=emacs_only)."
   (agent-repl-test-pr--with
     ;; Arrange
     (push '("alpha" . slot) agent-repl-test-pr--pages)
@@ -272,5 +272,35 @@ host stream's open handler.  The web host's own table answers here, unstubbed."
       ;; Assert
       (should (equal sent '(("alpha" (:arm :held :value :held-before-reasons)))))
       (should-not errors))))
+
+;;;; ---- The page view's process ----
+
+(ert-deftest agent-repl-test-pr-a-load-names-its-view-s-process-once-known ()
+  "A load whose view already has a process names its pid."
+  (agent-repl-test-pr--with
+    (cl-letf (((symbol-function 'agent-repl-webhost-page-pid) (lambda (_ws) 4242)))
+      ;; Act
+      (agent-repl-page-report-loaded "alpha" 'shown))
+    ;; Assert
+    (should (equal agent-repl-test-pr--sent '(("alpha" (:arm :loaded :value :shown :pid 4242)))))))
+
+(ert-deftest agent-repl-test-pr-a-held-page-is-restated-with-its-view-s-process ()
+  "A held page's restatement names its view's pid."
+  (agent-repl-test-pr--with
+    (push '("alpha" . slot) agent-repl-test-pr--pages)
+    (cl-letf (((symbol-function 'agent-repl-webhost-page-pid) (lambda (_ws) 4242)))
+      ;; Act
+      (agent-repl-page-report-restate "alpha"))
+    ;; Assert
+    (should (equal (car agent-repl-test-pr--sent) '("alpha" (:arm :held :value :slot :pid 4242))))))
+
+(ert-deftest agent-repl-test-pr-a-page-not-held-names-no-process ()
+  "A page restated not held carries no pid, whatever was last read."
+  (agent-repl-test-pr--with
+    (cl-letf (((symbol-function 'agent-repl-webhost-page-pid) (lambda (_ws) 4242)))
+      ;; Act
+      (agent-repl-page-report-restate "alpha"))
+    ;; Assert
+    (should (equal (car agent-repl-test-pr--sent) '("alpha" (:arm :not-held :value nil))))))
 
 ;;; test-page-report.el ends here

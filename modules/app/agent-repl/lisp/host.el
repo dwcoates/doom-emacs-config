@@ -2031,7 +2031,7 @@ so a reconnect never switches."
 A cold-gated workspace\='s page is held back when the user switches to it
 \(`agent-repl-page-unload-note-shown'), and the webhost draws a load
 button where it would be; the daemon relays the click on WS\='s own host
-stream (LoadPageInEditor), because Emacs owns which pages the host holds.
+stream (LoadPageInEditor), because Emacs owns which pages are held.
 An event, never replayed, so a reconnect never loads a page."
   (agent-repl--info ws "elisp.host.load-page-requested ws={ws}" :ws ws)
   (agent-repl-page-unload-load-requested ws))
@@ -2899,8 +2899,8 @@ so it is recorded and dropped."
   "Reload WS's page against the SAME daemon; VALUE is the arm `(:webapp-build)'.
 No address rides the arm, because the daemon is not changing.  A combined
 daemon+webapp rollout never sends it — the handover's fresh attach pulls
-the new assets by itself.  A deploy names the build it brings, and every
-page lives in the one host web view, so the host reloads once per build;
+the new assets by itself.  A deploy names the build it brings, and the
+webapp reloads in every view once per build (webhost.el);
 a restart names none and reloads WS's page alone
 \(`agent-repl-frontend-reload-webapp')."
   (let ((build (plist-get value :webapp-build)))

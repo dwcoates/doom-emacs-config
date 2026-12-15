@@ -1565,22 +1565,33 @@ Emacs's report that it is about to unload the workspace's page on purpose."
      message-name
      (list (cons (nth 1 arm) (agent-repl-wire--encode-empty (nth 2 arm) nil))))))
 
+(defun agent-repl-wire-encode-page-web-process (pid)
+  "Encode PID, a page view's web content process id, as `PageWebProcess'.
+A pid that is not a positive integer is a caller defect and signals."
+  (unless (and (integerp pid) (> pid 0))
+    (agent-repl-wire--fail "PageWebProcess" 'pid (format "expected a positive integer, got %S" pid)))
+  (agent-repl-wire--encoded "PageWebProcess" (list (cons 'pid pid))))
+
 (defun agent-repl-wire-encode-report-page-state-request-report (value)
   "Encode `ReportPageStateRequest''s oneof `report' VALUE.
-VALUE is `(:arm ARM :value REASON)': ARM `:loaded' or `:held' with REASON
-a load reason (`:shown', `:allocated', `:slot', `:load-requested', `:ungated',
-`:held-before-reasons' for `:held' only),
+VALUE is `(:arm ARM :value REASON [:pid PID])': ARM `:loaded' or `:held'
+with REASON a load reason (`:shown', `:allocated', `:slot',
+`:load-requested', `:ungated', `:held-before-reasons' for `:held' only)
+and PID the page view's web content process when it has one,
 `:unloaded' with REASON an unload reason (`:deallocated', `:detached',
 `:released'), or `:not-held' with REASON nil."
-  (let ((load (lambda (message)
-                (lambda (reason)
-                  (agent-repl-wire--encoded
-                   message
-                   (list (cons 'reason (agent-repl-wire--encode-page-reason
-                                        "ReportPageStateLoadReason"
-                                        agent-repl-wire--page-load-reasons reason))))))))
+  (let* ((pid (plist-get value :pid))
+         (load (lambda (message)
+                 (lambda (reason)
+                   (agent-repl-wire--encoded
+                    message
+                    (append
+                     (list (cons 'reason (agent-repl-wire--encode-page-reason
+                                          "ReportPageStateLoadReason"
+                                          agent-repl-wire--page-load-reasons reason)))
+                     (and pid (list (cons 'webProcess (agent-repl-wire-encode-page-web-process pid))))))))))
     (agent-repl-wire--encode-oneof
-     "ReportPageStateRequest" 'report value
+     "ReportPageStateRequest" 'report (list :arm (plist-get value :arm) :value (plist-get value :value))
      `((:loaded loaded ,(funcall load "ReportPageStateLoaded"))
        (:held held ,(funcall load "ReportPageStateHeld"))
        (:unloaded unloaded

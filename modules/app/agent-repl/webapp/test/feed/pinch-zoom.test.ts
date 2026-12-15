@@ -39,7 +39,6 @@ function arrange(took = true) {
   const scale = createFeedTextScale({
     doc: document,
     presence: { embedded: false, shown: () => true, onChange: () => () => undefined },
-    turns: { request: () => undefined },
     now: () => 0,
   });
   scale.apply(1);
@@ -273,8 +272,7 @@ describe("installPinchZoom: what a pinch cannot do", () => {
     const scale = createFeedTextScale({
       doc: document,
       presence: { embedded: false, shown: () => true, onChange: () => () => undefined },
-      turns: { request: () => undefined },
-      now: () => 0,
+        now: () => 0,
     });
     scale.apply(1);
     const set = vi.fn(async () => true);

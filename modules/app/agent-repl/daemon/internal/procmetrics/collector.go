@@ -46,6 +46,10 @@ type Deps struct {
 type HostProcesses struct {
 	Daemon int
 	Emacs  int
+	// Pages names the workspace whose page each web content process holds,
+	// by pid: every page view Emacs reported a process for. Nil when the
+	// daemon did not answer.
+	Pages map[int]string
 }
 
 // DaemonPeer answers the daemon's HostProcesses. An unreachable daemon is answered

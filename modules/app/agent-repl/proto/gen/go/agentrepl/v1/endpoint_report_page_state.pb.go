@@ -10,14 +10,13 @@
 // agentrepl_page_unloads_total) and the sidebar's count of loaded pages learn
 // why each page was loaded and what Emacs asked the web view to hold.
 //
-// THE WEB HOST'S FRAMES ARE THE TRUTH OF WHICH PAGES ARE HELD. Emacs records a
-// page held before the host has it (a call made while no host stands waits for
-// the host's replay, and a host reload retires every frame until it), and a
-// host call that failed leaves the host short of what Emacs asked. So the
-// counts read the frames the web host's census names (webapp/src/host/
-// load-census.ts, `webhost.census` `frames`), each labelled with the reason
-// this report gave, and the daemon records any disagreement between the two
-// that stands (daemon/internal/pageheld).
+// THE PAGE VIEWS THAT REGISTERED ARE THE TRUTH OF WHICH PAGES ARE HELD. Each
+// workspace page is a web view of its own, and its document opens a WatchPage
+// stream naming its workspace (WatchPageRequest.workspace_page). Emacs records
+// a page held before its document has attached, and a view whose load failed
+// never attaches. So the counts read the page documents whose streams stand,
+// each labelled with the reason this report gave, and the daemon records any
+// disagreement between the two that stands (daemon/internal/pageheld).
 //
 // THE STATE IS SCOPED TO THE WORKSPACE'S HOST STREAM. The daemon holds what
 // this report says only while a WatchHostWorkspace stream of the workspace
@@ -205,7 +204,11 @@ func (*ReportPageStateRequest_NotHeld) isReportPageStateRequest_Report() {}
 type ReportPageStateLoaded struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Why the page was loaded.
-	Reason        *ReportPageStateLoadReason `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
+	Reason *ReportPageStateLoadReason `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The page view's web content process, when the view already runs one.
+	// UNSET when WebKit has not started its process yet: Emacs then restates
+	// the page `held` with the process as soon as it has one.
+	WebProcess    *PageWebProcess `protobuf:"bytes,2,opt,name=web_process,json=webProcess,proto3,oneof" json:"web_process,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -243,6 +246,13 @@ func (*ReportPageStateLoaded) Descriptor() ([]byte, []int) {
 func (x *ReportPageStateLoaded) GetReason() *ReportPageStateLoadReason {
 	if x != nil {
 		return x.Reason
+	}
+	return nil
+}
+
+func (x *ReportPageStateLoaded) GetWebProcess() *PageWebProcess {
+	if x != nil {
+		return x.WebProcess
 	}
 	return nil
 }
@@ -297,7 +307,12 @@ func (x *ReportPageStateUnloaded) GetReason() *ReportPageStateUnloadReason {
 type ReportPageStateHeld struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Why the page the web view holds was loaded: the reason of its last load.
-	Reason        *ReportPageStateLoadReason `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
+	Reason *ReportPageStateLoadReason `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The page view's web content process now. UNSET while WebKit has not
+	// started one. Emacs restates `held` whenever the view's process changes (its
+	// first process, or a new one after WebKit relaunched a crashed or killed
+	// one), so the daemon's record of it is never older than the last change.
+	WebProcess    *PageWebProcess `protobuf:"bytes,2,opt,name=web_process,json=webProcess,proto3,oneof" json:"web_process,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -339,6 +354,68 @@ func (x *ReportPageStateHeld) GetReason() *ReportPageStateLoadReason {
 	return nil
 }
 
+func (x *ReportPageStateHeld) GetWebProcess() *PageWebProcess {
+	if x != nil {
+		return x.WebProcess
+	}
+	return nil
+}
+
+// THE WEB CONTENT PROCESS A WORKSPACE'S PAGE VIEW RUNS IN. Each workspace page
+// is its own web view, and each web view its own WebKit web content process,
+// so a process holds exactly one page. The daemon joins it with the Resource
+// Manager's per-process footprints (resourcemanager.v1.WebFootprintProcess) to
+// name the page each process holds, and the stall beat states the beating
+// page's own footprint (daemon/internal/stallbeat). The pid stands only while
+// the page's report stands: an `unloaded` or `not_held` report, or the end of
+// the workspace's last host stream, forgets it with the page.
+type PageWebProcess struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The process id WebKit reports for the view (NS: the view's
+	// `_webProcessIdentifier`). Always nonzero: a view with no process yet
+	// sends no PageWebProcess.
+	Pid           uint32 `protobuf:"varint,1,opt,name=pid,proto3" json:"pid,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PageWebProcess) Reset() {
+	*x = PageWebProcess{}
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PageWebProcess) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PageWebProcess) ProtoMessage() {}
+
+func (x *PageWebProcess) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PageWebProcess.ProtoReflect.Descriptor instead.
+func (*PageWebProcess) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *PageWebProcess) GetPid() uint32 {
+	if x != nil {
+		return x.Pid
+	}
+	return 0
+}
+
 // A restatement that the web view holds no page for the workspace.
 type ReportPageStateNotHeld struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -348,7 +425,7 @@ type ReportPageStateNotHeld struct {
 
 func (x *ReportPageStateNotHeld) Reset() {
 	*x = ReportPageStateNotHeld{}
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[4]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -360,7 +437,7 @@ func (x *ReportPageStateNotHeld) String() string {
 func (*ReportPageStateNotHeld) ProtoMessage() {}
 
 func (x *ReportPageStateNotHeld) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[4]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -373,7 +450,7 @@ func (x *ReportPageStateNotHeld) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPageStateNotHeld.ProtoReflect.Descriptor instead.
 func (*ReportPageStateNotHeld) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{4}
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{5}
 }
 
 // Why a page was loaded: the moment page-unload.el's one load path took. The
@@ -400,7 +477,7 @@ type ReportPageStateLoadReason struct {
 
 func (x *ReportPageStateLoadReason) Reset() {
 	*x = ReportPageStateLoadReason{}
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -412,7 +489,7 @@ func (x *ReportPageStateLoadReason) String() string {
 func (*ReportPageStateLoadReason) ProtoMessage() {}
 
 func (x *ReportPageStateLoadReason) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -425,7 +502,7 @@ func (x *ReportPageStateLoadReason) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPageStateLoadReason.ProtoReflect.Descriptor instead.
 func (*ReportPageStateLoadReason) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{5}
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ReportPageStateLoadReason) GetReason() isReportPageStateLoadReason_Reason {
@@ -549,7 +626,7 @@ type ReportPageStateLoadShown struct {
 
 func (x *ReportPageStateLoadShown) Reset() {
 	*x = ReportPageStateLoadShown{}
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -561,7 +638,7 @@ func (x *ReportPageStateLoadShown) String() string {
 func (*ReportPageStateLoadShown) ProtoMessage() {}
 
 func (x *ReportPageStateLoadShown) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -574,7 +651,7 @@ func (x *ReportPageStateLoadShown) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPageStateLoadShown.ProtoReflect.Descriptor instead.
 func (*ReportPageStateLoadShown) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{6}
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{7}
 }
 
 // The slot was made while the page was wanted.
@@ -586,7 +663,7 @@ type ReportPageStateLoadSlot struct {
 
 func (x *ReportPageStateLoadSlot) Reset() {
 	*x = ReportPageStateLoadSlot{}
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -598,7 +675,7 @@ func (x *ReportPageStateLoadSlot) String() string {
 func (*ReportPageStateLoadSlot) ProtoMessage() {}
 
 func (x *ReportPageStateLoadSlot) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -611,7 +688,7 @@ func (x *ReportPageStateLoadSlot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPageStateLoadSlot.ProtoReflect.Descriptor instead.
 func (*ReportPageStateLoadSlot) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{7}
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{8}
 }
 
 // The user asked for the held-back page.
@@ -623,7 +700,7 @@ type ReportPageStateLoadRequested struct {
 
 func (x *ReportPageStateLoadRequested) Reset() {
 	*x = ReportPageStateLoadRequested{}
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -635,7 +712,7 @@ func (x *ReportPageStateLoadRequested) String() string {
 func (*ReportPageStateLoadRequested) ProtoMessage() {}
 
 func (x *ReportPageStateLoadRequested) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -648,7 +725,7 @@ func (x *ReportPageStateLoadRequested) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPageStateLoadRequested.ProtoReflect.Descriptor instead.
 func (*ReportPageStateLoadRequested) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{8}
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{9}
 }
 
 // The gate holding the page back ended.
@@ -660,7 +737,7 @@ type ReportPageStateLoadUngated struct {
 
 func (x *ReportPageStateLoadUngated) Reset() {
 	*x = ReportPageStateLoadUngated{}
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -672,7 +749,7 @@ func (x *ReportPageStateLoadUngated) String() string {
 func (*ReportPageStateLoadUngated) ProtoMessage() {}
 
 func (x *ReportPageStateLoadUngated) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -685,7 +762,7 @@ func (x *ReportPageStateLoadUngated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPageStateLoadUngated.ProtoReflect.Descriptor instead.
 func (*ReportPageStateLoadUngated) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{9}
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{10}
 }
 
 // The page predates the recorded reasons, and no rule explains it now.
@@ -697,7 +774,7 @@ type ReportPageStateLoadHeldBeforeReasons struct {
 
 func (x *ReportPageStateLoadHeldBeforeReasons) Reset() {
 	*x = ReportPageStateLoadHeldBeforeReasons{}
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -709,7 +786,7 @@ func (x *ReportPageStateLoadHeldBeforeReasons) String() string {
 func (*ReportPageStateLoadHeldBeforeReasons) ProtoMessage() {}
 
 func (x *ReportPageStateLoadHeldBeforeReasons) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -722,7 +799,7 @@ func (x *ReportPageStateLoadHeldBeforeReasons) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use ReportPageStateLoadHeldBeforeReasons.ProtoReflect.Descriptor instead.
 func (*ReportPageStateLoadHeldBeforeReasons) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{10}
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{11}
 }
 
 // The daemon's page verdict wanted the page.
@@ -734,7 +811,7 @@ type ReportPageStateLoadAllocated struct {
 
 func (x *ReportPageStateLoadAllocated) Reset() {
 	*x = ReportPageStateLoadAllocated{}
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -746,7 +823,7 @@ func (x *ReportPageStateLoadAllocated) String() string {
 func (*ReportPageStateLoadAllocated) ProtoMessage() {}
 
 func (x *ReportPageStateLoadAllocated) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -759,7 +836,7 @@ func (x *ReportPageStateLoadAllocated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPageStateLoadAllocated.ProtoReflect.Descriptor instead.
 func (*ReportPageStateLoadAllocated) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{11}
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{12}
 }
 
 // Why a page was dropped. The set arm IS the reason; its arm name is the
@@ -782,7 +859,7 @@ type ReportPageStateUnloadReason struct {
 
 func (x *ReportPageStateUnloadReason) Reset() {
 	*x = ReportPageStateUnloadReason{}
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[12]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -794,7 +871,7 @@ func (x *ReportPageStateUnloadReason) String() string {
 func (*ReportPageStateUnloadReason) ProtoMessage() {}
 
 func (x *ReportPageStateUnloadReason) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[12]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -807,7 +884,7 @@ func (x *ReportPageStateUnloadReason) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPageStateUnloadReason.ProtoReflect.Descriptor instead.
 func (*ReportPageStateUnloadReason) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{12}
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ReportPageStateUnloadReason) GetReason() isReportPageStateUnloadReason_Reason {
@@ -881,7 +958,7 @@ type ReportPageStateUnloadDetached struct {
 
 func (x *ReportPageStateUnloadDetached) Reset() {
 	*x = ReportPageStateUnloadDetached{}
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[13]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -893,7 +970,7 @@ func (x *ReportPageStateUnloadDetached) String() string {
 func (*ReportPageStateUnloadDetached) ProtoMessage() {}
 
 func (x *ReportPageStateUnloadDetached) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[13]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -906,7 +983,7 @@ func (x *ReportPageStateUnloadDetached) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPageStateUnloadDetached.ProtoReflect.Descriptor instead.
 func (*ReportPageStateUnloadDetached) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{13}
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{14}
 }
 
 // The workspace was released from the editor.
@@ -918,7 +995,7 @@ type ReportPageStateUnloadReleased struct {
 
 func (x *ReportPageStateUnloadReleased) Reset() {
 	*x = ReportPageStateUnloadReleased{}
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -930,7 +1007,7 @@ func (x *ReportPageStateUnloadReleased) String() string {
 func (*ReportPageStateUnloadReleased) ProtoMessage() {}
 
 func (x *ReportPageStateUnloadReleased) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -943,7 +1020,7 @@ func (x *ReportPageStateUnloadReleased) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPageStateUnloadReleased.ProtoReflect.Descriptor instead.
 func (*ReportPageStateUnloadReleased) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{14}
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{15}
 }
 
 // The daemon's page verdict let the page go off screen.
@@ -955,7 +1032,7 @@ type ReportPageStateUnloadDeallocated struct {
 
 func (x *ReportPageStateUnloadDeallocated) Reset() {
 	*x = ReportPageStateUnloadDeallocated{}
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[15]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -967,7 +1044,7 @@ func (x *ReportPageStateUnloadDeallocated) String() string {
 func (*ReportPageStateUnloadDeallocated) ProtoMessage() {}
 
 func (x *ReportPageStateUnloadDeallocated) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[15]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -980,7 +1057,7 @@ func (x *ReportPageStateUnloadDeallocated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPageStateUnloadDeallocated.ProtoReflect.Descriptor instead.
 func (*ReportPageStateUnloadDeallocated) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{15}
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{16}
 }
 
 // THE ARM IS THE OUTCOME.
@@ -997,7 +1074,7 @@ type ReportPageStateResponse struct {
 
 func (x *ReportPageStateResponse) Reset() {
 	*x = ReportPageStateResponse{}
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[16]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1009,7 +1086,7 @@ func (x *ReportPageStateResponse) String() string {
 func (*ReportPageStateResponse) ProtoMessage() {}
 
 func (x *ReportPageStateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[16]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1022,7 +1099,7 @@ func (x *ReportPageStateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPageStateResponse.ProtoReflect.Descriptor instead.
 func (*ReportPageStateResponse) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{16}
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ReportPageStateResponse) GetResult() isReportPageStateResponse_Result {
@@ -1075,7 +1152,7 @@ type ReportPageStateSuccess struct {
 
 func (x *ReportPageStateSuccess) Reset() {
 	*x = ReportPageStateSuccess{}
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[17]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1087,7 +1164,7 @@ func (x *ReportPageStateSuccess) String() string {
 func (*ReportPageStateSuccess) ProtoMessage() {}
 
 func (x *ReportPageStateSuccess) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[17]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1100,7 +1177,7 @@ func (x *ReportPageStateSuccess) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPageStateSuccess.ProtoReflect.Descriptor instead.
 func (*ReportPageStateSuccess) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{17}
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{18}
 }
 
 // Arms derived from the daemon's refusal sites, exactly
@@ -1122,7 +1199,7 @@ type ReportPageStateError struct {
 
 func (x *ReportPageStateError) Reset() {
 	*x = ReportPageStateError{}
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1134,7 +1211,7 @@ func (x *ReportPageStateError) String() string {
 func (*ReportPageStateError) ProtoMessage() {}
 
 func (x *ReportPageStateError) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1147,7 +1224,7 @@ func (x *ReportPageStateError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPageStateError.ProtoReflect.Descriptor instead.
 func (*ReportPageStateError) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{18}
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ReportPageStateError) GetCause() isReportPageStateError_Cause {
@@ -1234,7 +1311,7 @@ type ReportPageStateUnknownWorkspace struct {
 
 func (x *ReportPageStateUnknownWorkspace) Reset() {
 	*x = ReportPageStateUnknownWorkspace{}
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1246,7 +1323,7 @@ func (x *ReportPageStateUnknownWorkspace) String() string {
 func (*ReportPageStateUnknownWorkspace) ProtoMessage() {}
 
 func (x *ReportPageStateUnknownWorkspace) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1259,7 +1336,7 @@ func (x *ReportPageStateUnknownWorkspace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPageStateUnknownWorkspace.ProtoReflect.Descriptor instead.
 func (*ReportPageStateUnknownWorkspace) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{19}
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{20}
 }
 
 // The echoed dir disagrees with the registry's.
@@ -1273,7 +1350,7 @@ type ReportPageStateWorkspaceRefMismatch struct {
 
 func (x *ReportPageStateWorkspaceRefMismatch) Reset() {
 	*x = ReportPageStateWorkspaceRefMismatch{}
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[20]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1285,7 +1362,7 @@ func (x *ReportPageStateWorkspaceRefMismatch) String() string {
 func (*ReportPageStateWorkspaceRefMismatch) ProtoMessage() {}
 
 func (x *ReportPageStateWorkspaceRefMismatch) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[20]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1298,7 +1375,7 @@ func (x *ReportPageStateWorkspaceRefMismatch) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use ReportPageStateWorkspaceRefMismatch.ProtoReflect.Descriptor instead.
 func (*ReportPageStateWorkspaceRefMismatch) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{20}
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ReportPageStateWorkspaceRefMismatch) GetRegistryDir() string {
@@ -1319,7 +1396,7 @@ type ReportPageStateTransferringAway struct {
 
 func (x *ReportPageStateTransferringAway) Reset() {
 	*x = ReportPageStateTransferringAway{}
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[21]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1331,7 +1408,7 @@ func (x *ReportPageStateTransferringAway) String() string {
 func (*ReportPageStateTransferringAway) ProtoMessage() {}
 
 func (x *ReportPageStateTransferringAway) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[21]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1344,7 +1421,7 @@ func (x *ReportPageStateTransferringAway) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPageStateTransferringAway.ProtoReflect.Descriptor instead.
 func (*ReportPageStateTransferringAway) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{21}
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ReportPageStateTransferringAway) GetAddress() string {
@@ -1369,7 +1446,7 @@ type ReportPageStateNotYetAdopted struct {
 
 func (x *ReportPageStateNotYetAdopted) Reset() {
 	*x = ReportPageStateNotYetAdopted{}
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[22]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1381,7 +1458,7 @@ func (x *ReportPageStateNotYetAdopted) String() string {
 func (*ReportPageStateNotYetAdopted) ProtoMessage() {}
 
 func (x *ReportPageStateNotYetAdopted) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[22]
+	mi := &file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1394,7 +1471,7 @@ func (x *ReportPageStateNotYetAdopted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPageStateNotYetAdopted.ProtoReflect.Descriptor instead.
 func (*ReportPageStateNotYetAdopted) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{22}
+	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ReportPageStateNotYetAdopted) GetAddress() string {
@@ -1415,13 +1492,21 @@ const file_agentrepl_v1_endpoint_report_page_state_proto_rawDesc = "" +
 	"\bunloaded\x18\x03 \x01(\v2%.agentrepl.v1.ReportPageStateUnloadedH\x00R\bunloaded\x127\n" +
 	"\x04held\x18\x04 \x01(\v2!.agentrepl.v1.ReportPageStateHeldH\x00R\x04held\x12A\n" +
 	"\bnot_held\x18\x05 \x01(\v2$.agentrepl.v1.ReportPageStateNotHeldH\x00R\anotHeldB\b\n" +
-	"\x06report\"X\n" +
+	"\x06report\"\xac\x01\n" +
 	"\x15ReportPageStateLoaded\x12?\n" +
-	"\x06reason\x18\x01 \x01(\v2'.agentrepl.v1.ReportPageStateLoadReasonR\x06reason\"\\\n" +
+	"\x06reason\x18\x01 \x01(\v2'.agentrepl.v1.ReportPageStateLoadReasonR\x06reason\x12B\n" +
+	"\vweb_process\x18\x02 \x01(\v2\x1c.agentrepl.v1.PageWebProcessH\x00R\n" +
+	"webProcess\x88\x01\x01B\x0e\n" +
+	"\f_web_process\"\\\n" +
 	"\x17ReportPageStateUnloaded\x12A\n" +
-	"\x06reason\x18\x01 \x01(\v2).agentrepl.v1.ReportPageStateUnloadReasonR\x06reason\"V\n" +
+	"\x06reason\x18\x01 \x01(\v2).agentrepl.v1.ReportPageStateUnloadReasonR\x06reason\"\xaa\x01\n" +
 	"\x13ReportPageStateHeld\x12?\n" +
-	"\x06reason\x18\x01 \x01(\v2'.agentrepl.v1.ReportPageStateLoadReasonR\x06reason\"\x18\n" +
+	"\x06reason\x18\x01 \x01(\v2'.agentrepl.v1.ReportPageStateLoadReasonR\x06reason\x12B\n" +
+	"\vweb_process\x18\x02 \x01(\v2\x1c.agentrepl.v1.PageWebProcessH\x00R\n" +
+	"webProcess\x88\x01\x01B\x0e\n" +
+	"\f_web_process\"\"\n" +
+	"\x0ePageWebProcess\x12\x10\n" +
+	"\x03pid\x18\x01 \x01(\rR\x03pid\"\x18\n" +
 	"\x16ReportPageStateNotHeld\"\xfc\x03\n" +
 	"\x19ReportPageStateLoadReason\x12>\n" +
 	"\x05shown\x18\x01 \x01(\v2&.agentrepl.v1.ReportPageStateLoadShownH\x00R\x05shown\x12;\n" +
@@ -1478,62 +1563,65 @@ func file_agentrepl_v1_endpoint_report_page_state_proto_rawDescGZIP() []byte {
 	return file_agentrepl_v1_endpoint_report_page_state_proto_rawDescData
 }
 
-var file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_agentrepl_v1_endpoint_report_page_state_proto_goTypes = []any{
 	(*ReportPageStateRequest)(nil),               // 0: agentrepl.v1.ReportPageStateRequest
 	(*ReportPageStateLoaded)(nil),                // 1: agentrepl.v1.ReportPageStateLoaded
 	(*ReportPageStateUnloaded)(nil),              // 2: agentrepl.v1.ReportPageStateUnloaded
 	(*ReportPageStateHeld)(nil),                  // 3: agentrepl.v1.ReportPageStateHeld
-	(*ReportPageStateNotHeld)(nil),               // 4: agentrepl.v1.ReportPageStateNotHeld
-	(*ReportPageStateLoadReason)(nil),            // 5: agentrepl.v1.ReportPageStateLoadReason
-	(*ReportPageStateLoadShown)(nil),             // 6: agentrepl.v1.ReportPageStateLoadShown
-	(*ReportPageStateLoadSlot)(nil),              // 7: agentrepl.v1.ReportPageStateLoadSlot
-	(*ReportPageStateLoadRequested)(nil),         // 8: agentrepl.v1.ReportPageStateLoadRequested
-	(*ReportPageStateLoadUngated)(nil),           // 9: agentrepl.v1.ReportPageStateLoadUngated
-	(*ReportPageStateLoadHeldBeforeReasons)(nil), // 10: agentrepl.v1.ReportPageStateLoadHeldBeforeReasons
-	(*ReportPageStateLoadAllocated)(nil),         // 11: agentrepl.v1.ReportPageStateLoadAllocated
-	(*ReportPageStateUnloadReason)(nil),          // 12: agentrepl.v1.ReportPageStateUnloadReason
-	(*ReportPageStateUnloadDetached)(nil),        // 13: agentrepl.v1.ReportPageStateUnloadDetached
-	(*ReportPageStateUnloadReleased)(nil),        // 14: agentrepl.v1.ReportPageStateUnloadReleased
-	(*ReportPageStateUnloadDeallocated)(nil),     // 15: agentrepl.v1.ReportPageStateUnloadDeallocated
-	(*ReportPageStateResponse)(nil),              // 16: agentrepl.v1.ReportPageStateResponse
-	(*ReportPageStateSuccess)(nil),               // 17: agentrepl.v1.ReportPageStateSuccess
-	(*ReportPageStateError)(nil),                 // 18: agentrepl.v1.ReportPageStateError
-	(*ReportPageStateUnknownWorkspace)(nil),      // 19: agentrepl.v1.ReportPageStateUnknownWorkspace
-	(*ReportPageStateWorkspaceRefMismatch)(nil),  // 20: agentrepl.v1.ReportPageStateWorkspaceRefMismatch
-	(*ReportPageStateTransferringAway)(nil),      // 21: agentrepl.v1.ReportPageStateTransferringAway
-	(*ReportPageStateNotYetAdopted)(nil),         // 22: agentrepl.v1.ReportPageStateNotYetAdopted
-	(*v1.WorkspaceRef)(nil),                      // 23: workspace.v1.WorkspaceRef
+	(*PageWebProcess)(nil),                       // 4: agentrepl.v1.PageWebProcess
+	(*ReportPageStateNotHeld)(nil),               // 5: agentrepl.v1.ReportPageStateNotHeld
+	(*ReportPageStateLoadReason)(nil),            // 6: agentrepl.v1.ReportPageStateLoadReason
+	(*ReportPageStateLoadShown)(nil),             // 7: agentrepl.v1.ReportPageStateLoadShown
+	(*ReportPageStateLoadSlot)(nil),              // 8: agentrepl.v1.ReportPageStateLoadSlot
+	(*ReportPageStateLoadRequested)(nil),         // 9: agentrepl.v1.ReportPageStateLoadRequested
+	(*ReportPageStateLoadUngated)(nil),           // 10: agentrepl.v1.ReportPageStateLoadUngated
+	(*ReportPageStateLoadHeldBeforeReasons)(nil), // 11: agentrepl.v1.ReportPageStateLoadHeldBeforeReasons
+	(*ReportPageStateLoadAllocated)(nil),         // 12: agentrepl.v1.ReportPageStateLoadAllocated
+	(*ReportPageStateUnloadReason)(nil),          // 13: agentrepl.v1.ReportPageStateUnloadReason
+	(*ReportPageStateUnloadDetached)(nil),        // 14: agentrepl.v1.ReportPageStateUnloadDetached
+	(*ReportPageStateUnloadReleased)(nil),        // 15: agentrepl.v1.ReportPageStateUnloadReleased
+	(*ReportPageStateUnloadDeallocated)(nil),     // 16: agentrepl.v1.ReportPageStateUnloadDeallocated
+	(*ReportPageStateResponse)(nil),              // 17: agentrepl.v1.ReportPageStateResponse
+	(*ReportPageStateSuccess)(nil),               // 18: agentrepl.v1.ReportPageStateSuccess
+	(*ReportPageStateError)(nil),                 // 19: agentrepl.v1.ReportPageStateError
+	(*ReportPageStateUnknownWorkspace)(nil),      // 20: agentrepl.v1.ReportPageStateUnknownWorkspace
+	(*ReportPageStateWorkspaceRefMismatch)(nil),  // 21: agentrepl.v1.ReportPageStateWorkspaceRefMismatch
+	(*ReportPageStateTransferringAway)(nil),      // 22: agentrepl.v1.ReportPageStateTransferringAway
+	(*ReportPageStateNotYetAdopted)(nil),         // 23: agentrepl.v1.ReportPageStateNotYetAdopted
+	(*v1.WorkspaceRef)(nil),                      // 24: workspace.v1.WorkspaceRef
 }
 var file_agentrepl_v1_endpoint_report_page_state_proto_depIdxs = []int32{
-	23, // 0: agentrepl.v1.ReportPageStateRequest.workspace:type_name -> workspace.v1.WorkspaceRef
+	24, // 0: agentrepl.v1.ReportPageStateRequest.workspace:type_name -> workspace.v1.WorkspaceRef
 	1,  // 1: agentrepl.v1.ReportPageStateRequest.loaded:type_name -> agentrepl.v1.ReportPageStateLoaded
 	2,  // 2: agentrepl.v1.ReportPageStateRequest.unloaded:type_name -> agentrepl.v1.ReportPageStateUnloaded
 	3,  // 3: agentrepl.v1.ReportPageStateRequest.held:type_name -> agentrepl.v1.ReportPageStateHeld
-	4,  // 4: agentrepl.v1.ReportPageStateRequest.not_held:type_name -> agentrepl.v1.ReportPageStateNotHeld
-	5,  // 5: agentrepl.v1.ReportPageStateLoaded.reason:type_name -> agentrepl.v1.ReportPageStateLoadReason
-	12, // 6: agentrepl.v1.ReportPageStateUnloaded.reason:type_name -> agentrepl.v1.ReportPageStateUnloadReason
-	5,  // 7: agentrepl.v1.ReportPageStateHeld.reason:type_name -> agentrepl.v1.ReportPageStateLoadReason
-	6,  // 8: agentrepl.v1.ReportPageStateLoadReason.shown:type_name -> agentrepl.v1.ReportPageStateLoadShown
-	7,  // 9: agentrepl.v1.ReportPageStateLoadReason.slot:type_name -> agentrepl.v1.ReportPageStateLoadSlot
-	8,  // 10: agentrepl.v1.ReportPageStateLoadReason.load_requested:type_name -> agentrepl.v1.ReportPageStateLoadRequested
-	9,  // 11: agentrepl.v1.ReportPageStateLoadReason.ungated:type_name -> agentrepl.v1.ReportPageStateLoadUngated
-	10, // 12: agentrepl.v1.ReportPageStateLoadReason.held_before_reasons:type_name -> agentrepl.v1.ReportPageStateLoadHeldBeforeReasons
-	11, // 13: agentrepl.v1.ReportPageStateLoadReason.allocated:type_name -> agentrepl.v1.ReportPageStateLoadAllocated
-	13, // 14: agentrepl.v1.ReportPageStateUnloadReason.detached:type_name -> agentrepl.v1.ReportPageStateUnloadDetached
-	14, // 15: agentrepl.v1.ReportPageStateUnloadReason.released:type_name -> agentrepl.v1.ReportPageStateUnloadReleased
-	15, // 16: agentrepl.v1.ReportPageStateUnloadReason.deallocated:type_name -> agentrepl.v1.ReportPageStateUnloadDeallocated
-	17, // 17: agentrepl.v1.ReportPageStateResponse.success:type_name -> agentrepl.v1.ReportPageStateSuccess
-	18, // 18: agentrepl.v1.ReportPageStateResponse.error:type_name -> agentrepl.v1.ReportPageStateError
-	19, // 19: agentrepl.v1.ReportPageStateError.unknown_workspace:type_name -> agentrepl.v1.ReportPageStateUnknownWorkspace
-	20, // 20: agentrepl.v1.ReportPageStateError.workspace_ref_mismatch:type_name -> agentrepl.v1.ReportPageStateWorkspaceRefMismatch
-	21, // 21: agentrepl.v1.ReportPageStateError.transferring_away:type_name -> agentrepl.v1.ReportPageStateTransferringAway
-	22, // 22: agentrepl.v1.ReportPageStateError.not_yet_adopted:type_name -> agentrepl.v1.ReportPageStateNotYetAdopted
-	23, // [23:23] is the sub-list for method output_type
-	23, // [23:23] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	5,  // 4: agentrepl.v1.ReportPageStateRequest.not_held:type_name -> agentrepl.v1.ReportPageStateNotHeld
+	6,  // 5: agentrepl.v1.ReportPageStateLoaded.reason:type_name -> agentrepl.v1.ReportPageStateLoadReason
+	4,  // 6: agentrepl.v1.ReportPageStateLoaded.web_process:type_name -> agentrepl.v1.PageWebProcess
+	13, // 7: agentrepl.v1.ReportPageStateUnloaded.reason:type_name -> agentrepl.v1.ReportPageStateUnloadReason
+	6,  // 8: agentrepl.v1.ReportPageStateHeld.reason:type_name -> agentrepl.v1.ReportPageStateLoadReason
+	4,  // 9: agentrepl.v1.ReportPageStateHeld.web_process:type_name -> agentrepl.v1.PageWebProcess
+	7,  // 10: agentrepl.v1.ReportPageStateLoadReason.shown:type_name -> agentrepl.v1.ReportPageStateLoadShown
+	8,  // 11: agentrepl.v1.ReportPageStateLoadReason.slot:type_name -> agentrepl.v1.ReportPageStateLoadSlot
+	9,  // 12: agentrepl.v1.ReportPageStateLoadReason.load_requested:type_name -> agentrepl.v1.ReportPageStateLoadRequested
+	10, // 13: agentrepl.v1.ReportPageStateLoadReason.ungated:type_name -> agentrepl.v1.ReportPageStateLoadUngated
+	11, // 14: agentrepl.v1.ReportPageStateLoadReason.held_before_reasons:type_name -> agentrepl.v1.ReportPageStateLoadHeldBeforeReasons
+	12, // 15: agentrepl.v1.ReportPageStateLoadReason.allocated:type_name -> agentrepl.v1.ReportPageStateLoadAllocated
+	14, // 16: agentrepl.v1.ReportPageStateUnloadReason.detached:type_name -> agentrepl.v1.ReportPageStateUnloadDetached
+	15, // 17: agentrepl.v1.ReportPageStateUnloadReason.released:type_name -> agentrepl.v1.ReportPageStateUnloadReleased
+	16, // 18: agentrepl.v1.ReportPageStateUnloadReason.deallocated:type_name -> agentrepl.v1.ReportPageStateUnloadDeallocated
+	18, // 19: agentrepl.v1.ReportPageStateResponse.success:type_name -> agentrepl.v1.ReportPageStateSuccess
+	19, // 20: agentrepl.v1.ReportPageStateResponse.error:type_name -> agentrepl.v1.ReportPageStateError
+	20, // 21: agentrepl.v1.ReportPageStateError.unknown_workspace:type_name -> agentrepl.v1.ReportPageStateUnknownWorkspace
+	21, // 22: agentrepl.v1.ReportPageStateError.workspace_ref_mismatch:type_name -> agentrepl.v1.ReportPageStateWorkspaceRefMismatch
+	22, // 23: agentrepl.v1.ReportPageStateError.transferring_away:type_name -> agentrepl.v1.ReportPageStateTransferringAway
+	23, // 24: agentrepl.v1.ReportPageStateError.not_yet_adopted:type_name -> agentrepl.v1.ReportPageStateNotYetAdopted
+	25, // [25:25] is the sub-list for method output_type
+	25, // [25:25] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_report_page_state_proto_init() }
@@ -1547,7 +1635,9 @@ func file_agentrepl_v1_endpoint_report_page_state_proto_init() {
 		(*ReportPageStateRequest_Held)(nil),
 		(*ReportPageStateRequest_NotHeld)(nil),
 	}
-	file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[5].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[1].OneofWrappers = []any{}
+	file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[3].OneofWrappers = []any{}
+	file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[6].OneofWrappers = []any{
 		(*ReportPageStateLoadReason_Shown)(nil),
 		(*ReportPageStateLoadReason_Slot)(nil),
 		(*ReportPageStateLoadReason_LoadRequested)(nil),
@@ -1555,29 +1645,29 @@ func file_agentrepl_v1_endpoint_report_page_state_proto_init() {
 		(*ReportPageStateLoadReason_HeldBeforeReasons)(nil),
 		(*ReportPageStateLoadReason_Allocated)(nil),
 	}
-	file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[12].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[13].OneofWrappers = []any{
 		(*ReportPageStateUnloadReason_Detached)(nil),
 		(*ReportPageStateUnloadReason_Released)(nil),
 		(*ReportPageStateUnloadReason_Deallocated)(nil),
 	}
-	file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[16].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[17].OneofWrappers = []any{
 		(*ReportPageStateResponse_Success)(nil),
 		(*ReportPageStateResponse_Error)(nil),
 	}
-	file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[18].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[19].OneofWrappers = []any{
 		(*ReportPageStateError_UnknownWorkspace)(nil),
 		(*ReportPageStateError_WorkspaceRefMismatch)(nil),
 		(*ReportPageStateError_TransferringAway)(nil),
 		(*ReportPageStateError_NotYetAdopted)(nil),
 	}
-	file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[22].OneofWrappers = []any{}
+	file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[23].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_endpoint_report_page_state_proto_rawDesc), len(file_agentrepl_v1_endpoint_report_page_state_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   23,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

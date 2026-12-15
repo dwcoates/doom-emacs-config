@@ -86,7 +86,7 @@ export function startWebhostRuntime(
 /** What the start may have injected, for a suite that drives it. */
 export interface WebhostDocumentDeps {
   /** Install the load census; the real one times the document itself. */
-  installCensus?: (doc: Document, reportsFrames: boolean) => LoadCensus;
+  installCensus?: (doc: Document) => LoadCensus;
   /** A client for the daemon at an address; one on that daemon's host origin when absent. */
   clientAt?: (address: string) => AgentReplClient;
   /** The webapp build the document was loaded from; read off its own entry script when absent. */
@@ -135,10 +135,9 @@ export function startWebhostDocument(
 ): StartedWebhostDocument {
   const { connectionId, client, daemon } = runtime;
   const failures = createLocalFailures();
-  // THE LOAD THE DOCUMENT PUTS ON ITS WEB PROCESS (load-census.ts), once its
-  // records have somewhere to go. The host document's census also names the
-  // workspaces it holds frames for; the sidebar holds none.
-  const census = (deps.installCensus ?? installLoadCensus)(doc, runtime.document === "host");
+  // THE LOAD THE DOCUMENT PUTS ON ITS OWN WEB PROCESS (load-census.ts), once
+  // its records have somewhere to go.
+  const census = (deps.installCensus ?? installLoadCensus)(doc);
   // Text in either document copies and selects exactly as it does in a page.
   installTextAffordances(doc);
   // THE DOCUMENT STATES ITS BUILD AND ITS HOST'S RELOAD GENERATION on its
@@ -153,7 +152,7 @@ export function startWebhostDocument(
     ticker: createTicker(DEFAULT_TICK_MS, pageQuiet(doc)),
     failures,
     page: connectionId,
-    webhost: reloadGeneration === undefined ? { webappBuild } : { webappBuild, reloadGeneration },
+    document: { case: "webhost", value: reloadGeneration === undefined ? { webappBuild } : { webappBuild, reloadGeneration } },
     // THE ORIGIN THE TRANSPORT READS: the context reopens every standing
     // stream when it moves (rpc/daemon-origin.ts).
     daemon,

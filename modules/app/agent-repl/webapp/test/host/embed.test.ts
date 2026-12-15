@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// A workspace page's side of the host protocol. See src/host/embed.ts.
+// A workspace page's side of the page protocol with Emacs. See src/host/embed.ts.
 import { boxedOverlay, overlayDismissal } from "../../src/overlay/dismiss.js";
 import { createQuiet, type QuietSource } from "../../src/quiet.js";
 import { createEditorIngressView, type EditorIngressView } from "../../src/held/editor-ingress.js";
@@ -8,18 +8,17 @@ import { LevelWindow } from "../../../agent-shim/logging/ts/level-window.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { CONVERSATION_DRAWN_ATTRIBUTE } from "../../src/feed/conversation-drawn.js";
-import { FOCUS_LEFT_EMACS, connectToHost, type HostLink } from "../../src/host/embed.js";
+import { FOCUS_LEFT_EMACS, connectToHost, type HostLink, type PendingPageCall } from "../../src/host/embed.js";
 import { HOST_CHANNEL, type PageToHost } from "../../src/host/protocol.js";
 import { createPresence, type PresenceSource } from "../../src/presence.js";
 import { createFocusLeft, FOCUS_LEFT_COMPOSER, type FocusLeftSource } from "../../src/focus-left.js";
 import { captureLogRecords, type LogCapture } from "../log-capture.js";
-import { createRestyleTurns, type RestyleTurnsSource } from "../../src/host/restyle-turn.js";
 import { createWebhostPresses, type WebhostPressSource } from "../../src/webhost-pressed.js";
+import { createSidebarOffset, type SidebarOffsetSource } from "../../src/host/sidebar-offset.js";
 import { responseHighlightWords } from "../../src/feed/response-highlight.js";
 
 let pageWin: Window;
 let pageDoc: Document;
-let hostWin: Window;
 let presence: PresenceSource;
 let quiet: QuietSource;
 let levelWindow: LevelWindow;
@@ -27,7 +26,8 @@ let clock: number;
 let editorIngress: EditorIngressView;
 let editorNotices: EditorNotices;
 let focusLeft: FocusLeftSource;
-let restyleTurns: RestyleTurnsSource;
+let slots: number[];
+let sidebarOffset: SidebarOffsetSource;
 let webhostPresses: WebhostPressSource;
 let presses: number;
 let leftFor: string[];
@@ -36,38 +36,54 @@ let received: PageToHost[];
 let capture: LogCapture;
 
 /**
- * A stand-in for the page's own window inside the host's iframe: jsdom gives a
- * real iframe a `parent` that is not the test's window and delivers its posts
- * with no source, so the page's window and its host are modeled directly. The
- * page's DOCUMENT is the test's real one.
+ * A stand-in for the page's own window in its Emacs web view: it carries the
+ * `agentRepl` script message handler Emacs registers on every web view, which
+ * records what the page posts. The page's DOCUMENT is the test's real one.
  */
-function pageWindow(host: Window): Window {
+function pageWindow(pending?: PendingPageCall[]): Window {
   const target = new EventTarget();
   return Object.assign(target, {
-    parent: host,
     getSelection: () => window.getSelection(),
+    webkit: {
+      messageHandlers: {
+        agentRepl: {
+          postMessage: (body: string) => {
+            received.push(JSON.parse(body) as PageToHost);
+          },
+        },
+      },
+    },
+    ...(pending === undefined ? {} : { __agentReplPagePending: pending }),
   }) as unknown as Window;
 }
 
-/** A stand-in for the host's window: it records what the page posts to it. */
-function hostWindow(): Window {
-  return {
-    postMessage: (message: unknown) => {
-      received.push(message as PageToHost);
-    },
-  } as unknown as Window;
-}
-
-/** Posts are recorded synchronously by the stand-in host. */
+/** Posts are recorded synchronously by the stand-in handler. */
 async function delivered(): Promise<void> {
   await Promise.resolve();
 }
 
-/** Deliver DATA to the page as though SOURCE (by default its host) posted it. */
-function fromHost(data: unknown, source: Window = hostWin): void {
-  const event = new MessageEvent("message", { data });
-  Object.defineProperty(event, "source", { value: source });
-  pageWin.dispatchEvent(event);
+/** Hand the page DATA as Emacs's script does; answers the page's answer, parsed. */
+function fromHost(data: unknown): { op: string; outcome: string; kind?: string; notes: unknown[] } {
+  const endpoint = pageWin.agentReplPage;
+  if (endpoint === undefined) throw new Error("the page handed Emacs no endpoint");
+  return JSON.parse(endpoint.post(data)) as { op: string; outcome: string; kind?: string; notes: unknown[] };
+}
+
+/** Connect a page over WIN with the suite's sources. */
+function connect(win: Window): HostLink | null {
+  return connectToHost({
+    doc: pageDoc,
+    win,
+    presence,
+    quiet,
+    levelWindow,
+    editorIngress,
+    editorNotices,
+    focusLeft,
+    webhostPresses,
+    gateSlot: (pixels) => slots.push(pixels),
+    sidebarOffset,
+  });
 }
 
 async function operations(): Promise<string[]> {
@@ -79,15 +95,15 @@ async function operations(): Promise<string[]> {
 beforeEach(() => {
   capture = captureLogRecords("debug");
   received = [];
-  hostWin = hostWindow();
-  pageWin = pageWindow(hostWin);
+  pageWin = pageWindow();
   pageDoc = document;
   quiet = createQuiet();
   presence = createPresence(pageDoc, true, quiet);
   editorIngress = createEditorIngressView();
   editorNotices = createEditorNotices();
   focusLeft = createFocusLeft(pageWin, presence);
-  restyleTurns = createRestyleTurns();
+  slots = [];
+  sidebarOffset = createSidebarOffset();
   webhostPresses = createWebhostPresses();
   presses = 0;
   webhostPresses.onPressed(() => {
@@ -97,7 +113,7 @@ beforeEach(() => {
   focusLeft.onLeft((why) => leftFor.push(why));
   clock = 1_000_000;
   levelWindow = new LevelWindow({ level: "info", untilMs: null }, () => clock);
-  link = connectToHost({ doc: pageDoc, win: pageWin, presence, quiet, levelWindow, editorIngress, editorNotices, focusLeft, webhostPresses, restyleTurns });
+  link = connect(pageWin);
 });
 
 afterEach(() => {
@@ -110,20 +126,19 @@ afterEach(() => {
 });
 
 describe("joining", () => {
-  it("answers no link for a page in no host", () => {
-    // Arrange
-    const alone = createPresence(document, false);
-
+  it("answers no link for a page in no Emacs web view", () => {
     // Act
-    const none = connectToHost({ doc: document, win: window, presence: alone, quiet, levelWindow, editorIngress, editorNotices, focusLeft, webhostPresses, restyleTurns });
-
+    const none = connect(window);
 
     // Assert
-    expect(none).toBeNull();
-    alone.dispose();
+    expect([none, window.agentReplPage]).toEqual([null, undefined]);
   });
 
-  it("says hello to its host", async () => {
+  it("hands Emacs its endpoint", () => {
+    expect(typeof pageWin.agentReplPage?.post).toBe("function");
+  });
+
+  it("says hello to Emacs", async () => {
     // Act
     await delivered();
 
@@ -131,29 +146,41 @@ describe("joining", () => {
     expect(received).toContainEqual({ channel: HOST_CHANNEL, kind: "hello" });
   });
 
+  it("runs the calls Emacs queued before it connected, in order, after its hello", async () => {
+    // Arrange
+    link?.dispose();
+    received = [];
+    const answers: unknown[] = [];
+    const queued: PendingPageCall[] = [
+      (page) => answers.push(page.post({ channel: HOST_CHANNEL, kind: "presence", shown: true })),
+      (page) => answers.push(page.post({ channel: HOST_CHANNEL, kind: "quiet", quiet: true })),
+    ];
+    const win = pageWindow(queued);
+
+    // Act
+    link = connect(win);
+
+    // Assert
+    expect([presence.shown(), quiet.quiet(), answers.length, received[0]?.kind, win.__agentReplPagePending]).toEqual([
+      true,
+      true,
+      2,
+      "hello",
+      undefined,
+    ]);
+  });
+
+  it("takes its endpoint back once disposed", () => {
+    // Act
+    link?.dispose();
+    link = null;
+
+    // Assert
+    expect(pageWin.agentReplPage).toBeUndefined();
+  });
+
   it("records that it joined its host", async () => {
     expect(await operations()).toContain("page.host-joined");
-  });
-});
-
-describe("restyle turns", () => {
-  it("asks the host for a page's turn", async () => {
-    // Act
-    restyleTurns.request(() => {});
-    // Assert
-    await delivered();
-    expect(received).toContainEqual({ channel: HOST_CHANNEL, kind: "restyleTurn" });
-  });
-
-  it("runs the waiting work when the host grants the turn, and ends it", async () => {
-    // Arrange
-    const ran: string[] = [];
-    restyleTurns.request(() => ran.push("ran"));
-    // Act
-    fromHost({ channel: HOST_CHANNEL, kind: "restyleGranted" });
-    // Assert
-    await delivered();
-    expect([ran, received.filter((m) => (m as { kind?: string }).kind === "restyled").length]).toEqual([["ran"], 1]);
   });
 });
 
@@ -207,12 +234,20 @@ describe("presence", () => {
     expect(await operations()).not.toContain("page.host-presence");
   });
 
-  it("ignores a message from a window other than its host", () => {
+  it("answers Emacs that it applied a message, naming its kind", () => {
     // Act
-    fromHost({ channel: HOST_CHANNEL, kind: "presence", shown: true }, pageWin);
+    const answer = fromHost({ channel: HOST_CHANNEL, kind: "presence", shown: true });
 
     // Assert
-    expect(presence.shown()).toBe(false);
+    expect([answer.op, answer.outcome, answer.kind]).toEqual(["post", "applied", "presence"]);
+  });
+
+  it("answers Emacs a message it cannot read as unreadable, with a note", () => {
+    // Act
+    const answer = fromHost({ channel: HOST_CHANNEL, kind: "teleport" });
+
+    // Assert
+    expect([answer.outcome, answer.notes.length]).toEqual(["unreadable", 1]);
   });
 
   it("records a host message from another build at info", async () => {
@@ -256,20 +291,6 @@ describe("dismissing the overlays over the feed", () => {
     for (const stop of stops) stop();
   });
 
-  it("tells the host nothing back for a dismissal it asked for", async () => {
-    // Arrange
-    const causes: string[] = [];
-    const stop = standing("news-digest", causes);
-
-    // Act
-    fromHost({ channel: HOST_CHANNEL, kind: "dismissOverlays" });
-
-    // Assert
-    await delivered();
-    expect(received.filter((m) => m.kind === "dismissKey")).toEqual([]);
-    stop();
-  });
-
   it("records a request with no overlay standing at debug", async () => {
     // Act
     fromHost({ channel: HOST_CHANNEL, kind: "dismissOverlays" });
@@ -277,53 +298,6 @@ describe("dismissing the overlays over the feed", () => {
     // Assert
     await operations();
     expect(capture.sent.find((r) => r.operation === "page.host-dismiss-overlays-none")?.level.case).toBe("debug");
-  });
-
-  it.each(["Enter", "Escape"])("tells the host the reader pressed %s in the page", async (key) => {
-    // Act
-    pageDoc.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
-
-    // Assert
-    await delivered();
-    expect(received).toContainEqual({ channel: HOST_CHANNEL, kind: "dismissKey" });
-  });
-
-  it("tells the host no dismiss key once disposed", async () => {
-    // Arrange
-    link?.dispose();
-    link = null;
-    received = [];
-
-    // Act
-    pageDoc.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-
-    // Assert
-    await delivered();
-    expect(received).toEqual([]);
-  });
-});
-
-describe("a bubble expanded over the webapp", () => {
-  it.each([
-    ["opens", true],
-    ["closes", false],
-  ])("reports the overlay when it %s", async (_name, open) => {
-    // Arrange
-    if (!open) pageDoc.documentElement.setAttribute("data-bubble-overlay", "response");
-    link?.dispose();
-    received = [];
-    link = connectToHost({ doc: pageDoc, win: pageWin, presence, quiet, levelWindow, editorIngress, editorNotices, focusLeft, webhostPresses, restyleTurns });
-    await delivered();
-    received = [];
-
-    // Act
-    if (open) pageDoc.documentElement.setAttribute("data-bubble-overlay", "response");
-    else pageDoc.documentElement.removeAttribute("data-bubble-overlay");
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    // Assert
-    expect(received).toContainEqual({ channel: HOST_CHANNEL, kind: "bubbleOverlay", open });
-    pageDoc.documentElement.removeAttribute("data-bubble-overlay");
   });
 });
 
@@ -358,14 +332,23 @@ describe("the lid-closed quiet state", () => {
   });
 });
 
-describe("a press on the page", () => {
-  it("tells the host the reader pressed the page", async () => {
+describe("its gate band's slot", () => {
+  it("hands the slot Emacs told to the page's gate dock", () => {
     // Act
-    pageDoc.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    fromHost({ channel: HOST_CHANNEL, kind: "gateDock", pixels: 120 });
 
     // Assert
-    await delivered();
-    expect(received).toContainEqual({ channel: HOST_CHANNEL, kind: "pressed" });
+    expect(slots).toEqual([120]);
+  });
+});
+
+describe("the sidebar's offset", () => {
+  it("hands the offset Emacs told to the page's sidebar offset", () => {
+    // Act
+    fromHost({ channel: HOST_CHANNEL, kind: "sidebarOffset", pixels: -24 });
+
+    // Assert
+    expect(sidebarOffset.pixels()).toBe(-24);
   });
 });
 
@@ -430,7 +413,7 @@ describe("reported facts", () => {
     received = [];
 
     // Act
-    link = connectToHost({ doc: pageDoc, win: pageWin, presence, quiet, levelWindow, editorIngress, editorNotices, focusLeft, webhostPresses, restyleTurns });
+    link = connect(pageWin);
 
     // Assert
     await delivered();

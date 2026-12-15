@@ -14,7 +14,8 @@ import type { LatencyReporter } from "../../src/latency-report.js";
 import { createLogger, setLogger, type ForwardingLogger } from "../../src/log.js";
 import type { DaemonContext } from "../../src/rpc/context.js";
 import { createSidebarNotices } from "../../src/sidebar/notices.js";
-import { fakePopupChannel, quietPopupChannel } from "./popup-channel.js";
+import { fakePopupTransport, quietPopupTransport } from "./popup-transport.js";
+import type { PagePopupMessage, SidebarPopupMessage } from "../../src/host/sidebar-popups.js";
 import type { WebhostSidebarDeps } from "../../src/sidebar/sidebar.js";
 import { captureLogRecords } from "../log-capture.js";
 import { quietWebhostRuntime } from "./webhost-runtime.js";
@@ -62,7 +63,7 @@ function start(deps: Omit<StartSidebarPageDeps, "runtime"> = {}, runtime: Webhos
     installCensus: () => ({ stop: () => undefined }),
     webappBuild: () => "Web1",
     mount: recordingRail().mount,
-    popupChannel: quietPopupChannel(),
+    popupTransport: quietPopupTransport<SidebarPopupMessage, PagePopupMessage>(),
     latencies: () => recordingLatencies().reporter,
     ...deps,
   });
@@ -124,25 +125,25 @@ describe("startSidebarPage", () => {
     expect(told.deps?.notices).toBe(notices);
   });
 
-  it("hands the rail a mirror that draws its open panels over the feed, on the page's channel", () => {
+  it("hands the rail a mirror that draws its open panels over the feed, on the sidebar's relay", () => {
     // Arrange
     const { mount, told } = recordingRail();
-    const { channel, posted } = fakePopupChannel();
+    const { transport, posted } = fakePopupTransport<SidebarPopupMessage, PagePopupMessage>();
     const detail = document.createElement("div");
     const line = document.createElement("div");
 
     // Act
-    start({ mount, popupChannel: channel });
+    start({ mount, popupTransport: transport });
     told.deps?.popupMirror?.show("ws-a", detail, line);
 
     // Assert
     expect((posted[0] as { kind: string }).kind).toBe("show");
   });
 
-  it("tells the webhost of a dismiss key pressed in the sidebar, on the page's channel", () => {
+  it("relays a dismiss key pressed in the sidebar to the shown page", () => {
     // Arrange
-    const { channel, posted } = fakePopupChannel();
-    start({ popupChannel: channel });
+    const { transport, posted } = fakePopupTransport<SidebarPopupMessage, PagePopupMessage>();
+    start({ popupTransport: transport });
 
     // Act
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));

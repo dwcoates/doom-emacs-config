@@ -118,6 +118,9 @@ func (s *Server) Snapshot(context.Context, *connect.Request[rmv1.SnapshotRequest
 	if reading, read := s.deps.Footprint.Latest(); read {
 		resp.WebSampled = true
 		resp.Web = &rmv1.WebFootprint{AtUnixMicros: reading.At.UnixMicro(), Processes: int64(reading.Processes), LargestBytes: reading.LargestBytes}
+		for _, p := range reading.Footprints {
+			resp.Web.ProcessFootprints = append(resp.Web.ProcessFootprints, &rmv1.WebFootprintProcess{Pid: uint32(p.PID), Bytes: p.FootprintBytes})
+		}
 	}
 	return connect.NewResponse(resp), nil
 }

@@ -4,17 +4,17 @@ import {
   DOCKED_CARD_CLASS,
   DOCKED_ROW_CLASS,
   installGateDock,
-  installPageGate,
-  WEBHOST_GATE_CLASS,
+  setGateDockSlot,
+  DOCK_HEIGHT_PROPERTY,
   type GateDock,
 } from "../../src/feed/gate-dock.js";
 import { bodiedFeed, gateRow, page, settle } from "./gate-dock-page.js";
+import { captureLogRecords, forwardedRecord } from "../log-capture.js";
 
 let installed: GateDock | null = null;
 afterEach(() => {
   installed?.dispose();
   installed = null;
-  document.documentElement.classList.remove(WEBHOST_GATE_CLASS);
 });
 
 describe("installGateDock on the feed's real shape", () => {
@@ -195,43 +195,28 @@ describe("installGateDock", () => {
 
 });
 
-describe("installPageGate", () => {
-  it("in the webhost, marks the page as one whose gate the webhost draws", () => {
+describe("setGateDockSlot", () => {
+  it("gives the dock the slot Emacs told as its least height", () => {
     // Arrange
-    const { feed, dock } = page();
+    const { dock } = page();
 
     // Act
-    installed = installPageGate(document, true, feed, dock);
+    setGateDockSlot(dock, 120);
 
     // Assert
-    expect([installed, document.documentElement.classList.contains(WEBHOST_GATE_CLASS)]).toEqual([null, true]);
+    expect(dock.style.getPropertyValue(DOCK_HEIGHT_PROPERTY)).toBe("120px");
   });
 
-  it("in the webhost, docks no standing gate in the page", async () => {
+  it("records the slot it took", async () => {
     // Arrange
-    const { feed, dock } = page();
-    installed = installPageGate(document, true, feed, dock);
-    const { row, card } = gateRow("standing");
+    const capture = captureLogRecords("debug");
+    const { dock } = page();
 
     // Act
-    feed.append(row);
-    await settle();
+    setGateDockSlot(dock, 96);
 
     // Assert
-    expect([card.parentElement, dock.hidden]).toEqual([row, true]);
-  });
-
-  it("on its own, docks the page's standing gate", async () => {
-    // Arrange
-    const { feed, dock } = page();
-    installed = installPageGate(document, false, feed, dock);
-    const { row, card } = gateRow("standing");
-
-    // Act
-    feed.append(row);
-    await settle();
-
-    // Assert
-    expect([card.parentElement, document.documentElement.classList.contains(WEBHOST_GATE_CLASS)]).toEqual([dock, false]);
+    const record = await forwardedRecord(capture, "feed.gate-dock.slot");
+    expect(record).toMatchObject({ level: { case: "info" }, context: { pixels: 96 } });
   });
 });

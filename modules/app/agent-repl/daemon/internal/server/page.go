@@ -291,6 +291,10 @@ func (s *server) WatchPage(
 		return connect.NewError(connect.CodeInvalidArgument,
 			fmt.Errorf("%s: webhost.webapp_build is required", rpc))
 	}
+	if view := req.Msg.GetWorkspacePage(); view != nil && view.GetWorkspace().GetId() == "" {
+		return connect.NewError(connect.CodeInvalidArgument,
+			fmt.Errorf("%s: workspace_page.workspace.id is required", rpc))
+	}
 	streamCtx, cancel := s.streamContext(ctx)
 	defer cancel()
 
@@ -305,6 +309,15 @@ func (s *server) WatchPage(
 		// A HOST ATTACHING ON ANOTHER WEBAPP than the installed one is
 		// reloaded onto it (deploy/webhost.go): a handover never reloads it.
 		s.deps.Deploy.ReconcileWebhost(deploy.WebhostEdgeHostAttached)
+	}
+	// A WORKSPACE PAGE'S VIEW IS COUNTED HELD for exactly as long as its
+	// document's stream stands (pageheld): the stream ends with the document.
+	// Each stream is its own entry, keyed by its attachment: a reopened page's
+	// new stream attaches while the stream it replaces is still unwinding.
+	if view := req.Msg.GetWorkspacePage(); view != nil {
+		stream := fmt.Sprintf("%s#%d", page.id, page.sequence)
+		s.deps.HeldPages.ViewAttached(stream, ids.WorkspaceID(view.GetWorkspace().GetId()))
+		defer s.deps.HeldPages.ViewGone(stream)
 	}
 
 	// THE ATTACH STATES THE INSTALLED WEBAPP, so a page on another build
@@ -892,6 +905,24 @@ func (s *server) pageWatchFor(
 			Relay: func(ctx context.Context, target string) error {
 				return relayWatch(ctx, s, "WatchLoginTerminal", agentreplv1connect.AgentReplWatchLoginTerminalProcedure, target, page.id, watch.LoginTerminal, sink)
 			}}, true
+	case *agentreplv1.SubscribePageRequest_SidebarPopups:
+		sink := pageSink[agentreplv1.WatchSidebarPopupsResponse]{page: page, sub: sub,
+			wrap: func(m *agentreplv1.WatchSidebarPopupsResponse) *agentreplv1.PageFrame {
+				return &agentreplv1.PageFrame{Payload: &agentreplv1.PageFrame_SidebarPopups{SidebarPopups: m}}
+			}}
+		// NEVER RELAYED: the sidebar and every page attach here, the newest
+		// daemon, so the relay is local (internal/popuprelay).
+		return pageWatch{Name: "WatchSidebarPopups", Run: func(ctx context.Context) error {
+			return serveThenEnd(s, "WatchSidebarPopups", sink, sidebarPopupsEnding(), func() error { return s.watchSidebarPopups(ctx, watch.SidebarPopups, sink) })
+		}}, true
+	case *agentreplv1.SubscribePageRequest_SidebarPopupReplies:
+		sink := pageSink[agentreplv1.WatchSidebarPopupRepliesResponse]{page: page, sub: sub,
+			wrap: func(m *agentreplv1.WatchSidebarPopupRepliesResponse) *agentreplv1.PageFrame {
+				return &agentreplv1.PageFrame{Payload: &agentreplv1.PageFrame_SidebarPopupReplies{SidebarPopupReplies: m}}
+			}}
+		return pageWatch{Name: "WatchSidebarPopupReplies", Run: func(ctx context.Context) error {
+			return serveThenEnd(s, "WatchSidebarPopupReplies", sink, sidebarPopupRepliesEnding(), func() error { return s.watchSidebarPopupReplies(ctx, watch.SidebarPopupReplies, sink) })
+		}}, true
 	default:
 		return pageWatch{}, false
 	}

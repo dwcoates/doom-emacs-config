@@ -26,31 +26,32 @@
 // the count chance reaches on some phase with odds below FalseAlarm
 // (chanceBound).
 //
-// EACH WEB VIEW IS ITS OWN PROCESS. The webhost's two documents, the host that
-// holds every workspace page and the sidebar, run in separate web content
-// processes, each with its own memory-pressure poll on its own phase: of
-// 9,857 sidebar stalls only 259 fell within 300ms of a host stall
-// (2026-11-16). One document's stalls are never counted against another's
-// beat, so the detector keeps a window per document.
+// EACH WEB VIEW IS ITS OWN PROCESS. Emacs's two web views (the chrome webhost
+// and the sidebar) and every workspace page's view (2026-12-14: one view per
+// loaded page) run in separate web content processes, each with its own
+// memory-pressure poll on its own phase: of 9,857 sidebar stalls only 259 fell
+// within 300ms of a host stall (2026-11-16). One document's stalls are never
+// counted against another's beat, so the detector keeps a window per document,
+// which is a window per process.
 //
 // THE ERROR NAMES WHAT THE PROCESS HOLDS (2026-11-14). Nothing recorded which
-// page kept a process under pressure. The error now names every document of
-// the beating process whose census stands (the host view's process holds the
-// host and every workspace page; the sidebar's holds the sidebar alone), each
-// one's elements, feed rows and animations, largest first, and the web
-// content processes' latest footprint, so the next occurrence names its
-// holder.
+// page kept a process under pressure. Since each process now holds one
+// document, the error names that document, its latest census (elements, feed
+// rows, animations), and its own process's footprint: the page view's process
+// as Emacs reported it (agentrepl.v1.PageWebProcess, held by pageheld), read
+// from the Resource Manager's per-process sample. A webhost document's process
+// is not reported, so its error says so.
 package stallbeat
 
 import (
 	"errors"
 	"fmt"
 	"math"
-	"sort"
 	"sync"
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/ids"
 	"agent-repld/internal/resourcesclient"
 )
 
@@ -83,14 +84,10 @@ const phases = int(Period / Tolerance)
 // silent for two has been unloaded.
 const CensusFresh = 2 * time.Minute
 
-// HostDocument is the webhost view whose web content process holds every
-// workspace page; the other view (the sidebar) has a process of its own.
-const HostDocument = "host"
-
-// Document is one web document in a web content process.
+// Document is one web document, alone in its web content process.
 type Document struct {
 	// Kind is KindPage, a workspace's page named by its workspace ID, or
-	// KindWebhost, one of Emacs's two web views named "host" or "sidebar".
+	// KindWebhost, one of Emacs's two own web views named "host" or "sidebar".
 	Kind, Name string
 }
 
@@ -109,11 +106,11 @@ type Census struct {
 	// which does not count them.
 	Animations *int64
 	// Visibility is a page's document visibility state; empty for a webhost
-	// document. Inside the host every page's document is visible whenever the
-	// host is, so it never tells pages apart (Shown does).
+	// document. A page view attached to the frame reads visible whether or not
+	// it is drawn, so it never tells pages apart (Shown does).
 	Visibility string
-	// Shown is whether the host shows the page rather than holding it behind
-	// the shown one; nil for a webhost document, and for a page whose bundle
+	// Shown is whether Emacs shows the page rather than holding it attached
+	// off screen; nil for a webhost document, and for a page whose bundle
 	// predates the field (2026-11-25) until the user takes its hot reload.
 	Shown *bool
 }
@@ -124,17 +121,26 @@ type stated struct {
 	Census
 }
 
-// Footprint answers the web content processes' latest measured footprint
+// Footprint answers the web content processes' latest measured footprints
 // (the Resource Manager's sampler, resourcesclient.Web).
 type Footprint interface {
 	Latest() (resourcesclient.WebReading, bool)
 }
 
+// Processes answers the web content process of a workspace's page view, as
+// Emacs reported it (pageheld.Table).
+type Processes interface {
+	ProcessOf(ws ids.WorkspaceID) (int, bool)
+}
+
 // Deps are the detector's collaborators, every one required.
 type Deps struct {
 	Log dlog.Logger
-	// Footprint is the web content processes' footprint, named in the error.
+	// Footprint is the web content processes' footprints, the beating one's
+	// named in the error.
 	Footprint Footprint
+	// Processes names a page view's process, so its footprint is found.
+	Processes Processes
 }
 
 // stall is one recorded main-thread stall.
@@ -149,31 +155,33 @@ type clock struct {
 	raised time.Time
 }
 
-// Detector watches the stalls the webhost reports, one window per document.
+// Detector watches the stalls every web document reports, one window per
+// document.
 type Detector struct {
 	log dlog.Logger
 
 	footprint Footprint
+	processes Processes
 
 	mu     sync.Mutex
-	clocks map[string]*clock
+	clocks map[Document]*clock
 	// censuses is every document's latest census.
 	censuses map[Document]stated
 }
 
 // New builds a detector.
 func New(deps Deps) (*Detector, error) {
-	if deps.Log == nil || deps.Footprint == nil {
-		return nil, errors.New("stallbeat: a logger and the web footprint are required")
+	if deps.Log == nil || deps.Footprint == nil || deps.Processes == nil {
+		return nil, errors.New("stallbeat: a logger, the web footprints and the page processes are required")
 	}
-	return &Detector{log: deps.Log, footprint: deps.Footprint, clocks: map[string]*clock{}, censuses: map[Document]stated{}}, nil
+	return &Detector{log: deps.Log, footprint: deps.Footprint, processes: deps.Processes, clocks: map[Document]*clock{}, censuses: map[Document]stated{}}, nil
 }
 
-// Observe takes one stall: the web view DOCUMENT that recorded it, the moment
-// it did and how long that document's main thread was blocked. It raises the
-// error once per Window per document while the document's stalls on one phase
-// of Period, within Tolerance, reach the larger of Beat and chanceBound.
-func (d *Detector) Observe(document string, at time.Time, blockedMS int64) {
+// Observe takes one stall: the DOCUMENT that recorded it, the moment it did
+// and how long its process's main thread was blocked. It raises the error
+// once per Window per document while the document's stalls on one phase of
+// Period, within Tolerance, reach the larger of Beat and chanceBound.
+func (d *Detector) Observe(document Document, at time.Time, blockedMS int64) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	c, ok := d.clocks[document]
@@ -191,9 +199,9 @@ func (d *Detector) Observe(document string, at time.Time, blockedMS int64) {
 		return
 	}
 	c.raised = at
-	documents := d.documentsAt(document, at)
 	ctx := dlog.Context{
-		"document":           document,
+		"document_kind":      document.Kind,
+		"document":           document.Name,
 		"stalls_on_beat":     onBeat,
 		"stalls_in_window":   len(c.stalls),
 		"stalls_by_chance":   byChance - 1,
@@ -201,26 +209,49 @@ func (d *Detector) Observe(document string, at time.Time, blockedMS int64) {
 		"phase_ms":           phase.Milliseconds(),
 		"window_s":           int(Window.Seconds()),
 		"period_s":           int(Period.Seconds()),
-		"documents":          documents,
 	}
-	if reading, ok := d.footprint.Latest(); ok {
-		ctx["largest_web_content_footprint_mb"] = reading.LargestBytes >> 20
-		ctx["web_content_processes"] = reading.Processes
-		ctx["footprint_age_s"] = int64(at.Sub(reading.At).Seconds())
-	} else {
-		ctx["footprint_sampled"] = false
+	size := "it has not stated its size"
+	if census, ok := d.censusAt(document, at); ok {
+		ctx["census"] = census
+		size = fmt.Sprintf("it holds %d elements", census["dom_nodes"])
 	}
-	largest := "no document has stated its size"
-	if len(documents) > 0 {
-		largest = fmt.Sprintf("the largest document is %s %s at %d elements",
-			documents[0]["kind"], documents[0]["name"], documents[0]["dom_nodes"])
-	}
-	ctx["window"], ctx["period"] = Window.String(), Period.String()
-	ctx["documents_loaded"], ctx["largest"] = len(documents), largest
+	footprint := d.footprintOf(document, at, ctx)
+	ctx["window"], ctx["period"], ctx["size"], ctx["footprint"] = Window.String(), Period.String(), size, footprint
 	d.log.With(ctx).Error(op,
-		"{stalls_on_beat} of the last {window}'s {stalls_in_window} {document} web-process stalls fell on one phase of WebKit's {period} memory-pressure cycle, where chance puts at most {stalls_by_chance}: the process is under sustained memory pressure; {documents_loaded} documents are loaded in it, {largest}",
-		dlog.Context{"stalls_on_beat": onBeat, "window": Window.String(), "stalls_in_window": len(c.stalls), "document": document,
-			"period": Period.String(), "stalls_by_chance": byChance - 1, "documents_loaded": len(documents), "largest": largest})
+		"{stalls_on_beat} of the last {window}'s {stalls_in_window} web-process stalls of {document_kind} {document} fell on one phase of WebKit's {period} memory-pressure cycle, where chance puts at most {stalls_by_chance}: its process is under sustained memory pressure; {size}, and {footprint}",
+		dlog.Context{"stalls_on_beat": onBeat, "window": Window.String(), "stalls_in_window": len(c.stalls), "document_kind": document.Kind, "document": document.Name,
+			"period": Period.String(), "stalls_by_chance": byChance - 1, "size": size, "footprint": footprint})
+}
+
+// footprintOf states DOCUMENT's own process's footprint in CTX and answers it
+// as a phrase: the page view's process as Emacs reported it, read from the
+// latest sample. Each way it can be unknown is stated instead.
+func (d *Detector) footprintOf(document Document, at time.Time, ctx dlog.Context) string {
+	reading, sampled := d.footprint.Latest()
+	if !sampled {
+		ctx["footprint_sampled"] = false
+		return "no web footprint has been sampled"
+	}
+	ctx["web_content_processes"] = reading.Processes
+	ctx["footprint_age_s"] = int64(at.Sub(reading.At).Seconds())
+	if document.Kind != KindPage {
+		ctx["web_process_reported"] = false
+		return "a webhost document's process is not reported"
+	}
+	pid, reported := d.processes.ProcessOf(ids.WorkspaceID(document.Name))
+	if !reported {
+		ctx["web_process_reported"] = false
+		return "Emacs has not reported its page view's process"
+	}
+	ctx["web_process_pid"] = pid
+	bytes, read := reading.Footprints[pid]
+	if !read {
+		ctx["web_process_sampled"] = false
+		return fmt.Sprintf("its process %d was not in the latest sample", pid)
+	}
+	mb := bytes >> 20
+	ctx["web_process_footprint_mb"] = mb
+	return fmt.Sprintf("its process's footprint is %d MB", mb)
 }
 
 // Census records DOC's latest statement of its size, stated AT.
@@ -230,62 +261,32 @@ func (d *Detector) Census(doc Document, at time.Time, c Census) {
 	d.censuses[doc] = stated{at: at, Census: c}
 }
 
-// inProcess reports whether DOC lives in the web content process of the
-// webhost view PROCESS: the host view's process holds every workspace page.
-func inProcess(doc Document, process string) bool {
-	if doc.Kind == KindPage {
-		return process == HostDocument
-	}
-	return doc.Name == process
-}
-
-// documentsAt answers every document of PROCESS's web content process whose
-// census stands at AT, most elements first, and forgets every census, of any
-// process, that no longer stands. Caller holds mu.
-func (d *Detector) documentsAt(process string, at time.Time) []map[string]any {
-	type entry struct {
-		doc Document
-		stated
-	}
-	var standing []entry
-	for doc, c := range d.censuses {
+// censusAt answers DOC's census when it still stands at AT, and forgets every
+// census, of any document, that no longer stands. Caller holds mu.
+func (d *Detector) censusAt(doc Document, at time.Time) (map[string]any, bool) {
+	for other, c := range d.censuses {
 		if at.Sub(c.at) >= CensusFresh {
-			delete(d.censuses, doc)
-			continue
-		}
-		if inProcess(doc, process) {
-			standing = append(standing, entry{doc, c})
+			delete(d.censuses, other)
 		}
 	}
-	sort.Slice(standing, func(i, j int) bool {
-		a, b := standing[i], standing[j]
-		if a.DomNodes != b.DomNodes {
-			return a.DomNodes > b.DomNodes
-		}
-		if a.doc.Kind != b.doc.Kind {
-			return a.doc.Kind < b.doc.Kind
-		}
-		return a.doc.Name < b.doc.Name
-	})
-	out := make([]map[string]any, 0, len(standing))
-	for _, e := range standing {
-		m := map[string]any{
-			"kind": e.doc.Kind, "name": e.doc.Name,
-			"dom_nodes": e.DomNodes, "feed_rows": e.FeedRows,
-			"census_age_s": int64(at.Sub(e.at).Seconds()),
-		}
-		if e.Animations != nil {
-			m["animations"] = *e.Animations
-		}
-		if e.Visibility != "" {
-			m["visibility"] = e.Visibility
-		}
-		if e.Shown != nil {
-			m["shown"] = *e.Shown
-		}
-		out = append(out, m)
+	c, ok := d.censuses[doc]
+	if !ok {
+		return nil, false
 	}
-	return out
+	m := map[string]any{
+		"dom_nodes": c.DomNodes, "feed_rows": c.FeedRows,
+		"census_age_s": int64(at.Sub(c.at).Seconds()),
+	}
+	if c.Animations != nil {
+		m["animations"] = *c.Animations
+	}
+	if c.Visibility != "" {
+		m["visibility"] = c.Visibility
+	}
+	if c.Shown != nil {
+		m["shown"] = *c.Shown
+	}
+	return m, true
 }
 
 // within answers the STALLS still inside Window before AT, reusing their array.

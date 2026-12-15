@@ -1,20 +1,21 @@
 /**
- * gate — THE WEBHOST DRAWS THE SHOWN WORKSPACE'S COLD GATE (owner request,
- * 2026-10-29).
+ * gate — THE WEBHOST'S CHROME VIEW DRAWS THE COLD GATE OF A WORKSPACE WITH NO
+ * PAGE LOADED (owner requests, 2026-10-29 and 2026-12-14).
  *
  * A cold-gated workspace's page is unloaded off screen, and the gate must be
  * on screen the instant the workspace is: only the feed may load behind it.
- * So the gate is the webhost's: the roster carries every
- * open workspace's shown gate (`WorkspaceRoster.cold_gates`), and this draws
- * the shown page's in the composer's slot at the window's bottom, through the
- * feed's own card renderer. The page draws no standing gate of its own.
+ * So while the workspace has no page, the chrome view (host/host.ts), which
+ * Emacs displays in its view window then, draws the gate: the roster carries
+ * every open workspace's shown gate (`WorkspaceRoster.cold_gates`), and this
+ * draws the shown workspace's in the composer's slot at the view's bottom,
+ * through the feed's own card renderer. A workspace whose page is loaded docks
+ * its gate in its own page (feed/gate-dock.ts).
  *
  * THE SLOT IS THE COMPOSER'S EXACT HEIGHT (owner, 2026-10-29). Emacs hides the
  * input window while the gate stands and tells the slot's pixels
  * (`Host.setGateDock`); the gate takes at least that height, grows only to fit
  * a selection (the compact submenu) and shrinks back, and never scrolls. The
- * pages end above the band it measures, so a gate
- * coming or going resizes no page.
+ * load button ends above the band it measures.
  */
 import { create, equals } from "@bufbuild/protobuf";
 import {
@@ -25,7 +26,7 @@ import {
 } from "../../../proto/gen/ts/frontend/v1/feed_pb";
 import type { RosterColdGate } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import type { WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
-import { drawFeedColdGate, GATE_ANSWERING_EVENT } from "../feed/asks/cold-gate.js";
+import { drawFeedColdGate } from "../feed/asks/cold-gate.js";
 import type { RowContext } from "../feed/cards/context.js";
 import { DOCKED_CARD_CLASS, DOCK_HEIGHT_PROPERTY } from "../feed/gate-dock.js";
 import { stopTicking } from "../feed/ticking.js";
@@ -38,7 +39,7 @@ const log = createLogger("webapp.host.gate");
 /** The id of the webhost's gate element. */
 export const WEBHOST_GATE_ID = "webhost-gate";
 
-/** The root custom property the pages end above: the gate's band, in pixels. */
+/** The root custom property the load button ends above: the gate's band, in pixels. */
 export const GATE_BAND_PROPERTY = "--webhost-gate-band";
 
 /** What the gate needs from its environment, injectable for tests. */
@@ -52,8 +53,6 @@ export interface WebhostGateEnv {
   readonly measure?: (el: Element) => number;
   /** Watch EL's size, calling FN on each change; a ResizeObserver when omitted. Answers the stop. */
   readonly watchSize?: (el: Element, fn: () => void) => () => void;
-  /** Close every overlay over page ID's feed, the news digest among them, as answering a gate does. */
-  readonly dismissOverlays: (id: string) => void;
 }
 
 /** The webhost's gate. */
@@ -205,7 +204,7 @@ export function createWebhostGate(env: WebhostGateEnv): WebhostGate {
     drawn = { workspace: workspace.id, row, gate, card };
     el.hidden = false;
     sizeSlot(slot);
-    log.info("the shown workspace's gate stands; the webhost draws it in the composer's slot", {
+    log.info("the shown workspace's gate stands; the chrome view draws it in the composer's slot", {
       operation: "webhost.gate.drawn",
       context: { workspace: workspace.id, row: row.value, slot },
     });
@@ -213,13 +212,6 @@ export function createWebhostGate(env: WebhostGateEnv): WebhostGate {
     // the page running under the gate before the size watch reports.
     placeBand();
   };
-
-  // ANSWERING THE GATE CLOSES THE SHOWN PAGE'S STANDING NEWS DIGEST, as
-  // answering it inside the page did (owner, 2026-10-06).
-  const onAnswering = (): void => {
-    if (shown !== null) env.dismissOverlays(shown);
-  };
-  el.addEventListener(GATE_ANSWERING_EVENT, onAnswering);
 
   return {
     setGates(next) {
@@ -245,7 +237,6 @@ export function createWebhostGate(env: WebhostGateEnv): WebhostGate {
       if (id === shown) render();
     },
     dispose() {
-      el.removeEventListener(GATE_ANSWERING_EVENT, onAnswering);
       stopWatch();
       clear();
       el.hidden = true;

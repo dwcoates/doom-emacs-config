@@ -482,6 +482,30 @@ func (s *fakeServer) WatchPage(ctx context.Context, req *connect.Request[v1.Watc
 		fmt.Errorf("fakedaemon mocks only Emacs's streams; WatchPage is the webapp's page mux"))
 }
 
+func (s *fakeServer) RelaySidebarPopup(ctx context.Context, req *connect.Request[v1.RelaySidebarPopupRequest]) (*connect.Response[v1.RelaySidebarPopupResponse], error) {
+	s.record(ctx, "RelaySidebarPopup", req.Msg)
+	logWarn("fakedaemon.stream.not-mocked", "a sidebar popup verb this fake does not mock was called",
+		map[string]any{"method": "RelaySidebarPopup"})
+	return nil, connect.NewError(connect.CodeUnimplemented,
+		fmt.Errorf("fakedaemon mocks only Emacs's streams; RelaySidebarPopup is the webapp's"))
+}
+
+func (s *fakeServer) ReplyToSidebarPopup(ctx context.Context, req *connect.Request[v1.ReplyToSidebarPopupRequest]) (*connect.Response[v1.ReplyToSidebarPopupResponse], error) {
+	s.record(ctx, "ReplyToSidebarPopup", req.Msg)
+	logWarn("fakedaemon.stream.not-mocked", "a sidebar popup verb this fake does not mock was called",
+		map[string]any{"method": "ReplyToSidebarPopup"})
+	return nil, connect.NewError(connect.CodeUnimplemented,
+		fmt.Errorf("fakedaemon mocks only Emacs's streams; ReplyToSidebarPopup is the webapp's"))
+}
+
+func (s *fakeServer) WatchSidebarPopups(ctx context.Context, req *connect.Request[v1.WatchSidebarPopupsRequest], stream *connect.ServerStream[v1.WatchSidebarPopupsResponse]) error {
+	return s.webappStreamNotMocked(ctx, "WatchSidebarPopups", req.Msg)
+}
+
+func (s *fakeServer) WatchSidebarPopupReplies(ctx context.Context, req *connect.Request[v1.WatchSidebarPopupRepliesRequest], stream *connect.ServerStream[v1.WatchSidebarPopupRepliesResponse]) error {
+	return s.webappStreamNotMocked(ctx, "WatchSidebarPopupReplies", req.Msg)
+}
+
 func (s *fakeServer) SubscribePage(ctx context.Context, req *connect.Request[v1.SubscribePageRequest]) (*connect.Response[v1.SubscribePageResponse], error) {
 	s.record(ctx, "SubscribePage", req.Msg)
 	logWarn("fakedaemon.stream.not-mocked", "a page-mux verb this fake does not mock was called",

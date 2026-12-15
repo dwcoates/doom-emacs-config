@@ -1,9 +1,9 @@
 ;;; page-unload.el --- a visible workspace holds its page while the daemon's verdict says so -*- lexical-binding: t; -*-
 ;;; Commentary:
-;; THE WEB PROCESS IS AS SLOW AS IT IS BIG.  Every workspace's page lives in
-;; the one host web view (webhost.el), so in one web content process with one
-;; JS heap, and every full collection marks every live page.  So a page is
-;; loaded only for a workspace the user can see.
+;; A LOADED PAGE COSTS A WEB CONTENT PROCESS.  Every loaded workspace page is
+;; a web view of its own (webhost.el), in a WebKit process of its own with
+;; its own JS heap, kept live while hidden.  So a page is loaded only for a
+;; workspace the user can see.
 ;;
 ;; THE DAEMON DECIDES WHICH (owner rulings, 2026-11-21 and 2026-11-24).  A
 ;; workspace that is not visible (frontend.v1.RosterRowVisibility) has no
@@ -32,8 +32,9 @@
 ;; is the webhost's own (webapp/src/host/gate.ts), so it stands without the
 ;; page, and a user switching rapidly past cold-gated workspaces would
 ;; otherwise load a whole page for each.  So a cold-gated workspace's slot is
-;; made with no page, its show loads nothing: the host draws a load button
-;; where the page would be (`agent-repl-webhost-hold-back'), and its click
+;; made with no page, its show loads nothing: the webhost's chrome view draws
+;; a load button where the page would be (`agent-repl-webhost-hold-back'),
+;; and its click
 ;; loads the page (`agent-repl-page-unload-load-requested').  A gate answered
 ;; while its page is held back on screen loads the page with no click.
 ;;
@@ -46,9 +47,10 @@
 ;; the daemon decided it, and reads its streams' close as no severed hop.
 ;;
 ;; A DROPPED PAGE KEEPS ITS SLOT.  The slot buffer is free, a display of the
-;; host's one xwidget, and its windows are the workspace's panels.  So a page
-;; is UNLOADED exactly when its workspace holds a live slot the host holds no
-;; page for (`agent-repl-page-unloaded-p'), a fact read off the two, never a
+;; chrome view while its page is gone, and its windows are the workspace's
+;; panels.  So a page is UNLOADED exactly when its workspace holds a live slot
+;; no page is held for (`agent-repl-page-unloaded-p'), a fact read off the
+;; two, never a
 ;; flag beside them; and showing that slot puts its page back
 ;; \(`agent-repl-page-unload-note-shown').
 ;;

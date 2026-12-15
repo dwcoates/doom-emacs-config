@@ -72,38 +72,20 @@ function fakePresence(embedded: boolean, shown: boolean) {
   };
 }
 
-/** Turns the test grants by hand, counting the asks. */
-function fakeTurns() {
-  let waiting: (() => void) | null = null;
-  let asks = 0;
-  return {
-    request(run: () => void) {
-      asks++;
-      waiting = run;
-    },
-    grant() {
-      const run = waiting;
-      waiting = null;
-      run?.();
-    },
-    asks: () => asks,
-  };
-}
-
 describe("createFeedTextScale", () => {
   afterEach(() => {
     document.documentElement.style.removeProperty(FEED_TEXT_SCALE_PROPERTY);
   });
 
-  /** A scale over the given presence and turns, with a clock that moves 7ms a read. */
-  function scaleOver(presence: ReturnType<typeof fakePresence>, turns: ReturnType<typeof fakeTurns>) {
+  /** A scale over the given presence, with a clock that moves 7ms a read. */
+  function scaleOver(presence: ReturnType<typeof fakePresence>) {
     let clock = 0;
-    return createFeedTextScale({ doc: document, presence, turns, now: () => (clock += 7) });
+    return createFeedTextScale({ doc: document, presence, now: () => (clock += 7) });
   }
 
   it("lands a scale at once on a page the host shows", () => {
     // Arrange
-    const scale = scaleOver(fakePresence(true, true), fakeTurns());
+    const scale = scaleOver(fakePresence(true, true));
     // Act
     scale.apply(1.2);
     // Assert
@@ -112,56 +94,42 @@ describe("createFeedTextScale", () => {
 
   it("lands a scale at once on a page in no host", () => {
     // Arrange
-    const scale = scaleOver(fakePresence(false, false), fakeTurns());
+    const scale = scaleOver(fakePresence(false, false));
     // Act
     scale.apply(1.2);
     // Assert
     expect(currentScale()).toBe("1.2");
   });
 
-  it("holds a hidden page's scale until its turn", () => {
+  it("holds a hidden page's scale until it is shown", () => {
     // Arrange
-    const turns = fakeTurns();
-    const scale = scaleOver(fakePresence(true, false), turns);
+    const presence = fakePresence(true, false);
+    const scale = scaleOver(presence);
     // Act
     scale.apply(1.2);
-    const before = currentScale();
-    turns.grant();
+    const hidden = currentScale();
+    presence.show();
     // Assert
-    expect([before, currentScale()]).toEqual(["", "1.2"]);
+    expect([hidden, currentScale()]).toEqual(["", "1.2"]);
   });
 
-  it("lands only the latest of a hidden page's scales in its turn", () => {
+  it("lands only the latest of a hidden page's scales when it is shown", () => {
     // Arrange
-    const turns = fakeTurns();
-    const scale = scaleOver(fakePresence(true, false), turns);
+    const presence = fakePresence(true, false);
+    const scale = scaleOver(presence);
     const landed: string[] = [];
     scale.onApplied(() => landed.push(currentScale()));
     scale.apply(1.2);
     scale.apply(1.3);
     // Act
-    turns.grant();
+    presence.show();
     // Assert
     expect(landed).toEqual(["1.3"]);
   });
 
-  it("lands a hidden page's waiting scale the moment the page is shown", () => {
-    // Arrange
-    const presence = fakePresence(true, false);
-    const turns = fakeTurns();
-    const scale = scaleOver(presence, turns);
-    scale.apply(1.2);
-    // Act
-    presence.show();
-    const onShow = currentScale();
-    turns.grant();
-    // Assert — the later turn finds nothing left to land.
-    expect([onShow, currentScale()]).toEqual(["1.2", "1.2"]);
-  });
-
   it("lands nothing for the scale the page already shows", () => {
     // Arrange
-    const scale = scaleOver(fakePresence(true, true), fakeTurns());
+    const scale = scaleOver(fakePresence(true, true));
     const landed: string[] = [];
     scale.apply(1.2);
     scale.onApplied(() => landed.push(currentScale()));
@@ -171,20 +139,23 @@ describe("createFeedTextScale", () => {
     expect(landed).toEqual([]);
   });
 
-  it("asks a hidden page no turn for the scale it already shows", () => {
+  it("lands nothing on show for a hidden page's scale it already shows", () => {
     // Arrange
     document.documentElement.style.setProperty(FEED_TEXT_SCALE_PROPERTY, "1.2");
-    const turns = fakeTurns();
-    const scale = scaleOver(fakePresence(true, false), turns);
-    // Act
+    const presence = fakePresence(true, false);
+    const scale = scaleOver(presence);
+    const landed: string[] = [];
+    scale.onApplied(() => landed.push(currentScale()));
     scale.apply(1.2);
+    // Act
+    presence.show();
     // Assert
-    expect(turns.asks()).toBe(0);
+    expect(landed).toEqual([]);
   });
 
   it("tells a listener after the scale lands", () => {
     // Arrange
-    const scale = scaleOver(fakePresence(true, true), fakeTurns());
+    const scale = scaleOver(fakePresence(true, true));
     const seen: string[] = [];
     scale.onApplied(() => seen.push(currentScale()));
     // Act
@@ -196,7 +167,7 @@ describe("createFeedTextScale", () => {
   it("records a shown page's landing at info with how long it took", async () => {
     // Arrange
     const capture = captureLogRecords("debug");
-    const scale = scaleOver(fakePresence(true, true), fakeTurns());
+    const scale = scaleOver(fakePresence(true, true));
     // Act
     scale.apply(1.2);
     // Assert
@@ -204,29 +175,28 @@ describe("createFeedTextScale", () => {
     expect(record).toMatchObject({ level: { case: "info" }, context: { scale: 1.2, when: "shown", restyle_ms: 7 } });
   });
 
-  it("records a hidden page's landing in its turn at debug", async () => {
+  it("records a hidden page's landing on its show at info", async () => {
     // Arrange
     const capture = captureLogRecords("debug");
-    const turns = fakeTurns();
-    const scale = scaleOver(fakePresence(true, false), turns);
+    const presence = fakePresence(true, false);
+    const scale = scaleOver(presence);
     scale.apply(1.2);
     // Act
-    turns.grant();
+    presence.show();
     // Assert
     const record = await forwardedRecord(capture, FEED_TEXT_SCALE_APPLIED);
-    expect(record).toMatchObject({ level: { case: "debug" }, context: { scale: 1.2, when: "turn" } });
+    expect(record).toMatchObject({ level: { case: "info" }, context: { scale: 1.2, when: "on-show" } });
   });
 
   it("refuses a non-positive scale, recording it at warn and changing nothing", async () => {
     // Arrange
     const capture = captureLogRecords("debug");
-    const turns = fakeTurns();
-    const scale = scaleOver(fakePresence(true, false), turns);
+    const scale = scaleOver(fakePresence(true, true));
     // Act
     scale.apply(-1);
     // Assert
     const record = await forwardedRecord(capture, "feed.text-scale.invalid");
-    expect([record.level.case, currentScale(), turns.asks()]).toEqual(["warn", "", 0]);
+    expect([record.level.case, currentScale()]).toEqual(["warn", ""]);
   });
 });
 
@@ -240,7 +210,7 @@ describe("the feed text zoom's glide ending", () => {
 
   it("tells a listener again when the zoom's glide ends", () => {
     // Arrange
-    const scale = createFeedTextScale({ doc: document, presence: fakePresence(true, true), turns: fakeTurns(), now: () => 0 });
+    const scale = createFeedTextScale({ doc: document, presence: fakePresence(true, true), now: () => 0 });
     let told = 0;
     scale.onApplied(() => told++);
     // Act
@@ -251,7 +221,7 @@ describe("the feed text zoom's glide ending", () => {
 
   it("tells nothing when another property's transition ends", () => {
     // Arrange
-    const scale = createFeedTextScale({ doc: document, presence: fakePresence(true, true), turns: fakeTurns(), now: () => 0 });
+    const scale = createFeedTextScale({ doc: document, presence: fakePresence(true, true), now: () => 0 });
     let told = 0;
     scale.onApplied(() => told++);
     // Act
@@ -309,7 +279,7 @@ describe("createFeedTextScale's live hold", () => {
 
   /** A shown page's scale at 1.2, with the daemon's range when RANGED. */
   function shownScale(ranged = true) {
-    const scale = createFeedTextScale({ doc: document, presence: fakePresence(true, true), turns: fakeTurns(), now: () => 0 });
+    const scale = createFeedTextScale({ doc: document, presence: fakePresence(true, true), now: () => 0 });
     scale.apply(1.2);
     if (ranged) scale.setRange(RANGE);
     return scale;

@@ -1,0 +1,50 @@
+// endpoint_relay_sidebar_popup.proto — RelaySidebarPopup: the sidebar hands a
+// change of its popup to the daemon, which keeps it as the sidebar's standing
+// popup and pushes it to the page Emacs shows. WEB section. Why the relay
+// exists, which page draws it, and what the change carries, is
+// sidebar_popup_relay.proto's account.
+
+syntax = "proto3";
+
+package agentrepl.v1;
+
+import "agentrepl/v1/sidebar_popup_relay.proto";
+
+option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
+
+message RelaySidebarPopupRequest {
+  reserved 1;
+  reserved "workspace";
+  // The change, naming its sidebar. Required: an unset change or sidebar is a
+  // malformed request (Connect InvalidArgument).
+  SidebarPopupToPage change = 2;
+}
+
+// THE ARM IS THE OUTCOME.
+message RelaySidebarPopupResponse {
+  oneof result {
+    RelaySidebarPopupSuccess success = 1;
+  }
+}
+
+// The relay ran; what it reached is the outcome. Validation failures (an
+// unset field, a blank id) are Connect InvalidArgument, never an arm.
+message RelaySidebarPopupSuccess {
+  // What the change reached. The set arm IS the outcome.
+  oneof outcome {
+    RelaySidebarPopupDelivered delivered = 1;
+    RelaySidebarPopupNoPage no_page = 2;
+  }
+}
+
+// The change was queued on every shown page's popup stream.
+message RelaySidebarPopupDelivered {
+  // How many page streams it reached: one, or more only for the moment a
+  // switch has the page left and the page reached both subscribed.
+  uint32 pages = 1;
+}
+
+// No page is subscribed here: the shown workspace has no page loaded (a
+// held-back cold-gated page, a page still loading). The daemon still keeps a
+// `show` as the standing popup, so a page that subscribes next draws it.
+message RelaySidebarPopupNoPage {}

@@ -663,9 +663,9 @@ Run once the composer's history is restored.  Returns `restored',
 ;; THE NOTICE IS THE PAGE'S TO DRAW.  The composer has no mode line, so a
 ;; notice (a refused or unanswered send, a held-prompt edit beginning, the
 ;; prompts waiting for the daemon) is handed to the workspace's page through
-;; the web view host, and its footer draws it as a transient line for the one
+;; its web view, and its footer draws it as a transient line for the one
 ;; transient window (frontend.v1.FooterTransientWindow).  It travels through
-;; the host, never the daemon, because most notices are raised exactly when
+;; Emacs, never the daemon, because most notices are raised exactly when
 ;; the daemon cannot be reached.  Emacs keeps no copy and runs no timer: the
 ;; page lets the line lapse.
 

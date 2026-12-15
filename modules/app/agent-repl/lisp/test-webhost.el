@@ -38,11 +38,89 @@
 (defvar agent-repl-test-wh--successor nil
   "What the stubbed `agent-repl-link-successor' answers: the successor, or nil.")
 
+(defvar agent-repl-test-wh--views nil
+  "Every page view buffer the harness made, newest first, as (URL . BUFFER).")
+
+(defvar agent-repl-test-wh--attached nil
+  "Every attach-hidden the harness saw, newest first, as (XW . WINDOW).")
+
+(defvar agent-repl-test-wh--navigated nil
+  "Every navigation of a page view, newest first, as (XW . URI).")
+
+(defvar agent-repl-test-wh--pids nil
+  "XW -> the pid the stubbed process read answers.")
+
+(defvar agent-repl-test-wh--timers nil
+  "Every timer a page view armed, newest first, as (SECONDS FUNCTION . ARGS).")
+
+(defvar agent-repl-test-wh--cancelled nil
+  "Every timer cancelled, newest first.")
+
+(defun agent-repl-test-wh--fire (function)
+  "Run the newest armed timer whose function is FUNCTION, as its expiry would."
+  (let ((timer (seq-find (lambda (timer) (eq (nth 1 timer) function)) agent-repl-test-wh--timers)))
+    (unless timer (error "no timer armed for %S" function))
+    (apply (nth 1 timer) (nthcdr 2 timer))))
+
+(defvar agent-repl-test-wh--xw-props nil
+  "XW -> its stubbed xwidget property plist.")
+
+(defvar agent-repl-test-wh--in-window nil
+  "The xwidgets the stubbed view-window lookup finds in a window.")
+
+(defun agent-repl-test-wh--xw (buf)
+  "The stand-in xwidget of page view buffer BUF."
+  (intern (format "xw-%s" (buffer-name buf))))
+
+(defun agent-repl-test-wh--view-xw (ws)
+  "The stand-in xwidget of WS's page view, or nil."
+  (let ((view (gethash (concat "id-" ws) agent-repl--webhost-views)))
+    (and view (agent-repl-test-wh--xw (agent-repl-webhost-view-buffer view)))))
+
+(defun agent-repl-test-wh--posts (ws)
+  "The messages posted to WS's page view, oldest first, as parsed plists."
+  (let ((xw (agent-repl-test-wh--view-xw ws)))
+    (agent-repl-test-wh--posts-to xw)))
+
+(defun agent-repl-test-wh--posts-to (xw)
+  "The messages posted to page view XW, oldest first, as parsed plists."
+  (let (out)
+    (dolist (call (reverse agent-repl-test-wh--calls))
+      (when (and (eq (nth 2 call) xw) (string-search "h.post(" (car call)))
+        (let ((json (progn (string-match "h\\.post(\\(.*\\))\\:" (car call)) (match-string 1 (car call)))))
+          (push (json-parse-string json :object-type 'plist :false-object nil :null-object nil) out))))
+    (nreverse out)))
+
+(defun agent-repl-test-wh--kinds (ws)
+  "The kinds of the messages posted to WS's page view, oldest first."
+  (mapcar (lambda (m) (plist-get m :kind)) (agent-repl-test-wh--posts ws)))
+
+(defun agent-repl-test-wh--message (ws kind &rest fields)
+  "Deliver to Emacs a message of KIND with FIELDS that WS's page view posted."
+  (let ((xw (agent-repl-test-wh--view-xw ws)))
+    (agent-repl-test-wh--message-from xw kind fields)))
+
+(defun agent-repl-test-wh--message-from (xw kind fields)
+  "Deliver to Emacs a message of KIND with FIELDS that view XW posted."
+  (let ((last-input-event
+         (list 'xwidget-event 'script-message xw
+               (json-encode (append (list :channel "agent-repl-host" :kind kind) fields)))))
+    (agent-repl--webhost-page-callback xw 'script-message)))
+
 (defmacro agent-repl-test-wh--with-host (&rest body)
-  "Run BODY with a host present, its scripts recorded, and refs for two workspaces."
+  "Run BODY with a host present, its scripts recorded, and refs for two workspaces.
+Page views are stand-ins: each a temporary buffer whose xwidget is a symbol."
   (declare (indent 0))
   `(agent-repl-test--with-clean-state
-     (let ((agent-repl-test-wh--calls nil)
+     (let ((agent-repl-test-wh--views nil)
+           (agent-repl-test-wh--attached nil)
+           (agent-repl-test-wh--navigated nil)
+           (agent-repl-test-wh--pids nil)
+           (agent-repl-test-wh--xw-props nil)
+           (agent-repl-test-wh--in-window nil)
+           (agent-repl-test-wh--timers nil)
+           (agent-repl-test-wh--cancelled nil)
+           (agent-repl-test-wh--calls nil)
            (agent-repl-test-wh--reported nil)
            (agent-repl-test-wh--page-states nil)
            (agent-repl-test-wh--host 'host-xwidget)
@@ -55,8 +133,43 @@
            (agent-repl-test-wh--successor nil))
        (cl-letf (((symbol-function 'agent-repl-webhost-xwidget)
                   (lambda () agent-repl-test-wh--host))
+                 ;; EACH CALL IS RECORDED AS (SCRIPT CALLBACK XW): `car' and
+                 ;; `cadr' are the script and its callback, as they always were.
                  ((symbol-function 'agent-repl--frontend-webview-execute-script-value)
-                  (lambda (_xw script callback) (push (cons script callback) agent-repl-test-wh--calls)))
+                  (lambda (xw script callback) (push (list script callback xw) agent-repl-test-wh--calls)))
+                 ((symbol-function 'agent-repl--frontend-make-webview-buffer)
+                  (lambda (url)
+                    (let ((buf (generate-new-buffer "page-view")))
+                      (push (cons url buf) agent-repl-test-wh--views)
+                      buf)))
+                 ((symbol-function 'agent-repl--frontend-webview-live-widget)
+                  (lambda (buf) (and (buffer-live-p buf) (agent-repl-test-wh--xw buf))))
+                 ((symbol-function 'agent-repl-dividers-fix-fringes) #'ignore)
+                 ;; A PAGE VIEW'S BOUNDS ARE RECORDED, never armed: a test fires
+                 ;; one by hand (`agent-repl-test-wh--fire').
+                 ((symbol-function 'run-at-time)
+                  (lambda (seconds _repeat function &rest args)
+                    (let ((timer (cl-list* seconds function args)))
+                      (push timer agent-repl-test-wh--timers)
+                      timer)))
+                 ((symbol-function 'cancel-timer)
+                  (lambda (timer) (push timer agent-repl-test-wh--cancelled)))
+                 ((symbol-function 'agent-repl--frontend-kill-webview) #'kill-buffer)
+                 ((symbol-function 'agent-repl--frontend-resize-widget) #'ignore)
+                 ((symbol-function 'agent-repl--frontend-attach-hidden)
+                  (lambda (xw window) (push (cons xw window) agent-repl-test-wh--attached)))
+                 ((symbol-function 'agent-repl--frontend-widget-view-window)
+                  (lambda (xw) (and (memq xw agent-repl-test-wh--in-window) (selected-window))))
+                 ((symbol-function 'agent-repl--frontend-webview-process-id)
+                  (lambda (xw) (alist-get xw agent-repl-test-wh--pids)))
+                 ((symbol-function 'agent-repl--frontend-webview-navigate-widget)
+                  (lambda (xw uri) (push (cons xw uri) agent-repl-test-wh--navigated) uri))
+                 ((symbol-function 'xwidget-get)
+                  (lambda (xw prop) (plist-get (alist-get xw agent-repl-test-wh--xw-props) prop)))
+                 ((symbol-function 'xwidget-put)
+                  (lambda (xw prop value)
+                    (setf (alist-get xw agent-repl-test-wh--xw-props)
+                          (plist-put (alist-get xw agent-repl-test-wh--xw-props) prop value))))
                  ((symbol-function 'agent-repl-host-ref)
                   (lambda (ws) (list :id (concat "id-" ws) :dir (concat "/tmp/" ws))))
                  ((symbol-function 'agent-repl-host-conn) (lambda (_ws) 'conn))
@@ -80,25 +193,16 @@
                  ((symbol-function 'xwidget-webkit-uri) (lambda (_xw) agent-repl--webhost-url))
                  ((symbol-function 'agent-repl-frontend-webview-url)
                   (lambda (ws) (concat "http://ws-" ws ".localhost:1/"))))
-         ,@body))))
+         (unwind-protect
+             (progn ,@body)
+           (let ((agent-repl--webhost-killing t))
+             (dolist (view agent-repl-test-wh--views)
+               (when (buffer-live-p (cdr view)) (kill-buffer (cdr view))))))))))
 
 (defun agent-repl-test-wh--conn (address)
   "A REAL connection at ADDRESS: struct accessors are inlined at load time,
 so stubbing the accessor would not reach the code under test."
   (agent-repl-connect-connection-create :address address))
-
-(defconst agent-repl-test-wh--retired
-  "{\"op\":\"retireAll\",\"id\":null,\"outcome\":\"retired\",\"pages\":2,\"notes\":[]}"
-  "The host's answer to `retireAll' with two pages ended.")
-
-(defun agent-repl-test-wh--reload-and-answer (conn &optional raw)
-  "Reload the host with CONN the link's primary, and answer its `retireAll' with RAW.
-RAW defaults to `agent-repl-test-wh--retired'."
-  (setq agent-repl-test-wh--primary conn)
-  (agent-repl--webhost-reload-now)
-  (let ((call (seq-find (lambda (c) (string-search "h.retireAll(" (car c))) agent-repl-test-wh--calls)))
-    (unless call (error "the reload sent no retireAll"))
-    (funcall (cdr call) (or raw agent-repl-test-wh--retired))))
 
 (defun agent-repl-test-wh--sent (method)
   "The scripts sent that call the host's METHOD, oldest first."
@@ -622,23 +726,6 @@ A DEBUG line (`agent-repl--log') is dropped."
       (should-not sent)
       (should (null agent-repl-test-wh--calls)))))
 
-(ert-deftest agent-repl-test-wh-a-read-without-a-host-answers-nil ()
-  "A question with no host to ask is not asked."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (setq agent-repl-test-wh--host nil)
-    ;; Act / Assert
-    (should-not (agent-repl-webhost-read "drawn" '("id-a") 'ignore))))
-
-(ert-deftest agent-repl-test-wh-a-read-hands-the-answer-to-its-callback ()
-  "A question is sent with the caller's callback symbol."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    ;; Act
-    (agent-repl-webhost-read "drawn" '("id-a") 'my-callback)
-    ;; Assert
-    (should (eq (cdar agent-repl-test-wh--calls) 'my-callback))))
-
 ;;;; ---- Pages ----
 
 (ert-deftest agent-repl-test-wh-ensuring-a-page-records-its-url ()
@@ -839,15 +926,6 @@ A running Emacs hot-loads the code over its own pages; no ERROR is recorded."
         (should (eq (agent-repl-webhost-page-reason "alpha") 'held-before-reasons)))
       (should-not (seq-some (lambda (text) (string-search "page-reason-retired" text)) logged)))))
 
-(ert-deftest agent-repl-test-wh-ensuring-a-page-asks-the-host ()
-  "The host is told to hold the page."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    ;; Act
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    ;; Assert
-    (should (= 1 (length (agent-repl-test-wh--sent "ensure"))))))
-
 (ert-deftest agent-repl-test-wh-ensuring-a-page-twice-records-it-once ()
   "A page already held at its URL is recorded at INFO only when it changes."
   ;; Arrange
@@ -906,44 +984,6 @@ A running Emacs hot-loads the code over its own pages; no ERROR is recorded."
           ;; Assert
           (should (equal started 1700000000123)))))))
 
-(ert-deftest agent-repl-test-wh-a-noted-switch-rides-its-show ()
-  "The switch's wall-clock instant, in Unix ms, is the show's second argument."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (let ((agent-repl--webhost-switch-started nil))
-      (cl-letf (((symbol-function 'float-time) (lambda (&rest _) 1700000000.123)))
-        (agent-repl-webhost-note-switch "alpha"))
-      ;; Act
-      (agent-repl-webhost-show "alpha")
-      ;; Assert
-      (should (string-search "h.show(\"id-alpha\",1700000000123)"
-                             (car (agent-repl-test-wh--sent "show")))))))
-
-(ert-deftest agent-repl-test-wh-a-show-no-switch-made-carries-no-instant ()
-  "A show nothing noted (a follow, a startup landing) sends null."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (let ((agent-repl--webhost-switch-started nil))
-      ;; Act
-      (agent-repl-webhost-show "alpha")
-      ;; Assert
-      (should (string-search "h.show(\"id-alpha\",null)"
-                             (car (agent-repl-test-wh--sent "show")))))))
-
-(ert-deftest agent-repl-test-wh-a-switch-is-never-charged-to-another-workspace-s-show ()
-  "A show of another workspace takes the noted switch and drops it."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (let ((agent-repl--webhost-switch-started nil))
-      (agent-repl-webhost-note-switch "beta")
-      ;; Act
-      (agent-repl-webhost-show "alpha")
-      (agent-repl-webhost-show "beta")
-      ;; Assert
-      (should (equal (mapcar (lambda (script) (and (string-search ",null)" script) t))
-                             (agent-repl-test-wh--sent "show"))
-                     '(t t))))))
-
 (ert-deftest agent-repl-test-wh-a-switch-to-the-shown-page-is-forgotten ()
   "A switch to the page already shown sends nothing and leaves nothing noted."
   ;; Arrange
@@ -968,17 +1008,6 @@ A running Emacs hot-loads the code over its own pages; no ERROR is recorded."
     ;; Assert
     (should-not (gethash "id-alpha" agent-repl--webhost-pages))
     (should-not (gethash "id-alpha" agent-repl--webhost-gate-docks))))
-
-(ert-deftest agent-repl-test-wh-removing-a-held-page-answers-that-one-was-held ()
-  "A removal that drops a held page says so, so its caller reports the unload."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    ;; Act
-    (let ((dropped (agent-repl-webhost-remove "alpha")))
-      ;; Assert
-      (should dropped)
-      (should (= 1 (length (agent-repl-test-wh--sent "remove")))))))
 
 (ert-deftest agent-repl-test-wh-removing-a-held-page-runs-the-page-removed-hook ()
   "A removal that drops a held page tells every page-removed function which workspace's."
@@ -1021,17 +1050,6 @@ A running Emacs hot-loads the code over its own pages; no ERROR is recorded."
           (should (seq-some (lambda (text) (string-search "page-remove-skipped ws=alpha id=id-alpha cause=nothing-held" text))
                             logged)))))))
 
-(ert-deftest agent-repl-test-wh-removing-a-gate-slot-alone-answers-no-page-held ()
-  "A removal that clears a gate slot with no page still calls the host but drops no page."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-set-gate-dock "alpha" 90)
-    ;; Act
-    (let ((dropped (agent-repl-webhost-remove "alpha")))
-      ;; Assert
-      (should-not dropped)
-      (should (= 1 (length (agent-repl-test-wh--sent "remove")))))))
-
 (ert-deftest agent-repl-test-wh-unloading-a-page-keeps-its-gate-slot ()
   "An unloaded page's workspace keeps its gate slot: the host draws the gate."
   ;; Arrange
@@ -1061,57 +1079,6 @@ A running Emacs hot-loads the code over its own pages; no ERROR is recorded."
     (agent-repl-webhost-ensure-page "alpha" 'shown)
     ;; Act / Assert
     (should (agent-repl-webhost-has-page-p "alpha"))))
-
-(ert-deftest agent-repl-test-wh-reloading-a-page-at-its-url-reloads-it ()
-  "A page whose URL did not move is reloaded in place."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    ;; Act
-    (cl-letf (((symbol-function 'agent-repl--now-unix-ms) (lambda () 1700000000500)))
-      (agent-repl-webhost-reload-page "alpha"))
-    ;; Assert
-    (should (equal (agent-repl-test-wh--sent "reload")
-                   (list (agent-repl--webhost-script "reload" "id-alpha" 1700000000500))))))
-
-(ert-deftest agent-repl-test-wh-reloading-a-page-whose-url-moved-re-points-it ()
-  "A handover moves the URL; the page is pointed at the new one, with the reload's start."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (cl-letf (((symbol-function 'agent-repl-frontend-webview-url)
-               (lambda (_ws) "http://ws-alpha.localhost:2/"))
-              ((symbol-function 'agent-repl-host-conn)
-               (let ((successor (agent-repl-test-wh--conn "127.0.0.1:2"))) (lambda (_ws) successor)))
-              ((symbol-function 'agent-repl--now-unix-ms) (lambda () 1700000000500)))
-      ;; Act
-      (agent-repl-webhost-reload-page "alpha"))
-    ;; Assert
-    (should (equal (agent-repl--webhost-page-url "id-alpha") "http://ws-alpha.localhost:2/"))
-    (should (equal (cadr (agent-repl-test-wh--sent "ensure"))
-                   (agent-repl--webhost-script "ensure" "id-alpha" "http://ws-alpha.localhost:2/" nil 1700000000500)))))
-
-(ert-deftest agent-repl-test-wh-a-page-re-pointed-at-another-daemon-leaves-the-hosts-calls ()
-  "A page re-pointed at another daemon moves neither the host's calls nor the host.
-2026-11-03 22:43:05: a page reloaded on the daemon a handover was leaving
-pointed the host and the sidebar back at it, and it had exited 240ms before."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (setq agent-repl--webhost-url "http://host.localhost:1/?host=1")
-    (let ((reloaded nil)
-          (leaving (agent-repl-test-wh--conn "127.0.0.1:3")))
-      (cl-letf (((symbol-function 'agent-repl-frontend-webview-url)
-                 (lambda (_ws) "http://ws-alpha.localhost:3/"))
-                ((symbol-function 'agent-repl-host-conn) (lambda (_ws) leaving))
-                ((symbol-function 'agent-repl-webhost-reload) (lambda () (push t reloaded))))
-        ;; Act
-        (agent-repl-webhost-reload-page "alpha"))
-      ;; Assert
-      (should (null reloaded))
-      (should-not (agent-repl-test-wh--sent "setDaemon"))
-      (should (equal (agent-repl--webhost-page-url "id-alpha") "http://ws-alpha.localhost:3/"))
-      (should (= 2 (length (agent-repl-test-wh--sent "ensure")))))))
 
 (ert-deftest agent-repl-test-wh-a-handover-moves-the-hosts-calls-to-the-successor ()
   "The link accepting a successor points the host's calls at it, without a reload."
@@ -1217,18 +1184,6 @@ pointed the host and the sidebar back at it, and it had exited 240ms before."
   (should (memq #'agent-repl-webhost-on-link-handover agent-repl-link-handover-functions))
   (should (memq #'agent-repl-webhost-on-link-promote agent-repl-link-promote-functions)))
 
-(ert-deftest agent-repl-test-wh-a-host-reload-forgets-where-its-calls-were-moved ()
-  "A host loaded on a daemon dials that daemon, so a later move is measured from there."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (setq agent-repl--webhost-daemon-origin "http://host.localhost:2")
-    (cl-letf (((symbol-function 'agent-repl-webhost-url) (lambda (_conn) "http://host.localhost:3/?host=1"))
-              ((symbol-function 'agent-repl--frontend-webview-navigate-widget) (lambda (_xw _url) nil)))
-      ;; Act
-      (agent-repl-test-wh--reload-and-answer 'conn))
-    ;; Assert
-    (should-not agent-repl--webhost-daemon-origin)))
-
 (ert-deftest agent-repl-test-wh-a-reload-navigates-onto-the-successor ()
   "A reload mid-handover navigates the host onto the successor, never the daemon being left."
   ;; Arrange
@@ -1241,52 +1196,6 @@ pointed the host and the sidebar back at it, and it had exited 240ms before."
         (agent-repl--webhost-navigate))
       ;; Assert
       (should (equal navigated "http://host.localhost:2/?host=1&reload=1")))))
-
-(ert-deftest agent-repl-test-wh-a-reload-with-no-link-leaves-the-host-at-warn ()
-  "No link standing: neither the host nor the sidebar is navigated, and the skip is a WARN."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (let ((navigated nil) (warned nil))
-      (setq agent-repl-test-wh--primary nil)
-      (cl-letf (((symbol-function 'agent-repl--frontend-webview-navigate-widget)
-                 (lambda (_xw uri) (push uri navigated)))
-                ((symbol-function 'agent-repl-sidebar-view-navigate)
-                 (lambda (conn) (push conn navigated)))
-                ((symbol-function 'agent-repl--emit-warn) (agent-repl-test--record-into warned)))
-        ;; Act
-        (agent-repl--webhost-navigate))
-      ;; Assert
-      (should-not navigated)
-      (should (equal warned '("elisp.webhost.reload-skipped reason=no-link pages=0")))
-      (should-not agent-repl--webhost-url))))
-
-(ert-deftest agent-repl-test-wh-a-page-moved-to-the-hosts-own-daemon-is-re-pointed ()
-  "A page moved onto the daemon the host already talks to is re-pointed, the host left alone."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (setq agent-repl--webhost-url "http://host.localhost:2/?host=1")
-    (let ((reloaded nil)
-          (successor (agent-repl-test-wh--conn "127.0.0.1:2")))
-      (cl-letf (((symbol-function 'agent-repl-frontend-webview-url)
-                 (lambda (_ws) "http://ws-alpha.localhost:2/"))
-                ((symbol-function 'agent-repl-host-conn) (lambda (_ws) successor))
-                ((symbol-function 'agent-repl-webhost-reload) (lambda () (push t reloaded))))
-        ;; Act
-        (agent-repl-webhost-reload-page "alpha"))
-      ;; Assert
-      (should (null reloaded))
-      (should (= 2 (length (agent-repl-test-wh--sent "ensure")))))))
-
-(ert-deftest agent-repl-test-wh-a-host-reload-records-the-daemon-it-loads-from ()
-  "The host's URL is what a later handover is compared against."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (cl-letf (((symbol-function 'agent-repl--frontend-webview-navigate-widget) (lambda (_xw _url) nil)))
-      ;; Act
-      (agent-repl-test-wh--reload-and-answer (agent-repl-test-wh--conn "127.0.0.1:7")))
-    ;; Assert
-    (should (equal agent-repl--webhost-url "http://host.localhost:7/?host=1"))))
 
 (ert-deftest agent-repl-test-wh-killing-the-host-forgets-its-daemon ()
   "A killed host talks to no daemon; the next one records its own."
@@ -1322,16 +1231,6 @@ pointed the host and the sidebar back at it, and it had exited 240ms before."
                            (agent-repl-test-wh--sent "setGateDock"))
                    '(t)))))
 
-(ert-deftest agent-repl-test-wh-held-ingress-entries-are-sent-and-kept-for-reloads ()
-  "The editor's ingress entries reach the page, and a reloaded host gets them again."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    ;; Act
-    (agent-repl-webhost-set-held-ingress "alpha" [])
-    ;; Assert
-    (should (equal (gethash "id-alpha" agent-repl--webhost-held-ingress) []))
-    (should (= 1 (length (agent-repl-test-wh--sent "setHeldIngress"))))))
-
 (ert-deftest agent-repl-test-wh-removing-a-page-forgets-its-held-ingress ()
   "A page dropped from the host takes its ingress entries with it."
   ;; Arrange
@@ -1341,15 +1240,6 @@ pointed the host and the sidebar back at it, and it had exited 240ms before."
     (agent-repl-webhost-remove "alpha")
     ;; Assert
     (should-not (gethash "id-alpha" agent-repl--webhost-held-ingress))))
-
-(ert-deftest agent-repl-test-wh-dismissing-a-digest-asks-the-page ()
-  "The host relays the close to the workspace's page."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    ;; Act
-    (agent-repl-webhost-dismiss-overlays "alpha")
-    ;; Assert
-    (should (= 1 (length (agent-repl-test-wh--sent "dismissOverlays"))))))
 
 (ert-deftest agent-repl-test-wh-emacs-moving-its-focus-tells-the-pages ()
   "The selected window changing is relayed to every page of the host as a window's."
@@ -1409,19 +1299,10 @@ pointed the host and the sidebar back at it, and it had exited 240ms before."
 
 ;;;; ---- Replay ----
 
-(defmacro agent-repl-test-wh--with-order (order current &rest body)
-  "Run BODY with ORDER as the drawn tab order and CURRENT the current workspace."
-  (declare (indent 2))
-  `(cl-letf (((symbol-function 'agent-repl-roster-drawn-tab-order) (lambda () ,order))
-             ((symbol-function 'agent-repl--ws-current-name) (lambda () ,current))
-             ((symbol-function 'agent-repl--ws-by-ref-id) (lambda (id) (substring id 3))))
-     ,@body))
-
 (defun agent-repl-test-wh--load (status)
   "Deliver the host's `load-changed' at STATUS, the stage riding the event."
   (let ((last-input-event (list 'xwidget-event 'host-xwidget 'load-changed status)))
     (agent-repl--webhost-on-load 'load-changed)))
-
 
 (ert-deftest agent-repl-test-wh-the-quiet-state-reaches-the-host-and-the-sidebar ()
   "Entering and leaving the quiet state are each one setQuiet call."
@@ -1453,49 +1334,6 @@ pointed the host and the sidebar back at it, and it had exited 240ms before."
   "The host follows the persistent-wifi quiet hook."
   (should (memq #'agent-repl-webhost-set-quiet (default-value 'agent-repl-persistent-wifi-quiet-functions))))
 
-(ert-deftest agent-repl-test-wh-a-load-replays-every-page ()
-  "A loaded host starts empty, so every page is handed to it again, in time."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (agent-repl-webhost-ensure-page "beta" 'shown)
-    (setq agent-repl-test-wh--calls nil)
-    ;; Act
-    (agent-repl-test-wh--load "load-committed")
-    ;; Assert
-    (should (= 2 (length (agent-repl-test-wh--sent "ensure"))))))
-
-(ert-deftest agent-repl-test-wh-a-load-loads-the-shown-page-now-and-the-rest-in-turn ()
-  "The shown page is ensured plainly and shown; every other page is ensured in turn."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (agent-repl-webhost-ensure-page "beta" 'shown)
-    (agent-repl-webhost-show "alpha")
-    (setq agent-repl-test-wh--calls nil)
-    ;; Act
-    (agent-repl-test-wh--load "load-committed")
-    ;; Assert
-    (should (equal (agent-repl-test-wh--sent "ensure")
-                   (list (agent-repl--webhost-script "ensure" "id-alpha" "http://ws-alpha.localhost:1/" nil nil)
-                         (agent-repl--webhost-script "ensure" "id-beta" "http://ws-beta.localhost:1/" "after" nil))))))
-
-(ert-deftest agent-repl-test-wh-a-reload-hands-its-start-with-the-shown-page ()
-  "A replay after a reload hands the shown page the reload's start, then forgets it."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (agent-repl-webhost-ensure-page "beta" 'shown)
-    (agent-repl-webhost-show "alpha")
-    (setq agent-repl-test-wh--calls nil
-          agent-repl--webhost-reload-started-ms 1700000000500)
-    ;; Act
-    (agent-repl-test-wh--load "load-committed")
-    ;; Assert
-    (should (equal (agent-repl-test-wh--sent "ensure")
-                   (list (agent-repl--webhost-script "ensure" "id-alpha" "http://ws-alpha.localhost:1/" nil 1700000000500))))
-    (should-not agent-repl--webhost-reload-started-ms)))
-
 (defmacro agent-repl-test-wh--after-reload (held shown &rest body)
   "Hold pages for HELD, show SHOWN, reload the host, then run BODY.
 The calls sent before BODY are forgotten, so BODY reads only its own."
@@ -1508,42 +1346,6 @@ The calls sent before BODY are forgotten, so BODY reads only its own."
      (setq agent-repl-test-wh--calls nil)
      ,@body))
 
-(ert-deftest agent-repl-test-wh-a-reload-with-many-held-pages-boots-exactly-the-shown-one ()
-  "A reload with N held pages hands the host one: the shown page."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (dolist (ws '("a" "b" "c" "d" "e")) (agent-repl-webhost-ensure-page ws 'shown))
-    (agent-repl-webhost-show "c")
-    (setq agent-repl-test-wh--calls nil
-          agent-repl--webhost-reload-started-ms 1700000000500)
-    (agent-repl-test-wh--with-order '("a" "b" "c" "d" "e") "c"
-      ;; Act
-      (agent-repl-test-wh--load "load-committed"))
-    ;; Assert
-    (should (equal (agent-repl-test-wh--ensured-lanes) '(("c" . nil))))))
-
-(ert-deftest agent-repl-test-wh-a-reload-keeps-every-other-page-held-and-deferred ()
-  "Every page not shown stays held across the reload, deferred until it is shown."
-  (agent-repl-test-wh--after-reload '("alpha" "beta" "gamma") "alpha"
-    ;; Assert
-    (should (agent-repl-webhost-has-page-p "beta"))
-    (should (agent-repl-webhost-has-page-p "gamma"))
-    (should (agent-repl--webhost-deferred-p "id-beta"))
-    (should-not (agent-repl--webhost-deferred-p "id-alpha"))
-    (should (eq (agent-repl-webhost-page-reason "beta") 'shown))))
-
-(ert-deftest agent-repl-test-wh-a-hidden-page-reloads-when-it-is-shown ()
-  "Showing a deferred page hands it to the host, then shows it."
-  (agent-repl-test-wh--after-reload '("alpha" "beta") "alpha"
-    ;; Act
-    (agent-repl-webhost-show "beta")
-    ;; Assert
-    (should (equal (seq-filter (lambda (script) (or (string-search "h.ensure(" script) (string-search "h.show(" script)))
-                               (reverse (mapcar #'car agent-repl-test-wh--calls)))
-                   (list (agent-repl--webhost-script "ensure" "id-beta" "http://ws-beta.localhost:1/" nil nil)
-                         (agent-repl--webhost-script "show" "id-beta" nil))))
-    (should-not (agent-repl--webhost-deferred-p "id-beta"))))
-
 (ert-deftest agent-repl-test-wh-a-handed-over-page-is-not-handed-over-again ()
   "A page shown once after the reload is the host's: showing it again ensures nothing."
   (agent-repl-test-wh--after-reload '("alpha" "beta") "alpha"
@@ -1555,56 +1357,16 @@ The calls sent before BODY are forgotten, so BODY reads only its own."
     ;; Assert
     (should-not (agent-repl-test-wh--sent "ensure"))))
 
-(ert-deftest agent-repl-test-wh-a-deferred-page-is-re-pointed-without-a-host-call ()
-  "A handover's re-point of a deferred page moves its URL here and boots nothing."
-  (agent-repl-test-wh--after-reload '("alpha" "beta") "alpha"
-    (cl-letf (((symbol-function 'agent-repl-frontend-webview-url)
-               (lambda (ws) (format "http://ws-%s.localhost:2/" ws))))
-      ;; Act
-      (agent-repl-webhost-reload-page "beta"))
-    ;; Assert
-    (should-not (agent-repl-test-wh--sent "ensure"))
-    (should-not (agent-repl-test-wh--sent "reload"))
-    (should (equal (agent-repl--webhost-page-url "id-beta") "http://ws-beta.localhost:2/"))
-    (should (agent-repl--webhost-deferred-p "id-beta"))))
-
-(ert-deftest agent-repl-test-wh-an-ensure-of-a-deferred-page-hands-it-over ()
-  "An ensure of a deferred page, for the same reason, hands it to the host."
-  (agent-repl-test-wh--after-reload '("alpha" "beta") "alpha"
-    ;; Act
-    (agent-repl-webhost-ensure-page "beta" 'shown)
-    ;; Assert
-    (should (= 1 (length (agent-repl-test-wh--sent "ensure"))))
-    (should-not (agent-repl--webhost-deferred-p "id-beta"))))
-
 (defun agent-repl-test-wh--page-states-of (ws)
   "Every page-state report sent for WS, oldest first."
   (mapcar #'cadr (seq-filter (lambda (sent) (equal (car sent) ws))
                              (reverse agent-repl-test-wh--page-states))))
-
-(ert-deftest agent-repl-test-wh-a-reload-restates-each-page-it-deferred-not-held ()
-  "A reload restates every page it deferred not held: the host holds no frame for it.
-2026-11-27: every handover restated a dozen deferred pages held against a
-census of a few frames (daemon.server.host_frames cause=emacs_only)."
-  (agent-repl-test-wh--after-reload '("alpha" "beta" "gamma") "alpha"
-    ;; Assert
-    (should (equal (agent-repl-test-wh--page-states-of "beta") '((:arm :not-held :value nil))))
-    (should (equal (agent-repl-test-wh--page-states-of "gamma") '((:arm :not-held :value nil))))))
 
 (ert-deftest agent-repl-test-wh-a-reload-restates-nothing-of-the-shown-page ()
   "The shown page is handed to the reloaded host at once, so nothing restates it."
   (agent-repl-test-wh--after-reload '("alpha" "beta") "alpha"
     ;; Assert
     (should-not (agent-repl-test-wh--page-states-of "alpha"))))
-
-(ert-deftest agent-repl-test-wh-a-handed-over-page-is-restated-held-with-its-reason ()
-  "Showing a deferred page hands it over and restates it held, under its own reason."
-  (agent-repl-test-wh--after-reload '("alpha" "beta") "alpha"
-    (setq agent-repl-test-wh--page-states nil)
-    ;; Act
-    (agent-repl-webhost-show "beta")
-    ;; Assert
-    (should (equal (agent-repl-test-wh--page-states-of "beta") '((:arm :held :value :shown))))))
 
 (ert-deftest agent-repl-test-wh-a-deferred-page-of-no-known-workspace-restates-nothing ()
   "A page whose workspace its id does not name has no ref, and restates nothing."
@@ -1617,13 +1379,6 @@ census of a few frames (daemon.server.host_frames cause=emacs_only)."
     ;; Assert
     (should (agent-repl--webhost-deferred-p "id-alpha"))
     (should-not agent-repl-test-wh--page-states)))
-
-(ert-deftest agent-repl-test-wh-a-deferred-page-answers-deferred ()
-  "A page a reload deferred answers deferred by its workspace; the shown one does not."
-  (agent-repl-test-wh--after-reload '("alpha" "beta") "alpha"
-    ;; Assert
-    (should (agent-repl-webhost-page-deferred-p "beta"))
-    (should-not (agent-repl-webhost-page-deferred-p "alpha"))))
 
 (ert-deftest agent-repl-test-wh-ws-of-names-the-workspace-of-a-known-id ()
   "A page id resolves to the workspace whose ref carries it."
@@ -1638,152 +1393,12 @@ census of a few frames (daemon.server.host_frames cause=emacs_only)."
       ;; Act / Assert
       (should-not (agent-repl--webhost-ws-of "id-alpha")))))
 
-(ert-deftest agent-repl-test-wh-a-reload-records-the-pages-it-deferred ()
-  "A reload's replay records how many pages it deferred."
-  (let ((logged nil))
-    (cl-letf (((symbol-function 'agent-repl--emit-info) (agent-repl-test--record-into logged)))
-      (agent-repl-test-wh--after-reload '("alpha" "beta" "gamma") "alpha"
-        nil))
-    (should (seq-some (lambda (text) (string-search "elisp.webhost.replay-shown-only deferred=2 adopting=0" text)) logged))))
-
-(ert-deftest agent-repl-test-wh-a-reload-loads-a-mid-adopt-page-at-once ()
-  "A reload still hands over at once a page whose workspace waits on its adopt."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (dolist (ws '("a" "b" "c")) (agent-repl-webhost-ensure-page ws 'shown))
-    (agent-repl-webhost-show "a")
-    (setq agent-repl-test-wh--calls nil
-          agent-repl--webhost-reload-started-ms 1700000000500)
-    (cl-letf (((symbol-function 'agent-repl-host-adopting-p) (lambda (ws) (equal ws "c"))))
-      ;; Act
-      (agent-repl-test-wh--load "load-committed"))
-    ;; Assert
-    (should (equal (agent-repl-test-wh--ensured-lanes) '(("a" . nil) ("c" . nil))))
-    (should (agent-repl--webhost-deferred-p "id-b"))))
-
-(ert-deftest agent-repl-test-wh-a-reload-of-the-host-records-its-start ()
-  "Navigating the host for a reload records the instant the reload began."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (cl-letf (((symbol-function 'agent-repl--now-unix-ms) (lambda () 1700000000500))
-              ((symbol-function 'agent-repl-webhost-url) (lambda (_conn) "http://host.localhost:2/?host=1"))
-              ((symbol-function 'agent-repl--frontend-webview-navigate-widget) (lambda (_xw _url) nil)))
-      ;; Act
-      (agent-repl-test-wh--reload-and-answer 'conn))
-    ;; Assert
-    (should (equal agent-repl--webhost-reload-started-ms 1700000000500))))
-
 (defun agent-repl-test-wh--ensured-lanes ()
   "Each ensure sent, as (WORKSPACE . LANE), LANE nil for a plain ensure."
   (mapcar (lambda (script)
             (string-match "\"id-\\([a-z0-9]+\\)\",\"[^\"]*\",\\(?:null\\|\"\\([a-z]+\\)\"\\),\\(?:null\\|[0-9]+\\))" script)
             (cons (match-string 1 script) (match-string 2 script)))
           (agent-repl-test-wh--sent "ensure")))
-
-(ert-deftest agent-repl-test-wh-the-in-turn-pages-are-handed-over-in-two-lanes ()
-  "The pages after the current tab go in one lane, those before it in the other.
-The current tab's page, not shown here, is the nearest of all."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (dolist (ws '("a" "b" "c" "d" "e")) (agent-repl-webhost-ensure-page ws 'shown))
-    (setq agent-repl-test-wh--calls nil)
-    (agent-repl-test-wh--with-order '("a" "b" "c" "d" "e") "c"
-      ;; Act
-      (agent-repl-test-wh--load "load-committed"))
-    ;; Assert
-    (should (equal (agent-repl-test-wh--ensured-lanes)
-                   '(("c" . "after") ("d" . "after") ("e" . "after") ("b" . "before") ("a" . "before"))))))
-
-(ert-deftest agent-repl-test-wh-the-lanes-halve-the-ring ()
-  "The lanes wrap around the ring, and the lane after takes the odd one out."
-  ;; Arrange
-  (let ((tabs (mapcar #'number-to-string (number-sequence 1 11))))
-    (dolist (case `((,tabs "10" ("11" "1" "2" "3" "4") ("9" "8" "7" "6" "5"))
-                    (,tabs "1" ("2" "3" "4" "5" "6") ("11" "10" "9" "8" "7"))
-                    (,(butlast tabs) "10" ("1" "2" "3" "4" "5") ("9" "8" "7" "6"))
-                    (("1" "2") "1" ("2") ())
-                    (("1") "1" () ())))
-      (agent-repl-test-wh--with-host
-        (agent-repl-test-wh--with-order (nth 0 case) (nth 1 case)
-          ;; Act
-          (let* ((ids (lambda (names) (mapcar (lambda (ws) (concat "id-" ws)) names)))
-                 (lanes (agent-repl--webhost-replay-lanes
-                         (funcall ids (remove (nth 1 case) (nth 0 case))))))
-            ;; Assert
-            (should (equal lanes (cons (funcall ids (nth 2 case))
-                                       (funcall ids (nth 3 case)))))))))))
-
-(ert-deftest agent-repl-test-wh-a-lane-skips-a-tab-with-no-page ()
-  "A tab whose page the host does not hold keeps its place in its lane, empty."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-test-wh--with-order '("a" "b" "c" "d" "e") "a"
-      ;; Act
-      (let ((lanes (agent-repl--webhost-replay-lanes '("id-c" "id-e"))))
-        ;; Assert
-        (should (equal lanes '(("id-c") . ("id-e"))))))))
-
-(ert-deftest agent-repl-test-wh-a-page-with-no-tab-goes-to-the-shorter-lane ()
-  "A page whose workspace has no drawn tab goes after the tabbed ones, in the shorter lane."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-test-wh--with-order '("a" "b") "a"
-      ;; Act
-      (let ((lanes (agent-repl--webhost-replay-lanes '("id-y" "id-b" "id-z"))))
-        ;; Assert
-        (should (equal lanes '(("id-b" "id-z") . ("id-y"))))))))
-
-(ert-deftest agent-repl-test-wh-with-no-current-tab-every-page-alternates-lanes ()
-  "With no current tab every page goes to the shorter lane, in the order given."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-test-wh--with-order '("a" "b" "c") nil
-      ;; Act
-      (let ((lanes (agent-repl--webhost-replay-lanes '("id-a" "id-b" "id-c"))))
-        ;; Assert
-        (should (equal lanes '(("id-a" "id-c") . ("id-b"))))))))
-
-(ert-deftest agent-repl-test-wh-a-load-loads-a-mid-adopt-page-at-once ()
-  "A page whose workspace waits on its adopt is ensured plainly, out of every lane."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (dolist (ws '("a" "b" "c")) (agent-repl-webhost-ensure-page ws 'shown))
-    (setq agent-repl-test-wh--calls nil)
-    (agent-repl-test-wh--with-order '("a" "b" "c") "a"
-      (cl-letf (((symbol-function 'agent-repl-host-adopting-p) (lambda (ws) (equal ws "c"))))
-        ;; Act
-        (agent-repl-test-wh--load "load-committed")))
-    ;; Assert
-    (should (equal (agent-repl-test-wh--ensured-lanes)
-                   '(("c" . nil) ("a" . "after") ("b" . "after"))))))
-
-(ert-deftest agent-repl-test-wh-the-replay-records-the-mid-adopt-pages ()
-  "A load records how many pages it loaded at once for their adopts."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (let ((logged nil))
-      (agent-repl-test-wh--with-order '("alpha") nil
-        (cl-letf (((symbol-function 'agent-repl-host-adopting-p) (lambda (_ws) t))
-                  ((symbol-function 'agent-repl--emit-info)
-                   (agent-repl-test--record-into logged)))
-          ;; Act
-          (agent-repl-test-wh--load "load-committed")))
-      ;; Assert
-      (should (seq-some (lambda (text) (string-search "elisp.webhost.replay-in-turn after=0 before=0 adopting=1" text)) logged)))))
-
-(ert-deftest agent-repl-test-wh-the-replay-records-the-pages-handed-over-in-turn ()
-  "A load records how many pages it handed over in turn."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (let ((logged nil))
-      (cl-letf (((symbol-function 'agent-repl--emit-info)
-                 (agent-repl-test--record-into logged)))
-        ;; Act
-        (agent-repl-test-wh--load "load-committed"))
-      ;; Assert
-      (should (seq-some (lambda (text) (string-search "elisp.webhost.replay-in-turn after=1 before=0" text)) logged)))))
 
 (ert-deftest agent-repl-test-wh-a-load-replays-the-shown-page ()
   "A loaded host shows the page Emacs stands on again."
@@ -1876,17 +1491,6 @@ The current tab's page, not shown here, is the nearest of all."
                      (list (agent-repl--webhost-script "holdBack" "id-alpha" "/tmp/alpha")
                            (agent-repl--webhost-script "show" "id-alpha")))))))
 
-(ert-deftest agent-repl-test-wh-a-load-replays-no-hold-for-a-page-not-shown ()
-  "A page held back and left is not handed to a host that loads."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-hold-back "alpha")
-    (setq agent-repl-test-wh--calls nil)
-    ;; Act
-    (agent-repl-test-wh--load "load-committed")
-    ;; Assert
-    (should-not (agent-repl-test-wh--sent "holdBack"))))
-
 ;;;; ---- The sidebar's web view follows the host (sidebar-view.el) ----
 
 (defmacro agent-repl-test-wh--with-sidebar-told (&rest body)
@@ -1974,28 +1578,6 @@ The current tab's page, not shown here, is the nearest of all."
 
 ;;;; ---- The sidebar's offset ----
 
-(ert-deftest agent-repl-test-wh-the-sidebar-offset-is-told-to-the-host ()
-  "A measured offset is handed to the host."
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-set-sidebar-offset 12)
-    (should (equal (agent-repl-test-wh--sent "setSidebarOffset")
-                   (list (agent-repl--webhost-script "setSidebarOffset" 12))))))
-
-(ert-deftest agent-repl-test-wh-the-same-sidebar-offset-is-told-once ()
-  "An offset the host already has sends nothing."
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-set-sidebar-offset 12)
-    (agent-repl-webhost-set-sidebar-offset 12)
-    (should (= 1 (length (agent-repl-test-wh--sent "setSidebarOffset"))))))
-
-(ert-deftest agent-repl-test-wh-a-loading-host-is-handed-the-sidebar-offset ()
-  "A host that loads is handed the offset it lost."
-  (agent-repl-test-wh--with-host
-    (setq agent-repl--webhost-sidebar-offset 9)
-    (agent-repl--webhost-replay)
-    (should (equal (agent-repl-test-wh--sent "setSidebarOffset")
-                   (list (agent-repl--webhost-script "setSidebarOffset" 9))))))
-
 (ert-deftest agent-repl-test-wh-a-loading-host-is-handed-no-level-offset ()
   "Both windows level, the host's own zero stands and nothing is sent."
   (agent-repl-test-wh--with-host
@@ -2036,20 +1618,6 @@ The current tab's page, not shown here, is the nearest of all."
       (agent-repl-test-wh--load "load-committed")
       (should (null (agent-repl-test-wh--sent "setLogLevel"))))))
 
-(ert-deftest agent-repl-test-wh-a-load-replays-each-pages-state ()
-  "A loaded host gets every page's gate slot again."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (agent-repl-webhost-set-gate-dock "alpha" 90)
-    (agent-repl-webhost-set-held-ingress "alpha" [])
-    (setq agent-repl-test-wh--calls nil)
-    ;; Act
-    (agent-repl-test-wh--load "load-committed")
-    ;; Assert
-    (should (= 1 (length (agent-repl-test-wh--sent "setGateDock"))))
-    (should (= 1 (length (agent-repl-test-wh--sent "setHeldIngress"))))))
-
 (ert-deftest agent-repl-test-wh-a-load-replays-the-gate-slot-of-a-workspace-with-no-page ()
   "A loaded host gets the gate slot of a workspace whose page is unloaded."
   ;; Arrange
@@ -2062,19 +1630,6 @@ The current tab's page, not shown here, is the nearest of all."
     (agent-repl-test-wh--load "load-committed")
     ;; Assert
     (should (= 1 (length (agent-repl-test-wh--sent "setGateDock"))))))
-
-(ert-deftest agent-repl-test-wh-a-load-replays-once-at-commit ()
-  "Of a navigation's stages only the commit replays."
-  (dolist (case '(("load-started" . 0) ("load-redirected" . 0)
-                  ("load-committed" . 1) ("load-finished" . 0)))
-    ;; Arrange
-    (agent-repl-test-wh--with-host
-      (agent-repl-webhost-ensure-page "alpha" 'shown)
-      (setq agent-repl-test-wh--calls nil)
-      ;; Act
-      (agent-repl-test-wh--load (car case))
-      ;; Assert
-      (should (= (cdr case) (length (agent-repl-test-wh--sent "ensure")))))))
 
 (ert-deftest agent-repl-test-wh-another-event-replays-nothing ()
   "Only a load replays."
@@ -2110,39 +1665,12 @@ The current tab's page, not shown here, is the nearest of all."
       ;; Assert
       (should (equal seen '(load-changed))))))
 
-(ert-deftest agent-repl-test-wh-the-load-watch-replays-at-the-events-commit ()
-  "The watch reads the load's status off the event and replays at its commit."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (setq agent-repl-test-wh--calls nil)
-    (let ((props nil))
-      (cl-letf (((symbol-function 'xwidget-get) (lambda (_xw prop) (plist-get props prop)))
-                ((symbol-function 'xwidget-put) (lambda (_xw prop value) (setq props (plist-put props prop value)))))
-        (agent-repl--webhost-watch-load 'host-xwidget)
-        ;; Act
-        (let ((last-input-event '(xwidget-event host-xwidget load-changed "load-committed")))
-          (funcall (plist-get props 'callback) 'host-xwidget 'load-changed))))
-    ;; Assert
-    (should (= 1 (length (agent-repl-test-wh--sent "ensure"))))))
-
 ;;;; ---- The boot, read at the load ----
 
 (defun agent-repl-test-wh--boot-reads ()
   "The boot reads sent, each as (SCRIPT . CALLBACK), oldest first."
   (seq-filter (lambda (call) (equal (car call) (agent-repl--webview-boot-script "agentReplHost")))
               (reverse agent-repl-test-wh--calls)))
-
-(ert-deftest agent-repl-test-wh-a-finished-load-reads-the-hosts-boot ()
-  "At the host's load-finished its boot is asked for, answered by symbol."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (setq agent-repl--webhost-url "http://host.localhost:1/?host=1")
-    ;; Act
-    (agent-repl-test-wh--load "load-finished")
-    ;; Assert
-    (should (equal (agent-repl-test-wh--boot-reads)
-                   (list (cons (agent-repl--webview-boot-script "agentReplHost") 'agent-repl--webhost-on-boot))))))
 
 (ert-deftest agent-repl-test-wh-a-committed-load-reads-no-boot ()
   "The commit replays; only the finish reads the boot."
@@ -2358,18 +1886,6 @@ The current tab's page, not shown here, is the nearest of all."
     ;; Assert
     (should (null agent-repl--webhost-build))))
 
-(ert-deftest agent-repl-test-wh-a-reload-navigates-the-host-to-its-url ()
-  "The host is navigated to the host page on the daemon."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (let (navigated)
-      (cl-letf (((symbol-function 'agent-repl--frontend-webview-navigate-widget)
-                 (lambda (_xw uri) (setq navigated uri))))
-        ;; Act
-        (agent-repl-test-wh--reload-and-answer (agent-repl-test-wh--conn "127.0.0.1:4242")))
-      ;; Assert
-      (should (equal navigated "http://host.localhost:4242/?host=1&reload=1")))))
-
 (ert-deftest agent-repl-test-wh-a-reload-clears-the-burst ()
   "Once the host reloaded, the next rollout reloads it again."
   ;; Arrange
@@ -2479,137 +1995,6 @@ The current tab's page, not shown here, is the nearest of all."
       (should (equal agent-repl--webhost-url "http://host.localhost:3/?host=1"))
       (kill-buffer agent-repl--webhost-buffer))))
 
-;;; test-webhost.el ends here
-
-;;;; ---- A reload retires the pages before it navigates ----
-
-(ert-deftest agent-repl-test-wh-a-reload-retires-the-pages-before-it-navigates ()
-  "The host is asked to end its pages, and nothing navigates until it answers.
-2026-10-24: a navigation cancelled every frame's loads before their pages saw
-`pagehide', and each page drew the unreachable chip."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (let (navigated)
-      (cl-letf (((symbol-function 'agent-repl--frontend-webview-navigate-widget)
-                 (lambda (_xw uri) (setq navigated uri))))
-        ;; Act
-        (setq agent-repl-test-wh--primary (agent-repl-test-wh--conn "127.0.0.1:4242"))
-        (agent-repl--webhost-reload-now))
-      ;; Assert
-      (should (= 1 (length (agent-repl-test-wh--sent "retireAll"))))
-      (should-not navigated))))
-
-(ert-deftest agent-repl-test-wh-the-retired-answer-navigates-and-is-recorded ()
-  "The host's answer to `retireAll' navigates the host, recorded at INFO."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (let (navigated infos)
-      (cl-letf (((symbol-function 'agent-repl--frontend-webview-navigate-widget)
-                 (lambda (_xw uri) (setq navigated uri)))
-                ((symbol-function 'agent-repl--emit-info) (agent-repl-test--record-into infos)))
-        ;; Act
-        (agent-repl-test-wh--reload-and-answer (agent-repl-test-wh--conn "127.0.0.1:4242")))
-      ;; Assert
-      (should (equal navigated "http://host.localhost:4242/?host=1&reload=1"))
-      (should (member "elisp.webhost.retired outcome=retired pages=2" infos)))))
-
-(ert-deftest agent-repl-test-wh-an-unreadable-retired-answer-is-an-error-and-still-navigates ()
-  "An answer that cannot be read is recorded at ERROR; the reload still runs."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (let (navigated errors)
-      (cl-letf (((symbol-function 'agent-repl--frontend-webview-navigate-widget)
-                 (lambda (_xw uri) (setq navigated uri)))
-                ((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
-        ;; Act
-        (agent-repl-test-wh--reload-and-answer (agent-repl-test-wh--conn "127.0.0.1:4242") "not json"))
-      ;; Assert
-      (should (equal navigated "http://host.localhost:4242/?host=1&reload=1"))
-      (should (seq-some (lambda (e) (string-prefix-p "elisp.webhost.retire-answer-unreadable" e)) errors)))))
-
-(ert-deftest agent-repl-test-wh-a-host-predating-retire-all-is-not-navigated-twice ()
-  "A host older than `retireAll' is reloaded by the predates path alone."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (let (navigated predated)
-      (cl-letf (((symbol-function 'agent-repl--frontend-webview-navigate-widget)
-                 (lambda (_xw uri) (push uri navigated)))
-                ((symbol-function 'agent-repl--webhost-predates-call)
-                 (lambda (op) (push op predated))))
-        ;; Act
-        (agent-repl-test-wh--reload-and-answer
-         (agent-repl-test-wh--conn "127.0.0.1:4242")
-         "{\"op\":\"retireAll\",\"id\":null,\"outcome\":\"unknown-call\",\"notes\":[]}"))
-      ;; Assert
-      (should (equal predated '("retireAll")))
-      (should-not navigated))))
-
-(ert-deftest agent-repl-test-wh-a-booting-host-is-navigated ()
-  "A host still booting answers `queued', holds no page, and is navigated."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (let (navigated)
-      (cl-letf (((symbol-function 'agent-repl--frontend-webview-navigate-widget)
-                 (lambda (_xw uri) (push uri navigated))))
-        ;; Act
-        (agent-repl-test-wh--reload-and-answer
-         (agent-repl-test-wh--conn "127.0.0.1:4242")
-         "{\"op\":\"retireAll\",\"id\":null,\"outcome\":\"queued\",\"notes\":[]}"))
-      ;; Assert
-      (should (equal navigated '("http://host.localhost:4242/?host=1&reload=1"))))))
-
-;;;; ---- A reload tells the daemon its pages are unloading first ----
-
-(ert-deftest agent-repl-test-wh-a-reload-reports-every-page-unloading-before-it-retires ()
-  "Every page's unload is reported before the host is asked to retire them.
-2026-10-24: a page's web stream ending with the reload read as a hop down,
-and seven rows drew severed on every webapp deploy."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (agent-repl-webhost-ensure-page "beta" 'shown)
-    (let (order)
-      (cl-letf (((symbol-function 'agent-repl-host-report-page-unloading)
-                 (lambda (ws on-reported _n) (push (list 'report ws) order) (funcall on-reported)))
-                ((symbol-function 'agent-repl-webhost-read)
-                 (lambda (method _args _cb) (push (list 'read method) order) t)))
-        ;; Act
-        (agent-repl--webhost-reload-now))
-      ;; Assert
-      (should (equal (reverse order) '((report "alpha") (report "beta") (read "retireAll")))))))
-
-(ert-deftest agent-repl-test-wh-a-reload-retires-only-once-every-report-answered ()
-  "The retire waits for the last report's answer."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (agent-repl-webhost-ensure-page "beta" 'shown)
-    (let (pending)
-      (cl-letf (((symbol-function 'agent-repl-host-report-page-unloading)
-                 (lambda (_ws on-reported _n) (push on-reported pending))))
-        ;; Act
-        (agent-repl--webhost-reload-now)
-        (funcall (car pending))
-        (let ((before (length (agent-repl-test-wh--sent "retireAll"))))
-          (funcall (cadr pending))
-          ;; Assert
-          (should (equal (list before (length (agent-repl-test-wh--sent "retireAll"))) '(0 1))))))))
-
-(ert-deftest agent-repl-test-wh-a-page-whose-report-did-not-land-is-recorded-and-the-reload-goes-on ()
-  "A report that did not land is recorded, and the host still retires."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (let (infos)
-      (cl-letf (((symbol-function 'agent-repl-host-report-page-unloading)
-                 (lambda (_ws _on-reported on-not-reported) (funcall on-not-reported)))
-                ((symbol-function 'agent-repl--emit-info) (agent-repl-test--record-into infos)))
-        ;; Act
-        (agent-repl--webhost-reload-now))
-      ;; Assert
-      (should (member "elisp.webhost.reload-unloading-unreported ws=alpha" infos))
-      (should (= 1 (length (agent-repl-test-wh--sent "retireAll")))))))
-
 ;;;; ---- An outward link never opens in the host ----
 
 (defmacro agent-repl-test-wh--with-committed-uri (uri &rest body)
@@ -2717,82 +2102,6 @@ and seven rows drew severed on every webapp deploy."
                                 (setq agent-repl-test-wh--walk-start nil)))))
        ,@body)))
 
-(ert-deftest agent-repl-test-wh-a-walk-carrying-a-start-hands-it-with-the-reload ()
-  "THE START OF `viewed_downtime' rides the reload of the page the user is viewing."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (agent-repl-webhost-show "alpha")
-    (agent-repl-test-wh--with-walk-start 1700000000400
-      ;; Act
-      (cl-letf (((symbol-function 'agent-repl--now-unix-ms) (lambda () 1700000000500)))
-        (agent-repl-webhost-reload-page "alpha"))
-      ;; Assert
-      (should (equal (agent-repl-test-wh--sent "reload")
-                     (list (agent-repl--webhost-script "reload" "id-alpha" 1700000000500 1700000000400)))))))
-
-(ert-deftest agent-repl-test-wh-a-walk-carrying-a-start-hands-it-with-a-re-pointing-ensure ()
-  "A handover re-points the page at the successor; the ensure carries the downtime start."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (agent-repl-webhost-show "alpha")
-    (agent-repl-test-wh--with-walk-start 1700000000400
-      ;; Act
-      (cl-letf (((symbol-function 'agent-repl-frontend-webview-url)
-                 (lambda (_ws) "http://ws-alpha.localhost:2/"))
-                ((symbol-function 'agent-repl--now-unix-ms) (lambda () 1700000000500)))
-        (agent-repl-webhost-reload-page "alpha"))
-      ;; Assert
-      (should (equal (cadr (agent-repl-test-wh--sent "ensure"))
-                     (agent-repl--webhost-script "ensure" "id-alpha" "http://ws-alpha.localhost:2/" nil
-                                                 1700000000500 1700000000400))))))
-
-(ert-deftest agent-repl-test-wh-a-host-replay-hands-the-viewed-pages-downtime-start ()
-  "A replay after a host reload loads the shown page with the start its walk carries."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (agent-repl-webhost-show "alpha")
-    (agent-repl-test-wh--with-walk-start 1700000000400
-      (setq agent-repl-test-wh--calls nil)
-      ;; Act
-      (agent-repl--webhost-replay-page "id-alpha" nil)
-      ;; Assert
-      (should (equal (agent-repl-test-wh--sent "ensure")
-                     (list (agent-repl--webhost-script "ensure" "id-alpha" "http://ws-alpha.localhost:1/" nil nil
-                                                       1700000000400)))))))
-
-(ert-deftest agent-repl-test-wh-the-downtime-start-is-handed-once ()
-  "A later load of the page carries no start: the walk gave it up once."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (agent-repl-webhost-show "alpha")
-    (agent-repl-test-wh--with-walk-start 1700000000400
-      (agent-repl-webhost-reload-page "alpha")
-      (setq agent-repl-test-wh--calls nil)
-      ;; Act
-      (cl-letf (((symbol-function 'agent-repl--now-unix-ms) (lambda () 1700000000900)))
-        (agent-repl-webhost-reload-page "alpha"))
-      ;; Assert
-      (should (equal (agent-repl-test-wh--sent "reload")
-                     (list (agent-repl--webhost-script "reload" "id-alpha" 1700000000900)))))))
-
-(ert-deftest agent-repl-test-wh-a-load-with-no-walk-start-sends-the-call-as-it-always-was ()
-  "A load that no outage preceded asks for no downtime."
-  ;; Arrange
-  (agent-repl-test-wh--with-host
-    (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (agent-repl-webhost-show "alpha")
-    (agent-repl-test-wh--with-walk-start nil
-      ;; Act
-      (cl-letf (((symbol-function 'agent-repl--now-unix-ms) (lambda () 1700000000900)))
-        (agent-repl-webhost-reload-page "alpha"))
-      ;; Assert
-      (should (equal (agent-repl-test-wh--sent "reload")
-                     (list (agent-repl--webhost-script "reload" "id-alpha" 1700000000900)))))))
-
 (ert-deftest agent-repl-test-wh-the-downtime-start-of-the-shown-workspace-is-now ()
   "The start answered for the workspace the user is viewing is the instant of the call."
   ;; Arrange
@@ -2815,3 +2124,954 @@ and seven rows drew severed on every webapp deploy."
     ;; Act / Assert
     (should (null (agent-repl-webhost-downtime-start "alpha")))))
 
+;;;; ---- Page views: one web view per loaded page ----
+
+(defvar agent-repl-test-wh--logged nil
+  "The INFO, WARN and ERROR records a capturing case logged, newest first.")
+
+(defmacro agent-repl-test-wh--capturing (&rest body)
+  "Run BODY recording every INFO, WARN and ERROR record as (LEVEL . TEXT)."
+  (declare (indent 0))
+  `(let ((agent-repl-test-wh--logged nil))
+     (cl-letf (((symbol-function 'agent-repl--emit-info)
+                (agent-repl-test--record-leveled-into agent-repl-test-wh--logged 'info))
+               ((symbol-function 'agent-repl--emit-warn)
+                (agent-repl-test--record-leveled-into agent-repl-test-wh--logged 'warn))
+               ((symbol-function 'agent-repl--emit-error)
+                (agent-repl-test--record-leveled-into agent-repl-test-wh--logged 'error)))
+       ,@body)))
+
+(defun agent-repl-test-wh--logged-p (level text)
+  "Non-nil when a record at LEVEL containing TEXT was captured."
+  (seq-find (lambda (record) (and (eq (car record) level) (string-search text (cdr record))))
+            agent-repl-test-wh--logged))
+
+(defun agent-repl-test-wh--view (ws)
+  "WS's page view."
+  (gethash (concat "id-" ws) agent-repl--webhost-views))
+
+(defun agent-repl-test-wh--hello (ws)
+  "WS's page says hello, as it does when it boots."
+  (agent-repl-test-wh--message ws "hello"))
+
+(ert-deftest agent-repl-test-wh-ensuring-a-page-makes-a-view-at-its-url ()
+  "An ensured page is a web view of its own, at the workspace's URL."
+  (agent-repl-test-wh--with-host
+    ;; Act
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    ;; Assert
+    (should (equal (mapcar #'car agent-repl-test-wh--views) '("http://ws-alpha.localhost:1/")))
+    (should (equal (agent-repl-webhost-view-url (agent-repl-test-wh--view "alpha"))
+                   "http://ws-alpha.localhost:1/"))))
+
+(ert-deftest agent-repl-test-wh-a-new-view-is-attached-hidden-at-once ()
+  "A view is attached to the frame's window the moment it is made, so WebKit runs it."
+  (agent-repl-test-wh--with-host
+    ;; Act
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    ;; Assert
+    (should (equal (mapcar #'car agent-repl-test-wh--attached) (list (agent-repl-test-wh--view-xw "alpha"))))))
+
+(ert-deftest agent-repl-test-wh-a-view-is-named-hidden-after-its-workspace-id ()
+  "A page view's buffer is hidden, named for its workspace id."
+  (agent-repl-test-wh--with-host
+    ;; Act
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    ;; Assert
+    (should (equal (buffer-name (agent-repl-webhost-view-buffer (agent-repl-test-wh--view "alpha")))
+                   " *agent-page-id-alpha*"))))
+
+(ert-deftest agent-repl-test-wh-a-view-s-buffer-refuses-a-foreign-kill ()
+  "Only this module may kill a page view's buffer."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    ;; Act / Assert
+    (with-current-buffer (agent-repl-webhost-view-buffer (agent-repl-test-wh--view "alpha"))
+      (should-not (agent-repl--webhost-refuse-page-kill))
+      (let ((agent-repl--webhost-killing t))
+        (should (agent-repl--webhost-refuse-page-kill))))))
+
+(ert-deftest agent-repl-test-wh-ensuring-a-page-twice-makes-one-view ()
+  "A page already standing at its URL is left alone."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    ;; Act
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    ;; Assert
+    (should (= 1 (length agent-repl-test-wh--views)))))
+
+(ert-deftest agent-repl-test-wh-a-view-watches-its-events-by-name ()
+  "A page view's callback is installed by name, keeping its prior handler."
+  (agent-repl-test-wh--with-host
+    ;; Act
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    ;; Assert
+    (should (eq (xwidget-get (agent-repl-test-wh--view-xw "alpha") 'callback)
+                'agent-repl--webhost-page-callback))))
+
+(ert-deftest agent-repl-test-wh-a-page-not-shown-re-pointed-is-a-new-view ()
+  "A page re-pointed while not shown ends its view and loads a new one at once."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'slot)
+    (let ((old (agent-repl-webhost-view-buffer (agent-repl-test-wh--view "alpha"))))
+      (cl-letf (((symbol-function 'agent-repl-frontend-webview-url) (lambda (_ws) "http://ws-alpha.localhost:2/")))
+        ;; Act
+        (agent-repl-webhost-reload-page "alpha"))
+      ;; Assert
+      (should-not (buffer-live-p old))
+      (should (equal (agent-repl-webhost-view-url (agent-repl-test-wh--view "alpha"))
+                     "http://ws-alpha.localhost:2/")))))
+
+(ert-deftest agent-repl-test-wh-a-shown-page-re-pointed-stays-until-its-replacement-draws ()
+  "A shown, drawn page re-pointed keeps its view on screen while its replacement loads."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-show "alpha")
+    (agent-repl-test-wh--message "alpha" "drawn" :what "page")
+    (let ((old (agent-repl-test-wh--view "alpha")))
+      (cl-letf (((symbol-function 'agent-repl-frontend-webview-url) (lambda (_ws) "http://ws-alpha.localhost:2/")))
+        ;; Act
+        (agent-repl-webhost-reload-page "alpha"))
+      ;; Assert
+      (should (eq (agent-repl-test-wh--view "alpha") old))
+      (should (gethash "id-alpha" agent-repl--webhost-incoming)))))
+
+(ert-deftest agent-repl-test-wh-a-replacement-that-draws-takes-the-page-s-place ()
+  "The replacement's drawn swaps it in and ends the view it replaced."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-show "alpha")
+    (agent-repl-test-wh--message "alpha" "drawn" :what "page")
+    (let ((old (agent-repl-webhost-view-buffer (agent-repl-test-wh--view "alpha"))))
+      (cl-letf (((symbol-function 'agent-repl-frontend-webview-url) (lambda (_ws) "http://ws-alpha.localhost:2/")))
+        (agent-repl-webhost-reload-page "alpha"))
+      (let ((fresh (gethash "id-alpha" agent-repl--webhost-incoming)))
+        ;; Act
+        (agent-repl-test-wh--message-from (agent-repl-test-wh--xw (agent-repl-webhost-view-buffer fresh))
+                                          "drawn" '(:what "page"))
+        ;; Assert
+        (should (eq (agent-repl-test-wh--view "alpha") fresh))
+        (should-not (gethash "id-alpha" agent-repl--webhost-incoming))
+        (should-not (buffer-live-p old))))))
+
+(ert-deftest agent-repl-test-wh-a-replacement-past-its-bound-is-shown-as-it-is-at-warn ()
+  "A replacement that never says it drew is swapped in at its bound, recorded at WARN."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-show "alpha")
+    (agent-repl-test-wh--message "alpha" "drawn" :what "page")
+    (cl-letf (((symbol-function 'agent-repl-frontend-webview-url) (lambda (_ws) "http://ws-alpha.localhost:2/")))
+      (agent-repl-webhost-reload-page "alpha"))
+    (let ((fresh (gethash "id-alpha" agent-repl--webhost-incoming)))
+      ;; Act
+      (agent-repl-test-wh--capturing
+        (agent-repl-test-wh--fire #'agent-repl--webhost-replacement-overdue)
+        ;; Assert
+        (should (eq (agent-repl-test-wh--view "alpha") fresh))
+        (should (agent-repl-test-wh--logged-p 'warn "replacement-overdue"))))))
+
+(ert-deftest agent-repl-test-wh-a-reload-in-place-of-a-page-being-replaced-reloads-the-replacement ()
+  "A page being replaced reloads its replacement, never the view it replaces."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-show "alpha")
+    (agent-repl-test-wh--message "alpha" "drawn" :what "page")
+    (cl-letf (((symbol-function 'agent-repl-frontend-webview-url) (lambda (_ws) "http://ws-alpha.localhost:2/")))
+      (agent-repl-webhost-reload-page "alpha")
+      (let ((fresh-xw (agent-repl-test-wh--xw (agent-repl-webhost-view-buffer (gethash "id-alpha" agent-repl--webhost-incoming)))))
+        ;; Act
+        (agent-repl-webhost-reload-page "alpha")
+        ;; Assert
+        (should (equal (mapcar #'car agent-repl-test-wh--navigated) (list fresh-xw)))))))
+
+(ert-deftest agent-repl-test-wh-reloading-a-page-at-its-url-navigates-its-view ()
+  "A page reloaded at the URL it stands at loads again in its own view."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-test-wh--hello "alpha")
+    ;; Act
+    (agent-repl-webhost-reload-page "alpha")
+    ;; Assert
+    (let ((view (agent-repl-test-wh--view "alpha")))
+      (should (equal agent-repl-test-wh--navigated
+                     (list (cons (agent-repl-test-wh--view-xw "alpha") "http://ws-alpha.localhost:1/"))))
+      (should-not (agent-repl-webhost-view-hello view))
+      (should (agent-repl-webhost-view-pending-reload view)))))
+
+(ert-deftest agent-repl-test-wh-a-deferred-page-reloaded-is-re-pointed-with-no-view ()
+  "A deferred page reloaded at a new URL records the URL and loads nothing."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'slot)
+    (agent-repl--webhost-defer-page "id-alpha")
+    (cl-letf (((symbol-function 'agent-repl-frontend-webview-url) (lambda (_ws) "http://ws-alpha.localhost:2/")))
+      ;; Act
+      (agent-repl-webhost-reload-page "alpha"))
+    ;; Assert
+    (should-not (agent-repl-test-wh--view "alpha"))
+    (should (equal (agent-repl--webhost-page-url "id-alpha") "http://ws-alpha.localhost:2/"))))
+
+(ert-deftest agent-repl-test-wh-removing-a-page-ends-its-view ()
+  "A removed page's view ends with it, and its buffer with it."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (let ((buf (agent-repl-webhost-view-buffer (agent-repl-test-wh--view "alpha"))))
+      ;; Act
+      (should (agent-repl-webhost-remove "alpha"))
+      ;; Assert
+      (should-not (agent-repl-test-wh--view "alpha"))
+      (should-not (buffer-live-p buf)))))
+
+(ert-deftest agent-repl-test-wh-removing-a-gate-slot-alone-answers-no-page ()
+  "A removal that drops only a gate slot answers that no page was held."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-set-gate-dock "alpha" 90)
+    ;; Act / Assert
+    (should-not (agent-repl-webhost-remove "alpha"))))
+
+(ert-deftest agent-repl-test-wh-killing-ends-every-view ()
+  "Killing the webhost ends every page view."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-ensure-page "beta" 'slot)
+    (cl-letf (((symbol-function 'agent-repl-sidebar-view-kill) #'ignore))
+      ;; Act
+      (agent-repl-webhost-kill))
+    ;; Assert
+    (should (zerop (hash-table-count agent-repl--webhost-views)))))
+
+;;;; ---- Page views: staying live ----
+
+(ert-deftest agent-repl-test-wh-a-view-left-in-no-window-is-attached-again ()
+  "A window change that left a view in no window attaches it again."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (setq agent-repl-test-wh--attached nil)
+    ;; Act
+    (agent-repl--webhost-reattach-pages)
+    ;; Assert
+    (should (equal (mapcar #'car agent-repl-test-wh--attached) (list (agent-repl-test-wh--view-xw "alpha"))))))
+
+(ert-deftest agent-repl-test-wh-a-view-in-a-window-is-left-where-it-is ()
+  "A view that already has a window is not attached again."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (setq agent-repl-test-wh--attached nil
+          agent-repl-test-wh--in-window (list (agent-repl-test-wh--view-xw "alpha")))
+    ;; Act
+    (agent-repl--webhost-reattach-pages)
+    ;; Assert
+    (should-not agent-repl-test-wh--attached)))
+
+(ert-deftest agent-repl-test-wh-window-changes-reattach-the-pages ()
+  "Every window change runs the reattach."
+  (should (memq #'agent-repl--webhost-reattach-pages window-configuration-change-hook)))
+
+;;;; ---- Page views: the slot ----
+
+(defmacro agent-repl-test-wh--with-slots (&rest body)
+  "Run BODY with a live slot buffer per workspace, recording what each displays."
+  (declare (indent 0))
+  `(let ((slots (make-hash-table :test 'equal))
+         (displayed nil))
+     (cl-letf (((symbol-function 'agent-repl--ws-get)
+                (lambda (ws key)
+                  (when (eq key :frontend-buffer)
+                    (or (gethash ws slots) (puthash ws (generate-new-buffer "slot") slots)))))
+               ((symbol-function 'agent-repl--frontend-slot-display)
+                (lambda (buf xw) (push (cons buf xw) displayed) t)))
+       (unwind-protect (progn ,@body)
+         (maphash (lambda (_ws buf) (kill-buffer buf)) slots)))))
+
+(ert-deftest agent-repl-test-wh-a-slot-shows-the-chrome-view-until-its-page-draws ()
+  "A page not yet drawn leaves its slot on the chrome view, which paints the shared background."
+  (agent-repl-test-wh--with-host
+    ;; Act
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    ;; Assert
+    (should (eq (agent-repl-webhost-slot-xwidget "alpha") 'host-xwidget))))
+
+(ert-deftest agent-repl-test-wh-a-slot-shows-its-page-once-it-draws ()
+  "The page's drawn puts it in its slot."
+  (agent-repl-test-wh--with-host
+    (agent-repl-test-wh--with-slots
+      (agent-repl-webhost-ensure-page "alpha" 'shown)
+      ;; Act
+      (agent-repl-test-wh--message "alpha" "drawn" :what "page")
+      ;; Assert
+      (should (eq (agent-repl-webhost-slot-xwidget "alpha") (agent-repl-test-wh--view-xw "alpha")))
+      (should (eq (cdar displayed) (agent-repl-test-wh--view-xw "alpha"))))))
+
+(ert-deftest agent-repl-test-wh-a-page-that-never-draws-is-shown-at-its-bound-at-warn ()
+  "A page that does not say it drew within its bound takes its slot as it is, at WARN."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    ;; Act
+    (agent-repl-test-wh--capturing
+      (agent-repl-test-wh--fire #'agent-repl--webhost-first-draw-overdue)
+      ;; Assert
+      (should (agent-repl-webhost-page-ready-p "alpha"))
+      (should (agent-repl-test-wh--logged-p 'warn "page-draw-overdue")))))
+
+(ert-deftest agent-repl-test-wh-a-page-s-draw-cancels-its-bound ()
+  "A page that draws in time cancels its first-draw bound."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (let ((timer (car agent-repl-test-wh--timers)))
+      ;; Act
+      (agent-repl-test-wh--message "alpha" "drawn" :what "page")
+      ;; Assert
+      (should (memq timer agent-repl-test-wh--cancelled)))))
+
+(ert-deftest agent-repl-test-wh-a-removed-page-s-slot-goes-back-to-the-chrome-view ()
+  "Removing a drawn page puts its slot back on the chrome view."
+  (agent-repl-test-wh--with-host
+    (agent-repl-test-wh--with-slots
+      (agent-repl-webhost-ensure-page "alpha" 'shown)
+      (agent-repl-test-wh--message "alpha" "drawn" :what "page")
+      ;; Act
+      (agent-repl-webhost-remove "alpha")
+      ;; Assert
+      (should (eq (cdar displayed) 'host-xwidget)))))
+
+;;;; ---- Page views: what a page is told ----
+
+(ert-deftest agent-repl-test-wh-a-hello-is-told-its-presence ()
+  "A page's hello is answered with whether it is shown."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-show "alpha")
+    ;; Act
+    (agent-repl-test-wh--hello "alpha")
+    ;; Assert
+    (should (equal (plist-get (car (agent-repl-test-wh--posts "alpha")) :shown) t))))
+
+(ert-deftest agent-repl-test-wh-a-hello-hands-the-switch-the-page-missed ()
+  "A page shown before it said hello is handed the switch's instant with its presence."
+  (agent-repl-test-wh--with-host
+    (let ((agent-repl--webhost-switch-started nil))
+      (agent-repl-webhost-ensure-page "alpha" 'shown)
+      (cl-letf (((symbol-function 'agent-repl--now-unix-ms) (lambda () 1700000000123)))
+        (agent-repl-webhost-note-switch "alpha"))
+      (agent-repl-webhost-show "alpha")
+      ;; Act
+      (agent-repl-test-wh--hello "alpha")
+      ;; Assert
+      (should (equal (plist-get (car (agent-repl-test-wh--posts "alpha")) :switchStartedAtMs) 1700000000123)))))
+
+(ert-deftest agent-repl-test-wh-a-hello-hands-its-instants-once ()
+  "The instants a page's first hello carries are forgotten once handed."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-test-wh--hello "alpha")
+    (agent-repl-webhost-reload-page "alpha")
+    (agent-repl-test-wh--hello "alpha")
+    ;; Act
+    (agent-repl-test-wh--hello "alpha")
+    ;; Assert
+    (let ((presences (seq-filter (lambda (m) (equal (plist-get m :kind) "presence"))
+                                 (agent-repl-test-wh--posts "alpha"))))
+      (should (plist-get (nth 1 presences) :reloadStartedAtMs))
+      (should-not (plist-get (nth 2 presences) :reloadStartedAtMs)))))
+
+(ert-deftest agent-repl-test-wh-a-hello-hands-the-page-its-standing-state ()
+  "A hello replays the log window, held ingress, quiet state, gate slot and sidebar offset."
+  (agent-repl-test-wh--with-host
+    (cl-letf (((symbol-function 'agent-repl-persistent-wifi-quiet-p) (lambda () t))
+              ((symbol-function 'agent-repl--now-unix-ms) (lambda () 1000)))
+      (agent-repl-webhost-ensure-page "alpha" 'shown)
+      (agent-repl-webhost-set-gate-dock "alpha" 90)
+      (agent-repl-webhost-set-held-ingress "alpha" [])
+      (let ((agent-repl--webhost-sidebar-offset 12)
+            (agent-repl--webhost-log-level '(debug . 2000)))
+        (setq agent-repl-test-wh--calls nil)
+        ;; Act
+        (agent-repl-test-wh--hello "alpha")
+        ;; Assert
+        (should (equal (agent-repl-test-wh--kinds "alpha")
+                       '("presence" "logLevel" "heldIngress" "quiet" "gateDock" "sidebarOffset")))))))
+
+(ert-deftest agent-repl-test-wh-a-held-ingress-is-handed-on-hello ()
+  "A page's held ingress entries are handed on its hello."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-set-held-ingress "alpha" (vector (list :key "k")))
+    (setq agent-repl-test-wh--calls nil)
+    ;; Act
+    (agent-repl-test-wh--hello "alpha")
+    ;; Assert
+    (should (member "heldIngress" (agent-repl-test-wh--kinds "alpha")))))
+
+(ert-deftest agent-repl-test-wh-a-show-tells-the-page-it-leaves ()
+  "A switch tells the page it leaves that it is no longer shown."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-ensure-page "beta" 'slot)
+    (agent-repl-webhost-show "alpha")
+    (setq agent-repl-test-wh--calls nil)
+    ;; Act
+    (agent-repl-webhost-show "beta")
+    ;; Assert
+    (should (equal (agent-repl-test-wh--posts "alpha")
+                   '((:channel "agent-repl-host" :kind "presence" :shown nil))))))
+
+(ert-deftest agent-repl-test-wh-a-show-tells-a-listening-page-its-switch ()
+  "A page that said hello is told at once that it is shown, with the switch's instant."
+  (agent-repl-test-wh--with-host
+    (let ((agent-repl--webhost-switch-started nil))
+      (agent-repl-webhost-ensure-page "alpha" 'shown)
+      (agent-repl-test-wh--hello "alpha")
+      (setq agent-repl-test-wh--calls nil)
+      (cl-letf (((symbol-function 'agent-repl--now-unix-ms) (lambda () 1700000000123)))
+        (agent-repl-webhost-note-switch "alpha"))
+      ;; Act
+      (agent-repl-webhost-show "alpha")
+      ;; Assert
+      (should (equal (agent-repl-test-wh--posts "alpha")
+                     '((:channel "agent-repl-host" :kind "presence" :shown t :switchStartedAtMs 1700000000123)))))))
+
+(ert-deftest agent-repl-test-wh-a-show-no-switch-made-carries-no-instant ()
+  "A show the user did not switch to carries no switch instant."
+  (agent-repl-test-wh--with-host
+    (let ((agent-repl--webhost-switch-started nil))
+      (agent-repl-webhost-ensure-page "alpha" 'shown)
+      (agent-repl-test-wh--hello "alpha")
+      (setq agent-repl-test-wh--calls nil)
+      ;; Act
+      (agent-repl-webhost-show "alpha")
+      ;; Assert
+      (should-not (plist-member (car (agent-repl-test-wh--posts "alpha")) :switchStartedAtMs)))))
+
+(ert-deftest agent-repl-test-wh-a-switch-is-never-charged-to-another-workspace-s-show ()
+  "A switch noted for one workspace rides no other workspace's show."
+  (agent-repl-test-wh--with-host
+    (let ((agent-repl--webhost-switch-started nil))
+      (agent-repl-webhost-ensure-page "beta" 'shown)
+      (agent-repl-test-wh--hello "beta")
+      (setq agent-repl-test-wh--calls nil)
+      (agent-repl-webhost-note-switch "alpha")
+      ;; Act
+      (agent-repl-webhost-show "beta")
+      ;; Assert
+      (should-not (plist-member (car (agent-repl-test-wh--posts "beta")) :switchStartedAtMs)))))
+
+(ert-deftest agent-repl-test-wh-a-show-tells-the-chrome-view ()
+  "A switch tells the chrome view which workspace is shown."
+  (agent-repl-test-wh--with-host
+    ;; Act
+    (agent-repl-webhost-show "alpha")
+    ;; Assert
+    (should (equal (agent-repl-test-wh--sent "show")
+                   (list (agent-repl--webhost-script "show" "id-alpha"))))))
+
+(ert-deftest agent-repl-test-wh-a-gate-dock-reaches-the-page-and-the-chrome-view ()
+  "A gate slot is told to the page that docks it and the chrome view that draws it without one."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    ;; Act
+    (agent-repl-webhost-set-gate-dock "alpha" 90)
+    ;; Assert
+    (should (equal (agent-repl-test-wh--posts "alpha")
+                   '((:channel "agent-repl-host" :kind "gateDock" :pixels 90))))
+    (should (equal (agent-repl-test-wh--sent "setGateDock")
+                   (list (agent-repl--webhost-script "setGateDock" "id-alpha" 90))))))
+
+(ert-deftest agent-repl-test-wh-a-sidebar-offset-reaches-every-page ()
+  "The sidebar's offset is told to every page."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-ensure-page "beta" 'slot)
+    ;; Act
+    (agent-repl-webhost-set-sidebar-offset 12)
+    ;; Assert
+    (should (equal (agent-repl-test-wh--kinds "alpha") '("sidebarOffset")))
+    (should (equal (agent-repl-test-wh--kinds "beta") '("sidebarOffset")))))
+
+(ert-deftest agent-repl-test-wh-the-same-sidebar-offset-is-told-once ()
+  "An offset already told is not told again."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-set-sidebar-offset 12)
+    ;; Act
+    (agent-repl-webhost-set-sidebar-offset 12)
+    ;; Assert
+    (should (= 1 (length (agent-repl-test-wh--posts "alpha"))))))
+
+(ert-deftest agent-repl-test-wh-a-held-ingress-reaches-its-page ()
+  "Held ingress entries are told to their workspace's page."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    ;; Act
+    (agent-repl-webhost-set-held-ingress "alpha" [])
+    ;; Assert
+    (should (equal (agent-repl-test-wh--kinds "alpha") '("heldIngress")))))
+
+(ert-deftest agent-repl-test-wh-dismissing-overlays-asks-the-page ()
+  "Dismissing a workspace's overlays asks its page."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    ;; Act
+    (agent-repl-webhost-dismiss-overlays "alpha")
+    ;; Assert
+    (should (equal (agent-repl-test-wh--kinds "alpha") '("dismissOverlays")))))
+
+(ert-deftest agent-repl-test-wh-an-editor-notice-reaches-its-page ()
+  "A composer notice is handed to its workspace's page."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    ;; Act
+    (agent-repl-webhost-show-editor-notice "alpha" "send: no daemon")
+    ;; Assert
+    (should (equal (agent-repl-test-wh--posts "alpha")
+                   '((:channel "agent-repl-host" :kind "editorNotice" :text "send: no daemon"))))))
+
+(ert-deftest agent-repl-test-wh-focus-moves-and-the-quiet-state-reach-every-page ()
+  "A focus move, a composer use and the quiet state are told to every page."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (cl-letf (((symbol-function 'agent-repl-sidebar-view-focus-moved) #'ignore)
+              ((symbol-function 'agent-repl-sidebar-view-set-quiet) #'ignore))
+      ;; Act
+      (agent-repl-webhost-focus-moved)
+      (agent-repl-webhost-composer-used)
+      (agent-repl-webhost-set-quiet t))
+    ;; Assert
+    (should (equal (mapcar (lambda (m) (or (plist-get m :cause) (plist-get m :quiet)))
+                           (agent-repl-test-wh--posts "alpha"))
+                   '("window" "composer" t)))))
+
+(ert-deftest agent-repl-test-wh-a-log-window-reaches-every-page ()
+  "A log level window is told to every page."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (cl-letf (((symbol-function 'agent-repl-sidebar-view-set-log-level) #'ignore))
+      ;; Act
+      (agent-repl-webhost-set-log-level 'debug 2000))
+    ;; Assert
+    (should (equal (agent-repl-test-wh--posts "alpha")
+                   '((:channel "agent-repl-host" :kind "logLevel" :level "debug" :untilMs 2000))))))
+
+(ert-deftest agent-repl-test-wh-a-post-to-a-dead-view-is-skipped ()
+  "A message for a view whose buffer died is not sent."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (let ((agent-repl--webhost-killing t))
+      (kill-buffer (agent-repl-webhost-view-buffer (agent-repl-test-wh--view "alpha"))))
+    ;; Act / Assert
+    (should-not (agent-repl-webhost-dismiss-overlays "alpha"))))
+
+(ert-deftest agent-repl-test-wh-a-post-queues-until-the-page-connects ()
+  "A message is posted through a script that queues it on the page until it connects."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    ;; Act
+    (agent-repl-webhost-dismiss-overlays "alpha")
+    ;; Assert
+    (let ((script (caar agent-repl-test-wh--calls)))
+      (should (string-search "var h=window.agentReplPage;" script))
+      (should (string-search "window.__agentReplPagePending" script)))))
+
+;;;; ---- Page views: what a page says ----
+
+(ert-deftest agent-repl-test-wh-a-page-s-selection-and-highlight-are-mirrored ()
+  "The selection and held highlight a page pushes are what Emacs answers for its slot."
+  (agent-repl-test-wh--with-host
+    (agent-repl-test-wh--with-slots
+      (agent-repl-webhost-ensure-page "alpha" 'shown)
+      (agent-repl-test-wh--message "alpha" "drawn" :what "page")
+      ;; Act
+      (agent-repl-test-wh--message "alpha" "selection" :text "abc" :focused t)
+      (agent-repl-test-wh--message "alpha" "responseHighlight" :words "entropy")
+      ;; Assert
+      (should (equal (agent-repl-webhost-selection "alpha") '(:text "abc" :focused t :held "entropy"))))))
+
+(ert-deftest agent-repl-test-wh-a-slot-on-the-chrome-view-answers-its-selection ()
+  "A slot still on the chrome view answers what the chrome view holds selected."
+  (agent-repl-test-wh--with-host
+    (agent-repl-test-wh--with-slots
+      (let ((last-input-event (list 'xwidget-event 'script-message 'host-xwidget
+                                    "{\"channel\":\"agent-repl-host\",\"kind\":\"selection\",\"text\":\"gate\",\"focused\":true}")))
+        ;; Act
+        (agent-repl--webhost-callback 'host-xwidget 'script-message))
+      ;; Assert
+      (should (equal (agent-repl-webhost-selection "alpha") '(:text "gate" :focused t :held nil))))))
+
+(ert-deftest agent-repl-test-wh-no-slot-answers-no-selection ()
+  "A workspace with no slot standing has no selection to answer."
+  (agent-repl-test-wh--with-host
+    ;; Act / Assert
+    (should-not (agent-repl-webhost-selection "alpha"))))
+
+(ert-deftest agent-repl-test-wh-a-hello-forgets-the-facts-of-the-last-document ()
+  "A page that loads again says hello, and the facts of its last document are forgotten."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-test-wh--message "alpha" "selection" :text "abc" :focused t)
+    (agent-repl-test-wh--message "alpha" "editing" :editing t)
+    ;; Act
+    (agent-repl-test-wh--hello "alpha")
+    ;; Assert
+    (let ((view (agent-repl-test-wh--view "alpha")))
+      (should (equal (agent-repl-webhost-view-selection-text view) ""))
+      (should-not (agent-repl-webhost-view-editing view)))))
+
+(ert-deftest agent-repl-test-wh-a-message-of-an-unknown-kind-is-recorded-at-info ()
+  "A page from another build may say what this one cannot read: recorded at INFO."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-test-wh--capturing
+      ;; Act
+      (agent-repl-test-wh--message "alpha" "teleport")
+      ;; Assert
+      (should (agent-repl-test-wh--logged-p 'info "page-message-unknown")))))
+
+(ert-deftest agent-repl-test-wh-an-unreadable-message-is-an-error ()
+  "A message that is not JSON is recorded at ERROR."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (let ((xw (agent-repl-test-wh--view-xw "alpha")))
+      (agent-repl-test-wh--capturing
+        (let ((last-input-event (list 'xwidget-event 'script-message xw "{nope")))
+          ;; Act
+          (agent-repl--webhost-page-callback xw 'script-message))
+        ;; Assert
+        (should (agent-repl-test-wh--logged-p 'error "script-message-unreadable view=id-alpha"))))))
+
+(ert-deftest agent-repl-test-wh-a-message-off-the-channel-is-a-warning ()
+  "A message on no channel of ours is recorded at WARN."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (let ((xw (agent-repl-test-wh--view-xw "alpha")))
+      (agent-repl-test-wh--capturing
+        (let ((last-input-event (list 'xwidget-event 'script-message xw "{\"channel\":\"vite\",\"kind\":\"hello\"}")))
+          ;; Act
+          (agent-repl--webhost-page-callback xw 'script-message))
+        ;; Assert
+        (should (agent-repl-test-wh--logged-p 'warn "script-message-off-channel view=id-alpha"))))))
+
+(ert-deftest agent-repl-test-wh-a-message-from-an-ended-view-is-its-last-word-at-info ()
+  "A view this module ended may still deliver a message: recorded at INFO, nothing applied."
+  (agent-repl-test-wh--with-host
+    (agent-repl-test-wh--capturing
+      (let ((last-input-event (list 'xwidget-event 'script-message 'xw-gone "{}")))
+        ;; Act
+        (agent-repl--webhost-page-callback 'xw-gone 'script-message))
+      ;; Assert
+      (should (agent-repl-test-wh--logged-p 'info "page-message-from-ended-view")))))
+
+(ert-deftest agent-repl-test-wh-the-chrome-view-s-press-reaches-every-page ()
+  "A press on the chrome view is told to every page as the webhost's."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (let ((last-input-event (list 'xwidget-event 'script-message 'host-xwidget
+                                  "{\"channel\":\"agent-repl-host\",\"kind\":\"pressed\"}")))
+      ;; Act
+      (agent-repl--webhost-callback 'host-xwidget 'script-message))
+    ;; Assert
+    (should (equal (agent-repl-test-wh--kinds "alpha") '("webhostPressed")))))
+
+(ert-deftest agent-repl-test-wh-a-chrome-message-off-the-channel-is-a-warning ()
+  "A chrome view message on no channel of ours is recorded at WARN, and applied nowhere."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-test-wh--capturing
+      (let ((last-input-event (list 'xwidget-event 'script-message 'host-xwidget "{\"kind\":\"pressed\"}")))
+        ;; Act
+        (agent-repl--webhost-callback 'host-xwidget 'script-message))
+      ;; Assert
+      (should (agent-repl-test-wh--logged-p 'warn "script-message-off-channel view=chrome"))
+      (should-not (agent-repl-test-wh--posts "alpha")))))
+
+(ert-deftest agent-repl-test-wh-a-script-message-that-is-no-string-is-an-error ()
+  "A script message whose body is no string is recorded at ERROR."
+  (agent-repl-test-wh--with-host
+    (agent-repl-test-wh--capturing
+      ;; Act
+      (should-not (agent-repl--webhost-script-message 42 "chrome"))
+      ;; Assert
+      (should (agent-repl-test-wh--logged-p 'error "script-message-unreadable view=chrome")))))
+
+(ert-deftest agent-repl-test-wh-an-unreadable-chrome-message-is-an-error ()
+  "A chrome view message that is not JSON is recorded at ERROR."
+  (agent-repl-test-wh--with-host
+    (agent-repl-test-wh--capturing
+      (let ((last-input-event (list 'xwidget-event 'script-message 'host-xwidget "{nope")))
+        ;; Act
+        (agent-repl--webhost-callback 'host-xwidget 'script-message))
+      ;; Assert
+      (should (agent-repl-test-wh--logged-p 'error "script-message-unreadable view=chrome")))))
+
+;;;; ---- Page views: their loads and processes ----
+
+(defun agent-repl-test-wh--page-load (ws status &optional uri)
+  "Deliver WS's page view's `load-changed' at STATUS, its view showing URI."
+  (let* ((xw (agent-repl-test-wh--view-xw ws))
+         (last-input-event (list 'xwidget-event 'load-changed xw status)))
+    (cl-letf (((symbol-function 'agent-repl--frontend-webview-uri)
+               (lambda (_xw) (or uri (concat "http://ws-" ws ".localhost:1/")))))
+      (agent-repl--webhost-page-callback xw 'load-changed))))
+
+(ert-deftest agent-repl-test-wh-a-committed-load-reports-the-view-s-process ()
+  "A page view's first process is restated held, naming its pid."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (setf (alist-get (agent-repl-test-wh--view-xw "alpha") agent-repl-test-wh--pids) 4242)
+    (setq agent-repl-test-wh--page-states nil)
+    ;; Act
+    (agent-repl-test-wh--page-load "alpha" "load-committed")
+    ;; Assert
+    (should (equal agent-repl-test-wh--page-states
+                   '(("alpha" (:arm :held :value :shown :pid 4242)))))))
+
+(ert-deftest agent-repl-test-wh-the-same-process-is-reported-once ()
+  "A load on the process already reported restates nothing."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (setf (alist-get (agent-repl-test-wh--view-xw "alpha") agent-repl-test-wh--pids) 4242)
+    (agent-repl-test-wh--page-load "alpha" "load-committed")
+    (setq agent-repl-test-wh--page-states nil)
+    ;; Act
+    (agent-repl-test-wh--page-load "alpha" "load-committed")
+    ;; Assert
+    (should-not agent-repl-test-wh--page-states)))
+
+(ert-deftest agent-repl-test-wh-a-view-with-no-process-yet-reports-nothing ()
+  "A view whose process is not yet known restates nothing."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (setq agent-repl-test-wh--page-states nil)
+    ;; Act
+    (agent-repl-test-wh--page-load "alpha" "load-committed")
+    ;; Assert
+    (should-not agent-repl-test-wh--page-states)))
+
+(ert-deftest agent-repl-test-wh-the-pid-is-answered-for-the-page-s-workspace ()
+  "The page's pid is what the page report reads."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (setf (alist-get (agent-repl-test-wh--view-xw "alpha") agent-repl-test-wh--pids) 4242)
+    ;; Act
+    (agent-repl-test-wh--page-load "alpha" "load-committed")
+    ;; Assert
+    (should (eql (agent-repl-webhost-page-pid "alpha") 4242))))
+
+(ert-deftest agent-repl-test-wh-a-page-view-that-strays-is-taken-back-at-error ()
+  "A page view that commits another origin is navigated back to its page, at ERROR."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-test-wh--capturing
+      ;; Act
+      (agent-repl-test-wh--page-load "alpha" "load-committed" "https://example.com/")
+      ;; Assert
+      (should (agent-repl-test-wh--logged-p 'error "page-navigated-away"))
+      (should (equal agent-repl-test-wh--navigated
+                     (list (cons (agent-repl-test-wh--view-xw "alpha") "http://ws-alpha.localhost:1/")))))))
+
+(ert-deftest agent-repl-test-wh-a-finished-page-load-reads-its-boot ()
+  "A page view's finished load asks the page whether it started."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (setq agent-repl-test-wh--calls nil)
+    ;; Act
+    (agent-repl-test-wh--page-load "alpha" "load-finished")
+    ;; Assert
+    (should (equal (cadr (car agent-repl-test-wh--calls)) 'agent-repl--webhost-on-page-boot))
+    (should (string-search "window.agentReplPage" (caar agent-repl-test-wh--calls)))))
+
+(ert-deftest agent-repl-test-wh-page-buffers-name-each-view-by-workspace ()
+  "Every page view standing is listed under its workspace's name."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    ;; Act / Assert
+    (should (equal (mapcar #'car (agent-repl-webhost-page-buffers)) '("alpha")))))
+
+;;;; ---- Page views: a webapp reload ----
+
+(defun agent-repl-test-wh--reload ()
+  "Run a webapp reload as its turn of the command loop would."
+  (cl-letf (((symbol-function 'agent-repl-sidebar-view-navigate) #'ignore))
+    (agent-repl--webhost-reload-now)))
+
+(ert-deftest agent-repl-test-wh-a-reload-loads-the-shown-page-again-in-its-view ()
+  "A webapp reload navigates the shown page's own view, handing it the reload's start."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-show "alpha")
+    ;; Act
+    (agent-repl-test-wh--reload)
+    ;; Assert
+    (should (memq (agent-repl-test-wh--view-xw "alpha") (mapcar #'car agent-repl-test-wh--navigated)))
+    (should (agent-repl-webhost-view-pending-reload (agent-repl-test-wh--view "alpha")))))
+
+(ert-deftest agent-repl-test-wh-a-reload-defers-every-page-not-shown ()
+  "A webapp reload ends every page view not shown, keeping the page held and deferred."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-ensure-page "beta" 'slot)
+    (agent-repl-webhost-show "alpha")
+    ;; Act
+    (agent-repl-test-wh--reload)
+    ;; Assert
+    (should-not (agent-repl-test-wh--view "beta"))
+    (should (agent-repl-webhost-has-page-p "beta"))
+    (should (agent-repl-webhost-page-deferred-p "beta"))))
+
+(ert-deftest agent-repl-test-wh-a-reload-restates-each-deferred-page-not-held ()
+  "A page a reload deferred is restated not held."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "beta" 'slot)
+    (setq agent-repl-test-wh--page-states nil)
+    ;; Act
+    (agent-repl-test-wh--reload)
+    ;; Assert
+    (should (equal agent-repl-test-wh--page-states '(("beta" (:arm :not-held :value nil)))))))
+
+(ert-deftest agent-repl-test-wh-a-reload-loads-a-mid-adopt-page-at-once ()
+  "A page whose workspace waits on an adopt is reloaded in its view, never deferred."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "beta" 'slot)
+    (cl-letf (((symbol-function 'agent-repl-host-adopting-p) (lambda (ws) (equal ws "beta"))))
+      ;; Act
+      (agent-repl-test-wh--reload))
+    ;; Assert
+    (should (agent-repl-test-wh--view "beta"))
+    (should-not (agent-repl-webhost-page-deferred-p "beta"))))
+
+(ert-deftest agent-repl-test-wh-a-reload-reports-every-page-unloading-before-it-navigates ()
+  "The daemon is told each page is unloading before any view navigates."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-show "alpha")
+    (let (order)
+      (cl-letf (((symbol-function 'agent-repl-host-report-page-unloading)
+                 (lambda (ws on-reported _not) (push (list 'reported ws) order) (funcall on-reported)))
+                ((symbol-function 'agent-repl--frontend-webview-navigate-widget)
+                 (lambda (xw _uri) (push (list 'navigated xw) order))))
+        ;; Act
+        (agent-repl-test-wh--reload))
+      ;; Assert
+      (should (equal (car (last order)) '(reported "alpha"))))))
+
+(ert-deftest agent-repl-test-wh-a-reload-navigates-only-once-every-report-answered ()
+  "No view navigates while a page's unloading report is unanswered."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-show "alpha")
+    (cl-letf (((symbol-function 'agent-repl-host-report-page-unloading) #'ignore))
+      ;; Act
+      (agent-repl-test-wh--reload))
+    ;; Assert
+    (should-not agent-repl-test-wh--navigated)))
+
+(ert-deftest agent-repl-test-wh-a-page-whose-report-did-not-land-is-recorded-and-the-reload-goes-on ()
+  "A report that did not land is recorded, and the reload navigates anyway."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-show "alpha")
+    (cl-letf (((symbol-function 'agent-repl-host-report-page-unloading)
+               (lambda (_ws _on-reported on-not-reported) (funcall on-not-reported))))
+      ;; Act
+      (agent-repl-test-wh--reload))
+    ;; Assert
+    (should agent-repl-test-wh--navigated)))
+
+(ert-deftest agent-repl-test-wh-a-reload-navigates-the-chrome-view-onto-the-link-s-daemon ()
+  "A reload loads the chrome view on the daemon the link names now."
+  (agent-repl-test-wh--with-host
+    (setq agent-repl--webhost-url "http://host.localhost:1/?host=1")
+    (let (loaded)
+      (cl-letf (((symbol-function 'agent-repl--frontend-webview-navigate-widget)
+                 (lambda (_xw uri) (push uri loaded))))
+        (setq agent-repl-test-wh--successor (agent-repl-test-wh--conn "127.0.0.1:2"))
+        ;; Act
+        (agent-repl-test-wh--reload))
+      ;; Assert
+      (should (string-prefix-p "http://host.localhost:2/?host=1&reload=" (car loaded))))))
+
+(ert-deftest agent-repl-test-wh-a-reload-with-no-link-leaves-the-chrome-view-at-warn ()
+  "With no link standing the chrome view is not navigated, at WARN."
+  (agent-repl-test-wh--with-host
+    (setq agent-repl-test-wh--primary nil)
+    (agent-repl-test-wh--capturing
+      ;; Act
+      (agent-repl-test-wh--reload)
+      ;; Assert
+      (should (agent-repl-test-wh--logged-p 'warn "reload-skipped reason=no-link")))))
+
+(ert-deftest agent-repl-test-wh-a-deferred-page-loads-when-it-is-shown ()
+  "A page a reload deferred gets a view again when it is shown, and is restated held."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "beta" 'slot)
+    (agent-repl-test-wh--reload)
+    (setq agent-repl-test-wh--page-states nil)
+    ;; Act
+    (agent-repl-webhost-show "beta")
+    ;; Assert
+    (should (agent-repl-test-wh--view "beta"))
+    (should-not (agent-repl-webhost-page-deferred-p "beta"))
+    (should (equal agent-repl-test-wh--page-states '(("beta" (:arm :held :value :slot)))))))
+
+(ert-deftest agent-repl-test-wh-an-ensure-of-a-deferred-page-loads-it ()
+  "Ensuring a deferred page makes its view again."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "beta" 'slot)
+    (agent-repl-test-wh--reload)
+    ;; Act
+    (agent-repl-webhost-ensure-page "beta" 'slot)
+    ;; Assert
+    (should (agent-repl-test-wh--view "beta"))
+    (should-not (agent-repl-webhost-page-deferred-p "beta"))))
+
+;;;; ---- The chrome view's replay ----
+
+(ert-deftest agent-repl-test-wh-a-chrome-load-replays-its-state ()
+  "The chrome view's commit replays its gate slots, holds, shown workspace, log window and quiet."
+  (agent-repl-test-wh--with-host
+    (cl-letf (((symbol-function 'agent-repl-persistent-wifi-quiet-p) (lambda () t))
+              ((symbol-function 'agent-repl--now-unix-ms) (lambda () 1000)))
+      (setq agent-repl--webhost-url "http://host.localhost:1/?host=1")
+      (puthash "id-alpha" 90 agent-repl--webhost-gate-docks)
+      (puthash "id-beta" "/tmp/beta" agent-repl--webhost-held-back)
+      (let ((agent-repl--webhost-shown "id-beta")
+            (agent-repl--webhost-log-level '(debug . 2000)))
+        ;; Act
+        (agent-repl-test-wh--load "load-committed")
+        ;; Assert
+        (should (equal (mapcar (lambda (call) (car (split-string (cadr (split-string (car call) "h\\.")) "(")))
+                               (reverse agent-repl-test-wh--calls))
+                       '("setGateDock" "holdBack" "show" "setLogLevel" "setQuiet")))))))
+
+(ert-deftest agent-repl-test-wh-ensuring-a-held-back-page-releases-its-hold ()
+  "A held-back page that is loaded tells the chrome view to drop its load button."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-hold-back "alpha")
+    ;; Act
+    (agent-repl-webhost-ensure-page "alpha" 'load-requested)
+    ;; Assert
+    (should (equal (agent-repl-test-wh--sent "endHoldBack")
+                   (list (agent-repl--webhost-script "endHoldBack" "id-alpha"))))))
+
+;;;; ---- Downtime across a daemon change ----
+
+(ert-deftest agent-repl-test-wh-an-ensure-hands-the-walk-s-downtime-to-the-new-page ()
+  "A page loaded by a walk carrying a downtime start hands it on the page's hello."
+  (agent-repl-test-wh--with-host
+    (cl-letf (((symbol-function 'agent-repl-host-take-downtime) (lambda (_ws) 1700000000400)))
+      (agent-repl-webhost-ensure-page "alpha" 'shown))
+    ;; Act
+    (agent-repl-test-wh--hello "alpha")
+    ;; Assert
+    (should (equal (plist-get (car (agent-repl-test-wh--posts "alpha")) :downtimeStartedAtMs) 1700000000400))))
+
+(ert-deftest agent-repl-test-wh-a-reload-hands-the-walk-s-downtime-to-the-reloaded-page ()
+  "A page reloaded in place by a walk carrying a downtime start hands it on the page's hello."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (cl-letf (((symbol-function 'agent-repl-host-take-downtime) (lambda (_ws) 1700000000400)))
+      (agent-repl-webhost-reload-page "alpha"))
+    ;; Act
+    (agent-repl-test-wh--hello "alpha")
+    ;; Assert
+    (should (equal (plist-get (car (agent-repl-test-wh--posts "alpha")) :downtimeStartedAtMs) 1700000000400))))
+
+
+;;; test-webhost.el ends here

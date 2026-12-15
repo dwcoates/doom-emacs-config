@@ -10,14 +10,13 @@
 // agentrepl_page_unloads_total) and the sidebar's count of loaded pages learn
 // why each page was loaded and what Emacs asked the web view to hold.
 //
-// THE WEB HOST'S FRAMES ARE THE TRUTH OF WHICH PAGES ARE HELD. Emacs records a
-// page held before the host has it (a call made while no host stands waits for
-// the host's replay, and a host reload retires every frame until it), and a
-// host call that failed leaves the host short of what Emacs asked. So the
-// counts read the frames the web host's census names (webapp/src/host/
-// load-census.ts, `webhost.census` `frames`), each labelled with the reason
-// this report gave, and the daemon records any disagreement between the two
-// that stands (daemon/internal/pageheld).
+// THE PAGE VIEWS THAT REGISTERED ARE THE TRUTH OF WHICH PAGES ARE HELD. Each
+// workspace page is a web view of its own, and its document opens a WatchPage
+// stream naming its workspace (WatchPageRequest.workspace_page). Emacs records
+// a page held before its document has attached, and a view whose load failed
+// never attaches. So the counts read the page documents whose streams stand,
+// each labelled with the reason this report gave, and the daemon records any
+// disagreement between the two that stands (daemon/internal/pageheld).
 //
 // THE STATE IS SCOPED TO THE WORKSPACE'S HOST STREAM. The daemon holds what
 // this report says only while a WatchHostWorkspace stream of the workspace
@@ -56,7 +55,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_report_page_state.proto.
  */
 export const file_agentrepl_v1_endpoint_report_page_state: GenFile = /*@__PURE__*/
-  fileDesc("Ci1hZ2VudHJlcGwvdjEvZW5kcG9pbnRfcmVwb3J0X3BhZ2Vfc3RhdGUucHJvdG8SDGFnZW50cmVwbC52MSKwAgoWUmVwb3J0UGFnZVN0YXRlUmVxdWVzdBItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEjUKBmxvYWRlZBgCIAEoCzIjLmFnZW50cmVwbC52MS5SZXBvcnRQYWdlU3RhdGVMb2FkZWRIABI5Cgh1bmxvYWRlZBgDIAEoCzIlLmFnZW50cmVwbC52MS5SZXBvcnRQYWdlU3RhdGVVbmxvYWRlZEgAEjEKBGhlbGQYBCABKAsyIS5hZ2VudHJlcGwudjEuUmVwb3J0UGFnZVN0YXRlSGVsZEgAEjgKCG5vdF9oZWxkGAUgASgLMiQuYWdlbnRyZXBsLnYxLlJlcG9ydFBhZ2VTdGF0ZU5vdEhlbGRIAEIICgZyZXBvcnQiUAoVUmVwb3J0UGFnZVN0YXRlTG9hZGVkEjcKBnJlYXNvbhgBIAEoCzInLmFnZW50cmVwbC52MS5SZXBvcnRQYWdlU3RhdGVMb2FkUmVhc29uIlQKF1JlcG9ydFBhZ2VTdGF0ZVVubG9hZGVkEjkKBnJlYXNvbhgBIAEoCzIpLmFnZW50cmVwbC52MS5SZXBvcnRQYWdlU3RhdGVVbmxvYWRSZWFzb24iTgoTUmVwb3J0UGFnZVN0YXRlSGVsZBI3CgZyZWFzb24YASABKAsyJy5hZ2VudHJlcGwudjEuUmVwb3J0UGFnZVN0YXRlTG9hZFJlYXNvbiIYChZSZXBvcnRQYWdlU3RhdGVOb3RIZWxkIrkDChlSZXBvcnRQYWdlU3RhdGVMb2FkUmVhc29uEjcKBXNob3duGAEgASgLMiYuYWdlbnRyZXBsLnYxLlJlcG9ydFBhZ2VTdGF0ZUxvYWRTaG93bkgAEjUKBHNsb3QYAyABKAsyJS5hZ2VudHJlcGwudjEuUmVwb3J0UGFnZVN0YXRlTG9hZFNsb3RIABJECg5sb2FkX3JlcXVlc3RlZBgEIAEoCzIqLmFnZW50cmVwbC52MS5SZXBvcnRQYWdlU3RhdGVMb2FkUmVxdWVzdGVkSAASOwoHdW5nYXRlZBgFIAEoCzIoLmFnZW50cmVwbC52MS5SZXBvcnRQYWdlU3RhdGVMb2FkVW5nYXRlZEgAElEKE2hlbGRfYmVmb3JlX3JlYXNvbnMYBiABKAsyMi5hZ2VudHJlcGwudjEuUmVwb3J0UGFnZVN0YXRlTG9hZEhlbGRCZWZvcmVSZWFzb25zSAASPwoJYWxsb2NhdGVkGAcgASgLMiouYWdlbnRyZXBsLnYxLlJlcG9ydFBhZ2VTdGF0ZUxvYWRBbGxvY2F0ZWRIAEIICgZyZWFzb25KBAgCEANSBWF3YWtlIhoKGFJlcG9ydFBhZ2VTdGF0ZUxvYWRTaG93biIZChdSZXBvcnRQYWdlU3RhdGVMb2FkU2xvdCIeChxSZXBvcnRQYWdlU3RhdGVMb2FkUmVxdWVzdGVkIhwKGlJlcG9ydFBhZ2VTdGF0ZUxvYWRVbmdhdGVkIiYKJFJlcG9ydFBhZ2VTdGF0ZUxvYWRIZWxkQmVmb3JlUmVhc29ucyIeChxSZXBvcnRQYWdlU3RhdGVMb2FkQWxsb2NhdGVkIv8BChtSZXBvcnRQYWdlU3RhdGVVbmxvYWRSZWFzb24SPwoIZGV0YWNoZWQYAiABKAsyKy5hZ2VudHJlcGwudjEuUmVwb3J0UGFnZVN0YXRlVW5sb2FkRGV0YWNoZWRIABI/CghyZWxlYXNlZBgDIAEoCzIrLmFnZW50cmVwbC52MS5SZXBvcnRQYWdlU3RhdGVVbmxvYWRSZWxlYXNlZEgAEkUKC2RlYWxsb2NhdGVkGAQgASgLMi4uYWdlbnRyZXBsLnYxLlJlcG9ydFBhZ2VTdGF0ZVVubG9hZERlYWxsb2NhdGVkSABCCAoGcmVhc29uSgQIARACUgdkb3JtYW50Ih8KHVJlcG9ydFBhZ2VTdGF0ZVVubG9hZERldGFjaGVkIh8KHVJlcG9ydFBhZ2VTdGF0ZVVubG9hZFJlbGVhc2VkIiIKIFJlcG9ydFBhZ2VTdGF0ZVVubG9hZERlYWxsb2NhdGVkIpEBChdSZXBvcnRQYWdlU3RhdGVSZXNwb25zZRI3CgdzdWNjZXNzGAEgASgLMiQuYWdlbnRyZXBsLnYxLlJlcG9ydFBhZ2VTdGF0ZVN1Y2Nlc3NIABIzCgVlcnJvchgCIAEoCzIiLmFnZW50cmVwbC52MS5SZXBvcnRQYWdlU3RhdGVFcnJvckgAQggKBnJlc3VsdCIYChZSZXBvcnRQYWdlU3RhdGVTdWNjZXNzItMCChRSZXBvcnRQYWdlU3RhdGVFcnJvchJKChF1bmtub3duX3dvcmtzcGFjZRgBIAEoCzItLmFnZW50cmVwbC52MS5SZXBvcnRQYWdlU3RhdGVVbmtub3duV29ya3NwYWNlSAASUwoWd29ya3NwYWNlX3JlZl9taXNtYXRjaBgCIAEoCzIxLmFnZW50cmVwbC52MS5SZXBvcnRQYWdlU3RhdGVXb3Jrc3BhY2VSZWZNaXNtYXRjaEgAEkoKEXRyYW5zZmVycmluZ19hd2F5GAMgASgLMi0uYWdlbnRyZXBsLnYxLlJlcG9ydFBhZ2VTdGF0ZVRyYW5zZmVycmluZ0F3YXlIABJFCg9ub3RfeWV0X2Fkb3B0ZWQYBCABKAsyKi5hZ2VudHJlcGwudjEuUmVwb3J0UGFnZVN0YXRlTm90WWV0QWRvcHRlZEgAQgcKBWNhdXNlIiEKH1JlcG9ydFBhZ2VTdGF0ZVVua25vd25Xb3Jrc3BhY2UiOwojUmVwb3J0UGFnZVN0YXRlV29ya3NwYWNlUmVmTWlzbWF0Y2gSFAoMcmVnaXN0cnlfZGlyGAEgASgJIjIKH1JlcG9ydFBhZ2VTdGF0ZVRyYW5zZmVycmluZ0F3YXkSDwoHYWRkcmVzcxgBIAEoCSJAChxSZXBvcnRQYWdlU3RhdGVOb3RZZXRBZG9wdGVkEhQKB2FkZHJlc3MYASABKAlIAIgBAUIKCghfYWRkcmVzc0IqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_workspace_v1_workspace]);
+  fileDesc("Ci1hZ2VudHJlcGwvdjEvZW5kcG9pbnRfcmVwb3J0X3BhZ2Vfc3RhdGUucHJvdG8SDGFnZW50cmVwbC52MSKwAgoWUmVwb3J0UGFnZVN0YXRlUmVxdWVzdBItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEjUKBmxvYWRlZBgCIAEoCzIjLmFnZW50cmVwbC52MS5SZXBvcnRQYWdlU3RhdGVMb2FkZWRIABI5Cgh1bmxvYWRlZBgDIAEoCzIlLmFnZW50cmVwbC52MS5SZXBvcnRQYWdlU3RhdGVVbmxvYWRlZEgAEjEKBGhlbGQYBCABKAsyIS5hZ2VudHJlcGwudjEuUmVwb3J0UGFnZVN0YXRlSGVsZEgAEjgKCG5vdF9oZWxkGAUgASgLMiQuYWdlbnRyZXBsLnYxLlJlcG9ydFBhZ2VTdGF0ZU5vdEhlbGRIAEIICgZyZXBvcnQimAEKFVJlcG9ydFBhZ2VTdGF0ZUxvYWRlZBI3CgZyZWFzb24YASABKAsyJy5hZ2VudHJlcGwudjEuUmVwb3J0UGFnZVN0YXRlTG9hZFJlYXNvbhI2Cgt3ZWJfcHJvY2VzcxgCIAEoCzIcLmFnZW50cmVwbC52MS5QYWdlV2ViUHJvY2Vzc0gAiAEBQg4KDF93ZWJfcHJvY2VzcyJUChdSZXBvcnRQYWdlU3RhdGVVbmxvYWRlZBI5CgZyZWFzb24YASABKAsyKS5hZ2VudHJlcGwudjEuUmVwb3J0UGFnZVN0YXRlVW5sb2FkUmVhc29uIpYBChNSZXBvcnRQYWdlU3RhdGVIZWxkEjcKBnJlYXNvbhgBIAEoCzInLmFnZW50cmVwbC52MS5SZXBvcnRQYWdlU3RhdGVMb2FkUmVhc29uEjYKC3dlYl9wcm9jZXNzGAIgASgLMhwuYWdlbnRyZXBsLnYxLlBhZ2VXZWJQcm9jZXNzSACIAQFCDgoMX3dlYl9wcm9jZXNzIh0KDlBhZ2VXZWJQcm9jZXNzEgsKA3BpZBgBIAEoDSIYChZSZXBvcnRQYWdlU3RhdGVOb3RIZWxkIrkDChlSZXBvcnRQYWdlU3RhdGVMb2FkUmVhc29uEjcKBXNob3duGAEgASgLMiYuYWdlbnRyZXBsLnYxLlJlcG9ydFBhZ2VTdGF0ZUxvYWRTaG93bkgAEjUKBHNsb3QYAyABKAsyJS5hZ2VudHJlcGwudjEuUmVwb3J0UGFnZVN0YXRlTG9hZFNsb3RIABJECg5sb2FkX3JlcXVlc3RlZBgEIAEoCzIqLmFnZW50cmVwbC52MS5SZXBvcnRQYWdlU3RhdGVMb2FkUmVxdWVzdGVkSAASOwoHdW5nYXRlZBgFIAEoCzIoLmFnZW50cmVwbC52MS5SZXBvcnRQYWdlU3RhdGVMb2FkVW5nYXRlZEgAElEKE2hlbGRfYmVmb3JlX3JlYXNvbnMYBiABKAsyMi5hZ2VudHJlcGwudjEuUmVwb3J0UGFnZVN0YXRlTG9hZEhlbGRCZWZvcmVSZWFzb25zSAASPwoJYWxsb2NhdGVkGAcgASgLMiouYWdlbnRyZXBsLnYxLlJlcG9ydFBhZ2VTdGF0ZUxvYWRBbGxvY2F0ZWRIAEIICgZyZWFzb25KBAgCEANSBWF3YWtlIhoKGFJlcG9ydFBhZ2VTdGF0ZUxvYWRTaG93biIZChdSZXBvcnRQYWdlU3RhdGVMb2FkU2xvdCIeChxSZXBvcnRQYWdlU3RhdGVMb2FkUmVxdWVzdGVkIhwKGlJlcG9ydFBhZ2VTdGF0ZUxvYWRVbmdhdGVkIiYKJFJlcG9ydFBhZ2VTdGF0ZUxvYWRIZWxkQmVmb3JlUmVhc29ucyIeChxSZXBvcnRQYWdlU3RhdGVMb2FkQWxsb2NhdGVkIv8BChtSZXBvcnRQYWdlU3RhdGVVbmxvYWRSZWFzb24SPwoIZGV0YWNoZWQYAiABKAsyKy5hZ2VudHJlcGwudjEuUmVwb3J0UGFnZVN0YXRlVW5sb2FkRGV0YWNoZWRIABI/CghyZWxlYXNlZBgDIAEoCzIrLmFnZW50cmVwbC52MS5SZXBvcnRQYWdlU3RhdGVVbmxvYWRSZWxlYXNlZEgAEkUKC2RlYWxsb2NhdGVkGAQgASgLMi4uYWdlbnRyZXBsLnYxLlJlcG9ydFBhZ2VTdGF0ZVVubG9hZERlYWxsb2NhdGVkSABCCAoGcmVhc29uSgQIARACUgdkb3JtYW50Ih8KHVJlcG9ydFBhZ2VTdGF0ZVVubG9hZERldGFjaGVkIh8KHVJlcG9ydFBhZ2VTdGF0ZVVubG9hZFJlbGVhc2VkIiIKIFJlcG9ydFBhZ2VTdGF0ZVVubG9hZERlYWxsb2NhdGVkIpEBChdSZXBvcnRQYWdlU3RhdGVSZXNwb25zZRI3CgdzdWNjZXNzGAEgASgLMiQuYWdlbnRyZXBsLnYxLlJlcG9ydFBhZ2VTdGF0ZVN1Y2Nlc3NIABIzCgVlcnJvchgCIAEoCzIiLmFnZW50cmVwbC52MS5SZXBvcnRQYWdlU3RhdGVFcnJvckgAQggKBnJlc3VsdCIYChZSZXBvcnRQYWdlU3RhdGVTdWNjZXNzItMCChRSZXBvcnRQYWdlU3RhdGVFcnJvchJKChF1bmtub3duX3dvcmtzcGFjZRgBIAEoCzItLmFnZW50cmVwbC52MS5SZXBvcnRQYWdlU3RhdGVVbmtub3duV29ya3NwYWNlSAASUwoWd29ya3NwYWNlX3JlZl9taXNtYXRjaBgCIAEoCzIxLmFnZW50cmVwbC52MS5SZXBvcnRQYWdlU3RhdGVXb3Jrc3BhY2VSZWZNaXNtYXRjaEgAEkoKEXRyYW5zZmVycmluZ19hd2F5GAMgASgLMi0uYWdlbnRyZXBsLnYxLlJlcG9ydFBhZ2VTdGF0ZVRyYW5zZmVycmluZ0F3YXlIABJFCg9ub3RfeWV0X2Fkb3B0ZWQYBCABKAsyKi5hZ2VudHJlcGwudjEuUmVwb3J0UGFnZVN0YXRlTm90WWV0QWRvcHRlZEgAQgcKBWNhdXNlIiEKH1JlcG9ydFBhZ2VTdGF0ZVVua25vd25Xb3Jrc3BhY2UiOwojUmVwb3J0UGFnZVN0YXRlV29ya3NwYWNlUmVmTWlzbWF0Y2gSFAoMcmVnaXN0cnlfZGlyGAEgASgJIjIKH1JlcG9ydFBhZ2VTdGF0ZVRyYW5zZmVycmluZ0F3YXkSDwoHYWRkcmVzcxgBIAEoCSJAChxSZXBvcnRQYWdlU3RhdGVOb3RZZXRBZG9wdGVkEhQKB2FkZHJlc3MYASABKAlIAIgBAUIKCghfYWRkcmVzc0IqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_workspace_v1_workspace]);
 
 /**
  * @generated from message agentrepl.v1.ReportPageStateRequest
@@ -134,6 +133,15 @@ export type ReportPageStateLoaded = Message<"agentrepl.v1.ReportPageStateLoaded"
    * @generated from field: agentrepl.v1.ReportPageStateLoadReason reason = 1;
    */
   reason?: ReportPageStateLoadReason | undefined;
+
+  /**
+   * The page view's web content process, when the view already runs one.
+   * UNSET when WebKit has not started its process yet: Emacs then restates
+   * the page `held` with the process as soon as it has one.
+   *
+   * @generated from field: optional agentrepl.v1.PageWebProcess web_process = 2;
+   */
+  webProcess?: PageWebProcess | undefined;
 };
 
 /**
@@ -176,6 +184,16 @@ export type ReportPageStateHeld = Message<"agentrepl.v1.ReportPageStateHeld"> & 
    * @generated from field: agentrepl.v1.ReportPageStateLoadReason reason = 1;
    */
   reason?: ReportPageStateLoadReason | undefined;
+
+  /**
+   * The page view's web content process now. UNSET while WebKit has not
+   * started one. Emacs restates `held` whenever the view's process changes (its
+   * first process, or a new one after WebKit relaunched a crashed or killed
+   * one), so the daemon's record of it is never older than the last change.
+   *
+   * @generated from field: optional agentrepl.v1.PageWebProcess web_process = 2;
+   */
+  webProcess?: PageWebProcess | undefined;
 };
 
 /**
@@ -184,6 +202,36 @@ export type ReportPageStateHeld = Message<"agentrepl.v1.ReportPageStateHeld"> & 
  */
 export const ReportPageStateHeldSchema: GenMessage<ReportPageStateHeld> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_report_page_state, 3);
+
+/**
+ * THE WEB CONTENT PROCESS A WORKSPACE'S PAGE VIEW RUNS IN. Each workspace page
+ * is its own web view, and each web view its own WebKit web content process,
+ * so a process holds exactly one page. The daemon joins it with the Resource
+ * Manager's per-process footprints (resourcemanager.v1.WebFootprintProcess) to
+ * name the page each process holds, and the stall beat states the beating
+ * page's own footprint (daemon/internal/stallbeat). The pid stands only while
+ * the page's report stands: an `unloaded` or `not_held` report, or the end of
+ * the workspace's last host stream, forgets it with the page.
+ *
+ * @generated from message agentrepl.v1.PageWebProcess
+ */
+export type PageWebProcess = Message<"agentrepl.v1.PageWebProcess"> & {
+  /**
+   * The process id WebKit reports for the view (NS: the view's
+   * `_webProcessIdentifier`). Always nonzero: a view with no process yet
+   * sends no PageWebProcess.
+   *
+   * @generated from field: uint32 pid = 1;
+   */
+  pid: number;
+};
+
+/**
+ * Describes the message agentrepl.v1.PageWebProcess.
+ * Use `create(PageWebProcessSchema)` to create a new message.
+ */
+export const PageWebProcessSchema: GenMessage<PageWebProcess> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 4);
 
 /**
  * A restatement that the web view holds no page for the workspace.
@@ -198,7 +246,7 @@ export type ReportPageStateNotHeld = Message<"agentrepl.v1.ReportPageStateNotHel
  * Use `create(ReportPageStateNotHeldSchema)` to create a new message.
  */
 export const ReportPageStateNotHeldSchema: GenMessage<ReportPageStateNotHeld> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 4);
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 5);
 
 /**
  * Why a page was loaded: the moment page-unload.el's one load path took. The
@@ -276,7 +324,7 @@ export type ReportPageStateLoadReason = Message<"agentrepl.v1.ReportPageStateLoa
  * Use `create(ReportPageStateLoadReasonSchema)` to create a new message.
  */
 export const ReportPageStateLoadReasonSchema: GenMessage<ReportPageStateLoadReason> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 5);
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 6);
 
 /**
  * The user showed the workspace.
@@ -291,7 +339,7 @@ export type ReportPageStateLoadShown = Message<"agentrepl.v1.ReportPageStateLoad
  * Use `create(ReportPageStateLoadShownSchema)` to create a new message.
  */
 export const ReportPageStateLoadShownSchema: GenMessage<ReportPageStateLoadShown> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 6);
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 7);
 
 /**
  * The slot was made while the page was wanted.
@@ -306,7 +354,7 @@ export type ReportPageStateLoadSlot = Message<"agentrepl.v1.ReportPageStateLoadS
  * Use `create(ReportPageStateLoadSlotSchema)` to create a new message.
  */
 export const ReportPageStateLoadSlotSchema: GenMessage<ReportPageStateLoadSlot> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 7);
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 8);
 
 /**
  * The user asked for the held-back page.
@@ -321,7 +369,7 @@ export type ReportPageStateLoadRequested = Message<"agentrepl.v1.ReportPageState
  * Use `create(ReportPageStateLoadRequestedSchema)` to create a new message.
  */
 export const ReportPageStateLoadRequestedSchema: GenMessage<ReportPageStateLoadRequested> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 8);
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 9);
 
 /**
  * The gate holding the page back ended.
@@ -336,7 +384,7 @@ export type ReportPageStateLoadUngated = Message<"agentrepl.v1.ReportPageStateLo
  * Use `create(ReportPageStateLoadUngatedSchema)` to create a new message.
  */
 export const ReportPageStateLoadUngatedSchema: GenMessage<ReportPageStateLoadUngated> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 9);
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 10);
 
 /**
  * The page predates the recorded reasons, and no rule explains it now.
@@ -351,7 +399,7 @@ export type ReportPageStateLoadHeldBeforeReasons = Message<"agentrepl.v1.ReportP
  * Use `create(ReportPageStateLoadHeldBeforeReasonsSchema)` to create a new message.
  */
 export const ReportPageStateLoadHeldBeforeReasonsSchema: GenMessage<ReportPageStateLoadHeldBeforeReasons> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 10);
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 11);
 
 /**
  * The daemon's page verdict wanted the page.
@@ -366,7 +414,7 @@ export type ReportPageStateLoadAllocated = Message<"agentrepl.v1.ReportPageState
  * Use `create(ReportPageStateLoadAllocatedSchema)` to create a new message.
  */
 export const ReportPageStateLoadAllocatedSchema: GenMessage<ReportPageStateLoadAllocated> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 11);
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 12);
 
 /**
  * Why a page was dropped. The set arm IS the reason; its arm name is the
@@ -417,7 +465,7 @@ export type ReportPageStateUnloadReason = Message<"agentrepl.v1.ReportPageStateU
  * Use `create(ReportPageStateUnloadReasonSchema)` to create a new message.
  */
 export const ReportPageStateUnloadReasonSchema: GenMessage<ReportPageStateUnloadReason> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 12);
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 13);
 
 /**
  * The slot was taken down while the workspace stays open.
@@ -432,7 +480,7 @@ export type ReportPageStateUnloadDetached = Message<"agentrepl.v1.ReportPageStat
  * Use `create(ReportPageStateUnloadDetachedSchema)` to create a new message.
  */
 export const ReportPageStateUnloadDetachedSchema: GenMessage<ReportPageStateUnloadDetached> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 13);
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 14);
 
 /**
  * The workspace was released from the editor.
@@ -447,7 +495,7 @@ export type ReportPageStateUnloadReleased = Message<"agentrepl.v1.ReportPageStat
  * Use `create(ReportPageStateUnloadReleasedSchema)` to create a new message.
  */
 export const ReportPageStateUnloadReleasedSchema: GenMessage<ReportPageStateUnloadReleased> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 14);
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 15);
 
 /**
  * The daemon's page verdict let the page go off screen.
@@ -462,7 +510,7 @@ export type ReportPageStateUnloadDeallocated = Message<"agentrepl.v1.ReportPageS
  * Use `create(ReportPageStateUnloadDeallocatedSchema)` to create a new message.
  */
 export const ReportPageStateUnloadDeallocatedSchema: GenMessage<ReportPageStateUnloadDeallocated> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 15);
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 16);
 
 /**
  * THE ARM IS THE OUTCOME.
@@ -493,7 +541,7 @@ export type ReportPageStateResponse = Message<"agentrepl.v1.ReportPageStateRespo
  * Use `create(ReportPageStateResponseSchema)` to create a new message.
  */
 export const ReportPageStateResponseSchema: GenMessage<ReportPageStateResponse> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 16);
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 17);
 
 /**
  * Recorded.
@@ -508,7 +556,7 @@ export type ReportPageStateSuccess = Message<"agentrepl.v1.ReportPageStateSucces
  * Use `create(ReportPageStateSuccessSchema)` to create a new message.
  */
 export const ReportPageStateSuccessSchema: GenMessage<ReportPageStateSuccess> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 17);
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 18);
 
 /**
  * Arms derived from the daemon's refusal sites, exactly
@@ -562,7 +610,7 @@ export type ReportPageStateError = Message<"agentrepl.v1.ReportPageStateError"> 
  * Use `create(ReportPageStateErrorSchema)` to create a new message.
  */
 export const ReportPageStateErrorSchema: GenMessage<ReportPageStateError> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 18);
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 19);
 
 /**
  * The workspace id is not in the daemon's registry.
@@ -577,7 +625,7 @@ export type ReportPageStateUnknownWorkspace = Message<"agentrepl.v1.ReportPageSt
  * Use `create(ReportPageStateUnknownWorkspaceSchema)` to create a new message.
  */
 export const ReportPageStateUnknownWorkspaceSchema: GenMessage<ReportPageStateUnknownWorkspace> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 19);
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 20);
 
 /**
  * The echoed dir disagrees with the registry's.
@@ -598,7 +646,7 @@ export type ReportPageStateWorkspaceRefMismatch = Message<"agentrepl.v1.ReportPa
  * Use `create(ReportPageStateWorkspaceRefMismatchSchema)` to create a new message.
  */
 export const ReportPageStateWorkspaceRefMismatchSchema: GenMessage<ReportPageStateWorkspaceRefMismatch> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 20);
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 21);
 
 /**
  * The workspace moved to a successor daemon.
@@ -619,7 +667,7 @@ export type ReportPageStateTransferringAway = Message<"agentrepl.v1.ReportPageSt
  * Use `create(ReportPageStateTransferringAwaySchema)` to create a new message.
  */
 export const ReportPageStateTransferringAwaySchema: GenMessage<ReportPageStateTransferringAway> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 21);
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 22);
 
 /**
  * A joining daemon has not adopted the workspace yet.
@@ -644,5 +692,5 @@ export type ReportPageStateNotYetAdopted = Message<"agentrepl.v1.ReportPageState
  * Use `create(ReportPageStateNotYetAdoptedSchema)` to create a new message.
  */
 export const ReportPageStateNotYetAdoptedSchema: GenMessage<ReportPageStateNotYetAdopted> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 22);
+  messageDesc(file_agentrepl_v1_endpoint_report_page_state, 23);
 

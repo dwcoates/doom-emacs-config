@@ -20,7 +20,7 @@
  */
 import { webkit, type Browser, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DOCK_HEIGHT_PROPERTY, DOCKED_CARD_CLASS, WEBHOST_GATE_CLASS } from "../../src/feed/gate-dock.js";
+import { DOCK_HEIGHT_PROPERTY, DOCKED_CARD_CLASS } from "../../src/feed/gate-dock.js";
 import { WEBHOST_GATE_ID } from "../../src/host/gate.js";
 import { HOST_ROOT_CLASS } from "../../src/host/main.js";
 import { pageStylesheet, webhostStylesheet } from "./stylesheets";
@@ -118,6 +118,14 @@ const DOCKS: readonly Dock[] = [
     id: WEBHOST_GATE_ID,
     html: `<!doctype html><html class="${HOST_ROOT_CLASS}"><head></head><body><div class="webhost-frames"><div id="main-col"><div id="inline"></div></div></div><div id="${WEBHOST_GATE_ID}" style="${DOCK_HEIGHT_PROPERTY}: ${TOLD_HEIGHT}px" hidden></div></body></html>`,
     host: true,
+  },
+  {
+    // A loaded page in Emacs docks its own gate in the slot Emacs told
+    // (feed/gate-dock.ts `setGateDockSlot`).
+    name: "a page's own dock in Emacs",
+    id: "gate-dock",
+    html: `<!doctype html><html><head></head><body><div id="main-col"><div id="inline"></div></div><div id="gate-dock" style="${DOCK_HEIGHT_PROPERTY}: ${TOLD_HEIGHT}px" hidden></div></body></html>`,
+    host: false,
   },
 ];
 
@@ -240,35 +248,13 @@ describe("a page's own dock in WebKit", () => {
     const tall = await drawIn(page, "gate-dock", true, true);
     expect([tall.dockHeight > short.dockHeight, tall.dockScrolls]).toEqual([true, false]);
   });
-});
 
-describe("a page in the webhost, in WebKit", () => {
-  let browser: Browser;
-  const shown = new Map<string, string>();
-
-  beforeAll(async () => {
-    const css = await pageStylesheet();
-    browser = await webkit.launch();
-    const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
-    for (const state of ["standing", "resolved"]) {
-      await page.setContent(
-        `<!doctype html><html class="${WEBHOST_GATE_CLASS}"><head></head><body><div id="main-col"><main id="feed">
-          <div class="feed-body"><div class="feed-item" data-row-kind="coldGate"><div class="cold-gate" data-state="${state}">gate</div></div></div></main></div></body></html>`,
-      );
-      await page.addStyleTag({ content: css });
-      shown.set(state, await page.evaluate(() => getComputedStyle(document.querySelector("[data-row-kind]")!).display));
-    }
-  });
-
-  afterAll(async () => {
-    await browser.close();
-  });
-
-  it("draws no standing gate in its feed: the webhost draws it", () => {
-    expect(shown.get("standing")).toBe("none");
-  });
-
-  it("draws a resolved gate in its feed as ever", () => {
-    expect(shown.get("resolved")).not.toBe("none");
+  it("shrinks the main column above a gate grown for its submenu, covering none of it", async () => {
+    await drawIn(page, "gate-dock", true, true);
+    const edges = await page.evaluate(() => ({
+      colBottom: document.getElementById("main-col")!.getBoundingClientRect().bottom,
+      dockTop: document.getElementById("gate-dock")!.getBoundingClientRect().top,
+    }));
+    expect(edges.colBottom).toBeLessThanOrEqual(edges.dockTop + 0.5);
   });
 });

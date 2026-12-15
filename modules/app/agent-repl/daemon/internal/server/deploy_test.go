@@ -450,7 +450,7 @@ func TestTheWebviewHostsPageStreamHoldsWhatItStatedWhileItStands(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			stream, err := h.Client.WatchPage(ctx, connect.NewRequest(&agentreplv1.WatchPageRequest{
-				Page: "webhost-1", Webhost: tt.host,
+				Page: "webhost-1", Document: &agentreplv1.WatchPageRequest_Webhost{Webhost: tt.host},
 			}))
 			if err != nil {
 				t.Fatalf("WatchPage: %v", err)
@@ -530,7 +530,7 @@ func TestWatchPageRefusesAHostNamingNoBuild(t *testing.T) {
 
 	// Act
 	stream, dialErr := h.Client.WatchPage(ctx, connect.NewRequest(&agentreplv1.WatchPageRequest{
-		Page: "webhost-1", Webhost: &agentreplv1.WebhostPage{},
+		Page: "webhost-1", Document: &agentreplv1.WatchPageRequest_Webhost{Webhost: &agentreplv1.WebhostPage{}},
 	}))
 	err := dialErr
 	if err == nil {
@@ -590,7 +590,7 @@ func TestTheEdgesThatCanReloadTheWebviewHostReconcileIt(t *testing.T) {
 	}{
 		{name: "a host's page stream attaching", open: func(t *testing.T, h *harness, ctx context.Context) {
 			stream, err := h.Client.WatchPage(ctx, connect.NewRequest(&agentreplv1.WatchPageRequest{
-				Page: "webhost-1", Webhost: &agentreplv1.WebhostPage{WebappBuild: "Web1"},
+				Page: "webhost-1", Document: &agentreplv1.WatchPageRequest_Webhost{Webhost: &agentreplv1.WebhostPage{WebappBuild: "Web1"}},
 			}))
 			if err != nil || !stream.Receive() {
 				t.Fatalf("the host's page stream did not attach: %v", err)

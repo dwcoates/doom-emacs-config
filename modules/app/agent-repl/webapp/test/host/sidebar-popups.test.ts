@@ -1,28 +1,26 @@
 // @vitest-environment jsdom
-// The sidebar's hover popups, drawn over the feed by the host. See
+// The sidebar's hover popups, drawn over the feed by the shown page. See
 // src/host/sidebar-popups.ts.
-import { dismissKeyCause, overlayDismissal } from "../../src/overlay/dismiss.js";
+import { overlayDismissal } from "../../src/overlay/dismiss.js";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 
 import {
-  DISMISS_HOST_BLUR,
-  DISMISS_HOST_PRESS,
-  DISMISS_PAGE_PRESS,
+  DISMISS_WHY,
   POPUP_LAYER_CLASS,
   createPopupMirror,
   elementAt,
   elementPath,
-  hostAnchor,
   installPopupLayer,
-  parseHostPopupMessage,
-  parseSidebarPopupMessage,
+  pageAnchor,
+  type PagePopupMessage,
   type PopupLayer,
   type PopupMirror,
+  type SidebarPopupMessage,
 } from "../../src/host/sidebar-popups.js";
 import type { Rect } from "../../src/topbar/clamp.js";
 import { REVEAL_MARGIN_PX } from "../../src/topbar/clamp.js";
 import { captureLogRecords } from "../log-capture.js";
-import { fakePopupChannel } from "./popup-channel.js";
+import { fakePopupTransport } from "./popup-transport.js";
 
 /** A box of HEIGHT at the top-left, as a measured panel. */
 function box(height: number, width = 200): Rect {
@@ -69,54 +67,6 @@ afterEach(() => {
   mirror?.dispose();
   mirror = null;
   document.body.replaceChildren();
-});
-
-describe("parseSidebarPopupMessage", () => {
-  it.each([
-    ["a show", { kind: "show", revision: 1, key: "ws-a", html: PANEL, top: 10, bottom: 30 }],
-    ["a hide", { kind: "hide", key: "ws-a" }],
-    ["a dismiss key", { kind: "dismissKey" }],
-  ])("reads %s", (_name, data) => {
-    expect(parseSidebarPopupMessage(data)).toEqual(data);
-  });
-
-  it.each([
-    ["a show with no key", { kind: "show", revision: 1, key: "", html: PANEL, top: 10, bottom: 30 }],
-    ["a show with no revision", { kind: "show", key: "ws-a", html: PANEL, top: 10, bottom: 30 }],
-    ["a show with a revision below one", { kind: "show", revision: 0, key: "ws-a", html: PANEL, top: 10, bottom: 30 }],
-    ["a show with no markup", { kind: "show", revision: 1, key: "ws-a", top: 10, bottom: 30 }],
-    ["a show with a top that is no number", { kind: "show", revision: 1, key: "ws-a", html: PANEL, top: "10", bottom: 30 }],
-    ["a show with a non-finite bottom", { kind: "show", revision: 1, key: "ws-a", html: PANEL, top: 10, bottom: Infinity }],
-    ["a kind it does not know", { kind: "move", key: "ws-a" }],
-    ["no record at all", "show"],
-  ])("refuses %s", (_name, data) => {
-    expect(parseSidebarPopupMessage(data)).toBeNull();
-  });
-});
-
-describe("parseHostPopupMessage", () => {
-  it.each([
-    ["a pointer message", { kind: "pointer", key: "ws-a", inside: true }],
-    ["a dismiss", { kind: "dismiss", key: "ws-a", why: "a press in a workspace page" }],
-    ["a click", { kind: "click", key: "ws-a", revision: 3, path: [0, 1] }],
-    ["an input", { kind: "input", key: "ws-a", revision: 3, path: [1, 1, 1], value: "one" }],
-  ])("reads %s", (_name, data) => {
-    expect(parseHostPopupMessage(data)).toEqual(data);
-  });
-
-  it.each([
-    ["a pointer message whose inside is no boolean", { kind: "pointer", key: "ws-a", inside: 1 }],
-    ["a dismiss with no why", { kind: "dismiss", key: "ws-a" }],
-    ["a dismiss with an empty why", { kind: "dismiss", key: "ws-a", why: "" }],
-    ["a dismiss with no key", { kind: "dismiss", key: "", why: "a press" }],
-    ["a sidebar message", { kind: "hide", key: "ws-a" }],
-    ["a click with no revision", { kind: "click", key: "ws-a", path: [0] }],
-    ["a click whose path holds a negative index", { kind: "click", key: "ws-a", revision: 1, path: [-1] }],
-    ["a click whose path is no list", { kind: "click", key: "ws-a", revision: 1, path: "0/1" }],
-    ["an input with no value", { kind: "input", key: "ws-a", revision: 1, path: [0] }],
-  ])("refuses %s", (_name, data) => {
-    expect(parseHostPopupMessage(data)).toBeNull();
-  });
 });
 
 describe("elementPath and elementAt", () => {
@@ -166,34 +116,27 @@ describe("elementPath and elementAt", () => {
   });
 });
 
-describe("hostAnchor", () => {
-  it("stands the row's line at the host's own left edge", () => {
-    expect(hostAnchor(40, 62)).toEqual({ left: 0, right: 0, top: 40, bottom: 62, width: 0, height: 22 });
+describe("pageAnchor", () => {
+  it("stands the row's line at the page's own left edge", () => {
+    expect(pageAnchor(40, 62)).toEqual({ left: 0, right: 0, top: 40, bottom: 62, width: 0, height: 22 });
   });
 });
 
-describe("the host's popup layer", () => {
-  /** Install the layer over a fake channel, its panel measured at HEIGHT, with the offset told through OFFSET. */
+describe("the page's popup layer", () => {
+  /** Install the layer over a fake transport, its panel measured at HEIGHT, with the offset told through OFFSET. */
   function install(height = 100) {
-    const fake = fakePopupChannel();
+    const fake = fakePopupTransport<PagePopupMessage, SidebarPopupMessage>();
     sidebarKeys = 0;
     let tellOffset: ((pixels: number) => void) | null = null;
-    let tellPagePressed: (() => void) | null = null;
     layer = installPopupLayer({
       doc: document,
       win: window,
-      channel: fake.channel,
+      transport: fake.transport,
       measure: () => box(height),
       onOffset: (listener) => {
         tellOffset = listener;
         return () => {
           tellOffset = null;
-        };
-      },
-      onPagePressed: (listener) => {
-        tellPagePressed = listener;
-        return () => {
-          tellPagePressed = null;
         };
       },
       sidebarDismissKey: () => {
@@ -205,32 +148,30 @@ describe("the host's popup layer", () => {
       ...fake,
       drawn,
       offset: (pixels: number) => tellOffset?.(pixels),
-      pagePressed: () => tellPagePressed?.(),
-      pagePressSubscribed: () => tellPagePressed !== null,
       sidebarKeys: () => sidebarKeys,
     };
   }
   let sidebarKeys = 0;
 
   describe("a dismiss key", () => {
-    it.each(["Enter", "Escape"])("asks the sidebar to dismiss the panel for %s pressed in the host's own document", (key) => {
+    it.each(["Enter", "Escape"])("asks the sidebar to dismiss the panel for %s pressed in the page", (key) => {
       // ARRANGE
       const { deliver, posted } = install();
       deliver({ kind: "show", revision: 1, key: "ws-a", html: PANEL, top: 40, bottom: 62 });
       // ACT
       document.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
       // ASSERT
-      expect(posted).toEqual([{ kind: "dismiss", key: "ws-a", why: dismissKeyCause(key) }]);
+      expect(posted).toEqual([{ kind: "dismiss", key: "ws-a", cause: "dismissKey" }]);
     });
 
-    it("asks the sidebar to dismiss the panel for the host document's dismissal", () => {
+    it("asks the sidebar to dismiss the panel for the page document's dismissal", () => {
       // ARRANGE
       const { deliver, posted } = install();
       deliver({ kind: "show", revision: 1, key: "ws-a", html: PANEL, top: 40, bottom: 62 });
       // ACT
       const closed = overlayDismissal(document).dismiss("a dismiss key in workspace a's page");
       // ASSERT
-      expect([closed, posted]).toEqual([["sidebar-popup"], [{ kind: "dismiss", key: "ws-a", why: "a dismiss key in workspace a's page" }]]);
+      expect([closed, posted]).toEqual([["sidebar-popup"], [{ kind: "dismiss", key: "ws-a", cause: "dismissKey" }]]);
     });
 
     it("answers nothing closed with no panel drawn", () => {
@@ -242,7 +183,7 @@ describe("the host's popup layer", () => {
       expect([closed, posted]).toEqual([[], []]);
     });
 
-    it("tells the webhost of a dismiss key the sidebar posts", () => {
+    it("tells the page of a dismiss key the sidebar relays", () => {
       // ARRANGE
       const { deliver, sidebarKeys: keys } = install();
       // ACT
@@ -251,7 +192,7 @@ describe("the host's popup layer", () => {
       expect(keys()).toBe(1);
     });
 
-    it("leaves the host document's dismissal once disposed", () => {
+    it("leaves the page document's dismissal once disposed", () => {
       // ARRANGE
       install();
       // ACT
@@ -268,24 +209,14 @@ describe("the host's popup layer", () => {
   };
 
   describe("a press outside the panel", () => {
-    it("asks the sidebar to dismiss the panel for a press in the host's own document", () => {
+    it("asks the sidebar to dismiss the panel for a press in the page", () => {
       // ARRANGE
       const { deliver, posted } = install();
       deliver({ kind: "show", revision: 1, key: "ws-a", html: PANEL, top: 40, bottom: 62 });
       // ACT
       press(document.body);
       // ASSERT
-      expect(posted).toEqual([{ kind: "dismiss", key: "ws-a", why: DISMISS_HOST_PRESS }]);
-    });
-
-    it("asks the sidebar to dismiss the panel for a press inside a workspace page", () => {
-      // ARRANGE
-      const { deliver, posted, pagePressed } = install();
-      deliver({ kind: "show", revision: 1, key: "ws-a", html: PANEL, top: 40, bottom: 62 });
-      // ACT
-      pagePressed();
-      // ASSERT
-      expect(posted).toEqual([{ kind: "dismiss", key: "ws-a", why: DISMISS_PAGE_PRESS }]);
+      expect(posted).toEqual([{ kind: "dismiss", key: "ws-a", cause: "press" }]);
     });
 
     it("asks nothing for a press on the panel itself", () => {
@@ -298,15 +229,11 @@ describe("the host's popup layer", () => {
       expect(posted).toEqual([]);
     });
 
-    it.each([
-      ["in the host's own document", "host"],
-      ["inside a workspace page", "page"],
-    ] as const)("asks nothing for a press %s with no panel drawn", (_name, where) => {
+    it("asks nothing for a press with no panel drawn", () => {
       // ARRANGE
-      const { posted, pagePressed } = install();
+      const { posted } = install();
       // ACT
-      if (where === "host") press(document.body);
-      else pagePressed();
+      press(document.body);
       // ASSERT
       expect(posted).toEqual([]);
     });
@@ -323,7 +250,7 @@ describe("the host's popup layer", () => {
     expect(drawn()?.parentElement?.className).toBe("ws open");
   });
 
-  it("places a shown panel at the host's left edge, meeting the sidebar with no gap, its top on the row's line", () => {
+  it("places a shown panel at the page's left edge, meeting the sidebar with no gap, its top on the row's line", () => {
     const { deliver, drawn } = install();
     deliver({ kind: "show", revision: 1, key: "ws-a", html: PANEL, top: 40, bottom: 62 });
     expect([drawn()?.style.left, drawn()?.style.top]).toEqual(["0px", "40px"]);
@@ -387,7 +314,7 @@ describe("the host's popup layer", () => {
     };
 
     it("opens beside the copy, meeting its right edge with no gap", () => {
-      // ARRANGE: every box measures 200 wide from the host's left edge.
+      // ARRANGE: every box measures 200 wide from the page's left edge.
       const { deliver } = install();
       deliver({ kind: "show", revision: 1, key: "ws-a", html: WITH_DETAILS, top: 40, bottom: 62 });
       // ACT
@@ -477,7 +404,7 @@ describe("the host's popup layer", () => {
       expect(menu()?.parentElement?.className).toBe("ws open");
     });
 
-    it("stands where a row's panel stands: the host's left edge, its top on the row's line", () => {
+    it("stands where a row's panel stands: the page's left edge, its top on the row's line", () => {
       const { deliver } = install();
       deliver({ kind: "show", revision: 1, key: "row-menu:ws-a", html: MENU, top: 40, bottom: 62 });
       expect([menu()?.style.left, menu()?.style.top]).toEqual(["0px", "40px"]);
@@ -550,7 +477,7 @@ describe("the host's popup layer", () => {
     });
   });
 
-  describe("the host losing the focus", () => {
+  describe("the page losing the focus", () => {
     it("asks the sidebar to dismiss the panel drawn", () => {
       // ARRANGE
       const { deliver, posted } = install();
@@ -558,7 +485,7 @@ describe("the host's popup layer", () => {
       // ACT
       window.dispatchEvent(new Event("blur"));
       // ASSERT
-      expect(posted).toEqual([{ kind: "dismiss", key: "row-menu:ws-a", why: DISMISS_HOST_BLUR }]);
+      expect(posted).toEqual([{ kind: "dismiss", key: "row-menu:ws-a", cause: "blur" }]);
     });
 
     it("asks nothing with no panel drawn", () => {
@@ -568,40 +495,31 @@ describe("the host's popup layer", () => {
     });
   });
 
-  it("records a message it cannot read at warn", () => {
-    const capture = captureLogRecords();
-    const { deliver } = install();
-    deliver({ kind: "show", revision: 1, key: "ws-a" });
-    capture.logger.flush();
-    const record = capture.sent.find((r) => r.operation === "webhost.sidebar-popup.unreadable");
-    expect(record?.level.case).toBe("warn");
-  });
-
   it("records a shown popup with no panel in it at error, and draws nothing", () => {
     const capture = captureLogRecords();
     const { deliver, drawn } = install();
     deliver({ kind: "show", revision: 1, key: "ws-a", html: "<p>no panel</p>", top: 40, bottom: 62 });
     capture.logger.flush();
-    const record = capture.sent.find((r) => r.operation === "webhost.sidebar-popup.no-panel");
+    const record = capture.sent.find((r) => r.operation === "page.sidebar-popup.no-panel");
     expect([record?.level.case, drawn(), layer?.shown()]).toEqual(["error", null, null]);
   });
 
-  it("stops listening and removes its layer when disposed", () => {
-    const { listeners } = install();
+  it("stops listening, closes its transport and removes its layer when disposed", () => {
+    const { listeners, closed } = install();
     layer?.dispose();
     layer = null;
-    expect([listeners.size, document.querySelector(`.${POPUP_LAYER_CLASS}`)]).toEqual([0, null]);
+    expect([listeners.size, closed(), document.querySelector(`.${POPUP_LAYER_CLASS}`)]).toEqual([0, true, null]);
   });
 
   it("stops hearing presses when disposed", () => {
     // ARRANGE
-    const { posted, pagePressSubscribed } = install();
+    const { posted } = install();
     // ACT
     layer?.dispose();
     layer = null;
     press(document.body);
     // ASSERT
-    expect([posted, pagePressSubscribed()]).toEqual([[], false]);
+    expect(posted).toEqual([]);
   });
 
   it("stops hearing its window's blur when disposed", () => {
@@ -620,7 +538,7 @@ describe("the host's popup layer", () => {
 describe("the sidebar's popup mirror", () => {
   /** A row line at TOP to TOP+22 and its panel, in the document; the mirror's watch is triggered by hand. */
   function setUp(top = 40, focused = false) {
-    const fake = fakePopupChannel();
+    const fake = fakePopupTransport<SidebarPopupMessage, PagePopupMessage>();
     const line = document.createElement("div");
     line.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: top, width: 300, height: 22 });
     const detail = document.createElement("div");
@@ -629,7 +547,7 @@ describe("the sidebar's popup mirror", () => {
     document.body.append(line, detail);
     const watched = { fire: null as (() => void) | null, stopped: 0 };
     mirror = createPopupMirror({
-      channel: fake.channel,
+      transport: fake.transport,
       hasFocus: () => focused,
       watch: (_el, fn) => {
         watched.fire = fn;
@@ -641,19 +559,19 @@ describe("the sidebar's popup mirror", () => {
     return { ...fake, line, detail, watched };
   }
 
-  it("tells the host of a dismiss key pressed in the sidebar", () => {
+  it("tells the page of a dismiss key pressed in the sidebar", () => {
     const { posted } = setUp();
     mirror?.dismissKey();
     expect(posted).toEqual([{ kind: "dismissKey" }]);
   });
 
-  it("hands the host the panel's markup and its row line's span", () => {
+  it("hands the page the panel's markup and its row line's span", () => {
     const { posted, line, detail } = setUp(40);
     mirror?.show("ws-a", detail, line);
     expect(posted).toEqual([{ kind: "show", revision: 1, key: "ws-a", html: detail.outerHTML, top: 40, bottom: 62 }]);
   });
 
-  it("hands the host the panel again whenever it changes", () => {
+  it("hands the page the panel again whenever it changes", () => {
     const { posted, line, detail, watched } = setUp();
     mirror?.show("ws-a", detail, line);
     detail.textContent = "branch other";
@@ -661,7 +579,7 @@ describe("the sidebar's popup mirror", () => {
     expect((posted[1] as { html: string }).html).toContain("branch other");
   });
 
-  it("hands the host the panel's new place when its line moves", () => {
+  it("hands the page the panel's new place when its line moves", () => {
     const { posted, line, detail } = setUp(40);
     mirror?.show("ws-a", detail, line);
     line.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 90, width: 300, height: 22 });
@@ -669,7 +587,7 @@ describe("the sidebar's popup mirror", () => {
     expect((posted[1] as { top: number }).top).toBe(90);
   });
 
-  it("tells the host the panel closed, and stops watching it", () => {
+  it("tells the page the panel closed, and stops watching it", () => {
     const { posted, line, detail, watched } = setUp();
     mirror?.show("ws-a", detail, line);
     mirror?.hide("ws-a");
@@ -697,7 +615,7 @@ describe("the sidebar's popup mirror", () => {
   it.each([
     ["enters", true, "mouseenter"],
     ["leaves", false, "mouseleave"],
-  ] as const)("replays the pointer that %s the host's copy on its own panel", (_name, inside, event) => {
+  ] as const)("replays the pointer that %s the page's copy on its own panel", (_name, inside, event) => {
     const { deliver, line, detail } = setUp();
     const seen: string[] = [];
     detail.addEventListener(event, () => seen.push(event));
@@ -706,16 +624,16 @@ describe("the sidebar's popup mirror", () => {
     expect(seen).toEqual([event]);
   });
 
-  it("tells its listeners why the host dismissed the open panel", () => {
+  it("tells its listeners why the page dismissed the open panel", () => {
     // ARRANGE
     const { deliver, line, detail } = setUp();
     const whys: string[] = [];
     mirror?.onDismissed((why) => whys.push(why));
     mirror?.show("ws-a", detail, line);
     // ACT
-    deliver({ kind: "dismiss", key: "ws-a", why: DISMISS_PAGE_PRESS });
+    deliver({ kind: "dismiss", key: "ws-a", cause: "press" });
     // ASSERT
-    expect(whys).toEqual([DISMISS_PAGE_PRESS]);
+    expect(whys).toEqual([DISMISS_WHY.press]);
   });
 
   it.each([
@@ -728,7 +646,7 @@ describe("the sidebar's popup mirror", () => {
     mirror?.onDismissed((why) => whys.push(why));
     if (opened) mirror?.show("ws-a", detail, line);
     // ACT
-    deliver({ kind: "dismiss", key, why: DISMISS_PAGE_PRESS });
+    deliver({ kind: "dismiss", key, cause: "press" });
     // ASSERT
     expect(whys).toEqual([]);
   });
@@ -741,7 +659,7 @@ describe("the sidebar's popup mirror", () => {
     mirror?.show("ws-a", detail, line);
     // ACT
     stop();
-    deliver({ kind: "dismiss", key: "ws-a", why: DISMISS_PAGE_PRESS });
+    deliver({ kind: "dismiss", key: "ws-a", cause: "press" });
     // ASSERT
     expect(whys).toEqual([]);
   });
@@ -754,7 +672,7 @@ describe("the sidebar's popup mirror", () => {
     expect(posted.filter((m) => (m as { kind: string }).kind === "show").map((m) => (m as { revision: number }).revision)).toEqual([1, 2, 3]);
   });
 
-  describe("a gesture on the host's copy", () => {
+  describe("a gesture on the page's copy", () => {
     /** The rail's own verb menu, mirrored as ws-a's. */
     function menuUp(focused = false) {
       const up = setUp(40, focused);
@@ -833,7 +751,7 @@ describe("the sidebar's popup mirror", () => {
     });
   });
 
-  describe("the host losing the focus", () => {
+  describe("the page losing the focus", () => {
     it("tells its listeners when the rail does not hold the focus", () => {
       // ARRANGE
       const { deliver, line, detail } = setUp(40, false);
@@ -841,9 +759,9 @@ describe("the sidebar's popup mirror", () => {
       mirror?.onDismissed((why) => whys.push(why));
       mirror?.show("ws-a", detail, line);
       // ACT
-      deliver({ kind: "dismiss", key: "ws-a", why: DISMISS_HOST_BLUR });
+      deliver({ kind: "dismiss", key: "ws-a", cause: "blur" });
       // ASSERT
-      expect(whys).toEqual([DISMISS_HOST_BLUR]);
+      expect(whys).toEqual([DISMISS_WHY.blur]);
     });
 
     it("tells nothing when the rail took the focus back, the rail judging the press", () => {
@@ -853,7 +771,7 @@ describe("the sidebar's popup mirror", () => {
       mirror?.onDismissed((why) => whys.push(why));
       mirror?.show("ws-a", detail, line);
       // ACT
-      deliver({ kind: "dismiss", key: "ws-a", why: DISMISS_HOST_BLUR });
+      deliver({ kind: "dismiss", key: "ws-a", cause: "blur" });
       // ASSERT
       expect(whys).toEqual([]);
     });
@@ -865,22 +783,22 @@ describe("the sidebar's popup mirror", () => {
       mirror?.onDismissed((why) => whys.push(why));
       mirror?.show("ws-a", detail, line);
       // ACT
-      deliver({ kind: "dismiss", key: "ws-a", why: DISMISS_PAGE_PRESS });
+      deliver({ kind: "dismiss", key: "ws-a", cause: "press" });
       // ASSERT
-      expect(whys).toEqual([DISMISS_PAGE_PRESS]);
+      expect(whys).toEqual([DISMISS_WHY.press]);
     });
   });
 
   describe("where the pointer is", () => {
-    it("is off the copy before the host says otherwise", () => {
+    it("is off the copy before the page says otherwise", () => {
       const { line, detail } = setUp();
       mirror?.show("ws-a", detail, line);
       expect(mirror?.pointerOnCopy()).toBe(false);
     });
 
     it.each([
-      ["on the copy once the host says it entered", [true], true],
-      ["off the copy once the host says it left", [true, false], false],
+      ["on the copy once the page says it entered", [true], true],
+      ["off the copy once the page says it left", [true, false], false],
     ] as const)("is %s", (_name, insides, expected) => {
       const { deliver, line, detail } = setUp();
       mirror?.show("ws-a", detail, line);

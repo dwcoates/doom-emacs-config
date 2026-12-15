@@ -1,45 +1,48 @@
 /**
  * sidebar-popups — THE SIDEBAR'S HOVER POPUPS ARE DRAWN OVER THE FEED (owner
- * request, 2026-10-31).
+ * request, 2026-10-31), BY THE SHOWN WORKSPACE'S PAGE (owner ruling,
+ * 2026-12-14).
  *
  * A row's detail panel opens to the right of the sidebar, over the feed, its
  * top on the row's own line. The sidebar is a web view of its own
- * (sidebar-page.ts), which cannot draw past its window's edge, so the host,
- * the web view in the window right of it, draws the panel: the sidebar keeps
- * its own panel hidden and hands the host a copy of it, and the row's place.
+ * (host/sidebar-page.ts), which cannot draw past its window's edge, so the
+ * shown page, the web view in the window right of it, draws the panel: the
+ * sidebar keeps its own panel hidden and hands the page a copy of it, and the
+ * row's place.
  *
- * ONE CHANNEL, NO ROUND TRIP. The two documents share the host origin, so a
- * `BroadcastChannel` reaches from one to the other directly (probed in the
- * running Emacs, 2026-10-31: a message posted in one web view arrived in the
- * other). The sidebar posts `show` with the panel's markup and the row line's
- * top and bottom, and `hide` when it closes; the host answers `pointer` as the
- * pointer enters and leaves its copy, which the sidebar replays on its own
- * hidden panel as `mouseenter`/`mouseleave`, so the row's one hover owner
- * (sidebar/row-hover.ts) keeps the panel open while the pointer is on it.
+ * THROUGH THE DAEMON, NEVER EMACS. Each workspace page is a web view of its
+ * own, at its own origin, in a web content process of its own, so nothing
+ * on the page reaches the sidebar directly. The sidebar posts `show` with the
+ * panel's markup and the row line's top and bottom, and `hide` when it
+ * closes, to the daemon (sidebar-popup-relay.ts, RelaySidebarPopup), which
+ * pushes them to the shown workspace's page; the page answers `pointer` as the
+ * pointer enters and leaves its copy (ReplyToSidebarPopup), which the sidebar
+ * replays on its own hidden panel as `mouseenter`/`mouseleave`, so the row's
+ * one hover owner (sidebar/row-hover.ts) keeps the panel open while the
+ * pointer is on it.
  *
- * WHERE IT LANDS. A row's height in the sidebar is its height in the host
- * plus how far below the host's top the sidebar's window starts, which Emacs
- * measures from both windows and tells the host (`Host.setSidebarOffset`;
- * zero while both run from the frame's top). The host places the copy with
+ * WHERE IT LANDS. A row's height in the sidebar is its height in the page
+ * plus how far below the page's top the sidebar's window starts, which Emacs
+ * measures from both windows and tells the page (host/sidebar-offset.ts;
+ * zero while both run from the frame's top). The page places the copy with
  * `clampBeside` against an anchor at its own left edge: its top on the row's
  * line, sliding up only as far as the feed window's bottom edge demands, and
  * scrolling inside itself past that. A row beside the composer, below the
  * feed's window, gets its panel standing on the feed's bottom edge.
  *
- * THE PANEL MEETS THE SIDEBAR. The host's web view starts at the seam with
+ * THE PANEL MEETS THE SIDEBAR. The page's web view starts at the seam with
  * the sidebar's (Emacs measures the two windows a one-pixel divider apart), so
- * the anchor's right edge is the host's left edge and the panel's left edge is
+ * the anchor's right edge is the page's left edge and the panel's left edge is
  * zero (`besideFloor`): no margin stands between a panel and its row.
  *
  * A PRESS ANYWHERE BUT ON THE PANEL CLOSES IT (owner request, 2026-11-02),
- * as a click away from it in the rail does: a press in the host's own
- * document outside the layer, or inside a workspace page (`pressed`,
- * host/protocol.ts, which the host relays through `Host.onPagePressed`),
- * answers `dismiss`, and the sidebar lets go of every popup the way it does
- * when the user leaves the rail (sidebar/transients.ts), which hides the copy.
+ * as a click away from it in the rail does: a press in the page outside the
+ * layer answers `dismiss` (cause `press`), and the sidebar lets go of every
+ * popup the way it does when the user leaves the rail (sidebar/transients.ts),
+ * which hides the copy.
  *
  * A PRESS ON THE COPY IS A PRESS ON THE PANEL (owner request, 2026-11-06:
- * the row's "⋯" verb menu is drawn here, as its hover panel is). The host
+ * the row's "⋯" verb menu is drawn here, as its hover panel is). The page
  * replays every `click` and `input` on its copy to the sidebar (`click`,
  * `input`), which replays it on its own hidden panel, so the panel's controls
  * run from the one place that holds their requests and draws their answers;
@@ -47,27 +50,27 @@
  * carries a revision and each gesture the revision of the copy it landed on,
  * so a gesture on a copy the sidebar has since redrawn is dropped rather than
  * landing on whatever control now holds its place. The text the reader typed
- * into the copy is the host's: a redraw puts it back, and posts it again
+ * into the copy is the page's: a redraw puts it back, and posts it again
  * under the new revision, so the sidebar's panel holds what the copy shows.
  *
- * THE FOCUS THE PRESS TOOK. A press on the copy hands the host's web view the
+ * THE FOCUS THE PRESS TOOK. A press on the copy hands the page's web view the
  * focus, which the sidebar sees as its own `blur`; it lets go of nothing for
- * it while the host says the pointer is on the copy (`pointer`). The host
+ * it while the page says the pointer is on the copy (`pointer`). The page
  * says so as the pointer arrives, ahead of any press there, but the notice
  * and the `blur` reach the sidebar by different paths, so it is the pointer's
- * own travel that orders them, not the channel (org/todo.md). Once the host
- * holds the focus, its own `blur` answers `dismiss` (`DISMISS_HOST_BLUR`),
- * which the sidebar heeds only while it has not taken the focus back itself:
- * a press back in the rail is the rail's to judge (`dropdowns.ts`).
+ * own travel that orders them, not the relay (org/todo.md). Once the page
+ * holds the focus, its own `blur` answers `dismiss` (cause `blur`), which the
+ * sidebar heeds only while it has not taken the focus back itself: a press
+ * back in the rail is the rail's to judge (`dropdowns.ts`).
  *
  * A DISMISS KEY ANYWHERE CLOSES IT (owner request, 2026-11-27): the layer is
- * an overlay of the webhost's document (overlay/dismiss.ts), so Enter or
- * Escape pressed in the webhost, or relayed from a page, answers `dismiss`.
- * A dismiss key pressed in the sidebar is posted here (`dismissKey`), so the
- * webhost can tell the shown page, which the sidebar cannot reach.
+ * an overlay of the page's document (overlay/dismiss.ts), so Enter or Escape
+ * pressed in the page answers `dismiss` (cause `dismissKey`). A dismiss key
+ * pressed in the sidebar is relayed here (`dismissKey`), and the page closes
+ * every overlay over its feed, which the sidebar cannot reach.
  *
  * The markup is the sidebar's own drawing of the panel, from the same bundle,
- * and is drawn into the host verbatim: nothing in it comes from outside the
+ * and is drawn into the page verbatim: nothing in it comes from outside the
  * webapp's own DOM.
  */
 import { pageMutationObserver, queryAll } from "../dom.js";
@@ -81,10 +84,7 @@ import { detailsEntry, placeDetailsPanel, wireDetailsEntry } from "../sidebar/de
 
 const log = createLogger("webapp.host.sidebar-popups");
 
-/** The channel both documents open, on the host origin. */
-export const SIDEBAR_POPUPS_CHANNEL = "agent-repl.sidebar-popups";
-
-/** The id the host's popup layer wears: the rail's own, so one stylesheet draws a panel in either. */
+/** The id the page's popup layer wears: the rail's own, so one stylesheet draws a panel in either. */
 export const POPUP_LAYER_ID = "ws-sidebar";
 
 /**
@@ -94,10 +94,10 @@ export const POPUP_LAYER_ID = "ws-sidebar";
  */
 export const POPUP_PANEL_SELECTOR = ".detail, .sb-menu";
 
-/** The class the host's popup layer wears beside the rail's id. */
+/** The class the page's popup layer wears beside the rail's id. */
 export const POPUP_LAYER_CLASS = "sidebar-popups";
 
-/** sidebar -> host: show the panel KEY at REVISION, drawn as HTML, beside the row line spanning TOP to BOTTOM. */
+/** sidebar -> page: show the panel KEY at REVISION, drawn as HTML, beside the row line spanning TOP to BOTTOM. */
 export interface ShowPopupMessage {
   readonly kind: "show";
   readonly key: string;
@@ -107,20 +107,20 @@ export interface ShowPopupMessage {
   readonly bottom: number;
 }
 
-/** sidebar -> host: the panel KEY closed. */
+/** sidebar -> page: the panel KEY closed. */
 export interface HidePopupMessage {
   readonly kind: "hide";
   readonly key: string;
 }
 
-/** host -> sidebar: the pointer entered (INSIDE) or left the host's copy of panel KEY. */
+/** page -> sidebar: the pointer entered (INSIDE) or left the page's copy of panel KEY. */
 export interface PopupPointerMessage {
   readonly kind: "pointer";
   readonly key: string;
   readonly inside: boolean;
 }
 
-/** host -> sidebar: the reader clicked the element at PATH in the host's copy of panel KEY at REVISION. */
+/** page -> sidebar: the reader clicked the element at PATH in the page's copy of panel KEY at REVISION. */
 export interface PopupClickMessage {
   readonly kind: "click";
   readonly key: string;
@@ -128,7 +128,7 @@ export interface PopupClickMessage {
   readonly path: readonly number[];
 }
 
-/** host -> sidebar: the text field at PATH in the host's copy of panel KEY at REVISION now holds VALUE. */
+/** page -> sidebar: the text field at PATH in the page's copy of panel KEY at REVISION now holds VALUE. */
 export interface PopupInputMessage {
   readonly kind: "input";
   readonly key: string;
@@ -137,53 +137,49 @@ export interface PopupInputMessage {
   readonly value: string;
 }
 
-/** host -> sidebar: the reader pressed somewhere outside the host's copy of panel KEY, WHY. */
+/**
+ * Why the page let go of its copy (agentrepl.v1 SidebarPopupDismiss.cause): a
+ * press in the page outside the copy, the page's web view losing the focus a
+ * press on the copy gave it, or a dismiss key pressed in the page.
+ */
+export type PopupDismissCause = "press" | "blur" | "dismissKey";
+
+/** What each dismissal cause is told to the sidebar's listeners as. */
+export const DISMISS_WHY: Readonly<Record<PopupDismissCause, string>> = {
+  press: "a press in the workspace page outside the popup",
+  blur: "the workspace page lost the focus",
+  dismissKey: "a dismiss key pressed in the workspace page",
+};
+
+/** The cause every page overlay is dismissed for when the sidebar relays a dismiss key. */
+export const SIDEBAR_DISMISS_KEY_CAUSE = "a dismiss key pressed in the sidebar";
+
+/** page -> sidebar: the page let go of its copy of panel KEY, for CAUSE. */
 export interface DismissPopupMessage {
   readonly kind: "dismiss";
   readonly key: string;
-  readonly why: string;
+  readonly cause: PopupDismissCause;
 }
 
-/** sidebar -> host: the reader pressed a dismiss key in the sidebar (overlay/dismiss.ts). */
+/** sidebar -> page: the reader pressed a dismiss key in the sidebar (overlay/dismiss.ts). */
 export interface DismissKeyPopupMessage {
   readonly kind: "dismissKey";
 }
 
 export type SidebarPopupMessage = ShowPopupMessage | HidePopupMessage | DismissKeyPopupMessage;
 
-/** Every message the host sends the sidebar. */
-export type HostPopupMessage = PopupPointerMessage | PopupClickMessage | PopupInputMessage | DismissPopupMessage;
+/** Every message the page sends the sidebar. */
+export type PagePopupMessage = PopupPointerMessage | PopupClickMessage | PopupInputMessage | DismissPopupMessage;
 
-/** Why the host dismissed a popup, for a press in its own document. */
-export const DISMISS_HOST_PRESS = "a press in the webhost outside the popup";
-/** Why the host dismissed a popup, for a press inside a workspace page. */
-export const DISMISS_PAGE_PRESS = "a press in a workspace page";
-/** Why the host dismissed a popup, for its own web view losing the focus a press on the copy gave it. */
-export const DISMISS_HOST_BLUR = "the webhost lost the focus";
-
-/** The part of a BroadcastChannel either side uses, injectable for tests. */
-export interface PopupChannel {
-  postMessage(message: unknown): void;
-  addEventListener(type: "message", listener: (event: MessageEvent) => void): void;
-  removeEventListener(type: "message", listener: (event: MessageEvent) => void): void;
+/**
+ * One side's end of the relay (sidebar-popup-relay.ts): what it posts, and
+ * what it hears, each a message of this module's vocabulary.
+ */
+export interface PopupTransport<Out, In> {
+  post(message: Out): void;
+  /** Tell LISTENER every message that arrives; answers the stop. */
+  onMessage(listener: (message: In) => void): () => void;
   close(): void;
-}
-
-/** The channel on this document's origin. */
-export function openPopupChannel(): PopupChannel {
-  return new BroadcastChannel(SIDEBAR_POPUPS_CHANNEL);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function isRevision(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value > 0;
-}
-
-function isPath(value: unknown): value is number[] {
-  return Array.isArray(value) && value.every((i) => typeof i === "number" && Number.isInteger(i) && i >= 0);
 }
 
 /**
@@ -214,53 +210,16 @@ export function elementAt(root: Element, path: readonly number[]): Element | nul
   return at;
 }
 
-/** DATA as a sidebar popup message, or null for anything else. */
-export function parseSidebarPopupMessage(data: unknown): SidebarPopupMessage | null {
-  if (isRecord(data) && data.kind === "dismissKey") return { kind: "dismissKey" };
-  if (!isRecord(data) || typeof data.key !== "string" || data.key === "") return null;
-  if (data.kind === "hide") return { kind: "hide", key: data.key };
-  if (
-    data.kind === "show" &&
-    isRevision(data.revision) &&
-    typeof data.html === "string" &&
-    typeof data.top === "number" &&
-    Number.isFinite(data.top) &&
-    typeof data.bottom === "number" &&
-    Number.isFinite(data.bottom)
-  ) {
-    return { kind: "show", key: data.key, revision: data.revision, html: data.html, top: data.top, bottom: data.bottom };
-  }
-  return null;
-}
-
-/** DATA as a host-to-sidebar message, or null for anything else. */
-export function parseHostPopupMessage(data: unknown): HostPopupMessage | null {
-  if (!isRecord(data) || typeof data.key !== "string" || data.key === "") return null;
-  if (data.kind === "pointer" && typeof data.inside === "boolean") {
-    return { kind: "pointer", key: data.key, inside: data.inside };
-  }
-  if (data.kind === "click" && isRevision(data.revision) && isPath(data.path)) {
-    return { kind: "click", key: data.key, revision: data.revision, path: data.path };
-  }
-  if (data.kind === "input" && isRevision(data.revision) && isPath(data.path) && typeof data.value === "string") {
-    return { kind: "input", key: data.key, revision: data.revision, path: data.path, value: data.value };
-  }
-  if (data.kind === "dismiss" && typeof data.why === "string" && data.why !== "") {
-    return { kind: "dismiss", key: data.key, why: data.why };
-  }
-  return null;
-}
-
-/** The anchor a panel is placed beside in the host: the row's line, at the host's own left edge. */
-export function hostAnchor(top: number, bottom: number): Rect {
+/** The anchor a panel is placed beside in the page: the row's line, at the page's own left edge. */
+export function pageAnchor(top: number, bottom: number): Rect {
   return { left: 0, right: 0, top, bottom, width: 0, height: Math.max(0, bottom - top) };
 }
 
 // ---------------------------------------------------------------------------
-// The host's side: the layer the copies are drawn in.
+// The page's side: the layer the copies are drawn in.
 // ---------------------------------------------------------------------------
 
-/** The host's popup layer. */
+/** The page's popup layer. */
 export interface PopupLayer {
   /** The key of the panel drawn now, or null. */
   shown(): string | null;
@@ -271,27 +230,22 @@ export interface PopupLayer {
 export interface PopupLayerEnv {
   readonly doc: Document;
   readonly win: Window;
-  readonly channel: PopupChannel;
+  readonly transport: PopupTransport<PagePopupMessage, SidebarPopupMessage>;
   /** An element's laid-out box; `getBoundingClientRect` when omitted. */
   readonly measure?: (el: Element) => Rect;
   /**
-   * Subscribe to how far below the host's top the sidebar's window starts
-   * (`Host.onSidebarOffset`, which Emacs measures); answers the stop. Zero, the
+   * Subscribe to how far below the page's top the sidebar's window starts
+   * (host/sidebar-offset.ts, which Emacs measures); answers the stop. Zero, the
    * two windows' tops level, when omitted.
    */
   readonly onOffset?: (listener: (pixels: number) => void) => () => void;
-  /**
-   * Subscribe to every press inside a workspace page (`Host.onPagePressed`);
-   * answers the stop. No page presses when omitted.
-   */
-  readonly onPagePressed?: (listener: () => void) => () => void;
-  /** Told every dismiss key the sidebar posts (`dismissKey`). Nothing is told when omitted. */
+  /** Told every dismiss key the sidebar relays (`dismissKey`). Nothing is told when omitted. */
   readonly sidebarDismissKey?: () => void;
 }
 
-/** Draw the sidebar's popups over the host, from what CHANNEL carries. */
+/** Draw the sidebar's popups over the page, from what TRANSPORT carries. */
 export function installPopupLayer(env: PopupLayerEnv): PopupLayer {
-  const { doc, win, channel } = env;
+  const { doc, win, transport } = env;
   const measure = env.measure ?? ((el: Element) => el.getBoundingClientRect());
   const layer = doc.createElement("nav");
   layer.id = POPUP_LAYER_ID;
@@ -307,23 +261,23 @@ export function installPopupLayer(env: PopupLayerEnv): PopupLayer {
   const point = (inside: boolean) => (): void => {
     if (key === null) return;
     const message: PopupPointerMessage = { kind: "pointer", key, inside };
-    channel.postMessage(message);
+    transport.post(message);
   };
   const entered = point(true);
   const left = point(false);
 
-  /** Ask the sidebar to let go of the panel drawn now, for WHY; nothing when none is. */
-  const dismiss = (why: string): void => {
+  /** Ask the sidebar to let go of the panel drawn now, for CAUSE; nothing when none is. */
+  const dismiss = (cause: PopupDismissCause): void => {
     if (key === null) return;
-    const message: DismissPopupMessage = { kind: "dismiss", key, why };
-    channel.postMessage(message);
+    const message: DismissPopupMessage = { kind: "dismiss", key, cause };
+    transport.post(message);
   };
   const onPointerDown = (event: Event): void => {
     if (event.target instanceof Node && layer.contains(event.target)) return;
-    dismiss(DISMISS_HOST_PRESS);
+    dismiss("press");
   };
   const onBlur = (): void => {
-    dismiss(DISMISS_HOST_BLUR);
+    dismiss("blur");
   };
 
   /** The revision of the copy drawn now. */
@@ -334,14 +288,14 @@ export function installPopupLayer(env: PopupLayerEnv): PopupLayer {
     const path = drawn === null || key === null ? null : elementPath(drawn, event.target as Node | null);
     if (path === null || key === null) return;
     const message: PopupClickMessage = { kind: "click", key, revision, path };
-    channel.postMessage(message);
+    transport.post(message);
   };
   const postInput = (field: HTMLInputElement | HTMLTextAreaElement): void => {
     const drawn = panel();
     const path = drawn === null ? null : elementPath(drawn, field);
     if (path === null || key === null) return;
     const message: PopupInputMessage = { kind: "input", key, revision, path, value: field.value };
-    channel.postMessage(message);
+    transport.post(message);
   };
   const onInput = (event: Event): void => {
     const field = event.target;
@@ -429,8 +383,8 @@ export function installPopupLayer(env: PopupLayerEnv): PopupLayer {
     layer.appendChild(row);
     const drawn = panel();
     if (drawn === null) {
-      log.error("the sidebar handed the webhost a popup with no panel in it", {
-        operation: "webhost.sidebar-popup.no-panel",
+      log.error("the sidebar handed the page a popup with no panel in it", {
+        operation: "page.sidebar-popup.no-panel",
         context: { key: message.key },
       });
       layer.replaceChildren();
@@ -439,9 +393,9 @@ export function installPopupLayer(env: PopupLayerEnv): PopupLayer {
     key = message.key;
     revision = message.revision;
     last = message;
-    // THE ROW'S HEIGHT IN THE HOST is its height in the sidebar plus how far
-    // below the host's top the sidebar's window starts, which Emacs measures.
-    const placement = placeBeside(drawn, hostAnchor(message.top + offset, message.bottom + offset), viewportOf(win), measure);
+    // THE ROW'S HEIGHT IN THE PAGE is its height in the sidebar plus how far
+    // below the page's top the sidebar's window starts, which Emacs measures.
+    const placement = placeBeside(drawn, pageAnchor(message.top + offset, message.bottom + offset), viewportOf(win), measure);
     drawn.addEventListener("mouseenter", entered);
     drawn.addEventListener("mouseleave", left);
     // THE DETAILS POPUP STANDS BESIDE THIS COPY as the copy stands beside the
@@ -458,23 +412,15 @@ export function installPopupLayer(env: PopupLayerEnv): PopupLayer {
     if (scrolls !== null) restoreScrollTops(scrolls);
     if (kept !== null) restoreFields(kept);
     if (wasKey !== message.key) {
-      log.debug("the webhost drew a sidebar popup over the feed", {
-        operation: "webhost.sidebar-popup.show",
+      log.debug("the page drew a sidebar popup over the feed", {
+        operation: "page.sidebar-popup.show",
         verbosity: "verbose",
         context: { key: message.key, top: placement.top, max_height: placement.maxHeight },
       });
     }
   };
 
-  const onMessage = (event: MessageEvent): void => {
-    const message = parseSidebarPopupMessage(event.data);
-    if (message === null) {
-      log.warn("the webhost could not read a sidebar popup message", {
-        operation: "webhost.sidebar-popup.unreadable",
-        context: { data: JSON.stringify(event.data) },
-      });
-      return;
-    }
+  const onMessage = (message: SidebarPopupMessage): void => {
     if (message.kind === "dismissKey") env.sidebarDismissKey?.();
     else if (message.kind === "show") show(message);
     else if (message.key === key) {
@@ -482,18 +428,15 @@ export function installPopupLayer(env: PopupLayerEnv): PopupLayer {
       last = null;
     }
   };
-  channel.addEventListener("message", onMessage);
+  const stopMessages = transport.onMessage(onMessage);
   doc.addEventListener("pointerdown", onPointerDown, { capture: true });
   win.addEventListener("blur", onBlur);
   layer.addEventListener("click", onClick);
   layer.addEventListener("input", onInput);
-  const stopPagePresses = (env.onPagePressed ?? (() => () => undefined))(() => {
-    dismiss(DISMISS_PAGE_PRESS);
-  });
   const unregister = overlayDismissal(doc).register({
     name: "sidebar-popup",
     holds: (node) => layer.contains(node),
-    close: closeWhileOpen(() => key !== null, dismiss),
+    close: closeWhileOpen(() => key !== null, () => dismiss("dismissKey")),
   });
   const stopOffset = (env.onOffset ?? (() => () => undefined))((pixels) => {
     offset = pixels;
@@ -504,13 +447,13 @@ export function installPopupLayer(env: PopupLayerEnv): PopupLayer {
     shown: () => key,
     dispose() {
       stopOffset();
-      stopPagePresses();
       unregister();
       doc.removeEventListener("pointerdown", onPointerDown, { capture: true });
       win.removeEventListener("blur", onBlur);
       layer.removeEventListener("click", onClick);
       layer.removeEventListener("input", onInput);
-      channel.removeEventListener("message", onMessage);
+      stopMessages();
+      transport.close();
       clear();
       layer.remove();
     },
@@ -529,18 +472,18 @@ export interface PopupMirror {
   place(key: string): void;
   /** Row KEY's panel closed. */
   hide(key: string): void;
-  /** Tell LISTENER, WHY, every time the host asks to let go of the open panel; answers the stop. */
+  /** Tell LISTENER, WHY, every time the page asks to let go of the open panel; answers the stop. */
   onDismissed(listener: (why: string) => void): () => void;
-  /** Whether the host last said the pointer is on its copy of the open panel. */
+  /** Whether the page last said the pointer is on its copy of the open panel. */
   pointerOnCopy(): boolean;
-  /** Tell the host the reader pressed a dismiss key in the sidebar, so it closes the shown page's overlays. */
+  /** Tell the shown page the reader pressed a dismiss key in the sidebar, so it closes its overlays. */
   dismissKey(): void;
   dispose(): void;
 }
 
 /** What the mirror needs from its environment, injectable for tests. */
 export interface PopupMirrorEnv {
-  readonly channel: PopupChannel;
+  readonly transport: PopupTransport<SidebarPopupMessage, PagePopupMessage>;
   /** Watch EL's subtree, calling FN on every change; the page's own mutation observer when omitted. Answers the stop. */
   readonly watch?: (el: Element, fn: () => void) => () => void;
   /** Whether this page holds the focus; the document's own `hasFocus` when omitted. */
@@ -554,13 +497,13 @@ function observeSubtree(el: Element, fn: () => void): () => void {
   return () => observer.disconnect();
 }
 
-/** Hand the sidebar's open panels to the host over CHANNEL. */
+/** Hand the sidebar's open panels to the shown page over TRANSPORT. */
 export function createPopupMirror(env: PopupMirrorEnv): PopupMirror {
-  const { channel } = env;
+  const { transport } = env;
   const watch = env.watch ?? observeSubtree;
   const hasFocus = env.hasFocus ?? ((): boolean => document.hasFocus());
   let open: { key: string; detail: HTMLElement; line: HTMLElement; stop: () => void; onCopy: boolean } | null = null;
-  /** The revision of the last panel posted, which every gesture on the host's copy names. */
+  /** The revision of the last panel posted, which every gesture on the page's copy names. */
   let revision = 0;
 
   const post = (): void => {
@@ -575,20 +518,20 @@ export function createPopupMirror(env: PopupMirrorEnv): PopupMirror {
       top: box.top,
       bottom: box.bottom,
     };
-    channel.postMessage(message);
+    transport.post(message);
   };
 
   const close = (): void => {
     if (open === null) return;
     open.stop();
     const message: HidePopupMessage = { kind: "hide", key: open.key };
-    channel.postMessage(message);
+    transport.post(message);
     open = null;
   };
 
   const dismissals = createListeners<[string]>();
 
-  // THE POINTER ON THE HOST'S COPY IS THE POINTER ON THIS PANEL: replayed as
+  // THE POINTER ON THE PAGE'S COPY IS THE POINTER ON THIS PANEL: replayed as
   // the panel's own enter and leave, which the row's hover owner listens to.
   // A PRESS OUTSIDE THE COPY is the user leaving the popup: its listeners
   // (sidebar/transients.ts) let go of it.
@@ -609,13 +552,13 @@ export function createPopupMirror(env: PopupMirrorEnv): PopupMirror {
         ? el instanceof HTMLElement
         : el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
     if (!fits) {
-      log.error("a gesture on the webhost's copy of a sidebar popup names no such element in the panel", {
+      log.error("a gesture on the page's copy of a sidebar popup names no such element in the panel", {
         operation: "sidebar.popup-mirror.gesture-unresolved",
         context: { key: message.key, gesture: message.kind, path: message.path.join("/"), found: el?.tagName ?? null },
       });
-      throw new Error(`agent-repl: a ${message.kind} on the webhost's copy of '${message.key}' names no such element`);
+      throw new Error(`agent-repl: a ${message.kind} on the page's copy of '${message.key}' names no such element`);
     }
-    log.debug("replaying a gesture on the webhost's copy of a sidebar popup", {
+    log.debug("replaying a gesture on the page's copy of a sidebar popup", {
       operation: "sidebar.popup-mirror.gesture",
       context: { key: message.key, gesture: message.kind, path: message.path.join("/") },
     });
@@ -628,21 +571,20 @@ export function createPopupMirror(env: PopupMirrorEnv): PopupMirror {
     field.dispatchEvent(new Event("input", { bubbles: true }));
   };
 
-  const onMessage = (event: MessageEvent): void => {
-    const message = parseHostPopupMessage(event.data);
-    if (message === null || open === null || message.key !== open.key) return;
+  const onMessage = (message: PagePopupMessage): void => {
+    if (open === null || message.key !== open.key) return;
     switch (message.kind) {
       case "dismiss":
-        // THE RAIL TOOK THE FOCUS BACK: the press that blurred the host is
+        // THE RAIL TOOK THE FOCUS BACK: the press that blurred the page is
         // the rail's own, which its dropdowns judge.
-        if (message.why === DISMISS_HOST_BLUR && hasFocus()) {
-          log.debug("the webhost lost the focus to the rail; the rail judges the press", {
-            operation: "sidebar.popup-mirror.host-blur-to-rail",
+        if (message.cause === "blur" && hasFocus()) {
+          log.debug("the page lost the focus to the rail; the rail judges the press", {
+            operation: "sidebar.popup-mirror.page-blur-to-rail",
             context: { key: message.key },
           });
           return;
         }
-        dismissals.notify(message.why);
+        dismissals.notify(DISMISS_WHY[message.cause]);
         return;
       case "pointer":
         open.onCopy = message.inside;
@@ -654,7 +596,7 @@ export function createPopupMirror(env: PopupMirrorEnv): PopupMirror {
         return;
     }
   };
-  channel.addEventListener("message", onMessage);
+  const stopMessages = transport.onMessage(onMessage);
 
   return {
     show(key, detail, line) {
@@ -680,12 +622,13 @@ export function createPopupMirror(env: PopupMirrorEnv): PopupMirror {
     },
     dismissKey() {
       const message: DismissKeyPopupMessage = { kind: "dismissKey" };
-      channel.postMessage(message);
+      transport.post(message);
     },
     dispose() {
       close();
       dismissals.clear();
-      channel.removeEventListener("message", onMessage);
+      stopMessages();
+      transport.close();
     },
   };
 }

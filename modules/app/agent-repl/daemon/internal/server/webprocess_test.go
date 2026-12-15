@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	workspacev1 "agentrepl/proto/workspace/v1"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/pageheld"
@@ -46,7 +47,7 @@ func TestClientLogHandsOnlyAWebhostStallToTheStallBeat(t *testing.T) {
 		operation string
 		want      []observedStall
 	}{
-		{name: "a stall reaches the beat with its document, moment and duration", operation: "webhost.stall", want: []observedStall{{document: "sidebar", at: at, blockedMS: 412}}},
+		{name: "a stall reaches the beat with its document, moment and duration", operation: "webhost.stall", want: []observedStall{{document: stallbeat.Document{Kind: stallbeat.KindWebhost, Name: "sidebar"}, at: at, blockedMS: 412}}},
 		{name: "any other webhost record does not", operation: "webhost.ready"},
 	}
 	for _, tt := range tests {
@@ -272,179 +273,65 @@ func TestAWorkspaceSubscriptionTellsTheSupersededPageTracker(t *testing.T) {
 	}
 }
 
-// hostConn is the connection of the host document the frame tests attach.
-const hostConn = "webhost-host-1"
-
-// hostCensus is the host document's census naming FRAMES, taken for TRIGGER.
-func hostCensus(t *testing.T, frames []any, trigger string) *connect.Request[agentreplv1.ClientLogRequest] {
-	return webhostRecord(t, "webhost.census", censusStamp, map[string]any{
-		"webhost_document": "host", "connection_id": hostConn, "pages": len(frames),
-		"host": map[string]any{"dom_nodes": 1, "feed_rows": 0}, "frames": frames, "trigger": trigger,
-	})
-}
-
-// attachHost holds the host document's page stream on H for the test's
-// length, answering its release.
-func attachHost(t *testing.T, h *harness) func() {
-	t.Helper()
-	release := h.Server.(*server).holdWebhostPage(hostConn, &agentreplv1.WebhostPage{WebappBuild: "Web1"})
-	released := false
-	t.Cleanup(func() {
-		if !released {
-			release()
-		}
-	})
-	return func() { released = true; release() }
-}
-
-func TestAHostCensusIsTakenOnlyWhileItsDocumentsPageStreamStands(t *testing.T) {
-	// Arrange
-	log := dlog.NewTestLogger()
-	h := newHarness(t, func(deps *Deps) { deps.Log = &fakeSurfaces{global: log, workspace: log} })
-
-	// Act
-	if _, err := h.Client.ClientLog(context.Background(), hostCensus(t, []any{"a"}, "change")); err != nil {
-		t.Fatalf("ClientLog: %v", err)
+func TestClientLogHandsAPagesStallToTheStallBeatAsItsOwnProcesss(t *testing.T) {
+	const stamp = "2026-12-14T12:00:09.250000-05:00"
+	at, err := time.Parse(time.RFC3339Nano, stamp)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
 	}
-
-	// Assert
-	if got := h.HeldPages.Snapshot(); len(got) != 0 {
-		t.Fatalf("held pages = %v, want none from a document with no page stream", got)
-	}
-	rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "debug", Operation: "daemon.server.host_frames"})
-	if !ok || rec.Context["connection_id"] != hostConn {
-		t.Fatalf("records = %+v, want a debug record naming the connection", log.Records())
-	}
-}
-
-func TestTheHostsFramesGoWithItsPageStream(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	release := attachHost(t, h)
-	if _, err := h.Client.ClientLog(context.Background(), hostCensus(t, []any{"a"}, "change")); err != nil {
-		t.Fatalf("ClientLog: %v", err)
-	}
-
-	// Act
-	release()
-
-	// Assert
-	if got := h.HeldPages.Snapshot(); len(got) != 0 {
-		t.Fatalf("held pages = %v, want none once the host's stream ended", got)
-	}
-}
-
-func TestTheHostsCensusSetsTheHeldPages(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	attachHost(t, h)
-
-	// Act
-	if _, err := h.Client.ClientLog(context.Background(), hostCensus(t, []any{"a", "b"}, "change")); err != nil {
-		t.Fatalf("ClientLog: %v", err)
-	}
-
-	// Assert
-	got := h.HeldPages.Snapshot()
-	if len(got) != 2 || got["a"] != pageheld.LoadUnreported || got["b"] != pageheld.LoadUnreported {
-		t.Fatalf("held pages = %v, want a and b held, unreported", got)
-	}
-}
-
-func TestTheSidebarsCensusSetsNoHeldPages(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	attachHost(t, h)
-
-	// Act
-	if _, err := h.Client.ClientLog(context.Background(), webhostRecord(t, "webhost.census", censusStamp, map[string]any{
-		"webhost_document": "sidebar", "connection_id": hostConn, "pages": 0, "host": map[string]any{"dom_nodes": 1, "feed_rows": 0},
-		"frames": []any{"a"}, "trigger": "tick",
-	})); err != nil {
-		t.Fatalf("ClientLog: %v", err)
-	}
-
-	// Assert
-	if got := h.HeldPages.Snapshot(); len(got) != 0 {
-		t.Fatalf("held pages = %v, want none from the sidebar's census", got)
-	}
-}
-
-func TestAHostCensusWithNoFramesIsAnOlderBuildRecordedAtDebug(t *testing.T) {
-	// Arrange
-	log := dlog.NewTestLogger()
-	h := newHarness(t, func(deps *Deps) { deps.Log = &fakeSurfaces{global: log, workspace: log} })
-	attachHost(t, h)
-	if _, err := h.Client.ClientLog(context.Background(), hostCensus(t, []any{"a"}, "change")); err != nil {
-		t.Fatalf("ClientLog: %v", err)
-	}
-
-	// Act
-	if _, err := h.Client.ClientLog(context.Background(), webhostRecord(t, "webhost.census", censusStamp, map[string]any{
-		"webhost_document": "host", "connection_id": hostConn, "pages": 1, "host": map[string]any{"dom_nodes": 1, "feed_rows": 0},
-	})); err != nil {
-		t.Fatalf("ClientLog: %v", err)
-	}
-
-	// Assert
-	if got := h.HeldPages.Snapshot(); len(got) != 1 {
-		t.Fatalf("held pages = %v, want the last frames kept", got)
-	}
-	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "debug", Operation: "daemon.server.host_frames"}); !ok {
-		t.Fatalf("records = %+v, want a debug record of the census with no frames", log.Records())
-	}
-}
-
-func TestAHostCensusWhoseFramesCannotBeReadIsRecordedAndSetsNothing(t *testing.T) {
-	blank := ""
 	tests := []struct {
-		name string
-		// conn is the census's connection_id: hostConn when unset, none when
-		// noConn.
-		conn    *string
-		noConn  bool
-		frames  any
-		trigger any
+		name      string
+		operation string
+		want      []observedStall
 	}{
-		{name: "no connection", noConn: true, frames: []any{"a"}, trigger: "tick"},
-		{name: "a blank connection", conn: &blank, frames: []any{"a"}, trigger: "tick"},
-		{name: "frames that are not a list", frames: "a", trigger: "tick"},
-		{name: "a frame that is not a workspace id", frames: []any{"a", 7}, trigger: "tick"},
-		{name: "a blank frame", frames: []any{""}, trigger: "tick"},
-		{name: "a trigger that is neither tick nor change", frames: []any{"a"}, trigger: "later"},
-		{name: "no trigger", frames: []any{"a"}, trigger: nil},
+		{name: "a page stall reaches the beat as its workspace page's", operation: "page.stall",
+			want: []observedStall{{document: stallbeat.Document{Kind: stallbeat.KindPage, Name: string(testWorkspaceID)}, at: at, blockedMS: 640}}},
+		{name: "any other page record does not", operation: "page.ready"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+
+			// Act
+			if _, err := h.Client.ClientLog(context.Background(), workspaceRecord(t, tt.operation, stamp, map[string]any{"blocked_ms": 640})); err != nil {
+				t.Fatalf("ClientLog: %v", err)
+			}
+
+			// Assert
+			got := h.StallBeat.stalls()
+			if len(got) != len(tt.want) || (len(got) == 1 && (got[0].document != tt.want[0].document || !got[0].at.Equal(tt.want[0].at) || got[0].blockedMS != tt.want[0].blockedMS)) {
+				t.Fatalf("observed %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestClientLogRecordsAnUnreadablePageStallAndObservesNothing(t *testing.T) {
+	tests := []struct {
+		name      string
+		timestamp string
+		ctx       map[string]any
+	}{
+		{name: "a stall with no readable moment", timestamp: "not a time", ctx: map[string]any{"blocked_ms": 300}},
+		{name: "a stall with no blocked duration", timestamp: "2026-12-14T12:00:09.250000-05:00", ctx: map[string]any{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			log := dlog.NewTestLogger()
 			h := newHarness(t, func(deps *Deps) { deps.Log = &fakeSurfaces{global: log, workspace: log} })
-			attachHost(t, h)
-			ctx := map[string]any{
-				"webhost_document": "host", "pages": 1, "host": map[string]any{"dom_nodes": 1, "feed_rows": 0},
-				"frames": tt.frames,
-			}
-			switch {
-			case tt.noConn:
-			case tt.conn != nil:
-				ctx["connection_id"] = *tt.conn
-			default:
-				ctx["connection_id"] = hostConn
-			}
-			if tt.trigger != nil {
-				ctx["trigger"] = tt.trigger
-			}
 
 			// Act
-			if _, err := h.Client.ClientLog(context.Background(), webhostRecord(t, "webhost.census", censusStamp, ctx)); err != nil {
+			if _, err := h.Client.ClientLog(context.Background(), workspaceRecord(t, "page.stall", tt.timestamp, tt.ctx)); err != nil {
 				t.Fatalf("ClientLog: %v", err)
 			}
 
 			// Assert
-			if got := h.HeldPages.Snapshot(); len(got) != 0 {
-				t.Fatalf("held pages = %v, want none", got)
+			if got := h.StallBeat.stalls(); len(got) != 0 {
+				t.Fatalf("observed %+v, want nothing", got)
 			}
-			rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.server.census_unreadable"})
+			rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.server.page_stall_unreadable"})
 			if !ok || rec.Context["cause"] == nil {
 				t.Fatalf("records = %+v, want an error naming the cause", log.Records())
 			}
@@ -452,74 +339,62 @@ func TestAHostCensusWhoseFramesCannotBeReadIsRecordedAndSetsNothing(t *testing.T
 	}
 }
 
-func TestADisagreementThatStandsIsRecordedOnceAtWarnWithBothSets(t *testing.T) {
-	// Arrange
-	log := dlog.NewTestLogger()
-	h := newHarness(t, func(deps *Deps) { deps.Log = &fakeSurfaces{global: log, workspace: log} })
-	attachHost(t, h)
-	h.HeldPages.Held("a", pageheld.LoadShown)
-	h.HeldPages.Held("gone", pageheld.LoadSlot)
-	tick := func() {
-		if _, err := h.Client.ClientLog(context.Background(), hostCensus(t, []any{"a"}, "tick")); err != nil {
-			t.Fatalf("ClientLog: %v", err)
-		}
+// openPageView opens a workspace page view's stream for WS and reads its
+// attachment latch, so the held-page table counts the view.
+func openPageView(t *testing.T, h *harness, ctx context.Context, page string, ws *workspacev1.WorkspaceRef) *connect.ServerStreamForClient[agentreplv1.WatchPageResponse] {
+	t.Helper()
+	stream, err := h.Client.WatchPage(ctx, connect.NewRequest(&agentreplv1.WatchPageRequest{
+		Page: page, Document: &agentreplv1.WatchPageRequest_WorkspacePage{WorkspacePage: &agentreplv1.WorkspacePageDocument{Workspace: ws}},
+	}))
+	if err != nil {
+		t.Fatalf("open the page view's stream: %v", err)
 	}
-
-	// Act
-	tick()
-	tick()
-	tick()
-
-	// Assert
-	var warns []dlog.Record
-	for _, rec := range log.Records() {
-		if rec.Level == "warn" && rec.Operation == "daemon.server.host_frames" {
-			warns = append(warns, rec)
-		}
+	if !stream.Receive() || stream.Msg().GetAttached() == nil {
+		t.Fatalf("the page view's stream did not attach: %v", stream.Err())
 	}
-	if len(warns) != 1 {
-		t.Fatalf("warns = %+v, want one for the one standing cause", warns)
-	}
-	c := warns[0].Context
-	if c["cause"] != "emacs_only" || !sameNames(c["workspaces"], "gone") || !sameNames(c["host_frames"], "a") ||
-		!sameNames(c["emacs_pages"], "a", "gone") {
-		t.Fatalf("warn context = %+v, want the cause, the workspaces and both sets", c)
-	}
+	return stream
 }
 
-func TestADisagreementThatClearsIsRecordedAtInfo(t *testing.T) {
+func TestAPageViewsStreamCountsItsPageHeldWhileItStands(t *testing.T) {
 	// Arrange
-	log := dlog.NewTestLogger()
-	h := newHarness(t, func(deps *Deps) { deps.Log = &fakeSurfaces{global: log, workspace: log} })
-	attachHost(t, h)
-	for range 2 {
-		if _, err := h.Client.ClientLog(context.Background(), hostCensus(t, []any{"a"}, "tick")); err != nil {
-			t.Fatalf("ClientLog: %v", err)
-		}
+	h := newHarness(t)
+	ctx, cancel := context.WithTimeout(context.Background(), openBound)
+	defer cancel()
+	stream := openPageView(t, h, ctx, "page-1", ref())
+	if got := h.HeldPages.Snapshot(); len(got) != 1 || got[testWorkspaceID] != pageheld.LoadUnreported {
+		t.Fatalf("held pages = %v, want the view counted, unreported", got)
 	}
 
-	// Act
-	if _, err := h.Client.ClientLog(context.Background(), hostCensus(t, []any{}, "tick")); err != nil {
-		t.Fatalf("ClientLog: %v", err)
+	// Act: a planned end of the stream. Its handler releases the view before
+	// it returns, and the client reads the end only once it has returned.
+	h.Server.(*server).EndPageStreams()
+	if _, err := pageFramesToEnd(stream); err != nil {
+		t.Fatalf("read the page view's stream to its end: %v", err)
 	}
 
 	// Assert
-	rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "info", Operation: "daemon.server.host_frames"})
-	if !ok || rec.Context["cause"] != "host_only" {
-		t.Fatalf("records = %+v, want an info record of host_only clearing", log.Records())
+	if got := h.HeldPages.Snapshot(); len(got) != 0 {
+		t.Fatalf("held pages = %v, want none once the view's stream ended", got)
 	}
 }
 
-// sameNames reports whether V, a record's list of workspaces, is exactly WANT.
-func sameNames(v any, want ...string) bool {
-	got, ok := v.([]string)
-	if !ok || len(got) != len(want) {
-		return false
+func TestAPageViewNamingNoWorkspaceIsRefused(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+
+	// Act
+	stream, err := h.Client.WatchPage(context.Background(), connect.NewRequest(&agentreplv1.WatchPageRequest{
+		Page: "page-1", Document: &agentreplv1.WatchPageRequest_WorkspacePage{WorkspacePage: &agentreplv1.WorkspacePageDocument{}},
+	}))
+	if err == nil && stream.Receive() {
+		t.Fatal("a page view naming no workspace attached")
 	}
-	for i := range got {
-		if got[i] != want[i] {
-			return false
-		}
+
+	// Assert
+	if err == nil {
+		err = stream.Err()
 	}
-	return true
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("err = %v, want InvalidArgument", err)
+	}
 }

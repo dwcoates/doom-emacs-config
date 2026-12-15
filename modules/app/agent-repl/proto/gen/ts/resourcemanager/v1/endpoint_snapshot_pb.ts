@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file resourcemanager/v1/endpoint_snapshot.proto.
  */
 export const file_resourcemanager_v1_endpoint_snapshot: GenFile = /*@__PURE__*/
-  fileDesc("CipyZXNvdXJjZW1hbmFnZXIvdjEvZW5kcG9pbnRfc25hcHNob3QucHJvdG8SEnJlc291cmNlbWFuYWdlci52MSIRCg9TbmFwc2hvdFJlcXVlc3QiwwEKEFNuYXBzaG90UmVzcG9uc2USGQoRcHJvY2Vzc2VzX3NhbXBsZWQYASABKAgSGAoQcHJvY2Vzc2VzX2ZhaWxlZBgCIAEoCRI2Cgpmb290cHJpbnRzGAMgAygLMiIucmVzb3VyY2VtYW5hZ2VyLnYxLkdyb3VwRm9vdHByaW50EhMKC3dlYl9zYW1wbGVkGAQgASgIEi0KA3dlYhgFIAEoCzIgLnJlc291cmNlbWFuYWdlci52MS5XZWJGb290cHJpbnQiQwoOR3JvdXBGb290cHJpbnQSDwoHcHJvY2VzcxgBIAEoCRIRCgl3b3Jrc3BhY2UYAiABKAkSDQoFYnl0ZXMYAyABKAQiUAoMV2ViRm9vdHByaW50EhYKDmF0X3VuaXhfbWljcm9zGAEgASgDEhEKCXByb2Nlc3NlcxgCIAEoAxIVCg1sYXJnZXN0X2J5dGVzGAMgASgDQjZaNGFnZW50cmVwbC9wcm90by9yZXNvdXJjZW1hbmFnZXIvdjE7cmVzb3VyY2VtYW5hZ2VydjFiBnByb3RvMw");
+  fileDesc("CipyZXNvdXJjZW1hbmFnZXIvdjEvZW5kcG9pbnRfc25hcHNob3QucHJvdG8SEnJlc291cmNlbWFuYWdlci52MSIRCg9TbmFwc2hvdFJlcXVlc3QiwwEKEFNuYXBzaG90UmVzcG9uc2USGQoRcHJvY2Vzc2VzX3NhbXBsZWQYASABKAgSGAoQcHJvY2Vzc2VzX2ZhaWxlZBgCIAEoCRI2Cgpmb290cHJpbnRzGAMgAygLMiIucmVzb3VyY2VtYW5hZ2VyLnYxLkdyb3VwRm9vdHByaW50EhMKC3dlYl9zYW1wbGVkGAQgASgIEi0KA3dlYhgFIAEoCzIgLnJlc291cmNlbWFuYWdlci52MS5XZWJGb290cHJpbnQiQwoOR3JvdXBGb290cHJpbnQSDwoHcHJvY2VzcxgBIAEoCRIRCgl3b3Jrc3BhY2UYAiABKAkSDQoFYnl0ZXMYAyABKAQilQEKDFdlYkZvb3RwcmludBIWCg5hdF91bml4X21pY3JvcxgBIAEoAxIRCglwcm9jZXNzZXMYAiABKAMSFQoNbGFyZ2VzdF9ieXRlcxgDIAEoAxJDChJwcm9jZXNzX2Zvb3RwcmludHMYBCADKAsyJy5yZXNvdXJjZW1hbmFnZXIudjEuV2ViRm9vdHByaW50UHJvY2VzcyIxChNXZWJGb290cHJpbnRQcm9jZXNzEgsKA3BpZBgBIAEoDRINCgVieXRlcxgCIAEoA0I2WjRhZ2VudHJlcGwvcHJvdG8vcmVzb3VyY2VtYW5hZ2VyL3YxO3Jlc291cmNlbWFuYWdlcnYxYgZwcm90bzM");
 
 /**
  * @generated from message resourcemanager.v1.SnapshotRequest
@@ -136,6 +136,16 @@ export type WebFootprint = Message<"resourcemanager.v1.WebFootprint"> & {
    * @generated from field: int64 largest_bytes = 3;
    */
   largestBytes: bigint;
+
+  /**
+   * Every web content process the sample read, largest first. Each workspace
+   * page runs in a web content process of its own, so the daemon joins these
+   * with the page processes Emacs reports (agentrepl.v1.PageWebProcess) to
+   * state each beating page's own footprint, never only the largest's.
+   *
+   * @generated from field: repeated resourcemanager.v1.WebFootprintProcess process_footprints = 4;
+   */
+  processFootprints: WebFootprintProcess[];
 };
 
 /**
@@ -144,4 +154,32 @@ export type WebFootprint = Message<"resourcemanager.v1.WebFootprint"> & {
  */
 export const WebFootprintSchema: GenMessage<WebFootprint> = /*@__PURE__*/
   messageDesc(file_resourcemanager_v1_endpoint_snapshot, 3);
+
+/**
+ * One web content process's footprint in a web-content sample.
+ *
+ * @generated from message resourcemanager.v1.WebFootprintProcess
+ */
+export type WebFootprintProcess = Message<"resourcemanager.v1.WebFootprintProcess"> & {
+  /**
+   * The process id.
+   *
+   * @generated from field: uint32 pid = 1;
+   */
+  pid: number;
+
+  /**
+   * Its physical footprint in bytes (macOS phys_footprint).
+   *
+   * @generated from field: int64 bytes = 2;
+   */
+  bytes: bigint;
+};
+
+/**
+ * Describes the message resourcemanager.v1.WebFootprintProcess.
+ * Use `create(WebFootprintProcessSchema)` to create a new message.
+ */
+export const WebFootprintProcessSchema: GenMessage<WebFootprintProcess> = /*@__PURE__*/
+  messageDesc(file_resourcemanager_v1_endpoint_snapshot, 4);
 
