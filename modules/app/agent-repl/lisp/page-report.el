@@ -6,8 +6,8 @@
 ;; reason, so the daemon's page metrics (agentrepl_pages_loaded and its
 ;; counters) and the sidebar's loaded-page count know why each page was
 ;; loaded, not only what visibility makes eligible.  Which pages are held
-;; is the web host's own report (its census's frames): this editor's table
-;; is what it asked the host to hold, and the daemon records any
+;; is the daemon's own count of the page views that registered with it:
+;; this editor's table is what it holds, and the daemon records any
 ;; disagreement between the two that stands.
 ;;
 ;; THE DAEMON HOLDS THE STATE ONLY WHILE THE WORKSPACE'S HOST STREAM STANDS, so
@@ -23,6 +23,14 @@
 ;; restatement on any host stream, the successor's after a handover
 ;; included, reads the reason the page was loaded for, and no page is held
 ;; without one.
+;;
+;; EACH HELD PAGE NAMES ITS WEB CONTENT PROCESS.  Every loaded page is a web
+;; view of its own (webhost.el), in a WebKit process of its own, and a
+;; loaded or held report carries that process's pid once the view has one
+;; (`agent-repl-webhost-page-pid'), so the daemon names each process's page
+;; in its footprint and stall records.  A view's first process, and a reload
+;; or a crash relaunch onto another, are each restated with the new pid
+;; (`agent-repl--webhost-note-process').
 ;;
 ;; FIRE AND FORGET: a report that does not land is recorded by
 ;; `agent-repl-host--send-subject-verb' and changes nothing here; the next
@@ -49,6 +57,7 @@
 (declare-function agent-repl-webhost-has-page-p "webhost" (ws))
 (declare-function agent-repl-webhost-page-reason "webhost" (ws))
 (declare-function agent-repl-webhost-page-deferred-p "webhost" (ws))
+(declare-function agent-repl-webhost-page-pid "webhost" (ws))
 
 (defconst agent-repl-page-report-load-reasons
   '(shown allocated slot load-requested ungated)
@@ -74,12 +83,14 @@ load's.")
   "Each workspace's reports not yet answered, by its daemon id, the one in
 flight first (`agent-repl-serial-queue-send').")
 
-(defun agent-repl-page-report--send (ws arm reason)
+(defun agent-repl-page-report--send (ws arm reason &optional pid)
   "Send WS's page report ARM with REASON (a symbol, or nil for `:not-held'),
-once every earlier report of WS's daemon id has been answered.
+once every earlier report of WS's daemon id has been answered.  PID, the
+page view's web content process, rides a `:loaded' or `:held' report.
 A workspace with no daemon ref yet is sent at once, which skips it
 \(`agent-repl-host--send-subject-verb')."
-  (let ((report (list :arm arm :value (and reason (agent-repl-page-report--keyword reason))))
+  (let ((report (append (list :arm arm :value (and reason (agent-repl-page-report--keyword reason)))
+                        (and pid (list :pid pid))))
         (id (plist-get (agent-repl-host-ref ws) :id)))
     (if (null id)
         (agent-repl-page-report--call ws report #'ignore)
@@ -105,7 +116,7 @@ before the page is held or anything is sent."
 (defun agent-repl-page-report-loaded (ws why)
   "Tell the daemon WS's page was just loaded, for WHY."
   (agent-repl-page-report-check-load-reason ws why)
-  (agent-repl-page-report--send ws :loaded why))
+  (agent-repl-page-report--send ws :loaded why (agent-repl-webhost-page-pid ws)))
 
 (defun agent-repl-page-report-unloaded (ws why)
   "Tell the daemon WS's page was just dropped, for WHY."
@@ -119,18 +130,19 @@ before the page is held or anything is sent."
 Called on every subscribe of WS's host stream, and when a host reload
 defers WS's page or hands it over (`agent-repl--webhost-restate-page').
 The reason is the one the page holds (`agent-repl-webhost-page-reason').
-A DEFERRED PAGE IS RESTATED NOT HELD: a reload kept it held here without
-handing it to the host, which holds no frame for it until it is shown
-\(`agent-repl-webhost-page-deferred-p'), and the daemon's view follows
-the host's frames (2026-11-27: every handover restated a dozen deferred
-pages held, against a census of a few frames).  A page held with no
-reason breaks the one-load-path invariant: it is recorded at ERROR and
-nothing is restated, so the daemon counts no page it cannot explain."
+A DEFERRED PAGE IS RESTATED NOT HELD: a reload kept it held here with no
+view until it is shown (`agent-repl-webhost-page-deferred-p'), and the
+daemon's view follows the page views (2026-11-27: every handover restated
+a dozen deferred pages held, against a census of a few frames).  A page
+held with no reason breaks the one-load-path invariant: it is recorded at
+ERROR and nothing is restated, so the daemon counts no page it cannot
+explain.  A held page names its view's process when it has one."
   (let ((held (and (agent-repl-webhost-has-page-p ws)
                    (not (agent-repl-webhost-page-deferred-p ws))))
         (why (agent-repl-webhost-page-reason ws)))
     (cond
-     ((and held why) (agent-repl-page-report--send ws :held why))
+     ((and held why)
+      (agent-repl-page-report--send ws :held why (agent-repl-webhost-page-pid ws)))
      (held
       (agent-repl--error ws "elisp.page-report.held-without-reason ws={ws}" :ws ws))
      (t

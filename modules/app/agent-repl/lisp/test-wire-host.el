@@ -2950,6 +2950,32 @@ for its keys and its decode, through the shared helper."
                     agent-repl-wire-decode-watch-daemon-response))
                  '("HostGate" "OpenTabsOpenedRefused" "OpenTabsResponse" "WatchDaemonResponse"))))
 
+;;;; ---- ReportPageState: the page view's process ----
+
+(ert-deftest agent-repl-test-wire-host-page-state-loaded-carries-its-web-process ()
+  "A loaded report with a pid carries it as the arm's webProcess."
+  (should (equal (agent-repl-test-wire-host--quiet
+                   (json-serialize
+                    (agent-repl-wire-encode-report-page-state-request
+                     '(:workspace (:id "ws-7" :dir "/w/fix") :report (:arm :loaded :value :shown :pid 4242)))))
+                 "{\"workspace\":{\"id\":\"ws-7\",\"dir\":\"/w/fix\"},\"loaded\":{\"reason\":{\"shown\":{}},\"webProcess\":{\"pid\":4242}}}")))
+
+(ert-deftest agent-repl-test-wire-host-page-state-held-carries-its-web-process ()
+  "A held report with a pid carries it as the arm's webProcess."
+  (should (equal (agent-repl-test-wire-host--quiet
+                   (json-serialize
+                    (agent-repl-wire-encode-report-page-state-request
+                     '(:workspace (:id "ws-7" :dir "/w/fix") :report (:arm :held :value :slot :pid 7)))))
+                 "{\"workspace\":{\"id\":\"ws-7\",\"dir\":\"/w/fix\"},\"held\":{\"reason\":{\"slot\":{}},\"webProcess\":{\"pid\":7}}}")))
+
+(ert-deftest agent-repl-test-wire-host-page-web-process-refuses-a-pid-that-is-none ()
+  "A pid that is not a positive integer is a breach before send."
+  (should (equal (agent-repl-test-wire-host--quiet
+                   (condition-case err
+                       (progn (agent-repl-wire-encode-page-web-process 0) nil)
+                     (agent-repl-wire-error (cdr err))))
+                 '("PageWebProcess" pid "expected a positive integer, got 0"))))
+
 (provide 'test-wire-host)
 
 ;;; test-wire-host.el ends here
