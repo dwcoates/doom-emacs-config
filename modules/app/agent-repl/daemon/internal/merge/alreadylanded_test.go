@@ -15,23 +15,37 @@ import (
 // branch's work already on the target.
 const theDeclaration = "master carries this fix as 774e33bd4b"
 
-// resolvedEntry stands a resolved rebase on the harness's workspace's queue
-// entry, as the conflict resolution's prompt records it, and answers the
-// queue it stands on.
-func resolvedEntry(t *testing.T, h *harness) wsm.RepoKey {
+// theWorkspacesQueue answers the queue the harness's workspace's entry stands
+// on.
+func theWorkspacesQueue(t *testing.T, h *harness) wsm.RepoKey {
 	t.Helper()
 	h.db.mu.Lock()
 	defer h.db.mu.Unlock()
 	for repo, entries := range h.db.queues {
-		for i, entry := range entries {
+		for _, entry := range entries {
 			if entry.Workspace == theWorkspace {
-				h.db.queues[repo][i].Resolved = &wsm.ResolvedRebase{Tip: "tip-sha", BranchHead: "head-sha", Turn: "turn-resolve"}
 				return repo
 			}
 		}
 	}
 	t.Fatal("the harness's workspace has no queue entry")
 	return ""
+}
+
+// resolvedEntry stands a resolved rebase on the harness's workspace's queue
+// entry, as the conflict resolution's prompt records it, and answers the
+// queue it stands on.
+func resolvedEntry(t *testing.T, h *harness) wsm.RepoKey {
+	t.Helper()
+	repo := theWorkspacesQueue(t, h)
+	h.db.mu.Lock()
+	defer h.db.mu.Unlock()
+	for i, entry := range h.db.queues[repo] {
+		if entry.Workspace == theWorkspace {
+			h.db.queues[repo][i].Resolved = &wsm.ResolvedRebase{Tip: "tip-sha", BranchHead: "head-sha", Turn: "turn-resolve"}
+		}
+	}
+	return repo
 }
 
 // declarationOf answers the declaration the harness's workspace's queue entry

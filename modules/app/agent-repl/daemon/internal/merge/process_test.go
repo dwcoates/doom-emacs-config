@@ -3055,17 +3055,7 @@ func declaresOnResolution(t *testing.T, h *harness) {
 		if sub.Origin != conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_CONFLICT_REPAIR {
 			return
 		}
-		h.db.mu.Lock()
-		var repo wsm.RepoKey
-		for key, entries := range h.db.queues {
-			for _, entry := range entries {
-				if entry.Workspace == theWorkspace {
-					repo = key
-				}
-			}
-		}
-		h.db.mu.Unlock()
-		if err := h.db.DeclareAlreadyLanded(context.Background(), repo, theWorkspace, theDeclaration); err != nil {
+		if err := h.db.DeclareAlreadyLanded(context.Background(), theWorkspacesQueue(t, h), theWorkspace, theDeclaration); err != nil {
 			t.Errorf("DeclareAlreadyLanded: %v", err)
 		}
 	}
