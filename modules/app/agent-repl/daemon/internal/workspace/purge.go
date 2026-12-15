@@ -303,21 +303,33 @@ func (v *verbs) undoCreation(ctx context.Context, log dlog.Logger, record wsm.Wo
 // that failed is recorded at ERROR once and not tried again until the next
 // daemon, so a failure never repeats on every pass.
 //
+// IT PURGES ONLY ONCE THE STATE HANDLE WRITES. A handover's successor runs
+// its background loops from the moment it serves in joining mode, while its
+// state handle is still read-only (wsm.DB.Promoted), and a purge begins by
+// writing the owed mark (OwePurge). On 2026-12-14 the first pass ran in that
+// window: every mark was refused (`wsm: handle is read-only`), and three due
+// purges were recorded as failures for the daemon's life. The first pass
+// waits on the promotion latch, so no purge is ever asked of a read-only
+// handle.
+//
 // It implements wsedges.Observer; only Finished wakes it.
 type Purger struct {
-	pass func(ctx context.Context, now time.Time, skip func(ids.WorkspaceID) bool) (PurgePass, []PurgeFailure, error)
-	now  func() time.Time
-	log  dlog.Logger
-	wake chan struct{}
+	pass     func(ctx context.Context, now time.Time, skip func(ids.WorkspaceID) bool) (PurgePass, []PurgeFailure, error)
+	promoted <-chan struct{}
+	now      func() time.Time
+	log      dlog.Logger
+	wake     chan struct{}
 
 	mu     sync.Mutex
 	failed map[ids.WorkspaceID]bool
 }
 
 // NewPurger builds the purger over PASS, the verbs' PurgeDue, read against
-// NOW.
-func NewPurger(pass func(ctx context.Context, now time.Time, skip func(ids.WorkspaceID) bool) (PurgePass, []PurgeFailure, error), now func() time.Time, log dlog.Logger) *Purger {
-	return &Purger{pass: pass, now: now, log: log, wake: make(chan struct{}, 1), failed: map[ids.WorkspaceID]bool{}}
+// NOW. PROMOTED is the state handle's promotion latch (wsm.DB.Promoted):
+// closed from the start for a handle that writes, and by the handover's
+// promotion for a joining successor's; no pass runs before it closes.
+func NewPurger(pass func(ctx context.Context, now time.Time, skip func(ids.WorkspaceID) bool) (PurgePass, []PurgeFailure, error), promoted <-chan struct{}, now func() time.Time, log dlog.Logger) *Purger {
+	return &Purger{pass: pass, promoted: promoted, now: now, log: log, wake: make(chan struct{}, 1), failed: map[ids.WorkspaceID]bool{}}
 }
 
 // Wake has the purger read the registry again at once.
@@ -336,8 +348,19 @@ func (p *Purger) skip(ws ids.WorkspaceID) bool {
 }
 
 // Run purges what is due, then sleeps until the next finished workspace is
-// due or a finish wakes it, until ctx ends.
+// due or a finish wakes it, until ctx ends. Nothing is purged before the
+// state handle writes: the first pass waits on the promotion latch.
 func (p *Purger) Run(ctx context.Context) {
+	select {
+	case <-p.promoted:
+	default:
+		p.log.Info(opPurge, "the purger waits for this daemon's state handle to write; a joining successor purges nothing", nil)
+		select {
+		case <-ctx.Done():
+			return
+		case <-p.promoted:
+		}
+	}
 	for {
 		next := p.once(ctx)
 		var timer <-chan time.Time

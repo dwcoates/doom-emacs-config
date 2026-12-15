@@ -486,7 +486,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// A FINISHED WORKSPACE IS PURGED three days after its finish, by a purger
 	// that sleeps until the next one is due and that a finish wakes
 	// (workspace.Purger).
-	purger := workspace.NewPurger(verbsRef.purgeDue, time.Now, log)
+	purger := workspace.NewPurger(verbsRef.purgeDue, p.DB.Promoted(), time.Now, log)
 	bypassTurnEnds := workspace.NewBypassTurnEnds(verbsRef.letQueueThroughAfterBypassTurn, log)
 	// A CREATE HELD FOR ITS REQUESTER'S TURN resumes on these latches, which
 	// only the turn-end and close edges release.
