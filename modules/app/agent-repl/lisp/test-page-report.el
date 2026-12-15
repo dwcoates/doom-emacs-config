@@ -49,10 +49,12 @@
            (agent-repl-test-pr--answers nil))
        (cl-letf (((symbol-function 'agent-repl-host-ref)
                   (lambda (ws) (and (not (equal ws "unreffed")) (list :id (concat "id-" ws)))))
+                 ((symbol-function 'agent-repl-editor-instance) (lambda () "emacs-1"))
                  ((symbol-function 'agent-repl-host--send-subject-verb)
                   (lambda (ws op rpc on-success on-not-sent &optional extra)
                     (should (equal op "page-state"))
                     (should (eq rpc #'agent-repl-rpc-report-page-state))
+                    (should (equal (plist-get extra :editor) "emacs-1"))
                     (push (list ws (plist-get extra :report)) agent-repl-test-pr--sent)
                     (setq agent-repl-test-pr--answers
                           (append agent-repl-test-pr--answers (list (cons on-success on-not-sent))))))

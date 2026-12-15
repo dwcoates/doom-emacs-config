@@ -17,15 +17,25 @@
 // are compared every TickEvery (Run) so a disagreement that stands is
 // recorded.
 //
+// BOTH PARTIES ARE KEYED BY THE EDITOR THAT HOLDS THE PAGE (Page). Several
+// editors can link to one daemon, each with web views of its own, and each
+// report and each page document names its editor
+// (agentrepl.v1.EditorInstance). So one editor's report can never set or
+// forget another editor's page: a second Emacs restating that it holds no
+// page of a workspace leaves the first Emacs's page of it standing
+// (2026-12-15 20:10:51, cause=view_only, when they were keyed by workspace
+// alone). The answers (Snapshot, Reported, Processes, ProcessOf) are by
+// workspace, across every editor.
+//
 // EACH PAGE VIEW'S PROCESS stands with Emacs's report of the page (Processes):
 // the Resource Manager's footprint records and the stall beat name the page
 // each web content process holds from it.
 //
-// THE STATE IS SCOPED TO THE WORKSPACE'S HOST STREAM: the server forgets a
-// workspace's page when its last WatchHostWorkspace stream ends (Forget), so
-// an editor that exits or a workspace handed to a successor leaves no page
-// counted that no web view holds. Emacs restates what it holds on every host
-// subscribe.
+// THE STATE IS SCOPED TO THE EDITOR'S HOST STREAM: the server forgets an
+// editor's page of a workspace when that editor's last WatchHostWorkspace
+// stream of it ends (Forget), so an editor that exits or a workspace handed
+// to a successor leaves no page counted that no web view holds. Emacs
+// restates what it holds on every host subscribe.
 package pageheld
 
 import (
@@ -33,6 +43,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -110,6 +121,39 @@ func ProcessOf(pid int) Process {
 // NoProcess is a page view whose process Emacs has not reported.
 var NoProcess = Process{}
 
+// Editor is the editor process a page report or a page document names
+// (agentrepl.v1.EditorInstance.value).
+type Editor string
+
+// UnnamedEditor is the editor of a client built before requests named their
+// editor. An old Emacs and the page documents it loaded both name it, so they
+// still agree with each other while a deploy rolls out.
+const UnnamedEditor Editor = ""
+
+// Page is one editor's page of one workspace: what each party reports, and
+// what the two are compared by.
+type Page struct {
+	Editor    Editor
+	Workspace ids.WorkspaceID
+}
+
+// String names the page in a record: its workspace, and its editor when the
+// editor is named.
+func (p Page) String() string {
+	if p.Editor == UnnamedEditor {
+		return string(p.Workspace)
+	}
+	return string(p.Workspace) + "@" + string(p.Editor)
+}
+
+// comparePages orders pages by workspace, then editor.
+func comparePages(a, b Page) int {
+	if a.Workspace != b.Workspace {
+		return strings.Compare(string(a.Workspace), string(b.Workspace))
+	}
+	return strings.Compare(string(a.Editor), string(b.Editor))
+}
+
 // held is Emacs's report of one page.
 type held struct {
 	reason  LoadReason
@@ -130,17 +174,18 @@ type Table struct {
 	telemetry Telemetry
 	log       dlog.Logger
 	mu        sync.Mutex
-	// held is Emacs's report: the pages it holds, why, and in which process.
-	held map[ids.WorkspaceID]held
-	// views counts the standing page streams of each workspace's page view,
-	// and viewOf names the workspace of each page stream by its page id.
-	views  map[ids.WorkspaceID]int
-	viewOf map[string]ids.WorkspaceID
-	// emacsChanged holds every workspace Emacs reported on since the last
+	// held is each editor's report: the pages it holds, why, and in which
+	// process.
+	held map[Page]held
+	// views counts the standing page streams of each page, and viewOf names
+	// the page of each stream by its stream id.
+	views  map[Page]int
+	viewOf map[string]Page
+	// emacsChanged holds every page an editor reported on since the last
 	// tick.
-	emacsChanged map[ids.WorkspaceID]struct{}
-	// pending is every disagreement the last tick found, by workspace.
-	pending map[ids.WorkspaceID]Cause
+	emacsChanged map[Page]struct{}
+	// pending is every disagreement the last tick found, by page.
+	pending map[Page]Cause
 	// standing is every cause recorded and not yet cleared.
 	standing map[Cause]bool
 }
@@ -158,106 +203,116 @@ func New(telemetry Telemetry, log dlog.Logger) *Table {
 	return &Table{
 		telemetry:    telemetry,
 		log:          log,
-		held:         map[ids.WorkspaceID]held{},
-		views:        map[ids.WorkspaceID]int{},
-		viewOf:       map[string]ids.WorkspaceID{},
-		emacsChanged: map[ids.WorkspaceID]struct{}{},
-		pending:      map[ids.WorkspaceID]Cause{},
+		held:         map[Page]held{},
+		views:        map[Page]int{},
+		viewOf:       map[string]Page{},
+		emacsChanged: map[Page]struct{}{},
+		pending:      map[Page]Cause{},
 		standing:     map[Cause]bool{},
 	}
 }
 
-// Loaded records WS's page just loaded for REASON in PROCESS, and counts the
-// load.
-func (t *Table) Loaded(ws ids.WorkspaceID, reason LoadReason, process Process) {
-	t.set(ws, reason, process)
+// Loaded records PAGE just loaded for REASON in PROCESS, and counts the load.
+func (t *Table) Loaded(page Page, reason LoadReason, process Process) {
+	t.set(page, reason, process)
 	t.telemetry.CountPageLoad(reason)
 }
 
-// Unloaded records WS's page just dropped for REASON, and counts the unload.
-func (t *Table) Unloaded(ws ids.WorkspaceID, reason UnloadReason) {
-	t.Forget(ws)
+// Unloaded records PAGE just dropped for REASON, and counts the unload.
+func (t *Table) Unloaded(page Page, reason UnloadReason) {
+	t.Forget(page)
 	t.telemetry.CountPageUnload(reason)
 }
 
-// Held records Emacs's restatement that it holds WS's page, loaded for
-// REASON, in PROCESS. Nothing is counted.
-func (t *Table) Held(ws ids.WorkspaceID, reason LoadReason, process Process) {
-	t.set(ws, reason, process)
+// Held records an editor's restatement that it holds PAGE, loaded for REASON,
+// in PROCESS. Nothing is counted.
+func (t *Table) Held(page Page, reason LoadReason, process Process) {
+	t.set(page, reason, process)
 }
 
-// Forget records that no page of WS is held: Emacs's restatement that it
-// holds none, or the workspace's last host stream ending. Nothing is counted.
-func (t *Table) Forget(ws ids.WorkspaceID) {
+// Forget records that the editor holds no PAGE: its restatement that it holds
+// none, or its last host stream of the workspace ending. Another editor's page
+// of the workspace is untouched. Nothing is counted.
+func (t *Table) Forget(page Page) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	delete(t.held, ws)
-	t.emacsChanged[ws] = struct{}{}
+	delete(t.held, page)
+	t.emacsChanged[page] = struct{}{}
 }
 
-func (t *Table) set(ws ids.WorkspaceID, reason LoadReason, process Process) {
+func (t *Table) set(page Page, reason LoadReason, process Process) {
 	if !validLoad(reason) {
-		panic(fmt.Sprintf("pageheld: a page of %s was loaded for %q, which LoadReasons does not hold", ws, reason))
+		panic(fmt.Sprintf("pageheld: page %s was loaded for %q, which LoadReasons does not hold", page, reason))
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.held[ws] = held{reason: reason, process: process}
-	t.emacsChanged[ws] = struct{}{}
+	t.held[page] = held{reason: reason, process: process}
+	t.emacsChanged[page] = struct{}{}
 }
 
-// Snapshot answers every page view that stands, labelled with the reason
-// Emacs gave for its load or LoadUnreported, by workspace: a copy.
+// Snapshot answers every workspace a page view of stands, labelled with the
+// reason its editor gave for the load or LoadUnreported, by workspace: a copy.
+// A workspace two editors each hold a view of is answered once, with a reason
+// any of them reported, the first by editor.
 func (t *Table) Snapshot() map[ids.WorkspaceID]LoadReason {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	out := make(map[ids.WorkspaceID]LoadReason, len(t.views))
-	for ws := range t.views {
-		h, reported := t.held[ws]
-		reason := h.reason
+	for _, page := range slices.SortedFunc(maps.Keys(t.views), comparePages) {
+		h, reported := t.held[page]
 		if !reported {
-			reason = LoadUnreported
+			if _, labelled := out[page.Workspace]; !labelled {
+				out[page.Workspace] = LoadUnreported
+			}
+			continue
 		}
-		out[ws] = reason
+		if r, labelled := out[page.Workspace]; !labelled || r == LoadUnreported {
+			out[page.Workspace] = h.reason
+		}
 	}
 	return out
 }
 
-// Reported answers every page Emacs reports held, with its load reason, by
-// workspace: a copy.
+// Reported answers every workspace an editor reports a page of held, with its
+// load reason, the first editor's when several do, by workspace: a copy.
 func (t *Table) Reported() map[ids.WorkspaceID]LoadReason {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	out := make(map[ids.WorkspaceID]LoadReason, len(t.held))
-	for ws, h := range t.held {
-		out[ws] = h.reason
-	}
-	return out
-}
-
-// Processes answers the workspace of every page whose view's process Emacs
-// reported, by pid: a copy.
-func (t *Table) Processes() map[int]ids.WorkspaceID {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	out := map[int]ids.WorkspaceID{}
-	for ws, h := range t.held {
-		if h.process.Known {
-			out[h.process.PID] = ws
+	for _, page := range slices.SortedFunc(maps.Keys(t.held), comparePages) {
+		if _, answered := out[page.Workspace]; !answered {
+			out[page.Workspace] = t.held[page].reason
 		}
 	}
 	return out
 }
 
-// ProcessOf answers the process of WS's page view, false when Emacs holds no
-// page of WS or has not reported its process.
+// Processes answers the workspace of every page whose view's process its
+// editor reported, by pid: a copy.
+func (t *Table) Processes() map[int]ids.WorkspaceID {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := map[int]ids.WorkspaceID{}
+	for page, h := range t.held {
+		if h.process.Known {
+			out[h.process.PID] = page.Workspace
+		}
+	}
+	return out
+}
+
+// ProcessOf answers the process of WS's page view, false when no editor holds
+// a page of WS or none has reported its process. When several editors report
+// one, it is the first editor's.
 func (t *Table) ProcessOf(ws ids.WorkspaceID) (int, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	h, ok := t.held[ws]
-	if !ok || !h.process.Known {
-		return 0, false
+	for _, page := range slices.SortedFunc(maps.Keys(t.held), comparePages) {
+		if h := t.held[page]; page.Workspace == ws && h.process.Known {
+			return h.process.PID, true
+		}
 	}
-	return h.process.PID, true
+	return 0, false
 }
 
 // Cause is which way a disagreement between the page views and Emacs's report
@@ -266,9 +321,9 @@ type Cause string
 
 // The causes of a disagreement.
 const (
-	// ViewOnly: a page view stands for a workspace Emacs reports no page of.
+	// ViewOnly: a page view stands that its editor reports no page of.
 	ViewOnly Cause = "view_only"
-	// EmacsOnly: Emacs reports a page held whose view has no stream here.
+	// EmacsOnly: an editor reports a page held whose view has no stream here.
 	EmacsOnly Cause = "emacs_only"
 )
 
@@ -278,12 +333,12 @@ var Causes = []Cause{ViewOnly, EmacsOnly}
 // Disagreement is one cause found standing, with what each party holds.
 type Disagreement struct {
 	Cause Cause
-	// Workspaces are the workspaces that disagree this way, sorted.
-	Workspaces []ids.WorkspaceID
-	// Views is every workspace whose page view stands, sorted.
-	Views []ids.WorkspaceID
-	// Emacs is every workspace Emacs reports a page held for, sorted.
-	Emacs []ids.WorkspaceID
+	// Pages are the pages that disagree this way, sorted.
+	Pages []Page
+	// Views is every page whose view stands, sorted.
+	Views []Page
+	// Emacs is every page an editor reports held, sorted.
+	Emacs []Page
 }
 
 // Check is what one tick settled: the causes that began standing and the
@@ -293,34 +348,34 @@ type Check struct {
 	Cleared []Cause
 }
 
-// ViewAttached records that the page stream PAGE of WS's page view stands:
-// the view is counted from now on.
-func (t *Table) ViewAttached(page string, ws ids.WorkspaceID) {
-	if page == "" || ws == "" {
-		panic(fmt.Sprintf("pageheld: a page view's stream names its page and its workspace, not %q and %q", page, ws))
+// ViewAttached records that the page stream STREAM of PAGE's view stands: the
+// view is counted from now on.
+func (t *Table) ViewAttached(stream string, page Page) {
+	if stream == "" || page.Workspace == "" {
+		panic(fmt.Sprintf("pageheld: a page view's stream names its stream and its workspace, not %q and %q", stream, page.Workspace))
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if _, standing := t.viewOf[page]; standing {
-		panic(fmt.Sprintf("pageheld: page stream %q attached twice", page))
+	if _, standing := t.viewOf[stream]; standing {
+		panic(fmt.Sprintf("pageheld: page stream %q attached twice", stream))
 	}
-	t.viewOf[page] = ws
-	t.views[ws]++
+	t.viewOf[stream] = page
+	t.views[page]++
 	t.settleLocked()
 }
 
-// ViewGone records that the page stream PAGE ended. When it was its
-// workspace's last, the view is counted no more.
-func (t *Table) ViewGone(page string) {
+// ViewGone records that the page stream STREAM ended. When it was its page's
+// last, the view is counted no more.
+func (t *Table) ViewGone(stream string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	ws, standing := t.viewOf[page]
+	page, standing := t.viewOf[stream]
 	if !standing {
-		panic(fmt.Sprintf("pageheld: page stream %q ended, and none stood", page))
+		panic(fmt.Sprintf("pageheld: page stream %q ended, and none stood", stream))
 	}
-	delete(t.viewOf, page)
-	if t.views[ws]--; t.views[ws] == 0 {
-		delete(t.views, ws)
+	delete(t.viewOf, stream)
+	if t.views[page]--; t.views[page] == 0 {
+		delete(t.views, page)
 	}
 	t.settleLocked()
 }
@@ -329,9 +384,9 @@ func (t *Table) ViewGone(page string) {
 // one that went away between ticks is never confirmed. The caller holds t.mu.
 func (t *Table) settleLocked() {
 	now := t.disagreementsLocked()
-	for ws, cause := range t.pending {
-		if now[ws] != cause {
-			delete(t.pending, ws)
+	for page, cause := range t.pending {
+		if now[page] != cause {
+			delete(t.pending, page)
 		}
 	}
 }
@@ -346,7 +401,7 @@ func (t *Table) Run(ctx context.Context, c clock.Clock) error {
 func (t *Table) record(check Check) {
 	for _, d := range check.Began {
 		t.log.Warn(op, "the page views that stand and the pages Emacs reports holding disagree; the count follows the views", dlog.Context{
-			"cause": string(d.Cause), "workspaces": names(d.Workspaces),
+			"cause": string(d.Cause), "pages": names(d.Pages),
 			"page_views": names(d.Views), "emacs_pages": names(d.Emacs),
 		})
 	}
@@ -362,7 +417,8 @@ func (t *Table) record(check Check) {
 // load or an unload in flight shows one party ahead of the other for the
 // moments a page takes to attach. A workspace counts as disagreeing when it
 // disagreed the same way at the previous tick, at this one and at every view
-// change between, and Emacs reported nothing of it since the previous tick.
+// change between, and its editor reported nothing of it since the previous
+// tick.
 //
 // Each cause begins once, while any of its workspaces stands, and clears once
 // no workspace disagrees that way.
@@ -370,22 +426,23 @@ func (t *Table) Tick() Check {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	now := t.disagreementsLocked()
-	confirmed := map[Cause][]ids.WorkspaceID{}
-	for ws, cause := range now {
-		_, changed := t.emacsChanged[ws]
-		if t.pending[ws] == cause && !changed {
-			confirmed[cause] = append(confirmed[cause], ws)
+	confirmed := map[Cause][]Page{}
+	for page, cause := range now {
+		_, changed := t.emacsChanged[page]
+		if t.pending[page] == cause && !changed {
+			confirmed[cause] = append(confirmed[cause], page)
 		}
 	}
 	t.pending = now
-	t.emacsChanged = map[ids.WorkspaceID]struct{}{}
+	t.emacsChanged = map[Page]struct{}{}
 
 	var check Check
 	for _, cause := range Causes {
-		if wss := confirmed[cause]; len(wss) > 0 && !t.standing[cause] {
+		if pages := confirmed[cause]; len(pages) > 0 && !t.standing[cause] {
 			t.standing[cause] = true
 			check.Began = append(check.Began, Disagreement{
-				Cause: cause, Workspaces: slices.Sorted(slices.Values(wss)), Views: slices.Sorted(maps.Keys(t.views)), Emacs: slices.Sorted(maps.Keys(t.held)),
+				Cause: cause, Pages: slices.SortedFunc(slices.Values(pages), comparePages),
+				Views: slices.SortedFunc(maps.Keys(t.views), comparePages), Emacs: slices.SortedFunc(maps.Keys(t.held), comparePages),
 			})
 		}
 		if t.standing[cause] && !holds(now, cause) {
@@ -396,24 +453,24 @@ func (t *Table) Tick() Check {
 	return check
 }
 
-// disagreementsLocked answers every workspace the two parties disagree on,
-// with which way. The caller holds t.mu.
-func (t *Table) disagreementsLocked() map[ids.WorkspaceID]Cause {
-	out := map[ids.WorkspaceID]Cause{}
-	for ws := range t.views {
-		if _, reported := t.held[ws]; !reported {
-			out[ws] = ViewOnly
+// disagreementsLocked answers every page the two parties disagree on, with
+// which way. The caller holds t.mu.
+func (t *Table) disagreementsLocked() map[Page]Cause {
+	out := map[Page]Cause{}
+	for page := range t.views {
+		if _, reported := t.held[page]; !reported {
+			out[page] = ViewOnly
 		}
 	}
-	for ws := range t.held {
-		if _, viewed := t.views[ws]; !viewed {
-			out[ws] = EmacsOnly
+	for page := range t.held {
+		if _, viewed := t.views[page]; !viewed {
+			out[page] = EmacsOnly
 		}
 	}
 	return out
 }
 
-func holds(m map[ids.WorkspaceID]Cause, cause Cause) bool {
+func holds(m map[Page]Cause, cause Cause) bool {
 	for _, c := range m {
 		if c == cause {
 			return true
@@ -431,11 +488,11 @@ func validLoad(r LoadReason) bool {
 	return false
 }
 
-// names answers WSS as strings, for a record's context.
-func names(wss []ids.WorkspaceID) []string {
-	out := make([]string, len(wss))
-	for i, ws := range wss {
-		out[i] = string(ws)
+// names answers PAGES as strings, for a record's context.
+func names(pages []Page) []string {
+	out := make([]string, len(pages))
+	for i, page := range pages {
+		out[i] = page.String()
 	}
 	return out
 }

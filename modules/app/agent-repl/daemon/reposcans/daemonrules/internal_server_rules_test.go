@@ -809,7 +809,8 @@ func TestEveryEndingStreamServesThroughServeThenEnd(t *testing.T) {
 
 // TestEveryHostStreamDialInTheseTestsGoesThroughTheHelpers pins the shared
 // shape: a test that opens the workspace's host stream and fails on a dial
-// error does it through dialHostStream, so a hand-rolled copy fails here.
+// error does it through dialHostStream (which dials through
+// dialEditorHostStream, the one site), so a hand-rolled copy fails here.
 func TestEveryHostStreamDialInTheseTestsGoesThroughTheHelpers(t *testing.T) {
 	sourcescan.InPackage(t, internalServerDir)
 	// Arrange.
@@ -817,7 +818,7 @@ func TestEveryHostStreamDialInTheseTestsGoesThroughTheHelpers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list the test files: %v", err)
 	}
-	handRolled := regexp.MustCompile(`h\.Client\.WatchHostWorkspace\(ctx,\s*connect\.NewRequest\(&agentreplv1\.WatchHostWorkspaceRequest\{\s*Workspace: ref\(\),?\s*\}\)\)\s*if \w+ != nil \{\s*t\.Fatalf`)
+	handRolled := regexp.MustCompile(`h\.Client\.WatchHostWorkspace\(ctx,\s*connect\.NewRequest\(&agentreplv1\.WatchHostWorkspaceRequest\{\s*Workspace: ref\(\),?\s*(?:Editor: \w+,?\s*)?\}\)\)\s*if \w+ != nil \{\s*t\.Fatalf`)
 
 	// Act.
 	counts := map[string]int{}
@@ -831,10 +832,10 @@ func TestEveryHostStreamDialInTheseTestsGoesThroughTheHelpers(t *testing.T) {
 		}
 	}
 
-	// Assert: dialHostStream's own body is the one site.
+	// Assert: dialEditorHostStream's own body is the one site.
 	want := map[string]int{"streams_test.go": 1}
 	if !maps.Equal(counts, want) {
-		t.Fatalf("hand-rolled host stream dials = %v, want only dialHostStream's own %v; use dialHostStream or openHostStream", counts, want)
+		t.Fatalf("hand-rolled host stream dials = %v, want only dialEditorHostStream's own %v; use dialHostStream or openHostStream", counts, want)
 	}
 }
 

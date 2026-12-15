@@ -1014,6 +1014,9 @@ func validateReportPageStateRequest(req *agentreplv1.ReportPageStateRequest) *co
 	if err := validateWorkspaceRef("workspace", req.GetWorkspace()); err != nil {
 		return err
 	}
+	if err := validateEditorInstance("editor", req.Editor); err != nil {
+		return err
+	}
 	switch report := req.GetReport().(type) {
 	case nil:
 		return invalid("report", "a report arm is required")
@@ -1039,6 +1042,16 @@ func validateReportPageStateRequest(req *agentreplv1.ReportPageStateRequest) *co
 		if report.Unloaded.GetReason() == nil {
 			return invalid("report.unloaded.reason", "an unload reason is required")
 		}
+	}
+	return nil
+}
+
+// validateEditorInstance is agentrepl.v1.EditorInstance's base function where
+// a request names its editor optionally: unset is an editor of a build before
+// the field, and a set one names its id.
+func validateEditorInstance(field string, editor *agentreplv1.EditorInstance) *connect.Error {
+	if editor != nil && editor.GetValue() == "" {
+		return invalid(field+".value", "a named editor's id is required")
 	}
 	return nil
 }

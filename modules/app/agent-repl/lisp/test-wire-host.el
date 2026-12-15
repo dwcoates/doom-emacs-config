@@ -304,8 +304,9 @@
     (should (equal (agent-repl-test-wire-host--quiet
                      (json-serialize
                       (agent-repl-wire-encode-report-page-state-request
-                       (list :workspace '(:id "ws-7" :dir "/w/fix") :report (car case)))))
-                   (concat "{\"workspace\":{\"id\":\"ws-7\",\"dir\":\"/w/fix\"}," (cdr case) "}")))))
+                       (list :workspace '(:id "ws-7" :dir "/w/fix") :report (car case) :editor "emacs-1"))))
+                   (concat "{\"workspace\":{\"id\":\"ws-7\",\"dir\":\"/w/fix\"}," (cdr case)
+                           ",\"editor\":{\"value\":\"emacs-1\"}}")))))
 
 (ert-deftest agent-repl-test-wire-host-page-state-request-refuses-an-unknown-reason ()
   "A reason the contract does not declare errors before send, never on the wire."
@@ -313,10 +314,22 @@
                    (condition-case err
                        (progn (agent-repl-wire-encode-report-page-state-request
                                '(:workspace (:id "ws-7" :dir "/w/fix")
-                                 :report (:arm :loaded :value :whim)))
+                                 :report (:arm :loaded :value :whim) :editor "emacs-1"))
                               nil)
                      (agent-repl-wire-error (cdr err))))
                  '("ReportPageStateLoadReason" reason "unknown reason"))))
+
+(ert-deftest agent-repl-test-wire-host-page-state-request-refuses-a-report-naming-no-editor ()
+  "A report that names no editor errors before send: the daemon keeps each
+editor's page apart, so a report with no editor sets nothing of this one."
+  (should (equal (agent-repl-test-wire-host--quiet
+                   (condition-case err
+                       (progn (agent-repl-wire-encode-report-page-state-request
+                               '(:workspace (:id "ws-7" :dir "/w/fix")
+                                 :report (:arm :not-held :value nil)))
+                              nil)
+                     (agent-repl-wire-error (cdr err))))
+                 '("ReportPageStateRequest" editor "required message field is absent"))))
 
 (ert-deftest agent-repl-test-wire-host-page-state-response-decodes-success ()
   "The success arm is the outcome."
@@ -444,8 +457,19 @@ A hand-rolled copy of either would drift from the shared shape and fail here."
   (should (equal (agent-repl-test-wire-host--quiet
                    (json-serialize
                     (agent-repl-wire-encode-watch-host-workspace-request
-                     '(:workspace (:id "ws-7" :dir "/w/fix")))))
-                 "{\"workspace\":{\"id\":\"ws-7\",\"dir\":\"/w/fix\"}}")))
+                     '(:workspace (:id "ws-7" :dir "/w/fix") :editor "emacs-1"))))
+                 "{\"workspace\":{\"id\":\"ws-7\",\"dir\":\"/w/fix\"},\"editor\":{\"value\":\"emacs-1\"}}")))
+
+(ert-deftest agent-repl-test-wire-host-watch-request-refuses-a-subscribe-naming-no-editor ()
+  "A host stream that names no editor errors before send: the daemon scopes
+this editor's page reports to this editor's own host streams."
+  (should (equal (agent-repl-test-wire-host--quiet
+                   (condition-case err
+                       (progn (agent-repl-wire-encode-watch-host-workspace-request
+                               '(:workspace (:id "ws-7" :dir "/w/fix")))
+                              nil)
+                     (agent-repl-wire-error (cdr err))))
+                 '("WatchHostWorkspaceRequest" editor "required message field is absent"))))
 
 (ert-deftest agent-repl-test-wire-host-push-decodes-every-arm ()
   "Every declared push arm decodes to its own keyword."
@@ -2957,16 +2981,16 @@ for its keys and its decode, through the shared helper."
   (should (equal (agent-repl-test-wire-host--quiet
                    (json-serialize
                     (agent-repl-wire-encode-report-page-state-request
-                     '(:workspace (:id "ws-7" :dir "/w/fix") :report (:arm :loaded :value :shown :pid 4242)))))
-                 "{\"workspace\":{\"id\":\"ws-7\",\"dir\":\"/w/fix\"},\"loaded\":{\"reason\":{\"shown\":{}},\"webProcess\":{\"pid\":4242}}}")))
+                     '(:workspace (:id "ws-7" :dir "/w/fix") :report (:arm :loaded :value :shown :pid 4242) :editor "emacs-1"))))
+                 "{\"workspace\":{\"id\":\"ws-7\",\"dir\":\"/w/fix\"},\"loaded\":{\"reason\":{\"shown\":{}},\"webProcess\":{\"pid\":4242}},\"editor\":{\"value\":\"emacs-1\"}}")))
 
 (ert-deftest agent-repl-test-wire-host-page-state-held-carries-its-web-process ()
   "A held report with a pid carries it as the arm's webProcess."
   (should (equal (agent-repl-test-wire-host--quiet
                    (json-serialize
                     (agent-repl-wire-encode-report-page-state-request
-                     '(:workspace (:id "ws-7" :dir "/w/fix") :report (:arm :held :value :slot :pid 7)))))
-                 "{\"workspace\":{\"id\":\"ws-7\",\"dir\":\"/w/fix\"},\"held\":{\"reason\":{\"slot\":{}},\"webProcess\":{\"pid\":7}}}")))
+                     '(:workspace (:id "ws-7" :dir "/w/fix") :report (:arm :held :value :slot :pid 7) :editor "emacs-1"))))
+                 "{\"workspace\":{\"id\":\"ws-7\",\"dir\":\"/w/fix\"},\"held\":{\"reason\":{\"slot\":{}},\"webProcess\":{\"pid\":7}},\"editor\":{\"value\":\"emacs-1\"}}")))
 
 (ert-deftest agent-repl-test-wire-host-page-web-process-refuses-a-pid-that-is-none ()
   "A pid that is not a positive integer is a breach before send."

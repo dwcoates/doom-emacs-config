@@ -222,52 +222,6 @@ func (x *WatchDaemonEmacs) GetProcess() *EditorProcess {
 	return nil
 }
 
-// One Emacs process's identity.
-type EditorInstance struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Opaque, minted by Emacs at startup.
-	Value         string `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *EditorInstance) Reset() {
-	*x = EditorInstance{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EditorInstance) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EditorInstance) ProtoMessage() {}
-
-func (x *EditorInstance) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EditorInstance.ProtoReflect.Descriptor instead.
-func (*EditorInstance) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *EditorInstance) GetValue() string {
-	if x != nil {
-		return x.Value
-	}
-	return ""
-}
-
 // The operating-system process an Emacs runs as.
 type EditorProcess struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -280,7 +234,7 @@ type EditorProcess struct {
 
 func (x *EditorProcess) Reset() {
 	*x = EditorProcess{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[3]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -292,7 +246,7 @@ func (x *EditorProcess) String() string {
 func (*EditorProcess) ProtoMessage() {}
 
 func (x *EditorProcess) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[3]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -305,7 +259,7 @@ func (x *EditorProcess) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditorProcess.ProtoReflect.Descriptor instead.
 func (*EditorProcess) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{3}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *EditorProcess) GetPid() int32 {
@@ -325,7 +279,7 @@ type WatchDaemonWebview struct {
 
 func (x *WatchDaemonWebview) Reset() {
 	*x = WatchDaemonWebview{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[4]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -337,7 +291,7 @@ func (x *WatchDaemonWebview) String() string {
 func (*WatchDaemonWebview) ProtoMessage() {}
 
 func (x *WatchDaemonWebview) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[4]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -350,7 +304,7 @@ func (x *WatchDaemonWebview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchDaemonWebview.ProtoReflect.Descriptor instead.
 func (*WatchDaemonWebview) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{4}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{3}
 }
 
 type WatchDaemonResponse struct {
@@ -380,7 +334,7 @@ type WatchDaemonResponse struct {
 
 func (x *WatchDaemonResponse) Reset() {
 	*x = WatchDaemonResponse{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -392,7 +346,7 @@ func (x *WatchDaemonResponse) String() string {
 func (*WatchDaemonResponse) ProtoMessage() {}
 
 func (x *WatchDaemonResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -405,7 +359,7 @@ func (x *WatchDaemonResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchDaemonResponse.ProtoReflect.Descriptor instead.
 func (*WatchDaemonResponse) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{5}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *WatchDaemonResponse) GetPush() isWatchDaemonResponse_Push {
@@ -765,7 +719,7 @@ type DaemonWorkspaceNotificationClicked struct {
 
 func (x *DaemonWorkspaceNotificationClicked) Reset() {
 	*x = DaemonWorkspaceNotificationClicked{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -777,7 +731,7 @@ func (x *DaemonWorkspaceNotificationClicked) String() string {
 func (*DaemonWorkspaceNotificationClicked) ProtoMessage() {}
 
 func (x *DaemonWorkspaceNotificationClicked) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -790,7 +744,7 @@ func (x *DaemonWorkspaceNotificationClicked) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use DaemonWorkspaceNotificationClicked.ProtoReflect.Descriptor instead.
 func (*DaemonWorkspaceNotificationClicked) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{6}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *DaemonWorkspaceNotificationClicked) GetWorkspace() *v1.WorkspaceRef {
@@ -811,7 +765,7 @@ type DaemonProjectCreated struct {
 
 func (x *DaemonProjectCreated) Reset() {
 	*x = DaemonProjectCreated{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -823,7 +777,7 @@ func (x *DaemonProjectCreated) String() string {
 func (*DaemonProjectCreated) ProtoMessage() {}
 
 func (x *DaemonProjectCreated) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -836,7 +790,7 @@ func (x *DaemonProjectCreated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonProjectCreated.ProtoReflect.Descriptor instead.
 func (*DaemonProjectCreated) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{7}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *DaemonProjectCreated) GetWorkspace() *v1.WorkspaceRef {
@@ -861,7 +815,7 @@ type DaemonWorkspaceSelectRequested struct {
 
 func (x *DaemonWorkspaceSelectRequested) Reset() {
 	*x = DaemonWorkspaceSelectRequested{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -873,7 +827,7 @@ func (x *DaemonWorkspaceSelectRequested) String() string {
 func (*DaemonWorkspaceSelectRequested) ProtoMessage() {}
 
 func (x *DaemonWorkspaceSelectRequested) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -886,7 +840,7 @@ func (x *DaemonWorkspaceSelectRequested) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonWorkspaceSelectRequested.ProtoReflect.Descriptor instead.
 func (*DaemonWorkspaceSelectRequested) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{8}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *DaemonWorkspaceSelectRequested) GetWorkspace() *v1.WorkspaceRef {
@@ -918,7 +872,7 @@ type DaemonEvaluate struct {
 
 func (x *DaemonEvaluate) Reset() {
 	*x = DaemonEvaluate{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -930,7 +884,7 @@ func (x *DaemonEvaluate) String() string {
 func (*DaemonEvaluate) ProtoMessage() {}
 
 func (x *DaemonEvaluate) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -943,7 +897,7 @@ func (x *DaemonEvaluate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonEvaluate.ProtoReflect.Descriptor instead.
 func (*DaemonEvaluate) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{9}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *DaemonEvaluate) GetWorkspace() *v1.WorkspaceRef {
@@ -981,7 +935,7 @@ type NewsDigestStanding struct {
 
 func (x *NewsDigestStanding) Reset() {
 	*x = NewsDigestStanding{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -993,7 +947,7 @@ func (x *NewsDigestStanding) String() string {
 func (*NewsDigestStanding) ProtoMessage() {}
 
 func (x *NewsDigestStanding) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1006,7 +960,7 @@ func (x *NewsDigestStanding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NewsDigestStanding.ProtoReflect.Descriptor instead.
 func (*NewsDigestStanding) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{10}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *NewsDigestStanding) GetStanding() isNewsDigestStanding_Standing {
@@ -1061,7 +1015,7 @@ type NewsDigestNone struct {
 
 func (x *NewsDigestNone) Reset() {
 	*x = NewsDigestNone{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1073,7 +1027,7 @@ func (x *NewsDigestNone) String() string {
 func (*NewsDigestNone) ProtoMessage() {}
 
 func (x *NewsDigestNone) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1086,7 +1040,7 @@ func (x *NewsDigestNone) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NewsDigestNone.ProtoReflect.Descriptor instead.
 func (*NewsDigestNone) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{11}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{10}
 }
 
 // Every standing loud fault, oldest first. An empty list is the daemon
@@ -1100,7 +1054,7 @@ type DaemonFaultsStanding struct {
 
 func (x *DaemonFaultsStanding) Reset() {
 	*x = DaemonFaultsStanding{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[12]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1112,7 +1066,7 @@ func (x *DaemonFaultsStanding) String() string {
 func (*DaemonFaultsStanding) ProtoMessage() {}
 
 func (x *DaemonFaultsStanding) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[12]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1125,7 +1079,7 @@ func (x *DaemonFaultsStanding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonFaultsStanding.ProtoReflect.Descriptor instead.
 func (*DaemonFaultsStanding) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{12}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DaemonFaultsStanding) GetFaults() []*DaemonStandingFault {
@@ -1154,7 +1108,7 @@ type DaemonStandingFault struct {
 
 func (x *DaemonStandingFault) Reset() {
 	*x = DaemonStandingFault{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[13]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1166,7 +1120,7 @@ func (x *DaemonStandingFault) String() string {
 func (*DaemonStandingFault) ProtoMessage() {}
 
 func (x *DaemonStandingFault) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[13]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1179,7 +1133,7 @@ func (x *DaemonStandingFault) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonStandingFault.ProtoReflect.Descriptor instead.
 func (*DaemonStandingFault) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{13}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DaemonStandingFault) GetFaultId() string {
@@ -1236,7 +1190,7 @@ type DaemonReloadElisp struct {
 
 func (x *DaemonReloadElisp) Reset() {
 	*x = DaemonReloadElisp{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1248,7 +1202,7 @@ func (x *DaemonReloadElisp) String() string {
 func (*DaemonReloadElisp) ProtoMessage() {}
 
 func (x *DaemonReloadElisp) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1261,7 +1215,7 @@ func (x *DaemonReloadElisp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonReloadElisp.ProtoReflect.Descriptor instead.
 func (*DaemonReloadElisp) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{14}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *DaemonReloadElisp) GetModuleRoot() string {
@@ -1291,7 +1245,7 @@ type DaemonElispCurrent struct {
 
 func (x *DaemonElispCurrent) Reset() {
 	*x = DaemonElispCurrent{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[15]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1303,7 +1257,7 @@ func (x *DaemonElispCurrent) String() string {
 func (*DaemonElispCurrent) ProtoMessage() {}
 
 func (x *DaemonElispCurrent) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[15]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1316,7 +1270,7 @@ func (x *DaemonElispCurrent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonElispCurrent.ProtoReflect.Descriptor instead.
 func (*DaemonElispCurrent) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{15}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *DaemonElispCurrent) GetBuild() string {
@@ -1339,7 +1293,7 @@ type DaemonReloadWebhost struct {
 
 func (x *DaemonReloadWebhost) Reset() {
 	*x = DaemonReloadWebhost{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[16]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1351,7 +1305,7 @@ func (x *DaemonReloadWebhost) String() string {
 func (*DaemonReloadWebhost) ProtoMessage() {}
 
 func (x *DaemonReloadWebhost) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[16]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1364,7 +1318,7 @@ func (x *DaemonReloadWebhost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonReloadWebhost.ProtoReflect.Descriptor instead.
 func (*DaemonReloadWebhost) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{16}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *DaemonReloadWebhost) GetBuild() string {
@@ -1394,7 +1348,7 @@ type DaemonShutdownAnnounced struct {
 
 func (x *DaemonShutdownAnnounced) Reset() {
 	*x = DaemonShutdownAnnounced{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[17]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1406,7 +1360,7 @@ func (x *DaemonShutdownAnnounced) String() string {
 func (*DaemonShutdownAnnounced) ProtoMessage() {}
 
 func (x *DaemonShutdownAnnounced) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[17]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1419,7 +1373,7 @@ func (x *DaemonShutdownAnnounced) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonShutdownAnnounced.ProtoReflect.Descriptor instead.
 func (*DaemonShutdownAnnounced) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{17}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *DaemonShutdownAnnounced) GetAddress() string {
@@ -1465,7 +1419,7 @@ type DaemonShutdownCause struct {
 
 func (x *DaemonShutdownCause) Reset() {
 	*x = DaemonShutdownCause{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1477,7 +1431,7 @@ func (x *DaemonShutdownCause) String() string {
 func (*DaemonShutdownCause) ProtoMessage() {}
 
 func (x *DaemonShutdownCause) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1490,7 +1444,7 @@ func (x *DaemonShutdownCause) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonShutdownCause.ProtoReflect.Descriptor instead.
 func (*DaemonShutdownCause) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{18}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DaemonShutdownCause) GetKind() isDaemonShutdownCause_Kind {
@@ -1561,7 +1515,7 @@ type DaemonShutdownSelfMergeRollout struct {
 
 func (x *DaemonShutdownSelfMergeRollout) Reset() {
 	*x = DaemonShutdownSelfMergeRollout{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1573,7 +1527,7 @@ func (x *DaemonShutdownSelfMergeRollout) String() string {
 func (*DaemonShutdownSelfMergeRollout) ProtoMessage() {}
 
 func (x *DaemonShutdownSelfMergeRollout) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1586,7 +1540,7 @@ func (x *DaemonShutdownSelfMergeRollout) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonShutdownSelfMergeRollout.ProtoReflect.Descriptor instead.
 func (*DaemonShutdownSelfMergeRollout) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{19}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{18}
 }
 
 // A scheduled drain reached its instant.
@@ -1599,7 +1553,7 @@ type DaemonShutdownScheduledDrain struct {
 
 func (x *DaemonShutdownScheduledDrain) Reset() {
 	*x = DaemonShutdownScheduledDrain{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[20]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1611,7 +1565,7 @@ func (x *DaemonShutdownScheduledDrain) String() string {
 func (*DaemonShutdownScheduledDrain) ProtoMessage() {}
 
 func (x *DaemonShutdownScheduledDrain) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[20]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1624,7 +1578,7 @@ func (x *DaemonShutdownScheduledDrain) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonShutdownScheduledDrain.ProtoReflect.Descriptor instead.
 func (*DaemonShutdownScheduledDrain) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{20}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DaemonShutdownScheduledDrain) GetReason() *DrainReason {
@@ -1644,7 +1598,7 @@ type DaemonShutdownImmediate struct {
 
 func (x *DaemonShutdownImmediate) Reset() {
 	*x = DaemonShutdownImmediate{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[21]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1656,7 +1610,7 @@ func (x *DaemonShutdownImmediate) String() string {
 func (*DaemonShutdownImmediate) ProtoMessage() {}
 
 func (x *DaemonShutdownImmediate) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[21]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1669,7 +1623,7 @@ func (x *DaemonShutdownImmediate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonShutdownImmediate.ProtoReflect.Descriptor instead.
 func (*DaemonShutdownImmediate) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{21}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DaemonShutdownImmediate) GetReason() *DrainReason {
@@ -1693,7 +1647,7 @@ type DaemonDrainScheduled struct {
 
 func (x *DaemonDrainScheduled) Reset() {
 	*x = DaemonDrainScheduled{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[22]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1705,7 +1659,7 @@ func (x *DaemonDrainScheduled) String() string {
 func (*DaemonDrainScheduled) ProtoMessage() {}
 
 func (x *DaemonDrainScheduled) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[22]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1718,7 +1672,7 @@ func (x *DaemonDrainScheduled) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonDrainScheduled.ProtoReflect.Descriptor instead.
 func (*DaemonDrainScheduled) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{22}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DaemonDrainScheduled) GetAtMs() int64 {
@@ -1744,7 +1698,7 @@ type DaemonDrainCancelled struct {
 
 func (x *DaemonDrainCancelled) Reset() {
 	*x = DaemonDrainCancelled{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[23]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1756,7 +1710,7 @@ func (x *DaemonDrainCancelled) String() string {
 func (*DaemonDrainCancelled) ProtoMessage() {}
 
 func (x *DaemonDrainCancelled) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[23]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1769,7 +1723,7 @@ func (x *DaemonDrainCancelled) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonDrainCancelled.ProtoReflect.Descriptor instead.
 func (*DaemonDrainCancelled) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{23}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{22}
 }
 
 // Open the new-thread prompt. DELIBERATELY EMPTY: the click is the whole fact.
@@ -1781,7 +1735,7 @@ type DaemonNewThreadRequested struct {
 
 func (x *DaemonNewThreadRequested) Reset() {
 	*x = DaemonNewThreadRequested{}
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[24]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1793,7 +1747,7 @@ func (x *DaemonNewThreadRequested) String() string {
 func (*DaemonNewThreadRequested) ProtoMessage() {}
 
 func (x *DaemonNewThreadRequested) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[24]
+	mi := &file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1806,14 +1760,14 @@ func (x *DaemonNewThreadRequested) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonNewThreadRequested.ProtoReflect.Descriptor instead.
 func (*DaemonNewThreadRequested) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{24}
+	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP(), []int{23}
 }
 
 var File_agentrepl_v1_endpoint_watch_daemon_proto protoreflect.FileDescriptor
 
 const file_agentrepl_v1_endpoint_watch_daemon_proto_rawDesc = "" +
 	"\n" +
-	"(agentrepl/v1/endpoint_watch_daemon.proto\x12\fagentrepl.v1\x1a!agentrepl/v1/keys_narrowing.proto\x1a\x1dfrontend/v1/news_digest.proto\x1a'agentrepl/v1/daemon_stream_ending.proto\x1a)agentrepl/v1/endpoint_daemon_health.proto\x1a\x1fagentrepl/v1/drain_reason.proto\x1a$agentrepl/v1/editor_evaluation.proto\x1a\x1fagentrepl/v1/editor_focus.proto\x1a\"agentrepl/v1/persistent_wifi.proto\x1a.agentrepl/v1/workspace_mutation_progress.proto\x1a\x1cworkspace/v1/workspace.proto\"\x94\x01\n" +
+	"(agentrepl/v1/endpoint_watch_daemon.proto\x12\fagentrepl.v1\x1a\"agentrepl/v1/editor_instance.proto\x1a!agentrepl/v1/keys_narrowing.proto\x1a\x1dfrontend/v1/news_digest.proto\x1a'agentrepl/v1/daemon_stream_ending.proto\x1a)agentrepl/v1/endpoint_daemon_health.proto\x1a\x1fagentrepl/v1/drain_reason.proto\x1a$agentrepl/v1/editor_evaluation.proto\x1a\x1fagentrepl/v1/editor_focus.proto\x1a\"agentrepl/v1/persistent_wifi.proto\x1a.agentrepl/v1/workspace_mutation_progress.proto\x1a\x1cworkspace/v1/workspace.proto\"\x94\x01\n" +
 	"\x12WatchDaemonRequest\x126\n" +
 	"\x05emacs\x18\x01 \x01(\v2\x1e.agentrepl.v1.WatchDaemonEmacsH\x00R\x05emacs\x12<\n" +
 	"\awebview\x18\x02 \x01(\v2 .agentrepl.v1.WatchDaemonWebviewH\x00R\awebviewB\b\n" +
@@ -1825,9 +1779,7 @@ const file_agentrepl_v1_endpoint_watch_daemon_proto_rawDesc = "" +
 	"\binstance\x18\x03 \x01(\v2\x1c.agentrepl.v1.EditorInstanceR\binstance\x12:\n" +
 	"\aprocess\x18\x04 \x01(\v2\x1b.agentrepl.v1.EditorProcessH\x00R\aprocess\x88\x01\x01B\n" +
 	"\n" +
-	"\b_process\"&\n" +
-	"\x0eEditorInstance\x12\x14\n" +
-	"\x05value\x18\x01 \x01(\tR\x05value\"!\n" +
+	"\b_process\"!\n" +
 	"\rEditorProcess\x12\x10\n" +
 	"\x03pid\x18\x01 \x01(\x05R\x03pid\"\x14\n" +
 	"\x12WatchDaemonWebview\"\x9c\n" +
@@ -1923,34 +1875,34 @@ func file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescGZIP() []byte {
 	return file_agentrepl_v1_endpoint_watch_daemon_proto_rawDescData
 }
 
-var file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_agentrepl_v1_endpoint_watch_daemon_proto_goTypes = []any{
 	(*WatchDaemonRequest)(nil),                 // 0: agentrepl.v1.WatchDaemonRequest
 	(*WatchDaemonEmacs)(nil),                   // 1: agentrepl.v1.WatchDaemonEmacs
-	(*EditorInstance)(nil),                     // 2: agentrepl.v1.EditorInstance
-	(*EditorProcess)(nil),                      // 3: agentrepl.v1.EditorProcess
-	(*WatchDaemonWebview)(nil),                 // 4: agentrepl.v1.WatchDaemonWebview
-	(*WatchDaemonResponse)(nil),                // 5: agentrepl.v1.WatchDaemonResponse
-	(*DaemonWorkspaceNotificationClicked)(nil), // 6: agentrepl.v1.DaemonWorkspaceNotificationClicked
-	(*DaemonProjectCreated)(nil),               // 7: agentrepl.v1.DaemonProjectCreated
-	(*DaemonWorkspaceSelectRequested)(nil),     // 8: agentrepl.v1.DaemonWorkspaceSelectRequested
-	(*DaemonEvaluate)(nil),                     // 9: agentrepl.v1.DaemonEvaluate
-	(*NewsDigestStanding)(nil),                 // 10: agentrepl.v1.NewsDigestStanding
-	(*NewsDigestNone)(nil),                     // 11: agentrepl.v1.NewsDigestNone
-	(*DaemonFaultsStanding)(nil),               // 12: agentrepl.v1.DaemonFaultsStanding
-	(*DaemonStandingFault)(nil),                // 13: agentrepl.v1.DaemonStandingFault
-	(*DaemonReloadElisp)(nil),                  // 14: agentrepl.v1.DaemonReloadElisp
-	(*DaemonElispCurrent)(nil),                 // 15: agentrepl.v1.DaemonElispCurrent
-	(*DaemonReloadWebhost)(nil),                // 16: agentrepl.v1.DaemonReloadWebhost
-	(*DaemonShutdownAnnounced)(nil),            // 17: agentrepl.v1.DaemonShutdownAnnounced
-	(*DaemonShutdownCause)(nil),                // 18: agentrepl.v1.DaemonShutdownCause
-	(*DaemonShutdownSelfMergeRollout)(nil),     // 19: agentrepl.v1.DaemonShutdownSelfMergeRollout
-	(*DaemonShutdownScheduledDrain)(nil),       // 20: agentrepl.v1.DaemonShutdownScheduledDrain
-	(*DaemonShutdownImmediate)(nil),            // 21: agentrepl.v1.DaemonShutdownImmediate
-	(*DaemonDrainScheduled)(nil),               // 22: agentrepl.v1.DaemonDrainScheduled
-	(*DaemonDrainCancelled)(nil),               // 23: agentrepl.v1.DaemonDrainCancelled
-	(*DaemonNewThreadRequested)(nil),           // 24: agentrepl.v1.DaemonNewThreadRequested
-	(*EditorFocus)(nil),                        // 25: agentrepl.v1.EditorFocus
+	(*EditorProcess)(nil),                      // 2: agentrepl.v1.EditorProcess
+	(*WatchDaemonWebview)(nil),                 // 3: agentrepl.v1.WatchDaemonWebview
+	(*WatchDaemonResponse)(nil),                // 4: agentrepl.v1.WatchDaemonResponse
+	(*DaemonWorkspaceNotificationClicked)(nil), // 5: agentrepl.v1.DaemonWorkspaceNotificationClicked
+	(*DaemonProjectCreated)(nil),               // 6: agentrepl.v1.DaemonProjectCreated
+	(*DaemonWorkspaceSelectRequested)(nil),     // 7: agentrepl.v1.DaemonWorkspaceSelectRequested
+	(*DaemonEvaluate)(nil),                     // 8: agentrepl.v1.DaemonEvaluate
+	(*NewsDigestStanding)(nil),                 // 9: agentrepl.v1.NewsDigestStanding
+	(*NewsDigestNone)(nil),                     // 10: agentrepl.v1.NewsDigestNone
+	(*DaemonFaultsStanding)(nil),               // 11: agentrepl.v1.DaemonFaultsStanding
+	(*DaemonStandingFault)(nil),                // 12: agentrepl.v1.DaemonStandingFault
+	(*DaemonReloadElisp)(nil),                  // 13: agentrepl.v1.DaemonReloadElisp
+	(*DaemonElispCurrent)(nil),                 // 14: agentrepl.v1.DaemonElispCurrent
+	(*DaemonReloadWebhost)(nil),                // 15: agentrepl.v1.DaemonReloadWebhost
+	(*DaemonShutdownAnnounced)(nil),            // 16: agentrepl.v1.DaemonShutdownAnnounced
+	(*DaemonShutdownCause)(nil),                // 17: agentrepl.v1.DaemonShutdownCause
+	(*DaemonShutdownSelfMergeRollout)(nil),     // 18: agentrepl.v1.DaemonShutdownSelfMergeRollout
+	(*DaemonShutdownScheduledDrain)(nil),       // 19: agentrepl.v1.DaemonShutdownScheduledDrain
+	(*DaemonShutdownImmediate)(nil),            // 20: agentrepl.v1.DaemonShutdownImmediate
+	(*DaemonDrainScheduled)(nil),               // 21: agentrepl.v1.DaemonDrainScheduled
+	(*DaemonDrainCancelled)(nil),               // 22: agentrepl.v1.DaemonDrainCancelled
+	(*DaemonNewThreadRequested)(nil),           // 23: agentrepl.v1.DaemonNewThreadRequested
+	(*EditorFocus)(nil),                        // 24: agentrepl.v1.EditorFocus
+	(*EditorInstance)(nil),                     // 25: agentrepl.v1.EditorInstance
 	(*WorkspaceMutationProgress)(nil),          // 26: agentrepl.v1.WorkspaceMutationProgress
 	(*DaemonStreamEnding)(nil),                 // 27: agentrepl.v1.DaemonStreamEnding
 	(*PersistentWifiState)(nil),                // 28: agentrepl.v1.PersistentWifiState
@@ -1963,26 +1915,26 @@ var file_agentrepl_v1_endpoint_watch_daemon_proto_goTypes = []any{
 }
 var file_agentrepl_v1_endpoint_watch_daemon_proto_depIdxs = []int32{
 	1,  // 0: agentrepl.v1.WatchDaemonRequest.emacs:type_name -> agentrepl.v1.WatchDaemonEmacs
-	4,  // 1: agentrepl.v1.WatchDaemonRequest.webview:type_name -> agentrepl.v1.WatchDaemonWebview
-	25, // 2: agentrepl.v1.WatchDaemonEmacs.focus:type_name -> agentrepl.v1.EditorFocus
-	2,  // 3: agentrepl.v1.WatchDaemonEmacs.instance:type_name -> agentrepl.v1.EditorInstance
-	3,  // 4: agentrepl.v1.WatchDaemonEmacs.process:type_name -> agentrepl.v1.EditorProcess
-	17, // 5: agentrepl.v1.WatchDaemonResponse.shutdown_announced:type_name -> agentrepl.v1.DaemonShutdownAnnounced
-	22, // 6: agentrepl.v1.WatchDaemonResponse.drain_scheduled:type_name -> agentrepl.v1.DaemonDrainScheduled
-	23, // 7: agentrepl.v1.WatchDaemonResponse.drain_cancelled:type_name -> agentrepl.v1.DaemonDrainCancelled
+	3,  // 1: agentrepl.v1.WatchDaemonRequest.webview:type_name -> agentrepl.v1.WatchDaemonWebview
+	24, // 2: agentrepl.v1.WatchDaemonEmacs.focus:type_name -> agentrepl.v1.EditorFocus
+	25, // 3: agentrepl.v1.WatchDaemonEmacs.instance:type_name -> agentrepl.v1.EditorInstance
+	2,  // 4: agentrepl.v1.WatchDaemonEmacs.process:type_name -> agentrepl.v1.EditorProcess
+	16, // 5: agentrepl.v1.WatchDaemonResponse.shutdown_announced:type_name -> agentrepl.v1.DaemonShutdownAnnounced
+	21, // 6: agentrepl.v1.WatchDaemonResponse.drain_scheduled:type_name -> agentrepl.v1.DaemonDrainScheduled
+	22, // 7: agentrepl.v1.WatchDaemonResponse.drain_cancelled:type_name -> agentrepl.v1.DaemonDrainCancelled
 	26, // 8: agentrepl.v1.WatchDaemonResponse.mutation_progress:type_name -> agentrepl.v1.WorkspaceMutationProgress
-	14, // 9: agentrepl.v1.WatchDaemonResponse.reload_elisp:type_name -> agentrepl.v1.DaemonReloadElisp
-	15, // 10: agentrepl.v1.WatchDaemonResponse.elisp_current:type_name -> agentrepl.v1.DaemonElispCurrent
+	13, // 9: agentrepl.v1.WatchDaemonResponse.reload_elisp:type_name -> agentrepl.v1.DaemonReloadElisp
+	14, // 10: agentrepl.v1.WatchDaemonResponse.elisp_current:type_name -> agentrepl.v1.DaemonElispCurrent
 	27, // 11: agentrepl.v1.WatchDaemonResponse.ending:type_name -> agentrepl.v1.DaemonStreamEnding
-	12, // 12: agentrepl.v1.WatchDaemonResponse.faults_standing:type_name -> agentrepl.v1.DaemonFaultsStanding
+	11, // 12: agentrepl.v1.WatchDaemonResponse.faults_standing:type_name -> agentrepl.v1.DaemonFaultsStanding
 	28, // 13: agentrepl.v1.WatchDaemonResponse.persistent_wifi:type_name -> agentrepl.v1.PersistentWifiState
-	10, // 14: agentrepl.v1.WatchDaemonResponse.news_digest:type_name -> agentrepl.v1.NewsDigestStanding
-	16, // 15: agentrepl.v1.WatchDaemonResponse.reload_webhost:type_name -> agentrepl.v1.DaemonReloadWebhost
-	24, // 16: agentrepl.v1.WatchDaemonResponse.new_thread_requested:type_name -> agentrepl.v1.DaemonNewThreadRequested
-	6,  // 17: agentrepl.v1.WatchDaemonResponse.notification_clicked:type_name -> agentrepl.v1.DaemonWorkspaceNotificationClicked
-	8,  // 18: agentrepl.v1.WatchDaemonResponse.select_requested:type_name -> agentrepl.v1.DaemonWorkspaceSelectRequested
-	9,  // 19: agentrepl.v1.WatchDaemonResponse.evaluate:type_name -> agentrepl.v1.DaemonEvaluate
-	7,  // 20: agentrepl.v1.WatchDaemonResponse.project_created:type_name -> agentrepl.v1.DaemonProjectCreated
+	9,  // 14: agentrepl.v1.WatchDaemonResponse.news_digest:type_name -> agentrepl.v1.NewsDigestStanding
+	15, // 15: agentrepl.v1.WatchDaemonResponse.reload_webhost:type_name -> agentrepl.v1.DaemonReloadWebhost
+	23, // 16: agentrepl.v1.WatchDaemonResponse.new_thread_requested:type_name -> agentrepl.v1.DaemonNewThreadRequested
+	5,  // 17: agentrepl.v1.WatchDaemonResponse.notification_clicked:type_name -> agentrepl.v1.DaemonWorkspaceNotificationClicked
+	7,  // 18: agentrepl.v1.WatchDaemonResponse.select_requested:type_name -> agentrepl.v1.DaemonWorkspaceSelectRequested
+	8,  // 19: agentrepl.v1.WatchDaemonResponse.evaluate:type_name -> agentrepl.v1.DaemonEvaluate
+	6,  // 20: agentrepl.v1.WatchDaemonResponse.project_created:type_name -> agentrepl.v1.DaemonProjectCreated
 	29, // 21: agentrepl.v1.DaemonWorkspaceNotificationClicked.workspace:type_name -> workspace.v1.WorkspaceRef
 	29, // 22: agentrepl.v1.DaemonProjectCreated.workspace:type_name -> workspace.v1.WorkspaceRef
 	29, // 23: agentrepl.v1.DaemonWorkspaceSelectRequested.workspace:type_name -> workspace.v1.WorkspaceRef
@@ -1990,13 +1942,13 @@ var file_agentrepl_v1_endpoint_watch_daemon_proto_depIdxs = []int32{
 	29, // 25: agentrepl.v1.DaemonEvaluate.workspace:type_name -> workspace.v1.WorkspaceRef
 	31, // 26: agentrepl.v1.DaemonEvaluate.token:type_name -> agentrepl.v1.EditorEvaluationToken
 	32, // 27: agentrepl.v1.NewsDigestStanding.shown:type_name -> frontend.v1.NewsDigestOverlay
-	11, // 28: agentrepl.v1.NewsDigestStanding.none:type_name -> agentrepl.v1.NewsDigestNone
-	13, // 29: agentrepl.v1.DaemonFaultsStanding.faults:type_name -> agentrepl.v1.DaemonStandingFault
+	10, // 28: agentrepl.v1.NewsDigestStanding.none:type_name -> agentrepl.v1.NewsDigestNone
+	12, // 29: agentrepl.v1.DaemonFaultsStanding.faults:type_name -> agentrepl.v1.DaemonStandingFault
 	33, // 30: agentrepl.v1.DaemonStandingFault.fault:type_name -> agentrepl.v1.DaemonFault
-	18, // 31: agentrepl.v1.DaemonShutdownAnnounced.cause:type_name -> agentrepl.v1.DaemonShutdownCause
-	19, // 32: agentrepl.v1.DaemonShutdownCause.self_merge_rollout:type_name -> agentrepl.v1.DaemonShutdownSelfMergeRollout
-	20, // 33: agentrepl.v1.DaemonShutdownCause.scheduled_drain:type_name -> agentrepl.v1.DaemonShutdownScheduledDrain
-	21, // 34: agentrepl.v1.DaemonShutdownCause.immediate:type_name -> agentrepl.v1.DaemonShutdownImmediate
+	17, // 31: agentrepl.v1.DaemonShutdownAnnounced.cause:type_name -> agentrepl.v1.DaemonShutdownCause
+	18, // 32: agentrepl.v1.DaemonShutdownCause.self_merge_rollout:type_name -> agentrepl.v1.DaemonShutdownSelfMergeRollout
+	19, // 33: agentrepl.v1.DaemonShutdownCause.scheduled_drain:type_name -> agentrepl.v1.DaemonShutdownScheduledDrain
+	20, // 34: agentrepl.v1.DaemonShutdownCause.immediate:type_name -> agentrepl.v1.DaemonShutdownImmediate
 	34, // 35: agentrepl.v1.DaemonShutdownScheduledDrain.reason:type_name -> agentrepl.v1.DrainReason
 	34, // 36: agentrepl.v1.DaemonShutdownImmediate.reason:type_name -> agentrepl.v1.DrainReason
 	34, // 37: agentrepl.v1.DaemonDrainScheduled.reason:type_name -> agentrepl.v1.DrainReason
@@ -2012,6 +1964,7 @@ func file_agentrepl_v1_endpoint_watch_daemon_proto_init() {
 	if File_agentrepl_v1_endpoint_watch_daemon_proto != nil {
 		return
 	}
+	file_agentrepl_v1_editor_instance_proto_init()
 	file_agentrepl_v1_keys_narrowing_proto_init()
 	file_agentrepl_v1_daemon_stream_ending_proto_init()
 	file_agentrepl_v1_endpoint_daemon_health_proto_init()
@@ -2025,7 +1978,7 @@ func file_agentrepl_v1_endpoint_watch_daemon_proto_init() {
 		(*WatchDaemonRequest_Webview)(nil),
 	}
 	file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[1].OneofWrappers = []any{}
-	file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[5].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[4].OneofWrappers = []any{
 		(*WatchDaemonResponse_ShutdownAnnounced)(nil),
 		(*WatchDaemonResponse_DrainScheduled)(nil),
 		(*WatchDaemonResponse_DrainCancelled)(nil),
@@ -2043,13 +1996,13 @@ func file_agentrepl_v1_endpoint_watch_daemon_proto_init() {
 		(*WatchDaemonResponse_Evaluate)(nil),
 		(*WatchDaemonResponse_ProjectCreated)(nil),
 	}
-	file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[8].OneofWrappers = []any{}
-	file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[10].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[7].OneofWrappers = []any{}
+	file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[9].OneofWrappers = []any{
 		(*NewsDigestStanding_Shown)(nil),
 		(*NewsDigestStanding_None)(nil),
 	}
-	file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[17].OneofWrappers = []any{}
-	file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[18].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[16].OneofWrappers = []any{}
+	file_agentrepl_v1_endpoint_watch_daemon_proto_msgTypes[17].OneofWrappers = []any{
 		(*DaemonShutdownCause_SelfMergeRollout)(nil),
 		(*DaemonShutdownCause_ScheduledDrain)(nil),
 		(*DaemonShutdownCause_Immediate)(nil),
@@ -2060,7 +2013,7 @@ func file_agentrepl_v1_endpoint_watch_daemon_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_endpoint_watch_daemon_proto_rawDesc), len(file_agentrepl_v1_endpoint_watch_daemon_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   25,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -744,7 +744,8 @@ never that the subroutine itself does the right thing with a directory."
 (ert-deftest agent-repl-itest-host-webview-url-carries-workspace-dir-and-log-level ()
   "The URL carries workspace identity plus the page's logging threshold.
 Kickoff ruling: \"The webview URL is `http://<daemon.addr>/?workspace=<id>
-&dir=<dir>'.\"  Logging adds `log_level'; no `composer' flag or other view
+&dir=<dir>'.\"  The page names its editor (`editor', this Emacs's
+identity), and logging adds `log_level'; no `composer' flag or other view
 state rides this suite's non-dev-mode mount.  The HOST is the workspace's
 own `ws-<id>.localhost' on the daemon's port (2026-09-23): pages sharing
 the daemon's bare address shared WebKit's six-connection pool, and six
@@ -759,11 +760,12 @@ standing page streams starved every later request."
           (should (eq (agent-repl--frontend-precreate-webview agent-repl-itest-host--ws) :created))
           ;; Assert.
           (should (equal held
-                         (list (format "http://ws-%s.localhost:%s/?workspace=%s&dir=%s&log_level=info"
+                         (list (format "http://ws-%s.localhost:%s/?workspace=%s&dir=%s&editor=%s&log_level=info"
                                       (agent-repl--frontend-page-host-label (plist-get ref :id))
                                       (car (last (split-string (agent-repl-itest-daemon-address daemon) ":")))
                                       (url-hexify-string (plist-get ref :id))
-                                      (url-hexify-string (plist-get ref :dir)))))))))))
+                                      (url-hexify-string (plist-get ref :dir))
+                                      (url-hexify-string (agent-repl-editor-instance)))))))))))
 
 ;;;; ---- Scenario 5, host half: the handover ----
 

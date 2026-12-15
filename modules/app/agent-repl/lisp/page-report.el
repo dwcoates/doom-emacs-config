@@ -33,6 +33,11 @@
 ;; or a crash relaunch onto another, are each restated with the new pid
 ;; (`agent-repl--webhost-note-process').
 ;;
+;; EVERY REPORT NAMES THIS EMACS (`agent-repl-editor-instance'), as its host
+;; streams and its pages' own streams do: several editors can link to one
+;; daemon, and the daemon keeps each editor's reports apart, so a report
+;; sets and forgets only this editor's page.
+;;
 ;; FIRE AND FORGET: a report that does not land is recorded by
 ;; `agent-repl-host--send-subject-verb' and changes nothing here; the next
 ;; report or restatement corrects the daemon's view.
@@ -56,6 +61,7 @@
 (declare-function agent-repl-host-streamed-workspaces "host" ())
 (declare-function agent-repl-serial-queue-send "core" (lines key send))
 (declare-function agent-repl-rpc-report-page-state "rpc" (conn request &rest keys))
+(declare-function agent-repl-editor-instance "rpc" ())
 (declare-function agent-repl-webhost-has-page-p "webhost" (ws))
 (declare-function agent-repl-webhost-page-reason "webhost" (ws))
 (declare-function agent-repl-webhost-page-deferred-p "webhost" (ws))
@@ -101,11 +107,13 @@ A workspace with no daemon ref yet is sent at once, which skips it
        (lambda (done) (agent-repl-page-report--call ws report done))))))
 
 (defun agent-repl-page-report--call (ws report done)
-  "Send WS's REPORT, calling DONE once the daemon answered or the call failed."
+  "Send WS's REPORT, calling DONE once the daemon answered or the call failed.
+The report names this Emacs (`agent-repl-editor-instance'), so the daemon
+sets and forgets only this editor's page of WS."
   (agent-repl-host--send-subject-verb
    ws "page-state" #'agent-repl-rpc-report-page-state
    done done
-   (list :report report)))
+   (list :report report :editor (agent-repl-editor-instance))))
 
 (defun agent-repl-page-report-check-load-reason (ws why)
   "Signal unless WHY is a reason WS's page is loaded for.

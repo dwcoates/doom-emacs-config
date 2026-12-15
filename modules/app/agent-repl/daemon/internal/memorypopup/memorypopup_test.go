@@ -48,10 +48,10 @@ func (pageCounts) CountPageUnload(pageheld.UnloadReason) {}
 func heldPages(held ...ids.WorkspaceID) *pageheld.Table {
 	table := pageheld.New(pageCounts{}, dlog.NewTestLogger())
 	for _, ws := range held {
-		table.Held(ws, pageheld.LoadShown, pageheld.NoProcess)
+		table.Held(pageheld.Page{Workspace: ws}, pageheld.LoadShown, pageheld.NoProcess)
 	}
 	for _, ws := range held {
-		table.ViewAttached("view-"+string(ws), ws)
+		table.ViewAttached("view-"+string(ws), pageheld.Page{Workspace: ws})
 	}
 	return table
 }
@@ -330,7 +330,7 @@ func TestAVisibleWorkspaceWithItsPageUnloadedCountsNoPage(t *testing.T) {
 func TestAPageEmacsReportsWhoseViewHasNoStreamIsNotLoaded(t *testing.T) {
 	// Arrange: Emacs reports b's page held, and no view of it has a stream.
 	pages := heldPages()
-	pages.Held("b", pageheld.LoadShown, pageheld.NoProcess)
+	pages.Held(pageheld.Page{Workspace: "b"}, pageheld.LoadShown, pageheld.NoProcess)
 	p := newPopupsWith(t, sampled(map[resourcesclient.Group]uint64{}), census(), pages)
 
 	// Act

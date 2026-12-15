@@ -197,7 +197,14 @@ type WorkspacePageDocument struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The workspace whose page this document is. Required: a page document
 	// with no workspace is a malformed request (Connect InvalidArgument).
-	Workspace     *v1.WorkspaceRef `protobuf:"bytes,1,opt,name=workspace,proto3" json:"workspace,omitempty"`
+	Workspace *v1.WorkspaceRef `protobuf:"bytes,1,opt,name=workspace,proto3" json:"workspace,omitempty"`
+	// The editor whose web view holds this document. Emacs hands the page its
+	// own id in the page's URL (`editor=<id>`), and the page states it here
+	// unchanged, so the daemon counts the view against the editor whose
+	// reports (ReportPageStateRequest.editor) say why it was loaded. UNSET is a
+	// document of a build before the field, which the daemon keys as the
+	// unnamed editor.
+	Editor        *EditorInstance `protobuf:"bytes,2,opt,name=editor,proto3,oneof" json:"editor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -235,6 +242,13 @@ func (*WorkspacePageDocument) Descriptor() ([]byte, []int) {
 func (x *WorkspacePageDocument) GetWorkspace() *v1.WorkspaceRef {
 	if x != nil {
 		return x.Workspace
+	}
+	return nil
+}
+
+func (x *WorkspacePageDocument) GetEditor() *EditorInstance {
+	if x != nil {
+		return x.Editor
 	}
 	return nil
 }
@@ -1858,15 +1872,17 @@ var File_agentrepl_v1_endpoint_watch_page_proto protoreflect.FileDescriptor
 
 const file_agentrepl_v1_endpoint_watch_page_proto_rawDesc = "" +
 	"\n" +
-	"&agentrepl/v1/endpoint_watch_page.proto\x12\fagentrepl.v1\x1a'agentrepl/v1/daemon_stream_ending.proto\x1a2agentrepl/v1/endpoint_watch_workspace_roster.proto\x1a/agentrepl/v1/endpoint_watch_web_workspace.proto\x1a(agentrepl/v1/endpoint_watch_daemon.proto\x1a(agentrepl/v1/endpoint_watch_topbar.proto\x1a(agentrepl/v1/endpoint_watch_footer.proto\x1a&agentrepl/v1/endpoint_watch_feed.proto\x1a0agentrepl/v1/endpoint_watch_login_terminal.proto\x1a&agentrepl/v1/endpoint_watch_chat.proto\x1a4agentrepl/v1/endpoint_watch_workspace_mentions.proto\x1a0agentrepl/v1/endpoint_watch_sidebar_popups.proto\x1a7agentrepl/v1/endpoint_watch_sidebar_popup_replies.proto\x1a\x1cworkspace/v1/workspace.proto\"\xb7\x01\n" +
+	"&agentrepl/v1/endpoint_watch_page.proto\x12\fagentrepl.v1\x1a'agentrepl/v1/daemon_stream_ending.proto\x1a2agentrepl/v1/endpoint_watch_workspace_roster.proto\x1a/agentrepl/v1/endpoint_watch_web_workspace.proto\x1a(agentrepl/v1/endpoint_watch_daemon.proto\x1a(agentrepl/v1/endpoint_watch_topbar.proto\x1a(agentrepl/v1/endpoint_watch_footer.proto\x1a&agentrepl/v1/endpoint_watch_feed.proto\x1a0agentrepl/v1/endpoint_watch_login_terminal.proto\x1a&agentrepl/v1/endpoint_watch_chat.proto\x1a4agentrepl/v1/endpoint_watch_workspace_mentions.proto\x1a0agentrepl/v1/endpoint_watch_sidebar_popups.proto\x1a7agentrepl/v1/endpoint_watch_sidebar_popup_replies.proto\x1a\x1cworkspace/v1/workspace.proto\x1a\"agentrepl/v1/editor_instance.proto\"\xb7\x01\n" +
 	"\x10WatchPageRequest\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\tR\x04page\x125\n" +
 	"\awebhost\x18\x02 \x01(\v2\x19.agentrepl.v1.WebhostPageH\x00R\awebhost\x12L\n" +
 	"\x0eworkspace_page\x18\x03 \x01(\v2#.agentrepl.v1.WorkspacePageDocumentH\x00R\rworkspacePageB\n" +
 	"\n" +
-	"\bdocument\"Q\n" +
+	"\bdocument\"\x97\x01\n" +
 	"\x15WorkspacePageDocument\x128\n" +
-	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\"x\n" +
+	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\x129\n" +
+	"\x06editor\x18\x02 \x01(\v2\x1c.agentrepl.v1.EditorInstanceH\x00R\x06editor\x88\x01\x01B\t\n" +
+	"\a_editor\"x\n" +
 	"\vWebhostPage\x12!\n" +
 	"\fwebapp_build\x18\x01 \x01(\tR\vwebappBuild\x120\n" +
 	"\x11reload_generation\x18\x02 \x01(\rH\x00R\x10reloadGeneration\x88\x01\x01B\x14\n" +
@@ -1995,77 +2011,79 @@ var file_agentrepl_v1_endpoint_watch_page_proto_goTypes = []any{
 	(*UnsubscribePageRequest)(nil),           // 19: agentrepl.v1.UnsubscribePageRequest
 	(*UnsubscribePageResponse)(nil),          // 20: agentrepl.v1.UnsubscribePageResponse
 	(*v1.WorkspaceRef)(nil),                  // 21: workspace.v1.WorkspaceRef
-	(*DaemonStreamEnding)(nil),               // 22: agentrepl.v1.DaemonStreamEnding
-	(*WatchWorkspaceRosterResponse)(nil),     // 23: agentrepl.v1.WatchWorkspaceRosterResponse
-	(*WatchWebWorkspaceResponse)(nil),        // 24: agentrepl.v1.WatchWebWorkspaceResponse
-	(*WatchDaemonResponse)(nil),              // 25: agentrepl.v1.WatchDaemonResponse
-	(*WatchTopbarResponse)(nil),              // 26: agentrepl.v1.WatchTopbarResponse
-	(*WatchFooterResponse)(nil),              // 27: agentrepl.v1.WatchFooterResponse
-	(*WatchFeedResponse)(nil),                // 28: agentrepl.v1.WatchFeedResponse
-	(*LoginTerminalOutput)(nil),              // 29: agentrepl.v1.LoginTerminalOutput
-	(*WatchChatResponse)(nil),                // 30: agentrepl.v1.WatchChatResponse
-	(*WatchWorkspaceMentionsResponse)(nil),   // 31: agentrepl.v1.WatchWorkspaceMentionsResponse
-	(*WatchSidebarPopupsResponse)(nil),       // 32: agentrepl.v1.WatchSidebarPopupsResponse
-	(*WatchSidebarPopupRepliesResponse)(nil), // 33: agentrepl.v1.WatchSidebarPopupRepliesResponse
-	(*WatchWorkspaceRosterRequest)(nil),      // 34: agentrepl.v1.WatchWorkspaceRosterRequest
-	(*WatchWebWorkspaceRequest)(nil),         // 35: agentrepl.v1.WatchWebWorkspaceRequest
-	(*WatchDaemonRequest)(nil),               // 36: agentrepl.v1.WatchDaemonRequest
-	(*WatchTopbarRequest)(nil),               // 37: agentrepl.v1.WatchTopbarRequest
-	(*WatchFooterRequest)(nil),               // 38: agentrepl.v1.WatchFooterRequest
-	(*WatchFeedRequest)(nil),                 // 39: agentrepl.v1.WatchFeedRequest
-	(*WatchLoginTerminalRequest)(nil),        // 40: agentrepl.v1.WatchLoginTerminalRequest
-	(*WatchChatRequest)(nil),                 // 41: agentrepl.v1.WatchChatRequest
-	(*WatchWorkspaceMentionsRequest)(nil),    // 42: agentrepl.v1.WatchWorkspaceMentionsRequest
-	(*WatchSidebarPopupsRequest)(nil),        // 43: agentrepl.v1.WatchSidebarPopupsRequest
-	(*WatchSidebarPopupRepliesRequest)(nil),  // 44: agentrepl.v1.WatchSidebarPopupRepliesRequest
+	(*EditorInstance)(nil),                   // 22: agentrepl.v1.EditorInstance
+	(*DaemonStreamEnding)(nil),               // 23: agentrepl.v1.DaemonStreamEnding
+	(*WatchWorkspaceRosterResponse)(nil),     // 24: agentrepl.v1.WatchWorkspaceRosterResponse
+	(*WatchWebWorkspaceResponse)(nil),        // 25: agentrepl.v1.WatchWebWorkspaceResponse
+	(*WatchDaemonResponse)(nil),              // 26: agentrepl.v1.WatchDaemonResponse
+	(*WatchTopbarResponse)(nil),              // 27: agentrepl.v1.WatchTopbarResponse
+	(*WatchFooterResponse)(nil),              // 28: agentrepl.v1.WatchFooterResponse
+	(*WatchFeedResponse)(nil),                // 29: agentrepl.v1.WatchFeedResponse
+	(*LoginTerminalOutput)(nil),              // 30: agentrepl.v1.LoginTerminalOutput
+	(*WatchChatResponse)(nil),                // 31: agentrepl.v1.WatchChatResponse
+	(*WatchWorkspaceMentionsResponse)(nil),   // 32: agentrepl.v1.WatchWorkspaceMentionsResponse
+	(*WatchSidebarPopupsResponse)(nil),       // 33: agentrepl.v1.WatchSidebarPopupsResponse
+	(*WatchSidebarPopupRepliesResponse)(nil), // 34: agentrepl.v1.WatchSidebarPopupRepliesResponse
+	(*WatchWorkspaceRosterRequest)(nil),      // 35: agentrepl.v1.WatchWorkspaceRosterRequest
+	(*WatchWebWorkspaceRequest)(nil),         // 36: agentrepl.v1.WatchWebWorkspaceRequest
+	(*WatchDaemonRequest)(nil),               // 37: agentrepl.v1.WatchDaemonRequest
+	(*WatchTopbarRequest)(nil),               // 38: agentrepl.v1.WatchTopbarRequest
+	(*WatchFooterRequest)(nil),               // 39: agentrepl.v1.WatchFooterRequest
+	(*WatchFeedRequest)(nil),                 // 40: agentrepl.v1.WatchFeedRequest
+	(*WatchLoginTerminalRequest)(nil),        // 41: agentrepl.v1.WatchLoginTerminalRequest
+	(*WatchChatRequest)(nil),                 // 42: agentrepl.v1.WatchChatRequest
+	(*WatchWorkspaceMentionsRequest)(nil),    // 43: agentrepl.v1.WatchWorkspaceMentionsRequest
+	(*WatchSidebarPopupsRequest)(nil),        // 44: agentrepl.v1.WatchSidebarPopupsRequest
+	(*WatchSidebarPopupRepliesRequest)(nil),  // 45: agentrepl.v1.WatchSidebarPopupRepliesRequest
 }
 var file_agentrepl_v1_endpoint_watch_page_proto_depIdxs = []int32{
 	2,  // 0: agentrepl.v1.WatchPageRequest.webhost:type_name -> agentrepl.v1.WebhostPage
 	1,  // 1: agentrepl.v1.WatchPageRequest.workspace_page:type_name -> agentrepl.v1.WorkspacePageDocument
 	21, // 2: agentrepl.v1.WorkspacePageDocument.workspace:type_name -> workspace.v1.WorkspaceRef
-	4,  // 3: agentrepl.v1.WatchPageResponse.attached:type_name -> agentrepl.v1.PageAttached
-	6,  // 4: agentrepl.v1.WatchPageResponse.push:type_name -> agentrepl.v1.PageFrame
-	7,  // 5: agentrepl.v1.WatchPageResponse.ended:type_name -> agentrepl.v1.PageSubscriptionEnded
-	22, // 6: agentrepl.v1.WatchPageResponse.ending:type_name -> agentrepl.v1.DaemonStreamEnding
-	5,  // 7: agentrepl.v1.PageAttached.attachment:type_name -> agentrepl.v1.PageAttachment
-	23, // 8: agentrepl.v1.PageFrame.roster:type_name -> agentrepl.v1.WatchWorkspaceRosterResponse
-	24, // 9: agentrepl.v1.PageFrame.web_workspace:type_name -> agentrepl.v1.WatchWebWorkspaceResponse
-	25, // 10: agentrepl.v1.PageFrame.daemon:type_name -> agentrepl.v1.WatchDaemonResponse
-	26, // 11: agentrepl.v1.PageFrame.topbar:type_name -> agentrepl.v1.WatchTopbarResponse
-	27, // 12: agentrepl.v1.PageFrame.footer:type_name -> agentrepl.v1.WatchFooterResponse
-	28, // 13: agentrepl.v1.PageFrame.feed:type_name -> agentrepl.v1.WatchFeedResponse
-	29, // 14: agentrepl.v1.PageFrame.login_terminal:type_name -> agentrepl.v1.LoginTerminalOutput
-	30, // 15: agentrepl.v1.PageFrame.chat:type_name -> agentrepl.v1.WatchChatResponse
-	31, // 16: agentrepl.v1.PageFrame.workspace_mentions:type_name -> agentrepl.v1.WatchWorkspaceMentionsResponse
-	32, // 17: agentrepl.v1.PageFrame.sidebar_popups:type_name -> agentrepl.v1.WatchSidebarPopupsResponse
-	33, // 18: agentrepl.v1.PageFrame.sidebar_popup_replies:type_name -> agentrepl.v1.WatchSidebarPopupRepliesResponse
-	8,  // 19: agentrepl.v1.PageSubscriptionEnded.unsubscribed:type_name -> agentrepl.v1.PageSubscriptionUnsubscribed
-	9,  // 20: agentrepl.v1.PageSubscriptionEnded.source_ended:type_name -> agentrepl.v1.PageSubscriptionSourceEnded
-	11, // 21: agentrepl.v1.PageSubscriptionEnded.failed:type_name -> agentrepl.v1.PageSubscriptionFailed
-	10, // 22: agentrepl.v1.PageSubscriptionEnded.moved:type_name -> agentrepl.v1.PageSubscriptionMoved
-	13, // 23: agentrepl.v1.PageSubscriptionFailed.handed_away:type_name -> agentrepl.v1.PageSubscriptionHandedAway
-	12, // 24: agentrepl.v1.PageSubscriptionFailed.withheld:type_name -> agentrepl.v1.PageSubscriptionWithheld
-	5,  // 25: agentrepl.v1.SubscribePageRequest.attachment:type_name -> agentrepl.v1.PageAttachment
-	34, // 26: agentrepl.v1.SubscribePageRequest.roster:type_name -> agentrepl.v1.WatchWorkspaceRosterRequest
-	35, // 27: agentrepl.v1.SubscribePageRequest.web_workspace:type_name -> agentrepl.v1.WatchWebWorkspaceRequest
-	36, // 28: agentrepl.v1.SubscribePageRequest.daemon:type_name -> agentrepl.v1.WatchDaemonRequest
-	37, // 29: agentrepl.v1.SubscribePageRequest.topbar:type_name -> agentrepl.v1.WatchTopbarRequest
-	38, // 30: agentrepl.v1.SubscribePageRequest.footer:type_name -> agentrepl.v1.WatchFooterRequest
-	39, // 31: agentrepl.v1.SubscribePageRequest.feed:type_name -> agentrepl.v1.WatchFeedRequest
-	40, // 32: agentrepl.v1.SubscribePageRequest.login_terminal:type_name -> agentrepl.v1.WatchLoginTerminalRequest
-	41, // 33: agentrepl.v1.SubscribePageRequest.chat:type_name -> agentrepl.v1.WatchChatRequest
-	42, // 34: agentrepl.v1.SubscribePageRequest.workspace_mentions:type_name -> agentrepl.v1.WatchWorkspaceMentionsRequest
-	43, // 35: agentrepl.v1.SubscribePageRequest.sidebar_popups:type_name -> agentrepl.v1.WatchSidebarPopupsRequest
-	44, // 36: agentrepl.v1.SubscribePageRequest.sidebar_popup_replies:type_name -> agentrepl.v1.WatchSidebarPopupRepliesRequest
-	16, // 37: agentrepl.v1.SubscribePageResponse.success:type_name -> agentrepl.v1.SubscribePageSuccess
-	17, // 38: agentrepl.v1.SubscribePageSuccess.subscribed:type_name -> agentrepl.v1.SubscribePageSubscribed
-	18, // 39: agentrepl.v1.SubscribePageSuccess.page_gone:type_name -> agentrepl.v1.SubscribePagePageGone
-	5,  // 40: agentrepl.v1.UnsubscribePageRequest.attachment:type_name -> agentrepl.v1.PageAttachment
-	41, // [41:41] is the sub-list for method output_type
-	41, // [41:41] is the sub-list for method input_type
-	41, // [41:41] is the sub-list for extension type_name
-	41, // [41:41] is the sub-list for extension extendee
-	0,  // [0:41] is the sub-list for field type_name
+	22, // 3: agentrepl.v1.WorkspacePageDocument.editor:type_name -> agentrepl.v1.EditorInstance
+	4,  // 4: agentrepl.v1.WatchPageResponse.attached:type_name -> agentrepl.v1.PageAttached
+	6,  // 5: agentrepl.v1.WatchPageResponse.push:type_name -> agentrepl.v1.PageFrame
+	7,  // 6: agentrepl.v1.WatchPageResponse.ended:type_name -> agentrepl.v1.PageSubscriptionEnded
+	23, // 7: agentrepl.v1.WatchPageResponse.ending:type_name -> agentrepl.v1.DaemonStreamEnding
+	5,  // 8: agentrepl.v1.PageAttached.attachment:type_name -> agentrepl.v1.PageAttachment
+	24, // 9: agentrepl.v1.PageFrame.roster:type_name -> agentrepl.v1.WatchWorkspaceRosterResponse
+	25, // 10: agentrepl.v1.PageFrame.web_workspace:type_name -> agentrepl.v1.WatchWebWorkspaceResponse
+	26, // 11: agentrepl.v1.PageFrame.daemon:type_name -> agentrepl.v1.WatchDaemonResponse
+	27, // 12: agentrepl.v1.PageFrame.topbar:type_name -> agentrepl.v1.WatchTopbarResponse
+	28, // 13: agentrepl.v1.PageFrame.footer:type_name -> agentrepl.v1.WatchFooterResponse
+	29, // 14: agentrepl.v1.PageFrame.feed:type_name -> agentrepl.v1.WatchFeedResponse
+	30, // 15: agentrepl.v1.PageFrame.login_terminal:type_name -> agentrepl.v1.LoginTerminalOutput
+	31, // 16: agentrepl.v1.PageFrame.chat:type_name -> agentrepl.v1.WatchChatResponse
+	32, // 17: agentrepl.v1.PageFrame.workspace_mentions:type_name -> agentrepl.v1.WatchWorkspaceMentionsResponse
+	33, // 18: agentrepl.v1.PageFrame.sidebar_popups:type_name -> agentrepl.v1.WatchSidebarPopupsResponse
+	34, // 19: agentrepl.v1.PageFrame.sidebar_popup_replies:type_name -> agentrepl.v1.WatchSidebarPopupRepliesResponse
+	8,  // 20: agentrepl.v1.PageSubscriptionEnded.unsubscribed:type_name -> agentrepl.v1.PageSubscriptionUnsubscribed
+	9,  // 21: agentrepl.v1.PageSubscriptionEnded.source_ended:type_name -> agentrepl.v1.PageSubscriptionSourceEnded
+	11, // 22: agentrepl.v1.PageSubscriptionEnded.failed:type_name -> agentrepl.v1.PageSubscriptionFailed
+	10, // 23: agentrepl.v1.PageSubscriptionEnded.moved:type_name -> agentrepl.v1.PageSubscriptionMoved
+	13, // 24: agentrepl.v1.PageSubscriptionFailed.handed_away:type_name -> agentrepl.v1.PageSubscriptionHandedAway
+	12, // 25: agentrepl.v1.PageSubscriptionFailed.withheld:type_name -> agentrepl.v1.PageSubscriptionWithheld
+	5,  // 26: agentrepl.v1.SubscribePageRequest.attachment:type_name -> agentrepl.v1.PageAttachment
+	35, // 27: agentrepl.v1.SubscribePageRequest.roster:type_name -> agentrepl.v1.WatchWorkspaceRosterRequest
+	36, // 28: agentrepl.v1.SubscribePageRequest.web_workspace:type_name -> agentrepl.v1.WatchWebWorkspaceRequest
+	37, // 29: agentrepl.v1.SubscribePageRequest.daemon:type_name -> agentrepl.v1.WatchDaemonRequest
+	38, // 30: agentrepl.v1.SubscribePageRequest.topbar:type_name -> agentrepl.v1.WatchTopbarRequest
+	39, // 31: agentrepl.v1.SubscribePageRequest.footer:type_name -> agentrepl.v1.WatchFooterRequest
+	40, // 32: agentrepl.v1.SubscribePageRequest.feed:type_name -> agentrepl.v1.WatchFeedRequest
+	41, // 33: agentrepl.v1.SubscribePageRequest.login_terminal:type_name -> agentrepl.v1.WatchLoginTerminalRequest
+	42, // 34: agentrepl.v1.SubscribePageRequest.chat:type_name -> agentrepl.v1.WatchChatRequest
+	43, // 35: agentrepl.v1.SubscribePageRequest.workspace_mentions:type_name -> agentrepl.v1.WatchWorkspaceMentionsRequest
+	44, // 36: agentrepl.v1.SubscribePageRequest.sidebar_popups:type_name -> agentrepl.v1.WatchSidebarPopupsRequest
+	45, // 37: agentrepl.v1.SubscribePageRequest.sidebar_popup_replies:type_name -> agentrepl.v1.WatchSidebarPopupRepliesRequest
+	16, // 38: agentrepl.v1.SubscribePageResponse.success:type_name -> agentrepl.v1.SubscribePageSuccess
+	17, // 39: agentrepl.v1.SubscribePageSuccess.subscribed:type_name -> agentrepl.v1.SubscribePageSubscribed
+	18, // 40: agentrepl.v1.SubscribePageSuccess.page_gone:type_name -> agentrepl.v1.SubscribePagePageGone
+	5,  // 41: agentrepl.v1.UnsubscribePageRequest.attachment:type_name -> agentrepl.v1.PageAttachment
+	42, // [42:42] is the sub-list for method output_type
+	42, // [42:42] is the sub-list for method input_type
+	42, // [42:42] is the sub-list for extension type_name
+	42, // [42:42] is the sub-list for extension extendee
+	0,  // [0:42] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_watch_page_proto_init() }
@@ -2085,10 +2103,12 @@ func file_agentrepl_v1_endpoint_watch_page_proto_init() {
 	file_agentrepl_v1_endpoint_watch_workspace_mentions_proto_init()
 	file_agentrepl_v1_endpoint_watch_sidebar_popups_proto_init()
 	file_agentrepl_v1_endpoint_watch_sidebar_popup_replies_proto_init()
+	file_agentrepl_v1_editor_instance_proto_init()
 	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[0].OneofWrappers = []any{
 		(*WatchPageRequest_Webhost)(nil),
 		(*WatchPageRequest_WorkspacePage)(nil),
 	}
+	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[1].OneofWrappers = []any{}
 	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[2].OneofWrappers = []any{}
 	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[3].OneofWrappers = []any{
 		(*WatchPageResponse_Attached)(nil),

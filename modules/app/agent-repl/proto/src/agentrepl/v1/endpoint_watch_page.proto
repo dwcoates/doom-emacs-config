@@ -68,6 +68,7 @@ import "agentrepl/v1/endpoint_watch_workspace_mentions.proto";
 import "agentrepl/v1/endpoint_watch_sidebar_popups.proto";
 import "agentrepl/v1/endpoint_watch_sidebar_popup_replies.proto";
 import "workspace/v1/workspace.proto";
+import "agentrepl/v1/editor_instance.proto";
 
 option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
 
@@ -110,6 +111,13 @@ message WorkspacePageDocument {
   // The workspace whose page this document is. Required: a page document
   // with no workspace is a malformed request (Connect InvalidArgument).
   workspace.v1.WorkspaceRef workspace = 1;
+  // The editor whose web view holds this document. Emacs hands the page its
+  // own id in the page's URL (`editor=<id>`), and the page states it here
+  // unchanged, so the daemon counts the view against the editor whose
+  // reports (ReportPageStateRequest.editor) say why it was loaded. UNSET is a
+  // document of a build before the field, which the daemon keys as the
+  // unnamed editor.
+  optional EditorInstance editor = 2;
 }
 
 // The web view host's page stream: what it was loaded from, and which of the

@@ -878,7 +878,11 @@ read runs, or the error arm when no read has succeeded: the composer's
   "Subscribe to the host view of the workspace named by REF on CONN.
 REF is the decoded `WorkspaceRef' plist `(:id ... :dir ...)', echoed
 verbatim from registration or the roster and never built from a path.  The
-daemon sends a snapshot first, then whole-replaces per push.  ON-PUSH
+request names this Emacs (`agent-repl-editor-instance'), because the daemon
+scopes what this editor reports of the workspace's page to this editor's
+own host streams of it; it is built HERE, so no host stream Emacs opens can
+go without it.  The daemon sends a snapshot first, then whole-replaces per
+push.  ON-PUSH
 receives the decoded push plist (the `host' / `notification' /
 `transferred' / `reload_webapp' / `open_in_editor' oneof).  Cancelling the
 returned stream IS the graceful unsubscribe.  ON-OPEN, when given, runs
@@ -888,7 +892,7 @@ push."
    conn "WatchHostWorkspace"
    #'agent-repl-wire-encode-watch-host-workspace-request
    #'agent-repl-wire-decode-watch-host-workspace-response
-   (list :workspace ref)
+   (list :workspace ref :editor (agent-repl-editor-instance))
    on-push on-close on-open))
 
 (defun agent-repl-rpc-watch-daemon (conn on-push on-close &optional on-open)
@@ -933,6 +937,9 @@ documents."
 
 (defun agent-repl-editor-instance ()
   "Return THIS Emacs process's identity, as `WatchDaemonEmacs.instance' states it.
+Every request that names its editor names this one value: the host
+streams, the page reports, and each page's own stream, through its URL
+\(`agent-repl-frontend-webview-url').
 Minted from the process id and the instant the process began
 \(`before-init-time'), so it is the same on every WatchDaemon this Emacs
 opens -- a reconnect, a daemon restart, a hot reload of this file -- and

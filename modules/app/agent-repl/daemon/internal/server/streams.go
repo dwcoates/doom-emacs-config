@@ -440,6 +440,9 @@ func (s *server) WatchHostWorkspace(
 	if err := validateWorkspaceRef("workspace", req.Msg.GetWorkspace()); err != nil {
 		return err
 	}
+	if err := validateEditorInstance("editor", req.Msg.Editor); err != nil {
+		return err
+	}
 	subject, r, err := s.resolveRef(ctx, rpc, req.Msg.GetWorkspace())
 	if err != nil {
 		return endStream(s.log, rpc, err)
@@ -449,6 +452,9 @@ func (s *server) WatchHostWorkspace(
 	}
 	s.holdParticipant(subject.Record.ID, true, +1)
 	defer s.holdParticipant(subject.Record.ID, true, -1)
+	hostPage := editorPage(req.Msg.Editor, subject.Record.ID)
+	s.holdEditorHost(hostPage, +1)
+	defer s.holdEditorHost(hostPage, -1)
 	s.deps.Reconnects.Connected(subject.Record.ID, restarttiming.ReconnectHost)
 
 	// COMPOSE BEFORE SUBSCRIBING. The state topic replays its latest value to
@@ -1053,15 +1059,6 @@ func (s *server) holdParticipant(ws ids.WorkspaceID, host bool, delta int) {
 		// afresh, so a page not yet connected is never read as one gone.
 		delete(s.webSeen, ws)
 	}
-	// AND SO IS EMACS'S REPORT OF THE WORKSPACE'S PAGE (pageheld): Emacs
-	// restates it on its next host subscribe. The forget is taken under the
-	// lock ReportPageState applies a report under (applyPageReport), so a
-	// report that raced this close either landed before it and is forgotten
-	// here, or finds no stream standing and sets nothing. Which pages are
-	// counted held is the web host's census, scoped to its own page stream.
-	if host && delta < 0 && s.hostHeld[ws] <= 0 {
-		s.deps.HeldPages.Forget(ws)
-	}
 	// A WORKSPACE THAT IS NOT VISIBLE HOLDS NO STREAMS BY DESIGN: the editor
 	// closes both when the roster stops showing it (wsm.Visibility), so their
 	// close is no severed hop, and its next open is awaited afresh. Read
@@ -1104,6 +1101,28 @@ func (s *server) holdParticipant(ws ids.WorkspaceID, host bool, delta int) {
 	s.publishParticipants(ws, hops)
 }
 
+// holdEditorHost records that one of PAGE's editor's host streams of PAGE's
+// workspace opened (DELTA +1) or ended (-1).
+//
+// AN EDITOR'S REPORT OF A WORKSPACE'S PAGE IS SCOPED TO THAT EDITOR'S HOST
+// STREAMS OF IT (pageheld): the editor restates it on its next host
+// subscribe, and the last of its streams ending forgets it. Another editor's
+// streams of the workspace keep only that editor's report, so an editor that
+// exits leaves no page counted while another stays linked. The forget is
+// taken under the lock ReportPageState applies a report under
+// (applyPageReport), so a report that raced this close either landed before
+// it and is forgotten here, or finds no stream of its editor standing and
+// sets nothing.
+func (s *server) holdEditorHost(page pageheld.Page, delta int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.editorHosts[page] += delta; s.editorHosts[page] > 0 {
+		return
+	}
+	delete(s.editorHosts, page)
+	s.deps.HeldPages.Forget(page)
+}
+
 // ReportPageUnloading records that Emacs is about to unload a workspace's page
 // on purpose, so the web stream ending with it leaves the web hop AWAITED
 // rather than broken until a page connects again (participantHopsLocked).
@@ -1126,6 +1145,14 @@ func (s *server) ReportPageUnloading(
 	return connect.NewResponse(resp), nil
 }
 
+// editorPage answers WS's page as the editor a request names holds it, under
+// UnnamedEditor when the request names none: an editor of a build before
+// requests named it (validateEditorInstance refused a set one with no id).
+// Every request that scopes held-page state builds its page here.
+func editorPage(editor *agentreplv1.EditorInstance, ws ids.WorkspaceID) pageheld.Page {
+	return pageheld.Page{Editor: pageheld.Editor(editor.GetValue()), Workspace: ws}
+}
+
 // pageProcess answers the page view's process a report names, NoProcess when
 // it names none (validateReportPageStateRequest refused a zero pid).
 func pageProcess(p *agentreplv1.PageWebProcess) pageheld.Process {
@@ -1143,11 +1170,12 @@ func pageProcessContext(ctx dlog.Context, process pageheld.Process) dlog.Context
 	return ctx
 }
 
-// ReportPageState records whether Emacs's web view holds a workspace's page,
-// and why it was loaded, in the held-page table (pageheld): a load or an
-// unload counted once, a restatement counted never. The state lasts while the
-// workspace's host stream stands (holdParticipant forgets it), so a report
-// that finds no host stream standing sets nothing (applyPageReport).
+// ReportPageState records whether an editor's web view holds a workspace's
+// page, and why it was loaded, in the held-page table (pageheld), under the
+// editor the report names: a load or an unload counted once, a restatement
+// counted never. The state lasts while that editor's host stream of the
+// workspace stands (holdEditorHost forgets it), so a report that finds none
+// standing sets nothing (applyPageReport).
 func (s *server) ReportPageState(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.ReportPageStateRequest],
@@ -1161,7 +1189,7 @@ func (s *server) ReportPageState(
 	if done {
 		return answer(resp, cerr)
 	}
-	ws := subject.Record.ID
+	page := editorPage(req.Msg.Editor, subject.Record.ID)
 	var apply, applied func()
 	var arm string
 	switch report := req.Msg.GetReport().(type) {
@@ -1169,14 +1197,14 @@ func (s *server) ReportPageState(
 		reason := pageLoadReason(report.Loaded.GetReason())
 		process := pageProcess(report.Loaded.WebProcess)
 		arm = "loaded"
-		apply = func() { s.deps.HeldPages.Loaded(ws, reason, process) }
+		apply = func() { s.deps.HeldPages.Loaded(page, reason, process) }
 		applied = func() {
 			subject.Log.Info(opPageState, "Emacs loaded the workspace's page", pageProcessContext(dlog.Context{"report": arm, "reason": string(reason)}, process))
 		}
 	case *agentreplv1.ReportPageStateRequest_Unloaded:
 		reason := pageUnloadReason(report.Unloaded.GetReason())
 		arm = "unloaded"
-		apply = func() { s.deps.HeldPages.Unloaded(ws, reason) }
+		apply = func() { s.deps.HeldPages.Unloaded(page, reason) }
 		applied = func() {
 			subject.Log.Info(opPageState, "Emacs dropped the workspace's page", dlog.Context{"report": arm, "reason": string(reason)})
 		}
@@ -1184,13 +1212,13 @@ func (s *server) ReportPageState(
 		reason := pageLoadReason(report.Held.GetReason())
 		process := pageProcess(report.Held.WebProcess)
 		arm = "held"
-		apply = func() { s.deps.HeldPages.Held(ws, reason, process) }
+		apply = func() { s.deps.HeldPages.Held(page, reason, process) }
 		applied = func() {
 			subject.Log.Debug(opPageState, "Emacs restated that it holds the workspace's page", pageProcessContext(dlog.Context{"report": arm, "reason": string(reason)}, process))
 		}
 	case *agentreplv1.ReportPageStateRequest_NotHeld:
 		arm = "not_held"
-		apply = func() { s.deps.HeldPages.Forget(ws) }
+		apply = func() { s.deps.HeldPages.Forget(page) }
 		applied = func() {
 			subject.Log.Debug(opPageState, "Emacs restated that it holds no page of the workspace", dlog.Context{"report": arm})
 		}
@@ -1199,30 +1227,31 @@ func (s *server) ReportPageState(
 		// knows every arm the request declares.
 		panic(fmt.Sprintf("ReportPageState: unhandled report arm %T", report))
 	}
-	if s.applyPageReport(ws, apply) {
+	if s.applyPageReport(page, apply) {
 		applied()
 	} else {
-		subject.Log.Info(opPageState, "a page report found no host stream of the workspace standing, so it set nothing; Emacs restates the page on its next host subscribe",
-			dlog.Context{"report": arm})
+		subject.Log.Info(opPageState, "a page report found no host stream of its editor of the workspace standing, so it set nothing; Emacs restates the page on its next host subscribe",
+			dlog.Context{"report": arm, "editor": string(page.Editor)})
 	}
 	resp.Result = &agentreplv1.ReportPageStateResponse_Success{Success: &agentreplv1.ReportPageStateSuccess{}}
 	return connect.NewResponse(resp), nil
 }
 
 // applyPageReport runs APPLY, one page report's effect on the held-page table,
-// when a host stream of WS stands, and answers whether it ran.
+// when a host stream of PAGE's editor of its workspace stands, and answers
+// whether it ran.
 //
-// THE REPORT IS SCOPED TO THE HOST STREAM STRUCTURALLY. The check and APPLY
-// run under the lock holdParticipant forgets the page under when the last
-// host stream ends, so a report in flight across that close (2026-11-25
+// THE REPORT IS SCOPED TO ITS EDITOR'S HOST STREAM STRUCTURALLY. The check
+// and APPLY run under the lock holdEditorHost forgets the page under when the
+// editor's last host stream of the workspace ends, so a report in flight across that close (2026-11-25
 // 12:33, a load sent before a release landed after the stream had ended and
 // left a page counted that no web view held) can never set state the close
 // already cleared. A report before the stream stands is lost to nothing:
 // Emacs restates the page once its subscribe opens.
-func (s *server) applyPageReport(ws ids.WorkspaceID, apply func()) bool {
+func (s *server) applyPageReport(page pageheld.Page, apply func()) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.hostHeld[ws] <= 0 {
+	if s.editorHosts[page] <= 0 {
 		return false
 	}
 	apply()

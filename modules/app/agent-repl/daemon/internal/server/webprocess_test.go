@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -343,8 +344,15 @@ func TestClientLogRecordsAnUnreadablePageStallAndObservesNothing(t *testing.T) {
 // attachment latch, so the held-page table counts the view.
 func openPageView(t *testing.T, h *harness, ctx context.Context, page string, ws *workspacev1.WorkspaceRef) *connect.ServerStreamForClient[agentreplv1.WatchPageResponse] {
 	t.Helper()
+	return openEditorPageView(t, h, ctx, page, ws, nil)
+}
+
+// openEditorPageView opens a page view's stream of WS that EDITOR's web view
+// holds, and reads its attachment latch, so the held-page table counts it.
+func openEditorPageView(t *testing.T, h *harness, ctx context.Context, page string, ws *workspacev1.WorkspaceRef, editor *agentreplv1.EditorInstance) *connect.ServerStreamForClient[agentreplv1.WatchPageResponse] {
+	t.Helper()
 	stream, err := h.Client.WatchPage(ctx, connect.NewRequest(&agentreplv1.WatchPageRequest{
-		Page: page, Document: &agentreplv1.WatchPageRequest_WorkspacePage{WorkspacePage: &agentreplv1.WorkspacePageDocument{Workspace: ws}},
+		Page: page, Document: &agentreplv1.WatchPageRequest_WorkspacePage{WorkspacePage: &agentreplv1.WorkspacePageDocument{Workspace: ws, Editor: editor}},
 	}))
 	if err != nil {
 		t.Fatalf("open the page view's stream: %v", err)
@@ -378,23 +386,75 @@ func TestAPageViewsStreamCountsItsPageHeldWhileItStands(t *testing.T) {
 	}
 }
 
-func TestAPageViewNamingNoWorkspaceIsRefused(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-
-	// Act
-	stream, err := h.Client.WatchPage(context.Background(), connect.NewRequest(&agentreplv1.WatchPageRequest{
-		Page: "page-1", Document: &agentreplv1.WatchPageRequest_WorkspacePage{WorkspacePage: &agentreplv1.WorkspacePageDocument{}},
-	}))
-	if err == nil && stream.Receive() {
-		t.Fatal("a page view naming no workspace attached")
+func TestAMalformedPageViewIsRefused(t *testing.T) {
+	tests := []struct {
+		name     string
+		document *agentreplv1.WorkspacePageDocument
+	}{
+		{name: "a page view naming no workspace", document: &agentreplv1.WorkspacePageDocument{}},
+		{name: "a page view naming an editor with no id", document: &agentreplv1.WorkspacePageDocument{Workspace: ref(), Editor: &agentreplv1.EditorInstance{}}},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
 
-	// Assert
-	if err == nil {
-		err = stream.Err()
+			// Act
+			stream, err := h.Client.WatchPage(context.Background(), connect.NewRequest(&agentreplv1.WatchPageRequest{
+				Page: "page-1", Document: &agentreplv1.WatchPageRequest_WorkspacePage{WorkspacePage: tt.document},
+			}))
+			if err == nil && stream.Receive() {
+				t.Fatal("the malformed page view attached")
+			}
+
+			// Assert
+			if err == nil {
+				err = stream.Err()
+			}
+			if connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Fatalf("err = %v, want InvalidArgument", err)
+			}
+			if got := h.HeldPages.Snapshot(); len(got) != 0 {
+				t.Fatalf("held pages = %v, want none from a refused view", got)
+			}
+		})
 	}
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("err = %v, want InvalidArgument", err)
+}
+
+func TestAPageViewIsComparedWithItsOwnEditorsReport(t *testing.T) {
+	tests := []struct {
+		name string
+		// viewEditor is the editor the page view names; main reports the page.
+		viewEditor *agentreplv1.EditorInstance
+		want       []pageheld.Cause
+	}{
+		{name: "the view names the editor that reports it", viewEditor: editorNamed("main")},
+		{name: "the view names another editor", viewEditor: editorNamed("second"), want: []pageheld.Cause{pageheld.ViewOnly, pageheld.EmacsOnly}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			holdEditorHostStream(t, h, editorNamed("main"))
+			reportPageState(t, h, &agentreplv1.ReportPageStateRequest{
+				Editor: editorNamed("main"),
+				Report: &agentreplv1.ReportPageStateRequest_Held{Held: &agentreplv1.ReportPageStateHeld{Reason: shownReason()}},
+			})
+			ctx, cancel := context.WithTimeout(context.Background(), openBound)
+			defer cancel()
+			openEditorPageView(t, h, ctx, "page-1", ref(), tt.viewEditor)
+			h.HeldPages.Tick()
+
+			// Act
+			var began []pageheld.Cause
+			for _, d := range h.HeldPages.Tick().Began {
+				began = append(began, d.Cause)
+			}
+
+			// Assert
+			if !slices.Equal(began, tt.want) {
+				t.Fatalf("began %v, want %v", began, tt.want)
+			}
+		})
 	}
 }

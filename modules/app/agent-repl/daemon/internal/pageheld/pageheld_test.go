@@ -23,8 +23,11 @@ func (c *counts) CountPageUnload(r UnloadReason) { c.unloads = append(c.unloads,
 // table answers an empty table counting into C, recording on a test logger.
 func table(c *counts) *Table { return New(c, dlog.NewTestLogger()) }
 
+// pg answers WS's page as the unnamed editor holds it.
+func pg(ws ids.WorkspaceID) Page { return Page{Workspace: ws} }
+
 // view attaches a page view of WS, its page stream named after it.
-func view(t *Table, ws ids.WorkspaceID) { t.ViewAttached("page-"+string(ws), ws) }
+func view(t *Table, ws ids.WorkspaceID) { t.ViewAttached("page-"+string(ws), pg(ws)) }
 
 func TestALoadIsHeldAndCounted(t *testing.T) {
 	// Arrange
@@ -32,7 +35,7 @@ func TestALoadIsHeldAndCounted(t *testing.T) {
 	tab := table(c)
 
 	// Act
-	tab.Loaded("a", LoadAllocated, NoProcess)
+	tab.Loaded(pg("a"), LoadAllocated, NoProcess)
 
 	// Assert
 	if got := tab.Reported(); len(got) != 1 || got["a"] != LoadAllocated || len(c.loads) != 1 || c.loads[0] != LoadAllocated {
@@ -44,10 +47,10 @@ func TestAnUnloadDropsThePageAndIsCounted(t *testing.T) {
 	// Arrange
 	c := &counts{}
 	tab := table(c)
-	tab.Loaded("a", LoadShown, ProcessOf(41))
+	tab.Loaded(pg("a"), LoadShown, ProcessOf(41))
 
 	// Act
-	tab.Unloaded("a", UnloadDeallocated)
+	tab.Unloaded(pg("a"), UnloadDeallocated)
 
 	// Assert
 	if got := tab.Reported(); len(got) != 0 || len(c.unloads) != 1 || c.unloads[0] != UnloadDeallocated {
@@ -64,9 +67,9 @@ func TestARestatementIsHeldButNeverCounted(t *testing.T) {
 	tab := table(c)
 
 	// Act
-	tab.Held("a", LoadSlot, NoProcess)
-	tab.Held("b", LoadShown, NoProcess)
-	tab.Forget("b")
+	tab.Held(pg("a"), LoadSlot, NoProcess)
+	tab.Held(pg("b"), LoadShown, NoProcess)
+	tab.Forget(pg("b"))
 
 	// Assert
 	if got := tab.Reported(); len(got) != 1 || got["a"] != LoadSlot || len(c.loads)+len(c.unloads) != 0 {
@@ -80,15 +83,15 @@ func TestEachPageViewsProcess(t *testing.T) {
 		act  func(*Table)
 		want map[int]ids.WorkspaceID
 	}{
-		{name: "a load naming its process", act: func(t *Table) { t.Loaded("a", LoadShown, ProcessOf(41)) }, want: map[int]ids.WorkspaceID{41: "a"}},
-		{name: "a load whose view has no process yet", act: func(t *Table) { t.Loaded("a", LoadShown, NoProcess) }, want: map[int]ids.WorkspaceID{}},
+		{name: "a load naming its process", act: func(t *Table) { t.Loaded(pg("a"), LoadShown, ProcessOf(41)) }, want: map[int]ids.WorkspaceID{41: "a"}},
+		{name: "a load whose view has no process yet", act: func(t *Table) { t.Loaded(pg("a"), LoadShown, NoProcess) }, want: map[int]ids.WorkspaceID{}},
 		{name: "a restatement naming the view's new process", act: func(t *Table) {
-			t.Loaded("a", LoadShown, ProcessOf(41))
-			t.Held("a", LoadShown, ProcessOf(57))
+			t.Loaded(pg("a"), LoadShown, ProcessOf(41))
+			t.Held(pg("a"), LoadShown, ProcessOf(57))
 		}, want: map[int]ids.WorkspaceID{57: "a"}},
 		{name: "the page forgotten", act: func(t *Table) {
-			t.Loaded("a", LoadShown, ProcessOf(41))
-			t.Forget("a")
+			t.Loaded(pg("a"), LoadShown, ProcessOf(41))
+			t.Forget(pg("a"))
 		}, want: map[int]ids.WorkspaceID{}},
 	}
 	for _, tt := range tests {
@@ -140,7 +143,7 @@ func TestEveryAnswerIsACopy(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			tab := table(&counts{})
-			tab.Held("a", LoadSlot, NoProcess)
+			tab.Held(pg("a"), LoadSlot, NoProcess)
 			view(tab, "a")
 
 			// Act
@@ -157,8 +160,8 @@ func TestEveryAnswerIsACopy(t *testing.T) {
 func TestTheSnapshotIsThePageViewsLabelledWithEmacssReasons(t *testing.T) {
 	// Arrange
 	tab := table(&counts{})
-	tab.Held("a", LoadAllocated, NoProcess)
-	tab.Held("emacs-only", LoadShown, NoProcess)
+	tab.Held(pg("a"), LoadAllocated, NoProcess)
+	tab.Held(pg("emacs-only"), LoadShown, NoProcess)
 
 	// Act
 	view(tab, "a")
@@ -185,7 +188,7 @@ func TestAViewGoesWithItsLastStream(t *testing.T) {
 			// Arrange
 			tab := table(&counts{})
 			for i := range tt.streams {
-				tab.ViewAttached(string(rune('p'+i)), "a")
+				tab.ViewAttached(string(rune('p'+i)), pg("a"))
 			}
 
 			// Act
@@ -204,9 +207,9 @@ func TestAMalformedViewStreamPanics(t *testing.T) {
 		name string
 		act  func(*Table)
 	}{
-		{name: "a stream naming no page", act: func(t *Table) { t.ViewAttached("", "a") }},
-		{name: "a stream naming no workspace", act: func(t *Table) { t.ViewAttached("p", "") }},
-		{name: "one stream attached twice", act: func(t *Table) { t.ViewAttached("p", "a"); t.ViewAttached("p", "a") }},
+		{name: "a stream naming no page", act: func(t *Table) { t.ViewAttached("", pg("a")) }},
+		{name: "a stream naming no workspace", act: func(t *Table) { t.ViewAttached("p", pg("")) }},
+		{name: "one stream attached twice", act: func(t *Table) { t.ViewAttached("p", pg("a")); t.ViewAttached("p", pg("a")) }},
 		{name: "an end that no attach preceded", act: func(t *Table) { t.ViewGone("p") }},
 	}
 	for _, tt := range tests {
@@ -242,24 +245,24 @@ func TestADisagreementBeginsOnlyWhenItStandsAcrossTwoTicks(t *testing.T) {
 		},
 		{
 			name:    "a page Emacs reports whose view has no stream",
-			arrange: func(t *Table) { t.Held("a", LoadShown, NoProcess) },
+			arrange: func(t *Table) { t.Held(pg("a"), LoadShown, NoProcess) },
 			want:    []Cause{EmacsOnly},
 		},
 		{
 			name:    "both ways at once",
-			arrange: func(t *Table) { view(t, "a"); t.Held("e", LoadShown, NoProcess) },
+			arrange: func(t *Table) { view(t, "a"); t.Held(pg("e"), LoadShown, NoProcess) },
 			want:    []Cause{ViewOnly, EmacsOnly},
 		},
 		{
 			name:    "Emacs's report of another workspace between the ticks",
 			arrange: func(t *Table) { view(t, "a") },
-			between: func(t *Table) { t.Loaded("b", LoadShown, NoProcess); t.Unloaded("b", UnloadReleased) },
+			between: func(t *Table) { t.Loaded(pg("b"), LoadShown, NoProcess); t.Unloaded(pg("b"), UnloadReleased) },
 			want:    []Cause{ViewOnly},
 		},
 		{
 			name:    "Emacs's report of the workspace between the ticks: a report in flight",
 			arrange: func(t *Table) { view(t, "a") },
-			between: func(t *Table) { t.Forget("a") },
+			between: func(t *Table) { t.Forget(pg("a")) },
 		},
 		{
 			name:    "a view that went and came back between the ticks",
@@ -296,11 +299,11 @@ func TestADisagreementBeginsOnlyWhenItStandsAcrossTwoTicks(t *testing.T) {
 	}
 }
 
-func TestABeganDisagreementNamesItsWorkspacesAndBothSets(t *testing.T) {
+func TestABeganDisagreementNamesItsPagesAndBothSets(t *testing.T) {
 	// Arrange
 	tab := table(&counts{})
-	tab.Held("c", LoadShown, NoProcess)
-	tab.Held("a", LoadShown, NoProcess)
+	tab.Held(pg("c"), LoadShown, NoProcess)
+	tab.Held(pg("a"), LoadShown, NoProcess)
 	view(tab, "b")
 	view(tab, "a")
 	tab.Tick()
@@ -310,15 +313,15 @@ func TestABeganDisagreementNamesItsWorkspacesAndBothSets(t *testing.T) {
 
 	// Assert
 	want := []Disagreement{
-		{Cause: ViewOnly, Workspaces: []ids.WorkspaceID{"b"}, Views: []ids.WorkspaceID{"a", "b"}, Emacs: []ids.WorkspaceID{"a", "c"}},
-		{Cause: EmacsOnly, Workspaces: []ids.WorkspaceID{"c"}, Views: []ids.WorkspaceID{"a", "b"}, Emacs: []ids.WorkspaceID{"a", "c"}},
+		{Cause: ViewOnly, Pages: []Page{pg("b")}, Views: []Page{pg("a"), pg("b")}, Emacs: []Page{pg("a"), pg("c")}},
+		{Cause: EmacsOnly, Pages: []Page{pg("c")}, Views: []Page{pg("a"), pg("b")}, Emacs: []Page{pg("a"), pg("c")}},
 	}
 	if len(check.Began) != len(want) {
 		t.Fatalf("began %+v, want %+v", check.Began, want)
 	}
 	for i, d := range check.Began {
 		w := want[i]
-		if d.Cause != w.Cause || !slices.Equal(d.Workspaces, w.Workspaces) || !slices.Equal(d.Views, w.Views) || !slices.Equal(d.Emacs, w.Emacs) {
+		if d.Cause != w.Cause || !slices.Equal(d.Pages, w.Pages) || !slices.Equal(d.Views, w.Views) || !slices.Equal(d.Emacs, w.Emacs) {
 			t.Fatalf("began %+v, want %+v", check.Began, want)
 		}
 	}
@@ -373,7 +376,7 @@ func TestRunRecordsEachCauseAtItsBeginAndItsClearing(t *testing.T) {
 
 	// Assert
 	warn, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "warn", Operation: op})
-	if !ok || warn.Context["cause"] != string(ViewOnly) || !slices.Equal(warn.Context["workspaces"].([]string), []string{"a"}) {
+	if !ok || warn.Context["cause"] != string(ViewOnly) || !slices.Equal(warn.Context["pages"].([]string), []string{"a"}) {
 		t.Fatalf("warn = %+v, found %v; want view_only naming a", warn, ok)
 	}
 	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "info", Operation: op, Message: "the page views and Emacs's report agree again"}); !ok {
@@ -392,7 +395,7 @@ func TestAnUndeclaredLoadReasonPanics(t *testing.T) {
 	}()
 
 	// Act
-	tab.Loaded("a", "whim", NoProcess)
+	tab.Loaded(pg("a"), "whim", NoProcess)
 }
 
 func TestATableWithoutItsCollaboratorsPanics(t *testing.T) {
@@ -414,6 +417,139 @@ func TestATableWithoutItsCollaboratorsPanics(t *testing.T) {
 
 			// Act
 			tt.make()
+		})
+	}
+}
+
+// on answers WS's page as EDITOR holds it.
+func on(editor Editor, ws ids.WorkspaceID) Page { return Page{Editor: editor, Workspace: ws} }
+
+func TestOneEditorsReportNeverChangesAnothersPage(t *testing.T) {
+	tests := []struct {
+		name string
+		act  func(*Table)
+	}{
+		{name: "the other editor restates it holds no page of the workspace", act: func(t *Table) { t.Forget(on("second", "a")) }},
+		{name: "the other editor unloads its own page of the workspace", act: func(t *Table) {
+			t.Loaded(on("second", "a"), LoadShown, NoProcess)
+			t.Unloaded(on("second", "a"), UnloadReleased)
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			tab := table(&counts{})
+			tab.Held(on("main", "a"), LoadSlot, ProcessOf(41))
+			tab.ViewAttached("page-a", on("main", "a"))
+			tab.Tick()
+
+			// Act
+			tt.act(tab)
+
+			// Assert
+			if got := tab.Reported(); got["a"] != LoadSlot {
+				t.Fatalf("reported = %v, want a still held for slot", got)
+			}
+			if pid, ok := tab.ProcessOf("a"); !ok || pid != 41 {
+				t.Fatalf("ProcessOf(a) = %d, %v; want 41", pid, ok)
+			}
+			if began := tab.Tick().Began; len(began) != 0 {
+				t.Fatalf("began %+v, want no disagreement", began)
+			}
+		})
+	}
+}
+
+func TestAViewIsComparedWithItsOwnEditorsReport(t *testing.T) {
+	tests := []struct {
+		name string
+		// report is the page the report names; the view is main's page of a.
+		report Page
+		want   []Cause
+	}{
+		{name: "its own editor reports the page", report: on("main", "a")},
+		{name: "only another editor reports a page of the workspace", report: on("second", "a"), want: []Cause{ViewOnly, EmacsOnly}},
+		{name: "an editor of an older build reports a page of the workspace", report: on(UnnamedEditor, "a"), want: []Cause{ViewOnly, EmacsOnly}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			tab := table(&counts{})
+			tab.ViewAttached("page-a", on("main", "a"))
+			tab.Held(tt.report, LoadShown, NoProcess)
+			tab.Tick()
+
+			// Act
+			var began []Cause
+			for _, d := range tab.Tick().Began {
+				began = append(began, d.Cause)
+			}
+
+			// Assert
+			if !slices.Equal(began, tt.want) {
+				t.Fatalf("began %v, want %v", began, tt.want)
+			}
+		})
+	}
+}
+
+func TestAWorkspaceTwoEditorsHoldIsAnsweredOnce(t *testing.T) {
+	// Arrange
+	tab := table(&counts{})
+	tab.ViewAttached("page-1", on("main", "a"))
+	tab.ViewAttached("page-2", on("second", "a"))
+	tab.Held(on("second", "a"), LoadAllocated, ProcessOf(57))
+
+	// Act
+	snapshot, reported := tab.Snapshot(), tab.Reported()
+	pid, ok := tab.ProcessOf("a")
+
+	// Assert
+	if len(snapshot) != 1 || snapshot["a"] != LoadAllocated {
+		t.Fatalf("snapshot = %v, want a once, for the reason the reporting editor gave", snapshot)
+	}
+	if len(reported) != 1 || reported["a"] != LoadAllocated || !ok || pid != 57 {
+		t.Fatalf("reported = %v, process %d %v; want a for allocated in 57", reported, pid, ok)
+	}
+}
+
+func TestEachEditorsProcessIsNamedAndTheFirstEditorAnswersForItsWorkspace(t *testing.T) {
+	// Arrange
+	tab := table(&counts{})
+	tab.Held(on("main", "a"), LoadShown, ProcessOf(41))
+	tab.Held(on("second", "a"), LoadShown, ProcessOf(57))
+
+	// Act
+	processes := tab.Processes()
+	pid, ok := tab.ProcessOf("a")
+
+	// Assert
+	if len(processes) != 2 || processes[41] != "a" || processes[57] != "a" {
+		t.Fatalf("processes = %v, want both editors' views of a", processes)
+	}
+	if !ok || pid != 41 {
+		t.Fatalf("ProcessOf(a) = %d, %v; want main's 41", pid, ok)
+	}
+}
+
+func TestAPageIsNamedByItsWorkspaceAndItsEditor(t *testing.T) {
+	tests := []struct {
+		name string
+		page Page
+		want string
+	}{
+		{name: "an editor of an older build", page: on(UnnamedEditor, "a"), want: "a"},
+		{name: "a named editor", page: on("emacs-1-x", "a"), want: "a@emacs-1-x"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := tt.page.String()
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("String() = %q, want %q", got, tt.want)
+			}
 		})
 	}
 }

@@ -13,6 +13,8 @@
 
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { EditorInstance } from "./editor_instance_pb";
+import { file_agentrepl_v1_editor_instance } from "./editor_instance_pb";
 import type { NarrowKeysToSelection } from "./keys_narrowing_pb";
 import { file_agentrepl_v1_keys_narrowing } from "./keys_narrowing_pb";
 import type { NewsDigestOverlay } from "../../frontend/v1/news_digest_pb";
@@ -39,7 +41,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_watch_daemon.proto.
  */
 export const file_agentrepl_v1_endpoint_watch_daemon: GenFile = /*@__PURE__*/
-  fileDesc("CihhZ2VudHJlcGwvdjEvZW5kcG9pbnRfd2F0Y2hfZGFlbW9uLnByb3RvEgxhZ2VudHJlcGwudjEihAEKEldhdGNoRGFlbW9uUmVxdWVzdBIvCgVlbWFjcxgBIAEoCzIeLmFnZW50cmVwbC52MS5XYXRjaERhZW1vbkVtYWNzSAASMwoHd2VidmlldxgCIAEoCzIgLmFnZW50cmVwbC52MS5XYXRjaERhZW1vbldlYnZpZXdIAEIICgZjbGllbnQiwAEKEFdhdGNoRGFlbW9uRW1hY3MSEwoLZWxpc3BfYnVpbGQYASABKAkSKAoFZm9jdXMYAiABKAsyGS5hZ2VudHJlcGwudjEuRWRpdG9yRm9jdXMSLgoIaW5zdGFuY2UYAyABKAsyHC5hZ2VudHJlcGwudjEuRWRpdG9ySW5zdGFuY2USMQoHcHJvY2VzcxgEIAEoCzIbLmFnZW50cmVwbC52MS5FZGl0b3JQcm9jZXNzSACIAQFCCgoIX3Byb2Nlc3MiHwoORWRpdG9ySW5zdGFuY2USDQoFdmFsdWUYASABKAkiHAoNRWRpdG9yUHJvY2VzcxILCgNwaWQYASABKAUiFAoSV2F0Y2hEYWVtb25XZWJ2aWV3IqUIChNXYXRjaERhZW1vblJlc3BvbnNlEkMKEnNodXRkb3duX2Fubm91bmNlZBgBIAEoCzIlLmFnZW50cmVwbC52MS5EYWVtb25TaHV0ZG93bkFubm91bmNlZEgAEj0KD2RyYWluX3NjaGVkdWxlZBgCIAEoCzIiLmFnZW50cmVwbC52MS5EYWVtb25EcmFpblNjaGVkdWxlZEgAEj0KD2RyYWluX2NhbmNlbGxlZBgDIAEoCzIiLmFnZW50cmVwbC52MS5EYWVtb25EcmFpbkNhbmNlbGxlZEgAEkQKEW11dGF0aW9uX3Byb2dyZXNzGAQgASgLMicuYWdlbnRyZXBsLnYxLldvcmtzcGFjZU11dGF0aW9uUHJvZ3Jlc3NIABI3CgxyZWxvYWRfZWxpc3AYBSABKAsyHy5hZ2VudHJlcGwudjEuRGFlbW9uUmVsb2FkRWxpc3BIABI5Cg1lbGlzcF9jdXJyZW50GA0gASgLMiAuYWdlbnRyZXBsLnYxLkRhZW1vbkVsaXNwQ3VycmVudEgAEjIKBmVuZGluZxgGIAEoCzIgLmFnZW50cmVwbC52MS5EYWVtb25TdHJlYW1FbmRpbmdIABI9Cg9mYXVsdHNfc3RhbmRpbmcYByABKAsyIi5hZ2VudHJlcGwudjEuRGFlbW9uRmF1bHRzU3RhbmRpbmdIABI8Cg9wZXJzaXN0ZW50X3dpZmkYCCABKAsyIS5hZ2VudHJlcGwudjEuUGVyc2lzdGVudFdpZmlTdGF0ZUgAEjcKC25ld3NfZGlnZXN0GAkgASgLMiAuYWdlbnRyZXBsLnYxLk5ld3NEaWdlc3RTdGFuZGluZ0gAEjsKDnJlbG9hZF93ZWJob3N0GAsgASgLMiEuYWdlbnRyZXBsLnYxLkRhZW1vblJlbG9hZFdlYmhvc3RIABJGChRuZXdfdGhyZWFkX3JlcXVlc3RlZBgMIAEoCzImLmFnZW50cmVwbC52MS5EYWVtb25OZXdUaHJlYWRSZXF1ZXN0ZWRIABJQChRub3RpZmljYXRpb25fY2xpY2tlZBgOIAEoCzIwLmFnZW50cmVwbC52MS5EYWVtb25Xb3Jrc3BhY2VOb3RpZmljYXRpb25DbGlja2VkSAASSAoQc2VsZWN0X3JlcXVlc3RlZBgPIAEoCzIsLmFnZW50cmVwbC52MS5EYWVtb25Xb3Jrc3BhY2VTZWxlY3RSZXF1ZXN0ZWRIABIwCghldmFsdWF0ZRgQIAEoCzIcLmFnZW50cmVwbC52MS5EYWVtb25FdmFsdWF0ZUgAEj0KD3Byb2plY3RfY3JlYXRlZBgRIAEoCzIiLmFnZW50cmVwbC52MS5EYWVtb25Qcm9qZWN0Q3JlYXRlZEgAQgYKBHB1c2hKBAgKEAtSB3N0YXJ0dXAiUwoiRGFlbW9uV29ya3NwYWNlTm90aWZpY2F0aW9uQ2xpY2tlZBItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmIkUKFERhZW1vblByb2plY3RDcmVhdGVkEi0KCXdvcmtzcGFjZRgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYingEKHkRhZW1vbldvcmtzcGFjZVNlbGVjdFJlcXVlc3RlZBItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEj0KC25hcnJvd19rZXlzGAIgASgLMiMuYWdlbnRyZXBsLnYxLk5hcnJvd0tleXNUb1NlbGVjdGlvbkgAiAEBQg4KDF9uYXJyb3dfa2V5cyKBAQoORGFlbW9uRXZhbHVhdGUSLQoJd29ya3NwYWNlGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIyCgV0b2tlbhgCIAEoCzIjLmFnZW50cmVwbC52MS5FZGl0b3JFdmFsdWF0aW9uVG9rZW4SDAoEdGV4dBgDIAEoCSJ/ChJOZXdzRGlnZXN0U3RhbmRpbmcSLwoFc2hvd24YASABKAsyHi5mcm9udGVuZC52MS5OZXdzRGlnZXN0T3ZlcmxheUgAEiwKBG5vbmUYAiABKAsyHC5hZ2VudHJlcGwudjEuTmV3c0RpZ2VzdE5vbmVIAEIKCghzdGFuZGluZyIQCg5OZXdzRGlnZXN0Tm9uZSJJChREYWVtb25GYXVsdHNTdGFuZGluZxIxCgZmYXVsdHMYASADKAsyIS5hZ2VudHJlcGwudjEuRGFlbW9uU3RhbmRpbmdGYXVsdCJ1ChNEYWVtb25TdGFuZGluZ0ZhdWx0EhAKCGZhdWx0X2lkGAEgASgJEgwKBGxpbmUYAiABKAkSKAoFZmF1bHQYAyABKAsyGS5hZ2VudHJlcGwudjEuRGFlbW9uRmF1bHQSFAoMb3BlbmVkX2F0X21zGAQgASgDIjcKEURhZW1vblJlbG9hZEVsaXNwEhMKC21vZHVsZV9yb290GAEgASgJEg0KBWJ1aWxkGAIgASgJIiMKEkRhZW1vbkVsaXNwQ3VycmVudBINCgVidWlsZBgBIAEoCSIkChNEYWVtb25SZWxvYWRXZWJob3N0Eg0KBWJ1aWxkGAEgASgJIp8BChdEYWVtb25TaHV0ZG93bkFubm91bmNlZBIUCgdhZGRyZXNzGAEgASgJSACIAQESMAoFY2F1c2UYAiABKAsyIS5hZ2VudHJlcGwudjEuRGFlbW9uU2h1dGRvd25DYXVzZRIaChJleHBlY3RlZF9vdXRhZ2VfbXMYAyABKAMSFAoMbWludGVkX2F0X21zGAQgASgDQgoKCF9hZGRyZXNzIuwBChNEYWVtb25TaHV0ZG93bkNhdXNlEkoKEnNlbGZfbWVyZ2Vfcm9sbG91dBgBIAEoCzIsLmFnZW50cmVwbC52MS5EYWVtb25TaHV0ZG93blNlbGZNZXJnZVJvbGxvdXRIABJFCg9zY2hlZHVsZWRfZHJhaW4YAiABKAsyKi5hZ2VudHJlcGwudjEuRGFlbW9uU2h1dGRvd25TY2hlZHVsZWREcmFpbkgAEjoKCWltbWVkaWF0ZRgDIAEoCzIlLmFnZW50cmVwbC52MS5EYWVtb25TaHV0ZG93bkltbWVkaWF0ZUgAQgYKBGtpbmQiIAoeRGFlbW9uU2h1dGRvd25TZWxmTWVyZ2VSb2xsb3V0IkkKHERhZW1vblNodXRkb3duU2NoZWR1bGVkRHJhaW4SKQoGcmVhc29uGAEgASgLMhkuYWdlbnRyZXBsLnYxLkRyYWluUmVhc29uIkQKF0RhZW1vblNodXRkb3duSW1tZWRpYXRlEikKBnJlYXNvbhgBIAEoCzIZLmFnZW50cmVwbC52MS5EcmFpblJlYXNvbiJQChREYWVtb25EcmFpblNjaGVkdWxlZBINCgVhdF9tcxgBIAEoAxIpCgZyZWFzb24YAiABKAsyGS5hZ2VudHJlcGwudjEuRHJhaW5SZWFzb24iFgoURGFlbW9uRHJhaW5DYW5jZWxsZWQiGgoYRGFlbW9uTmV3VGhyZWFkUmVxdWVzdGVkQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_agentrepl_v1_keys_narrowing, file_frontend_v1_news_digest, file_agentrepl_v1_daemon_stream_ending, file_agentrepl_v1_endpoint_daemon_health, file_agentrepl_v1_drain_reason, file_agentrepl_v1_editor_evaluation, file_agentrepl_v1_editor_focus, file_agentrepl_v1_persistent_wifi, file_agentrepl_v1_workspace_mutation_progress, file_workspace_v1_workspace]);
+  fileDesc("CihhZ2VudHJlcGwvdjEvZW5kcG9pbnRfd2F0Y2hfZGFlbW9uLnByb3RvEgxhZ2VudHJlcGwudjEihAEKEldhdGNoRGFlbW9uUmVxdWVzdBIvCgVlbWFjcxgBIAEoCzIeLmFnZW50cmVwbC52MS5XYXRjaERhZW1vbkVtYWNzSAASMwoHd2VidmlldxgCIAEoCzIgLmFnZW50cmVwbC52MS5XYXRjaERhZW1vbldlYnZpZXdIAEIICgZjbGllbnQiwAEKEFdhdGNoRGFlbW9uRW1hY3MSEwoLZWxpc3BfYnVpbGQYASABKAkSKAoFZm9jdXMYAiABKAsyGS5hZ2VudHJlcGwudjEuRWRpdG9yRm9jdXMSLgoIaW5zdGFuY2UYAyABKAsyHC5hZ2VudHJlcGwudjEuRWRpdG9ySW5zdGFuY2USMQoHcHJvY2VzcxgEIAEoCzIbLmFnZW50cmVwbC52MS5FZGl0b3JQcm9jZXNzSACIAQFCCgoIX3Byb2Nlc3MiHAoNRWRpdG9yUHJvY2VzcxILCgNwaWQYASABKAUiFAoSV2F0Y2hEYWVtb25XZWJ2aWV3IqUIChNXYXRjaERhZW1vblJlc3BvbnNlEkMKEnNodXRkb3duX2Fubm91bmNlZBgBIAEoCzIlLmFnZW50cmVwbC52MS5EYWVtb25TaHV0ZG93bkFubm91bmNlZEgAEj0KD2RyYWluX3NjaGVkdWxlZBgCIAEoCzIiLmFnZW50cmVwbC52MS5EYWVtb25EcmFpblNjaGVkdWxlZEgAEj0KD2RyYWluX2NhbmNlbGxlZBgDIAEoCzIiLmFnZW50cmVwbC52MS5EYWVtb25EcmFpbkNhbmNlbGxlZEgAEkQKEW11dGF0aW9uX3Byb2dyZXNzGAQgASgLMicuYWdlbnRyZXBsLnYxLldvcmtzcGFjZU11dGF0aW9uUHJvZ3Jlc3NIABI3CgxyZWxvYWRfZWxpc3AYBSABKAsyHy5hZ2VudHJlcGwudjEuRGFlbW9uUmVsb2FkRWxpc3BIABI5Cg1lbGlzcF9jdXJyZW50GA0gASgLMiAuYWdlbnRyZXBsLnYxLkRhZW1vbkVsaXNwQ3VycmVudEgAEjIKBmVuZGluZxgGIAEoCzIgLmFnZW50cmVwbC52MS5EYWVtb25TdHJlYW1FbmRpbmdIABI9Cg9mYXVsdHNfc3RhbmRpbmcYByABKAsyIi5hZ2VudHJlcGwudjEuRGFlbW9uRmF1bHRzU3RhbmRpbmdIABI8Cg9wZXJzaXN0ZW50X3dpZmkYCCABKAsyIS5hZ2VudHJlcGwudjEuUGVyc2lzdGVudFdpZmlTdGF0ZUgAEjcKC25ld3NfZGlnZXN0GAkgASgLMiAuYWdlbnRyZXBsLnYxLk5ld3NEaWdlc3RTdGFuZGluZ0gAEjsKDnJlbG9hZF93ZWJob3N0GAsgASgLMiEuYWdlbnRyZXBsLnYxLkRhZW1vblJlbG9hZFdlYmhvc3RIABJGChRuZXdfdGhyZWFkX3JlcXVlc3RlZBgMIAEoCzImLmFnZW50cmVwbC52MS5EYWVtb25OZXdUaHJlYWRSZXF1ZXN0ZWRIABJQChRub3RpZmljYXRpb25fY2xpY2tlZBgOIAEoCzIwLmFnZW50cmVwbC52MS5EYWVtb25Xb3Jrc3BhY2VOb3RpZmljYXRpb25DbGlja2VkSAASSAoQc2VsZWN0X3JlcXVlc3RlZBgPIAEoCzIsLmFnZW50cmVwbC52MS5EYWVtb25Xb3Jrc3BhY2VTZWxlY3RSZXF1ZXN0ZWRIABIwCghldmFsdWF0ZRgQIAEoCzIcLmFnZW50cmVwbC52MS5EYWVtb25FdmFsdWF0ZUgAEj0KD3Byb2plY3RfY3JlYXRlZBgRIAEoCzIiLmFnZW50cmVwbC52MS5EYWVtb25Qcm9qZWN0Q3JlYXRlZEgAQgYKBHB1c2hKBAgKEAtSB3N0YXJ0dXAiUwoiRGFlbW9uV29ya3NwYWNlTm90aWZpY2F0aW9uQ2xpY2tlZBItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmIkUKFERhZW1vblByb2plY3RDcmVhdGVkEi0KCXdvcmtzcGFjZRgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYingEKHkRhZW1vbldvcmtzcGFjZVNlbGVjdFJlcXVlc3RlZBItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEj0KC25hcnJvd19rZXlzGAIgASgLMiMuYWdlbnRyZXBsLnYxLk5hcnJvd0tleXNUb1NlbGVjdGlvbkgAiAEBQg4KDF9uYXJyb3dfa2V5cyKBAQoORGFlbW9uRXZhbHVhdGUSLQoJd29ya3NwYWNlGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIyCgV0b2tlbhgCIAEoCzIjLmFnZW50cmVwbC52MS5FZGl0b3JFdmFsdWF0aW9uVG9rZW4SDAoEdGV4dBgDIAEoCSJ/ChJOZXdzRGlnZXN0U3RhbmRpbmcSLwoFc2hvd24YASABKAsyHi5mcm9udGVuZC52MS5OZXdzRGlnZXN0T3ZlcmxheUgAEiwKBG5vbmUYAiABKAsyHC5hZ2VudHJlcGwudjEuTmV3c0RpZ2VzdE5vbmVIAEIKCghzdGFuZGluZyIQCg5OZXdzRGlnZXN0Tm9uZSJJChREYWVtb25GYXVsdHNTdGFuZGluZxIxCgZmYXVsdHMYASADKAsyIS5hZ2VudHJlcGwudjEuRGFlbW9uU3RhbmRpbmdGYXVsdCJ1ChNEYWVtb25TdGFuZGluZ0ZhdWx0EhAKCGZhdWx0X2lkGAEgASgJEgwKBGxpbmUYAiABKAkSKAoFZmF1bHQYAyABKAsyGS5hZ2VudHJlcGwudjEuRGFlbW9uRmF1bHQSFAoMb3BlbmVkX2F0X21zGAQgASgDIjcKEURhZW1vblJlbG9hZEVsaXNwEhMKC21vZHVsZV9yb290GAEgASgJEg0KBWJ1aWxkGAIgASgJIiMKEkRhZW1vbkVsaXNwQ3VycmVudBINCgVidWlsZBgBIAEoCSIkChNEYWVtb25SZWxvYWRXZWJob3N0Eg0KBWJ1aWxkGAEgASgJIp8BChdEYWVtb25TaHV0ZG93bkFubm91bmNlZBIUCgdhZGRyZXNzGAEgASgJSACIAQESMAoFY2F1c2UYAiABKAsyIS5hZ2VudHJlcGwudjEuRGFlbW9uU2h1dGRvd25DYXVzZRIaChJleHBlY3RlZF9vdXRhZ2VfbXMYAyABKAMSFAoMbWludGVkX2F0X21zGAQgASgDQgoKCF9hZGRyZXNzIuwBChNEYWVtb25TaHV0ZG93bkNhdXNlEkoKEnNlbGZfbWVyZ2Vfcm9sbG91dBgBIAEoCzIsLmFnZW50cmVwbC52MS5EYWVtb25TaHV0ZG93blNlbGZNZXJnZVJvbGxvdXRIABJFCg9zY2hlZHVsZWRfZHJhaW4YAiABKAsyKi5hZ2VudHJlcGwudjEuRGFlbW9uU2h1dGRvd25TY2hlZHVsZWREcmFpbkgAEjoKCWltbWVkaWF0ZRgDIAEoCzIlLmFnZW50cmVwbC52MS5EYWVtb25TaHV0ZG93bkltbWVkaWF0ZUgAQgYKBGtpbmQiIAoeRGFlbW9uU2h1dGRvd25TZWxmTWVyZ2VSb2xsb3V0IkkKHERhZW1vblNodXRkb3duU2NoZWR1bGVkRHJhaW4SKQoGcmVhc29uGAEgASgLMhkuYWdlbnRyZXBsLnYxLkRyYWluUmVhc29uIkQKF0RhZW1vblNodXRkb3duSW1tZWRpYXRlEikKBnJlYXNvbhgBIAEoCzIZLmFnZW50cmVwbC52MS5EcmFpblJlYXNvbiJQChREYWVtb25EcmFpblNjaGVkdWxlZBINCgVhdF9tcxgBIAEoAxIpCgZyZWFzb24YAiABKAsyGS5hZ2VudHJlcGwudjEuRHJhaW5SZWFzb24iFgoURGFlbW9uRHJhaW5DYW5jZWxsZWQiGgoYRGFlbW9uTmV3VGhyZWFkUmVxdWVzdGVkQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_agentrepl_v1_editor_instance, file_agentrepl_v1_keys_narrowing, file_frontend_v1_news_digest, file_agentrepl_v1_daemon_stream_ending, file_agentrepl_v1_endpoint_daemon_health, file_agentrepl_v1_drain_reason, file_agentrepl_v1_editor_evaluation, file_agentrepl_v1_editor_focus, file_agentrepl_v1_persistent_wifi, file_agentrepl_v1_workspace_mutation_progress, file_workspace_v1_workspace]);
 
 /**
  * The stream is daemon-scoped, so there is nothing to address. It is held by
@@ -149,27 +151,6 @@ export const WatchDaemonEmacsSchema: GenMessage<WatchDaemonEmacs> = /*@__PURE__*
   messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 1);
 
 /**
- * One Emacs process's identity.
- *
- * @generated from message agentrepl.v1.EditorInstance
- */
-export type EditorInstance = Message<"agentrepl.v1.EditorInstance"> & {
-  /**
-   * Opaque, minted by Emacs at startup.
-   *
-   * @generated from field: string value = 1;
-   */
-  value: string;
-};
-
-/**
- * Describes the message agentrepl.v1.EditorInstance.
- * Use `create(EditorInstanceSchema)` to create a new message.
- */
-export const EditorInstanceSchema: GenMessage<EditorInstance> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 2);
-
-/**
  * The operating-system process an Emacs runs as.
  *
  * @generated from message agentrepl.v1.EditorProcess
@@ -189,7 +170,7 @@ export type EditorProcess = Message<"agentrepl.v1.EditorProcess"> & {
  * Use `create(EditorProcessSchema)` to create a new message.
  */
 export const EditorProcessSchema: GenMessage<EditorProcess> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 3);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 2);
 
 /**
  * A webview is connecting. Presence is the fact: a webview reports its build
@@ -205,7 +186,7 @@ export type WatchDaemonWebview = Message<"agentrepl.v1.WatchDaemonWebview"> & {
  * Use `create(WatchDaemonWebviewSchema)` to create a new message.
  */
 export const WatchDaemonWebviewSchema: GenMessage<WatchDaemonWebview> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 4);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 3);
 
 /**
  * @generated from message agentrepl.v1.WatchDaemonResponse
@@ -429,7 +410,7 @@ export type WatchDaemonResponse = Message<"agentrepl.v1.WatchDaemonResponse"> & 
  * Use `create(WatchDaemonResponseSchema)` to create a new message.
  */
 export const WatchDaemonResponseSchema: GenMessage<WatchDaemonResponse> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 5);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 4);
 
 /**
  * A workspace's desktop banner was clicked (WatchDaemonResponse.notification_clicked).
@@ -450,7 +431,7 @@ export type DaemonWorkspaceNotificationClicked = Message<"agentrepl.v1.DaemonWor
  * Use `create(DaemonWorkspaceNotificationClickedSchema)` to create a new message.
  */
 export const DaemonWorkspaceNotificationClickedSchema: GenMessage<DaemonWorkspaceNotificationClicked> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 6);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 5);
 
 /**
  * A project was made (WatchDaemonResponse.project_created).
@@ -471,7 +452,7 @@ export type DaemonProjectCreated = Message<"agentrepl.v1.DaemonProjectCreated"> 
  * Use `create(DaemonProjectCreatedSchema)` to create a new message.
  */
 export const DaemonProjectCreatedSchema: GenMessage<DaemonProjectCreated> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 7);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 6);
 
 /**
  * A workspace's rail row was clicked (WatchDaemonResponse.select_requested).
@@ -501,7 +482,7 @@ export type DaemonWorkspaceSelectRequested = Message<"agentrepl.v1.DaemonWorkspa
  * Use `create(DaemonWorkspaceSelectRequestedSchema)` to create a new message.
  */
 export const DaemonWorkspaceSelectRequestedSchema: GenMessage<DaemonWorkspaceSelectRequested> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 8);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 7);
 
 /**
  * One evaluation an agent asked of the editor (WatchDaemonResponse.evaluate).
@@ -536,7 +517,7 @@ export type DaemonEvaluate = Message<"agentrepl.v1.DaemonEvaluate"> & {
  * Use `create(DaemonEvaluateSchema)` to create a new message.
  */
 export const DaemonEvaluateSchema: GenMessage<DaemonEvaluate> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 9);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 8);
 
 /**
  * Whether a news digest stands. THE ARM IS THE STANDING; exactly one is set.
@@ -571,7 +552,7 @@ export type NewsDigestStanding = Message<"agentrepl.v1.NewsDigestStanding"> & {
  * Use `create(NewsDigestStandingSchema)` to create a new message.
  */
 export const NewsDigestStandingSchema: GenMessage<NewsDigestStanding> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 10);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 9);
 
 /**
  * No digest stands.
@@ -586,7 +567,7 @@ export type NewsDigestNone = Message<"agentrepl.v1.NewsDigestNone"> & {
  * Use `create(NewsDigestNoneSchema)` to create a new message.
  */
 export const NewsDigestNoneSchema: GenMessage<NewsDigestNone> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 11);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 10);
 
 /**
  * Every standing loud fault, oldest first. An empty list is the daemon
@@ -606,7 +587,7 @@ export type DaemonFaultsStanding = Message<"agentrepl.v1.DaemonFaultsStanding"> 
  * Use `create(DaemonFaultsStandingSchema)` to create a new message.
  */
 export const DaemonFaultsStandingSchema: GenMessage<DaemonFaultsStanding> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 12);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 11);
 
 /**
  * One standing loud fault.
@@ -650,7 +631,7 @@ export type DaemonStandingFault = Message<"agentrepl.v1.DaemonStandingFault"> & 
  * Use `create(DaemonStandingFaultSchema)` to create a new message.
  */
 export const DaemonStandingFaultSchema: GenMessage<DaemonStandingFault> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 13);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 12);
 
 /**
  * Hot-load the checkout's elisp. EMACS OWNS THE LOAD: the daemon has no route
@@ -691,7 +672,7 @@ export type DaemonReloadElisp = Message<"agentrepl.v1.DaemonReloadElisp"> & {
  * Use `create(DaemonReloadElispSchema)` to create a new message.
  */
 export const DaemonReloadElispSchema: GenMessage<DaemonReloadElisp> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 14);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 13);
 
 /**
  * The stream's verdict that the Emacs connecting runs the checkout's elisp
@@ -714,7 +695,7 @@ export type DaemonElispCurrent = Message<"agentrepl.v1.DaemonElispCurrent"> & {
  * Use `create(DaemonElispCurrentSchema)` to create a new message.
  */
 export const DaemonElispCurrentSchema: GenMessage<DaemonElispCurrent> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 15);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 14);
 
 /**
  * The web view host's reload onto a webapp build (WatchDaemonResponse
@@ -737,7 +718,7 @@ export type DaemonReloadWebhost = Message<"agentrepl.v1.DaemonReloadWebhost"> & 
  * Use `create(DaemonReloadWebhostSchema)` to create a new message.
  */
 export const DaemonReloadWebhostSchema: GenMessage<DaemonReloadWebhost> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 16);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 15);
 
 /**
  * @generated from message agentrepl.v1.DaemonShutdownAnnounced
@@ -781,7 +762,7 @@ export type DaemonShutdownAnnounced = Message<"agentrepl.v1.DaemonShutdownAnnoun
  * Use `create(DaemonShutdownAnnouncedSchema)` to create a new message.
  */
 export const DaemonShutdownAnnouncedSchema: GenMessage<DaemonShutdownAnnounced> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 17);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 16);
 
 /**
  * THE ARM IS THE CAUSE.
@@ -818,7 +799,7 @@ export type DaemonShutdownCause = Message<"agentrepl.v1.DaemonShutdownCause"> & 
  * Use `create(DaemonShutdownCauseSchema)` to create a new message.
  */
 export const DaemonShutdownCauseSchema: GenMessage<DaemonShutdownCause> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 18);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 17);
 
 /**
  * A new build is being rolled out blue-green. A deploy starts one
@@ -836,7 +817,7 @@ export type DaemonShutdownSelfMergeRollout = Message<"agentrepl.v1.DaemonShutdow
  * Use `create(DaemonShutdownSelfMergeRolloutSchema)` to create a new message.
  */
 export const DaemonShutdownSelfMergeRolloutSchema: GenMessage<DaemonShutdownSelfMergeRollout> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 19);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 18);
 
 /**
  * A scheduled drain reached its instant.
@@ -855,7 +836,7 @@ export type DaemonShutdownScheduledDrain = Message<"agentrepl.v1.DaemonShutdownS
  * Use `create(DaemonShutdownScheduledDrainSchema)` to create a new message.
  */
 export const DaemonShutdownScheduledDrainSchema: GenMessage<DaemonShutdownScheduledDrain> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 20);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 19);
 
 /**
  * UpdateShutdownSchedule{now}: an immediate operator shutdown.
@@ -874,7 +855,7 @@ export type DaemonShutdownImmediate = Message<"agentrepl.v1.DaemonShutdownImmedi
  * Use `create(DaemonShutdownImmediateSchema)` to create a new message.
  */
 export const DaemonShutdownImmediateSchema: GenMessage<DaemonShutdownImmediate> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 21);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 20);
 
 /**
  * The standing drain schedule, pushed when armed (and re-pushed to late
@@ -903,7 +884,7 @@ export type DaemonDrainScheduled = Message<"agentrepl.v1.DaemonDrainScheduled"> 
  * Use `create(DaemonDrainScheduledSchema)` to create a new message.
  */
 export const DaemonDrainScheduledSchema: GenMessage<DaemonDrainScheduled> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 22);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 21);
 
 /**
  * Presence is the fact: the schedule was cancelled.
@@ -918,7 +899,7 @@ export type DaemonDrainCancelled = Message<"agentrepl.v1.DaemonDrainCancelled"> 
  * Use `create(DaemonDrainCancelledSchema)` to create a new message.
  */
 export const DaemonDrainCancelledSchema: GenMessage<DaemonDrainCancelled> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 23);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 22);
 
 /**
  * Open the new-thread prompt. DELIBERATELY EMPTY: the click is the whole fact.
@@ -933,5 +914,5 @@ export type DaemonNewThreadRequested = Message<"agentrepl.v1.DaemonNewThreadRequ
  * Use `create(DaemonNewThreadRequestedSchema)` to create a new message.
  */
 export const DaemonNewThreadRequestedSchema: GenMessage<DaemonNewThreadRequested> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 24);
+  messageDesc(file_agentrepl_v1_endpoint_watch_daemon, 23);
 

@@ -295,6 +295,9 @@ func (s *server) WatchPage(
 		return connect.NewError(connect.CodeInvalidArgument,
 			fmt.Errorf("%s: workspace_page.workspace.id is required", rpc))
 	}
+	if err := validateEditorInstance("workspace_page.editor", req.Msg.GetWorkspacePage().GetEditor()); err != nil {
+		return err
+	}
 	streamCtx, cancel := s.streamContext(ctx)
 	defer cancel()
 
@@ -313,10 +316,12 @@ func (s *server) WatchPage(
 	// A WORKSPACE PAGE'S VIEW IS COUNTED HELD for exactly as long as its
 	// document's stream stands (pageheld): the stream ends with the document.
 	// Each stream is its own entry, keyed by its attachment: a reopened page's
-	// new stream attaches while the stream it replaces is still unwinding.
+	// new stream attaches while the stream it replaces is still unwinding. The
+	// view is counted against the editor that holds it, whose reports say why
+	// it was loaded.
 	if view := req.Msg.GetWorkspacePage(); view != nil {
 		stream := fmt.Sprintf("%s#%d", page.id, page.sequence)
-		s.deps.HeldPages.ViewAttached(stream, ids.WorkspaceID(view.GetWorkspace().GetId()))
+		s.deps.HeldPages.ViewAttached(stream, editorPage(view.Editor, ids.WorkspaceID(view.GetWorkspace().GetId())))
 		defer s.deps.HeldPages.ViewGone(stream)
 	}
 
