@@ -491,6 +491,10 @@ var readMergeRows = []readStep{
 		_, _, err := db.MergeLandingsIn(ctx, key, time.Unix(0, 0), time.Now())
 		return err
 	})},
+	{"UnjudgedLandingOf", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
+		_, err := db.UnjudgedLandingOf(ctx, key, "probe")
+		return err
+	})},
 	{"UncheckedDeployingMerges", func(ctx context.Context, db DB, _ *probeScope) error {
 		_, err := db.UncheckedDeployingMerges(ctx)
 		return err
