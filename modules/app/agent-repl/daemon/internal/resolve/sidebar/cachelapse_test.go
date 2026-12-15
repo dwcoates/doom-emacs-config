@@ -78,7 +78,7 @@ func TestABackloggedRowIsAColdGateOnlyOnceAGatedCacheHasLapsed(t *testing.T) {
 	}
 }
 
-func TestAnOpenInFlightOutranksTheBackloggedColdGate(t *testing.T) {
+func TestAnOpenInFlightLeavesTheBackloggedColdGateDrawn(t *testing.T) {
 	// Arrange.
 	r := arrange(t, backloggedLapsing(-time.Minute, true))
 
@@ -86,7 +86,7 @@ func TestAnOpenInFlightOutranksTheBackloggedColdGate(t *testing.T) {
 	r.SetOpening(theWS, true)
 
 	// Assert.
-	if got := statusName(onlyBackloggedRow(t, r)); got != "inactive" {
-		t.Fatalf("status = %q, want inactive while the open is in flight", got)
+	if got := statusName(onlyBackloggedRow(t, r)); got != "cold_gate" {
+		t.Fatalf("status = %q, want cold_gate drawn while the open is in flight", got)
 	}
 }

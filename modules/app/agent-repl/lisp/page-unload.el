@@ -38,6 +38,17 @@
 ;; loads the page (`agent-repl-page-unload-load-requested').  A gate answered
 ;; while its page is held back on screen loads the page with no click.
 ;;
+;; THE GATE IS PART OF THE DAEMON'S PAGE VERDICT (owner report, 2026-12-15).
+;; The verdict holds no page for a workspace at its cold gate, so whether a
+;; page is loaded is ONE pushed fact, never the verdict combined with a
+;; status arm: two facts pushed separately race, and a transient arm while
+;; the workspace opened once loaded a page behind its gate.  A gate that
+;; stands on an already loaded page lets that page go like any other the
+;; verdict lets go: it stays while the host shows it (the webapp draws the
+;; gate over it), and is unloaded once the user looks away.  The user's ask
+;; (the load button) loads a page the verdict does not hold, and that page
+;; follows the same rule.
+;;
 ;; A PAGE DROPPED WHILE ITS WORKSPACE STAYS OPEN IS ANNOUNCED FIRST (owner
 ;; ruling, 2026-10-20).  A hide and a closed panel drop a page their
 ;; workspace keeps; its web stream ends with the page, and the daemon would
@@ -86,13 +97,12 @@
 (defun agent-repl-page-unload-wanted-p (ws)
   "Non-nil when WS's page should be loaded now, before anyone shows it.
 It is wanted when the daemon\='s page verdict holds it
-\(`agent-repl-roster-page-loaded-p') and WS does not stand at its cold gate,
-whose page is held back until the user asks for it.  A slot made for a
-workspace that is not wanted is made with no page
+\(`agent-repl-roster-page-loaded-p'), the one fact: the verdict holds no page
+for a workspace at its cold gate, so no status is read beside it.  A slot
+made for a workspace that is not wanted is made with no page
 \(`agent-repl--frontend-ensure-webview-buffer'); its show loads the page, or
 holds it back at a gate (`agent-repl-page-unload-note-shown')."
-  (and (agent-repl-roster-page-loaded-p ws)
-       (not (agent-repl-page-unload--gated-p ws))))
+  (agent-repl-roster-page-loaded-p ws))
 
 (defun agent-repl-page-unload-load (ws why)
   "Load WS\='s page in the host, for WHY, a symbol the record names.
@@ -167,20 +177,21 @@ crossed a load the gate's answer made, has nothing left to load."
     (agent-repl--info ws "elisp.page-unload.load-requested ws={ws} outcome=already-loaded" :ws ws)))
 
 (defun agent-repl-page-unload--load-ungated (ws)
-  "Load WS's page when it is held back on screen but no gate holds it now.
+  "Load WS's page when it is held back on screen but the verdict holds it now.
 The user answered the gate, or it was retracted, while the load button
-stood; nothing holds the page back any more.  Non-nil if loaded."
+stood; the daemon's verdict, which holds no page at a gate, holds it again.
+A status flicker moves no verdict, so it loads nothing.  Non-nil if loaded."
   (when (and (agent-repl-page-unloaded-p ws)
              (equal ws agent-repl-page-unload--shown)
              (agent-repl-webhost-held-back-p ws)
-             (not (agent-repl-page-unload--gated-p ws)))
+             (agent-repl-roster-page-loaded-p ws))
     (agent-repl-page-unload-load ws 'ungated)
     t))
 
 (defun agent-repl-page-unload--load-allocated (ws)
   "Load WS\='s unloaded page when the daemon\='s verdict holds it.
-Its slot stands, its page is wanted (the verdict holds it and no gate
-stands), and no drop of it is in flight.  Non-nil if loaded."
+Its slot stands, its page is wanted (the verdict holds it),
+and no drop of it is in flight.  Non-nil if loaded."
   (when (and (agent-repl-page-unloaded-p ws)
              (not (agent-repl--ws-get ws :page-unloading))
              (agent-repl-page-unload-wanted-p ws))

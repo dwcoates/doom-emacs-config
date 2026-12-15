@@ -18,6 +18,10 @@ func TestPageVerdict(t *testing.T) {
 	}{
 		{name: "a workspace that is not visible holds no page, whatever else holds",
 			in: pageInputs{selected: true, working: true, unread: true}, wantLoaded: false},
+		{name: "a cold-gated selection holds no page",
+			in: pageInputs{visible: true, selected: true, coldGated: true}, wantLoaded: false},
+		{name: "a cold-gated workspace holds no page, even working or unread",
+			in: pageInputs{visible: true, coldGated: true, working: true, unread: true, leftAt: ago(time.Second)}, wantLoaded: false},
 		{name: "the selection holds its page",
 			in: pageInputs{visible: true, selected: true, awayUnloaded: true}, wantLoaded: true},
 		{name: "a one-shot or sync merge off screen holds no page, even working",

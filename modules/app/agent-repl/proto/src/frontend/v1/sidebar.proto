@@ -1263,11 +1263,15 @@ message RosterRowReviving {}
 // WHETHER THE EDITOR HOLDS THE WORKSPACE'S PAGE: the page half of workspace
 // resource allocation (owner rulings, 2026-11-24). THE DAEMON DECIDES IT, on
 // every render, and the editor loads or unloads the page to match, deciding
-// nothing itself beyond the cold gate's hold-back. A workspace that is not
+// nothing itself: a workspace standing at its cold gate is `unloaded` too, so
+// the gate is part of this one fact and no status is read beside it (owner
+// report, 2026-12-15). A workspace that is not
 // visible (RosterRowVisibility) is ALWAYS `unloaded`: the rule cannot be
 // broken by a clock or a status, because visibility is read first.
 //
 // The rule, for a visible workspace, first that holds:
+//   - a workspace standing at its cold gate is `unloaded`, until the user asks
+//     for its page (the load button, or the answered gate);
 //   - the selection is `loaded`;
 //   - a one-shot, or a workspace in its own (synchronous) merge, is
 //     `unloaded`: its page is loaded only while the user looks at it;
