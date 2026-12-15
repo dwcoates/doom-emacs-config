@@ -29,7 +29,7 @@ const PageUnreadHold = time.Hour
 
 // PageLeaveGrace is how long after the user switched away a workspace keeps
 // its page, so a glance away and back costs no reload.
-const PageLeaveGrace = 10 * time.Second
+const PageLeaveGrace = time.Minute
 
 // PageFirstViewGrace is how long after the user switched away a workspace
 // keeps its page when the visit being left is the one that first marked it
