@@ -248,6 +248,41 @@ gate is the point, so it is exercised here rather than bypassed."
       (should (null conn))
       (should (equal (assq :no-daemon agent-repl-test-link--hooks) '(:no-daemon))))))
 
+(ert-deftest agent-repl-test-link-connect-in-an-editor-without-the-gui-stands-no-link ()
+  "An Emacs that cannot host the gui never dials the daemon, even one that answers."
+  (agent-repl-test-link--with-harness
+    ;; Arrange
+    (let ((agent-repl--frontend-missing :xwidget))
+      ;; Act
+      (let ((conn (agent-repl-test-link--stand "127.0.0.1:9001")))
+        ;; Assert
+        (should (null conn))
+        (should (null agent-repl-link--pending))
+        (should (= 0 agent-repl-test-link--addr-reads))))))
+
+(ert-deftest agent-repl-test-link-connect-in-an-editor-without-the-gui-runs-no-no-daemon-hook ()
+  "The refusal is not the no-daemon state, so cold start is never asked."
+  (agent-repl-test-link--with-harness
+    ;; Arrange
+    (add-hook 'agent-repl-link-no-daemon-functions
+              (agent-repl-test-link--record-hook :no-daemon))
+    (let ((agent-repl--frontend-missing :xwidget))
+      ;; Act
+      (agent-repl-test-link--stand nil)
+      ;; Assert
+      (should (null (assq :no-daemon agent-repl-test-link--hooks))))))
+
+(ert-deftest agent-repl-test-link-connect-in-an-editor-without-the-gui-is-recorded-at-error ()
+  "The refused link is on the record, naming the capability this Emacs lacks."
+  (agent-repl-test-link--with-harness
+    ;; Arrange
+    (let ((agent-repl--frontend-missing :xwidget))
+      ;; Act
+      (agent-repl-test-link--stand "127.0.0.1:9001")
+      ;; Assert
+      (should (agent-repl-test-link--logged-p
+               :error "elisp.frontend.link-refused operation=link-connect missing=:xwidget")))))
+
 (ert-deftest agent-repl-test-link-connect-absent-address-runs-no-up-hook ()
   "No daemon means no link, so the up hooks must not fire."
   (agent-repl-test-link--with-harness

@@ -99,6 +99,7 @@
 (require 'cl-lib)
 (require 'subr-x)
 
+(declare-function agent-repl--frontend-link-refused-p "frontend" (operation))
 (declare-function agent-repl-popup-show "popup" (buffer))
 (defvar agent-repl-link-daemon-gone-function)
 (declare-function agent-repl--with-deferred-quit "core")
@@ -1993,8 +1994,14 @@ brought up.  The whole decision, in order:
 
 Emacs NEVER kills a daemon that answers.  Idempotent, and refuses to run
 twice at once: a concurrent ensure is exactly how a second daemon gets
-spawned beside a live one."
+spawned beside a live one.
+
+An Emacs that cannot host the gui ensures nothing, and ON-READY receives
+nil (`agent-repl--frontend-link-refused-p')."
   (cond
+   ((agent-repl--frontend-link-refused-p "daemon-ensure")
+    (when on-ready (funcall on-ready nil))
+    nil)
    ((agent-repl-link-up-p)
     (agent-repl--log '(:agent-repl-central "the resident daemon lifecycle spans workspaces") "elisp.daemon.ensure-noop reason=link-up")
     (when on-ready (funcall on-ready (agent-repl-link-primary)))

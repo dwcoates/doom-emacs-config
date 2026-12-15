@@ -103,6 +103,7 @@
 (declare-function agent-repl--open-progress-active-p "agent-repl-open-progress" (ws))
 (declare-function agent-repl--open-progress-start "agent-repl-open-progress" (ws))
 (declare-function agent-repl--open-progress-finish "agent-repl-open-progress" (ws))
+(declare-function agent-repl--open-progress-fail "agent-repl-open-progress" (ws detail))
 (declare-function agent-repl--preregistration-log-workspace-p "core" (ws))
 
 (declare-function agent-repl-host-ref "host" (ws))
@@ -1612,8 +1613,8 @@ The three branches, in order:
       (agent-repl--log ws "toggle: branch=show")
       (agent-repl--note-panels-shown ws)
       (agent-repl--open-progress-start ws)
-      (agent-repl--settle-placeholder
-       ws (funcall (agent-repl-frontend-show-fn fe) ws)))
+      (agent-repl--panels-dispatch
+       ws (lambda () (funcall (agent-repl-frontend-show-fn fe) ws))))
      (t
       (agent-repl--log ws "toggle: branch=open")
       ;; The user is opening the panels: clear any explicit-close
@@ -1624,15 +1625,34 @@ The three branches, in order:
       ;; the first redisplay after `SPC o c' must already carry the
       ;; workspace's name, not the frame the user pressed it on.
       (agent-repl--open-progress-start ws)
-      (if (agent-repl--panels-ensure-host-subscription ws)
-          (agent-repl--settle-placeholder
-           ws (funcall (agent-repl-frontend-open-fn fe) ws))
-        ;; NO REF YET, so no webview: show the input buffer and let the
-        ;; roster bring the identity the mount needs.  Refusing the whole
-        ;; gesture would be worse — the user asked for the workspace's
-        ;; panels, and the composer half of them is available now.
-        (agent-repl--ensure-input-buffer ws)
-        (agent-repl--settle-placeholder ws :no-webview))))))
+      (agent-repl--panels-dispatch
+       ws (lambda ()
+            (if (agent-repl--panels-ensure-host-subscription ws)
+                (funcall (agent-repl-frontend-open-fn fe) ws)
+              ;; NO REF YET, so no webview: show the input buffer and let the
+              ;; roster bring the identity the mount needs.  Refusing the whole
+              ;; gesture would be worse — the user asked for the workspace's
+              ;; panels, and the composer half of them is available now.
+              (agent-repl--ensure-input-buffer ws)
+              :no-webview)))))))
+
+(defun agent-repl--panels-dispatch (ws dispatch)
+  "Run DISPATCH, WS's open or show, and settle the placeholder it raised.
+DISPATCH is called with no arguments and answers the frontend's outcome,
+which `agent-repl--settle-placeholder' reads.
+
+A DISPATCH THAT SIGNALS FAILS THE PLACEHOLDER AT ONCE, and the signal is
+re-raised.  Left alone, the placeholder outlived the open that raised it:
+nothing would ever resolve it, so its escalation fired seconds later and
+reported a stall at whatever stage the open had reached, over an open
+that had already failed (an Emacs without xwidget-webkit, whose gui open
+refuses, escalated at `:host-state')."
+  (agent-repl--settle-placeholder
+   ws (condition-case err
+          (funcall dispatch)
+        (error
+         (agent-repl--open-progress-fail ws (error-message-string err))
+         (signal (car err) (cdr err))))))
 
 
 ;;;; Opening a workspace opens its panels
