@@ -21,7 +21,14 @@ const opStatus = "daemon.workspace.status"
 // (agentrepl.v1.WorkspaceStatus): what it is, where its branch lands, and,
 // when it is open, what its session is doing, projected from the footer's
 // status, which is THE workspace status every surface projects.
+//
+// A FINISH UNDER WAY IS WAITED FOR (finishGates): its worktree goes before its
+// record says finished, so a read between the two would answer "open" for a
+// workspace whose directory is gone. The gate is held only across the removal
+// and the record's write, which run under the finish's own context, so the
+// wait is never longer than the finish itself.
 func (v *verbs) Status(ctx context.Context, ws ids.WorkspaceID) (*agentreplv1.WorkspaceStatus, error) {
+	v.finishGates.Lock(ws)()
 	record, err := v.deps.DB.Workspace(ctx, ws)
 	if errors.Is(err, wsm.ErrNotFound) {
 		return nil, refuse(v.deps.Log.Global(), "GetWorkspaceStatus", ArmUnknownWorkspace, fmt.Sprintf("no workspace %q is registered", ws), true)
