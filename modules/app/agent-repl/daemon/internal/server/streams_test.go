@@ -2448,6 +2448,28 @@ func TestAHostStreamNamingAnEditorWithNoIdIsRefused(t *testing.T) {
 	}
 }
 
+func TestEditorPageNamesTheRequestsEditor(t *testing.T) {
+	tests := []struct {
+		name   string
+		editor *agentreplv1.EditorInstance
+		want   pageheld.Page
+	}{
+		{name: "a request naming its editor", editor: editorNamed("emacs-1"), want: pageheld.Page{Editor: "emacs-1", Workspace: "ws"}},
+		{name: "a request of a build before it named its editor", want: pageheld.Page{Editor: pageheld.UnnamedEditor, Workspace: "ws"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act.
+			got := editorPage(tt.editor, "ws")
+
+			// Assert.
+			if got != tt.want {
+				t.Fatalf("editorPage = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestTheLastHostStreamClosingForgetsTheWorkspacesPage(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)

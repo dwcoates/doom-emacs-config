@@ -452,9 +452,9 @@ func (s *server) WatchHostWorkspace(
 	}
 	s.holdParticipant(subject.Record.ID, true, +1)
 	defer s.holdParticipant(subject.Record.ID, true, -1)
-	editorPage := pageheld.Page{Editor: pageEditor(req.Msg.Editor), Workspace: subject.Record.ID}
-	s.holdEditorHost(editorPage, +1)
-	defer s.holdEditorHost(editorPage, -1)
+	hostPage := editorPage(req.Msg.Editor, subject.Record.ID)
+	s.holdEditorHost(hostPage, +1)
+	defer s.holdEditorHost(hostPage, -1)
 	s.deps.Reconnects.Connected(subject.Record.ID, restarttiming.ReconnectHost)
 
 	// COMPOSE BEFORE SUBSCRIBING. The state topic replays its latest value to
@@ -1145,11 +1145,12 @@ func (s *server) ReportPageUnloading(
 	return connect.NewResponse(resp), nil
 }
 
-// pageEditor answers the editor a request names, UnnamedEditor when it names
-// none: an editor of a build before requests named it
-// (validateEditorInstance refused a set one with no id).
-func pageEditor(editor *agentreplv1.EditorInstance) pageheld.Editor {
-	return pageheld.Editor(editor.GetValue())
+// editorPage answers WS's page as the editor a request names holds it, under
+// UnnamedEditor when the request names none: an editor of a build before
+// requests named it (validateEditorInstance refused a set one with no id).
+// Every request that scopes held-page state builds its page here.
+func editorPage(editor *agentreplv1.EditorInstance, ws ids.WorkspaceID) pageheld.Page {
+	return pageheld.Page{Editor: pageheld.Editor(editor.GetValue()), Workspace: ws}
 }
 
 // pageProcess answers the page view's process a report names, NoProcess when
@@ -1188,7 +1189,7 @@ func (s *server) ReportPageState(
 	if done {
 		return answer(resp, cerr)
 	}
-	page := pageheld.Page{Editor: pageEditor(req.Msg.Editor), Workspace: subject.Record.ID}
+	page := editorPage(req.Msg.Editor, subject.Record.ID)
 	var apply, applied func()
 	var arm string
 	switch report := req.Msg.GetReport().(type) {

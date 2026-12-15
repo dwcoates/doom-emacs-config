@@ -16,7 +16,6 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/inflight"
-	"agent-repld/internal/pageheld"
 )
 
 // THE PAGE MUX: one stream per browser page, however many views it watches.
@@ -322,7 +321,7 @@ func (s *server) WatchPage(
 	// it was loaded.
 	if view := req.Msg.GetWorkspacePage(); view != nil {
 		stream := fmt.Sprintf("%s#%d", page.id, page.sequence)
-		s.deps.HeldPages.ViewAttached(stream, pageheld.Page{Editor: pageEditor(view.Editor), Workspace: ids.WorkspaceID(view.GetWorkspace().GetId())})
+		s.deps.HeldPages.ViewAttached(stream, editorPage(view.Editor, ids.WorkspaceID(view.GetWorkspace().GetId())))
 		defer s.deps.HeldPages.ViewGone(stream)
 	}
 
