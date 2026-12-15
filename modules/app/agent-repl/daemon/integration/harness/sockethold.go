@@ -22,12 +22,23 @@ type SocketHolder struct {
 // StartSocketHolder starts a holder of one shared loopback listener, named
 // "daemon" as the daemon's production holder names it, until the test ends.
 // A refused request fails the test: every daemon asks for "daemon".
+//
+// EVERY GRANT IS IN THE TEST'S LOG. The holder is the one process of a
+// handover whose records the daemons' logs do not hold, and a connection
+// handed back is decided here: sent on a standing stream or queued, and at
+// a stream's end received or requeued. A gate that failed on a reset client
+// (2026-12-15) could not say which, so each grant is logged as it ends.
 func StartSocketHolder(t testing.TB) *SocketHolder {
 	t.Helper()
 	file, address := holdtest.TCP(t)
 	control := holdtest.Start(t, map[string]*os.File{"daemon": file}, func(g sockethold.Grant) {
-		if g.Err != nil {
+		switch {
+		case g.Err != nil:
 			t.Errorf("harness: the holder refused %q: %v", g.Name, g.Err)
+		case g.Verb == sockethold.VerbReturn:
+			t.Logf("harness: holder: a connection of %q handed back was %s", g.Name, map[bool]string{true: "sent on the standing accept stream", false: "queued for the next accept stream"}[g.Delivered])
+		case g.Verb == sockethold.VerbAccept:
+			t.Logf("harness: holder: an accept stream of %q ended: sent %d, received %d, requeued %d", g.Name, g.Stream.Sent, g.Stream.Received, g.Stream.Requeued)
 		}
 	})
 	return &SocketHolder{Control: control, Address: address}
