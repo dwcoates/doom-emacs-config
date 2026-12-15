@@ -11,6 +11,7 @@ syntax = "proto3";
 
 package agentrepl.v1;
 
+import "agentrepl/v1/editor_instance.proto";
 import "agentrepl/v1/keys_narrowing.proto";
 import "frontend/v1/news_digest.proto";
 import "agentrepl/v1/daemon_stream_ending.proto";
@@ -75,12 +76,6 @@ message WatchDaemonEmacs {
   // is simply not measured, never refused, so a rolling deploy can never shut
   // an Emacs out of its daemon.
   optional EditorProcess process = 4;
-}
-
-// One Emacs process's identity.
-message EditorInstance {
-  // Opaque, minted by Emacs at startup.
-  string value = 1;
 }
 
 // The operating-system process an Emacs runs as.

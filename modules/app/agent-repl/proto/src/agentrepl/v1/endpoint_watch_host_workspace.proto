@@ -10,6 +10,7 @@ syntax = "proto3";
 package agentrepl.v1;
 
 import "workspace/v1/workspace.proto";
+import "agentrepl/v1/editor_instance.proto";
 import "agentrepl/v1/daemon_stream_ending.proto";
 import "agentrepl/v1/endpoint_open_in_editor.proto";
 import "agentrepl/v1/endpoint_session_health.proto";
@@ -24,6 +25,13 @@ message WatchHostWorkspaceRequest {
   // The workspace whose host state to watch — the daemon-minted identity,
   // echoed from registration or the roster.
   workspace.v1.WorkspaceRef workspace = 1;
+  // The editor that holds this stream. The daemon keeps what this editor
+  // reports of the workspace's page (ReportPageStateRequest.editor) only while
+  // one of the editor's own host streams of the workspace stands, and forgets
+  // it when the last one ends, so an editor that exits leaves no page counted
+  // while another editor stays linked. UNSET is an editor of a build before
+  // the field, which the daemon keys as the unnamed editor.
+  optional EditorInstance editor = 2;
 }
 
 message WatchHostWorkspaceResponse {

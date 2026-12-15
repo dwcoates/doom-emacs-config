@@ -18,13 +18,19 @@
 // each labelled with the reason this report gave, and the daemon records any
 // disagreement between the two that stands (daemon/internal/pageheld).
 //
-// THE STATE IS SCOPED TO THE WORKSPACE'S HOST STREAM. The daemon holds what
-// this report says only while a WatchHostWorkspace stream of the workspace
-// stands, and forgets it when the last one ends, so an editor that exits or a
-// daemon that hands its workspaces on can never leave a page counted that no
-// web view holds. A report that reaches the daemon while no such stream
-// stands (one sent before a release that closed the stream, landing after
-// it) sets nothing. So Emacs RESTATES what it holds (the `held` or `not_held`
+// THE STATE IS THE EDITOR'S, AND IS SCOPED TO THAT EDITOR'S HOST STREAM.
+// Several editors can link to one daemon, each with web views of its own, so
+// every report names the editor that sent it (`editor`), and the page
+// document names the same editor on its stream
+// (WatchPageRequest.workspace_page.editor): the daemon compares the two
+// editor by editor, and one editor's report never changes what it holds of
+// another's. The daemon holds what an editor reports only while one of that
+// editor's WatchHostWorkspace streams of the workspace stands
+// (WatchHostWorkspaceRequest.editor), and forgets it when the last one ends,
+// so an editor that exits or a daemon that hands its workspaces on can never
+// leave a page counted that no web view holds. A report that reaches the
+// daemon while no such stream of its editor stands (one sent before a release
+// that closed the stream, landing after it) sets nothing. So Emacs RESTATES what it holds (the `held` or `not_held`
 // arm) each time a workspace's host stream is subscribed, and a daemon that
 // has just taken a workspace over learns its page from that restatement.
 //
@@ -79,7 +85,13 @@ type ReportPageStateRequest struct {
 	//	*ReportPageStateRequest_Unloaded
 	//	*ReportPageStateRequest_Held
 	//	*ReportPageStateRequest_NotHeld
-	Report        isReportPageStateRequest_Report `protobuf_oneof:"report"`
+	Report isReportPageStateRequest_Report `protobuf_oneof:"report"`
+	// The editor whose web view this report is of: the same editor its host
+	// stream (WatchHostWorkspaceRequest.editor) and its page documents
+	// (WorkspacePageDocument.editor) name. A `not_held` restatement forgets
+	// only this editor's page of the workspace. UNSET is an editor of a build
+	// before the field, which the daemon keys as the unnamed editor.
+	Editor        *EditorInstance `protobuf:"bytes,6,opt,name=editor,proto3,oneof" json:"editor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -160,6 +172,13 @@ func (x *ReportPageStateRequest) GetNotHeld() *ReportPageStateNotHeld {
 		if x, ok := x.Report.(*ReportPageStateRequest_NotHeld); ok {
 			return x.NotHeld
 		}
+	}
+	return nil
+}
+
+func (x *ReportPageStateRequest) GetEditor() *EditorInstance {
+	if x != nil {
+		return x.Editor
 	}
 	return nil
 }
@@ -1485,14 +1504,16 @@ var File_agentrepl_v1_endpoint_report_page_state_proto protoreflect.FileDescript
 
 const file_agentrepl_v1_endpoint_report_page_state_proto_rawDesc = "" +
 	"\n" +
-	"-agentrepl/v1/endpoint_report_page_state.proto\x12\fagentrepl.v1\x1a\x1cworkspace/v1/workspace.proto\"\xdc\x02\n" +
+	"-agentrepl/v1/endpoint_report_page_state.proto\x12\fagentrepl.v1\x1a\x1cworkspace/v1/workspace.proto\x1a\"agentrepl/v1/editor_instance.proto\"\xa2\x03\n" +
 	"\x16ReportPageStateRequest\x128\n" +
 	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\x12=\n" +
 	"\x06loaded\x18\x02 \x01(\v2#.agentrepl.v1.ReportPageStateLoadedH\x00R\x06loaded\x12C\n" +
 	"\bunloaded\x18\x03 \x01(\v2%.agentrepl.v1.ReportPageStateUnloadedH\x00R\bunloaded\x127\n" +
 	"\x04held\x18\x04 \x01(\v2!.agentrepl.v1.ReportPageStateHeldH\x00R\x04held\x12A\n" +
-	"\bnot_held\x18\x05 \x01(\v2$.agentrepl.v1.ReportPageStateNotHeldH\x00R\anotHeldB\b\n" +
-	"\x06report\"\xac\x01\n" +
+	"\bnot_held\x18\x05 \x01(\v2$.agentrepl.v1.ReportPageStateNotHeldH\x00R\anotHeld\x129\n" +
+	"\x06editor\x18\x06 \x01(\v2\x1c.agentrepl.v1.EditorInstanceH\x01R\x06editor\x88\x01\x01B\b\n" +
+	"\x06reportB\t\n" +
+	"\a_editor\"\xac\x01\n" +
 	"\x15ReportPageStateLoaded\x12?\n" +
 	"\x06reason\x18\x01 \x01(\v2'.agentrepl.v1.ReportPageStateLoadReasonR\x06reason\x12B\n" +
 	"\vweb_process\x18\x02 \x01(\v2\x1c.agentrepl.v1.PageWebProcessH\x00R\n" +
@@ -1590,6 +1611,7 @@ var file_agentrepl_v1_endpoint_report_page_state_proto_goTypes = []any{
 	(*ReportPageStateTransferringAway)(nil),      // 22: agentrepl.v1.ReportPageStateTransferringAway
 	(*ReportPageStateNotYetAdopted)(nil),         // 23: agentrepl.v1.ReportPageStateNotYetAdopted
 	(*v1.WorkspaceRef)(nil),                      // 24: workspace.v1.WorkspaceRef
+	(*EditorInstance)(nil),                       // 25: agentrepl.v1.EditorInstance
 }
 var file_agentrepl_v1_endpoint_report_page_state_proto_depIdxs = []int32{
 	24, // 0: agentrepl.v1.ReportPageStateRequest.workspace:type_name -> workspace.v1.WorkspaceRef
@@ -1597,31 +1619,32 @@ var file_agentrepl_v1_endpoint_report_page_state_proto_depIdxs = []int32{
 	2,  // 2: agentrepl.v1.ReportPageStateRequest.unloaded:type_name -> agentrepl.v1.ReportPageStateUnloaded
 	3,  // 3: agentrepl.v1.ReportPageStateRequest.held:type_name -> agentrepl.v1.ReportPageStateHeld
 	5,  // 4: agentrepl.v1.ReportPageStateRequest.not_held:type_name -> agentrepl.v1.ReportPageStateNotHeld
-	6,  // 5: agentrepl.v1.ReportPageStateLoaded.reason:type_name -> agentrepl.v1.ReportPageStateLoadReason
-	4,  // 6: agentrepl.v1.ReportPageStateLoaded.web_process:type_name -> agentrepl.v1.PageWebProcess
-	13, // 7: agentrepl.v1.ReportPageStateUnloaded.reason:type_name -> agentrepl.v1.ReportPageStateUnloadReason
-	6,  // 8: agentrepl.v1.ReportPageStateHeld.reason:type_name -> agentrepl.v1.ReportPageStateLoadReason
-	4,  // 9: agentrepl.v1.ReportPageStateHeld.web_process:type_name -> agentrepl.v1.PageWebProcess
-	7,  // 10: agentrepl.v1.ReportPageStateLoadReason.shown:type_name -> agentrepl.v1.ReportPageStateLoadShown
-	8,  // 11: agentrepl.v1.ReportPageStateLoadReason.slot:type_name -> agentrepl.v1.ReportPageStateLoadSlot
-	9,  // 12: agentrepl.v1.ReportPageStateLoadReason.load_requested:type_name -> agentrepl.v1.ReportPageStateLoadRequested
-	10, // 13: agentrepl.v1.ReportPageStateLoadReason.ungated:type_name -> agentrepl.v1.ReportPageStateLoadUngated
-	11, // 14: agentrepl.v1.ReportPageStateLoadReason.held_before_reasons:type_name -> agentrepl.v1.ReportPageStateLoadHeldBeforeReasons
-	12, // 15: agentrepl.v1.ReportPageStateLoadReason.allocated:type_name -> agentrepl.v1.ReportPageStateLoadAllocated
-	14, // 16: agentrepl.v1.ReportPageStateUnloadReason.detached:type_name -> agentrepl.v1.ReportPageStateUnloadDetached
-	15, // 17: agentrepl.v1.ReportPageStateUnloadReason.released:type_name -> agentrepl.v1.ReportPageStateUnloadReleased
-	16, // 18: agentrepl.v1.ReportPageStateUnloadReason.deallocated:type_name -> agentrepl.v1.ReportPageStateUnloadDeallocated
-	18, // 19: agentrepl.v1.ReportPageStateResponse.success:type_name -> agentrepl.v1.ReportPageStateSuccess
-	19, // 20: agentrepl.v1.ReportPageStateResponse.error:type_name -> agentrepl.v1.ReportPageStateError
-	20, // 21: agentrepl.v1.ReportPageStateError.unknown_workspace:type_name -> agentrepl.v1.ReportPageStateUnknownWorkspace
-	21, // 22: agentrepl.v1.ReportPageStateError.workspace_ref_mismatch:type_name -> agentrepl.v1.ReportPageStateWorkspaceRefMismatch
-	22, // 23: agentrepl.v1.ReportPageStateError.transferring_away:type_name -> agentrepl.v1.ReportPageStateTransferringAway
-	23, // 24: agentrepl.v1.ReportPageStateError.not_yet_adopted:type_name -> agentrepl.v1.ReportPageStateNotYetAdopted
-	25, // [25:25] is the sub-list for method output_type
-	25, // [25:25] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	25, // 5: agentrepl.v1.ReportPageStateRequest.editor:type_name -> agentrepl.v1.EditorInstance
+	6,  // 6: agentrepl.v1.ReportPageStateLoaded.reason:type_name -> agentrepl.v1.ReportPageStateLoadReason
+	4,  // 7: agentrepl.v1.ReportPageStateLoaded.web_process:type_name -> agentrepl.v1.PageWebProcess
+	13, // 8: agentrepl.v1.ReportPageStateUnloaded.reason:type_name -> agentrepl.v1.ReportPageStateUnloadReason
+	6,  // 9: agentrepl.v1.ReportPageStateHeld.reason:type_name -> agentrepl.v1.ReportPageStateLoadReason
+	4,  // 10: agentrepl.v1.ReportPageStateHeld.web_process:type_name -> agentrepl.v1.PageWebProcess
+	7,  // 11: agentrepl.v1.ReportPageStateLoadReason.shown:type_name -> agentrepl.v1.ReportPageStateLoadShown
+	8,  // 12: agentrepl.v1.ReportPageStateLoadReason.slot:type_name -> agentrepl.v1.ReportPageStateLoadSlot
+	9,  // 13: agentrepl.v1.ReportPageStateLoadReason.load_requested:type_name -> agentrepl.v1.ReportPageStateLoadRequested
+	10, // 14: agentrepl.v1.ReportPageStateLoadReason.ungated:type_name -> agentrepl.v1.ReportPageStateLoadUngated
+	11, // 15: agentrepl.v1.ReportPageStateLoadReason.held_before_reasons:type_name -> agentrepl.v1.ReportPageStateLoadHeldBeforeReasons
+	12, // 16: agentrepl.v1.ReportPageStateLoadReason.allocated:type_name -> agentrepl.v1.ReportPageStateLoadAllocated
+	14, // 17: agentrepl.v1.ReportPageStateUnloadReason.detached:type_name -> agentrepl.v1.ReportPageStateUnloadDetached
+	15, // 18: agentrepl.v1.ReportPageStateUnloadReason.released:type_name -> agentrepl.v1.ReportPageStateUnloadReleased
+	16, // 19: agentrepl.v1.ReportPageStateUnloadReason.deallocated:type_name -> agentrepl.v1.ReportPageStateUnloadDeallocated
+	18, // 20: agentrepl.v1.ReportPageStateResponse.success:type_name -> agentrepl.v1.ReportPageStateSuccess
+	19, // 21: agentrepl.v1.ReportPageStateResponse.error:type_name -> agentrepl.v1.ReportPageStateError
+	20, // 22: agentrepl.v1.ReportPageStateError.unknown_workspace:type_name -> agentrepl.v1.ReportPageStateUnknownWorkspace
+	21, // 23: agentrepl.v1.ReportPageStateError.workspace_ref_mismatch:type_name -> agentrepl.v1.ReportPageStateWorkspaceRefMismatch
+	22, // 24: agentrepl.v1.ReportPageStateError.transferring_away:type_name -> agentrepl.v1.ReportPageStateTransferringAway
+	23, // 25: agentrepl.v1.ReportPageStateError.not_yet_adopted:type_name -> agentrepl.v1.ReportPageStateNotYetAdopted
+	26, // [26:26] is the sub-list for method output_type
+	26, // [26:26] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_report_page_state_proto_init() }
@@ -1629,6 +1652,7 @@ func file_agentrepl_v1_endpoint_report_page_state_proto_init() {
 	if File_agentrepl_v1_endpoint_report_page_state_proto != nil {
 		return
 	}
+	file_agentrepl_v1_editor_instance_proto_init()
 	file_agentrepl_v1_endpoint_report_page_state_proto_msgTypes[0].OneofWrappers = []any{
 		(*ReportPageStateRequest_Loaded)(nil),
 		(*ReportPageStateRequest_Unloaded)(nil),

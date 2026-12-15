@@ -18,13 +18,19 @@
 // each labelled with the reason this report gave, and the daemon records any
 // disagreement between the two that stands (daemon/internal/pageheld).
 //
-// THE STATE IS SCOPED TO THE WORKSPACE'S HOST STREAM. The daemon holds what
-// this report says only while a WatchHostWorkspace stream of the workspace
-// stands, and forgets it when the last one ends, so an editor that exits or a
-// daemon that hands its workspaces on can never leave a page counted that no
-// web view holds. A report that reaches the daemon while no such stream
-// stands (one sent before a release that closed the stream, landing after
-// it) sets nothing. So Emacs RESTATES what it holds (the `held` or `not_held`
+// THE STATE IS THE EDITOR'S, AND IS SCOPED TO THAT EDITOR'S HOST STREAM.
+// Several editors can link to one daemon, each with web views of its own, so
+// every report names the editor that sent it (`editor`), and the page
+// document names the same editor on its stream
+// (WatchPageRequest.workspace_page.editor): the daemon compares the two
+// editor by editor, and one editor's report never changes what it holds of
+// another's. The daemon holds what an editor reports only while one of that
+// editor's WatchHostWorkspace streams of the workspace stands
+// (WatchHostWorkspaceRequest.editor), and forgets it when the last one ends,
+// so an editor that exits or a daemon that hands its workspaces on can never
+// leave a page counted that no web view holds. A report that reaches the
+// daemon while no such stream of its editor stands (one sent before a release
+// that closed the stream, landing after it) sets nothing. So Emacs RESTATES what it holds (the `held` or `not_held`
 // arm) each time a workspace's host stream is subscribed, and a daemon that
 // has just taken a workspace over learns its page from that restatement.
 //
@@ -46,6 +52,7 @@ syntax = "proto3";
 package agentrepl.v1;
 
 import "workspace/v1/workspace.proto";
+import "agentrepl/v1/editor_instance.proto";
 
 option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
 
@@ -69,6 +76,12 @@ message ReportPageStateRequest {
     // slot may stand. Counted as nothing.
     ReportPageStateNotHeld not_held = 5;
   }
+  // The editor whose web view this report is of: the same editor its host
+  // stream (WatchHostWorkspaceRequest.editor) and its page documents
+  // (WorkspacePageDocument.editor) name. A `not_held` restatement forgets
+  // only this editor's page of the workspace. UNSET is an editor of a build
+  // before the field, which the daemon keys as the unnamed editor.
+  optional EditorInstance editor = 6;
 }
 
 // A load that just happened.
