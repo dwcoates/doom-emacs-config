@@ -1436,12 +1436,7 @@ dropped page an open waits on asks again for those rows, NAME among them."
   "Save NAME's composer, land the user elsewhere, kill its persp, tombstone it.
 RELEASED marks the tombstone a release.  Why each step's failure is
 contained is told by `agent-repl-roster--tear-down-tab'."
-  (agent-repl-open-tabs-forget name)
-  (condition-case err
-      (agent-repl--input-save-unsent name)
-    (error
-     (agent-repl--error name "elisp.roster.tab-teardown-save-failed: ws={ws} error={error}"
-                        :ws name :error (error-message-string err))))
+  (agent-repl-roster--release-tab name)
   (condition-case err
       ;; THE DAEMON'S SELECTION OUTRANKS THE LANDING: a landing made under a
       ;; roster naming another selection is never told to the daemon.
@@ -1451,6 +1446,23 @@ contained is told by `agent-repl-roster--tear-down-tab'."
     (error
      (agent-repl--error name "elisp.roster.tab-teardown-persp-kill-failed: ws={ws} error={error}"
                         :ws name :error (error-message-string err))))
+  (agent-repl-roster--tombstone-tab name released))
+
+(defun agent-repl-roster--release-tab (name)
+  "Forget NAME's open and save its composer, the steps before its persp goes.
+Shared by every end of a tab (`agent-repl-roster--dismantle-tab').  A failed save is
+recorded at ERROR and the end goes on: the tab is going either way."
+  (agent-repl-open-tabs-forget name)
+  (condition-case err
+      (agent-repl--input-save-unsent name)
+    (error
+     (agent-repl--error name "elisp.roster.tab-teardown-save-failed: ws={ws} error={error}"
+                        :ws name :error (error-message-string err)))))
+
+(defun agent-repl-roster--tombstone-tab (name released)
+  "Tombstone NAME's registry entry, the step after its persp goes.
+RELEASED marks the tombstone a release: the daemon still lists the
+workspace, so its next open is a re-hold (`agent-repl-roster--open-tab')."
   (agent-repl--ws-del name)
   (agent-repl--ws-put name :released (and released t)))
 

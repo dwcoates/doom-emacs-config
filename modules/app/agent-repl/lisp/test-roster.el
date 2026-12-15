@@ -6359,3 +6359,51 @@ INSTANTS is an alist name -> interaction ms; each row's id is its name."
   (let* ((json (json-read-file agent-repl-test--render-colors-path))
          (grace (alist-get 'color (alist-get 'vendor_wait_grace json))))
     (should (equal grace (alist-get :thinking agent-repl-status-color-table)))))
+
+;;;; ---- The steps every end of a tab shares ----
+
+(ert-deftest agent-repl-test-roster-release-tab-forgets-the-open-before-the-save ()
+  "Releasing a tab forgets its open, then saves its composer."
+  (agent-repl-test-roster--with-editor
+    (let (events)
+      (cl-letf (((symbol-function 'agent-repl-open-tabs-forget)
+                 (lambda (ws) (push (list :forget ws) events)))
+                ((symbol-function 'agent-repl--input-save-unsent)
+                 (lambda (ws) (push (list :save ws) events))))
+        ;; Act
+        (agent-repl-roster--release-tab "one"))
+      ;; Assert
+      (should (equal (reverse events) '((:forget "one") (:save "one")))))))
+
+(ert-deftest agent-repl-test-roster-release-tab-records-a-failed-save-and-returns ()
+  "A save that signals is recorded at ERROR and does not escape the release."
+  (agent-repl-test-roster--with-editor
+    (let ((errors nil))
+      (cl-letf (((symbol-function 'agent-repl--input-save-unsent)
+                 (lambda (_ws) (error "disk full")))
+                ((symbol-function 'agent-repl--emit-error)
+                 (agent-repl-test--record-into errors)))
+        ;; Act
+        (agent-repl-roster--release-tab "one"))
+      ;; Assert
+      (should (member "elisp.roster.tab-teardown-save-failed: ws=one error=disk full" errors)))))
+
+(ert-deftest agent-repl-test-roster-tombstone-tab-marks-a-release ()
+  "A released tombstone says the daemon still lists the workspace."
+  (agent-repl-test-roster--with-editor
+    (agent-repl--ws-put "one" :project-dir "/w/one")
+    ;; Act
+    (agent-repl-roster--tombstone-tab "one" 'released)
+    ;; Assert
+    (should-not (agent-repl--ws-live-p "one"))
+    (should (eq (agent-repl--ws-get "one" :released) t))))
+
+(ert-deftest agent-repl-test-roster-tombstone-tab-marks-no-release ()
+  "A tombstone that is no release says so."
+  (agent-repl-test-roster--with-editor
+    (agent-repl--ws-put "one" :project-dir "/w/one")
+    ;; Act
+    (agent-repl-roster--tombstone-tab "one" nil)
+    ;; Assert
+    (should-not (agent-repl--ws-live-p "one"))
+    (should-not (agent-repl--ws-get "one" :released))))
