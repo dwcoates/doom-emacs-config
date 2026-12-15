@@ -292,6 +292,18 @@ modules later, and the reload of status.el failed."
                        (list (expand-file-name "early.el" dir)))))
       (delete-directory dir t))))
 
+(ert-deftest agent-repl-test-modules-status-binds-fullscreen-mode ()
+  "status.el binds `agent-repl-fullscreen-mode' itself, off by default.
+Its tab bar installer reads the variable as status.el loads, before
+sidebar-view.el, so a definition there is void at that read."
+  (should (cl-some (lambda (form)
+                     (and (eq (car-safe form) 'defvar)
+                          (eq (cadr form) 'agent-repl-fullscreen-mode)
+                          (cddr form)
+                          (null (nth 2 form))))
+                   (agent-repl-test--file-forms
+                    (expand-file-name "status.el" agent-repl-test--module-dir)))))
+
 (defun agent-repl-test-core--defvar-keymaps-built-inline ()
   "Return (FILE . VAR) for each top-level keymap `defvar' in lisp/ built inline.
 A `-map' `defvar' whose initializer is anything but `(make-sparse-keymap)'

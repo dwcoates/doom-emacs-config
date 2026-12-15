@@ -3030,18 +3030,6 @@ but nothing stops Emacs's own line recalculation from moving it."
              (lambda (_frame) t)))
     (should (= 0 (agent-repl--tabbar-target-rows 'frame-a)))))
 
-(ert-deftest agent-repl-test-tabbar-fullscreen-mode-is-bound-by-status ()
-  "status.el binds `agent-repl-fullscreen-mode' itself, off by default.
-Its tab bar installer reads the variable as status.el loads, before
-sidebar-view.el, so a definition there is void at that read."
-  (should (cl-some (lambda (form)
-                     (and (eq (car-safe form) 'defvar)
-                          (eq (cadr form) 'agent-repl-fullscreen-mode)
-                          (cddr form)
-                          (null (nth 2 form))))
-                   (agent-repl-test--file-forms
-                    (expand-file-name "status.el" agent-repl-test--module-dir)))))
-
 ;;;; Fullscreen mode keeps the bar over a shown workspace.
 (ert-deftest agent-repl-test-tabbar-target-rows-fixed-in-fullscreen-mode ()
   "A frame showing a workspace's webview keeps the bar in fullscreen mode."
