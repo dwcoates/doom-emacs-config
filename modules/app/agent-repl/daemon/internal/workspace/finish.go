@@ -90,12 +90,12 @@ func (v *verbs) finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCau
 	if err := v.refuseFinish(ctx, log, record, by, interrupted); err != nil {
 		return err
 	}
-	release, err := v.leaveTree(ctx, log, record, outcome)
+	releaseGate, err := v.leaveTree(ctx, log, record, outcome)
 	if err != nil {
 		return err
 	}
 	err = v.deps.DB.MarkFinished(ctx, ws, wsm.Finish{At: v.now(), By: by, Outcome: outcome})
-	release()
+	releaseGate()
 	if err != nil {
 		// A PARENT WITH OPEN CHILDREN STAYS OPEN (wsm/family.go): the refusal
 		// is the answer, mapped onto has_open_children. refuseFinish read the
