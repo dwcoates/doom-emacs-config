@@ -67,6 +67,17 @@ export interface UnaryCallOptions {
    * adoption latch must never hold: the latch waits for its answer.
    */
   readonly isAdoption?: boolean;
+  /**
+   * The caller's own cancel. `callUnary` hands it to the call it sends, so a
+   * call the caller aborted is known for what it is: a cancel on purpose,
+   * recorded at debug and filed nowhere, never a transport failure.
+   */
+  readonly signal?: AbortSignal;
+}
+
+/** What `callUnary` hands the call it sends: the caller's cancel, if any. */
+export interface UnarySendOptions {
+  readonly signal?: AbortSignal;
 }
 
 /**
@@ -112,7 +123,7 @@ export function isPlannedRefusal(err: unknown): boolean {
 export async function callUnary<Res extends Message>(
   ctx: UnaryContext,
   name: string,
-  fn: (client: AgentReplClient) => Promise<Res>,
+  fn: (client: AgentReplClient, send: UnarySendOptions) => Promise<Res>,
   schema: DescMessage,
   opts?: UnaryCallOptions,
 ): Promise<Res> {
@@ -120,7 +131,7 @@ export async function callUnary<Res extends Message>(
   // NO AWAIT AT ALL WITH NO ADOPTION HELD: the call goes out in this same
   // synchronous step, as every call did before the latch existed.
   if (opts?.isAdoption !== true && ctx.isAdopting()) {
-    await ctx.awaitAdopted(undefined, name);
+    await ctx.awaitAdopted(opts?.signal, name);
     // The page may have gone quiet while the call waited (its adoption
     // failed, or the workspace moved on): the same local refusal.
     if (ctx.isQuiesced()) throw refusedQuiesced(name);
@@ -128,7 +139,7 @@ export async function callUnary<Res extends Message>(
   log.debug("calling {name}", { operation: "rpc.unary-call", context: { rpc: name } }, { name });
   let response: Res;
   try {
-    response = await fn(ctx.client);
+    response = await fn(ctx.client, { signal: opts?.signal });
   } catch (err) {
     // THE PAGE ENDED with the call in flight (page-teardown.ts): there is no
     // page left to answer, so nothing awaiting the call runs.
@@ -138,6 +149,16 @@ export async function callUnary<Res extends Message>(
     // caller has one type to catch regardless of what the fetch threw.
     const connectError = ConnectError.from(err);
     const context = { rpc: name, code: connectError.code, cause: connectError.rawMessage };
+    // THE CALLER CANCELLED THE CALL ON PURPOSE (its `opts.signal` aborted):
+    // nothing failed, so it is DEBUG and files nothing; the caller, which
+    // asked for the cancel, still sees the call end.
+    if (opts?.signal?.aborted === true) {
+      log.debug("{name} was cancelled by its caller", {
+        operation: "rpc.unary-cancelled",
+        context,
+      }, { name });
+      throw connectError;
+    }
     // THE WORKSPACE WAS HANDED TO A SUCCESSOR (moved.ts successorOf): planned,
     // so it is INFO and files nothing; the page raises its move notice, and
     // the caller still renders its refusal.

@@ -555,3 +555,116 @@ describe("callUnary when the workspace was handed to a successor", () => {
     expect(standingClientFailure()).toBeNull();
   });
 });
+
+describe("callUnary when its caller cancelled the call", () => {
+  afterEach(() => {
+    clearClientFailures();
+  });
+
+  /** An OpenExternal made under SIGNAL. */
+  const callUnder = (ctx: UnaryContext, signal: AbortSignal): Promise<OpenExternalResponse> =>
+    callUnary(
+      ctx,
+      "OpenExternal",
+      (client, send) => client.openExternal({ workspace: WORKSPACE, url: "https://example.test" }, send),
+      OpenExternalResponseSchema,
+      { signal },
+    );
+
+  it("hands the caller's signal to the call it sends", async () => {
+    // Arrange
+    const controller = new AbortController();
+    let handed: AbortSignal | undefined;
+    const ctx = ctxAnswering(() => create(OpenExternalResponseSchema, { result: { case: "success", value: {} } }));
+
+    // Act
+    await callUnary(
+      ctx,
+      "OpenExternal",
+      (client, send) => {
+        handed = send.signal;
+        return client.openExternal({ workspace: WORKSPACE, url: "https://example.test" }, send);
+      },
+      OpenExternalResponseSchema,
+      { signal: controller.signal },
+    );
+
+    // Assert
+    expect(handed).toBe(controller.signal);
+  });
+
+  it("records the cancel at debug, never as a transport failure", async () => {
+    // Arrange
+    const lines = captureLog();
+    const controller = new AbortController();
+    controller.abort();
+    const ctx = ctxThrowing(new ConnectError("The operation was aborted.", Code.Canceled));
+
+    // Act
+    await expect(callUnder(ctx, controller.signal)).rejects.toBeInstanceOf(ConnectError);
+
+    // Assert
+    const ofCall = lines.filter(([, line]) => line.includes("rpc.unary-cancelled") || line.includes("rpc.unary-transport-failure"));
+    expect(ofCall.map(([level, line]) => [level, line.includes("rpc.unary-cancelled")])).toEqual([["debug", true]]);
+  });
+
+  it("files no client failure for the footer", async () => {
+    // Arrange
+    const controller = new AbortController();
+    controller.abort();
+    const ctx = ctxThrowing(new ConnectError("The operation was aborted.", Code.Canceled));
+
+    // Act
+    await expect(callUnder(ctx, controller.signal)).rejects.toBeInstanceOf(ConnectError);
+
+    // Assert
+    expect(standingClientFailure()).toBeNull();
+  });
+
+  it("rethrows the cancelled call's ConnectError to the caller", async () => {
+    // Arrange
+    const controller = new AbortController();
+    controller.abort();
+    const ctx = ctxThrowing(new ConnectError("The operation was aborted.", Code.Canceled));
+
+    // Act
+    const err = await callUnder(ctx, controller.signal).catch((e: unknown) => e);
+
+    // Assert
+    expect([err instanceof ConnectError, (err as ConnectError).code]).toEqual([true, Code.Canceled]);
+  });
+
+  it("still logs a failure at error when the caller's signal never aborted", async () => {
+    // Arrange
+    const lines = captureLog();
+    const controller = new AbortController();
+    const ctx = ctxThrowing(new ConnectError("The operation was aborted.", Code.Canceled));
+
+    // Act
+    await expect(callUnder(ctx, controller.signal)).rejects.toBeInstanceOf(ConnectError);
+
+    // Assert
+    const errors = lines.filter(([level, line]) => level === "error" && line.includes("rpc.unary-transport-failure"));
+    expect(errors).toHaveLength(1);
+  });
+
+  it("waits on the adoption under the caller's signal, so a cancel releases the wait", async () => {
+    // Arrange
+    let waitedOn: AbortSignal | undefined;
+    const controller = new AbortController();
+    const ctx: UnaryContext = {
+      ...ctxAnswering(() => create(OpenExternalResponseSchema, { result: { case: "success", value: {} } })),
+      isAdopting: () => true,
+      awaitAdopted: (signal) => {
+        waitedOn = signal;
+        return Promise.resolve();
+      },
+    };
+
+    // Act
+    await callUnder(ctx, controller.signal);
+
+    // Assert
+    expect(waitedOn).toBe(controller.signal);
+  });
+});

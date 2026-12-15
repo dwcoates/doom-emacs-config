@@ -625,7 +625,7 @@ export function startPageStreams(ctx: PageStreamContext, page: string, options: 
       const answer = await callUnary(
         ctx,
         "SubscribePage",
-        (client) =>
+        (client, send) =>
           client.subscribePage(
             {
               page,
@@ -635,9 +635,10 @@ export function startPageStreams(ctx: PageStreamContext, page: string, options: 
               // cannot carry through a generic construction of the oneof.
               request: { case: kind, value: request } as SubscribeRequestInit,
             },
-            { signal },
+            send,
           ),
         SubscribePageResponseSchema,
+        { signal },
       );
       const outcome = answer.result.case === "success" ? answer.result.value.outcome.case : undefined;
       if (outcome === "pageGone") {
