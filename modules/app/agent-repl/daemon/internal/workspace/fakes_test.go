@@ -3511,8 +3511,8 @@ type fakeSidebar struct {
 	mu         sync.Mutex
 	registries []sidebar.Registry
 	// picked are the sections the roster was told the heading picked.
-	picked []wsm.ShownSection
-	selected   []ids.WorkspaceID
+	picked   []wsm.ShownSection
+	selected []ids.WorkspaceID
 	// interacted records every interaction the roster was told, in order.
 	interacted []interaction
 	// unviewed records every workspace the roster was told to lower the

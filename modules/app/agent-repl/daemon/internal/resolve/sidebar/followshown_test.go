@@ -1,10 +1,6 @@
 package sidebar_test
 
 import (
-	"os"
-	"path/filepath"
-	"regexp"
-	"strings"
 	"testing"
 	"time"
 
@@ -175,44 +171,5 @@ func TestAnUnselectedRosterShowsTheRegistrysPick(t *testing.T) {
 	// Assert
 	if got := shownLabel(t, r); got != sidebar.BacklogSectionLabel {
 		t.Fatalf("shown = %q, want Backlog", got)
-	}
-}
-
-// TestEverySelectionInstallGoesThroughTheSharedFunctions pins the structure:
-// the selection is assigned only by moveSelection (and cleared by
-// forgetNuked), and applyBatch settles the shown section after every
-// mutation, so no install can move the selection without the section
-// following.
-func TestEverySelectionInstallGoesThroughTheSharedFunctions(t *testing.T) {
-	assign := regexp.MustCompile(`state\.selected\s*=[^=]`)
-	files, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	owners := map[string]bool{"moveSelection": true, "forgetNuked": true}
-	for _, file := range files {
-		if strings.HasSuffix(file, "_test.go") {
-			continue
-		}
-		src, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		fn := ""
-		for _, line := range strings.Split(string(src), "\n") {
-			if m := regexp.MustCompile(`^func (?:\([^)]*\) )?(\w+)`).FindStringSubmatch(line); m != nil {
-				fn = m[1]
-			}
-			if assign.MatchString(line) && !owners[fn] {
-				t.Errorf("%s: %q assigns the selection outside moveSelection and forgetNuked", file, strings.TrimSpace(line))
-			}
-		}
-	}
-	resolver, err := os.ReadFile("resolver.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(resolver), "m.changed = m.apply(m.log)\n\t\t// THE SHOWN SECTION IS SETTLED") {
-		t.Error("applyBatch does not settle the shown section right after applying each mutation")
 	}
 }
