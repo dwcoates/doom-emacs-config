@@ -897,12 +897,12 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		// shim, through the fleet built below (forward.go).
 		History: history,
 		// A CROSS-SESSION MESSAGE'S OTHER END is read through the same fleet,
-		// and named by the workspace's own display name.
+		// and named by the workspace's own display name, which a purged
+		// workspace's record keeps after it goes (wsm.DB.WorkspaceName).
 		PeerDeliveries: history,
 		VendorTasks:    history,
 		WorkspaceName: func(id ids.WorkspaceID) (string, error) {
-			ws, err := p.DB.Workspace(context.Background(), id)
-			return ws.Name, err
+			return p.DB.WorkspaceName(context.Background(), id)
 		},
 		Stalls:         stalls,
 		WorkspaceDir:   workspaceDir,

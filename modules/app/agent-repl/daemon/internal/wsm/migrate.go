@@ -547,6 +547,9 @@ var migrations = []migration{
 	// IT IS ADDITIVE: clears a value the previous build never names, on rows
 	// the layout-257 backfill wrote it onto without a finish record (closure.go).
 	{To: 258, Name: "finish_outcomes_on_records", Kind: MigrationAdditive, DDL: finishOutcomeOnRecordsDDL},
+	// IT IS ADDITIVE: a table and a trigger the previous build never names
+	// (forgottennames.go).
+	{To: 259, Name: "forgotten_workspace_names", Kind: MigrationAdditive, DDL: forgottenNamesDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

@@ -155,7 +155,7 @@ type deployerParams struct {
 type hotReloadLeads interface {
 	WorkspaceByDir(ctx context.Context, dir string) (wsm.Workspace, error)
 	LeadOf(ctx context.Context, kind wsm.SpaceKind, repo wsm.RepoID) (wsm.Lead, bool, error)
-	Workspace(ctx context.Context, id wsm.WorkspaceID) (wsm.Workspace, error)
+	WorkspaceName(ctx context.Context, id wsm.WorkspaceID) (string, error)
 }
 
 // newHotReloadTracker builds the deploy's hot reload tracker: its card is
@@ -177,12 +177,9 @@ func newHotReloadTracker(db hotReloadLeads, feed hotreload.Publisher, checkout s
 			m, found, err := db.LeadOf(ctx, wsm.SpaceMergeQueue, main.Repo)
 			return m.Workspace, found, err
 		},
-		WorkspaceName: func(ctx context.Context, ws ids.WorkspaceID) (string, error) {
-			record, err := db.Workspace(ctx, ws)
-			return record.Name, err
-		},
-		Now: time.Now,
-		Log: log,
+		WorkspaceName: db.WorkspaceName,
+		Now:           time.Now,
+		Log:           log,
 	})
 }
 
