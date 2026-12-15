@@ -63,13 +63,19 @@
  * stopped on its own, which files `daemon_unreachable` at ERROR for every
  * subscription on every handover.
  *
- * A PAGE NOBODY SEES DOES NOT ATTACH AGAIN. The page's first attach is
- * unconditional, so a tab Emacs preloads still draws. But once the page's
- * stream has ended, a page that is not seen (page-seen.ts) is DORMANT: it
- * opens no stream, and every subscription and feed open waits (`awake`),
- * until a reader sees it. It keeps what it drew, and catches up when it is
- * shown, by its feed's resume. So a handover costs a page nobody is looking
- * at nothing, rather than an attach, seven subscriptions and a feed open.
+ * A PAGE NOBODY SEES ATTACHES AGAIN AND ASKS FOR NOTHING ELSE. Once the
+ * page's stream has ended, a page that is not seen (page-seen.ts) is DORMANT:
+ * every subscription, feed open and attach listener waits (`awake`) until a
+ * reader sees it. It keeps what it drew, and catches up when it is shown, by
+ * its feed's resume. So a handover costs a page nobody is looking at one
+ * attach, rather than an attach, seven subscriptions and a feed open.
+ *
+ * THE ATTACH ITSELF NEVER WAITS: the page's stream is how the daemon knows
+ * the page's view stands (pageheld), and Emacs still holds the page and
+ * reports it held. A dormant page that opened no stream was counted by the
+ * daemon as held by Emacs with no page view standing, after every handover,
+ * until a reader saw it (2026-12-15 13:47:51, `daemon.pageheld.views`
+ * cause=emacs_only).
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { ConnectError } from "@connectrpc/connect";
@@ -152,15 +158,17 @@ export interface PageStreams {
   /**
    * Tell FN every time the page's stream attaches to a daemon: the first
    * attach and every re-attach after the stream was lost (a daemon restart, a
-   * handover). Answers the unsubscribe.
+   * handover). A DORMANT page's attach is told once a reader sees it.
+   * Answers the unsubscribe.
    */
   onAttached(fn: () => void): () => void;
   /**
    * Resolve once the page may talk to the daemon: at once unless the page is
    * DORMANT (its stream ended while no reader saw it), and otherwise when a
    * reader first sees it, or when SIGNAL aborts. Every call a page makes on
-   * its own initiative after its stream ended (a feed's reopen) waits here, so
-   * a page nobody sees asks the daemon nothing.
+   * its own initiative after its stream ended (a feed's reopen, every
+   * subscription) waits here, so a page nobody sees asks the daemon nothing
+   * but its stream's attach.
    */
   awake(signal: AbortSignal): Promise<void>;
 }
@@ -313,19 +321,25 @@ export function startPageStreams(ctx: PageStreamContext, page: string, options: 
   let nextId = 0;
   /** Whether the current run read the daemon's planned ending. Reset per run. */
   let endingRead = false;
-  /** Whether the page's stream has ended once, after which it reattaches only while seen. */
+  /** Whether the page's stream has ended once, after which it reattaches behind the in-place adoption. */
   let endedOnce = false;
   /** Whether the page's stream ended while no reader saw it, until one does. */
   let dormant = false;
+  /** Whether the page's stream is attached now: its attach listeners are owed a call once it wakes. */
+  let attachedNow = false;
+  /** Whether the handle was cancelled: a subscription an `awake` released for it opens nothing. */
+  let cancelled = false;
   const unsubscribeFromSeen =
     seen?.onChange((isSeen) => {
       if (!isSeen || !dormant) return;
       dormant = false;
-      log.info("a reader sees the page; it attaches again and catches up", {
+      log.info("a reader sees the page; it subscribes again and catches up", {
         operation: "rpc.page-woken",
-        context: { page },
+        context: { page, attached: attachedNow },
       });
       wakeListeners.notify();
+      // THE ATTACH A DORMANT PAGE MADE TOLD NO LISTENER, so the wake does.
+      if (attachedNow) attachedListeners.notify();
     }) ?? ((): void => undefined);
 
   // THE PAGE'S OWN STREAM IS AN ORDINARY STANDING STREAM, so it gets the
@@ -352,7 +366,7 @@ export function startPageStreams(ctx: PageStreamContext, page: string, options: 
       // finds the page asleep.
       if (end.kind !== "cancelled" && seen !== undefined && !seen.isSeen()) {
         dormant = true;
-        log.info("the page's stream ended while no reader sees it; it stays quiet until one does", {
+        log.info("the page's stream ended while no reader sees it; it attaches again and subscribes nothing until one does", {
           operation: "rpc.page-dormant",
           context: { page, planned: endingRead },
         });
@@ -381,6 +395,7 @@ export function startPageStreams(ctx: PageStreamContext, page: string, options: 
       return attachedListeners.add(fn);
     },
     cancel(): void {
+      cancelled = true;
       unsubscribeFromMove();
       unsubscribeFromSeen();
       stream.cancel();
@@ -391,15 +406,12 @@ export function startPageStreams(ctx: PageStreamContext, page: string, options: 
 
   /**
    * One run of the page's stream. Every run after the stream first ended
-   * waits for the page to be awake, so a page nobody sees opens nothing, and
-   * then behind the page's in-place adoption (context.ts), so the page does
-   * not attach to a successor still holding that adoption.
+   * waits behind the page's in-place adoption (context.ts), so the page does
+   * not attach to a successor still holding that adoption. It never waits for
+   * a reader: the daemon counts the page's view by this stream.
    */
   async function* openRun(client: PageStreamContext["client"], signal: AbortSignal): AsyncGenerator<WatchPageResponse> {
-    if (endedOnce) {
-      await awake(signal);
-      await ctx.awaitAdopted(signal, "WatchPage");
-    }
+    if (endedOnce) await ctx.awaitAdopted(signal, "WatchPage");
     if (signal.aborted) return;
     endingRead = false;
     runAttachment = attachment;
@@ -447,7 +459,10 @@ export function startPageStreams(ctx: PageStreamContext, page: string, options: 
         });
         attachment.issued = frame.value.attachment;
         attachment.resolve();
-        attachedListeners.notify();
+        attachedNow = true;
+        // A DORMANT PAGE ASKS NOTHING OF THE DAEMON: its listeners are told
+        // once a reader sees it (the wake, above).
+        if (!dormant) attachedListeners.notify();
         return;
       case "push": {
         const queue = subscriptions.get(frame.value.subscription);
@@ -591,6 +606,7 @@ export function startPageStreams(ctx: PageStreamContext, page: string, options: 
    * with its `ending`: each subscription then reopens as planned.
    */
   function detach(planned: boolean): void {
+    attachedNow = false;
     attachment.reject(new PageDetached(page));
     for (const [, queue] of subscriptions) {
       if (planned) queue.fail(new PlannedReopen("the page's daemon ended its stream as planned"));
@@ -605,6 +621,11 @@ export function startPageStreams(ctx: PageStreamContext, page: string, options: 
     request: PageWatchRequest<K>,
     signal: AbortSignal,
   ): AsyncGenerator<PageWatchResponse<K>> {
+    // A DORMANT PAGE SUBSCRIBES NOTHING, though its stream attaches: the
+    // subscription waits for a reader to see the page.
+    await awake(signal);
+    if (signal.aborted) return;
+    if (cancelled) throw new PageDetached(page);
     // The generation this subscription belongs to, read BEFORE the await so a
     // detach during it cannot leave this subscription believing it joined a
     // stream it never did.
