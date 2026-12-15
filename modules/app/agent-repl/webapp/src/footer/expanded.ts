@@ -139,6 +139,14 @@ export const CHIP_PANELS: readonly FooterChipPanel[] = [
 export const FOOTER_PANELS: readonly FooterPanel[] = ["tokens", ...CHIP_PANELS];
 
 /**
+ * THE PANELS WHOSE ROWS ARE CHILD ROWS (`drawFooterChildRow`). Their section
+ * carries `data-table="child-rows"`, and the stylesheet lays its columns out
+ * from that one attribute, never from a panel's name, so a panel drawing
+ * child rows cannot miss the child table's columns.
+ */
+export const CHILD_ROW_PANELS: ReadonlySet<FooterPanel> = new Set<FooterPanel>(["children", "subscriptions"]);
+
+/**
  * How many rows the section shows before it scrolls its own content (owner
  * ruling, 2026-09-23: at most four). The stylesheet reads it from the markup
  * (`--pfooter-sheet-rows`), so the cap has one owner.
@@ -413,6 +421,7 @@ function drawSection(
   if (!reuse) {
     section.className = "pfooter-sheet footer-expanded list-rows";
     section.setAttribute("data-panel", name);
+    if (CHILD_ROW_PANELS.has(name)) section.setAttribute("data-table", "child-rows");
     section.style.setProperty("--pfooter-sheet-rows", String(EXPANDED_FOOTER_MAX_ROWS));
   }
   const kept = new Set<Node>(content);
