@@ -528,6 +528,13 @@ const (
 	// its finish stage (finish.go), or its enqueue compaction
 	// (enqueuecompaction.go), which ends the finishing.
 	causeFinishFailed = "finish_failed"
+	// causeEnqueueFailed is a request that failed after it was recorded and
+	// before it was put in line: its requesting turn's wait, its finish
+	// stage's run, or its enqueue compaction (the compaction ended killed,
+	// failed or timed out) could not complete. Its workspace was never
+	// compacted for the queue, so a requeue of it compacts again
+	// (requeueCompaction).
+	causeEnqueueFailed = "enqueue_failed"
 )
 
 // abandonSummaries is the resolved sentence each cause draws as the bubble's

@@ -2,6 +2,7 @@ package merge
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -71,6 +72,12 @@ var offQueueCauses = map[string]func() *agentreplv1.MergeQueueStatusOffQueueCaus
 
 	causeFinishFailed: func() *agentreplv1.MergeQueueStatusOffQueueCause {
 		return &agentreplv1.MergeQueueStatusOffQueueCause{Cause: &agentreplv1.MergeQueueStatusOffQueueCause_FinishFailed{FinishFailed: &agentreplv1.MergeQueueStatusOffQueueCauseFinishFailed{}}}
+	},
+	// A REQUEST THAT FAILED BEFORE IT WAS IN LINE reads as a failure: the
+	// protobuf declares no arm of its own for it (the store keeps the
+	// distinct cause).
+	causeEnqueueFailed: func() *agentreplv1.MergeQueueStatusOffQueueCause {
+		return &agentreplv1.MergeQueueStatusOffQueueCause{Cause: &agentreplv1.MergeQueueStatusOffQueueCause_Failed{Failed: &agentreplv1.MergeQueueStatusOffQueueCauseFailed{}}}
 	},
 	string(CauseAheadDidNotLand): func() *agentreplv1.MergeQueueStatusOffQueueCause {
 		return &agentreplv1.MergeQueueStatusOffQueueCause{Cause: &agentreplv1.MergeQueueStatusOffQueueCause_AheadDidNotLand{AheadDidNotLand: &agentreplv1.MergeQueueStatusOffQueueCauseAheadDidNotLand{}}}
@@ -249,6 +256,21 @@ func (o *orchestrator) Requeue(ctx context.Context, req Requeue) (Requeued, erro
 	delete(o.displaces, ws)
 	o.mu.Unlock()
 	log.Info(op, "put a merge that left its queue back on it, as itself", fields)
+	// A MERGE THAT FAILED BEFORE IT WAS IN LINE ENTERS IT COMPACTED, as a
+	// fresh request does (enqueuecompaction.go): its workspace never was. A
+	// compaction that fails again withdraws the request back off the queue,
+	// and the requeue answers the failure, so the request never stands
+	// requested with nothing waiting on it.
+	if rec.Cause == causeEnqueueFailed {
+		failure, err := o.compactForQueue(ctx, ws)
+		if err == nil && failure != "" {
+			err = errors.New(failure)
+		}
+		if err != nil {
+			o.withdrawEnqueueFailed(ctx, ws, repo, withField(fields, "repo", string(repo)), "its enqueue compaction failed again on its requeue: "+err.Error())
+			return Requeued{}, fmt.Errorf("merge: the enqueue compaction of the requeued merge of %s failed; the merge stands off its queue again: %w", ws, err)
+		}
+	}
 	// A MERGE WHOSE SESSION IS PARKED GOES IN LINE MARKED (queueRequestGated).
 	position, inLine, gated, err := o.queueRequestGated(ctx, ws, repo, true)
 	if err != nil {

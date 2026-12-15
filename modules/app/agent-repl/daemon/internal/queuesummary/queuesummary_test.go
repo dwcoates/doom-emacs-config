@@ -527,6 +527,12 @@ func TestDuration(t *testing.T) {
 	}
 }
 
+func TestCauseWordsNamesARequestThatFailedBeforeItWasInLine(t *testing.T) {
+	if got := causeWords("enqueue_failed"); !strings.Contains(got, "before it was put in line") {
+		t.Fatalf("causeWords = %q", got)
+	}
+}
+
 func TestCauseWordsSpellsAnUnnamedCauseInPlainWords(t *testing.T) {
 	if got := causeWords("some_new_cause"); got != "some new cause" {
 		t.Fatalf("causeWords = %q", got)

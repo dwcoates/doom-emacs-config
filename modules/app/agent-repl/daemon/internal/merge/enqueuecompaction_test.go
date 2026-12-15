@@ -169,21 +169,31 @@ func TestAnEnqueueCompactionThatFailsKeepsTheMergeOutOfLine(t *testing.T) {
 			requestAndWait(t, h)
 
 			// Assert
-			if state, _ := h.entryState(); state != wsm.MergeRequested {
-				t.Fatalf("queue entry state = %v, want still only requested", state)
+			if _, stands := h.entryOf(theWorkspace); stands {
+				t.Fatal("the failed request still stands in the queue, requested, where no verb reaches it")
+			}
+			if rec, kept, _ := h.db.OffQueueMergeOf(context.Background(), theWorkspace); !kept || rec.Cause != causeEnqueueFailed {
+				t.Fatalf("off-queue record = %+v, %v; want the request kept off its queue as %q", rec, kept, causeEnqueueFailed)
 			}
 			if got := len(h.queueCompactions) == 1; got != tt.wantCompact {
 				t.Fatalf("compactions = %v, want compacted %v", h.queueCompactions, tt.wantCompact)
 			}
-			if got := len(h.modelSwitches) == 1; got != tt.wantSwitch {
-				t.Fatalf("switches = %v, want switched %v", h.modelSwitches, tt.wantSwitch)
+			// THE HANDBACK RESTORES THE MODEL, so the switch to Sonnet is the
+			// one entry that names it; the restore after it names the model
+			// the session ran before.
+			if got := slices.ContainsFunc(h.modelSwitches, func(s modelSwitch) bool { return s.model == EnqueueModel }); got != tt.wantSwitch {
+				t.Fatalf("switches = %v, want switched to %s: %v", h.modelSwitches, EnqueueModel, tt.wantSwitch)
 			}
 			recs := h.recordsFor("error", opEnqueueCompaction, tt.message)
 			if len(recs) != 1 || recs[0].Context["workspace"] != string(theWorkspace) {
 				t.Fatalf("records = %v, want one error naming the workspace: %q", h.logs.Records(), tt.message)
 			}
-			if len(h.recordsFor("error", "daemon.merge.request", "the enqueue compaction could not be run; the request stays recorded for the next boot")) != 1 {
-				t.Fatalf("the request's failure was not recorded: %v", h.logs.Records())
+			if len(h.recordsFor("info", "daemon.merge.request", withdrewMessage)) != 1 {
+				t.Fatalf("the request's withdrawal was not recorded: %v", h.logs.Records())
+			}
+			sent := h.handBacks.sent()
+			if len(sent) != 1 || sent[0].outcome.Kind != EndingFailed || !strings.Contains(sent[0].outcome.Summary, "its enqueue compaction failed") {
+				t.Fatalf("handbacks = %+v, want the workspace told its enqueue compaction failed", sent)
 			}
 		})
 	}
@@ -434,5 +444,191 @@ func TestAFailedModelRestoreIsRecordedAndTheHandbackGoesOn(t *testing.T) {
 	}
 	if len(h.handBacks.sent()) != 1 {
 		t.Fatalf("handbacks = %v, want the merge handed back anyway", h.handBacks.sent())
+	}
+}
+
+const withdrewMessage = "withdrew the request that failed before it was put in line; it stands off the queue to requeue or discard, and its workspace is told"
+
+// compactionEnds are the ways an enqueue compaction ends without completing,
+// as the compaction act's own error spells them.
+var compactionEnds = []struct{ name, err string }{
+	{name: "killed", err: "the enqueue compaction 24df351a of c0ee93a6 ended killed, not completed"},
+	{name: "failed", err: "the enqueue compaction 24df351a of c0ee93a6 ended failed, not completed"},
+	{name: "timed out", err: "the enqueue compaction 24df351a of c0ee93a6 timed out"},
+}
+
+// strandedByCompaction files the harness workspace's finish with its
+// compaction ending as END, and answers the harness once its wait has ended.
+func strandedByCompaction(t *testing.T, end string) *harness {
+	t.Helper()
+	h := newHarness(t)
+	h.queueCompactionErr = errors.New(end)
+	requestAndWait(t, h)
+	return h
+}
+
+func TestAFailedEnqueueCompactionLeavesARequestTheQueueNames(t *testing.T) {
+	for _, tt := range compactionEnds {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := strandedByCompaction(t, tt.err)
+			branchExists(h, h.db.workspaces[theWorkspace].Branch)
+
+			// Act
+			statuses, err := h.o.Status(context.Background(), nil)
+
+			// Assert
+			if err != nil {
+				t.Fatalf("Status: %v", err)
+			}
+			var listed []OffQueueMember
+			for _, status := range statuses {
+				listed = append(listed, status.OffQueue...)
+			}
+			if len(listed) != 1 || listed[0].Workspace != theWorkspace || listed[0].Cause != causeEnqueueFailed {
+				t.Fatalf("status off-queue = %+v, want the merge listed off its queue as %q", listed, causeEnqueueFailed)
+			}
+			if recs := h.recordsFor("error", opEnqueueCompaction, "the compaction of the workspace whose merge enters the queue could not be run; the merge is not put in line"); len(recs) != 1 || recs[0].Context["error"] != tt.err {
+				t.Fatalf("records = %v, want the one canonical error carrying the compaction's end %q", h.logs.Records(), tt.err)
+			}
+			if _, stored := h.o.requested[theWorkspace]; stored {
+				t.Fatal("the failed request's wait is still held")
+			}
+		})
+	}
+}
+
+func TestAFailedEnqueueCompactionIsToldToItsWorkspaceWithTheCause(t *testing.T) {
+	for _, tt := range compactionEnds {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange and Act
+			h := strandedByCompaction(t, tt.err)
+
+			// Assert
+			sent := h.handBacks.sent()
+			if len(sent) != 1 || sent[0].ws != theWorkspace || sent[0].outcome.Kind != EndingFailed || !strings.Contains(sent[0].outcome.Summary, tt.err) {
+				t.Fatalf("handbacks = %+v, want one failed handback naming %q", sent, tt.err)
+			}
+			if got := h.db.restoreModels[theWorkspace]; got != "" {
+				t.Fatalf("restore model = %q, want the handback to have taken it", got)
+			}
+		})
+	}
+}
+
+func TestADuplicateFinishAfterAFailedEnqueueCompactionNamesTheStandingRequest(t *testing.T) {
+	// Arrange
+	h := strandedByCompaction(t, compactionEnds[0].err)
+
+	// Act
+	err := h.request(t, ownBranch, RequestedByAgent)
+
+	// Assert
+	refusal, refused := Refused(err)
+	if !refused || refusal.Arm != ArmMergeOffQueue {
+		t.Fatalf("Enqueue = %v, want merge_off_queue", err)
+	}
+	if !strings.Contains(err.Error(), "agent-repld merge-queue requeue") || !strings.Contains(err.Error(), "discard") {
+		t.Fatalf("refusal %q does not name where the request stands and its verbs", err)
+	}
+	if _, stands := h.entryOf(theWorkspace); stands {
+		t.Fatal("the refused finish recorded a second request")
+	}
+}
+
+func TestARequeueOfAFailedEnqueueCompactionCompactsAgainAndPutsItInLine(t *testing.T) {
+	// Arrange
+	h := strandedByCompaction(t, compactionEnds[0].err)
+	branchExists(h, h.db.workspaces[theWorkspace].Branch)
+	h.queueCompactionErr = nil
+	before := len(h.queueCompactions)
+
+	// Act
+	requeued, err := h.o.Requeue(context.Background(), Requeue{Workspace: theWorkspace, By: RequestedByUser})
+
+	// Assert
+	if err != nil || !requeued.InLine {
+		t.Fatalf("Requeue = %+v, %v; want in line", requeued, err)
+	}
+	if got := len(h.queueCompactions) - before; got != 1 {
+		t.Fatalf("compactions on requeue = %d, want the workspace compacted again once", got)
+	}
+	if state, _ := h.entryState(); state != wsm.MergeQueued {
+		t.Fatalf("queue entry state = %v, want queued", state)
+	}
+	if _, kept, _ := h.db.OffQueueMergeOf(context.Background(), theWorkspace); kept {
+		t.Fatal("the requeue left the off-queue record standing")
+	}
+}
+
+func TestARequeueWhoseCompactionFailsAgainStandsOffItsQueueAndAnswersTheCause(t *testing.T) {
+	for _, tt := range compactionEnds {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := strandedByCompaction(t, compactionEnds[0].err)
+			branchExists(h, h.db.workspaces[theWorkspace].Branch)
+			h.queueCompactionErr = errors.New(tt.err)
+
+			// Act
+			_, err := h.o.Requeue(context.Background(), Requeue{Workspace: theWorkspace, By: RequestedByUser})
+
+			// Assert
+			if err == nil || !strings.Contains(err.Error(), tt.err) {
+				t.Fatalf("Requeue = %v, want the compaction's end %q answered", err, tt.err)
+			}
+			if _, stands := h.entryOf(theWorkspace); stands {
+				t.Fatal("the failed requeue left the request standing, requested")
+			}
+			if rec, kept, _ := h.db.OffQueueMergeOf(context.Background(), theWorkspace); !kept || rec.Cause != causeEnqueueFailed {
+				t.Fatalf("off-queue record = %+v, %v; want it off its queue again as %q", rec, kept, causeEnqueueFailed)
+			}
+			if len(h.recordsFor("error", opEnqueueCompaction, "the compaction of the workspace whose merge enters the queue could not be run; the merge is not put in line")) != 2 {
+				t.Fatalf("records = %v, want the compaction's error recorded for each failed attempt", h.logs.Records())
+			}
+			if got := len(h.handBacks.sent()); got != 2 {
+				t.Fatalf("handbacks = %d, want the workspace told of each failure", got)
+			}
+		})
+	}
+}
+
+func TestADiscardEndsAFailedEnqueueCompactionsRequest(t *testing.T) {
+	// Arrange
+	h := strandedByCompaction(t, compactionEnds[1].err)
+
+	// Act
+	err := h.o.Discard(context.Background(), theWorkspace)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("Discard = %v", err)
+	}
+	if _, kept, _ := h.db.OffQueueMergeOf(context.Background(), theWorkspace); kept {
+		t.Fatal("the discard left the request standing")
+	}
+	if _, stands := h.entryOf(theWorkspace); stands {
+		t.Fatal("the discard left a queue entry")
+	}
+	if err := h.request(t, ownBranch, RequestedByAgent); err != nil {
+		t.Fatalf("a finish after the discard = %v, want it recorded afresh", err)
+	}
+}
+
+func TestAnUnwithdrawableFailedRequestIsRecordedAndStaysRecorded(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.queueCompactionErr = errors.New(compactionEnds[0].err)
+	h.db.removeEntryErr = errors.New("the store is gone")
+
+	// Act
+	requestAndWait(t, h)
+
+	// Assert
+	msg := "could not withdraw the request that failed before it was put in line; it stays recorded"
+	if recs := h.recordsFor("error", "daemon.merge.request", msg); len(recs) != 1 || recs[0].Context["error"] != "the store is gone" {
+		t.Fatalf("records = %v, want the withdrawal's failure recorded once", h.logs.Records())
+	}
+	if got := len(h.handBacks.sent()); got != 0 {
+		t.Fatalf("handbacks = %d, want none while the request could not leave the queue", got)
 	}
 }
