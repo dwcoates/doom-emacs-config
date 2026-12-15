@@ -87,6 +87,15 @@ type wave struct {
 	closeWindow func()
 }
 
+// lose takes a member out of W, which will never come back as part of it, and
+// so breaks W. It answers whether no member is left to come back. The caller
+// holds the Reconnects' lock.
+func (w *wave) lose() (done bool) {
+	w.broken = true
+	w.pending--
+	return w.pending == 0
+}
+
 // The resource windows a reconnect wave opens are bounded at about three
 // times the p99 of a workspace's reconnect over the 7 days to 2026-11-20:
 // 60s for an Emacs host stream, 233s for a webview stream.
@@ -158,8 +167,7 @@ func (r *Reconnects) Expect(cause ReconnectCause, began time.Time, phase Reconne
 			continue
 		}
 		if ok {
-			earlier.wave.broken = true
-			earlier.wave.pending--
+			earlier.wave.lose()
 			earlier.wave.closeWindow()
 		}
 		w.pending++
@@ -171,6 +179,28 @@ func (r *Reconnects) Expect(cause ReconnectCause, began time.Time, phase Reconne
 	if w.pending > 0 {
 		r.recorder.ObserveAffected(OfAffected(AffectedKind(phase), cause, w.pending))
 		w.closeWindow = r.windows.OpenWindow(ReconnectWave, string(phase), waveWindowBounds[phase], waveWatches[phase]...)
+	}
+}
+
+// Withdraw states that ws's phase connection, expected by a restart, will not
+// come back from it: the restart's push to it reached nobody. Its wave is
+// broken exactly as a later expectation of the member breaks it, so its last
+// connection is never timed, and its window closes once no other member is
+// still to come back. A connection
+// nothing expected withdraws nothing.
+func (r *Reconnects) Withdraw(ws ids.WorkspaceID, phase ReconnectPhase) {
+	key := reconnectKey{ws, phase}
+	r.mu.Lock()
+	e, ok := r.expected[key]
+	if !ok {
+		r.mu.Unlock()
+		return
+	}
+	delete(r.expected, key)
+	done := e.wave.lose()
+	r.mu.Unlock()
+	if done {
+		e.wave.closeWindow()
 	}
 }
 
@@ -203,9 +233,12 @@ func (r *Reconnects) waveConnected(w *wave, now time.Time) {
 	if first {
 		w.first = now
 	}
-	last := w.pending == 0 && !w.broken
+	done := w.pending == 0
+	last := done && !w.broken
 	r.mu.Unlock()
-	if last {
+	// A WAVE A WITHDRAWAL BROKE still measures the members left in it, so
+	// its window closes once the last of them is back, timed or not.
+	if done {
 		w.closeWindow()
 	}
 	if first {

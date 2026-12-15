@@ -721,6 +721,19 @@ func (t *Tracker) WebviewReloading(ctx context.Context, ws ids.WorkspaceID) {
 	})
 }
 
+// WebviewUnreached records that WS's reload, told by WebviewReloading,
+// reached no Emacs host stream of WS: its web view stays on its build, so it
+// failed rather than still reloading.
+func (t *Tracker) WebviewUnreached(ws ids.WorkspaceID) {
+	t.update("webview_unreached", func(c *Card, now int64) {
+		in := c.service(ServiceWebapp).instance(string(ws))
+		if in == nil || in.State.Kind.terminal() {
+			return
+		}
+		in.State = State{Kind: KindFailed, Words: "no Emacs serves its workspace, so its reload reached nothing", StartedMS: startOr(in.State, now), EndedMS: now}
+	})
+}
+
 // webhostKey is the web view host's instance key: no workspace's.
 const webhostKey = "webhost"
 

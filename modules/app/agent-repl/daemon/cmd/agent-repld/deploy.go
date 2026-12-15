@@ -442,10 +442,11 @@ func (f *deployClientsForwarder) WebviewBuilds() map[ids.WorkspaceID][]string {
 	return nil
 }
 
-func (f *deployClientsForwarder) PushReloadWebappBuild(ws ids.WorkspaceID, build string) {
+func (f *deployClientsForwarder) PushReloadWebappBuild(ws ids.WorkspaceID, build string) int {
 	if target, ok := f.bound(); ok {
-		target.PushReloadWebappBuild(ws, build)
+		return target.PushReloadWebappBuild(ws, build)
 	}
+	return 0
 }
 
 func (f *deployClientsForwarder) WebhostPages() []*agentreplv1.WebhostPage {

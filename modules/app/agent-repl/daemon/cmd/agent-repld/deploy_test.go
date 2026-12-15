@@ -549,8 +549,9 @@ func (f *fakeClients) WebviewBuilds() map[ids.WorkspaceID][]string {
 	return map[ids.WorkspaceID][]string{"w1": {"old"}}
 }
 
-func (f *fakeClients) PushReloadWebappBuild(ws ids.WorkspaceID, _ string) {
+func (f *fakeClients) PushReloadWebappBuild(ws ids.WorkspaceID, _ string) int {
 	f.pushedWebapp = append(f.pushedWebapp, ws)
+	return 1
 }
 
 func (f *fakeClients) WebhostPages() []*agentreplv1.WebhostPage {
@@ -568,11 +569,11 @@ func TestAnUnboundClientsForwarderAnswersNoClient(t *testing.T) {
 
 	// Act
 	emacs, webviews, reached := f.EmacsBuilds(), f.WebviewBuilds(), f.PushReloadElisp([]string{"s1"}, "/r", "b")
-	f.PushReloadWebappBuild("w1", "b")
+	webappReached := f.PushReloadWebappBuild("w1", "b")
 
 	// Assert
-	if len(emacs) != 0 || len(webviews) != 0 || reached != 0 {
-		t.Fatalf("unbound = (%v, %v, %d), want no client and no push reached", emacs, webviews, reached)
+	if len(emacs) != 0 || len(webviews) != 0 || reached != 0 || webappReached != 0 {
+		t.Fatalf("unbound = (%v, %v, %d, %d), want no client and no push reached", emacs, webviews, reached, webappReached)
 	}
 }
 
@@ -585,11 +586,11 @@ func TestABoundClientsForwarderHandsEverythingOn(t *testing.T) {
 	// Act
 	emacs, webviews := f.EmacsBuilds(), f.WebviewBuilds()
 	reached := f.PushReloadElisp([]string{"s1"}, "/r", "b")
-	f.PushReloadWebappBuild("w1", "b")
+	webappReached := f.PushReloadWebappBuild("w1", "b")
 
 	// Assert
-	if len(emacs) != 1 || len(webviews["w1"]) != 1 || reached != 1 {
-		t.Fatalf("bound = (%v, %v, %d), want the server's answers", emacs, webviews, reached)
+	if len(emacs) != 1 || len(webviews["w1"]) != 1 || reached != 1 || webappReached != 1 {
+		t.Fatalf("bound = (%v, %v, %d, %d), want the server's answers", emacs, webviews, reached, webappReached)
 	}
 	if len(target.pushedElisp) != 1 || len(target.pushedWebapp) != 1 {
 		t.Fatalf("pushes = (%v, %v), want both handed on", target.pushedElisp, target.pushedWebapp)

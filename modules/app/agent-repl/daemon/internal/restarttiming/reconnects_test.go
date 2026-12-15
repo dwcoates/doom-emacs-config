@@ -281,3 +281,114 @@ func TestAnExpectationRecordsItsWaveSizeOncePerPhaseAndCause(t *testing.T) {
 		})
 	}
 }
+
+func TestAWithdrawnMember(t *testing.T) {
+	began := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name string
+		// act runs after w1 and w2 are expected as one reload wave.
+		act        func(r *restarttiming.Reconnects)
+		wantMarks  []string
+		wantTimed  []string
+		wantClosed bool
+	}{
+		{
+			name: "is not timed when it connects later",
+			act: func(r *restarttiming.Reconnects) {
+				r.Withdraw("w2", restarttiming.ReconnectWeb)
+				r.Connected("w2", restarttiming.ReconnectWeb)
+			},
+			wantMarks: nil, wantTimed: nil, wantClosed: false,
+		},
+		{
+			name: "breaks its wave, so the wave's last is never timed",
+			act: func(r *restarttiming.Reconnects) {
+				r.Withdraw("w2", restarttiming.ReconnectWeb)
+				r.Connected("w1", restarttiming.ReconnectWeb)
+			},
+			wantMarks: []string{"web_first webapp_reload 2"}, wantTimed: []string{"w1"}, wantClosed: true,
+		},
+		{
+			name: "after the rest came back closes the wave's window",
+			act: func(r *restarttiming.Reconnects) {
+				r.Connected("w1", restarttiming.ReconnectWeb)
+				r.Withdraw("w2", restarttiming.ReconnectWeb)
+			},
+			wantMarks: []string{"web_first webapp_reload 2"}, wantTimed: []string{"w1"}, wantClosed: true,
+		},
+		{
+			name: "of another phase withdraws nothing",
+			act: func(r *restarttiming.Reconnects) {
+				r.Withdraw("w2", restarttiming.ReconnectHost)
+				r.Connected("w1", restarttiming.ReconnectWeb)
+				r.Connected("w2", restarttiming.ReconnectWeb)
+			},
+			wantMarks:  []string{"web_first webapp_reload 2", "web_last webapp_reload 2", "web_spread webapp_reload 0"},
+			wantTimed:  []string{"w1", "w2"},
+			wantClosed: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			var rec restarttimingtest.Recorder
+			var windows restarttimingtest.Windows
+			r := restarttiming.NewReconnects(&rec, &windows, func() time.Time { return began.Add(2 * time.Second) })
+			r.Expect(restarttiming.ReconnectWebappReload, began, restarttiming.ReconnectWeb, "w1", "w2")
+
+			// Act
+			tt.act(r)
+
+			// Assert
+			if got := rec.WaveMarks(); !slices.Equal(got, tt.wantMarks) {
+				t.Fatalf("wave = %v, want %v", got, tt.wantMarks)
+			}
+			var timed []string
+			for _, o := range rec.Of(restarttiming.WorkspaceReconnect) {
+				timed = append(timed, string(o.Workspace()))
+			}
+			if !slices.Equal(timed, tt.wantTimed) {
+				t.Fatalf("timed = %v, want %v", timed, tt.wantTimed)
+			}
+			if got := windows.Windows(); len(got) != 1 || got[0].Closed != tt.wantClosed {
+				t.Fatalf("windows = %+v, want one closed=%v", got, tt.wantClosed)
+			}
+		})
+	}
+}
+
+func TestEveryWayAMemberLeavesAWaveBreaksItAlike(t *testing.T) {
+	tests := []struct {
+		name  string
+		leave func(r *restarttiming.Reconnects, began time.Time)
+	}{
+		{"a later restart expects it", func(r *restarttiming.Reconnects, began time.Time) {
+			r.Expect(restarttiming.ReconnectWebappReload, began.Add(time.Minute), restarttiming.ReconnectWeb, "w2")
+		}},
+		{"it is withdrawn", func(r *restarttiming.Reconnects, _ time.Time) {
+			r.Withdraw("w2", restarttiming.ReconnectWeb)
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			began := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+			var rec restarttimingtest.Recorder
+			var windows restarttimingtest.Windows
+			r := restarttiming.NewReconnects(&rec, &windows, func() time.Time { return began.Add(time.Second) })
+			r.Expect(restarttiming.ReconnectCold, began, restarttiming.ReconnectWeb, "w1", "w2")
+
+			// Act
+			tt.leave(r, began)
+			r.Connected("w1", restarttiming.ReconnectWeb)
+
+			// Assert: the first wave times only its first, and its window is closed.
+			if got, want := rec.WaveMarks(), []string{"web_first cold 1"}; !slices.Equal(got, want) {
+				t.Fatalf("wave = %v, want %v", got, want)
+			}
+			if got := windows.Windows(); !got[0].Closed {
+				t.Fatalf("windows = %+v, want the first wave's closed", got)
+			}
+		})
+	}
+}

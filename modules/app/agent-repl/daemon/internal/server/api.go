@@ -1030,19 +1030,21 @@ func (s *server) PushReloadWebapp(ws ids.WorkspaceID) { s.ReloadWebapp(ws) }
 
 // PushReloadWebappBuild pushes the reload_webapp arm naming BUILD, the webapp
 // build a deploy brings: Emacs reloads its host onto it once, however many
-// workspaces the deploy tells.
-func (s *server) PushReloadWebappBuild(ws ids.WorkspaceID, build string) {
-	s.pushReloadWebapp(ws, &build)
+// workspaces the deploy tells. It answers how many Emacs host streams of WS
+// it reached.
+func (s *server) PushReloadWebappBuild(ws ids.WorkspaceID, build string) int {
+	return s.pushReloadWebapp(ws, &build)
 }
 
-// pushReloadWebapp emits the reload_webapp arm, naming BUILD when it is set.
-func (s *server) pushReloadWebapp(ws ids.WorkspaceID, build *string) {
+// pushReloadWebapp emits the reload_webapp arm, naming BUILD when it is set,
+// and answers how many host streams of WS it reached.
+func (s *server) pushReloadWebapp(ws ids.WorkspaceID, build *string) int {
 	fields := dlog.Context{"workspace": string(ws)}
 	if build != nil {
 		fields["webapp_build"] = *build
 	}
 	s.log.Debug("daemon.server.reload_webapp", "asked the host to reload the webview", fields)
-	s.hostEventStream(ws).Emit(&agentreplv1.WatchHostWorkspaceResponse{
+	return s.hostEventStream(ws).Emit(&agentreplv1.WatchHostWorkspaceResponse{
 		Push: &agentreplv1.WatchHostWorkspaceResponse_ReloadWebapp{
 			ReloadWebapp: &agentreplv1.HostWorkspaceReloadWebapp{WebappBuild: build},
 		},

@@ -233,8 +233,9 @@ type Clients interface {
 	// webview of it reported.
 	WebviewBuilds() map[ids.WorkspaceID][]string
 	// PushReloadWebappBuild pushes reload_webapp on one workspace's host
-	// stream, naming the webapp build the deploy brings.
-	PushReloadWebappBuild(ws ids.WorkspaceID, build string)
+	// stream, naming the webapp build the deploy brings, and answers how many
+	// Emacs host streams of the workspace it reached.
+	PushReloadWebappBuild(ws ids.WorkspaceID, build string) int
 	// WebhostPages answers what every standing web view host page stream
 	// stated of itself: its webapp build and its reload generation.
 	WebhostPages() []*agentreplv1.WebhostPage
@@ -282,6 +283,7 @@ type HotReload interface {
 	ShimsJudging()
 	ShimsJudged()
 	WebviewReloading(ctx context.Context, ws ids.WorkspaceID)
+	WebviewUnreached(ws ids.WorkspaceID)
 	WebhostReloading()
 	WebappJudged()
 	ElispPushed(recipients int)
@@ -1700,12 +1702,21 @@ func (d *Deployer) webapp(fresh builds) Outcome {
 	}
 	d.deps.Reconnects.Expect(restarttiming.ReconnectWebappReload, d.deps.Clock.Now(), restarttiming.ReconnectWeb, reloading...)
 	for _, s := range stale {
+		fields := dlog.Context{"workspace": string(s.ws), "running": s.running, "fresh": fresh.webapp}
 		d.deps.HotReload.WebviewReloading(context.Background(), s.ws)
-		d.deps.Clients.PushReloadWebappBuild(s.ws, fresh.webapp)
+		if d.deps.Clients.PushReloadWebappBuild(s.ws, fresh.webapp) == 0 {
+			// ONLY EMACS RELOADS A WEBVIEW, through its workspace's host
+			// stream, so a webview standing with no such stream is a page
+			// Emacs no longer holds: it stays on its build until it ends
+			// (2026-12-15: a torn-down tab's page ran a pre-fix webapp
+			// for an hour through four deploys, each recorded as pushed).
+			d.deps.Reconnects.Withdraw(s.ws, restarttiming.ReconnectWeb)
+			d.deps.HotReload.WebviewUnreached(s.ws)
+			d.log.Error(opDecide, "a webview runs an older webapp and no Emacs host stream of its workspace stands to reload it", fields)
+			continue
+		}
 		out.Recipients++
-		d.log.Info(opDecide, "a webview runs an older webapp; pushed the reload", dlog.Context{
-			"workspace": string(s.ws), "running": s.running, "fresh": fresh.webapp,
-		})
+		d.log.Info(opDecide, "a webview runs an older webapp; pushed the reload", fields)
 	}
 	// THE WEB VIEW HOST is no workspace's webview, and a handover no longer
 	// reloads it: its reload is the one reconcile every edge that can bring
