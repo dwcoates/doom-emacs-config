@@ -96,6 +96,8 @@
 (declare-function agent-repl--live-ws-names "workspace" ())
 (declare-function agent-repl--ws-by-ref-id "workspace" (id))
 (declare-function agent-repl--ws-add-activated-hook "workspace" (fn))
+(declare-function agent-repl--ws-add-before-deactivate-hook "workspace" (fn))
+(declare-function agent-repl--input-has-draft-p "input" (ws))
 (defvar agent-repl--eager-open-in-progress)
 (defvar agent-repl--global-log-scope)
 (defvar agent-repl-roster-following)
@@ -1364,6 +1366,21 @@ The outcomes are recorded by `agent-repl-host--send-subject-verb\='."
      (funcall on-reported))
    on-not-reported))
 
+(defun agent-repl-host--send-interaction (ws kind answered)
+  "Send WS's KIND interaction report, calling ANSWERED once it is answered.
+The one send both `agent-repl-host-report-interaction' and
+`agent-repl-host-report-draft-left' make, so the request, its record and
+its outcomes are the same for every kind."
+  (agent-repl-host--send-subject-verb
+   ws "interaction"
+   (lambda (conn request &rest args)
+     (apply #'agent-repl-rpc-report-user-interaction conn
+            (append request (list :interaction kind)) args))
+   (lambda ()
+     (agent-repl--log ws "elisp.host.interaction-reported ws={ws} kind={kind}" :ws ws :kind (prin1-to-string kind))
+     (funcall answered))
+   answered))
+
 (defun agent-repl-host-report-interaction (ws kind)
   "Tell the daemon the user interacted with workspace WS, KIND naming how.
 KIND is `:composer-typed' or `:feed-navigated': the acts Emacs sees (the
@@ -1395,16 +1412,29 @@ leaves the row as it was until the user\='s next interaction."
     ;; THE MARK STANDS BEFORE THE CALL, so an answer however soon it comes
     ;; (or a report never sent) is what lowers it.
     (agent-repl-host--put ws :interaction-in-flight t)
-    (let ((answered (lambda () (agent-repl-host--put ws :interaction-in-flight nil))))
-      (agent-repl-host--send-subject-verb
-       ws "interaction"
-       (lambda (conn request &rest args)
-         (apply #'agent-repl-rpc-report-user-interaction conn
-                (append request (list :interaction kind)) args))
-       (lambda ()
-         (agent-repl--log ws "elisp.host.interaction-reported ws={ws} kind={kind}" :ws ws :kind (prin1-to-string kind))
-         (funcall answered))
-       answered)))))
+    (agent-repl-host--send-interaction
+     ws kind (lambda () (agent-repl-host--put ws :interaction-in-flight nil))))))
+
+(defun agent-repl-host-report-draft-left (ws)
+  "Tell the daemon the user switched away from WS with text left in its composer.
+The daemon draws WS\='s row unviewed again (`:left-with-draft'), so the
+workspace the user typed into and left unsent is not marked read.  It is
+sent every time it is asked: the roster standing and a typed report in
+flight, which gate `agent-repl-host-report-interaction', say nothing about
+a departure, and it touches neither the in-flight mark nor the recency
+walk.  FIRE AND FORGET, its outcomes recorded as every interaction\='s are."
+  (agent-repl-host--send-interaction ws :left-with-draft #'ignore))
+
+(defun agent-repl-host--report-draft-on-departure (&rest _)
+  "Report the workspace the frame is leaving when its composer holds text.
+Registered on the persp before-deactivation hook.  A transient activation
+\(`agent-repl--eager-open-in-progress') is no departure, and a composer
+with no text, or none at all, has no draft to leave."
+  (let ((ws (agent-repl--ws-current-name)))
+    (when (and ws
+               (not agent-repl--eager-open-in-progress)
+               (agent-repl--input-has-draft-p ws))
+      (agent-repl-host-report-draft-left ws))))
 
 (defun agent-repl-host--on-workspace-activated (&rest _)
   "Tell the daemon about a perspective activation Emacs made on its own.
@@ -3152,6 +3182,7 @@ detached, is walked onto NEW in one batched registration
 (add-hook 'agent-repl-link-down-functions #'agent-repl-host-on-link-down)
 (add-hook 'agent-repl-link-promote-functions #'agent-repl-host-on-link-promote)
 (agent-repl--ws-add-activated-hook #'agent-repl-host--on-workspace-activated)
+(agent-repl--ws-add-before-deactivate-hook #'agent-repl-host--report-draft-on-departure)
 
 (provide 'host)
 
