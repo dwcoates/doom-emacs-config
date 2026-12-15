@@ -303,4 +303,41 @@ host stream's open handler.  The web host's own table answers here, unstubbed."
     ;; Assert
     (should (equal (car agent-repl-test-pr--sent) '("alpha" (:arm :not-held :value nil))))))
 
+;;;; ---- A load restates every streamed workspace ----
+
+(ert-deftest agent-repl-test-pr-a-load-restates-every-streamed-workspace ()
+  "A load restates each streamed workspace's page: a page no longer held as
+not held, so the daemon stops counting a page an aborted removal never
+reported unloaded (daemon.pageheld.views cause=emacs_only)."
+  (agent-repl-test-pr--with
+    ;; Arrange
+    (push '("alpha" . slot) agent-repl-test-pr--pages)
+    (cl-letf (((symbol-function 'agent-repl-host-streamed-workspaces) (lambda () '("alpha" "beta")))
+              ((symbol-function 'agent-repl-webhost-page-pid) #'ignore))
+      ;; Act
+      (should (= (agent-repl-page-report-restate-streamed) 2)))
+    ;; Assert
+    (should (member '("alpha" (:arm :held :value :slot)) agent-repl-test-pr--sent))
+    (should (member '("beta" (:arm :not-held :value nil)) agent-repl-test-pr--sent))))
+
+(ert-deftest agent-repl-test-pr-a-load-with-no-stream-restates-nothing ()
+  "A fresh Emacs's load, with no host stream, restates nothing."
+  (agent-repl-test-pr--with
+    (cl-letf (((symbol-function 'agent-repl-host-streamed-workspaces) #'ignore))
+      ;; Act
+      (should (= (agent-repl-page-report-restate-streamed) 0)))
+    ;; Assert
+    (should-not agent-repl-test-pr--sent)))
+
+(ert-deftest agent-repl-test-pr-a-load-records-how-many-it-restated ()
+  "The load's restatement is recorded at INFO with its count."
+  (agent-repl-test-pr--with
+    (let ((logged nil))
+      (cl-letf (((symbol-function 'agent-repl-host-streamed-workspaces) (lambda () '("beta")))
+                ((symbol-function 'agent-repl--emit-info) (agent-repl-test--record-into logged)))
+        ;; Act
+        (agent-repl-page-report-restate-streamed))
+      ;; Assert
+      (should (seq-find (lambda (text) (string-search "restated-on-load workspaces=1" text)) logged)))))
+
 ;;; test-page-report.el ends here
