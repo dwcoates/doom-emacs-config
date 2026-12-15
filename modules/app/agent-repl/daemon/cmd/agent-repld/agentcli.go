@@ -3031,28 +3031,41 @@ func queueReleaseEscalation(c *cliCall, args []string) int {
 // queueGiveUp gives the calling workspace's own merge up from the repair
 // turn the queue gave it (agentrepl.v1.UpdateMergeQueueRequest.give_up): the
 // one way an agent ends its own merge.
-func queueGiveUp(c *cliCall, args []string) int {
-	fs, stateDir := c.flags()
-	reason := fs.String("reason", "", "why the repair cannot be finished, in a sentence or two (required)")
-	positionals, ok := c.parse(fs, args)
-	if !ok {
-		return exitFailure
+var queueGiveUp = queueOwnRepair("give-up", "why the repair cannot be finished, in a sentence or two (required)",
+	"-reason says why the repair cannot be finished",
+	func(ref *workspacev1.WorkspaceRef, reason string) *agentreplv1.UpdateMergeQueueRequest {
+		return &agentreplv1.UpdateMergeQueueRequest{Action: &agentreplv1.UpdateMergeQueueRequest_GiveUp{
+			GiveUp: &agentreplv1.UpdateMergeQueueGiveUp{Workspace: ref, Reason: reason}}}
+	})
+
+// queueOwnRepair is a merge-queue verb only a merge's own agent sends from
+// its repair turn, about its own workspace's merge: it takes no merge and a
+// required -reason (REASONUSAGE; a blank one is refused saying
+// REASONMISSING), and sends the request ACTION builds for the calling
+// workspace.
+func queueOwnRepair(verb, reasonUsage, reasonMissing string, action func(*workspacev1.WorkspaceRef, string) *agentreplv1.UpdateMergeQueueRequest) func(*cliCall, []string) int {
+	return func(c *cliCall, args []string) int {
+		fs, stateDir := c.flags()
+		reason := fs.String("reason", "", reasonUsage)
+		positionals, ok := c.parse(fs, args)
+		if !ok {
+			return exitFailure
+		}
+		if len(positionals) != 0 {
+			return c.usageFailed("%s takes no merge: an agent acts only on its own workspace's merge", verb)
+		}
+		if strings.TrimSpace(*reason) == "" {
+			return c.usageFailed("%s", reasonMissing)
+		}
+		if !c.dial(*stateDir) {
+			return exitFailure
+		}
+		ref, ok := c.calling()
+		if !ok {
+			return exitFailure
+		}
+		return c.updateMergeQueue("", action(ref, *reason))
 	}
-	if len(positionals) != 0 {
-		return c.usageFailed("give-up takes no merge: an agent gives up only its own workspace's merge")
-	}
-	if strings.TrimSpace(*reason) == "" {
-		return c.usageFailed("-reason says why the repair cannot be finished")
-	}
-	if !c.dial(*stateDir) {
-		return exitFailure
-	}
-	ref, ok := c.calling()
-	if !ok {
-		return exitFailure
-	}
-	return c.updateMergeQueue("", &agentreplv1.UpdateMergeQueueRequest{Action: &agentreplv1.UpdateMergeQueueRequest_GiveUp{
-		GiveUp: &agentreplv1.UpdateMergeQueueGiveUp{Workspace: ref, Reason: *reason}}})
 }
 
 // queueDeployCheck is the deploy intake's decision on the deploy its chain

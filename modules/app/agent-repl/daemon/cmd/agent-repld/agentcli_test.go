@@ -4483,6 +4483,26 @@ func TestGiveUpRefusesWhatItCannotSend(t *testing.T) {
 	}
 }
 
+// TestEveryOwnRepairVerbIsQueueOwnRepairs pins that every verb a merge's own
+// agent sends from its repair turn shares queueOwnRepair's shape: each refuses
+// a named merge in queueOwnRepair's own words.
+func TestEveryOwnRepairVerbIsQueueOwnRepairs(t *testing.T) {
+	for _, verb := range []string{"give-up"} {
+		t.Run(verb, func(t *testing.T) {
+			// Arrange
+			f := newCLIFixture()
+
+			// Act
+			code := f.run(mergeQueueNoun, verb, "-reason", "why", "ws-other")
+
+			// Assert
+			if code == exitSuccess || !strings.Contains(f.errOut.String(), verb+" takes no merge: an agent acts only on its own workspace's merge") {
+				t.Fatalf("exit %d, stderr %q; want queueOwnRepair's refusal", code, f.errOut.String())
+			}
+		})
+	}
+}
+
 func TestLocateOne(t *testing.T) {
 	tests := []struct {
 		name       string
