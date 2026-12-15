@@ -251,7 +251,8 @@
   "Each interaction kind is its own empty arm, beside the echoed ref."
   (dolist (case '((:feed-scrolled "feedScrolled")
                   (:composer-typed "composerTyped")
-                  (:feed-navigated "feedNavigated")))
+                  (:feed-navigated "feedNavigated")
+                  (:left-with-draft "leftWithDraft")))
     (should (equal (agent-repl-test-wire-host--quiet
                      (json-serialize
                       (agent-repl-wire-encode-report-user-interaction-request

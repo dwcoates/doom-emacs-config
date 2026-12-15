@@ -4808,6 +4808,30 @@ The record is bound as `ran'."
     (should (memq #'agent-repl--input-return-dismisses pre-command-hook))
     (should-not (memq #'agent-repl--input-return-dismisses (default-value 'pre-command-hook)))))
 
+;;;; ---- A draft left in the composer ----
+
+(ert-deftest agent-repl-test-input-has-draft-p-sees-text ()
+  "A composer holding text has a draft."
+  (agent-repl-test-input--with-composers '("a")
+    (with-current-buffer (cdr (assoc "a" composers)) (insert "half a thought"))
+    (should (agent-repl--input-has-draft-p "a"))))
+
+(ert-deftest agent-repl-test-input-has-draft-p-ignores-whitespace ()
+  "A composer holding only whitespace has no draft."
+  (agent-repl-test-input--with-composers '("a")
+    (with-current-buffer (cdr (assoc "a" composers)) (insert " \n\t"))
+    (should-not (agent-repl--input-has-draft-p "a"))))
+
+(ert-deftest agent-repl-test-input-has-draft-p-empty-composer ()
+  "An empty composer has no draft."
+  (agent-repl-test-input--with-composers '("a")
+    (should-not (agent-repl--input-has-draft-p "a"))))
+
+(ert-deftest agent-repl-test-input-has-draft-p-without-a-composer ()
+  "A workspace with no live composer has no draft."
+  (agent-repl-test--with-clean-state
+    (should-not (agent-repl--input-has-draft-p "nowhere"))))
+
 (provide 'test-input)
 
 

@@ -678,6 +678,46 @@ func TestRecordInteractionStampsTheInstantThenTellsTheRoster(t *testing.T) {
 	}
 }
 
+func TestRecordInteractionLeftWithDraftLowersTheViewedFactAndStampsNothing(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+
+	// Act.
+	if err := f.verbs.RecordInteraction(context.Background(), "w1", InteractionLeftWithDraft); err != nil {
+		t.Fatalf("RecordInteraction: %v", err)
+	}
+
+	// Assert: the roster lowers the fact, and no interaction instant is
+	// stamped or told, so the recency walk is untouched.
+	if want := []ids.WorkspaceID{"w1"}; !slices.Equal(f.sidebar.unviewed, want) {
+		t.Fatalf("roster unviewed = %v, want %v", f.sidebar.unviewed, want)
+	}
+	if len(f.db.interactedAt) != 0 || len(f.sidebar.interacted) != 0 {
+		t.Fatalf("durable = %v, roster = %v interactions, want none", f.db.interactedAt, f.sidebar.interacted)
+	}
+	rec, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "info", Operation: opInteraction})
+	if !ok || rec.Context["interaction"] != string(InteractionLeftWithDraft) {
+		t.Fatalf("info %s record = %v, %v, want one naming %s", opInteraction, rec, ok, InteractionLeftWithDraft)
+	}
+}
+
+func TestRecordInteractionLeftWithDraftRefusesAnUnknownWorkspace(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+
+	// Act.
+	err := f.verbs.RecordInteraction(context.Background(), "nope", InteractionLeftWithDraft)
+
+	// Assert.
+	if err == nil {
+		t.Fatalf("RecordInteraction on an unknown workspace = nil, want a refusal")
+	}
+	if len(f.sidebar.unviewed) != 0 {
+		t.Fatalf("roster unviewed = %v, want none", f.sidebar.unviewed)
+	}
+}
+
 func TestRecordInteractionIsRecordedAtInfoWithItsKind(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)

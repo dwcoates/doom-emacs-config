@@ -2877,6 +2877,10 @@ The fact, `wsState.viewedArm`, has these writers and no others:
 - `SetInteracted` (`workspace.Verbs.RecordInteraction`, from
   `ReportUserInteraction` or a followed link) sets it to the arm LAST
   PUBLISHED for the row, on any arm.
+- `SetUnviewed` (`workspace.Verbs.RecordInteraction` for the
+  `left_with_draft` kind, from `ReportUserInteraction`) clears it when the user
+  switched away with text still in the workspace's composer. It stamps no
+  interaction instant.
 - `row()` clears it on every status change of the row.
 - `restoreViewed` seeds it once from `wsm.Workspace.ViewedStatus`. A seeded
   fact waits out the bring-up's arms (`wsState.viewedRestored`) and becomes

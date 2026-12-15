@@ -1634,6 +1634,8 @@ func TestReportUserInteractionHandsEachKindToTheVerb(t *testing.T) {
 			Kind: &agentreplv1.UserInteraction_ComposerTyped{ComposerTyped: &agentreplv1.UserInteractionComposerTyped{}}}},
 		{name: "feed navigated", want: workspace.InteractionFeedNavigated, kind: &agentreplv1.UserInteraction{
 			Kind: &agentreplv1.UserInteraction_FeedNavigated{FeedNavigated: &agentreplv1.UserInteractionFeedNavigated{}}}},
+		{name: "left with draft", want: workspace.InteractionLeftWithDraft, kind: &agentreplv1.UserInteraction{
+			Kind: &agentreplv1.UserInteraction_LeftWithDraft{LeftWithDraft: &agentreplv1.UserInteractionLeftWithDraft{}}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

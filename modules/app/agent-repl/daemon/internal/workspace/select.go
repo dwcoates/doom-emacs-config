@@ -240,6 +240,9 @@ const (
 	InteractionComposerTyped Interaction = "composer_typed"
 	InteractionFeedNavigated Interaction = "feed_navigated"
 	InteractionLinkFollowed  Interaction = "link_followed"
+	// InteractionLeftWithDraft is the one kind that lowers the viewed marker:
+	// the user switched away with text still in the workspace's composer.
+	InteractionLeftWithDraft Interaction = "left_with_draft"
 )
 
 // RecordInteraction records the user's interaction with the workspace, in
@@ -258,6 +261,13 @@ func (v *verbs) RecordInteraction(ctx context.Context, ws ids.WorkspaceID, kind 
 	}
 	at := v.now()
 	fields := dlog.Context{"interaction": string(kind), "at": at.UTC()}
+	if kind == InteractionLeftWithDraft {
+		// A DRAFT LEFT BEHIND IS NO INTERACTION'S RECENCY: the viewed marker
+		// is lowered and the interaction instant stays as it stands.
+		log.Info(opInteraction, "the user left the workspace with a draft in its composer; its row is no longer viewed", fields)
+		v.deps.Sidebar.SetUnviewed(ws)
+		return nil
+	}
 	if err := v.deps.DB.SetInteractedAt(ctx, ws, at); err != nil {
 		log.Error(opInteraction, "could not record the user's interaction instant", dlog.WithCause(fields, err))
 		return fmt.Errorf("record interaction with %q: %w", ws, err)

@@ -38,8 +38,9 @@ option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
 message ReportUserInteractionRequest {
   // The workspace the user interacted with.
   workspace.v1.WorkspaceRef workspace = 1;
-  // What the user did. Every kind has the same effect; the kind is carried
-  // so the daemon's record names what made the workspace viewed.
+  // What the user did. Every kind but left_with_draft has the same effect
+  // (the workspace is viewed); the kind is carried so the daemon's record
+  // names what changed the workspace's viewed marker.
   UserInteraction interaction = 2;
 }
 
@@ -58,6 +59,11 @@ message UserInteraction {
     // The user moved through the workspace's feed with the editor's keys
     // (agentrepl.v1.SelectFeedRow sent for a command the user ran).
     UserInteractionFeedNavigated feed_navigated = 3;
+    // The user switched away from the workspace with text still in its
+    // composer. UNLIKE EVERY OTHER ARM it lowers the viewed marker instead of
+    // raising it (the unsent text is work the workspace still owes the user's
+    // attention), and it stamps no interaction recency.
+    UserInteractionLeftWithDraft left_with_draft = 4;
   }
 }
 
@@ -70,6 +76,10 @@ message UserInteractionComposerTyped {}
 // The user moved through the feed with the editor's keys. Empty: the arm is
 // the act.
 message UserInteractionFeedNavigated {}
+
+// The user switched away with text left in the composer. Empty: the arm is
+// the act.
+message UserInteractionLeftWithDraft {}
 
 // THE ARM IS THE OUTCOME.
 message ReportUserInteractionResponse {

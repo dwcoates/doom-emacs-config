@@ -748,6 +748,111 @@ looked at."
     (should (equal (agent-repl-test-host--interactions)
                    (list (list :workspace (agent-repl-test-host--ref) :interaction :composer-typed))))))
 
+(ert-deftest agent-repl-test-host-draft-left-is-sent-though-the-roster-states-the-interaction ()
+  "A departure with a draft is sent whatever the roster already says of interactions."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe "ws-1")
+    (setq agent-repl-test-host--calls nil
+          agent-repl-test-host--interaction-standing t)
+    ;; Act
+    (agent-repl-host-report-draft-left "ws-1")
+    ;; Assert
+    (should (equal (agent-repl-test-host--interactions)
+                   (list (list :workspace (agent-repl-test-host--ref) :interaction :left-with-draft))))))
+
+(ert-deftest agent-repl-test-host-draft-left-is-sent-while-another-report-is-in-flight ()
+  "A typed report in flight does not swallow the departure that follows it."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe "ws-1")
+    (setq agent-repl-test-host--calls nil
+          agent-repl-test-host--interaction-answer '(:held))
+    (agent-repl-host-report-interaction "ws-1" :composer-typed)
+    ;; Act
+    (agent-repl-host-report-draft-left "ws-1")
+    ;; Assert
+    (should (equal (mapcar (lambda (request) (plist-get request :interaction))
+                           (agent-repl-test-host--interactions))
+                   '(:composer-typed :left-with-draft)))))
+
+(ert-deftest agent-repl-test-host-draft-left-leaves-the-in-flight-mark-alone ()
+  "The departure sets no in-flight mark, so typing reports again right after it."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe "ws-1")
+    (setq agent-repl-test-host--interaction-answer '(:held))
+    ;; Act
+    (agent-repl-host-report-draft-left "ws-1")
+    ;; Assert
+    (should-not (plist-get (agent-repl-host--entry "ws-1") :interaction-in-flight))))
+
+(ert-deftest agent-repl-test-host-draft-left-refusal-is-logged-at-error ()
+  "A refused departure report is surfaced at ERROR."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe "ws-1")
+    (setq agent-repl-test-host--interaction-answer
+          (list :response (list :arm :error :value nil)))
+    ;; Act
+    (agent-repl-host-report-draft-left "ws-1")
+    ;; Assert
+    (should (agent-repl-test-host--logged-p :error "elisp.host.interaction-refused"))))
+
+(ert-deftest agent-repl-test-host-departure-with-a-draft-reports-it ()
+  "Leaving the current workspace with text in its composer reports the draft."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe "ws-1")
+    (setq agent-repl-test-host--calls nil
+          agent-repl-test-host--current-ws "ws-1")
+    ;; Act
+    (cl-letf (((symbol-function 'agent-repl--input-has-draft-p) (lambda (_ws) t)))
+      (agent-repl-host--report-draft-on-departure))
+    ;; Assert
+    (should (equal (mapcar (lambda (request) (plist-get request :interaction))
+                           (agent-repl-test-host--interactions))
+                   '(:left-with-draft)))))
+
+(ert-deftest agent-repl-test-host-departure-without-a-draft-reports-nothing ()
+  "Leaving a workspace whose composer holds no text tells the daemon nothing."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe "ws-1")
+    (setq agent-repl-test-host--calls nil
+          agent-repl-test-host--current-ws "ws-1")
+    ;; Act
+    (cl-letf (((symbol-function 'agent-repl--input-has-draft-p) (lambda (_ws) nil)))
+      (agent-repl-host--report-draft-on-departure))
+    ;; Assert
+    (should-not (agent-repl-test-host--interactions))))
+
+(ert-deftest agent-repl-test-host-departure-during-an-eager-open-reports-nothing ()
+  "A transient background activation is no departure, whatever the composer holds."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe "ws-1")
+    (setq agent-repl-test-host--calls nil
+          agent-repl-test-host--current-ws "ws-1")
+    ;; Act
+    (let ((agent-repl--eager-open-in-progress t))
+      (cl-letf (((symbol-function 'agent-repl--input-has-draft-p) (lambda (_ws) t)))
+        (agent-repl-host--report-draft-on-departure)))
+    ;; Assert
+    (should-not (agent-repl-test-host--interactions))))
+
+(ert-deftest agent-repl-test-host-departure-from-no-workspace-reports-nothing ()
+  "A perspective that is no agent-repl workspace has no draft to leave."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (setq agent-repl-test-host--calls nil
+          agent-repl-test-host--current-ws nil)
+    ;; Act
+    (cl-letf (((symbol-function 'agent-repl--input-has-draft-p) (lambda (_ws) t)))
+      (agent-repl-host--report-draft-on-departure))
+    ;; Assert
+    (should-not (agent-repl-test-host--interactions))))
+
 (ert-deftest agent-repl-test-host-interaction-the-roster-already-states-is-not-sent ()
   "A viewed workspace that is already the newest tells the daemon nothing new."
   (agent-repl-test-host--with-harness

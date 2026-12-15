@@ -1611,14 +1611,16 @@ takes it."
 
 (defun agent-repl-wire-encode-user-interaction (value)
   "Encode VALUE, a keyword naming the user\='s act, as `UserInteraction'.
-VALUE is `:feed-scrolled', `:composer-typed' or `:feed-navigated'; any
+VALUE is `:feed-scrolled', `:composer-typed', `:feed-navigated' or
+`:left-with-draft'; any
 other is a caller defect and signals."
   (let ((arm (pcase value
                (:feed-scrolled '(feedScrolled . "UserInteractionFeedScrolled"))
                (:composer-typed '(composerTyped . "UserInteractionComposerTyped"))
                (:feed-navigated '(feedNavigated . "UserInteractionFeedNavigated"))
+               (:left-with-draft '(leftWithDraft . "UserInteractionLeftWithDraft"))
                (_ (agent-repl-wire--fail "UserInteraction" 'kind
-                                         (format "expected :feed-scrolled, :composer-typed or :feed-navigated, got %S" value))))))
+                                         (format "expected :feed-scrolled, :composer-typed, :feed-navigated or :left-with-draft, got %S" value))))))
     (agent-repl-wire--encoded
      "UserInteraction"
      (list (cons (car arm) (agent-repl-wire--encode-empty (cdr arm) nil))))))

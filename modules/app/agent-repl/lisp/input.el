@@ -507,6 +507,12 @@ composer on no window of the selected frame has nothing to fit."
   (let ((buf (agent-repl--ws-get ws :input-buffer)))
     (and buf (buffer-live-p buf) buf)))
 
+(defun agent-repl--input-has-draft-p (ws)
+  "Return non-nil when WS's composer holds text beyond whitespace."
+  (when-let* ((buf (agent-repl--input-buffer ws)))
+    (with-current-buffer buf
+      (not (string-blank-p (buffer-string))))))
+
 (defun agent-repl--input-save-to-history (ws &optional discard)
   "Save the current composer's contents to WS's prompt history.
 DISCARD non-nil saves as the discard does (`agent-repl--history-push-discard').

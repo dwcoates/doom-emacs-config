@@ -1569,6 +1569,8 @@ func interactionOf(u *agentreplv1.UserInteraction) workspace.Interaction {
 		return workspace.InteractionComposerTyped
 	case *agentreplv1.UserInteraction_FeedNavigated:
 		return workspace.InteractionFeedNavigated
+	case *agentreplv1.UserInteraction_LeftWithDraft:
+		return workspace.InteractionLeftWithDraft
 	default:
 		panic(fmt.Sprintf("ReportUserInteraction: unhandled interaction arm %T", kind))
 	}
