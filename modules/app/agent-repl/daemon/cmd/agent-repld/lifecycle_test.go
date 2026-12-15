@@ -105,6 +105,11 @@ type fakeFreeQueue struct {
 	departures []departedAt
 	unobserved map[ids.WorkspaceID][]ids.TurnID
 	adopted    []string
+	restored   []string
+}
+
+func (f *fakeFreeQueue) OnJoiningRestored(ws ids.WorkspaceID, turn, into ids.TurnID) {
+	f.restored = append(f.restored, string(ws)+"/"+string(turn)+"<-"+string(into))
 }
 
 func (f *fakeFreeQueue) OnTurnAdopted(ws ids.WorkspaceID, adopted sessionwatcher.AdoptedTurn) {
@@ -704,6 +709,20 @@ func TestAVendorStartedTurnTheWatcherAdoptedReachesTheQueue(t *testing.T) {
 	// Assert
 	if len(queue.adopted) != 1 || queue.adopted[0] != "ws-1/turn-v" {
 		t.Fatalf("adopted turns handed to the queue = %v, want [ws-1/turn-v]", queue.adopted)
+	}
+}
+
+func TestAJoinTheWatcherRestoredReachesTheQueue(t *testing.T) {
+	// Arrange
+	queue := &fakeFreeQueue{}
+	sink := &lifecycleSink{standingFinishes: &fakeFellFree{}, queue: queue, log: dlog.NewTestLogger()}
+
+	// Act
+	sink.OnJoiningRestored("ws-1", "turn-2", "turn-1")
+
+	// Assert
+	if len(queue.restored) != 1 || queue.restored[0] != "ws-1/turn-2<-turn-1" {
+		t.Fatalf("restored joins handed to the queue = %v, want [ws-1/turn-2<-turn-1]", queue.restored)
 	}
 }
 

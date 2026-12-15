@@ -3780,6 +3780,115 @@ func TestAJoinOpenAtAttachIsKeptOpenAndNeverClosedUnobserved(t *testing.T) {
 	}
 }
 
+// restoredJoins answers, in order, the "turn<-into" of every restored join in
+// SEEN the lifecycle sink was handed.
+func restoredJoins(seen []event) []string {
+	var out []string
+	for _, e := range seen {
+		if e.name() == "lifecycle.OnJoiningRestored" && e.turn != nil {
+			out = append(out, string(*e.turn)+"<-"+e.detail)
+		}
+	}
+	return out
+}
+
+func TestJoinsTheFactsNameAreHandedToTheLifecycleSinkInOrder(t *testing.T) {
+	tests := []struct {
+		name    string
+		joining []string
+		want    []string
+	}{
+		{name: "one join", joining: []string{"turn-2"}, want: []string{"turn-2<-turn-1"}},
+		{name: "two joins in the order sent", joining: []string{"turn-2", "turn-3"}, want: []string{"turn-2<-turn-1", "turn-3<-turn-1"}},
+		{name: "no join with no id or naming the turn in flight", joining: []string{"", "turn-1", "turn-2"}, want: []string{"turn-2<-turn-1"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange, Act.
+			h := newHarness(t, Session{Started: sessionStartedJoining("turn-1", tt.joining...)})
+
+			// Assert.
+			if got := restoredJoins(h.rec.drain()); !slices.Equal(got, tt.want) {
+				t.Fatalf("restored joins = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestAJoinTheReannouncedFactsNameIsHandedOverBeforeItsFold(t *testing.T) {
+	// Arrange: a pure attach, whose facts arrive on the session stream.
+	h := newHarnessAttachingPurely(t)
+	started := sessionStartedJoining("turn-1", "turn-2")
+	started.MainAgent = &conversationv1.AgentId{Value: "main-1"}
+	h.sendSessionStarted(t, started)
+	open := h.client.NextAgentOpenFor(t, "")
+	h.main, h.mainReq = open.Stream, open.Req
+
+	// Act.
+	seen := append(h.rec.drain(), h.route(h.main, entryFoldedPrompt("turn-2", "turn-1", "main-1"))...)
+
+	// Assert.
+	restoredAt, foldedAt := -1, -1
+	for i, e := range seen {
+		switch {
+		case e.name() == "lifecycle.OnJoiningRestored" && e.turn != nil && *e.turn == "turn-2":
+			restoredAt = i
+		case e.name() == "lifecycle.OnTurnEnded" && e.turn != nil && *e.turn == "turn-2":
+			foldedAt = i
+		}
+	}
+	if restoredAt < 0 || foldedAt < 0 || restoredAt > foldedAt {
+		t.Fatalf("restored at %d, folded at %d in %v; want the restore handed over before the fold", restoredAt, foldedAt, names(seen))
+	}
+}
+
+func TestATurnEndWaitsForAFlushHandingOverRestoredJoins(t *testing.T) {
+	// Arrange: one flush is inside the sink with a restored join while a turn
+	// end is recorded for another.
+	h := newHarnessAttachingPurely(t)
+	entered, release := make(chan struct{}), make(chan struct{})
+	h.lifecycle.onJoiningRestored = func() {
+		close(entered)
+		<-release
+	}
+	releasedFirst := make(chan bool, 1)
+	h.lifecycle.onTurnEnded = func() {
+		select {
+		case <-release:
+			releasedFirst <- true
+		default:
+			releasedFirst <- false
+		}
+	}
+	h.w.mu.Lock()
+	h.w.pendingJoinsRestored = append(h.w.pendingJoinsRestored, restoredJoin{turn: "turn-2", into: "turn-1"})
+	h.w.mu.Unlock()
+	restoring := make(chan struct{})
+	go func() {
+		defer close(restoring)
+		h.w.flushTurnEnds()
+	}()
+	<-entered
+	h.w.mu.Lock()
+	h.w.pendingTurnEnds = append(h.w.pendingTurnEnds, endedTurn{turn: "turn-2", how: wsm.CloseFolded})
+	h.w.mu.Unlock()
+	ending := make(chan struct{})
+	go func() {
+		defer close(ending)
+		h.w.flushTurnEnds()
+	}()
+
+	// Act.
+	close(release)
+	<-restoring
+	<-ending
+
+	// Assert.
+	if !<-releasedFirst {
+		t.Fatal("the turn end was handed over while the restored join was still being handed over")
+	}
+}
+
 // TestMalformedWaitingTurnsInTheFactsAreErrors covers the shapes the
 // facts must never take: turns waiting behind or joining no turn in flight,
 // a waiting or joining turn with no id, and the turn in flight joining

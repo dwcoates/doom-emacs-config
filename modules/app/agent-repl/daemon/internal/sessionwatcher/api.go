@@ -462,6 +462,14 @@ type LifecycleSink interface {
 	// their account; their durable rows are closed. It is told off the lock,
 	// like OnTurnEnded, and at most once per watcher.
 	OnTurnsEndedUnobserved(ws ids.WorkspaceID, turns []ids.TurnID)
+	// OnJoiningRestored hands over one turn the session's facts name as
+	// JOINING the turn in flight (restoreJoiningLocked): TURN was sent to join
+	// INTO by a daemon before this one, and the queue rebuilds that join so
+	// its fold or end is met as a join's. It is told off the lock, once per
+	// restored join, in the order the facts list them, and BEFORE any turn end
+	// or adoption a flush hands over (flushTurnEnds), so a fold never reaches
+	// the queue ahead of the join it closes.
+	OnJoiningRestored(ws ids.WorkspaceID, turn, into ids.TurnID)
 	// OnQueryDied reports that the session's vendor query died: nothing in the
 	// shim restarts it, and no prompt can be taken until the session is
 	// restarted. It is told off the lock, like OnTurnEnded, and AFTER the turn
