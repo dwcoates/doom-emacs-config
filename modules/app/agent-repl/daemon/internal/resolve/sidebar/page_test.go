@@ -1,6 +1,11 @@
 package sidebar
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,6 +37,12 @@ func TestPageVerdict(t *testing.T) {
 			in: pageInputs{visible: true, unread: true, turnEndedAt: ago(59 * time.Minute)}, wantLoaded: true, wantFlips: now.Add(time.Minute)},
 		{name: "an unread result lets its page go an hour after its turn ended",
 			in: pageInputs{visible: true, unread: true, turnEndedAt: ago(PageUnreadHold)}, wantLoaded: false},
+		{name: "an unread result whose hour ran out keeps its page for the leave grace",
+			in: pageInputs{visible: true, unread: true, turnEndedAt: ago(2 * time.Hour), leftAt: ago(4 * time.Second)}, wantLoaded: true, wantFlips: now.Add(PageLeaveGrace - 4*time.Second)},
+		{name: "an unread result whose hour ran out lets its page go after the leave grace",
+			in: pageInputs{visible: true, unread: true, turnEndedAt: ago(2 * time.Hour), leftAt: ago(PageLeaveGrace)}, wantLoaded: false},
+		{name: "an unread result inside its hour outlasts an earlier leave grace",
+			in: pageInputs{visible: true, unread: true, turnEndedAt: ago(30 * time.Minute), leftAt: ago(PageLeaveGrace)}, wantLoaded: true, wantFlips: now.Add(30 * time.Minute)},
 		{name: "a viewed workspace holds its page for the leave grace",
 			in: pageInputs{visible: true, leftAt: ago(5 * time.Second)}, wantLoaded: true, wantFlips: now.Add(5 * time.Second)},
 		{name: "a viewed workspace lets its page go after the leave grace",
@@ -268,5 +279,57 @@ func TestAnIdleWorkspacesShimHoldIsTheIdleHoldFromItsLaterClock(t *testing.T) {
 	// Act / Assert
 	if got, want := shimHoldOf(in, now), wsm.IdleHoldFrom(interacted, now); got != want {
 		t.Fatalf("shimHoldOf = %+v, want IdleHoldFrom's %+v", got, want)
+	}
+}
+
+// TestTheSelectionChangesOnlyThroughMoveSelection pins that every install of
+// the roster's selection goes through moveSelection, which notes the visit
+// edges, so no path can move the selection without starting the leave grace.
+// forgetNuked may only clear it.
+func TestTheSelectionChangesOnlyThroughMoveSelection(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	allowed := map[string]bool{"moveSelection": true, "forgetNuked": true}
+	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		t.Run(file, func(t *testing.T) {
+			// Arrange
+			parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			// Act
+			var offenders []string
+			for _, decl := range parsed.Decls {
+				fn, ok := decl.(*ast.FuncDecl)
+				if !ok || allowed[fn.Name.Name] {
+					continue
+				}
+				ast.Inspect(fn, func(n ast.Node) bool {
+					assign, ok := n.(*ast.AssignStmt)
+					if !ok {
+						return true
+					}
+					for _, lhs := range assign.Lhs {
+						if sel, ok := lhs.(*ast.SelectorExpr); ok && sel.Sel.Name == "selected" {
+							if inner, ok := sel.X.(*ast.SelectorExpr); ok && inner.Sel.Name == "state" {
+								offenders = append(offenders, fn.Name.Name)
+							}
+						}
+					}
+					return true
+				})
+			}
+
+			// Assert
+			if len(offenders) > 0 {
+				t.Fatalf("%s installs the selection in %v: only moveSelection may, so the visit edges are noted", file, offenders)
+			}
+		})
 	}
 }

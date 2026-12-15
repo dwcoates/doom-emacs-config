@@ -233,3 +233,101 @@ func TestASwitchAwayTellsTheShimHoldSinkAndHoldsTheShimForTheGrace(t *testing.T)
 		t.Fatalf("a's shim hold = %+v, want it no longer held while selected", got)
 	}
 }
+
+// selectPath is one way the roster's selection is installed.
+type selectPath struct {
+	name  string
+	apply func(rig *pageRig, ws string, again bool)
+}
+
+// selectPaths are every way a selection reaches the roster: the one-workspace
+// setter, the select's change, the registry with the selection, and a plain
+// registry that moves it.
+var selectPaths = []selectPath{
+	{name: "SetSelected", apply: func(rig *pageRig, ws string, again bool) { rig.SetSelected(ids.WorkspaceID(ws)) }},
+	{name: "SetSelection", apply: func(rig *pageRig, ws string, again bool) {
+		other := map[string]string{"a": "b", "b": "a"}[ws]
+		sel := selectionOf(workspace(ws, ws), workspace(other, other))
+		sel.Again = again
+		rig.SetSelection(sel, sidebar.SelectStamp{ID: "sel"})
+	}},
+	{name: "SetRegistrySelected", apply: func(rig *pageRig, ws string, again bool) {
+		reg := registry(workspace("a", "a"), workspace("b", "b"))
+		current := ids.WorkspaceID(ws)
+		reg.Current = &current
+		rig.SetRegistrySelected(reg, current, sidebar.SelectStamp{ID: "sel"})
+	}},
+	{name: "a registry moving the selection", apply: func(rig *pageRig, ws string, again bool) {
+		reg := registry(workspace("a", "a"), workspace("b", "b"))
+		current := ids.WorkspaceID(ws)
+		reg.Current = &current
+		rig.SetRegistry(reg)
+	}},
+}
+
+func TestEverySelectionPathStartsTheLeaveGraceForTheWorkspaceLeft(t *testing.T) {
+	for _, path := range selectPaths {
+		t.Run(path.name, func(t *testing.T) {
+			// Arrange
+			rig := newPageRig(t)
+			path.apply(rig, "a", false)
+
+			// Act
+			path.apply(rig, "b", false)
+			during := rig.pageOf(t, "a")
+			rig.advance(t, sidebar.PageLeaveGrace)
+			after := rig.pageOf(t, "a")
+
+			// Assert
+			if during != "loaded" || after != "unloaded" {
+				t.Fatalf("page during the grace = %s, after = %s; want loaded then unloaded", during, after)
+			}
+		})
+	}
+}
+
+func TestEverySelectionPathBeginsAVisitForTheWorkspaceSelected(t *testing.T) {
+	for _, path := range selectPaths {
+		t.Run(path.name, func(t *testing.T) {
+			// Arrange: a's unread result is read on the visit the path begins.
+			rig := newPageRig(t)
+			turnFinished(rig.sidebarResolver, "a")
+			path.apply(rig, "a", false)
+			rig.SetInteracted("a", rig.now)
+
+			// Act
+			path.apply(rig, "b", false)
+			rig.advance(t, sidebar.PageLeaveGrace)
+			kept := rig.pageOf(t, "a")
+			rig.advance(t, sidebar.PageFirstViewGrace)
+			gone := rig.pageOf(t, "a")
+
+			// Assert
+			if kept != "loaded" || gone != "unloaded" {
+				t.Fatalf("page past the leave grace = %s, past the first-view grace = %s; want loaded then unloaded", kept, gone)
+			}
+		})
+	}
+}
+
+func TestAReSelectionNotesNoNewVisit(t *testing.T) {
+	for _, path := range selectPaths {
+		t.Run(path.name, func(t *testing.T) {
+			// Arrange: b's unread result is read on the visit that began first.
+			rig := newPageRig(t)
+			turnFinished(rig.sidebarResolver, "b")
+			path.apply(rig, "b", false)
+			rig.SetInteracted("b", rig.now)
+
+			// Act: the re-selection must not restart the visit as already viewed.
+			path.apply(rig, "b", true)
+			path.apply(rig, "a", false)
+			rig.advance(t, sidebar.PageLeaveGrace)
+
+			// Assert
+			if got := rig.pageOf(t, "b"); got != "loaded" {
+				t.Fatalf("page of the workspace whose visit first viewed it = %s, want loaded for the first-view grace", got)
+			}
+		})
+	}
+}

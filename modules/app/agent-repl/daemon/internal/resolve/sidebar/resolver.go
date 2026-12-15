@@ -972,9 +972,27 @@ func (r *resolver) standingStamp(ws ids.WorkspaceID) SelectStamp {
 
 // installSelected makes WS the selection under STAMP; it runs under the lock.
 func (r *resolver) installSelected(ws ids.WorkspaceID, stamp SelectStamp) {
+	r.moveSelection(ws)
+	r.state.stamp = &stampedSelection{ws: ws, stamp: stamp}
+}
+
+// moveSelection makes WS the selection and notes the visit edges of the move;
+// it runs under the lock.
+//
+// IT IS THE ONE PLACE THE SELECTION CHANGES (installSelected, installRegistry
+// and SetSelected all call it), so no path can move the selection without
+// starting the leave grace. A SWITCH ENDS ONE VISIT AND BEGINS ANOTHER, which
+// the page verdict reads (page.go): when the user left, and whether that visit
+// first marked the workspace viewed. A re-selection notes nothing.
+func (r *resolver) moveSelection(ws ids.WorkspaceID) {
+	if prev := r.state.selected; prev == nil || *prev != ws {
+		if prev != nil {
+			noteDeparture(r.state.workspace(*prev), r.now())
+		}
+		noteArrival(r.state.workspace(ws))
+	}
 	selected := ws
 	r.state.selected = &selected
-	r.state.stamp = &stampedSelection{ws: ws, stamp: stamp}
 }
 
 // stampContext adds a select's stamp to a record's context.
@@ -1019,7 +1037,7 @@ func (r *resolver) installRegistry(reg Registry) {
 	// carries none does NOT clear it.
 	if reg.Current != nil {
 		current := *reg.Current
-		r.state.selected = &current
+		r.moveSelection(current)
 		// A SELECTION THE REGISTRY MOVED is one no select of this daemon's
 		// stamped, so the stamp of the one it left is not stated for it.
 		if r.state.stamp != nil && r.state.stamp.ws != current {
@@ -1201,17 +1219,7 @@ func (r *resolver) SetSelected(ws ids.WorkspaceID) {
 	r.mutateWorkspace(ws, "daemon.sidebar.set_selected",
 		logsite.Msg("the roster took the selection and cleared the workspace's attention marker"),
 		nil, func(s *wsState) {
-			// A SWITCH ENDS ONE VISIT AND BEGINS ANOTHER, which the page
-			// verdict reads (page.go): when the user left, and whether that
-			// visit first marked the workspace viewed.
-			if prev := r.state.selected; prev != nil && *prev != ws {
-				noteDeparture(r.state.workspace(*prev), r.now())
-			}
-			if prev := r.state.selected; prev == nil || *prev != ws {
-				noteArrival(s)
-			}
-			selected := ws
-			r.state.selected = &selected
+			r.moveSelection(ws)
 		})
 }
 

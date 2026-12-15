@@ -24,7 +24,7 @@ import (
 // time with no reader polling.
 
 // PageUnreadHold is how long after its turn ended a workspace whose result is
-// unread keeps its page.
+// unread keeps its page, or until its leave grace runs out when that is later.
 const PageUnreadHold = time.Hour
 
 // PageLeaveGrace is how long after the user switched away a workspace keeps
@@ -115,7 +115,15 @@ func pageVerdict(in pageInputs, now time.Time) (bool, time.Time) {
 	case in.working:
 		return true, time.Time{}
 	case in.unread && in.turnEndedAt != nil:
-		return heldUntil(in.turnEndedAt.Add(PageUnreadHold), now)
+		// THE LEAVE GRACE OUTLASTS AN EXPIRED HOLD: a glance away from an
+		// unread workspace whose hour ran out costs no reload either.
+		deadline := in.turnEndedAt.Add(PageUnreadHold)
+		if in.leftAt != nil {
+			if left := in.leftAt.Add(leaveGrace(in)); left.After(deadline) {
+				deadline = left
+			}
+		}
+		return heldUntil(deadline, now)
 	case in.unread:
 		return true, time.Time{}
 	case in.leftAt != nil:
