@@ -90,7 +90,7 @@ them. Each clock is a product rule, not a bound on an operation.
   once"). An async merge is an ordinary workspace.
 - Working (starting and top priority count as working): loaded.
 - Unread: loaded until one hour after its turn ended.
-- Viewed: unloaded 10 seconds after the user switches away, except when the
+- Viewed: unloaded 60 seconds after the user switches away, except when the
   visit being left is the one that first marked it viewed; then 15 minutes.
   The 15 minutes run from the switch away, so a long first visit still keeps
   the page for 15 minutes after it.

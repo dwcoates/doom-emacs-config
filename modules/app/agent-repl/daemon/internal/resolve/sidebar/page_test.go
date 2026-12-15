@@ -39,7 +39,7 @@ func TestPageVerdict(t *testing.T) {
 		{name: "an unread result inside its hour outlasts an earlier leave grace",
 			in: pageInputs{visible: true, unread: true, turnEndedAt: ago(30 * time.Minute), leftAt: ago(PageLeaveGrace)}, wantLoaded: true, wantFlips: now.Add(30 * time.Minute)},
 		{name: "a viewed workspace holds its page for the leave grace",
-			in: pageInputs{visible: true, leftAt: ago(5 * time.Second)}, wantLoaded: true, wantFlips: now.Add(5 * time.Second)},
+			in: pageInputs{visible: true, leftAt: ago(5 * time.Second)}, wantLoaded: true, wantFlips: now.Add(PageLeaveGrace - 5*time.Second)},
 		{name: "a viewed workspace lets its page go after the leave grace",
 			in: pageInputs{visible: true, leftAt: ago(PageLeaveGrace)}, wantLoaded: false},
 		{name: "a visit that first viewed it holds the page for the first-view grace",
@@ -274,5 +274,12 @@ func TestAnIdleWorkspacesShimHoldIsTheIdleHoldFromItsLaterClock(t *testing.T) {
 	// Act / Assert
 	if got, want := shimHoldOf(in, now), wsm.IdleHoldFrom(interacted, now); got != want {
 		t.Fatalf("shimHoldOf = %+v, want IdleHoldFrom's %+v", got, want)
+	}
+}
+
+func TestPageLeaveGraceIsSixtySeconds(t *testing.T) {
+	// Act / Assert
+	if PageLeaveGrace != 60*time.Second {
+		t.Fatalf("PageLeaveGrace = %v, want 60s", PageLeaveGrace)
 	}
 }

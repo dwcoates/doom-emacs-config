@@ -143,7 +143,7 @@ both halves below read visibility first. Visible does not mean loaded.
   - working, starting or top priority: loaded;
   - an unread result: loaded for an hour after its turn ended
     (`PageUnreadHold`);
-  - a workspace the user left: loaded for ten seconds (`PageLeaveGrace`), or
+  - a workspace the user left: loaded for sixty seconds (`PageLeaveGrace`), or
     fifteen minutes when the visit being left first marked it viewed
     (`PageFirstViewGrace`);
   - otherwise unloaded.
