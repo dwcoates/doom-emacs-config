@@ -80,6 +80,18 @@ import {
   type WatchWorkspaceMentionsResponse,
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_watch_workspace_mentions_pb";
 import {
+  WatchSidebarPopupsResponseSchema,
+  type WatchSidebarPopupsRequest,
+  type WatchSidebarPopupsResponse,
+} from "../../../proto/gen/ts/agentrepl/v1/endpoint_watch_sidebar_popups_pb";
+import {
+  WatchSidebarPopupRepliesResponseSchema,
+  type WatchSidebarPopupRepliesRequest,
+  type WatchSidebarPopupRepliesResponse,
+} from "../../../proto/gen/ts/agentrepl/v1/endpoint_watch_sidebar_popup_replies_pb";
+import { RelaySidebarPopupResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_relay_sidebar_popup_pb";
+import { ReplyToSidebarPopupResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_reply_to_sidebar_popup_pb";
+import {
   WatchWorkspaceRosterResponseSchema,
   type WatchWorkspaceRosterRequest,
   type WatchWorkspaceRosterResponse,
@@ -1041,6 +1053,28 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}): FakeDaemon {
   };
 
   /**
+   * A workspace page's sidebar popups: nothing until the sidebar relays one
+   * (`relaySidebarPopup`), which reaches every stream of the workspace it
+   * names, as the daemon's relay does.
+   */
+  const sidebarPopupsSource = (request: WatchSidebarPopupsRequest, signal: AbortSignal): AsyncGenerator<object> => {
+    record("watchSidebarPopups", request);
+    consumeFailure("watchSidebarPopups");
+    return openStream("watchSidebarPopups", request.workspace?.id ?? "", signal).iterate();
+  };
+
+  /**
+   * The sidebar's popup replies: nothing until a page replies
+   * (`replyToSidebarPopup`) naming this sidebar, whose token stands in the
+   * workspace slot of the registration.
+   */
+  const sidebarPopupRepliesSource = (request: WatchSidebarPopupRepliesRequest, signal: AbortSignal): AsyncGenerator<object> => {
+    record("watchSidebarPopupReplies", request);
+    consumeFailure("watchSidebarPopupReplies");
+    return openStream("watchSidebarPopupReplies", request.sidebar?.page ?? "", signal).iterate();
+  };
+
+  /**
    * Open the source one `SubscribePage` arm stands for.
    *
    * The switch is exhaustive over the request oneof: a NEW arm in the proto
@@ -1070,6 +1104,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}): FakeDaemon {
         return chatSource(request.value, signal);
       case "workspaceMentions":
         return workspaceMentionsSource(request.value, signal);
+      case "sidebarPopups":
+        return sidebarPopupsSource(request.value, signal);
+      case "sidebarPopupReplies":
+        return sidebarPopupRepliesSource(request.value, signal);
       case undefined:
         throw new ConnectError(
           "SubscribePageRequest.request is required and no arm was set",
@@ -1444,6 +1482,30 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}): FakeDaemon {
       },
       async *watchWorkspaceMentions(request, context) {
         yield* workspaceMentionsSource(request, context.signal) as AsyncGenerator<WatchWorkspaceMentionsResponse>;
+      },
+      async *watchSidebarPopups(request, context) {
+        yield* sidebarPopupsSource(request, context.signal) as AsyncGenerator<WatchSidebarPopupsResponse>;
+      },
+      async *watchSidebarPopupReplies(request, context) {
+        yield* sidebarPopupRepliesSource(request, context.signal) as AsyncGenerator<WatchSidebarPopupRepliesResponse>;
+      },
+      relaySidebarPopup(request) {
+        record("relaySidebarPopup", request);
+        const workspace = request.workspace?.id ?? "";
+        const reached = [...registrations].filter((reg) => reg.rpc === "watchSidebarPopups" && reg.workspace === workspace).length;
+        broadcast("watchSidebarPopups", workspace, undefined, create(WatchSidebarPopupsResponseSchema, { frame: { case: "change", value: request.change ?? {} } }));
+        return answerFor("relaySidebarPopup", RelaySidebarPopupResponseSchema, {
+          result: { case: "success", value: { outcome: reached > 0 ? { case: "delivered", value: { pages: reached } } : { case: "noPage", value: {} } } },
+        });
+      },
+      replyToSidebarPopup(request) {
+        record("replyToSidebarPopup", request);
+        const sidebar = request.sidebar?.page ?? "";
+        const reached = [...registrations].some((reg) => reg.rpc === "watchSidebarPopupReplies" && reg.workspace === sidebar);
+        broadcast("watchSidebarPopupReplies", sidebar, undefined, create(WatchSidebarPopupRepliesResponseSchema, { frame: { case: "gesture", value: request.gesture ?? {} } }));
+        return answerFor("replyToSidebarPopup", ReplyToSidebarPopupResponseSchema, {
+          result: { case: "success", value: { outcome: reached ? { case: "delivered", value: {} } : { case: "noSidebar", value: {} } } },
+        });
       },
       setModel(request) {
         record("setModel", request);

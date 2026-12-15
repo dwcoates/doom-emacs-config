@@ -36,6 +36,8 @@ const RPC_FOR_KIND = {
   loginTerminal: "watchLoginTerminal",
   chat: "watchChat",
   workspaceMentions: "watchWorkspaceMentions",
+  sidebarPopups: "watchSidebarPopups",
+  sidebarPopupReplies: "watchSidebarPopupReplies",
 } as const satisfies Record<PageWatchKind, keyof AgentReplClient>;
 
 /** A page-streams stand-in that calls each subscription's own rpc directly. */

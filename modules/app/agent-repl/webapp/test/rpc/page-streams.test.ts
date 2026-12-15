@@ -693,13 +693,14 @@ describe("the page's one standing stream", () => {
     await settle();
 
     // Act.
-    const handle = startPageStreams(ctx, "webhost-1", { webhost: { webappBuild: "Web1" } });
+    const handle = startPageStreams(ctx, "webhost-1", { document: { case: "webhost", value: { webappBuild: "Web1" } } });
     await settle();
 
     // Assert.
-    const request = daemon.pageRequests.find((r) => r.page === "webhost-1");
-    expect(request?.webhost?.webappBuild).toBe("Web1");
-    expect(request?.webhost?.reloadGeneration).toBeUndefined();
+    const document = daemon.pageRequests.find((r) => r.page === "webhost-1")?.document;
+    expect(document?.case).toBe("webhost");
+    expect(document?.case === "webhost" ? document.value.webappBuild : null).toBe("Web1");
+    expect(document?.case === "webhost" ? document.value.reloadGeneration : null).toBeUndefined();
     handle.cancel();
     ctx.quiesce();
   });
@@ -711,17 +712,17 @@ describe("the page's one standing stream", () => {
     await settle();
 
     // Act.
-    const handle = startPageStreams(ctx, "webhost-1", { webhost: { webappBuild: "Web1", reloadGeneration: 4 } });
+    const handle = startPageStreams(ctx, "webhost-1", { document: { case: "webhost", value: { webappBuild: "Web1", reloadGeneration: 4 } } });
     await settle();
 
     // Assert.
-    const request = daemon.pageRequests.find((r) => r.page === "webhost-1");
-    expect(request?.webhost?.reloadGeneration).toBe(4);
+    const document = daemon.pageRequests.find((r) => r.page === "webhost-1")?.document;
+    expect(document?.case === "webhost" ? document.value.reloadGeneration : null).toBe(4);
     handle.cancel();
     ctx.quiesce();
   });
 
-  it("states no host build on a workspace page's stream", async () => {
+  it("states its workspace, and no host build, on a workspace page's stream", async () => {
     // Arrange.
     const { client, daemon } = fakeDaemon();
 
@@ -730,7 +731,9 @@ describe("the page's one standing stream", () => {
     await settle();
 
     // Assert.
-    expect(daemon.pageRequests.find((r) => r.page === "page-1")?.webhost).toBeUndefined();
+    const document = daemon.pageRequests.find((r) => r.page === "page-1")?.document;
+    expect(document?.case).toBe("workspacePage");
+    expect(document?.case === "workspacePage" ? document.value.workspace?.id : null).toBe(WORKSPACE.id);
     ctx.quiesce();
   });
 

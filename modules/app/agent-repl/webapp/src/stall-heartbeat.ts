@@ -1,6 +1,6 @@
 /**
  * stall-heartbeat — a beat on a clock the main thread cannot delay, for the
- * stall probe (load-census.ts).
+ * stall probe (stall-probe.ts).
  *
  * A worker's timer is not throttled when macOS occludes the web view, and a
  * worker keeps beating while the main thread is blocked; its messages queue

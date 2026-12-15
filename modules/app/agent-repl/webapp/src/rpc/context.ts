@@ -50,7 +50,7 @@ import { createListeners } from "../listeners.js";
 import { createLogger } from "../log.js";
 import type { AgentReplClient } from "./client.js";
 import type { DaemonOrigin } from "./daemon-origin.js";
-import { startPageStreams, type PageStreams, type PageStreamContext, type WebhostPageInit } from "./page-streams.js";
+import { startPageStreams, type PageDocumentInit, type PageStreams, type PageStreamContext } from "./page-streams.js";
 
 const log = createLogger("webapp.rpc.context");
 
@@ -197,14 +197,15 @@ export interface DaemonContextInit {
    */
   webappBuild: string;
   /**
-   * What one of Emacs's own web views states of itself, set by their own
-   * contexts alone: the webapp build it was loaded from and the host's
-   * reload generation, which its page stream states (WatchPageRequest.webhost),
-   * so a deploy that built another reloads the host and can tell a host that
-   * has not reloaded yet from one that ignored the reload. Unset on every
-   * workspace page, which states its build on WatchWebWorkspace.
+   * Which document this is, as its page stream states it
+   * (WatchPageRequest.document). One of Emacs's own web views sets `webhost`:
+   * the webapp build it was loaded from and the host's reload generation, so a
+   * deploy that built another reloads it and can tell one that has not
+   * reloaded yet from one that ignored the reload. A workspace page's context
+   * sets `workspacePage` itself (createAppContext), so the daemon counts the
+   * page's view as held for as long as its stream stands.
    */
-  webhost?: WebhostPageInit;
+  document?: PageDocumentInit;
   /**
    * The page's stream, for a test that drives ONE component's watch against a
    * scripted client. Production leaves it unset and gets the real one, opened
@@ -253,7 +254,7 @@ export interface AppContextInit extends DaemonContextInit {
  */
 export function createAppContext(init: AppContextInit): AppContext {
   return {
-    ...createDaemonContext(init),
+    ...createDaemonContext({ ...init, document: { case: "workspacePage", value: { workspace: init.workspace } } }),
     workspace: init.workspace,
     seen: init.seen,
     composerEnabled: init.composerEnabled,
@@ -358,6 +359,6 @@ export function createDaemonContext(init: DaemonContextInit): DaemonContext {
   // this same object, so it is opened once the rest of the context exists and
   // handed back on the finished one.
   const streams: PageStreams =
-    init.streams ?? startPageStreams(base satisfies PageStreamContext, init.page, { webhost: init.webhost, seen: init.seen });
+    init.streams ?? startPageStreams(base satisfies PageStreamContext, init.page, { document: init.document, seen: init.seen });
   return { ...base, streams };
 }

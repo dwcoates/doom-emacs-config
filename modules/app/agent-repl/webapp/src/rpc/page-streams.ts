@@ -89,7 +89,7 @@ import {
   SubscribePageRequestSchema,
   SubscribePageResponseSchema,
   WatchPageResponseSchema,
-  type WebhostPageSchema,
+  type WatchPageRequestSchema,
   type PageAttachment,
   type PageFrame,
   type SubscribePageRequest,
@@ -167,8 +167,8 @@ export interface PageStreams {
 
 /** What a page's stream states of itself and reads its readers' sight from. */
 export interface PageStreamsOptions {
-  /** What one of Emacs's own web views states of itself (WatchPageRequest.webhost). */
-  webhost?: WebhostPageInit;
+  /** Which document this is (WatchPageRequest.document); unset for none. */
+  document?: PageDocumentInit;
   /**
    * Whether a reader can see the page now. Unset for a document a reader
    * always sees (the web view host), which reattaches at once.
@@ -288,18 +288,22 @@ function newAttachment(): Attachment {
   return attachment;
 }
 
-/** What one of Emacs's own web views states of itself on its page stream. */
-export type WebhostPageInit = MessageInitShape<typeof WebhostPageSchema>;
+/**
+ * Which document opens the page's stream (agentrepl.v1
+ * WatchPageRequest.document): one of Emacs's own web views, stating the
+ * webapp build it was loaded from and the host's reload generation, or one
+ * workspace's page, naming its workspace, which the daemon counts as a page
+ * view Emacs holds.
+ */
+export type PageDocumentInit = NonNullable<MessageInitShape<typeof WatchPageRequestSchema>["document"]>;
 
 /**
  * Open this page's one stream and answer the handle every component subscribes
- * through. PAGE is the id this document minted for itself; WEBHOST, set by
- * Emacs's own web views alone, is what the document states of itself: the
- * webapp build it was loaded from and the host's reload generation
- * (agentrepl.v1.WebhostPage).
+ * through. PAGE is the id this document minted for itself; DOCUMENT is what it
+ * states of itself (PageDocumentInit).
  */
 export function startPageStreams(ctx: PageStreamContext, page: string, options: PageStreamsOptions = {}): PageStreamsHandle {
-  const { webhost, seen } = options;
+  const { document, seen } = options;
   const subscriptions = new Map<string, FrameQueue<PageFrame>>();
   const attachedListeners = createListeners();
   const wakeListeners = createListeners();
@@ -399,7 +403,7 @@ export function startPageStreams(ctx: PageStreamContext, page: string, options: 
     if (signal.aborted) return;
     endingRead = false;
     runAttachment = attachment;
-    yield* client.watchPage(webhost === undefined ? { page } : { page, webhost }, { signal });
+    yield* client.watchPage(document === undefined ? { page } : { page, document }, { signal });
   }
 
   function awake(signal: AbortSignal): Promise<void> {

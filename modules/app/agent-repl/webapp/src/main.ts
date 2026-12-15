@@ -75,6 +75,7 @@ import { createLogger, logLevelSelection, renderMessage, type LogMessage } from 
 import { LevelWindow, selectLevel } from "../../agent-shim/logging/ts/level-window.js";
 import { installPagePresenceLog } from "./page-presence.js";
 import { installPageCensus } from "./page-census.js";
+import { installPageStallProbe } from "./page-stall-probe.js";
 import { pageAfter } from "./every.js";
 import { endPageAtPagehide, stopAtPageTeardown } from "./page-teardown.js";
 import { connectToHost } from "./host/embed.js";
@@ -197,9 +198,11 @@ export async function boot(): Promise<void> {
     // repaint after each — is recorded from here on (src/page-presence.ts).
     const presenceLog = installPagePresenceLog();
     stopAtPageTeardown(() => presenceLog.stop());
-    // THE PAGE STATES ITS OWN SIZE (page-census.ts): the webhost holding it
-    // cannot read a cross-origin page's document.
+    // THE PAGE STATES ITS OWN SIZE (page-census.ts) AND ITS OWN PROCESS'S
+    // STALLS (page-stall-probe.ts): each page is a web view of its own, in a web
+    // content process of its own.
     stopAtPageTeardown(installPageCensus(document, pageAfter));
+    stopAtPageTeardown(installPageStallProbe(document));
 
     // THE TOPBAR IS MOUNTED HERE, BEFORE ANY STREAM; the stream itself waits
     // for `watch`, after adoption.
@@ -256,7 +259,7 @@ export async function boot(): Promise<void> {
       stopAtPageTeardown(watchReloadBlank(pagePresence(), latencyEnv, (kind, seconds) => latencies.record(kind, seconds)));
       stopAtPageTeardown(watchViewedDowntime(pagePresence(), latencyEnv, (kind, seconds) => latencies.record(kind, seconds)));
     }
-    // A STALL OF THIS PAGE'S MAIN THREAD while it is seen (page-stall.ts).
+    // A STALL OF THIS PAGE'S MAIN THREAD while it is seen (page-stall-probe.ts).
     stopAtPageTeardown(watchPageStall(
       pagePresence(),
       {

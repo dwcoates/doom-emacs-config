@@ -2,11 +2,12 @@
  * page-census — each workspace page's own statement of its size, every
  * CENSUS_EVERY_MS, hidden or shown.
  *
- * WHY IT EXISTS (2026-10-15). Every workspace page is a cross-origin iframe
- * of the webhost, sharing its one web process, so the webhost cannot read a
- * page's document: its census saw 15 frames and no element of any of them.
- * A page states its own size instead, on its own workspace's log, and a
- * `webhost.stall` is read against the censuses of the pages around it.
+ * WHY IT EXISTS (2026-10-15). Every workspace page was then a cross-origin
+ * iframe of the webhost, sharing its one web process, so the webhost could
+ * not read a page's document. A page states its own size instead, on its own
+ * workspace's log. Each page is now a web view of its own, in a web content
+ * process of its own (2026-12-14), so its census is its process's whole
+ * document, read beside its own stalls (page-stall-probe.ts).
  *
  * IT COUNTS ITS ANIMATIONS TOO (2026-10-25). The shared web process held
  * 5,280 live CSS animations across 18 pages, each with its keyframes and a
@@ -18,12 +19,11 @@
  * lessons), so a census that asked would leak what it counted. A script's own
  * `animate()` runs on no style and is not counted.
  *
- * IT SAYS WHETHER THE HOST SHOWS THE PAGE (2026-11-25). Its `visibility` is
- * the document's, and inside the host every page's document is visible
- * whenever the host is, shown or held behind the shown one (presence.ts): a
- * stall beat named 14 pages, every one "visible". `shown` is the host's own
- * word on the page, so a census tells the one page the user stands in from
- * the pages merely held.
+ * IT SAYS WHETHER EMACS SHOWS THE PAGE (2026-11-25). Its `visibility` is
+ * the document's, and a page view attached to the frame is visible whether
+ * it is drawn or held off screen (presence.ts): a stall beat named 14 pages,
+ * every one "visible". `shown` is Emacs's own word on the page, so a census
+ * tells the one page the user stands in from the pages merely held.
  */
 import { createLogger } from "./log.js";
 import { pageSize } from "./page-size.js";
