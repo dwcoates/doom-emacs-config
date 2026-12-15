@@ -14,6 +14,16 @@
  * new output, revealing a row, a jump) raises none of them, so it is never
  * reported.
  *
+ * A FULL PAGE OF SCROLLING IS WHAT COUNTS (owner request, 2026-12-15). Any
+ * movement used to mark the workspace viewed, which a brush of the wheel did.
+ * Now the distance the feed moves while the reader drives it is summed
+ * (`scrolledPx`), and the report goes out once the sum reaches one page of the
+ * feed (the scroll box's own height). The reader drives the feed from the
+ * moment of their input until `READER_SCROLL_WINDOW_MS` after it (a wheel's
+ * momentum tail), or for as long as a pointer they pressed stays down (a drag
+ * of the scroll bar). Movement outside that is the page's own and adds
+ * nothing.
+ *
  * A GESTURE IS ONE REPORT. One report is in flight at a time, and an input
  * within `INTERACTION_REPORT_SPACING_MS` of the last report sent is the same
  * gesture, so it is dropped rather than held. The spacing is a rate limit, not
@@ -52,6 +62,14 @@ const log = createLogger("webapp.feed.interaction-report");
  */
 export const INTERACTION_REPORT_SPACING_MS = 2000;
 
+/**
+ * How long after the reader's last input the feed's movement is still theirs:
+ * a wheel or trackpad stream's momentum tail lasts about a second
+ * (scroll.ts's quiet-frame count reads the same stream), so two seconds holds
+ * the tail and no more.
+ */
+export const READER_SCROLL_WINDOW_MS = 2000;
+
 /** The slice of the page the reporter needs. */
 export type InteractionReportContext = Pick<AppContext, "client" | "clientAt" | "failures" | "isQuiesced" | "isAdopting" | "awaitAdopted" | "workspace" | "ticker">;
 
@@ -62,6 +80,14 @@ export type InteractionReportContext = Pick<AppContext, "client" | "clientAt" | 
 export function installFeedInteractionReport(ctx: InteractionReportContext, box: HTMLElement): () => void {
   let inFlight = false;
   let lastSentMs: number | null = null;
+  // The distance the reader has scrolled the feed since the last report was
+  // attempted, the box's scroll position as of the last scroll event, when
+  // the reader last gave input, and whether a pointer they pressed is down.
+  let scrolledPx = 0;
+  let lastTop = box.scrollTop;
+  let lastInputMs: number | null = null;
+  let lastInputKind = "";
+  let pointerDown = false;
 
   const report = async (kind: string): Promise<void> => {
     try {
@@ -109,19 +135,48 @@ export function installFeedInteractionReport(ctx: InteractionReportContext, box:
     }
   };
 
-  const onInput = (event: Event): void => {
+  const send = (kind: string): void => {
     const now = ctx.ticker.now();
     if (inFlight) return;
     if (lastSentMs !== null && now - lastSentMs < INTERACTION_REPORT_SPACING_MS) return;
     inFlight = true;
     lastSentMs = now;
-    void report(event.type);
+    void report(kind);
+  };
+
+  const onInput = (event: Event): void => {
+    lastInputMs = ctx.ticker.now();
+    lastInputKind = event.type;
+    if (event.type === "pointerdown") pointerDown = true;
+  };
+
+  const onPointerEnd = (): void => {
+    pointerDown = false;
+  };
+
+  const onScroll = (): void => {
+    const moved = Math.abs(box.scrollTop - lastTop);
+    lastTop = box.scrollTop;
+    const readerDriving = pointerDown || (lastInputMs !== null && ctx.ticker.now() - lastInputMs <= READER_SCROLL_WINDOW_MS);
+    if (!readerDriving) return;
+    scrolledPx += moved;
+    if (scrolledPx < box.clientHeight) return;
+    scrolledPx = 0;
+    send(lastInputKind);
   };
 
   for (const kind of READER_INPUTS) {
     box.addEventListener(kind, onInput, { passive: true, capture: true });
   }
+  box.addEventListener("scroll", onScroll, { passive: true });
+  // A drag of the scroll bar ends wherever the pointer is released, which
+  // need not be over the box.
+  window.addEventListener("pointerup", onPointerEnd, true);
+  window.addEventListener("pointercancel", onPointerEnd, true);
   return () => {
+    box.removeEventListener("scroll", onScroll);
+    window.removeEventListener("pointerup", onPointerEnd, true);
+    window.removeEventListener("pointercancel", onPointerEnd, true);
     for (const kind of READER_INPUTS) {
       box.removeEventListener(kind, onInput, { capture: true });
     }

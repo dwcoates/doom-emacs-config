@@ -13,6 +13,7 @@ import {
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_report_user_interaction_pb";
 import {
   INTERACTION_REPORT_SPACING_MS,
+  READER_SCROLL_WINDOW_MS,
   installFeedInteractionReport,
   type InteractionReportContext,
 } from "../../src/feed/interaction-report.js";
@@ -29,6 +30,9 @@ let quiesced: boolean;
 let box: HTMLElement;
 let uninstall: () => void;
 let capture: LogCapture;
+let top: number;
+
+const PAGE_PX = 800;
 
 function success(): ReportUserInteractionResponse {
   return create(ReportUserInteractionResponseSchema, { result: { case: "success", value: {} } });
@@ -57,9 +61,22 @@ async function flush(): Promise<void> {
   for (let i = 0; i < 5; i += 1) await Promise.resolve();
 }
 
-function input(kind: string = "wheel"): void {
+/** The reader's input of KIND on the feed, with no movement yet. */
+function readerInput(kind: string = "wheel"): void {
   // A key is a KeyboardEvent, as the page's own key handlers expect of one.
   box.dispatchEvent(kind === "keydown" ? new KeyboardEvent(kind, { bubbles: true, key: "PageDown" }) : new Event(kind, { bubbles: true }));
+}
+
+/** The feed moving by PX, as its scroll event reports. */
+function moveBy(px: number): void {
+  top += px;
+  box.dispatchEvent(new Event("scroll"));
+}
+
+/** One gesture that scrolls a full page of the feed. */
+function input(kind: string = "wheel"): void {
+  readerInput(kind);
+  moveBy(PAGE_PX);
 }
 
 beforeEach(() => {
@@ -68,6 +85,9 @@ beforeEach(() => {
   nowMs = 100_000;
   quiesced = false;
   box = document.createElement("div");
+  top = 0;
+  Object.defineProperty(box, "clientHeight", { configurable: true, get: () => PAGE_PX });
+  Object.defineProperty(box, "scrollTop", { configurable: true, get: () => top });
   document.body.appendChild(box);
   capture = captureLogRecords("debug");
   uninstall = installFeedInteractionReport(context(), box);
@@ -91,6 +111,102 @@ describe("installFeedInteractionReport", () => {
   it("reports nothing for a scroll the page makes itself", async () => {
     // Act: a programmatic move raises a scroll event and no reader input.
     box.dispatchEvent(new Event("scroll"));
+    await flush();
+
+    // Assert
+    expect(sent).toEqual([]);
+  });
+
+  it("reports nothing for less than a page of scrolling", async () => {
+    // Act
+    readerInput();
+    moveBy(PAGE_PX - 1);
+    await flush();
+
+    // Assert
+    expect(sent).toEqual([]);
+  });
+
+  it("reports once the reader's scrolling adds up to a page", async () => {
+    // Act
+    readerInput();
+    moveBy(PAGE_PX / 2);
+    moveBy(PAGE_PX / 2);
+    await flush();
+
+    // Assert
+    expect(sent).toHaveLength(1);
+  });
+
+  it("counts scrolling up as distance travelled", async () => {
+    // Arrange: the page has itself followed output to the bottom.
+    moveBy(PAGE_PX);
+    readerInput();
+
+    // Act
+    moveBy(-PAGE_PX);
+    await flush();
+
+    // Assert
+    expect(sent).toHaveLength(1);
+  });
+
+  it("adds up a page across gestures within the report's reach", async () => {
+    // Act
+    readerInput();
+    moveBy(PAGE_PX / 2);
+    nowMs += 10_000;
+    readerInput();
+    moveBy(PAGE_PX / 2);
+    await flush();
+
+    // Assert
+    expect(sent).toHaveLength(1);
+  });
+
+  it("counts no movement the page makes itself", async () => {
+    // Act: a page's own scroll with no reader input at all.
+    moveBy(PAGE_PX * 3);
+    await flush();
+
+    // Assert
+    expect(sent).toEqual([]);
+  });
+
+  it("counts no movement once the reader's momentum window has passed", async () => {
+    // Arrange
+    readerInput();
+    nowMs += READER_SCROLL_WINDOW_MS + 1;
+
+    // Act: the page follows new output long after the reader's last input.
+    moveBy(PAGE_PX * 3);
+    await flush();
+
+    // Assert
+    expect(sent).toEqual([]);
+  });
+
+  it("counts the movement of a pointer held down, as a drag of the scroll bar", async () => {
+    // Arrange
+    readerInput("pointerdown");
+    nowMs += READER_SCROLL_WINDOW_MS * 5;
+
+    // Act
+    moveBy(PAGE_PX);
+    await flush();
+
+    // Assert
+    expect(sent).toHaveLength(1);
+  });
+
+  it("stops counting once the pressed pointer is released", async () => {
+    // Arrange
+    readerInput("pointerdown");
+    window.dispatchEvent(new Event("pointerup"));
+    nowMs += READER_SCROLL_WINDOW_MS + 1;
+
+    // Act
+    moveBy(PAGE_PX);
     await flush();
 
     // Assert
