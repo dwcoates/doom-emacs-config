@@ -232,6 +232,50 @@ test is the mount's own binding of the slot to its workspace."
         (should (buffer-local-value 'buffer-read-only slot))
       (kill-buffer slot))))
 
+;;;; ---- A killed xwidget is never displayed ----
+
+(ert-deftest agent-repl-test-frontend-releasing-a-view-blanks-every-slot-that-displays-it ()
+  "Every slot displaying a dying view's xwidget is made to display nothing, and others are left alone."
+  (let ((view (generate-new-buffer " *test-view*"))
+        (showing (agent-repl--frontend-make-slot-buffer "*test-slot-a*" 'page-xw))
+        (other (agent-repl--frontend-make-slot-buffer "*test-slot-b*" 'other-xw)))
+    (unwind-protect
+        (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget)
+                   (lambda (buf) (and (eq buf view) 'page-xw))))
+          ;; Act
+          (should (= (agent-repl--frontend-release-slots view) 1))
+          ;; Assert
+          (should (equal (get-text-property 1 'display showing) ""))
+          (should (equal (get-text-property 1 'display other) '(xwidget :xwidget other-xw))))
+      (mapc #'kill-buffer (list view showing other)))))
+
+(ert-deftest agent-repl-test-frontend-releasing-a-buffer-with-no-xwidget-changes-nothing ()
+  "A buffer holding no live xwidget releases no slot."
+  (let ((view (generate-new-buffer " *test-view*"))
+        (slot (agent-repl--frontend-make-slot-buffer "*test-slot*" 'page-xw)))
+    (unwind-protect
+        (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget) (lambda (_buf) nil)))
+          ;; Act
+          (should (= (agent-repl--frontend-release-slots view) 0))
+          ;; Assert
+          (should (equal (get-text-property 1 'display slot) '(xwidget :xwidget page-xw))))
+      (mapc #'kill-buffer (list view slot)))))
+
+(ert-deftest agent-repl-test-frontend-killing-a-web-view-releases-its-slots-first ()
+  "A web view's kill leaves no slot displaying its xwidget, and the view is dead."
+  (let ((view (generate-new-buffer " *test-view*"))
+        (slot (agent-repl--frontend-make-slot-buffer "*test-slot*" 'page-xw)))
+    (unwind-protect
+        (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget)
+                   (lambda (buf) (and (eq buf view) (buffer-live-p buf) 'page-xw))))
+          ;; Act
+          (should (agent-repl--frontend-kill-webview view))
+          ;; Assert
+          (should-not (buffer-live-p view))
+          (should (equal (get-text-property 1 'display slot) "")))
+      (when (buffer-live-p view) (kill-buffer view))
+      (kill-buffer slot))))
+
 ;;;; ---- Showing the page on screen ---------------------------------------------
 
 (ert-deftest agent-repl-test-frontend-a-displayed-slot-shows-its-page ()

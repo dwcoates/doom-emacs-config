@@ -788,6 +788,16 @@ the sidebar's documents state (`agent-repl-webhost-document-url').")
   "The hidden buffer page ID's view lives in."
   (format "%s%s*" agent-repl--webhost-page-buffer-prefix id))
 
+(defun agent-repl--webhost-page-buffer-id (buf)
+  "The page id page view buffer BUF is named for.
+A name `rename-buffer' made unique keeps the id before its suffix."
+  (let ((name (buffer-name buf)))
+    (unless (string-match (concat "\\`" (regexp-quote agent-repl--webhost-page-buffer-prefix)
+                                  "\\([^*]+\\)\\*")
+                          name)
+      (error "agent-repl webhost: %s is not a page view buffer" name))
+    (match-string 1 name)))
+
 (defun agent-repl--webhost-refuse-page-kill ()
   "Keep a page view's buffer alive against every kill but this module's own.
 A perspective that kills its buffers would otherwise end a page Emacs holds."
@@ -876,6 +886,9 @@ WHY names the end in the record."
                          :buffer (buffer-name buf))
       (error "agent-repl webhost: page view %s outlived its kill (%s)"
              (agent-repl-webhost-view-id view) why)))
+  ;; THE KILL RELEASED EVERY SLOT THAT DISPLAYED THE VIEW; its own slot is
+  ;; pointed again now, in the same command, so no redisplay shows it empty.
+  (agent-repl--webhost-refresh-slot (agent-repl-webhost-view-id view))
   (agent-repl--log agent-repl--webhost-central "elisp.webhost.page-view-ended id={id} why={why}"
                    :id (agent-repl-webhost-view-id view) :why why))
 
@@ -1927,7 +1940,9 @@ so its process ends with it.  A fresh Emacs has none, so it kills nothing."
         (agent-repl--info agent-repl--webhost-central
                           "elisp.webhost.untracked-page-buffer-killed buffer={buffer}"
                           :buffer (buffer-name buf))
-        (agent-repl--kill-buffer-unasked buf)
+        (let ((id (agent-repl--webhost-page-buffer-id buf)))
+          (agent-repl--frontend-kill-webview buf)
+          (agent-repl--webhost-refresh-slot id))
         (setq killed (1+ killed))))
     killed))
 
