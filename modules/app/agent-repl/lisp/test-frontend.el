@@ -234,45 +234,100 @@ test is the mount's own binding of the slot to its workspace."
 
 ;;;; ---- A killed xwidget is never displayed ----
 
-(ert-deftest agent-repl-test-frontend-releasing-a-view-blanks-every-slot-that-displays-it ()
-  "Every slot displaying a dying view's xwidget is made to display nothing, and others are left alone."
+(defun agent-repl-test-frontend--make-slot (name xw ws)
+  "A slot buffer NAME displaying XW, standing for workspace WS."
+  (let ((slot (agent-repl--frontend-make-slot-buffer name xw)))
+    (with-current-buffer slot (setq-local agent-repl--owning-workspace ws))
+    slot))
+
+(defmacro agent-repl-test-frontend--with-owned (owners successor &rest body)
+  "Run BODY with OWNERS, an alist of (BUFFER . XWIDGET), owning their xwidgets.
+SUCCESSOR is a function of (WS DYING) standing for
+`agent-repl-webhost-slot-successor'; the chrome view's xwidget is `host-xw'.
+Binds `logged' to the INFO records written."
+  (declare (indent 2))
+  `(let ((logged nil))
+     (cl-letf (((symbol-function 'agent-repl--frontend-owned-widget)
+                (lambda (buf) (and (buffer-live-p buf) (alist-get buf ,owners))))
+               ((symbol-function 'agent-repl-webhost-slot-successor) ,successor)
+               ((symbol-function 'agent-repl-webhost-xwidget) (lambda () 'host-xw))
+               ((symbol-function 'agent-repl--emit-info) (agent-repl-test--record-into logged)))
+       ,@body)))
+
+(ert-deftest agent-repl-test-frontend-releasing-a-view-points-every-slot-that-displays-it-onward ()
+  "Every slot displaying a dying view's xwidget displays what outlives it, and others are left alone."
   (let ((view (generate-new-buffer " *test-view*"))
-        (showing (agent-repl--frontend-make-slot-buffer "*test-slot-a*" 'page-xw))
-        (other (agent-repl--frontend-make-slot-buffer "*test-slot-b*" 'other-xw)))
+        (showing (agent-repl-test-frontend--make-slot "*test-slot-a*" 'page-xw "alpha"))
+        (other (agent-repl-test-frontend--make-slot "*test-slot-b*" 'other-xw "beta")))
     (unwind-protect
-        (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget)
-                   (lambda (buf) (and (eq buf view) 'page-xw))))
+        (agent-repl-test-frontend--with-owned (list (cons view 'page-xw))
+            (lambda (ws dying) (and (equal ws "alpha") (eq dying 'page-xw) 'host-xw))
           ;; Act
           (should (= (agent-repl--frontend-release-slots view) 1))
           ;; Assert
-          (should (equal (get-text-property 1 'display showing) ""))
-          (should (equal (get-text-property 1 'display other) '(xwidget :xwidget other-xw))))
+          (should (equal (get-text-property 1 'display showing) '(xwidget :xwidget host-xw)))
+          (should (equal (get-text-property 1 'display other) '(xwidget :xwidget other-xw)))
+          (should (seq-some (lambda (text) (string-search "elisp.frontend.slot-released slot=*test-slot-a* buffer= *test-view* then=chrome" text))
+                            logged)))
       (mapc #'kill-buffer (list view showing other)))))
 
-(ert-deftest agent-repl-test-frontend-releasing-a-buffer-with-no-xwidget-changes-nothing ()
-  "A buffer holding no live xwidget releases no slot."
+(ert-deftest agent-repl-test-frontend-a-released-slot-nothing-outlives-displays-nothing ()
+  "A slot whose workspace has nothing left to display is made to display nothing."
   (let ((view (generate-new-buffer " *test-view*"))
-        (slot (agent-repl--frontend-make-slot-buffer "*test-slot*" 'page-xw)))
+        (slot (agent-repl-test-frontend--make-slot "*test-slot*" 'page-xw "alpha")))
     (unwind-protect
-        (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget) (lambda (_buf) nil)))
+        (agent-repl-test-frontend--with-owned (list (cons view 'page-xw)) (lambda (_ws _dying) nil)
+          ;; Act
+          (should (= (agent-repl--frontend-release-slots view) 1))
+          ;; Assert
+          (should (equal (get-text-property 1 'display slot) ""))
+          (should (seq-some (lambda (text) (string-search "slot=*test-slot* buffer= *test-view* then=nothing" text))
+                            logged)))
+      (mapc #'kill-buffer (list view slot)))))
+
+(ert-deftest agent-repl-test-frontend-releasing-a-buffer-with-no-xwidget-changes-nothing ()
+  "A buffer owning no live xwidget releases no slot."
+  (let ((view (generate-new-buffer " *test-view*"))
+        (slot (agent-repl-test-frontend--make-slot "*test-slot*" 'page-xw "alpha")))
+    (unwind-protect
+        (agent-repl-test-frontend--with-owned nil (lambda (_ws _dying) (error "Nothing is released"))
           ;; Act
           (should (= (agent-repl--frontend-release-slots view) 0))
           ;; Assert
           (should (equal (get-text-property 1 'display slot) '(xwidget :xwidget page-xw))))
       (mapc #'kill-buffer (list view slot)))))
 
-(ert-deftest agent-repl-test-frontend-killing-a-web-view-releases-its-slots-first ()
-  "A web view's kill leaves no slot displaying its xwidget, and the view is dead."
-  (let ((view (generate-new-buffer " *test-view*"))
-        (slot (agent-repl--frontend-make-slot-buffer "*test-slot*" 'page-xw)))
+(ert-deftest agent-repl-test-frontend-killing-a-slot-releases-nothing ()
+  "A pageless workspace's slot, displaying the chrome view, dies leaving every other slot and the host alone."
+  (let ((host (generate-new-buffer " *test-host*"))
+        (dying (agent-repl-test-frontend--make-slot "*test-slot-dying*" 'host-xw "alpha"))
+        (other (agent-repl-test-frontend--make-slot "*test-slot-other*" 'host-xw "beta")))
+    (with-current-buffer host
+      (insert "*")
+      (put-text-property 1 2 'display '(xwidget :xwidget host-xw)))
     (unwind-protect
-        (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget)
-                   (lambda (buf) (and (eq buf view) (buffer-live-p buf) 'page-xw))))
+        (agent-repl-test-frontend--with-owned (list (cons host 'host-xw))
+            (lambda (_ws _dying) (error "Nothing is released"))
+          ;; Act
+          (should (agent-repl--frontend-kill-webview dying))
+          ;; Assert
+          (should-not (buffer-live-p dying))
+          (should (equal (get-text-property 1 'display other) '(xwidget :xwidget host-xw)))
+          (should (equal (get-text-property 1 'display host) '(xwidget :xwidget host-xw)))
+          (should-not (seq-some (lambda (text) (string-search "slot-released" text)) logged)))
+      (mapc #'kill-buffer (seq-filter #'buffer-live-p (list host dying other))))))
+
+(ert-deftest agent-repl-test-frontend-killing-a-web-view-points-its-slots-onward-first ()
+  "A web view's kill leaves no slot displaying its xwidget, the slot points onward, and the view is dead."
+  (let ((view (generate-new-buffer " *test-view*"))
+        (slot (agent-repl-test-frontend--make-slot "*test-slot*" 'page-xw "alpha")))
+    (unwind-protect
+        (agent-repl-test-frontend--with-owned (list (cons view 'page-xw)) (lambda (_ws _dying) 'host-xw)
           ;; Act
           (should (agent-repl--frontend-kill-webview view))
           ;; Assert
           (should-not (buffer-live-p view))
-          (should (equal (get-text-property 1 'display slot) "")))
+          (should (equal (get-text-property 1 'display slot) '(xwidget :xwidget host-xw))))
       (when (buffer-live-p view) (kill-buffer view))
       (kill-buffer slot))))
 
@@ -2290,6 +2345,11 @@ purely daemon-driven."
 (ert-deftest agent-repl-test-frontend-webview-live-widget-is-a-registered-boundary ()
   "The live-widget probe is registered as an external boundary wrapper."
   (should (memq 'agent-repl--frontend-webview-live-widget
+                agent-repl--external-boundary-functions)))
+
+(ert-deftest agent-repl-test-frontend-owned-widget-is-a-registered-boundary ()
+  "The ownership probe is registered as an external boundary wrapper."
+  (should (memq 'agent-repl--frontend-owned-widget
                 agent-repl--external-boundary-functions)))
 
 (ert-deftest agent-repl-test-frontend-webview-reload-is-a-registered-boundary ()

@@ -322,7 +322,7 @@ Binds `made' to that buffer; it is killed afterwards."
                      ;; The daemon the host and the sidebar belong on (webhost.el).
                      ((symbol-function 'agent-repl-webhost-daemon-conn)
                       (lambda () (agent-repl-test-sv--conn "127.0.0.1:5")))
-                     ((symbol-function 'agent-repl--frontend-webview-live-widget)
+                     ((symbol-function 'agent-repl--frontend-owned-widget)
                       (lambda (buf) (and (buffer-live-p buf) 'sidebar-xwidget)))
                      ((symbol-function 'xwidget-get) (lambda (_xw _prop) nil))
                      ((symbol-function 'xwidget-put) (lambda (_xw _prop _value) nil)))

@@ -142,7 +142,7 @@ Page views are stand-ins: each a temporary buffer whose xwidget is a symbol."
                     (let ((buf (generate-new-buffer "page-view")))
                       (push (cons url buf) agent-repl-test-wh--views)
                       buf)))
-                 ((symbol-function 'agent-repl--frontend-webview-live-widget)
+                 ((symbol-function 'agent-repl--frontend-owned-widget)
                   (lambda (buf) (and (buffer-live-p buf) (agent-repl-test-wh--xw buf))))
                  ((symbol-function 'agent-repl-dividers-fix-fringes) #'ignore)
                  ;; A PAGE VIEW'S BOUNDS ARE RECORDED, never armed: a test fires
@@ -154,7 +154,6 @@ Page views are stand-ins: each a temporary buffer whose xwidget is a symbol."
                       timer)))
                  ((symbol-function 'cancel-timer)
                   (lambda (timer) (push timer agent-repl-test-wh--cancelled)))
-                 ((symbol-function 'agent-repl--frontend-kill-webview) #'kill-buffer)
                  ((symbol-function 'agent-repl--frontend-resize-widget) #'ignore)
                  ((symbol-function 'agent-repl--frontend-attach-hidden)
                   (lambda (xw window) (push (cons xw window) agent-repl-test-wh--attached)))
@@ -390,7 +389,7 @@ Binds `killed' to the buffers the kill function was handed."
          (made (generate-new-buffer " *test-view*")))
      (unwind-protect
          (cl-letf (((symbol-function 'agent-repl--frontend-make-webview-buffer) (lambda (_url) made))
-                   ((symbol-function 'agent-repl--frontend-webview-live-widget) (lambda (_buf) (and ,live 'xw))))
+                   ((symbol-function 'agent-repl--frontend-owned-widget) (lambda (_buf) (and ,live 'xw))))
            ,@body)
        (when (buffer-live-p made)
          (with-current-buffer made (setq kill-buffer-query-functions nil))
@@ -1992,7 +1991,7 @@ The calls sent before BODY are forgotten, so BODY reads only its own."
                  (lambda () (agent-repl-test-wh--conn "127.0.0.1:3")))
                 ((symbol-function 'agent-repl--webview-make-hidden)
                  (lambda (url &rest _) (setq made url) (generate-new-buffer " host-test")))
-                ((symbol-function 'agent-repl--frontend-webview-live-widget) (lambda (_buf) 'host-xwidget))
+                ((symbol-function 'agent-repl--frontend-owned-widget) (lambda (_buf) 'host-xwidget))
                 ((symbol-function 'agent-repl--webhost-watch-load) #'ignore)
                 ((symbol-function 'agent-repl--emit-info) #'ignore))
         ;; Act
@@ -2376,16 +2375,27 @@ The calls sent before BODY are forgotten, so BODY reads only its own."
 ;;;; ---- Page views: the slot ----
 
 (defmacro agent-repl-test-wh--with-slots (&rest body)
-  "Run BODY with a live slot buffer per workspace, recording what each displays."
+  "Run BODY with a live slot buffer per workspace, recording what each displays.
+Each slot carries its workspace and displays through its display spec, as
+a real one does, so a web view's kill releases the slots displaying it."
   (declare (indent 0))
   `(let ((slots (make-hash-table :test 'equal))
          (displayed nil))
      (cl-letf (((symbol-function 'agent-repl--ws-get)
                 (lambda (ws key)
                   (when (eq key :frontend-buffer)
-                    (or (gethash ws slots) (puthash ws (generate-new-buffer "slot") slots)))))
+                    (or (gethash ws slots)
+                        (puthash ws (with-current-buffer (generate-new-buffer "slot")
+                                      (insert "*")
+                                      (setq-local agent-repl--owning-workspace ws)
+                                      (current-buffer))
+                                 slots)))))
                ((symbol-function 'agent-repl--frontend-slot-display)
-                (lambda (buf xw) (push (cons buf xw) displayed) t)))
+                (lambda (buf xw)
+                  (with-current-buffer buf
+                    (put-text-property (point-min) (1+ (point-min)) 'display (list 'xwidget :xwidget xw)))
+                  (push (cons buf xw) displayed)
+                  t)))
        (unwind-protect (progn ,@body)
          (maphash (lambda (_ws buf) (kill-buffer buf)) slots)))))
 
@@ -3175,12 +3185,12 @@ held with no page view standing (daemon.pageheld.views cause=emacs_only)."
       (unwind-protect
           (agent-repl-test-wh--capturing
             ;; Act
-            (should (= (agent-repl--webhost-kill-untracked-page-buffers) 1))
+            (should (= (agent-repl--webhost-kill-untracked-buffers) 1))
             ;; Assert
             (should-not (buffer-live-p stray))
             (should (buffer-live-p held))
             (should (buffer-live-p other))
-            (should (agent-repl-test-wh--logged-p 'info "untracked-page-buffer-killed buffer= *agent-page-stray*")))
+            (should (agent-repl-test-wh--logged-p 'info "untracked-view-buffer-killed buffer= *agent-page-stray* kind=page")))
         (kill-buffer other)))))
 
 ;;;; ---- A killed page view's slot is pointed again at once ----
@@ -3197,17 +3207,81 @@ held with no page view standing (daemon.pageheld.views cause=emacs_only)."
       (should (eq (cdar displayed) 'host-xwidget)))))
 
 (ert-deftest agent-repl-test-wh-a-swept-page-buffers-slot-is-pointed-again ()
-  "The load's sweep points the killed page buffer's workspace slot again."
+  "The load's sweep points the slot displaying a killed page buffer at the chrome view."
   (agent-repl-test-wh--with-host
     (agent-repl-test-wh--with-slots
       (agent-repl-webhost-ensure-page "alpha" 'slot)
       (agent-repl--webhost-drop-views "id-alpha" "removed")
-      (setq displayed nil)
-      (get-buffer-create (agent-repl--webhost-page-buffer-name "id-alpha"))
+      (let ((stray (get-buffer-create (agent-repl--webhost-page-buffer-name "id-alpha"))))
+        (agent-repl--frontend-slot-display (agent-repl--ws-get "alpha" :frontend-buffer)
+                                           (agent-repl-test-wh--xw stray)))
       ;; Act
-      (agent-repl--webhost-kill-untracked-page-buffers)
+      (agent-repl--webhost-kill-untracked-buffers)
       ;; Assert
       (should (eq (cdar displayed) 'host-xwidget)))))
+
+(ert-deftest agent-repl-test-wh-a-load-kills-every-chrome-view-the-host-does-not-hold ()
+  "Loading kills a chrome view buffer other than the held host, recorded, and leaves the held one alone."
+  (agent-repl-test-wh--with-host
+    (let* ((held (get-buffer-create agent-repl-webhost-buffer-name))
+           (stray (get-buffer-create (concat agent-repl-webhost-buffer-name "-123")))
+           (agent-repl--webhost-buffer held))
+      (unwind-protect
+          (agent-repl-test-wh--capturing
+            ;; Act
+            (should (= (agent-repl--webhost-kill-untracked-buffers) 1))
+            ;; Assert
+            (should-not (buffer-live-p stray))
+            (should (buffer-live-p held))
+            (should (agent-repl-test-wh--logged-p 'info (format "untracked-view-buffer-killed buffer=%s-123 kind=chrome"
+                                                                  agent-repl-webhost-buffer-name))))
+        (let ((agent-repl--webhost-killing t))
+          (mapc #'kill-buffer (seq-filter #'buffer-live-p (list held stray))))))))
+
+;;;; ---- A slot is never left displaying nothing ----
+
+(ert-deftest agent-repl-test-wh-showing-a-pageless-workspace-points-its-blank-slot-at-the-chrome-view ()
+  "A show points a slot displaying nothing at the chrome view, even for the page already shown."
+  (agent-repl-test-wh--with-host
+    (agent-repl-test-wh--with-slots
+      (let ((slot (agent-repl--ws-get "alpha" :frontend-buffer)))
+        (setq agent-repl--webhost-shown "id-alpha")
+        (with-current-buffer slot (put-text-property 1 2 'display ""))
+        ;; Act
+        (agent-repl-webhost-show "alpha")
+        ;; Assert
+        (should (equal (get-text-property 1 'display slot) '(xwidget :xwidget host-xwidget)))))))
+
+(ert-deftest agent-repl-test-wh-a-slots-successor-is-never-the-dying-xwidget ()
+  "A drawn page's slot falls to the chrome view once the page's xwidget dies."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-test-wh--message "alpha" "drawn" :what "page")
+    ;; Act
+    (let ((dying (agent-repl-test-wh--view-xw "alpha")))
+      ;; Assert
+      (should (eq (agent-repl-webhost-slot-successor "alpha" dying) 'host-xwidget))
+      (should (eq (agent-repl-webhost-slot-successor "alpha" 'host-xwidget) dying)))))
+
+(ert-deftest agent-repl-test-wh-a-dying-chrome-view-leaves-a-pageless-slot-nothing-and-creates-nothing ()
+  "The chrome view dying under a pageless workspace answers nothing, and raises no new host."
+  (agent-repl-test-wh--with-host
+    (cl-letf (((symbol-function 'agent-repl-webhost-ensure) (lambda () (error "No host is created"))))
+      ;; Act and Assert
+      (should-not (agent-repl-webhost-slot-successor "alpha" 'host-xwidget)))))
+
+(ert-deftest agent-repl-test-wh-a-load-points-every-blank-slot-again ()
+  "Loading points a standing slot that displays nothing at the chrome view, recorded."
+  (agent-repl-test-wh--with-host
+    (agent-repl-test-wh--with-slots
+      (let ((slot (agent-repl--ws-get "alpha" :frontend-buffer)))
+        (with-current-buffer slot (put-text-property 1 2 'display ""))
+        (agent-repl-test-wh--capturing
+          ;; Act
+          (should (= (agent-repl--webhost-point-every-slot) 1))
+          ;; Assert
+          (should (equal (get-text-property 1 'display slot) '(xwidget :xwidget host-xwidget)))
+          (should (agent-repl-test-wh--logged-p 'info "slot-repointed ws=alpha")))))))
 
 (ert-deftest agent-repl-test-wh-a-page-buffer-names-its-id-past-a-unique-suffix ()
   "A page buffer's id is read from its name, a uniquifying suffix included."

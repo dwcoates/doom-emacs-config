@@ -149,6 +149,7 @@
 (declare-function agent-repl-webhost-buffer "webhost" ())
 (declare-function agent-repl-webhost-selection "webhost" (ws))
 (declare-function agent-repl-webhost-slot-xwidget "webhost" (ws))
+(declare-function agent-repl-webhost-slot-successor "webhost" (ws dying))
 (declare-function agent-repl-webhost-url "webhost" (conn))
 (defvar agent-repl--webhost-url)
 (declare-function agent-repl-webhost-reload "webhost" ())
@@ -477,7 +478,7 @@ non-nil when BUF is dead afterwards (`agent-repl--kill-buffer-unasked')."
   (agent-repl--kill-buffer-unasked buf))
 
 (defun agent-repl--frontend-release-slots (buf)
-  "Make every buffer that displays BUF\='s xwidget display nothing instead.
+  "Point every buffer that displays the xwidget BUF owns at what outlives it.
 Answers how many it changed.
 A KILLED XWIDGET IS NEVER DISPLAYED.  A slot displays another buffer\='s
 xwidget through its display spec (`agent-repl--frontend-slot-display'), and
@@ -486,9 +487,23 @@ xwidget, whose native view was already released, and Emacs crashed in
 `nsxwidget_init_view' (2026-12-15 13:57:30, a slot still naming a page
 view a load-time sweep had killed).  Every web view kill comes through
 `agent-repl--frontend-kill-webview', which calls this first, so no spec can
-name the xwidget once it dies; each slot is re-pointed by its owner
-afterwards (`agent-repl--webhost-refresh-slot')."
-  (let ((xw (agent-repl--frontend-webview-live-widget buf))
+name the xwidget once it dies.
+
+ONLY AN XWIDGET BUF OWNS DIES WITH IT (`agent-repl--frontend-owned-widget').
+A slot owns none: it displays its page\='s view or the chrome view, so a
+slot\='s kill releases nothing.  Reading the xwidget out of the dying
+buffer\='s display spec instead took a pageless workspace\='s slot, killed at
+its teardown, for the chrome view: every other slot displaying the chrome
+view, and the chrome view\='s own buffer, were made to display nothing
+\(2026-12-15 16:31 to 16:35), and the host, its xwidget no longer found,
+was created again on each show, leaking the last one.
+
+A RELEASED SLOT IS POINTED AGAIN AT ONCE, in this same command, at what its
+workspace\='s slot displays once the xwidget is gone
+\(`agent-repl-webhost-slot-successor').  Only when nothing outlives it (the
+chrome view itself dying under a pageless workspace) does the slot display
+nothing, until its workspace is next shown (`agent-repl-webhost-show')."
+  (let ((xw (agent-repl--frontend-owned-widget buf))
         (released 0))
     (when xw
       (dolist (slot (buffer-list))
@@ -497,12 +512,19 @@ afterwards (`agent-repl--webhost-refresh-slot')."
             (when (and (< (point-min) (point-max))
                        (equal (get-text-property (point-min) 'display)
                               (list 'xwidget :xwidget xw)))
-              (let ((inhibit-read-only t))
-                (put-text-property (point-min) (1+ (point-min)) 'display ""))
-              (setq released (1+ released))
-              (agent-repl--info agent-repl--frontend-central
-                                "elisp.frontend.slot-released slot={slot} buffer={buffer}"
-                                :slot (buffer-name slot) :buffer (buffer-name buf)))))))
+              (let* ((ws agent-repl--owning-workspace)
+                     (next (and ws (agent-repl-webhost-slot-successor ws xw))))
+                (if next
+                    (agent-repl--frontend-slot-display slot next)
+                  (let ((inhibit-read-only t))
+                    (put-text-property (point-min) (1+ (point-min)) 'display "")))
+                (setq released (1+ released))
+                (agent-repl--info agent-repl--frontend-central
+                                  "elisp.frontend.slot-released slot={slot} buffer={buffer} then={then}"
+                                  :slot (buffer-name slot) :buffer (buffer-name buf)
+                                  :then (cond ((null next) "nothing")
+                                              ((eq next (agent-repl-webhost-xwidget)) "chrome")
+                                              (t "page")))))))))
     released))
 
 (defun agent-repl--frontend-detach-webview (ws buf)
@@ -538,6 +560,18 @@ Registered in `agent-repl--external-boundary-functions'."
   (with-current-buffer buf
     (let ((xw (xwidget-at (point-min)))) ;; ALLOW-EXTERNAL-BOUNDARY
       (and (xwidget-live-p xw) xw))))    ;; ALLOW-EXTERNAL-BOUNDARY
+
+(defun agent-repl--frontend-owned-widget (buf)
+  "External-boundary wrapper: return the live xwidget BUF owns, or nil.
+A web view\='s buffer owns the xwidget created in it; a slot owns none, and
+only displays another buffer\='s (`agent-repl--frontend-slot-display').  So
+ownership, not the display spec at `point-min' that
+`agent-repl--frontend-webview-live-widget' reads, is what names a web
+view\='s own xwidget: a display spec can be changed under it.
+Body does nothing but the external calls; tests mock via `cl-letf'.
+Registered in `agent-repl--external-boundary-functions'."
+  (require 'xwidget)
+  (seq-find #'xwidget-live-p (get-buffer-xwidgets buf))) ;; ALLOW-EXTERNAL-BOUNDARY
 
 (defun agent-repl--frontend-webview-reload-widget (xwidget)
   "External-boundary wrapper: re-navigate XWIDGET to its current URI.
