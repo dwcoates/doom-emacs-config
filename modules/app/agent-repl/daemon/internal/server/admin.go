@@ -139,6 +139,12 @@ func (s *server) UpdateMergeQueue(
 		})
 	}
 
+	if landed := req.Msg.GetAlreadyLanded(); landed != nil {
+		return s.actOnQueuedMerge(ctx, rpc, landed.GetWorkspace(), resp, func(ws ids.WorkspaceID) error {
+			return s.deps.Merge.AlreadyLanded(ctx, ws, landed.GetReason())
+		})
+	}
+
 	if release := req.Msg.GetReleaseEscalation(); release != nil {
 		if err := s.deps.Merge.ReleaseEscalation(ctx, *scopeOf(release.GetRepository())); err != nil {
 			return answer(resp, s.answerRefusal(s.log, rpc, resp, err, nil))
@@ -244,6 +250,8 @@ func mergeQueueActionName(req *agentreplv1.UpdateMergeQueueRequest) string {
 		return "release_escalation"
 	case *agentreplv1.UpdateMergeQueueRequest_GiveUp:
 		return "give_up"
+	case *agentreplv1.UpdateMergeQueueRequest_AlreadyLanded:
+		return "already_landed"
 	case *agentreplv1.UpdateMergeQueueRequest_IgnoredRecords:
 		return "ignored_records"
 	}
@@ -258,6 +266,9 @@ func mergeQueueTarget(req *agentreplv1.UpdateMergeQueueRequest) *workspacev1.Wor
 	}
 	if give := req.GetGiveUp(); give != nil {
 		return give.GetWorkspace()
+	}
+	if landed := req.GetAlreadyLanded(); landed != nil {
+		return landed.GetWorkspace()
 	}
 	if ref, _, ok := mergeMoveOf(req); ok {
 		return ref

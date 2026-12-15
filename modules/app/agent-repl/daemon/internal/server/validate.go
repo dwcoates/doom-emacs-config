@@ -1499,6 +1499,12 @@ func validateUpdateMergeQueueRequest(req *agentreplv1.UpdateMergeQueueRequest) *
 			"a give-up says why the repair cannot be finished",
 			"a merge is given up only by the agent of the workspace whose merge it is")
 	}
+	if landed := req.GetAlreadyLanded(); landed != nil {
+		// ONLY A MERGE'S OWN CONFLICT RESOLUTION DECLARES ITS BRANCH LANDED.
+		return validateOwnRepairAction(req, "already_landed", landed.GetWorkspace(), landed.GetReason(),
+			"an already-landed declaration says where the target carries the branch's work",
+			"a branch is declared already landed only by the agent of the workspace whose merge it is")
+	}
 	if release := req.GetReleaseEscalation(); release != nil {
 		if release.Repository == nil {
 			return invalid("release_escalation.repository", "a release names the repository whose queue the escalation holds")

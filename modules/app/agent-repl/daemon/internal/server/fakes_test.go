@@ -1700,6 +1700,10 @@ type fakeMerge struct {
 	// givenUp is every GiveUp asked, with its reason, which giveUpErr answers.
 	givenUp   []string
 	giveUpErr error
+	// declaredLanded is every AlreadyLanded asked, with its reason, which
+	// declareLandedErr answers.
+	declaredLanded   []string
+	declareLandedErr error
 	// requeues records every Requeue, answered requeued and requeueErr;
 	// discards every Discard, answered discarded and discardErr, each running
 	// the close it was handed when discarded is async.
@@ -1881,6 +1885,11 @@ func (f *fakeMerge) Discard(_ context.Context, ws ids.WorkspaceID) error {
 func (f *fakeMerge) GiveUp(_ context.Context, ws ids.WorkspaceID, reason string) error {
 	f.givenUp = append(f.givenUp, string(ws)+": "+reason)
 	return f.giveUpErr
+}
+
+func (f *fakeMerge) AlreadyLanded(_ context.Context, ws ids.WorkspaceID, reason string) error {
+	f.declaredLanded = append(f.declaredLanded, string(ws)+": "+reason)
+	return f.declareLandedErr
 }
 
 func (f *fakeMerge) Evict(_ context.Context, ws ids.WorkspaceID) error {
