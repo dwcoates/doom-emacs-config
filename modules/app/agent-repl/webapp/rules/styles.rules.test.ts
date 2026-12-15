@@ -6828,7 +6828,9 @@ describe("the response subtree box (feed/subtree-box.ts)", () => {
     const fill = rulesOfSelector(selector);
     // Assert
     expect(fill).toContain("--composer-subtree-bg: color-mix(in srgb, white 6%, var(--bubble-bg))");
-    expect(fill).toContain("var(--composer-subtree-bg) var(--line-hl-left)");
+    expect(fill).toContain("var(--composer-subtree-bg) calc(var(--line-hl-left) - var(--line-hl-pad))");
+    expect(fill).toContain("var(--composer-subtree-bg) calc(var(--line-hl-right) + var(--line-hl-pad))");
+    expect(fill).toContain("--line-hl-pad: 5px");
     expect(sheet).toContain(`${selector} { --line-hl-right: var(${right}); }`);
   });
 
