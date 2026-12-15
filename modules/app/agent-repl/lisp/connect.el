@@ -85,6 +85,7 @@
 (declare-function agent-repl-stall-culprit-wrap "stall-culprit" (source method fn))
 (declare-function agent-repl--global-state-file "core" (relative))
 (declare-function agent-repl--now "core" ())
+(declare-function agent-repl--log-excerpt "core" (text &optional chars))
 
 ;;;; ---- Errors and customization ----
 
@@ -756,6 +757,21 @@ reads PROCESS alone and runs no timer, so no other exchange is serviced
 from inside the bound\='s timer."
   (accept-process-output process 0 nil 1))
 
+(defun agent-repl-connect--hand-over-response (log-scope method on-response value)
+  "Hand the parsed answer VALUE of METHOD to ON-RESPONSE, containing any error.
+The unary counterpart of a stream's push handover
+\(`agent-repl-connect--dispatch-push'): an ON-RESPONSE that itself signals is
+caught HERE and recorded at ERROR under LOG-SCOPE with the answer in
+context.  The exchange has already settled as a response, so ON-FAILURE is
+never run for it -- exactly one of the two runs -- and the signal does not
+escape into the process sentinel, where Emacs would only echo it."
+  (condition-case err
+      (funcall on-response value)
+    (error
+     (agent-repl--error log-scope "elisp.connect.response-handler-error method={method} error={error} response={response}"
+                        :method (prin1-to-string method) :error (prin1-to-string err)
+                        :response (agent-repl--log-excerpt (prin1-to-string value))))))
+
 (cl-defun agent-repl-connect-unary (conn method json-string
                                          &key on-response on-failure timeout)
   "POST JSON-STRING to METHOD on CONN and answer asynchronously.
@@ -796,7 +812,8 @@ the call is idempotent.  Returns the socket process."
                (:response
                 (agent-repl--log log-scope "elisp.connect.unary-response method={method} address={address} request-id={request_id}"
                                  :method (prin1-to-string method) :address (prin1-to-string address) :request_id (prin1-to-string request-id))
-                (when on-response (funcall on-response value)))
+                (when on-response
+                  (agent-repl-connect--hand-over-response log-scope method on-response value)))
                (:failure
                 (agent-repl--warn log-scope "elisp.connect.unary-failure method={method} address={address} detail={detail} request-id={request_id}"
                                   :method (prin1-to-string method) :address (prin1-to-string address) :detail (prin1-to-string value) :request_id (prin1-to-string request-id))

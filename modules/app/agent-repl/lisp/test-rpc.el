@@ -482,6 +482,26 @@ missing here or there is a broken seam.")
     (should (agent-repl-test-rpc--logs-matching 'error "elisp\\.rpc\\.response-invalid"))
     (should (agent-repl-test-rpc--logs-matching 'error "bogus"))))
 
+(ert-deftest agent-repl-test-rpc-a-signalling-on-response-is-no-undecodable-response ()
+  "An ON-RESPONSE that signals is not recorded as `response-invalid' and runs no ON-FAILURE."
+  ;; Arrange
+  (agent-repl-test-rpc--with-logs
+    (let ((failure nil))
+      (cl-letf (((symbol-function 'agent-repl-connect-unary)
+                 (lambda (_conn _method _json &rest keys)
+                   (funcall (plist-get keys :on-response) '((success . nil)))))
+                ((symbol-function 'agent-repl-wire-encode-daemon-health-request) (lambda (_r) nil))
+                ((symbol-function 'agent-repl-wire-decode-daemon-health-response)
+                 (lambda (_a) '(:arm :success :value nil))))
+        ;; Act
+        (should-error
+         (agent-repl-rpc-daemon-health nil nil
+                                       :on-response (lambda (_p) (error "no tab"))
+                                       :on-failure (lambda (d) (setq failure d)))))
+      ;; Assert
+      (should (null failure))
+      (should-not (agent-repl-test-rpc--logs-matching 'error "elisp\\.rpc\\.response-invalid")))))
+
 ;;;; ---- Tests: an undecodable response's body ----
 
 (ert-deftest agent-repl-test-rpc-an-undecodable-response-records-a-bounded-body ()
@@ -723,6 +743,71 @@ missing here or there is a broken seam.")
       ;; Assert
       (should (agent-repl-test-rpc--logs-matching 'error "elisp\\.rpc\\.push-invalid"))
       (should (agent-repl-test-rpc--logs-matching 'error "bogus")))))
+
+(ert-deftest agent-repl-test-rpc-a-signalling-on-push-is-no-invalid-push ()
+  "An ON-PUSH that signals is not recorded as `push-invalid': its signal is the transport's to contain."
+  ;; Arrange
+  (agent-repl-test-rpc--with-logs
+    (let ((transport-push nil))
+      (cl-letf (((symbol-function 'agent-repl-connect-stream)
+                 (lambda (_conn _method _json on-push _on-close &optional _on-open)
+                   (setq transport-push on-push) nil))
+                ((symbol-function 'agent-repl-wire-encode-watch-daemon-request) (lambda (_r) nil))
+                ((symbol-function 'agent-repl-wire-decode-watch-daemon-response)
+                 (lambda (_a) (list :arm :drain-cancelled :value nil))))
+        (agent-repl-rpc-watch-daemon nil (lambda (_p) (error "no tab")) #'ignore)
+        ;; Act
+        (should-error (funcall transport-push '((drainCancelled . nil)))))
+      ;; Assert
+      (should-not (agent-repl-test-rpc--logs-matching 'error "elisp\\.rpc\\.push-invalid")))))
+
+;;;; ---- Tests: the one decode guard ----
+
+(ert-deftest agent-repl-test-rpc-decode-answers-the-message-in-a-list ()
+  "A decoded message comes back as the one element of a list."
+  ;; Act / Assert
+  (should (equal (agent-repl-rpc--decode (lambda (_a) '(:arm :x)) '((x . 1)) #'ignore)
+                 '((:arm :x)))))
+
+(ert-deftest agent-repl-test-rpc-decode-keeps-a-nil-message-apart-from-a-refusal ()
+  "A message that decodes to nil is still a message."
+  ;; Act / Assert
+  (should (equal (agent-repl-rpc--decode (lambda (_a) nil) nil #'ignore) '(nil))))
+
+(ert-deftest agent-repl-test-rpc-decode-hands-a-refusal-to-on-invalid ()
+  "A codec that signals answers nil and hands its error to ON-INVALID."
+  ;; Arrange
+  (let ((seen nil))
+    ;; Act
+    (let ((answer (agent-repl-rpc--decode
+                   (lambda (_a) (signal 'agent-repl-wire-error (list "R" 'bogus 'unknown-field)))
+                   '((bogus . 1))
+                   (lambda (err) (setq seen err)))))
+      ;; Assert
+      (should (null answer))
+      (should (eq (car seen) 'agent-repl-wire-error)))))
+
+(ert-deftest agent-repl-test-rpc-every-handover-decodes-through-the-one-guard ()
+  "The stream and the unary answer both decode through `agent-repl-rpc--decode'."
+  ;; Arrange
+  (agent-repl-test-rpc--with-logs
+    (let ((guarded 0) transport-push)
+      (cl-letf (((symbol-function 'agent-repl-rpc--decode)
+                 (lambda (_d _a _on-invalid) (cl-incf guarded) '((:arm :x))))
+                ((symbol-function 'agent-repl-connect-unary)
+                 (lambda (_conn _method _json &rest keys)
+                   (funcall (plist-get keys :on-response) nil)))
+                ((symbol-function 'agent-repl-connect-stream)
+                 (lambda (_conn _method _json on-push _on-close &optional _on-open)
+                   (setq transport-push on-push) nil))
+                ((symbol-function 'agent-repl-wire-encode-daemon-health-request) (lambda (_r) nil))
+                ((symbol-function 'agent-repl-wire-encode-watch-daemon-request) (lambda (_r) nil)))
+        ;; Act
+        (agent-repl-rpc-daemon-health nil nil :on-response #'ignore)
+        (agent-repl-rpc-watch-daemon nil #'ignore #'ignore)
+        (funcall transport-push nil))
+      ;; Assert
+      (should (= guarded 2)))))
 
 (ert-deftest agent-repl-test-rpc-logged-body-carries-a-short-body-whole ()
   "A body within the bound is printed whole."

@@ -1504,6 +1504,24 @@ gated push would then drop the very repaint this exists for."
         (agent-repl--ws-persp-kill "doomed")
         (should (equal pushed '(:force t)))))))
 
+(ert-deftest agent-repl-test-ws-persp-kill-is-asked-for-during-its-kill ()
+  "`--ws-persp-kill' marks its own kill of WS as asked while `persp-kill' runs."
+  (agent-repl-test--with-clean-state
+    (let (asked)
+      (cl-letf (((symbol-function 'persp-kill)
+                 (lambda (ws) (setq asked (list (agent-repl--ws-persp-kill-asked-p ws)
+                                                (agent-repl--ws-persp-kill-asked-p "other")))))
+                ((symbol-function 'agent-repl--sidebar-push) #'ignore))
+        ;; Act
+        (agent-repl--ws-persp-kill "doomed"))
+      ;; Assert
+      (should (equal asked '(t nil))))))
+
+(ert-deftest agent-repl-test-ws-a-persp-kill-is-unasked-outside-agent-repls-kill ()
+  "A kill made by anything but `--ws-persp-kill' is not agent-repl's own."
+  ;; Act / Assert
+  (should-not (agent-repl--ws-persp-kill-asked-p "doomed")))
+
 (ert-deftest agent-repl-test-ws-persp-kill-repaints-after-the-persp-is-gone ()
   "The repaint runs AFTER `persp-kill', so the roster sees the removal."
   (agent-repl-test--with-clean-state
