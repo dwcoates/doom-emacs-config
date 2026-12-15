@@ -1323,7 +1323,12 @@ list (`src/engine/session.ts`); the contract is the comment on
 - **THE PROMPT IS PUSHED AT ONCE, WITH NO INTERRUPT**, as its own stamped
   send, and its row waits: the check of the running turn and the push are one
   synchronous step, so the join is registered before that turn can leave the
-  slot or never made. With no daemon turn running the flag changes nothing.
+  slot or never made. With no turn open to join (none in the send slot but a
+  keep-alive, and none the vendor started) the start is REFUSED as
+  `no_turn_to_join`, never run as a plain start: the daemon still holds a turn
+  in flight, and a plain start would run and end while that turn stood with
+  nothing to end it (container-sidebar-overhaul, 2026-12-14). The daemon holds
+  the prompt for that turn's end, as under `ask_open`.
 - **THE VENDOR'S ECHO DECIDES ITS FATE.** A frame of the running turn naming
   the join among the sends it consumed means the vendor FOLDED it in at a tool
   boundary: its row is written there with `folded_into`, and it opens no turn.
