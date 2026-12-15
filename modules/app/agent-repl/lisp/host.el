@@ -866,7 +866,7 @@ the selection pending forever."
                         :id (plist-get ref :id) :awaited (cdr agent-repl-host--confirming) :reason reason))
     (setq agent-repl-host--confirming nil)))
 
-(defun agent-repl-host-select (ws &optional on-settled keep-history switch-started-ms narrow-keys)
+(defun agent-repl-host-select (ws &optional on-settled keep-history switch-started-ms narrow-keys rollback)
   "Tell the daemon the user switched to workspace WS.
 KEEP-HISTORY non-nil marks the switch as a step of the recency walk
 \(`agent-repl-switch-older'): the daemon stamps `current' and leaves the
@@ -880,6 +880,10 @@ NARROW-KEYS non-nil is a shift-click's ask: the daemon narrows the number
 keys to WS's space whatever they are narrowed to now (agentrepl.v1
 SelectWorkspaceRequest.narrow_keys); nil leaves the narrowing to the
 selection's own rule.
+ROLLBACK, when given, is a `SelectionRollback' plist `(:unshown REF :cause
+CAUSE)': this select takes back a selection the frame could not show, and
+the daemon applies it only while REF is still current
+\(`agent-repl-host-roll-back-selection').
 ON-SETTLED, when given, is called with `:success', `:error',
 `:standing-down' (the daemon is leaving or already gone: the next daemon
 is asked again) or `:failure' once the call has an outcome
@@ -910,29 +914,41 @@ walk is armed on (`agent-repl-host--register-settled')."
         (progn
           (agent-repl--log ws "elisp.host.select-skipped ws={ws} reason=no-ref" :ws ws)
           nil)
-      (agent-repl-host-select-ref ref on-settled keep-history switch-started-ms narrow-keys))))
+      (agent-repl-host-select-ref ref on-settled keep-history switch-started-ms narrow-keys rollback))))
 
-(defun agent-repl-host-select-ref (ref &optional on-settled keep-history switch-started-ms narrow-keys)
+(defun agent-repl-host-roll-back-selection (shown unshown-ref cause)
+  "Put the daemon's selection back on SHOWN, the workspace the frame shows.
+UNSHOWN-REF names the workspace the roster selected and the frame could not
+show, for CAUSE (`(:arm :no-perspective)' or `(:arm :switch-failed :value
+\(:error TEXT))').  The select keeps the selection history and the daemon
+applies it only while UNSHOWN-REF is still current
+\(agentrepl.v1.SelectWorkspaceRequest.rollback), so it never undoes a newer
+switch.  It waits in the one selection queue like any other select, so the
+roster pushes still naming UNSHOWN-REF are deferred behind it
+\(`agent-repl-roster-apply-current').  Answers as `agent-repl-host-select'."
+  (agent-repl-host-select shown nil t nil nil (list :unshown unshown-ref :cause cause)))
+
+(defun agent-repl-host-select-ref (ref &optional on-settled keep-history switch-started-ms narrow-keys rollback)
   "Tell the daemon the user switched to the workspace REF names.
 `agent-repl-host-select', by the workspace\='s identity: the one way to
 select a workspace this editor does not hold (frontend.v1.RosterRowVisibility),
 whose roster push then opens it and lands the frame on it
 \(`agent-repl-roster-apply-current').  ON-SETTLED, KEEP-HISTORY,
-SWITCH-STARTED-MS and NARROW-KEYS are as `agent-repl-host-select'
+SWITCH-STARTED-MS, NARROW-KEYS and ROLLBACK are as `agent-repl-host-select'
 documents; so is the one selection in flight, behind which this one
 waits.  The request is tagged with the roster stream standing now
 \(`agent-repl-host--pending-stream')."
   (setq agent-repl-host--pending-stream (bound-and-true-p agent-repl-roster--stream))
   (if agent-repl-host--select-in-flight
       (let ((older agent-repl-host--select-queued))
-        (setq agent-repl-host--select-queued (list ref on-settled keep-history switch-started-ms narrow-keys))
+        (setq agent-repl-host--select-queued (list ref on-settled keep-history switch-started-ms narrow-keys rollback))
         (agent-repl--info (agent-repl-host--target-scope ref)
                           "elisp.host.select-queued id={id} behind={behind} superseded={superseded}"
                           :id (plist-get ref :id) :behind (plist-get agent-repl-host--select-in-flight :id) :superseded (or (plist-get (car older) :id) "none"))
         (when (and older (cadr older))
           (funcall (cadr older) :superseded))
         t)
-    (agent-repl-host--send-select ref on-settled keep-history switch-started-ms narrow-keys)))
+    (agent-repl-host--send-select ref on-settled keep-history switch-started-ms narrow-keys rollback)))
 
 (defun agent-repl-host--select-conn (ref)
   "Return the connection REF\='s selection is sent on, or nil.
@@ -944,10 +960,10 @@ roster will open it."
         (agent-repl-host-conn-or-primary ws)
       (and (fboundp 'agent-repl-link-primary) (agent-repl-link-primary)))))
 
-(defun agent-repl-host--send-select (ref on-settled keep-history switch-started-ms narrow-keys)
+(defun agent-repl-host--send-select (ref on-settled keep-history switch-started-ms narrow-keys rollback)
   "Send REF\='s SelectWorkspace now, holding the in-flight slot until it answers.
-ON-SETTLED, KEEP-HISTORY, SWITCH-STARTED-MS and NARROW-KEYS are as
-`agent-repl-host-select' documents."
+ON-SETTLED, KEEP-HISTORY, SWITCH-STARTED-MS, NARROW-KEYS and ROLLBACK are
+as `agent-repl-host-select' documents."
   (let ((conn (agent-repl-host--select-conn ref))
         (scope (agent-repl-host--target-scope ref)))
     (cond
@@ -976,7 +992,8 @@ ON-SETTLED, KEEP-HISTORY, SWITCH-STARTED-MS and NARROW-KEYS are as
            conn (append (list :workspace ref)
                         (and keep-history (list :keep-selection-history t))
                         (and switch-started-ms (list :switch-started-at-ms switch-started-ms))
-                        (and narrow-keys (list :narrow-keys t)))
+                        (and narrow-keys (list :narrow-keys t))
+                        (and rollback (list :rollback rollback)))
            :on-response
            (lambda (response)
              (agent-repl-host--select-settled
@@ -1301,26 +1318,30 @@ decision is recorded at INFO, as the roster's follow records its own."
       (let ((started (float-time))
             (gcs gcs-done)
             (gc-seconds gc-elapsed))
-        (agent-repl-roster-move-frame ws)
-        ;; THE WEBVIEW TAKES ITS NEW SIZE BEFORE THE PAGE IS SHOWN, so WebKit
-        ;; paints the page once, at the size it is shown at.  The frame move
-        ;; laid out WS's windows, and a workspace whose gate hides the input
-        ;; gives the webview the input's space too; fitted only by the
-        ;; redisplay after the command, the size reached WebKit after the
-        ;; show, and the page painted at the old height, the Emacs window
-        ;; showing below it, then painted again at the new one some 50ms later
-        ;; (owner, 2026-10-16).  Nothing is painted that the switch would not
-        ;; paint: rapid presses show each page, and WebKit draws only the one
-        ;; shown at each frame.
-        (agent-repl--frontend-fit-webviews)
-        (let ((page (agent-repl-webhost-has-page-p ws)))
-          (when page (agent-repl-webhost-show ws))
-          (agent-repl--info ws "elisp.host.move-on-request ws={ws} decision=moved from={from} page={page} since-request-ms={since_request_ms} move-ms={move_ms} gcs={gcs} gc-ms={gc_ms}"
-                            :ws ws :from shown :page (if page "shown" "none")
-                            :since_request_ms (round (* 1000 (- (float-time) (cdr agent-repl-host-last-request))))
-                            :move_ms (round (* 1000 (- (float-time) started)))
-                            :gcs (- gcs-done gcs)
-                            :gc_ms (round (* 1000 (- gc-elapsed gc-seconds))))))))))
+        (if (not (agent-repl-roster-move-frame ws))
+            ;; The move site recorded the failure and rolled the selection back.
+            (agent-repl--info ws "elisp.host.move-on-request ws={ws} decision=unshowable from={from}"
+                              :ws ws :from shown)
+          (progn
+            ;; THE WEBVIEW TAKES ITS NEW SIZE BEFORE THE PAGE IS SHOWN, so WebKit
+            ;; paints the page once, at the size it is shown at.  The frame move
+            ;; laid out WS's windows, and a workspace whose gate hides the input
+            ;; gives the webview the input's space too; fitted only by the
+            ;; redisplay after the command, the size reached WebKit after the
+            ;; show, and the page painted at the old height, the Emacs window
+            ;; showing below it, then painted again at the new one some 50ms later
+            ;; (owner, 2026-10-16).  Nothing is painted that the switch would not
+            ;; paint: rapid presses show each page, and WebKit draws only the one
+            ;; shown at each frame.
+            (agent-repl--frontend-fit-webviews)
+            (let ((page (agent-repl-webhost-has-page-p ws)))
+              (when page (agent-repl-webhost-show ws))
+              (agent-repl--info ws "elisp.host.move-on-request ws={ws} decision=moved from={from} page={page} since-request-ms={since_request_ms} move-ms={move_ms} gcs={gcs} gc-ms={gc_ms}"
+				:ws ws :from shown :page (if page "shown" "none")
+				:since_request_ms (round (* 1000 (- (float-time) (cdr agent-repl-host-last-request))))
+				:move_ms (round (* 1000 (- (float-time) started)))
+				:gcs (- gcs-done gcs)
+				:gc_ms (round (* 1000 (- gc-elapsed gc-seconds))))))))))))
 
 (defun agent-repl-host--send-subject-verb (ws op rpc on-success on-not-sent &optional extra)
   "Send workspace WS\='s ref through the workspace-subject verb RPC.

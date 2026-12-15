@@ -185,6 +185,7 @@ whose calls are the observation."
            (agent-repl-host--confirming nil)
            (agent-repl-host-last-request nil)
            (agent-repl-roster--judged-current nil)
+           (agent-repl-roster--unshowable nil)
            (agent-repl-roster--pushed-at nil)
            (agent-repl-test-roster--landed nil)
            (agent-repl-test-roster--following-at-switch :unset)
@@ -4776,6 +4777,82 @@ a second switch, and lands in the destination's input window."
       (agent-repl-roster-move-frame "alpha")
       ;; Assert
       (should (equal (list switched-following landed) '(t "alpha"))))))
+
+;;;; ---- A selection the frame cannot show is rolled back ----
+
+(defmacro agent-repl-test-roster--unshowable (missing &rest body)
+  "Run BODY in the editor fixture on \"one\", the roster selecting \"two\".
+MISSING non-nil makes \"two\" a tab with no perspective behind it.  Each
+rollback is recorded into `rollbacks' as (SHOWN UNSHOWN-ID CAUSE), and each
+ERROR record into `errors'."
+  (declare (indent 1))
+  `(agent-repl-test-roster--with-editor
+     (let ((rollbacks nil)
+           (errors nil))
+       (setq agent-repl-test-roster--current-name "one")
+       (cl-letf (((symbol-function 'agent-repl--ws-system-available-p) (lambda () t))
+                 ((symbol-function 'agent-repl--ws-persp-exists-p)
+                  (lambda (ws) (not (and ,missing (equal ws "two")))))
+                 ((symbol-function 'agent-repl-host-ref)
+                  (lambda (ws) (agent-repl--ws-get ws :ref)))
+                 ((symbol-function 'agent-repl-host-roll-back-selection)
+                  (lambda (shown unshown cause)
+                    (push (list shown (plist-get unshown :id) cause) rollbacks)))
+                 ((symbol-function 'agent-repl--emit-error)
+                  (agent-repl-test--record-into errors)))
+         ,@body))))
+
+(ert-deftest agent-repl-test-roster-a-selection-with-no-perspective-is-rolled-back ()
+  "The roster selects a tab with no perspective: the frame stays, and the
+daemon's selection is rolled back onto the workspace the frame shows."
+  (agent-repl-test-roster--unshowable t
+    ;; Act
+    (agent-repl-roster-apply (agent-repl-test-roster--two-tabs "b"))
+    ;; Assert
+    (should-not agent-repl-test-roster--switched)
+    (should (equal rollbacks '(("one" "b" (:arm :no-perspective)))))))
+
+(ert-deftest agent-repl-test-roster-a-selection-whose-switch-signals-is-rolled-back ()
+  "A switch that signals rolls the selection back with the error's text."
+  (agent-repl-test-roster--unshowable nil
+    (cl-letf (((symbol-function 'agent-repl--ws-switch)
+               (lambda (&rest _) (error "two is not an available workspace"))))
+      ;; Act
+      (agent-repl-roster-apply (agent-repl-test-roster--two-tabs "b")))
+    ;; Assert
+    (should (equal rollbacks '(("one" "b" (:arm :switch-failed
+                                          :value (:error "two is not an available workspace"))))))))
+
+(ert-deftest agent-repl-test-roster-a-rolled-back-selection-is-recorded-once-with-both-ids ()
+  "The failure is one ERROR record naming both workspaces and both ids, and
+a later push still naming it adds no second record or rollback."
+  (agent-repl-test-roster--unshowable t
+    ;; Act
+    (agent-repl-roster-apply (agent-repl-test-roster--two-tabs "b"))
+    (agent-repl-roster-apply (agent-repl-test-roster--two-tabs "b"))
+    ;; Assert
+    (should (equal (seq-filter (lambda (line) (string-prefix-p "elisp.roster.selection-rolled-back" line)) errors)
+                   '("elisp.roster.selection-rolled-back: ws=two id=b shown=one shown-id=a cause=(:arm :no-perspective)")))
+    (should (= (length rollbacks) 1))))
+
+(ert-deftest agent-repl-test-roster-a-push-selecting-an-unshowable-workspace-still-applies-whole ()
+  "One bad row never drops the push: the update hook still sees the roster."
+  (agent-repl-test-roster--unshowable t
+    (let ((seen nil)
+          (roster (agent-repl-test-roster--two-tabs "b")))
+      (add-hook 'agent-repl-roster-update-functions (lambda (r) (setq seen r)))
+      ;; Act
+      (let ((order (agent-repl-roster-apply roster)))
+        ;; Assert
+        (should (equal order '("one" "two")))
+        (should (eq seen roster))))))
+
+(ert-deftest agent-repl-test-roster-move-frame-answers-whether-the-frame-moved ()
+  "The move answers t when the frame shows the workspace, nil when it rolled back."
+  (agent-repl-test-roster--unshowable t
+    ;; Act + Assert
+    (should (eq (agent-repl-roster-move-frame "one") t))
+    (should-not (agent-repl-roster-move-frame "two"))))
 
 ;;;; ---- An answered selection is never moved back by a roster from before it ----
 

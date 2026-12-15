@@ -202,6 +202,36 @@
                      (agent-repl-wire-error (cdr err))))
                  '("SelectWorkspaceRequest" switchStartedAtMs "not an integer"))))
 
+(ert-deftest agent-repl-test-wire-host-select-request-carries-a-no-perspective-rollback ()
+  "A rollback names the unshown workspace and the empty no-perspective cause."
+  (should (equal (agent-repl-test-wire-host--quiet
+                   (json-serialize
+                    (agent-repl-wire-encode-select-workspace-request
+                     '(:workspace (:id "ws-1" :dir "/w/one")
+                       :rollback (:unshown (:id "ws-2" :dir "/w/two") :cause (:arm :no-perspective))))))
+                 "{\"workspace\":{\"id\":\"ws-1\",\"dir\":\"/w/one\"},\"rollback\":{\"unshown\":{\"id\":\"ws-2\",\"dir\":\"/w/two\"},\"cause\":{\"noPerspective\":{}}}}")))
+
+(ert-deftest agent-repl-test-wire-host-select-request-carries-a-switch-failed-rollback ()
+  "A rollback whose switch signalled carries the error's text."
+  (should (equal (agent-repl-test-wire-host--quiet
+                   (json-serialize
+                    (agent-repl-wire-encode-select-workspace-request
+                     '(:workspace (:id "ws-1" :dir "/w/one")
+                       :rollback (:unshown (:id "ws-2" :dir "/w/two")
+                                  :cause (:arm :switch-failed :value (:error "boom")))))))
+                 "{\"workspace\":{\"id\":\"ws-1\",\"dir\":\"/w/one\"},\"rollback\":{\"unshown\":{\"id\":\"ws-2\",\"dir\":\"/w/two\"},\"cause\":{\"switchFailed\":{\"error\":\"boom\"}}}}")))
+
+(ert-deftest agent-repl-test-wire-host-select-request-refuses-an-unknown-rollback-cause ()
+  "A rollback cause the codec does not know errors before send."
+  (should (equal (agent-repl-test-wire-host--quiet
+                   (condition-case err
+                       (progn (agent-repl-wire-encode-select-workspace-request
+                               '(:workspace (:id "ws-1" :dir "/w/one")
+                                 :rollback (:unshown (:id "ws-2" :dir "/w/two") :cause (:arm :gone))))
+                              nil)
+                     (agent-repl-wire-error (cdr err))))
+                 '("SelectionRollbackCause" cause "unknown arm :gone"))))
+
 (ert-deftest agent-repl-test-wire-host-select-request-without-a-ref-is-refused ()
   "An incomplete request errors before send, never on the wire."
   (should (equal (agent-repl-test-wire-host--quiet

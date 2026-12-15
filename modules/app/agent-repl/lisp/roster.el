@@ -2208,6 +2208,9 @@ the decisions.  The FIRST judgment of an id is INFO, its repeats DEBUG.")
 (declare-function agent-repl-host-release-confirmed "host" (revision))
 (declare-function agent-repl-host-forget-confirming "host" (reason))
 (declare-function agent-repl-host-ref "host" (ws))
+(declare-function agent-repl-host-roll-back-selection "host" (shown unshown-ref cause))
+(declare-function agent-repl--ws-persp-exists-p "workspace" (ws))
+(declare-function agent-repl--ws-system-available-p "workspace" ())
 (declare-function agent-repl--maybe-autoselect-input "panels" (ws))
 
 (defvar agent-repl-host-last-request)
@@ -2354,8 +2357,25 @@ INFO with the push\='s timing.  Returns NAME."
                     :since_request_ms (agent-repl-roster--ms-since
                      (and (equal (car agent-repl-host-last-request) name)
                           (cdr agent-repl-host-last-request))))
-  (agent-repl-roster-move-frame name)
-  name)
+  (and (agent-repl-roster-move-frame name) name))
+
+(defvar agent-repl-roster--unshowable nil
+  "The last selection the frame could not show, as (NAME . SHOWN), or nil.
+Set by `agent-repl-roster-move-frame' when it rolls a selection back, and
+cleared by its next successful move, so a selection that cannot be shown
+and cannot be rolled back (the frame stands on no workspace) is reported
+once, not on every roster push that still names it.")
+
+(defun agent-repl-roster--unshowable-cause (name)
+  "Return why the frame cannot show workspace NAME, or nil when it can.
+`(:arm :no-perspective)' when the workspace system is up and NAME holds a
+tab with no perspective behind it: agent-repl kills a tab\='s perspective
+only in its own teardown, and refuses every other kill
+\(`agent-repl--ws-refuse-unasked-persp-kill'), so a missing one is a
+violated invariant, reported at its origin and never re-created here."
+  (and (agent-repl--ws-system-available-p)
+       (not (agent-repl--ws-persp-exists-p name))
+       (list :arm :no-perspective)))
 
 (defun agent-repl-roster-move-frame (name)
   "Move the frame to workspace NAME, landing in its input window.
@@ -2363,14 +2383,61 @@ The one way the frame moves to a selected workspace: the roster's follow
 \(`agent-repl-roster-apply-current') and Emacs's own switch request, which
 moves the frame at once rather than after the daemon's answer and push
 \(`agent-repl-host-request-switch').  Bound as a follow, so the activation
-is never counted as a second switch (`agent-repl-host--editor-switches')."
-  (let ((agent-repl-roster-following t))
-    (agent-repl--ws-switch name))
-  ;; LAND IN THE INPUT WINDOW AT ONCE, before the next redisplay, rather
-  ;; than only on the deferred switch pass: a frame redisplayed with the
-  ;; webview selected hands the page a focus event and a repaint from
-  ;; blank -- the flash keyboard switches showed and sidebar ones did not.
-  (agent-repl--maybe-autoselect-input name))
+is never counted as a second switch (`agent-repl-host--editor-switches').
+
+THE MOVE HAS EXACTLY TWO OUTCOMES, so the daemon's selection never settles
+on a workspace the frame does not show: the frame shows NAME and this
+answers t, or the frame cannot (`agent-repl-roster--unshowable-cause', or
+the switch signals) and the selection is rolled back onto the workspace
+the frame still shows (`agent-repl-roster--roll-back'), answering nil.
+The failure is handled here and not signalled, so the roster push that
+carried the selection still applies whole."
+  (let* ((shown (agent-repl--ws-current-name))
+         (cause (agent-repl-roster--unshowable-cause name)))
+    (cond
+     ((equal agent-repl-roster--unshowable (cons name shown))
+      (agent-repl--log name "elisp.roster.selection-still-unshowable: ws={ws} shown={shown}"
+                       :ws name :shown shown)
+      nil)
+     (t
+      (unless cause
+        (condition-case err
+            (let ((agent-repl-roster-following t))
+              (agent-repl--ws-switch name))
+          (error
+           (setq cause (list :arm :switch-failed
+                             :value (list :error (error-message-string err)))))))
+      (if cause
+          (progn
+            (agent-repl-roster--roll-back name shown cause)
+            nil)
+        (setq agent-repl-roster--unshowable nil)
+        ;; LAND IN THE INPUT WINDOW AT ONCE, before the next redisplay, rather
+        ;; than only on the deferred switch pass: a frame redisplayed with the
+        ;; webview selected hands the page a focus event and a repaint from
+        ;; blank -- the flash keyboard switches showed and sidebar ones did not.
+        (agent-repl--maybe-autoselect-input name)
+        t)))))
+
+(defun agent-repl-roster--roll-back (name shown cause)
+  "Report the frame could not show NAME for CAUSE, and roll the selection back to SHOWN.
+Recorded ONCE, at ERROR, with both workspaces and both ids
+\(`elisp.roster.selection-rolled-back'), and told in the echo area.  The
+selection goes back through `agent-repl-host-roll-back-selection'; when
+SHOWN is no workspace the daemon knows there is nothing to put it back on,
+which the record says (`shown-id=none').  Either way the pair is remembered
+\(`agent-repl-roster--unshowable'), so the pushes still naming NAME add
+nothing to the log."
+  (let* ((unshown-ref (agent-repl--ws-get name :ref))
+         (shown-ref (and shown (agent-repl-host-ref shown))))
+    (setq agent-repl-roster--unshowable (cons name shown))
+    (agent-repl--error name "elisp.roster.selection-rolled-back: ws={ws} id={id} shown={shown} shown-id={shown_id} cause={cause}"
+                       :ws name :id (or (plist-get unshown-ref :id) "none")
+                       :shown (or shown "none") :shown_id (or (plist-get shown-ref :id) "none")
+                       :cause (prin1-to-string cause))
+    (message "[agent-repl] Could not show %s, so the selection stays on %s" name (or shown "no workspace"))
+    (when (and shown-ref unshown-ref)
+      (agent-repl-host-roll-back-selection shown unshown-ref cause))))
 
 ;;;; ---- The finish edge --------------------------------------------------
 

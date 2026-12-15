@@ -1879,6 +1879,32 @@ selection with it."
       (should (eq (nth 1 call) agent-repl-test-host--live))
       (should (equal (plist-get (nth 2 call) :workspace) agent-repl-test-host--unheld-ref)))))
 
+(ert-deftest agent-repl-test-host-a-rollback-selects-the-shown-workspace-conditionally ()
+  "A rollback selects the shown workspace, keeps the history, and names the unshown one."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe-three)
+    ;; Act
+    (agent-repl-host-roll-back-selection "ws-1" (agent-repl-host-ref "ws-2") '(:arm :no-perspective))
+    ;; Assert
+    (let ((request (nth 2 (cl-find "SelectWorkspace" agent-repl-test-host--calls :key #'car :test #'equal))))
+      (should (equal (plist-get (plist-get request :workspace) :id) "ws-id-1"))
+      (should (plist-get request :keep-selection-history))
+      (should (equal (plist-get request :rollback)
+                     (list :unshown (agent-repl-host-ref "ws-2") :cause '(:arm :no-perspective)))))))
+
+(ert-deftest agent-repl-test-host-a-rollback-waits-behind-the-select-in-flight ()
+  "A rollback is one more select in the one queue, sent after the one in flight."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe-three)
+    (agent-repl-host-select "ws-2")
+    ;; Act
+    (agent-repl-host-roll-back-selection "ws-1" (agent-repl-host-ref "ws-2") '(:arm :no-perspective))
+    ;; Assert
+    (should (equal (agent-repl-test-host--selected-ids) '("ws-id-2")))
+    (should (plist-get (nth 5 agent-repl-host--select-queued) :unshown))))
+
 (ert-deftest agent-repl-test-host-an-unheld-selection-queues-behind-a-held-one ()
   "One queue orders every selection, held or not: an unheld one waits its turn."
   (agent-repl-test-host--with-harness
@@ -6060,6 +6086,21 @@ follow came some 50ms later (2026-10-15 switch-bench)."
       ;; that size (2026-10-16: the page painted at the old height first).
       (should (equal (reverse moved) '("ws-2" :fitted (:shown "ws-2"))))
       (should (equal (agent-repl-test-host--selected-ids) '("ws-id-2"))))))
+
+(ert-deftest agent-repl-test-host-a-switch-request-the-frame-cannot-show-shows-no-page ()
+  "A move the roster's move site could not make shows no page and fits nothing:
+the move site already rolled the selection back."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe-three)
+    (agent-repl-test-host--moving "ws-1" '("ws-1" "ws-2")
+      (cl-letf (((symbol-function 'agent-repl-roster-move-frame) (lambda (_ws) nil)))
+        ;; Act
+        (agent-repl-host-request-switch "ws-2" 'cycle)
+        ;; Assert
+        (should-not moved)
+        (should (agent-repl-test-host--logged-p
+                 :info "elisp.host.move-on-request ws=ws-2 decision=unshowable from=ws-1"))))))
 
 (ert-deftest agent-repl-test-host-a-switch-request-with-no-page-moves-the-frame-alone ()
   "A workspace whose page the host does not hold yet moves the frame; the

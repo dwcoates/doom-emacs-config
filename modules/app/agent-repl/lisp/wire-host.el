@@ -1341,12 +1341,13 @@ failure arm, since every failure is one dir\='s."
 (defun agent-repl-wire-encode-select-workspace-request (value)
   "Encode the SelectWorkspaceRequest plist VALUE.
 VALUE is `(:workspace REF :keep-selection-history BOOL
-:switch-started-at-ms MS :narrow-keys BOOL)'.  A true `keep_selection_history'
+:switch-started-at-ms MS :narrow-keys BOOL :rollback ROLLBACK)'.  A true `keep_selection_history'
 marks a step of the recency walk; false is proto3's default and is omitted.
 MS, the Unix-millisecond instant the user's switch began, is omitted when
 nil: a select no keystroke began carries none.  A true `:narrow-keys' (the
 select of a rail row's shift-click) sends `narrowKeys' as the empty
-`NarrowKeysToSelection'; nil omits it."
+`NarrowKeysToSelection'; nil omits it.  ROLLBACK, when set, is a
+`SelectionRollback' plist (`agent-repl-wire-encode-selection-rollback')."
   (agent-repl-wire--require-fields "SelectWorkspaceRequest" value '(:workspace))
   (let ((started (plist-get value :switch-started-at-ms)))
     (unless (or (null started) (integerp started))
@@ -1363,7 +1364,31 @@ select of a rail row's shift-click) sends `narrowKeys' as the empty
       (when started
         (list (cons 'switchStartedAtMs started)))
       (when (plist-get value :narrow-keys)
-        (list (cons 'narrowKeys (agent-repl-wire-encode-narrow-keys-to-selection nil))))))))
+        (list (cons 'narrowKeys (agent-repl-wire-encode-narrow-keys-to-selection nil))))
+      (when (plist-get value :rollback)
+        (list (cons 'rollback (agent-repl-wire-encode-selection-rollback
+                               (plist-get value :rollback)))))))))
+
+(defun agent-repl-wire-encode-selection-rollback (value)
+  "Encode the SelectionRollback plist VALUE, `(:unshown REF :cause CAUSE)'.
+CAUSE is `(:arm :no-perspective)' or `(:arm :switch-failed :value (:error
+TEXT))', the editor's reason it could not show the workspace REF names."
+  (agent-repl-wire--require-fields "SelectionRollback" value '(:unshown :cause))
+  (let* ((cause (plist-get value :cause))
+         (arm (pcase (plist-get cause :arm)
+                (:no-perspective (cons 'noPerspective (agent-repl-wire--encode-empty "SelectionRollbackNoPerspective" nil)))
+                (:switch-failed
+                 (let ((text (plist-get (plist-get cause :value) :error)))
+                   (unless (stringp text)
+                     (agent-repl-wire--fail "SelectionRollbackSwitchFailed" 'error "not a string"))
+                   (cons 'switchFailed (agent-repl-wire--encoded "SelectionRollbackSwitchFailed"
+                                                                 (list (cons 'error text))))))
+                (other (agent-repl-wire--fail "SelectionRollbackCause" 'cause
+                                              (format "unknown arm %S" other))))))
+    (agent-repl-wire--encoded
+     "SelectionRollback"
+     (list (cons 'unshown (agent-repl-wire-encode-workspace-ref (plist-get value :unshown)))
+           (cons 'cause (agent-repl-wire--encoded "SelectionRollbackCause" (list arm)))))))
 
 (defun agent-repl-wire-decode-select-workspace-success (value)
   "Decode VALUE as `SelectWorkspaceSuccess', `(:roster-revision N)'.
