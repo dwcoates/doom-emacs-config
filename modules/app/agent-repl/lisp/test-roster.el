@@ -5708,6 +5708,61 @@ handed to `:on-failure'."
                        '(nil ((1 "transport (:kind :refused)"))
                          ("elisp.roster.merged-page-failed: page=1 cause=transport (:kind :refused)"))))))))
 
+(ert-deftest agent-repl-test-roster-merged-pages-read-async-mixed-read-on-across-a-moved-set ()
+  "A mixed read keeps every page whatever set named it, and fails nothing."
+  (agent-repl-test-roster--with-editor
+    (agent-repl-test-roster--with-async-pages
+        (list (agent-repl-test-roster--merged-answer 3 '("m1") t)
+              (agent-repl-test-roster--merged-answer 4 '("m2") t)
+              (agent-repl-test-roster--merged-answer 5 '("m3")))
+      (let ((got nil) (failed nil) (errors nil) (infos nil))
+        (cl-letf (((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors))
+                  ((symbol-function 'agent-repl--emit-info) (agent-repl-test--record-into infos)))
+          ;; Act
+          (agent-repl-roster-merged-entries 'conn
+                                            (lambda (entries) (push entries got))
+                                            (lambda (data) (push data failed))
+                                            t))
+        ;; Assert: three pages, one answer, no failure, each move recorded at info.
+        (should (equal (list (mapcar #'agent-repl-test-roster--entry-ids got) failed errors
+                             (seq-filter (lambda (line) (string-prefix-p "elisp.roster.merged-set-moved-read-on" line))
+                                         (reverse infos)))
+                       '((("m1" "m2" "m3")) nil nil
+                         ("elisp.roster.merged-set-moved-read-on: page=1 from=3 to=4"
+                          "elisp.roster.merged-set-moved-read-on: page=2 from=4 to=5"))))))))
+
+(ert-deftest agent-repl-test-roster-merged-pages-read-async-mixed-hand-the-last-pages-token-on ()
+  "A mixed read records the walk under the token of the last page it read."
+  (agent-repl-test-roster--with-editor
+    (agent-repl-test-roster--with-async-pages
+        (list (agent-repl-test-roster--merged-answer 3 '("m1") t)
+              (agent-repl-test-roster--merged-answer 4 '("m2")))
+      (let ((logs nil))
+        (cl-letf (((symbol-function 'agent-repl--emit-log) (agent-repl-test--record-into logs)))
+          ;; Act
+          (agent-repl-roster-merged-entries 'conn #'ignore #'ignore t))
+        ;; Assert
+        (should (equal (seq-filter (lambda (line) (string-prefix-p "elisp.roster.merged-listed" line)) logs)
+                       '("elisp.roster.merged-listed: rows=2 entries=2 max-pages=nil revision=4")))))))
+
+(ert-deftest agent-repl-test-roster-merged-pages-read-async-mixed-still-surface-an-error-arm ()
+  "A mixed read tolerates a moved set, never a page the daemon could not answer."
+  (agent-repl-test-roster--with-editor
+    (agent-repl-test-roster--with-async-pages
+        (list (agent-repl-test-roster--merged-answer 3 '("m1") t)
+              '(:arm :error :value (:cause (:arm :not-ready :value nil))))
+      (let ((got nil) (failed nil) (errors nil))
+        (cl-letf (((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
+          ;; Act
+          (agent-repl-roster-merged-entries 'conn
+                                            (lambda (entries) (push entries got))
+                                            (lambda (data) (push data failed))
+                                            t))
+        ;; Assert
+        (should (equal (list got failed errors)
+                       '(nil ((1 "error-arm :not-ready"))
+                         ("elisp.roster.merged-page-failed: page=1 cause=error-arm :not-ready"))))))))
+
 ;;;; ---- Threads are workspaces off the bar ----
 
 (ert-deftest agent-repl-test-roster-reconcile-opens-a-thread-off-the-drawing ()

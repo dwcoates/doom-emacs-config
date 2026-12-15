@@ -910,9 +910,13 @@ mode-line segment is raised, and the interactive ensure is the retry."
   ;; reads is the line the log file carries.  A FAILURE is deliberately not
   ;; behind the minibuffer guard `agent-repl--phase-echo' applies to
   ;; progress: a build that did not happen is worth interrupting for.
+  ;; THE SLUG IS STATIC: a template whose leading word is the placeholder
+  ;; records the formatted detail as its operation (log-site.el, "the slug
+  ;; names what the record is about"), so every such failure was its own
+  ;; operation (2026-12-14: `agent-repl.the-daemon-is-crash-looping-...').
   (agent-repl--backend-phase
    '(:agent-repl-central "the resident daemon lifecycle spans workspaces")
-   "{detail}" :detail detail)
+   "build failure: {detail}" :detail detail)
   (agent-repl-daemon--refresh-segment))
 
 (defun agent-repl-daemon--report-launch-failure (detail)
@@ -924,10 +928,11 @@ verb afterwards failing on a nil connection."
   (setq agent-repl-daemon-launch-failure detail)
   (agent-repl--error '(:agent-repl-central "the resident daemon lifecycle spans workspaces") "elisp.daemon.launch-failed detail={detail}" :detail detail)
   ;; Same one-call rule as the build failure above, and loud for the same
-  ;; reason: a daemon that never launched is not progress chatter.
+  ;; reason: a daemon that never launched is not progress chatter. The slug
+  ;; is static for the reason the build failure's is.
   (agent-repl--backend-phase
    '(:agent-repl-central "the resident daemon lifecycle spans workspaces")
-   "{detail}" :detail detail)
+   "launch failure: {detail}" :detail detail)
   (agent-repl-daemon--refresh-segment))
 
 (defun agent-repl-daemon--clear-launch-failure ()

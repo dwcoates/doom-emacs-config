@@ -6796,15 +6796,16 @@ restores them afterwards."
 
 ;;; The merged workspaces' links: their directories are on the merged pages
 
-(defun agent-repl-test--merged-page (dirs &optional more)
+(defun agent-repl-test--merged-page (dirs &optional more token)
   "Return a decoded ListMergedWorkspaces success whose rows live in DIRS.
-MORE non-nil makes it a page with more after it."
+MORE non-nil makes it a page with more after it; TOKEN (default 3) is the
+merged set the page names."
   (let ((rows (list :rows (mapcar (lambda (dir)
                                     (list :row (list :workspace
                                                      (list :workspace (list :id dir :dir dir)))))
                                   dirs))))
     (list :arm :success
-          :value (list :revision '(:revision 3)
+          :value (list :revision (list :revision (or token 3))
                        :extent (if more
                                    (list :arm :more :value (list :rows rows :omitted 1))
                                  (list :arm :last :value (list :rows rows)))))))
@@ -6915,6 +6916,32 @@ Each is a response for `:on-response', or `(:failure D)' for `:on-failure'.
                              '(("elisp.roster.merged-page-failed: page=0 cause=error-arm :not-ready")
                                nil 2
                                ("elisp.core.merged-log-dirs-retry-next-push: token=3 failure=(0 \"error-arm :not-ready\")")))))))))))
+
+(ert-deftest agent-repl-test-merged-log-links-read-on-across-a-moved-set ()
+  "Pages naming two merged sets are all read, no ERROR is recorded, and the
+set read stands as read, so the push naming the moved set reads again."
+  (agent-repl-test--with-clean-state
+    (let ((agent-repl--dangling-log-links-checked (make-hash-table :test #'equal))
+          (agent-repl--merged-log-links-token nil)
+          (agent-repl-roster--stream-conn 'conn)
+          (errors nil)
+          (got nil))
+      (agent-repl-test--with-roster-dirs nil
+        (agent-repl-test--with-merged-pages
+            (list (agent-repl-test--merged-page '("/m/1") t 3)
+                  (agent-repl-test--merged-page '("/m/2") nil 4)
+                  (agent-repl-test--merged-page '("/m/2") nil 4))
+          (cl-letf (((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors))
+                    ((symbol-function 'agent-repl--retire-dangling-emacs-log-links-in)
+                     (lambda (dirs) (push dirs got))))
+            ;; Act: the walk started under set 3 reads page 1 from set 4.
+            (agent-repl--retire-dangling-emacs-log-links (agent-repl-test--merged-roster 3))
+            (let ((token-after agent-repl--merged-log-links-token))
+              ;; The push naming set 4 reads the pages again.
+              (agent-repl--retire-dangling-emacs-log-links (agent-repl-test--merged-roster 4))
+              ;; Assert
+              (should (equal (list errors token-after asked (reverse got))
+                             '(nil 3 3 (nil ("/m/1" "/m/2") nil ("/m/2"))))))))))))
 
 (ert-deftest agent-repl-test-merged-log-links-ask-nothing-without-a-roster-connection ()
   "With no connection under the roster nothing is asked, and the next push asks."

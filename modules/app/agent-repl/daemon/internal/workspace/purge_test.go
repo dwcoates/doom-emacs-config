@@ -552,7 +552,7 @@ func TestPurgerRecordsEachFailureOnceAndSkipsItAfter(t *testing.T) {
 	log := dlog.NewTestLogger()
 	next := finishedAt.Add(time.Hour)
 	pass := &scriptedPass{pass: PurgePass{Next: next}, failures: []PurgeFailure{{Workspace: "w1", Err: errFake}}}
-	p := NewPurger(pass.run, func() time.Time { return finishedAt }, log)
+	p := NewPurger(pass.run, closedLatch(), func() time.Time { return finishedAt }, log)
 
 	// Act
 	first := p.once(context.Background())
@@ -581,7 +581,7 @@ func TestPurgerRecordsWhatItPurged(t *testing.T) {
 	// Arrange
 	log := dlog.NewTestLogger()
 	pass := &scriptedPass{pass: PurgePass{Purged: []ids.WorkspaceID{"w1", "w2"}}}
-	p := NewPurger(pass.run, func() time.Time { return finishedAt }, log)
+	p := NewPurger(pass.run, closedLatch(), func() time.Time { return finishedAt }, log)
 
 	// Act
 	next := p.once(context.Background())
@@ -600,7 +600,7 @@ func TestPurgerAnswersNoNextWhenItsPassFails(t *testing.T) {
 	// Arrange
 	log := dlog.NewTestLogger()
 	pass := &scriptedPass{pass: PurgePass{Next: finishedAt}, err: errFake}
-	p := NewPurger(pass.run, func() time.Time { return finishedAt }, log)
+	p := NewPurger(pass.run, closedLatch(), func() time.Time { return finishedAt }, log)
 
 	// Act
 	next := p.once(context.Background())
@@ -611,9 +611,101 @@ func TestPurgerAnswersNoNextWhenItsPassFails(t *testing.T) {
 	}
 }
 
+// closedLatch is a promotion latch already closed: a handle writing from the
+// start.
+func closedLatch() <-chan struct{} {
+	latch := make(chan struct{})
+	close(latch)
+	return latch
+}
+
+// latchedPass records each pass on ran, so a test observes a pass without
+// a sleep.
+type latchedPass struct {
+	ran chan struct{}
+}
+
+func (l *latchedPass) run(context.Context, time.Time, func(ids.WorkspaceID) bool) (PurgePass, []PurgeFailure, error) {
+	l.ran <- struct{}{}
+	return PurgePass{}, nil, nil
+}
+
+func TestThePurgerPassesOnlyOnceTheHandleWrites(t *testing.T) {
+	// Arrange: a joining successor's handle, promoted later.
+	log := dlog.NewTestLogger()
+	latch := make(chan struct{})
+	pass := &latchedPass{ran: make(chan struct{})}
+	p := NewPurger(pass.run, latch, time.Now, log)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		p.Run(ctx)
+	}()
+
+	// Act: promote the handle, then stop the purger.
+	close(latch)
+	<-pass.ran
+	cancel()
+	<-done
+
+	// Assert: the pass ran, and ran once.
+	select {
+	case <-pass.ran:
+		t.Fatal("a second pass ran")
+	default:
+	}
+}
+
+func TestThePurgerStoppedBeforeTheHandleWritesPurgesNothing(t *testing.T) {
+	// Arrange: a latch that never closes.
+	log := dlog.NewTestLogger()
+	pass := &latchedPass{ran: make(chan struct{}, 1)}
+	p := NewPurger(pass.run, make(chan struct{}), time.Now, log)
+	ctx, cancel := context.WithCancel(context.Background())
+
+	// Act
+	cancel()
+	p.Run(ctx)
+
+	// Assert: no pass ran, and the wait was recorded.
+	select {
+	case <-pass.ran:
+		t.Fatal("a pass ran against a read-only handle")
+	default:
+	}
+	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opPurge, Message: "the purger waits for this daemon's state handle to write; a joining successor purges nothing"}); !ok {
+		t.Fatalf("records = %+v, want the wait recorded", log.Records())
+	}
+}
+
+func TestAHandleWritingFromTheStartRecordsNoWait(t *testing.T) {
+	// Arrange
+	log := dlog.NewTestLogger()
+	pass := &latchedPass{ran: make(chan struct{}, 1)}
+	p := NewPurger(pass.run, closedLatch(), time.Now, log)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		p.Run(ctx)
+	}()
+
+	// Act
+	<-pass.ran
+	cancel()
+	<-done
+
+	// Assert
+	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opPurge, Message: "the purger waits for this daemon's state handle to write; a joining successor purges nothing"}); ok {
+		t.Fatalf("records = %+v, want no wait recorded for a handle writing from the start", log.Records())
+	}
+}
+
 func TestAFinishWakesThePurger(t *testing.T) {
 	// Arrange
-	p := NewPurger((&scriptedPass{}).run, time.Now, dlog.NewTestLogger())
+	p := NewPurger((&scriptedPass{}).run, closedLatch(), time.Now, dlog.NewTestLogger())
 
 	// Act
 	p.Finished(wsm.Workspace{ID: "w1"}, wsm.OutcomeDelivered)

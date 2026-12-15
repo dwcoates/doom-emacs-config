@@ -2759,14 +2759,16 @@ free, and the stale address it left behind is what the boot overwrites."
                        "agent-repl: connecting to the daemon…"))))))
 
 (ert-deftest agent-repl-test-daemon-a-build-failure-echoes-through-the-log-function ()
-  "A failure the user must act on reaches the echo area as a LOGGED line."
+  "A failure the user must act on reaches the echo area as a LOGGED line.
+The line leads with a static word (`build failure:'), which is what gives
+the record one operation instead of its formatted detail."
   (agent-repl-test-daemon--with-harness
     (agent-repl-test-daemon--capturing-echoes
       ;; Act
       (agent-repl-daemon--report-build-failure "build failed (exit 2)")
       ;; Assert
       (should (equal agent-repl-test-daemon--echoes
-                     '("agent-repl: build failed (exit 2)"))))))
+                     '("agent-repl: build failure: build failed (exit 2)"))))))
 
 (ert-deftest agent-repl-test-daemon-a-launch-failure-echoes-through-the-log-function ()
   "Same one-call rule for the daemon that never launched at all."
@@ -2776,7 +2778,7 @@ free, and the stale address it left behind is what the boot overwrites."
       (agent-repl-daemon--report-launch-failure "the daemon needs a state root")
       ;; Assert
       (should (equal agent-repl-test-daemon--echoes
-                     '("agent-repl: the daemon needs a state root"))))))
+                     '("agent-repl: launch failure: the daemon needs a state root"))))))
 
 (ert-deftest agent-repl-test-daemon-a-failure-echoes-even-while-the-minibuffer-is-busy ()
   "The guard covers PROGRESS, never a failure: this one is worth interrupting."
@@ -2787,7 +2789,7 @@ free, and the stale address it left behind is what the boot overwrites."
         (agent-repl-daemon--report-launch-failure "no state root"))
       ;; Assert
       (should (equal agent-repl-test-daemon--echoes
-                     '("agent-repl: no state root"))))))
+                     '("agent-repl: launch failure: no state root"))))))
 
 ;;;; ---- The open-progress feed moves the segment, never a line ----
 
@@ -3121,6 +3123,40 @@ On 2026-11-18 a match on the address alone deleted the successor's file."
               (should (equal agent-repl-daemon-launch-failure
                              "the daemon is crash-looping: 3 starts in 120 seconds; it last died of: panic: topbar: never bound"))))
         (delete-file stdio)))))
+
+(defun agent-repl-test-daemon--phase-operation (report detail)
+  "Return the operation the echo REPORT records for DETAIL.
+REPORT is a failure reporter taking DETAIL; the operation is the one its
+`agent-repl--backend-phase' record carries."
+  (let ((operation nil))
+    (cl-letf (((symbol-function 'agent-repl--emit-backend-phase)
+               (lambda (_ws site &rest values)
+                 (setq operation (agent-repl-log-site-record-operation site values))))
+              ((symbol-function 'agent-repl-daemon--refresh-segment) #'ignore))
+      (funcall report detail))
+    operation))
+
+(ert-deftest agent-repl-test-daemon-a-launch-failure-echo-records-one-static-operation ()
+  "Two launch failures with different details record the same operation."
+  (agent-repl-test-daemon--with-harness
+    (let ((agent-repl-daemon-launch-failure nil))
+      (should (equal (list (agent-repl-test-daemon--phase-operation
+                            #'agent-repl-daemon--report-launch-failure
+                            "the daemon is crash-looping: 3 starts in 120 seconds")
+                           (agent-repl-test-daemon--phase-operation
+                            #'agent-repl-daemon--report-launch-failure
+                            "the daemon needs a state root"))
+                     '("agent-repl.launch-failure-s" "agent-repl.launch-failure-s"))))))
+
+(ert-deftest agent-repl-test-daemon-a-build-failure-echo-records-one-static-operation ()
+  "Two build failures with different details record the same operation."
+  (agent-repl-test-daemon--with-harness
+    (let ((agent-repl-daemon-build-failure nil))
+      (should (equal (list (agent-repl-test-daemon--phase-operation
+                            #'agent-repl-daemon--report-build-failure "go build: exit 2")
+                           (agent-repl-test-daemon--phase-operation
+                            #'agent-repl-daemon--report-build-failure "npm ci failed"))
+                     '("agent-repl.build-failure-s" "agent-repl.build-failure-s"))))))
 
 (ert-deftest agent-repl-test-daemon-a-crash-loop-with-no-panic-says-so ()
   "A log that holds no panic is said, never left blank."
