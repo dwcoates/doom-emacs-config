@@ -2773,6 +2773,16 @@ not been late (`docs/investigations/2026-09-27-feed-row-order-plan.md`).
   sessionwatcher) plus its sub-index among that entry's rows, so a restarted
   daemon mints the identical key. A row the daemon makes itself, or one from
   an entry whose serving side stated no place, follows the row before it.
+- A follow count lives in one daemon's memory, so only rows EVERY daemon
+  draws at the same key follow a base another daemon may number
+  (`placement.persists`): a replay's rows, a turn's ending drawn from its
+  recorded close, and a durable row, whose key a new daemon restores and
+  reserves. Any other row a live daemon makes outside an entry (a mirrored
+  prompt, a panel, a notice, an unplaced entry's row) is keyed at a moment of
+  its own (`ownMoment`, `how: own_moment`, `daemon.feed.row_keyed_at_moment`
+  at INFO), and later such rows follow that moment. Two daemons across a
+  handover therefore never mint one key for two rows (2026-12-14: a mirrored
+  prompt and the successor's orphaned ending shared a first follower).
 - The delivery bound (`boundHides`) and a reader's page walk are judged by
   key, so a late row older than a reader's loaded page reaches it in place on
   the next page.

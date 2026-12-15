@@ -63,6 +63,10 @@ type joiningPrompt struct {
 	said   *conversationv1.UserSaid
 	origin conversationv1.PromptOrigin
 	sentBy *ids.WorkspaceID
+	// unread marks a join restored from the session's facts whose prompt
+	// could not be read back (joinrestore.go): its fold and end are a join's,
+	// but it has no words to resubmit.
+	unread bool
 }
 
 // joining answers the oldest prompt of the held line waiting to join the
@@ -245,6 +249,14 @@ const (
 	joinSendRefused
 )
 
+// ErrNoTurnToJoin is the SHIM's own refusal of a prompt sent to join the
+// running turn because no turn is open there to join
+// (StartTurnFailure.no_turn_to_join): the running turn already left the shim
+// and its terminal is on its way. The sender's typed refusal answers errors.Is
+// against it, and the prompt is held for the running turn's end exactly as
+// under ErrAskOpen.
+var ErrNoTurnToJoin = errors.New("promptqueue: the shim holds no turn to join")
+
 // sendJoinLocked sends SUB to join RUNNING: the ONE send every join makes, a
 // held prompt's (joinLocked) and a prompt delivered on arrival's
 // (joinArrivalLocked), which then settle the outcome as each path's own. The
@@ -287,6 +299,13 @@ func (q *queue) sendJoinLocked(ctx context.Context, d *delivery, sub Submission,
 		q.retractAccepted(sub.WS, sub.Turn)
 		switch {
 		case errors.Is(err, ErrAskOpen):
+			return joinSendAskOpen, err
+		case errors.Is(err, ErrNoTurnToJoin):
+			// THE SHIM'S VIEW IS AHEAD OF THE QUEUE'S: the running turn left
+			// the shim, and its terminal is on its way here. The prompt is
+			// held for that turn's end and delivered as the next turn, exactly
+			// as a prompt an ask kept out is.
+			log.Info(opJoin, "the shim holds no turn for the prompt to join; it is held for the running turn's end, as a prompt an ask keeps out is", dlog.Context{"running_turn": string(running), "cause": err.Error()})
 			return joinSendAskOpen, err
 		case errors.Is(err, ErrPromptRecorded):
 			return joinSendRecorded, err
@@ -342,13 +361,17 @@ func (c joinCause) String() string {
 
 // joinBlocked answers why HELD cannot join RUNNING now, if something keeps
 // it: the running turn ended before the prompt was sent (it then waits for the
-// pop, in order), another prompt already joins it (for a judged join alone: a
+// pop, in order), its kill is confirmed and it is stopping (stopping.go),
+// another prompt already joins it (for a judged join alone: a
 // flush sends every prompt beside the rest), the workspace drains for a
 // bounce, or an edit withholds the prompt. A shim call in flight is not among
 // them: it defers the join to its settle (joinLocked).
 func (q *queue) joinBlocked(ws ids.WorkspaceID, held wsm.HeldPrompt, running ids.TurnID, cause joinCause) (string, bool) {
 	if !q.isRunning(ws, running) {
 		return "the turn it was to join ended before it was sent, so it waits its turn", true
+	}
+	if q.isStopping(ws, running) {
+		return stoppingReason, true
 	}
 	if other, ok := q.joining(ws); ok && cause == joinJudged {
 		return "another prompt (" + string(other.turn) + ") is already joining the running turn, so this one waits for it to end", true
@@ -583,6 +606,12 @@ func (state *wsState) takeFoldedLocked(turn ids.TurnID) []joiningPrompt {
 // Submit counted it when it first arrived.
 func (q *queue) resubmitFolded(ws ids.WorkspaceID, failed ids.TurnID, folded []joiningPrompt, log dlog.Logger) {
 	for _, prompt := range folded {
+		if prompt.unread {
+			log.Error(opJoin, "a prompt folded into a turn that failed was restored without its words, so it cannot be resubmitted and stays unanswered", dlog.Context{
+				"failed_turn": string(failed), "folded_turn": string(prompt.turn),
+			})
+			continue
+		}
 		again := wsm.NewTurnID()
 		fields := dlog.Context{"failed_turn": string(failed), "folded_turn": string(prompt.turn), "resubmitted_turn": string(again)}
 		// THE MOVE IS RECORDED BEFORE THE NEW TURN IS SUBMITTED, so what

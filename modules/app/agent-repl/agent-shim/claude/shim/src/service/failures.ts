@@ -633,7 +633,10 @@ type StartTurnKind =
   | { readonly kind: "askOpen" }
   // The vendor's transcript already holds the turn's prompt, so it is never
   // pushed again (shim.v1.StartTurnFailure.prompt_recorded).
-  | { readonly kind: "promptRecorded" };
+  | { readonly kind: "promptRecorded" }
+  // A `join_running_turn` start with no turn open for it to join
+  // (shim.v1.StartTurnFailure.no_turn_to_join).
+  | { readonly kind: "noTurnToJoin" };
 
 /** The base constructor for `shim.v1.StartTurnFailure`. */
 export function startTurnFailure(cause: StartTurnKind, detail: string): shimv1.StartTurnFailure {
@@ -653,7 +656,9 @@ export function startTurnFailure(cause: StartTurnKind, detail: string): shimv1.S
               ? { case: "askOpen", value: create(shimv1.StartTurnAskOpenSchema, {}) }
               : cause.kind === "promptRecorded"
                 ? { case: "promptRecorded", value: create(shimv1.StartTurnPromptRecordedSchema, {}) }
-                : { case: "queryDead", value: create(shimv1.StartTurnQueryDeadSchema, {}) },
+                : cause.kind === "noTurnToJoin"
+                  ? { case: "noTurnToJoin", value: create(shimv1.StartTurnNoTurnToJoinSchema, {}) }
+                  : { case: "queryDead", value: create(shimv1.StartTurnQueryDeadSchema, {}) },
   });
 }
 

@@ -47,6 +47,7 @@ func (nop) OnLiveWorkChanged(ids.WorkspaceID, sessionwatcher.LiveWorkSet)       
 func (nop) OnTurnEnded(ids.WorkspaceID, ids.TurnID, sessionwatcher.TurnClose)                   {}
 func (nop) OnTurnAdopted(ids.WorkspaceID, sessionwatcher.AdoptedTurn)                           {}
 func (nop) OnTurnsEndedUnobserved(ids.WorkspaceID, []ids.TurnID)                                {}
+func (nop) OnJoiningRestored(ids.WorkspaceID, ids.TurnID, ids.TurnID)                           {}
 func (nop) OnQueryDied(ids.WorkspaceID)                                                         {}
 func (nop) OnSkillsChanged(ids.WorkspaceID, []string)                                           {}
 func (nop) OnVendorSessionID(ids.WorkspaceID, string)                                           {}

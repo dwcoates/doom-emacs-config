@@ -225,6 +225,14 @@ export interface SessionContext {
    */
   noteStopCommand(turn: conversationv1.TurnId, command: conversationv1.AgentInterruptedByUser | undefined): void;
   /**
+   * Start THE ONE BOUNDED WAIT for the vendor's result of the stop just issued
+   * on `turn`, which has left its slot: if the vendor never answers within the
+   * bound, the session writes the stopped turn's interrupted terminal itself
+   * and lets whatever waited behind it go on (engine/session.ts
+   * `armStopBound`). Nothing is armed when that result already came.
+   */
+  stopIssued(turn: OpenTurn): void;
+  /**
    * Register an open `WatchAgent` tail so the teardown can conclude it.
    *
    * A standing tail must not be CUT at the exit: the consumer is waiting on it
@@ -676,6 +684,24 @@ export class TurnEngine {
         `turn ${open.id.value} is already in flight; the daemon holds the queue and the shim never does`,
       );
     }
+    // A JOIN WITH NO TURN TO JOIN IS REFUSED, never run as a plain start. The
+    // daemon sends a join only while it holds a turn in flight, so none open
+    // here means that turn's terminal is on its way to it (a stopped turn the
+    // shim concluded, engine/session.ts). Started, the prompt would run and end
+    // while the daemon still held the turn it joined in flight, with nothing
+    // left to end that turn (container-sidebar-overhaul, 2026-12-14). Refused,
+    // the daemon holds it for that turn's end and delivers it as the next turn.
+    // A turn the vendor started runs beside a start, as ever.
+    if (request.joinRunningTurn && this.session.adoptedTurn() === undefined) {
+      LOGGER.info(
+        { turn_id: requested, open_turn: "none" },
+        "refused a StartTurn sent to join the running turn: no turn is open to join; the daemon holds it for that turn's end",
+      );
+      return startTurnRefused(
+        { kind: "noTurnToJoin" },
+        `turn ${requested} was sent to join the running turn, but no turn is open to join; it is never run as a plain start`,
+      );
+    }
     if (this.session.query() === undefined) {
       return startTurnRefused({ kind: "queryDead" }, "the vendor query is dead; nothing can accept a prompt");
     }
@@ -883,7 +909,7 @@ export class TurnEngine {
       { turn_id: turn, budget_ms: budgetMs, shim_turn: behind },
       "a StartTurn arrived while the shim's own turn runs; it waits for that turn to end, then opens its turn",
     );
-    if (holder?.keepalive === true) await this.interruptKeepalive(holder, turn);
+    if (holder?.keepalive) await this.interruptKeepalive(holder, turn);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let onAbort: (() => void) | undefined;
     const expired = new Promise<KeepaliveWait>((resolve) => {
@@ -1273,7 +1299,8 @@ export class TurnEngine {
    * Interrupt `open` and stop `spawned`: THE ONE STOP of an open turn, shared by
    * KillTurn (forced or not) and RollBackSession, so a rollback interrupts a
    * turn exactly as an unforced kill does and the daemon sees the same
-   * interrupted terminal on WatchAgent.
+   * interrupted terminal on WatchAgent. Every such stop then waits a bounded
+   * time for the vendor's stop result ({@link SessionContext.stopIssued}).
    */
   private async interrupt(
     open: OpenTurn,
@@ -1291,6 +1318,7 @@ export class TurnEngine {
     }
     await this.stopWork(spawned);
     this.session.releaseTurn(open);
+    this.session.stopIssued(open);
   }
 
   /**

@@ -230,6 +230,10 @@ type watcher struct {
 	// yet handed to the lifecycle sink; flushTurnEnds hands them over with
 	// the turn ends.
 	pendingUnobserved []ids.TurnID
+	// pendingJoinsRestored are the joins the facts restored, in the order
+	// they list them, not yet handed to the lifecycle sink; flushTurnEnds
+	// hands them over FIRST.
+	pendingJoinsRestored []restoredJoin
 	// pendingQueryDeath is a query death routed under mu and not yet handed
 	// to the lifecycle sink, which flushTurnEnds tells off the lock AFTER the
 	// turn ends the death closed.
@@ -286,6 +290,12 @@ type watcher struct {
 	// dispatching tracks the OFF-LOCK sink dispatch (flushTurnEnds), so Close
 	// can join it. It is a WaitGroup rather than a sleep.
 	dispatching sync.WaitGroup
+	// restoreOrder is held by the flush handing over restored joins from the
+	// moment it takes them under mu until the sink has every one; a flush
+	// handing over a turn end or an adoption waits on it first, so a fold
+	// recorded after a restore is never told ahead of it by a concurrent
+	// flush. It is taken under mu and never waits on mu.
+	restoreOrder sync.Mutex
 	// opens tracks every watch open in flight (see openTicket), so Close can
 	// join them once it has cancelled them. An open is only ever minted under
 	// mu on a fleet that is not closed, and Close marks the fleet closed under
@@ -2571,7 +2581,9 @@ func (w *watcher) restoreWaitingLocked(ahead ids.TurnID, waiting []*conversation
 // leaves by its fold (foldJoinLocked) or by standing in flight once `ahead`
 // ends (standNextWaitingLocked). Each join's send reached the shim, so it is
 // accepted. The facts are taken up once per watcher, before any turn of its
-// own is sent to join, so no join they name is already held here.
+// own is sent to join, so no join they name is already held here. Each is
+// handed to the lifecycle sink too (OnJoiningRestored), ahead of any turn
+// end, so the queue holds the join before its fold or end reaches it.
 //
 // A re-attaching daemon told only of the turn in flight closed a waiting join
 // as ended unobserved, then met its fold as a turn it was not holding
@@ -2590,6 +2602,7 @@ func (w *watcher) restoreJoiningLocked(ahead ids.TurnID, joining []*conversation
 		}
 		w.waiting = append(w.waiting, waitingTurn{turn: turn, accepted: true, joined: true})
 		w.knownTurns[turn] = struct{}{}
+		w.pendingJoinsRestored = append(w.pendingJoinsRestored, restoredJoin{turn: turn, into: ahead})
 		w.log.Info("daemon.sessionwatcher.turn_joining_restored", "the session's facts name a turn sent to join the turn in flight; it waits as that join", fields)
 	}
 }
@@ -2680,6 +2693,13 @@ func (w *watcher) runShell(gen uint64, s *shellWatch, stream shimclient.Stream[*
 	}
 }
 
+// restoredJoin is one join the facts restored, waiting to be handed to the
+// lifecycle sink: TURN was sent to join INTO.
+type restoredJoin struct {
+	turn ids.TurnID
+	into ids.TurnID
+}
+
 // endedTurn is one turn end waiting to be handed to the lifecycle sink.
 type endedTurn struct {
 	turn ids.TurnID
@@ -2690,6 +2710,11 @@ type endedTurn struct {
 // the lock. Every site that routes under mu calls it right after unlocking.
 func (w *watcher) flushTurnEnds() {
 	w.mu.Lock()
+	restored := w.pendingJoinsRestored
+	w.pendingJoinsRestored = nil
+	if len(restored) > 0 {
+		w.restoreOrder.Lock()
+	}
 	adopted := w.pendingAdoptions
 	w.pendingAdoptions = nil
 	pending := w.pendingTurnEnds
@@ -2704,7 +2729,7 @@ func (w *watcher) flushTurnEnds() {
 	w.pendingVendorSessionID = ""
 	freshVendorSessionID := w.pendingFreshVendorSessionID
 	w.pendingFreshVendorSessionID = ""
-	if len(adopted) > 0 || len(pending) > 0 || len(unobserved) > 0 || died || skills != nil || vendorSessionID != "" {
+	if len(restored) > 0 || len(adopted) > 0 || len(pending) > 0 || len(unobserved) > 0 || died || skills != nil || vendorSessionID != "" {
 		// THE DISPATCH IS JOINABLE. It is the one sink call this watcher makes
 		// off its own mutex, and the sinks it drives read the state client --
 		// so Close, which the daemon runs BEFORE closing that client, waits on
@@ -2714,6 +2739,17 @@ func (w *watcher) flushTurnEnds() {
 		defer w.dispatching.Done()
 	}
 	w.mu.Unlock()
+	// THE RESTORED JOINS GO FIRST, so the queue holds each before the fold or
+	// end that closes it; a flush that took none waits out one handing them
+	// over before it tells a turn end or an adoption.
+	if len(restored) > 0 {
+		for _, join := range restored {
+			w.sinks.Lifecycle.OnJoiningRestored(w.ws, join.turn, join.into)
+		}
+		w.restoreOrder.Unlock()
+	} else if len(adopted) > 0 || len(pending) > 0 {
+		w.awaitRestoreHandedOver()
+	}
 	if vendorSessionID != "" {
 		w.sinks.Lifecycle.OnVendorSessionID(w.ws, vendorSessionID)
 		// Only the id still in force is announced: a re-announced start that
@@ -2741,6 +2777,13 @@ func (w *watcher) flushTurnEnds() {
 	if skills != nil {
 		w.sinks.Lifecycle.OnSkillsChanged(w.ws, skills)
 	}
+}
+
+// awaitRestoreHandedOver returns once no flush is handing restored joins to
+// the lifecycle sink: the lock is taken only to wait for the one holding it.
+func (w *watcher) awaitRestoreHandedOver() {
+	w.restoreOrder.Lock()
+	defer w.restoreOrder.Unlock()
 }
 
 // flushTurnEndsAsync hands the recorded turn ends to the lifecycle sink on a

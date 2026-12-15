@@ -411,6 +411,8 @@ func startTurnArm(failure *shimv1.StartTurnFailure) string {
 		return ArmShimAskOpen
 	case failure.GetPromptRecorded() != nil:
 		return ArmShimPromptRecorded
+	case failure.GetNoTurnToJoin() != nil:
+		return ArmShimNoTurnToJoin
 	default:
 		return ArmShimUnspecified
 	}

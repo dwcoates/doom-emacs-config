@@ -658,7 +658,8 @@ func (s *server) openTurn(turn *conversationv1.TurnId) {
 }
 
 // joinTurn records a join_running_turn start while a turn runs, and reports
-// whether it did; with no turn running the start opens its turn as any does.
+// whether it did; with no turn running StartTurn refuses the join
+// (noTurnToJoin), and an ordinary start opens its turn.
 func (s *server) joinTurn(req *shimv1.StartTurnRequest) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -667,6 +668,16 @@ func (s *server) joinTurn(req *shimv1.StartTurnRequest) bool {
 	}
 	s.joiningTurns = append(s.joiningTurns, req.GetTurn())
 	return true
+}
+
+// noTurnToJoin reports whether REQ is a join_running_turn start with no turn
+// running for it to join, which the real shim refuses as no_turn_to_join
+// rather than run as a plain start: neither a turn in flight nor a turn the
+// vendor started.
+func (s *server) noTurnToJoin(req *shimv1.StartTurnRequest) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return req.GetJoinRunningTurn() && s.turnInFlight == nil && s.adoptedTurn == nil
 }
 
 // foldTurn ends the join a folded prompt row pushed to the main agent names.
@@ -1036,6 +1047,14 @@ func (s *server) StartTurn(ctx context.Context, req *connect.Request[shimv1.Star
 			s.openTurn(req.Msg.GetTurn())
 		}
 		return resp, err
+	}
+	if s.noTurnToJoin(req.Msg) {
+		return connect.NewResponse(&shimv1.StartTurnResponse{
+			Result: &shimv1.StartTurnResponse_Failure{Failure: &shimv1.StartTurnFailure{
+				Detail: "fakeshim: no turn is open to join",
+				Kind:   &shimv1.StartTurnFailure_NoTurnToJoin{NoTurnToJoin: &shimv1.StartTurnNoTurnToJoin{}},
+			}},
+		}), nil
 	}
 	if !s.joinTurn(req.Msg) {
 		s.openTurn(req.Msg.GetTurn())

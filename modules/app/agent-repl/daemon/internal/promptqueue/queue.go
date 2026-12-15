@@ -161,6 +161,11 @@ type wsState struct {
 	// pop) reads it. Guarded by q.mu; set by runContextCut, retired by the
 	// turn's end or a refused start.
 	cut *runningCut
+	// stopping is the running turn whose kill the shim confirmed
+	// (OnTurnStopping, stopping.go), "" when none is: no prompt is judged
+	// against it, joins it, or interrupts it. Guarded by q.mu; cleared by the
+	// turn-close door when that turn closes.
+	stopping ids.TurnID
 	// tried is the held prompt a try-now delivered (trynow.go), as it stood
 	// on the hold, until its turn ends: a turn the vendor then fails with a
 	// block puts it back on the hold in its place (reholdFailedTry). Guarded

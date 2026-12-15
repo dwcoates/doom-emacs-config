@@ -46,6 +46,20 @@ import (
 //     restated from the entry in force, never a restatement of another row),
 //     and the feed's newest row of its class otherwise; with no such row, a
 //     live one follows the moment it was made (orderNowBase).
+//   - A ROW ONLY THIS DAEMON DRAWS AT ITS KEY — a live row it makes outside any
+//     entry that no other daemon draws again where this one did (a prompt
+//     mirrored ahead of its entry, a panel, a notice) — never follows a row
+//     whose followers another daemon numbers: it is keyed at a moment of its
+//     own (ownMoment), and a later such row follows that moment. A follow
+//     count lives in one process's memory, so two daemons numbering the same
+//     base mint the same key for two rows (2026-12-14, container-sidebar-
+//     overhaul: the predecessor daemon mirrored a prompt as a turn's prompt's
+//     first follower, its successor drew that turn's orphaned ending from the
+//     record as the same first follower, and the webapp held both). The rows
+//     that DO follow a base anywhere are the ones every daemon draws at the
+//     same key (placement.persists): a replay's rows, a turn's ending drawn
+//     from its recorded close, and a durable row, whose key a new daemon
+//     restores and reserves (reserveOrder).
 //
 // The fixed-width hex fields make key order the numeric order of the places,
 // and '.' (0x2E) sorts below every hex digit, so a follower lands between its
@@ -116,8 +130,10 @@ func (r *resolver) usablePlace(s *wsState, f *feedState, id string) *conversatio
 }
 
 // mintOrder mints the order key of a row being drawn for the first time, and
-// answers how it was minted for the placement record.
-func (r *resolver) mintOrder(s *wsState, f *feedState, id string) (string, string) {
+// answers how it was minted for the placement record. PERSISTS is
+// placement.persists: whether every daemon draws the row at the key minted
+// here.
+func (r *resolver) mintOrder(s *wsState, f *feedState, id string, persists bool) (string, string) {
 	class := orderClass(s.plane)
 	if place := r.usablePlace(s, f, id); place != nil {
 		base := entryBase(class, place)
@@ -125,8 +141,12 @@ func (r *resolver) mintOrder(s *wsState, f *feedState, id string) (string, strin
 		f.entryRows[base] = sub + 1
 		return fmt.Sprintf("%s%08x", base, sub), "entry"
 	}
-	base := baseOf(r.predecessor(s, f, class))
-	if base == "" {
+	base, how := baseOf(r.predecessor(s, f, class)), "follows"
+	if s.plane == planeLive && !persists && !f.ownMoments[base] {
+		// A ROW ONLY THIS DAEMON DRAWS AT ITS KEY follows no base another
+		// daemon numbers (the header above).
+		base, how = r.ownMoment(s, f, id, class, base), "own_moment"
+	} else if base == "" {
 		base = r.orderNowBase(s, class)
 	} else if now := r.orderNowBase(s, class); now > base && r.awaitsNewestPage(s, f) {
 		// ROWS THE DAEMON HOLDS ARE NOT THE CONVERSATION'S NEWEST while the
@@ -138,13 +158,43 @@ func (r *resolver) mintOrder(s *wsState, f *feedState, id string) (string, strin
 	}
 	n := f.followers[base] + 1
 	f.followers[base] = n
-	how := "follows"
 	if s.inEntry {
 		// THE PROTOCOL'S STATED FALLBACK (HistoryEntryAt.place: "a consumer
 		// then orders the entry by its own receipt and records that it did").
 		how = "entry_unplaced"
 	}
 	return feedorder.Follower(base, n), how
+}
+
+// ownMoment is the base a row only this daemon draws at its key is keyed at:
+// the moment it is made, or, when the row it would have followed (AFTER, a
+// base) stands at or past that moment, the millisecond just after that row's,
+// so it still sorts after every row it would have followed and before every
+// entry written after it. The base is this daemon's own from then on, and a
+// later such row follows it (mintOrder). Declining a base it would have
+// followed is recorded at INFO; an unreadable AFTER is recorded at ERROR and
+// the row is keyed at the moment it is made. Called with r.mu held.
+func (r *resolver) ownMoment(s *wsState, f *feedState, id string, class byte, after string) string {
+	at := r.deps.Now().UnixMilli()
+	if after != "" {
+		afterAt, placed, err := feedorder.AtMs(after)
+		switch {
+		case err != nil:
+			r.logger(s.id).Error("daemon.feed.predecessor_unreadable",
+				"the row a daemon-made row would have followed carries no readable moment; the row is keyed at the moment it was made",
+				dlog.WithCause(dlog.Context{"feed": f.key, "row": id, "base": after}, err))
+		case placed && afterAt >= at:
+			at = afterAt + 1
+		}
+	}
+	base := feedorder.EntryBase(class, at, 0)
+	f.ownMoments[base] = true
+	if after != "" {
+		r.logger(s.id).Info("daemon.feed.row_keyed_at_moment",
+			"a row only this daemon draws at its key was keyed at a moment of its own, not as a follower of a row whose followers another daemon may number",
+			dlog.Context{"feed": f.key, "row": id, "base": after, "moment_base": base})
+	}
+	return base
 }
 
 // mintAtMoment mints the key of a row keyed at a MOMENT of its own
@@ -262,7 +312,7 @@ func (r *resolver) settleRank(s *wsState, f *feedState, id string, rank rowRank,
 			dlog.Context{"feed": f.key, "row": id, "key": rank.key})
 	case at.pin == pinSettle && feedorder.IsPin(rank.key):
 		f.drop(id)
-		key, how := r.mintOrder(s, f, id)
+		key, how := r.mintOrder(s, f, id, at.persists)
 		settled := rowRank{plane: s.plane, key: key}
 		f.insert(id, settled)
 		r.logger(s.id).Info("daemon.feed.row_settled",

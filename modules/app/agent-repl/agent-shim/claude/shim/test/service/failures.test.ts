@@ -494,7 +494,7 @@ describe("killSessionClosed", () => {
 });
 
 describe("startTurnFailure", () => {
-  it.each([["noSession"], ["vendorRefused"], ["queryDead"]] as const)(
+  it.each([["noSession"], ["vendorRefused"], ["queryDead"], ["noTurnToJoin"]] as const)(
     "states the %s arm",
     (kind) => {
       // Arrange, Act.

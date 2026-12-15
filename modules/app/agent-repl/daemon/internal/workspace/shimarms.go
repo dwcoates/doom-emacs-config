@@ -71,6 +71,11 @@ const (
 	// transcript already records the turn's prompt, so the shim never pushes it
 	// again (promptqueue.ErrPromptRecorded).
 	ArmShimPromptRecorded = "prompt_recorded"
+	// ArmShimNoTurnToJoin is StartTurnFailure.no_turn_to_join: a prompt sent
+	// to join the running turn while no turn is open on the shim to join. The
+	// queue keeps it held for the running turn's end
+	// (promptqueue.ErrNoTurnToJoin).
+	ArmShimNoTurnToJoin = "no_turn_to_join"
 	// ArmShimUnspecified is a failure whose kind oneof is unset, which is
 	// illegal on the wire and is surfaced rather than guessed at.
 	ArmShimUnspecified = "unspecified"
@@ -139,7 +144,9 @@ func refusedNoSession(err error) bool {
 // because it holds no session: the queue holds that prompt under the
 // reconnect hold rather than retiring it. It matches promptqueue.ErrAskOpen
 // for a join the shim refused because an ask blocks the vendor: the queue
-// keeps that prompt held for the running turn's end. It matches
+// keeps that prompt held for the running turn's end, and
+// promptqueue.ErrNoTurnToJoin for a join the shim refused because no turn is
+// open there to join, which the queue holds the same way. It matches
 // promptqueue.ErrPromptRecorded for a start or a join whose prompt the vendor
 // already recorded: the queue retires that entry as delivered.
 func (r *ShimRefusal) Is(target error) bool {
@@ -151,6 +158,8 @@ func (r *ShimRefusal) Is(target error) bool {
 		return r.Arm == ArmShimNoSession
 	case promptqueue.ErrAskOpen:
 		return r.Arm == ArmShimAskOpen
+	case promptqueue.ErrNoTurnToJoin:
+		return r.Arm == ArmShimNoTurnToJoin
 	case promptqueue.ErrPromptRecorded:
 		return r.Arm == ArmShimPromptRecorded
 	default:

@@ -103,6 +103,9 @@ func TestRollbackPromptsStopAtTheNewestContextCut(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	h.deliverPromptAt("t1", "before the cut", 1_000)
+	// The cut states no place, so it is keyed at the moment the daemon draws
+	// it (order.go), which falls between the two prompts.
+	h.nowMs = 2_000
 	h.liveCut("p-cut")
 	h.deliverPromptAt("t2", "after the cut", 3_000)
 

@@ -391,6 +391,12 @@ func (s *lifecycleSink) OnTurnsEndedUnobserved(ws ids.WorkspaceID, turns []ids.T
 	s.queue.OnTurnsEndedUnobserved(ws, turns)
 }
 
+// OnJoiningRestored restores, in the queue that holds the joins, a join a
+// previous daemon sent that the session's facts name still joining.
+func (s *lifecycleSink) OnJoiningRestored(ws ids.WorkspaceID, turn, into ids.TurnID) {
+	s.queue.OnJoiningRestored(ws, turn, into)
+}
+
 // OnVendorSessionID records the vendor session id the shim states is in force
 // -- after a rotation, or on a re-announced start -- as the session record's
 // resume handle. A /clear rotates the id, and a record left naming the start's

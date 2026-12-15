@@ -540,6 +540,9 @@ type lifecycleSink struct {
 	// onTurnEnded, when set, runs inside OnTurnEnded: what the queue would do
 	// on the same call, such as ask the watcher which turn is running.
 	onTurnEnded func()
+	// onJoiningRestored, when set, runs inside OnJoiningRestored, before the
+	// call is recorded.
+	onJoiningRestored func()
 }
 
 func (s *lifecycleSink) OnTurnEnded(_ ids.WorkspaceID, turn ids.TurnID, how TurnClose) {
@@ -557,6 +560,14 @@ func (s *lifecycleSink) OnTurnAdopted(_ ids.WorkspaceID, adopted AdoptedTurn) {
 
 func (s *lifecycleSink) OnTurnsEndedUnobserved(_ ids.WorkspaceID, turns []ids.TurnID) {
 	s.rec.emit(event{sink: "lifecycle", method: "OnTurnsEndedUnobserved", turns: append([]ids.TurnID(nil), turns...)})
+}
+
+func (s *lifecycleSink) OnJoiningRestored(_ ids.WorkspaceID, turn, into ids.TurnID) {
+	if s.onJoiningRestored != nil {
+		s.onJoiningRestored()
+	}
+	held := turn
+	s.rec.emit(event{sink: "lifecycle", method: "OnJoiningRestored", turn: &held, detail: string(into)})
 }
 
 func (s *lifecycleSink) OnVendorSessionID(_ ids.WorkspaceID, vendorSessionID string) {

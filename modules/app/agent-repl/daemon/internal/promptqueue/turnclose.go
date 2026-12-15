@@ -53,12 +53,14 @@ func (q *queue) closeTurn(ctx context.Context, ws ids.WorkspaceID, turn ids.Turn
 }
 
 // turnClosed is what every close of a turn's row is followed by: the feed
-// draws its ending, a context cut riding the turn retires, the branch is
+// draws its ending, a context cut riding the turn retires, a stopping mark
+// naming it clears (stopping.go), the branch is
 // owed a recount, and the keep-alive keeper re-times the next beat from the
 // cache clock the close moved.
 func (q *queue) turnClosed(ws ids.WorkspaceID, turn ids.TurnID, close wsm.RecordedClose, log func() (dlog.Logger, bool)) {
 	q.deps.Feed.OnTurnClosed(ws, turn, close)
 	q.retireCutIf(ws, turn, log)
+	q.retireStoppingIf(ws, turn, log)
 	q.deps.Commits.TurnClosed(ws)
 	q.deps.CacheClocks.TurnClosed(ws)
 }

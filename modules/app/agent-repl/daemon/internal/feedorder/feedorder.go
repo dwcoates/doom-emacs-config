@@ -78,3 +78,25 @@ func SplitFollower(key string) (string, uint32, bool, error) {
 	}
 	return key[:i], uint32(n), true, nil
 }
+
+// atMsWidth is the width of a base's moment field, which follows its class.
+const atMsWidth = 16
+
+// AtMs answers the moment a key's base was minted at: the AT_MS field of an
+// entry base, an entry's row or a follower of either. A key that is a bare
+// class (a replay's base when its feed held nothing to follow) has no moment,
+// and answers false. A key too short to hold the field, or whose field is not
+// hex, is an error.
+func AtMs(key string) (int64, bool, error) {
+	if len(key) == 1 {
+		return 0, false, nil
+	}
+	if len(key) < 1+atMsWidth {
+		return 0, false, fmt.Errorf("the order key %q is too short to carry a moment", key)
+	}
+	at, err := strconv.ParseUint(key[1:1+atMsWidth], 16, 63)
+	if err != nil {
+		return 0, false, fmt.Errorf("the order key %q carries no readable moment: %w", key, err)
+	}
+	return int64(at), true, nil
+}

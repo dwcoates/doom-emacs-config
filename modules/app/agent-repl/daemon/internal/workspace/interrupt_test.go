@@ -71,6 +71,67 @@ func TestInterruptTurnStatesTheStopAsDirect(t *testing.T) {
 	}
 }
 
+// TestAConfirmedKillTellsTheQueueTheTurnIsStopping covers both kills, the
+// unforced and the forced: once the shim confirms either, the queue holds
+// every prompt behind the turn instead of joining or interrupting it.
+func TestAConfirmedKillTellsTheQueueTheTurnIsStopping(t *testing.T) {
+	tests := []struct {
+		name    string
+		agents  int
+		confirm bool
+	}{
+		{name: "an unforced kill", agents: 0, confirm: false},
+		{name: "a confirmed, forced kill", agents: 2, confirm: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			f.workspace("w1", t.TempDir())
+			runningTurn(f, tc.agents)
+
+			// Act.
+			if _, err := f.verbs.Interrupt(context.Background(), "w1", InterruptTarget{Turn: true}, tc.confirm); err != nil {
+				t.Fatalf("Interrupt: %v", err)
+			}
+
+			// Assert.
+			if got := f.queue.stoppings; len(got) != 1 || got[0] != "t1" {
+				t.Fatalf("stopping turns = %v, want t1 once", got)
+			}
+		})
+	}
+}
+
+// TestAKillTheShimRefusesTellsTheQueueNothing covers the refused kill: no
+// turn was stopped, so the queue goes on judging prompts against it.
+func TestAKillTheShimRefusesTellsTheQueueNothing(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+	}{
+		{name: "the turn already ended", err: &ShimRefusal{Verb: "KillTurn", Arm: ArmShimNoTurnOpen}},
+		{name: "the shim refused", err: errors.New("transport failed")},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			f.workspace("w1", t.TempDir())
+			runningTurn(f, 0)
+			f.shim.killTurnErr = tc.err
+
+			// Act.
+			_, _ = f.verbs.Interrupt(context.Background(), "w1", InterruptTarget{Turn: true}, false)
+
+			// Assert.
+			if got := f.queue.stoppings; len(got) != 0 {
+				t.Fatalf("stopping turns = %v, want none", got)
+			}
+		})
+	}
+}
+
 func TestInterruptTurnWithLiveAgentsRaisesTheConfirmChallenge(t *testing.T) {
 	// Arrange: killing the turn would take the detached agents with it.
 	f := newFixture(t)

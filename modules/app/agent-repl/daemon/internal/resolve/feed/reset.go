@@ -154,6 +154,7 @@ func (r *resolver) emptyFeed(f *feedState) int {
 	f.interim = map[string]bool{}
 	f.entryRows = map[string]uint32{}
 	f.followers = map[string]uint32{}
+	f.ownMoments = map[string]bool{}
 	// THE LOADED HISTORY GOES TOO: its pages, its read position and its
 	// withheld entries were the conversation whose rows have just been
 	// retired, and the next reader loads the new one's newest page.

@@ -761,6 +761,11 @@ func sameHold(h wsm.HeldPrompt, want *leaseHold) bool {
 // main watch's opening history page. What the QUEUE owes is the other half —
 // a workspace with no session left cannot have its turn watched to completion,
 // so its open turns are closed as orphans rather than left in flight forever.
+//
+// IT RESTORES NO JOIN. A joining prompt's hold is retired as delivered when it
+// is sent; the joins a predecessor sent are restored from the session's facts,
+// which the watcher hands over before any turn end (OnJoiningRestored), so a
+// fold never reaches the queue ahead of the join it closes.
 func (q *queue) RestoreHolds(ctx context.Context) error {
 	global := q.deps.Log.Global()
 
