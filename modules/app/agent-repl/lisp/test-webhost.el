@@ -3183,6 +3183,51 @@ held with no page view standing (daemon.pageheld.views cause=emacs_only)."
             (should (agent-repl-test-wh--logged-p 'info "untracked-page-buffer-killed buffer= *agent-page-stray*")))
         (kill-buffer other)))))
 
+;;;; ---- A killed page view's slot is pointed again at once ----
+
+(ert-deftest agent-repl-test-wh-a-killed-page-views-slot-takes-the-chrome-view ()
+  "Dropping a drawn page's view points its slot at the chrome view in the same command."
+  (agent-repl-test-wh--with-host
+    (agent-repl-test-wh--with-slots
+      (agent-repl-webhost-ensure-page "alpha" 'shown)
+      (agent-repl-test-wh--message "alpha" "drawn" :what "page")
+      ;; Act
+      (agent-repl--webhost-drop-views "id-alpha" "removed")
+      ;; Assert
+      (should (eq (cdar displayed) 'host-xwidget)))))
+
+(ert-deftest agent-repl-test-wh-a-swept-page-buffers-slot-is-pointed-again ()
+  "The load's sweep points the killed page buffer's workspace slot again."
+  (agent-repl-test-wh--with-host
+    (agent-repl-test-wh--with-slots
+      (agent-repl-webhost-ensure-page "alpha" 'slot)
+      (agent-repl--webhost-drop-views "id-alpha" "removed")
+      (setq displayed nil)
+      (get-buffer-create (agent-repl--webhost-page-buffer-name "id-alpha"))
+      ;; Act
+      (agent-repl--webhost-kill-untracked-page-buffers)
+      ;; Assert
+      (should (eq (cdar displayed) 'host-xwidget)))))
+
+(ert-deftest agent-repl-test-wh-a-page-buffer-names-its-id-past-a-unique-suffix ()
+  "A page buffer's id is read from its name, a uniquifying suffix included."
+  (let ((plain (get-buffer-create (agent-repl--webhost-page-buffer-name "abc")))
+        (suffixed (get-buffer-create (concat (agent-repl--webhost-page-buffer-name "def") "-123"))))
+    (unwind-protect
+        (progn
+          ;; Act / Assert
+          (should (equal (agent-repl--webhost-page-buffer-id plain) "abc"))
+          (should (equal (agent-repl--webhost-page-buffer-id suffixed) "def")))
+      (mapc #'kill-buffer (list plain suffixed)))))
+
+(ert-deftest agent-repl-test-wh-a-buffer-that-is-no-page-has-no-page-id ()
+  "Asking a buffer that is not a page view for its id signals."
+  (let ((buf (get-buffer-create " *not-a-page*")))
+    (unwind-protect
+        ;; Act / Assert
+        (should-error (agent-repl--webhost-page-buffer-id buf))
+      (kill-buffer buf))))
+
 ;;;; ---- The chrome view's replay ----
 
 (ert-deftest agent-repl-test-wh-a-chrome-load-replays-its-state ()

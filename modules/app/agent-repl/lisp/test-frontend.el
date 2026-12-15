@@ -232,6 +232,50 @@ test is the mount's own binding of the slot to its workspace."
         (should (buffer-local-value 'buffer-read-only slot))
       (kill-buffer slot))))
 
+;;;; ---- A killed xwidget is never displayed ----
+
+(ert-deftest agent-repl-test-frontend-releasing-a-view-blanks-every-slot-that-displays-it ()
+  "Every slot displaying a dying view's xwidget is made to display nothing, and others are left alone."
+  (let ((view (generate-new-buffer " *test-view*"))
+        (showing (agent-repl--frontend-make-slot-buffer "*test-slot-a*" 'page-xw))
+        (other (agent-repl--frontend-make-slot-buffer "*test-slot-b*" 'other-xw)))
+    (unwind-protect
+        (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget)
+                   (lambda (buf) (and (eq buf view) 'page-xw))))
+          ;; Act
+          (should (= (agent-repl--frontend-release-slots view) 1))
+          ;; Assert
+          (should (equal (get-text-property 1 'display showing) ""))
+          (should (equal (get-text-property 1 'display other) '(xwidget :xwidget other-xw))))
+      (mapc #'kill-buffer (list view showing other)))))
+
+(ert-deftest agent-repl-test-frontend-releasing-a-buffer-with-no-xwidget-changes-nothing ()
+  "A buffer holding no live xwidget releases no slot."
+  (let ((view (generate-new-buffer " *test-view*"))
+        (slot (agent-repl--frontend-make-slot-buffer "*test-slot*" 'page-xw)))
+    (unwind-protect
+        (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget) (lambda (_buf) nil)))
+          ;; Act
+          (should (= (agent-repl--frontend-release-slots view) 0))
+          ;; Assert
+          (should (equal (get-text-property 1 'display slot) '(xwidget :xwidget page-xw))))
+      (mapc #'kill-buffer (list view slot)))))
+
+(ert-deftest agent-repl-test-frontend-killing-a-web-view-releases-its-slots-first ()
+  "A web view's kill leaves no slot displaying its xwidget, and the view is dead."
+  (let ((view (generate-new-buffer " *test-view*"))
+        (slot (agent-repl--frontend-make-slot-buffer "*test-slot*" 'page-xw)))
+    (unwind-protect
+        (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget)
+                   (lambda (buf) (and (eq buf view) (buffer-live-p buf) 'page-xw))))
+          ;; Act
+          (should (agent-repl--frontend-kill-webview view))
+          ;; Assert
+          (should-not (buffer-live-p view))
+          (should (equal (get-text-property 1 'display slot) "")))
+      (when (buffer-live-p view) (kill-buffer view))
+      (kill-buffer slot))))
+
 ;;;; ---- Showing the page on screen ---------------------------------------------
 
 (ert-deftest agent-repl-test-frontend-a-displayed-slot-shows-its-page ()
@@ -1201,6 +1245,7 @@ ANSWER is `reported' or `refused'.  `events' collects (report WS) and
            (events nil))
        (agent-repl--ws-put "ws1" :frontend-buffer buf)
        (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "ws1"))
+                 ((symbol-function 'agent-repl--frontend-webview-live-widget) (lambda (_buf) nil))
                  ((symbol-function 'agent-repl-host-report-page-unloading)
                   (agent-repl-test--page-unloading-reporter
                    (lambda () ,answer)
@@ -1284,8 +1329,9 @@ mount, a cleared key over a live buffer leaks the WKWebView."
   (agent-repl-test--with-frontend-ws "ws1" '(:project-dir "/w")
     (let ((buf (generate-new-buffer "*fake-webview*")))
       (agent-repl--ws-put "ws1" :frontend-buffer buf)
-      ;; Act
-      (agent-repl--frontend-detach-webview "ws1" buf)
+      (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget) (lambda (_buf) nil)))
+        ;; Act
+        (agent-repl--frontend-detach-webview "ws1" buf))
       ;; Assert
       (should-not (buffer-live-p buf))
       (should (null (agent-repl--ws-get "ws1" :frontend-buffer))))))
@@ -1298,7 +1344,8 @@ deadlock the non-interactive kill hook."
   (let ((buf (generate-new-buffer "*fake-webview*"))
         (kill-buffer-query-functions (list (lambda () nil))))
     ;; Act
-    (agent-repl--frontend-kill-webview buf)
+    (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget) (lambda (_buf) nil)))
+      (agent-repl--frontend-kill-webview buf))
     ;; Assert — killed despite the refusing query fn.
     (should-not (buffer-live-p buf))))
 
@@ -1664,7 +1711,8 @@ cwd, so a reopened workspace reattaches to the same record."
     (let ((buf (generate-new-buffer "*fake-webview*")))
       (agent-repl--ws-put "ws1" :frontend-buffer buf)
       ;; Act — simulate the pre-tombstone hook dispatch.
-      (agent-repl--frontend-release-workspace-webview "ws1")
+      (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget) (lambda (_buf) nil)))
+        (agent-repl--frontend-release-workspace-webview "ws1"))
       ;; Assert
       (should-not (buffer-live-p buf)))))
 

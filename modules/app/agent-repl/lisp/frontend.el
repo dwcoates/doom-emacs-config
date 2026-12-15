@@ -215,6 +215,10 @@ xwidget events, and naming its process through `xwidget-webkit-process-id'
 `xwidget-agent-repl-pages'."
   (featurep 'xwidget-agent-repl-pages))
 
+(defconst agent-repl--frontend-central
+  '(:agent-repl-central "a web view's slots span every workspace")
+  "The log scope of a slot record that names no one workspace.")
+
 (defconst agent-repl--page-views-remedy
   (concat "agent-repl: this Emacs lacks zettel-emacs's page view primitives "
           "(feature `xwidget-agent-repl-pages'), which every workspace page needs: "
@@ -409,7 +413,37 @@ xwidgets; every frontend kill site is an INTENTIONAL teardown (rebind,
 close-panel, workspace kill), so the prompt is suppressed — left in
 place it deadlocks non-interactive callers like the kill hook.  Answers
 non-nil when BUF is dead afterwards (`agent-repl--kill-buffer-unasked')."
+  (agent-repl--frontend-release-slots buf)
   (agent-repl--kill-buffer-unasked buf))
+
+(defun agent-repl--frontend-release-slots (buf)
+  "Make every buffer that displays BUF\='s xwidget display nothing instead.
+Answers how many it changed.
+A KILLED XWIDGET IS NEVER DISPLAYED.  A slot displays another buffer\='s
+xwidget through its display spec (`agent-repl--frontend-slot-display'), and
+the spec outlives the xwidget\='s buffer: redisplay then drew the killed
+xwidget, whose native view was already released, and Emacs crashed in
+`nsxwidget_init_view' (2026-12-15 13:57:30, a slot still naming a page
+view a load-time sweep had killed).  Every web view kill comes through
+`agent-repl--frontend-kill-webview', which calls this first, so no spec can
+name the xwidget once it dies; each slot is re-pointed by its owner
+afterwards (`agent-repl--webhost-refresh-slot')."
+  (let ((xw (agent-repl--frontend-webview-live-widget buf))
+        (released 0))
+    (when xw
+      (dolist (slot (buffer-list))
+        (unless (eq slot buf)
+          (with-current-buffer slot
+            (when (and (< (point-min) (point-max))
+                       (equal (get-text-property (point-min) 'display)
+                              (list 'xwidget :xwidget xw)))
+              (let ((inhibit-read-only t))
+                (put-text-property (point-min) (1+ (point-min)) 'display ""))
+              (setq released (1+ released))
+              (agent-repl--info agent-repl--frontend-central
+                                "elisp.frontend.slot-released slot={slot} buffer={buffer}"
+                                :slot (buffer-name slot) :buffer (buffer-name buf)))))))
+    released))
 
 (defun agent-repl--frontend-detach-webview (ws buf)
   "Kill webview slot BUF, drop WS\='s page, and clear WS\='s binding, in order.
