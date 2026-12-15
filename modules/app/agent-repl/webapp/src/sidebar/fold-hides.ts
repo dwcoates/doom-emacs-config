@@ -4,7 +4,7 @@
  * its fold actually hides a workspace, and a folded workspace row draws "(N)"
  * beside its name then too, N being how many it hides at every depth. A
  * space's header draws no "(N)": a subsection's, the one-shots' and the merge
- * queue's draw their bare member count instead (`space-count.ts`), and a
+ * queue's draw their member count instead (`space-count.ts`), in the same "(N)" (`hidden-count.ts`), and a
  * repository's none. A fold that hides nothing (an empty box, or one whose
  * every workspace is drawn anyway) draws neither.
  *
@@ -16,6 +16,7 @@
  */
 import type { RosterFoldHides } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { MalformedView } from "../rpc/malformed.js";
+import { drawHiddenCount, hiddenCountText } from "./hidden-count.js";
 
 /** The attribute a box wears while its fold hides a workspace; the stylesheet strikes its name under it. */
 export const FOLD_HIDES_ATTRIBUTE = "data-fold-hides";
@@ -26,13 +27,10 @@ export const FOLD_HIDES_CLASS = "sb-fold-hides";
 /**
  * A folded workspace row's "(N)": how many its fold hides. The stylesheet
  * shows it while its row is folded and hides a workspace. A space header's
- * member count is no such indicator and is drawn by `space-count.ts`.
+ * member count is no such indicator, though it draws the same "(N)" (`hidden-count.ts`).
  */
 export function drawFoldCount(n: number): HTMLElement {
-  const count = document.createElement("span");
-  count.className = FOLD_HIDES_CLASS;
-  count.textContent = `(${n})`;
-  return count;
+  return drawHiddenCount(n, FOLD_HIDES_CLASS);
 }
 
 /**
@@ -65,7 +63,7 @@ export function paintFoldHidesMark(box: HTMLElement, u: RosterFoldHides | undefi
  */
 export function paintFoldHides(box: HTMLElement, name: HTMLElement, u: RosterFoldHides | undefined, path: string): boolean {
   const hides = drawRosterFoldHides(u, path);
-  const text = hides === undefined ? null : `(${hides})`;
+  const text = hides === undefined ? null : hiddenCountText(hides);
   const next = name.nextElementSibling;
   const drawn = next !== null && next.classList.contains(FOLD_HIDES_CLASS) ? next : null;
   if ((drawn?.textContent ?? null) === text) return false;

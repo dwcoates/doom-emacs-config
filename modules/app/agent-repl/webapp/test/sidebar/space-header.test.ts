@@ -278,12 +278,12 @@ describe("drawSubsectionSpace", () => {
   ] as const)("draws a %s space's member count after its name, folded %s", (kind, collapsed, want) => {
     const { lead, space } = subsection(kind, { members: 2, collapsed, rows: [row({ id: "ws-1" })] });
     const head = drawSubsectionSpace(lead, space, sidebarContext(), "S").head;
-    expect([parts(head), head.querySelector(`.${SPACE_COUNT_CLASS}`)?.textContent]).toEqual([want, "2"]);
+    expect([parts(head), head.querySelector(`.${SPACE_COUNT_CLASS}`)?.textContent]).toEqual([want, "(2)"]);
   });
 
   it("draws a subsection's count of none as 0", () => {
     const { lead, space } = subsection("subsection", { members: 0 });
-    expect(drawSubsectionSpace(lead, space, sidebarContext(), "S").head.querySelector(`.${SPACE_COUNT_CLASS}`)?.textContent).toBe("0");
+    expect(drawSubsectionSpace(lead, space, sidebarContext(), "S").head.querySelector(`.${SPACE_COUNT_CLASS}`)?.textContent).toBe("(0)");
   });
 
   it.each([["subsection"], ["oneShots"]] as const)("draws no count on a %s space from a daemon of the previous build", (kind) => {
@@ -611,6 +611,6 @@ describe("an empty merge queue's space", () => {
       drawn.head.querySelector(`.${SPACE_COUNT_CLASS}`)?.textContent,
       drawn.head.querySelector(`.${QUEUE_LAST_MERGE_CLASS}`),
       drawn.body.children.length,
-    ]).toEqual([true, wantPaused, "0", null, 0]);
+    ]).toEqual([true, wantPaused, "(0)", null, 0]);
   });
 });

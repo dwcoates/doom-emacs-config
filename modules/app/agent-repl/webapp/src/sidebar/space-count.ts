@@ -1,7 +1,7 @@
 /**
  * space-count — THE SPACE'S COUNT: how many members a subsection's, the
- * one-shots' or the merge queue's space holds, drawn bare after the header's
- * name, folded or not ("Release notes 2", "One-shots 2", "Merge queue 6"). A
+ * one-shots' or the merge queue's space holds, drawn as "(N)" after the header's
+ * name, folded or not ("Release notes (2)", "One-shots (2)", "Merge queue (6)"). A
  * repository's header draws none.
  *
  * IT IS NO FOLD INDICATOR. A folded workspace row's "(N)" (`fold-hides.ts`)
@@ -15,13 +15,12 @@
  * through this one drawer and nothing here counts.
  */
 
+import { drawHiddenCount } from "./hidden-count.js";
+
 /** The class of a space header's member count. */
 export const SPACE_COUNT_CLASS = "sb-space-count";
 
-/** A space header's bare count of MEMBERS. */
+/** A space header's "(N)" count of MEMBERS (`hidden-count.ts`). */
 export function drawSpaceCount(members: number): HTMLElement {
-  const count = document.createElement("span");
-  count.className = SPACE_COUNT_CLASS;
-  count.textContent = String(members);
-  return count;
+  return drawHiddenCount(members, SPACE_COUNT_CLASS);
 }

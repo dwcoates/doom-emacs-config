@@ -6,9 +6,9 @@ import { cascadedValue, inRail } from "../stylesheet.js";
 
 describe("drawSpaceCount", () => {
   it.each([
-    [0, "0"],
-    [6, "6"],
-  ])("draws %i members as a bare number", (members, want) => {
+    [0, "(0)"],
+    [6, "(6)"],
+  ])("draws %i members in parentheses", (members, want) => {
     const count = drawSpaceCount(members);
     expect([count.className, count.textContent]).toEqual([SPACE_COUNT_CLASS, want]);
   });

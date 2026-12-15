@@ -262,7 +262,7 @@ describe("the merge queue's header", () => {
       box.getAttribute(QUEUE_PAUSED_ATTRIBUTE),
       [...box2.children].map((el) => el.textContent),
       box2.hasAttribute(QUEUE_PAUSED_ATTRIBUTE),
-    ]).toEqual([["sb-mq-glyph", "sb-subsection-label", "sb-space-count"], "pause", [MERGE_GLYPH, "", "6", `last merge ${formatAge(sc.ctx.ticker.now() - 1_000)} ago`], false]);
+    ]).toEqual([["sb-mq-glyph", "sb-subsection-label", "sb-space-count"], "pause", [MERGE_GLYPH, "", "(6)", `last merge ${formatAge(sc.ctx.ticker.now() - 1_000)} ago`], false]);
   });
 
   it("repaints the last merge's age on each tick and draws nothing when no merge landed", () => {
@@ -369,7 +369,7 @@ describe("the merge queue's header", () => {
     await settle();
 
     // Assert
-    expect([box.querySelector(".sb-space-count")?.textContent, calls]).toEqual(["0", ["queue pause"]]);
+    expect([box.querySelector(".sb-space-count")?.textContent, calls]).toEqual(["(0)", ["queue pause"]]);
   });
 });
 

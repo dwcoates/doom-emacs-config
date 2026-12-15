@@ -2325,7 +2325,7 @@ describe("the Backlog grouped as the Open section is", () => {
     ]);
 
   it("draws each repository's header over its loose rows, then its subsections' headers over theirs", () => {
-    expect(shape(draw(doom()))).toEqual(["doom:", "a", "b", "[notes 1]", "c", "[One-shots 2]", "d", "f", "zettel:", "e"]);
+    expect(shape(draw(doom()))).toEqual(["doom:", "a", "b", "[notes (1)]", "c", "[One-shots (2)]", "d", "f", "zettel:", "e"]);
   });
 
   it("draws its headers in the Open section's boxes, the one-shots ringed", () => {
@@ -2367,7 +2367,7 @@ describe("the Backlog grouped as the Open section is", () => {
       second.querySelector(".sb-subsection") === sub,
       second.querySelector("[data-roster-row='b']") === b,
       shape(second),
-    ]).toEqual([true, true, true, ["doom:", "a", "b", "[notes 1]", "c"]]);
+    ]).toEqual([true, true, true, ["doom:", "a", "b", "[notes (1)]", "c"]]);
   });
 
   it("draws the grouping anew once a group's subsections change", () => {
@@ -2382,7 +2382,7 @@ describe("the Backlog grouped as the Open section is", () => {
     );
 
     // Assert
-    expect([second.querySelector(".backlog-section") === section, shape(second)]).toEqual([false, ["doom:", "a", "[notes 1]", "c"]]);
+    expect([second.querySelector(".backlog-section") === section, shape(second)]).toEqual([false, ["doom:", "a", "[notes (1)]", "c"]]);
   });
 
   it.each([
