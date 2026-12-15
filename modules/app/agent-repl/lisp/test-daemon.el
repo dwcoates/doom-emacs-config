@@ -3122,6 +3122,41 @@ On 2026-11-18 a match on the address alone deleted the successor's file."
                              "the daemon is crash-looping: 3 starts in 120 seconds; it last died of: panic: topbar: never bound"))))
         (delete-file stdio)))))
 
+(defun agent-repl-test-daemon--phase-operation (report detail)
+  "Return the operation the echo REPORT records for DETAIL.
+REPORT is a failure reporter taking DETAIL; the operation is the one its
+`agent-repl--backend-phase' record carries."
+  (let ((operation nil))
+    (cl-letf (((symbol-function 'agent-repl--emit-backend-phase)
+               (lambda (_ws site &rest values)
+                 (setq operation (agent-repl-log-site-record-operation site values))))
+              ((symbol-function 'agent-repl-daemon--refresh-segment) #'ignore)
+              ((symbol-function 'agent-repl-popup-show) #'ignore))
+      (funcall report detail))
+    operation))
+
+(ert-deftest agent-repl-test-daemon-a-launch-failure-echo-records-one-static-operation ()
+  "Two launch failures with different details record the same operation."
+  (agent-repl-test-daemon--with-harness
+    (let ((agent-repl-daemon-launch-failure nil))
+      (should (equal (list (agent-repl-test-daemon--phase-operation
+                            #'agent-repl-daemon--report-launch-failure
+                            "the daemon is crash-looping: 3 starts in 120 seconds")
+                           (agent-repl-test-daemon--phase-operation
+                            #'agent-repl-daemon--report-launch-failure
+                            "the daemon needs a state root"))
+                     '("agent-repl.launch-failure-s" "agent-repl.launch-failure-s"))))))
+
+(ert-deftest agent-repl-test-daemon-a-build-failure-echo-records-one-static-operation ()
+  "Two build failures with different details record the same operation."
+  (agent-repl-test-daemon--with-harness
+    (let ((agent-repl-daemon-build-failure nil))
+      (should (equal (list (agent-repl-test-daemon--phase-operation
+                            #'agent-repl-daemon--report-build-failure "go build: exit 2")
+                           (agent-repl-test-daemon--phase-operation
+                            #'agent-repl-daemon--report-build-failure "npm ci failed"))
+                     '("agent-repl.build-failure-s" "agent-repl.build-failure-s"))))))
+
 (ert-deftest agent-repl-test-daemon-a-crash-loop-with-no-panic-says-so ()
   "A log that holds no panic is said, never left blank."
   (agent-repl-test-daemon--with-harness
