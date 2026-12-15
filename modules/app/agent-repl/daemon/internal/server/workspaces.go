@@ -1500,7 +1500,26 @@ func selectSwitch(req *agentreplv1.SelectWorkspaceRequest) workspace.Switch {
 		sw.StartedAt = &at
 	}
 	sw.NarrowKeys = req.GetNarrowKeys() != nil
+	if rb := req.GetRollback(); rb != nil {
+		sw.Rollback = &workspace.Rollback{Unshown: ids.WorkspaceID(rb.GetUnshown().GetId()), Cause: rollbackCause(rb.GetCause())}
+	}
 	return sw
+}
+
+// rollbackCause names a rollback's cause for the record: the arm, and the
+// editor's error when its switch signalled. Set with no arm is a cause this
+// revision does not name.
+func rollbackCause(cause *agentreplv1.SelectionRollbackCause) string {
+	switch c := cause.GetCause().(type) {
+	case *agentreplv1.SelectionRollbackCause_NoPerspective:
+		return "no_perspective"
+	case *agentreplv1.SelectionRollbackCause_SwitchFailed:
+		return "switch_failed: " + c.SwitchFailed.GetError()
+	case nil:
+		return "unnamed"
+	default:
+		return fmt.Sprintf("unknown %T", c)
+	}
 }
 
 // selectSubject is THE ONE SELECT a client's request makes of the daemon:

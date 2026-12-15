@@ -1943,3 +1943,70 @@ func TestSelectWritesTheKeysNarrowingTheRosterAnswers(t *testing.T) {
 		})
 	}
 }
+
+// selectBoth makes w1 and w2 workspaces of F and selects CURRENT.
+func selectBoth(t *testing.T, f *fixture, current ids.WorkspaceID) {
+	t.Helper()
+	f.workspace("w1", t.TempDir())
+	f.workspace("w2", t.TempDir())
+	if err := f.verbs.Select(context.Background(), current, Switch{History: RecordSelection}); err != nil {
+		t.Fatalf("Select(%s): %v", current, err)
+	}
+}
+
+func TestSelectRollback(t *testing.T) {
+	tests := []struct {
+		name string
+		// current is what is selected when the rollback arrives.
+		current     ids.WorkspaceID
+		wantCurrent ids.WorkspaceID
+		wantKept    []ids.WorkspaceID
+		wantRecord  string
+	}{
+		{
+			name:        "the unshown workspace is still current, so the selection goes back to the shown one without stamping history",
+			current:     "w2",
+			wantCurrent: "w1",
+			wantKept:    []ids.WorkspaceID{"w1"},
+			wantRecord:  "rolled the selection back onto the workspace the editor shows",
+		},
+		{
+			name:        "the selection already moved on, so the rollback undoes nothing",
+			current:     "w1",
+			wantCurrent: "w1",
+			wantKept:    nil,
+			wantRecord:  "the editor's rollback found the selection already moved on; it stands",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: the editor could not show w2 and still shows w1.
+			f := newFixture(t)
+			selectBoth(t, f, tt.current)
+			sw := Switch{History: RecordSelection, Rollback: &Rollback{Unshown: "w2", Cause: "no_perspective"}}
+
+			// Act.
+			err := f.verbs.Select(context.Background(), "w1", sw)
+
+			// Assert.
+			if err != nil {
+				t.Fatalf("Select: %v", err)
+			}
+			if f.db.current == nil || *f.db.current != tt.wantCurrent {
+				t.Fatalf("current = %v, want %s", f.db.current, tt.wantCurrent)
+			}
+			if !slices.Equal(f.db.keptHistorySelects, tt.wantKept) {
+				t.Fatalf("history-keeping selects = %v, want %v", f.db.keptHistorySelects, tt.wantKept)
+			}
+			r, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Message: tt.wantRecord})
+			if !ok || r.Level != "info" {
+				t.Fatalf("record %q = (%v, %v), want it at info", tt.wantRecord, r.Level, ok)
+			}
+			for key, want := range map[string]string{"unshown": "w2", "shown": "w1", "cause": "no_perspective"} {
+				if got := fmt.Sprint(r.Context[key]); got != want {
+					t.Fatalf("record field %s = %q, want %q", key, got, want)
+				}
+			}
+		})
+	}
+}

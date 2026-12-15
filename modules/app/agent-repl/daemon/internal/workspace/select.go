@@ -33,8 +33,24 @@ func (v *verbs) Select(ctx context.Context, ws ids.WorkspaceID, sw Switch) error
 	if err != nil {
 		return err
 	}
-	_, err = v.selectCurrent(ctx, log, ws, nil, sw)
-	return err
+	if sw.Rollback == nil {
+		_, err = v.selectCurrent(ctx, log, ws, nil, sw)
+		return err
+	}
+	// A ROLLBACK IS NOT A CHOICE, and it applies only while the workspace the
+	// editor could not show is still current, so it never undoes a newer switch.
+	sw.History = KeepSelectionHistory
+	fields := dlog.Context{"unshown": string(sw.Rollback.Unshown), "shown": string(ws), "cause": sw.Rollback.Cause}
+	applied, err := v.selectCurrent(ctx, log, ws, &sw.Rollback.Unshown, sw)
+	if err != nil {
+		return err
+	}
+	if applied {
+		log.Info(opSelect, "rolled the selection back onto the workspace the editor shows", fields)
+	} else {
+		log.Info(opSelect, "the editor's rollback found the selection already moved on; it stands", fields)
+	}
+	return nil
 }
 
 // selectCurrent is Select's selection section: record the selection and
