@@ -602,3 +602,16 @@ func existingDir(t *testing.T, name string) string {
 	}
 	return dir
 }
+
+// existingWorktreeDir makes a real directory shaped as a worktree git
+// registers: it holds the `.git` file a linked worktree carries. The removal
+// methods read that file to tell a registered worktree, which git moves and
+// removes, from an orphan directory, which they move and remove themselves.
+func existingWorktreeDir(t *testing.T, name string) string {
+	t.Helper()
+	dir := existingDir(t, name)
+	if err := os.WriteFile(filepath.Join(dir, ".git"), []byte("gitdir: /repo/.git/worktrees/"+name+"\n"), 0o644); err != nil {
+		t.Fatalf("writing %s/.git: %v", dir, err)
+	}
+	return dir
+}

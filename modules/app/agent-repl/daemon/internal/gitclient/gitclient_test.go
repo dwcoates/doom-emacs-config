@@ -1200,7 +1200,7 @@ func TestIsAncestorThatCannotTellIsAFailure(t *testing.T) {
 func TestRemoveWorktreeDetachesTheDirectoryBeforeGitRuns(t *testing.T) {
 	// Arrange: a sink opened mid-removal must not re-create the directory.
 	git, surfaces := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	newFakeGit(t, movedAside(worktreeDir), gitFixture{Match: []string{"worktree", "remove"}, RemovePath: asideDir(worktreeDir)}, ok("", "worktree", "prune"))
 
 	// Act.
@@ -1218,7 +1218,7 @@ func TestRemoveWorktreeDetachFailureRemovesNothing(t *testing.T) {
 	// Arrange.
 	git, surfaces := newTestClient(t)
 	surfaces.dirFailure = errors.New("detach refused")
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	fake := newFakeGit(t, ok("", "worktree", "prune"))
 
 	// Act.
@@ -1239,7 +1239,7 @@ func TestRemoveWorktreeForcesTheRemovalThenPrunes(t *testing.T) {
 	// Arrange: --force is what a tree parked mid-merge needs; the prune keeps
 	// git's administrative record from outliving the directory.
 	git, _ := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	fake := newFakeGit(t, movedAside(worktreeDir), gitFixture{Match: []string{"worktree", "remove"}, RemovePath: asideDir(worktreeDir)}, ok("", "worktree", "prune"))
 
 	// Act.
@@ -1259,7 +1259,7 @@ func TestRemoveWorktreeRemovesNothingAtThePathAnEditorStillWritesTo(t *testing.T
 	// must never delete under that path: it is empty when git is asked to
 	// remove anything.
 	git, _ := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	if err := os.MkdirAll(filepath.Join(worktreeDir, ".claude", "emacs"), 0o755); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}
@@ -1281,7 +1281,7 @@ func TestRemoveWorktreeRemovesNothingAtThePathAnEditorStillWritesTo(t *testing.T
 func TestRemoveWorktreeRefusedMoveLeavesTheTreeWholeAndRemovesNothing(t *testing.T) {
 	// Arrange: git will not move the tree aside, so nothing of it is removed.
 	git, surfaces := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	fake := newFakeGit(t, fails(128, "fatal: 'wt' is a main working tree\n", "worktree", "move"), ok("", "worktree", "prune"))
 
 	// Act.
@@ -1302,7 +1302,7 @@ func TestRemoveWorktreeRefusedMoveLeavesTheTreeWholeAndRemovesNothing(t *testing
 func TestRemoveWorktreeRemovesAStaleAsideCopyBeforeMovingTheTreeAside(t *testing.T) {
 	// Arrange: an earlier removal moved a tree aside and failed to remove it.
 	git, _ := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	aside := asideDir(worktreeDir)
 	if err := os.Mkdir(aside, 0o755); err != nil {
 		t.Fatalf("Mkdir: %v", err)
@@ -1407,7 +1407,7 @@ func TestRemoveWorktreeAcceptsARefusalWhoseTreeIsGoneAnyway(t *testing.T) {
 	// Arrange: git took the directory away and then reported a failure. THE
 	// POSTCONDITION decides success, not the exit status of any one step.
 	git, _ := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	newFakeGit(t,
 		movedAside(worktreeDir), gitFixture{Match: []string{"worktree", "remove"}, RemovePath: asideDir(worktreeDir), Stderr: "fatal: is not a working tree\n", Exit: 128},
 		ok("", "worktree", "prune"),
@@ -1426,7 +1426,7 @@ func TestRemoveWorktreeFailsWhenTheTreeSurvives(t *testing.T) {
 	// Arrange: git refused and the directory is still there. That is a real
 	// failure and stays loud.
 	git, _ := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	newFakeGit(t,
 		movedAside(worktreeDir),
 		fails(128, "fatal: contains modified or untracked files\n", "worktree", "remove"),
@@ -1447,7 +1447,7 @@ func TestRemoveWorktreePruneFailurePropagates(t *testing.T) {
 	// Arrange: a prune that fails leaves git's record inconsistent, which the
 	// caller must hear about.
 	git, _ := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	newFakeGit(t,
 		movedAside(worktreeDir), gitFixture{Match: []string{"worktree", "remove"}, RemovePath: asideDir(worktreeDir)},
 		fails(1, "fatal: could not prune\n", "worktree", "prune"),
@@ -1467,7 +1467,7 @@ func TestNukeRemovesTheTreeBeforeDeletingTheBranch(t *testing.T) {
 	// Arrange: git refuses to delete a branch a registered worktree has
 	// checked out, so the order is forced.
 	git, _ := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	fake := newFakeGit(t,
 		movedAside(worktreeDir), gitFixture{Match: []string{"worktree", "remove"}, RemovePath: asideDir(worktreeDir)},
 		ok("", "worktree", "prune"),
@@ -1489,7 +1489,7 @@ func TestNukeForcesTheBranchDelete(t *testing.T) {
 	// Arrange: an unmerged branch is exactly what a nuke is for, and a plain
 	// `branch -d` would refuse it.
 	git, _ := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	fake := newFakeGit(t,
 		movedAside(worktreeDir), gitFixture{Match: []string{"worktree", "remove"}, RemovePath: asideDir(worktreeDir)},
 		ok("", "worktree", "prune"),
@@ -1536,7 +1536,7 @@ func TestNukeStopsWhenTheWorktreeRemovalFails(t *testing.T) {
 	// Arrange: deleting the branch while its tree is still registered would
 	// leave the repository in a state neither the caller nor git expects.
 	git, _ := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	fake := newFakeGit(t,
 		movedAside(worktreeDir),
 		fails(128, "fatal: contains modified or untracked files\n", "worktree", "remove"),
@@ -2475,7 +2475,7 @@ func TestRemoveCleanWorktreeNeverForces(t *testing.T) {
 	// Arrange: git's own refusal of a dirty tree is the safety this removal
 	// rests on, so --force must never reach it.
 	git, _ := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	fake := newFakeGit(t, gitFixture{Match: []string{"worktree", "remove"}, RemovePath: worktreeDir}, ok("", "worktree", "prune"))
 
 	// Act.
@@ -2491,7 +2491,7 @@ func TestRemoveCleanWorktreeNeverForces(t *testing.T) {
 func TestRemoveCleanWorktreeDetachesTheDirectoryBeforeGitRuns(t *testing.T) {
 	// Arrange.
 	git, surfaces := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	newFakeGit(t, gitFixture{Match: []string{"worktree", "remove"}, RemovePath: worktreeDir}, ok("", "worktree", "prune"))
 
 	// Act.
@@ -2508,7 +2508,7 @@ func TestRemoveCleanWorktreeDetachesTheDirectoryBeforeGitRuns(t *testing.T) {
 func TestRemoveCleanWorktreeRefusalReturnsGitsEvidence(t *testing.T) {
 	// Arrange: the tree became dirty after the caller looked.
 	git, _ := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	newFakeGit(t,
 		fails(128, "fatal: contains modified or untracked files, use --force to delete it\n", "worktree", "remove"),
 		ok("", "worktree", "prune"),
@@ -2528,7 +2528,7 @@ func TestRemoveCleanWorktreeRefusalReattachesTheSurvivingTree(t *testing.T) {
 	// Arrange: a tree git kept may still be somebody's workspace, whose sinks
 	// must keep their canonical links.
 	git, surfaces := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	newFakeGit(t,
 		fails(128, "fatal: contains modified or untracked files\n", "worktree", "remove"),
 		ok("", "worktree", "prune"),
@@ -2547,7 +2547,7 @@ func TestRemoveCleanWorktreeReattachFailureIsReturnedAndLogged(t *testing.T) {
 	// Arrange: the removal is refused and the tree's re-attach then fails.
 	git, surfaces := newTestClient(t)
 	surfaces.attachFailure = errors.New("attach refused")
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	newFakeGit(t,
 		fails(128, "fatal: contains modified or untracked files\n", "worktree", "remove"),
 		ok("", "worktree", "prune"),
@@ -2648,7 +2648,7 @@ func TestAWorktreeLifecycleFailureIsRecordedAsTheWorkspaces(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange.
 			git, surfaces := newTestClient(t)
-			worktreeDir := existingDir(t, "wt")
+			worktreeDir := existingWorktreeDir(t, "wt")
 			tc.arrange(t, surfaces, worktreeDir)
 
 			// Act.
@@ -2685,7 +2685,7 @@ func TestRemoveCleanWorktreeSuccessReattachesNothing(t *testing.T) {
 	// Arrange: a removed tree stays detached, so a late record cannot bring
 	// it back.
 	git, surfaces := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	newFakeGit(t, gitFixture{Match: []string{"worktree", "remove"}, RemovePath: worktreeDir}, ok("", "worktree", "prune"))
 
 	// Act.
@@ -2755,7 +2755,7 @@ func TestRemoveCleanWorktreeFinishesATreeWhoseOnlySurvivorsAreLogLinks(t *testin
 	// the tree (2026-11-29, a successor daemon adopting the workspace at a
 	// handover), so git ends "Directory not empty".
 	git, surfaces := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	targets, removal := logLinkSurvivor(t, worktreeDir)
 	fake := newFakeGit(t, removal, ok("", "worktree", "prune"))
 	const operation = "daemon.gitclient.remove_clean_worktree"
@@ -2792,7 +2792,7 @@ func TestRemoveCleanWorktreeFinishesATreeWhoseOnlySurvivorsAreLogLinks(t *testin
 func TestRemoveWorktreeFinishesAnAsideTreeWhoseOnlySurvivorsAreLogLinks(t *testing.T) {
 	// Arrange: the forced removal's postcondition is the same one.
 	git, surfaces := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	aside := asideDir(worktreeDir)
 	_, removal := logLinkSurvivor(t, worktreeDir)
 	removal.RemovePath = filepath.Join(aside, "tracked.txt")
@@ -2814,7 +2814,7 @@ func TestRemoveWorktreeFinishesAnAsideTreeWhoseOnlySurvivorsAreLogLinks(t *testi
 func TestRemoveCleanWorktreeKeepsATreeThatSurvivesWithOtherContent(t *testing.T) {
 	// Arrange: beside the links, the survivor holds a file nobody re-made.
 	git, surfaces := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	_, removal := logLinkSurvivor(t, worktreeDir)
 	kept := filepath.Join(worktreeDir, "notes.txt")
 	if err := os.WriteFile(kept, []byte("mine"), 0o644); err != nil {
@@ -2843,7 +2843,7 @@ func TestRemoveCleanWorktreeKeepsATreeThatSurvivesWithOtherContent(t *testing.T)
 func TestRemoveCleanWorktreeKeepsALogLinkSurvivorItCannotRemove(t *testing.T) {
 	// Arrange: the links' directory is read-only, so they cannot be unlinked.
 	git, surfaces := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	_, removal := logLinkSurvivor(t, worktreeDir)
 	chmodUntilCleanup(t, filepath.Join(worktreeDir, ".claude", "emacs"), 0o555)
 	fake := newFakeGit(t, removal, ok("", "worktree", "prune"))
@@ -2871,7 +2871,7 @@ func TestRemoveCleanWorktreeKeepsALogLinkSurvivorItCannotRemove(t *testing.T) {
 func TestRemoveCleanWorktreeJoinsAFailedPruneToAFailedLinkRemoval(t *testing.T) {
 	// Arrange: the links cannot be removed, and the prune after them fails.
 	git, _ := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	_, removal := logLinkSurvivor(t, worktreeDir)
 	chmodUntilCleanup(t, filepath.Join(worktreeDir, ".claude", "emacs"), 0o555)
 	newFakeGit(t, removal, fails(128, "fatal: prune refused\n", "worktree", "prune"))
@@ -2888,7 +2888,7 @@ func TestRemoveCleanWorktreeJoinsAFailedPruneToAFailedLinkRemoval(t *testing.T) 
 func TestRemoveCleanWorktreeKeepsASurvivorWhoseShapeCannotBeJudged(t *testing.T) {
 	// Arrange: the links' directory cannot be listed.
 	git, surfaces := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	_, removal := logLinkSurvivor(t, worktreeDir)
 	chmodUntilCleanup(t, filepath.Join(worktreeDir, ".claude", "emacs"), 0o000)
 	newFakeGit(t, removal, ok("", "worktree", "prune"))
@@ -2916,7 +2916,7 @@ func TestRemoveCleanWorktreeReportsATreeReMadeAfterItsLinksWereRemoved(t *testin
 	// Arrange: a sink re-makes the log directory once more, after the links
 	// were removed and before the postcondition looks.
 	git, surfaces := newTestClient(t)
-	worktreeDir := existingDir(t, "wt")
+	worktreeDir := existingWorktreeDir(t, "wt")
 	_, removal := logLinkSurvivor(t, worktreeDir)
 	newFakeGit(t, removal, gitFixture{Match: []string{"worktree", "prune"}, MakeDir: filepath.Join(worktreeDir, ".claude", "emacs")})
 	const operation = "daemon.gitclient.remove_clean_worktree"
@@ -3729,5 +3729,126 @@ func TestCommitEmptyFailureCarriesGitsEvidence(t *testing.T) {
 	}
 	if !strings.Contains(failure.Stderr, "Author identity unknown") {
 		t.Fatalf("Stderr = %q, want git's own words as evidence", failure.Stderr)
+	}
+}
+
+func TestRegisteredWorktreeReadsTheGitFile(t *testing.T) {
+	// Arrange.
+	cases := []struct {
+		name string
+		dir  string
+		want bool
+	}{
+		{name: "a linked worktree holds a .git file", dir: existingWorktreeDir(t, "wt"), want: true},
+		{name: "an orphan directory holds none", dir: existingDir(t, "orphan"), want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act.
+			got, err := registeredWorktree(tc.dir)
+
+			// Assert.
+			if err != nil {
+				t.Fatalf("registeredWorktree: %v", err)
+			}
+			if got != tc.want {
+				t.Fatalf("registeredWorktree(%s) = %v, want %v", tc.dir, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestRemoveWorktreeRemovesADirectoryGitDoesNotRegister(t *testing.T) {
+	// Arrange: the directory is on disk with content but holds no .git file,
+	// so git registers no worktree there and would refuse both the move and
+	// the remove (doom, 2026-12-14: the purge of offline-dispatch-queue-2
+	// failed on every daemon boot). The forced removal takes it away itself
+	// and asks git for nothing but the prune.
+	git, surfaces := newTestClient(t)
+	orphan := existingDir(t, "orphan")
+	if err := os.WriteFile(filepath.Join(orphan, "CLAUDE.md"), []byte("left behind\n"), 0o644); err != nil {
+		t.Fatalf("writing content: %v", err)
+	}
+	fake := newFakeGit(t, ok("", "worktree", "prune"))
+
+	// Act.
+	err := git.RemoveWorktree(context.Background(), "/repo", orphan)
+
+	// Assert.
+	if err != nil {
+		t.Fatalf("RemoveWorktree = %v, want success", err)
+	}
+	for _, path := range []string{orphan, asideDir(orphan)} {
+		if present, _ := pathPresent(path); present {
+			t.Fatalf("%s is still present after the removal", path)
+		}
+	}
+	fake.assertNever("worktree", "move")
+	fake.assertNever("worktree", "remove")
+	fake.assertSubject(0, "worktree", "prune")
+	if record, found := recordFor(surfaces.records(), "error", "daemon.gitclient.remove_worktree"); found {
+		t.Fatalf("removing an unregistered directory logged an ERROR: %+v", record)
+	}
+	for _, message := range []string{
+		"the directory is no worktree git registers; it is moved aside as a plain directory",
+		"the directory is no worktree git registers; it is removed as a plain directory",
+	} {
+		if _, found := dlog.FindRecord(surfaces.records(), dlog.RecordQuery{Level: "info", Operation: "daemon.gitclient.remove_worktree", Message: message}); !found {
+			t.Fatalf("no INFO record %q among %+v", message, surfaces.records())
+		}
+	}
+}
+
+func TestRemoveWorktreeRemovesAnOrphanAsideCopyAnEarlierRemovalLeft(t *testing.T) {
+	// Arrange: an earlier removal moved a tree aside and lost its registration
+	// before removing it. The aside copy holds no .git file, so it is removed
+	// as a plain directory before the tree is moved aside.
+	git, _ := newTestClient(t)
+	worktreeDir := existingWorktreeDir(t, "wt")
+	aside := asideDir(worktreeDir)
+	if err := os.MkdirAll(filepath.Join(aside, "modules"), 0o755); err != nil {
+		t.Fatalf("making the stale aside copy: %v", err)
+	}
+	fake := newFakeGit(t,
+		movedAside(worktreeDir), gitFixture{Match: []string{"worktree", "remove"}, RemovePath: aside},
+		ok("", "worktree", "prune"),
+	)
+
+	// Act.
+	err := git.RemoveWorktree(context.Background(), "/repo", worktreeDir)
+
+	// Assert.
+	if err != nil {
+		t.Fatalf("RemoveWorktree = %v, want success", err)
+	}
+	if present, _ := pathPresent(aside); present {
+		t.Fatalf("the aside copy %s is still present", aside)
+	}
+	fake.assertSubject(0, "worktree", "prune")
+	fake.assertSubject(1, "worktree", "move", worktreeDir, aside)
+}
+
+func TestRemoveCleanWorktreeLeavesADirectoryGitDoesNotRegister(t *testing.T) {
+	// Arrange: the clean removal's premise is that git judges the tree, so an
+	// unregistered directory still goes to git, whose refusal keeps it.
+	git, _ := newTestClient(t)
+	orphan := existingDir(t, "orphan")
+	if err := os.WriteFile(filepath.Join(orphan, "CLAUDE.md"), []byte("left behind\n"), 0o644); err != nil {
+		t.Fatalf("writing content: %v", err)
+	}
+	newFakeGit(t,
+		fails(128, "fatal: '/x' is not a working tree\n", "worktree", "remove"),
+		ok("", "worktree", "prune"),
+	)
+
+	// Act.
+	err := git.RemoveCleanWorktree(context.Background(), "/repo", orphan)
+
+	// Assert.
+	if err == nil {
+		t.Fatal("RemoveCleanWorktree succeeded, want git's refusal")
+	}
+	if present, _ := pathPresent(orphan); !present {
+		t.Fatalf("the clean removal deleted %s, which only git may judge", orphan)
 	}
 }
