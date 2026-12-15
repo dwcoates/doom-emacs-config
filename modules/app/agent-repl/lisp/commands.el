@@ -98,6 +98,7 @@
 (declare-function agent-repl-roster-space-name "agent-repl-roster" (open))
 (declare-function agent-repl-roster-space-repository "agent-repl-roster" (lead))
 (declare-function agent-repl-roster-tab-order "agent-repl-roster" ())
+(declare-function agent-repl-roster-drawn-rows "agent-repl-roster" (&optional roster with-folded))
 (declare-function agent-repl-roster-drawn-tab-order "agent-repl-roster" ())
 (declare-function agent-repl-roster-family-of "agent-repl-roster" (name &optional roster))
 (declare-function agent-repl-roster-numbered-tab "agent-repl-roster" (number))
@@ -1877,16 +1878,29 @@ harvest fails a run on every warning."
             (agent-repl-host-request-switch-ref ref trigger target)
           (agent-repl-host-request-switch target trigger))))))
 
+(defun agent-repl--drawn-row-ref (rows)
+  "Return a function mapping a name to its ref among the drawn ROWS, or nil."
+  (lambda (name)
+    (plist-get (seq-find (lambda (row) (equal (plist-get row :name) name)) rows) :ref)))
+
 (defun agent-repl--workspace-cycle (n)
-  "Switch N places from the current workspace along the DRAWN tab order.
-Wraps at both ends, so `s-{' and `s-}' match the bar in both directions.
-The ring is the roster's whole tab order, hidden tabs included, so a
-current workspace whose repository is collapsed still steps to its drawn
-neighbours (`agent-repl--step-workspace')."
-  (agent-repl--step-workspace
-   n (lambda (_current)
-       (and (fboundp 'agent-repl-roster-tab-order) (agent-repl-roster-tab-order)))
-   "cycle" 'cycle))
+  "Switch N places from the current workspace along the sidebar's DRAWN rows.
+Wraps at both ends.  THE RING IS `agent-repl-roster-drawn-rows': the rows
+the sidebar draws in the shown section, in drawn order, derived from the
+roster the daemon pushes and not from the tabs this editor holds, so a row
+with no tab (a child the daemon does not show) is a stop like any other.
+Rows a collapsed space folds away are passed over but still place a walk
+standing on one.  A step to such a row selects it through the daemon
+\(`agent-repl-host-request-switch-ref').  The number keys stay the
+daemon's tab numbers: the sidebar draws a tabless row with no number, so
+no key names it."
+  (let* ((rows (and (fboundp 'agent-repl-roster-drawn-rows) (agent-repl-roster-drawn-rows)))
+         (all (and (fboundp 'agent-repl-roster-drawn-rows) (agent-repl-roster-drawn-rows nil t)))
+         (names (mapcar (lambda (row) (plist-get row :name)) rows))
+         (all-names (mapcar (lambda (row) (plist-get row :name)) all)))
+    (agent-repl--step-workspace-to
+     n (lambda (current _drawn) (agent-repl--cycle-target all-names names current n))
+     "cycle" 'cycle (agent-repl--drawn-row-ref all))))
 
 (defun agent-repl-switch-left ()
   "Switch to the tab LEFT of the current one on the tab bar, wrapping."

@@ -952,7 +952,9 @@ The derivation `agent-repl-roster-open-entries' documents, walked afresh."
               (let ((row (plist-get entry :row)))
                 (list :name (agent-repl-roster--tab-name entry collisions)
                       :ref (agent-repl-roster-row-ref row)
-                      :row row)))
+                      :row row
+                      :folded (plist-get entry :collapsed)
+                      :untabbed (plist-get entry :untabbed))))
             (seq-filter (lambda (entry) (eq (plist-get entry :section) :repository))
                         walked))))
 
@@ -996,6 +998,44 @@ changes it."
   (if roster
       (agent-repl-roster--derive-open-entries roster)
     (plist-get (agent-repl-roster--open-index) :entries)))
+
+;; THE DRAWN ROWS: the one list every walk over the sidebar reads.
+
+(defun agent-repl-roster-drawn-rows (&optional roster with-folded)
+  "Return the rows the sidebar draws in the shown section, in drawn order.
+Each is a plist `(:name NAME :ref REF :row ROW)'.  ROSTER defaults to
+`agent-repl-roster-view'.  WITH-FOLDED non-nil keeps the rows a collapsed
+space folds away and a lead that takes no tab: not drawn, but the places
+a walk standing on one steps from.  THE ONE LIST the cycle chords walk
+\(`agent-repl--workspace-cycle'), derived from the roster the daemon pushes
+and never from the tabs this editor holds: a row the editor holds no tab for
+is drawn, and so is here.
+
+The shown section (`agent-repl-roster-shown-section') decides:
+ - `:open' (and no section yet): every Open row but those a collapsed
+   space folds away and a space\='s lead that takes no tab, in walk order.
+ - `:backlog': the Backlog\='s rows, in walk order.
+ - `:recently-merged': none.  The roster pushes a merged row as a bare
+   ref with no name (`agent-repl-roster--section-key-targets'), and a
+   walk needs a name to know its place."
+  (let ((roster (or roster agent-repl-roster-view)))
+    (pcase (agent-repl-roster-shown-section roster)
+      ((or :open 'nil)
+       (if with-folded
+           (agent-repl-roster-open-entries roster)
+         (seq-remove (lambda (entry) (or (plist-get entry :folded) (plist-get entry :untabbed)))
+                     (agent-repl-roster-open-entries roster))))
+      (:backlog
+       (let* ((walked (agent-repl-roster-walk roster))
+              (collisions (agent-repl-roster--colliding-names
+                           (agent-repl-roster--tab-bar-entries walked))))
+         (mapcar (lambda (entry)
+                   (let ((row (plist-get entry :row)))
+                     (list :name (agent-repl-roster--tab-name entry collisions)
+                           :ref (agent-repl-roster-row-ref row)
+                           :row row)))
+                 (seq-filter (lambda (entry) (eq (plist-get entry :section) :backlog)) walked))))
+      (_ nil))))
 
 (defun agent-repl-roster-open-entry-named (name)
   "Return the open entry (`agent-repl-roster-open-entries') named NAME, or nil.
