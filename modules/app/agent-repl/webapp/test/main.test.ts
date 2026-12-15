@@ -90,6 +90,8 @@ interface BootRecord {
   bootedContext: import("../src/rpc/context.js").AppContext | null;
   /** The element `drawCommandPanel` hands back. */
   drawnPanel: HTMLElement | null;
+  /** The page's own process's stall probe: its install, and the stop it answered. */
+  stallProbe: { install: Mock; stop: Mock };
   /** Each component's mount, recorded. */
   mounts: {
     sidebar: Mock;
@@ -123,6 +125,7 @@ function freshRecord(): BootRecord {
     feedDeps: null,
     bootedContext: null,
     drawnPanel: null,
+    stallProbe: { install: vi.fn(), stop: vi.fn() },
     mounts: {
       sidebar: vi.fn(),
       topbar: vi.fn(),
@@ -351,6 +354,14 @@ async function runBoot(rec: BootRecord): Promise<void> {
       return { dispose: vi.fn(), apply: vi.fn() };
     }),
   }));
+  // THE STALL PROBE, RECORDED: its heartbeat is a Worker, which jsdom lacks.
+  // Its own suite (test/page-stall-probe.test.ts) runs the real one.
+  vi.doMock("../src/page-stall-probe.js", () => ({
+    installPageStallProbe: (doc: Document) => {
+      rec.stallProbe.install(doc);
+      return rec.stallProbe.stop;
+    },
+  }));
   vi.doMock("../src/panels/panels.js", () => ({
     drawCommandPanel: vi.fn(() => {
       const el = document.createElement("div");
@@ -521,6 +532,18 @@ describe("the boot", { timeout: BOOT_TIMEOUT_MS }, () => {
       armed.mockRestore();
       cleared.mockRestore();
     }
+  });
+
+  test("probes its own process's stalls, and stops when the page is torn down", async () => {
+    // Arrange
+    await bootMain();
+    const installedBefore = page.stallProbe.install.mock.calls.map(([doc]) => doc);
+
+    // Act
+    (await import("../src/page-teardown.js")).tearDownPage();
+
+    // Assert
+    expect([installedBefore, page.stallProbe.stop.mock.calls.length]).toEqual([[document], 1]);
   });
 
   test("takes its page-stall sampler down when the page is torn down", async () => {
