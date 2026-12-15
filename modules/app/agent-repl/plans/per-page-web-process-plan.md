@@ -132,22 +132,36 @@ Built on branch `per-page-views`.
   presses (which Emacs relays to every page as `webhostPressed`) and its
   selection to Emacs.
 - `presence.ts` reads "embedded" as running in an Emacs web view.
-- The page census and the stall probe, and the sidebar's panels drawn by
-  the shown page from the daemon relay, are `per-page-daemon-relay`'s.
+- The stall probe (`stall-probe.ts`) runs in every document: each workspace
+  page records its own process's stalls as `page.stall` on its workspace's
+  log (`page-stall-probe.ts`), beside its `page.census`; the webhost documents
+  keep `webhost.census` and `webhost.stall`, with no frames. A workspace
+  page's WatchPage states `workspace_page` (`rpc/context.ts`). SETTLED.
+- The sidebar's panels (`host/sidebar-popups.ts`) are drawn by the shown page
+  from the daemon relay (`host/sidebar-popup-relay.ts`): the page holds its
+  `sidebar_popups` stream only while it is shown, the sidebar relays every
+  change under its own token, and the daemon keeps each sidebar's standing
+  popup and hands it to a page as it subscribes, so a popup open across a
+  switch reaches the page switched to. The layer's CSS is in `styles.css`.
+  SETTLED.
 - An unshown page still pauses its animations and skips its body's
   rendering (`unshown-animations.ts`), driven by its own presence.
 
 ### 4. Daemon and protos (`proto/`, `daemon/`)
 
-- The panel relay: the sidebar's show/hide and the page's pointer replies, as
-  new arms of the page and sidebar streams (shape per
-  `create-or-update-protobufs`).
-- The page process ids Emacs reports: `daemon/internal/webfootprint` names
-  each sampled process's page, and `daemon/internal/stallbeat` keeps a window
-  per page process and names its page and its own footprint (no longer the
-  largest process's).
-- `daemon/internal/pageheld` compares what Emacs holds with the page views
-  that registered, now that no host frame census exists.
+- The panel relay: `RelaySidebarPopup`, `ReplyToSidebarPopup`, and the
+  `WatchSidebarPopups` / `WatchSidebarPopupReplies` streams, each also a
+  WatchPage arm (`daemon/internal/popuprelay`). SETTLED; the record is
+  `docs/protobuf-design/per-page-web-process.md`.
+- The page process ids ride `ReportPageState` (`loaded` and `held` carry
+  `web_process`), held by `daemon/internal/pageheld` and answered to the
+  Resource Manager on `HostProcesses` (`page_processes`):
+  `daemon/internal/webfootprint` names each sampled process's page, and
+  `daemon/internal/stallbeat` keeps a window per document and names its own
+  process's footprint. SETTLED.
+- `daemon/internal/pageheld` compares what Emacs holds with the workspace page
+  views whose WatchPage stream stands, on its own minute tick
+  (`daemon.pageheld.views`). SETTLED.
 
 ### 5. Docs
 
