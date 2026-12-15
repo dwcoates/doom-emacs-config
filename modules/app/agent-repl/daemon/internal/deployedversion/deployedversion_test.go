@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/semver"
@@ -18,7 +19,15 @@ type fakeGit struct {
 	at       []string
 	merged   []string
 	headErr  error
+	released time.Time
+	dateErr  error
 	resolved chan struct{}
+}
+
+func (g *fakeGit) TagDate(_ context.Context, _, tag string) (time.Time, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.released, g.dateErr
 }
 
 func (g *fakeGit) ResolveRef(_ context.Context, _, ref string) (string, error) {
@@ -77,6 +86,8 @@ func (s *recordingSink) strings() []string {
 	return out
 }
 
+var releasedAt = time.Date(2026, time.December, 14, 9, 30, 0, 0, time.UTC)
+
 const headSHA = "0123456789abcdef0123456789abcdef01234567"
 
 func TestResolve(t *testing.T) {
@@ -85,18 +96,20 @@ func TestResolve(t *testing.T) {
 		at      []string
 		merged  []string
 		headErr error
+		dateErr error
 		want    Version
 		wantErr string
 	}{
-		{name: "a landing carries its own tag", at: []string{"agent-repl-test-checkpoint-1", "0.129.0"}, merged: []string{"0.128.0", "0.129.0"}, want: Version{Release: semver.Version{Minor: 129}}},
-		{name: "a build past the landing is the last landing past by HEAD", merged: []string{"0.9.0", "0.128.0", "0.10.0"}, want: Version{Release: semver.Version{Minor: 128}, Past: "0123456789ab"}},
+		{name: "a landing carries its own tag", at: []string{"agent-repl-test-checkpoint-1", "0.129.0"}, merged: []string{"0.128.0", "0.129.0"}, want: Version{Release: semver.Version{Minor: 129}, ReleasedAt: releasedAt}},
+		{name: "a build past the landing is the last landing past by HEAD", merged: []string{"0.9.0", "0.128.0", "0.10.0"}, want: Version{Release: semver.Version{Minor: 128}, ReleasedAt: releasedAt, Past: "0123456789ab"}},
+		{name: "an unreadable tag date is an error", at: []string{"0.129.0"}, dateErr: errors.New("bad ref"), wantErr: "read the date of /checkout's tag 0.129.0: bad ref"},
 		{name: "no version tag at all is an error", merged: []string{"agent-repl-test-checkpoint-1"}, wantErr: "no version tag is reachable"},
 		{name: "an unresolvable HEAD is an error", headErr: errors.New("not a repository"), wantErr: "resolve HEAD of /checkout: not a repository"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			git := &fakeGit{head: headSHA, at: tt.at, merged: tt.merged, headErr: tt.headErr}
+			git := &fakeGit{head: headSHA, at: tt.at, merged: tt.merged, headErr: tt.headErr, released: releasedAt, dateErr: tt.dateErr}
 
 			// Act
 			got, err := Resolve(context.Background(), git, "/checkout")

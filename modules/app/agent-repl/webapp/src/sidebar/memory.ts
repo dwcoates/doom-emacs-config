@@ -12,6 +12,7 @@
  * (GetMemoryOverview, GetWorkspaceMemory) and again every REFRESH_TICKS ticks
  * of the shared clock while it stays open, and stops asking when it closes.
  */
+import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import type { AgentReplClient } from "../rpc/client.js";
 import type { DaemonContext } from "../rpc/context.js";
 import { callUnary } from "../rpc/unary.js";
@@ -69,6 +70,14 @@ export function formatBlocked(ms: bigint | number): string {
   const n = Number(ms);
   if (n < 1000) return `${n} ms`;
   return `${(n / 1000).toFixed(1)} s`;
+}
+
+/** The class of the version popup's last line, the release date. */
+export const RELEASE_DATE_CLASS = "release-date";
+
+/** A release's date as the popup states it, in the viewer's own time zone: "released December 14, 2026". */
+export function formatReleaseDate(releasedAt: Timestamp): string {
+  return `released ${timestampDate(releasedAt).toLocaleDateString("en-US", { dateStyle: "long" })}`;
 }
 
 /** The version popup's lines below its workspaces entry, as (label, value) pairs in drawn order. */
@@ -362,6 +371,12 @@ export interface VersionPopupOptions {
    * version, in the rail, without one.
    */
   readonly mirror?: PopupMirror | null;
+  /**
+   * When the release the rail's version states was made, read each time the
+   * popup opens; none while the roster states no version, and the popup then
+   * draws no date line.
+   */
+  readonly releasedAt?: () => Timestamp | undefined;
 }
 
 /**
@@ -383,6 +398,11 @@ export function installVersionPopup(
   const lines = document.createElement("div");
   lines.className = OVERVIEW_LINES_CLASS;
   panel.appendChild(lines);
+  // THE RELEASE DATE IS THE PANEL'S LAST LINE, below the figures every fetch
+  // replaces, so it is set when the popup opens, not by a fetch.
+  const releaseDate = document.createElement("p");
+  releaseDate.className = RELEASE_DATE_CLASS;
+  panel.appendChild(releaseDate);
   rail.appendChild(panel);
   // THE WORKSPACES ENTRY OPENS ITS CHILD POPUP as a row panel's details entry
   // does (detail-more.ts); over the feed the mirror wires its copy itself.
@@ -401,6 +421,9 @@ export function installVersionPopup(
   };
   const open = (): void => {
     fillOverviewNote(panel, "measuring…");
+    const releasedAt = options.releasedAt?.();
+    releaseDate.hidden = releasedAt === undefined;
+    releaseDate.textContent = releasedAt === undefined ? "" : formatReleaseDate(releasedAt);
     panel.classList.add("open");
     // REGISTERED BEFORE IT IS MIRRORED: the row panel it closes takes its
     // copy off the feed first.

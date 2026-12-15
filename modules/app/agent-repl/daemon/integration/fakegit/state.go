@@ -177,7 +177,13 @@ func LinkCheckedIn(repo *Repo, dir, rel string) error {
 type Tag struct {
 	Commit  string `json:"commit"`
 	Message string `json:"message"`
+	// Date is the tag's creator date as git's iso-strict format prints it;
+	// TagDate when empty.
+	Date string `json:"date,omitempty"`
 }
+
+// TagDate is the creator date every fake tag answers when none was scripted.
+const TagDate = "2026-01-02T03:04:05Z"
 
 // Conflict scripts a conflict between Branch and the repository Dir belongs
 // to: a `merge --no-ff` of Branch leaves these paths conflicted instead of

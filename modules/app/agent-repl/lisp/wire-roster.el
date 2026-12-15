@@ -1992,15 +1992,18 @@ other tab is drawn (`agent-repl--teardown-landing-target')."
                                #'agent-repl-wire-decode-workspace-ref)))))
 
 (defun agent-repl-wire-decode-roster-version (value)
-  "Decode VALUE as `RosterVersion', a plist `(:text)'.
+  "Decode VALUE as `RosterVersion', a plist `(:text :released-at)'.
 The agent-repl release the webview draws in the rail's header; the tab
-bar reads nothing off it.  Decoded because the codec refuses unknown
-fields."
+bar reads nothing off it.  `released-at' is the release's date as the
+RFC 3339 string protobuf's JSON mapping gives a Timestamp.  Decoded
+because the codec refuses unknown fields."
   (let ((object (agent-repl-wire--object "RosterVersion" value)))
-    (agent-repl-wire--check-keys "RosterVersion" object '(text))
+    (agent-repl-wire--check-keys "RosterVersion" object '(text releasedAt))
     (agent-repl-wire--decoded
      "RosterVersion"
-     (list :text (agent-repl-wire--decode-string "RosterVersion" 'text object)))))
+     (list :text (agent-repl-wire--decode-string "RosterVersion" 'text object)
+           :released-at (agent-repl-wire--decode-optional-string
+                         "RosterVersion" 'releasedAt object)))))
 
 (defun agent-repl-wire-decode-workspace-roster-repository (value)
   "Decode `WorkspaceRoster''s `repository' field VALUE."

@@ -387,6 +387,23 @@ func (c *client) TagsAt(ctx context.Context, dir, commit string) ([]string, erro
 	return lines(out), nil
 }
 
+// TagDate reads when TAG was made (`for-each-ref --format=%(creatordate:iso-strict)`).
+func (c *client) TagDate(ctx context.Context, dir, tag string) (time.Time, error) {
+	out, err := c.run(ctx, "daemon.gitclient.tag_date", dir, "for-each-ref", "--format=%(creatordate:iso-strict)", "refs/tags/"+tag)
+	if err != nil {
+		return time.Time{}, err
+	}
+	stamp := strings.TrimSpace(out)
+	if stamp == "" {
+		return time.Time{}, fmt.Errorf("tag %q does not exist in %s", tag, dir)
+	}
+	made, err := time.Parse(time.RFC3339, stamp)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("tag %q has an unreadable date %q: %w", tag, stamp, err)
+	}
+	return made, nil
+}
+
 // CreateAnnotatedTag creates an annotated tag. Without -f, git refuses a name
 // that is already a tag, which is what keeps a version from being re-pointed.
 func (c *client) CreateAnnotatedTag(ctx context.Context, dir, name, commit, message string) error {

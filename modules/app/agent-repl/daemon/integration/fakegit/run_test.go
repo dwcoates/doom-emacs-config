@@ -2624,3 +2624,31 @@ func TestAWorktreeAddLinksTheRepositorysCheckedInFiles(t *testing.T) {
 		t.Fatalf("the new worktree's bin/test-all.sh links to %q (%v), want the main checkout's", target, err)
 	}
 }
+
+func TestForEachRefAnswersATagsCreatorDate(t *testing.T) {
+	tests := []struct {
+		name string
+		tag  string
+		date string
+		want string
+	}{
+		{name: "a tag with no scripted date answers the default", tag: "0.0.2", want: TagDate + "\n"},
+		{name: "a tag with a scripted date answers it", tag: "0.0.2", date: "2026-12-14T09:00:00-05:00", want: "2026-12-14T09:00:00-05:00\n"},
+		{name: "a tag that does not exist answers no line", tag: "9.9.9", want: ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			s, repo, dir := world(t)
+			repo.Tags = map[string]*Tag{"0.0.2": {Commit: repo.Worktrees[0].Head, Date: tc.date}}
+
+			// Act.
+			got := Run(s, "/", []string{"-C", dir, "for-each-ref", "--format=%(creatordate:iso-strict)", "refs/tags/" + tc.tag})
+
+			// Assert.
+			if got.Exit != 0 || got.Stdout != tc.want {
+				t.Fatalf("for-each-ref = %+v, want exit 0 and %q", got, tc.want)
+			}
+		})
+	}
+}

@@ -348,6 +348,7 @@ function mountSidebarIn(
   // panel is.
   installVersionPopup(ctx, head.version, head.element, {
     dropdowns,
+    releasedAt: () => head.shownVersion()?.releasedAt,
     mirror: deps.popupMirror ?? null,
   });
   host.replaceChildren(head.element, search.bar, arrangeStatus, body, arrangeLayer);
@@ -674,6 +675,8 @@ export interface RailHead {
   version: HTMLElement;
   /** State the roster's agent-repl version at the head's right; none hides it. */
   showVersion(version: RosterVersion | undefined): void;
+  /** The version the head last stated, none while it states none. */
+  shownVersion(): RosterVersion | undefined;
   /** The title, which is the app switcher (threads.ts). */
   switcher: AppSwitcher;
 }
@@ -692,11 +695,14 @@ export function drawRailHead(search: RailSearch, switcher: AppSwitcher): RailHea
   version.className = "sb-version";
   version.hidden = true;
   head.appendChild(version);
+  let shown: RosterVersion | undefined;
   return {
     element: head,
     switcher,
     version,
+    shownVersion: () => shown,
     showVersion(next: RosterVersion | undefined): void {
+      shown = next;
       version.hidden = next === undefined;
       version.textContent = next?.text ?? "";
     },

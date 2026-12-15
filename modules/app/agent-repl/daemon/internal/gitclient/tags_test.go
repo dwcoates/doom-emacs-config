@@ -3,7 +3,9 @@ package gitclient
 import (
 	"context"
 	"reflect"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestTagListingsAskGitForTheRightSetAndSplitItsLines(t *testing.T) {
@@ -102,5 +104,57 @@ func TestTagsMergedSurfacesAndLogsGitsFailure(t *testing.T) {
 	}
 	if _, logged := recordFor(surfaces.records(), "error", "daemon.gitclient.tags_merged"); !logged {
 		t.Fatalf("records = %+v, want an ERROR tags_merged record", surfaces.records())
+	}
+}
+
+func TestTagDateAsksGitForTheTagsCreatorDate(t *testing.T) {
+	tests := []struct {
+		name    string
+		stdout  string
+		want    time.Time
+		wantErr string
+	}{
+		{name: "a tag's date is parsed", stdout: "2026-12-14T09:30:00-05:00\n", want: time.Date(2026, time.December, 14, 14, 30, 0, 0, time.UTC)},
+		{name: "a missing tag is an error", stdout: "", wantErr: "does not exist"},
+		{name: "an unreadable date is an error", stdout: "yesterday\n", wantErr: "unreadable date"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			git, _ := newTestClient(t)
+			fake := newFakeGit(t, ok(tt.stdout))
+
+			// Act
+			got, err := git.TagDate(context.Background(), "/repo", "0.2.0")
+
+			// Assert
+			fake.assertSubject(0, "for-each-ref", "--format=%(creatordate:iso-strict)", "refs/tags/0.2.0")
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("TagDate err = %v, want it to contain %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil || !got.Equal(tt.want) {
+				t.Fatalf("TagDate = %v, %v; want %v", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestTagDateSurfacesAndLogsGitsFailure(t *testing.T) {
+	// Arrange
+	git, surfaces := newTestClient(t)
+	newFakeGit(t, fails(128, "fatal: not a git repository\n"))
+
+	// Act
+	_, err := git.TagDate(context.Background(), "/repo", "0.2.0")
+
+	// Assert
+	if err == nil {
+		t.Fatal("TagDate = nil error, want git's failure")
+	}
+	if _, logged := recordFor(surfaces.records(), "error", "daemon.gitclient.tag_date"); !logged {
+		t.Fatalf("records = %+v, want an ERROR tag_date record", surfaces.records())
 	}
 }

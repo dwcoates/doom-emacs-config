@@ -2001,13 +2001,13 @@ TAB is the tab's JSON member, untabbed by default."
                  '("WorkspaceRoster" mergeQueue "unknown field"))))
 
 (ert-deftest agent-repl-test-wire-roster-decodes-the-version ()
-  "The roster's version decodes to its text."
+  "The roster's version decodes to its text and its release date."
   (should (equal (plist-get (agent-repl-test-wire-roster--decode
                              #'agent-repl-wire-decode-workspace-roster
                              (concat (substring agent-repl-test-wire-roster--roster-json 0 -1)
-                                     ",\"version\":{\"text\":\"0.129.0\"}}"))
+                                     ",\"version\":{\"text\":\"0.129.0\",\"releasedAt\":\"2026-12-14T14:00:00Z\"}}"))
                             :version)
-                 '(:text "0.129.0"))))
+                 '(:text "0.129.0" :released-at "2026-12-14T14:00:00Z"))))
 
 (ert-deftest agent-repl-test-wire-roster-a-version-refuses-an-unknown-field ()
   "The version carries its text and nothing else."

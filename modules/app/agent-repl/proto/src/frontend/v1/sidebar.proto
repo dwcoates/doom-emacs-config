@@ -51,6 +51,7 @@ package frontend.v1;
 
 import "frontend/v1/feed.proto";
 import "frontend/v1/workspace_name_prefix.proto";
+import "google/protobuf/timestamp.proto";
 import "workspace/v1/workspace.proto";
 import "zettel/v1/zettel.proto";
 
@@ -597,6 +598,9 @@ message RosterColdGate {
 // landing's version. A bare semver (`0.129.0`), never carrying build metadata.
 message RosterVersion {
   string text = 1;
+  // When that release's tag was made: the instant the version popup states,
+  // in the viewer's own time zone, as the release's date.
+  google.protobuf.Timestamp released_at = 2;
 }
 
 // ---- The three lists' rows -------------------------------------------------

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 	"agentrepl/protohelpers/rosterwalk"
@@ -580,13 +582,14 @@ func TestAKindlessDetachmentFailsHardAndChangesNothing(t *testing.T) {
 
 func TestTheRosterStatesTheDeployedVersion(t *testing.T) {
 	release := semver.Version{Minor: 129, Patch: 2}
+	releasedAt := time.Date(2026, time.December, 14, 9, 30, 0, 0, time.UTC)
 	tests := []struct {
 		name    string
 		version *deployedversion.Version
 		want    *frontendv1.RosterVersion
 	}{
-		{name: "a landing is stated as its release", version: &deployedversion.Version{Release: release}, want: &frontendv1.RosterVersion{Text: "0.129.2"}},
-		{name: "a build past a landing is stated as the last landing's release", version: &deployedversion.Version{Release: release, Past: "0123456789ab"}, want: &frontendv1.RosterVersion{Text: "0.129.2"}},
+		{name: "a landing is stated as its release", version: &deployedversion.Version{Release: release, ReleasedAt: releasedAt}, want: &frontendv1.RosterVersion{Text: "0.129.2", ReleasedAt: timestamppb.New(releasedAt)}},
+		{name: "a build past a landing is stated as the last landing's release", version: &deployedversion.Version{Release: release, ReleasedAt: releasedAt, Past: "0123456789ab"}, want: &frontendv1.RosterVersion{Text: "0.129.2", ReleasedAt: timestamppb.New(releasedAt)}},
 		{name: "a withdrawn version is unset", version: nil, want: nil},
 	}
 	for _, tt := range tests {
