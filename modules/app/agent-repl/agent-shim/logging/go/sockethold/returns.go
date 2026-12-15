@@ -236,6 +236,10 @@ type returns struct {
 	mu      sync.Mutex
 	waiting map[string][]*os.File
 	streams map[string]*stream
+	// deliverFailed, when set, runs after a delivery failed and before put
+	// looks at the socket's stream again: a seam for the test that puts a
+	// newer stream in between.
+	deliverFailed func(name string)
 }
 
 // stream is one server's accept stream, which sends one connection at a time.
@@ -244,9 +248,24 @@ type stream struct {
 	send sync.Mutex
 	done bool
 	// sent are the connections sent and not yet received, oldest first: the
-	// holder's copies, closed as the client answers StreamReceived for each,
-	// or at the stream's end.
+	// holder's copies, closed as the client answers StreamReceived for each;
+	// at the stream's end they go to the socket's next stream (requeue).
 	sent []*os.File
+	// sentCount and receivedCount count the connections ever sent on the
+	// stream and the receipts its client answered, for the stream's record.
+	sentCount     int
+	receivedCount int
+}
+
+// StreamStats is what an accept stream moved by its end, for its record.
+type StreamStats struct {
+	// Sent is how many connections the holder sent on the stream.
+	Sent int
+	// Received is how many of them the client told the holder it received.
+	Received int
+	// Requeued is how many were sent and never told received, so they went
+	// to the socket's next stream.
+	Requeued int
 }
 
 func newReturns() *returns {
@@ -254,18 +273,38 @@ func newReturns() *returns {
 }
 
 // put keeps FILE for NAME: sent on its stream when one stands, else queued.
-func (r *returns) put(name string, file *os.File) {
-	r.mu.Lock()
-	s := r.streams[name]
-	if s == nil {
-		r.waiting[name] = append(r.waiting[name], file)
-		r.mu.Unlock()
-		return
-	}
-	r.mu.Unlock()
-	if !r.deliver(name, s, file) {
+// It answers whether FILE was sent on a stream (false: queued).
+//
+// A DELIVERY THAT FAILS IS DECIDED AGAIN AGAINST THE STREAM THAT STANDS NOW.
+// Delivering runs outside r.mu, so a newer stream can subscribe, take the
+// queue and start waiting between a failed delivery on the older stream and
+// the queueing of its connection; queued then, the connection waited for a
+// stream that never came (2026-12-15: a connection stranded that way is a
+// client whose call is never answered). The failure is followed by another
+// look under r.mu: the same stream still standing means the connection is
+// queued for the next, and any other stream is delivered to.
+func (r *returns) put(name string, file *os.File) bool {
+	for {
 		r.mu.Lock()
-		r.waiting[name] = append(r.waiting[name], file)
+		s := r.streams[name]
+		if s == nil {
+			r.waiting[name] = append(r.waiting[name], file)
+			r.mu.Unlock()
+			return false
+		}
+		r.mu.Unlock()
+		if r.deliver(name, s, file) {
+			return true
+		}
+		if r.deliverFailed != nil {
+			r.deliverFailed(name)
+		}
+		r.mu.Lock()
+		if r.streams[name] == s {
+			r.waiting[name] = append(r.waiting[name], file)
+			r.mu.Unlock()
+			return false
+		}
 		r.mu.Unlock()
 	}
 }
@@ -284,6 +323,7 @@ func (r *returns) deliver(name string, s *stream, file *os.File) bool {
 		return false
 	}
 	s.sent = append(s.sent, file)
+	s.sentCount++
 	return true
 }
 
@@ -300,29 +340,49 @@ func (s *stream) received() error {
 	}
 	file := s.sent[0]
 	s.sent = s.sent[1:]
+	s.receivedCount++
 	return file.Close()
 }
 
-// release closes the holder's copy of every connection sent on S and not
-// told received, at the stream's end: the client either took each or never
-// will.
-func (s *stream) release() error {
+// unreceived takes every connection sent on S and not told received, at the
+// stream's end, leaving S with none.
+func (s *stream) unreceived() []*os.File {
 	s.send.Lock()
 	defer s.send.Unlock()
-	var err error
-	for _, file := range s.sent {
-		err = errors.Join(err, file.Close())
-	}
+	files := s.sent
 	s.sent = nil
-	return err
+	return files
+}
+
+// requeue gives every connection sent on S and never told received to NAME's
+// next stream, at S's end, and answers S's stats.
+//
+// A CONNECTION SENT AND NEVER RECEIVED IS THE NEXT SERVER'S, NEVER CLOSED. A
+// client that received a connection told the holder so before anything else
+// on the stream, so one its end found unreceived never reached its server:
+// the client's stream socket closed with the descriptor still in its buffer,
+// and the kernel discarded that copy as the socket died. The holder's copy is
+// the connection's last, and closing it here reset the client's unread call
+// (2026-12-15: a handed-back connection the departing daemon's own stream
+// received and never read, reset at the stream's end, failed a merge gate).
+// It is put again instead, delivered to the stream that stands or queued for
+// the next, with its client's bytes still unread in the kernel.
+func (r *returns) requeue(name string, s *stream) StreamStats {
+	files := s.unreceived()
+	for _, file := range files {
+		r.put(name, file)
+	}
+	s.send.Lock()
+	defer s.send.Unlock()
+	return StreamStats{Sent: s.sentCount, Received: s.receivedCount, Requeued: len(files)}
 }
 
 // subscribe makes CONN NAME's accept stream, ending the one before it, sends
 // every connection waiting, and holds the stream until its client asks to
 // stop, half-closes, or the holder stops. READ is what its client wrote past
-// the request line. It answers the client's breach of the stream, or the
-// failure reading it.
-func (r *returns) subscribe(ctx context.Context, name string, conn *net.UnixConn, read []byte) error {
+// the request line. It answers what the stream moved, and the client's
+// breach of the stream or the failure reading it.
+func (r *returns) subscribe(ctx context.Context, name string, conn *net.UnixConn, read []byte) (StreamStats, error) {
 	s := &stream{conn: conn}
 	r.mu.Lock()
 	older := r.streams[name]
@@ -350,7 +410,7 @@ func (r *returns) subscribe(ctx context.Context, name string, conn *net.UnixConn
 	}
 	r.mu.Unlock()
 	r.end(s)
-	return errors.Join(err, s.release())
+	return r.requeue(name, s), err
 }
 
 // serveStream reads S's client, from what was READ already, until it

@@ -8,6 +8,7 @@ import (
 	"os"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // acceptedUnread dials H's data socket through a listener taken from H and
@@ -279,7 +280,10 @@ func TestADeliveredConnectionStaysTheHoldersUntilReceived(t *testing.T) {
 	}{
 		{name: "sent, it stays open", after: func(*stream) error { return nil }, wantOpen: true},
 		{name: "told received, it is closed", after: (*stream).received},
-		{name: "at the stream's end, it is closed", after: (*stream).release},
+		{name: "at the stream's end unreceived, it stays open for the next stream", after: func(s *stream) error {
+			newReturns().requeue("data", s)
+			return nil
+		}, wantOpen: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -545,5 +549,177 @@ func TestPeerGoneNamesOnlyTheErrnosOfAnEndGone(t *testing.T) {
 				t.Fatalf("peerGone(%v) = %v, want %v", tc.err, got, tc.want)
 			}
 		})
+	}
+}
+
+// grantOf answers H's next grant of VERB, past the takes the fixtures ask
+// for (acceptedUnread takes a listener), failing on any other.
+func grantOf(t *testing.T, h *holder, verb Verb) Grant {
+	t.Helper()
+	for {
+		select {
+		case g := <-h.grants:
+			if g.Verb == VerbTake && verb != VerbTake {
+				continue
+			}
+			if g.Verb != verb {
+				t.Fatalf("grant = %+v, want a %s", g, verb)
+			}
+			return g
+		case <-time.After(takeBound):
+			t.Fatalf("no %s grant within %v", verb, takeBound)
+			return Grant{}
+		}
+	}
+}
+
+func TestAConnectionSentOnAStreamThatEndsUnreceivedGoesToTheNextStream(t *testing.T) {
+	// Arrange: the departing server's own stream still stands at the holder
+	// when it hands a connection back, so the holder sends it there; the
+	// server closes the stream without ever reading it.
+	h := startHolder(t)
+	departing := subscribe(t, h, "data")
+	client, file := acceptedUnread(t, h)
+	if err := handBack(t, h, file); err != nil {
+		t.Fatalf("Return: %v", err)
+	}
+	file.Close()
+	if g := grantOf(t, h, VerbReturn); !g.Delivered {
+		t.Fatalf("the return's grant = %+v, want it delivered on the standing stream", g)
+	}
+
+	// Act
+	if err := departing.Close(); err != nil {
+		t.Fatalf("close the departing stream: %v", err)
+	}
+	g := grantOf(t, h, VerbAccept)
+	next := subscribe(t, h, "data")
+
+	// Assert: the stream's end requeued it, the next stream receives it, and
+	// the client's call reaches the next server.
+	if g.Err != nil || g.Stream != (StreamStats{Sent: 1, Received: 0, Requeued: 1}) {
+		t.Fatalf("the departing stream's grant = %+v, want one connection sent, none received, one requeued", g)
+	}
+	conn, err := next.Next()
+	if err != nil {
+		t.Fatalf("the next stream's Next: %v", err)
+	}
+	defer conn.Close()
+	readsTheCall(t, client, conn)
+}
+
+func TestAFailedDeliveryIsDecidedAgainAgainstTheStreamStandingNow(t *testing.T) {
+	cases := []struct {
+		name          string
+		between       bool
+		wantDelivered bool
+	}{
+		{name: "the same stream still stands, so the connection is queued for the next"},
+		{name: "a newer stream stands by then, so the connection is delivered to it", between: true, wantDelivered: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange: the standing stream's client is gone, so a delivery on
+			// it fails; a newer stream subscribes between that failure and
+			// the look that follows it.
+			r := newReturns()
+			deadHolderEnd, deadClientEnd := unixPair(t)
+			deadClientEnd.Close()
+			older := &stream{conn: deadHolderEnd}
+			r.streams["data"] = older
+			newerHolderEnd, newerClientEnd := unixPair(t)
+			newer := &stream{conn: newerHolderEnd}
+			if tc.between {
+				r.deliverFailed = func(name string) {
+					r.mu.Lock()
+					r.streams[name] = newer
+					r.mu.Unlock()
+				}
+			}
+			file := tcpServerFile(t)
+
+			// Act
+			delivered := r.put("data", file)
+
+			// Assert
+			if delivered != tc.wantDelivered {
+				t.Fatalf("put delivered = %v, want %v", delivered, tc.wantDelivered)
+			}
+			r.mu.Lock()
+			queued := len(r.waiting["data"])
+			r.mu.Unlock()
+			if tc.wantDelivered {
+				if queued != 0 {
+					t.Fatalf("queued = %d, want none: the newer stream has it", queued)
+				}
+				if err := newerClientEnd.SetReadDeadline(time.Now().Add(takeBound)); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := (&Returned{uc: newerClientEnd, name: "data"}).Next(); err != nil {
+					t.Fatalf("the newer stream's Next = %v, want the connection", err)
+				}
+			} else if queued != 1 {
+				t.Fatalf("queued = %d, want the one connection waiting for the next stream", queued)
+			}
+		})
+	}
+}
+
+func TestAReturnsGrantSaysWhetherItWasDelivered(t *testing.T) {
+	cases := []struct {
+		name      string
+		subscribe bool
+	}{
+		{name: "sent on the standing stream", subscribe: true},
+		{name: "queued with no stream standing"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			h := startHolder(t)
+			if tc.subscribe {
+				subscribe(t, h, "data")
+			}
+			_, file := acceptedUnread(t, h)
+
+			// Act
+			err := handBack(t, h, file)
+
+			// Assert
+			if err != nil {
+				t.Fatalf("Return: %v", err)
+			}
+			if g := grantOf(t, h, VerbReturn); g.Delivered != tc.subscribe {
+				t.Fatalf("the return's grant = %+v, want delivered %v", g, tc.subscribe)
+			}
+		})
+	}
+}
+
+func TestAnAcceptStreamsGrantCountsWhatItMoved(t *testing.T) {
+	// Arrange: two connections handed back on one stream; the client
+	// receives the first and closes before reading the second.
+	h := startHolder(t)
+	stream := subscribe(t, h, "data")
+	for range 2 {
+		_, file := acceptedUnread(t, h)
+		if err := handBack(t, h, file); err != nil {
+			t.Fatalf("Return: %v", err)
+		}
+		grantOf(t, h, VerbReturn)
+	}
+	first, err := stream.Next()
+	if err != nil {
+		t.Fatalf("Next: %v", err)
+	}
+	first.Close()
+
+	// Act
+	stream.Close()
+
+	// Assert
+	g := grantOf(t, h, VerbAccept)
+	if g.Err != nil || g.Stream != (StreamStats{Sent: 2, Received: 1, Requeued: 1}) {
+		t.Fatalf("the stream's grant = %+v, want two sent, one received, one requeued", g)
 	}
 }

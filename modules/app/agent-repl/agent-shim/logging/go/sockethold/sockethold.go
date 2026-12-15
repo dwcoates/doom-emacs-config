@@ -180,6 +180,11 @@ type Grant struct {
 	Verb Verb
 	// Err is why the request was not granted; nil when it was.
 	Err error
+	// Delivered, for a VerbReturn, is whether the connection was sent on
+	// the socket's standing accept stream (false: queued for the next).
+	Delivered bool
+	// Stream, for a VerbAccept, is what the stream moved by its end.
+	Stream StreamStats
 }
 
 // Serve answers every request on CONTROL with the socket of its name from
@@ -259,7 +264,7 @@ func answer(ctx context.Context, conn *net.UnixConn, sockets map[string]*os.File
 		if carried == nil {
 			return refuse(g, errNoFD.Error())
 		}
-		held.put(name, carried)
+		g.Delivered = held.put(name, carried)
 		if _, err := conn.Write([]byte{StatusOK}); err != nil {
 			g.Err = fmt.Errorf("answer the return: %w", err)
 		}
@@ -270,7 +275,9 @@ func answer(ctx context.Context, conn *net.UnixConn, sockets map[string]*os.File
 		if _, ok := sockets[name]; !ok {
 			return refuse(g, fmt.Sprintf("this holder holds no socket named %q", name))
 		}
-		if err := held.subscribe(ctx, name, conn, rest); err != nil {
+		stats, err := held.subscribe(ctx, name, conn, rest)
+		g.Stream = stats
+		if err != nil {
 			g.Err = err
 		}
 		return g

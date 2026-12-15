@@ -111,11 +111,11 @@ func run(ctx context.Context, control string, hold []string, activateSockets fun
 		case g.Verb == sockethold.VerbReturn && g.Err != nil:
 			log.Error("sockethold.return", "a connection handed back was not kept", recordlog.Context{"socket": g.Name, "cause": g.Err.Error()})
 		case g.Verb == sockethold.VerbReturn:
-			log.Info("sockethold.return", "kept a connection a departing server handed back, for the next to accept", recordlog.Context{"socket": g.Name})
+			log.Info("sockethold.return", "kept a connection a departing server handed back, for the next to accept", recordlog.Context{"socket": g.Name, "delivered": g.Delivered})
 		case g.Verb == sockethold.VerbAccept && g.Err != nil:
-			log.Error("sockethold.accept", "an accept stream of handed-back connections was refused, or failed before its end", recordlog.Context{"socket": g.Name, "cause": g.Err.Error()})
+			log.Error("sockethold.accept", "an accept stream of handed-back connections was refused, or failed before its end", recordlog.Context{"socket": g.Name, "cause": g.Err.Error(), "sent": g.Stream.Sent, "received": g.Stream.Received, "requeued": g.Stream.Requeued})
 		case g.Verb == sockethold.VerbAccept:
-			log.Info("sockethold.accept", "an accept stream of handed-back connections ended", recordlog.Context{"socket": g.Name})
+			log.Info("sockethold.accept", "an accept stream of handed-back connections ended", recordlog.Context{"socket": g.Name, "sent": g.Stream.Sent, "received": g.Stream.Received, "requeued": g.Stream.Requeued})
 		case g.Err != nil:
 			log.Error("sockethold.grant", "a request for a held socket was not granted", recordlog.Context{"socket": g.Name, "cause": g.Err.Error()})
 		default:
