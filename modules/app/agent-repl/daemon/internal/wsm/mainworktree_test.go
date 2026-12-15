@@ -40,3 +40,26 @@ func TestMainWorkspaceName(t *testing.T) {
 		t.Fatalf("MainWorkspaceName(%q) = %q, want %q", repository, got, "main (doom)")
 	}
 }
+
+func TestLeadDisplayName(t *testing.T) {
+	cases := []struct {
+		name string
+		ws   Workspace
+		want string
+	}{
+		{"repository lead", Workspace{Name: "main (doom)", Leads: SpaceRepository}, "Production Mediator (doom)"},
+		{"merge queue lead", Workspace{Name: MergeQueueLeadName, Leads: SpaceMergeQueue}, "Deploy Mediator (doom)"},
+		{"ordinary workspace", Workspace{Name: "fix-it"}, "fix-it"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			// Act
+			got := LeadDisplayName(c.ws, "doom")
+
+			// Assert
+			if got != c.want {
+				t.Fatalf("LeadDisplayName = %q, want %q", got, c.want)
+			}
+		})
+	}
+}

@@ -24,3 +24,19 @@ func IsMainWorktree(workspaceDir, repoDir string) bool {
 func MainWorkspaceName(repository string) string {
 	return fmt.Sprintf("main (%s)", repository)
 }
+
+// LeadDisplayName is the name a workspace is shown under to the user, such as
+// in a desktop banner's title: a repository's lead is "Production Mediator
+// (<repository-name>)", its merge queue's lead "Deploy Mediator
+// (<repository-name>)", and every other workspace its own name. It is the ONE
+// spelling of those labels; the stored names (MainWorkspaceName,
+// MergeQueueLeadName) stay what branches, directories and verbs address.
+func LeadDisplayName(w Workspace, repository string) string {
+	switch {
+	case w.LeadsRepository():
+		return fmt.Sprintf("Production Mediator (%s)", repository)
+	case w.LeadsMergeQueue():
+		return fmt.Sprintf("Deploy Mediator (%s)", repository)
+	}
+	return w.Name
+}

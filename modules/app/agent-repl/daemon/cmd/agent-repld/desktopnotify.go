@@ -106,7 +106,7 @@ func resolveNotifyProgram[T interface{ Program() string }](log dlog.Logger, role
 }
 
 // bannerWorkspaces answers a banner's workspace from the registry: the name
-// it is titled by, which is also the name its tab carries, and the directory
+// it is titled by (wsm.LeadDisplayName for a repository's leads), and the directory
 // its click's WorkspaceRef echoes.
 type bannerWorkspaces struct {
 	db wsm.DB
@@ -118,7 +118,22 @@ func (w bannerWorkspaces) Workspace(ctx context.Context, ws ids.WorkspaceID) (de
 	if err != nil {
 		return desktopnotify.Workspace{}, fmt.Errorf("read workspace %q for its banner: %w", ws, err)
 	}
-	return desktopnotify.Workspace{Name: record.Name, Dir: record.Dir}, nil
+	name := record.Name
+	if record.LeadsRepository() || record.LeadsMergeQueue() {
+		repos, err := w.db.ListRepositories(ctx)
+		if err != nil {
+			return desktopnotify.Workspace{}, fmt.Errorf("read repositories for workspace %q's banner: %w", ws, err)
+		}
+		for _, repo := range repos {
+			if repo.ID == record.Repo {
+				name = wsm.LeadDisplayName(record, repo.Name)
+			}
+		}
+		if name == record.Name {
+			return desktopnotify.Workspace{}, fmt.Errorf("workspace %q's repository %q is not registered, so its lead banner has no repository name", ws, record.Repo)
+		}
+	}
+	return desktopnotify.Workspace{Name: name, Dir: record.Dir}, nil
 }
 
 // clickForwarder carries a banner's click to the server's host stream. The

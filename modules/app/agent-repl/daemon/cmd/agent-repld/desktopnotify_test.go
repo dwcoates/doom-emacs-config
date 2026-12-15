@@ -19,8 +19,14 @@ import (
 // namesDB answers one workspace record, or one error.
 type namesDB struct {
 	wsm.DB
-	record wsm.Workspace
-	err    error
+	record   wsm.Workspace
+	repos    []wsm.Repository
+	err      error
+	reposErr error
+}
+
+func (d namesDB) ListRepositories(context.Context) ([]wsm.Repository, error) {
+	return d.repos, d.reposErr
 }
 
 func (d namesDB) Workspace(context.Context, ids.WorkspaceID) (wsm.Workspace, error) {
@@ -52,6 +58,58 @@ func TestBannerWorkspacesSurfacesAFailedRead(t *testing.T) {
 	// Assert
 	if !errors.Is(err, cause) || !strings.Contains(err.Error(), `"ws1"`) {
 		t.Fatalf("Workspace error = %v, want the read's cause naming the workspace", err)
+	}
+}
+
+func TestBannerWorkspacesNamesLeadsByTheirDisplayLabel(t *testing.T) {
+	cases := []struct {
+		name   string
+		record wsm.Workspace
+		want   string
+	}{
+		{"repository lead", wsm.Workspace{Name: "main (doom)", Dir: "/doom", Repo: "r1", Leads: wsm.SpaceRepository}, "Production Mediator (doom)"},
+		{"merge queue lead", wsm.Workspace{Name: "deploy-mediator", Dir: "/d", Repo: "r1", Leads: wsm.SpaceMergeQueue}, "Deploy Mediator (doom)"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			// Arrange
+			workspaces := bannerWorkspaces{db: namesDB{record: c.record, repos: []wsm.Repository{{ID: "r1", Name: "doom"}}}}
+
+			// Act
+			got, err := workspaces.Workspace(context.Background(), "ws1")
+
+			// Assert
+			if err != nil || got.Name != c.want {
+				t.Fatalf("Workspace = (%+v, %v), want name %q", got, err, c.want)
+			}
+		})
+	}
+}
+
+func TestBannerWorkspacesSurfacesAFailedRepositoryRead(t *testing.T) {
+	// Arrange
+	cause := errors.New("db down")
+	workspaces := bannerWorkspaces{db: namesDB{record: wsm.Workspace{Leads: wsm.SpaceMergeQueue, Repo: "r1"}, reposErr: cause}}
+
+	// Act
+	_, err := workspaces.Workspace(context.Background(), "ws1")
+
+	// Assert
+	if !errors.Is(err, cause) {
+		t.Fatalf("Workspace error = %v, want the repository read's cause", err)
+	}
+}
+
+func TestBannerWorkspacesRefusesALeadWhoseRepositoryIsUnregistered(t *testing.T) {
+	// Arrange
+	workspaces := bannerWorkspaces{db: namesDB{record: wsm.Workspace{Leads: wsm.SpaceMergeQueue, Repo: "r1"}}}
+
+	// Act
+	_, err := workspaces.Workspace(context.Background(), "ws1")
+
+	// Assert
+	if err == nil || !strings.Contains(err.Error(), "not registered") {
+		t.Fatalf("Workspace error = %v, want an unregistered-repository refusal", err)
 	}
 }
 
