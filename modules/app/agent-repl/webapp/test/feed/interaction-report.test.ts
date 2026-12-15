@@ -21,6 +21,7 @@ import { createLocalFailures } from "../../src/failure/local.js";
 import type { AgentReplClient } from "../../src/rpc/client.js";
 import { workspaceRef } from "../../src/rpc/workspace-ref.js";
 import { READER_INPUTS } from "../../src/scroll.js";
+import { settableScrollTop } from "../dom-rect.js";
 import { captureLogRecords, forwardedRecord, forwardedRecords, type LogCapture } from "../log-capture.js";
 
 let sent: ReportUserInteractionRequest[];
@@ -30,7 +31,6 @@ let quiesced: boolean;
 let box: HTMLElement;
 let uninstall: () => void;
 let capture: LogCapture;
-let top: number;
 
 const PAGE_PX = 800;
 
@@ -69,7 +69,7 @@ function readerInput(kind: string = "wheel"): void {
 
 /** The feed moving by PX, as its scroll event reports. */
 function moveBy(px: number): void {
-  top += px;
+  box.scrollTop += px;
   box.dispatchEvent(new Event("scroll"));
 }
 
@@ -85,9 +85,8 @@ beforeEach(() => {
   nowMs = 100_000;
   quiesced = false;
   box = document.createElement("div");
-  top = 0;
   Object.defineProperty(box, "clientHeight", { configurable: true, get: () => PAGE_PX });
-  Object.defineProperty(box, "scrollTop", { configurable: true, get: () => top });
+  settableScrollTop(box);
   document.body.appendChild(box);
   capture = captureLogRecords("debug");
   uninstall = installFeedInteractionReport(context(), box);
