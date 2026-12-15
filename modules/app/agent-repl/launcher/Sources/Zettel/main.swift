@@ -7,8 +7,6 @@ import ApplicationServices
 import UserNotifications
 import ZettelLauncher
 
-/// The application whose window a click or an open by hand brings forward.
-let emacsBundleID = "org.gnu.Emacs"
 /// Zettel's own bundle ID: the bundle is unusable without one, so its absence
 /// stops the launcher at start.
 let zettelBundleID: String = {
@@ -31,6 +29,9 @@ enum Op {
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     let options: Options
     let log: FileLogger
+    /// Brings forward the Emacs app agent-repl's installer pins, which a click
+    /// or an open by hand activates, never one found by bundle ID (Emacs.swift).
+    let emacs: EmacsForwarder
     var clicks: ClickReporter!
     var watcher: AdvertisementWatcher!
     var server: BannerServer!
@@ -39,9 +40,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// The one-instance lock, held for the life of the process.
     var lock: Int32 = -1
 
-    init(options: Options, log: FileLogger) {
+    init(options: Options, log: FileLogger, emacs: URL) {
         self.options = options
         self.log = log
+        self.emacs = EmacsForwarder(
+            app: emacs, exists: { FileManager.default.fileExists(atPath: $0.path) },
+            open: { url, done in
+                let configuration = NSWorkspace.OpenConfiguration()
+                configuration.activates = true
+                NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, error in done(error) }
+            },
+            log: log)
     }
 
     // The delegate is set BEFORE launching finishes, so a click that launched
@@ -170,19 +179,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     func bringEmacsForward(because reason: String) {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: emacsBundleID) else {
-            log.error(Op.app, "Emacs is not installed where macOS can find it; nothing was brought forward", ["reason": reason, "bundle": emacsBundleID])
-            return
-        }
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = true
-        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { [log] _, error in
-            if let error {
-                log.error(Op.app, "bringing Emacs forward failed", ["reason": reason, "cause": "\(error)"])
-            } else {
-                log.debug(Op.app, "brought Emacs forward", ["reason": reason])
-            }
-        }
+        emacs.bringForward(because: reason)
     }
 }
 
@@ -235,7 +232,17 @@ case .requestAccessibility:
     _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
     exitWithAccessibility()
 }
-let delegate = AppDelegate(options: options, log: FileLogger(path: options.logPath))
+let log = FileLogger(path: options.logPath)
+// THE PINNED EMACS APP IS AN INVARIANT OF THE BUNDLE: bin/build-launcher.sh
+// writes it, so a bundle without it was not built by that script.
+let emacsApp: URL
+do {
+    emacsApp = try emacsApplication(info: Bundle.main.infoDictionary)
+} catch {
+    log.error(Op.app, "Zettel's bundle names no Emacs app to bring forward; Zettel exits", ["cause": "\(error)"])
+    fatalError("Zettel: \(error)")
+}
+let delegate = AppDelegate(options: options, log: log, emacs: emacsApp)
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 app.delegate = delegate

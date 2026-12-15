@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Hermetic tests for bin/build-launcher.sh: the bundle it assembles carries the
 # Zettel executable its own SwiftPM run built, never one left by an earlier
-# build. swift is a stub that, like the real one, builds only the LAST
+# build, and its Info.plist names the pinned Emacs app. swift is a stub that, like the real one, builds only the LAST
 # --product it is given (and every product when given none); iconutil, codesign,
 # security and lsregister are stubs too.
 
@@ -29,8 +29,8 @@ case_root() {
   local root="$TMP/$1"
   mkdir -p "$root/bin" "$root/launcher/Bundle" "$root/stubs" "$root/home"
   cp "$THIS_DIR/build-launcher.sh" "$THIS_DIR/lib-signing.sh" "$THIS_DIR/lib-service.sh" "$root/bin/"
-  printf '<plist/>\n' >"$root/launcher/Bundle/Info.plist"
-  printf '{"requirements": [{"id": "local-signing", "kind": "signing_identity", "name": "case signing"}]}\n' >"$root/requirements.json"
+  printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>app.zettel</string></dict></plist>\n' >"$root/launcher/Bundle/Info.plist"
+  printf '{"requirements": [{"id": "local-signing", "kind": "signing_identity", "name": "case signing"}, {"id": "emacs", "install": {"source": {"darwin": {"app": "/Applications/Case Emacs.app"}}}}]}\n' >"$root/requirements.json"
   cat >"$root/stubs/swift" <<'STUB'
 #!/usr/bin/env bash
 # build -c release [--product P]... | build -c release --show-bin-path
@@ -102,6 +102,26 @@ test_a_run_that_does_not_produce_a_product_fails_loudly() {
   if [ "$(cat "$root/rc")" != 0 ] && grep -q 'did not produce .*/Zettel$' "$root/log" && [ ! -e "$root/out/Zettel.app" ]; then
     pass "a run that leaves a product unbuilt fails naming it, with no bundle written"
   else fail "missing product" "rc=$(cat "$root/rc")" "$(cat "$root/log")"; fi
+}
+
+test_the_bundle_names_the_pinned_emacs_app() {
+  local root got
+  root="$(case_root emacs)"
+  run_build "$root"
+  got="$(plutil -extract ZettelEmacsApplication raw "$root/out/Zettel.app/Contents/Info.plist" 2>&1 || true)"
+  if [ "$(cat "$root/rc")" = 0 ] && [ "$got" = "/Applications/Case Emacs.app" ]; then
+    pass "the bundle's Info.plist names the emacs requirement's darwin app as ZettelEmacsApplication"
+  else fail "pinned emacs app" "rc=$(cat "$root/rc")" "got=$got" "$(cat "$root/log")"; fi
+}
+
+test_a_manifest_without_an_emacs_app_fails_loudly() {
+  local root
+  root="$(case_root no-emacs)"
+  printf '{"requirements": [{"id": "local-signing", "kind": "signing_identity", "name": "case signing"}]}\n' >"$root/requirements.json"
+  run_build "$root"
+  if [ "$(cat "$root/rc")" != 0 ] && grep -q 'names no emacs install.source.darwin.app' "$root/log" && [ ! -e "$root/out/Zettel.app" ]; then
+    pass "a manifest naming no emacs darwin app fails the build, with no bundle written"
+  else fail "no emacs app" "rc=$(cat "$root/rc")" "$(cat "$root/log")"; fi
 }
 
 test_the_script_asks_swift_for_no_single_product() {

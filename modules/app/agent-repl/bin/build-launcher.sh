@@ -17,6 +17,12 @@
 # release build, the Info.plist is launcher/Bundle/Info.plist, and the icon is
 # rendered from source by the ZettelIcon target at every size iconutil packs.
 #
+# THE INFO.PLIST CARRIES THE PINNED EMACS APP (ZettelEmacsApplication): the
+# `emacs` requirement's install.source.darwin.app in requirements.json, the one
+# app a banner click or an open by hand brings forward. The launcher never
+# resolves Emacs by its bundle ID, which every Emacs build shares
+# (launcher/Sources/ZettelLauncher/Emacs.swift).
+#
 # INSTALLING REPLACES THE WHOLE BUNDLE BY RENAME, so a click on a banner never
 # finds a half-copied app: the new bundle is copied beside the old one, and
 # the two are swapped by mv. ~/Applications is where Spotlight and Finder
@@ -44,6 +50,11 @@ done
 APPS="${AGENT_REPL_APPLICATIONS_DIR:-$HOME/Applications}"
 LSREGISTER="${AGENT_REPL_LSREGISTER:-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister}"
 LABEL="app.zettel.launcher"
+EMACS_APP="$(jq -r '[.requirements[] | select(.id == "emacs") | .install.source.darwin.app // empty] | first // empty' "$ROOT/requirements.json")"
+if [ -z "$EMACS_APP" ]; then
+    echo "build-launcher.sh: $ROOT/requirements.json names no emacs install.source.darwin.app for the launcher to bring forward" >&2
+    exit 1
+fi
 
 echo "[build-launcher] building the release products..."
 # ONE SwiftPM run for both products: each run resolves and plans the package
@@ -68,6 +79,7 @@ trap 'rm -rf "$WORK"' EXIT
 STAGE="$WORK/Zettel.app"
 mkdir -p "$STAGE/Contents/MacOS" "$STAGE/Contents/Resources" "$WORK/AppIcon.iconset"
 cp "$LAUNCHER/Bundle/Info.plist" "$STAGE/Contents/Info.plist"
+plutil -insert ZettelEmacsApplication -string "$EMACS_APP" "$STAGE/Contents/Info.plist"
 cp "$BIN/Zettel" "$STAGE/Contents/MacOS/Zettel"
 for px in 16 32 128 256 512; do
     "$BIN/ZettelIcon" "$px" "$WORK/AppIcon.iconset/icon_${px}x${px}.png"
