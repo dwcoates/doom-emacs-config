@@ -580,11 +580,12 @@ missing here or there is a broken seam.")
                 ((symbol-function 'agent-repl-wire-encode-watch-host-workspace-request)
                  (lambda (request) (setq encoded request) nil))
                 ((symbol-function 'agent-repl-wire-decode-watch-host-workspace-response)
-                 (lambda (_a) nil)))
+                 (lambda (_a) nil))
+                ((symbol-function 'agent-repl-editor-instance) (lambda () "emacs-1")))
         ;; Act
         (agent-repl-rpc-watch-host-workspace nil ref #'ignore #'ignore))
       ;; Assert
-      (should (equal encoded (list :workspace ref)))
+      (should (equal encoded (list :workspace ref :editor "emacs-1")))
       (should (eq (plist-get encoded :workspace) ref)))))
 
 (ert-deftest agent-repl-test-rpc-roster-stream-sends-an-empty-request ()

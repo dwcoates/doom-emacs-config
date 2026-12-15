@@ -142,6 +142,7 @@
 (declare-function agent-repl-webhost-ensure-page "webhost" (ws why))
 (declare-function agent-repl-webhost-remove "webhost" (ws &optional unloading))
 (declare-function agent-repl-page-report-unloaded "page-report" (ws why))
+(declare-function agent-repl-editor-instance "rpc" ())
 (declare-function agent-repl-page-drop-announced "page-unload" (ws still-p drop on-kept))
 (declare-function agent-repl-webhost-reload-page "webhost" (ws))
 (declare-function agent-repl-webhost-show "webhost" (ws))
@@ -1398,7 +1399,7 @@ this machine instead."
 (defun agent-repl-frontend-webview-url (ws)
   "Return the webapp URL WS's webview loads.
 
-  http://ws-<id>.localhost:<daemon port>/?workspace=<id>&dir=<dir>&log_level=<level>
+  http://ws-<id>.localhost:<daemon port>/?workspace=<id>&dir=<dir>&editor=<editor>&log_level=<level>
 
 The host is the workspace's own (`agent-repl--frontend-page-origin' says
 why); the port is the owning daemon's.
@@ -1416,6 +1417,12 @@ variable becomes the logging contract's explicit `info' default; an invalid
 present value fails before the webview is created.  A level other than
 `info' is a window, so it rides with `&log_level_until=<unix seconds>', its
 end: a page reloaded from that address after the window ends boots at info.
+
+THE EDITOR IS THIS EMACS PROCESS'S IDENTITY (`agent-repl-editor-instance'),
+which the page states unchanged on its own stream
+\(WorkspacePageDocument.editor), so the daemon counts the page's view
+against this editor's own reports of it and never another editor's.  No
+daemon knows which Emacs loaded a page, so only the URL can carry it.
 
 Nothing else rides the URL.  There is no composer flag (the webapp runs
 composer-less unless `&composer=1', which only dev mode and the webapp's
@@ -1439,10 +1446,11 @@ than no webview."
     (unless conn
       (agent-repl--fatal ws "elisp.frontend.webview-url: no connection for ws={ws}" :ws ws))
     (let* ((level (agent-repl--frontend-log-level ws))
-           (url (format "%s/?workspace=%s&dir=%s&log_level=%s%s"
+           (url (format "%s/?workspace=%s&dir=%s&editor=%s&log_level=%s%s"
                         (agent-repl--frontend-page-origin ws conn)
                         (url-hexify-string (plist-get ref :id))
                         (url-hexify-string (plist-get ref :dir))
+                        (url-hexify-string (agent-repl-editor-instance))
                         (url-hexify-string (symbol-name (plist-get level :level)))
                         (if-let ((until (plist-get level :until)))
                             (format "&log_level_until=%d" until)

@@ -1047,13 +1047,17 @@ VALUE is (:workspace REF :token TOKEN :outcome OUTCOME), all required."
   (agent-repl-wire-encode-workspace-ref value))
 
 (defun agent-repl-wire-encode-watch-host-workspace-request (value)
-  "Encode the WatchHostWorkspaceRequest plist VALUE `(:workspace REF)'."
-  (agent-repl-wire--require-fields "WatchHostWorkspaceRequest" value '(:workspace))
+  "Encode the WatchHostWorkspaceRequest plist VALUE `(:workspace REF :editor ID)'.
+ID is this Emacs process's identity (`agent-repl-editor-instance'): the
+daemon keeps what this editor reports of the workspace's page only while
+one of its own host streams of the workspace stands."
+  (agent-repl-wire--require-fields "WatchHostWorkspaceRequest" value '(:workspace :editor))
   (agent-repl-wire--encoded
    "WatchHostWorkspaceRequest"
    (list (cons 'workspace
                (agent-repl-wire-encode-watch-host-workspace-request-workspace
-                (plist-get value :workspace))))))
+                (plist-get value :workspace)))
+         (cons 'editor (agent-repl-wire-encode-editor-instance (plist-get value :editor))))))
 
 (defun agent-repl-wire-decode-watch-host-workspace-response-host (value)
   "Decode the `host' push arm VALUE as a HostWorkspace."
@@ -1604,15 +1608,19 @@ and PID the page view's web content process when it has one,
        (:not-held notHeld ,(lambda (v) (agent-repl-wire--encode-empty "ReportPageStateNotHeld" v)))))))
 
 (defun agent-repl-wire-encode-report-page-state-request (value)
-  "Encode ReportPageStateRequest VALUE `(:workspace REF :report REPORT)'.
+  "Encode ReportPageStateRequest VALUE `(:workspace REF :report REPORT :editor ID)'.
 Emacs's report of whether its web view holds the workspace's page, and
 why; REPORT is as `agent-repl-wire-encode-report-page-state-request-report'
-takes it."
-  (agent-repl-wire--require-fields "ReportPageStateRequest" value '(:workspace :report))
+takes it, and ID is this Emacs process's identity
+\(`agent-repl-editor-instance'), so the report sets and forgets only this
+editor's page."
+  (agent-repl-wire--require-fields "ReportPageStateRequest" value '(:workspace :report :editor))
   (agent-repl-wire--encoded
    "ReportPageStateRequest"
-   (cons (cons 'workspace (agent-repl-wire-encode-workspace-ref (plist-get value :workspace)))
-         (agent-repl-wire-encode-report-page-state-request-report (plist-get value :report)))))
+   (append
+    (cons (cons 'workspace (agent-repl-wire-encode-workspace-ref (plist-get value :workspace)))
+          (agent-repl-wire-encode-report-page-state-request-report (plist-get value :report)))
+    (list (cons 'editor (agent-repl-wire-encode-editor-instance (plist-get value :editor)))))))
 
 (defun agent-repl-wire-decode-report-page-state-response (value)
   "Decode VALUE as `ReportPageStateResponse'.  THE ARM IS THE OUTCOME."
@@ -1901,8 +1909,9 @@ THE ARM IS THE ANSWER: `:banner' names the workspace a focus gain claimed,
 
 (defun agent-repl-wire-encode-editor-instance (value)
   "Encode `EditorInstance' from the string VALUE, this Emacs process's identity.
-REQUIRED and never empty: a watch without it is refused, and an empty one
-is refused HERE, before anything is sent."
+REQUIRED and never empty wherever Emacs names itself (its daemon stream,
+its host streams, its page reports): an empty one is refused HERE, before
+anything is sent."
   (agent-repl-wire--require-string "EditorInstance" 'value value)
   (agent-repl-wire--encoded
    "EditorInstance"

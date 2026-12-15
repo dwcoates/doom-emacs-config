@@ -1919,7 +1919,8 @@ accessor would not reach the code under test."
           (append '("AGENT_REPL_LOG_LEVEL" "AGENT_REPL_LOG_LEVEL_UNTIL")
                   process-environment)))
      (cl-letf (((symbol-function 'agent-repl-host-ref) (lambda (_ws) ,ref))
-               ((symbol-function 'agent-repl-host-conn) (lambda (_ws) conn)))
+               ((symbol-function 'agent-repl-host-conn) (lambda (_ws) conn))
+               ((symbol-function 'agent-repl-editor-instance) (lambda () "emacs-1-2.5")))
        ,@body)))
 
 (ert-deftest agent-repl-test-frontend-url-is-the-daemon-address-and-the-ref ()
@@ -1929,7 +1930,18 @@ accessor would not reach the code under test."
     (agent-repl-test-frontend--with-ref '(:id "ws-1" :dir "/w/one") "127.0.0.1:7777"
       ;; Act / Assert
       (should (equal (agent-repl-frontend-webview-url "alpha")
-                     "http://ws-ws-1.localhost:7777/?workspace=ws-1&dir=%2Fw%2Fone&log_level=info")))))
+                     "http://ws-ws-1.localhost:7777/?workspace=ws-1&dir=%2Fw%2Fone&editor=emacs-1-2.5&log_level=info")))))
+
+(ert-deftest agent-repl-test-frontend-url-names-this-emacs-hexified ()
+  "The page is told which Emacs holds it, encoded, so it can name that editor
+on its own stream."
+  ;; Arrange
+  (agent-repl-test--with-clean-state
+    (agent-repl-test-frontend--with-ref '(:id "ws-1" :dir "/w") "127.0.0.1:1"
+      (cl-letf (((symbol-function 'agent-repl-editor-instance) (lambda () "emacs 1/2")))
+        ;; Act / Assert
+        (should (string-match-p "&editor=emacs%201%2F2&"
+                                (agent-repl-frontend-webview-url "alpha")))))))
 
 (ert-deftest agent-repl-test-frontend-url-hexifies-the-id ()
   "An opaque id is echoed verbatim, URL-encoded — never parsed or rebuilt."
