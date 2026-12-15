@@ -97,6 +97,10 @@ describe("the page's connection budget", () => {
       // A workspace page's mention targets: read through the mux's
       // `workspaceMentions` arm.
       "watchWorkspaceMentions",
+      // The sidebar's popups and the gestures answering them: read through the
+      // mux's `sidebarPopups` and `sidebarPopupReplies` arms.
+      "watchSidebarPopups",
+      "watchSidebarPopupReplies",
       // The agent CLI's test run and redundancy measurement: finite, but no
       // page has any business opening either, so both stay guarded rather
       // than exempted.
