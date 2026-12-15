@@ -27,6 +27,14 @@
 // alone). The answers (Snapshot, Reported, Processes, ProcessOf) are by
 // workspace, across every editor.
 //
+// A PAGE THAT NAMES NO EDITOR IS MATCHED BY ITS WORKSPACE ALONE (counterpart).
+// A deploy reloads Emacs's code in place but not the page documents it
+// already holds, so a page loaded before the deploy names no editor while its
+// Emacs's reports of it now do (2026-12-15 22:50:43, cause=view_only and
+// emacs_only, for every page loaded before held-page-count-design rolled
+// out). Matched by workspace, such a page agrees with its editor's report the
+// moment the deploy lands, as it did before pages named their editor.
+//
 // EACH PAGE VIEW'S PROCESS stands with Emacs's report of the page (Processes):
 // the Resource Manager's footprint records and the stall beat name the page
 // each web content process holds from it.
@@ -126,8 +134,9 @@ var NoProcess = Process{}
 type Editor string
 
 // UnnamedEditor is the editor of a client built before requests named their
-// editor. An old Emacs and the page documents it loaded both name it, so they
-// still agree with each other while a deploy rolls out.
+// editor: an old Emacs, or a page document loaded before a deploy whose Emacs
+// names itself since. A page of it is matched by its workspace alone
+// (counterpart), so it still agrees with the other party across the deploy.
 const UnnamedEditor Editor = ""
 
 // Page is one editor's page of one workspace: what each party reports, and
@@ -259,7 +268,7 @@ func (t *Table) Snapshot() map[ids.WorkspaceID]LoadReason {
 	defer t.mu.Unlock()
 	out := make(map[ids.WorkspaceID]LoadReason, len(t.views))
 	for _, page := range slices.SortedFunc(maps.Keys(t.views), comparePages) {
-		h, reported := t.held[page]
+		h, reported := counterpart(page, t.held)
 		if !reported {
 			if _, labelled := out[page.Workspace]; !labelled {
 				out[page.Workspace] = LoadUnreported
@@ -464,29 +473,34 @@ func (t *Table) Tick() Check {
 // report alone.
 func (t *Table) disagreementsLocked() map[Page]Cause {
 	out := map[Page]Cause{}
-	reportedWorkspaces := map[ids.WorkspaceID]struct{}{}
-	for page := range t.held {
-		reportedWorkspaces[page.Workspace] = struct{}{}
-	}
 	for page := range t.views {
-		if page.Editor == UnnamedEditor {
-			if _, reported := reportedWorkspaces[page.Workspace]; !reported {
-				out[page] = ViewOnly
-			}
-			continue
-		}
-		if _, reported := t.held[page]; !reported {
+		if _, reported := counterpart(page, t.held); !reported {
 			out[page] = ViewOnly
 		}
 	}
 	for page := range t.held {
-		_, viewed := t.views[page]
-		_, unnamedViewed := t.views[Page{Workspace: page.Workspace}]
-		if !viewed && !unnamedViewed {
+		if _, viewed := counterpart(page, t.views); !viewed {
 			out[page] = EmacsOnly
 		}
 	}
 	return out
+}
+
+// counterpart answers the other party's entry for PAGE in OTHER, and whether
+// it holds one: PAGE itself, else, when PAGE or the other party's page names no
+// editor, the first page of PAGE's workspace by editor. A page that names no
+// editor knows only its workspace, so it is matched by its workspace alone.
+func counterpart[V any](page Page, other map[Page]V) (V, bool) {
+	if v, ok := other[page]; ok {
+		return v, true
+	}
+	for _, p := range slices.SortedFunc(maps.Keys(other), comparePages) {
+		if p.Workspace == page.Workspace && (page.Editor == UnnamedEditor || p.Editor == UnnamedEditor) {
+			return other[p], true
+		}
+	}
+	var none V
+	return none, false
 }
 
 func holds(m map[Page]Cause, cause Cause) bool {
