@@ -63,6 +63,10 @@ type joiningPrompt struct {
 	said   *conversationv1.UserSaid
 	origin conversationv1.PromptOrigin
 	sentBy *ids.WorkspaceID
+	// unread marks a join restored from the session's facts whose prompt
+	// could not be read back (joinrestore.go): its fold and end are a join's,
+	// but it has no words to resubmit.
+	unread bool
 }
 
 // joining answers the oldest prompt of the held line waiting to join the
@@ -602,6 +606,12 @@ func (state *wsState) takeFoldedLocked(turn ids.TurnID) []joiningPrompt {
 // Submit counted it when it first arrived.
 func (q *queue) resubmitFolded(ws ids.WorkspaceID, failed ids.TurnID, folded []joiningPrompt, log dlog.Logger) {
 	for _, prompt := range folded {
+		if prompt.unread {
+			log.Error(opJoin, "a prompt folded into a turn that failed was restored without its words, so it cannot be resubmitted and stays unanswered", dlog.Context{
+				"failed_turn": string(failed), "folded_turn": string(prompt.turn),
+			})
+			continue
+		}
 		again := wsm.NewTurnID()
 		fields := dlog.Context{"failed_turn": string(failed), "folded_turn": string(prompt.turn), "resubmitted_turn": string(again)}
 		// THE MOVE IS RECORDED BEFORE THE NEW TURN IS SUBMITTED, so what

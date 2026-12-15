@@ -417,6 +417,12 @@ type Queue interface {
 	// closed as orphaned. Nothing is popped or delivered: none of them was the
 	// adopted session's turn in flight.
 	OnTurnsEndedUnobserved(ws ids.WorkspaceID, turns []ids.TurnID)
+	// OnJoiningRestored is the LifecycleSink's restored join: TURN was sent
+	// to join INTO, the turn in flight, by a daemon before this one, and the
+	// session's facts name it still joining. The queue rebuilds the join from
+	// the durable row it was sent from, so its fold or end is met as a join's
+	// (joinrestore.go).
+	OnJoiningRestored(ws ids.WorkspaceID, turn, into ids.TurnID)
 	// CloseOrphans closes, in one transaction, every turn of the workspace
 	// that has no terminal, as orphaned, and draws each one's ending in the
 	// feed. It is THE DOOR for a boot's and a teardown's close (turnclose.go):

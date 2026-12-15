@@ -3517,6 +3517,7 @@ func (q *fakeQueue) SubmitSessionAct(context.Context, ids.WorkspaceID, promptque
 func (q *fakeQueue) OnTurnEnded(ids.WorkspaceID, ids.TurnID, wsm.TurnClose)    {}
 func (q *fakeQueue) OnTurnAdopted(ids.WorkspaceID, sessionwatcher.AdoptedTurn) {}
 func (q *fakeQueue) OnTurnsEndedUnobserved(ids.WorkspaceID, []ids.TurnID)      {}
+func (q *fakeQueue) OnJoiningRestored(ids.WorkspaceID, ids.TurnID, ids.TurnID) {}
 func (q *fakeQueue) Reviving(ids.WorkspaceID) bool                             { return false }
 func (q *fakeQueue) OnLeaseChanged(ws ids.WorkspaceID) {
 	q.db.mu.Lock()
