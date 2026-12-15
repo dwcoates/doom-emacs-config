@@ -1607,6 +1607,123 @@ wait on a socket teardown for that fact is what left a real stream hanging."
     (should (agent-repl-test-connect--logs-matching
              'warn "elisp\\.connect\\.frame-after-end"))))
 
+;;;; ---- Tests: ordered, non-re-entrant frame delivery ----
+
+(defmacro agent-repl-test-connect--with-reentrant-stream (on-first &rest body)
+  "Run BODY over a stream whose first push runs ON-FIRST from inside its handler.
+ON-FIRST is a form run, with RECORD and STREAM bound, while the push `n=1' is being
+handled, the way a handler that runs the event loop lets the socket\='s
+filter run again.  EVENTS holds `(:start N)' and `(:end N)' per push, in the
+order they happened; CLOSES holds each close outcome."
+  (declare (indent 1))
+  `(agent-repl-test-connect--with-transport
+     (let* ((events nil)
+            (closes nil)
+            (conn (agent-repl-test-connect--conn))
+            (record nil)
+            (stream nil))
+       (setq stream (agent-repl-connect-stream
+                     conn "WatchWorkspaceRoster" "{}"
+                     (lambda (alist)
+                       (let ((n (alist-get 'n alist)))
+                         (push (list :start n) events)
+                         (when (= n 1) ,on-first)
+                         (push (list :end n) events)))
+                     (lambda (outcome) (push outcome closes))))
+       (setq record (agent-repl-test-connect--last-spawn))
+       (agent-repl-test-connect--feed record (agent-repl-test-connect--http 200 ""))
+       ,@body)))
+
+(ert-deftest agent-repl-test-connect-stream-push-read-mid-handler-waits-for-it ()
+  "A push read while the one before it is handled is handed over only after it.
+The roster gap (2026-12-15): push 163 was applied from inside push 162\='s
+handler, before 162 recorded its revision."
+  ;; Arrange
+  (agent-repl-test-connect--with-reentrant-stream
+      (agent-repl-test-connect--feed record (agent-repl-connect-envelope-encode 0 "{\"n\":2}"))
+    ;; Act
+    (agent-repl-test-connect--feed record (agent-repl-connect-envelope-encode 0 "{\"n\":1}"))
+    ;; Assert
+    (should (equal (nreverse events) '((:start 1) (:end 1) (:start 2) (:end 2))))))
+
+(ert-deftest agent-repl-test-connect-stream-frames-queued-mid-handler-keep-arrival-order ()
+  "Several frames read across re-entries are delivered in the order they arrived."
+  ;; Arrange
+  (agent-repl-test-connect--with-reentrant-stream
+      (progn
+        (agent-repl-test-connect--feed record (agent-repl-connect-envelope-encode 0 "{\"n\":2}"))
+        (agent-repl-test-connect--feed
+         record (concat (agent-repl-connect-envelope-encode 0 "{\"n\":3}")
+                        (agent-repl-connect-envelope-encode 0 "{\"n\":4}"))))
+    ;; Act
+    (agent-repl-test-connect--feed record (agent-repl-connect-envelope-encode 0 "{\"n\":1}"))
+    ;; Assert
+    (should (equal (mapcar #'cadr (seq-filter (lambda (e) (eq (car e) :start)) (nreverse events)))
+                   '(1 2 3 4)))))
+
+(ert-deftest agent-repl-test-connect-stream-end-frame-read-mid-handler-closes-after-it ()
+  "An end frame read while a push is handled closes the stream only after that push."
+  ;; Arrange
+  (agent-repl-test-connect--with-reentrant-stream
+      (progn
+        (agent-repl-test-connect--feed record (agent-repl-connect-envelope-encode #x02 "{}"))
+        (push (list :closes-mid-handler (length closes)) events))
+    ;; Act
+    (agent-repl-test-connect--feed record (agent-repl-connect-envelope-encode 0 "{\"n\":1}"))
+    ;; Assert
+    (should (member '(:closes-mid-handler 0) events))
+    (should (equal closes '((:ended))))))
+
+(ert-deftest agent-repl-test-connect-stream-queued-frames-are-logged ()
+  "Frames queued behind a running handler are recorded with how many wait."
+  ;; Arrange
+  (agent-repl-test-connect--with-reentrant-stream
+      (agent-repl-test-connect--feed record (agent-repl-connect-envelope-encode 0 "{\"n\":2}"))
+    ;; Act
+    (agent-repl-test-connect--feed record (agent-repl-connect-envelope-encode 0 "{\"n\":1}"))
+    ;; Assert
+    (should (agent-repl-test-connect--logs-matching
+             'debug "elisp\\.connect\\.frames-queued method=\"WatchWorkspaceRoster\" frames=1 pending=1"))))
+
+(ert-deftest agent-repl-test-connect-stream-delivers-again-after-a-handler-exits-non-locally ()
+  "A handler that leaves by a throw does not leave the stream marked delivering."
+  ;; Arrange
+  (agent-repl-test-connect--with-reentrant-stream
+      (throw 'agent-repl-test-connect--out nil)
+    (catch 'agent-repl-test-connect--out
+      (agent-repl-test-connect--feed record (agent-repl-connect-envelope-encode 0 "{\"n\":1}")))
+    ;; Act
+    (agent-repl-test-connect--feed record (agent-repl-connect-envelope-encode 0 "{\"n\":2}"))
+    ;; Assert
+    (should (member '(:end 2) events))))
+
+(ert-deftest agent-repl-test-connect-stream-frame-after-a-cancel-is-not-delivered ()
+  "A frame read after the client cancelled mid-handler is never a push."
+  ;; Arrange
+  (agent-repl-test-connect--with-reentrant-stream
+      (progn
+        (agent-repl-test-connect--feed record (agent-repl-connect-envelope-encode 0 "{\"n\":2}"))
+        (agent-repl-connect-stream-cancel stream))
+    ;; Act
+    (agent-repl-test-connect--feed record (agent-repl-connect-envelope-encode 0 "{\"n\":1}"))
+    ;; Assert
+    (should-not (member '(:start 2) events))))
+
+(ert-deftest agent-repl-test-connect-stream-frame-after-a-cancel-is-logged-below-warning ()
+  "A frame after the client\='s own cancel is recorded at DEBUG, never as a
+producer contradicting its end frame."
+  ;; Arrange
+  (agent-repl-test-connect--with-reentrant-stream
+      (progn
+        (agent-repl-test-connect--feed record (agent-repl-connect-envelope-encode 0 "{\"n\":2}"))
+        (agent-repl-connect-stream-cancel stream))
+    ;; Act
+    (agent-repl-test-connect--feed record (agent-repl-connect-envelope-encode 0 "{\"n\":1}"))
+    ;; Assert
+    (should (agent-repl-test-connect--logs-matching
+             'debug "elisp\\.connect\\.frame-after-cancel method=\"WatchWorkspaceRoster\""))
+    (should-not (agent-repl-test-connect--logs-matching 'warn "elisp\\.connect\\.frame-after-end"))))
+
 (ert-deftest agent-repl-test-connect-stream-end-frame-then-exit-closes-once ()
   "The sentinel finds the stream already closed and reports nothing again."
   ;; Arrange

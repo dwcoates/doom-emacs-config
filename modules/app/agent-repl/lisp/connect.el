@@ -964,7 +964,9 @@ stream opened.  CANCELLED-P records a client-side cancel so the exit is
 reported as `(:cancelled)' and not as a failure.  CLOSE-REASON holds the
 outcome decided by a terminal envelope, so the sentinel reports what the
 producer said rather than re-deriving it.  CLOSED-P makes ON-CLOSE run
-exactly once, and OPENED-P makes ON-OPEN run exactly once."
+exactly once, and OPENED-P makes ON-OPEN run exactly once.  PENDING holds
+the frames read but not yet handled, oldest first, and DELIVERING-P marks a
+delivery running (`agent-repl-connect--deliver-frames')."
   (process nil)
   (method nil :type string)
   (conn nil)
@@ -975,7 +977,9 @@ exactly once, and OPENED-P makes ON-OPEN run exactly once."
   (opened-p nil)
   (cancelled-p nil)
   (close-reason nil)
-  (closed-p nil))
+  (closed-p nil)
+  (pending nil)
+  (delivering-p nil))
 
 (defun agent-repl-connect--end-frame-reason (method payload)
   "Return the ON-CLOSE outcome carried by terminal PAYLOAD of METHOD.
@@ -1026,6 +1030,66 @@ must not tear down a standing subscription."
       (error
        (agent-repl--error log-scope "elisp.connect.push-unparsable method={method} error={error} payload={payload}"
                           :method (prin1-to-string method) :error (prin1-to-string err) :payload (prin1-to-string payload))))))
+
+(defun agent-repl-connect--deliver-frames (stream frames)
+  "Hand FRAMES, read off STREAM's socket in order, to STREAM one at a time.
+EVERY FRAME IS HANDLED ONLY AFTER THE ONE BEFORE IT RETURNED.  A handler
+that runs the event loop (`accept-process-output' under a synchronous
+call, or anything that waits on one) runs this stream's own filter again
+from inside itself, and a frame handled there would overtake the frame
+still being handled: a roster push applied before the push it is based on
+had recorded its revision (2026-12-15: revision 163 met a roster still
+holding 161 while 162 was mid-apply).  So a delivery that finds one
+already running only queues its FRAMES on PENDING, and the running one
+hands them over, in order, once its own frame returns.  The order of
+delivery is the order of arrival, whatever the handlers do."
+  (setf (agent-repl-connect-stream-pending stream)
+        (append (agent-repl-connect-stream-pending stream) frames))
+  (if (agent-repl-connect-stream-delivering-p stream)
+      (when frames
+        (agent-repl--log (agent-repl-connect-stream-log-scope stream)
+                         "elisp.connect.frames-queued method={method} frames={frames} pending={pending}"
+                         :method (prin1-to-string (agent-repl-connect-stream-method stream))
+                         :frames (length frames)
+                         :pending (length (agent-repl-connect-stream-pending stream))))
+    (setf (agent-repl-connect-stream-delivering-p stream) t)
+    (unwind-protect
+        (while (agent-repl-connect-stream-pending stream)
+          (agent-repl-connect--handle-frame
+           stream (pop (agent-repl-connect-stream-pending stream))))
+      (setf (agent-repl-connect-stream-delivering-p stream) nil))))
+
+(defun agent-repl-connect--handle-frame (stream frame)
+  "Handle FRAME, one `(FLAGS . PAYLOAD)' envelope read off STREAM.
+An end frame closes STREAM, a message frame is a push, and a frame read
+after STREAM ended is never delivered: after the client\='s own cancel it is
+a frame nobody asked for any more (DEBUG), and after its end frame it is
+the producer contradicting itself (WARNING)."
+  (let ((method (agent-repl-connect-stream-method stream))
+        (log-scope (agent-repl-connect-stream-log-scope stream)))
+    (cond
+     ;; A CANCEL STOPS DELIVERY AT ONCE, before its socket's sentinel has
+     ;; closed the stream: the client asked for nothing more.
+     ((agent-repl-connect-stream-cancelled-p stream)
+      (agent-repl--log log-scope "elisp.connect.frame-after-cancel method={method} flags={flags}"
+                       :method (prin1-to-string method) :flags (prin1-to-string (car frame))))
+     ;; THE END FRAME IS THE END.  Anything after it is the producer
+     ;; contradicting itself, never a push to deliver.
+     ((agent-repl-connect-stream-closed-p stream)
+      (agent-repl--warn log-scope "elisp.connect.frame-after-end method={method} flags={flags}"
+                        :method (prin1-to-string method) :flags (prin1-to-string (car frame))))
+     ((agent-repl-connect-envelope-end-frame-p (car frame))
+      ;; ON-CLOSE runs HERE, from the frame that ended the stream, and not
+      ;; from the sentinel: the producer has already said what happened, so
+      ;; a consumer must not wait on a socket teardown to be told.  The
+      ;; socket is closed straight after; the sentinel then finds the stream
+      ;; closed and reports nothing again.
+      (let ((reason (agent-repl-connect--end-frame-reason method (cdr frame))))
+        (setf (agent-repl-connect-stream-close-reason stream) reason)
+        (agent-repl-connect--close-stream stream reason)
+        (agent-repl-connect--close-socket (agent-repl-connect-stream-process stream))))
+     (t
+      (agent-repl-connect--dispatch-push stream (cdr frame))))))
 
 (defun agent-repl-connect--dispatch-open (stream)
   "Run STREAM's ON-OPEN once, the instant its HTTP 200 headers landed.
@@ -1168,28 +1232,8 @@ nothing.  Returns the stream object."
                    (agent-repl-connect--close-socket proc)))
                 (t
                  (agent-repl-connect--dispatch-open stream)
-                 (dolist (frame (agent-repl-connect-envelope-feed parser bytes))
-                   (cond
-                    ;; THE END FRAME IS THE END.  Anything after it is the
-                    ;; producer contradicting itself, never a push to deliver.
-                    ((agent-repl-connect-stream-closed-p stream)
-                     (agent-repl--warn log-scope "elisp.connect.frame-after-end method={method} flags={flags}"
-                                       :method (prin1-to-string method) :flags (prin1-to-string (car frame))))
-                    ((agent-repl-connect-envelope-end-frame-p (car frame))
-                     ;; ON-CLOSE runs HERE, from the frame that ended the
-                     ;; stream, and not from the sentinel: the producer has
-                     ;; already said what happened, so a consumer must not
-                     ;; wait on a socket teardown to be told.  The socket is
-                     ;; closed straight after; the sentinel then finds the
-                     ;; stream closed and reports nothing again.
-                     (let ((reason (agent-repl-connect--end-frame-reason
-                                    method (cdr frame))))
-                       (setf (agent-repl-connect-stream-close-reason stream) reason)
-                       (agent-repl-connect--close-stream stream reason)
-                       (agent-repl-connect--close-socket
-                        (agent-repl-connect-stream-process stream))))
-                    (t
-                     (agent-repl-connect--dispatch-push stream (cdr frame)))))
+                 (agent-repl-connect--deliver-frames
+                  stream (agent-repl-connect-envelope-feed parser bytes))
                  ;; A body the framing declared WHOLE ends the response even
                  ;; when no end frame came with it; the sentinel below calls
                  ;; that what it is.
