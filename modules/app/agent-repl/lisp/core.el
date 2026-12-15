@@ -2453,11 +2453,19 @@ re-points always names a target it just created.")
 Every merged page is read, asynchronously
 \(`agent-repl-roster-merged-entries'), so no merged workspace\='s directory
 is dropped and no push waits on the pages.  ON-FAILURE receives the
-failure, which the roster recorded at ERROR first."
+failure, which the roster recorded at ERROR first.
+
+THE PAGES ARE READ MIXED: a set that moves under the walk is read on,
+never failed.  Each directory is checked once per runtime whichever set
+named it, and a directory a move hid between two pages is named again by
+the push that publishes the moved set, which reads the pages again
+\(`agent-repl--retire-dangling-merged-log-links').  A walk that insisted
+on one set failed on every push of a bulk purge (2026-12-14)."
   (agent-repl-roster-merged-entries
    conn
    (lambda (entries) (funcall on-dirs (agent-repl--entry-dirs entries)))
-   on-failure))
+   on-failure
+   t))
 
 (defvar agent-repl--merged-log-links-token nil
   "The merged set whose directories\=' links were last asked for, or nil.

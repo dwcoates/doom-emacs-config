@@ -828,13 +828,25 @@ is never offered as the list."
                        :max_pages (prin1-to-string max-pages) :revision (nth 0 walked))
       entries)))
 
-(defun agent-repl-roster-merged-entries (conn on-entries on-failure)
+(defun agent-repl-roster-merged-entries (conn on-entries on-failure &optional mixed)
   "Page every merged workspace on CONN asynchronously, as walk entries.
 ON-ENTRIES receives the entries `agent-repl-roster-merged-entries-sync'
 would answer; ON-FAILURE receives the failure\='s signal data
 \(`agent-repl-roster-merged-error''s `(PAGE CAUSE)'), which was recorded
 at ERROR first.  Exactly one of them is called.  Nothing blocks: for a
-reader running off a push, where a blocking walk would stall the editor."
+reader running off a push, where a blocking walk would stall the editor.
+
+MIXED nil reads one set: a page naming another set than page 0\='s reads
+the walk again from page 0, and a set that moves under every read
+\(`agent-repl-roster-merged-walk-attempts') is a failure, never a mixed
+list.  MIXED non-nil reads on: each page is kept from the set the daemon
+held when it answered, so the entries may hold a row twice or miss one
+that moved between pages, and the token handed on is the last page\='s.
+For a reader whose work is idempotent per row and that reads again at
+the push naming the moved set, such as the log-link retention
+\(`agent-repl--retire-dangling-merged-log-links'): a bulk purge moves the
+set about once a second for minutes, and a walk that insists on one set
+fails on every push meanwhile (2026-12-14: 581 failures in five minutes)."
   (let ((attempt 1))
     (cl-labels
         ((fail (page fmt &rest args)
@@ -851,6 +863,11 @@ reader running off a push, where a blocking walk would stall the editor."
                             (agent-repl-roster-merged-error
                              (funcall on-failure (cdr err))
                              nil))))
+                (when (and read mixed token (not (equal token (nth 0 read))))
+                  (agent-repl--info agent-repl-roster--merged-scope
+                                    "elisp.roster.merged-set-moved-read-on: page={page} from={from} to={to}"
+                                    :page page :from token :to (nth 0 read))
+                  (setq token (nth 0 read)))
                 (when read
                   (cond
                    ((and token (not (equal token (nth 0 read))))
