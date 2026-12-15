@@ -2179,13 +2179,14 @@ encoded here."
   "UpdateMergeQueueRequest's action oneof has exactly the arms encoded here,
 `mediation', which only the merge queue lead sends, through the CLI,
 `releaseEscalation', which the sidebar and the CLI send, `giveUp',
-which only a merge's own agent sends, through the CLI, and
+which only a merge's own agent sends, through the CLI,
+`alreadyLanded', which only a merge's own agent sends, through the CLI, and
 `ignoredRecords' and `move', which only the CLI sends."
   (should (equal (sort (agent-repl-test--generated-oneof-arms
                         "agentrepl/v1/endpoint_update_merge_queue.pb.go"
                         "UpdateMergeQueueRequest")
                        #'string<)
-                 '("evict" "giveUp" "ignoredRecords" "mediation" "move" "moveDown" "moveTo" "moveUp" "pause" "releaseEscalation" "resume"))))
+                 '("alreadyLanded" "evict" "giveUp" "ignoredRecords" "mediation" "move" "moveDown" "moveTo" "moveUp" "pause" "releaseEscalation" "resume"))))
 
 (ert-deftest agent-repl-test-wire-verbs-daemon-health-arms-pinned ()
   "DaemonHealthSuccess's health oneof has exactly the two verdict arms decoded
