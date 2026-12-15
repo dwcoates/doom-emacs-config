@@ -2,8 +2,9 @@
 
 ;;; Commentary:
 
-;; `M-p' IN THE COMPOSER, IN EVERY EVIL STATE, PICKS A KILL TO PASTE.
-;; `p' pastes the top of the kill ring; `M-p' offers the last
+;; `agent-repl-kill-ring-paste' PICKS A KILL TO PASTE.  It has no key:
+;; `M-p' and `M-P' are unassigned in the composer.
+;; `p' pastes the top of the kill ring; the command offers the last
 ;; `agent-repl-kill-ring-limit' kills in a picker drawn like `SPC p p''s
 ;; (a completion table with an affixation function, so every completion UI
 ;; draws it the same way) and pastes the one chosen at point.
@@ -42,7 +43,7 @@
 (defvar agent-repl--image-marker-text)
 
 (defcustom agent-repl-kill-ring-limit 50
-  "How many of the newest kills `M-p' in the composer offers."
+  "How many of the newest kills `agent-repl-kill-ring-paste' offers."
   :type 'integer
   :group 'agent-repl)
 
@@ -197,14 +198,6 @@ In evil's normal state it pastes after the cursor, as `p' does.  Signals a
         (forward-char))
       (setq this-command 'yank)
       (insert-for-yank (plist-get chosen :text)))))
-
-;;;; ---- Keybinding -----------------------------------------------------------
-
-;; `map!' is a no-op stub in the batch harness, so this binding is not
-;; test-covered; the command is.  Every evil state: normal, insert,
-;; visual, motion, emacs and replace.
-(map! :map agent-repl-input-mode-map
-      :nivmer "M-p" #'agent-repl-kill-ring-paste)
 
 (provide 'kill-ring-picker)
 

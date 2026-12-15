@@ -183,6 +183,11 @@ CHOOSE is a function of the candidate list answering the pick."
     (should (eq 'quit (condition-case err (agent-repl-kill-ring-paste) (quit (car err)))))
     (should (equal "" (buffer-string)))))
 
+(ert-deftest agent-repl-kill-ring-paste-leaves-m-p-and-m-capital-p-unassigned ()
+  (dolist (key '("M-p" "M-P"))
+    (should-not (eq 'agent-repl-kill-ring-paste
+                    (lookup-key agent-repl-input-mode-map (kbd key))))))
+
 (provide 'test-kill-ring-picker)
 
 ;;; test-kill-ring-picker.el ends here
