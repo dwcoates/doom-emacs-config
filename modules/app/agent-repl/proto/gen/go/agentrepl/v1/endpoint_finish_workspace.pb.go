@@ -67,7 +67,13 @@
 // A WORKSPACE OTHERS STILL WORK FOR IS NOT FINISHED. While a child of it, or a
 // workspace landing into its branch, is open, the finish is refused
 // (`has_open_children`) unless it stands: every child is accounted for, landed
-// or finished, before its parent's work moves on.
+// or finished, before its parent's work moves on. A delivered or abandoned
+// finish may instead DE-PARENT its open children
+// (FinishWorkspaceDelivered.deparent_children): the workspace finishes alone,
+// and each open child stays open as an ordinary workspace of its
+// repository's own space. A workspace landing into the finished one keeps that
+// landing, and its own landing is refused (`parent_not_open`) until it is
+// retargeted.
 //
 // A DEPLOY THAT FAILS NEVER FINISHES THE WORKSPACE: its feed is released and
 // the failure is handed back to its conversation
@@ -320,9 +326,24 @@ type FinishWorkspaceDelivered struct {
 	// editor's gesture sends FALSE, because the user is answered at once in the
 	// footer; `agent-repld workspace finished` sends TRUE. A self-finish stands
 	// either way.
-	Stand         bool `protobuf:"varint,1,opt,name=stand,proto3" json:"stand,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Stand bool `protobuf:"varint,1,opt,name=stand,proto3" json:"stand,omitempty"`
+	// TRUE finishes the workspace ALONE over its open children: in the same
+	// write as the finish, every open child (and every open workspace beneath a
+	// finished child) loses its parent and becomes an ordinary workspace of its
+	// repository's own space -- no parent, no owner, followed by nobody -- as a
+	// peer created there stands. Where each of them lands is NOT changed: a
+	// workspace landing into this one keeps that landing target, and its own
+	// landing is refused (FinishWorkspaceError.parent_not_open) until it is
+	// retargeted (SetWorkspaceParent), so abandoned work is never carried to
+	// the main branch unasked. Only an open workspace landing into this one
+	// whose merge already stands in its queue (in line, off it, or deploying)
+	// still refuses the finish (`has_open_children`, naming it in
+	// `landing_into`). FALSE is the finish that holds for its open children
+	// (`has_open_children`, or a standing wait). A standing finish records the
+	// choice and applies it when it is carried out.
+	DeparentChildren bool `protobuf:"varint,2,opt,name=deparent_children,json=deparentChildren,proto3" json:"deparent_children,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *FinishWorkspaceDelivered) Reset() {
@@ -362,15 +383,26 @@ func (x *FinishWorkspaceDelivered) GetStand() bool {
 	return false
 }
 
+func (x *FinishWorkspaceDelivered) GetDeparentChildren() bool {
+	if x != nil {
+		return x.DeparentChildren
+	}
+	return false
+}
+
 // A finish whose work was given up.
 type FinishWorkspaceAbandoned struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// As FinishWorkspaceDelivered.stand: TRUE lets a finish refused for a
 	// blocker that clears on its own stand as the workspace's standing finish
 	// request. A self-finish stands either way.
-	Stand         bool `protobuf:"varint,1,opt,name=stand,proto3" json:"stand,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Stand bool `protobuf:"varint,1,opt,name=stand,proto3" json:"stand,omitempty"`
+	// As FinishWorkspaceDelivered.deparent_children: TRUE finishes the
+	// workspace alone, its open children re-filed in their repository's own
+	// space with no parent, each keeping where it lands.
+	DeparentChildren bool `protobuf:"varint,2,opt,name=deparent_children,json=deparentChildren,proto3" json:"deparent_children,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *FinishWorkspaceAbandoned) Reset() {
@@ -406,6 +438,13 @@ func (*FinishWorkspaceAbandoned) Descriptor() ([]byte, []int) {
 func (x *FinishWorkspaceAbandoned) GetStand() bool {
 	if x != nil {
 		return x.Stand
+	}
+	return false
+}
+
+func (x *FinishWorkspaceAbandoned) GetDeparentChildren() bool {
+	if x != nil {
+		return x.DeparentChildren
 	}
 	return false
 }
@@ -869,6 +908,7 @@ type FinishWorkspaceError struct {
 	//	*FinishWorkspaceError_RepositoryLead
 	//	*FinishWorkspaceError_UncommittedChanges
 	//	*FinishWorkspaceError_WorktreeRemovalFailed
+	//	*FinishWorkspaceError_ParentNotOpen
 	Cause         isFinishWorkspaceError_Cause `protobuf_oneof:"cause"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1109,6 +1149,15 @@ func (x *FinishWorkspaceError) GetWorktreeRemovalFailed() *FinishWorkspaceWorktr
 	return nil
 }
 
+func (x *FinishWorkspaceError) GetParentNotOpen() *WorkspaceParentNotOpen {
+	if x != nil {
+		if x, ok := x.Cause.(*FinishWorkspaceError_ParentNotOpen); ok {
+			return x.ParentNotOpen
+		}
+	}
+	return nil
+}
+
 type isFinishWorkspaceError_Cause interface {
 	isFinishWorkspaceError_Cause()
 }
@@ -1248,6 +1297,17 @@ type FinishWorkspaceError_WorktreeRemovalFailed struct {
 	WorktreeRemovalFailed *FinishWorkspaceWorktreeRemovalFailed `protobuf:"bytes,24,opt,name=worktree_removal_failed,json=worktreeRemovalFailed,proto3,oneof"`
 }
 
+type FinishWorkspaceError_ParentNotOpen struct {
+	// A landing whose target -- the workspace it lands into
+	// (WorkspaceLandingTarget.workspace) -- is finished: `parent` names that
+	// target and the `finished` arm is set. A finish that de-parented its
+	// children leaves such a landing standing on purpose, never moved to the
+	// main branch. Nothing was recorded: the workspace is retargeted
+	// (SetWorkspaceParent with a landing target) or the target reopened
+	// first.
+	ParentNotOpen *WorkspaceParentNotOpen `protobuf:"bytes,25,opt,name=parent_not_open,json=parentNotOpen,proto3,oneof"`
+}
+
 func (*FinishWorkspaceError_UnknownWorkspace) isFinishWorkspaceError_Cause() {}
 
 func (*FinishWorkspaceError_WorkspaceRefMismatch) isFinishWorkspaceError_Cause() {}
@@ -1291,6 +1351,8 @@ func (*FinishWorkspaceError_RepositoryLead) isFinishWorkspaceError_Cause() {}
 func (*FinishWorkspaceError_UncommittedChanges) isFinishWorkspaceError_Cause() {}
 
 func (*FinishWorkspaceError_WorktreeRemovalFailed) isFinishWorkspaceError_Cause() {}
+
+func (*FinishWorkspaceError_ParentNotOpen) isFinishWorkspaceError_Cause() {}
 
 // A delivered finish refused for the worktree's uncommitted changes.
 type FinishWorkspaceUncommittedChanges struct {
@@ -1936,11 +1998,13 @@ const file_agentrepl_v1_endpoint_finish_workspace_proto_rawDesc = "" +
 	"\fprofile_gate\x18\x03 \x01(\bR\vprofileGateB\x14\n" +
 	"\x12_version_incrementB\f\n" +
 	"\n" +
-	"_placement\"0\n" +
+	"_placement\"]\n" +
 	"\x18FinishWorkspaceDelivered\x12\x14\n" +
-	"\x05stand\x18\x01 \x01(\bR\x05stand\"0\n" +
+	"\x05stand\x18\x01 \x01(\bR\x05stand\x12+\n" +
+	"\x11deparent_children\x18\x02 \x01(\bR\x10deparentChildren\"]\n" +
 	"\x18FinishWorkspaceAbandoned\x12\x14\n" +
-	"\x05stand\x18\x01 \x01(\bR\x05stand\"\xa1\x01\n" +
+	"\x05stand\x18\x01 \x01(\bR\x05stand\x12+\n" +
+	"\x11deparent_children\x18\x02 \x01(\bR\x10deparentChildren\"\xa1\x01\n" +
 	"\x17FinishWorkspaceResponse\x12@\n" +
 	"\asuccess\x18\x01 \x01(\v2$.agentrepl.v1.FinishWorkspaceSuccessH\x00R\asuccess\x12:\n" +
 	"\x05error\x18\x02 \x01(\v2\".agentrepl.v1.FinishWorkspaceErrorH\x00R\x05errorB\b\n" +
@@ -1957,7 +2021,7 @@ const file_agentrepl_v1_endpoint_finish_workspace_proto_rawDesc = "" +
 	"\x1eFinishWorkspaceSuccessFinished\",\n" +
 	"*FinishWorkspaceSuccessFinishesWhenTurnEnds\"X\n" +
 	"\x1cFinishWorkspaceSuccessStands\x128\n" +
-	"\x05waits\x18\x01 \x01(\v2\".agentrepl.v1.WorkspaceFinishWaitsR\x05waits\"\xa5\x11\n" +
+	"\x05waits\x18\x01 \x01(\v2\".agentrepl.v1.WorkspaceFinishWaitsR\x05waits\"\xf5\x11\n" +
 	"\x14FinishWorkspaceError\x12\\\n" +
 	"\x11unknown_workspace\x18\x01 \x01(\v2-.agentrepl.v1.FinishWorkspaceUnknownWorkspaceH\x00R\x10unknownWorkspace\x12i\n" +
 	"\x16workspace_ref_mismatch\x18\x02 \x01(\v21.agentrepl.v1.FinishWorkspaceWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12\\\n" +
@@ -1981,7 +2045,8 @@ const file_agentrepl_v1_endpoint_finish_workspace_proto_rawDesc = "" +
 	"\ablocked\x18\x15 \x01(\v2$.agentrepl.v1.WorkspaceFinishBlockedH\x00R\ablocked\x12Q\n" +
 	"\x0frepository_lead\x18\x16 \x01(\v2&.agentrepl.v1.WorkspaceLeadsRepositoryH\x00R\x0erepositoryLead\x12b\n" +
 	"\x13uncommitted_changes\x18\x17 \x01(\v2/.agentrepl.v1.FinishWorkspaceUncommittedChangesH\x00R\x12uncommittedChanges\x12l\n" +
-	"\x17worktree_removal_failed\x18\x18 \x01(\v22.agentrepl.v1.FinishWorkspaceWorktreeRemovalFailedH\x00R\x15worktreeRemovalFailedB\a\n" +
+	"\x17worktree_removal_failed\x18\x18 \x01(\v22.agentrepl.v1.FinishWorkspaceWorktreeRemovalFailedH\x00R\x15worktreeRemovalFailed\x12N\n" +
+	"\x0fparent_not_open\x18\x19 \x01(\v2$.agentrepl.v1.WorkspaceParentNotOpenH\x00R\rparentNotOpenB\a\n" +
 	"\x05causeJ\x04\b\f\x10\rJ\x04\b\x14\x10\x15R\vowner_landsR\x12rule_checks_failed\"M\n" +
 	"!FinishWorkspaceUncommittedChanges\x12\x10\n" +
 	"\x03dir\x18\x01 \x01(\tR\x03dir\x12\x16\n" +
@@ -2064,7 +2129,8 @@ var file_agentrepl_v1_endpoint_finish_workspace_proto_goTypes = []any{
 	(*MergeQueuePlacementBehindNotInLine)(nil),          // 36: agentrepl.v1.MergeQueuePlacementBehindNotInLine
 	(*WorkspaceFinishBlocked)(nil),                      // 37: agentrepl.v1.WorkspaceFinishBlocked
 	(*WorkspaceLeadsRepository)(nil),                    // 38: agentrepl.v1.WorkspaceLeadsRepository
-	(*MergeQueueStatusOffQueueCause)(nil),               // 39: agentrepl.v1.MergeQueueStatusOffQueueCause
+	(*WorkspaceParentNotOpen)(nil),                      // 39: agentrepl.v1.WorkspaceParentNotOpen
+	(*MergeQueueStatusOffQueueCause)(nil),               // 40: agentrepl.v1.MergeQueueStatusOffQueueCause
 }
 var file_agentrepl_v1_endpoint_finish_workspace_proto_depIdxs = []int32{
 	26, // 0: agentrepl.v1.FinishWorkspaceRequest.workspace:type_name -> workspace.v1.WorkspaceRef
@@ -2104,14 +2170,15 @@ var file_agentrepl_v1_endpoint_finish_workspace_proto_depIdxs = []int32{
 	38, // 34: agentrepl.v1.FinishWorkspaceError.repository_lead:type_name -> agentrepl.v1.WorkspaceLeadsRepository
 	12, // 35: agentrepl.v1.FinishWorkspaceError.uncommitted_changes:type_name -> agentrepl.v1.FinishWorkspaceUncommittedChanges
 	13, // 36: agentrepl.v1.FinishWorkspaceError.worktree_removal_failed:type_name -> agentrepl.v1.FinishWorkspaceWorktreeRemovalFailed
-	29, // 37: agentrepl.v1.FinishWorkspacePlacementConflictsWithStored.stored:type_name -> agentrepl.v1.MergeQueuePlacement
-	29, // 38: agentrepl.v1.FinishWorkspacePlacementConflictsWithStored.requested:type_name -> agentrepl.v1.MergeQueuePlacement
-	39, // 39: agentrepl.v1.FinishWorkspaceMergeOffQueue.cause:type_name -> agentrepl.v1.MergeQueueStatusOffQueueCause
-	40, // [40:40] is the sub-list for method output_type
-	40, // [40:40] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	39, // 37: agentrepl.v1.FinishWorkspaceError.parent_not_open:type_name -> agentrepl.v1.WorkspaceParentNotOpen
+	29, // 38: agentrepl.v1.FinishWorkspacePlacementConflictsWithStored.stored:type_name -> agentrepl.v1.MergeQueuePlacement
+	29, // 39: agentrepl.v1.FinishWorkspacePlacementConflictsWithStored.requested:type_name -> agentrepl.v1.MergeQueuePlacement
+	40, // 40: agentrepl.v1.FinishWorkspaceMergeOffQueue.cause:type_name -> agentrepl.v1.MergeQueueStatusOffQueueCause
+	41, // [41:41] is the sub-list for method output_type
+	41, // [41:41] is the sub-list for method input_type
+	41, // [41:41] is the sub-list for extension type_name
+	41, // [41:41] is the sub-list for extension extendee
+	0,  // [0:41] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_finish_workspace_proto_init() }
@@ -2165,6 +2232,7 @@ func file_agentrepl_v1_endpoint_finish_workspace_proto_init() {
 		(*FinishWorkspaceError_RepositoryLead)(nil),
 		(*FinishWorkspaceError_UncommittedChanges)(nil),
 		(*FinishWorkspaceError_WorktreeRemovalFailed)(nil),
+		(*FinishWorkspaceError_ParentNotOpen)(nil),
 	}
 	file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[18].OneofWrappers = []any{}
 	type x struct{}

@@ -91,6 +91,10 @@ type WorkspaceHasOpenChildren struct {
 	// Every open workspace that is NOT a child of `parent` but whose branch
 	// lands into `parent`'s branch (WorkspaceLandingTarget.workspace), backlogged
 	// ones included, in the roster's order. Empty only when `children` is not.
+	// For a finish that de-parents its children
+	// (FinishWorkspaceDelivered.deparent_children), `children` is empty and this
+	// names every open workspace landing into `parent` whose merge stands in its
+	// queue, its children among them.
 	LandingInto   []*v1.WorkspaceRef `protobuf:"bytes,3,rep,name=landing_into,json=landingInto,proto3" json:"landing_into,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -149,7 +153,9 @@ func (x *WorkspaceHasOpenChildren) GetLandingInto() []*v1.WorkspaceRef {
 
 // The workspace's parent is not open, so the request would make an open child
 // of a parent outside the Open section. Nothing was changed. The user shows or
-// reopens the parent first, then asks again.
+// reopens the parent first, then asks again. The same refusal names a LANDING
+// TARGET that is not open (WorkspaceLandingTarget.workspace): a retarget into
+// it, or a landing into a finished one, which is retargeted first.
 type WorkspaceParentNotOpen struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The parent that blocks the request, as the registry holds it.
