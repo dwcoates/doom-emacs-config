@@ -38,8 +38,9 @@
     origin cannot resolve it and the hook fails; any other `{{...}}` is
     refused when the config is read.
 - `local_merge:` is the built-in local landing: `tests:` names the test
-  runner (`agent_repl_suites: {script_path: ...}`), and `version_tag: {}`
-  makes every agent's deploy onto main carry a version increment and tag the
+  runner (`agent_repl_suites: {script_path: ...}`) or states there is none
+  (`untested: {}`, which lands the rebased branch with no gate), and
+  `version_tag: {}` makes every agent's deploy onto main carry a version increment and tag the
   landing. A local merge's steps run only at the head (waiting merges
   are only rebased in the background, git alone); a repository with
   `concurrent:` runs its concurrent stages ahead of its turn.

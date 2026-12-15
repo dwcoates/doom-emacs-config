@@ -140,9 +140,12 @@ origin) is the next repository to be described this way, and is deferred.
     tag, which is exactly what the own-repository check selects today. Only
     the combination that exists is modelled; explanation-engine's rebase
     without a local merge is a new arm when it is ported.
-  - The tests are a oneof with one arm, `agent_repl_suites`, naming the step
-    kind; its script path replaces the fixed `test-all.sh` path in
-    `agent-repld.internal.merge.TestCommandFor()`.
+  - The tests are a oneof whose arm names the step kind:
+    - `agent_repl_suites`, whose script path replaces the fixed `test-all.sh`
+      path in `agent-repld.internal.merge.TestCommandFor()`;
+    - `untested`, an empty arm a repository with no test runner the daemon
+      drives states (zettel-emacs), so its rebased branch lands with no gate.
+      An empty `tests: {}` is still refused: the choice is always stated.
   - The version tag is an optional message; present means a landing in the
     repository's main worktree requires a `minor` or `patch` increment from
     an agent, which replaces the own-repository check in
