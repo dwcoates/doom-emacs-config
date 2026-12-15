@@ -359,6 +359,12 @@ sentence the shim and the daemon word it with."
         (file-name-nondirectory (directory-file-name dir))
       (plist-get ref :id))))
 
+(defun agent-repl-verbs--ref-labels (refs)
+  "Name the `WorkspaceRef's REFS in words, comma-separated, in their order.
+THE ONE JOIN every sentence naming several workspaces reads them through
+\(`agent-repl-verbs--ref-label')."
+  (mapconcat #'agent-repl-verbs--ref-label refs ", "))
+
 (defun agent-repl-verbs-family-sentence (op keyword fields)
   "Word the family refusal KEYWORD of verb OP from its FIELDS, or nil.
 KEYWORD `:has-open-children' names the parent's open children and the
@@ -371,7 +377,7 @@ not a family refusal."
   (pcase keyword
     (:has-open-children
      (let* ((open (append (plist-get fields :children) (plist-get fields :landing-into)))
-            (names (mapconcat #'agent-repl-verbs--ref-label open ", "))
+            (names (agent-repl-verbs--ref-labels open))
             (one (null (cdr open)))
             (landers (plist-get fields :landing-into))
             (where (if landers "under or landing into this workspace" "under this workspace")))
@@ -660,7 +666,7 @@ workspaces landing into WS.  CHILDREN, when `:all', answers in advance
   de-parented by the daemon in the same write.
 The answer is recorded at INFO with its key and the children it concerns."
   (let* ((open (reverse (append (plist-get fields :children) (plist-get fields :landing-into))))
-         (names (mapconcat #'agent-repl-verbs--ref-label open ", "))
+         (names (agent-repl-verbs--ref-labels open))
          (choice (if (eq children :all)
                      '(nil . :all)
                    (agent-repl-verbs--read-finish-children-choice))))
@@ -749,8 +755,8 @@ front of it can still say why."
                 ;; A DE-PARENTING FINISH IS REFUSED ONLY FOR A WORKSPACE
                 ;; LANDING INTO WS WHOSE MERGE STANDS: that merge is landed
                 ;; or discarded first, so there is nothing to ask.
-                (let ((landing (mapconcat #'agent-repl-verbs--ref-label
-                                          (plist-get (plist-get refusal :value) :landing-into) ", ")))
+                (let ((landing (agent-repl-verbs--ref-labels
+                                (plist-get (plist-get refusal :value) :landing-into))))
                   (agent-repl--info ws "elisp.verbs.finish-deparent-refused ws={ws} landing={landing}"
                                     :ws ws :landing landing)
                   (message "finish refused: workspaces landing into %s have merges in the queue (%s); land or discard them first"
