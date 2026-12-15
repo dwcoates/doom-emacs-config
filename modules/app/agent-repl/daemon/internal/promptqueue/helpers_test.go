@@ -1780,9 +1780,13 @@ type scriptedJudge struct {
 	// onJudge, when set, runs as each verdict is reached, which is where a
 	// test changes the session under a verdict in flight.
 	onJudge func()
+	// untilEnded, when set, makes every Judge call wait for its context to
+	// end and answer that context's cause, after closing entered: a verdict
+	// in flight across the exit's Drain.
+	untilEnded bool
 }
 
-func (j *scriptedJudge) Judge(_ context.Context, running, incoming string) (classifier.Verdict, error) {
+func (j *scriptedJudge) Judge(ctx context.Context, running, incoming string) (classifier.Verdict, error) {
 	j.mu.Lock()
 	j.asked = append(j.asked, [2]string{running, incoming})
 	gate, entered, onJudge := j.gate, j.entered, j.onJudge
@@ -1797,6 +1801,13 @@ func (j *scriptedJudge) Judge(_ context.Context, running, incoming string) (clas
 	// IN FLIGHT closes it when it is done, and every other test leaves it nil.
 	if gate != nil {
 		<-gate
+	}
+	j.mu.Lock()
+	untilEnded := j.untilEnded
+	j.mu.Unlock()
+	if untilEnded {
+		<-ctx.Done()
+		return classifier.Verdict{}, fmt.Errorf("judge: %w", context.Cause(ctx))
 	}
 	return j.verdict, j.err
 }

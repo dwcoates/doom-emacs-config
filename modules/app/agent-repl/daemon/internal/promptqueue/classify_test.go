@@ -2000,3 +2000,61 @@ func TestLockFreshVerdictHoldsTheVerdictLockOnlyForAFreshVerdict(t *testing.T) {
 		})
 	}
 }
+
+// THE EXIT'S DRAIN ENDS A VERDICT IN FLIGHT. A classification runs under the
+// queue's own lifetime, so a verdict still with the model when the daemon
+// exits stops there instead of holding the join for up to
+// classifier.RunTimeout; the prompt stays held as classifying, and the next
+// daemon re-judges it as it adopts the workspace.
+func TestTheExitsDrainEndsAVerdictInFlight(t *testing.T) {
+	tests := []struct {
+		name string
+		// arrange puts the prompt ahead of the one judged.
+		arrange func(t *testing.T, h *harness)
+	}{
+		{
+			name:    "a verdict against the running turn",
+			arrange: func(t *testing.T, h *harness) { running(t, h, "running-turn", "the running work") },
+		},
+		{
+			name:    "a verdict against a queued prompt",
+			arrange: func(t *testing.T, h *harness) { queuedBehind(t, h, "t0") },
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			tc.arrange(t, h)
+			h.judge.mu.Lock()
+			h.judge.untilEnded = true
+			h.judge.entered = make(chan struct{})
+			entered := h.judge.entered
+			h.judge.mu.Unlock()
+			if _, err := h.q.Submit(context.Background(), submission("t1", "an unrelated question")); err != nil {
+				t.Fatalf("Submit: %v", err)
+			}
+			select {
+			case <-entered:
+			case <-time.After(time.Second):
+				t.Fatal("the classifier was never asked")
+			}
+
+			// Act
+			left := h.q.Drain(time.Second)
+
+			// Assert
+			if !left {
+				t.Fatal("Drain = false, want the verdict ended by the exit and joined")
+			}
+			if !logged(h.log.Records(), "info", opClassify, "the daemon exited while the classifier ran; the prompt stays held for the next daemon to judge") {
+				t.Fatalf("records = %+v, want the exit's end at INFO", h.log.Records())
+			}
+			for _, r := range h.log.Records() {
+				if r.Level == "warn" || r.Level == "error" {
+					t.Fatalf("records = %+v, want nothing at WARN or ERROR", h.log.Records())
+				}
+			}
+		})
+	}
+}
