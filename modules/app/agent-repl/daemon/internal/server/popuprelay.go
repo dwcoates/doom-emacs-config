@@ -10,42 +10,38 @@ import (
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/ids"
 	"agent-repld/internal/popuprelay"
 )
 
 // PopupRelay carries the sidebar's popups to the shown workspace's page and
 // the page's gestures back to the sidebar (internal/popuprelay).
 type PopupRelay interface {
-	WatchPopups(ws ids.WorkspaceID) (<-chan *agentreplv1.SidebarPopupToPage, func())
+	WatchPopups() (<-chan *agentreplv1.SidebarPopupToPage, func())
 	WatchReplies(sidebar string) (<-chan *agentreplv1.SidebarPopupToSidebar, func())
-	Relay(ws ids.WorkspaceID, change *agentreplv1.SidebarPopupToPage) int
+	Relay(change *agentreplv1.SidebarPopupToPage) int
 	Reply(sidebar string, gesture *agentreplv1.SidebarPopupToSidebar) bool
 }
 
 var _ PopupRelay = (*popuprelay.Hub)(nil)
 
-// RelaySidebarPopup hands the sidebar's popup change to the page streams of
-// the workspace it names (endpoint_relay_sidebar_popup.proto). No page of the
-// workspace subscribed here is the `no_page` answer: nothing draws the popup.
+// RelaySidebarPopup keeps the sidebar's popup change as its standing popup and
+// hands it to the shown page (endpoint_relay_sidebar_popup.proto). No page
+// subscribed here is the `no_page` answer: nothing draws it now, and a page
+// that subscribes next is handed the standing popup.
 func (s *server) RelaySidebarPopup(
 	_ context.Context,
 	req *connect.Request[agentreplv1.RelaySidebarPopupRequest],
 ) (*connect.Response[agentreplv1.RelaySidebarPopupResponse], error) {
 	const rpc = "RelaySidebarPopup"
-	ws := ids.WorkspaceID(req.Msg.GetWorkspace().GetId())
-	if ws == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%s: workspace.id is required", rpc))
-	}
 	if err := validatePopupChange(req.Msg.GetChange()); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%s: %w", rpc, err))
 	}
 	success := &agentreplv1.RelaySidebarPopupSuccess{}
-	if reached := s.deps.PopupRelay.Relay(ws, req.Msg.GetChange()); reached > 0 {
+	if reached := s.deps.PopupRelay.Relay(req.Msg.GetChange()); reached > 0 {
 		success.Outcome = &agentreplv1.RelaySidebarPopupSuccess_Delivered{Delivered: &agentreplv1.RelaySidebarPopupDelivered{Pages: uint32(reached)}}
 	} else {
-		s.log.Debug(rpc, "no page of the workspace is subscribed to the sidebar's popups here, so nothing draws the change",
-			dlog.Context{"workspace": string(ws)})
+		s.log.Debug(rpc, "no shown page is subscribed to the sidebar's popups here, so nothing draws the change now",
+			dlog.Context{"sidebar": req.Msg.GetChange().GetSidebar().GetPage()})
 		success.Outcome = &agentreplv1.RelaySidebarPopupSuccess_NoPage{NoPage: &agentreplv1.RelaySidebarPopupNoPage{}}
 	}
 	return connect.NewResponse(&agentreplv1.RelaySidebarPopupResponse{
@@ -81,16 +77,16 @@ func (s *server) ReplyToSidebarPopup(
 	}), nil
 }
 
-// validatePopupChange refuses a change that states nothing, or a show that
-// names no sidebar to answer or no popup.
+// validatePopupChange refuses a change that states nothing, names no sidebar,
+// or shows or hides no popup.
 func validatePopupChange(change *agentreplv1.SidebarPopupToPage) error {
+	if change.GetSidebar().GetPage() == "" {
+		return errors.New("change.sidebar.page is required")
+	}
 	switch c := change.GetChange().(type) {
 	case nil:
 		return errors.New("change is required")
 	case *agentreplv1.SidebarPopupToPage_Show:
-		if c.Show.GetSidebar().GetPage() == "" {
-			return errors.New("change.show.sidebar.page is required")
-		}
 		if c.Show.GetKey() == "" {
 			return errors.New("change.show.key is required")
 		}
@@ -123,15 +119,11 @@ func (s *server) WatchSidebarPopupReplies(
 	return serveThenEnd(s, "WatchSidebarPopupReplies", out, sidebarPopupRepliesEnding(), func() error { return s.watchSidebarPopupReplies(ctx, req.Msg, out) })
 }
 
-// watchSidebarPopups serves a page's popup subscription: every change the
-// sidebar relays to the page's workspace, until the page lets go.
-func (s *server) watchSidebarPopups(ctx context.Context, msg *agentreplv1.WatchSidebarPopupsRequest, out streamSink[agentreplv1.WatchSidebarPopupsResponse]) error {
+// watchSidebarPopups serves a shown page's popup subscription: every standing
+// popup, then every change the sidebar relays, until the page lets go.
+func (s *server) watchSidebarPopups(ctx context.Context, _ *agentreplv1.WatchSidebarPopupsRequest, out streamSink[agentreplv1.WatchSidebarPopupsResponse]) error {
 	const rpc = "WatchSidebarPopups"
-	ws := ids.WorkspaceID(msg.GetWorkspace().GetId())
-	if ws == "" {
-		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%s: workspace.id is required", rpc))
-	}
-	queue, release := s.deps.PopupRelay.WatchPopups(ws)
+	queue, release := s.deps.PopupRelay.WatchPopups()
 	defer release()
 	s.acceptStream(ctx, rpc)
 	return drainRelay(ctx, queue, out, func(c *agentreplv1.SidebarPopupToPage) *agentreplv1.WatchSidebarPopupsResponse {

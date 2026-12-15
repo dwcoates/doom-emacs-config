@@ -9,10 +9,18 @@
 // content process of its own, at the workspace's own origin, so no
 // BroadcastChannel reaches from the sidebar to it and Emacs is not in the
 // path: the sidebar hands each change of its popup to the daemon
-// (RelaySidebarPopup), which pushes it to the page streams of the workspace
-// the sidebar names (WatchPage's `sidebar_popups` subscription), and the page
-// hands what the reader does on its copy back the same way
-// (ReplyToSidebarPopup, the sidebar's `sidebar_popup_replies` subscription).
+// (RelaySidebarPopup), which pushes it to the page Emacs shows (WatchPage's
+// `sidebar_popups` subscription), and the page hands what the reader does on
+// its copy back the same way (ReplyToSidebarPopup, the sidebar's
+// `sidebar_popup_replies` subscription).
+//
+// THE SHOWN PAGE IS THE ONE SUBSCRIBED. A page holds its `sidebar_popups`
+// subscription exactly while Emacs shows it (its presence), so the relay
+// names no target: every change reaches the page on screen. THE DAEMON KEEPS
+// EACH SIDEBAR'S STANDING POPUP (its last `show` not yet hidden) and hands it
+// to a page the moment it subscribes, so a popup open across a switch is
+// drawn by the page switched to whatever order the switch and the popup's
+// changes arrive in.
 //
 // THE COPY IS THE SIDEBAR'S OWN DRAWING. The sidebar draws the panel from the
 // roster and keeps everything the panel holds live (the reader's typed text,
@@ -31,7 +39,6 @@ syntax = "proto3";
 
 package agentrepl.v1;
 
-import "workspace/v1/workspace.proto";
 
 option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
 
@@ -39,7 +46,7 @@ option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
 
 // The sidebar document a page's replies go back to. Minted by the sidebar
 // (its own WatchPageRequest.page), named by its reply stream
-// (WatchSidebarPopupRepliesRequest.sidebar), carried in every `show`, and
+// (WatchSidebarPopupRepliesRequest.sidebar), carried on every change, and
 // echoed back unchanged in every reply, so a reply reaches the one sidebar
 // that drew the copy (two editors on one daemon never cross).
 message SidebarPopupSidebar {
@@ -61,6 +68,10 @@ message SidebarPopupElementPath {
 
 // One change the sidebar makes to the popup the shown page draws.
 message SidebarPopupToPage {
+  // The sidebar that made the change: the daemon keeps each sidebar's
+  // standing popup under it, and the page's replies about a copy go back to
+  // it. Required.
+  SidebarPopupSidebar sidebar = 4;
   // The change. The set arm IS the change; unset is a malformed message.
   oneof change {
     SidebarPopupShow show = 1;
@@ -71,8 +82,8 @@ message SidebarPopupToPage {
 
 // Draw (or redraw) popup `key` beside its row's line.
 message SidebarPopupShow {
-  // The sidebar every reply about this copy goes back to.
-  SidebarPopupSidebar sidebar = 1;
+  reserved 1;
+  reserved "sidebar";
   // Which popup: a row's detail panel, the version's memory popup, or a row's
   // verb menu, named by the sidebar. One copy per key is drawn; a later show
   // of the same key replaces it.

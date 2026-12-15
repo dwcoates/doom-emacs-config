@@ -9,13 +9,12 @@ import (
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/ids"
 	"agent-repld/internal/popuprelay"
 )
 
 func popupShow(sidebar, key string) *agentreplv1.SidebarPopupToPage {
-	return &agentreplv1.SidebarPopupToPage{Change: &agentreplv1.SidebarPopupToPage_Show{Show: &agentreplv1.SidebarPopupShow{
-		Sidebar: &agentreplv1.SidebarPopupSidebar{Page: sidebar}, Key: key, Revision: 1, Markup: "<div class=\"detail\"></div>",
+	return &agentreplv1.SidebarPopupToPage{Sidebar: &agentreplv1.SidebarPopupSidebar{Page: sidebar}, Change: &agentreplv1.SidebarPopupToPage_Show{Show: &agentreplv1.SidebarPopupShow{
+		Key: key, Revision: 1, Markup: "<div class=\"detail\"></div>",
 		RowLine: &agentreplv1.SidebarPopupRowLine{Top: 10, Bottom: 30},
 	}}}
 }
@@ -26,11 +25,10 @@ func popupPointerEntered(key string) *agentreplv1.SidebarPopupToSidebar {
 	}}}
 }
 
-// TestRelaySidebarPopupReachesTheWorkspacesPage pins the sidebar-to-page
-// direction end to end: a show relayed for a workspace arrives on that
-// workspace's page stream, in the sidebar_popups arm, addressed to the page's
-// subscription.
-func TestRelaySidebarPopupReachesTheWorkspacesPage(t *testing.T) {
+// TestRelaySidebarPopupReachesTheShownPage pins the sidebar-to-page direction
+// end to end: a show relayed arrives on the shown page's stream, in the
+// sidebar_popups arm, addressed to the page's subscription.
+func TestRelaySidebarPopupReachesTheShownPage(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -38,12 +36,12 @@ func TestRelaySidebarPopupReachesTheWorkspacesPage(t *testing.T) {
 	stream := attachPageStream(t, h, ctx, "page-1")
 	subscribePage(t, ctx, h, &agentreplv1.SubscribePageRequest{
 		Page: "page-1", Subscription: "popups-1",
-		Request: &agentreplv1.SubscribePageRequest_SidebarPopups{SidebarPopups: &agentreplv1.WatchSidebarPopupsRequest{Workspace: ref()}},
+		Request: &agentreplv1.SubscribePageRequest_SidebarPopups{SidebarPopups: &agentreplv1.WatchSidebarPopupsRequest{}},
 	})
 
 	// Act.
 	resp, err := h.Client.RelaySidebarPopup(ctx, connect.NewRequest(&agentreplv1.RelaySidebarPopupRequest{
-		Workspace: ref(), Change: popupShow("sidebar-1", "row:a"),
+		Change: popupShow("sidebar-1", "row:a"),
 	}))
 
 	// Assert.
@@ -60,21 +58,21 @@ func TestRelaySidebarPopupReachesTheWorkspacesPage(t *testing.T) {
 	if push.GetSubscription() != "popups-1" {
 		t.Fatalf("the push was addressed to %q, want popups-1", push.GetSubscription())
 	}
-	show := push.GetSidebarPopups().GetChange().GetShow()
-	if show.GetKey() != "row:a" || show.GetSidebar().GetPage() != "sidebar-1" || show.GetRowLine().GetBottom() != 30 {
-		t.Fatalf("the page drew %v, not the relayed show", show)
+	change := push.GetSidebarPopups().GetChange()
+	if change.GetShow().GetKey() != "row:a" || change.GetSidebar().GetPage() != "sidebar-1" || change.GetShow().GetRowLine().GetBottom() != 30 {
+		t.Fatalf("the page drew %v, not the relayed show", change)
 	}
 }
 
-// TestRelaySidebarPopupAnswersNoPage pins the domain answer for a workspace
-// with no page subscribed here: nothing draws it, and that is no error.
+// TestRelaySidebarPopupAnswersNoPage pins the domain answer when no shown page
+// is subscribed here: nothing draws it now, and that is no error.
 func TestRelaySidebarPopupAnswersNoPage(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
 
 	// Act.
 	resp, err := h.Client.RelaySidebarPopup(context.Background(), connect.NewRequest(&agentreplv1.RelaySidebarPopupRequest{
-		Workspace: ref(), Change: popupShow("sidebar-1", "row:a"),
+		Change: popupShow("sidebar-1", "row:a"),
 	}))
 
 	// Assert.
@@ -93,12 +91,15 @@ func TestRelaySidebarPopupRefusesAMalformedRequest(t *testing.T) {
 		name string
 		req  *agentreplv1.RelaySidebarPopupRequest
 	}{
-		{name: "no workspace", req: &agentreplv1.RelaySidebarPopupRequest{Change: popupShow("sidebar-1", "row:a")}},
-		{name: "no change", req: &agentreplv1.RelaySidebarPopupRequest{Workspace: ref()}},
-		{name: "a show naming no sidebar", req: &agentreplv1.RelaySidebarPopupRequest{Workspace: ref(), Change: popupShow("", "row:a")}},
-		{name: "a show naming no popup", req: &agentreplv1.RelaySidebarPopupRequest{Workspace: ref(), Change: popupShow("sidebar-1", "")}},
-		{name: "a hide naming no popup", req: &agentreplv1.RelaySidebarPopupRequest{Workspace: ref(), Change: &agentreplv1.SidebarPopupToPage{
-			Change: &agentreplv1.SidebarPopupToPage_Hide{Hide: &agentreplv1.SidebarPopupHide{}},
+		{name: "no change", req: &agentreplv1.RelaySidebarPopupRequest{}},
+		{name: "a change naming no sidebar", req: &agentreplv1.RelaySidebarPopupRequest{Change: popupShow("", "row:a")}},
+		{name: "a show naming no popup", req: &agentreplv1.RelaySidebarPopupRequest{Change: popupShow("sidebar-1", "")}},
+		{name: "a hide naming no popup", req: &agentreplv1.RelaySidebarPopupRequest{Change: &agentreplv1.SidebarPopupToPage{
+			Sidebar: &agentreplv1.SidebarPopupSidebar{Page: "sidebar-1"},
+			Change:  &agentreplv1.SidebarPopupToPage_Hide{Hide: &agentreplv1.SidebarPopupHide{}},
+		}}},
+		{name: "a change of no arm", req: &agentreplv1.RelaySidebarPopupRequest{Change: &agentreplv1.SidebarPopupToPage{
+			Sidebar: &agentreplv1.SidebarPopupSidebar{Page: "sidebar-1"},
 		}}},
 	}
 	for _, tt := range tests {
@@ -200,24 +201,30 @@ func TestReplyToSidebarPopupRefusesAMalformedRequest(t *testing.T) {
 	}
 }
 
-// TestASidebarPopupSubscriptionNamingNoWorkspaceIsRefused pins the page
-// subscription's own validation.
-func TestASidebarPopupSubscriptionNamingNoWorkspaceIsRefused(t *testing.T) {
+// TestAPageThatSubscribesDrawsTheStandingPopup pins the switch: a popup
+// shown while no page was subscribed reaches the page that subscribes after.
+func TestAPageThatSubscribesDrawsTheStandingPopup(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	attachPageStream(t, h, ctx, "page-1")
+	if _, err := h.Client.RelaySidebarPopup(ctx, connect.NewRequest(&agentreplv1.RelaySidebarPopupRequest{Change: popupShow("sidebar-1", "row:a")})); err != nil {
+		t.Fatalf("RelaySidebarPopup: %v", err)
+	}
+	stream := attachPageStream(t, h, ctx, "page-1")
 
 	// Act.
-	_, err := h.Client.SubscribePage(ctx, connect.NewRequest(&agentreplv1.SubscribePageRequest{
+	subscribePage(t, ctx, h, &agentreplv1.SubscribePageRequest{
 		Page: "page-1", Subscription: "popups-1",
 		Request: &agentreplv1.SubscribePageRequest_SidebarPopups{SidebarPopups: &agentreplv1.WatchSidebarPopupsRequest{}},
-	}))
+	})
 
 	// Assert.
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("err = %v, want InvalidArgument", err)
+	if !stream.Receive() {
+		t.Fatalf("the page's stream ended before the standing popup: %v", stream.Err())
+	}
+	if got := stream.Msg().GetPush().GetSidebarPopups().GetChange().GetShow().GetKey(); got != "row:a" {
+		t.Fatalf("the page drew %q, want the standing row:a", got)
 	}
 }
 
@@ -249,8 +256,8 @@ type subscribedRelay struct {
 	subscribed chan struct{}
 }
 
-func (r subscribedRelay) WatchPopups(ws ids.WorkspaceID) (<-chan *agentreplv1.SidebarPopupToPage, func()) {
-	queue, release := r.Hub.WatchPopups(ws)
+func (r subscribedRelay) WatchPopups() (<-chan *agentreplv1.SidebarPopupToPage, func()) {
+	queue, release := r.Hub.WatchPopups()
 	r.subscribed <- struct{}{}
 	return queue, release
 }
@@ -269,7 +276,7 @@ func TestTheDedicatedSidebarPopupsStreamCarriesARelayedChange(t *testing.T) {
 	h := newHarness(t, func(d *Deps) { d.PopupRelay = relay })
 	ctx, cancel := context.WithTimeout(context.Background(), openBound)
 	defer cancel()
-	stream, err := h.Client.WatchSidebarPopups(ctx, connect.NewRequest(&agentreplv1.WatchSidebarPopupsRequest{Workspace: ref()}))
+	stream, err := h.Client.WatchSidebarPopups(ctx, connect.NewRequest(&agentreplv1.WatchSidebarPopupsRequest{}))
 	if err != nil {
 		t.Fatalf("WatchSidebarPopups: %v", err)
 	}
@@ -280,7 +287,7 @@ func TestTheDedicatedSidebarPopupsStreamCarriesARelayedChange(t *testing.T) {
 	}
 
 	// Act.
-	resp, err := h.Client.RelaySidebarPopup(ctx, connect.NewRequest(&agentreplv1.RelaySidebarPopupRequest{Workspace: ref(), Change: popupShow("sidebar-1", "row:a")}))
+	resp, err := h.Client.RelaySidebarPopup(ctx, connect.NewRequest(&agentreplv1.RelaySidebarPopupRequest{Change: popupShow("sidebar-1", "row:a")}))
 
 	// Assert.
 	if err != nil || resp.Msg.GetSuccess().GetDelivered().GetPages() != 1 {

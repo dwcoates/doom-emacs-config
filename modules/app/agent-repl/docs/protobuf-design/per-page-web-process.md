@@ -108,3 +108,35 @@ CONSEQUENCES:
 - The workspace is a bare id string because `resourcemanager.v1` imports no
   core package (proto/AGENTS.md); `GroupFootprint.workspace` already spells it
   the same way.
+
+### 5. The relay targets the shown page, and keeps each sidebar's standing popup
+
+WHAT: `RelaySidebarPopupRequest.workspace` and
+`WatchSidebarPopupsRequest.workspace` are retired (reserved);
+`SidebarPopupToPage` gains `sidebar` (the envelope names its sidebar on every
+change) and `SidebarPopupShow.sidebar` is retired. The two popup streams are
+dedicated rpcs too (`WatchSidebarPopups`, `WatchSidebarPopupReplies`), each
+also a page-stream arm, and the reply stream names its sidebar in its own
+request.
+
+WHY: increment 3 had the sidebar address the shown workspace's page. The
+sidebar knows the shown workspace only by id (Emacs's `markShown`), so the
+`WorkspaceRef` it sent would have carried an empty dir; and a popup open
+across a switch reached the new page only if that page had subscribed before
+the sidebar re-posted, a race. A page now holds its popup subscription
+exactly while it is shown, and the daemon keeps each sidebar's standing popup
+(its last show not yet hidden) and hands it to a page as it subscribes, under
+one lock, so no order of the switch and the popup's changes loses the popup.
+
+CORRECTION (kept visible): increment 3's "the sidebar names the page" and its
+`no_page` reading ("a held-back page draws no panel") are superseded. Root
+cause: the target was designed from what the sidebar was assumed to know
+(a full workspace ref) without checking `markShown`'s argument.
+
+CONSEQUENCES:
+- Every page shown on one daemon draws every sidebar's popup: two Emacs
+  instances on one daemon (only a test arrangement) would each draw the
+  other's. Accepted; replies stay scoped by the sidebar token.
+- The dedicated rpcs exist because every page-stream arm stands for a rpc
+  serving the same body (`server.pageWatchFor`), which the webapp's direct
+  test streams (`test/rpc/direct-page-streams.ts`) rely on.

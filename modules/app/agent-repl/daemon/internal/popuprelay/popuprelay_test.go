@@ -8,52 +8,68 @@ import (
 	"agent-repld/internal/dlog"
 )
 
-func show(key string) *agentreplv1.SidebarPopupToPage {
-	return &agentreplv1.SidebarPopupToPage{Change: &agentreplv1.SidebarPopupToPage_Show{Show: &agentreplv1.SidebarPopupShow{Key: key}}}
+func sidebarOf(page string) *agentreplv1.SidebarPopupSidebar {
+	return &agentreplv1.SidebarPopupSidebar{Page: page}
+}
+
+func show(sidebar, key string) *agentreplv1.SidebarPopupToPage {
+	return &agentreplv1.SidebarPopupToPage{Sidebar: sidebarOf(sidebar), Change: &agentreplv1.SidebarPopupToPage_Show{Show: &agentreplv1.SidebarPopupShow{Key: key}}}
+}
+
+func hide(sidebar, key string) *agentreplv1.SidebarPopupToPage {
+	return &agentreplv1.SidebarPopupToPage{Sidebar: sidebarOf(sidebar), Change: &agentreplv1.SidebarPopupToPage_Hide{Hide: &agentreplv1.SidebarPopupHide{Key: key}}}
+}
+
+func dismissKey(sidebar string) *agentreplv1.SidebarPopupToPage {
+	return &agentreplv1.SidebarPopupToPage{Sidebar: sidebarOf(sidebar), Change: &agentreplv1.SidebarPopupToPage_DismissKey{DismissKey: &agentreplv1.SidebarPopupDismissKey{}}}
 }
 
 func click(key string) *agentreplv1.SidebarPopupToSidebar {
 	return &agentreplv1.SidebarPopupToSidebar{Gesture: &agentreplv1.SidebarPopupToSidebar_Click{Click: &agentreplv1.SidebarPopupClick{Key: key}}}
 }
 
+// drained answers every change QUEUE holds now, by arm and key.
+func drained(queue <-chan *agentreplv1.SidebarPopupToPage) []string {
+	var out []string
+	for {
+		select {
+		case c := <-queue:
+			out = append(out, changeName(c)+":"+c.GetShow().GetKey()+c.GetHide().GetKey())
+		default:
+			return out
+		}
+	}
+}
+
 func TestRelay(t *testing.T) {
-	t.Run("reaches every page subscribed for the workspace and no other", func(t *testing.T) {
+	t.Run("reaches every shown page's subscription", func(t *testing.T) {
 		// Arrange
 		h := New(dlog.NewTestLogger())
-		a1, _ := h.WatchPopups("a")
-		a2, _ := h.WatchPopups("a")
-		b, _ := h.WatchPopups("b")
+		a, _ := h.WatchPopups()
+		b, _ := h.WatchPopups()
 		// Act
-		reached := h.Relay("a", show("row"))
+		reached := h.Relay(show("sb", "row"))
 		// Assert
-		if reached != 2 {
-			t.Fatalf("reached = %d, want 2", reached)
-		}
-		for _, q := range []<-chan *agentreplv1.SidebarPopupToPage{a1, a2} {
-			if got := (<-q).GetShow().GetKey(); got != "row" {
-				t.Fatalf("queued key %q, want row", got)
-			}
-		}
-		if len(b) != 0 {
-			t.Fatal("workspace b's page took a change addressed to a")
+		if reached != 2 || len(drained(a)) != 1 || len(drained(b)) != 1 {
+			t.Fatalf("reached = %d, want both pages to take the show", reached)
 		}
 	})
-	t.Run("reaches nothing when no page of the workspace is subscribed", func(t *testing.T) {
+	t.Run("reaches nothing when no page is shown", func(t *testing.T) {
 		// Arrange
 		h := New(dlog.NewTestLogger())
 		// Act / Assert
-		if reached := h.Relay("a", show("row")); reached != 0 {
+		if reached := h.Relay(show("sb", "row")); reached != 0 {
 			t.Fatalf("reached = %d, want 0", reached)
 		}
 	})
 	t.Run("a released page no longer takes changes", func(t *testing.T) {
 		// Arrange
 		h := New(dlog.NewTestLogger())
-		_, release := h.WatchPopups("a")
+		_, release := h.WatchPopups()
 		release()
 		release() // idempotent
 		// Act / Assert
-		if reached := h.Relay("a", show("row")); reached != 0 {
+		if reached := h.Relay(show("sb", "row")); reached != 0 {
 			t.Fatalf("reached = %d, want 0", reached)
 		}
 	})
@@ -61,24 +77,65 @@ func TestRelay(t *testing.T) {
 		// Arrange
 		log := dlog.NewTestLogger()
 		h := New(log)
-		h.WatchPopups("a")
+		h.WatchPopups()
 		for range QueueDepth {
-			h.Relay("a", show("row"))
+			h.Relay(dismissKey("sb"))
 		}
 		// Act
-		reached := h.Relay("a", show("row"))
+		reached := h.Relay(show("sb", "row"))
 		// Assert
 		if reached != 0 {
 			t.Fatalf("reached = %d, want 0", reached)
 		}
 		r, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: op})
-		if !ok {
-			t.Fatal("no ERROR record for the full queue")
-		}
-		if r.Context["workspace"] != "a" || r.Context["change"] != "show" || r.Context["queue_depth"] != QueueDepth {
-			t.Fatalf("record context = %v", r.Context)
+		if !ok || r.Context["sidebar"] != "sb" || r.Context["change"] != "show" || r.Context["queue_depth"] != QueueDepth {
+			t.Fatalf("record = %+v, found %v", r, ok)
 		}
 	})
+	t.Run("a change naming no sidebar panics", func(t *testing.T) {
+		defer func() {
+			if recover() == nil {
+				t.Fatal("no panic")
+			}
+		}()
+		New(dlog.NewTestLogger()).Relay(&agentreplv1.SidebarPopupToPage{Change: &agentreplv1.SidebarPopupToPage_DismissKey{DismissKey: &agentreplv1.SidebarPopupDismissKey{}}})
+	})
+}
+
+func TestAPageThatSubscribesIsHandedTheStandingPopups(t *testing.T) {
+	tests := []struct {
+		name    string
+		changes []*agentreplv1.SidebarPopupToPage
+		want    []string
+	}{
+		{name: "a show stands", changes: []*agentreplv1.SidebarPopupToPage{show("sb", "row")}, want: []string{"show:row"}},
+		{name: "a later show replaces the earlier", changes: []*agentreplv1.SidebarPopupToPage{show("sb", "a"), show("sb", "b")}, want: []string{"show:b"}},
+		{name: "a hide of the standing key drops it", changes: []*agentreplv1.SidebarPopupToPage{show("sb", "row"), hide("sb", "row")}},
+		{name: "a hide of another key leaves it", changes: []*agentreplv1.SidebarPopupToPage{show("sb", "row"), hide("sb", "other")}, want: []string{"show:row"}},
+		{name: "a dismiss key is no standing state", changes: []*agentreplv1.SidebarPopupToPage{dismissKey("sb")}},
+		{name: "each sidebar's popup stands on its own", changes: []*agentreplv1.SidebarPopupToPage{show("sb-2", "b"), show("sb-1", "a")}, want: []string{"show:a", "show:b"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := New(dlog.NewTestLogger())
+			for _, c := range tt.changes {
+				h.Relay(c)
+			}
+			// Act
+			queue, _ := h.WatchPopups()
+			// Assert
+			got := drained(queue)
+			if len(got) != len(tt.want) {
+				t.Fatalf("handed %v, want %v", got, tt.want)
+			}
+			for i := range got {
+				if got[i] != tt.want[i] {
+					t.Fatalf("handed %v, want %v", got, tt.want)
+				}
+			}
+		})
+	}
 }
 
 func TestReply(t *testing.T) {
@@ -134,20 +191,12 @@ func TestReply(t *testing.T) {
 			t.Fatalf("record = %v found=%v", r, found)
 		}
 	})
-}
-
-func TestSubscribingWithNoAddressPanics(t *testing.T) {
-	for name, subscribe := range map[string]func(*Hub){
-		"a page with no workspace":  func(h *Hub) { h.WatchPopups("") },
-		"a sidebar with no page id": func(h *Hub) { h.WatchReplies("") },
-	} {
-		t.Run(name, func(t *testing.T) {
-			defer func() {
-				if recover() == nil {
-					t.Fatal("no panic")
-				}
-			}()
-			subscribe(New(dlog.NewTestLogger()))
-		})
-	}
+	t.Run("a sidebar subscribing with no token panics", func(t *testing.T) {
+		defer func() {
+			if recover() == nil {
+				t.Fatal("no panic")
+			}
+		}()
+		New(dlog.NewTestLogger()).WatchReplies("")
+	})
 }

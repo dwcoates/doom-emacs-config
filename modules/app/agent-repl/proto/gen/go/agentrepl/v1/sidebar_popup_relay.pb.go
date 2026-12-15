@@ -9,10 +9,18 @@
 // content process of its own, at the workspace's own origin, so no
 // BroadcastChannel reaches from the sidebar to it and Emacs is not in the
 // path: the sidebar hands each change of its popup to the daemon
-// (RelaySidebarPopup), which pushes it to the page streams of the workspace
-// the sidebar names (WatchPage's `sidebar_popups` subscription), and the page
-// hands what the reader does on its copy back the same way
-// (ReplyToSidebarPopup, the sidebar's `sidebar_popup_replies` subscription).
+// (RelaySidebarPopup), which pushes it to the page Emacs shows (WatchPage's
+// `sidebar_popups` subscription), and the page hands what the reader does on
+// its copy back the same way (ReplyToSidebarPopup, the sidebar's
+// `sidebar_popup_replies` subscription).
+//
+// THE SHOWN PAGE IS THE ONE SUBSCRIBED. A page holds its `sidebar_popups`
+// subscription exactly while Emacs shows it (its presence), so the relay
+// names no target: every change reaches the page on screen. THE DAEMON KEEPS
+// EACH SIDEBAR'S STANDING POPUP (its last `show` not yet hidden) and hands it
+// to a page the moment it subscribes, so a popup open across a switch is
+// drawn by the page switched to whatever order the switch and the popup's
+// changes arrive in.
 //
 // THE COPY IS THE SIDEBAR'S OWN DRAWING. The sidebar draws the panel from the
 // roster and keeps everything the panel holds live (the reader's typed text,
@@ -36,7 +44,6 @@
 package agentreplv1
 
 import (
-	_ "agentrepl/proto/workspace/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -53,7 +60,7 @@ const (
 
 // The sidebar document a page's replies go back to. Minted by the sidebar
 // (its own WatchPageRequest.page), named by its reply stream
-// (WatchSidebarPopupRepliesRequest.sidebar), carried in every `show`, and
+// (WatchSidebarPopupRepliesRequest.sidebar), carried on every change, and
 // echoed back unchanged in every reply, so a reply reaches the one sidebar
 // that drew the copy (two editors on one daemon never cross).
 type SidebarPopupSidebar struct {
@@ -154,6 +161,10 @@ func (x *SidebarPopupElementPath) GetIndices() []uint32 {
 // One change the sidebar makes to the popup the shown page draws.
 type SidebarPopupToPage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
+	// The sidebar that made the change: the daemon keeps each sidebar's
+	// standing popup under it, and the page's replies about a copy go back to
+	// it. Required.
+	Sidebar *SidebarPopupSidebar `protobuf:"bytes,4,opt,name=sidebar,proto3" json:"sidebar,omitempty"`
 	// The change. The set arm IS the change; unset is a malformed message.
 	//
 	// Types that are valid to be assigned to Change:
@@ -194,6 +205,13 @@ func (x *SidebarPopupToPage) ProtoReflect() protoreflect.Message {
 // Deprecated: Use SidebarPopupToPage.ProtoReflect.Descriptor instead.
 func (*SidebarPopupToPage) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_sidebar_popup_relay_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *SidebarPopupToPage) GetSidebar() *SidebarPopupSidebar {
+	if x != nil {
+		return x.Sidebar
+	}
+	return nil
 }
 
 func (x *SidebarPopupToPage) GetChange() isSidebarPopupToPage_Change {
@@ -255,8 +273,6 @@ func (*SidebarPopupToPage_DismissKey) isSidebarPopupToPage_Change() {}
 // Draw (or redraw) popup `key` beside its row's line.
 type SidebarPopupShow struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The sidebar every reply about this copy goes back to.
-	Sidebar *SidebarPopupSidebar `protobuf:"bytes,1,opt,name=sidebar,proto3" json:"sidebar,omitempty"`
 	// Which popup: a row's detail panel, the version's memory popup, or a row's
 	// verb menu, named by the sidebar. One copy per key is drawn; a later show
 	// of the same key replaces it.
@@ -304,13 +320,6 @@ func (x *SidebarPopupShow) ProtoReflect() protoreflect.Message {
 // Deprecated: Use SidebarPopupShow.ProtoReflect.Descriptor instead.
 func (*SidebarPopupShow) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_sidebar_popup_relay_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *SidebarPopupShow) GetSidebar() *SidebarPopupSidebar {
-	if x != nil {
-		return x.Sidebar
-	}
-	return nil
 }
 
 func (x *SidebarPopupShow) GetKey() string {
@@ -1135,23 +1144,23 @@ var File_agentrepl_v1_sidebar_popup_relay_proto protoreflect.FileDescriptor
 
 const file_agentrepl_v1_sidebar_popup_relay_proto_rawDesc = "" +
 	"\n" +
-	"&agentrepl/v1/sidebar_popup_relay.proto\x12\fagentrepl.v1\x1a\x1cworkspace/v1/workspace.proto\")\n" +
+	"&agentrepl/v1/sidebar_popup_relay.proto\x12\fagentrepl.v1\")\n" +
 	"\x13SidebarPopupSidebar\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\tR\x04page\"3\n" +
 	"\x17SidebarPopupElementPath\x12\x18\n" +
-	"\aindices\x18\x01 \x03(\rR\aindices\"\xd3\x01\n" +
-	"\x12SidebarPopupToPage\x124\n" +
+	"\aindices\x18\x01 \x03(\rR\aindices\"\x90\x02\n" +
+	"\x12SidebarPopupToPage\x12;\n" +
+	"\asidebar\x18\x04 \x01(\v2!.agentrepl.v1.SidebarPopupSidebarR\asidebar\x124\n" +
 	"\x04show\x18\x01 \x01(\v2\x1e.agentrepl.v1.SidebarPopupShowH\x00R\x04show\x124\n" +
 	"\x04hide\x18\x02 \x01(\v2\x1e.agentrepl.v1.SidebarPopupHideH\x00R\x04hide\x12G\n" +
 	"\vdismiss_key\x18\x03 \x01(\v2$.agentrepl.v1.SidebarPopupDismissKeyH\x00R\n" +
 	"dismissKeyB\b\n" +
-	"\x06change\"\xd3\x01\n" +
-	"\x10SidebarPopupShow\x12;\n" +
-	"\asidebar\x18\x01 \x01(\v2!.agentrepl.v1.SidebarPopupSidebarR\asidebar\x12\x10\n" +
+	"\x06change\"\xa5\x01\n" +
+	"\x10SidebarPopupShow\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x1a\n" +
 	"\brevision\x18\x03 \x01(\rR\brevision\x12\x16\n" +
 	"\x06markup\x18\x04 \x01(\tR\x06markup\x12<\n" +
-	"\brow_line\x18\x05 \x01(\v2!.agentrepl.v1.SidebarPopupRowLineR\arowLine\"?\n" +
+	"\brow_line\x18\x05 \x01(\v2!.agentrepl.v1.SidebarPopupRowLineR\arowLineJ\x04\b\x01\x10\x02R\asidebar\"?\n" +
 	"\x13SidebarPopupRowLine\x12\x10\n" +
 	"\x03top\x18\x01 \x01(\x01R\x03top\x12\x16\n" +
 	"\x06bottom\x18\x02 \x01(\x01R\x06bottom\"$\n" +
@@ -1225,10 +1234,10 @@ var file_agentrepl_v1_sidebar_popup_relay_proto_goTypes = []any{
 	(*SidebarPopupDismissKeyPressed)(nil), // 16: agentrepl.v1.SidebarPopupDismissKeyPressed
 }
 var file_agentrepl_v1_sidebar_popup_relay_proto_depIdxs = []int32{
-	3,  // 0: agentrepl.v1.SidebarPopupToPage.show:type_name -> agentrepl.v1.SidebarPopupShow
-	5,  // 1: agentrepl.v1.SidebarPopupToPage.hide:type_name -> agentrepl.v1.SidebarPopupHide
-	6,  // 2: agentrepl.v1.SidebarPopupToPage.dismiss_key:type_name -> agentrepl.v1.SidebarPopupDismissKey
-	0,  // 3: agentrepl.v1.SidebarPopupShow.sidebar:type_name -> agentrepl.v1.SidebarPopupSidebar
+	0,  // 0: agentrepl.v1.SidebarPopupToPage.sidebar:type_name -> agentrepl.v1.SidebarPopupSidebar
+	3,  // 1: agentrepl.v1.SidebarPopupToPage.show:type_name -> agentrepl.v1.SidebarPopupShow
+	5,  // 2: agentrepl.v1.SidebarPopupToPage.hide:type_name -> agentrepl.v1.SidebarPopupHide
+	6,  // 3: agentrepl.v1.SidebarPopupToPage.dismiss_key:type_name -> agentrepl.v1.SidebarPopupDismissKey
 	4,  // 4: agentrepl.v1.SidebarPopupShow.row_line:type_name -> agentrepl.v1.SidebarPopupRowLine
 	8,  // 5: agentrepl.v1.SidebarPopupToSidebar.pointer:type_name -> agentrepl.v1.SidebarPopupPointer
 	11, // 6: agentrepl.v1.SidebarPopupToSidebar.click:type_name -> agentrepl.v1.SidebarPopupClick

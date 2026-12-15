@@ -9,10 +9,18 @@
 // content process of its own, at the workspace's own origin, so no
 // BroadcastChannel reaches from the sidebar to it and Emacs is not in the
 // path: the sidebar hands each change of its popup to the daemon
-// (RelaySidebarPopup), which pushes it to the page streams of the workspace
-// the sidebar names (WatchPage's `sidebar_popups` subscription), and the page
-// hands what the reader does on its copy back the same way
-// (ReplyToSidebarPopup, the sidebar's `sidebar_popup_replies` subscription).
+// (RelaySidebarPopup), which pushes it to the page Emacs shows (WatchPage's
+// `sidebar_popups` subscription), and the page hands what the reader does on
+// its copy back the same way (ReplyToSidebarPopup, the sidebar's
+// `sidebar_popup_replies` subscription).
+//
+// THE SHOWN PAGE IS THE ONE SUBSCRIBED. A page holds its `sidebar_popups`
+// subscription exactly while Emacs shows it (its presence), so the relay
+// names no target: every change reaches the page on screen. THE DAEMON KEEPS
+// EACH SIDEBAR'S STANDING POPUP (its last `show` not yet hidden) and hands it
+// to a page the moment it subscribes, so a popup open across a switch is
+// drawn by the page switched to whatever order the switch and the popup's
+// changes arrive in.
 //
 // THE COPY IS THE SIDEBAR'S OWN DRAWING. The sidebar draws the panel from the
 // roster and keeps everything the panel holds live (the reader's typed text,
@@ -33,19 +41,18 @@
 
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
-import { file_workspace_v1_workspace } from "../../workspace/v1/workspace_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file agentrepl/v1/sidebar_popup_relay.proto.
  */
 export const file_agentrepl_v1_sidebar_popup_relay: GenFile = /*@__PURE__*/
-  fileDesc("CiZhZ2VudHJlcGwvdjEvc2lkZWJhcl9wb3B1cF9yZWxheS5wcm90bxIMYWdlbnRyZXBsLnYxIiMKE1NpZGViYXJQb3B1cFNpZGViYXISDAoEcGFnZRgBIAEoCSIqChdTaWRlYmFyUG9wdXBFbGVtZW50UGF0aBIPCgdpbmRpY2VzGAEgAygNIrsBChJTaWRlYmFyUG9wdXBUb1BhZ2USLgoEc2hvdxgBIAEoCzIeLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBTaG93SAASLgoEaGlkZRgCIAEoCzIeLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBIaWRlSAASOwoLZGlzbWlzc19rZXkYAyABKAsyJC5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwRGlzbWlzc0tleUgAQggKBmNoYW5nZSKqAQoQU2lkZWJhclBvcHVwU2hvdxIyCgdzaWRlYmFyGAEgASgLMiEuYWdlbnRyZXBsLnYxLlNpZGViYXJQb3B1cFNpZGViYXISCwoDa2V5GAIgASgJEhAKCHJldmlzaW9uGAMgASgNEg4KBm1hcmt1cBgEIAEoCRIzCghyb3dfbGluZRgFIAEoCzIhLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBSb3dMaW5lIjIKE1NpZGViYXJQb3B1cFJvd0xpbmUSCwoDdG9wGAEgASgBEg4KBmJvdHRvbRgCIAEoASIfChBTaWRlYmFyUG9wdXBIaWRlEgsKA2tleRgBIAEoCSIYChZTaWRlYmFyUG9wdXBEaXNtaXNzS2V5IvIBChVTaWRlYmFyUG9wdXBUb1NpZGViYXISNAoHcG9pbnRlchgBIAEoCzIhLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBQb2ludGVySAASMAoFY2xpY2sYAiABKAsyHy5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwQ2xpY2tIABIwCgVpbnB1dBgDIAEoCzIfLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBJbnB1dEgAEjQKB2Rpc21pc3MYBCABKAsyIS5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwRGlzbWlzc0gAQgkKB2dlc3R1cmUiogEKE1NpZGViYXJQb3B1cFBvaW50ZXISCwoDa2V5GAEgASgJEjsKB2VudGVyZWQYAiABKAsyKC5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwUG9pbnRlckVudGVyZWRIABI1CgRsZWZ0GAMgASgLMiUuYWdlbnRyZXBsLnYxLlNpZGViYXJQb3B1cFBvaW50ZXJMZWZ0SABCCgoIY3Jvc3NpbmciHAoaU2lkZWJhclBvcHVwUG9pbnRlckVudGVyZWQiGQoXU2lkZWJhclBvcHVwUG9pbnRlckxlZnQiagoRU2lkZWJhclBvcHVwQ2xpY2sSCwoDa2V5GAEgASgJEhAKCHJldmlzaW9uGAIgASgNEjYKB2VsZW1lbnQYAyABKAsyJS5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwRWxlbWVudFBhdGgieQoRU2lkZWJhclBvcHVwSW5wdXQSCwoDa2V5GAEgASgJEhAKCHJldmlzaW9uGAIgASgNEjYKB2VsZW1lbnQYAyABKAsyJS5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwRWxlbWVudFBhdGgSDQoFdmFsdWUYBCABKAki3wEKE1NpZGViYXJQb3B1cERpc21pc3MSCwoDa2V5GAEgASgJEjcKBXByZXNzGAIgASgLMiYuYWdlbnRyZXBsLnYxLlNpZGViYXJQb3B1cERpc21pc3NQcmVzc0gAEjUKBGJsdXIYAyABKAsyJS5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwRGlzbWlzc0JsdXJIABJCCgtkaXNtaXNzX2tleRgEIAEoCzIrLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBEaXNtaXNzS2V5UHJlc3NlZEgAQgcKBWNhdXNlIhoKGFNpZGViYXJQb3B1cERpc21pc3NQcmVzcyIZChdTaWRlYmFyUG9wdXBEaXNtaXNzQmx1ciIfCh1TaWRlYmFyUG9wdXBEaXNtaXNzS2V5UHJlc3NlZEIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_workspace_v1_workspace]);
+  fileDesc("CiZhZ2VudHJlcGwvdjEvc2lkZWJhcl9wb3B1cF9yZWxheS5wcm90bxIMYWdlbnRyZXBsLnYxIiMKE1NpZGViYXJQb3B1cFNpZGViYXISDAoEcGFnZRgBIAEoCSIqChdTaWRlYmFyUG9wdXBFbGVtZW50UGF0aBIPCgdpbmRpY2VzGAEgAygNIu8BChJTaWRlYmFyUG9wdXBUb1BhZ2USMgoHc2lkZWJhchgEIAEoCzIhLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBTaWRlYmFyEi4KBHNob3cYASABKAsyHi5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwU2hvd0gAEi4KBGhpZGUYAiABKAsyHi5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwSGlkZUgAEjsKC2Rpc21pc3Nfa2V5GAMgASgLMiQuYWdlbnRyZXBsLnYxLlNpZGViYXJQb3B1cERpc21pc3NLZXlIAEIICgZjaGFuZ2UihQEKEFNpZGViYXJQb3B1cFNob3cSCwoDa2V5GAIgASgJEhAKCHJldmlzaW9uGAMgASgNEg4KBm1hcmt1cBgEIAEoCRIzCghyb3dfbGluZRgFIAEoCzIhLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBSb3dMaW5lSgQIARACUgdzaWRlYmFyIjIKE1NpZGViYXJQb3B1cFJvd0xpbmUSCwoDdG9wGAEgASgBEg4KBmJvdHRvbRgCIAEoASIfChBTaWRlYmFyUG9wdXBIaWRlEgsKA2tleRgBIAEoCSIYChZTaWRlYmFyUG9wdXBEaXNtaXNzS2V5IvIBChVTaWRlYmFyUG9wdXBUb1NpZGViYXISNAoHcG9pbnRlchgBIAEoCzIhLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBQb2ludGVySAASMAoFY2xpY2sYAiABKAsyHy5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwQ2xpY2tIABIwCgVpbnB1dBgDIAEoCzIfLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBJbnB1dEgAEjQKB2Rpc21pc3MYBCABKAsyIS5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwRGlzbWlzc0gAQgkKB2dlc3R1cmUiogEKE1NpZGViYXJQb3B1cFBvaW50ZXISCwoDa2V5GAEgASgJEjsKB2VudGVyZWQYAiABKAsyKC5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwUG9pbnRlckVudGVyZWRIABI1CgRsZWZ0GAMgASgLMiUuYWdlbnRyZXBsLnYxLlNpZGViYXJQb3B1cFBvaW50ZXJMZWZ0SABCCgoIY3Jvc3NpbmciHAoaU2lkZWJhclBvcHVwUG9pbnRlckVudGVyZWQiGQoXU2lkZWJhclBvcHVwUG9pbnRlckxlZnQiagoRU2lkZWJhclBvcHVwQ2xpY2sSCwoDa2V5GAEgASgJEhAKCHJldmlzaW9uGAIgASgNEjYKB2VsZW1lbnQYAyABKAsyJS5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwRWxlbWVudFBhdGgieQoRU2lkZWJhclBvcHVwSW5wdXQSCwoDa2V5GAEgASgJEhAKCHJldmlzaW9uGAIgASgNEjYKB2VsZW1lbnQYAyABKAsyJS5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwRWxlbWVudFBhdGgSDQoFdmFsdWUYBCABKAki3wEKE1NpZGViYXJQb3B1cERpc21pc3MSCwoDa2V5GAEgASgJEjcKBXByZXNzGAIgASgLMiYuYWdlbnRyZXBsLnYxLlNpZGViYXJQb3B1cERpc21pc3NQcmVzc0gAEjUKBGJsdXIYAyABKAsyJS5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwRGlzbWlzc0JsdXJIABJCCgtkaXNtaXNzX2tleRgEIAEoCzIrLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBEaXNtaXNzS2V5UHJlc3NlZEgAQgcKBWNhdXNlIhoKGFNpZGViYXJQb3B1cERpc21pc3NQcmVzcyIZChdTaWRlYmFyUG9wdXBEaXNtaXNzQmx1ciIfCh1TaWRlYmFyUG9wdXBEaXNtaXNzS2V5UHJlc3NlZEIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM");
 
 /**
  * The sidebar document a page's replies go back to. Minted by the sidebar
  * (its own WatchPageRequest.page), named by its reply stream
- * (WatchSidebarPopupRepliesRequest.sidebar), carried in every `show`, and
+ * (WatchSidebarPopupRepliesRequest.sidebar), carried on every change, and
  * echoed back unchanged in every reply, so a reply reaches the one sidebar
  * that drew the copy (two editors on one daemon never cross).
  *
@@ -99,6 +106,15 @@ export const SidebarPopupElementPathSchema: GenMessage<SidebarPopupElementPath> 
  */
 export type SidebarPopupToPage = Message<"agentrepl.v1.SidebarPopupToPage"> & {
   /**
+   * The sidebar that made the change: the daemon keeps each sidebar's
+   * standing popup under it, and the page's replies about a copy go back to
+   * it. Required.
+   *
+   * @generated from field: agentrepl.v1.SidebarPopupSidebar sidebar = 4;
+   */
+  sidebar?: SidebarPopupSidebar | undefined;
+
+  /**
    * The change. The set arm IS the change; unset is a malformed message.
    *
    * @generated from oneof agentrepl.v1.SidebarPopupToPage.change
@@ -137,13 +153,6 @@ export const SidebarPopupToPageSchema: GenMessage<SidebarPopupToPage> = /*@__PUR
  * @generated from message agentrepl.v1.SidebarPopupShow
  */
 export type SidebarPopupShow = Message<"agentrepl.v1.SidebarPopupShow"> & {
-  /**
-   * The sidebar every reply about this copy goes back to.
-   *
-   * @generated from field: agentrepl.v1.SidebarPopupSidebar sidebar = 1;
-   */
-  sidebar?: SidebarPopupSidebar | undefined;
-
   /**
    * Which popup: a row's detail panel, the version's memory popup, or a row's
    * verb menu, named by the sidebar. One copy per key is drawn; a later show
