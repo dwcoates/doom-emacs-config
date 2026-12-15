@@ -378,18 +378,18 @@ func (g *ImportGraph) declarations(f string) ([]string, error) {
 // isFile reports whether p is a regular file (or a link to one) of the
 // checkout.
 func (g *ImportGraph) isFile(p string) (bool, error) {
-	info, err := os.Stat(g.abs(p))
-	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("reuse: stat %s: %w", p, err)
-	}
-	return info.Mode().IsRegular(), nil
+	return g.statIs(p, fs.FileMode.IsRegular)
 }
 
 // isDir reports whether p is a directory of the checkout.
 func (g *ImportGraph) isDir(p string) (bool, error) {
+	return g.statIs(p, fs.FileMode.IsDir)
+}
+
+// statIs reports whether p exists in the checkout with a mode is accepts. A
+// path that is absent, or that runs through a file, is simply not there;
+// any other stat failure is an error.
+func (g *ImportGraph) statIs(p string, is func(fs.FileMode) bool) (bool, error) {
 	info, err := os.Stat(g.abs(p))
 	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
 		return false, nil
@@ -397,7 +397,7 @@ func (g *ImportGraph) isDir(p string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("reuse: stat %s: %w", p, err)
 	}
-	return info.IsDir(), nil
+	return is(info.Mode()), nil
 }
 
 func (g *ImportGraph) abs(p string) string { return filepath.Join(g.repo, filepath.FromSlash(p)) }
