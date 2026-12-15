@@ -332,6 +332,8 @@ func causeWords(cause string) string {
 		return "its pick failed"
 	case "restart_failed":
 		return "a restart left it unable to run"
+	case "enqueue_failed":
+		return "it failed before it was put in line (its enqueue compaction, its finish or its wait)"
 	case "finish_failed":
 		return "its finish failed"
 	case "evicted":

@@ -436,6 +436,7 @@ var exitCauses = map[string]string{
 	"causeRestartFailed":        causeRestartFailed,
 	"causeRestartResume":        causeRestartResume,
 	"causeFinishFailed":         causeFinishFailed,
+	"causeEnqueueFailed":        causeEnqueueFailed,
 	"CauseColdGate":             string(CauseColdGate),
 	"CauseBackloggedAtColdGate": string(CauseBackloggedAtColdGate),
 	"CauseColdGateAnswerFailed": string(CauseColdGateAnswerFailed),

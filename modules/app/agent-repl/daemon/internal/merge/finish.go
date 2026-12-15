@@ -15,6 +15,7 @@ import (
 	"agent-repld/internal/lifecycleconfig"
 	"agent-repld/internal/resolve/footer"
 	"agent-repld/internal/wsm"
+	"agentrepl/logging/logsite"
 )
 
 // This file is a deploy's FINISH STAGE (repoconfig.v1.LifecycleConfig
@@ -81,8 +82,8 @@ func (o *orchestrator) hasFinishStage(deploy deployTarget, record wsm.Workspace)
 // runFinishStage runs WS's finish-stage hooks from where its recorded progress
 // stands, and answers the failure's one-line account, empty when every hook
 // succeeded (or there were none). An error is a stage that could not be run
-// at all; the request then stays recorded for the next boot, as any wait that
-// could not finish does.
+// at all; the caller then withdraws the request off its queue
+// (withdrawEnqueueFailed), where requeue and discard reach it.
 func (o *orchestrator) runFinishStage(ctx context.Context, ws ids.WorkspaceID, repo wsm.RepoKey) (failure string, err error) {
 	log := o.log(ctx, ws)
 	fields := dlog.Context{"workspace": string(ws), "repo": string(repo)}
@@ -244,14 +245,50 @@ func (o *orchestrator) withdrawFinished(ctx context.Context, ws ids.WorkspaceID,
 	if err := o.clearFinish(ctx, log, fields, ws); err != nil {
 		return
 	}
-	if err := o.deps.DB.RemoveMergeQueueEntry(ctx, repo, ws, causeFinishFailed); err != nil {
-		log.Error(opFinishStage, "could not withdraw the deploy that failed before it was put in line; it stays recorded", withField(fields, "error", err.Error()))
+	o.withdrawUnqueued(ctx, ws, repo, unqueuedWithdrawal{
+		op: opFinishStage, cause: causeFinishFailed, fields: fields, summary: failure,
+		failedMessage: logsite.Msg("could not withdraw the deploy that failed before it was put in line; it stays recorded"),
+		doneMessage:   logsite.Msg("withdrew the deploy that failed before it was put in line; the workspace is told"),
+	})
+}
+
+// unqueuedWithdrawal describes one withdrawal of a request that failed before
+// it was ever in line (withdrawUnqueued).
+type unqueuedWithdrawal struct {
+	// op is the operation both records are made under.
+	op string
+	// cause is the cause the request stands off its queue for.
+	cause string
+	// fields is the context both records carry.
+	fields dlog.Context
+	// summary is why it was withdrawn, handed back to the workspace.
+	summary string
+	// failedMessage and doneMessage are the records of the withdrawal's own
+	// failure (ERROR) and its success (INFO).
+	failedMessage, doneMessage logsite.Message
+}
+
+// withdrawUnqueued is THE ONE EXIT of a request that failed before it was put
+// in line: its entry leaves REPO's queue for W.cause, so the request stands
+// off the queue (requeue and discard reach it, status and summary list it),
+// and the workspace is told why. A request recorded and then failed is never
+// left standing in the requested state with nothing waiting on it, where no
+// verb reaches it until a boot recovers it.
+func (o *orchestrator) withdrawUnqueued(ctx context.Context, ws ids.WorkspaceID, repo wsm.RepoKey, w unqueuedWithdrawal) {
+	log := o.log(ctx, ws)
+	// THE WITHDRAWAL OUTLIVES THE CONTEXT IT RUNS UNDER: a wait ended by its
+	// own withdrawal never reaches here, so a context that ended now is the
+	// daemon's or a verb's, and the request still has to leave the requested
+	// state.
+	ctx = context.WithoutCancel(ctx)
+	if err := o.deps.DB.RemoveMergeQueueEntry(ctx, repo, ws, w.cause); err != nil {
+		log.Log(dlog.LevelError, w.op, w.failedMessage, withField(w.fields, "error", err.Error()))
 		return
 	}
 	o.mu.Lock()
 	delete(o.repoOf, ws)
 	delete(o.displaces, ws)
 	o.mu.Unlock()
-	log.Info(opFinishStage, "withdrew the deploy that failed before it was put in line; the workspace is told", fields)
-	o.handBackInPlace(ctx, ws, Ending{Kind: EndingFailed, Summary: "it was withdrawn before it was put in the queue: " + failure})
+	log.Log(dlog.LevelInfo, w.op, w.doneMessage, withField(w.fields, "cause", w.cause))
+	o.handBackInPlace(ctx, ws, Ending{Kind: EndingFailed, Summary: "it was withdrawn before it was put in the queue: " + w.summary})
 }

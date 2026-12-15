@@ -277,6 +277,8 @@ type fakeDB struct {
 	// (wsm/offqueue.go), and offQueueErr fails their reads.
 	offQueue    map[ids.WorkspaceID]wsm.OffQueueMerge
 	offQueueErr error
+	// removeEntryErr fails RemoveMergeQueueEntry.
+	removeEntryErr error
 	// offQueueReads counts OffQueueMerges calls; offQueueHold, when set, is
 	// received from before a read answers, after offQueueEntered is sent to.
 	offQueueReads   int
@@ -2094,6 +2096,9 @@ func (f *fakeDB) RemoveMergeQueueEntry(_ context.Context, repo wsm.RepoKey, id i
 	defer f.mu.Unlock()
 	if f.shut {
 		return errStateClientClosed
+	}
+	if f.removeEntryErr != nil {
+		return f.removeEntryErr
 	}
 	if f.beforeRemove != nil {
 		f.beforeRemove(id)

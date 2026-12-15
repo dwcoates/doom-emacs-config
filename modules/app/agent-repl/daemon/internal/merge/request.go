@@ -192,7 +192,7 @@ func (o *orchestrator) Enqueue(ctx context.Context, req Request) error {
 			if queued.State == wsm.MergeAdmitted {
 				arm = ArmAlreadyMerging
 			}
-			refusal := refuse(arm, ws, "the merge already stands %s in its repository's queue", queued.State)
+			refusal := refuse(arm, ws, "%s", duplicateRequestText(record, queued))
 			// A TYPED REFUSAL THE CALLER ACTS ON, not a condition to remediate:
 			// the merge it asked for already stands, and the answer says so.
 			logRefusal(log, op, logsite.Msg("refused a duplicate merge request"), withField(fields, "repo", string(repo)), refusal)
@@ -235,6 +235,17 @@ func (o *orchestrator) Enqueue(ctx context.Context, req Request) error {
 	}
 	o.awaitRequestingTurn(ws, repo)
 	return nil
+}
+
+// duplicateRequestText says where the request standing for RECORD's workspace
+// is: its repository's queue, its place and its state, and which verbs reach
+// it.
+func duplicateRequestText(record wsm.Workspace, queued *wsm.MergeQueuedError) string {
+	where := fmt.Sprintf("the merge of %s already stands %s at position %d of repository %s's queue", record.Name, queued.State, queued.Position, queued.Repo)
+	if queued.State == wsm.MergeRequested {
+		return where + ": it is recorded and not yet in line, waiting for its requesting turn to end, its finish stage and its enqueue compaction, and a failure of any of them takes it off the queue for `agent-repld merge-queue requeue " + record.Name + "` or `discard`"
+	}
+	return where + ", which `agent-repld merge-queue status` lists"
 }
 
 // checkAsker refuses an in-place merge of WS asked by a workspace that may not
@@ -366,8 +377,9 @@ func (o *orchestrator) waitThenQueue(wait *requestWait) {
 					dlog.Context{"workspace": string(ws), "turn": string(turn), "cause": err.Error()})
 				return
 			}
-			log.Error(op, "could not wait for the requesting turn to end; the request stays recorded for the next boot",
-				dlog.Context{"workspace": string(ws), "turn": string(turn), "error": err.Error()})
+			fields := dlog.Context{"workspace": string(ws), "repo": string(wait.repo), "turn": string(turn)}
+			log.Error(op, "could not wait for the requesting turn to end; the request is withdrawn off the queue", withField(fields, "error", err.Error()))
+			o.withdrawEnqueueFailed(ctx, ws, wait.repo, fields, "the wait for the turn that asked for it to end failed: "+err.Error())
 			return
 		}
 	}
@@ -379,7 +391,9 @@ func (o *orchestrator) waitThenQueue(wait *requestWait) {
 			log.Info(op, "the merge request was withdrawn during its finish stage", dlog.Context{"workspace": string(ws), "cause": err.Error()})
 			return
 		}
-		log.Error(op, "the finish stage could not be run; the request stays recorded for the next boot", dlog.Context{"workspace": string(ws), "error": err.Error()})
+		fields := dlog.Context{"workspace": string(ws), "repo": string(wait.repo)}
+		log.Error(op, "the finish stage could not be run; the request is withdrawn off the queue", withField(fields, "error", err.Error()))
+		o.withdrawEnqueueFailed(ctx, ws, wait.repo, fields, "its finish stage could not be run: "+err.Error())
 		return
 	}
 	if failure != "" {
@@ -401,7 +415,11 @@ func (o *orchestrator) waitThenQueue(wait *requestWait) {
 			log.Info(op, "the merge request's workspace moved to the successor daemon during its enqueue compaction; the successor carries the request on, and it is not put in line here", dlog.Context{"workspace": string(ws), "cause": err.Error()})
 			return
 		}
-		log.Error(op, "the enqueue compaction could not be run; the request stays recorded for the next boot", dlog.Context{"workspace": string(ws), "error": err.Error()})
+		// THE COMPACTION'S FAILURE IS RECORDED ONCE, by compactForQueue
+		// (enqueueFailed). The request leaves the requested state for the
+		// queue's own off-queue state, where requeue compacts again and
+		// discard ends it.
+		o.withdrawEnqueueFailed(ctx, ws, wait.repo, dlog.Context{"workspace": string(ws), "repo": string(wait.repo)}, "its enqueue compaction failed: "+err.Error())
 		return
 	}
 	if failure != "" {
@@ -411,6 +429,17 @@ func (o *orchestrator) waitThenQueue(wait *requestWait) {
 	if err := o.queueRequest(ctx, ws, wait.repo); err != nil {
 		log.Error(op, "could not put the merge request in line", dlog.Context{"workspace": string(ws), "error": err.Error()})
 	}
+}
+
+// withdrawEnqueueFailed takes WS's request, which failed after it was recorded
+// and before it was put in line, off REPO's queue as causeEnqueueFailed and
+// tells its workspace WHY (withdrawUnqueued).
+func (o *orchestrator) withdrawEnqueueFailed(ctx context.Context, ws ids.WorkspaceID, repo wsm.RepoKey, fields dlog.Context, why string) {
+	o.withdrawUnqueued(ctx, ws, repo, unqueuedWithdrawal{
+		op: "daemon.merge.request", cause: causeEnqueueFailed, fields: fields, summary: why,
+		failedMessage: logsite.Msg("could not withdraw the request that failed before it was put in line; it stays recorded"),
+		doneMessage:   logsite.Msg("withdrew the request that failed before it was put in line; it stands off the queue to requeue or discard, and its workspace is told"),
+	})
 }
 
 // TakeRequestingTurn implements Orchestrator.

@@ -386,7 +386,7 @@ func TestAWithdrawnWaitPutsNothingInLine(t *testing.T) {
 	}
 }
 
-func TestAWaitThatFailsLeavesTheRequestRecordedAndSaysSo(t *testing.T) {
+func TestAWaitThatFailsWithdrawsTheRequestOffTheQueueAndSaysSo(t *testing.T) {
 	// Arrange: the requester's session is gone, so its turn cannot be waited on.
 	h := newHarness(t)
 	h.inFlight = "turn-asking"
@@ -401,11 +401,14 @@ func TestAWaitThatFailsLeavesTheRequestRecordedAndSaysSo(t *testing.T) {
 	h.runWait(t)
 
 	// Assert.
-	if state, _ := h.entryState(); state != wsm.MergeRequested {
-		t.Fatalf("queue entry state = %v, want the request still recorded", state)
+	if _, standing := h.entryState(); standing {
+		t.Fatalf("a queue entry stands after the failed wait; the request must stand off the queue")
 	}
 	if _, logged := h.recordFor("error", "daemon.merge.request"); !logged {
 		t.Fatalf("the failed wait was not recorded at ERROR: %+v", h.logs.Records())
+	}
+	if _, logged := h.recordFor("info", "daemon.merge.request"); !logged {
+		t.Fatalf("the withdrawal was not recorded: %+v", h.logs.Records())
 	}
 }
 

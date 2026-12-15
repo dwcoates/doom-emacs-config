@@ -66,9 +66,9 @@ const opEnqueueCompaction = "daemon.merge.enqueue_compaction"
 // wait standing, so the merge waited for the next daemon boot (2026-12-15: a
 // user's stop of the compaction).
 //
-// An error is a step that could not be run at all, and the request stays
-// recorded for the next boot. It is recorded here at ERROR while the request
-// stands; a withdrawn request's error (its context ended, as a deploy
+// An error is a step that could not be run at all, and the caller withdraws
+// the request off its queue (withdrawEnqueueFailed), where requeue and discard
+// reach it. It is recorded here at ERROR while the request stands; a withdrawn request's error (its context ended, as a deploy
 // handover's transfer of the workspace ends it) is recorded by the caller as
 // a withdrawal, not here as an error, and one the workspace's move to the
 // successor daemon answered (bounce.ErrMovedAway) is recorded here and by the

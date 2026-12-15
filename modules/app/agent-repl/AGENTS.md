@@ -1406,6 +1406,25 @@ lands is `/agent-repl-merge-queue`'s. This section is the code that holds it.
   `git config agentrepl.mergeQueueEnforce true` (off, the hook is a silent no-op).
   Until then the hand merges the next section describes still land.
 
+## A request that fails before it is in line stands off its queue
+
+Code: `daemon/internal/merge/finish.go` (`withdrawUnqueued`),
+`daemon/internal/merge/request.go` (`withdrawEnqueueFailed`).
+
+- A merge request is recorded, then waits for its turn's end, runs its finish
+  stage, and is compacted for the queue before it goes in line. A failure of
+  any of the three (a compaction ending killed, failed or timed out) takes the
+  entry off the queue through `withdrawUnqueued`: the request stands off the
+  queue for `merge.causeEnqueueFailed` (`enqueue_failed`, the `failed` arm),
+  `merge-queue status` and `summary` list it, and its workspace is told the
+  cause. It is never left requested with nothing waiting on it, where no verb
+  reaches it until a boot.
+- `merge-queue requeue` of such a request compacts the workspace again before
+  it goes in line, and a second failure takes it off the queue again and
+  answers the cause. `discard` ends it.
+- The duplicate refusal (`already_queued`) names the merge's queue, place and
+  state, and the verbs that reach it.
+
 ## An imperative prompt steps a waiting merge off its queue
 
 Owner request, 2026-11-30. Code: `daemon/internal/prompthandler/handler.go`

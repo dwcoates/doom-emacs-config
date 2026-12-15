@@ -145,6 +145,11 @@ Either kind (a landing child's placement and version go on its own
   otherwise STOP. A merge that left without landing stays off the queue with
   its request: requeue it with `merge-queue requeue NAME` (NEVER re-request it,
   NEVER make a new workspace), or end it with `merge-queue discard NAME`. A
+  request whose enqueue compaction ended killed, failed or timed out (or whose
+  finish stage or turn wait failed) stands off the queue the same way, cause
+  `enqueue_failed`, listed by `status` and `summary`, and its workspace is told
+  the cause; `requeue` compacts it again before it goes in line. A request is
+  never held only for the next boot. A
   report of a landing
   on agent-repl's master arrives once the build carrying it runs; a report that
   the repository's deploy stage is held or the rollout failed means the
