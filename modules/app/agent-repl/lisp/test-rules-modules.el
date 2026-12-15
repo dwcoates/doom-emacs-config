@@ -217,6 +217,93 @@ module loaded, about jobs nothing owns any more."
     (dolist (entry agent-repl--required-timer-keys)
       (should (memq (cdr entry) defined)))))
 
+(defun agent-repl-test-modules--config-order ()
+  "Every module config.el loads, in its load order."
+  (agent-repl--elisp-config-modules
+   (expand-file-name "config.el" agent-repl-test--module-root)))
+
+(defun agent-repl-test-modules--defining-module (variable sources)
+  "The module of SOURCES whose top-level `defvar' or `defconst' binds VARIABLE.
+A forward `(defvar VARIABLE)' with no value binds nothing, so it does not
+count.  SOURCES is `agent-repl-test--module-sources'."
+  (cl-some (lambda (file)
+             (and (cl-some (lambda (form)
+                             (and (memq (car-safe form) '(defvar defconst))
+                                  (eq (cadr form) variable)
+                                  (cddr form)))
+                           (agent-repl-test--file-forms file))
+                  (file-name-base file)))
+           sources))
+
+(defun agent-repl-test-modules--load-time-readers ()
+  "The modules that run agent-repl code as they load once the system is up.
+A top-level `agent-repl--ws-after-system-load' form runs its thunk at once
+when persp-mode is already loaded, which is every reload."
+  (cl-remove-if-not
+   (lambda (file)
+     (cl-some (lambda (form) (eq (car-safe form) 'agent-repl--ws-after-system-load))
+              (agent-repl-test--file-forms file)))
+   (agent-repl-test--module-sources)))
+
+(ert-deftest agent-repl-test-modules-load-time-readers-forward-declare-only-earlier-modules ()
+  "A module that runs code as it loads forward-declares only earlier modules' variables.
+A forward `(defvar X)' declares X without binding it, so code the module
+runs at its own load that reads X signals void-variable unless the module
+that binds X loaded first.  On 2026-12-15 status.el's tab bar installer
+read `agent-repl-fullscreen-mode', then bound by sidebar-view.el 28
+modules later, and the reload of status.el failed."
+  ;; Arrange
+  (let* ((order (agent-repl-test-modules--config-order))
+         (sources (agent-repl-test--module-sources))
+         (readers (agent-repl-test-modules--load-time-readers))
+         (late nil))
+    (should readers)
+    ;; Act
+    (dolist (file readers)
+      (let ((module (file-name-base file)))
+        (dolist (form (agent-repl-test--file-forms file))
+          (when (and (eq (car-safe form) 'defvar) (null (cddr form)))
+            (let ((owner (agent-repl-test-modules--defining-module (cadr form) sources)))
+              (when (and owner
+                         (> (cl-position owner order :test #'equal)
+                            (cl-position module order :test #'equal)))
+                (push (list module (cadr form) owner) late)))))))
+    ;; Assert
+    (should (equal late nil))))
+
+(ert-deftest agent-repl-test-modules-load-time-reader-rule-catches-a-late-owner ()
+  "The rule's owner lookup sees a valued `defvar' and skips a forward one."
+  ;; Arrange
+  (let ((dir (make-temp-file "agent-repl-rules-" t)))
+    (unwind-protect
+        (progn
+          (with-temp-file (expand-file-name "early.el" dir)
+            (insert "(defvar agent-repl-rules-test-x)\n"))
+          (with-temp-file (expand-file-name "late.el" dir)
+            (insert "(defvar agent-repl-rules-test-x nil \"doc\")\n"))
+          ;; Act / Assert
+          (should (equal "late"
+                         (agent-repl-test-modules--defining-module
+                          'agent-repl-rules-test-x
+                          (list (expand-file-name "early.el" dir)
+                                (expand-file-name "late.el" dir)))))
+          (should-not (agent-repl-test-modules--defining-module
+                       'agent-repl-rules-test-y
+                       (list (expand-file-name "early.el" dir)))))
+      (delete-directory dir t))))
+
+(ert-deftest agent-repl-test-modules-status-binds-fullscreen-mode ()
+  "status.el binds `agent-repl-fullscreen-mode' itself, off by default.
+Its tab bar installer reads the variable as status.el loads, before
+sidebar-view.el, so a definition there is void at that read."
+  (should (cl-some (lambda (form)
+                     (and (eq (car-safe form) 'defvar)
+                          (eq (cadr form) 'agent-repl-fullscreen-mode)
+                          (cddr form)
+                          (null (nth 2 form))))
+                   (agent-repl-test--file-forms
+                    (expand-file-name "status.el" agent-repl-test--module-dir)))))
+
 (defun agent-repl-test-core--defvar-keymaps-built-inline ()
   "Return (FILE . VAR) for each top-level keymap `defvar' in lisp/ built inline.
 A `-map' `defvar' whose initializer is anything but `(make-sparse-keymap)'
