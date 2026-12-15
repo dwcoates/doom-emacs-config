@@ -103,18 +103,9 @@ func TestAnIdNoRecordCarriedIsNotFound(t *testing.T) {
 
 func TestAFileMigratedToForgottenNamesKeepsTheNameOfAWorkspaceForgottenLater(t *testing.T) {
 	// Arrange
-	path := fixtureAt(t, stepNamed(t, "forgotten_workspace_names")-1)
-	execRaw(t, path, `INSERT INTO repositories (id, dir, name, default_branch, place) VALUES ('repo-1', '/tmp/repo', 'repo', 'master', 1)
-		ON CONFLICT(id) DO UPDATE SET dir = excluded.dir`)
-	execRaw(t, path, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, closed, attention, is_current, created_at, leads)
-		VALUES ('ws-main', 'repo-1', '/tmp/repo', 'main', 'master', 'master', 0, 0, 0, 1, 'repository')`)
-	execRaw(t, path, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, closed, attention, is_current, created_at)
-		VALUES ('ws-child', 'repo-1', '/tmp/ws-child', 'standard-row-stage-5', 'standard-row-stage-5', 'master', 'ws-main', 1, 0, 0, 1)`)
-	db, err := Open(context.Background(), path, WithUnsyncedWrites(), WithLogger(dlog.NewTestLogger()))
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	defer db.Close()
+	db, _ := migratedNamesFile(t, "forgotten_workspace_names",
+		`INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, closed, attention, is_current, created_at)
+			VALUES ('ws-child', 'repo-1', '/tmp/ws-child', 'standard-row-stage-5', 'standard-row-stage-5', 'master', 'ws-main', 1, 0, 0, 1)`)
 
 	// Act
 	if _, err := db.Forget(context.Background(), "ws-child"); err != nil {
@@ -127,19 +118,20 @@ func TestAFileMigratedToForgottenNamesKeepsTheNameOfAWorkspaceForgottenLater(t *
 	}
 }
 
-// forgottenLandedNamesFixture is a file at the layout before the
-// forgotten_landed_names repair, with the main workspace "ws-main" standing,
-// and ROWS run against it, then opened (and so migrated) by the current build.
+// forgottenLandedNamesFixture is migratedNamesFile before the
+// forgotten_landed_names repair.
 func forgottenLandedNamesFixture(t *testing.T, rows ...string) DB {
 	t.Helper()
-	db, _ := forgottenLandedNamesFile(t, rows...)
+	db, _ := migratedNamesFile(t, "forgotten_landed_names", rows...)
 	return db
 }
 
-// forgottenLandedNamesFile is forgottenLandedNamesFixture's file and its path.
-func forgottenLandedNamesFile(t *testing.T, rows ...string) (DB, string) {
+// migratedNamesFile is a file at the layout before STEP, with repository
+// "repo-1" and its main workspace "ws-main" standing and ROWS run against it,
+// then opened (and so migrated) by the current build; and its path.
+func migratedNamesFile(t *testing.T, step string, rows ...string) (DB, string) {
 	t.Helper()
-	path := fixtureAt(t, stepNamed(t, "forgotten_landed_names")-1)
+	path := fixtureAt(t, stepNamed(t, step)-1)
 	execRaw(t, path, `INSERT INTO repositories (id, dir, name, default_branch, place) VALUES ('repo-1', '/tmp/repo', 'repo', 'master', 1)
 		ON CONFLICT(id) DO UPDATE SET dir = excluded.dir`)
 	execRaw(t, path, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, closed, attention, is_current, created_at, leads)
@@ -220,7 +212,7 @@ func TestTheForgottenLandedNamesRepairNamesWorkspacesPurgedBeforeNamesWereKept(t
 
 func TestTheForgottenLandedNamesRepairLeavesAStandingWorkspaceOutOfTheForgottenNames(t *testing.T) {
 	// Arrange
-	db, path := forgottenLandedNamesFile(t, landingRow("h1", "ws-main", "landed-as", 1))
+	db, path := migratedNamesFile(t, "forgotten_landed_names", landingRow("h1", "ws-main", "landed-as", 1))
 	db.Close()
 
 	// Act
