@@ -1253,7 +1253,7 @@ when WS has no ref or no connection: its URL cannot be built
     ;; A HELD PAGE IS NO LONGER HELD BACK: the chrome view drops its load button.
     (when (gethash id agent-repl--webhost-held-back)
       (remhash id agent-repl--webhost-held-back)
-      (agent-repl--webhost-call "release" id))
+      (agent-repl--webhost-call "endHoldBack" id))
     (let ((outcome (agent-repl--webhost-point
                     id url (list :downtime (agent-repl--webhost-take-downtime id)))))
       (agent-repl--log ws "elisp.webhost.page-pointed ws={ws} id={id} outcome={outcome}"
@@ -1393,7 +1393,7 @@ recorded at DEBUG with its cause, so the teardown that asked stays visible."
           (setq agent-repl--webhost-shown nil))
         (agent-repl--webhost-drop-views id "removed")
         (when (and held-back (agent-repl-webhost-xwidget))
-          (agent-repl--webhost-call "release" id))
+          (agent-repl--webhost-call "endHoldBack" id))
         (agent-repl--webhost-refresh-slot id)
         (agent-repl--info ws "elisp.webhost.page-removed ws={ws} id={id}" :ws ws :id id)
         (when page

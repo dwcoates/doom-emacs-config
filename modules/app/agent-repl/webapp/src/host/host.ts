@@ -84,12 +84,12 @@ export interface Host {
    * Hold workspace ID's page back until the user asks for it: while ID is
    * shown, the chrome view draws a load button where the page would be
    * (host/load-button.ts), whose click asks Emacs for the page. DIR completes
-   * the workspace ref the button's call names. `release` ends the hold.
+   * the workspace ref the button's call names. `endHoldBack` ends the hold.
    * Answers `held-back`.
    */
   holdBack(id: string, dir: string): string;
   /** End ID's hold: its page loaded, or its workspace closed. Answers `released` or `absent`. */
-  release(id: string): string;
+  endHoldBack(id: string): string;
   /**
    * Tell LISTENER the held-back page shown now, or null for none, at once and
    * at every change; answers the stop.
@@ -183,10 +183,10 @@ export function createHost(env: HostEnv): Host {
       syncHeldBackShown();
       return answer("holdBack", id, "held-back");
     },
-    release(id) {
-      if (!heldBack.delete(id)) return answer("release", id, "absent");
+    endHoldBack(id) {
+      if (!heldBack.delete(id)) return answer("endHoldBack", id, "absent");
       syncHeldBackShown();
-      return answer("release", id, "released");
+      return answer("endHoldBack", id, "released");
     },
     onHeldBackShown(listener) {
       listener(heldBackShown);

@@ -3047,8 +3047,8 @@ The calls sent before BODY are forgotten, so BODY reads only its own."
     ;; Act
     (agent-repl-webhost-ensure-page "alpha" 'load-requested)
     ;; Assert
-    (should (equal (agent-repl-test-wh--sent "release")
-                   (list (agent-repl--webhost-script "release" "id-alpha"))))))
+    (should (equal (agent-repl-test-wh--sent "endHoldBack")
+                   (list (agent-repl--webhost-script "endHoldBack" "id-alpha"))))))
 
 ;;;; ---- Downtime across a daemon change ----
 

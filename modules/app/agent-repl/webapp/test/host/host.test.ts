@@ -128,14 +128,14 @@ describe("held-back pages", () => {
     const told = heldBackTold();
 
     // Act
-    const answer = parsed(host.release("a"));
+    const answer = parsed(host.endHoldBack("a"));
 
     // Assert
     expect([answer.outcome, told]).toEqual(["released", [{ id: "a", dir: "/ws/a" }, null]]);
   });
 
   it("answers absent for a release of a page never held back", () => {
-    expect(parsed(host.release("a")).outcome).toBe("absent");
+    expect(parsed(host.endHoldBack("a")).outcome).toBe("absent");
   });
 
   it("tells a listener none when another workspace is shown", () => {
