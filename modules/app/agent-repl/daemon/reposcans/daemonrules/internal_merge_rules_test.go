@@ -975,7 +975,7 @@ func TestEveryEndOfAMergeIsSettledThroughOnePath(t *testing.T) {
 		want   []string
 	}{
 		{needle: "o.settle(", want: []string{"terminal.go:ended", "terminal.go:publishAbandonedWith"}},
-		{needle: "o.handBackInPlace(", want: []string{"finish.go:withdrawFinished", "terminal.go:settle"}},
+		{needle: "o.handBackInPlace(", want: []string{"finish.go:withdrawUnqueued", "terminal.go:settle"}},
 		{needle: "HandBacks.HandBack(", want: []string{"terminal.go:handBackInPlace"}},
 	}
 	for _, tt := range tests {
