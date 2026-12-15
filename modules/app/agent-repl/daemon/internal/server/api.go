@@ -475,6 +475,10 @@ type server struct {
 	// streams, which is what ParticipantSource answers from.
 	hostHeld map[ids.WorkspaceID]int
 	webHeld  map[ids.WorkspaceID]int
+	// editorHosts counts the live host streams each editor holds of each
+	// workspace: the scope of what that editor reports of the workspace's
+	// page (holdEditorHost, applyPageReport). Guarded by mu.
+	editorHosts map[pageheld.Page]int
 	// webSeen marks the workspaces whose page has connected a web stream
 	// since the later of their host stream opening and Emacs's last
 	// ReportPageUnloading. Only a page that was seen can be MISSING; one not
@@ -822,6 +826,7 @@ func New(deps Deps) (Server, error) {
 		webBuilds:               make(map[ids.WorkspaceID]map[string]string),
 		webhostPages:            make(map[uint64]*agentreplv1.WebhostPage),
 		hostHeld:                make(map[ids.WorkspaceID]int),
+		editorHosts:             make(map[pageheld.Page]int),
 		evals:                   newEditorEvals("eval-" + string(deps.Instance)),
 		evalDeadline:            evaluationDeadline,
 		webHeld:                 make(map[ids.WorkspaceID]int),

@@ -1318,8 +1318,16 @@ func openHostStream(t *testing.T, h *harness, ctx context.Context) *connect.Serv
 // test that reads the stream's first event itself.
 func dialHostStream(t *testing.T, h *harness, ctx context.Context) *connect.ServerStreamForClient[agentreplv1.WatchHostWorkspaceResponse] {
 	t.Helper()
+	return dialEditorHostStream(t, h, ctx, nil)
+}
+
+// dialEditorHostStream opens EDITOR's host stream of the workspace and
+// returns at once; a nil EDITOR is an editor of a build before requests
+// named it.
+func dialEditorHostStream(t *testing.T, h *harness, ctx context.Context, editor *agentreplv1.EditorInstance) *connect.ServerStreamForClient[agentreplv1.WatchHostWorkspaceResponse] {
+	t.Helper()
 	stream, err := h.Client.WatchHostWorkspace(ctx, connect.NewRequest(&agentreplv1.WatchHostWorkspaceRequest{
-		Workspace: ref(),
+		Workspace: ref(), Editor: editor,
 	}))
 	if err != nil {
 		t.Fatalf("open the host stream: %v", err)
@@ -2207,6 +2215,8 @@ func TestReportPageStateRefusesAMalformedReport(t *testing.T) {
 			Reason: shownReason(), WebProcess: &agentreplv1.PageWebProcess{}}}}},
 		{name: "a held page naming process zero", req: &agentreplv1.ReportPageStateRequest{Report: &agentreplv1.ReportPageStateRequest_Held{Held: &agentreplv1.ReportPageStateHeld{
 			Reason: shownReason(), WebProcess: &agentreplv1.PageWebProcess{}}}}},
+		{name: "a report naming an editor with no id", req: &agentreplv1.ReportPageStateRequest{Editor: &agentreplv1.EditorInstance{}, Report: &agentreplv1.ReportPageStateRequest_Held{Held: &agentreplv1.ReportPageStateHeld{
+			Reason: shownReason()}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -2314,6 +2324,128 @@ func TestReportPageStateRecordsTheLoadAndItsReason(t *testing.T) {
 		}
 	}
 	t.Fatalf("no INFO page_state record naming the load and its reason among %v", log.at("INFO"))
+}
+
+// editorNamed answers the editor instance VALUE.
+func editorNamed(value string) *agentreplv1.EditorInstance {
+	return &agentreplv1.EditorInstance{Value: value}
+}
+
+// holdEditorHostStream opens EDITOR's host stream of the workspace, waits for
+// the server to count it (its participant edge), and answers the stream's
+// cancel.
+func holdEditorHostStream(t *testing.T, h *harness, editor *agentreplv1.EditorInstance) context.CancelFunc {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	dialEditorHostStream(t, h, ctx, editor)
+	h.Footer.AwaitEdge(t) // the open edge
+	return cancel
+}
+
+// heldIn is a held restatement EDITOR makes of the workspace's page, in the
+// web content process PID.
+func heldIn(editor string, pid uint32) *agentreplv1.ReportPageStateRequest {
+	return &agentreplv1.ReportPageStateRequest{
+		Editor: editorNamed(editor),
+		Report: &agentreplv1.ReportPageStateRequest_Held{Held: &agentreplv1.ReportPageStateHeld{Reason: shownReason(), WebProcess: &agentreplv1.PageWebProcess{Pid: pid}}},
+	}
+}
+
+func TestAnEditorsPageReportNeverChangesAnotherEditorsPage(t *testing.T) {
+	tests := []struct {
+		name   string
+		report *agentreplv1.ReportPageStateRequest
+	}{
+		{name: "the other editor restates it holds no page", report: &agentreplv1.ReportPageStateRequest{
+			Editor: editorNamed("second"), Report: &agentreplv1.ReportPageStateRequest_NotHeld{NotHeld: &agentreplv1.ReportPageStateNotHeld{}},
+		}},
+		{name: "the other editor unloads its page", report: &agentreplv1.ReportPageStateRequest{
+			Editor: editorNamed("second"), Report: &agentreplv1.ReportPageStateRequest_Unloaded{Unloaded: &agentreplv1.ReportPageStateUnloaded{Reason: dormantReason()}},
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+			holdEditorHostStream(t, h, editorNamed("main"))
+			holdEditorHostStream(t, h, editorNamed("second"))
+			reportPageState(t, h, heldIn("main", 41))
+
+			// Act.
+			reportPageState(t, h, tt.report)
+
+			// Assert.
+			if pid, known := h.HeldPages.ProcessOf(testWorkspaceID); !known || pid != 41 {
+				t.Fatalf("process = %d, %v; want main's page still held in 41", pid, known)
+			}
+		})
+	}
+}
+
+func TestAnEditorsLastHostStreamClosingForgetsOnlyItsOwnPage(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	holdEditorHostStream(t, h, editorNamed("main"))
+	closeSecond := holdEditorHostStream(t, h, editorNamed("second"))
+	reportPageState(t, h, heldIn("main", 41))
+	reportPageState(t, h, heldIn("second", 57))
+
+	// Act.
+	closeSecond()
+	h.Footer.AwaitEdge(t) // the close edge, stated after the forget
+
+	// Assert.
+	if got := h.HeldPages.Processes(); len(got) != 1 || got[41] != testWorkspaceID {
+		t.Fatalf("processes = %v, want only main's page of the workspace", got)
+	}
+}
+
+func TestAPageReportFromAnEditorWithNoHostStreamOfItsOwnSetsNothing(t *testing.T) {
+	// Arrange.
+	log := &recordingLogger{}
+	h := newHarness(t, func(deps *Deps) {
+		deps.Log = &fakeSurfaces{global: log, workspace: log}
+	})
+	holdEditorHostStream(t, h, editorNamed("main"))
+
+	// Act.
+	resp := reportPageState(t, h, heldIn("second", 57))
+
+	// Assert.
+	if resp.GetSuccess() == nil {
+		t.Fatalf("result = %v, want success", resp.GetResult())
+	}
+	if pages := h.HeldPages.Reported(); len(pages) != 0 {
+		t.Fatalf("held pages = %v, want none set by an editor with no host stream", pages)
+	}
+	for _, rec := range log.at("INFO") {
+		if rec.Operation == "daemon.server.page_state" && rec.Context["report"] == "held" && rec.Context["editor"] == "second" {
+			return
+		}
+	}
+	t.Fatalf("no INFO page_state record naming the editor whose report set nothing among %v", log.at("INFO"))
+}
+
+func TestAHostStreamNamingAnEditorWithNoIdIsRefused(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+
+	// Act.
+	stream, err := h.Client.WatchHostWorkspace(context.Background(), connect.NewRequest(&agentreplv1.WatchHostWorkspaceRequest{
+		Workspace: ref(), Editor: &agentreplv1.EditorInstance{},
+	}))
+	if err == nil && stream.Receive() {
+		t.Fatal("the host stream opened")
+	}
+
+	// Assert.
+	if err == nil {
+		err = stream.Err()
+	}
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("err = %v, want InvalidArgument", err)
+	}
 }
 
 func TestTheLastHostStreamClosingForgetsTheWorkspacesPage(t *testing.T) {
