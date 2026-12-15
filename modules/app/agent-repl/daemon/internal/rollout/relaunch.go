@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"agentrepl/logging/logsite"
 	conversationv1 "agentrepl/proto/conversation/v1"
 	shimv1 "agentrepl/proto/shim/v1"
 
@@ -60,6 +61,11 @@ func (c *controller) BounceShim(ctx context.Context, ws ids.WorkspaceID, reason 
 				// recorded here at ERROR for every busy workspace a deploy
 				// handed over.
 				c.log.Info(opBounce, "the shim bounce was handed across: the daemon the workspace moved to runs the replacement after its adoption", fields)
+			case bounce.OutcomeExited:
+				// AN OUTCOME, NOT A FAILURE: the daemon exited while the bounce
+				// ran, and it stopped where it stood so the exit's join is not
+				// held. The next daemon's adoption judges the shim again.
+				c.log.Info(opBounce, "the shim bounce ended with this daemon's exit; the next daemon judges the shim again", dlog.WithCause(fields, err))
 			case bounce.OutcomeDeferred:
 				// THE REGISTRY KEEPS A DEFERRED BOUNCE'S Done FOR THE RERUN and
 				// tells it only that rerun's outcome, so this is the registry
@@ -395,6 +401,13 @@ func (c *controller) relaunchOnce(ctx context.Context, ws ids.WorkspaceID, reaso
 		c.log.Info(opRelaunch, "this daemon stood the new shim down under its resume; nothing is left to relaunch", dlog.WithCause(fields, err))
 		return nil, Resumed{}, fmt.Errorf("rollout: relaunch %q: resume: the shim was stood down: %w", ws, bounce.ErrUnregistered)
 	}
+	if err != nil && bounce.Exiting(ctx) {
+		// THE DAEMON EXITED UNDER THE RESUME: its vendor start stopped with
+		// the bounce's lifetime, and the workspace carries no error of its
+		// own. The next daemon's adoption judges its shim again.
+		c.log.Info(opRelaunch, "the daemon exited while the resume ran; the next daemon judges the workspace's shim again", dlog.WithCause(fields, err))
+		return nil, Resumed{}, fmt.Errorf("rollout: relaunch %q: resume: %w (after %w)", ws, context.Cause(ctx), err)
+	}
 	if err != nil {
 		c.recordRelaunchFault(ctx, ws, err, fields)
 		return nil, Resumed{}, fmt.Errorf("rollout: relaunch %q: resume: %w", ws, err)
@@ -628,8 +641,7 @@ func (c *controller) standDown(ctx context.Context, old shimclient.Client, ws id
 		return nil
 	case <-c.deps.Clock.After(c.deps.StandDownWindow):
 	case <-ctx.Done():
-		c.log.Error(opRelaunch, "the stand-down ended with its context", dlog.WithCause(fields, ctx.Err()))
-		return fmt.Errorf("rollout: relaunch %q: stand down: %w", ws, ctx.Err())
+		return c.endedWithContext(ctx, ws, "stand down", logsite.Msg("the stand-down ended with its context"), fields)
 	}
 
 	c.log.Error(opRelaunch, "the old shim did not exit inside the stand-down window; force-killing it. "+
@@ -660,8 +672,7 @@ func (c *controller) killAndReap(ctx context.Context, old shimclient.Client, exi
 			dlog.Merge(fields, dlog.Context{"pid": info.PID, "exit_code": info.Code, "signal": info.Signal}))
 		return nil
 	case <-ctx.Done():
-		c.log.Error(opRelaunch, "the reap ended with its context", dlog.WithCause(fields, ctx.Err()))
-		return fmt.Errorf("rollout: relaunch %q: reap the old shim: %w", ws, ctx.Err())
+		return c.endedWithContext(ctx, ws, "reap the old shim", logsite.Msg("the reap ended with its context"), fields)
 	}
 }
 
@@ -690,8 +701,7 @@ func (c *controller) awaitUnansweredStandDown(ctx context.Context, exited <-chan
 		return nil
 	case <-c.deps.Clock.After(c.deps.StandDownWindow):
 	case <-ctx.Done():
-		c.log.Error(opRelaunch, "the stand-down ended with its context", dlog.WithCause(fields, ctx.Err()))
-		return fmt.Errorf("rollout: relaunch %q: stand down: %w", ws, ctx.Err())
+		return c.endedWithContext(ctx, ws, "stand down", logsite.Msg("the stand-down ended with its context"), fields)
 	}
 	c.log.Error(opRelaunch, "the shim did not answer the unforced stand-down and did not leave inside the window; it is left serving untouched and the replacement is deferred, never forced",
 		dlog.Merge(dlog.WithCause(fields, callErr), dlog.Context{"stand_down_window": c.deps.StandDownWindow.String()}))
@@ -783,6 +793,20 @@ func (c *controller) closedUnder(ctx context.Context, ws ids.WorkspaceID, fields
 		return false
 	}
 	return record.Finished
+}
+
+// endedWithContext records a wait of the relaunch that ended with its context,
+// and answers the step's error wrapping the context's cause. An end the
+// daemon's exit caused (bounce.ErrExiting) is no fault and is recorded at INFO,
+// so the bounce reads as exited (bounce.OutcomeExited); any other end is
+// recorded at ERROR.
+func (c *controller) endedWithContext(ctx context.Context, ws ids.WorkspaceID, step string, message logsite.Message, fields dlog.Context) error {
+	level := dlog.LevelError
+	if bounce.Exiting(ctx) {
+		level = dlog.LevelInfo
+	}
+	c.log.Log(level, opRelaunch, message, dlog.WithCause(fields, context.Cause(ctx)))
+	return fmt.Errorf("rollout: relaunch %q: %s: %w", ws, step, context.Cause(ctx))
 }
 
 // recordRelaunchFault records a resume that failed hard as the WORKSPACE'S OWN

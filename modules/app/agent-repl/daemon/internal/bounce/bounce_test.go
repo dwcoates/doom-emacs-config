@@ -1,6 +1,7 @@
 package bounce
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"testing"
@@ -71,6 +72,8 @@ func TestOutcomeOfClassifiesADoneError(t *testing.T) {
 		{name: "a wrapped handed-across sentinel", err: fmt.Errorf("carry: %w", ErrHandedAcross), want: OutcomeHandedAcross},
 		{name: "the deferred sentinel", err: ErrDeferred, want: OutcomeDeferred},
 		{name: "a wrapped deferred sentinel", err: fmt.Errorf("relaunch: %w", ErrDeferred), want: OutcomeDeferred},
+		{name: "the exiting sentinel", err: ErrExiting, want: OutcomeExited},
+		{name: "a wrapped exiting sentinel", err: fmt.Errorf("relaunch: %w", ErrExiting), want: OutcomeExited},
 		{name: "any other error is a failure", err: errors.New("prelaunch refused"), want: OutcomeFailed},
 	}
 	for _, tc := range tests {
@@ -83,6 +86,38 @@ func TestOutcomeOfClassifiesADoneError(t *testing.T) {
 			// Assert.
 			if got != tc.want {
 				t.Fatalf("OutcomeOf(%v) = %d, want %d", tc.err, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestExitingReadsTheContextsCause(t *testing.T) {
+	cancelledWith := func(cause error) context.Context {
+		ctx, cancel := context.WithCancelCause(context.Background())
+		cancel(cause)
+		return ctx
+	}
+	tests := []struct {
+		name string
+		ctx  context.Context
+		want bool
+	}{
+		{name: "a live context is no exit", ctx: context.Background(), want: false},
+		{name: "a context ended by the exit", ctx: cancelledWith(ErrExiting), want: true},
+		{name: "a context ended by a wrapped exit", ctx: cancelledWith(fmt.Errorf("drain: %w", ErrExiting)), want: true},
+		{name: "a context cancelled for another reason", ctx: cancelledWith(nil), want: false},
+		{name: "a context ended by another cause", ctx: cancelledWith(errors.New("restart")), want: false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange: the context is the case's.
+
+			// Act.
+			got := Exiting(tc.ctx)
+
+			// Assert.
+			if got != tc.want {
+				t.Fatalf("Exiting() = %v, want %v", got, tc.want)
 			}
 		})
 	}

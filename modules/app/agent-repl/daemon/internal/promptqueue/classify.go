@@ -9,6 +9,7 @@ import (
 	"agentrepl/logging/logsite"
 	conversationv1 "agentrepl/proto/conversation/v1"
 
+	"agent-repld/internal/bounce"
 	"agent-repld/internal/classifier"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
@@ -157,11 +158,16 @@ func (q *queue) startJudge(ctx context.Context, sub Submission, running ids.Turn
 	q.classifying.Add(1)
 	inflight.ForWorkspace(string(sub.WS)).Go(func() {
 		defer q.classifying.Done()
+		// THE VERDICT RUNS UNDER THE QUEUE'S LIFETIME, never the caller's: a
+		// classification may run for classifier.RunTimeout, and the exit's
+		// Drain ends that lifetime so its join is not held.
+		ctx, stop := q.underLife(ctx)
+		defer stop()
 		if ahead == aheadQueued {
-			q.judgeQueued(context.WithoutCancel(ctx), sub, aheadHeld, epoch, log)
+			q.judgeQueued(ctx, sub, aheadHeld, epoch, log)
 			return
 		}
-		q.judge(context.WithoutCancel(ctx), sub, running, epoch, log)
+		q.judge(ctx, sub, running, epoch, log)
 	})
 }
 
@@ -326,7 +332,22 @@ func neverClassified(log dlog.Logger, held ids.TurnID, command conversationv1.Se
 // for the running turn's end — and logged where the daemon can see it.
 func (q *queue) judge(ctx context.Context, sub Submission, running ids.TurnID, epoch uint64, log dlog.Logger) {
 	c, route := q.verdictFor(ctx, sub, running, log)
+	if q.exitCutVerdict(ctx, sub, log) {
+		return
+	}
 	q.settle(ctx, sub, running, epoch, c, route, log)
+}
+
+// exitCutVerdict reports whether the daemon's exit ended the classification of
+// SUB (bounce.Exiting), recording it at INFO when it did. Nothing is settled:
+// the prompt stays held as classifying, and the next daemon re-judges it as
+// it adopts the workspace.
+func (q *queue) exitCutVerdict(ctx context.Context, sub Submission, log dlog.Logger) bool {
+	if !bounce.Exiting(ctx) {
+		return false
+	}
+	log.Info(opClassify, "the daemon exited while the classifier ran; the prompt stays held for the next daemon to judge", dlog.Context{"turn": string(sub.Turn)})
+	return true
 }
 
 // verdictFor reaches the verdict judge settles: the classification to record,
@@ -455,6 +476,11 @@ func (q *queue) verdictFor(ctx context.Context, sub Submission, running ids.Turn
 // at error. The verdict is the same either way: the prompt waits for the
 // running turn to end.
 func (q *queue) logJudgeFailure(ctx context.Context, running ids.TurnID, err error, judgeMS int64, log dlog.Logger) {
+	if bounce.Exiting(ctx) {
+		// THE EXIT CUT IT SHORT: the classifier did not fail, and the caller
+		// records the exit's end (exitCutVerdict).
+		return
+	}
 	fields := dlog.Context{"running_turn": string(running), "cause": err.Error(), "judge_ms": judgeMS}
 	network := q.deps.Network.Classify(ctx, err.Error())
 	if network.Network {

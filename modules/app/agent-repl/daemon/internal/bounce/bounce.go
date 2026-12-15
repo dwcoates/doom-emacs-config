@@ -133,6 +133,20 @@ func (g Gate) String() string {
 // an outcome, not a failure.
 var ErrHandedAcross = errors.New("bounce: handed across; the daemon the workspace moved to runs the replacement after its adoption")
 
+// ErrExiting is the cause the prompt queue's own lifetime ends with when the
+// daemon exits (promptqueue Drain), and so what a bounce cut by that exit is
+// told. The bounce ran under that lifetime and stopped where it stood, because
+// the exit joins it on a bound; the next daemon's adoption judges the
+// workspace's shim again. It is an outcome, not a failure.
+var ErrExiting = errors.New("bounce: the daemon exited while the bounce ran; the next daemon judges the workspace's shim again at its adoption")
+
+// Exiting reports whether CTX ended because the daemon exited (ErrExiting),
+// so a step a bounce or a revival cut short records the exit's end rather than
+// a failure.
+func Exiting(ctx context.Context) bool {
+	return errors.Is(context.Cause(ctx), ErrExiting)
+}
+
 // ErrDeferred is what a shim REPLACEMENT's Run answers when it gave the bounce
 // back UNPERFORMED: its unforced stand-down was refused by the shim as `live`
 // (or went unanswered and the shim did not leave), so work the registry's
@@ -177,6 +191,9 @@ const (
 	OutcomeHandedAcross
 	// OutcomeFailed: the bounce failed.
 	OutcomeFailed
+	// OutcomeExited: the daemon exited while the bounce ran, and the bounce
+	// stopped where it stood (ErrExiting).
+	OutcomeExited
 	// OutcomeDeferred: the run gave the bounce back unperformed, because what
 	// it would replace refused to stand down over live work (ErrDeferred).
 	// The registry re-registers it behind that work; it is never told to a
@@ -195,6 +212,8 @@ func OutcomeOf(err error) Outcome {
 		return OutcomeHandedAcross
 	case errors.Is(err, ErrDeferred):
 		return OutcomeDeferred
+	case errors.Is(err, ErrExiting):
+		return OutcomeExited
 	default:
 		return OutcomeFailed
 	}

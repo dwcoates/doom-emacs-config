@@ -1047,6 +1047,76 @@ func TestADepartureAfterTheExitsDrainDecidesNothing(t *testing.T) {
 	}
 }
 
+// warnOrWorse answers the records at WARN or ERROR.
+func warnOrWorse(records []dlog.Record) []dlog.Record {
+	var loud []dlog.Record
+	for _, r := range records {
+		if r.Level == "warn" || r.Level == "error" {
+			loud = append(loud, r)
+		}
+	}
+	return loud
+}
+
+// THE EXIT'S DRAIN ENDS A BOUNCE IN FLIGHT. A bounce runs under the queue's
+// own lifetime, which Drain ends with bounce.ErrExiting, so a relaunch waiting
+// on a shim or a vendor start stops where it stands instead of holding the
+// join past its bound (2026-12-14 22:32:18: a relaunch whose vendor start
+// retried for five minutes held the exit's join past 2000 ms).
+func TestTheExitsDrainEndsABounceInFlight(t *testing.T) {
+	// Arrange: a free workspace's bounce runs until its context ends.
+	h := newHarness(t)
+	started := make(chan struct{}, 1)
+	done := make(chan error, 1)
+	var cause error
+	_, err := h.q.RequestBounce(context.Background(), theWorkspace, bounce.Request{
+		Reason: "build_stale",
+		Run: func(ctx context.Context, _ ids.WorkspaceID) error {
+			started <- struct{}{}
+			<-ctx.Done()
+			cause = context.Cause(ctx)
+			return fmt.Errorf("relaunch: %w", cause)
+		},
+		Done: func(err error) { done <- err },
+	})
+	if err != nil {
+		t.Fatalf("RequestBounce: %v", err)
+	}
+	select {
+	case <-started:
+	case <-time.After(bounceStartBound):
+		t.Fatal("the bounce was not started")
+	}
+
+	// Act
+	left := h.q.Drain(bounceStartBound)
+
+	// Assert
+	t.Run("the drain joins the bounce", func(t *testing.T) {
+		if !left {
+			t.Fatal("Drain = false, want the bounce ended by the exit and joined")
+		}
+	})
+	t.Run("the bounce's context ends with the exit's cause", func(t *testing.T) {
+		if !errors.Is(cause, bounce.ErrExiting) {
+			t.Fatalf("cause = %v, want bounce.ErrExiting", cause)
+		}
+	})
+	t.Run("its completion hears the exited outcome", func(t *testing.T) {
+		if got := bounce.OutcomeOf(<-done); got != bounce.OutcomeExited {
+			t.Fatalf("outcome = %d, want OutcomeExited", got)
+		}
+	})
+	t.Run("the end is recorded as unperformed and nothing louder", func(t *testing.T) {
+		if !logged(h.log.Records(), "info", opBounce, "the bounce ended unperformed; dispatch resumes on what serves the workspace") {
+			t.Fatalf("records = %+v, want the unperformed end at INFO", h.log.Records())
+		}
+		if loud := warnOrWorse(h.log.Records()); len(loud) > 0 {
+			t.Fatalf("records = %+v, want nothing at WARN or ERROR", loud)
+		}
+	})
+}
+
 // ---- a shim that died on its own is brought back ----
 
 // dieAndRevive tells the queue its shim departed and joins every revival the
@@ -1054,6 +1124,42 @@ func TestADepartureAfterTheExitsDrainDecidesNothing(t *testing.T) {
 func dieAndRevive(h *harness, d sessionwatcher.Departure) {
 	depart(h, h.watcher, d)
 	h.waitRevivals()
+}
+
+// THE EXIT'S DRAIN ENDS A REVIVAL IN FLIGHT, and its prompts stay held: the
+// revival runs under the queue's lifetime, whatever context started it.
+func TestTheExitsDrainEndsARevivalInFlight(t *testing.T) {
+	// Arrange: a shim that died on its own is being brought back, and the
+	// bring-up runs until its context ends.
+	h := newHarness(t)
+	h.reviveUntilEnded = true
+	h.reviveStarted = make(chan struct{}, 1)
+	depart(h, h.watcher, departedUnasked)
+	select {
+	case <-h.reviveStarted:
+	case <-time.After(bounceStartBound):
+		t.Fatal("the revival was not started")
+	}
+
+	// Act
+	left := h.q.Drain(bounceStartBound)
+
+	// Assert
+	t.Run("the drain joins the revival", func(t *testing.T) {
+		if !left {
+			t.Fatal("Drain = false, want the revival ended by the exit and joined")
+		}
+	})
+	t.Run("the end is recorded as the exit's", func(t *testing.T) {
+		if !logged(h.log.Records(), "info", opSubmit, "the daemon exited while the revival ran; its prompts stay held for the next daemon") {
+			t.Fatalf("records = %+v, want the exit's end at INFO", h.log.Records())
+		}
+	})
+	t.Run("nothing is recorded louder", func(t *testing.T) {
+		if loud := warnOrWorse(h.log.Records()); len(loud) > 0 {
+			t.Fatalf("records = %+v, want nothing at WARN or ERROR", loud)
+		}
+	})
 }
 
 func TestADeathWithNoBounceBringsTheSessionBack(t *testing.T) {

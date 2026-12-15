@@ -556,6 +556,11 @@ func (q *queue) reviveInBackground(ctx context.Context, ws ids.WorkspaceID, caus
 	q.reviving.Add(1)
 	inflight.ForWorkspace(string(ws)).Go(func() {
 		defer q.reviving.Done()
+		// THE REVIVAL RUNS UNDER THE QUEUE'S LIFETIME, never the caller's:
+		// its bring-up retries a vendor start on a backoff for minutes, and
+		// the exit's Drain ends that lifetime so its join is not held.
+		ctx, stop := q.underLife(ctx)
+		defer stop()
 		defer func() {
 			if cause == revivalRelaunch {
 				q.deps.Holds.SetRelaunching(ws, false)
@@ -570,6 +575,13 @@ func (q *queue) reviveInBackground(ctx context.Context, ws ids.WorkspaceID, caus
 		}()
 		stoodDown := q.deps.StandDowns(ws)
 		revived, err := q.revive(ctx, ws, cause, log)
+		if err != nil && bounce.Exiting(ctx) {
+			// THE DAEMON EXITED UNDER THE BRING-UP: nothing failed. The holds
+			// are durable, and the next daemon restores them and brings the
+			// session up for them.
+			log.Info(opSubmit, "the daemon exited while the revival ran; its prompts stay held for the next daemon", dlog.Context{"cause": err.Error()})
+			return
+		}
 		if err != nil {
 			// THE BRING-UP FAILED, and feed_held.proto settles what that
 			// means for the entries waiting on it: "A FAILED BRING-UP NEVER
@@ -1024,6 +1036,11 @@ func (q *queue) revive(ctx context.Context, ws ids.WorkspaceID, cause revivalCau
 		} else if errors.Is(err, wsm.ErrNotFound) {
 			log.Info(opSubmit, "the workspace was forgotten while its revival ran; the submission cannot be delivered",
 				dlog.Context{"cause": err.Error()})
+		} else if bounce.Exiting(ctx) {
+			// NOR IS ONE THE DAEMON'S EXIT CUT SHORT: the exit's Drain ended
+			// the queue's lifetime it ran under, and its caller records the
+			// exit's end.
+			log.Debug(opSubmit, "the daemon's exit cut the revival short", dlog.Context{"cause": err.Error()})
 		} else {
 			log.Error(opSubmit, "the revival failed; the submission cannot be delivered",
 				dlog.Context{"cause": err.Error()})

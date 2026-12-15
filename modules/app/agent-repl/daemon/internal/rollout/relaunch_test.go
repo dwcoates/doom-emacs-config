@@ -2209,3 +2209,101 @@ func TestAHoldTheWorkspacesCloseAlreadyReleasedIsRecordedAtInfo(t *testing.T) {
 		})
 	}
 }
+
+// A RELAUNCH THE DAEMON'S EXIT CUTS SHORT IS NO FAILURE. The prompt queue's
+// Drain ends the lifetime a bounce runs under with bounce.ErrExiting; the
+// relaunch stops where it stands, records the exit's end at INFO, files no
+// fault, and its bounce ends exited. A context ended for any other reason is
+// still the relaunch's failure, at ERROR.
+func TestARelaunchEndedByItsContextReadsTheContextsCause(t *testing.T) {
+	tests := []struct {
+		name string
+		// cause is what the bounce's context is ended with; nil is a plain
+		// cancellation.
+		cause error
+		// atResume ends the context as the resume begins, rather than as the
+		// old shim is told to stand down.
+		atResume    bool
+		wantOutcome bounce.Outcome
+		wantLevel   string
+		wantMessage string
+	}{
+		{
+			name:        "the exit during the stand-down",
+			cause:       bounce.ErrExiting,
+			wantOutcome: bounce.OutcomeExited,
+			wantLevel:   "info",
+			wantMessage: "the stand-down ended with its context",
+		},
+		{
+			name:        "another cancellation during the stand-down",
+			wantOutcome: bounce.OutcomeFailed,
+			wantLevel:   "error",
+			wantMessage: "the stand-down ended with its context",
+		},
+		{
+			name:        "the exit during the resume",
+			cause:       bounce.ErrExiting,
+			atResume:    true,
+			wantOutcome: bounce.OutcomeExited,
+			wantLevel:   "info",
+			wantMessage: "the daemon exited while the resume ran; the next daemon judges the workspace's shim again",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			ws, _ := h.workspace(t)
+			ctx, cancel := context.WithCancelCause(context.Background())
+			defer cancel(nil)
+			h.registry.runCtx = ctx
+			if tc.atResume {
+				h.fleet.live[ws].onKillSession = func() { h.fleet.live[ws].Reap() }
+				h.fleet.onResume = func() { cancel(tc.cause) }
+				h.fleet.resumeErr[ws] = errors.New("start session: the vendor-start run ended with its context")
+			} else {
+				h.fleet.live[ws].onKillSession = func() { cancel(tc.cause) }
+			}
+
+			// Act
+			err := bounceAndWait(t, h, ws, ReasonRestartVerb, false)
+			faults, faultErr := h.db.OpenFaults(context.Background(), wsm.FaultScope{Workspace: &ws, Kind: FaultRelaunchFailed})
+
+			// Assert
+			if got := bounce.OutcomeOf(err); got != tc.wantOutcome {
+				t.Fatalf("outcome of %v = %d, want %d", err, got, tc.wantOutcome)
+			}
+			if !hasRecord(h, opRelaunch, tc.wantLevel, tc.wantMessage) {
+				t.Fatalf("relaunch records = %+v, want %q at %s", records(h.log, opRelaunch), tc.wantMessage, tc.wantLevel)
+			}
+			if faultErr != nil || len(faults) != 0 {
+				t.Fatalf("relaunch faults = %v (%v), want none", faults, faultErr)
+			}
+		})
+	}
+}
+
+func TestAShimBounceTheExitEndedIsRecordedAsTheExits(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	ws, _ := h.workspace(t)
+	ctx, cancel := context.WithCancelCause(context.Background())
+	defer cancel(nil)
+	h.registry.runCtx = ctx
+	h.fleet.live[ws].onKillSession = func() { cancel(bounce.ErrExiting) }
+
+	// Act
+	err := bounceAndWait(t, h, ws, ReasonRestartVerb, false)
+
+	// Assert
+	if bounce.OutcomeOf(err) != bounce.OutcomeExited {
+		t.Fatalf("bounce = %v, want it exited", err)
+	}
+	if !hasRecord(h, opBounce, "info", "the shim bounce ended with this daemon's exit; the next daemon judges the shim again") {
+		t.Fatalf("bounce records = %+v, want the exit's end at INFO", records(h.log, opBounce))
+	}
+	if loud := append(levelRecords(records(h.log, opBounce), "error"), levelRecords(records(h.log, opRelaunch), "error")...); len(loud) != 0 {
+		t.Fatalf("records = %+v, want no ERROR", loud)
+	}
+}

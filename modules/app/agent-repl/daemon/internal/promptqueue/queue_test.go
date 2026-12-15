@@ -12,6 +12,7 @@ import (
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 
+	"agent-repld/internal/bounce"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/lockwatch"
@@ -530,5 +531,75 @@ func TestASubmissionToAForgottenWorkspaceIsRefusedAtInfo(t *testing.T) {
 	}
 	if logged(h.log.Records(), "error", opSubmit, "could not resolve the workspace") {
 		t.Fatalf("records = %+v, want no ERROR for a forgotten workspace", h.log.Records())
+	}
+}
+
+type underLifeKey struct{}
+
+func TestUnderLifeBoundsWorkByTheQueuesLifetime(t *testing.T) {
+	tests := []struct {
+		name string
+		// act ends what the case ends: the caller's context, the queue's
+		// lifetime, or the work itself.
+		act        func(h *harness, cancelCaller context.CancelFunc, stop func())
+		wantEnded  bool
+		wantExited bool
+	}{
+		{
+			name:      "the caller's cancellation does not end it",
+			act:       func(_ *harness, cancelCaller context.CancelFunc, _ func()) { cancelCaller() },
+			wantEnded: false,
+		},
+		{
+			name:       "the queue's lifetime ending ends it with the exit's cause",
+			act:        func(h *harness, _ context.CancelFunc, _ func()) { h.q.endLife(bounce.ErrExiting) },
+			wantEnded:  true,
+			wantExited: true,
+		},
+		{
+			name:       "its own stop ends it with no exit",
+			act:        func(_ *harness, _ context.CancelFunc, stop func()) { stop() },
+			wantEnded:  true,
+			wantExited: false,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			caller, cancelCaller := context.WithCancel(context.WithValue(context.Background(), underLifeKey{}, "carried"))
+			defer cancelCaller()
+			bounded, stop := h.q.underLife(caller)
+			defer stop()
+
+			// Act
+			tc.act(h, cancelCaller, stop)
+
+			// Assert
+			if got := bounded.Value(underLifeKey{}); got != "carried" {
+				t.Fatalf("Value = %v, want the caller's value carried", got)
+			}
+			if tc.wantEnded {
+				<-bounded.Done()
+			} else if bounded.Err() != nil {
+				t.Fatalf("Err = %v, want the context still live", bounded.Err())
+			}
+			if got := bounce.Exiting(bounded); got != tc.wantExited {
+				t.Fatalf("Exiting = %v, want %v", got, tc.wantExited)
+			}
+		})
+	}
+}
+
+func TestDrainEndsTheQueuesLifetimeWithTheExitsCause(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+
+	// Act
+	h.q.Drain(bounceStartBound)
+
+	// Assert
+	if !bounce.Exiting(h.q.life) {
+		t.Fatalf("life's cause = %v, want bounce.ErrExiting", context.Cause(h.q.life))
 	}
 }
