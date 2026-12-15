@@ -1337,6 +1337,22 @@ selection sent; a press already passed over is never sent at all."
     ;; Assert
     (should (equal (agent-repl-host-pending-selection) "ws-2"))))
 
+(ert-deftest agent-repl-test-host-streamed-workspaces-are-those-whose-stream-stands ()
+  "Only the workspaces whose host stream stands are streamed."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-host--put "alpha" :stream 'stream-alpha)
+    (agent-repl-host--put "beta" :ref '(:id "id-beta"))
+    (agent-repl-host--put "gamma" :stream nil)
+    ;; Act / Assert
+    (should (equal (agent-repl-host-streamed-workspaces) '("alpha")))))
+
+(ert-deftest agent-repl-test-host-no-workspace-is-streamed-with-none-held ()
+  "With no workspace held, none is streamed."
+  (agent-repl-test-host--with-harness
+    ;; Act / Assert
+    (should-not (agent-repl-host-streamed-workspaces))))
+
 (ert-deftest agent-repl-test-host-a-selection-is-tagged-with-the-standing-roster-stream ()
   "Every request records the roster stream it was made on."
   (agent-repl-test-host--with-harness

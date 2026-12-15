@@ -301,6 +301,13 @@ neither stands, which every caller treats as having no connection."
   "Return WS's standing `WatchHostWorkspace' stream, or nil."
   (plist-get (agent-repl-host--entry ws) :stream))
 
+(defun agent-repl-host-streamed-workspaces ()
+  "Every workspace whose `WatchHostWorkspace' stream stands, by name."
+  (let (out)
+    (maphash (lambda (ws entry) (when (plist-get entry :stream) (push ws out)))
+             agent-repl-host--by-name)
+    (nreverse out)))
+
 (defun agent-repl-host-state (ws)
   "Return the last decoded `HostWorkspace' pushed for WS, or nil."
   (plist-get (agent-repl-host--entry ws) :host))

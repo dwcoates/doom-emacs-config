@@ -13,8 +13,9 @@
 ;; THE DAEMON HOLDS THE STATE ONLY WHILE THE WORKSPACE'S HOST STREAM STANDS, so
 ;; a restarted Emacs or a daemon that took a workspace over never counts a
 ;; page nobody holds.  This editor therefore RESTATES what it holds each time a
-;; workspace's host stream is subscribed (`agent-repl-page-report-restate'):
-;; a restatement is never counted.  A page a host reload deferred is held
+;; workspace's host stream is subscribed (`agent-repl-page-report-restate'),
+;; and every streamed workspace each time this file loads
+;; (`agent-repl-page-report-restate-streamed'): a restatement is never counted.  A page a host reload deferred is held
 ;; here and not by the host, so it is restated not held, and again held once
 ;; it is handed over.
 ;;
@@ -52,6 +53,7 @@
 
 (declare-function agent-repl-host--send-subject-verb "host" (ws op rpc on-success on-not-sent &optional extra))
 (declare-function agent-repl-host-ref "host" (ws))
+(declare-function agent-repl-host-streamed-workspaces "host" ())
 (declare-function agent-repl-serial-queue-send "core" (lines key send))
 (declare-function agent-repl-rpc-report-page-state "rpc" (conn request &rest keys))
 (declare-function agent-repl-webhost-has-page-p "webhost" (ws))
@@ -147,6 +149,28 @@ explain.  A held page names its view's process when it has one."
       (agent-repl--error ws "elisp.page-report.held-without-reason ws={ws}" :ws ws))
      (t
       (agent-repl-page-report--send ws :not-held nil)))))
+
+;;;; ---- A load restates every streamed workspace ----
+
+(defun agent-repl-page-report-restate-streamed ()
+  "Restate the page of every workspace whose host stream stands, and answer
+how many.  Run each time this file loads.
+A LOAD OF THIS FILE OVER EARLIER STATE CAN FIND THE DAEMON COUNTING A PAGE
+THIS EDITOR NO LONGER HOLDS: a build whose page view kill could stop to ask
+aborted the removal before it reported the page unloaded, and the daemon
+kept the page held with no page view standing until that workspace's host
+stream was next subscribed (2026-12-15 12:07:55, `daemon.pageheld.views'
+cause=emacs_only).  Restating every streamed workspace makes the daemon's
+record follow this editor's table again.  A fresh Emacs has no stream when
+this runs, so it restates nothing."
+  (let ((workspaces (agent-repl-host-streamed-workspaces)))
+    (mapc #'agent-repl-page-report-restate workspaces)
+    (agent-repl--info '(:agent-repl-central "the restatement spans every streamed workspace")
+                      "elisp.page-report.restated-on-load workspaces={count}"
+                      :count (length workspaces))
+    (length workspaces)))
+
+(agent-repl-page-report-restate-streamed)
 
 (provide 'page-report)
 ;;; page-report.el ends here
