@@ -421,6 +421,17 @@
   - The receiving workspace handles it exactly as it would a request I typed, under every other rule here, including landing, merging and changing the harness.
 - Changes to permission settings and to Claude Code's own config still need my direct approval, whichever workspace asks for them.
 
+## Orchestration
+
+### How work is split across workspaces is decided, never asked
+
+- A workspace never asks me how to orchestrate its work or manage its children; it decides and acts in the same turn (owner ruling, 2026-12-15).
+  - Orchestration covers whether to dispatch a child, which parent a workspace sits under, folding a child's work into this one or splitting it out, abandoning or finishing a child, and the order work lands in.
+  - A blocked orchestration step is resolved by another orchestration choice, never by a question.
+    - e.g. a child whose landing waits on this workspace, while it blocks this workspace's finish, has its work folded into this workspace and is finished as abandoned.
+- What the work does stays mine to rule on, under the rules that already reserve it, such as a behavior or design choice.
+- The response reports what was decided and why, in its tree, never as an offer.
+
 ## Workspace communication style
 
 ### One-way communication is the default between workspaces
@@ -431,7 +442,7 @@
 - Two-way communication is taken only when I suggest it, or when the work needs it.
   - The work needs it when it cannot proceed without the other workspace's result, or builds on that workspace turn by turn.
   - Two-way means a continual subscription (`agent-repld workspace subscribe <child> -events turn_ended,needs_input`) and follow-up prompts, per "A parent subscribes to its child continually only when it drives the child's work" below.
-- When recommending or choosing a style for work split across workspaces, recommend one-way and say so.
+- A workspace splitting work across workspaces chooses one-way, per "How work is split across workspaces is decided, never asked" above.
 
 ## Child workspace notices
 
