@@ -141,11 +141,7 @@ func describeGatherTargetRefusal(r *agentreplv1.GatherRefusedTarget) (string, er
 	case *agentreplv1.GatherRefusal_Merging:
 		return fmt.Sprintf("%s is being merged, so it is not gathered from", name), nil
 	case *agentreplv1.GatherRefusal_AmbiguousName:
-		dirs := make([]string, 0, len(cause.AmbiguousName.GetWorkspaces()))
-		for _, w := range cause.AmbiguousName.GetWorkspaces() {
-			dirs = append(dirs, w.GetDir())
-		}
-		return fmt.Sprintf("several open workspaces are named %s (%s), so it is not gathered from", name, strings.Join(dirs, ", ")), nil
+		return fmt.Sprintf("several open workspaces are named %s (%s), so it is not gathered from", name, refDirs(cause.AmbiguousName.GetWorkspaces())), nil
 	case *agentreplv1.GatherRefusal_PromptRefused:
 		return describePromptRefusal(name, cause.PromptRefused)
 	case nil:

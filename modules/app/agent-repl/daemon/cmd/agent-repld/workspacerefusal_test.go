@@ -2,6 +2,8 @@ package main
 
 import (
 	"errors"
+	"os"
+	"strings"
 	"testing"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
@@ -370,4 +372,56 @@ var workspaceSettingRefusals = func() []describedRefusal {
 
 func TestDescribeWorkspaceSettingRefusals(t *testing.T) {
 	testDescribedRefusals(t, workspaceSettingRefusals)
+}
+
+func TestRefDirsJoinsEachRefsDirectoryInOrder(t *testing.T) {
+	tests := []struct {
+		name string
+		refs []*workspacev1.WorkspaceRef
+		want string
+	}{
+		{name: "none", refs: nil, want: ""},
+		{name: "one", refs: []*workspacev1.WorkspaceRef{{Id: "1", Dir: "/w/one"}}, want: "/w/one"},
+		{name: "several in order", refs: []*workspacev1.WorkspaceRef{{Id: "2", Dir: "/w/two"}, {Id: "1", Dir: "/w/one"}}, want: "/w/two, /w/one"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := refDirs(tt.refs)
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("refDirs = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRefusalSentencesListWorkspacesThroughRefDirs(t *testing.T) {
+	// Arrange: every sentence naming several workspaces by directory reads
+	// them through refDirs, so a hand-rolled join elsewhere fails here.
+	refs := []*workspacev1.WorkspaceRef{{Id: "1", Dir: "/w/one"}, {Id: "2", Dir: "/w/two"}}
+
+	// Act
+	gather, gatherErr := describeGatherTargetRefusal(&agentreplv1.GatherRefusedTarget{Name: "peer", Cause: &agentreplv1.GatherRefusal{
+		Cause: &agentreplv1.GatherRefusal_AmbiguousName{AmbiguousName: &agentreplv1.GatherRefusalAmbiguousName{Workspaces: refs}}}})
+	finish, finishErr := describeFinishRefusal("ws", &agentreplv1.FinishWorkspaceError{Cause: &agentreplv1.FinishWorkspaceError_HasOpenChildren{
+		HasOpenChildren: &agentreplv1.WorkspaceHasOpenChildren{LandingInto: refs}}})
+
+	// Assert
+	if err := errors.Join(gatherErr, finishErr); err != nil {
+		t.Fatalf("errors: %v", err)
+	}
+	for _, sentence := range []string{gather, finish} {
+		if !strings.Contains(sentence, "("+refDirs(refs)+")") {
+			t.Fatalf("sentence %q does not list %q", sentence, refDirs(refs))
+		}
+	}
+	src, err := os.ReadFile("gather.go")
+	if err != nil {
+		t.Fatalf("ReadFile: %v", err)
+	}
+	if strings.Contains(string(src), "dirs = append(dirs, w.GetDir())") {
+		t.Fatal("gather.go joins workspace directories by hand, not through refDirs")
+	}
 }
