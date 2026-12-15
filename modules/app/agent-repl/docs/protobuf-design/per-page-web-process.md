@@ -1,7 +1,7 @@
 # Per-page web process: the panel relay, the page document, the page process
 
 Each workspace page becomes a web view of its own, in a WebKit web content
-process of its own (plan: `plans/per-page-web-process-plan.md`). Three facts
+process of its own. Three facts
 the daemon and the webapp exchanged only inside the one webhost process now
 cross process boundaries, so they need a contract: the sidebar's popups drawn
 over the shown page, which pages' views stand, and which process each page
