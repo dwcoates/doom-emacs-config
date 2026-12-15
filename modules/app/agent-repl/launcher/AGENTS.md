@@ -46,6 +46,14 @@ click selects. It is the SERVER of the posts and the reporter of the clicks.
   WARN), read from the Do Not Disturb store's private files
   (`Focus.swift`), whose unrecognized layout is an ERROR, never a guess: either
   way the daemon rings no chime for it.
+- THE EMACS IT BRINGS FORWARD IS THE PINNED APP, never one found by bundle ID.
+  Every Emacs build is `org.gnu.Emacs`, and LaunchServices once answered a build
+  without xwidgets among eleven installed, so each click launched an Emacs that
+  loaded agent-repl and could not host its gui (2026-12-15). `bin/build-launcher.sh`
+  writes the `emacs` requirement's `install.source.darwin.app` into the bundle's
+  Info.plist (`ZettelEmacsApplication`), and the launcher opens exactly that app
+  (`Sources/ZettelLauncher/Emacs.swift`), which activates it when it runs. A
+  missing app is an ERROR that brings nothing forward.
 - On a click it brings Emacs forward (the click is the one moment macOS lets it
   activate another app) and reports `ReportDesktopBannerClicked` with the
   banner's click token, to whichever daemon `<state>/daemon.addr` advertises at
