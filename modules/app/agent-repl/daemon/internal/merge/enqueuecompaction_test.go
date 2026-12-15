@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"agent-repld/internal/bounce"
@@ -145,9 +146,9 @@ func TestAnEnqueueCompactionThatFailsKeepsTheMergeOutOfLine(t *testing.T) {
 			message: "could not compose the compaction's instructions; it is not compacted",
 		},
 		{
-			name:        "the compaction does not complete",
-			arrange:     func(h *harness) { h.queueCompactionErr = errors.New("the compaction ended failed") },
-			message:     "the compaction of the workspace whose merge enters the queue did not complete; the merge is not put in line",
+			name:        "the compaction cannot be run",
+			arrange:     func(h *harness) { h.queueCompactionErr = errors.New("watcher closed") },
+			message:     "the compaction of the workspace whose merge enters the queue could not be run; the merge is not put in line",
 			wantCompact: true,
 		},
 		{
@@ -181,8 +182,61 @@ func TestAnEnqueueCompactionThatFailsKeepsTheMergeOutOfLine(t *testing.T) {
 			if len(recs) != 1 || recs[0].Context["workspace"] != string(theWorkspace) {
 				t.Fatalf("records = %v, want one error naming the workspace: %q", h.logs.Records(), tt.message)
 			}
-			if len(h.recordsFor("error", "daemon.merge.request", "the enqueue compaction failed; the request stays recorded for the next boot")) != 1 {
+			if len(h.recordsFor("error", "daemon.merge.request", "the enqueue compaction could not be run; the request stays recorded for the next boot")) != 1 {
 				t.Fatalf("the request's failure was not recorded: %v", h.logs.Records())
+			}
+		})
+	}
+}
+
+// TestAnEnqueueCompactionThatEndsUncompletedWithdrawsTheDeploy pins that a
+// compaction whose turn closed other than completed (the user's stop, the
+// vendor's failure) withdraws the deploy and hands the workspace back on its
+// own model, rather than leaving the request recorded for the next boot.
+func TestAnEnqueueCompactionThatEndsUncompletedWithdrawsTheDeploy(t *testing.T) {
+	tests := []struct {
+		name   string
+		closed wsm.TurnClose
+	}{
+		{name: "the user stopped it", closed: wsm.CloseKilled},
+		{name: "the vendor failed it", closed: wsm.CloseFailed},
+		{name: "its agent died under it", closed: wsm.CloseAgentDied},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			h.queueCompactionClose = tt.closed
+			wantFailure := fmt.Sprintf("its enqueue compaction ended %s, not completed", tt.closed)
+
+			// Act
+			requestAndWait(t, h)
+
+			// Assert
+			if _, queued := h.entryState(); queued {
+				t.Fatal("the request stands after its enqueue compaction ended uncompleted")
+			}
+			if len(h.queueCompactions) != 1 {
+				t.Fatalf("compactions = %v, want the one compaction", h.queueCompactions)
+			}
+			if want := []modelSwitch{{ws: theWorkspace, model: testSessionModel}}; !slices.Equal(h.modelSwitches, want) {
+				t.Fatalf("model switches = %v, want only the restore %v", h.modelSwitches, want)
+			}
+			sent := h.handBacks.sent()
+			if len(sent) != 1 || sent[0].outcome.Kind != EndingFailed || !strings.Contains(sent[0].outcome.Summary, wantFailure) {
+				t.Fatalf("handbacks = %+v, want the failure %q handed back", sent, wantFailure)
+			}
+			recs := h.recordsFor("info", opEnqueueCompaction, "the compaction of the workspace whose merge enters the queue did not complete; the deploy is withdrawn")
+			if len(recs) != 1 || recs[0].Context["close"] != tt.closed.String() || recs[0].Context["workspace"] != string(theWorkspace) {
+				t.Fatalf("records = %v, want one naming the workspace and its close", h.logs.Records())
+			}
+			if len(h.recordsFor("info", opFinishStage, "withdrew the deploy that failed before it was put in line; the workspace is told")) != 1 {
+				t.Fatalf("records = %v, want the withdrawal recorded once", h.logs.Records())
+			}
+			for _, rec := range h.logs.Records() {
+				if rec.Level == "error" {
+					t.Fatalf("records = %v, want no error for an uncompleted compaction", h.logs.Records())
+				}
 			}
 		})
 	}

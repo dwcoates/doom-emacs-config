@@ -4259,9 +4259,11 @@ type harness struct {
 	// harness's lock: what happens while an answer is under way.
 	duringCompactGate func(ws ids.WorkspaceID)
 	// queueCompactions is every workspace compacted as its merge entered the
-	// queue, in order, and queueCompactionErr what CompactForQueue answers.
-	queueCompactions   []ids.WorkspaceID
-	queueCompactionErr error
+	// queue, in order, and queueCompactionClose and queueCompactionErr what
+	// CompactForQueue answers.
+	queueCompactions     []ids.WorkspaceID
+	queueCompactionClose wsm.TurnClose
+	queueCompactionErr   error
 	// duringQueueCompaction, when set, runs inside CompactForQueue, outside
 	// the harness's lock: what stands while the compaction runs.
 	duringQueueCompaction func()
@@ -4838,15 +4840,15 @@ func (h *harness) deps() Deps {
 			}
 			return err == nil && !abandoned, err
 		},
-		CompactForQueue: func(_ context.Context, ws ids.WorkspaceID, _ string) error {
+		CompactForQueue: func(_ context.Context, ws ids.WorkspaceID, _ string) (wsm.TurnClose, error) {
 			h.mu.Lock()
 			h.queueCompactions = append(h.queueCompactions, ws)
-			during, err := h.duringQueueCompaction, h.queueCompactionErr
+			during, closed, err := h.duringQueueCompaction, h.queueCompactionClose, h.queueCompactionErr
 			h.mu.Unlock()
 			if during != nil {
 				during()
 			}
-			return err
+			return closed, err
 		},
 		RestoreModel: func(_ context.Context, ws ids.WorkspaceID, model string) error {
 			return h.switchModel(ws, model, false)

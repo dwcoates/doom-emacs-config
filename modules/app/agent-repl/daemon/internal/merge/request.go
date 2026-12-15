@@ -388,7 +388,8 @@ func (o *orchestrator) waitThenQueue(wait *requestWait) {
 	}
 	// THE WORKSPACE ENTERS THE QUEUE COMPACTED, ON SONNET
 	// (enqueuecompaction.go): nothing the queue sends can reach it before.
-	if err := o.compactForQueue(ctx, ws); err != nil {
+	failure, err = o.compactForQueue(ctx, ws)
+	if err != nil {
 		if ctx.Err() != nil {
 			log.Info(op, "the merge request was withdrawn during its enqueue compaction", dlog.Context{"workspace": string(ws), "cause": err.Error()})
 			return
@@ -400,7 +401,11 @@ func (o *orchestrator) waitThenQueue(wait *requestWait) {
 			log.Info(op, "the merge request's workspace moved to the successor daemon during its enqueue compaction; the successor carries the request on, and it is not put in line here", dlog.Context{"workspace": string(ws), "cause": err.Error()})
 			return
 		}
-		log.Error(op, "the enqueue compaction failed; the request stays recorded for the next boot", dlog.Context{"workspace": string(ws), "error": err.Error()})
+		log.Error(op, "the enqueue compaction could not be run; the request stays recorded for the next boot", dlog.Context{"workspace": string(ws), "error": err.Error()})
+		return
+	}
+	if failure != "" {
+		o.withdrawFinished(ctx, ws, wait.repo, failure)
 		return
 	}
 	if err := o.queueRequest(ctx, ws, wait.repo); err != nil {

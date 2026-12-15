@@ -42,13 +42,13 @@ func TestEnqueuePromptsCompactForQueue(t *testing.T) {
 		awaitErr  error
 		wantErr   string
 	}{
-		{name: "a completed compaction answers no error", bind: true, turn: turn, closed: wsm.CloseCompleted},
+		{name: "a completed compaction answers its close", bind: true, turn: turn, closed: wsm.CloseCompleted},
+		{name: "a stopped compaction answers its close, not an error", bind: true, turn: turn, closed: wsm.CloseKilled},
+		{name: "a failed compaction answers its close, not an error", bind: true, turn: turn, closed: wsm.CloseFailed},
 		{name: "an unbound handler is a wiring defect", wantErr: "before the prompt handler existed"},
 		{name: "a refused submission is answered", bind: true, submitErr: errors.New("cold gate"), wantErr: "cold gate"},
 		{name: "a submission answering no turn is answered", bind: true, wantErr: "answered no turn"},
 		{name: "a failed wait is answered", bind: true, turn: turn, awaitErr: errors.New("watcher closed"), wantErr: "watcher closed"},
-		{name: "a compaction that did not complete is answered", bind: true, turn: turn, closed: wsm.CloseKilled, wantErr: "not completed"},
-		{name: "a compaction that failed is answered", bind: true, turn: turn, closed: wsm.CloseFailed, wantErr: "ended failed, not completed"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -64,12 +64,12 @@ func TestEnqueuePromptsCompactForQueue(t *testing.T) {
 			}
 
 			// Act
-			err := p.compactForQueue(context.Background(), "ws-1", "keep the purpose")
+			closed, err := p.compactForQueue(context.Background(), "ws-1", "keep the purpose")
 
 			// Assert
 			if tt.wantErr == "" {
-				if err != nil {
-					t.Fatalf("compactForQueue = %v, want nil", err)
+				if err != nil || closed != tt.closed {
+					t.Fatalf("compactForQueue = %v, %v; want %v, nil", closed, err, tt.closed)
 				}
 				if len(awaited) != 1 || awaited[0] != turn {
 					t.Fatalf("awaited = %v, want the compaction's turn", awaited)
@@ -90,7 +90,7 @@ func TestEnqueuePromptsCompactForQueueSubmitsTheEnqueueCompaction(t *testing.T) 
 	p.bind(submitter)
 
 	// Act
-	if err := p.compactForQueue(context.Background(), "ws-1", "keep the purpose"); err != nil {
+	if _, err := p.compactForQueue(context.Background(), "ws-1", "keep the purpose"); err != nil {
 		t.Fatalf("compactForQueue: %v", err)
 	}
 

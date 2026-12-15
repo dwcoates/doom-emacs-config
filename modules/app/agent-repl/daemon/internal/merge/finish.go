@@ -234,8 +234,9 @@ func (o *orchestrator) clearFinish(ctx context.Context, log dlog.Logger, fields 
 }
 
 // withdrawFinished takes WS's request out of REPO's queue after its finish
-// stage failed with FAILURE, before it was ever in line, and hands the failure
-// back to its conversation. Nothing of the deploy was drawn, so there is no
+// stage, or its enqueue compaction (enqueuecompaction.go), failed with
+// FAILURE, before it was ever in line, and hands the failure back to its
+// conversation. Nothing of the deploy was drawn, so there is no
 // bubble to settle.
 func (o *orchestrator) withdrawFinished(ctx context.Context, ws ids.WorkspaceID, repo wsm.RepoKey, failure string) {
 	log := o.log(ctx, ws)
@@ -244,13 +245,13 @@ func (o *orchestrator) withdrawFinished(ctx context.Context, ws ids.WorkspaceID,
 		return
 	}
 	if err := o.deps.DB.RemoveMergeQueueEntry(ctx, repo, ws, causeFinishFailed); err != nil {
-		log.Error(opFinishStage, "could not withdraw the deploy whose finish stage failed; it stays recorded", withField(fields, "error", err.Error()))
+		log.Error(opFinishStage, "could not withdraw the deploy that failed before it was put in line; it stays recorded", withField(fields, "error", err.Error()))
 		return
 	}
 	o.mu.Lock()
 	delete(o.repoOf, ws)
 	delete(o.displaces, ws)
 	o.mu.Unlock()
-	log.Info(opFinishStage, "withdrew the deploy whose finish stage failed; the workspace is told", fields)
+	log.Info(opFinishStage, "withdrew the deploy that failed before it was put in line; the workspace is told", fields)
 	o.handBackInPlace(ctx, ws, Ending{Kind: EndingFailed, Summary: "it was withdrawn before it was put in the queue: " + failure})
 }
