@@ -174,6 +174,30 @@ func (r *Reconnects) Expect(cause ReconnectCause, began time.Time, phase Reconne
 	}
 }
 
+// Withdraw states that ws's phase connection, expected by a restart, will not
+// come back from it: the restart's push to it reached nobody. Its wave is
+// broken exactly as a later expectation of the member breaks it, so its last
+// connection is never timed, and its window closes once no other member is
+// still to come back. A connection
+// nothing expected withdraws nothing.
+func (r *Reconnects) Withdraw(ws ids.WorkspaceID, phase ReconnectPhase) {
+	key := reconnectKey{ws, phase}
+	r.mu.Lock()
+	e, ok := r.expected[key]
+	if !ok {
+		r.mu.Unlock()
+		return
+	}
+	delete(r.expected, key)
+	e.wave.broken = true
+	e.wave.pending--
+	done := e.wave.pending == 0
+	r.mu.Unlock()
+	if done {
+		e.wave.closeWindow()
+	}
+}
+
 // Connected says ws's phase connection opened now, timing it when a restart
 // expected it.
 func (r *Reconnects) Connected(ws ids.WorkspaceID, phase ReconnectPhase) {
@@ -203,9 +227,12 @@ func (r *Reconnects) waveConnected(w *wave, now time.Time) {
 	if first {
 		w.first = now
 	}
-	last := w.pending == 0 && !w.broken
+	done := w.pending == 0
+	last := done && !w.broken
 	r.mu.Unlock()
-	if last {
+	// A WAVE A WITHDRAWAL BROKE still measures the members left in it, so
+	// its window closes once the last of them is back, timed or not.
+	if done {
 		w.closeWindow()
 	}
 	if first {
