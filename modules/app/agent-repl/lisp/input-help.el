@@ -197,6 +197,7 @@
                 (agent-repl-simple "Show or hide the agent panels.")
                 (agent-repl-focus-input "Focus the composer, or go back to the feed from it.")
                 (agent-repl-fullscreen-and-focus "Focus the composer, or maximize a window that is not an agent's.")
+                (agent-repl-toggle-fullscreen-mode "Hide the sidebar and show the tab bar, or bring the sidebar back.")
                 (agent-repl-copy-reference "Copy the current file and line as a reference.")
                 (agent-repl-popup-quit "Close an agent-repl popup, like this one.")
                 (quit-window "Close the workspace-opening progress buffer.")))

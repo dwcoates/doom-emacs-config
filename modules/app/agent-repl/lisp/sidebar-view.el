@@ -42,6 +42,8 @@
 
 (require 'cl-lib)
 
+(declare-function agent-repl--panels-any-visible-p "panels" ())
+(declare-function agent-repl-tabbar-apply-row-count "status" ())
 (declare-function agent-repl-persistent-wifi-quiet-p "persistent-wifi" ())
 (declare-function agent-repl--now-unix-ms "agent-repl-core" ())
 (declare-function agent-repl--frontend-webview-live-widget "frontend" (buf))
@@ -87,6 +89,12 @@ workspace's own.")
 (defconst agent-repl--sidebar-view-central
   '(:agent-repl-central "the sidebar spans every workspace")
   "The log scope of a sidebar record.")
+
+(defvar agent-repl-fullscreen-mode nil
+  "Non-nil while agent-repl is in fullscreen mode.
+The sidebar's window stays off the frame and the tab bar shows
+\(`agent-repl--tabbar-target-rows').
+Flipped by `agent-repl-toggle-fullscreen-mode'.")
 
 (defvar agent-repl--sidebar-view-buffer nil
   "The sidebar's buffer, held by identity: the one this module created.")
@@ -356,21 +364,23 @@ CAUSE is \"window\" or \"composer\" (`agent-repl--webhost-tell-focus-moved')."
 A left side window: the frame's whole height, one for every workspace,
 whose mode line is the composer's border run on under it
 \(`agent-repl--sidebar-view-draw-bottom-border').  Nothing is changed
-when it already stands.  Returns the window."
-  (agent-repl-sidebar-view-ensure)
-  (or (agent-repl-sidebar-view-window)
-      (let* ((buf (agent-repl-sidebar-view-buffer))
-             (width (agent-repl--sidebar-view-width (selected-frame)))
-             (win (display-buffer-in-side-window
-                   buf `((side . left) (slot . -1) (window-width . ,width) (dedicated . t)
-                         (window-parameters . ((no-delete-other-windows . t)
-                                               (no-other-window . t)))))))
-        (unless (window-live-p win)
-          (error "agent-repl: the sidebar's window could not be made (buffer=%S)" buf))
-        (window-preserve-size win t t)
-        (agent-repl--info agent-repl--sidebar-view-central "elisp.sidebar-view.shown window={window} width={width}" :window (prin1-to-string win) :width width)
-        (agent-repl-sidebar-view-tell-offset)
-        win)))
+when it already stands.  Returns the window, or nil in fullscreen mode
+\(`agent-repl-fullscreen-mode'), which keeps it off the frame."
+  (unless agent-repl-fullscreen-mode
+    (agent-repl-sidebar-view-ensure)
+    (or (agent-repl-sidebar-view-window)
+        (let* ((buf (agent-repl-sidebar-view-buffer))
+               (width (agent-repl--sidebar-view-width (selected-frame)))
+               (win (display-buffer-in-side-window
+                     buf `((side . left) (slot . -1) (window-width . ,width) (dedicated . t)
+                           (window-parameters . ((no-delete-other-windows . t)
+                                                 (no-other-window . t)))))))
+          (unless (window-live-p win)
+            (error "agent-repl: the sidebar's window could not be made (buffer=%S)" buf))
+          (window-preserve-size win t t)
+          (agent-repl--info agent-repl--sidebar-view-central "elisp.sidebar-view.shown window={window} width={width}" :window (prin1-to-string win) :width width)
+          (agent-repl-sidebar-view-tell-offset)
+          win))))
 
 (defun agent-repl--sidebar-view-offset (sidebar-win view-win)
   "How far below VIEW-WIN's content top SIDEBAR-WIN's content starts, in pixels."
@@ -403,6 +413,22 @@ Non-nil when a window was removed."
 ;; A reload finds the sidebar already made, by code that drew no border.
 (when-let ((buf (agent-repl-sidebar-view-buffer)))
   (agent-repl--sidebar-view-draw-bottom-border buf))
+
+;;;###autoload
+(defun agent-repl-toggle-fullscreen-mode ()
+  "Enter or leave fullscreen mode, bound to `SPC o f'.
+In the mode the sidebar's window is off the frame and the tab bar shows, as
+it does with no agent-repl window open.  Leaving it brings the sidebar back
+beside the panels when they are on screen."
+  (interactive)
+  (setq agent-repl-fullscreen-mode (not agent-repl-fullscreen-mode))
+  (agent-repl--info agent-repl--sidebar-view-central "elisp.sidebar-view.fullscreen-mode on={on}" :on (if agent-repl-fullscreen-mode "yes" "no"))
+  (if agent-repl-fullscreen-mode
+      (agent-repl-sidebar-view-hide)
+    (when (agent-repl--panels-any-visible-p)
+      (agent-repl-sidebar-view-show)))
+  (agent-repl-tabbar-apply-row-count)
+  (message "[agent-repl] Fullscreen mode %s" (if agent-repl-fullscreen-mode "on" "off")))
 
 (provide 'sidebar-view)
 
