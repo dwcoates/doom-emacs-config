@@ -421,6 +421,39 @@ func TestTheWebappReloadNamesItsBuildOnlyForADeploy(t *testing.T) {
 	}
 }
 
+// TestADeploysWebappReloadAnswersTheHostStreamsItReached pins the reach a
+// deploy's reload_webapp answers: a workspace no Emacs host stream serves is
+// reached by nothing, which the deploy records as an error.
+func TestADeploysWebappReloadAnswersTheHostStreamsItReached(t *testing.T) {
+	tests := []struct {
+		name   string
+		stream bool
+		want   int
+	}{
+		{name: "a host stream stands", stream: true, want: 1},
+		{name: "no host stream stands", stream: false, want: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if tt.stream {
+				dialHostStream(t, h, ctx)
+			}
+
+			// Act.
+			got := h.Server.PushReloadWebappBuild(testWorkspaceID, "Web2")
+
+			// Assert.
+			if got != tt.want {
+				t.Fatalf("reached = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestTransportClosedRecordsTheInfoShape pins the record a refused stream open
 // makes: INFO, operation daemon.refusal.transport_closed, structured rpc and
 // cause.

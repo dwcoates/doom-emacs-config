@@ -1862,6 +1862,53 @@ func TestAWebappReloadExpectsEveryReloadedWebviewBackAsOneWave(t *testing.T) {
 	}
 }
 
+func TestAWebappReloadThatReachesNoEmacsIsAnError(t *testing.T) {
+	// Arrange: ws-a and ws-b run an older webapp, and no Emacs host stream
+	// serves ws-b, so its reload reaches nothing.
+	h := newHarness(t)
+	h.clients.webviews["ws-a"] = []string{"Web1"}
+	h.clients.webviews["ws-b"] = []string{"Web1"}
+	h.clients.unhosted = map[ids.WorkspaceID]bool{"ws-b": true}
+
+	// Act
+	result, err := h.d.Deploy(context.Background(), false)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("Deploy: %v", err)
+	}
+	t.Run("only the reached webview counts as a recipient", func(t *testing.T) {
+		if got := outcome(t, result, ComponentWebapp); got.Kind != ReloadPushed || got.Recipients != 1 {
+			t.Fatalf("webapp = %+v, want ws-a's reload alone", got)
+		}
+	})
+	t.Run("the unreached webview is recorded at ERROR", func(t *testing.T) {
+		r, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: "error", Operation: opDecide})
+		if !ok || r.Context["workspace"] != "ws-b" || r.Context["fresh"] != "Web2" {
+			t.Fatalf("records = %+v, want ws-b's unreached reload at ERROR with its builds", h.log.Records())
+		}
+		for _, r := range records(h.log, opDecide) {
+			if strings.Contains(r.Message, "pushed the reload") && r.Context["workspace"] == "ws-b" {
+				t.Fatalf("record %+v, want ws-b never recorded as pushed", r)
+			}
+		}
+	})
+	t.Run("the hot reload card marks the unreached webview failed", func(t *testing.T) {
+		told := h.hotReload.told()
+		if !slices.Contains(told, "webview_unreached:ws-b") || slices.Contains(told, "webview_unreached:ws-a") {
+			t.Fatalf("hot reload told %v, want ws-b alone unreached", told)
+		}
+	})
+	t.Run("the unreached webview is not expected back", func(t *testing.T) {
+		h.d.deps.Reconnects.Connected("ws-b", restarttiming.ReconnectWeb)
+		h.d.deps.Reconnects.Connected("ws-a", restarttiming.ReconnectWeb)
+		got := h.restarts.Of(restarttiming.WorkspaceReconnect)
+		if len(got) != 1 || got[0].Workspace() != "ws-a" {
+			t.Fatalf("reconnects = %+v, want ws-a's alone timed", got)
+		}
+	})
+}
+
 func TestNewRefusesAMissingReconnectTracker(t *testing.T) {
 	// Arrange
 	h := newHarness(t)

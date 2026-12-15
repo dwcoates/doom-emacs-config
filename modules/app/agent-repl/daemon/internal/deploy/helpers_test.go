@@ -376,8 +376,11 @@ type fakeClients struct {
 	elispBuild   string
 	webappPushes []ids.WorkspaceID
 	webappBuilds []string
-	webhosts     []*agentreplv1.WebhostPage
-	webhostPush  []string
+	// unhosted are the workspaces no Emacs host stream serves: a webapp
+	// reload pushed to one reaches nothing.
+	unhosted    map[ids.WorkspaceID]bool
+	webhosts    []*agentreplv1.WebhostPage
+	webhostPush []string
 	// webhostReach is how many Emacs streams a host reload reaches.
 	webhostReach int
 }
@@ -435,11 +438,15 @@ func (c *fakeClients) WebviewBuilds() map[ids.WorkspaceID][]string {
 	return out
 }
 
-func (c *fakeClients) PushReloadWebappBuild(ws ids.WorkspaceID, build string) {
+func (c *fakeClients) PushReloadWebappBuild(ws ids.WorkspaceID, build string) int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.webappPushes = append(c.webappPushes, ws)
 	c.webappBuilds = append(c.webappBuilds, build)
+	if c.unhosted[ws] {
+		return 0
+	}
+	return 1
 }
 
 // fakeServices records the restarts.
@@ -790,6 +797,9 @@ func (f *fakeHotReload) DaemonMoving(_ context.Context, words string, stale []id
 }
 func (f *fakeHotReload) WebviewReloading(_ context.Context, ws ids.WorkspaceID) {
 	f.record("webview_reloading:" + string(ws))
+}
+func (f *fakeHotReload) WebviewUnreached(ws ids.WorkspaceID) {
+	f.record("webview_unreached:" + string(ws))
 }
 
 // runningLayout is the state layout the harness's running daemon writes.
