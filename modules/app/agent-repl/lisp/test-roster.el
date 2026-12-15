@@ -6596,3 +6596,30 @@ argument), and ASKED is the workspace whose kill is agent-repl's own."
       (should (equal (reverse steps)
                      '((:release "two") (:tombstone "two" t)
                        (:release "two") (:tombstone "two" t)))))))
+
+;;;; ---- The drawn rows ----
+
+(ert-deftest agent-repl-test-roster-drawn-rows-open-drops-folded-and-untabbed-entries ()
+  "The Open section's drawn rows are its entries but the folded and the untabbed."
+  (cl-letf (((symbol-function 'agent-repl-roster-shown-section) (lambda (&rest _) :open))
+            ((symbol-function 'agent-repl-roster-open-entries)
+             (lambda (&rest _)
+               (list (list :name "a") (list :name "folded" :folded t)
+                     (list :name "lead" :untabbed t) (list :name "b")))))
+    (should (equal (mapcar (lambda (row) (plist-get row :name))
+                           (agent-repl-roster-drawn-rows '(:fake t)))
+                   '("a" "b")))))
+
+(ert-deftest agent-repl-test-roster-drawn-rows-merged-section-draws-none-by-name ()
+  "A merged row is a bare ref with no name, so the merged section has none."
+  (cl-letf (((symbol-function 'agent-repl-roster-shown-section) (lambda (&rest _) :recently-merged)))
+    (should-not (agent-repl-roster-drawn-rows '(:fake t)))))
+
+(ert-deftest agent-repl-test-roster-drawn-rows-with-folded-keeps-every-open-entry ()
+  "WITH-FOLDED answers the whole walk, the places a walk standing on a fold steps from."
+  (cl-letf (((symbol-function 'agent-repl-roster-shown-section) (lambda (&rest _) :open))
+            ((symbol-function 'agent-repl-roster-open-entries)
+             (lambda (&rest _) (list (list :name "a") (list :name "folded" :folded t)))))
+    (should (equal (mapcar (lambda (row) (plist-get row :name))
+                           (agent-repl-roster-drawn-rows '(:fake t) t))
+                   '("a" "folded")))))

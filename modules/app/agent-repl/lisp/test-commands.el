@@ -1522,6 +1522,12 @@ the daemon gives them but are not drawn yet, held for their open."
          (agent-repl-roster--tab-numbers
           (agent-repl-test-commands--daemon-numbers ,tabs ,hidden)))
      (cl-letf (((symbol-function 'agent-repl-roster-tab-order) (lambda () ,tabs))
+               ((symbol-function 'agent-repl-roster-drawn-rows)
+                (lambda (&optional _roster with-folded)
+                  (mapcar (lambda (name) (list :name name))
+                          (if with-folded
+                              ,tabs
+                            (cl-remove-if (lambda (name) (member name ,hidden)) ,tabs)))))
                ((symbol-function 'agent-repl-roster-drawn-tab-order)
                 (lambda () (cl-remove-if (lambda (name) (or (member name ,hidden)
                                                             (member name ,held)))
@@ -1688,11 +1694,12 @@ formatted `info' records, newest first."
       (should (equal calls '((1 "probe" probe)))))))
 
 (ert-deftest agent-repl-test-commands-cycle-steps-through-the-shared-helper ()
-  "`s-{' / `s-}' go through `agent-repl--step-workspace', never a hand-rolled walk."
+  "`s-{' / `s-}' go through `agent-repl--step-workspace-to', never a hand-rolled walk."
   ;; Arrange
   (let ((calls nil))
-    (cl-letf (((symbol-function 'agent-repl--step-workspace)
-               (lambda (n _ring op trigger) (push (list n op trigger) calls))))
+    (cl-letf (((symbol-function 'agent-repl--step-workspace-to)
+               (lambda (n _target-fn op trigger &rest _) (push (list n op trigger) calls)))
+              ((symbol-function 'agent-repl-roster-drawn-rows) (lambda (&rest _) nil)))
       ;; Act
       (agent-repl-switch-left)
       (agent-repl-switch-right)
@@ -4285,6 +4292,60 @@ so no close pushes a tab to the back any more."
         (agent-repl--workspace-cycle 1)
         ;; Assert
         (should (equal scopes '((:agent-repl-context "a cycle from a placeholder names no workspace"))))))))
+;;;; ---- The cycle walks the sidebar's drawn rows ----
+
+(defvar agent-repl-test-commands--ring-reads 0
+  "Reads of the tab order a cycle made; the cycle's ring never reads it.")
+
+(defmacro agent-repl-test-commands--with-drawn-rows (rows current &rest body)
+  "Run BODY with the sidebar drawing ROWS (names), CURRENT shown, requests recorded.
+`held' collects the names `agent-repl-host-request-switch' got and
+`by-ref' the requests `agent-repl-host-request-switch-ref' got.  The tab
+order holds just the first and last rows, so every other row is drawn with
+no tab."
+  (declare (indent 2))
+  `(let ((held nil) (by-ref nil) (logged nil))
+     (cl-letf (((symbol-function 'agent-repl-roster-drawn-rows)
+                (lambda (&rest _)
+                  (mapcar (lambda (name) (list :name name :ref (list :id (concat "id-" name))))
+                          ,rows)))
+               ((symbol-function 'agent-repl-roster-tab-order)
+                (lambda () (list (car ,rows) (car (last ,rows)))))
+               ((symbol-function 'agent-repl--drawn-tab-names)
+                (lambda () (list (car ,rows) (car (last ,rows)))))
+               ((symbol-function 'agent-repl--ws-current-name) (lambda () ,current))
+               ((symbol-function 'agent-repl--ws-log-name) (lambda (ws) ws))
+               ((symbol-function 'agent-repl-host-pending-selection) (lambda () nil))
+               ((symbol-function 'agent-repl--emit-info) (agent-repl-test--record-into logged))
+               ((symbol-function 'agent-repl-host-request-switch)
+                (lambda (ws trigger) (push (cons ws trigger) held)))
+               ((symbol-function 'agent-repl-host-request-switch-ref)
+                (lambda (ref trigger &optional name &rest _) (push (list ref trigger name) by-ref))))
+       ,@body)))
+
+(ert-deftest agent-repl-test-commands-cycle-steps-onto-a-drawn-row-with-no-tab ()
+  "M-} from a parent lands on its drawn child, selected by ref through the daemon."
+  (agent-repl-test-commands--with-drawn-rows '("a" "parent" "child" "z") "parent"
+    (agent-repl-switch-right)
+    (should (equal by-ref '(((:id "id-child") cycle "child"))))
+    (should-not held)))
+
+(ert-deftest agent-repl-test-commands-cycle-steps-off-a-drawn-row-with-no-tab ()
+  "M-{ and M-} from a tabless row walk to its drawn neighbours."
+  (agent-repl-test-commands--with-drawn-rows '("a" "parent" "child" "z") "child"
+    (agent-repl-switch-left)
+    (agent-repl-switch-right)
+    (should (equal (mapcar #'car by-ref) '((:id "id-z") (:id "id-parent"))))))
+
+(ert-deftest agent-repl-test-commands-cycle-ring-is-the-shared-drawn-row-list ()
+  "The cycle's ring is `agent-repl-roster-drawn-rows', never the tab order."
+  (agent-repl-test-commands--with-drawn-rows '("a" "mid" "b") "a"
+    (let ((agent-repl-test-commands--ring-reads 0))
+      (cl-letf (((symbol-function 'agent-repl-roster-tab-order)
+                 (lambda () (cl-incf agent-repl-test-commands--ring-reads) '("a" "b"))))
+        (agent-repl-switch-right)))
+    (should (equal (caar by-ref) '(:id "id-mid")))
+    (should (zerop agent-repl-test-commands--ring-reads))))
 
 (provide 'test-commands)
 
