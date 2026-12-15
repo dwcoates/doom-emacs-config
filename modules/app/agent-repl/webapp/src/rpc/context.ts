@@ -238,6 +238,13 @@ export interface DaemonContextInit {
 /** What a workspace page's context is built from. */
 export interface AppContextInit extends DaemonContextInit {
   workspace: WorkspaceRef;
+  /**
+   * The Emacs process whose web view holds this page, off the page's address
+   * (`&editor=`), stated on the page's stream so the daemon counts the view
+   * against that editor's own reports. Undefined from an Emacs of a build
+   * before it.
+   */
+  editor?: string;
   /** The page's seen state; main.ts builds it over the page's own document. */
   seen: PageSeen;
   composerEnabled: boolean;
@@ -254,7 +261,13 @@ export interface AppContextInit extends DaemonContextInit {
  */
 export function createAppContext(init: AppContextInit): AppContext {
   return {
-    ...createDaemonContext({ ...init, document: { case: "workspacePage", value: { workspace: init.workspace } } }),
+    ...createDaemonContext({
+      ...init,
+      document: {
+        case: "workspacePage",
+        value: { workspace: init.workspace, ...(init.editor === undefined ? {} : { editor: { value: init.editor } }) },
+      },
+    }),
     workspace: init.workspace,
     seen: init.seen,
     composerEnabled: init.composerEnabled,

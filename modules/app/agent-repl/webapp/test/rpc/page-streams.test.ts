@@ -305,11 +305,13 @@ function contextFor(
   client: ReturnType<typeof createAgentReplClient>,
   failures: FailureSink,
   seen: FakePageSeen = fakePageSeen(),
+  editor?: string,
 ): AppContext {
   return createAppContext({
     webappBuild: "test-webapp-build",
     client,
     workspace: WORKSPACE,
+    editor,
     ticker: createTicker(1000),
     failures,
     seen,
@@ -744,6 +746,34 @@ describe("the page's one standing stream", () => {
     const document = daemon.pageRequests.find((r) => r.page === "page-1")?.document;
     expect(document?.case).toBe("workspacePage");
     expect(document?.case === "workspacePage" ? document.value.workspace?.id : null).toBe(WORKSPACE.id);
+    ctx.quiesce();
+  });
+
+  it("states the editor whose web view holds a workspace page on its stream", async () => {
+    // Arrange.
+    const { client, daemon } = fakeDaemon();
+
+    // Act.
+    const ctx = contextFor(client, new RecordingSink(), fakePageSeen(), "emacs-41-x");
+    await settle();
+
+    // Assert.
+    const document = daemon.pageRequests.find((r) => r.page === "page-1")?.document;
+    expect(document?.case === "workspacePage" ? document.value.editor?.value : null).toBe("emacs-41-x");
+    ctx.quiesce();
+  });
+
+  it("names no editor on a workspace page's stream when its address names none", async () => {
+    // Arrange.
+    const { client, daemon } = fakeDaemon();
+
+    // Act.
+    const ctx = contextFor(client, new RecordingSink());
+    await settle();
+
+    // Assert.
+    const document = daemon.pageRequests.find((r) => r.page === "page-1")?.document;
+    expect(document?.case === "workspacePage" ? document.value.editor : null).toBeUndefined();
     ctx.quiesce();
   });
 

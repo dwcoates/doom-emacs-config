@@ -52,6 +52,18 @@ describe("pageAddress", () => {
     expect(() => pageAddress(`${BOTH}&cachebust=99`)).not.toThrow();
   });
 
+  it("reads the editor whose web view holds the page", () => {
+    expect(pageAddress(`${BOTH}&editor=emacs-41-a%2Fb`).editor).toBe("emacs-41-a/b");
+  });
+
+  it("names no editor when an Emacs of an older build supplies none", () => {
+    expect(pageAddress(BOTH).editor).toBeUndefined();
+  });
+
+  it("refuses an empty editor, naming the parameter", () => {
+    expect(() => pageAddress(`${BOTH}&editor=`)).toThrow(/editor/);
+  });
+
   it("accepts a search string with no leading question mark", () => {
     expect(pageAddress("workspace=ws-1&dir=/w").workspaceId).toBe("ws-1");
   });

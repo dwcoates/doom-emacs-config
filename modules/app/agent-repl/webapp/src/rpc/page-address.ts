@@ -18,12 +18,17 @@
  * other than info holds only inside it (proto/vocab/log-level-window.json), so
  * a page reloaded from an address whose window has ended boots at info.
  *
+ * `&editor=<id>` is the Emacs process whose web view holds this page
+ * (agentrepl.v1.EditorInstance), which the page states unchanged on its stream
+ * so the daemon counts the view against that editor's own reports of it. An
+ * Emacs of a build before it sends none; an empty one is a boot failure.
+ *
  * `&composer=1` turns on the browser-local composer. Production runs
  * composer-less: the root composer is host-native (Emacs), and this flag
  * exists for developing the composer surface in an ordinary browser tab.
  *
- * `?host=1` is a different page altogether: Emacs's one web view, which holds
- * every workspace's page as an iframe (src/host/host.ts). It carries no
+ * `?host=1` is a different page altogether: Emacs's chrome view, the web view
+ * that draws what every page shares (src/host/host.ts). It carries no
  * workspace and is read by {@link isHostAddress}, before any of the above.
  * `?sidebar=1` is the other: the workspaces rail in a web view of its own
  * (src/host/sidebar-page.ts), read by {@link isSidebarAddress}.
@@ -45,6 +50,8 @@ export interface PageAddress {
   logLevel: ClientLogLevel;
   /** The end of that level's window, Unix seconds as delivered; undefined when absent. */
   logLevelUntil: string | undefined;
+  /** The Emacs process whose web view holds the page; undefined from an Emacs of a build before it. */
+  editor: string | undefined;
 }
 
 /** Read the page address out of a `location.search` string. */
@@ -58,12 +65,17 @@ export function pageAddress(search: string): PageAddress {
   if (workspaceDir === null || workspaceDir === "") {
     throw new Error("the page address carries no &dir=<dir>; the workspace ref cannot be built");
   }
+  const editor = params.get("editor");
+  if (editor === "") {
+    throw new Error("the page address carries an empty &editor=; the page's editor cannot be named");
+  }
   return {
     workspaceId,
     workspaceDir,
     composer: params.get("composer") === "1",
     logLevel: parseClientLogLevel(params.get("log_level")),
     logLevelUntil: params.get("log_level_until") ?? undefined,
+    editor: editor ?? undefined,
   };
 }
 

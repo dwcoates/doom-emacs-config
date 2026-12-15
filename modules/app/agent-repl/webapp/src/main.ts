@@ -227,6 +227,7 @@ export async function boot(): Promise<void> {
       client,
       webappBuild: readWebappBuild(),
       workspace,
+      editor: address.editor,
       ticker,
       failures: localFailures,
       seen: createPageSeen(workspace.id, pagePresence()),
