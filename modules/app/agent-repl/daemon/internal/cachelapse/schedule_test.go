@@ -12,6 +12,7 @@ import (
 
 	shimv1 "agentrepl/proto/shim/v1"
 
+	"agent-repld/internal/bringup"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/shimclient"
@@ -662,6 +663,57 @@ func TestARestoreRefusedByAHandoverIsAskedAgainAtInfo(t *testing.T) {
 
 			// Act
 			h.keeper.apply(context.Background(), edge{ws: fleet[0], kind: edgeRestored, err: fmt.Errorf("start: %w", errHandedOver), why: "test"})
+
+			// Assert
+			tc.assert(t, h, fleet[0])
+		})
+	}
+}
+
+func TestARestoreRefusedForTheCloseIsNotAskedAgain(t *testing.T) {
+	cases := []struct {
+		name   string
+		assert func(t *testing.T, h *harness, ws ids.WorkspaceID)
+	}{
+		{name: "it is not asked again", assert: func(t *testing.T, h *harness, ws ids.WorkspaceID) {
+			if at, again := h.keeper.restores[ws]; again {
+				t.Fatalf("restore re-armed at %v, want none", at)
+			}
+		}},
+		{name: "its keep-alive is disarmed", assert: func(t *testing.T, h *harness, ws ids.WorkspaceID) {
+			if at, armed := h.keeper.beats[ws]; armed {
+				t.Fatalf("beat still armed at %v, want none while closed", at)
+			}
+		}},
+		{name: "it is recorded at INFO with its cause", assert: func(t *testing.T, h *harness, ws ids.WorkspaceID) {
+			r, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: "info", Operation: opRestore,
+				Message: "the workspace was closed, so its parked session is not restored; it owes no keep-alive until it is reopened"})
+			if !ok {
+				t.Fatalf("records = %+v, want the refusal at INFO", h.log.Records())
+			}
+			if want := fmt.Sprintf("start session for %q: %s", ws, bringup.ErrWorkspaceClosed); r.Context["cause"] != want {
+				t.Fatalf("cause = %v, want %q", r.Context["cause"], want)
+			}
+		}},
+		{name: "it writes no error", assert: func(t *testing.T, h *harness, _ ids.WorkspaceID) {
+			if h.found(dlog.RecordQuery{Level: "error"}) {
+				t.Fatalf("records = %+v, want no ERROR", h.log.Records())
+			}
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange: the restore is in flight when the workspace is closed.
+			h, fleet := parkedFleet(t, 1)
+			h.keeper.restoresDue(context.Background())
+			rec := h.db.records[fleet[0]]
+			rec.Finished = true
+			rec.Finish = &wsm.Finish{At: h.clock.Now(), By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}
+			h.db.records[fleet[0]] = rec
+			refused := fmt.Errorf("start session for %q: %w", fleet[0], bringup.ErrWorkspaceClosed)
+
+			// Act
+			h.keeper.apply(context.Background(), edge{ws: fleet[0], kind: edgeRestored, err: refused, why: "test"})
 
 			// Assert
 			tc.assert(t, h, fleet[0])

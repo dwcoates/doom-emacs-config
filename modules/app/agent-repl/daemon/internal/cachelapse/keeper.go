@@ -53,7 +53,9 @@
 // (drain.Controller.CycleDown) and restored a minute before its next beat, at
 // most MaxRestores at once, so an idle workspace's ~350MB is free between
 // beats. A backlogged workspace beats no more and its cache lapses as above; a
-// closed one gets the one beat it was owed, then lapses.
+// closed one gets the one beat it was owed while its session is still up,
+// none once it is parked (a closed workspace is never started again), then
+// lapses.
 //
 // A FINISHED WORKSPACE WAITING ON ITS SYNC MERGE IS NOT STOOD DOWN HERE (owner
 // requirement, 2026-11-21). The merge orchestrator asks for its park the
