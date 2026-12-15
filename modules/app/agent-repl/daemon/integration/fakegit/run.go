@@ -337,7 +337,11 @@ func updateIndex(wt *Worktree, subject []string) Result {
 	return Result{}
 }
 
-// forEachRef answers the two for-each-refs the daemon asks.
+// forEachRef answers the three for-each-refs the daemon asks.
+//
+// A tag's creator date (gitclient.TagDate, `--format=%(creatordate:iso-strict)
+// refs/tags/<tag>`): the tag's Date, or TagDate when none was scripted, and
+// nothing for a tag that does not exist, exactly as real git does.
 //
 // A branch's upstream (gitclient.Upstream), printed as `refname NUL remote
 // NUL upstream NUL remote ref`: no fake branch tracks a remote, so an
@@ -349,6 +353,16 @@ func updateIndex(wt *Worktree, subject []string) Result {
 // one-branch fetch wrote under it, one a line and sorted, and nothing when
 // none is, exactly as real git does.
 func forEachRef(repo *Repo, subject []string) Result {
+	if len(subject) == 3 && subject[1] == "--format=%(creatordate:iso-strict)" && strings.HasPrefix(subject[2], "refs/tags/") {
+		t, ok := repo.Tags[strings.TrimPrefix(subject[2], "refs/tags/")]
+		if !ok {
+			return Result{}
+		}
+		if t.Date == "" {
+			return Result{Stdout: TagDate + "\n"}
+		}
+		return Result{Stdout: t.Date + "\n"}
+	}
 	if len(subject) == 4 && subject[1] == "--format=%(refname)" && subject[2] == "--sort=refname" && !strings.HasPrefix(subject[3], "refs/heads/") {
 		var names []string
 		for name := range repo.Refs {
@@ -364,7 +378,7 @@ func forEachRef(repo *Repo, subject []string) Result {
 		return Result{Stdout: b.String()}
 	}
 	if len(subject) != 3 || !strings.HasPrefix(subject[1], "--format=") || !strings.HasPrefix(subject[2], "refs/heads/") {
-		return Result{Stderr: "fatal: fakegit: only `for-each-ref --format=<f> refs/heads/<branch>` and `for-each-ref --format=%(refname) --sort=refname <prefix>` are modeled\n", Exit: 128}
+		return Result{Stderr: "fatal: fakegit: only `for-each-ref --format=<f> refs/heads/<branch>` and `for-each-ref --format=%(refname) --sort=refname <prefix>` and `for-each-ref --format=%(creatordate:iso-strict) refs/tags/<tag>` are modeled\n", Exit: 128}
 	}
 	if !repo.HasBranch(strings.TrimPrefix(subject[2], "refs/heads/")) {
 		return Result{}
