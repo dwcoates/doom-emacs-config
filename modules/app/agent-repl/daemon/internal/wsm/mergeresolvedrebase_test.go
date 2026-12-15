@@ -349,3 +349,133 @@ func TestAResolvedRebaseMissingAColumnIsADecodeError(t *testing.T) {
 		t.Fatalf("MergeQueue = %v, want a DecodeError on resolved_tip", err)
 	}
 }
+
+// declared is theResolvedRebase as its repairing turn declared it.
+var declared = ResolvedRebase{Tip: "tip-sha", BranchHead: "head-sha", Turn: "turn-1", AlreadyLanded: "master carries the fix as 774e33bd4b"}
+
+func TestDeclareAlreadyLandedRecordsItOnTheResolvedRebase(t *testing.T) {
+	// Arrange
+	s, _, repo, ws := resolvingFixture(t, standsAtWork)
+	recordResolved(t, s, repo, ws, theResolvedRebase)
+
+	// Act
+	err := s.DeclareAlreadyLanded(context.Background(), repo, ws, declared.AlreadyLanded)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("DeclareAlreadyLanded: %v", err)
+	}
+	if entry := entryOf(t, s, repo, ws); entry.Resolved == nil || *entry.Resolved != declared {
+		t.Fatalf("resolved = %+v, want %+v", entry.Resolved, declared)
+	}
+}
+
+func TestANewResolvedRebaseCarriesNoEarlierTurnsDeclaration(t *testing.T) {
+	// Arrange
+	s, _, repo, ws := resolvingFixture(t, standsAtWork)
+	recordResolved(t, s, repo, ws, theResolvedRebase)
+	if err := s.DeclareAlreadyLanded(context.Background(), repo, ws, declared.AlreadyLanded); err != nil {
+		t.Fatalf("DeclareAlreadyLanded: %v", err)
+	}
+	later := ResolvedRebase{Tip: "tip-sha", BranchHead: "head-sha", Turn: "turn-2"}
+
+	// Act
+	recordResolved(t, s, repo, ws, later)
+
+	// Assert
+	if entry := entryOf(t, s, repo, ws); entry.Resolved == nil || *entry.Resolved != later {
+		t.Fatalf("resolved = %+v, want %+v", entry.Resolved, later)
+	}
+}
+
+func TestClearResolvedRebaseClearsItsDeclaration(t *testing.T) {
+	// Arrange
+	s, _, repo, ws := resolvingFixture(t, standsAtWork)
+	recordResolved(t, s, repo, ws, theResolvedRebase)
+	if err := s.DeclareAlreadyLanded(context.Background(), repo, ws, declared.AlreadyLanded); err != nil {
+		t.Fatalf("DeclareAlreadyLanded: %v", err)
+	}
+
+	// Act
+	cleared, err := s.ClearResolvedRebase(context.Background(), repo, ws)
+
+	// Assert
+	if err != nil || !cleared {
+		t.Fatalf("ClearResolvedRebase = %v, %v, want cleared", cleared, err)
+	}
+	var landed *string
+	if err := s.q(context.Background()).QueryRowContext(context.Background(),
+		`SELECT resolved_already_landed FROM merge_queue WHERE workspace_id = ?`, string(ws)).Scan(&landed); err != nil {
+		t.Fatalf("reading the declaration: %v", err)
+	}
+	if landed != nil {
+		t.Fatalf("resolved_already_landed = %q, want NULL", *landed)
+	}
+}
+
+func TestDeclareAlreadyLandedRefusals(t *testing.T) {
+	tests := []struct {
+		name    string
+		carries bool
+		reason  string
+		wantErr error
+	}{
+		{name: "an entry carrying no resolved rebase is refused", reason: "on master", wantErr: errNoResolvedRebase},
+		{name: "a declaration with no reason is refused", carries: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			s, logs, repo, ws := resolvingFixture(t, standsAtWork)
+			if tc.carries {
+				recordResolved(t, s, repo, ws, theResolvedRebase)
+			}
+			before := entryOf(t, s, repo, ws)
+
+			// Act
+			err := s.DeclareAlreadyLanded(context.Background(), repo, ws, tc.reason)
+
+			// Assert
+			if err == nil || (tc.wantErr != nil && !errors.Is(err, tc.wantErr)) {
+				t.Fatalf("DeclareAlreadyLanded = %v, want a refusal (%v)", err, tc.wantErr)
+			}
+			rec, ok := dlog.FindRecord(logs.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: "daemon.wsm.declare_already_landed"})
+			if !ok || rec.Context["workspace"] != string(ws) || rec.Context["error"] == nil {
+				t.Fatalf("ERROR record = %+v (found %v), want the workspace and the cause", rec, ok)
+			}
+			after := entryOf(t, s, repo, ws)
+			if (after.Resolved == nil) != (before.Resolved == nil) || (after.Resolved != nil && *after.Resolved != *before.Resolved) {
+				t.Fatalf("resolved = %+v, want it unchanged from %+v", after.Resolved, before.Resolved)
+			}
+		})
+	}
+}
+
+func TestDeclareAlreadyLandedOfAWorkspaceWithNoEntryIsNotFound(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	ws := testWorkspace(t, s)
+
+	// Act
+	err := s.DeclareAlreadyLanded(context.Background(), RepoKey(t.TempDir()), ws.ID, "on master")
+
+	// Assert
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("DeclareAlreadyLanded = %v, want ErrNotFound", err)
+	}
+}
+
+func TestADeclarationWithNoResolvedRebaseIsADecodeError(t *testing.T) {
+	// Arrange
+	s, _, repo, ws := resolvingFixture(t, standsAtWork)
+	corrupt(t, s, `UPDATE merge_queue SET resolved_already_landed = 'on master' WHERE workspace_id = ?`, string(ws))
+
+	// Act
+	_, err := s.MergeQueue(context.Background(), repo)
+
+	// Assert
+	var decode *DecodeError
+	if !errors.As(err, &decode) || decode.Field != "resolved_already_landed" {
+		t.Fatalf("MergeQueue = %v, want a DecodeError on resolved_already_landed", err)
+	}
+}

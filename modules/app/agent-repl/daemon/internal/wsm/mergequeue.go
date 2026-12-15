@@ -1346,7 +1346,7 @@ func (s *store) AllMergeQueues(ctx context.Context) (map[RepoKey][]MergeQueueEnt
 // mergeQueueColumns are the merge_queue columns every queue read selects, in
 // the order scanMergeQueue scans them: the one list, so a read cannot select
 // columns its scan does not expect.
-const mergeQueueColumns = `repo_key, workspace_id, state, enqueued_at, ledger_id, source_front, source_behind, slot, slot_since, aside, clock_phase, clock_since, clock_waited, clock_held, waits_on, waits_on_name, waits_on_left, cold_gated, resolved_tip, resolved_branch_head, resolved_turn, ` + requestColumns
+const mergeQueueColumns = `repo_key, workspace_id, state, enqueued_at, ledger_id, source_front, source_behind, slot, slot_since, aside, clock_phase, clock_since, clock_waited, clock_held, waits_on, waits_on_name, waits_on_left, cold_gated, resolved_tip, resolved_branch_head, resolved_turn, resolved_already_landed, ` + requestColumns
 
 // scanMergeQueue is the one queue-decoding path, so both readers reject an
 // undeclared state identically and number positions the same way. TAIL is the
@@ -1380,9 +1380,10 @@ func (s *store) scanMergeQueue(ctx context.Context, tail string, args ...any) (m
 			resTip    sql.NullString
 			resHead   sql.NullString
 			resTurn   sql.NullString
+			resLanded sql.NullString
 			req       requestScan
 		)
-		if err := rows.Scan(append([]any{&entry.Repo, &entry.Workspace, &state, &enqueued, &ledger, &front, &behind, &slot, &slotSince, &aside, &phase, &since, &waited, &held, &waitsOn, &waitsName, &waitsLeft, &entry.ColdGated, &resTip, &resHead, &resTurn}, req.targets()...)...); err != nil {
+		if err := rows.Scan(append([]any{&entry.Repo, &entry.Workspace, &state, &enqueued, &ledger, &front, &behind, &slot, &slotSince, &aside, &phase, &since, &waited, &held, &waitsOn, &waitsName, &waitsLeft, &entry.ColdGated, &resTip, &resHead, &resTurn, &resLanded}, req.targets()...)...); err != nil {
 			return nil, err
 		}
 		row := fmt.Sprintf("%s/%s", entry.Repo, entry.Workspace)
@@ -1420,7 +1421,7 @@ func (s *store) scanMergeQueue(ctx context.Context, tail string, args ...any) (m
 		if entry.WaitsOnLeft != "" && entry.WaitsOn == "" {
 			return nil, &DecodeError{Table: "merge_queue", Row: row, Field: "waits_on_left", Err: fmt.Errorf("records the cause %q a merge ahead left for, but waits on no merge", entry.WaitsOnLeft)}
 		}
-		if entry.Resolved, err = decodeResolvedRebase(row, resTip, resHead, resTurn); err != nil {
+		if entry.Resolved, err = decodeResolvedRebase(row, resTip, resHead, resTurn, resLanded); err != nil {
 			return nil, err
 		}
 		entry.Position = len(loaded[entry.Repo]) + 1

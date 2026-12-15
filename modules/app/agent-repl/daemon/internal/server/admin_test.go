@@ -1210,6 +1210,70 @@ func TestUpdateMergeQueueAnswersAGiveUpWithNoRepairTurnAsItsArm(t *testing.T) {
 	}
 }
 
+// alreadyLandedRequest is an already-landed declaration of WS's merge, asked
+// by ASKER, saying REASON.
+func alreadyLandedRequest(asker, ws *workspacev1.WorkspaceRef, reason string) *agentreplv1.UpdateMergeQueueRequest {
+	return &agentreplv1.UpdateMergeQueueRequest{Requester: workspaceRequester(asker), Action: &agentreplv1.UpdateMergeQueueRequest_AlreadyLanded{
+		AlreadyLanded: &agentreplv1.UpdateMergeQueueAlreadyLanded{Workspace: ws, Reason: reason}}}
+}
+
+func TestUpdateMergeQueueRecordsTheAskersAlreadyLandedDeclarationWithItsReason(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+
+	// Act.
+	resp, err := h.Client.UpdateMergeQueue(context.Background(), connect.NewRequest(alreadyLandedRequest(ref(), ref(), "master carries it as 774e33bd4b")))
+
+	// Assert.
+	if err != nil || resp.Msg.GetSuccess() == nil {
+		t.Fatalf("UpdateMergeQueue = (%v, %v), want success", resp, err)
+	}
+	if want := string(testWorkspaceID) + ": master carries it as 774e33bd4b"; len(h.Merge.declaredLanded) != 1 || h.Merge.declaredLanded[0] != want {
+		t.Fatalf("declared %v, want %q", h.Merge.declaredLanded, want)
+	}
+}
+
+func TestUpdateMergeQueueRefusesAnAlreadyLandedDeclarationThatIsNotTheMergesOwnAgents(t *testing.T) {
+	other := &workspacev1.WorkspaceRef{Id: "ws-other", Dir: "/tmp/other"}
+	tests := []struct {
+		name string
+		req  *agentreplv1.UpdateMergeQueueRequest
+	}{
+		{name: "another workspace's agent", req: alreadyLandedRequest(other, ref(), "on master")},
+		{name: "the user", req: &agentreplv1.UpdateMergeQueueRequest{Requester: userRequester(), Action: &agentreplv1.UpdateMergeQueueRequest_AlreadyLanded{
+			AlreadyLanded: &agentreplv1.UpdateMergeQueueAlreadyLanded{Workspace: ref(), Reason: "on master"}}}},
+		{name: "a blank reason", req: alreadyLandedRequest(ref(), ref(), "  ")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+
+			// Act.
+			_, err := h.Client.UpdateMergeQueue(context.Background(), connect.NewRequest(tt.req))
+
+			// Assert.
+			if connect.CodeOf(err) != connect.CodeInvalidArgument || len(h.Merge.declaredLanded) != 0 {
+				t.Fatalf("UpdateMergeQueue = %v, declared %v; want invalid and nothing declared", err, h.Merge.declaredLanded)
+			}
+		})
+	}
+}
+
+func TestUpdateMergeQueueAnswersAnAlreadyLandedDeclarationWithNoRepairTurnAsItsArm(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	h.Merge.declareLandedErr = &merge.RefusalError{Arm: merge.ArmNoRepairTurn, Reason: "no conflict resolution runs"}
+
+	// Act.
+	resp, err := h.Client.UpdateMergeQueue(context.Background(), connect.NewRequest(alreadyLandedRequest(ref(), ref(), "on master")))
+
+	// Assert.
+	if err != nil || resp.Msg.GetError().GetNoRepairTurn() == nil {
+		t.Fatalf("UpdateMergeQueue = (%v, %v), want no_repair_turn", resp, err)
+	}
+}
+
 func TestClientLogFilesAWebhostRecordCentrally(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)

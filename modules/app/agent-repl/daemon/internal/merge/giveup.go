@@ -33,15 +33,26 @@ func (o *orchestrator) GiveUp(ctx context.Context, ws ids.WorkspaceID, reason st
 	const op = "daemon.merge.give_up"
 	log := o.log(ctx, ws)
 	fields := dlog.Context{"workspace": string(ws), "reason": reason}
-	open, err := o.deps.DB.OpenTurns(ctx, ws)
+	running, open, err := o.runsTurnOf(ctx, ws, repairOrigins)
 	if err != nil {
 		log.Error(op, "could not read whether the workspace runs a repair turn; its merge is not given up", withField(fields, "error", err.Error()))
 		return err
 	}
-	if !slices.ContainsFunc(open, func(t wsm.Turn) bool { return slices.Contains(repairOrigins, t.Origin) }) {
-		log.Info(op, "refused a give-up from a workspace running no repair turn of its merge", withField(fields, "open_turns", len(open)))
+	if !running {
+		log.Info(op, "refused a give-up from a workspace running no repair turn of its merge", withField(fields, "open_turns", open))
 		return refuse(ArmNoRepairTurn, ws, "no conflict resolution or fixing attempt of this workspace's merge is running")
 	}
 	log.Info(op, "the merge's own agent gave it up from its repair turn; it leaves the queue", fields)
 	return o.dequeue(ctx, ws, CauseAgentGaveUp)
+}
+
+// runsTurnOf reports whether WS has a turn open whose origin is one of
+// ORIGINS, and how many turns it has open: the one check of a repair's own
+// agent asking for something only its repair turn may ask.
+func (o *orchestrator) runsTurnOf(ctx context.Context, ws ids.WorkspaceID, origins []string) (bool, int, error) {
+	open, err := o.deps.DB.OpenTurns(ctx, ws)
+	if err != nil {
+		return false, 0, err
+	}
+	return slices.ContainsFunc(open, func(t wsm.Turn) bool { return slices.Contains(origins, t.Origin) }), len(open), nil
 }

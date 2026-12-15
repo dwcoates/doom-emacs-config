@@ -3,6 +3,7 @@ package merge
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -135,5 +136,55 @@ func TestRepairOriginsAreEveryRepairsOrigin(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("repairOrigins = %v, want %v", got, want)
+	}
+}
+
+func TestRunsTurnOf(t *testing.T) {
+	tests := []struct {
+		name        string
+		open        []conversationv1.PromptOrigin
+		origins     []string
+		wantRunning bool
+		wantOpen    int
+	}{
+		{name: "no turn open runs none", origins: repairOrigins},
+		{name: "a turn of a named origin runs one", open: []conversationv1.PromptOrigin{conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_CONFLICT_REPAIR},
+			origins: repairOrigins, wantRunning: true, wantOpen: 1},
+		{name: "a turn of another origin runs none, and is counted", open: []conversationv1.PromptOrigin{conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_TEST_REPAIR},
+			origins: []string{conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_CONFLICT_REPAIR.String()}, wantOpen: 1},
+		{name: "a named turn among others runs one, and every turn is counted", open: []conversationv1.PromptOrigin{
+			conversationv1.PromptOrigin_PROMPT_ORIGIN_USER_SENT, conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_CONFLICT_REPAIR},
+			origins: []string{conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_CONFLICT_REPAIR.String()}, wantRunning: true, wantOpen: 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			for i, origin := range tt.open {
+				openTurn(h, ids.TurnID(fmt.Sprintf("turn-%d", i)), origin)
+			}
+
+			// Act
+			running, open, err := h.o.runsTurnOf(context.Background(), theWorkspace, tt.origins)
+
+			// Assert
+			if err != nil || running != tt.wantRunning || open != tt.wantOpen {
+				t.Fatalf("runsTurnOf = %v, %d, %v, want %v, %d", running, open, err, tt.wantRunning, tt.wantOpen)
+			}
+		})
+	}
+}
+
+func TestRunsTurnOfAnswersAnUnreadableTurnStore(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.db.openTurnsErr = errors.New("turns unreadable")
+
+	// Act
+	_, _, err := h.o.runsTurnOf(context.Background(), theWorkspace, repairOrigins)
+
+	// Assert
+	if err == nil || err.Error() != "turns unreadable" {
+		t.Fatalf("runsTurnOf = %v, want the store's error", err)
 	}
 }

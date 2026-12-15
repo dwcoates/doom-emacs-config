@@ -3009,7 +3009,7 @@ func TestARebaseThatDropsEveryCommitPutsTheBranchBackAndFailsTheMerge(t *testing
 	}{
 		{name: "the branch is put back where it stood", wantRecord: "the rebase dropped every commit of the branch; the branch is put back where it stood before the rebase and the merge fails"},
 		{name: "a branch that cannot be put back is recorded", restoreErr: errors.New("reset refused"),
-			wantRecord: "the rebase dropped every commit of the branch, and the branch could not be put back where it stood"},
+			wantRecord: "the rebase's result is refused, and the branch could not be put back where it stood"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -3040,6 +3040,124 @@ func TestARebaseThatDropsEveryCommitPutsTheBranchBackAndFailsTheMerge(t *testing
 			}
 			if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: "daemon.merge.rebase", Message: tt.wantRecord}); !ok {
 				t.Fatalf("records = %+v, want %q at ERROR", h.logs.Records(), tt.wantRecord)
+			}
+		})
+	}
+}
+
+// declaresOnResolution stands for a conflict resolution that declares the
+// branch's work already on the target: each conflict-repair turn submitted
+// records the declaration on the merge's resolved rebase, as the agent's
+// `merge-queue already-landed` does.
+func declaresOnResolution(t *testing.T, h *harness) {
+	t.Helper()
+	h.queue.onSubmit = func(sub promptqueue.Submission) {
+		if sub.Origin != conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_CONFLICT_REPAIR {
+			return
+		}
+		if err := h.db.DeclareAlreadyLanded(context.Background(), theWorkspacesQueue(t, h), theWorkspace, theDeclaration); err != nil {
+			t.Errorf("DeclareAlreadyLanded: %v", err)
+		}
+	}
+}
+
+func TestARebaseDroppingEveryCommitItsResolutionDeclaredLandedConcludesWithNothingToLand(t *testing.T) {
+	// Arrange: the one commit conflicts, its resolution declares the work
+	// already on master, and the rebase then drops it.
+	h := newHarness(t)
+	landing(h, 1)
+	h.git.mu.Lock()
+	h.git.rebaseConflicts[1] = []string{"gitclient.go"}
+	h.git.refSeqs["feature"] = []string{"beforehead0001"}
+	h.git.dropsEveryCommit = true
+	h.git.mu.Unlock()
+	declaresOnResolution(t, h)
+
+	// Act
+	admitted(t, h)
+
+	// Assert
+	if got := h.footer.last(); got.State != StateMerged || got.Detail != "already on master; nothing to merge" {
+		t.Fatalf("facts = %+v, want the merge concluded already on master", got)
+	}
+	if h.git.seen("restore_branch_head") || h.git.seen("fast_forward") || h.git.seen("merge_no_ff") {
+		t.Fatalf("git was asked %v, want the branch left on the tip and nothing landed", h.git.calls)
+	}
+	record, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: "daemon.merge.rebase",
+		Message: "the rebase dropped every commit its conflict resolution declared already on the target; the merge concludes with nothing to land"})
+	if !ok || record.Context["declared"] != theDeclaration || record.Context["workspace"] != string(theWorkspace) {
+		t.Fatalf("records = %+v, want the conclusion at INFO with the declaration", h.logs.Records())
+	}
+	if _, bad := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelError}); bad {
+		t.Fatalf("records = %+v, want no ERROR", h.logs.Records())
+	}
+}
+
+func TestARebaseKeepingACommitItsResolutionDeclaredLandedPutsTheBranchBackAndFails(t *testing.T) {
+	// Arrange: the resolution declares the work already on master, yet the
+	// rebase keeps the commit.
+	h := newHarness(t)
+	landing(h, 1)
+	h.git.mu.Lock()
+	h.git.rebaseConflicts[1] = []string{"gitclient.go"}
+	h.git.refSeqs["feature"] = []string{"beforehead0001"}
+	h.git.mu.Unlock()
+	declaresOnResolution(t, h)
+
+	// Act
+	admitted(t, h)
+
+	// Assert
+	h.git.mu.Lock()
+	restored := slices.Clone(h.git.restoredHeads)
+	h.git.mu.Unlock()
+	if !slices.Equal(restored, []string{"beforehead0001"}) {
+		t.Fatalf("restored heads = %v, want the branch put back at its head before the rebase", restored)
+	}
+	if got := h.footer.last(); got.State != StateFailed {
+		t.Fatalf("facts = %+v, want the merge failed", got)
+	}
+	if h.git.seen("fast_forward") || h.git.seen("merge_no_ff") {
+		t.Fatalf("git was asked %v, want nothing landed", h.git.calls)
+	}
+	record, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: "daemon.merge.rebase",
+		Message: "the conflict resolution declared the branch's work already on the target, yet the rebase kept a commit of it; the branch is put back where it stood before the rebase and the merge fails"})
+	if !ok || record.Context["declared"] != theDeclaration {
+		t.Fatalf("records = %+v, want the contradiction at ERROR with the declaration", h.logs.Records())
+	}
+}
+
+func TestADeclaredLandingConcludesOnlyAtTheFront(t *testing.T) {
+	tests := []struct {
+		name        string
+		background  bool
+		wantOutcome bool
+		wantRecord  string
+	}{
+		{name: "the merge at the front concludes with nothing to land", wantOutcome: true,
+			wantRecord: "the rebase dropped every commit its conflict resolution declared already on the target; the merge concludes with nothing to land"},
+		{name: "a waiting merge's rebase leaves its conclusion to the front", background: true,
+			wantRecord: "the rebase dropped every commit its conflict resolution declared already on the target; the branch stands on the tip, and the merge concludes with nothing to land once it heads the queue"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			r := liveRun(t, h, theWorkspace)
+			r.background = tt.background
+
+			// Act
+			out := r.declaredLanded(context.Background(), "tip-sha", "master", dlog.Context{"workspace": string(theWorkspace), "declared": theDeclaration})
+
+			// Assert
+			if tt.wantOutcome && (out == nil || !reflect.DeepEqual(*out, outcome{landed: "tip-sha", target: "master", alreadyOn: "master"})) {
+				t.Fatalf("declaredLanded = %+v, want the merge concluded already on master at the tip", out)
+			}
+			if !tt.wantOutcome && out != nil {
+				t.Fatalf("declaredLanded = %+v, want no conclusion", out)
+			}
+			if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: "daemon.merge.rebase", Message: tt.wantRecord}); !ok {
+				t.Fatalf("records = %+v, want %q at INFO", h.logs.Records(), tt.wantRecord)
 			}
 		})
 	}

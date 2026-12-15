@@ -556,6 +556,9 @@ var migrations = []migration{
 	// IT IS ADDITIVE: rows in a table the previous build reads as it reads
 	// the trigger's (forgottennames.go).
 	{To: 261, Name: "forgotten_landed_names", Kind: MigrationAdditive, DDL: forgottenLandedNamesDDL},
+	// IT IS ADDITIVE: one nullable column the previous build never names
+	// (mergeresolvedrebase.go).
+	{To: 262, Name: "merge_queue_already_landed", Kind: MigrationAdditive, DDL: mergeQueueAlreadyLandedDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

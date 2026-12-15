@@ -135,6 +135,11 @@ Either kind (a landing child's placement and version go on its own
   why. The merge leaves the queue at once and no test run starts. CRITICAL:
   NEVER leave a repair broken, unresolved or uncommitted on purpose to make the
   merge fail; that spends a whole test run on a merge that cannot land.
+- When a conflict's resolution leaves the target carrying ALL of the branch's
+  work under other commits, so the rebase drops every commit of the branch,
+  declare it from the resolving turn: `merge-queue already-landed -reason TEXT`.
+  The merge then ends as already on the target with nothing to land, instead of
+  failing as work lost. A rebase that drops every commit undeclared still fails.
 - c. The line "Your child `X` deployed; this is its one update to you.": report
   it in one line, then go to step 3e for a round of an instrumentation loop;
   otherwise STOP. A merge that left without landing stays off the queue with

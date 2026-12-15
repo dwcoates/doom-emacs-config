@@ -1494,17 +1494,16 @@ func validateUpdateMergeQueueRequest(req *agentreplv1.UpdateMergeQueueRequest) *
 		return validateWorkspaceRef("evict.workspace", evict.GetWorkspace())
 	}
 	if give := req.GetGiveUp(); give != nil {
-		if err := validateWorkspaceRef("give_up.workspace", give.GetWorkspace()); err != nil {
-			return err
-		}
-		if strings.TrimSpace(give.GetReason()) == "" {
-			return invalid("give_up.reason", "a give-up says why the repair cannot be finished")
-		}
 		// ONLY A MERGE'S OWN AGENT GIVES IT UP: the user evicts.
-		if asker := requesterID(req.GetRequester()); asker == nil || string(*asker) != give.GetWorkspace().GetId() {
-			return invalid("requester", "a merge is given up only by the agent of the workspace whose merge it is")
-		}
-		return nil
+		return validateOwnRepairAction(req, "give_up", give.GetWorkspace(), give.GetReason(),
+			"a give-up says why the repair cannot be finished",
+			"a merge is given up only by the agent of the workspace whose merge it is")
+	}
+	if landed := req.GetAlreadyLanded(); landed != nil {
+		// ONLY A MERGE'S OWN CONFLICT RESOLUTION DECLARES ITS BRANCH LANDED.
+		return validateOwnRepairAction(req, "already_landed", landed.GetWorkspace(), landed.GetReason(),
+			"an already-landed declaration says where the target carries the branch's work",
+			"a branch is declared already landed only by the agent of the workspace whose merge it is")
 	}
 	if release := req.GetReleaseEscalation(); release != nil {
 		if release.Repository == nil {
@@ -2234,6 +2233,23 @@ func validateRowLabel(field string, row *frontendv1.FeedId, label, why string) *
 	}
 	if label == "" {
 		return invalid(field+".label", why)
+	}
+	return nil
+}
+
+// validateOwnRepairAction validates an UpdateMergeQueue arm only a merge's own
+// agent sends from its repair turn: ARM's workspace WS is a valid ref, its
+// REASON is not blank (else NOREASON), and the requester is WS itself (else
+// NOTOWN).
+func validateOwnRepairAction(req *agentreplv1.UpdateMergeQueueRequest, arm string, ws *workspacev1.WorkspaceRef, reason, noReason, notOwn string) *connect.Error {
+	if err := validateWorkspaceRef(arm+".workspace", ws); err != nil {
+		return err
+	}
+	if strings.TrimSpace(reason) == "" {
+		return invalid(arm+".reason", noReason)
+	}
+	if asker := requesterID(req.GetRequester()); asker == nil || string(*asker) != ws.GetId() {
+		return invalid("requester", notOwn)
 	}
 	return nil
 }
