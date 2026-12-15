@@ -94,9 +94,10 @@ recent request while one is unanswered, else the tab shown."
 
 (defun agent-repl--recency-reach-request (reaches)
   "Return the ReportRecencyReachRequest plist for REACHES.
-EACH REF IS THE ROSTER'S, read from the very Open section the ring was
-built from (`agent-repl--recency-ring'), so every reached name has one: a
-name with no open entry is a broken invariant, recorded and signalled.
+EACH REF IS THE ROSTER'S, read from the Open section.  The ring spans
+every section (`agent-repl--recency-ring') but only a DRAWN tab is
+reported, and a drawn tab is open, so every reached name has an open
+entry: a name with none is a broken invariant, recorded and signalled.
 
 The ref was once the host table's (`agent-repl-host-ref'), which is a
 different record that changes at a different time: killing a workspace

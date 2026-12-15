@@ -5533,6 +5533,67 @@ in `requests', oldest first."
                              (mapcar (lambda (r) (plist-get r :page)) requests))
                        '(("m1" "m2" "m3") (0 1))))))))
 
+(defun agent-repl-test-roster--selectable (roster answers)
+  "Return the (NAME SECTION) pairs `agent-repl-roster-selectable-entries' answers over ROSTER.
+ANSWERS are the merged pages the daemon gives."
+  (let ((agent-repl-roster-view roster))
+    (agent-repl-test-roster--with-pages answers
+      (mapcar (lambda (entry) (list (plist-get entry :name) (plist-get entry :section)))
+              (agent-repl-roster-selectable-entries 'conn nil)))))
+
+(ert-deftest agent-repl-test-roster-selectable-entries-span-open-backlog-and-merged ()
+  "Every section's workspace is selectable: Open, then Backlog, then merged."
+  (agent-repl-test-roster--with-editor
+    (let ((roster (agent-repl-test-roster--roster
+                   :spaces (list (agent-repl-test-roster--space
+                                  "repo" (list (agent-repl-test-roster--row "a" "a" :ready)
+                                               (agent-repl-test-roster--row "f" "f" :ready :visibility :not-visible))))
+                   :backlog (list (agent-repl-test-roster--row "h" "h" :ready)))))
+      (should (equal (agent-repl-test-roster--selectable
+                      roster (list (agent-repl-test-roster--merged-answer 1 '("m1"))))
+                     '(("lead-repo" :repository) ("a" :repository) ("f" :repository)
+                       ("h" :backlog) ("m-m1" :merged)))))))
+
+(ert-deftest agent-repl-test-roster-selectable-entries-leave-out-a-finished-workspace ()
+  "A finished row the daemon lists closed is not selectable by the walk."
+  (agent-repl-test-roster--with-editor
+    (let ((roster (agent-repl-test-roster--roster
+                   :spaces (list (agent-repl-test-roster--space
+                                  "repo" (list (agent-repl-test-roster--row "a" "a" :ready))))
+                   :finished (list (agent-repl-test-roster--row "x" "gone" :ready :finished t)))))
+      (should (equal (agent-repl-test-roster--selectable
+                      roster (list (agent-repl-test-roster--merged-answer 1 nil)))
+                     '(("lead-repo" :repository) ("a" :repository)))))))
+
+(ert-deftest agent-repl-test-roster-selectable-entries-disambiguate-a-colliding-name ()
+  "A name two sections carry gets the later one's section label, as a tab bar collision does."
+  (agent-repl-test-roster--with-editor
+    (let ((roster (agent-repl-test-roster--roster
+                   :spaces (list (agent-repl-test-roster--space
+                                  "repo" (list (agent-repl-test-roster--row "a" "m-m1" :ready))))
+                   :backlog nil)))
+      (should (equal (agent-repl-test-roster--selectable
+                      roster (list (agent-repl-test-roster--merged-answer 1 '("m1"))))
+                     '(("lead-repo" :repository) ("m-m1" :repository)
+                       ("m-m1·Recently Merged" :merged)))))))
+
+(ert-deftest agent-repl-test-roster-selectable-entries-signal-an-unreadable-merged-list ()
+  "A merged page nobody could read is signalled, never read as no merged workspaces."
+  (agent-repl-test-roster--with-editor
+    (let ((agent-repl-roster-view (agent-repl-test-roster--roster :spaces nil)))
+      (agent-repl-test-roster--with-pages
+          (list (lambda (_request) (signal 'agent-repl-wire-error '(boom))))
+        (should-error (agent-repl-roster-selectable-entries 'conn nil)
+                      :type 'agent-repl-roster-merged-error)))))
+
+(ert-deftest agent-repl-test-roster-selection-recency-order-reads-the-given-instants ()
+  "INSTANT-FN, when given, replaces the roster's interaction reader."
+  (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () nil)))
+    (let ((agent-repl--recency-walk-origin nil))
+      (should (equal (agent-repl-roster-selection-recency-order
+                      '("a" "b" "c") (lambda (name) (pcase name ("c" 30) ("a" 10))))
+                     '("c" "a" "b"))))))
+
 (ert-deftest agent-repl-test-roster-merged-pages-ask-every-repository-most-recently-merged ()
   "Every page asks for every repository, most recently merged first."
   (agent-repl-test-roster--with-editor

@@ -1003,6 +1003,42 @@ One read of the push\='s index (`agent-repl-roster--open-index'); the first
 entry carrying NAME, in walk order, when two do."
   (gethash name (plist-get (agent-repl-roster--open-index) :by-name)))
 
+(defun agent-repl-roster-selectable-entries (conn merged-pages)
+  "Return every workspace the daemon still holds and can select, as entries.
+Each is a plist `(:name NAME :ref REF :row ROW :section SECTION)'.  The Open
+section first (`agent-repl-roster-open-entries', SECTION `:repository'),
+then the Backlog (`:backlog'), then the merged workspaces
+\(`:merged', paged on CONN, at most MERGED-PAGES pages, nil for every page:
+`agent-repl-roster-merged-entries-sync', which signals a list nobody could
+read).  A finished row is not among them: it is closed, and the walk does
+not reopen it.  NAME is the row\='s tab name, the open entries\=' collision
+rule applied across the backlog too, and a name an earlier entry already
+carries is left out, so a NAME stands for exactly one entry.  THE ONE
+LISTING THE RECENCY WALK (`agent-repl--recency-ring') READS: whatever
+section a workspace sits in, a selection of it joins the same history."
+  (let* ((walked (agent-repl-roster-walk agent-repl-roster-view))
+         (backlog (seq-filter (lambda (entry) (eq (plist-get entry :section) :backlog))
+                              walked))
+         (merged (agent-repl-roster-merged-entries-sync conn merged-pages))
+         (collisions (agent-repl-roster--colliding-names
+                      (append (agent-repl-roster--tab-bar-entries walked) merged)))
+         (seen (make-hash-table :test 'equal))
+         (entries nil))
+    (dolist (entry (append
+                    (mapcar (lambda (open) (plist-put (copy-sequence open) :section :repository))
+                            (agent-repl-roster-open-entries))
+                    (mapcar (lambda (walked-entry)
+                              (let ((row (plist-get walked-entry :row)))
+                                (list :name (agent-repl-roster--tab-name walked-entry collisions)
+                                      :ref (agent-repl-roster-row-ref row)
+                                      :row row
+                                      :section (plist-get walked-entry :section))))
+                            (append backlog merged))))
+      (unless (gethash (plist-get entry :name) seen)
+        (puthash (plist-get entry :name) t seen)
+        (push entry entries)))
+    (nreverse entries)))
+
 (defun agent-repl-roster--misnumbered (entries)
   "Return the first of ENTRIES whose tab number is not its place, or nil.
 The daemon numbers the Open section's tabs 1..N in the very walk Emacs
@@ -1930,7 +1966,7 @@ nil when the roster has no row for WS; otherwise
 `agent-repl-roster-row-instant-ms' reads it."
   (agent-repl-roster-row-instant-ms (agent-repl-roster-row-for-ws ws) field))
 
-(defun agent-repl-roster-selection-recency-order (names)
+(defun agent-repl-roster-selection-recency-order (names &optional instant-fn)
   "Return NAMES ordered by the user\='s interaction recency, newest first.
 THE ONE RECENCY ORDER: the recency walk (`s-[', `s-]'), the jump to the
 previous workspace and the jump to the most recent workspace
@@ -1948,6 +1984,9 @@ The daemon is its source: Emacs keeps no history of its own.
      under it.
   3. Then the names never interacted with, in the order NAMES gives them.
 
+INSTANT-FN, when given, reads a name\='s interaction instant in place of
+`agent-repl-roster-last-interacted-ms': for names the roster view holds no
+open row of (a backlogged or merged workspace's row is the caller\='s).
 NAMES is never filtered, only reordered."
   (let* ((lead (or agent-repl--recency-walk-origin (agent-repl--ws-current-name)))
          (head (and lead (member lead names) (list lead)))
@@ -1955,7 +1994,8 @@ NAMES is never filtered, only reordered."
          ;; split read the pairs: a reader per comparison cost the ring
          ;; O(n log n) roster lookups (2026-11-30).
          (decorated (mapcar (lambda (name)
-                              (cons (agent-repl-roster-last-interacted-ms name) name))
+                              (cons (funcall (or instant-fn #'agent-repl-roster-last-interacted-ms) name)
+                                    name))
                             (remove lead names))))
     (append head
             (mapcar #'cdr (cl-stable-sort (seq-filter #'car decorated) #'> :key #'car))

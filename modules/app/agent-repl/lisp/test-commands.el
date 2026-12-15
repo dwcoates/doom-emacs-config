@@ -823,11 +823,12 @@ order a close lands by."
                (lambda (_shown gesture) (push gesture gestures) "log"))
               ((symbol-function 'agent-repl--drawn-tab-names) (lambda () '("a" "b")))
               ((symbol-function 'agent-repl-roster-tab-order) (lambda () '("a" "b")))
-              ((symbol-function 'agent-repl-roster-selection-recency-order) (lambda (names) names))
+              ((symbol-function 'agent-repl-roster-selection-recency-order) (lambda (names &optional _instant-fn) names))
               ((symbol-function 'agent-repl--ws-current-name) (lambda () "a"))
               ((symbol-function 'agent-repl-host-pending-selection) (lambda () nil))
               ((symbol-function 'agent-repl-host-request-switch) (lambda (&rest _) t))
-              ((symbol-function 'agent-repl--recent-workspace-and-thread-names) (lambda () '("a" "b")))
+              ((symbol-function 'agent-repl--recency-entries) (lambda () nil))
+              ((symbol-function 'agent-repl--recent-workspace-and-thread-names) (lambda (&optional _e) '("a" "b")))
               ((symbol-function 'agent-repl--emit-info) #'ignore)
               ((symbol-function 'message) #'ignore))
       ;; Act
@@ -857,7 +858,8 @@ order a close lands by."
       (cl-letf (((symbol-function 'agent-repl--jump-log-ws)
                  (lambda (_shown) (setq used t) "log"))
                 ((symbol-function 'agent-repl--ws-current-name) (lambda () "here"))
-                ((symbol-function 'agent-repl--recent-workspace-and-thread-names) (lambda () '("here")))
+                ((symbol-function 'agent-repl--recency-entries) (lambda () nil))
+                ((symbol-function 'agent-repl--recent-workspace-and-thread-names) (lambda (&optional _e) '("here")))
                 ((symbol-function 'agent-repl--drawn-tab-names) (lambda () '("here")))
                 ((symbol-function 'agent-repl-roster-last-finished-name) #'ignore)
                 ((symbol-function 'agent-repl--emit-info) #'ignore)
@@ -874,7 +876,8 @@ Binds `switched' to the requested target and `logged' to the log lines."
   `(let ((switched nil) (logged nil) (said nil))
      (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () ,shown))
                ((symbol-function 'agent-repl--ws-log-name) (lambda (ws) ws))
-               ((symbol-function 'agent-repl--recent-workspace-and-thread-names) (lambda () ,recent))
+               ((symbol-function 'agent-repl--recency-entries) (lambda () nil))
+               ((symbol-function 'agent-repl--recent-workspace-and-thread-names) (lambda (&optional _e) ,recent))
                ((symbol-function 'agent-repl--emit-info)
                 (agent-repl-test--record-into logged))
                ((symbol-function 'agent-repl-host-request-switch)
@@ -926,6 +929,10 @@ for, each landing as an activation."
                ((symbol-function 'agent-repl--ws-log-name) (lambda (ws) ws))
                ((symbol-function 'agent-repl--ws-known-p) (lambda (_ws) nil))
                ((symbol-function 'agent-repl-verbs--all-rows) (lambda () ,rows))
+               ((symbol-function 'agent-repl--recency-entries)
+                (lambda ()
+                  (mapcar (lambda (row) (list :name row :ref (list :id row) :section :repository))
+                          ,rows)))
                ((symbol-function 'agent-repl-roster-row-finished-p) (lambda (_row) nil))
                ((symbol-function 'agent-repl-roster-row-ref) (lambda (row) (list :id row)))
                ((symbol-function 'agent-repl-roster-last-interacted-ms)
@@ -992,7 +999,7 @@ whether the new-thread prompt ran, `logged' and `said'."
                ((symbol-function 'agent-repl-roster-shown-app) (lambda (&optional _) ,app))
                ((symbol-function 'agent-repl--roster-recent-names) (lambda () ,recent))
                ((symbol-function 'agent-repl--open-thread-names) (lambda () ,threads))
-               ((symbol-function 'agent-repl-roster-selection-recency-order) (lambda (names) names))
+               ((symbol-function 'agent-repl-roster-selection-recency-order) (lambda (names &optional _instant-fn) names))
                ((symbol-function 'agent-repl--ws-get)
                 (lambda (ws key) (and (eq key :last-viewed-at) (cdr (assoc ws ,viewed)))))
                ((symbol-function 'current-time) (lambda () 10000))
@@ -1124,26 +1131,190 @@ whether the new-thread prompt ran, `logged' and `said'."
 (ert-deftest agent-repl-test-commands-workspace-and-thread-names-interleave-by-history ()
   "Workspaces and threads share the one recency order: this session's history first."
   (agent-repl-test-commands--with-roster '("b" "chat/t" "a") '("a" "b" "c") '("chat/t")
-    (should (equal (agent-repl--recent-workspace-and-thread-names) '("b" "chat/t" "a" "c")))))
+    (should (equal (agent-repl--recent-workspace-and-thread-names
+                    (agent-repl-test-commands--sectioned '(:repository "a" "b" "c")))
+                   '("b" "chat/t" "a" "c")))))
+
+(ert-deftest agent-repl-test-commands-workspace-and-thread-names-span-every-section ()
+  "The jump's candidates hold a backlogged and a merged workspace beside the open ones."
+  (agent-repl-test-commands--with-roster '("merged" "a") '("a") nil
+    (should (equal (agent-repl--recent-workspace-and-thread-names
+                    (agent-repl-test-commands--sectioned '(:repository "a") '(:backlog "bk")
+                                                         '(:merged "merged")))
+                   '("merged" "a" "bk")))))
+
+(ert-deftest agent-repl-test-commands-previous-jump-requests-a-backlogged-workspace-by-ref ()
+  "A backlogged previous workspace is requested by its ref, an open one by name."
+  (let ((by-ref nil) (by-name nil)
+        (entries (agent-repl-test-commands--sectioned '(:repository "open") '(:backlog "bk"))))
+    (cl-letf (((symbol-function 'agent-repl-host-request-switch-ref)
+               (lambda (ref trigger &optional name _n) (push (list ref trigger name) by-ref)))
+              ((symbol-function 'agent-repl-host-request-switch)
+               (lambda (ws trigger) (push (list ws trigger) by-name))))
+      ;; Act
+      (agent-repl--request-switch-by-entries "bk" 'previous entries)
+      (agent-repl--request-switch-by-entries "open" 'previous entries)
+      ;; Assert
+      (should (equal by-ref '(((:id "bk") previous "bk"))))
+      (should (equal by-name '(("open" previous)))))))
 
 (ert-deftest agent-repl-test-commands-recent-lists-share-the-open-roster-names ()
-  "Both recency lists draw their workspaces from `agent-repl--roster-open-names'."
+  "The open-only recency list draws from `agent-repl--roster-open-names', the jump's from every entry."
   (cl-letf (((symbol-function 'agent-repl--roster-open-names) (lambda () '("w")))
             ((symbol-function 'agent-repl--open-thread-names) (lambda () '("chat/t")))
-            ((symbol-function 'agent-repl-roster-selection-recency-order) #'identity))
+            ((symbol-function 'agent-repl-roster-selection-recency-order)
+             (lambda (names &optional _instant-fn) names)))
     (should (equal (agent-repl--roster-recent-names) '("w")))
-    (should (equal (agent-repl--recent-workspace-and-thread-names) '("w" "chat/t")))))
+    (should (equal (agent-repl--recent-workspace-and-thread-names
+                    (agent-repl-test-commands--sectioned '(:repository "w") '(:backlog "bk")))
+                   '("w" "bk" "chat/t")))))
+
+(defun agent-repl-test-commands--sectioned (&rest sections)
+  "Return selectable entries from SECTIONS, each (SECTION . NAMES), ids named after the name."
+  (cl-loop for (section . names) in sections
+           append (mapcar (lambda (name) (list :name name :ref (list :id name) :section section))
+                          names)))
 
 (ert-deftest agent-repl-test-commands-recency-ring-holds-every-open-workspace ()
   "`s-[' and `s-]' walk every open workspace, an undrawn one included, and no thread."
   (let ((history '("chat/t" "folded" "b" "a"))
         (agent-repl--recency-walk-origin nil))
-    (cl-letf (((symbol-function 'agent-repl-roster-open-entries)
-               (lambda (&optional _roster) (list '(:name "a") '(:name "b") '(:name "folded"))))
+    (cl-letf (((symbol-function 'agent-repl--recency-entries)
+               (lambda () (agent-repl-test-commands--sectioned '(:repository "a" "b" "folded"))))
               ((symbol-function 'agent-repl--ws-current-name) (lambda () "a"))
               ((symbol-function 'agent-repl-roster-last-interacted-ms)
                (lambda (ws) (agent-repl-test-commands--history-ms history ws))))
       (should (equal (agent-repl--recency-ring "a") '("a" "folded" "b"))))))
+
+(ert-deftest agent-repl-test-commands-recency-ring-holds-backlogged-and-merged-workspaces ()
+  "The ring spans every section, ordered by the one interaction history."
+  (let ((history '("merged" "backlogged" "open"))
+        (agent-repl--recency-walk-origin nil))
+    (cl-letf (((symbol-function 'agent-repl--recency-entries)
+               (lambda ()
+                 (agent-repl-test-commands--sectioned '(:repository "open") '(:backlog "backlogged")
+                                                      '(:merged "merged"))))
+              ((symbol-function 'agent-repl--ws-current-name) (lambda () "open"))
+              ((symbol-function 'agent-repl-roster-last-interacted-ms)
+               (lambda (ws) (agent-repl-test-commands--history-ms history ws))))
+      (should (equal (agent-repl--recency-ring "open") '("open" "merged" "backlogged"))))))
+
+(ert-deftest agent-repl-test-commands-recency-ring-reads-the-entries-own-rows ()
+  "A backlogged workspace's interaction instant is read off its own row."
+  (let ((agent-repl--recency-walk-origin nil)
+        (entries (list (list :name "o" :ref '(:id "o") :section :repository
+                             :row '(:last-interacted (:at-ms 1)))
+                       (list :name "b" :ref '(:id "b") :section :backlog
+                             :row '(:last-interacted (:at-ms 9))))))
+    (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () nil)))
+      (should (equal (agent-repl--recency-ring nil entries) '("b" "o"))))))
+
+(ert-deftest agent-repl-test-commands-recency-ring-keeps-current-when-unlisted ()
+  "CURRENT joins the ring at the end when no section lists it."
+  (let ((agent-repl--recency-walk-origin nil))
+    (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "ghost"))
+              ((symbol-function 'agent-repl-roster-last-interacted-ms) (lambda (_ws) nil)))
+      (should (equal (agent-repl--recency-ring
+                      "ghost" (agent-repl-test-commands--sectioned '(:repository "a")))
+                     '("ghost" "a"))))))
+
+(ert-deftest agent-repl-test-commands-recency-ring-is-derived-from-the-one-recency-order ()
+  "The ring is `agent-repl-roster-selection-recency-order' over every entry's name, nothing else."
+  (let ((seen nil))
+    (cl-letf (((symbol-function 'agent-repl-roster-selection-recency-order)
+               (lambda (names &optional _instant-fn) (setq seen names) (reverse names))))
+      (should (equal (agent-repl--recency-ring
+                      nil (agent-repl-test-commands--sectioned '(:repository "a") '(:backlog "b")
+                                                               '(:merged "c")))
+                     '("c" "b" "a")))
+      (should (equal seen '("a" "b" "c"))))))
+
+(ert-deftest agent-repl-test-commands-recency-entries-ask-the-selectable-listing ()
+  "The ring's entries are the roster's selectable listing over the daemon connection."
+  (let ((asked nil))
+    (cl-letf (((symbol-function 'agent-repl-verbs--conn) (lambda (&optional _ws) 'conn))
+              ((symbol-function 'agent-repl-roster-selectable-entries)
+               (lambda (conn pages) (setq asked (list conn pages)) '(entry))))
+      (should (equal (agent-repl--recency-entries) '(entry)))
+      (should (equal asked (list 'conn (agent-repl--switch-merged-pages nil)))))))
+
+(defmacro agent-repl-test-commands--with-sections-walk (current history &rest body)
+  "Run BODY walking an Open, a Backlog and a Merged workspace, CURRENT shown.
+HISTORY is the interaction history, newest first.  Binds `requests' to the
+Open requests (WS TRIGGER) and `ref-requests' to the by-ref ones (ID TRIGGER NAME)."
+  (declare (indent 2))
+  `(let ((requests nil) (ref-requests nil)
+         (history ,history)
+         (agent-repl--recency-walk-origin
+          (and ,history (not (equal ,current (car ,history))) (car ,history))))
+     (cl-letf (((symbol-function 'agent-repl--recency-entries)
+                (lambda ()
+                  (agent-repl-test-commands--sectioned '(:repository "open") '(:backlog "backlogged")
+                                                       '(:merged "merged"))))
+               ((symbol-function 'agent-repl-roster-drawn-tab-order) (lambda () '("open")))
+               ((symbol-function 'agent-repl-roster-last-interacted-ms)
+                (lambda (ws) (agent-repl-test-commands--history-ms history ws)))
+               ((symbol-function 'agent-repl--ws-current-name) (lambda () ,current))
+               ((symbol-function 'agent-repl--ws-log-name) (lambda (ws) ws))
+               ((symbol-function 'agent-repl-host-pending-selection) (lambda () nil))
+               ((symbol-function 'agent-repl-host-request-switch)
+                (lambda (ws trigger) (push (list ws trigger) requests) t))
+               ((symbol-function 'agent-repl-host-request-switch-ref)
+                (lambda (ref trigger &optional name _narrow)
+                  (push (list (plist-get ref :id) trigger name) ref-requests) t)))
+       ,@body)))
+
+(ert-deftest agent-repl-test-commands-walk-older-then-newer-returns-to-a-backlogged-workspace ()
+  "From Open, `s-[' lands on the backlogged workspace and `s-]' from it comes back."
+  (agent-repl-test-commands--with-sections-walk "open" '("open" "backlogged" "merged")
+    ;; Act
+    (agent-repl-switch-older)
+    ;; Assert
+    (should (equal ref-requests '(("backlogged" recency-walk "backlogged"))))
+    (should-not requests)))
+
+(ert-deftest agent-repl-test-commands-walk-newer-from-a-backlogged-workspace-returns-to-open ()
+  "From the backlogged workspace the walk steps back newer onto the Open one."
+  (agent-repl-test-commands--with-sections-walk "backlogged" '("open" "backlogged" "merged")
+    ;; Act
+    (agent-repl-switch-newer)
+    ;; Assert
+    (should (equal requests '(("open" recency-walk))))
+    (should-not ref-requests)))
+
+(ert-deftest agent-repl-test-commands-walk-older-reaches-a-recently-merged-workspace ()
+  "Two older steps from Open land on the merged workspace, by its ref."
+  (agent-repl-test-commands--with-sections-walk "backlogged" '("open" "backlogged" "merged")
+    ;; Act
+    (agent-repl-switch-older)
+    ;; Assert
+    (should (equal ref-requests '(("merged" recency-walk "merged"))))))
+
+(ert-deftest agent-repl-test-commands-walk-newer-from-a-recently-merged-workspace-steps-back ()
+  "`s-]' from the merged workspace returns to the backlogged one."
+  (agent-repl-test-commands--with-sections-walk "merged" '("open" "backlogged" "merged")
+    ;; Act
+    (agent-repl-switch-newer)
+    ;; Assert
+    (should (equal ref-requests '(("backlogged" recency-walk "backlogged"))))))
+
+(ert-deftest agent-repl-test-commands-step-requests-by-ref-only-when-given-a-ref ()
+  "`agent-repl--step-workspace-to' requests by ref when REF-FN answers one, by name when not."
+  (let ((by-name nil) (by-ref nil))
+    (cl-letf (((symbol-function 'agent-repl--drawn-tab-names) (lambda () '("a")))
+              ((symbol-function 'agent-repl--ws-current-name) (lambda () "a"))
+              ((symbol-function 'agent-repl--ws-log-name) (lambda (ws) ws))
+              ((symbol-function 'agent-repl-host-pending-selection) (lambda () nil))
+              ((symbol-function 'agent-repl-host-request-switch)
+               (lambda (ws trigger) (push (list ws trigger) by-name)))
+              ((symbol-function 'agent-repl-host-request-switch-ref)
+               (lambda (ref trigger &optional name _narrow) (push (list ref trigger name) by-ref))))
+      ;; Act
+      (agent-repl--step-workspace-to 1 (lambda (_c _d) "x") "op" 'cycle (lambda (_n) '(:id "x")))
+      (agent-repl--step-workspace-to 1 (lambda (_c _d) "y") "op" 'cycle (lambda (_n) nil))
+      ;; Assert
+      (should (equal by-ref '(((:id "x") cycle "x"))))
+      (should (equal by-name '(("y" cycle)))))))
 
 ;;;; ---- The jump to the workspace that most recently finished ----
 
@@ -1625,9 +1796,11 @@ the user interacted with, most recent first.  CURRENT is shown.  Binds
                 (lambda () (cl-remove-if (lambda (name) (member name ,hidden)) ,tabs)))
                ;; Every workspace of the Open section is open, HIDDEN (a fold
                ;; hides it, so it holds no tab) included.
-               ((symbol-function 'agent-repl-roster-open-entries)
-                (lambda (&optional _roster)
-                  (mapcar (lambda (name) (list :name name :ref (list :id name))) ,tabs)))
+               ((symbol-function 'agent-repl-roster-selectable-entries)
+                (lambda (_conn _pages)
+                  (mapcar (lambda (name) (list :name name :ref (list :id name) :section :repository))
+                          ,tabs)))
+               ((symbol-function 'agent-repl-verbs--conn) (lambda (&optional _ws) 'conn))
                ((symbol-function 'agent-repl-roster-last-interacted-ms)
                 (lambda (ws) (agent-repl-test-commands--history-ms history ws)))
                ((symbol-function 'agent-repl--ws-current-name) (lambda () ,current))
@@ -1806,7 +1979,8 @@ and the turn\='s waits on the vendor."
   ;; Arrange
   (let ((calls nil))
     (cl-letf (((symbol-function 'agent-repl--step-workspace-to)
-               (lambda (n _target op trigger) (push (list n op trigger) calls))))
+               (lambda (n _target op trigger &optional _ref-fn) (push (list n op trigger) calls)))
+              ((symbol-function 'agent-repl--recency-entries) (lambda () nil)))
       ;; Act
       (agent-repl-switch-older)
       (agent-repl-switch-newer)
@@ -4284,6 +4458,8 @@ pays it."
                         (puthash (plist-get (plist-get row :name) :text) row held)))
                     rows)
     (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "w001"))
+              ((symbol-function 'agent-repl-verbs--conn) (lambda (&optional _ws) 'conn))
+              ((symbol-function 'agent-repl-roster-merged-entries-sync) (lambda (&rest _) nil))
               ((symbol-function 'agent-repl-roster-row-for-ws) (lambda (ws) (gethash ws held))))
       ;; Act
       (let ((objects (agent-repl-test-commands--objects-allocated
