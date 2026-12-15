@@ -678,3 +678,47 @@ func TestADrainWhoseOffQueueJudgementOutlivesItsBoundIsAnError(t *testing.T) {
 		t.Fatalf("records = %+v, want the overrun recorded at error", h.logs.Records())
 	}
 }
+
+func TestTheLandedJudgementReadsTheRegisteredCheckoutNotTheMergesWorktree(t *testing.T) {
+	// Arrange: the evicted merge's worktree is gone, so git refuses to name
+	// its main worktree.
+	h, _ := offQueueLandedHarness(t, landedScript{ancestor: true})
+	h.git.mu.Lock()
+	h.git.mainWorktreeErr = errors.New("fatal: not a git repository")
+	h.git.mu.Unlock()
+	asked := gitCalls(h, "main_worktree")
+
+	// Act
+	h.o.refreshOffQueueLanded(context.Background())
+
+	// Assert: judged from the registry's checkout, git never asked.
+	if drawnOffQueue(h) {
+		t.Fatal("the merge whose work master holds is still drawn: its judgement failed")
+	}
+	if gitCalls(h, "main_worktree") != asked {
+		t.Fatal("the judgement asked git for the merge's main worktree instead of using the registered checkout")
+	}
+	if rec, found := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.merge.off_queue_landed"}); found {
+		t.Fatalf("judgement recorded %v, want no error", rec)
+	}
+}
+
+func TestAMergeWhoseRepositoryIsUnregisteredIsRecordedAndDrawnAsItWas(t *testing.T) {
+	// Arrange
+	h, _ := offQueueLandedHarness(t, landedScript{ancestor: true})
+	h.db.mu.Lock()
+	h.db.repos = nil
+	h.db.mu.Unlock()
+
+	// Act
+	h.o.refreshOffQueueLanded(context.Background())
+
+	// Assert
+	rec, found := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.merge.off_queue_landed"})
+	if !found || rec.Context["workspace"] != string(theWorkspace) {
+		t.Fatalf("records = %v, want the unjudgeable merge at ERROR naming its workspace", h.logs.Records())
+	}
+	if !drawnOffQueue(h) {
+		t.Fatal("a merge that could not be judged is hidden, want it drawn as it was")
+	}
+}
