@@ -43,7 +43,7 @@ html.agent-repl-sidebar #ws-sidebar .sb-version.notices-error {
 }
 
 /* AN OPEN ROW'S PANEL, ITS VERB MENU AND THE VERSION'S MEMORY POPUP ARE DRAWN OVER THE
-   FEED, by the host (host/sidebar-popups.ts): this window ends at the feed's
+   FEED, by the shown page (host/sidebar-popups.ts): this window ends at the feed's
    edge, so the rail's own copy stays undrawn and only hands its contents
    over. */
 html.agent-repl-sidebar #ws-sidebar .ws.open > .detail,

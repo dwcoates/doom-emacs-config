@@ -89,6 +89,7 @@ import {
   type WatchSidebarPopupRepliesRequest,
   type WatchSidebarPopupRepliesResponse,
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_watch_sidebar_popup_replies_pb";
+import { SidebarPopupToPageSchema, type SidebarPopupToPage } from "../../../proto/gen/ts/agentrepl/v1/sidebar_popup_relay_pb";
 import { RelaySidebarPopupResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_relay_sidebar_popup_pb";
 import { ReplyToSidebarPopupResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_reply_to_sidebar_popup_pb";
 import {
@@ -1052,15 +1053,21 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}): FakeDaemon {
     return iterate();
   };
 
+  /** Each sidebar's standing popup, as the daemon's relay keeps it: its last show not yet hidden. */
+  const standingPopups = new Map<string, SidebarPopupToPage>();
+
   /**
-   * A workspace page's sidebar popups: nothing until the sidebar relays one
-   * (`relaySidebarPopup`), which reaches every stream of the workspace it
-   * names, as the daemon's relay does.
+   * The shown page's sidebar popups: every standing popup, then every one the
+   * sidebar relays (`relaySidebarPopup`), as the daemon's relay does.
    */
   const sidebarPopupsSource = (request: WatchSidebarPopupsRequest, signal: AbortSignal): AsyncGenerator<object> => {
     record("watchSidebarPopups", request);
     consumeFailure("watchSidebarPopups");
-    return openStream("watchSidebarPopups", request.workspace?.id ?? "", signal).iterate();
+    const { channel, iterate } = openStream("watchSidebarPopups", "", signal);
+    for (const change of standingPopups.values()) {
+      channel.push(create(WatchSidebarPopupsResponseSchema, { frame: { case: "change", value: change } }));
+    }
+    return iterate();
   };
 
   /**
@@ -1491,9 +1498,15 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}): FakeDaemon {
       },
       relaySidebarPopup(request) {
         record("relaySidebarPopup", request);
-        const workspace = request.workspace?.id ?? "";
-        const reached = [...registrations].filter((reg) => reg.rpc === "watchSidebarPopups" && reg.workspace === workspace).length;
-        broadcast("watchSidebarPopups", workspace, undefined, create(WatchSidebarPopupsResponseSchema, { frame: { case: "change", value: request.change ?? {} } }));
+        const change = request.change ?? create(SidebarPopupToPageSchema);
+        const sidebar = change.sidebar?.page ?? "";
+        if (change.change.case === "show") standingPopups.set(sidebar, change);
+        const standing = standingPopups.get(sidebar)?.change;
+        if (change.change.case === "hide" && standing?.case === "show" && standing.value.key === change.change.value.key) {
+          standingPopups.delete(sidebar);
+        }
+        const reached = [...registrations].filter((reg) => reg.rpc === "watchSidebarPopups").length;
+        broadcast("watchSidebarPopups", undefined, undefined, create(WatchSidebarPopupsResponseSchema, { frame: { case: "change", value: change } }));
         return answerFor("relaySidebarPopup", RelaySidebarPopupResponseSchema, {
           result: { case: "success", value: { outcome: reached > 0 ? { case: "delivered", value: { pages: reached } } : { case: "noPage", value: {} } } },
         });

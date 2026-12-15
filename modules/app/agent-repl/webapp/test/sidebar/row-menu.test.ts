@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createDropdowns, type Dropdowns } from "../../src/sidebar/dropdowns.js";
 import { createRowMenus, rowMenuKey, type RowMenus } from "../../src/sidebar/row-menu.js";
-import { recordingPopupMirror } from "../host/popup-channel.js";
+import { recordingPopupMirror } from "../host/popup-transport.js";
 import { captureLogRecords } from "../log-capture.js";
 
 /** A drawn row: its line at TOP with the "⋯" control in it, and its shut menu. */

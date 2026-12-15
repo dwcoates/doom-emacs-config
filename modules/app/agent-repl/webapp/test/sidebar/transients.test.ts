@@ -8,7 +8,7 @@ import { HOVER_SUSPENDED_CLASS, installTransients, type Transients } from "../..
 import { spyLog } from "../log-spy.js";
 import { createListeners } from "../../src/listeners.js";
 import { FOCUS_LEFT_BLUR, FOCUS_LEFT_EMACS, FOCUS_LEFT_HIDDEN } from "../../src/focus-left.js";
-import { DISMISS_PAGE_PRESS } from "../../src/host/sidebar-popups.js";
+import { DISMISS_WHY } from "../../src/host/sidebar-popups.js";
 
 describe("the rail's transients", () => {
   let host: HTMLElement;
@@ -171,18 +171,18 @@ describe("the rail's transients", () => {
       // ARRANGE
       openDropdown();
       // ACT
-      dismissals.notify(DISMISS_PAGE_PRESS);
+      dismissals.notify(DISMISS_WHY.press);
       // ASSERT
-      expect([closes, suspended()]).toEqual([[DISMISS_PAGE_PRESS], true]);
+      expect([closes, suspended()]).toEqual([[DISMISS_WHY.press], true]);
     });
 
     it("closes the row panels", () => {
       // ARRANGE
       const dismiss = vi.spyOn(rowHover, "dismiss");
       // ACT
-      dismissals.notify(DISMISS_PAGE_PRESS);
+      dismissals.notify(DISMISS_WHY.press);
       // ASSERT
-      expect(dismiss).toHaveBeenCalledWith(DISMISS_PAGE_PRESS);
+      expect(dismiss).toHaveBeenCalledWith(DISMISS_WHY.press);
     });
   });
 
@@ -382,7 +382,7 @@ describe("the rail's transients", () => {
     transients.dispose();
     // ACT
     leave();
-    dismissals.notify(DISMISS_PAGE_PRESS);
+    dismissals.notify(DISMISS_WHY.press);
     host.dispatchEvent(new MouseEvent("mouseleave"));
     // ASSERT
     expect([closes, suspended()]).toEqual([[], false]);

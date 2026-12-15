@@ -35,6 +35,9 @@ import { readWebappBuild } from "./webapp-build.js";
 import { logBootTiming } from "./boot-timing.js";
 import { installGateDock, setGateDockSlot } from "./feed/gate-dock.js";
 import { pageSidebarOffset } from "./host/sidebar-offset.js";
+import { installPopupLayer, SIDEBAR_DISMISS_KEY_CAUSE } from "./host/sidebar-popups.js";
+import { pagePopupRelay } from "./host/sidebar-popup-relay.js";
+import { overlayDismissal } from "./overlay/dismiss.js";
 import { installAskTray } from "./feed/ask-tray.js";
 import "./styles.css";
 // The chat's serif (styles.css, `.chat-col`), bundled so every machine draws
@@ -410,6 +413,27 @@ export async function boot(): Promise<void> {
     // A PAGE THE WEBHOST IS NOT SHOWING RUNS NO ANIMATIONS, and resumes each
     // where it would have been when shown (host/unshown-animations.ts).
     if (pagePresence().embedded) pauseAnimationsWhileUnshown(liveUnshownAnimationsEnv(document, pagePresence()));
+
+    // THE SIDEBAR'S HOVER POPUPS ARE DRAWN OVER THE FEED BY THE SHOWN PAGE
+    // (host/sidebar-popups.ts), relayed through the daemon
+    // (host/sidebar-popup-relay.ts), at the row's height in the sidebar plus
+    // the sidebar's offset Emacs measures (host/sidebar-offset.ts).
+    if (pagePresence().embedded) {
+      const sidebarOffset = pageSidebarOffset(document);
+      const popups = installPopupLayer({
+        doc: document,
+        win: window,
+        transport: pagePopupRelay(ctx, pagePresence()),
+        onOffset: (listener) => {
+          listener(sidebarOffset.pixels());
+          return sidebarOffset.onChange(listener);
+        },
+        // A DISMISS KEY IN THE SIDEBAR closes every overlay over this feed,
+        // which the sidebar cannot reach (overlay/dismiss.ts).
+        sidebarDismissKey: () => void overlayDismissal(document).dismiss(SIDEBAR_DISMISS_KEY_CAUSE),
+      });
+      stopAtPageTeardown(() => popups.dispose());
+    }
 
     // A CHAT THREAD'S PAGE HAS NO FOOTER (owner request, 2026-10-25): its
     // composer is Emacs's and no webview composer is gated on a status, so

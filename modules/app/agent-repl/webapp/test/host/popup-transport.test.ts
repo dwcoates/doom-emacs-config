@@ -1,38 +1,43 @@
 // @vitest-environment jsdom
-// The popup channel stand-ins. See test/host/popup-channel.ts.
+// The popup transport stand-ins. See test/host/popup-transport.ts.
 import { describe, expect, it } from "vitest";
 
-import { fakePopupChannel, quietPopupChannel, recordingPopupMirror } from "./popup-channel.js";
+import { fakePopupTransport, quietPopupTransport, recordingPopupMirror } from "./popup-transport.js";
 
-describe("fakePopupChannel", () => {
+describe("fakePopupTransport", () => {
   it("records what is posted", () => {
-    const { channel, posted } = fakePopupChannel();
-    channel.postMessage({ kind: "hide", key: "ws-a" });
-    expect(posted).toEqual([{ kind: "hide", key: "ws-a" }]);
+    const { transport, posted } = fakePopupTransport<{ kind: string }, string>();
+    transport.post({ kind: "hide" });
+    expect(posted).toEqual([{ kind: "hide" }]);
   });
 
   it("delivers to every listener", () => {
-    const { channel, deliver } = fakePopupChannel();
-    const seen: unknown[] = [];
-    channel.addEventListener("message", (event) => seen.push(event.data));
+    const { transport, deliver } = fakePopupTransport<never, string>();
+    const seen: string[] = [];
+    transport.onMessage((message) => seen.push(message));
     deliver("hello");
     expect(seen).toEqual(["hello"]);
   });
 
-  it("delivers nothing to a removed listener", () => {
-    const { channel, deliver } = fakePopupChannel();
-    const seen: unknown[] = [];
-    const listener = (event: MessageEvent): void => void seen.push(event.data);
-    channel.addEventListener("message", listener);
-    channel.removeEventListener("message", listener);
+  it("delivers nothing to a stopped listener", () => {
+    const { transport, deliver } = fakePopupTransport<never, string>();
+    const seen: string[] = [];
+    const stop = transport.onMessage((message) => seen.push(message));
+    stop();
     deliver("hello");
     expect(seen).toEqual([]);
   });
+
+  it("says it was closed", () => {
+    const { transport, closed } = fakePopupTransport<never, string>();
+    transport.close();
+    expect(closed()).toBe(true);
+  });
 });
 
-describe("quietPopupChannel", () => {
+describe("quietPopupTransport", () => {
   it("takes a post without complaint", () => {
-    expect(() => quietPopupChannel().postMessage({ kind: "hide", key: "ws-a" })).not.toThrow();
+    expect(() => quietPopupTransport<{ kind: string }, never>().post({ kind: "hide" })).not.toThrow();
   });
 });
 

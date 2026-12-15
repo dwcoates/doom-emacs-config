@@ -31,7 +31,8 @@ import { createSidebarNotices, type SidebarNotices } from "../sidebar/notices.js
 import { installColorValues } from "../vocab.js";
 import { createCallAnswers, runQueuedCalls } from "./answers.js";
 import { overlayDismissal } from "../overlay/dismiss.js";
-import { createPopupMirror, openPopupChannel, type PopupChannel } from "./sidebar-popups.js";
+import { createPopupMirror, type PagePopupMessage, type PopupTransport, type SidebarPopupMessage } from "./sidebar-popups.js";
+import { sidebarPopupRelay } from "./sidebar-popup-relay.js";
 import { startWebhostDocument, type WebhostDocumentDeps, type WebhostRuntime } from "./document.js";
 import "./sidebar-page.css";
 import { errorCause } from "../error-cause.js";
@@ -99,8 +100,8 @@ export interface StartSidebarPageDeps extends WebhostDocumentDeps {
   notices?: SidebarNotices;
   /** The page's focus-left signal, which `focusMoved` fires; the document's own when absent. */
   focusLeft?: FocusLeftSource;
-  /** The channel the open row panels are handed to the host on; the host origin's own when absent. */
-  popupChannel?: PopupChannel;
+  /** The relay the open row panels are handed to the shown page on; the daemon's own when absent. */
+  popupTransport?: PopupTransport<SidebarPopupMessage, PagePopupMessage>;
   /** Install the page's latency reporter; the daemon's own when absent. */
   latencies?: (ctx: DaemonContext) => LatencyReporter;
 }
@@ -132,11 +133,12 @@ export function startSidebarPage(doc: Document, win: Window, deps: StartSidebarP
   let markShown = (_id: string): void => undefined;
   try {
     log.info("the sidebar page is starting", { operation: "sidebar-page.start", context: {} });
-    // THE OPEN ROW PANELS ARE DRAWN OVER THE FEED, by the host
-    // (sidebar-popups.ts): this window ends at the feed's edge.
-    const popupMirror = createPopupMirror({ channel: deps.popupChannel ?? openPopupChannel() });
+    // THE OPEN ROW PANELS ARE DRAWN OVER THE FEED, by the shown page, through
+    // the daemon (sidebar-popups.ts, sidebar-popup-relay.ts): this window ends
+    // at the feed's edge.
+    const popupMirror = createPopupMirror({ transport: deps.popupTransport ?? sidebarPopupRelay(started.ctx) });
     // A DISMISS KEY IN THE SIDEBAR closes the shown page's overlays too
-    // (overlay/dismiss.ts), which only the webhost reaches.
+    // (overlay/dismiss.ts), relayed to the page.
     overlayDismissal(doc).onDismissKey(() => popupMirror.dismissKey());
     // THE SWITCH'S SIDEBAR LATENCY goes to the daemon's always-on metrics,
     // each naming the workspace switched to (sidebar/selection-paint.ts).
