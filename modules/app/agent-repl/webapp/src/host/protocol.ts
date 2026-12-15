@@ -1,37 +1,55 @@
 /**
- * protocol — THE MESSAGES BETWEEN THE HOST PAGE AND A WORKSPACE PAGE.
+ * protocol — THE MESSAGES BETWEEN EMACS AND A WORKSPACE PAGE.
  *
- * WHY THERE IS A HOST. Emacs used to give every workspace a WKWebView of its
- * own. WebKit suspends a web view nobody can see about half a second after it
- * loads, so a preloaded workspace page sat frozen until the user switched to
- * it and then replayed everything it had missed before it could paint: a
- * first switch took 0.7-2.6s (measured 2026-10-12). Now ONE web view, the
- * host page (host.ts), stays on screen and shows every workspace's page as an
- * iframe at the workspace's own origin. An iframe of a visible page is never
- * suspended, so every workspace page stays live and current, and a switch only
- * changes which iframe is shown.
+ * EACH PAGE IS A WEB VIEW OF ITS OWN (owner ruling, 2026-12-14). Every
+ * workspace page used to be an iframe of one webhost web view, so every page
+ * shared one WebKit web content process: after about 1400 page loads that
+ * process held 1.2 GB with one page loaded, above WebKit's memory-pressure
+ * line, and its relief stalled every page's main thread every 30 seconds
+ * (`daemon.webprocess.stall_beat`). Now Emacs owns one xwidget per loaded
+ * page (lisp/webhost.el), each in a process of its own, so a page's memory
+ * ends with its process when the page unloads. Emacs attaches every page view
+ * to its frame's window the moment it creates it, hidden until shown, so
+ * WebKit runs every page as visible and a switch never waits on a frozen page.
  *
- * WHY MESSAGES. Each workspace page keeps its own origin (one per workspace,
- * for WebKit's per-host connection budget; lisp/frontend.el), so the host
- * cannot reach into it. The two speak only through `postMessage`, and only
- * these messages, each tagged with {@link HOST_CHANNEL} so nothing else that
- * might post to a window is mistaken for one.
+ * WHY MESSAGES. Emacs reaches into a page only by evaluating a script in it,
+ * and a page reaches Emacs only by posting a string on its web view's message
+ * handler. The two speak only through these messages, each tagged with
+ * {@link HOST_CHANNEL} so nothing else is mistaken for one:
  *
- *   host -> page   presence, the commands Emacs gives a workspace page, and
- *                  what the webhost's own sidebar needs the page to know
- *                  (that it is docked over the page, and its failures);
- *   page -> host   hello (replay my state), and the facts Emacs reads back.
+ *   Emacs -> page  `window.agentReplPage.post(MESSAGE)` (host/embed.ts):
+ *                  presence, the commands Emacs gives a workspace page, and
+ *                  its gate band's slot;
+ *   page -> Emacs  `window.webkit.messageHandlers.agentRepl.postMessage(JSON)`
+ *                  (an xwidget `script-message` event): hello (replay my
+ *                  state), and the facts Emacs reads back.
  *
- * The cold gate is the webhost's own (host/gate.ts), so no gate message
- * passes between the two.
- *
- * Emacs reads the host synchronously (a script evaluation answers at once), so
- * every fact Emacs reads about a page is PUSHED to the host by the page when
- * it changes, and the host answers from that mirror.
+ * Emacs reads these facts synchronously, so every fact Emacs reads about a
+ * page is PUSHED to Emacs by the page when it changes, and Emacs answers from
+ * its mirror.
  */
 
 import { focusMovedCause, type FocusMovedCause } from "../focus-left.js";
 import type { WindowLevel } from "../../../agent-shim/logging/ts/level-window.js";
+
+/** The script message handler Emacs registers on every web view (zettel-emacs). */
+export interface EmacsMessageHandler {
+  postMessage(body: string): void;
+}
+
+declare global {
+  interface Window {
+    webkit?: { messageHandlers?: { agentRepl?: EmacsMessageHandler } };
+  }
+}
+
+/**
+ * The handler WIN posts to Emacs on, or undefined when WIN is in no Emacs web
+ * view (a browser tab, a suite): the one test of whether a page runs in Emacs.
+ */
+export function emacsMessageHandler(win: Window): EmacsMessageHandler | undefined {
+  return win.webkit?.messageHandlers?.agentRepl;
+}
 
 /** The tag every message of this protocol carries. */
 export const HOST_CHANNEL = "agent-repl-host";
@@ -102,10 +120,11 @@ interface QuietMessage {
 }
 
 /**
- * host -> page: the reader pressed the webhost's own document (its sidebar):
- * a click inside the webapp outside every page, which ends what a click on
- * the page's own background would (webhost-pressed.ts). Sent to every page,
- * since a press never lands in a page's document.
+ * host -> page: the reader pressed the webhost's chrome view (the load
+ * button and gate of a workspace with no page loaded): a click inside the
+ * webapp outside every page, which ends what a click on the page's own
+ * background would (webhost-pressed.ts). The chrome view tells Emacs, and
+ * Emacs tells every page, since a press never lands in a page's document.
  */
 interface WebhostPressedMessage {
   readonly channel: typeof HOST_CHANNEL;
@@ -163,17 +182,36 @@ interface EditorNoticeMessage {
 }
 
 /**
- * host -> page: the page's restyle turn is now (host/restyle-turn.ts): it runs
- * the work it asked the turn for, then says `restyled`.
+ * host -> page: the slot the workspace's cold gate band takes at the page's
+ * bottom, in pixels: the input window's height, which Emacs hides while the
+ * gate stands (lisp/window.el). The page draws its own workspace's gate in
+ * that band (host/gate.ts) and lays its feed out above it, so a gate that
+ * grows (its compact submenu) shrinks the feed rather than covering it (owner
+ * ruling, 2026-12-14). Replayed on hello.
  */
-interface RestyleGrantedMessage {
+interface GateDockMessage {
   readonly channel: typeof HOST_CHANNEL;
-  readonly kind: "restyleGranted";
+  readonly kind: "gateDock";
+  readonly pixels: number;
+}
+
+/**
+ * host -> page: how far below the sidebar's window top this page's view
+ * starts, in pixels (negative when it starts above): Emacs measures both
+ * windows. The page draws a sidebar row's popups on the row's line, offset by
+ * this (host/sidebar-offset.ts). Sent to every page when it changes, and
+ * replayed on hello.
+ */
+interface SidebarOffsetMessage {
+  readonly channel: typeof HOST_CHANNEL;
+  readonly kind: "sidebarOffset";
+  readonly pixels: number;
 }
 
 /** Every message the host sends a page. */
 export type HostToPage =
-  | RestyleGrantedMessage
+  | GateDockMessage
+  | SidebarOffsetMessage
   | HeldIngressMessage
   | EditorNoticeMessage
   | LogLevelMessage
@@ -225,63 +263,13 @@ interface EditingMessage {
   readonly editing: boolean;
 }
 
-/**
- * page -> host: the page, not shown, has work that restyles it, and asks for a
- * turn to run it in (host/restyle-turn.ts).
- */
-interface RestyleTurnMessage {
-  readonly channel: typeof HOST_CHANNEL;
-  readonly kind: "restyleTurn";
-}
-
-/**
- * page -> host: whether the page has a bubble expanded over the whole webapp.
- * The webhost lifts the page's iframe above its sidebar while one stands.
- */
-interface BubbleOverlayMessage {
-  readonly channel: typeof HOST_CHANNEL;
-  readonly kind: "bubbleOverlay";
-  readonly open: boolean;
-}
-
-/**
- * page -> host: the reader pressed the page. A press inside a page's iframe
- * never reaches the webhost's document, and the sidebar's popups drawn over
- * the pages close on a press anywhere outside them (host/sidebar-popups.ts).
- */
-interface PressedMessage {
-  readonly channel: typeof HOST_CHANNEL;
-  readonly kind: "pressed";
-}
-
-/**
- * page -> host: the reader pressed a dismiss key in the page (Enter or Escape,
- * overlay/dismiss.ts). The page closed its own overlays; the webhost closes
- * the sidebar's popups it draws over the pages, which the page cannot see.
- */
-interface DismissKeyMessage {
-  readonly channel: typeof HOST_CHANNEL;
-  readonly kind: "dismissKey";
-}
-
-/** page -> host: the page's restyle turn is over; the next page's may begin. */
-interface RestyledMessage {
-  readonly channel: typeof HOST_CHANNEL;
-  readonly kind: "restyled";
-}
-
 /** Every message a page sends the host. */
 export type PageToHost =
   | HelloMessage
   | DrawnMessage
   | SelectionMessage
   | ResponseHighlightMessage
-  | EditingMessage
-  | BubbleOverlayMessage
-  | RestyleTurnMessage
-  | RestyledMessage
-  | PressedMessage
-  | DismissKeyMessage;
+  | EditingMessage;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -315,8 +303,14 @@ export function parseHostToPage(data: unknown): HostToPage | null {
     }
     case "dismissOverlays":
       return { channel: HOST_CHANNEL, kind: "dismissOverlays" };
-    case "restyleGranted":
-      return { channel: HOST_CHANNEL, kind: "restyleGranted" };
+    case "sidebarOffset":
+      return typeof data.pixels === "number" && Number.isFinite(data.pixels)
+        ? { channel: HOST_CHANNEL, kind: "sidebarOffset", pixels: data.pixels }
+        : null;
+    case "gateDock":
+      return typeof data.pixels === "number" && Number.isFinite(data.pixels) && data.pixels > 0
+        ? { channel: HOST_CHANNEL, kind: "gateDock", pixels: data.pixels }
+        : null;
     case "focusMoved": {
       const cause = focusMovedCause(data.cause);
       return cause === null ? null : { channel: HOST_CHANNEL, kind: "focusMoved", cause };
@@ -383,16 +377,6 @@ export function parsePageToHost(data: unknown): PageToHost | null {
         : null;
     case "editing":
       return typeof data.editing === "boolean" ? { channel: HOST_CHANNEL, kind: "editing", editing: data.editing } : null;
-    case "bubbleOverlay":
-      return typeof data.open === "boolean" ? { channel: HOST_CHANNEL, kind: "bubbleOverlay", open: data.open } : null;
-    case "restyleTurn":
-      return { channel: HOST_CHANNEL, kind: "restyleTurn" };
-    case "restyled":
-      return { channel: HOST_CHANNEL, kind: "restyled" };
-    case "pressed":
-      return { channel: HOST_CHANNEL, kind: "pressed" };
-    case "dismissKey":
-      return { channel: HOST_CHANNEL, kind: "dismissKey" };
     default:
       return null;
   }

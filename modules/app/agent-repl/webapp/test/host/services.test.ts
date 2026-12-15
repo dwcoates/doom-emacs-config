@@ -28,7 +28,6 @@ function recordingHost() {
   const told = {
     shown: null as ((id: string) => void) | null,
     slots: null as ((id: string, pixels: number) => void) | null,
-    dismissed: [] as string[],
   };
   const host = {
     onShown: (listener: (id: string) => void) => {
@@ -44,10 +43,6 @@ function recordingHost() {
       };
     },
     onHeldBackShown: () => () => undefined,
-    dismissOverlays: (id: string) => {
-      told.dismissed.push(id);
-      return "";
-    },
   } as unknown as Host;
   return { host, told };
 }
@@ -91,10 +86,8 @@ function recordingGate() {
     shown: [] as Array<string | null>,
     slots: [] as Array<[string, number]>,
     disposed: false,
-    dismiss: null as ((id: string) => void) | null,
   };
-  const createGate: WebhostServicesDeps["createGate"] = (env) => {
-    told.dismiss = env.dismissOverlays;
+  const createGate: WebhostServicesDeps["createGate"] = () => {
     return {
       setGates: (gates) => void told.gates.push(gates.map((g) => g.workspace?.id ?? "")),
       setShown: (id) => void told.shown.push(id),
@@ -186,19 +179,6 @@ describe("the webhost's gate", () => {
 
     // Assert
     expect(told.slots).toEqual([["ws-b", 132]]);
-  });
-
-  it("closes the shown page's news digest through the webhost", () => {
-    // Arrange
-    const { host, told: hostTold } = recordingHost();
-    const { createGate, told } = recordingGate();
-    start(host, { gate: document.createElement("div"), createGate });
-
-    // Act
-    told.dismiss?.("ws-b");
-
-    // Assert
-    expect(hostTold.dismissed).toEqual(["ws-b"]);
   });
 
   it("is disposed, and stops hearing slots, when the services stop", () => {

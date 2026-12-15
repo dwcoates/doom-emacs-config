@@ -13,7 +13,9 @@ import {
   summarize,
   type LoadCensus,
 } from "../../src/host/load-census.js";
-import { FRAME_SHOWN_ATTRIBUTE, FRAME_WORKSPACE_ATTRIBUTE } from "../../src/host/host.js";
+/** The attributes a host iframe wore (src/host/load-census.ts). */
+const FRAME_WORKSPACE_ATTRIBUTE = "data-workspace-id";
+const FRAME_SHOWN_ATTRIBUTE = "data-shown";
 
 let capture: LogCapture;
 let census: LoadCensus | null;

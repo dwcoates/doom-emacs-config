@@ -8377,14 +8377,16 @@ bubble-body.bubble-body { display: block; }
    Emacs hides the input window while it stands and this webview grows into
    that space, so the banner takes the input's slot: #gate-dock, the body
    grid's full-width second row under the rail AND the main column (the rail
-   keeps its height). In Emacs the webhost draws the gate in the composer's
-   told height (host/host.css #webhost-gate) and this page docks nothing; a
-   page on its own, in a browser, has no composer whose slot it could take,
-   so its dock is its card's own height. The banner's row stays in the feed,
-   hidden, so the feed draws no inline gate while it is docked. */
+   keeps its height). In Emacs the dock is at least the composer's height
+   Emacs told (--gate-dock-height), and a gate that grows takes its room from
+   the feed above it (owner ruling, 2026-12-14); a page on its own, in a
+   browser, has no composer whose slot it could take, so its dock is its
+   card's own height. The banner's row stays in the feed, hidden, so the feed
+   draws no inline gate while it is docked. */
 #gate-dock {
   grid-column: 1 / -1;
   grid-row: 2;
+  min-height: var(--gate-dock-height, auto);
   /* A gate that needs more room (the open compact submenu, or any
      selection mode) grows the dock to fit its content, never scrolling
      (owner request, 2026-10-29). A column, so the docked card fills it. */
@@ -8433,11 +8435,6 @@ bubble-body.bubble-body { display: block; }
 /* The docked card's home row, a feed row like any other (#feed > .feed-body
    > .feed-item), is hidden while its card is away. */
 .feed-item.gate-docked-row { display: none; }
-/* IN THE WEBHOST THE GATE IS THE WEBHOST'S (src/host/gate.ts, owner request
-   2026-10-29): it is drawn while the page may still be loading, so the page
-   draws no standing gate, and keeps no slot for one; a resolved gate is the
-   feed's row as ever. */
-html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="standing"]) { display: none; }
 /* ---- tool card input forms (src/feed/cards/tool-call.ts) ---- */
 /* The daemon names the drawn form of the card's one input line and the client
    applies the treatment that shape of line has always worn: the shell command

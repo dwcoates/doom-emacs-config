@@ -1,18 +1,10 @@
-/* The host page: every workspace page stacked in one place, one shown.
-   The host is the webapp's own page at `?host=1`, so the workspace page's
-   stylesheet applies here too; these rules, under the host's root class, put
-   its page-level layout back to a plain full-window box.
-   A page not shown is `visibility: hidden`: its frame keeps its full size, and
-   its timers and animation frames keep running (measured in WebKit,
-   2026-10-12). Hiding the frame alone does not free its graphics: WebKit
-   kept an unshown frame's layers and backing stores under `visibility:
-   hidden`, `display: none` and `content-visibility: hidden` alike (measured
-   in the Emacs web view, 2026-11-30), and they held the one web content
-   process every page shares above WebKit's memory-pressure threshold. So the
-   page drops them itself: while not shown it skips its body's rendering and
-   pauses its CSS animations (styles.css, `html[data-page-unshown]`;
-   host/unshown-animations.ts), and pays a repaint on its show (owner
-   approval, 2026-11-30). */
+/* The webhost's chrome view (host/host.ts): what stands in a workspace's
+   view window while it has no page loaded, its cold gate and a held-back
+   page's load button. Each workspace page is a web view of its own
+   (host/protocol.ts). The chrome view is the webapp's own page at `?host=1`,
+   so the workspace page's stylesheet applies here too; these rules, under
+   the host's root class, put its page-level layout back to a plain
+   full-window box. */
 html.agent-repl-host,
 html.agent-repl-host body {
   margin: 0;
@@ -26,21 +18,13 @@ html.agent-repl-host body {
   position: relative;
 }
 
-/* The stack of workspace pages fills the window above the gate's band. The
-   sidebar is a web view of its own (host/sidebar-page.ts). */
-.webhost-frames {
-  position: absolute;
-  inset: 0;
-  bottom: var(--webhost-gate-band, 0px);
-}
-
-/* THE SHOWN WORKSPACE'S COLD GATE (host/gate.ts), a full-width band at the
-   window's bottom, in the slot the hidden input window gave up: at least the
+/* THE COLD GATE OF A WORKSPACE WITH NO PAGE LOADED (host/gate.ts), a
+   full-width band at the window's bottom, in the slot the hidden input window gave up: at least the
    composer's height Emacs told (--gate-dock-height; the band is drawn only
    once a slot is told, since Emacs tells it as it hides the input), growing
    to fit a selection such as the compact submenu and shrinking back, never
-   scrolling (owner, 2026-10-29). The pages end above it, so
-   it covers nothing. One pixel of lift keeps the card's bottom border on
+   scrolling (owner, 2026-10-29). The load button ends above it, so it
+   covers nothing. One pixel of lift keeps the card's bottom border on
    screen (owner, 2026-10-06). */
 html.agent-repl-host #webhost-gate {
   position: fixed;
@@ -92,39 +76,6 @@ html.agent-repl-host .webhost-load-button:hover:not([aria-disabled="true"]) {
 html.agent-repl-host .webhost-load-button[aria-disabled="true"] {
   cursor: default;
   opacity: 0.5;
-}
-
-/* A PAGE NOT YET PAINTED SHOWS THE WEBHOST'S BACKGROUND, never a white sheet.
-   The webhost paints the background every page shares (body, `--bg`), so a
-   page that is still loading can let it through. But WebKit paints an
-   embedded document whose color scheme differs from its iframe's as an
-   opaque canvas of the document's own scheme, and a frame's document before
-   its page paints (the initial blank one, or the page before its stylesheet
-   applies) is light: inheriting the webhost's `light dark`, a frame in the
-   dark theme was a white sheet until its page drew, and the page then came
-   up whole over it (owner, 2026-10-30). `normal` is the blank document's
-   own scheme, so that document is transparent; a page that has painted
-   paints its own `--bg`, which is the same color the webhost shows. */
-.workspace-frame {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  color-scheme: normal;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-/* A page with a bubble expanded draws over the sidebar too: its iframe rises
-   above the sidebar (z-index 1) while the overlay stands. */
-.workspace-frame[data-bubble-overlay] {
-  z-index: 2;
-}
-
-.workspace-frame[data-shown] {
-  visibility: visible;
-  pointer-events: auto;
 }
 
 /* THE SIDEBAR'S OPEN ROW PANELS AND VERB MENUS (host/sidebar-popups.ts), drawn over the

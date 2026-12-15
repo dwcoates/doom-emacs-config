@@ -1,16 +1,14 @@
 // @vitest-environment jsdom
-// The host page's start: the workspace shell cleared, the root marked, the
-// host and its focus answer handed to Emacs. See src/host/main.ts.
+// The chrome view's start: the workspace shell cleared, the root marked, the
+// chrome view handed to Emacs. See src/host/main.ts.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { captureLogRecords, forwardedRecord, type LogCapture } from "../log-capture.js";
 import { quietWebhostRuntime } from "./webhost-runtime.js";
 
-import { HOST_ROOT_CLASS, WEBHOST_FRAMES_CLASS, startHost } from "../../src/host/main.js";
+import { HOST_ROOT_CLASS, startHost } from "../../src/host/main.js";
 import { WEBHOST_GATE_ID } from "../../src/host/gate.js";
 import { WEBHOST_LOAD_ID } from "../../src/host/load-button.js";
 import type { Host } from "../../src/host/host.js";
-import type { PopupLayerEnv } from "../../src/host/sidebar-popups.js";
-import { quietPopupChannel } from "./popup-channel.js";
 
 let started: Host | null = null;
 let capture: LogCapture;
@@ -30,15 +28,11 @@ beforeEach(() => {
 /** The services a suite not about them start: none, and no daemon dialed. */
 const noServices = (): void => undefined;
 
-/** The popup layer a suite not about it installs: none, and no channel opened. */
-const noPopups = (): void => undefined;
-
 afterEach(() => {
   started?.dispose();
   started = null;
   document.documentElement.classList.remove(HOST_ROOT_CLASS);
   delete window.agentReplHost;
-  delete window.xwHasFocus;
   delete window.__agentReplHostPending;
   document.body.replaceChildren();
   document.head.replaceChildren();
@@ -51,7 +45,7 @@ describe("startHost", () => {
 
     // Act
     started = startHost(document, window, {
-      runtime: quiet(), startServices: noServices, installPopups: noPopups });
+      runtime: quiet(), startServices: noServices });
 
     // Assert
     expect(document.getElementById("main-col")).toBeNull();
@@ -60,23 +54,19 @@ describe("startHost", () => {
   it("installs the status colors' values before the gate draws", () => {
     // Act
     started = startHost(document, window, {
-      runtime: quiet(), startServices: noServices, installPopups: noPopups });
+      runtime: quiet(), startServices: noServices });
 
     // Assert
     expect(document.head.querySelector('style[data-source="render-colors.json#color_values"]')).not.toBeNull();
   });
 
-  it("lays out the stack of workspace pages, the load button over it, and the gate below them", () => {
+  it("lays out the load button, and the gate below it, and holds no workspace page", () => {
     // Act
     started = startHost(document, window, {
-      runtime: quiet(), startServices: noServices, installPopups: noPopups });
+      runtime: quiet(), startServices: noServices });
 
     // Assert
-    expect([...document.body.children].map((e) => e.className || e.id)).toEqual([
-      WEBHOST_FRAMES_CLASS,
-      WEBHOST_LOAD_ID,
-      WEBHOST_GATE_ID,
-    ]);
+    expect([...document.body.children].map((e) => e.id)).toEqual([WEBHOST_LOAD_ID, WEBHOST_GATE_ID]);
   });
 
   it("hands the services' start the load button's element to draw in", () => {
@@ -89,7 +79,6 @@ describe("startHost", () => {
       startServices: (_doc, _win, _host, _runtime, deps) => {
         handed = deps.load;
       },
-      installPopups: noPopups,
     });
 
     // Assert
@@ -106,23 +95,10 @@ describe("startHost", () => {
       startServices: (_doc, _win, _host, _runtime, deps) => {
         handed = deps.gate;
       },
-      installPopups: noPopups,
     });
 
     // Assert
     expect(handed?.id).toBe(WEBHOST_GATE_ID);
-  });
-
-  it("holds the workspace pages in the stack", () => {
-    // Arrange
-    started = startHost(document, window, {
-      runtime: quiet(), startServices: noServices, installPopups: noPopups });
-
-    // Act
-    started.ensure("a", "http://ws-a.localhost:1/");
-
-    // Assert
-    expect(document.querySelector(`.${WEBHOST_FRAMES_CLASS} iframe`)).not.toBeNull();
   });
 
   it("starts the services before the queued calls run", () => {
@@ -136,13 +112,10 @@ describe("startHost", () => {
       startServices: () => {
         order.push("services");
       },
-      installPopups: () => {
-        order.push("popups");
-      },
     });
 
     // Assert
-    expect(order).toEqual(["services", "popups", "queued call"]);
+    expect(order).toEqual(["services", "queued call"]);
   });
 
   it("runs a queued call that logs with the logger its runtime installed", () => {
@@ -150,7 +123,7 @@ describe("startHost", () => {
     window.__agentReplHostPending = [(host) => host.focusMoved()];
 
     // Act
-    started = startHost(document, window, { runtime: quiet(), startServices: noServices, installPopups: noPopups });
+    started = startHost(document, window, { runtime: quiet(), startServices: noServices });
 
     // Assert
     capture.logger.flush();
@@ -161,31 +134,34 @@ describe("startHost", () => {
     // Arrange
     window.__agentReplHostPending = [
       (host) => host.focusMoved(),
-      (host) => host.ensure("a", "http://ws-a.localhost:1/"),
+      (host) => host.holdBack("a", "/ws/a"),
     ];
+    const held: Array<string | null> = [];
 
     // Act
-    started = startHost(document, window, { runtime: quiet(), startServices: noServices, installPopups: noPopups });
+    started = startHost(document, window, { runtime: quiet(), startServices: noServices });
+    started.onHeldBackShown((shown) => held.push(shown?.id ?? null));
+    started.show("a");
 
     // Assert
-    expect(document.querySelectorAll(`.${WEBHOST_FRAMES_CLASS} iframe`).length).toBe(1);
+    expect(held).toEqual([null, "a"]);
   });
 
   it("records what each call Emacs queued answered once it has run them", async () => {
     // Arrange
     window.__agentReplHostPending = [
-      (host) => host.ensure("a", "http://ws-a.localhost:1/"),
+      (host) => host.holdBack("a", "/ws/a"),
       (host) => host.show("a"),
     ];
 
     // Act
-    started = startHost(document, window, { runtime: quiet(), startServices: noServices, installPopups: noPopups });
+    started = startHost(document, window, { runtime: quiet(), startServices: noServices });
 
     // Assert
     expect((await forwardedRecord(capture, "webhost.boot-started")).context).toMatchObject({
       drained: 2,
       answers: [
-        { op: "ensure", id: "a", outcome: "created" },
+        { op: "holdBack", id: "a", outcome: "held-back" },
         { op: "show", id: "a", outcome: "shown" },
       ],
     });
@@ -196,7 +172,7 @@ describe("startHost", () => {
     window.__agentReplHostPending = [() => undefined, throwingCall];
 
     // Act
-    const act = () => startHost(document, window, { runtime: quiet(), startServices: noServices, installPopups: noPopups });
+    const act = () => startHost(document, window, { runtime: quiet(), startServices: noServices });
 
     // Assert
     expect(act).toThrow("queued call 2 of 2 threw: TypeError: no such page");
@@ -213,7 +189,6 @@ describe("startHost", () => {
       startServices: (_doc, _win, _host, runtime) => {
         handed = runtime;
       },
-      installPopups: noPopups,
     });
 
     // Assert
@@ -223,7 +198,7 @@ describe("startHost", () => {
   it("draws no sidebar of its own", () => {
     // Act
     started = startHost(document, window, {
-      runtime: quiet(), startServices: noServices, installPopups: noPopups });
+      runtime: quiet(), startServices: noServices });
 
     // Assert
     expect(document.getElementById("ws-sidebar")).toBeNull();
@@ -232,65 +207,44 @@ describe("startHost", () => {
   it("marks the root as the host", () => {
     // Act
     started = startHost(document, window, {
-      runtime: quiet(), startServices: noServices, installPopups: noPopups });
+      runtime: quiet(), startServices: noServices });
 
     // Assert
     expect(document.documentElement.classList.contains(HOST_ROOT_CLASS)).toBe(true);
   });
 
+  it("defines no focus answer of its own, leaving Emacs's own", () => {
+    // Act
+    started = startHost(document, window, {
+      runtime: quiet(), startServices: noServices });
+
+    // Assert
+    expect("xwHasFocus" in window).toBe(false);
+  });
+
   it("hands the host to Emacs", () => {
     // Act
     started = startHost(document, window, {
-      runtime: quiet(), startServices: noServices, installPopups: noPopups });
+      runtime: quiet(), startServices: noServices });
 
     // Assert
     expect(window.agentReplHost).toBe(started);
-  });
-
-  it("answers Emacs's focus question for the host", () => {
-    // Arrange
-    started = startHost(document, window, {
-      runtime: quiet(), startServices: noServices, installPopups: noPopups });
-    const field = document.createElement("textarea");
-    document.body.append(field);
-
-    // Act
-    field.focus();
-
-    // Assert
-    expect(window.xwHasFocus?.()).toBe(true);
-  });
-
-  it("puts its focus answer back once the page has loaded", () => {
-    // Arrange
-    started = startHost(document, window, {
-      runtime: quiet(), startServices: noServices, installPopups: noPopups });
-    window.xwHasFocus = () => false;
-    const field = document.createElement("textarea");
-    document.body.append(field);
-    field.focus();
-
-    // Act
-    window.dispatchEvent(new Event("load"));
-
-    // Assert
-    expect(window.xwHasFocus()).toBe(true);
   });
 
   it("runs the calls Emacs queued before it started, in order", () => {
     // Arrange
     const order: string[] = [];
     window.__agentReplHostPending = [
-      (host) => order.push(host.ensure("a", "http://ws-a.localhost:1/")),
+      (host) => order.push(host.holdBack("a", "/ws/a")),
       (host) => order.push(host.show("a")),
     ];
 
     // Act
     started = startHost(document, window, {
-      runtime: quiet(), startServices: noServices, installPopups: noPopups });
+      runtime: quiet(), startServices: noServices });
 
     // Assert
-    expect(order.map((answer) => (JSON.parse(answer) as { outcome: string }).outcome)).toEqual(["created", "shown"]);
+    expect(order.map((answer) => (JSON.parse(answer) as { outcome: string }).outcome)).toEqual(["held-back", "shown"]);
   });
 
   it("leaves no queue behind once it has run it", () => {
@@ -299,31 +253,9 @@ describe("startHost", () => {
 
     // Act
     started = startHost(document, window, {
-      runtime: quiet(), startServices: noServices, installPopups: noPopups });
+      runtime: quiet(), startServices: noServices });
 
     // Assert
     expect(window.__agentReplHostPending).toBeUndefined();
-  });
-
-  it("installs the sidebar's popup layer on the channel it opens, placed by the host's sidebar offset", () => {
-    // Arrange
-    const channel = quietPopupChannel();
-    let env: PopupLayerEnv | null = null;
-
-    // Act
-    started = startHost(document, window, {
-      runtime: quiet(),
-      startServices: noServices,
-      popupChannel: () => channel,
-      installPopups: (e) => {
-        env = e;
-      },
-    });
-    const offsets: number[] = [];
-    (env as PopupLayerEnv | null)?.onOffset?.((pixels) => offsets.push(pixels));
-    started.setSidebarOffset(7);
-
-    // Assert
-    expect([(env as PopupLayerEnv | null)?.channel, offsets]).toEqual([channel, [0, 7]]);
   });
 });

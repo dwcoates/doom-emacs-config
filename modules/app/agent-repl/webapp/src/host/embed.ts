@@ -1,32 +1,39 @@
 /**
- * embed — A WORKSPACE PAGE'S SIDE OF THE HOST PROTOCOL.
+ * embed — A WORKSPACE PAGE'S SIDE OF THE PAGE PROTOCOL.
  *
- * A page that boots inside the host's iframe (host/protocol.ts) says hello,
- * takes what the host sends (whether it is shown, and the commands Emacs gives
- * it), and pushes the facts Emacs reads back: that its conversation is drawn,
- * its selection, and whether a text field holds its keyboard. A page in no
- * host does none of it.
+ * A page that boots in its own web view in Emacs (host/protocol.ts) says
+ * hello, takes what Emacs sends (whether it is shown, the commands Emacs gives
+ * it, its gate band's slot), and pushes the facts Emacs reads back: that its
+ * conversation is drawn, its selection, its held response highlight, and
+ * whether a text field holds its keyboard. A page in no Emacs web view (a
+ * browser, a suite) does none of it.
  *
- * Only messages from the PARENT window are taken: the host is the page's
- * parent, and nothing else may steer it.
+ * THE TRANSPORT. Out, the page posts each message as a JSON string on the
+ * `agentRepl` script message handler Emacs registers on every web view
+ * (zettel-emacs, `script-message` xwidget events); in, Emacs evaluates
+ * `window.agentReplPage.post(MESSAGE)`, which answers a JSON string Emacs
+ * records (host/answers.ts). A call Emacs makes before the page has connected
+ * is queued on `window.__agentReplPagePending` by the call's own script and
+ * run, in order, the moment it connects: the page's code arrives by a dynamic
+ * import, so no call may depend on timing.
  */
 import { CONVERSATION_DRAWN_ATTRIBUTE } from "../feed/conversation-drawn.js";
 import { LEVEL_WINDOW_OPERATION, createLogger } from "../log.js";
 import type { AppliedLevel, LevelWindow, WindowLevel } from "../../../agent-shim/logging/ts/level-window.js";
-import { BUBBLE_OVERLAY_ATTRIBUTE } from "../bubble/overlay.js";
 import { overlayDismissal } from "../overlay/dismiss.js";
 import type { PresenceSource } from "../presence.js";
 import type { QuietSource } from "../quiet.js";
 import { FOCUS_LEFT_EMACS, focusLeftReason, type FocusLeftSource } from "../focus-left.js";
-import { HOST_CHANNEL, onHostChannel, parseHostToPage, type HostToPage, type PageToHost } from "./protocol.js";
+import { emacsMessageHandler, HOST_CHANNEL, parseHostToPage, type HostToPage, type PageToHost } from "./protocol.js";
+import { createCallAnswers, runQueuedCalls } from "./answers.js";
 import { pageMutationObserver } from "../dom.js";
 import { fromJson, type JsonObject } from "@bufbuild/protobuf";
 import { UserSaidSchema } from "../../../proto/gen/ts/conversation/v1/user_pb";
 import type { EditorIngressEntry, EditorIngressView } from "../held/editor-ingress.js";
 import type { EditorNotices } from "../footer/editor-notice.js";
 import type { HeldIngressWireEntry } from "./protocol.js";
-import type { RestyleTurnsSource } from "./restyle-turn.js";
 import type { WebhostPressSource } from "../webhost-pressed.js";
+import type { SidebarOffsetSource } from "./sidebar-offset.js";
 import { onResponseHighlightWords } from "../feed/response-highlight.js";
 
 const log = createLogger("webapp.host.embed");
@@ -61,21 +68,42 @@ export interface EmbedEnv {
   readonly doc: Document;
   readonly win: Window;
   readonly presence: PresenceSource;
-  /** The page's lid-closed quiet state, which the host's `quiet` sets. */
+  /** The page's lid-closed quiet state, which Emacs sets (`quiet`). */
   readonly quiet: QuietSource;
-  /** The page's live log threshold, which the host raises (`logLevel`). */
+  /** The page's live log threshold, which Emacs raises (`logLevel`). */
   readonly levelWindow: LevelWindow;
-  /** The editor's held-prompt ingress entries, which the host hands over (`heldIngress`). */
+  /** The editor's held-prompt ingress entries, which Emacs hands over (`heldIngress`). */
   readonly editorIngress: EditorIngressView;
-  /** The editor's composer notices, which the host hands over (`editorNotice`). */
+  /** The editor's composer notices, which Emacs hands over (`editorNotice`). */
   readonly editorNotices: Pick<EditorNotices, "raise">;
   /** The page's focus-left signal, which Emacs moving its focus fires (`focusMoved`). */
   readonly focusLeft: FocusLeftSource;
-  /** The page's webhost-press signal, which the reader pressing the webhost fires (`webhostPressed`). */
+  /** The page's webhost-press signal, which the reader pressing the webhost chrome view fires (`webhostPressed`). */
   readonly webhostPresses: WebhostPressSource;
-  /** The page's restyle turns, which ask the host and which its grant runs (`restyleGranted`). */
-  readonly restyleTurns: RestyleTurnsSource;
+  /** The page's own cold gate band, which takes the slot Emacs tells (`gateDock`). */
+  readonly gateSlot: (pixels: number) => void;
+  /** The page's sidebar offset, which Emacs tells (`sidebarOffset`). */
+  readonly sidebarOffset: SidebarOffsetSource;
 }
+
+/** What the page hands Emacs at `window.agentReplPage`. */
+export interface PageEndpoint {
+  /** Take MESSAGE, one host-to-page message; answers a JSON string Emacs records. */
+  post(message: unknown): string;
+}
+
+/** A call Emacs made before the page connected, queued on the page. */
+export type PendingPageCall = (page: PageEndpoint) => unknown;
+
+declare global {
+  interface Window {
+    agentReplPage?: PageEndpoint;
+    __agentReplPagePending?: PendingPageCall[];
+  }
+}
+
+/** The longest a run of notes grows before the oldest are dropped. */
+const NOTE_LIMIT = 50;
 
 export { FOCUS_LEFT_EMACS };
 
@@ -89,25 +117,22 @@ function isTextField(element: Element | null): boolean {
   return element !== null && (element.nodeName === "INPUT" || element.nodeName === "TEXTAREA");
 }
 
-/** Connect the page in ENV to its host; null when the page is in no host. */
+/** Connect the page in ENV to Emacs; null when the page is in no Emacs web view. */
 export function connectToHost(env: EmbedEnv): HostLink | null {
-  const { doc, win, presence, quiet, levelWindow, editorIngress, editorNotices, focusLeft, webhostPresses, restyleTurns } = env;
-  if (win.parent === win) return null;
-  const host = win.parent;
+  const { doc, win, presence, quiet, levelWindow, editorIngress, editorNotices, focusLeft, webhostPresses, gateSlot, sidebarOffset } = env;
+  const handler = emacsMessageHandler(win);
+  if (handler === undefined) return null;
   const send = (message: PageToHost): void => {
-    host.postMessage(message, "*");
+    handler.postMessage(JSON.stringify(message));
   };
-  restyleTurns.connect((kind) => send({ channel: HOST_CHANNEL, kind }));
-  // A DISMISS KEY IN THE PAGE closes the sidebar's popups the webhost draws
-  // over it too (sidebar-popups.ts), which this document cannot see.
   const dismissal = overlayDismissal(doc);
-  const stopDismissKeys = dismissal.onDismissKey(() => send({ channel: HOST_CHANNEL, kind: "dismissKey" }));
+  const { note, answer } = createCallAnswers(NOTE_LIMIT);
 
   const apply = (message: HostToPage): void => {
     switch (message.kind) {
       case "presence":
         if (message.shown !== presence.shown()) {
-          log.info(message.shown ? "the host showed this page" : "the host hid this page", {
+          log.info(message.shown ? "Emacs showed this page" : "Emacs hid this page", {
             operation: "page.host-presence",
             context: { shown: message.shown, visibility: doc.visibilityState },
           });
@@ -141,16 +166,19 @@ export function connectToHost(env: EmbedEnv): HostLink | null {
       case "webhostPressed":
         webhostPresses.pressed();
         return;
-      case "restyleGranted":
-        restyleTurns.granted();
+      case "gateDock":
+        gateSlot(message.pixels);
+        return;
+      case "sidebarOffset":
+        sidebarOffset.set(message.pixels);
         return;
       case "dismissOverlays": {
-        // RET or escape in Emacs's composer (or a sent prompt), or a dismiss
-        // key in the webhost or the sidebar, closes every overlay over the
-        // feed (overlay/dismiss.ts); the dismissal records what it closed.
+        // RET or escape in Emacs's composer (or a sent prompt) closes every
+        // overlay over the feed (overlay/dismiss.ts); the dismissal records
+        // what it closed.
         const closed = dismissal.dismiss("a dismiss key outside the page");
         if (closed.length === 0) {
-          log.debug("the host asked to close the overlays over the feed, and none stands", {
+          log.debug("Emacs asked to close the overlays over the feed, and none stands", {
             operation: "page.host-dismiss-overlays-none",
             context: {},
           });
@@ -166,7 +194,7 @@ export function connectToHost(env: EmbedEnv): HostLink | null {
     try {
       applied = levelWindow.apply(level, untilMs);
     } catch (err) {
-      log.error("the host asked for a log level window the page refused", {
+      log.error("Emacs asked for a log level window the page refused", {
         operation: LEVEL_WINDOW_OPERATION,
         context: { level, until_ms: untilMs, cause: (err as Error).message },
       });
@@ -175,39 +203,43 @@ export function connectToHost(env: EmbedEnv): HostLink | null {
     switch (applied.outcome) {
       case "closed":
         if (applied.closed !== null) {
-          log.info("the host closed this page's log level window; back at info", {
+          log.info("Emacs closed this page's log level window; back at info", {
             operation: LEVEL_WINDOW_OPERATION,
             context: { from_level: applied.closed.from, outcome: "window_closed" },
           });
         }
         return;
       case "expired":
-        log.debug("the host's log level window had already ended when it arrived", {
+        log.debug("Emacs's log level window had already ended when it arrived", {
           operation: LEVEL_WINDOW_OPERATION,
           context: { level, until_ms: untilMs, outcome: "expired" },
         });
         return;
       case "opened":
-        log.info("the host raised this page's log level for its window", {
+        log.info("Emacs raised this page's log level for its window", {
           operation: LEVEL_WINDOW_OPERATION,
           context: { level, until: Math.floor(applied.untilMs / 1000), outcome: "window_opened" },
         });
     }
   };
 
-  const onMessage = (event: MessageEvent): void => {
-    if (event.source !== host || !onHostChannel(event.data)) return;
-    const message = parseHostToPage(event.data);
-    if (message === null) {
-      // A WEBHOST FROM ANOTHER BUILD, which a rollout makes for a moment:
-      // expected, and over by itself once both run the same build.
-      log.info("the host sent a message this build cannot read", {
-        operation: "page.host-message-unreadable",
-        context: { message: JSON.stringify(event.data) },
-      });
-      return;
-    }
-    apply(message);
+  const endpoint: PageEndpoint = {
+    post(data) {
+      const message = parseHostToPage(data);
+      if (message === null) {
+        // AN EMACS FROM ANOTHER BUILD, which a hot reload or a rollout makes
+        // for a moment: expected, and over by itself once both agree. Noted
+        // for Emacs to record as well as here.
+        log.info("Emacs sent a message this build cannot read", {
+          operation: "page.host-message-unreadable",
+          context: { message: JSON.stringify(data) },
+        });
+        note("info", `the page cannot read the message ${JSON.stringify(data)}`);
+        return answer("post", null, "unreadable");
+      }
+      apply(message);
+      return answer("post", null, "applied", { kind: message.kind });
+    },
   };
 
   const reportSelection = (): void => {
@@ -242,27 +274,6 @@ export function connectToHost(env: EmbedEnv): HostLink | null {
   };
   const drawnWatch = pageMutationObserver(doc, reportDrawn);
   drawnWatch.observe(doc.documentElement, { attributes: true, attributeFilter: [CONVERSATION_DRAWN_ATTRIBUTE] });
-  // A BUBBLE EXPANDED OVER THE WEBAPP: the webhost lifts this page's iframe
-  // above its own layers (the gate's band, the load button) while the root
-  // says one stands.
-  let overlayOpen = false;
-  const reportOverlay = (): void => {
-    const now = doc.documentElement.hasAttribute(BUBBLE_OVERLAY_ATTRIBUTE);
-    if (now === overlayOpen) return;
-    overlayOpen = now;
-    send({ channel: HOST_CHANNEL, kind: "bubbleOverlay", open: now });
-  };
-  const overlayWatch = pageMutationObserver(doc, reportOverlay);
-  overlayWatch.observe(doc.documentElement, { attributes: true, attributeFilter: [BUBBLE_OVERLAY_ATTRIBUTE] });
-
-  // A PRESS ON THE PAGE closes the sidebar's popups over it (sidebar-popups.ts),
-  // which the webhost draws and this page's document cannot see.
-  const onPointerDown = (): void => {
-    send({ channel: HOST_CHANNEL, kind: "pressed" });
-  };
-
-  win.addEventListener("message", onMessage);
-  doc.addEventListener("pointerdown", onPointerDown, { capture: true });
   const stopHighlightWords = onResponseHighlightWords(doc, (words) => {
     send({ channel: HOST_CHANNEL, kind: "responseHighlight", words });
   });
@@ -272,18 +283,20 @@ export function connectToHost(env: EmbedEnv): HostLink | null {
   doc.addEventListener("focusin", onFocusIn);
   doc.addEventListener("focusout", onFocusOut);
 
+  win.agentReplPage = endpoint;
   send({ channel: HOST_CHANNEL, kind: "hello" });
   reportDrawn();
-  reportOverlay();
-  log.info("the page joined its host", { operation: "page.host-joined", context: {} });
+  // THE CALLS EMACS QUEUED BEFORE THE PAGE CONNECTED run after its hello, so
+  // they land on the state its hello asked Emacs to replay.
+  const pending = win.__agentReplPagePending;
+  delete win.__agentReplPagePending;
+  runQueuedCalls(pending, endpoint);
+  log.info("the page joined Emacs", { operation: "page.host-joined", context: {} });
 
   return {
     dispose() {
       drawnWatch.disconnect();
-      overlayWatch.disconnect();
-      stopDismissKeys();
-      win.removeEventListener("message", onMessage);
-      doc.removeEventListener("pointerdown", onPointerDown, { capture: true });
+      if (win.agentReplPage === endpoint) delete win.agentReplPage;
       stopHighlightWords();
       doc.removeEventListener("selectionchange", reportSelection);
       win.removeEventListener("focus", reportSelection);

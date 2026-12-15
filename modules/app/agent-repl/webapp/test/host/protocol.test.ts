@@ -1,4 +1,4 @@
-// The host protocol's message readers: each answers a message of ours, or null.
+// The page protocol's message readers: each answers a message of ours, or null.
 // See src/host/protocol.ts.
 import { describe, expect, it } from "vitest";
 
@@ -20,7 +20,8 @@ describe("parseHostToPage", () => {
     ["quiet beginning", { channel: HOST_CHANNEL, kind: "quiet", quiet: true }],
     ["quiet ending", { channel: HOST_CHANNEL, kind: "quiet", quiet: false }],
     ["webhostPressed", { channel: HOST_CHANNEL, kind: "webhostPressed" }],
-    ["restyleGranted", { channel: HOST_CHANNEL, kind: "restyleGranted" }],
+    ["gateDock", { channel: HOST_CHANNEL, kind: "gateDock", pixels: 120 }],
+    ["sidebarOffset", { channel: HOST_CHANNEL, kind: "sidebarOffset", pixels: -24 }],
     ["logLevel opening a window", { channel: HOST_CHANNEL, kind: "logLevel", level: "debug", untilMs: 1_060_000 }],
     ["logLevel closing a window", { channel: HOST_CHANNEL, kind: "logLevel", level: "info", untilMs: null }],
     ["heldIngress with none", { channel: HOST_CHANNEL, kind: "heldIngress", entries: [] }],
@@ -64,7 +65,11 @@ describe("parseHostToPage", () => {
     ["presence with a downtime start that is not a number", { channel: HOST_CHANNEL, kind: "presence", shown: true, downtimeStartedAtMs: "then" }],
     ["presence with a non-finite downtime start", { channel: HOST_CHANNEL, kind: "presence", shown: true, downtimeStartedAtMs: NaN }],
     ["an inputBackground, which no host tells any more", { channel: HOST_CHANNEL, kind: "inputBackground", background: "#123456" }],
-    ["a gateDock, which no host tells any more", { channel: HOST_CHANNEL, kind: "gateDock", pixels: 120 }],
+    ["a gateDock with no pixels", { channel: HOST_CHANNEL, kind: "gateDock" }],
+    ["a sidebarOffset of a non-finite height", { channel: HOST_CHANNEL, kind: "sidebarOffset", pixels: NaN }],
+    ["a gateDock of no height", { channel: HOST_CHANNEL, kind: "gateDock", pixels: 0 }],
+    ["a gateDock of a non-finite height", { channel: HOST_CHANNEL, kind: "gateDock", pixels: Infinity }],
+    ["a restyleGranted, which nothing grants any more", { channel: HOST_CHANNEL, kind: "restyleGranted" }],
     ["a sidebarDock, which no host tells any more", { channel: HOST_CHANNEL, kind: "sidebarDock", docked: true }],
     ["a logLevel naming no level", { channel: HOST_CHANNEL, kind: "logLevel", level: "trace", untilMs: 1 }],
     ["a logLevel window with no end", { channel: HOST_CHANNEL, kind: "logLevel", level: "debug", untilMs: null }],
@@ -96,12 +101,6 @@ describe("parsePageToHost", () => {
     ["editing", { channel: HOST_CHANNEL, kind: "editing", editing: true }],
     ["responseHighlight holding words", { channel: HOST_CHANNEL, kind: "responseHighlight", words: "entropy" }],
     ["responseHighlight holding none", { channel: HOST_CHANNEL, kind: "responseHighlight", words: null }],
-    ["restyleTurn", { channel: HOST_CHANNEL, kind: "restyleTurn" }],
-    ["restyled", { channel: HOST_CHANNEL, kind: "restyled" }],
-    ["pressed", { channel: HOST_CHANNEL, kind: "pressed" }],
-    ["dismissKey", { channel: HOST_CHANNEL, kind: "dismissKey" }],
-    ["bubbleOverlay open", { channel: HOST_CHANNEL, kind: "bubbleOverlay", open: true }],
-    ["bubbleOverlay closed", { channel: HOST_CHANNEL, kind: "bubbleOverlay", open: false }],
   ])("reads a %s message", (_name, data) => {
     // Arrange / Act
     const message = parsePageToHost(data);
@@ -118,7 +117,10 @@ describe("parsePageToHost", () => {
     ["a responseHighlight of empty words", { channel: HOST_CHANNEL, kind: "responseHighlight", words: "" }],
     ["a responseHighlight with no words", { channel: HOST_CHANNEL, kind: "responseHighlight" }],
     ["an editing without a boolean", { channel: HOST_CHANNEL, kind: "editing", editing: 1 }],
-    ["a bubbleOverlay with no flag", { channel: HOST_CHANNEL, kind: "bubbleOverlay", open: "yes" }],
+    ["a restyleTurn, which no page asks any more", { channel: HOST_CHANNEL, kind: "restyleTurn" }],
+    ["a pressed, which no page reports any more", { channel: HOST_CHANNEL, kind: "pressed" }],
+    ["a dismissKey, which no page reports any more", { channel: HOST_CHANNEL, kind: "dismissKey" }],
+    ["a bubbleOverlay, which no page reports any more", { channel: HOST_CHANNEL, kind: "bubbleOverlay", open: true }],
     ["a gateBand, which no page reports any more", { channel: HOST_CHANNEL, kind: "gateBand", pixels: 120 }],
   ])("refuses %s", (_name, data) => {
     // Arrange / Act

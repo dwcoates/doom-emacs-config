@@ -1,11 +1,11 @@
 /**
- * The webhost's own services: what the host draws over its pages from its own
- * daemon connection.
+ * The webhost chrome view's own services: what it draws, where a workspace has
+ * no page loaded, from its own daemon connection (host/host.ts): the shown
+ * workspace's cold gate (gate.ts), in the composer's slot, and a held-back
+ * page's load button (load-button.ts).
  *
  * THE SIDEBAR IS NOT HERE. It runs in a web view of its own, in a window that
- * runs the frame's whole height (sidebar-page.ts), so the host draws only what
- * belongs over the pages: the shown workspace's cold gate (gate.ts), in the
- * composer's slot, and a held-back page's load button (load-button.ts).
+ * runs the frame's whole height (sidebar-page.ts).
  *
  * SO THE HOST STILL TALKS TO THE DAEMON (document.ts): the gate's answers go
  * through its context, and it watches the roster for the gates it draws. Its
@@ -79,8 +79,8 @@ export function watchColdGates(
 /**
  * Start the webhost's services for HOST, served from WIN's origin, on RUNTIME's connection.
  *
- * Services that cannot start leave the pages working: the failure is filed
- * in the webhost's failure sink, never thrown past the webhost.
+ * Services that cannot start are filed in the webhost's failure sink, never
+ * thrown past the chrome view.
  * Answers the stop.
  */
 export function startWebhostServices(
@@ -106,9 +106,6 @@ export function startWebhostServices(
             doc,
             el: gateEl,
             ctx,
-            dismissOverlays: (id) => {
-              host.dismissOverlays(id);
-            },
           });
     const coldGates = gate === null ? null : (deps.watchColdGates ?? watchColdGates)(ctx, (gates) => gate.setGates(gates));
     const stopSlots = gate === null ? () => undefined : host.onGateSlot((id, pixels) => gate.setSlot(id, pixels));

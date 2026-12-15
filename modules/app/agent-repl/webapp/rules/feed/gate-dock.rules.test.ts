@@ -5,7 +5,7 @@
  * and sizes it, and the gate's background is the feed's own ground.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { DOCKED_ROW_CLASS, installGateDock, WEBHOST_GATE_CLASS, type GateDock } from "../../src/feed/gate-dock.js";
+import { DOCKED_ROW_CLASS, installGateDock, type GateDock } from "../../src/feed/gate-dock.js";
 import { bodiedFeed, gateRow, page, settle } from "../../test/feed/gate-dock-page.js";
 import { rulesOf } from "../stylesheet-text.js";
 
@@ -17,7 +17,6 @@ let installed: GateDock | null = null;
 afterEach(() => {
   installed?.dispose();
   installed = null;
-  document.documentElement.classList.remove(WEBHOST_GATE_CLASS);
 });
 
 describe("installGateDock on the feed's real shape", () => {
@@ -63,14 +62,14 @@ describe("installGateDock", () => {
     expect([rail.includes("grid-row: 1"), main.includes("grid-row: 1")]).toEqual([true, true]);
   });
 
-  it("takes no composer's slot, since a page on its own has none", () => {
+  it("takes at least the composer's slot Emacs told, and its card's own height with none told", () => {
     // Arrange
 
     // Act
     const rule = /#gate-dock\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
 
     // Assert
-    expect(rule).not.toMatch(/min-height|--gate-dock-height/);
+    expect(rule.includes("min-height: var(--gate-dock-height, auto);")).toBe(true);
   });
 
   it("sets no fixed or maximum height, so a taller gate grows the dock (owner request, 2026-10-29)", () => {

@@ -15,14 +15,15 @@
  * paint is at the saved zoom. The watch's push then rewrites that same inline
  * property, with every later change.
  *
- * THE PAGE ON SCREEN RESCALES AT ONCE; A HIDDEN PAGE IN ITS TURN. Every open
- * workspace's page hears the same push, and they share one main thread, so a
- * nudge that every page applied at once restyled every page in one frame and
- * the page on screen waited behind them (host/restyle-turn.ts). A page the
- * host shows applies the scale the moment it arrives; one it does not show
- * applies it in its restyle turn, or the moment it is shown, whichever is
- * first. A scale the page already shows is not applied again: the root feed
- * and every sub-feed watch push the same value.
+ * THE PAGE ON SCREEN RESCALES AT ONCE; A HIDDEN PAGE WHEN IT IS SHOWN. Every
+ * open workspace's page hears the same push. A page Emacs shows applies the
+ * scale the moment it arrives; one it does not show keeps the latest scale and
+ * applies it the moment it is shown, so a nudge restyles no page nobody sees.
+ * (Each page is a web view of its own, in a web content process of its own,
+ * so a hidden page's restyle no longer shares a main thread with the shown
+ * page's, and no page waits a turn behind the others.) A scale the page
+ * already shows is not applied again: the root feed and every sub-feed watch
+ * push the same value.
  *
  * A SCALE MOVES EVERY TREE'S DRAWN WIDTHS, so whatever drew to them is told
  * (`onFeedTextScaleApplied`) in the same task the scale lands, and redraws in
@@ -47,7 +48,6 @@
 import { createLogger } from "../log.js";
 import { perDocument } from "../per-document.js";
 import { pagePresence, type Presence } from "../presence.js";
-import { pageRestyleTurns, type RestyleTurns } from "../host/restyle-turn.js";
 import { createListeners } from "../listeners.js";
 
 const log = createLogger("webapp.feed.feed-text-scale");
@@ -61,11 +61,10 @@ export const FEED_TEXT_LIVE_ATTRIBUTE = "data-feed-text-live";
 /** The operation every scale this page lands is recorded under. */
 export const FEED_TEXT_SCALE_APPLIED = "feed.text-scale.applied";
 
-/** What a page's scale needs: its document, whether it is shown, its turns, and a clock. */
+/** What a page's scale needs: its document, whether it is shown, and a clock. */
 export interface FeedTextScaleEnv {
   readonly doc: Document;
   readonly presence: Pick<Presence, "shown" | "embedded" | "onChange">;
-  readonly turns: RestyleTurns;
   /** A monotonic clock in ms, for how long a landing took. */
   readonly now: () => number;
 }
@@ -104,7 +103,7 @@ export interface FeedTextScale {
 
 /** The page's scale over ENV. */
 export function createFeedTextScale(env: FeedTextScaleEnv): FeedTextScale {
-  const { doc, presence, turns, now } = env;
+  const { doc, presence, now } = env;
   const listeners = createListeners<[]>();
   const shownValue = (): string => doc.documentElement.style.getPropertyValue(FEED_TEXT_SCALE_PROPERTY);
   let pending: number | null = null;
@@ -114,20 +113,18 @@ export function createFeedTextScale(env: FeedTextScaleEnv): FeedTextScale {
   let live: LiveScale | null = null;
 
   /** Land SCALE now, and record how long the page took to take it. */
-  const land = (scale: number, when: "shown" | "turn" | "on-show"): void => {
+  const land = (scale: number, when: "shown" | "on-show"): void => {
     if (shownValue() === String(scale)) return;
     const started = now();
     doc.documentElement.style.setProperty(FEED_TEXT_SCALE_PROPERTY, String(scale));
     listeners.notify();
-    // The layout the scale costs, taken here so it is paid in this task (a
-    // hidden page's turn) rather than in a frame shared with other pages.
+    // The layout the scale costs, taken here so it is paid in this task and
+    // measured.
     void doc.documentElement.offsetHeight;
-    const context = { scale, when, restyle_ms: Math.round(now() - started) };
-    if (when === "turn") {
-      log.debug("a hidden page applied the feed text scale in its turn", { operation: FEED_TEXT_SCALE_APPLIED, context });
-    } else {
-      log.info("applied the feed text scale", { operation: FEED_TEXT_SCALE_APPLIED, context });
-    }
+    log.info("applied the feed text scale", {
+      operation: FEED_TEXT_SCALE_APPLIED,
+      context: { scale, when, restyle_ms: Math.round(now() - started) },
+    });
   };
 
   doc.documentElement.addEventListener("transitionend", (event) => {
@@ -232,14 +229,9 @@ export function createFeedTextScale(env: FeedTextScaleEnv): FeedTextScale {
         land(scale, "shown");
         return;
       }
-      if (pending === null && shownValue() === String(scale)) return;
-      pending = scale;
-      turns.request(() => {
-        if (pending === null) return;
-        const next = pending;
-        pending = null;
-        land(next, "turn");
-      });
+      // A HIDDEN PAGE KEEPS THE LATEST SCALE until it is shown; one it
+      // already shows needs nothing.
+      pending = shownValue() === String(scale) ? null : scale;
     },
     setRange(next) {
       if (!Number.isFinite(next.min) || !Number.isFinite(next.max) || next.min <= 0 || next.max < next.min) {
@@ -279,7 +271,7 @@ export function clampScale(scale: number, range: FeedTextScaleRange): number {
 /** The page's own scale: one per document, made on first use. */
 export const pageFeedTextScale = perDocument(
   (doc): FeedTextScale =>
-    createFeedTextScale({ doc, presence: pagePresence(), turns: pageRestyleTurns(doc), now: () => performance.now() }),
+    createFeedTextScale({ doc, presence: pagePresence(), now: () => performance.now() }),
 );
 
 /** Take SCALE, pushed by one of the page's feed watches. */

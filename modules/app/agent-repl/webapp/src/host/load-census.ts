@@ -37,7 +37,10 @@ import { pageSize, type PageSize } from "../page-size.js";
 import { CENSUS_EVERY_MS } from "../page-census.js";
 import { every, pageAfter, type After } from "../every.js";
 import { workerHeartbeat, type Heartbeat } from "./stall-heartbeat.js";
-import { FRAME_SHOWN_ATTRIBUTE, FRAME_WORKSPACE_ATTRIBUTE } from "./host.js";
+/** The attribute naming the workspace a host iframe held; no iframe wears it since each page is a web view of its own (host/protocol.ts). */
+const FRAME_WORKSPACE_ATTRIBUTE = "data-workspace-id";
+/** The attribute the shown host iframe wore. */
+const FRAME_SHOWN_ATTRIBUTE = "data-shown";
 import { pageMutationObserver, queryAll } from "../dom.js";
 
 const log = createLogger("webapp.host.load-census");

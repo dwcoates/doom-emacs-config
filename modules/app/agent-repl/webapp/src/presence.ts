@@ -2,13 +2,13 @@
  * presence — WHETHER ANYONE CAN SEE THIS PAGE, from both of the things that
  * decide it.
  *
- * A workspace page lives in an iframe of Emacs's one host web view
- * (host/protocol.ts). Two facts decide whether the reader can see it:
+ * A workspace page lives in a web view of its own in Emacs (host/protocol.ts).
+ * Two facts decide whether the reader can see it:
  *
- *   - the HOST shows it: only the page of the workspace the user stands in is
- *     shown; every other page is held, live, behind it. The host tells the page
- *     (embed.ts). A page NOT in a host (opened on its own, as tests and dev mode
- *     do) is shown by definition;
+ *   - EMACS shows it: only the page of the workspace the user stands in is
+ *     shown; every other page is held, live and attached to the frame, hidden.
+ *     Emacs tells the page (embed.ts). A page NOT in Emacs (opened on its own,
+ *     as tests and dev mode do) is shown by definition;
  *   - the DOCUMENT is visible: WebKit reports the whole web view hidden when
  *     Emacs is not on screen.
  *
@@ -16,12 +16,13 @@
  * state (quiet.ts) does not stand: with the lid closed nobody sees any page. Everything that used to read
  * `document.visibilityState` to decide whether a reader can see the page
  * (the rail's unseen hold, the auto-collapse on leaving, the rail's wall-clock
- * phase) reads this instead, because inside the host every page's document is
- * visible whenever the host is, shown or not.
+ * phase) reads this instead, because Emacs keeps every page's web view
+ * attached, so WebKit reports its document visible, shown or not.
  */
 import { createListeners } from "./listeners.js";
 import { perDocument } from "./per-document.js";
 import { pageQuiet, type Quiet } from "./quiet.js";
+import { emacsMessageHandler } from "./host/protocol.js";
 
 /** What changed when a listener is told. */
 export type PresenceCause = "visibility" | "host" | "quiet";
@@ -37,7 +38,7 @@ export interface Presence {
   shown(): boolean;
   /** Tell LISTENER on every change of either fact; answers the unsubscribe. */
   onChange(listener: PresenceListener): () => void;
-  /** Whether the page sits in the webhost (its iframe), rather than on its own. */
+  /** Whether the page sits in a web view of Emacs's own, rather than on its own. */
   readonly embedded: boolean;
   /**
    * When the user's switch that made the current show began (wall-clock Unix
@@ -74,8 +75,8 @@ export interface PresenceSource extends Presence {
 }
 
 /**
- * The presence of the page in DOC. EMBEDDED is whether the page sits in a host:
- * an embedded page is not shown until the host says it is. QUIET is the
+ * The presence of the page in DOC. EMBEDDED is whether the page sits in a web
+ * view of Emacs's own: an embedded page is not shown until Emacs says it is. QUIET is the
  * lid-closed quiet state, which no page is seen through; none is a page that
  * never quiets.
  */
@@ -130,9 +131,9 @@ const presenceOf = perDocument(
   (presence) => presence.dispose(),
 );
 
-/** Whether this page runs inside another page's iframe (the host's). */
+/** Whether this page runs in a web view of Emacs's own, which shows and hides it. */
 export function pageIsEmbedded(win: Window): boolean {
-  return win.parent !== win;
+  return emacsMessageHandler(win) !== undefined;
 }
 
 /** The presence of this page: one per page (per document), made on first use. */

@@ -33,8 +33,8 @@
  */
 import { readWebappBuild } from "./webapp-build.js";
 import { logBootTiming } from "./boot-timing.js";
-import { pageRestyleTurns } from "./host/restyle-turn.js";
-import { installPageGate } from "./feed/gate-dock.js";
+import { installGateDock, setGateDockSlot } from "./feed/gate-dock.js";
+import { pageSidebarOffset } from "./host/sidebar-offset.js";
 import { installAskTray } from "./feed/ask-tray.js";
 import "./styles.css";
 // The chat's serif (styles.css, `.chat-col`), bundled so every machine draws
@@ -171,7 +171,7 @@ export async function boot(): Promise<void> {
     // LOGGED rather than thrown past the reporter.
     const shell = shellElements(document);
 
-    // Joined before anything draws, so the host's first word (shown or not)
+    // Joined before anything draws, so Emacs's first word (shown or not)
     // reaches the page before the rail decides what it can skip.
     // The editor's own held-prompt ingress entries, which the held section
     // draws while this page cannot reach the daemon (held/section.ts).
@@ -189,7 +189,8 @@ export async function boot(): Promise<void> {
       editorNotices,
       focusLeft: pageFocusLeft(),
       webhostPresses: pageWebhostPresses(document),
-      restyleTurns: pageRestyleTurns(document),
+      gateSlot: (pixels) => setGateDockSlot(shell.gateDock, pixels),
+      sidebarOffset: pageSidebarOffset(document),
     });
 
     // The page's presence — hidden/shown, focused/blurred, resized, and the
@@ -375,10 +376,9 @@ export async function boot(): Promise<void> {
     }
 
     // A STANDING GATE DOCKS AT THE BOTTOM EDGE while Emacs hides the input
-    // window over it; both read the daemon's one cold-gate standing. IN THE
-    // WEBHOST the gate is the webhost's (host/gate.ts), drawn while this page
-    // may still be loading, so the page draws no standing gate at all.
-    installPageGate(document, pagePresence().embedded, shell.feed, shell.gateDock);
+    // window over it, in the slot Emacs tells (`gateDock`); both read the
+    // daemon's one cold-gate standing.
+    installGateDock(shell.feed, shell.gateDock);
     // AN OPEN QUESTION OR PERMISSION IS DRAWN BELOW THE HELD PROMPTS, the
     // scroll zone's last region.
     installAskTray(shell.feed, shell.askTray);
