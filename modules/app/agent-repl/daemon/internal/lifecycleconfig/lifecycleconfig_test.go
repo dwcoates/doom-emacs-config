@@ -53,6 +53,40 @@ func TestParseAcceptsAgentReplsConfig(t *testing.T) {
 	}
 }
 
+// TestUntested pins which local merges land with no test step: only one whose
+// tests state `untested`.
+func TestUntested(t *testing.T) {
+	tests := []struct {
+		name string
+		doc  string
+		want bool
+	}{
+		{name: "a local merge that runs no tests", doc: "pre_deploy:\n  local_merge:\n    tests:\n      untested: {}\n", want: true},
+		{name: "a local merge that runs agent-repl's suites", doc: agentRepl, want: false},
+		{name: "no local merge", doc: "pre_deploy: {}\n", want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			cfg, err := Parse("lifecycle.yaml", []byte(tt.doc))
+			if err != nil {
+				t.Fatalf("Parse = %v, want the config accepted", err)
+			}
+
+			// Act
+			got := Untested(cfg)
+
+			// Assert
+			if got != tt.want {
+				t.Errorf("Untested = %v, want %v", got, tt.want)
+			}
+			if got && TestScript(cfg) != "" {
+				t.Errorf("TestScript = %q, want none for an untested local merge", TestScript(cfg))
+			}
+		})
+	}
+}
+
 // TestParseAcceptsDeployChecks pins that deploy_checks turns the checks on by
 // its presence alone: the deprecated bound is neither required nor refused
 // (owner ruling, 2026-11-20).

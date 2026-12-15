@@ -177,6 +177,12 @@ func (t deployTarget) localMerge() *repoconfigv1.DeployLocalMerge {
 	return t.cfg.GetPreDeploy().GetLocalMerge()
 }
 
+// untested reports that the local merge lands its rebased branch with no
+// test step (repoconfig.v1.DeployTestsUntested).
+func (t deployTarget) untested() bool {
+	return lifecycleconfig.Untested(t.cfg)
+}
+
 // testScript is the local merge's test runner, relative to a checkout's root.
 // Only a run with a local merge tests, so a run without one asking for it is a
 // defect.

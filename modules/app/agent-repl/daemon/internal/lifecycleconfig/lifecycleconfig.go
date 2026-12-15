@@ -186,8 +186,9 @@ func check(cfg *repoconfigv1.LifecycleConfig) error {
 			if strings.TrimSpace(kind.AgentReplSuites.GetScriptPath()) == "" {
 				return errors.New("pre_deploy.local_merge.tests.agent_repl_suites.script_path is required")
 			}
+		case *repoconfigv1.DeployLocalMergeTests_Untested:
 		default:
-			return errors.New("pre_deploy.local_merge.tests names no test kind")
+			return errors.New("pre_deploy.local_merge.tests names no test kind: `agent_repl_suites: {script_path: ...}` or `untested: {}`")
 		}
 	}
 	for i, script := range cfg.GetQueueDrained() {
@@ -315,6 +316,12 @@ func ScriptArgv(repoRoot string, script *repoconfigv1.HookScript) []string {
 // agent's selected tests with. "" is a config that names none.
 func TestScript(cfg *repoconfigv1.LifecycleConfig) string {
 	return cfg.GetPreDeploy().GetLocalMerge().GetTests().GetAgentReplSuites().GetScriptPath()
+}
+
+// Untested reports whether the config's local merge lands its branch with no
+// test step (repoconfig.v1.DeployTestsUntested).
+func Untested(cfg *repoconfigv1.LifecycleConfig) bool {
+	return cfg.GetPreDeploy().GetLocalMerge().GetTests().GetUntested() != nil
 }
 
 // RunsFor reports whether a hook entry runs for a workspace or deploy whose

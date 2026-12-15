@@ -73,7 +73,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file repoconfig/v1/lifecycle_config.proto.
  */
 export const file_repoconfig_v1_lifecycle_config: GenFile = /*@__PURE__*/
-  fileDesc("CiRyZXBvY29uZmlnL3YxL2xpZmVjeWNsZV9jb25maWcucHJvdG8SDXJlcG9jb25maWcudjEiggYKD0xpZmVjeWNsZUNvbmZpZxI5CghjcmVhdGlvbhgGIAEoCzIiLnJlcG9jb25maWcudjEuTGlmZWN5Y2xlU3RhZ2VIb29rc0gAiAEBEjcKBmZpbmlzaBgHIAEoCzIiLnJlcG9jb25maWcudjEuTGlmZWN5Y2xlU3RhZ2VIb29rc0gBiAEBEjcKCnByZV9kZXBsb3kYASABKAsyIy5yZXBvY29uZmlnLnYxLkRlcGxveVByZURlcGxveVN0YWdlEjgKBmRlcGxveRgJIAEoCzIjLnJlcG9jb25maWcudjEuTGlmZWN5Y2xlRGVwbG95U3RhZ2VIAogBARI8Cgtwb3N0X2RlcGxveRgKIAEoCzIiLnJlcG9jb25maWcudjEuTGlmZWN5Y2xlU3RhZ2VIb29rc0gDiAEBEj4KCmNvbmN1cnJlbnQYBCABKAsyJS5yZXBvY29uZmlnLnYxLkRlcGxveUNvbmN1cnJlbnRTdGFnZXNIBIgBARIwCg1xdWV1ZV9kcmFpbmVkGAUgAygLMhkucmVwb2NvbmZpZy52MS5Ib29rU2NyaXB0EjcKDWRlcGxveV9jaGVja3MYDCABKAsyGy5yZXBvY29uZmlnLnYxLkRlcGxveUNoZWNrc0gFiAEBEj8KDXB1bGxfcmVxdWVzdHMYDSABKAsyIy5yZXBvY29uZmlnLnYxLlB1bGxSZXF1ZXN0Rm9sbG93aW5nSAaIAQESPwoRcHJvZHVjdGlvbl9jaGVja3MYDiABKAsyHy5yZXBvY29uZmlnLnYxLlByb2R1Y3Rpb25DaGVja3NIB4gBAUILCglfY3JlYXRpb25CCQoHX2ZpbmlzaEIJCgdfZGVwbG95Qg4KDF9wb3N0X2RlcGxveUINCgtfY29uY3VycmVudEIQCg5fZGVwbG95X2NoZWNrc0IQCg5fcHVsbF9yZXF1ZXN0c0IUChJfcHJvZHVjdGlvbl9jaGVja3NKBAgCEANKBAgDEARKBAgLEAxSD2RlcGxveV9tZWRpYXRvciIrChRQdWxsUmVxdWVzdEZvbGxvd2luZxITCgtnYXRlX2NoZWNrcxgBIAMoCSJuCgxEZXBsb3lDaGVja3MSJgoecmVtZWRpYXRpb25zX2JlZm9yZV9lc2NhbGF0aW9uGAEgASgNEiwKBWFnZW50GAIgASgLMhgucmVwb2NvbmZpZy52MS5MZWFkQWdlbnRIAIgBAUIICgZfYWdlbnQiSgoQUHJvZHVjdGlvbkNoZWNrcxIsCgVhZ2VudBgBIAEoCzIYLnJlcG9jb25maWcudjEuTGVhZEFnZW50SACIAQFCCAoGX2FnZW50ImwKCUxlYWRBZ2VudBISCgVtb2RlbBgBIAEoCUgAiAEBEjYKBmVmZm9ydBgCIAEoDjIhLmNvbnZlcnNhdGlvbi52MS5BZ2VudEVmZm9ydExldmVsSAGIAQFCCAoGX21vZGVsQgkKB19lZmZvcnQitQEKE0xpZmVjeWNsZVN0YWdlSG9va3MSOAoJZW1vamlfYWNrGAEgASgLMiAucmVwb2NvbmZpZy52MS5MaWZlY3ljbGVIb29rTGlzdEgAiAEBEkAKEXVzZXJfb3Jfd29ya3NwYWNlGAIgASgLMiAucmVwb2NvbmZpZy52MS5MaWZlY3ljbGVIb29rTGlzdEgBiAEBQgwKCl9lbW9qaV9hY2tCFAoSX3VzZXJfb3Jfd29ya3NwYWNlIjwKEUxpZmVjeWNsZUhvb2tMaXN0EicKBWhvb2tzGAEgAygLMhgucmVwb2NvbmZpZy52MS5Ib29rRW50cnkipgEKFExpZmVjeWNsZURlcGxveVN0YWdlEjAKCWVtb2ppX2FjaxgBIAEoCzIYLnJlcG9jb25maWcudjEuSG9va0VudHJ5SACIAQESOAoRdXNlcl9vcl93b3Jrc3BhY2UYAiABKAsyGC5yZXBvY29uZmlnLnYxLkhvb2tFbnRyeUgBiAEBQgwKCl9lbW9qaV9hY2tCFAoSX3VzZXJfb3Jfd29ya3NwYWNlIo4CChREZXBsb3lQcmVEZXBsb3lTdGFnZRI4CgllbW9qaV9hY2sYAyABKAsyIC5yZXBvY29uZmlnLnYxLkxpZmVjeWNsZUhvb2tMaXN0SACIAQESQAoRdXNlcl9vcl93b3Jrc3BhY2UYBCABKAsyIC5yZXBvY29uZmlnLnYxLkxpZmVjeWNsZUhvb2tMaXN0SAGIAQESOQoLbG9jYWxfbWVyZ2UYAiABKAsyHy5yZXBvY29uZmlnLnYxLkRlcGxveUxvY2FsTWVyZ2VIAogBAUIMCgpfZW1vamlfYWNrQhQKEl91c2VyX29yX3dvcmtzcGFjZUIOCgxfbG9jYWxfbWVyZ2VKBAgBEAJSBWhvb2tzIroBChZEZXBsb3lDb25jdXJyZW50U3RhZ2VzEk0KEnRocm91Z2hfcHJlX2RlcGxveRgBIAEoCzIvLnJlcG9jb25maWcudjEuRGVwbG95Q29uY3VycmVudFRocm91Z2hQcmVEZXBsb3lIABJGCg50aHJvdWdoX2RlcGxveRgCIAEoCzIsLnJlcG9jb25maWcudjEuRGVwbG95Q29uY3VycmVudFRocm91Z2hEZXBsb3lIAEIJCgd0aHJvdWdoIiIKIERlcGxveUNvbmN1cnJlbnRUaHJvdWdoUHJlRGVwbG95Ih8KHURlcGxveUNvbmN1cnJlbnRUaHJvdWdoRGVwbG95IpIBChBEZXBsb3lMb2NhbE1lcmdlEjMKBXRlc3RzGAEgASgLMiQucmVwb2NvbmZpZy52MS5EZXBsb3lMb2NhbE1lcmdlVGVzdHMSOQoLdmVyc2lvbl90YWcYAiABKAsyHy5yZXBvY29uZmlnLnYxLkRlcGxveVZlcnNpb25UYWdIAIgBAUIOCgxfdmVyc2lvbl90YWciZwoVRGVwbG95TG9jYWxNZXJnZVRlc3RzEkYKEWFnZW50X3JlcGxfc3VpdGVzGAEgASgLMikucmVwb2NvbmZpZy52MS5EZXBsb3lUZXN0c0FnZW50UmVwbFN1aXRlc0gAQgYKBGtpbmQiMQoaRGVwbG95VGVzdHNBZ2VudFJlcGxTdWl0ZXMSEwoLc2NyaXB0X3BhdGgYASABKAkiEgoQRGVwbG95VmVyc2lvblRhZyJcCglIb29rRW50cnkSIQoEaG9vaxgBIAEoCzITLnJlcG9jb25maWcudjEuSG9vaxIsCghydW5zX2ZvchgCIAEoCzIaLnJlcG9jb25maWcudjEuSG9va1J1bnNGb3IilwEKBEhvb2sSKwoGc2NyaXB0GAEgASgLMhkucmVwb2NvbmZpZy52MS5Ib29rU2NyaXB0SAASKwoGcHJvbXB0GAIgASgLMhkucmVwb2NvbmZpZy52MS5Ib29rUHJvbXB0SAASLQoHYnVpbHRpbhgDIAEoCzIaLnJlcG9jb25maWcudjEuSG9va0J1aWx0SW5IAEIGCgRob29rIjMKCkhvb2tTY3JpcHQSDAoEcGF0aBgBIAEoCRIXCg90aW1lb3V0X3NlY29uZHMYAiABKA0iGgoKSG9va1Byb21wdBIMCgR0ZXh0GAEgASgJIg0KC0hvb2tCdWlsdEluIoEBCgtIb29rUnVuc0ZvchIuCgRtYWluGAEgASgLMh4ucmVwb2NvbmZpZy52MS5Ib29rUnVuc0Zvck1haW5IABI5CgphbnlfdGFyZ2V0GAIgASgLMiMucmVwb2NvbmZpZy52MS5Ib29rUnVuc0ZvckFueVRhcmdldEgAQgcKBXNjb3BlIhEKD0hvb2tSdW5zRm9yTWFpbiIWChRIb29rUnVuc0ZvckFueVRhcmdldEIsWiphZ2VudHJlcGwvcHJvdG8vcmVwb2NvbmZpZy92MTtyZXBvY29uZmlndjFiBnByb3RvMw", [file_conversation_v1_api]);
+  fileDesc("CiRyZXBvY29uZmlnL3YxL2xpZmVjeWNsZV9jb25maWcucHJvdG8SDXJlcG9jb25maWcudjEiggYKD0xpZmVjeWNsZUNvbmZpZxI5CghjcmVhdGlvbhgGIAEoCzIiLnJlcG9jb25maWcudjEuTGlmZWN5Y2xlU3RhZ2VIb29rc0gAiAEBEjcKBmZpbmlzaBgHIAEoCzIiLnJlcG9jb25maWcudjEuTGlmZWN5Y2xlU3RhZ2VIb29rc0gBiAEBEjcKCnByZV9kZXBsb3kYASABKAsyIy5yZXBvY29uZmlnLnYxLkRlcGxveVByZURlcGxveVN0YWdlEjgKBmRlcGxveRgJIAEoCzIjLnJlcG9jb25maWcudjEuTGlmZWN5Y2xlRGVwbG95U3RhZ2VIAogBARI8Cgtwb3N0X2RlcGxveRgKIAEoCzIiLnJlcG9jb25maWcudjEuTGlmZWN5Y2xlU3RhZ2VIb29rc0gDiAEBEj4KCmNvbmN1cnJlbnQYBCABKAsyJS5yZXBvY29uZmlnLnYxLkRlcGxveUNvbmN1cnJlbnRTdGFnZXNIBIgBARIwCg1xdWV1ZV9kcmFpbmVkGAUgAygLMhkucmVwb2NvbmZpZy52MS5Ib29rU2NyaXB0EjcKDWRlcGxveV9jaGVja3MYDCABKAsyGy5yZXBvY29uZmlnLnYxLkRlcGxveUNoZWNrc0gFiAEBEj8KDXB1bGxfcmVxdWVzdHMYDSABKAsyIy5yZXBvY29uZmlnLnYxLlB1bGxSZXF1ZXN0Rm9sbG93aW5nSAaIAQESPwoRcHJvZHVjdGlvbl9jaGVja3MYDiABKAsyHy5yZXBvY29uZmlnLnYxLlByb2R1Y3Rpb25DaGVja3NIB4gBAUILCglfY3JlYXRpb25CCQoHX2ZpbmlzaEIJCgdfZGVwbG95Qg4KDF9wb3N0X2RlcGxveUINCgtfY29uY3VycmVudEIQCg5fZGVwbG95X2NoZWNrc0IQCg5fcHVsbF9yZXF1ZXN0c0IUChJfcHJvZHVjdGlvbl9jaGVja3NKBAgCEANKBAgDEARKBAgLEAxSD2RlcGxveV9tZWRpYXRvciIrChRQdWxsUmVxdWVzdEZvbGxvd2luZxITCgtnYXRlX2NoZWNrcxgBIAMoCSJuCgxEZXBsb3lDaGVja3MSJgoecmVtZWRpYXRpb25zX2JlZm9yZV9lc2NhbGF0aW9uGAEgASgNEiwKBWFnZW50GAIgASgLMhgucmVwb2NvbmZpZy52MS5MZWFkQWdlbnRIAIgBAUIICgZfYWdlbnQiSgoQUHJvZHVjdGlvbkNoZWNrcxIsCgVhZ2VudBgBIAEoCzIYLnJlcG9jb25maWcudjEuTGVhZEFnZW50SACIAQFCCAoGX2FnZW50ImwKCUxlYWRBZ2VudBISCgVtb2RlbBgBIAEoCUgAiAEBEjYKBmVmZm9ydBgCIAEoDjIhLmNvbnZlcnNhdGlvbi52MS5BZ2VudEVmZm9ydExldmVsSAGIAQFCCAoGX21vZGVsQgkKB19lZmZvcnQitQEKE0xpZmVjeWNsZVN0YWdlSG9va3MSOAoJZW1vamlfYWNrGAEgASgLMiAucmVwb2NvbmZpZy52MS5MaWZlY3ljbGVIb29rTGlzdEgAiAEBEkAKEXVzZXJfb3Jfd29ya3NwYWNlGAIgASgLMiAucmVwb2NvbmZpZy52MS5MaWZlY3ljbGVIb29rTGlzdEgBiAEBQgwKCl9lbW9qaV9hY2tCFAoSX3VzZXJfb3Jfd29ya3NwYWNlIjwKEUxpZmVjeWNsZUhvb2tMaXN0EicKBWhvb2tzGAEgAygLMhgucmVwb2NvbmZpZy52MS5Ib29rRW50cnkipgEKFExpZmVjeWNsZURlcGxveVN0YWdlEjAKCWVtb2ppX2FjaxgBIAEoCzIYLnJlcG9jb25maWcudjEuSG9va0VudHJ5SACIAQESOAoRdXNlcl9vcl93b3Jrc3BhY2UYAiABKAsyGC5yZXBvY29uZmlnLnYxLkhvb2tFbnRyeUgBiAEBQgwKCl9lbW9qaV9hY2tCFAoSX3VzZXJfb3Jfd29ya3NwYWNlIo4CChREZXBsb3lQcmVEZXBsb3lTdGFnZRI4CgllbW9qaV9hY2sYAyABKAsyIC5yZXBvY29uZmlnLnYxLkxpZmVjeWNsZUhvb2tMaXN0SACIAQESQAoRdXNlcl9vcl93b3Jrc3BhY2UYBCABKAsyIC5yZXBvY29uZmlnLnYxLkxpZmVjeWNsZUhvb2tMaXN0SAGIAQESOQoLbG9jYWxfbWVyZ2UYAiABKAsyHy5yZXBvY29uZmlnLnYxLkRlcGxveUxvY2FsTWVyZ2VIAogBAUIMCgpfZW1vamlfYWNrQhQKEl91c2VyX29yX3dvcmtzcGFjZUIOCgxfbG9jYWxfbWVyZ2VKBAgBEAJSBWhvb2tzIroBChZEZXBsb3lDb25jdXJyZW50U3RhZ2VzEk0KEnRocm91Z2hfcHJlX2RlcGxveRgBIAEoCzIvLnJlcG9jb25maWcudjEuRGVwbG95Q29uY3VycmVudFRocm91Z2hQcmVEZXBsb3lIABJGCg50aHJvdWdoX2RlcGxveRgCIAEoCzIsLnJlcG9jb25maWcudjEuRGVwbG95Q29uY3VycmVudFRocm91Z2hEZXBsb3lIAEIJCgd0aHJvdWdoIiIKIERlcGxveUNvbmN1cnJlbnRUaHJvdWdoUHJlRGVwbG95Ih8KHURlcGxveUNvbmN1cnJlbnRUaHJvdWdoRGVwbG95IpIBChBEZXBsb3lMb2NhbE1lcmdlEjMKBXRlc3RzGAEgASgLMiQucmVwb2NvbmZpZy52MS5EZXBsb3lMb2NhbE1lcmdlVGVzdHMSOQoLdmVyc2lvbl90YWcYAiABKAsyHy5yZXBvY29uZmlnLnYxLkRlcGxveVZlcnNpb25UYWdIAIgBAUIOCgxfdmVyc2lvbl90YWcinwEKFURlcGxveUxvY2FsTWVyZ2VUZXN0cxJGChFhZ2VudF9yZXBsX3N1aXRlcxgBIAEoCzIpLnJlcG9jb25maWcudjEuRGVwbG95VGVzdHNBZ2VudFJlcGxTdWl0ZXNIABI2Cgh1bnRlc3RlZBgCIAEoCzIiLnJlcG9jb25maWcudjEuRGVwbG95VGVzdHNVbnRlc3RlZEgAQgYKBGtpbmQiMQoaRGVwbG95VGVzdHNBZ2VudFJlcGxTdWl0ZXMSEwoLc2NyaXB0X3BhdGgYASABKAkiFQoTRGVwbG95VGVzdHNVbnRlc3RlZCISChBEZXBsb3lWZXJzaW9uVGFnIlwKCUhvb2tFbnRyeRIhCgRob29rGAEgASgLMhMucmVwb2NvbmZpZy52MS5Ib29rEiwKCHJ1bnNfZm9yGAIgASgLMhoucmVwb2NvbmZpZy52MS5Ib29rUnVuc0ZvciKXAQoESG9vaxIrCgZzY3JpcHQYASABKAsyGS5yZXBvY29uZmlnLnYxLkhvb2tTY3JpcHRIABIrCgZwcm9tcHQYAiABKAsyGS5yZXBvY29uZmlnLnYxLkhvb2tQcm9tcHRIABItCgdidWlsdGluGAMgASgLMhoucmVwb2NvbmZpZy52MS5Ib29rQnVpbHRJbkgAQgYKBGhvb2siMwoKSG9va1NjcmlwdBIMCgRwYXRoGAEgASgJEhcKD3RpbWVvdXRfc2Vjb25kcxgCIAEoDSIaCgpIb29rUHJvbXB0EgwKBHRleHQYASABKAkiDQoLSG9va0J1aWx0SW4igQEKC0hvb2tSdW5zRm9yEi4KBG1haW4YASABKAsyHi5yZXBvY29uZmlnLnYxLkhvb2tSdW5zRm9yTWFpbkgAEjkKCmFueV90YXJnZXQYAiABKAsyIy5yZXBvY29uZmlnLnYxLkhvb2tSdW5zRm9yQW55VGFyZ2V0SABCBwoFc2NvcGUiEQoPSG9va1J1bnNGb3JNYWluIhYKFEhvb2tSdW5zRm9yQW55VGFyZ2V0QixaKmFnZW50cmVwbC9wcm90by9yZXBvY29uZmlnL3YxO3JlcG9jb25maWd2MWIGcHJvdG8z", [file_conversation_v1_api]);
 
 /**
  * A repository's lifecycle: the whole of `.agent-repl/lifecycle.yaml`.
@@ -582,7 +582,8 @@ export const DeployConcurrentThroughDeploySchema: GenMessage<DeployConcurrentThr
 export type DeployLocalMerge = Message<"repoconfig.v1.DeployLocalMerge"> & {
   /**
    * How the rebased branch is tested before it lands. REQUIRED: a local merge
-   * always tests.
+   * always states its test step, and a repository with no test runner the
+   * daemon drives says so with `untested`.
    *
    * @generated from field: repoconfig.v1.DeployLocalMergeTests tests = 1;
    */
@@ -628,6 +629,15 @@ export type DeployLocalMergeTests = Message<"repoconfig.v1.DeployLocalMergeTests
      */
     value: DeployTestsAgentReplSuites;
     case: "agentReplSuites";
+  } | {
+    /**
+     * No test step: the rebased branch lands untested, with no gate, no
+     * fixing attempts and no handover check.
+     *
+     * @generated from field: repoconfig.v1.DeployTestsUntested untested = 2;
+     */
+    value: DeployTestsUntested;
+    case: "untested";
   } | { case: undefined; value?: undefined };
 };
 
@@ -665,6 +675,22 @@ export const DeployTestsAgentReplSuitesSchema: GenMessage<DeployTestsAgentReplSu
   messageDesc(file_repoconfig_v1_lifecycle_config, 14);
 
 /**
+ * The local merge runs no tests. DELIBERATELY EMPTY: the arm is the
+ * decision, so a config states it rather than leaving `tests` empty.
+ *
+ * @generated from message repoconfig.v1.DeployTestsUntested
+ */
+export type DeployTestsUntested = Message<"repoconfig.v1.DeployTestsUntested"> & {
+};
+
+/**
+ * Describes the message repoconfig.v1.DeployTestsUntested.
+ * Use `create(DeployTestsUntestedSchema)` to create a new message.
+ */
+export const DeployTestsUntestedSchema: GenMessage<DeployTestsUntested> = /*@__PURE__*/
+  messageDesc(file_repoconfig_v1_lifecycle_config, 15);
+
+/**
  * The repository versions its landings. No fields: which increment a landing
  * carries is the request's to state.
  *
@@ -678,7 +704,7 @@ export type DeployVersionTag = Message<"repoconfig.v1.DeployVersionTag"> & {
  * Use `create(DeployVersionTagSchema)` to create a new message.
  */
 export const DeployVersionTagSchema: GenMessage<DeployVersionTag> = /*@__PURE__*/
-  messageDesc(file_repoconfig_v1_lifecycle_config, 15);
+  messageDesc(file_repoconfig_v1_lifecycle_config, 16);
 
 /**
  * One hook of a stage, and which workspaces of its kind it runs for.
@@ -708,7 +734,7 @@ export type HookEntry = Message<"repoconfig.v1.HookEntry"> & {
  * Use `create(HookEntrySchema)` to create a new message.
  */
 export const HookEntrySchema: GenMessage<HookEntry> = /*@__PURE__*/
-  messageDesc(file_repoconfig_v1_lifecycle_config, 16);
+  messageDesc(file_repoconfig_v1_lifecycle_config, 17);
 
 /**
  * A hook: a script the daemon runs, a prompt it sends to the workspace the
@@ -763,7 +789,7 @@ export type Hook = Message<"repoconfig.v1.Hook"> & {
  * Use `create(HookSchema)` to create a new message.
  */
 export const HookSchema: GenMessage<Hook> = /*@__PURE__*/
-  messageDesc(file_repoconfig_v1_lifecycle_config, 17);
+  messageDesc(file_repoconfig_v1_lifecycle_config, 18);
 
 /**
  * A script hook. The daemon runs it with bash, with the repository's MAIN
@@ -812,7 +838,7 @@ export type HookScript = Message<"repoconfig.v1.HookScript"> & {
  * Use `create(HookScriptSchema)` to create a new message.
  */
 export const HookScriptSchema: GenMessage<HookScript> = /*@__PURE__*/
-  messageDesc(file_repoconfig_v1_lifecycle_config, 18);
+  messageDesc(file_repoconfig_v1_lifecycle_config, 19);
 
 /**
  * A prompt hook. In the creation stage its text is appended to the initial
@@ -842,7 +868,7 @@ export type HookPrompt = Message<"repoconfig.v1.HookPrompt"> & {
  * Use `create(HookPromptSchema)` to create a new message.
  */
 export const HookPromptSchema: GenMessage<HookPrompt> = /*@__PURE__*/
-  messageDesc(file_repoconfig_v1_lifecycle_config, 19);
+  messageDesc(file_repoconfig_v1_lifecycle_config, 20);
 
 /**
  * The stage's built-in emoji-ack default, run where this hook stands.
@@ -858,7 +884,7 @@ export type HookBuiltIn = Message<"repoconfig.v1.HookBuiltIn"> & {
  * Use `create(HookBuiltInSchema)` to create a new message.
  */
 export const HookBuiltInSchema: GenMessage<HookBuiltIn> = /*@__PURE__*/
-  messageDesc(file_repoconfig_v1_lifecycle_config, 20);
+  messageDesc(file_repoconfig_v1_lifecycle_config, 21);
 
 /**
  * Which landing targets a hook runs for. THE ARM IS THE SCOPE.
@@ -897,7 +923,7 @@ export type HookRunsFor = Message<"repoconfig.v1.HookRunsFor"> & {
  * Use `create(HookRunsForSchema)` to create a new message.
  */
 export const HookRunsForSchema: GenMessage<HookRunsFor> = /*@__PURE__*/
-  messageDesc(file_repoconfig_v1_lifecycle_config, 21);
+  messageDesc(file_repoconfig_v1_lifecycle_config, 22);
 
 /**
  * The hook runs only for the repository's main branch. DELIBERATELY EMPTY:
@@ -913,7 +939,7 @@ export type HookRunsForMain = Message<"repoconfig.v1.HookRunsForMain"> & {
  * Use `create(HookRunsForMainSchema)` to create a new message.
  */
 export const HookRunsForMainSchema: GenMessage<HookRunsForMain> = /*@__PURE__*/
-  messageDesc(file_repoconfig_v1_lifecycle_config, 22);
+  messageDesc(file_repoconfig_v1_lifecycle_config, 23);
 
 /**
  * The hook runs whatever the target. DELIBERATELY EMPTY: the arm is the scope.
@@ -928,5 +954,5 @@ export type HookRunsForAnyTarget = Message<"repoconfig.v1.HookRunsForAnyTarget">
  * Use `create(HookRunsForAnyTargetSchema)` to create a new message.
  */
 export const HookRunsForAnyTargetSchema: GenMessage<HookRunsForAnyTarget> = /*@__PURE__*/
-  messageDesc(file_repoconfig_v1_lifecycle_config, 23);
+  messageDesc(file_repoconfig_v1_lifecycle_config, 24);
 

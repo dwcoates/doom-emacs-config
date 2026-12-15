@@ -935,7 +935,8 @@ func (*DeployConcurrentThroughDeploy) Descriptor() ([]byte, []int) {
 type DeployLocalMerge struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// How the rebased branch is tested before it lands. REQUIRED: a local merge
-	// always tests.
+	// always states its test step, and a repository with no test runner the
+	// daemon drives says so with `untested`.
 	Tests *DeployLocalMergeTests `protobuf:"bytes,1,opt,name=tests,proto3" json:"tests,omitempty"`
 	// Present when the repository versions its landings: a landing in the
 	// repository's MAIN worktree carries a `minor` or `patch` increment, which an
@@ -1001,6 +1002,7 @@ type DeployLocalMergeTests struct {
 	// Types that are valid to be assigned to Kind:
 	//
 	//	*DeployLocalMergeTests_AgentReplSuites
+	//	*DeployLocalMergeTests_Untested
 	Kind          isDeployLocalMergeTests_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1052,6 +1054,15 @@ func (x *DeployLocalMergeTests) GetAgentReplSuites() *DeployTestsAgentReplSuites
 	return nil
 }
 
+func (x *DeployLocalMergeTests) GetUntested() *DeployTestsUntested {
+	if x != nil {
+		if x, ok := x.Kind.(*DeployLocalMergeTests_Untested); ok {
+			return x.Untested
+		}
+	}
+	return nil
+}
+
 type isDeployLocalMergeTests_Kind interface {
 	isDeployLocalMergeTests_Kind()
 }
@@ -1061,7 +1072,15 @@ type DeployLocalMergeTests_AgentReplSuites struct {
 	AgentReplSuites *DeployTestsAgentReplSuites `protobuf:"bytes,1,opt,name=agent_repl_suites,json=agentReplSuites,proto3,oneof"`
 }
 
+type DeployLocalMergeTests_Untested struct {
+	// No test step: the rebased branch lands untested, with no gate, no
+	// fixing attempts and no handover check.
+	Untested *DeployTestsUntested `protobuf:"bytes,2,opt,name=untested,proto3,oneof"`
+}
+
 func (*DeployLocalMergeTests_AgentReplSuites) isDeployLocalMergeTests_Kind() {}
+
+func (*DeployLocalMergeTests_Untested) isDeployLocalMergeTests_Kind() {}
 
 // agent-repl's test runner: the suites a change touches are selected from the
 // changed paths, run through the named script, read off its pass and skip
@@ -1114,6 +1133,44 @@ func (x *DeployTestsAgentReplSuites) GetScriptPath() string {
 	return ""
 }
 
+// The local merge runs no tests. DELIBERATELY EMPTY: the arm is the
+// decision, so a config states it rather than leaving `tests` empty.
+type DeployTestsUntested struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeployTestsUntested) Reset() {
+	*x = DeployTestsUntested{}
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeployTestsUntested) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeployTestsUntested) ProtoMessage() {}
+
+func (x *DeployTestsUntested) ProtoReflect() protoreflect.Message {
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeployTestsUntested.ProtoReflect.Descriptor instead.
+func (*DeployTestsUntested) Descriptor() ([]byte, []int) {
+	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{15}
+}
+
 // The repository versions its landings. No fields: which increment a landing
 // carries is the request's to state.
 type DeployVersionTag struct {
@@ -1124,7 +1181,7 @@ type DeployVersionTag struct {
 
 func (x *DeployVersionTag) Reset() {
 	*x = DeployVersionTag{}
-	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[15]
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1136,7 +1193,7 @@ func (x *DeployVersionTag) String() string {
 func (*DeployVersionTag) ProtoMessage() {}
 
 func (x *DeployVersionTag) ProtoReflect() protoreflect.Message {
-	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[15]
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1149,7 +1206,7 @@ func (x *DeployVersionTag) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeployVersionTag.ProtoReflect.Descriptor instead.
 func (*DeployVersionTag) Descriptor() ([]byte, []int) {
-	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{15}
+	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{16}
 }
 
 // One hook of a stage, and which workspaces of its kind it runs for.
@@ -1167,7 +1224,7 @@ type HookEntry struct {
 
 func (x *HookEntry) Reset() {
 	*x = HookEntry{}
-	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[16]
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1179,7 +1236,7 @@ func (x *HookEntry) String() string {
 func (*HookEntry) ProtoMessage() {}
 
 func (x *HookEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[16]
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1192,7 +1249,7 @@ func (x *HookEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HookEntry.ProtoReflect.Descriptor instead.
 func (*HookEntry) Descriptor() ([]byte, []int) {
-	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{16}
+	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *HookEntry) GetHook() *Hook {
@@ -1231,7 +1288,7 @@ type Hook struct {
 
 func (x *Hook) Reset() {
 	*x = Hook{}
-	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[17]
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1243,7 +1300,7 @@ func (x *Hook) String() string {
 func (*Hook) ProtoMessage() {}
 
 func (x *Hook) ProtoReflect() protoreflect.Message {
-	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[17]
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1256,7 +1313,7 @@ func (x *Hook) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Hook.ProtoReflect.Descriptor instead.
 func (*Hook) Descriptor() ([]byte, []int) {
-	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{17}
+	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Hook) GetHook() isHook_Hook {
@@ -1357,7 +1414,7 @@ type HookScript struct {
 
 func (x *HookScript) Reset() {
 	*x = HookScript{}
-	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[18]
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1369,7 +1426,7 @@ func (x *HookScript) String() string {
 func (*HookScript) ProtoMessage() {}
 
 func (x *HookScript) ProtoReflect() protoreflect.Message {
-	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[18]
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1382,7 +1439,7 @@ func (x *HookScript) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HookScript.ProtoReflect.Descriptor instead.
 func (*HookScript) Descriptor() ([]byte, []int) {
-	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{18}
+	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *HookScript) GetPath() string {
@@ -1419,7 +1476,7 @@ type HookPrompt struct {
 
 func (x *HookPrompt) Reset() {
 	*x = HookPrompt{}
-	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[19]
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1431,7 +1488,7 @@ func (x *HookPrompt) String() string {
 func (*HookPrompt) ProtoMessage() {}
 
 func (x *HookPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[19]
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1444,7 +1501,7 @@ func (x *HookPrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HookPrompt.ProtoReflect.Descriptor instead.
 func (*HookPrompt) Descriptor() ([]byte, []int) {
-	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{19}
+	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *HookPrompt) GetText() string {
@@ -1464,7 +1521,7 @@ type HookBuiltIn struct {
 
 func (x *HookBuiltIn) Reset() {
 	*x = HookBuiltIn{}
-	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[20]
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1476,7 +1533,7 @@ func (x *HookBuiltIn) String() string {
 func (*HookBuiltIn) ProtoMessage() {}
 
 func (x *HookBuiltIn) ProtoReflect() protoreflect.Message {
-	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[20]
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1489,7 +1546,7 @@ func (x *HookBuiltIn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HookBuiltIn.ProtoReflect.Descriptor instead.
 func (*HookBuiltIn) Descriptor() ([]byte, []int) {
-	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{20}
+	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{21}
 }
 
 // Which landing targets a hook runs for. THE ARM IS THE SCOPE.
@@ -1508,7 +1565,7 @@ type HookRunsFor struct {
 
 func (x *HookRunsFor) Reset() {
 	*x = HookRunsFor{}
-	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[21]
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1520,7 +1577,7 @@ func (x *HookRunsFor) String() string {
 func (*HookRunsFor) ProtoMessage() {}
 
 func (x *HookRunsFor) ProtoReflect() protoreflect.Message {
-	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[21]
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1533,7 +1590,7 @@ func (x *HookRunsFor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HookRunsFor.ProtoReflect.Descriptor instead.
 func (*HookRunsFor) Descriptor() ([]byte, []int) {
-	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{21}
+	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *HookRunsFor) GetScope() isHookRunsFor_Scope {
@@ -1591,7 +1648,7 @@ type HookRunsForMain struct {
 
 func (x *HookRunsForMain) Reset() {
 	*x = HookRunsForMain{}
-	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[22]
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1603,7 +1660,7 @@ func (x *HookRunsForMain) String() string {
 func (*HookRunsForMain) ProtoMessage() {}
 
 func (x *HookRunsForMain) ProtoReflect() protoreflect.Message {
-	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[22]
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1616,7 +1673,7 @@ func (x *HookRunsForMain) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HookRunsForMain.ProtoReflect.Descriptor instead.
 func (*HookRunsForMain) Descriptor() ([]byte, []int) {
-	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{22}
+	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{23}
 }
 
 // The hook runs whatever the target. DELIBERATELY EMPTY: the arm is the scope.
@@ -1628,7 +1685,7 @@ type HookRunsForAnyTarget struct {
 
 func (x *HookRunsForAnyTarget) Reset() {
 	*x = HookRunsForAnyTarget{}
-	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[23]
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1640,7 +1697,7 @@ func (x *HookRunsForAnyTarget) String() string {
 func (*HookRunsForAnyTarget) ProtoMessage() {}
 
 func (x *HookRunsForAnyTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[23]
+	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1653,7 +1710,7 @@ func (x *HookRunsForAnyTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HookRunsForAnyTarget.ProtoReflect.Descriptor instead.
 func (*HookRunsForAnyTarget) Descriptor() ([]byte, []int) {
-	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{23}
+	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{24}
 }
 
 var File_repoconfig_v1_lifecycle_config_proto protoreflect.FileDescriptor
@@ -1733,13 +1790,15 @@ const file_repoconfig_v1_lifecycle_config_proto_rawDesc = "" +
 	"\x05tests\x18\x01 \x01(\v2$.repoconfig.v1.DeployLocalMergeTestsR\x05tests\x12E\n" +
 	"\vversion_tag\x18\x02 \x01(\v2\x1f.repoconfig.v1.DeployVersionTagH\x00R\n" +
 	"versionTag\x88\x01\x01B\x0e\n" +
-	"\f_version_tag\"x\n" +
+	"\f_version_tag\"\xba\x01\n" +
 	"\x15DeployLocalMergeTests\x12W\n" +
-	"\x11agent_repl_suites\x18\x01 \x01(\v2).repoconfig.v1.DeployTestsAgentReplSuitesH\x00R\x0fagentReplSuitesB\x06\n" +
+	"\x11agent_repl_suites\x18\x01 \x01(\v2).repoconfig.v1.DeployTestsAgentReplSuitesH\x00R\x0fagentReplSuites\x12@\n" +
+	"\buntested\x18\x02 \x01(\v2\".repoconfig.v1.DeployTestsUntestedH\x00R\buntestedB\x06\n" +
 	"\x04kind\"=\n" +
 	"\x1aDeployTestsAgentReplSuites\x12\x1f\n" +
 	"\vscript_path\x18\x01 \x01(\tR\n" +
-	"scriptPath\"\x12\n" +
+	"scriptPath\"\x15\n" +
+	"\x13DeployTestsUntested\"\x12\n" +
 	"\x10DeployVersionTag\"k\n" +
 	"\tHookEntry\x12'\n" +
 	"\x04hook\x18\x01 \x01(\v2\x13.repoconfig.v1.HookR\x04hook\x125\n" +
@@ -1777,7 +1836,7 @@ func file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP() []byte {
 	return file_repoconfig_v1_lifecycle_config_proto_rawDescData
 }
 
-var file_repoconfig_v1_lifecycle_config_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_repoconfig_v1_lifecycle_config_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_repoconfig_v1_lifecycle_config_proto_goTypes = []any{
 	(*LifecycleConfig)(nil),                  // 0: repoconfig.v1.LifecycleConfig
 	(*PullRequestFollowing)(nil),             // 1: repoconfig.v1.PullRequestFollowing
@@ -1794,16 +1853,17 @@ var file_repoconfig_v1_lifecycle_config_proto_goTypes = []any{
 	(*DeployLocalMerge)(nil),                 // 12: repoconfig.v1.DeployLocalMerge
 	(*DeployLocalMergeTests)(nil),            // 13: repoconfig.v1.DeployLocalMergeTests
 	(*DeployTestsAgentReplSuites)(nil),       // 14: repoconfig.v1.DeployTestsAgentReplSuites
-	(*DeployVersionTag)(nil),                 // 15: repoconfig.v1.DeployVersionTag
-	(*HookEntry)(nil),                        // 16: repoconfig.v1.HookEntry
-	(*Hook)(nil),                             // 17: repoconfig.v1.Hook
-	(*HookScript)(nil),                       // 18: repoconfig.v1.HookScript
-	(*HookPrompt)(nil),                       // 19: repoconfig.v1.HookPrompt
-	(*HookBuiltIn)(nil),                      // 20: repoconfig.v1.HookBuiltIn
-	(*HookRunsFor)(nil),                      // 21: repoconfig.v1.HookRunsFor
-	(*HookRunsForMain)(nil),                  // 22: repoconfig.v1.HookRunsForMain
-	(*HookRunsForAnyTarget)(nil),             // 23: repoconfig.v1.HookRunsForAnyTarget
-	(v1.AgentEffortLevel)(0),                 // 24: conversation.v1.AgentEffortLevel
+	(*DeployTestsUntested)(nil),              // 15: repoconfig.v1.DeployTestsUntested
+	(*DeployVersionTag)(nil),                 // 16: repoconfig.v1.DeployVersionTag
+	(*HookEntry)(nil),                        // 17: repoconfig.v1.HookEntry
+	(*Hook)(nil),                             // 18: repoconfig.v1.Hook
+	(*HookScript)(nil),                       // 19: repoconfig.v1.HookScript
+	(*HookPrompt)(nil),                       // 20: repoconfig.v1.HookPrompt
+	(*HookBuiltIn)(nil),                      // 21: repoconfig.v1.HookBuiltIn
+	(*HookRunsFor)(nil),                      // 22: repoconfig.v1.HookRunsFor
+	(*HookRunsForMain)(nil),                  // 23: repoconfig.v1.HookRunsForMain
+	(*HookRunsForAnyTarget)(nil),             // 24: repoconfig.v1.HookRunsForAnyTarget
+	(v1.AgentEffortLevel)(0),                 // 25: conversation.v1.AgentEffortLevel
 }
 var file_repoconfig_v1_lifecycle_config_proto_depIdxs = []int32{
 	5,  // 0: repoconfig.v1.LifecycleConfig.creation:type_name -> repoconfig.v1.LifecycleStageHooks
@@ -1812,38 +1872,39 @@ var file_repoconfig_v1_lifecycle_config_proto_depIdxs = []int32{
 	7,  // 3: repoconfig.v1.LifecycleConfig.deploy:type_name -> repoconfig.v1.LifecycleDeployStage
 	5,  // 4: repoconfig.v1.LifecycleConfig.post_deploy:type_name -> repoconfig.v1.LifecycleStageHooks
 	9,  // 5: repoconfig.v1.LifecycleConfig.concurrent:type_name -> repoconfig.v1.DeployConcurrentStages
-	18, // 6: repoconfig.v1.LifecycleConfig.queue_drained:type_name -> repoconfig.v1.HookScript
+	19, // 6: repoconfig.v1.LifecycleConfig.queue_drained:type_name -> repoconfig.v1.HookScript
 	2,  // 7: repoconfig.v1.LifecycleConfig.deploy_checks:type_name -> repoconfig.v1.DeployChecks
 	1,  // 8: repoconfig.v1.LifecycleConfig.pull_requests:type_name -> repoconfig.v1.PullRequestFollowing
 	3,  // 9: repoconfig.v1.LifecycleConfig.production_checks:type_name -> repoconfig.v1.ProductionChecks
 	4,  // 10: repoconfig.v1.DeployChecks.agent:type_name -> repoconfig.v1.LeadAgent
 	4,  // 11: repoconfig.v1.ProductionChecks.agent:type_name -> repoconfig.v1.LeadAgent
-	24, // 12: repoconfig.v1.LeadAgent.effort:type_name -> conversation.v1.AgentEffortLevel
+	25, // 12: repoconfig.v1.LeadAgent.effort:type_name -> conversation.v1.AgentEffortLevel
 	6,  // 13: repoconfig.v1.LifecycleStageHooks.emoji_ack:type_name -> repoconfig.v1.LifecycleHookList
 	6,  // 14: repoconfig.v1.LifecycleStageHooks.user_or_workspace:type_name -> repoconfig.v1.LifecycleHookList
-	16, // 15: repoconfig.v1.LifecycleHookList.hooks:type_name -> repoconfig.v1.HookEntry
-	16, // 16: repoconfig.v1.LifecycleDeployStage.emoji_ack:type_name -> repoconfig.v1.HookEntry
-	16, // 17: repoconfig.v1.LifecycleDeployStage.user_or_workspace:type_name -> repoconfig.v1.HookEntry
+	17, // 15: repoconfig.v1.LifecycleHookList.hooks:type_name -> repoconfig.v1.HookEntry
+	17, // 16: repoconfig.v1.LifecycleDeployStage.emoji_ack:type_name -> repoconfig.v1.HookEntry
+	17, // 17: repoconfig.v1.LifecycleDeployStage.user_or_workspace:type_name -> repoconfig.v1.HookEntry
 	6,  // 18: repoconfig.v1.DeployPreDeployStage.emoji_ack:type_name -> repoconfig.v1.LifecycleHookList
 	6,  // 19: repoconfig.v1.DeployPreDeployStage.user_or_workspace:type_name -> repoconfig.v1.LifecycleHookList
 	12, // 20: repoconfig.v1.DeployPreDeployStage.local_merge:type_name -> repoconfig.v1.DeployLocalMerge
 	10, // 21: repoconfig.v1.DeployConcurrentStages.through_pre_deploy:type_name -> repoconfig.v1.DeployConcurrentThroughPreDeploy
 	11, // 22: repoconfig.v1.DeployConcurrentStages.through_deploy:type_name -> repoconfig.v1.DeployConcurrentThroughDeploy
 	13, // 23: repoconfig.v1.DeployLocalMerge.tests:type_name -> repoconfig.v1.DeployLocalMergeTests
-	15, // 24: repoconfig.v1.DeployLocalMerge.version_tag:type_name -> repoconfig.v1.DeployVersionTag
+	16, // 24: repoconfig.v1.DeployLocalMerge.version_tag:type_name -> repoconfig.v1.DeployVersionTag
 	14, // 25: repoconfig.v1.DeployLocalMergeTests.agent_repl_suites:type_name -> repoconfig.v1.DeployTestsAgentReplSuites
-	17, // 26: repoconfig.v1.HookEntry.hook:type_name -> repoconfig.v1.Hook
-	21, // 27: repoconfig.v1.HookEntry.runs_for:type_name -> repoconfig.v1.HookRunsFor
-	18, // 28: repoconfig.v1.Hook.script:type_name -> repoconfig.v1.HookScript
-	19, // 29: repoconfig.v1.Hook.prompt:type_name -> repoconfig.v1.HookPrompt
-	20, // 30: repoconfig.v1.Hook.builtin:type_name -> repoconfig.v1.HookBuiltIn
-	22, // 31: repoconfig.v1.HookRunsFor.main:type_name -> repoconfig.v1.HookRunsForMain
-	23, // 32: repoconfig.v1.HookRunsFor.any_target:type_name -> repoconfig.v1.HookRunsForAnyTarget
-	33, // [33:33] is the sub-list for method output_type
-	33, // [33:33] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	15, // 26: repoconfig.v1.DeployLocalMergeTests.untested:type_name -> repoconfig.v1.DeployTestsUntested
+	18, // 27: repoconfig.v1.HookEntry.hook:type_name -> repoconfig.v1.Hook
+	22, // 28: repoconfig.v1.HookEntry.runs_for:type_name -> repoconfig.v1.HookRunsFor
+	19, // 29: repoconfig.v1.Hook.script:type_name -> repoconfig.v1.HookScript
+	20, // 30: repoconfig.v1.Hook.prompt:type_name -> repoconfig.v1.HookPrompt
+	21, // 31: repoconfig.v1.Hook.builtin:type_name -> repoconfig.v1.HookBuiltIn
+	23, // 32: repoconfig.v1.HookRunsFor.main:type_name -> repoconfig.v1.HookRunsForMain
+	24, // 33: repoconfig.v1.HookRunsFor.any_target:type_name -> repoconfig.v1.HookRunsForAnyTarget
+	34, // [34:34] is the sub-list for method output_type
+	34, // [34:34] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_repoconfig_v1_lifecycle_config_proto_init() }
@@ -1865,13 +1926,14 @@ func file_repoconfig_v1_lifecycle_config_proto_init() {
 	file_repoconfig_v1_lifecycle_config_proto_msgTypes[12].OneofWrappers = []any{}
 	file_repoconfig_v1_lifecycle_config_proto_msgTypes[13].OneofWrappers = []any{
 		(*DeployLocalMergeTests_AgentReplSuites)(nil),
+		(*DeployLocalMergeTests_Untested)(nil),
 	}
-	file_repoconfig_v1_lifecycle_config_proto_msgTypes[17].OneofWrappers = []any{
+	file_repoconfig_v1_lifecycle_config_proto_msgTypes[18].OneofWrappers = []any{
 		(*Hook_Script)(nil),
 		(*Hook_Prompt)(nil),
 		(*Hook_Builtin)(nil),
 	}
-	file_repoconfig_v1_lifecycle_config_proto_msgTypes[21].OneofWrappers = []any{
+	file_repoconfig_v1_lifecycle_config_proto_msgTypes[22].OneofWrappers = []any{
 		(*HookRunsFor_Main)(nil),
 		(*HookRunsFor_AnyTarget)(nil),
 	}
@@ -1881,7 +1943,7 @@ func file_repoconfig_v1_lifecycle_config_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_repoconfig_v1_lifecycle_config_proto_rawDesc), len(file_repoconfig_v1_lifecycle_config_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   24,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

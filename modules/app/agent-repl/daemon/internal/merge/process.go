@@ -1103,6 +1103,14 @@ func (r *run) testAndFix(ctx context.Context, tip, targetBranch string, fromAtte
 		if out, err := r.branchConfigUnreadable(ctx, head); err != nil || out != nil {
 			return "", out, err
 		}
+		// AN UNTESTED LOCAL MERGE HAS NO GATE (repoconfig.v1.DeployTestsUntested):
+		// the rebased head lands as it stands, with no tests round, no fixing
+		// attempt and no handover check.
+		if r.target.untested() {
+			r.o.log(ctx, r.ws).Info("daemon.merge.tests", "the repository's local merge runs no tests; the rebased branch lands untested", dlog.Context{
+				"workspace": string(r.ws), "head": head, "tip": tip, "target": targetBranch})
+			return head, nil, nil
+		}
 		// A FIXING ATTEMPT THAT COMMITTED NOTHING RUNS NO SUITE (owner ruling,
 		// 2026-11-17): the gate would run again on the very head that failed,
 		// spending a whole run to fail as before. An agent that cannot fix
