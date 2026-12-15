@@ -2919,6 +2919,11 @@ func (g *fakeGit) TagsAt(_ context.Context, _, commit string) ([]string, error) 
 	return g.tagsAt[commit], nil
 }
 
+func (g *fakeGit) TagDate(context.Context, string, string) (time.Time, error) {
+	g.record("tag_date")
+	return time.Time{}, nil
+}
+
 func (g *fakeGit) CreateAnnotatedTag(_ context.Context, _, name, commit, message string) error {
 	g.record("create_annotated_tag")
 	g.mu.Lock()

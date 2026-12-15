@@ -307,6 +307,15 @@ func (g *gatedGit) TagsAt(ctx context.Context, dir, commit string) ([]string, er
 	return g.inner.TagsAt(ctx, dir, commit)
 }
 
+func (g *gatedGit) TagDate(ctx context.Context, dir, tag string) (time.Time, error) {
+	ctx, err := g.enter(ctx, "TagDate")
+	if err != nil {
+		return time.Time{}, err
+	}
+	defer g.leave()
+	return g.inner.TagDate(ctx, dir, tag)
+}
+
 func (g *gatedGit) CreateAnnotatedTag(ctx context.Context, dir, name, commit, message string) error {
 	ctx, err := g.enter(ctx, "CreateAnnotatedTag")
 	if err != nil {

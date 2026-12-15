@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/semver"
@@ -28,6 +29,7 @@ type Git interface {
 	ResolveRef(ctx context.Context, repoDir, ref string) (string, error)
 	TagsAt(ctx context.Context, dir, commit string) ([]string, error)
 	TagsMerged(ctx context.Context, dir, commit string) ([]string, error)
+	TagDate(ctx context.Context, dir, tag string) (time.Time, error)
 }
 
 // Version is a checkout's version: the release it is at, and the commit it is
@@ -36,6 +38,8 @@ type Version struct {
 	// Release is the highest version tag reachable from HEAD: HEAD's own on a
 	// landing, the last landing's on a commit after it.
 	Release semver.Version
+	// ReleasedAt is when Release's tag was made.
+	ReleasedAt time.Time
 	// Past is HEAD's commit, abbreviated to 12 hex digits, when HEAD carries
 	// no version tag. Empty on a landing.
 	Past string
@@ -63,7 +67,11 @@ func Resolve(ctx context.Context, git Git, dir string) (Version, error) {
 		return Version{}, fmt.Errorf("read the tags on %s's HEAD %s: %w", dir, head, err)
 	}
 	if v, ok := semver.Highest(at); ok {
-		return Version{Release: v}, nil
+		released, err := releaseDate(ctx, git, dir, v)
+		if err != nil {
+			return Version{}, err
+		}
+		return Version{Release: v, ReleasedAt: released}, nil
 	}
 	reachable, err := git.TagsMerged(ctx, dir, head)
 	if err != nil {
@@ -73,7 +81,20 @@ func Resolve(ctx context.Context, git Git, dir string) (Version, error) {
 	if !ok {
 		return Version{}, errors.New("no version tag is reachable from HEAD of " + dir)
 	}
-	return Version{Release: v, Past: shorthash.Of(head, 12)}, nil
+	released, err := releaseDate(ctx, git, dir, v)
+	if err != nil {
+		return Version{}, err
+	}
+	return Version{Release: v, ReleasedAt: released, Past: shorthash.Of(head, 12)}, nil
+}
+
+// releaseDate reads when release's tag was made.
+func releaseDate(ctx context.Context, git Git, dir string, release semver.Version) (time.Time, error) {
+	released, err := git.TagDate(ctx, dir, release.String())
+	if err != nil {
+		return time.Time{}, fmt.Errorf("read the date of %s's tag %s: %w", dir, release, err)
+	}
+	return released, nil
 }
 
 // Sink states the deployed version. It is told each CHANGE of what the loop

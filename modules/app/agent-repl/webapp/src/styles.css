@@ -2011,6 +2011,8 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
    placed under the version by `clampReveal`. */
 #ws-sidebar .ws.open > .detail,
 #ws-sidebar .detail.sb-memory.open { display: block; }
+#ws-sidebar .detail.sb-memory > .release-date { margin: 0.4rem 0 0; opacity: 0.7; font-size: 0.85em; }
+#ws-sidebar .detail.sb-memory > .release-date[hidden] { display: none; }
 /* THE ROW'S "⋯" VERB MENU (sidebar/row-menu.ts) IS A POPUP OF THE SAME CARD,
    standing where the row's panel stands and placed by the same
    `placeBeside`; its `hidden` alone shuts it. */

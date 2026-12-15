@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { captureLogRecords, forwardedRecord } from "../log-capture.js";
 import { create } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { GetMemoryOverviewResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_get_memory_overview_pb";
 import { factHome } from "../../src/sidebar/detail-more.js";
 import {
@@ -21,6 +22,7 @@ import {
   addRowMemory,
   formatBlocked,
   formatBytes,
+  formatReleaseDate,
   installVersionPopup,
   VERSION_POPUP_KEY,
   type VersionPopupOptions,
@@ -242,6 +244,27 @@ describe("the version popup", () => {
     await settle();
 
     expect([panel.classList.contains("open"), panel.querySelector(":scope > .lines dt")?.textContent]).toEqual([true, "stalls"]);
+  });
+
+  it("states the release date at the bottom of the panel, in human readable form", async () => {
+    const releasedAt = timestampFromDate(new Date(2026, 11, 14, 12, 0, 0));
+    const { version, panel } = mounted(measured, { releasedAt: () => releasedAt });
+
+    version.click();
+    await settle();
+
+    const line = panel.querySelector<HTMLElement>(":scope > .release-date")!;
+    expect([line.hidden, line.textContent, panel.lastElementChild === line]).toEqual([false, "released December 14, 2026", true]);
+  });
+
+  it("draws no date line while the roster states no version", async () => {
+    const { version, panel } = mounted(measured, { releasedAt: () => undefined });
+
+    version.click();
+    await settle();
+
+    const line = panel.querySelector<HTMLElement>(":scope > .release-date")!;
+    expect([line.hidden, line.textContent]).toEqual([true, ""]);
   });
 
   it("opens nothing on hover", () => {
@@ -712,5 +735,14 @@ describe("an open row's memory", () => {
 
     // Assert
     expect(detail.querySelector(".memory")?.textContent).toBe("moving to the new daemon");
+  });
+});
+
+describe("formatReleaseDate", () => {
+  it.each([
+    ["a mid-month date", new Date(2026, 11, 14, 12, 0, 0), "released December 14, 2026"],
+    ["a single-digit day is not padded", new Date(2027, 0, 3, 12, 0, 0), "released January 3, 2027"],
+  ])("%s", (_name, date, want) => {
+    expect(formatReleaseDate(timestampFromDate(date))).toBe(want);
   });
 });

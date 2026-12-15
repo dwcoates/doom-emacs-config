@@ -73,6 +73,9 @@ type Git interface {
 	TagsMerged(ctx context.Context, dir, commit string) ([]string, error)
 	// TagsAt lists every tag that points at commit, in no promised order.
 	TagsAt(ctx context.Context, dir, commit string) ([]string, error)
+	// TagDate answers when the tag was made: an annotated tag's tagger date, a
+	// lightweight tag's commit date.
+	TagDate(ctx context.Context, dir, tag string) (time.Time, error)
 	// CreateAnnotatedTag creates the annotated tag name on commit with message
 	// as its annotation. It refuses a name that is already a tag.
 	CreateAnnotatedTag(ctx context.Context, dir, name, commit, message string) error

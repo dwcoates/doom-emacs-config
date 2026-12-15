@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"fmt"
 	"sync"
@@ -730,7 +731,7 @@ func (r *resolver) render(log dlog.Logger, cause string) (*frontendv1.RosterPush
 		workspaces.Current = cur
 	}
 	if v := r.state.version; v != nil {
-		workspaces.Version = &frontendv1.RosterVersion{Text: v.String()}
+		workspaces.Version = &frontendv1.RosterVersion{Text: v.String(), ReleasedAt: timestamppb.New(r.state.versionReleasedAt)}
 	}
 	return out, set, token
 }
@@ -1184,13 +1185,15 @@ func (r *resolver) SetRepoDivergence(repo ids.RepoID, measure repodivergence.Mea
 func (r *resolver) DeployedVersion(v *deployedversion.Version) {
 	ctx := dlog.Context{}
 	var release *semver.Version
+	var releasedAt time.Time
 	if v != nil {
 		own := v.Release
 		release = &own
+		releasedAt = v.ReleasedAt
 		ctx["version"] = own.String()
 	}
 	r.mutate("daemon.sidebar.set_version", logsite.Msg("the roster took the deployed version"), ctx, r.log.Global(),
-		func() { r.state.version = release })
+		func() { r.state.version, r.state.versionReleasedAt = release, releasedAt })
 }
 
 // SetSelected records the user's selection.
