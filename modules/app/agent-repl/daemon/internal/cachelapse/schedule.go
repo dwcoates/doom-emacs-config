@@ -213,8 +213,9 @@ func (k *Keeper) beatPlanFor(ctx context.Context, log dlog.Logger, ws ids.Worksp
 	// restored for a beat. Armed, its one last beat's restore was refused and
 	// asked again every 30s, each try an ERROR (2026-12-15 17:03). The open
 	// verb's reopen reconciles it (ClosureChanged), which arms its beats
-	// again. A closed workspace whose session is still up keeps its last beat.
-	if record.Finished && session.Parked() {
+	// again. A closed workspace whose session is still up keeps its last beat,
+	// and one with a merge queued is kept warm above all (queued, read above).
+	if record.Finished && !queued && session.Parked() {
 		return none(noBeatCold, "it is closed and its session is parked, and a closed workspace's session is never started until it is reopened")
 	}
 	// A CLOSED OR BACKLOGGED WORKSPACE OWES EACH CONVERSATION ONE LAST BEAT
