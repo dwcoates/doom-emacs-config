@@ -1475,7 +1475,7 @@ ANSWER is `reported' or `refused'.  `events' collects (report WS) and
            (events nil))
        (agent-repl--ws-put "ws1" :frontend-buffer buf)
        (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "ws1"))
-                 ((symbol-function 'agent-repl--frontend-webview-live-widget) (lambda (_buf) nil))
+                 ((symbol-function 'agent-repl--frontend-owned-widget) (lambda (_buf) nil))
                  ((symbol-function 'agent-repl-host-report-page-unloading)
                   (agent-repl-test--page-unloading-reporter
                    (lambda () ,answer)
@@ -1559,7 +1559,7 @@ mount, a cleared key over a live buffer leaks the WKWebView."
   (agent-repl-test--with-frontend-ws "ws1" '(:project-dir "/w")
     (let ((buf (generate-new-buffer "*fake-webview*")))
       (agent-repl--ws-put "ws1" :frontend-buffer buf)
-      (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget) (lambda (_buf) nil)))
+      (cl-letf (((symbol-function 'agent-repl--frontend-owned-widget) (lambda (_buf) nil)))
         ;; Act
         (agent-repl--frontend-detach-webview "ws1" buf))
       ;; Assert
@@ -1574,7 +1574,7 @@ deadlock the non-interactive kill hook."
   (let ((buf (generate-new-buffer "*fake-webview*"))
         (kill-buffer-query-functions (list (lambda () nil))))
     ;; Act
-    (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget) (lambda (_buf) nil)))
+    (cl-letf (((symbol-function 'agent-repl--frontend-owned-widget) (lambda (_buf) nil)))
       (agent-repl--frontend-kill-webview buf))
     ;; Assert — killed despite the refusing query fn.
     (should-not (buffer-live-p buf))))
@@ -1941,7 +1941,7 @@ cwd, so a reopened workspace reattaches to the same record."
     (let ((buf (generate-new-buffer "*fake-webview*")))
       (agent-repl--ws-put "ws1" :frontend-buffer buf)
       ;; Act — simulate the pre-tombstone hook dispatch.
-      (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget) (lambda (_buf) nil)))
+      (cl-letf (((symbol-function 'agent-repl--frontend-owned-widget) (lambda (_buf) nil)))
         (agent-repl--frontend-release-workspace-webview "ws1"))
       ;; Assert
       (should-not (buffer-live-p buf)))))
@@ -2206,6 +2206,8 @@ and loaded no page."
                          agent-repl--webhost-views))
               (cl-letf (((symbol-function 'agent-repl--frontend-webview-live-widget)
                          (lambda (_buf) 'widget))
+                        ((symbol-function 'agent-repl--frontend-owned-widget)
+                         (lambda (_buf) nil))
                         ((symbol-function 'agent-repl--frontend-webview-navigate-widget)
                          #'ignore))
                 ;; Act
