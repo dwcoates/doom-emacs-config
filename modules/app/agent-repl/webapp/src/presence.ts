@@ -22,7 +22,7 @@
 import { createListeners } from "./listeners.js";
 import { perDocument } from "./per-document.js";
 import { pageQuiet, type Quiet } from "./quiet.js";
-import { emacsMessageHandler } from "./host/protocol.js";
+import { emacsMessageHandler } from "./host/emacs-handler.js";
 
 /** What changed when a listener is told. */
 export type PresenceCause = "visibility" | "host" | "quiet";

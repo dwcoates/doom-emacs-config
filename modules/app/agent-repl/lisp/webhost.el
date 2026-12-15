@@ -452,7 +452,7 @@ VIEW names the posting web view in the records (\"chrome\", or a page's
 workspace id).  The one reader of every view's script messages: one that is
 not JSON is recorded at ERROR, and one on no channel of the page protocol
 \(webapp/src/host/protocol.ts) at WARN."
-  (let ((message (condition-case err
+  (let ((parsed (condition-case err
                      (if (stringp raw)
                          (agent-repl-webhost-parse-answer raw)
                        (error "a script message must be a string, got %S" raw))
@@ -462,8 +462,8 @@ not JSON is recorded at ERROR, and one on no channel of the page protocol
                                        :view view :raw (prin1-to-string raw) :error (prin1-to-string err))
                     nil))))
     (cond
-     ((null message) nil)
-     ((equal (plist-get message :channel) agent-repl--webhost-channel) message)
+     ((null parsed) nil)
+     ((equal (plist-get parsed :channel) agent-repl--webhost-channel) parsed)
      (t
       (agent-repl--warn agent-repl--webhost-central
                         "elisp.webhost.script-message-off-channel view={view} raw={raw}"
@@ -475,13 +475,13 @@ not JSON is recorded at ERROR, and one on no channel of the page protocol
 `pressed': the reader pressed it, a click outside every page, which every
 page is told (`webhostPressed', webapp/src/webhost-pressed.ts).
 `selection': what it holds selected, mirrored for the copy keys."
-  (when-let ((message (agent-repl--webhost-script-message raw "chrome")))
-    (pcase (plist-get message :kind)
+  (when-let ((told (agent-repl--webhost-script-message raw "chrome")))
+    (pcase (plist-get told :kind)
       ("pressed"
        (agent-repl--webhost-broadcast (agent-repl--webhost-message "webhostPressed")))
       ("selection"
        (setq agent-repl--webhost-chrome-selection
-             (list :text (plist-get message :text) :focused (plist-get message :focused))))
+             (list :text (plist-get told :text) :focused (plist-get told :focused))))
       (kind
        (agent-repl--info agent-repl--webhost-central
                          "elisp.webhost.chrome-message-unknown kind={kind}" :kind kind)))))
@@ -1112,8 +1112,8 @@ NAME is the page's workspace, or its id when no workspace is known by it."
         ;; A VIEW THIS MODULE ENDED can still deliver its last word.
         (agent-repl--info agent-repl--webhost-central
                           "elisp.webhost.page-message-from-ended-view raw={raw}" :raw (prin1-to-string raw))
-      (when-let ((message (agent-repl--webhost-script-message raw (agent-repl-webhost-view-id view))))
-        (agent-repl--webhost-take view message)))))
+      (when-let ((told (agent-repl--webhost-script-message raw (agent-repl-webhost-view-id view))))
+        (agent-repl--webhost-take view told)))))
 
 (defun agent-repl--webhost-take (view message)
   "Apply MESSAGE, which VIEW's page sent: its hello, or a fact it pushed."

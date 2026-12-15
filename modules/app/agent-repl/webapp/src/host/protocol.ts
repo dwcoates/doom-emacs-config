@@ -32,24 +32,7 @@
 import { focusMovedCause, type FocusMovedCause } from "../focus-left.js";
 import type { WindowLevel } from "../../../agent-shim/logging/ts/level-window.js";
 
-/** The script message handler Emacs registers on every web view (zettel-emacs). */
-export interface EmacsMessageHandler {
-  postMessage(body: string): void;
-}
-
-declare global {
-  interface Window {
-    webkit?: { messageHandlers?: { agentRepl?: EmacsMessageHandler } };
-  }
-}
-
-/**
- * The handler WIN posts to Emacs on, or undefined when WIN is in no Emacs web
- * view (a browser tab, a suite): the one test of whether a page runs in Emacs.
- */
-export function emacsMessageHandler(win: Window): EmacsMessageHandler | undefined {
-  return win.webkit?.messageHandlers?.agentRepl;
-}
+export { emacsMessageHandler, type EmacsMessageHandler } from "./emacs-handler.js";
 
 /** The tag every message of this protocol carries. */
 export const HOST_CHANNEL = "agent-repl-host";
