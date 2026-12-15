@@ -1686,6 +1686,9 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
    member count as an element of its own (.sb-space-count below). */
 #ws-sidebar .sb-fold-hides, #ws-sidebar .sb-space-count { font-size: 0.85em; color: var(--repo-head-expanded); }
 #ws-sidebar .sb-fold-hides { display: none; }
+/* A workspace row's "(N)" is the same size as a subsection header's: the
+   header's 0.7rem times the 0.85em above, since a row's own font is larger. */
+#ws-sidebar .row > .sb-fold-hides { font-size: calc(0.7rem * 0.85); }
 #ws-sidebar .row > .sb-fold-hides,
 #ws-sidebar .sb-subsection-head > .sb-fold-hides { flex: none; margin-left: 0.3em; font-weight: 400; }
 #ws-sidebar .ws[data-fold-hides] > .row > .sb-fold-hides,
