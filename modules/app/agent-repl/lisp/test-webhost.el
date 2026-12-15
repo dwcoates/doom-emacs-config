@@ -3140,6 +3140,49 @@ held with no page view standing (daemon.pageheld.views cause=emacs_only)."
     (should (agent-repl-test-wh--view "beta"))
     (should-not (agent-repl-webhost-page-deferred-p "beta"))))
 
+;;;; ---- A view is forgotten only once its buffer is dead ----
+
+(ert-deftest agent-repl-test-wh-a-dropped-view-is-forgotten-once-its-buffer-is-dead ()
+  "Dropping a page's view kills its buffer and then forgets it."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'slot)
+    (let ((buf (agent-repl-webhost-view-buffer (agent-repl-test-wh--view "alpha"))))
+      ;; Act
+      (agent-repl--webhost-drop-views "id-alpha" "removed")
+      ;; Assert
+      (should-not (buffer-live-p buf))
+      (should-not (agent-repl-test-wh--view "alpha")))))
+
+(ert-deftest agent-repl-test-wh-a-view-whose-kill-fails-is-kept-and-recorded ()
+  "A view whose buffer outlives its kill is recorded at ERROR, signalled, and still held."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'slot)
+    (agent-repl-test-wh--capturing
+      (cl-letf (((symbol-function 'agent-repl--frontend-kill-webview) (lambda (_buf) nil)))
+        ;; Act
+        (should-error (agent-repl--webhost-drop-views "id-alpha" "removed")))
+      ;; Assert
+      (should (agent-repl-test-wh--logged-p 'error "page-view-kill-failed id=id-alpha why=removed"))
+      (should (agent-repl-test-wh--view "alpha")))))
+
+(ert-deftest agent-repl-test-wh-a-load-kills-every-page-buffer-no-view-holds ()
+  "Loading kills a page buffer no view table holds, recorded, and leaves held ones and other buffers alone."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'slot)
+    (let ((held (agent-repl-webhost-view-buffer (agent-repl-test-wh--view "alpha")))
+          (stray (get-buffer-create (agent-repl--webhost-page-buffer-name "stray")))
+          (other (get-buffer-create " *not-a-page*")))
+      (unwind-protect
+          (agent-repl-test-wh--capturing
+            ;; Act
+            (should (= (agent-repl--webhost-kill-untracked-page-buffers) 1))
+            ;; Assert
+            (should-not (buffer-live-p stray))
+            (should (buffer-live-p held))
+            (should (buffer-live-p other))
+            (should (agent-repl-test-wh--logged-p 'info "untracked-page-buffer-killed buffer= *agent-page-stray*")))
+        (kill-buffer other)))))
+
 ;;;; ---- The chrome view's replay ----
 
 (ert-deftest agent-repl-test-wh-a-chrome-load-replays-its-state ()
