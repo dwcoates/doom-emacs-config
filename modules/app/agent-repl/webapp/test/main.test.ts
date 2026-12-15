@@ -91,7 +91,7 @@ interface BootRecord {
   /** The element `drawCommandPanel` hands back. */
   drawnPanel: HTMLElement | null;
   /** The page's own process's stall probe: its install, and the stop it answered. */
-  stallProbe: { install: Mock; stop: Mock };
+  stallProbe: { install: Mock<(doc: Document) => void>; stop: Mock };
   /** Each component's mount, recorded. */
   mounts: {
     sidebar: Mock;
@@ -125,7 +125,7 @@ function freshRecord(): BootRecord {
     feedDeps: null,
     bootedContext: null,
     drawnPanel: null,
-    stallProbe: { install: vi.fn(), stop: vi.fn() },
+    stallProbe: { install: vi.fn<(doc: Document) => void>(), stop: vi.fn() },
     mounts: {
       sidebar: vi.fn(),
       topbar: vi.fn(),
