@@ -856,3 +856,30 @@ func TestAUnitsDescriptionIsTheSameForTheSameEntry(t *testing.T) {
 		t.Fatalf("unitDesc = %q and %q for one entry; want them equal, with no pointer in either", da, db)
 	}
 }
+
+func TestAddVitestGraphPlacesTheTreesAFileWalksThroughImportMetaURL(t *testing.T) {
+	// Arrange
+	root := writeTree(t, map[string]string{
+		"p/test/scan.test.ts": `import { walk } from "./walk"; const SRC = new URL("../src/", import.meta.url);`,
+		"p/test/walk.ts":      "",
+		"p/src/a.ts":          "",
+		"p/src/deep/b.ts":     "",
+	})
+	graph := NewImportGraph(root)
+
+	// Act
+	set, err := addVitestGraph(graph, NewInputSet(), []string{"p/test/scan.test.ts"}, "web", "b1", []string{"test/scan.test.ts"})
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(set.Trees(), []string{"p/src"}) {
+		t.Errorf("Trees = %q, want the walked src/ alone", set.Trees())
+	}
+	for _, f := range []string{"p/src/a.ts", "p/src/deep/b.ts", "p/test/walk.ts", "p/test/scan.test.ts"} {
+		if !set.Contains(f) {
+			t.Errorf("the set does not place %s", f)
+		}
+	}
+}

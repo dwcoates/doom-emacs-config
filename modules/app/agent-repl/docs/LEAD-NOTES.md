@@ -13,6 +13,16 @@ Its brief names this file, and it is the lead's to write.
 
 ## Notes
 
+- A race finding is proven by one inputs digest covering a failure and a pass,
+  so a test whose digest omits something it reads shows a false race whenever
+  a fix lands in what it reads: on 2026-12-15 `test/log-site-scan.test.ts`
+  scanned the shim's `src/` while its digest left the tree out, and the fix of
+  its failure was reported as a race. Since that date a vitest file's key
+  places every directory it names through `new URL(..., import.meta.url)`
+  (`ImportGraph.ReadTrees`), so a false race of this kind points at a read the
+  file makes some other way, to be declared in `shimUnitInputs` or its
+  suite's list in `testrun/roster/roster.go`.
+
 - The Watcher service's first deploy (2026-11-29): the deploy that lands it is
   run by the previous daemon, which knows no Watcher, so the Watcher is built,
   installed and loaded by the new daemon's boot (its standalone step,
