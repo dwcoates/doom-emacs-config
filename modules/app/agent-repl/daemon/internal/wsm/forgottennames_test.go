@@ -3,6 +3,7 @@ package wsm
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"agent-repld/internal/dlog"
@@ -102,18 +103,9 @@ func TestAnIdNoRecordCarriedIsNotFound(t *testing.T) {
 
 func TestAFileMigratedToForgottenNamesKeepsTheNameOfAWorkspaceForgottenLater(t *testing.T) {
 	// Arrange
-	path := fixtureAt(t, stepNamed(t, "forgotten_workspace_names")-1)
-	execRaw(t, path, `INSERT INTO repositories (id, dir, name, default_branch, place) VALUES ('repo-1', '/tmp/repo', 'repo', 'master', 1)
-		ON CONFLICT(id) DO UPDATE SET dir = excluded.dir`)
-	execRaw(t, path, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, closed, attention, is_current, created_at, leads)
-		VALUES ('ws-main', 'repo-1', '/tmp/repo', 'main', 'master', 'master', 0, 0, 0, 1, 'repository')`)
-	execRaw(t, path, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, closed, attention, is_current, created_at)
-		VALUES ('ws-child', 'repo-1', '/tmp/ws-child', 'standard-row-stage-5', 'standard-row-stage-5', 'master', 'ws-main', 1, 0, 0, 1)`)
-	db, err := Open(context.Background(), path, WithUnsyncedWrites(), WithLogger(dlog.NewTestLogger()))
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	defer db.Close()
+	db, _ := migratedNamesFile(t, "forgotten_workspace_names",
+		`INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, closed, attention, is_current, created_at)
+			VALUES ('ws-child', 'repo-1', '/tmp/ws-child', 'standard-row-stage-5', 'standard-row-stage-5', 'master', 'ws-main', 1, 0, 0, 1)`)
 
 	// Act
 	if _, err := db.Forget(context.Background(), "ws-child"); err != nil {
@@ -123,5 +115,134 @@ func TestAFileMigratedToForgottenNamesKeepsTheNameOfAWorkspaceForgottenLater(t *
 	// Assert
 	if got := nameOf(t, db, "ws-child"); got != "standard-row-stage-5" {
 		t.Fatalf("WorkspaceName = %q, want %q", got, "standard-row-stage-5")
+	}
+}
+
+// forgottenLandedNamesFixture is migratedNamesFile before the
+// forgotten_landed_names repair.
+func forgottenLandedNamesFixture(t *testing.T, rows ...string) DB {
+	t.Helper()
+	db, _ := migratedNamesFile(t, "forgotten_landed_names", rows...)
+	return db
+}
+
+// migratedNamesFile is a file at the layout before STEP, with repository
+// "repo-1" and its main workspace "ws-main" standing and ROWS run against it,
+// then opened (and so migrated) by the current build; and its path.
+func migratedNamesFile(t *testing.T, step string, rows ...string) (DB, string) {
+	t.Helper()
+	path := fixtureAt(t, stepNamed(t, step)-1)
+	execRaw(t, path, `INSERT INTO repositories (id, dir, name, default_branch, place) VALUES ('repo-1', '/tmp/repo', 'repo', 'master', 1)
+		ON CONFLICT(id) DO UPDATE SET dir = excluded.dir`)
+	execRaw(t, path, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, closed, attention, is_current, created_at, leads)
+		VALUES ('ws-main', 'repo-1', '/tmp/repo', 'main', 'master', 'master', 0, 0, 0, 1, 'repository')`)
+	for _, row := range rows {
+		execRaw(t, path, row)
+	}
+	db, err := Open(context.Background(), path, WithUnsyncedWrites(), WithLogger(dlog.NewTestLogger()))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return db, path
+}
+
+// landingRow is a merge_landings row of workspace WS landed as NAME at AT.
+func landingRow(head, ws, name string, at int) string {
+	return fmt.Sprintf(`INSERT INTO merge_landings (repo_key, head, path, branch, workspace_id, workspace_name, landed_at)
+		VALUES ('/tmp/repo/.git', '%s', 'queue', '%s', '%s', '%s', %d)`, head, name, ws, name, at)
+}
+
+func TestTheForgottenLandedNamesRepairNamesWorkspacesPurgedBeforeNamesWereKept(t *testing.T) {
+	tests := []struct {
+		name string
+		rows []string
+		ws   WorkspaceID
+		want string
+	}{
+		{
+			name: "a purged workspace that landed reads the name it landed as",
+			rows: []string{landingRow("h1", "ws-purged", "standard-row-stage-5", 1)},
+			ws:   "ws-purged",
+			want: "standard-row-stage-5",
+		},
+		{
+			name: "a purged workspace that landed twice reads the name of its latest landing",
+			rows: []string{landingRow("h1", "ws-purged", "first-name", 1), landingRow("h2", "ws-purged", "last-name", 2)},
+			ws:   "ws-purged",
+			want: "last-name",
+		},
+		{
+			name: "a landing with no name names no one",
+			rows: []string{landingRow("h1", "ws-purged", "named", 1), landingRow("h2", "ws-purged", "", 2)},
+			ws:   "ws-purged",
+			want: "named",
+		},
+		{
+			name: "a standing workspace reads its record's name over its landing's",
+			rows: []string{landingRow("h1", "ws-main", "landed-as", 1)},
+			ws:   "ws-main",
+			want: "main",
+		},
+		{
+			name: "a name the trigger kept is never overwritten",
+			rows: []string{
+				`INSERT INTO forgotten_workspace_names (workspace_id, name) VALUES ('ws-purged', 'kept')`,
+				landingRow("h1", "ws-purged", "landed-as", 1),
+			},
+			ws:   "ws-purged",
+			want: "kept",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			db := forgottenLandedNamesFixture(t, tt.rows...)
+
+			// Act
+			got := nameOf(t, db, tt.ws)
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("WorkspaceName(%s) = %q, want %q", tt.ws, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestTheForgottenLandedNamesRepairLeavesAStandingWorkspaceOutOfTheForgottenNames(t *testing.T) {
+	// Arrange
+	db, path := migratedNamesFile(t, "forgotten_landed_names", landingRow("h1", "ws-main", "landed-as", 1))
+	db.Close()
+
+	// Act
+	got := rawScalar[int](t, path, `SELECT COUNT(*) FROM forgotten_workspace_names WHERE workspace_id = 'ws-main'`)
+
+	// Assert
+	if got != 0 {
+		t.Fatalf("forgotten names of ws-main = %d, want 0: its record stands", got)
+	}
+}
+
+func TestAWorkspacePurgedBeforeNamesWereKeptThatNeverLandedIsNotFound(t *testing.T) {
+	// Arrange
+	db := forgottenLandedNamesFixture(t, landingRow("h1", "ws-other", "other", 1))
+
+	// Act
+	_, err := db.WorkspaceName(context.Background(), "ws-never-landed")
+
+	// Assert
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("WorkspaceName = %v, want ErrNotFound: nothing in the state holds its name", err)
+	}
+}
+
+func TestTheForgottenLandedNamesStepIsAdditive(t *testing.T) {
+	// Act
+	m := migrationTo(t, stepNamed(t, "forgotten_landed_names"))
+
+	// Assert
+	if m.Kind != MigrationAdditive {
+		t.Fatalf("the forgotten_landed_names step is %v, want additive: its rows read as the trigger's", m.Kind)
 	}
 }

@@ -553,6 +553,9 @@ var migrations = []migration{
 	// IT IS ADDITIVE: one nullable column the previous build never names,
 	// backfilled on every row (mergelandings.go).
 	{To: 260, Name: "merge_landings_judged", Kind: MigrationAdditive, DDL: mergeLandingsJudgedDDL},
+	// IT IS ADDITIVE: rows in a table the previous build reads as it reads
+	// the trigger's (forgottennames.go).
+	{To: 261, Name: "forgotten_landed_names", Kind: MigrationAdditive, DDL: forgottenLandedNamesDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

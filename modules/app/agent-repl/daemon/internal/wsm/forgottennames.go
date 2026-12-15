@@ -39,9 +39,37 @@ BEGIN
 END;
 `
 
+// forgottenLandedNamesDDL is the layout-261 repair: the names of the
+// workspaces deleted before layout 259 kept them, as far as the state still
+// holds them.
+//
+// A WORKSPACE PURGED BEFORE THE TRIGGER LEFT NO NAME in forgotten_workspace_names,
+// so the rows of the workspaces it spoke with failed to name it on every draw
+// (2026-12-14: standard-row-stage-5, purged at 00:51 UTC, an hour before
+// layout 259 migrated). Every workspace that landed through the queue left its
+// id and name in merge_landings, which outlives the record, so the name of its
+// latest landing is kept for it here, once. A workspace that never landed left
+// its name nowhere and stays unnamed.
+//
+// A record still standing, or a name the trigger already kept, is never
+// overwritten.
+//
+// IT IS ADDITIVE: rows in a table the previous build reads only through
+// WorkspaceName, which answers them as it answers the trigger's.
+const forgottenLandedNamesDDL = `
+INSERT INTO forgotten_workspace_names (workspace_id, name)
+SELECT m.workspace_id, m.workspace_name FROM merge_landings m
+WHERE m.workspace_id != '' AND m.workspace_name != ''
+  AND m.landed_at = (SELECT MAX(l.landed_at) FROM merge_landings l
+                     WHERE l.workspace_id = m.workspace_id AND l.workspace_name != '')
+  AND NOT EXISTS (SELECT 1 FROM workspaces w WHERE w.id = m.workspace_id)
+ON CONFLICT (workspace_id) DO NOTHING;
+`
+
 // WorkspaceName answers workspace ID's display name: its record's, or the one
-// it carried when its record was deleted (forgottenNamesDDL). An id no record
-// ever carried, or one deleted before this layout, is ErrNotFound.
+// it carried when its record was deleted (forgottenNamesDDL,
+// forgottenLandedNamesDDL). An id no record ever carried, or one deleted
+// before layout 259 that never landed, is ErrNotFound.
 func (s *store) WorkspaceName(ctx context.Context, id WorkspaceID) (string, error) {
 	var name string
 	err := s.read(ctx, "daemon.wsm.workspace_name", dlog.Context{"workspace": string(id)}, func(ctx context.Context) error {
