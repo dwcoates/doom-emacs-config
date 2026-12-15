@@ -93,7 +93,8 @@ workspace's own.")
 (defvar agent-repl-fullscreen-mode nil
   "Non-nil while agent-repl is in fullscreen mode.
 The sidebar's window stays off the frame and the tab bar shows
-\(`agent-repl--tabbar-target-rows').  Flipped by `agent-repl-toggle-fullscreen-mode'.")
+\(`agent-repl--tabbar-target-rows').
+Flipped by `agent-repl-toggle-fullscreen-mode'.")
 
 (defvar agent-repl--sidebar-view-buffer nil
   "The sidebar's buffer, held by identity: the one this module created.")

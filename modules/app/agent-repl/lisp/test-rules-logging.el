@@ -370,6 +370,9 @@ Each result is `(RELATIVE-FILE OWNER FORM)'."
     ("roster.el" agent-repl-roster-echo-finished
      "Agent finished in workspace: %s"
      "is the configured user-facing completion notification")
+    ("sidebar-view.el" agent-repl-toggle-fullscreen-mode
+     "[agent-repl] Fullscreen mode %s"
+     "tells the user whether their fullscreen toggle turned the mode on or off")
     ("spell.el" agent-repl--spell-exchange
      "Spellcheck: %s did not answer for %S (%s); the word was left unchecked"
      "tells the user the spell checker was too slow to check a word")
