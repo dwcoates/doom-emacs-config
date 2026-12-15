@@ -77,8 +77,13 @@ func startDaemonOnHolder(t *testing.T, control, name string) *daemonOnHolder {
 		t.Fatal(err)
 	}
 	log := dlog.NewTestLogger()
+	handBack := func(f *os.File) error {
+		c, cc := context.WithTimeout(context.Background(), exchangeBound)
+		defer cc()
+		return sockethold.Return(c, control, "daemon", f)
+	}
 	accept := server.NewSharedAccept(private)
-	if err := accept.AddShared(shared, returned, log); err != nil {
+	if err := accept.AddShared(shared, returned, server.SharedOpts{HandBack: handBack, EndBound: exchangeBound, Log: log}); err != nil {
 		t.Fatalf("AddShared: %v", err)
 	}
 	gate := &acceptsGate{second: make(chan struct{})}
@@ -90,11 +95,7 @@ func startDaemonOnHolder(t *testing.T, control, name string) *daemonOnHolder {
 			// THE SHARED ACCEPT STOPS FIRST, as beginShutdown does.
 			OnShuttingDown: func() { _ = accept.StopShared() },
 			Log:            log,
-			HandBack: func(f *os.File) error {
-				c, cc := context.WithTimeout(context.Background(), exchangeBound)
-				defer cc()
-				return sockethold.Return(c, control, "daemon", f)
-			},
+			HandBack:       handBack,
 		})
 	}()
 	t.Cleanup(func() { stop(); <-d.served; accept.Close() })
