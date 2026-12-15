@@ -82,6 +82,7 @@ import (
 	"agent-repld/internal/pagesupersede"
 	"agent-repld/internal/paint"
 	"agent-repld/internal/persistentwifi"
+	"agent-repld/internal/popuprelay"
 	"agent-repld/internal/watcherpass"
 	"agent-repld/internal/watcherrpc"
 	"agent-repld/internal/wifirpc"
@@ -2323,6 +2324,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			Pages:                supersededPages,
 			Latencies:            p.Metrics,
 			HeldPages:            heldPages,
+			PopupRelay:           popuprelay.New(log),
 			VendorSpend:          p.Metrics,
 			RPCs:                 p.Metrics,
 			Reconnects:           p.Reconnects,

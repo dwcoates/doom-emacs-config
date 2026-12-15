@@ -892,6 +892,26 @@ func (s *server) pageWatchFor(
 			Relay: func(ctx context.Context, target string) error {
 				return relayWatch(ctx, s, "WatchLoginTerminal", agentreplv1connect.AgentReplWatchLoginTerminalProcedure, target, page.id, watch.LoginTerminal, sink)
 			}}, true
+	case *agentreplv1.SubscribePageRequest_SidebarPopups:
+		sink := pageSink[agentreplv1.WatchSidebarPopupsResponse]{page: page, sub: sub,
+			wrap: func(m *agentreplv1.WatchSidebarPopupsResponse) *agentreplv1.PageFrame {
+				return &agentreplv1.PageFrame{Payload: &agentreplv1.PageFrame_SidebarPopups{SidebarPopups: m}}
+			}}
+		// NEVER RELAYED: the sidebar and every page attach here, the newest
+		// daemon, so the relay is local (internal/popuprelay).
+		return pageWatch{Name: "WatchSidebarPopups", Run: func(ctx context.Context) error {
+			return serveThenEnd(s, "WatchSidebarPopups", sink, sidebarPopupsEnding(), func() error { return s.watchSidebarPopups(ctx, watch.SidebarPopups, sink) })
+		}}, true
+	case *agentreplv1.SubscribePageRequest_SidebarPopupReplies:
+		sink := pageSink[agentreplv1.WatchSidebarPopupRepliesResponse]{page: page, sub: sub,
+			wrap: func(m *agentreplv1.WatchSidebarPopupRepliesResponse) *agentreplv1.PageFrame {
+				return &agentreplv1.PageFrame{Payload: &agentreplv1.PageFrame_SidebarPopupReplies{SidebarPopupReplies: m}}
+			}}
+		// The sidebar's replies are addressed to its own page id, which the
+		// sidebar names in every show it relays.
+		return pageWatch{Name: "WatchSidebarPopupReplies", Run: func(ctx context.Context) error {
+			return serveThenEnd(s, "WatchSidebarPopupReplies", sink, sidebarPopupRepliesEnding(), func() error { return s.watchSidebarPopupReplies(ctx, page.id, sink) })
+		}}, true
 	default:
 		return pageWatch{}, false
 	}

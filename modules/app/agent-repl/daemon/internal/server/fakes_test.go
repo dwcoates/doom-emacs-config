@@ -50,6 +50,7 @@ import (
 	"agent-repld/internal/netstate"
 	"agent-repld/internal/opentabs"
 	"agent-repld/internal/pageheld"
+	"agent-repld/internal/popuprelay"
 	"agent-repld/internal/prompthandler"
 	"agent-repld/internal/promptqueue"
 	"agent-repld/internal/publish"
@@ -3013,6 +3014,9 @@ type harness struct {
 	// through PageCounts.
 	HeldPages  *pageheld.Table
 	PageCounts *fakePageCounts
+	// PopupRelay is the sidebar popup relay the two relay rpcs and their page
+	// subscriptions share.
+	PopupRelay *popuprelay.Hub
 	// VendorSpend is what ReportVendorSpend recorded.
 	VendorSpend *fakeVendorSpend
 	RPCs        *fakeRPCs
@@ -3193,6 +3197,7 @@ func newHarness(t *testing.T, opts ...option) *harness {
 		Pages:                &fakeSupersededPages{},
 	}
 	h.HeldPages = pageheld.New(h.PageCounts)
+	h.PopupRelay = popuprelay.New(dlog.NewTestLogger())
 
 	opens, err := opentabs.New(h.OpenWorld.deps())
 	if err != nil {
@@ -3283,6 +3288,7 @@ func newHarness(t *testing.T, opts ...option) *harness {
 		ChessBoards:          h.ChessBoards,
 		Latencies:            h.Latencies,
 		HeldPages:            h.HeldPages,
+		PopupRelay:           h.PopupRelay,
 		VendorSpend:          h.VendorSpend,
 		RPCs:                 h.RPCs,
 		Reconnects:           h.reconnects(),

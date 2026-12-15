@@ -754,6 +754,20 @@ func (s *requestLoggingServer) LoadPageInEditor(
 	return serveUnary(s, ctx, "LoadPageInEditor", req, s.server.LoadPageInEditor)
 }
 
+func (s *requestLoggingServer) RelaySidebarPopup(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.RelaySidebarPopupRequest],
+) (*connect.Response[agentreplv1.RelaySidebarPopupResponse], error) {
+	return serveUnary(s, ctx, "RelaySidebarPopup", req, s.server.RelaySidebarPopup)
+}
+
+func (s *requestLoggingServer) ReplyToSidebarPopup(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.ReplyToSidebarPopupRequest],
+) (*connect.Response[agentreplv1.ReplyToSidebarPopupResponse], error) {
+	return serveUnary(s, ctx, "ReplyToSidebarPopup", req, s.server.ReplyToSidebarPopup)
+}
+
 func (s *requestLoggingServer) ReportPageState(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.ReportPageStateRequest],
