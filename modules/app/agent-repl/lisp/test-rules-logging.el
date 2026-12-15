@@ -367,6 +367,9 @@ Each result is `(RELATIVE-FILE OWNER FORM)'."
     ("prompt-queue.el" agent-repl-queue-deferred-prompt
      "agent-repl: deferred the prompt for %s (it runs as its own turn once the current one ends)"
      "confirms the interactive queue command")
+    ("roster.el" agent-repl-roster--roll-back
+     "[agent-repl] Could not show %s, so the selection stays on %s"
+     "tells the user the workspace they were taken to could not be shown, and where the selection stays")
     ("roster.el" agent-repl-roster-echo-finished
      "Agent finished in workspace: %s"
      "is the configured user-facing completion notification")
