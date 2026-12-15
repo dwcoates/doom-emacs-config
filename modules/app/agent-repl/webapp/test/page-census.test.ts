@@ -39,8 +39,8 @@ function place(el: Element, top: number, height: number): void {
   el.getBoundingClientRect = () => boxRect({ top, width: 100, height });
 }
 
-/** A 400px feed box over 2000px of content scrolled to SCROLL_TOP, with one 300px row at its top. */
-function blankFeed(scrollTop: number): void {
+/** A 400px feed box over 2000px of content scrolled to SCROLL_TOP, with one 300px row at its top; answers the row. */
+function blankFeed(scrollTop: number): HTMLElement {
   const { box, rows } = drawRootFeedShell();
   const row = document.createElement("article");
   row.setAttribute("data-feed-row", "r");
@@ -51,6 +51,7 @@ function blankFeed(scrollTop: number): void {
   Object.defineProperty(box, "clientHeight", { value: 400 });
   place(document.getElementById("feed")!, -scrollTop, 2000);
   place(row, -scrollTop, 300);
+  return row;
 }
 
 /** Put an element running each of NAMES in the page, as its computed style states it. */
@@ -144,9 +145,23 @@ describe("installPageCensus", () => {
       expect.objectContaining({
         level: "warn",
         visibility: document.visibilityState,
-        feed_geometry: geometryWith({ scroll_top: 1500, root_rows: 1, rows_in_view: 0 }),
+        feed_geometry: geometryWith({ scroll_top: 1500, root_rows: 1, drawn_rows: 1, rows_in_view: 0 }),
       }),
     ]);
+  });
+
+  it("does not warn when the feed's only root item is not displayed", async () => {
+    // Arrange -- 2026-12-15 16:09: a docked gate row, display: none, was the
+    // feed's one root item.
+    const docked = blankFeed(1500);
+    docked.style.display = "none";
+    installPageCensus(document, after);
+
+    // Act
+    fire();
+
+    // Assert
+    expect(await blankViewRecords()).toEqual([]);
   });
 
   it("does not warn while a row is in the feed's view", async () => {

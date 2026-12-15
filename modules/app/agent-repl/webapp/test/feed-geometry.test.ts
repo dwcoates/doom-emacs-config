@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { boxRect, settableScrollTop } from "./dom-rect.js";
 import { blankView, feedGeometry, GEOMETRY_TAIL_ROWS, type FeedGeometry } from "../src/feed-geometry.js";
+import { DOCKED_ROW_CLASS } from "../src/feed/gate-dock.js";
 import { RESPONSE_RUN_ITEM_CLASS } from "../src/feed/response-run.js";
 import { drawRootFeedShell } from "./root-feed-shell.js";
 
@@ -150,6 +151,19 @@ describe("feedGeometry", () => {
     expect(g.tail.map((b) => [b.top, b.display])).toEqual([[2603, "block"], [null, "none"]]);
   });
 
+  it("counts the root items drawn apart from those not displayed", () => {
+    // Arrange
+    const { rows } = shell(0, 2000, 400);
+    row(rows, 0, 0, 100);
+    row(rows, 0, 0, 0).style.display = "none";
+
+    // Act
+    const g = geometry();
+
+    // Assert
+    expect(g).toMatchObject({ root_rows: 2, drawn_rows: 1, rows_in_view: 1 });
+  });
+
   it("does not count a row drawn outside the feed's row list", () => {
     // Arrange
     const { feed } = shell(0, 2000, 400);
@@ -241,6 +255,34 @@ describe("blankView", () => {
 
     // Assert
     expect(blank).toBe(false);
+  });
+
+  it("is no blank view for a feed whose only root item is not displayed", () => {
+    // Arrange -- 2026-12-15 16:09: the feed's one root item was its docked
+    // gate row, display: none, and warned blank 3 times.
+    const { rows } = shell(0, 400, 400);
+    const docked = row(rows, 0, 0, 0);
+    docked.classList.add(DOCKED_ROW_CLASS);
+    docked.style.display = "none";
+
+    // Act
+    const blank = blankView(geometry());
+
+    // Assert
+    expect(blank).toBe(false);
+  });
+
+  it("is a blank view when a drawn row is out of view beside one not displayed", () => {
+    // Arrange
+    const { rows } = shell(1500, 2000, 400);
+    row(rows, 1500, 0, 300);
+    row(rows, 1500, 0, 0).style.display = "none";
+
+    // Act
+    const blank = blankView(geometry());
+
+    // Assert
+    expect(blank).toBe(true);
   });
 
   it("is no blank view for an empty feed", () => {

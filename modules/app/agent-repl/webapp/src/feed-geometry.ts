@@ -45,6 +45,13 @@ export interface FeedGeometry {
    * wrapping several, which carries no `data-feed-row` of its own.
    */
   readonly root_rows: number;
+  /**
+   * How many of them are displayed. A root item that is `display: none` is
+   * hidden on purpose (a concluded turn's end, the row a docked gate card
+   * stands in for) and is never expected in view (2026-12-15: a feed whose
+   * one root item was its docked row warned blank 3 times).
+   */
+  readonly drawn_rows: number;
   /** How many of them meet the viewport. */
   readonly rows_in_view: number;
   /** Every child of the scroll box, `#feed` and the trays included. */
@@ -61,12 +68,13 @@ export function feedGeometry(doc: Document): FeedGeometry | null {
   if (box === null || feed === null || view === null) return null;
   const boxTop = box.getBoundingClientRect().top;
   const scrollTop = box.scrollTop;
+  const displayed = (el: Element): boolean => view.getComputedStyle(el).display !== "none";
   const describe = (el: Element): BoxGeometry => {
     const rect = el.getBoundingClientRect();
     const style = view.getComputedStyle(el);
     return {
       what: label(el),
-      top: style.display === "none" ? null : Math.round(rect.top - boxTop + scrollTop),
+      top: !displayed(el) ? null : Math.round(rect.top - boxTop + scrollTop),
       height: Math.round(rect.height),
       opacity: style.opacity,
       visibility: style.visibility,
@@ -90,15 +98,20 @@ export function feedGeometry(doc: Document): FeedGeometry | null {
     scroll_height: box.scrollHeight,
     client_height: box.clientHeight,
     root_rows: rows.length,
+    drawn_rows: rows.filter(displayed).length,
     rows_in_view: inView,
     children: [...box.children].map(describe),
     tail: rows.slice(-GEOMETRY_TAIL_ROWS).map(describe),
   };
 }
 
-/** Whether GEOMETRY is a feed holding rows while none of them meets its viewport. */
+/**
+ * Whether GEOMETRY is a feed drawing rows while none of them meets its
+ * viewport. Root items not displayed are never expected in view, so a feed
+ * holding only those is no blank view.
+ */
 export function blankView(geometry: FeedGeometry): boolean {
-  return geometry.root_rows > 0 && geometry.client_height > 0 && geometry.rows_in_view === 0;
+  return geometry.drawn_rows > 0 && geometry.client_height > 0 && geometry.rows_in_view === 0;
 }
 
 /** EL's tag, id and classes, as a selector reads them. */
