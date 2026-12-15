@@ -45,6 +45,9 @@ var blockers = []struct {
 	}},
 	{name: "a held prompt", arrange: func(f *fixture) { f.db.held["w1"] = []wsm.HeldPrompt{{Turn: "held-1"}} }},
 	{name: "a merge in the queue", arrange: func(f *fixture) { f.merge.facts["w1"] = footer.MergeFacts{State: "queued"} }},
+	{name: "a shim relaunch's lease", arrange: func(f *fixture) {
+		f.db.lease = &wsm.Lease{ID: "restart-1", Holder: wsm.HolderRestart, Policy: wsm.PolicyHold}
+	}},
 	{name: "an open child", arrange: func(f *fixture) { f.db.noOpenChildrenErr = errOpenChildren }},
 }
 
@@ -220,6 +223,7 @@ func clearBlockers(f *fixture) {
 	f.running.LiveWork = sessionwatcher.LiveWorkSet{}
 	delete(f.db.held, "w1")
 	delete(f.merge.facts, "w1")
+	f.db.lease = nil
 	f.db.noOpenChildrenErr = nil
 }
 

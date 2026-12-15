@@ -21,6 +21,9 @@ import (
 //     (FellFree, from the session watcher's freeness edge);
 //   - its held prompts changing, one sent or dropped (HoldsChanged, from the
 //     prompt queue's holds sink);
+//   - its occupancy lease changing (LeaseChanged, from the prompt queue's
+//     lease sink): a shim relaunch, a stand-down or a merge that held the
+//     workspace let go, and a finish never acts beside one;
 //   - its merge landing or leaving the queue unlanded (wsedges);
 //   - a request just registered (Reconsider, from the verbs), so a blocker
 //     that cleared between its judgment and its write is not missed;
@@ -64,6 +67,11 @@ func (s *StandingFinishes) FellFree(ws ids.WorkspaceID) { s.Reconsider(ws) }
 // HoldsChanged is the prompt queue stating WS's held prompts anew: one may
 // have been sent or dropped.
 func (s *StandingFinishes) HoldsChanged(ws ids.WorkspaceID) { s.Reconsider(ws) }
+
+// LeaseChanged is the prompt queue's lease edge (promptqueue.LeaseWatcher):
+// WS's occupancy lease was taken or released. A release clears the finish's
+// lease blocker (blockedClose).
+func (s *StandingFinishes) LeaseChanged(ws ids.WorkspaceID) { s.Reconsider(ws) }
 
 // TurnStarted implements wsedges.Observer: a turn starting clears nothing.
 func (s *StandingFinishes) TurnStarted(ids.WorkspaceID) {}
