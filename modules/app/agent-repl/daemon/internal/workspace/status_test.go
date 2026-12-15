@@ -3,12 +3,16 @@ package workspace
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	"google.golang.org/protobuf/proto"
 
+	"agentrepl/logging/logsite"
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 	workspacev1 "agentrepl/proto/workspace/v1"
@@ -463,6 +467,18 @@ func TestStatusFails(t *testing.T) {
 			f.db.workspaces["ws-1"] = wsm.Workspace{ID: "ws-1"}
 			f.db.summaryErr = errors.New("db gone")
 		}, message: "could not read the summary of the workspace whose status was asked"},
+		{name: "unreadable links", arrange: func(f *fixture) {
+			f.db.workspaces["ws-1"] = wsm.Workspace{ID: "ws-1"}
+			f.db.linksReadErr = errors.New("db gone")
+		}, message: "could not read the links of the workspace whose status was asked"},
+		{name: "an unreadable activity", arrange: func(f *fixture) {
+			f.db.workspaces["ws-1"] = wsm.Workspace{ID: "ws-1"}
+			f.db.activityErr = errors.New("db gone")
+		}, message: "could not read the activity of the workspace whose status was asked"},
+		{name: "unreadable open children", arrange: func(f *fixture) {
+			f.db.workspaces["ws-1"] = wsm.Workspace{ID: "ws-1"}
+			f.db.openChildrenErr = errors.New("db gone")
+		}, message: "could not read the open children of the workspace whose status was asked"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -546,6 +562,122 @@ func TestStatusFailsLoudlyWhenAWorkspaceItNamesCannotBeRead(t *testing.T) {
 }
 
 func ptrTo[T any](v T) *T { return &v }
+
+func TestStatusWhoseReadTheRequestEndedIsNoFailure(t *testing.T) {
+	tests := []struct {
+		name    string
+		arrange func(f *fixture, cut error)
+		message string
+	}{
+		{name: "the workspace's record", arrange: func(f *fixture, cut error) { f.db.workspaceErr = cut },
+			message: "the workspace whose status was asked was not read: the status request ended first"},
+		{name: "its links", arrange: func(f *fixture, cut error) { f.db.linksReadErr = cut },
+			message: "the links of the workspace whose status was asked were not read: the status request ended first"},
+		{name: "its summary", arrange: func(f *fixture, cut error) { f.db.summaryErr = cut },
+			message: "the summary of the workspace whose status was asked was not read: the status request ended first"},
+		{name: "its activity", arrange: func(f *fixture, cut error) { f.db.activityErr = cut },
+			message: "the activity of the workspace whose status was asked was not read: the status request ended first"},
+		{name: "its open children", arrange: func(f *fixture, cut error) { f.db.openChildrenErr = cut },
+			message: "the open children of the workspace whose status was asked were not read: the status request ended first"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture(t)
+			f.db.workspaces["ws-1"] = wsm.Workspace{ID: "ws-1"}
+			f.footer.statuses = map[ids.WorkspaceID]*frontendv1.FooterStatus{"ws-1": footerIdle()}
+			tt.arrange(f, fmt.Errorf("query: %w", context.Canceled))
+
+			// Act
+			_, err := f.verbs.Status(context.Background(), "ws-1")
+
+			// Assert
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("Status = %v, want the cut surfaced", err)
+			}
+			if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "info", Operation: opStatus, Message: tt.message}); !ok {
+				t.Errorf("no info record %q: %+v", tt.message, f.log.logger.Records())
+			}
+			if got, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "error"}); ok {
+				t.Errorf("error record %+v, want none for a read the request ended", got)
+			}
+		})
+	}
+}
+
+func TestRefOfWhoseReadTheRequestEndedIsNoFailure(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	f.db.workspaceErr = fmt.Errorf("query: %w", context.Canceled)
+
+	// Act
+	_, err := f.verbs.(*verbs).refOf(context.Background(), "ws-owner", "its owner")
+
+	// Assert
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("refOf = %v, want the cut surfaced", err)
+	}
+	const message = "its owner was not read to name it in a workspace's status: the status request ended first"
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "info", Operation: opStatus, Message: message}); !ok {
+		t.Errorf("no info record %q: %+v", message, f.log.logger.Records())
+	}
+	if got, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "error"}); ok {
+		t.Errorf("error record %+v, want none for a read the request ended", got)
+	}
+}
+
+func TestLogStatusRead(t *testing.T) {
+	tests := []struct {
+		name      string
+		err       error
+		wantLevel string
+		wantMsg   string
+	}{
+		{name: "a request that was cancelled", err: fmt.Errorf("query: %w", context.Canceled), wantLevel: "info", wantMsg: "cut"},
+		{name: "a request past its deadline", err: fmt.Errorf("query: %w", context.DeadlineExceeded), wantLevel: "info", wantMsg: "cut"},
+		{name: "a read that broke", err: errors.New("db gone"), wantLevel: "error", wantMsg: "failed"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture(t)
+
+			// Act
+			f.verbs.(*verbs).logStatusRead(tt.err, logsite.Msg("cut"), logsite.Msg("failed"), dlog.Context{"workspace": "ws-1"})
+
+			// Assert
+			records := f.log.logger.Records()
+			if len(records) != 1 {
+				t.Fatalf("records = %+v, want one", records)
+			}
+			got := records[0]
+			if got.Level != tt.wantLevel || got.Operation != opStatus || got.Message != tt.wantMsg {
+				t.Errorf("record = %s %s %q, want %s %s %q", got.Level, got.Operation, got.Message, tt.wantLevel, opStatus, tt.wantMsg)
+			}
+			if got.Context["workspace"] != "ws-1" || got.Context["cause"] != tt.err.Error() {
+				t.Errorf("context = %+v, want the workspace and the cause", got.Context)
+			}
+		})
+	}
+}
+
+// TestStatusReadsLogThroughLogStatusRead fails a status read that logs its
+// failure by hand, which would record a request the client left at error.
+func TestStatusReadsLogThroughLogStatusRead(t *testing.T) {
+	// Arrange
+	source, err := os.ReadFile("status.go")
+	if err != nil {
+		t.Fatalf("read status.go: %v", err)
+	}
+
+	// Act
+	handRolled := regexp.MustCompile(`\.Error\(opStatus, "could not read`).FindAllString(string(source), -1)
+
+	// Assert
+	if len(handRolled) != 0 {
+		t.Errorf("status.go logs %d failed reads by hand, want every one through logStatusRead", len(handRolled))
+	}
+}
 
 func TestStatusAnswersTheLinks(t *testing.T) {
 	doc := wsm.WorkspaceLink{URL: "https://example.com/ticket", Label: "The tracking ticket", Shown: true}
