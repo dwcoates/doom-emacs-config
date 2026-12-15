@@ -103,10 +103,10 @@ export function installPageCensus(
       }, { dom_nodes, feed_rows, animations },
     );
     if (geometry !== null && blankView(geometry)) {
-      log.warn("the feed holds {root_rows} rows and none of them is in its view", {
+      log.warn("the feed draws {drawn_rows} rows and none of them is in its view", {
         operation: "feed.blank-view",
         context: { feed_geometry: geometry, visibility: doc.visibilityState },
-      }, { root_rows: geometry.root_rows });
+      }, { drawn_rows: geometry.drawn_rows });
     }
   });
 }
