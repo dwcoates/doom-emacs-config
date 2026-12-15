@@ -43,28 +43,44 @@
 (declare-function agent-repl-frontend-reload-webview "frontend")
 (declare-function agent-repl-frontend-reload-webapp "frontend")
 
-(defun agent-repl-itest-host--navigate-and-load (record)
-  "A stand-in for navigating the host web view: RECORD the URL, then load.
-A real navigation ends in the host's load, which replays every page it should
-hold (`agent-repl--webhost-replay'); the stub widget never loads, so the
-replay is run here, exactly where the load would run it."
-  (lambda (_widget url)
-    (funcall record url)
-    (agent-repl--webhost-replay)))
-
-(defun agent-repl-itest-host--ensured-url (script)
-  "The page URL a host call SCRIPT asks the host to hold, or nil.
-Every page lives in the one host web view (webhost.el), so pointing a page
-at a URL is the host's `ensure' call, and that call is the observable,
-whether the page loads at once or in turn (a third argument, its lane, or
-null) and whether a reload asked for it (a fourth, the reload's start, or
-null)."
-  (when (string-match "h\\.ensure(\"[^\"]*\",\"\\([^\"]*\\)\"\\(?:,\\(?:null\\|\"[a-z]+\"\\)\\)?\\(?:,\\(?:null\\|[0-9]+\\)\\)?)" script)
-    (match-string 1 script)))
-(defun agent-repl-itest-host--set-daemon-origin (script)
-  "The origin a host call SCRIPT points the host's own calls at, or nil."
-  (when (string-match "h\\.setDaemon(\"\\([^\"]*\\)\")" script)
-    (match-string 1 script)))
+(defmacro agent-repl-itest-host--with-page-views (page-urls &rest body)
+  "Run BODY with every web view stubbed, pushing each page view's URL on PAGE-URLS.
+Each workspace page is a web view of its own (webhost.el), so creating a
+page is the observable: the URL its xwidget is made at.  The chrome view's
+URL has no workspace and is not recorded.  The xwidget and its window are
+external boundaries, so each view is a live temp buffer standing for it."
+  (declare (indent 1))
+  `(let ((views nil))
+     (unwind-protect
+         (cl-letf (((symbol-function 'agent-repl--frontend-xwidget-available-p) (lambda () t))
+                   ((symbol-function 'agent-repl--frontend-page-views-available-p) (lambda () t))
+                   ((symbol-function 'agent-repl--frontend-getenv) (lambda (_name) nil))
+                   ((symbol-function 'agent-repl--frontend-make-webview-buffer)
+                    (lambda (url)
+                      (when (string-match-p "[?&]workspace=" url) (push url ,page-urls))
+                      (let ((buf (generate-new-buffer "itest-page-view")))
+                        (push buf views)
+                        buf)))
+                   ((symbol-function 'agent-repl--frontend-webview-live-widget)
+                    (lambda (buf) (and (buffer-live-p buf) (intern (buffer-name buf)))))
+                   ((symbol-function 'agent-repl--webview-watch-load) #'ignore)
+                   ((symbol-function 'agent-repl--frontend-attach-hidden) #'ignore)
+                   ((symbol-function 'agent-repl--frontend-resize-widget) #'ignore)
+                   ((symbol-function 'agent-repl--frontend-widget-view-window) (lambda (_xw) nil))
+                   ((symbol-function 'agent-repl--frontend-webview-process-id) (lambda (_xw) nil))
+                   ((symbol-function 'agent-repl--frontend-kill-webview) #'kill-buffer)
+                   ((symbol-function 'agent-repl-dividers-fix-fringes) #'ignore)
+                   ;; A slot is made with its page only where the page is wanted
+                   ;; (page-unload.el); this one is, as a working workspace's is.
+                   ((symbol-function 'agent-repl-page-unload-wanted-p) (lambda (_ws) t)))
+           ,@body)
+       ;; THE SCENARIO'S PAGES END WITH IT: the tables are the editor's own,
+       ;; and a page left in them is the next scenario's.
+       (let ((agent-repl--webhost-killing t))
+         (dolist (buf views) (when (buffer-live-p buf) (kill-buffer buf))))
+       (dolist (table (list agent-repl--webhost-views agent-repl--webhost-incoming
+                            agent-repl--webhost-pages agent-repl--webhost-held-back))
+         (clrhash table)))))
 
 (declare-function agent-repl-popup-open "popup")
 (declare-function agent-repl-link-successor "daemon-link")
@@ -738,26 +754,10 @@ standing page streams starved every later request."
     (agent-repl-itest-host--with-subscription daemon ref
       (agent-repl--ws-put agent-repl-itest-host--ws :frontend 'gui)
       (let ((held nil))
-        (cl-letf (((symbol-function 'agent-repl--frontend-xwidget-available-p) (lambda () t))
-                  ((symbol-function 'agent-repl--frontend-getenv) (lambda (_name) nil))
-                  ;; The xwidget itself is an external boundary and this test is
-                  ;; about the URL the host is asked to hold, not the widget.
-                  ((symbol-function 'agent-repl--frontend-webview-live-widget)
-                   (lambda (&rest _) 'fake-widget))
-                  ((symbol-function 'agent-repl--webhost-watch-load) #'ignore)
-                  ;; A slot is made with its page only where the page is
-                  ;; wanted (page-unload.el); this one is, as a working
-                  ;; workspace's is.
-                  ((symbol-function 'agent-repl-page-unload-wanted-p) (lambda (_ws) t))
-                  ((symbol-function 'agent-repl--frontend-webview-execute-script-value)
-                   (lambda (_widget script _callback)
-                     (when-let ((url (agent-repl-itest-host--ensured-url script)))
-                       (push url held)))))
+        (agent-repl-itest-host--with-page-views held
           ;; Act.
-          (agent-repl--frontend-precreate-webview agent-repl-itest-host--ws)
+          (should (eq (agent-repl--frontend-precreate-webview agent-repl-itest-host--ws) :created))
           ;; Assert.
-          (agent-repl-itest--wait-until (lambda () held) nil
-                                        "the host to be asked to hold the page")
           (should (equal held
                          (list (format "http://ws-%s.localhost:%s/?workspace=%s&dir=%s&log_level=info"
                                       (agent-repl--frontend-page-host-label (plist-get ref :id))
@@ -1736,40 +1736,34 @@ on every relaunch."
               (host-moved nil)
               (calls-moved nil))
           (unwind-protect
-              (cl-letf (((symbol-function 'agent-repl--frontend-xwidget-available-p)
-                         (lambda () t))
-                        ((symbol-function 'agent-repl--frontend-webview-live-widget)
-                         (lambda (&rest _) 'fake-widget))
-                        ((symbol-function 'agent-repl--webhost-watch-load) #'ignore)
-                        ((symbol-function 'agent-repl--frontend-webview-navigate-widget)
-                         (agent-repl-itest-host--navigate-and-load (lambda (url) (push url host-moved))))
-                        ((symbol-function 'agent-repl--frontend-webview-execute-script-value)
-                         (lambda (_widget script _callback)
-                           (when-let ((url (agent-repl-itest-host--ensured-url script)))
-                             (push url navigated))
-                           (when-let ((origin (agent-repl-itest-host--set-daemon-origin script)))
-                             (push origin calls-moved))))
-                        ((symbol-function 'agent-repl--call-in-background-workspace)
-                         (lambda (_ws fn) (funcall fn))))
-                (agent-repl--ws-put agent-repl-itest-host--ws :frontend 'gui)
-                (agent-repl--ws-put agent-repl-itest-host--ws :project-dir
-                                    (agent-repl-itest--fixture-dir "itest-host-ws"))
-                (agent-repl--frontend-precreate-webview agent-repl-itest-host--ws)
-                ;; THE HOST HOLDS THE PAGE: a slot off screen is made with none, and a
-                ;; workspace with no page has nothing to re-point.
-                (agent-repl-webhost-ensure-page agent-repl-itest-host--ws 'shown)
-                (setq navigated nil)
-                ;; Act.
-                (agent-repl-host-on-link-up fresh)
-                ;; Assert.
-                (agent-repl-itest--await-call successor "RegisterWorkspaces")
-                (agent-repl-itest--wait-until
-                 (lambda () (eq (agent-repl-host-conn agent-repl-itest-host--ws) fresh)) nil
-                 "the workspace to be registered on the new daemon")
-                ;; Assert.
-                (should (null navigated))
-                (should (null host-moved))
-                (should (null calls-moved)))
+              (agent-repl-itest-host--with-page-views navigated
+                (cl-letf (((symbol-function 'agent-repl--frontend-webview-navigate-widget)
+                           (lambda (_widget url) (push url host-moved)))
+                          ((symbol-function 'agent-repl--frontend-webview-execute-script-value)
+                           (lambda (_widget script _callback)
+                             (when-let ((origin (agent-repl-itest-host--set-daemon-origin script)))
+                               (push origin calls-moved))))
+                          ((symbol-function 'agent-repl--call-in-background-workspace)
+                           (lambda (_ws fn) (funcall fn))))
+                  (agent-repl--ws-put agent-repl-itest-host--ws :frontend 'gui)
+                  (agent-repl--ws-put agent-repl-itest-host--ws :project-dir
+                                      (agent-repl-itest--fixture-dir "itest-host-ws"))
+                  (agent-repl--frontend-precreate-webview agent-repl-itest-host--ws)
+                  ;; THE HOST HOLDS THE PAGE: a slot off screen is made with none, and a
+                  ;; workspace with no page has nothing to re-point.
+                  (agent-repl-webhost-ensure-page agent-repl-itest-host--ws 'shown)
+                  (setq navigated nil)
+                  ;; Act.
+                  (agent-repl-host-on-link-up fresh)
+                  ;; Assert.
+                  (agent-repl-itest--await-call successor "RegisterWorkspaces")
+                  (agent-repl-itest--wait-until
+                   (lambda () (eq (agent-repl-host-conn agent-repl-itest-host--ws) fresh)) nil
+                   "the workspace to be registered on the new daemon")
+                  ;; Assert.
+                  (should (null navigated))
+                  (should (null host-moved))
+                  (should (null calls-moved))))
             (agent-repl-connect-close fresh)))))))
 
 ;; audit-3 #24
