@@ -270,9 +270,24 @@ func (s *Service) tell(ctx context.Context, prompts prompthandler.Submitter, e e
 	}
 	var told []wsm.WorkspaceSubscription
 	for _, sub := range subs {
-		if sub.Events.Has(e.event) {
-			told = append(told, sub)
+		if !sub.Events.Has(e.event) {
+			continue
 		}
+		// A SUBSCRIBER WHOSE FINISH STANDS IS TOLD NOTHING: its session ends
+		// once nothing blocks the finish, and a notice would start a turn
+		// that blocks it (2026-12-14: a parent waiting on its one child's
+		// finish was told that finish as a turn, which the carry-out then
+		// found running). The daemon's edges, not a notice, finish it.
+		subscriber, err := s.deps.Records.Workspace(ctx, sub.Subscriber)
+		if err != nil {
+			log.Error(op, "could not read a subscriber's record to see whether its finish stands; it is not told of the edge", dlog.WithCause(dlog.Merge(fields, dlog.Context{"subscriber": string(sub.Subscriber)}), err))
+			continue
+		}
+		if subscriber.FinishRequest != nil {
+			log.Info(op, "a subscriber whose finish stands is not told of the edge; its session ends once nothing blocks the finish", dlog.Merge(fields, dlog.Context{"subscriber": string(sub.Subscriber)}))
+			continue
+		}
+		told = append(told, sub)
 	}
 	if len(told) == 0 {
 		return

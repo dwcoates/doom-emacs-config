@@ -2,6 +2,7 @@ package merge
 
 import (
 	"context"
+	"fmt"
 	"sync"
 
 	"agent-repld/internal/dlog"
@@ -141,11 +142,20 @@ func (o *orchestrator) judgeOffQueue(ctx context.Context) bool {
 		o.deps.Log.Global().Error(op, "could not read the merges off their queues to judge whether their work landed", dlog.WithCause(nil, err))
 		return false
 	}
+	repositories, err := o.deps.DB.ListRepositories(ctx)
+	if err != nil {
+		o.deps.Log.Global().Error(op, "could not read the registered repositories whose main checkouts judge the merges off their queues", dlog.WithCause(nil, err))
+		return false
+	}
+	mains := map[ids.RepoID]string{}
+	for _, repository := range repositories {
+		mains[repository.ID] = repository.Dir
+	}
 	changed := false
 	standing := map[ids.WorkspaceID]bool{}
 	for _, record := range records {
 		standing[record.Workspace] = true
-		fact, err := o.judgeOne(ctx, record)
+		fact, err := o.judgeOne(ctx, record, mains)
 		if err != nil {
 			o.log(ctx, record.Workspace).Error(op, "could not judge whether a merge off its queue has work on master; its row is drawn as it was",
 				dlog.WithCause(dlog.Context{"workspace": string(record.Workspace)}, err))
@@ -178,14 +188,18 @@ func (o *orchestrator) judgeOffQueue(ctx context.Context) bool {
 // judgeOne judges RECORD: hidden when its branch is gone, its head is master's
 // ancestor, or master holds a patch-equivalent of one of its commits. Two
 // heads equal to the cached judgement's reuse it without asking further.
-func (o *orchestrator) judgeOne(ctx context.Context, record wsm.OffQueueMerge) (landedFact, error) {
+func (o *orchestrator) judgeOne(ctx context.Context, record wsm.OffQueueMerge, mains map[ids.RepoID]string) (landedFact, error) {
 	ws, err := o.deps.DB.Workspace(ctx, record.Workspace)
 	if err != nil {
 		return landedFact{}, err
 	}
-	main, err := o.deps.Git.MainWorktree(ctx, ws.Dir)
-	if err != nil {
-		return landedFact{}, err
+	// THE REPOSITORY'S REGISTERED CHECKOUT ANSWERS FOR THE BRANCHES, never the
+	// merge's own worktree: a merge that left its queue failing may have lost
+	// its worktree with it (2026-12-14: `git worktree list` run in a removed
+	// worktree directory failed every judgement of an evicted merge).
+	main, ok := mains[ws.Repo]
+	if !ok {
+		return landedFact{}, fmt.Errorf("merge: %s's repository %s is not registered, so no checkout answers whether its work landed", record.Workspace, ws.Repo)
 	}
 	master, err := o.deps.Git.DefaultBranch(ctx, main)
 	if err != nil {

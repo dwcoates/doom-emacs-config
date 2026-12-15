@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"agent-repld/internal/dlog"
 )
 
 // testProcessStarted is when the test binary's package variables were set,
@@ -189,5 +191,78 @@ func TestAMergeLandingRecordedWithoutThemReadsBackWithNeither(t *testing.T) {
 	// Assert
 	if err != nil || len(got) != 1 || got[0].Duration != 0 || got[0].Version != "" {
 		t.Fatalf("read %+v, %v; want a landing with no duration and no version", got, err)
+	}
+}
+
+func TestTakingTheUnjudgedLandingsMarksThemAndLeavesLaterOnes(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	recordMergeLandings(t, s, mergeLanding("h1", LandingThroughQueue, 100), mergeLanding("h2", LandingThroughQueue, 150), mergeLanding("h3", LandingThroughQueue, 200))
+	at := time.Unix(300, 0).UTC()
+
+	// Act
+	taken, err := s.TakeUnjudgedMergeLandings(context.Background(), theLandingRepo, time.Unix(150, 0), at)
+
+	// Assert
+	if err != nil || len(taken) != 2 || taken[0].Head != "h1" || taken[1].Head != "h2" {
+		t.Fatalf("taken = %+v, %v; want h1 then h2, the landings at or before the instant", taken, err)
+	}
+	all, _, err := s.MergeLandingsIn(context.Background(), theLandingRepo, time.Unix(0, 0), time.Unix(1000, 0))
+	if err != nil || len(all) != 3 || !all[0].JudgedAt.Equal(at) || !all[1].JudgedAt.Equal(at) || !all[2].JudgedAt.IsZero() {
+		t.Fatalf("landings = %+v, %v; want the two taken judged at %s and the later one unjudged", all, err, at)
+	}
+}
+
+func TestASecondTakeAnswersNoLandingAlreadyJudged(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	recordMergeLandings(t, s, mergeLanding("h1", LandingThroughQueue, 100))
+	if _, err := s.TakeUnjudgedMergeLandings(context.Background(), theLandingRepo, time.Unix(200, 0), time.Unix(300, 0)); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	taken, err := s.TakeUnjudgedMergeLandings(context.Background(), theLandingRepo, time.Unix(200, 0), time.Unix(400, 0))
+
+	// Assert
+	if err != nil || len(taken) != 0 {
+		t.Fatalf("second take = %+v, %v; want none: a verdict is told to each landing once", taken, err)
+	}
+}
+
+func TestUnjudgedLandingOfReportsALandingUntilItIsTaken(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	recordMergeLandings(t, s, mergeLanding("h1", LandingThroughQueue, 100))
+
+	// Act
+	before, beforeErr := s.UnjudgedLandingOf(context.Background(), theLandingRepo, "ws-h1")
+	if _, err := s.TakeUnjudgedMergeLandings(context.Background(), theLandingRepo, time.Unix(200, 0), time.Unix(300, 0)); err != nil {
+		t.Fatal(err)
+	}
+	after, afterErr := s.UnjudgedLandingOf(context.Background(), theLandingRepo, "ws-h1")
+	never, neverErr := s.UnjudgedLandingOf(context.Background(), theLandingRepo, "ws-none")
+
+	// Assert
+	if beforeErr != nil || afterErr != nil || neverErr != nil || !before || after || never {
+		t.Fatalf("awaits before %v (%v), after %v (%v), never landed %v (%v); want true, false, false", before, beforeErr, after, afterErr, never, neverErr)
+	}
+}
+
+func TestTheJudgedMigrationMarksEveryRecordedLandingTold(t *testing.T) {
+	// Arrange: a file at the layout before judged_at, holding one landing.
+	path := fixtureAt(t, stepNamed(t, "merge_landings_judged")-1)
+	execRaw(t, path, `INSERT INTO merge_landings (repo_key, head, path, branch, workspace_id, workspace_name, landed_at) VALUES ('/repos/a/.git', 'h1', 'queue', 'b1', 'ws-1', 'one', 100)`)
+
+	// Act
+	handle, err := Open(context.Background(), path, WithUnsyncedWrites(), WithLogger(dlog.NewTestLogger()))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	handle.Close()
+
+	// Assert
+	if got := rawScalar[string](t, path, `SELECT coalesce(judged_at, 'null') FROM merge_landings WHERE head = 'h1'`); got != "100" {
+		t.Fatalf("judged_at = %q, want the landing's own instant: every landing recorded before the layout was told its verdict", got)
 	}
 }

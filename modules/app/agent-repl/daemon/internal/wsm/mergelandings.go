@@ -1,6 +1,7 @@
 package wsm
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -71,6 +72,22 @@ ALTER TABLE merge_landings ADD COLUMN duration INTEGER;
 ALTER TABLE merge_landings ADD COLUMN version TEXT;
 `
 
+// mergeLandingsJudgedDDL is the layout-260 addition: when a landing's deploy
+// verdict was told to its workspace (judged_at, ns), NULL while it has not
+// been. A released deploy check tells its verdict to the unjudged landings at
+// or before its deploy and marks them in the same statement
+// (TakeUnjudgedMergeLandings), so a verdict is told to each landing ONCE
+// (2026-12-14: every released check re-told its verdict to every landing ever
+// recorded, and the records of the purged ones among them failed to read, 902
+// times in two releases). Every landing recorded before this layout was told
+// its verdict by the releases since, so the backfill marks them all. IT IS
+// ADDITIVE: the previous build never names the column. The fresh-file schema
+// appends this same text (schema.go).
+const mergeLandingsJudgedDDL = `
+ALTER TABLE merge_landings ADD COLUMN judged_at INTEGER;
+UPDATE merge_landings SET judged_at = landed_at;
+`
+
 // nullableDuration stores an unrecorded (zero) duration as NULL.
 func nullableDuration(d time.Duration) any {
 	if d == 0 {
@@ -128,6 +145,35 @@ type MergeLanding struct {
 	// Version is the version tag the landing created, "" when it moved none
 	// or was recorded before layout 226.
 	Version string
+	// JudgedAt is when the landing's deploy verdict was told to its
+	// workspace; zero while it has not been (TakeUnjudgedMergeLandings).
+	JudgedAt time.Time
+}
+
+// mergeLandingColumns are the columns scanLandingRows reads, in its order.
+const mergeLandingColumns = `head, path, branch, workspace_id, workspace_name, landed_at, COALESCE(duration, 0), COALESCE(version, ''), COALESCE(judged_at, 0)`
+
+// scanLandingRows decodes every row of ROWS, each selected as
+// mergeLandingColumns, as REPO's landing.
+func scanLandingRows(rows *sql.Rows, repo RepoKey) ([]MergeLanding, error) {
+	var out []MergeLanding
+	for rows.Next() {
+		l := MergeLanding{Repo: repo}
+		var path string
+		var at, duration, judged int64
+		if err := rows.Scan(&l.Head, &path, &l.Branch, &l.Workspace, &l.WorkspaceName, &at, &duration, &l.Version, &judged); err != nil {
+			return nil, err
+		}
+		l.Path, l.LandedAt, l.Duration = LandingPath(path), sqlrows.FromNanos(at), time.Duration(duration)
+		if judged != 0 {
+			l.JudgedAt = sqlrows.FromNanos(judged)
+		}
+		if !l.Path.valid() {
+			return nil, &DecodeError{Table: "merge_landings", Row: l.Head, Field: "path", Err: fmt.Errorf("unknown landing path %q", path)}
+		}
+		out = append(out, l)
+	}
+	return out, rows.Err()
 }
 
 // ErrIncompleteLanding refuses a landing record missing what names it.
@@ -189,30 +235,74 @@ func (s *store) MergeLandingsIn(ctx context.Context, repo RepoKey, since, until 
 			return fmt.Errorf("wsm: read when landings began to be recorded: %w", err)
 		}
 		rows, err := s.q(ctx).QueryContext(ctx,
-			`SELECT head, path, branch, workspace_id, workspace_name, landed_at, COALESCE(duration, 0), COALESCE(version, '') FROM merge_landings
+			`SELECT `+mergeLandingColumns+` FROM merge_landings
 			 WHERE repo_key = ? AND landed_at >= ? AND landed_at <= ? ORDER BY landed_at, head`,
 			string(repo), sqlrows.Nanos(since), sqlrows.Nanos(until))
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
-		for rows.Next() {
-			l := MergeLanding{Repo: repo}
-			var path string
-			var at, duration int64
-			if err := rows.Scan(&l.Head, &path, &l.Branch, &l.Workspace, &l.WorkspaceName, &at, &duration, &l.Version); err != nil {
-				return err
-			}
-			l.Path, l.LandedAt, l.Duration = LandingPath(path), sqlrows.FromNanos(at), time.Duration(duration)
-			if !l.Path.valid() {
-				return &DecodeError{Table: "merge_landings", Row: l.Head, Field: "path", Err: fmt.Errorf("unknown landing path %q", path)}
-			}
-			out = append(out, l)
-		}
-		return rows.Err()
+		out, err = scanLandingRows(rows, repo)
+		return err
 	})
 	if err != nil {
 		return nil, time.Time{}, err
 	}
 	return out, sqlrows.FromNanos(began), nil
+}
+
+// TakeUnjudgedMergeLandings marks every landing of REPO at or before UNTIL
+// whose deploy verdict has not been told as told AT, and answers them, oldest
+// first: the landings a released deploy check tells its verdict to. A second
+// take answers none of them, so a verdict is told to each landing once.
+func (s *store) TakeUnjudgedMergeLandings(ctx context.Context, repo RepoKey, until, at time.Time) ([]MergeLanding, error) {
+	const op = "daemon.wsm.take_unjudged_merge_landings"
+	fields := dlog.Context{"repo": string(repo), "until": until, "at": at}
+	repo, err := s.normalizedRepoKey(op, repo, fields)
+	if err != nil {
+		return nil, err
+	}
+	var out []MergeLanding
+	err = s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
+		out = nil
+		rows, err := tx.QueryContext(ctx,
+			`UPDATE merge_landings SET judged_at = ?
+			 WHERE repo_key = ? AND judged_at IS NULL AND landed_at <= ?
+			 RETURNING `+mergeLandingColumns,
+			sqlrows.Nanos(at), string(repo), sqlrows.Nanos(until))
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		out, err = scanLandingRows(rows, repo)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(out, func(a, b MergeLanding) int {
+		if c := a.LandedAt.Compare(b.LandedAt); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.Head, b.Head)
+	})
+	return out, nil
+}
+
+// UnjudgedLandingOf reports whether workspace WS has a landing on REPO whose
+// deploy verdict has not been told: a landing still awaiting its deploy check.
+func (s *store) UnjudgedLandingOf(ctx context.Context, repo RepoKey, ws WorkspaceID) (bool, error) {
+	const op = "daemon.wsm.unjudged_landing_of"
+	fields := dlog.Context{"repo": string(repo), "workspace": string(ws)}
+	repo, err := s.normalizedRepoKey(op, repo, fields)
+	if err != nil {
+		return false, err
+	}
+	var awaits bool
+	err = s.read(ctx, op, fields, func(ctx context.Context) error {
+		return s.q(ctx).QueryRowContext(ctx,
+			`SELECT EXISTS (SELECT 1 FROM merge_landings WHERE repo_key = ? AND workspace_id = ? AND judged_at IS NULL)`,
+			string(repo), string(ws)).Scan(&awaits)
+	})
+	return awaits, err
 }

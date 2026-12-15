@@ -648,6 +648,14 @@ func (f *fakeDB) MergeLandingsIn(ctx context.Context, repo wsm.RepoKey, since, u
 	return f.checks.MergeLandingsIn(ctx, repo, since, until)
 }
 
+func (f *fakeDB) TakeUnjudgedMergeLandings(ctx context.Context, repo wsm.RepoKey, until, at time.Time) ([]wsm.MergeLanding, error) {
+	return f.checks.TakeUnjudgedMergeLandings(ctx, repo, until, at)
+}
+
+func (f *fakeDB) UnjudgedLandingOf(ctx context.Context, repo wsm.RepoKey, ws ids.WorkspaceID) (bool, error) {
+	return f.checks.UnjudgedLandingOf(ctx, repo, ws)
+}
+
 func (f *fakeDB) QueueBypass(_ context.Context, id ids.WorkspaceID) (wsm.QueueBypass, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
