@@ -107,7 +107,8 @@ public struct ScreenScan: Equatable, Sendable {
     /// Center's application element rather than a window (`applicationRole`).
     public var applicationEntries: Set<String>
     /// The key of each window that closed between the window list's read
-    /// and its own (`AccessibilityNode.isGone`), so it holds nothing.
+    /// and the end of its own (`AccessibilityNode.isGone`), so it holds
+    /// nothing.
     public var vanishedWindows: Set<String>
 
     public init(notifications: [ShownNotification], unrecognizedWindows: [String: String] = [:],

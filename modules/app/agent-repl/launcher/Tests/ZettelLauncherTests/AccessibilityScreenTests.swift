@@ -14,6 +14,43 @@ struct FakeNode: AccessibilityNode {
     var roleError: Int32?
 }
 
+/// When a scripted window is torn down: it answers its first `readsLeft`
+/// reads, and every read after them answers as a gone element would.
+final class Teardown {
+    var readsLeft: Int
+    /// How many reads it answered.
+    private(set) var reads = 0
+
+    init(readsLeft: Int = .max) {
+        self.readsLeft = readsLeft
+    }
+
+    /// Spends one read, answering whether the window was still there for it.
+    func read() -> Bool {
+        reads += 1
+        guard readsLeft > 0 else { return false }
+        readsLeft -= 1
+        return true
+    }
+}
+
+/// A scripted element of a window that `teardown` tears down partway
+/// through its reads.
+struct TearingNode: AccessibilityNode {
+    let shape: FakeNode
+    let teardown: Teardown
+
+    var role: String? { teardown.read() ? shape.role : nil }
+    var subrole: String? { teardown.read() ? shape.subrole : nil }
+    var identifier: String? { teardown.read() ? shape.identifier : nil }
+    var nodeDescription: String? { teardown.read() ? shape.nodeDescription : nil }
+    var rawActionNames: [String] { teardown.read() ? shape.rawActionNames : [] }
+    var children: [TearingNode] {
+        teardown.read() ? shape.children.map { TearingNode(shape: $0, teardown: teardown) } : []
+    }
+    var roleError: Int32? { teardown.read() ? shape.roleError : AXError.invalidUIElement.rawValue }
+}
+
 let closeRaw = "Name:Close\nTarget:0x0\nSelector:(null)"
 
 /// A notification's group as macOS 26.2 draws it (measured 2026-11-25).
@@ -234,6 +271,48 @@ final class ScanWindowsTests: XCTestCase {
         XCTAssertEqual(result.scan, ScreenScan(notifications: [
             ShownNotification(identifier: "A", description: "Slack, a, b", actions: ["AXPress", "Show Details", "Close"]),
         ], notificationWindows: ["w1"], vanishedWindows: ["gone"]))
+    }
+
+    func testAWindowTornDownAfterItsFirstReadIsVanishedNotUnreadable() {
+        // Arrange: a window that answered one read and was gone for the rest
+        // (seen 2026-12-15 19:40:38 and 19:54:51 UTC as an unreadable window
+        // laid out as `?[AXError -25202]`).
+        let windows = [(key: "w1", node: TearingNode(shape: FakeNode(role: "AXWindow"), teardown: Teardown(readsLeft: 1)))]
+
+        // Act
+        let result = scanWindows(windows)
+
+        // Assert
+        XCTAssertEqual(result.scan, ScreenScan(notifications: [], vanishedWindows: ["w1"]))
+    }
+
+    func testAWindowTornDownByItsLastReadIsVanishedWithNoNotifications() {
+        // Arrange: count the reads a banner's window answers, then script it
+        // torn down for the last of them alone.
+        let shape = bannerWindow([notificationGroup("A", "Slack, a, b")])
+        let live = Teardown()
+        _ = scanWindows([(key: "w1", node: TearingNode(shape: shape, teardown: live))])
+        let windows = [(key: "w1", node: TearingNode(shape: shape, teardown: Teardown(readsLeft: live.reads - 1)))]
+
+        // Act
+        let result = scanWindows(windows)
+
+        // Assert
+        XCTAssertEqual(result.scan, ScreenScan(notifications: [], vanishedWindows: ["w1"]))
+        XCTAssertTrue(result.elements.isEmpty)
+    }
+
+    func testAWindowThereForEveryReadShowsItsNotifications() {
+        // Arrange
+        let windows = [(key: "w1", node: TearingNode(shape: bannerWindow([notificationGroup("A", "Slack, a, b")]), teardown: Teardown()))]
+
+        // Act
+        let result = scanWindows(windows)
+
+        // Assert
+        XCTAssertEqual(result.scan, ScreenScan(notifications: [
+            ShownNotification(identifier: "A", description: "Slack, a, b", actions: ["AXPress", "Show Details", "Close"]),
+        ], notificationWindows: ["w1"]))
     }
 
     func testAWindowWhoseRoleCannotBeReadIsUnreadableWithItsError() {
