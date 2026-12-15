@@ -113,6 +113,7 @@ the module."
       ;; no graceful mode and no prefix argument -- and bounces the
       ;; workspace's shim (session resumed) and webapp page.
       :desc "Restart workspace (shim + page)" "o C-c" #'agent-repl-restart-workspace
+      :desc "Toggle fullscreen mode (no sidebar, tab bar shown)" "o f" #'agent-repl-toggle-fullscreen-mode
       :desc "Claude input" "o v" #'agent-repl-focus-input
       :desc "Copy file reference" "o r" #'agent-repl-copy-reference
       :desc "Reload webview (rebuilt bundle)" "o l" #'agent-repl-frontend-reload-webview

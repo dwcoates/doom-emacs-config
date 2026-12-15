@@ -3030,6 +3030,16 @@ but nothing stops Emacs's own line recalculation from moving it."
              (lambda (_frame) t)))
     (should (= 0 (agent-repl--tabbar-target-rows 'frame-a)))))
 
+;;;; Fullscreen mode keeps the bar over a shown workspace.
+(ert-deftest agent-repl-test-tabbar-target-rows-fixed-in-fullscreen-mode ()
+  "A frame showing a workspace's webview keeps the bar in fullscreen mode."
+  (cl-letf (((symbol-function 'agent-repl--tabbar-webview-shown-p) (lambda (_frame) t))
+            ((symbol-function 'agent-repl--ws-frame-name) (lambda (_frame) "one"))
+            ((symbol-function 'agent-repl-roster-thread-p) (lambda (_ws) nil)))
+    (let ((agent-repl-fullscreen-mode t))
+      (should (= agent-repl--tabline-row-count
+                 (agent-repl--tabbar-target-rows 'frame-a))))))
+
 (ert-deftest agent-repl-test-tabbar-target-rows-fixed-for-a-shown-thread ()
   "A frame showing a chat thread's webview keeps the fixed row count."
   (cl-letf (((symbol-function 'agent-repl--tabbar-webview-shown-p) (lambda (_frame) t))

@@ -2927,6 +2927,8 @@ the frame's own layout, independent of which frame is selected."
              (agent-repl--agent-view-buffer-p (window-buffer window)))
            (window-list frame 'never)))
 
+(defvar agent-repl-fullscreen-mode)
+
 (defun agent-repl--tabbar-target-rows (frame)
   "Return the `tab-bar-lines' FRAME should carry right now.
 The tab bar shows unless the agent webview is on screen: a frame showing
@@ -2935,8 +2937,12 @@ every other frame gets the fixed `agent-repl--tabline-row-count'.
 
 A CHAT THREAD KEEPS THE BAR (owner ruling, 2026-10-24: in the Chat view
 the tab bar is shown, so a workspace is one click away): a thread is on
-no tab, so the webapp's chat names no workspace to return to."
+no tab, so the webapp's chat names no workspace to return to.
+
+FULLSCREEN MODE (`agent-repl-fullscreen-mode', sidebar-view.el) keeps the
+bar too: the sidebar that stands beside the webview is gone."
   (if (and (agent-repl--tabbar-webview-shown-p frame)
+           (not agent-repl-fullscreen-mode)
            (not (agent-repl-roster-thread-p (agent-repl--ws-frame-name frame))))
       0
     agent-repl--tabline-row-count))

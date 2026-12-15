@@ -886,6 +886,8 @@ other workspace takes the right layout when it is next shown."
       (when (equal ws (agent-repl--ws-current-name))
         (agent-repl-window--ensure-layout)))))
 
+(defvar agent-repl-fullscreen-mode)
+
 (defun agent-repl-window--ensure-sidebar (ws view-win)
   "Show the sidebar beside WS's panels when VIEW-WIN stands without it.
 THE SIDEBAR STANDS WITH THE PANELS (sidebar-view.el), in a full-height side
@@ -893,7 +895,8 @@ window of its own: a layout change that took it off the frame while the
 panels stayed (a `delete-window' on it, a restored configuration saved
 without it) gets it back.  Non-nil when it was shown; nil when there is no
 view on screen or the sidebar already stands."
-  (when (and view-win (not (agent-repl-sidebar-view-window)))
+  (when (and view-win (not agent-repl-fullscreen-mode)
+             (not (agent-repl-sidebar-view-window)))
     (agent-repl--log ws "window--ensure-layout: ws={ws} the sidebar's window is missing beside the panels; showing it" :ws ws)
     (agent-repl-sidebar-view-show)
     t))

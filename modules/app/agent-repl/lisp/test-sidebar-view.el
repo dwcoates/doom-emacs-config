@@ -542,3 +542,48 @@ Binds `made' to that buffer; it is killed afterwards."
 (provide 'test-sidebar-view)
 
 ;;; test-sidebar-view.el ends here
+
+;;;; ---- Fullscreen mode ----
+
+(ert-deftest agent-repl-test-sv-fullscreen-mode-keeps-the-sidebar-off-the-frame ()
+  "Showing the sidebar in fullscreen mode makes no window and answers nil."
+  (agent-repl-test-sv--with-created
+    (agent-repl-test-sv--with-frame
+      (let ((agent-repl-fullscreen-mode t))
+        (should-not (agent-repl-sidebar-view-show))
+        (should-not (agent-repl-sidebar-view-window))))))
+
+(ert-deftest agent-repl-test-sv-toggling-into-fullscreen-hides-the-sidebar-and-reapplies-the-bar ()
+  "Entering the mode hides the sidebar and re-pins the tab bar."
+  (let ((agent-repl-fullscreen-mode nil) hidden pinned)
+    (cl-letf (((symbol-function 'agent-repl-sidebar-view-hide) (lambda () (setq hidden t)))
+              ((symbol-function 'agent-repl-tabbar-apply-row-count) (lambda () (setq pinned t)))
+              ((symbol-function 'agent-repl--info) #'ignore)
+              ((symbol-function 'message) #'ignore))
+      (agent-repl-toggle-fullscreen-mode)
+      (should agent-repl-fullscreen-mode)
+      (should hidden)
+      (should pinned))))
+
+(ert-deftest agent-repl-test-sv-toggling-out-of-fullscreen-shows-the-sidebar-when-panels-stand ()
+  "Leaving the mode brings the sidebar back when the panels are on screen."
+  (let ((agent-repl-fullscreen-mode t) shown)
+    (cl-letf (((symbol-function 'agent-repl-sidebar-view-show) (lambda () (setq shown t)))
+              ((symbol-function 'agent-repl--panels-any-visible-p) (lambda () t))
+              ((symbol-function 'agent-repl-tabbar-apply-row-count) #'ignore)
+              ((symbol-function 'agent-repl--info) #'ignore)
+              ((symbol-function 'message) #'ignore))
+      (agent-repl-toggle-fullscreen-mode)
+      (should-not agent-repl-fullscreen-mode)
+      (should shown))))
+
+(ert-deftest agent-repl-test-sv-toggling-out-of-fullscreen-without-panels-shows-no-sidebar ()
+  "Leaving the mode with no panels on screen opens no sidebar."
+  (let ((agent-repl-fullscreen-mode t) shown)
+    (cl-letf (((symbol-function 'agent-repl-sidebar-view-show) (lambda () (setq shown t)))
+              ((symbol-function 'agent-repl--panels-any-visible-p) (lambda () nil))
+              ((symbol-function 'agent-repl-tabbar-apply-row-count) #'ignore)
+              ((symbol-function 'agent-repl--info) #'ignore)
+              ((symbol-function 'message) #'ignore))
+      (agent-repl-toggle-fullscreen-mode)
+      (should-not shown))))
