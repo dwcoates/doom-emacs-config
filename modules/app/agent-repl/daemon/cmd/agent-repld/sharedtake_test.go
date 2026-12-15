@@ -42,6 +42,12 @@ func newPrivateAccept(t *testing.T) *server.SharedAccept {
 // holderServes is an ensure that finds the holder serving.
 func holderServes(context.Context, string) error { return nil }
 
+// testSharedOpts is a SharedAccept's options for a test that is not about
+// the hand-back: one that takes the connection and answers nothing.
+func testSharedOpts(log dlog.Logger) server.SharedOpts {
+	return server.SharedOpts{HandBack: func(*os.File) error { return nil }, EndBound: sockethold.TakeBound, Log: log}
+}
+
 func TestSharedTakeEnsuresItsHolderBeforeItTakes(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -213,7 +219,7 @@ func TestYieldStopsTheSharedAcceptBeforeItYieldsTheClaim(t *testing.T) {
 		t.Fatal(err)
 	}
 	accept := newPrivateAccept(t)
-	if err := accept.AddShared(shared, newFakeReturned(), &spyLogger{}); err != nil {
+	if err := accept.AddShared(shared, newFakeReturned(), testSharedOpts(&spyLogger{})); err != nil {
 		t.Fatalf("AddShared: %v", err)
 	}
 	claim := &yieldingClaim{}
@@ -278,7 +284,7 @@ func TestYieldBootClaimYieldsUnlessTheStreamGenuinelyFailsToStop(t *testing.T) {
 				t.Fatal(err)
 			}
 			accept := newPrivateAccept(t)
-			if err := accept.AddShared(shared, tc.returned(t), &spyLogger{}); err != nil {
+			if err := accept.AddShared(shared, tc.returned(t), testSharedOpts(&spyLogger{})); err != nil {
 				t.Fatalf("AddShared: %v", err)
 			}
 			claim := &yieldingClaim{}
@@ -451,7 +457,7 @@ func acceptedShared(t *testing.T) (net.Conn, net.Conn) {
 		t.Fatal(err)
 	}
 	accept := newPrivateAccept(t)
-	if err := accept.AddShared(shared, newFakeReturned(), &spyLogger{}); err != nil {
+	if err := accept.AddShared(shared, newFakeReturned(), testSharedOpts(&spyLogger{})); err != nil {
 		t.Fatalf("AddShared: %v", err)
 	}
 	client, err := net.Dial("tcp", shared.Addr().String())

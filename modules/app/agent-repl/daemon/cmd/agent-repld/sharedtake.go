@@ -114,7 +114,7 @@ func (s *sharedTake) take() error {
 			s.takeErr = fmt.Errorf("open the holder's stream of handed-back connections at %s: %w", s.holder, err)
 			return
 		}
-		if err := s.accept.AddShared(s.ln, returned, s.log); err != nil {
+		if err := s.accept.AddShared(s.ln, returned, server.SharedOpts{HandBack: s.handBack, EndBound: sockethold.TakeBound, Log: s.log}); err != nil {
 			// THE STOP CAME FIRST: this daemon's shutdown (or yield) stopped
 			// the shared accept between the caller's departed check and this
 			// add, so it is standing down. It advertises nothing, and the
