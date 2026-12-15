@@ -662,6 +662,11 @@ func TestWebviews(t *testing.T) {
 		{"returned on the fresh build", func(f *fixture) { f.t.WebviewReported("ws-a", "web-fresh-build") }, "done:reloaded"},
 		{"returned on an older build", func(f *fixture) { f.t.WebviewReported("ws-a", "web-old-build") }, "running:reloading"},
 		{"closed while reloading is not skipped", func(f *fixture) { f.t.WebviewGone("ws-a") }, "running:reloading"},
+		{"its reload reached no Emacs", func(f *fixture) { f.t.WebviewUnreached("ws-a") }, "failed:no Emacs serves its workspace, so its reload reached nothing"},
+		{"unreached after it returned stays reloaded", func(f *fixture) {
+			f.t.WebviewReported("ws-a", "web-fresh-build")
+			f.t.WebviewUnreached("ws-a")
+		}, "done:reloaded"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
