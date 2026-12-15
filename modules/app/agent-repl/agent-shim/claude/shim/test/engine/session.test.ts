@@ -3034,7 +3034,7 @@ describe("a prompt joining the running turn", () => {
 
   /** The transcript the vendor writes: the turn's records in file order, a fold as a queued_command attachment. */
   const writeFoldTranscript = (h: Harness, lines: Record<string, unknown>[]): void => {
-    const sessionId = freshSessionId(h.queries[0]?.spec as QuerySpec);
+    const sessionId = freshSessionId(h.queries[0]?.spec);
     writeTranscript(h.configDir, h.cwd, sessionId, lines);
   };
   const replyLine = (uuid: string): Record<string, unknown> => ({ type: "assistant", uuid });

@@ -909,7 +909,7 @@ export class TurnEngine {
       { turn_id: turn, budget_ms: budgetMs, shim_turn: behind },
       "a StartTurn arrived while the shim's own turn runs; it waits for that turn to end, then opens its turn",
     );
-    if (holder?.keepalive === true) await this.interruptKeepalive(holder, turn);
+    if (holder?.keepalive) await this.interruptKeepalive(holder, turn);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let onAbort: (() => void) | undefined;
     const expired = new Promise<KeepaliveWait>((resolve) => {
