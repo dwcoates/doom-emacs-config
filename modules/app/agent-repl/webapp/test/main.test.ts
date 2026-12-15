@@ -787,16 +787,16 @@ function filedCauses(arm: string): unknown[] {
     .map((call) => call.record.context?.cause);
 }
 
-/** Put the page in the webhost's iframe: a parent window that takes its posts. */
-function embedInWebhost(): Window {
-  const webhost = { postMessage: vi.fn() } as unknown as Window;
-  vi.stubGlobal("parent", webhost);
-  return webhost;
+/** Put the page in its own Emacs web view: the message handler Emacs registers on every web view. */
+function embedInWebhost(): { post: ReturnType<typeof vi.fn> } {
+  const post = vi.fn();
+  vi.stubGlobal("webkit", { messageHandlers: { agentRepl: { postMessage: post } } });
+  return { post };
 }
 
-/** Deliver DATA to the page as the webhost posting it. */
-function fromWebhost(webhost: Window, data: unknown): void {
-  window.dispatchEvent(new MessageEvent("message", { data, source: webhost }));
+/** Deliver DATA to the page as Emacs posting it into its web view. */
+function fromWebhost(data: unknown): void {
+  (window as unknown as { agentReplPage: { post(data: unknown): string } }).agentReplPage.post(data);
 }
 
 describe("a page in the webhost", { timeout: BOOT_TIMEOUT_MS }, () => {
@@ -809,10 +809,10 @@ describe("a page in the webhost", { timeout: BOOT_TIMEOUT_MS }, () => {
   });
 
   test("returns the feed to its tail when the webhost shows it", async () => {
-    const webhost = embedInWebhost();
+    embedInWebhost();
     await bootMain();
 
-    fromWebhost(webhost, { channel: "agent-repl-host", kind: "presence", shown: true });
+    fromWebhost({ channel: "agent-repl-host", kind: "presence", shown: true });
 
     expect(page.feedWorkspaceSelected).toHaveBeenCalledTimes(1);
   });

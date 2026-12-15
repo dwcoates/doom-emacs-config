@@ -227,7 +227,7 @@ the load landed last, so the daemon counted a page no web view held."
 (ert-deftest agent-repl-test-pr-a-deferred-page-is-restated-not-held ()
   "A page a host reload deferred is held here, not by the host: it restates not-held.
 2026-11-27: every handover restated a dozen deferred pages held against a
-census of a few frames (daemon.server.host_frames cause=emacs_only)."
+census of a few frames (daemon.pageheld.views cause=emacs_only)."
   (agent-repl-test-pr--with
     ;; Arrange
     (push '("alpha" . slot) agent-repl-test-pr--pages)
