@@ -307,6 +307,18 @@ describe("this repository's committed metaprompt", () => {
     expect(text).toContain("A workspace that owns a pull request not yet merged waits for agent-repl's notice, below.");
   });
 
+  it("spells every landing finish with its placement, which the daemon refuses a landing without", () => {
+    // Arrange
+    const home = homeOnThisRepository();
+    // Act
+    const text = readMetaprompt(home) ?? "";
+    // Assert — 2026-12-15: an agent wrote the landing from prose that said
+    // "with its placement" but showed no flag, and the daemon refused it.
+    expect(text).toContain("Landed is work that lands through its repository's deploy: `agent-repld workspace finished here -placement back`, or `-placement front` for a hotfix.");
+    expect(text).toContain("Work that still has to land is landed: `agent-repld workspace finished here -placement back`, as `/agent-repl-merge-queue` says.");
+    expect(text).not.toContain("`agent-repld workspace finished here` with its placement");
+  });
+
   it("requires a workspace to store its task's link and every resource its work creates, unasked", () => {
     // Arrange
     const home = homeOnThisRepository();
