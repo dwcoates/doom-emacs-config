@@ -1227,6 +1227,80 @@ placeholder's teardown — arrives from a continuation."
       ;; Assert
       (should-not (agent-repl--open-progress-active-p "test-ws")))))
 
+(defmacro agent-repl-test--with-refusing-frontend (running-p &rest body)
+  "Run BODY with `agent-repl-simple' dispatching into a frontend that refuses.
+RUNNING-P is the frontend's `running-p-fn' verdict.  Both capabilities
+signal the `user-error' an Emacs without xwidget-webkit answers, and the
+warn record of the placeholder's failure lands in `warned'."
+  (declare (indent 1))
+  `(agent-repl-test--with-clean-state
+     (let ((warned nil))
+       (cl-letf (((symbol-function '+workspace-current-name) (lambda () "test-ws"))
+                 ((symbol-function 'use-region-p) (lambda () nil))
+                 ((symbol-function 'agent-repl-host-ref)
+                  (lambda (_ws) '(:id "ws-1" :dir "/w/1")))
+                 ((symbol-function 'agent-repl-host-stream) (lambda (_ws) t))
+                 ((symbol-function 'agent-repl--open-progress-show)
+                  (lambda (_ws buf) buf))
+                 ((symbol-function 'agent-repl--emit-warn) (agent-repl-test--record-into warned))
+                 ((symbol-function 'agent-repl--ws-frontend)
+                  (lambda (_ws)
+                    (agent-repl-frontend-create
+                     :name 'probe
+                     :open-fn (lambda (_ws) (user-error "no xwidget-webkit support"))
+                     :kill-fn #'ignore
+                     :running-p-fn (lambda (_ws) ,running-p)
+                     :show-fn (lambda (_ws) (user-error "no xwidget-webkit support"))
+                     :supported-backends '(claude)))))
+         ,@body))))
+
+(ert-deftest agent-repl-test-panels-a-refused-open-re-signals ()
+  "The open's signal still reaches its caller, which records the failed row."
+  ;; Arrange
+  (agent-repl-test--with-refusing-frontend nil
+    ;; Act / Assert
+    (should-error (agent-repl-simple) :type 'user-error)))
+
+(ert-deftest agent-repl-test-panels-a-refused-open-fails-its-placeholder-at-once ()
+  "A refused open resolves its placeholder to a failure naming the refusal."
+  ;; Arrange
+  (agent-repl-test--with-refusing-frontend nil
+    ;; Act
+    (ignore-errors (agent-repl-simple))
+    ;; Assert
+    (let ((entry (agent-repl--open-progress-entry "test-ws")))
+      (should (eq (plist-get entry :phase) :failed))
+      (should (equal (plist-get entry :detail) "no xwidget-webkit support")))))
+
+(ert-deftest agent-repl-test-panels-a-refused-open-cancels-the-escalation ()
+  "A refused open leaves no timer to report a stall over the failure."
+  ;; Arrange
+  (agent-repl-test--with-refusing-frontend nil
+    ;; Act
+    (ignore-errors (agent-repl-simple))
+    ;; Assert
+    (should-not (plist-get (agent-repl--open-progress-entry "test-ws") :timer))))
+
+(ert-deftest agent-repl-test-panels-a-refused-open-is-recorded ()
+  "The placeholder's failure reaches the canonical log with the refusal."
+  ;; Arrange
+  (agent-repl-test--with-refusing-frontend nil
+    ;; Act
+    (ignore-errors (agent-repl-simple))
+    ;; Assert
+    (should (seq-some (lambda (line)
+                        (string-search "open-progress: FAILED detail=no xwidget-webkit support" line))
+                      warned))))
+
+(ert-deftest agent-repl-test-panels-a-refused-show-fails-its-placeholder-at-once ()
+  "A running workspace whose show refuses fails its placeholder too."
+  ;; Arrange
+  (agent-repl-test--with-refusing-frontend t
+    ;; Act
+    (should-error (agent-repl-simple) :type 'user-error)
+    ;; Assert
+    (should (eq (plist-get (agent-repl--open-progress-entry "test-ws") :phase) :failed))))
+
 (ert-deftest agent-repl-test-panels-open-raises-a-placeholder ()
   "SPC o c on a stopped workspace leaves a visible placeholder behind."
   ;; Arrange / Act
