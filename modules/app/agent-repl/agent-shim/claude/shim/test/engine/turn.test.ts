@@ -101,6 +101,8 @@ interface Harness {
     command: conversationv1.AgentInterruptedByUser | undefined;
     afterInterrupt: boolean;
   }[];
+  /** Every turn the engine started the bounded stop wait for, with whether its slot was already released. */
+  readonly stopsIssued: { turn: string; released: boolean }[];
 }
 
 async function harness(persistence: RecordingPersistence = new RecordingPersistence()): Promise<Harness> {
@@ -148,6 +150,7 @@ async function harness(persistence: RecordingPersistence = new RecordingPersiste
     watchers: [] as AgentPageSession[],
     watchersEnded: 0,
     stopCommands: [],
+    stopsIssued: [],
     shellStarts: new Map<string, PersistEntry>(),
     userDetaches: [],
     retiredUserDetaches: [],
@@ -201,6 +204,9 @@ async function harness(persistence: RecordingPersistence = new RecordingPersiste
     },
     noteStopCommand: (turn, command) => {
       state.stopCommands.push({ turn: turn.value, command, afterInterrupt: query.calls.includes("interrupt") });
+    },
+    stopIssued: (turn) => {
+      state.stopsIssued.push({ turn: turn.id.value, released: state.open !== turn && state.adopted !== turn });
     },
   };
   return Object.assign(state, { turns: new TurnEngine(context) });
@@ -2367,6 +2373,44 @@ describe("KillTurn", () => {
     expect(response.result.case === "success" ? response.result.value.killed?.how.case : undefined).toBe(
       "agentOnly",
     );
+  });
+
+  it.each([
+    { name: "an unforced kill", force: false },
+    { name: "a forced kill", force: true },
+  ])("starts the bounded stop wait for $name once the turn left its slot", async ({ force }) => {
+    // Arrange
+    const h = await harness();
+    await h.turns.startTurn(startTurn());
+
+    // Act
+    await h.turns.killTurn(kill(force));
+
+    // Assert
+    expect(h.stopsIssued).toEqual([{ turn: "turn-1", released: true }]);
+  });
+
+  it("starts the bounded stop wait for a rollback's interrupt once the turn left its slot", async () => {
+    // Arrange
+    const h = await harness();
+    await h.turns.startTurn(startTurn());
+
+    // Act
+    await h.turns.interruptForRollback();
+
+    // Assert
+    expect(h.stopsIssued).toEqual([{ turn: "turn-1", released: true }]);
+  });
+
+  it("starts no bounded stop wait for a kill refused with no turn open", async () => {
+    // Arrange
+    const h = await harness();
+
+    // Act
+    await h.turns.killTurn(kill(false));
+
+    // Assert
+    expect(h.stopsIssued).toEqual([]);
   });
 
   it("holds the caller's commanded_by for the killed turn's terminal, verbatim", async () => {

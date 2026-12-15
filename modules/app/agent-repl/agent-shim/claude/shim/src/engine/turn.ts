@@ -225,6 +225,14 @@ export interface SessionContext {
    */
   noteStopCommand(turn: conversationv1.TurnId, command: conversationv1.AgentInterruptedByUser | undefined): void;
   /**
+   * Start THE ONE BOUNDED WAIT for the vendor's result of the stop just issued
+   * on `turn`, which has left its slot: if the vendor never answers within the
+   * bound, the session writes the stopped turn's interrupted terminal itself
+   * and lets whatever waited behind it go on (engine/session.ts
+   * `armStopBound`). Nothing is armed when that result already came.
+   */
+  stopIssued(turn: OpenTurn): void;
+  /**
    * Register an open `WatchAgent` tail so the teardown can conclude it.
    *
    * A standing tail must not be CUT at the exit: the consumer is waiting on it
@@ -1291,7 +1299,8 @@ export class TurnEngine {
    * Interrupt `open` and stop `spawned`: THE ONE STOP of an open turn, shared by
    * KillTurn (forced or not) and RollBackSession, so a rollback interrupts a
    * turn exactly as an unforced kill does and the daemon sees the same
-   * interrupted terminal on WatchAgent.
+   * interrupted terminal on WatchAgent. Every such stop then waits a bounded
+   * time for the vendor's stop result ({@link SessionContext.stopIssued}).
    */
   private async interrupt(
     open: OpenTurn,
@@ -1309,6 +1318,7 @@ export class TurnEngine {
     }
     await this.stopWork(spawned);
     this.session.releaseTurn(open);
+    this.session.stopIssued(open);
   }
 
   /**

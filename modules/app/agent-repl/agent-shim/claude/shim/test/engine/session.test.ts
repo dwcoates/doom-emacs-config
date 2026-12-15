@@ -3223,6 +3223,286 @@ describe("a prompt joining the running turn", () => {
     expect([charged, (await startDuring(h, "turn-3")).result.case]).toEqual(["turn-2", "success"]);
   });
 
+  // EVERY STOPPED TURN ENDS WITHIN A BOUND (container-sidebar-overhaul,
+  // 2026-12-14: a vendor that never answered a stop left the turn in flight on
+  // the daemon until its next boot).
+  describe("a stopped turn the vendor never answers", () => {
+    const INTERJECTION = create(conversationv1.AgentInterruptedByUserSchema, {
+      command: { case: "interjection", value: create(conversationv1.AgentInterruptedByUserInterjectionSchema, {}) },
+    });
+
+    /** Fake the timers the bounded stop wait runs on, for this test alone. */
+    const fakeTimers = (): void => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+    };
+
+    /** Kill turn-1, stating the user's interjection when `stated`. */
+    const killTurn1 = (h: Harness, stated = true): Promise<shimv1.KillTurnResponse> =>
+      h.engine.killTurn(
+        create(shimv1.KillTurnRequestSchema, {
+          turn: create(conversationv1.TurnIdSchema, { value: "turn-1" }),
+          ...(stated ? { commandedBy: INTERJECTION } : {}),
+        }),
+      );
+
+    /** Every adoption row the engine wrote, in order. */
+    const adoptions = (h: Harness): conversationv1.AgentPrompt[] =>
+      h.persistence.buffered.flatMap((entry) =>
+        entry.item.kind === "prompt" && entry.item.prompt.origin === conversationv1.PromptOrigin.VENDOR_STARTED
+          ? [entry.item.prompt]
+          : [],
+      );
+
+    /** A frame stamped as the vendor's answer to the send `uuid`. */
+    const stampedWith = (message: SdkMessage, uuid: string): SdkMessage =>
+      ({ ...message, user_message_uuid: uuid, user_message_uuids: [uuid] }) as SdkMessage;
+
+    /** The terminals the shim wrote itself for a stop the vendor never answered. */
+    const shimTerminals = (h: Harness): PersistEntry[] =>
+      [...h.persistence.durable, ...h.persistence.buffered].filter((entry) =>
+        entry.source.vendorUuid.startsWith("stop-unanswered-"),
+      );
+
+    /** A started session with turn-1 running, killed, and its timers faked. */
+    async function killedTurn(h: Harness, stated = true): Promise<void> {
+      await started(h);
+      await realPrompt(h, "turn-1");
+      fakeTimers();
+      await killTurn1(h, stated);
+    }
+
+    it("writes nothing of its own until the bound runs out", async () => {
+      // Arrange
+      const h = harness();
+      await killedTurn(h);
+
+      // Act
+      vi.advanceTimersByTime(199);
+
+      // Assert
+      expect(shimTerminals(h)).toEqual([]);
+    });
+
+    it("writes the stopped turn's interrupted terminal with the stop's command once the bound runs out", async () => {
+      // Arrange
+      const h = harness();
+      await killedTurn(h);
+
+      // Act
+      vi.advanceTimersByTime(200);
+
+      // Assert
+      const [entry] = shimTerminals(h);
+      const frame = entry?.item.kind === "frame" ? entry.item.frame : undefined;
+      const outcome = frame?.result.case === "success" ? frame.result.value.outcome : undefined;
+      const cause = outcome?.case === "interrupted" ? outcome.value.cause : undefined;
+      expect({
+        count: shimTerminals(h).length,
+        turn: entry?.turn?.value,
+        discriminator: entry?.source.discriminator,
+        keepalive: entry?.keepalive,
+        cause: cause?.case,
+        command: cause?.case === "byUser" ? cause.value.command.case : undefined,
+      }).toEqual({
+        count: 1,
+        turn: "turn-1",
+        discriminator: "agent_frame.success.interrupted.by_user",
+        keepalive: false,
+        cause: "byUser",
+        command: "interjection",
+      });
+    });
+
+    it("concludes a stop issued with no stated command with an empty by_user cause", async () => {
+      // Arrange
+      const h = harness();
+      await killedTurn(h, false);
+
+      // Act
+      vi.advanceTimersByTime(200);
+
+      // Assert
+      const entry = shimTerminals(h)[0];
+      const frame = entry?.item.kind === "frame" ? entry.item.frame : undefined;
+      const outcome = frame?.result.case === "success" ? frame.result.value.outcome : undefined;
+      const cause = outcome?.case === "interrupted" ? outcome.value.cause : undefined;
+      expect([cause?.case, cause?.case === "byUser" ? cause.value.command.case : "none"]).toEqual(["byUser", undefined]);
+    });
+
+    it("records the conclusion at ERROR with the turn, the bound, the measured wait and the reason", async () => {
+      // Arrange
+      const h = harness();
+      await killedTurn(h);
+      const mark = logSinkMark();
+
+      // Act
+      vi.advanceTimersByTime(200);
+
+      // Assert
+      const record = logRecordsSince(mark).find((entry) => entry.message.startsWith("concluded a stopped turn the vendor never answered"));
+      expect(record).toMatchObject({
+        level: "error",
+        context: {
+          turn_id: "turn-1",
+          bound_ms: 200,
+          measured_ms: 0,
+          reason: "the vendor never answered the stop within the bound; the shim concluded the interrupted turn itself",
+        },
+      });
+    });
+
+    it("writes no terminal of its own when the vendor answers the stop within the bound", async () => {
+      // Arrange
+      const h = harness();
+      await killedTurn(h);
+      await h.engine.onSdkMessage(resultMessage("turn-1-stop-result"));
+
+      // Act
+      vi.advanceTimersByTime(1_000);
+
+      // Assert
+      expect(shimTerminals(h)).toEqual([]);
+    });
+
+    it("drops a late stop result for the turn it concluded, folding nothing and adopting nothing", async () => {
+      // Arrange
+      const h = harness();
+      await killedTurn(h);
+      vi.advanceTimersByTime(200);
+      const folded = h.fold.contexts.length;
+
+      // Act
+      await h.engine.onSdkMessage(resultMessage("turn-1-late-stop-result"));
+
+      // Assert
+      expect({ folded: h.fold.contexts.length - folded, adopted: adoptions(h).length, terminals: shimTerminals(h).length }).toEqual({
+        folded: 0,
+        adopted: 0,
+        terminals: 1,
+      });
+    });
+
+    it("drops a late stop result stamped with the stopped turn's send", async () => {
+      // Arrange
+      const h = harness();
+      await started(h);
+      await realPrompt(h, "turn-1");
+      const send = h.minted.at(-1) ?? "";
+      fakeTimers();
+      await killTurn1(h);
+      vi.advanceTimersByTime(200);
+      const folded = h.fold.contexts.length;
+
+      // Act
+      await h.engine.onSdkMessage(stampedWith(resultMessage("turn-1-late-stop-result"), send));
+
+      // Assert
+      expect(h.fold.contexts.length - folded).toBe(0);
+    });
+
+    it("records the dropped late stop result at INFO with the turn", async () => {
+      // Arrange
+      const h = harness();
+      await killedTurn(h);
+      vi.advanceTimersByTime(200);
+      const mark = logSinkMark();
+
+      // Act
+      await h.engine.onSdkMessage(resultMessage("turn-1-late-stop-result"));
+
+      // Assert
+      expect(logRecordsSince(mark).find((entry) => entry.message.startsWith("dropped the vendor's late stop result"))).toMatchObject({
+        level: "info",
+        context: { turn_id: "turn-1" },
+      });
+    });
+
+    it("takes a new StartTurn after a dropped late stop result", async () => {
+      // Arrange
+      const h = harness();
+      await killedTurn(h);
+      vi.advanceTimersByTime(200);
+      await h.engine.onSdkMessage(resultMessage("turn-1-late-stop-result"));
+
+      // Act
+      const response = await startDuring(h, "turn-3");
+
+      // Assert
+      expect(response.result.case).toBe("success");
+    });
+
+    it("forgets the turns it concluded once a real turn opens, so a later unstamped result is folded", async () => {
+      // Arrange
+      const h = harness();
+      await killedTurn(h);
+      vi.advanceTimersByTime(200);
+      await realPrompt(h, "turn-3");
+      const folded = h.fold.contexts.length;
+      const mark = logSinkMark();
+
+      // Act
+      await h.engine.onSdkMessage(resultMessage("unstamped-result"));
+
+      // Assert
+      expect({
+        folded: h.fold.contexts.length - folded,
+        dropped: logRecordsSince(mark).filter((entry) => entry.message.startsWith("dropped the vendor's late stop result")).length,
+      }).toEqual({ folded: 1, dropped: 0 });
+    });
+
+    it("opens the prompt waiting to join the stopped turn as its own turn, after the stopped turn's terminal", async () => {
+      // Arrange
+      const h = harness();
+      await started(h);
+      await realPrompt(h, "turn-1");
+      await join(h, "turn-2");
+      fakeTimers();
+      await killTurn1(h);
+
+      // Act
+      vi.advanceTimersByTime(200);
+
+      // Assert
+      expect(rowsAfterStart(h).slice(-2)).toEqual(["terminal:turn-1", "prompt:turn-2"]);
+    });
+
+    it("concludes a stopped turn whose query dies before the bound, ahead of the join waiting on it", async () => {
+      // Arrange
+      const h = harness();
+      await started(h);
+      await realPrompt(h, "turn-1");
+      await join(h, "turn-2");
+      await killTurn1(h);
+
+      // Act
+      h.queries[0]?.query.end();
+      await new Promise((resolve) => setImmediate(resolve));
+
+      // Assert
+      expect({ rows: rowsAfterStart(h).slice(-3), stopTerminals: shimTerminals(h).length }).toEqual({
+        rows: ["terminal:turn-1", "prompt:turn-2", "terminal:turn-2"],
+        stopTerminals: 1,
+      });
+    });
+
+    it("concludes a stopped turn the session is torn down under before the bound", async () => {
+      // Arrange
+      const h = harness();
+      await started(h);
+      await realPrompt(h, "turn-1");
+      await killTurn1(h);
+
+      // Act
+      await h.engine.standDown("SIGTERM");
+
+      // Assert
+      expect(shimTerminals(h).map((entry) => entry.turn?.value)).toEqual(["turn-1"]);
+    });
+  });
+
   it("keeps the waiting prompt waiting while the killed turn's stop result is owed", async () => {
     // Arrange
     const h = harness();
@@ -17444,6 +17724,39 @@ describe("RollBackSession", () => {
     expect({ restartedBeforeStop, outcome: outcome(response) }).toEqual({ restartedBeforeStop: 1, outcome: "success" });
   });
 
+  it("goes on once the shim concludes an interrupted turn whose stop result never comes within the bound", async () => {
+    // Arrange
+    const h = harness();
+    await started(h);
+    await realPrompt(h, "turn-2");
+    writeTranscript(h.configDir, h.cwd, freshSessionId((await untilQuery(h, 0)).spec), threeTurns());
+    const before = h.queries[0]?.query;
+    if (before === undefined) throw new Error("no query");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const pending = h.engine.rollBackSession(rollBack("turn-2", ["turn-2"]));
+    await settledUntil(() => before.calls.includes("interrupt"));
+    await settledUntil(() => false);
+    const restartedBeforeBound = h.queries.length;
+
+    // Act
+    vi.advanceTimersByTime(200);
+    vi.useRealTimers();
+    const response = await pending;
+
+    // Assert
+    const concluded = [...h.persistence.durable, ...h.persistence.buffered].filter((entry) =>
+      entry.source.vendorUuid.startsWith("stop-unanswered-"),
+    );
+    expect({ restartedBeforeBound, outcome: outcome(response), concluded: concluded.map((entry) => entry.turn?.value) }).toEqual({
+      restartedBeforeBound: 1,
+      outcome: "success",
+      concluded: ["turn-2"],
+    });
+  });
+
   it("answers success at the cut, then settles refused with the vendor's words when the restarted query refuses it at boot", async () => {
     // Arrange
     const refusal = "Resume rejected by --resume-drops-turn: resuming at a1 would discard entries";
@@ -20696,6 +21009,51 @@ describe("an agent's prompt delivered as a peer message", () => {
       ["turn-1", undefined],
       ["turn-2", undefined],
     ]);
+  });
+
+  it("concludes the stopped turn with its interrupted terminal ahead of the join the vendor started past it", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    const [joined] = await unrunPeerTurnWithJoins(h, sends, ["turn-2"]);
+    await killFirst(h);
+
+    // Act
+    await vendorRuns(h, joined ?? "", "turn-2");
+
+    // Assert
+    const rows = [...h.persistence.durable, ...h.persistence.buffered].flatMap((entry) => {
+      if (entry.source.vendorUuid.startsWith("stop-unanswered-")) {
+        const frame = entry.item.kind === "frame" ? entry.item.frame : undefined;
+        const outcome = frame?.result.case === "success" ? frame.result.value.outcome : undefined;
+        const cause = outcome?.case === "interrupted" ? outcome.value.cause : undefined;
+        return [`stop-terminal:${entry.turn?.value ?? ""}:${cause?.case === "byUser" ? (cause.value.command.case ?? "") : ""}`];
+      }
+      return entry.item.kind === "prompt" ? [`prompt:${entry.item.prompt.id?.value ?? ""}`] : [];
+    });
+    expect(rows).toEqual(["prompt:turn-1", "stop-terminal:turn-1:interjection", "prompt:turn-2"]);
+  });
+
+  it("records the stopped turn it concluded past a started join at ERROR with the bound and the reason", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    const [joined] = await unrunPeerTurnWithJoins(h, sends, ["turn-2"]);
+    await killFirst(h);
+    const mark = logSinkMark();
+
+    // Act
+    await vendorRuns(h, joined ?? "", "turn-2");
+
+    // Assert
+    expect(logRecordsSince(mark).find((entry) => entry.message.startsWith("concluded a stopped turn the vendor never answered"))).toMatchObject({
+      level: "error",
+      context: {
+        turn_id: "turn-1",
+        bound_ms: 200,
+        reason: "the vendor started its next command before it answered the stop; the shim concluded the interrupted turn itself",
+      },
+    });
   });
 
   it("hands the stopped turn's command to no frame of a join the vendor started past it", async () => {

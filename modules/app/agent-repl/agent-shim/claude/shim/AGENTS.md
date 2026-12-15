@@ -1077,9 +1077,10 @@ The contract is `endpoint_start_turn.proto` (`StartTurnRequest.turn`) and
   before anything changes.
 - **THE ORDER**: plan; `restore_files` dry run (`files_not_restorable`
   changes nothing); interrupt through KillTurn's own unforced path
-  (`TurnEngine.interruptForRollback`) and wait (bounded,
-  `ROLLBACK_STOP_SETTLE_MS`) for the stop result to be folded on the OLD
-  query, so WatchAgent gets the ordinary interrupted terminal; `restore_files`
+  (`TurnEngine.interruptForRollback`) and wait for the stopped turn's
+  terminal on the OLD query, through the one bounded wait every stop takes
+  (`STOP_RESULT_BOUND_MS`; the shim writes the terminal itself when the vendor
+  never answers), so WatchAgent gets the ordinary interrupted terminal; `restore_files`
   stops the dropped turns' detached work through the forced kill's own stop
   (`stopWorkSpawnedBy`) and rewinds the files on the old query; then the one
   in-place restart (`replaceQuery`) resumes at the fork point, with
@@ -1336,6 +1337,17 @@ list (`src/engine/session.ts`); the contract is the comment on
   a kill, whose queued input the SDK still runs), makes the join the NEXT
   turn: it takes the slot in the same step and its row is written as that
   turn's first.
+- **A STOPPED TURN ENDS WITHIN A BOUND** (`armStopBound`,
+  `STOP_RESULT_BOUND_MS` = 200 ms, three times the worst kill-to-terminal
+  measured in production, 63 ms). Every stop of an open turn (KillTurn,
+  forced or not, and the rollback's interrupt) waits that long for the
+  vendor's stop result; a vendor that never answers gets the stopped turn
+  concluded by the shim (`concludeStoppedTurn`: `interrupted.by_user` with the
+  held command, coordinate `stop-unanswered-<turn id>`, recorded at ERROR),
+  and a join waiting on it opens as its own turn. The same writer concludes
+  the stopped turn when the vendor starts its next command first, or when the
+  query ends. A late stop result for a turn the shim concluded is dropped at
+  INFO, never written as a second terminal.
 - **A DEATH OR TEARDOWN ENDS IT WITH THE REST** (`turnsOwedAnEnd`): after the
   running turn's terminal, each join is announced as its own turn and ended,
   in the order they were sent.

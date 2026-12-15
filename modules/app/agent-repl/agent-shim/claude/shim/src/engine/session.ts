@@ -815,15 +815,20 @@ const KEEPALIVE_REWIND_COMPONENT = "shim-engine-keepalive-rewind";
 const NETWORK_COMPONENT = "network";
 
 /**
- * How long a rollback waits for the interrupted turn's own stop result.
+ * How long a stopped turn waits for the vendor's stop result before the shim
+ * concludes it itself (`armStopBound`). THE ONE BOUNDED WAIT every stop of an
+ * open turn takes: KillTurn's, forced or not, and the rollback's, which shares
+ * KillTurn's interrupt.
  *
- * THE INTERRUPTED TERMINAL IS THE VENDOR'S TO WRITE, and it rides the OLD query:
- * closing that query before its stop result is folded would leave the daemon's
- * WatchAgent with no terminal for the turn. A LAST RESORT: an interrupt's
- * result arrives within the vendor's own stop latency (the same round trip a
- * KillTurn's terminal rides), so nothing healthy reaches this.
+ * MEASURED from production logs 2026-11-16 through 2026-12-14: kill to the
+ * interrupted terminal, 7 samples, median 5 ms, worst 63 ms. The bound is
+ * three times the worst.
+ *
+ * A VENDOR THAT NEVER ANSWERS A STOP left the turn in flight on the daemon with
+ * nothing to end it (container-sidebar-overhaul, 2026-12-14: a turn stopped at
+ * 21:01:24 stood until the next daemon boot closed it as orphaned at 21:23).
  */
-const ROLLBACK_STOP_SETTLE_MS = 10_000;
+const STOP_RESULT_BOUND_MS = 200;
 
 /**
  * How long a replaced query's vendor child may take to EXIT before its
@@ -1217,8 +1222,21 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    * convert/terminals.ts) or a real turn opens.
    */
   let failedCompactionError: string | undefined;
-  /** Settled when the held {@link stopCommand} retires: the stopped turn's result was folded. */
+  /** Settled when the held {@link stopCommand} retires: the stopped turn's terminal was written. */
   let stopRetired: Settleable<void> | undefined;
+  /**
+   * THE BOUNDED WAIT for the held {@link stopCommand}'s result, armed once the
+   * stopped turn left its slot ({@link armStopBound}); undefined when none
+   * runs. Cleared whenever the stop command retires.
+   */
+  let stopBound: { readonly turn: string; readonly timer: ReturnType<typeof setTimeout>; readonly issuedAtMs: number } | undefined;
+  /**
+   * THE STOPPED TURNS THE SHIM CONCLUDED ITSELF, whose vendor stop result, if it
+   * ever comes, is dropped rather than written as a second terminal
+   * ({@link dropLateStopResult}). Cleared when a real turn opens, so it stays
+   * small.
+   */
+  const stopConcluded = new Set<string>();
   /**
    * THE ROLLBACK IN PROGRESS, from its first step until its restart has
    * settled. While it stands the keep-alive does not beat and the network
@@ -2813,6 +2831,10 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       // plane drops every tagged session fact.
       const attribution = keepaliveScope.attribute(message, verdict);
       if (!attribution.keepalive) updateGaps.heard();
+      // A STOP RESULT THE SHIM ALREADY ANSWERED ITSELF is folded into nothing:
+      // the stopped turn has its terminal, and the ledger above has already
+      // seen the vendor turn end.
+      if (verdict.ended && !attribution.keepalive && dropLateStopResult(verdict)) return;
       // A TURN THE VENDOR ABSORBED ENDS BEFORE THE SEND THAT ABSORBED IT GOES ON,
       // so its terminal is its last row and the send's rows follow it.
       // Awaited ONLY when there is something to conclude or adopt, so an
@@ -3368,15 +3390,17 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    * THE VENDOR STARTED A WAITING JOIN WHILE THE TURN IT JOINED STILL OWES ITS
    * STOP RESULT. The vendor runs its commands in order, so a stopped turn's
    * result comes before the next command starts; once a join starts, that
-   * result will never come (the vendor never ran the stopped turn). The stop
-   * command is retired and the join takes the slot as its own turn, so its
-   * frames and its result are its own. Nothing happens for any other frame.
+   * result will never come (the vendor never ran the stopped turn). The shim
+   * concludes the stopped turn itself ({@link concludeStoppedTurn}), and the
+   * join takes the slot as its own turn, so its frames and its result are its
+   * own. Nothing happens for any other frame.
    */
   function openJoinStartedPastStoppedTurn(running: VendorTurn): void {
     if (running.kind !== "send" || running.retired) return;
     const waiting = joins[0];
     if (waiting?.turn.id.value !== running.send.turnId || open !== undefined) return;
     if (!stopResultOwed(waiting.into)) return;
+    const measuredMs = stopWaitedMs();
     LOGGER.error(
       {
         turn_id: waiting.turn.id.value,
@@ -3385,7 +3409,16 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       },
       "the vendor started a prompt sent to join a stopped turn whose stop result never came; the join runs as its own turn",
     );
-    retireStopCommand("the vendor started the next command; the stopped turn's result will never come");
+    concludeStoppedTurn("the vendor started the next command; the stopped turn's result will never come");
+    LOGGER.error(
+      {
+        turn_id: waiting.into.id.value,
+        bound_ms: STOP_RESULT_BOUND_MS,
+        measured_ms: measuredMs,
+        reason: "the vendor started its next command before it answered the stop; the shim concluded the interrupted turn itself",
+      },
+      "concluded a stopped turn the vendor never answered: the shim wrote its interrupted terminal",
+    );
     openJoinAsOwnTurn("the vendor started it past a stopped turn whose stop result never came");
   }
 
@@ -4253,6 +4286,10 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     const held = stopCommand;
     if (held === undefined) return;
     stopCommand = undefined;
+    if (stopBound !== undefined) {
+      clearTimeout(stopBound.timer);
+      stopBound = undefined;
+    }
     const retired = stopRetired;
     stopRetired = undefined;
     retired?.resolve();
@@ -4260,6 +4297,136 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       { turn_id: held.turn.value, command: held.command?.command.case ?? "unstated", why },
       "the held stop command retired",
     );
+  }
+
+  /**
+   * Arm THE ONE BOUNDED WAIT for the vendor's result of the stop held for
+   * `turn`, which has just left its slot ({@link STOP_RESULT_BOUND_MS}). If the
+   * bound runs out with the stop still held, the shim concludes the stopped turn
+   * itself and lets whatever waited behind it go on, exactly as the vendor's own
+   * stop result would have. Nothing is armed when the stop already retired (its
+   * result came while the interrupt was being sent), and a wait already armed
+   * for the same stop stands.
+   */
+  function armStopBound(turn: conversationv1.TurnId): void {
+    if (stopCommand?.turn.value !== turn.value) {
+      LOGGER.debug({ turn_id: turn.value }, "the stopped turn's terminal is already written; no bounded wait is armed");
+      return;
+    }
+    if (stopBound?.turn === turn.value) return;
+    if (stopBound !== undefined) clearTimeout(stopBound.timer);
+    const issuedAtMs = deps.nowMs();
+    const timer = setTimeout(() => {
+      stopBound = undefined;
+      concludeUnansweredStop(turn, issuedAtMs);
+    }, STOP_RESULT_BOUND_MS);
+    stopBound = { turn: turn.value, timer, issuedAtMs };
+    LOGGER.debug({ turn_id: turn.value, bound_ms: STOP_RESULT_BOUND_MS }, "waiting a bounded time for the vendor's stop result");
+  }
+
+  /** How long the held stop has waited for its result, or absence when no bounded wait was armed. */
+  function stopWaitedMs(): number | undefined {
+    return stopBound === undefined ? undefined : deps.nowMs() - stopBound.issuedAtMs;
+  }
+
+  /**
+   * The bound ran out with the stop of `turn` still held: the shim concludes the
+   * stopped turn, and the join waiting on it, if any, opens as its own turn.
+   */
+  function concludeUnansweredStop(turn: conversationv1.TurnId, issuedAtMs: number): void {
+    const held = stopCommand;
+    if (held?.turn.value !== turn.value) return;
+    concludeStoppedTurn("the vendor never answered the stop within the bound");
+    LOGGER.error(
+      {
+        turn_id: turn.value,
+        bound_ms: STOP_RESULT_BOUND_MS,
+        measured_ms: deps.nowMs() - issuedAtMs,
+        reason: "the vendor never answered the stop within the bound; the shim concluded the interrupted turn itself",
+      },
+      "concluded a stopped turn the vendor never answered: the shim wrote its interrupted terminal",
+    );
+    openJoinBehindStoppedTurn(turn);
+  }
+
+  /**
+   * THE ONE WRITER OF A STOPPED TURN'S TERMINAL THE VENDOR NEVER ANSWERED: the
+   * held stop's turn is concluded `interrupted.by_user`, carrying the command
+   * the stop was issued under (an empty one when none was stated), exactly as
+   * the vendor's own stop result is folded (convert/terminals.ts), under a
+   * coordinate of the shim's own. The turn is remembered so a late stop result
+   * for it is dropped ({@link dropLateStopResult}), and the stop command
+   * retires, which releases a rollback waiting on it. Answers the concluded
+   * turn, or absence when no stop was held.
+   */
+  function concludeStoppedTurn(why: string): conversationv1.TurnId | undefined {
+    const held = stopCommand;
+    if (held === undefined) return undefined;
+    if (identity !== undefined) {
+      const agentId = identity.agentId;
+      const coordinate = `stop-unanswered-${held.turn.value}`;
+      deps.persistence.write([
+        {
+          agentId,
+          upsertKey: terminalUpsertKey(agentId, coordinate),
+          source: {
+            vendorUuid: `${coordinate}-${identity.vendorSessionId}`,
+            discriminator: "agent_frame.success.interrupted.by_user",
+          },
+          keepalive: false,
+          turn: held.turn,
+          item: {
+            kind: "frame",
+            frame: create(conversationv1.AgentFrameSchema, {
+              agentId,
+              result: {
+                case: "success",
+                value: create(conversationv1.AgentSuccessSchema, {
+                  outcome: {
+                    case: "interrupted",
+                    value: create(conversationv1.AgentInterruptedSchema, {
+                      cause: {
+                        case: "byUser",
+                        value: held.command ?? create(conversationv1.AgentInterruptedByUserSchema, {}),
+                      },
+                    }),
+                  },
+                }),
+              },
+            }),
+          },
+        },
+      ]);
+    }
+    stopConcluded.add(held.turn.value);
+    failedCompactionError = undefined;
+    retireStopCommand(why);
+    return held.turn;
+  }
+
+  /**
+   * Whether the ended vendor turn `verdict` names is the stop result of a turn
+   * the shim already concluded ({@link concludeStoppedTurn}): the result of the
+   * stopped turn's own send, or a result no reply named while nothing else
+   * runs (the vendor answers a stop that way when the stopped turn had not
+   * replied yet). Such a result is dropped, never written as a second
+   * terminal, and recorded.
+   */
+  function dropLateStopResult(verdict: SendVerdict): boolean {
+    if (stopConcluded.size === 0) return false;
+    let late: string | undefined;
+    if (verdict.turn.kind === "send" && stopConcluded.has(verdict.turn.send.turnId)) {
+      late = verdict.turn.send.turnId;
+    } else if (verdict.turn.kind === "vendor" && verdict.openedVendorTurn && adopted === undefined) {
+      late = [...stopConcluded].at(-1);
+    }
+    if (late === undefined) return false;
+    stopConcluded.delete(late);
+    LOGGER.info(
+      { turn_id: late, attributed: verdict.turn.kind },
+      "dropped the vendor's late stop result for a stopped turn the shim already concluded; no second terminal is written",
+    );
+    return true;
   }
 
   /**
@@ -5683,13 +5850,16 @@ export function createEngine(deps: EngineDeps): SessionEngine {
   }
 
   /**
-   * Wait for the interrupted turn's own stop result to be folded — the held
-   * stop command retires on it — bounded by {@link ROLLBACK_STOP_SETTLE_MS}.
+   * Wait for the interrupted turn's terminal to be written — the held stop
+   * command retires on it — by the vendor's own stop result or, once
+   * {@link STOP_RESULT_BOUND_MS} runs out, by the shim ({@link armStopBound}):
+   * the one bounded wait every stop takes.
    */
   async function awaitStopResult(interrupted: OpenTurn): Promise<void> {
     if (stopCommand === undefined) return;
+    armStopBound(interrupted.id);
     stopRetired ??= settleable();
-    await withinBound(stopRetired.promise, ROLLBACK_STOP_SETTLE_MS, `the stop result of interrupted turn ${interrupted.id.value}`);
+    await stopRetired.promise;
   }
 
   /**
@@ -7255,6 +7425,16 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    * announced when it is reached.
    */
   function* turnsOwedAnEnd(why: string): Generator<OpenTurn> {
+    // A STOPPED TURN STILL OWED ITS STOP RESULT ends first: the query that
+    // would carry that result is ending, and the join waiting on it is
+    // announced below, after its terminal.
+    const stopped = concludeStoppedTurn(why);
+    if (stopped !== undefined) {
+      LOGGER.info(
+        { turn_id: stopped.value, why },
+        "concluded a stopped turn as interrupted: the query its stop result would ride is ending",
+      );
+    }
     if (open !== undefined) yield open;
     if (adopted !== undefined) yield adopted;
     for (let joined = openJoinAsOwnTurn(why); joined !== undefined; joined = openJoinAsOwnTurn(why)) yield joined;
@@ -8086,6 +8266,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     setOpenTurn: (turn) => {
       if (!turn.keepalive) {
         retireStopCommand("a real turn opened");
+        stopConcluded.clear();
         failedCompactionError = undefined;
         vendorErrorRetry.promptSubmitted(turn.id.value);
       }
@@ -8098,6 +8279,9 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     // A READ, NOT A SEND: the uuid is derived directly, so the `promptUuid`
     // seam goes on observing exactly the uuids the engine sends under.
     promptRecorded: (turnId) => transcriptIndexOf(requireIdentity().vendorSessionId).holds(promptVendorUuid(turnId)),
+    stopIssued: (turn) => {
+      armStopBound(turn.id);
+    },
     noteStopCommand: (turn, command) => {
       stopCommand = { turn, command };
       LOGGER.debug(
