@@ -41,4 +41,17 @@ message WebFootprint {
   int64 processes = 2;
   // The largest one's footprint in bytes.
   int64 largest_bytes = 3;
+  // Every web content process the sample read, largest first. Each workspace
+  // page runs in a web content process of its own, so the daemon joins these
+  // with the page processes Emacs reports (agentrepl.v1.PageWebProcess) to
+  // state each beating page's own footprint, never only the largest's.
+  repeated WebFootprintProcess process_footprints = 4;
+}
+
+// One web content process's footprint in a web-content sample.
+message WebFootprintProcess {
+  // The process id.
+  uint32 pid = 1;
+  // Its physical footprint in bytes (macOS phys_footprint).
+  int64 bytes = 2;
 }

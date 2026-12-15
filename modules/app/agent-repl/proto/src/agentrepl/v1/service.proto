@@ -134,6 +134,8 @@ import "agentrepl/v1/endpoint_select_chat_text.proto";
 import "agentrepl/v1/endpoint_select_feed_row.proto";
 import "agentrepl/v1/endpoint_select_in_editor.proto";
 import "agentrepl/v1/endpoint_load_page_in_editor.proto";
+import "agentrepl/v1/endpoint_relay_sidebar_popup.proto";
+import "agentrepl/v1/endpoint_reply_to_sidebar_popup.proto";
 import "agentrepl/v1/endpoint_ask_about_response.proto";
 import "agentrepl/v1/endpoint_select_response_text.proto";
 import "agentrepl/v1/endpoint_select_workspace.proto";
@@ -802,6 +804,12 @@ service AgentRepl {
   // relayed to the workspace's host stream so the editor loads the page. See
   // endpoint_load_page_in_editor.proto.
   rpc LoadPageInEditor(LoadPageInEditorRequest) returns (LoadPageInEditorResponse);
+  // The sidebar's popup change, pushed to the shown workspace's page, which
+  // draws the copy over its feed. See endpoint_relay_sidebar_popup.proto.
+  rpc RelaySidebarPopup(RelaySidebarPopupRequest) returns (RelaySidebarPopupResponse);
+  // What the reader did on a page's copy of a sidebar popup, pushed back to
+  // the sidebar that drew it. See endpoint_reply_to_sidebar_popup.proto.
+  rpc ReplyToSidebarPopup(ReplyToSidebarPopupRequest) returns (ReplyToSidebarPopupResponse);
 
   // The webview's half of the handover rendezvous, called on the NEW
   // daemon. See endpoint_adopt_web_workspace.proto.

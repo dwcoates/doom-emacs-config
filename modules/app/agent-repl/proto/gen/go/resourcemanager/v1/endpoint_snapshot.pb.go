@@ -214,9 +214,14 @@ type WebFootprint struct {
 	// How many web content processes the host ran.
 	Processes int64 `protobuf:"varint,2,opt,name=processes,proto3" json:"processes,omitempty"`
 	// The largest one's footprint in bytes.
-	LargestBytes  int64 `protobuf:"varint,3,opt,name=largest_bytes,json=largestBytes,proto3" json:"largest_bytes,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	LargestBytes int64 `protobuf:"varint,3,opt,name=largest_bytes,json=largestBytes,proto3" json:"largest_bytes,omitempty"`
+	// Every web content process the sample read, largest first. Each workspace
+	// page runs in a web content process of its own, so the daemon joins these
+	// with the page processes Emacs reports (agentrepl.v1.PageWebProcess) to
+	// state each beating page's own footprint, never only the largest's.
+	ProcessFootprints []*WebFootprintProcess `protobuf:"bytes,4,rep,name=process_footprints,json=processFootprints,proto3" json:"process_footprints,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *WebFootprint) Reset() {
@@ -270,6 +275,68 @@ func (x *WebFootprint) GetLargestBytes() int64 {
 	return 0
 }
 
+func (x *WebFootprint) GetProcessFootprints() []*WebFootprintProcess {
+	if x != nil {
+		return x.ProcessFootprints
+	}
+	return nil
+}
+
+// One web content process's footprint in a web-content sample.
+type WebFootprintProcess struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The process id.
+	Pid uint32 `protobuf:"varint,1,opt,name=pid,proto3" json:"pid,omitempty"`
+	// Its physical footprint in bytes (macOS phys_footprint).
+	Bytes         int64 `protobuf:"varint,2,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WebFootprintProcess) Reset() {
+	*x = WebFootprintProcess{}
+	mi := &file_resourcemanager_v1_endpoint_snapshot_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WebFootprintProcess) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WebFootprintProcess) ProtoMessage() {}
+
+func (x *WebFootprintProcess) ProtoReflect() protoreflect.Message {
+	mi := &file_resourcemanager_v1_endpoint_snapshot_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WebFootprintProcess.ProtoReflect.Descriptor instead.
+func (*WebFootprintProcess) Descriptor() ([]byte, []int) {
+	return file_resourcemanager_v1_endpoint_snapshot_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *WebFootprintProcess) GetPid() uint32 {
+	if x != nil {
+		return x.Pid
+	}
+	return 0
+}
+
+func (x *WebFootprintProcess) GetBytes() int64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
 var File_resourcemanager_v1_endpoint_snapshot_proto protoreflect.FileDescriptor
 
 const file_resourcemanager_v1_endpoint_snapshot_proto_rawDesc = "" +
@@ -288,11 +355,15 @@ const file_resourcemanager_v1_endpoint_snapshot_proto_rawDesc = "" +
 	"\x0eGroupFootprint\x12\x18\n" +
 	"\aprocess\x18\x01 \x01(\tR\aprocess\x12\x1c\n" +
 	"\tworkspace\x18\x02 \x01(\tR\tworkspace\x12\x14\n" +
-	"\x05bytes\x18\x03 \x01(\x04R\x05bytes\"w\n" +
+	"\x05bytes\x18\x03 \x01(\x04R\x05bytes\"\xcf\x01\n" +
 	"\fWebFootprint\x12$\n" +
 	"\x0eat_unix_micros\x18\x01 \x01(\x03R\fatUnixMicros\x12\x1c\n" +
 	"\tprocesses\x18\x02 \x01(\x03R\tprocesses\x12#\n" +
-	"\rlargest_bytes\x18\x03 \x01(\x03R\flargestBytesB6Z4agentrepl/proto/resourcemanager/v1;resourcemanagerv1b\x06proto3"
+	"\rlargest_bytes\x18\x03 \x01(\x03R\flargestBytes\x12V\n" +
+	"\x12process_footprints\x18\x04 \x03(\v2'.resourcemanager.v1.WebFootprintProcessR\x11processFootprints\"=\n" +
+	"\x13WebFootprintProcess\x12\x10\n" +
+	"\x03pid\x18\x01 \x01(\rR\x03pid\x12\x14\n" +
+	"\x05bytes\x18\x02 \x01(\x03R\x05bytesB6Z4agentrepl/proto/resourcemanager/v1;resourcemanagerv1b\x06proto3"
 
 var (
 	file_resourcemanager_v1_endpoint_snapshot_proto_rawDescOnce sync.Once
@@ -306,21 +377,23 @@ func file_resourcemanager_v1_endpoint_snapshot_proto_rawDescGZIP() []byte {
 	return file_resourcemanager_v1_endpoint_snapshot_proto_rawDescData
 }
 
-var file_resourcemanager_v1_endpoint_snapshot_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_resourcemanager_v1_endpoint_snapshot_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_resourcemanager_v1_endpoint_snapshot_proto_goTypes = []any{
-	(*SnapshotRequest)(nil),  // 0: resourcemanager.v1.SnapshotRequest
-	(*SnapshotResponse)(nil), // 1: resourcemanager.v1.SnapshotResponse
-	(*GroupFootprint)(nil),   // 2: resourcemanager.v1.GroupFootprint
-	(*WebFootprint)(nil),     // 3: resourcemanager.v1.WebFootprint
+	(*SnapshotRequest)(nil),     // 0: resourcemanager.v1.SnapshotRequest
+	(*SnapshotResponse)(nil),    // 1: resourcemanager.v1.SnapshotResponse
+	(*GroupFootprint)(nil),      // 2: resourcemanager.v1.GroupFootprint
+	(*WebFootprint)(nil),        // 3: resourcemanager.v1.WebFootprint
+	(*WebFootprintProcess)(nil), // 4: resourcemanager.v1.WebFootprintProcess
 }
 var file_resourcemanager_v1_endpoint_snapshot_proto_depIdxs = []int32{
 	2, // 0: resourcemanager.v1.SnapshotResponse.footprints:type_name -> resourcemanager.v1.GroupFootprint
 	3, // 1: resourcemanager.v1.SnapshotResponse.web:type_name -> resourcemanager.v1.WebFootprint
-	2, // [2:2] is the sub-list for method output_type
-	2, // [2:2] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	4, // 2: resourcemanager.v1.WebFootprint.process_footprints:type_name -> resourcemanager.v1.WebFootprintProcess
+	3, // [3:3] is the sub-list for method output_type
+	3, // [3:3] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_resourcemanager_v1_endpoint_snapshot_proto_init() }
@@ -334,7 +407,7 @@ func file_resourcemanager_v1_endpoint_snapshot_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_resourcemanager_v1_endpoint_snapshot_proto_rawDesc), len(file_resourcemanager_v1_endpoint_snapshot_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

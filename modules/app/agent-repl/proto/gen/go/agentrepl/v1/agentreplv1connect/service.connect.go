@@ -403,6 +403,12 @@ const (
 	// AgentReplLoadPageInEditorProcedure is the fully-qualified name of the AgentRepl's
 	// LoadPageInEditor RPC.
 	AgentReplLoadPageInEditorProcedure = "/agentrepl.v1.AgentRepl/LoadPageInEditor"
+	// AgentReplRelaySidebarPopupProcedure is the fully-qualified name of the AgentRepl's
+	// RelaySidebarPopup RPC.
+	AgentReplRelaySidebarPopupProcedure = "/agentrepl.v1.AgentRepl/RelaySidebarPopup"
+	// AgentReplReplyToSidebarPopupProcedure is the fully-qualified name of the AgentRepl's
+	// ReplyToSidebarPopup RPC.
+	AgentReplReplyToSidebarPopupProcedure = "/agentrepl.v1.AgentRepl/ReplyToSidebarPopup"
 	// AgentReplAdoptWebWorkspaceProcedure is the fully-qualified name of the AgentRepl's
 	// AdoptWebWorkspace RPC.
 	AgentReplAdoptWebWorkspaceProcedure = "/agentrepl.v1.AgentRepl/AdoptWebWorkspace"
@@ -680,6 +686,8 @@ var (
 	agentReplSelectInEditorMethodDescriptor                     = agentReplServiceDescriptor.Methods().ByName("SelectInEditor")
 	agentReplFindPullRequestOwnerMethodDescriptor               = agentReplServiceDescriptor.Methods().ByName("FindPullRequestOwner")
 	agentReplLoadPageInEditorMethodDescriptor                   = agentReplServiceDescriptor.Methods().ByName("LoadPageInEditor")
+	agentReplRelaySidebarPopupMethodDescriptor                  = agentReplServiceDescriptor.Methods().ByName("RelaySidebarPopup")
+	agentReplReplyToSidebarPopupMethodDescriptor                = agentReplServiceDescriptor.Methods().ByName("ReplyToSidebarPopup")
 	agentReplAdoptWebWorkspaceMethodDescriptor                  = agentReplServiceDescriptor.Methods().ByName("AdoptWebWorkspace")
 	agentReplWatchPageMethodDescriptor                          = agentReplServiceDescriptor.Methods().ByName("WatchPage")
 	agentReplSubscribePageMethodDescriptor                      = agentReplServiceDescriptor.Methods().ByName("SubscribePage")
@@ -1180,6 +1188,12 @@ type AgentReplClient interface {
 	// relayed to the workspace's host stream so the editor loads the page. See
 	// endpoint_load_page_in_editor.proto.
 	LoadPageInEditor(context.Context, *connect.Request[v1.LoadPageInEditorRequest]) (*connect.Response[v1.LoadPageInEditorResponse], error)
+	// The sidebar's popup change, pushed to the shown workspace's page, which
+	// draws the copy over its feed. See endpoint_relay_sidebar_popup.proto.
+	RelaySidebarPopup(context.Context, *connect.Request[v1.RelaySidebarPopupRequest]) (*connect.Response[v1.RelaySidebarPopupResponse], error)
+	// What the reader did on a page's copy of a sidebar popup, pushed back to
+	// the sidebar that drew it. See endpoint_reply_to_sidebar_popup.proto.
+	ReplyToSidebarPopup(context.Context, *connect.Request[v1.ReplyToSidebarPopupRequest]) (*connect.Response[v1.ReplyToSidebarPopupResponse], error)
 	// The webview's half of the handover rendezvous, called on the NEW
 	// daemon. See endpoint_adopt_web_workspace.proto.
 	AdoptWebWorkspace(context.Context, *connect.Request[v1.AdoptWebWorkspaceRequest]) (*connect.Response[v1.AdoptWebWorkspaceResponse], error)
@@ -2172,6 +2186,18 @@ func NewAgentReplClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(agentReplLoadPageInEditorMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
+		relaySidebarPopup: connect.NewClient[v1.RelaySidebarPopupRequest, v1.RelaySidebarPopupResponse](
+			httpClient,
+			baseURL+AgentReplRelaySidebarPopupProcedure,
+			connect.WithSchema(agentReplRelaySidebarPopupMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
+		replyToSidebarPopup: connect.NewClient[v1.ReplyToSidebarPopupRequest, v1.ReplyToSidebarPopupResponse](
+			httpClient,
+			baseURL+AgentReplReplyToSidebarPopupProcedure,
+			connect.WithSchema(agentReplReplyToSidebarPopupMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
 		adoptWebWorkspace: connect.NewClient[v1.AdoptWebWorkspaceRequest, v1.AdoptWebWorkspaceResponse](
 			httpClient,
 			baseURL+AgentReplAdoptWebWorkspaceProcedure,
@@ -2618,6 +2644,8 @@ type agentReplClient struct {
 	selectInEditor                     *connect.Client[v1.SelectInEditorRequest, v1.SelectInEditorResponse]
 	findPullRequestOwner               *connect.Client[v1.FindPullRequestOwnerRequest, v1.FindPullRequestOwnerResponse]
 	loadPageInEditor                   *connect.Client[v1.LoadPageInEditorRequest, v1.LoadPageInEditorResponse]
+	relaySidebarPopup                  *connect.Client[v1.RelaySidebarPopupRequest, v1.RelaySidebarPopupResponse]
+	replyToSidebarPopup                *connect.Client[v1.ReplyToSidebarPopupRequest, v1.ReplyToSidebarPopupResponse]
 	adoptWebWorkspace                  *connect.Client[v1.AdoptWebWorkspaceRequest, v1.AdoptWebWorkspaceResponse]
 	watchPage                          *connect.Client[v1.WatchPageRequest, v1.WatchPageResponse]
 	subscribePage                      *connect.Client[v1.SubscribePageRequest, v1.SubscribePageResponse]
@@ -3334,6 +3362,16 @@ func (c *agentReplClient) LoadPageInEditor(ctx context.Context, req *connect.Req
 	return c.loadPageInEditor.CallUnary(ctx, req)
 }
 
+// RelaySidebarPopup calls agentrepl.v1.AgentRepl.RelaySidebarPopup.
+func (c *agentReplClient) RelaySidebarPopup(ctx context.Context, req *connect.Request[v1.RelaySidebarPopupRequest]) (*connect.Response[v1.RelaySidebarPopupResponse], error) {
+	return c.relaySidebarPopup.CallUnary(ctx, req)
+}
+
+// ReplyToSidebarPopup calls agentrepl.v1.AgentRepl.ReplyToSidebarPopup.
+func (c *agentReplClient) ReplyToSidebarPopup(ctx context.Context, req *connect.Request[v1.ReplyToSidebarPopupRequest]) (*connect.Response[v1.ReplyToSidebarPopupResponse], error) {
+	return c.replyToSidebarPopup.CallUnary(ctx, req)
+}
+
 // AdoptWebWorkspace calls agentrepl.v1.AgentRepl.AdoptWebWorkspace.
 func (c *agentReplClient) AdoptWebWorkspace(ctx context.Context, req *connect.Request[v1.AdoptWebWorkspaceRequest]) (*connect.Response[v1.AdoptWebWorkspaceResponse], error) {
 	return c.adoptWebWorkspace.CallUnary(ctx, req)
@@ -4029,6 +4067,12 @@ type AgentReplHandler interface {
 	// relayed to the workspace's host stream so the editor loads the page. See
 	// endpoint_load_page_in_editor.proto.
 	LoadPageInEditor(context.Context, *connect.Request[v1.LoadPageInEditorRequest]) (*connect.Response[v1.LoadPageInEditorResponse], error)
+	// The sidebar's popup change, pushed to the shown workspace's page, which
+	// draws the copy over its feed. See endpoint_relay_sidebar_popup.proto.
+	RelaySidebarPopup(context.Context, *connect.Request[v1.RelaySidebarPopupRequest]) (*connect.Response[v1.RelaySidebarPopupResponse], error)
+	// What the reader did on a page's copy of a sidebar popup, pushed back to
+	// the sidebar that drew it. See endpoint_reply_to_sidebar_popup.proto.
+	ReplyToSidebarPopup(context.Context, *connect.Request[v1.ReplyToSidebarPopupRequest]) (*connect.Response[v1.ReplyToSidebarPopupResponse], error)
 	// The webview's half of the handover rendezvous, called on the NEW
 	// daemon. See endpoint_adopt_web_workspace.proto.
 	AdoptWebWorkspace(context.Context, *connect.Request[v1.AdoptWebWorkspaceRequest]) (*connect.Response[v1.AdoptWebWorkspaceResponse], error)
@@ -5017,6 +5061,18 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(agentReplLoadPageInEditorMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentReplRelaySidebarPopupHandler := connect.NewUnaryHandler(
+		AgentReplRelaySidebarPopupProcedure,
+		svc.RelaySidebarPopup,
+		connect.WithSchema(agentReplRelaySidebarPopupMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentReplReplyToSidebarPopupHandler := connect.NewUnaryHandler(
+		AgentReplReplyToSidebarPopupProcedure,
+		svc.ReplyToSidebarPopup,
+		connect.WithSchema(agentReplReplyToSidebarPopupMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
 	agentReplAdoptWebWorkspaceHandler := connect.NewUnaryHandler(
 		AgentReplAdoptWebWorkspaceProcedure,
 		svc.AdoptWebWorkspace,
@@ -5593,6 +5649,10 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 			agentReplFindPullRequestOwnerHandler.ServeHTTP(w, r)
 		case AgentReplLoadPageInEditorProcedure:
 			agentReplLoadPageInEditorHandler.ServeHTTP(w, r)
+		case AgentReplRelaySidebarPopupProcedure:
+			agentReplRelaySidebarPopupHandler.ServeHTTP(w, r)
+		case AgentReplReplyToSidebarPopupProcedure:
+			agentReplReplyToSidebarPopupHandler.ServeHTTP(w, r)
 		case AgentReplAdoptWebWorkspaceProcedure:
 			agentReplAdoptWebWorkspaceHandler.ServeHTTP(w, r)
 		case AgentReplWatchPageProcedure:
@@ -6230,6 +6290,14 @@ func (UnimplementedAgentReplHandler) FindPullRequestOwner(context.Context, *conn
 
 func (UnimplementedAgentReplHandler) LoadPageInEditor(context.Context, *connect.Request[v1.LoadPageInEditorRequest]) (*connect.Response[v1.LoadPageInEditorResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.LoadPageInEditor is not implemented"))
+}
+
+func (UnimplementedAgentReplHandler) RelaySidebarPopup(context.Context, *connect.Request[v1.RelaySidebarPopupRequest]) (*connect.Response[v1.RelaySidebarPopupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.RelaySidebarPopup is not implemented"))
+}
+
+func (UnimplementedAgentReplHandler) ReplyToSidebarPopup(context.Context, *connect.Request[v1.ReplyToSidebarPopupRequest]) (*connect.Response[v1.ReplyToSidebarPopupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.ReplyToSidebarPopup is not implemented"))
 }
 
 func (UnimplementedAgentReplHandler) AdoptWebWorkspace(context.Context, *connect.Request[v1.AdoptWebWorkspaceRequest]) (*connect.Response[v1.AdoptWebWorkspaceResponse], error) {
