@@ -2,6 +2,7 @@ package sidebar_test
 
 import (
 	"reflect"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -444,10 +445,13 @@ func TestAVisibilityTheStoreAlreadyHoldsIsNotWrittenAgain(t *testing.T) {
 	sink := &visibilitySink{}
 	r, _ := newResolver(t, sidebar.WithVisibilitySink(sink.record))
 	ws := workspace(string(theWS), "one")
-	ws.Visibility = wsm.UnselectedVisible
+	reg := registry(ws)
+	for i := range reg.Workspaces {
+		reg.Workspaces[i].Visibility = wsm.UnselectedVisible
+	}
 
 	// Act
-	r.SetRegistry(registry(ws))
+	r.SetRegistry(reg)
 
 	// Assert
 	if got := sink.all(); len(got) != 0 {
@@ -762,15 +766,26 @@ func TestEveryVisibilityChangeIsCountedWithItsReason(t *testing.T) {
 	tel := &visibilityTelemetry{}
 	r, _ := newResolver(t, sidebar.WithVisibilityTelemetry(tel))
 
-	// Act: drawn first, then folded away while idle.
+	// Act: drawn first, then folded away while idle. The repository's lead
+	// and its merge queue lead are drawn with it and fold away with it.
 	r.SetRegistry(registry(workspace(string(theWS), "one")))
 	liveRegistry(r, registry(workspace(string(theWS), "one")))
 	r.SetRegistry(foldedOne())
 	liveRegistry(r, foldedOne())
 
 	// Assert
-	want := []string{"not_visible>unselected_visible:uncovered", "unselected_visible>not_visible:covered"}
-	if len(tel.changes) != 2 || tel.changes[0] != want[0] || tel.changes[1] != want[1] {
+	want := []string{
+		"not_visible>unselected_visible:uncovered",
+		"not_visible>unselected_visible:unfolded_lead",
+		"not_visible>unselected_visible:unfolded_lead",
+		"unselected_visible>not_visible:covered",
+		"unselected_visible>not_visible:not_open",
+		"unselected_visible>not_visible:not_open",
+	}
+	got := slices.Clone(tel.changes)
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
 		t.Fatalf("changes = %v, want %v", tel.changes, want)
 	}
 }

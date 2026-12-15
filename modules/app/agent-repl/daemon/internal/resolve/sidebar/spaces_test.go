@@ -263,13 +263,13 @@ func TestAFoldedSubsectionHidesItsMembers(t *testing.T) {
 	}
 }
 
-func TestAnUnselectedLeadIsNotVisibleAndASelectedOneIsSelected(t *testing.T) {
+func TestAnUnselectedLeadOfAnUnfoldedRepositoryIsVisibleAndASelectedOneIsSelected(t *testing.T) {
 	tests := []struct {
 		name     string
 		selected ids.WorkspaceID
 		want     string
 	}{
-		{name: "unselected", selected: "w1", want: "not_visible"},
+		{name: "unselected", selected: "w1", want: "unselected_visible"},
 		{name: "selected", selected: repositoryLeadID(repo), want: "selected"},
 	}
 	for _, tt := range tests {
