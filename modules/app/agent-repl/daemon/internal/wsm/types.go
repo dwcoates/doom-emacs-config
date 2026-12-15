@@ -870,6 +870,11 @@ const (
 	HolderDrain
 	// HolderHibernate is the idle sweep's hibernation.
 	HolderHibernate
+	// HolderFinish is a finish of the workspace, held from its judgment of
+	// what blocks it until its record is written: the one take that decides
+	// between a finish and a shim relaunch or a stand-down of the same
+	// workspace, which otherwise both act on one turn end.
+	HolderFinish
 )
 
 // LeasePolicy is what a lease projects onto new prompt submissions.

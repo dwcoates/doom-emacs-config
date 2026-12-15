@@ -116,6 +116,7 @@ func TestLeaseHolderStringNamesEveryArm(t *testing.T) {
 		{holder: HolderRestart, want: "restart"},
 		{holder: HolderDrain, want: "drain"},
 		{holder: HolderHibernate, want: "hibernate"},
+		{holder: HolderFinish, want: "finish"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.want, func(t *testing.T) {

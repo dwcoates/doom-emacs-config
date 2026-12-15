@@ -75,7 +75,12 @@ func (s *store) AcquireLeaseAs(ctx context.Context, id WorkspaceID, lease LeaseI
 		// (ErrNotFound), where the insert below would fail its foreign key, so
 		// a caller racing the forget (a shim bounce, 2026-11-20 e2e
 		// QueryEofEndsTheTurnAsQueryDied) states the end at its own level.
-		if err := requireWorkspaceRow(ctx, tx, id); err != nil {
+		// A FINISHED WORKSPACE IS NEVER OCCUPIED (ErrFinished): a relaunch
+		// that read the record open and takes its hold after the finish
+		// wrote the record is refused here, in the one transaction that
+		// decides it, rather than starting a session for a worktree the
+		// finish removed.
+		if err := requireOpenWorkspaceRow(ctx, tx, id); err != nil {
 			return err
 		}
 		current, err := scanLease(tx.QueryRowContext(ctx, `SELECT `+leaseColumns+` FROM leases WHERE workspace_id = ?`, id))

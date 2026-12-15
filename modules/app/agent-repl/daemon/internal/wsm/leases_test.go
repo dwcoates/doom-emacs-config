@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"agent-repld/internal/dlog"
 )
@@ -30,6 +31,40 @@ func TestAcquireLeaseRoundTripsThePolicyMetadata(t *testing.T) {
 	}
 	if got.ID != lease.ID || got.Holder != HolderMerge || got.Policy != PolicyRefuse {
 		t.Fatalf("lease = %+v, want %+v", got, lease)
+	}
+}
+
+func TestAcquireLeaseRefusesAFinishedWorkspace(t *testing.T) {
+	tests := []struct {
+		name   string
+		holder LeaseHolder
+	}{
+		{name: "a relaunch's hold", holder: HolderRestart},
+		{name: "a stand-down's hold", holder: HolderHibernate},
+		{name: "a merge's hold", holder: HolderMerge},
+		{name: "a second finish's hold", holder: HolderFinish},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			ctx := context.Background()
+			s, _ := testStore(t)
+			ws := testLinkedWorkspace(t, s)
+			if err := s.MarkFinished(ctx, ws.ID, Finish{At: time.Now(), By: FinishByAgent, Outcome: OutcomeAbandoned}); err != nil {
+				t.Fatalf("MarkFinished: %v", err)
+			}
+
+			// Act
+			_, err := s.AcquireLease(ctx, ws.ID, tt.holder, PolicyHold)
+
+			// Assert
+			if !errors.Is(err, ErrFinished) {
+				t.Fatalf("AcquireLease on a finished workspace = %v, want ErrFinished", err)
+			}
+			if _, held, _ := s.Lease(ctx, ws.ID); held {
+				t.Fatal("a lease was written on a finished workspace")
+			}
+		})
 	}
 }
 
