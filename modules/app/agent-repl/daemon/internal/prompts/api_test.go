@@ -388,8 +388,8 @@ func TestTheRebaseConflictBriefOffersTheAlreadyLandedDeclaration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if !strings.Contains(got.Body, verb) {
-		t.Fatalf("merge-conflict-resolve names no %q", verb)
+	if phrase, missing := unsaid(got.Body, []string{verb}); missing {
+		t.Fatalf("merge-conflict-resolve names no %q", phrase)
 	}
 }
 
