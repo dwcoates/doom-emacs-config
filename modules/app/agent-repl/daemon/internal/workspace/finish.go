@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+	"sync"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 
@@ -59,6 +60,24 @@ func (v *verbs) finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCau
 		return err
 	}
 
+	// THE FINISH OCCUPIES THE WORKSPACE FIRST (occupyForFinish): its lease is
+	// the one take that decides between it and a shim relaunch, a stand-down
+	// or a merge of the same workspace, each of which takes a lease of its
+	// own. Judged without it, a finish and a stale-build bounce were both
+	// taken on one turn end, and the bounce started a replacement shim in
+	// the worktree the finish was removing (2026-12-14 22:27:28,
+	// landed-record-gone-compaction). The lease is released however the
+	// finish ends, and the queue is told, so a bounce held behind it is
+	// judged again: against a finished workspace, which drops it. It is
+	// released AS SOON AS THE RECORD IS WRITTEN, before the finish's tail
+	// submits to the workspace (the merge queue's finished-without-landing
+	// notice), which the lease would refuse.
+	release, err := v.occupyForFinish(ctx, log, record)
+	if err != nil {
+		return err
+	}
+	defer release()
+
 	// A RUNNING TURN IS INTERRUPTED AHEAD OF THE FINISH (owner ruling,
 	// 2026-11-24), so the finish is never refused for it alone.
 	interrupted := false
@@ -85,8 +104,59 @@ func (v *verbs) finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCau
 		log.Error(opFinish, "could not record the finish; the session is ended and the worktree removed, and the workspace stays open", dlog.Context{"outcome": outcome.String(), "cause": err.Error()})
 		return fmt.Errorf("finish %q: %w", ws, err)
 	}
+	release()
 	v.recordFinished(ctx, log, record, outcome)
 	return nil
+}
+
+// occupyForFinish takes RECORD's occupancy lease for the finish
+// (wsm.HolderFinish, refusing new prompts: a finishing workspace closes, so
+// a prompt that arrived under it would be orphaned), and answers the release
+// that gives it back and tells the queue of the change. A lease another
+// occupant holds refuses the finish as blocked, in the footer and in the
+// answer, with the occupant named (leaseHeldDetail): the finish waits for
+// its release, which judges a standing finish again. A take that fails
+// otherwise is recorded at ERROR and fails the finish.
+func (v *verbs) occupyForFinish(ctx context.Context, log dlog.Logger, record wsm.Workspace) (func(), error) {
+	ws := record.ID
+	lease, err := v.deps.DB.AcquireLease(ctx, ws, wsm.HolderFinish, wsm.PolicyRefuse)
+	var held *wsm.LeaseHeldError
+	switch {
+	case err == nil:
+	case errors.As(err, &held):
+		blocked, err := v.blockedClose(ctx, ws, false)
+		if err != nil {
+			return nil, fmt.Errorf("finish %q: %w", ws, err)
+		}
+		if blocked == nil || blocked.LeaseHolder == "" {
+			// THE LEASE IS THE ARBITER, so the refusal states it even when
+			// the quiet check read the lease as gone or as a finish's own
+			// (another finish of the workspace is under way).
+			blocked = &footer.FinishBlocked{Reason: "lease_held", LeaseHolder: held.Holder.String(), Detail: leaseHeldDetail(held.Holder)}
+		}
+		return nil, v.refuseBlockedFinish(log, ws, blocked)
+	default:
+		log.Error(opFinish, "could not take the workspace's lease for the finish; nothing was changed", dlog.Context{"cause": err.Error()})
+		return nil, fmt.Errorf("finish %q: take the lease: %w", ws, err)
+	}
+	var once sync.Once
+	return func() {
+		once.Do(func() { v.releaseFinishLease(ctx, log, ws, lease) })
+	}, nil
+}
+
+// releaseFinishLease gives the finish's LEASE back and tells the queue of
+// the change, so a bounce held behind it is judged again.
+func (v *verbs) releaseFinishLease(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, lease wsm.Lease) {
+	detached := context.WithoutCancel(ctx)
+	if err := v.deps.DB.ReleaseLease(detached, lease.ID); err != nil {
+		// THE LEASE DIES WITH THIS PROCESS (no lease outlives its owner), so
+		// a release that failed leaks nothing past the daemon; until then
+		// the workspace reads occupied, which this record explains.
+		log.Error(opFinish, "could not release the finish's lease; the workspace reads occupied until this daemon exits", dlog.Context{"lease": string(lease.ID), "cause": err.Error()})
+		return
+	}
+	v.deps.Queue.OnLeaseChanged(ws)
 }
 
 // recordFinished is every finish's tail once the record is written: the

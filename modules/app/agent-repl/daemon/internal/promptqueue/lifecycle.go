@@ -450,7 +450,7 @@ func (q *queue) mayPop(ctx context.Context, ws ids.WorkspaceID, log dlog.Logger)
 	}
 	if held && lease.Policy == wsm.PolicyRefuse {
 		log.Debug(opTurnEnded, "a refusing lease stands; the held prompts wait for its release",
-			dlog.Context{"lease": string(lease.ID), "holder": holderName(lease.Holder)})
+			dlog.Context{"lease": string(lease.ID), "holder": lease.Holder.String()})
 		return nil, false, nil
 	}
 	if held && lease.Policy == wsm.PolicyHold {

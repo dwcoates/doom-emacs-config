@@ -1238,9 +1238,27 @@ func TestJoinQueueWorkReportsWorkThatOutlivesTheBound(t *testing.T) {
 	// Act.
 	joinQueueWork(func(time.Duration) bool { return false }, loopJoinBound, log)
 
-	// Assert: reported, never waited on forever.
-	if !holdsRecord(log.Records(), "error", "the prompt queue's background work outlived its serving context; tearing down under it") {
-		t.Fatalf("records = %+v, want the overrun reported", log.Records())
+	// Assert: reported, never waited on forever, with the goroutines dumped.
+	rec := findRecord(t, log.Records(), "the prompt queue's background work outlived its serving context; tearing down under it")
+	if rec.Level != "error" {
+		t.Fatalf("record = %+v, want the overrun at ERROR", rec)
+	}
+	if dump, _ := rec.Context["goroutine_dump"].(string); !strings.Contains(dump, "TestJoinQueueWorkReportsWorkThatOutlivesTheBound") {
+		t.Fatalf("goroutine_dump does not name the running goroutines:\n%s", dump)
+	}
+}
+
+func TestJoinDetachedStartsReportsAStartThatOutlivesTheBoundWithADump(t *testing.T) {
+	// Arrange: a detached start that answers it is still running.
+	log := dlog.NewTestLogger()
+
+	// Act.
+	joinDetachedStarts(func(time.Duration) bool { return false }, loopJoinBound, log)
+
+	// Assert: reported at ERROR with the goroutines dumped.
+	rec := findRecord(t, log.Records(), "a detached session start outlived its serving context; tearing down under it")
+	if rec.Level != "error" || rec.Context["goroutine_dump"] == nil {
+		t.Fatalf("record = %+v, want the overrun at ERROR with a goroutine dump", rec)
 	}
 }
 
@@ -1265,6 +1283,9 @@ func TestJoinLandingDeploysReportsADeployThatOutlivesTheBound(t *testing.T) {
 	joinLandingDeploys(func(time.Duration) bool { return false }, loopJoinBound, log)
 
 	// Assert: reported, never waited on forever.
+	if rec := findRecord(t, log.Records(), "a landing's deploy outlived its serving context; tearing down under it"); rec.Level != "error" || rec.Context["goroutine_dump"] == nil {
+		t.Fatalf("record = %+v, want the overrun at ERROR with a goroutine dump", rec)
+	}
 	if !holdsRecord(log.Records(), "error", "a landing's deploy outlived its serving context; tearing down under it") {
 		t.Fatalf("records = %+v, want the overrun reported", log.Records())
 	}

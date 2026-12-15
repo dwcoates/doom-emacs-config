@@ -63,7 +63,7 @@ func (q *queue) arriveLocked(ctx context.Context, d *delivery, sub Submission, l
 			reason, why := arrivalWaitOfLeaseHold(kind)
 			return q.awaitArrival(ctx, sub, reason, why, log)
 		default:
-			log.Error(opArrival, "the lease carries a policy the queue does not know", dlog.Context{"lease": string(lease.ID), "holder": holderName(lease.Holder)})
+			log.Error(opArrival, "the lease carries a policy the queue does not know", dlog.Context{"lease": string(lease.ID), "holder": lease.Holder.String()})
 			return Disposition{}, fmt.Errorf("lease policy %d on %q is unknown", lease.Policy, sub.WS)
 		}
 	}

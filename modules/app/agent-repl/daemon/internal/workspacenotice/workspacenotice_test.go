@@ -298,6 +298,25 @@ func TestDeliverDoesNotTellAClosedSource(t *testing.T) {
 	}
 }
 
+func TestDeliverDoesNotTellASourceWhoseFinishStands(t *testing.T) {
+	// Arrange: the source asked to finish and waits on the derived workspace.
+	f := newFixture()
+	finishing := f.reg.byID[source]
+	finishing.FinishRequest = &wsm.FinishRequest{By: wsm.FinishByAgent, Outcome: wsm.OutcomeDelivered}
+	f.reg.byID[source] = finishing
+
+	// Act
+	f.deliverNow(Event{Kind: FinishedWithoutLanding, Workspace: derived(nil, idp(source), nil)})
+
+	// Assert: no turn starts on the source, which would block its finish.
+	if len(f.prompts.got) != 0 {
+		t.Errorf("submissions = %+v, want none", f.prompts.got)
+	}
+	if _, ok := dlog.FindRecord(f.logs.Records(), dlog.RecordQuery{Level: "info", Operation: op, Message: "a derived workspace's source has a finish standing; it is not told, so no turn blocks the finish"}); !ok {
+		t.Errorf("no record of the finishing source: %+v", f.logs.Records())
+	}
+}
+
 func TestDeliverFailures(t *testing.T) {
 	tests := []struct {
 		name    string

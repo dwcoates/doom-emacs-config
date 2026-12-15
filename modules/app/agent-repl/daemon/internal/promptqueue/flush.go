@@ -127,7 +127,7 @@ func (q *queue) flushKept(ctx context.Context, ws ids.WorkspaceID, log dlog.Logg
 		return "", false, fmt.Errorf("flush the held prompts of %q: read the lease: %w", ws, err)
 	}
 	if held && lease.Policy == wsm.PolicyHold {
-		return "a " + holderName(lease.Holder) + " lease holds the workspace's prompts", true, nil
+		return "a " + lease.Holder.String() + " lease holds the workspace's prompts", true, nil
 	}
 	if q.isDraining(ws) {
 		return "the workspace is draining for a bounce, so the prompts go to the new shim", true, nil

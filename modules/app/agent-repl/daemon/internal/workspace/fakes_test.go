@@ -78,6 +78,13 @@ type fakeDB struct {
 	markMovingErr   error
 	completeMoveErr error
 	lease           *wsm.Lease
+	// leaseTakes records every AcquireLease, in order; acquireLeaseErr fails
+	// each; leaseReleases records every ReleaseLease's lease, in order, and
+	// releaseLeaseErr fails each.
+	leaseTakes      []wsm.Lease
+	acquireLeaseErr error
+	leaseReleases   []wsm.LeaseID
+	releaseLeaseErr error
 	// compactable is each workspace with a conversation to compact
 	// (OweCompaction), and oweCompactionErr fails every one.
 	compactable      map[ids.WorkspaceID]bool
@@ -1359,6 +1366,39 @@ func (d *fakeDB) Lease(context.Context, ids.WorkspaceID) (wsm.Lease, bool, error
 		return wsm.Lease{}, false, nil
 	}
 	return *d.lease, true, nil
+}
+
+// AcquireLease takes the fake's one lease as the store does: refusing a
+// finished workspace (wsm.ErrFinished) and one whose lease is held
+// (*wsm.LeaseHeldError).
+func (d *fakeDB) AcquireLease(_ context.Context, id ids.WorkspaceID, holder wsm.LeaseHolder, policy wsm.LeasePolicy) (wsm.Lease, error) {
+	if d.acquireLeaseErr != nil {
+		return wsm.Lease{}, d.acquireLeaseErr
+	}
+	if d.closedFlags[id] {
+		return wsm.Lease{}, fmt.Errorf("fake: workspace %s: %w", id, wsm.ErrFinished)
+	}
+	if d.lease != nil {
+		return wsm.Lease{}, &wsm.LeaseHeldError{Workspace: id, Lease: d.lease.ID, Holder: d.lease.Holder, Policy: d.lease.Policy}
+	}
+	lease := wsm.Lease{ID: wsm.NewLeaseID(), Workspace: id, Holder: holder, Policy: policy}
+	d.lease = &lease
+	d.leaseTakes = append(d.leaseTakes, lease)
+	return lease, nil
+}
+
+// ReleaseLease gives the fake's one lease back; releasing one not held is a
+// refusal, as the store's is.
+func (d *fakeDB) ReleaseLease(_ context.Context, id wsm.LeaseID) error {
+	if d.releaseLeaseErr != nil {
+		return d.releaseLeaseErr
+	}
+	if d.lease == nil || d.lease.ID != id {
+		return fmt.Errorf("fake: lease %s is not held", id)
+	}
+	d.lease = nil
+	d.leaseReleases = append(d.leaseReleases, id)
+	return nil
 }
 
 // RequestFinish registers the fake's record's close request.
@@ -2788,12 +2828,17 @@ type fakeQueue struct {
 	onStartAwait  func()
 	// stoppings records every OnTurnStopping call's turn, in order.
 	stoppings []ids.TurnID
+	// leaseChanges records every OnLeaseChanged call's workspace, in order.
+	leaseChanges []ids.WorkspaceID
 	// gateFates records every ColdGateAnswered fate, in order; gateFateErr is
 	// what each answers, and onGateFate runs as each is settled.
 	gateFates   []promptqueue.GateFate
 	gateFateErr error
 	onGateFate  func()
 }
+
+// OnLeaseChanged records the lease edge.
+func (q *fakeQueue) OnLeaseChanged(ws ids.WorkspaceID) { q.leaseChanges = append(q.leaseChanges, ws) }
 
 // ColdGateAnswered records the fate and answers the scripted outcome.
 func (q *fakeQueue) ColdGateAnswered(_ context.Context, _ ids.WorkspaceID, fate promptqueue.GateFate) error {
@@ -2879,8 +2924,10 @@ func (q *fakeQueue) SubmitSessionAct(_ context.Context, ws ids.WorkspaceID, act 
 type fakeMerge struct {
 	merge.Orchestrator
 
-	// finished records every OnWorkspaceFinished, in order.
-	finished []ids.WorkspaceID
+	// finished records every OnWorkspaceFinished, in order; onFinished runs
+	// as each is told.
+	finished   []ids.WorkspaceID
+	onFinished func(ws ids.WorkspaceID)
 
 	// productionStanding and productionStandingErr answer
 	// ProductionStandings, and standingsReads counts its calls.
@@ -6061,4 +6108,7 @@ func (d *fakeDB) SetTreeWrapColumns(_ context.Context, id ids.WorkspaceID, colum
 // OnWorkspaceFinished records the finish the merge queue is told of.
 func (m *fakeMerge) OnWorkspaceFinished(_ context.Context, ws ids.WorkspaceID) {
 	m.finished = append(m.finished, ws)
+	if m.onFinished != nil {
+		m.onFinished(ws)
+	}
 }

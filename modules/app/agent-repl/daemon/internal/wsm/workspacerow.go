@@ -22,3 +22,18 @@ func scanWorkspaceRow(ctx context.Context, q rowQuerier, id WorkspaceID, columns
 	}
 	return err
 }
+
+// requireOpenWorkspaceRow is requireWorkspaceRow for a write that occupies
+// the workspace: an unknown id is ErrNotFound, and a finished one is
+// ErrFinished, because a finished workspace never serves again and nothing
+// may take it.
+func requireOpenWorkspaceRow(ctx context.Context, q rowQuerier, id WorkspaceID) error {
+	var closed bool
+	if err := scanWorkspaceRow(ctx, q, id, "closed", &closed); err != nil {
+		return err
+	}
+	if closed {
+		return fmt.Errorf("wsm: workspace %s: %w", id, ErrFinished)
+	}
+	return nil
+}

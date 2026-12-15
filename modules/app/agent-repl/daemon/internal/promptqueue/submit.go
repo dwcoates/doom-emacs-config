@@ -231,7 +231,7 @@ func (q *queue) applyLeasePolicy(ctx context.Context, sub Submission, log dlog.L
 		log.Debug(opSubmit, "no lease stands; the submission takes the ordinary path", nil)
 		return Disposition{}, false, nil
 	}
-	fields := dlog.Context{"lease": string(lease.ID), "holder": holderName(lease.Holder)}
+	fields := dlog.Context{"lease": string(lease.ID), "holder": lease.Holder.String()}
 
 	if exemptFromLease(lease, sub.Origin) {
 		log.Debug(opSubmit, "the lease holder's own submission takes the ordinary path", fields)
@@ -275,9 +275,17 @@ func (q *queue) applyLeasePolicy(ctx context.Context, sub Submission, log dlog.L
 // refuseMerging is the refusal a refusing lease gives SUB: the one refusal
 // both the held path (applyLeasePolicy) and the arrival path (arrival.go)
 // answer with.
+//
+// A FINISH'S LEASE REFUSES THE SAME WAY: a finishing workspace closes as a
+// merged one does, so a prompt that arrived under it would be orphaned too.
+// The record names which it was.
 func (q *queue) refuseMerging(ctx context.Context, lease wsm.Lease, sub Submission, log dlog.Logger) (Disposition, error) {
-	log.Log(refusalLevel(ctx, dlog.LevelWarn), opSubmit, logsite.Msg("the submission is refused: a merge is in flight"),
-		dlog.Context{"lease": string(lease.ID), "holder": holderName(lease.Holder)})
+	msg := logsite.Msg("the submission is refused: a merge is in flight")
+	if lease.Holder == wsm.HolderFinish {
+		msg = logsite.Msg("the submission is refused: the workspace is finishing")
+	}
+	log.Log(refusalLevel(ctx, dlog.LevelWarn), opSubmit, msg,
+		dlog.Context{"lease": string(lease.ID), "holder": lease.Holder.String()})
 	q.noteDrainRefusal(lease.Holder, sub.WS)
 	return Disposition{RefusedArm: ArmMerging}, ErrMerging
 }
@@ -323,7 +331,7 @@ func (q *queue) holdForLease(ctx context.Context, lease wsm.Lease, log dlog.Logg
 	default:
 		log.Debug("daemon.promptqueue.disposition_decision", "selected a prompt disposition branch: default", dlog.Context{"function": "queue", "branch": "default"})
 		log.Error(opHold, "a holding lease names a holder with no hold kind",
-			dlog.Context{"holder": holderName(lease.Holder)})
+			dlog.Context{"holder": lease.Holder.String()})
 		return 0, "", fmt.Errorf("lease holder %d projects no hold kind", lease.Holder)
 	}
 }
@@ -336,7 +344,6 @@ func (q *queue) noteDrainRefusal(holder wsm.LeaseHolder, ws ids.WorkspaceID) {
 	}
 }
 
-// holderName renders a lease holder for a log record.
 // exemptFromLease reports whether a submission of origin passes the lease
 // untouched: THE ONE RULE both the submission path and the restamp of
 // standing holds (OnLeaseChanged) apply.
@@ -424,21 +431,6 @@ func mergeOrigin(origin conversationv1.PromptOrigin) bool {
 		return true
 	}
 	return false
-}
-
-func holderName(h wsm.LeaseHolder) string {
-	switch h {
-	case wsm.HolderMerge:
-		return "merge"
-	case wsm.HolderRestart:
-		return "restart"
-	case wsm.HolderDrain:
-		return "drain"
-	case wsm.HolderHibernate:
-		return "hibernate"
-	default:
-		return fmt.Sprintf("holder(%d)", h)
-	}
 }
 
 // coldGate answers where WS's cold gate stands, and a standing gate's detail

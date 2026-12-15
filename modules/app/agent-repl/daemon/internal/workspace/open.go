@@ -213,6 +213,21 @@ func (v *verbs) blockedClose(ctx context.Context, ws ids.WorkspaceID, ownTurn bo
 		return nil, err
 	}
 	blocked.MergeQueued = merging
+	// AN OCCUPANT'S LEASE BLOCKS THE FINISH: a shim relaunch, a stand-down, a
+	// merge or the drain holds the workspace, and the finish would end the
+	// session under it (2026-12-14 22:27:28, landed-record-gone-compaction:
+	// a finish removed the worktree a bounce's relaunch was starting a shim
+	// in). The lease's release is an edge that judges a standing finish again
+	// (StandingFinishes.LeaseChanged). A finish's own lease is not read here:
+	// the finish holding it is the one judging, and a second finish's take
+	// fails on it (occupyForFinish).
+	lease, leased, err := v.deps.DB.Lease(ctx, ws)
+	if err != nil {
+		return nil, fmt.Errorf("read the lease: %w", err)
+	}
+	if leased && lease.Holder != wsm.HolderFinish {
+		blocked.LeaseHolder = lease.Holder.String()
+	}
 
 	switch {
 	case blocked.TurnInFlight:
@@ -227,10 +242,32 @@ func (v *verbs) blockedClose(ctx context.Context, ws ids.WorkspaceID, ownTurn bo
 	case blocked.MergeQueued:
 		blocked.Reason = "merge_queued"
 		blocked.Detail = fmt.Sprintf("a merge is %s; evict it from the queue first", mergeState)
+	case blocked.LeaseHolder != "":
+		blocked.Reason = "lease_held"
+		blocked.Detail = leaseHeldDetail(lease.Holder)
 	default:
 		return nil, nil
 	}
 	return &blocked, nil
+}
+
+// leaseHeldDetail is the footer's sentence for a finish that waits on
+// HOLDER's lease: what occupies the workspace, and that the finish waits for
+// it to let go rather than acting beside it.
+func leaseHeldDetail(holder wsm.LeaseHolder) string {
+	switch holder {
+	case wsm.HolderRestart:
+		return "its shim is being replaced; the finish waits for the replacement to end"
+	case wsm.HolderHibernate:
+		return "its shim is being stood down; the finish waits for the stand-down to end"
+	case wsm.HolderMerge:
+		return "a merge holds it; the finish waits for the merge to let go"
+	case wsm.HolderDrain:
+		return "the daemon is draining it; the finish waits for the drain to end"
+	case wsm.HolderFinish:
+		return "another finish of it is under way"
+	}
+	panic(fmt.Sprintf("workspace: lease holder %s has no finish-blocked sentence", holder))
 }
 
 // pendingMergeOf answers the state of the merge WS still owes, and whether

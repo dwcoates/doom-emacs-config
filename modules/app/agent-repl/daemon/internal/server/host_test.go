@@ -1277,6 +1277,11 @@ func TestTheComposerGateFollowsTheOccupancyLeaseWithNothingParked(t *testing.T) 
 			held: true, holder: wsm.HolderHibernate, policy: wsm.PolicyHold,
 			want: func(l *agentreplv1.HostSessionLive) bool { return l.GetDraining() != nil },
 		},
+		{
+			name: "a finish is draining",
+			held: true, holder: wsm.HolderFinish, policy: wsm.PolicyRefuse,
+			want: func(l *agentreplv1.HostSessionLive) bool { return l.GetDraining() != nil },
+		},
 	}
 
 	for _, test := range tests {

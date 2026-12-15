@@ -35,6 +35,143 @@ func TestFinishSucceedsOnAQuietWorkspace(t *testing.T) {
 	}
 }
 
+// A FINISH OCCUPIES THE WORKSPACE WITH ITS OWN LEASE, from before its
+// judgment until its record is written, and gives it back telling the queue
+// (2026-12-14 22:27:28, landed-record-gone-compaction: without the lease a
+// stale-build bounce taken on the same turn end relaunched the shim in the
+// worktree the finish was removing).
+func TestFinishTakesTheWorkspacesLeaseAndReleasesItOnceRecorded(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	heldWhenTheMergeQueueWasTold := true
+	f.merge.onFinished = func(ids.WorkspaceID) { heldWhenTheMergeQueueWasTold = f.db.lease != nil }
+
+	// Act.
+	if err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered); err != nil {
+		t.Fatalf("Finish: %v", err)
+	}
+
+	// Assert: released before the tail that submits the merge queue's notice to the workspace.
+	if heldWhenTheMergeQueueWasTold {
+		t.Fatal("the finish's lease was still held when the merge queue was told, so its notice would be refused")
+	}
+	if len(f.db.leaseTakes) != 1 || f.db.leaseTakes[0].Holder != wsm.HolderFinish || f.db.leaseTakes[0].Policy != wsm.PolicyRefuse {
+		t.Fatalf("lease takes = %+v, want one finish lease refusing new prompts", f.db.leaseTakes)
+	}
+	if f.db.lease != nil || !slices.Equal(f.db.leaseReleases, []wsm.LeaseID{f.db.leaseTakes[0].ID}) {
+		t.Fatalf("lease = %+v, releases = %v; want the finish's lease released", f.db.lease, f.db.leaseReleases)
+	}
+	if !slices.Equal(f.queue.leaseChanges, []ids.WorkspaceID{"w1"}) {
+		t.Fatalf("lease edges told to the queue = %v, want [w1]", f.queue.leaseChanges)
+	}
+	if !f.db.closedFlags["w1"] {
+		t.Fatal("the workspace was not finished")
+	}
+}
+
+func TestFinishIsBlockedByAnOccupantsLease(t *testing.T) {
+	tests := []struct {
+		name   string
+		holder wsm.LeaseHolder
+		detail string
+	}{
+		{name: "a shim relaunch", holder: wsm.HolderRestart, detail: "its shim is being replaced; the finish waits for the replacement to end"},
+		{name: "a stand-down", holder: wsm.HolderHibernate, detail: "its shim is being stood down; the finish waits for the stand-down to end"},
+		{name: "a merge", holder: wsm.HolderMerge, detail: "a merge holds it; the finish waits for the merge to let go"},
+		{name: "the drain", holder: wsm.HolderDrain, detail: "the daemon is draining it; the finish waits for the drain to end"},
+		{name: "another finish", holder: wsm.HolderFinish, detail: "another finish of it is under way"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			f.workspace("w1", t.TempDir())
+			f.db.lease = &wsm.Lease{ID: "occupant-1", Holder: tt.holder, Policy: wsm.PolicyHold}
+
+			// Act.
+			err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered)
+
+			// Assert: refused as blocked, the occupant named in the footer, nothing changed.
+			if err == nil || !isFinishRefusal(err) {
+				t.Fatalf("Finish = %v, want it refused as blocked", err)
+			}
+			blocked := f.footer.closing["w1"]
+			if blocked == nil || blocked.Reason != "lease_held" || blocked.LeaseHolder != tt.holder.String() || blocked.Detail != tt.detail {
+				t.Fatalf("footer = %+v, want the %s lease blocking with %q", blocked, tt.holder, tt.detail)
+			}
+			if f.db.closedFlags["w1"] || len(f.db.leaseTakes) != 0 || f.db.lease.ID != "occupant-1" {
+				t.Fatalf("closed = %v, takes = %v, lease = %+v; want nothing changed", f.db.closedFlags["w1"], f.db.leaseTakes, f.db.lease)
+			}
+			if len(f.shim.killedTurns) != 0 {
+				t.Fatalf("killed turns = %+v, want nothing interrupted under an occupant's lease", f.shim.killedTurns)
+			}
+		})
+	}
+}
+
+func TestAFinishRefusedAfterItsLeaseReleasesTheLeaseAndTellsTheQueue(t *testing.T) {
+	// Arrange: a finish that nothing else occupies, blocked by a held prompt.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	f.db.held["w1"] = []wsm.HeldPrompt{{Turn: "held-1"}}
+
+	// Act.
+	err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered)
+
+	// Assert.
+	if err == nil || !isFinishRefusal(err) {
+		t.Fatalf("Finish = %v, want it refused", err)
+	}
+	if f.db.lease != nil || len(f.db.leaseReleases) != 1 || !slices.Equal(f.queue.leaseChanges, []ids.WorkspaceID{"w1"}) {
+		t.Fatalf("lease = %+v, releases = %v, edges = %v; want the lease given back and the queue told", f.db.lease, f.db.leaseReleases, f.queue.leaseChanges)
+	}
+}
+
+func TestAFinishWhoseLeaseCannotBeTakenFinishesNothing(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	f.db.acquireLeaseErr = errFake
+
+	// Act.
+	err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered)
+
+	// Assert.
+	if !errors.Is(err, errFake) {
+		t.Fatalf("Finish = %v, want the take's failure", err)
+	}
+	if f.db.closedFlags["w1"] || len(f.shim.killedTurns) != 0 {
+		t.Fatal("the finish changed something although its lease could not be taken")
+	}
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "error", Operation: opFinish,
+		Message: "could not take the workspace's lease for the finish; nothing was changed"}); !ok {
+		t.Fatalf("records = %+v, want the failed take at ERROR", f.log.logger.Records())
+	}
+}
+
+func TestAFinishWhoseLeaseCannotBeReleasedStillFinishesAndSaysSo(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	f.db.releaseLeaseErr = errFake
+
+	// Act.
+	err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered)
+
+	// Assert: the record stands, the leak is recorded, and no edge is told.
+	if err != nil || !f.db.closedFlags["w1"] {
+		t.Fatalf("Finish = %v, closed = %v; want the finish recorded", err, f.db.closedFlags["w1"])
+	}
+	if len(f.queue.leaseChanges) != 0 {
+		t.Fatalf("lease edges = %v, want none for a release that failed", f.queue.leaseChanges)
+	}
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "error", Operation: opFinish,
+		Message: "could not release the finish's lease; the workspace reads occupied until this daemon exits"}); !ok {
+		t.Fatalf("records = %+v, want the failed release at ERROR", f.log.logger.Records())
+	}
+}
+
 func TestFinishTellsTheMergeQueueWhatItEnded(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)
@@ -111,8 +248,11 @@ func TestFinishInterruptsATurnInFlightThenFinishes(t *testing.T) {
 // enqueue compaction, runs on rather than being cut short for nothing.
 func TestFinishLeavesATurnAloneWhenSomethingElseBlocksIt(t *testing.T) {
 	for _, tt := range blockers {
-		if tt.name == "a turn in flight" {
+		switch tt.name {
+		case "a turn in flight":
 			continue // the turn alone is what a close interrupts.
+		case "a shim relaunch's lease":
+			continue // an occupant's lease refuses the finish before it judges the turn (TestFinishIsBlockedByAnOccupantsLease).
 		}
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange.

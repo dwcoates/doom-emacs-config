@@ -9,6 +9,15 @@ import (
 // It is never softened into a zero value: an unknown id is a refusal.
 var ErrNotFound = errors.New("wsm: not found")
 
+// ErrFinished refuses an acquisition on a workspace that is finished. A
+// finished workspace never serves again, so nothing may occupy it: a lease a
+// relaunch or a stand-down took on one would start a session for a
+// workspace whose worktree is gone (2026-12-14 22:27:28,
+// landed-record-gone-compaction: a build-stale bounce relaunched the shim of
+// a workspace a finish was removing, and its vendor spawn failed with ENOENT
+// on the backoff for 35 minutes).
+var ErrFinished = errors.New("wsm: the workspace is finished")
+
 // ErrReadOnly is returned by every write on a handle opened with
 // OpenReadOnly. The read-only mode is guaranteed to change nothing, so the
 // refusal happens before any statement is prepared.
@@ -218,13 +227,20 @@ func (h LeaseHolder) String() string {
 		return "drain"
 	case HolderHibernate:
 		return "hibernate"
+	case HolderFinish:
+		return "finish"
 	default:
 		return fmt.Sprintf("holder(%d)", int(h))
 	}
 }
 
 // valid reports whether the holder is one of the declared arms.
-func (h LeaseHolder) valid() bool { return h >= HolderMerge && h <= HolderHibernate }
+func (h LeaseHolder) valid() bool { return h >= HolderMerge && h <= HolderFinish }
+
+// occupiesOpenOnly reports whether a holder's lease is refused on a finished
+// workspace (ErrFinished): the holders that start or end the workspace's
+// session, which a finished workspace never has again.
+func (h LeaseHolder) occupiesOpenOnly() bool { return h == HolderRestart || h == HolderFinish }
 
 // String names a lease policy, for logs and refusals.
 func (p LeasePolicy) String() string {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"agent-repld/internal/dlog"
 )
@@ -30,6 +31,56 @@ func TestAcquireLeaseRoundTripsThePolicyMetadata(t *testing.T) {
 	}
 	if got.ID != lease.ID || got.Holder != HolderMerge || got.Policy != PolicyRefuse {
 		t.Fatalf("lease = %+v, want %+v", got, lease)
+	}
+}
+
+// A FINISHED WORKSPACE REFUSES THE HOLDERS THAT START OR END ITS SESSION and
+// takes every other: a closed workspace whose shim is still up is stood down
+// under a hibernation lease, and a merge's lease outlives the workspace it
+// lands.
+func TestAcquireLeaseOnAFinishedWorkspaceRefusesOnlySessionHolders(t *testing.T) {
+	tests := []struct {
+		name    string
+		holder  LeaseHolder
+		refused bool
+	}{
+		{name: "a relaunch's hold is refused", holder: HolderRestart, refused: true},
+		{name: "a second finish's hold is refused", holder: HolderFinish, refused: true},
+		{name: "a stand-down's hold is taken", holder: HolderHibernate},
+		{name: "the drain's hold is taken", holder: HolderDrain},
+		{name: "a merge's hold is taken", holder: HolderMerge},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			ctx := context.Background()
+			s, log := testStore(t)
+			ws := testLinkedWorkspace(t, s)
+			if err := s.MarkFinished(ctx, ws.ID, Finish{At: time.Now(), By: FinishByAgent, Outcome: OutcomeAbandoned}); err != nil {
+				t.Fatalf("MarkFinished: %v", err)
+			}
+
+			// Act
+			_, err := s.AcquireLease(ctx, ws.ID, tt.holder, PolicyHold)
+
+			// Assert
+			_, held, _ := s.Lease(ctx, ws.ID)
+			if tt.refused {
+				if !errors.Is(err, ErrFinished) || held {
+					t.Fatalf("AcquireLease = %v, held = %v; want ErrFinished and no lease", err, held)
+				}
+				if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: dlog.LevelDebug, Message: "the workspace is finished; the write was refused"}); !ok {
+					t.Fatalf("records = %+v, want the refusal at DEBUG", log.Records())
+				}
+				if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: dlog.LevelError}); ok {
+					t.Fatalf("records = %+v, want no ERROR for a refusal", log.Records())
+				}
+				return
+			}
+			if err != nil || !held {
+				t.Fatalf("AcquireLease = %v, held = %v; want the lease taken", err, held)
+			}
+		})
 	}
 }
 

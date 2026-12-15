@@ -364,7 +364,8 @@ func (s *Service) tellFamily(ctx context.Context, prompts prompthandler.Submitte
 	}
 }
 
-// notify composes and submits one notice, unless the source is closed.
+// notify composes and submits one notice, unless the source is closed or
+// its finish stands.
 func (s *Service) notify(ctx context.Context, prompts prompthandler.Submitter, told Recipient, event Event) {
 	log := s.deps.Log.Global()
 	fields := eventFields(event)
@@ -376,6 +377,16 @@ func (s *Service) notify(ctx context.Context, prompts prompthandler.Submitter, t
 	}
 	if source.Finished {
 		log.Info(op, "a derived workspace's source is closed; it runs no session to tell", fields)
+		return
+	}
+	// A SOURCE WHOSE FINISH STANDS IS NOT TOLD: its agent asked to finish and
+	// the daemon carries that out once nothing blocks it, and a notice turn
+	// would be the one thing blocking it. The event is what a standing finish
+	// waits on (its child finishing), so the standing finishes judge it on
+	// the same edge; told here, the notice's turn and that judgment raced,
+	// and the finish lost whenever the notice's submission ran first.
+	if source.FinishRequest != nil {
+		log.Info(op, "a derived workspace's source has a finish standing; it is not told, so no turn blocks the finish", fields)
 		return
 	}
 	turn, err := briefprompt.Composer{Briefs: s.deps.Briefs, MintKey: s.deps.MintKey, Meter: s.deps.Notices}.

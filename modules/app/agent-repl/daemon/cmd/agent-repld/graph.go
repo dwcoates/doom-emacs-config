@@ -1373,7 +1373,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// (cachelapse/standdown.go).
 	queue, err = promptqueue.New(promptqueue.Deps{
 		SettingsStarted: cacheKeeper.SettingsVisitStarted,
-		Leases:          mergeMover,
+		Leases:          leasesTellingStandingFinishes{LeaseWatcher: mergeMover, changed: standingFinishes.LeaseChanged},
 		Merges:          mergeMover,
 		// Every submission the queue takes lands in the metrics surface.
 		Submissions:    p.Metrics,

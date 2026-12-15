@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 
 	"agent-repld/internal/bounce"
+	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/wsm"
 )
@@ -204,6 +206,8 @@ func TestDeferredBehindLeaseNamesWhichHoldersDeferWhichBounces(t *testing.T) {
 		{name: "a merge does not defer the query's death", reason: ReasonQueryDied, err: held(wsm.HolderMerge), wantHolder: wsm.HolderMerge},
 		{name: "a hibernate defers the query's death", reason: ReasonQueryDied, err: held(wsm.HolderHibernate), wantHolder: wsm.HolderHibernate, wantDefer: true},
 		{name: "a hibernate defers a forced bounce", reason: ReasonRestartVerb, force: true, err: held(wsm.HolderHibernate), wantHolder: wsm.HolderHibernate, wantDefer: true},
+		{name: "a finish defers a stale build", reason: ReasonBuildStale, err: held(wsm.HolderFinish), wantHolder: wsm.HolderFinish, wantDefer: true},
+		{name: "a finish defers a forced bounce", reason: ReasonRestartVerb, force: true, err: held(wsm.HolderFinish), wantHolder: wsm.HolderFinish, wantDefer: true},
 		{name: "a drain does not defer", reason: ReasonBuildStale, err: held(wsm.HolderDrain), wantHolder: wsm.HolderDrain},
 		{name: "another restart does not defer", reason: ReasonBuildStale, err: held(wsm.HolderRestart), wantHolder: wsm.HolderRestart},
 		{name: "a failure that is no lease refusal does not defer", reason: ReasonBuildStale, err: errors.New("the store is down")},
@@ -287,6 +291,43 @@ func TestAStandDownRefusalIsNeverADeferralBehindALease(t *testing.T) {
 				t.Fatalf("%v: behind a lease = %v, want a deferral behind work only", tc.err, behindLease)
 			}
 		})
+	}
+}
+
+// A WORKSPACE FINISHED DURING ITS BOUNCE ends the bounce unregistered too: the
+// store refuses the restart hold on a finished workspace, so the take decides
+// it after the record was read open, the prelaunch is stopped, and nothing is
+// recorded at ERROR (2026-12-14 22:27:28, landed-record-gone-compaction).
+func TestABounceWhoseWorkspaceFinishedBeforeItsHoldEndsUnregistered(t *testing.T) {
+	// Arrange: a linked worktree's workspace, since a repository's lead is never finished.
+	h := newHarness(t)
+	ws, _ := h.linkedWorkspace(t)
+	h.fleet.onPrelaunch = func(ids.WorkspaceID) {
+		if err := h.db.MarkFinished(context.Background(), ws, wsm.Finish{At: time.Now(), By: wsm.FinishByAgent, Outcome: wsm.OutcomeAbandoned}); err != nil {
+			t.Errorf("MarkFinished: %v", err)
+		}
+	}
+
+	// Act.
+	err := h.c.shimBounce(ReasonBuildStale, false, nil)(context.Background(), ws)
+
+	// Assert.
+	if bounce.OutcomeOf(err) != bounce.OutcomeUnregistered {
+		t.Fatalf("bounce = %v, want it unregistered", err)
+	}
+	if len(h.fleet.resumes) != 0 {
+		t.Fatalf("resumes = %v, want nothing replaced", h.fleet.resumes)
+	}
+	if _, held, _ := h.db.Lease(context.Background(), ws); held {
+		t.Fatal("a restart hold was taken on the finished workspace")
+	}
+	relaunch := records(h.log, opRelaunch)
+	if len(levelRecords(relaunch, "error")) != 0 {
+		t.Fatalf("relaunch records = %v, want no ERROR", relaunch)
+	}
+	if _, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opRelaunch,
+		Message: "the workspace finished before the restart hold; a closed workspace's session is never brought back, so the bounce is dropped"}); !ok {
+		t.Fatalf("relaunch records = %v, want the finished workspace stated at INFO", relaunch)
 	}
 }
 

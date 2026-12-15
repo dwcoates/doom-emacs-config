@@ -1628,37 +1628,43 @@ const testBarrierEnv = "AGENT_REPL_TEST_BARRIER"
 const loopJoinBound = 2 * time.Second
 
 // joinQueueWork waits, bounded, for the prompt queue's own background
-// goroutines to leave, and says so loudly when they do not.
+// goroutines to leave, and says so loudly when they do not: at ERROR WITH A
+// GOROUTINE DUMP, as a background loop's overrun is (joinBackgroundLoops).
+// The record alone named nothing of what held the queue's work past its
+// bound at the 2026-12-14 22:32:18 handover; the dump names the blocked
+// call's stack.
 func joinQueueWork(drain func(time.Duration) bool, bound time.Duration, log dlog.Logger) {
 	if drain(bound) {
 		log.Debug("daemon.cmd.serve", "the prompt queue's background work left before the teardown", nil)
 		return
 	}
-	log.Error("daemon.cmd.serve", "the prompt queue's background work outlived its serving context; tearing down under it", dlog.Context{
+	recordGoroutineDump(log, "daemon.cmd.serve", logsite.Msg("the prompt queue's background work outlived its serving context; tearing down under it"), dlog.Context{
 		"bound_ms": bound.Milliseconds(),
 	})
 }
 
 // joinLandingDeploys waits, bounded, for the deploys merge landings started,
-// saying so loudly when one does not leave.
+// saying so loudly when one does not leave, with a goroutine dump as
+// joinQueueWork records one.
 func joinLandingDeploys(drain func(time.Duration) bool, bound time.Duration, log dlog.Logger) {
 	if drain(bound) {
 		log.Debug("daemon.cmd.serve", "every landing's deploy recorded its end before the teardown", nil)
 		return
 	}
-	log.Error("daemon.cmd.serve", "a landing's deploy outlived its serving context; tearing down under it", dlog.Context{
+	recordGoroutineDump(log, "daemon.cmd.serve", logsite.Msg("a landing's deploy outlived its serving context; tearing down under it"), dlog.Context{
 		"bound_ms": bound.Milliseconds(),
 	})
 }
 
 // joinDetachedStarts ends the session starts that run off a caller's goroutine
-// and waits, bounded, for them to leave, saying so loudly when one does not.
+// and waits, bounded, for them to leave, saying so loudly when one does not,
+// with a goroutine dump as joinQueueWork records one.
 func joinDetachedStarts(drain func(time.Duration) bool, bound time.Duration, log dlog.Logger) {
 	if drain(bound) {
 		log.Debug("daemon.cmd.serve", "every detached session start left before the teardown", nil)
 		return
 	}
-	log.Error("daemon.cmd.serve", "a detached session start outlived its serving context; tearing down under it", dlog.Context{
+	recordGoroutineDump(log, "daemon.cmd.serve", logsite.Msg("a detached session start outlived its serving context; tearing down under it"), dlog.Context{
 		"bound_ms": bound.Milliseconds(),
 	})
 }

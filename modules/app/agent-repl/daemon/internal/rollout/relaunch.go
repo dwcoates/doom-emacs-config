@@ -278,6 +278,16 @@ func (c *controller) relaunchOnce(ctx context.Context, ws ids.WorkspaceID, reaso
 			c.log.Info(opRelaunch, "the workspace was forgotten before the restart hold; nothing is left to relaunch", dlog.WithCause(fields, err))
 			c.retirePrelaunch(ctx, fresh, reason, fields)
 			return nil, Resumed{}, fmt.Errorf("rollout: relaunch %q: the workspace is gone: %w", ws, bounce.ErrUnregistered)
+		} else if errors.Is(err, wsm.ErrFinished) {
+			// THE WORKSPACE FINISHED DURING ITS BOUNCE, after the record was
+			// read open above: the store refuses every hold on a finished
+			// workspace, so this is the take that decides it. Nothing is left
+			// to relaunch, as for one forgotten, and the prelaunch is retired
+			// (2026-12-14 22:27:28, landed-record-gone-compaction: without
+			// this the replacement shim started in the removed worktree).
+			c.log.Info(opRelaunch, "the workspace finished before the restart hold; a closed workspace's session is never brought back, so the bounce is dropped", dlog.WithCause(fields, err))
+			c.retirePrelaunch(ctx, fresh, reason, fields)
+			return nil, Resumed{}, fmt.Errorf("rollout: relaunch %q: the workspace is closed: %w", ws, bounce.ErrUnregistered)
 		} else if err != nil {
 			c.log.Error(opRelaunch, "could not take the restart-pending hold", dlog.WithCause(fields, err))
 			c.retirePrelaunch(ctx, fresh, reason, fields)
@@ -717,7 +727,10 @@ func deferredBehindLease(reason RelaunchReason, force bool, err error) (wsm.Leas
 	switch held.Holder {
 	case wsm.HolderMerge:
 		return held.Holder, reason.waitsBehindAMerge() && !force
-	case wsm.HolderHibernate:
+	case wsm.HolderHibernate, wsm.HolderFinish:
+		// A stand-down's lease releases on the session it leaves; a finish's
+		// releases once its record is written (then the rerun finds the
+		// workspace closed and drops the bounce) or once it is refused.
 		return held.Holder, true
 	default:
 		return held.Holder, false
