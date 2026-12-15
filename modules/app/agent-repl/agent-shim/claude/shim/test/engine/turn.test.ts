@@ -1187,6 +1187,65 @@ describe("StartTurn joining the running turn", () => {
     expect(h.joins).toEqual([]);
   });
 
+  it("refuses a join as no_turn_to_join when no turn is open", async () => {
+    // Arrange
+    const h = await harness();
+
+    // Act
+    const response = await h.turns.startTurn(joinTurn());
+
+    // Assert
+    expect(response.result.case === "failure" ? response.result.value.kind.case : "accepted").toBe("noTurnToJoin");
+  });
+
+  it("pushes nothing and opens no turn for a join refused as no_turn_to_join", async () => {
+    // Arrange
+    const h = await harness();
+
+    // Act
+    await h.turns.startTurn(joinTurn());
+
+    // Assert
+    expect({ joins: h.joins.length, submitted: h.submitted.length, open: h.open }).toEqual({
+      joins: 0,
+      submitted: 0,
+      open: undefined,
+    });
+  });
+
+  it("records the no_turn_to_join refusal at INFO with the turn", async () => {
+    // Arrange
+    const h = await harness();
+    const mark = logSinkMark();
+
+    // Act
+    await h.turns.startTurn(joinTurn());
+
+    // Assert
+    expect(logRecordsSince(mark).find((record) => record.message.startsWith("refused a StartTurn sent to join the running turn"))).toMatchObject({
+      level: "info",
+      context: { turn_id: OTHER_TURN.value },
+    });
+  });
+
+  it("delivers a join beside a turn the vendor started, with the send slot empty", async () => {
+    // Arrange
+    const h = await harness();
+    h.adopted = {
+      id: create(conversationv1.TurnIdSchema, { value: "adopted-1" }),
+      keepalive: false,
+      adopted: true,
+      startedAtMs: 1,
+      spendCause: conversationv1.VendorCallCause.VENDOR_STARTED,
+    };
+
+    // Act
+    const response = await h.turns.startTurn(joinTurn());
+
+    // Assert
+    expect({ result: response.result.case, submitted: h.submitted.length }).toEqual({ result: "success", submitted: 1 });
+  });
+
   it("accepts a join while a daemon turn runs", async () => {
     // Arrange
     const h = await harness();
@@ -1339,17 +1398,6 @@ describe("StartTurn joining the running turn", () => {
 
     // Assert
     expect(h.joins).toHaveLength(1);
-  });
-
-  it("starts the prompt as its own turn when no turn runs", async () => {
-    // Arrange
-    const h = await harness();
-
-    // Act
-    await h.turns.startTurn(joinTurn());
-
-    // Assert
-    expect([h.open?.id.value, h.joins.length, h.submitted.length]).toEqual(["turn-2", 0, 1]);
   });
 
   it("never joins the shim's own keep-alive: the prompt waits for it like any start", async () => {

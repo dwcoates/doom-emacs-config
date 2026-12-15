@@ -676,6 +676,24 @@ export class TurnEngine {
         `turn ${open.id.value} is already in flight; the daemon holds the queue and the shim never does`,
       );
     }
+    // A JOIN WITH NO TURN TO JOIN IS REFUSED, never run as a plain start. The
+    // daemon sends a join only while it holds a turn in flight, so none open
+    // here means that turn's terminal is on its way to it (a stopped turn the
+    // shim concluded, engine/session.ts). Started, the prompt would run and end
+    // while the daemon still held the turn it joined in flight, with nothing
+    // left to end that turn (container-sidebar-overhaul, 2026-12-14). Refused,
+    // the daemon holds it for that turn's end and delivers it as the next turn.
+    // A turn the vendor started runs beside a start, as ever.
+    if (request.joinRunningTurn && this.session.adoptedTurn() === undefined) {
+      LOGGER.info(
+        { turn_id: requested, open_turn: "none" },
+        "refused a StartTurn sent to join the running turn: no turn is open to join; the daemon holds it for that turn's end",
+      );
+      return startTurnRefused(
+        { kind: "noTurnToJoin" },
+        `turn ${requested} was sent to join the running turn, but no turn is open to join; it is never run as a plain start`,
+      );
+    }
     if (this.session.query() === undefined) {
       return startTurnRefused({ kind: "queryDead" }, "the vendor query is dead; nothing can accept a prompt");
     }
