@@ -960,6 +960,11 @@ type TurnStops interface {
 	// so the kill can never reach the shim ahead of the start and find no
 	// turn open. It answers ctx's error when ctx ends first.
 	AwaitTurnStarted(ctx context.Context, ws ids.WorkspaceID, turn ids.TurnID) error
+	// OnTurnStopping tells the queue the shim confirmed the kill of TURN, the
+	// running turn of WS: until TURN closes, no prompt is classified against
+	// it, sent to join it, or sent to interrupt it again. What is submitted
+	// meanwhile is held, unjudged, and runs next when TURN ends (stopping.go).
+	OnTurnStopping(ctx context.Context, ws ids.WorkspaceID, turn ids.TurnID)
 }
 
 // Service is everything the built queue answers: the delivery path and its

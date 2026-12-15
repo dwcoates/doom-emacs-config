@@ -342,13 +342,17 @@ func (c joinCause) String() string {
 
 // joinBlocked answers why HELD cannot join RUNNING now, if something keeps
 // it: the running turn ended before the prompt was sent (it then waits for the
-// pop, in order), another prompt already joins it (for a judged join alone: a
+// pop, in order), its kill is confirmed and it is stopping (stopping.go),
+// another prompt already joins it (for a judged join alone: a
 // flush sends every prompt beside the rest), the workspace drains for a
 // bounce, or an edit withholds the prompt. A shim call in flight is not among
 // them: it defers the join to its settle (joinLocked).
 func (q *queue) joinBlocked(ws ids.WorkspaceID, held wsm.HeldPrompt, running ids.TurnID, cause joinCause) (string, bool) {
 	if !q.isRunning(ws, running) {
 		return "the turn it was to join ended before it was sent, so it waits its turn", true
+	}
+	if q.isStopping(ws, running) {
+		return stoppingReason, true
 	}
 	if other, ok := q.joining(ws); ok && cause == joinJudged {
 		return "another prompt (" + string(other.turn) + ") is already joining the running turn, so this one waits for it to end", true

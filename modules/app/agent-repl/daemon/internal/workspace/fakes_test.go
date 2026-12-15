@@ -2786,6 +2786,8 @@ type fakeQueue struct {
 	startAwaits   []ids.TurnID
 	startAwaitErr error
 	onStartAwait  func()
+	// stoppings records every OnTurnStopping call's turn, in order.
+	stoppings []ids.TurnID
 	// gateFates records every ColdGateAnswered fate, in order; gateFateErr is
 	// what each answers, and onGateFate runs as each is settled.
 	gateFates   []promptqueue.GateFate
@@ -2820,6 +2822,11 @@ func (q *fakeQueue) AwaitTurnStarted(_ context.Context, _ ids.WorkspaceID, turn 
 		q.onStartAwait()
 	}
 	return q.startAwaitErr
+}
+
+// OnTurnStopping records the turn whose kill was confirmed.
+func (q *fakeQueue) OnTurnStopping(_ context.Context, _ ids.WorkspaceID, turn ids.TurnID) {
+	q.stoppings = append(q.stoppings, turn)
 }
 
 // rollBackCall is one RollBack call the fake queue recorded.

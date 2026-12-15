@@ -119,10 +119,17 @@ func (q *queue) hold(ctx context.Context, sub Submission, running ids.TurnID, le
 }
 
 // judgedAgainst decides the verdict of a prompt whose item ahead makes
-// classification needless: a held session act ahead, a prompt joining the
-// running turn ahead, or a queue that could not be read. ok is false when the prompt is to be judged; *ahead and
+// classification needless: a running turn that is stopping, a held session
+// act ahead, a prompt joining the running turn ahead, or a queue that could
+// not be read. It is the seam hold and classifyHeld both pass. ok is false when the prompt is to be judged; *ahead and
 // *aheadHeld then name what it is judged against.
 func (q *queue) judgedAgainst(ctx context.Context, sub Submission, ahead *aheadKind, aheadHeld *wsm.HeldPrompt, log dlog.Logger) (wsm.Classification, func(dlog.Logger, ids.TurnID), bool) {
+	// A STOPPING RUNNING TURN IS NEVER JUDGED AGAINST (stopping.go): the
+	// shim confirmed its kill, so the prompt runs next, as its own turn,
+	// whatever the classifier would say.
+	if stopping, ok := q.runningStopping(sub.WS); ok {
+		return q.stoppingVerdict(), func(log dlog.Logger, _ ids.TurnID) { heldBehindStopping(log, sub.Turn, stopping) }, true
+	}
 	kind, prev, err := q.itemAhead(ctx, sub.WS, sub.Turn)
 	if err != nil {
 		log.Error(opClassify, "could not read what is queued ahead of the prompt; it waits its turn and is not classified",
@@ -331,6 +338,14 @@ func (q *queue) verdictFor(ctx context.Context, sub Submission, running ids.Turn
 		keptBehindSessionAct(log, opClassify, cut, sub.Turn,
 			logsite.Msg("a context cut began while the prompt waited for its verdict; it is stamped uninterruptible and the model is not asked"))
 		return *uninterruptibleVerdict(cut, q.deps.Now()), classifier.RouteQueue
+	}
+
+	// A RUNNING TURN WHOSE KILL THE SHIM CONFIRMED while the prompt waited
+	// for its verdict is stopping (stopping.go): the model is not asked, and
+	// the prompt runs next.
+	if q.isStopping(sub.WS, running) {
+		heldBehindStopping(log, sub.Turn, running)
+		return q.stoppingVerdict(), classifier.RouteQueue
 	}
 
 	// A PROMPT THAT IS ITSELF A SESSION ACT, OR IS DEFERRED, never reaches
@@ -690,6 +705,16 @@ func (q *queue) registerInterjection(ctx context.Context, sub Submission, runnin
 		q.record(ctx, sub, *uninterruptibleVerdict(cut, q.deps.Now()), log)
 		return false
 	}
+	// A STOPPING TURN IS NEVER INTERRUPTED AGAIN (stopping.go): its kill is
+	// confirmed, and its end delivers the prompt in order.
+	if state.stopping != "" && state.stopping == running {
+		q.mu.Unlock()
+		log.Info(opInterject, "the running turn is stopping; it is not interrupted again, and the prompt waits to run next", dlog.Context{
+			"turn": string(sub.Turn), "stopping_turn": string(running),
+		})
+		q.record(ctx, sub, q.stoppingVerdict(), log)
+		return false
+	}
 	state.head = &head
 	state.interrupting = true
 	q.mu.Unlock()
@@ -703,6 +728,15 @@ func (q *queue) registerInterjection(ctx context.Context, sub Submission, runnin
 // sendInterrupt is the call half of interject: the interrupt goes to the
 // shim, and a refusal strips the jump. The caller holds no queue lock.
 func (q *queue) sendInterrupt(ctx context.Context, sub Submission, running ids.TurnID, log dlog.Logger) {
+	// A KILL CONFIRMED SINCE THE INTERJECTION REGISTERED already stops the
+	// turn (stopping.go): a second one is not sent, and the jump stands, so
+	// the turn's end delivers the prompt first.
+	if q.isStopping(sub.WS, running) {
+		log.Info(opInterject, "the running turn is already stopping; the interrupt is not sent again, and its end delivers the prompt", dlog.Context{
+			"turn": string(sub.Turn), "stopping_turn": string(running),
+		})
+		return
+	}
 	sender, ok := q.deps.Client(sub.WS)
 	if !ok {
 		q.stripJump(ctx, sub, running, errors.New("the workspace lost its session before the interrupt could be sent"), log)

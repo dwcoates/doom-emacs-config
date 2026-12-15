@@ -151,6 +151,7 @@ const (
 	waitsForBringUp         = "the session finishes coming up"
 	waitsForBounce          = "the bounce brings up the new session"
 	waitsForSessionTake     = "the session can take it"
+	waitsForStoppingTurn    = "the running turn, which is being stopped, ends"
 )
 
 // waitsForCall is the sentence for a shim call in flight that opens no turn.
@@ -257,6 +258,14 @@ func (q *queue) decideRelease(ctx context.Context, d *delivery, held wsm.HeldPro
 	if !ok {
 		return q.releaseByDelivery(ctx, d, held, log)
 	}
+	// A STOPPING TURN IS NEITHER JOINED NOR INTERRUPTED AGAIN (stopping.go):
+	// its end delivers the released prompt.
+	if q.isStopping(ws, running) {
+		log.Info(opRelease, "the running turn is stopping; the released prompt neither joins nor interrupts it, and runs next", dlog.Context{
+			"turn": string(held.Turn), "stopping_turn": string(running),
+		})
+		return waits(waitsForStoppingTurn)
+	}
 	if held.Act != nil {
 		return q.releaseByInterrupt(ctx, d, held, running, log)
 	}
@@ -326,7 +335,17 @@ func (q *queue) releaseByJoin(ctx context.Context, d *delivery, held wsm.HeldPro
 // act refuses the interjection, and the release then waits for the act's end.
 func (q *queue) releaseByInterrupt(ctx context.Context, d *delivery, held wsm.HeldPrompt, running ids.TurnID, log dlog.Logger) releaseDecision {
 	sub := submissionOf(held)
+	// A STOPPING TURN IS NEVER INTERRUPTED AGAIN (stopping.go).
+	if q.isStopping(d.ws, running) {
+		log.Info(opRelease, "the running turn is stopping; it is not interrupted again for the released prompt, which runs next", dlog.Context{
+			"turn": string(held.Turn), "stopping_turn": string(running),
+		})
+		return waits(waitsForStoppingTurn)
+	}
 	if !q.registerInterjection(ctx, sub, running, log) {
+		if q.isStopping(d.ws, running) {
+			return waits(waitsForStoppingTurn)
+		}
 		cut, _ := q.runningCut(d.ws)
 		return waits(waitsForCut(cut.command))
 	}

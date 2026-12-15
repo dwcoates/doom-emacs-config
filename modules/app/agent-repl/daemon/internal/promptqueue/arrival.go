@@ -170,10 +170,17 @@ func arrivalWaitOfLeaseHold(kind wsm.HoldKind) (wsm.ArrivalWaitReason, string) {
 }
 
 // joinArrivalLocked sends SUB to join RUNNING after its current tool call. A
-// running turn that takes no join keeps it waiting for that turn's end. The
+// running turn that takes no join (one the vendor started, or one that is
+// stopping) keeps it waiting for that turn's end. The
 // caller holds the delivery lock (d).
 func (q *queue) joinArrivalLocked(ctx context.Context, d *delivery, sub Submission, running ids.TurnID, sender Sender, watcher Watcher, log dlog.Logger) (Disposition, error) {
 	log = log.With(dlog.Context{"running_turn": string(running)})
+	// A STOPPING TURN TAKES NO JOIN (stopping.go): the prompt waits for its
+	// end and runs next.
+	if q.isStopping(sub.WS, running) {
+		heldBehindStopping(log, sub.Turn, running)
+		return q.awaitArrival(ctx, sub, wsm.WaitTurnEnd, stoppingReason, log)
+	}
 	if !watcher.OnTurnJoining(sub.WS, sub.Turn) {
 		return q.awaitArrival(ctx, sub, wsm.WaitTurnEnd, "the running turn is one the agent started on its own, which is never joined", log)
 	}
