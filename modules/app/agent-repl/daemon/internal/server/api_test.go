@@ -675,3 +675,19 @@ func TestServerCloseEndsTheWatchersHotspotWatch(t *testing.T) {
 		t.Fatalf("the hotspot watch ended on %v, want its clean end", err)
 	}
 }
+
+// TestNewRefusesAMissingSupersededPageTracker pins that the superseded-page
+// tracker is checked under its own name, not the held-page table's.
+func TestNewRefusesAMissingSupersededPageTracker(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	deps := h.withoutDep(func(d *Deps) { d.Pages = nil })
+
+	// Act.
+	_, err := New(deps)
+
+	// Assert.
+	if err == nil || !strings.Contains(err.Error(), "the superseded-page tracker") {
+		t.Fatalf("New = %v, want the refusal naming the superseded-page tracker", err)
+	}
+}

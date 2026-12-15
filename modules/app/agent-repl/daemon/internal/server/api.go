@@ -770,7 +770,7 @@ func New(deps Deps) (Server, error) {
 		return nil, missing("the editor's opens")
 	case deps.StallBeat == nil:
 		return nil, missing("the stall beat detector")
-	case deps.HeldPages == nil:
+	case deps.Pages == nil:
 		return nil, missing("the superseded-page tracker")
 	case deps.WebappDist == "":
 		return nil, missing("the webapp dist directory")
