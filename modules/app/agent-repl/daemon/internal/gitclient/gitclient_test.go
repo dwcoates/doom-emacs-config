@@ -1300,12 +1300,16 @@ func TestRemoveWorktreeRefusedMoveLeavesTheTreeWholeAndRemovesNothing(t *testing
 }
 
 func TestRemoveWorktreeRemovesAStaleAsideCopyBeforeMovingTheTreeAside(t *testing.T) {
-	// Arrange: an earlier removal moved a tree aside and failed to remove it.
+	// Arrange: an earlier removal moved a tree aside and failed to remove it,
+	// so the aside copy is still the registered worktree, `.git` file and all.
 	git, _ := newTestClient(t)
 	worktreeDir := existingWorktreeDir(t, "wt")
 	aside := asideDir(worktreeDir)
 	if err := os.Mkdir(aside, 0o755); err != nil {
 		t.Fatalf("Mkdir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(aside, ".git"), []byte("gitdir: /repo/.git/worktrees/wt\n"), 0o644); err != nil {
+		t.Fatalf("writing the aside copy's .git: %v", err)
 	}
 	fake := newFakeGit(t,
 		movedAside(worktreeDir),
@@ -2728,11 +2732,14 @@ func logLinkSurvivor(t *testing.T, worktreeDir string) ([]string, gitFixture) {
 		}
 		named = append(named, target)
 	}
+	// Git empties the tree's own entries, the `.git` file among them, before
+	// the re-made links stop it.
 	return named, gitFixture{
-		Match:      []string{"worktree", "remove"},
-		RemovePath: tracked,
-		Stderr:     "error: failed to delete '" + worktreeDir + "': Directory not empty\n",
-		Exit:       255,
+		Match:       []string{"worktree", "remove"},
+		RemovePath:  tracked,
+		RemovePaths: []string{filepath.Join(worktreeDir, ".git")},
+		Stderr:      "error: failed to delete '" + worktreeDir + "': Directory not empty\n",
+		Exit:        255,
 	}
 }
 
@@ -2796,6 +2803,7 @@ func TestRemoveWorktreeFinishesAnAsideTreeWhoseOnlySurvivorsAreLogLinks(t *testi
 	aside := asideDir(worktreeDir)
 	_, removal := logLinkSurvivor(t, worktreeDir)
 	removal.RemovePath = filepath.Join(aside, "tracked.txt")
+	removal.RemovePaths = []string{filepath.Join(aside, ".git")}
 	newFakeGit(t, movedAside(worktreeDir), removal, ok("", "worktree", "prune"))
 
 	// Act.
