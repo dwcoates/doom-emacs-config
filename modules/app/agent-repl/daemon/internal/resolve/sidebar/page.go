@@ -68,6 +68,9 @@ type pageInputs struct {
 	visible bool
 	// selected reports that the user is looking at it.
 	selected bool
+	// coldGated reports that the workspace stands at its cold gate: the
+	// page is held back until the user asks for it.
+	coldGated bool
 	// awayUnloaded reports a one-shot or a synchronous merge: its page is
 	// held only while selected, and for PageAwayGrace after awayFrom.
 	awayUnloaded bool
@@ -105,6 +108,14 @@ type pageInputs struct {
 func pageVerdict(in pageInputs, now time.Time) (bool, time.Time) {
 	switch {
 	case !in.visible:
+		return false, time.Time{}
+	case in.coldGated:
+		// A COLD-GATED WORKSPACE HOLDS NO PAGE (owner request, 2026-10-30;
+		// 2026-12-15): the gate is part of the verdict, so the editor carries
+		// out one fact and no ordering of two pushes can load a page behind
+		// the gate. The user's ask (the load button, or the answered gate)
+		// is the editor's: a page it loaded stays while shown, and goes once
+		// the user looks away.
 		return false, time.Time{}
 	case in.selected:
 		return true, time.Time{}
@@ -221,7 +232,7 @@ func (r *resolver) resolvePages(rc rowContext, arms map[ids.WorkspaceID]string) 
 		if verdictRecorded(was, seen, loaded) {
 			ctx := dlog.Context{
 				"loaded": loaded, "arm": arms[rec.ID], "visible": in.visible, "selected": in.selected,
-				"away_unloaded": in.awayUnloaded, "working": in.working, "unread": in.unread,
+				"away_unloaded": in.awayUnloaded, "cold_gated": in.coldGated, "working": in.working, "unread": in.unread,
 				"left_first_viewed": in.leftFirstViewed, "first_derived": !seen,
 			}
 			if in.leftAt != nil {
@@ -292,6 +303,9 @@ func (r *resolver) ShimHold(ws ids.WorkspaceID) wsm.ShimHold {
 	return r.state.shimHold[ws]
 }
 
+// coldGateArm is the status arm of a workspace standing at its cold gate.
+const coldGateArm = "cold_gate"
+
 // pageInputsOf states REC's page inputs on ARM, its status arm this render.
 // The caller holds r.mu.
 func (r *resolver) pageInputsOf(rec wsm.Workspace, rc rowContext, arm string) pageInputs {
@@ -312,6 +326,7 @@ func (r *resolver) pageInputsOf(rec wsm.Workspace, rc rowContext, arm string) pa
 	return pageInputs{
 		visible:         r.state.visibility[rec.ID].Visible(),
 		selected:        selected,
+		coldGated:       arm == coldGateArm,
 		awayUnloaded:    away,
 		awayFrom:        laterOf(s.awaySince, s.leftAt),
 		mergeActive:     syncMergeArms[arm] && !mergeWaitsInLine(r.footer.Status(rec.ID)),

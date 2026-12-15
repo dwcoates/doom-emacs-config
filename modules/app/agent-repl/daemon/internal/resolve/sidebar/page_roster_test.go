@@ -10,6 +10,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/resolve/footer"
 	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/shimclient"
 	"agent-repld/internal/wsm"
@@ -327,6 +328,84 @@ func TestAReSelectionNotesNoNewVisit(t *testing.T) {
 			// Assert
 			if got := rig.pageOf(t, "b"); got != "loaded" {
 				t.Fatalf("page of the workspace whose visit first viewed it = %s, want loaded for the first-view grace", got)
+			}
+		})
+	}
+}
+
+// gateStanding raises workspace a's cold gate in its footer, as a session
+// start into a lapsed cache does.
+func (rig *pageRig) gateStanding(t *testing.T) {
+	t.Helper()
+	footerOf(t, rig.sidebarResolver).SetColdGate("a", footer.ColdGate{Standing: true, Cost: footer.FiguredLine{Lead: "cold"}})
+	rig.FooterStatusChanged("a")
+}
+
+func TestAColdGatedWorkspaceHoldsNoPageUntilItsGateIsAnswered(t *testing.T) {
+	tests := []struct {
+		name string
+		act  func(t *testing.T, rig *pageRig)
+		want string
+	}{
+		{name: "the selection standing at its gate holds none", want: "unloaded",
+			act: func(t *testing.T, rig *pageRig) { rig.SetSelected("a"); rig.gateStanding(t) }},
+		{name: "the selection holds its page again once the gate is answered", want: "loaded",
+			act: func(t *testing.T, rig *pageRig) {
+				rig.SetSelected("a")
+				rig.gateStanding(t)
+				footerOf(t, rig.sidebarResolver).SetColdGate("a", footer.ColdGate{})
+				rig.FooterStatusChanged("a")
+			}},
+		{name: "a gate raised on a page already held lets it go", want: "unloaded",
+			act: func(t *testing.T, rig *pageRig) {
+				rig.SetSelected("a")
+				if got := rig.pageOf(t, "a"); got != "loaded" {
+					t.Fatalf("page before the gate = %s, want loaded", got)
+				}
+				rig.gateStanding(t)
+			}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			rig := newPageRig(t)
+
+			// Act
+			tt.act(t, rig)
+
+			// Assert
+			if got := rig.pageOf(t, "a"); got != tt.want {
+				t.Fatalf("page = %s, want %s", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestOpeningAGatedWorkspacePublishesNoTransientArmOrPage(t *testing.T) {
+	// Arrange
+	rig := newPageRig(t)
+	rig.SetSelected("a")
+	rig.gateStanding(t)
+
+	tests := []struct {
+		name    string
+		opening bool
+	}{
+		{name: "the open begins", opening: true},
+		{name: "the open ends", opening: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			rig.SetOpening("a", tt.opening)
+
+			// Assert
+			row := rowFor(repoRows(t, latest(t, rig.Resolver)), "a")
+			if got := statusName(row); got != "cold_gate" {
+				t.Fatalf("status = %q, want cold_gate through the open", got)
+			}
+			if got := pageName(row); got != "unloaded" {
+				t.Fatalf("page = %s, want unloaded through the open", got)
 			}
 		})
 	}

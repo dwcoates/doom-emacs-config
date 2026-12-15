@@ -50,9 +50,12 @@ func statusArm(s *wsState, rec wsm.Workspace, session *wsm.Session, status *fron
 }
 
 // openingOver is ARM as the row draws it: `inactive` while an open of the
-// workspace is in flight (its `opening` marker), ARM otherwise.
+// workspace is in flight (its `opening` marker), ARM otherwise. A STANDING
+// COLD GATE IS NEVER OVERDRAWN (2026-12-15): opening a gated workspace drew
+// `inactive` for an instant, and the editor read that instant as the gate
+// lifting. The marker still rides the row.
 func openingOver(s *wsState, arm string) string {
-	if s.opening {
+	if s.opening && arm != coldGateArm {
 		return "inactive"
 	}
 	return arm

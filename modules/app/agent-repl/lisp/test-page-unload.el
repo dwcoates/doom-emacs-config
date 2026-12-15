@@ -81,7 +81,9 @@
                        ((symbol-function 'agent-repl-roster-page-loaded-p)
                         (lambda (ws)
                           (let ((cell (assoc ws agent-repl-test-pu--status)))
+                            ;; The daemon's verdict holds no page at a gate.
                             (and (not (and cell (null (cdr cell))))
+                                 (not (eq (cdr cell) :cold-gate))
                                  (not (member ws agent-repl-test-pu--let-go))))))
                        ((symbol-function 'agent-repl-host-report-page-unloading)
                         (agent-repl-test--page-unloading-reporter
@@ -474,6 +476,39 @@ the module defines no pass, no hold and no grace."
           agent-repl-test-pu--status '(("alpha" . :cold-gate)))
     (agent-repl-page-unload-on-roster-update)
     (should-not agent-repl-test-pu--events)))
+
+;; A status arm that flickers while the verdict stands moves no page.
+(ert-deftest agent-repl-test-pu-an-arm-flicker-off-the-gate-loads-no-page ()
+  "A gated slot's arm turning :inactive and back loads nothing: the verdict still holds none."
+  (agent-repl-test-pu--with '("alpha" "beta")
+    (agent-repl-page-unload-note-shown "beta")
+    (setq agent-repl-test-pu--pages '("beta")
+          agent-repl-test-pu--let-go '("alpha"))
+    (dolist (arm '(:cold-gate :inactive :cold-gate))
+      (setq agent-repl-test-pu--status (list (cons "alpha" arm)))
+      (agent-repl-page-unload-on-roster-update))
+    (should-not (assoc 'ensure agent-repl-test-pu--events))
+    (should-not (agent-repl-webhost-has-page-p "alpha"))))
+
+(ert-deftest agent-repl-test-pu-an-arm-flicker-on-a-shown-held-back-page-loads-nothing ()
+  "A page held back on screen stays held back through an arm flicker while the verdict holds none."
+  (agent-repl-test-pu--with '("alpha")
+    (setq agent-repl-test-pu--pages nil
+          agent-repl-test-pu--status '(("alpha" . :cold-gate)))
+    (agent-repl-page-unload-note-shown "alpha")
+    (setq agent-repl-test-pu--events nil
+          agent-repl-test-pu--let-go '("alpha")
+          agent-repl-test-pu--status '(("alpha" . :inactive)))
+    (should (= 0 (agent-repl-page-unload-on-roster-update)))
+    (should-not agent-repl-test-pu--events)))
+
+(ert-deftest agent-repl-test-pu-a-gate-raised-on-a-loaded-off-screen-page-unloads-it ()
+  "A gate that stands on a loaded page the host does not show lets it go like any verdict."
+  (agent-repl-test-pu--with '("alpha" "beta")
+    (agent-repl-page-unload-note-shown "beta")
+    (setq agent-repl-test-pu--status '(("alpha" . :cold-gate)))
+    (agent-repl-page-unload-on-roster-update)
+    (should (equal agent-repl-test-pu--dropped '("alpha")))))
 
 (ert-deftest agent-repl-test-pu-switching-away-leaves-the-page-to-the-verdict ()
   "Switching away unloads nothing by itself: the next push's verdict decides."
