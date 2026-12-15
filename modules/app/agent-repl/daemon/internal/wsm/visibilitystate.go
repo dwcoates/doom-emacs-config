@@ -109,6 +109,11 @@ type VisibilityInput struct {
 	AlwaysShown bool
 	// Selected reports whether it is the user's selection.
 	Selected bool
+	// UnfoldedLead reports whether it is the lead of an unfolded repository's
+	// own space or of that repository's merge queue space: a lead takes no tab
+	// (Open is false), yet its page stays loaded while its repository is
+	// unfolded.
+	UnfoldedLead bool
 }
 
 // VisibilityReason is WHY a workspace has its visibility: the one rule of
@@ -137,6 +142,10 @@ const (
 	ReasonCovered
 	// ReasonSelected is the user's selection, whatever else holds: Selected.
 	ReasonSelected
+	// ReasonUnfoldedLead is the lead of an unfolded repository's own space or
+	// of its merge queue's space: visible whatever else holds, though it takes
+	// no tab, so its webapp is always loaded.
+	ReasonUnfoldedLead
 	// ReasonUncovered is an Open workspace no fold covers.
 	ReasonUncovered
 	// ReasonCoveredWorking is a covered workspace a turn or detached work runs
@@ -161,7 +170,7 @@ const (
 // VisibilityReasonsAll is every reason, in precedence order, for a caller
 // that states a value for each (a gauge set to 0 for a reason none holds).
 var VisibilityReasonsAll = []VisibilityReason{
-	ReasonNotOpen, ReasonMergeWaiting, ReasonCoveredEvicted, ReasonCovered, ReasonSelected, ReasonUncovered, ReasonCoveredWorking,
+	ReasonNotOpen, ReasonMergeWaiting, ReasonCoveredEvicted, ReasonCovered, ReasonSelected, ReasonUnfoldedLead, ReasonUncovered, ReasonCoveredWorking,
 	ReasonCoveredUnviewed, ReasonCoveredStarting, ReasonCoveredTopPriority, ReasonCoveredAlwaysShown, ReasonParentOfVisible,
 }
 
@@ -178,6 +187,8 @@ func (r VisibilityReason) String() string {
 		return "covered"
 	case ReasonSelected:
 		return "selected"
+	case ReasonUnfoldedLead:
+		return "unfolded_lead"
 	case ReasonUncovered:
 		return "uncovered"
 	case ReasonCoveredWorking:
@@ -204,7 +215,7 @@ func (r VisibilityReason) Visibility() Visibility {
 		return NotVisible
 	case ReasonSelected:
 		return Selected
-	case ReasonUncovered, ReasonCoveredWorking, ReasonCoveredUnviewed, ReasonCoveredStarting,
+	case ReasonUnfoldedLead, ReasonUncovered, ReasonCoveredWorking, ReasonCoveredUnviewed, ReasonCoveredStarting,
 		ReasonCoveredTopPriority, ReasonCoveredAlwaysShown, ReasonCoveredEvicted, ReasonParentOfVisible:
 		return UnselectedVisible
 	default:
@@ -216,6 +227,8 @@ func (r VisibilityReason) Visibility() Visibility {
 // selection: the first of the precedence that holds.
 func ownReason(in VisibilityInput) VisibilityReason {
 	switch {
+	case in.UnfoldedLead:
+		return ReasonUnfoldedLead
 	case !in.Open:
 		return ReasonNotOpen
 	case in.Evicted && in.Covered:
@@ -254,6 +267,8 @@ func ownReason(in VisibilityInput) VisibilityReason {
 //     Unviewed or Starting, and an Open workspace of priority P0.5 or P1
 //     (TopPriority), a standing lead or a queue-bypass holder
 //     (AlwaysShown) is always visible, whatever covers it;
+//   - the lead of an unfolded repository's space or of its merge queue's space
+//     (UnfoldedLead) is visible though it takes no tab;
 //   - the parent of a visible workspace is visible, recursively, so every
 //     visible workspace has an unbroken chain of rows above it;
 //   - the selection is Selected, whatever the rules above say.

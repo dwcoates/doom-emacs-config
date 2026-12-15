@@ -16,6 +16,7 @@ import (
 	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/shimclient"
 	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsm/wsmtest"
 )
 
 // visibilityName reads a row's visibility arm by name.
@@ -1057,5 +1058,39 @@ func TestAMergeInTheQueueDrawsItsVisibility(t *testing.T) {
 				t.Fatalf("visibility = %s, want %s", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestAnUnfoldedRepositorysLeadsAreVisible(t *testing.T) {
+	// Arrange
+	reg := withSpaceLeads(registry(workspace(string(theWS), "one")))
+	repo := reg.Repositories[0].ID
+	r := arrange(t)
+
+	// Act
+	r.SetRegistry(reg)
+
+	// Assert
+	for name, id := range map[string]ids.WorkspaceID{"repository lead": wsmtest.RepositoryLeadID(repo), "merge queue lead": wsmtest.MergeQueueLeadID(repo)} {
+		if got := r.Visibility(id); got != wsm.UnselectedVisible {
+			t.Fatalf("%s visibility = %v, want unselected_visible: an unfolded repository keeps its leads' pages loaded", name, got)
+		}
+	}
+}
+
+func TestAFoldedRepositorysLeadsAreNotVisible(t *testing.T) {
+	// Arrange
+	reg := foldedOne()
+	repo := reg.Repositories[0].ID
+	r := arrange(t)
+
+	// Act
+	r.SetRegistry(reg)
+
+	// Assert
+	for name, id := range map[string]ids.WorkspaceID{"repository lead": wsmtest.RepositoryLeadID(repo), "merge queue lead": wsmtest.MergeQueueLeadID(repo)} {
+		if got := r.Visibility(id); got != wsm.NotVisible {
+			t.Fatalf("%s visibility = %v, want not_visible: a folded repository holds no lead's page", name, got)
+		}
 	}
 }

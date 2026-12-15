@@ -92,8 +92,9 @@ func (s *openSpace) alwaysDrawn() bool {
 // number in the sidebar, a tab on the Emacs tab bar and the visibility that
 // goes with one. A lead drawn as its space's header takes none, so its header
 // draws no number (frontend.v1.RosterOpenRowTabUntabbed), the tab bar never
-// draws it, and it is visible only while it is the selection: the approved
-// sidebar draws a header without a number. An ordinary workspace always
+// draws it, and it is visible only while it is the selection or the lead of an
+// unfolded repository's space or its merge queue's (VisibilityInput.UnfoldedLead):
+// the approved sidebar draws a header without a number. An ordinary workspace always
 // takes a tab.
 func leadTakesTab(node openNode) bool {
 	return node.space == nil
