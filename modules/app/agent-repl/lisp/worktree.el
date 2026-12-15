@@ -53,6 +53,7 @@
 (require 'cl-lib)
 (require 'subr-x)
 
+(declare-function agent-repl--kill-buffer-unasked "core" (buf))
 (declare-function agent-repl--git-string "agent-repl-core" (&rest args))
 (declare-function agent-repl--path-canonical "agent-repl-core" (path))
 (declare-function agent-repl--ws-get "agent-repl-workspace" (ws key))

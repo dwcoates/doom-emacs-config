@@ -58,6 +58,7 @@
 (declare-function agent-repl-refill-keymap "core" (map fill))
 (declare-function agent-repl--log-level-window "core" (level until now))
 (defvar agent-repl--log-level-clock)
+(declare-function agent-repl--kill-buffer-unasked "core" (buf))
 (declare-function agent-repl--kill-cause-str "core")
 (declare-function agent-repl--user-message "core")
 

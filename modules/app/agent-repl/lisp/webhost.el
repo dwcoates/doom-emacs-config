@@ -63,6 +63,7 @@
 (declare-function agent-repl-sidebar-view-set-quiet "sidebar-view" (quiet))
 (defvar agent-repl-persistent-wifi-quiet-functions)
 (declare-function agent-repl-host-report-page-unloading "host" (ws on-reported on-not-reported))
+(declare-function agent-repl--kill-buffer-unasked "core" (buf))
 (declare-function agent-repl--now-unix-ms "agent-repl-core" ())
 (declare-function agent-repl-host-ref "host" (ws))
 (declare-function agent-repl-link-live "daemon-link" ())

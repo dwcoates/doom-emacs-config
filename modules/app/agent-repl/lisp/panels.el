@@ -16,6 +16,7 @@
 (declare-function agent-repl-input-hidden-p "window" (ws))
 (declare-function agent-repl--open-progress-placeholder "open-progress" (ws))
 (declare-function agent-repl-held-ingress-refresh "held-ingress" (ws))
+(declare-function agent-repl--kill-buffer-unasked "core" (buf))
 (declare-function agent-repl--agent-panel-buffer-p "core")
 (declare-function agent-repl--align-buffer-to-ws-dir "status")
 (declare-function agent-repl-status-flash-switched-tab "status" (ws))
