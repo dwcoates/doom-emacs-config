@@ -1126,6 +1126,75 @@ The startup check's record is bound fresh, so BODY's writes to
       (should-not (agent-repl--frontend-check-editor))
       (should-not agent-repl--frontend-missing))))
 
+(defmacro agent-repl-test-frontend--with-link (held &rest body)
+  "Run BODY with the daemon link HELD, counting teardowns into `teardowns'."
+  (declare (indent 1))
+  `(let ((teardowns 0))
+     (cl-letf (((symbol-function 'agent-repl-link-held-p) (lambda () ,held))
+               ((symbol-function 'agent-repl-link-teardown) (lambda () (cl-incf teardowns))))
+       ,@body)))
+
+(ert-deftest agent-repl-test-frontend-the-check-ends-a-held-link-in-an-editor-without-xwidget ()
+  "A link that stood before the check ran (a reload brought it) is torn down."
+  ;; Arrange
+  (agent-repl-test-frontend--with-editor nil nil
+    (agent-repl-test-frontend--with-link t
+      (cl-letf (((symbol-function 'display-warning) #'ignore)
+                ((symbol-function 'agent-repl--emit-error) #'ignore))
+        ;; Act
+        (agent-repl--frontend-check-editor)
+        ;; Assert
+        (should (= teardowns 1))))))
+
+(ert-deftest agent-repl-test-frontend-the-check-ends-a-held-link-without-the-page-primitives ()
+  "An xwidget Emacs without the page primitives ends its held link too."
+  ;; Arrange
+  (agent-repl-test-frontend--with-editor t nil
+    (agent-repl-test-frontend--with-link t
+      (cl-letf (((symbol-function 'display-warning) #'ignore)
+                ((symbol-function 'agent-repl--emit-error) #'ignore))
+        ;; Act
+        (agent-repl--frontend-check-editor)
+        ;; Assert
+        (should (= teardowns 1))))))
+
+(ert-deftest agent-repl-test-frontend-the-severed-link-is-recorded-at-error ()
+  "Ending a held link is on the record, naming what this Emacs lacks."
+  ;; Arrange
+  (let ((errors nil))
+    (agent-repl-test-frontend--with-editor nil nil
+      (agent-repl-test-frontend--with-link t
+        (cl-letf (((symbol-function 'display-warning) #'ignore)
+                  ((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
+          ;; Act
+          (agent-repl--frontend-check-editor))))
+    ;; Assert
+    (should (string-match-p "link-severed missing=:xwidget" (car errors)))))
+
+(ert-deftest agent-repl-test-frontend-the-check-tears-nothing-down-when-no-link-is-held ()
+  "With no link held there is nothing to end, and no severing is recorded."
+  ;; Arrange
+  (let ((errors nil))
+    (agent-repl-test-frontend--with-editor nil nil
+      (agent-repl-test-frontend--with-link nil
+        (cl-letf (((symbol-function 'display-warning) #'ignore)
+                  ((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
+          ;; Act
+          (agent-repl--frontend-check-editor)
+          ;; Assert
+          (should (= teardowns 0)))))
+    (should-not (seq-some (lambda (e) (string-match-p "link-severed" e)) errors))))
+
+(ert-deftest agent-repl-test-frontend-the-check-keeps-the-link-of-an-editor-that-hosts-the-gui ()
+  "An Emacs with both capabilities keeps its link through the check."
+  ;; Arrange
+  (agent-repl-test-frontend--with-editor t t
+    (agent-repl-test-frontend--with-link t
+      ;; Act
+      (agent-repl--frontend-check-editor)
+      ;; Assert
+      (should (= teardowns 0)))))
+
 (ert-deftest agent-repl-test-frontend-the-link-is-not-refused-in-an-editor-that-hosts-the-gui ()
   "Nothing missing means the link stands, and nothing is recorded."
   ;; Arrange

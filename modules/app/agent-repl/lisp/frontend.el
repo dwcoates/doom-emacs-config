@@ -67,6 +67,8 @@
 (require 'url-parse)
 
 (declare-function agent-repl--with-deferred-quit "agent-repl-core")
+(declare-function agent-repl-link-held-p "daemon-link" ())
+(declare-function agent-repl-link-teardown "daemon-link" ())
 (declare-function agent-repl--deferred-quit-arm-audit "agent-repl-core" (context))
 (declare-function agent-repl--deferred-quit-hand-off "agent-repl-core" (context))
 (declare-function agent-repl--ws-live-p "agent-repl-workspace" (ws))
@@ -290,7 +292,14 @@ A batch run records nothing (a batch test run has no pages).")
 Sets `agent-repl--frontend-missing' and returns it.  The gui is the only
 frontend, so an Emacs lacking either capability can open no workspace,
 and the startup says so loudly rather than leaving the first open, or a
-roster row, to find out."
+roster row, to find out.
+
+A LINK ALREADY HELD IS ENDED HERE.  The refusal at the link's entry
+points (`agent-repl--frontend-link-refused-p') holds only for links not
+yet dialled, and this check also runs on every elisp reload: on
+2026-12-15 an xwidget-less Emacs linked at 15:09, before the refusal
+existed, took it by reload at 15:39, and went on failing every row and
+open its roster sent for as long as the link stood."
   (let ((missing (cond
                   ((not (agent-repl--frontend-xwidget-available-p)) :xwidget)
                   ((not (agent-repl--frontend-page-views-available-p)) :page-views))))
@@ -298,7 +307,11 @@ roster row, to find out."
     (when missing
       (agent-repl--error agent-repl--frontend-editor-scope
                          "elisp.frontend.editor-cannot-host-gui missing={missing}" :missing missing)
-      (display-warning 'agent-repl (agent-repl--frontend-missing-remedy missing) :error))
+      (display-warning 'agent-repl (agent-repl--frontend-missing-remedy missing) :error)
+      (when (agent-repl-link-held-p)
+        (agent-repl--error agent-repl--frontend-editor-scope
+                           "elisp.frontend.link-severed missing={missing}" :missing missing)
+        (agent-repl-link-teardown)))
     missing))
 
 (defun agent-repl--frontend-link-refused-p (operation)

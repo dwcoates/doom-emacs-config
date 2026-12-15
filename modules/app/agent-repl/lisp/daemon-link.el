@@ -423,6 +423,18 @@ has to WAIT for the acceptance rather than be reported as a breach."
        (agent-repl-connect-connection-alive-p agent-repl-link--primary)
        t))
 
+(defun agent-repl-link-held-p ()
+  "Return non-nil while this link holds anything that may stand or come back.
+A primary, a dial awaiting its verdict, a successor or its dial, or an
+armed reconnect loop: each is a way a roster can reach this Emacs, and
+`agent-repl-link-teardown' ends them all."
+  (and (or agent-repl-link--primary
+           agent-repl-link--pending
+           agent-repl-link--successor
+           agent-repl-link--pending-successor
+           (timerp agent-repl-link--reconnect-timer))
+       t))
+
 (defun agent-repl-link-live ()
   "Return the connection to the LIVE daemon, or nil when no link stands.
 THE ONE ANSWER TO \"which daemon serves Emacs now\".  The primary is
@@ -709,9 +721,15 @@ both daemons of a handover panicked) leaves `daemon.addr\=' naming its dead
 address, so a loop keyed on the address alone retried it forever and no
 daemon was ever started.  Each tick asks the boot claim first: a claim no
 process holds means no daemon lives, whatever the address file says, and
-the cold start's hook runs, which treats the file as stale."
+the cold start's hook runs, which treats the file as stale.
+
+An Emacs that cannot host the gui dials nothing and ends the loop
+\(`agent-repl--frontend-link-refused-p'): the loop is a way back to a
+link as much as `agent-repl-link-connect' is."
   (setq agent-repl-link--reconnect-timer nil)
   (cond
+   ((agent-repl--frontend-link-refused-p "link-reconnect")
+    (agent-repl-link--cancel-reconnect))
    ((agent-repl-link-up-p)
     (agent-repl--log '(:agent-repl-central "the resident daemon link spans workspaces") "elisp.link.reconnect-already-up")
     (agent-repl-link--cancel-reconnect))

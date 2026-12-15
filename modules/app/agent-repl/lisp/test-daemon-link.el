@@ -731,6 +731,86 @@ gate is the point, so it is exercised here rather than bypassed."
     ;; Assert
     (should (assq :no-daemon agent-repl-test-link--hooks))))
 
+(ert-deftest agent-repl-test-link-reconnect-tick-in-an-editor-without-the-gui-dials-nothing ()
+  "An Emacs that cannot host the gui never redials, even a daemon that answers."
+  (agent-repl-test-link--with-harness
+    ;; Arrange
+    (setq agent-repl-test-link--address "127.0.0.1:9002"
+          agent-repl-link-daemon-gone-function #'ignore)
+    (let ((agent-repl--frontend-missing :xwidget))
+      ;; Act
+      (agent-repl-link--reconnect-tick)
+      ;; Assert
+      (should-not agent-repl-link--pending)
+      (should-not agent-repl-test-link--streams))))
+
+(ert-deftest agent-repl-test-link-reconnect-tick-in-an-editor-without-the-gui-ends-the-loop ()
+  "The refused tick arms no further poll, so the refusal is not repeated forever."
+  (agent-repl-test-link--with-harness
+    ;; Arrange
+    (setq agent-repl-test-link--address "127.0.0.1:9002")
+    (let ((agent-repl--frontend-missing :xwidget))
+      ;; Act
+      (agent-repl-link--reconnect-tick)
+      ;; Assert
+      (should-not agent-repl-test-link--timers)
+      (should-not (agent-repl-link-held-p)))))
+
+(ert-deftest agent-repl-test-link-reconnect-tick-in-an-editor-without-the-gui-is-recorded-at-error ()
+  "The refused redial is on the record, naming the capability this Emacs lacks."
+  (agent-repl-test-link--with-harness
+    ;; Arrange
+    (setq agent-repl-test-link--address "127.0.0.1:9002")
+    (let ((agent-repl--frontend-missing :xwidget))
+      ;; Act
+      (agent-repl-link--reconnect-tick)
+      ;; Assert
+      (should (agent-repl-test-link--logged-p
+               :error "elisp.frontend.link-refused operation=link-reconnect missing=:xwidget")))))
+
+;;;; ---- What the link holds ----
+
+(ert-deftest agent-repl-test-link-held-p-is-nil-with-nothing-standing ()
+  "A fresh link holds nothing."
+  (agent-repl-test-link--with-harness
+    ;; Act / Assert
+    (should-not (agent-repl-link-held-p))))
+
+(ert-deftest agent-repl-test-link-held-p-sees-an-accepted-primary ()
+  "An accepted primary is held."
+  (agent-repl-test-link--with-harness
+    ;; Arrange
+    (agent-repl-test-link--connect "127.0.0.1:9001")
+    ;; Act / Assert
+    (should (agent-repl-link-held-p))))
+
+(ert-deftest agent-repl-test-link-held-p-sees-a-dial-awaiting-its-verdict ()
+  "A pending dial is held: its acceptance would bring the roster."
+  (agent-repl-test-link--with-harness
+    ;; Arrange
+    (agent-repl-test-link--stand "127.0.0.1:9001")
+    ;; Act / Assert
+    (should agent-repl-link--pending)
+    (should (agent-repl-link-held-p))))
+
+(ert-deftest agent-repl-test-link-held-p-sees-an-armed-reconnect-loop ()
+  "An armed reconnect loop is held: its next tick would dial."
+  (agent-repl-test-link--with-harness
+    ;; Arrange
+    (setq agent-repl-link--reconnect-timer (timer-create))
+    ;; Act / Assert
+    (should (agent-repl-link-held-p))))
+
+(ert-deftest agent-repl-test-link-held-p-is-nil-after-teardown ()
+  "Teardown leaves nothing held."
+  (agent-repl-test-link--with-harness
+    ;; Arrange
+    (agent-repl-test-link--connect "127.0.0.1:9001")
+    ;; Act
+    (agent-repl-link-teardown)
+    ;; Assert
+    (should-not (agent-repl-link-held-p))))
+
 ;;;; ---- A daemon that died is not waited for ----
 
 (ert-deftest agent-repl-test-link-reconnect-tick-starts-a-daemon-when-the-addressed-one-is-gone ()
