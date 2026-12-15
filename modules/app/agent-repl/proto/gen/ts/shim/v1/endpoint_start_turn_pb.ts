@@ -25,7 +25,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file shim/v1/endpoint_start_turn.proto.
  */
 export const file_shim_v1_endpoint_start_turn: GenFile = /*@__PURE__*/
-  fileDesc("CiFzaGltL3YxL2VuZHBvaW50X3N0YXJ0X3R1cm4ucHJvdG8SB3NoaW0udjEiiAMKEFN0YXJ0VHVyblJlcXVlc3QSJQoEdHVybhgBIAEoCzIXLmNvbnZlcnNhdGlvbi52MS5UdXJuSWQSJwoEc2FpZBgCIAEoCzIZLmNvbnZlcnNhdGlvbi52MS5Vc2VyU2FpZBItCgZvcmlnaW4YAyABKA4yHS5jb252ZXJzYXRpb24udjEuUHJvbXB0T3JpZ2luEjgKDWtub3duX3Rocm91Z2gYBSABKAsyHy5jb252ZXJzYXRpb24udjEuSGlzdG9yeVBvaW50ZXJIABIvCgl0YWlsX29ubHkYCCABKAsyGi5zaGltLnYxLlN0YXJ0VHVyblRhaWxPbmx5SAASGQoRam9pbl9ydW5uaW5nX3R1cm4YBiABKAgSGAoLdmVuZG9yX25vdGUYByABKAlIAYgBARIpCgdzZW50X2J5GAkgASgLMhguc2hpbS52MS5TdGFydFR1cm5TZW50QnlCCQoHb3BlbmluZ0IOCgxfdmVuZG9yX25vdGVKBAgEEAVSCXBhZ2Vfc2l6ZSKWAQoPU3RhcnRUdXJuU2VudEJ5EhQKDHdvcmtzcGFjZV9pZBgBIAEoCRIbCg53b3Jrc3BhY2VfbmFtZRgCIAEoCUgAiAEBEj0KD3Blcm1pc3Npb25fbW9kZRgDIAEoCzIkLmNvbnZlcnNhdGlvbi52MS5BZ2VudFBlcm1pc3Npb25Nb2RlQhEKD193b3Jrc3BhY2VfbmFtZSJ5ChFTdGFydFR1cm5SZXNwb25zZRIsCgdzdWNjZXNzGAEgASgLMhkuc2hpbS52MS5TdGFydFR1cm5TdWNjZXNzSAASLAoHZmFpbHVyZRgCIAEoCzIZLnNoaW0udjEuU3RhcnRUdXJuRmFpbHVyZUgAQggKBnJlc3VsdCJsChBTdGFydFR1cm5TdWNjZXNzEiwKBnByb21wdBgBIAEoCzIcLmNvbnZlcnNhdGlvbi52MS5BZ2VudFByb21wdBIqCgRwYWdlGAIgASgLMhwuY29udmVyc2F0aW9uLnYxLkhpc3RvcnlQYWdlIvcCChBTdGFydFR1cm5GYWlsdXJlEg4KBmRldGFpbBgBIAEoCRI+ChF0dXJuX2FscmVhZHlfb3BlbhgCIAEoCzIhLnNoaW0udjEuU3RhcnRUdXJuVHVybkFscmVhZHlPcGVuSAASMQoKbm9fc2Vzc2lvbhgDIAEoCzIbLnNoaW0udjEuU3RhcnRUdXJuTm9TZXNzaW9uSAASOQoOdmVuZG9yX3JlZnVzZWQYBCABKAsyHy5zaGltLnYxLlN0YXJ0VHVyblZlbmRvclJlZnVzZWRIABIxCgpxdWVyeV9kZWFkGAUgASgLMhsuc2hpbS52MS5TdGFydFR1cm5RdWVyeURlYWRIABItCghhc2tfb3BlbhgGIAEoCzIZLnNoaW0udjEuU3RhcnRUdXJuQXNrT3BlbkgAEjsKD3Byb21wdF9yZWNvcmRlZBgHIAEoCzIgLnNoaW0udjEuU3RhcnRUdXJuUHJvbXB0UmVjb3JkZWRIAEIGCgRraW5kIhkKF1N0YXJ0VHVyblByb21wdFJlY29yZGVkIisKGFN0YXJ0VHVyblR1cm5BbHJlYWR5T3BlbkoECAEQAlIJa2VlcGFsaXZlIhQKElN0YXJ0VHVybk5vU2Vzc2lvbiIYChZTdGFydFR1cm5WZW5kb3JSZWZ1c2VkIhQKElN0YXJ0VHVyblF1ZXJ5RGVhZCISChBTdGFydFR1cm5Bc2tPcGVuIhMKEVN0YXJ0VHVyblRhaWxPbmx5QiBaHmFnZW50cmVwbC9wcm90by9zaGltL3YxO3NoaW12MWIGcHJvdG8z", [file_conversation_v1_history, file_conversation_v1_permission, file_conversation_v1_turn, file_conversation_v1_user, file_conversation_v1_prompt_origin]);
+  fileDesc("CiFzaGltL3YxL2VuZHBvaW50X3N0YXJ0X3R1cm4ucHJvdG8SB3NoaW0udjEiiAMKEFN0YXJ0VHVyblJlcXVlc3QSJQoEdHVybhgBIAEoCzIXLmNvbnZlcnNhdGlvbi52MS5UdXJuSWQSJwoEc2FpZBgCIAEoCzIZLmNvbnZlcnNhdGlvbi52MS5Vc2VyU2FpZBItCgZvcmlnaW4YAyABKA4yHS5jb252ZXJzYXRpb24udjEuUHJvbXB0T3JpZ2luEjgKDWtub3duX3Rocm91Z2gYBSABKAsyHy5jb252ZXJzYXRpb24udjEuSGlzdG9yeVBvaW50ZXJIABIvCgl0YWlsX29ubHkYCCABKAsyGi5zaGltLnYxLlN0YXJ0VHVyblRhaWxPbmx5SAASGQoRam9pbl9ydW5uaW5nX3R1cm4YBiABKAgSGAoLdmVuZG9yX25vdGUYByABKAlIAYgBARIpCgdzZW50X2J5GAkgASgLMhguc2hpbS52MS5TdGFydFR1cm5TZW50QnlCCQoHb3BlbmluZ0IOCgxfdmVuZG9yX25vdGVKBAgEEAVSCXBhZ2Vfc2l6ZSKWAQoPU3RhcnRUdXJuU2VudEJ5EhQKDHdvcmtzcGFjZV9pZBgBIAEoCRIbCg53b3Jrc3BhY2VfbmFtZRgCIAEoCUgAiAEBEj0KD3Blcm1pc3Npb25fbW9kZRgDIAEoCzIkLmNvbnZlcnNhdGlvbi52MS5BZ2VudFBlcm1pc3Npb25Nb2RlQhEKD193b3Jrc3BhY2VfbmFtZSJ5ChFTdGFydFR1cm5SZXNwb25zZRIsCgdzdWNjZXNzGAEgASgLMhkuc2hpbS52MS5TdGFydFR1cm5TdWNjZXNzSAASLAoHZmFpbHVyZRgCIAEoCzIZLnNoaW0udjEuU3RhcnRUdXJuRmFpbHVyZUgAQggKBnJlc3VsdCJsChBTdGFydFR1cm5TdWNjZXNzEiwKBnByb21wdBgBIAEoCzIcLmNvbnZlcnNhdGlvbi52MS5BZ2VudFByb21wdBIqCgRwYWdlGAIgASgLMhwuY29udmVyc2F0aW9uLnYxLkhpc3RvcnlQYWdlIrIDChBTdGFydFR1cm5GYWlsdXJlEg4KBmRldGFpbBgBIAEoCRI+ChF0dXJuX2FscmVhZHlfb3BlbhgCIAEoCzIhLnNoaW0udjEuU3RhcnRUdXJuVHVybkFscmVhZHlPcGVuSAASMQoKbm9fc2Vzc2lvbhgDIAEoCzIbLnNoaW0udjEuU3RhcnRUdXJuTm9TZXNzaW9uSAASOQoOdmVuZG9yX3JlZnVzZWQYBCABKAsyHy5zaGltLnYxLlN0YXJ0VHVyblZlbmRvclJlZnVzZWRIABIxCgpxdWVyeV9kZWFkGAUgASgLMhsuc2hpbS52MS5TdGFydFR1cm5RdWVyeURlYWRIABItCghhc2tfb3BlbhgGIAEoCzIZLnNoaW0udjEuU3RhcnRUdXJuQXNrT3BlbkgAEjsKD3Byb21wdF9yZWNvcmRlZBgHIAEoCzIgLnNoaW0udjEuU3RhcnRUdXJuUHJvbXB0UmVjb3JkZWRIABI5Cg9ub190dXJuX3RvX2pvaW4YCCABKAsyHi5zaGltLnYxLlN0YXJ0VHVybk5vVHVyblRvSm9pbkgAQgYKBGtpbmQiGQoXU3RhcnRUdXJuUHJvbXB0UmVjb3JkZWQiFwoVU3RhcnRUdXJuTm9UdXJuVG9Kb2luIisKGFN0YXJ0VHVyblR1cm5BbHJlYWR5T3BlbkoECAEQAlIJa2VlcGFsaXZlIhQKElN0YXJ0VHVybk5vU2Vzc2lvbiIYChZTdGFydFR1cm5WZW5kb3JSZWZ1c2VkIhQKElN0YXJ0VHVyblF1ZXJ5RGVhZCISChBTdGFydFR1cm5Bc2tPcGVuIhMKEVN0YXJ0VHVyblRhaWxPbmx5QiBaHmFnZW50cmVwbC9wcm90by9zaGltL3YxO3NoaW12MWIGcHJvdG8z", [file_conversation_v1_history, file_conversation_v1_permission, file_conversation_v1_turn, file_conversation_v1_user, file_conversation_v1_prompt_origin]);
 
 /**
  * The prompt the daemon is handing over NOW. Nothing here is a queue entry:
@@ -124,8 +124,12 @@ export type StartTurnRequest = Message<"shim.v1.StartTurnRequest"> & {
    *     vendor's queue, and the vendor gave it back. No prompt row is ever
    *     written for it, and conversation.v1.SessionJoinWithdrawn states it.
    * The success answers the moment the prompt is pushed; its page is read
-   * then, before either fate. With no turn of the daemon's open, the flag
-   * changes nothing: the prompt starts its turn as any StartTurn does.
+   * then, before either fate. With no turn open for it to join (none of the
+   * daemon's, and no turn the vendor started), the start is REFUSED
+   * (`StartTurnFailure.no_turn_to_join`), never run as a plain start: a turn
+   * the daemon still holds in flight would then stand with nothing to end it
+   * (container-sidebar-overhaul, 2026-12-14: a join run as its own turn ended
+   * while the stopped turn it joined stood in flight for 22 minutes).
    *
    * ANY NUMBER OF PROMPTS MAY WAIT TO JOIN A TURN, in the order they were
    * sent, as the vendor queues them: the daemon sends every prompt it holds
@@ -395,6 +399,20 @@ export type StartTurnFailure = Message<"shim.v1.StartTurnFailure"> & {
      */
     value: StartTurnPromptRecorded;
     case: "promptRecorded";
+  } | {
+    /**
+     * A `join_running_turn` start refused because NO TURN IS OPEN TO JOIN:
+     * the send slot holds no turn of the daemon's (or only the shim's
+     * keep-alive) and the vendor runs no turn it started. The daemon's view
+     * of a running turn is behind the shim's: that turn's terminal is on its
+     * way. The prompt is never pushed; the daemon keeps it held for the
+     * running turn's end, exactly as under `ask_open`, and delivers it as the
+     * next turn. Only a `join_running_turn` start is refused under this arm.
+     *
+     * @generated from field: shim.v1.StartTurnNoTurnToJoin no_turn_to_join = 8;
+     */
+    value: StartTurnNoTurnToJoin;
+    case: "noTurnToJoin";
   } | { case: undefined; value?: undefined };
 };
 
@@ -419,6 +437,19 @@ export const StartTurnPromptRecordedSchema: GenMessage<StartTurnPromptRecorded> 
   messageDesc(file_shim_v1_endpoint_start_turn, 5);
 
 /**
+ * @generated from message shim.v1.StartTurnNoTurnToJoin
+ */
+export type StartTurnNoTurnToJoin = Message<"shim.v1.StartTurnNoTurnToJoin"> & {
+};
+
+/**
+ * Describes the message shim.v1.StartTurnNoTurnToJoin.
+ * Use `create(StartTurnNoTurnToJoinSchema)` to create a new message.
+ */
+export const StartTurnNoTurnToJoinSchema: GenMessage<StartTurnNoTurnToJoin> = /*@__PURE__*/
+  messageDesc(file_shim_v1_endpoint_start_turn, 6);
+
+/**
  * @generated from message shim.v1.StartTurnTurnAlreadyOpen
  */
 export type StartTurnTurnAlreadyOpen = Message<"shim.v1.StartTurnTurnAlreadyOpen"> & {
@@ -429,7 +460,7 @@ export type StartTurnTurnAlreadyOpen = Message<"shim.v1.StartTurnTurnAlreadyOpen
  * Use `create(StartTurnTurnAlreadyOpenSchema)` to create a new message.
  */
 export const StartTurnTurnAlreadyOpenSchema: GenMessage<StartTurnTurnAlreadyOpen> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_turn, 6);
+  messageDesc(file_shim_v1_endpoint_start_turn, 7);
 
 /**
  * @generated from message shim.v1.StartTurnNoSession
@@ -442,7 +473,7 @@ export type StartTurnNoSession = Message<"shim.v1.StartTurnNoSession"> & {
  * Use `create(StartTurnNoSessionSchema)` to create a new message.
  */
 export const StartTurnNoSessionSchema: GenMessage<StartTurnNoSession> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_turn, 7);
+  messageDesc(file_shim_v1_endpoint_start_turn, 8);
 
 /**
  * @generated from message shim.v1.StartTurnVendorRefused
@@ -455,7 +486,7 @@ export type StartTurnVendorRefused = Message<"shim.v1.StartTurnVendorRefused"> &
  * Use `create(StartTurnVendorRefusedSchema)` to create a new message.
  */
 export const StartTurnVendorRefusedSchema: GenMessage<StartTurnVendorRefused> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_turn, 8);
+  messageDesc(file_shim_v1_endpoint_start_turn, 9);
 
 /**
  * @generated from message shim.v1.StartTurnQueryDead
@@ -468,7 +499,7 @@ export type StartTurnQueryDead = Message<"shim.v1.StartTurnQueryDead"> & {
  * Use `create(StartTurnQueryDeadSchema)` to create a new message.
  */
 export const StartTurnQueryDeadSchema: GenMessage<StartTurnQueryDead> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_turn, 9);
+  messageDesc(file_shim_v1_endpoint_start_turn, 10);
 
 /**
  * @generated from message shim.v1.StartTurnAskOpen
@@ -481,7 +512,7 @@ export type StartTurnAskOpen = Message<"shim.v1.StartTurnAskOpen"> & {
  * Use `create(StartTurnAskOpenSchema)` to create a new message.
  */
 export const StartTurnAskOpenSchema: GenMessage<StartTurnAskOpen> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_turn, 10);
+  messageDesc(file_shim_v1_endpoint_start_turn, 11);
 
 /**
  * Open the turn's page with no history. DELIBERATELY EMPTY: the arm's
@@ -497,5 +528,5 @@ export type StartTurnTailOnly = Message<"shim.v1.StartTurnTailOnly"> & {
  * Use `create(StartTurnTailOnlySchema)` to create a new message.
  */
 export const StartTurnTailOnlySchema: GenMessage<StartTurnTailOnly> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_turn, 11);
+  messageDesc(file_shim_v1_endpoint_start_turn, 12);
 

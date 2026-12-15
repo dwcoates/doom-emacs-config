@@ -80,8 +80,12 @@ message StartTurnRequest {
   //     vendor's queue, and the vendor gave it back. No prompt row is ever
   //     written for it, and conversation.v1.SessionJoinWithdrawn states it.
   // The success answers the moment the prompt is pushed; its page is read
-  // then, before either fate. With no turn of the daemon's open, the flag
-  // changes nothing: the prompt starts its turn as any StartTurn does.
+  // then, before either fate. With no turn open for it to join (none of the
+  // daemon's, and no turn the vendor started), the start is REFUSED
+  // (`StartTurnFailure.no_turn_to_join`), never run as a plain start: a turn
+  // the daemon still holds in flight would then stand with nothing to end it
+  // (container-sidebar-overhaul, 2026-12-14: a join run as its own turn ended
+  // while the stopped turn it joined stood in flight for 22 minutes).
   //
   // ANY NUMBER OF PROMPTS MAY WAIT TO JOIN A TURN, in the order they were
   // sent, as the vendor queues them: the daemon sends every prompt it holds
@@ -216,9 +220,18 @@ message StartTurnFailure {
     // retires the entry as delivered and starts nothing. Refused for an
     // ordinary start and a `join_running_turn` start alike.
     StartTurnPromptRecorded prompt_recorded = 7;
+    // A `join_running_turn` start refused because NO TURN IS OPEN TO JOIN:
+    // the send slot holds no turn of the daemon's (or only the shim's
+    // keep-alive) and the vendor runs no turn it started. The daemon's view
+    // of a running turn is behind the shim's: that turn's terminal is on its
+    // way. The prompt is never pushed; the daemon keeps it held for the
+    // running turn's end, exactly as under `ask_open`, and delivers it as the
+    // next turn. Only a `join_running_turn` start is refused under this arm.
+    StartTurnNoTurnToJoin no_turn_to_join = 8;
   }
 }
 message StartTurnPromptRecorded {}
+message StartTurnNoTurnToJoin {}
 message StartTurnTurnAlreadyOpen {
   // Tag 1 and the name `keepalive` are RETIRED and must not be revived: the
   // keep-alive collision they marked no longer reaches the daemon (see the

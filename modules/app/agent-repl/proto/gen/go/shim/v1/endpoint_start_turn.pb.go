@@ -87,8 +87,12 @@ type StartTurnRequest struct {
 	//     written for it, and conversation.v1.SessionJoinWithdrawn states it.
 	//
 	// The success answers the moment the prompt is pushed; its page is read
-	// then, before either fate. With no turn of the daemon's open, the flag
-	// changes nothing: the prompt starts its turn as any StartTurn does.
+	// then, before either fate. With no turn open for it to join (none of the
+	// daemon's, and no turn the vendor started), the start is REFUSED
+	// (`StartTurnFailure.no_turn_to_join`), never run as a plain start: a turn
+	// the daemon still holds in flight would then stand with nothing to end it
+	// (container-sidebar-overhaul, 2026-12-14: a join run as its own turn ended
+	// while the stopped turn it joined stood in flight for 22 minutes).
 	//
 	// ANY NUMBER OF PROMPTS MAY WAIT TO JOIN A TURN, in the order they were
 	// sent, as the vendor queues them: the daemon sends every prompt it holds
@@ -482,6 +486,7 @@ type StartTurnFailure struct {
 	//	*StartTurnFailure_QueryDead
 	//	*StartTurnFailure_AskOpen
 	//	*StartTurnFailure_PromptRecorded
+	//	*StartTurnFailure_NoTurnToJoin
 	Kind          isStartTurnFailure_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -585,6 +590,15 @@ func (x *StartTurnFailure) GetPromptRecorded() *StartTurnPromptRecorded {
 	return nil
 }
 
+func (x *StartTurnFailure) GetNoTurnToJoin() *StartTurnNoTurnToJoin {
+	if x != nil {
+		if x, ok := x.Kind.(*StartTurnFailure_NoTurnToJoin); ok {
+			return x.NoTurnToJoin
+		}
+	}
+	return nil
+}
+
 type isStartTurnFailure_Kind interface {
 	isStartTurnFailure_Kind()
 }
@@ -652,6 +666,17 @@ type StartTurnFailure_PromptRecorded struct {
 	PromptRecorded *StartTurnPromptRecorded `protobuf:"bytes,7,opt,name=prompt_recorded,json=promptRecorded,proto3,oneof"`
 }
 
+type StartTurnFailure_NoTurnToJoin struct {
+	// A `join_running_turn` start refused because NO TURN IS OPEN TO JOIN:
+	// the send slot holds no turn of the daemon's (or only the shim's
+	// keep-alive) and the vendor runs no turn it started. The daemon's view
+	// of a running turn is behind the shim's: that turn's terminal is on its
+	// way. The prompt is never pushed; the daemon keeps it held for the
+	// running turn's end, exactly as under `ask_open`, and delivers it as the
+	// next turn. Only a `join_running_turn` start is refused under this arm.
+	NoTurnToJoin *StartTurnNoTurnToJoin `protobuf:"bytes,8,opt,name=no_turn_to_join,json=noTurnToJoin,proto3,oneof"`
+}
+
 func (*StartTurnFailure_TurnAlreadyOpen) isStartTurnFailure_Kind() {}
 
 func (*StartTurnFailure_NoSession) isStartTurnFailure_Kind() {}
@@ -663,6 +688,8 @@ func (*StartTurnFailure_QueryDead) isStartTurnFailure_Kind() {}
 func (*StartTurnFailure_AskOpen) isStartTurnFailure_Kind() {}
 
 func (*StartTurnFailure_PromptRecorded) isStartTurnFailure_Kind() {}
+
+func (*StartTurnFailure_NoTurnToJoin) isStartTurnFailure_Kind() {}
 
 type StartTurnPromptRecorded struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -700,6 +727,42 @@ func (*StartTurnPromptRecorded) Descriptor() ([]byte, []int) {
 	return file_shim_v1_endpoint_start_turn_proto_rawDescGZIP(), []int{5}
 }
 
+type StartTurnNoTurnToJoin struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartTurnNoTurnToJoin) Reset() {
+	*x = StartTurnNoTurnToJoin{}
+	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartTurnNoTurnToJoin) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartTurnNoTurnToJoin) ProtoMessage() {}
+
+func (x *StartTurnNoTurnToJoin) ProtoReflect() protoreflect.Message {
+	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartTurnNoTurnToJoin.ProtoReflect.Descriptor instead.
+func (*StartTurnNoTurnToJoin) Descriptor() ([]byte, []int) {
+	return file_shim_v1_endpoint_start_turn_proto_rawDescGZIP(), []int{6}
+}
+
 type StartTurnTurnAlreadyOpen struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -708,7 +771,7 @@ type StartTurnTurnAlreadyOpen struct {
 
 func (x *StartTurnTurnAlreadyOpen) Reset() {
 	*x = StartTurnTurnAlreadyOpen{}
-	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[6]
+	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -720,7 +783,7 @@ func (x *StartTurnTurnAlreadyOpen) String() string {
 func (*StartTurnTurnAlreadyOpen) ProtoMessage() {}
 
 func (x *StartTurnTurnAlreadyOpen) ProtoReflect() protoreflect.Message {
-	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[6]
+	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -733,7 +796,7 @@ func (x *StartTurnTurnAlreadyOpen) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartTurnTurnAlreadyOpen.ProtoReflect.Descriptor instead.
 func (*StartTurnTurnAlreadyOpen) Descriptor() ([]byte, []int) {
-	return file_shim_v1_endpoint_start_turn_proto_rawDescGZIP(), []int{6}
+	return file_shim_v1_endpoint_start_turn_proto_rawDescGZIP(), []int{7}
 }
 
 type StartTurnNoSession struct {
@@ -744,7 +807,7 @@ type StartTurnNoSession struct {
 
 func (x *StartTurnNoSession) Reset() {
 	*x = StartTurnNoSession{}
-	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[7]
+	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -756,7 +819,7 @@ func (x *StartTurnNoSession) String() string {
 func (*StartTurnNoSession) ProtoMessage() {}
 
 func (x *StartTurnNoSession) ProtoReflect() protoreflect.Message {
-	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[7]
+	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -769,7 +832,7 @@ func (x *StartTurnNoSession) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartTurnNoSession.ProtoReflect.Descriptor instead.
 func (*StartTurnNoSession) Descriptor() ([]byte, []int) {
-	return file_shim_v1_endpoint_start_turn_proto_rawDescGZIP(), []int{7}
+	return file_shim_v1_endpoint_start_turn_proto_rawDescGZIP(), []int{8}
 }
 
 type StartTurnVendorRefused struct {
@@ -780,7 +843,7 @@ type StartTurnVendorRefused struct {
 
 func (x *StartTurnVendorRefused) Reset() {
 	*x = StartTurnVendorRefused{}
-	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[8]
+	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -792,7 +855,7 @@ func (x *StartTurnVendorRefused) String() string {
 func (*StartTurnVendorRefused) ProtoMessage() {}
 
 func (x *StartTurnVendorRefused) ProtoReflect() protoreflect.Message {
-	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[8]
+	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -805,7 +868,7 @@ func (x *StartTurnVendorRefused) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartTurnVendorRefused.ProtoReflect.Descriptor instead.
 func (*StartTurnVendorRefused) Descriptor() ([]byte, []int) {
-	return file_shim_v1_endpoint_start_turn_proto_rawDescGZIP(), []int{8}
+	return file_shim_v1_endpoint_start_turn_proto_rawDescGZIP(), []int{9}
 }
 
 type StartTurnQueryDead struct {
@@ -816,7 +879,7 @@ type StartTurnQueryDead struct {
 
 func (x *StartTurnQueryDead) Reset() {
 	*x = StartTurnQueryDead{}
-	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[9]
+	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -828,7 +891,7 @@ func (x *StartTurnQueryDead) String() string {
 func (*StartTurnQueryDead) ProtoMessage() {}
 
 func (x *StartTurnQueryDead) ProtoReflect() protoreflect.Message {
-	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[9]
+	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -841,7 +904,7 @@ func (x *StartTurnQueryDead) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartTurnQueryDead.ProtoReflect.Descriptor instead.
 func (*StartTurnQueryDead) Descriptor() ([]byte, []int) {
-	return file_shim_v1_endpoint_start_turn_proto_rawDescGZIP(), []int{9}
+	return file_shim_v1_endpoint_start_turn_proto_rawDescGZIP(), []int{10}
 }
 
 type StartTurnAskOpen struct {
@@ -852,7 +915,7 @@ type StartTurnAskOpen struct {
 
 func (x *StartTurnAskOpen) Reset() {
 	*x = StartTurnAskOpen{}
-	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[10]
+	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -864,7 +927,7 @@ func (x *StartTurnAskOpen) String() string {
 func (*StartTurnAskOpen) ProtoMessage() {}
 
 func (x *StartTurnAskOpen) ProtoReflect() protoreflect.Message {
-	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[10]
+	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -877,7 +940,7 @@ func (x *StartTurnAskOpen) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartTurnAskOpen.ProtoReflect.Descriptor instead.
 func (*StartTurnAskOpen) Descriptor() ([]byte, []int) {
-	return file_shim_v1_endpoint_start_turn_proto_rawDescGZIP(), []int{10}
+	return file_shim_v1_endpoint_start_turn_proto_rawDescGZIP(), []int{11}
 }
 
 // Open the turn's page with no history. DELIBERATELY EMPTY: the arm's
@@ -890,7 +953,7 @@ type StartTurnTailOnly struct {
 
 func (x *StartTurnTailOnly) Reset() {
 	*x = StartTurnTailOnly{}
-	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[11]
+	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -902,7 +965,7 @@ func (x *StartTurnTailOnly) String() string {
 func (*StartTurnTailOnly) ProtoMessage() {}
 
 func (x *StartTurnTailOnly) ProtoReflect() protoreflect.Message {
-	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[11]
+	mi := &file_shim_v1_endpoint_start_turn_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -915,7 +978,7 @@ func (x *StartTurnTailOnly) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartTurnTailOnly.ProtoReflect.Descriptor instead.
 func (*StartTurnTailOnly) Descriptor() ([]byte, []int) {
-	return file_shim_v1_endpoint_start_turn_proto_rawDescGZIP(), []int{11}
+	return file_shim_v1_endpoint_start_turn_proto_rawDescGZIP(), []int{12}
 }
 
 var File_shim_v1_endpoint_start_turn_proto protoreflect.FileDescriptor
@@ -946,7 +1009,7 @@ const file_shim_v1_endpoint_start_turn_proto_rawDesc = "" +
 	"\x06result\"z\n" +
 	"\x10StartTurnSuccess\x124\n" +
 	"\x06prompt\x18\x01 \x01(\v2\x1c.conversation.v1.AgentPromptR\x06prompt\x120\n" +
-	"\x04page\x18\x02 \x01(\v2\x1c.conversation.v1.HistoryPageR\x04page\"\xce\x03\n" +
+	"\x04page\x18\x02 \x01(\v2\x1c.conversation.v1.HistoryPageR\x04page\"\x97\x04\n" +
 	"\x10StartTurnFailure\x12\x16\n" +
 	"\x06detail\x18\x01 \x01(\tR\x06detail\x12O\n" +
 	"\x11turn_already_open\x18\x02 \x01(\v2!.shim.v1.StartTurnTurnAlreadyOpenH\x00R\x0fturnAlreadyOpen\x12<\n" +
@@ -956,9 +1019,11 @@ const file_shim_v1_endpoint_start_turn_proto_rawDesc = "" +
 	"\n" +
 	"query_dead\x18\x05 \x01(\v2\x1b.shim.v1.StartTurnQueryDeadH\x00R\tqueryDead\x126\n" +
 	"\bask_open\x18\x06 \x01(\v2\x19.shim.v1.StartTurnAskOpenH\x00R\aaskOpen\x12K\n" +
-	"\x0fprompt_recorded\x18\a \x01(\v2 .shim.v1.StartTurnPromptRecordedH\x00R\x0epromptRecordedB\x06\n" +
+	"\x0fprompt_recorded\x18\a \x01(\v2 .shim.v1.StartTurnPromptRecordedH\x00R\x0epromptRecorded\x12G\n" +
+	"\x0fno_turn_to_join\x18\b \x01(\v2\x1e.shim.v1.StartTurnNoTurnToJoinH\x00R\fnoTurnToJoinB\x06\n" +
 	"\x04kind\"\x19\n" +
-	"\x17StartTurnPromptRecorded\"+\n" +
+	"\x17StartTurnPromptRecorded\"\x17\n" +
+	"\x15StartTurnNoTurnToJoin\"+\n" +
 	"\x18StartTurnTurnAlreadyOpenJ\x04\b\x01\x10\x02R\tkeepalive\"\x14\n" +
 	"\x12StartTurnNoSession\"\x18\n" +
 	"\x16StartTurnVendorRefused\"\x14\n" +
@@ -978,7 +1043,7 @@ func file_shim_v1_endpoint_start_turn_proto_rawDescGZIP() []byte {
 	return file_shim_v1_endpoint_start_turn_proto_rawDescData
 }
 
-var file_shim_v1_endpoint_start_turn_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_shim_v1_endpoint_start_turn_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_shim_v1_endpoint_start_turn_proto_goTypes = []any{
 	(*StartTurnRequest)(nil),         // 0: shim.v1.StartTurnRequest
 	(*StartTurnSentBy)(nil),          // 1: shim.v1.StartTurnSentBy
@@ -986,43 +1051,45 @@ var file_shim_v1_endpoint_start_turn_proto_goTypes = []any{
 	(*StartTurnSuccess)(nil),         // 3: shim.v1.StartTurnSuccess
 	(*StartTurnFailure)(nil),         // 4: shim.v1.StartTurnFailure
 	(*StartTurnPromptRecorded)(nil),  // 5: shim.v1.StartTurnPromptRecorded
-	(*StartTurnTurnAlreadyOpen)(nil), // 6: shim.v1.StartTurnTurnAlreadyOpen
-	(*StartTurnNoSession)(nil),       // 7: shim.v1.StartTurnNoSession
-	(*StartTurnVendorRefused)(nil),   // 8: shim.v1.StartTurnVendorRefused
-	(*StartTurnQueryDead)(nil),       // 9: shim.v1.StartTurnQueryDead
-	(*StartTurnAskOpen)(nil),         // 10: shim.v1.StartTurnAskOpen
-	(*StartTurnTailOnly)(nil),        // 11: shim.v1.StartTurnTailOnly
-	(*v1.TurnId)(nil),                // 12: conversation.v1.TurnId
-	(*v1.UserSaid)(nil),              // 13: conversation.v1.UserSaid
-	(v1.PromptOrigin)(0),             // 14: conversation.v1.PromptOrigin
-	(*v1.HistoryPointer)(nil),        // 15: conversation.v1.HistoryPointer
-	(*v1.AgentPermissionMode)(nil),   // 16: conversation.v1.AgentPermissionMode
-	(*v1.AgentPrompt)(nil),           // 17: conversation.v1.AgentPrompt
-	(*v1.HistoryPage)(nil),           // 18: conversation.v1.HistoryPage
+	(*StartTurnNoTurnToJoin)(nil),    // 6: shim.v1.StartTurnNoTurnToJoin
+	(*StartTurnTurnAlreadyOpen)(nil), // 7: shim.v1.StartTurnTurnAlreadyOpen
+	(*StartTurnNoSession)(nil),       // 8: shim.v1.StartTurnNoSession
+	(*StartTurnVendorRefused)(nil),   // 9: shim.v1.StartTurnVendorRefused
+	(*StartTurnQueryDead)(nil),       // 10: shim.v1.StartTurnQueryDead
+	(*StartTurnAskOpen)(nil),         // 11: shim.v1.StartTurnAskOpen
+	(*StartTurnTailOnly)(nil),        // 12: shim.v1.StartTurnTailOnly
+	(*v1.TurnId)(nil),                // 13: conversation.v1.TurnId
+	(*v1.UserSaid)(nil),              // 14: conversation.v1.UserSaid
+	(v1.PromptOrigin)(0),             // 15: conversation.v1.PromptOrigin
+	(*v1.HistoryPointer)(nil),        // 16: conversation.v1.HistoryPointer
+	(*v1.AgentPermissionMode)(nil),   // 17: conversation.v1.AgentPermissionMode
+	(*v1.AgentPrompt)(nil),           // 18: conversation.v1.AgentPrompt
+	(*v1.HistoryPage)(nil),           // 19: conversation.v1.HistoryPage
 }
 var file_shim_v1_endpoint_start_turn_proto_depIdxs = []int32{
-	12, // 0: shim.v1.StartTurnRequest.turn:type_name -> conversation.v1.TurnId
-	13, // 1: shim.v1.StartTurnRequest.said:type_name -> conversation.v1.UserSaid
-	14, // 2: shim.v1.StartTurnRequest.origin:type_name -> conversation.v1.PromptOrigin
-	15, // 3: shim.v1.StartTurnRequest.known_through:type_name -> conversation.v1.HistoryPointer
-	11, // 4: shim.v1.StartTurnRequest.tail_only:type_name -> shim.v1.StartTurnTailOnly
+	13, // 0: shim.v1.StartTurnRequest.turn:type_name -> conversation.v1.TurnId
+	14, // 1: shim.v1.StartTurnRequest.said:type_name -> conversation.v1.UserSaid
+	15, // 2: shim.v1.StartTurnRequest.origin:type_name -> conversation.v1.PromptOrigin
+	16, // 3: shim.v1.StartTurnRequest.known_through:type_name -> conversation.v1.HistoryPointer
+	12, // 4: shim.v1.StartTurnRequest.tail_only:type_name -> shim.v1.StartTurnTailOnly
 	1,  // 5: shim.v1.StartTurnRequest.sent_by:type_name -> shim.v1.StartTurnSentBy
-	16, // 6: shim.v1.StartTurnSentBy.permission_mode:type_name -> conversation.v1.AgentPermissionMode
+	17, // 6: shim.v1.StartTurnSentBy.permission_mode:type_name -> conversation.v1.AgentPermissionMode
 	3,  // 7: shim.v1.StartTurnResponse.success:type_name -> shim.v1.StartTurnSuccess
 	4,  // 8: shim.v1.StartTurnResponse.failure:type_name -> shim.v1.StartTurnFailure
-	17, // 9: shim.v1.StartTurnSuccess.prompt:type_name -> conversation.v1.AgentPrompt
-	18, // 10: shim.v1.StartTurnSuccess.page:type_name -> conversation.v1.HistoryPage
-	6,  // 11: shim.v1.StartTurnFailure.turn_already_open:type_name -> shim.v1.StartTurnTurnAlreadyOpen
-	7,  // 12: shim.v1.StartTurnFailure.no_session:type_name -> shim.v1.StartTurnNoSession
-	8,  // 13: shim.v1.StartTurnFailure.vendor_refused:type_name -> shim.v1.StartTurnVendorRefused
-	9,  // 14: shim.v1.StartTurnFailure.query_dead:type_name -> shim.v1.StartTurnQueryDead
-	10, // 15: shim.v1.StartTurnFailure.ask_open:type_name -> shim.v1.StartTurnAskOpen
+	18, // 9: shim.v1.StartTurnSuccess.prompt:type_name -> conversation.v1.AgentPrompt
+	19, // 10: shim.v1.StartTurnSuccess.page:type_name -> conversation.v1.HistoryPage
+	7,  // 11: shim.v1.StartTurnFailure.turn_already_open:type_name -> shim.v1.StartTurnTurnAlreadyOpen
+	8,  // 12: shim.v1.StartTurnFailure.no_session:type_name -> shim.v1.StartTurnNoSession
+	9,  // 13: shim.v1.StartTurnFailure.vendor_refused:type_name -> shim.v1.StartTurnVendorRefused
+	10, // 14: shim.v1.StartTurnFailure.query_dead:type_name -> shim.v1.StartTurnQueryDead
+	11, // 15: shim.v1.StartTurnFailure.ask_open:type_name -> shim.v1.StartTurnAskOpen
 	5,  // 16: shim.v1.StartTurnFailure.prompt_recorded:type_name -> shim.v1.StartTurnPromptRecorded
-	17, // [17:17] is the sub-list for method output_type
-	17, // [17:17] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	6,  // 17: shim.v1.StartTurnFailure.no_turn_to_join:type_name -> shim.v1.StartTurnNoTurnToJoin
+	18, // [18:18] is the sub-list for method output_type
+	18, // [18:18] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_shim_v1_endpoint_start_turn_proto_init() }
@@ -1046,6 +1113,7 @@ func file_shim_v1_endpoint_start_turn_proto_init() {
 		(*StartTurnFailure_QueryDead)(nil),
 		(*StartTurnFailure_AskOpen)(nil),
 		(*StartTurnFailure_PromptRecorded)(nil),
+		(*StartTurnFailure_NoTurnToJoin)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1053,7 +1121,7 @@ func file_shim_v1_endpoint_start_turn_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_shim_v1_endpoint_start_turn_proto_rawDesc), len(file_shim_v1_endpoint_start_turn_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
