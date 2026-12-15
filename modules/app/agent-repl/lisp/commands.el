@@ -107,7 +107,8 @@
 (declare-function agent-repl-roster-row-instant-ms "agent-repl-roster" (row field))
 (declare-function agent-repl-roster-threads "agent-repl-roster" (&optional roster))
 (declare-function agent-repl-roster-thread-row-ws "agent-repl-roster" (row))
-(declare-function agent-repl-host-request-switch-ref "host" (ref trigger))
+(declare-function agent-repl-host-request-switch-ref "host" (ref trigger &optional name narrow-keys))
+(declare-function agent-repl-roster-last-interacted-ms "roster" (ws))
 (declare-function agent-repl-verb-show-ref "verbs" (ref))
 (declare-function agent-repl-roster-shown-app "agent-repl-roster" (&optional roster))
 (declare-function agent-repl-roster-shown-section "agent-repl-roster" (&optional roster))
@@ -1543,7 +1544,7 @@ Chat threads are not among them."
   (agent-repl-roster-selection-recency-order (agent-repl--roster-open-names)))
 
 (defun agent-repl--recent-workspace-and-thread-names (&optional entries)
-  "Return every selectable workspace AND open chat thread name, most recently selected first.
+  "Return every selectable workspace and open chat thread name, newest first.
 ENTRIES default to `agent-repl--recency-entries': the workspaces of EVERY
 section (Open, Backlog, Recently Merged), as the recency walk reads them,
 with the open threads (`agent-repl--open-thread-names') among the
@@ -1982,7 +1983,8 @@ start from."
 (defun agent-repl--recency-entries ()
   "Return every selectable workspace's entry, whatever its section.
 `agent-repl-roster-selectable-entries' over the daemon connection, the
-merged pages bounded as `SPC p p' bounds them (`agent-repl--switch-merged-pages')."
+merged pages bounded as `SPC p p' bounds them
+(`agent-repl--switch-merged-pages')."
   (agent-repl-roster-selectable-entries (agent-repl-verbs--conn)
                                         (agent-repl--switch-merged-pages nil)))
 
@@ -2021,7 +2023,7 @@ A name with no entry (CURRENT, not yet listed) reads as
           (agent-repl-roster-last-interacted-ms name))))))
 
 (defun agent-repl--entries-ref-fn (entries)
-  "Return a function mapping a name to the ref ENTRIES say it is selected by, or nil.
+  "Return a function mapping a name to its ref in ENTRIES, or nil.
 Nil for a name no entry carries and for an Open workspace, which is
 requested by name (`agent-repl-host-request-switch' resolves a
 fold-hidden one itself); every other section's workspace has no open
@@ -2032,7 +2034,7 @@ entry, so it is requested by its ref."
            (plist-get entry :ref)))))
 
 (defun agent-repl--request-switch-by-entries (name trigger entries)
-  "Request the switch to NAME by TRIGGER, by ref when ENTRIES say its section needs one."
+  "Request the switch to NAME by TRIGGER, by ref when ENTRIES need one."
   (let ((ref (funcall (agent-repl--entries-ref-fn entries) name)))
     (if ref
         (agent-repl-host-request-switch-ref ref trigger name)
