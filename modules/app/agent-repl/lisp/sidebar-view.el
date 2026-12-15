@@ -90,11 +90,9 @@ workspace's own.")
   '(:agent-repl-central "the sidebar spans every workspace")
   "The log scope of a sidebar record.")
 
-(defvar agent-repl-fullscreen-mode nil
-  "Non-nil while agent-repl is in fullscreen mode.
-The sidebar's window stays off the frame and the tab bar shows
-\(`agent-repl--tabbar-target-rows').
-Flipped by `agent-repl-toggle-fullscreen-mode'.")
+(defvar agent-repl-fullscreen-mode)
+;; Defined in status.el, which reads it as it loads; this module, loaded
+;; later, flips it (`agent-repl-toggle-fullscreen-mode').
 
 (defvar agent-repl--sidebar-view-buffer nil
   "The sidebar's buffer, held by identity: the one this module created.")

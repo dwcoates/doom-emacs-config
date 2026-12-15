@@ -2927,7 +2927,18 @@ the frame's own layout, independent of which frame is selected."
              (agent-repl--agent-view-buffer-p (window-buffer window)))
            (window-list frame 'never)))
 
-(defvar agent-repl-fullscreen-mode)
+(defvar agent-repl-fullscreen-mode nil
+  "Non-nil while agent-repl is in fullscreen mode.
+The sidebar's window stays off the frame (`agent-repl-sidebar-view-show',
+sidebar-view.el) and the tab bar shows (`agent-repl--tabbar-target-rows').
+Flipped by `agent-repl-toggle-fullscreen-mode' (sidebar-view.el).
+
+DEFINED HERE, NOT IN sidebar-view.el, BECAUSE THIS MODULE READS IT AT LOAD:
+`agent-repl--install-fixed-height-tab-bar' runs as status.el loads once
+persp-mode is up (every reload), and it calls `agent-repl--tabbar-target-rows',
+which reads this variable.  sidebar-view.el loads after status.el, so a
+definition there left the 2026-12-15 reload of status.el signaling
+void-variable (test-rules-modules.el, \"load-time readers\").")
 
 (defun agent-repl--tabbar-target-rows (frame)
   "Return the `tab-bar-lines' FRAME should carry right now.
