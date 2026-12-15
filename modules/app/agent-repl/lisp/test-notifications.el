@@ -21,8 +21,8 @@
 one of `debug', `info', `warn' and `error'."
   `(let ((switches nil)
          (records nil))
-     (cl-letf (((symbol-function 'agent-repl-host-request-switch-ref)
-                (lambda (ref trigger) (push (cons ref trigger) switches) t))
+     (cl-letf (((symbol-function 'agent-repl-host-request-switch)
+                (lambda (ref trigger &rest _) (push (cons ref trigger) switches) t))
                ((symbol-function 'agent-repl--emit-log)
                 (agent-repl-test--record-leveled-into records 'debug))
                ((symbol-function 'agent-repl--emit-info)
@@ -50,7 +50,7 @@ one of `debug', `info', `warn' and `error'."
 (ert-deftest agent-repl-test-notifications-recorder-records-switches ()
   "The recorder records each switch request instead of making it."
   (agent-repl-test-notifications--recording
-   (should (agent-repl-host-request-switch-ref '(:id "ws") 'trigger))
+   (should (agent-repl-host-request-switch '(:id "ws") 'trigger))
    (should (equal switches '(((:id "ws") . trigger))))))
 
 (ert-deftest agent-repl-test-notifications-recorded-p-matches-level-and-pattern ()

@@ -38,7 +38,7 @@
 
 (require 'seq)
 
-(declare-function agent-repl-host-request-switch-ref "host" (ref trigger))
+(declare-function agent-repl-host-request-switch "host" (target trigger &optional name narrow-keys))
 (declare-function agent-repl-roster-row-of-id "roster" (id))
 (declare-function agent-repl-roster-row-finished-p "roster" (row))
 (declare-function agent-repl--ws-by-ref-id "workspace" (id))
@@ -195,12 +195,12 @@ like any other switch; `:nothing-held' is a gain with no banner held, and
        (if (and row (not (agent-repl-roster-row-finished-p row)))
            ;; AN OPEN WORKSPACE IS LANDED ON, held here or not: a folded or
            ;; backlogged one is opened by the roster push its selection brings
-           ;; (`agent-repl-host-request-switch-ref').
+           ;; (`agent-repl-host-request-switch').
            (progn
              (agent-repl--info agent-repl--focus-log-scope
                                "elisp.notifications.claim banner id={id} held={held}"
                                :id id :held (and (agent-repl--ws-by-ref-id id) t))
-             (agent-repl-host-request-switch-ref ref 'notification-focus))
+             (agent-repl-host-request-switch ref 'notification-focus))
          ;; THE BANNER'S WORKSPACE IS FINISHED, or gone from the roster, since the
          ;; banner was made: there is nowhere to land, so the user stays where
          ;; they are.
@@ -223,13 +223,13 @@ like any other switch; `:nothing-held' is a gain with no banner held, and
   "Raise the Emacs frame and switch to the workspace REF names.
 THE CLICK ACTION of the daemon stream's `notification_clicked' push: the
 daemon posted the banner and read the click back.  Like every switch
-trigger it REQUESTS the switch (`agent-repl-host-request-switch-ref'),
+trigger it REQUESTS the switch (`agent-repl-host-request-switch'),
 held by this editor or not, and the frame follows the roster's `current';
 the daemon clears the attention marker on the selection.  The frame is
 raised and focused at once, so the click brings Emacs forward."
   (agent-repl--log '(:agent-repl-central "a banner click is resolved to its workspace by the switch")
                    "elisp.notifications.activate id={id}" :id (plist-get ref :id))
-  (agent-repl-host-request-switch-ref ref 'notification)
+  (agent-repl-host-request-switch ref 'notification)
   (select-frame-set-input-focus (selected-frame)))
 
 (provide 'notifications)

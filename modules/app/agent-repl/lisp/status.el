@@ -39,7 +39,7 @@
 (declare-function agent-repl-roster-drawn-tab-numbers "roster" (names))
 (declare-function agent-repl-roster-last-turn-boundary-ms "roster" (ws))
 (declare-function agent-repl--ws-window-conf "workspace")
-(declare-function agent-repl-host-request-switch "host" (ws trigger))
+(declare-function agent-repl-host-request-switch "host" (target trigger &optional name narrow-keys))
 (declare-function agent-repl-roster-row-attention-p "roster")
 (declare-function agent-repl-roster-row-id "roster")
 (declare-function agent-repl-roster-row-name-prefix "roster" (row))

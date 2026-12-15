@@ -160,8 +160,7 @@
 (declare-function agent-repl-roster-row-finished-p "agent-repl-roster" (row))
 (declare-function agent-repl-roster-threads "agent-repl-roster" (&optional roster))
 (declare-function agent-repl-roster-thread-workspace-name "agent-repl-roster" (row))
-(declare-function agent-repl-host-request-switch "agent-repl-host" (ws trigger))
-(declare-function agent-repl-host-request-switch-ref "agent-repl-host" (ref trigger))
+(declare-function agent-repl-host-request-switch "agent-repl-host" (target trigger &optional name narrow-keys))
 (defvar agent-repl-roster-view)
 (defvar agent-repl-metaprompt-file)
 
@@ -1105,7 +1104,7 @@ editor does not hold (frontend.v1.RosterRowVisibility): it has no name
 here, so it is addressed by its ref on the primary link.  Once shown it
 is drawn, so the roster push marks it held and opens it, and the switch
 requested on success lands the frame on it
-\(`agent-repl-host-request-switch-ref')."
+\(`agent-repl-host-request-switch')."
   (agent-repl-verbs--send
    #'agent-repl-rpc-set-workspace-backlogged (agent-repl-verbs--conn)
    (list :workspace ref :visibility (list :arm :show :value nil))
@@ -1113,7 +1112,7 @@ requested on success lands the frame on it
    :on-success
    (lambda (_)
      (message "agent-repl: %s shown" (agent-repl-verbs--ref-label ref))
-     (agent-repl-host-request-switch-ref ref 'show))))
+     (agent-repl-host-request-switch ref 'show))))
 
 (defun agent-repl-verbs--retry-outcome-text (outcome)
   "Return the echo for a decoded vendor-error retry OUTCOME, or nil for none.

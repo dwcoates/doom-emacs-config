@@ -1892,26 +1892,51 @@ selection with it."
     (should (equal (agent-repl-test-host--selected-ids) '("ws-id-1")))
     (should (equal (car agent-repl-host--select-queued) agent-repl-test-host--unheld-ref))))
 
-(ert-deftest agent-repl-test-host-request-switch-ref-of-a-held-workspace-moves-by-name ()
-  "A held workspace's ref takes the name path: the select names its own ref."
+(ert-deftest agent-repl-test-host-request-switch-by-ref-of-a-held-workspace-moves-by-name ()
+  "A held workspace's ref takes the held path: one record, `held=t'."
   (agent-repl-test-host--with-harness
     ;; Arrange
     (agent-repl-test-host--subscribe-three)
     (setq agent-repl-test-host--current-ws "ws-1")
     ;; Act
-    (agent-repl-host-request-switch-ref (agent-repl-host-ref "ws-2") 'picker)
+    (agent-repl-host-request-switch (agent-repl-host-ref "ws-2") 'picker)
     ;; Assert
     (should (agent-repl-test-host--logged-p
-             :info "elisp.host.switch-requested ws=ws-2 trigger=picker"))))
+             :info "elisp.host.switch-requested ws=ws-2 id=ws-id-2 held=t trigger=picker"))))
 
-(ert-deftest agent-repl-test-host-request-switch-ref-of-an-unheld-workspace-selects-it ()
+;; ---- The one switch entry point ------------------------------------------
+
+(defun agent-repl-test-host--non-test-sources ()
+  "Every non-test Elisp source of the module but host.el itself."
+  (seq-remove (lambda (file)
+                (let ((name (file-name-nondirectory file)))
+                  (or (string-prefix-p "test-" name) (equal name "host.el"))))
+              (directory-files agent-repl-test--module-dir t "\\.el\\'")))
+
+(ert-deftest agent-repl-test-host-no-switch-command-selects-around-the-one-entry-point ()
+  "Every switch command reaches the daemon through `agent-repl-host-request-switch'.
+No source outside host.el calls the select primitives the entry point owns,
+so no switch path can skip its one record or its held/unheld routing."
+  (let ((offenders nil))
+    (dolist (file (agent-repl-test-host--non-test-sources))
+      (with-temp-buffer
+        (set-syntax-table emacs-lisp-mode-syntax-table)
+        (insert-file-contents file)
+        (goto-char (point-min))
+        (while (re-search-forward "(agent-repl-host-\\(select\\|select-ref\\|request-switch-ref\\)[ )\n]" nil t)
+          ;; Code only: a comment or a docstring may name the primitives.
+          (unless (nth 8 (syntax-ppss))
+            (push (format "%s: %s" (file-name-nondirectory file) (match-string 0)) offenders)))))
+    (should-not offenders)))
+
+(ert-deftest agent-repl-test-host-request-switch-by-ref-of-an-unheld-workspace-selects-it ()
   "An unheld workspace is selected by its ref, and the frame is not moved here."
   (agent-repl-test-host--with-harness
     (agent-repl-test-host--stand-primary)
     ;; Arrange
     (setq agent-repl-test-host--current-ws "ws-1")
     ;; Act
-    (agent-repl-host-request-switch-ref agent-repl-test-host--unheld-ref 'notification)
+    (agent-repl-host-request-switch agent-repl-test-host--unheld-ref 'notification)
     ;; Assert
     (should (equal (agent-repl-test-host--selected-ids) '("ws-id-folded")))
     (should-not agent-repl-host-last-request)))
@@ -3113,7 +3138,7 @@ answers `:unknown' and records the breach rather than opening."
     ;; Assert
     (should (equal (agent-repl-test-host--selected-ids) '("ws-id-folded")))
     (should (agent-repl-test-host--logged-p
-             :info "elisp.host.switch-requested-unheld id=ws-id-folded trigger=sidebar"))))
+             :info "elisp.host.switch-requested ws=none id=ws-id-folded held=nil trigger=sidebar"))))
 
 (ert-deftest agent-repl-test-host-select-requested-is-a-sidebar-switch-request ()
   "The click takes the key's own path, recorded with the `sidebar' trigger."

@@ -5925,7 +5925,7 @@ a thread not selected has no workspace here (`agent-repl-threads--open')."
     (cl-letf (((symbol-function 'agent-repl-roster-thread-row-ws)
                (lambda (row) (push row rows) "chat/t"))
               ((symbol-function 'agent-repl-roster-threads) (lambda (&optional _) '((:name "t"))))
-              ((symbol-function 'agent-repl-host-request-switch-ref) #'ignore))
+              ((symbol-function 'agent-repl-host-request-switch) #'ignore))
       (agent-repl--open-thread-names)
       (agent-repl-threads--open '(:name "t" :thread (:id "t1")) 'thread-picker)
       (should (equal rows '((:name "t")))))))

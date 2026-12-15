@@ -192,14 +192,9 @@ answers a bare success, which is what almost every verb's success is."
                                                     :value (list :rows (agent-repl-test--merged-rows
                                                                         agent-repl-test-verbs--merged)))))))
                 ((symbol-function 'agent-repl-host-request-switch)
-                 (lambda (ws _trigger)
+                 (lambda (target _trigger &rest _)
                    (setq agent-repl-test-verbs--switch-requests
-                         (append agent-repl-test-verbs--switch-requests (list ws)))
-                   t))
-                ((symbol-function 'agent-repl-host-request-switch-ref)
-                 (lambda (ref _trigger)
-                   (setq agent-repl-test-verbs--switch-requests
-                         (append agent-repl-test-verbs--switch-requests (list ref)))
+                         (append agent-repl-test-verbs--switch-requests (list target)))
                    t))
                 ((symbol-function 'agent-repl-host-ref)
                  (lambda (_ws) (agent-repl-test-verbs--ref)))
