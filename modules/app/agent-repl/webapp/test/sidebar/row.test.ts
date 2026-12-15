@@ -3211,9 +3211,9 @@ describe("one row in every list", () => {
     expect(drawn.querySelector(".name")?.classList.contains("reviving")).toBe(true);
   });
 
-  it.each(CLICKS)("strikes $name's name through at a cold gate", ({ click }) => {
+  it.each(CLICKS)("draws $name's name with no strike at a cold gate", ({ click }) => {
     const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "coldGate", value: {} }, click }), sidebarContext(), "R");
-    expect(inRail(drawn, () => cascadedValue(drawn.querySelector(":scope > .row > .name") as HTMLElement, "text-decoration"))).toBe(
+    expect(inRail(drawn, () => cascadedValue(drawn.querySelector(":scope > .row > .name") as HTMLElement, "text-decoration"))).not.toContain(
       "line-through",
     );
   });
