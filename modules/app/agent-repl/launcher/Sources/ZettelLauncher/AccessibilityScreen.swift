@@ -12,8 +12,10 @@ import ApplicationServices
 // beside a group identified `widgets-overlay-view`: directly while one shows,
 // and under a group identified `AXNotificationListItems` while several alerts
 // of one app stack (measured 2026-12-03, as alerts held on the lock screen
-// show at unlock). The panel holds its history under that same list group
-// but has no overlay group, and the closer never touches it.
+// show at unlock). The panel holds its history under that same list group,
+// and the closer never touches it: the full panel holds the widgets' grid
+// (`AXOpaqueProviderGrid`) beside the list and the overlay group too
+// (measured 2026-12-15), and a panel without the grid holds no overlay group.
 
 /// The bundle identifier of the process that draws every notification.
 public let notificationCenterBundleID = "com.apple.notificationcenterui"
@@ -25,6 +27,11 @@ public let notificationListIdentifier = "AXNotificationListItems"
 /// The identifier of the group every window showing notifications on
 /// screen holds beside them, which the panel never holds.
 public let onScreenOverlayIdentifier = "widgets-overlay-view"
+
+/// The subrole of the grid of widgets (clock, calendar, weather, ...) the
+/// Notification Center panel holds beside its history, which no window on
+/// screen holds.
+public let widgetGridSubrole = "AXOpaqueProviderGrid"
 
 /// The subrole prefix every notification's group carries.
 public let notificationSubrolePrefix = "AXNotificationCenter"
@@ -131,15 +138,18 @@ public func layoutOutline<Node: AccessibilityNode>(_ node: Node) -> String {
     return render(node)
 }
 
-/// Whether `node` is the panel: it holds the notification list but not the
-/// overlay group, since a window on screen holds a stack of alerts under
-/// that same list.
+/// Whether `node` is the panel: it holds the widgets' grid, or the
+/// notification list without the overlay group, since a window on screen
+/// holds a stack of alerts under that same list beside the overlay.
 private func isPanel<Node: AccessibilityNode>(_ node: Node) -> Bool {
-    holds(notificationListIdentifier, node) && !holds(onScreenOverlayIdentifier, node)
+    holds(node) { $0.subrole == widgetGridSubrole }
+        || (holds(node) { $0.identifier == notificationListIdentifier }
+            && !holds(node) { $0.identifier == onScreenOverlayIdentifier })
 }
 
-private func holds<Node: AccessibilityNode>(_ identifier: String, _ node: Node) -> Bool {
-    node.identifier == identifier || node.children.contains { holds(identifier, $0) }
+/// Whether `node` or any element under it matches `matches`.
+private func holds<Node: AccessibilityNode>(_ node: Node, _ matches: (Node) -> Bool) -> Bool {
+    matches(node) || node.children.contains { holds($0, matches) }
 }
 
 /// Every notification group under `node`, outermost first; a notification's

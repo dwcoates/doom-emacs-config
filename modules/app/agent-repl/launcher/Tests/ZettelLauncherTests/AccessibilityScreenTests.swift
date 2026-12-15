@@ -50,15 +50,35 @@ func stackedAlertsWindow(_ groups: [FakeNode]) -> FakeNode {
 }
 
 /// The panel the user opens from the menu bar: its history sits under the
-/// notification list group, beside the widgets.
+/// notification list group, after its heading and button, beside the
+/// widgets' grid, with the overlay group beside the scroll area (measured on
+/// macOS 26.2, 2026-12-15).
 func panelWindow(_ groups: [FakeNode]) -> FakeNode {
     FakeNode(role: "AXWindow", subrole: "AXSystemDialog", children: [
         FakeNode(role: "AXGroup", subrole: "AXHostingView", children: [
             FakeNode(role: "AXGroup", children: [
                 FakeNode(role: "AXScrollArea", children: [
-                    FakeNode(role: "AXGroup", identifier: notificationListIdentifier, children: groups),
-                    FakeNode(role: "AXOpaqueProviderGroup", subrole: "AXOpaqueProviderGrid"),
+                    FakeNode(role: "AXGroup", identifier: notificationListIdentifier, children: [
+                        FakeNode(role: "AXHeading"),
+                        FakeNode(role: "AXButton"),
+                    ] + groups),
+                    FakeNode(role: "AXOpaqueProviderGroup", subrole: widgetGridSubrole, children: [
+                        FakeNode(role: "AXGroup", identifier: "widget-local:com.apple.clock:com.apple.clock.WorldClockWidget:com.apple.mobiletimer.WorldClock"),
+                    ]),
                 ]),
+                FakeNode(role: "AXGroup", identifier: onScreenOverlayIdentifier),
+            ]),
+        ]),
+    ])
+}
+
+/// The panel holding its history under the notification list with neither
+/// the widgets' grid nor the overlay group.
+func panelWithoutWidgetsWindow(_ groups: [FakeNode]) -> FakeNode {
+    FakeNode(role: "AXWindow", subrole: "AXSystemDialog", children: [
+        FakeNode(role: "AXGroup", subrole: "AXHostingView", children: [
+            FakeNode(role: "AXScrollArea", children: [
+                FakeNode(role: "AXGroup", identifier: notificationListIdentifier, children: groups),
             ]),
         ]),
     ])
@@ -79,9 +99,25 @@ final class ScanWindowsTests: XCTestCase {
         XCTAssertEqual(result.elements["A"]?.nodeDescription, "Slack, New message, hi")
     }
 
-    func testThePanelsHistoryIsNeverPartOfTheScan() {
+    func testThePanelsHistoryBesideTheWidgetsAndOverlayIsNeverPartOfTheScan() {
+        // Arrange: the full panel, whose history holds a notification with
+        // no identifier too.
+        let windows = [(key: "p", node: panelWindow([
+            notificationGroup("H", "Slack, Old, message"),
+            notificationGroup(nil, "Zettel, Older, message"),
+        ]))]
+
+        // Act
+        let result = scanWindows(windows)
+
+        // Assert
+        XCTAssertEqual(result.scan, ScreenScan(notifications: []))
+        XCTAssertTrue(result.elements.isEmpty)
+    }
+
+    func testThePanelsHistoryWithoutWidgetsOrOverlayIsNeverPartOfTheScan() {
         // Arrange
-        let windows = [(key: "p", node: panelWindow([notificationGroup("H", "Slack, Old, message")]))]
+        let windows = [(key: "p", node: panelWithoutWidgetsWindow([notificationGroup("H", "Slack, Old, message")]))]
 
         // Act
         let result = scanWindows(windows)
