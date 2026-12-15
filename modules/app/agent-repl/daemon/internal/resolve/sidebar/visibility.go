@@ -186,19 +186,25 @@ func (r *resolver) visibilityInputs(spaces []openNode, rc rowContext, arms map[i
 			Selected:     rc.selected != nil && *rc.selected == id,
 		}
 	}
-	var walk func(nodes []openNode, parent *ids.WorkspaceID, fold *Fold)
-	walk = func(nodes []openNode, parent *ids.WorkspaceID, fold *Fold) {
+	var walk func(nodes []openNode, parent *ids.WorkspaceID, fold *Fold, repoUnfolded bool)
+	walk = func(nodes []openNode, parent *ids.WorkspaceID, fold *Fold, repoUnfolded bool) {
 		for _, node := range nodes {
 			own := headerFold(node, fold)
 			in := input(node.ws.ID)
 			in.Open, in.Covered, in.Parent = leadTakesTab(node), own != nil, parent
+			childrenRepoUnfolded := repoUnfolded
+			if node.space != nil && node.space.kind == wsm.SpaceRepository {
+				childrenRepoUnfolded = !node.ws.ChildrenFolded
+				in.UnfoldedLead = childrenRepoUnfolded
+			}
+			in.UnfoldedLead = in.UnfoldedLead || (node.space != nil && node.space.kind == wsm.SpaceMergeQueue && repoUnfolded)
 			inputs = append(inputs, in)
 			seen[node.ws.ID] = true
 			id := node.ws.ID
-			walk(flatten(node.children, node.blocks), &id, familyFold(node, own))
+			walk(flatten(node.children, node.blocks), &id, familyFold(node, own), childrenRepoUnfolded)
 		}
 	}
-	walk(spaces, nil, nil)
+	walk(spaces, nil, nil, false)
 	for _, ws := range r.state.reg.Workspaces {
 		if !seen[ws.ID] {
 			inputs = append(inputs, input(ws.ID))
