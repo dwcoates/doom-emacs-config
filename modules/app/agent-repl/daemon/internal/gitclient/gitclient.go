@@ -532,6 +532,25 @@ func (c *client) moveAside(ctx context.Context, log dlog.Logger, operation, repo
 			return "", err
 		}
 	}
+	registered, err := registeredWorktree(worktreeDir)
+	if err != nil {
+		return "", err
+	}
+	if !registered {
+		// Git refuses to move a tree it does not register ("is not a working
+		// tree"), so the orphan is renamed by the daemon itself: the same one
+		// rename, with the same guarantee for a writer of the old path.
+		log.Info(operation, "the directory is no worktree git registers; it is moved aside as a plain directory", dlog.Context{
+			"dir": repoDir, "worktree_dir": worktreeDir, "aside": aside,
+		})
+		if err := os.Rename(worktreeDir, aside); err != nil {
+			log.Error(operation, "the directory git does not register could not be moved aside; it stays whole at its path", dlog.Context{
+				"dir": repoDir, "worktree_dir": worktreeDir, "aside": aside, "cause": err.Error(),
+			})
+			return "", fmt.Errorf("gitclient: move the unregistered directory %s aside: %w", worktreeDir, err)
+		}
+		return aside, nil
+	}
 	in, err := c.runRaw(ctx, operation, repoDir, "worktree", "move", worktreeDir, aside)
 	if err != nil {
 		return "", err
@@ -565,12 +584,35 @@ func (c *client) removeAt(ctx context.Context, log dlog.Logger, operation, repoD
 	}
 	var removeFailure error
 	if present {
-		in, invokeErr := c.runRaw(ctx, operation, repoDir, command...)
-		if invokeErr != nil {
-			return invokeErr
+		registered, err := registeredWorktree(worktreeDir)
+		if err != nil {
+			return err
 		}
-		if in.exitCode != 0 {
-			removeFailure = in.fail()
+		switch {
+		case !registered && force:
+			// A DIRECTORY GIT DOES NOT REGISTER is no worktree to git: `git
+			// worktree remove` answers "is not a working tree" and leaves it
+			// (doom, 2026-12-14: a purge of a workspace whose tree had lost its
+			// `.git` file failed on every daemon boot). A forced removal takes
+			// the orphan away itself, since the caller asked for the directory
+			// gone whatever it holds.
+			log.Info(operation, "the directory is no worktree git registers; it is removed as a plain directory", dlog.Context{
+				"dir": repoDir, "worktree_dir": worktreeDir,
+			})
+			if err := os.RemoveAll(worktreeDir); err != nil {
+				log.Error(operation, "the directory git does not register could not be removed", dlog.Context{
+					"dir": repoDir, "worktree_dir": worktreeDir, "cause": err.Error(),
+				})
+				return fmt.Errorf("gitclient: remove the unregistered directory %s: %w", worktreeDir, err)
+			}
+		default:
+			in, invokeErr := c.runRaw(ctx, operation, repoDir, command...)
+			if invokeErr != nil {
+				return invokeErr
+			}
+			if in.exitCode != 0 {
+				removeFailure = in.fail()
+			}
 		}
 	}
 
@@ -1202,6 +1244,15 @@ func splitNUL(out string) []string {
 		return nil
 	}
 	return strings.Split(trimmed, "\x00")
+}
+
+// registeredWorktree reports whether git registers the directory at DIR as a
+// worktree: a registered linked worktree holds a `.git` file naming its
+// administrative directory, and a directory without one is a tree whose
+// registration is gone, which `git worktree move` and `git worktree remove`
+// both refuse as "not a working tree".
+func registeredWorktree(dir string) (bool, error) {
+	return pathPresent(filepath.Join(dir, ".git"))
 }
 
 // pathPresent reports whether a path exists on disk. A stat error that is not

@@ -96,6 +96,9 @@ type gitFixture struct {
 	// the one case a pure script cannot: a git that took the worktree away and
 	// then reported a failure anyway.
 	RemovePath string `json:"remove_path"`
+	// RemovePaths are further paths deleted before the fixture answers, for a
+	// git that emptied several entries of a tree before it failed.
+	RemovePaths []string `json:"remove_paths"`
 	// MakeDir, when set, is created (with its parents) before the fixture
 	// answers. It models a writer of another process re-making a directory
 	// while git runs: a log sink re-creating a removed tree's log directory.
@@ -474,9 +477,12 @@ func fakeGitMain() {
 				os.Exit(120)
 			}
 		}
-		if fixture.RemovePath != "" {
-			if err := os.RemoveAll(fixture.RemovePath); err != nil {
-				fmt.Fprintf(os.Stderr, "fake git: removing %s: %v\n", fixture.RemovePath, err)
+		for _, path := range append([]string{fixture.RemovePath}, fixture.RemovePaths...) {
+			if path == "" {
+				continue
+			}
+			if err := os.RemoveAll(path); err != nil {
+				fmt.Fprintf(os.Stderr, "fake git: removing %s: %v\n", path, err)
 				os.Exit(120)
 			}
 		}
@@ -599,6 +605,19 @@ func existingDir(t *testing.T, name string) string {
 	dir := filepath.Join(t.TempDir(), name)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatalf("making %s: %v", dir, err)
+	}
+	return dir
+}
+
+// existingWorktreeDir makes a real directory shaped as a worktree git
+// registers: it holds the `.git` file a linked worktree carries. The removal
+// methods read that file to tell a registered worktree, which git moves and
+// removes, from an orphan directory, which they move and remove themselves.
+func existingWorktreeDir(t *testing.T, name string) string {
+	t.Helper()
+	dir := existingDir(t, name)
+	if err := os.WriteFile(filepath.Join(dir, ".git"), []byte("gitdir: /repo/.git/worktrees/"+name+"\n"), 0o644); err != nil {
+		t.Fatalf("writing %s/.git: %v", dir, err)
 	}
 	return dir
 }
