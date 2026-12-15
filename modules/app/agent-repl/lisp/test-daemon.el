@@ -1905,6 +1905,40 @@ The exited daemon's own address is forgotten and its file left, at INFO."
       ;; Assert
       (should (eq outcome 'the-connection)))))
 
+(ert-deftest agent-repl-test-daemon-ensure-in-an-editor-without-the-gui-builds-nothing ()
+  "An Emacs that cannot host the gui never builds or spawns a daemon."
+  (agent-repl-test-daemon--with-harness
+    ;; Arrange
+    (setq agent-repl-test-daemon--address nil)
+    (let ((agent-repl--frontend-missing :xwidget))
+      ;; Act
+      (agent-repl-daemon-ensure)
+      ;; Assert
+      (should (null agent-repl-test-daemon--build-runs))
+      (should-not agent-repl-daemon--ensure-in-flight))))
+
+(ert-deftest agent-repl-test-daemon-ensure-in-an-editor-without-the-gui-answers-nil ()
+  "The continuation hears that no daemon was brought up."
+  (agent-repl-test-daemon--with-harness
+    ;; Arrange
+    (let ((agent-repl--frontend-missing :xwidget)
+          (outcome :unset))
+      ;; Act
+      (agent-repl-daemon-ensure (lambda (conn) (setq outcome conn)))
+      ;; Assert
+      (should (null outcome)))))
+
+(ert-deftest agent-repl-test-daemon-ensure-in-an-editor-without-the-gui-is-recorded-at-error ()
+  "The refused ensure is on the record, naming the capability this Emacs lacks."
+  (agent-repl-test-daemon--with-harness
+    ;; Arrange
+    (let ((agent-repl--frontend-missing :page-views))
+      ;; Act
+      (agent-repl-daemon-ensure)
+      ;; Assert
+      (should (agent-repl-test-daemon--logged-p
+               :error "elisp.frontend.link-refused operation=daemon-ensure missing=:page-views")))))
+
 (ert-deftest agent-repl-test-daemon-concurrent-ensure-spawns-no-second-daemon ()
   "A concurrent ensure is exactly how a second daemon lands beside a live one."
   (agent-repl-test-daemon--with-harness

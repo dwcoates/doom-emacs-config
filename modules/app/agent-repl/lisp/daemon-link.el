@@ -75,6 +75,8 @@
 (require 'cl-lib)
 (require 'subr-x)
 
+;; frontend.el loads after this file; the gate is resolved at call time.
+(declare-function agent-repl--frontend-link-refused-p "frontend" (operation))
 (declare-function agent-repl--now-unix-ms "agent-repl-core" ())
 (declare-function agent-repl-thread-requested "threads" ())
 (declare-function agent-repl-host-notification-clicked "host" (ref))
@@ -535,8 +537,11 @@ reload (`agent-repl-link--redial-after-reload')."
   "Discover the daemon and stand the link, or run the no-daemon hooks.
 Returns the primary connection, or nil.  An ABSENT `daemon.addr' is the
 legal no-daemon state and runs `agent-repl-link-no-daemon-functions' —
-the cold start's entry point — rather than failing."
+the cold start's entry point — rather than failing.  An Emacs that cannot
+host the gui stands no link (`agent-repl--frontend-link-refused-p')."
   (cond
+   ((agent-repl--frontend-link-refused-p "link-connect")
+    nil)
    ((agent-repl-link-up-p)
     (agent-repl--log '(:agent-repl-central "the resident daemon link spans workspaces") "elisp.link.connect-noop address={address}"
                      :address (prin1-to-string (agent-repl-connect-connection-address agent-repl-link--primary)))

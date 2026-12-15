@@ -1058,27 +1058,133 @@ A user hitting this has no working frontend, so a bare diagnosis strands them."
       ;; Act / Assert
       (should (eq (agent-repl--frontend-precreate-refusal "alpha") :no-page-views)))))
 
+(defmacro agent-repl-test-frontend--with-editor (xwidget page-views &rest body)
+  "Run BODY in an Emacs whose xwidget and page view support are XWIDGET and PAGE-VIEWS.
+The startup check's record is bound fresh, so BODY's writes to
+`agent-repl--frontend-missing' never outlive it."
+  (declare (indent 2))
+  `(let ((agent-repl--frontend-missing nil))
+     (cl-letf (((symbol-function 'agent-repl--frontend-xwidget-available-p) (lambda () ,xwidget))
+               ((symbol-function 'agent-repl--frontend-page-views-available-p) (lambda () ,page-views)))
+       ,@body)))
+
+(ert-deftest agent-repl-test-frontend-the-startup-records-a-missing-xwidget ()
+  "An Emacs built without xwidget-webkit records that it cannot host the gui."
+  ;; Arrange
+  (agent-repl-test-frontend--with-editor nil nil
+    (cl-letf (((symbol-function 'display-warning) #'ignore)
+              ((symbol-function 'agent-repl--emit-error) #'ignore))
+      ;; Act
+      (agent-repl--frontend-check-editor)
+      ;; Assert
+      (should (eq agent-repl--frontend-missing :xwidget)))))
+
+(ert-deftest agent-repl-test-frontend-the-startup-warns-without-xwidget-at-error ()
+  "An Emacs without xwidget-webkit is told so at once, with the recipe out."
+  ;; Arrange
+  (let ((errors nil) (warned nil))
+    (agent-repl-test-frontend--with-editor nil nil
+      (cl-letf (((symbol-function 'display-warning) (lambda (&rest args) (push args warned)))
+                ((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
+        ;; Act
+        (agent-repl--frontend-check-editor)))
+    ;; Assert
+    (should (equal (mapcar #'cadr warned) (list (agent-repl--frontend-missing-remedy :xwidget))))
+    (should (string-match-p "editor-cannot-host-gui missing=:xwidget" (car errors)))))
+
+(ert-deftest agent-repl-test-frontend-the-startup-records-missing-page-primitives ()
+  "An xwidget Emacs without the page primitives records that it cannot host the gui."
+  ;; Arrange
+  (agent-repl-test-frontend--with-editor t nil
+    (cl-letf (((symbol-function 'display-warning) #'ignore)
+              ((symbol-function 'agent-repl--emit-error) #'ignore))
+      ;; Act
+      (agent-repl--frontend-check-editor)
+      ;; Assert
+      (should (eq agent-repl--frontend-missing :page-views)))))
+
 (ert-deftest agent-repl-test-frontend-the-startup-warns-without-the-page-primitives ()
   "An xwidget Emacs without the page primitives is told so at once, at ERROR."
   ;; Arrange
   (let ((errors nil) (warned nil))
-    (cl-letf (((symbol-function 'featurep) (lambda (feature &rest _) (eq feature 'xwidget-internal)))
-              ((symbol-function 'display-warning) (lambda (&rest args) (push args warned)))
-              ((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
-      ;; Act
-      (let ((result (agent-repl--frontend-check-page-views)))
-        ;; Assert
-        (should result)
-        (should (= 1 (length warned)))
-        (should (string-match-p "page-views-missing" (car errors)))))))
+    (agent-repl-test-frontend--with-editor t nil
+      (cl-letf (((symbol-function 'display-warning) (lambda (&rest args) (push args warned)))
+                ((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
+        ;; Act
+        (agent-repl--frontend-check-editor)))
+    ;; Assert
+    (should (equal (mapcar #'cadr warned) (list agent-repl--page-views-remedy)))
+    (should (string-match-p "editor-cannot-host-gui missing=:page-views" (car errors)))))
 
-(ert-deftest agent-repl-test-frontend-the-startup-is-quiet-with-the-page-primitives ()
-  "An Emacs with the page primitives is told nothing."
+(ert-deftest agent-repl-test-frontend-the-startup-is-quiet-in-an-editor-that-hosts-the-gui ()
+  "An Emacs with both capabilities is told nothing and records nothing missing."
   ;; Arrange
-  (cl-letf (((symbol-function 'featurep) (lambda (_feature &rest _) t))
-            ((symbol-function 'display-warning) (lambda (&rest _) (error "warned"))))
-    ;; Act / Assert
-    (should-not (agent-repl--frontend-check-page-views))))
+  (agent-repl-test-frontend--with-editor t t
+    (setq agent-repl--frontend-missing :xwidget)
+    (cl-letf (((symbol-function 'display-warning) (lambda (&rest _) (error "warned"))))
+      ;; Act / Assert
+      (should-not (agent-repl--frontend-check-editor))
+      (should-not agent-repl--frontend-missing))))
+
+(ert-deftest agent-repl-test-frontend-the-link-is-not-refused-in-an-editor-that-hosts-the-gui ()
+  "Nothing missing means the link stands, and nothing is recorded."
+  ;; Arrange
+  (let ((agent-repl--frontend-missing nil))
+    (cl-letf (((symbol-function 'agent-repl--emit-error) (lambda (&rest _) (error "logged"))))
+      ;; Act / Assert
+      (should-not (agent-repl--frontend-link-refused-p "link-connect")))))
+
+(ert-deftest agent-repl-test-frontend-the-link-is-refused-at-error-in-an-editor-without-the-gui ()
+  "A missing capability refuses the link and records which, for which operation."
+  ;; Arrange
+  (let ((errors nil)
+        (agent-repl--frontend-missing :xwidget))
+    (cl-letf (((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
+      ;; Act
+      (let ((refused (agent-repl--frontend-link-refused-p "daemon-ensure")))
+        ;; Assert
+        (should refused)
+        (should (string-match-p "link-refused operation=daemon-ensure missing=:xwidget"
+                                (car errors)))))))
+
+(ert-deftest agent-repl-test-frontend-the-missing-remedy-for-xwidget-carries-the-recipe ()
+  "The text for a missing xwidget build names the rebuild and how to verify it."
+  ;; Act
+  (let ((text (agent-repl--frontend-missing-remedy :xwidget)))
+    ;; Assert
+    (should (string-match-p "no xwidget-webkit support" text))
+    (should (string-search (agent-repl--xwidget-remedy) text))
+    (should (string-match-p "featurep 'xwidget-internal" text))))
+
+(ert-deftest agent-repl-test-frontend-the-missing-remedy-for-page-views-is-the-page-views-remedy ()
+  "The text for missing page primitives is the one page view remedy."
+  ;; Act / Assert
+  (should (equal (agent-repl--frontend-missing-remedy :page-views)
+                 agent-repl--page-views-remedy)))
+
+(ert-deftest agent-repl-test-frontend-the-missing-remedy-refuses-an-unknown-capability ()
+  "A capability the record never holds is an invariant violation."
+  ;; Act / Assert
+  (should-error (agent-repl--frontend-missing-remedy :vterm)))
+
+(ert-deftest agent-repl-test-frontend-the-open-refusal-shows-the-startup-text-without-xwidget ()
+  "The open's refusal and the startup's warning share one text."
+  ;; Arrange
+  (agent-repl-test-frontend--with-editor nil nil
+    ;; Act
+    (let ((err (should-error (agent-repl--frontend-require-xwidget) :type 'user-error)))
+      ;; Assert
+      (should (equal (cadr err) (agent-repl--frontend-missing-remedy :xwidget))))))
+
+(ert-deftest agent-repl-test-frontend-the-open-refusal-shows-the-startup-text-without-page-views ()
+  "The open's refusal and the startup's warning share one text."
+  ;; Arrange
+  (agent-repl-test-frontend--with-editor t nil
+    (cl-letf (((symbol-function 'agent-repl--emit-error) #'ignore))
+      ;; Act
+      (let ((err (should-error (agent-repl--frontend-require-xwidget) :type 'user-error)))
+        ;; Assert
+        (should (equal (cadr err) (agent-repl--frontend-missing-remedy :page-views)))))))
 
 (ert-deftest agent-repl-test-frontend-the-page-primitives-are-external-boundaries ()
   "Each page primitive wrapper is registered, so an unmocked call fails loudly."

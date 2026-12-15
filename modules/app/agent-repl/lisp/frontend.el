@@ -227,18 +227,6 @@ xwidget events, and naming its process through `xwidget-webkit-process-id'
           "(the agent-repl-install skill does it), then restart Emacs.")
   "What a refusal for want of the page view primitives tells the user.")
 
-(defun agent-repl--frontend-check-page-views ()
-  "Record and warn, once at load, when this Emacs lacks the page primitives.
-An Emacs with xwidgets but without them opens no workspace page
-\(`agent-repl--frontend-require-xwidget'), so the startup says so at once
-rather than at the first open.  Non-nil when it warned."
-  (when (and (featurep 'xwidget-internal)
-             (not (agent-repl--frontend-page-views-available-p)))
-    (agent-repl--error '(:agent-repl-central "the editor's capabilities span every workspace")
-                       "elisp.frontend.page-views-missing feature=xwidget-agent-repl-pages")
-    (display-warning 'agent-repl agent-repl--page-views-remedy :error)
-    t))
-
 (defun agent-repl--xwidget-remedy ()
   "Return the recipe, as indented lines, for obtaining an xwidget Emacs.
 The Homebrew formulae are offered only on darwin, where they are the two
@@ -251,6 +239,23 @@ from-source flag."
       "  brew reinstall emacs-plus --with-xwidgets    (d12frosted/emacs-plus)\n"))
    "  ./configure --with-xwidgets                  (building from source)\n"))
 
+(defun agent-repl--frontend-missing-remedy (missing)
+  "Return what the user is told about MISSING, a capability this Emacs lacks.
+MISSING is `:xwidget' or `:page-views', as `agent-repl--frontend-missing'
+records it.  The one text both the open's refusal
+\(`agent-repl--frontend-require-xwidget') and the startup's warning
+\(`agent-repl--frontend-check-editor') show, so the two never disagree."
+  (pcase missing
+    (:xwidget
+     (concat
+      "agent-repl: this Emacs has no xwidget-webkit support, which the gui "
+      "frontend requires — and the gui is the only frontend.\n\n"
+      "Rebuild Emacs with xwidgets:\n"
+      (agent-repl--xwidget-remedy)
+      "\nThen verify with:  M-: (featurep 'xwidget-internal)  =>  t"))
+    (:page-views agent-repl--page-views-remedy)
+    (_ (error "agent-repl--frontend-missing-remedy: unknown capability %S" missing))))
+
 (defun agent-repl--frontend-require-xwidget (&optional ws)
   "Signal a `user-error' unless this Emacs can host WKWebView xwidgets.
 
@@ -261,17 +266,58 @@ one error in the module a user can hit with no way forward, so it hands
 back the recipe out instead of just the diagnosis."
   (unless (agent-repl--frontend-xwidget-available-p)
     (agent-repl--log ws "gui open rejected: xwidget-unavailable")
-    (user-error
-     "%s"
-     (concat
-      "agent-repl: this Emacs has no xwidget-webkit support, which the gui "
-      "frontend requires — and the gui is the only frontend.\n\n"
-      "Rebuild Emacs with xwidgets:\n"
-      (agent-repl--xwidget-remedy)
-      "\nThen verify with:  M-: (featurep 'xwidget-internal)  =>  t")))
+    (user-error "%s" (agent-repl--frontend-missing-remedy :xwidget)))
   (unless (agent-repl--frontend-page-views-available-p)
     (agent-repl--error ws "gui open rejected: page-views-unavailable feature=xwidget-agent-repl-pages")
-    (user-error "%s" agent-repl--page-views-remedy)))
+    (user-error "%s" (agent-repl--frontend-missing-remedy :page-views))))
+
+;;;; ---- Whether this editor hosts the gui at all ------------------------------
+
+(defconst agent-repl--frontend-editor-scope
+  '(:agent-repl-central "the editor's capabilities span every workspace")
+  "The log scope of a record about what this Emacs can host.")
+
+(defvar agent-repl--frontend-missing nil
+  "The capability this Emacs lacks to host the gui, or nil when it has them all.
+`:xwidget' for an Emacs built without xwidget-webkit, `:page-views' for
+an xwidget Emacs without zettel-emacs's page view primitives.  Recorded
+ONCE, at load, by `agent-repl--frontend-check-editor': both are
+properties of the binary, which cannot change under a running Emacs.
+A batch run records nothing (a batch test run has no pages).")
+
+(defun agent-repl--frontend-check-editor ()
+  "Record, and warn at once, what this Emacs lacks to host the gui.
+Sets `agent-repl--frontend-missing' and returns it.  The gui is the only
+frontend, so an Emacs lacking either capability can open no workspace,
+and the startup says so loudly rather than leaving the first open, or a
+roster row, to find out."
+  (let ((missing (cond
+                  ((not (agent-repl--frontend-xwidget-available-p)) :xwidget)
+                  ((not (agent-repl--frontend-page-views-available-p)) :page-views))))
+    (setq agent-repl--frontend-missing missing)
+    (when missing
+      (agent-repl--error agent-repl--frontend-editor-scope
+                         "elisp.frontend.editor-cannot-host-gui missing={missing}" :missing missing)
+      (display-warning 'agent-repl (agent-repl--frontend-missing-remedy missing) :error))
+    missing))
+
+(defun agent-repl--frontend-link-refused-p (operation)
+  "Non-nil, recorded at ERROR, when this Emacs may not link to a daemon.
+OPERATION names what asked for the link, for the record.
+
+AN EDITOR THAT CANNOT HOST THE GUI NEVER LINKS.  A linked Emacs is
+handed the roster, and every row it reconciles opens a workspace tab
+whose page this Emacs cannot draw: each row failed, and each open it
+raised hung on its placeholder until the escalation fired.  It would
+also build and spawn a daemon on a cold start, and stand as an editor
+the daemon routes work to.  So the refusal sits at the link itself
+\(`agent-repl-daemon-ensure', `agent-repl-link-connect'), before any of
+that can begin, rather than at each thing a link brings."
+  (when agent-repl--frontend-missing
+    (agent-repl--error agent-repl--frontend-editor-scope
+                       "elisp.frontend.link-refused operation={operation} missing={missing}"
+                       :operation operation :missing agent-repl--frontend-missing)
+    t))
 
 ;;;; ---- Webview buffer lifecycle ---------------------------------------------
 
@@ -1779,10 +1825,10 @@ that window is the selected one).  Records the view for the next call."
           :view verdict
           :selected (and win (eq win (selected-window)) t))))
 
-;; THE STARTUP REFUSES AN EMACS WITHOUT THE PAGE PRIMITIVES at once, loudly
-;; (`agent-repl--frontend-check-page-views'); a batch test run has no pages.
+;; THE STARTUP RECORDS WHAT THIS EMACS LACKS TO HOST THE GUI at once, loudly
+;; (`agent-repl--frontend-check-editor'); a batch test run has no pages.
 (unless noninteractive
-  (agent-repl--frontend-check-page-views))
+  (agent-repl--frontend-check-editor))
 
 (provide 'frontend)
 
