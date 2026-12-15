@@ -111,6 +111,11 @@ type verbs struct {
 	// never answers before the first has bound the restored workspace's
 	// views (open.go).
 	dirGates keyedmutex.Set[ids.WorkspaceID]
+	// finishGates hold, per workspace, a finish from the end of its session
+	// until its finish is recorded (finish.go), and every status read passes
+	// through the workspace's gate first (status.go). So no status read ever
+	// answers "open" for a workspace whose worktree its finish is removing.
+	finishGates keyedmutex.Set[ids.WorkspaceID]
 	// intakeHandoffs makes a card's question handed to its open intake
 	// workspace and that intake's retirement one after the other (intake.go
 	// AskAboutCard, retireIntake).

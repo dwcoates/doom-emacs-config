@@ -2351,6 +2351,8 @@ type fakeGit struct {
 	// fails it.
 	removed   []nukedWorktree
 	removeErr error
+	// onRemove, when set, runs as either removal begins.
+	onRemove func()
 	// fastForwarded records every FastForward as "dir->commit";
 	// fastForwardErr fails it.
 	fastForwarded  []string
@@ -2399,6 +2401,9 @@ func (g *fakeGit) IsClean(context.Context, string) (bool, error) {
 }
 
 func (g *fakeGit) RemoveCleanWorktree(_ context.Context, repoDir, worktreeDir string) error {
+	if g.onRemove != nil {
+		g.onRemove()
+	}
 	if g.removeCleanErr != nil {
 		return g.removeCleanErr
 	}
@@ -2407,6 +2412,9 @@ func (g *fakeGit) RemoveCleanWorktree(_ context.Context, repoDir, worktreeDir st
 }
 
 func (g *fakeGit) RemoveWorktree(_ context.Context, repoDir, worktreeDir string) error {
+	if g.onRemove != nil {
+		g.onRemove()
+	}
 	if g.removeErr != nil {
 		return g.removeErr
 	}

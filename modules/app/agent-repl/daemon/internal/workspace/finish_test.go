@@ -1183,6 +1183,82 @@ func TestFinishFailsLoudlyAndRecordsNothing(t *testing.T) {
 	}
 }
 
+// TestFinishHoldsItsGateFromTheRemovalUntilTheRecord covers the finish gate
+// (verbs.finishGates): held while the worktree is removed, before the finish
+// is recorded, and released however the finish ends.
+func TestFinishHoldsItsGateFromTheRemovalUntilTheRecord(t *testing.T) {
+	tests := []struct {
+		name         string
+		outcome      wsm.FinishOutcome
+		arrange      func(f *fixture)
+		wantErr      bool
+		wantRecorded bool
+	}{
+		{name: "a delivered finish", outcome: wsm.OutcomeDelivered, wantRecorded: true},
+		{name: "an abandoned finish", outcome: wsm.OutcomeAbandoned, wantRecorded: true},
+		{name: "a removal that fails", outcome: wsm.OutcomeAbandoned, arrange: func(f *fixture) { f.git.removeErr = errors.New("fatal: the tree is locked") }, wantErr: true},
+		{name: "a record that fails", outcome: wsm.OutcomeAbandoned, arrange: func(f *fixture) { f.db.setClosedErr = errors.New("store down") }, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			f.workspace("w1", t.TempDir())
+			if tt.arrange != nil {
+				tt.arrange(f)
+			}
+			gate := f.verbs.(*verbs).finishGates.For("w1")
+			var heldWhileRemoving, recordedWhileRemoving bool
+			f.git.onRemove = func() {
+				if gate.TryLock() {
+					gate.Unlock()
+				} else {
+					heldWhileRemoving = true
+				}
+				recordedWhileRemoving = len(f.db.closures["w1"]) != 0
+			}
+
+			// Act.
+			err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, tt.outcome)
+
+			// Assert.
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("Finish = %v, want an error %v", err, tt.wantErr)
+			}
+			if !heldWhileRemoving || recordedWhileRemoving {
+				t.Fatalf("gate held while removing %v, finish recorded while removing %v; want the gate held before the record", heldWhileRemoving, recordedWhileRemoving)
+			}
+			if recorded := len(f.db.closures["w1"]) == 1; recorded != tt.wantRecorded {
+				t.Fatalf("finish records = %+v, want recorded %v", f.db.closures["w1"], tt.wantRecorded)
+			}
+			if !gate.TryLock() {
+				t.Fatal("the finish gate is still held after the finish returned")
+			}
+			gate.Unlock()
+		})
+	}
+}
+
+// TestFinishRefusedBeforeItsSessionEndsNeverTakesItsGate covers a finish
+// refused before anything ends: the gate is never taken, so a status read is
+// never held up by a finish that did nothing.
+func TestFinishRefusedBeforeItsSessionEndsNeverTakesItsGate(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	f.git.dirty = true
+	gate := f.verbs.(*verbs).finishGates.For("w1")
+	gate.Lock()
+	defer gate.Unlock()
+
+	// Act: the gate is held by the test, so a finish that took it would never
+	// return.
+	err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered)
+
+	// Assert.
+	asRefusal(t, err, ArmUncommittedChanges)
+}
+
 func TestFinishFailsWhenTheTreeCannotBeStatted(t *testing.T) {
 	// Arrange: the workspace's directory sits under a file, so stat answers
 	// ENOTDIR, which is neither present nor absent.
