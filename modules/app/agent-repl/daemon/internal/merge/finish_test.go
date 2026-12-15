@@ -110,7 +110,7 @@ func TestAFailedFinishPromptWithdrawsTheDeployAndHandsItBack(t *testing.T) {
 	if len(sent) != 1 || sent[0].outcome.Kind != EndingFailed || !strings.Contains(sent[0].outcome.Summary, "its finish prompt hook did not complete") {
 		t.Fatalf("handbacks = %+v, want the failure handed back to the workspace", sent)
 	}
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opFinishStage, Message: "withdrew the deploy whose finish stage failed; the workspace is told"}); !ok {
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opFinishStage, Message: "withdrew the deploy that failed before it was put in line; the workspace is told"}); !ok {
 		t.Fatalf("no withdrawal record: %+v", h.logs.Records())
 	}
 	if _, found := h.db.finish[theWorkspace]; found {

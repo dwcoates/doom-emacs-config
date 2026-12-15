@@ -20,30 +20,28 @@ type enqueuePrompts struct {
 }
 
 // compactForQueue submits the `/compact` a workspace's merge enters the queue
-// behind and answers once its turn has ended (merge.Deps.CompactForQueue): an
-// error when it did not complete. One asked for before the handler is bound
-// is a wiring defect, answered as an error.
-func (p *enqueuePrompts) compactForQueue(ctx context.Context, ws ids.WorkspaceID, instructions string) error {
+// behind and answers how its turn closed once it has ended
+// (merge.Deps.CompactForQueue). An error is a compaction that could not be
+// submitted or waited for; one asked for before the handler is bound is a
+// wiring defect, answered as an error.
+func (p *enqueuePrompts) compactForQueue(ctx context.Context, ws ids.WorkspaceID, instructions string) (wsm.TurnClose, error) {
 	prompts, ok := p.load()
 	if !ok {
-		return fmt.Errorf("agent-repld: a merge's enqueue compaction was asked for before the prompt handler existed")
+		return 0, fmt.Errorf("agent-repld: a merge's enqueue compaction was asked for before the prompt handler existed")
 	}
 	outcome, err := prompthandler.SubmitCompaction(ctx, prompts, ws, instructions,
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_ENQUEUE_COMPACTION, prompthandler.MintKey, "merge-enqueue-compaction")
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if outcome.Turn == "" {
-		return fmt.Errorf("agent-repld: the enqueue compaction of %s answered no turn", ws)
+		return 0, fmt.Errorf("agent-repld: the enqueue compaction of %s answered no turn", ws)
 	}
 	closed, err := p.awaitTurnEnd(ctx, ws, outcome.Turn)
 	if err != nil {
-		return fmt.Errorf("agent-repld: wait for the enqueue compaction %s of %s: %w", outcome.Turn, ws, err)
+		return 0, fmt.Errorf("agent-repld: wait for the enqueue compaction %s of %s: %w", outcome.Turn, ws, err)
 	}
-	if closed != wsm.CloseCompleted {
-		return fmt.Errorf("agent-repld: the enqueue compaction %s of %s ended %s, not completed", outcome.Turn, ws, closed)
-	}
-	return nil
+	return closed, nil
 }
 
 // restoreModel is the workspace verbs' queued switch back to a recorded model,

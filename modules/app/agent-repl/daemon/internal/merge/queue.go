@@ -524,8 +524,9 @@ const (
 	// causeRestartResume is a merge a restart left unfinished, taken out of
 	// line only to be put straight back in it, at the back, to run again.
 	causeRestartResume = wsm.MergeLeftToReturn
-	// causeFinishFailed is a deploy whose finish stage failed before it was
-	// put in line (finish.go).
+	// causeFinishFailed is a deploy that failed before it was put in line:
+	// its finish stage (finish.go), or its enqueue compaction
+	// (enqueuecompaction.go), which ends the finishing.
 	causeFinishFailed = "finish_failed"
 )
 

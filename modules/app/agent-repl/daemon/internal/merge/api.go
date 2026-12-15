@@ -874,9 +874,10 @@ type Deps struct {
 	// CompactForQueue compacts a workspace's conversation for its merge's
 	// place in the queue (compactForQueue): a `/compact` with INSTRUCTIONS, as
 	// conversation.v1.PromptOrigin.PROMPT_ORIGIN_MERGE_ENQUEUE_COMPACTION,
-	// through the workspace's prompt queue. It answers once the compaction's
-	// turn has ended, and an error when it did not complete.
-	CompactForQueue func(ctx context.Context, ws ids.WorkspaceID, instructions string) error
+	// through the workspace's prompt queue. It answers how the compaction's
+	// turn closed once it has ended, and an error when it could not be
+	// submitted or waited for.
+	CompactForQueue func(ctx context.Context, ws ids.WorkspaceID, instructions string) (wsm.TurnClose, error)
 	// RestoreModel switches a workspace's session back to MODEL, the model
 	// it ran on before its merge entered the queue, through its prompt queue,
 	// ahead of every prompt queued after it (workspace.Verbs.RestoreModel).
