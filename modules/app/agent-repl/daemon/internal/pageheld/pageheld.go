@@ -455,15 +455,34 @@ func (t *Table) Tick() Check {
 
 // disagreementsLocked answers every page the two parties disagree on, with
 // which way. The caller holds t.mu.
+//
+// A view of the unnamed editor is a page document loaded before its URL named
+// an editor (it stays on that URL until Emacs reloads it), so it cannot say
+// which editor holds it. It is compared by workspace: any editor's report of
+// the workspace accounts for it, and it accounts for any editor's report of
+// the workspace. A view of a named editor is compared with that editor's
+// report alone.
 func (t *Table) disagreementsLocked() map[Page]Cause {
 	out := map[Page]Cause{}
+	reportedWorkspaces := map[ids.WorkspaceID]struct{}{}
+	for page := range t.held {
+		reportedWorkspaces[page.Workspace] = struct{}{}
+	}
 	for page := range t.views {
+		if page.Editor == UnnamedEditor {
+			if _, reported := reportedWorkspaces[page.Workspace]; !reported {
+				out[page] = ViewOnly
+			}
+			continue
+		}
 		if _, reported := t.held[page]; !reported {
 			out[page] = ViewOnly
 		}
 	}
 	for page := range t.held {
-		if _, viewed := t.views[page]; !viewed {
+		_, viewed := t.views[page]
+		_, unnamedViewed := t.views[Page{Workspace: page.Workspace}]
+		if !viewed && !unnamedViewed {
 			out[page] = EmacsOnly
 		}
 	}

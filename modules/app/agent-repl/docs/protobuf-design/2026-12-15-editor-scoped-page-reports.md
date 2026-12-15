@@ -97,3 +97,11 @@ forget, the pages it holds.
 - The page URL gains `&editor=<id>`. On the deploy that lands this, every held
   page view's URL changes once, so Emacs re-points each held view once
   (`agent-repl--webhost-point`).
+- A page document loaded before the deploy keeps its old URL, with no
+  `&editor=`, until Emacs reloads it, so its view names the unnamed editor
+  while Emacs reports the page under its own editor. The daemon therefore
+  compares a view of the unnamed editor by workspace: any editor's report of
+  the workspace accounts for it, and it accounts for any editor's report of
+  the workspace. A view of a named editor is compared with that editor's
+  report alone. Once every page has reloaded onto the editor-scoped URL, no
+  unnamed view stands and the looser comparison is never reached.
