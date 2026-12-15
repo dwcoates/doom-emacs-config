@@ -6501,8 +6501,9 @@ describe("the repository's subsections and the drag", () => {
     ]).toEqual([expect.stringMatching(/color:\s*var\(--repo-head-collapsed\)/), expect.stringMatching(/color:\s*var\(--repo-head-collapsed\)/)]);
   });
 
-  it("draws a fold indicator a step smaller, in the open name's ink", () => {
+  it("draws a fold indicator and a space's count a step smaller, in the open name's ink", () => {
     expect(declarationsOf("#ws-sidebar .sb-fold-hides")).toMatch(/font-size:\s*0\.85em;\s*color:\s*var\(--repo-head-expanded\)/);
+    expect(declarationsOf("#ws-sidebar .sb-space-count")).toMatch(/font-size:\s*0\.85em;\s*color:\s*var\(--repo-head-expanded\)/);
   });
 
   // SUBSECTIONS WITH NOTHING UNDER THEM STAND CLOSE TOGETHER (owner request,

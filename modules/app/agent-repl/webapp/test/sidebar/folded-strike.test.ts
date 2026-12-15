@@ -26,7 +26,7 @@ const repoSection = (folded: boolean, hides: boolean): HTMLElement =>
 
 /** A subsection box whose header holds a label and its member count (space-count.ts). */
 const subsection = (folded: boolean, hides: boolean): HTMLElement =>
-  boxOf("sb-subsection", folded, hides, `<div class="sb-subsection-head"><span class="sb-subsection-label">mine</span><span class="sb-space-count">2</span></div>`);
+  boxOf("sb-subsection", folded, hides, `<div class="sb-subsection-head"><span class="sb-subsection-label">mine</span><span class="sb-space-count">(2)</span></div>`);
 
 /** A workspace row whose name holds a fold indicator beside it. */
 const workspaceRow = (folded: boolean, hides: boolean): HTMLElement =>

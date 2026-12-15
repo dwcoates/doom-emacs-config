@@ -15,6 +15,16 @@ describe("the space headers' count", () => {
     expect([source.includes("drawSpaceCount("), source.includes("drawFoldCount(")]).toEqual([true, false]);
   });
 
+  it.each(["fold-hides.ts", "space-count.ts"])("draws its \"(N)\" through drawHiddenCount in %s", (file) => {
+    const source = sources.find(([f]) => f === file)?.[1] ?? "";
+    expect(source.includes("drawHiddenCount(")).toBe(true);
+  });
+
+  it("builds the \"(N)\" text in hidden-count.ts alone", () => {
+    const own = sources.filter(([f]) => ["fold-hides.ts", "space-count.ts", "space-header.ts", "queue-space.ts", "hidden-count.ts"].includes(f));
+    expect(own.filter(([, text]) => text.includes("`(${")).map(([f]) => f)).toEqual(["hidden-count.ts"]);
+  });
+
   it("names its class in space-count.ts alone", () => {
     expect(sources.filter(([, text]) => text.includes("sb-space-count") || text.includes("SPACE_COUNT_CLASS")).map(([f]) => f)).toEqual(["space-count.ts"]);
   });
