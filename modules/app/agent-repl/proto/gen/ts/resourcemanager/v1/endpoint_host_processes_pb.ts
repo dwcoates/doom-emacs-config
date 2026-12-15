@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file resourcemanager/v1/endpoint_host_processes.proto.
  */
 export const file_resourcemanager_v1_endpoint_host_processes: GenFile = /*@__PURE__*/
-  fileDesc("CjByZXNvdXJjZW1hbmFnZXIvdjEvZW5kcG9pbnRfaG9zdF9wcm9jZXNzZXMucHJvdG8SEnJlc291cmNlbWFuYWdlci52MSIWChRIb3N0UHJvY2Vzc2VzUmVxdWVzdCJWChVIb3N0UHJvY2Vzc2VzUmVzcG9uc2USEgoKZGFlbW9uX3BpZBgBIAEoAxIWCg5lbWFjc19zdGFuZGluZxgCIAEoCBIRCgllbWFjc19waWQYAyABKANCNlo0YWdlbnRyZXBsL3Byb3RvL3Jlc291cmNlbWFuYWdlci92MTtyZXNvdXJjZW1hbmFnZXJ2MWIGcHJvdG8z");
+  fileDesc("CjByZXNvdXJjZW1hbmFnZXIvdjEvZW5kcG9pbnRfaG9zdF9wcm9jZXNzZXMucHJvdG8SEnJlc291cmNlbWFuYWdlci52MSIWChRIb3N0UHJvY2Vzc2VzUmVxdWVzdCKTAQoVSG9zdFByb2Nlc3Nlc1Jlc3BvbnNlEhIKCmRhZW1vbl9waWQYASABKAMSFgoOZW1hY3Nfc3RhbmRpbmcYAiABKAgSEQoJZW1hY3NfcGlkGAMgASgDEjsKDnBhZ2VfcHJvY2Vzc2VzGAQgAygLMiMucmVzb3VyY2VtYW5hZ2VyLnYxLkhvc3RQYWdlUHJvY2VzcyIxCg9Ib3N0UGFnZVByb2Nlc3MSCwoDcGlkGAEgASgNEhEKCXdvcmtzcGFjZRgCIAEoCUI2WjRhZ2VudHJlcGwvcHJvdG8vcmVzb3VyY2VtYW5hZ2VyL3YxO3Jlc291cmNlbWFuYWdlcnYxYgZwcm90bzM");
 
 /**
  * @generated from message resourcemanager.v1.HostProcessesRequest
@@ -54,6 +54,17 @@ export type HostProcessesResponse = Message<"resourcemanager.v1.HostProcessesRes
    * @generated from field: int64 emacs_pid = 3;
    */
   emacsPid: bigint;
+
+  /**
+   * The web content process of every workspace page view Emacs reports
+   * holding (agentrepl.v1.PageWebProcess), one per page: each page is a web
+   * view of its own, so each process holds exactly one page. The web-content
+   * sampler names each process's page from it. Empty while no page view has
+   * reported a process.
+   *
+   * @generated from field: repeated resourcemanager.v1.HostPageProcess page_processes = 4;
+   */
+  pageProcesses: HostPageProcess[];
 };
 
 /**
@@ -62,4 +73,32 @@ export type HostProcessesResponse = Message<"resourcemanager.v1.HostProcessesRes
  */
 export const HostProcessesResponseSchema: GenMessage<HostProcessesResponse> = /*@__PURE__*/
   messageDesc(file_resourcemanager_v1_endpoint_host_processes, 1);
+
+/**
+ * One workspace page view's web content process.
+ *
+ * @generated from message resourcemanager.v1.HostPageProcess
+ */
+export type HostPageProcess = Message<"resourcemanager.v1.HostPageProcess"> & {
+  /**
+   * The process id.
+   *
+   * @generated from field: uint32 pid = 1;
+   */
+  pid: number;
+
+  /**
+   * The id of the workspace whose page the process holds.
+   *
+   * @generated from field: string workspace = 2;
+   */
+  workspace: string;
+};
+
+/**
+ * Describes the message resourcemanager.v1.HostPageProcess.
+ * Use `create(HostPageProcessSchema)` to create a new message.
+ */
+export const HostPageProcessSchema: GenMessage<HostPageProcess> = /*@__PURE__*/
+  messageDesc(file_resourcemanager_v1_endpoint_host_processes, 2);
 

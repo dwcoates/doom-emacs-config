@@ -68,7 +68,13 @@ type HostProcessesResponse struct {
 	// Whether an Emacs's WatchDaemon stream stands on that daemon now.
 	EmacsStanding bool `protobuf:"varint,2,opt,name=emacs_standing,json=emacsStanding,proto3" json:"emacs_standing,omitempty"`
 	// That Emacs's process id. Meaningful only while emacs_standing.
-	EmacsPid      int64 `protobuf:"varint,3,opt,name=emacs_pid,json=emacsPid,proto3" json:"emacs_pid,omitempty"`
+	EmacsPid int64 `protobuf:"varint,3,opt,name=emacs_pid,json=emacsPid,proto3" json:"emacs_pid,omitempty"`
+	// The web content process of every workspace page view Emacs reports
+	// holding (agentrepl.v1.PageWebProcess), one per page: each page is a web
+	// view of its own, so each process holds exactly one page. The web-content
+	// sampler names each process's page from it. Empty while no page view has
+	// reported a process.
+	PageProcesses []*HostPageProcess `protobuf:"bytes,4,rep,name=page_processes,json=pageProcesses,proto3" json:"page_processes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -124,17 +130,83 @@ func (x *HostProcessesResponse) GetEmacsPid() int64 {
 	return 0
 }
 
+func (x *HostProcessesResponse) GetPageProcesses() []*HostPageProcess {
+	if x != nil {
+		return x.PageProcesses
+	}
+	return nil
+}
+
+// One workspace page view's web content process.
+type HostPageProcess struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The process id.
+	Pid uint32 `protobuf:"varint,1,opt,name=pid,proto3" json:"pid,omitempty"`
+	// The id of the workspace whose page the process holds.
+	Workspace     string `protobuf:"bytes,2,opt,name=workspace,proto3" json:"workspace,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HostPageProcess) Reset() {
+	*x = HostPageProcess{}
+	mi := &file_resourcemanager_v1_endpoint_host_processes_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HostPageProcess) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HostPageProcess) ProtoMessage() {}
+
+func (x *HostPageProcess) ProtoReflect() protoreflect.Message {
+	mi := &file_resourcemanager_v1_endpoint_host_processes_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HostPageProcess.ProtoReflect.Descriptor instead.
+func (*HostPageProcess) Descriptor() ([]byte, []int) {
+	return file_resourcemanager_v1_endpoint_host_processes_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *HostPageProcess) GetPid() uint32 {
+	if x != nil {
+		return x.Pid
+	}
+	return 0
+}
+
+func (x *HostPageProcess) GetWorkspace() string {
+	if x != nil {
+		return x.Workspace
+	}
+	return ""
+}
+
 var File_resourcemanager_v1_endpoint_host_processes_proto protoreflect.FileDescriptor
 
 const file_resourcemanager_v1_endpoint_host_processes_proto_rawDesc = "" +
 	"\n" +
 	"0resourcemanager/v1/endpoint_host_processes.proto\x12\x12resourcemanager.v1\"\x16\n" +
-	"\x14HostProcessesRequest\"z\n" +
+	"\x14HostProcessesRequest\"\xc6\x01\n" +
 	"\x15HostProcessesResponse\x12\x1d\n" +
 	"\n" +
 	"daemon_pid\x18\x01 \x01(\x03R\tdaemonPid\x12%\n" +
 	"\x0eemacs_standing\x18\x02 \x01(\bR\remacsStanding\x12\x1b\n" +
-	"\temacs_pid\x18\x03 \x01(\x03R\bemacsPidB6Z4agentrepl/proto/resourcemanager/v1;resourcemanagerv1b\x06proto3"
+	"\temacs_pid\x18\x03 \x01(\x03R\bemacsPid\x12J\n" +
+	"\x0epage_processes\x18\x04 \x03(\v2#.resourcemanager.v1.HostPageProcessR\rpageProcesses\"A\n" +
+	"\x0fHostPageProcess\x12\x10\n" +
+	"\x03pid\x18\x01 \x01(\rR\x03pid\x12\x1c\n" +
+	"\tworkspace\x18\x02 \x01(\tR\tworkspaceB6Z4agentrepl/proto/resourcemanager/v1;resourcemanagerv1b\x06proto3"
 
 var (
 	file_resourcemanager_v1_endpoint_host_processes_proto_rawDescOnce sync.Once
@@ -148,17 +220,19 @@ func file_resourcemanager_v1_endpoint_host_processes_proto_rawDescGZIP() []byte 
 	return file_resourcemanager_v1_endpoint_host_processes_proto_rawDescData
 }
 
-var file_resourcemanager_v1_endpoint_host_processes_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_resourcemanager_v1_endpoint_host_processes_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_resourcemanager_v1_endpoint_host_processes_proto_goTypes = []any{
 	(*HostProcessesRequest)(nil),  // 0: resourcemanager.v1.HostProcessesRequest
 	(*HostProcessesResponse)(nil), // 1: resourcemanager.v1.HostProcessesResponse
+	(*HostPageProcess)(nil),       // 2: resourcemanager.v1.HostPageProcess
 }
 var file_resourcemanager_v1_endpoint_host_processes_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	2, // 0: resourcemanager.v1.HostProcessesResponse.page_processes:type_name -> resourcemanager.v1.HostPageProcess
+	1, // [1:1] is the sub-list for method output_type
+	1, // [1:1] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_resourcemanager_v1_endpoint_host_processes_proto_init() }
@@ -172,7 +246,7 @@ func file_resourcemanager_v1_endpoint_host_processes_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_resourcemanager_v1_endpoint_host_processes_proto_rawDesc), len(file_resourcemanager_v1_endpoint_host_processes_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

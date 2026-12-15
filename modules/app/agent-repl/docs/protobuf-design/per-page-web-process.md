@@ -92,3 +92,19 @@ CONSEQUENCES:
   oneof (`press`, `blur`, `dismiss_key`).
 - No page subscribed for the workspace is a domain answer (`no_page`), not an
   error: a held-back cold-gated page draws no panel.
+
+### 4. The page processes on the Resource Manager's host answer
+
+WHAT: `resourcemanager.v1.HostProcessesResponse` gains
+`repeated HostPageProcess page_processes` (pid, workspace id).
+
+WHY: the web-content sampler runs in the Resource Manager, which does not hold
+the page-state reports; the daemon's host answer is already read once per
+sample and already carries the processes only the daemon knows (its own pid,
+its Emacs), so the page processes join it and every footprint record names
+its page.
+
+CONSEQUENCES:
+- The workspace is a bare id string because `resourcemanager.v1` imports no
+  core package (proto/AGENTS.md); `GroupFootprint.workspace` already spells it
+  the same way.
