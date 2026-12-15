@@ -40,6 +40,51 @@ message SelectWorkspaceRequest {
   // the narrowing in the select's own write, so the roster numbers the keys
   // from the same decision that made the workspace current.
   optional NarrowKeysToSelection narrow_keys = 5;
+  // A SELECTION THE EDITOR COULD NOT SHOW, TAKEN BACK. The daemon owns the
+  // selection and the editor carries it out; when the editor cannot show the
+  // workspace the roster selected, it selects the workspace it still shows
+  // (`workspace`) with this set, naming the one it could not show. The select
+  // then applies ONLY while `unshown` is still the current workspace, read
+  // under the selection lock, so a rollback never undoes a switch made after
+  // the one that failed. It never stamps the last-selected instant: a rollback
+  // is not a choice. Unset, the select is an ordinary one. A daemon that
+  // predates the field ignores it and selects `workspace` unconditionally,
+  // which still leaves the selection on the workspace the editor shows.
+  optional SelectionRollback rollback = 6;
+}
+
+// THE WORKSPACE A ROLLBACK TAKES THE SELECTION OFF, and why the editor could
+// not show it. The daemon records the rollback once, with both workspaces and
+// the cause, so the log says which selection the editor refused and where the
+// selection went back to.
+message SelectionRollback {
+  // The workspace the roster selected and the editor could not show. The
+  // rollback applies only while it is still current.
+  workspace.v1.WorkspaceRef unshown = 1;
+  // Why the editor could not show it.
+  SelectionRollbackCause cause = 2;
+}
+
+// WHY THE EDITOR COULD NOT SHOW A SELECTED WORKSPACE. The set arm is the
+// cause; set with no arm assigned is a cause this revision does not name.
+message SelectionRollbackCause {
+  oneof cause {
+    // The editor holds a tab for the workspace but no perspective behind it:
+    // an invariant the editor guarantees was violated, and its own log
+    // carries the violation at ERROR.
+    SelectionRollbackNoPerspective no_perspective = 1;
+    // The editor's switch to the workspace's perspective signalled.
+    SelectionRollbackSwitchFailed switch_failed = 2;
+  }
+}
+
+// The editor holds a tab for the workspace and no perspective behind it.
+message SelectionRollbackNoPerspective {}
+
+// The editor's perspective switch signalled while showing the workspace.
+message SelectionRollbackSwitchFailed {
+  // The editor's error, printed as the editor reports it, for the record.
+  string error = 1;
 }
 
 // THE ARM IS THE OUTCOME.

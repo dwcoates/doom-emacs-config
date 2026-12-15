@@ -21,7 +21,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_select_workspace.proto.
  */
 export const file_agentrepl_v1_endpoint_select_workspace: GenFile = /*@__PURE__*/
-  fileDesc("CixhZ2VudHJlcGwvdjEvZW5kcG9pbnRfc2VsZWN0X3dvcmtzcGFjZS5wcm90bxIMYWdlbnRyZXBsLnYxIqcCChZTZWxlY3RXb3Jrc3BhY2VSZXF1ZXN0Ei0KCXdvcmtzcGFjZRgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSKAoGcmV2ZWFsGAIgASgLMhMuZnJvbnRlbmQudjEuRmVlZElkSACIAQESHgoWa2VlcF9zZWxlY3Rpb25faGlzdG9yeRgDIAEoCBIhChRzd2l0Y2hfc3RhcnRlZF9hdF9tcxgEIAEoA0gBiAEBEj0KC25hcnJvd19rZXlzGAUgASgLMiMuYWdlbnRyZXBsLnYxLk5hcnJvd0tleXNUb1NlbGVjdGlvbkgCiAEBQgkKB19yZXZlYWxCFwoVX3N3aXRjaF9zdGFydGVkX2F0X21zQg4KDF9uYXJyb3dfa2V5cyKRAQoXU2VsZWN0V29ya3NwYWNlUmVzcG9uc2USNwoHc3VjY2VzcxgBIAEoCzIkLmFnZW50cmVwbC52MS5TZWxlY3RXb3Jrc3BhY2VTdWNjZXNzSAASMwoFZXJyb3IYAiABKAsyIi5hZ2VudHJlcGwudjEuU2VsZWN0V29ya3NwYWNlRXJyb3JIAEIICgZyZXN1bHQiMQoWU2VsZWN0V29ya3NwYWNlU3VjY2VzcxIXCg9yb3N0ZXJfcmV2aXNpb24YASABKAQilwMKFFNlbGVjdFdvcmtzcGFjZUVycm9yEkoKEXVua25vd25fd29ya3NwYWNlGAEgASgLMi0uYWdlbnRyZXBsLnYxLlNlbGVjdFdvcmtzcGFjZVVua25vd25Xb3Jrc3BhY2VIABJTChZ3b3Jrc3BhY2VfcmVmX21pc21hdGNoGAIgASgLMjEuYWdlbnRyZXBsLnYxLlNlbGVjdFdvcmtzcGFjZVdvcmtzcGFjZVJlZk1pc21hdGNoSAASSgoRdHJhbnNmZXJyaW5nX2F3YXkYAyABKAsyLS5hZ2VudHJlcGwudjEuU2VsZWN0V29ya3NwYWNlVHJhbnNmZXJyaW5nQXdheUgAEkUKD25vdF95ZXRfYWRvcHRlZBgEIAEoCzIqLmFnZW50cmVwbC52MS5TZWxlY3RXb3Jrc3BhY2VOb3RZZXRBZG9wdGVkSAASQgoNc3RhbmRpbmdfZG93bhgFIAEoCzIpLmFnZW50cmVwbC52MS5TZWxlY3RXb3Jrc3BhY2VTdGFuZGluZ0Rvd25IAEIHCgVjYXVzZSIhCh9TZWxlY3RXb3Jrc3BhY2VVbmtub3duV29ya3NwYWNlIjsKI1NlbGVjdFdvcmtzcGFjZVdvcmtzcGFjZVJlZk1pc21hdGNoEhQKDHJlZ2lzdHJ5X2RpchgBIAEoCSIyCh9TZWxlY3RXb3Jrc3BhY2VUcmFuc2ZlcnJpbmdBd2F5Eg8KB2FkZHJlc3MYASABKAkiQAocU2VsZWN0V29ya3NwYWNlTm90WWV0QWRvcHRlZBIUCgdhZGRyZXNzGAEgASgJSACIAQFCCgoIX2FkZHJlc3MiHQobU2VsZWN0V29ya3NwYWNlU3RhbmRpbmdEb3duQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_agentrepl_v1_keys_narrowing, file_frontend_v1_feed, file_workspace_v1_workspace]);
+  fileDesc("CixhZ2VudHJlcGwvdjEvZW5kcG9pbnRfc2VsZWN0X3dvcmtzcGFjZS5wcm90bxIMYWdlbnRyZXBsLnYxIuwCChZTZWxlY3RXb3Jrc3BhY2VSZXF1ZXN0Ei0KCXdvcmtzcGFjZRgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSKAoGcmV2ZWFsGAIgASgLMhMuZnJvbnRlbmQudjEuRmVlZElkSACIAQESHgoWa2VlcF9zZWxlY3Rpb25faGlzdG9yeRgDIAEoCBIhChRzd2l0Y2hfc3RhcnRlZF9hdF9tcxgEIAEoA0gBiAEBEj0KC25hcnJvd19rZXlzGAUgASgLMiMuYWdlbnRyZXBsLnYxLk5hcnJvd0tleXNUb1NlbGVjdGlvbkgCiAEBEjYKCHJvbGxiYWNrGAYgASgLMh8uYWdlbnRyZXBsLnYxLlNlbGVjdGlvblJvbGxiYWNrSAOIAQFCCQoHX3JldmVhbEIXChVfc3dpdGNoX3N0YXJ0ZWRfYXRfbXNCDgoMX25hcnJvd19rZXlzQgsKCV9yb2xsYmFjayJ1ChFTZWxlY3Rpb25Sb2xsYmFjaxIrCgd1bnNob3duGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIzCgVjYXVzZRgCIAEoCzIkLmFnZW50cmVwbC52MS5TZWxlY3Rpb25Sb2xsYmFja0NhdXNlIq8BChZTZWxlY3Rpb25Sb2xsYmFja0NhdXNlEkYKDm5vX3BlcnNwZWN0aXZlGAEgASgLMiwuYWdlbnRyZXBsLnYxLlNlbGVjdGlvblJvbGxiYWNrTm9QZXJzcGVjdGl2ZUgAEkQKDXN3aXRjaF9mYWlsZWQYAiABKAsyKy5hZ2VudHJlcGwudjEuU2VsZWN0aW9uUm9sbGJhY2tTd2l0Y2hGYWlsZWRIAEIHCgVjYXVzZSIgCh5TZWxlY3Rpb25Sb2xsYmFja05vUGVyc3BlY3RpdmUiLgodU2VsZWN0aW9uUm9sbGJhY2tTd2l0Y2hGYWlsZWQSDQoFZXJyb3IYASABKAkikQEKF1NlbGVjdFdvcmtzcGFjZVJlc3BvbnNlEjcKB3N1Y2Nlc3MYASABKAsyJC5hZ2VudHJlcGwudjEuU2VsZWN0V29ya3NwYWNlU3VjY2Vzc0gAEjMKBWVycm9yGAIgASgLMiIuYWdlbnRyZXBsLnYxLlNlbGVjdFdvcmtzcGFjZUVycm9ySABCCAoGcmVzdWx0IjEKFlNlbGVjdFdvcmtzcGFjZVN1Y2Nlc3MSFwoPcm9zdGVyX3JldmlzaW9uGAEgASgEIpcDChRTZWxlY3RXb3Jrc3BhY2VFcnJvchJKChF1bmtub3duX3dvcmtzcGFjZRgBIAEoCzItLmFnZW50cmVwbC52MS5TZWxlY3RXb3Jrc3BhY2VVbmtub3duV29ya3NwYWNlSAASUwoWd29ya3NwYWNlX3JlZl9taXNtYXRjaBgCIAEoCzIxLmFnZW50cmVwbC52MS5TZWxlY3RXb3Jrc3BhY2VXb3Jrc3BhY2VSZWZNaXNtYXRjaEgAEkoKEXRyYW5zZmVycmluZ19hd2F5GAMgASgLMi0uYWdlbnRyZXBsLnYxLlNlbGVjdFdvcmtzcGFjZVRyYW5zZmVycmluZ0F3YXlIABJFCg9ub3RfeWV0X2Fkb3B0ZWQYBCABKAsyKi5hZ2VudHJlcGwudjEuU2VsZWN0V29ya3NwYWNlTm90WWV0QWRvcHRlZEgAEkIKDXN0YW5kaW5nX2Rvd24YBSABKAsyKS5hZ2VudHJlcGwudjEuU2VsZWN0V29ya3NwYWNlU3RhbmRpbmdEb3duSABCBwoFY2F1c2UiIQofU2VsZWN0V29ya3NwYWNlVW5rbm93bldvcmtzcGFjZSI7CiNTZWxlY3RXb3Jrc3BhY2VXb3Jrc3BhY2VSZWZNaXNtYXRjaBIUCgxyZWdpc3RyeV9kaXIYASABKAkiMgofU2VsZWN0V29ya3NwYWNlVHJhbnNmZXJyaW5nQXdheRIPCgdhZGRyZXNzGAEgASgJIkAKHFNlbGVjdFdvcmtzcGFjZU5vdFlldEFkb3B0ZWQSFAoHYWRkcmVzcxgBIAEoCUgAiAEBQgoKCF9hZGRyZXNzIh0KG1NlbGVjdFdvcmtzcGFjZVN0YW5kaW5nRG93bkIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_agentrepl_v1_keys_narrowing, file_frontend_v1_feed, file_workspace_v1_workspace]);
 
 /**
  * @generated from message agentrepl.v1.SelectWorkspaceRequest
@@ -76,6 +76,22 @@ export type SelectWorkspaceRequest = Message<"agentrepl.v1.SelectWorkspaceReques
    * @generated from field: optional agentrepl.v1.NarrowKeysToSelection narrow_keys = 5;
    */
   narrowKeys?: NarrowKeysToSelection | undefined;
+
+  /**
+   * A SELECTION THE EDITOR COULD NOT SHOW, TAKEN BACK. The daemon owns the
+   * selection and the editor carries it out; when the editor cannot show the
+   * workspace the roster selected, it selects the workspace it still shows
+   * (`workspace`) with this set, naming the one it could not show. The select
+   * then applies ONLY while `unshown` is still the current workspace, read
+   * under the selection lock, so a rollback never undoes a switch made after
+   * the one that failed. It never stamps the last-selected instant: a rollback
+   * is not a choice. Unset, the select is an ordinary one. A daemon that
+   * predates the field ignores it and selects `workspace` unconditionally,
+   * which still leaves the selection on the workspace the editor shows.
+   *
+   * @generated from field: optional agentrepl.v1.SelectionRollback rollback = 6;
+   */
+  rollback?: SelectionRollback | undefined;
 };
 
 /**
@@ -84,6 +100,112 @@ export type SelectWorkspaceRequest = Message<"agentrepl.v1.SelectWorkspaceReques
  */
 export const SelectWorkspaceRequestSchema: GenMessage<SelectWorkspaceRequest> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_select_workspace, 0);
+
+/**
+ * THE WORKSPACE A ROLLBACK TAKES THE SELECTION OFF, and why the editor could
+ * not show it. The daemon records the rollback once, with both workspaces and
+ * the cause, so the log says which selection the editor refused and where the
+ * selection went back to.
+ *
+ * @generated from message agentrepl.v1.SelectionRollback
+ */
+export type SelectionRollback = Message<"agentrepl.v1.SelectionRollback"> & {
+  /**
+   * The workspace the roster selected and the editor could not show. The
+   * rollback applies only while it is still current.
+   *
+   * @generated from field: workspace.v1.WorkspaceRef unshown = 1;
+   */
+  unshown?: WorkspaceRef | undefined;
+
+  /**
+   * Why the editor could not show it.
+   *
+   * @generated from field: agentrepl.v1.SelectionRollbackCause cause = 2;
+   */
+  cause?: SelectionRollbackCause | undefined;
+};
+
+/**
+ * Describes the message agentrepl.v1.SelectionRollback.
+ * Use `create(SelectionRollbackSchema)` to create a new message.
+ */
+export const SelectionRollbackSchema: GenMessage<SelectionRollback> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 1);
+
+/**
+ * WHY THE EDITOR COULD NOT SHOW A SELECTED WORKSPACE. The set arm is the
+ * cause; set with no arm assigned is a cause this revision does not name.
+ *
+ * @generated from message agentrepl.v1.SelectionRollbackCause
+ */
+export type SelectionRollbackCause = Message<"agentrepl.v1.SelectionRollbackCause"> & {
+  /**
+   * @generated from oneof agentrepl.v1.SelectionRollbackCause.cause
+   */
+  cause: {
+    /**
+     * The editor holds a tab for the workspace but no perspective behind it:
+     * an invariant the editor guarantees was violated, and its own log
+     * carries the violation at ERROR.
+     *
+     * @generated from field: agentrepl.v1.SelectionRollbackNoPerspective no_perspective = 1;
+     */
+    value: SelectionRollbackNoPerspective;
+    case: "noPerspective";
+  } | {
+    /**
+     * The editor's switch to the workspace's perspective signalled.
+     *
+     * @generated from field: agentrepl.v1.SelectionRollbackSwitchFailed switch_failed = 2;
+     */
+    value: SelectionRollbackSwitchFailed;
+    case: "switchFailed";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message agentrepl.v1.SelectionRollbackCause.
+ * Use `create(SelectionRollbackCauseSchema)` to create a new message.
+ */
+export const SelectionRollbackCauseSchema: GenMessage<SelectionRollbackCause> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 2);
+
+/**
+ * The editor holds a tab for the workspace and no perspective behind it.
+ *
+ * @generated from message agentrepl.v1.SelectionRollbackNoPerspective
+ */
+export type SelectionRollbackNoPerspective = Message<"agentrepl.v1.SelectionRollbackNoPerspective"> & {
+};
+
+/**
+ * Describes the message agentrepl.v1.SelectionRollbackNoPerspective.
+ * Use `create(SelectionRollbackNoPerspectiveSchema)` to create a new message.
+ */
+export const SelectionRollbackNoPerspectiveSchema: GenMessage<SelectionRollbackNoPerspective> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 3);
+
+/**
+ * The editor's perspective switch signalled while showing the workspace.
+ *
+ * @generated from message agentrepl.v1.SelectionRollbackSwitchFailed
+ */
+export type SelectionRollbackSwitchFailed = Message<"agentrepl.v1.SelectionRollbackSwitchFailed"> & {
+  /**
+   * The editor's error, printed as the editor reports it, for the record.
+   *
+   * @generated from field: string error = 1;
+   */
+  error: string;
+};
+
+/**
+ * Describes the message agentrepl.v1.SelectionRollbackSwitchFailed.
+ * Use `create(SelectionRollbackSwitchFailedSchema)` to create a new message.
+ */
+export const SelectionRollbackSwitchFailedSchema: GenMessage<SelectionRollbackSwitchFailed> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 4);
 
 /**
  * THE ARM IS THE OUTCOME.
@@ -114,7 +236,7 @@ export type SelectWorkspaceResponse = Message<"agentrepl.v1.SelectWorkspaceRespo
  * Use `create(SelectWorkspaceResponseSchema)` to create a new message.
  */
 export const SelectWorkspaceResponseSchema: GenMessage<SelectWorkspaceResponse> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 1);
+  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 5);
 
 /**
  * Selected; the roster stream carries the new `current`.
@@ -140,7 +262,7 @@ export type SelectWorkspaceSuccess = Message<"agentrepl.v1.SelectWorkspaceSucces
  * Use `create(SelectWorkspaceSuccessSchema)` to create a new message.
  */
 export const SelectWorkspaceSuccessSchema: GenMessage<SelectWorkspaceSuccess> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 2);
+  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 6);
 
 /**
  * Arms derived from the daemon's refusal sites (landing 4, 2026-08-29).
@@ -203,7 +325,7 @@ export type SelectWorkspaceError = Message<"agentrepl.v1.SelectWorkspaceError"> 
  * Use `create(SelectWorkspaceErrorSchema)` to create a new message.
  */
 export const SelectWorkspaceErrorSchema: GenMessage<SelectWorkspaceError> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 3);
+  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 7);
 
 /**
  * @generated from message agentrepl.v1.SelectWorkspaceUnknownWorkspace
@@ -216,7 +338,7 @@ export type SelectWorkspaceUnknownWorkspace = Message<"agentrepl.v1.SelectWorksp
  * Use `create(SelectWorkspaceUnknownWorkspaceSchema)` to create a new message.
  */
 export const SelectWorkspaceUnknownWorkspaceSchema: GenMessage<SelectWorkspaceUnknownWorkspace> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 4);
+  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 8);
 
 /**
  * @generated from message agentrepl.v1.SelectWorkspaceWorkspaceRefMismatch
@@ -235,7 +357,7 @@ export type SelectWorkspaceWorkspaceRefMismatch = Message<"agentrepl.v1.SelectWo
  * Use `create(SelectWorkspaceWorkspaceRefMismatchSchema)` to create a new message.
  */
 export const SelectWorkspaceWorkspaceRefMismatchSchema: GenMessage<SelectWorkspaceWorkspaceRefMismatch> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 5);
+  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 9);
 
 /**
  * @generated from message agentrepl.v1.SelectWorkspaceTransferringAway
@@ -254,7 +376,7 @@ export type SelectWorkspaceTransferringAway = Message<"agentrepl.v1.SelectWorksp
  * Use `create(SelectWorkspaceTransferringAwaySchema)` to create a new message.
  */
 export const SelectWorkspaceTransferringAwaySchema: GenMessage<SelectWorkspaceTransferringAway> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 6);
+  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 10);
 
 /**
  * @generated from message agentrepl.v1.SelectWorkspaceNotYetAdopted
@@ -278,7 +400,7 @@ export type SelectWorkspaceNotYetAdopted = Message<"agentrepl.v1.SelectWorkspace
  * Use `create(SelectWorkspaceNotYetAdoptedSchema)` to create a new message.
  */
 export const SelectWorkspaceNotYetAdoptedSchema: GenMessage<SelectWorkspaceNotYetAdopted> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 7);
+  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 11);
 
 /**
  * The answer of a daemon that is leaving: the selection stands in the state
@@ -297,5 +419,5 @@ export type SelectWorkspaceStandingDown = Message<"agentrepl.v1.SelectWorkspaceS
  * Use `create(SelectWorkspaceStandingDownSchema)` to create a new message.
  */
 export const SelectWorkspaceStandingDownSchema: GenMessage<SelectWorkspaceStandingDown> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 8);
+  messageDesc(file_agentrepl_v1_endpoint_select_workspace, 12);
 

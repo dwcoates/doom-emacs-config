@@ -55,7 +55,18 @@ type SelectWorkspaceRequest struct {
 	// Unset, the select narrows by the selection's one rule. The daemon records
 	// the narrowing in the select's own write, so the roster numbers the keys
 	// from the same decision that made the workspace current.
-	NarrowKeys    *NarrowKeysToSelection `protobuf:"bytes,5,opt,name=narrow_keys,json=narrowKeys,proto3,oneof" json:"narrow_keys,omitempty"`
+	NarrowKeys *NarrowKeysToSelection `protobuf:"bytes,5,opt,name=narrow_keys,json=narrowKeys,proto3,oneof" json:"narrow_keys,omitempty"`
+	// A SELECTION THE EDITOR COULD NOT SHOW, TAKEN BACK. The daemon owns the
+	// selection and the editor carries it out; when the editor cannot show the
+	// workspace the roster selected, it selects the workspace it still shows
+	// (`workspace`) with this set, naming the one it could not show. The select
+	// then applies ONLY while `unshown` is still the current workspace, read
+	// under the selection lock, so a rollback never undoes a switch made after
+	// the one that failed. It never stamps the last-selected instant: a rollback
+	// is not a choice. Unset, the select is an ordinary one. A daemon that
+	// predates the field ignores it and selects `workspace` unconditionally,
+	// which still leaves the selection on the workspace the editor shows.
+	Rollback      *SelectionRollback `protobuf:"bytes,6,opt,name=rollback,proto3,oneof" json:"rollback,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -125,6 +136,243 @@ func (x *SelectWorkspaceRequest) GetNarrowKeys() *NarrowKeysToSelection {
 	return nil
 }
 
+func (x *SelectWorkspaceRequest) GetRollback() *SelectionRollback {
+	if x != nil {
+		return x.Rollback
+	}
+	return nil
+}
+
+// THE WORKSPACE A ROLLBACK TAKES THE SELECTION OFF, and why the editor could
+// not show it. The daemon records the rollback once, with both workspaces and
+// the cause, so the log says which selection the editor refused and where the
+// selection went back to.
+type SelectionRollback struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The workspace the roster selected and the editor could not show. The
+	// rollback applies only while it is still current.
+	Unshown *v1.WorkspaceRef `protobuf:"bytes,1,opt,name=unshown,proto3" json:"unshown,omitempty"`
+	// Why the editor could not show it.
+	Cause         *SelectionRollbackCause `protobuf:"bytes,2,opt,name=cause,proto3" json:"cause,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SelectionRollback) Reset() {
+	*x = SelectionRollback{}
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SelectionRollback) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SelectionRollback) ProtoMessage() {}
+
+func (x *SelectionRollback) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SelectionRollback.ProtoReflect.Descriptor instead.
+func (*SelectionRollback) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *SelectionRollback) GetUnshown() *v1.WorkspaceRef {
+	if x != nil {
+		return x.Unshown
+	}
+	return nil
+}
+
+func (x *SelectionRollback) GetCause() *SelectionRollbackCause {
+	if x != nil {
+		return x.Cause
+	}
+	return nil
+}
+
+// WHY THE EDITOR COULD NOT SHOW A SELECTED WORKSPACE. The set arm is the
+// cause; set with no arm assigned is a cause this revision does not name.
+type SelectionRollbackCause struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Cause:
+	//
+	//	*SelectionRollbackCause_NoPerspective
+	//	*SelectionRollbackCause_SwitchFailed
+	Cause         isSelectionRollbackCause_Cause `protobuf_oneof:"cause"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SelectionRollbackCause) Reset() {
+	*x = SelectionRollbackCause{}
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SelectionRollbackCause) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SelectionRollbackCause) ProtoMessage() {}
+
+func (x *SelectionRollbackCause) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SelectionRollbackCause.ProtoReflect.Descriptor instead.
+func (*SelectionRollbackCause) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *SelectionRollbackCause) GetCause() isSelectionRollbackCause_Cause {
+	if x != nil {
+		return x.Cause
+	}
+	return nil
+}
+
+func (x *SelectionRollbackCause) GetNoPerspective() *SelectionRollbackNoPerspective {
+	if x != nil {
+		if x, ok := x.Cause.(*SelectionRollbackCause_NoPerspective); ok {
+			return x.NoPerspective
+		}
+	}
+	return nil
+}
+
+func (x *SelectionRollbackCause) GetSwitchFailed() *SelectionRollbackSwitchFailed {
+	if x != nil {
+		if x, ok := x.Cause.(*SelectionRollbackCause_SwitchFailed); ok {
+			return x.SwitchFailed
+		}
+	}
+	return nil
+}
+
+type isSelectionRollbackCause_Cause interface {
+	isSelectionRollbackCause_Cause()
+}
+
+type SelectionRollbackCause_NoPerspective struct {
+	// The editor holds a tab for the workspace but no perspective behind it:
+	// an invariant the editor guarantees was violated, and its own log
+	// carries the violation at ERROR.
+	NoPerspective *SelectionRollbackNoPerspective `protobuf:"bytes,1,opt,name=no_perspective,json=noPerspective,proto3,oneof"`
+}
+
+type SelectionRollbackCause_SwitchFailed struct {
+	// The editor's switch to the workspace's perspective signalled.
+	SwitchFailed *SelectionRollbackSwitchFailed `protobuf:"bytes,2,opt,name=switch_failed,json=switchFailed,proto3,oneof"`
+}
+
+func (*SelectionRollbackCause_NoPerspective) isSelectionRollbackCause_Cause() {}
+
+func (*SelectionRollbackCause_SwitchFailed) isSelectionRollbackCause_Cause() {}
+
+// The editor holds a tab for the workspace and no perspective behind it.
+type SelectionRollbackNoPerspective struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SelectionRollbackNoPerspective) Reset() {
+	*x = SelectionRollbackNoPerspective{}
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SelectionRollbackNoPerspective) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SelectionRollbackNoPerspective) ProtoMessage() {}
+
+func (x *SelectionRollbackNoPerspective) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SelectionRollbackNoPerspective.ProtoReflect.Descriptor instead.
+func (*SelectionRollbackNoPerspective) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{3}
+}
+
+// The editor's perspective switch signalled while showing the workspace.
+type SelectionRollbackSwitchFailed struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The editor's error, printed as the editor reports it, for the record.
+	Error         string `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SelectionRollbackSwitchFailed) Reset() {
+	*x = SelectionRollbackSwitchFailed{}
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SelectionRollbackSwitchFailed) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SelectionRollbackSwitchFailed) ProtoMessage() {}
+
+func (x *SelectionRollbackSwitchFailed) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SelectionRollbackSwitchFailed.ProtoReflect.Descriptor instead.
+func (*SelectionRollbackSwitchFailed) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *SelectionRollbackSwitchFailed) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 // THE ARM IS THE OUTCOME.
 type SelectWorkspaceResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -139,7 +387,7 @@ type SelectWorkspaceResponse struct {
 
 func (x *SelectWorkspaceResponse) Reset() {
 	*x = SelectWorkspaceResponse{}
-	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[1]
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -151,7 +399,7 @@ func (x *SelectWorkspaceResponse) String() string {
 func (*SelectWorkspaceResponse) ProtoMessage() {}
 
 func (x *SelectWorkspaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[1]
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -164,7 +412,7 @@ func (x *SelectWorkspaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectWorkspaceResponse.ProtoReflect.Descriptor instead.
 func (*SelectWorkspaceResponse) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{1}
+	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SelectWorkspaceResponse) GetResult() isSelectWorkspaceResponse_Result {
@@ -224,7 +472,7 @@ type SelectWorkspaceSuccess struct {
 
 func (x *SelectWorkspaceSuccess) Reset() {
 	*x = SelectWorkspaceSuccess{}
-	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[2]
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -236,7 +484,7 @@ func (x *SelectWorkspaceSuccess) String() string {
 func (*SelectWorkspaceSuccess) ProtoMessage() {}
 
 func (x *SelectWorkspaceSuccess) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[2]
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -249,7 +497,7 @@ func (x *SelectWorkspaceSuccess) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectWorkspaceSuccess.ProtoReflect.Descriptor instead.
 func (*SelectWorkspaceSuccess) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{2}
+	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *SelectWorkspaceSuccess) GetRosterRevision() uint64 {
@@ -277,7 +525,7 @@ type SelectWorkspaceError struct {
 
 func (x *SelectWorkspaceError) Reset() {
 	*x = SelectWorkspaceError{}
-	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[3]
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -289,7 +537,7 @@ func (x *SelectWorkspaceError) String() string {
 func (*SelectWorkspaceError) ProtoMessage() {}
 
 func (x *SelectWorkspaceError) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[3]
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -302,7 +550,7 @@ func (x *SelectWorkspaceError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectWorkspaceError.ProtoReflect.Descriptor instead.
 func (*SelectWorkspaceError) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{3}
+	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SelectWorkspaceError) GetCause() isSelectWorkspaceError_Cause {
@@ -407,7 +655,7 @@ type SelectWorkspaceUnknownWorkspace struct {
 
 func (x *SelectWorkspaceUnknownWorkspace) Reset() {
 	*x = SelectWorkspaceUnknownWorkspace{}
-	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[4]
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -419,7 +667,7 @@ func (x *SelectWorkspaceUnknownWorkspace) String() string {
 func (*SelectWorkspaceUnknownWorkspace) ProtoMessage() {}
 
 func (x *SelectWorkspaceUnknownWorkspace) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[4]
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -432,7 +680,7 @@ func (x *SelectWorkspaceUnknownWorkspace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectWorkspaceUnknownWorkspace.ProtoReflect.Descriptor instead.
 func (*SelectWorkspaceUnknownWorkspace) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{4}
+	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{8}
 }
 
 type SelectWorkspaceWorkspaceRefMismatch struct {
@@ -445,7 +693,7 @@ type SelectWorkspaceWorkspaceRefMismatch struct {
 
 func (x *SelectWorkspaceWorkspaceRefMismatch) Reset() {
 	*x = SelectWorkspaceWorkspaceRefMismatch{}
-	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -457,7 +705,7 @@ func (x *SelectWorkspaceWorkspaceRefMismatch) String() string {
 func (*SelectWorkspaceWorkspaceRefMismatch) ProtoMessage() {}
 
 func (x *SelectWorkspaceWorkspaceRefMismatch) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -470,7 +718,7 @@ func (x *SelectWorkspaceWorkspaceRefMismatch) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use SelectWorkspaceWorkspaceRefMismatch.ProtoReflect.Descriptor instead.
 func (*SelectWorkspaceWorkspaceRefMismatch) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{5}
+	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SelectWorkspaceWorkspaceRefMismatch) GetRegistryDir() string {
@@ -490,7 +738,7 @@ type SelectWorkspaceTransferringAway struct {
 
 func (x *SelectWorkspaceTransferringAway) Reset() {
 	*x = SelectWorkspaceTransferringAway{}
-	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -502,7 +750,7 @@ func (x *SelectWorkspaceTransferringAway) String() string {
 func (*SelectWorkspaceTransferringAway) ProtoMessage() {}
 
 func (x *SelectWorkspaceTransferringAway) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -515,7 +763,7 @@ func (x *SelectWorkspaceTransferringAway) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectWorkspaceTransferringAway.ProtoReflect.Descriptor instead.
 func (*SelectWorkspaceTransferringAway) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{6}
+	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SelectWorkspaceTransferringAway) GetAddress() string {
@@ -540,7 +788,7 @@ type SelectWorkspaceNotYetAdopted struct {
 
 func (x *SelectWorkspaceNotYetAdopted) Reset() {
 	*x = SelectWorkspaceNotYetAdopted{}
-	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -552,7 +800,7 @@ func (x *SelectWorkspaceNotYetAdopted) String() string {
 func (*SelectWorkspaceNotYetAdopted) ProtoMessage() {}
 
 func (x *SelectWorkspaceNotYetAdopted) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -565,7 +813,7 @@ func (x *SelectWorkspaceNotYetAdopted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectWorkspaceNotYetAdopted.ProtoReflect.Descriptor instead.
 func (*SelectWorkspaceNotYetAdopted) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{7}
+	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SelectWorkspaceNotYetAdopted) GetAddress() string {
@@ -588,7 +836,7 @@ type SelectWorkspaceStandingDown struct {
 
 func (x *SelectWorkspaceStandingDown) Reset() {
 	*x = SelectWorkspaceStandingDown{}
-	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -600,7 +848,7 @@ func (x *SelectWorkspaceStandingDown) String() string {
 func (*SelectWorkspaceStandingDown) ProtoMessage() {}
 
 func (x *SelectWorkspaceStandingDown) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -613,24 +861,36 @@ func (x *SelectWorkspaceStandingDown) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectWorkspaceStandingDown.ProtoReflect.Descriptor instead.
 func (*SelectWorkspaceStandingDown) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{8}
+	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP(), []int{12}
 }
 
 var File_agentrepl_v1_endpoint_select_workspace_proto protoreflect.FileDescriptor
 
 const file_agentrepl_v1_endpoint_select_workspace_proto_rawDesc = "" +
 	"\n" +
-	",agentrepl/v1/endpoint_select_workspace.proto\x12\fagentrepl.v1\x1a!agentrepl/v1/keys_narrowing.proto\x1a\x16frontend/v1/feed.proto\x1a\x1cworkspace/v1/workspace.proto\"\xef\x02\n" +
+	",agentrepl/v1/endpoint_select_workspace.proto\x12\fagentrepl.v1\x1a!agentrepl/v1/keys_narrowing.proto\x1a\x16frontend/v1/feed.proto\x1a\x1cworkspace/v1/workspace.proto\"\xbe\x03\n" +
 	"\x16SelectWorkspaceRequest\x128\n" +
 	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\x120\n" +
 	"\x06reveal\x18\x02 \x01(\v2\x13.frontend.v1.FeedIdH\x00R\x06reveal\x88\x01\x01\x124\n" +
 	"\x16keep_selection_history\x18\x03 \x01(\bR\x14keepSelectionHistory\x124\n" +
 	"\x14switch_started_at_ms\x18\x04 \x01(\x03H\x01R\x11switchStartedAtMs\x88\x01\x01\x12I\n" +
 	"\vnarrow_keys\x18\x05 \x01(\v2#.agentrepl.v1.NarrowKeysToSelectionH\x02R\n" +
-	"narrowKeys\x88\x01\x01B\t\n" +
+	"narrowKeys\x88\x01\x01\x12@\n" +
+	"\brollback\x18\x06 \x01(\v2\x1f.agentrepl.v1.SelectionRollbackH\x03R\brollback\x88\x01\x01B\t\n" +
 	"\a_revealB\x17\n" +
 	"\x15_switch_started_at_msB\x0e\n" +
-	"\f_narrow_keys\"\xa1\x01\n" +
+	"\f_narrow_keysB\v\n" +
+	"\t_rollback\"\x85\x01\n" +
+	"\x11SelectionRollback\x124\n" +
+	"\aunshown\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\aunshown\x12:\n" +
+	"\x05cause\x18\x02 \x01(\v2$.agentrepl.v1.SelectionRollbackCauseR\x05cause\"\xcc\x01\n" +
+	"\x16SelectionRollbackCause\x12U\n" +
+	"\x0eno_perspective\x18\x01 \x01(\v2,.agentrepl.v1.SelectionRollbackNoPerspectiveH\x00R\rnoPerspective\x12R\n" +
+	"\rswitch_failed\x18\x02 \x01(\v2+.agentrepl.v1.SelectionRollbackSwitchFailedH\x00R\fswitchFailedB\a\n" +
+	"\x05cause\" \n" +
+	"\x1eSelectionRollbackNoPerspective\"5\n" +
+	"\x1dSelectionRollbackSwitchFailed\x12\x14\n" +
+	"\x05error\x18\x01 \x01(\tR\x05error\"\xa1\x01\n" +
 	"\x17SelectWorkspaceResponse\x12@\n" +
 	"\asuccess\x18\x01 \x01(\v2$.agentrepl.v1.SelectWorkspaceSuccessH\x00R\asuccess\x12:\n" +
 	"\x05error\x18\x02 \x01(\v2\".agentrepl.v1.SelectWorkspaceErrorH\x00R\x05errorB\b\n" +
@@ -667,37 +927,46 @@ func file_agentrepl_v1_endpoint_select_workspace_proto_rawDescGZIP() []byte {
 	return file_agentrepl_v1_endpoint_select_workspace_proto_rawDescData
 }
 
-var file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_agentrepl_v1_endpoint_select_workspace_proto_goTypes = []any{
 	(*SelectWorkspaceRequest)(nil),              // 0: agentrepl.v1.SelectWorkspaceRequest
-	(*SelectWorkspaceResponse)(nil),             // 1: agentrepl.v1.SelectWorkspaceResponse
-	(*SelectWorkspaceSuccess)(nil),              // 2: agentrepl.v1.SelectWorkspaceSuccess
-	(*SelectWorkspaceError)(nil),                // 3: agentrepl.v1.SelectWorkspaceError
-	(*SelectWorkspaceUnknownWorkspace)(nil),     // 4: agentrepl.v1.SelectWorkspaceUnknownWorkspace
-	(*SelectWorkspaceWorkspaceRefMismatch)(nil), // 5: agentrepl.v1.SelectWorkspaceWorkspaceRefMismatch
-	(*SelectWorkspaceTransferringAway)(nil),     // 6: agentrepl.v1.SelectWorkspaceTransferringAway
-	(*SelectWorkspaceNotYetAdopted)(nil),        // 7: agentrepl.v1.SelectWorkspaceNotYetAdopted
-	(*SelectWorkspaceStandingDown)(nil),         // 8: agentrepl.v1.SelectWorkspaceStandingDown
-	(*v1.WorkspaceRef)(nil),                     // 9: workspace.v1.WorkspaceRef
-	(*v11.FeedId)(nil),                          // 10: frontend.v1.FeedId
-	(*NarrowKeysToSelection)(nil),               // 11: agentrepl.v1.NarrowKeysToSelection
+	(*SelectionRollback)(nil),                   // 1: agentrepl.v1.SelectionRollback
+	(*SelectionRollbackCause)(nil),              // 2: agentrepl.v1.SelectionRollbackCause
+	(*SelectionRollbackNoPerspective)(nil),      // 3: agentrepl.v1.SelectionRollbackNoPerspective
+	(*SelectionRollbackSwitchFailed)(nil),       // 4: agentrepl.v1.SelectionRollbackSwitchFailed
+	(*SelectWorkspaceResponse)(nil),             // 5: agentrepl.v1.SelectWorkspaceResponse
+	(*SelectWorkspaceSuccess)(nil),              // 6: agentrepl.v1.SelectWorkspaceSuccess
+	(*SelectWorkspaceError)(nil),                // 7: agentrepl.v1.SelectWorkspaceError
+	(*SelectWorkspaceUnknownWorkspace)(nil),     // 8: agentrepl.v1.SelectWorkspaceUnknownWorkspace
+	(*SelectWorkspaceWorkspaceRefMismatch)(nil), // 9: agentrepl.v1.SelectWorkspaceWorkspaceRefMismatch
+	(*SelectWorkspaceTransferringAway)(nil),     // 10: agentrepl.v1.SelectWorkspaceTransferringAway
+	(*SelectWorkspaceNotYetAdopted)(nil),        // 11: agentrepl.v1.SelectWorkspaceNotYetAdopted
+	(*SelectWorkspaceStandingDown)(nil),         // 12: agentrepl.v1.SelectWorkspaceStandingDown
+	(*v1.WorkspaceRef)(nil),                     // 13: workspace.v1.WorkspaceRef
+	(*v11.FeedId)(nil),                          // 14: frontend.v1.FeedId
+	(*NarrowKeysToSelection)(nil),               // 15: agentrepl.v1.NarrowKeysToSelection
 }
 var file_agentrepl_v1_endpoint_select_workspace_proto_depIdxs = []int32{
-	9,  // 0: agentrepl.v1.SelectWorkspaceRequest.workspace:type_name -> workspace.v1.WorkspaceRef
-	10, // 1: agentrepl.v1.SelectWorkspaceRequest.reveal:type_name -> frontend.v1.FeedId
-	11, // 2: agentrepl.v1.SelectWorkspaceRequest.narrow_keys:type_name -> agentrepl.v1.NarrowKeysToSelection
-	2,  // 3: agentrepl.v1.SelectWorkspaceResponse.success:type_name -> agentrepl.v1.SelectWorkspaceSuccess
-	3,  // 4: agentrepl.v1.SelectWorkspaceResponse.error:type_name -> agentrepl.v1.SelectWorkspaceError
-	4,  // 5: agentrepl.v1.SelectWorkspaceError.unknown_workspace:type_name -> agentrepl.v1.SelectWorkspaceUnknownWorkspace
-	5,  // 6: agentrepl.v1.SelectWorkspaceError.workspace_ref_mismatch:type_name -> agentrepl.v1.SelectWorkspaceWorkspaceRefMismatch
-	6,  // 7: agentrepl.v1.SelectWorkspaceError.transferring_away:type_name -> agentrepl.v1.SelectWorkspaceTransferringAway
-	7,  // 8: agentrepl.v1.SelectWorkspaceError.not_yet_adopted:type_name -> agentrepl.v1.SelectWorkspaceNotYetAdopted
-	8,  // 9: agentrepl.v1.SelectWorkspaceError.standing_down:type_name -> agentrepl.v1.SelectWorkspaceStandingDown
-	10, // [10:10] is the sub-list for method output_type
-	10, // [10:10] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	13, // 0: agentrepl.v1.SelectWorkspaceRequest.workspace:type_name -> workspace.v1.WorkspaceRef
+	14, // 1: agentrepl.v1.SelectWorkspaceRequest.reveal:type_name -> frontend.v1.FeedId
+	15, // 2: agentrepl.v1.SelectWorkspaceRequest.narrow_keys:type_name -> agentrepl.v1.NarrowKeysToSelection
+	1,  // 3: agentrepl.v1.SelectWorkspaceRequest.rollback:type_name -> agentrepl.v1.SelectionRollback
+	13, // 4: agentrepl.v1.SelectionRollback.unshown:type_name -> workspace.v1.WorkspaceRef
+	2,  // 5: agentrepl.v1.SelectionRollback.cause:type_name -> agentrepl.v1.SelectionRollbackCause
+	3,  // 6: agentrepl.v1.SelectionRollbackCause.no_perspective:type_name -> agentrepl.v1.SelectionRollbackNoPerspective
+	4,  // 7: agentrepl.v1.SelectionRollbackCause.switch_failed:type_name -> agentrepl.v1.SelectionRollbackSwitchFailed
+	6,  // 8: agentrepl.v1.SelectWorkspaceResponse.success:type_name -> agentrepl.v1.SelectWorkspaceSuccess
+	7,  // 9: agentrepl.v1.SelectWorkspaceResponse.error:type_name -> agentrepl.v1.SelectWorkspaceError
+	8,  // 10: agentrepl.v1.SelectWorkspaceError.unknown_workspace:type_name -> agentrepl.v1.SelectWorkspaceUnknownWorkspace
+	9,  // 11: agentrepl.v1.SelectWorkspaceError.workspace_ref_mismatch:type_name -> agentrepl.v1.SelectWorkspaceWorkspaceRefMismatch
+	10, // 12: agentrepl.v1.SelectWorkspaceError.transferring_away:type_name -> agentrepl.v1.SelectWorkspaceTransferringAway
+	11, // 13: agentrepl.v1.SelectWorkspaceError.not_yet_adopted:type_name -> agentrepl.v1.SelectWorkspaceNotYetAdopted
+	12, // 14: agentrepl.v1.SelectWorkspaceError.standing_down:type_name -> agentrepl.v1.SelectWorkspaceStandingDown
+	15, // [15:15] is the sub-list for method output_type
+	15, // [15:15] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_select_workspace_proto_init() }
@@ -707,25 +976,29 @@ func file_agentrepl_v1_endpoint_select_workspace_proto_init() {
 	}
 	file_agentrepl_v1_keys_narrowing_proto_init()
 	file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[0].OneofWrappers = []any{}
-	file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[1].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[2].OneofWrappers = []any{
+		(*SelectionRollbackCause_NoPerspective)(nil),
+		(*SelectionRollbackCause_SwitchFailed)(nil),
+	}
+	file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[5].OneofWrappers = []any{
 		(*SelectWorkspaceResponse_Success)(nil),
 		(*SelectWorkspaceResponse_Error)(nil),
 	}
-	file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[3].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[7].OneofWrappers = []any{
 		(*SelectWorkspaceError_UnknownWorkspace)(nil),
 		(*SelectWorkspaceError_WorkspaceRefMismatch)(nil),
 		(*SelectWorkspaceError_TransferringAway)(nil),
 		(*SelectWorkspaceError_NotYetAdopted)(nil),
 		(*SelectWorkspaceError_StandingDown)(nil),
 	}
-	file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[7].OneofWrappers = []any{}
+	file_agentrepl_v1_endpoint_select_workspace_proto_msgTypes[11].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_endpoint_select_workspace_proto_rawDesc), len(file_agentrepl_v1_endpoint_select_workspace_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
