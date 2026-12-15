@@ -2,40 +2,52 @@
 
 ;;; Commentary:
 
-;; ONE WEB VIEW, EVERY PAGE.  Emacs keeps exactly one WKWebView, the HOST, at
-;; the webapp's host page (`?host=1', webapp/src/host/host.ts), and the host
-;; holds every open workspace's page as an iframe at the workspace's own
-;; origin.  The host is on screen whenever any workspace's page is, so WebKit
-;; never suspends it, and an iframe of a page on screen is never suspended
-;; either: every workspace page is live and current before the user switches
-;; to it.  A switch only tells the host which iframe to show.  The one
-;; exception is a page a reload of the host deferred: it boots when it is
-;; next shown (`agent-repl--webhost-replay').
+;; ONE WEB VIEW PER PAGE (owner ruling, 2026-12-14).  Every loaded
+;; workspace page is an xwidget of its own, in a WebKit web content process
+;; of its own (`agent-repl--webhost-views'), so a page's memory ends with its
+;; process when the page unloads.  Until then every page was an iframe of
+;; one host web view: after about 1400 page loads that one process held
+;; 1.2GB with one page loaded, above WebKit's memory-pressure line, and its
+;; relief stalled every page's main thread every 30 seconds
+;; (`daemon.webprocess.stall_beat', 2026-12-04).
 ;;
-;; WHY.  With a WKWebView per workspace, WebKit froze each hidden page about
-;; half a second after it loaded; on the switch to it the page woke (up to
-;; ~350ms) and replayed every push it had missed before it could paint, 0.7 to
-;; 2.6s in all (measured 2026-10-12), and 36 web views held 36 WebKit content
-;; processes and 11GB.  The host keeps one process.
+;; EVERY PAGE VIEW IS LIVE BEFORE IT IS SHOWN.  WebKit freezes a web view in
+;; no window, and a frozen page woke and replayed everything it missed on
+;; the switch to it (0.7 to 2.6s, measured 2026-10-12).  So each view is
+;; attached, hidden, to the frame's window the moment it is created
+;; (`agent-repl--webhost-attach', zettel-emacs's `xwidget-webkit-attach-hidden'),
+;; and again whenever a window change leaves it in none: an attached view
+;; runs as visible, at 60 frames a second (measured 2026-12-14), so a page
+;; not shown pauses its own animations and rendering
+;; (webapp/src/host/unshown-animations.ts).
 ;;
-;; THE BUFFERS STAY WHAT THEY WERE.  Every workspace still has its own webview
-;; buffer (`*agent-frontend-WS*', frontend.el), with its name, its owner stamp
-;; and its place in the workspace's window layout.  It is a SLOT: it holds no
-;; web view of its own, only a display of the host's one xwidget, so showing
-;; any workspace's slot in a window shows the host there.  The host's own
-;; buffer is hidden (its name starts with a space), belongs to no workspace,
-;; and refuses to be killed by anything but this module.
+;; THE BUFFERS STAY WHAT THEY WERE.  Every workspace still has its own
+;; webview buffer (`*agent-frontend-WS*', frontend.el), with its name, its
+;; owner stamp and its place in the workspace's window layout.  It is a
+;; SLOT: one character displaying an xwidget, the workspace's own page once
+;; that page has drawn, and the webhost's CHROME VIEW while it has none
+;; (`agent-repl-webhost-slot-xwidget').  A switch is a window showing
+;; another slot.  Each page view's own buffer is hidden (its name starts
+;; with a space) and refuses to be killed by anything but this module.
 ;;
-;; EMACS OWNS THE DESIRED STATE, THE HOST APPLIES IT.  Which pages exist (and
-;; at which URL), which one is shown, and each page's input background and gate
-;; slot are recorded here, and every call to the host states an end state, so
-;; the whole of it is replayed whenever the host (re)loads.  A call made before
-;; the host's script has started is queued ON THE PAGE and run when it starts
-;; (`startHost', webapp/src/host/main.ts), so no call is lost to timing.
+;; THE CHROME VIEW (webapp/src/host/host.ts) is the webapp at `?host=1', in
+;; one xwidget of its own: it draws the background every page shares, a
+;; held-back page's load button, and the cold gate of a workspace with no
+;; page loaded.  A loaded page docks its own gate (webapp/src/feed/gate-dock.ts).
 ;;
-;; EVERY CALL IS ANSWERED, AND THE ANSWER IS LOGGED.  The host has no daemon
-;; connection, so its answers (and the notes it attaches to them, such as a
-;; page message it could not read) are its only way into the logs.
+;; EMACS OWNS THE DESIRED STATE AND THE VIEWS.  Which pages exist (and at
+;; which URL), which one is shown, and each page's gate slot and held
+;; ingress are recorded here.  A page says hello when it boots and is handed
+;; everything it should know (`agent-repl--webhost-send-state'); a call made
+;; before its script has started is queued ON THE PAGE and run when it
+;; starts (webapp/src/host/embed.ts), so no call is lost to timing.  A page
+;; speaks to Emacs only through its view's script messages
+;; (`agent-repl--webhost-on-page-message'), and Emacs mirrors the facts it
+;; pushes (its drawn conversation, its selection, its held highlight).
+;;
+;; EVERY CALL IS ANSWERED, AND THE ANSWER IS LOGGED.  The chrome view's and
+;; each page's answers, and the notes they attach, are their way into the
+;; logs beside their own loggers.
 
 ;;; Code:
 
@@ -51,7 +63,6 @@
 (declare-function agent-repl-sidebar-view-set-quiet "sidebar-view" (quiet))
 (defvar agent-repl-persistent-wifi-quiet-functions)
 (declare-function agent-repl-host-report-page-unloading "host" (ws on-reported on-not-reported))
-(declare-function agent-repl-page-report-restate "page-report" (ws))
 (declare-function agent-repl--now-unix-ms "agent-repl-core" ())
 (declare-function agent-repl-host-ref "host" (ws))
 (declare-function agent-repl-link-live "daemon-link" ())
@@ -62,6 +73,14 @@
 (declare-function agent-repl--frontend-webview-live-widget "frontend" (buf))
 (declare-function agent-repl--frontend-webview-execute-script-value "frontend" (xw script callback))
 (declare-function agent-repl--frontend-webview-navigate-widget "frontend" (xwidget uri))
+(declare-function agent-repl--frontend-webview-uri "frontend" (xwidget))
+(declare-function agent-repl--frontend-resize-widget "frontend" (xw width height))
+(declare-function agent-repl--frontend-slot-display "frontend" (buf xw))
+(declare-function agent-repl--frontend-attach-hidden "frontend" (xw window))
+(declare-function agent-repl--frontend-webview-process-id "frontend" (xw))
+(declare-function agent-repl--frontend-widget-view-window "frontend" (xw))
+(declare-function agent-repl--ws-get "workspace" (ws key))
+(declare-function agent-repl-page-report-restate "page-report" (ws))
 (declare-function agent-repl--frontend-kill-webview "frontend" (buf))
 (declare-function agent-repl-frontend-webview-url "frontend" (ws))
 (declare-function agent-repl--ws-by-ref-id "workspace" (id))
@@ -83,6 +102,7 @@
 (defvar agent-repl-page-report-held-reasons)
 
 (defvar xwidget-webkit-buffer-name-format)
+(defvar agent-repl-frontend-webview-mode)
 
 (defconst agent-repl-webhost-buffer-name " *agent-webview-host*"
   "The host's buffer.  The leading space hides it from buffer lists, and it
@@ -124,13 +144,23 @@ workspace ref the button\='s call names.  Holding the page drops the
 entry, as does removing it.")
 
 (defvar agent-repl--webhost-shown nil
-  "The workspace id whose page the host should show, or nil.")
+  "The workspace id whose page is shown, or nil.")
+
+(defvar agent-repl--webhost-views)
+(defvar agent-repl--webhost-incoming)
+
+(defconst agent-repl--webhost-channel "agent-repl-host"
+  "The tag every message of the page protocol carries.
+As webapp/src/host/protocol.ts names it.")
+
+(defvar agent-repl--webhost-chrome-selection nil
+  "What the chrome view last said it holds selected: (:text TEXT :focused BOOL).")
 
 (defvar agent-repl--webhost-gate-docks (make-hash-table :test #'equal)
   "Workspace id -> PIXELS, the height of the slot its gate takes.
-Kept while the workspace\='s page is unloaded: the host draws the gate
-itself (webapp/src/host/gate.ts), and every slot is replayed to a host
-that loads.")
+Kept while the workspace\='s page is unloaded: the chrome view draws the
+gate of a workspace with no page (webapp/src/host/gate.ts), and every slot
+is replayed to it when it loads, and to a page when it says hello.")
 
 (defvar agent-repl--webhost-daemon-origin nil
   "The daemon origin the host's own calls were last pointed at, or nil.
@@ -147,29 +177,22 @@ daemon serves a webapp older than this elisp, which no reload fixes.")
 Answers that arrive meanwhile come from the document being left, which was
 already found stale, so they ask for nothing more.")
 
-(defvar agent-repl--webhost-reload-started-ms nil
-  "When the host reload now loading began, in epoch ms, or nil.
-Set when a reload navigates the host (`agent-repl--webhost-reload-now') and
-handed with every page the next replay loads, then cleared: each page
-measures how long it stood blank from it (`reload_blank').  Nil for the
-host's first load, which is the editor starting, not a reload.")
-
 (defvar agent-repl--webhost-sidebar-offset 0
-  "How far below the host's window top the sidebar's window content starts,
+  "How far below a page's window top the sidebar's window content starts,
 in pixels, as last measured (`agent-repl-sidebar-view-tell-offset').
-Replayed to a host that loads.")
+Handed to each page on its hello.")
 
 (defvar agent-repl--webhost-held-ingress (make-hash-table :test #'equal)
   "Workspace id -> the vector of its held-prompt ingress entries the page draws
 while it cannot reach the daemon (`agent-repl-webhost-set-held-ingress').")
 
 (defvar agent-repl--webhost-log-level nil
-  "The log level window the host and every page record at, or nil: a cons
-\(LEVEL . UNTIL-MS), LEVEL a symbol and UNTIL-MS the window's end in epoch
-milliseconds.  Replayed to a host that loads before the window ends.")
+  "The log level window the chrome view and every page record at, or nil: a
+cons \(LEVEL . UNTIL-MS), LEVEL a symbol and UNTIL-MS the window's end in
+epoch milliseconds.  Handed to every view that loads before it ends.")
 
 (defvar agent-repl--webhost-reload-timer nil
-  "The pending host reload of a rollout burst, or nil.")
+  "The pending webapp reload of a rollout burst, or nil.")
 
 (defvar agent-repl--webhost-build nil
   "The webapp build a deploy last reloaded the host onto, or nil.
@@ -184,18 +207,18 @@ A handover moves the host's calls off it without a reload
 (defvar agent-repl--webhost-killing nil
   "Non-nil only while this module itself kills the host buffer.")
 
-;;;; ---- The host web view -----------------------------------------------------
+;;;; ---- The chrome view ---------------------------------------------------------
 
 (defvar agent-repl--webhost-buffer nil
   "The host's buffer, held by identity: the one this module created.
 A buffer that merely carries the host's name is not the host.")
 
 (defun agent-repl-webhost-buffer ()
-  "Return the live host buffer, or nil."
+  "Return the live chrome view's buffer, or nil."
   (and (buffer-live-p agent-repl--webhost-buffer) agent-repl--webhost-buffer))
 
 (defun agent-repl-webhost-xwidget ()
-  "Return the host's live xwidget, or nil when there is no host."
+  "Return the chrome view's live xwidget, or nil when there is none."
   (when-let ((buf (agent-repl-webhost-buffer)))
     (agent-repl--frontend-webview-live-widget buf)))
 
@@ -407,7 +430,9 @@ defect to fix, and the link itself was not opened."
   (agent-repl--webhost-load (agent-repl-webhost-xwidget)))
 
 (defun agent-repl--webhost-callback (xwidget event-type)
-  "The host XWIDGET's `callback': its prior handler, then the load handler.
+  "The chrome view XWIDGET's `callback': its prior handler, then its own.
+A `load-changed' replays its state; a `script-message' is the chrome view
+speaking (`agent-repl--webhost-on-chrome-message').
 INSTALLED BY NAME, never as a closure.  The xwidget keeps its callback for
 the session, so a closure installed on it is code a hot reload cannot
 reach: a closure calling `agent-repl--webhost-on-load' with one argument
@@ -417,7 +442,49 @@ and replaying nothing (2026-10-17).  By name, the host runs whatever this
 module's current definitions are, and the prior handler rides the xwidget's
 `agent-repl-prior-callback' property."
   (agent-repl--webview-call-prior xwidget event-type)
-  (agent-repl--webhost-on-load event-type))
+  (if (eq event-type 'script-message)
+      (agent-repl--webhost-on-chrome-message (nth 3 last-input-event))
+    (agent-repl--webhost-on-load event-type)))
+
+(defun agent-repl--webhost-script-message (raw view)
+  "RAW, a script message VIEW posted, as a plist; nil when it is not ours.
+VIEW names the posting web view in the records (\"chrome\", or a page's
+workspace id).  The one reader of every view's script messages: one that is
+not JSON is recorded at ERROR, and one on no channel of the page protocol
+\(webapp/src/host/protocol.ts) at WARN."
+  (let ((message (condition-case err
+                     (if (stringp raw)
+                         (agent-repl-webhost-parse-answer raw)
+                       (error "a script message must be a string, got %S" raw))
+                   (error
+                    (agent-repl--error agent-repl--webhost-central
+                                       "elisp.webhost.script-message-unreadable view={view} raw={raw} error={error}"
+                                       :view view :raw (prin1-to-string raw) :error (prin1-to-string err))
+                    nil))))
+    (cond
+     ((null message) nil)
+     ((equal (plist-get message :channel) agent-repl--webhost-channel) message)
+     (t
+      (agent-repl--warn agent-repl--webhost-central
+                        "elisp.webhost.script-message-off-channel view={view} raw={raw}"
+                        :view view :raw raw)
+      nil))))
+
+(defun agent-repl--webhost-on-chrome-message (raw)
+  "Take RAW, a message the chrome view posted (webapp/src/host/host.ts).
+`pressed': the reader pressed it, a click outside every page, which every
+page is told (`webhostPressed', webapp/src/webhost-pressed.ts).
+`selection': what it holds selected, mirrored for the copy keys."
+  (when-let ((message (agent-repl--webhost-script-message raw "chrome")))
+    (pcase (plist-get message :kind)
+      ("pressed"
+       (agent-repl--webhost-broadcast (agent-repl--webhost-message "webhostPressed")))
+      ("selection"
+       (setq agent-repl--webhost-chrome-selection
+             (list :text (plist-get message :text) :focused (plist-get message :focused))))
+      (kind
+       (agent-repl--info agent-repl--webhost-central
+                         "elisp.webhost.chrome-message-unknown kind={kind}" :kind kind)))))
 
 (defun agent-repl--webview-call-prior (xwidget event-type)
   "Hand EVENT-TYPE to the handler XWIDGET had before Emacs's own wrapped it.
@@ -462,11 +529,11 @@ handler is the prior one again."
                           :replaced (if (symbolp installed) installed (type-of installed)))))))
 
 (defun agent-repl-webhost-ensure ()
-  "Return the host's live xwidget, creating the host if needed.
-The host is created on the daemon it belongs on
-\(`agent-repl-webhost-daemon-conn'), once, and lives for the session.  No
-window is touched: the host buffer is never displayed itself; workspace
-slots display it."
+  "Return the chrome view's live xwidget, creating it if needed.
+It is created on the daemon it belongs on (`agent-repl-webhost-daemon-conn'),
+once, and lives for the session.  No window is touched: its buffer is never
+displayed itself; a workspace slot displays it while the workspace has no
+page drawn (`agent-repl-webhost-slot-xwidget')."
   (or (agent-repl-webhost-xwidget)
       (let* ((url (agent-repl-webhost-url (agent-repl-webhost-daemon-conn)))
              (buf (progn
@@ -478,7 +545,7 @@ slots display it."
                      (lambda (buf)
                        (let ((agent-repl--webhost-killing t))
                          (agent-repl--frontend-kill-webview buf)))
-                     "the web view host")))
+                     "the webhost's chrome view")))
              (xw (agent-repl--frontend-webview-live-widget buf)))
         (setq agent-repl--webhost-buffer buf
               agent-repl--webhost-url url)
@@ -508,7 +575,10 @@ of the buffer, and signals an error naming WHAT.  Returns the buffer."
     buf))
 
 (defun agent-repl-webhost-kill ()
-  "Kill the host and forget its desired state.  Every page goes with it."
+  "Kill the chrome view, every page view, and the sidebar."
+  (let (ids)
+    (maphash (lambda (id _view) (push id ids)) agent-repl--webhost-views)
+    (dolist (id ids) (agent-repl--webhost-drop-views id "killed")))
   (when-let ((buf (agent-repl-webhost-buffer)))
     (let ((agent-repl--webhost-killing t))
       (agent-repl--frontend-kill-webview buf))
@@ -647,47 +717,553 @@ is recorded by the caller and replayed when the host loads."
     (agent-repl--log agent-repl--webhost-central "elisp.webhost.call-skipped method={method} reason=no-host" :method method)
     nil))
 
-(defun agent-repl-webhost-read (method args callback)
-  "Ask the host's METHOD with ARGS, handing its answer string to CALLBACK.
-CALLBACK must be a symbol naming a function (the read channel's crash
-invariant).  Non-nil when the question was sent; nil when there is no host."
-  (if-let ((xw (agent-repl-webhost-xwidget)))
+;;;; ---- Page views ------------------------------------------------------------
+;;
+;; ONE XWIDGET PER LOADED PAGE.  Each held page (`agent-repl--webhost-pages')
+;; that is not deferred has a view: a hidden buffer of its own holding the
+;; page's xwidget at its URL, in a WebKit web content process of its own.
+;; The workspace's slot displays that xwidget once the page has drawn
+;; (`agent-repl-webhost-slot-xwidget'), so a switch is a window showing
+;; another buffer, and the page it shows is already live and drawn.
+
+(cl-defstruct (agent-repl-webhost-view
+               (:constructor agent-repl-webhost--view-create)
+               (:copier nil))
+  "One workspace page's web view, and what Emacs mirrors of it."
+  id url buffer
+  ;; The page said hello since its last load, so a message to it is heard.
+  hello
+  ;; What the page reported drawn (\"page\", \"refused\"), or nil.
+  drawn
+  ;; Whether its slot may display it: it drew, or its first-draw bound passed.
+  ready
+  ;; The timer bounding its first draw, or a replacement's draw.
+  timer
+  ;; The facts it pushed, which Emacs reads back (the copy keys).
+  (selection-text "") selection-focused highlight editing
+  ;; Its web content process's pid, as last read and reported.
+  pid
+  ;; What its next hello's presence carries, then forgets.
+  pending-switch pending-reload pending-downtime)
+
+(defvar agent-repl--webhost-views (make-hash-table :test #'equal)
+  "Workspace id -> its page's view (`agent-repl-webhost-view').")
+
+(defvar agent-repl--webhost-incoming (make-hash-table :test #'equal)
+  "Workspace id -> the view replacing its shown page, until it draws.
+THE SHOWN PAGE STAYS ON SCREEN UNTIL ITS REPLACEMENT HAS DRAWN.  A page
+re-pointed while it is shown (a handover moving its workspace to the
+successor) loads in a view of its own, and the two change places when the
+replacement says it has drawn, so the person looking at the page never
+sees it blank.  The bound is `agent-repl-webhost-replacement-bound-seconds'.")
+
+(defconst agent-repl-webhost-first-draw-bound-seconds 10
+  "How long a new page view may take to say it has drawn before its slot
+shows it as it is.  Until it draws, its slot shows the chrome view, which
+paints the background every page shares, so a page still booting never
+flashes WebKit's white sheet; a page that never says so is recorded at
+WARN and shown.  The bound is the one the host held a page loading in turn
+to (`IN_TURN_BOUND_MS', 10s): a page boot to its conversation drawn.")
+
+(defconst agent-repl-webhost-replacement-bound-seconds 30
+  "How long a shown page's replacement may take to say it has drawn before
+it is shown as it is.  A replacement is a handover's re-pointed page, so it
+draws only once the successor has adopted its workspace: the adoption from
+each reattach to its adopt took p90 3.5 to 11.1s over the twelve handovers
+of 2026-11-14 and 2026-11-15, the worst 13.6s, and the draw after it 1.0s
+\(2026-11-16 01:20).  30s is a little over twice the worst adoption and
+its draw.")
+
+(defconst agent-repl--webhost-page-view-loads
+  '(agent-repl--webhost-make-view agent-repl--webhost-reload-view agent-repl--webhost-take-page-back)
+  "The functions that load a page view, each at its workspace's own URL.
+A page URL carries no reload generation, which only the chrome view's and
+the sidebar's documents state (`agent-repl-webhost-document-url').")
+
+(defun agent-repl--webhost-page-buffer-name (id)
+  "The hidden buffer page ID's view lives in."
+  (format " *agent-page-%s*" id))
+
+(defun agent-repl--webhost-refuse-page-kill ()
+  "Keep a page view's buffer alive against every kill but this module's own.
+A perspective that kills its buffers would otherwise end a page Emacs holds."
+  (or agent-repl--webhost-killing
       (progn
-        (agent-repl--frontend-webview-execute-script-value
-         xw (apply #'agent-repl--webhost-script method args) callback)
-        t)
+        (agent-repl--info agent-repl--webhost-central
+                          "elisp.webhost.page-kill-refused buffer={buffer} command={command}"
+                          :buffer (buffer-name) :command (prin1-to-string this-command))
+        nil)))
+
+(defun agent-repl--webhost-view-xwidget (view)
+  "VIEW's live xwidget, or nil when its buffer holds none."
+  (let ((buf (agent-repl-webhost-view-buffer view)))
+    (and (buffer-live-p buf) (agent-repl--frontend-webview-live-widget buf))))
+
+(defun agent-repl--webhost-anchor-window ()
+  "The window a page view is attached to while hidden.
+The selected frame's window showing a workspace slot, the feed's, when one
+stands; otherwise the frame's first window.  Any live window keeps the view
+live: it is the frame's view hierarchy WebKit reads."
+  (or (seq-find (lambda (window)
+                  (buffer-local-value 'agent-repl-frontend-webview-mode (window-buffer window)))
+                (window-list nil 'no-minibuf))
+      (frame-first-window)))
+
+(defun agent-repl--webhost-attach (view)
+  "Attach VIEW's xwidget, hidden, when it is in no window, so WebKit runs it.
+A view drawn once stays in its window while hidden, and a deleted window
+takes its views with it; so this runs at a view's creation and on every
+window change (`agent-repl--webhost-reattach-pages').  Non-nil when it
+attached."
+  (when-let ((xw (agent-repl--webhost-view-xwidget view)))
+    (unless (agent-repl--frontend-widget-view-window xw)
+      (let ((window (agent-repl--webhost-anchor-window)))
+        (agent-repl--frontend-attach-hidden xw window)
+        (agent-repl--log agent-repl--webhost-central "elisp.webhost.page-attached id={id} window={window}"
+                         :id (agent-repl-webhost-view-id view) :window (prin1-to-string window))
+        t))))
+
+(defun agent-repl--webhost-reattach-pages (&rest _)
+  "Attach every page view that a window change left in no window.
+On `window-configuration-change-hook': a window deleted (a layout change, a
+perspective switch) deletes the views in it, and a page in no window is
+frozen by WebKit until it is attached again."
+  (dolist (table (list agent-repl--webhost-views agent-repl--webhost-incoming))
+    (maphash (lambda (_id view) (agent-repl--webhost-attach view)) table)))
+
+(add-hook 'window-configuration-change-hook #'agent-repl--webhost-reattach-pages)
+
+(defun agent-repl--webhost-make-view (id url)
+  "Create, attach and size a view of page ID at URL, and answer it.
+The view is NOT recorded in any table; the caller places it."
+  (let* ((buf (agent-repl--webview-make-hidden
+               url (agent-repl--webhost-page-buffer-name id)
+               #'agent-repl--webhost-refuse-page-kill
+               (lambda (buf)
+                 (let ((agent-repl--webhost-killing t))
+                   (agent-repl--frontend-kill-webview buf)))
+               (format "workspace page %s" id)))
+         (view (agent-repl-webhost--view-create :id id :url url :buffer buf))
+         (xw (agent-repl--webhost-view-xwidget view))
+         (window (agent-repl--webhost-anchor-window)))
+    (agent-repl--webview-watch-load xw 'agent-repl--webhost-page-callback)
+    ;; A NEW VIEW TAKES THE FEED WINDOW'S SIZE, not the size of whatever
+    ;; window was selected when it was made, so it lays out once.
+    (let ((edges (window-inside-pixel-edges window)))
+      (agent-repl--frontend-resize-widget xw (- (nth 2 edges) (nth 0 edges)) (- (nth 3 edges) (nth 1 edges))))
+    (agent-repl--webhost-attach view)
+    (agent-repl--info (agent-repl--webhost-answer-ws (list :id id))
+                      "elisp.webhost.page-view-created id={id} url={url}" :id id :url url)
+    view))
+
+(defun agent-repl--webhost-kill-view (view why)
+  "End VIEW: its timer, its buffer, and so its page and its process.
+WHY names the end in the record."
+  (when-let ((timer (agent-repl-webhost-view-timer view)))
+    (cancel-timer timer))
+  (let ((buf (agent-repl-webhost-view-buffer view)))
+    (when (buffer-live-p buf)
+      (let ((agent-repl--webhost-killing t))
+        (agent-repl--frontend-kill-webview buf))))
+  (agent-repl--log agent-repl--webhost-central "elisp.webhost.page-view-ended id={id} why={why}"
+                   :id (agent-repl-webhost-view-id view) :why why))
+
+(defun agent-repl--webhost-arm-first-draw (view)
+  "Bound VIEW's first draw: its slot shows it once it draws, or at the bound."
+  (setf (agent-repl-webhost-view-timer view)
+        (run-at-time agent-repl-webhost-first-draw-bound-seconds nil
+                     #'agent-repl--webhost-first-draw-overdue view)))
+
+(defun agent-repl--webhost-first-draw-overdue (view)
+  "VIEW did not draw within its bound: its slot shows it as it is."
+  (setf (agent-repl-webhost-view-timer view) nil)
+  (unless (agent-repl-webhost-view-ready view)
+    (agent-repl--warn agent-repl--webhost-central
+                      "elisp.webhost.page-draw-overdue id={id} bound_s={bound}: the page did not say it had drawn; its slot shows it as it is"
+                      :id (agent-repl-webhost-view-id view) :bound agent-repl-webhost-first-draw-bound-seconds)
+    (agent-repl--webhost-set-ready view)))
+
+(defun agent-repl--webhost-set-ready (view)
+  "Let VIEW's slot display it, and display it there."
+  (setf (agent-repl-webhost-view-ready view) t)
+  (agent-repl--webhost-refresh-slot (agent-repl-webhost-view-id view)))
+
+(defun agent-repl--webhost-create-view (id url pending)
+  "Make page ID's view at URL its view, handing it PENDING, and answer it.
+PENDING is (:switch MS :reload MS :downtime MS), what its first hello's
+presence carries."
+  (let ((view (agent-repl--webhost-make-view id url)))
+    (setf (agent-repl-webhost-view-pending-switch view) (plist-get pending :switch)
+          (agent-repl-webhost-view-pending-reload view) (plist-get pending :reload)
+          (agent-repl-webhost-view-pending-downtime view) (plist-get pending :downtime))
+    (puthash id view agent-repl--webhost-views)
+    (agent-repl--webhost-arm-first-draw view)
+    (agent-repl--webhost-refresh-slot id)
+    view))
+
+(defun agent-repl--webhost-drop-views (id why)
+  "End page ID's view and any replacement, forgetting both."
+  (when-let ((incoming (gethash id agent-repl--webhost-incoming)))
+    (remhash id agent-repl--webhost-incoming)
+    (agent-repl--webhost-kill-view incoming why))
+  (when-let ((view (gethash id agent-repl--webhost-views)))
+    (remhash id agent-repl--webhost-views)
+    (agent-repl--webhost-kill-view view why)))
+
+(defun agent-repl--webhost-view-of-xwidget (xw)
+  "The view, current or replacing, whose xwidget is XW, or nil."
+  (catch 'found
+    (dolist (table (list agent-repl--webhost-views agent-repl--webhost-incoming))
+      (maphash (lambda (_id view)
+                 (when (eq (agent-repl--webhost-view-xwidget view) xw)
+                   (throw 'found view)))
+               table))
     nil))
 
-;;;; ---- Pages ----------------------------------------------------------------
+;;;; ---- Slots -------------------------------------------------------------------
+
+(defun agent-repl-webhost-slot-xwidget (ws)
+  "The xwidget WS's slot displays: its page once ready, else the chrome view.
+A page not yet drawn, or none at all, is the chrome view's place: it draws
+the background every page shares, a held-back page's load button, and a
+gate standing on a workspace with no page (webapp/src/host/host.ts).  The
+chrome view is created when it is first needed."
+  (let* ((id (agent-repl--webhost-id ws))
+         (view (and id (gethash id agent-repl--webhost-views))))
+    (or (and view (agent-repl-webhost-view-ready view) (agent-repl--webhost-view-xwidget view))
+        (agent-repl-webhost-ensure))))
+
+(defun agent-repl--webhost-refresh-slot (id)
+  "Make page ID's workspace's slot display what it should now, when it stands."
+  (when-let* ((ws (agent-repl--webhost-ws-of id))
+              (buf (agent-repl--ws-get ws :frontend-buffer))
+              ((buffer-live-p buf)))
+    (when (agent-repl--frontend-slot-display buf (agent-repl-webhost-slot-xwidget ws))
+      (agent-repl--log ws "elisp.webhost.slot-displays ws={ws} what={what}"
+                       :ws ws :what (if (agent-repl-webhost-page-ready-p ws) "page" "chrome")))))
+
+(defun agent-repl-webhost-page-ready-p (ws)
+  "Non-nil when WS's slot displays WS's own page."
+  (let* ((id (agent-repl--webhost-id ws))
+         (view (and id (gethash id agent-repl--webhost-views))))
+    (and view (agent-repl-webhost-view-ready view) t)))
+
+;;;; ---- Speaking to a page ------------------------------------------------------
+
+(defun agent-repl--webhost-message (kind &rest fields)
+  "A page message of KIND with FIELDS, a plist, as the alist JSON encodes."
+  (let (out)
+    (while fields
+      (push (cons (intern (substring (symbol-name (pop fields)) 1)) (pop fields)) out))
+    (cons (cons 'channel agent-repl--webhost-channel) (cons (cons 'kind kind) (nreverse out)))))
+
+(defun agent-repl--webhost-page-answered (raw)
+  "Record a page's RAW answer to a message, and every note it carries.
+Called BY SYMBOL from the read channel
+\(`agent-repl--frontend-webview-read-script')."
+  (agent-repl--webview-answered raw "elisp.webhost.page" #'agent-repl--webhost-answer-ws
+                                agent-repl--webhost-central #'ignore))
+
+(defun agent-repl--webhost-post (view message)
+  "Hand VIEW's page MESSAGE (`agent-repl--webhost-message'); non-nil when sent.
+A message Emacs sends before the page connected is queued on the page and
+run when it does (webapp/src/host/embed.ts)."
+  (if-let ((xw (agent-repl--webhost-view-xwidget view)))
+      (progn
+        (agent-repl--frontend-webview-execute-script-value
+         xw (agent-repl--webview-script "agentReplPage" "__agentReplPagePending" "post" (list message))
+         'agent-repl--webhost-page-answered)
+        t)
+    (agent-repl--log agent-repl--webhost-central "elisp.webhost.post-skipped id={id} kind={kind} reason=no-view"
+                     :id (agent-repl-webhost-view-id view) :kind (alist-get 'kind message))
+    nil))
+
+(defun agent-repl--webhost-post-id (id message)
+  "Hand page ID MESSAGE, and its replacement too; non-nil when its view stood.
+A replacement comes on screen holding everything the page it replaces was told."
+  (when-let ((incoming (gethash id agent-repl--webhost-incoming)))
+    (agent-repl--webhost-post incoming message))
+  (when-let ((view (gethash id agent-repl--webhost-views)))
+    (agent-repl--webhost-post view message)))
+
+(defun agent-repl--webhost-broadcast (message)
+  "Hand every page view MESSAGE."
+  (dolist (table (list agent-repl--webhost-views agent-repl--webhost-incoming))
+    (maphash (lambda (_id view) (agent-repl--webhost-post view message)) table)))
+
+(defun agent-repl--webhost-presence (shown &optional switch reload downtime)
+  "A page's presence message: SHOWN, and the instants it carries."
+  (apply #'agent-repl--webhost-message "presence"
+         :shown (if shown t :json-false)
+         (append (and switch (list :switchStartedAtMs switch))
+                 (and reload (list :reloadStartedAtMs reload))
+                 (and downtime (list :downtimeStartedAtMs downtime)))))
+
+(defun agent-repl--webhost-send-state (view)
+  "Hand VIEW's page, which just said hello, everything it should know.
+THE INSTANTS RIDE ONCE: the switch that showed it, the reload that loaded
+it and the daemon change before it are forgotten once handed."
+  (let* ((id (agent-repl-webhost-view-id view))
+         (shown (equal id agent-repl--webhost-shown)))
+    (agent-repl--webhost-post
+     view (agent-repl--webhost-presence
+           shown
+           (and shown (agent-repl-webhost-view-pending-switch view))
+           (agent-repl-webhost-view-pending-reload view)
+           (agent-repl-webhost-view-pending-downtime view)))
+    (setf (agent-repl-webhost-view-pending-switch view) nil
+          (agent-repl-webhost-view-pending-reload view) nil
+          (agent-repl-webhost-view-pending-downtime view) nil)
+    (when (and agent-repl--webhost-log-level
+               (> (cdr agent-repl--webhost-log-level) (agent-repl--now-unix-ms)))
+      (agent-repl--webhost-post view (agent-repl--webhost-message
+                                      "logLevel" :level (symbol-name (car agent-repl--webhost-log-level))
+                                      :untilMs (cdr agent-repl--webhost-log-level))))
+    (when-let ((entries (gethash id agent-repl--webhost-held-ingress)))
+      (agent-repl--webhost-post view (agent-repl--webhost-message "heldIngress" :entries entries)))
+    (when (agent-repl-persistent-wifi-quiet-p)
+      (agent-repl--webhost-post view (agent-repl--webhost-message "quiet" :quiet t)))
+    (when-let ((pixels (gethash id agent-repl--webhost-gate-docks)))
+      (agent-repl--webhost-post view (agent-repl--webhost-message "gateDock" :pixels pixels)))
+    (unless (zerop agent-repl--webhost-sidebar-offset)
+      (agent-repl--webhost-post view (agent-repl--webhost-message
+                                      "sidebarOffset" :pixels agent-repl--webhost-sidebar-offset)))))
+
+;;;; ---- Hearing a page ----------------------------------------------------------
+
+(defun agent-repl--webhost-page-callback (xwidget event-type)
+  "A page view XWIDGET's `callback': its prior handler, then the page's own.
+INSTALLED BY NAME, never as a closure (see `agent-repl--webhost-callback').
+A `script-message' is the page speaking (webapp/src/host/embed.ts); a
+`load-changed' is its load, read for its boot and its process."
+  (agent-repl--webview-call-prior xwidget event-type)
+  (pcase event-type
+    ('script-message (agent-repl--webhost-on-page-message xwidget (nth 3 last-input-event)))
+    ('load-changed (agent-repl--webhost-on-page-load xwidget (nth 3 last-input-event)))))
+
+(defun agent-repl--webhost-on-page-load (xw status)
+  "Act on page view XW's load stage STATUS.
+At commit, a page off its own origin (an outward link that navigated the
+view) is taken back, and the view's process is read: a new process is
+reported (`agent-repl--webhost-note-process').  At finish its boot is read."
+  (when-let ((view (agent-repl--webhost-view-of-xwidget xw)))
+    (let ((uri (agent-repl--frontend-webview-uri xw))
+          (url (agent-repl-webhost-view-url view)))
+      (agent-repl--webview-on-commit
+       status url uri
+       (lambda (strayed) (agent-repl--webhost-take-page-back view strayed))
+       (lambda () (agent-repl--webhost-note-process view)))
+      (agent-repl--webview-on-finish status url uri xw "agentReplPage" 'agent-repl--webhost-on-page-boot))))
+
+(defun agent-repl--webhost-on-page-boot (raw)
+  "Record a page's RAW boot answer (`agent-repl--webview-record-boot').
+Called BY SYMBOL from the read channel."
+  (agent-repl--webview-record-boot agent-repl--webhost-central "page" raw))
+
+(defun agent-repl--webhost-take-page-back (view uri)
+  "Navigate VIEW, which strayed to URI, back to its page.
+AN OUTWARD LINK NEVER OPENS IN A WEB VIEW (owner ruling, 2026-10-26): it is
+taken back at once and recorded at ERROR, since the page that let it
+through has a defect to fix (`agent-repl--webhost-take-back')."
+  (agent-repl--error agent-repl--webhost-central
+                     "elisp.webhost.page-navigated-away id={id} uri={uri}: an outward link escaped the page's routing; the page is taken back and the link was not opened"
+                     :id (agent-repl-webhost-view-id view) :uri uri)
+  (agent-repl--frontend-webview-navigate-widget (agent-repl--webhost-view-xwidget view)
+                                                (agent-repl-webhost-view-url view)))
+
+(defun agent-repl--webhost-note-process (view)
+  "Read VIEW's web content process, and report it when it changed.
+A view's first load starts its process, and a reload or a crash relaunch
+may move it to another: each new pid is restated
+\(`agent-repl-page-report-restate')."
+  (let ((pid (agent-repl--frontend-webview-process-id (agent-repl--webhost-view-xwidget view)))
+        (id (agent-repl-webhost-view-id view)))
+    (unless (or (null pid) (eql pid (agent-repl-webhost-view-pid view)))
+      (setf (agent-repl-webhost-view-pid view) pid)
+      (agent-repl--info (agent-repl--webhost-answer-ws (list :id id))
+                        "elisp.webhost.page-process id={id} pid={pid}" :id id :pid pid)
+      (when (and (eq view (gethash id agent-repl--webhost-views))
+                 (fboundp 'agent-repl-page-report-restate))
+        (when-let ((ws (agent-repl--webhost-ws-of id)))
+          (agent-repl-page-report-restate ws))))))
+
+(defun agent-repl-webhost-page-buffers ()
+  "Answers (NAME . BUFFER) for every page view standing, replacements too.
+NAME is the page's workspace, or its id when no workspace is known by it."
+  (let (out)
+    (dolist (table (list agent-repl--webhost-views agent-repl--webhost-incoming))
+      (maphash (lambda (id view)
+                 (let ((buf (agent-repl-webhost-view-buffer view)))
+                   (when (buffer-live-p buf)
+                     (push (cons (or (agent-repl--webhost-ws-of id) id) buf) out))))
+               table))
+    (nreverse out)))
+
+(defun agent-repl-webhost-page-pid (ws)
+  "The pid of WS's page view's web content process, or nil."
+  (let* ((id (agent-repl--webhost-id ws))
+         (view (and id (gethash id agent-repl--webhost-views))))
+    (and view (agent-repl-webhost-view-pid view))))
+
+(defun agent-repl--webhost-on-page-message (xw raw)
+  "Take RAW, a message page view XW posted (webapp/src/host/protocol.ts)."
+  (let ((view (agent-repl--webhost-view-of-xwidget xw)))
+    (if (null view)
+        ;; A VIEW THIS MODULE ENDED can still deliver its last word.
+        (agent-repl--info agent-repl--webhost-central
+                          "elisp.webhost.page-message-from-ended-view raw={raw}" :raw (prin1-to-string raw))
+      (when-let ((message (agent-repl--webhost-script-message raw (agent-repl-webhost-view-id view))))
+        (agent-repl--webhost-take view message)))))
+
+(defun agent-repl--webhost-take (view message)
+  "Apply MESSAGE, which VIEW's page sent: its hello, or a fact it pushed."
+  (let ((id (agent-repl-webhost-view-id view)))
+    (pcase (plist-get message :kind)
+      ("hello"
+       (setf (agent-repl-webhost-view-hello view) t
+             (agent-repl-webhost-view-drawn view) nil
+             (agent-repl-webhost-view-selection-text view) ""
+             (agent-repl-webhost-view-selection-focused view) nil
+             (agent-repl-webhost-view-highlight view) nil
+             (agent-repl-webhost-view-editing view) nil)
+       (agent-repl--webhost-send-state view))
+      ("drawn"
+       (setf (agent-repl-webhost-view-drawn view) (plist-get message :what))
+       (cond
+        ((eq view (gethash id agent-repl--webhost-incoming))
+         (agent-repl--webhost-swap-in id))
+        ((not (agent-repl-webhost-view-ready view))
+         (when-let ((timer (agent-repl-webhost-view-timer view)))
+           (cancel-timer timer)
+           (setf (agent-repl-webhost-view-timer view) nil))
+         (agent-repl--webhost-set-ready view))))
+      ("selection"
+       (setf (agent-repl-webhost-view-selection-text view) (plist-get message :text)
+             (agent-repl-webhost-view-selection-focused view) (plist-get message :focused)))
+      ("responseHighlight"
+       (setf (agent-repl-webhost-view-highlight view) (plist-get message :words)))
+      ("editing"
+       (setf (agent-repl-webhost-view-editing view) (plist-get message :editing)))
+      (kind
+       ;; A PAGE FROM ANOTHER BUILD, which a rollout makes for a moment.
+       (agent-repl--info agent-repl--webhost-central
+                         "elisp.webhost.page-message-unknown id={id} kind={kind}" :id id :kind kind)))))
+
+(defun agent-repl--webhost-swap-in (id)
+  "Page ID's replacement takes the old view's place, on screen if it is shown."
+  (when-let ((fresh (gethash id agent-repl--webhost-incoming)))
+    (remhash id agent-repl--webhost-incoming)
+    (when-let ((timer (agent-repl-webhost-view-timer fresh)))
+      (cancel-timer timer)
+      (setf (agent-repl-webhost-view-timer fresh) nil))
+    (let ((old (gethash id agent-repl--webhost-views)))
+      (setf (agent-repl-webhost-view-ready fresh) t)
+      (puthash id fresh agent-repl--webhost-views)
+      (agent-repl--webhost-refresh-slot id)
+      (when old (agent-repl--webhost-kill-view old "replaced"))
+      (agent-repl--info (agent-repl--webhost-answer-ws (list :id id))
+                        "elisp.webhost.page-replaced id={id} drawn={drawn}"
+                        :id id :drawn (agent-repl-webhost-view-drawn fresh))
+      (agent-repl--webhost-post fresh (agent-repl--webhost-presence (equal id agent-repl--webhost-shown)))
+      (agent-repl--webhost-note-process fresh))))
+
+(defun agent-repl--webhost-replacement-overdue (id)
+  "Page ID's replacement did not draw within its bound: it is shown as it is."
+  (when (gethash id agent-repl--webhost-incoming)
+    (agent-repl--warn agent-repl--webhost-central
+                      "elisp.webhost.replacement-overdue id={id} bound_s={bound}: the replacement did not say it had drawn; it is shown as it is"
+                      :id id :bound agent-repl-webhost-replacement-bound-seconds)
+    (agent-repl--webhost-swap-in id)))
+
+(defun agent-repl-webhost-selection (ws)
+  "What WS's slot holds selected: (:text TEXT :focused BOOL :held WORDS), or nil.
+From the mirror of what WS's view pushed (webapp/src/host/embed.ts): its
+page's when the slot displays its page, the chrome view's when it displays
+the chrome view.  Nil when WS has no slot standing."
+  (when-let* ((buf (agent-repl--ws-get ws :frontend-buffer))
+              ((buffer-live-p buf)))
+    (if (agent-repl-webhost-page-ready-p ws)
+        (let ((view (gethash (agent-repl--webhost-id ws) agent-repl--webhost-views)))
+          (list :text (agent-repl-webhost-view-selection-text view)
+                :focused (agent-repl-webhost-view-selection-focused view)
+                :held (agent-repl-webhost-view-highlight view)))
+      (list :text (plist-get agent-repl--webhost-chrome-selection :text)
+            :focused (plist-get agent-repl--webhost-chrome-selection :focused)
+            :held nil))))
+
+;;;; ---- Pages -------------------------------------------------------------------
 
 (defun agent-repl--webhost-id (ws)
-  "WS's workspace id, the key the host holds its page under; nil without a ref."
+  "WS's workspace id, the key its page is held under; nil without a ref."
   (plist-get (and (fboundp 'agent-repl-host-ref) (agent-repl-host-ref ws)) :id))
 
+(defun agent-repl--webhost-point (id url pending)
+  "Make page ID's view stand at URL, handing a page this loads PENDING.
+PENDING is as `agent-repl--webhost-create-view' takes it.  Answers what
+was done: `created', `unchanged', `replacing' or `navigated'.
+
+A RE-POINTED PAGE IS A NEW VIEW.  Navigating the old view left its
+document running until the new one committed, so a page re-pointed while
+it loaded still booted against the address it was leaving (2026-10-22
+11:14).  Ending the old view ends that document now.  A page shown and
+ready stays on screen until its replacement has drawn
+\(`agent-repl--webhost-incoming')."
+  (let ((view (gethash id agent-repl--webhost-views))
+        (incoming (gethash id agent-repl--webhost-incoming)))
+    (cond
+     ((null view)
+      (agent-repl--webhost-create-view id url pending)
+      'created)
+     ((if incoming
+          (equal (agent-repl-webhost-view-url incoming) url)
+        (equal (agent-repl-webhost-view-url view) url))
+      'unchanged)
+     ((and (equal id agent-repl--webhost-shown) (agent-repl-webhost-view-ready view))
+      (when incoming
+        (remhash id agent-repl--webhost-incoming)
+        (agent-repl--webhost-kill-view incoming "superseded"))
+      (let ((fresh (agent-repl--webhost-make-view id url)))
+        (setf (agent-repl-webhost-view-pending-reload fresh) (plist-get pending :reload)
+              (agent-repl-webhost-view-pending-downtime fresh) (plist-get pending :downtime)
+              (agent-repl-webhost-view-timer fresh)
+              (run-at-time agent-repl-webhost-replacement-bound-seconds nil
+                           #'agent-repl--webhost-replacement-overdue id))
+        (puthash id fresh agent-repl--webhost-incoming))
+      'replacing)
+     (t
+      (let ((switch (agent-repl-webhost-view-pending-switch view)))
+        (agent-repl--webhost-drop-views id "re-pointed")
+        (agent-repl--webhost-create-view id url (plist-put (copy-sequence pending) :switch switch)))
+      'navigated))))
+
 (defun agent-repl-webhost-ensure-page (ws why)
-  "Hold WS's page in the host at WS's URL, loaded for WHY, creating the host
-if needed.  WHY, a load reason (`agent-repl-page-report-load-reasons'), is
-kept with the page (`agent-repl-webhost-page-reason').  Answers WS's id.
-Signals when WS has no ref or no connection: its URL cannot be built
+  "Hold WS's page at WS's URL, loaded for WHY, in a view of its own.
+WHY, a load reason (`agent-repl-page-report-load-reasons'), is kept with
+the page (`agent-repl-webhost-page-reason').  Answers WS's id.  Signals
+when WS has no ref or no connection: its URL cannot be built
 \(`agent-repl-frontend-webview-url')."
   (let* ((url (agent-repl-frontend-webview-url ws))
          (id (agent-repl--webhost-id ws))
          (was (gethash id agent-repl--webhost-pages)))
-    (agent-repl-webhost-ensure)
-    ;; AN ENSURE HANDS THE PAGE TO THE HOST, so it is no longer deferred.
+    ;; AN ENSURE LOADS THE PAGE, so it is no longer deferred.
     (unless (and (equal (plist-get was :url) url) (eq (plist-get was :why) why)
                  (not (plist-get was :deferred)))
       (puthash id (agent-repl--webhost-page-entry url why) agent-repl--webhost-pages)
       (agent-repl--info ws "elisp.webhost.page-ensured ws={ws} id={id} why={why}" :ws ws :id id :why why))
-    ;; A HELD PAGE IS NO LONGER HELD BACK: the host drops its load button.
-    (remhash id agent-repl--webhost-held-back)
-    (agent-repl--webhost-call "ensure" id url)
+    ;; A HELD PAGE IS NO LONGER HELD BACK: the chrome view drops its load button.
+    (when (gethash id agent-repl--webhost-held-back)
+      (remhash id agent-repl--webhost-held-back)
+      (agent-repl--webhost-call "release" id))
+    (let ((outcome (agent-repl--webhost-point
+                    id url (list :downtime (agent-repl--webhost-take-downtime id)))))
+      (agent-repl--log ws "elisp.webhost.page-pointed ws={ws} id={id} outcome={outcome}"
+                       :ws ws :id id :outcome outcome))
     id))
 
 (defun agent-repl-webhost-hold-back (ws)
   "Hold WS\='s page back until the user asks for it.
-The host draws a load button in its place while WS is shown.  Signals
-when WS has no ref: a workspace Emacs shows is always registered."
+The chrome view draws a load button in its place while WS is shown.
+Signals when WS has no ref: a workspace Emacs shows is always registered."
   (let* ((ref (agent-repl-host-ref ws))
          (id (plist-get ref :id))
          (dir (plist-get ref :dir)))
@@ -697,11 +1273,12 @@ when WS has no ref: a workspace Emacs shows is always registered."
     (unless (equal (gethash id agent-repl--webhost-held-back) dir)
       (puthash id dir agent-repl--webhost-held-back)
       (agent-repl--info ws "elisp.webhost.page-held-back ws={ws} id={id}" :ws ws :id id))
+    (agent-repl-webhost-ensure)
     (agent-repl--webhost-call "holdBack" id dir)
     id))
 
 (defun agent-repl-webhost-held-back-p (ws)
-  "Non-nil when the host is meant to hold WS\='s page back."
+  "Non-nil when WS\='s page is held back."
   (let ((id (agent-repl--webhost-id ws)))
     (and id (gethash id agent-repl--webhost-held-back) t)))
 
@@ -715,9 +1292,9 @@ instant can never be charged to a later show it did not cause.")
   "Note that the user\='s switch to WS began now, for the page to measure.
 The page times the switch from this instant to its first shown frame, or to
 its conversation drawn on a first show (webapp/src/switch-latency.ts), and
-reports it to the daemon\='s metrics.  The instant is the host\='s wall
-clock in Unix milliseconds, the clock the page reads too.  Answers the
-instant, which the switch\='s select carries to the sidebar."
+reports it to the daemon\='s metrics.  The instant is the wall clock in Unix
+milliseconds, the clock the page reads too.  Answers the instant, which the
+switch\='s select carries to the sidebar."
   (let ((started (agent-repl--now-unix-ms)))
     (setq agent-repl--webhost-switch-started (cons ws started))
     started))
@@ -750,47 +1327,53 @@ The walk gives it up once (`agent-repl-host-take-downtime')."
     (and ws (fboundp 'agent-repl-host-take-downtime)
          (agent-repl-host-take-downtime ws))))
 
-(defun agent-repl--webhost-downtime-args (id)
-  "The trailing call arguments handing page ID its downtime start: (MS), or nil.
-Takes the instant (`agent-repl--webhost-take-downtime'), so a load that
-asks for no downtime sends the call as it always was."
-  (when-let ((started (agent-repl--webhost-take-downtime id)))
-    (list started)))
-
 (defun agent-repl-webhost-show (ws)
-  "Show WS's page in the host.  Nothing is sent when it is already the one shown.
-A switch the user began to WS (`agent-repl-webhost-note-switch\=') rides the
-show, so the page can measure it."
+  "Show WS's page.  Nothing is sent when it is already the one shown.
+The window showing WS's slot displays the page; this tells the page it is
+shown and the page it replaces that it is not, and tells the chrome view.
+A switch the user began to WS (`agent-repl-webhost-note-switch\=') rides
+the show, so the page can measure it."
   (let ((id (agent-repl--webhost-id ws))
         (switch-started (agent-repl--webhost-take-switch-start ws)))
     (when (fboundp 'agent-repl-page-unload-note-shown)
       (agent-repl-page-unload-note-shown ws))
     (when (and id (not (equal id agent-repl--webhost-shown)))
-      (setq agent-repl--webhost-shown id)
-      (agent-repl--info ws "elisp.webhost.show ws={ws} id={id}" :ws ws :id id)
-      ;; A PAGE A RELOAD DEFERRED BOOTS NOW, the one page the show asks for.
-      (agent-repl--webhost-hand-over-deferred id)
-      (agent-repl--webhost-call "show" id switch-started)
-      ;; THE SIDEBAR'S HIGHLIGHT MOVES WITH THE PAGE, in the same command:
-      ;; the sidebar is a web view of its own (sidebar-view.el).
-      (agent-repl-sidebar-view-mark-shown id))))
+      (let ((previous (and agent-repl--webhost-shown
+                           (gethash agent-repl--webhost-shown agent-repl--webhost-views))))
+        (setq agent-repl--webhost-shown id)
+        (agent-repl--info ws "elisp.webhost.show ws={ws} id={id}" :ws ws :id id)
+        ;; A PAGE A RELOAD DEFERRED BOOTS NOW, the one page the show asks for.
+        (agent-repl--webhost-hand-over-deferred id)
+        (when previous
+          (setf (agent-repl-webhost-view-pending-switch previous) nil)
+          (agent-repl--webhost-post-id (agent-repl-webhost-view-id previous)
+                                       (agent-repl--webhost-presence nil)))
+        (when-let ((next (gethash id agent-repl--webhost-views)))
+          ;; A LISTENING PAGE IS TOLD THE SWITCH NOW; one still loading is
+          ;; told with the presence its hello replays.
+          (if (agent-repl-webhost-view-hello next)
+              (agent-repl--webhost-post-id id (agent-repl--webhost-presence t switch-started))
+            (setf (agent-repl-webhost-view-pending-switch next) switch-started)))
+        (when (agent-repl-webhost-xwidget)
+          (agent-repl--webhost-call "show" id))
+        ;; THE SIDEBAR'S HIGHLIGHT MOVES WITH THE PAGE, in the same command:
+        ;; the sidebar is a web view of its own (sidebar-view.el).
+        (agent-repl-sidebar-view-mark-shown id)))))
 
 (defun agent-repl-webhost-remove (ws &optional unloading)
-  "Drop WS's page from the host, and everything held for it.
-UNLOADING keeps WS's gate slot: the webhost draws the gate itself, so an
-unloaded page's workspace still shows its gate at the composer's height
-\(webapp/src/host/gate.ts).  Answers non-nil when a page was held and is
-now dropped, so the caller reports the unload
+  "Drop WS's page, and everything held for it.
+UNLOADING keeps WS's gate slot: the chrome view draws the gate of a
+workspace with no page, so an unloaded page's workspace still shows its
+gate at the composer's height (webapp/src/host/gate.ts).  Answers non-nil
+when a page was held and is now dropped, so the caller reports the unload
 \(`agent-repl-page-report-unloaded'), and runs
 `agent-repl-webhost-page-removed-functions' with WS.
 
 A REMOVAL WITH NOTHING HELD SENDS NOTHING.  Every teardown of a workspace
 calls this, held page or not, so a workspace whose tab is torn down and
-revived over and over (a slot made with no page each time) wrote a
-`page-removed' record and a host call per teardown for a page already gone
-\(2026-11-23: 1,870 records in 90 minutes, 829 of them for one workspace
-that ensured a page 40 times).  The skip is recorded at DEBUG with its
-cause, so the teardown that asked stays visible."
+revived over and over wrote a `page-removed' record per teardown for a
+page already gone (2026-11-23: 1,870 records in 90 minutes).  The skip is
+recorded at DEBUG with its cause, so the teardown that asked stays visible."
   (when-let ((id (agent-repl--webhost-id ws)))
     (let ((page (gethash id agent-repl--webhost-pages))
           (held-back (gethash id agent-repl--webhost-held-back))
@@ -808,19 +1391,22 @@ cause, so the teardown that asked stays visible."
         (remhash id agent-repl--webhost-held-ingress)
         (when shown
           (setq agent-repl--webhost-shown nil))
+        (agent-repl--webhost-drop-views id "removed")
+        (when (and held-back (agent-repl-webhost-xwidget))
+          (agent-repl--webhost-call "release" id))
+        (agent-repl--webhost-refresh-slot id)
         (agent-repl--info ws "elisp.webhost.page-removed ws={ws} id={id}" :ws ws :id id)
-        (agent-repl--webhost-call "remove" id)
         (when page
           (run-hook-with-args 'agent-repl-webhost-page-removed-functions ws))
         (and page t)))))
 
 (defun agent-repl-webhost-shown-p (ws)
-  "Non-nil when WS\='s page is the one the host shows."
+  "Non-nil when WS's page is the one shown."
   (let ((id (agent-repl--webhost-id ws)))
     (and id (equal id agent-repl--webhost-shown))))
 
 (defun agent-repl-webhost-has-page-p (ws)
-  "Non-nil when the host is meant to hold WS's page."
+  "Non-nil when WS's page is held."
   (let ((id (agent-repl--webhost-id ws)))
     (and id (gethash id agent-repl--webhost-pages) t)))
 
@@ -829,11 +1415,10 @@ cause, so the teardown that asked stays visible."
 A STORED REASON THE RUNNING BUILD NO LONGER NAMES is a page held before the
 current reasons existed: a running Emacs hot-loads new code over the pages
 it holds, and a landing that renames a reason leaves each page with the old
-name (2026-11-25 12:33, a restatement of a page held as `awake' after the
-rename to `allocated' breached the page-state contract).  Such a page is
-rewritten to `held-before-reasons', once, and recorded at INFO.  The reasons
-the build names are page-report.el's (`agent-repl-page-report-held-reasons');
-they are read here, when the reason is asked for, so the order the two files
+name (2026-11-25 12:33).  Such a page is rewritten to
+`held-before-reasons', once, and recorded at INFO.  The reasons the build
+names are page-report.el's (`agent-repl-page-report-held-reasons'); they
+are read here, when the reason is asked for, so the order the two files
 load in during a reload does not matter."
   (let* ((id (agent-repl--webhost-id ws))
          (page (and id (gethash id agent-repl--webhost-pages)))
@@ -846,18 +1431,28 @@ load in during a reload does not matter."
       (setq why 'held-before-reasons))
     why))
 
+(defun agent-repl--webhost-reload-view (view started downtime)
+  "Load VIEW's page again at its URL, in its own view, from STARTED.
+Its facts are forgotten until it says hello again."
+  (setf (agent-repl-webhost-view-hello view) nil
+        (agent-repl-webhost-view-drawn view) nil
+        (agent-repl-webhost-view-pending-switch view) nil
+        (agent-repl-webhost-view-pending-reload view) started
+        (agent-repl-webhost-view-pending-downtime view) downtime)
+  (agent-repl--frontend-webview-navigate-widget (agent-repl--webhost-view-xwidget view)
+                                                (agent-repl-webhost-view-url view)))
+
 (defun agent-repl-webhost-reload-page (ws)
   "Load WS's page again, at its URL now: re-point it when the URL moved
 \(a daemon handover), reload it in place otherwise.  The page keeps the
 reason it was loaded for.  WS's page is held: a page not held is a defect,
 recorded at ERROR and signalled.
 
-A HANDOVER NEVER RELOADS THE HOST.  Reloading it replaced every page at
-once, and the page on screen stood blank for seconds (4.8s on the
-2026-10-23 14:38 deploy).  WS's page alone is re-pointed at the daemon
-WS moved to: the host keeps a shown page on screen until its replacement
-has drawn (host.ts), so nobody sees it blank.  THE HOST\='S OWN CALLS DO
-NOT MOVE WITH A PAGE: they follow the link (`agent-repl-webhost-follow-daemon')."
+A PAGE BEING REPLACED RELOADS ITS REPLACEMENT, at the URL Emacs last
+pointed it to, and the shown page stays until that replacement has drawn.
+Reloading the shown view instead booted the page against the address it
+was leaving (2026-10-30 17:35: 617 boots on the departing daemon, and the
+handover never finished)."
   (let* ((url (agent-repl-frontend-webview-url ws))
          (id (agent-repl--webhost-id ws))
          (started (agent-repl--now-unix-ms)))
@@ -866,35 +1461,34 @@ NOT MOVE WITH A PAGE: they follow the link (`agent-repl-webhost-follow-daemon').
     (unless (gethash id agent-repl--webhost-pages)
       (agent-repl--error ws "elisp.webhost.reload-unheld ws={ws} id={id}" :ws ws :id id)
       (error "webhost: %s holds no page to reload" ws))
-    (cond
-     ;; A DEFERRED PAGE IS NOT IN THE HOST TO RELOAD: it is re-pointed here
-     ;; alone, and boots at its URL when it is shown.
-     ((agent-repl--webhost-deferred-p id)
-      (puthash id (plist-put (copy-sequence (gethash id agent-repl--webhost-pages)) :url url)
-               agent-repl--webhost-pages))
-     ((equal (agent-repl--webhost-page-url id) url)
-      (apply #'agent-repl--webhost-call "reload" id started
-             (agent-repl--webhost-downtime-args id)))
-     (t
-      ;; A RE-POINTED PAGE KEEPS THE REASON IT WAS LOADED FOR: it is the same
-      ;; page, held at the daemon WS moved to.
-      (puthash id (agent-repl--webhost-page-entry url (agent-repl-webhost-page-reason ws))
-               agent-repl--webhost-pages)
-      (apply #'agent-repl--webhost-call "ensure" id url nil started
-             (agent-repl--webhost-downtime-args id))))
+    (let ((downtime (agent-repl--webhost-take-downtime id))
+          (target (or (gethash id agent-repl--webhost-incoming)
+                      (gethash id agent-repl--webhost-views))))
+      (cond
+       ;; A DEFERRED PAGE HAS NO VIEW TO RELOAD: it is re-pointed here alone,
+       ;; and loads at its URL when it is shown.
+       ((agent-repl--webhost-deferred-p id)
+        (puthash id (plist-put (copy-sequence (gethash id agent-repl--webhost-pages)) :url url)
+                 agent-repl--webhost-pages))
+       ((and target (equal (agent-repl-webhost-view-url target) url))
+        (agent-repl--webhost-reload-view target started downtime))
+       (t
+        ;; A RE-POINTED PAGE KEEPS THE REASON IT WAS LOADED FOR: it is the same
+        ;; page, held at the daemon WS moved to.
+        (puthash id (agent-repl--webhost-page-entry url (agent-repl-webhost-page-reason ws))
+                 agent-repl--webhost-pages)
+        (agent-repl--webhost-point id url (list :reload started :downtime downtime)))))
     (agent-repl--info ws "elisp.webhost.page-reloaded ws={ws} id={id} deferred={deferred}"
                       :ws ws :id id :deferred (and (agent-repl--webhost-deferred-p id) t))
     id))
 
 (defun agent-repl-webhost-follow-daemon ()
-  "Point the host's own calls, and the sidebar's, at the daemon they belong on.
+  "Point the chrome view's calls, and the sidebar's, at the daemon they belong on.
 That daemon is the link\='s newest (`agent-repl-webhost-daemon-conn').
-The host keeps its page and every workspace\='s; only where its services\='
-calls, and the sidebar\='s (sidebar-view.el), go moves (`setDaemon').
-Run by the link\='s up, handover and promotion edges, never by a page: a
-handover moves the host once, onto the successor, nothing moves it back
-onto the daemon being left, and a daemon Emacs relinked to after a
-restart (on a fresh port) takes the host\='s calls at its link-up."
+Only where their services\=' calls go moves (`setDaemon'); each page is on
+its own workspace\='s daemon, which a re-point moves
+\(`agent-repl-webhost-reload-page').  Run by the link\='s up, handover and
+promotion edges, never by a page."
   (let ((origin (agent-repl-webhost-origin (agent-repl-webhost-daemon-conn))))
     (unless (equal origin (or agent-repl--webhost-daemon-origin
                               (and agent-repl--webhost-url
@@ -905,20 +1499,15 @@ restart (on a fresh port) takes the host\='s calls at its link-up."
       (agent-repl-sidebar-view-follow-daemon origin))))
 
 (defun agent-repl-webhost-on-link-up (_conn)
-  "Move the host and the sidebar onto the daemon the link just came up on.
-A restarted daemon listens on a fresh port, and the host\='s page still
-names the one that exited."
+  "Move the chrome view and the sidebar onto the daemon the link just came up on."
   (agent-repl-webhost-follow-daemon))
 
 (defun agent-repl-webhost-on-link-handover (_old _new)
-  "Move the host and the sidebar onto the successor the link just accepted."
+  "Move the chrome view and the sidebar onto the successor the link just accepted."
   (agent-repl-webhost-follow-daemon))
 
 (defun agent-repl-webhost-on-link-promote (_old _new)
-  "Keep the host and the sidebar on the successor the link just promoted.
-Already there since its acceptance (`agent-repl-webhost-on-link-handover'),
-so this moves nothing unless the host was loaded on the daemon being left
-in between."
+  "Keep the chrome view and the sidebar on the successor the link just promoted."
   (agent-repl-webhost-follow-daemon))
 
 (add-hook 'agent-repl-link-up-functions #'agent-repl-webhost-on-link-up)
@@ -926,27 +1515,29 @@ in between."
 (add-hook 'agent-repl-link-promote-functions #'agent-repl-webhost-on-link-promote)
 
 (defun agent-repl--webhost-url-origin (url)
-  "The scheme, host and port of URL, as the host page reads its own origin."
+  "The scheme, host and port of URL, as a page reads its own origin."
   (let ((parsed (url-generic-parse-url url)))
     (format "%s://%s:%d" (url-type parsed) (url-host parsed) (url-port parsed))))
 
 (defun agent-repl-webhost-set-gate-dock (ws pixels)
-  "Tell the host the PIXELS tall slot WS's gate takes; kept for its reloads.
-The host draws the gate whether or not WS's page is loaded."
+  "Tell WS's view the PIXELS tall slot its gate takes; kept for its reloads.
+WS's page docks its own gate when it is loaded, and the chrome view draws
+it when it is not, so both are told.  Non-nil when either was told."
   (when-let ((id (agent-repl--webhost-id ws)))
     (puthash id pixels agent-repl--webhost-gate-docks)
-    (agent-repl--webhost-call "setGateDock" id pixels)))
+    (let ((page (agent-repl--webhost-post-id id (agent-repl--webhost-message "gateDock" :pixels pixels)))
+          (chrome (agent-repl--webhost-call "setGateDock" id pixels)))
+      (or page chrome))))
 
 (defun agent-repl-webhost-set-sidebar-offset (pixels)
-  "Tell the host the sidebar's window starts PIXELS below its own.
-Kept for the host's reloads.
-The host draws the sidebar's row panels beside it, at the row's height plus
-this (webapp/src/host/sidebar-popups.ts).  Nothing is sent when PIXELS is
-the offset already told."
+  "Tell every page the sidebar's window starts PIXELS below its own.
+Kept for each page's hello.  A page draws the sidebar's row popups beside
+it, at the row's height plus this (webapp/src/host/sidebar-offset.ts).
+Nothing is sent when PIXELS is the offset already told."
   (unless (equal pixels agent-repl--webhost-sidebar-offset)
     (setq agent-repl--webhost-sidebar-offset pixels)
     (agent-repl--info agent-repl--webhost-central "elisp.webhost.sidebar-offset pixels={pixels}" :pixels pixels)
-    (agent-repl--webhost-call "setSidebarOffset" pixels)))
+    (agent-repl--webhost-broadcast (agent-repl--webhost-message "sidebarOffset" :pixels pixels))))
 
 (defun agent-repl-webhost-set-held-ingress (ws entries)
   "Tell WS's page the held-prompt ingress ENTRIES for WS; kept for its reloads.
@@ -956,7 +1547,7 @@ The page draws them while it cannot reach the daemon, so a prompt sent
 during an outage is seen as taken."
   (when-let ((id (agent-repl--webhost-id ws)))
     (puthash id entries agent-repl--webhost-held-ingress)
-    (agent-repl--webhost-call "setHeldIngress" id entries)))
+    (agent-repl--webhost-post-id id (agent-repl--webhost-message "heldIngress" :entries entries))))
 
 (defun agent-repl-webhost-show-editor-notice (ws text)
   "Hand WS's page TEXT, a notice from its composer; non-nil when sent.
@@ -964,45 +1555,50 @@ The page's footer draws it as a transient line (webapp/src/footer/
 editor-notice.ts).  Not kept for the page's reloads: a transient is over
 once its window passes, so a page that loads later has nothing to draw."
   (when-let ((id (agent-repl--webhost-id ws)))
-    (agent-repl--webhost-call "showEditorNotice" id text)))
+    (agent-repl--webhost-post-id id (agent-repl--webhost-message "editorNotice" :text text))))
 
 (defun agent-repl-webhost-set-log-level (level until-ms)
-  "Raise the host and every page to LEVEL until UNTIL-MS (epoch ms).
-LEVEL `info', with UNTIL-MS nil, closes the window.  Kept for the host's
-reloads while the window lasts.  Non-nil when the call was sent."
+  "Raise the chrome view, the sidebar and every page to LEVEL until UNTIL-MS.
+UNTIL-MS is epoch ms; LEVEL `info', with UNTIL-MS nil, closes the window.
+Kept for every view's load while the window lasts.  Non-nil when the
+chrome view was told."
   (setq agent-repl--webhost-log-level (unless (eq level 'info) (cons level until-ms)))
   (agent-repl-sidebar-view-set-log-level level until-ms)
+  (agent-repl--webhost-broadcast (agent-repl--webhost-message
+                                  "logLevel" :level (symbol-name level) :untilMs until-ms))
   (agent-repl--webhost-call "setLogLevel" (symbol-name level) until-ms))
 
 (defun agent-repl-webhost-dismiss-overlays (ws)
   "Ask WS's page to close every overlay over its feed, its news digest among them."
   (when-let ((id (agent-repl--webhost-id ws)))
-    (agent-repl--webhost-call "dismissOverlays" id)))
+    (agent-repl--webhost-post-id id (agent-repl--webhost-message "dismissOverlays"))))
 
 (defun agent-repl-webhost-set-quiet (quiet)
-  "Tell the sidebar and every page whether the lid-closed QUIET state stands.
-While it stands each page stops its animation, clocks and polling, and
-leaving it lets each draw what the daemon resyncs.  Followed on
-`agent-repl-persistent-wifi-quiet-functions'; a host or sidebar that
-loads is told again by its replay."
+  "Tell the sidebar, the chrome view and every page whether QUIET stands.
+QUIET is persistent wifi's lid-closed quiet state: while it stands each
+page stops its animation, clocks and polling, and leaving it lets each draw
+what the daemon resyncs.  Followed on
+`agent-repl-persistent-wifi-quiet-functions'; a view that loads is told
+again by its hello or its replay."
   (agent-repl-sidebar-view-set-quiet quiet)
+  (agent-repl--webhost-broadcast (agent-repl--webhost-message "quiet" :quiet (if quiet t :json-false)))
   (when (agent-repl-webhost-xwidget)
     (agent-repl--webhost-call "setQuiet" (if quiet t :json-false))))
 
 (add-hook 'agent-repl-persistent-wifi-quiet-functions #'agent-repl-webhost-set-quiet)
 
 (defun agent-repl--webhost-tell-focus-moved (cause)
-  "Tell the sidebar and every page of the host that Emacs moved its focus.
+  "Tell the sidebar, the chrome view and every page that Emacs moved its focus.
 CAUSE is \"window\" or \"composer\" (webapp/src/focus-left.ts
-`FocusMovedCause'): each page lets go of every notice and popup the pointer
-raised on it, and records CAUSE as why.  With no host there are no pages to
-tell, and nothing is sent to them."
+`FocusMovedCause'): each lets go of every notice and popup the pointer
+raised on it, and records CAUSE as why."
   (agent-repl-sidebar-view-focus-moved cause)
+  (agent-repl--webhost-broadcast (agent-repl--webhost-message "focusMoved" :cause cause))
   (when (agent-repl-webhost-xwidget)
     (agent-repl--webhost-call "focusMoved" cause)))
 
 (defun agent-repl-webhost-focus-moved (&rest _)
-  "Tell every page of the host that Emacs moved its focus.
+  "Tell every page that Emacs moved its focus.
 Run from `window-selection-change-functions' and `after-focus-change-function',
 so the selected window changing, or the frame gaining or losing the focus,
 reaches the pages: each lets go of every notice the pointer raised on it
@@ -1013,7 +1609,7 @@ themselves."
   (agent-repl--webhost-tell-focus-moved "window"))
 
 (defun agent-repl-webhost-composer-used ()
-  "Tell the sidebar and every page of the host the user used the composer.
+  "Tell the sidebar and every page the user used the composer.
 THE COMPOSER CLOSES EVERY POPUP (owner request, 2026-11-19): a key or a
 click in the composer lets go of every hover panel and click menu the
 pointer raised in the sidebar or a page, as Emacs moving its focus does.
@@ -1026,54 +1622,13 @@ runs per keystroke."
 (add-hook 'window-selection-change-functions #'agent-repl-webhost-focus-moved)
 (add-function :after after-focus-change-function #'agent-repl-webhost-focus-moved)
 
-;;;; ---- Replay and reload -----------------------------------------------------
-
-(defun agent-repl--webhost-replay-lanes (ids)
-  "IDS split into two lanes around the current workspace: `(AFTER . BEFORE)'.
-The drawn tab order is a RING: the first and last tabs are next to each
-other.  The tabs other than the current one are halved around it: AFTER
-takes the nearer half going forward from the current tab, BEFORE the rest
-going backward, each nearest first, and AFTER takes the odd one out.  So
-with eleven tabs and the tenth current, AFTER is 11, 1, 2, 3, 4 and BEFORE
-is 9, 8, 7, 6, 5.  A page whose workspace has no drawn tab, or every page
-when no tab is current, goes to whichever lane is shorter then, in the
-order given."
-  (let* ((order (and (fboundp 'agent-repl-roster-drawn-tab-order)
-                     (agent-repl-roster-drawn-tab-order)))
-         (n (length order))
-         (current (and (fboundp 'agent-repl--ws-current-name) (agent-repl--ws-current-name)))
-         (here (and current (cl-position current order :test #'equal)))
-         (after-span (/ n 2))
-         after before untabbed)
-    (dolist (id ids)
-      (let* ((ws (agent-repl--webhost-ws-of id))
-             (at (and ws (cl-position ws order :test #'equal))))
-        (if (or (null at) (null here))
-            (push id untabbed)
-          (let ((ahead (mod (- at here) n)))
-            (if (<= ahead after-span)
-                (push (cons ahead id) after)
-              (push (cons (mod (- here at) n) id) before))))))
-    (let* ((nearest-first (lambda (ranked)
-                            (mapcar #'cdr (cl-stable-sort (nreverse ranked) #'< :key #'car))))
-           (after (funcall nearest-first after))
-           (before (funcall nearest-first before)))
-      (dolist (id (nreverse untabbed))
-        (if (<= (length after) (length before))
-            (setq after (append after (list id)))
-          (setq before (append before (list id)))))
-      (cons after before))))
-
-(defun agent-repl--webhost-adopting-p (id)
-  "Non-nil when page ID\='s workspace has an adopt waiting on its page."
-  (let ((ws (agent-repl--webhost-ws-of id)))
-    (and ws (fboundp 'agent-repl-host-adopting-p) (agent-repl-host-adopting-p ws))))
+;;;; ---- The chrome view's replay, and reloads ----------------------------------
 
 (defun agent-repl--webhost-set-deferred (id deferred)
   "Mark page ID's held entry DEFERRED, or no longer, keeping its URL and reason.
-A DEFERRED PAGE IS HELD HERE AND NOT BY THE HOST: a reload handed the host
-only the shown page (`agent-repl--webhost-replay'), and this one is handed
-over when it is shown (`agent-repl--webhost-hand-over-deferred')."
+A DEFERRED PAGE IS HELD HERE WITH NO VIEW: a webapp reload loaded only the
+shown page (`agent-repl--webhost-reload-pages'), and this one is loaded
+when it is shown (`agent-repl--webhost-hand-over-deferred')."
   (when-let ((page (gethash id agent-repl--webhost-pages)))
     (puthash id (if deferred
                     (plist-put (copy-sequence page) :deferred t)
@@ -1081,130 +1636,63 @@ over when it is shown (`agent-repl--webhost-hand-over-deferred')."
              agent-repl--webhost-pages)))
 
 (defun agent-repl--webhost-page-entry (url why)
-  "A held page's entry: held at URL, loaded for WHY, handed to the host."
+  "A held page's entry: held at URL, loaded for WHY, with a view."
   (list :url url :why why))
 
 (defun agent-repl--webhost-deferred-p (id)
-  "Non-nil when page ID is held here and not handed to the host since a reload."
+  "Non-nil when page ID is held here with no view since a reload."
   (plist-get (gethash id agent-repl--webhost-pages) :deferred))
 
 (defun agent-repl-webhost-page-deferred-p (ws)
-  "Non-nil when WS's page is held here and not handed to the host since a reload."
+  "Non-nil when WS's page is held here with no view since a reload."
   (let ((id (agent-repl--webhost-id ws)))
     (and id (agent-repl--webhost-deferred-p id))))
 
 (defun agent-repl--webhost-restate-page (id)
-  "Restate to the daemon what the host holds of page ID's workspace.
-THE DAEMON'S VIEW FOLLOWS THE HOST'S FRAMES: a deferred page has no frame,
-so its deferral and its hand-over each restate it
-\(`agent-repl-page-report-restate'), uncounted, as a reload's retirement
-and replay of the shown page are.  A page whose workspace is not known by
-its id has no ref to report under, and restates nothing."
+  "Restate to the daemon what Emacs holds of page ID's workspace.
+A deferred page has no view, so its deferral and its hand-over each
+restate it (`agent-repl-page-report-restate'), uncounted.  A page whose
+workspace is not known by its id has no ref to report under, and restates
+nothing."
   (when-let ((ws (agent-repl--webhost-ws-of id)))
     (agent-repl-page-report-restate ws)))
 
 (defun agent-repl--webhost-defer-page (id)
-  "Keep page ID held while the reloaded host is not handed it, until it is shown."
+  "End page ID's view and keep the page held, until it is shown."
+  (agent-repl--webhost-drop-views id "deferred")
   (agent-repl--webhost-set-deferred id t)
+  (agent-repl--webhost-refresh-slot id)
   (agent-repl--info (agent-repl--webhost-answer-ws (list :id id))
                     "elisp.webhost.page-deferred id={id}" :id id)
   (agent-repl--webhost-restate-page id))
 
 (defun agent-repl--webhost-hand-over-deferred (id)
-  "Hand the host page ID now that it is shown, when a reload deferred it.
-It boots as a first switch to an unloaded page does: the host creates its
-frame, and the show that follows puts it on screen as it draws.  Non-nil
-when it was handed over."
+  "Load page ID now that it is shown, when a reload deferred it.
+Non-nil when it was loaded."
   (when (agent-repl--webhost-deferred-p id)
     (agent-repl--info (agent-repl--webhost-answer-ws (list :id id))
                       "elisp.webhost.page-handed-over id={id} why=shown" :id id)
-    (agent-repl--webhost-replay-page id nil)
+    (agent-repl--webhost-set-deferred id nil)
+    (agent-repl--webhost-point id (agent-repl--webhost-page-url id)
+                               (list :downtime (agent-repl--webhost-take-downtime id)))
     (agent-repl--webhost-restate-page id)
     t))
 
-(defun agent-repl--webhost-replay-page (id lane)
-  "Hand the host page ID and its state; ID is no longer deferred.
-Given a LANE, the host loads it once the pages before it in LANE have drawn.
-A replay after a reload hands the reload's start with the page
-\(`agent-repl--webhost-reload-started-ms')."
-  (when-let ((url (agent-repl--webhost-page-url id)))
-    (agent-repl--webhost-set-deferred id nil)
-    (apply #'agent-repl--webhost-call "ensure" id url lane agent-repl--webhost-reload-started-ms
-           (agent-repl--webhost-downtime-args id))
-    (when-let ((entries (gethash id agent-repl--webhost-held-ingress)))
-      (agent-repl--webhost-call "setHeldIngress" id entries))))
+(defun agent-repl--webhost-adopting-p (id)
+  "Non-nil when page ID\='s workspace has an adopt waiting on its page."
+  (let ((ws (agent-repl--webhost-ws-of id)))
+    (and ws (fboundp 'agent-repl-host-adopting-p) (agent-repl-host-adopting-p ws))))
 
 (defun agent-repl--webhost-replay ()
-  "Hand the host everything it should hold, after a load: the host starts empty.
-A RELOAD BOOTS ONE PAGE NOW, THE SHOWN ONE.  Every other page held before
-the reload stays held here, DEFERRED: the host is handed it only when the
-user shows it (`agent-repl--webhost-hand-over-deferred'), so a page nobody
-looks at costs the web process nothing until it is shown, and a page that
-was not held before the reload is not held after it.  On the 2026-11-25
-12:32 deploy the reload replayed 13 pages in two lanes beside the loads a
-new daemon asked for, 21 pages booted within 30 seconds on the web
-process\='s one main thread, and it stood blocked for about 15 of them
-\(`webhost.stall' blocks of 2.8s and 3.2s).  Booting each page when it is
-shown is decided over booting them one at a time while the host is idle: a
-page boot holds that same main thread for hundreds of milliseconds, so a
-switch the user makes during one waits on it, and the owner\='s ruling of
-2026-11-23 has a page that is not shown stay quiet until it is.  A switch
-to a deferred page shows what a first switch to an unloaded page shows:
-the host creates its frame and shows it as it boots.
-
-THE HOST\='S FIRST LOAD HANDS EVERY PAGE OVER IN TWO LANES, ONE PAGE AT A
-TIME IN EACH (owner rulings, 2026-10-17): no page was running before it,
-so each page held is one the daemon\='s verdict wants loaded now.  The
-shown page loads now; every other page is handed over IN TURN, in the lane
-after the current workspace or the lane before it, nearest first
-\(`agent-repl--webhost-replay-lanes').  The host loads each lane\='s next
-page once its last has drawn (host.ts).  A switch to a page still waiting
-loads it at once.
-
-A PAGE WHOSE WORKSPACE IS MID-ADOPT LOADS AT ONCE TOO.  A handover\='s
-first transfer reloads the host onto the successor, and the replay comes
-while other workspaces\' adopts are still waiting on their pages: the
-successor\='s rendezvous completes only once the page has called, inside
-the host\='s own 10s call bound.  Queued behind a lane\='s other pages, two
-such pages missed it on the 2026-10-22 11:14 deploy, and both adopts timed
-out (`agent-repl-host-adopting-p')."
-  ;; THE SIDEBAR'S OFFSET, which places the sidebar's row panels.
-  (unless (zerop agent-repl--webhost-sidebar-offset)
-    (agent-repl--webhost-call "setSidebarOffset" agent-repl--webhost-sidebar-offset))
-  ;; EVERY GATE SLOT FIRST, a loaded page's or not: the host draws the gate
-  ;; of whichever workspace is shown (webapp/src/host/gate.ts).
+  "Hand the chrome view everything it should hold, after a load: it starts empty.
+Its gate slots, its held-back pages, the workspace shown, and the log level
+and quiet state standing."
   (maphash (lambda (id pixels) (agent-repl--webhost-call "setGateDock" id pixels))
            agent-repl--webhost-gate-docks)
-  (let (ids)
-    (maphash (lambda (id _page) (push id ids)) agent-repl--webhost-pages)
-    (when agent-repl--webhost-shown
-      (agent-repl--webhost-replay-page agent-repl--webhost-shown nil)
-      ;; A SHOWN PAGE HELD BACK is shown as its load button.
-      (when-let ((dir (gethash agent-repl--webhost-shown agent-repl--webhost-held-back)))
-        (agent-repl--webhost-call "holdBack" agent-repl--webhost-shown dir))
-      (agent-repl--webhost-call "show" agent-repl--webhost-shown))
-    (let* ((rest (delete agent-repl--webhost-shown (nreverse ids)))
-           (adopting (cl-remove-if-not #'agent-repl--webhost-adopting-p rest))
-           (others (cl-remove-if #'agent-repl--webhost-adopting-p rest)))
-      (dolist (id adopting)
-        (agent-repl--webhost-replay-page id nil))
-      (if agent-repl--webhost-reload-started-ms
-          (progn
-            (dolist (id others)
-              (agent-repl--webhost-defer-page id))
-            (agent-repl--info agent-repl--webhost-central "elisp.webhost.replay-shown-only deferred={deferred} adopting={adopting} reload-started-ms={reload_started_ms}"
-                              :deferred (length others) :adopting (length adopting)
-                              :reload_started_ms agent-repl--webhost-reload-started-ms))
-        (let ((lanes (agent-repl--webhost-replay-lanes others)))
-          (dolist (id (car lanes))
-            (agent-repl--webhost-replay-page id "after"))
-          (dolist (id (cdr lanes))
-            (agent-repl--webhost-replay-page id "before"))
-          (agent-repl--info agent-repl--webhost-central "elisp.webhost.replay-in-turn after={after} before={before} adopting={adopting}"
-                            :after (length (car lanes)) :before (length (cdr lanes)) :adopting (length adopting))))))
-  ;; THE RELOAD'S START WAS HANDED WITH THIS REPLAY'S PAGES; a later load is
-  ;; not this reload's.
-  (setq agent-repl--webhost-reload-started-ms nil)
+  (maphash (lambda (id dir) (agent-repl--webhost-call "holdBack" id dir))
+           agent-repl--webhost-held-back)
+  (when agent-repl--webhost-shown
+    (agent-repl--webhost-call "show" agent-repl--webhost-shown))
   (when (and agent-repl--webhost-log-level
              (> (cdr agent-repl--webhost-log-level) (agent-repl--now-unix-ms)))
     (agent-repl--webhost-call "setLogLevel" (symbol-name (car agent-repl--webhost-log-level))
@@ -1212,37 +1700,60 @@ out (`agent-repl-host-adopting-p')."
   (when (agent-repl-persistent-wifi-quiet-p)
     (agent-repl--webhost-call "setQuiet" t)))
 
+(defun agent-repl--webhost-reload-pages (started)
+  "Load the shown page and every page an adopt waits on again, from STARTED,
+and defer every other.
+A RELOAD LOADS THE SHOWN PAGE NOW.  Every other page held before the reload
+stays held here, DEFERRED, with no view: it is loaded only when the user
+shows it, so a page nobody looks at costs nothing until it is shown (owner
+ruling, 2026-11-23).  A PAGE WHOSE WORKSPACE IS MID-ADOPT LOADS AT ONCE TOO:
+the successor\='s rendezvous completes only once the page has called it
+\(2026-10-22 11:14, two adopts timed out behind deferred pages)."
+  (let (ids)
+    (maphash (lambda (id _page) (push id ids)) agent-repl--webhost-pages)
+    (let ((reloaded 0) (deferred 0))
+      (dolist (id ids)
+        (cond
+         ((agent-repl--webhost-deferred-p id))
+         ((or (equal id agent-repl--webhost-shown) (agent-repl--webhost-adopting-p id))
+          (when-let ((view (or (gethash id agent-repl--webhost-incoming)
+                               (gethash id agent-repl--webhost-views))))
+            (agent-repl--webhost-reload-view view started nil)
+            (setq reloaded (1+ reloaded))))
+         (t
+          (agent-repl--webhost-defer-page id)
+          (setq deferred (1+ deferred)))))
+      (agent-repl--info agent-repl--webhost-central
+                        "elisp.webhost.pages-reloaded reloaded={reloaded} deferred={deferred} reload-started-ms={started}"
+                        :reloaded reloaded :deferred deferred :started started))))
+
 (defun agent-repl--webhost-reload-now ()
-  "Reload the host: retire its pages, then navigate.
-THE PAGES END BEFORE THE NAVIGATION, by the host's own act (its
-`retireAll'): a navigation cancels every frame's loads before their
-documents see `pagehide', and each page read its streams' ends as a cut
-link and drew the unreachable chip (2026-10-24).  The navigation runs on
-the host's answer (`agent-repl--webhost-on-retired')."
+  "Reload the webapp in every view: the chrome view, the shown page, the sidebar.
+THE DAEMON IS TOLD FIRST that each page is unloading on purpose
+\(`agent-repl--webhost-report-pages-unloading'), so a page's stream that
+ends with the reload is an awaited hop, never a hop down."
   (setq agent-repl--webhost-reload-timer nil)
-  (if (agent-repl-webhost-xwidget)
-      (agent-repl--webhost-report-pages-unloading
-       (agent-repl--webhost-page-workspaces)
-       #'agent-repl--webhost-retire)
-    (agent-repl--log agent-repl--webhost-central "elisp.webhost.reload-skipped reason=no-host")))
+  (agent-repl--webhost-report-pages-unloading
+   (agent-repl--webhost-page-workspaces)
+   #'agent-repl--webhost-navigate))
 
 (defun agent-repl--webhost-page-workspaces ()
-  "Every workspace the host holds a page for, by name."
+  "Every workspace a page view stands for, by name."
   (let (out)
-    (maphash (lambda (id _page)
+    (maphash (lambda (id _view)
                (when-let ((ws (agent-repl--webhost-ws-of id)))
                  (push ws out)))
-             agent-repl--webhost-pages)
+             agent-repl--webhost-views)
     (nreverse out)))
 
 (defun agent-repl--webhost-report-pages-unloading (workspaces then)
   "Tell the daemon each of WORKSPACES' pages is unloading on purpose, then THEN.
 THE DAEMON IS TOLD FIRST, as a page unload tells it
 \(`agent-repl-host-report-page-unloading'): a page's web stream that ends
-with the host's reload is then an awaited hop, never a hop down, and its
-row is not drawn severed (2026-10-24, seven rows on every webapp deploy).
-THEN runs once every report has answered, landed or not: the reload is
-the deploy's, and a page whose report did not land is recorded."
+with the reload is then an awaited hop, never a hop down, and its row is
+not drawn severed (2026-10-24, seven rows on every webapp deploy).  THEN
+runs once every report has answered, landed or not: the reload is the
+deploy's, and a page whose report did not land is recorded."
   (let ((left (length workspaces)))
     (if (zerop left)
         (funcall then)
@@ -1256,84 +1767,49 @@ the deploy's, and a page whose report did not land is recorded."
              (agent-repl--info ws "elisp.webhost.reload-unloading-unreported ws={ws}" :ws ws)
              (funcall answered))))))))
 
-(defun agent-repl--webhost-retire ()
-  "Ask the host to end every page, navigating it on its answer."
-  (if (agent-repl-webhost-read "retireAll" nil 'agent-repl--webhost-on-retired)
-      (agent-repl--log agent-repl--webhost-central "elisp.webhost.retiring pages={pages}"
-                       :pages (hash-table-count agent-repl--webhost-pages))
-    (agent-repl--webhost-navigate)))
-
-(defun agent-repl--webhost-on-retired (raw)
-  "Navigate the host now that RAW, its `retireAll' answer, says its pages ended.
-Called BY SYMBOL from the read channel (`agent-repl-webhost-read').
-
-THE RELOAD NAVIGATES EXACTLY ONCE.  A host older than `retireAll' answers
-`unknown-call', and that answer's own handling reloads it
-\(`agent-repl--webhost-predates-call'): navigating here too sent the host
-three navigations in 20ms, each cutting off the last (2026-10-24).  A host
-still booting answers `queued' and holds no page yet, so it is navigated.
-An answer that cannot be read is recorded at ERROR and still navigates: it
-is the reload asked for."
-  (let ((outcome nil))
-    (condition-case err
-        (let ((answer (agent-repl-webhost-parse-answer raw)))
-          (agent-repl--webhost-answered raw)
-          (setq outcome (plist-get answer :outcome))
-          (agent-repl--info agent-repl--webhost-central "elisp.webhost.retired outcome={outcome} pages={pages}"
-                            :outcome outcome :pages (plist-get answer :pages)))
-      (error
-       (agent-repl--error agent-repl--webhost-central
-                          "elisp.webhost.retire-answer-unreadable raw={raw} error={error}" :raw (prin1-to-string raw) :error (prin1-to-string err))))
-    (if (equal outcome "unknown-call")
-        (agent-repl--info agent-repl--webhost-central
-                          "elisp.webhost.retire-predated: the host predates retireAll; its reload is the predates call's")
-      (agent-repl--webhost-navigate))))
-
 (defun agent-repl--webhost-navigate ()
-  "Navigate the host to its URL on its daemon; its load replays the rest.
-Its daemon is the one it belongs on (`agent-repl-webhost-daemon-conn'),
-read as the navigation runs, never when the reload was asked for, so a
-handover in between cannot land the host on the daemon it left.  With no
-link standing the host is left where it is, at WARN: the daemon the link
-next reaches pushes the host\='s reload itself when the host runs another
-webapp than it serves."
+  "Reload every view onto the daemon each belongs on.
+The chrome view and the sidebar go to the link\='s daemon
+\(`agent-repl-webhost-daemon-conn'), read as the navigation runs, never
+when the reload was asked for, so a handover in between cannot land them on
+the daemon it left; the pages reload at their own URLs
+\(`agent-repl--webhost-reload-pages').  With no link standing the chrome
+view is left where it is, at WARN: the daemon the link next reaches pushes
+the reload itself when it serves another webapp."
   (let ((xw (agent-repl-webhost-xwidget))
-        (conn (agent-repl-webhost-daemon-conn)))
+        (conn (agent-repl-webhost-daemon-conn))
+        (started (agent-repl--now-unix-ms)))
+    (agent-repl--webhost-reload-pages started)
     (cond
      ((null xw)
-      (agent-repl--log agent-repl--webhost-central "elisp.webhost.reload-skipped reason=no-host"))
+      (agent-repl--log agent-repl--webhost-central "elisp.webhost.reload-skipped reason=no-chrome-view"))
      ((null conn)
-      (agent-repl--warn agent-repl--webhost-central "elisp.webhost.reload-skipped reason=no-link pages={pages}"
-                        :pages (hash-table-count agent-repl--webhost-pages)))
+      (agent-repl--warn agent-repl--webhost-central "elisp.webhost.reload-skipped reason=no-link"))
      (t
       (setq agent-repl--webhost-url (agent-repl-webhost-url conn)
-            agent-repl--webhost-daemon-origin nil
-            agent-repl--webhost-reload-started-ms (agent-repl--now-unix-ms))
+            agent-repl--webhost-daemon-origin nil)
       (agent-repl--webhost-load xw)
-      ;; THE SIDEBAR RELOADS WITH THE HOST, onto the same daemon, so the
-      ;; two documents run one build (sidebar-view.el).
+      ;; THE SIDEBAR RELOADS WITH THE CHROME VIEW, onto the same daemon, so
+      ;; the two documents run one build (sidebar-view.el).
       (agent-repl-sidebar-view-navigate conn)
-      (agent-repl--info agent-repl--webhost-central "elisp.webhost.reloaded pages={pages}"
-                        :pages (hash-table-count agent-repl--webhost-pages))))))
+      (agent-repl--info agent-repl--webhost-central "elisp.webhost.reloaded")))))
 
 (defun agent-repl-webhost-reload ()
-  "Reload the host, and so every page, on the daemon it belongs on, once per turn.
-Every page re-pointed in one turn of the command loop reloads the host
-once, on the next turn.  The build the host comes onto is nobody's to
-name, so the build a deploy brought is forgotten."
+  "Reload the webapp in every view, once per turn of the command loop.
+Every reload asked for in one turn of the command loop runs once, on the
+next turn.  The build the views come onto is nobody's to name, so the
+build a deploy brought is forgotten."
   (setq agent-repl--webhost-build nil)
   (unless agent-repl--webhost-reload-timer
     (setq agent-repl--webhost-reload-timer
           (run-at-time 0 nil #'agent-repl--webhost-reload-now))))
 
 (defun agent-repl-webhost-reload-onto (build)
-  "Reload the host onto the webapp BUILD a deploy brings.
-THE HOST RELOADS ONCE PER BUILD.  A deploy tells every workspace with a
+  "Reload the webapp in every view onto the BUILD a deploy brings.
+THE VIEWS RELOAD ONCE PER BUILD.  A deploy tells every workspace with a
 stale page, each on its own stream, so the pushes arrive over several
-turns of the command loop (eight in 100ms, 2026-10-17), and each reload
-replays every page.  The host's reload fetches the build the daemon
-serves, which is BUILD from the first push on, so a push naming the build
-the host was last reloaded onto is already met."
+turns of the command loop (eight in 100ms, 2026-10-17), and a push naming
+the build the views were last reloaded onto is already met."
   (if (equal build agent-repl--webhost-build)
       (agent-repl--info agent-repl--webhost-central "elisp.webhost.reload-met build={build}" :build build)
     (agent-repl-webhost-reload)

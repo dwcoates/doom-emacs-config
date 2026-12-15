@@ -4210,6 +4210,9 @@ introducing a sibling raw `make-process' site."
     agent-repl--frontend-webview-reload-widget
     agent-repl--frontend-webview-navigate-widget
     agent-repl--frontend-webview-uri
+    agent-repl--frontend-attach-hidden
+    agent-repl--frontend-webview-process-id
+    agent-repl--frontend-widget-view-window
     agent-repl--image-call-process
     agent-repl--image-clipboard-selection
     agent-repl--executable-find

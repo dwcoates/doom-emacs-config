@@ -445,5 +445,29 @@ Binds what `agent-repl-test-profiling--with-root' binds."
   (agent-repl-test-profiling--with-tour
     (should (equal (agent-repl-profiling-switch-tour-cancel) "no tour running"))))
 
+;;;; ---- The web views sampled ----
+
+(ert-deftest agent-repl-test-profiling-samples-every-page-view-the-chrome-view-and-the-sidebar ()
+  "Each page view is sampled under its workspace, beside the chrome view and the sidebar."
+  (let ((page (generate-new-buffer " *page*"))
+        (chrome (generate-new-buffer " *chrome*"))
+        (sidebar (generate-new-buffer " *sidebar*")))
+    (unwind-protect
+        (cl-letf (((symbol-function 'agent-repl-webhost-page-buffers) (lambda () (list (cons "alpha" page))))
+                  ((symbol-function 'agent-repl-webhost-buffer) (lambda () chrome))
+                  ((symbol-function 'agent-repl-sidebar-view-buffer) (lambda () sidebar)))
+          ;; Act / Assert
+          (should (equal (agent-repl-profiling--page-buffers)
+                         (list (cons "alpha" page) (cons "chrome" chrome) (cons "sidebar" sidebar)))))
+      (mapc #'kill-buffer (list page chrome sidebar)))))
+
+(ert-deftest agent-repl-test-profiling-leaves-out-a-view-that-does-not-exist ()
+  "With no page, chrome view or sidebar standing, nothing is sampled."
+  (cl-letf (((symbol-function 'agent-repl-webhost-page-buffers) #'ignore)
+            ((symbol-function 'agent-repl-webhost-buffer) #'ignore)
+            ((symbol-function 'agent-repl-sidebar-view-buffer) #'ignore))
+    ;; Act / Assert
+    (should-not (agent-repl-profiling--page-buffers))))
+
 (provide 'test-profiling)
 ;;; test-profiling.el ends here

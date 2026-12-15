@@ -72,8 +72,6 @@
 (declare-function agent-repl-startup-first-hooks-arm "startup" ())
 (declare-function agent-repl-startup-reach "startup" (milestone))
 (declare-function agent-repl-startup-ended "startup" ())
-(declare-function agent-repl-webhost-xwidget "webhost" ())
-(declare-function agent-repl--frontend-make-slot-buffer "frontend" (name xw))
 (declare-function agent-repl--pseudo-workspace-name-p "core" (ws))
 (declare-function agent-repl--ws-current-name "workspace" ())
 
@@ -253,7 +251,7 @@ connection, and otherwise a function that cancels the request's stream."
 
 (defun agent-repl-open-tabs--page (name hidden)
   "Make workspace NAME's slot unless it is HIDDEN; return the page arm.
-`:loading' when the host holds NAME's page now (made here, or already
+`:loading' when NAME's page is held now (made here, or already
 standing), `:none' when it is HIDDEN or holds no page: a slot is made with
 a page wherever one is wanted (`agent-repl-page-unload-wanted-p': every
 workspace held here but a cold-gated one, whose show holds it back).  A
@@ -302,8 +300,7 @@ left unasked, and the next link-up or roster walk asks again."
                                  rows workspaces)))
     (when startup
       (setq agent-repl-open-tabs--startup 'running)
-      (agent-repl-open-tabs--say "opening {rows_count} workspaces…" :rows_count (length rows))
-      (agent-repl-open-tabs--show-host-while-starting))
+      (agent-repl-open-tabs--say "opening {rows_count} workspaces…" :rows_count (length rows)))
     (if-let ((cancel (apply agent-repl-open-tabs-sender workspaces
                             (lambda (frame) (agent-repl-open-tabs--on-frame frame startup))
                             (lambda (outcome)
@@ -321,46 +318,6 @@ left unasked, and the next link-up or roster walk asks again."
       (agent-repl--info agent-repl-open-tabs--central
                         "elisp.open-tabs.unsent workspaces={workspaces} reason=no-connection"
                         :workspaces (length rows)))))
-
-;;;; ---- The host on screen while the startup chooses -------------------------
-
-;; A PAGE RUNS ONLY WHILE THE HOST IS ON SCREEN.  WebKit stops running a web
-;; view that no window displays, shortly after it was made (2026-10-12: the
-;; daemon answered the startup's first pages within 45ms, and the pages heard
-;; the answers 194s later, once a tab put the host on screen).  The startup's
-;; tabs wait for their pages to draw, so with nothing displaying the host the
-;; startup could wait on itself.  While the frame stands on the startup's
-;; placeholder, its window displays the host -- empty until a page is shown
-;; -- so every page runs from the moment it is asked for.  The startup's
-;; first opened tab then takes the frame, and the view is dropped when the
-;; startup ends.
-
-(defconst agent-repl-open-tabs--startup-view-name " *agent-repl-opening*"
-  "The buffer that displays the host while the startup chooses.")
-
-(defun agent-repl-open-tabs--show-host-while-starting ()
-  "Display the web view host in the selected window, while on the placeholder.
-Nothing happens when there is no host (no page was loaded), or when the
-frame already stands on a workspace of the user's."
-  (let ((xw (agent-repl-webhost-xwidget))
-        (current (agent-repl--ws-current-name)))
-    (if (not (and xw current (agent-repl--pseudo-workspace-name-p current)))
-        (agent-repl--log agent-repl-open-tabs--central
-                         "elisp.open-tabs.startup-view-skipped host={host} current={current}"
-                         :host (and xw t) :current current)
-      (let ((buf (or (get-buffer agent-repl-open-tabs--startup-view-name)
-                     (agent-repl--frontend-make-slot-buffer
-                      agent-repl-open-tabs--startup-view-name xw))))
-        (set-window-buffer (selected-window) buf)
-        (agent-repl--info agent-repl-open-tabs--central
-                          "elisp.open-tabs.startup-view-shown current={current}" :current current)))))
-
-(defun agent-repl-open-tabs--drop-startup-view ()
-  "Drop the buffer that displayed the host while the startup chose."
-  (when-let ((buf (get-buffer agent-repl-open-tabs--startup-view-name)))
-    (let ((kill-buffer-query-functions nil))
-      (kill-buffer buf))
-    (agent-repl--info agent-repl-open-tabs--central "elisp.open-tabs.startup-view-dropped")))
 
 (defun agent-repl-open-tabs--forget-page-waits (ids request)
   "Forget every page wait of IDS that REQUEST holds.
@@ -769,7 +726,6 @@ are asked for at once."
   "End this process's first open, for WHY, and arm Doom's one-time setup."
   (setq agent-repl-open-tabs--startup 'done)
   (agent-repl--info agent-repl-open-tabs--central "elisp.open-tabs.startup-ended why={why}" :why why)
-  (agent-repl-open-tabs--drop-startup-view)
   (agent-repl-roster-apply-current)
   (agent-repl-startup-ended)
   (agent-repl-startup-first-hooks-arm))

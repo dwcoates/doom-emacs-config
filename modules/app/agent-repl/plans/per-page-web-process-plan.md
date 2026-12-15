@@ -73,39 +73,69 @@ keys on site (every page is a `localhost`/`127.0.0.1` site), so it is not used.
 
 ### 2. Emacs (`lisp/webhost.el`, `lisp/frontend.el`, `lisp/page-unload.el`, ...)
 
-- Each loaded workspace page is its own xwidget at the page's URL. The host's
-  `Host` API (`ensure`, `show`, `remove`, `holdBack`, `reload`, lanes,
-  the replacement swap on a handover, `retireAll`, `selection`, `editing`,
-  `drawn`, `ids`, focus/quiet/log-level fan-out) moves into Emacs, which now
-  owns the views as well as the desired state.
-- A page view is attached hidden to the feed window the moment it is created
-  (`xwidget-webkit-attach-hidden`), so every loaded page is live before its
-  first switch. A workspace's slot buffer displays its own page's xwidget; a
-  switch displays the target slot in the feed window.
-- Emacs calls a page through `window.agentReplPage` (script evaluation into
-  that page's view); a page reports through the script message channel. The
-  facts Emacs reads back (drawn, selection, editing, highlight, pressed,
-  overlay) are mirrored in Emacs from those messages.
-- The webhost survives as the CHROME view: it draws the cold gate band in a
-  window of its own in the composer's slot, and the load button in the feed
-  window for a held-back page. It holds no page.
-- Emacs reports each page view's process id to the daemon whenever it changes
-  (a new view, a reload's new process, a removal).
+Built on branch `per-page-views`.
+
+- Each loaded workspace page is its own xwidget at the page's URL, in a
+  hidden buffer of its own (`agent-repl--webhost-views`). Emacs owns the
+  views as well as the desired state: ensure, show, remove, hold-back,
+  reload in place, the handover replacement swap (a shown, drawn page
+  stays until its replacement draws, bounded at 30 s), and the webapp
+  reload (the shown and mid-adopt pages reload in their views; every
+  other page's view ends and the page stays held, deferred, until shown).
+- Lanes are gone: they paced page boots on the one shared main thread,
+  and each page now has a main thread of its own.
+- A page view is attached hidden to the frame's window the moment it is
+  created (`xwidget-webkit-attach-hidden`, behind the boundary wrapper
+  `agent-repl--frontend-attach-hidden`), and again on every window change
+  that left it in no window (`window-configuration-change-hook`). The
+  startup's placeholder view that kept the host on screen is gone.
+- A workspace's slot buffer displays its page's xwidget once the page has
+  drawn (bounded at 10 s, then shown as it is at WARN), and the webhost's
+  chrome view until then, so a page still booting never flashes WebKit's
+  white sheet.
+- Emacs calls a page through `window.agentReplPage.post(MESSAGE)`, queued
+  on `window.__agentReplPagePending` until the page connects; a page
+  reports through the `script-message` xwidget event. Emacs mirrors drawn,
+  selection, held highlight and editing; the copy keys read that mirror
+  directly (`agent-repl-webhost-selection`), with no script round trip.
+- The webhost survives as the CHROME view, displayed in a workspace's view
+  window only while that workspace has no loaded page: it draws the load
+  button and the cold gate at its bottom, as the host did. A LOADED page
+  docks its own gate (`webapp/src/feed/gate-dock.ts`, at least the slot
+  Emacs tells, `gateDock`), under its feed, so the gate's compact submenu
+  shrinks the feed rather than covering it (owner ruling). Emacs's window
+  layout is unchanged: while a gate stands the input window hides and the
+  view window takes its slot. (One xwidget is shown in one window at a
+  time, so the plan's gate band in a window of its own beside a load
+  button in the feed window could not both stand.)
+- Emacs reports each page view's pid on the page report it already sends
+  (`agentrepl.v1.ReportPageStateLoaded.web_process`,
+  `agentrepl.v1.ReportPageStateHeld.web_process`): a load names it when the
+  view has one, and each new pid (a view's first process, a reload's or a
+  crash relaunch's) is restated held.
+- Startup refuses an Emacs without `xwidget-agent-repl-pages` at once
+  (a warning and an ERROR at load, `agent-repl--frontend-check-page-views`),
+  every gui open refuses it, and `doom doctor` reports it.
 
 ### 3. Webapp (`webapp/src`)
 
 - `host/embed.ts`: a page speaks to Emacs directly (script messages out,
-  `window.agentReplPage` in) instead of to a parent window. `protocol.ts`'s
-  messages keep their shapes; only the transport changes.
-- The page census and the stall probe (`host/load-census.ts`,
-  `host/stall-heartbeat.ts`) run in every page document, each reporting as its
-  own process's document, so the stall beat keeps a window per page process.
-- The sidebar's panels (`host/sidebar-popups.ts`) are drawn by the shown page
-  from the daemon relay; the sidebar hands them to the daemon instead of a
-  `BroadcastChannel`, and pointer enter/leave goes back the same way.
-- `host/host.ts` shrinks to the chrome document (gate band, load button).
-- An unshown page still pauses its animations and skips its body's rendering
-  (`unshown-animations.ts`): a covered view renders at 60 fps otherwise.
+  `window.agentReplPage.post` in). `protocol.ts` keeps its message shapes;
+  it drops the messages that fed the host's frames and popup layer
+  (`restyleTurn`, `restyled`, `restyleGranted`, `pressed`, `dismissKey`,
+  `bubbleOverlay`) and gains `gateDock` and `sidebarOffset`
+  (`host/sidebar-offset.ts`, which the relayed panels place by).
+- Restyle turns are gone: a hidden page keeps the feed text scale until
+  it is shown.
+- `host/host.ts` is the chrome view: the shown workspace, held-back pages,
+  gate slots, its own daemon, log level, quiet and focus; it posts its
+  presses (which Emacs relays to every page as `webhostPressed`) and its
+  selection to Emacs.
+- `presence.ts` reads "embedded" as running in an Emacs web view.
+- The page census and the stall probe, and the sidebar's panels drawn by
+  the shown page from the daemon relay, are `per-page-daemon-relay`'s.
+- An unshown page still pauses its animations and skips its body's
+  rendering (`unshown-animations.ts`), driven by its own presence.
 
 ### 4. Daemon and protos (`proto/`, `daemon/`)
 

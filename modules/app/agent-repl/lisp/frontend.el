@@ -29,13 +29,15 @@
 ;;     header-line; the panel is chrome, not a browser, so the
 ;;     header-line is cleared on mount.
 ;;
-;; ONE WEB VIEW, A SLOT PER WORKSPACE.  Every workspace's page lives in
-;; the one host web view (webhost.el), as an iframe.  A workspace's webview
-;; buffer is a SLOT: it holds no web view of its own, only a display of the
-;; host's xwidget, so showing the slot in a window shows the host there and
-;; the host shows that workspace's page (`agent-repl--frontend-show-displayed-pages').
+;; ONE WEB VIEW PER PAGE, A SLOT PER WORKSPACE.  Every loaded workspace page
+;; is a web view of its own (webhost.el), in a WebKit process of its own.  A
+;; workspace's webview buffer is a SLOT: it holds no web view itself, only a
+;; display of an xwidget, its page's once that page has drawn and the
+;; webhost's chrome view's until then, so showing the slot in a window shows
+;; that view there, and the page is told it is shown
+;; (`agent-repl--frontend-show-displayed-pages').
 ;;
-;; The WKWebView is external state: the host's creation funnels through the
+;; The WKWebView is external state: every view's creation funnels through the
 ;; boundary wrapper `agent-repl--frontend-make-webview-buffer',
 ;; registered in `agent-repl--external-boundary-functions'; batch tests
 ;; mock it (xwidgets do not exist in `emacs -batch' builds anyway).
@@ -123,10 +125,11 @@
 (declare-function evil-normalize-keymaps "evil-core" (&optional state))
 
 (defvar xwidget-webkit-buffer-name-format)
+(declare-function xwidget-webkit-attach-hidden "xwidget" (xwidget window))
+(declare-function xwidget-webkit-process-id "xwidget" (xwidget))
 (defvar agent-repl--owning-workspace)
 
-;; The one web view holding every workspace's page (webhost.el).
-(declare-function agent-repl-webhost-ensure "webhost" ())
+;; The workspace pages' web views and the chrome view (webhost.el).
 (declare-function agent-repl-sidebar-view-show "sidebar-view" ())
 (declare-function agent-repl-sidebar-view-hide "sidebar-view" ())
 (declare-function agent-repl-webhost-xwidget "webhost" ())
@@ -140,6 +143,8 @@
 (declare-function agent-repl-webhost-reload-page "webhost" (ws))
 (declare-function agent-repl-webhost-show "webhost" (ws))
 (declare-function agent-repl-webhost-buffer "webhost" ())
+(declare-function agent-repl-webhost-selection "webhost" (ws))
+(declare-function agent-repl-webhost-slot-xwidget "webhost" (ws))
 (declare-function agent-repl-webhost-url "webhost" (conn))
 (defvar agent-repl--webhost-url)
 (declare-function agent-repl-webhost-reload "webhost" ())
@@ -200,6 +205,35 @@ build that has not happened to load xwidget.el yet."
        (require 'xwidget nil t)
        (fboundp 'xwidget-webkit--create-new-session-buffer)))
 
+(defun agent-repl--frontend-page-views-available-p ()
+  "Return non-nil when this Emacs has zettel-emacs's page view primitives.
+Each workspace page is a web view of its own, kept live while hidden by
+`xwidget-webkit-attach-hidden', speaking to Emacs through `script-message'
+xwidget events, and naming its process through `xwidget-webkit-process-id'
+\(webhost.el); the build that has all three provides
+`xwidget-agent-repl-pages'."
+  (featurep 'xwidget-agent-repl-pages))
+
+(defconst agent-repl--page-views-remedy
+  (concat "agent-repl: this Emacs lacks zettel-emacs's page view primitives "
+          "(feature `xwidget-agent-repl-pages'), which every workspace page needs: "
+          "each page is a web view of its own, kept live while hidden.\n\n"
+          "Rebuild Emacs from zettel-emacs at the commit requirements.json pins "
+          "(the agent-repl-install skill does it), then restart Emacs.")
+  "What a refusal for want of the page view primitives tells the user.")
+
+(defun agent-repl--frontend-check-page-views ()
+  "Record and warn, once at load, when this Emacs lacks the page primitives.
+An Emacs with xwidgets but without them opens no workspace page
+\(`agent-repl--frontend-require-xwidget'), so the startup says so at once
+rather than at the first open.  Non-nil when it warned."
+  (when (and (featurep 'xwidget-internal)
+             (not (agent-repl--frontend-page-views-available-p)))
+    (agent-repl--error '(:agent-repl-central "the editor's capabilities span every workspace")
+                       "elisp.frontend.page-views-missing feature=xwidget-agent-repl-pages")
+    (display-warning 'agent-repl agent-repl--page-views-remedy :error)
+    t))
+
 (defun agent-repl--xwidget-remedy ()
   "Return the recipe, as indented lines, for obtaining an xwidget Emacs.
 The Homebrew formulae are offered only on darwin, where they are the two
@@ -229,7 +263,10 @@ back the recipe out instead of just the diagnosis."
       "frontend requires — and the gui is the only frontend.\n\n"
       "Rebuild Emacs with xwidgets:\n"
       (agent-repl--xwidget-remedy)
-      "\nThen verify with:  M-: (featurep 'xwidget-internal)  =>  t"))))
+      "\nThen verify with:  M-: (featurep 'xwidget-internal)  =>  t")))
+  (unless (agent-repl--frontend-page-views-available-p)
+    (agent-repl--error ws "gui open rejected: page-views-unavailable feature=xwidget-agent-repl-pages")
+    (user-error "%s" agent-repl--page-views-remedy)))
 
 ;;;; ---- Webview buffer lifecycle ---------------------------------------------
 
@@ -255,10 +292,12 @@ webview).  Body does nothing but the external calls; tests mock via
     buf))
 
 (defun agent-repl--frontend-make-slot-buffer (name xw)
-  "Create buffer NAME as a SLOT displaying the host's xwidget XW.
-The slot holds one character whose display is XW, so a window showing the
-slot shows the host.  No native view is created: the host's one web view is
-displayed, which is what makes a workspace's buffer free to create."
+  "Create buffer NAME as a SLOT displaying the xwidget XW.
+The slot holds one character whose display is an xwidget, so a window
+showing the slot shows that web view: the workspace's own page once it has
+drawn, and the webhost's chrome view while it has none (webhost.el
+`agent-repl-webhost-slot-xwidget').  No native view is created here: the
+page's web view is its own buffer's, so a slot is free to create."
   (let ((buf (generate-new-buffer name)))
     (with-current-buffer buf
       ;; The same major mode a web view's own buffer has, so every key the
@@ -268,10 +307,22 @@ displayed, which is what makes a workspace's buffer free to create."
       (when (fboundp 'xwidget-webkit-mode)
         (xwidget-webkit-mode))
       (let ((inhibit-read-only t))
-        (insert (propertize "*" 'display (list 'xwidget :xwidget xw))))
+        (insert "*"))
       (setq buffer-read-only t)
       (goto-char (point-min)))
+    (agent-repl--frontend-slot-display buf xw)
     buf))
+
+(defun agent-repl--frontend-slot-display (buf xw)
+  "Make slot BUF display the xwidget XW; non-nil when that changed anything.
+A slot already displaying XW is left alone, so no window showing it
+redraws for nothing."
+  (with-current-buffer buf
+    (let ((spec (list 'xwidget :xwidget xw)))
+      (unless (equal (get-text-property (point-min) 'display) spec)
+        (let ((inhibit-read-only t))
+          (put-text-property (point-min) (1+ (point-min)) 'display spec))
+        t))))
 
 (defun agent-repl--frontend-widget-size (xw)
   "External-boundary wrapper: XW's requested size, as (WIDTH HEIGHT).
@@ -325,19 +376,18 @@ Registered on `window-size-change-functions' and
 (add-hook 'window-size-change-functions #'agent-repl--frontend-fit-webviews)
 (add-hook 'window-buffer-change-functions #'agent-repl--frontend-fit-webviews)
 
-;; THE HOST SHOWS WHATEVER PAGE IS ON SCREEN.  Every workspace's slot displays
-;; the one host web view, so which page the host shows is decided by which
-;; workspace's slot a window of the selected frame displays: a switch puts the
-;; arriving workspace's layout on the frame, its slot in its webview window,
-;; and the host shows that workspace's page in the same redisplay.  Nothing
-;; else tells the host what to show, so the page on screen and the slot on
-;; screen cannot disagree.
+;; THE PAGE SHOWN IS THE PAGE ON SCREEN.  Every workspace's slot displays its
+;; own page's web view (or the chrome view while it has none), so which page
+;; is shown is decided by which workspace's slot a window of the selected
+;; frame displays: a switch puts the arriving workspace's layout on the
+;; frame, its slot in its webview window, and its page is told it is shown
+;; in the same redisplay.  Nothing else decides what is shown, so the page
+;; told it is shown and the slot on screen cannot disagree.
 
 (defun agent-repl--frontend-show-displayed-pages (&optional frame)
-  "Show, in the host, the page of the workspace whose slot FRAME displays.
+  "Show the page of the workspace whose slot FRAME displays.
 Registered on `window-buffer-change-functions', which calls it with FRAME.
-Only the selected frame decides: the host is one web view, shown in one
-window at a time."
+Only the selected frame decides: one page is shown at a time."
   (let ((frame (or frame (selected-frame))))
     (when (eq frame (selected-frame))
       (walk-windows
@@ -439,6 +489,38 @@ external call; tests mock via `cl-letf'.  Registered in
 `agent-repl--external-boundary-functions'."
   (require 'xwidget)
   (xwidget-webkit-uri xwidget)) ;; ALLOW-EXTERNAL-BOUNDARY
+
+;;;; ---- Page views: the zettel-emacs primitives ---------------------------------
+;;
+;; EACH WORKSPACE PAGE IS A WEB VIEW OF ITS OWN (webhost.el), and Emacs keeps
+;; every one live by giving it a view in the frame's window the moment it is
+;; created, hidden until shown: WebKit freezes a web view in no window.  The
+;; three wrappers below are the zettel-emacs primitives that do it
+;; (`xwidget-agent-repl-pages'), each an external boundary the tests mock.
+
+(defun agent-repl--frontend-attach-hidden (xw window)
+  "External-boundary wrapper: give XW a hidden view in WINDOW's frame.
+WebKit then runs XW's page as visible before it is ever drawn, and a later
+redisplay of XW in WINDOW reuses the view.  Signals when XW is shown in
+another window.  Registered in `agent-repl--external-boundary-functions'."
+  (require 'xwidget)
+  (xwidget-webkit-attach-hidden xw window)) ;; ALLOW-EXTERNAL-BOUNDARY
+
+(defun agent-repl--frontend-webview-process-id (xw)
+  "External-boundary wrapper: the pid of XW's WebKit web content process.
+Nil before the view has a process.  Registered in
+`agent-repl--external-boundary-functions'."
+  (require 'xwidget)
+  (xwidget-webkit-process-id xw)) ;; ALLOW-EXTERNAL-BOUNDARY
+
+(defun agent-repl--frontend-widget-view-window (xw)
+  "External-boundary wrapper: a live window holding a view of XW, or nil.
+A view stays in its window while hidden, so nil means XW is in no window,
+where WebKit freezes it.  Registered in
+`agent-repl--external-boundary-functions'."
+  (require 'xwidget)
+  (seq-find (lambda (window) (xwidget-view-lookup xw window)) ;; ALLOW-EXTERNAL-BOUNDARY
+            (window-list-1 nil 'nomini t)))
 
 ;;;; ---- Webview buffer adoption ----------------------------------------------
 
@@ -578,16 +660,12 @@ other stock xwidget binding still resolves through the parent."
 ;; `agent-repl-frontend-copy-selection', which asks the page and then
 ;; either copies or replays the key with this mode's map out of the way.
 ;;
-;; WHY THE ASK BLOCKS.  The page answers asynchronously (a
-;; `javascript-callback' xwidget event), but the fall-through must happen
-;; BEFORE any key the reader types after it: `C-c' is a prefix, and
-;; `C-c C-k' typed quickly must still be `C-c C-k'.  So the command waits
-;; for the answer as a latch, reading events itself: `read-event' runs the
-;; xwidget callback internally (special events are handled inside
-;; `read_char'), and every ordinary event that arrives first is held and
-;; replayed, in order, after the outcome.  No timer and no duration is
-;; involved; the order of the reader's keys is preserved by construction.
-;; `C-g' while waiting abandons the wait loudly.
+;; THE ANSWER IS EMACS'S OWN MIRROR.  Each page pushes its selection, its
+;; focus and its held response highlight to Emacs as they change (webapp
+;; src/host/embed.ts), and so does the chrome view, so the copy command
+;; decides at once from what Emacs holds (`agent-repl-webhost-selection'),
+;; with no question to the page and nothing to wait on: the fall-through
+;; happens before any key the reader types after it, by construction.
 
 (defconst agent-repl--frontend-copy-keys '("y" "C-c" "s-c")
   "The keys that copy the webview's selection: vim's, the terminal's, macOS's.")
@@ -614,21 +692,6 @@ Enabled on every webview the module adopts, and nowhere else, so plain
   ;; enabling a minor mode does not trigger that.
   (when (fboundp 'evil-normalize-keymaps)
     (evil-normalize-keymaps)))
-
-(defconst agent-repl--frontend-copy-wake-event 'agent-repl-frontend-copy-answered
-  "The event the answer callback queues to end the copy command's wait.
-`read-event' handles the xwidget callback internally and keeps waiting
-for an ordinary event; this one is that event.  It is queued only while a
-wait for the answered request stands, and the wait strips it.")
-
-(defvar agent-repl--frontend-copy-request 0
-  "The id of the most recent selection request, counting up.")
-
-(defvar agent-repl--frontend-copy-waiting nil
-  "The id of the selection request a copy command is waiting on, or nil.")
-
-(defvar agent-repl--frontend-copy-answer nil
-  "The parsed answer to `agent-repl--frontend-copy-waiting', or nil.")
 
 (defun agent-repl--frontend-webview-execute-script-value (xw script callback)
   "External-boundary wrapper: evaluate SCRIPT in widget XW, value to CALLBACK.
@@ -669,98 +732,9 @@ injecting nothing, when BUF holds no live webview."
     (agent-repl--frontend-webview-execute-script-value xw script callback)
     t))
 
-(defun agent-repl--frontend-copy-script (id)
-  "Return the JavaScript that answers request ID with the shown page's selection.
-The selection is read from the host's mirror (webhost.el): the shown page
-reports its selection and focus to the host as they change, so the host
-answers at once.  With no page shown the answer is an empty selection
-without focus, which copies nothing and lets the key fall through.
-`held' is the words of a final response the shown page holds highlighted,
-or null: the highlight outlives the page's selection once Emacs takes the
-focus, so the composer copies it from here (`agent-repl-frontend-copy-held').
-The answer is ALWAYS a string (a JSON object), never null or undefined:
-the NS port drops a null result without calling back, which would leave
-the waiting command waiting.  `text' is null only when the shown page has
-no selection object at all, an invariant violation the command reports."
-  (format (concat "(function(){var h=window.agentReplHost;"
-                  "if(!h){return JSON.stringify({id:%d,text:'',focused:false,held:null});}"
-                  "var a=JSON.parse(h.selection());"
-                  "var shown=a.outcome==='present';"
-                  "var held=shown&&typeof a.held==='string'?a.held:null;"
-                  "return JSON.stringify({id:%d,text:shown?a.text:'',focused:shown&&a.focused,held:held});})()")
-          id id))
-
-(defun agent-repl--frontend-copy-parse (raw)
-  "Parse the page's RAW answer into a plist (:id :text :focused).
-A RAW that is not the JSON object `agent-repl--frontend-copy-script'
-returns is an invariant violation: it is logged and signalled."
-  (condition-case err
-      (let ((answer (json-parse-string raw :object-type 'plist
-                                       :null-object nil :false-object nil)))
-        (unless (integerp (plist-get answer :id))
-          (signal 'json-parse-error (list "no integer id" raw)))
-        answer)
-    ((json-parse-error wrong-type-argument)
-     (agent-repl--error agent-repl--owning-workspace
-                        "elisp.frontend.copy-selection: unreadable answer raw={raw} err={err}"
-                        :raw (prin1-to-string raw) :err (prin1-to-string err))
-     (error "agent-repl: the webview answered the selection request unreadably: %S"
-            raw))))
-
-(defun agent-repl--frontend-copy-answered (raw)
-  "Receive the page's RAW answer to a selection request.
-The xwidget `javascript-callback' handler calls this, by symbol (see
-`agent-repl--frontend-webview-read-script').  The answer to the request
-a copy command is waiting on is stored and the wait is woken; any other
-answer (one whose wait was abandoned) is dropped, at debug."
-  (let ((answer (agent-repl--frontend-copy-parse raw)))
-    (if (eql (plist-get answer :id) agent-repl--frontend-copy-waiting)
-        (progn
-          (setq agent-repl--frontend-copy-answer answer)
-          (push agent-repl--frontend-copy-wake-event unread-command-events))
-      (agent-repl--log agent-repl--owning-workspace
-                       "elisp.frontend.copy-selection: stale answer id={id} waiting={waiting}"
-                       :id (plist-get answer :id) :waiting agent-repl--frontend-copy-waiting))))
-
-(defun agent-repl--frontend-read-event ()
-  "Read the next ordinary input event, running special events meanwhile.
-A seam over `read-event' so tests can script the events a wait sees."
-  (read-event))
-
-(defun agent-repl--frontend-await-copy-answer (buf)
-  "Ask BUF's page for its selection and wait for the answer.
-Returns (ANSWER . HELD): the parsed answer plist, or nil when BUF holds
-no live webview to ask, and the ordinary events read while waiting, in
-arrival order, for the caller to replay.  `C-g' read while waiting
-abandons the wait: it is logged and quits."
-  (let ((id (setq agent-repl--frontend-copy-request
-                  (1+ agent-repl--frontend-copy-request)))
-        (held nil))
-    (setq agent-repl--frontend-copy-waiting id
-          agent-repl--frontend-copy-answer nil)
-    (unwind-protect
-        (if (not (agent-repl--frontend-webview-read-script
-                  buf (agent-repl--frontend-copy-script id)
-                  'agent-repl--frontend-copy-answered))
-            (cons nil nil)
-          (while (null agent-repl--frontend-copy-answer)
-            (let ((event (agent-repl--frontend-read-event)))
-              (cond
-               ((eq event agent-repl--frontend-copy-wake-event))
-               ((eql event ?\C-g)
-                (agent-repl--info agent-repl--owning-workspace
-                                  "elisp.frontend.copy-selection: wait abandoned id={id} held={held}"
-                                  :id id :held (length held))
-                (signal 'quit nil))
-               (t (push event held)))))
-          (cons agent-repl--frontend-copy-answer (nreverse held)))
-      (setq unread-command-events
-            (delq agent-repl--frontend-copy-wake-event unread-command-events))
-      (setq agent-repl--frontend-copy-waiting nil
-            agent-repl--frontend-copy-answer nil))))
-
 (defun agent-repl--frontend-copy-decision (answer)
-  "Decide what a copy key does given the page's ANSWER.
+  "Decide what a copy key does given ANSWER, what the slot holds selected.
+ANSWER is `agent-repl-webhost-selection''s, or nil with no slot standing.
 Returns `copy' when the page holds a nonempty selection and has focus,
 else `no-webview', `unfocused' or `empty', each a fall-through.  An
 answer whose text is null is an invariant violation: signalled."
@@ -777,14 +751,14 @@ answer whose text is null is an invariant violation: signalled."
    ((string-empty-p (plist-get answer :text)) 'empty)
    (t 'copy)))
 
-(defun agent-repl--frontend-copy-fall-through (keys held mode)
-  "Run KEYS as they would run without the copy chords, then HELD.
-KEYS and HELD are queued, in that order and ahead of anything already
-queued, and the key sequence is read and resolved with MODE, the minor
-mode that bound the copy chord, bound off, so a prefix such as `C-c'
-completes with the reader's next key exactly as it always did."
+(defun agent-repl--frontend-copy-fall-through (keys mode)
+  "Run KEYS as they would run without the copy chords.
+KEYS are queued ahead of anything already queued, and the key sequence is
+read and resolved with MODE, the minor mode that bound the copy chord,
+bound off, so a prefix such as `C-c' completes with the reader's next key
+exactly as it always did."
   (setq unread-command-events
-        (append (listify-key-sequence keys) held unread-command-events))
+        (append (listify-key-sequence keys) unread-command-events))
   (let* ((seq (cl-progv (list mode) (list nil)
                 (read-key-sequence-vector nil)))
          (cmd (cl-progv (list mode) (list nil)
@@ -802,28 +776,21 @@ Bound to `y', `C-c' and Command-c (`s-c') in every agent-repl webview,
 the ONE copy path for all three.  When the page holds a nonempty
 selection and has focus, the text goes onto the kill ring and the
 system clipboard through `kill-new'; otherwise the key runs as though
-this binding did not exist.  See the commentary above for why the page
-is asked synchronously."
+this binding did not exist.  See the commentary above for where the
+selection is read from."
   (interactive)
   (let* ((ws agent-repl--owning-workspace)
          (keys (this-command-keys-vector))
-         (asked (agent-repl--frontend-await-copy-answer (current-buffer)))
-         (answer (car asked))
-         (held (cdr asked))
-         (decision (condition-case err
-                       (agent-repl--frontend-copy-decision answer)
-                     (error
-                      (setq unread-command-events (append held unread-command-events))
-                      (signal (car err) (cdr err))))))
-    (agent-repl--log ws "elisp.frontend.copy-selection: keys={keys} decision={decision} held={held}"
-                     :keys (key-description keys) :decision decision :held (length held))
+         (answer (agent-repl-webhost-selection ws))
+         (decision (agent-repl--frontend-copy-decision answer)))
+    (agent-repl--log ws "elisp.frontend.copy-selection: keys={keys} decision={decision}"
+                     :keys (key-description keys) :decision decision)
     (if (eq decision 'copy)
         (let ((text (plist-get answer :text)))
           (kill-new text)
           (agent-repl--user-message ws "copied %d characters from the webview"
-                                    (list (length text)))
-          (setq unread-command-events (append held unread-command-events)))
-      (agent-repl--frontend-copy-fall-through keys held 'agent-repl-frontend-webview-mode))))
+                                    (list (length text))))
+      (agent-repl--frontend-copy-fall-through keys 'agent-repl-frontend-webview-mode))))
 
 (defun agent-repl--frontend-bind-evil-copy-keys (map keys command)
   "Bind each of KEYS (`kbd' strings) to COMMAND in MAP's Evil state maps.
@@ -848,13 +815,14 @@ in every state the reader may be in."
 ;; to the composer, and WebKit drops the page's selection as the focus
 ;; leaves, but the page keeps the words highlighted (purple) until the
 ;; reader lets go of them.  So Command-c (`s-c') in the composer, with no
-;; Emacs region active, copies those words: the host answers them as
-;; `held' beside the selection (`agent-repl--frontend-copy-script').  With
+;; Emacs region active, copies those words: the page pushes them to Emacs,
+;; which holds them as `held' beside the selection
+;; (`agent-repl-webhost-selection').  With
 ;; a region, or no words held, `s-c' does what it did before, through the
 ;; same fall-through as the webview's chords.
 
 (defun agent-repl--frontend-held-copy-decision (answer)
-  "Decide what the composer's `s-c' does given the page's ANSWER.
+  "Decide what the composer's `s-c' does given ANSWER, what the slot holds.
 Returns `copy' when the shown page holds highlighted words, else
 `no-webview' or `none', each a fall-through."
   (cond
@@ -867,10 +835,10 @@ Returns `copy' when the shown page holds highlighted words, else
 (defun agent-repl-frontend-copy-held ()
   "Copy the words the webview holds highlighted, or do what this key did before.
 Bound to Command-c (`s-c') in the composer.  An active region is Emacs's
-own to copy, so the key falls through at once.  Otherwise the workspace's
-webview is asked (blocking, as `agent-repl-frontend-copy-selection' does),
-and words of a final response it holds highlighted go onto the kill ring
-and the system clipboard through `kill-new'."
+own to copy, so the key falls through at once.  Otherwise words of a final
+response the workspace's page holds highlighted, as Emacs mirrors them
+\(`agent-repl-webhost-selection'), go onto the kill ring and the system
+clipboard through `kill-new'."
   (interactive)
   (let* ((ws (agent-repl--ws-current-name))
          (keys (this-command-keys-vector)))
@@ -878,24 +846,18 @@ and the system clipboard through `kill-new'."
         (progn
           (agent-repl--log ws "elisp.frontend.copy-held: keys={keys} decision=region"
                            :keys (key-description keys))
-          (agent-repl--frontend-copy-fall-through keys nil 'agent-repl-frontend-composer-copy-mode))
-      (let* ((buf (agent-repl--ws-get ws :frontend-buffer))
-             (asked (if (buffer-live-p buf)
-                        (agent-repl--frontend-await-copy-answer buf)
-                      (cons nil nil)))
-             (answer (car asked))
-             (held (cdr asked))
+          (agent-repl--frontend-copy-fall-through keys 'agent-repl-frontend-composer-copy-mode))
+      (let* ((answer (agent-repl-webhost-selection ws))
              (decision (agent-repl--frontend-held-copy-decision answer)))
-        (agent-repl--log ws "elisp.frontend.copy-held: keys={keys} decision={decision} held={held}"
-                         :keys (key-description keys) :decision decision :held (length held))
+        (agent-repl--log ws "elisp.frontend.copy-held: keys={keys} decision={decision}"
+                         :keys (key-description keys) :decision decision)
         (if (eq decision 'copy)
             (let ((text (plist-get answer :held)))
               (kill-new text)
               (agent-repl--user-message ws "copied %d highlighted characters from the webview"
-                                        (list (length text)))
-              (setq unread-command-events (append held unread-command-events)))
+                                        (list (length text))))
           (agent-repl--frontend-copy-fall-through
-           keys held 'agent-repl-frontend-composer-copy-mode))))))
+           keys 'agent-repl-frontend-composer-copy-mode))))))
 
 (defun agent-repl--frontend-fill-composer-copy-map (map)
   "Bind Command-c (`s-c') in MAP to the held-highlight copy."
@@ -937,15 +899,16 @@ Enabled in every composer (`agent-repl-input-mode-hook')."
 
 
 (defun agent-repl--frontend-ensure-webview-buffer (ws)
-  "Return WS's live webview slot, and hold WS's page in the host.
+  "Return WS's live webview slot, and hold WS's page in a view of its own.
 Reuses the recorded `:frontend-buffer' while it is live, and otherwise
-creates the slot (`agent-repl--frontend-make-slot-buffer'), creating the
-host first when there is none.  A freshly made slot is handed to
+creates the slot (`agent-repl--frontend-make-slot-buffer') displaying
+what WS's slot shows now (`agent-repl-webhost-slot-xwidget').  A freshly
+made slot is handed to
 `agent-repl--frontend-adopt-webview-buffer', which pins its name, drops the
 browser header-line, and arms the copy chords, and is told the input
 window's background its page's gate wears.
 
-Either way the host is asked to hold WS's page
+Either way WS's page is held
 \(`agent-repl-page-unload-load') when it is wanted
 \(`agent-repl-page-unload-wanted-p': unless cold-gated or dormant), which is
 idempotent: a page already held at WS's URL is left alone, so this is safe
@@ -969,7 +932,7 @@ webview window resolves against the worktree the REPL is attached to."
                                      :buf (buffer-name existing))
                     existing)
                 (agent-repl--with-deferred-quit "frontend-ensure-webview"
-                  (let* ((xw (agent-repl-webhost-ensure))
+                  (let* ((xw (agent-repl-webhost-slot-xwidget ws))
                          (name (agent-repl--frontend-webview-buffer-name ws))
                          (buf (agent-repl--frontend-make-slot-buffer name xw)))
                     (agent-repl--frontend-adopt-webview-buffer buf name ws)
@@ -1283,13 +1246,17 @@ Refusals, all preconditions rather than failures:
   - `:already-mounted'   a live webview buffer already exists (this is
                          what makes pre-creation idempotent);
   - `:no-xwidget'        an Emacs with no xwidget support has no webview
-                         to make."
+                         to make;
+  - `:no-page-views'     an Emacs without zettel-emacs's page view
+                         primitives cannot keep a page live
+                         \(`agent-repl--frontend-page-views-available-p')."
   (cond
    ((not (agent-repl--ws-live-p ws)) :not-live)
    ((not (agent-repl--ws-gui-frontend-p ws)) :not-gui)
    ((null (and (fboundp 'agent-repl-host-ref) (agent-repl-host-ref ws))) :no-ref)
    ((buffer-live-p (agent-repl--ws-get ws :frontend-buffer)) :already-mounted)
-   ((not (agent-repl--frontend-xwidget-available-p)) :no-xwidget)))
+   ((not (agent-repl--frontend-xwidget-available-p)) :no-xwidget)
+   ((not (agent-repl--frontend-page-views-available-p)) :no-page-views)))
 
 (defun agent-repl--frontend-page-host-label (id)
   "Return the DNS label that names workspace ID's page host.
@@ -1443,17 +1410,17 @@ build it runs (a restart replaced its shim)."
 ;;;; ---- Rescuing a webview that navigated away --------------------------------
 
 (defun agent-repl--frontend-host-current-uri ()
-  "Return the URI the host web view is displaying, or nil without a host."
+  "Return the URI the chrome view is displaying, or nil without one."
   (when-let ((xw (agent-repl-webhost-xwidget)))
     (agent-repl--frontend-webview-uri xw)))
 
 (defun agent-repl--frontend-host-at-home-p (_ws uri)
-  "Return non-nil when URI is the host page where the host last loaded it.
-Home is the host page's ORIGIN at its last load (`agent-repl--webhost-url'),
+  "Return non-nil when URI is the chrome view's page where it last loaded.
+Home is the chrome page's ORIGIN at its last load (`agent-repl--webhost-url'),
 not its full URL, and not the daemon that owns the workspace now: a
-handover moves the workspaces without reloading the host (webhost.el).  An
+handover moves the workspaces without reloading it (webhost.el).  An
 unknown or empty URI is not home: a web view that cannot say where it is
-has no claim on being left alone, and neither does a host never loaded."
+has no claim on being left alone, and neither does one never loaded."
   (and (stringp uri)
        (not (string-empty-p uri))
        agent-repl--webhost-url
@@ -1482,11 +1449,12 @@ coarser answer."
 Clicking an external hyperlink inside the webapp can navigate the view
 itself, so the panel ends up rendering some other site with no way back.
 
-When the HOST web view itself has left the host page, it is reloaded,
-which brings every page back with it.  Otherwise WS's own page is loaded
-again at its URL (`agent-repl-frontend-reload-webview'): a workspace page
-is an iframe of another origin, so where it went cannot be read, and
-reloading it is what brings it home.
+When the webhost's CHROME VIEW has left its page, it is reloaded with
+every view.  Otherwise WS's own page is loaded again at its URL
+\(`agent-repl-frontend-reload-webview'), which brings it home: a page view
+that commits an outward link is taken back at once
+\(`agent-repl--webhost-take-page-back'), so one still astray needs its load
+again.
 
 WS defaults to the current workspace.  With a prefix argument the target
 workspace is read interactively, and non-interactive callers may pass a
@@ -1725,7 +1693,7 @@ workspace kill path (`agent-repl-ws-del-hook')."
 (defun agent-repl--frontend-release-workspace-webview (ws)
   "Drop WS's page and kill its slot on kill (for `agent-repl-ws-del-hook').
 Tombstoning only nils the plist keys — without this WS's page (a live
-iframe holding open streams) would outlive the workspace in the host.
+web view holding open streams) would outlive the workspace.
 Runs pre-tombstone, while `:frontend-buffer' is still readable."
   (let ((buf (agent-repl--ws-get ws :frontend-buffer)))
     (when (agent-repl-webhost-remove ws)
@@ -1749,16 +1717,17 @@ re-attached WKWebView, which paints from blank).")
 (defun agent-repl-frontend--view-presence (ws view-buffer)
   "Return a plist describing how WS's VIEW-BUFFER is displayed right now.
 Keys: :windows (how many windows show it), :width / :height (the first
-such window's body size in pixels), :xwidgets (1 while the host web view
-lives, which every slot displays),
+such window's body size in pixels), :xwidgets (1 while the slot displays
+a live web view: its page, or the chrome view while it has none),
 :view (`same', `new', `none' or `first' -- the first window's xwidget view
 against the one recorded at WS's previous switch), :selected (whether
 that window is the selected one).  Records the view for the next call."
   (let* ((windows (and (buffer-live-p view-buffer)
                        (get-buffer-window-list view-buffer nil t)))
          (win (car windows))
-         (host (agent-repl-webhost-xwidget))
-         (xws (and (buffer-live-p view-buffer) host (list host)))
+         (shown (and (buffer-live-p view-buffer)
+                     (agent-repl--frontend-webview-live-widget view-buffer)))
+         (xws (and shown (list shown)))
          (view (and win (car xws) (fboundp 'xwidget-view-lookup)
                     (xwidget-view-lookup (car xws) win)))
          (previous (gethash ws agent-repl-frontend--last-view-on-switch :unset))
@@ -1774,6 +1743,11 @@ that window is the selected one).  Records the view for the next call."
           :xwidgets (length xws)
           :view verdict
           :selected (and win (eq win (selected-window)) t))))
+
+;; THE STARTUP REFUSES AN EMACS WITHOUT THE PAGE PRIMITIVES at once, loudly
+;; (`agent-repl--frontend-check-page-views'); a batch test run has no pages.
+(unless noninteractive
+  (agent-repl--frontend-check-page-views))
 
 (provide 'frontend)
 

@@ -815,8 +815,8 @@ re-routes their frontend resolution instead."
          ;; Logging's per-directory canonical spellings: a directory a test
          ;; created and removed must not stay resolved into the next test.
          (agent-repl--log-dir-truenames (make-hash-table :test 'equal))
-         ;; The web view host's desired state (webhost.el): a page a test
-         ;; asked the host to hold must not be held into the next test.
+         ;; The page views' desired state and views (webhost.el): a page a
+         ;; test held, or a view it made, must not be held into the next test.
          ;; Decisions recorded on change (core.el): a decision one test made
          ;; must not silence the same record in the next.
          (agent-repl--log-decisions (make-hash-table :test 'equal))
@@ -830,6 +830,9 @@ re-routes their frontend resolution instead."
          (agent-repl--webhost-buffer nil)
          (agent-repl--webhost-pages (make-hash-table :test 'equal))
          (agent-repl--webhost-shown nil)
+         (agent-repl--webhost-views (make-hash-table :test 'equal))
+         (agent-repl--webhost-incoming (make-hash-table :test 'equal))
+         (agent-repl--webhost-chrome-selection nil)
          (agent-repl--webhost-gate-docks (make-hash-table :test 'equal))
          (agent-repl--webhost-held-ingress (make-hash-table :test 'equal))
          (agent-repl--webhost-held-back (make-hash-table :test 'equal))

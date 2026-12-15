@@ -535,8 +535,9 @@ through `agent-repl-roster-move-frame', and neither switches on its own."
       n)))
 
 (ert-deftest agent-repl-test-wh-both-views-watch-their-loads-through-the-shared-helper ()
-  "The host and the sidebar install their callbacks through the one helper."
-  (should (= 1 (agent-repl-test-wh--count-in-source "webhost.el" "(agent-repl--webview-watch-load xw '")))
+  "Every web view installs its callback through the one helper.
+webhost.el installs two: the chrome view's and each page view's."
+  (should (= 2 (agent-repl-test-wh--count-in-source "webhost.el" "(agent-repl--webview-watch-load xw '")))
   (should (= 1 (agent-repl-test-wh--count-in-source "sidebar-view.el" "(agent-repl--webview-watch-load xw '"))))
 
 (ert-deftest agent-repl-test-wh-no-view-sets-its-callback-by-hand ()
@@ -545,6 +546,10 @@ The host's one other put is its hot-reload heal (`agent-repl--webhost-rewatch'),
 which restores a known prior handler rather than keeping the current one."
   (should (= 2 (agent-repl-test-wh--count-in-source "webhost.el" "(xwidget-put xw 'callback")))
   (should (= 0 (agent-repl-test-wh--count-in-source "sidebar-view.el" "(xwidget-put xw 'callback"))))
+
+(ert-deftest agent-repl-test-wh-every-script-message-is-read-through-the-one-helper ()
+  "The chrome view's and each page's script messages are read by one helper."
+  (should (= 2 (agent-repl-test-wh--count-in-source "webhost.el" "(agent-repl--webhost-script-message raw "))))
 
 (ert-deftest agent-repl-test-wh-every-held-page-entry-is-built-through-the-one-helper ()
   "Every held page's entry is made by `agent-repl--webhost-page-entry'."
@@ -557,21 +562,26 @@ which restores a known prior handler rather than keeping the current one."
   (should (= 0 (agent-repl-test-wh--count-in-source "sidebar-view.el" "(agent-repl-webhost-parse-answer raw)"))))
 
 (ert-deftest agent-repl-test-wh-both-views-decide-a-commit-through-the-shared-helper ()
-  "The host and the sidebar decide a committed load through the one helper."
-  (should (= 1 (agent-repl-test-wh--count-in-source "webhost.el" "(agent-repl--webview-on-commit\n")))
+  "Every web view decides a committed load through the one helper.
+webhost.el decides two: the chrome view's and each page view's."
+  (should (= 2 (agent-repl-test-wh--count-in-source "webhost.el" "(agent-repl--webview-on-commit\n")))
   (should (= 1 (agent-repl-test-wh--count-in-source "sidebar-view.el" "(agent-repl--webview-on-commit status")))
   (should (= 0 (agent-repl-test-wh--count-in-source "sidebar-view.el" "\"load-committed\""))))
 
 (ert-deftest agent-repl-test-wh-both-views-read-their-boot-through-the-shared-helper ()
-  "The host and the sidebar read a finished load's boot through the one helper."
+  "Every web view reads a finished load's boot through the one helper.
+webhost.el reads two: the chrome view's and each page view's."
   (should (= 1 (agent-repl-test-wh--count-in-source "webhost.el" "(agent-repl--webview-on-finish\n")))
+  (should (= 1 (agent-repl-test-wh--count-in-source "webhost.el" "(agent-repl--webview-on-finish status url uri xw")))
   (should (= 1 (agent-repl-test-wh--count-in-source "sidebar-view.el" "(agent-repl--webview-on-finish status")))
   (should (= 0 (agent-repl-test-wh--count-in-source "sidebar-view.el" "\"load-finished\""))))
 
 (ert-deftest agent-repl-test-wh-every-document-load-goes-through-the-generation-url ()
-  "No host or sidebar load spells its URL without the reload generation.
+  "No chrome view or sidebar load spells its URL without the reload generation.
 A load that did would state no generation, and the daemon could not tell a
-host that has not reloaded yet from one that ignored its reload."
+chrome view that has not reloaded yet from one that ignored its reload.
+A workspace page view loads at its workspace's own URL, which carries no
+generation: the loads of `agent-repl--webhost-page-view-loads' are its."
   ;; Arrange
   (let (offenders)
     (dolist (file '("webhost.el" "sidebar-view.el"))
@@ -585,7 +595,9 @@ host that has not reloaded yet from one that ignored its reload."
                         (buffer-substring-no-properties (point) (progn (forward-sexp) (point))))))
             (unless (or (string-match-p "agent-repl-webhost-document-url" call)
                         (save-excursion (beginning-of-defun)
-                                        (looking-at "(defun agent-repl--webview-make-hidden ")))
+                                        (or (looking-at "(defun agent-repl--webview-make-hidden ")
+                                            (seq-some (lambda (fn) (looking-at (format "(defun %s " fn)))
+                                                      agent-repl--webhost-page-view-loads))))
               (push (format "%s:%d" file (line-number-at-pos)) offenders))))))
     ;; Assert
     (should-not offenders)))
