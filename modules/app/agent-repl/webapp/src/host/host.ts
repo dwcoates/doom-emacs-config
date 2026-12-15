@@ -22,9 +22,14 @@
  * view's services have a daemon connection and a logger of their own
  * (host/services.ts); this module applies Emacs's calls and uses neither.
  *
- * A PRESS ON THE CHROME VIEW is a click inside the webapp outside every page,
- * which no page's document sees: it is posted to Emacs (`pressed`), which
- * tells every page (`webhostPressed`, webhost-pressed.ts).
+ * WHAT IT TELLS EMACS, posted on its web view's script message handler:
+ *
+ *   - `pressed`: a press on it is a click inside the webapp outside every
+ *     page, which no page's document sees, and Emacs tells every page
+ *     (`webhostPressed`, webhost-pressed.ts);
+ *   - `selection`: the text selected in it (its gate) and whether it has
+ *     focus, as each changes, which Emacs mirrors for its copy keys as it
+ *     does each page's (lisp/webhost.el `agent-repl-webhost-selection').
  */
 import { focusLeftReason, focusMovedCause, pageFocusLeft, type FocusLeftSource } from "../focus-left.js";
 import { pageQuiet, type QuietSource } from "../quiet.js";
@@ -60,11 +65,10 @@ export interface HeldBackPage {
   readonly dir: string;
 }
 
-/** What the chrome view tells Emacs: the reader pressed it. */
-export interface ChromePressed {
-  readonly channel: typeof HOST_CHANNEL;
-  readonly kind: "pressed";
-}
+/** What the chrome view tells Emacs: the reader pressed it, or what it holds selected. */
+export type ChromeToEmacs =
+  | { readonly channel: typeof HOST_CHANNEL; readonly kind: "pressed" }
+  | { readonly channel: typeof HOST_CHANNEL; readonly kind: "selection"; readonly text: string; readonly focused: boolean };
 
 /** The chrome view's API, as Emacs calls it through `window.agentReplHost`. */
 export interface Host {
@@ -113,8 +117,6 @@ export interface Host {
   focusMoved(cause?: unknown): string;
   /** Whether persistent wifi's lid-closed quiet state stands. A QUIET that is not a boolean is refused. */
   setQuiet(quiet: unknown): string;
-  /** The text selected in the chrome view itself (its gate), and its focus. */
-  selection(): string;
   /** Record at LEVEL until UNTILMS (epoch ms): the chrome view's own log level window. */
   setLogLevel(level: string, untilMs: number | null): string;
   /** Stop listening. */
@@ -147,14 +149,22 @@ export function createHost(env: HostEnv): Host {
   const slots = new Map<string, number>();
   const { note, answer } = createCallAnswers(NOTE_LIMIT);
 
+  /** Tell Emacs MESSAGE, when the chrome view is in an Emacs web view. */
+  const tell = (message: ChromeToEmacs): void => {
+    emacsMessageHandler(win)?.postMessage(JSON.stringify(message));
+  };
   // A PRESS ON THE CHROME VIEW is told to Emacs, which tells every page.
   const onPointerDown = (): void => {
-    const handler = emacsMessageHandler(win);
-    if (handler === undefined) return;
-    const pressed: ChromePressed = { channel: HOST_CHANNEL, kind: "pressed" };
-    handler.postMessage(JSON.stringify(pressed));
+    tell({ channel: HOST_CHANNEL, kind: "pressed" });
+  };
+  // ITS SELECTION is told as it changes, for Emacs's copy keys.
+  const onSelection = (): void => {
+    tell({ channel: HOST_CHANNEL, kind: "selection", text: selectedText(win), focused: doc.hasFocus() });
   };
   doc.addEventListener("pointerdown", onPointerDown, { capture: true });
+  doc.addEventListener("selectionchange", onSelection);
+  win.addEventListener("focus", onSelection);
+  win.addEventListener("blur", onSelection);
 
   return {
     show(id) {
@@ -217,9 +227,6 @@ export function createHost(env: HostEnv): Host {
       quiet.set(value);
       return answer("setQuiet", null, value ? "quiet" : "unquiet");
     },
-    selection() {
-      return answer("selection", null, "webhost", { text: selectedText(win), focused: doc.hasFocus(), held: null });
-    },
     setLogLevel(name, untilMs) {
       let level: WindowLevel;
       try {
@@ -247,6 +254,9 @@ export function createHost(env: HostEnv): Host {
     },
     dispose() {
       doc.removeEventListener("pointerdown", onPointerDown, { capture: true });
+      doc.removeEventListener("selectionchange", onSelection);
+      win.removeEventListener("focus", onSelection);
+      win.removeEventListener("blur", onSelection);
       heldBack.clear();
       shownId = null;
       syncHeldBackShown();

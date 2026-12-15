@@ -235,23 +235,46 @@ describe("setQuiet", () => {
   });
 });
 
-describe("selection", () => {
-  it("answers the text selected in the chrome view itself", () => {
+describe("its selection", () => {
+  it("tells Emacs the text selected in it as the selection changes", () => {
     // Arrange
     const text = document.createElement("p");
     text.textContent = "compact";
     document.body.append(text);
     const range = document.createRange();
     range.selectNodeContents(text);
-    window.getSelection()?.removeAllRanges();
-    window.getSelection()?.addRange(range);
 
     // Act
-    const answer = parsed(host.selection());
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+    document.dispatchEvent(new Event("selectionchange"));
 
     // Assert
-    expect(answer).toMatchObject({ op: "selection", outcome: "webhost", text: "compact", held: null });
+    expect(JSON.parse(posted[posted.length - 1] ?? "null")).toMatchObject({
+      channel: HOST_CHANNEL,
+      kind: "selection",
+      text: "compact",
+    });
     window.getSelection()?.removeAllRanges();
+  });
+
+  it("tells Emacs its selection when it loses the focus", () => {
+    // Act
+    window.dispatchEvent(new Event("blur"));
+
+    // Assert
+    expect(posted.map((body) => (JSON.parse(body) as { kind: string }).kind)).toEqual(["selection"]);
+  });
+
+  it("tells Emacs nothing about its selection once disposed", () => {
+    // Arrange
+    host.dispose();
+
+    // Act
+    document.dispatchEvent(new Event("selectionchange"));
+
+    // Assert
+    expect(posted).toEqual([]);
   });
 });
 
