@@ -559,6 +559,9 @@ var migrations = []migration{
 	// IT IS ADDITIVE: one nullable column the previous build never names
 	// (mergeresolvedrebase.go).
 	{To: 262, Name: "merge_queue_already_landed", Kind: MigrationAdditive, DDL: mergeQueueAlreadyLandedDDL},
+	// IT IS ADDITIVE: one nullable column the previous build never names,
+	// read only while it equals the request's own instant (closerequest.go).
+	{To: 263, Name: "finish_requested_deparent", Kind: MigrationAdditive, DDL: finishDeparentDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

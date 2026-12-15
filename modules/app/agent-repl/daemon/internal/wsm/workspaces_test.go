@@ -3000,3 +3000,230 @@ func TestAReselectionStillRecordsTheKeysNarrowing(t *testing.T) {
 		t.Fatalf("Selection = again %v, narrowed %v, want a re-selection narrowed to %s", got.Again, got.KeysNarrowedTo, w.child.ID)
 	}
 }
+
+// deparentFamily is a parent with two open children: "lander" lands into
+// the parent, and "peer" only nests under it, landing on the primary branch.
+func deparentFamily(t *testing.T, s *store) parentFamily {
+	t.Helper()
+	f := newParentFamily(t, s, "parent", "lander", "peer")
+	f.retarget(t, s, "lander", "parent")
+	if _, err := s.SetParent(context.Background(), f.byName["peer"].ID, ToParent(f.id("parent"))); err != nil {
+		t.Fatalf("SetParent(peer): %v", err)
+	}
+	return f
+}
+
+// finishDeparenting finishes ID as the user, de-parenting its open children.
+func finishDeparenting(s *store, id WorkspaceID) ([]FamilyRef, error) {
+	return s.FinishDeparentingChildren(context.Background(), id, Finish{At: time.Unix(20, 0), By: FinishByUser, Outcome: OutcomeAbandoned})
+}
+
+func TestFinishDeparentingChildrenFinishesTheParentAlone(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	f := deparentFamily(t, s)
+
+	// Act
+	_, err := finishDeparenting(s, *f.id("parent"))
+
+	// Assert
+	if err != nil {
+		t.Fatalf("FinishDeparentingChildren: %v", err)
+	}
+	if parent := workspaceNow(t, s, *f.id("parent")); !parent.Finished || parent.Finish == nil || parent.Finish.Outcome != OutcomeAbandoned {
+		t.Fatalf("parent = finished %v record %+v, want finished as abandoned", parent.Finished, parent.Finish)
+	}
+	for _, name := range []string{"lander", "peer"} {
+		if workspaceNow(t, s, *f.id(name)).Finished {
+			t.Fatalf("%s is finished, want it left open", name)
+		}
+	}
+}
+
+func TestFinishDeparentingChildrenFilesEachOpenChildInItsRepositorySpace(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	f := deparentFamily(t, s)
+	lead := repositoryLeadOf(t, s, f.byName["parent"].Repo)
+
+	// Act
+	deparented, err := finishDeparenting(s, *f.id("parent"))
+
+	// Assert
+	if err != nil {
+		t.Fatalf("FinishDeparentingChildren: %v", err)
+	}
+	want := familyInPlaceOrder(t, s, f, "lander", "peer")
+	if !reflect.DeepEqual(deparented, want) {
+		t.Fatalf("deparented = %+v, want %+v", deparented, want)
+	}
+	for _, name := range []string{"lander", "peer"} {
+		if parent, follows := storedParentOf(t, s, *f.id(name)); parent != string(lead) || follows {
+			t.Fatalf("%s's stored parent = %q (follows %v), want the repository's lead %q followed by nobody", name, parent, follows, lead)
+		}
+		if got := workspaceNow(t, s, *f.id(name)).Parent; got != nil {
+			t.Fatalf("%s's parent = %s, want none", name, *got)
+		}
+	}
+}
+
+func TestFinishDeparentingChildrenKeepsWhereEachChildLands(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	f := deparentFamily(t, s)
+
+	// Act
+	if _, err := finishDeparenting(s, *f.id("parent")); err != nil {
+		t.Fatalf("FinishDeparentingChildren: %v", err)
+	}
+
+	// Assert
+	if into := workspaceNow(t, s, *f.id("lander")).LandsInto; into == nil || *into != *f.id("parent") {
+		t.Fatalf("lander lands into %v, want the finished parent kept", into)
+	}
+	if into := workspaceNow(t, s, *f.id("peer")).LandsInto; into != nil {
+		t.Fatalf("peer lands into %s, want the primary branch kept", *into)
+	}
+}
+
+func TestFinishDeparentingChildrenLeavesAGrandchildUnderItsOpenParent(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	f := newParentFamily(t, s, "parent", "child", "grandchild")
+	f.retarget(t, s, "child", "parent")
+	f.retarget(t, s, "grandchild", "child")
+
+	// Act
+	deparented, err := finishDeparenting(s, *f.id("parent"))
+
+	// Assert
+	if err != nil {
+		t.Fatalf("FinishDeparentingChildren: %v", err)
+	}
+	if !reflect.DeepEqual(deparented, []FamilyRef{f.byName["child"].FamilyRef()}) {
+		t.Fatalf("deparented = %+v, want the child alone", deparented)
+	}
+	if got := workspaceNow(t, s, *f.id("grandchild")).Parent; got == nil || *got != *f.id("child") {
+		t.Fatalf("grandchild's parent = %v, want the child kept", got)
+	}
+}
+
+func TestFinishDeparentingChildrenReachesAnOpenGrandchildUnderAFinishedChild(t *testing.T) {
+	// Arrange: a legacy family, its child finished by the daemon over an
+	// open grandchild.
+	s, _ := testStore(t)
+	f := newParentFamily(t, s, "parent", "child", "grandchild")
+	f.retarget(t, s, "child", "parent")
+	f.retarget(t, s, "grandchild", "child")
+	mustClose(t, s, *f.id("child"), FinishByDaemon)
+
+	// Act
+	deparented, err := finishDeparenting(s, *f.id("parent"))
+
+	// Assert
+	if err != nil {
+		t.Fatalf("FinishDeparentingChildren: %v", err)
+	}
+	if !reflect.DeepEqual(deparented, []FamilyRef{f.byName["grandchild"].FamilyRef()}) {
+		t.Fatalf("deparented = %+v, want the open grandchild alone", deparented)
+	}
+	if got := workspaceNow(t, s, *f.id("grandchild")).Parent; got != nil {
+		t.Fatalf("grandchild's parent = %s, want none", *got)
+	}
+}
+
+func TestFinishDeparentingChildrenRefusesALanderWhoseMergeStandsAndWritesNothing(t *testing.T) {
+	// Arrange: the lander's own merge, into the parent, stands in its queue.
+	s, _ := testStore(t)
+	f := deparentFamily(t, s)
+	if err := s.RequestMerge(context.Background(), RepoKey(t.TempDir()), *f.id("lander"), MergeSource{Kind: MergeSourceOwnBranch}, time.Unix(10, 0)); err != nil {
+		t.Fatalf("RequestMerge(lander): %v", err)
+	}
+
+	// Act
+	_, err := finishDeparenting(s, *f.id("parent"))
+
+	// Assert
+	var refused *HasOpenChildrenError
+	if !errors.As(err, &refused) {
+		t.Fatalf("FinishDeparentingChildren = %v, want a HasOpenChildrenError", err)
+	}
+	if len(refused.Children) != 0 || !reflect.DeepEqual(refused.LandingInto, []FamilyRef{f.byName["lander"].FamilyRef()}) {
+		t.Fatalf("refusal = children %+v landing into %+v, want the lander alone", refused.Children, refused.LandingInto)
+	}
+	if workspaceNow(t, s, *f.id("parent")).Finished {
+		t.Fatal("the parent is finished after a refused finish, want it open")
+	}
+	for _, name := range []string{"lander", "peer"} {
+		if got := workspaceNow(t, s, *f.id(name)).Parent; got == nil || *got != *f.id("parent") {
+			t.Fatalf("%s's parent = %v after a refused finish, want the parent kept", name, got)
+		}
+	}
+}
+
+func TestFinishDeparentingChildrenRecordsEachDeparentedChild(t *testing.T) {
+	// Arrange
+	s, log := testStore(t)
+	f := deparentFamily(t, s)
+
+	// Act
+	if _, err := finishDeparenting(s, *f.id("parent")); err != nil {
+		t.Fatalf("FinishDeparentingChildren: %v", err)
+	}
+
+	// Assert
+	var children []string
+	for _, rec := range log.Records() {
+		if rec.Level == "info" && rec.Operation == "daemon.wsm.finish_deparenting_children" && rec.Context["child"] != nil {
+			children = append(children, rec.Context["child_name"].(string))
+		}
+	}
+	var want []string
+	for _, ref := range familyInPlaceOrder(t, s, f, "lander", "peer") {
+		want = append(want, ref.Name)
+	}
+	if !reflect.DeepEqual(children, want) {
+		t.Fatalf("recorded de-parented children %v, want %v", children, want)
+	}
+}
+
+func TestFinishDeparentingChildrenRefusesAFinishNoUserOrAgentAsked(t *testing.T) {
+	// Arrange
+	s, log := testStore(t)
+	f := deparentFamily(t, s)
+
+	// Act
+	_, err := s.FinishDeparentingChildren(context.Background(), *f.id("parent"), Finish{At: time.Unix(20, 0), By: FinishByDaemon, Outcome: OutcomeAbandoned})
+
+	// Assert
+	if err == nil {
+		t.Fatal("FinishDeparentingChildren by the daemon = nil, want a refusal")
+	}
+	if workspaceNow(t, s, *f.id("parent")).Finished {
+		t.Fatal("the parent is finished after a refused finish, want it open")
+	}
+	recorded := slices.ContainsFunc(log.Records(), func(rec dlog.Record) bool {
+		return rec.Level == "error" && rec.Operation == "daemon.wsm.finish_deparenting_children" && rec.Context["finish_by"] == string(FinishByDaemon)
+	})
+	if !recorded {
+		t.Fatalf("the refusal was not recorded at ERROR with its cause: %v", log.Records())
+	}
+}
+
+func TestMarkFinishedStillRefusesAParentWithOpenChildren(t *testing.T) {
+	// Arrange: the finish every build before the de-parenting finish made.
+	s, _ := testStore(t)
+	f := deparentFamily(t, s)
+
+	// Act
+	err := s.MarkFinished(context.Background(), *f.id("parent"), Finish{At: time.Unix(20, 0), By: FinishByUser, Outcome: OutcomeAbandoned})
+
+	// Assert
+	var refused *HasOpenChildrenError
+	if !errors.As(err, &refused) || len(refused.Children) != 2 {
+		t.Fatalf("MarkFinished = %v, want a HasOpenChildrenError naming both children", err)
+	}
+	if got := workspaceNow(t, s, *f.id("peer")).Parent; got == nil || *got != *f.id("parent") {
+		t.Fatalf("peer's parent = %v, want the parent kept", got)
+	}
+}

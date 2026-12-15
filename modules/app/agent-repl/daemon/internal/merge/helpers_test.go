@@ -55,6 +55,10 @@ import (
 // only what the orchestrator actually calls: anything else would panic loudly
 // rather than quietly answering a zero value.
 type fakeDB struct {
+	// landingTargetErr is what RequireOpenLandingTarget answers, and
+	// landingTargetAsked every workspace it was asked about.
+	landingTargetErr   error
+	landingTargetAsked []ids.WorkspaceID
 	// resumeMarkErr fails recording that an undecided intake is resumed.
 	resumeMarkErr error
 	// turnWorkspaces names the workspace each listed turn belongs to, as the
@@ -5496,6 +5500,15 @@ func askerFor(by Requester) ids.WorkspaceID {
 }
 
 // RequireNoOpenChildren answers openChildrenErr, recording what it was asked.
+// RequireOpenLandingTarget records WS in landingTargetAsked and answers
+// landingTargetErr.
+func (f *fakeDB) RequireOpenLandingTarget(_ context.Context, ws ids.WorkspaceID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.landingTargetAsked = append(f.landingTargetAsked, ws)
+	return f.landingTargetErr
+}
+
 func (f *fakeDB) RequireNoOpenChildren(_ context.Context, ws ...ids.WorkspaceID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

@@ -120,6 +120,10 @@ type DB interface {
 	// MarkFinished records that a workspace finished: when, by whom and how its
 	// work ended; the first finish's record stands (see the store's doc).
 	MarkFinished(ctx context.Context, id WorkspaceID, finish Finish) error
+	// FinishDeparentingChildren is MarkFinished for a user's or an agent's
+	// finish that de-parents the workspace's open children in the same
+	// transaction, answering them (ChildrenDeparent, family.go).
+	FinishDeparentingChildren(ctx context.Context, id WorkspaceID, finish Finish) ([]FamilyRef, error)
 	// OwePurge records that a purge of the workspace began (owednuke.go).
 	OwePurge(ctx context.Context, id WorkspaceID, at time.Time) error
 	// OwePlacementNote records that the workspace's next prompt owes the
@@ -134,6 +138,13 @@ type DB interface {
 	// RequireNoOpenChildren answers HasOpenChildrenError for the first of ids
 	// with an open descendant, nil when none has (family.go).
 	RequireNoOpenChildren(ctx context.Context, ids ...WorkspaceID) error
+	// RefuseFamilyFinish answers the family rule a user's or an agent's
+	// finish under the policy applies, nil when the family lets it go ahead
+	// (family.go).
+	RefuseFamilyFinish(ctx context.Context, id WorkspaceID, policy ChildrenPolicy) error
+	// RequireOpenLandingTarget answers ParentNotOpenError when the workspace
+	// lands into a finished workspace, nil otherwise (family.go).
+	RequireOpenLandingTarget(ctx context.Context, id WorkspaceID) error
 	// OpenChildren answers the open DIRECT children of PARENT, backlogged ones
 	// included and hidden merge workspaces excluded, in place order (family.go).
 	OpenChildren(ctx context.Context, parent WorkspaceID) ([]FamilyRef, error)

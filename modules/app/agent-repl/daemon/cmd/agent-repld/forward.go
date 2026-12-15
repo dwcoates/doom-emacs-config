@@ -535,7 +535,7 @@ func (p productionChildren) Close(ctx context.Context, ws ids.WorkspaceID) error
 	if err != nil {
 		return err
 	}
-	return verbs.Finish(ctx, ws, wsm.FinishByDaemon, wsm.OutcomeAbandoned)
+	return verbs.Finish(ctx, ws, wsm.FinishByDaemon, wsm.OutcomeAbandoned, wsm.ChildrenHold)
 }
 
 func (d deployChecks) Reopen(ctx context.Context, ws ids.WorkspaceID) error {

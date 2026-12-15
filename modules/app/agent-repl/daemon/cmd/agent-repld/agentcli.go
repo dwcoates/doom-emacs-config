@@ -1620,8 +1620,11 @@ func priorityOf(text string) (*agentreplv1.WorkspacePriority, error) {
 // (agentrepl.v1.FinishWorkspaceRequest.outcome): landed runs its repository's
 // deploy on its branch (the default), and delivered or abandoned ends it once
 // it is quiet, the finish STANDING while something that clears on its own
-// blocks it (FinishWorkspaceDelivered.stand). -cancel withdraws a standing
-// finish instead (WithdrawWorkspaceFinish).
+// blocks it (FinishWorkspaceDelivered.stand). -deparent-children finishes a
+// delivered or abandoned workspace alone, its open children re-filed in their
+// repository's own space with no parent (FinishWorkspaceDelivered
+// .deparent_children). -cancel withdraws a standing finish instead
+// (WithdrawWorkspaceFinish).
 func workspaceFinished(c *cliCall, args []string) int {
 	fs, stateDir := c.flags()
 	outcome := fs.String("outcome", "landed", "how the work ended: landed (run the repository's deploy), delivered (nothing to land) or abandoned")
@@ -1629,6 +1632,7 @@ func workspaceFinished(c *cliCall, args []string) int {
 	part := fs.String("version-part", "", "minor or patch, for a deploy onto a versioned repository's main branch")
 	line := fs.String("changelog-line", "", "the version tag's changelog line")
 	profileGate := fs.Bool("profile-gate", false, "profile the deploy's test gate: every unit and the production processes its tests start write CPU profiles beside the gate's run log")
+	deparent := fs.Bool("deparent-children", false, "finish a delivered or abandoned workspace alone: its open children stay open with no parent, each keeping where it lands")
 	cancel := fs.Bool("cancel", false, "withdraw the workspace's standing finish instead of finishing it")
 	asUser := fs.Bool("as-user", false, "the user asks, not the calling workspace")
 	named, ref, rest, ok := c.namedWorkspaceArg(fs, stateDir, args)
@@ -1644,8 +1648,8 @@ func workspaceFinished(c *cliCall, args []string) int {
 	}
 	landing := *place != "" || *part != "" || *line != "" || *profileGate
 	if *cancel {
-		if landing || flagSet(fs, "outcome") {
-			return c.usageFailed("-cancel withdraws a standing finish and takes no -outcome, -placement, -version-part, -changelog-line or -profile-gate")
+		if landing || flagSet(fs, "outcome") || *deparent {
+			return c.usageFailed("-cancel withdraws a standing finish and takes no -outcome, -placement, -version-part, -changelog-line, -profile-gate or -deparent-children")
 		}
 		resp, err := c.client.WithdrawWorkspaceFinish(c.ctx, connect.NewRequest(&agentreplv1.WithdrawWorkspaceFinishRequest{Workspace: ref, Requester: requester}))
 		code := answerDescribed(c, resp, err, func(msg *agentreplv1.WithdrawWorkspaceFinishResponse) (string, error) {
@@ -1673,17 +1677,20 @@ func workspaceFinished(c *cliCall, args []string) int {
 		if err != nil {
 			return c.usageFailed("%v", err)
 		}
+		if *deparent {
+			return c.usageFailed("-deparent-children is a delivered or abandoned finish's; a landing takes none")
+		}
 		req.Outcome = &agentreplv1.FinishWorkspaceRequest_Land{Land: &agentreplv1.FinishWorkspaceLand{Placement: where, VersionIncrement: version, ProfileGate: *profileGate}}
 	case "delivered":
 		if landing {
 			return c.usageFailed("-placement, -version-part, -changelog-line and -profile-gate are a landing's; a delivered finish takes none")
 		}
-		req.Outcome = &agentreplv1.FinishWorkspaceRequest_Delivered{Delivered: &agentreplv1.FinishWorkspaceDelivered{Stand: true}}
+		req.Outcome = &agentreplv1.FinishWorkspaceRequest_Delivered{Delivered: &agentreplv1.FinishWorkspaceDelivered{Stand: true, DeparentChildren: *deparent}}
 	case "abandoned":
 		if landing {
 			return c.usageFailed("-placement, -version-part, -changelog-line and -profile-gate are a landing's; an abandoned finish takes none")
 		}
-		req.Outcome = &agentreplv1.FinishWorkspaceRequest_Abandoned{Abandoned: &agentreplv1.FinishWorkspaceAbandoned{Stand: true}}
+		req.Outcome = &agentreplv1.FinishWorkspaceRequest_Abandoned{Abandoned: &agentreplv1.FinishWorkspaceAbandoned{Stand: true, DeparentChildren: *deparent}}
 	default:
 		return c.usageFailed("-outcome is landed, delivered or abandoned, not %q", *outcome)
 	}

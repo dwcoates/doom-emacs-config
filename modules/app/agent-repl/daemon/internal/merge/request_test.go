@@ -911,3 +911,76 @@ func TestAOneShotsProfileGateEffectProfilesItsOwnMerge(t *testing.T) {
 		})
 	}
 }
+
+// finishedTarget is the refusal of a landing into a finished workspace.
+func finishedTarget() *wsm.ParentNotOpenError {
+	return &wsm.ParentNotOpenError{Parent: wsm.FamilyRef{ID: "ws-parent", Dir: "/w/parent", Name: "parent"}, State: wsm.ParentFinished}
+}
+
+func TestARequestLandingIntoAFinishedWorkspaceIsRefusedBeforeItFlushes(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	h.inFlight = "turn-asking"
+	h.db.landingTargetErr = finishedTarget()
+
+	// Act.
+	err := h.request(t, ownBranch, RequestedByAgent)
+
+	// Assert.
+	var refused *wsm.ParentNotOpenError
+	if !errors.As(err, &refused) || refused.State != wsm.ParentFinished {
+		t.Fatalf("Enqueue = %v, want the finished-target refusal", err)
+	}
+	if got := h.queue.flushes(); len(got) != 0 {
+		t.Fatalf("flushed = %v, want nothing flushed for a refused merge", got)
+	}
+	if _, ok := h.entryState(); ok {
+		t.Fatal("a refused merge was recorded")
+	}
+	if !slices.Equal(h.db.landingTargetAsked, []ids.WorkspaceID{theWorkspace}) {
+		t.Fatalf("asked about %v, want the requester", h.db.landingTargetAsked)
+	}
+	if _, found := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: "daemon.merge.enqueue", Message: "refused a merge that lands into a finished workspace; it is retargeted first"}); !found {
+		t.Fatalf("the refusal was not recorded at INFO: %+v", h.logs.Records())
+	}
+}
+
+func TestARequestTheStoreRefusesForAFinishedTargetAnswersThatRefusal(t *testing.T) {
+	// Arrange: the target finished between the read and the request's write.
+	h := newHarness(t)
+	h.inFlight = "turn-asking"
+	h.db.enqueueErr = finishedTarget()
+
+	// Act.
+	err := h.request(t, ownBranch, RequestedByUser)
+
+	// Assert.
+	var refused *wsm.ParentNotOpenError
+	if !errors.As(err, &refused) {
+		t.Fatalf("Enqueue = %v, want the finished-target refusal", err)
+	}
+	if _, found := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: "daemon.merge.enqueue", Message: "refused a merge that lands into a finished workspace; it is retargeted first"}); !found {
+		t.Fatalf("the refusal was not recorded at INFO: %+v", h.logs.Records())
+	}
+}
+
+func TestARequestWhoseLandingTargetReadFailsIsRefusedWithNothingRecorded(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	h.inFlight = "turn-asking"
+	h.db.landingTargetErr = errors.New("disk I/O error")
+
+	// Act.
+	err := h.request(t, ownBranch, RequestedByAgent)
+
+	// Assert.
+	if !errors.Is(err, h.db.landingTargetErr) {
+		t.Fatalf("Enqueue = %v, want the read's error", err)
+	}
+	if _, ok := h.entryState(); ok {
+		t.Fatal("a request whose landing-target read failed was recorded")
+	}
+	if _, found := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.merge.enqueue", Message: "could not read whether the workspace lands into a finished workspace"}); !found {
+		t.Fatalf("the failed read was not recorded at ERROR: %+v", h.logs.Records())
+	}
+}

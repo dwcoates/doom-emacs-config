@@ -253,7 +253,7 @@ func (v *verbs) finishRequestOf(ctx context.Context, record wsm.Workspace, out *
 		return nil
 	}
 	log := v.deps.Log.Global().With(dlog.Context{"workspace": string(record.ID)})
-	waits, err := v.finishWaits(ctx, log, record, request.By, false)
+	waits, err := v.finishWaits(ctx, log, record, request.By, request.Children, false)
 	if err != nil {
 		return fmt.Errorf("status: %w", err)
 	}

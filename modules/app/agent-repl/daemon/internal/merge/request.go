@@ -34,6 +34,7 @@ import (
 // clean up.
 func (o *orchestrator) Enqueue(ctx context.Context, req Request) error {
 	besideOffQueue, openChildren := logsite.Msg("refused a merge request beside the request standing off its queue"), logsite.Msg("refused a merge that would close a workspace with open children")
+	landsIntoFinished := logsite.Msg("refused a merge that lands into a finished workspace; it is retargeted first")
 	const op = "daemon.merge.enqueue"
 	ws := req.Workspace
 	log := o.log(ctx, ws)
@@ -133,6 +134,19 @@ func (o *orchestrator) Enqueue(ctx context.Context, req Request) error {
 		log.Error(op, "could not read whether the merge closes a workspace with open children", withField(fields, "error", err.Error()))
 		return err
 	}
+	// A MERGE NEVER LANDS INTO A FINISHED WORKSPACE (wsm/family.go): a
+	// finish that de-parented its children left their landing standing, to be
+	// retargeted, never moved to the main branch. Asked before anything is
+	// flushed or recorded; the request's own transaction checks again, which
+	// is the guarantee. The refusal is the answer, parent_not_open.
+	if err := o.deps.DB.RequireOpenLandingTarget(ctx, ws); err != nil {
+		if wsm.IsFamilyRefusal(err) {
+			logRefusal(log, op, landsIntoFinished, fields, err)
+			return err
+		}
+		log.Error(op, "could not read whether the workspace lands into a finished workspace", withField(fields, "error", err.Error()))
+		return err
+	}
 	// A WORKSPACE HOLDS ONE MERGE, IN LINE OR OFF IT (offqueue.go). Asked
 	// before anything is flushed or recorded, so a refused request changes
 	// nothing; the request's own transaction checks again, which is the
@@ -203,6 +217,11 @@ func (o *orchestrator) Enqueue(ctx context.Context, req Request) error {
 			refusal := mergeOffQueueRefusal(record, offQueue.Cause)
 			logRefusal(log, op, besideOffQueue, withField(fields, "repo", string(repo)), refusal)
 			return refusal
+		}
+		var finishedTarget *wsm.ParentNotOpenError
+		if errors.As(err, &finishedTarget) {
+			logRefusal(log, op, landsIntoFinished, fields, err)
+			return err
 		}
 		if wsm.IsFamilyRefusal(err) {
 			logRefusal(log, op, openChildren, fields, err)

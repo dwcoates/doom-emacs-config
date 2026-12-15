@@ -496,6 +496,25 @@ func writeParent(ctx context.Context, tx *sql.Tx, id WorkspaceID, edge ParentEdg
 	return writeFamilyEdge(ctx, tx, id, parent, edge.Follows)
 }
 
+// writeRepositorySpaceEdge files ID in its repository's own space as a quiet
+// member: its stored parent becomes its repository's lead (repositoryLead),
+// followed by nobody, never the subsection its family sat in (writeParent).
+// It is how a finish that de-parents its children leaves each
+// (deparentOpenChildren): exactly as a peer created in the repository stands.
+// A repository with no lead fails the write (ErrNoRepositoryLead): every
+// registered repository has one.
+func writeRepositorySpaceEdge(ctx context.Context, tx *sql.Tx, id WorkspaceID) error {
+	var repo RepoID
+	if err := scanWorkspaceRow(ctx, tx, id, "repo_id", &repo); err != nil {
+		return err
+	}
+	lead, err := repositoryLead(ctx, tx, repo)
+	if err != nil {
+		return err
+	}
+	return writeFamilyEdge(ctx, tx, id, sql.NullString{String: string(lead), Valid: true}, false)
+}
+
 // restatedSource is the source half of the geometry a restated landing
 // records: the workspace's own branch and worktree, as the registry holds
 // them. landable is false for a workspace no geometry can ever describe: its

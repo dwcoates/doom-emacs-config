@@ -1,6 +1,7 @@
 package wsm
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -746,7 +747,7 @@ func TestOpenLandersSQLListsTheOpenWorkspacesLandingIntoOneInPlaceOrder(t *testi
 	if err != nil {
 		t.Fatalf("openLandersSQL: %v", err)
 	}
-	want := []FamilyRef{f.byName["a"].FamilyRef(), f.byName["b"].FamilyRef()}
+	want := familyInPlaceOrder(t, s, f, "a", "b")
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("landers = %+v, want %+v", got, want)
 	}
@@ -781,4 +782,152 @@ func packageSources(t *testing.T) []string {
 		t.Fatalf("Glob: %v", err)
 	}
 	return slices.DeleteFunc(names, func(name string) bool { return strings.HasSuffix(name, "_test.go") })
+}
+
+func TestChildrenPolicyString(t *testing.T) {
+	tests := []struct {
+		policy ChildrenPolicy
+		want   string
+	}{
+		{policy: ChildrenHold, want: "hold"},
+		{policy: ChildrenDeparent, want: "deparent"},
+		{policy: ChildrenPolicy(9), want: "ChildrenPolicy(9)"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.want, func(t *testing.T) {
+			// Act
+			got := tt.policy.String()
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("String() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRefuseFamilyFinishUnderHoldNamesTheOpenChildren(t *testing.T) {
+	// Arrange
+	f := newFamily(t)
+
+	// Act
+	err := f.s.RefuseFamilyFinish(context.Background(), f.parent.ID, ChildrenHold)
+
+	// Assert
+	requireHasOpenChildren(t, err, f.parent, f.child)
+}
+
+func TestRefuseFamilyFinishUnderDeparentLetsOpenChildrenGo(t *testing.T) {
+	// Arrange
+	f := newFamily(t)
+
+	// Act
+	err := f.s.RefuseFamilyFinish(context.Background(), f.parent.ID, ChildrenDeparent)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("RefuseFamilyFinish(deparent) = %v, want nil over open children with no merge standing", err)
+	}
+}
+
+func TestRefuseFamilyFinishUnderDeparentNamesALanderWhoseMergeStands(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	f := newParentFamily(t, s, "parent", "child", "quiet")
+	f.retarget(t, s, "child", "parent")
+	f.retarget(t, s, "quiet", "parent")
+	if err := s.RequestMerge(context.Background(), RepoKey(t.TempDir()), *f.id("child"), MergeSource{Kind: MergeSourceOwnBranch}, time.Unix(10, 0)); err != nil {
+		t.Fatalf("RequestMerge(child): %v", err)
+	}
+
+	// Act
+	err := s.RefuseFamilyFinish(context.Background(), *f.id("parent"), ChildrenDeparent)
+
+	// Assert
+	var refused *HasOpenChildrenError
+	if !errors.As(err, &refused) {
+		t.Fatalf("RefuseFamilyFinish = %v, want a HasOpenChildrenError", err)
+	}
+	if refused.Parent != f.byName["parent"].FamilyRef() || len(refused.Children) != 0 ||
+		!reflect.DeepEqual(refused.LandingInto, []FamilyRef{f.byName["child"].FamilyRef()}) {
+		t.Fatalf("refusal = %+v, want the parent with only the child whose merge stands", refused)
+	}
+}
+
+func TestRefuseFamilyFinishPanicsOnAnUndeclaredPolicy(t *testing.T) {
+	// Arrange
+	f := newFamily(t)
+	defer func() {
+		// Assert
+		if recover() == nil {
+			t.Fatal("refuseFamilyFinish under an undeclared policy did not panic")
+		}
+	}()
+
+	// Act
+	_ = refuseFamilyFinish(context.Background(), f.s.db(), f.parent.ID, ChildrenPolicy(9))
+}
+
+func TestRequireOpenLandingTargetAnswersNilForAnOpenTargetAndThePrimaryBranch(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	f := newParentFamily(t, s, "parent", "child", "peer")
+	f.retarget(t, s, "child", "parent")
+
+	for _, name := range []string{"child", "peer"} {
+		t.Run(name, func(t *testing.T) {
+			// Act
+			err := s.RequireOpenLandingTarget(context.Background(), *f.id(name))
+
+			// Assert
+			if err != nil {
+				t.Fatalf("RequireOpenLandingTarget(%s) = %v, want nil", name, err)
+			}
+		})
+	}
+}
+
+func TestRequireOpenLandingTargetRefusesAFinishedTarget(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	f := newParentFamily(t, s, "parent", "child")
+	f.retarget(t, s, "child", "parent")
+	if _, err := s.FinishDeparentingChildren(context.Background(), *f.id("parent"), Finish{At: time.Unix(20, 0), By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
+		t.Fatalf("FinishDeparentingChildren: %v", err)
+	}
+
+	// Act
+	err := s.RequireOpenLandingTarget(context.Background(), *f.id("child"))
+
+	// Assert
+	requireParentNotOpen(t, err, workspaceNow(t, s, *f.id("parent")), ParentFinished)
+}
+
+func TestRequireOpenLandingTargetRefusesAnUnknownWorkspace(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+
+	// Act
+	err := s.RequireOpenLandingTarget(context.Background(), "nope")
+
+	// Assert
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("RequireOpenLandingTarget(unknown) = %v, want ErrNotFound", err)
+	}
+}
+
+// familyInPlaceOrder answers the NAMES of F as family refs, in the order the
+// registry places them.
+func familyInPlaceOrder(t *testing.T, s *store, f parentFamily, names ...string) []FamilyRef {
+	t.Helper()
+	rows := make([]Workspace, len(names))
+	for i, name := range names {
+		rows[i] = workspaceNow(t, s, *f.id(name))
+	}
+	slices.SortFunc(rows, func(a, b Workspace) int { return cmp.Compare(a.Place, b.Place) })
+	refs := make([]FamilyRef, len(rows))
+	for i, row := range rows {
+		refs[i] = row.FamilyRef()
+	}
+	return refs
 }

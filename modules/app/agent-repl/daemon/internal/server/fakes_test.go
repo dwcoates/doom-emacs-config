@@ -1319,24 +1319,26 @@ func (f *fakeVerbs) Status(context.Context, ids.WorkspaceID) (*agentreplv1.Works
 
 // fakeFinish is one Finish or FinishStanding the fake verbs were asked for.
 type fakeFinish struct {
-	ws      ids.WorkspaceID
-	by      wsm.FinishCause
-	outcome wsm.FinishOutcome
+	ws       ids.WorkspaceID
+	by       wsm.FinishCause
+	outcome  wsm.FinishOutcome
+	children wsm.ChildrenPolicy
 }
 
 // fakeSelfFinish is one FinishSelf the fake verbs were asked for.
 type fakeSelfFinish struct {
-	ws      ids.WorkspaceID
-	outcome wsm.FinishOutcome
+	ws       ids.WorkspaceID
+	outcome  wsm.FinishOutcome
+	children wsm.ChildrenPolicy
 }
 
-func (f *fakeVerbs) FinishSelf(_ context.Context, ws ids.WorkspaceID, outcome wsm.FinishOutcome) (bool, *workspace.FinishWaits, error) {
-	f.api.selfFinishes = append(f.api.selfFinishes, fakeSelfFinish{ws: ws, outcome: outcome})
+func (f *fakeVerbs) FinishSelf(_ context.Context, ws ids.WorkspaceID, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy) (bool, *workspace.FinishWaits, error) {
+	f.api.selfFinishes = append(f.api.selfFinishes, fakeSelfFinish{ws: ws, outcome: outcome, children: children})
 	return f.api.finishesLater, f.api.selfFinishWaits, f.api.finishSelfErr
 }
 
-func (f *fakeVerbs) FinishStanding(_ context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome) (*workspace.FinishWaits, error) {
-	f.api.standingFinishes = append(f.api.standingFinishes, fakeFinish{ws: ws, by: by, outcome: outcome})
+func (f *fakeVerbs) FinishStanding(_ context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy) (*workspace.FinishWaits, error) {
+	f.api.standingFinishes = append(f.api.standingFinishes, fakeFinish{ws: ws, by: by, outcome: outcome, children: children})
 	return f.api.standingWaits, f.api.standingErr
 }
 
@@ -1372,8 +1374,8 @@ func (f *fakeVerbs) SetCorrespondence(_ context.Context, ws ids.WorkspaceID, ask
 	return f.api.awaitErr
 }
 
-func (f *fakeVerbs) Finish(_ context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome) error {
-	f.finishes = append(f.finishes, fakeFinish{ws: ws, by: by, outcome: outcome})
+func (f *fakeVerbs) Finish(_ context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy) error {
+	f.finishes = append(f.finishes, fakeFinish{ws: ws, by: by, outcome: outcome, children: children})
 	return f.finishErr
 }
 
