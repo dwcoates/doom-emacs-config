@@ -178,8 +178,8 @@ func newHotReloadTracker(db hotReloadLeads, feed hotreload.Publisher, checkout s
 			return m.Workspace, found, err
 		},
 		WorkspaceName: db.WorkspaceName,
-		Now: time.Now,
-		Log: log,
+		Now:           time.Now,
+		Log:           log,
 	})
 }
 
