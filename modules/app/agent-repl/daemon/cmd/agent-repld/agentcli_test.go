@@ -1755,7 +1755,7 @@ func TestSubscribeReadsItsEvents(t *testing.T) {
 		code       int
 		wantEvents int
 	}{
-		{name: "known events", events: []string{"-events", "deployed, closed"}, code: exitSuccess, wantEvents: 2},
+		{name: "known events", events: []string{"-events", "deployed, finished"}, code: exitSuccess, wantEvents: 2},
 		{name: "the pull request event", events: []string{"-events", "pull_request,deployed"}, code: exitSuccess, wantEvents: 2},
 		{name: "the new outcome events", events: []string{"-events", "deployed,evicted,cold_gated"}, code: exitSuccess, wantEvents: 3},
 		{name: "the lifecycle bundle", events: []string{"-events", "lifecycle"}, code: exitSuccess, wantEvents: 1},
@@ -3463,7 +3463,7 @@ func TestFindRefusesAMalformedCommandBeforeCallingTheDaemon(t *testing.T) {
 		{name: "a positional", args: []string{"footer"}, want: "nothing is positional"},
 		{name: "-limit with -all", args: []string{"-limit", "3", "-all"}, want: "-limit and -all are exclusive"},
 		{name: "a zero limit", args: []string{"-limit", "0"}, want: "-limit is at least 1"},
-		{name: "an unknown standing", args: []string{"-standing", "merged"}, want: `-standing is open, closed or landed, not "merged"`},
+		{name: "an unknown standing", args: []string{"-standing", "merged"}, want: `-standing is open, finished or landed, not "merged"`},
 		{name: "an unreadable since", args: []string{"-since", "last week"}, want: `-since: "last week" is no age`},
 		{name: "an unreadable turned-since", args: []string{"-turned-since", "yesterday"}, want: `-turned-since: "yesterday" is no age`},
 		{name: "an unreadable ended-since", args: []string{"-ended-since", "yesterday"}, want: `-ended-since: "yesterday" is no age`},

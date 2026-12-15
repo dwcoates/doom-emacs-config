@@ -292,7 +292,7 @@ func TestCreateRefusesACallerThatCannotBeTold(t *testing.T) {
 		want   string
 	}{
 		{"an unknown caller", func(*harness) ids.WorkspaceID { return "nobody" }, "unknown_caller"},
-		{"a closed caller", func(h *harness) ids.WorkspaceID { h.close(h.caller); return h.caller.ID }, "caller_closed"},
+		{"a finished caller", func(h *harness) ids.WorkspaceID { h.close(h.caller); return h.caller.ID }, "caller_finished"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -325,7 +325,7 @@ func TestCreateRefusesEachTargetWithItsCause(t *testing.T) {
 		want    string
 	}{
 		{"a name no workspace has", func(*harness, *accepting) string { return "ghost" }, "unknown_workspace"},
-		{"a name only a closed workspace has", func(h *harness, _ *accepting) string { h.close(h.register("old")); return "old" }, "closed"},
+		{"a name only a finished workspace has", func(h *harness, _ *accepting) string { h.close(h.register("old")); return "old" }, "finished"},
 		{"a name several open workspaces have", func(h *harness, _ *accepting) string { h.register("twin"); h.register("twin"); return "twin" }, "ambiguous_name"},
 		{"the caller's own name", func(*harness, *accepting) string { return "caller" }, "is_caller"},
 		{"a question waiting on the user", func(h *harness, _ *accepting) string {
