@@ -1462,8 +1462,7 @@ handover never finished)."
       (agent-repl--error ws "elisp.webhost.reload-unheld ws={ws} id={id}" :ws ws :id id)
       (error "webhost: %s holds no page to reload" ws))
     (let ((downtime (agent-repl--webhost-take-downtime id))
-          (target (or (gethash id agent-repl--webhost-incoming)
-                      (gethash id agent-repl--webhost-views))))
+          (target (agent-repl--webhost-current-view id)))
       (cond
        ;; A DEFERRED PAGE HAS NO VIEW TO RELOAD: it is re-pointed here alone,
        ;; and loads at its URL when it is shown.
@@ -1714,18 +1713,42 @@ the successor\='s rendezvous completes only once the page has called it
     (let ((reloaded 0) (deferred 0))
       (dolist (id ids)
         (cond
+         ;; A SHOWN PAGE A RELOAD FINDS DEFERRED BOOTS NOW, as a show would
+         ;; boot it: the page Emacs shows is never left with no view
+         ;; (2026-12-15 11:00, a page held with no view from the build
+         ;; before each page had its own was shown dead, and Emacs reported
+         ;; it held with no page view standing).
+         ((and (equal id agent-repl--webhost-shown) (agent-repl--webhost-deferred-p id))
+          (agent-repl--webhost-hand-over-deferred id)
+          (setq reloaded (1+ reloaded)))
          ((agent-repl--webhost-deferred-p id))
          ((or (equal id agent-repl--webhost-shown) (agent-repl--webhost-adopting-p id))
-          (when-let ((view (or (gethash id agent-repl--webhost-incoming)
-                               (gethash id agent-repl--webhost-views))))
-            (agent-repl--webhost-reload-view view started nil)
-            (setq reloaded (1+ reloaded))))
+          (agent-repl--webhost-reload-view (agent-repl--webhost-held-view id) started nil)
+          (setq reloaded (1+ reloaded)))
          (t
           (agent-repl--webhost-defer-page id)
           (setq deferred (1+ deferred)))))
       (agent-repl--info agent-repl--webhost-central
                         "elisp.webhost.pages-reloaded reloaded={reloaded} deferred={deferred} reload-started-ms={started}"
                         :reloaded reloaded :deferred deferred :started started))))
+
+(defun agent-repl--webhost-current-view (id)
+  "Page ID\='s view a reload loads: its replacement while one loads, else its view.
+Nil when the page has neither, as a deferred page has."
+  (or (gethash id agent-repl--webhost-incoming)
+      (gethash id agent-repl--webhost-views)))
+
+(defun agent-repl--webhost-held-view (id)
+  "The view of page ID, held and not deferred: its replacement, else its view.
+A HELD PAGE NOT DEFERRED HAS A VIEW: a page is held only through
+`agent-repl-webhost-ensure-page', which makes its view, and a deferral
+ends it (`agent-repl--webhost-defer-page').  A page with neither breaks
+that invariant: it is recorded at ERROR and signalled."
+  (or (agent-repl--webhost-current-view id)
+      (progn
+        (agent-repl--error (agent-repl--webhost-answer-ws (list :id id))
+                           "elisp.webhost.held-without-view id={id}" :id id)
+        (error "webhost: page %s is held, not deferred, and has no view" id))))
 
 (defun agent-repl--webhost-reload-now ()
   "Reload the webapp in every view: the chrome view, the shown page, the sidebar.
@@ -1849,7 +1872,31 @@ when this runs, so it converts nothing."
                         "elisp.webhost.page-entry-converted id={id} why={why}"
                         :id id :why (plist-get entry :why)))))
 
+(defun agent-repl--webhost-migrate-viewless-pages ()
+  "Defer every page held with no view, once.
+A RUNNING EMACS HOT-LOADS THIS FILE OVER ITS OWN STATE: the build before
+each page had a view of its own (2026-12-14) held its pages in the chrome
+view, so the pages it holds have no view here.  Left so, a page was
+restated held while no page view stood for it, and the shown page was never
+reloaded (2026-12-15 11:00, `daemon.pageheld.views' cause=emacs_only).
+Each is deferred (`agent-repl--webhost-defer-page'), the state this build
+gives a page held with no view: it is restated not held, and loaded when it
+is shown, or by the next reload if it is the shown page
+\(`agent-repl--webhost-reload-pages').  A fresh Emacs holds no page when
+this runs, so it defers nothing."
+  (let (viewless)
+    (maphash (lambda (id _page)
+               (unless (or (agent-repl--webhost-deferred-p id)
+                           (gethash id agent-repl--webhost-views)
+                           (gethash id agent-repl--webhost-incoming))
+                 (push id viewless)))
+             agent-repl--webhost-pages)
+    (dolist (id viewless)
+      (agent-repl--webhost-defer-page id))))
+
 (agent-repl--webhost-migrate-page-entries)
+
+(agent-repl--webhost-migrate-viewless-pages)
 
 (agent-repl--webhost-rewatch)
 

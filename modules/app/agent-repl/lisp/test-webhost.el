@@ -862,6 +862,11 @@ Every ERROR record is collected into `errors'."
                   (agent-repl-test--record-into errors)))
          ,@body))))
 
+(defun agent-repl-test-wh--url-and-why (id)
+  "The url and the reason of page ID's entry."
+  (let ((entry (gethash id agent-repl--webhost-pages)))
+    (list (plist-get entry :url) (plist-get entry :why))))
+
 (ert-deftest agent-repl-test-wh-loading-the-code-converts-every-old-page-entry ()
   "Loading webhost.el over bare-URL entries leaves each in the new shape with a reason.
 A running Emacs hot-loads the code over its own pages; no ERROR is recorded."
@@ -873,10 +878,12 @@ A running Emacs hot-loads the code over its own pages; no ERROR is recorded."
     ;; Act
     (load (expand-file-name "webhost.el" agent-repl-test-wh--lisp-dir) nil t)
     ;; Assert
-    (should (equal (gethash "id-alpha" agent-repl--webhost-pages) '(:url "http://ws-alpha.localhost:1/" :why shown)))
-    (should (equal (gethash "id-beta" agent-repl--webhost-pages) '(:url "http://ws-beta.localhost:1/" :why slot)))
-    (should (equal (gethash "id-gamma" agent-repl--webhost-pages)
-                   '(:url "http://ws-gamma.localhost:1/" :why held-before-reasons)))
+    ;; The load also defers each page that holds no view (these hold none), so
+    ;; the entry gains `:deferred'; the conversion is its url and its reason.
+    (should (equal (agent-repl-test-wh--url-and-why "id-alpha") '("http://ws-alpha.localhost:1/" shown)))
+    (should (equal (agent-repl-test-wh--url-and-why "id-beta") '("http://ws-beta.localhost:1/" slot)))
+    (should (equal (agent-repl-test-wh--url-and-why "id-gamma")
+                   '("http://ws-gamma.localhost:1/" held-before-reasons)))
     (should-not errors)))
 
 (ert-deftest agent-repl-test-wh-converting-names-the-reason-the-workspace-shows-now ()
@@ -2935,6 +2942,118 @@ The calls sent before BODY are forgotten, so BODY reads only its own."
     ;; Assert
     (should (agent-repl-test-wh--view "beta"))
     (should-not (agent-repl-webhost-page-deferred-p "beta"))))
+
+;;;; ---- Page views: pages the build before per-page views held ----
+
+(defun agent-repl-test-wh--hold-viewless (ws why)
+  "Hold WS's page for WHY with no view, as the build before per-page views held it."
+  (puthash (concat "id-" ws) (list :url (format "http://ws-%s.localhost:1/" ws) :why why)
+           agent-repl--webhost-pages))
+
+(ert-deftest agent-repl-test-wh-migrating-defers-a-page-held-with-no-view ()
+  "A page held with no view is deferred, still held, and restated not held.
+2026-12-15 11:00: a page the build before per-page views held was restated
+held with no page view standing (daemon.pageheld.views cause=emacs_only)."
+  (agent-repl-test-wh--with-host
+    ;; Arrange
+    (agent-repl-test-wh--hold-viewless "alpha" 'shown)
+    ;; Act
+    (agent-repl--webhost-migrate-viewless-pages)
+    ;; Assert
+    (should (agent-repl-webhost-has-page-p "alpha"))
+    (should (agent-repl-webhost-page-deferred-p "alpha"))
+    (should (equal agent-repl-test-wh--page-states '(("alpha" (:arm :not-held :value nil)))))))
+
+(ert-deftest agent-repl-test-wh-migrating-leaves-a-page-with-a-view-alone ()
+  "A page whose view stands is neither deferred nor restated."
+  (agent-repl-test-wh--with-host
+    ;; Arrange
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (setq agent-repl-test-wh--page-states nil)
+    ;; Act
+    (agent-repl--webhost-migrate-viewless-pages)
+    ;; Assert
+    (should (agent-repl-test-wh--view "alpha"))
+    (should-not (agent-repl-webhost-page-deferred-p "alpha"))
+    (should-not agent-repl-test-wh--page-states)))
+
+(ert-deftest agent-repl-test-wh-migrating-leaves-a-deferred-page-alone ()
+  "A page already deferred is not deferred again, nor restated."
+  (agent-repl-test-wh--with-host
+    ;; Arrange
+    (agent-repl-webhost-ensure-page "alpha" 'slot)
+    (agent-repl--webhost-defer-page "id-alpha")
+    (setq agent-repl-test-wh--page-states nil)
+    (agent-repl-test-wh--capturing
+      ;; Act
+      (agent-repl--webhost-migrate-viewless-pages)
+      ;; Assert
+      (should-not (agent-repl-test-wh--logged-p 'info "page-deferred")))
+    (should (agent-repl-webhost-page-deferred-p "alpha"))
+    (should-not agent-repl-test-wh--page-states)))
+
+(ert-deftest agent-repl-test-wh-a-reload-loads-the-shown-page-it-finds-deferred ()
+  "A shown page a reload finds deferred boots in a view of its own, no longer deferred."
+  (agent-repl-test-wh--with-host
+    ;; Arrange
+    (agent-repl-test-wh--hold-viewless "alpha" 'shown)
+    (setq agent-repl--webhost-shown "id-alpha")
+    (agent-repl--webhost-migrate-viewless-pages)
+    (setq agent-repl-test-wh--page-states nil)
+    ;; Act
+    (agent-repl--webhost-reload-pages 1700000000500)
+    ;; Assert
+    (should (agent-repl-test-wh--view "alpha"))
+    (should-not (agent-repl-webhost-page-deferred-p "alpha"))
+    (should (equal agent-repl-test-wh--page-states '(("alpha" (:arm :held :value :shown)))))))
+
+(ert-deftest agent-repl-test-wh-a-reload-of-a-shown-page-held-with-no-view-is-an-error ()
+  "A shown page held, not deferred, with no view breaks the invariant: ERROR, signalled."
+  (agent-repl-test-wh--with-host
+    ;; Arrange
+    (agent-repl-test-wh--hold-viewless "alpha" 'shown)
+    (setq agent-repl--webhost-shown "id-alpha")
+    (agent-repl-test-wh--capturing
+      ;; Act
+      (should-error (agent-repl--webhost-reload-pages 1700000000500))
+      ;; Assert
+      (should (agent-repl-test-wh--logged-p 'error "held-without-view id=id-alpha")))
+    (should-not (agent-repl-test-wh--view "alpha"))))
+
+(ert-deftest agent-repl-test-wh-a-page-s-current-view-is-its-replacement-while-one-loads ()
+  "A page being replaced answers its replacement, not the view it replaces."
+  (agent-repl-test-wh--with-host
+    ;; Arrange
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (puthash "id-alpha" 'the-replacement agent-repl--webhost-incoming)
+    ;; Act / Assert
+    (should (eq (agent-repl--webhost-current-view "id-alpha") 'the-replacement))))
+
+(ert-deftest agent-repl-test-wh-a-page-s-current-view-is-its-view-with-no-replacement ()
+  "A page with no replacement answers its own view."
+  (agent-repl-test-wh--with-host
+    ;; Arrange
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    ;; Act / Assert
+    (should (eq (agent-repl--webhost-current-view "id-alpha") (agent-repl-test-wh--view "alpha")))))
+
+(ert-deftest agent-repl-test-wh-a-deferred-page-has-no-current-view ()
+  "A deferred page answers no view."
+  (agent-repl-test-wh--with-host
+    ;; Arrange
+    (agent-repl-webhost-ensure-page "alpha" 'slot)
+    (agent-repl--webhost-defer-page "id-alpha")
+    ;; Act / Assert
+    (should-not (agent-repl--webhost-current-view "id-alpha"))))
+
+(ert-deftest agent-repl-test-wh-a-held-page-s-view-is-its-replacement-while-one-loads ()
+  "A page being replaced answers its replacement, not the view it replaces."
+  (agent-repl-test-wh--with-host
+    ;; Arrange
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (puthash "id-alpha" 'the-replacement agent-repl--webhost-incoming)
+    ;; Act / Assert
+    (should (eq (agent-repl--webhost-held-view "id-alpha") 'the-replacement))))
 
 (ert-deftest agent-repl-test-wh-a-reload-reports-every-page-unloading-before-it-navigates ()
   "The daemon is told each page is unloading before any view navigates."
