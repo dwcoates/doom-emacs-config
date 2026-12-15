@@ -85,6 +85,7 @@
 (declare-function agent-repl-stall-culprit-wrap "stall-culprit" (source method fn))
 (declare-function agent-repl--global-state-file "core" (relative))
 (declare-function agent-repl--now "core" ())
+(declare-function agent-repl--log-excerpt "core" (text &optional chars))
 
 ;;;; ---- Errors and customization ----
 
