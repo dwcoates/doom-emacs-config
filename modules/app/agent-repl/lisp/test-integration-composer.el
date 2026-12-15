@@ -1388,11 +1388,13 @@ the edge the composer re-counts on."
             (progn
               (agent-repl-itest--script daemon "SubmitPrompt"
                                         '((error . ((notYetAdopted . ())))))
+              ;; The answer arrives asynchronously, so the stub stands
+              ;; until the waiting line is drawn.
               (cl-letf (((symbol-function 'agent-repl-host-handle-refusal) #'ignore))
-                (agent-repl--send :user-sent "run the tests" agent-repl-itest-composer--ws))
-              (agent-repl-itest--wait-until
-               (lambda () (agent-repl--input-waiting agent-repl-itest-composer--ws))
-               nil "the waiting line to be drawn")
+                (agent-repl--send :user-sent "run the tests" agent-repl-itest-composer--ws)
+                (agent-repl-itest--wait-until
+                 (lambda () (agent-repl--input-waiting agent-repl-itest-composer--ws))
+                 nil "the waiting line to be drawn"))
               ;; Act: the daemon ingests the entry, then pushes.
               (mapc #'delete-file (agent-repl-held-ingress-entries agent-repl-itest-composer--ws))
               (agent-repl-itest--push
