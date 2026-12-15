@@ -1344,3 +1344,40 @@ func TestValidateClientLogRecordRefusesARecordWithoutItsSite(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateOwnRepairAction(t *testing.T) {
+	other := &workspacev1.WorkspaceRef{Id: "ws-other", Dir: "/tmp/other"}
+	tests := []struct {
+		name      string
+		requester *agentreplv1.WorkspaceRequester
+		ws        *workspacev1.WorkspaceRef
+		reason    string
+		wantField string
+	}{
+		{name: "the merge's own agent with a reason is valid", requester: workspaceRequester(ref()), ws: ref(), reason: "why"},
+		{name: "no workspace is invalid", requester: workspaceRequester(ref()), reason: "why", wantField: "arm.workspace"},
+		{name: "a blank reason is invalid", requester: workspaceRequester(ref()), ws: ref(), reason: "  ", wantField: "arm.reason"},
+		{name: "another workspace's agent is invalid", requester: workspaceRequester(other), ws: ref(), reason: "why", wantField: "requester"},
+		{name: "the user is invalid", requester: userRequester(), ws: ref(), reason: "why", wantField: "requester"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			req := &agentreplv1.UpdateMergeQueueRequest{Requester: tt.requester}
+
+			// Act
+			err := validateOwnRepairAction(req, "arm", tt.ws, tt.reason, "no reason", "not own")
+
+			// Assert
+			if tt.wantField == "" {
+				if err != nil {
+					t.Fatalf("validateOwnRepairAction = %v, want valid", err)
+				}
+				return
+			}
+			if err == nil || connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), tt.wantField) {
+				t.Fatalf("validateOwnRepairAction = %v, want invalid naming %q", err, tt.wantField)
+			}
+		})
+	}
+}
