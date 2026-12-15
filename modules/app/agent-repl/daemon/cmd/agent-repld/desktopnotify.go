@@ -124,14 +124,11 @@ func (w bannerWorkspaces) Workspace(ctx context.Context, ws ids.WorkspaceID) (de
 		if err != nil {
 			return desktopnotify.Workspace{}, fmt.Errorf("read repositories for workspace %q's banner: %w", ws, err)
 		}
-		for _, repo := range repos {
-			if repo.ID == record.Repo {
-				name = wsm.LeadDisplayName(record, repo.Name)
-			}
-		}
-		if name == record.Name {
+		repo, found := wsm.RepositoryWithID(repos, record.Repo)
+		if !found {
 			return desktopnotify.Workspace{}, fmt.Errorf("workspace %q's repository %q is not registered, so its lead banner has no repository name", ws, record.Repo)
 		}
+		name = wsm.LeadDisplayName(record, repo.Name)
 	}
 	return desktopnotify.Workspace{Name: name, Dir: record.Dir}, nil
 }
