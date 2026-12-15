@@ -66,6 +66,18 @@ message UpdateMergeQueueRequest {
     // An agent's way to put a merge where it must run without one call per
     // place passed. (Added 2026-11-20.)
     UpdateMergeQueueMove move = 19;
+    // A merge's own agent declares, from the conflict resolution the queue
+    // gave it, that the target already carries ALL of its branch's work under
+    // other commits, so its resolution drops the branch's commits on purpose.
+    // The declaration is recorded on the rebase the resolution works on and
+    // outlives a restart: when that rebase then keeps none of the branch's
+    // commits, the merge concludes as already on the target with nothing to
+    // land, instead of failing as work lost. A rebase that still keeps a
+    // commit contradicts the declaration and fails the merge, the branch put
+    // back where it stood. Only the conflict resolution's own workspace may
+    // declare it (UpdateMergeQueueError.no_repair_turn otherwise), and the
+    // requester must be that workspace. (Added 2026-12-14.)
+    UpdateMergeQueueAlreadyLanded already_landed = 20;
   }
   // WHO ASKED. REQUIRED: the user (the editor, the webapp) or a workspace's
   // agent (`agent-repld`'s command line). Every action on a queue is recorded
@@ -158,6 +170,17 @@ message UpdateMergeQueueGiveUp {
   workspace.v1.WorkspaceRef workspace = 1;
   // REQUIRED, never blank. Why the repair cannot be finished, in a sentence
   // or two, for the user who takes the work back.
+  string reason = 2;
+}
+// A conflict resolution's declaration that the target already carries all of
+// its branch's work.
+message UpdateMergeQueueAlreadyLanded {
+  // REQUIRED. Whose merge: the workspace the conflict resolution runs in,
+  // which is also the requester.
+  workspace.v1.WorkspaceRef workspace = 1;
+  // REQUIRED, never blank. Where the target carries the branch's work (the
+  // commit or change that landed it), in a sentence or two. It is recorded
+  // with the merge's conclusion, so a reader of the logs can check it.
   string reason = 2;
 }
 message UpdateMergeQueueResume {
@@ -434,7 +457,9 @@ message UpdateMergeQueueError {
     // repository's queue. (Added 2026-11-17.)
     UpdateMergeQueueNoEscalationHeld no_escalation_held = 21;
     // A give-up from a workspace running no repair turn of its merge (a
-    // conflict resolution or a fixing attempt). (Added 2026-11-17.)
+    // conflict resolution or a fixing attempt), or an already-landed
+    // declaration from one running no conflict resolution of its merge.
+    // (Added 2026-11-17.)
     UpdateMergeQueueNoRepairTurn no_repair_turn = 22;
     // A move behind a merge that does not stand in line on the moved merge's
     // queue. Nothing was moved. (Added 2026-11-20.)
