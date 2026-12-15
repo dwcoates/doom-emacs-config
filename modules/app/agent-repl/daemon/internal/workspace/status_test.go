@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -658,24 +656,6 @@ func TestLogStatusRead(t *testing.T) {
 				t.Errorf("context = %+v, want the workspace and the cause", got.Context)
 			}
 		})
-	}
-}
-
-// TestStatusReadsLogThroughLogStatusRead fails a status read that logs its
-// failure by hand, which would record a request the client left at error.
-func TestStatusReadsLogThroughLogStatusRead(t *testing.T) {
-	// Arrange
-	source, err := os.ReadFile("status.go")
-	if err != nil {
-		t.Fatalf("read status.go: %v", err)
-	}
-
-	// Act
-	handRolled := regexp.MustCompile(`\.Error\(opStatus, "could not read`).FindAllString(string(source), -1)
-
-	// Assert
-	if len(handRolled) != 0 {
-		t.Errorf("status.go logs %d failed reads by hand, want every one through logStatusRead", len(handRolled))
 	}
 }
 

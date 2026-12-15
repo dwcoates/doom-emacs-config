@@ -1053,3 +1053,19 @@ func TestBusyHasOneHome(t *testing.T) {
 		t.Fatalf("busy is judged by hand at %v, want every site to ask Fleet.busy", sites)
 	}
 }
+
+// TestStatusReadsLogThroughLogStatusRead fails a status read that logs its
+// failure by hand, which would record a request the client left at error.
+func TestStatusReadsLogThroughLogStatusRead(t *testing.T) {
+	sourcescan.InPackage(t, internalWorkspaceDir)
+	// Arrange
+	handRolled := regexp.MustCompile(`\.Error\(opStatus, "could not read`)
+
+	// Act
+	sites := sourcescan.SitesMatching(t, internalWorkspaceDir, handRolled)
+
+	// Assert
+	if len(sites) != 0 {
+		t.Errorf("these files log a failed status read by hand, want every one through logStatusRead: %v", sites)
+	}
+}
