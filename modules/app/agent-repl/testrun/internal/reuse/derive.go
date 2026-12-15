@@ -455,9 +455,11 @@ func memberDesc(s roster.Suite, member string, extra ...string) string {
 	return unitDesc(s, "file:"+member, extra...)
 }
 
-// addVitestGraph adds to set the import closure of roots, and the directory
-// of every file in it (a resolver lists a file's directory to find it),
-// answering set. suite, batch and members name the failure.
+// addVitestGraph adds to set the import closure of roots, the directory of
+// every file in it (a resolver lists a file's directory to find it), and
+// every tree a file of the closure walks through `new URL(...,
+// import.meta.url)` (ImportGraph.ReadTrees), answering set. suite, batch and
+// members name the failure.
 func addVitestGraph(graph *ImportGraph, set *InputSet, roots []string, suite, batch string, members []string) (*InputSet, error) {
 	files, err := graph.Closure(roots)
 	if err != nil {
@@ -468,6 +470,15 @@ func addVitestGraph(graph *ImportGraph, set *InputSet, roots []string, suite, ba
 			return nil, err
 		}
 		if err := set.AddDir(path.Dir(f)); err != nil {
+			return nil, err
+		}
+	}
+	trees, err := graph.ReadTrees(files)
+	if err != nil {
+		return nil, fmt.Errorf("reuse: %s's batch %s (%s): %w", suite, batch, strings.Join(members, ", "), err)
+	}
+	for _, t := range trees {
+		if err := set.AddTree(t); err != nil {
 			return nil, err
 		}
 	}

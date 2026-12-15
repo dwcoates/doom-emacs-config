@@ -246,3 +246,54 @@ func TestGlobRegexp(t *testing.T) {
 		})
 	}
 }
+
+func TestReadTreesPlacesEveryDirectoryAFileNamesThroughImportMetaURL(t *testing.T) {
+	// Arrange
+	root := writeTree(t, map[string]string{
+		"p/test/scan.test.ts":  `const SRC = fileURLToPath(new URL("../src/", import.meta.url)); const F = new URL("./fixture.json", import.meta.url); const D = new URL("../data", import.meta.url); const M = new URL("../missing/", import.meta.url);`,
+		"p/test/fixture.json":  `{}`,
+		"p/test/style.css":     `/* new URL("../src/", import.meta.url) in a stylesheet is never read */`,
+		"p/src/a.ts":           "",
+		"p/data/rows.csv":      "",
+		"p/test/other.test.ts": `import { it } from "vitest";`,
+	})
+	g := NewImportGraph(root)
+
+	tests := []struct {
+		name  string
+		files []string
+		want  []string
+	}{
+		{name: "a directory URL, with or without its trailing slash, is a tree; a file URL and a missing path are not", files: []string{"p/test/scan.test.ts", "p/test/fixture.json", "p/test/style.css"}, want: []string{"p/data", "p/src"}},
+		{name: "a file naming no URL places no tree", files: []string{"p/test/other.test.ts"}, want: []string{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got, err := g.ReadTrees(tt.files)
+
+			// Assert
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Fatalf("ReadTrees = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestReadTreesRefusesADirectoryOutsideTheCheckout(t *testing.T) {
+	// Arrange
+	root := writeTree(t, map[string]string{
+		"p/test/scan.test.ts": `const SRC = new URL("../../../", import.meta.url);`,
+	})
+
+	// Act
+	_, err := NewImportGraph(root).ReadTrees([]string{"p/test/scan.test.ts"})
+
+	// Assert
+	if err == nil || !strings.Contains(err.Error(), "outside the checkout") {
+		t.Fatalf("err = %v, want one naming the checkout", err)
+	}
+}

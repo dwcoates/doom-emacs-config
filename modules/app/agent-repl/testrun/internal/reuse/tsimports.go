@@ -47,8 +47,12 @@ var specifierPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`\bimport\s*\(\s*["']([^"'\n]+)["']\s*\)`),
 	regexp.MustCompile(`\brequire\s*\(\s*["']([^"'\n]+)["']\s*\)`),
 	regexp.MustCompile(`\bvi\.(?:mock|doMock|importActual)\s*\(\s*["']([^"'\n]+)["']`),
-	regexp.MustCompile(`\bnew\s+URL\s*\(\s*["']([^"'\n]+)["']\s*,\s*import\.meta\.url`),
+	urlSpecifierPattern,
 }
+
+// urlSpecifierPattern finds the specifier of a `new URL(..., import.meta.url)`:
+// a file the module reads itself, or a directory it walks (ReadTrees).
+var urlSpecifierPattern = regexp.MustCompile(`\bnew\s+URL\s*\(\s*["']([^"'\n]+)["']\s*,\s*import\.meta\.url`)
 
 // scannedExts are the files whose own specifiers the graph follows.
 var scannedExts = map[string]bool{".ts": true, ".tsx": true, ".mts": true, ".cts": true, ".js": true, ".jsx": true, ".mjs": true, ".cjs": true}
@@ -110,6 +114,56 @@ func (g *ImportGraph) Closure(entries []string) ([]string, error) {
 	out := make([]string, 0, len(seen))
 	for f := range seen {
 		out = append(out, f)
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+// ReadTrees is every directory of the checkout a file of files names through
+// `new URL(..., import.meta.url)`, sorted, each once. A test that walks a
+// directory itself (a source scan over `../src/`) names it so, and the
+// directory is a tree the test reads, not a module to resolve: on
+// 2026-12-15 a scan over the shim's sources (test/log-site-scan.test.ts)
+// was keyed without them, because only a hand-kept roster list placed the
+// tree and that list missed the file, so the same digest covered a failure
+// and the pass of its fix and the queue reported the fixed test as a race.
+// A URL whose specifier names a file is a module Closure placed already,
+// and one that names nothing adds nothing, as a specifier that cannot be
+// resolved does.
+func (g *ImportGraph) ReadTrees(files []string) ([]string, error) {
+	seen := map[string]bool{}
+	for _, f := range files {
+		if !scannedExts[path.Ext(f)] {
+			continue
+		}
+		src, err := os.ReadFile(g.abs(f))
+		if err != nil {
+			return nil, fmt.Errorf("reuse: read %s: %w", f, err)
+		}
+		for _, m := range urlSpecifierPattern.FindAllSubmatch(src, -1) {
+			spec := string(m[1])
+			if !strings.HasPrefix(spec, "./") && !strings.HasPrefix(spec, "../") {
+				continue
+			}
+			if i := strings.IndexAny(spec, "?#"); i >= 0 {
+				spec = spec[:i]
+			}
+			dir := path.Join(path.Dir(f), spec)
+			if dir == ".." || strings.HasPrefix(dir, "../") {
+				return nil, fmt.Errorf("reuse: %s names %q, which resolves outside the checkout", f, spec)
+			}
+			ok, err := g.isDir(dir)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				seen[dir] = true
+			}
+		}
+	}
+	out := make([]string, 0, len(seen))
+	for d := range seen {
+		out = append(out, d)
 	}
 	sort.Strings(out)
 	return out, nil
@@ -332,6 +386,18 @@ func (g *ImportGraph) isFile(p string) (bool, error) {
 		return false, fmt.Errorf("reuse: stat %s: %w", p, err)
 	}
 	return info.Mode().IsRegular(), nil
+}
+
+// isDir reports whether p is a directory of the checkout.
+func (g *ImportGraph) isDir(p string) (bool, error) {
+	info, err := os.Stat(g.abs(p))
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("reuse: stat %s: %w", p, err)
+	}
+	return info.IsDir(), nil
 }
 
 func (g *ImportGraph) abs(p string) string { return filepath.Join(g.repo, filepath.FromSlash(p)) }
