@@ -476,4 +476,13 @@ A hand-rolled `let' of an ivy alist around a read would drift from it."
     ;; Assert: the helper's own call is the one.
     (should (= hits 1))))
 
+(ert-deftest agent-repl-test-webhost-current-view-is-the-one-replacement-else-view-lookup ()
+  "No source in webhost.el reads a page's replacement-else-view by hand: each calls `agent-repl--webhost-current-view'."
+  ;; Arrange
+  (with-temp-buffer
+    (insert-file-contents (expand-file-name "webhost.el" agent-repl-test-core--lisp-dir))
+    ;; Act / Assert: the helper's own body is the one.
+    (should (= 1 (how-many "(or (gethash id agent-repl--webhost-incoming)[[:space:]]*(gethash id agent-repl--webhost-views)"
+                           (point-min) (point-max))))))
+
 ;;; test-rules-modules.el ends here

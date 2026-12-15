@@ -3039,15 +3039,6 @@ held with no page view standing (daemon.pageheld.views cause=emacs_only)."
     ;; Act / Assert
     (should-not (agent-repl--webhost-current-view "id-alpha"))))
 
-(ert-deftest agent-repl-test-wh-every-replacement-else-view-lookup-is-the-one-helper ()
-  "No source reads a page's replacement-else-view by hand: each calls `agent-repl--webhost-current-view'."
-  ;; Arrange
-  (with-temp-buffer
-    (insert-file-contents (expand-file-name "webhost.el" agent-repl-test-wh--lisp-dir))
-    ;; Act / Assert
-    (should (= 1 (how-many "(or (gethash id agent-repl--webhost-incoming)[[:space:]]*(gethash id agent-repl--webhost-views)"
-                           (point-min) (point-max))))))
-
 (ert-deftest agent-repl-test-wh-a-held-page-s-view-is-its-replacement-while-one-loads ()
   "A page being replaced answers its replacement, not the view it replaces."
   (agent-repl-test-wh--with-host
