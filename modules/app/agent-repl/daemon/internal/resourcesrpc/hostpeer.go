@@ -107,9 +107,12 @@ func (h *HostPeer) Processes() procmetrics.HostProcesses {
 	if err != nil {
 		return procmetrics.HostProcesses{}
 	}
-	out := procmetrics.HostProcesses{Daemon: int(resp.GetDaemonPid())}
+	out := procmetrics.HostProcesses{Daemon: int(resp.GetDaemonPid()), Pages: map[int]string{}}
 	if resp.GetEmacsStanding() {
 		out.Emacs = int(resp.GetEmacsPid())
+	}
+	for _, p := range resp.GetPageProcesses() {
+		out.Pages[int(p.GetPid())] = p.GetWorkspace()
 	}
 	return out
 }

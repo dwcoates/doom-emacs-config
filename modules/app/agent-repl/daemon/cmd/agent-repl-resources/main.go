@@ -199,9 +199,10 @@ func build(o options, surfaces dlog.Surfaces, log dlog.Logger) (built, error) {
 	// EVERY RESTART WINDOW'S SERIES CARRIES THE HOST'S POWER (power_source and
 	// power_mode), as every deployment series of the daemon's does.
 	windows := procmetrics.NewWindows(collector, clock.System{}, powerlabels.NewHost(host, log))
-	// THE WEB CONTENT PROCESS'S FOOTPRINT, once a minute: every workspace
-	// page lives in it, and its size is what its main-thread stalls follow.
-	footprints, err := webfootprint.New(webfootprint.Deps{Reader: procmetrics.Kernel{}, Clock: clock.System{}, Log: log})
+	// EVERY WEB CONTENT PROCESS'S FOOTPRINT, once a minute, each named by
+	// the workspace page it holds: a process's size is what its main-thread
+	// stalls follow.
+	footprints, err := webfootprint.New(webfootprint.Deps{Reader: procmetrics.Kernel{}, Clock: clock.System{}, Log: log, Peer: peer})
 	if err != nil {
 		return built{}, fmt.Errorf("agent-repl-resources: build the web footprint sampler: %w", err)
 	}

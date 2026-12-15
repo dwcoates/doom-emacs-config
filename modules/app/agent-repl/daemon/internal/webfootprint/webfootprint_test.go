@@ -3,6 +3,7 @@ package webfootprint
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -63,10 +64,20 @@ func webContent(pid int, age time.Duration) procmetrics.Identity {
 	return procmetrics.Identity{PID: pid, Name: procmetrics.Darwin.WebContentName, StartUnixMicros: now.Add(-age).UnixMicro()}
 }
 
+// fakePeer answers the daemon's page view processes.
+type fakePeer map[int]string
+
+func (f fakePeer) Processes() procmetrics.HostProcesses { return procmetrics.HostProcesses{Pages: f} }
+
 func newSampler(t *testing.T, r *fakeReader) (*Sampler, *dlog.TestLogger) {
 	t.Helper()
+	return newSamplerWith(t, r, fakePeer{})
+}
+
+func newSamplerWith(t *testing.T, r *fakeReader, peer procmetrics.DaemonPeer) (*Sampler, *dlog.TestLogger) {
+	t.Helper()
 	log := dlog.NewTestLogger()
-	s, err := New(Deps{Reader: r, Clock: clocktest.New(now), Log: log})
+	s, err := New(Deps{Reader: r, Clock: clocktest.New(now), Log: log, Peer: peer})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -101,6 +112,34 @@ func TestSampleRecordsEveryProcessLargestFirst(t *testing.T) {
 	}
 	if procs[0]["resident_mb"] != int64(2) || procs[0]["elapsed"] != "02:00" {
 		t.Fatalf("pid 2 = %+v, want 2 MB resident and 02:00 elapsed", procs[0])
+	}
+}
+
+func TestSampleNamesThePageEachProcessHolds(t *testing.T) {
+	// Arrange
+	s, log := newSamplerWith(t, &fakeReader{
+		ids:   map[int]procmetrics.Identity{41: webContent(41, time.Minute), 57: webContent(57, time.Minute)},
+		usage: map[int]procmetrics.Usage{41: {FootprintBytes: 600 << 20}, 57: {FootprintBytes: 300 << 20}},
+	}, fakePeer{41: "ws-a"})
+
+	// Act
+	s.Sample(context.Background())
+
+	// Assert
+	r, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "info", Operation: op})
+	if !ok {
+		t.Fatalf("records = %+v, want the sample at INFO", log.Records())
+	}
+	procs := r.Context["processes"].([]map[string]any)
+	if procs[0]["pid"] != 41 || procs[0]["workspace"] != "ws-a" {
+		t.Fatalf("pid 41 = %+v, want it named ws-a's page", procs[0])
+	}
+	if _, named := procs[1]["workspace"]; named {
+		t.Fatalf("pid 57 = %+v, want no workspace for a process no page view claims", procs[1])
+	}
+	reading, _ := s.Latest()
+	if len(reading.Footprints) != 2 || reading.Footprints[0] != (Process{PID: 41, FootprintBytes: 600 << 20, Elapsed: "01:00", Workspace: "ws-a"}) {
+		t.Fatalf("reading = %+v, want every process, largest first, with its page", reading.Footprints)
 	}
 }
 
@@ -228,12 +267,23 @@ func TestFormatElapsed(t *testing.T) {
 }
 
 func TestNewRefusesAMissingCollaborator(t *testing.T) {
-	// Act
-	_, err := New(Deps{Clock: clocktest.New(now), Log: dlog.NewTestLogger()})
+	tests := []struct {
+		name string
+		deps Deps
+	}{
+		{name: "no reader", deps: Deps{Clock: clocktest.New(now), Log: dlog.NewTestLogger(), Peer: fakePeer{}}},
+		{name: "no daemon peer", deps: Deps{Reader: &fakeReader{}, Clock: clocktest.New(now), Log: dlog.NewTestLogger()}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			_, err := New(tt.deps)
 
-	// Assert
-	if err == nil {
-		t.Fatalf("New accepted a sampler with no reader")
+			// Assert
+			if err == nil {
+				t.Fatalf("New accepted a sampler with %s", tt.name)
+			}
+		})
 	}
 }
 
@@ -262,8 +312,10 @@ func TestLatestAnswersTheLastSamplesLargestFootprint(t *testing.T) {
 	got, ok := s.Latest()
 
 	// Assert
-	want := Reading{At: now, Processes: 2, LargestBytes: 10 << 30}
-	if !ok || got != want {
+	want := Reading{At: now, Processes: 2, LargestBytes: 10 << 30, Footprints: []Process{
+		{PID: 2, FootprintBytes: 10 << 30, Elapsed: "01:00"}, {PID: 1, FootprintBytes: 1 << 20, Elapsed: "01:00"},
+	}}
+	if !ok || !reflect.DeepEqual(got, want) {
 		t.Fatalf("Latest = (%+v, %v), want (%+v, true)", got, ok, want)
 	}
 }

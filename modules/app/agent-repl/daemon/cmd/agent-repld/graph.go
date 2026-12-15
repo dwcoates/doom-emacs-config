@@ -2319,7 +2319,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			KeepLives:            cacheKeeper,
 			NewsDigest:           digest,
 			Resources:            p.Resources,
-			ResourcesHost:        resourcesclient.Host{Self: os.Getpid(), Emacs: p.Metrics},
+			ResourcesHost:        resourcesclient.Host{Self: os.Getpid(), Emacs: p.Metrics, Pages: heldPages},
 			ClassifierPrompt:     classifierPrompt,
 			EditorInstances:      editors,
 			Opens:                opens,

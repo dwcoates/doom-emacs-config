@@ -27,7 +27,8 @@ func TestSnapshotAnswersBothSamples(t *testing.T) {
 		{Process: procmetrics.ProcessShim, Workspace: "ws1"}: 20,
 	}}
 	h.Processes.sampled = true
-	h.Footprint.reading, h.Footprint.read = webfootprint.Reading{At: at, Processes: 3, LargestBytes: 99}, true
+	h.Footprint.reading, h.Footprint.read = webfootprint.Reading{At: at, Processes: 3, LargestBytes: 99,
+		Footprints: []webfootprint.Process{{PID: 41, FootprintBytes: 99}, {PID: 57, FootprintBytes: 12}}}, true
 	want := &rmv1.SnapshotResponse{
 		ProcessesSampled: true,
 		Footprints: []*rmv1.GroupFootprint{
@@ -36,7 +37,8 @@ func TestSnapshotAnswersBothSamples(t *testing.T) {
 			{Process: procmetrics.ProcessShim, Workspace: "ws2", Bytes: 30},
 		},
 		WebSampled: true,
-		Web:        &rmv1.WebFootprint{AtUnixMicros: at.UnixMicro(), Processes: 3, LargestBytes: 99},
+		Web: &rmv1.WebFootprint{AtUnixMicros: at.UnixMicro(), Processes: 3, LargestBytes: 99,
+			ProcessFootprints: []*rmv1.WebFootprintProcess{{Pid: 41, Bytes: 99}, {Pid: 57, Bytes: 12}}},
 	}
 
 	// Act

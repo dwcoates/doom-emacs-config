@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -38,8 +39,10 @@ func TestHostPeerAnswersTheDaemonsProcesses(t *testing.T) {
 		resp *rmv1.HostProcessesResponse
 		want procmetrics.HostProcesses
 	}{
-		{"an Emacs stands", &rmv1.HostProcessesResponse{DaemonPid: 10, EmacsStanding: true, EmacsPid: 20}, procmetrics.HostProcesses{Daemon: 10, Emacs: 20}},
-		{"no Emacs stands", &rmv1.HostProcessesResponse{DaemonPid: 10, EmacsPid: 20}, procmetrics.HostProcesses{Daemon: 10}},
+		{"an Emacs stands", &rmv1.HostProcessesResponse{DaemonPid: 10, EmacsStanding: true, EmacsPid: 20}, procmetrics.HostProcesses{Daemon: 10, Emacs: 20, Pages: map[int]string{}}},
+		{"no Emacs stands", &rmv1.HostProcessesResponse{DaemonPid: 10, EmacsPid: 20}, procmetrics.HostProcesses{Daemon: 10, Pages: map[int]string{}}},
+		{"page views name their processes", &rmv1.HostProcessesResponse{DaemonPid: 10, PageProcesses: []*rmv1.HostPageProcess{{Pid: 41, Workspace: "ws-a"}, {Pid: 57, Workspace: "ws-b"}}},
+			procmetrics.HostProcesses{Daemon: 10, Pages: map[int]string{41: "ws-a", 57: "ws-b"}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
@@ -50,7 +53,7 @@ func TestHostPeerAnswersTheDaemonsProcesses(t *testing.T) {
 			got := h.Processes()
 
 			// Assert
-			if got != tc.want || len(asked) != 1 || asked[0] != "127.0.0.1:4000" {
+			if !reflect.DeepEqual(got, tc.want) || len(asked) != 1 || asked[0] != "127.0.0.1:4000" {
 				t.Fatalf("Processes = %+v asking %v, want %+v from the advertised address", got, asked, tc.want)
 			}
 		})
@@ -83,7 +86,7 @@ func TestHostPeerAnswersNoDaemonWhenItCannotAsk(t *testing.T) {
 			got := h.Processes()
 
 			// Assert
-			if got != (procmetrics.HostProcesses{}) {
+			if !reflect.DeepEqual(got, procmetrics.HostProcesses{}) {
 				t.Fatalf("Processes = %+v, want none", got)
 			}
 			rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: tc.level, Operation: opHost, Message: tc.message})
