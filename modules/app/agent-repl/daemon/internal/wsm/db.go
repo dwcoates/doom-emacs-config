@@ -62,6 +62,10 @@ type DB interface {
 	RegisterThread(ctx context.Context, dir, name string) (Workspace, error)
 	// Workspace loads one workspace by id.
 	Workspace(ctx context.Context, id WorkspaceID) (Workspace, error)
+	// WorkspaceName answers a workspace's display name, a forgotten one's
+	// included: the name its record carried when it was deleted
+	// (forgottennames.go).
+	WorkspaceName(ctx context.Context, id WorkspaceID) (string, error)
 	// WorkspaceHead loads one workspace's head by id: its own columns alone,
 	// which a request is resolved by (WorkspaceHead).
 	WorkspaceHead(ctx context.Context, id WorkspaceID) (WorkspaceHead, error)
