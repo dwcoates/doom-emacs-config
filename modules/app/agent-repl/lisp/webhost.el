@@ -1462,8 +1462,7 @@ handover never finished)."
       (agent-repl--error ws "elisp.webhost.reload-unheld ws={ws} id={id}" :ws ws :id id)
       (error "webhost: %s holds no page to reload" ws))
     (let ((downtime (agent-repl--webhost-take-downtime id))
-          (target (or (gethash id agent-repl--webhost-incoming)
-                      (gethash id agent-repl--webhost-views))))
+          (target (agent-repl--webhost-current-view id)))
       (cond
        ;; A DEFERRED PAGE HAS NO VIEW TO RELOAD: it is re-pointed here alone,
        ;; and loads at its URL when it is shown.
@@ -1733,14 +1732,19 @@ the successor\='s rendezvous completes only once the page has called it
                         "elisp.webhost.pages-reloaded reloaded={reloaded} deferred={deferred} reload-started-ms={started}"
                         :reloaded reloaded :deferred deferred :started started))))
 
+(defun agent-repl--webhost-current-view (id)
+  "Page ID\='s view a reload loads: its replacement while one loads, else its view.
+Nil when the page has neither, as a deferred page has."
+  (or (gethash id agent-repl--webhost-incoming)
+      (gethash id agent-repl--webhost-views)))
+
 (defun agent-repl--webhost-held-view (id)
   "The view of page ID, held and not deferred: its replacement, else its view.
 A HELD PAGE NOT DEFERRED HAS A VIEW: a page is held only through
 `agent-repl-webhost-ensure-page', which makes its view, and a deferral
 ends it (`agent-repl--webhost-defer-page').  A page with neither breaks
 that invariant: it is recorded at ERROR and signalled."
-  (or (gethash id agent-repl--webhost-incoming)
-      (gethash id agent-repl--webhost-views)
+  (or (agent-repl--webhost-current-view id)
       (progn
         (agent-repl--error (agent-repl--webhost-answer-ws (list :id id))
                            "elisp.webhost.held-without-view id={id}" :id id)

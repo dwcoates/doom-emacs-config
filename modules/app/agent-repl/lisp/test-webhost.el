@@ -3013,6 +3013,41 @@ held with no page view standing (daemon.pageheld.views cause=emacs_only)."
       (should (agent-repl-test-wh--logged-p 'error "held-without-view id=id-alpha")))
     (should-not (agent-repl-test-wh--view "alpha"))))
 
+(ert-deftest agent-repl-test-wh-a-page-s-current-view-is-its-replacement-while-one-loads ()
+  "A page being replaced answers its replacement, not the view it replaces."
+  (agent-repl-test-wh--with-host
+    ;; Arrange
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (puthash "id-alpha" 'the-replacement agent-repl--webhost-incoming)
+    ;; Act / Assert
+    (should (eq (agent-repl--webhost-current-view "id-alpha") 'the-replacement))))
+
+(ert-deftest agent-repl-test-wh-a-page-s-current-view-is-its-view-with-no-replacement ()
+  "A page with no replacement answers its own view."
+  (agent-repl-test-wh--with-host
+    ;; Arrange
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    ;; Act / Assert
+    (should (eq (agent-repl--webhost-current-view "id-alpha") (agent-repl-test-wh--view "alpha")))))
+
+(ert-deftest agent-repl-test-wh-a-deferred-page-has-no-current-view ()
+  "A deferred page answers no view."
+  (agent-repl-test-wh--with-host
+    ;; Arrange
+    (agent-repl-webhost-ensure-page "alpha" 'slot)
+    (agent-repl--webhost-defer-page "id-alpha")
+    ;; Act / Assert
+    (should-not (agent-repl--webhost-current-view "id-alpha"))))
+
+(ert-deftest agent-repl-test-wh-every-replacement-else-view-lookup-is-the-one-helper ()
+  "No source reads a page's replacement-else-view by hand: each calls `agent-repl--webhost-current-view'."
+  ;; Arrange
+  (with-temp-buffer
+    (insert-file-contents (expand-file-name "webhost.el" agent-repl-test-wh--lisp-dir))
+    ;; Act / Assert
+    (should (= 1 (how-many "(or (gethash id agent-repl--webhost-incoming)[[:space:]]*(gethash id agent-repl--webhost-views)"
+                           (point-min) (point-max))))))
+
 (ert-deftest agent-repl-test-wh-a-held-page-s-view-is-its-replacement-while-one-loads ()
   "A page being replaced answers its replacement, not the view it replaces."
   (agent-repl-test-wh--with-host
