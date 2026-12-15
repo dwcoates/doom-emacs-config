@@ -762,6 +762,23 @@ Every doctor log record lands in `agent-repl-config-test--doctor-records'."
 A batch run must never write a workspace's history as it exits."
   (should-not (memq #'agent-repl-input-save-all-on-shutdown kill-emacs-hook)))
 
+;;;; ---- The doctor's page view primitives check ----
+
+(ert-deftest agent-repl-config-test-doctor-page-views-present-is-no-finding ()
+  "An Emacs with zettel-emacs's page primitives is no finding."
+  (cl-letf (((symbol-function 'featurep) (lambda (feature &rest _) (eq feature 'xwidget-agent-repl-pages)))
+            ((symbol-function 'agent-repl--doctor-emit) #'ignore))
+    (should-not (agent-repl--doctor-page-views-issues))))
+
+(ert-deftest agent-repl-config-test-doctor-page-views-missing-is-an-error ()
+  "An Emacs without the page primitives is an error naming the feature and the fix."
+  (cl-letf (((symbol-function 'featurep) (lambda (_feature &rest _) nil))
+            ((symbol-function 'agent-repl--doctor-emit) #'ignore))
+    (let ((issues (agent-repl--doctor-page-views-issues)))
+      (should (eq (caar issues) 'error))
+      (should (string-match-p "xwidget-agent-repl-pages" (cdar issues)))
+      (should (string-match-p "requirements.json" (cdar issues))))))
+
 (provide 'test-config)
 
 ;;; test-config.el ends here

@@ -297,6 +297,24 @@ than checking anything itself.  A runner that refuses the manifests (exit
                                     :entries (length report) :unmet (length issues))
             issues))))))
 
+;;;; ---- The page view primitives ----
+
+(defun agent-repl--doctor-page-views-issues ()
+  "Return an error issue when this Emacs lacks zettel-emacs's page primitives.
+Every workspace page is a web view of its own, kept live while hidden by
+`xwidget-webkit-attach-hidden' (lisp/webhost.el); the build that has the
+primitives provides `xwidget-agent-repl-pages'.  Nil when it does."
+  (if (featurep 'xwidget-agent-repl-pages)
+      (progn
+        (agent-repl--doctor-log "doctor: page-views present")
+        nil)
+    (agent-repl--doctor-log "doctor: page-views missing feature=xwidget-agent-repl-pages")
+    (list (cons 'error
+                (concat "This Emacs lacks zettel-emacs's page view primitives "
+                        "(feature `xwidget-agent-repl-pages'), which every agent-repl "
+                        "workspace page needs. Rebuild Emacs from zettel-emacs at the "
+                        "commit requirements.json pins, then restart Emacs.")))))
+
 ;;;; ---- Aggregation ----
 
 (defvar agent-repl-doctor-inhibit-checks nil
@@ -328,6 +346,7 @@ probed the real host's tools from inside a unit test.")
                     "doctor: provider={provider} outcome=skipped reason=unbound" :provider provider)
                    nil))
                '(agent-repl--widget-doctor-issues
+                 agent-repl--doctor-page-views-issues
                  agent-repl--doctor-requirements-issues
                  agent-repl--doctor-spotlight-issues
                  agent-repl--doctor-daemon-issues)))))
