@@ -324,7 +324,8 @@ message DeployConcurrentThroughDeploy {}
 // a merge waiting behind it is only rebased in the background, git alone.
 message DeployLocalMerge {
   // How the rebased branch is tested before it lands. REQUIRED: a local merge
-  // always tests.
+  // always states its test step, and a repository with no test runner the
+  // daemon drives says so with `untested`.
   DeployLocalMergeTests tests = 1;
   // Present when the repository versions its landings: a landing in the
   // repository's MAIN worktree carries a `minor` or `patch` increment, which an
@@ -342,6 +343,9 @@ message DeployLocalMergeTests {
   oneof kind {
     // agent-repl's own suites, through its `test-all.sh`.
     DeployTestsAgentReplSuites agent_repl_suites = 1;
+    // No test step: the rebased branch lands untested, with no gate, no
+    // fixing attempts and no handover check.
+    DeployTestsUntested untested = 2;
   }
 }
 
@@ -355,6 +359,10 @@ message DeployTestsAgentReplSuites {
   // checkout being tested, at the same relative path. REQUIRED.
   string script_path = 1;
 }
+
+// The local merge runs no tests. DELIBERATELY EMPTY: the arm is the
+// decision, so a config states it rather than leaving `tests` empty.
+message DeployTestsUntested {}
 
 // The repository versions its landings. No fields: which increment a landing
 // carries is the request's to state.
