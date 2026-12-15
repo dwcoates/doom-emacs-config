@@ -1,3 +1,4 @@
+import ApplicationServices
 import Foundation
 import XCTest
 @testable import ZettelLauncher
@@ -10,7 +11,7 @@ struct FakeNode: AccessibilityNode {
     var nodeDescription: String?
     var rawActionNames: [String] = []
     var children: [FakeNode] = []
-    var isGone = false
+    var roleError: Int32?
 }
 
 let closeRaw = "Name:Close\nTarget:0x0\nSelector:(null)"
@@ -222,7 +223,7 @@ final class ScanWindowsTests: XCTestCase {
         // Arrange: a window that closed between the window list's read and
         // its own (seen 2026-12-03), beside a banner.
         let windows = [
-            (key: "gone", node: FakeNode(isGone: true)),
+            (key: "gone", node: FakeNode(roleError: AXError.invalidUIElement.rawValue)),
             (key: "w1", node: bannerWindow([notificationGroup("A", "Slack, a, b")])),
         ]
 
@@ -233,6 +234,33 @@ final class ScanWindowsTests: XCTestCase {
         XCTAssertEqual(result.scan, ScreenScan(notifications: [
             ShownNotification(identifier: "A", description: "Slack, a, b", actions: ["AXPress", "Show Details", "Close"]),
         ], notificationWindows: ["w1"], vanishedWindows: ["gone"]))
+    }
+
+    func testAWindowWhoseRoleCannotBeReadIsUnreadableWithItsError() {
+        // Arrange: a window answering `?` with no children (seen in the
+        // launcher's log, 2026-12-15), its role read failing short of gone.
+        let windows = [(key: "w1", node: FakeNode(roleError: AXError.cannotComplete.rawValue))]
+
+        // Act
+        let result = scanWindows(windows)
+
+        // Assert
+        XCTAssertEqual(result.scan, ScreenScan(notifications: [], unreadableWindows: ["w1": "?[AXError -25204]"]))
+    }
+
+    func testAWindowWhoseRoleCannotBeReadStillShowsTheNotificationsItHolds() {
+        // Arrange
+        var window = bannerWindow([notificationGroup("A", "Slack, a, b")])
+        window.role = nil
+        window.roleError = AXError.cannotComplete.rawValue
+
+        // Act
+        let result = scanWindows([(key: "w1", node: window)])
+
+        // Assert
+        XCTAssertEqual(result.scan, ScreenScan(notifications: [
+            ShownNotification(identifier: "A", description: "Slack, a, b", actions: ["AXPress", "Show Details", "Close"]),
+        ], notificationWindows: ["w1"]))
     }
 
     func testABannerWindowLeftAfterItsNotificationIsEmptyWithItsLayout() {
@@ -271,6 +299,10 @@ final class LayoutOutlineTests: XCTestCase {
         XCTAssertEqual(layoutOutline(FakeNode(role: nil)), "?")
     }
 
+    func testAnElementWhoseRoleReadFailedCarriesTheError() {
+        XCTAssertEqual(layoutOutline(FakeNode(roleError: AXError.cannotComplete.rawValue)), "?[AXError -25204]")
+    }
+
     func testALargeTreeIsCutOffAtTheLimit() {
         // Arrange
         let wide = FakeNode(role: "AXGroup", children: Array(repeating: FakeNode(role: "AXStaticText"), count: layoutOutlineLimit + 5))
@@ -303,5 +335,19 @@ final class AccessibilityReportTests: XCTestCase {
     func testAnUntrustedAppIsToldWhereToAllowIt() {
         XCTAssertFalse(accessibilityReport(trusted: false).allowed)
         XCTAssertTrue(accessibilityReport(trusted: false).line.contains("Privacy & Security → Accessibility"))
+    }
+}
+
+final class AccessibilityNodeTests: XCTestCase {
+    func testAnElementIsGoneWhenItsRoleReadAnswersInvalidUIElement() {
+        XCTAssertTrue(FakeNode(roleError: AXError.invalidUIElement.rawValue).isGone)
+    }
+
+    func testAnElementWhoseRoleReadFailedOtherwiseIsNotGone() {
+        XCTAssertFalse(FakeNode(roleError: AXError.cannotComplete.rawValue).isGone)
+    }
+
+    func testAnElementWhoseRoleWasReadIsNotGone() {
+        XCTAssertFalse(FakeNode(role: "AXWindow").isGone)
     }
 }

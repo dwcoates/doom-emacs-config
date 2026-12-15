@@ -359,6 +359,42 @@ final class NotificationCloserTests: XCTestCase {
         XCTAssertEqual(warnings.map { $0.context["layout"] }, ["AXWindow(AXGroup)"])
     }
 
+    func testAnUnreadableWindowThatNeverHeldANotificationIsWarnedOnceWithItsLayout() {
+        // Arrange
+        screen.shown = ScreenScan(notifications: [], unreadableWindows: ["w1": "?[AXError -25204]"])
+
+        // Act
+        closer.screenChanged()
+        closer.screenChanged()
+
+        // Assert
+        let warnings = log.records.filter { $0.level == .warn }
+        XCTAssertEqual(warnings.map(\.message),
+                       ["Accessibility could not read a Notification Center window, so a notification in it stays on screen until a later read finds it"])
+        XCTAssertEqual(warnings.first?.context["window"], "w1")
+        XCTAssertEqual(warnings.first?.context["layout"], "?[AXError -25204]")
+    }
+
+    func testAWindowUnreadableAfterItsNotificationLeftIsNotWarned() {
+        // Arrange
+        screen.shown = ScreenScan(notifications: [slack("A")], notificationWindows: ["w1"])
+        closer.screenChanged()
+        scheduler.fireArmed()
+
+        // Act: the closed banner's window is torn down, its role unreadable.
+        screen.shown = ScreenScan(notifications: [], unreadableWindows: ["w1": "?[AXError -25204]"])
+        closer.screenChanged()
+        closer.screenChanged()
+
+        // Assert
+        XCTAssertTrue(log.records.filter { $0.level == .warn }.isEmpty)
+        let unreadable = log.records.filter {
+            $0.level == .debug && $0.message == "a Notification Center window became unreadable as its notification left"
+        }
+        XCTAssertEqual(unreadable.map { $0.context["window"] }, ["w1"])
+        XCTAssertEqual(unreadable.first?.context["layout"], "?[AXError -25204]")
+    }
+
     func testTheApplicationElementAmongTheWindowsIsRecordedOnceAndNotWarned() {
         // Arrange
         screen.shown = ScreenScan(notifications: [], applicationEntries: ["app"])

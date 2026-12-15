@@ -51,11 +51,18 @@ public protocol AccessibilityNode {
     /// The raw names of the actions it offers.
     var rawActionNames: [String] { get }
     var children: [Self] { get }
+    /// The Accessibility error reading its role answered, or nil when its
+    /// role was read. Every element has a role, so a failed read means the
+    /// element could not be read at all.
+    var roleError: Int32? { get }
+}
+
+extension AccessibilityNode {
     /// Whether the element no longer exists: a window that closed between
     /// the window list's read and its own (seen on macOS 26.2, 2026-12-03,
     /// as a stack of three notifications left at once: a window with no
-    /// role and no children).
-    var isGone: Bool { get }
+    /// role and no children, its role read answering invalidUIElement).
+    public var isGone: Bool { roleError == AXError.invalidUIElement.rawValue }
 }
 
 /// An action's name as a person reads it: a custom action's raw name
@@ -70,7 +77,8 @@ public func actionName(_ raw: String) -> String {
 /// Reads Notification Center's windows, each with the key naming it: every
 /// notification shown on screen, by identifier with its element, each window
 /// holding one, each window that is neither the panel nor holds a
-/// notification group, each holding a group it cannot act on, each entry
+/// notification group, each holding a group it cannot act on, each whose
+/// role could not be read and that shows no notification group, each entry
 /// that is the application element itself, and each window that closed
 /// before it was read.
 public func scanWindows<Node: AccessibilityNode>(_ windows: [(key: String, node: Node)]) -> (scan: ScreenScan, elements: [String: Node]) {
@@ -88,7 +96,11 @@ public func scanWindows<Node: AccessibilityNode>(_ windows: [(key: String, node:
         if isPanel(window.node) { continue }
         let found = notificationGroups(in: window.node)
         if found.isEmpty {
-            scan.emptyWindows[window.key] = layoutOutline(window.node)
+            if window.node.roleError != nil {
+                scan.unreadableWindows[window.key] = layoutOutline(window.node)
+            } else {
+                scan.emptyWindows[window.key] = layoutOutline(window.node)
+            }
             continue
         }
         for group in found {
@@ -113,14 +125,16 @@ public let layoutOutlineLimit = 40
 
 /// A window's layout as an unrecognized-window record shows it: each
 /// element's `role/subrole#identifier`, its children in parentheses, in tree
-/// order, cut off with `…` after `layoutOutlineLimit` elements. Descriptions
-/// are left out, since they carry the notifications' text.
+/// order, cut off with `…` after `layoutOutlineLimit` elements. An element
+/// whose role could not be read is `?`, with the error the read answered
+/// (`?[AXError -25204]`). Descriptions are left out, since they carry the
+/// notifications' text.
 public func layoutOutline<Node: AccessibilityNode>(_ node: Node) -> String {
     var remaining = layoutOutlineLimit
     func render(_ node: Node) -> String {
         guard remaining > 0 else { return "…" }
         remaining -= 1
-        var text = node.role ?? "?"
+        var text = node.role ?? node.roleError.map { "?[AXError \($0)]" } ?? "?"
         if let subrole = node.subrole { text += "/\(subrole)" }
         if let identifier = node.identifier, !identifier.isEmpty { text += "#\(identifier)" }
         let children = node.children
@@ -189,9 +203,10 @@ struct AXNode: AccessibilityNode {
         return (names as? [String]) ?? []
     }
     var children: [AXNode] { ((attribute(kAXChildrenAttribute) as? [AXUIElement]) ?? []).map(AXNode.init) }
-    var isGone: Bool {
+    var roleError: Int32? {
         var value: AnyObject?
-        return AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &value) == .invalidUIElement
+        let read = AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &value)
+        return read == .success ? nil : read.rawValue
     }
 }
 
