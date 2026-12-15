@@ -102,7 +102,9 @@
 (declare-function agent-repl-roster-family-of "agent-repl-roster" (name &optional roster))
 (declare-function agent-repl-roster-numbered-tab "agent-repl-roster" (number))
 (declare-function agent-repl-roster-tab-number-of "agent-repl-roster" (name))
-(declare-function agent-repl-roster-selection-recency-order "agent-repl-roster" (names))
+(declare-function agent-repl-roster-selection-recency-order "agent-repl-roster" (names &optional instant-fn))
+(declare-function agent-repl-roster-selectable-entries "agent-repl-roster" (conn merged-pages))
+(declare-function agent-repl-roster-row-instant-ms "agent-repl-roster" (row field))
 (declare-function agent-repl-roster-threads "agent-repl-roster" (&optional roster))
 (declare-function agent-repl-roster-thread-row-ws "agent-repl-roster" (row))
 (declare-function agent-repl-host-request-switch-ref "host" (ref trigger))
@@ -1540,16 +1542,20 @@ then never-selected rows in roster order -- the same order a close lands by.
 Chat threads are not among them."
   (agent-repl-roster-selection-recency-order (agent-repl--roster-open-names)))
 
-(defun agent-repl--recent-workspace-and-thread-names ()
-  "Return open workspace AND chat thread names, most recently selected first.
-`agent-repl--roster-recent-names' with the open threads
-\(`agent-repl--open-thread-names') among the candidates, ordered by the
-same selection-recency order.  A thread's activation feeds this session's
-history as a workspace's does, so a thread looked at last leads.  A thread
-carries no durable last-selected instant, so one this session never
-selected follows every workspace that has one."
-  (agent-repl-roster-selection-recency-order
-   (append (agent-repl--roster-open-names) (agent-repl--open-thread-names))))
+(defun agent-repl--recent-workspace-and-thread-names (&optional entries)
+  "Return every selectable workspace AND open chat thread name, most recently selected first.
+ENTRIES default to `agent-repl--recency-entries': the workspaces of EVERY
+section (Open, Backlog, Recently Merged), as the recency walk reads them,
+with the open threads (`agent-repl--open-thread-names') among the
+candidates, ordered by the same selection-recency order.  A thread's
+activation feeds this session's history as a workspace's does, so a thread
+looked at last leads.  A thread carries no durable last-selected instant,
+so one this session never selected follows every workspace that has one."
+  (let ((entries (or entries (agent-repl--recency-entries))))
+    (agent-repl-roster-selection-recency-order
+     (append (mapcar (lambda (entry) (plist-get entry :name)) entries)
+             (agent-repl--open-thread-names))
+     (agent-repl--recency-instant-fn entries))))
 
 (defun agent-repl-open-most-recent-workspace ()
   "Switch to the most recently selected workspace not yet visited this cycle.
@@ -1594,7 +1600,8 @@ The target every recency jump logs under (`agent-repl--gesture-log-ws')."
 (defun agent-repl-switch-to-previous-workspace ()
   "Switch to the workspace OR chat thread selected before the one shown.
 HOWEVER it was selected: the order is the ONE selection-recency order
-over open workspaces and threads alike
+over the workspaces of every section (the Backlog and Recently Merged
+included, requested by ref) and open threads alike
 \(`agent-repl--recent-workspace-and-thread-names'), which every
 perspective activation feeds, so a tab click, a numeral, a picker, a
 thread command or a close's landing all count.  The switch itself is an
@@ -1607,13 +1614,14 @@ target is REQUESTED of the daemon, never switched to here."
   (interactive)
   (let* ((shown (agent-repl--ws-current-name))
          (log-ws (agent-repl--jump-log-ws shown))
-         (target (car (remove shown (agent-repl--recent-workspace-and-thread-names)))))
+         (entries (agent-repl--recency-entries))
+         (target (car (remove shown (agent-repl--recent-workspace-and-thread-names entries)))))
     (if (null target)
         (progn
           (agent-repl--info log-ws "elisp.commands.previous-none from={from}" :from shown)
           (message "[agent-repl] No previous workspace or thread to switch to"))
       (agent-repl--info log-ws "elisp.commands.previous from={from} target={target}" :from shown :target target)
-      (agent-repl-host-request-switch target 'previous))))
+      (agent-repl--request-switch-by-entries target 'previous entries))))
 
 ;;;; ---- SPC SPC : the other sidebar app ----------------------------------
 
@@ -1823,7 +1831,7 @@ The request itself is `agent-repl--step-workspace-to''s, with OP and TRIGGER."
        (agent-repl--cycle-target (funcall ring-fn current) names current n))
    op trigger))
 
-(defun agent-repl--step-workspace-to (n target-fn op trigger)
+(defun agent-repl--step-workspace-to (n target-fn op trigger &optional ref-fn)
   "Request the DRAWN tab TARGET-FN picks for a step of N from here.
 TARGET-FN is called with the workspace the step starts from and the drawn
 tab names, and answers the tab to land on or nil.  N is only recorded.
@@ -1836,6 +1844,11 @@ THE STEP STARTS FROM THE MOST RECENT REQUEST while one is unanswered
 moves only when the roster says so, and a key pressed twice before it does
 must land two steps over, not one.  The target is REQUESTED, never
 switched to here.
+
+REF-FN, when given, maps the target's name to its `WorkspaceRef' (nil for a
+name it does not know), and the request goes by that ref
+\(`agent-repl-host-request-switch-ref'), which holds a held workspace by
+name and selects an unheld one through the daemon.
 
 A bar with no tabs, and a start TARGET-FN finds no tab from (a pseudo
 perspective, or a workspace whose tab the roster has torn down), are
@@ -1858,7 +1871,10 @@ harvest fails a run on every warning."
                           :n n :tabs (length names) :from current)
       (agent-repl--info log-ws "elisp.commands.{op} n={n} from={from} target={target}" :op op
                         :n n :from current :target target)
-      (agent-repl-host-request-switch target trigger))))
+      (let ((ref (and ref-fn (funcall ref-fn target))))
+        (if ref
+            (agent-repl-host-request-switch-ref ref trigger target)
+          (agent-repl-host-request-switch target trigger))))))
 
 (defun agent-repl--workspace-cycle (n)
   "Switch N places from the current workspace along the DRAWN tab order.
@@ -1962,29 +1978,74 @@ start from."
   (interactive)
   (agent-repl--step-workspace 1 #'agent-repl--working-ring "working-cycle" 'cycle))
 
-(defun agent-repl--recency-ring (current)
-  "Return every open workspace, and CURRENT, most recently interacted first.
+;; The ring's merged read is bounded as the switcher's is.
+(defun agent-repl--recency-entries ()
+  "Return every selectable workspace's entry, whatever its section.
+`agent-repl-roster-selectable-entries' over the daemon connection, the
+merged pages bounded as `SPC p p' bounds them (`agent-repl--switch-merged-pages')."
+  (agent-repl-roster-selectable-entries (agent-repl-verbs--conn)
+                                        (agent-repl--switch-merged-pages nil)))
+
+(defun agent-repl--recency-ring (current &optional entries)
+  "Return every selectable workspace, and CURRENT, most recently interacted first.
 The ONE recency order (`agent-repl-roster-selection-recency-order') over
-every workspace of the Open section (`agent-repl-roster-open-entries'),
-the ones a fold hides and this editor holds no tab for included: `s-[' and
-`s-]' reach a workspace that is not visible (owner ruling, 2026-11-24),
+EVERY workspace the daemon still holds and can select
+\(`agent-repl-roster-selectable-entries', defaulting to
+`agent-repl--recency-entries'), whatever its section or visibility: the Open
+section, the Backlog and the Recently Merged section alike, the ones a fold
+hides and this editor holds no tab for included.  `s-[' and `s-]' reach a
+workspace that is not visible (owner rulings 2026-11-24 and 2026-12-15),
 which a step selects and so draws, and which returns to not visible once
-the walk moves on.  CURRENT joins the ring when it is not among them, so it
-still has a place to step from."
-  (let ((open (mapcar (lambda (entry) (plist-get entry :name))
-                      (and (fboundp 'agent-repl-roster-open-entries)
-                           (agent-repl-roster-open-entries)))))
+the walk moves on.  A workspace the daemon no longer holds (finished,
+purged) is not in it.  CURRENT joins the ring when it is not among them, so
+it still has a place to step from."
+  (let* ((entries (or entries (agent-repl--recency-entries)))
+         (names (mapcar (lambda (entry) (plist-get entry :name)) entries)))
     (agent-repl-roster-selection-recency-order
-     (if (or (null current) (member current open))
-         open
-       (append open (list current))))))
+     (if (or (null current) (member current names))
+         names
+       (append names (list current)))
+     (agent-repl--recency-instant-fn entries))))
+
+(defun agent-repl--recency-instant-fn (entries)
+  "Return a reader of a name's interaction instant over ENTRIES' own rows.
+A name with no entry (CURRENT, not yet listed) reads as
+`agent-repl-roster-last-interacted-ms' does."
+  (let ((rows (make-hash-table :test 'equal)))
+    (dolist (entry entries)
+      (puthash (plist-get entry :name) (plist-get entry :row) rows))
+    (lambda (name)
+      (let ((row (gethash name rows)))
+        (if row
+            (agent-repl-roster-row-instant-ms row :last-interacted)
+          (agent-repl-roster-last-interacted-ms name))))))
+
+(defun agent-repl--entries-ref-fn (entries)
+  "Return a function mapping a name to the ref ENTRIES say it is selected by, or nil.
+Nil for a name no entry carries and for an Open workspace, which is
+requested by name (`agent-repl-host-request-switch' resolves a
+fold-hidden one itself); every other section's workspace has no open
+entry, so it is requested by its ref."
+  (lambda (name)
+    (let ((entry (seq-find (lambda (e) (equal (plist-get e :name) name)) entries)))
+      (and entry (not (eq (plist-get entry :section) :repository))
+           (plist-get entry :ref)))))
+
+(defun agent-repl--request-switch-by-entries (name trigger entries)
+  "Request the switch to NAME by TRIGGER, by ref when ENTRIES say its section needs one."
+  (let ((ref (funcall (agent-repl--entries-ref-fn entries) name)))
+    (if ref
+        (agent-repl-host-request-switch-ref ref trigger name)
+      (agent-repl-host-request-switch name trigger))))
 
 (defun agent-repl--recency-walk (n)
   "Switch N places along the interaction history, positive being older.
 `s-[' and `s-]' walk the recency order (`agent-repl--recency-ring'),
-wrapping at both ends, and land on ANY workspace of it, not only a drawn
-tab: a step to a workspace this editor holds no tab for selects it through
-the daemon (`agent-repl-host-request-switch').
+wrapping at both ends, and land on ANY workspace of it, whatever its
+section, not only a drawn tab: a step to a workspace this editor holds no
+tab for selects it through the daemon by its ref
+\(`agent-repl-host-request-switch-ref'), and the sidebar's section follows
+the selection.
 
 A STEP IS NOT AN INTERACTION.  The switch is requested with the
 `recency-walk' trigger, so it stamps no interaction instant, and the walk\='s
@@ -1993,14 +2054,16 @@ The order therefore holds still under the walk, and the current
 workspace's place in it IS the walk's position: `s-[' pressed again lands
 one older, and `s-]' comes back toward the most recent, with no cursor to
 keep."
-  (agent-repl--step-workspace-to
-   n (lambda (current _drawn)
-       ;; A ring holding only CURRENT has nowhere to walk: a step that would
-       ;; land where it starts is no step.
-       (let* ((ring (agent-repl--recency-ring current))
-              (target (agent-repl--cycle-target ring ring current n)))
-         (unless (equal target current) target)))
-   "recency-walk" 'recency-walk))
+  (let ((entries (agent-repl--recency-entries)))
+    (agent-repl--step-workspace-to
+     n (lambda (current _drawn)
+         ;; A ring holding only CURRENT has nowhere to walk: a step that would
+         ;; land where it starts is no step.
+         (let* ((ring (agent-repl--recency-ring current entries))
+                (target (agent-repl--cycle-target ring ring current n)))
+           (unless (equal target current) target)))
+     "recency-walk" 'recency-walk
+     (agent-repl--entries-ref-fn entries))))
 
 (defun agent-repl-switch-older ()
   "Switch to the workspace viewed before the current one, without recording a view.
