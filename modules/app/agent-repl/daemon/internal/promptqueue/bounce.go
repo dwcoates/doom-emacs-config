@@ -720,26 +720,38 @@ func (q *queue) checkRegistryLocked(d *delivery, edge freenessEdge, log dlog.Log
 
 // heldBehindLeaseLocked reports whether PENDING may not be taken now because
 // a lease holds the workspace that its run would collide with: a merge's
-// (heldBehindMergeLocked) or a stand-down's (heldBehindHibernationLocked).
+// (heldBehindMergeLocked), or a stand-down's or a finish's
+// (heldBehindOccupantLocked).
 // EVERY bounce decision asks it, so no site takes a bounce one of them holds.
 // The caller holds the delivery lock (d).
 func (q *queue) heldBehindLeaseLocked(ctx context.Context, d *delivery, pending *pendingBounce, log dlog.Logger) bool {
-	return q.heldBehindMergeLocked(ctx, d, pending, log) || q.heldBehindHibernationLocked(ctx, d, pending, log)
+	return q.heldBehindMergeLocked(ctx, d, pending, log) || q.heldBehindOccupantLocked(ctx, d, pending, log)
 }
 
-// heldBehindHibernationLocked reports whether PENDING may not be taken now
-// because a stand-down's hibernation lease holds the workspace: the idle
-// sweep took the free workspace first. Such a bounce stays registered, the
-// workspace is never drained for it, and the lease's release takes it
-// (OnLeaseChanged's lease edge) on the session the stand-down left. Taken
-// under the lease, its relaunch could not take its restart hold and failed
-// (2026-11-16 13:42:27, merge-view-one-source). The park reads Bouncing under
-// the same delivery lock, so the two never both act.
+// heldBehindOccupantLocked reports whether PENDING may not be taken now
+// because a stand-down's or a finish's lease holds the workspace.
+//
+// A STAND-DOWN'S HIBERNATION LEASE: the idle sweep took the free workspace
+// first. Such a bounce stays registered, the workspace is never drained for
+// it, and the lease's release takes it (OnLeaseChanged's lease edge) on the
+// session the stand-down left. Taken under the lease, its relaunch could not
+// take its restart hold and failed (2026-11-16 13:42:27,
+// merge-view-one-source). The park reads Bouncing under the same delivery
+// lock, so the two never both act.
+//
+// A FINISH'S LEASE: the finish judged the same free workspace first, and holds
+// it until its record is written. The bounce stays registered: a finish that
+// goes through leaves a finished workspace, whose relaunch drops the bounce
+// (rollout: a closed workspace's session is never brought back), and one that
+// is refused releases the lease, whose edge takes the bounce. Taken beside
+// the finish, the relaunch started a replacement shim in the worktree the
+// finish was removing, and its vendor spawn failed with ENOENT on the backoff
+// for 35 minutes (2026-12-14 22:27:28, landed-record-gone-compaction).
 //
 // A lease that cannot be read takes nothing: the bounce stays registered, the
 // failure is recorded at ERROR, and the next edge judges it again. The caller
 // holds the delivery lock (d).
-func (q *queue) heldBehindHibernationLocked(ctx context.Context, d *delivery, pending *pendingBounce, log dlog.Logger) bool {
+func (q *queue) heldBehindOccupantLocked(ctx context.Context, d *delivery, pending *pendingBounce, log dlog.Logger) bool {
 	q.mu.Lock()
 	reason := pending.reason()
 	q.mu.Unlock()
@@ -750,13 +762,19 @@ func (q *queue) heldBehindHibernationLocked(ctx context.Context, d *delivery, pe
 		})
 		return true
 	}
-	if !held || lease.Holder != wsm.HolderHibernate {
+	if !held {
 		return false
 	}
-	log.Info(opBounce, "a stand-down's lease holds the workspace; the bounce stays registered, the workspace is not drained, and the lease's release takes it", dlog.Context{
-		"reason": reason, "lease": string(lease.ID),
-	})
-	return true
+	fields := dlog.Context{"reason": reason, "lease": string(lease.ID)}
+	switch lease.Holder {
+	case wsm.HolderHibernate:
+		log.Info(opBounce, "a stand-down's lease holds the workspace; the bounce stays registered, the workspace is not drained, and the lease's release takes it", fields)
+		return true
+	case wsm.HolderFinish:
+		log.Info(opBounce, "a finish's lease holds the workspace; the bounce stays registered, the workspace is not drained, and the finish's record drops it or its refusal's release takes it", fields)
+		return true
+	}
+	return false
 }
 
 // heldBehindMergeLocked reports whether PENDING may not be taken now because
@@ -1353,7 +1371,7 @@ func (q *queue) releaseDrainHoldsLocked(ctx context.Context, ws ids.WorkspaceID,
 	}
 	if kept > 0 {
 		log.Debug(opBounce, "a holding lease still stands; its release delivers what the drain held that it does not exempt",
-			dlog.Context{"lease": string(lease.ID), "holder": holderName(lease.Holder), "kept": kept})
+			dlog.Context{"lease": string(lease.ID), "holder": lease.Holder.String(), "kept": kept})
 	}
 	return true
 }

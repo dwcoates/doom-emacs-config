@@ -470,9 +470,10 @@ func (s *server) setHostComposer(
 		out.Composer = &agentreplv1.HostSessionLive_Restarting{
 			Restarting: &agentreplv1.HostComposerRestarting{}}
 		return true
-	case wsm.HolderDrain, wsm.HolderHibernate:
-		// Hibernation is a drain of one workspace, and the composer arm the
-		// contract spells for "the daemon is standing this down" is draining.
+	case wsm.HolderDrain, wsm.HolderHibernate, wsm.HolderFinish:
+		// Hibernation is a drain of one workspace, a finish ends its session
+		// for good, and the composer arm the contract spells for "the daemon
+		// is standing this down" is draining.
 		out.Composer = &agentreplv1.HostSessionLive_Draining{
 			Draining: &agentreplv1.HostComposerDraining{}}
 		return true

@@ -2728,6 +2728,36 @@ func TestATurnEndUnderAStandDownsLeaseLeavesTheBounceRegistered(t *testing.T) {
 	}
 }
 
+// A BOUNCE AND A FINISH NEVER BOTH ACT ON ONE FREE WORKSPACE (2026-12-14
+// 22:27:28, landed-record-gone-compaction): a stale-build bounce taken at a
+// turn's end beside a standing finish relaunched the shim in the worktree the
+// finish was removing. Under the finish's lease the bounce stays registered.
+func TestATurnEndUnderAFinishsLeaseLeavesTheBounceRegistered(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	g := newGate()
+	running(t, h, "running-turn", "the running work")
+	if _, err := h.q.RequestBounce(context.Background(), theWorkspace, g.relaunching("build_stale")); err != nil {
+		t.Fatalf("RequestBounce: %v", err)
+	}
+	h.lease(wsm.HolderFinish, wsm.PolicyRefuse)
+
+	// Act
+	h.watcher.idle()
+	h.q.OnTurnEnded(theWorkspace, "running-turn", wsm.CloseCompleted)
+
+	// Assert
+	if g.runs.Load() != 0 || h.q.isDraining(theWorkspace) {
+		t.Fatalf("runs = %d, draining = %v, want the bounce never taken under the finish's lease", g.runs.Load(), h.q.isDraining(theWorkspace))
+	}
+	if stage := registeredReplacement(h); stage == nil || stage.started {
+		t.Fatalf("replacement = %+v, want it registered, unstarted", stage)
+	}
+	if !logged(h.log.Records(), "info", opBounce, "a finish's lease holds the workspace; the bounce stays registered, the workspace is not drained, and the finish's record drops it or its refusal's release takes it") {
+		t.Fatalf("records = %+v, want the held bounce recorded at INFO", h.log.Records())
+	}
+}
+
 func TestABounceHeldBehindAStandDownsLeaseIsTakenWhenTheLeaseIsReleased(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
