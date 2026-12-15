@@ -932,14 +932,17 @@ func TestReconcileArmsTheBeatToMatchTheVisibility(t *testing.T) {
 	closedSpent := closed()
 	closedSpent.Finish = &wsm.Finish{At: now.Add(-time.Hour), By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}
 	tests := []struct {
-		name  string
-		rec   wsm.Workspace
-		armed bool
+		name   string
+		rec    wsm.Workspace
+		parked bool
+		armed  bool
 	}{
 		{name: "a backlogged workspace beats no more", rec: backlogged(), armed: false},
 		{name: "a visible workspace beats", rec: visible(), armed: true},
 		{name: "a reopened merged workspace the user hid beats no more", rec: merged, armed: false},
 		{name: "a closed workspace owed its last beat beats once more", rec: closedOwed, armed: true},
+		{name: "a closed workspace owed its last beat whose session is parked beats no more", rec: closedOwed, parked: true, armed: false},
+		{name: "a reopened workspace whose session is parked beats", rec: visible(), parked: true, armed: true},
 		{name: "a closed workspace whose last beat is spent beats no more", rec: closedSpent, armed: false},
 		{name: "a closed backlogged workspace beats no more", rec: closedBacklogged, armed: false},
 		{name: "a backlogged workspace the user is looking at beats", rec: selectedBacklogged(), armed: true},
@@ -948,6 +951,9 @@ func TestReconcileArmsTheBeatToMatchTheVisibility(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			h := newHarness(t, beatable(tt.rec, 10*time.Minute))
+			if tt.parked {
+				h.db.sessions[theWorkspace] = parkedSession(theWorkspace)
+			}
 
 			// Act
 			h.keeper.reconcile(context.Background(), theWorkspace, "test")
@@ -955,6 +961,9 @@ func TestReconcileArmsTheBeatToMatchTheVisibility(t *testing.T) {
 			// Assert
 			if _, armed := h.keeper.beats[theWorkspace]; armed != tt.armed {
 				t.Fatalf("beat armed = %v, want %v", armed, tt.armed)
+			}
+			if _, restoring := h.keeper.restores[theWorkspace]; restoring != (tt.armed && tt.parked) {
+				t.Fatalf("restore armed = %v, want %v", restoring, tt.armed && tt.parked)
 			}
 		})
 	}
