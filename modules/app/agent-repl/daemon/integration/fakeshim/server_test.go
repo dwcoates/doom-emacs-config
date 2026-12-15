@@ -808,6 +808,54 @@ func TestTheFakeModelsAJoinAsTheRealShimDoes(t *testing.T) {
 	}
 }
 
+// TestTheFakeRefusesAJoinWithNoTurnToJoin covers StartTurn's
+// no_turn_to_join arm as the real shim answers it: a join with no turn
+// running is refused and opens nothing, while a join beside a turn the vendor
+// started and an ordinary start with nothing running are taken.
+func TestTheFakeRefusesAJoinWithNoTurnToJoin(t *testing.T) {
+	join := &shimv1.StartTurnRequest{Turn: &conversationv1.TurnId{Value: "turn-2"}, JoinRunningTurn: true}
+	tests := []struct {
+		name         string
+		arrange      func(srv *server)
+		req          *shimv1.StartTurnRequest
+		wantRefused  bool
+		wantInFlight string
+	}{
+		{name: "a join with nothing running is refused and opens nothing", arrange: func(*server) {}, req: join, wantRefused: true, wantInFlight: ""},
+		{name: "a join beside a vendor-started turn is taken", arrange: func(srv *server) {
+			srv.adoptTurn(MainAgentID, &conversationv1.AgentPrompt{
+				Id:     &conversationv1.TurnId{Value: "adopted-1"},
+				Origin: conversationv1.PromptOrigin_PROMPT_ORIGIN_VENDOR_STARTED,
+			})
+		}, req: join, wantRefused: false, wantInFlight: "adopted-1"},
+		{name: "an ordinary start with nothing running opens its turn", arrange: func(*server) {}, req: &shimv1.StartTurnRequest{Turn: &conversationv1.TurnId{Value: "turn-2"}}, wantRefused: false, wantInFlight: "turn-2"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			srv := newServer(NewRecorder(), Profile{}, nil)
+			srv.noteVendorSession(&shimv1.StartSessionResponse{Result: &shimv1.StartSessionResponse_Success{Success: &shimv1.StartSessionSuccess{
+				Session: &conversationv1.SessionStarted{VendorSessionId: "vendor-1"},
+			}}})
+			tt.arrange(srv)
+
+			// Act
+			resp, err := srv.StartTurn(context.Background(), connect.NewRequest(tt.req))
+
+			// Assert
+			if err != nil {
+				t.Fatalf("StartTurn = error %v, want an answer", err)
+			}
+			if refused := resp.Msg.GetFailure().GetNoTurnToJoin() != nil; refused != tt.wantRefused {
+				t.Fatalf("StartTurn = %v, want refused as no_turn_to_join: %v", resp.Msg, tt.wantRefused)
+			}
+			if got := srv.startedSession().GetTurnInFlight().GetValue(); got != tt.wantInFlight {
+				t.Fatalf("turn in flight = %q, want %q", got, tt.wantInFlight)
+			}
+		})
+	}
+}
+
 func TestAppendTranscriptLine(t *testing.T) {
 	cases := []struct {
 		name      string
