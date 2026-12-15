@@ -86,9 +86,6 @@
 (declare-function agent-repl--ws-put "workspace" (ws key val))
 (declare-function agent-repl--ws-create "workspace" (ws &optional project-dir))
 (declare-function agent-repl--ws-del "workspace" (ws))
-(declare-function agent-repl--ws-persp-name "workspace" (persp))
-(declare-function agent-repl--ws-persp-kill-asked-p "workspace" (ws))
-(declare-function agent-repl--ws-add-before-kill-hook "workspace" (fn))
 (declare-function agent-repl--ws-revive "workspace" (ws))
 (declare-function agent-repl--ws-land-then-kill "workspace" (ws))
 (declare-function agent-repl--ws-rename-state "workspace" (old new dir))
@@ -1529,10 +1526,9 @@ contained is told by `agent-repl-roster--tear-down-tab'."
 
 (defun agent-repl-roster--release-tab (name)
   "Forget NAME's open and save its composer, the steps before its persp goes.
-Shared by every end of a tab: the roster's teardown
-\(`agent-repl-roster--dismantle-tab') and a kill agent-repl did not ask
-for (`agent-repl-roster--forget-unasked-persp-kill').  A failed save is
-recorded at ERROR and the end goes on: the tab is going either way."
+A step of every end of a tab (`agent-repl-roster--dismantle-tab').  A
+failed save is recorded at ERROR and the end goes on: the tab is going
+either way."
   (agent-repl-open-tabs-forget name)
   (condition-case err
       (agent-repl--input-save-unsent name)
@@ -1546,41 +1542,6 @@ RELEASED marks the tombstone a release: the daemon still lists the
 workspace, so its next open is a re-hold (`agent-repl-roster--open-tab')."
   (agent-repl--ws-del name)
   (agent-repl--ws-put name :released (and released t)))
-
-;; A TAB'S PERSPECTIVE NEVER DIES WITHOUT ITS TAB.  Every roster reader
-;; takes a live registry entry for a tab it can switch to: the follow of
-;; the roster's selection (`agent-repl-roster-apply-current') resolves the
-;; selected id to a name and switches to it.  Doom's `+workspace/kill'
-;; (2026-12-15, on merge-queue-row-mocks) and persp-mode's autokill of a
-;; persp whose last buffer left kill a perspective without agent-repl's
-;; teardown, which left the entry live with no perspective behind it: every
-;; roster push and SelectWorkspace answer that selected it then failed on
-;; "is not an available workspace" until Emacs restarted.  So a kill
-;; agent-repl did not ask for ends the tab the way the roster's own
-;; release does, and the daemon, which still lists the workspace, has the
-;; tab opened again by the next roster walk.
-
-(defun agent-repl-roster--forget-unasked-persp-kill (persp)
-  "End the tab of PERSP, a roster-owned workspace, killed unasked.
-Registered on `persp-before-kill-functions'
-\(`agent-repl--ws-add-before-kill-hook').  A kill agent-repl asked for
-\(`agent-repl--ws-persp-kill-asked-p') is its own teardown's, which ends
-the tab itself; so is a perspective with no live roster-owned entry.  Any
-other kill releases the tab (`agent-repl-roster--release-tab') while its
-buffers still stand, and tombstones it as released, recorded at INFO with
-the command that killed it."
-  (let ((name (agent-repl--ws-persp-name persp)))
-    (when (and name
-               (agent-repl--ws-live-p name)
-               (agent-repl--ws-get name :ref)
-               (not (agent-repl--ws-persp-kill-asked-p name)))
-      (agent-repl--info name "elisp.roster.tab-unasked-kill: ws={ws} id={id} command={command}"
-                        :ws name :id (plist-get (agent-repl--ws-get name :ref) :id)
-                        :command this-command)
-      (agent-repl-roster--release-tab name)
-      (agent-repl-roster--tombstone-tab name t))))
-
-(agent-repl--ws-add-before-kill-hook #'agent-repl-roster--forget-unasked-persp-kill)
 
 (defun agent-repl-roster--selection-beyond (name)
   "Return the id the standing roster selects when it is not NAME\='s, or nil.
