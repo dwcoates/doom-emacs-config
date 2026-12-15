@@ -94,3 +94,31 @@ func TestRowOrder(t *testing.T) {
 		})
 	}
 }
+
+func TestAtMs(t *testing.T) {
+	base := EntryBase(ClassOwn, 0x1a2b, 3)
+	cases := []struct {
+		name    string
+		key     string
+		wantAt  int64
+		wantOK  bool
+		wantErr bool
+	}{
+		{name: "an entry base", key: base, wantAt: 0x1a2b, wantOK: true},
+		{name: "an entry's row", key: base + "00000002", wantAt: 0x1a2b, wantOK: true},
+		{name: "a follower", key: Follower(base+"00000000", 4), wantAt: 0x1a2b, wantOK: true},
+		{name: "a bare class", key: string(ClassOwn)},
+		{name: "a key too short for a moment", key: "2000a", wantErr: true},
+		{name: "an unreadable moment", key: "2zzzzzzzzzzzzzzzz00000000", wantErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			gotAt, gotOK, err := AtMs(tc.key)
+			// Assert
+			if (err != nil) != tc.wantErr || gotOK != tc.wantOK || gotAt != tc.wantAt {
+				t.Fatalf("AtMs(%q) = %d, %v, %v", tc.key, gotAt, gotOK, err)
+			}
+		})
+	}
+}
