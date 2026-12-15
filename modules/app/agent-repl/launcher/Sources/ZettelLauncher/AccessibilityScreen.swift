@@ -80,43 +80,80 @@ public func actionName(_ raw: String) -> String {
 /// notification group, each holding a group it cannot act on, each whose
 /// role could not be read and that shows no notification group, each entry
 /// that is the application element itself, and each window that closed
-/// before it was read.
+/// before or while it was read.
+///
+/// Every property of a node is its own Accessibility read, so a window torn
+/// down partway through the scan answers its early reads and fails its later
+/// ones (seen 2026-12-15 19:40:38 and 19:54:51 UTC: a window that passed the
+/// gone check read as `?[AXError -25202]` by its layout's read). A gone
+/// element never comes back, so each window's gone check is its last read:
+/// a window not gone then was there for every read before it, and a window
+/// gone then is vanished, whatever its earlier reads answered.
 public func scanWindows<Node: AccessibilityNode>(_ windows: [(key: String, node: Node)]) -> (scan: ScreenScan, elements: [String: Node]) {
     var scan = ScreenScan(notifications: [])
     var elements: [String: Node] = [:]
     for window in windows {
+        let read = readWindow(window.node)
         if window.node.isGone {
             scan.vanishedWindows.insert(window.key)
             continue
         }
-        if window.node.role == applicationRole {
+        switch read {
+        case .application:
             scan.applicationEntries.insert(window.key)
-            continue
-        }
-        if isPanel(window.node) { continue }
-        let found = notificationGroups(in: window.node)
-        if found.isEmpty {
-            if window.node.roleError != nil {
-                scan.unreadableWindows[window.key] = layoutOutline(window.node)
-            } else {
-                scan.emptyWindows[window.key] = layoutOutline(window.node)
+        case .panel:
+            break
+        case .unreadable(let layout):
+            scan.unreadableWindows[window.key] = layout
+        case .empty(let layout):
+            scan.emptyWindows[window.key] = layout
+        case .groups(let found, let unrecognizedLayout):
+            if let layout = unrecognizedLayout {
+                scan.unrecognizedWindows[window.key] = layout
             }
-            continue
-        }
-        for group in found {
-            guard let identifier = group.identifier, !identifier.isEmpty else {
-                // A notification with no identifier cannot be found again to
-                // close; it counts as a layout this launcher does not know.
-                scan.unrecognizedWindows[window.key] = layoutOutline(window.node)
-                continue
+            for (notification, node) in found {
+                scan.notificationWindows.insert(window.key)
+                scan.notifications.append(notification)
+                elements[notification.identifier] = node
             }
-            scan.notificationWindows.insert(window.key)
-            scan.notifications.append(ShownNotification(identifier: identifier, description: group.nodeDescription,
-                                                        actions: group.rawActionNames.map(actionName)))
-            elements[identifier] = group
         }
     }
     return (scan, elements)
+}
+
+/// What one window's reads found, before its gone check settles whether
+/// they count.
+private enum WindowRead<Node: AccessibilityNode> {
+    case application
+    case panel
+    case unreadable(layout: String)
+    case empty(layout: String)
+    /// Each notification its groups show, with the group's element, and its
+    /// layout when it holds a group with no identifier, which cannot be found
+    /// again to close and so counts as a layout this launcher does not know.
+    case groups([(ShownNotification, Node)], unrecognizedLayout: String?)
+}
+
+/// Reads `node` as a window, every read but its gone check.
+private func readWindow<Node: AccessibilityNode>(_ node: Node) -> WindowRead<Node> {
+    if node.role == applicationRole { return .application }
+    if isPanel(node) { return .panel }
+    let found = notificationGroups(in: node)
+    if found.isEmpty {
+        let layout = layoutOutline(node)
+        return node.roleError != nil ? .unreadable(layout: layout) : .empty(layout: layout)
+    }
+    var notifications: [(ShownNotification, Node)] = []
+    var unidentified = false
+    for group in found {
+        guard let identifier = group.identifier, !identifier.isEmpty else {
+            unidentified = true
+            continue
+        }
+        notifications.append((ShownNotification(identifier: identifier, description: group.nodeDescription,
+                                                actions: group.rawActionNames.map(actionName)), group))
+    }
+    return .groups(notifications, unrecognizedLayout: unidentified ? layoutOutline(node) : nil)
 }
 
 /// How many elements a layout outline names at most, so one record stays
