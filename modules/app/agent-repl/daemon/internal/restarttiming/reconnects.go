@@ -87,6 +87,15 @@ type wave struct {
 	closeWindow func()
 }
 
+// lose takes a member out of W, which will never come back as part of it, and
+// so breaks W. It answers whether no member is left to come back. The caller
+// holds the Reconnects' lock.
+func (w *wave) lose() (done bool) {
+	w.broken = true
+	w.pending--
+	return w.pending == 0
+}
+
 // The resource windows a reconnect wave opens are bounded at about three
 // times the p99 of a workspace's reconnect over the 7 days to 2026-11-20:
 // 60s for an Emacs host stream, 233s for a webview stream.
@@ -158,8 +167,7 @@ func (r *Reconnects) Expect(cause ReconnectCause, began time.Time, phase Reconne
 			continue
 		}
 		if ok {
-			earlier.wave.broken = true
-			earlier.wave.pending--
+			earlier.wave.lose()
 			earlier.wave.closeWindow()
 		}
 		w.pending++
@@ -189,9 +197,7 @@ func (r *Reconnects) Withdraw(ws ids.WorkspaceID, phase ReconnectPhase) {
 		return
 	}
 	delete(r.expected, key)
-	e.wave.broken = true
-	e.wave.pending--
-	done := e.wave.pending == 0
+	done := e.wave.lose()
 	r.mu.Unlock()
 	if done {
 		e.wave.closeWindow()

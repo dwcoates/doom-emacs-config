@@ -356,3 +356,39 @@ func TestAWithdrawnMember(t *testing.T) {
 		})
 	}
 }
+
+func TestEveryWayAMemberLeavesAWaveBreaksItAlike(t *testing.T) {
+	tests := []struct {
+		name  string
+		leave func(r *restarttiming.Reconnects, began time.Time)
+	}{
+		{"a later restart expects it", func(r *restarttiming.Reconnects, began time.Time) {
+			r.Expect(restarttiming.ReconnectWebappReload, began.Add(time.Minute), restarttiming.ReconnectWeb, "w2")
+		}},
+		{"it is withdrawn", func(r *restarttiming.Reconnects, _ time.Time) {
+			r.Withdraw("w2", restarttiming.ReconnectWeb)
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			began := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+			var rec restarttimingtest.Recorder
+			var windows restarttimingtest.Windows
+			r := restarttiming.NewReconnects(&rec, &windows, func() time.Time { return began.Add(time.Second) })
+			r.Expect(restarttiming.ReconnectCold, began, restarttiming.ReconnectWeb, "w1", "w2")
+
+			// Act
+			tt.leave(r, began)
+			r.Connected("w1", restarttiming.ReconnectWeb)
+
+			// Assert: the first wave times only its first, and its window is closed.
+			if got, want := rec.WaveMarks(), []string{"web_first cold 1"}; !slices.Equal(got, want) {
+				t.Fatalf("wave = %v, want %v", got, want)
+			}
+			if got := windows.Windows(); !got[0].Closed {
+				t.Fatalf("windows = %+v, want the first wave's closed", got)
+			}
+		})
+	}
+}
