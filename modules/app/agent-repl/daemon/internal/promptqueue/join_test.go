@@ -742,6 +742,41 @@ func TestAJoinRefusedForAnOpenAskIsRecordedAtInfo(t *testing.T) {
 	}
 }
 
+// A JOIN THE SHIM REFUSED FOR HAVING NO TURN TO JOIN is held for the running
+// turn's end, exactly as one an ask kept out: the running turn's terminal is
+// on its way, and the prompt is delivered as the next turn.
+
+func TestAJoinRefusedForNoTurnToJoinWaitsForTheRunningTurnsEnd(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.sender.joinErr = fmt.Errorf("shim StartTurn refused: no_turn_to_join: %w", ErrNoTurnToJoin)
+
+	// Act
+	sentToJoin(t, h)
+
+	// Assert
+	if c := verdictOf(t, h, "t1"); c.Arm != wsm.ArmHoldForTurnEnd || c.Reason != askOpenReason {
+		t.Fatalf("verdict = %+v, want the prompt waiting for the running turn's end as under ask_open", c)
+	}
+}
+
+func TestAJoinRefusedForNoTurnToJoinIsRecordedAtInfo(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.sender.joinErr = fmt.Errorf("shim StartTurn refused: no_turn_to_join: %w", ErrNoTurnToJoin)
+
+	// Act
+	sentToJoin(t, h)
+
+	// Assert
+	if !logged(h.log.Records(), dlog.LevelInfo, opJoin, "the shim holds no turn for the prompt to join; it is held for the running turn's end, as a prompt an ask keeps out is") {
+		t.Fatalf("records = %+v, want the no_turn_to_join refusal at info", h.log.Records())
+	}
+	if logged(h.log.Records(), dlog.LevelError, opJoin, "the shim refused the prompt sent to join the running turn; it waits for it to end") {
+		t.Fatalf("records = %+v, want no error for a no_turn_to_join refusal", h.log.Records())
+	}
+}
+
 func TestARefusedJoinTakesItsAcceptedRowDown(t *testing.T) {
 	// Arrange
 	h := newHarness(t)

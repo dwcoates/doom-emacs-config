@@ -209,6 +209,28 @@ func TestSenderJoinRunningTurnCarriesTheAskOpenRefusalForTheQueue(t *testing.T) 
 	}
 }
 
+// A join refused because no turn is open on the shim to join carries the
+// no_turn_to_join arm, so the queue keeps the prompt held for the running
+// turn's end as it does under ask_open.
+func TestSenderJoinRunningTurnCarriesTheNoTurnToJoinRefusalForTheQueue(t *testing.T) {
+	// Arrange
+	s := newTestSender(&fakeSenderClient{startTurn: &shimv1.StartTurnResponse{
+		Result: &shimv1.StartTurnResponse_Failure{Failure: &shimv1.StartTurnFailure{
+			Detail: "no turn is open to join",
+			Kind:   &shimv1.StartTurnFailure_NoTurnToJoin{NoTurnToJoin: &shimv1.StartTurnNoTurnToJoin{}},
+		}},
+	}})
+
+	// Act
+	_, err := s.JoinRunningTurn(context.Background(), "turn-2", nil, conversationv1.PromptOrigin_PROMPT_ORIGIN_USER_SENT, nil)
+
+	// Assert
+	refusal, ok := AsShimRefusal(err)
+	if !ok || refusal.Arm != ArmShimNoTurnToJoin || !errors.Is(err, promptqueue.ErrNoTurnToJoin) {
+		t.Fatalf("JoinRunningTurn = %v, want the typed no_turn_to_join refusal the queue matches", err)
+	}
+}
+
 // A start refused because the vendor already recorded its prompt carries the
 // prompt_recorded arm, so the queue retires the entry as delivered.
 func TestSenderStartTurnCarriesThePromptRecordedRefusalForTheQueue(t *testing.T) {

@@ -245,6 +245,14 @@ const (
 	joinSendRefused
 )
 
+// ErrNoTurnToJoin is the SHIM's own refusal of a prompt sent to join the
+// running turn because no turn is open there to join
+// (StartTurnFailure.no_turn_to_join): the running turn already left the shim
+// and its terminal is on its way. The sender's typed refusal answers errors.Is
+// against it, and the prompt is held for the running turn's end exactly as
+// under ErrAskOpen.
+var ErrNoTurnToJoin = errors.New("promptqueue: the shim holds no turn to join")
+
 // sendJoinLocked sends SUB to join RUNNING: the ONE send every join makes, a
 // held prompt's (joinLocked) and a prompt delivered on arrival's
 // (joinArrivalLocked), which then settle the outcome as each path's own. The
@@ -287,6 +295,13 @@ func (q *queue) sendJoinLocked(ctx context.Context, d *delivery, sub Submission,
 		q.retractAccepted(sub.WS, sub.Turn)
 		switch {
 		case errors.Is(err, ErrAskOpen):
+			return joinSendAskOpen, err
+		case errors.Is(err, ErrNoTurnToJoin):
+			// THE SHIM'S VIEW IS AHEAD OF THE QUEUE'S: the running turn left
+			// the shim, and its terminal is on its way here. The prompt is
+			// held for that turn's end and delivered as the next turn, exactly
+			// as a prompt an ask kept out is.
+			log.Info(opJoin, "the shim holds no turn for the prompt to join; it is held for the running turn's end, as a prompt an ask keeps out is", dlog.Context{"running_turn": string(running), "cause": err.Error()})
 			return joinSendAskOpen, err
 		case errors.Is(err, ErrPromptRecorded):
 			return joinSendRecorded, err
