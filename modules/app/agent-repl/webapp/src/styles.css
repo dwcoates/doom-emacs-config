@@ -3595,11 +3595,14 @@ html[data-feed-text-live] {
 .mp-line.mp-line-composing,
 .mp-line.mp-line-composing-cited {
   --composer-subtree-bg: color-mix(in srgb, white 6%, var(--bubble-bg));
+  /* The fill reaches a few pixels past the text on both sides, so it does
+     not hug the first and last glyph. */
+  --line-hl-pad: 5px;
   background-image: linear-gradient(to right,
-    transparent var(--line-hl-left),
-    var(--composer-subtree-bg) var(--line-hl-left),
-    var(--composer-subtree-bg) var(--line-hl-right),
-    transparent var(--line-hl-right));
+    transparent calc(var(--line-hl-left) - var(--line-hl-pad)),
+    var(--composer-subtree-bg) calc(var(--line-hl-left) - var(--line-hl-pad)),
+    var(--composer-subtree-bg) calc(var(--line-hl-right) + var(--line-hl-pad)),
+    transparent calc(var(--line-hl-right) + var(--line-hl-pad)));
 }
 .mp-line.mp-line-composing { --line-hl-right: var(--composer-right); }
 .mp-line.mp-line-composing-cited { --line-hl-right: var(--composer-cited-right); }
