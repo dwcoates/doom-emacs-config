@@ -12,6 +12,7 @@ import type { FeedId } from "../../../proto/gen/ts/frontend/v1/feed_pb";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import type { FooterActivity } from "../../src/footer/activity.js";
 import {
+  CHILD_ROW_PANELS,
   CHIP_PANELS,
   EXPANDED_FOOTER_MAX_ROWS,
   FOOTER_PANELS,
@@ -46,7 +47,7 @@ import {
 } from "./harness.js";
 import { createStopControls } from "../../src/footer/stop.js";
 import { captureLogRecords, forwardedRecord } from "../log-capture.js";
-import { cascadedValue, installStylesheet } from "../stylesheet.js";
+import { cascadedValue, inDocument, installStylesheet } from "../stylesheet.js";
 import type { ClientLogRecord } from "../../../proto/gen/ts/agentrepl/v1/endpoint_client_log_pb";
 
 const NOW = FOOTER_TEST_NOW;
@@ -1335,6 +1336,45 @@ describe("the children panel", () => {
 
   it("refuses a row with no runtime", () => {
     expect(() => drawPanel("children", { children: [{ ...CHILD_ROW, runtime: undefined }] })).toThrow(MalformedView);
+  });
+});
+
+// ---- the child-row table ----------------------------------------------------
+
+/**
+ * THE CHILDREN AND SUBSCRIPTIONS PANELS ARE ONE TABLE: the stylesheet lays the
+ * child rows' columns out from `data-table="child-rows"`, so every section
+ * drawing child rows must carry it, and the two panels' grids must be one.
+ */
+describe("the child-row table", () => {
+  it.each(FOOTER_PANELS.map((panel) => [panel]))(
+    "marks the %s section as the child-row table exactly when its rows are child rows",
+    (selection) => {
+      // Arrange / Act
+      const { panel } = drawPanel(selection, oneEntryOf(selection));
+
+      // Assert
+      const drawsChildRows = panel.querySelector(".footer-child-row") !== null;
+      expect([panel.getAttribute("data-table") === "child-rows", CHILD_ROW_PANELS.has(selection)]).toEqual([
+        drawsChildRows,
+        drawsChildRows,
+      ]);
+    },
+  );
+
+  it("lays the subscriptions panel out on the children panel's grid columns", () => {
+    // Arrange
+    const grid = (selection: "children" | "subscriptions"): string[] =>
+      inDocument(drawPanel(selection, oneEntryOf(selection)).panel, (drawn) => [
+        cascadedValue(drawn, "display"),
+        cascadedValue(drawn, "grid-template-columns"),
+      ]);
+
+    // Act
+    const subscriptions = grid("subscriptions");
+
+    // Assert
+    expect([subscriptions[0], subscriptions]).toEqual(["grid", grid("children")]);
   });
 });
 

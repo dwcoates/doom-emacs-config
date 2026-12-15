@@ -7671,7 +7671,7 @@ bubble-body.bubble-body { display: block; }
    spacing and tabular figures declared here, so the two tables' duration
    columns cannot drift apart. Each table declares only its own columns. */
 .pfooter-sheet[data-panel="agents"],
-.pfooter-sheet[data-panel="children"],
+.pfooter-sheet[data-table="child-rows"],
 .merge-queue {
   /* The floor counts the bar and its padding, which sit inside the cell. */
   --footer-duration-col-min: calc(11ch + 11px);
@@ -7680,7 +7680,7 @@ bubble-body.bubble-body { display: block; }
   align-content: start;
 }
 .pfooter-sheet[data-panel="agents"],
-.pfooter-sheet[data-panel="children"] {
+.pfooter-sheet[data-table="child-rows"] {
   --footer-tokens-col-min: 6ch;
 }
 .pfooter-sheet[data-panel="agents"] {
@@ -7691,7 +7691,10 @@ bubble-body.bubble-body { display: block; }
     max-content
     auto;
 }
-/* THE CHILDREN PANEL IS THE SAME TABLE (owner request, 2026-11-27): a child
+/* THE CHILDREN AND SUBSCRIPTIONS PANELS ARE THE SAME TABLE (owner request,
+   2026-11-27): both draw child rows, and their sections carry
+   `data-table="child-rows"` (expanded.ts CHILD_ROW_PANELS), which every rule
+   below keys on rather than a panel's name. A child
    row is the agents panel's row with one more column, the child's summary,
    between the main cell and tokens (its status column was dropped, owner
    request, 2026-12-02: the main cell's icon and name color carry it). The main cell is the
@@ -7700,7 +7703,7 @@ bubble-body.bubble-body { display: block; }
    and model take the agents panel's floors, so a child's figures read in the
    same widths a subagent's do. The tokens column follows a text column here
    rather than the elastic main cell, so it takes the bar too. */
-.pfooter-sheet[data-panel="children"] {
+.pfooter-sheet[data-table="child-rows"] {
   grid-template-columns:
     minmax(0, max-content)
     minmax(0, 1fr)
@@ -7710,10 +7713,10 @@ bubble-body.bubble-body { display: block; }
     auto;
 }
 .pfooter-sheet[data-panel="agents"] > *,
-.pfooter-sheet[data-panel="children"] > *,
+.pfooter-sheet[data-table="child-rows"] > *,
 .merge-queue > * { grid-column: 1 / -1; }
 .pfooter-sheet[data-panel="agents"] > .footer-columns,
-.pfooter-sheet[data-panel="children"] > .footer-columns,
+.pfooter-sheet[data-table="child-rows"] > .footer-columns,
 .merge-queue .footer-columns {
   display: grid;
   grid-template-columns: subgrid;
@@ -7752,8 +7755,8 @@ bubble-body.bubble-body { display: block; }
 .footer-columns > .footer-row-model,
 .footer-column-header[data-column="duration"],
 .footer-column-header[data-column="model"],
-.pfooter-sheet[data-panel="children"] > .footer-columns > .footer-row-tokens,
-.pfooter-sheet[data-panel="children"] > .footer-columns > .footer-row-summary {
+.pfooter-sheet[data-table="child-rows"] > .footer-columns > .footer-row-tokens,
+.pfooter-sheet[data-table="child-rows"] > .footer-columns > .footer-row-summary {
   /* LONGHANDS, as the strip's partition writes them: a `var()` inside the
      shorthand is not readable back through `getComputedStyle` under jsdom. */
   border-left-width: 1px;
