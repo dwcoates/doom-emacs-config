@@ -15,6 +15,7 @@ import (
 	"agentrepl/logging/logsite"
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
+	repoconfigv1 "agentrepl/proto/repoconfig/v1"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
@@ -46,6 +47,48 @@ func TestOtherRepoTabSequence(t *testing.T) {
 	want := []string{TabQueue, TabPreDeploy, TabPostDeploy}
 	if got := h.feed.tabSequence(); !equal(got, want) {
 		t.Fatalf("the tab sequence is %v, want %v", got, want)
+	}
+}
+
+// TestAnUntestedLocalMergeLandsWithNoGate covers a repository whose local
+// merge states it runs no tests (repoconfig.v1.DeployTestsUntested): the
+// rebased branch lands with no tests round and no runner started.
+func TestAnUntestedLocalMergeLandsWithNoGate(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.emacsRepo()
+	h.mu.Lock()
+	lm := h.config.GetPreDeploy().GetLocalMerge()
+	lm.Tests = &repoconfigv1.DeployLocalMergeTests{Kind: &repoconfigv1.DeployLocalMergeTests_Untested{Untested: &repoconfigv1.DeployTestsUntested{}}}
+	lm.VersionTag = nil
+	h.mu.Unlock()
+	h.landsCleanly("abc123def4567")
+	h.git.changed = []string{"src/emacs.c"}
+	enqueue(t, h)
+
+	// Act
+	if err := h.admit(context.Background()); err != nil {
+		t.Fatalf("the merge failed: %v", err)
+	}
+
+	// Assert
+	if facts, _ := h.o.Facts(theWorkspace); facts.State != StateMerged {
+		t.Fatalf("the merge is %q, want %q", facts.State, StateMerged)
+	}
+	if !h.git.seen("merge_no_ff") {
+		t.Fatal("the untested local merge never landed its branch")
+	}
+	if got := h.feed.tabSequence(); slices.Contains(got, TabTests) || slices.Contains(got, TabFixes) {
+		t.Fatalf("the tab sequence is %v, want no tests or fixes tab", got)
+	}
+	h.runner.mu.Lock()
+	runs := len(h.runner.argv)
+	h.runner.mu.Unlock()
+	if runs != 0 {
+		t.Fatalf("test runner invocations = %d, want none", runs)
+	}
+	if _, ok := h.recordFor(dlog.LevelInfo, "daemon.merge.tests"); !ok {
+		t.Fatal("no daemon.merge.tests record says the branch landed untested")
 	}
 }
 
