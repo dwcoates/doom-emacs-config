@@ -1957,7 +1957,7 @@ TRACKED lists the buffers this module holds."
             ((string-prefix-p agent-repl-webhost-buffer-name name) 'chrome)))))
 
 (defun agent-repl--webhost-kill-untracked-buffers ()
-  "Kill every page or chrome view buffer this module does not hold; answer how many.
+  "Kill every page or chrome view buffer nothing holds; answer how many.
 A LOAD OF THIS FILE OVER EARLIER STATE CAN FIND WEB VIEWS NOTHING HOLDS:
 a build whose kill could stop to ask forgot each page view before its
 buffer died (2026-12-15: six page buffers, each with its web content
@@ -1985,7 +1985,7 @@ kills nothing."
 (agent-repl--webhost-kill-untracked-buffers)
 
 (defun agent-repl--webhost-point-every-slot ()
-  "Point every standing workspace slot at what it should display; answer how many changed.
+  "Point every standing workspace slot at its display; answer how many changed.
 A LOAD OF THIS FILE OVER EARLIER STATE CAN FIND SLOTS DISPLAYING NOTHING: a
 build whose slot release took a slot's kill for the chrome view's left every
 pageless workspace's slot blank (2026-12-15), and nothing pointed them
