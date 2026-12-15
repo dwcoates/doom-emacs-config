@@ -1,15 +1,15 @@
 /**
  * cold-gate-name — THE ONE COLD-GATE TREATMENT OF A NAME IN THE RAIL.
  *
- * A workspace parked at its cold gate draws its name struck through (owner
- * ruling, 2026-10-13): an Open row's in its status tone until the row is
+ * A workspace parked at its cold gate draws its name dimmed, with no strike line
+ * (struck through at first, owner ruling 2026-10-13): an Open row's in its status tone until the row is
  * viewed and in a grey dimmer than muted once it is (owner request,
  * 2026-11-23), a merge queue line's always in that grey. The Open section's rows draw it
  * from their `coldGate` arm (`row.ts`), and the Merge Queue section's lines
  * from the roster's standing cold gates (`merge-queue-view.ts`, owner request
  * 2026-11-17), both through `markColdGatedName`, so the stylesheet's one rule
  * on COLD_GATED_NAME_CLASS draws both. A merge queue line draws no status mark,
- * so it shows the strike without the Open section's snowflake.
+ * so it shows the dimmed name without the Open section's snowflake.
  */
 import type { RosterColdGate } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { requireMessage } from "../rpc/strict.js";

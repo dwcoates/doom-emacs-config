@@ -5474,12 +5474,12 @@ describe("the rail's marks", () => {
     expect(rule).toMatch(/(?:^|;)\s*height:\s*var\(--ws-mark-size\)/);
   });
 
-  it("strikes a cold-gated workspace's name", () => {
+  it("draws a cold-gated workspace's name with no strike line", () => {
     // Arrange / Act
     const rule = declarationsOf("#ws-sidebar .ws > .row > .name.cold-gated");
 
     // Assert
-    expect(rule).toMatch(/text-decoration:\s*line-through/);
+    expect(rule).not.toMatch(/text-decoration/);
   });
 
   it("keeps an unviewed cold-gated name in its status tone", () => {
