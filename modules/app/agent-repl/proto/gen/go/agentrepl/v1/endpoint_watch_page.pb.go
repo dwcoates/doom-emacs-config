@@ -783,12 +783,12 @@ type PageFrame_WorkspaceMentions struct {
 }
 
 type PageFrame_SidebarPopups struct {
-	// A workspace page's copy of the sidebar's popups (sidebar_popup_relay.proto).
+	// A workspace page's copy of the sidebar's popups (WatchSidebarPopups).
 	SidebarPopups *WatchSidebarPopupsResponse `protobuf:"bytes,12,opt,name=sidebar_popups,json=sidebarPopups,proto3,oneof"`
 }
 
 type PageFrame_SidebarPopupReplies struct {
-	// The sidebar's replies from the pages' popup copies (sidebar_popup_relay.proto).
+	// The sidebar's replies from the pages' popup copies (WatchSidebarPopupReplies).
 	SidebarPopupReplies *WatchSidebarPopupRepliesResponse `protobuf:"bytes,13,opt,name=sidebar_popup_replies,json=sidebarPopupReplies,proto3,oneof"`
 }
 
@@ -1488,12 +1488,12 @@ type SubscribePageRequest_WorkspaceMentions struct {
 }
 
 type SubscribePageRequest_SidebarPopups struct {
-	// A workspace page's copy of the sidebar's popups (sidebar_popup_relay.proto).
+	// A workspace page's copy of the sidebar's popups (WatchSidebarPopups).
 	SidebarPopups *WatchSidebarPopupsRequest `protobuf:"bytes,14,opt,name=sidebar_popups,json=sidebarPopups,proto3,oneof"`
 }
 
 type SubscribePageRequest_SidebarPopupReplies struct {
-	// The sidebar's replies from the pages' popup copies (sidebar_popup_relay.proto).
+	// The sidebar's replies from the pages' popup copies (WatchSidebarPopupReplies).
 	SidebarPopupReplies *WatchSidebarPopupRepliesRequest `protobuf:"bytes,15,opt,name=sidebar_popup_replies,json=sidebarPopupReplies,proto3,oneof"`
 }
 
@@ -1858,7 +1858,7 @@ var File_agentrepl_v1_endpoint_watch_page_proto protoreflect.FileDescriptor
 
 const file_agentrepl_v1_endpoint_watch_page_proto_rawDesc = "" +
 	"\n" +
-	"&agentrepl/v1/endpoint_watch_page.proto\x12\fagentrepl.v1\x1a'agentrepl/v1/daemon_stream_ending.proto\x1a2agentrepl/v1/endpoint_watch_workspace_roster.proto\x1a/agentrepl/v1/endpoint_watch_web_workspace.proto\x1a(agentrepl/v1/endpoint_watch_daemon.proto\x1a(agentrepl/v1/endpoint_watch_topbar.proto\x1a(agentrepl/v1/endpoint_watch_footer.proto\x1a&agentrepl/v1/endpoint_watch_feed.proto\x1a0agentrepl/v1/endpoint_watch_login_terminal.proto\x1a&agentrepl/v1/endpoint_watch_chat.proto\x1a4agentrepl/v1/endpoint_watch_workspace_mentions.proto\x1a&agentrepl/v1/sidebar_popup_relay.proto\x1a\x1cworkspace/v1/workspace.proto\"\xb7\x01\n" +
+	"&agentrepl/v1/endpoint_watch_page.proto\x12\fagentrepl.v1\x1a'agentrepl/v1/daemon_stream_ending.proto\x1a2agentrepl/v1/endpoint_watch_workspace_roster.proto\x1a/agentrepl/v1/endpoint_watch_web_workspace.proto\x1a(agentrepl/v1/endpoint_watch_daemon.proto\x1a(agentrepl/v1/endpoint_watch_topbar.proto\x1a(agentrepl/v1/endpoint_watch_footer.proto\x1a&agentrepl/v1/endpoint_watch_feed.proto\x1a0agentrepl/v1/endpoint_watch_login_terminal.proto\x1a&agentrepl/v1/endpoint_watch_chat.proto\x1a4agentrepl/v1/endpoint_watch_workspace_mentions.proto\x1a0agentrepl/v1/endpoint_watch_sidebar_popups.proto\x1a7agentrepl/v1/endpoint_watch_sidebar_popup_replies.proto\x1a\x1cworkspace/v1/workspace.proto\"\xb7\x01\n" +
 	"\x10WatchPageRequest\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\tR\x04page\x125\n" +
 	"\awebhost\x18\x02 \x01(\v2\x19.agentrepl.v1.WebhostPageH\x00R\awebhost\x12L\n" +
@@ -2083,7 +2083,8 @@ func file_agentrepl_v1_endpoint_watch_page_proto_init() {
 	file_agentrepl_v1_endpoint_watch_login_terminal_proto_init()
 	file_agentrepl_v1_endpoint_watch_chat_proto_init()
 	file_agentrepl_v1_endpoint_watch_workspace_mentions_proto_init()
-	file_agentrepl_v1_sidebar_popup_relay_proto_init()
+	file_agentrepl_v1_endpoint_watch_sidebar_popups_proto_init()
+	file_agentrepl_v1_endpoint_watch_sidebar_popup_replies_proto_init()
 	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[0].OneofWrappers = []any{
 		(*WatchPageRequest_Webhost)(nil),
 		(*WatchPageRequest_WorkspacePage)(nil),

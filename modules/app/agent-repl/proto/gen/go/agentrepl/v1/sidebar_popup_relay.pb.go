@@ -36,7 +36,7 @@
 package agentreplv1
 
 import (
-	v1 "agentrepl/proto/workspace/v1"
+	_ "agentrepl/proto/workspace/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -51,13 +51,14 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// The sidebar document a page's replies go back to: the page id of the
-// sidebar's own WatchPage stream. Minted by the sidebar, carried in every
-// `show`, and echoed back unchanged in every reply, so a reply reaches the one
-// sidebar that drew the copy (two editors on one daemon never cross).
+// The sidebar document a page's replies go back to. Minted by the sidebar
+// (its own WatchPageRequest.page), named by its reply stream
+// (WatchSidebarPopupRepliesRequest.sidebar), carried in every `show`, and
+// echoed back unchanged in every reply, so a reply reaches the one sidebar
+// that drew the copy (two editors on one daemon never cross).
 type SidebarPopupSidebar struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The sidebar document's WatchPageRequest.page.
+	// The sidebar document's page id.
 	Page          string `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1130,270 +1131,11 @@ func (*SidebarPopupDismissKeyPressed) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_sidebar_popup_relay_proto_rawDescGZIP(), []int{16}
 }
 
-// A workspace page's subscription to the popups the sidebar shows over it.
-type WatchSidebarPopupsRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The workspace whose page this is: the relay pushes to every page stream
-	// subscribed for the workspace RelaySidebarPopup names.
-	Workspace     *v1.WorkspaceRef `protobuf:"bytes,1,opt,name=workspace,proto3" json:"workspace,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *WatchSidebarPopupsRequest) Reset() {
-	*x = WatchSidebarPopupsRequest{}
-	mi := &file_agentrepl_v1_sidebar_popup_relay_proto_msgTypes[17]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WatchSidebarPopupsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WatchSidebarPopupsRequest) ProtoMessage() {}
-
-func (x *WatchSidebarPopupsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_sidebar_popup_relay_proto_msgTypes[17]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WatchSidebarPopupsRequest.ProtoReflect.Descriptor instead.
-func (*WatchSidebarPopupsRequest) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_sidebar_popup_relay_proto_rawDescGZIP(), []int{17}
-}
-
-func (x *WatchSidebarPopupsRequest) GetWorkspace() *v1.WorkspaceRef {
-	if x != nil {
-		return x.Workspace
-	}
-	return nil
-}
-
-// One push of a page's popup subscription.
-type WatchSidebarPopupsResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The push. The set arm IS the push.
-	//
-	// Types that are valid to be assigned to Frame:
-	//
-	//	*WatchSidebarPopupsResponse_Change
-	//	*WatchSidebarPopupsResponse_Ending
-	Frame         isWatchSidebarPopupsResponse_Frame `protobuf_oneof:"frame"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *WatchSidebarPopupsResponse) Reset() {
-	*x = WatchSidebarPopupsResponse{}
-	mi := &file_agentrepl_v1_sidebar_popup_relay_proto_msgTypes[18]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WatchSidebarPopupsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WatchSidebarPopupsResponse) ProtoMessage() {}
-
-func (x *WatchSidebarPopupsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_sidebar_popup_relay_proto_msgTypes[18]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WatchSidebarPopupsResponse.ProtoReflect.Descriptor instead.
-func (*WatchSidebarPopupsResponse) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_sidebar_popup_relay_proto_rawDescGZIP(), []int{18}
-}
-
-func (x *WatchSidebarPopupsResponse) GetFrame() isWatchSidebarPopupsResponse_Frame {
-	if x != nil {
-		return x.Frame
-	}
-	return nil
-}
-
-func (x *WatchSidebarPopupsResponse) GetChange() *SidebarPopupToPage {
-	if x != nil {
-		if x, ok := x.Frame.(*WatchSidebarPopupsResponse_Change); ok {
-			return x.Change
-		}
-	}
-	return nil
-}
-
-func (x *WatchSidebarPopupsResponse) GetEnding() *DaemonStreamEnding {
-	if x != nil {
-		if x, ok := x.Frame.(*WatchSidebarPopupsResponse_Ending); ok {
-			return x.Ending
-		}
-	}
-	return nil
-}
-
-type isWatchSidebarPopupsResponse_Frame interface {
-	isWatchSidebarPopupsResponse_Frame()
-}
-
-type WatchSidebarPopupsResponse_Change struct {
-	// A change the sidebar made.
-	Change *SidebarPopupToPage `protobuf:"bytes,1,opt,name=change,proto3,oneof"`
-}
-
-type WatchSidebarPopupsResponse_Ending struct {
-	// The daemon is exiting; the page reopens on its successor.
-	Ending *DaemonStreamEnding `protobuf:"bytes,2,opt,name=ending,proto3,oneof"`
-}
-
-func (*WatchSidebarPopupsResponse_Change) isWatchSidebarPopupsResponse_Frame() {}
-
-func (*WatchSidebarPopupsResponse_Ending) isWatchSidebarPopupsResponse_Frame() {}
-
-// The sidebar's subscription to what readers do on the pages' copies of its
-// popups: every reply whose SidebarPopupSidebar names the sidebar's own page.
-type WatchSidebarPopupRepliesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *WatchSidebarPopupRepliesRequest) Reset() {
-	*x = WatchSidebarPopupRepliesRequest{}
-	mi := &file_agentrepl_v1_sidebar_popup_relay_proto_msgTypes[19]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WatchSidebarPopupRepliesRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WatchSidebarPopupRepliesRequest) ProtoMessage() {}
-
-func (x *WatchSidebarPopupRepliesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_sidebar_popup_relay_proto_msgTypes[19]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WatchSidebarPopupRepliesRequest.ProtoReflect.Descriptor instead.
-func (*WatchSidebarPopupRepliesRequest) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_sidebar_popup_relay_proto_rawDescGZIP(), []int{19}
-}
-
-// One push of the sidebar's reply subscription.
-type WatchSidebarPopupRepliesResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The push. The set arm IS the push.
-	//
-	// Types that are valid to be assigned to Frame:
-	//
-	//	*WatchSidebarPopupRepliesResponse_Gesture
-	//	*WatchSidebarPopupRepliesResponse_Ending
-	Frame         isWatchSidebarPopupRepliesResponse_Frame `protobuf_oneof:"frame"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *WatchSidebarPopupRepliesResponse) Reset() {
-	*x = WatchSidebarPopupRepliesResponse{}
-	mi := &file_agentrepl_v1_sidebar_popup_relay_proto_msgTypes[20]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WatchSidebarPopupRepliesResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WatchSidebarPopupRepliesResponse) ProtoMessage() {}
-
-func (x *WatchSidebarPopupRepliesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_sidebar_popup_relay_proto_msgTypes[20]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WatchSidebarPopupRepliesResponse.ProtoReflect.Descriptor instead.
-func (*WatchSidebarPopupRepliesResponse) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_sidebar_popup_relay_proto_rawDescGZIP(), []int{20}
-}
-
-func (x *WatchSidebarPopupRepliesResponse) GetFrame() isWatchSidebarPopupRepliesResponse_Frame {
-	if x != nil {
-		return x.Frame
-	}
-	return nil
-}
-
-func (x *WatchSidebarPopupRepliesResponse) GetGesture() *SidebarPopupToSidebar {
-	if x != nil {
-		if x, ok := x.Frame.(*WatchSidebarPopupRepliesResponse_Gesture); ok {
-			return x.Gesture
-		}
-	}
-	return nil
-}
-
-func (x *WatchSidebarPopupRepliesResponse) GetEnding() *DaemonStreamEnding {
-	if x != nil {
-		if x, ok := x.Frame.(*WatchSidebarPopupRepliesResponse_Ending); ok {
-			return x.Ending
-		}
-	}
-	return nil
-}
-
-type isWatchSidebarPopupRepliesResponse_Frame interface {
-	isWatchSidebarPopupRepliesResponse_Frame()
-}
-
-type WatchSidebarPopupRepliesResponse_Gesture struct {
-	// A gesture on a page's copy.
-	Gesture *SidebarPopupToSidebar `protobuf:"bytes,1,opt,name=gesture,proto3,oneof"`
-}
-
-type WatchSidebarPopupRepliesResponse_Ending struct {
-	// The daemon is exiting; the sidebar reopens on its successor.
-	Ending *DaemonStreamEnding `protobuf:"bytes,2,opt,name=ending,proto3,oneof"`
-}
-
-func (*WatchSidebarPopupRepliesResponse_Gesture) isWatchSidebarPopupRepliesResponse_Frame() {}
-
-func (*WatchSidebarPopupRepliesResponse_Ending) isWatchSidebarPopupRepliesResponse_Frame() {}
-
 var File_agentrepl_v1_sidebar_popup_relay_proto protoreflect.FileDescriptor
 
 const file_agentrepl_v1_sidebar_popup_relay_proto_rawDesc = "" +
 	"\n" +
-	"&agentrepl/v1/sidebar_popup_relay.proto\x12\fagentrepl.v1\x1a'agentrepl/v1/daemon_stream_ending.proto\x1a\x1cworkspace/v1/workspace.proto\")\n" +
+	"&agentrepl/v1/sidebar_popup_relay.proto\x12\fagentrepl.v1\x1a\x1cworkspace/v1/workspace.proto\")\n" +
 	"\x13SidebarPopupSidebar\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\tR\x04page\"3\n" +
 	"\x17SidebarPopupElementPath\x12\x18\n" +
@@ -1448,18 +1190,7 @@ const file_agentrepl_v1_sidebar_popup_relay_proto_rawDesc = "" +
 	"\x05cause\"\x1a\n" +
 	"\x18SidebarPopupDismissPress\"\x19\n" +
 	"\x17SidebarPopupDismissBlur\"\x1f\n" +
-	"\x1dSidebarPopupDismissKeyPressed\"U\n" +
-	"\x19WatchSidebarPopupsRequest\x128\n" +
-	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\"\x9d\x01\n" +
-	"\x1aWatchSidebarPopupsResponse\x12:\n" +
-	"\x06change\x18\x01 \x01(\v2 .agentrepl.v1.SidebarPopupToPageH\x00R\x06change\x12:\n" +
-	"\x06ending\x18\x02 \x01(\v2 .agentrepl.v1.DaemonStreamEndingH\x00R\x06endingB\a\n" +
-	"\x05frame\"!\n" +
-	"\x1fWatchSidebarPopupRepliesRequest\"\xa8\x01\n" +
-	" WatchSidebarPopupRepliesResponse\x12?\n" +
-	"\agesture\x18\x01 \x01(\v2#.agentrepl.v1.SidebarPopupToSidebarH\x00R\agesture\x12:\n" +
-	"\x06ending\x18\x02 \x01(\v2 .agentrepl.v1.DaemonStreamEndingH\x00R\x06endingB\a\n" +
-	"\x05frameB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
+	"\x1dSidebarPopupDismissKeyPressedB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
 
 var (
 	file_agentrepl_v1_sidebar_popup_relay_proto_rawDescOnce sync.Once
@@ -1473,31 +1204,25 @@ func file_agentrepl_v1_sidebar_popup_relay_proto_rawDescGZIP() []byte {
 	return file_agentrepl_v1_sidebar_popup_relay_proto_rawDescData
 }
 
-var file_agentrepl_v1_sidebar_popup_relay_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_agentrepl_v1_sidebar_popup_relay_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_agentrepl_v1_sidebar_popup_relay_proto_goTypes = []any{
-	(*SidebarPopupSidebar)(nil),              // 0: agentrepl.v1.SidebarPopupSidebar
-	(*SidebarPopupElementPath)(nil),          // 1: agentrepl.v1.SidebarPopupElementPath
-	(*SidebarPopupToPage)(nil),               // 2: agentrepl.v1.SidebarPopupToPage
-	(*SidebarPopupShow)(nil),                 // 3: agentrepl.v1.SidebarPopupShow
-	(*SidebarPopupRowLine)(nil),              // 4: agentrepl.v1.SidebarPopupRowLine
-	(*SidebarPopupHide)(nil),                 // 5: agentrepl.v1.SidebarPopupHide
-	(*SidebarPopupDismissKey)(nil),           // 6: agentrepl.v1.SidebarPopupDismissKey
-	(*SidebarPopupToSidebar)(nil),            // 7: agentrepl.v1.SidebarPopupToSidebar
-	(*SidebarPopupPointer)(nil),              // 8: agentrepl.v1.SidebarPopupPointer
-	(*SidebarPopupPointerEntered)(nil),       // 9: agentrepl.v1.SidebarPopupPointerEntered
-	(*SidebarPopupPointerLeft)(nil),          // 10: agentrepl.v1.SidebarPopupPointerLeft
-	(*SidebarPopupClick)(nil),                // 11: agentrepl.v1.SidebarPopupClick
-	(*SidebarPopupInput)(nil),                // 12: agentrepl.v1.SidebarPopupInput
-	(*SidebarPopupDismiss)(nil),              // 13: agentrepl.v1.SidebarPopupDismiss
-	(*SidebarPopupDismissPress)(nil),         // 14: agentrepl.v1.SidebarPopupDismissPress
-	(*SidebarPopupDismissBlur)(nil),          // 15: agentrepl.v1.SidebarPopupDismissBlur
-	(*SidebarPopupDismissKeyPressed)(nil),    // 16: agentrepl.v1.SidebarPopupDismissKeyPressed
-	(*WatchSidebarPopupsRequest)(nil),        // 17: agentrepl.v1.WatchSidebarPopupsRequest
-	(*WatchSidebarPopupsResponse)(nil),       // 18: agentrepl.v1.WatchSidebarPopupsResponse
-	(*WatchSidebarPopupRepliesRequest)(nil),  // 19: agentrepl.v1.WatchSidebarPopupRepliesRequest
-	(*WatchSidebarPopupRepliesResponse)(nil), // 20: agentrepl.v1.WatchSidebarPopupRepliesResponse
-	(*v1.WorkspaceRef)(nil),                  // 21: workspace.v1.WorkspaceRef
-	(*DaemonStreamEnding)(nil),               // 22: agentrepl.v1.DaemonStreamEnding
+	(*SidebarPopupSidebar)(nil),           // 0: agentrepl.v1.SidebarPopupSidebar
+	(*SidebarPopupElementPath)(nil),       // 1: agentrepl.v1.SidebarPopupElementPath
+	(*SidebarPopupToPage)(nil),            // 2: agentrepl.v1.SidebarPopupToPage
+	(*SidebarPopupShow)(nil),              // 3: agentrepl.v1.SidebarPopupShow
+	(*SidebarPopupRowLine)(nil),           // 4: agentrepl.v1.SidebarPopupRowLine
+	(*SidebarPopupHide)(nil),              // 5: agentrepl.v1.SidebarPopupHide
+	(*SidebarPopupDismissKey)(nil),        // 6: agentrepl.v1.SidebarPopupDismissKey
+	(*SidebarPopupToSidebar)(nil),         // 7: agentrepl.v1.SidebarPopupToSidebar
+	(*SidebarPopupPointer)(nil),           // 8: agentrepl.v1.SidebarPopupPointer
+	(*SidebarPopupPointerEntered)(nil),    // 9: agentrepl.v1.SidebarPopupPointerEntered
+	(*SidebarPopupPointerLeft)(nil),       // 10: agentrepl.v1.SidebarPopupPointerLeft
+	(*SidebarPopupClick)(nil),             // 11: agentrepl.v1.SidebarPopupClick
+	(*SidebarPopupInput)(nil),             // 12: agentrepl.v1.SidebarPopupInput
+	(*SidebarPopupDismiss)(nil),           // 13: agentrepl.v1.SidebarPopupDismiss
+	(*SidebarPopupDismissPress)(nil),      // 14: agentrepl.v1.SidebarPopupDismissPress
+	(*SidebarPopupDismissBlur)(nil),       // 15: agentrepl.v1.SidebarPopupDismissBlur
+	(*SidebarPopupDismissKeyPressed)(nil), // 16: agentrepl.v1.SidebarPopupDismissKeyPressed
 }
 var file_agentrepl_v1_sidebar_popup_relay_proto_depIdxs = []int32{
 	3,  // 0: agentrepl.v1.SidebarPopupToPage.show:type_name -> agentrepl.v1.SidebarPopupShow
@@ -1516,16 +1241,11 @@ var file_agentrepl_v1_sidebar_popup_relay_proto_depIdxs = []int32{
 	14, // 13: agentrepl.v1.SidebarPopupDismiss.press:type_name -> agentrepl.v1.SidebarPopupDismissPress
 	15, // 14: agentrepl.v1.SidebarPopupDismiss.blur:type_name -> agentrepl.v1.SidebarPopupDismissBlur
 	16, // 15: agentrepl.v1.SidebarPopupDismiss.dismiss_key:type_name -> agentrepl.v1.SidebarPopupDismissKeyPressed
-	21, // 16: agentrepl.v1.WatchSidebarPopupsRequest.workspace:type_name -> workspace.v1.WorkspaceRef
-	2,  // 17: agentrepl.v1.WatchSidebarPopupsResponse.change:type_name -> agentrepl.v1.SidebarPopupToPage
-	22, // 18: agentrepl.v1.WatchSidebarPopupsResponse.ending:type_name -> agentrepl.v1.DaemonStreamEnding
-	7,  // 19: agentrepl.v1.WatchSidebarPopupRepliesResponse.gesture:type_name -> agentrepl.v1.SidebarPopupToSidebar
-	22, // 20: agentrepl.v1.WatchSidebarPopupRepliesResponse.ending:type_name -> agentrepl.v1.DaemonStreamEnding
-	21, // [21:21] is the sub-list for method output_type
-	21, // [21:21] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	16, // [16:16] is the sub-list for method output_type
+	16, // [16:16] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_sidebar_popup_relay_proto_init() }
@@ -1533,7 +1253,6 @@ func file_agentrepl_v1_sidebar_popup_relay_proto_init() {
 	if File_agentrepl_v1_sidebar_popup_relay_proto != nil {
 		return
 	}
-	file_agentrepl_v1_daemon_stream_ending_proto_init()
 	file_agentrepl_v1_sidebar_popup_relay_proto_msgTypes[2].OneofWrappers = []any{
 		(*SidebarPopupToPage_Show)(nil),
 		(*SidebarPopupToPage_Hide)(nil),
@@ -1554,21 +1273,13 @@ func file_agentrepl_v1_sidebar_popup_relay_proto_init() {
 		(*SidebarPopupDismiss_Blur)(nil),
 		(*SidebarPopupDismiss_DismissKey)(nil),
 	}
-	file_agentrepl_v1_sidebar_popup_relay_proto_msgTypes[18].OneofWrappers = []any{
-		(*WatchSidebarPopupsResponse_Change)(nil),
-		(*WatchSidebarPopupsResponse_Ending)(nil),
-	}
-	file_agentrepl_v1_sidebar_popup_relay_proto_msgTypes[20].OneofWrappers = []any{
-		(*WatchSidebarPopupRepliesResponse_Gesture)(nil),
-		(*WatchSidebarPopupRepliesResponse_Ending)(nil),
-	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_sidebar_popup_relay_proto_rawDesc), len(file_agentrepl_v1_sidebar_popup_relay_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   21,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

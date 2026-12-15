@@ -65,7 +65,8 @@ import "agentrepl/v1/endpoint_watch_feed.proto";
 import "agentrepl/v1/endpoint_watch_login_terminal.proto";
 import "agentrepl/v1/endpoint_watch_chat.proto";
 import "agentrepl/v1/endpoint_watch_workspace_mentions.proto";
-import "agentrepl/v1/sidebar_popup_relay.proto";
+import "agentrepl/v1/endpoint_watch_sidebar_popups.proto";
+import "agentrepl/v1/endpoint_watch_sidebar_popup_replies.proto";
 import "workspace/v1/workspace.proto";
 
 option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
@@ -216,9 +217,9 @@ message PageFrame {
     WatchChatResponse chat = 10;
     // A workspace page's mention targets (WatchWorkspaceMentions).
     WatchWorkspaceMentionsResponse workspace_mentions = 11;
-    // A workspace page's copy of the sidebar's popups (sidebar_popup_relay.proto).
+    // A workspace page's copy of the sidebar's popups (WatchSidebarPopups).
     WatchSidebarPopupsResponse sidebar_popups = 12;
-    // The sidebar's replies from the pages' popup copies (sidebar_popup_relay.proto).
+    // The sidebar's replies from the pages' popup copies (WatchSidebarPopupReplies).
     WatchSidebarPopupRepliesResponse sidebar_popup_replies = 13;
   }
   // Tag 7 is RETIRED: the held section rides the root feed's own frames
@@ -346,9 +347,9 @@ message SubscribePageRequest {
     WatchChatRequest chat = 11;
     // A workspace page's mention targets (WatchWorkspaceMentions).
     WatchWorkspaceMentionsRequest workspace_mentions = 12;
-    // A workspace page's copy of the sidebar's popups (sidebar_popup_relay.proto).
+    // A workspace page's copy of the sidebar's popups (WatchSidebarPopups).
     WatchSidebarPopupsRequest sidebar_popups = 14;
-    // The sidebar's replies from the pages' popup copies (sidebar_popup_relay.proto).
+    // The sidebar's replies from the pages' popup copies (WatchSidebarPopupReplies).
     WatchSidebarPopupRepliesRequest sidebar_popup_replies = 15;
   }
   // Tag 8 is RETIRED: the held section rides the root feed's own

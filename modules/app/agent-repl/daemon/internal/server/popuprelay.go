@@ -102,6 +102,27 @@ func validatePopupChange(change *agentreplv1.SidebarPopupToPage) error {
 	return nil
 }
 
+// WatchSidebarPopups serves a workspace page's popup stream
+// (endpoint_watch_sidebar_popups.proto); a page opens it on its WatchPage.
+func (s *server) WatchSidebarPopups(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.WatchSidebarPopupsRequest],
+	out *connect.ServerStream[agentreplv1.WatchSidebarPopupsResponse],
+) error {
+	return serveThenEnd(s, "WatchSidebarPopups", out, sidebarPopupsEnding(), func() error { return s.watchSidebarPopups(ctx, req.Msg, out) })
+}
+
+// WatchSidebarPopupReplies serves the sidebar's reply stream
+// (endpoint_watch_sidebar_popup_replies.proto); the sidebar opens it on its
+// WatchPage.
+func (s *server) WatchSidebarPopupReplies(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.WatchSidebarPopupRepliesRequest],
+	out *connect.ServerStream[agentreplv1.WatchSidebarPopupRepliesResponse],
+) error {
+	return serveThenEnd(s, "WatchSidebarPopupReplies", out, sidebarPopupRepliesEnding(), func() error { return s.watchSidebarPopupReplies(ctx, req.Msg, out) })
+}
+
 // watchSidebarPopups serves a page's popup subscription: every change the
 // sidebar relays to the page's workspace, until the page lets go.
 func (s *server) watchSidebarPopups(ctx context.Context, msg *agentreplv1.WatchSidebarPopupsRequest, out streamSink[agentreplv1.WatchSidebarPopupsResponse]) error {
@@ -118,10 +139,14 @@ func (s *server) watchSidebarPopups(ctx context.Context, msg *agentreplv1.WatchS
 	})
 }
 
-// watchSidebarPopupReplies serves the sidebar document SIDEBAR's reply
-// subscription: every gesture a page hands back for it.
-func (s *server) watchSidebarPopupReplies(ctx context.Context, sidebar string, out streamSink[agentreplv1.WatchSidebarPopupRepliesResponse]) error {
+// watchSidebarPopupReplies serves the sidebar's reply stream: every gesture a
+// page hands back for the sidebar its request names.
+func (s *server) watchSidebarPopupReplies(ctx context.Context, msg *agentreplv1.WatchSidebarPopupRepliesRequest, out streamSink[agentreplv1.WatchSidebarPopupRepliesResponse]) error {
 	const rpc = "WatchSidebarPopupReplies"
+	sidebar := msg.GetSidebar().GetPage()
+	if sidebar == "" {
+		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%s: sidebar.page is required", rpc))
+	}
 	queue, release := s.deps.PopupRelay.WatchReplies(sidebar)
 	defer release()
 	s.acceptStream(ctx, rpc)

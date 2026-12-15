@@ -7,6 +7,10 @@ import (
 	"connectrpc.com/connect"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
+
+	"agent-repld/internal/dlog"
+	"agent-repld/internal/ids"
+	"agent-repld/internal/popuprelay"
 )
 
 func popupShow(sidebar, key string) *agentreplv1.SidebarPopupToPage {
@@ -124,7 +128,9 @@ func TestReplyToSidebarPopupReachesTheSidebar(t *testing.T) {
 	stream := attachPageStream(t, h, ctx, "sidebar-1")
 	subscribePage(t, ctx, h, &agentreplv1.SubscribePageRequest{
 		Page: "sidebar-1", Subscription: "replies-1",
-		Request: &agentreplv1.SubscribePageRequest_SidebarPopupReplies{SidebarPopupReplies: &agentreplv1.WatchSidebarPopupRepliesRequest{}},
+		Request: &agentreplv1.SubscribePageRequest_SidebarPopupReplies{SidebarPopupReplies: &agentreplv1.WatchSidebarPopupRepliesRequest{
+			Sidebar: &agentreplv1.SidebarPopupSidebar{Page: "sidebar-1"},
+		}},
 	})
 
 	// Act.
@@ -212,5 +218,113 @@ func TestASidebarPopupSubscriptionNamingNoWorkspaceIsRefused(t *testing.T) {
 	// Assert.
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("err = %v, want InvalidArgument", err)
+	}
+}
+
+// TestASidebarPopupRepliesSubscriptionNamingNoSidebarIsRefused pins the reply
+// stream's own validation.
+func TestASidebarPopupRepliesSubscriptionNamingNoSidebarIsRefused(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	attachPageStream(t, h, ctx, "sidebar-1")
+
+	// Act.
+	_, err := h.Client.SubscribePage(ctx, connect.NewRequest(&agentreplv1.SubscribePageRequest{
+		Page: "sidebar-1", Subscription: "replies-1",
+		Request: &agentreplv1.SubscribePageRequest_SidebarPopupReplies{SidebarPopupReplies: &agentreplv1.WatchSidebarPopupRepliesRequest{}},
+	}))
+
+	// Assert.
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("err = %v, want InvalidArgument", err)
+	}
+}
+
+// subscribedRelay is the real hub, signalling each page subscription it takes,
+// so a test relays only once a stream is subscribed.
+type subscribedRelay struct {
+	*popuprelay.Hub
+	subscribed chan struct{}
+}
+
+func (r subscribedRelay) WatchPopups(ws ids.WorkspaceID) (<-chan *agentreplv1.SidebarPopupToPage, func()) {
+	queue, release := r.Hub.WatchPopups(ws)
+	r.subscribed <- struct{}{}
+	return queue, release
+}
+
+func (r subscribedRelay) WatchReplies(sidebar string) (<-chan *agentreplv1.SidebarPopupToSidebar, func()) {
+	queue, release := r.Hub.WatchReplies(sidebar)
+	r.subscribed <- struct{}{}
+	return queue, release
+}
+
+// TestTheDedicatedSidebarPopupsStreamCarriesARelayedChange pins the dedicated
+// rpc the page arm stands for: it serves the same body.
+func TestTheDedicatedSidebarPopupsStreamCarriesARelayedChange(t *testing.T) {
+	// Arrange.
+	relay := subscribedRelay{Hub: popuprelay.New(dlog.NewTestLogger()), subscribed: make(chan struct{}, 1)}
+	h := newHarness(t, func(d *Deps) { d.PopupRelay = relay })
+	ctx, cancel := context.WithTimeout(context.Background(), openBound)
+	defer cancel()
+	stream, err := h.Client.WatchSidebarPopups(ctx, connect.NewRequest(&agentreplv1.WatchSidebarPopupsRequest{Workspace: ref()}))
+	if err != nil {
+		t.Fatalf("WatchSidebarPopups: %v", err)
+	}
+	select {
+	case <-relay.subscribed:
+	case <-ctx.Done():
+		t.Fatalf("the stream never subscribed within %s", openBound)
+	}
+
+	// Act.
+	resp, err := h.Client.RelaySidebarPopup(ctx, connect.NewRequest(&agentreplv1.RelaySidebarPopupRequest{Workspace: ref(), Change: popupShow("sidebar-1", "row:a")}))
+
+	// Assert.
+	if err != nil || resp.Msg.GetSuccess().GetDelivered().GetPages() != 1 {
+		t.Fatalf("RelaySidebarPopup = (%v, %v), want delivered to 1 page", resp, err)
+	}
+	if !stream.Receive() {
+		t.Fatalf("the stream ended before the change: %v", stream.Err())
+	}
+	if got := stream.Msg().GetChange().GetShow().GetKey(); got != "row:a" {
+		t.Fatalf("the stream carried %q, want row:a", got)
+	}
+}
+
+// TestTheDedicatedSidebarPopupRepliesStreamCarriesAGesture pins the dedicated
+// rpc the sidebar's arm stands for: it serves the same body, keyed by the
+// sidebar its request names.
+func TestTheDedicatedSidebarPopupRepliesStreamCarriesAGesture(t *testing.T) {
+	// Arrange.
+	relay := subscribedRelay{Hub: popuprelay.New(dlog.NewTestLogger()), subscribed: make(chan struct{}, 1)}
+	h := newHarness(t, func(d *Deps) { d.PopupRelay = relay })
+	ctx, cancel := context.WithTimeout(context.Background(), openBound)
+	defer cancel()
+	sidebar := &agentreplv1.SidebarPopupSidebar{Page: "sidebar-1"}
+	stream, err := h.Client.WatchSidebarPopupReplies(ctx, connect.NewRequest(&agentreplv1.WatchSidebarPopupRepliesRequest{Sidebar: sidebar}))
+	if err != nil {
+		t.Fatalf("WatchSidebarPopupReplies: %v", err)
+	}
+	select {
+	case <-relay.subscribed:
+	case <-ctx.Done():
+		t.Fatalf("the stream never subscribed within %s", openBound)
+	}
+
+	// Act.
+	resp, err := h.Client.ReplyToSidebarPopup(ctx, connect.NewRequest(&agentreplv1.ReplyToSidebarPopupRequest{Sidebar: sidebar, Gesture: popupPointerEntered("row:a")}))
+
+	// Assert.
+	if err != nil || resp.Msg.GetSuccess().GetDelivered() == nil {
+		t.Fatalf("ReplyToSidebarPopup = (%v, %v), want delivered", resp, err)
+	}
+	if !stream.Receive() {
+		t.Fatalf("the stream ended before the gesture: %v", stream.Err())
+	}
+	if got := stream.Msg().GetGesture().GetPointer().GetKey(); got != "row:a" {
+		t.Fatalf("the stream carried %q, want row:a", got)
 	}
 }

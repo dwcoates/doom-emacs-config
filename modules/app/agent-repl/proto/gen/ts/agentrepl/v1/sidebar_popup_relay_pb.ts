@@ -33,9 +33,6 @@
 
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
-import type { DaemonStreamEnding } from "./daemon_stream_ending_pb";
-import { file_agentrepl_v1_daemon_stream_ending } from "./daemon_stream_ending_pb";
-import type { WorkspaceRef } from "../../workspace/v1/workspace_pb";
 import { file_workspace_v1_workspace } from "../../workspace/v1/workspace_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -43,19 +40,20 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/sidebar_popup_relay.proto.
  */
 export const file_agentrepl_v1_sidebar_popup_relay: GenFile = /*@__PURE__*/
-  fileDesc("CiZhZ2VudHJlcGwvdjEvc2lkZWJhcl9wb3B1cF9yZWxheS5wcm90bxIMYWdlbnRyZXBsLnYxIiMKE1NpZGViYXJQb3B1cFNpZGViYXISDAoEcGFnZRgBIAEoCSIqChdTaWRlYmFyUG9wdXBFbGVtZW50UGF0aBIPCgdpbmRpY2VzGAEgAygNIrsBChJTaWRlYmFyUG9wdXBUb1BhZ2USLgoEc2hvdxgBIAEoCzIeLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBTaG93SAASLgoEaGlkZRgCIAEoCzIeLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBIaWRlSAASOwoLZGlzbWlzc19rZXkYAyABKAsyJC5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwRGlzbWlzc0tleUgAQggKBmNoYW5nZSKqAQoQU2lkZWJhclBvcHVwU2hvdxIyCgdzaWRlYmFyGAEgASgLMiEuYWdlbnRyZXBsLnYxLlNpZGViYXJQb3B1cFNpZGViYXISCwoDa2V5GAIgASgJEhAKCHJldmlzaW9uGAMgASgNEg4KBm1hcmt1cBgEIAEoCRIzCghyb3dfbGluZRgFIAEoCzIhLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBSb3dMaW5lIjIKE1NpZGViYXJQb3B1cFJvd0xpbmUSCwoDdG9wGAEgASgBEg4KBmJvdHRvbRgCIAEoASIfChBTaWRlYmFyUG9wdXBIaWRlEgsKA2tleRgBIAEoCSIYChZTaWRlYmFyUG9wdXBEaXNtaXNzS2V5IvIBChVTaWRlYmFyUG9wdXBUb1NpZGViYXISNAoHcG9pbnRlchgBIAEoCzIhLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBQb2ludGVySAASMAoFY2xpY2sYAiABKAsyHy5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwQ2xpY2tIABIwCgVpbnB1dBgDIAEoCzIfLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBJbnB1dEgAEjQKB2Rpc21pc3MYBCABKAsyIS5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwRGlzbWlzc0gAQgkKB2dlc3R1cmUiogEKE1NpZGViYXJQb3B1cFBvaW50ZXISCwoDa2V5GAEgASgJEjsKB2VudGVyZWQYAiABKAsyKC5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwUG9pbnRlckVudGVyZWRIABI1CgRsZWZ0GAMgASgLMiUuYWdlbnRyZXBsLnYxLlNpZGViYXJQb3B1cFBvaW50ZXJMZWZ0SABCCgoIY3Jvc3NpbmciHAoaU2lkZWJhclBvcHVwUG9pbnRlckVudGVyZWQiGQoXU2lkZWJhclBvcHVwUG9pbnRlckxlZnQiagoRU2lkZWJhclBvcHVwQ2xpY2sSCwoDa2V5GAEgASgJEhAKCHJldmlzaW9uGAIgASgNEjYKB2VsZW1lbnQYAyABKAsyJS5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwRWxlbWVudFBhdGgieQoRU2lkZWJhclBvcHVwSW5wdXQSCwoDa2V5GAEgASgJEhAKCHJldmlzaW9uGAIgASgNEjYKB2VsZW1lbnQYAyABKAsyJS5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwRWxlbWVudFBhdGgSDQoFdmFsdWUYBCABKAki3wEKE1NpZGViYXJQb3B1cERpc21pc3MSCwoDa2V5GAEgASgJEjcKBXByZXNzGAIgASgLMiYuYWdlbnRyZXBsLnYxLlNpZGViYXJQb3B1cERpc21pc3NQcmVzc0gAEjUKBGJsdXIYAyABKAsyJS5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwRGlzbWlzc0JsdXJIABJCCgtkaXNtaXNzX2tleRgEIAEoCzIrLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBEaXNtaXNzS2V5UHJlc3NlZEgAQgcKBWNhdXNlIhoKGFNpZGViYXJQb3B1cERpc21pc3NQcmVzcyIZChdTaWRlYmFyUG9wdXBEaXNtaXNzQmx1ciIfCh1TaWRlYmFyUG9wdXBEaXNtaXNzS2V5UHJlc3NlZCJKChlXYXRjaFNpZGViYXJQb3B1cHNSZXF1ZXN0Ei0KCXdvcmtzcGFjZRgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYijQEKGldhdGNoU2lkZWJhclBvcHVwc1Jlc3BvbnNlEjIKBmNoYW5nZRgBIAEoCzIgLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBUb1BhZ2VIABIyCgZlbmRpbmcYAiABKAsyIC5hZ2VudHJlcGwudjEuRGFlbW9uU3RyZWFtRW5kaW5nSABCBwoFZnJhbWUiIQofV2F0Y2hTaWRlYmFyUG9wdXBSZXBsaWVzUmVxdWVzdCKXAQogV2F0Y2hTaWRlYmFyUG9wdXBSZXBsaWVzUmVzcG9uc2USNgoHZ2VzdHVyZRgBIAEoCzIjLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBUb1NpZGViYXJIABIyCgZlbmRpbmcYAiABKAsyIC5hZ2VudHJlcGwudjEuRGFlbW9uU3RyZWFtRW5kaW5nSABCBwoFZnJhbWVCKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z", [file_agentrepl_v1_daemon_stream_ending, file_workspace_v1_workspace]);
+  fileDesc("CiZhZ2VudHJlcGwvdjEvc2lkZWJhcl9wb3B1cF9yZWxheS5wcm90bxIMYWdlbnRyZXBsLnYxIiMKE1NpZGViYXJQb3B1cFNpZGViYXISDAoEcGFnZRgBIAEoCSIqChdTaWRlYmFyUG9wdXBFbGVtZW50UGF0aBIPCgdpbmRpY2VzGAEgAygNIrsBChJTaWRlYmFyUG9wdXBUb1BhZ2USLgoEc2hvdxgBIAEoCzIeLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBTaG93SAASLgoEaGlkZRgCIAEoCzIeLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBIaWRlSAASOwoLZGlzbWlzc19rZXkYAyABKAsyJC5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwRGlzbWlzc0tleUgAQggKBmNoYW5nZSKqAQoQU2lkZWJhclBvcHVwU2hvdxIyCgdzaWRlYmFyGAEgASgLMiEuYWdlbnRyZXBsLnYxLlNpZGViYXJQb3B1cFNpZGViYXISCwoDa2V5GAIgASgJEhAKCHJldmlzaW9uGAMgASgNEg4KBm1hcmt1cBgEIAEoCRIzCghyb3dfbGluZRgFIAEoCzIhLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBSb3dMaW5lIjIKE1NpZGViYXJQb3B1cFJvd0xpbmUSCwoDdG9wGAEgASgBEg4KBmJvdHRvbRgCIAEoASIfChBTaWRlYmFyUG9wdXBIaWRlEgsKA2tleRgBIAEoCSIYChZTaWRlYmFyUG9wdXBEaXNtaXNzS2V5IvIBChVTaWRlYmFyUG9wdXBUb1NpZGViYXISNAoHcG9pbnRlchgBIAEoCzIhLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBQb2ludGVySAASMAoFY2xpY2sYAiABKAsyHy5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwQ2xpY2tIABIwCgVpbnB1dBgDIAEoCzIfLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBJbnB1dEgAEjQKB2Rpc21pc3MYBCABKAsyIS5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwRGlzbWlzc0gAQgkKB2dlc3R1cmUiogEKE1NpZGViYXJQb3B1cFBvaW50ZXISCwoDa2V5GAEgASgJEjsKB2VudGVyZWQYAiABKAsyKC5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwUG9pbnRlckVudGVyZWRIABI1CgRsZWZ0GAMgASgLMiUuYWdlbnRyZXBsLnYxLlNpZGViYXJQb3B1cFBvaW50ZXJMZWZ0SABCCgoIY3Jvc3NpbmciHAoaU2lkZWJhclBvcHVwUG9pbnRlckVudGVyZWQiGQoXU2lkZWJhclBvcHVwUG9pbnRlckxlZnQiagoRU2lkZWJhclBvcHVwQ2xpY2sSCwoDa2V5GAEgASgJEhAKCHJldmlzaW9uGAIgASgNEjYKB2VsZW1lbnQYAyABKAsyJS5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwRWxlbWVudFBhdGgieQoRU2lkZWJhclBvcHVwSW5wdXQSCwoDa2V5GAEgASgJEhAKCHJldmlzaW9uGAIgASgNEjYKB2VsZW1lbnQYAyABKAsyJS5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwRWxlbWVudFBhdGgSDQoFdmFsdWUYBCABKAki3wEKE1NpZGViYXJQb3B1cERpc21pc3MSCwoDa2V5GAEgASgJEjcKBXByZXNzGAIgASgLMiYuYWdlbnRyZXBsLnYxLlNpZGViYXJQb3B1cERpc21pc3NQcmVzc0gAEjUKBGJsdXIYAyABKAsyJS5hZ2VudHJlcGwudjEuU2lkZWJhclBvcHVwRGlzbWlzc0JsdXJIABJCCgtkaXNtaXNzX2tleRgEIAEoCzIrLmFnZW50cmVwbC52MS5TaWRlYmFyUG9wdXBEaXNtaXNzS2V5UHJlc3NlZEgAQgcKBWNhdXNlIhoKGFNpZGViYXJQb3B1cERpc21pc3NQcmVzcyIZChdTaWRlYmFyUG9wdXBEaXNtaXNzQmx1ciIfCh1TaWRlYmFyUG9wdXBEaXNtaXNzS2V5UHJlc3NlZEIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_workspace_v1_workspace]);
 
 /**
- * The sidebar document a page's replies go back to: the page id of the
- * sidebar's own WatchPage stream. Minted by the sidebar, carried in every
- * `show`, and echoed back unchanged in every reply, so a reply reaches the one
- * sidebar that drew the copy (two editors on one daemon never cross).
+ * The sidebar document a page's replies go back to. Minted by the sidebar
+ * (its own WatchPageRequest.page), named by its reply stream
+ * (WatchSidebarPopupRepliesRequest.sidebar), carried in every `show`, and
+ * echoed back unchanged in every reply, so a reply reaches the one sidebar
+ * that drew the copy (two editors on one daemon never cross).
  *
  * @generated from message agentrepl.v1.SidebarPopupSidebar
  */
 export type SidebarPopupSidebar = Message<"agentrepl.v1.SidebarPopupSidebar"> & {
   /**
-   * The sidebar document's WatchPageRequest.page.
+   * The sidebar document's page id.
    *
    * @generated from field: string page = 1;
    */
@@ -544,116 +542,4 @@ export type SidebarPopupDismissKeyPressed = Message<"agentrepl.v1.SidebarPopupDi
  */
 export const SidebarPopupDismissKeyPressedSchema: GenMessage<SidebarPopupDismissKeyPressed> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_sidebar_popup_relay, 16);
-
-/**
- * A workspace page's subscription to the popups the sidebar shows over it.
- *
- * @generated from message agentrepl.v1.WatchSidebarPopupsRequest
- */
-export type WatchSidebarPopupsRequest = Message<"agentrepl.v1.WatchSidebarPopupsRequest"> & {
-  /**
-   * The workspace whose page this is: the relay pushes to every page stream
-   * subscribed for the workspace RelaySidebarPopup names.
-   *
-   * @generated from field: workspace.v1.WorkspaceRef workspace = 1;
-   */
-  workspace?: WorkspaceRef | undefined;
-};
-
-/**
- * Describes the message agentrepl.v1.WatchSidebarPopupsRequest.
- * Use `create(WatchSidebarPopupsRequestSchema)` to create a new message.
- */
-export const WatchSidebarPopupsRequestSchema: GenMessage<WatchSidebarPopupsRequest> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_sidebar_popup_relay, 17);
-
-/**
- * One push of a page's popup subscription.
- *
- * @generated from message agentrepl.v1.WatchSidebarPopupsResponse
- */
-export type WatchSidebarPopupsResponse = Message<"agentrepl.v1.WatchSidebarPopupsResponse"> & {
-  /**
-   * The push. The set arm IS the push.
-   *
-   * @generated from oneof agentrepl.v1.WatchSidebarPopupsResponse.frame
-   */
-  frame: {
-    /**
-     * A change the sidebar made.
-     *
-     * @generated from field: agentrepl.v1.SidebarPopupToPage change = 1;
-     */
-    value: SidebarPopupToPage;
-    case: "change";
-  } | {
-    /**
-     * The daemon is exiting; the page reopens on its successor.
-     *
-     * @generated from field: agentrepl.v1.DaemonStreamEnding ending = 2;
-     */
-    value: DaemonStreamEnding;
-    case: "ending";
-  } | { case: undefined; value?: undefined };
-};
-
-/**
- * Describes the message agentrepl.v1.WatchSidebarPopupsResponse.
- * Use `create(WatchSidebarPopupsResponseSchema)` to create a new message.
- */
-export const WatchSidebarPopupsResponseSchema: GenMessage<WatchSidebarPopupsResponse> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_sidebar_popup_relay, 18);
-
-/**
- * The sidebar's subscription to what readers do on the pages' copies of its
- * popups: every reply whose SidebarPopupSidebar names the sidebar's own page.
- *
- * @generated from message agentrepl.v1.WatchSidebarPopupRepliesRequest
- */
-export type WatchSidebarPopupRepliesRequest = Message<"agentrepl.v1.WatchSidebarPopupRepliesRequest"> & {
-};
-
-/**
- * Describes the message agentrepl.v1.WatchSidebarPopupRepliesRequest.
- * Use `create(WatchSidebarPopupRepliesRequestSchema)` to create a new message.
- */
-export const WatchSidebarPopupRepliesRequestSchema: GenMessage<WatchSidebarPopupRepliesRequest> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_sidebar_popup_relay, 19);
-
-/**
- * One push of the sidebar's reply subscription.
- *
- * @generated from message agentrepl.v1.WatchSidebarPopupRepliesResponse
- */
-export type WatchSidebarPopupRepliesResponse = Message<"agentrepl.v1.WatchSidebarPopupRepliesResponse"> & {
-  /**
-   * The push. The set arm IS the push.
-   *
-   * @generated from oneof agentrepl.v1.WatchSidebarPopupRepliesResponse.frame
-   */
-  frame: {
-    /**
-     * A gesture on a page's copy.
-     *
-     * @generated from field: agentrepl.v1.SidebarPopupToSidebar gesture = 1;
-     */
-    value: SidebarPopupToSidebar;
-    case: "gesture";
-  } | {
-    /**
-     * The daemon is exiting; the sidebar reopens on its successor.
-     *
-     * @generated from field: agentrepl.v1.DaemonStreamEnding ending = 2;
-     */
-    value: DaemonStreamEnding;
-    case: "ending";
-  } | { case: undefined; value?: undefined };
-};
-
-/**
- * Describes the message agentrepl.v1.WatchSidebarPopupRepliesResponse.
- * Use `create(WatchSidebarPopupRepliesResponseSchema)` to create a new message.
- */
-export const WatchSidebarPopupRepliesResponseSchema: GenMessage<WatchSidebarPopupRepliesResponse> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_sidebar_popup_relay, 20);
 

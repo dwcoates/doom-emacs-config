@@ -31,19 +31,19 @@ syntax = "proto3";
 
 package agentrepl.v1;
 
-import "agentrepl/v1/daemon_stream_ending.proto";
 import "workspace/v1/workspace.proto";
 
 option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
 
 // ---- Addressing: which sidebar, which popup, which element ----
 
-// The sidebar document a page's replies go back to: the page id of the
-// sidebar's own WatchPage stream. Minted by the sidebar, carried in every
-// `show`, and echoed back unchanged in every reply, so a reply reaches the one
-// sidebar that drew the copy (two editors on one daemon never cross).
+// The sidebar document a page's replies go back to. Minted by the sidebar
+// (its own WatchPageRequest.page), named by its reply stream
+// (WatchSidebarPopupRepliesRequest.sidebar), carried in every `show`, and
+// echoed back unchanged in every reply, so a reply reaches the one sidebar
+// that drew the copy (two editors on one daemon never cross).
 message SidebarPopupSidebar {
-  // The sidebar document's WatchPageRequest.page.
+  // The sidebar document's page id.
   string page = 1;
 }
 
@@ -188,38 +188,3 @@ message SidebarPopupDismissBlur {}
 
 // A dismiss key (Enter or Escape) pressed in the page.
 message SidebarPopupDismissKeyPressed {}
-
-// ---- The two page-stream subscriptions ----
-
-// A workspace page's subscription to the popups the sidebar shows over it.
-message WatchSidebarPopupsRequest {
-  // The workspace whose page this is: the relay pushes to every page stream
-  // subscribed for the workspace RelaySidebarPopup names.
-  workspace.v1.WorkspaceRef workspace = 1;
-}
-
-// One push of a page's popup subscription.
-message WatchSidebarPopupsResponse {
-  // The push. The set arm IS the push.
-  oneof frame {
-    // A change the sidebar made.
-    SidebarPopupToPage change = 1;
-    // The daemon is exiting; the page reopens on its successor.
-    DaemonStreamEnding ending = 2;
-  }
-}
-
-// The sidebar's subscription to what readers do on the pages' copies of its
-// popups: every reply whose SidebarPopupSidebar names the sidebar's own page.
-message WatchSidebarPopupRepliesRequest {}
-
-// One push of the sidebar's reply subscription.
-message WatchSidebarPopupRepliesResponse {
-  // The push. The set arm IS the push.
-  oneof frame {
-    // A gesture on a page's copy.
-    SidebarPopupToSidebar gesture = 1;
-    // The daemon is exiting; the sidebar reopens on its successor.
-    DaemonStreamEnding ending = 2;
-  }
-}

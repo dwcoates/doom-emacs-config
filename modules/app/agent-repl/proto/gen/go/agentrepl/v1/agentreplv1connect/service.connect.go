@@ -409,6 +409,12 @@ const (
 	// AgentReplReplyToSidebarPopupProcedure is the fully-qualified name of the AgentRepl's
 	// ReplyToSidebarPopup RPC.
 	AgentReplReplyToSidebarPopupProcedure = "/agentrepl.v1.AgentRepl/ReplyToSidebarPopup"
+	// AgentReplWatchSidebarPopupsProcedure is the fully-qualified name of the AgentRepl's
+	// WatchSidebarPopups RPC.
+	AgentReplWatchSidebarPopupsProcedure = "/agentrepl.v1.AgentRepl/WatchSidebarPopups"
+	// AgentReplWatchSidebarPopupRepliesProcedure is the fully-qualified name of the AgentRepl's
+	// WatchSidebarPopupReplies RPC.
+	AgentReplWatchSidebarPopupRepliesProcedure = "/agentrepl.v1.AgentRepl/WatchSidebarPopupReplies"
 	// AgentReplAdoptWebWorkspaceProcedure is the fully-qualified name of the AgentRepl's
 	// AdoptWebWorkspace RPC.
 	AgentReplAdoptWebWorkspaceProcedure = "/agentrepl.v1.AgentRepl/AdoptWebWorkspace"
@@ -688,6 +694,8 @@ var (
 	agentReplLoadPageInEditorMethodDescriptor                   = agentReplServiceDescriptor.Methods().ByName("LoadPageInEditor")
 	agentReplRelaySidebarPopupMethodDescriptor                  = agentReplServiceDescriptor.Methods().ByName("RelaySidebarPopup")
 	agentReplReplyToSidebarPopupMethodDescriptor                = agentReplServiceDescriptor.Methods().ByName("ReplyToSidebarPopup")
+	agentReplWatchSidebarPopupsMethodDescriptor                 = agentReplServiceDescriptor.Methods().ByName("WatchSidebarPopups")
+	agentReplWatchSidebarPopupRepliesMethodDescriptor           = agentReplServiceDescriptor.Methods().ByName("WatchSidebarPopupReplies")
 	agentReplAdoptWebWorkspaceMethodDescriptor                  = agentReplServiceDescriptor.Methods().ByName("AdoptWebWorkspace")
 	agentReplWatchPageMethodDescriptor                          = agentReplServiceDescriptor.Methods().ByName("WatchPage")
 	agentReplSubscribePageMethodDescriptor                      = agentReplServiceDescriptor.Methods().ByName("SubscribePage")
@@ -1194,6 +1202,12 @@ type AgentReplClient interface {
 	// What the reader did on a page's copy of a sidebar popup, pushed back to
 	// the sidebar that drew it. See endpoint_reply_to_sidebar_popup.proto.
 	ReplyToSidebarPopup(context.Context, *connect.Request[v1.ReplyToSidebarPopupRequest]) (*connect.Response[v1.ReplyToSidebarPopupResponse], error)
+	// A workspace page's stream of the sidebar's popups. See
+	// endpoint_watch_sidebar_popups.proto.
+	WatchSidebarPopups(context.Context, *connect.Request[v1.WatchSidebarPopupsRequest]) (*connect.ServerStreamForClient[v1.WatchSidebarPopupsResponse], error)
+	// The sidebar's stream of the gestures on the pages' popup copies. See
+	// endpoint_watch_sidebar_popup_replies.proto.
+	WatchSidebarPopupReplies(context.Context, *connect.Request[v1.WatchSidebarPopupRepliesRequest]) (*connect.ServerStreamForClient[v1.WatchSidebarPopupRepliesResponse], error)
 	// The webview's half of the handover rendezvous, called on the NEW
 	// daemon. See endpoint_adopt_web_workspace.proto.
 	AdoptWebWorkspace(context.Context, *connect.Request[v1.AdoptWebWorkspaceRequest]) (*connect.Response[v1.AdoptWebWorkspaceResponse], error)
@@ -2198,6 +2212,18 @@ func NewAgentReplClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(agentReplReplyToSidebarPopupMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
+		watchSidebarPopups: connect.NewClient[v1.WatchSidebarPopupsRequest, v1.WatchSidebarPopupsResponse](
+			httpClient,
+			baseURL+AgentReplWatchSidebarPopupsProcedure,
+			connect.WithSchema(agentReplWatchSidebarPopupsMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
+		watchSidebarPopupReplies: connect.NewClient[v1.WatchSidebarPopupRepliesRequest, v1.WatchSidebarPopupRepliesResponse](
+			httpClient,
+			baseURL+AgentReplWatchSidebarPopupRepliesProcedure,
+			connect.WithSchema(agentReplWatchSidebarPopupRepliesMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
 		adoptWebWorkspace: connect.NewClient[v1.AdoptWebWorkspaceRequest, v1.AdoptWebWorkspaceResponse](
 			httpClient,
 			baseURL+AgentReplAdoptWebWorkspaceProcedure,
@@ -2646,6 +2672,8 @@ type agentReplClient struct {
 	loadPageInEditor                   *connect.Client[v1.LoadPageInEditorRequest, v1.LoadPageInEditorResponse]
 	relaySidebarPopup                  *connect.Client[v1.RelaySidebarPopupRequest, v1.RelaySidebarPopupResponse]
 	replyToSidebarPopup                *connect.Client[v1.ReplyToSidebarPopupRequest, v1.ReplyToSidebarPopupResponse]
+	watchSidebarPopups                 *connect.Client[v1.WatchSidebarPopupsRequest, v1.WatchSidebarPopupsResponse]
+	watchSidebarPopupReplies           *connect.Client[v1.WatchSidebarPopupRepliesRequest, v1.WatchSidebarPopupRepliesResponse]
 	adoptWebWorkspace                  *connect.Client[v1.AdoptWebWorkspaceRequest, v1.AdoptWebWorkspaceResponse]
 	watchPage                          *connect.Client[v1.WatchPageRequest, v1.WatchPageResponse]
 	subscribePage                      *connect.Client[v1.SubscribePageRequest, v1.SubscribePageResponse]
@@ -3372,6 +3400,16 @@ func (c *agentReplClient) ReplyToSidebarPopup(ctx context.Context, req *connect.
 	return c.replyToSidebarPopup.CallUnary(ctx, req)
 }
 
+// WatchSidebarPopups calls agentrepl.v1.AgentRepl.WatchSidebarPopups.
+func (c *agentReplClient) WatchSidebarPopups(ctx context.Context, req *connect.Request[v1.WatchSidebarPopupsRequest]) (*connect.ServerStreamForClient[v1.WatchSidebarPopupsResponse], error) {
+	return c.watchSidebarPopups.CallServerStream(ctx, req)
+}
+
+// WatchSidebarPopupReplies calls agentrepl.v1.AgentRepl.WatchSidebarPopupReplies.
+func (c *agentReplClient) WatchSidebarPopupReplies(ctx context.Context, req *connect.Request[v1.WatchSidebarPopupRepliesRequest]) (*connect.ServerStreamForClient[v1.WatchSidebarPopupRepliesResponse], error) {
+	return c.watchSidebarPopupReplies.CallServerStream(ctx, req)
+}
+
 // AdoptWebWorkspace calls agentrepl.v1.AgentRepl.AdoptWebWorkspace.
 func (c *agentReplClient) AdoptWebWorkspace(ctx context.Context, req *connect.Request[v1.AdoptWebWorkspaceRequest]) (*connect.Response[v1.AdoptWebWorkspaceResponse], error) {
 	return c.adoptWebWorkspace.CallUnary(ctx, req)
@@ -4073,6 +4111,12 @@ type AgentReplHandler interface {
 	// What the reader did on a page's copy of a sidebar popup, pushed back to
 	// the sidebar that drew it. See endpoint_reply_to_sidebar_popup.proto.
 	ReplyToSidebarPopup(context.Context, *connect.Request[v1.ReplyToSidebarPopupRequest]) (*connect.Response[v1.ReplyToSidebarPopupResponse], error)
+	// A workspace page's stream of the sidebar's popups. See
+	// endpoint_watch_sidebar_popups.proto.
+	WatchSidebarPopups(context.Context, *connect.Request[v1.WatchSidebarPopupsRequest], *connect.ServerStream[v1.WatchSidebarPopupsResponse]) error
+	// The sidebar's stream of the gestures on the pages' popup copies. See
+	// endpoint_watch_sidebar_popup_replies.proto.
+	WatchSidebarPopupReplies(context.Context, *connect.Request[v1.WatchSidebarPopupRepliesRequest], *connect.ServerStream[v1.WatchSidebarPopupRepliesResponse]) error
 	// The webview's half of the handover rendezvous, called on the NEW
 	// daemon. See endpoint_adopt_web_workspace.proto.
 	AdoptWebWorkspace(context.Context, *connect.Request[v1.AdoptWebWorkspaceRequest]) (*connect.Response[v1.AdoptWebWorkspaceResponse], error)
@@ -5073,6 +5117,18 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(agentReplReplyToSidebarPopupMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentReplWatchSidebarPopupsHandler := connect.NewServerStreamHandler(
+		AgentReplWatchSidebarPopupsProcedure,
+		svc.WatchSidebarPopups,
+		connect.WithSchema(agentReplWatchSidebarPopupsMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentReplWatchSidebarPopupRepliesHandler := connect.NewServerStreamHandler(
+		AgentReplWatchSidebarPopupRepliesProcedure,
+		svc.WatchSidebarPopupReplies,
+		connect.WithSchema(agentReplWatchSidebarPopupRepliesMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
 	agentReplAdoptWebWorkspaceHandler := connect.NewUnaryHandler(
 		AgentReplAdoptWebWorkspaceProcedure,
 		svc.AdoptWebWorkspace,
@@ -5653,6 +5709,10 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 			agentReplRelaySidebarPopupHandler.ServeHTTP(w, r)
 		case AgentReplReplyToSidebarPopupProcedure:
 			agentReplReplyToSidebarPopupHandler.ServeHTTP(w, r)
+		case AgentReplWatchSidebarPopupsProcedure:
+			agentReplWatchSidebarPopupsHandler.ServeHTTP(w, r)
+		case AgentReplWatchSidebarPopupRepliesProcedure:
+			agentReplWatchSidebarPopupRepliesHandler.ServeHTTP(w, r)
 		case AgentReplAdoptWebWorkspaceProcedure:
 			agentReplAdoptWebWorkspaceHandler.ServeHTTP(w, r)
 		case AgentReplWatchPageProcedure:
@@ -6298,6 +6358,14 @@ func (UnimplementedAgentReplHandler) RelaySidebarPopup(context.Context, *connect
 
 func (UnimplementedAgentReplHandler) ReplyToSidebarPopup(context.Context, *connect.Request[v1.ReplyToSidebarPopupRequest]) (*connect.Response[v1.ReplyToSidebarPopupResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.ReplyToSidebarPopup is not implemented"))
+}
+
+func (UnimplementedAgentReplHandler) WatchSidebarPopups(context.Context, *connect.Request[v1.WatchSidebarPopupsRequest], *connect.ServerStream[v1.WatchSidebarPopupsResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.WatchSidebarPopups is not implemented"))
+}
+
+func (UnimplementedAgentReplHandler) WatchSidebarPopupReplies(context.Context, *connect.Request[v1.WatchSidebarPopupRepliesRequest], *connect.ServerStream[v1.WatchSidebarPopupRepliesResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.WatchSidebarPopupReplies is not implemented"))
 }
 
 func (UnimplementedAgentReplHandler) AdoptWebWorkspace(context.Context, *connect.Request[v1.AdoptWebWorkspaceRequest]) (*connect.Response[v1.AdoptWebWorkspaceResponse], error) {

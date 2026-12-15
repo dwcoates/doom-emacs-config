@@ -920,10 +920,8 @@ func (s *server) pageWatchFor(
 			wrap: func(m *agentreplv1.WatchSidebarPopupRepliesResponse) *agentreplv1.PageFrame {
 				return &agentreplv1.PageFrame{Payload: &agentreplv1.PageFrame_SidebarPopupReplies{SidebarPopupReplies: m}}
 			}}
-		// The sidebar's replies are addressed to its own page id, which the
-		// sidebar names in every show it relays.
 		return pageWatch{Name: "WatchSidebarPopupReplies", Run: func(ctx context.Context) error {
-			return serveThenEnd(s, "WatchSidebarPopupReplies", sink, sidebarPopupRepliesEnding(), func() error { return s.watchSidebarPopupReplies(ctx, page.id, sink) })
+			return serveThenEnd(s, "WatchSidebarPopupReplies", sink, sidebarPopupRepliesEnding(), func() error { return s.watchSidebarPopupReplies(ctx, watch.SidebarPopupReplies, sink) })
 		}}, true
 	default:
 		return pageWatch{}, false

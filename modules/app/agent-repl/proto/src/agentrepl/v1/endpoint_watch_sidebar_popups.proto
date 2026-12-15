@@ -1,0 +1,31 @@
+// endpoint_watch_sidebar_popups.proto — WatchSidebarPopups: a workspace
+// page's stream of the sidebar's popups to draw over its feed. WEB section.
+// Why the relay exists is sidebar_popup_relay.proto's account. A page opens it
+// as its WatchPage `sidebar_popups` subscription.
+
+syntax = "proto3";
+
+package agentrepl.v1;
+
+import "agentrepl/v1/daemon_stream_ending.proto";
+import "agentrepl/v1/sidebar_popup_relay.proto";
+import "workspace/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
+
+message WatchSidebarPopupsRequest {
+  // The workspace whose page this is: every change RelaySidebarPopup names
+  // the workspace for reaches every stream subscribed for it. Required.
+  workspace.v1.WorkspaceRef workspace = 1;
+}
+
+// One push of a page's popup stream.
+message WatchSidebarPopupsResponse {
+  // The push. The set arm IS the push.
+  oneof frame {
+    // A change the sidebar made.
+    SidebarPopupToPage change = 1;
+    // The daemon is exiting; the page reopens on its successor.
+    DaemonStreamEnding ending = 2;
+  }
+}
