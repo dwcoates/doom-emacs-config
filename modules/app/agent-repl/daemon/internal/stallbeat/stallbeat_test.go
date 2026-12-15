@@ -8,16 +8,19 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/ids"
 	"agent-repld/internal/resourcesclient"
 )
 
 // base is a moment on phase 0 of the cycle.
 var base = time.Unix(1_800_000_000, 0)
 
-// The webhost's two documents, each its own web content process.
-const (
-	host    = "host"
-	sidebar = "sidebar"
+// Emacs's two own web views and a workspace page's view, each its own web
+// content process.
+var (
+	host    = Document{Kind: KindWebhost, Name: "host"}
+	sidebar = Document{Kind: KindWebhost, Name: "sidebar"}
+	page    = Document{Kind: KindPage, Name: "ws-a"}
 )
 
 // onBeat answers N moments one Period apart from START, each shifted by OFF.
@@ -37,15 +40,23 @@ type fakeFootprint struct {
 
 func (f fakeFootprint) Latest() (resourcesclient.WebReading, bool) { return f.reading, f.read }
 
-func newDetector(t *testing.T) (*Detector, *dlog.TestLogger) {
-	t.Helper()
-	return newDetectorWith(t, fakeFootprint{})
+// fakeProcesses names each page view's process.
+type fakeProcesses map[ids.WorkspaceID]int
+
+func (f fakeProcesses) ProcessOf(ws ids.WorkspaceID) (int, bool) {
+	pid, ok := f[ws]
+	return pid, ok
 }
 
-func newDetectorWith(t *testing.T, footprint Footprint) (*Detector, *dlog.TestLogger) {
+func newDetector(t *testing.T) (*Detector, *dlog.TestLogger) {
+	t.Helper()
+	return newDetectorWith(t, fakeFootprint{}, fakeProcesses{})
+}
+
+func newDetectorWith(t *testing.T, footprint Footprint, processes Processes) (*Detector, *dlog.TestLogger) {
 	t.Helper()
 	log := dlog.NewTestLogger()
-	d, err := New(Deps{Log: log, Footprint: footprint})
+	d, err := New(Deps{Log: log, Footprint: footprint, Processes: processes})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -54,7 +65,7 @@ func newDetectorWith(t *testing.T, footprint Footprint) (*Detector, *dlog.TestLo
 
 // raiseBeat observes Beat stalls of DOCUMENT on one phase, the last at
 // lastBeat, and answers the error they raised.
-func raiseBeat(t *testing.T, d *Detector, log *dlog.TestLogger, document string) dlog.Record {
+func raiseBeat(t *testing.T, d *Detector, log *dlog.TestLogger, document Document) dlog.Record {
 	t.Helper()
 	for _, at := range onBeat(base, Beat, 0) {
 		d.Observe(document, at, 300)
@@ -68,20 +79,6 @@ func raiseBeat(t *testing.T, d *Detector, log *dlog.TestLogger, document string)
 
 // lastBeat is the moment raiseBeat's error is raised at.
 var lastBeat = base.Add(time.Duration(Beat-1) * Period)
-
-// documentNames answers the kind/name of every document an error names, in order.
-func documentNames(t *testing.T, r dlog.Record) []string {
-	t.Helper()
-	docs, ok := r.Context["documents"].([]map[string]any)
-	if !ok {
-		t.Fatalf("documents = %#v, want the named documents", r.Context["documents"])
-	}
-	var out []string
-	for _, doc := range docs {
-		out = append(out, fmt.Sprintf("%s/%s", doc["kind"], doc["name"]))
-	}
-	return out
-}
 
 func raisedErrors(log *dlog.TestLogger) []dlog.Record {
 	return dlog.FilterRecords(log.Records(), dlog.RecordQuery{Level: "error"})
@@ -165,7 +162,7 @@ func TestObserveRecordsTheBeatsDiagnosis(t *testing.T) {
 
 	// Act
 	for _, at := range onBeat(base, Beat, 2*time.Second) {
-		d.Observe(host, at, 250)
+		d.Observe(page, at, 250)
 	}
 
 	// Assert
@@ -175,7 +172,7 @@ func TestObserveRecordsTheBeatsDiagnosis(t *testing.T) {
 	}
 	got := raised[0]
 	want := dlog.Context{
-		"document": host, "stalls_on_beat": Beat, "stalls_in_window": Beat, "stalls_by_chance": chanceBound(Beat) - 1, "blocked_ms_on_beat": int64(250 * Beat),
+		"document_kind": KindPage, "document": "ws-a", "stalls_on_beat": Beat, "stalls_in_window": Beat, "stalls_by_chance": chanceBound(Beat) - 1, "blocked_ms_on_beat": int64(250 * Beat),
 		"phase_ms": int64(2000), "window_s": int(Window.Seconds()), "period_s": int(Period.Seconds()),
 	}
 	if got.Operation != op {
@@ -193,8 +190,9 @@ func TestNewRequiresEveryCollaborator(t *testing.T) {
 		name string
 		deps Deps
 	}{
-		{name: "no logger", deps: Deps{Footprint: fakeFootprint{}}},
-		{name: "no footprint", deps: Deps{Log: dlog.NewTestLogger()}},
+		{name: "no logger", deps: Deps{Footprint: fakeFootprint{}, Processes: fakeProcesses{}}},
+		{name: "no footprint", deps: Deps{Log: dlog.NewTestLogger(), Processes: fakeProcesses{}}},
+		{name: "no page processes", deps: Deps{Log: dlog.NewTestLogger(), Footprint: fakeFootprint{}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -209,183 +207,122 @@ func TestNewRequiresEveryCollaborator(t *testing.T) {
 	}
 }
 
-func TestTheErrorNamesTheBeatingProcesssDocumentsLargestFirst(t *testing.T) {
-	tests := []struct {
-		name     string
-		document string
-		want     []string
-	}{
-		{name: "the host's process holds the host and every page", document: host,
-			want: []string{"page/ws-big", "webhost/host", "page/ws-small"}},
-		{name: "the sidebar's process holds the sidebar alone", document: sidebar,
-			want: []string{"webhost/sidebar"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			d, log := newDetector(t)
-			three := int64(3)
-			d.Census(Document{Kind: KindPage, Name: "ws-small"}, lastBeat.Add(-time.Minute), Census{DomNodes: 900, FeedRows: 20, Animations: &three, Visibility: "hidden"})
-			d.Census(Document{Kind: KindWebhost, Name: "sidebar"}, lastBeat.Add(-30*time.Second), Census{DomNodes: 8911})
-			d.Census(Document{Kind: KindWebhost, Name: "host"}, lastBeat.Add(-30*time.Second), Census{DomNodes: 1200})
-			d.Census(Document{Kind: KindPage, Name: "ws-big"}, lastBeat.Add(-10*time.Second), Census{DomNodes: 41000, FeedRows: 1200, Animations: &three, Visibility: "visible"})
-
-			// Act
-			got := raiseBeat(t, d, log, tt.document)
-
-			// Assert
-			if names := documentNames(t, got); fmt.Sprint(names) != fmt.Sprint(tt.want) {
-				t.Fatalf("documents = %v, want %v", names, tt.want)
-			}
-		})
-	}
-}
-
-func TestTheErrorStatesAPagesCensusWhole(t *testing.T) {
-	// Arrange
+func TestTheErrorStatesTheBeatingDocumentsCensusAlone(t *testing.T) {
+	// Arrange: another document's census stands beside the beating page's.
 	d, log := newDetector(t)
 	three := int64(3)
-	d.Census(Document{Kind: KindPage, Name: "ws-a"}, lastBeat.Add(-10*time.Second), Census{DomNodes: 900, FeedRows: 20, Animations: &three, Visibility: "hidden"})
+	shown := true
+	d.Census(page, lastBeat.Add(-10*time.Second), Census{DomNodes: 900, FeedRows: 20, Animations: &three, Visibility: "visible", Shown: &shown})
+	d.Census(Document{Kind: KindPage, Name: "ws-other"}, lastBeat, Census{DomNodes: 41000})
 
 	// Act
-	got := raiseBeat(t, d, log, host)
+	got := raiseBeat(t, d, log, page)
 
 	// Assert
-	doc := got.Context["documents"].([]map[string]any)[0]
-	want := map[string]any{"kind": "page", "name": "ws-a", "dom_nodes": int64(900), "feed_rows": int64(20), "animations": int64(3), "visibility": "hidden", "census_age_s": int64(10)}
-	if fmt.Sprint(doc) != fmt.Sprint(want) {
-		t.Fatalf("document = %v, want %v", doc, want)
-	}
-}
-
-func TestTheErrorStatesWhetherTheHostShowsEachPage(t *testing.T) {
-	// Arrange
-	d, log := newDetector(t)
-	shown, held := true, false
-	d.Census(Document{Kind: KindPage, Name: "ws-shown"}, lastBeat, Census{DomNodes: 900, Visibility: "visible", Shown: &shown})
-	d.Census(Document{Kind: KindPage, Name: "ws-held"}, lastBeat, Census{DomNodes: 800, Visibility: "visible", Shown: &held})
-	d.Census(Document{Kind: KindPage, Name: "ws-old-bundle"}, lastBeat, Census{DomNodes: 700, Visibility: "visible"})
-
-	// Act
-	got := raiseBeat(t, d, log, host)
-
-	// Assert
-	docs := map[string]map[string]any{}
-	for _, doc := range got.Context["documents"].([]map[string]any) {
-		docs[doc["name"].(string)] = doc
-	}
-	if docs["ws-shown"]["shown"] != true || docs["ws-held"]["shown"] != false {
-		t.Fatalf("documents = %v, want ws-shown shown and ws-held not", docs)
-	}
-	if _, ok := docs["ws-old-bundle"]["shown"]; ok {
-		t.Fatalf("document = %v, want no shown for a page that stated none", docs["ws-old-bundle"])
+	want := map[string]any{"dom_nodes": int64(900), "feed_rows": int64(20), "animations": int64(3), "visibility": "visible", "shown": true, "census_age_s": int64(10)}
+	if fmt.Sprint(got.Context["census"]) != fmt.Sprint(want) {
+		t.Fatalf("census = %v, want %v", got.Context["census"], want)
 	}
 }
 
 func TestTheErrorLeavesOutWhatAWebhostCensusDoesNotCount(t *testing.T) {
 	// Arrange
 	d, log := newDetector(t)
-	d.Census(Document{Kind: KindWebhost, Name: "host"}, lastBeat, Census{DomNodes: 1200, FeedRows: 4})
+	d.Census(host, lastBeat, Census{DomNodes: 1200, FeedRows: 4})
 
 	// Act
 	got := raiseBeat(t, d, log, host)
 
 	// Assert
-	doc := got.Context["documents"].([]map[string]any)[0]
-	if _, ok := doc["animations"]; ok {
-		t.Fatalf("document = %v, want no animations for a webhost document", doc)
-	}
-	if _, ok := doc["visibility"]; ok {
-		t.Fatalf("document = %v, want no visibility for a webhost document", doc)
-	}
-	if _, ok := doc["shown"]; ok {
-		t.Fatalf("document = %v, want no shown for a webhost document", doc)
+	census := got.Context["census"].(map[string]any)
+	for _, absent := range []string{"animations", "visibility", "shown"} {
+		if _, ok := census[absent]; ok {
+			t.Fatalf("census = %v, want no %s for a webhost document", census, absent)
+		}
 	}
 }
 
-func TestTheErrorLeavesOutADocumentSilentForCensusFresh(t *testing.T) {
+func TestTheErrorLeavesOutACensusSilentForCensusFresh(t *testing.T) {
 	// Arrange
 	d, log := newDetector(t)
-	d.Census(Document{Kind: KindPage, Name: "ws-gone"}, lastBeat.Add(-CensusFresh), Census{DomNodes: 5000})
-	d.Census(Document{Kind: KindPage, Name: "ws-here"}, lastBeat.Add(-CensusFresh+time.Second), Census{DomNodes: 10})
+	d.Census(page, lastBeat.Add(-CensusFresh), Census{DomNodes: 5000})
 
 	// Act
-	got := raiseBeat(t, d, log, host)
+	got := raiseBeat(t, d, log, page)
 
 	// Assert
-	if names := documentNames(t, got); fmt.Sprint(names) != "[page/ws-here]" {
-		t.Fatalf("documents = %v, want only the census still standing", names)
+	if _, ok := got.Context["census"]; ok {
+		t.Fatalf("census = %v, want none once it stopped standing", got.Context["census"])
+	}
+	if !strings.Contains(got.Message, "it has not stated its size") {
+		t.Fatalf("message = %q, want it to say the size is unstated", got.Message)
 	}
 }
 
 func TestALaterCensusReplacesItsDocumentsEarlierOne(t *testing.T) {
 	// Arrange
 	d, log := newDetector(t)
-	doc := Document{Kind: KindPage, Name: "ws-a"}
-	d.Census(doc, lastBeat.Add(-time.Minute), Census{DomNodes: 100})
-	d.Census(doc, lastBeat.Add(-10*time.Second), Census{DomNodes: 700})
+	d.Census(page, lastBeat.Add(-time.Minute), Census{DomNodes: 100})
+	d.Census(page, lastBeat.Add(-10*time.Second), Census{DomNodes: 700})
 
 	// Act
-	got := raiseBeat(t, d, log, host)
+	got := raiseBeat(t, d, log, page)
 
 	// Assert
-	docs := got.Context["documents"].([]map[string]any)
-	if len(docs) != 1 || docs[0]["dom_nodes"] != int64(700) {
-		t.Fatalf("documents = %v, want the one document at its later census", docs)
+	if got.Context["census"].(map[string]any)["dom_nodes"] != int64(700) {
+		t.Fatalf("census = %v, want the later one", got.Context["census"])
+	}
+	if !strings.Contains(got.Message, "it holds 700 elements") {
+		t.Fatalf("message = %q, want the later census's size", got.Message)
 	}
 }
 
-func TestTheErrorMessageNamesTheLargestDocument(t *testing.T) {
-	tests := []struct {
-		name string
-		docs bool
-		want string
-	}{
-		{name: "with documents", docs: true, want: "1 documents are loaded in it, the largest document is page ws-a at 900 elements"},
-		{name: "with none", want: "0 documents are loaded in it, no document has stated its size"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			d, log := newDetector(t)
-			if tt.docs {
-				d.Census(Document{Kind: KindPage, Name: "ws-a"}, lastBeat, Census{DomNodes: 900})
-			}
-
-			// Act
-			got := raiseBeat(t, d, log, host)
-
-			// Assert
-			if !strings.Contains(got.Message, tt.want) {
-				t.Fatalf("message = %q, want it to contain %q", got.Message, tt.want)
-			}
-		})
-	}
-}
-
-func TestTheErrorStatesTheWebFootprint(t *testing.T) {
+func TestTheErrorStatesItsOwnProcesssFootprint(t *testing.T) {
+	sampled := resourcesclient.WebReading{At: lastBeat.Add(-20 * time.Second), Processes: 3, LargestBytes: 2 << 30,
+		Footprints: map[int]int64{41: 600 << 20, 57: 2 << 30}}
 	tests := []struct {
 		name      string
+		document  Document
 		footprint fakeFootprint
+		processes fakeProcesses
 		want      map[string]any
+		phrase    string
 	}{
-		{name: "a sampled footprint", footprint: fakeFootprint{read: true, reading: resourcesclient.WebReading{At: lastBeat.Add(-20 * time.Second), Processes: 3, LargestBytes: 2 << 30}},
-			want: map[string]any{"largest_web_content_footprint_mb": int64(2048), "web_content_processes": 3, "footprint_age_s": int64(20)}},
-		{name: "no footprint sampled yet", footprint: fakeFootprint{}, want: map[string]any{"footprint_sampled": false}},
+		{name: "a page whose process the sample read", document: page, footprint: fakeFootprint{read: true, reading: sampled}, processes: fakeProcesses{"ws-a": 41},
+			want:   map[string]any{"web_process_pid": 41, "web_process_footprint_mb": int64(600), "web_content_processes": 3, "footprint_age_s": int64(20)},
+			phrase: "its process's footprint is 600 MB"},
+		{name: "a page whose process the sample did not read", document: page, footprint: fakeFootprint{read: true, reading: sampled}, processes: fakeProcesses{"ws-a": 99},
+			want: map[string]any{"web_process_pid": 99, "web_process_sampled": false}, phrase: "its process 99 was not in the latest sample"},
+		{name: "a page whose process Emacs has not reported", document: page, footprint: fakeFootprint{read: true, reading: sampled},
+			want: map[string]any{"web_process_reported": false}, phrase: "Emacs has not reported its page view's process"},
+		{name: "a webhost document", document: host, footprint: fakeFootprint{read: true, reading: sampled},
+			want: map[string]any{"web_process_reported": false}, phrase: "a webhost document's process is not reported"},
+		{name: "no footprint sampled yet", document: page, processes: fakeProcesses{"ws-a": 41},
+			want: map[string]any{"footprint_sampled": false}, phrase: "no web footprint has been sampled"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			d, log := newDetectorWith(t, tt.footprint)
+			processes := tt.processes
+			if processes == nil {
+				processes = fakeProcesses{}
+			}
+			d, log := newDetectorWith(t, tt.footprint, processes)
 
 			// Act
-			got := raiseBeat(t, d, log, host)
+			got := raiseBeat(t, d, log, tt.document)
 
 			// Assert
 			for k, v := range tt.want {
 				if got.Context[k] != v {
 					t.Fatalf("context[%q] = %#v, want %#v (whole: %+v)", k, got.Context[k], v, got.Context)
 				}
+			}
+			if _, ok := got.Context["largest_web_content_footprint_mb"]; ok {
+				t.Fatal("the error names the largest process's footprint, not its own")
+			}
+			if !strings.Contains(got.Message, tt.phrase) {
+				t.Fatalf("message = %q, want it to contain %q", got.Message, tt.phrase)
 			}
 		})
 	}
@@ -510,12 +447,13 @@ func TestObserveRaisesABusyWindowOnlyAboveChance(t *testing.T) {
 func TestObserveCountsEachDocumentsStallsAgainstItsOwnBeat(t *testing.T) {
 	tests := []struct {
 		name      string
-		documents []string
+		documents []Document
 		perDoc    int
-		raised    []string
+		raised    []Document
 	}{
-		{name: "two documents' stalls on one phase never add up to a beat", documents: []string{host, sidebar}, perDoc: Beat / 2, raised: nil},
-		{name: "each document's own beat raises once, naming it", documents: []string{host, sidebar}, perDoc: Beat, raised: []string{host, sidebar}},
+		{name: "two documents' stalls on one phase never add up to a beat", documents: []Document{host, sidebar}, perDoc: Beat / 2, raised: nil},
+		{name: "two pages' stalls on one phase never add up to a beat", documents: []Document{page, {Kind: KindPage, Name: "ws-b"}}, perDoc: Beat / 2, raised: nil},
+		{name: "each document's own beat raises once, naming it", documents: []Document{host, page}, perDoc: Beat, raised: []Document{host, page}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -535,8 +473,9 @@ func TestObserveCountsEachDocumentsStallsAgainstItsOwnBeat(t *testing.T) {
 				t.Fatalf("raised %d errors, want %d: %+v", len(raised), len(tt.raised), raised)
 			}
 			for i, document := range tt.raised {
-				if raised[i].Context["document"] != document || raised[i].Context["stalls_in_window"] != tt.perDoc {
-					t.Fatalf("error %d context = %+v, want document %q with %d stalls", i, raised[i].Context, document, tt.perDoc)
+				c := raised[i].Context
+				if c["document_kind"] != document.Kind || c["document"] != document.Name || c["stalls_in_window"] != tt.perDoc {
+					t.Fatalf("error %d context = %+v, want %v with %d stalls", i, c, document, tt.perDoc)
 				}
 			}
 		})

@@ -3196,7 +3196,7 @@ func newHarness(t *testing.T, opts ...option) *harness {
 		StallBeat:            &fakeStallBeat{},
 		Pages:                &fakeSupersededPages{},
 	}
-	h.HeldPages = pageheld.New(h.PageCounts)
+	h.HeldPages = pageheld.New(h.PageCounts, dlog.NewTestLogger())
 	h.PopupRelay = popuprelay.New(dlog.NewTestLogger())
 
 	opens, err := opentabs.New(h.OpenWorld.deps())
@@ -3803,12 +3803,12 @@ func (f *fakeStallBeat) censuses() []observedCensus {
 }
 
 type observedStall struct {
-	document  string
+	document  stallbeat.Document
 	at        time.Time
 	blockedMS int64
 }
 
-func (f *fakeStallBeat) Observe(document string, at time.Time, blockedMS int64) {
+func (f *fakeStallBeat) Observe(document stallbeat.Document, at time.Time, blockedMS int64) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.observed = append(f.observed, observedStall{document: document, at: at, blockedMS: blockedMS})

@@ -1025,9 +1025,15 @@ func validateReportPageStateRequest(req *agentreplv1.ReportPageStateRequest) *co
 		if report.Loaded.GetReason() == nil {
 			return invalid("report.loaded.reason", "a load reason is required")
 		}
+		if p := report.Loaded.WebProcess; p != nil && p.GetPid() == 0 {
+			return invalid("report.loaded.web_process.pid", "a page view's process is a nonzero pid; a view with none sends no web_process")
+		}
 	case *agentreplv1.ReportPageStateRequest_Held:
 		if report.Held.GetReason() == nil {
 			return invalid("report.held.reason", "a load reason is required")
+		}
+		if p := report.Held.WebProcess; p != nil && p.GetPid() == 0 {
+			return invalid("report.held.web_process.pid", "a page view's process is a nonzero pid; a view with none sends no web_process")
 		}
 	case *agentreplv1.ReportPageStateRequest_Unloaded:
 		if report.Unloaded.GetReason() == nil {

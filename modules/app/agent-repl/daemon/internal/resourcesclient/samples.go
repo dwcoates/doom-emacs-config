@@ -24,11 +24,13 @@ type Snapshot struct {
 }
 
 // WebReading is one web-content sample: when it was read, how many web
-// content processes the host ran, and the largest one's footprint.
+// content processes the host ran, the largest one's footprint, and every
+// process's footprint by pid.
 type WebReading struct {
 	At           time.Time
 	Processes    int
 	LargestBytes int64
+	Footprints   map[int]int64
 }
 
 // Processes is the memory popups' view of the service's process sample.
@@ -74,5 +76,9 @@ func (w Web) Latest() (WebReading, bool) {
 		return WebReading{}, false
 	}
 	web := resp.GetWeb()
-	return WebReading{At: time.UnixMicro(web.GetAtUnixMicros()), Processes: int(web.GetProcesses()), LargestBytes: web.GetLargestBytes()}, true
+	footprints := make(map[int]int64, len(web.GetProcessFootprints()))
+	for _, p := range web.GetProcessFootprints() {
+		footprints[int(p.GetPid())] = p.GetBytes()
+	}
+	return WebReading{At: time.UnixMicro(web.GetAtUnixMicros()), Processes: int(web.GetProcesses()), LargestBytes: web.GetLargestBytes(), Footprints: footprints}, true
 }

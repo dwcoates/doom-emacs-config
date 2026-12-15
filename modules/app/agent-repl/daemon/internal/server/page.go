@@ -291,6 +291,10 @@ func (s *server) WatchPage(
 		return connect.NewError(connect.CodeInvalidArgument,
 			fmt.Errorf("%s: webhost.webapp_build is required", rpc))
 	}
+	if view := req.Msg.GetWorkspacePage(); view != nil && view.GetWorkspace().GetId() == "" {
+		return connect.NewError(connect.CodeInvalidArgument,
+			fmt.Errorf("%s: workspace_page.workspace.id is required", rpc))
+	}
 	streamCtx, cancel := s.streamContext(ctx)
 	defer cancel()
 
@@ -305,6 +309,15 @@ func (s *server) WatchPage(
 		// A HOST ATTACHING ON ANOTHER WEBAPP than the installed one is
 		// reloaded onto it (deploy/webhost.go): a handover never reloads it.
 		s.deps.Deploy.ReconcileWebhost(deploy.WebhostEdgeHostAttached)
+	}
+	// A WORKSPACE PAGE'S VIEW IS COUNTED HELD for exactly as long as its
+	// document's stream stands (pageheld): the stream ends with the document.
+	// Each stream is its own entry, keyed by its attachment: a reopened page's
+	// new stream attaches while the stream it replaces is still unwinding.
+	if view := req.Msg.GetWorkspacePage(); view != nil {
+		stream := fmt.Sprintf("%s#%d", page.id, page.sequence)
+		s.deps.HeldPages.ViewAttached(stream, ids.WorkspaceID(view.GetWorkspace().GetId()))
+		defer s.deps.HeldPages.ViewGone(stream)
 	}
 
 	// THE ATTACH STATES THE INSTALLED WEBAPP, so a page on another build

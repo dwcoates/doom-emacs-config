@@ -410,6 +410,7 @@ func (s *server) ClientLog(
 		return nil, fail(subject.Log, rpc, fmt.Errorf("persist a client record: %w", err))
 	}
 	s.observePageCensus(subject.Log, subject.Record.ID, record)
+	s.observePageStall(subject.Log, subject.Record.ID, record)
 	resp.Result = &agentreplv1.ClientLogResponse_Success{Success: &agentreplv1.ClientLogSuccess{}}
 	return connect.NewResponse(resp), nil
 }

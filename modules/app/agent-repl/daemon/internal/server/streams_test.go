@@ -2153,6 +2153,47 @@ func TestARestatedPageHeldBeforeReasonsIsHeldUnderItsOwnReason(t *testing.T) {
 	}
 }
 
+func TestReportPageStateKeepsThePageViewsProcess(t *testing.T) {
+	process := func(pid uint32) *agentreplv1.PageWebProcess { return &agentreplv1.PageWebProcess{Pid: pid} }
+	tests := []struct {
+		name    string
+		reports []*agentreplv1.ReportPageStateRequest
+		wantPID int
+		known   bool
+	}{
+		{name: "a load naming its view's process", reports: []*agentreplv1.ReportPageStateRequest{
+			{Report: &agentreplv1.ReportPageStateRequest_Loaded{Loaded: &agentreplv1.ReportPageStateLoaded{Reason: shownReason(), WebProcess: process(41)}}},
+		}, wantPID: 41, known: true},
+		{name: "a load whose view has no process yet", reports: []*agentreplv1.ReportPageStateRequest{
+			{Report: &agentreplv1.ReportPageStateRequest_Loaded{Loaded: &agentreplv1.ReportPageStateLoaded{Reason: shownReason()}}},
+		}},
+		{name: "a restatement naming the view's new process", reports: []*agentreplv1.ReportPageStateRequest{
+			{Report: &agentreplv1.ReportPageStateRequest_Loaded{Loaded: &agentreplv1.ReportPageStateLoaded{Reason: shownReason(), WebProcess: process(41)}}},
+			{Report: &agentreplv1.ReportPageStateRequest_Held{Held: &agentreplv1.ReportPageStateHeld{Reason: shownReason(), WebProcess: process(57)}}},
+		}, wantPID: 57, known: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+			holdHostStream(t, h)
+
+			// Act.
+			for _, req := range tt.reports {
+				if resp := reportPageState(t, h, req); resp.GetSuccess() == nil {
+					t.Fatalf("result = %v, want success", resp.GetResult())
+				}
+			}
+
+			// Assert.
+			pid, known := h.HeldPages.ProcessOf(testWorkspaceID)
+			if known != tt.known || pid != tt.wantPID {
+				t.Fatalf("process = %d, %v; want %d, %v", pid, known, tt.wantPID, tt.known)
+			}
+		})
+	}
+}
+
 func TestReportPageStateRefusesAMalformedReport(t *testing.T) {
 	tests := []struct {
 		name string
@@ -2162,6 +2203,10 @@ func TestReportPageStateRefusesAMalformedReport(t *testing.T) {
 		{name: "a load with no reason", req: &agentreplv1.ReportPageStateRequest{Report: &agentreplv1.ReportPageStateRequest_Loaded{Loaded: &agentreplv1.ReportPageStateLoaded{}}}},
 		{name: "a held page with no reason", req: &agentreplv1.ReportPageStateRequest{Report: &agentreplv1.ReportPageStateRequest_Held{Held: &agentreplv1.ReportPageStateHeld{}}}},
 		{name: "an unload with no reason", req: &agentreplv1.ReportPageStateRequest{Report: &agentreplv1.ReportPageStateRequest_Unloaded{Unloaded: &agentreplv1.ReportPageStateUnloaded{}}}},
+		{name: "a load naming process zero", req: &agentreplv1.ReportPageStateRequest{Report: &agentreplv1.ReportPageStateRequest_Loaded{Loaded: &agentreplv1.ReportPageStateLoaded{
+			Reason: shownReason(), WebProcess: &agentreplv1.PageWebProcess{}}}}},
+		{name: "a held page naming process zero", req: &agentreplv1.ReportPageStateRequest{Report: &agentreplv1.ReportPageStateRequest_Held{Held: &agentreplv1.ReportPageStateHeld{
+			Reason: shownReason(), WebProcess: &agentreplv1.PageWebProcess{}}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

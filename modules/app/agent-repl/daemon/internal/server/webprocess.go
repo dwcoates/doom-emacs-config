@@ -11,13 +11,13 @@ import (
 	"agent-repld/internal/stallbeat"
 )
 
-// StallBeat watches the webhost's main-thread stalls for WebKit's
-// memory-pressure beat (internal/stallbeat).
+// StallBeat watches every web document's main-thread stalls for WebKit's
+// memory-pressure beat (internal/stallbeat). Each document is a web view of
+// its own, in a web content process of its own.
 type StallBeat interface {
-	// Observe takes one stall: the web view document that recorded it
-	// (`webhost_document`), when it did, and how long that document's web
-	// content process's main thread was blocked.
-	Observe(document string, at time.Time, blockedMS int64)
+	// Observe takes one stall: the document that recorded it, when it did,
+	// and how long its web content process's main thread was blocked.
+	Observe(doc stallbeat.Document, at time.Time, blockedMS int64)
 	// Census takes a document's latest statement of its size, named in the
 	// error the beat raises.
 	Census(doc stallbeat.Document, at time.Time, c stallbeat.Census)
@@ -30,8 +30,8 @@ type SupersededPages interface {
 	Served(page string, ws ids.WorkspaceID)
 }
 
-// webhostStallOperation is the webhost's record of one main-thread stall
-// (webapp/src/host/load-census.ts).
+// webhostStallOperation is a webhost document's record of one main-thread
+// stall of its own web content process (webapp/src/host/load-census.ts).
 const webhostStallOperation = "webhost.stall"
 
 // observeWebhostStall hands a webhost's stall record to the beat detector. A
@@ -48,7 +48,28 @@ func (s *server) observeWebhostStall(record *agentreplv1.ClientLogRecord) {
 			dlog.Context{"cause": err.Error(), "timestamp": record.GetTimestamp()})
 		return
 	}
-	s.deps.StallBeat.Observe(document, at, blocked)
+	s.deps.StallBeat.Observe(stallbeat.Document{Kind: stallbeat.KindWebhost, Name: document}, at, blocked)
+}
+
+// pageStallOperation is a workspace page's record of one main-thread stall of
+// its own web content process (webapp/src/page-stall-probe.ts).
+const pageStallOperation = "page.stall"
+
+// observePageStall hands WS's page stall record to the beat detector, as that
+// page's own process's stall. A record whose moment or duration cannot be
+// read is recorded at ERROR and observed no further: the page writes both on
+// every stall.
+func (s *server) observePageStall(log dlog.Logger, ws ids.WorkspaceID, record *agentreplv1.ClientLogRecord) {
+	if record.GetOperation() != pageStallOperation {
+		return
+	}
+	at, blocked, err := pageStallOf(record)
+	if err != nil {
+		log.Error("daemon.server.page_stall_unreadable", "a page's stall record could not be read; the stall beat did not see it",
+			dlog.Context{"cause": err.Error(), "timestamp": record.GetTimestamp()})
+		return
+	}
+	s.deps.StallBeat.Observe(stallbeat.Document{Kind: stallbeat.KindPage, Name: string(ws)}, at, blocked)
 }
 
 // pageCensusOperation is a workspace page's statement of its size
@@ -75,8 +96,7 @@ func (s *server) observePageCensus(log dlog.Logger, ws ids.WorkspaceID, record *
 }
 
 // observeWebhostCensus hands a webhost document's census to the stall beat,
-// recording one it cannot read at ERROR, and the host document's frames to the
-// held-page table (observeHostFrames).
+// recording one it cannot read at ERROR.
 func (s *server) observeWebhostCensus(record *agentreplv1.ClientLogRecord) {
 	if record.GetOperation() != webhostCensusOperation {
 		return
@@ -87,94 +107,6 @@ func (s *server) observeWebhostCensus(record *agentreplv1.ClientLogRecord) {
 		return
 	}
 	s.deps.StallBeat.Census(stallbeat.Document{Kind: stallbeat.KindWebhost, Name: doc}, at, c)
-	if doc == hostDocument {
-		s.observeHostFrames(record)
-	}
-}
-
-// hostDocument is the webhost document that holds every workspace's frame
-// (webapp/src/host/document.ts); the sidebar document holds none.
-const hostDocument = "host"
-
-// opHostFrames is the operation every record of the host's frames against
-// Emacs's report is written under.
-const opHostFrames = "daemon.server.host_frames"
-
-// observeHostFrames hands the frames the host document's census names to the
-// held-page table, the truth of which pages the web view holds, and records
-// each disagreement with Emacs's report that begins standing, at WARN once per
-// cause with both sets, and its clearing at INFO.
-//
-// A census with no `frames` is a host of a build older than the report, which
-// a deploy reloads onto the build it serves: recorded at DEBUG, the table
-// keeps what it had. So is a census from a document whose page stream does
-// not stand here (it ended, or the document dialed another daemon): the table
-// takes no frames nobody's stream scopes. A `connection_id`, `frames` or
-// `trigger` that cannot be read is the census's defect, at ERROR.
-func (s *server) observeHostFrames(record *agentreplv1.ClientLogRecord) {
-	fields := record.GetContext().AsMap()
-	if _, stated := fields["frames"]; !stated {
-		s.log.Debug(opHostFrames, "the host's census names no frames: a host of an older build", dlog.Context{"timestamp": record.GetTimestamp()})
-		return
-	}
-	conn, frames, tick, err := hostFramesOf(fields)
-	if err != nil {
-		unreadableCensus(s.log, record, err)
-		return
-	}
-	check, taken := s.deps.HeldPages.HostReported(conn, frames, tick)
-	if !taken {
-		s.log.Debug(opHostFrames, "the host's census came from a document whose page stream does not stand here; its frames are not taken",
-			dlog.Context{"connection_id": conn, "timestamp": record.GetTimestamp()})
-		return
-	}
-	for _, d := range check.Began {
-		s.log.Warn(opHostFrames, "the pages the web host holds and the pages Emacs reports holding disagree; the count follows the host", dlog.Context{
-			"cause": string(d.Cause), "workspaces": workspaceNames(d.Workspaces),
-			"host_frames": workspaceNames(d.Host), "emacs_pages": workspaceNames(d.Emacs),
-		})
-	}
-	for _, cause := range check.Cleared {
-		s.log.Info(opHostFrames, "the web host's frames and Emacs's report agree again", dlog.Context{"cause": string(cause)})
-	}
-}
-
-// hostFramesOf answers a host census's document connection, its frames and
-// whether it was a tick.
-func hostFramesOf(fields map[string]any) (string, []ids.WorkspaceID, bool, error) {
-	conn, ok := fields["connection_id"].(string)
-	if !ok || conn == "" {
-		return "", nil, false, fmt.Errorf("connection_id is %#v, not a document's connection", fields["connection_id"])
-	}
-	raw, ok := fields["frames"].([]any)
-	if !ok {
-		return "", nil, false, fmt.Errorf("frames is %#v, not a list of workspaces", fields["frames"])
-	}
-	frames := make([]ids.WorkspaceID, 0, len(raw))
-	for _, v := range raw {
-		id, ok := v.(string)
-		if !ok || id == "" {
-			return "", nil, false, fmt.Errorf("frames holds %#v, not a workspace id", v)
-		}
-		frames = append(frames, ids.WorkspaceID(id))
-	}
-	switch trigger := fields["trigger"]; trigger {
-	case "tick":
-		return conn, frames, true, nil
-	case "change":
-		return conn, frames, false, nil
-	default:
-		return "", nil, false, fmt.Errorf("trigger is %#v, not tick or change", trigger)
-	}
-}
-
-// workspaceNames answers WSS as strings, for a record's context.
-func workspaceNames(wss []ids.WorkspaceID) []string {
-	out := make([]string, len(wss))
-	for i, ws := range wss {
-		out[i] = string(ws)
-	}
-	return out
 }
 
 // unreadableCensus records a census that could not be read on LOG, the
@@ -254,21 +186,28 @@ func numberField(fields map[string]any, name string) (int64, error) {
 	return int64(n), nil
 }
 
-// stallOf answers a stall record's web view document, its moment and its
-// blocked milliseconds.
+// stallOf answers a webhost stall record's web view document, its moment and
+// its blocked milliseconds.
 func stallOf(record *agentreplv1.ClientLogRecord) (string, time.Time, int64, error) {
 	fields := record.GetContext().AsMap()
 	document, ok := fields["webhost_document"].(string)
 	if !ok || document == "" {
 		return "", time.Time{}, 0, fmt.Errorf("webhost_document is %#v, not a document's name", fields["webhost_document"])
 	}
+	at, blocked, err := pageStallOf(record)
+	return document, at, blocked, err
+}
+
+// pageStallOf answers a stall record's moment and blocked milliseconds, the
+// two fields every stall record carries, a page's or a webhost document's.
+func pageStallOf(record *agentreplv1.ClientLogRecord) (time.Time, int64, error) {
 	at, err := time.Parse(time.RFC3339Nano, record.GetTimestamp())
 	if err != nil {
-		return "", time.Time{}, 0, fmt.Errorf("timestamp %q: %w", record.GetTimestamp(), err)
+		return time.Time{}, 0, fmt.Errorf("timestamp %q: %w", record.GetTimestamp(), err)
 	}
-	blocked, ok := fields["blocked_ms"].(float64)
+	blocked, ok := record.GetContext().AsMap()["blocked_ms"].(float64)
 	if !ok {
-		return "", time.Time{}, 0, fmt.Errorf("blocked_ms is %#v, not a number", fields["blocked_ms"])
+		return time.Time{}, 0, fmt.Errorf("blocked_ms is %#v, not a number", record.GetContext().AsMap()["blocked_ms"])
 	}
-	return document, at, int64(blocked), nil
+	return at, int64(blocked), nil
 }

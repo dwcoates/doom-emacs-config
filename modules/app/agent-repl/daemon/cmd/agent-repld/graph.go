@@ -695,7 +695,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// they allocate anything (wsm.Workspace.Visibility).
 	// THE PAGES EMACS'S WEB VIEW HOLDS, as it reports them (ReportPageState):
 	// the loaded-pages gauge and the sidebar's count both read this table.
-	heldPages := pageheld.New(p.Metrics)
+	heldPages := pageheld.New(p.Metrics, log)
 	rosterDurable := newRosterWrites(rosterResults(p.DB, p.Surfaces.Global()), rosterViewed(p.DB, p.Surfaces.Global()),
 		rosterStatusChanges(p.DB, p.Surfaces.Global()),
 		rosterVisibility(p.DB, p.Surfaces.Global()))
@@ -1473,7 +1473,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// stalls: a stall on every beat of WebKit's 30-second memory-pressure poll
 	// is raised as an error (internal/stallbeat), naming the web content
 	// process's footprint the Resource Manager last sampled.
-	stallBeat, err := stallbeat.New(stallbeat.Deps{Log: log, Footprint: p.Resources.Web()})
+	stallBeat, err := stallbeat.New(stallbeat.Deps{Log: log, Footprint: p.Resources.Web(), Processes: heldPages})
 	if err != nil {
 		return nil, fmt.Errorf("agent-repld: build the stall beat detector: %w", err)
 	}
@@ -2179,6 +2179,9 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 
 	background := []backgroundLoop{
 		{Name: "drain", Run: drainController.Run},
+		// THE PAGE VIEWS AND EMACS'S REPORT ARE COMPARED EVERY MINUTE, so a
+		// disagreement that stands is recorded (pageheld).
+		{Name: "page_views", Run: func(ctx context.Context) error { return heldPages.Run(ctx, clock.System{}) }},
 		{Name: "merge_queue_standing", Run: mergeOrchestrator.FollowStanding},
 		{Name: "deployed_version", Run: deployedVersion.Run},
 		{Name: "held_prompt_ingress", Run: held.Run},
