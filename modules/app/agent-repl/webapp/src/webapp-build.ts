@@ -30,7 +30,7 @@ import { queryAll } from "./dom.js";
 const log = createLogger("webapp.webapp-build");
 
 /** The same shape `write_webapp_build_id` reads out of the built `index.html`. */
-const ENTRY_SCRIPT_SRC_PATTERN = /^\/assets\/index-([A-Za-z0-9_-]+)\.js$/;
+export const ENTRY_SCRIPT_SRC_PATTERN = /^\/assets\/index-([A-Za-z0-9_-]+)\.js$/;
 
 /** Thrown when DOC carries no built entry `<script>` tag to read a build from. */
 export class WebappBuildUnknown extends Error {
