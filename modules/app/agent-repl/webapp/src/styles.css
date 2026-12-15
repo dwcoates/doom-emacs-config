@@ -1262,6 +1262,10 @@ body {
    glyph a working one-shot's row draws, in the header's own ink. */
 #ws-sidebar .sb-subsection-head > .st[data-space-icon] { flex: none; color: inherit; }
 
+/* THE ONE-SHOTS' RING is the canonical red, the red status's --err that a
+   working workspace's mark wears (owner request, 2026-12-14). */
+#ws-sidebar .sb-subsection.sb-space-ring[data-space-kind="one-shots"]::after { outline-color: var(--err); }
+
 /* THE MERGE QUEUE'S RING (rulings A7, A13; src/sidebar/queue-space.ts) is the
    canonical purple while its queue runs and the canonical orange while it is
    held. */
