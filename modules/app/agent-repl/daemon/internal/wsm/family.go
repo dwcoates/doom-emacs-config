@@ -185,6 +185,18 @@ func openDescendants(ctx context.Context, q sqlrows.Querier, id WorkspaceID) ([]
 		scanFamilyRef, id)
 }
 
+// openLandersSQL selects familyRefColumns of every open workspace
+// (openChildSQL) whose merge lands into the workspace its one placeholder
+// names -- whose creation job's target directory is that workspace's worktree
+// -- other than the workspace itself. A repository's main workspace has none
+// (openLanders). Every list of the workspaces landing into one is read
+// through it, ordered or narrowed by its caller.
+const openLandersSQL = `SELECT ` + familyRefColumns + ` FROM workspaces w
+		JOIN creation_jobs c ON c.workspace_id = w.id
+		JOIN workspaces target ON target.dir = c.target_dir
+		JOIN repositories r ON r.id = target.repo_id
+		WHERE target.id = ? AND w.id != target.id AND target.dir != r.dir AND ` + openChildSQL
+
 // openLanders answers every open workspace (openChildSQL) whose merge lands
 // into ID's branch -- whose creation job's target directory is ID's worktree --
 // and that is not among ID's open descendants, in place order. A repository's
@@ -192,12 +204,7 @@ func openDescendants(ctx context.Context, q sqlrows.Querier, id WorkspaceID) ([]
 // checkout without landing into the workspace registered there
 // (landsIntoColumn reads the same way).
 func openLanders(ctx context.Context, q sqlrows.Querier, id WorkspaceID, descendants []FamilyRef) ([]FamilyRef, error) {
-	landers, err := sqlrows.ListRows(ctx, q, `SELECT `+familyRefColumns+` FROM workspaces w
-		JOIN creation_jobs c ON c.workspace_id = w.id
-		JOIN workspaces target ON target.dir = c.target_dir
-		JOIN repositories r ON r.id = target.repo_id
-		WHERE target.id = ? AND w.id != target.id AND target.dir != r.dir AND `+openChildSQL+` ORDER BY w.place`,
-		scanFamilyRef, id)
+	landers, err := sqlrows.ListRows(ctx, q, openLandersSQL+` ORDER BY w.place`, scanFamilyRef, id)
 	if err != nil {
 		return nil, err
 	}

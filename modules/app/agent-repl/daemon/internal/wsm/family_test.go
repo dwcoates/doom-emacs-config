@@ -4,12 +4,16 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // family is a parent with one open child, both in one repository.
@@ -721,4 +725,60 @@ func TestDescendsFromRefusesAnUnknownWorkspace(t *testing.T) {
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("DescendsFrom of an unknown workspace = %v, want ErrNotFound", err)
 	}
+}
+
+func TestOpenLandersSQLListsTheOpenWorkspacesLandingIntoOneInPlaceOrder(t *testing.T) {
+	// Arrange: "a" and "b" land into "target", "closed" did and is finished,
+	// and "other" lands on the primary branch.
+	s, _ := testStore(t)
+	f := newParentFamily(t, s, "target", "a", "b", "closed", "other")
+	for _, name := range []string{"a", "b", "closed"} {
+		if _, err := s.SetParent(context.Background(), *f.id(name), Retarget{KeepParent: true, Landing: &LandingChoice{Into: f.id("target")}}); err != nil {
+			t.Fatalf("SetParent(%s): %v", name, err)
+		}
+	}
+	mustClose(t, s, *f.id("closed"), FinishByUser)
+
+	// Act
+	got, err := sqlrows.ListRows(context.Background(), s.db(), openLandersSQL+` ORDER BY w.place`, scanFamilyRef, *f.id("target"))
+
+	// Assert
+	if err != nil {
+		t.Fatalf("openLandersSQL: %v", err)
+	}
+	want := []FamilyRef{f.byName["a"].FamilyRef(), f.byName["b"].FamilyRef()}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("landers = %+v, want %+v", got, want)
+	}
+}
+
+func TestOpenLandersSQLIsTheOneSpellingOfTheWorkspacesLandingIntoOne(t *testing.T) {
+	// Arrange: the join that finds a workspace's landers is spelled once, in
+	// openLandersSQL, so a hand-rolled second copy fails here.
+	const join = "JOIN workspaces target ON target.dir = c.target_dir"
+
+	// Act
+	count := 0
+	for _, name := range packageSources(t) {
+		src, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatalf("ReadFile(%s): %v", name, err)
+		}
+		count += strings.Count(string(src), join)
+	}
+
+	// Assert
+	if count != 1 {
+		t.Fatalf("%q is spelled %d times in the package's sources, want once (openLandersSQL)", join, count)
+	}
+}
+
+// packageSources answers the package's own non-test Go sources.
+func packageSources(t *testing.T) []string {
+	t.Helper()
+	names, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatalf("Glob: %v", err)
+	}
+	return slices.DeleteFunc(names, func(name string) bool { return strings.HasSuffix(name, "_test.go") })
 }
