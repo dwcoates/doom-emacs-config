@@ -69,7 +69,7 @@
     {
       "id": "emacs",
       "kind": "emacs",
-      "why": "agent-repl is a Doom Emacs module, and its panel is an xwidget-webkit webview; it runs on zettel-emacs, Emacs 30.2 with the patches its webviews need: on macOS each web view's own mouse cursor and the keyboard handed back to Emacs when its window is left or a web view leaves its window, and every web view inspectable in Safari's Web Inspector, and on Linux the WebKitGTK and tree-sitter of current distributions, a web view's first page load kept, and GTK's own GLX errors left to GTK, backported from Emacs 31.1 where upstream has them (4e855f90, d587ce8c, 6df1d33b)",
+      "why": "agent-repl is a Doom Emacs module, and its panel is an xwidget-webkit webview; it runs on zettel-emacs, Emacs 30.2 with the patches its webviews need: on macOS each web view's own mouse cursor and the keyboard handed back to Emacs when its window is left or a web view leaves its window, and every web view inspectable in Safari's Web Inspector, and the primitives that give every workspace page a web view and web content process of its own (a page view attached hidden to its window so WebKit keeps it live, a page's script messages delivered as xwidget events, and each view's process id; the feature `xwidget-agent-repl-pages`), and on Linux the WebKitGTK and tree-sitter of current distributions, a web view's first page load kept, and GTK's own GLX errors left to GTK, backported from Emacs 31.1 where upstream has them (4e855f90, d587ce8c, 6df1d33b)",
       "profile": "run",
       "platforms": [
         "darwin",
@@ -78,9 +78,10 @@
       "command": "emacs",
       "min": "30.2",
       "features": [
-        "xwidget-internal"
+        "xwidget-internal",
+        "xwidget-agent-repl-pages"
       ],
-      "revision": "d85f4a2d6dbb67d95e7f123fdb6b9cefed627951",
+      "revision": "4c19521ac1de7e8069944dc4a331efa313d19b5a",
       "configuration_features": [
         "XWIDGETS",
         "NATIVE_COMP",
