@@ -476,9 +476,10 @@ func TestMarkFinishedReleasesTheQueueBypassHold(t *testing.T) {
 }
 
 // finishOutcomeFixture is a file at the layout before finish outcomes,
-// holding, under its repository's lead, a finished merged row, a finished unmerged row, an open merged row,
-// an open row whose standing request the previous build registered, and an
-// open row with none.
+// holding, under its repository's lead, a finished merged row with a finish
+// record, a finished merged row from before finish records existed (no
+// closure_at), a finished unmerged row, an open merged row, an open row whose
+// standing request the previous build registered, and an open row with none.
 func finishOutcomeFixture(t *testing.T) string {
 	t.Helper()
 	path := fixtureAt(t, stepNamed(t, "finish_outcomes")-1)
@@ -489,20 +490,65 @@ func finishOutcomeFixture(t *testing.T) string {
 	for _, row := range []struct {
 		id        string
 		closed    int
+		recorded  bool
 		merged    any
 		requested any
 	}{
-		{id: "ws-landed", closed: 1, merged: 5},
-		{id: "ws-ended", closed: 1},
+		{id: "ws-landed", closed: 1, recorded: true, merged: 5},
+		{id: "ws-old-landed", closed: 1, merged: 5},
+		{id: "ws-ended", closed: 1, recorded: true},
 		{id: "ws-open-merged", closed: 0, merged: 5},
 		{id: "ws-requested", closed: 0, requested: 7},
 		{id: "ws-plain", closed: 0},
 	} {
-		execRaw(t, path, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, closed, attention, is_current, created_at, merged_at, close_requested_at, close_requested_by)
-			VALUES (?, 'repo-1', '/tmp/' || ?, ?, ?, 'master', 'ws-main', ?, 0, 0, 1, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE 'agent' END)`,
-			row.id, row.id, row.id, row.id, row.closed, row.merged, row.requested, row.requested)
+		var closureAt, closureBy any
+		if row.recorded {
+			closureAt, closureBy = 9, "merge"
+		}
+		execRaw(t, path, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, closed, attention, is_current, created_at, merged_at, closure_at, closure_by, close_requested_at, close_requested_by)
+			VALUES (?, 'repo-1', '/tmp/' || ?, ?, ?, 'master', 'ws-main', ?, 0, 0, 1, ?, ?, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE 'agent' END)`,
+			row.id, row.id, row.id, row.id, row.closed, row.merged, closureAt, closureBy, row.requested, row.requested)
 	}
 	return path
+}
+
+// finishOutcomeOnRecordsFixture is a file at the finish_outcomes layout as the
+// backfill left it before it was bounded to rows with a finish record: a
+// finished merged row with a record and the landed outcome, and a finished
+// merged row from before finish records existed carrying the outcome too.
+func finishOutcomeOnRecordsFixture(t *testing.T) string {
+	t.Helper()
+	path := fixtureAt(t, stepNamed(t, "finish_outcomes"))
+	execRaw(t, path, `INSERT INTO repositories (id, dir, name, default_branch, place) VALUES ('repo-1', '/tmp/repo', 'repo', 'master', 1)
+		ON CONFLICT(id) DO UPDATE SET dir = excluded.dir`)
+	execRaw(t, path, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, closed, attention, is_current, created_at, leads)
+		VALUES ('ws-main', 'repo-1', '/tmp/repo', 'main', 'master', 'master', 0, 0, 0, 1, 'repository')`)
+	execRaw(t, path, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, closed, attention, is_current, created_at, merged_at, closure_at, closure_by, finish_outcome)
+		VALUES ('ws-landed', 'repo-1', '/tmp/ws-landed', 'ws-landed', 'ws-landed', 'master', 'ws-main', 1, 0, 0, 1, 5, 9, 'merge', 'landed')`)
+	execRaw(t, path, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, closed, attention, is_current, created_at, merged_at, finish_outcome)
+		VALUES ('ws-old-landed', 'repo-1', '/tmp/ws-old-landed', 'ws-old-landed', 'ws-old-landed', 'master', 'ws-main', 1, 0, 0, 1, 5, 'landed')`)
+	return path
+}
+
+// finishOutcomesOf opens PATH at this build's layout and answers each listed
+// workspace's finish record by id, failing the test when the registry does not
+// decode: the boot that could not list the workspaces (2026-12-14) failed here.
+func finishOutcomesOf(t *testing.T, path string) map[string]*Finish {
+	t.Helper()
+	db, err := Open(context.Background(), path, WithUnsyncedWrites(), WithLogger(dlog.NewTestLogger()))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer db.Close()
+	workspaces, err := db.ListWorkspaces(context.Background())
+	if err != nil {
+		t.Fatalf("ListWorkspaces = %v, want the whole registry decoded", err)
+	}
+	finishes := map[string]*Finish{}
+	for _, ws := range workspaces {
+		finishes[string(ws.ID)] = ws.Finish
+	}
+	return finishes
 }
 
 func TestTheFinishOutcomeMigrationBackfillsWhatTheRecordProves(t *testing.T) {
@@ -511,7 +557,8 @@ func TestTheFinishOutcomeMigrationBackfillsWhatTheRecordProves(t *testing.T) {
 		query string
 		want  string
 	}{
-		{name: "a finished merged row landed", query: `SELECT coalesce(finish_outcome, 'null') FROM workspaces WHERE id = 'ws-landed'`, want: "landed"},
+		{name: "a finished merged row with a finish record landed", query: `SELECT coalesce(finish_outcome, 'null') FROM workspaces WHERE id = 'ws-landed'`, want: "landed"},
+		{name: "a merged row finished before finish records existed takes no outcome", query: `SELECT coalesce(finish_outcome, 'null') FROM workspaces WHERE id = 'ws-old-landed'`, want: "null"},
 		{name: "a finished unmerged row is unrecorded", query: `SELECT coalesce(finish_outcome, 'null') FROM workspaces WHERE id = 'ws-ended'`, want: "null"},
 		{name: "an open merged row has no outcome", query: `SELECT coalesce(finish_outcome, 'null') FROM workspaces WHERE id = 'ws-open-merged'`, want: "null"},
 		{name: "a standing request is delivered", query: `SELECT coalesce(finish_requested_outcome, 'null') FROM workspaces WHERE id = 'ws-requested'`, want: "delivered"},
@@ -534,6 +581,92 @@ func TestTheFinishOutcomeMigrationBackfillsWhatTheRecordProves(t *testing.T) {
 				t.Fatalf("%s = %q, want %q", tt.query, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestAFileMigratedToFinishOutcomesDecodesEveryFinishedRow(t *testing.T) {
+	tests := []struct {
+		name        string
+		id          string
+		wantRecord  bool
+		wantOutcome FinishOutcome
+	}{
+		{name: "a finished merged row with a record reads landed", id: "ws-landed", wantRecord: true, wantOutcome: OutcomeLanded},
+		{name: "a finished unmerged row with a record reads unrecorded", id: "ws-ended", wantRecord: true, wantOutcome: OutcomeUnrecorded},
+		{name: "a merged row finished before finish records existed has no record", id: "ws-old-landed"},
+		{name: "an open merged row has no record", id: "ws-open-merged"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			path := finishOutcomeFixture(t)
+
+			// Act
+			finish := finishOutcomesOf(t, path)[tt.id]
+
+			// Assert
+			if (finish != nil) != tt.wantRecord {
+				t.Fatalf("%s Finish = %+v, want a record: %v", tt.id, finish, tt.wantRecord)
+			}
+			if finish != nil && finish.Outcome != tt.wantOutcome {
+				t.Fatalf("%s Finish.Outcome = %q, want %q", tt.id, finish.Outcome, tt.wantOutcome)
+			}
+		})
+	}
+}
+
+func TestTheFinishOutcomeOnRecordsRepairClearsOutcomesOffRowsWithNoFinishRecord(t *testing.T) {
+	tests := []struct {
+		name  string
+		query string
+		want  string
+	}{
+		{name: "a row with a finish record keeps its outcome", query: `SELECT coalesce(finish_outcome, 'null') FROM workspaces WHERE id = 'ws-landed'`, want: "landed"},
+		{name: "a row with no finish record loses the outcome the backfill wrote", query: `SELECT coalesce(finish_outcome, 'null') FROM workspaces WHERE id = 'ws-old-landed'`, want: "null"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			path := finishOutcomeOnRecordsFixture(t)
+
+			// Act
+			handle, err := Open(context.Background(), path, WithUnsyncedWrites(), WithLogger(dlog.NewTestLogger()))
+			if err != nil {
+				t.Fatalf("Open: %v", err)
+			}
+			handle.Close()
+
+			// Assert
+			if got := rawScalar[string](t, path, tt.query); got != tt.want {
+				t.Fatalf("%s = %q, want %q", tt.query, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestAFileTheUnboundedBackfillLeftDecodesAfterTheRepair(t *testing.T) {
+	// Arrange
+	path := finishOutcomeOnRecordsFixture(t)
+
+	// Act
+	finishes := finishOutcomesOf(t, path)
+
+	// Assert
+	if finishes["ws-old-landed"] != nil {
+		t.Fatalf("ws-old-landed Finish = %+v, want none: the row was finished before finish records existed", finishes["ws-old-landed"])
+	}
+	if got := finishes["ws-landed"]; got == nil || got.Outcome != OutcomeLanded {
+		t.Fatalf("ws-landed Finish = %+v, want a landed record", got)
+	}
+}
+
+func TestTheFinishOutcomeOnRecordsStepIsAdditive(t *testing.T) {
+	// Act
+	m := migrationTo(t, stepNamed(t, "finish_outcomes_on_records"))
+
+	// Assert
+	if m.Kind != MigrationAdditive {
+		t.Fatalf("the finish_outcomes_on_records step is %v, want additive: it clears a value the previous build never names", m.Kind)
 	}
 }
 
