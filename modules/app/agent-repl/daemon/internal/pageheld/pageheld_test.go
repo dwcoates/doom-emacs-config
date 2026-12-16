@@ -2,6 +2,7 @@ package pageheld
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -549,6 +550,47 @@ func TestAPageIsNamedByItsWorkspaceAndItsEditor(t *testing.T) {
 			// Assert
 			if got != tt.want {
 				t.Fatalf("String() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestAViewLoadedBeforeItsURLNamedAnEditorIsComparedByWorkspace(t *testing.T) {
+	tests := []struct {
+		name string
+		// views and reports are the pages each party holds.
+		views   []Page
+		reports []Page
+		want    []Cause
+	}{
+		{name: "an unnamed view and the same page reported by a named editor agree", views: []Page{pg("a")}, reports: []Page{on("main", "a")}},
+		{name: "an unnamed view and two editors' reports of the workspace agree", views: []Page{pg("a")}, reports: []Page{on("main", "a"), on("second", "a")}},
+		{name: "an unnamed view whose workspace no editor reports disagrees", views: []Page{pg("a")}, reports: []Page{on("main", "b")}, want: []Cause{ViewOnly, EmacsOnly}},
+		{name: "a report whose workspace has no view disagrees", views: nil, reports: []Page{on("main", "a")}, want: []Cause{EmacsOnly}},
+		{name: "an unnamed view with no report disagrees", views: []Page{pg("a")}, want: []Cause{ViewOnly}},
+		{name: "a named view of another editor than the report still disagrees", views: []Page{on("second", "a")}, reports: []Page{on("main", "a")}, want: []Cause{ViewOnly, EmacsOnly}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			tab := table(&counts{})
+			for i, v := range tt.views {
+				tab.ViewAttached(fmt.Sprintf("page-%d", i), v)
+			}
+			for _, r := range tt.reports {
+				tab.Held(r, LoadShown, NoProcess)
+			}
+			tab.Tick()
+
+			// Act
+			var began []Cause
+			for _, d := range tab.Tick().Began {
+				began = append(began, d.Cause)
+			}
+
+			// Assert
+			if !slices.Equal(began, tt.want) {
+				t.Fatalf("began %v, want %v", began, tt.want)
 			}
 		})
 	}
