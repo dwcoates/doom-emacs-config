@@ -1559,7 +1559,9 @@ body carries no `force' field."
   (agent-repl-itest--with-fake-daemon daemon
     (agent-repl-itest-verbs--with-workspace daemon ref
       (ignore ref)
-      (cl-letf (((symbol-function 'agent-repl--ws-current-name)
+      (cl-letf (((symbol-function 'agent-repl-roster-selection)
+                 (lambda () (list :arm :settled :ws agent-repl-itest-verbs--ws)))
+                ((symbol-function 'agent-repl--ws-current-name)
                  (lambda () agent-repl-itest-verbs--ws)))
         ;; Act.
         (let ((current-prefix-arg '(4)))
@@ -1697,7 +1699,9 @@ must equal that section's own key."
        daemon (list (agent-repl-itest-verbs--roster-row
                      (plist-get ref :id) (plist-get ref :dir)
                      :name agent-repl-itest-verbs--ws))
-        (cl-letf (((symbol-function 'agent-repl--ws-current-name)
+        (cl-letf (((symbol-function 'agent-repl-roster-selection)
+                   (lambda () (list :arm :settled :ws agent-repl-itest-verbs--ws)))
+                  ((symbol-function 'agent-repl--ws-current-name)
                    (lambda () agent-repl-itest-verbs--ws)))
           ;; Act.
           (agent-repl-merge-queue-pause)
@@ -1719,7 +1723,9 @@ repository too on a caller who asked about just this one."
     (agent-repl-itest-verbs--with-workspace daemon ref
       (ignore ref)
       (let ((agent-repl-roster-view nil))
-        (cl-letf (((symbol-function 'agent-repl--ws-current-name)
+        (cl-letf (((symbol-function 'agent-repl-roster-selection)
+                   (lambda () (list :arm :settled :ws agent-repl-itest-verbs--ws)))
+                  ((symbol-function 'agent-repl--ws-current-name)
                    (lambda () agent-repl-itest-verbs--ws)))
           ;; Act / Assert.
           (should-error (agent-repl-merge-queue-pause) :type 'user-error)
@@ -1762,7 +1768,9 @@ for pause would leave resume silently daemon-wide."
        daemon (list (agent-repl-itest-verbs--roster-row
                      (plist-get ref :id) (plist-get ref :dir)
                      :name agent-repl-itest-verbs--ws))
-        (cl-letf (((symbol-function 'agent-repl--ws-current-name)
+        (cl-letf (((symbol-function 'agent-repl-roster-selection)
+                   (lambda () (list :arm :settled :ws agent-repl-itest-verbs--ws)))
+                  ((symbol-function 'agent-repl--ws-current-name)
                    (lambda () agent-repl-itest-verbs--ws)))
           ;; Act.
           (agent-repl-merge-queue-resume)
@@ -1782,7 +1790,9 @@ Mirrors pause's refusal exactly, on the other admin verb."
     (agent-repl-itest-verbs--with-workspace daemon ref
       (ignore ref)
       (let ((agent-repl-roster-view nil))
-        (cl-letf (((symbol-function 'agent-repl--ws-current-name)
+        (cl-letf (((symbol-function 'agent-repl-roster-selection)
+                   (lambda () (list :arm :settled :ws agent-repl-itest-verbs--ws)))
+                  ((symbol-function 'agent-repl--ws-current-name)
                    (lambda () agent-repl-itest-verbs--ws)))
           ;; Act / Assert.
           (should-error (agent-repl-merge-queue-resume) :type 'user-error)
@@ -1825,7 +1835,9 @@ are stubbed."
           daemon (list (agent-repl-itest-verbs--roster-row
                         (plist-get ref :id) (plist-get ref :dir)
                         :name agent-repl-itest-verbs--ws))
-        (cl-letf (((symbol-function 'agent-repl--ws-current-name)
+        (cl-letf (((symbol-function 'agent-repl-roster-selection)
+                   (lambda () (list :arm :settled :ws agent-repl-itest-verbs--ws)))
+                  ((symbol-function 'agent-repl--ws-current-name)
                    (lambda () agent-repl-itest-verbs--ws))
                   ;; `SPC TAB n' is fixed to doom's repository, found through git;
                   ;; git is never reached in a test, so the roster's one repository space stands in.
@@ -1862,7 +1874,9 @@ workspace's ref verbatim, and the relationship is peer."
           daemon (list (agent-repl-itest-verbs--roster-row
                         (plist-get ref :id) (plist-get ref :dir)
                         :name agent-repl-itest-verbs--ws))
-        (cl-letf (((symbol-function 'agent-repl--ws-current-name)
+        (cl-letf (((symbol-function 'agent-repl-roster-selection)
+                   (lambda () (list :arm :settled :ws agent-repl-itest-verbs--ws)))
+                  ((symbol-function 'agent-repl--ws-current-name)
                    (lambda () agent-repl-itest-verbs--ws))
                   ((symbol-function 'completing-read)
                    (lambda (&rest _)
@@ -1894,7 +1908,9 @@ the forked context: a child forked from its owner, which lands itself."
           daemon (list (agent-repl-itest-verbs--roster-row
                         (plist-get ref :id) (plist-get ref :dir)
                         :name agent-repl-itest-verbs--ws))
-        (cl-letf (((symbol-function 'agent-repl--ws-current-name)
+        (cl-letf (((symbol-function 'agent-repl-roster-selection)
+                   (lambda () (list :arm :settled :ws agent-repl-itest-verbs--ws)))
+                  ((symbol-function 'agent-repl--ws-current-name)
                    (lambda () agent-repl-itest-verbs--ws))
                   ((symbol-function 'completing-read)
                    (lambda (&rest _)
@@ -1930,7 +1946,9 @@ on the daemon's default instead."
                         (plist-get ref :id) (plist-get ref :dir)
                         :name agent-repl-itest-verbs--ws))
         (let (offered)
-          (cl-letf (((symbol-function 'agent-repl--ws-current-name)
+          (cl-letf (((symbol-function 'agent-repl-roster-selection)
+                     (lambda () (list :arm :settled :ws agent-repl-itest-verbs--ws)))
+                    ((symbol-function 'agent-repl--ws-current-name)
                      (lambda () agent-repl-itest-verbs--ws))
                     ((symbol-function 'agent-repl--main-worktree-for-dir)
                      (lambda (_dir)

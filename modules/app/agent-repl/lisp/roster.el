@@ -86,9 +86,6 @@
 (declare-function agent-repl--ws-put "workspace" (ws key val))
 (declare-function agent-repl--ws-create "workspace" (ws &optional project-dir))
 (declare-function agent-repl--ws-del "workspace" (ws))
-(declare-function agent-repl--ws-persp-name "workspace" (persp))
-(declare-function agent-repl--ws-persp-kill-asked-p "workspace" (ws))
-(declare-function agent-repl--ws-add-before-kill-hook "workspace" (fn))
 (declare-function agent-repl--ws-revive "workspace" (ws))
 (declare-function agent-repl--ws-land-then-kill "workspace" (ws))
 (declare-function agent-repl--ws-rename-state "workspace" (old new dir))
@@ -1529,10 +1526,9 @@ contained is told by `agent-repl-roster--tear-down-tab'."
 
 (defun agent-repl-roster--release-tab (name)
   "Forget NAME's open and save its composer, the steps before its persp goes.
-Shared by every end of a tab: the roster's teardown
-\(`agent-repl-roster--dismantle-tab') and a kill agent-repl did not ask
-for (`agent-repl-roster--forget-unasked-persp-kill').  A failed save is
-recorded at ERROR and the end goes on: the tab is going either way."
+A step of every end of a tab (`agent-repl-roster--dismantle-tab').  A
+failed save is recorded at ERROR and the end goes on: the tab is going
+either way."
   (agent-repl-open-tabs-forget name)
   (condition-case err
       (agent-repl--input-save-unsent name)
@@ -1546,41 +1542,6 @@ RELEASED marks the tombstone a release: the daemon still lists the
 workspace, so its next open is a re-hold (`agent-repl-roster--open-tab')."
   (agent-repl--ws-del name)
   (agent-repl--ws-put name :released (and released t)))
-
-;; A TAB'S PERSPECTIVE NEVER DIES WITHOUT ITS TAB.  Every roster reader
-;; takes a live registry entry for a tab it can switch to: the follow of
-;; the roster's selection (`agent-repl-roster-apply-current') resolves the
-;; selected id to a name and switches to it.  Doom's `+workspace/kill'
-;; (2026-12-15, on merge-queue-row-mocks) and persp-mode's autokill of a
-;; persp whose last buffer left kill a perspective without agent-repl's
-;; teardown, which left the entry live with no perspective behind it: every
-;; roster push and SelectWorkspace answer that selected it then failed on
-;; "is not an available workspace" until Emacs restarted.  So a kill
-;; agent-repl did not ask for ends the tab the way the roster's own
-;; release does, and the daemon, which still lists the workspace, has the
-;; tab opened again by the next roster walk.
-
-(defun agent-repl-roster--forget-unasked-persp-kill (persp)
-  "End the tab of PERSP, a roster-owned workspace, killed unasked.
-Registered on `persp-before-kill-functions'
-\(`agent-repl--ws-add-before-kill-hook').  A kill agent-repl asked for
-\(`agent-repl--ws-persp-kill-asked-p') is its own teardown's, which ends
-the tab itself; so is a perspective with no live roster-owned entry.  Any
-other kill releases the tab (`agent-repl-roster--release-tab') while its
-buffers still stand, and tombstones it as released, recorded at INFO with
-the command that killed it."
-  (let ((name (agent-repl--ws-persp-name persp)))
-    (when (and name
-               (agent-repl--ws-live-p name)
-               (agent-repl--ws-get name :ref)
-               (not (agent-repl--ws-persp-kill-asked-p name)))
-      (agent-repl--info name "elisp.roster.tab-unasked-kill: ws={ws} id={id} command={command}"
-                        :ws name :id (plist-get (agent-repl--ws-get name :ref) :id)
-                        :command this-command)
-      (agent-repl-roster--release-tab name)
-      (agent-repl-roster--tombstone-tab name t))))
-
-(agent-repl--ws-add-before-kill-hook #'agent-repl-roster--forget-unasked-persp-kill)
 
 (defun agent-repl-roster--selection-beyond (name)
   "Return the id the standing roster selects when it is not NAME\='s, or nil.
@@ -2168,6 +2129,37 @@ caller asks `agent-repl-roster-drawn-tab-order' whether it is drawn."
   "Return ROSTER's selected workspace id, or nil when there is none."
   (plist-get (plist-get (plist-get roster :current) :workspace) :id))
 
+(defun agent-repl-roster-selection ()
+  "Return the one selection, as the workspace verbs act on it.
+THE DAEMON'S SELECTION IS THE ONE SELECTION, and a verb acting on \"the
+current workspace\" acts on the workspace it names, never on one of its
+own.  The answer is a plist:
+
+  - `(:arm :settled :ws NAME)': the standing roster selects NAME and the
+    frame shows it.  A settled switch always ends here, because a selection
+    the frame cannot show is rolled back (`agent-repl-roster-move-frame').
+  - `(:arm :settling :selected SELECTED :shown SHOWN)': a switch is still in
+    flight, so the highlight and the frame differ for a moment.  SELECTED
+    is the selected tab\='s name, nil while its tab is not open yet.
+  - `(:arm :none :shown SHOWN)': no view the standing stream served names a
+    selection (no daemon yet, or it selects nothing)."
+  (let* ((id (and (agent-repl-roster--held-revision)
+                  (agent-repl-roster--current-id agent-repl-roster-view)))
+         (name (and id (agent-repl--ws-by-ref-id id)))
+         (shown (agent-repl--ws-current-name)))
+    (cond
+     ((null id) (list :arm :none :shown shown))
+     ((and name (equal name shown)) (list :arm :settled :ws name))
+     (t (list :arm :settling :selected name :shown shown)))))
+
+(defun agent-repl-roster-selected-workspace ()
+  "Return the settled selection's workspace name, or nil.
+`agent-repl-roster-selection''s `:settled' name; nil while a switch is
+settling or nothing is selected.  For a read that defaults something to
+where the user is, never for a verb that acts on it."
+  (let ((selection (agent-repl-roster-selection)))
+    (and (eq (plist-get selection :arm) :settled) (plist-get selection :ws))))
+
 (defun agent-repl-roster-departure-landing (ws)
   "Return the workspace a close of WS lands the user on, or nil.
 THE DAEMON'S RULE (frontend.v1.RosterCurrentWorkspace.departure_landing):
@@ -2208,6 +2200,9 @@ the decisions.  The FIRST judgment of an id is INFO, its repeats DEBUG.")
 (declare-function agent-repl-host-release-confirmed "host" (revision))
 (declare-function agent-repl-host-forget-confirming "host" (reason))
 (declare-function agent-repl-host-ref "host" (ws))
+(declare-function agent-repl-host-roll-back-selection "host" (shown unshown-ref cause))
+(declare-function agent-repl--ws-persp-exists-p "workspace" (ws))
+(declare-function agent-repl--ws-system-available-p "workspace" ())
 (declare-function agent-repl--maybe-autoselect-input "panels" (ws))
 
 (defvar agent-repl-host-last-request)
@@ -2354,8 +2349,25 @@ INFO with the push\='s timing.  Returns NAME."
                     :since_request_ms (agent-repl-roster--ms-since
                      (and (equal (car agent-repl-host-last-request) name)
                           (cdr agent-repl-host-last-request))))
-  (agent-repl-roster-move-frame name)
-  name)
+  (and (agent-repl-roster-move-frame name) name))
+
+(defvar agent-repl-roster--unshowable nil
+  "The last selection the frame could not show, as (NAME . SHOWN), or nil.
+Set by `agent-repl-roster-move-frame' when it rolls a selection back, and
+cleared by its next successful move, so a selection that cannot be shown
+and cannot be rolled back (the frame stands on no workspace) is reported
+once, not on every roster push that still names it.")
+
+(defun agent-repl-roster--unshowable-cause (name)
+  "Return why the frame cannot show workspace NAME, or nil when it can.
+`(:arm :no-perspective)' when the workspace system is up and NAME holds a
+tab with no perspective behind it: agent-repl kills a tab\='s perspective
+only in its own teardown, and refuses every other kill
+\(`agent-repl--ws-refuse-unasked-persp-kill'), so a missing one is a
+violated invariant, reported at its origin and never re-created here."
+  (and (agent-repl--ws-system-available-p)
+       (not (agent-repl--ws-persp-exists-p name))
+       (list :arm :no-perspective)))
 
 (defun agent-repl-roster-move-frame (name)
   "Move the frame to workspace NAME, landing in its input window.
@@ -2363,14 +2375,62 @@ The one way the frame moves to a selected workspace: the roster's follow
 \(`agent-repl-roster-apply-current') and Emacs's own switch request, which
 moves the frame at once rather than after the daemon's answer and push
 \(`agent-repl-host-request-switch').  Bound as a follow, so the activation
-is never counted as a second switch (`agent-repl-host--editor-switches')."
-  (let ((agent-repl-roster-following t))
-    (agent-repl--ws-switch name))
-  ;; LAND IN THE INPUT WINDOW AT ONCE, before the next redisplay, rather
-  ;; than only on the deferred switch pass: a frame redisplayed with the
-  ;; webview selected hands the page a focus event and a repaint from
-  ;; blank -- the flash keyboard switches showed and sidebar ones did not.
-  (agent-repl--maybe-autoselect-input name))
+is never counted as a second switch (`agent-repl-host--editor-switches').
+
+THE MOVE HAS EXACTLY TWO OUTCOMES, so the daemon's selection never settles
+on a workspace the frame does not show: the frame shows NAME and this
+answers t, or the frame cannot (`agent-repl-roster--unshowable-cause', or
+the switch signals) and the selection is rolled back onto the workspace
+the frame still shows (`agent-repl-roster--roll-back'), answering nil.
+The failure is handled here and not signalled, so the roster push that
+carried the selection still applies whole."
+  (let* ((shown (agent-repl--ws-current-name))
+         (cause (agent-repl-roster--unshowable-cause name)))
+    (cond
+     ((equal agent-repl-roster--unshowable (cons name shown))
+      (agent-repl--log name "elisp.roster.selection-still-unshowable: ws={ws} shown={shown}"
+                       :ws name :shown shown)
+      nil)
+     (t
+      (unless cause
+        (condition-case err
+            (let ((agent-repl-roster-following t))
+              (agent-repl--ws-switch name))
+          (error
+           (setq cause (list :arm :switch-failed
+                             :value (list :error (error-message-string err)))))))
+      (if cause
+          (progn
+            (agent-repl-roster--roll-back name shown cause)
+            nil)
+        (setq agent-repl-roster--unshowable nil)
+        ;; LAND IN THE INPUT WINDOW AT ONCE, before the next redisplay, rather
+        ;; than only on the deferred switch pass: a frame redisplayed with the
+        ;; webview selected hands the page a focus event and a repaint from
+        ;; blank -- the flash keyboard switches showed and sidebar ones did not.
+        (agent-repl--maybe-autoselect-input name)
+        t)))))
+
+(defun agent-repl-roster--roll-back (name shown cause)
+  "Report the frame could not show NAME for CAUSE, and roll back to SHOWN.
+The selection goes back to SHOWN.  Recorded ONCE, at ERROR, with both
+workspaces and both ids (`elisp.roster.selection-rolled-back'), and told
+in the echo area.  The selection goes back through
+`agent-repl-host-roll-back-selection'; when
+SHOWN is no workspace the daemon knows there is nothing to put it back on,
+which the record says (`shown-id=none').  Either way the pair is remembered
+\(`agent-repl-roster--unshowable'), so the pushes still naming NAME add
+nothing to the log."
+  (let* ((unshown-ref (agent-repl--ws-get name :ref))
+         (shown-ref (and shown (agent-repl-host-ref shown))))
+    (setq agent-repl-roster--unshowable (cons name shown))
+    (agent-repl--error name "elisp.roster.selection-rolled-back: ws={ws} id={id} shown={shown} shown-id={shown_id} cause={cause}"
+                       :ws name :id (or (plist-get unshown-ref :id) "none")
+                       :shown (or shown "none") :shown_id (or (plist-get shown-ref :id) "none")
+                       :cause (prin1-to-string cause))
+    (message "[agent-repl] Could not show %s, so the selection stays on %s" name (or shown "no workspace"))
+    (when (and shown-ref unshown-ref)
+      (agent-repl-host-roll-back-selection shown unshown-ref cause))))
 
 ;;;; ---- The finish edge --------------------------------------------------
 

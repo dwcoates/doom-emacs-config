@@ -1664,7 +1664,7 @@ says now rather than wait for a push that will never come."
     (agent-repl-host-request-switch "ws-2" 'slot)
     ;; Assert
     (should (agent-repl-test-host--logged-p
-             :info "elisp.host.switch-requested ws=ws-2 trigger=slot shown=ws-1 pending=none"))))
+             :info "elisp.host.switch-requested ws=ws-2 id=ws-id-2 held=t trigger=slot shown=ws-1 pending=none"))))
 
 (ert-deftest agent-repl-test-host-a-request-moves-no-frame ()
   "A request never switches the frame itself."
@@ -1879,6 +1879,32 @@ selection with it."
       (should (eq (nth 1 call) agent-repl-test-host--live))
       (should (equal (plist-get (nth 2 call) :workspace) agent-repl-test-host--unheld-ref)))))
 
+(ert-deftest agent-repl-test-host-a-rollback-selects-the-shown-workspace-conditionally ()
+  "A rollback selects the shown workspace, keeps the history, and names the unshown one."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe-three)
+    ;; Act
+    (agent-repl-host-roll-back-selection "ws-1" (agent-repl-host-ref "ws-2") '(:arm :no-perspective))
+    ;; Assert
+    (let ((request (nth 2 (cl-find "SelectWorkspace" agent-repl-test-host--calls :key #'car :test #'equal))))
+      (should (equal (plist-get (plist-get request :workspace) :id) "ws-id-1"))
+      (should (plist-get request :keep-selection-history))
+      (should (equal (plist-get request :rollback)
+                     (list :unshown (agent-repl-host-ref "ws-2") :cause '(:arm :no-perspective)))))))
+
+(ert-deftest agent-repl-test-host-a-rollback-waits-behind-the-select-in-flight ()
+  "A rollback is one more select in the one queue, sent after the one in flight."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe-three)
+    (agent-repl-host-select "ws-2")
+    ;; Act
+    (agent-repl-host-roll-back-selection "ws-1" (agent-repl-host-ref "ws-2") '(:arm :no-perspective))
+    ;; Assert
+    (should (equal (agent-repl-test-host--selected-ids) '("ws-id-2")))
+    (should (plist-get (nth 5 agent-repl-host--select-queued) :unshown))))
+
 (ert-deftest agent-repl-test-host-an-unheld-selection-queues-behind-a-held-one ()
   "One queue orders every selection, held or not: an unheld one waits its turn."
   (agent-repl-test-host--with-harness
@@ -1892,26 +1918,26 @@ selection with it."
     (should (equal (agent-repl-test-host--selected-ids) '("ws-id-1")))
     (should (equal (car agent-repl-host--select-queued) agent-repl-test-host--unheld-ref))))
 
-(ert-deftest agent-repl-test-host-request-switch-ref-of-a-held-workspace-moves-by-name ()
-  "A held workspace's ref takes the name path: the select names its own ref."
+(ert-deftest agent-repl-test-host-request-switch-by-ref-of-a-held-workspace-moves-by-name ()
+  "A held workspace's ref takes the held path: one record, `held=t'."
   (agent-repl-test-host--with-harness
     ;; Arrange
     (agent-repl-test-host--subscribe-three)
     (setq agent-repl-test-host--current-ws "ws-1")
     ;; Act
-    (agent-repl-host-request-switch-ref (agent-repl-host-ref "ws-2") 'picker)
+    (agent-repl-host-request-switch (agent-repl-host-ref "ws-2") 'picker)
     ;; Assert
     (should (agent-repl-test-host--logged-p
-             :info "elisp.host.switch-requested ws=ws-2 trigger=picker"))))
+             :info "elisp.host.switch-requested ws=ws-2 id=ws-id-2 held=t trigger=picker"))))
 
-(ert-deftest agent-repl-test-host-request-switch-ref-of-an-unheld-workspace-selects-it ()
+(ert-deftest agent-repl-test-host-request-switch-by-ref-of-an-unheld-workspace-selects-it ()
   "An unheld workspace is selected by its ref, and the frame is not moved here."
   (agent-repl-test-host--with-harness
     (agent-repl-test-host--stand-primary)
     ;; Arrange
     (setq agent-repl-test-host--current-ws "ws-1")
     ;; Act
-    (agent-repl-host-request-switch-ref agent-repl-test-host--unheld-ref 'notification)
+    (agent-repl-host-request-switch agent-repl-test-host--unheld-ref 'notification)
     ;; Assert
     (should (equal (agent-repl-test-host--selected-ids) '("ws-id-folded")))
     (should-not agent-repl-host-last-request)))
@@ -3113,7 +3139,7 @@ answers `:unknown' and records the breach rather than opening."
     ;; Assert
     (should (equal (agent-repl-test-host--selected-ids) '("ws-id-folded")))
     (should (agent-repl-test-host--logged-p
-             :info "elisp.host.switch-requested-unheld id=ws-id-folded trigger=sidebar"))))
+             :info "elisp.host.switch-requested ws=none id=ws-id-folded held=nil trigger=sidebar"))))
 
 (ert-deftest agent-repl-test-host-select-requested-is-a-sidebar-switch-request ()
   "The click takes the key's own path, recorded with the `sidebar' trigger."
@@ -3125,7 +3151,7 @@ answers `:unknown' and records the breach rather than opening."
     (agent-repl-host-select-requested (agent-repl-test-host--ref "ws-id-2" "/tmp/ws-2"))
     ;; Assert
     (should (agent-repl-test-host--logged-p
-             :info "elisp.host.switch-requested ws=ws-2 trigger=sidebar shown=ws-1 pending=none"))))
+             :info "elisp.host.switch-requested ws=ws-2 id=ws-id-2 held=t trigger=sidebar shown=ws-1 pending=none"))))
 
 (ert-deftest agent-repl-test-host-select-requested-is-counted ()
   "A sidebar row's click is the user's switch, counted as a key's is."
@@ -6035,6 +6061,21 @@ follow came some 50ms later (2026-10-15 switch-bench)."
       ;; that size (2026-10-16: the page painted at the old height first).
       (should (equal (reverse moved) '("ws-2" :fitted (:shown "ws-2"))))
       (should (equal (agent-repl-test-host--selected-ids) '("ws-id-2"))))))
+
+(ert-deftest agent-repl-test-host-a-switch-request-the-frame-cannot-show-shows-no-page ()
+  "A move the roster's move site could not make shows no page and fits nothing:
+the move site already rolled the selection back."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe-three)
+    (agent-repl-test-host--moving "ws-1" '("ws-1" "ws-2")
+      (cl-letf (((symbol-function 'agent-repl-roster-move-frame) (lambda (_ws) nil)))
+        ;; Act
+        (agent-repl-host-request-switch "ws-2" 'cycle)
+        ;; Assert
+        (should-not moved)
+        (should (agent-repl-test-host--logged-p
+                 :info "elisp.host.move-on-request ws=ws-2 decision=unshowable from=ws-1"))))))
 
 (ert-deftest agent-repl-test-host-a-switch-request-with-no-page-moves-the-frame-alone ()
   "A workspace whose page the host does not hold yet moves the frame; the

@@ -37,12 +37,12 @@
 (require 'cl-lib)
 (require 'subr-x)
 
+(declare-function agent-repl-host-request-switch "host" (target trigger &optional name narrow-keys))
 (declare-function agent-repl--global-state-file "core" (relative))
 (declare-function agent-repl--when-minibuffer-free "workspace" (scope label key fn))
 (declare-function agent-repl-verbs--read-required-prompt "verbs" (prompt-text refusal &optional history-file))
 (declare-function agent-repl--send "input" (origin &optional prompt ws force-metaprompt))
 (declare-function agent-repl--sidebar-app-last-thread "commands" ())
-(declare-function agent-repl-host-request-switch-ref "host" (ref trigger))
 (declare-function agent-repl-link-primary "daemon-link" ())
 (declare-function agent-repl-rpc-create-thread "rpc" (conn request &rest keys))
 (declare-function agent-repl-roster-threads "roster" (&optional roster))
@@ -149,10 +149,10 @@ A thread is visible only while it is the selection
 \(frontend.v1.RosterRowVisibility), so the one asked for usually has no
 workspace here yet: the switch is requested by its ref, and the roster
 push that marks it selected opens it
-\(`agent-repl-host-request-switch-ref')."
+\(`agent-repl-host-request-switch')."
   (agent-repl--info agent-repl-threads--log-scope "elisp.threads.open id={id} name={name} trigger={trigger}"
                     :id (plist-get (plist-get row :thread) :id) :name (plist-get row :name) :trigger trigger)
-  (agent-repl-host-request-switch-ref (plist-get row :thread) trigger))
+  (agent-repl-host-request-switch (plist-get row :thread) trigger))
 
 (defun agent-repl-thread-recent ()
   "Open the thread last asked a question (`SPC TAB T\=')."

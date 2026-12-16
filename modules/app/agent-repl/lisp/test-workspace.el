@@ -605,6 +605,76 @@ scratch-bound and the feature withdrawn afterwards."
           (should (memq #'agent-repl--ws-record-persp-kill persp-before-kill-functions)))
       (unless already (setq features (delq 'persp-mode features))))))
 
+;;;; ---- Tests: an unasked kill of a tab's perspective is refused ----
+
+(defmacro agent-repl-test-ws--with-tab (asked &rest body)
+  "Run BODY with \"alpha\" a roster-owned tab and ASKED the kill agent-repl asked for.
+A perspective is its name here.  Each INFO record is collected into `infos'."
+  (declare (indent 1))
+  `(agent-repl-test--with-clean-state
+     (let ((infos nil))
+       (agent-repl--ws-put "alpha" :project-dir "/w/alpha")
+       (agent-repl--ws-put "alpha" :ref '(:id "w-alpha" :dir "/w/alpha"))
+       (agent-repl--ws-put "scratch" :project-dir "/w/scratch")
+       (cl-letf (((symbol-function 'agent-repl--ws-persp-name) #'identity)
+                 ((symbol-function 'agent-repl--ws-persp-kill-asked-p)
+                  (lambda (ws) (equal ws ,asked)))
+                 ((symbol-function 'agent-repl--emit-info)
+                  (agent-repl-test--record-into infos)))
+         ,@body))))
+
+(ert-deftest agent-repl-test-ws-an-unasked-kill-of-a-tab-is-refused-naming-the-verbs ()
+  "Doom's `+workspace/kill' on a tab is refused with a message naming SPC j d and SPC j x."
+  (agent-repl-test-ws--with-tab nil
+    (let ((this-command '+workspace/kill))
+      ;; Act
+      (let ((err (should-error (agent-repl--ws-refuse-unasked-persp-kill "alpha") :type 'user-error)))
+        ;; Assert
+        (should (equal (cadr err)
+                       "alpha is an agent-repl workspace: finish it with SPC j d, or kill its session with SPC j x"))
+        (should (member "elisp.workspace.persp-kill-refused: ws=alpha command=+workspace/kill" infos))))))
+
+(ert-deftest agent-repl-test-ws-agent-repls-own-kill-of-a-tab-is-let-through ()
+  "agent-repl's own teardown kill is not refused."
+  (agent-repl-test-ws--with-tab "alpha"
+    ;; Act / Assert
+    (should-not (agent-repl--ws-refuse-unasked-persp-kill "alpha"))
+    (should-not infos)))
+
+(ert-deftest agent-repl-test-ws-a-kill-of-a-perspective-that-is-no-tab-is-let-through ()
+  "A perspective with no roster-owned tab is not agent-repl's to refuse."
+  (agent-repl-test-ws--with-tab nil
+    ;; Act / Assert
+    (should-not (agent-repl--ws-refuse-unasked-persp-kill "scratch"))
+    (should-not (agent-repl--ws-refuse-unasked-persp-kill "main"))))
+
+(ert-deftest agent-repl-test-ws-a-refused-kill-aborts-the-kill-before-any-buffer-leaves ()
+  "The refusal signals from the kill hook, so a kill running the hook stops there."
+  (agent-repl-test-ws--with-tab nil
+    (let ((removed nil)
+          (persp-before-kill-functions (list #'agent-repl--ws-refuse-unasked-persp-kill)))
+      ;; Act
+      (should-error (progn (run-hook-with-args 'persp-before-kill-functions "alpha")
+                           (setq removed t))
+                    :type 'user-error)
+      ;; Assert
+      (should-not removed))))
+
+(ert-deftest agent-repl-test-ws-the-unasked-kill-refusal-is-registered-when-persp-mode-loads ()
+  "Loading persp-mode puts the refusal on `persp-before-kill-functions'."
+  ;; Arrange
+  (let ((persp-before-kill-functions nil)
+        (persp-activated-functions nil)
+        (persp-before-deactivate-functions nil)
+        (already (featurep 'persp-mode)))
+    (unwind-protect
+        (progn
+          ;; Act
+          (unless already (provide 'persp-mode))
+          ;; Assert
+          (should (memq #'agent-repl--ws-refuse-unasked-persp-kill persp-before-kill-functions)))
+      (unless already (setq features (delq 'persp-mode features))))))
+
 ;;;; ---- Tests: ws-forget (hard removal of a tombstone) ----
 
 (ert-deftest agent-repl-test-ws-forget-removes-tombstoned-entry ()

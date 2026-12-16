@@ -489,3 +489,36 @@ func TestSelectSwitchCarriesTheNarrowingAsked(t *testing.T) {
 		})
 	}
 }
+
+func TestSelectSwitchCarriesTheRollback(t *testing.T) {
+	unshown := &workspacev1.WorkspaceRef{Id: "w2", Dir: "/w2"}
+	tests := []struct {
+		name string
+		req  *agentreplv1.SelectWorkspaceRequest
+		want *workspace.Rollback
+	}{
+		{"no rollback", &agentreplv1.SelectWorkspaceRequest{}, nil},
+		{"no perspective", &agentreplv1.SelectWorkspaceRequest{Rollback: &agentreplv1.SelectionRollback{
+			Unshown: unshown,
+			Cause:   &agentreplv1.SelectionRollbackCause{Cause: &agentreplv1.SelectionRollbackCause_NoPerspective{NoPerspective: &agentreplv1.SelectionRollbackNoPerspective{}}},
+		}}, &workspace.Rollback{Unshown: "w2", Cause: "no_perspective"}},
+		{"switch failed", &agentreplv1.SelectWorkspaceRequest{Rollback: &agentreplv1.SelectionRollback{
+			Unshown: unshown,
+			Cause:   &agentreplv1.SelectionRollbackCause{Cause: &agentreplv1.SelectionRollbackCause_SwitchFailed{SwitchFailed: &agentreplv1.SelectionRollbackSwitchFailed{Error: "boom"}}},
+		}}, &workspace.Rollback{Unshown: "w2", Cause: "switch_failed: boom"}},
+		{"a cause this revision does not name", &agentreplv1.SelectWorkspaceRequest{Rollback: &agentreplv1.SelectionRollback{
+			Unshown: unshown, Cause: &agentreplv1.SelectionRollbackCause{},
+		}}, &workspace.Rollback{Unshown: "w2", Cause: "unnamed"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act.
+			got := selectSwitch(tt.req).Rollback
+
+			// Assert.
+			if (got == nil) != (tt.want == nil) || (got != nil && *got != *tt.want) {
+				t.Fatalf("selectSwitch(...).Rollback = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}

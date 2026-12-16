@@ -80,7 +80,7 @@
 (declare-function agent-repl-popup-open "agent-repl-popup" (path &optional line))
 (declare-function agent-repl-host-register "agent-repl-host" (conn dir on-done &optional workspace on-refused))
 (declare-function agent-repl-verbs-register-refusal-sentence "verbs" (dir value))
-(declare-function agent-repl-host-request-switch "host" (ws trigger))
+(declare-function agent-repl-host-request-switch "host" (target trigger &optional name narrow-keys))
 (declare-function agent-repl-host-pending-selection "host" ())
 (declare-function agent-repl-link-primary "agent-repl-daemon-link" ())
 (declare-function agent-repl-verbs-select-minted "agent-repl-verbs"
@@ -108,7 +108,6 @@
 (declare-function agent-repl-roster-row-instant-ms "agent-repl-roster" (row field))
 (declare-function agent-repl-roster-threads "agent-repl-roster" (&optional roster))
 (declare-function agent-repl-roster-thread-row-ws "agent-repl-roster" (row))
-(declare-function agent-repl-host-request-switch-ref "host" (ref trigger &optional name narrow-keys))
 (declare-function agent-repl-roster-last-interacted-ms "roster" (ws))
 (declare-function agent-repl-verb-show-ref "verbs" (ref))
 (declare-function agent-repl-roster-shown-app "agent-repl-roster" (&optional roster))
@@ -1451,7 +1450,7 @@ daemon-minted and there is no spelling of it Emacs could construct."
         (agent-repl--info (agent-repl--ws-current-log-name)
                           "elisp.commands.switch-selects-unheld name={name} id={id}"
                           :name (plist-get entry :name) :id (plist-get ref :id))
-        (agent-repl-host-request-switch-ref ref 'picker))
+        (agent-repl-host-request-switch ref 'picker))
        (ref
         (agent-repl--info (agent-repl--ws-current-log-name)
                           "elisp.commands.switch-opens-absent name={name} id={id}"
@@ -1849,7 +1848,7 @@ switched to here.
 
 REF-FN, when given, maps the target's name to its `WorkspaceRef' (nil for a
 name it does not know), and the request goes by that ref
-\(`agent-repl-host-request-switch-ref'), which holds a held workspace by
+\(`agent-repl-host-request-switch'), which holds a held workspace by
 name and selects an unheld one through the daemon.
 
 A bar with no tabs, and a start TARGET-FN finds no tab from (a pseudo
@@ -1875,7 +1874,7 @@ harvest fails a run on every warning."
                         :n n :from current :target target)
       (let ((ref (and ref-fn (funcall ref-fn target))))
         (if ref
-            (agent-repl-host-request-switch-ref ref trigger target)
+            (agent-repl-host-request-switch ref trigger target)
           (agent-repl-host-request-switch target trigger))))))
 
 (defun agent-repl--drawn-row-ref (rows)
@@ -1891,7 +1890,7 @@ roster the daemon pushes and not from the tabs this editor holds, so a row
 with no tab (a child the daemon does not show) is a stop like any other.
 Rows a collapsed space folds away are passed over but still place a walk
 standing on one.  A step to such a row selects it through the daemon
-\(`agent-repl-host-request-switch-ref').  The number keys stay the
+\(`agent-repl-host-request-switch').  The number keys stay the
 daemon's tab numbers: the sidebar draws a tabless row with no number, so
 no key names it."
   (let* ((rows (and (fboundp 'agent-repl-roster-drawn-rows) (agent-repl-roster-drawn-rows)))
@@ -2051,7 +2050,7 @@ entry, so it is requested by its ref."
   "Request the switch to NAME by TRIGGER, by ref when ENTRIES need one."
   (let ((ref (funcall (agent-repl--entries-ref-fn entries) name)))
     (if ref
-        (agent-repl-host-request-switch-ref ref trigger name)
+        (agent-repl-host-request-switch ref trigger name)
       (agent-repl-host-request-switch name trigger))))
 
 (defun agent-repl--recency-walk (n)
@@ -2060,7 +2059,7 @@ entry, so it is requested by its ref."
 wrapping at both ends, and land on ANY workspace of it, whatever its
 section, not only a drawn tab: a step to a workspace this editor holds no
 tab for selects it through the daemon by its ref
-\(`agent-repl-host-request-switch-ref'), and the sidebar's section follows
+\(`agent-repl-host-request-switch'), and the sidebar's section follows
 the selection.
 
 A STEP IS NOT AN INTERACTION.  The switch is requested with the
@@ -2120,7 +2119,7 @@ unnumbered, still on the bar (B24).  The press does what a click on the
 row does (`frontend.v1.RosterRowClick'), and every one of those ends by
 selecting the workspace: `:select' switches to it by its ref, which
 reaches a workspace this editor does not hold
-\(`agent-repl-host-request-switch-ref'); `:show' shows a backlogged one
+\(`agent-repl-host-request-switch'); `:show' shows a backlogged one
 again and lands on it (`agent-repl-verb-show-ref'); `:reopen' reopens a
 finished or merged one and lands on its tab, as the switcher does.  A
 merged workspace\='s reopen is the plain one: reverting its merge is a
@@ -2141,7 +2140,7 @@ workspace."
      ((eq click :select)
       (agent-repl--info log-ws "elisp.commands.switch-to-workspace-section-select n={n} section={section} id={id} click={click}"
                         :n n :section section :id (plist-get ref :id) :click click)
-      (agent-repl-host-request-switch-ref ref 'slot))
+      (agent-repl-host-request-switch ref 'slot))
      ((eq click :show)
       (agent-repl--info log-ws "elisp.commands.switch-to-workspace-section-show n={n} section={section} id={id} click={click}"
                         :n n :section section :id (plist-get ref :id) :click click)

@@ -1668,6 +1668,20 @@ type Switch struct {
 	// SelectWorkspaceRequest.narrow_keys); unset, the select narrows by the
 	// selection's one rule (sidebar.Resolver.KeysNarrowedAfter).
 	NarrowKeys bool
+	// Rollback, when set, makes the select the editor's taking back of a
+	// selection it could not show (agentrepl.v1 SelectWorkspaceRequest.rollback):
+	// it applies only while Rollback.Unshown is still current.
+	Rollback *Rollback
+}
+
+// Rollback is the editor's report that it could not show the selected
+// workspace Unshown, for Cause; the select it rides on puts the selection back
+// on the workspace the editor shows.
+type Rollback struct {
+	// Unshown is the workspace the roster selected and the editor could not show.
+	Unshown ids.WorkspaceID
+	// Cause says why, for the record ("no_perspective", or the switch's error).
+	Cause string
 }
 
 // String names the history for the log.

@@ -185,6 +185,7 @@ whose calls are the observation."
            (agent-repl-host--confirming nil)
            (agent-repl-host-last-request nil)
            (agent-repl-roster--judged-current nil)
+           (agent-repl-roster--unshowable nil)
            (agent-repl-roster--pushed-at nil)
            (agent-repl-test-roster--landed nil)
            (agent-repl-test-roster--following-at-switch :unset)
@@ -4777,6 +4778,109 @@ a second switch, and lands in the destination's input window."
       ;; Assert
       (should (equal (list switched-following landed) '(t "alpha"))))))
 
+;;;; ---- The one selection verbs act on ----
+
+(ert-deftest agent-repl-test-roster-selection-arms ()
+  "The selection is settled only when the roster's selection is the frame's."
+  (dolist (case '(("a" "one" (:arm :settled :ws "one"))
+                  ("b" "one" (:arm :settling :selected "two" :shown "one"))
+                  (nil "one" (:arm :none :shown "one"))))
+    (agent-repl-test-roster--with-editor
+      ;; Arrange
+      (setq agent-repl-test-roster--current-name (nth 1 case))
+      (agent-repl-roster-apply (agent-repl-test-roster--two-tabs (nth 0 case)))
+      (setq agent-repl-test-roster--current-name (nth 1 case))
+      ;; Act / Assert
+      (should (equal (agent-repl-roster-selection) (nth 2 case))))))
+
+(ert-deftest agent-repl-test-roster-selected-workspace-is-only-the-settled-one ()
+  "A default read takes only a settled selection, never one still settling."
+  (agent-repl-test-roster--with-editor
+    (setq agent-repl-test-roster--current-name "one")
+    (cl-letf (((symbol-function 'agent-repl-roster-move-frame) (lambda (_ws) nil)))
+      (agent-repl-roster-apply (agent-repl-test-roster--two-tabs "b")))
+    ;; Act / Assert
+    (should-not (agent-repl-roster-selected-workspace))
+    (cl-letf (((symbol-function 'agent-repl-roster-selection)
+               (lambda () '(:arm :settled :ws "one"))))
+      (should (equal (agent-repl-roster-selected-workspace) "one")))))
+
+;;;; ---- A selection the frame cannot show is rolled back ----
+
+(defmacro agent-repl-test-roster--unshowable (missing &rest body)
+  "Run BODY in the editor fixture on \"one\", the roster selecting \"two\".
+MISSING non-nil makes \"two\" a tab with no perspective behind it.  Each
+rollback is recorded into `rollbacks' as (SHOWN UNSHOWN-ID CAUSE), and each
+ERROR record into `errors'."
+  (declare (indent 1))
+  `(agent-repl-test-roster--with-editor
+     (let ((rollbacks nil)
+           (errors nil))
+       (setq agent-repl-test-roster--current-name "one")
+       (cl-letf (((symbol-function 'agent-repl--ws-system-available-p) (lambda () t))
+                 ((symbol-function 'agent-repl--ws-persp-exists-p)
+                  (lambda (ws) (not (and ,missing (equal ws "two")))))
+                 ((symbol-function 'agent-repl-host-ref)
+                  (lambda (ws) (agent-repl--ws-get ws :ref)))
+                 ((symbol-function 'agent-repl-host-roll-back-selection)
+                  (lambda (shown unshown cause)
+                    (push (list shown (plist-get unshown :id) cause) rollbacks)))
+                 ((symbol-function 'agent-repl--emit-error)
+                  (agent-repl-test--record-into errors)))
+         ,@body))))
+
+(ert-deftest agent-repl-test-roster-a-selection-with-no-perspective-is-rolled-back ()
+  "The roster selects a tab with no perspective: the frame stays, and the
+daemon's selection is rolled back onto the workspace the frame shows."
+  (agent-repl-test-roster--unshowable t
+    ;; Act
+    (agent-repl-roster-apply (agent-repl-test-roster--two-tabs "b"))
+    ;; Assert
+    (should-not agent-repl-test-roster--switched)
+    (should (equal rollbacks '(("one" "b" (:arm :no-perspective)))))))
+
+(ert-deftest agent-repl-test-roster-a-selection-whose-switch-signals-is-rolled-back ()
+  "A switch that signals rolls the selection back with the error's text."
+  (agent-repl-test-roster--unshowable nil
+    (cl-letf (((symbol-function 'agent-repl--ws-switch)
+               (lambda (&rest _) (error "two is not an available workspace"))))
+      ;; Act
+      (agent-repl-roster-apply (agent-repl-test-roster--two-tabs "b")))
+    ;; Assert
+    (should (equal rollbacks '(("one" "b" (:arm :switch-failed
+                                          :value (:error "two is not an available workspace"))))))))
+
+(ert-deftest agent-repl-test-roster-a-rolled-back-selection-is-recorded-once-with-both-ids ()
+  "The failure is one ERROR record naming both workspaces and both ids, and
+a later push still naming it adds no second record or rollback."
+  (agent-repl-test-roster--unshowable t
+    ;; Act
+    (agent-repl-roster-apply (agent-repl-test-roster--two-tabs "b"))
+    (agent-repl-roster-apply (agent-repl-test-roster--two-tabs "b"))
+    ;; Assert
+    (should (equal (seq-filter (lambda (line) (string-prefix-p "elisp.roster.selection-rolled-back" line)) errors)
+                   '("elisp.roster.selection-rolled-back: ws=two id=b shown=one shown-id=a cause=(:arm :no-perspective)")))
+    (should (= (length rollbacks) 1))))
+
+(ert-deftest agent-repl-test-roster-a-push-selecting-an-unshowable-workspace-still-applies-whole ()
+  "One bad row never drops the push: the update hook still sees the roster."
+  (agent-repl-test-roster--unshowable t
+    (let ((seen nil)
+          (roster (agent-repl-test-roster--two-tabs "b")))
+      (add-hook 'agent-repl-roster-update-functions (lambda (r) (setq seen r)))
+      ;; Act
+      (let ((order (agent-repl-roster-apply roster)))
+        ;; Assert
+        (should (equal order '("one" "two")))
+        (should (eq seen roster))))))
+
+(ert-deftest agent-repl-test-roster-move-frame-answers-whether-the-frame-moved ()
+  "The move answers t when the frame shows the workspace, nil when it rolled back."
+  (agent-repl-test-roster--unshowable t
+    ;; Act + Assert
+    (should (eq (agent-repl-roster-move-frame "one") t))
+    (should-not (agent-repl-roster-move-frame "two"))))
+
 ;;;; ---- An answered selection is never moved back by a roster from before it ----
 
 (defun agent-repl-test-roster--at-revision (roster revision)
@@ -5925,7 +6029,7 @@ a thread not selected has no workspace here (`agent-repl-threads--open')."
     (cl-letf (((symbol-function 'agent-repl-roster-thread-row-ws)
                (lambda (row) (push row rows) "chat/t"))
               ((symbol-function 'agent-repl-roster-threads) (lambda (&optional _) '((:name "t"))))
-              ((symbol-function 'agent-repl-host-request-switch-ref) #'ignore))
+              ((symbol-function 'agent-repl-host-request-switch) #'ignore))
       (agent-repl--open-thread-names)
       (agent-repl-threads--open '(:name "t" :thread (:id "t1")) 'thread-picker)
       (should (equal rows '((:name "t")))))))
@@ -6421,118 +6525,6 @@ INSTANTS is an alist name -> interaction ms; each row's id is its name."
          (grace (alist-get 'color (alist-get 'vendor_wait_grace json))))
     (should (equal grace (alist-get :thinking agent-repl-status-color-table)))))
 
-;;;; ---- A perspective killed outside agent-repl's teardown ends its tab ----
-
-(defmacro agent-repl-test-roster--with-unasked-kill (asked &rest body)
-  "Run BODY with the fold roster's tabs open and the persp boundary stubbed.
-A perspective is its name here (`agent-repl--ws-persp-name' answers its
-argument), and ASKED is the workspace whose kill is agent-repl's own."
-  (declare (indent 1))
-  `(agent-repl-test-roster--with-editor
-     (agent-repl-test-roster--recording-saves
-      (cl-letf (((symbol-function 'agent-repl--ws-persp-name) #'identity)
-                ((symbol-function 'agent-repl--ws-persp-kill-asked-p)
-                 (lambda (ws) (equal ws ,asked))))
-        (agent-repl-roster-reconcile (agent-repl-test-roster--fold-roster nil))
-        ,@body))))
-
-(ert-deftest agent-repl-test-roster-an-unasked-kill-tombstones-the-tab ()
-  "A perspective killed outside agent-repl's teardown leaves no live tab behind."
-  (agent-repl-test-roster--with-unasked-kill nil
-    ;; Act
-    (agent-repl-roster--forget-unasked-persp-kill "two")
-    ;; Assert
-    (should-not (agent-repl--ws-by-ref-id "w2"))
-    (should-not (agent-repl--ws-live-p "two"))))
-
-(ert-deftest agent-repl-test-roster-an-unasked-kill-marks-the-tombstone-released ()
-  "The daemon still lists a workspace whose tab was killed here, so its next open is a re-hold."
-  (agent-repl-test-roster--with-unasked-kill nil
-    ;; Act
-    (agent-repl-roster--forget-unasked-persp-kill "two")
-    ;; Assert
-    (should (agent-repl--ws-get "two" :released))))
-
-(ert-deftest agent-repl-test-roster-an-unasked-kill-saves-the-composer ()
-  "The composer is saved while the killed perspective's buffers still stand."
-  (agent-repl-test-roster--with-unasked-kill nil
-    ;; Act
-    (agent-repl-roster--forget-unasked-persp-kill "two")
-    ;; Assert
-    (should (equal saved '("two")))))
-
-(ert-deftest agent-repl-test-roster-an-unasked-kill-is-recorded-with-its-command ()
-  "The end of a tab nobody in agent-repl asked for is recorded at INFO with the command."
-  (agent-repl-test-roster--with-unasked-kill nil
-    (let ((logs nil)
-          (this-command '+workspace/kill))
-      (agent-repl-test-roster--capturing 'agent-repl--emit-info
-        ;; Act
-        (agent-repl-roster--forget-unasked-persp-kill "two"))
-      ;; Assert
-      (should (member "elisp.roster.tab-unasked-kill: ws=two id=w2 command=+workspace/kill"
-                      logs)))))
-
-(ert-deftest agent-repl-test-roster-an-asked-kill-is-left-to-its-teardown ()
-  "agent-repl's own kill leaves the tab to the teardown that asked for it."
-  (agent-repl-test-roster--with-unasked-kill "two"
-    ;; Act
-    (agent-repl-roster--forget-unasked-persp-kill "two")
-    ;; Assert
-    (should (equal (agent-repl--ws-by-ref-id "w2") "two"))
-    (should (null saved))))
-
-(ert-deftest agent-repl-test-roster-an-unasked-kill-of-a-foreign-perspective-is-ignored ()
-  "A perspective with no roster-owned tab is not the roster's to end."
-  (agent-repl-test-roster--with-unasked-kill nil
-    (agent-repl--ws-put "scratch" :project-dir "/w/scratch")
-    ;; Act
-    (agent-repl-roster--forget-unasked-persp-kill "scratch")
-    ;; Assert
-    (should (agent-repl--ws-live-p "scratch"))
-    (should (null saved))))
-
-(ert-deftest agent-repl-test-roster-an-unasked-kill-of-a-tombstone-is-ignored ()
-  "A perspective whose tab already ended is not ended twice."
-  (agent-repl-test-roster--with-unasked-kill nil
-    (agent-repl-roster--forget-unasked-persp-kill "two")
-    (setq saved nil)
-    ;; Act
-    (agent-repl-roster--forget-unasked-persp-kill "two")
-    ;; Assert
-    (should (null saved))))
-
-(ert-deftest agent-repl-test-roster-the-next-walk-reopens-a-tab-killed-unasked ()
-  "The roster still lists the workspace, so its next walk opens the tab again."
-  (agent-repl-test-roster--with-unasked-kill nil
-    (agent-repl-roster--forget-unasked-persp-kill "two")
-    ;; Act
-    (agent-repl-roster-reconcile (agent-repl-test-roster--fold-roster nil))
-    ;; Assert
-    (should (equal (agent-repl--ws-by-ref-id "w2") "two"))
-    (should-not (agent-repl--ws-get "two" :released))))
-
-(ert-deftest agent-repl-test-roster-a-selection-of-a-tab-killed-unasked-switches-nowhere ()
-  "A roster selecting a tab killed unasked has no tab to land on, so it switches nowhere."
-  (agent-repl-test-roster--with-editor
-    (cl-letf (((symbol-function 'agent-repl--ws-persp-name) #'identity)
-              ((symbol-function 'agent-repl--ws-persp-kill-asked-p) #'ignore))
-      ;; Arrange
-      (setq agent-repl-test-roster--current-name "one")
-      (agent-repl-roster-apply (agent-repl-test-roster--two-tabs "a"))
-      (agent-repl-roster--forget-unasked-persp-kill "two")
-      (setq agent-repl-roster-view
-            (plist-put (copy-sequence agent-repl-roster-view) :current
-                       (plist-get (agent-repl-test-roster--two-tabs "b") :current)))
-      (let ((infos nil))
-        (cl-letf (((symbol-function 'agent-repl--emit-info)
-                   (agent-repl-test--record-into infos)))
-          ;; Act
-          (agent-repl-roster-apply-current))
-        ;; Assert
-        (should (null agent-repl-test-roster--switched))
-        (should (member "elisp.roster.current: no tab yet id=b" infos))))))
-
 ;;;; ---- The steps every end of a tab shares ----
 
 (ert-deftest agent-repl-test-roster-release-tab-forgets-the-open-before-the-save ()
@@ -6581,21 +6573,20 @@ argument), and ASKED is the workspace whose kill is agent-repl's own."
     (should-not (agent-repl--ws-live-p "one"))
     (should-not (agent-repl--ws-get "one" :released))))
 
-(ert-deftest agent-repl-test-roster-every-end-of-a-tab-shares-its-steps ()
-  "The roster's teardown and an unasked kill both end a tab through the shared steps."
-  (agent-repl-test-roster--with-unasked-kill nil
-    (let (steps)
-      (cl-letf (((symbol-function 'agent-repl-roster--release-tab)
-                 (lambda (ws) (push (list :release ws) steps)))
-                ((symbol-function 'agent-repl-roster--tombstone-tab)
-                 (lambda (ws released) (push (list :tombstone ws (and released t)) steps))))
-        ;; Act
-        (agent-repl-roster--forget-unasked-persp-kill "two")
-        (agent-repl-roster-reconcile (agent-repl-test-roster--fold-roster t)))
-      ;; Assert
-      (should (equal (reverse steps)
-                     '((:release "two") (:tombstone "two" t)
-                       (:release "two") (:tombstone "two" t)))))))
+(ert-deftest agent-repl-test-roster-the-roster-teardown-ends-a-tab-through-the-shared-steps ()
+  "The roster's teardown of a tab releases it, then tombstones it as released."
+  (agent-repl-test-roster--with-editor
+    (agent-repl-test-roster--recording-saves
+      (agent-repl-roster-reconcile (agent-repl-test-roster--fold-roster nil))
+      (let (steps)
+        (cl-letf (((symbol-function 'agent-repl-roster--release-tab)
+                   (lambda (ws) (push (list :release ws) steps)))
+                  ((symbol-function 'agent-repl-roster--tombstone-tab)
+                   (lambda (ws released) (push (list :tombstone ws (and released t)) steps))))
+          ;; Act
+          (agent-repl-roster-reconcile (agent-repl-test-roster--fold-roster t)))
+        ;; Assert
+        (should (equal (reverse steps) '((:release "two") (:tombstone "two" t))))))))
 
 ;;;; ---- The drawn rows ----
 

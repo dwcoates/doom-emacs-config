@@ -192,14 +192,9 @@ answers a bare success, which is what almost every verb's success is."
                                                     :value (list :rows (agent-repl-test--merged-rows
                                                                         agent-repl-test-verbs--merged)))))))
                 ((symbol-function 'agent-repl-host-request-switch)
-                 (lambda (ws _trigger)
+                 (lambda (target _trigger &rest _)
                    (setq agent-repl-test-verbs--switch-requests
-                         (append agent-repl-test-verbs--switch-requests (list ws)))
-                   t))
-                ((symbol-function 'agent-repl-host-request-switch-ref)
-                 (lambda (ref _trigger)
-                   (setq agent-repl-test-verbs--switch-requests
-                         (append agent-repl-test-verbs--switch-requests (list ref)))
+                         (append agent-repl-test-verbs--switch-requests (list target)))
                    t))
                 ((symbol-function 'agent-repl-host-ref)
                  (lambda (_ws) (agent-repl-test-verbs--ref)))
@@ -217,6 +212,7 @@ answers a bare success, which is what almost every verb's success is."
                          (delete ws agent-repl-test-verbs--restart-holds))))
                 ((symbol-function 'agent-repl-link-primary) (lambda () 'test-conn))
                 ((symbol-function 'agent-repl--ws-current-name) (lambda () "ws-one"))
+                ((symbol-function 'agent-repl-roster-selection) (lambda () (list :arm :settled :ws "ws-one")))
                 ;; The default registry is one real workspace, "ws-one", which
                 ;; is also the current perspective: that is what makes the
                 ;; command wrappers act on it without a picker.
@@ -980,6 +976,7 @@ still says where the question stands."
               ((symbol-function 'agent-repl-verbs--conn) (lambda (&optional _) 'conn))
               ((symbol-function 'agent-repl-verbs--ref) (lambda (_ws) '(:id "i" :dir "/d")))
               ((symbol-function 'agent-repl--ws-current-name) (lambda () "ws-one"))
+              ((symbol-function 'agent-repl-roster-selection) (lambda () (list :arm :settled :ws "ws-one")))
               ((symbol-function 'agent-repl--pseudo-workspace-name-p) #'ignore))
       (agent-repl-remote-control-toggle))
     (should (equal (plist-get keys :timeout) agent-repl-remote-control-timeout-seconds))))
@@ -1059,14 +1056,16 @@ still says where the question stands."
 (ert-deftest agent-repl-verbs-remote-control-without-a-workspace-is-a-user-error ()
   "With no current workspace the command refuses before any wire call."
   (agent-repl-test-verbs--with nil
-    (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () nil)))
+    (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () nil))
+              ((symbol-function 'agent-repl-roster-selection) (lambda () (list :arm :none :shown nil))))
       (should-error (agent-repl-remote-control-toggle) :type 'user-error))
     (should-not (agent-repl-test-verbs--request :remote-control))))
 
 (ert-deftest agent-repl-verbs-remote-control-in-a-pseudo-perspective-is-a-user-error ()
   "persp-mode's own perspective is not a workspace, so nothing is sent."
   (agent-repl-test-verbs--with nil
-    (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "main")))
+    (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "main"))
+              ((symbol-function 'agent-repl-roster-selection) (lambda () (list :arm :none :shown "main"))))
       (should-error (agent-repl-remote-control-toggle) :type 'user-error))
     (should-not (agent-repl-test-verbs--request :remote-control))))
 
@@ -2448,6 +2447,7 @@ current workspace is the forked context, and the relationship is peer."
     (agent-repl-test-verbs--with nil
       (agent-repl-test-verbs--with-agent-repl-repo "/tmp/agent-repl-test/doom/.git"
         (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () nil))
+                  ((symbol-function 'agent-repl-roster-selection) (lambda () (list :arm :none :shown nil)))
                   ((symbol-function 'agent-repl-verbs--read-prompt) (lambda (_p &optional _history-file _unseeded) "commission")))
           ;; Act.
           (agent-repl-create-oneshot nil)
@@ -3291,6 +3291,7 @@ The one request they send tells the current workspace the features are off."
       (agent-repl-test-verbs--with-ee "/tmp/agent-repl-test/work"
         (let ((agent-repl-chesscom-features nil))
           (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "ws-one"))
+                    ((symbol-function 'agent-repl-roster-selection) (lambda () (list :arm :settled :ws "ws-one")))
                     ((symbol-function 'agent-repl--emit-warn)
                      (agent-repl-test--record-into logged))
                     ((symbol-function 'agent-repl-verbs--read-prompt)
@@ -3944,7 +3945,8 @@ The one request it sends tells the current workspace of the unset root
   "With no current workspace the unset root is told to no workspace, and logged."
   ;; Arrange.
   (agent-repl-test-verbs--with nil
-    (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () nil)))
+    (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () nil))
+              ((symbol-function 'agent-repl-roster-selection) (lambda () (list :arm :none :shown nil))))
       (let ((logged nil))
         (cl-letf (((symbol-function 'agent-repl--emit-info)
                    (agent-repl-test--record-into logged)))
@@ -3959,7 +3961,8 @@ The one request it sends tells the current workspace of the unset root
   "A gap is sent for the current workspace as its arm and what it refused."
   ;; Arrange.
   (agent-repl-test-verbs--with nil
-    (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "ws-one")))
+    (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "ws-one"))
+              ((symbol-function 'agent-repl-roster-selection) (lambda () (list :arm :settled :ws "ws-one"))))
       ;; Act.
       (agent-repl-verbs--report-unconfigured :chesscom-features "chesscom_features" "SPC TAB N")
       ;; Assert.
@@ -3972,7 +3975,8 @@ The one request it sends tells the current workspace of the unset root
   "With no current workspace nothing is sent, and the skip names the feature."
   ;; Arrange.
   (agent-repl-test-verbs--with nil
-    (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () nil)))
+    (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () nil))
+              ((symbol-function 'agent-repl-roster-selection) (lambda () (list :arm :none :shown nil))))
       (let ((logged nil))
         (cl-letf (((symbol-function 'agent-repl--emit-info)
                    (agent-repl-test--record-into logged)))
@@ -4904,8 +4908,52 @@ persp-mode perspective such as \"main\" appears in the registry."
                 (and (eq key :project-dir) (cdr (assoc ws ,dirs)))))
              ((symbol-function 'agent-repl--pseudo-workspace-name-p)
               (lambda (ws) (member ws '("main" "none"))))
-             ((symbol-function 'agent-repl--ws-current-name) (lambda () ,current)))
+             ((symbol-function 'agent-repl--ws-current-name) (lambda () ,current))
+             ((symbol-function 'agent-repl-roster-selection)
+              (lambda () (if (and ,current (not (agent-repl--pseudo-workspace-name-p ,current)))
+                             (list :arm :settled :ws ,current)
+                           (list :arm :none :shown ,current)))))
      ,@body))
+
+;;;; ---- Verbs act on the one selection ----
+
+(defmacro agent-repl-test-verbs--selecting (selection &rest body)
+  "Run BODY in the verb fixture with the one selection answering SELECTION.
+The frame shows \"ws-other\" throughout, so a verb that read the frame
+rather than the selection would act on it.  INFO records go to `infos'."
+  (declare (indent 1))
+  `(agent-repl-test-verbs--with nil
+     (let ((infos nil))
+       (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "ws-other"))
+                 ((symbol-function 'agent-repl-roster-selection) (lambda () ,selection))
+                 ((symbol-function 'agent-repl--emit-info) (agent-repl-test--record-into infos)))
+         ,@body))))
+
+(ert-deftest agent-repl-verbs-a-verb-while-a-switch-settles-is-refused ()
+  "Finish while the highlight and the frame differ is refused and sends nothing."
+  (agent-repl-test-verbs--selecting '(:arm :settling :selected "ws-one" :shown "ws-other")
+    ;; Act
+    (let ((err (should-error (agent-repl-finish-workspace nil :delivered) :type 'user-error)))
+      ;; Assert
+      (should (equal (cadr err) "agent-repl: the switch to ws-one has not settled yet; try again"))
+      (should-not (agent-repl-test-verbs--request :finish))
+      (should (member "elisp.verbs.selection-settling prompt=\"Finish workspace: \" selected=ws-one shown=ws-other"
+                      infos)))))
+
+(ert-deftest agent-repl-verbs-a-verb-after-a-rolled-back-switch-acts-on-the-shown-workspace ()
+  "After a failed switch is rolled back the selection is the shown workspace,
+and the verb acts on it, never on the workspace the failed switch named."
+  (agent-repl-test-verbs--selecting '(:arm :settled :ws "ws-one")
+    ;; Act
+    (agent-repl-finish-workspace nil :delivered)
+    ;; Assert
+    (should (equal (plist-get (agent-repl-test-verbs--request :finish) :workspace)
+                   (agent-repl-test-verbs--ref)))))
+
+(ert-deftest agent-repl-verbs-an-unknown-selection-arm-fails-loudly ()
+  "A selection arm the verbs do not know is a bug, never a guess."
+  (agent-repl-test-verbs--selecting '(:arm :mystery)
+    (should-error (agent-repl-finish-workspace nil :delivered) :type 'error)))
 
 (ert-deftest agent-repl-verbs-finish-with-an-empty-registry-refuses-before-asking ()
   "No registered workspace at all: the picker's refusal, and no wire call."
@@ -6445,6 +6493,7 @@ Return a plist of the `:text' read, the `:allowed' value of
 (defun agent-repl-test-verbs--in-thread (name body)
   "Run BODY as if the current workspace were the zettel chat thread NAME."
   (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "chat/t1"))
+            ((symbol-function 'agent-repl-roster-selection) (lambda () (list :arm :settled :ws "chat/t1")))
             ((symbol-function 'agent-repl-roster-threads)
              (lambda (&optional _) (list (list :name name :thread '(:id "t1")))))
             ((symbol-function 'agent-repl-roster-thread-workspace-name)
@@ -6467,6 +6516,7 @@ Return a plist of the `:text' read, the `:allowed' value of
 (ert-deftest agent-repl-verbs-zettel-chat-preamble-is-nil-outside-a-thread ()
   "From an ordinary workspace there is no preamble."
   (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "one"))
+            ((symbol-function 'agent-repl-roster-selection) (lambda () (list :arm :settled :ws "one")))
             ((symbol-function 'agent-repl-roster-threads) (lambda (&optional _) nil)))
     (should-not (agent-repl-verbs--zettel-chat-preamble))
     (should (equal (agent-repl-verbs--with-zettel-chat-preamble "x") "x"))))

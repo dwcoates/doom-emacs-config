@@ -53,7 +53,7 @@
 (declare-function agent-repl-roster-apply-current "roster" ())
 (declare-function agent-repl-roster-drawn-tab-order "roster" ())
 (declare-function agent-repl-roster-note-row "roster" (row revision))
-(declare-function agent-repl-host-request-switch "host" (ws trigger))
+(declare-function agent-repl-host-request-switch "host" (target trigger &optional name narrow-keys))
 (declare-function agent-repl--ensure-input-buffer "panels" (ws))
 (declare-function agent-repl--frontend-precreate-webview "frontend" (ws))
 (declare-function agent-repl--frontend-detach-webview "frontend" (ws buf))

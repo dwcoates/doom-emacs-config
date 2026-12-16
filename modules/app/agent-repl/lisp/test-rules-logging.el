@@ -293,10 +293,10 @@ Each result is `(RELATIVE-FILE OWNER FORM)'."
      "answers the interactive history search")
     ("host.el" agent-repl-host--unheld-select-refused "[agent-repl] The switch to %s did not happen (%s): pick it again"
      "tells the user the workspace they picked could not be switched to, and that picking it again retries")
-    ("host.el" agent-repl-host--request-switch-held
+    ("host.el" agent-repl-host-request-switch
      "[agent-repl] Cannot switch to %s: the daemon has not registered it"
      "explains why the user's switch request went nowhere")
-    ("host.el" agent-repl-host--request-switch-held
+    ("host.el" agent-repl-host--switch-held
      "[agent-repl] Cannot switch to %s: no daemon connection"
      "explains why the user's switch request went nowhere")
     ("input.el" agent-repl--input-resent
@@ -367,6 +367,9 @@ Each result is `(RELATIVE-FILE OWNER FORM)'."
     ("prompt-queue.el" agent-repl-queue-deferred-prompt
      "agent-repl: deferred the prompt for %s (it runs as its own turn once the current one ends)"
      "confirms the interactive queue command")
+    ("roster.el" agent-repl-roster--roll-back
+     "[agent-repl] Could not show %s, so the selection stays on %s"
+     "tells the user the workspace they were taken to could not be shown, and where the selection stays")
     ("roster.el" agent-repl-roster-echo-finished
      "Agent finished in workspace: %s"
      "is the configured user-facing completion notification")

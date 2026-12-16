@@ -1011,6 +1011,20 @@ One level above `agent-repl-test--module-dir': the elisp lives in
 `lisp/', while `proto/', `prompts/', `webapp/', `bin/' and friends sit at
 the module root.")
 
+(defun agent-repl-test--code-match-lines (file regexp)
+  "Return the lines of FILE where REGEXP matches in code, in file order.
+A match inside a comment or a string (a docstring) is not code and is left
+out.  The one scan of the module's source rule tests that forbid a call."
+  (with-temp-buffer
+    (set-syntax-table emacs-lisp-mode-syntax-table)
+    (insert-file-contents file)
+    (goto-char (point-min))
+    (let ((lines nil))
+      (while (re-search-forward regexp nil t)
+        (unless (nth 8 (save-excursion (syntax-ppss (match-beginning 0))))
+          (push (line-number-at-pos (match-beginning 0)) lines)))
+      (nreverse lines))))
+
 (defconst agent-repl-test--render-colors-path
   (expand-file-name "proto/vocab/render-colors.json" agent-repl-test--module-root)
   "Absolute path of the checked-in cross-language color contract.

@@ -2815,5 +2815,40 @@ Registered on `persp-before-kill-functions'
 
 (agent-repl--ws-add-before-kill-hook #'agent-repl--ws-record-persp-kill)
 
+;;;; ---- A tab's perspective is killed only by agent-repl's teardown -------
+;;
+;; A TAB'S PERSPECTIVE NEVER DIES BEHIND THE DAEMON'S BACK.  The daemon holds
+;; the tab, and every move of the frame onto a selected workspace takes its
+;; perspective to exist (`agent-repl-roster-move-frame').  Doom's
+;; `+workspace/kill' on merge-queue-row-mocks (2026-12-15) killed one while
+;; the daemon kept the tab, and the sidebar then highlighted a workspace
+;; Emacs could not show.  So every kill of a roster-owned workspace's
+;; perspective that agent-repl's own teardown did not ask for
+;; (`agent-repl--ws-persp-kill') is REFUSED at persp-mode's kill hook, which
+;; aborts the kill before any buffer leaves: `+workspace/kill',
+;; `+workspace/kill-session', `persp-kill' and persp-mode's autokill alike.
+;; The refusal names the two verbs that end a workspace or its session; Emacs
+;; does not decide a workspace's lifecycle from a perspective key.
+
+(defun agent-repl--ws-refuse-unasked-persp-kill (persp)
+  "Refuse persp-mode's kill of PERSP when agent-repl did not ask for it.
+PERSP must be a tab's perspective.  Registered on `persp-before-kill-functions'
+\(`agent-repl--ws-add-before-kill-hook').  A perspective with no live
+roster-owned entry is not agent-repl's, and a kill agent-repl asked for
+\(`agent-repl--ws-persp-kill-asked-p') is its own teardown's; any other
+kill is recorded at INFO with the command that asked for it and refused
+with a `user-error' naming `SPC j d' and `SPC j x'."
+  (let ((name (agent-repl--ws-persp-name persp)))
+    (when (and name
+               (agent-repl--ws-live-p name)
+               (agent-repl--ws-get name :ref)
+               (not (agent-repl--ws-persp-kill-asked-p name)))
+      (agent-repl--info name "elisp.workspace.persp-kill-refused: ws={ws} command={command}"
+                        :ws name :command this-command)
+      (user-error "%s is an agent-repl workspace: finish it with SPC j d, or kill its session with SPC j x"
+                  name))))
+
+(agent-repl--ws-add-before-kill-hook #'agent-repl--ws-refuse-unasked-persp-kill)
+
 (provide 'agent-repl-workspace)
 ;;; workspace.el ends here

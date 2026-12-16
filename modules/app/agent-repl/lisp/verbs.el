@@ -79,7 +79,8 @@
 (defvar agent-repl--global-log-scope)
 (defvar agent-repl--log-context-request-id)
 (defvar agent-repl--log-context-workspace)
-(declare-function agent-repl--ws-current-name "agent-repl-workspace" ())
+(declare-function agent-repl-roster-selection "agent-repl-roster" ())
+(declare-function agent-repl-roster-selected-workspace "agent-repl-roster" ())
 (declare-function agent-repl--ws-current-log-name "agent-repl-workspace" ())
 (declare-function agent-repl--ws-require-known "agent-repl-workspace" (ws context))
 (declare-function agent-repl-refill-keymap "agent-repl-core" (map fill))
@@ -160,8 +161,7 @@
 (declare-function agent-repl-roster-row-finished-p "agent-repl-roster" (row))
 (declare-function agent-repl-roster-threads "agent-repl-roster" (&optional roster))
 (declare-function agent-repl-roster-thread-workspace-name "agent-repl-roster" (row))
-(declare-function agent-repl-host-request-switch "agent-repl-host" (ws trigger))
-(declare-function agent-repl-host-request-switch-ref "agent-repl-host" (ref trigger))
+(declare-function agent-repl-host-request-switch "agent-repl-host" (target trigger &optional name narrow-keys))
 (defvar agent-repl-roster-view)
 (defvar agent-repl-metaprompt-file)
 
@@ -230,22 +230,42 @@ one: it is not a workspace, so there is nothing for the daemon to address."
           t))
    (agent-repl--live-ws-names)))
 
+(defun agent-repl-verbs--selected-ws (prompt)
+  "Return the workspace of THE ONE SELECTION, nil when none is named, or refuse.
+`agent-repl-roster-selection': the workspace the sidebar highlights and the
+frame shows, so a verb never acts on a workspace other than the one
+highlighted.  While a switch is still settling the verb is refused, recorded
+at INFO with PROMPT and both workspaces, and the user asks again.  Nil when
+no daemon roster names a selection."
+  (let ((selection (agent-repl-roster-selection)))
+    (pcase (plist-get selection :arm)
+      (:settled (plist-get selection :ws))
+      (:settling
+       (agent-repl--info '(:agent-repl-central "a verb refused while a switch settles acts on no workspace")
+                         "elisp.verbs.selection-settling prompt={prompt} selected={selected} shown={shown}"
+                         :prompt (prin1-to-string prompt)
+                         :selected (or (plist-get selection :selected) "none")
+                         :shown (or (plist-get selection :shown) "none"))
+       (user-error "agent-repl: the switch to %s has not settled yet; try again"
+                   (or (plist-get selection :selected) "the selected workspace")))
+      (:none nil)
+      (arm (error "agent-repl-verbs: unknown selection arm %S" arm)))))
+
 (defun agent-repl-verbs--target-ws (ws prompt)
   "Return the workspace a verb should act on, or refuse.
-An explicit WS is taken verbatim.  Otherwise the current perspective is
-used when it is a registered workspace; when it is one of persp-mode's own
-perspectives the user PICKS from the registered ones rather than having the
-verb act on \"main\", and when nothing is registered at all the verb refuses
-with the picker's own message before any wire call is made."
+An explicit WS is taken verbatim.  Otherwise the one selection
+\(`agent-repl-verbs--selected-ws'), which refuses while a switch settles.
+When no daemon roster names a selection the user PICKS from the registered
+workspaces with PROMPT, and when nothing is registered at all the verb
+refuses with the picker's own message before any wire call is made."
   (or ws
-      (let ((current (agent-repl--ws-current-name))
-            (known (agent-repl-verbs--registered-ws-names)))
+      (agent-repl-verbs--selected-ws prompt)
+      (let ((known (agent-repl-verbs--registered-ws-names)))
         (unless known
-          (agent-repl--warn current "elisp.verbs.no-workspaces-registered prompt={prompt}" :prompt (prin1-to-string prompt))
+          (agent-repl--warn '(:agent-repl-central "no workspace is registered")
+                            "elisp.verbs.no-workspaces-registered prompt={prompt}" :prompt (prin1-to-string prompt))
           (user-error "No agent-repl workspaces registered"))
-        (if (member current known)
-            current
-          (agent-repl--read-known-workspace prompt)))))
+        (agent-repl--read-known-workspace prompt))))
 
 (defun agent-repl-verbs--conn (&optional ws)
   "Return the connection to address WS on, or the primary link.
@@ -1105,7 +1125,7 @@ editor does not hold (frontend.v1.RosterRowVisibility): it has no name
 here, so it is addressed by its ref on the primary link.  Once shown it
 is drawn, so the roster push marks it held and opens it, and the switch
 requested on success lands the frame on it
-\(`agent-repl-host-request-switch-ref')."
+\(`agent-repl-host-request-switch')."
   (agent-repl-verbs--send
    #'agent-repl-rpc-set-workspace-backlogged (agent-repl-verbs--conn)
    (list :workspace ref :visibility (list :arm :show :value nil))
@@ -1113,7 +1133,7 @@ requested on success lands the frame on it
    :on-success
    (lambda (_)
      (message "agent-repl: %s shown" (agent-repl-verbs--ref-label ref))
-     (agent-repl-host-request-switch-ref ref 'show))))
+     (agent-repl-host-request-switch ref 'show))))
 
 (defun agent-repl-verbs--retry-outcome-text (outcome)
   "Return the echo for a decoded vendor-error retry OUTCOME, or nil for none.
@@ -1188,7 +1208,7 @@ Remote control makes the workspace's session reachable from claude.ai and
 its mobile app.  The daemon reads the workspace's mode and turns it; the
 echo names the mode the request left, or why it was refused."
   (interactive)
-  (let ((ws (or ws (agent-repl--ws-current-name))))
+  (let ((ws (or ws (agent-repl-verbs--selected-ws "Turn remote control over for: "))))
     (when (or (null ws) (agent-repl--pseudo-workspace-name-p ws))
       (agent-repl--info '(:agent-repl-central "the command found no workspace to address")
                         "elisp.verbs.remote-control-no-workspace ws={ws}" :ws (prin1-to-string ws))
@@ -2238,7 +2258,7 @@ The host stream's STANDING faults for WS are printed beside the pulled
 ones: they are generation-scoped windows the daemon has already pushed,
 and a doctor reading only the pull would miss them."
   (interactive)
-  (let* ((ws (or ws (agent-repl--ws-current-name)))
+  (let* ((ws (agent-repl-verbs--target-ws ws "Session health of: "))
          (ref (agent-repl-verbs--ref ws))
          (standing (agent-repl-host-faults ws))
          (extra (when standing
@@ -2412,7 +2432,7 @@ and the frame lands on it once the daemon accepts."
 (defun agent-repl-set-priority (&optional ws)
   "Set or clear the current workspace's priority."
   (interactive)
-  (agent-repl-verb-set-priority (or ws (agent-repl--ws-current-name))
+  (agent-repl-verb-set-priority (agent-repl-verbs--target-ws ws "Set priority of: ")
                                 (agent-repl-verbs--read-priority)))
 
 ;;;; ---- Create -----------------------------------------------------------
@@ -2442,7 +2462,7 @@ COMMAND names the mode in the refusal, which is raised when the current
 buffer has no workspace to derive from -- a dynamic create has nothing to
 derive from then, and `SPC TAB C-n\=' is where a repository is named
 by hand."
-  (let* ((lead (agent-repl-verbs--repo-space-of-ws (agent-repl--ws-current-name)))
+  (let* ((lead (agent-repl-verbs--repo-space-of-ws (agent-repl-roster-selected-workspace)))
          (repository (and lead (agent-repl-verbs--repo-space-ref lead))))
     (unless repository
       (user-error
@@ -2455,7 +2475,7 @@ by hand."
 The STATIC create is the one mode that asks this; every dynamic mode
 derives its repository through `agent-repl-verbs--dynamic-repository'."
   (let* ((leads (agent-repl-verbs--repo-spaces))
-         (default (agent-repl-verbs--repo-space-of-ws (agent-repl--ws-current-name)))
+         (default (agent-repl-verbs--repo-space-of-ws (agent-repl-roster-selected-workspace)))
          (candidates (mapcar (lambda (s)
                                (cons (agent-repl-verbs--repo-space-label s)
                                      (agent-repl-verbs--repo-space-ref s)))
@@ -2930,7 +2950,7 @@ workspace or one-shot almost certainly saw something about zettel chats
 they want changed, so the request is prefixed with a note saying its
 context is zettel chats and naming the selected chat.  Nil from any
 other workspace."
-  (let* ((ws (agent-repl--ws-current-name))
+  (let* ((ws (agent-repl-roster-selected-workspace))
          (row (and ws
                    (cl-find ws (agent-repl-roster-threads)
                             :key #'agent-repl-roster-thread-workspace-name
@@ -3090,7 +3110,7 @@ recorded before the abandonment propagates."
                                     (format "Initial prompt (%s): "
                                             (agent-repl-verbs--repository-name repository))
                                     nil t)))))
-         (source (agent-repl-verbs--ref (agent-repl--ws-current-name))))
+         (source (agent-repl-verbs--ref (agent-repl-verbs--target-ws nil "Fork workspace: "))))
     (agent-repl--info agent-repl-verbs--create-log-scope "elisp.verbs.create-fork mode={mode} into-primary={into_primary}"
                       :mode mode :into_primary (and into-primary t))
     (apply #'agent-repl-verb-create
@@ -3319,7 +3339,7 @@ want of it.  The daemon\='s Configuration Monitor tells that workspace
 once: a red-bordered notice in its feed that its agent reads too.  With
 no current workspace there is nothing to tell, and the refusal alone says
 so."
-  (let ((ws (agent-repl--ws-current-name)))
+  (let ((ws (agent-repl-roster-selected-workspace)))
     (if (null ws)
         (agent-repl--info agent-repl-verbs--create-log-scope
                           "elisp.verbs.report-unconfigured-feature-skipped feature={feature} cause=no-current-workspace"
@@ -3413,7 +3433,7 @@ repository says so before the commission is typed."
                       command 'repository
                       repository-fn))
          (repository-name (agent-repl-verbs--repository-name repository))
-         (about (and about-current (agent-repl--ws-current-name)))
+         (about (and about-current (agent-repl-verbs--target-ws nil "One-shot about workspace: ")))
          (model (and pick-model
                      (agent-repl-verbs--read-for
                       command 'model
@@ -3548,7 +3568,7 @@ is the roster repository space's own key for the workspace's space, which
 is the only place Emacs holds one.  Errors when the roster has no space for WS
 — sending the daemon-wide switch instead would pause every repository on
 a caller who asked about one."
-  (let* ((ws (or ws (agent-repl--ws-current-name)))
+  (let* ((ws (agent-repl-verbs--target-ws ws "Merge queue of workspace: "))
          (ref (agent-repl-verbs--ref ws))
          (repository (agent-repl-roster-repository-of (plist-get ref :id))))
     (or repository
@@ -3577,7 +3597,7 @@ every repository that has a queue."
 (defun agent-repl-merge-queue-evict (&optional ws)
   "Take the current workspace's merge off the queue."
   (interactive)
-  (let ((ws (or ws (agent-repl--ws-current-name))))
+  (let ((ws (agent-repl-verbs--target-ws ws "Evict the merge of workspace: ")))
     (agent-repl-verb-merge-queue
      (list :arm :evict :workspace (agent-repl-verbs--ref ws)))))
 
