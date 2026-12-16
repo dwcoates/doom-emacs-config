@@ -137,6 +137,17 @@ func PrivateListeningDevice(out AudioOutput) bool {
 	}
 }
 
+// BuiltInSpeakers reports whether out is the built-in output playing through
+// the machine's own speakers: the built-in output with any data source but
+// its headphone jack, so a data source that could not be read counts as the
+// speakers. The built-in speakers play nothing while the lid is closed: a
+// player sent to them then never finishes (measured 2026-12-15: afplay of one
+// second of silence was still running 15s later, lid closed, the MacBook Pro
+// Speakers the output), so a made banner rings no chime through them then.
+func BuiltInSpeakers(out AudioOutput) bool {
+	return out.Transport == audiooutput.TransportBuiltIn && out.DataSource != audiooutput.DataSourceHeadphones
+}
+
 // WifiStanding is the daemon's own persistent-wifi standing, as its
 // controller last published it (persistentwifi.Controller.Topic). Speech
 // reads the standing, never re-derives it.
@@ -238,7 +249,8 @@ func NewSpeech(goos string, platform SpeechPlatform, runner Runner, standing Wif
 	return &Speech{goos: goos, platform: platform, runner: runner, standing: standing, renderBound: renderBound, playBound: playBound}
 }
 
-// Silence is why a banner was not read aloud.
+// Silence is why a banner made no sound: was not read aloud, or rang no
+// chime.
 type Silence string
 
 // The reasons a banner is not read aloud, each the condition that decided it.
@@ -251,10 +263,53 @@ const (
 	SilenceNoPrivateDevice  Silence = "no_private_listening_device"
 )
 
+// opOutput is the operation a read of the current audio output carries.
+const opOutput = "daemon.desktopnotify.output"
+
+// Hearing is how the host hears a made banner's sounds: the persistent-wifi
+// standing and, while the lid is heard closed, the current audio output. It
+// is read ONCE per made banner (Speech.Hear), and both of the banner's sounds
+// are decided from it: the chime (Notifier.sound) and its reading aloud
+// (Speech.Speak).
+type Hearing struct {
+	// state is the standing, and standingRead false before the first.
+	state        *agentreplv1.PersistentWifiState
+	standingRead bool
+	// outputRead is whether the audio output was read: only on a platform
+	// that reads it, and only while the lid is heard closed, so an open lid
+	// costs no program run. output is what was read, and outputErr why the
+	// read failed.
+	outputRead bool
+	output     AudioOutput
+	outputErr  error
+}
+
+// lidClosed reports whether the standing hears the lid closed.
+func (h Hearing) lidClosed() bool { return h.standingRead && h.state.GetLidClosed() != nil }
+
+// Hear reads how the host hears a made banner's sounds. A failed read of the
+// audio output is recorded here, once for both sounds, and each sound's
+// decision then names it.
+func (s *Speech) Hear(ctx context.Context, log dlog.Logger) Hearing {
+	var h Hearing
+	h.state, h.standingRead = s.standing.Latest()
+	if !s.platform.supported() || !h.lidClosed() {
+		return h
+	}
+	h.outputRead = true
+	h.output, h.outputErr = s.readOutput(ctx)
+	if h.outputErr != nil {
+		log.Error(opOutput, "the current audio output could not be read with the lid closed; the banner rings no chime and is not read aloud", dlog.Context{
+			"cause": h.outputErr.Error(),
+		})
+	}
+	return h
+}
+
 // decide answers whether banner is read aloud, and the silence that decided
-// it not to be, recording the decision through log. Persistent wifi and the
-// lid are read first: both are the daemon's own standing and run no program.
-func (s *Speech) decide(ctx context.Context, log dlog.Logger) (bool, Silence) {
+// it not to be, recording the decision through log. It decides from the
+// banner's hearing alone, and runs no program.
+func (s *Speech) decide(h Hearing, log dlog.Logger) (bool, Silence) {
 	if !s.platform.supported() {
 		s.unsupported.Do(func() {
 			log.Info(opSpeak, "reading banners aloud is unsupported on this platform; no banner is ever read aloud", dlog.Context{
@@ -263,34 +318,33 @@ func (s *Speech) decide(ctx context.Context, log dlog.Logger) (bool, Silence) {
 		})
 		return false, SilenceUnsupported
 	}
-	state, ok := s.standing.Latest()
-	if !ok {
+	if !h.standingRead {
 		log.Info(opSpeak, "the persistent-wifi standing is not yet read; the banner is not read aloud", dlog.Context{
 			"decided_by": string(SilenceWifiUnread),
 		})
 		return false, SilenceWifiUnread
 	}
-	if state.GetOn() == nil {
+	if h.state.GetOn() == nil {
 		log.Info(opSpeak, "persistent wifi mode is off; the banner is not read aloud", dlog.Context{
 			"decided_by": string(SilenceWifiOff),
 		})
 		return false, SilenceWifiOff
 	}
-	if state.GetLidClosed() == nil {
+	if !h.lidClosed() {
 		// Open, a machine with no lid, a lid not yet heard, and a lid the
 		// daemon cannot hear are all not heard closed.
 		log.Info(opSpeak, "the lid is not heard closed; the banner is not read aloud", dlog.Context{
-			"lid": lidName(state), "decided_by": string(SilenceLidNotClosed),
+			"lid": lidName(h.state), "decided_by": string(SilenceLidNotClosed),
 		})
 		return false, SilenceLidNotClosed
 	}
-	out, err := s.readOutput(ctx)
-	if err != nil {
-		log.Error(opSpeak, "the current audio output could not be read; the banner is not read aloud", dlog.Context{
-			"cause": err.Error(), "decided_by": string(SilenceOutputUnreadable),
+	if h.outputErr != nil {
+		log.Info(opSpeak, "the current audio output could not be read; the banner is not read aloud", dlog.Context{
+			"cause": h.outputErr.Error(), "decided_by": string(SilenceOutputUnreadable),
 		})
 		return false, SilenceOutputUnreadable
 	}
+	out := h.output
 	fields := dlog.Context{
 		"device": out.Name, "transport": out.Transport, "data_source": out.DataSource, "bluetooth_class": out.BluetoothClass,
 	}
@@ -323,16 +377,16 @@ func lidName(state *agentreplv1.PersistentWifiState) string {
 	}
 }
 
-// Speak reads banner aloud when decide says so, and returns once it is read,
-// a step failed, or a step's bound passed. A reading is two program runs:
-// the speech program renders the text to an audio file (stepRender), and the
-// player plays it (stepPlay) under a bound sized from the rendered audio's
+// Speak reads banner aloud when decide says so from its hearing h, and
+// returns once it is read, a step failed, or a step's bound passed. A
+// reading is two program runs: the speech program renders the text to an
+// audio file (stepRender), and the player plays it (stepPlay) under a bound sized from the rendered audio's
 // own length, read from the file. Every outcome is recorded through log, and
 // the file is removed before Speak returns. The notifier calls it on a
 // goroutine of its own, only once the banner is made, so speech never holds
 // or delays a banner.
-func (s *Speech) Speak(ctx context.Context, banner Banner, log dlog.Logger) {
-	speak, _ := s.decide(ctx, log)
+func (s *Speech) Speak(ctx context.Context, banner Banner, h Hearing, log dlog.Logger) {
+	speak, _ := s.decide(h, log)
 	if !speak {
 		return
 	}

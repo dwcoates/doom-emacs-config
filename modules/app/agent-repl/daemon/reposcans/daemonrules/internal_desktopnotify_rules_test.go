@@ -40,7 +40,7 @@ func TestEveryProgramRunGoesThroughRunWithin(t *testing.T) {
 }
 
 // TestSpeechHasOneChokePoint pins that every banner reaches the platform
-// through the one Backend.Post call, and is read aloud from its made edge
+// through the one Backend.Post call, and is sounded (chime and read aloud) from its made edge
 // alone: no kind of banner can speak, or skip speaking, on its own.
 func TestSpeechHasOneChokePoint(t *testing.T) {
 	sourcescan.InPackage(t, internalDesktopnotifyDir)
@@ -49,7 +49,7 @@ func TestSpeechHasOneChokePoint(t *testing.T) {
 		want   []string
 	}{
 		{substr: "Backend.Post(", want: []string{"notifier.go"}},
-		{substr: "n.speak(", want: []string{"notifier.go"}},
+		{substr: "n.sound(", want: []string{"notifier.go"}},
 		{substr: ".Speak(", want: []string{"notifier.go"}},
 	}
 	for _, tc := range cases {

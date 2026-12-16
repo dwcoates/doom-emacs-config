@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 
+	"agent-repld/internal/audiooutput"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/unconfigured/unconfiguredtest"
@@ -697,6 +698,79 @@ func TestNotifierCloseEndsAPlayingChime(t *testing.T) {
 	}
 	if _, ok := hasRecord(f.log, "error", "the chime program failed"); ok {
 		t.Fatal("a chime cut short by Close was recorded as a program failure")
+	}
+}
+
+func TestChimeSilence(t *testing.T) {
+	cases := []struct {
+		name       string
+		hearing    Hearing
+		wantSilent bool
+		wantBy     Silence
+	}{
+		{name: "no output read", hearing: Hearing{}},
+		{name: "the built-in speakers", hearing: Hearing{outputRead: true, output: AudioOutput{Device: speakers}}, wantSilent: true, wantBy: ChimeSilenceBuiltInSpeakers},
+		{name: "an unreadable output", hearing: Hearing{outputRead: true, outputErr: errors.New("signal: killed")}, wantSilent: true, wantBy: ChimeSilenceOutputUnreadable},
+		{name: "airpods", hearing: Hearing{outputRead: true, output: AudioOutput{Device: airpods, BluetoothClass: BluetoothHeadphones}}},
+		{name: "the headphone jack", hearing: Hearing{outputRead: true, output: AudioOutput{Device: audiooutput.Device{Transport: audiooutput.TransportBuiltIn, DataSource: audiooutput.DataSourceHeadphones}}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			by, silent := chimeSilence(tc.hearing)
+
+			// Assert
+			if silent != tc.wantSilent || by != tc.wantBy {
+				t.Fatalf("chimeSilence = %q, %v, want %q, %v", by, silent, tc.wantBy, tc.wantSilent)
+			}
+		})
+	}
+}
+
+// TestNotifierChimesOnlyWhereTheOutputPlays drives a made banner through each
+// hearing and pins whether its chime is played and how the decision is
+// recorded. The built-in speakers play nothing with the lid closed, so a
+// player sent to them runs until its bound kills it.
+func TestNotifierChimesOnlyWhereTheOutputPlays(t *testing.T) {
+	cases := []struct {
+		name       string
+		goos       string
+		standing   WifiStanding
+		audio      speechAnswer
+		wantPlayed int
+		wantBy     Silence
+	}{
+		{name: "the lid open", goos: "darwin", standing: lidOpen, wantPlayed: 1},
+		{name: "the standing not yet read", goos: "darwin", standing: fakeStanding{}, wantPlayed: 1},
+		{name: "the lid closed on the built-in speakers", goos: "darwin", standing: wifiOn, audio: onSpeakers, wantBy: ChimeSilenceBuiltInSpeakers},
+		{name: "the lid closed on the built-in speakers with the mode off", goos: "darwin", standing: wifiOff, audio: onSpeakers, wantBy: ChimeSilenceBuiltInSpeakers},
+		{name: "the lid closed on airpods", goos: "darwin", standing: wifiOn, audio: onAirpods, wantPlayed: 1},
+		{name: "the lid closed with the output unreadable", goos: "darwin", standing: wifiOn, audio: speechAnswer{err: errors.New("signal: killed")}, wantBy: ChimeSilenceOutputUnreadable},
+		{name: "a platform that reads no output", goos: "linux", standing: wifiOn, wantPlayed: 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			f := newSpeechFixture(tc.goos, tc.standing, newSpeechRunner(tc.audio, rendered))
+
+			// Act
+			f.postOne()
+
+			// Assert
+			if got := f.chime.played(); got != tc.wantPlayed {
+				t.Fatalf("played the chime %d times, want %d", got, tc.wantPlayed)
+			}
+			if got := len(f.backend.banners()); got != 1 {
+				t.Fatalf("posted %d banners, want the banner drawn as ever", got)
+			}
+			r, silenced := hasRecord(f.log, "info", "the lid is closed and the chime cannot be played through the current audio output; no chime")
+			if want := tc.wantBy != ""; silenced != want {
+				t.Fatalf("a record of the silenced chime = %v, want %v", silenced, want)
+			}
+			if silenced && (r.Context["decided_by"] != string(tc.wantBy) || r.Context["workspace"] != "ws1") {
+				t.Fatalf("record = %+v, want decided by %s for ws1", r, tc.wantBy)
+			}
+		})
 	}
 }
 

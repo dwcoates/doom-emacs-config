@@ -209,23 +209,64 @@ func (n *Notifier) NoProgramCause() string {
 	return n.deps.BackendErr.Error()
 }
 
+// sound rings a made banner's chime and reads it aloud, on a goroutine of
+// its own, so neither ever holds or delays the banner. It is called only from
+// a banner's made edge (show): EVERY KIND OF BANNER SOUNDS ALIKE, because
+// every one is made there. The host's hearing is read once (Speech.Hear) and
+// both sounds are decided from it: the chime rings unless it would play
+// through speakers that play nothing (chimeSilence), and Speech decides the
+// reading aloud.
+func (n *Notifier) sound(banner Banner, log dlog.Logger) {
+	if !n.spawn(func() {
+		h := n.deps.Speech.Hear(n.ctx, log)
+		if by, silent := chimeSilence(h); silent {
+			log.Info(opChime, "the lid is closed and the chime cannot be played through the current audio output; no chime", dlog.Context{
+				"decided_by": string(by), "device": h.output.Name, "transport": h.output.Transport, "data_source": h.output.DataSource,
+			})
+		} else {
+			n.ring(log)
+		}
+		n.deps.Speech.Speak(n.ctx, banner, h, log)
+	}) {
+		log.Info(opPost, "the daemon is standing down; the banner rings no chime and is not read aloud", nil)
+	}
+}
+
+// The reasons a made banner rings no chime, each the condition that decided
+// it. Both hold only while the lid is heard closed.
+const (
+	// ChimeSilenceBuiltInSpeakers is the built-in speakers as the output,
+	// which play nothing with the lid closed (BuiltInSpeakers).
+	ChimeSilenceBuiltInSpeakers Silence = "built_in_speakers_lid_closed"
+	// ChimeSilenceOutputUnreadable is an output that could not be read with
+	// the lid closed, so it cannot be told from the built-in speakers.
+	ChimeSilenceOutputUnreadable Silence = "audio_output_unreadable_lid_closed"
+)
+
+// chimeSilence answers whether a made banner with hearing h rings no chime,
+// and the condition that decided it. THIS IS THE ONE PREDICATE for the
+// chime's silence. An output not read (the lid not heard closed, or a
+// platform that reads none) rings as ever.
+func chimeSilence(h Hearing) (Silence, bool) {
+	switch {
+	case !h.outputRead:
+		return "", false
+	case h.outputErr != nil:
+		return ChimeSilenceOutputUnreadable, true
+	case BuiltInSpeakers(h.output):
+		return ChimeSilenceBuiltInSpeakers, true
+	default:
+		return "", false
+	}
+}
+
 // ring plays the chime on a goroutine of its own, so it sounds alongside a
-// banner program that blocks until its banner is clicked. It is called only
-// from a banner's made edge (show).
+// banner program that blocks until its banner is clicked and alongside the
+// banner's reading aloud. It is called only from a banner's sound.
 func (n *Notifier) ring(log dlog.Logger) {
 	log.Debug(opChime, "ringing the chime", nil)
 	if !n.spawn(func() { n.play(log) }) {
 		log.Info(opChime, "the daemon is standing down; no chime", nil)
-	}
-}
-
-// speak reads a made banner aloud, when Speech decides it is, on a goroutine
-// of its own, so the reading never holds or delays the banner. It is called
-// only from a banner's made edge (show): EVERY KIND OF BANNER IS READ ALOUD
-// ALIKE, because every one is made there.
-func (n *Notifier) speak(banner Banner, log dlog.Logger) {
-	if !n.spawn(func() { n.deps.Speech.Speak(n.ctx, banner, log) }) {
-		log.Info(opSpeak, "the daemon is standing down; the banner is not read aloud", nil)
 	}
 }
 
@@ -322,9 +363,8 @@ func (n *Notifier) show(ws ids.WorkspaceID, log dlog.Logger, compose Compose, he
 			panic("desktopnotify: the banner backend reported one banner made twice")
 		}
 		made = true
-		log.Debug(opPost, "the desktop banner is made; ringing its chime", nil)
-		n.ring(log)
-		n.speak(banner, log)
+		log.Debug(opPost, "the desktop banner is made; sounding it", nil)
+		n.sound(banner, log)
 		// A banner made while Emacs is focused (PostRegardlessOfFocus) was
 		// seen from Emacs, so it steers no later return to it.
 		if n.deps.Focus.Focused() {
