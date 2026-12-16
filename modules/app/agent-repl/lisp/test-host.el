@@ -1945,14 +1945,9 @@ No source outside host.el calls the select primitives the entry point owns,
 so no switch path can skip its one record or its held/unheld routing."
   (let ((offenders nil))
     (dolist (file (agent-repl-test-host--non-test-sources))
-      (with-temp-buffer
-        (set-syntax-table emacs-lisp-mode-syntax-table)
-        (insert-file-contents file)
-        (goto-char (point-min))
-        (while (re-search-forward "(agent-repl-host-\\(select\\|select-ref\\|request-switch-ref\\)[ )\n]" nil t)
-          ;; Code only: a comment or a docstring may name the primitives.
-          (unless (nth 8 (syntax-ppss))
-            (push (format "%s: %s" (file-name-nondirectory file) (match-string 0)) offenders)))))
+      (dolist (line (agent-repl-test--code-match-lines
+                     file "(agent-repl-host-\\(select\\|select-ref\\|request-switch-ref\\)[ )\n]"))
+        (push (format "%s:%d" (file-name-nondirectory file) line) offenders)))
     (should-not offenders)))
 
 (ert-deftest agent-repl-test-host-request-switch-by-ref-of-an-unheld-workspace-selects-it ()

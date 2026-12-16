@@ -4957,15 +4957,9 @@ and the verb acts on it, never on the workspace the failed switch named."
 
 (ert-deftest agent-repl-verbs-never-read-the-frame-for-the-current-workspace ()
   "verbs.el reads the current workspace only through the one selection."
-  (with-temp-buffer
-    (set-syntax-table emacs-lisp-mode-syntax-table)
-    (insert-file-contents (expand-file-name "verbs.el" agent-repl-test--module-dir))
-    (goto-char (point-min))
-    (let ((offenders nil))
-      (while (re-search-forward "(agent-repl--ws-current-name)" nil t)
-        (unless (nth 8 (syntax-ppss))
-          (push (line-number-at-pos) offenders)))
-      (should-not offenders))))
+  (should-not (agent-repl-test--code-match-lines
+               (expand-file-name "verbs.el" agent-repl-test--module-dir)
+               "(agent-repl--ws-current-name)")))
 
 (ert-deftest agent-repl-verbs-finish-with-an-empty-registry-refuses-before-asking ()
   "No registered workspace at all: the picker's refusal, and no wire call."

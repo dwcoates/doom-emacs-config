@@ -694,6 +694,32 @@ A zombie awaiting its reaper counts as gone: it holds no fds."
     ;; Act / Assert
     (should (equal (agent-repl-test--composer-marked 'tag-a) '("aa" "cc")))))
 
+;;;; ---- agent-repl-test--code-match-lines ----
+
+(defun agent-repl-test-helpers--with-source (text fn)
+  "Call FN with a temporary file holding TEXT."
+  (let ((file (make-temp-file "code-match" nil ".el" text)))
+    (unwind-protect (funcall fn file) (delete-file file))))
+
+(ert-deftest agent-repl-test-code-match-lines-finds-code ()
+  "A call in code is found, on its line."
+  (agent-repl-test-helpers--with-source
+   "(defun a ()\n  (forbidden))\n"
+   (lambda (file) (should (equal (agent-repl-test--code-match-lines file "(forbidden)") '(2))))))
+
+(ert-deftest agent-repl-test-code-match-lines-skips-comments-and-strings ()
+  "A call named in a comment or a docstring is not code."
+  (agent-repl-test-helpers--with-source
+   "(defun a ()\n  \"Never (forbidden).\"\n  ;; nor (forbidden)\n  nil)\n"
+   (lambda (file) (should-not (agent-repl-test--code-match-lines file "(forbidden)")))))
+
+(ert-deftest agent-repl-test-code-match-lines-is-the-one-source-scan ()
+  "Every source rule test that forbids a call scans through the shared helper."
+  (dolist (file '("test-host.el" "test-verbs.el"))
+    (should-not (agent-repl-test--code-match-lines
+                 (expand-file-name file agent-repl-test--module-dir)
+                 "(nth 8 (syntax-ppss))"))))
+
 (provide 'test-test-helpers)
 
 ;;; test-test-helpers.el ends here
@@ -814,4 +840,3 @@ A list: the reporter's return, the reports seen, the outcome, the held."
   "An answer the reporter does not know is an error, never a silent default."
   ;; Act / Assert
   (should-error (agent-repl-test-helpers--report-through 'maybe)))
-
