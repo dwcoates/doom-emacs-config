@@ -1664,7 +1664,7 @@ says now rather than wait for a push that will never come."
     (agent-repl-host-request-switch "ws-2" 'slot)
     ;; Assert
     (should (agent-repl-test-host--logged-p
-             :info "elisp.host.switch-requested ws=ws-2 trigger=slot shown=ws-1 pending=none"))))
+             :info "elisp.host.switch-requested ws=ws-2 id=ws-id-2 held=t trigger=slot shown=ws-1 pending=none"))))
 
 (ert-deftest agent-repl-test-host-a-request-moves-no-frame ()
   "A request never switches the frame itself."
@@ -3151,7 +3151,7 @@ answers `:unknown' and records the breach rather than opening."
     (agent-repl-host-select-requested (agent-repl-test-host--ref "ws-id-2" "/tmp/ws-2"))
     ;; Assert
     (should (agent-repl-test-host--logged-p
-             :info "elisp.host.switch-requested ws=ws-2 trigger=sidebar shown=ws-1 pending=none"))))
+             :info "elisp.host.switch-requested ws=ws-2 id=ws-id-2 held=t trigger=sidebar shown=ws-1 pending=none"))))
 
 (ert-deftest agent-repl-test-host-select-requested-is-counted ()
   "A sidebar row's click is the user's switch, counted as a key's is."

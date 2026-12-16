@@ -1862,7 +1862,9 @@ workspace's ref verbatim, and the relationship is peer."
           daemon (list (agent-repl-itest-verbs--roster-row
                         (plist-get ref :id) (plist-get ref :dir)
                         :name agent-repl-itest-verbs--ws))
-        (cl-letf (((symbol-function 'agent-repl--ws-current-name)
+        (cl-letf (((symbol-function 'agent-repl-roster-selection)
+                   (lambda () (list :arm :settled :ws agent-repl-itest-verbs--ws)))
+                  ((symbol-function 'agent-repl--ws-current-name)
                    (lambda () agent-repl-itest-verbs--ws))
                   ((symbol-function 'completing-read)
                    (lambda (&rest _)

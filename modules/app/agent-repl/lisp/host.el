@@ -1238,6 +1238,8 @@ Answers t when the request was sent or queued, nil otherwise."
      (held (agent-repl-host--switch-held held trigger shown narrow-keys))
      (ref (agent-repl-host--switch-unheld ref trigger ws shown narrow-keys))
      (t
+      (unless (eq trigger 'startup)
+        (agent-repl-host--count-editor-switch nil trigger))
       (agent-repl--warn target "elisp.host.switch-request-unsent ws={ws} trigger={trigger} reason=no-ref"
                         :ws target :trigger trigger)
       (message "[agent-repl] Cannot switch to %s: the daemon has not registered it" target)
