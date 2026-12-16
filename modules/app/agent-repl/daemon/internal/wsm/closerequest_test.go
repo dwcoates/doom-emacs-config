@@ -297,3 +297,69 @@ func TestTheCloseRequestMirrorsKeepTheMarkAndTheRequestEqual(t *testing.T) {
 		})
 	}
 }
+
+func TestADeparentingFinishRequestRoundTrips(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	ws := testLinkedWorkspace(t, s)
+	want := FinishRequest{At: instant, By: FinishByUser, Outcome: OutcomeDelivered, Children: ChildrenDeparent}
+
+	// Act
+	err := s.RequestFinish(context.Background(), ws.ID, want)
+	stood, readErr := s.Workspace(context.Background(), ws.ID)
+
+	// Assert
+	if err := errors.Join(err, readErr); err != nil {
+		t.Fatalf("errors: %v", err)
+	}
+	if stood.FinishRequest == nil || *stood.FinishRequest != want {
+		t.Fatalf("stood = %+v, want %+v", stood.FinishRequest, want)
+	}
+}
+
+func TestADeparentMarkLeftByAnotherRequestReadsHold(t *testing.T) {
+	// Arrange: a de-parenting request, then one the previous build registers
+	// over it, writing only the columns it knows.
+	s, _ := testStore(t)
+	ws := testLinkedWorkspace(t, s)
+	if err := s.RequestFinish(context.Background(), ws.ID, FinishRequest{At: instant, By: FinishByUser, Outcome: OutcomeDelivered, Children: ChildrenDeparent}); err != nil {
+		t.Fatalf("RequestFinish: %v", err)
+	}
+	if _, err := s.db().ExecContext(context.Background(), `UPDATE workspaces SET close_requested_at = close_requested_at + 1 WHERE id = ?`, ws.ID); err != nil {
+		t.Fatalf("re-register as the previous build: %v", err)
+	}
+
+	// Act
+	stood, err := s.Workspace(context.Background(), ws.ID)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("Workspace: %v", err)
+	}
+	if stood.FinishRequest == nil || stood.FinishRequest.Children != ChildrenHold {
+		t.Fatalf("stood = %+v, want a request that holds for its children", stood.FinishRequest)
+	}
+}
+
+func TestWithdrawingADeparentingRequestClearsItsMark(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	ws := testLinkedWorkspace(t, s)
+	if err := s.RequestFinish(context.Background(), ws.ID, FinishRequest{At: instant, By: FinishByUser, Outcome: OutcomeDelivered, Children: ChildrenDeparent}); err != nil {
+		t.Fatalf("RequestFinish: %v", err)
+	}
+
+	// Act
+	if _, err := s.WithdrawFinishRequest(context.Background(), ws.ID); err != nil {
+		t.Fatalf("WithdrawFinishRequest: %v", err)
+	}
+
+	// Assert
+	var mark sql.NullInt64
+	if err := s.db().QueryRowContext(context.Background(), `SELECT finish_requested_deparent_at FROM workspaces WHERE id = ?`, ws.ID).Scan(&mark); err != nil {
+		t.Fatalf("read the mark: %v", err)
+	}
+	if mark.Valid {
+		t.Fatalf("finish_requested_deparent_at = %d after the withdrawal, want NULL", mark.Int64)
+	}
+}

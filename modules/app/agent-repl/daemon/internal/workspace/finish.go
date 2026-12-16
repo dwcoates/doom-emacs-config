@@ -35,20 +35,23 @@ import (
 // worktree removed; the branch, the transcripts and the record stay, so a
 // reopen checks the branch out again and resumes the conversation. The daemon
 // purges the workspace three days later (purge.go).
-func (v *verbs) Finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome) error {
-	return v.finish(ctx, ws, by, outcome, true)
+func (v *verbs) Finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy) error {
+	return v.finish(ctx, ws, by, outcome, children, true)
 }
 
 // finishQuietly is Finish with no turn interrupted: a turn in flight refuses
 // it, as every other quietness blocker does. A standing finish request is
 // carried out this way (ReconsiderFinishRequest), so a turn that started since
 // the request was judged is never cut short by it.
-func (v *verbs) finishQuietly(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome) error {
-	return v.finish(ctx, ws, by, outcome, false)
+func (v *verbs) finishQuietly(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy) error {
+	return v.finish(ctx, ws, by, outcome, children, false)
 }
 
 // finish is Finish, interrupting a running turn first when INTERRUPT says so.
-func (v *verbs) finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome, interrupt bool) error {
+// CHILDREN is the family rule it applies (wsm.ChildrenPolicy): under
+// wsm.ChildrenDeparent the workspace's open children are de-parented in the
+// finish's own write (wsm.FinishDeparentingChildren).
+func (v *verbs) finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy, interrupt bool) error {
 	if !outcome.Requestable() {
 		panic(fmt.Sprintf("workspace: finish of %q as %s: only a delivered or abandoned work is finished here; a landing finishes with its merge", ws, outcome))
 	}
@@ -93,19 +96,19 @@ func (v *verbs) finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCau
 	// 2026-11-24), so the finish is never refused for it alone.
 	interrupted := false
 	if interrupt {
-		interrupted, err = v.interruptAheadOfFinish(ctx, log, record, by)
+		interrupted, err = v.interruptAheadOfFinish(ctx, log, record, by, children)
 		if err != nil {
 			return err
 		}
 	}
-	if err := v.refuseFinish(ctx, log, record, by, interrupted); err != nil {
+	if err := v.refuseFinish(ctx, log, record, by, children, interrupted); err != nil {
 		return err
 	}
 	releaseGate, err := v.leaveTree(ctx, log, record, outcome)
 	if err != nil {
 		return err
 	}
-	err = v.deps.DB.MarkFinished(ctx, ws, wsm.Finish{At: v.now(), By: by, Outcome: outcome})
+	err = v.markFinished(ctx, ws, wsm.Finish{At: v.now(), By: by, Outcome: outcome}, children)
 	releaseGate()
 	if err != nil {
 		// A PARENT WITH OPEN CHILDREN STAYS OPEN (wsm/family.go): the refusal
@@ -115,12 +118,23 @@ func (v *verbs) finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCau
 		if refusedByFamily(log, opFinish, err) {
 			return err
 		}
-		log.Error(opFinish, "could not record the finish; the session is ended and the worktree removed, and the workspace stays open", dlog.Context{"outcome": outcome.String(), "cause": err.Error()})
+		log.Error(opFinish, "could not record the finish; the session is ended and the worktree removed, and the workspace stays open", dlog.Context{"outcome": outcome.String(), "children": children.String(), "cause": err.Error()})
 		return fmt.Errorf("finish %q: %w", ws, err)
 	}
 	release()
 	v.recordFinished(ctx, log, record, outcome)
 	return nil
+}
+
+// markFinished writes WS's FINISH under CHILDREN: the store's plain finish
+// for wsm.ChildrenHold, and for wsm.ChildrenDeparent the finish that
+// de-parents the workspace's open children in the same transaction.
+func (v *verbs) markFinished(ctx context.Context, ws ids.WorkspaceID, finish wsm.Finish, children wsm.ChildrenPolicy) error {
+	if children == wsm.ChildrenHold {
+		return v.deps.DB.MarkFinished(ctx, ws, finish)
+	}
+	_, err := v.deps.DB.FinishDeparentingChildren(ctx, ws, finish)
+	return err
 }
 
 // occupyForFinish takes RECORD's occupancy lease for the finish
@@ -323,8 +337,8 @@ func dirPresent(dir string) (bool, error) {
 // IT IS THE ONE JUDGMENT Finish, FinishSelf and FinishStanding make, so a
 // finish is never accepted to stand, or to happen at a turn's end, on a
 // reading the finish itself would not share.
-func (v *verbs) refuseFinish(ctx context.Context, log dlog.Logger, record wsm.Workspace, by wsm.FinishCause, ownTurn bool) error {
-	waits, err := v.finishWaits(ctx, log, record, by, ownTurn)
+func (v *verbs) refuseFinish(ctx context.Context, log dlog.Logger, record wsm.Workspace, by wsm.FinishCause, children wsm.ChildrenPolicy, ownTurn bool) error {
+	waits, err := v.finishWaits(ctx, log, record, by, children, ownTurn)
 	switch {
 	case err != nil:
 		return err
@@ -377,8 +391,8 @@ func (v *verbs) refuseBlockedFinish(log dlog.Logger, ws ids.WorkspaceID, blocked
 // landing's enqueue compaction ran aborted that compaction, and the merge went
 // in line on the context it was meant to leave behind (2026-12-05,
 // quiet-subscription-landing-2).
-func (v *verbs) interruptAheadOfFinish(ctx context.Context, log dlog.Logger, record wsm.Workspace, by wsm.FinishCause) (bool, error) {
-	waits, err := v.finishWaits(ctx, log, record, by, true)
+func (v *verbs) interruptAheadOfFinish(ctx context.Context, log dlog.Logger, record wsm.Workspace, by wsm.FinishCause, children wsm.ChildrenPolicy) (bool, error) {
+	waits, err := v.finishWaits(ctx, log, record, by, children, true)
 	if err != nil {
 		return false, err
 	}
@@ -419,7 +433,7 @@ func (v *verbs) interruptBeforeLeaving(ctx context.Context, log dlog.Logger, ws 
 // as the workspace's standing finish request (standFinish), carried out once
 // nothing blocks it: it answers true when the asking turn is all it waits on
 // (finishes_when_turn_ends), and what else it waits on otherwise (stands).
-func (v *verbs) FinishSelf(ctx context.Context, ws ids.WorkspaceID, outcome wsm.FinishOutcome) (bool, *FinishWaits, error) {
+func (v *verbs) FinishSelf(ctx context.Context, ws ids.WorkspaceID, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy) (bool, *FinishWaits, error) {
 	record, log, err := v.owned(ctx, "FinishWorkspace", ws)
 	if err != nil {
 		return false, nil, err
@@ -430,14 +444,14 @@ func (v *verbs) FinishSelf(ctx context.Context, ws ids.WorkspaceID, outcome wsm.
 	if err := v.refuseUncommitted(ctx, log, record, outcome); err != nil {
 		return false, nil, err
 	}
-	waits, err := v.finishWaits(ctx, log, record, wsm.FinishByAgent, true)
+	waits, err := v.finishWaits(ctx, log, record, wsm.FinishByAgent, children, true)
 	if err != nil {
 		return false, nil, err
 	}
 	if waits.None() && !v.turnRunning(ws) {
-		return false, nil, v.Finish(ctx, ws, wsm.FinishByAgent, outcome)
+		return false, nil, v.Finish(ctx, ws, wsm.FinishByAgent, outcome, children)
 	}
-	if err := v.standFinish(ctx, log, ws, wsm.FinishByAgent, outcome, waits); err != nil {
+	if err := v.standFinish(ctx, log, ws, wsm.FinishByAgent, outcome, children, waits); err != nil {
 		return false, nil, err
 	}
 	if waits.None() {

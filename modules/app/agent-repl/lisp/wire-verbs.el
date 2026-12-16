@@ -1710,19 +1710,25 @@ own deploy needs no version increment, and it never profiles its gate."
                                                 (plist-get land :placement))))))
 
 (defun agent-repl-wire-encode-finish-workspace-stand (message value)
-  "Encode MESSAGE, a delivered or abandoned finish, from plist VALUE (:stand S).
-Only a TRUE stand is written: false is the field\='s default, and the
-arm\='s presence is what says how the work ended."
+  "Encode MESSAGE, a delivered or abandoned finish, from plist VALUE.
+VALUE is (:stand S :deparent-children D).  Only a TRUE field is written:
+false is each field\='s default, and the arm\='s presence is what says how
+the work ended.  D finishes the workspace alone, its open children
+de-parented in the same write."
   (ignore message)
-  (when (plist-get value :stand)
-    (list (cons 'stand t))))
+  (append (when (plist-get value :stand)
+            (list (cons 'stand t)))
+          (when (plist-get value :deparent-children)
+            (list (cons 'deparentChildren t)))))
 
 (defun agent-repl-wire-encode-finish-workspace-delivered (value)
-  "Encode FinishWorkspaceDelivered from plist VALUE (:stand S)."
+  "Encode FinishWorkspaceDelivered from plist VALUE.
+The plist holds :stand S and :deparent-children D."
   (agent-repl-wire-encode-finish-workspace-stand "FinishWorkspaceDelivered" value))
 
 (defun agent-repl-wire-encode-finish-workspace-abandoned (value)
-  "Encode FinishWorkspaceAbandoned from plist VALUE (:stand S)."
+  "Encode FinishWorkspaceAbandoned from plist VALUE.
+The plist holds :stand S and :deparent-children D."
   (agent-repl-wire-encode-finish-workspace-stand "FinishWorkspaceAbandoned" value))
 
 (defun agent-repl-wire-encode-finish-workspace-request (request)
@@ -1961,7 +1967,7 @@ and the other one the finish named.  Nothing was recorded."
 THE ARM IS THE REFUSAL, so an unset cause is a contract breach and an
 arm this codec does not know is refused as an unknown field."
   (let ((message "FinishWorkspaceError"))
-    (agent-repl-wire-verbs--check-keys message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted noLayoutFacts sessionDeleted alreadyQueued alreadyDeploying versionIncrementRequired versionIncrementUnexpected requesterMayNotLand noBranchCheckedOut hasOpenChildren noDeployConfig deployConfigInvalid placementBehindNotInLine mergeOffQueue placementConflictsWithStored blocked repositoryLead uncommittedChanges worktreeRemovalFailed))
+    (agent-repl-wire-verbs--check-keys message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted noLayoutFacts sessionDeleted alreadyQueued alreadyDeploying versionIncrementRequired versionIncrementUnexpected requesterMayNotLand noBranchCheckedOut hasOpenChildren noDeployConfig deployConfigInvalid placementBehindNotInLine mergeOffQueue placementConflictsWithStored blocked repositoryLead uncommittedChanges worktreeRemovalFailed parentNotOpen))
     (list :cause
           (agent-repl-wire-verbs--decode-oneof
            message "cause" json
@@ -1991,7 +1997,8 @@ arm this codec does not know is refused as an unknown field."
                  (list 'uncommittedChanges :uncommitted-changes
                        #'agent-repl-wire-decode-finish-workspace-uncommitted-changes)
                  (list 'worktreeRemovalFailed :worktree-removal-failed
-                       #'agent-repl-wire-decode-finish-workspace-worktree-removal-failed))))))
+                       #'agent-repl-wire-decode-finish-workspace-worktree-removal-failed)
+                 agent-repl-wire-verbs--parent-not-open-arm)))))
 
 (defun agent-repl-wire-decode-finish-workspace-response-success (json)
   "Decode FinishWorkspaceResponse's `success' arm from JSON."

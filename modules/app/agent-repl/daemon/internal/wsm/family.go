@@ -185,6 +185,18 @@ func openDescendants(ctx context.Context, q sqlrows.Querier, id WorkspaceID) ([]
 		scanFamilyRef, id)
 }
 
+// openLandersSQL selects familyRefColumns of every open workspace
+// (openChildSQL) whose merge lands into the workspace its one placeholder
+// names -- whose creation job's target directory is that workspace's worktree
+// -- other than the workspace itself. A repository's main workspace has none
+// (openLanders). Every list of the workspaces landing into one is read
+// through it, ordered or narrowed by its caller.
+const openLandersSQL = `SELECT ` + familyRefColumns + ` FROM workspaces w
+		JOIN creation_jobs c ON c.workspace_id = w.id
+		JOIN workspaces target ON target.dir = c.target_dir
+		JOIN repositories r ON r.id = target.repo_id
+		WHERE target.id = ? AND w.id != target.id AND target.dir != r.dir AND ` + openChildSQL
+
 // openLanders answers every open workspace (openChildSQL) whose merge lands
 // into ID's branch -- whose creation job's target directory is ID's worktree --
 // and that is not among ID's open descendants, in place order. A repository's
@@ -192,12 +204,7 @@ func openDescendants(ctx context.Context, q sqlrows.Querier, id WorkspaceID) ([]
 // checkout without landing into the workspace registered there
 // (landsIntoColumn reads the same way).
 func openLanders(ctx context.Context, q sqlrows.Querier, id WorkspaceID, descendants []FamilyRef) ([]FamilyRef, error) {
-	landers, err := sqlrows.ListRows(ctx, q, `SELECT `+familyRefColumns+` FROM workspaces w
-		JOIN creation_jobs c ON c.workspace_id = w.id
-		JOIN workspaces target ON target.dir = c.target_dir
-		JOIN repositories r ON r.id = target.repo_id
-		WHERE target.id = ? AND w.id != target.id AND target.dir != r.dir AND `+openChildSQL+` ORDER BY w.place`,
-		scanFamilyRef, id)
+	landers, err := sqlrows.ListRows(ctx, q, openLandersSQL+` ORDER BY w.place`, scanFamilyRef, id)
 	if err != nil {
 		return nil, err
 	}
@@ -257,6 +264,162 @@ func refuseOpenChildren(ctx context.Context, q familyQuerier, id WorkspaceID) er
 		return err
 	}
 	return &HasOpenChildrenError{Parent: parent, Children: children, LandingInto: landers}
+}
+
+// ChildrenPolicy is what a user's or an agent's finish does with the
+// workspace's open family (agentrepl.v1.FinishWorkspaceDelivered
+// .deparent_children).
+type ChildrenPolicy int
+
+// The policies a finish names.
+const (
+	// ChildrenHold is the finish every build before the policy made: an open
+	// descendant, or an open workspace landing into the workspace, holds it
+	// open (refuseOpenChildren), so the finish is refused or waits.
+	ChildrenHold ChildrenPolicy = iota
+	// ChildrenDeparent finishes the workspace alone: its open children stay
+	// open and lose their parent, each filed in its repository's own space
+	// with no parent and followed by nobody (deparentOpenChildren). A
+	// workspace landing into the finished one KEEPS that landing, and its own
+	// landing is refused from then on (refuseFinishedLandingTarget).
+	ChildrenDeparent
+)
+
+// String names the policy for records.
+func (p ChildrenPolicy) String() string {
+	switch p {
+	case ChildrenHold:
+		return "hold"
+	case ChildrenDeparent:
+		return "deparent"
+	}
+	return fmt.Sprintf("ChildrenPolicy(%d)", int(p))
+}
+
+// refuseFamilyFinish is THE ONE FAMILY RULE a user's or an agent's finish of
+// ID under POLICY applies, read ahead of the finish (RefuseFamilyFinish) and
+// again in the finish's own transaction (markFinishedInTx):
+//
+//   - HOLD refuses any open descendant or open workspace landing into ID
+//     (refuseOpenChildren).
+//   - DEPARENT refuses only an open workspace landing into ID whose merge
+//     stands in its repository's queue, off it, or deploying
+//     (refuseLandingMerges): that merge was asked for into a branch the
+//     finish removes, so it would deploy into nothing. Everything else of the
+//     family is left open.
+func refuseFamilyFinish(ctx context.Context, q familyQuerier, id WorkspaceID, policy ChildrenPolicy) error {
+	switch policy {
+	case ChildrenHold:
+		return refuseOpenChildren(ctx, q, id)
+	case ChildrenDeparent:
+		return refuseLandingMerges(ctx, q, id)
+	}
+	panic(fmt.Sprintf("wsm: finish of %s under %s: every caller names a declared policy", id, policy))
+}
+
+// RefuseFamilyFinish answers refuseFamilyFinish's refusal for a finish of ID
+// under POLICY, nil when the family lets it go ahead: the read a verb makes
+// BEFORE work it could not undo (a session ended, a worktree removed). The
+// finish checks again in its own transaction, which is the guarantee.
+func (s *store) RefuseFamilyFinish(ctx context.Context, id WorkspaceID, policy ChildrenPolicy) error {
+	return s.familyRead(ctx, "daemon.wsm.refuse_family_finish", dlog.Context{"workspace": string(id), "children": policy.String()}, func(ctx context.Context) error {
+		return refuseFamilyFinish(ctx, s.q(ctx), id, policy)
+	})
+}
+
+// mergeStandsSQL is whether the workspace row aliased `w` holds a merge in
+// any standing: in its queue in any state, off it, or deploying.
+const mergeStandsSQL = `(EXISTS (SELECT 1 FROM merge_queue q WHERE q.workspace_id = w.id)
+	OR EXISTS (SELECT 1 FROM off_queue_merges o WHERE o.workspace_id = w.id)
+	OR EXISTS (SELECT 1 FROM deploying_merges d WHERE d.workspace = w.id))`
+
+// refuseLandingMerges answers HasOpenChildrenError naming every open
+// workspace landing into ID (its descendants among them) whose merge stands
+// (mergeStandsSQL), nil when none does.
+func refuseLandingMerges(ctx context.Context, q familyQuerier, id WorkspaceID) error {
+	landing, err := sqlrows.ListRows(ctx, q, openLandersSQL+` AND `+mergeStandsSQL+` ORDER BY w.place`, scanFamilyRef, id)
+	if err != nil || len(landing) == 0 {
+		return err
+	}
+	parent := FamilyRef{ID: id}
+	if err := scanWorkspaceRow(ctx, q, id, "dir, name", &parent.Dir, &parent.Name); err != nil {
+		return err
+	}
+	return &HasOpenChildrenError{Parent: parent, LandingInto: landing}
+}
+
+// openChildFrontier answers the open descendants of ID that have no open
+// workspace between them and ID (openChildSQL), in place order: the open
+// children, and the open children of a closed child, at any depth. They are
+// the members a de-parenting finish takes out of ID's family; their own
+// open descendants stay under them.
+func openChildFrontier(ctx context.Context, q sqlrows.Querier, id WorkspaceID) ([]FamilyRef, error) {
+	return sqlrows.ListRows(ctx, q, `WITH RECURSIVE frontier(id, open) AS (
+			SELECT w.id, (`+openChildSQL+`) FROM workspaces AS w WHERE `+familyParentW+` = ? AND w.id != ?
+			UNION
+			SELECT w.id, (`+openChildSQL+`) FROM workspaces AS w JOIN frontier f ON `+familyParentW+` = f.id WHERE NOT f.open
+		)
+		SELECT `+familyRefColumns+` FROM workspaces w JOIN frontier f ON w.id = f.id
+		WHERE f.open ORDER BY w.place`,
+		scanFamilyRef, id, id)
+}
+
+// deparentOpenChildren takes every member of ID's open child frontier
+// (openChildFrontier) out of ID's family, inside the finish's transaction:
+// each is filed in its repository's own space, with no parent and followed by
+// nobody, exactly as a peer created there stands (writeRepositorySpaceEdge).
+// Where each lands is NOT touched: a workspace landing into ID keeps landing
+// there (refuseFinishedLandingTarget refuses that landing from then on). It
+// answers the members it took out, for the records the finish leaves.
+func deparentOpenChildren(ctx context.Context, tx *sql.Tx, id WorkspaceID) ([]FamilyRef, error) {
+	children, err := openChildFrontier(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	for _, child := range children {
+		if err := writeRepositorySpaceEdge(ctx, tx, child.ID); err != nil {
+			return nil, err
+		}
+	}
+	return children, nil
+}
+
+// refuseFinishedLandingTarget answers ParentNotOpenError (ParentFinished)
+// naming the workspace ID lands into when that workspace is finished, nil
+// when ID lands on its repository's main branch or into an open workspace. A
+// finish that de-parented its children (ChildrenDeparent) leaves such a
+// landing behind on purpose: it is never silently moved to the main branch,
+// which could carry abandoned work there, so the landing is refused until the
+// workspace is retargeted (SetParent) or its target reopened.
+func refuseFinishedLandingTarget(ctx context.Context, q rowQuerier, id WorkspaceID) error {
+	var (
+		target       sql.NullString
+		dir, name    sql.NullString
+		targetClosed sql.NullBool
+	)
+	err := q.QueryRowContext(ctx, `SELECT target.id, target.dir, target.name, target.closed FROM workspaces
+		LEFT JOIN workspaces AS target ON target.id = `+landsIntoColumn+`
+		WHERE workspaces.id = ?`, id).Scan(&target, &dir, &name, &targetClosed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("wsm: workspace %s: %w", id, ErrNotFound)
+	}
+	if err != nil {
+		return err
+	}
+	if !target.Valid || !targetClosed.Bool {
+		return nil
+	}
+	return &ParentNotOpenError{Parent: FamilyRef{ID: WorkspaceID(target.String), Dir: dir.String, Name: name.String}, State: ParentFinished}
+}
+
+// RequireOpenLandingTarget answers refuseFinishedLandingTarget's refusal for
+// ID's landing: the read a merge request makes BEFORE work it could not undo
+// (held prompts flushed into the session). The request's own transaction
+// checks again, which is the guarantee.
+func (s *store) RequireOpenLandingTarget(ctx context.Context, id WorkspaceID) error {
+	return s.familyRead(ctx, "daemon.wsm.require_open_landing_target", dlog.Context{"workspace": string(id)}, func(ctx context.Context) error {
+		return refuseFinishedLandingTarget(ctx, s.q(ctx), id)
+	})
 }
 
 // closingSQL is the SQL spelling of MergeSource.Closes over every merge in

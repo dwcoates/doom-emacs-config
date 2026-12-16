@@ -17,17 +17,17 @@ func TestEveryVerbTakingAWorkspaceOutOfTheOpenSectionRefusesARepositoryLead(t *t
 		verb func(v Verbs, ws ids.WorkspaceID) error
 	}{
 		{name: "a delivered finish", op: opFinish, verb: func(v Verbs, ws ids.WorkspaceID) error {
-			return v.Finish(context.Background(), ws, wsm.FinishByUser, wsm.OutcomeDelivered)
+			return v.Finish(context.Background(), ws, wsm.FinishByUser, wsm.OutcomeDelivered, wsm.ChildrenHold)
 		}},
 		{name: "an abandoned finish", op: opFinish, verb: func(v Verbs, ws ids.WorkspaceID) error {
-			return v.Finish(context.Background(), ws, wsm.FinishByUser, wsm.OutcomeAbandoned)
+			return v.Finish(context.Background(), ws, wsm.FinishByUser, wsm.OutcomeAbandoned, wsm.ChildrenHold)
 		}},
 		{name: "a standing finish", op: opStandingFinish, verb: func(v Verbs, ws ids.WorkspaceID) error {
-			_, err := v.FinishStanding(context.Background(), ws, wsm.FinishByAgent, wsm.OutcomeDelivered)
+			_, err := v.FinishStanding(context.Background(), ws, wsm.FinishByAgent, wsm.OutcomeDelivered, wsm.ChildrenHold)
 			return err
 		}},
 		{name: "an agent's own finish", op: opFinish, verb: func(v Verbs, ws ids.WorkspaceID) error {
-			_, _, err := v.FinishSelf(context.Background(), ws, wsm.OutcomeDelivered)
+			_, _, err := v.FinishSelf(context.Background(), ws, wsm.OutcomeDelivered, wsm.ChildrenHold)
 			return err
 		}},
 		{name: "backlog", op: opSetBacklogged, verb: func(v Verbs, ws ids.WorkspaceID) error { return v.SetBacklogged(context.Background(), ws, true) }},

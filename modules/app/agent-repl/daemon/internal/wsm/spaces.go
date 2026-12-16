@@ -128,7 +128,7 @@ func insertLead(ctx context.Context, tx *sql.Tx, repo RepoID, kind SpaceKind, na
 // daemon's own finish. A lead's work is its space's, which ended with nothing
 // of its own to land: it is delivered.
 func closeLead(ctx context.Context, tx *sql.Tx, id WorkspaceID, at time.Time) error {
-	_, err := markFinishedInTx(ctx, tx, id, Finish{At: at, By: FinishByDaemon, Outcome: OutcomeDelivered})
+	_, err := markFinishedInTx(ctx, tx, id, Finish{At: at, By: FinishByDaemon, Outcome: OutcomeDelivered}, ChildrenHold)
 	return err
 }
 

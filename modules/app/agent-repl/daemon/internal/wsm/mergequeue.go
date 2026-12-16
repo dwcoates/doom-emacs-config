@@ -86,8 +86,10 @@ func (s *store) RequestOneShotMerge(ctx context.Context, repo RepoKey, id Worksp
 // requestMerge is the one body every merge request is recorded through:
 // the key normalized, the source validated, a workspace already in the queue
 // refused with the place it holds, a workspace whose request stands off its
-// queue refused with why it left (MergeOffQueueError), a request whose landing would close a
-// workspace with open children refused (HasOpenChildrenError, family.go),
+// queue refused with why it left (MergeOffQueueError), a request landing
+// into a finished workspace refused (ParentNotOpenError, family.go), a
+// request whose landing would close a workspace with open children refused
+// (HasOpenChildrenError, family.go),
 // then the request row written and MARK (when non-nil) run in the same
 // transaction.
 func (s *store) requestMerge(ctx context.Context, op string, repo RepoKey, id WorkspaceID, source MergeSource, at time.Time, mark func(context.Context, *sql.Tx) error) error {
@@ -109,6 +111,13 @@ func (s *store) requestMerge(ctx context.Context, op string, repo RepoKey, id Wo
 		// asked for again, so a second request beside it is refused here,
 		// in the transaction that would write it.
 		if err := refuseOffQueue(ctx, tx, id); err != nil {
+			return err
+		}
+		// A MERGE NEVER LANDS INTO A FINISHED WORKSPACE (family.go): a
+		// finish that de-parented its children left their landing where it
+		// was, and the landing waits for a retarget, never for the main
+		// branch.
+		if err := refuseFinishedLandingTarget(ctx, tx, id); err != nil {
 			return err
 		}
 		// A MERGE NEVER CLOSES A PARENT OVER ITS OPEN CHILDREN (family.go):

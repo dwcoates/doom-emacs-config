@@ -4599,3 +4599,101 @@ func TestCreateWorkspaceForASlackMessageIsRefusedWhileTheSlackFeaturesAreOff(t *
 		t.Fatalf("reported %v, want the Slack features to the asking workspace", got)
 	}
 }
+
+// deparentingFinish is REQ with its delivered or abandoned arm asking to
+// de-parent the workspace's open children.
+func deparentingFinish(req *agentreplv1.FinishWorkspaceRequest) *agentreplv1.FinishWorkspaceRequest {
+	if d := req.GetDelivered(); d != nil {
+		d.DeparentChildren = true
+	}
+	if a := req.GetAbandoned(); a != nil {
+		a.DeparentChildren = true
+	}
+	return req
+}
+
+func TestFinishWorkspaceCarriesWhetherItDeparentsTheChildren(t *testing.T) {
+	tests := []struct {
+		name string
+		req  *agentreplv1.FinishWorkspaceRequest
+		got  func(h *harness) []wsm.ChildrenPolicy
+		want wsm.ChildrenPolicy
+	}{
+		{name: "a delivered finish without the field holds", req: deliveredFinish(userRequester(), false),
+			got: finishedPolicies, want: wsm.ChildrenHold},
+		{name: "an abandoned finish without the field holds", req: abandonedFinish(userRequester(), false),
+			got: finishedPolicies, want: wsm.ChildrenHold},
+		{name: "a delivered finish de-parents", req: deparentingFinish(deliveredFinish(userRequester(), false)),
+			got: finishedPolicies, want: wsm.ChildrenDeparent},
+		{name: "an abandoned finish de-parents", req: deparentingFinish(abandonedFinish(userRequester(), false)),
+			got: finishedPolicies, want: wsm.ChildrenDeparent},
+		{name: "a standing finish without the field holds", req: deliveredFinish(userRequester(), true),
+			got: standingPolicies, want: wsm.ChildrenHold},
+		{name: "a standing finish de-parents", req: deparentingFinish(deliveredFinish(userRequester(), true)),
+			got: standingPolicies, want: wsm.ChildrenDeparent},
+		{name: "a self-finish de-parents", req: deparentingFinish(abandonedFinish(workspaceRequester(ref()), false)),
+			got: selfPolicies, want: wsm.ChildrenDeparent},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+
+			// Act
+			_, err := h.Client.FinishWorkspace(context.Background(), connect.NewRequest(tt.req))
+
+			// Assert
+			if err != nil {
+				t.Fatalf("FinishWorkspace: %v", err)
+			}
+			if got := tt.got(h); !reflect.DeepEqual(got, []wsm.ChildrenPolicy{tt.want}) {
+				t.Fatalf("policies = %v, want [%s]", got, tt.want)
+			}
+		})
+	}
+}
+
+// finishedPolicies is the policy of every one-time finish the fake verbs saw.
+func finishedPolicies(h *harness) []wsm.ChildrenPolicy {
+	var out []wsm.ChildrenPolicy
+	for _, f := range h.Verbs.finishes {
+		out = append(out, f.children)
+	}
+	return out
+}
+
+// standingPolicies is the policy of every standing finish the fake verbs saw.
+func standingPolicies(h *harness) []wsm.ChildrenPolicy {
+	var out []wsm.ChildrenPolicy
+	for _, f := range h.Verbs.api.standingFinishes {
+		out = append(out, f.children)
+	}
+	return out
+}
+
+// selfPolicies is the policy of every self-finish the fake verbs saw.
+func selfPolicies(h *harness) []wsm.ChildrenPolicy {
+	var out []wsm.ChildrenPolicy
+	for _, f := range h.Verbs.api.selfFinishes {
+		out = append(out, f.children)
+	}
+	return out
+}
+
+func TestFinishWorkspaceAnswersALandingIntoAFinishedWorkspaceOnParentNotOpen(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.Merge.enqueueErr = &wsm.ParentNotOpenError{Parent: wsm.FamilyRef{ID: "ws-parent", Dir: "/tmp/parent", Name: "parent"}, State: wsm.ParentFinished}
+
+	// Act
+	resp, err := h.Client.FinishWorkspace(context.Background(), connect.NewRequest(ownFinish()))
+
+	// Assert
+	if err != nil {
+		t.Fatalf("FinishWorkspace: %v", err)
+	}
+	refusal := resp.Msg.GetError().GetParentNotOpen()
+	if refusal.GetFinished() == nil || refusal.GetParent().GetDir() != "/tmp/parent" {
+		t.Fatalf("error = %v, want parent_not_open naming the finished target", resp.Msg.GetError())
+	}
+}

@@ -5,8 +5,9 @@ a finished one.
 
 - `workspace finished WS [-outcome landed|delivered|abandoned]
   [-placement back|front|behind=MERGE] [-version-part minor|patch
-  -changelog-line TEXT] [-profile-gate] [-as-user]` finishes WS. `workspace
-  finished WS -cancel [-as-user]` withdraws a finish that stands.
+  -changelog-line TEXT] [-profile-gate] [-deparent-children] [-as-user]`
+  finishes WS. `workspace finished WS -cancel [-as-user]` withdraws a finish
+  that stands.
   - **`-outcome landed`** (the default) says WS's work is done and runs its
     repository's finish hooks once the turn ends, then queues its DEPLOY (the
     repository's deploy on WS's branch); its repository's lifecycle config
@@ -31,6 +32,21 @@ a finished one.
     than the asking turn of a finish of `here`), no live detached work, no
     held prompts, no queued merge, and no open children or workspaces landing
     into it.
+  - **`-deparent-children`** finishes a delivered or abandoned WS ALONE over
+    its open children: in the same write as the finish, each open child (and
+    each open workspace beneath a finished child) loses its parent and stands
+    in its repository's own space, with no parent, no owner and followed by
+    nobody, as a peer does. Open children then never block the finish.
+    - Where each lands is NOT changed. A workspace landing into WS keeps that
+      landing, and its own landing is refused `parent_not_open` (its target
+      finished) until it is retargeted with `workspace set CHILD -lands-into
+      main` (or `-lands-into WS2`), or WS is reopened.
+    - A workspace landing into WS whose merge already stands in its queue
+      (in line, off it, or deploying) still refuses the finish
+      (`has_open_children`, naming it in `landing_into`); land or discard
+      that merge first.
+    - A finish that stands records the choice and applies it when it is
+      carried out. Refused with a landing.
   - **A finish something still blocks STANDS.** From the CLI, a delivered or
     abandoned finish blocked by something that clears on its own is
     registered as the workspace's standing finish request and answers `stands`
@@ -50,7 +66,8 @@ a finished one.
   - The editor's finish gesture never stands: it is refused at once in the
     footer instead.
   - Refusal arms beyond the landing's own: `blocked`, `has_open_children`,
-    `repository_lead`, `uncommitted_changes`, `worktree_removal_failed`.
+    `repository_lead`, `uncommitted_changes`, `worktree_removal_failed`. A
+    landing whose target workspace is finished is refused `parent_not_open`.
   - **A repository's lead never finishes** (owner ruling, 2026-12-05): a
     finish or a standing finish of it is refused `repository_lead`, and
     nothing is interrupted. A repository is put away by folding its section;

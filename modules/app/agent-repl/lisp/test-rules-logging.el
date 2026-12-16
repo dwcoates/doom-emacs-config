@@ -412,12 +412,15 @@ Each result is `(RELATIVE-FILE OWNER FORM)'."
     ("verbs.el" agent-repl-verbs--send
      "agent-repl: %s failed -- the daemon did not answer"
      "reports failure of the user's workspace command")
-    ("verbs.el" agent-repl-verbs--offer-family-cascade
-     "agent-repl: %s of %s cancelled; its children stay open"
-     "confirms the user declined to take a workspace's open children with their finish")
+    ("verbs.el" agent-repl-verbs--offer-finish-children-choice
+     "agent-repl: finish of %s cancelled; its children stay open"
+     "confirms the user cancelled a finish of a workspace with open children")
     ("verbs.el" agent-repl-verb-finish
      "agent-repl: finish of %s answered %s, not finished; its tab stays"
      "tells the user their finish was answered with a landing's outcome, so the tab stays")
+    ("verbs.el" agent-repl-verb-finish
+     "finish refused: workspaces landing into %s have merges in the queue (%s); land or discard them first"
+     "tells the user their de-parenting finish waits on merges landing into the workspace")
     ("verbs.el" agent-repl-verb-finish "finish blocked -- %s"
      "reports why the user's finish command was refused")
     ("verbs.el" agent-repl-verb-finish

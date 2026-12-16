@@ -509,8 +509,10 @@ type Verbs interface {
 	// (finish.go): its session ends, its worktree is removed, and the finish
 	// is recorded with BY and OUTCOME. It REQUIRES QUIET: no turn in flight,
 	// no live work, no held prompts, no queued merge. The refusal manifests in
-	// the footer, not only in the answer.
-	Finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome) error
+	// the footer, not only in the answer. CHILDREN is the family rule it
+	// applies: wsm.ChildrenHold refuses it over open children, and
+	// wsm.ChildrenDeparent de-parents them in the finish's own write.
+	Finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy) error
 	// UndoCreation takes back a workspace the daemon created and must not
 	// keep: it is finished as abandoned, its worktree and branch destroyed,
 	// and it is purged at once (purge.go).
@@ -558,11 +560,11 @@ type Verbs interface {
 	// turn runs, and otherwise registers the standing finish request,
 	// answering true when the asking turn is all it waits on, and what else it
 	// waits on otherwise.
-	FinishSelf(ctx context.Context, ws ids.WorkspaceID, outcome wsm.FinishOutcome) (bool, *FinishWaits, error)
+	FinishSelf(ctx context.Context, ws ids.WorkspaceID, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy) (bool, *FinishWaits, error)
 	// FinishStanding is a finish by BY as OUTCOME that stands when something
 	// that clears on its own blocks it (standingfinish.go), answering nil when
 	// it finished now and what the standing request waits on otherwise.
-	FinishStanding(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome) (*FinishWaits, error)
+	FinishStanding(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy) (*FinishWaits, error)
 	// ReconsiderFinishRequest judges WS's standing finish request again and
 	// finishes the workspace once nothing blocks it (StandingFinishes calls
 	// it).

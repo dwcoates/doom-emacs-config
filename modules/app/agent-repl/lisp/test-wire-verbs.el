@@ -2818,6 +2818,15 @@ ref, with EDITS (a plist) replacing its fields."
                                 :outcome '(:arm :abandoned :value (:stand t))))))
                    '((stand . t))))))
 
+(ert-deftest agent-repl-test-wire-verbs-finish-request-a-deparenting-finish-says-so ()
+  "A finish that de-parents its children writes `deparentChildren' true inside its arm."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (cdr (assq 'delivered
+                              (agent-repl-wire-encode-finish-workspace-request
+                               (agent-repl-test-wire-verbs--finish-request
+                                :outcome '(:arm :delivered :value (:stand nil :deparent-children t))))))
+                   '((deparentChildren . t))))))
+
 (ert-deftest agent-repl-test-wire-verbs-finish-request-a-landing-without-a-placement-is-refused ()
   "A landing naming no placement is refused: nothing is implied."
   (agent-repl-test-wire-verbs--with-common
@@ -3076,7 +3085,7 @@ at."
   (should (equal (sort (agent-repl-test--generated-oneof-arms
                         "agentrepl/v1/endpoint_finish_workspace.pb.go" "FinishWorkspaceError")
                        #'string<)
-                 (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "noLayoutFacts" "sessionDeleted" "alreadyQueued" "alreadyDeploying" "versionIncrementRequired" "versionIncrementUnexpected" "requesterMayNotLand" "noBranchCheckedOut" "hasOpenChildren" "noDeployConfig" "deployConfigInvalid" "placementBehindNotInLine" "mergeOffQueue" "placementConflictsWithStored" "blocked" "repositoryLead" "uncommittedChanges" "worktreeRemovalFailed")
+                 (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "noLayoutFacts" "sessionDeleted" "alreadyQueued" "alreadyDeploying" "versionIncrementRequired" "versionIncrementUnexpected" "requesterMayNotLand" "noBranchCheckedOut" "hasOpenChildren" "noDeployConfig" "deployConfigInvalid" "placementBehindNotInLine" "mergeOffQueue" "placementConflictsWithStored" "blocked" "repositoryLead" "uncommittedChanges" "worktreeRemovalFailed" "parentNotOpen")
                        #'string<))))
 
 (ert-deftest agent-repl-test-wire-verbs-finish-error-placement-conflicts-with-stored-arm ()
@@ -7009,11 +7018,12 @@ or optional message alike."
                                      :landing-into ((:id "l" :dir "/w/lander")))))))))
 
 (ert-deftest agent-repl-test-wire-verbs-every-parent-not-open-arm-decodes-each-state ()
-  "Open, create and show decode `parent_not_open' with its parent and state."
+  "Open, create, show and finish decode `parent_not_open' with its parent and state."
   (agent-repl-test-wire-verbs--with-common
     (dolist (decoder '(agent-repl-wire-decode-open-workspace-error
                        agent-repl-wire-decode-create-workspace-error
-                       agent-repl-wire-decode-set-workspace-backlogged-error))
+                       agent-repl-wire-decode-set-workspace-backlogged-error
+                       agent-repl-wire-decode-finish-workspace-error))
       (dolist (state '(("backlogged" . :backlogged) ("finished" . :finished) ("finishing" . :finishing)))
         (should (equal (funcall decoder (agent-repl-test-wire-verbs--parse
                                          (format "{\"parentNotOpen\":{\"parent\":{\"id\":\"p\",\"dir\":\"/w/p\"},\"%s\":{}}}"

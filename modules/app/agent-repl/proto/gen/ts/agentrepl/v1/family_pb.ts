@@ -75,6 +75,10 @@ export type WorkspaceHasOpenChildren = Message<"agentrepl.v1.WorkspaceHasOpenChi
    * Every open workspace that is NOT a child of `parent` but whose branch
    * lands into `parent`'s branch (WorkspaceLandingTarget.workspace), backlogged
    * ones included, in the roster's order. Empty only when `children` is not.
+   * For a finish that de-parents its children
+   * (FinishWorkspaceDelivered.deparent_children), `children` is empty and this
+   * names every open workspace landing into `parent` whose merge stands in its
+   * queue, its children among them.
    *
    * @generated from field: repeated workspace.v1.WorkspaceRef landing_into = 3;
    */
@@ -91,7 +95,9 @@ export const WorkspaceHasOpenChildrenSchema: GenMessage<WorkspaceHasOpenChildren
 /**
  * The workspace's parent is not open, so the request would make an open child
  * of a parent outside the Open section. Nothing was changed. The user shows or
- * reopens the parent first, then asks again.
+ * reopens the parent first, then asks again. The same refusal names a LANDING
+ * TARGET that is not open (WorkspaceLandingTarget.workspace): a retarget into
+ * it, or a landing into a finished one, which is retargeted first.
  *
  * @generated from message agentrepl.v1.WorkspaceParentNotOpen
  */

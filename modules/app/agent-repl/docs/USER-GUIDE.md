@@ -235,7 +235,12 @@ Two marks an agent sets on its own workspace show on every surface:
   - abandoned: the work was given up.
 - `SPC j d` finishes the current workspace, asking whether its work was delivered or abandoned.
   - A delivered finish is refused while the worktree holds uncommitted changes; commit them, or finish it as abandoned.
-  - A workspace that is still busy (a turn running, held prompts, a merge in line, open children) is not finished, and the footer says why.
+  - A workspace that is still busy (a turn running, held prompts, a merge in line) is not finished, and the footer says why.
+  - A workspace with open children asks one key: `This workspace has children. Cancel (x), Close all (a), Close and de-parent children (c)`.
+    - `x` cancels: nothing changes.
+    - `a` finishes every open child, and every workspace landing into it, with the same outcome, then the workspace.
+    - `c` finishes the workspace alone: its open children stay open with no parent, as ordinary workspaces of their repository.
+      - A child that landed into the finished workspace still does; its landing is refused until you retarget it.
 - **A finished workspace keeps its branch and its conversation, and loses its worktree.**
   - Reopening it (`SPC TAB C-r`) checks its branch out again and resumes its conversation.
 - **Three days after it finishes, a workspace is purged**: its conversation and its record are deleted, and only its branch stays. A purged workspace cannot be reopened.

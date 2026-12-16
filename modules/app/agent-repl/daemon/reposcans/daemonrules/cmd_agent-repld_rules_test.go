@@ -770,3 +770,20 @@ func TestEveryDescribedRpcIsADescribedRefusal(t *testing.T) {
 		})
 	}
 }
+
+// TestGatherJoinsWorkspaceDirectoriesThroughRefDirs pins that gather.go reads
+// workspace directories through refDirs, so a hand-rolled join fails here.
+func TestGatherJoinsWorkspaceDirectoriesThroughRefDirs(t *testing.T) {
+	// Arrange
+	const byHand = "dirs = append(dirs, w.GetDir())"
+	sourcescan.InPackage(t, cmdAgentRepldDir)
+	src, err := os.ReadFile("gather.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Assert
+	if strings.Contains(string(src), byHand) {
+		t.Fatalf("gather.go joins workspace directories by hand (%s), not through refDirs", byHand)
+	}
+}

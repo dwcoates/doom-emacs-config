@@ -359,6 +359,12 @@ sentence the shim and the daemon word it with."
         (file-name-nondirectory (directory-file-name dir))
       (plist-get ref :id))))
 
+(defun agent-repl-verbs--ref-labels (refs)
+  "Name the `WorkspaceRef's REFS in words, comma-separated, in their order.
+THE ONE JOIN every sentence naming several workspaces reads them through
+\(`agent-repl-verbs--ref-label')."
+  (mapconcat #'agent-repl-verbs--ref-label refs ", "))
+
 (defun agent-repl-verbs-family-sentence (op keyword fields)
   "Word the family refusal KEYWORD of verb OP from its FIELDS, or nil.
 KEYWORD `:has-open-children' names the parent's open children and the
@@ -371,7 +377,7 @@ not a family refusal."
   (pcase keyword
     (:has-open-children
      (let* ((open (append (plist-get fields :children) (plist-get fields :landing-into)))
-            (names (mapconcat #'agent-repl-verbs--ref-label open ", "))
+            (names (agent-repl-verbs--ref-labels open))
             (one (null (cdr open)))
             (landers (plist-get fields :landing-into))
             (where (if landers "under or landing into this workspace" "under this workspace")))
@@ -625,34 +631,60 @@ whole tree is searched, its lead's own row included."
 
 ;;;; ---- The workspace verbs ----------------------------------------------
 
-(defun agent-repl-verbs--offer-family-cascade (ws op fields cascade verb resend)
-  "Offer to carry OP through WS's open family, answering whether it was offered.
-FIELDS are a `WorkspaceHasOpenChildren' refusal's: the children and the
-workspaces landing into WS.  Unless CASCADE already says yes, the user is
-asked y or n.  On yes every one of them is taken through VERB (called with
-the member's directory, CASCADE t and a continuation), one after another,
-the last listed first so a child goes before its parent, and RESEND then
-asks for WS's own OP again.  On no nothing is sent."
+(defconst agent-repl-verbs--finish-children-prompt
+  "This workspace has children. Cancel (x), Close all (a), Close and de-parent children (c)"
+  "The question a finish of a workspace with open children asks, read by one key.")
+
+(defconst agent-repl-verbs--finish-children-keys
+  '((?x . :cancel) (?a . :all) (?c . :deparent))
+  "The keys `agent-repl-verbs--finish-children-prompt' reads, each with its answer.
+CANCEL sends nothing.  ALL finishes every open child and every workspace
+landing into the workspace, then the workspace.  DEPARENT finishes the
+workspace alone: the daemon re-files its open children in their
+repository\='s own space with no parent, each keeping where it lands.")
+
+(defun agent-repl-verbs--read-finish-children-choice ()
+  "Read ONE key answering `agent-repl-verbs--finish-children-prompt'.
+Return the key and its answer as (KEY . ANSWER).  `read-char-choice'
+returns on the keystroke itself and refuses any other key in place."
+  (assq (read-char-choice agent-repl-verbs--finish-children-prompt
+                          (mapcar #'car agent-repl-verbs--finish-children-keys))
+        agent-repl-verbs--finish-children-keys))
+
+(defun agent-repl-verbs--offer-finish-children-choice (ws fields children verb resend deparent)
+  "Ask what WS\='s finish does with its open family, answering that it asked.
+FIELDS are a `WorkspaceHasOpenChildren' refusal\='s: the children and the
+workspaces landing into WS.  CHILDREN, when `:all', answers in advance
+\(a member of a family already being closed); otherwise the user answers
+`agent-repl-verbs--finish-children-prompt' with one key:
+- x sends nothing, and the family stays as it is.
+- a takes every member through VERB (called with the member\='s
+  directory, `:all' and a continuation), one after another, the last
+  listed first so a child goes before its parent, and RESEND then asks for
+  WS\='s own finish again.
+- c calls DEPARENT, which asks for WS\='s finish alone, its open children
+  de-parented by the daemon in the same write.
+The answer is recorded at INFO with its key and the children it concerns."
   (let* ((open (reverse (append (plist-get fields :children) (plist-get fields :landing-into))))
-         (names (mapconcat #'agent-repl-verbs--ref-label open ", ")))
-    (cond
-     ((not (or cascade
-               (y-or-n-p (format "%s has %d open child workspace(s) (%s).  %s them too? "
-                                 (agent-repl-verbs--ref-label (plist-get fields :parent))
-                                 (length open) names (capitalize op)))))
-      (agent-repl--info ws "elisp.verbs.{op}-family-declined ws={ws} children={children}"
-                        :op op :ws ws :children names)
-      (message "agent-repl: %s of %s cancelled; its children stay open" op
-               (agent-repl-verbs--ref-label (plist-get fields :parent))))
-     (t
-      (agent-repl--info ws "elisp.verbs.{op}-family-cascade ws={ws} children={children}"
-                        :op op :ws ws :children names)
-      (letrec ((next (lambda (rest)
-                       (if rest
-                           (funcall verb (plist-get (car rest) :dir) t
-                                    (lambda () (funcall next (cdr rest))))
-                         (funcall resend)))))
-        (funcall next open))))
+         (names (agent-repl-verbs--ref-labels open))
+         (choice (if (eq children :all)
+                     '(nil . :all)
+                   (agent-repl-verbs--read-finish-children-choice))))
+    (agent-repl--info ws "elisp.verbs.finish-children-chosen ws={ws} key={key} choice={choice} children={children}"
+                      :ws ws :key (if (car choice) (char-to-string (car choice)) "none, already agreed")
+                      :choice (prin1-to-string (cdr choice)) :children names)
+    (pcase (cdr choice)
+      (:cancel
+       (message "agent-repl: finish of %s cancelled; its children stay open"
+                (agent-repl-verbs--ref-label (plist-get fields :parent))))
+      (:all
+       (letrec ((next (lambda (rest)
+                        (if rest
+                            (funcall verb (plist-get (car rest) :dir) :all
+                                     (lambda () (funcall next (cdr rest))))
+                          (funcall resend)))))
+         (funcall next open)))
+      (:deparent (funcall deparent)))
     t))
 
 (defconst agent-repl-verbs-finish-outcomes
@@ -662,14 +694,18 @@ DELIVERED: the work ended with nothing to land.  ABANDONED: it was given
 up, and its uncommitted changes go with the worktree.  A landing is its
 own verb (`agent-repl-verb-land').")
 
-(defun agent-repl-verb-finish (ws outcome &optional cascade done)
+(defun agent-repl-verb-finish (ws outcome &optional children done)
   "Finish WS now with OUTCOME, `:delivered' or `:abandoned'.
 The daemon stops WS\='s session, removes its worktree (the branch stays)
 and records the finish; the tab goes on its `finished\=' answer.  The
 finish never asks to stand, so a blocked one is answered at once.
-A workspace with open children offers to finish them too, with the same
-outcome (y or n), rather than refusing; CASCADE answers that offer in
-advance and DONE is called once WS is finished.
+A workspace with open children asks what to do with them
+\(`agent-repl-verbs--offer-finish-children-choice') rather than refusing:
+cancel, close them all with the same outcome, or close WS alone and
+de-parent them.  CHILDREN answers in advance: `:all' closes them all, and
+`:deparent' asks the daemon to de-parent them in the finish itself
+\(FinishWorkspaceDelivered.deparent_children).  DONE is called once WS is
+finished.
 A BLOCKED refusal draws NO dialog and leaves the tab in place.  The
 reasons are composed by the daemon onto the workspace footer, which is
 where the user reads them; the refusal also carries the daemon\='s own
@@ -685,7 +721,10 @@ front of it can still say why."
     (agent-repl-verbs--send
      #'agent-repl-rpc-finish-workspace (agent-repl-verbs--conn ws)
      (list :workspace ref :requester (list :arm :user)
-           :outcome (list :arm outcome :value (list :stand nil)))
+           :outcome (list :arm outcome
+                          :value (append (list :stand nil)
+                                         (when (eq children :deparent)
+                                           (list :deparent-children t)))))
      :ws ws :op "finish"
      :on-success
      (lambda (value)
@@ -712,10 +751,22 @@ front of it can still say why."
        (let ((refusal (agent-repl-verbs--refusal-arm value)))
          (pcase (plist-get refusal :arm)
            (:has-open-children
-            (agent-repl-verbs--offer-family-cascade
-             ws "finish" (plist-get refusal :value) cascade
-             (lambda (member cascade next) (agent-repl-verb-finish member outcome cascade next))
-             (lambda () (agent-repl-verb-finish ws outcome cascade done))))
+            (if (eq children :deparent)
+                ;; A DE-PARENTING FINISH IS REFUSED ONLY FOR A WORKSPACE
+                ;; LANDING INTO WS WHOSE MERGE STANDS: that merge is landed
+                ;; or discarded first, so there is nothing to ask.
+                (let ((landing (agent-repl-verbs--ref-labels
+                                (plist-get (plist-get refusal :value) :landing-into))))
+                  (agent-repl--info ws "elisp.verbs.finish-deparent-refused ws={ws} landing={landing}"
+                                    :ws ws :landing landing)
+                  (message "finish refused: workspaces landing into %s have merges in the queue (%s); land or discard them first"
+                           ws landing)
+                  t)
+              (agent-repl-verbs--offer-finish-children-choice
+               ws (plist-get refusal :value) children
+               (lambda (member children next) (agent-repl-verb-finish member outcome children next))
+               (lambda () (agent-repl-verb-finish ws outcome children done))
+               (lambda () (agent-repl-verb-finish ws outcome :deparent done)))))
            (:blocked
             (let* ((blocked (plist-get refusal :value))
                    (summary (plist-get blocked :summary)))

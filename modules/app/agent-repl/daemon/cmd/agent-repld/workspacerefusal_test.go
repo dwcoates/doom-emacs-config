@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
@@ -40,7 +41,11 @@ var finishRefusalCases = []refusalCase{
 	{name: "version_increment_unexpected", err: &agentreplv1.FinishWorkspaceError{Cause: &agentreplv1.FinishWorkspaceError_VersionIncrementUnexpected{VersionIncrementUnexpected: &agentreplv1.MergeWorkspaceVersionIncrementUnexpected{}}},
 		want: "ws does not land on a versioned main branch; finish it again without -version-part or -changelog-line"},
 	{name: "has_open_children", err: &agentreplv1.FinishWorkspaceError{Cause: &agentreplv1.FinishWorkspaceError_HasOpenChildren{HasOpenChildren: &agentreplv1.WorkspaceHasOpenChildren{Children: []*workspacev1.WorkspaceRef{{Id: "c1"}, {Id: "c2"}}}}},
-		want: "ws has 2 open children; land or finish each before finishing it"},
+		want: "ws has 2 open children; land or finish each before finishing it, or finish it with -deparent-children"},
+	{name: "has_open_children/landing merges", err: &agentreplv1.FinishWorkspaceError{Cause: &agentreplv1.FinishWorkspaceError_HasOpenChildren{HasOpenChildren: &agentreplv1.WorkspaceHasOpenChildren{LandingInto: []*workspacev1.WorkspaceRef{{Id: "l1", Dir: "/w/l1"}, {Id: "l2", Dir: "/w/l2"}}}}},
+		want: "ws has workspaces landing into it whose merges stand in the queue (/w/l1, /w/l2); land or discard those merges before finishing it"},
+	{name: "parent_not_open", err: &agentreplv1.FinishWorkspaceError{Cause: &agentreplv1.FinishWorkspaceError_ParentNotOpen{ParentNotOpen: &agentreplv1.WorkspaceParentNotOpen{Parent: &workspacev1.WorkspaceRef{Id: "p1", Dir: "/w/p"}, State: &agentreplv1.WorkspaceParentNotOpen_Finished{Finished: &agentreplv1.WorkspaceParentNotOpenFinished{}}}}},
+		want: "ws lands into /w/p, which is finished; retarget it (`agent-repld workspace set ws -lands-into main` or `-lands-into WS`), then finish it again"},
 	{name: "requester_may_not_land", err: &agentreplv1.FinishWorkspaceError{Cause: &agentreplv1.FinishWorkspaceError_RequesterMayNotLand{RequesterMayNotLand: &agentreplv1.FinishWorkspaceRequesterMayNotLand{}}},
 		want: "the requester is neither ws, nor its owner, nor the user, so it may not finish it"},
 	{name: "no_branch_checked_out", err: &agentreplv1.FinishWorkspaceError{Cause: &agentreplv1.FinishWorkspaceError_NoBranchCheckedOut{NoBranchCheckedOut: &agentreplv1.FinishWorkspaceNoBranchCheckedOut{Dir: "/w/ws"}}},
@@ -366,4 +371,49 @@ var workspaceSettingRefusals = func() []describedRefusal {
 
 func TestDescribeWorkspaceSettingRefusals(t *testing.T) {
 	testDescribedRefusals(t, workspaceSettingRefusals)
+}
+
+func TestRefDirsJoinsEachRefsDirectoryInOrder(t *testing.T) {
+	tests := []struct {
+		name string
+		refs []*workspacev1.WorkspaceRef
+		want string
+	}{
+		{name: "none", refs: nil, want: ""},
+		{name: "one", refs: []*workspacev1.WorkspaceRef{{Id: "1", Dir: "/w/one"}}, want: "/w/one"},
+		{name: "several in order", refs: []*workspacev1.WorkspaceRef{{Id: "2", Dir: "/w/two"}, {Id: "1", Dir: "/w/one"}}, want: "/w/two, /w/one"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := refDirs(tt.refs)
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("refDirs = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRefusalSentencesListWorkspacesThroughRefDirs(t *testing.T) {
+	// Arrange: every sentence naming several workspaces by directory reads
+	// them through refDirs, so a hand-rolled join elsewhere fails here.
+	refs := []*workspacev1.WorkspaceRef{{Id: "1", Dir: "/w/one"}, {Id: "2", Dir: "/w/two"}}
+
+	// Act
+	gather, gatherErr := describeGatherTargetRefusal(&agentreplv1.GatherRefusedTarget{Name: "peer", Cause: &agentreplv1.GatherRefusal{
+		Cause: &agentreplv1.GatherRefusal_AmbiguousName{AmbiguousName: &agentreplv1.GatherRefusalAmbiguousName{Workspaces: refs}}}})
+	finish, finishErr := describeFinishRefusal("ws", &agentreplv1.FinishWorkspaceError{Cause: &agentreplv1.FinishWorkspaceError_HasOpenChildren{
+		HasOpenChildren: &agentreplv1.WorkspaceHasOpenChildren{LandingInto: refs}}})
+
+	// Assert
+	if err := errors.Join(gatherErr, finishErr); err != nil {
+		t.Fatalf("errors: %v", err)
+	}
+	for _, sentence := range []string{gather, finish} {
+		if !strings.Contains(sentence, "("+refDirs(refs)+")") {
+			t.Fatalf("sentence %q does not list %q", sentence, refDirs(refs))
+		}
+	}
 }

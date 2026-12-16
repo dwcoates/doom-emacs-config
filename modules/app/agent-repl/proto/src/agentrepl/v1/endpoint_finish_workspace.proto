@@ -67,7 +67,13 @@
 // A WORKSPACE OTHERS STILL WORK FOR IS NOT FINISHED. While a child of it, or a
 // workspace landing into its branch, is open, the finish is refused
 // (`has_open_children`) unless it stands: every child is accounted for, landed
-// or finished, before its parent's work moves on.
+// or finished, before its parent's work moves on. A delivered or abandoned
+// finish may instead DE-PARENT its open children
+// (FinishWorkspaceDelivered.deparent_children): the workspace finishes alone,
+// and each open child stays open as an ordinary workspace of its
+// repository's own space. A workspace landing into the finished one keeps that
+// landing, and its own landing is refused (`parent_not_open`) until it is
+// retargeted.
 //
 // A DEPLOY THAT FAILS NEVER FINISHES THE WORKSPACE: its feed is released and
 // the failure is handed back to its conversation
@@ -154,6 +160,21 @@ message FinishWorkspaceDelivered {
   // footer; `agent-repld workspace finished` sends TRUE. A self-finish stands
   // either way.
   bool stand = 1;
+  // TRUE finishes the workspace ALONE over its open children: in the same
+  // write as the finish, every open child (and every open workspace beneath a
+  // finished child) loses its parent and becomes an ordinary workspace of its
+  // repository's own space -- no parent, no owner, followed by nobody -- as a
+  // peer created there stands. Where each of them lands is NOT changed: a
+  // workspace landing into this one keeps that landing target, and its own
+  // landing is refused (FinishWorkspaceError.parent_not_open) until it is
+  // retargeted (SetWorkspaceParent), so abandoned work is never carried to
+  // the main branch unasked. Only an open workspace landing into this one
+  // whose merge already stands in its queue (in line, off it, or deploying)
+  // still refuses the finish (`has_open_children`, naming it in
+  // `landing_into`). FALSE is the finish that holds for its open children
+  // (`has_open_children`, or a standing wait). A standing finish records the
+  // choice and applies it when it is carried out.
+  bool deparent_children = 2;
 }
 
 // A finish whose work was given up.
@@ -162,6 +183,10 @@ message FinishWorkspaceAbandoned {
   // blocker that clears on its own stand as the workspace's standing finish
   // request. A self-finish stands either way.
   bool stand = 1;
+  // As FinishWorkspaceDelivered.deparent_children: TRUE finishes the
+  // workspace alone, its open children re-filed in their repository's own
+  // space with no parent, each keeping where it lands.
+  bool deparent_children = 2;
 }
 
 // THE ARM IS THE OUTCOME.
@@ -305,6 +330,14 @@ message FinishWorkspaceError {
     // The worktree could not be removed. The session is stopped and the
     // workspace stays open; nothing of the finish was recorded.
     FinishWorkspaceWorktreeRemovalFailed worktree_removal_failed = 24;
+    // A landing whose target -- the workspace it lands into
+    // (WorkspaceLandingTarget.workspace) -- is finished: `parent` names that
+    // target and the `finished` arm is set. A finish that de-parented its
+    // children leaves such a landing standing on purpose, never moved to the
+    // main branch. Nothing was recorded: the workspace is retargeted
+    // (SetWorkspaceParent with a landing target) or the target reopened
+    // first.
+    WorkspaceParentNotOpen parent_not_open = 25;
   }
 }
 

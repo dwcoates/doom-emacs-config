@@ -4963,7 +4963,13 @@ func TestWorkspaceFinishedSendsItsOutcome(t *testing.T) {
 			return r.GetDelivered().GetStand()
 		}},
 		{name: "-outcome abandoned asks to stand", args: []string{"peer", "-outcome", "abandoned"}, check: func(r *agentreplv1.FinishWorkspaceRequest) bool {
-			return r.GetAbandoned().GetStand()
+			return r.GetAbandoned().GetStand() && !r.GetAbandoned().GetDeparentChildren()
+		}},
+		{name: "-deparent-children with delivered de-parents", args: []string{"peer", "-outcome", "delivered", "-deparent-children"}, check: func(r *agentreplv1.FinishWorkspaceRequest) bool {
+			return r.GetDelivered().GetStand() && r.GetDelivered().GetDeparentChildren()
+		}},
+		{name: "-deparent-children with abandoned de-parents", args: []string{"peer", "-outcome", "abandoned", "-deparent-children"}, check: func(r *agentreplv1.FinishWorkspaceRequest) bool {
+			return r.GetAbandoned().GetStand() && r.GetAbandoned().GetDeparentChildren()
 		}},
 	}
 	for _, tt := range tests {
@@ -5000,6 +5006,8 @@ func TestWorkspaceFinishedRefusesAMisusedFlag(t *testing.T) {
 		{name: "-cancel with -outcome", args: []string{"peer", "-cancel", "-outcome", "delivered"}, stderr: "-cancel withdraws a standing finish"},
 		{name: "-cancel with -outcome landed, its default spelled out", args: []string{"peer", "-cancel", "-outcome", "landed"}, stderr: "-cancel withdraws a standing finish"},
 		{name: "-cancel with -placement", args: []string{"peer", "-cancel", "-placement", "back"}, stderr: "-cancel withdraws a standing finish"},
+		{name: "-cancel with -deparent-children", args: []string{"peer", "-cancel", "-deparent-children"}, stderr: "-cancel withdraws a standing finish"},
+		{name: "-deparent-children with a landing", args: []string{"peer", "-placement", "back", "-deparent-children"}, stderr: "a landing takes none"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

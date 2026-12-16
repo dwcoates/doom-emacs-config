@@ -508,4 +508,12 @@ A hand-rolled `let' of an ivy alist around a read would drift from it."
     (should (= 1 (how-many "(or (gethash id agent-repl--webhost-incoming)[[:space:]]*(gethash id agent-repl--webhost-views)"
                            (point-min) (point-max))))))
 
+(ert-deftest agent-repl-verbs-ref-labels-is-the-one-join-of-ref-labels ()
+  "No sentence in verbs.el joins ref labels by hand: they read through `agent-repl-verbs--ref-labels'."
+  ;; Arrange
+  (with-temp-buffer
+    (insert-file-contents (expand-file-name "verbs.el" agent-repl-test-core--lisp-dir))
+    ;; Act / Assert: the helper's own body is the one.
+    (should (= (how-many (regexp-quote "mapconcat #'agent-repl-verbs--ref-label") (point-min) (point-max)) 1))))
+
 ;;; test-rules-modules.el ends here

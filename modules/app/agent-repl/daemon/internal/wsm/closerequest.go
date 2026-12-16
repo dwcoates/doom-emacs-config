@@ -65,13 +65,32 @@ type FinishRequest struct {
 	// delivered or abandoned. A landing never stands as a request; it waits
 	// in its merge queue.
 	Outcome FinishOutcome
+	// Children is the family rule the finish it carries out applies
+	// (ChildrenPolicy): what it waits on, and whether it de-parents the
+	// workspace's open children when it is carried out.
+	Children ChildrenPolicy
 }
+
+// finishDeparentDDL is the layout-263 addition: whether a standing finish
+// request de-parents the workspace's open children (ChildrenDeparent). It is
+// stored as the INSTANT of the request it belongs to, and holds only while it
+// equals close_requested_at, so a value one request left behind can never be
+// read as another's: a request the previous build registers over it, or
+// withdraws, leaves the two unequal, and the request reads as ChildrenHold,
+// the finish that build makes.
+//
+// IT IS ADDITIVE: one nullable column the previous build never names.
+const finishDeparentDDL = `
+ALTER TABLE workspaces ADD COLUMN finish_requested_deparent_at INTEGER;
+`
 
 // finishRequestOf reads a row's request columns, nil while none stands. A
 // stored cause outside the declared set, or a stored outcome a request cannot
 // carry, is a corrupt row. A request with no stored outcome was registered by
-// a build that recorded none, and reads as delivered (finishOutcomeDDL).
-func finishRequestOf(at sql.NullInt64, by, outcome sql.NullString) (*FinishRequest, error) {
+// a build that recorded none, and reads as delivered (finishOutcomeDDL). A
+// request de-parents only when DEPARENTAT is its own instant
+// (finishDeparentDDL).
+func finishRequestOf(at sql.NullInt64, by, outcome sql.NullString, deparentAt sql.NullInt64) (*FinishRequest, error) {
 	if !at.Valid {
 		return nil, nil
 	}
@@ -86,7 +105,11 @@ func finishRequestOf(at sql.NullInt64, by, outcome sql.NullString) (*FinishReque
 			return nil, fmt.Errorf("wsm: a standing finish request names the outcome %q, which a request cannot carry", outcome.String)
 		}
 	}
-	return &FinishRequest{At: sqlrows.FromNanos(at.Int64), By: cause, Outcome: kind}, nil
+	children := ChildrenHold
+	if deparentAt.Valid && deparentAt.Int64 == at.Int64 {
+		children = ChildrenDeparent
+	}
+	return &FinishRequest{At: sqlrows.FromNanos(at.Int64), By: cause, Outcome: kind, Children: children}, nil
 }
 
 // RequestFinish registers REQUEST as the workspace's standing finish request,
@@ -95,7 +118,7 @@ func finishRequestOf(at sql.NullInt64, by, outcome sql.NullString) (*FinishReque
 // refused before anything is written, and recorded at error.
 func (s *store) RequestFinish(ctx context.Context, id WorkspaceID, request FinishRequest) error {
 	const op = "daemon.wsm.request_finish"
-	fields := dlog.Context{"workspace": string(id), "at": request.At, "by": string(request.By), "outcome": request.Outcome.String()}
+	fields := dlog.Context{"workspace": string(id), "at": request.At, "by": string(request.By), "outcome": request.Outcome.String(), "children": request.Children.String()}
 	if !request.By.IsGesture() {
 		err := fmt.Errorf("wsm: a finish request by %q cannot stand; only a user's or an agent's can", request.By)
 		s.log.Error(op, "refused a standing finish request no user or agent asked for", withError(fields, err))
@@ -111,10 +134,15 @@ func (s *store) RequestFinish(ctx context.Context, id WorkspaceID, request Finis
 		if err := refuseRepositoryLead(ctx, tx, id); err != nil {
 			return err
 		}
+		var deparentAt any
+		if request.Children == ChildrenDeparent {
+			deparentAt = sqlrows.Nanos(request.At)
+		}
 		return updateWorkspaceColumns(ctx, tx, id,
 			workspaceColumn{name: "close_requested_at", value: sqlrows.Nanos(request.At)},
 			workspaceColumn{name: "close_requested_by", value: string(request.By)},
-			workspaceColumn{name: "finish_requested_outcome", value: string(request.Outcome)})
+			workspaceColumn{name: "finish_requested_outcome", value: string(request.Outcome)},
+			workspaceColumn{name: "finish_requested_deparent_at", value: deparentAt})
 	})
 }
 
@@ -125,7 +153,7 @@ func (s *store) WithdrawFinishRequest(ctx context.Context, id WorkspaceID) (bool
 	const op = "daemon.wsm.withdraw_finish_request"
 	var withdrawn bool
 	err := s.write(ctx, op, dlog.Context{"workspace": string(id)}, func(ctx context.Context, tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE workspaces SET close_requested_at = NULL, close_requested_by = NULL, finish_requested_outcome = NULL WHERE id = ? AND close_requested_at IS NOT NULL`, id)
+		res, err := tx.ExecContext(ctx, `UPDATE workspaces SET close_requested_at = NULL, close_requested_by = NULL, finish_requested_outcome = NULL, finish_requested_deparent_at = NULL WHERE id = ? AND close_requested_at IS NOT NULL`, id)
 		if err != nil {
 			return err
 		}

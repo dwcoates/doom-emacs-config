@@ -395,6 +395,14 @@ type fakeDB struct {
 	// noOpenChildrenAsked every workspace it was asked about.
 	noOpenChildrenErr   error
 	noOpenChildrenAsked []ids.WorkspaceID
+	// familyFinishPolicies is every policy RefuseFamilyFinish was asked
+	// under, in order; it answers noOpenChildrenErr and records the
+	// workspace in noOpenChildrenAsked, as RequireNoOpenChildren does.
+	familyFinishPolicies []wsm.ChildrenPolicy
+	// deparentingFinishes is every finish FinishDeparentingChildren
+	// recorded, and deparented what it answers.
+	deparentingFinishes []wsm.Finish
+	deparented          []wsm.FamilyRef
 	priorities          map[ids.WorkspaceID]*wsm.Priority
 	attention           map[ids.WorkspaceID]bool
 	currentAt           time.Time
@@ -1464,6 +1472,16 @@ func (d *fakeDB) IsIntake(_ context.Context, id ids.WorkspaceID) (bool, error) {
 // CardAddressees answers the fake's addressees.
 func (d *fakeDB) CardAddressees(context.Context, wsm.IntakeCard) (wsm.CardAddressees, error) {
 	return d.cardAddressees, d.cardAddresseesErr
+}
+
+// FinishDeparentingChildren records the finish in deparentingFinishes and
+// writes it as MarkFinished does, answering deparented.
+func (d *fakeDB) FinishDeparentingChildren(ctx context.Context, id ids.WorkspaceID, closure wsm.Finish) ([]wsm.FamilyRef, error) {
+	d.deparentingFinishes = append(d.deparentingFinishes, closure)
+	if err := d.MarkFinished(ctx, id, closure); err != nil {
+		return nil, err
+	}
+	return d.deparented, nil
 }
 
 func (d *fakeDB) MarkFinished(_ context.Context, id ids.WorkspaceID, closure wsm.Finish) error {
@@ -5547,6 +5565,14 @@ func (f *fakeDB) OpenChildren(_ context.Context, parent ids.WorkspaceID) ([]wsm.
 // noOpenChildrenErr: the family rule's refusal, or a read that failed.
 func (f *fakeDB) RequireNoOpenChildren(_ context.Context, ws ...ids.WorkspaceID) error {
 	f.noOpenChildrenAsked = append(f.noOpenChildrenAsked, ws...)
+	return f.noOpenChildrenErr
+}
+
+// RefuseFamilyFinish records the workspace and POLICY, and answers
+// noOpenChildrenErr.
+func (f *fakeDB) RefuseFamilyFinish(_ context.Context, ws ids.WorkspaceID, policy wsm.ChildrenPolicy) error {
+	f.noOpenChildrenAsked = append(f.noOpenChildrenAsked, ws)
+	f.familyFinishPolicies = append(f.familyFinishPolicies, policy)
 	return f.noOpenChildrenErr
 }
 

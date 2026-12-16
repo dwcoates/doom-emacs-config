@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	workspacev1 "agentrepl/proto/workspace/v1"
 )
 
 // THE LANDING-TARGET RESTATEMENT is the one way to give a workspace merge
@@ -56,7 +57,15 @@ func describeFinishRefusal(ws string, e *agentreplv1.FinishWorkspaceError) (stri
 	case *agentreplv1.FinishWorkspaceError_VersionIncrementUnexpected:
 		return fmt.Sprintf("%s does not land on a versioned main branch; finish it again without -version-part or -changelog-line", ws), nil
 	case *agentreplv1.FinishWorkspaceError_HasOpenChildren:
-		return fmt.Sprintf("%s has %d open children; land or finish each before finishing it", ws, len(r.HasOpenChildren.Children)), nil
+		if len(r.HasOpenChildren.Children) == 0 {
+			return fmt.Sprintf("%s has workspaces landing into it whose merges stand in the queue (%s); land or discard those merges before finishing it", ws, refDirs(r.HasOpenChildren.GetLandingInto())), nil
+		}
+		return fmt.Sprintf("%s has %d open children; land or finish each before finishing it, or finish it with -deparent-children", ws, len(r.HasOpenChildren.Children)), nil
+	case *agentreplv1.FinishWorkspaceError_ParentNotOpen:
+		if r.ParentNotOpen.GetFinished() == nil {
+			return sayParentNotOpen(r.ParentNotOpen, "finish "+ws+" again")
+		}
+		return fmt.Sprintf("%s lands into %s, which is finished; retarget it (`agent-repld workspace set %s -lands-into main` or `-lands-into WS`), then finish it again", ws, r.ParentNotOpen.GetParent().GetDir(), ws), nil
 	case *agentreplv1.FinishWorkspaceError_RequesterMayNotLand:
 		return fmt.Sprintf("the requester is neither %s, nor its owner, nor the user, so it may not finish it", ws), nil
 	case *agentreplv1.FinishWorkspaceError_NoBranchCheckedOut:
@@ -394,4 +403,13 @@ func describeFindRefusal(e *agentreplv1.FindWorkspacesError) (string, error) {
 		return fmt.Sprintf("the -login-root root is not an account root the daemon knows; it knows %s", strings.Join(r.UnknownLoginRoot.GetKnown(), ", ")), nil
 	}
 	return "", undescribed("finding workspaces", e)
+}
+
+// refDirs is REFS' directories, comma-separated, in their order.
+func refDirs(refs []*workspacev1.WorkspaceRef) string {
+	dirs := make([]string, len(refs))
+	for i, ref := range refs {
+		dirs[i] = ref.GetDir()
+	}
+	return strings.Join(dirs, ", ")
 }

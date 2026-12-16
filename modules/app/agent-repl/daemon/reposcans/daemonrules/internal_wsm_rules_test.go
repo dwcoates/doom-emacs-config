@@ -1309,3 +1309,19 @@ func TestEveryParentWriteGoesThroughWriteFamilyEdge(t *testing.T) {
 		t.Fatalf("files writing a parent edge by hand, not through writeFamilyEdge: %v", offenders)
 	}
 }
+
+// TestOpenLandersSQLIsTheOneSpellingOfTheWorkspacesLandingIntoOne pins that
+// the join finding a workspace's landers is spelled once, in openLandersSQL,
+// so a hand-rolled second copy fails here.
+func TestOpenLandersSQLIsTheOneSpellingOfTheWorkspacesLandingIntoOne(t *testing.T) {
+	// Arrange
+	const join = "JOIN workspaces target ON target.dir = c.target_dir"
+
+	// Act
+	count := sourcescan.Count(t, internalWsmDir, join)
+
+	// Assert
+	if count != 1 {
+		t.Fatalf("%q is spelled %d times in %s, want once (openLandersSQL)", join, count, internalWsmDir)
+	}
+}

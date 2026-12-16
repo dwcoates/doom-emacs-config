@@ -1099,9 +1099,9 @@ func (s *server) FinishWorkspace(
 	case *agentreplv1.FinishWorkspaceRequest_Land:
 		success, cerr, done = s.finishLanding(ctx, subject, rpc, resp, req.Msg, outcome.Land)
 	case *agentreplv1.FinishWorkspaceRequest_Delivered:
-		success, cerr, done = s.finishEnding(ctx, subject, rpc, resp, req.Msg.GetRequester(), wsm.OutcomeDelivered, outcome.Delivered.GetStand())
+		success, cerr, done = s.finishEnding(ctx, subject, rpc, resp, req.Msg.GetRequester(), wsm.OutcomeDelivered, outcome.Delivered.GetStand(), childrenPolicy(outcome.Delivered.GetDeparentChildren()))
 	case *agentreplv1.FinishWorkspaceRequest_Abandoned:
-		success, cerr, done = s.finishEnding(ctx, subject, rpc, resp, req.Msg.GetRequester(), wsm.OutcomeAbandoned, outcome.Abandoned.GetStand())
+		success, cerr, done = s.finishEnding(ctx, subject, rpc, resp, req.Msg.GetRequester(), wsm.OutcomeAbandoned, outcome.Abandoned.GetStand(), childrenPolicy(outcome.Abandoned.GetDeparentChildren()))
 	default:
 		panic(fmt.Sprintf("server: FinishWorkspace with outcome %T, which the request's validation refuses", outcome))
 	}
@@ -1146,9 +1146,10 @@ func (s *server) finishLanding(ctx context.Context, subject resolved, rpc string
 // what else blocks it clears (workspace.FinishSelf); a finish asked to STAND
 // stands while something that clears on its own blocks it
 // (workspace.FinishStanding); any other is the one-time finish, refused while
-// the workspace is not quiet (workspace.Finish). DONE reports that RESP or
-// CERR holds the answer.
-func (s *server) finishEnding(ctx context.Context, subject resolved, rpc string, resp *agentreplv1.FinishWorkspaceResponse, requester *agentreplv1.WorkspaceRequester, outcome wsm.FinishOutcome, stand bool) (*agentreplv1.FinishWorkspaceSuccess, *connect.Error, bool) {
+// the workspace is not quiet (workspace.Finish). Each applies CHILDREN, the
+// arm's `deparent_children` (childrenPolicy). DONE reports that RESP or CERR
+// holds the answer.
+func (s *server) finishEnding(ctx context.Context, subject resolved, rpc string, resp *agentreplv1.FinishWorkspaceResponse, requester *agentreplv1.WorkspaceRequester, outcome wsm.FinishOutcome, stand bool, children wsm.ChildrenPolicy) (*agentreplv1.FinishWorkspaceSuccess, *connect.Error, bool) {
 	ws := subject.Record.ID
 	success := &agentreplv1.FinishWorkspaceSuccess{Outcome: &agentreplv1.FinishWorkspaceSuccess_Finished{Finished: &agentreplv1.FinishWorkspaceSuccessFinished{}}}
 	// A FINISH THAT STANDS answers what it waits on, and the daemon carries it
@@ -1165,7 +1166,7 @@ func (s *server) finishEnding(ctx context.Context, subject resolved, rpc string,
 	}
 	switch {
 	case by == merge.RequestedByAgent && asker == ws:
-		later, waits, err := s.deps.Verbs.FinishSelf(ctx, ws, outcome)
+		later, waits, err := s.deps.Verbs.FinishSelf(ctx, ws, outcome, children)
 		if err != nil {
 			return nil, s.answerRefusal(subject.Log, rpc, resp, err, nil), true
 		}
@@ -1174,17 +1175,27 @@ func (s *server) finishEnding(ctx context.Context, subject resolved, rpc string,
 		}
 		stands(waits)
 	case stand:
-		waits, err := s.deps.Verbs.FinishStanding(ctx, ws, cause, outcome)
+		waits, err := s.deps.Verbs.FinishStanding(ctx, ws, cause, outcome, children)
 		if err != nil {
 			return nil, s.answerRefusal(subject.Log, rpc, resp, err, nil), true
 		}
 		stands(waits)
 	default:
-		if err := s.deps.Verbs.Finish(ctx, ws, cause, outcome); err != nil {
+		if err := s.deps.Verbs.Finish(ctx, ws, cause, outcome, children); err != nil {
 			return nil, s.answerRefusal(subject.Log, rpc, resp, err, nil), true
 		}
 	}
 	return success, nil, false
+}
+
+// childrenPolicy is a delivered or abandoned arm's `deparent_children` as the
+// family rule its finish applies: TRUE de-parents the open children, and
+// FALSE -- what every request without the field carries -- holds for them.
+func childrenPolicy(deparent bool) wsm.ChildrenPolicy {
+	if deparent {
+		return wsm.ChildrenDeparent
+	}
+	return wsm.ChildrenHold
 }
 
 // finishPlacement answers where SUBJECT's finish through the queue joins it:

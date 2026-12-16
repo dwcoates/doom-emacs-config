@@ -3658,3 +3658,44 @@ func TestParksWhileQueuedAcceptsOnlyAnOwnBranch(t *testing.T) {
 		})
 	}
 }
+
+func TestRequestMergeRefusesALandingIntoAFinishedWorkspace(t *testing.T) {
+	// Arrange: the parent finished and de-parented the child landing into it.
+	s, _ := testStore(t)
+	f := newParentFamily(t, s, "parent", "child")
+	f.retarget(t, s, "child", "parent")
+	if _, err := s.FinishDeparentingChildren(context.Background(), *f.id("parent"), Finish{At: time.Unix(20, 0), By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
+		t.Fatalf("FinishDeparentingChildren: %v", err)
+	}
+	repo := RepoKey(t.TempDir())
+
+	// Act
+	err := s.RequestMerge(context.Background(), repo, *f.id("child"), MergeSource{Kind: MergeSourceOwnBranch}, time.Unix(30, 0))
+
+	// Assert
+	requireParentNotOpen(t, err, workspaceNow(t, s, *f.id("parent")), ParentFinished)
+	if queue, _ := s.MergeQueue(context.Background(), repo); len(queue) != 0 {
+		t.Fatalf("queue = %+v after a refused request, want it empty", queue)
+	}
+}
+
+func TestRequestMergeQueuesALandingOnceItIsRetargetedFromAFinishedWorkspace(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	f := newParentFamily(t, s, "parent", "child")
+	f.retarget(t, s, "child", "parent")
+	if _, err := s.FinishDeparentingChildren(context.Background(), *f.id("parent"), Finish{At: time.Unix(20, 0), By: FinishByUser, Outcome: OutcomeAbandoned}); err != nil {
+		t.Fatalf("FinishDeparentingChildren: %v", err)
+	}
+	if _, err := s.SetParent(context.Background(), *f.id("child"), Retarget{KeepParent: true, Landing: &LandingChoice{}}); err != nil {
+		t.Fatalf("SetParent(child -> main): %v", err)
+	}
+
+	// Act
+	err := s.RequestMerge(context.Background(), RepoKey(t.TempDir()), *f.id("child"), MergeSource{Kind: MergeSourceOwnBranch}, time.Unix(30, 0))
+
+	// Assert
+	if err != nil {
+		t.Fatalf("RequestMerge after the retarget = %v, want it recorded", err)
+	}
+}
