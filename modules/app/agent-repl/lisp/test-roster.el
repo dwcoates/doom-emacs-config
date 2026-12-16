@@ -4778,6 +4778,33 @@ a second switch, and lands in the destination's input window."
       ;; Assert
       (should (equal (list switched-following landed) '(t "alpha"))))))
 
+;;;; ---- The one selection verbs act on ----
+
+(ert-deftest agent-repl-test-roster-selection-arms ()
+  "The selection is settled only when the roster's selection is the frame's."
+  (dolist (case '(("a" "one" (:arm :settled :ws "one"))
+                  ("b" "one" (:arm :settling :selected "two" :shown "one"))
+                  (nil "one" (:arm :none :shown "one"))))
+    (agent-repl-test-roster--with-editor
+      ;; Arrange
+      (setq agent-repl-test-roster--current-name (nth 1 case))
+      (agent-repl-roster-apply (agent-repl-test-roster--two-tabs (nth 0 case)))
+      (setq agent-repl-test-roster--current-name (nth 1 case))
+      ;; Act / Assert
+      (should (equal (agent-repl-roster-selection) (nth 2 case))))))
+
+(ert-deftest agent-repl-test-roster-selected-workspace-is-only-the-settled-one ()
+  "A default read takes only a settled selection, never one still settling."
+  (agent-repl-test-roster--with-editor
+    (setq agent-repl-test-roster--current-name "one")
+    (cl-letf (((symbol-function 'agent-repl-roster-move-frame) (lambda (_ws) nil)))
+      (agent-repl-roster-apply (agent-repl-test-roster--two-tabs "b")))
+    ;; Act / Assert
+    (should-not (agent-repl-roster-selected-workspace))
+    (cl-letf (((symbol-function 'agent-repl-roster-selection)
+               (lambda () '(:arm :settled :ws "one"))))
+      (should (equal (agent-repl-roster-selected-workspace) "one")))))
+
 ;;;; ---- A selection the frame cannot show is rolled back ----
 
 (defmacro agent-repl-test-roster--unshowable (missing &rest body)

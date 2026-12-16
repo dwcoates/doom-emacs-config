@@ -2129,6 +2129,37 @@ caller asks `agent-repl-roster-drawn-tab-order' whether it is drawn."
   "Return ROSTER's selected workspace id, or nil when there is none."
   (plist-get (plist-get (plist-get roster :current) :workspace) :id))
 
+(defun agent-repl-roster-selection ()
+  "Return the one selection, as the workspace verbs act on it.
+THE DAEMON'S SELECTION IS THE ONE SELECTION, and a verb acting on \"the
+current workspace\" acts on the workspace it names, never on one of its
+own.  The answer is a plist:
+
+  - `(:arm :settled :ws NAME)': the standing roster selects NAME and the
+    frame shows it.  A settled switch always ends here, because a selection
+    the frame cannot show is rolled back (`agent-repl-roster-move-frame').
+  - `(:arm :settling :selected SELECTED :shown SHOWN)': a switch is still in
+    flight, so the highlight and the frame differ for a moment.  SELECTED
+    is the selected tab\='s name, nil while its tab is not open yet.
+  - `(:arm :none :shown SHOWN)': no view the standing stream served names a
+    selection (no daemon yet, or it selects nothing)."
+  (let* ((id (and (agent-repl-roster--held-revision)
+                  (agent-repl-roster--current-id agent-repl-roster-view)))
+         (name (and id (agent-repl--ws-by-ref-id id)))
+         (shown (agent-repl--ws-current-name)))
+    (cond
+     ((null id) (list :arm :none :shown shown))
+     ((and name (equal name shown)) (list :arm :settled :ws name))
+     (t (list :arm :settling :selected name :shown shown)))))
+
+(defun agent-repl-roster-selected-workspace ()
+  "Return the settled selection's workspace name, or nil.
+`agent-repl-roster-selection''s `:settled' name; nil while a switch is
+settling or nothing is selected.  For a read that defaults something to
+where the user is, never for a verb that acts on it."
+  (let ((selection (agent-repl-roster-selection)))
+    (and (eq (plist-get selection :arm) :settled) (plist-get selection :ws))))
+
 (defun agent-repl-roster-departure-landing (ws)
   "Return the workspace a close of WS lands the user on, or nil.
 THE DAEMON'S RULE (frontend.v1.RosterCurrentWorkspace.departure_landing):

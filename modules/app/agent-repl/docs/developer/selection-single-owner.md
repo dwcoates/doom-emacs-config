@@ -50,14 +50,11 @@ the workspace every "current workspace" verb acts on are one workspace.
   `held=`. The separate by-ref entry point and its
   `elisp.host.switch-requested-unheld` record are gone.
 
-## One listing of reachable workspaces
+## The order cycle and walk commands step through
 
-- Every cycle and walk command reads the reachable workspaces from one
-  function over the daemon's roster (`agent-repl--reachable-workspaces`), and
-  picks its own order and filter from that listing: the tab cycle and the
-  working ring the Open section in tab order, the recency walk every section
-  in selection-recency order. No switch command builds its own list, and a
-  source rule test holds that.
+- Not decided here. The recency walk's order belongs to
+  `agent-repl--recency-ring` and the tab cycle's to the sidebar's drawn rows;
+  both reach the daemon through the one entry point above.
 
 ## A perspective kill behind the daemon's back is refused
 
@@ -78,7 +75,11 @@ the workspace every "current workspace" verb acts on are one workspace.
 ## Verbs act on the one selection
 
 - Every verb in `verbs.el` that acts on "the current workspace" resolves it
-  through one function, `agent-repl-roster-selected-workspace`: the roster's
-  selection, required to be the workspace the frame shows. While a switch is
-  still settling (the two differ) the verb is refused with a message, so a
-  verb can never act on a workspace other than the one highlighted.
+  through `agent-repl-roster-selection`: the roster's selection, required to
+  be the workspace the frame shows. While a switch is still settling (the two
+  differ) the verb is refused with a message, so a verb can never act on a
+  workspace other than the one highlighted. A read that only defaults
+  something to where the user is (a create's repository) takes the settled
+  selection or nothing (`agent-repl-roster-selected-workspace`).
+- With no daemon roster naming a selection, a verb asks the user to pick a
+  workspace rather than guessing one.
