@@ -784,21 +784,21 @@ func TestBuiltInSpeakers(t *testing.T) {
 
 func TestSpeechReadsTheOutputsKind(t *testing.T) {
 	cases := []struct {
-		name      string
-		device    audiooutput.Device
-		bluetooth speechAnswer
-		wantSpeak bool
-		wantLevel string
-		wantRuns  int
+		name        string
+		device      audiooutput.Device
+		bluetooth   speechAnswer
+		wantSpeak   bool
+		wantReadErr bool
+		wantRuns    int
 	}{
-		{name: "connected airpods are read aloud to", device: airpods, bluetooth: speechAnswer{stdout: airpodsReport}, wantSpeak: true, wantLevel: "info", wantRuns: 4},
-		{name: "the address is matched in any case", device: airpods, bluetooth: speechAnswer{stdout: bluetoothReport("f8:cb:15:f0:ae:6c", BluetoothHeadphones)}, wantSpeak: true, wantLevel: "info", wantRuns: 4},
-		{name: "a connected loudspeaker is silent", device: airpods, bluetooth: speechAnswer{stdout: bluetoothReport("F8:CB:15:F0:AE:6C", "Loudspeaker")}, wantLevel: "info", wantRuns: 2},
-		{name: "an output the report does not show connected is unidentifiable and silent", device: airpods, bluetooth: speechAnswer{stdout: bluetoothReport("AA:BB:CC:DD:EE:FF", BluetoothHeadphones)}, wantLevel: "info", wantRuns: 2},
-		{name: "a bluetooth uid naming no address is unidentifiable and silent", device: audiooutput.Device{Name: "AirPods", Transport: audiooutput.TransportBluetooth, UID: "odd"}, wantLevel: "info", wantRuns: 1},
-		{name: "the built-in headphone jack reads no bluetooth report", device: audiooutput.Device{Transport: audiooutput.TransportBuiltIn, DataSource: audiooutput.DataSourceHeadphones}, wantSpeak: true, wantLevel: "info", wantRuns: 3},
-		{name: "a failed bluetooth read is silent and recorded", device: airpods, bluetooth: speechAnswer{err: errors.New("system_profiler: signal: killed")}, wantLevel: "error", wantRuns: 2},
-		{name: "an unreadable bluetooth report is silent and recorded", device: airpods, bluetooth: speechAnswer{stdout: "not json"}, wantLevel: "error", wantRuns: 2},
+		{name: "connected airpods are read aloud to", device: airpods, bluetooth: speechAnswer{stdout: airpodsReport}, wantSpeak: true, wantRuns: 4},
+		{name: "the address is matched in any case", device: airpods, bluetooth: speechAnswer{stdout: bluetoothReport("f8:cb:15:f0:ae:6c", BluetoothHeadphones)}, wantSpeak: true, wantRuns: 4},
+		{name: "a connected loudspeaker is silent", device: airpods, bluetooth: speechAnswer{stdout: bluetoothReport("F8:CB:15:F0:AE:6C", "Loudspeaker")}, wantRuns: 2},
+		{name: "an output the report does not show connected is unidentifiable and silent", device: airpods, bluetooth: speechAnswer{stdout: bluetoothReport("AA:BB:CC:DD:EE:FF", BluetoothHeadphones)}, wantRuns: 2},
+		{name: "a bluetooth uid naming no address is unidentifiable and silent", device: audiooutput.Device{Name: "AirPods", Transport: audiooutput.TransportBluetooth, UID: "odd"}, wantRuns: 1},
+		{name: "the built-in headphone jack reads no bluetooth report", device: audiooutput.Device{Transport: audiooutput.TransportBuiltIn, DataSource: audiooutput.DataSourceHeadphones}, wantSpeak: true, wantRuns: 3},
+		{name: "a failed bluetooth read is silent and recorded", device: airpods, bluetooth: speechAnswer{err: errors.New("system_profiler: signal: killed")}, wantReadErr: true, wantRuns: 2},
+		{name: "an unreadable bluetooth report is silent and recorded", device: airpods, bluetooth: speechAnswer{stdout: "not json"}, wantReadErr: true, wantRuns: 2},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -821,8 +821,11 @@ func TestSpeechReadsTheOutputsKind(t *testing.T) {
 			if got := len(f.runner.ran()); got != tc.wantRuns {
 				t.Fatalf("ran %+v, want %d runs", f.runner.ran(), tc.wantRuns)
 			}
-			if _, ok := dlog.FindRecord(f.log.Records(), dlog.RecordQuery{Level: tc.wantLevel, Operation: opSpeak}); !ok {
-				t.Fatalf("no %s record of the decision", tc.wantLevel)
+			if _, ok := dlog.FindRecord(f.log.Records(), dlog.RecordQuery{Level: "info", Operation: opSpeak}); !ok {
+				t.Fatal("no info record of the decision")
+			}
+			if _, got := dlog.FindRecord(f.log.Records(), dlog.RecordQuery{Level: "error", Operation: opOutput}); got != tc.wantReadErr {
+				t.Fatalf("an error record of the failed read = %v, want %v", got, tc.wantReadErr)
 			}
 		})
 	}
