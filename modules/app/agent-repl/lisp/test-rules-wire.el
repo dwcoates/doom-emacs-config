@@ -420,4 +420,30 @@ A hand-rolled site is a second spelling of the same shape, which drifts."
     (insert-file-contents (expand-file-name "wire-verbs.el" agent-repl-test--module-dir))
     (should (= (how-many "1\\.0e\\+INF" (point-min) (point-max)) 1))))
 
+;;;; ---- host.el, verbs.el: the one switch entry point and the one selection ----
+
+(defun agent-repl-test-host--non-test-sources ()
+  "Every non-test Elisp source of the module but host.el itself."
+  (seq-remove (lambda (file)
+                (let ((name (file-name-nondirectory file)))
+                  (or (string-prefix-p "test-" name) (equal name "host.el"))))
+              (directory-files agent-repl-test--module-dir t "\\.el\\'")))
+
+(ert-deftest agent-repl-test-host-no-switch-command-selects-around-the-one-entry-point ()
+  "Every switch command reaches the daemon through `agent-repl-host-request-switch'.
+No source outside host.el calls the select primitives the entry point owns,
+so no switch path can skip its one record or its held/unheld routing."
+  (let ((offenders nil))
+    (dolist (file (agent-repl-test-host--non-test-sources))
+      (dolist (line (agent-repl-test--code-match-lines
+                     file "(agent-repl-host-\\(select\\|select-ref\\|request-switch-ref\\)[ )\n]"))
+        (push (format "%s:%d" (file-name-nondirectory file) line) offenders)))
+    (should-not offenders)))
+
+(ert-deftest agent-repl-verbs-never-read-the-frame-for-the-current-workspace ()
+  "verbs.el reads the current workspace only through the one selection."
+  (should-not (agent-repl-test--code-match-lines
+               (expand-file-name "verbs.el" agent-repl-test--module-dir)
+               "(agent-repl--ws-current-name)")))
+
 ;;; test-rules-wire.el ends here

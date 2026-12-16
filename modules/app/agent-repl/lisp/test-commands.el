@@ -1147,10 +1147,11 @@ whether the new-thread prompt ran, `logged' and `said'."
   "A backlogged previous workspace is requested by its ref, an open one by name."
   (let ((by-ref nil) (by-name nil)
         (entries (agent-repl-test-commands--sectioned '(:repository "open") '(:backlog "bk"))))
-    (cl-letf (((symbol-function 'agent-repl-host-request-switch-ref)
-               (lambda (ref trigger &optional name _n) (push (list ref trigger name) by-ref)))
-              ((symbol-function 'agent-repl-host-request-switch)
-               (lambda (ws trigger) (push (list ws trigger) by-name))))
+    (cl-letf (((symbol-function 'agent-repl-host-request-switch)
+               (lambda (target trigger &optional name _n)
+                 (if (stringp target)
+                     (push (list target trigger) by-name)
+                   (push (list target trigger name) by-ref)))))
       ;; Act
       (agent-repl--request-switch-by-entries "bk" 'previous entries)
       (agent-repl--request-switch-by-entries "open" 'previous entries)
@@ -1258,10 +1259,11 @@ Open requests (WS TRIGGER) and `ref-requests' to the by-ref ones (ID TRIGGER NAM
                ((symbol-function 'agent-repl--ws-log-name) (lambda (ws) ws))
                ((symbol-function 'agent-repl-host-pending-selection) (lambda () nil))
                ((symbol-function 'agent-repl-host-request-switch)
-                (lambda (ws trigger) (push (list ws trigger) requests) t))
-               ((symbol-function 'agent-repl-host-request-switch-ref)
-                (lambda (ref trigger &optional name _narrow)
-                  (push (list (plist-get ref :id) trigger name) ref-requests) t)))
+                (lambda (target trigger &optional name _narrow)
+                  (if (stringp target)
+                      (push (list target trigger) requests)
+                    (push (list (plist-get target :id) trigger name) ref-requests))
+                  t)))
        ,@body)))
 
 (ert-deftest agent-repl-test-commands-walk-older-then-newer-returns-to-a-backlogged-workspace ()
@@ -1306,9 +1308,10 @@ Open requests (WS TRIGGER) and `ref-requests' to the by-ref ones (ID TRIGGER NAM
               ((symbol-function 'agent-repl--ws-log-name) (lambda (ws) ws))
               ((symbol-function 'agent-repl-host-pending-selection) (lambda () nil))
               ((symbol-function 'agent-repl-host-request-switch)
-               (lambda (ws trigger) (push (list ws trigger) by-name)))
-              ((symbol-function 'agent-repl-host-request-switch-ref)
-               (lambda (ref trigger &optional name _narrow) (push (list ref trigger name) by-ref))))
+               (lambda (target trigger &optional name _narrow)
+                 (if (stringp target)
+                     (push (list target trigger) by-name)
+                   (push (list target trigger name) by-ref)))))
       ;; Act
       (agent-repl--step-workspace-to 1 (lambda (_c _d) "x") "op" 'cycle (lambda (_n) '(:id "x")))
       (agent-repl--step-workspace-to 1 (lambda (_c _d) "y") "op" 'cycle (lambda (_n) nil))
@@ -4305,7 +4308,7 @@ so no close pushes a tab to the back any more."
 (defmacro agent-repl-test-commands--with-drawn-rows (rows current &rest body)
   "Run BODY with the sidebar drawing ROWS (names), CURRENT shown, requests recorded.
 `held' collects the names `agent-repl-host-request-switch' got and
-`by-ref' the requests `agent-repl-host-request-switch-ref' got.  The tab
+`by-ref' the refs it got.  The tab
 order holds just the first and last rows, so every other row is drawn with
 no tab."
   (declare (indent 2))
@@ -4323,9 +4326,10 @@ no tab."
                ((symbol-function 'agent-repl-host-pending-selection) (lambda () nil))
                ((symbol-function 'agent-repl--emit-info) (agent-repl-test--record-into logged))
                ((symbol-function 'agent-repl-host-request-switch)
-                (lambda (ws trigger) (push (cons ws trigger) held)))
-               ((symbol-function 'agent-repl-host-request-switch-ref)
-                (lambda (ref trigger &optional name &rest _) (push (list ref trigger name) by-ref))))
+                (lambda (target trigger &optional name &rest _)
+                  (if (stringp target)
+                      (push (cons target trigger) held)
+                    (push (list target trigger name) by-ref)))))
        ,@body)))
 
 (ert-deftest agent-repl-test-commands-cycle-steps-onto-a-drawn-row-with-no-tab ()

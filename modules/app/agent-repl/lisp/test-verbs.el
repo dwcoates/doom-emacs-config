@@ -4955,12 +4955,6 @@ and the verb acts on it, never on the workspace the failed switch named."
   (agent-repl-test-verbs--selecting '(:arm :mystery)
     (should-error (agent-repl-finish-workspace nil :delivered) :type 'error)))
 
-(ert-deftest agent-repl-verbs-never-read-the-frame-for-the-current-workspace ()
-  "verbs.el reads the current workspace only through the one selection."
-  (should-not (agent-repl-test--code-match-lines
-               (expand-file-name "verbs.el" agent-repl-test--module-dir)
-               "(agent-repl--ws-current-name)")))
-
 (ert-deftest agent-repl-verbs-finish-with-an-empty-registry-refuses-before-asking ()
   "No registered workspace at all: the picker's refusal, and no wire call."
   ;; Arrange

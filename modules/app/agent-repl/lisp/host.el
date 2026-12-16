@@ -1179,7 +1179,8 @@ switch from the same instant the page does."
     started))
 
 (defun agent-repl-host-request-switch (target trigger &optional name narrow-keys)
-  "Ask the daemon to make TARGET the current workspace, moving the frame now if held.
+  "Ask the daemon to make TARGET the current workspace.
+The frame moves now when the tab is held.
 THE ONE ENTRY POINT OF EVERY SWITCH COMMAND, held tab or not: a key, a
 picker, a notification, a thread, a sidebar row's relayed click.  TARGET is
 a workspace name or its `WorkspaceRef' plist.  TRIGGER names what the user
@@ -1255,8 +1256,9 @@ other trigger is a choice and ends the walk (`agent-repl--end-recency-walk')."
     (agent-repl--end-recency-walk ws trigger)))
 
 (defun agent-repl-host--switch-held (ws trigger shown narrow-keys)
-  "Switch to WS, a workspace this editor holds, for `agent-repl-host-request-switch'.
-TRIGGER, SHOWN (the workspace on screen) and NARROW-KEYS are its."
+  "Switch to WS, a workspace this editor holds.
+For `agent-repl-host-request-switch'.  TRIGGER, SHOWN (the workspace on
+screen) and NARROW-KEYS are its."
   (let ((walk (eq trigger 'recency-walk))
         (started (unless (eq trigger 'startup)
                    (agent-repl-host--count-editor-switch ws trigger))))
@@ -1278,8 +1280,9 @@ TRIGGER, SHOWN (the workspace on screen) and NARROW-KEYS are its."
         (agent-repl-host--move-on-request ws shown)))))
 
 (defun agent-repl-host--switch-unheld (ref trigger name shown narrow-keys)
-  "Select REF, a workspace this editor holds no tab for, for `agent-repl-host-request-switch'.
-It has no perspective to move to: the daemon is asked to select it
+  "Select REF, a workspace this editor holds no tab for.
+For `agent-repl-host-request-switch'.  It has no perspective to move to:
+the daemon is asked to select it
 \(`agent-repl-host-select-ref'), the roster push that marks it held opens
 it, and the roster\='s follow lands the frame on it.  A recency-walk step
 lands under NAME.  TRIGGER, SHOWN and NARROW-KEYS are the request\='s."

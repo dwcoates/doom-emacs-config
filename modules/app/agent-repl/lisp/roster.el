@@ -2412,10 +2412,11 @@ carried the selection still applies whole."
         t)))))
 
 (defun agent-repl-roster--roll-back (name shown cause)
-  "Report the frame could not show NAME for CAUSE, and roll the selection back to SHOWN.
-Recorded ONCE, at ERROR, with both workspaces and both ids
-\(`elisp.roster.selection-rolled-back'), and told in the echo area.  The
-selection goes back through `agent-repl-host-roll-back-selection'; when
+  "Report the frame could not show NAME for CAUSE, and roll back to SHOWN.
+The selection goes back to SHOWN.  Recorded ONCE, at ERROR, with both
+workspaces and both ids (`elisp.roster.selection-rolled-back'), and told
+in the echo area.  The selection goes back through
+`agent-repl-host-roll-back-selection'; when
 SHOWN is no workspace the daemon knows there is nothing to put it back on,
 which the record says (`shown-id=none').  Either way the pair is remembered
 \(`agent-repl-roster--unshowable'), so the pushes still naming NAME add

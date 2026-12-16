@@ -327,4 +327,11 @@ stubs every rung alike."
     ;; Assert
     (should-not hand-rolled)))
 
+(ert-deftest agent-repl-test-code-match-lines-is-the-one-source-scan ()
+  "Every source rule test that forbids a call scans through the shared helper."
+  (dolist (file '("test-host.el" "test-verbs.el"))
+    (should-not (agent-repl-test--code-match-lines
+                 (expand-file-name file agent-repl-test--module-dir)
+                 "(nth 8 (syntax-ppss))"))))
+
 ;;; test-rules-suites.el ends here

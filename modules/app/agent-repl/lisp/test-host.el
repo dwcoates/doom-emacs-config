@@ -1930,26 +1930,6 @@ selection with it."
     (should (agent-repl-test-host--logged-p
              :info "elisp.host.switch-requested ws=ws-2 id=ws-id-2 held=t trigger=picker"))))
 
-;; ---- The one switch entry point ------------------------------------------
-
-(defun agent-repl-test-host--non-test-sources ()
-  "Every non-test Elisp source of the module but host.el itself."
-  (seq-remove (lambda (file)
-                (let ((name (file-name-nondirectory file)))
-                  (or (string-prefix-p "test-" name) (equal name "host.el"))))
-              (directory-files agent-repl-test--module-dir t "\\.el\\'")))
-
-(ert-deftest agent-repl-test-host-no-switch-command-selects-around-the-one-entry-point ()
-  "Every switch command reaches the daemon through `agent-repl-host-request-switch'.
-No source outside host.el calls the select primitives the entry point owns,
-so no switch path can skip its one record or its held/unheld routing."
-  (let ((offenders nil))
-    (dolist (file (agent-repl-test-host--non-test-sources))
-      (dolist (line (agent-repl-test--code-match-lines
-                     file "(agent-repl-host-\\(select\\|select-ref\\|request-switch-ref\\)[ )\n]"))
-        (push (format "%s:%d" (file-name-nondirectory file) line) offenders)))
-    (should-not offenders)))
-
 (ert-deftest agent-repl-test-host-request-switch-by-ref-of-an-unheld-workspace-selects-it ()
   "An unheld workspace is selected by its ref, and the frame is not moved here."
   (agent-repl-test-host--with-harness

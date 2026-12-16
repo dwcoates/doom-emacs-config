@@ -1341,7 +1341,8 @@ failure arm, since every failure is one dir\='s."
 (defun agent-repl-wire-encode-select-workspace-request (value)
   "Encode the SelectWorkspaceRequest plist VALUE.
 VALUE is `(:workspace REF :keep-selection-history BOOL
-:switch-started-at-ms MS :narrow-keys BOOL :rollback ROLLBACK)'.  A true `keep_selection_history'
+:switch-started-at-ms MS :narrow-keys BOOL
+:rollback ROLLBACK)'.  A true `keep_selection_history'
 marks a step of the recency walk; false is proto3's default and is omitted.
 MS, the Unix-millisecond instant the user's switch began, is omitted when
 nil: a select no keystroke began carries none.  A true `:narrow-keys' (the

@@ -2831,8 +2831,8 @@ Registered on `persp-before-kill-functions'
 ;; does not decide a workspace's lifecycle from a perspective key.
 
 (defun agent-repl--ws-refuse-unasked-persp-kill (persp)
-  "Refuse persp-mode's kill of PERSP when it is a tab agent-repl did not ask to kill.
-Registered on `persp-before-kill-functions'
+  "Refuse persp-mode's kill of PERSP when agent-repl did not ask for it.
+PERSP must be a tab's perspective.  Registered on `persp-before-kill-functions'
 \(`agent-repl--ws-add-before-kill-hook').  A perspective with no live
 roster-owned entry is not agent-repl's, and a kill agent-repl asked for
 \(`agent-repl--ws-persp-kill-asked-p') is its own teardown's; any other

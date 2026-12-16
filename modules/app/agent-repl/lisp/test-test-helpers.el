@@ -713,13 +713,6 @@ A zombie awaiting its reaper counts as gone: it holds no fds."
    "(defun a ()\n  \"Never (forbidden).\"\n  ;; nor (forbidden)\n  nil)\n"
    (lambda (file) (should-not (agent-repl-test--code-match-lines file "(forbidden)")))))
 
-(ert-deftest agent-repl-test-code-match-lines-is-the-one-source-scan ()
-  "Every source rule test that forbids a call scans through the shared helper."
-  (dolist (file '("test-host.el" "test-verbs.el"))
-    (should-not (agent-repl-test--code-match-lines
-                 (expand-file-name file agent-repl-test--module-dir)
-                 "(nth 8 (syntax-ppss))"))))
-
 (provide 'test-test-helpers)
 
 ;;; test-test-helpers.el ends here
