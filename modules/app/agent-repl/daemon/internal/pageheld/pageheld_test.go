@@ -470,7 +470,8 @@ func TestAViewIsComparedWithItsOwnEditorsReport(t *testing.T) {
 	}{
 		{name: "its own editor reports the page", report: on("main", "a")},
 		{name: "only another editor reports a page of the workspace", report: on("second", "a"), want: []Cause{ViewOnly, EmacsOnly}},
-		{name: "an editor of an older build reports a page of the workspace", report: on(UnnamedEditor, "a"), want: []Cause{ViewOnly, EmacsOnly}},
+		{name: "an editor of an older build reports a page of the workspace", report: on(UnnamedEditor, "a")},
+		{name: "an editor of an older build reports a page of another workspace", report: on(UnnamedEditor, "b"), want: []Cause{ViewOnly, EmacsOnly}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -591,6 +592,53 @@ func TestAViewLoadedBeforeItsURLNamedAnEditorIsComparedByWorkspace(t *testing.T)
 			// Assert
 			if !slices.Equal(began, tt.want) {
 				t.Fatalf("began %v, want %v", began, tt.want)
+			}
+		})
+	}
+}
+
+func TestAViewLoadedBeforeTheDeployIsLabelledWithItsEditorsReason(t *testing.T) {
+	// Arrange
+	tab := table(&counts{})
+	view(tab, "a")
+
+	// Act
+	tab.Held(on("emacs-1-x", "a"), LoadSlot, NoProcess)
+
+	// Assert
+	if got := tab.Snapshot(); len(got) != 1 || got["a"] != LoadSlot {
+		t.Fatalf("snapshot = %v, want a for slot", got)
+	}
+}
+
+func TestACounterpartIsThePageItselfOrOneOfItsWorkspaceWhenEitherNamesNoEditor(t *testing.T) {
+	tests := []struct {
+		name   string
+		page   Page
+		other  []Page
+		want   Page
+		wantOK bool
+	}{
+		{name: "the page itself", page: on("main", "a"), other: []Page{on(UnnamedEditor, "a"), on("main", "a")}, want: on("main", "a"), wantOK: true},
+		{name: "an unnamed page matches the first named page of its workspace", page: pg("a"), other: []Page{on("second", "a"), on("main", "a"), on("main", "b")}, want: on("main", "a"), wantOK: true},
+		{name: "a named page matches an unnamed page of its workspace", page: on("main", "a"), other: []Page{pg("a")}, want: pg("a"), wantOK: true},
+		{name: "a named page never matches another editor's", page: on("main", "a"), other: []Page{on("second", "a")}},
+		{name: "an unnamed page never matches another workspace's", page: pg("a"), other: []Page{on("main", "b"), pg("b")}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			other := map[Page]Page{}
+			for _, p := range tt.other {
+				other[p] = p
+			}
+
+			// Act
+			got, ok := counterpart(tt.page, other)
+
+			// Assert
+			if ok != tt.wantOK || got != tt.want {
+				t.Fatalf("counterpart(%s) = %s, %v; want %s, %v", tt.page, got, ok, tt.want, tt.wantOK)
 			}
 		})
 	}
