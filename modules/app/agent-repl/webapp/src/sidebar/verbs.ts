@@ -804,6 +804,8 @@ export function finishWorkspaceRefusal(
       return outcome === "land"
         ? mergeHasOpenChildrenSentence(cause.value, "FinishWorkspaceError.has_open_children")
         : hasOpenChildrenSentence(cause.value, "FinishWorkspaceError.has_open_children", "finish");
+    case "parentNotOpen":
+      return parentNotOpenSentence(cause.value, "FinishWorkspaceError.parent_not_open", "finish");
     case "noDeployConfig":
       return `the repository states no deploy: ${cause.value.path} does not exist`;
     case "deployConfigInvalid":

@@ -63,7 +63,7 @@ func describeFinishRefusal(ws string, e *agentreplv1.FinishWorkspaceError) (stri
 		return fmt.Sprintf("%s has %d open children; land or finish each before finishing it, or finish it with -deparent-children", ws, len(r.HasOpenChildren.Children)), nil
 	case *agentreplv1.FinishWorkspaceError_ParentNotOpen:
 		if r.ParentNotOpen.GetFinished() == nil {
-			return "", undescribed("parent_not_open", r.ParentNotOpen)
+			return sayParentNotOpen(r.ParentNotOpen, "finish "+ws+" again")
 		}
 		return fmt.Sprintf("%s lands into %s, which is finished; retarget it (`agent-repld workspace set %s -lands-into main` or `-lands-into WS`), then finish it again", ws, r.ParentNotOpen.GetParent().GetDir(), ws), nil
 	case *agentreplv1.FinishWorkspaceError_RequesterMayNotLand:
