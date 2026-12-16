@@ -60,7 +60,7 @@ func (q *queue) arriveLocked(ctx context.Context, d *delivery, sub Submission, l
 			// into a workspace already finished (2026-12-15 22:56:49, a
 			// merge-queue notice started a turn on a finished subscriber).
 			if lease.Holder == wsm.HolderFinish && sub.fromWait {
-				return q.dropArrivalWait(ctx, sub, "the workspace is finishing; nothing will serve it", log)
+				return Disposition{}, q.dropArrivalWait(ctx, sub, "the workspace is finishing; nothing will serve it", log)
 			}
 			return q.refuseMerging(ctx, lease, sub, log)
 		case wsm.PolicyHold:
@@ -251,17 +251,17 @@ func (q *queue) endArrivalWait(ctx context.Context, sub Submission, why string, 
 }
 
 // dropArrivalWait ends SUB's wait with NOTHING delivered, WHY saying why
-// nothing ever will be, and answers the refusal the drop stands for. A drop
-// the store refuses leaves the wait standing, recorded at ERROR, for the next
-// event to drive.
-func (q *queue) dropArrivalWait(ctx context.Context, sub Submission, why string, log dlog.Logger) (Disposition, error) {
+// nothing ever will be. The drop is no delivery, no hold and no refusal, so
+// it answers no disposition. A drop the store refuses leaves the wait
+// standing, recorded at ERROR, for the next event to drive.
+func (q *queue) dropArrivalWait(ctx context.Context, sub Submission, why string, log dlog.Logger) error {
 	fields := dlog.Context{"turn": string(sub.Turn), "why": why}
 	q.forgetGatePass(sub.WS, sub.Turn)
 	stood, err := q.deps.DB.DeleteArrivalWait(ctx, sub.Turn)
 	switch {
 	case err != nil:
 		log.Error(opArrival, "the waiting prompt could not be dropped; its wait stands for the next event", dlog.WithCause(fields, err))
-		return Disposition{}, fmt.Errorf("drop the arrival wait of %q on %q: %w", sub.Turn, sub.WS, err)
+		return fmt.Errorf("drop the arrival wait of %q on %q: %w", sub.Turn, sub.WS, err)
 	case !stood:
 		log.Error(opArrival, "the waiting prompt was dropped with no wait standing", dlog.Merge(fields, dlog.Context{
 			"invariant_violation": "a prompt driven from its wait is decided once, under the delivery lock",
@@ -269,7 +269,7 @@ func (q *queue) dropArrivalWait(ctx context.Context, sub Submission, why string,
 	default:
 		log.Info(opArrival, "the waiting prompt was dropped; nothing was delivered and its wait ended", fields)
 	}
-	return Disposition{RefusedArm: ArmMerging}, nil
+	return nil
 }
 
 // DropArrivalWaits implements Queue: every arrival wait of WS is ended with
@@ -289,7 +289,7 @@ func (q *queue) DropArrivalWaits(ctx context.Context, ws ids.WorkspaceID) (int, 
 	dropped := 0
 	for _, w := range waits {
 		sub := Submission{WS: w.Workspace, Turn: w.Turn, Said: w.Said, Origin: promptorigin.Named(w.Origin), SentBy: w.SentBy, fromWait: true}
-		if _, err := q.dropArrivalWait(ctx, sub, "the workspace is finishing; nothing will serve it", log); err != nil {
+		if err := q.dropArrivalWait(ctx, sub, "the workspace is finishing; nothing will serve it", log); err != nil {
 			return dropped, err
 		}
 		dropped++
