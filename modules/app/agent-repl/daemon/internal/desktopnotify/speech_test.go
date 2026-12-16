@@ -227,26 +227,34 @@ var (
 	onSpeakers = speechAnswer{stdout: deviceLine(speakers)}
 )
 
+// lidOpen is persistent wifi off with the lid open: a banner's hearing reads
+// no audio output.
+var lidOpen = fakeStanding{state: &agentreplv1.PersistentWifiState{
+	Mode: &agentreplv1.PersistentWifiState_Off{Off: &agentreplv1.PersistentWifiModeOff{}},
+	Lid:  &agentreplv1.PersistentWifiState_LidOpen{LidOpen: &agentreplv1.PersistentWifiLidOpen{}},
+}, ok: true}
+
 // quietSpeech is the speech of a notifier test about something else: macOS
-// with persistent wifi off, so it runs nothing.
+// with persistent wifi off and the lid open, so it runs nothing.
 func quietSpeech() *Speech {
-	return NewSpeech("darwin", darwinSpeech, &speechRunner{}, wifiOff)
+	return NewSpeech("darwin", darwinSpeech, &speechRunner{}, lidOpen)
 }
 
 type speechFixture struct {
 	notifier *Notifier
 	speech   *Speech
 	backend  *fakeBackend
+	chime    *fakeChime
 	runner   *speechRunner
 	log      *dlog.TestLogger
 }
 
 func newSpeechFixture(goos string, standing WifiStanding, runner *speechRunner) speechFixture {
 	log := dlog.NewTestLogger()
-	f := speechFixture{backend: &fakeBackend{}, runner: runner, log: log}
+	f := speechFixture{backend: &fakeBackend{}, chime: &fakeChime{}, runner: runner, log: log}
 	f.speech = NewSpeech(goos, SpeechPlatformFor(goos, "/bin/agent-repld"), runner, standing)
 	f.notifier = New(Deps{
-		Focus: NewFocus(log), Backend: f.backend, Chime: &fakeChime{},
+		Focus: NewFocus(log), Backend: f.backend, Chime: f.chime,
 		Speech: f.speech, Clicks: &fakeClicks{}, Workspaces: named, Configuration: &unconfiguredtest.Recorder{}, Log: log,
 	})
 	return f
@@ -290,7 +298,7 @@ func TestSpeechIsSilentUnlessEveryConditionHolds(t *testing.T) {
 		wantLid   string
 		wantRuns  int
 	}{
-		{name: "persistent wifi off", goos: "darwin", standing: wifiOff, wantLevel: "info", wantBy: SilenceWifiOff},
+		{name: "persistent wifi off", goos: "darwin", standing: wifiOff, audio: onAirpods, wantLevel: "info", wantBy: SilenceWifiOff, wantRuns: 2},
 		{name: "the lid open", goos: "darwin", standing: modeOn(func(s *agentreplv1.PersistentWifiState) {
 			s.Lid = &agentreplv1.PersistentWifiState_LidOpen{LidOpen: &agentreplv1.PersistentWifiLidOpen{}}
 		}), audio: onAirpods, wantLevel: "info", wantBy: SilenceLidNotClosed, wantLid: "open"},
@@ -303,8 +311,8 @@ func TestSpeechIsSilentUnlessEveryConditionHolds(t *testing.T) {
 		}), audio: onAirpods, wantLevel: "info", wantBy: SilenceLidNotClosed, wantLid: "unwatched"},
 		{name: "persistent wifi not yet read", goos: "darwin", standing: fakeStanding{}, wantLevel: "info", wantBy: SilenceWifiUnread},
 		{name: "airpods absent", goos: "darwin", standing: wifiOn, audio: onSpeakers, wantLevel: "info", wantBy: SilenceNoPrivateDevice, wantRuns: 1},
-		{name: "the audio read fails", goos: "darwin", standing: wifiOn, audio: speechAnswer{err: errors.New("agent-repld: signal: killed")}, wantLevel: "error", wantBy: SilenceOutputUnreadable, wantRuns: 1},
-		{name: "the audio output is unreadable", goos: "darwin", standing: wifiOn, audio: speechAnswer{stdout: "not json"}, wantLevel: "error", wantBy: SilenceOutputUnreadable, wantRuns: 1},
+		{name: "the audio read fails", goos: "darwin", standing: wifiOn, audio: speechAnswer{err: errors.New("agent-repld: signal: killed")}, wantLevel: "info", wantBy: SilenceOutputUnreadable, wantRuns: 1},
+		{name: "the audio output is unreadable", goos: "darwin", standing: wifiOn, audio: speechAnswer{stdout: "not json"}, wantLevel: "info", wantBy: SilenceOutputUnreadable, wantRuns: 1},
 		{name: "a platform with no speech", goos: "linux", standing: wifiOn, wantLevel: "info", wantBy: SilenceUnsupported},
 	}
 	for _, tc := range cases {
@@ -334,6 +342,10 @@ func TestSpeechIsSilentUnlessEveryConditionHolds(t *testing.T) {
 			}
 			if tc.audio.err != nil && !strings.Contains(r.Context["cause"].(string), tc.audio.err.Error()) {
 				t.Fatalf("failure record = %+v, want the read's cause", r)
+			}
+			_, readFailed := dlog.FindRecord(f.log.Records(), dlog.RecordQuery{Level: "error", Operation: opOutput})
+			if want := tc.wantBy == SilenceOutputUnreadable; readFailed != want {
+				t.Fatalf("an error record of the failed output read = %v, want %v", readFailed, want)
 			}
 		})
 	}
@@ -583,7 +595,7 @@ func TestSpeechSaysNothingOnceTheDaemonStandsDown(t *testing.T) {
 	if got := f.runner.ran(); len(got) != 0 {
 		t.Fatalf("ran %+v while standing down, want nothing", got)
 	}
-	if _, ok := hasRecord(f.log, "info", "the daemon is standing down; the banner is not read aloud"); !ok {
+	if _, ok := hasRecord(f.log, "info", "the daemon is standing down; the banner rings no chime and is not read aloud"); !ok {
 		t.Fatal("no record of the reading given up for the stand-down")
 	}
 }
@@ -667,6 +679,109 @@ func TestPrivateListeningDevice(t *testing.T) {
 // TestSpeechReadsTheOutputsKind pins how the audio output's kind is read: a
 // Bluetooth output's class from the report, joined on its address, and an
 // unidentifiable one read as a speaker.
+// TestHear pins what a banner's hearing reads: the standing always, and the
+// audio output only on a platform that reads it while the lid is heard
+// closed, whatever the mode.
+func TestHear(t *testing.T) {
+	lidClosedModeOff := wifiOff
+	cases := []struct {
+		name           string
+		goos           string
+		standing       WifiStanding
+		audio          speechAnswer
+		wantOutputRead bool
+		wantOutput     string
+		wantErr        bool
+		wantRuns       int
+	}{
+		{name: "the lid open", goos: "darwin", standing: lidOpen},
+		{name: "the standing not yet read", goos: "darwin", standing: fakeStanding{}},
+		{name: "the lid closed with the mode on", goos: "darwin", standing: wifiOn, audio: onSpeakers, wantOutputRead: true, wantOutput: speakers.Name, wantRuns: 1},
+		{name: "the lid closed with the mode off", goos: "darwin", standing: lidClosedModeOff, audio: onSpeakers, wantOutputRead: true, wantOutput: speakers.Name, wantRuns: 1},
+		{name: "the output read fails", goos: "darwin", standing: wifiOn, audio: speechAnswer{err: errors.New("signal: killed")}, wantOutputRead: true, wantErr: true, wantRuns: 1},
+		{name: "a platform that reads no output", goos: "linux", standing: wifiOn},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			runner := newSpeechRunner(tc.audio, rendered)
+			log := dlog.NewTestLogger()
+			s := NewSpeech(tc.goos, SpeechPlatformFor(tc.goos, "/bin/agent-repld"), runner, tc.standing)
+
+			// Act
+			h := s.Hear(context.Background(), log)
+
+			// Assert
+			if h.outputRead != tc.wantOutputRead || h.output.Name != tc.wantOutput || (h.outputErr != nil) != tc.wantErr {
+				t.Fatalf("hearing = %+v, want output read %v of %q, error %v", h, tc.wantOutputRead, tc.wantOutput, tc.wantErr)
+			}
+			if got := len(runner.ran()); got != tc.wantRuns {
+				t.Fatalf("ran %d programs, want %d", got, tc.wantRuns)
+			}
+			r, failed := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: opOutput})
+			if failed != tc.wantErr {
+				t.Fatalf("an error record of the failed read = %v, want %v", failed, tc.wantErr)
+			}
+			if tc.wantErr && !strings.Contains(r.Context["cause"].(string), "signal: killed") {
+				t.Fatalf("failure record = %+v, want the read's cause", r)
+			}
+		})
+	}
+}
+
+// TestHearReadsTheOutputOnceForBothSounds pins that a made banner's chime
+// and its reading aloud are decided from one read of the audio output.
+func TestHearReadsTheOutputOnceForBothSounds(t *testing.T) {
+	// Arrange
+	f := newSpeechFixture("darwin", wifiOn, newSpeechRunner(onAirpods, rendered))
+
+	// Act
+	f.postOne()
+
+	// Assert
+	reads := 0
+	for _, run := range f.runner.ran() {
+		if run.bin == darwinSpeech.AudioOutput {
+			reads++
+		}
+	}
+	if reads != 1 {
+		t.Fatalf("read the audio output %d times, want once", reads)
+	}
+	if got := f.chime.played(); got != 1 {
+		t.Fatalf("played the chime %d times, want once", got)
+	}
+	if got := len(f.runner.spoken()); got != 1 {
+		t.Fatalf("spoke %d times, want once", got)
+	}
+}
+
+func TestBuiltInSpeakers(t *testing.T) {
+	cases := []struct {
+		name string
+		out  AudioOutput
+		want bool
+	}{
+		{name: "the internal speakers", out: AudioOutput{Device: speakers}, want: true},
+		{name: "the built-in output with no data source read", out: AudioOutput{Device: audiooutput.Device{Transport: audiooutput.TransportBuiltIn}}, want: true},
+		{name: "the headphone jack", out: AudioOutput{Device: audiooutput.Device{Transport: audiooutput.TransportBuiltIn, DataSource: audiooutput.DataSourceHeadphones}}},
+		{name: "airpods", out: AudioOutput{Device: airpods, BluetoothClass: BluetoothHeadphones}},
+		{name: "a USB output", out: AudioOutput{Device: audiooutput.Device{Transport: audiooutput.TransportUSB}}},
+		{name: "an HDMI output", out: AudioOutput{Device: audiooutput.Device{Transport: audiooutput.TransportHDMI}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := BuiltInSpeakers(tc.out)
+
+			// Assert
+			if got != tc.want {
+				t.Fatalf("BuiltInSpeakers(%+v) = %v, want %v", tc.out, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestSpeechReadsTheOutputsKind(t *testing.T) {
 	cases := []struct {
 		name      string
