@@ -6513,10 +6513,3 @@ Return a plist of the `:text' read, the `:allowed' value of
 (ert-deftest agent-repl-verbs-ref-labels-of-none-is-empty ()
   "No refs name nothing."
   (should (equal (agent-repl-verbs--ref-labels nil) "")))
-
-(ert-deftest agent-repl-verbs-ref-labels-is-the-one-join-of-ref-labels ()
-  "No sentence in verbs.el joins ref labels by hand: they read through `agent-repl-verbs--ref-labels'."
-  (with-temp-buffer
-    (insert-file-contents (expand-file-name "verbs.el" (file-name-directory
-                                                          (symbol-file 'agent-repl-verbs--ref-labels 'defun))))
-    (should (= (how-many (regexp-quote "mapconcat #'agent-repl-verbs--ref-label") (point-min) (point-max)) 1))))

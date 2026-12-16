@@ -57,7 +57,7 @@ func describeFinishRefusal(ws string, e *agentreplv1.FinishWorkspaceError) (stri
 	case *agentreplv1.FinishWorkspaceError_VersionIncrementUnexpected:
 		return fmt.Sprintf("%s does not land on a versioned main branch; finish it again without -version-part or -changelog-line", ws), nil
 	case *agentreplv1.FinishWorkspaceError_HasOpenChildren:
-		if len(r.HasOpenChildren.GetChildren()) == 0 {
+		if len(r.HasOpenChildren.Children) == 0 {
 			return fmt.Sprintf("%s has workspaces landing into it whose merges stand in the queue (%s); land or discard those merges before finishing it", ws, refDirs(r.HasOpenChildren.GetLandingInto())), nil
 		}
 		return fmt.Sprintf("%s has %d open children; land or finish each before finishing it, or finish it with -deparent-children", ws, len(r.HasOpenChildren.Children)), nil

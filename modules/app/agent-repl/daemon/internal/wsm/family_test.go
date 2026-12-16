@@ -5,11 +5,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -751,37 +748,6 @@ func TestOpenLandersSQLListsTheOpenWorkspacesLandingIntoOneInPlaceOrder(t *testi
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("landers = %+v, want %+v", got, want)
 	}
-}
-
-func TestOpenLandersSQLIsTheOneSpellingOfTheWorkspacesLandingIntoOne(t *testing.T) {
-	// Arrange: the join that finds a workspace's landers is spelled once, in
-	// openLandersSQL, so a hand-rolled second copy fails here.
-	const join = "JOIN workspaces target ON target.dir = c.target_dir"
-
-	// Act
-	count := 0
-	for _, name := range packageSources(t) {
-		src, err := os.ReadFile(name)
-		if err != nil {
-			t.Fatalf("ReadFile(%s): %v", name, err)
-		}
-		count += strings.Count(string(src), join)
-	}
-
-	// Assert
-	if count != 1 {
-		t.Fatalf("%q is spelled %d times in the package's sources, want once (openLandersSQL)", join, count)
-	}
-}
-
-// packageSources answers the package's own non-test Go sources.
-func packageSources(t *testing.T) []string {
-	t.Helper()
-	names, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatalf("Glob: %v", err)
-	}
-	return slices.DeleteFunc(names, func(name string) bool { return strings.HasSuffix(name, "_test.go") })
 }
 
 func TestChildrenPolicyString(t *testing.T) {

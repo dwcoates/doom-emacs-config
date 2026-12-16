@@ -1722,11 +1722,13 @@ de-parented in the same write."
             (list (cons 'deparentChildren t)))))
 
 (defun agent-repl-wire-encode-finish-workspace-delivered (value)
-  "Encode FinishWorkspaceDelivered from plist VALUE (:stand S :deparent-children D)."
+  "Encode FinishWorkspaceDelivered from plist VALUE.
+The plist holds :stand S and :deparent-children D."
   (agent-repl-wire-encode-finish-workspace-stand "FinishWorkspaceDelivered" value))
 
 (defun agent-repl-wire-encode-finish-workspace-abandoned (value)
-  "Encode FinishWorkspaceAbandoned from plist VALUE (:stand S :deparent-children D)."
+  "Encode FinishWorkspaceAbandoned from plist VALUE.
+The plist holds :stand S and :deparent-children D."
   (agent-repl-wire-encode-finish-workspace-stand "FinishWorkspaceAbandoned" value))
 
 (defun agent-repl-wire-encode-finish-workspace-request (request)

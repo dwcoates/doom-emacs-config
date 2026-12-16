@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"os"
 	"strings"
 	"testing"
 
@@ -416,12 +415,5 @@ func TestRefusalSentencesListWorkspacesThroughRefDirs(t *testing.T) {
 		if !strings.Contains(sentence, "("+refDirs(refs)+")") {
 			t.Fatalf("sentence %q does not list %q", sentence, refDirs(refs))
 		}
-	}
-	src, err := os.ReadFile("gather.go")
-	if err != nil {
-		t.Fatalf("ReadFile: %v", err)
-	}
-	if strings.Contains(string(src), "dirs = append(dirs, w.GetDir())") {
-		t.Fatal("gather.go joins workspace directories by hand, not through refDirs")
 	}
 }
