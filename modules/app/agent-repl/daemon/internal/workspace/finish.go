@@ -78,6 +78,17 @@ func (v *verbs) finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCau
 	}
 	defer release()
 
+	// THE WAITING NOTICES GO WITH THE LEASE TAKEN: a prompt delivered on
+	// arrival that waits for the session (a merge-queue notice reviving a
+	// shim) would otherwise be delivered when the finish gives its lease
+	// back, into a workspace already finished, starting a turn its kill
+	// then ends (2026-12-15 22:56:49). Nothing will serve them, so they end
+	// here, under the queue's delivery lock, where no drive runs beside it.
+	if dropped, err := v.deps.Queue.DropArrivalWaits(ctx, ws); err != nil {
+		log.Error(opFinish, "could not drop the workspace's waiting prompts for the finish; nothing was changed", dlog.Context{"dropped": dropped, "cause": err.Error()})
+		return fmt.Errorf("finish %q: drop its waiting prompts: %w", ws, err)
+	}
+
 	// A RUNNING TURN IS INTERRUPTED AHEAD OF THE FINISH (owner ruling,
 	// 2026-11-24), so the finish is never refused for it alone.
 	interrupted := false
