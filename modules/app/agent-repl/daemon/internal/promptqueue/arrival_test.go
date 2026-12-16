@@ -3,6 +3,7 @@ package promptqueue
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
@@ -826,5 +827,128 @@ func TestAUsersPromptBehindARunningTurnIsStillClassified(t *testing.T) {
 	// Assert
 	if got := askedCount(h); got != 1 {
 		t.Fatalf("the judge was asked %d times, want the user's prompt classified once", got)
+	}
+}
+
+// ---- a finish ends the waits -------------------------------------------
+
+// TestAWaitDrivenUnderAFinishLeaseIsDroppedNotKept pins that a wait the
+// finish's refusing lease meets is ended with nothing delivered, never kept
+// for the lease's release to deliver into a finished workspace.
+func TestAWaitDrivenUnderAFinishLeaseIsDroppedNotKept(t *testing.T) {
+	// Arrange: a notice waits on the session of a workspace whose cold gate's answer is bringing its session up (no revival).
+	h := newHarness(t)
+	h.noSession = true
+	h.gateAnswering.Store(true)
+	if _, err := h.q.Submit(context.Background(), notice("t1")); err != nil {
+		t.Fatalf("Submit: %v", err)
+	}
+	waitsUnder(t, h, "t1", wsm.WaitSession)
+
+	// Act: the finish takes its lease, and the lease edge drives the wait.
+	h.lease(wsm.HolderFinish, wsm.PolicyRefuse)
+	h.q.OnLeaseChanged(theWorkspace)
+
+	// Assert
+	noWaits(t, h)
+	if started(h, "t1") {
+		t.Fatalf("started = %v, want nothing started on a finishing workspace", h.sender.started())
+	}
+	if got := errorRecords(h.log.Records()); len(got) != 0 {
+		t.Fatalf("error records = %+v, want none: the drop is the designed end of the wait", got)
+	}
+}
+
+// TestAWaitDrivenUnderAMergesRefusingLeaseStands pins the distinction: a
+// merge's refusing lease is not a finish, so the wait stands for the next
+// event, and the refusal is recorded.
+func TestAWaitDrivenUnderAMergesRefusingLeaseStands(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.noSession = true
+	h.gateAnswering.Store(true)
+	if _, err := h.q.Submit(context.Background(), notice("t1")); err != nil {
+		t.Fatalf("Submit: %v", err)
+	}
+
+	// Act
+	h.lease(wsm.HolderMerge, wsm.PolicyRefuse)
+	h.q.OnLeaseChanged(theWorkspace)
+
+	// Assert
+	waitsUnder(t, h, "t1", wsm.WaitSession)
+	if got := errorRecords(h.log.Records()); len(got) != 1 {
+		t.Fatalf("error records = %+v, want the one refusal that keeps the wait", got)
+	}
+}
+
+func TestDropArrivalWaitsEndsEveryWaitOfTheWorkspace(t *testing.T) {
+	// Arrange: two notices wait on the session.
+	h := newHarness(t)
+	h.noSession = true
+	h.gateAnswering.Store(true)
+	for _, turn := range []ids.TurnID{"t1", "t2"} {
+		if _, err := h.q.Submit(context.Background(), notice(turn)); err != nil {
+			t.Fatalf("Submit(%s): %v", turn, err)
+		}
+	}
+
+	// Act
+	dropped, err := h.q.DropArrivalWaits(context.Background(), theWorkspace)
+
+	// Assert
+	if err != nil || dropped != 2 {
+		t.Fatalf("DropArrivalWaits = (%d, %v), want both waits dropped", dropped, err)
+	}
+	noWaits(t, h)
+	if got := errorRecords(h.log.Records()); len(got) != 0 {
+		t.Fatalf("error records = %+v, want none", got)
+	}
+}
+
+func TestDropArrivalWaitsFailsLoudlyWhenTheWaitsCannotBeRead(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.db.waitsErr = errors.New("disk gone")
+
+	// Act
+	dropped, err := h.q.DropArrivalWaits(context.Background(), theWorkspace)
+
+	// Assert
+	if err == nil || dropped != 0 || !strings.Contains(err.Error(), "disk gone") {
+		t.Fatalf("DropArrivalWaits = (%d, %v), want the read's failure", dropped, err)
+	}
+}
+
+// ---- a drive beside the wait's own delivery --------------------------
+
+// TestADriveWhileTheWaitsOwnDeliveryCallStandsLeavesItToTheCall pins that an
+// edge arriving while a waiting prompt's StartTurn stands (the delivery lock
+// released for the call) neither delivers it again nor records a repeated
+// start: the call's return ends the wait.
+func TestADriveWhileTheWaitsOwnDeliveryCallStandsLeavesItToTheCall(t *testing.T) {
+	// Arrange: a notice waits on the session; the revival brings it up, and
+	// a lease edge lands while its StartTurn stands.
+	h := newHarness(t)
+	h.noSession = true
+	h.reviveHook = func() { h.noSession = false }
+	h.sender.startHook = func() {
+		h.sender.startHook = nil
+		h.q.OnLeaseChanged(theWorkspace)
+	}
+
+	// Act
+	if _, err := h.q.Submit(context.Background(), notice("t1")); err != nil {
+		t.Fatalf("Submit: %v", err)
+	}
+	h.waitRevivals()
+
+	// Assert
+	if got := h.sender.started(); len(got) != 1 || got[0] != "t1" {
+		t.Fatalf("started = %v, want t1 started exactly once", got)
+	}
+	noWaits(t, h)
+	if got := errorRecords(h.log.Records()); len(got) != 0 {
+		t.Fatalf("error records = %+v, want none: the standing call owns the wait", got)
 	}
 }

@@ -54,6 +54,14 @@ func (q *queue) arriveLocked(ctx context.Context, d *delivery, sub Submission, l
 	if leased && !exemptFromLease(lease, sub.Origin) {
 		switch lease.Policy {
 		case wsm.PolicyRefuse, wsm.PolicyParked:
+			// A WAIT DRIVEN UNDER A FINISH ENDS: the finishing workspace
+			// closes, so nothing will ever serve the prompt, and a wait kept
+			// "for the next event" would be delivered by the lease's release
+			// into a workspace already finished (2026-12-15 22:56:49, a
+			// merge-queue notice started a turn on a finished subscriber).
+			if lease.Holder == wsm.HolderFinish && sub.fromWait {
+				return q.dropArrivalWait(ctx, sub, "the workspace is finishing; nothing will serve it", log)
+			}
 			return q.refuseMerging(ctx, lease, sub, log)
 		case wsm.PolicyHold:
 			kind, _, err := q.holdForLease(ctx, lease, log)
@@ -242,6 +250,53 @@ func (q *queue) endArrivalWait(ctx context.Context, sub Submission, why string, 
 	}
 }
 
+// dropArrivalWait ends SUB's wait with NOTHING delivered, WHY saying why
+// nothing ever will be, and answers the refusal the drop stands for. A drop
+// the store refuses leaves the wait standing, recorded at ERROR, for the next
+// event to drive.
+func (q *queue) dropArrivalWait(ctx context.Context, sub Submission, why string, log dlog.Logger) (Disposition, error) {
+	fields := dlog.Context{"turn": string(sub.Turn), "why": why}
+	q.forgetGatePass(sub.WS, sub.Turn)
+	stood, err := q.deps.DB.DeleteArrivalWait(ctx, sub.Turn)
+	switch {
+	case err != nil:
+		log.Error(opArrival, "the waiting prompt could not be dropped; its wait stands for the next event", dlog.WithCause(fields, err))
+		return Disposition{}, fmt.Errorf("drop the arrival wait of %q on %q: %w", sub.Turn, sub.WS, err)
+	case !stood:
+		log.Error(opArrival, "the waiting prompt was dropped with no wait standing", dlog.Merge(fields, dlog.Context{
+			"invariant_violation": "a prompt driven from its wait is decided once, under the delivery lock",
+		}))
+	default:
+		log.Info(opArrival, "the waiting prompt was dropped; nothing was delivered and its wait ended", fields)
+	}
+	return Disposition{RefusedArm: ArmMerging}, nil
+}
+
+// DropArrivalWaits implements Queue: every arrival wait of WS is ended with
+// nothing delivered, under the delivery lock, so no drive delivers one beside
+// the finish that holds the workspace. It answers how many were dropped.
+func (q *queue) DropArrivalWaits(ctx context.Context, ws ids.WorkspaceID) (int, error) {
+	log, err := q.logger(ctx, ws)
+	if err != nil {
+		return 0, err
+	}
+	d := q.lockDelivery(ws)
+	defer d.unlock()
+	waits, err := q.deps.DB.ArrivalWaits(ctx, ws)
+	if err != nil {
+		return 0, fmt.Errorf("read the arrival waits of %q: %w", ws, err)
+	}
+	dropped := 0
+	for _, w := range waits {
+		sub := Submission{WS: w.Workspace, Turn: w.Turn, Said: w.Said, Origin: promptorigin.Named(w.Origin), SentBy: w.SentBy, fromWait: true}
+		if _, err := q.dropArrivalWait(ctx, sub, "the workspace is finishing; nothing will serve it", log); err != nil {
+			return dropped, err
+		}
+		dropped++
+	}
+	return dropped, nil
+}
+
 // arrivalEdge is an event that ends some arrival waits.
 type arrivalEdge int
 
@@ -338,8 +393,20 @@ func (q *queue) driveArrivalsLocked(ctx context.Context, d *delivery, edge arriv
 	}) {
 		return
 	}
+	// A WAIT WHOSE OWN DELIVERY CALL STANDS IS LEFT TO THAT CALL: the call
+	// released the delivery lock (outside), so an edge meanwhile reads the
+	// wait still stored, and driving it would find its turn already starting
+	// and record a repeated start (2026-12-15 22:56:49, a lease release
+	// under a session-up drive). The call's return ends the wait, or records
+	// it again for the next event; under the delivery lock the standing call
+	// cannot change.
+	call, callStands := q.standingCall(d.ws)
 	for _, w := range ended {
 		fields := dlog.Context{"turn": string(w.Turn), "reason": w.Reason.String(), "edge": edge.String()}
+		if callStands && call.turn == w.Turn {
+			log.Info(opArrival, "the waiting prompt's own delivery call stands; the call's return ends its wait", dlog.Merge(fields, dlog.Context{"call": call.what}))
+			continue
+		}
 		log.Info(opArrival, "the event a waiting prompt waits on came; it is delivered or waits again", fields)
 		sub := Submission{
 			// A DRIVEN WAIT HAS HAD ITS WAIT: whatever it waited on has

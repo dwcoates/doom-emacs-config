@@ -1390,3 +1390,45 @@ func TestFinishSelfStandsWithTheOutcomeItAsked(t *testing.T) {
 		})
 	}
 }
+
+func TestFinishDropsTheWorkspacesWaitingPromptsUnderItsLease(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	leaseHeldAtTheDrop := false
+	f.queue.onWaitDrop = func() { leaseHeldAtTheDrop = f.db.lease != nil }
+
+	// Act.
+	if err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered); err != nil {
+		t.Fatalf("Finish: %v", err)
+	}
+
+	// Assert: the waits were dropped once, with the finish's lease standing.
+	if !slices.Equal(f.queue.waitDrops, []ids.WorkspaceID{"w1"}) {
+		t.Fatalf("wait drops = %v, want [w1]", f.queue.waitDrops)
+	}
+	if !leaseHeldAtTheDrop {
+		t.Fatal("the waits were dropped without the finish's lease held, so a notice could wait beside the drop")
+	}
+}
+
+func TestAFinishWhoseWaitingPromptsCannotBeDroppedFinishesNothing(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	f.queue.waitDropErr = errors.New("store gone")
+
+	// Act.
+	err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered)
+
+	// Assert: the finish fails, the lease is given back, and the workspace stays open.
+	if err == nil || !strings.Contains(err.Error(), "store gone") {
+		t.Fatalf("Finish = %v, want the drop's failure", err)
+	}
+	if f.db.closedFlags["w1"] {
+		t.Fatal("the workspace was finished despite the drop failing")
+	}
+	if f.db.lease != nil || len(f.db.leaseReleases) != 1 {
+		t.Fatalf("lease = %+v, releases = %v; want the finish's lease given back", f.db.lease, f.db.leaseReleases)
+	}
+}

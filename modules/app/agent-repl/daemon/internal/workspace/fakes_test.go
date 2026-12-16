@@ -2838,6 +2838,11 @@ type fakeQueue struct {
 	stoppings []ids.TurnID
 	// leaseChanges records every OnLeaseChanged call's workspace, in order.
 	leaseChanges []ids.WorkspaceID
+	// waitDrops records every DropArrivalWaits call's workspace, in order;
+	// waitDropErr is what each answers, and onWaitDrop runs as each is made.
+	waitDrops   []ids.WorkspaceID
+	waitDropErr error
+	onWaitDrop  func()
 	// gateFates records every ColdGateAnswered fate, in order; gateFateErr is
 	// what each answers, and onGateFate runs as each is settled.
 	gateFates   []promptqueue.GateFate
@@ -2847,6 +2852,15 @@ type fakeQueue struct {
 
 // OnLeaseChanged records the lease edge.
 func (q *fakeQueue) OnLeaseChanged(ws ids.WorkspaceID) { q.leaseChanges = append(q.leaseChanges, ws) }
+
+// DropArrivalWaits records the drop and answers the scripted outcome.
+func (q *fakeQueue) DropArrivalWaits(_ context.Context, ws ids.WorkspaceID) (int, error) {
+	q.waitDrops = append(q.waitDrops, ws)
+	if q.onWaitDrop != nil {
+		q.onWaitDrop()
+	}
+	return 0, q.waitDropErr
+}
 
 // ColdGateAnswered records the fate and answers the scripted outcome.
 func (q *fakeQueue) ColdGateAnswered(_ context.Context, _ ids.WorkspaceID, fate promptqueue.GateFate) error {

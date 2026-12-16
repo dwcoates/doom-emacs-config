@@ -506,6 +506,13 @@ type Queue interface {
 	// waits again under what keeps it, and a workspace with no shim is
 	// revived for it (arrival.go). An unreadable wait drives none.
 	DriveArrivalWaits(ctx context.Context) error
+	// DropArrivalWaits ends every arrival wait of WS with nothing delivered,
+	// for a finish that holds the workspace's lease: a finishing workspace
+	// closes, so nothing will ever serve them, and a wait left standing is
+	// delivered by the lease's release into a finished workspace. It answers
+	// how many were dropped; a wait the store would not read or end fails it,
+	// with the rest standing.
+	DropArrivalWaits(ctx context.Context, ws ids.WorkspaceID) (int, error)
 	// Drain waits, BOUNDED, for the queue's own background goroutines — the
 	// asynchronous classification verdicts and the background revivals — to
 	// finish, and reports whether they all did.
