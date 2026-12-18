@@ -858,6 +858,9 @@ type DB interface {
 	// DeployingMergeOf answers one queue's landed merge still deploying, nil
 	// for none.
 	DeployingMergeOf(ctx context.Context, repo RepoKey) (*DeployingMerge, error)
+	// MergeQueueDeployingOf answers one queue's entries and its landed merge
+	// still deploying in one snapshot of the store.
+	MergeQueueDeployingOf(ctx context.Context, repo RepoKey) (MergeQueueDeploying, error)
 	// EndDeployingMerge deletes and answers one queue's landed merge still
 	// deploying at a stage or later, nil for none.
 	EndDeployingMerge(ctx context.Context, repo RepoKey, from DeployingStage) (*DeployingMerge, error)

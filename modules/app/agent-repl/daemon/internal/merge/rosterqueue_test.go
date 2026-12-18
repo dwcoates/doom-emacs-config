@@ -784,3 +784,42 @@ func TestALandingLeavingItsLineDeployingIsToldTheRosterOnlyAsDeploying(t *testin
 		t.Fatalf("roster queue deploying %+v, line %v; want the landing deploying and out of line", q.Deploying, q.LineWorkspaces())
 	}
 }
+
+func TestALandingLeavingItsLineDuringAPublishIsNeverToldAsBothDeployingAndAdmitted(t *testing.T) {
+	// Arrange: the landing admitted at the head of its line, and its teardown
+	// leaving the line deploying the moment a read of the queue's entries
+	// alone has taken its copy (2026-12-18: a publish read the entries
+	// before that write and the deploying merge after it, and the roster
+	// recorded a broken hold whose two merges were the same landing).
+	h := newHarness(t)
+	rawInLine(t, h, theWorkspace)
+	if err := h.db.AdmitMerge(context.Background(), h.repoKey(), theWorkspace); err != nil {
+		t.Fatalf("AdmitMerge: %v", err)
+	}
+	left := false
+	h.db.onQueueRead = func() {
+		if left {
+			return
+		}
+		left = true
+		if _, err := h.db.LeaveQueueDeploying(context.Background(), landingDeployingOf(h), causeMerged); err != nil {
+			t.Errorf("LeaveQueueDeploying: %v", err)
+		}
+	}
+
+	// Act
+	h.o.publishRosterQueue(context.Background(), h.repoKey())
+
+	// Assert: the queue the roster was told is one snapshot, and it read the
+	// entries and the deploying merge together.
+	q := h.sidebar.queueOf(h.repoKey())
+	if q.Deploying != nil && q.Deploying.Workspace == theWorkspace && slices.Contains(q.LineWorkspaces(), theWorkspace) {
+		t.Fatalf("roster queue deploying %+v, line %v; want the landing in one place only", q.Deploying, q.LineWorkspaces())
+	}
+	if h.db.queueDeployingReads != 1 {
+		t.Fatalf("MergeQueueDeployingOf read %d times, want the publish's one snapshot", h.db.queueDeployingReads)
+	}
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error"}); ok {
+		t.Fatalf("records = %v, want no ERROR", h.logs.Records())
+	}
+}

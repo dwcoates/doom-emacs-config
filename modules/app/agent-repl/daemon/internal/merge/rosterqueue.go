@@ -192,13 +192,19 @@ func (o *orchestrator) publishRosterQueue(ctx context.Context, repo wsm.RepoKey)
 	const op = "daemon.merge.roster_queue"
 	o.rosterQueue.mu.Lock()
 	defer o.rosterQueue.mu.Unlock()
-	entries, err := o.deps.DB.MergeQueue(ctx, repo)
+	// THE ENTRIES AND THE LANDED MERGE STILL DEPLOYING ARE ONE SNAPSHOT: a
+	// landing leaves its line in the write that records it deploying, so read
+	// apart, that write could fall between the reads and the landing be told
+	// as both the admitted head and the merge deploying, a broken hold that
+	// never stood.
+	read, err := o.deps.DB.MergeQueueDeployingOf(ctx, repo)
 	if err != nil {
 		recordFailed(o.deps.Log.Global(), op, logsite.Msg("could not read the merge queue, so the roster is not told the queue"),
 			logsite.Msg("the merge queue's read ended when its context was cancelled; the roster is not told the queue"),
 			dlog.Context{"repo": string(repo)}, err)
 		return
 	}
+	entries := read.Entries
 	pause, err := o.deps.DB.MergeQueuePause(ctx, repo)
 	if err != nil {
 		recordFailed(o.deps.Log.Global(), op, logsite.Msg("could not read whether the merge queue is paused, so the roster is not told the queue"),
@@ -278,9 +284,8 @@ func (o *orchestrator) publishRosterQueue(ctx context.Context, repo wsm.RepoKey)
 		return
 	}
 	queue.Mediation = deployCheck
-	deploying, err := o.deps.DB.DeployingMergeOf(ctx, repo)
-	if err == nil && deploying != nil {
-		queue.Deploying, err = o.rosterDeploying(ctx, *deploying)
+	if read.Deploying != nil {
+		queue.Deploying, err = o.rosterDeploying(ctx, *read.Deploying)
 	}
 	if err != nil {
 		recordFailed(o.deps.Log.Global(), op, logsite.Msg("could not read the landed merge still deploying, so the roster is not told the queue"),

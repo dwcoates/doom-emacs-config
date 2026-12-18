@@ -249,6 +249,48 @@ func (s *store) DeployingMergeOf(ctx context.Context, repo RepoKey) (*DeployingM
 	return out, err
 }
 
+// MergeQueueDeploying is a queue's entries and its landed merge still
+// deploying, read together.
+type MergeQueueDeploying struct {
+	// Entries are the queue's entries in order (MergeQueue).
+	Entries []MergeQueueEntry
+	// Deploying is its landed merge still deploying, nil for none.
+	Deploying *DeployingMerge
+}
+
+// MergeQueueDeployingOf answers REPO's queue entries and its landed merge
+// still deploying in ONE snapshot of the store. Read apart, a landing that
+// leaves its line as it is recorded deploying (LeaveQueueDeploying) could
+// commit between the two reads, so that the landing is read both as an
+// admitted entry and as the merge deploying (2026-12-18:
+// notification-closer-system-dialog drew a broken hold with itself on both
+// sides).
+func (s *store) MergeQueueDeployingOf(ctx context.Context, repo RepoKey) (MergeQueueDeploying, error) {
+	const op = "daemon.wsm.merge_queue_deploying_of"
+	fields := dlog.Context{"repo": string(repo)}
+	key, err := s.normalizedRepoKey(op, repo, fields)
+	if err != nil {
+		return MergeQueueDeploying{}, err
+	}
+	var out MergeQueueDeploying
+	err = s.snapshot(ctx, op, "the merge queue and deploying merge read", dlog.Context{"repo": string(key)}, func(ctx context.Context, tx *sql.Tx) error {
+		loaded, err := scanMergeQueue(ctx, tx, `WHERE repo_key = ? ORDER BY seq`, key)
+		if err != nil {
+			return err
+		}
+		deploying, err := scanDeployingMerge(tx.QueryRowContext(ctx, deployingMergeQuery+` WHERE repo_key = ?`, string(key)))
+		if err != nil {
+			return err
+		}
+		out = MergeQueueDeploying{Entries: loaded[key], Deploying: deploying}
+		return nil
+	})
+	if err != nil {
+		return MergeQueueDeploying{}, err
+	}
+	return out, nil
+}
+
 // EndDeployingMerge deletes and answers REPO's landed merge still deploying
 // when its stage is FROM or later, nil when none stood so far: the one ender
 // of a row takes it, so its span is measured once. A check's escalation or

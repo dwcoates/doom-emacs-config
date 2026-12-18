@@ -1321,7 +1321,7 @@ func (s *store) MergeQueue(ctx context.Context, repo RepoKey) ([]MergeQueueEntry
 	}
 	var out []MergeQueueEntry
 	err = s.read(ctx, op, dlog.Context{"repo": string(key)}, func(ctx context.Context) error {
-		loaded, err := s.scanMergeQueue(ctx, `WHERE repo_key = ? ORDER BY seq`, key)
+		loaded, err := scanMergeQueue(ctx, s.q(ctx), `WHERE repo_key = ? ORDER BY seq`, key)
 		if err != nil {
 			return err
 		}
@@ -1339,7 +1339,7 @@ func (s *store) MergeQueue(ctx context.Context, repo RepoKey) ([]MergeQueueEntry
 func (s *store) AllMergeQueues(ctx context.Context) (map[RepoKey][]MergeQueueEntry, error) {
 	var out map[RepoKey][]MergeQueueEntry
 	err := s.read(ctx, "daemon.wsm.all_merge_queues", dlog.Context{}, func(ctx context.Context) error {
-		loaded, err := s.scanMergeQueue(ctx, `ORDER BY repo_key, seq`)
+		loaded, err := scanMergeQueue(ctx, s.q(ctx), `ORDER BY repo_key, seq`)
 		if err != nil {
 			return err
 		}
@@ -1361,8 +1361,10 @@ const mergeQueueColumns = `repo_key, workspace_id, state, enqueued_at, ledger_id
 // undeclared state identically and number positions the same way. TAIL is the
 // read's own WHERE and ORDER BY; the columns are always mergeQueueColumns. The rows
 // arrive in sequence order, so the position is the index within its repository.
-func (s *store) scanMergeQueue(ctx context.Context, tail string, args ...any) (map[RepoKey][]MergeQueueEntry, error) {
-	rows, err := s.q(ctx).QueryContext(ctx, `SELECT `+mergeQueueColumns+` FROM merge_queue `+tail, args...)
+// Q is what the read runs on: the operation's connection, or a snapshot's
+// transaction.
+func scanMergeQueue(ctx context.Context, q sqlrows.Querier, tail string, args ...any) (map[RepoKey][]MergeQueueEntry, error) {
+	rows, err := q.QueryContext(ctx, `SELECT `+mergeQueueColumns+` FROM merge_queue `+tail, args...)
 	if err != nil {
 		return nil, err
 	}
