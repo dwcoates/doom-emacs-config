@@ -61,6 +61,36 @@ func TestTurnEndArmReadsTheLadder(t *testing.T) {
 	}
 }
 
+// A row's result is unread exactly when a turn end stands and the user has
+// not viewed the workspace since its turn started, whatever arm it draws.
+func TestUnreadIsTheStandingResultNotYetViewed(t *testing.T) {
+	cases := []struct {
+		name   string
+		result resultState
+		viewed string
+		want   bool
+	}{
+		{name: "an ended turn not viewed is unread", result: resultEnded, want: true},
+		{name: "an ended turn viewed is read", result: resultEnded, viewed: armDone},
+		{name: "no result is never unread", result: resultNone},
+		{name: "no result viewed is never unread", result: resultNone, viewed: "ready"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			s := &wsState{result: tc.result, viewedArm: tc.viewed}
+
+			// Act
+			got := s.unread()
+
+			// Assert
+			if got != tc.want {
+				t.Fatalf("unread() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 // A queue holds a broken hold exactly when a landed merge is still deploying
 // and the front of its line is admitted.
 func TestBrokenHoldNamesTheDeployingMergeAndTheAdmittedFront(t *testing.T) {

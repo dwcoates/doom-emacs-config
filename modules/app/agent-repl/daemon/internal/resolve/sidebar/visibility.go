@@ -177,7 +177,7 @@ func (r *resolver) visibilityInputs(spaces []openNode, rc rowContext, arms map[i
 		return wsm.VisibilityInput{
 			ID:           id,
 			Working:      workingArms[arm],
-			Unviewed:     isTurnEndArm(arm) && !s.viewed(),
+			Unviewed:     s.unread(),
 			MergeWaiting: arm == mergeWaitingArm,
 			Evicted:      rc.queue.evicted(id),
 			Starting:     arm == startingArm || arm == noSessionYetArm,
