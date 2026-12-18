@@ -152,6 +152,48 @@ func TestOnlyDrawnArmProjectsTheFootersStep(t *testing.T) {
 	}
 }
 
+// TestOnlyUnreadJudgesTheResultViewed: whether a row's result is unread is
+// wsState.unread alone, read off the standing result (resultEndedNow, or
+// resultEnded itself) and the viewed fact (viewed). A second function
+// asking both judges its own unread, which can drift onto
+// the arm the row draws, and the editor's streams move that arm.
+func TestOnlyUnreadJudgesTheResultViewed(t *testing.T) {
+	sourcescan.InPackage(t, internalResolveSidebarDir)
+	// Arrange
+	var judges []string
+
+	// Act
+	sourcescan.EachSourceIn(t, ".", false, func(_ *token.FileSet, file *ast.File) {
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			var result, viewed bool
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				switch n := n.(type) {
+				case *ast.Ident:
+					result = result || n.Name == "resultEnded"
+				case *ast.CallExpr:
+					if sel, ok := n.Fun.(*ast.SelectorExpr); ok {
+						result = result || sel.Sel.Name == "resultEndedNow"
+						viewed = viewed || sel.Sel.Name == "viewed"
+					}
+				}
+				return true
+			})
+			if result && viewed {
+				judges = append(judges, fn.Name.Name)
+			}
+		}
+	})
+
+	// Assert
+	if len(judges) != 1 || judges[0] != "unread" {
+		t.Fatalf("the result and the viewed fact are read together in %v, want unread alone", judges)
+	}
+}
+
 // TestEveryMarkSinkInTheSidebarTestsIsTheRecorder: a test that hand-rolls its
 // own mark sink instead of markRecorder (helpers_test.go) fails here.
 func TestEveryMarkSinkInTheSidebarTestsIsTheRecorder(t *testing.T) {
