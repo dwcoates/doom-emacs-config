@@ -214,7 +214,7 @@ func (s *store) deployingMergeToRecord(op string, m DeployingMerge, fields dlog.
 // recordDeployingMergeInTx writes M, already made a row (deployingMergeToRecord),
 // as its queue's deploying merge in TX, answering the row it replaced.
 func recordDeployingMergeInTx(ctx context.Context, tx *sql.Tx, m DeployingMerge) (*DeployingMerge, error) {
-	replaced, err := scanDeployingMerge(tx.QueryRowContext(ctx, deployingMergeQuery+` WHERE repo_key = ?`, string(m.Repo)))
+	replaced, err := deployingMergeIn(ctx, tx, m.Repo)
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +242,7 @@ func (s *store) DeployingMergeOf(ctx context.Context, repo RepoKey) (*DeployingM
 	}
 	var out *DeployingMerge
 	err = s.read(ctx, op, fields, func(ctx context.Context) error {
-		m, err := scanDeployingMerge(s.q(ctx).QueryRowContext(ctx, deployingMergeQuery+` WHERE repo_key = ?`, string(key)))
+		m, err := deployingMergeIn(ctx, s.q(ctx), key)
 		out = m
 		return err
 	})
@@ -278,7 +278,7 @@ func (s *store) MergeQueueDeployingOf(ctx context.Context, repo RepoKey) (MergeQ
 		if err != nil {
 			return err
 		}
-		deploying, err := scanDeployingMerge(tx.QueryRowContext(ctx, deployingMergeQuery+` WHERE repo_key = ?`, string(key)))
+		deploying, err := deployingMergeIn(ctx, tx, key)
 		if err != nil {
 			return err
 		}
@@ -387,6 +387,12 @@ const deployingMergeColumns = `repo_key, workspace, lease, name, branch, target_
 
 // deployingMergeQuery reads deploying merges; a caller appends its WHERE.
 const deployingMergeQuery = `SELECT ` + deployingMergeColumns + ` FROM deploying_merges`
+
+// deployingMergeIn is the one read of queue KEY's landed merge still
+// deploying, through Q: nil when none stands.
+func deployingMergeIn(ctx context.Context, q rowQuerier, key RepoKey) (*DeployingMerge, error) {
+	return scanDeployingMerge(q.QueryRowContext(ctx, deployingMergeQuery+` WHERE repo_key = ?`, string(key)))
+}
 
 // scanDeployingMerge decodes ROW of deployingMergeColumns: nil when there is
 // no row.

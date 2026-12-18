@@ -3,7 +3,10 @@ package wsm
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -520,5 +523,79 @@ func TestMergeQueueDeployingOfReadsTheEntriesAndTheDeployingMergeTogether(t *tes
 				t.Fatalf("read entries %+v, deploying %+v; want the landing as an entry %v, as deploying %v", got.Entries, got.Deploying, tt.wantEntries, tt.wantDeploying)
 			}
 		})
+	}
+}
+
+func TestDeployingMergeInReadsOnlyItsQueuesRow(t *testing.T) {
+	tests := []struct {
+		name string
+		// recordHere and recordThere record a landing deploying in the read
+		// queue and in another queue.
+		recordHere, recordThere bool
+		wantHere                bool
+	}{
+		{name: "a queue with none reads nil"},
+		{name: "a queue's own row is read", recordHere: true, wantHere: true},
+		{name: "another queue's row is not this queue's", recordThere: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s, _ := testStore(t)
+			ctx := context.Background()
+			here, there := canonicalRepo(t), canonicalRepo(t)
+			if tt.recordHere {
+				if _, err := s.RecordDeployingMerge(ctx, deployingMergeOf(here, "mws-here", 100)); err != nil {
+					t.Fatalf("RecordDeployingMerge: %v", err)
+				}
+			}
+			if tt.recordThere {
+				if _, err := s.RecordDeployingMerge(ctx, deployingMergeOf(there, "mws-there", 100)); err != nil {
+					t.Fatalf("RecordDeployingMerge: %v", err)
+				}
+			}
+
+			// Act
+			got, err := deployingMergeIn(ctx, s.db(), here)
+
+			// Assert
+			if err != nil {
+				t.Fatalf("deployingMergeIn: %v", err)
+			}
+			if gotHere := got != nil && got.Workspace == "mws-here" && got.Repo == here; gotHere != tt.wantHere || (!tt.wantHere && got != nil) {
+				t.Fatalf("deployingMergeIn = %+v, want this queue's row: %v", got, tt.wantHere)
+			}
+		})
+	}
+}
+
+// Every read of one queue's deploying merge goes through deployingMergeIn,
+// so no site spells the query apart from it.
+func TestEveryOneQueueDeployingMergeReadSharesDeployingMergeIn(t *testing.T) {
+	// Arrange
+	sources, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatalf("glob: %v", err)
+	}
+	const handRolled = "deployingMergeQuery+` WHERE repo_key = ?`"
+
+	// Act
+	var spelled []string
+	for _, path := range sources {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		for i := 0; i < strings.Count(string(src), handRolled); i++ {
+			spelled = append(spelled, path)
+		}
+	}
+
+	// Assert: the one spelling is deployingMergeIn's own.
+	if len(spelled) != 1 || spelled[0] != "deployingmerges.go" {
+		t.Fatalf("the one-queue deploying merge query is spelled in %v, want only deployingMergeIn in deployingmerges.go", spelled)
 	}
 }
