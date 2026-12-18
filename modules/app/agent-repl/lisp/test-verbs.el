@@ -2749,7 +2749,7 @@ ERROR records land in `agent-repl-test-verbs--logged\='."
 
 (defconst agent-repl-test-verbs--creation-commands
   '(agent-repl-create-workspace
-    agent-repl-create-workspace-explanation-engine
+    agent-repl-create-workspace-mousecat
     agent-repl-create-workspace-in-repository
     agent-repl-fork-workspace
     agent-repl-fork-workspace-static
@@ -2785,7 +2785,7 @@ A fork that left no trace was indistinguishable from one never run."
                      (lambda ()
                        (setq logged-at-first-read (copy-sequence logs))
                        (signal 'quit nil)))
-                    ((symbol-function 'agent-repl-verbs--explanation-engine-repository)
+                    ((symbol-function 'agent-repl-verbs--mousecat-repository)
                      (lambda ()
                        (setq logged-at-first-read (copy-sequence logs))
                        (signal 'quit nil)))
@@ -2803,7 +2803,7 @@ A fork that left no trace was indistinguishable from one never run."
   "A quit out of a creation question is recorded, then propagates as a quit."
   ;; Arrange: each command, and the question it is quit out of.
   (dolist (case '((agent-repl-create-workspace prompt)
-                  (agent-repl-create-workspace-explanation-engine prompt)
+                  (agent-repl-create-workspace-mousecat prompt)
                   (agent-repl-create-workspace-in-repository prompt)
                   (agent-repl-fork-workspace prompt)
                   (agent-repl-fork-workspace-static name)
@@ -2823,7 +2823,7 @@ A fork that left no trace was indistinguishable from one never run."
                        (lambda () (agent-repl-test-verbs--repo-ref)))
                       ((symbol-function 'agent-repl-verbs--agent-repl-repository)
                        (lambda () (agent-repl-test-verbs--repo-ref)))
-                      ((symbol-function 'agent-repl-verbs--explanation-engine-repository)
+                      ((symbol-function 'agent-repl-verbs--mousecat-repository)
                        (lambda () (agent-repl-test-verbs--repo-ref)))
                       ;; The model is answered, so `SPC TAB C-n' reaches its prompt.
                       ((symbol-function 'agent-repl-verbs--read-model) (lambda (_repository) nil))
@@ -3037,13 +3037,13 @@ Every prompt label the commission read is offered is pushed onto PROMPTS."
   (let (prompts)
     (agent-repl-test-verbs--with nil
       (agent-repl-test-verbs--with-oneshot-reads prompts
-        (cl-letf (((symbol-function 'agent-repl-verbs--explanation-engine-repository)
+        (cl-letf (((symbol-function 'agent-repl-verbs--mousecat-repository)
                    (lambda () (agent-repl-test-verbs--repo-ref
-                               "repo-id-2" "/tmp/agent-repl-test/explanation-engine"))))
+                               "repo-id-2" "/tmp/agent-repl-test/MouseCat"))))
           ;; Act.
-          (agent-repl-create-explanation-engine-oneshot nil)
+          (agent-repl-create-mousecat-oneshot nil)
           ;; Assert.
-          (should (equal prompts '("One-shot (explanation-engine): "))))))))
+          (should (equal prompts '("One-shot (MouseCat): "))))))))
 
 (ert-deftest agent-repl-verbs-repository-name-is-the-directory-basename ()
   "A repository is named by its main checkout\='s basename."
@@ -3215,6 +3215,50 @@ directories need not exist."
      (cl-letf (((symbol-function 'agent-repl--path-canonical) #'directory-file-name))
        ,@body)))
 
+(defmacro agent-repl-test-verbs--with-mousecat (&rest body)
+  "Run BODY with mousecat on the roster at /tmp/agent-repl-test/MouseCat.
+Paths canonicalize by trailing-slash removal alone, so the fixture
+directory need not exist."
+  (declare (indent 0))
+  `(let ((agent-repl-verbs--mousecat-directory "/tmp/agent-repl-test/MouseCat")
+         (agent-repl-roster-view
+          (agent-repl-test-verbs--roster
+           nil nil
+           (list (agent-repl-test-verbs--space
+                  (agent-repl-test-verbs--repo-ref "mc-repo" "/tmp/agent-repl-test/MouseCat")
+                  "MouseCat" nil)
+                 (agent-repl-test-verbs--space
+                  (agent-repl-test-verbs--repo-ref) "repo-one" (list (agent-repl-test-verbs--row)))))))
+     (cl-letf (((symbol-function 'agent-repl--path-canonical) #'directory-file-name))
+       ,@body)))
+
+(ert-deftest agent-repl-verbs-mousecat-oneshot-creates-in-the-mousecat-repository ()
+  "`SPC TAB O\=' sends a one-shot to the mousecat checkout, with no context, not the current repository."
+  (agent-repl-test-verbs--with (agent-repl-test-verbs--created)
+    (agent-repl-test-verbs--with-mousecat
+      (cl-letf (((symbol-function 'agent-repl-verbs--read-prompt)
+                 (lambda (_p &optional _history-file _unseeded) "commission")))
+        ;; Act.
+        (agent-repl-create-mousecat-oneshot nil)
+        ;; Assert.
+        (let ((request (agent-repl-test-verbs--request :create)))
+          (should (equal (plist-get request :repository)
+                         (agent-repl-test-verbs--repo-ref "mc-repo" "/tmp/agent-repl-test/MouseCat")))
+          (should (eq (plist-get (plist-get request :form) :arm) :one-shot))
+          (should-not (plist-get (plist-get (plist-get request :form) :value) :context)))))))
+
+(ert-deftest agent-repl-verbs-mousecat-oneshot-refuses-when-the-repository-is-not-on-the-roster ()
+  "A mousecat checkout missing from the roster is refused before the commission is read."
+  (agent-repl-test-verbs--with nil
+    (let ((agent-repl-roster-view (agent-repl-test-verbs--roster nil nil nil))
+          (agent-repl-verbs--mousecat-directory "/tmp/agent-repl-test/MouseCat"))
+      (cl-letf (((symbol-function 'agent-repl--path-canonical) #'directory-file-name)
+                ((symbol-function 'agent-repl-verbs--read-prompt)
+                 (lambda (_p &optional _history-file _unseeded) (error "the commission must not be read"))))
+        ;; Act / Assert.
+        (should-error (agent-repl-create-mousecat-oneshot nil) :type 'user-error)
+        (should-not agent-repl-test-verbs--sent)))))
+
 (ert-deftest agent-repl-verbs-explanation-engine-oneshot-creates-in-the-explanation-engine-repository ()
   "`SPC TAB O\=' sends a one-shot to the explanation-engine checkout, not the current repository."
   (agent-repl-test-verbs--with (agent-repl-test-verbs--created)
@@ -3271,7 +3315,7 @@ The one request it sends tells the current workspace of the unset root."
             ;; Assert.
             (should (string-match-p "MULTI_REPO_ROOT is unset" (cadr err)))
             (should (equal (mapcar #'car agent-repl-test-verbs--sent) '(:report-unconfigured-feature)))
-            (should (string-match-p "SPC TAB O"
+            (should (string-match-p "SPC TAB C-S-o"
                                     (plist-get (plist-get (plist-get (cdr (car agent-repl-test-verbs--sent)) :feature)
                                                           :value)
                                                :refused)))
@@ -3897,45 +3941,42 @@ and the current workspace sits in the other repository."
         (should-not agent-repl-test-verbs--sent)
         (should-not agent-repl-test-verbs--asked-prompts)))))
 
-(ert-deftest agent-repl-verbs-create-workspace-explanation-engine-lands-in-explanation-engine ()
-  "`SPC TAB N\=' sends the explanation-engine checkout and its prompt."
+(ert-deftest agent-repl-verbs-create-workspace-mousecat-lands-in-mousecat ()
+  "`SPC TAB N\=' sends the mousecat checkout and its prompt."
   ;; Arrange.
   (agent-repl-test-verbs--with (agent-repl-test-verbs--created)
-    (agent-repl-test-verbs--with-ee "/tmp/agent-repl-test/work"
+    (agent-repl-test-verbs--with-mousecat
       (cl-letf (((symbol-function 'agent-repl-verbs--read-prompt)
                  (lambda (p &optional _history-file _unseeded)
-                   (should (equal p "Initial prompt (explanation-engine): "))
+                   (should (equal p "Initial prompt (MouseCat): "))
                    "do a thing")))
         ;; Act.
-        (agent-repl-create-workspace-explanation-engine)
+        (agent-repl-create-workspace-mousecat)
         ;; Assert.
         (let ((request (agent-repl-test-verbs--request :create)))
           (should (equal (plist-get request :repository)
-                         (agent-repl-test-verbs--repo-ref
-                          "ee-repo" "/tmp/agent-repl-test/work/explanation-engine")))
+                         (agent-repl-test-verbs--repo-ref "mc-repo" "/tmp/agent-repl-test/MouseCat")))
           (should (equal (plist-get (plist-get (plist-get request :form) :value) :initial-prompt)
                          (agent-repl-verbs--said "do a thing")))
           (should (equal (agent-repl-test-verbs--relationship request) '(:arm :peer)))
           (should-not (plist-get request :model)))))))
 
-(ert-deftest agent-repl-verbs-create-workspace-explanation-engine-refuses-without-multi-repo-root ()
-  "`SPC TAB N\=' refuses, creating nothing, when `MULTI_REPO_ROOT\=' is unset.
-The one request it sends tells the current workspace of the unset root
-\(ReportUnconfiguredFeature), so the Configuration Monitor tells it."
+(ert-deftest agent-repl-verbs-create-workspace-mousecat-refuses-when-the-repository-is-not-on-the-roster ()
+  "`SPC TAB N\=' refuses, creating nothing, when mousecat is not on the roster, and logs a warning."
   ;; Arrange.
-  (agent-repl-test-verbs--with nil
-    (let ((agent-repl-chesscom-features t)
-          (agent-repl-daemon-multi-repo-root nil))
-      ;; Act.
-      (let ((err (should-error (agent-repl-create-workspace-explanation-engine) :type 'user-error)))
-        ;; Assert.
-        (should (string-match-p "MULTI_REPO_ROOT is unset" (cadr err)))
-        (should (equal (mapcar #'car agent-repl-test-verbs--sent) '(:report-unconfigured-feature)))
-        (let ((request (cdr (car agent-repl-test-verbs--sent))))
-          (should (equal (plist-get request :workspace) (agent-repl-verbs--ref "ws-one")))
-          (should (eq (plist-get (plist-get request :feature) :arm) :multi-repo-root))
-          (should (string-match-p "SPC TAB N" (plist-get (plist-get (plist-get request :feature) :value)
-                                                         :refused))))))))
+  (let (logged)
+    (agent-repl-test-verbs--with nil
+      (let ((agent-repl-roster-view (agent-repl-test-verbs--roster nil nil nil))
+            (agent-repl-verbs--mousecat-directory "/tmp/agent-repl-test/MouseCat"))
+        (cl-letf (((symbol-function 'agent-repl--path-canonical) #'directory-file-name)
+                  ((symbol-function 'agent-repl--emit-warn) (agent-repl-test--record-into logged)))
+          ;; Act.
+          (let ((err (should-error (agent-repl-create-workspace-mousecat) :type 'user-error)))
+            ;; Assert.
+            (should (string-match-p "not on the roster; register it with SPC TAB p" (cadr err)))
+            (should-not agent-repl-test-verbs--sent)
+            (should (member "elisp.verbs.mousecat-repository-unregistered main=/tmp/agent-repl-test/MouseCat"
+                            logged))))))))
 
 (ert-deftest agent-repl-verbs-multi-repo-root-unset-with-no-workspace-tells-none ()
   "With no current workspace the unset root is told to no workspace, and logged."
@@ -4068,8 +4109,8 @@ The one request it sends tells the current workspace of the unset root
   "Every standard create command runs `agent-repl-verbs--create-standard\=' under its own name."
   ;; Arrange.
   (dolist (case '((agent-repl-create-workspace agent-repl-verbs--agent-repl-repository nil)
-                  (agent-repl-create-workspace-explanation-engine
-                   agent-repl-verbs--explanation-engine-repository nil)
+                  (agent-repl-create-workspace-mousecat
+                   agent-repl-verbs--mousecat-repository nil)
                   (agent-repl-create-workspace-in-repository agent-repl-verbs--read-repository t)))
     (pcase-let ((`(,command ,repository-fn ,pick-model) case))
       (ert-info ((symbol-name command))
@@ -4098,6 +4139,8 @@ name are fixed."
                   (lambda (&rest _) (agent-repl-test-verbs--repo-ref)))
                  ((symbol-function 'agent-repl-verbs--explanation-engine-repository)
                   (lambda () (agent-repl-test-verbs--repo-ref)))
+                 ((symbol-function 'agent-repl-verbs--mousecat-repository)
+                  (lambda () (agent-repl-test-verbs--repo-ref)))
                  ((symbol-function 'agent-repl-verbs--read-model) (lambda (_repository) nil))
                  ((symbol-function 'agent-repl-verbs--read-prompt)
                   (lambda (_p &optional _history-file _unseeded) "do a thing"))
@@ -4108,7 +4151,7 @@ name are fixed."
 
 (defconst agent-repl-test-verbs--standard-creation-commands
   '(agent-repl-create-workspace
-    agent-repl-create-workspace-explanation-engine
+    agent-repl-create-workspace-mousecat
     agent-repl-create-workspace-in-repository
     agent-repl-fork-workspace
     agent-repl-fork-workspace-static

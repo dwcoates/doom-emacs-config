@@ -55,7 +55,7 @@
                  agent-repl-open-workspace
                  agent-repl-restart-workspace
                  agent-repl-create-workspace
-                 agent-repl-create-workspace-explanation-engine
+                 agent-repl-create-workspace-mousecat
                  agent-repl-create-workspace-in-repository
                  agent-repl-fork-workspace-into-primary
                  agent-repl-fork-workspace-into-primary-static
@@ -154,9 +154,9 @@
   (should (commandp 'agent-repl-create-oneshot-with-model))
   (should (commandp 'agent-repl-create-explanation-engine-oneshot-with-model)))
 
-(ert-deftest agent-repl-test-keybindings-explanation-engine-oneshot-command-is-defined ()
-  "The SPC TAB O one-shot in the explanation-engine repository exists."
-  (should (commandp 'agent-repl-create-explanation-engine-oneshot)))
+(ert-deftest agent-repl-test-keybindings-mousecat-oneshot-command-is-defined ()
+  "The SPC TAB O one-shot in the mousecat repository exists."
+  (should (commandp 'agent-repl-create-mousecat-oneshot)))
 
 (ert-deftest agent-repl-test-keybindings-help-workspace-is-gone ()
   "The SPC o h help workspace died with the /agent-repl-help skill."
@@ -425,10 +425,10 @@ walked for KEY followed by its #\\='COMMAND."
   (should (eq (agent-repl-test-keybindings--leader-prefix-binding "TAB" "C")
               'agent-repl-fork-workspace-static)))
 
-(ert-deftest agent-repl-test-keybindings-spc-tab-upper-o-is-the-explanation-engine-oneshot ()
-  "`SPC TAB O\=' makes a one-shot in the explanation-engine repository."
+(ert-deftest agent-repl-test-keybindings-spc-tab-upper-o-is-the-mousecat-oneshot ()
+  "`SPC TAB O\=' makes a one-shot in the mousecat repository."
   (should (eq (agent-repl-test-keybindings--leader-prefix-binding "TAB" "O")
-              'agent-repl-create-explanation-engine-oneshot)))
+              'agent-repl-create-mousecat-oneshot)))
 
 (ert-deftest agent-repl-test-keybindings-explanation-engine-keys-are-bound-only-while-chesscom-is-on ()
   "The explanation-engine keys sit in one `map!' gated on `agent-repl-chesscom-features'."
@@ -436,14 +436,12 @@ walked for KEY followed by its #\\='COMMAND."
     (dolist (form (agent-repl-test--file-forms agent-repl-test-keybindings--file))
       (when (eq (car-safe form) 'map!)
         (let ((keys (flatten-tree form)))
-          (dolist (cmd '(agent-repl-create-workspace-explanation-engine
-                         agent-repl-create-explanation-engine-oneshot
-                         agent-repl-create-explanation-engine-oneshot-with-model))
+          (dolist (cmd '(agent-repl-create-explanation-engine-oneshot-with-model))
             (when (memq cmd keys)
               (push (cons cmd (equal (seq-take (cdr (member :when form)) 1)
                                      '(agent-repl-chesscom-features)))
                     gated))))))
-    (should (= (length gated) 3))
+    (should (= (length gated) 1))
     (should (seq-every-p #'cdr gated))))
 
 (ert-deftest agent-repl-test-keybindings-spc-tab-ctrl-o-is-the-oneshot-picking-a-model ()
@@ -452,7 +450,7 @@ walked for KEY followed by its #\\='COMMAND."
               'agent-repl-create-oneshot-with-model)))
 
 (ert-deftest agent-repl-test-keybindings-spc-tab-ctrl-shift-o-is-the-explanation-engine-oneshot-picking-a-model ()
-  "`SPC TAB C-S-o\=' is `SPC TAB O\=' asking for the model."
+  "`SPC TAB C-S-o\=' is the explanation-engine one-shot asking for the model."
   (should (eq (agent-repl-test-keybindings--leader-prefix-binding "TAB" "C-S-o")
               'agent-repl-create-explanation-engine-oneshot-with-model)))
 
@@ -530,10 +528,10 @@ walked for KEY followed by its #\\='COMMAND."
   (should (eq (agent-repl-test-keybindings--leader-prefix-binding "TAB" "n")
               'agent-repl-create-workspace)))
 
-(ert-deftest agent-repl-test-keybindings-spc-tab-shift-n-creates-in-explanation-engine ()
-  "`SPC TAB N\=' creates a workspace in explanation-engine from a prompt."
+(ert-deftest agent-repl-test-keybindings-spc-tab-shift-n-creates-in-mousecat ()
+  "`SPC TAB N\=' creates a workspace in mousecat from a prompt."
   (should (eq (agent-repl-test-keybindings--leader-prefix-binding "TAB" "N")
-              'agent-repl-create-workspace-explanation-engine)))
+              'agent-repl-create-workspace-mousecat)))
 
 (ert-deftest agent-repl-test-keybindings-spc-tab-ctrl-n-creates-in-a-picked-repository ()
   "`SPC TAB C-n\=' creates a workspace in a picked repository with a model."

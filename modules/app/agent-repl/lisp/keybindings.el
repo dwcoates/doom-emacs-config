@@ -140,14 +140,18 @@ the module."
 
 ;;;; ---- SPC TAB : workspaces ---------------------------------------------
 
-;; THE EXPLANATION-ENGINE KEYS are the Chess.com features': bound only while
+;; THE MOUSECAT KEYS: `SPC TAB N' and `SPC TAB O' create in the mousecat checkout.
+(map! :leader
+      (:prefix "TAB"
+       :desc "New workspace in mousecat (prompt)" "N" #'agent-repl-create-workspace-mousecat
+       :desc "New one-shot in mousecat" "O" #'agent-repl-create-mousecat-oneshot))
+
+;; THE EXPLANATION-ENGINE KEY is the Chess.com features': bound only while
 ;; they are on (`agent-repl-chesscom-features', daemon.el, loaded first), so
 ;; a machine without them has no key that can only refuse.
 (map! :leader
       :when agent-repl-chesscom-features
       (:prefix "TAB"
-       :desc "New workspace in explanation-engine (prompt)" "N" #'agent-repl-create-workspace-explanation-engine
-       :desc "New one-shot in explanation-engine" "O" #'agent-repl-create-explanation-engine-oneshot
        :desc "New one-shot in explanation-engine (pick model)" "C-S-o" #'agent-repl-create-explanation-engine-oneshot-with-model))
 
 (map! :leader
