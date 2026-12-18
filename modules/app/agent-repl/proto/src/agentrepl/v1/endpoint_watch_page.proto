@@ -66,6 +66,7 @@ import "agentrepl/v1/endpoint_watch_login_terminal.proto";
 import "agentrepl/v1/endpoint_watch_chat.proto";
 import "agentrepl/v1/endpoint_watch_workspace_mentions.proto";
 import "agentrepl/v1/endpoint_watch_sidebar_popups.proto";
+import "agentrepl/v1/endpoint_watch_sidebar_text_scale.proto";
 import "agentrepl/v1/endpoint_watch_sidebar_popup_replies.proto";
 import "workspace/v1/workspace.proto";
 import "agentrepl/v1/editor_instance.proto";
@@ -229,6 +230,8 @@ message PageFrame {
     WatchSidebarPopupsResponse sidebar_popups = 12;
     // The sidebar's replies from the pages' popup copies (WatchSidebarPopupReplies).
     WatchSidebarPopupRepliesResponse sidebar_popup_replies = 13;
+    // A sidebar's text zoom (WatchSidebarTextScale).
+    WatchSidebarTextScaleResponse sidebar_text_scale = 14;
   }
   // Tag 7 is RETIRED: the held section rides the root feed's own frames
   // (WatchFeedResponse.held), not a stream of its own.
@@ -359,6 +362,8 @@ message SubscribePageRequest {
     WatchSidebarPopupsRequest sidebar_popups = 14;
     // The sidebar's replies from the pages' popup copies (WatchSidebarPopupReplies).
     WatchSidebarPopupRepliesRequest sidebar_popup_replies = 15;
+    // A sidebar's text zoom (WatchSidebarTextScale).
+    WatchSidebarTextScaleRequest sidebar_text_scale = 16;
   }
   // Tag 8 is RETIRED: the held section rides the root feed's own
   // subscription (`feed`), not a stream of its own.

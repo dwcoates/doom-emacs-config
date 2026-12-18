@@ -321,6 +321,27 @@ message RosterAppSwitcherOptionLabel {
 // The option is the app shown. Empty: presence is the fact.
 message RosterAppSwitcherOptionShown {}
 
+// ---- The sidebar's text zoom ----
+
+// THE SIDEBAR TEXT SCALE (zoom). A SINGLE daemon-global multiplier applied to
+// the sidebar's text and nothing else, apart from the feed's own
+// (frontend.v1.FeedTextScale). A trackpad pinch over the sidebar sets it
+// (agentrepl.v1.SetSidebarTextScale) once the fingers lift; while they move,
+// the webapp draws the pinch on its own page, clamped to `min_scale` and
+// `max_scale`, the very range the daemon clamps to. The daemon persists it
+// across restarts and pushes it on every sidebar's `sidebar_text_scale` page
+// subscription (agentrepl.v1.WatchSidebarTextScaleResponse). The webapp maps
+// `scale` onto the `--sidebar-text-scale` CSS custom property, which every
+// sidebar font size multiplies into.
+message SidebarTextScale {
+  // The scale multiplier in force (e.g. 1.0 = 100%). Clamped by the daemon.
+  double scale = 1;
+  // The smallest scale the daemon allows.
+  double min_scale = 2;
+  // The largest scale the daemon allows.
+  double max_scale = 3;
+}
+
 // ---- The section heading's menu ----
 
 // THE ONE SECTION HEADING'S MENU (A6, A14, B25 of

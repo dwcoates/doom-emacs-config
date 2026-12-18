@@ -1,0 +1,39 @@
+// endpoint_set_sidebar_text_scale.proto — SetSidebarTextScale: set the
+// sidebar text zoom to an exact scale. SIDEBAR section.
+//
+// The trackpad pinch zooms the SIDEBAR'S TEXT exactly as it zooms the feed's
+// (endpoint_set_feed_text_scale.proto): the webapp follows the fingers itself,
+// drawing every in-between scale on its own page, and when the pinch ends it
+// sends the scale it settled at here. The DAEMON owns the scale: it clamps the
+// requested value to its range (the bounds every frontend.v1.SidebarTextScale
+// push carries, so the webapp clamps the live pinch the same way), PERSISTS it,
+// PUSHES it to every sidebar's `sidebar_text_scale` page subscription
+// (endpoint_watch_sidebar_text_scale.proto), and ACKS it here.
+//
+// The sidebar's scale is its own: the sidebar looks the same in every
+// workspace's page, so it is one daemon-global preference, apart from the
+// feed's. The request carries no WorkspaceRef and the response has no refusal
+// arms. A scale that is not a finite positive number is a Connect
+// InvalidArgument.
+
+syntax = "proto3";
+
+package agentrepl.v1;
+
+option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
+
+message SetSidebarTextScaleRequest {
+  // The scale wanted (e.g. 1.25 = 125%). Required: a finite number above
+  // zero, else InvalidArgument. Outside the daemon's range it is clamped, not
+  // refused.
+  double scale = 1;
+}
+
+// The scale in force after the set (already clamped). The webapp learns the
+// same value on its `sidebar_text_scale` subscription; this response is the
+// caller's own echo.
+message SetSidebarTextScaleResponse {
+  // The sidebar text scale multiplier now in force. Bounded to the daemon's
+  // clamp range.
+  double scale = 1;
+}

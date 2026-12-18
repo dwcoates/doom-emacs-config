@@ -8,11 +8,13 @@ import (
 	"agent-repld/internal/publish"
 )
 
-// A TEXT ZOOM is one daemon-global scale a surface's text multiplies into,
-// the feed's (feed_text_scale.go). It is owned by one textScale: the daemon
-// clamps every change to the surface's range, PERSISTS it so the zoom survives
-// a restart, and PUSHES it, with the range, on the surface's topic, which
-// replays its latest value to a watch that opens later.
+// A TEXT ZOOM is one daemon-global scale a surface's text multiplies into:
+// the feed's (feed_text_scale.go) and the sidebar's (sidebar_text_scale.go).
+// Each is owned the same way, by one textScale: the daemon clamps every change
+// to the surface's range, PERSISTS it so the zoom survives a restart, and
+// PUSHES it, with the range, on the surface's topic, which replays its latest
+// value to a watch that opens later. Both surfaces' trackpad pinches therefore
+// settle, clamp and spread exactly alike.
 
 // textScaleSurface is what one surface's zoom is: its name in the log, its
 // range, how a change is persisted, and how a scale is framed for its watch.

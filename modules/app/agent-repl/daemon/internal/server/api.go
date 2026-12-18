@@ -383,6 +383,10 @@ type Server interface {
 	// the zoom the user last chose. It is the feed-zoom sibling of the drain
 	// controller's Republish.
 	SeedFeedTextScale(scale float64)
+	// SeedSidebarTextScale publishes the persisted sidebar text zoom onto
+	// the topic every sidebar's zoom subscription replays. Prime calls it at
+	// boot, before anything is served.
+	SeedSidebarTextScale(scale float64)
 	// CreateProgress answers the reporter of a create's op (workspace
 	// Deps.CreateProgressFor): a held create a previous daemon recorded is
 	// answered on its op through it.
@@ -618,6 +622,10 @@ type server struct {
 	// EVERY open feed's watch subscribes to its topic, root and expanded
 	// sub-feeds alike, since all of them draw feed text.
 	feedText *textScale[*frontendv1.FeedTextScale]
+	// sidebarText is the single daemon-global sidebar text zoom
+	// (sidebar_text_scale.go), moved by SetSidebarTextScale. Every sidebar's
+	// `sidebar_text_scale` page subscription subscribes to its topic.
+	sidebarText *textScale[*frontendv1.SidebarTextScale]
 }
 
 // hostIdentityDescribeBound is how long a session record may carry no host
@@ -840,9 +848,10 @@ func New(deps Deps) (Server, error) {
 		fanOut:                  newFanOut(),
 		composerUnanswered:      make(map[ids.WorkspaceID][]string),
 		composerEntryTopics:     make(map[ids.WorkspaceID]*publish.Topic[*frontendv1.FeedComposerEntry]),
-		// The zoom starts at the persistence default; Prime seeds the stored
-		// value onto the topic before anything is served.
-		feedText: newTextScale(feedTextScaleSurface(deps.DB), wsm.DefaultFeedTextScale),
+		// Each zoom starts at the persistence default; Prime seeds the stored
+		// value onto its topic before anything is served.
+		feedText:    newTextScale(feedTextScaleSurface(deps.DB), wsm.DefaultFeedTextScale),
+		sidebarText: newTextScale(sidebarTextScaleSurface(deps.DB), wsm.DefaultSidebarTextScale),
 	}
 
 	// THE STANDING ASK moves on the feed's edges, not on any of the host

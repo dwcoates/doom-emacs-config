@@ -324,6 +324,16 @@ func validateSetFeedTextScaleRequest(req *agentreplv1.SetFeedTextScaleRequest) *
 	return nil
 }
 
+// validateSetSidebarTextScaleRequest is SetSidebarTextScaleRequest's base
+// function, SetFeedTextScaleRequest's twin: the scale must be a finite number
+// above zero (an out-of-range one is clamped, not refused).
+func validateSetSidebarTextScaleRequest(req *agentreplv1.SetSidebarTextScaleRequest) *connect.Error {
+	if scale := req.GetScale(); math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
+		return invalid("scale", "a sidebar text scale must be a finite number above zero")
+	}
+	return nil
+}
+
 // validateReportComposerSelectionRequest is ReportComposerSelectionRequest's
 // base function: a selection of a known kind, naming something.
 func validateReportComposerSelectionRequest(req *agentreplv1.ReportComposerSelectionRequest) *connect.Error {

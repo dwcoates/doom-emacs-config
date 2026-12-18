@@ -562,6 +562,9 @@ var migrations = []migration{
 	// IT IS ADDITIVE: one nullable column the previous build never names,
 	// read only while it equals the request's own instant (closerequest.go).
 	{To: 263, Name: "finish_requested_deparent", Kind: MigrationAdditive, DDL: finishDeparentDDL},
+	// IT IS ADDITIVE: a table the previous build never names
+	// (sidebartextscale.go).
+	{To: 264, Name: "sidebar_text_scale", Kind: MigrationAdditive, DDL: sidebarTextScaleDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

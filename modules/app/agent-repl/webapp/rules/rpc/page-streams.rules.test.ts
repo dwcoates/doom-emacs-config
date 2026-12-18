@@ -101,6 +101,9 @@ describe("the page's connection budget", () => {
       // mux's `sidebarPopups` and `sidebarPopupReplies` arms.
       "watchSidebarPopups",
       "watchSidebarPopupReplies",
+      // The sidebar's text zoom: read through the mux's `sidebarTextScale`
+      // arm.
+      "watchSidebarTextScale",
       // The agent CLI's test run and redundancy measurement: finite, but no
       // page has any business opening either, so both stay guarded rather
       // than exempted.

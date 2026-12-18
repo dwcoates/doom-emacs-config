@@ -67,6 +67,9 @@ const (
 	// AgentReplSetFeedTextScaleProcedure is the fully-qualified name of the AgentRepl's
 	// SetFeedTextScale RPC.
 	AgentReplSetFeedTextScaleProcedure = "/agentrepl.v1.AgentRepl/SetFeedTextScale"
+	// AgentReplSetSidebarTextScaleProcedure is the fully-qualified name of the AgentRepl's
+	// SetSidebarTextScale RPC.
+	AgentReplSetSidebarTextScaleProcedure = "/agentrepl.v1.AgentRepl/SetSidebarTextScale"
 	// AgentReplOpenFeedImageProcedure is the fully-qualified name of the AgentRepl's OpenFeedImage RPC.
 	AgentReplOpenFeedImageProcedure = "/agentrepl.v1.AgentRepl/OpenFeedImage"
 	// AgentReplCloseFeedImageProcedure is the fully-qualified name of the AgentRepl's CloseFeedImage
@@ -415,6 +418,9 @@ const (
 	// AgentReplWatchSidebarPopupRepliesProcedure is the fully-qualified name of the AgentRepl's
 	// WatchSidebarPopupReplies RPC.
 	AgentReplWatchSidebarPopupRepliesProcedure = "/agentrepl.v1.AgentRepl/WatchSidebarPopupReplies"
+	// AgentReplWatchSidebarTextScaleProcedure is the fully-qualified name of the AgentRepl's
+	// WatchSidebarTextScale RPC.
+	AgentReplWatchSidebarTextScaleProcedure = "/agentrepl.v1.AgentRepl/WatchSidebarTextScale"
 	// AgentReplAdoptWebWorkspaceProcedure is the fully-qualified name of the AgentRepl's
 	// AdoptWebWorkspace RPC.
 	AgentReplAdoptWebWorkspaceProcedure = "/agentrepl.v1.AgentRepl/AdoptWebWorkspace"
@@ -568,6 +574,7 @@ var (
 	agentReplFoldMergeBubbleMethodDescriptor                    = agentReplServiceDescriptor.Methods().ByName("FoldMergeBubble")
 	agentReplAdjustFeedTextScaleMethodDescriptor                = agentReplServiceDescriptor.Methods().ByName("AdjustFeedTextScale")
 	agentReplSetFeedTextScaleMethodDescriptor                   = agentReplServiceDescriptor.Methods().ByName("SetFeedTextScale")
+	agentReplSetSidebarTextScaleMethodDescriptor                = agentReplServiceDescriptor.Methods().ByName("SetSidebarTextScale")
 	agentReplOpenFeedImageMethodDescriptor                      = agentReplServiceDescriptor.Methods().ByName("OpenFeedImage")
 	agentReplCloseFeedImageMethodDescriptor                     = agentReplServiceDescriptor.Methods().ByName("CloseFeedImage")
 	agentReplRequestCommandSupportMethodDescriptor              = agentReplServiceDescriptor.Methods().ByName("RequestCommandSupport")
@@ -696,6 +703,7 @@ var (
 	agentReplReplyToSidebarPopupMethodDescriptor                = agentReplServiceDescriptor.Methods().ByName("ReplyToSidebarPopup")
 	agentReplWatchSidebarPopupsMethodDescriptor                 = agentReplServiceDescriptor.Methods().ByName("WatchSidebarPopups")
 	agentReplWatchSidebarPopupRepliesMethodDescriptor           = agentReplServiceDescriptor.Methods().ByName("WatchSidebarPopupReplies")
+	agentReplWatchSidebarTextScaleMethodDescriptor              = agentReplServiceDescriptor.Methods().ByName("WatchSidebarTextScale")
 	agentReplAdoptWebWorkspaceMethodDescriptor                  = agentReplServiceDescriptor.Methods().ByName("AdoptWebWorkspace")
 	agentReplWatchPageMethodDescriptor                          = agentReplServiceDescriptor.Methods().ByName("WatchPage")
 	agentReplSubscribePageMethodDescriptor                      = agentReplServiceDescriptor.Methods().ByName("SubscribePage")
@@ -785,6 +793,11 @@ type AgentReplClient interface {
 	// Daemon-global, clamped, persisted, pushed to every open feed's watch as a
 	// FeedTextScale frame. See endpoint_set_feed_text_scale.proto.
 	SetFeedTextScale(context.Context, *connect.Request[v1.SetFeedTextScaleRequest]) (*connect.Response[v1.SetFeedTextScaleResponse], error)
+	// Set the sidebar text zoom to an exact scale, where a trackpad pinch over
+	// the sidebar settled. Daemon-global, clamped, persisted, pushed to every
+	// sidebar's `sidebar_text_scale` page subscription. See
+	// endpoint_set_sidebar_text_scale.proto.
+	SetSidebarTextScale(context.Context, *connect.Request[v1.SetSidebarTextScaleRequest]) (*connect.Response[v1.SetSidebarTextScaleResponse], error)
 	// Open one image large over the workspace's feed, from a click on it in the
 	// Emacs input window or the webapp. Daemon-held per workspace, pushed on the
 	// root feed's watch as a FeedImageOverlay frame. See
@@ -1208,6 +1221,9 @@ type AgentReplClient interface {
 	// The sidebar's stream of the gestures on the pages' popup copies. See
 	// endpoint_watch_sidebar_popup_replies.proto.
 	WatchSidebarPopupReplies(context.Context, *connect.Request[v1.WatchSidebarPopupRepliesRequest]) (*connect.ServerStreamForClient[v1.WatchSidebarPopupRepliesResponse], error)
+	// A sidebar's stream of its text zoom. See
+	// endpoint_watch_sidebar_text_scale.proto.
+	WatchSidebarTextScale(context.Context, *connect.Request[v1.WatchSidebarTextScaleRequest]) (*connect.ServerStreamForClient[v1.WatchSidebarTextScaleResponse], error)
 	// The webview's half of the handover rendezvous, called on the NEW
 	// daemon. See endpoint_adopt_web_workspace.proto.
 	AdoptWebWorkspace(context.Context, *connect.Request[v1.AdoptWebWorkspaceRequest]) (*connect.Response[v1.AdoptWebWorkspaceResponse], error)
@@ -1438,6 +1454,12 @@ func NewAgentReplClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			httpClient,
 			baseURL+AgentReplSetFeedTextScaleProcedure,
 			connect.WithSchema(agentReplSetFeedTextScaleMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
+		setSidebarTextScale: connect.NewClient[v1.SetSidebarTextScaleRequest, v1.SetSidebarTextScaleResponse](
+			httpClient,
+			baseURL+AgentReplSetSidebarTextScaleProcedure,
+			connect.WithSchema(agentReplSetSidebarTextScaleMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
 		openFeedImage: connect.NewClient[v1.OpenFeedImageRequest, v1.OpenFeedImageResponse](
@@ -2224,6 +2246,12 @@ func NewAgentReplClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(agentReplWatchSidebarPopupRepliesMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
+		watchSidebarTextScale: connect.NewClient[v1.WatchSidebarTextScaleRequest, v1.WatchSidebarTextScaleResponse](
+			httpClient,
+			baseURL+AgentReplWatchSidebarTextScaleProcedure,
+			connect.WithSchema(agentReplWatchSidebarTextScaleMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
 		adoptWebWorkspace: connect.NewClient[v1.AdoptWebWorkspaceRequest, v1.AdoptWebWorkspaceResponse](
 			httpClient,
 			baseURL+AgentReplAdoptWebWorkspaceProcedure,
@@ -2546,6 +2574,7 @@ type agentReplClient struct {
 	foldMergeBubble                    *connect.Client[v1.FoldMergeBubbleRequest, v1.FoldMergeBubbleResponse]
 	adjustFeedTextScale                *connect.Client[v1.AdjustFeedTextScaleRequest, v1.AdjustFeedTextScaleResponse]
 	setFeedTextScale                   *connect.Client[v1.SetFeedTextScaleRequest, v1.SetFeedTextScaleResponse]
+	setSidebarTextScale                *connect.Client[v1.SetSidebarTextScaleRequest, v1.SetSidebarTextScaleResponse]
 	openFeedImage                      *connect.Client[v1.OpenFeedImageRequest, v1.OpenFeedImageResponse]
 	closeFeedImage                     *connect.Client[v1.CloseFeedImageRequest, v1.CloseFeedImageResponse]
 	requestCommandSupport              *connect.Client[v1.RequestCommandSupportRequest, v1.RequestCommandSupportResponse]
@@ -2674,6 +2703,7 @@ type agentReplClient struct {
 	replyToSidebarPopup                *connect.Client[v1.ReplyToSidebarPopupRequest, v1.ReplyToSidebarPopupResponse]
 	watchSidebarPopups                 *connect.Client[v1.WatchSidebarPopupsRequest, v1.WatchSidebarPopupsResponse]
 	watchSidebarPopupReplies           *connect.Client[v1.WatchSidebarPopupRepliesRequest, v1.WatchSidebarPopupRepliesResponse]
+	watchSidebarTextScale              *connect.Client[v1.WatchSidebarTextScaleRequest, v1.WatchSidebarTextScaleResponse]
 	adoptWebWorkspace                  *connect.Client[v1.AdoptWebWorkspaceRequest, v1.AdoptWebWorkspaceResponse]
 	watchPage                          *connect.Client[v1.WatchPageRequest, v1.WatchPageResponse]
 	subscribePage                      *connect.Client[v1.SubscribePageRequest, v1.SubscribePageResponse]
@@ -2768,6 +2798,11 @@ func (c *agentReplClient) AdjustFeedTextScale(ctx context.Context, req *connect.
 // SetFeedTextScale calls agentrepl.v1.AgentRepl.SetFeedTextScale.
 func (c *agentReplClient) SetFeedTextScale(ctx context.Context, req *connect.Request[v1.SetFeedTextScaleRequest]) (*connect.Response[v1.SetFeedTextScaleResponse], error) {
 	return c.setFeedTextScale.CallUnary(ctx, req)
+}
+
+// SetSidebarTextScale calls agentrepl.v1.AgentRepl.SetSidebarTextScale.
+func (c *agentReplClient) SetSidebarTextScale(ctx context.Context, req *connect.Request[v1.SetSidebarTextScaleRequest]) (*connect.Response[v1.SetSidebarTextScaleResponse], error) {
+	return c.setSidebarTextScale.CallUnary(ctx, req)
 }
 
 // OpenFeedImage calls agentrepl.v1.AgentRepl.OpenFeedImage.
@@ -3410,6 +3445,11 @@ func (c *agentReplClient) WatchSidebarPopupReplies(ctx context.Context, req *con
 	return c.watchSidebarPopupReplies.CallServerStream(ctx, req)
 }
 
+// WatchSidebarTextScale calls agentrepl.v1.AgentRepl.WatchSidebarTextScale.
+func (c *agentReplClient) WatchSidebarTextScale(ctx context.Context, req *connect.Request[v1.WatchSidebarTextScaleRequest]) (*connect.ServerStreamForClient[v1.WatchSidebarTextScaleResponse], error) {
+	return c.watchSidebarTextScale.CallServerStream(ctx, req)
+}
+
 // AdoptWebWorkspace calls agentrepl.v1.AgentRepl.AdoptWebWorkspace.
 func (c *agentReplClient) AdoptWebWorkspace(ctx context.Context, req *connect.Request[v1.AdoptWebWorkspaceRequest]) (*connect.Response[v1.AdoptWebWorkspaceResponse], error) {
 	return c.adoptWebWorkspace.CallUnary(ctx, req)
@@ -3694,6 +3734,11 @@ type AgentReplHandler interface {
 	// Daemon-global, clamped, persisted, pushed to every open feed's watch as a
 	// FeedTextScale frame. See endpoint_set_feed_text_scale.proto.
 	SetFeedTextScale(context.Context, *connect.Request[v1.SetFeedTextScaleRequest]) (*connect.Response[v1.SetFeedTextScaleResponse], error)
+	// Set the sidebar text zoom to an exact scale, where a trackpad pinch over
+	// the sidebar settled. Daemon-global, clamped, persisted, pushed to every
+	// sidebar's `sidebar_text_scale` page subscription. See
+	// endpoint_set_sidebar_text_scale.proto.
+	SetSidebarTextScale(context.Context, *connect.Request[v1.SetSidebarTextScaleRequest]) (*connect.Response[v1.SetSidebarTextScaleResponse], error)
 	// Open one image large over the workspace's feed, from a click on it in the
 	// Emacs input window or the webapp. Daemon-held per workspace, pushed on the
 	// root feed's watch as a FeedImageOverlay frame. See
@@ -4117,6 +4162,9 @@ type AgentReplHandler interface {
 	// The sidebar's stream of the gestures on the pages' popup copies. See
 	// endpoint_watch_sidebar_popup_replies.proto.
 	WatchSidebarPopupReplies(context.Context, *connect.Request[v1.WatchSidebarPopupRepliesRequest], *connect.ServerStream[v1.WatchSidebarPopupRepliesResponse]) error
+	// A sidebar's stream of its text zoom. See
+	// endpoint_watch_sidebar_text_scale.proto.
+	WatchSidebarTextScale(context.Context, *connect.Request[v1.WatchSidebarTextScaleRequest], *connect.ServerStream[v1.WatchSidebarTextScaleResponse]) error
 	// The webview's half of the handover rendezvous, called on the NEW
 	// daemon. See endpoint_adopt_web_workspace.proto.
 	AdoptWebWorkspace(context.Context, *connect.Request[v1.AdoptWebWorkspaceRequest]) (*connect.Response[v1.AdoptWebWorkspaceResponse], error)
@@ -4343,6 +4391,12 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 		AgentReplSetFeedTextScaleProcedure,
 		svc.SetFeedTextScale,
 		connect.WithSchema(agentReplSetFeedTextScaleMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentReplSetSidebarTextScaleHandler := connect.NewUnaryHandler(
+		AgentReplSetSidebarTextScaleProcedure,
+		svc.SetSidebarTextScale,
+		connect.WithSchema(agentReplSetSidebarTextScaleMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
 	agentReplOpenFeedImageHandler := connect.NewUnaryHandler(
@@ -5129,6 +5183,12 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(agentReplWatchSidebarPopupRepliesMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentReplWatchSidebarTextScaleHandler := connect.NewServerStreamHandler(
+		AgentReplWatchSidebarTextScaleProcedure,
+		svc.WatchSidebarTextScale,
+		connect.WithSchema(agentReplWatchSidebarTextScaleMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
 	agentReplAdoptWebWorkspaceHandler := connect.NewUnaryHandler(
 		AgentReplAdoptWebWorkspaceProcedure,
 		svc.AdoptWebWorkspace,
@@ -5457,6 +5517,8 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 			agentReplAdjustFeedTextScaleHandler.ServeHTTP(w, r)
 		case AgentReplSetFeedTextScaleProcedure:
 			agentReplSetFeedTextScaleHandler.ServeHTTP(w, r)
+		case AgentReplSetSidebarTextScaleProcedure:
+			agentReplSetSidebarTextScaleHandler.ServeHTTP(w, r)
 		case AgentReplOpenFeedImageProcedure:
 			agentReplOpenFeedImageHandler.ServeHTTP(w, r)
 		case AgentReplCloseFeedImageProcedure:
@@ -5713,6 +5775,8 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 			agentReplWatchSidebarPopupsHandler.ServeHTTP(w, r)
 		case AgentReplWatchSidebarPopupRepliesProcedure:
 			agentReplWatchSidebarPopupRepliesHandler.ServeHTTP(w, r)
+		case AgentReplWatchSidebarTextScaleProcedure:
+			agentReplWatchSidebarTextScaleHandler.ServeHTTP(w, r)
 		case AgentReplAdoptWebWorkspaceProcedure:
 			agentReplAdoptWebWorkspaceHandler.ServeHTTP(w, r)
 		case AgentReplWatchPageProcedure:
@@ -5854,6 +5918,10 @@ func (UnimplementedAgentReplHandler) AdjustFeedTextScale(context.Context, *conne
 
 func (UnimplementedAgentReplHandler) SetFeedTextScale(context.Context, *connect.Request[v1.SetFeedTextScaleRequest]) (*connect.Response[v1.SetFeedTextScaleResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.SetFeedTextScale is not implemented"))
+}
+
+func (UnimplementedAgentReplHandler) SetSidebarTextScale(context.Context, *connect.Request[v1.SetSidebarTextScaleRequest]) (*connect.Response[v1.SetSidebarTextScaleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.SetSidebarTextScale is not implemented"))
 }
 
 func (UnimplementedAgentReplHandler) OpenFeedImage(context.Context, *connect.Request[v1.OpenFeedImageRequest]) (*connect.Response[v1.OpenFeedImageResponse], error) {
@@ -6366,6 +6434,10 @@ func (UnimplementedAgentReplHandler) WatchSidebarPopups(context.Context, *connec
 
 func (UnimplementedAgentReplHandler) WatchSidebarPopupReplies(context.Context, *connect.Request[v1.WatchSidebarPopupRepliesRequest], *connect.ServerStream[v1.WatchSidebarPopupRepliesResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.WatchSidebarPopupReplies is not implemented"))
+}
+
+func (UnimplementedAgentReplHandler) WatchSidebarTextScale(context.Context, *connect.Request[v1.WatchSidebarTextScaleRequest], *connect.ServerStream[v1.WatchSidebarTextScaleResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.WatchSidebarTextScale is not implemented"))
 }
 
 func (UnimplementedAgentReplHandler) AdoptWebWorkspace(context.Context, *connect.Request[v1.AdoptWebWorkspaceRequest]) (*connect.Response[v1.AdoptWebWorkspaceResponse], error) {

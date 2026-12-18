@@ -142,3 +142,24 @@ func TestTextScaleSeedPublishesTheStoredScale(t *testing.T) {
 		t.Fatalf("records = %+v, want a seed record", log.Records())
 	}
 }
+
+// TestEveryTextZoomIsOneTextScale pins that the feed's and the sidebar's zooms
+// are both the shared textScale over the same range, so a pinch over either
+// surface clamps, persists and spreads alike; a surface that hand-rolled its
+// own zoom would not compile here.
+func TestEveryTextZoomIsOneTextScale(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	srv := h.Server.(*server)
+
+	// Act.
+	feed, sidebar := srv.feedText.surface, srv.sidebarText.surface
+
+	// Assert.
+	if feed.min != sidebar.min || feed.max != sidebar.max {
+		t.Fatalf("feed range [%v, %v], sidebar range [%v, %v], want one range", feed.min, feed.max, sidebar.min, sidebar.max)
+	}
+	if feed.name != "feed" || sidebar.name != "sidebar" {
+		t.Fatalf("surfaces named %q and %q, want feed and sidebar", feed.name, sidebar.name)
+	}
+}

@@ -90,6 +90,7 @@ type serverPushTarget interface {
 	DrainScheduled(push *agentreplv1.DaemonDrainScheduled)
 	DrainCancelled(push *agentreplv1.DaemonDrainCancelled)
 	SeedFeedTextScale(scale float64)
+	SeedSidebarTextScale(scale float64)
 }
 
 // bound answers the target, false while the server does not exist yet.
@@ -166,6 +167,12 @@ func (f *serverForwarder) DrainCancelled(push *agentreplv1.DaemonDrainCancelled)
 func (f *serverForwarder) SeedFeedTextScale(scale float64) {
 	if target, ok := f.bound(); ok {
 		target.SeedFeedTextScale(scale)
+	}
+}
+
+func (f *serverForwarder) SeedSidebarTextScale(scale float64) {
+	if target, ok := f.bound(); ok {
+		target.SeedSidebarTextScale(scale)
 	}
 }
 

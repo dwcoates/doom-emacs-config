@@ -201,6 +201,10 @@ type fakeDB struct {
 	feedScalePut    []float64
 	feedScalePutErr error
 	feedScaleRead   float64
+	// sidebarScalePut records every persisted sidebar text zoom;
+	// sidebarScalePutErr fails the write.
+	sidebarScalePut    []float64
+	sidebarScalePutErr error
 	// sessions are the durable session records, by workspace.
 	sessions map[ids.WorkspaceID]wsm.Session
 	// sessionErr fails every session read.
@@ -473,6 +477,16 @@ func (f *fakeDB) PutFeedTextScale(_ context.Context, scale float64) error {
 		return f.feedScalePutErr
 	}
 	f.feedScalePut = append(f.feedScalePut, scale)
+	return nil
+}
+
+// PutSidebarTextScale records each persisted sidebar text zoom, or fails
+// when sidebarScalePutErr is set (the persistence-failure path).
+func (f *fakeDB) PutSidebarTextScale(_ context.Context, scale float64) error {
+	if f.sidebarScalePutErr != nil {
+		return f.sidebarScalePutErr
+	}
+	f.sidebarScalePut = append(f.sidebarScalePut, scale)
 	return nil
 }
 

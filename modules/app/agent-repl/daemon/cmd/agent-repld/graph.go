@@ -2402,6 +2402,13 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 				return err
 			}
 			pushes.SeedFeedTextScale(scale)
+			// THE SIDEBAR TEXT ZOOM COMES BACK the same way, onto the topic
+			// every sidebar's zoom subscription replays.
+			sidebarScale, err := p.DB.SidebarTextScale(ctx)
+			if err != nil {
+				return err
+			}
+			pushes.SeedSidebarTextScale(sidebarScale)
 			// THE PERSISTENT-WIFI STANDING IS STATED BEFORE ANYTHING IS SERVED,
 			// as unreachable until the service first answers, so no topbar chip
 			// or Emacs stream is drawn from a standing nobody read, and the

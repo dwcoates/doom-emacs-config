@@ -1373,6 +1373,11 @@ type DB interface {
 	// FeedTextScale loads the persisted feed text zoom, or DefaultFeedTextScale
 	// when none is set.
 	FeedTextScale(ctx context.Context) (float64, error)
+	// PutSidebarTextScale persists the single daemon-global sidebar text zoom.
+	PutSidebarTextScale(ctx context.Context, scale float64) error
+	// SidebarTextScale loads the persisted sidebar text zoom, or
+	// DefaultSidebarTextScale when none is set.
+	SidebarTextScale(ctx context.Context) (float64, error)
 
 	// LidDimLevel answers the pre-close brightness an earlier build kept when
 	// it dimmed the display for a closed lid, false when no such dim is in
