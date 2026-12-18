@@ -4,8 +4,8 @@
  *
  * The feed text zoom is the daemon's (feed-text-scale.ts): `C-+`/`C--` in
  * Emacs nudge it a step at a time. A pinch over the feed zooms the same scale,
- * continuously: the page draws every scale the fingers pass through on its own
- * (`FeedTextScale.beginLive`, at once and without the glide), and when the
+ * continuously: the page draws the scale the fingers reach on its own
+ * (`FeedTextScale.beginLive`, once a frame and without the glide), and when the
  * pinch ends it sets the scale it settled at (agentrepl.v1.SetFeedTextScale),
  * which the daemon clamps, persists and pushes to every other page.
  *

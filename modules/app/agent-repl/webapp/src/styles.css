@@ -3019,7 +3019,7 @@ html[data-page-unshown] {
   transition: none;
 }
 /* A TRACKPAD PINCH DRAWS THE ZOOM LIVE (feed/pinch-zoom.ts): while the
-   fingers move, the page sets every scale they pass through itself, so the
+   fingers move, the page sets the scale they reach itself, once a frame, so the
    glide would only trail them; the pinch's scale takes at once. */
 html[data-feed-text-live] {
   transition: none;

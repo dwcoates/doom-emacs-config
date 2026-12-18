@@ -2,7 +2,8 @@
 // src/frame.ts.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { nextFrame } from "../src/frame.js";
+import { nextFrame, oncePerFrame } from "../src/frame.js";
+import { frameQueue } from "./frame-queue.js";
 
 /** Stub the page's frame scheduler; answers the callbacks it was handed. */
 function stubFrames(): FrameRequestCallback[] {
@@ -61,5 +62,63 @@ describe("nextFrame", () => {
 
     // Assert
     expect(handed).toEqual([]);
+  });
+});
+
+describe("oncePerFrame", () => {
+  it("runs nothing before the frame", () => {
+    // Arrange
+    const frames = frameQueue();
+    const fn = vi.fn();
+    const ask = oncePerFrame(frames.frame, fn);
+    // Act
+    ask();
+    // Assert
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it("runs once at the next frame however many times it was asked", () => {
+    // Arrange
+    const frames = frameQueue();
+    const fn = vi.fn();
+    const ask = oncePerFrame(frames.frame, fn);
+    // Act
+    ask();
+    ask();
+    ask();
+    frames.run();
+    // Assert
+    expect([frames.asked(), fn.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  it("runs again at a later frame when asked after the last one ran", () => {
+    // Arrange
+    const frames = frameQueue();
+    const fn = vi.fn();
+    const ask = oncePerFrame(frames.frame, fn);
+    ask();
+    frames.run();
+    // Act
+    ask();
+    frames.run();
+    // Assert
+    expect(fn.mock.calls.length).toBe(2);
+  });
+
+  it("puts an ask made while it runs on the next frame", () => {
+    // Arrange
+    const frames = frameQueue();
+    let runs = 0;
+    const ask = oncePerFrame(frames.frame, () => {
+      runs += 1;
+      if (runs === 1) ask();
+    });
+    ask();
+    // Act
+    frames.run();
+    const afterFirst = runs;
+    frames.run();
+    // Assert
+    expect([afterFirst, runs]).toEqual([1, 2]);
   });
 });

@@ -15,3 +15,21 @@
 export function nextFrame(fn: () => void): void {
   requestAnimationFrame(() => fn());
 }
+
+/**
+ * THE ONE WAY A MODULE COALESCES A BURST INTO ONE FRAME: answers an ask that
+ * runs FN at the next FRAME, once, however many times it is asked before that
+ * frame starts. An ask made while FN runs is the next frame's, so FN always
+ * reads the newest state at the frame it runs in.
+ */
+export function oncePerFrame(frame: (fn: () => void) => void, fn: () => void): () => void {
+  let asked = false;
+  return () => {
+    if (asked) return;
+    asked = true;
+    frame(() => {
+      asked = false;
+      fn();
+    });
+  };
+}

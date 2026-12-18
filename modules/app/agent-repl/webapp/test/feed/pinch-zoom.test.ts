@@ -26,8 +26,12 @@ import { captureLogRecords, forwardedRecord } from "../log-capture.js";
 import { recordingFailures } from "../failure-sink.js";
 import { scriptedAppContext } from "../rpc/app-context.js";
 
-/** The scale the page draws now. */
+/** The frames the page's live scale is written at, apart from the wheel's quiet count. */
+let paint = frameQueue();
+
+/** The scale the page draws once the frame the pinch asked for has run. */
 function drawn(): string {
+  paint.drain();
   return document.documentElement.style.getPropertyValue(FEED_TEXT_SCALE_PROPERTY);
 }
 
@@ -36,10 +40,12 @@ function arrange(took = true) {
   const box = document.createElement("div");
   Object.defineProperty(box, "clientHeight", { value: 600, configurable: true });
   document.body.append(box);
+  paint = frameQueue();
   const scale = createFeedTextScale({
     doc: document,
     presence: { embedded: false, shown: () => true, onChange: () => () => undefined },
     now: () => 0,
+    frame: paint.frame,
   });
   scale.apply(1);
   scale.setRange({ min: 0.5, max: 3 });
@@ -269,10 +275,12 @@ describe("installPinchZoom: what a pinch cannot do", () => {
     // Arrange
     const box = document.createElement("div");
     document.body.append(box);
+    paint = frameQueue();
     const scale = createFeedTextScale({
       doc: document,
       presence: { embedded: false, shown: () => true, onChange: () => () => undefined },
-        now: () => 0,
+      now: () => 0,
+      frame: paint.frame,
     });
     scale.apply(1);
     const set = vi.fn(async () => true);

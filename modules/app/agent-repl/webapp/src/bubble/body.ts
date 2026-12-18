@@ -36,6 +36,7 @@ import { entryTreeHtml } from "../feed/entry-tree.js";
 import { RESPONSE_RUN_CLASS } from "../feed/response-run.js";
 import { applyTextReveal, clearTextReveal, fullTextOf, type RevealWindow } from "./text-reveal.js";
 import { FEED_TEXT_SCALE_PROPERTY, feedTextScaleToMeasure, onFeedTextScaleApplied } from "../feed/feed-text-scale.js";
+import { oncePerFrame } from "../frame.js";
 
 const log = createLogger("webapp.bubble.body");
 
@@ -833,18 +834,12 @@ export function observeContainingBlock(body: HTMLElement, rewrap: (containing: H
     unmeasurable("the page has no ResizeObserver to follow the column's width", {});
   }
   const containing = containingBlockOf(requireBubble(body));
-  let scheduled = false;
-  const recompute = (): void => {
-    scheduled = false;
-    rewrap(containing);
-  };
-  const observer = new Observer(() => {
-    if (scheduled) return;
-    scheduled = true;
+  const atFrame = (fn: () => void): void => {
     const raf = view.requestAnimationFrame?.bind(view);
-    if (raf !== undefined) raf(recompute);
-    else recompute();
-  });
+    if (raf !== undefined) raf(() => fn());
+    else fn();
+  };
+  const observer = new Observer(oncePerFrame(atFrame, () => rewrap(containing)));
   observer.observe(containing);
   return observer;
 }

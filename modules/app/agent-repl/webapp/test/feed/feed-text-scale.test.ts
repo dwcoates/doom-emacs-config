@@ -13,6 +13,7 @@ import {
 } from "../../src/feed/feed-text-scale.js";
 import { captureLogRecords, forwardedRecord } from "../log-capture.js";
 import type { PresenceCause } from "../../src/presence.js";
+import { frameQueue, type FrameQueue } from "../frame-queue.js";
 
 /** The current value of the feed-text-scale custom property. */
 function currentScale(): string {
@@ -80,7 +81,7 @@ describe("createFeedTextScale", () => {
   /** A scale over the given presence, with a clock that moves 7ms a read. */
   function scaleOver(presence: ReturnType<typeof fakePresence>) {
     let clock = 0;
-    return createFeedTextScale({ doc: document, presence, now: () => (clock += 7) });
+    return createFeedTextScale({ doc: document, presence, now: () => (clock += 7), frame: frameQueue().frame });
   }
 
   it("lands a scale at once on a page the host shows", () => {
@@ -210,7 +211,7 @@ describe("the feed text zoom's glide ending", () => {
 
   it("tells a listener again when the zoom's glide ends", () => {
     // Arrange
-    const scale = createFeedTextScale({ doc: document, presence: fakePresence(true, true), now: () => 0 });
+    const scale = createFeedTextScale({ doc: document, presence: fakePresence(true, true), now: () => 0, frame: frameQueue().frame });
     let told = 0;
     scale.onApplied(() => told++);
     // Act
@@ -221,7 +222,7 @@ describe("the feed text zoom's glide ending", () => {
 
   it("tells nothing when another property's transition ends", () => {
     // Arrange
-    const scale = createFeedTextScale({ doc: document, presence: fakePresence(true, true), now: () => 0 });
+    const scale = createFeedTextScale({ doc: document, presence: fakePresence(true, true), now: () => 0, frame: frameQueue().frame });
     let told = 0;
     scale.onApplied(() => told++);
     // Act
@@ -267,8 +268,9 @@ describe("feedTextScaleToMeasure", () => {
 });
 
 // A TRACKPAD PINCH DRAWS THE SCALE LIVE (feed/pinch-zoom.ts): the page draws
-// every scale the fingers pass through, clamped to the daemon's range, without
-// the glide, and keeps a push that lands mid-pinch rather than drawing it.
+// the scale the fingers reach once a frame, clamped to the daemon's range,
+// without the glide, keeps a push that lands mid-pinch rather than drawing it,
+// and tells whatever drew to the scale once, when the pinch ends.
 describe("createFeedTextScale's live hold", () => {
   afterEach(() => {
     document.documentElement.style.removeProperty(FEED_TEXT_SCALE_PROPERTY);
@@ -277,9 +279,13 @@ describe("createFeedTextScale's live hold", () => {
 
   const RANGE = { min: 0.5, max: 3 };
 
+  /** The frames the live scale is written at, run by hand. */
+  let frames: FrameQueue;
+
   /** A shown page's scale at 1.2, with the daemon's range when RANGED. */
   function shownScale(ranged = true) {
-    const scale = createFeedTextScale({ doc: document, presence: fakePresence(true, true), now: () => 0 });
+    frames = frameQueue();
+    const scale = createFeedTextScale({ doc: document, presence: fakePresence(true, true), now: () => 0, frame: frames.frame });
     scale.apply(1.2);
     if (ranged) scale.setRange(RANGE);
     return scale;
@@ -324,16 +330,54 @@ describe("createFeedTextScale's live hold", () => {
     expect(second).toBeNull();
   });
 
-  it("draws a live scale at once and tells the listeners", () => {
+  it("draws a live scale at the next frame, not before", () => {
+    // Arrange
+    const hold = shownScale().beginLive()!;
+    // Act
+    const answered = hold.draw(1.5);
+    const before = currentScale();
+    frames.run();
+    // Assert
+    expect([answered, hold.current(), before, currentScale()]).toEqual([1.5, 1.5, "1.2", "1.5"]);
+  });
+
+  it("writes only the latest of a frame's live scales, in one frame", () => {
+    // Arrange
+    const hold = shownScale().beginLive()!;
+    // Act
+    hold.draw(1.3);
+    hold.draw(1.4);
+    hold.draw(1.5);
+    frames.run();
+    // Assert
+    expect([frames.asked(), currentScale()]).toEqual([1, "1.5"]);
+  });
+
+  it("asks for another frame once a frame has written", () => {
+    // Arrange
+    const hold = shownScale().beginLive()!;
+    hold.draw(1.3);
+    frames.run();
+    // Act
+    hold.draw(1.4);
+    frames.run();
+    // Assert
+    expect([frames.asked(), currentScale()]).toEqual([2, "1.4"]);
+  });
+
+  it("tells the listeners nothing while the fingers move", () => {
     // Arrange
     const scale = shownScale();
     const told = vi.fn();
     scale.onApplied(told);
     const hold = scale.beginLive()!;
     // Act
-    const drawn = hold.draw(1.5);
+    hold.draw(1.5);
+    frames.run();
+    hold.draw(1.7);
+    frames.run();
     // Assert
-    expect([drawn, currentScale(), told.mock.calls.length]).toEqual([1.5, "1.5", 1]);
+    expect(told).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -344,22 +388,10 @@ describe("createFeedTextScale's live hold", () => {
     // Arrange
     const hold = shownScale().beginLive()!;
     // Act
-    const drawn = hold.draw(ask);
+    const answered = hold.draw(ask);
+    frames.run();
     // Assert
-    expect([drawn, currentScale()]).toEqual([want, String(want)]);
-  });
-
-  it("tells nobody for a live scale it already draws", () => {
-    // Arrange
-    const scale = shownScale();
-    const hold = scale.beginLive()!;
-    hold.draw(1.5);
-    const told = vi.fn();
-    scale.onApplied(told);
-    // Act
-    hold.draw(1.5);
-    // Assert
-    expect(told).not.toHaveBeenCalled();
+    expect([answered, currentScale()]).toEqual([want, String(want)]);
   });
 
   it("keeps a scale pushed mid-pinch rather than drawing it", () => {
@@ -367,13 +399,14 @@ describe("createFeedTextScale's live hold", () => {
     const scale = shownScale();
     const hold = scale.beginLive()!;
     hold.draw(1.5);
+    frames.run();
     // Act
     scale.apply(2);
     // Assert
     expect(currentScale()).toBe("1.5");
   });
 
-  it("ends at the scale it settled at, keeping it drawn and the glide back on", () => {
+  it("ends at the scale it settled at, drawn at once with the glide back on", () => {
     // Arrange
     const scale = shownScale();
     const hold = scale.beginLive()!;
@@ -382,6 +415,47 @@ describe("createFeedTextScale's live hold", () => {
     const settled = hold.end();
     // Assert
     expect([settled, currentScale(), document.documentElement.hasAttribute(FEED_TEXT_LIVE_ATTRIBUTE)]).toEqual([1.7, "1.7", false]);
+  });
+
+  it("tells the listeners once when the pinch ends, at the settled scale", () => {
+    // Arrange
+    const scale = shownScale();
+    const seen: string[] = [];
+    scale.onApplied(() => seen.push(currentScale()));
+    const hold = scale.beginLive()!;
+    hold.draw(1.5);
+    frames.run();
+    hold.draw(1.7);
+    // Act
+    hold.end();
+    // Assert
+    expect(seen).toEqual(["1.7"]);
+  });
+
+  it("tells nobody when the pinch ends where it began", () => {
+    // Arrange
+    const scale = shownScale();
+    const told = vi.fn();
+    scale.onApplied(told);
+    const hold = scale.beginLive()!;
+    hold.draw(1.5);
+    frames.run();
+    hold.draw(1.2);
+    // Act
+    hold.end();
+    // Assert
+    expect([told.mock.calls.length, currentScale()]).toEqual([0, "1.2"]);
+  });
+
+  it("writes nothing at a frame that comes after the pinch was reverted", () => {
+    // Arrange
+    const hold = shownScale().beginLive()!;
+    hold.draw(1.7);
+    hold.revert();
+    // Act
+    frames.run();
+    // Assert
+    expect(currentScale()).toBe("1.2");
   });
 
   it("lets a new pinch hold once the last has ended", () => {
@@ -412,10 +486,26 @@ describe("createFeedTextScale's live hold", () => {
     const scale = shownScale();
     const hold = scale.beginLive()!;
     hold.draw(1.7);
+    frames.run();
     // Act
     hold.revert();
     // Assert
     expect([currentScale(), document.documentElement.hasAttribute(FEED_TEXT_LIVE_ATTRIBUTE)]).toEqual(["1.2", false]);
+  });
+
+  it("tells the listeners on a revert to a pushed scale the page already draws", () => {
+    // Arrange
+    const scale = shownScale();
+    const hold = scale.beginLive()!;
+    scale.apply(1.5);
+    hold.draw(1.5);
+    frames.run();
+    const told = vi.fn();
+    scale.onApplied(told);
+    // Act
+    hold.revert();
+    // Assert
+    expect([told.mock.calls.length, currentScale()]).toEqual([1, "1.5"]);
   });
 
   it("refuses a draw after the hold ended, recording it at error", async () => {
