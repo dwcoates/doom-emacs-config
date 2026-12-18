@@ -2423,7 +2423,6 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
    docked footer; its children lay out in ordinary block flow. */
 #feed-scroll {
   position: relative;
-  background: red;
   flex: 1;
   overflow-y: auto;
   min-height: 0;
