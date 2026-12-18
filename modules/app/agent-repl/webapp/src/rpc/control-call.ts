@@ -25,7 +25,7 @@ import type { AgentReplClient } from "./client.js";
 import type { AppContext } from "./context.js";
 import { callFailure, refusalOf, type Cause, type SentenceTable } from "./refuse.js";
 import { requireCase, unreachableArm } from "./strict.js";
-import { callUnary, isPlannedRefusal } from "./unary.js";
+import { callUnary, isPlannedRefusal, type UnaryContext } from "./unary.js";
 
 const log = createLogger("webapp.rpc.control-call");
 
@@ -94,7 +94,7 @@ export async function controlCall<Res extends Message, Success>(
  * transport failure travels up as thrown.
  */
 export async function reportedUnary<Res extends Message>(
-  ctx: AppContext,
+  ctx: UnaryContext,
   what: string,
   rpc: string,
   send: (client: AgentReplClient) => Promise<Res>,

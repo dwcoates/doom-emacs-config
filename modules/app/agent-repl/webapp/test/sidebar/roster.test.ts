@@ -250,7 +250,7 @@ describe("the sections", () => {
       cascadedValue(rail.querySelector(".open-section > .repo-head") as HTMLElement, "font-size"),
     ]);
     // Assert
-    expect(sizes).toEqual(["0.7rem", "0.75rem"]);
+    expect(sizes).toEqual(["calc(0.7rem * var(--sidebar-text-scale))", "calc(0.75rem * var(--sidebar-text-scale))"]);
   });
 
   it("marks a repository section so its header takes its fold's grey", () => {
@@ -1421,7 +1421,7 @@ describe("the Open header and the Recently Merged section's layout", () => {
 
   // A GROUP IS HEADED BY THE ORDINARY REPOSITORY HEADER (A17).
   it.each([
-    { property: "font-size", folded: false, want: "0.7rem" },
+    { property: "font-size", folded: false, want: "calc(0.7rem * var(--sidebar-text-scale))" },
     { property: "color", folded: false, want: "var(--repo-head-expanded)" },
     { property: "color", folded: true, want: "var(--repo-head-collapsed)" },
     { property: "text-transform", folded: false, want: "uppercase" },
@@ -2082,7 +2082,7 @@ describe("the open rows' tab numbers", () => {
 describe("the tab number's stylesheet", () => {
   it.each([
     ["color", "var(--tab-number-color)"],
-    ["font-size", "0.62rem"],
+    ["font-size", "calc(0.62rem * var(--sidebar-text-scale))"],
     ["margin-left", "calc(-0.4rem - var(--row-indent))"],
     ["margin-right", "calc(0.1rem + var(--row-indent))"],
     ["text-align", "right"],

@@ -21,7 +21,7 @@ import { createAgentReplClient } from "../../src/rpc/client.js";
 import { mountSidebar } from "../../src/sidebar/sidebar.js";
 import { frameQueue, type FrameQueue } from "../frame-queue.js";
 import { testAppContext } from "../rpc/app-context.js";
-import { NOW, SINK, WORKSPACE, fakeTicker, fakeTimers, repoSection, roster, rosterStream, row } from "./harness.js";
+import { NOW, SINK, WORKSPACE, fakeTicker, fakeTimers, repoSection, roster, rosterStream, sidebarTextScaleStream, row } from "./harness.js";
 
 let frames: FrameQueue;
 beforeEach(() => {
@@ -36,6 +36,7 @@ function mount(rosters: RosterStreams[], impl: Partial<ServiceImpl<typeof AgentR
     service(AgentRepl, {
       updateSidebarView: () => create(UpdateSidebarViewResponseSchema, { result: { case: "success", value: {} } }),
       ...rosterStream(rosters),
+      ...sidebarTextScaleStream(),
       ...impl,
     });
   });

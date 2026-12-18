@@ -89,6 +89,10 @@ import {
   type WatchSidebarPopupRepliesRequest,
   type WatchSidebarPopupRepliesResponse,
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_watch_sidebar_popup_replies_pb";
+import {
+  type WatchSidebarTextScaleRequest,
+  type WatchSidebarTextScaleResponse,
+} from "../../../proto/gen/ts/agentrepl/v1/endpoint_watch_sidebar_text_scale_pb";
 import { SidebarPopupToPageSchema, type SidebarPopupToPage } from "../../../proto/gen/ts/agentrepl/v1/sidebar_popup_relay_pb";
 import { RelaySidebarPopupResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_relay_sidebar_popup_pb";
 import { ReplyToSidebarPopupResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_reply_to_sidebar_popup_pb";
@@ -1081,6 +1085,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}): FakeDaemon {
     return openStream("watchSidebarPopupReplies", request.sidebar?.page ?? "", signal).iterate();
   };
 
+  /** A sidebar's text zoom: nothing until a test pushes a scale. */
+  const sidebarTextScaleSource = (request: WatchSidebarTextScaleRequest, signal: AbortSignal): AsyncGenerator<object> => {
+    record("watchSidebarTextScale", request);
+    consumeFailure("watchSidebarTextScale");
+    return openStream("watchSidebarTextScale", "", signal).iterate();
+  };
+
   /**
    * Open the source one `SubscribePage` arm stands for.
    *
@@ -1115,6 +1126,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}): FakeDaemon {
         return sidebarPopupsSource(request.value, signal);
       case "sidebarPopupReplies":
         return sidebarPopupRepliesSource(request.value, signal);
+      case "sidebarTextScale":
+        return sidebarTextScaleSource(request.value, signal);
       case undefined:
         throw new ConnectError(
           "SubscribePageRequest.request is required and no arm was set",
@@ -1495,6 +1508,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}): FakeDaemon {
       },
       async *watchSidebarPopupReplies(request, context) {
         yield* sidebarPopupRepliesSource(request, context.signal) as AsyncGenerator<WatchSidebarPopupRepliesResponse>;
+      },
+      async *watchSidebarTextScale(request, context) {
+        yield* sidebarTextScaleSource(request, context.signal) as AsyncGenerator<WatchSidebarTextScaleResponse>;
       },
       relaySidebarPopup(request) {
         record("relaySidebarPopup", request);

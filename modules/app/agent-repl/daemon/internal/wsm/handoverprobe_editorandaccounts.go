@@ -125,6 +125,9 @@ var corpusEditorAndAccounts = []corpusStep{
 	{"the feed's text scale", func(ctx context.Context, db DB, _ *corpus) error {
 		return db.PutFeedTextScale(ctx, 1.25)
 	}},
+	{"the sidebar's text scale", func(ctx context.Context, db DB, _ *corpus) error {
+		return db.PutSidebarTextScale(ctx, 1.25)
+	}},
 	{"the editor instance", func(ctx context.Context, db DB, c *corpus) error {
 		_, err := db.NoteEditorInstance(ctx, c.key+"-editor", editorAccountsInstant)
 		return err
@@ -207,6 +210,10 @@ var readEditorAndAccounts = []readStep{
 	}},
 	{"FeedTextScale", func(ctx context.Context, db DB, _ *probeScope) error {
 		_, err := db.FeedTextScale(ctx)
+		return err
+	}},
+	{"SidebarTextScale", func(ctx context.Context, db DB, _ *probeScope) error {
+		_, err := db.SidebarTextScale(ctx)
 		return err
 	}},
 	{"LidDimLevel", func(ctx context.Context, db DB, _ *probeScope) error {

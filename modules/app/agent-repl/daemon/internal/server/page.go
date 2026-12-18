@@ -928,6 +928,16 @@ func (s *server) pageWatchFor(
 		return pageWatch{Name: "WatchSidebarPopupReplies", Run: func(ctx context.Context) error {
 			return serveThenEnd(s, "WatchSidebarPopupReplies", sink, sidebarPopupRepliesEnding(), func() error { return s.watchSidebarPopupReplies(ctx, watch.SidebarPopupReplies, sink) })
 		}}, true
+	case *agentreplv1.SubscribePageRequest_SidebarTextScale:
+		sink := pageSink[agentreplv1.WatchSidebarTextScaleResponse]{page: page, sub: sub,
+			wrap: func(m *agentreplv1.WatchSidebarTextScaleResponse) *agentreplv1.PageFrame {
+				return &agentreplv1.PageFrame{Payload: &agentreplv1.PageFrame_SidebarTextScale{SidebarTextScale: m}}
+			}}
+		// NEVER RELAYED: the scale is daemon-global, and the daemon the page
+		// attached to holds it as every daemon does.
+		return pageWatch{Name: "WatchSidebarTextScale", Run: func(ctx context.Context) error {
+			return serveThenEnd(s, "WatchSidebarTextScale", sink, sidebarTextScaleEnding(), func() error { return s.watchSidebarTextScale(ctx, watch.SidebarTextScale, sink) })
+		}}, true
 	default:
 		return pageWatch{}, false
 	}

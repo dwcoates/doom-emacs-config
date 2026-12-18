@@ -318,8 +318,21 @@ func validateAdjustFeedTextScaleRequest(req *agentreplv1.AdjustFeedTextScaleRequ
 // must be a finite number above zero (an out-of-range one is clamped, not
 // refused).
 func validateSetFeedTextScaleRequest(req *agentreplv1.SetFeedTextScaleRequest) *connect.Error {
-	if scale := req.GetScale(); math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
-		return invalid("scale", "a feed text scale must be a finite number above zero")
+	return validateTextScale(req.GetScale(), "a feed text scale must be a finite number above zero")
+}
+
+// validateSetSidebarTextScaleRequest is SetSidebarTextScaleRequest's base
+// function, SetFeedTextScaleRequest's twin: the scale must be a finite number
+// above zero (an out-of-range one is clamped, not refused).
+func validateSetSidebarTextScaleRequest(req *agentreplv1.SetSidebarTextScaleRequest) *connect.Error {
+	return validateTextScale(req.GetScale(), "a sidebar text scale must be a finite number above zero")
+}
+
+// validateTextScale refuses a text zoom's SCALE that is not a finite number
+// above zero, saying WHY; every surface's set validates its scale through it.
+func validateTextScale(scale float64, why string) *connect.Error {
+	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
+		return invalid("scale", why)
 	}
 	return nil
 }

@@ -15,6 +15,7 @@ import { createRouterTransport, type ServiceImpl } from "@connectrpc/connect";
 import { AgentRepl } from "../../../proto/gen/ts/agentrepl/v1/service_pb";
 import { UpdateSidebarViewResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_sidebar_view_pb";
 import { WatchWorkspaceRosterResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_watch_workspace_roster_pb";
+import { WatchSidebarTextScaleResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_watch_sidebar_text_scale_pb";
 import {
   ListMergedWorkspacesResponseSchema,
   type ListMergedWorkspacesResponse,
@@ -264,6 +265,20 @@ export function rosterStream(
         yield create(WatchWorkspaceRosterResponseSchema, { push: { case: "streams", value } });
       }
       // A standing stream never ends on its own.
+      await new Promise<never>(() => undefined);
+    },
+  };
+}
+
+/**
+ * The sidebar's zoom stream (text-zoom.ts) as the daemon serves a rail that
+ * nobody zoomed: the default scale over the daemon's range, then nothing, as
+ * a standing stream does.
+ */
+export function sidebarTextScaleStream(scale = 1): Partial<ServiceImpl<typeof AgentRepl>> {
+  return {
+    watchSidebarTextScale: async function* () {
+      yield create(WatchSidebarTextScaleResponseSchema, { frame: { case: "scale", value: { scale, minScale: 0.5, maxScale: 3 } } });
       await new Promise<never>(() => undefined);
     },
   };

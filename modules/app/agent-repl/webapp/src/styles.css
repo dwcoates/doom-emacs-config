@@ -375,6 +375,15 @@
      in force onto the served <html> element's inline style, which outranks
      this default from the first paint (daemon/internal/server/assets.go). */
   --feed-text-scale: 1;
+  /* THE SIDEBAR TEXT ZOOM, the feed's twin for the rail
+     (frontend.v1.SidebarTextScale): the webapp writes the pushed value onto
+     this property on the document element (sidebar/sidebar-text-scale.ts),
+     and every absolute #ws-sidebar font-size multiplies into it as
+     `calc(<base> * var(--sidebar-text-scale))`, the rail's em sizes riding
+     its base. It is referenced ONLY by #ws-sidebar rules, so the zoom stays
+     the rail's. Default 1 = 100%; the daemon stamps the zoom in force onto
+     the served <html> element as it does the feed's. */
+  --sidebar-text-scale: 1;
   /* THE BUBBLE TYPE SIZE, as a bare rem multiplier, so a rule can compute
      from it. `--bubble-font-rem` is a bubble's text size: every bubble's
      base (`--bubble-base-font-rem`) but a thinking bubble's and an interim
@@ -817,7 +826,7 @@ body {
   overflow: hidden;
   background: var(--sidebar-ground);
   box-shadow: var(--sidebar-shadow);
-  font-size: 14px;
+  font-size: calc(14px * var(--sidebar-text-scale));
 }
 #ws-sidebar[hidden] { display: none; }
 /* A PAGE IN THE WEBHOST DRAWS NO SIDEBAR OF ITS OWN: the sidebar is a web view
@@ -847,7 +856,7 @@ body {
   padding: 0 0.7rem;
   border-bottom: 1px solid var(--border);
 }
-#ws-sidebar .sb-title { font-weight: 600; font-size: 0.95rem; }
+#ws-sidebar .sb-title { font-weight: 600; font-size: calc(0.95rem * var(--sidebar-text-scale)); }
 /* THE AGENT-REPL VERSION (owner request, 2026-10-21): small, in a grey
    mixed most of the way into the rail's ground so it reads only when looked
    for. Mixed from the theme's tokens, so either theme's ground and grey carry
@@ -860,7 +869,7 @@ body {
   position: absolute;
   top: 5px;
   right: 0.7rem;
-  font-size: 0.64rem;
+  font-size: calc(0.64rem * var(--sidebar-text-scale));
   line-height: 1;
   font-variant-numeric: tabular-nums;
   color: color-mix(in srgb, var(--muted) 38%, var(--sidebar-base));
@@ -928,7 +937,7 @@ body {
   flex: 1 1 auto;
   min-width: 0;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--sidebar-text-scale));
   background: var(--bg);
   color: var(--fg);
   border: 1px solid var(--border);
@@ -952,7 +961,7 @@ body {
   border-top: 1px solid var(--border);
   background: var(--sidebar-ground);
   color: var(--err);
-  font-size: 0.72rem;
+  font-size: calc(0.72rem * var(--sidebar-text-scale));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -965,7 +974,7 @@ body {
      unfolded repository's name, the same variable that rule reads. */
   color: var(--repo-head-expanded);
   font: inherit;
-  font-size: 0.95rem;
+  font-size: calc(0.95rem * var(--sidebar-text-scale));
   line-height: 1;
   padding: 0 0.4rem;
   cursor: pointer;
@@ -1004,7 +1013,7 @@ body {
   padding-top: var(--repo-head-pad-top);
   padding-bottom: var(--repo-head-pad-bottom);
   cursor: pointer;
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--sidebar-text-scale));
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--info-ws);
@@ -1096,7 +1105,7 @@ body {
   flex-wrap: wrap;
   column-gap: 0.5rem;
   row-gap: 0.05rem;
-  font-size: 0.7rem;
+  font-size: calc(0.7rem * var(--sidebar-text-scale));
   color: var(--muted);
 }
 #ws-sidebar .sb-mq-stage { display: inline-flex; align-items: center; gap: 0.2rem; white-space: nowrap; }
@@ -1107,7 +1116,7 @@ body {
 /* A QUEUE LABEL after a merge's name (owner request, 2026-11-10): `fixing
    tests`, `resolving conflicts`, a wait for either, and a GitHub place are
    peers, drawn alike in the queue's purple. */
-#ws-sidebar .sb-mq-label { flex: 0 0 auto; color: var(--blocked); font-size: 0.65rem; white-space: nowrap; }
+#ws-sidebar .sb-mq-label { flex: 0 0 auto; color: var(--blocked); font-size: calc(0.65rem * var(--sidebar-text-scale)); white-space: nowrap; }
 /* THE MERGE QUEUE AS A SPACE (src/sidebar/queue-space.ts; rulings A8, A9,
    A18): a member is the one standard row. A waiting member's place stands
    before its name at the name's indentation, a muted bare number; an active
@@ -1172,7 +1181,7 @@ body {
    2026-10-17), the name still above the workspace names it heads; the count
    scales with it (0.85em). */
 #ws-sidebar .repo.repo-section > .repo-head,
-#ws-sidebar .merged-group > .merged-group-head { font-size: 0.7rem; }
+#ws-sidebar .merged-group > .merged-group-head { font-size: calc(0.7rem * var(--sidebar-text-scale)); }
 /* A REPOSITORY'S HEADER STANDS 30% CLOSER TO WHAT SURROUNDS IT (owner
    request, 2026-10-20): the gap above it and the gap below it, whether the
    neighbour is another repository, a subsection, a workspace or the OPEN
@@ -1213,7 +1222,7 @@ body {
   --subsection-head-pad-top: 0.3rem;
   --subsection-head-pad-bottom: 0.15rem;
   padding: var(--subsection-head-pad-top) 0.7rem var(--subsection-head-pad-bottom) 1.55rem;
-  font-size: 0.7rem;
+  font-size: calc(0.7rem * var(--sidebar-text-scale));
   letter-spacing: 0.04em;
   color: var(--muted);
   font-weight: 600;
@@ -1380,7 +1389,7 @@ html.dragging * { -webkit-user-select: none; user-select: none; }
   flex: 1 1 auto;
   min-width: 0;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--sidebar-text-scale));
   background: var(--bg);
   color: var(--fg);
   border: 1px solid var(--border);
@@ -1401,7 +1410,7 @@ html.dragging * { -webkit-user-select: none; user-select: none; }
   flex: 1 0 100%;
   display: flex;
   gap: 0.8rem;
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--sidebar-text-scale));
   color: var(--fg);
 }
 #ws-sidebar .sb-popup-choice label { display: flex; align-items: center; gap: 0.25rem; cursor: pointer; }
@@ -1495,7 +1504,7 @@ html.dragging * { -webkit-user-select: none; user-select: none; }
   margin-right: calc(0.1rem + var(--row-indent));
   text-align: right;
   color: var(--tab-number-color);
-  font-size: 0.62rem;
+  font-size: calc(0.62rem * var(--sidebar-text-scale));
   font-variant-numeric: tabular-nums;
 }
 
@@ -1688,7 +1697,7 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
 #ws-sidebar .sb-fold-hides { display: none; }
 /* A workspace row's "(N)" is the same size as a subsection header's: the
    header's 0.7rem times the 0.85em above, since a row's own font is larger. */
-#ws-sidebar .row > .sb-fold-hides { font-size: calc(0.7rem * 0.85); }
+#ws-sidebar .row > .sb-fold-hides { font-size: calc(0.7rem * 0.85 * var(--sidebar-text-scale)); }
 #ws-sidebar .row > .sb-fold-hides,
 #ws-sidebar .sb-subsection-head > .sb-fold-hides { flex: none; margin-left: 0.3em; font-weight: 400; }
 #ws-sidebar .ws[data-fold-hides] > .row > .sb-fold-hides,
@@ -1824,7 +1833,7 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
 #ws-sidebar .row .when {
   margin-left: auto;
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: calc(0.68rem * var(--sidebar-text-scale));
   flex: 0 0 auto;
   font-variant-numeric: tabular-nums;
 }
@@ -1891,7 +1900,7 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
   gap: 0.4rem;
   margin: 0.15rem calc(0.7rem + var(--when-col-w)) 0.05rem calc(0.9rem + var(--row-indent-parent) + var(--row-indent-step));
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: calc(0.68rem * var(--sidebar-text-scale));
 }
 #ws-sidebar .repo-section > .rows > .sb-repo-block > .sb-repo-divider { margin-left: 0.9rem; }
 #ws-sidebar :is(.kids, .sb-subsection > .rows, .repo-section > .rows) > .sb-repo-block > .sb-repo-divider::before,
@@ -1982,7 +1991,7 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
 #ws-sidebar .ws-merge,
 #ws-sidebar .ws-merge-note {
   margin: 0 0.7rem 0.1rem calc(2rem + var(--row-indent));
-  font-size: 0.72rem;
+  font-size: calc(0.72rem * var(--sidebar-text-scale));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2034,7 +2043,7 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 0.5rem 0.6rem;
-  font-size: 0.78rem;
+  font-size: calc(0.78rem * var(--sidebar-text-scale));
 }
 #ws-sidebar .detail dl {
   margin: 0;
@@ -2995,10 +3004,10 @@ html[data-page-unshown] *::after {
 [data-animation-restarting]::after {
   animation-name: none !important;
 }
-/* THE FEED TEXT ZOOM GLIDES (owner request, 2026-10-27: it snapped from one
-   step to the next). `--feed-text-scale` is registered as a number, so the
+/* THE TEXT ZOOMS GLIDE (owner request, 2026-10-27: the feed's snapped from
+   one step to the next). `--feed-text-scale` is registered as a number, so the
    engine interpolates it, and a pushed scale moves to its new value over
-   `--feed-text-zoom-ms` rather than at once. It is the real font size that
+   `--text-zoom-ms` rather than at once. It is the real font size that
    moves, laid out each frame, never a `transform` painted over the old
    layout: the scroll anchoring, the collapsed widths and the tree wraps all
    read laid-out boxes, and would read a transformed feed's scaled ones.
@@ -3011,17 +3020,30 @@ html[data-page-unshown] *::after {
   inherits: true;
   initial-value: 1;
 }
+/* THE SIDEBAR TEXT ZOOM GLIDES THE SAME WAY, over the same time and curve,
+   so a zoom of either surface moves alike. */
+@property --sidebar-text-scale {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
 :root {
-  --feed-text-zoom-ms: 180ms;
-  transition: --feed-text-scale var(--feed-text-zoom-ms) cubic-bezier(0.2, 0.8, 0.2, 1);
+  --text-zoom-ms: 180ms;
+  transition:
+    --feed-text-scale var(--text-zoom-ms) cubic-bezier(0.2, 0.8, 0.2, 1),
+    --sidebar-text-scale var(--text-zoom-ms) cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 html[data-page-unshown] {
   transition: none;
 }
-/* A TRACKPAD PINCH DRAWS THE ZOOM LIVE (feed/pinch-zoom.ts): while the
-   fingers move, the page sets the scale they reach itself, once a frame, so the
-   glide would only trail them; the pinch's scale takes at once. */
+/* A TRACKPAD PINCH DRAWS THE ZOOM LIVE (pinch-zoom.ts): while the fingers
+   move, the page sets the scale they reach itself, once a frame, so the glide
+   would only trail them; the pinch's scale takes at once, over the feed and
+   over the sidebar alike. */
 html[data-feed-text-live] {
+  transition: none;
+}
+html[data-sidebar-text-live] {
   transition: none;
 }
 /* A PINCH'S TREE LINES ARE FITTED FROM SCALED WIDTHS (bubble/body.ts
@@ -7323,7 +7345,7 @@ bubble-body.bubble-body { display: block; }
   background: var(--card);
   max-height: 60vh;
   overflow-y: auto;
-  font-size: 0.78rem;
+  font-size: calc(0.78rem * var(--sidebar-text-scale));
 }
 #ws-sidebar .sb-submenu { margin: 0.15rem 0 0.15rem 0.8rem; }
 #ws-sidebar .sb-menu-item {
@@ -7340,14 +7362,14 @@ bubble-body.bubble-body { display: block; }
 #ws-sidebar:not(.sb-hover-suspended) .sb-menu-item:hover { background: var(--menu-hover-bg); }
 #ws-sidebar .sb-menu-item[aria-disabled="true"] { color: var(--muted); cursor: default; }
 #ws-sidebar .sb-confirm { padding: 0.3rem 0.6rem 0.5rem; }
-#ws-sidebar .sb-confirm-note { color: var(--muted); font-size: 0.72rem; margin-bottom: 0.3rem; }
+#ws-sidebar .sb-confirm-note { color: var(--muted); font-size: calc(0.72rem * var(--sidebar-text-scale)); margin-bottom: 0.3rem; }
 #ws-sidebar .sb-confirm-go {
   border: 1px solid var(--err);
   border-radius: 6px;
   background: transparent;
   color: var(--err);
   font: inherit;
-  font-size: 0.72rem;
+  font-size: calc(0.72rem * var(--sidebar-text-scale));
   padding: 0.1rem 0.5rem;
   cursor: pointer;
 }
@@ -7356,7 +7378,7 @@ bubble-body.bubble-body { display: block; }
    hue, and never anywhere else. */
 #ws-sidebar .sb-refusal {
   color: var(--err);
-  font-size: 0.7rem;
+  font-size: calc(0.7rem * var(--sidebar-text-scale));
   padding: 0.15rem 0.6rem 0.25rem;
 }
 /* A control with a call in flight takes no further clicks. */
@@ -7372,19 +7394,19 @@ bubble-body.bubble-body { display: block; }
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--card);
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--sidebar-text-scale));
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
 }
 #ws-sidebar .sb-create-field { display: flex; flex-direction: column; gap: 0.1rem; }
-#ws-sidebar .sb-create-field > span { color: var(--muted); font-size: 0.68rem; }
+#ws-sidebar .sb-create-field > span { color: var(--muted); font-size: calc(0.68rem * var(--sidebar-text-scale)); }
 #ws-sidebar .sb-create-field input,
 #ws-sidebar .sb-create-field select,
 #ws-sidebar .sb-create-field textarea,
 #ws-sidebar .sb-task-form input {
   font: inherit;
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--sidebar-text-scale));
   background: var(--bg);
   color: var(--fg);
   border: 1px solid var(--border);
@@ -7407,13 +7429,13 @@ bubble-body.bubble-body { display: block; }
   background: transparent;
   color: var(--info-ws);
   font: inherit;
-  font-size: 0.72rem;
+  font-size: calc(0.72rem * var(--sidebar-text-scale));
   padding: 0.1rem 0.5rem;
   cursor: pointer;
 }
 #ws-sidebar:not(.sb-hover-suspended) .sb-form-go:hover { background: var(--menu-hover-bg); }
 #ws-sidebar .sb-task-create { padding: 0.35rem 0.7rem 0; }
-#ws-sidebar .task-rename { font: inherit; font-size: 0.75rem; }
+#ws-sidebar .task-rename { font: inherit; font-size: calc(0.75rem * var(--sidebar-text-scale)); }
 /* ---- footer (src/footer) ------------------------------------------------
    The consolidated progress dock, ported onto the resolved FooterView. The
    LOOK IS UNCHANGED: the strip reuses `.pfooter`, `.pfooter-cells`,
@@ -9645,7 +9667,7 @@ bubble-body.bubble-body { display: block; }
   padding: 0;
   color: var(--muted);
   font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: 0.65rem;
+  font-size: calc(0.65rem * var(--sidebar-text-scale));
 }
 #ws-sidebar .sb-refusal-paths > li { overflow-wrap: anywhere; }
 
@@ -10297,7 +10319,7 @@ bubble-body.bubble-body { display: block; }
 #ws-sidebar .sb-head { position: relative; }
 #ws-sidebar ar-button.sb-title {
   display: inline-flex; align-items: center; gap: 4px; font: inherit;
-  font-weight: 600; font-size: 0.95rem; color: var(--fg); background: none; border: 0;
+  font-weight: 600; font-size: calc(0.95rem * var(--sidebar-text-scale)); color: var(--fg); background: none; border: 0;
   padding: 3px 6px; margin-left: -6px; border-radius: 6px; cursor: pointer;
 }
 #ws-sidebar:not(.sb-hover-suspended) ar-button.sb-title:hover, #ws-sidebar ar-button.sb-title.open { background: var(--card); }
@@ -10316,7 +10338,7 @@ bubble-body.bubble-body { display: block; }
 }
 #ws-sidebar .sb-apps-menu ar-button {
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
-  border: 0; background: none; color: var(--fg); font: inherit; font-size: 13px;
+  border: 0; background: none; color: var(--fg); font: inherit; font-size: calc(13px * var(--sidebar-text-scale));
   padding: 7px 10px; border-radius: 6px; cursor: pointer;
 }
 #ws-sidebar:not(.sb-hover-suspended) .sb-apps-menu ar-button:hover { background: var(--card); }
@@ -10327,7 +10349,7 @@ bubble-body.bubble-body { display: block; }
    purple, in normal capitals, its parenthetical after the name, and its menu
    hung under it. The header itself no longer folds, so it takes no hover. */
 #ws-sidebar .repo-head > .sb-section-heading > ar-button.sb-title {
-  font-size: 0.8rem; font-weight: 700; color: var(--blocked); text-transform: none; letter-spacing: normal;
+  font-size: calc(0.8rem * var(--sidebar-text-scale)); font-weight: 700; color: var(--blocked); text-transform: none; letter-spacing: normal;
 }
 #ws-sidebar .sb-section-heading > .sb-apps-menu {
   top: calc(100% + 4px); left: -6px; transform: none;
@@ -10350,7 +10372,7 @@ bubble-body.bubble-body { display: block; }
 /* The Open section's line while the daemon is mid-deploy (src/sidebar/mid-deploy.ts)
    is drawn as the Chat app's new-thread note is. */
 #ws-sidebar .sb-new-thread-note,
-#ws-sidebar .sb-open-mid-deploy { margin: 0 14px 6px; font-size: 12px; color: var(--muted); }
+#ws-sidebar .sb-open-mid-deploy { margin: 0 14px 6px; font-size: calc(12px * var(--sidebar-text-scale)); color: var(--muted); }
 #ws-sidebar .sb-thread > .row { cursor: pointer; }
 /* THE CURRENT THREAD'S BRANCHES (src/sidebar/threads.ts drawOutline; owner
    ruling, 2026-10-25): the folded levels' breadcrumb, then a row per run,
@@ -10358,7 +10380,7 @@ bubble-body.bubble-body { display: block; }
    the shown path; the run on screen takes the selected row's fill. */
 #ws-sidebar .sb-outline { padding: 1px 0 6px; }
 #ws-sidebar .sb-outline-crumbs {
-  margin: 0 0.7rem 2px 1.4rem; font-size: 11px; color: var(--muted);
+  margin: 0 0.7rem 2px 1.4rem; font-size: calc(11px * var(--sidebar-text-scale)); color: var(--muted);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 #ws-sidebar .sb-outline-crumb { cursor: pointer; }
@@ -10366,7 +10388,7 @@ bubble-body.bubble-body { display: block; }
 #ws-sidebar .sb-outline-row {
   display: flex; align-items: center; gap: 6px; min-width: 0;
   padding: 2px 0.7rem 2px calc(1.4rem + var(--outline-depth) * 12px);
-  border-radius: 5px; cursor: pointer; font-size: 12px; white-space: nowrap;
+  border-radius: 5px; cursor: pointer; font-size: calc(12px * var(--sidebar-text-scale)); white-space: nowrap;
   color: color-mix(in srgb, var(--fg) 70%, var(--muted));
 }
 #ws-sidebar .sb-outline-row.on-path, #ws-sidebar .sb-outline-row.shown { color: var(--fg); }
@@ -10375,28 +10397,28 @@ bubble-body.bubble-body { display: block; }
 #ws-sidebar .sb-outline-row.on-path .sb-outline-dot,
 #ws-sidebar .sb-outline-row.shown .sb-outline-dot { background: var(--accent); }
 #ws-sidebar .sb-outline-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-#ws-sidebar .sb-outline-turns { flex: none; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#ws-sidebar .sb-outline-turns { flex: none; font-size: calc(11px * var(--sidebar-text-scale)); color: var(--muted); font-variant-numeric: tabular-nums; }
 #ws-sidebar .sb-outline-folded {
-  flex: none; font-size: 10px; color: var(--muted); border: 1px solid var(--border);
+  flex: none; font-size: calc(10px * var(--sidebar-text-scale)); color: var(--muted); border: 1px solid var(--border);
   border-radius: 999px; padding: 0 5px; line-height: 15px;
 }
 /* A THREAD'S MENU CONTROL SITS AT THE ROW'S RIGHT EDGE (owner request,
    2026-10-25): the name takes the row's free width. */
 #ws-sidebar .sb-thread > .row .name { flex: 1 1 auto; }
 #ws-sidebar .sb-thread-summary {
-  margin: -2px 0 4px; padding: 0 1.4rem; font-size: 12px; color: var(--info-agents);
+  margin: -2px 0 4px; padding: 0 1.4rem; font-size: calc(12px * var(--sidebar-text-scale)); color: var(--info-agents);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 /* The archived threads: listed under their heading, after every open thread,
    receded as the rail's other settled lists are. */
 #ws-sidebar .sb-threads-heading {
-  margin: 12px 12px 4px; font-size: 11px; text-transform: uppercase;
+  margin: 12px 12px 4px; font-size: calc(11px * var(--sidebar-text-scale)); text-transform: uppercase;
   letter-spacing: .06em; color: var(--muted);
 }
 #ws-sidebar .sb-thread-archived > .row .name { color: var(--muted); }
 /* A content match's words around the match, under the row (chat-search.ts). */
 #ws-sidebar .sb-thread-snippet {
-  margin: -2px 0 4px; padding: 0 1.4rem; font-size: 12px; color: var(--muted);
+  margin: -2px 0 4px; padding: 0 1.4rem; font-size: calc(12px * var(--sidebar-text-scale)); color: var(--muted);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 #ws-sidebar .sb-thread-snippet mark { background: none; color: var(--fg); font-weight: 600; }

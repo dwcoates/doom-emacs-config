@@ -237,6 +237,13 @@ func (s *requestLoggingServer) SetFeedTextScale(
 	return serveUnary(s, ctx, "SetFeedTextScale", req, s.server.SetFeedTextScale)
 }
 
+func (s *requestLoggingServer) SetSidebarTextScale(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.SetSidebarTextScaleRequest],
+) (*connect.Response[agentreplv1.SetSidebarTextScaleResponse], error) {
+	return serveUnary(s, ctx, "SetSidebarTextScale", req, s.server.SetSidebarTextScale)
+}
+
 func (s *requestLoggingServer) RequestCommandSupport(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.RequestCommandSupportRequest],
@@ -774,6 +781,14 @@ func (s *requestLoggingServer) WatchSidebarPopups(
 	stream *connect.ServerStream[agentreplv1.WatchSidebarPopupsResponse],
 ) error {
 	return serveStream(s, ctx, "WatchSidebarPopups", req, stream, s.server.WatchSidebarPopups)
+}
+
+func (s *requestLoggingServer) WatchSidebarTextScale(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.WatchSidebarTextScaleRequest],
+	stream *connect.ServerStream[agentreplv1.WatchSidebarTextScaleResponse],
+) error {
+	return serveStream(s, ctx, "WatchSidebarTextScale", req, stream, s.server.WatchSidebarTextScale)
 }
 
 func (s *requestLoggingServer) WatchSidebarPopupReplies(

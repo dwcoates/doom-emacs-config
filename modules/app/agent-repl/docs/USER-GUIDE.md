@@ -1012,8 +1012,11 @@ The top bar's phone chip, on the left after the account and just left of the wif
   - The size is saved once your fingers lift.
   - A `ctrl`+mouse wheel over the feed zooms it the same way, about ten percent a notch.
   - The view stays on what you were reading while the text grows or shrinks.
-- Only the feed text changes; Emacs's own font is untouched.
-- The size is one setting for every workspace's page.
+- **A trackpad pinch over the sidebar zooms the sidebar's text the same way.**
+  - It feels the same as a pinch over the feed: it follows your fingers, steps the same per wheel notch, and is saved once your fingers lift.
+  - The sidebar's size is its own setting, apart from the feed's.
+- Only the zoomed text changes; Emacs's own font is untouched.
+- Each size is one setting for every workspace's page.
   - It is saved on each step, so it holds after Emacs or the daemon restarts.
   - The size stops at a smallest and a largest step.
 

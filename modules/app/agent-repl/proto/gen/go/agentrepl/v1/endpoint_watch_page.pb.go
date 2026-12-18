@@ -606,6 +606,7 @@ type PageFrame struct {
 	//	*PageFrame_WorkspaceMentions
 	//	*PageFrame_SidebarPopups
 	//	*PageFrame_SidebarPopupReplies
+	//	*PageFrame_SidebarTextScale
 	Payload       isPageFrame_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -754,6 +755,15 @@ func (x *PageFrame) GetSidebarPopupReplies() *WatchSidebarPopupRepliesResponse {
 	return nil
 }
 
+func (x *PageFrame) GetSidebarTextScale() *WatchSidebarTextScaleResponse {
+	if x != nil {
+		if x, ok := x.Payload.(*PageFrame_SidebarTextScale); ok {
+			return x.SidebarTextScale
+		}
+	}
+	return nil
+}
+
 type isPageFrame_Payload interface {
 	isPageFrame_Payload()
 }
@@ -806,6 +816,11 @@ type PageFrame_SidebarPopupReplies struct {
 	SidebarPopupReplies *WatchSidebarPopupRepliesResponse `protobuf:"bytes,13,opt,name=sidebar_popup_replies,json=sidebarPopupReplies,proto3,oneof"`
 }
 
+type PageFrame_SidebarTextScale struct {
+	// A sidebar's text zoom (WatchSidebarTextScale).
+	SidebarTextScale *WatchSidebarTextScaleResponse `protobuf:"bytes,14,opt,name=sidebar_text_scale,json=sidebarTextScale,proto3,oneof"`
+}
+
 func (*PageFrame_Roster) isPageFrame_Payload() {}
 
 func (*PageFrame_WebWorkspace) isPageFrame_Payload() {}
@@ -827,6 +842,8 @@ func (*PageFrame_WorkspaceMentions) isPageFrame_Payload() {}
 func (*PageFrame_SidebarPopups) isPageFrame_Payload() {}
 
 func (*PageFrame_SidebarPopupReplies) isPageFrame_Payload() {}
+
+func (*PageFrame_SidebarTextScale) isPageFrame_Payload() {}
 
 // A subscription that has ended, AND WHY.
 //
@@ -1297,6 +1314,7 @@ type SubscribePageRequest struct {
 	//	*SubscribePageRequest_WorkspaceMentions
 	//	*SubscribePageRequest_SidebarPopups
 	//	*SubscribePageRequest_SidebarPopupReplies
+	//	*SubscribePageRequest_SidebarTextScale
 	Request       isSubscribePageRequest_Request `protobuf_oneof:"request"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1459,6 +1477,15 @@ func (x *SubscribePageRequest) GetSidebarPopupReplies() *WatchSidebarPopupReplie
 	return nil
 }
 
+func (x *SubscribePageRequest) GetSidebarTextScale() *WatchSidebarTextScaleRequest {
+	if x != nil {
+		if x, ok := x.Request.(*SubscribePageRequest_SidebarTextScale); ok {
+			return x.SidebarTextScale
+		}
+	}
+	return nil
+}
+
 type isSubscribePageRequest_Request interface {
 	isSubscribePageRequest_Request()
 }
@@ -1511,6 +1538,11 @@ type SubscribePageRequest_SidebarPopupReplies struct {
 	SidebarPopupReplies *WatchSidebarPopupRepliesRequest `protobuf:"bytes,15,opt,name=sidebar_popup_replies,json=sidebarPopupReplies,proto3,oneof"`
 }
 
+type SubscribePageRequest_SidebarTextScale struct {
+	// A sidebar's text zoom (WatchSidebarTextScale).
+	SidebarTextScale *WatchSidebarTextScaleRequest `protobuf:"bytes,16,opt,name=sidebar_text_scale,json=sidebarTextScale,proto3,oneof"`
+}
+
 func (*SubscribePageRequest_Roster) isSubscribePageRequest_Request() {}
 
 func (*SubscribePageRequest_WebWorkspace) isSubscribePageRequest_Request() {}
@@ -1532,6 +1564,8 @@ func (*SubscribePageRequest_WorkspaceMentions) isSubscribePageRequest_Request() 
 func (*SubscribePageRequest_SidebarPopups) isSubscribePageRequest_Request() {}
 
 func (*SubscribePageRequest_SidebarPopupReplies) isSubscribePageRequest_Request() {}
+
+func (*SubscribePageRequest_SidebarTextScale) isSubscribePageRequest_Request() {}
 
 // THE ARM IS THE OUTCOME. There is no error arm: a refused subscription is a
 // Connect error, as a refused `Watch*` open is.
@@ -1872,7 +1906,7 @@ var File_agentrepl_v1_endpoint_watch_page_proto protoreflect.FileDescriptor
 
 const file_agentrepl_v1_endpoint_watch_page_proto_rawDesc = "" +
 	"\n" +
-	"&agentrepl/v1/endpoint_watch_page.proto\x12\fagentrepl.v1\x1a'agentrepl/v1/daemon_stream_ending.proto\x1a2agentrepl/v1/endpoint_watch_workspace_roster.proto\x1a/agentrepl/v1/endpoint_watch_web_workspace.proto\x1a(agentrepl/v1/endpoint_watch_daemon.proto\x1a(agentrepl/v1/endpoint_watch_topbar.proto\x1a(agentrepl/v1/endpoint_watch_footer.proto\x1a&agentrepl/v1/endpoint_watch_feed.proto\x1a0agentrepl/v1/endpoint_watch_login_terminal.proto\x1a&agentrepl/v1/endpoint_watch_chat.proto\x1a4agentrepl/v1/endpoint_watch_workspace_mentions.proto\x1a0agentrepl/v1/endpoint_watch_sidebar_popups.proto\x1a7agentrepl/v1/endpoint_watch_sidebar_popup_replies.proto\x1a\x1cworkspace/v1/workspace.proto\x1a\"agentrepl/v1/editor_instance.proto\"\xb7\x01\n" +
+	"&agentrepl/v1/endpoint_watch_page.proto\x12\fagentrepl.v1\x1a'agentrepl/v1/daemon_stream_ending.proto\x1a2agentrepl/v1/endpoint_watch_workspace_roster.proto\x1a/agentrepl/v1/endpoint_watch_web_workspace.proto\x1a(agentrepl/v1/endpoint_watch_daemon.proto\x1a(agentrepl/v1/endpoint_watch_topbar.proto\x1a(agentrepl/v1/endpoint_watch_footer.proto\x1a&agentrepl/v1/endpoint_watch_feed.proto\x1a0agentrepl/v1/endpoint_watch_login_terminal.proto\x1a&agentrepl/v1/endpoint_watch_chat.proto\x1a4agentrepl/v1/endpoint_watch_workspace_mentions.proto\x1a0agentrepl/v1/endpoint_watch_sidebar_popups.proto\x1a4agentrepl/v1/endpoint_watch_sidebar_text_scale.proto\x1a7agentrepl/v1/endpoint_watch_sidebar_popup_replies.proto\x1a\x1cworkspace/v1/workspace.proto\x1a\"agentrepl/v1/editor_instance.proto\"\xb7\x01\n" +
 	"\x10WatchPageRequest\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\tR\x04page\x125\n" +
 	"\awebhost\x18\x02 \x01(\v2\x19.agentrepl.v1.WebhostPageH\x00R\awebhost\x12L\n" +
@@ -1900,7 +1934,7 @@ const file_agentrepl_v1_endpoint_watch_page_proto_rawDesc = "" +
 	"attachment\"H\n" +
 	"\x0ePageAttachment\x12\x1a\n" +
 	"\binstance\x18\x01 \x01(\tR\binstance\x12\x1a\n" +
-	"\bsequence\x18\x02 \x01(\x04R\bsequence\"\xe6\x06\n" +
+	"\bsequence\x18\x02 \x01(\x04R\bsequence\"\xc3\a\n" +
 	"\tPageFrame\x12\"\n" +
 	"\fsubscription\x18\x01 \x01(\tR\fsubscription\x12D\n" +
 	"\x06roster\x18\x02 \x01(\v2*.agentrepl.v1.WatchWorkspaceRosterResponseH\x00R\x06roster\x12N\n" +
@@ -1914,7 +1948,8 @@ const file_agentrepl_v1_endpoint_watch_page_proto_rawDesc = "" +
 	" \x01(\v2\x1f.agentrepl.v1.WatchChatResponseH\x00R\x04chat\x12]\n" +
 	"\x12workspace_mentions\x18\v \x01(\v2,.agentrepl.v1.WatchWorkspaceMentionsResponseH\x00R\x11workspaceMentions\x12Q\n" +
 	"\x0esidebar_popups\x18\f \x01(\v2(.agentrepl.v1.WatchSidebarPopupsResponseH\x00R\rsidebarPopups\x12d\n" +
-	"\x15sidebar_popup_replies\x18\r \x01(\v2..agentrepl.v1.WatchSidebarPopupRepliesResponseH\x00R\x13sidebarPopupRepliesB\t\n" +
+	"\x15sidebar_popup_replies\x18\r \x01(\v2..agentrepl.v1.WatchSidebarPopupRepliesResponseH\x00R\x13sidebarPopupReplies\x12[\n" +
+	"\x12sidebar_text_scale\x18\x0e \x01(\v2+.agentrepl.v1.WatchSidebarTextScaleResponseH\x00R\x10sidebarTextScaleB\t\n" +
 	"\apayloadJ\x04\b\a\x10\bR\x05holds\"\xe1\x02\n" +
 	"\x15PageSubscriptionEnded\x12\"\n" +
 	"\fsubscription\x18\x01 \x01(\tR\fsubscription\x12P\n" +
@@ -1936,7 +1971,7 @@ const file_agentrepl_v1_endpoint_watch_page_proto_rawDesc = "" +
 	"\t_withheld\"\x1a\n" +
 	"\x18PageSubscriptionWithheld\"6\n" +
 	"\x1aPageSubscriptionHandedAway\x12\x18\n" +
-	"\aaddress\x18\x01 \x01(\tR\aaddress\"\xbf\a\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\"\x9b\b\n" +
 	"\x14SubscribePageRequest\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\tR\x04page\x12<\n" +
 	"\n" +
@@ -1954,7 +1989,8 @@ const file_agentrepl_v1_endpoint_watch_page_proto_rawDesc = "" +
 	"\x04chat\x18\v \x01(\v2\x1e.agentrepl.v1.WatchChatRequestH\x00R\x04chat\x12\\\n" +
 	"\x12workspace_mentions\x18\f \x01(\v2+.agentrepl.v1.WatchWorkspaceMentionsRequestH\x00R\x11workspaceMentions\x12P\n" +
 	"\x0esidebar_popups\x18\x0e \x01(\v2'.agentrepl.v1.WatchSidebarPopupsRequestH\x00R\rsidebarPopups\x12c\n" +
-	"\x15sidebar_popup_replies\x18\x0f \x01(\v2-.agentrepl.v1.WatchSidebarPopupRepliesRequestH\x00R\x13sidebarPopupRepliesB\t\n" +
+	"\x15sidebar_popup_replies\x18\x0f \x01(\v2-.agentrepl.v1.WatchSidebarPopupRepliesRequestH\x00R\x13sidebarPopupReplies\x12Z\n" +
+	"\x12sidebar_text_scale\x18\x10 \x01(\v2*.agentrepl.v1.WatchSidebarTextScaleRequestH\x00R\x10sidebarTextScaleB\t\n" +
 	"\arequestJ\x04\b\b\x10\tR\x05holds\"a\n" +
 	"\x15SubscribePageResponse\x12>\n" +
 	"\asuccess\x18\x01 \x01(\v2\".agentrepl.v1.SubscribePageSuccessH\x00R\asuccessB\b\n" +
@@ -2024,17 +2060,19 @@ var file_agentrepl_v1_endpoint_watch_page_proto_goTypes = []any{
 	(*WatchWorkspaceMentionsResponse)(nil),   // 32: agentrepl.v1.WatchWorkspaceMentionsResponse
 	(*WatchSidebarPopupsResponse)(nil),       // 33: agentrepl.v1.WatchSidebarPopupsResponse
 	(*WatchSidebarPopupRepliesResponse)(nil), // 34: agentrepl.v1.WatchSidebarPopupRepliesResponse
-	(*WatchWorkspaceRosterRequest)(nil),      // 35: agentrepl.v1.WatchWorkspaceRosterRequest
-	(*WatchWebWorkspaceRequest)(nil),         // 36: agentrepl.v1.WatchWebWorkspaceRequest
-	(*WatchDaemonRequest)(nil),               // 37: agentrepl.v1.WatchDaemonRequest
-	(*WatchTopbarRequest)(nil),               // 38: agentrepl.v1.WatchTopbarRequest
-	(*WatchFooterRequest)(nil),               // 39: agentrepl.v1.WatchFooterRequest
-	(*WatchFeedRequest)(nil),                 // 40: agentrepl.v1.WatchFeedRequest
-	(*WatchLoginTerminalRequest)(nil),        // 41: agentrepl.v1.WatchLoginTerminalRequest
-	(*WatchChatRequest)(nil),                 // 42: agentrepl.v1.WatchChatRequest
-	(*WatchWorkspaceMentionsRequest)(nil),    // 43: agentrepl.v1.WatchWorkspaceMentionsRequest
-	(*WatchSidebarPopupsRequest)(nil),        // 44: agentrepl.v1.WatchSidebarPopupsRequest
-	(*WatchSidebarPopupRepliesRequest)(nil),  // 45: agentrepl.v1.WatchSidebarPopupRepliesRequest
+	(*WatchSidebarTextScaleResponse)(nil),    // 35: agentrepl.v1.WatchSidebarTextScaleResponse
+	(*WatchWorkspaceRosterRequest)(nil),      // 36: agentrepl.v1.WatchWorkspaceRosterRequest
+	(*WatchWebWorkspaceRequest)(nil),         // 37: agentrepl.v1.WatchWebWorkspaceRequest
+	(*WatchDaemonRequest)(nil),               // 38: agentrepl.v1.WatchDaemonRequest
+	(*WatchTopbarRequest)(nil),               // 39: agentrepl.v1.WatchTopbarRequest
+	(*WatchFooterRequest)(nil),               // 40: agentrepl.v1.WatchFooterRequest
+	(*WatchFeedRequest)(nil),                 // 41: agentrepl.v1.WatchFeedRequest
+	(*WatchLoginTerminalRequest)(nil),        // 42: agentrepl.v1.WatchLoginTerminalRequest
+	(*WatchChatRequest)(nil),                 // 43: agentrepl.v1.WatchChatRequest
+	(*WatchWorkspaceMentionsRequest)(nil),    // 44: agentrepl.v1.WatchWorkspaceMentionsRequest
+	(*WatchSidebarPopupsRequest)(nil),        // 45: agentrepl.v1.WatchSidebarPopupsRequest
+	(*WatchSidebarPopupRepliesRequest)(nil),  // 46: agentrepl.v1.WatchSidebarPopupRepliesRequest
+	(*WatchSidebarTextScaleRequest)(nil),     // 47: agentrepl.v1.WatchSidebarTextScaleRequest
 }
 var file_agentrepl_v1_endpoint_watch_page_proto_depIdxs = []int32{
 	2,  // 0: agentrepl.v1.WatchPageRequest.webhost:type_name -> agentrepl.v1.WebhostPage
@@ -2057,33 +2095,35 @@ var file_agentrepl_v1_endpoint_watch_page_proto_depIdxs = []int32{
 	32, // 17: agentrepl.v1.PageFrame.workspace_mentions:type_name -> agentrepl.v1.WatchWorkspaceMentionsResponse
 	33, // 18: agentrepl.v1.PageFrame.sidebar_popups:type_name -> agentrepl.v1.WatchSidebarPopupsResponse
 	34, // 19: agentrepl.v1.PageFrame.sidebar_popup_replies:type_name -> agentrepl.v1.WatchSidebarPopupRepliesResponse
-	8,  // 20: agentrepl.v1.PageSubscriptionEnded.unsubscribed:type_name -> agentrepl.v1.PageSubscriptionUnsubscribed
-	9,  // 21: agentrepl.v1.PageSubscriptionEnded.source_ended:type_name -> agentrepl.v1.PageSubscriptionSourceEnded
-	11, // 22: agentrepl.v1.PageSubscriptionEnded.failed:type_name -> agentrepl.v1.PageSubscriptionFailed
-	10, // 23: agentrepl.v1.PageSubscriptionEnded.moved:type_name -> agentrepl.v1.PageSubscriptionMoved
-	13, // 24: agentrepl.v1.PageSubscriptionFailed.handed_away:type_name -> agentrepl.v1.PageSubscriptionHandedAway
-	12, // 25: agentrepl.v1.PageSubscriptionFailed.withheld:type_name -> agentrepl.v1.PageSubscriptionWithheld
-	5,  // 26: agentrepl.v1.SubscribePageRequest.attachment:type_name -> agentrepl.v1.PageAttachment
-	35, // 27: agentrepl.v1.SubscribePageRequest.roster:type_name -> agentrepl.v1.WatchWorkspaceRosterRequest
-	36, // 28: agentrepl.v1.SubscribePageRequest.web_workspace:type_name -> agentrepl.v1.WatchWebWorkspaceRequest
-	37, // 29: agentrepl.v1.SubscribePageRequest.daemon:type_name -> agentrepl.v1.WatchDaemonRequest
-	38, // 30: agentrepl.v1.SubscribePageRequest.topbar:type_name -> agentrepl.v1.WatchTopbarRequest
-	39, // 31: agentrepl.v1.SubscribePageRequest.footer:type_name -> agentrepl.v1.WatchFooterRequest
-	40, // 32: agentrepl.v1.SubscribePageRequest.feed:type_name -> agentrepl.v1.WatchFeedRequest
-	41, // 33: agentrepl.v1.SubscribePageRequest.login_terminal:type_name -> agentrepl.v1.WatchLoginTerminalRequest
-	42, // 34: agentrepl.v1.SubscribePageRequest.chat:type_name -> agentrepl.v1.WatchChatRequest
-	43, // 35: agentrepl.v1.SubscribePageRequest.workspace_mentions:type_name -> agentrepl.v1.WatchWorkspaceMentionsRequest
-	44, // 36: agentrepl.v1.SubscribePageRequest.sidebar_popups:type_name -> agentrepl.v1.WatchSidebarPopupsRequest
-	45, // 37: agentrepl.v1.SubscribePageRequest.sidebar_popup_replies:type_name -> agentrepl.v1.WatchSidebarPopupRepliesRequest
-	16, // 38: agentrepl.v1.SubscribePageResponse.success:type_name -> agentrepl.v1.SubscribePageSuccess
-	17, // 39: agentrepl.v1.SubscribePageSuccess.subscribed:type_name -> agentrepl.v1.SubscribePageSubscribed
-	18, // 40: agentrepl.v1.SubscribePageSuccess.page_gone:type_name -> agentrepl.v1.SubscribePagePageGone
-	5,  // 41: agentrepl.v1.UnsubscribePageRequest.attachment:type_name -> agentrepl.v1.PageAttachment
-	42, // [42:42] is the sub-list for method output_type
-	42, // [42:42] is the sub-list for method input_type
-	42, // [42:42] is the sub-list for extension type_name
-	42, // [42:42] is the sub-list for extension extendee
-	0,  // [0:42] is the sub-list for field type_name
+	35, // 20: agentrepl.v1.PageFrame.sidebar_text_scale:type_name -> agentrepl.v1.WatchSidebarTextScaleResponse
+	8,  // 21: agentrepl.v1.PageSubscriptionEnded.unsubscribed:type_name -> agentrepl.v1.PageSubscriptionUnsubscribed
+	9,  // 22: agentrepl.v1.PageSubscriptionEnded.source_ended:type_name -> agentrepl.v1.PageSubscriptionSourceEnded
+	11, // 23: agentrepl.v1.PageSubscriptionEnded.failed:type_name -> agentrepl.v1.PageSubscriptionFailed
+	10, // 24: agentrepl.v1.PageSubscriptionEnded.moved:type_name -> agentrepl.v1.PageSubscriptionMoved
+	13, // 25: agentrepl.v1.PageSubscriptionFailed.handed_away:type_name -> agentrepl.v1.PageSubscriptionHandedAway
+	12, // 26: agentrepl.v1.PageSubscriptionFailed.withheld:type_name -> agentrepl.v1.PageSubscriptionWithheld
+	5,  // 27: agentrepl.v1.SubscribePageRequest.attachment:type_name -> agentrepl.v1.PageAttachment
+	36, // 28: agentrepl.v1.SubscribePageRequest.roster:type_name -> agentrepl.v1.WatchWorkspaceRosterRequest
+	37, // 29: agentrepl.v1.SubscribePageRequest.web_workspace:type_name -> agentrepl.v1.WatchWebWorkspaceRequest
+	38, // 30: agentrepl.v1.SubscribePageRequest.daemon:type_name -> agentrepl.v1.WatchDaemonRequest
+	39, // 31: agentrepl.v1.SubscribePageRequest.topbar:type_name -> agentrepl.v1.WatchTopbarRequest
+	40, // 32: agentrepl.v1.SubscribePageRequest.footer:type_name -> agentrepl.v1.WatchFooterRequest
+	41, // 33: agentrepl.v1.SubscribePageRequest.feed:type_name -> agentrepl.v1.WatchFeedRequest
+	42, // 34: agentrepl.v1.SubscribePageRequest.login_terminal:type_name -> agentrepl.v1.WatchLoginTerminalRequest
+	43, // 35: agentrepl.v1.SubscribePageRequest.chat:type_name -> agentrepl.v1.WatchChatRequest
+	44, // 36: agentrepl.v1.SubscribePageRequest.workspace_mentions:type_name -> agentrepl.v1.WatchWorkspaceMentionsRequest
+	45, // 37: agentrepl.v1.SubscribePageRequest.sidebar_popups:type_name -> agentrepl.v1.WatchSidebarPopupsRequest
+	46, // 38: agentrepl.v1.SubscribePageRequest.sidebar_popup_replies:type_name -> agentrepl.v1.WatchSidebarPopupRepliesRequest
+	47, // 39: agentrepl.v1.SubscribePageRequest.sidebar_text_scale:type_name -> agentrepl.v1.WatchSidebarTextScaleRequest
+	16, // 40: agentrepl.v1.SubscribePageResponse.success:type_name -> agentrepl.v1.SubscribePageSuccess
+	17, // 41: agentrepl.v1.SubscribePageSuccess.subscribed:type_name -> agentrepl.v1.SubscribePageSubscribed
+	18, // 42: agentrepl.v1.SubscribePageSuccess.page_gone:type_name -> agentrepl.v1.SubscribePagePageGone
+	5,  // 43: agentrepl.v1.UnsubscribePageRequest.attachment:type_name -> agentrepl.v1.PageAttachment
+	44, // [44:44] is the sub-list for method output_type
+	44, // [44:44] is the sub-list for method input_type
+	44, // [44:44] is the sub-list for extension type_name
+	44, // [44:44] is the sub-list for extension extendee
+	0,  // [0:44] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_watch_page_proto_init() }
@@ -2102,6 +2142,7 @@ func file_agentrepl_v1_endpoint_watch_page_proto_init() {
 	file_agentrepl_v1_endpoint_watch_chat_proto_init()
 	file_agentrepl_v1_endpoint_watch_workspace_mentions_proto_init()
 	file_agentrepl_v1_endpoint_watch_sidebar_popups_proto_init()
+	file_agentrepl_v1_endpoint_watch_sidebar_text_scale_proto_init()
 	file_agentrepl_v1_endpoint_watch_sidebar_popup_replies_proto_init()
 	file_agentrepl_v1_editor_instance_proto_init()
 	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[0].OneofWrappers = []any{
@@ -2128,6 +2169,7 @@ func file_agentrepl_v1_endpoint_watch_page_proto_init() {
 		(*PageFrame_WorkspaceMentions)(nil),
 		(*PageFrame_SidebarPopups)(nil),
 		(*PageFrame_SidebarPopupReplies)(nil),
+		(*PageFrame_SidebarTextScale)(nil),
 	}
 	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[7].OneofWrappers = []any{
 		(*PageSubscriptionEnded_Unsubscribed)(nil),
@@ -2148,6 +2190,7 @@ func file_agentrepl_v1_endpoint_watch_page_proto_init() {
 		(*SubscribePageRequest_WorkspaceMentions)(nil),
 		(*SubscribePageRequest_SidebarPopups)(nil),
 		(*SubscribePageRequest_SidebarPopupReplies)(nil),
+		(*SubscribePageRequest_SidebarTextScale)(nil),
 	}
 	file_agentrepl_v1_endpoint_watch_page_proto_msgTypes[15].OneofWrappers = []any{
 		(*SubscribePageResponse_Success)(nil),

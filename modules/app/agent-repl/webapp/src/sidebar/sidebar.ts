@@ -46,6 +46,9 @@ import { openScope } from "./scope.js";
 import { createMidDeploy, incumbentRoster } from "./mid-deploy.js";
 import { drawRosterShownSection } from "./section-heading.js";
 import { installSectionResize } from "./section-resize.js";
+import { installSidebarTextZoom } from "./text-zoom.js";
+import { pagePresence } from "../presence.js";
+import { RAIL_ON_SCREEN } from "./sidebar-text-scale.js";
 import { pageFocusLeft, type FocusLeft } from "../focus-left.js";
 import { installTransients } from "./transients.js";
 import { createArrangeHold } from "./arrange.js";
@@ -399,6 +402,10 @@ function mountSidebarIn(
   // request 2026-11-11): each drag paints the heights it asks for and the
   // band fit draws them at once.
   const removeSectionResize = installSectionResize(body, resizeScope.context, () => bandFit.refit());
+  // THE RAIL'S TEXT ZOOMS AS THE FEED'S DOES (text-zoom.ts): the daemon's
+  // scale, and a trackpad pinch anywhere over the rail. The webhost's rail is
+  // always on screen; a page's own rail is on screen while its page is.
+  const removeTextZoom = installSidebarTextZoom(ctx, host, placement.case === "webhost" ? RAIL_ON_SCREEN : pagePresence());
 
   // ONLY A PAGE'S OWN SIDEBAR IS GATED: the webhost's is the one on screen.
   const unseen =
@@ -648,6 +655,7 @@ function mountSidebarIn(
       transients.dispose();
       removeDeploysFoldReset();
       removeSectionResize();
+      removeTextZoom();
       resizeScope.dispose(host);
       rail.mergedPages.dispose();
       removeVersionTint?.();

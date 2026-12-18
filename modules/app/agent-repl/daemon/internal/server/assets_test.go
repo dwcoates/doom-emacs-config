@@ -90,11 +90,13 @@ func TestEntryPointIsReStattedPerRequest(t *testing.T) {
 		t.Fatalf("re-get the entry point: %v", err)
 	}
 	defer second.Body.Close()
-	body := make([]byte, 64)
-	n, _ := second.Body.Read(body)
+	body, err := io.ReadAll(second.Body)
+	if err != nil {
+		t.Fatalf("read the entry point: %v", err)
+	}
 
 	// Assert.
-	if got := string(body[:n]); got != `<html style="--feed-text-scale: 1">second</html>` {
+	if got := string(body); got != `<html style="--feed-text-scale: 1; --sidebar-text-scale: 1">second</html>` {
 		t.Fatalf("entry point body = %q, want the rewritten document", got)
 	}
 }
@@ -192,52 +194,52 @@ func TestChunkIsServedUnderEveryPageHost(t *testing.T) {
 	}
 }
 
-// TestStampFeedTextScale pins the stamp itself: the zoom lands as an inline
-// `--feed-text-scale` on the one <html> opening tag, and a document without
+// TestStampTextScales pins the stamp itself: each zoom lands as an inline
+// custom property on the one <html> opening tag, and a document without
 // exactly one is refused rather than served unscaled.
-func TestStampFeedTextScale(t *testing.T) {
+func TestStampTextScales(t *testing.T) {
 	tests := []struct {
 		name    string
 		body    string
-		scale   float64
+		scales  textScales
 		want    string
 		wantErr string
 	}{
 		{
-			name:  "a bare html tag carries the scale",
-			body:  "<!doctype html><html><body></body></html>",
-			scale: 1.12,
-			want:  `<!doctype html><html style="--feed-text-scale: 1.12"><body></body></html>`,
+			name:   "a bare html tag carries both scales",
+			body:   "<!doctype html><html><body></body></html>",
+			scales: textScales{feed: 1.12, sidebar: 1.3},
+			want:   `<!doctype html><html style="--feed-text-scale: 1.12; --sidebar-text-scale: 1.3"><body></body></html>`,
 		},
 		{
-			name:  "an html tag with attributes keeps them after the scale",
-			body:  `<html lang="en"><head></head></html>`,
-			scale: 0.5,
-			want:  `<html style="--feed-text-scale: 0.5" lang="en"><head></head></html>`,
+			name:   "an html tag with attributes keeps them after the scales",
+			body:   `<html lang="en"><head></head></html>`,
+			scales: textScales{feed: 0.5, sidebar: 2},
+			want:   `<html style="--feed-text-scale: 0.5; --sidebar-text-scale: 2" lang="en"><head></head></html>`,
 		},
 		{
-			name:  "the default scale is written whole",
-			body:  "<html></html>",
-			scale: 1,
-			want:  `<html style="--feed-text-scale: 1"></html>`,
+			name:   "the default scales are written whole",
+			body:   "<html></html>",
+			scales: textScales{feed: 1, sidebar: 1},
+			want:   `<html style="--feed-text-scale: 1; --sidebar-text-scale: 1"></html>`,
 		},
 		{
 			name:    "a document with no html tag is refused",
 			body:    "<!doctype html><title>t</title>",
-			scale:   1,
+			scales:  textScales{feed: 1, sidebar: 1},
 			wantErr: "carries 0",
 		},
 		{
 			name:    "a document with two html tags is refused",
 			body:    "<html></html><html></html>",
-			scale:   1,
+			scales:  textScales{feed: 1, sidebar: 1},
 			wantErr: "carries 2",
 		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act.
-			got, err := stampFeedTextScale([]byte(tc.body), tc.scale)
+			got, err := stampTextScales([]byte(tc.body), tc.scales)
 
 			// Assert.
 			if tc.wantErr != "" {
@@ -279,7 +281,32 @@ func TestEntryPointCarriesTheSeededFeedTextScale(t *testing.T) {
 	}
 
 	// Assert.
-	if got, want := string(body), `<html style="--feed-text-scale: 1.34">first</html>`; got != want {
+	if got, want := string(body), `<html style="--feed-text-scale: 1.34; --sidebar-text-scale: 1">first</html>`; got != want {
+		t.Fatalf("entry point body = %q, want %q", got, want)
+	}
+}
+
+// TestEntryPointCarriesTheSeededSidebarTextScale pins the sidebar's half: a
+// sidebar page loaded after the persisted zoom was seeded paints its rail at
+// that zoom from its first frame, before its subscription has pushed it.
+func TestEntryPointCarriesTheSeededSidebarTextScale(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	h.Server.SeedSidebarTextScale(1.4)
+
+	// Act.
+	resp, err := h.HTTP.Client().Get(h.HTTP.URL + "/")
+	if err != nil {
+		t.Fatalf("get the entry point: %v", err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read the entry point: %v", err)
+	}
+
+	// Assert.
+	if got, want := string(body), `<html style="--feed-text-scale: 1; --sidebar-text-scale: 1.4">first</html>`; got != want {
 		t.Fatalf("entry point body = %q, want %q", got, want)
 	}
 }
@@ -318,8 +345,8 @@ func TestEntryPointWithoutAnHTMLTagIsRefused(t *testing.T) {
 	if rec.Operation != opAssets {
 		t.Fatalf("operation = %q, want %q", rec.Operation, opAssets)
 	}
-	if rec.Context["path"] != filepath.Join(h.WebappDist, entryPoint) || rec.Context["scale"] != 1.0 {
-		t.Fatalf("context = %+v, want the entry path and scale 1", rec.Context)
+	if rec.Context["path"] != filepath.Join(h.WebappDist, entryPoint) || rec.Context["feed_text_scale"] != 1.0 || rec.Context["sidebar_text_scale"] != 1.0 {
+		t.Fatalf("context = %+v, want the entry path and both scales 1", rec.Context)
 	}
 	if cause, _ := rec.Context["cause"].(string); !strings.Contains(cause, "carries 0") {
 		t.Fatalf("cause = %v, want the tag count", rec.Context["cause"])

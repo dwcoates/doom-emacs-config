@@ -63,6 +63,10 @@ func (s *fakeServer) SetFeedTextScale(ctx context.Context, req *connect.Request[
 	return handleUnary[v1.SetFeedTextScaleRequest, v1.SetFeedTextScaleResponse](ctx, s, "SetFeedTextScale", req.Msg)
 }
 
+func (s *fakeServer) SetSidebarTextScale(ctx context.Context, req *connect.Request[v1.SetSidebarTextScaleRequest]) (*connect.Response[v1.SetSidebarTextScaleResponse], error) {
+	return handleUnary[v1.SetSidebarTextScaleRequest, v1.SetSidebarTextScaleResponse](ctx, s, "SetSidebarTextScale", req.Msg)
+}
+
 func (s *fakeServer) RequestCommandSupport(ctx context.Context, req *connect.Request[v1.RequestCommandSupportRequest]) (*connect.Response[v1.RequestCommandSupportResponse], error) {
 	return handleUnary[v1.RequestCommandSupportRequest, v1.RequestCommandSupportResponse](ctx, s, "RequestCommandSupport", req.Msg)
 }
@@ -500,6 +504,10 @@ func (s *fakeServer) ReplyToSidebarPopup(ctx context.Context, req *connect.Reque
 
 func (s *fakeServer) WatchSidebarPopups(ctx context.Context, req *connect.Request[v1.WatchSidebarPopupsRequest], stream *connect.ServerStream[v1.WatchSidebarPopupsResponse]) error {
 	return s.webappStreamNotMocked(ctx, "WatchSidebarPopups", req.Msg)
+}
+
+func (s *fakeServer) WatchSidebarTextScale(ctx context.Context, req *connect.Request[v1.WatchSidebarTextScaleRequest], stream *connect.ServerStream[v1.WatchSidebarTextScaleResponse]) error {
+	return s.webappStreamNotMocked(ctx, "WatchSidebarTextScale", req.Msg)
 }
 
 func (s *fakeServer) WatchSidebarPopupReplies(ctx context.Context, req *connect.Request[v1.WatchSidebarPopupRepliesRequest], stream *connect.ServerStream[v1.WatchSidebarPopupRepliesResponse]) error {

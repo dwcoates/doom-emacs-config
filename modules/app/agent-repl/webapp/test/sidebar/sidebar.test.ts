@@ -61,6 +61,7 @@ import {
   repoSection,
   roster,
   rosterStream,
+  sidebarTextScaleStream,
   row,
 } from "./harness.js";
 import { frameQueue, type FrameQueue } from "../frame-queue.js";
@@ -116,6 +117,7 @@ function ctxFor(
     service(AgentRepl, {
       updateSidebarView: () => create(UpdateSidebarViewResponseSchema, { result: { case: "success", value: {} } }),
       ...rosterStream(rosters),
+      ...sidebarTextScaleStream(),
       ...listMergedFrom(rosters.map((r) => r.recentlyMerged)),
       ...impl,
     });
@@ -542,6 +544,7 @@ describe("mounting the rail: a switch to this workspace", () => {
     let run = 0;
     const transport = createRouterTransport(({ service }) => {
       service(AgentRepl, {
+        ...sidebarTextScaleStream(),
         watchWorkspaceRoster: async function* () {
           run += 1;
           yield create(WatchWorkspaceRosterResponseSchema, {
@@ -662,7 +665,7 @@ describe("mounting the rail", () => {
     const transport = createRouterTransport(({ service }) => {
       service(
         AgentRepl,
-        rosterStream([
+        { ...sidebarTextScaleStream(), ...rosterStream([
           roster({
             repos: [
               repoSection({
@@ -676,7 +679,7 @@ describe("mounting the rail", () => {
               }),
             ],
           }),
-        ]),
+        ]) },
       );
     });
     const ctx = testAppContext({
@@ -697,6 +700,7 @@ describe("mounting the rail", () => {
     let requests = 0;
     const transport = createRouterTransport(({ service }) => {
       service(AgentRepl, {
+        ...sidebarTextScaleStream(),
         watchWorkspaceRoster: async function* () {
           requests += 1;
           yield create(WatchWorkspaceRosterResponseSchema, { push: { case: "streams", value: pushOf(roster()) } });
@@ -725,6 +729,7 @@ describe("the roster stream's planned ending", () => {
     let requests = 0;
     const transport = createRouterTransport(({ service }) => {
       service(AgentRepl, {
+        ...sidebarTextScaleStream(),
         watchWorkspaceRoster: async function* () {
           requests += 1;
           if (requests === 1) {
@@ -1354,6 +1359,21 @@ describe("mounting the webhost's sidebar", () => {
 
     // Assert
     expect(host.querySelector("[data-roster-row='ws-2']")).not.toBeNull();
+  });
+
+  it("draws the daemon's sidebar zoom on the rail's page, which is always on screen", async () => {
+    // Arrange
+    const host = document.createElement("nav");
+    const ctx = ctxFor([roster()], sidebarTextScaleStream(1.3));
+
+    // Act
+    const handle = mountWebhostSidebar(host, ctx, { storage: null, timers: fakeTimers() });
+    await settle();
+
+    // Assert
+    expect(document.documentElement.style.getPropertyValue("--sidebar-text-scale")).toBe("1.3");
+    handle.dispose();
+    document.documentElement.style.removeProperty("--sidebar-text-scale");
   });
 
   it("is told once, when the first push reveals it", async () => {
