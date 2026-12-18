@@ -900,3 +900,22 @@ func TestHeldAnswersAreServedOnlyByHeldAnswer(t *testing.T) {
 		t.Fatalf("held-answer handlers in serving_test.go = %d, want 1 (heldAnswer's own)", n)
 	}
 }
+
+// TestEveryTextScaleSetValidatesThroughOneCheck pins that each surface's set
+// validator calls validateTextScale rather than a check of its own.
+func TestEveryTextScaleSetValidatesThroughOneCheck(t *testing.T) {
+	sourcescan.InPackage(t, internalServerDir)
+	// Arrange.
+	source, err := os.ReadFile("validate.go")
+	if err != nil {
+		t.Fatalf("read validate.go: %v", err)
+	}
+
+	// Act.
+	shared := regexp.MustCompile(`(?s)func validateSet(Feed|Sidebar)TextScaleRequest\([^)]*\) \*connect\.Error \{\s*return validateTextScale\(`).FindAllSubmatch(source, -1)
+
+	// Assert.
+	if len(shared) != 2 {
+		t.Fatalf("%d set validators go through validateTextScale, want the feed's and the sidebar's", len(shared))
+	}
+}

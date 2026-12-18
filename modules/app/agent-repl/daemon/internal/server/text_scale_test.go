@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"math"
-	"os"
-	"regexp"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -197,23 +195,5 @@ func TestValidateTextScale(t *testing.T) {
 				t.Fatalf("code = %v, want InvalidArgument", err.Code())
 			}
 		})
-	}
-}
-
-// TestEveryTextScaleSetValidatesThroughOneCheck pins that each surface's set
-// validator calls validateTextScale rather than a check of its own.
-func TestEveryTextScaleSetValidatesThroughOneCheck(t *testing.T) {
-	// Arrange.
-	source, err := os.ReadFile("validate.go")
-	if err != nil {
-		t.Fatalf("read validate.go: %v", err)
-	}
-
-	// Act.
-	shared := regexp.MustCompile(`(?s)func validateSet(Feed|Sidebar)TextScaleRequest\([^)]*\) \*connect\.Error \{\s*return validateTextScale\(`).FindAllSubmatch(source, -1)
-
-	// Assert.
-	if len(shared) != 2 {
-		t.Fatalf("%d set validators go through validateTextScale, want the feed's and the sidebar's", len(shared))
 	}
 }

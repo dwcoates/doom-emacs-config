@@ -16,11 +16,7 @@ import (
 
 // subscribeSidebarTextScale attaches page PAGE and subscribes it to the
 // sidebar's zoom, answering the page's stream.
-func subscribeSidebarTextScale(t *testing.T, h *harness, ctx context.Context, page string) interface {
-	Receive() bool
-	Msg() *agentreplv1.WatchPageResponse
-	Err() error
-} {
+func subscribeSidebarTextScale(t *testing.T, h *harness, ctx context.Context, page string) *connect.ServerStreamForClient[agentreplv1.WatchPageResponse] {
 	t.Helper()
 	stream := attachPageStream(t, h, ctx, page)
 	subscribePage(t, ctx, h, &agentreplv1.SubscribePageRequest{
@@ -31,28 +27,11 @@ func subscribeSidebarTextScale(t *testing.T, h *harness, ctx context.Context, pa
 }
 
 // receiveSidebarScale reads the page stream's next sidebar zoom push.
-func receiveSidebarScale(t *testing.T, stream interface {
-	Receive() bool
-	Msg() *agentreplv1.WatchPageResponse
-	Err() error
-}) *frontendv1.SidebarTextScale {
+func receiveSidebarScale(t *testing.T, stream *connect.ServerStreamForClient[agentreplv1.WatchPageResponse]) *frontendv1.SidebarTextScale {
 	t.Helper()
-	for stream.Receive() {
-		push := stream.Msg().GetPush()
-		if push == nil {
-			continue
-		}
-		if push.GetSubscription() != "zoom-1" {
-			t.Fatalf("a push was addressed to %q, want zoom-1", push.GetSubscription())
-		}
-		scale := push.GetSidebarTextScale().GetScale()
-		if scale == nil {
-			t.Fatalf("push = %v, want a sidebar text scale", push)
-		}
-		return scale
-	}
-	t.Fatalf("the page's stream ended before a sidebar text scale: %v", stream.Err())
-	return nil
+	return receivePush(t, stream, "a sidebar text scale", func(r *agentreplv1.WatchPageResponse) *frontendv1.SidebarTextScale {
+		return r.GetPush().GetSidebarTextScale().GetScale()
+	})
 }
 
 // TestSetSidebarTextScale pins the set end to end: the scale is clamped,

@@ -59,7 +59,8 @@ func (s *store) putTextScale(ctx context.Context, table textScaleTable, scale fl
 	fields := dlog.Context{"scale": scale, "table": table.name}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
 		err := fmt.Errorf("wsm: invalid %s scale %v", table.name, scale)
-		s.log.Error(op, "refused a non-finite or non-positive scale for {table}", withError(fields, err))
+		s.log.Error(op, "refused a non-finite or non-positive scale for {table}",
+			dlog.Context{"scale": scale, "table": table.name, "error": err.Error()})
 		return err
 	}
 	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {

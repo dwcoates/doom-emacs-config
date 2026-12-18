@@ -4,7 +4,7 @@
  * daemon's scale lands on the rail, a pinch over the rail sets the scale it
  * settled at, and a set the daemon cannot take files the chip.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, createRouterTransport, type ServiceImpl } from "@connectrpc/connect";
 import { AgentRepl } from "../../../proto/gen/ts/agentrepl/v1/service_pb";
@@ -19,6 +19,7 @@ import { frameQueue } from "../frame-queue.js";
 import { installSidebarTextZoom, setSidebarTextScale, takeSidebarTextScalePush } from "../../src/sidebar/text-zoom.js";
 import { recordingFailures } from "../failure-sink.js";
 import { testAppContext } from "../rpc/app-context.js";
+import { awaitDom, recorded } from "../events.js";
 import { fakeTicker, NOW } from "./harness.js";
 
 /** A page whose daemon answers IMPL, filing its failures in the sink answered. */
@@ -33,6 +34,11 @@ function page(impl: Partial<ServiceImpl<typeof AgentRepl>>) {
     composerEnabled: false,
   });
   return { ctx, reported: sink.reports };
+}
+
+/** Resolves once the page's sidebar draws SCALE (the root's style changes). */
+function drawnAs(scale: string): Promise<true> {
+  return awaitDom(document.documentElement, `the sidebar to draw ${scale}`, () => (drawn() === scale ? true : null));
 }
 
 /** The scale the page's sidebar draws. */
@@ -99,14 +105,14 @@ describe("takeSidebarTextScalePush", () => {
 describe("installSidebarTextZoom", () => {
   /** A rail over a daemon that pushes SCALE and records every set, on a page PRESENCE says is shown or not. */
   function arrange(scale: number, presence: Parameters<typeof installSidebarTextZoom>[2] = RAIL_ON_SCREEN) {
-    const sets: number[] = [];
+    const sets = recorded<number>();
     const { ctx } = page({
       watchSidebarTextScale: async function* () {
         yield create(WatchSidebarTextScaleResponseSchema, { frame: { case: "scale", value: { scale, minScale: 0.5, maxScale: 3 } } });
         await new Promise<never>(() => undefined);
       },
       setSidebarTextScale: (request) => {
-        sets.push(request.scale);
+        sets.record(request.scale);
         return create(SetSidebarTextScaleResponseSchema, { scale: request.scale });
       },
     });
@@ -120,7 +126,7 @@ describe("installSidebarTextZoom", () => {
     // Arrange / Act
     const { uninstall } = arrange(1.4);
     // Assert
-    await vi.waitFor(() => expect(drawn()).toBe("1.4"));
+    await drawnAs("1.4");
     uninstall();
   });
 
@@ -150,13 +156,14 @@ describe("installSidebarTextZoom", () => {
   it("sets the scale a pinch over the rail settled at", async () => {
     // Arrange
     const { rail, sets, uninstall } = arrange(1.4);
-    await vi.waitFor(() => expect(drawn()).toBe("1.4"));
+    await drawnAs("1.4");
     gesture(rail, "gesturestart");
     gesture(rail, "gesturechange", 1.5);
     // Act
     gesture(rail, "gestureend", 1.5);
     // Assert
-    await vi.waitFor(() => expect(sets).toEqual([2.1]));
+    await sets.reached(1);
+    expect(sets.calls).toEqual([2.1]);
     expect(drawn()).toBe("2.1");
     uninstall();
   });
@@ -164,7 +171,7 @@ describe("installSidebarTextZoom", () => {
   it("stops catching the pinch once uninstalled", async () => {
     // Arrange
     const { rail, sets, uninstall } = arrange(1.4);
-    await vi.waitFor(() => expect(drawn()).toBe("1.4"));
+    await drawnAs("1.4");
     uninstall();
     // Act
     gesture(rail, "gesturestart");
@@ -172,6 +179,6 @@ describe("installSidebarTextZoom", () => {
     gesture(rail, "gestureend", 1.5);
     // Assert
     await Promise.resolve();
-    expect([sets, drawn()]).toEqual([[], "1.4"]);
+    expect([sets.calls, drawn()]).toEqual([[], "1.4"]);
   });
 });

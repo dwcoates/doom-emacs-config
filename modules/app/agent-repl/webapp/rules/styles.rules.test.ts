@@ -1750,7 +1750,7 @@ describe("the sidebar text zoom scoping", () => {
 
   it("scales the rail's base, which every em size rides", () => {
     // Arrange / Act
-    const base = rulesOf(stylesheet).find((rule) => rule.selectors.length === 1 && rule.selectors[0] === "#ws-sidebar" && /font-size/.test(rule.declarations));
+    const base = rulesOf(stylesheet).find((rule) => isOwnRule(rule, "#ws-sidebar") && /font-size/.test(rule.declarations));
 
     // Assert
     expect(base?.declarations).toMatch(/font-size:\s*calc\(14px \* var\(--sidebar-text-scale\)\)/);
