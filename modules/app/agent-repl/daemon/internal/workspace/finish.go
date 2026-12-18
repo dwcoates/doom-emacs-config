@@ -397,13 +397,19 @@ func (v *verbs) interruptAheadOfFinish(ctx context.Context, log dlog.Logger, rec
 		return false, err
 	}
 	if !waits.None() {
-		if running, live := v.deps.Freeness(record.ID); live && running.Turn != nil {
-			log.Info(opFinish, "left the running turn alone: the finish waits on more than the turn, so an interrupt would only cut it short", dlog.Context{
-				"turn_id": string(*running.Turn), "waits_on": waitsOn(waits)})
-		}
+		v.spareTurn(log, record.ID, waits)
 		return false, nil
 	}
 	return v.interruptBeforeLeaving(ctx, log, record.ID, opFinish, "finish")
+}
+
+// spareTurn records that WS's running turn, if it has one, is left running
+// because the finish waits on WAITS besides it.
+func (v *verbs) spareTurn(log dlog.Logger, ws ids.WorkspaceID, waits FinishWaits) {
+	if running, live := v.deps.Freeness(ws); live && running.Turn != nil {
+		log.Info(opFinish, "left the running turn alone: the finish waits on more than the turn, so an interrupt would only cut it short", dlog.Context{
+			"turn_id": string(*running.Turn), "waits_on": waitsOn(waits)})
+	}
 }
 
 // interruptBeforeLeaving interrupts WS's running turn ahead of a finish or a
@@ -417,10 +423,18 @@ func (v *verbs) interruptBeforeLeaving(ctx context.Context, log dlog.Logger, ws 
 	if !live || running.Turn == nil {
 		return false, nil
 	}
-	if _, err := v.Interrupt(ctx, ws, InterruptTarget{Turn: true}, true); err != nil {
+	outcome, err := v.Interrupt(ctx, ws, InterruptTarget{Turn: true}, true)
+	if err != nil {
 		log.Error(op, "could not interrupt the running turn ahead of the verb; nothing was changed", dlog.Context{
 			"verb": what, "turn_id": string(*running.Turn), "cause": err.Error()})
 		return false, fmt.Errorf("%s %q: interrupt the running turn: %w", what, ws, err)
+	}
+	if outcome.NothingRunning {
+		// THE TURN ENDED ON ITS OWN between the freeness read and the kill.
+		// It is still the verb's to step past: its terminal may not have
+		// reached the freeness read yet.
+		log.Info(op, "the running turn had already ended when the verb's interrupt landed", dlog.Context{"verb": what, "turn_id": string(*running.Turn)})
+		return true, nil
 	}
 	log.Info(op, "interrupted the running turn ahead of the verb", dlog.Context{"verb": what, "turn_id": string(*running.Turn)})
 	return true, nil

@@ -132,6 +132,74 @@ func TestFinishStandingLeavesTheMergesTurnRunning(t *testing.T) {
 	}
 }
 
+// TestFinishStandingInterruptsTheTurnOnce covers a standing finish whose
+// running turn is all it waits on: the turn is killed once, by the finish,
+// and the workspace finishes. Killed twice, the second kill named a turn
+// already stopping, and the shim refused it as not_the_open_turn (2026-12-17
+// 22:45:17, summarize-gmail-document). The fake's turn still reads in flight
+// after its kill, as the daemon's did until the turn's terminal arrived.
+func TestFinishStandingInterruptsTheTurnOnce(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	runningTurn(f, 0)
+
+	// Act
+	waits, err := f.verbs.FinishStanding(context.Background(), "w1", wsm.FinishByAgent, wsm.OutcomeDelivered, wsm.ChildrenHold)
+
+	// Assert
+	if err != nil || waits != nil {
+		t.Fatalf("FinishStanding = %+v, %v; want finished now", waits, err)
+	}
+	if len(f.shim.killedTurns) != 1 || f.shim.killedTurns[0].Turn != "t1" || !f.shim.killedTurns[0].Force {
+		t.Fatalf("killed turns = %+v, want one confirmed kill of t1", f.shim.killedTurns)
+	}
+	if !f.db.closedFlags["w1"] || f.db.workspaces["w1"].FinishRequest != nil {
+		t.Fatalf("closed %v, request %+v; want finished with no request", f.db.closedFlags["w1"], f.db.workspaces["w1"].FinishRequest)
+	}
+}
+
+// TestFinishStandingRecordsTheSparedTurn covers a standing finish that waits
+// on more than its running turn: the turn is spared with the same record a
+// refused Finish makes (spareTurn).
+func TestFinishStandingRecordsTheSparedTurn(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	runningTurn(f, 0)
+	f.db.held["w1"] = []wsm.HeldPrompt{{Turn: "held-1"}}
+
+	// Act
+	waits, err := f.verbs.FinishStanding(context.Background(), "w1", wsm.FinishByAgent, wsm.OutcomeDelivered, wsm.ChildrenHold)
+
+	// Assert
+	if err != nil || waits == nil || waits.Blocked == nil || !waits.Blocked.TurnInFlight {
+		t.Fatalf("FinishStanding = %+v, %v; want it to stand on the turn too", waits, err)
+	}
+	if len(f.shim.killedTurns) != 0 {
+		t.Fatalf("killed turns = %+v, want the turn left running", f.shim.killedTurns)
+	}
+	rec, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "info", Operation: opFinish,
+		Message: "left the running turn alone: the finish waits on more than the turn, so an interrupt would only cut it short"})
+	if !ok || rec.Context["turn_id"] != "t1" || rec.Context["waits_on"] == "" {
+		t.Fatalf("records = %+v, want the spared turn recorded with what the finish waits on", f.log.logger.Records())
+	}
+}
+
+func TestSpareTurnRecordsNothingWithNoTurnRunning(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+
+	// Act
+	f.verbs.(*verbs).spareTurn(f.log.logger, "w1", FinishWaits{Blocked: &footer.FinishBlocked{Detail: "a held prompt"}})
+
+	// Assert
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Operation: opFinish}); ok {
+		t.Fatalf("records = %+v, want no spared-turn record with no turn running", f.log.logger.Records())
+	}
+}
+
 func TestFinishStandingWhoseRequestCannotBeRegisteredStandsNothing(t *testing.T) {
 	// Arrange
 	f := newFixture(t)

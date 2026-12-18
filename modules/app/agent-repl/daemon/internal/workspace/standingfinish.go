@@ -153,11 +153,18 @@ func (v *verbs) finishWaits(ctx context.Context, log dlog.Logger, record wsm.Wor
 
 // FinishStanding is a delivered or abandoned finish, as OUTCOME, that STANDS
 // when something that clears on its own blocks it
-// (agentrepl.v1.FinishWorkspaceDelivered.stand): the running turn is
-// interrupted first when it is all the finish waits on, as every finish's is
-// (interruptAheadOfFinish), then a quiet workspace with no open children
-// finishes now (answering nil), and any other is registered as the
-// workspace's standing finish request by BY, answering what it waits on.
+// (agentrepl.v1.FinishWorkspaceDelivered.stand): a workspace whose running
+// turn is all the finish waits on, or that is quiet with no open children,
+// finishes now through Finish, which interrupts that turn (answering nil),
+// and any other is registered as the workspace's standing finish request by
+// BY, its turn left running, answering what it waits on.
+//
+// THE TURN IS INTERRUPTED ONCE, BY Finish ITSELF, under the finish's lease.
+// Interrupted here as well, ahead of Finish, the turn was killed twice: the
+// second kill named the turn the first had already stopped, whose joined
+// prompt the shim had since opened as its own turn, so the shim refused it as
+// not_the_open_turn and the finish was refused with nothing changed
+// (2026-12-17 22:45:17, summarize-gmail-document).
 //
 // UNCOMMITTED CHANGES NEVER STAND: they do not clear on their own, so a
 // delivered finish of a dirty worktree is refused at once
@@ -173,16 +180,17 @@ func (v *verbs) FinishStanding(ctx context.Context, ws ids.WorkspaceID, by wsm.F
 	if err := v.refuseUncommitted(ctx, log, record, outcome); err != nil {
 		return nil, err
 	}
-	interrupted, err := v.interruptAheadOfFinish(ctx, log, record, by, children)
+	beside, err := v.finishWaits(ctx, log, record, by, children, true)
 	if err != nil {
 		return nil, err
 	}
-	waits, err := v.finishWaits(ctx, log, record, by, children, interrupted)
-	if err != nil {
-		return nil, err
-	}
-	if waits.None() {
+	if beside.None() {
 		return nil, v.Finish(ctx, ws, by, outcome, children)
+	}
+	v.spareTurn(log, ws, beside)
+	waits, err := v.finishWaits(ctx, log, record, by, children, false)
+	if err != nil {
+		return nil, err
 	}
 	if err := v.standFinish(ctx, log, ws, by, outcome, children, waits); err != nil {
 		return nil, err

@@ -284,6 +284,34 @@ func TestFinishLeavesATurnAloneWhenSomethingElseBlocksIt(t *testing.T) {
 	}
 }
 
+// TestAFinishWhoseTurnEndedUnderTheInterruptFinishes covers a turn that ended
+// on its own between the freeness read and the kill: the shim answers
+// no_turn_open, the finish goes ahead, and the record says the turn had
+// already ended rather than that it was interrupted.
+func TestAFinishWhoseTurnEndedUnderTheInterruptFinishes(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	runningTurn(f, 0)
+	f.shim.killTurnErr = &ShimRefusal{Verb: "KillTurn", Arm: ArmShimNoTurnOpen}
+
+	// Act.
+	err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered, wsm.ChildrenHold)
+
+	// Assert.
+	if err != nil || !f.db.closedFlags["w1"] {
+		t.Fatalf("Finish = %v, closed %v; want finished", err, f.db.closedFlags["w1"])
+	}
+	records := f.log.logger.Records()
+	if rec, ok := dlog.FindRecord(records, dlog.RecordQuery{Level: "info", Operation: opFinish,
+		Message: "the running turn had already ended when the verb's interrupt landed"}); !ok || rec.Context["turn_id"] != "t1" || rec.Context["verb"] != "finish" {
+		t.Fatalf("records = %+v, want the ended turn recorded", records)
+	}
+	if _, ok := dlog.FindRecord(records, dlog.RecordQuery{Operation: opFinish, Message: "interrupted the running turn ahead of the verb"}); ok {
+		t.Fatalf("records = %+v, want no claim that the turn was interrupted", records)
+	}
+}
+
 func TestAFinishWhoseInterruptFailsFinishesNothing(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)
