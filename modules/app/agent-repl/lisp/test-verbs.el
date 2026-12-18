@@ -3315,7 +3315,7 @@ The one request it sends tells the current workspace of the unset root."
             ;; Assert.
             (should (string-match-p "MULTI_REPO_ROOT is unset" (cadr err)))
             (should (equal (mapcar #'car agent-repl-test-verbs--sent) '(:report-unconfigured-feature)))
-            (should (string-match-p "SPC TAB O"
+            (should (string-match-p "SPC TAB C-S-o"
                                     (plist-get (plist-get (plist-get (cdr (car agent-repl-test-verbs--sent)) :feature)
                                                           :value)
                                                :refused)))
@@ -4138,6 +4138,8 @@ name are fixed."
                  ((symbol-function 'agent-repl-verbs--read-repository)
                   (lambda (&rest _) (agent-repl-test-verbs--repo-ref)))
                  ((symbol-function 'agent-repl-verbs--explanation-engine-repository)
+                  (lambda () (agent-repl-test-verbs--repo-ref)))
+                 ((symbol-function 'agent-repl-verbs--mousecat-repository)
                   (lambda () (agent-repl-test-verbs--repo-ref)))
                  ((symbol-function 'agent-repl-verbs--read-model) (lambda (_repository) nil))
                  ((symbol-function 'agent-repl-verbs--read-prompt)
