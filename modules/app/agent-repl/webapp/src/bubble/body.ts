@@ -30,13 +30,20 @@ import {
   type TreeMeasureItem,
   type TreeMeasureOf,
 } from "../metaprompt-tree.js";
-import { computedPx, pageResizeObserver, placeChildren, queryAll, scrollbarWidthPx } from "../dom.js";
+import { computedPx, pageIntersectionObserver, pageResizeObserver, placeChildren, queryAll, scrollbarWidthPx } from "../dom.js";
 import { onDiscard, stopTicking } from "../feed/ticking.js";
 import { entryTreeHtml } from "../feed/entry-tree.js";
 import { RESPONSE_RUN_CLASS } from "../feed/response-run.js";
 import { applyTextReveal, clearTextReveal, fullTextOf, type RevealWindow } from "./text-reveal.js";
-import { FEED_TEXT_SCALE_PROPERTY, feedTextScaleToMeasure, onFeedTextScaleApplied } from "../feed/feed-text-scale.js";
+import {
+  FEED_TEXT_SCALE_PROPERTY,
+  feedTextLiveScale,
+  feedTextScaleToMeasure,
+  onFeedTextScaleApplied,
+  onFeedTextScaleLiveFrame,
+} from "../feed/feed-text-scale.js";
 import { oncePerFrame } from "../frame.js";
+import { perDocument } from "../per-document.js";
 
 const log = createLogger("webapp.bubble.body");
 
@@ -267,44 +274,98 @@ export const TREE_MEASURE_CLASS = "mp-measure";
  * WHILE THE FEED TEXT ZOOM GLIDES the probe is set at the wider of the size
  * drawn now and the size the zoom glides to (`feedTextScaleToMeasure`), so a
  * line wrapped to its widths fits at every size the glide passes through.
+ *
+ * GIVEN KNOWN, A SLOT'S MEMORY OF ITS PIECES (`PieceWidths`), every width the
+ * probe measures is kept in it with the scale it was measured at. WHILE A
+ * PINCH DRAWS THE SCALE LIVE (`feedTextLiveScale`) a piece KNOWN holds is not
+ * probed at all: its width is the kept one scaled to the live scale, since a
+ * piece's drawn width grows with the font size. A probe is a forced layout of
+ * the whole restyled feed, which a pinch frame cannot pay per tree, so only a
+ * piece KNOWN lacks (text streamed in mid-pinch) is probed, at the live scale.
+ * The pinch's end lands the scale and every tree is measured exactly again.
  */
 export function treeMeasure(
   body: HTMLElement,
   budget: number,
   firstLineBudget: number = budget,
   pieceMark?: SlotMark,
+  known?: PieceWidths,
 ): TreeMeasure {
   return {
     unit: "px",
     budget,
     firstLineBudget,
     widths: (items: readonly TreeMeasureItem[]): number[] => {
-      const probe = body.ownerDocument.createElement("div");
-      probe.className = `${TREE_CLASS} ${TREE_MEASURE_CLASS}`;
-      probe.style.cssText = "position:absolute;visibility:hidden;white-space:pre;left:-9999px;top:0;";
-      probe.style.setProperty(FEED_TEXT_SCALE_PROPERTY, String(feedTextScaleToMeasure(body.ownerDocument)));
-      const spans = items.map((item) => {
-        const line = body.ownerDocument.createElement("div");
-        line.className = TREE_LINE_CLASS;
-        const span = body.ownerDocument.createElement("span");
-        span.className = item.kind === "rails" ? TREE_RAILS_CLASS : "mp-content";
-        span.innerHTML = item.html;
-        line.append(span);
-        probe.append(line);
-        return span;
+      const doc = body.ownerDocument;
+      const live = feedTextLiveScale(doc);
+      if (known === undefined || live === null) {
+        const scale = feedTextScaleToMeasure(doc);
+        const widths = probeWidths(body, items, scale, pieceMark);
+        items.forEach((item, i) => known?.set(pieceKey(item), { px: widths[i], scale }));
+        return widths;
+      }
+      const missing = items.filter((item) => !known.has(pieceKey(item)));
+      if (missing.length > 0) {
+        const probed = probeWidths(body, missing, live, pieceMark);
+        missing.forEach((item, i) => known.set(pieceKey(item), { px: probed[i], scale: live }));
+      }
+      return items.map((item) => {
+        const kept = known.get(pieceKey(item));
+        if (kept === undefined) invariant("a tree piece was wrapped live with no width kept for it", { kind: item.kind, html: item.html });
+        return scaledPx(kept, live);
       });
-      pieceMark?.(probe);
-      body.appendChild(probe);
-      const widths = spans.map((span) => span.getBoundingClientRect().width);
-      probe.remove();
-      items.forEach((item, i) => {
-        if (stripTags(item.html) !== "" && !(widths[i] > 0)) {
-          unmeasurable("a tree piece with text measured no width", { kind: item.kind, html: item.html, width_px: widths[i] });
-        }
-      });
-      return widths;
     },
   };
+}
+
+/** A width drawn in px, and the feed text scale it was drawn at. */
+export interface MeasuredPx {
+  readonly px: number;
+  readonly scale: number;
+}
+
+/**
+ * A slot's tree pieces as last measured, by kind and HTML: what a pinch frame
+ * wraps the slot's trees from without a probe (`treeMeasure`).
+ */
+export type PieceWidths = Map<string, MeasuredPx>;
+
+/** The key ITEM is kept under in a `PieceWidths`. */
+function pieceKey(item: TreeMeasureItem): string {
+  return `${item.kind}\u0000${item.html}`;
+}
+
+/** MEASURED as it draws at SCALE: a drawn width grows with the font size. */
+export function scaledPx(measured: MeasuredPx, scale: number): number {
+  return (measured.px * scale) / measured.scale;
+}
+
+/** Each of ITEMS' drawn width in px, set at SCALE in a hidden probe inside BODY. */
+function probeWidths(body: HTMLElement, items: readonly TreeMeasureItem[], scale: number, pieceMark?: SlotMark): number[] {
+  const probe = body.ownerDocument.createElement("div");
+  probe.className = `${TREE_CLASS} ${TREE_MEASURE_CLASS}`;
+  probe.style.cssText = "position:absolute;visibility:hidden;white-space:pre;left:-9999px;top:0;";
+  probe.style.setProperty(FEED_TEXT_SCALE_PROPERTY, String(scale));
+  const spans = items.map((item) => {
+    const line = body.ownerDocument.createElement("div");
+    line.className = TREE_LINE_CLASS;
+    const span = body.ownerDocument.createElement("span");
+    span.className = item.kind === "rails" ? TREE_RAILS_CLASS : "mp-content";
+    span.innerHTML = item.html;
+    line.append(span);
+    probe.append(line);
+    return span;
+  });
+  pieceMark?.(probe);
+  body.appendChild(probe);
+  const widths = spans.map((span) => span.getBoundingClientRect().width);
+  probe.remove();
+  items.forEach((item, i) => {
+    if (stripTags(item.html) !== "" && !(widths[i] > 0)) {
+      unmeasurable("a tree piece with text measured no width", { kind: item.kind, html: item.html, width_px: widths[i] });
+    }
+  });
+  return widths;
 }
 
 /**
@@ -713,12 +774,39 @@ function invariant(reason: string, context: Record<string, unknown>): never {
  * the observer would never see: a tree is redrawn, its pieces measured again,
  * whenever the page lands a new scale (feed-text-scale.ts), so the engine
  * never breaks a line the wrap fitted at the old scale.
+ *
+ * A PINCH WRAPS THE TREES IN VIEW ON EVERY FRAME IT DRAWS. While the fingers
+ * move, the page draws each frame's scale without landing it, and a tree kept
+ * at its old wrap would either run past the bubble (the browser breaking its
+ * lines under the rails) or hang its continuation lines off a label pad as wide
+ * as the old scale drew it. So each live frame (`onFeedTextScaleLiveFrame`)
+ * redraws a body in view (`pageViewObserver`) from the widths its slots last
+ * measured, scaled to the live scale (`PieceWidths`), and the first-line room
+ * likewise: no probe, no layout read. A body that comes into view mid-pinch
+ * is redrawn then. The pinch's end lands the scale, and every tree is
+ * measured exactly again.
  */
 function armPainter(body: BubbleBody): Painter {
   let budgetPx: number | null = null;
   let deferred = false;
   let observer: ResizeObserver | null = null;
+  let inView = false;
+  // Each slot's pieces and first-line room as last measured (`treeMeasure`).
+  const pieceWidths = new WeakMap<HTMLElement, PieceWidths>();
+  const roomWidths = new WeakMap<HTMLElement, MeasuredPx>();
 
+  // The room ROOM keeps in SLOT, measured off the page, or while a pinch draws
+  // the scale live the room last measured, scaled to it.
+  const roomIn = (slot: HTMLElement, room: FirstLineRoom): FirstLineRoom => ({
+    px: (inBody) => {
+      const live = feedTextLiveScale(inBody.ownerDocument);
+      const kept = roomWidths.get(slot);
+      if (live !== null && kept !== undefined) return scaledPx(kept, live);
+      const px = room.px(inBody);
+      roomWidths.set(slot, { px, scale: live ?? feedTextScaleToMeasure(inBody.ownerDocument) });
+      return px;
+    },
+  });
   // The measure a tree in SLOT wraps by: the cap's budget, its first line
   // the slot's first-line room shorter when the tree opens the slot.
   const measureIn =
@@ -729,15 +817,23 @@ function armPainter(body: BubbleBody): Painter {
       return treeMeasure(
         body,
         budgetPx,
-        room === undefined ? budgetPx : firstLineBudgetPx(body, budgetPx, room),
+        room === undefined ? budgetPx : firstLineBudgetPx(body, budgetPx, roomIn(slot, room)),
         slotPieceMarks.get(slot),
+        pieceWidths.get(slot),
       );
     };
   const slots = (): HTMLElement[] => [
     ...queryAll<HTMLElement>(body, `[${MARKDOWN_SLOT_ATTRIBUTE}]`),
   ];
   const draw = (targets: readonly HTMLElement[]): void => {
+    // A paint at a landed scale measures every piece afresh, so a slot keeps
+    // only what its trees draw now; a live one adds to what it kept.
+    const live = feedTextLiveScale(body.ownerDocument) !== null;
     for (const slot of targets) {
+      if (!live || !pieceWidths.has(slot)) {
+        pieceWidths.set(slot, new Map());
+        roomWidths.delete(slot);
+      }
       const target = document.createElement("div");
       target.innerHTML = proseHtml(sourceOf(slot), measureIn(slot), { runControl: shellRunSlots.has(slot) });
       slotMarks.get(slot)?.(target);
@@ -767,8 +863,13 @@ function armPainter(body: BubbleBody): Painter {
     return bubble.getClientRects().length > 0 && containingBlockOf(cappedBoxOf(bubble)).clientWidth > 0;
   };
   const watch = (): void => {
-    if (observer === null) onDiscard(body, () => observer?.disconnect());
-    else observer.disconnect();
+    if (observer === null) {
+      onDiscard(body, () => observer?.disconnect());
+      watchView(body, (seen) => {
+        inView = seen;
+        if (seen) rewrapLive();
+      });
+    } else observer.disconnect();
     observer = observeContainingBlock(body, () => rewrap());
   };
 
@@ -812,7 +913,46 @@ function armPainter(body: BubbleBody): Painter {
   });
   onDiscard(body, stopRescale);
 
+  // A live frame redraws only a tree already wrapped once and in view, so it
+  // never measures a budget or reads whether the bubble is laid out.
+  function rewrapLive(): void {
+    if (feedTextLiveScale(body.ownerDocument) === null) return;
+    if (!inView || deferred || budgetPx === null || !body.isConnected || !drawsTree()) return;
+    draw(slots());
+  }
+  onDiscard(body, onFeedTextScaleLiveFrame(body.ownerDocument, rewrapLive));
+
   return { paint };
+}
+
+/** What each body the page's view observer watches is told: whether it is in view. */
+const viewWatches = new WeakMap<Element, (inView: boolean) => void>();
+
+/**
+ * The page's one observer of which bodies are in the viewport, for the pinch's
+ * live rewrap (`armPainter`). The webview always has one, so a page without it
+ * is the invariant broken.
+ */
+const pageViewObserver = perDocument(
+  (): IntersectionObserver => {
+    const Observer = pageIntersectionObserver();
+    if (Observer === null) invariant("the page has no IntersectionObserver to see which trees are in view", {});
+    return new Observer((entries) => {
+      for (const entry of entries) viewWatches.get(entry.target)?.(entry.isIntersecting);
+    });
+  },
+  (observer) => observer.disconnect(),
+);
+
+/** Tell SEEN whether BODY is in the viewport each time that changes, until BODY is discarded. */
+function watchView(body: HTMLElement, seen: (inView: boolean) => void): void {
+  const observer = pageViewObserver(body.ownerDocument);
+  viewWatches.set(body, seen);
+  observer.observe(body);
+  onDiscard(body, () => {
+    observer.unobserve(body);
+    viewWatches.delete(body);
+  });
 }
 
 /**

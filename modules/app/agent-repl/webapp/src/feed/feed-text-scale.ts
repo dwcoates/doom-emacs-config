@@ -50,12 +50,15 @@
  * - The scale is written once a frame, the latest the fingers reached, however
  *   many pinch events the frame carried (a trackpad sends several), so the
  *   feed is restyled and laid out at most once a frame.
- * - Whatever drew to the scale is told once, when the pinch ends, not on every
- *   frame. Every tree re-measuring its pieces is a forced layout of its own,
- *   and a feed full of trees doing that per event was the pinch's stutter. A
- *   tree keeps the wrap it had while the fingers move, and the browser wraps
- *   what no longer fits, as it does over a glide; it wraps to the settled
- *   scale once the fingers lift.
+ * - Whatever drew to the scale is told once, when the pinch ends, that the
+ *   scale landed (`onFeedTextScaleApplied`), and re-measures then. Every tree
+ *   re-measuring its pieces is a forced layout of its own, and a feed full of
+ *   trees doing that per event was the pinch's stutter.
+ * - Each frame that writes a new live scale tells only the live-frame
+ *   listeners (`onFeedTextScaleLiveFrame`), which must draw without reading
+ *   layout: a tree in view rewraps to the live scale (`feedTextLiveScale`)
+ *   from the widths it last measured, scaled, so its rails and continuation
+ *   lines stay whole while the fingers move (bubble/body.ts).
  */
 import { createLogger } from "../log.js";
 import { perDocument } from "../per-document.js";
@@ -114,18 +117,25 @@ export interface FeedTextScale {
   beginLive(): LiveScale | null;
   /** Tell LISTENER each time a scale lands, after it lands; answers the unsubscribe. */
   onApplied(listener: () => void): () => void;
+  /** The scale a pinch draws now, or null while no pinch holds the scale. */
+  liveScale(): number | null;
+  /** Tell LISTENER each frame a pinch writes a new live scale, after it is written; answers the unsubscribe. */
+  onLiveFrame(listener: () => void): () => void;
 }
 
 /** The page's scale over ENV. */
 export function createFeedTextScale(env: FeedTextScaleEnv): FeedTextScale {
   const { doc, presence, now, frame } = env;
   const listeners = createListeners<[]>();
+  const liveListeners = createListeners<[]>();
   const shownValue = (): string => doc.documentElement.style.getPropertyValue(FEED_TEXT_SCALE_PROPERTY);
   let pending: number | null = null;
   let range: FeedTextScaleRange | null = null;
   // The scale the daemon last pushed, which a failed pinch falls back to.
   let pushed: number | null = null;
   let live: LiveScale | null = null;
+  // The scale a pinch has written onto the page, while one holds it.
+  let liveWritten: number | null = null;
 
   /** Land SCALE now, and record how long the page took to take it. */
   const land = (scale: number, when: "shown" | "on-show"): void => {
@@ -186,9 +196,13 @@ export function createFeedTextScale(env: FeedTextScaleEnv): FeedTextScale {
     };
     // A hold that ended before its frame has drawn what it settled at.
     const writeAtFrame = oncePerFrame(frame, () => {
-      if (!over) write();
+      if (over || shownValue() === String(drawn)) return;
+      write();
+      liveWritten = drawn;
+      liveListeners.notify();
     });
     doc.documentElement.setAttribute(FEED_TEXT_LIVE_ATTRIBUTE, "");
+    liveWritten = base;
     const release = (): void => {
       if (over) {
         log.error("a pinch's hold on the feed text scale was released twice", {
@@ -199,6 +213,7 @@ export function createFeedTextScale(env: FeedTextScaleEnv): FeedTextScale {
       }
       over = true;
       live = null;
+      liveWritten = null;
       doc.documentElement.removeAttribute(FEED_TEXT_LIVE_ATTRIBUTE);
     };
     return {
@@ -287,6 +302,12 @@ export function createFeedTextScale(env: FeedTextScaleEnv): FeedTextScale {
     onApplied(listener) {
       return listeners.add(listener);
     },
+    liveScale() {
+      return liveWritten;
+    },
+    onLiveFrame(listener) {
+      return liveListeners.add(listener);
+    },
   };
 }
 
@@ -316,6 +337,16 @@ export function applyFeedTextScalePush(push: { scale: number; minScale: number; 
 /** Tell LISTENER each time this page lands a new scale, and each time its glide ends; answers the unsubscribe. */
 export function onFeedTextScaleApplied(doc: Document, listener: () => void): () => void {
   return pageFeedTextScale(doc).onApplied(listener);
+}
+
+/** Tell LISTENER each frame a pinch writes a new live scale on this page; answers the unsubscribe. */
+export function onFeedTextScaleLiveFrame(doc: Document, listener: () => void): () => void {
+  return pageFeedTextScale(doc).onLiveFrame(listener);
+}
+
+/** The scale a pinch draws on DOC's page now, or null while no pinch holds it. */
+export function feedTextLiveScale(doc: Document): number | null {
+  return pageFeedTextScale(doc).liveScale();
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   createFeedTextScale,
   feedTextScaleToMeasure,
   pageFeedTextScale,
+  type FeedTextScale,
 } from "../../src/feed/feed-text-scale.js";
 import { captureLogRecords, forwardedRecord } from "../log-capture.js";
 import type { PresenceCause } from "../../src/presence.js";
@@ -392,6 +393,83 @@ describe("createFeedTextScale's live hold", () => {
     frames.run();
     // Assert
     expect([answered, currentScale()]).toEqual([want, String(want)]);
+  });
+
+  it("tells the live-frame listeners after each frame writes a new scale, at that scale", () => {
+    // Arrange
+    const scale = shownScale();
+    const seen: (number | null)[] = [];
+    scale.onLiveFrame(() => seen.push(scale.liveScale()));
+    const hold = scale.beginLive()!;
+    // Act
+    hold.draw(1.5);
+    frames.run();
+    hold.draw(1.7);
+    frames.run();
+    // Assert
+    expect(seen).toEqual([1.5, 1.7]);
+  });
+
+  it("tells the live-frame listeners nothing at a frame that writes no new scale", () => {
+    // Arrange
+    const scale = shownScale();
+    const told = vi.fn();
+    scale.onLiveFrame(told);
+    const hold = scale.beginLive()!;
+    // Act
+    hold.draw(1.2);
+    frames.run();
+    // Assert
+    expect(told).not.toHaveBeenCalled();
+  });
+
+  it("tells the live-frame listeners nothing when the pinch ends", () => {
+    // Arrange
+    const scale = shownScale();
+    const told = vi.fn();
+    scale.onLiveFrame(told);
+    const hold = scale.beginLive()!;
+    hold.draw(1.5);
+    // Act
+    hold.end();
+    frames.run();
+    // Assert
+    expect(told).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { name: "no live scale before a pinch", act: () => {}, want: null },
+    { name: "the scale drawn when the pinch began", act: (s: FeedTextScale) => s.beginLive(), want: 1.2 },
+    {
+      name: "no live scale once the pinch ends",
+      act: (s: FeedTextScale) => {
+        const hold = s.beginLive()!;
+        hold.draw(1.5);
+        frames.run();
+        hold.end();
+      },
+      want: null,
+    },
+    { name: "no live scale once the pinch is reverted", act: (s: FeedTextScale) => s.beginLive()!.revert(), want: null },
+  ])("answers $name", ({ act, want }) => {
+    // Arrange
+    const scale = shownScale();
+    // Act
+    act(scale);
+    // Assert
+    expect(scale.liveScale()).toBe(want);
+  });
+
+  it("answers the live scale a frame wrote, not one still waiting for its frame", () => {
+    // Arrange
+    const scale = shownScale();
+    const hold = scale.beginLive()!;
+    hold.draw(1.5);
+    frames.run();
+    // Act
+    hold.draw(1.7);
+    // Assert
+    expect(scale.liveScale()).toBe(1.5);
   });
 
   it("keeps a scale pushed mid-pinch rather than drawing it", () => {
