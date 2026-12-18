@@ -52,7 +52,7 @@ import { createArrangeHold } from "./arrange.js";
 import { createSidebarView } from "./view.js";
 import type { RailContext } from "./context.js";
 import { disposeWorkspaceRoster, drawWorkspaceRosterCounted, rosterDrawChanged } from "./roster.js";
-import { nextFrame } from "../frame.js";
+import { nextFrame, oncePerFrame } from "../frame.js";
 import { guardMalformedNow } from "../rpc/guard.js";
 import { paintCurrent, placeOpenRowDetails } from "./row.js";
 import { SPACE_LEAD_ATTRIBUTE } from "./row-slots.js";
@@ -471,7 +471,6 @@ function mountSidebarIn(
   const selectionPaint = createSelectionPaint({ wallNow: deps.wallNow ?? (() => Date.now()), frame }, deps.recordLatency);
   /** The newest streams offered to the rail, drawn or still held for their merged pages. */
   let latest: RosterStreams | null = null;
-  let scheduled = false;
   let disposed = false;
   /** The pushes offered since the last frame drew, and the local events that asked for it (`RosterDrawCause`). */
   let pushes = 0;
@@ -500,35 +499,30 @@ function mountSidebarIn(
     schedule();
   }
 
-  function schedule(): void {
-    if (scheduled) return;
-    scheduled = true;
-    frame(() => {
-      scheduled = false;
-      const newest = latest;
-      if (disposed || newest === null) return;
-      // The push's stream returned before this frame, so streams the draw
-      // finds malformed are filed here, as the stream would have filed them.
-      guardMalformedNow(ctx, "sidebar.roster-draw", () => {
-        // A PUSH WHOSE MERGED PAGES DO NOT AGREE WITH ITS SUMMARY IS HELD,
-        // every stream of it, until they do (merged-pages.ts): the rail never
-        // draws a workspace both open and merged, nor in neither.
-        const chat = showsChat(requireMessage(newest.workspaces.appSwitcher, "WorkspaceRoster.app_switcher"));
-        // THE BAND IS DRAWN ONLY WHILE IT IS THE SECTION SHOWN (`section-heading.ts`).
-        const menuPath = "WorkspaceRoster.section_menu";
-        // A ROSTER FROM AN INCUMBENT OF AN EARLIER BUILD CARRIES NO MENU, and
-        // shows Open (`mid-deploy.ts`).
-        const mergedShown =
-          !incumbentRoster(newest.workspaces) &&
-          drawRosterShownSection(requireMessage(newest.workspaces.sectionMenu, menuPath).shown, `${menuPath}.shown`) === "recentlyMerged";
-        if (rail.mergedPages.agree(chat || !mergedShown ? null : newest.recentlyMerged, "RosterPush.recently_merged") === "hold") return;
-        const cause = { pushes, local: [...localCauses] };
-        pushes = 0;
-        localCauses.clear();
-        timeRosterDraw(body, placement.case, cause, (mark) => drawRosterNow(newest, mark), drawTiming);
-      });
+  const schedule = oncePerFrame(frame, () => {
+    const newest = latest;
+    if (disposed || newest === null) return;
+    // The push's stream returned before this frame, so streams the draw
+    // finds malformed are filed here, as the stream would have filed them.
+    guardMalformedNow(ctx, "sidebar.roster-draw", () => {
+      // A PUSH WHOSE MERGED PAGES DO NOT AGREE WITH ITS SUMMARY IS HELD,
+      // every stream of it, until they do (merged-pages.ts): the rail never
+      // draws a workspace both open and merged, nor in neither.
+      const chat = showsChat(requireMessage(newest.workspaces.appSwitcher, "WorkspaceRoster.app_switcher"));
+      // THE BAND IS DRAWN ONLY WHILE IT IS THE SECTION SHOWN (`section-heading.ts`).
+      const menuPath = "WorkspaceRoster.section_menu";
+      // A ROSTER FROM AN INCUMBENT OF AN EARLIER BUILD CARRIES NO MENU, and
+      // shows Open (`mid-deploy.ts`).
+      const mergedShown =
+        !incumbentRoster(newest.workspaces) &&
+        drawRosterShownSection(requireMessage(newest.workspaces.sectionMenu, menuPath).shown, `${menuPath}.shown`) === "recentlyMerged";
+      if (rail.mergedPages.agree(chat || !mergedShown ? null : newest.recentlyMerged, "RosterPush.recently_merged") === "hold") return;
+      const cause = { pushes, local: [...localCauses] };
+      pushes = 0;
+      localCauses.clear();
+      timeRosterDraw(body, placement.case, cause, (mark) => drawRosterNow(newest, mark), drawTiming);
     });
-  }
+  });
 
   /**
    * Draw every stream of one push into the rail, marking each phase's end;

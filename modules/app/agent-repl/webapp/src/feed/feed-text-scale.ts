@@ -61,7 +61,7 @@ import { createLogger } from "../log.js";
 import { perDocument } from "../per-document.js";
 import { pagePresence, type Presence } from "../presence.js";
 import { createListeners } from "../listeners.js";
-import { nextFrame } from "../frame.js";
+import { nextFrame, oncePerFrame } from "../frame.js";
 
 const log = createLogger("webapp.feed.feed-text-scale");
 
@@ -180,11 +180,14 @@ export function createFeedTextScale(env: FeedTextScaleEnv): FeedTextScale {
     const base = drawnTarget();
     // The scale the fingers reached, which the next frame writes.
     let drawn = base;
-    let framed = false;
     let over = false;
     const write = (): void => {
       if (shownValue() !== String(drawn)) doc.documentElement.style.setProperty(FEED_TEXT_SCALE_PROPERTY, String(drawn));
     };
+    // A hold that ended before its frame has drawn what it settled at.
+    const writeAtFrame = oncePerFrame(frame, () => {
+      if (!over) write();
+    });
     doc.documentElement.setAttribute(FEED_TEXT_LIVE_ATTRIBUTE, "");
     const release = (): void => {
       if (over) {
@@ -210,13 +213,7 @@ export function createFeedTextScale(env: FeedTextScaleEnv): FeedTextScale {
           throw new Error("feed text scale: drew after the live hold ended");
         }
         drawn = clampScale(scale, rangeNow);
-        if (framed) return drawn;
-        framed = true;
-        frame(() => {
-          framed = false;
-          // A hold that ended before its frame has drawn what it settled at.
-          if (!over) write();
-        });
+        writeAtFrame();
         return drawn;
       },
       end() {
