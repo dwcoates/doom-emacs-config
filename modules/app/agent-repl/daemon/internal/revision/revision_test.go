@@ -358,6 +358,22 @@ func TestARevisionsBriefLimitsAddedSubbranchesToOneDepthPerChangedBranch(t *test
 	}
 }
 
+func TestARevisionsBriefDemandsTheBriefestPossibleUpdate(t *testing.T) {
+	// Arrange.
+	h := newHarness(t, &fakeShim{answer: succeeded}, repoPromptsDir)
+
+	// Act.
+	h.reviseAndWait(t, ask("entropy", "what does this mean"))
+
+	// Assert.
+	brief := h.shim.asked()[0].GetInstruction().GetContent().GetBlocks()[0].GetText().GetText()
+	for _, want := range []string{"Always make the update as brief as possible", "the fewest branches and the fewest words", "never pad"} {
+		if !strings.Contains(brief, want) {
+			t.Fatalf("the brief lacks %q: %q", want, brief)
+		}
+	}
+}
+
 func TestASucceededRevisionLeavesThePendingStateToThePageLine(t *testing.T) {
 	// Arrange.
 	h := newHarness(t, &fakeShim{answer: succeeded}, repoPromptsDir)
