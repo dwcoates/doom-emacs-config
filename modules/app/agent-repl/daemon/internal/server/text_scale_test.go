@@ -3,7 +3,12 @@ package server
 import (
 	"context"
 	"errors"
+	"math"
+	"os"
+	"regexp"
 	"testing"
+
+	"connectrpc.com/connect"
 
 	"agent-repld/internal/dlog"
 )
@@ -161,5 +166,54 @@ func TestEveryTextZoomIsOneTextScale(t *testing.T) {
 	}
 	if feed.name != "feed" || sidebar.name != "sidebar" {
 		t.Fatalf("surfaces named %q and %q, want feed and sidebar", feed.name, sidebar.name)
+	}
+}
+
+// TestValidateTextScale pins the one check every surface's set makes of its
+// scale: a finite number above zero passes, and anything else is
+// InvalidArgument saying why.
+func TestValidateTextScale(t *testing.T) {
+	tests := []struct {
+		name    string
+		scale   float64
+		wantErr bool
+	}{
+		{name: "a size passes", scale: 1.2},
+		{name: "zero is refused", scale: 0, wantErr: true},
+		{name: "a negative is refused", scale: -1, wantErr: true},
+		{name: "not a number is refused", scale: math.NaN(), wantErr: true},
+		{name: "infinity is refused", scale: math.Inf(1), wantErr: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act.
+			err := validateTextScale(tc.scale, "no size")
+
+			// Assert.
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("err = %v, want an error: %v", err, tc.wantErr)
+			}
+			if err != nil && err.Code() != connect.CodeInvalidArgument {
+				t.Fatalf("code = %v, want InvalidArgument", err.Code())
+			}
+		})
+	}
+}
+
+// TestEveryTextScaleSetValidatesThroughOneCheck pins that each surface's set
+// validator calls validateTextScale rather than a check of its own.
+func TestEveryTextScaleSetValidatesThroughOneCheck(t *testing.T) {
+	// Arrange.
+	source, err := os.ReadFile("validate.go")
+	if err != nil {
+		t.Fatalf("read validate.go: %v", err)
+	}
+
+	// Act.
+	shared := regexp.MustCompile(`(?s)func validateSet(Feed|Sidebar)TextScaleRequest\([^)]*\) \*connect\.Error \{\s*return validateTextScale\(`).FindAllSubmatch(source, -1)
+
+	// Assert.
+	if len(shared) != 2 {
+		t.Fatalf("%d set validators go through validateTextScale, want the feed's and the sidebar's", len(shared))
 	}
 }
