@@ -16,6 +16,11 @@ import ApplicationServices
 // and the closer never touches it: the full panel holds the widgets' grid
 // (`AXOpaqueProviderGrid`) beside the list and the overlay group too
 // (measured 2026-12-15), and a panel without the grid holds no overlay group.
+// A window on screen holding no notification is that same window with its
+// scroll area holding a bare group: left so for a moment after a notification
+// closes (measured 2026-11-26), and at times opened so by macOS in place of
+// the window it closed (seen 2026-12-18 10:42:39, 8 ms after the window
+// before it closed while it was read).
 
 /// The bundle identifier of the process that draws every notification.
 public let notificationCenterBundleID = "com.apple.notificationcenterui"
@@ -32,6 +37,14 @@ public let onScreenOverlayIdentifier = "widgets-overlay-view"
 /// Notification Center panel holds beside its history, which no window on
 /// screen holds.
 public let widgetGridSubrole = "AXOpaqueProviderGrid"
+
+/// The subroles of the containers a window on screen holding no notification
+/// is built from: the window's own, and its hosting group's.
+public let idleOnScreenContainerSubroles: Set<String> = ["AXSystemDialog", "AXHostingView"]
+
+/// The roles of the containers a window on screen holding no notification is
+/// built from, outside its overlay group.
+public let idleOnScreenContainerRoles: Set<String> = ["AXWindow", "AXGroup", "AXScrollArea"]
 
 /// The subrole prefix every notification's group carries.
 public let notificationSubrolePrefix = "AXNotificationCenter"
@@ -76,8 +89,8 @@ public func actionName(_ raw: String) -> String {
 
 /// Reads Notification Center's windows, each with the key naming it: every
 /// notification shown on screen, by identifier with its element, each window
-/// holding one, each window that is neither the panel nor holds a
-/// notification group, each holding a group it cannot act on, each whose
+/// holding one, each window on screen holding none (`isIdleOnScreen`), each
+/// other window that is neither the panel nor holds a notification group, each holding a group it cannot act on, each whose
 /// role could not be read and that shows no notification group, each entry
 /// that is the application element itself, and each window that closed
 /// before or while it was read.
@@ -105,6 +118,8 @@ public func scanWindows<Node: AccessibilityNode>(_ windows: [(key: String, node:
             break
         case .unreadable(let layout):
             scan.unreadableWindows[window.key] = layout
+        case .idle(let layout):
+            scan.idleWindows[window.key] = layout
         case .empty(let layout):
             scan.emptyWindows[window.key] = layout
         case .groups(let found, let unrecognizedLayout):
@@ -127,6 +142,7 @@ private enum WindowRead<Node: AccessibilityNode> {
     case application
     case panel
     case unreadable(layout: String)
+    case idle(layout: String)
     case empty(layout: String)
     /// Each notification its groups show, with the group's element, and its
     /// layout when it holds a group with no identifier, which cannot be found
@@ -141,7 +157,8 @@ private func readWindow<Node: AccessibilityNode>(_ node: Node) -> WindowRead<Nod
     let found = notificationGroups(in: node)
     if found.isEmpty {
         let layout = layoutOutline(node)
-        return node.roleError != nil ? .unreadable(layout: layout) : .empty(layout: layout)
+        if node.roleError != nil { return .unreadable(layout: layout) }
+        return isIdleOnScreen(node) ? .idle(layout: layout) : .empty(layout: layout)
     }
     var notifications: [(ShownNotification, Node)] = []
     var unidentified = false
@@ -196,6 +213,24 @@ private func isPanel<Node: AccessibilityNode>(_ node: Node) -> Bool {
     holds(node) { $0.subrole == widgetGridSubrole }
         || (holds(node) { $0.identifier == notificationListIdentifier }
             && !holds(node) { $0.identifier == onScreenOverlayIdentifier })
+}
+
+/// Whether `node` is a window on screen holding no notification: it holds
+/// the overlay group, and every element outside that group is a bare
+/// container, carrying no identifier, description or action and no subrole
+/// but a container's. Any other element, such as a notification whose
+/// subrole macOS renamed, makes the window one this launcher does not
+/// recognize.
+func isIdleOnScreen<Node: AccessibilityNode>(_ node: Node) -> Bool {
+    func bare(_ node: Node) -> Bool {
+        if node.identifier == onScreenOverlayIdentifier { return true }
+        guard let role = node.role, idleOnScreenContainerRoles.contains(role),
+              node.subrole.map(idleOnScreenContainerSubroles.contains) ?? true,
+              node.identifier?.isEmpty ?? true, node.nodeDescription?.isEmpty ?? true,
+              node.rawActionNames.isEmpty else { return false }
+        return node.children.allSatisfy(bare)
+    }
+    return holds(node) { $0.identifier == onScreenOverlayIdentifier } && bare(node)
 }
 
 /// Whether `node` or any element under it matches `matches`.

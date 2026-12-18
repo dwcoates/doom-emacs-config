@@ -88,12 +88,15 @@ public struct ScreenScan: Equatable, Sendable {
     /// (a layout it does not recognize), by a key naming the window for as
     /// long as it is open, with its layout (`layoutOutline`).
     public var unrecognizedWindows: [String: String]
-    /// Each window holding neither a notification group nor the panel's
-    /// list, by key, with its layout. A banner's window is left so for a
-    /// moment after its notification leaves (measured on macOS 26.2,
-    /// 2026-11-26: 6 ms after a Close, `AXScrollArea(AXGroup)`); a window
-    /// that never held a notification and is empty is a layout this launcher
-    /// does not recognize.
+    /// Each window on screen holding no notification (`isIdleOnScreen`), by
+    /// key, with its layout. A banner's window is left so for a moment after
+    /// its notification leaves (measured on macOS 26.2, 2026-11-26: 6 ms
+    /// after a Close, `AXScrollArea(AXGroup)`), and macOS at times opens one
+    /// so in place of the window it closed (seen 2026-12-18).
+    public var idleWindows: [String: String]
+    /// Each other window holding neither a notification group nor the
+    /// panel's list, by key, with its layout. One that never held a
+    /// notification is a layout this launcher does not recognize.
     public var emptyWindows: [String: String]
     /// Each window whose role Accessibility could not read and that shows no
     /// notification group, by key, with its layout, which carries the error
@@ -112,11 +115,12 @@ public struct ScreenScan: Equatable, Sendable {
     public var vanishedWindows: Set<String>
 
     public init(notifications: [ShownNotification], unrecognizedWindows: [String: String] = [:],
-                emptyWindows: [String: String] = [:], unreadableWindows: [String: String] = [:],
+                idleWindows: [String: String] = [:], emptyWindows: [String: String] = [:], unreadableWindows: [String: String] = [:],
                 notificationWindows: Set<String> = [],
                 applicationEntries: Set<String> = [], vanishedWindows: Set<String> = []) {
         self.notifications = notifications
         self.unrecognizedWindows = unrecognizedWindows
+        self.idleWindows = idleWindows
         self.emptyWindows = emptyWindows
         self.unreadableWindows = unreadableWindows
         self.notificationWindows = notificationWindows
@@ -189,7 +193,7 @@ public final class NotificationCloser {
     /// Identifiers already recorded as unreadable or refused, so each is
     /// recorded once rather than at every change of the screen.
     private var reported: Set<String> = []
-    /// Unrecognized or empty windows already recorded, by key.
+    /// Windows already recorded, by key.
     private var reportedWindows: Set<String> = []
     /// Each window on screen seen holding a notification, by key: once it is
     /// empty, its notification left rather than its layout changed.
@@ -212,9 +216,12 @@ public final class NotificationCloser {
     /// screen is forgotten.
     public func screenChanged() {
         guard let scan = look() else { return }
-        for (window, layout) in scan.emptyWindows.sorted(by: { $0.key < $1.key }) where !reportedWindows.contains(window) {
+        let holdingNone = scan.idleWindows.merging(scan.emptyWindows) { idle, _ in idle }
+        for (window, layout) in holdingNone.sorted(by: { $0.key < $1.key }) where !reportedWindows.contains(window) {
             if heldNotification.contains(window) {
                 log.debug(CloserOp.close, "a Notification Center window emptied as its notification left", ["window": window, "layout": layout])
+            } else if scan.idleWindows[window] != nil {
+                log.debug(CloserOp.close, "a Notification Center window on screen holds no notification", ["window": window, "layout": layout])
             } else {
                 warnUnrecognized(window, layout)
             }
@@ -236,10 +243,11 @@ public final class NotificationCloser {
         for window in scan.vanishedWindows.sorted() where !reportedWindows.contains(window) {
             log.debug(CloserOp.close, "a Notification Center window closed while it was read", ["window": window])
         }
-        reportedWindows = Set(scan.unrecognizedWindows.keys).union(scan.emptyWindows.keys).union(scan.unreadableWindows.keys)
+        reportedWindows = Set(scan.unrecognizedWindows.keys).union(scan.idleWindows.keys).union(scan.emptyWindows.keys).union(scan.unreadableWindows.keys)
             .union(scan.applicationEntries).union(scan.vanishedWindows)
         heldNotification = heldNotification.union(scan.notificationWindows)
-            .intersection(scan.notificationWindows.union(scan.unrecognizedWindows.keys).union(scan.emptyWindows.keys)
+            .intersection(scan.notificationWindows.union(scan.unrecognizedWindows.keys).union(scan.idleWindows.keys)
+                .union(scan.emptyWindows.keys)
                 .union(scan.unreadableWindows.keys))
         let now = scheduler.now()
         var shown: Set<String> = []

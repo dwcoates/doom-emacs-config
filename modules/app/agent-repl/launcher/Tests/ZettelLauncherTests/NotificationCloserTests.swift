@@ -347,6 +347,54 @@ final class NotificationCloserTests: XCTestCase {
         XCTAssertEqual(emptied.first?.context["layout"], "AXWindow(AXGroup)")
     }
 
+    func testAWindowOnScreenHoldingNoNotificationIsRecordedOnceAndNotWarned() {
+        // Arrange: macOS opened the on-screen window empty, in place of the
+        // one it closed (seen 2026-12-18).
+        screen.shown = ScreenScan(notifications: [], idleWindows: ["w1": "AXWindow(AXGroup)"])
+
+        // Act
+        closer.screenChanged()
+        closer.screenChanged()
+
+        // Assert
+        XCTAssertTrue(log.records.filter { $0.level == .warn }.isEmpty)
+        let idle = log.records.filter { $0.level == .debug && $0.message == "a Notification Center window on screen holds no notification" }
+        XCTAssertEqual(idle.map { $0.context["window"] }, ["w1"])
+        XCTAssertEqual(idle.first?.context["layout"], "AXWindow(AXGroup)")
+    }
+
+    func testAWindowOnScreenEmptiedAfterItsNotificationLeftIsRecordedAsEmptied() {
+        // Arrange
+        screen.shown = ScreenScan(notifications: [slack("A")], notificationWindows: ["w1"])
+        closer.screenChanged()
+        scheduler.fireArmed()
+
+        // Act
+        screen.shown = ScreenScan(notifications: [], idleWindows: ["w1": "AXWindow(AXGroup)"])
+        closer.screenChanged()
+        closer.screenChanged()
+
+        // Assert
+        XCTAssertTrue(log.records.filter { $0.level == .warn }.isEmpty)
+        let emptied = log.records.filter { $0.level == .debug && $0.message == "a Notification Center window emptied as its notification left" }
+        XCTAssertEqual(emptied.map { $0.context["window"] }, ["w1"])
+    }
+
+    func testAWindowOnScreenStillRemembersItHeldANotification() {
+        // Arrange: w1 held a notification and emptied.
+        screen.shown = ScreenScan(notifications: [slack("A")], notificationWindows: ["w1"])
+        closer.screenChanged()
+        screen.shown = ScreenScan(notifications: [], idleWindows: ["w1": "AXWindow(AXGroup)"])
+        closer.screenChanged()
+
+        // Act: it turns unreadable as macOS tears it down.
+        screen.shown = ScreenScan(notifications: [], unreadableWindows: ["w1": "?[AXError -25204]"])
+        closer.screenChanged()
+
+        // Assert
+        XCTAssertTrue(log.records.filter { $0.level == .warn }.isEmpty)
+    }
+
     func testAnEmptyWindowThatNeverHeldANotificationIsWarned() {
         // Arrange
         screen.shown = ScreenScan(notifications: [], emptyWindows: ["w1": "AXWindow(AXGroup)"])
