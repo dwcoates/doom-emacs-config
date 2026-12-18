@@ -700,7 +700,9 @@ THE SLUG NAMES THE RPC (`elisp.host.<op>-refused'), so a reader can ask
 for every refusal of one verb.  The two handover arms are not refusals of
 the verb at all — they are the daemon telling Emacs where the workspace
 went — so they are INFO and go to `agent-repl-host-handle-refusal', the
-one place the handover walk lives."
+one place the handover walk lives.  An `unknown_workspace' answering a
+workspace this editor has already forgotten is INFO too: the daemon
+dropped it while the call was in flight."
   (let* ((arm (plist-get value :cause))
          (keyword (plist-get arm :arm)))
     (cond
@@ -729,6 +731,15 @@ one place the handover walk lives."
      ;; three times a second for minutes (2026-10-11).
      ((eq keyword :transfer-deferred)
       (agent-repl--info ws "elisp.host.{op}-transfer-deferred ws={ws}" :op op :ws ws))
+     ;; THE DAEMON DROPPED WS WHILE THE CALL WAS IN FLIGHT, and this editor
+     ;; has forgotten WS since: the drop is what tore its tab down, and the
+     ;; teardown's own reports (the page's unload among them) go out before
+     ;; the forget.  The answer is news about a workspace no longer viewed,
+     ;; so it is recorded and dropped (deploy 2026-12-17T23:10:11: an undone
+     ;; production dispatch deleted its first child).  An `unknown_workspace'
+     ;; for a workspace this editor still holds stays an error below.
+     ((and (eq keyword :unknown-workspace) (null (agent-repl-host--entry ws)))
+      (agent-repl--info ws "elisp.host.{op}-after-forget ws={ws}" :op op :ws ws))
      (t
       (agent-repl--error ws "elisp.host.{op}-refused ws={ws} error={error}" :op op
                          :ws ws :error (prin1-to-string value))))))
