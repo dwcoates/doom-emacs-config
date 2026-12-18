@@ -109,8 +109,11 @@ const (
 	// ArmUnknownLandingTarget is a create that lands into a workspace the
 	// registry does not hold in the create's repository.
 	ArmUnknownLandingTarget = "unknown_landing_target"
+	// ArmOriginRemoteMissing is a primary create cut from origin in a
+	// repository that has no origin remote, so nothing could be fetched.
+	ArmOriginRemoteMissing = "origin_remote_missing"
 	// ArmOriginFetchFailed is a primary create cut from origin whose fetch of
-	// origin's primary branch failed.
+	// origin's primary branch failed although the remote exists.
 	ArmOriginFetchFailed = "origin_fetch_failed"
 	// ArmUnknownForkSource is a create whose context forks a workspace the
 	// registry does not hold, in any repository.

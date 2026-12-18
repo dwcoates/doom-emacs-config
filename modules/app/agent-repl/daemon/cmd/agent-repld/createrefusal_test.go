@@ -63,6 +63,8 @@ var createRefusals = func() []describedRefusal {
 		set("unknown_close_after", "unknown_close_after", &agentreplv1.CreateWorkspaceUnknownCloseAfter{Workspace: ref("/w/c")},
 			"the workspace to close once the one-shot lands, /w/c, is not open, is in another repository, or is the requester itself"),
 		set("unknown_requester", "unknown_requester", &agentreplv1.CreateWorkspaceUnknownRequester{Workspace: ref("/w/r")}, "the daemon has no requesting workspace /w/r"),
+		with("origin_remote_missing", map[string]any{"repo_dir": "/r/p", "remote": "origin"},
+			`the repository /r/p has no remote "origin" to cut the workspace from; create it without -origin-master`),
 		with("origin_fetch_failed", map[string]any{"detail": "offline"}, "fetching origin's primary branch failed (offline)"),
 		with("transferring_away", map[string]any{"address": "127.0.0.1:9"},
 			"the daemon is handing its workspaces to its successor at 127.0.0.1:9 and admits no new create; create it again there"),

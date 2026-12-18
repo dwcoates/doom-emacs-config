@@ -913,11 +913,12 @@ a catalog, so model M could not be named."
   "Decode CreateWorkspaceError from JSON into (:cause (:arm ARM :value V)).
 THE ARM IS THE REFUSAL, so an unset cause is a contract breach and an
 arm this codec does not know is refused as an unknown field.  The
-source-branch, subagent and close-after arms, `origin_fetch_failed' and
-`unknown_landing_target' are not decoded: a create cut from a source
-branch, forking a subagent, closing another workspace, cut from origin or
-naming a landing target is an agent\='s request, never the editor\='s, so
-one answering an editor create is a breach."
+source-branch, subagent and close-after arms, `origin_fetch_failed',
+`origin_remote_missing' and `unknown_landing_target' are not decoded:
+a create cut from a source branch, forking a subagent, closing another
+workspace, cut from origin or naming a landing target is an agent\='s
+request, never the editor\='s, so one answering an editor create is a
+breach."
   (let ((message "CreateWorkspaceError"))
     (agent-repl-wire-verbs--check-keys message json '(ungatedWithoutConsent noSlug briefMissing unknownRepository worktreeCreationFailed spawnFailed oneShotPolicyMissing namingFailed insideTemporaryDirectory unknownForkSource forkSourceHasNoConversation forkSourceHasNoFinishedTurn nameReserved nameHeld nameBranchExists invalidName unknownContextWorkspace unknownOwner unknownRequester parentNotOpen transferringAway standingDown modelNotInCatalog modelCatalogUnknown lifecycleConfigInvalid creationHookFailed))
     (list :cause

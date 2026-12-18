@@ -74,6 +74,9 @@ func describeCreateRefusal(e *agentreplv1.CreateWorkspaceError) (string, error) 
 		return fmt.Sprintf("%s is no vendor transcript (%s)", r.NotATranscript.GetPath(), r.NotATranscript.GetDetail()), nil
 	case *agentreplv1.CreateWorkspaceError_UnknownCloseAfter:
 		return fmt.Sprintf("the workspace to close once the one-shot lands, %s, is not open, is in another repository, or is the requester itself", r.UnknownCloseAfter.GetWorkspace().GetDir()), nil
+	case *agentreplv1.CreateWorkspaceError_OriginRemoteMissing:
+		m := r.OriginRemoteMissing
+		return fmt.Sprintf("the repository %s has no remote %q to cut the workspace from; create it without -origin-master", m.GetRepoDir(), m.GetRemote()), nil
 	case *agentreplv1.CreateWorkspaceError_OriginFetchFailed:
 		return fmt.Sprintf("fetching origin's primary branch failed (%s)", r.OriginFetchFailed.GetDetail()), nil
 	case *agentreplv1.CreateWorkspaceError_TransferringAway:

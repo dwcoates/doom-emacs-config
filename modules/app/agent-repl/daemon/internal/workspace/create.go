@@ -297,10 +297,20 @@ func (v *verbs) create(ctx context.Context, spec CreateSpec) (_ wsm.Workspace, e
 		if landsInto != nil {
 			panic(fmt.Sprintf("workspace: create %q lands into %q and is cut from origin; only a workspace landing on the primary branch is cut from it", branch, landsInto.ID))
 		}
+		// A repository with no such remote is refused as that, before any
+		// fetch: git's "does not appear to be a git repository" on a fetch
+		// says nothing of WHICH of the two it is.
+		if _, set, err := v.deps.Git.RemoteURL(ctx, repoDir, originRemote); err != nil {
+			return wsm.Workspace{}, err
+		} else if !set {
+			return wsm.Workspace{}, refuseWith(global, "CreateWorkspace", ArmOriginRemoteMissing,
+				fmt.Sprintf("%s has no remote %q to cut the workspace from", repoDir, originRemote), false,
+				map[string]any{"repo_dir": repoDir, "remote": originRemote})
+		}
 		fetched, err := v.deps.Git.FetchBranch(ctx, repoDir, originRemote, defaultBranch)
 		if err != nil {
 			return wsm.Workspace{}, refuseWith(global, "CreateWorkspace", ArmOriginFetchFailed,
-				fmt.Sprintf("origin's primary branch could not be fetched in %s", repoDir), false,
+				fmt.Sprintf("origin's primary branch could not be fetched in %s: %s", repoDir, err), false,
 				map[string]any{"detail": err.Error(), "repo_dir": repoDir, "remote": originRemote, "branch": defaultBranch,
 					"ref": gitclient.PrivateRemoteRef(originRemote, defaultBranch)})
 		}

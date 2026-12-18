@@ -475,8 +475,9 @@ export type WorkspaceLandingTargetPrimary = Message<"agentrepl.v1.WorkspaceLandi
   /**
    * SET: cut from the primary branch's tip on the remote `origin`, fetched as
    * the create runs, rather than from the local primary branch's tip. The
-   * workspace still lands onto the local primary branch. A fetch that fails
-   * refuses the create (CreateWorkspaceError.origin_fetch_failed). UNSET: the
+   * workspace still lands onto the local primary branch. A repository with no
+   * `origin` refuses the create (CreateWorkspaceError.origin_remote_missing),
+   * and a fetch that fails refuses it (CreateWorkspaceError.origin_fetch_failed). UNSET: the
    * local primary branch's tip.
    *
    * @generated from field: optional agentrepl.v1.WorkspaceLandingTargetPrimaryFromOrigin from_origin = 1;
