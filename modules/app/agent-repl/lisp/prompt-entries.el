@@ -374,7 +374,8 @@ command sends it again; DONE ends the report."
 
 (defun agent-repl-prompt-entries--neighbor (label way)
   "The label of LABEL's node WAY from it in its target tree, or nil.
-WAY is `:next', `:previous', `:following' or `:enclosing' (EntryNeighborDirection).
+WAY is `:next', `:previous', `:following' or `:enclosing'
+(EntryNeighborDirection).
 Nil, with the reason logged, when the composer is not reporting, no ref or
 connection stands, the daemon refused, or it never answered."
   (let* ((ws (agent-repl-prompt-entries--ws))
@@ -547,9 +548,9 @@ or before the label moves to the new label's end."
 
 (defun agent-repl-prompt-entries--step (way none)
   "Relabel point's entry to answer its node's neighbor WAY.
-WAY is `:following', `:enclosing' or `:previous' (EntryNeighborDirection).  A node with
-no neighbor that way keeps its label, and the composer flashes NONE, a
-format of the label."
+WAY is `:following', `:enclosing' or `:previous' (EntryNeighborDirection).
+A node with no neighbor that way keeps its label, and the composer flashes
+NONE, a format of the label."
   (agent-repl-prompt-entries--on-entry
    "step" way
    (lambda (label) (agent-repl-prompt-entries--neighbor label way))
