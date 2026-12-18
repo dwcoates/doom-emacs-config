@@ -246,6 +246,8 @@ func TestMergedPageBounds(t *testing.T) {
 		name        string
 		merges      int
 		page        uint32
+		pages       uint32
+		toLast      bool
 		wantFirst   string
 		wantRows    int
 		wantMore    bool
@@ -257,6 +259,12 @@ func TestMergedPageBounds(t *testing.T) {
 		{name: "a page past the end is a last page with no rows", merges: 25, page: 3, wantRows: 0, wantMore: false},
 		{name: "exactly ten merges are one last page", merges: 10, page: 0, wantFirst: "m-00", wantRows: 10, wantMore: false},
 		{name: "no merges answer an empty last page", merges: 0, page: 0, wantRows: 0, wantMore: false},
+		{name: "a reach of one page is the one page", merges: 25, page: 0, pages: 1, wantFirst: "m-00", wantRows: 10, wantMore: true, wantOmitted: 15},
+		{name: "a reach of two pages holds both with what is left after them", merges: 25, page: 0, pages: 2, wantFirst: "m-00", wantRows: 20, wantMore: true, wantOmitted: 5},
+		{name: "a reach of pages past the end holds the rest and is the last", merges: 25, page: 1, pages: 5, wantFirst: "m-10", wantRows: 15, wantMore: false},
+		{name: "a reach to the last from page 0 holds every merge", merges: 25, page: 0, toLast: true, wantFirst: "m-00", wantRows: 25, wantMore: false},
+		{name: "a reach to the last from a middle page holds the rest", merges: 25, page: 1, toLast: true, wantFirst: "m-10", wantRows: 15, wantMore: false},
+		{name: "a reach to the last past the end is a last page with no rows", merges: 25, page: 3, toLast: true, wantRows: 0, wantMore: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -265,7 +273,7 @@ func TestMergedPageBounds(t *testing.T) {
 			r.SetRegistry(pagedRegistry(tt.merges))
 
 			// Act.
-			page, err := r.MergedPage(sidebar.MergedPageQuery{Order: sidebar.MergedByMerge, Page: tt.page})
+			page, err := r.MergedPage(sidebar.MergedPageQuery{Order: sidebar.MergedByMerge, Page: tt.page, Pages: tt.pages, ToLast: tt.toLast})
 
 			// Assert.
 			if err != nil {
@@ -280,6 +288,21 @@ func TestMergedPageBounds(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestMergedPagePanicsOnAReachOfPagesAndToTheLast(t *testing.T) {
+	// Arrange.
+	r, _ := newResolver(t)
+	r.SetRegistry(pagedRegistry(25))
+	defer func() {
+		// Assert: two extents at once is the server's bug, never an answer.
+		if recover() == nil {
+			t.Fatal("MergedPage answered a reach naming two extents; want a panic")
+		}
+	}()
+
+	// Act.
+	_, _ = r.MergedPage(sidebar.MergedPageQuery{Order: sidebar.MergedByMerge, Pages: 2, ToLast: true})
 }
 
 func TestMergedPageOrders(t *testing.T) {
