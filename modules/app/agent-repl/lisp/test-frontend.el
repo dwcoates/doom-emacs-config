@@ -2223,6 +2223,52 @@ and loaded no page."
     ;; Act / Assert
     (should (null (agent-repl-frontend-reload-webview "alpha")))))
 
+;;;; ---- Following a directory move ---------------------------------------
+
+(ert-deftest agent-repl-test-frontend-dir-move-re-points-a-held-page-with-no-slot ()
+  "A moved workspace's held page is re-pointed even when no slot shows it."
+  ;; Arrange
+  (agent-repl-test--with-clean-state
+    (let ((reloaded nil))
+      (cl-letf (((symbol-function 'agent-repl-webhost-has-page-p) (lambda (_ws) t))
+                ((symbol-function 'agent-repl-webhost-reload-page)
+                 (lambda (ws) (setq reloaded ws) "ws-1")))
+        ;; Act
+        (let ((answer (agent-repl-frontend-follow-dir-move "alpha")))
+          ;; Assert
+          (should (equal answer "ws-1"))
+          (should (equal reloaded "alpha")))))))
+
+(ert-deftest agent-repl-test-frontend-dir-move-of-an-unheld-page-loads-nothing ()
+  "A moved workspace with no held page has nothing to re-point."
+  ;; Arrange
+  (agent-repl-test--with-clean-state
+    (let ((reloaded nil))
+      (cl-letf (((symbol-function 'agent-repl-webhost-has-page-p) (lambda (_ws) nil))
+                ((symbol-function 'agent-repl-webhost-reload-page)
+                 (lambda (ws) (setq reloaded ws) "ws-1")))
+        ;; Act
+        (let ((answer (agent-repl-frontend-follow-dir-move "alpha")))
+          ;; Assert
+          (should-not answer)
+          (should-not reloaded))))))
+
+(ert-deftest agent-repl-test-frontend-dir-move-points-a-deferred-page-at-the-new-dir ()
+  "A held page with no view takes the URL naming the directory the ref moved to."
+  ;; Arrange
+  (agent-repl-test--with-clean-state
+    (agent-repl-test-frontend--with-ref '(:id "ws-1" :dir "/w/new") "127.0.0.1:9"
+      (puthash "ws-1" (list :url "http://ws-ws-1.localhost:9/?workspace=ws-1&dir=%2Fw%2Fold"
+                            :why 'shown :deferred t)
+               agent-repl--webhost-pages)
+      ;; Act
+      (agent-repl-frontend-follow-dir-move "alpha")
+      ;; Assert
+      (should (equal (plist-get (gethash "ws-1" agent-repl--webhost-pages) :url)
+                     (agent-repl-frontend-webview-url "alpha")))
+      (should (string-match-p "dir=%2Fw%2Fnew"
+                              (plist-get (gethash "ws-1" agent-repl--webhost-pages) :url))))))
+
 ;;;; ---- Pre-creation eligibility ----------------------------------------
 
 (ert-deftest agent-repl-test-frontend-precreate-refuses-a-workspace-with-no-ref ()
