@@ -38,17 +38,30 @@
  * when the glide ends, to wrap to the size it settled at.
  *
  * A TRACKPAD PINCH DRAWS THE SCALE LIVE (feed/pinch-zoom.ts). While fingers
- * move, the page draws every scale they pass through itself (`beginLive`), at
- * once and without the glide (`FEED_TEXT_LIVE_ATTRIBUTE`, which styles.css
- * maps to no transition), clamped to the range the daemon pushes with every
- * scale (`setRange`). A push that lands mid-pinch is kept, not drawn: the pinch
- * owns what is drawn until it ends and its own scale is set. A pinch whose set
- * fails falls back to the scale the daemon last pushed (`LiveScale.revert`).
+ * move, the page draws the scale they reach itself (`beginLive`), without the
+ * glide (`FEED_TEXT_LIVE_ATTRIBUTE`, which styles.css maps to no transition),
+ * clamped to the range the daemon pushes with every scale (`setRange`). A push
+ * that lands mid-pinch is kept, not drawn: the pinch owns what is drawn until
+ * it ends and its own scale is set. A pinch whose set fails falls back to the
+ * scale the daemon last pushed (`LiveScale.revert`).
+ *
+ * A PINCH COSTS ONE LAYOUT A FRAME, so it follows the fingers smoothly:
+ *
+ * - The scale is written once a frame, the latest the fingers reached, however
+ *   many pinch events the frame carried (a trackpad sends several), so the
+ *   feed is restyled and laid out at most once a frame.
+ * - Whatever drew to the scale is told once, when the pinch ends, not on every
+ *   frame. Every tree re-measuring its pieces is a forced layout of its own,
+ *   and a feed full of trees doing that per event was the pinch's stutter. A
+ *   tree keeps the wrap it had while the fingers move, and the browser wraps
+ *   what no longer fits, as it does over a glide; it wraps to the settled
+ *   scale once the fingers lift.
  */
 import { createLogger } from "../log.js";
 import { perDocument } from "../per-document.js";
 import { pagePresence, type Presence } from "../presence.js";
 import { createListeners } from "../listeners.js";
+import { nextFrame } from "../frame.js";
 
 const log = createLogger("webapp.feed.feed-text-scale");
 
@@ -61,12 +74,14 @@ export const FEED_TEXT_LIVE_ATTRIBUTE = "data-feed-text-live";
 /** The operation every scale this page lands is recorded under. */
 export const FEED_TEXT_SCALE_APPLIED = "feed.text-scale.applied";
 
-/** What a page's scale needs: its document, whether it is shown, and a clock. */
+/** What a page's scale needs: its document, whether it is shown, a clock, and frames. */
 export interface FeedTextScaleEnv {
   readonly doc: Document;
   readonly presence: Pick<Presence, "shown" | "embedded" | "onChange">;
   /** A monotonic clock in ms, for how long a landing took. */
   readonly now: () => number;
+  /** The frame a pinch's live scale is written at (frame.ts); a test runs it by hand. */
+  readonly frame: (fn: () => void) => void;
 }
 
 /** The range the daemon clamps the scale to, pushed with every scale. */
@@ -79,11 +94,11 @@ export interface FeedTextScaleRange {
 export interface LiveScale {
   /** The scale drawn when the pinch began. */
   readonly base: number;
-  /** The scale drawn now. */
+  /** The scale the pinch reached: drawn now, or at the next frame. */
   current(): number;
-  /** Draw SCALE now, clamped to the range; answers the scale drawn. */
+  /** Draw SCALE at the next frame, clamped to the range; answers the scale it will draw. */
   draw(scale: number): number;
-  /** The pinch is over: answers the scale it settled at, which the page keeps drawn. */
+  /** The pinch is over: draws the scale it settled at now, tells the listeners once, and answers it. */
   end(): number;
   /** The settled scale could not be set: draw the scale the daemon last pushed. */
   revert(): void;
@@ -103,7 +118,7 @@ export interface FeedTextScale {
 
 /** The page's scale over ENV. */
 export function createFeedTextScale(env: FeedTextScaleEnv): FeedTextScale {
-  const { doc, presence, now } = env;
+  const { doc, presence, now, frame } = env;
   const listeners = createListeners<[]>();
   const shownValue = (): string => doc.documentElement.style.getPropertyValue(FEED_TEXT_SCALE_PROPERTY);
   let pending: number | null = null;
@@ -163,8 +178,13 @@ export function createFeedTextScale(env: FeedTextScaleEnv): FeedTextScale {
   /** Hold the drawn scale for one pinch over RANGE_NOW. */
   const holdLive = (rangeNow: FeedTextScaleRange): LiveScale => {
     const base = drawnTarget();
+    // The scale the fingers reached, which the next frame writes.
     let drawn = base;
+    let framed = false;
     let over = false;
+    const write = (): void => {
+      if (shownValue() !== String(drawn)) doc.documentElement.style.setProperty(FEED_TEXT_SCALE_PROPERTY, String(drawn));
+    };
     doc.documentElement.setAttribute(FEED_TEXT_LIVE_ATTRIBUTE, "");
     const release = (): void => {
       if (over) {
@@ -189,20 +209,31 @@ export function createFeedTextScale(env: FeedTextScaleEnv): FeedTextScale {
           });
           throw new Error("feed text scale: drew after the live hold ended");
         }
-        const next = clampScale(scale, rangeNow);
-        if (next === drawn) return drawn;
-        drawn = next;
-        doc.documentElement.style.setProperty(FEED_TEXT_SCALE_PROPERTY, String(next));
-        listeners.notify();
+        drawn = clampScale(scale, rangeNow);
+        if (framed) return drawn;
+        framed = true;
+        frame(() => {
+          framed = false;
+          // A hold that ended before its frame has drawn what it settled at.
+          if (!over) write();
+        });
         return drawn;
       },
       end() {
         release();
+        write();
+        // The trees kept their wrap while the fingers moved; they wrap to the
+        // settled scale now, once.
+        if (drawn !== base) listeners.notify();
         return drawn;
       },
       revert() {
         if (!over) release();
-        if (pushed !== null) land(pushed, "shown");
+        if (pushed === null) return;
+        // The page may already draw the pushed scale while the trees still
+        // wear the wrap of the scale the pinch began at.
+        if (shownValue() === String(pushed) && pushed !== base) listeners.notify();
+        else land(pushed, "shown");
       },
     };
   };
@@ -271,7 +302,7 @@ export function clampScale(scale: number, range: FeedTextScaleRange): number {
 /** The page's own scale: one per document, made on first use. */
 export const pageFeedTextScale = perDocument(
   (doc): FeedTextScale =>
-    createFeedTextScale({ doc, presence: pagePresence(), now: () => performance.now() }),
+    createFeedTextScale({ doc, presence: pagePresence(), now: () => performance.now(), frame: nextFrame }),
 );
 
 /** Take SCALE, pushed by one of the page's feed watches. */
