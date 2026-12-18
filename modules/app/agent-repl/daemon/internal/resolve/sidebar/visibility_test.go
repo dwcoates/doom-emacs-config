@@ -142,6 +142,57 @@ func TestAFoldedUnviewedWorkspaceStaysVisibleWhileItsTabOpens(t *testing.T) {
 	}
 }
 
+// hopDown holds WS's host and web streams as HOST and WEB, as an editor
+// opening or closing its tab does: the footer reads a hop-down (one held
+// without the other) as `severed`.
+func hopDown(r sidebarResolver, ws ids.WorkspaceID, host, web bool) {
+	r.Resolver.(*fanned).footer.SetParticipants(ws, host, web)
+}
+
+func TestAFoldedUnviewedWorkspaceStaysVisibleWhileItsHopIsDown(t *testing.T) {
+	cases := []struct {
+		name      string
+		host, web bool
+	}{
+		{name: "the host stream held without the page, as a tab opens", host: true},
+		{name: "the page held without the host stream, as a tab closes", web: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange: kept visible only by its unread result.
+			r := arrange(t)
+			r.SetRegistry(foldedOne())
+			turnFinished(r, theWS)
+
+			// Act
+			hopDown(r, theWS, tc.host, tc.web)
+
+			// Assert: the editor's own streams move no visibility.
+			if got := statusName(onlyRow(t, r)); got != "severed" {
+				t.Fatalf("status = %q, want the hop-down drawn severed", got)
+			}
+			if got := visibilities(t, r)[string(theWS)]; got != "unselected_visible" {
+				t.Fatalf("visibility = %s, want unselected_visible while the hop is down", got)
+			}
+		})
+	}
+}
+
+func TestAFoldedReadWorkspaceStaysNotVisibleWhileItsHopIsDown(t *testing.T) {
+	// Arrange: an idle workspace whose result is read, under a fold.
+	r := arrange(t)
+	r.SetRegistry(foldedOne())
+	liveRegistry(r, foldedOne())
+
+	// Act
+	hopDown(r, theWS, true, false)
+
+	// Assert: a hop-down shows nothing the fold hides.
+	if got := visibilities(t, r)[string(theWS)]; got != "not_visible" {
+		t.Fatalf("visibility = %s, want not_visible while the hop is down", got)
+	}
+}
+
 func TestAFoldedReadWorkspaceStaysNotVisibleWhileItsTabOpens(t *testing.T) {
 	// Arrange: an idle workspace whose result is read, under a fold.
 	r := arrange(t)
@@ -419,6 +470,36 @@ func TestAnOpenOfAFoldedUnviewedWorkspaceHandsTheSinkNoChange(t *testing.T) {
 	// Assert
 	if got := sink.all()[before:]; len(got) != 0 {
 		t.Fatalf("changes = %v, want none: an open acts on the visibility and moves none", got)
+	}
+	if got := r.Visibility(theWS); got != wsm.UnselectedVisible {
+		t.Fatalf("visibility = %v, want unselected_visible after the opens", got)
+	}
+}
+
+func TestATabOpenAndCloseOfAFoldedUnviewedWorkspaceHandsTheSinkNoChange(t *testing.T) {
+	// Arrange: kept visible only by its unread result. An editor opening its
+	// tab holds the host stream before the page connects, and closing it
+	// drops the host stream before the page; on 2026-12-18 the `severed`
+	// either drew hid the unread turn end, so every open tore the tab down and
+	// every teardown opened it again, each a "conversation read." line.
+	sink := &visibilitySink{}
+	resolver, surfaces := newResolver(t, sidebar.WithVisibilitySink(sink.record))
+	r := sidebarResolver{Resolver: resolver, surfaces: surfaces}
+	r.SetRegistry(foldedOne())
+	turnFinished(r, theWS)
+	before := len(sink.all())
+
+	// Act: the stream cycle the editor's open and close run, more than once.
+	for range 3 {
+		hopDown(r, theWS, false, false)
+		hopDown(r, theWS, true, false)
+		hopDown(r, theWS, true, true)
+		hopDown(r, theWS, false, true)
+	}
+
+	// Assert
+	if got := sink.all()[before:]; len(got) != 0 {
+		t.Fatalf("changes = %v, want none: the editor's streams act on the visibility and move none", got)
 	}
 	if got := r.Visibility(theWS); got != wsm.UnselectedVisible {
 		t.Fatalf("visibility = %v, want unselected_visible after the opens", got)

@@ -359,9 +359,10 @@ func sameResult(a, b *wsm.TurnResult) bool {
 
 // The three TURN-END arms: how the last turn ended, once nothing more urgent
 // stands. They are the only arms that report a RESULT. `ladder.ResolveTurnEnd`
-// is the one table from a close to its arm, and `isTurnEndArm` is the one
-// predicate every site asks, so a completion, an interruption and a failure
-// can never drift apart.
+// is the one table from a close to its arm, so a completion, an interruption
+// and a failure can never drift apart. Whether that result is unread is the
+// result's own fact (`unread`), never the arm's, except for a row drawing the
+// incumbent's arm (`heldUnviewed`).
 const (
 	armDone        = "done"
 	armInterrupted = "interrupted"
@@ -371,6 +372,16 @@ const (
 // isTurnEndArm reports whether arm is one of the three turn-end arms.
 func isTurnEndArm(arm string) bool {
 	return arm == armDone || arm == armInterrupted || arm == armTurnFailed
+}
+
+// heldUnviewed reports whether a row drawing the incumbent's HELD arm
+// (carry.go) is unviewed: the arm is a turn end and the row is not viewed. Its
+// own result has not reached this daemon yet, so the incumbent's arm is the
+// only fact there is, and the visibility must follow it as the status does.
+// The held arm is the incumbent's resolved claim, never this daemon's editor
+// streams, so it cannot start the open and teardown loop `unread` guards.
+func (s *wsState) heldUnviewed(arm string) bool {
+	return isTurnEndArm(arm) && !s.viewed()
 }
 
 // turnEndArm names the turn-end arm the last close resolves to, through
@@ -429,6 +440,21 @@ func (s *wsState) noteArm(arm string) armNote {
 // visible whatever this says (visibility.go).
 func (s *wsState) viewed() bool {
 	return s.viewedArm != ""
+}
+
+// unread reports whether the row's last result is unread: a turn end stands
+// (result) and the user has not viewed the workspace since its turn started.
+// IT IS READ OFF THE RESULT, NEVER OFF THE ARM THE ROW DRAWS (2026-12-18).
+// The arm also carries the editor's own streams: an editor opening or closing
+// a workspace's tab holds its host stream without its page for an instant,
+// and the footer draws that hop-down `severed` over the turn end. Judged by
+// the arm, a folded workspace kept visible only by its unread result lost its
+// visibility the moment its tab began to open or close, its tab was torn
+// down, the hop healed, and it was visible again, hundreds of times a minute,
+// each open a minibuffer line. The visibility and the page verdict both ask
+// this one predicate.
+func (s *wsState) unread() bool {
+	return s.resultEndedNow() && !s.viewed()
 }
 
 // interacted records that the user interacted with the workspace at AT, on

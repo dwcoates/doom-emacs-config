@@ -334,7 +334,7 @@ func (r *resolver) pageInputsOf(rec wsm.Workspace, rc rowContext, arm string) pa
 		oneShot:         rec.OneShot,
 		alwaysShown:     rec.AlwaysShown(),
 		working:         pageWorking(arm, rec.TopPriority()),
-		unread:          isTurnEndArm(arm) && !s.viewed(),
+		unread:          s.unread(),
 		turnEndedAt:     ended,
 		leftAt:          s.leftAt,
 		leftFirstViewed: s.leftFirstViewed,

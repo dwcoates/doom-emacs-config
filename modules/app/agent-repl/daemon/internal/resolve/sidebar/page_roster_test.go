@@ -173,6 +173,22 @@ func TestAWorkspaceThatIsNotVisibleHoldsNoPage(t *testing.T) {
 	}
 }
 
+func TestAFoldedUnreadWorkspaceKeepsItsPageWhileItsHopIsDown(t *testing.T) {
+	// Arrange: a folded workspace kept visible, page and all, by its unread
+	// result.
+	r := arrange(t)
+	r.SetRegistry(foldedOne())
+	turnFinished(r, theWS)
+
+	// Act: the editor holds its host stream before its page connects.
+	hopDown(r, theWS, true, false)
+
+	// Assert
+	if got := pageName(onlyRow(t, r)); got != "loaded" {
+		t.Fatalf("page = %s, want loaded: the hop-down leaves the result unread", got)
+	}
+}
+
 func TestAOneShotOffScreenKeepsItsPageForTheAwayGraceEvenWhileWorking(t *testing.T) {
 	// Arrange: a working one-shot the user is not looking at.
 	rig := newPageRig(t, func(ws *wsm.Workspace) { ws.OneShot = true })

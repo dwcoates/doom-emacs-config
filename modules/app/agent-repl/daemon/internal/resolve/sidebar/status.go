@@ -342,7 +342,7 @@ func idleArm(s *wsState, session *wsm.Session, status *frontendv1.FooterStatus, 
 // the marker is the one extra fact the surfaces draw, inking the name in the
 // turn end's color while the dot or `[N]` keeps the background's yellow.
 func idleAsyncUnreadMarker(s *wsState, arm string, log dlog.Logger) *frontendv1.RosterRowIdleAsyncUnread {
-	if arm != "idle_async" || !s.resultEndedNow() || s.viewed() {
+	if arm != "idle_async" || !s.unread() {
 		return nil
 	}
 	end := s.turnEndArm()
