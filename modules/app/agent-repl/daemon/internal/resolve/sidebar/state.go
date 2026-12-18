@@ -361,12 +361,28 @@ func sameResult(a, b *wsm.TurnResult) bool {
 // stands. They are the only arms that report a RESULT. `ladder.ResolveTurnEnd`
 // is the one table from a close to its arm, so a completion, an interruption
 // and a failure can never drift apart. Whether that result is unread is the
-// result's own fact (`unread`), never the arm's.
+// result's own fact (`unread`), never the arm's, except for a row drawing the
+// incumbent's arm (`heldUnviewed`).
 const (
 	armDone        = "done"
 	armInterrupted = "interrupted"
 	armTurnFailed  = "turn_failed"
 )
+
+// isTurnEndArm reports whether arm is one of the three turn-end arms.
+func isTurnEndArm(arm string) bool {
+	return arm == armDone || arm == armInterrupted || arm == armTurnFailed
+}
+
+// heldUnviewed reports whether a row drawing the incumbent's HELD arm
+// (carry.go) is unviewed: the arm is a turn end and the row is not viewed. Its
+// own result has not reached this daemon yet, so the incumbent's arm is the
+// only fact there is, and the visibility must follow it as the status does.
+// The held arm is the incumbent's resolved claim, never this daemon's editor
+// streams, so it cannot start the open and teardown loop `unread` guards.
+func (s *wsState) heldUnviewed(arm string) bool {
+	return isTurnEndArm(arm) && !s.viewed()
+}
 
 // turnEndArm names the turn-end arm the last close resolves to, through
 // ladder.ResolveTurnEnd — the one table the desktop banner reads too, so the

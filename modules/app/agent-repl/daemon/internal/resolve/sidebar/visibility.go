@@ -174,10 +174,18 @@ func (r *resolver) visibilityInputs(spaces []openNode, rc rowContext, arms map[i
 	input := func(id ids.WorkspaceID) wsm.VisibilityInput {
 		arm := arms[id]
 		s := r.state.workspace(id)
+		// A COLD-GATED ROW IS NEVER SHOWN FOR ITS UNREAD RESULT: a tab opened
+		// for it would warm the session its gate holds cold (2026-11-25). The
+		// gate is the footer's own fact, not the editor's streams, so asking it
+		// cannot start the open and teardown loop `unread` guards.
+		unviewed := s.unread() && arm != coldGateArm
+		if held, _, isHeld := r.heldArm(id, s); isHeld {
+			unviewed = s.heldUnviewed(held)
+		}
 		return wsm.VisibilityInput{
 			ID:           id,
 			Working:      workingArms[arm],
-			Unviewed:     s.unread(),
+			Unviewed:     unviewed,
 			MergeWaiting: arm == mergeWaitingArm,
 			Evicted:      rc.queue.evicted(id),
 			Starting:     arm == startingArm || arm == noSessionYetArm,
