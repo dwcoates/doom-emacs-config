@@ -3008,6 +3008,34 @@ for its keys and its decode, through the shared helper."
                  '(:order (:arm :most-recently-merged :value nil) :page -1))
                 :type 'agent-repl-wire-error))
 
+(ert-deftest agent-repl-test-wire-roster-merged-request-carries-a-reach-of-pages ()
+  "A reach of pages rides as its count."
+  (should (equal (agent-repl-test-wire-roster--encode-merged
+                  '(:repository nil :order (:arm :most-recently-merged :value nil) :page 0
+                    :reach (:arm :pages :value 3)))
+                 "{\"order\":{\"mostRecentlyMerged\":{}},\"reach\":{\"pages\":3}}")))
+
+(ert-deftest agent-repl-test-wire-roster-merged-request-carries-a-reach-to-the-last ()
+  "A reach to the last rides as its empty arm."
+  (should (equal (agent-repl-test-wire-roster--encode-merged
+                  '(:repository nil :order (:arm :most-recently-merged :value nil) :page 0
+                    :reach (:arm :to-last :value nil)))
+                 "{\"order\":{\"mostRecentlyMerged\":{}},\"reach\":{\"toLast\":{}}}")))
+
+(ert-deftest agent-repl-test-wire-roster-merged-request-with-a-reach-of-no-pages-is-refused ()
+  "A reach of zero pages is malformed and never sent."
+  (should-error (agent-repl-test-wire-roster--encode-merged
+                 '(:order (:arm :most-recently-merged :value nil) :page 0
+                   :reach (:arm :pages :value 0)))
+                :type 'agent-repl-wire-error))
+
+(ert-deftest agent-repl-test-wire-roster-merged-request-with-an-unknown-reach-is-refused ()
+  "A reach arm the contract does not name is refused before sending."
+  (should-error (agent-repl-test-wire-roster--encode-merged
+                 '(:order (:arm :most-recently-merged :value nil) :page 0
+                   :reach (:arm :forever :value nil)))
+                :type 'agent-repl-wire-error))
+
 (defconst agent-repl-test-wire-roster--merged-row-json
   (concat "{\"row\":" (agent-repl-test-wire-roster--row "\"merged\":{}") "}")
   "One `RosterMergedRow' JSON.")
