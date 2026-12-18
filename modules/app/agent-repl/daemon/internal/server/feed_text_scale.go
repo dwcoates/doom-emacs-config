@@ -7,8 +7,6 @@ import (
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
-
-	"agent-repld/internal/dlog"
 )
 
 // THE FEED TEXT ZOOM lives here: the daemon owns the scale, applies a fixed
@@ -76,7 +74,7 @@ func (s *server) SetFeedTextScale(
 }
 
 // applyFeedTextScaleStep moves the scale one step in DIRECTION
-// (moveFeedTextScale).
+// (textScale.move).
 func (s *server) applyFeedTextScaleStep(
 	ctx context.Context,
 	direction agentreplv1.AdjustFeedTextScaleDirection,
@@ -86,39 +84,28 @@ func (s *server) applyFeedTextScaleStep(
 	})
 }
 
-// moveFeedTextScale is the ONE way the scale changes after boot, for a nudge
-// and an exact set alike: NEXT maps the scale in force to the one wanted, which
-// is clamped and, when it actually changes, PERSISTED and PUSHED before
-// returning. It holds feedTextScaleMu across the whole
-// read-compute-persist-publish so two concurrent changes (a held key, a pinch,
-// a second client) never race the value, and it uses the DEDICATED mutex rather
-// than the server's main mu so a feed watch or a host push is never blocked on
-// the state store. A persistence failure aborts with NO in-memory mutation and
-// NO push, so the stored value and the pushed value never disagree. HOW names
-// the change in the log.
+// moveFeedTextScale moves the feed's zoom (textScale.move): clamped, persisted
+// and pushed on every open feed's watch.
 func (s *server) moveFeedTextScale(ctx context.Context, how string, next func(current float64) float64) (float64, error) {
-	s.feedTextScaleMu.Lock()
-	defer s.feedTextScaleMu.Unlock()
-
-	current := s.feedTextScale
-	moved := clampFeedTextScale(next(current))
-	if moved == current {
-		return current, nil
-	}
-	if err := s.deps.DB.PutFeedTextScale(ctx, moved); err != nil {
-		return 0, err
-	}
-	s.feedTextScale = moved
-	s.feedTextScaleTopic.Publish(feedTextScaleFrame(moved))
-	s.log.Debug("daemon.server.adjust_feed_text_scale", "moved the feed text scale",
-		dlog.Context{"direction": how, "scale": moved})
-	return moved, nil
+	return s.feedText.move(ctx, s.log, how, next)
 }
 
-// feedTextScaleFrame is the push for SCALE: the scale with the clamp range, so
-// the webapp's live pinch clamps exactly where the daemon does.
-func feedTextScaleFrame(scale float64) *frontendv1.FeedTextScale {
-	return &frontendv1.FeedTextScale{Scale: scale, MinScale: feedTextScaleMin, MaxScale: feedTextScaleMax}
+// feedTextScaleSurface is the feed's zoom: its range, its persistence in
+// DB, and its push, the FeedTextScale frame every open feed's watch carries.
+func feedTextScaleSurface(db interface {
+	PutFeedTextScale(ctx context.Context, scale float64) error
+}) textScaleSurface[*frontendv1.FeedTextScale] {
+	return textScaleSurface[*frontendv1.FeedTextScale]{
+		name:   "feed",
+		moveOp: "daemon.server.adjust_feed_text_scale",
+		seedOp: "daemon.server.seed_feed_text_scale",
+		min:    feedTextScaleMin,
+		max:    feedTextScaleMax,
+		put:    db.PutFeedTextScale,
+		frame: func(scale, min, max float64) *frontendv1.FeedTextScale {
+			return &frontendv1.FeedTextScale{Scale: scale, MinScale: min, MaxScale: max}
+		},
+	}
 }
 
 // nextFeedTextScale is the pure step arithmetic, factored out so the clamp and
@@ -138,33 +125,19 @@ func nextFeedTextScale(current float64, direction agentreplv1.AdjustFeedTextScal
 
 // clampFeedTextScale holds a scale inside [feedTextScaleMin, feedTextScaleMax].
 func clampFeedTextScale(scale float64) float64 {
-	if scale < feedTextScaleMin {
-		return feedTextScaleMin
-	}
-	if scale > feedTextScaleMax {
-		return feedTextScaleMax
-	}
-	return scale
+	return clampTextScale(scale, feedTextScaleMin, feedTextScaleMax)
 }
 
 // currentFeedTextScale reads the zoom in force, which the entry point stamps
 // into every page it serves (assets.go).
 func (s *server) currentFeedTextScale() float64 {
-	s.feedTextScaleMu.Lock()
-	defer s.feedTextScaleMu.Unlock()
-	return s.feedTextScale
+	return s.feedText.current()
 }
 
 // SeedFeedTextScale sets the in-memory scale and publishes it onto the feed
-// watch topic. Prime calls it at boot with the persisted value so a feed opened
-// before the first nudge is handed the zoom the user last chose (a topic
-// replays its latest value to a late subscriber). It is idempotent and safe to
-// call before anything is served.
+// watch topic (textScale.seed). Prime calls it at boot with the persisted
+// value so a feed opened before the first nudge is handed the zoom the user
+// last chose.
 func (s *server) SeedFeedTextScale(scale float64) {
-	s.feedTextScaleMu.Lock()
-	defer s.feedTextScaleMu.Unlock()
-	s.feedTextScale = scale
-	s.feedTextScaleTopic.Publish(feedTextScaleFrame(scale))
-	s.log.Debug("daemon.server.seed_feed_text_scale", "seeded the feed text scale from the store",
-		dlog.Context{"scale": scale})
+	s.feedText.seed(s.log, scale)
 }

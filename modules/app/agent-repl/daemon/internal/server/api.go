@@ -612,22 +612,12 @@ type server struct {
 	// selection moved, for followComposerEntries.
 	composerChanges publish.Events[ids.WorkspaceID]
 
-	// feedTextScaleMu guards the feed text zoom below. It is SEPARATE from mu so
-	// an AdjustFeedTextScale that persists to the state store never blocks a
-	// feed watch, a host push, or any other rpc that takes mu.
-	feedTextScaleMu sync.Mutex
-	// feedTextScale is the single daemon-global feed text zoom multiplier — one
-	// value for every feed, not per-workspace, because "the feed text size" is
-	// one setting. Seeded from the state store at boot (SeedFeedTextScale) and
-	// moved by AdjustFeedTextScale and SetFeedTextScale, which persist each change. Guarded by
-	// feedTextScaleMu.
-	feedTextScale float64
-	// feedTextScaleTopic is the one global FeedTextScale push topic. EVERY open
-	// feed's watch subscribes to it — root and expanded sub-feeds alike, since
-	// all of them draw feed text — so a zoom change reaches every open webview.
-	// A publish.Topic replays its latest value, so a feed opened mid-session is
-	// handed the current zoom the instant it attaches.
-	feedTextScaleTopic publish.Topic[*frontendv1.FeedTextScale]
+	// feedText is the single daemon-global feed text zoom (text_scale.go):
+	// one value for every feed, not per-workspace, because "the feed text
+	// size" is one setting. Moved by AdjustFeedTextScale and SetFeedTextScale.
+	// EVERY open feed's watch subscribes to its topic, root and expanded
+	// sub-feeds alike, since all of them draw feed text.
+	feedText *textScale[*frontendv1.FeedTextScale]
 }
 
 // hostIdentityDescribeBound is how long a session record may carry no host
@@ -852,7 +842,7 @@ func New(deps Deps) (Server, error) {
 		composerEntryTopics:     make(map[ids.WorkspaceID]*publish.Topic[*frontendv1.FeedComposerEntry]),
 		// The zoom starts at the persistence default; Prime seeds the stored
 		// value onto the topic before anything is served.
-		feedTextScale: wsm.DefaultFeedTextScale,
+		feedText: newTextScale(feedTextScaleSurface(deps.DB), wsm.DefaultFeedTextScale),
 	}
 
 	// THE STANDING ASK moves on the feed's edges, not on any of the host

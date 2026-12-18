@@ -238,7 +238,7 @@ func (s *server) watchFeed(
 	// the current zoom the instant the tail is accepted (Prime seeded it before
 	// serving), then every later change.
 	var scales <-chan *frontendv1.FeedTextScale
-	scales, ackScale = s.feedTextScaleTopic.SubscribeStream(streamCtx)
+	scales, ackScale = s.feedText.topic.SubscribeStream(streamCtx)
 
 	// THE IMAGE OVERLAY RIDES THE ROOT FEED'S WATCH ONLY, like the selection:
 	// it lies over the workspace's root feed. The topic replays its latest

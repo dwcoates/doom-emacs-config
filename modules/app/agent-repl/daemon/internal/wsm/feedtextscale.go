@@ -18,46 +18,77 @@ import (
 // persistence default.
 const DefaultFeedTextScale = 1.0
 
-// PutFeedTextScale persists the feed text zoom, replacing any current value. At
-// most one preference exists, which the single-row primary key makes
-// structural. A non-finite or non-positive scale is a bug in the caller (the
-// daemon clamps to a positive range before writing), so it is refused loudly
-// rather than persisted.
+// PutFeedTextScale persists the feed text zoom, replacing any current value
+// (putTextScale).
 func (s *store) PutFeedTextScale(ctx context.Context, scale float64) error {
-	const op = "daemon.wsm.put_feed_text_scale"
-	fields := dlog.Context{"scale": scale}
+	return s.putTextScale(ctx, feedTextScaleTable, scale)
+}
+
+// FeedTextScale loads the persisted feed text zoom, or DefaultFeedTextScale
+// when none is set (textScale).
+func (s *store) FeedTextScale(ctx context.Context) (float64, error) {
+	return s.textScale(ctx, feedTextScaleTable)
+}
+
+// textScaleTable is one surface's zoom singleton: its table, and the scale an
+// absent row reads as.
+type textScaleTable struct {
+	// name is the table's ("feed_text_scale").
+	name string
+	// putOp and readOp are the operations its write and read are logged under.
+	putOp, readOp string
+	// fallback is the scale nobody has zoomed yet.
+	fallback float64
+}
+
+// feedTextScaleTable is the feed's zoom (feedTextScaleDDL).
+var feedTextScaleTable = textScaleTable{
+	name:     "feed_text_scale",
+	putOp:    "daemon.wsm.put_feed_text_scale",
+	readOp:   "daemon.wsm.feed_text_scale",
+	fallback: DefaultFeedTextScale,
+}
+
+// putTextScale persists TABLE's zoom, replacing any current value. At most one
+// preference exists, which the single-row primary key makes structural. A
+// non-finite or non-positive scale is a bug in the caller (the daemon clamps
+// to a positive range before writing), so it is refused loudly rather than
+// persisted.
+func (s *store) putTextScale(ctx context.Context, table textScaleTable, scale float64) error {
+	op := table.putOp
+	fields := dlog.Context{"scale": scale, "table": table.name}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
-		err := fmt.Errorf("wsm: invalid feed text scale %v", scale)
-		s.log.Error(op, "refused a non-finite or non-positive feed text scale", withError(fields, err))
+		err := fmt.Errorf("wsm: invalid %s scale %v", table.name, scale)
+		s.log.Error(op, "refused a non-finite or non-positive scale for {table}", withError(fields, err))
 		return err
 	}
 	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx,
-			`INSERT INTO feed_text_scale (id, scale) VALUES (1, ?)
+			`INSERT INTO `+table.name+` (id, scale) VALUES (1, ?)
 			 ON CONFLICT(id) DO UPDATE SET scale = excluded.scale`,
 			scale)
 		return err
 	})
 }
 
-// FeedTextScale loads the persisted feed text zoom, or DefaultFeedTextScale
-// when none is set. An absent row is the "never zoomed" case and is NOT an
-// error; a stored non-finite or non-positive value, on the other hand, is a
-// corrupt record and is surfaced as a DecodeError.
-func (s *store) FeedTextScale(ctx context.Context) (float64, error) {
-	scale := DefaultFeedTextScale
-	err := s.read(ctx, "daemon.wsm.feed_text_scale", dlog.Context{}, func(ctx context.Context) error {
+// textScale loads TABLE's persisted zoom, or its fallback when none is set. An
+// absent row is the "never zoomed" case and is NOT an error; a stored
+// non-finite or non-positive value, on the other hand, is a corrupt record
+// and is surfaced as a DecodeError.
+func (s *store) textScale(ctx context.Context, table textScaleTable) (float64, error) {
+	scale := table.fallback
+	err := s.read(ctx, table.readOp, dlog.Context{"table": table.name}, func(ctx context.Context) error {
 		var stored float64
-		err := s.q(ctx).QueryRowContext(ctx, `SELECT scale FROM feed_text_scale WHERE id = 1`).Scan(&stored)
+		err := s.q(ctx).QueryRowContext(ctx, `SELECT scale FROM `+table.name+` WHERE id = 1`).Scan(&stored)
 		if errors.Is(err, sql.ErrNoRows) {
-			scale = DefaultFeedTextScale
+			scale = table.fallback
 			return nil
 		}
 		if err != nil {
 			return err
 		}
 		if math.IsNaN(stored) || math.IsInf(stored, 0) || stored <= 0 {
-			return &DecodeError{Table: "feed_text_scale", Row: "1", Field: "scale", Err: fmt.Errorf("a stored scale is finite and positive")}
+			return &DecodeError{Table: table.name, Row: "1", Field: "scale", Err: fmt.Errorf("a stored scale is finite and positive")}
 		}
 		scale = stored
 		return nil
