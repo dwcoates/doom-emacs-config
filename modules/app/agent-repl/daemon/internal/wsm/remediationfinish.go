@@ -400,7 +400,7 @@ func (s *store) DeployCheckHoldOf(ctx context.Context, repo RepoKey) (DeployChec
 		if err != nil {
 			return err
 		}
-		deploying, err := scanDeployingMerge(tx.QueryRowContext(ctx, deployingMergeQuery+` WHERE repo_key = ?`, string(key)))
+		deploying, err := deployingMergeIn(ctx, tx, key)
 		if err != nil {
 			return err
 		}

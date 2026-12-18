@@ -326,6 +326,12 @@ type fakeDB struct {
 	// beforeRemove, when set, runs under the fake's lock as a queue entry's
 	// removal begins.
 	beforeRemove func(id ids.WorkspaceID)
+	// snapshot orders LeaveQueueDeploying, which holds it across its two
+	// halves, with MergeQueueDeployingOf, which holds it across its two
+	// reads, as the store's one transaction and one snapshot are ordered.
+	snapshot sync.RWMutex
+	// queueDeployingReads counts MergeQueueDeployingOf reads.
+	queueDeployingReads int
 	// leftDeploying are the workspaces whose entries left their lines in the
 	// one write that recorded them deploying (LeaveQueueDeploying), in order.
 	leftDeploying []ids.WorkspaceID
@@ -563,6 +569,8 @@ func (f *fakeDB) RecordDeployingMerge(ctx context.Context, m wsm.DeployingMerge)
 // LeaveQueueDeploying stands for the store's one write: the entry's removal
 // and the deploying record, failed whole by deployingRecordErr.
 func (f *fakeDB) LeaveQueueDeploying(ctx context.Context, m wsm.DeployingMerge, cause string) (*wsm.DeployingMerge, error) {
+	f.snapshot.Lock()
+	defer f.snapshot.Unlock()
 	f.mu.Lock()
 	err := f.deployingRecordErr
 	f.mu.Unlock()
@@ -576,6 +584,28 @@ func (f *fakeDB) LeaveQueueDeploying(ctx context.Context, m wsm.DeployingMerge, 
 	f.leftDeploying = append(f.leftDeploying, m.Workspace)
 	f.mu.Unlock()
 	return f.checks.RecordDeployingMerge(ctx, m)
+}
+
+// MergeQueueDeployingOf stands for the store's one snapshot: the queue's
+// entries and its deploying merge, failed whole by queueReadErr or
+// deployingReadErr. It runs no onQueueRead hook, since no write can fall
+// between its reads.
+func (f *fakeDB) MergeQueueDeployingOf(ctx context.Context, repo wsm.RepoKey) (wsm.MergeQueueDeploying, error) {
+	f.snapshot.RLock()
+	defer f.snapshot.RUnlock()
+	f.mu.Lock()
+	f.queueDeployingReads++
+	err := errors.Join(f.queueReadErr, f.deployingReadErr)
+	entries := append([]wsm.MergeQueueEntry(nil), f.queues[repo]...)
+	f.mu.Unlock()
+	if err != nil {
+		return wsm.MergeQueueDeploying{}, err
+	}
+	deploying, err := f.checks.DeployingMergeOf(ctx, repo)
+	if err != nil {
+		return wsm.MergeQueueDeploying{}, err
+	}
+	return wsm.MergeQueueDeploying{Entries: entries, Deploying: deploying}, nil
 }
 
 func (f *fakeDB) DeployingMergeOf(ctx context.Context, repo wsm.RepoKey) (*wsm.DeployingMerge, error) {

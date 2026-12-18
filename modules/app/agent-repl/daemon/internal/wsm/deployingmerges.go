@@ -214,7 +214,7 @@ func (s *store) deployingMergeToRecord(op string, m DeployingMerge, fields dlog.
 // recordDeployingMergeInTx writes M, already made a row (deployingMergeToRecord),
 // as its queue's deploying merge in TX, answering the row it replaced.
 func recordDeployingMergeInTx(ctx context.Context, tx *sql.Tx, m DeployingMerge) (*DeployingMerge, error) {
-	replaced, err := scanDeployingMerge(tx.QueryRowContext(ctx, deployingMergeQuery+` WHERE repo_key = ?`, string(m.Repo)))
+	replaced, err := deployingMergeIn(ctx, tx, m.Repo)
 	if err != nil {
 		return nil, err
 	}
@@ -242,11 +242,53 @@ func (s *store) DeployingMergeOf(ctx context.Context, repo RepoKey) (*DeployingM
 	}
 	var out *DeployingMerge
 	err = s.read(ctx, op, fields, func(ctx context.Context) error {
-		m, err := scanDeployingMerge(s.q(ctx).QueryRowContext(ctx, deployingMergeQuery+` WHERE repo_key = ?`, string(key)))
+		m, err := deployingMergeIn(ctx, s.q(ctx), key)
 		out = m
 		return err
 	})
 	return out, err
+}
+
+// MergeQueueDeploying is a queue's entries and its landed merge still
+// deploying, read together.
+type MergeQueueDeploying struct {
+	// Entries are the queue's entries in order (MergeQueue).
+	Entries []MergeQueueEntry
+	// Deploying is its landed merge still deploying, nil for none.
+	Deploying *DeployingMerge
+}
+
+// MergeQueueDeployingOf answers REPO's queue entries and its landed merge
+// still deploying in ONE snapshot of the store. Read apart, a landing that
+// leaves its line as it is recorded deploying (LeaveQueueDeploying) could
+// commit between the two reads, so that the landing is read both as an
+// admitted entry and as the merge deploying (2026-12-18:
+// notification-closer-system-dialog drew a broken hold with itself on both
+// sides).
+func (s *store) MergeQueueDeployingOf(ctx context.Context, repo RepoKey) (MergeQueueDeploying, error) {
+	const op = "daemon.wsm.merge_queue_deploying_of"
+	fields := dlog.Context{"repo": string(repo)}
+	key, err := s.normalizedRepoKey(op, repo, fields)
+	if err != nil {
+		return MergeQueueDeploying{}, err
+	}
+	var out MergeQueueDeploying
+	err = s.snapshot(ctx, op, "the merge queue and deploying merge read", dlog.Context{"repo": string(key)}, func(ctx context.Context, tx *sql.Tx) error {
+		loaded, err := scanMergeQueue(ctx, tx, `WHERE repo_key = ? ORDER BY seq`, key)
+		if err != nil {
+			return err
+		}
+		deploying, err := deployingMergeIn(ctx, tx, key)
+		if err != nil {
+			return err
+		}
+		out = MergeQueueDeploying{Entries: loaded[key], Deploying: deploying}
+		return nil
+	})
+	if err != nil {
+		return MergeQueueDeploying{}, err
+	}
+	return out, nil
 }
 
 // EndDeployingMerge deletes and answers REPO's landed merge still deploying
@@ -345,6 +387,12 @@ const deployingMergeColumns = `repo_key, workspace, lease, name, branch, target_
 
 // deployingMergeQuery reads deploying merges; a caller appends its WHERE.
 const deployingMergeQuery = `SELECT ` + deployingMergeColumns + ` FROM deploying_merges`
+
+// deployingMergeIn is the one read of queue KEY's landed merge still
+// deploying, through Q: nil when none stands.
+func deployingMergeIn(ctx context.Context, q rowQuerier, key RepoKey) (*DeployingMerge, error) {
+	return scanDeployingMerge(q.QueryRowContext(ctx, deployingMergeQuery+` WHERE repo_key = ?`, string(key)))
+}
 
 // scanDeployingMerge decodes ROW of deployingMergeColumns: nil when there is
 // no row.

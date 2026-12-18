@@ -2,6 +2,7 @@ package wsm
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 	"time"
@@ -454,6 +455,112 @@ func TestALandingLeavesItsLineInTheWriteThatRecordsItDeploying(t *testing.T) {
 			if _, ok := dlog.FindRecord(logs.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.wsm.leave_queue_deploying",
 				Message: "refused a deploying merge that names no instant"}); ok != tt.wantRefusal {
 				t.Fatalf("records = %v, want the refusal at ERROR: %v", logs.Records(), tt.wantRefusal)
+			}
+		})
+	}
+}
+
+func TestMergeQueueDeployingOfReadsTheEntriesAndTheDeployingMergeTogether(t *testing.T) {
+	tests := []struct {
+		name string
+		// queued is whether the landing's entry stands in its line.
+		queued bool
+		// left is whether the landing left its line deploying.
+		left bool
+		// corrupt, when set, breaks the landing's entry so it cannot decode.
+		corrupt string
+		// wantEntries is whether the landing is read as an entry, and
+		// wantDeploying whether it is read as the merge deploying.
+		wantEntries   bool
+		wantDeploying bool
+		wantErr       bool
+	}{
+		{name: "an empty queue reads neither"},
+		{name: "a landing in line is read only as an entry", queued: true, wantEntries: true},
+		{name: "a landing that left its line deploying is read only as deploying", queued: true, left: true, wantDeploying: true},
+		{name: "an entry that cannot decode fails the read whole", queued: true, corrupt: `UPDATE merge_queue SET state = 99 WHERE workspace_id = ?`, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s, logs := testStore(t)
+			f := newQueueFamily(t, s)
+			if tt.queued {
+				queuedWith(t, s, f.repo, f.child.ID, MergeSource{Kind: MergeSourceOwnBranch})
+			}
+			if tt.left {
+				if _, err := s.LeaveQueueDeploying(context.Background(), deployingMergeOf(f.repo, f.child.ID, 100), MergeLeftLanded); err != nil {
+					t.Fatalf("LeaveQueueDeploying: %v", err)
+				}
+			}
+			if tt.corrupt != "" {
+				corrupt(t, s, tt.corrupt, f.child.ID)
+			}
+
+			// Act
+			got, err := s.MergeQueueDeployingOf(context.Background(), f.repo)
+
+			// Assert
+			if tt.wantErr {
+				var refusal *DecodeError
+				if !errors.As(err, &refusal) || got.Entries != nil || got.Deploying != nil {
+					t.Fatalf("MergeQueueDeployingOf = (%+v, %v), want a *DecodeError and nothing read", got, err)
+				}
+				if !loggedOperation(logs, "daemon.wsm.merge_queue_deploying_of", "error") {
+					t.Fatalf("the failed read was not logged at error: %v", logs.Records())
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("MergeQueueDeployingOf: %v", err)
+			}
+			entry := len(got.Entries) == 1 && got.Entries[0].Workspace == f.child.ID
+			deploying := got.Deploying != nil && got.Deploying.Workspace == f.child.ID
+			if entry != tt.wantEntries || deploying != tt.wantDeploying || (!tt.wantEntries && len(got.Entries) != 0) {
+				t.Fatalf("read entries %+v, deploying %+v; want the landing as an entry %v, as deploying %v", got.Entries, got.Deploying, tt.wantEntries, tt.wantDeploying)
+			}
+		})
+	}
+}
+
+func TestDeployingMergeInReadsOnlyItsQueuesRow(t *testing.T) {
+	tests := []struct {
+		name string
+		// recordHere and recordThere record a landing deploying in the read
+		// queue and in another queue.
+		recordHere, recordThere bool
+		wantHere                bool
+	}{
+		{name: "a queue with none reads nil"},
+		{name: "a queue's own row is read", recordHere: true, wantHere: true},
+		{name: "another queue's row is not this queue's", recordThere: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s, _ := testStore(t)
+			ctx := context.Background()
+			here, there := canonicalRepo(t), canonicalRepo(t)
+			if tt.recordHere {
+				if _, err := s.RecordDeployingMerge(ctx, deployingMergeOf(here, "mws-here", 100)); err != nil {
+					t.Fatalf("RecordDeployingMerge: %v", err)
+				}
+			}
+			if tt.recordThere {
+				if _, err := s.RecordDeployingMerge(ctx, deployingMergeOf(there, "mws-there", 100)); err != nil {
+					t.Fatalf("RecordDeployingMerge: %v", err)
+				}
+			}
+
+			// Act
+			got, err := deployingMergeIn(ctx, s.db(), here)
+
+			// Assert
+			if err != nil {
+				t.Fatalf("deployingMergeIn: %v", err)
+			}
+			if gotHere := got != nil && got.Workspace == "mws-here" && got.Repo == here; gotHere != tt.wantHere || (!tt.wantHere && got != nil) {
+				t.Fatalf("deployingMergeIn = %+v, want this queue's row: %v", got, tt.wantHere)
 			}
 		})
 	}
