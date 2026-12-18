@@ -498,3 +498,44 @@ func TestARowLeavingTheOneShotsSpaceDropsItsMemberMarker(t *testing.T) {
 		t.Fatalf("one_shots_member = %v after the row left the space, want none", got)
 	}
 }
+
+func TestAnEmptyRepositoryStatesItsFoldAndItsLeadsPageFollowsIt(t *testing.T) {
+	tests := []struct {
+		name           string
+		folded         bool
+		wantFold       string
+		wantVisibility string
+	}{
+		{name: "unfolded keeps its lead loaded", folded: false, wantFold: "expanded", wantVisibility: "unselected_visible"},
+		{name: "folded lets its lead unload", folded: true, wantFold: "collapsed", wantVisibility: "not_visible"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			reg := registry()
+			reg.Repositories[0].Folded = tt.folded
+
+			// Act
+			r.SetRegistry(reg)
+			liveRegistry(r, reg)
+
+			// Assert
+			lead := repositoryLeadID(repo)
+			fold := openRowOf(t, latestPush(t, r).GetWorkspaces(), lead).GetChildrenFold()
+			got := "none"
+			switch {
+			case fold.GetCollapsed() != nil:
+				got = "collapsed"
+			case fold.GetExpanded() != nil:
+				got = "expanded"
+			}
+			if got != tt.wantFold {
+				t.Fatalf("the empty repository's fold = %s, want %s", got, tt.wantFold)
+			}
+			if got := visibilities(t, r)[string(lead)]; got != tt.wantVisibility {
+				t.Fatalf("the lead's visibility = %s, want %s", got, tt.wantVisibility)
+			}
+		})
+	}
+}
