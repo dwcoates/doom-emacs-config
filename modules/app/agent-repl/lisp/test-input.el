@@ -6161,6 +6161,34 @@ ON-SUCCESS receives the success value; it defaults to ignoring it."
     (should (equal (agent-repl-test-input--question-history buf) '("why?")))
     (should-not (buffer-local-value 'agent-repl--history-discard-entry buf))))
 
+(ert-deftest agent-repl-input-a-restored-highlight-draft-reports-its-entries ()
+  "The restored draft's entries are reported, since no command ran to do it."
+  (agent-repl-test-input--with-question
+    ;; Arrange
+    (with-current-buffer buf (insert "1.1.2.3 - why"))
+    (agent-repl-input-text-highlighted "ws-q")
+    (let (reported)
+      (cl-letf (((symbol-function 'agent-repl-prompt-entries-report-now)
+                 (lambda () (push (buffer-string) reported))))
+        ;; Act
+        (agent-repl--input-restore-highlight-draft "ws-q"))
+      ;; Assert
+      (should (equal reported '("1.1.2.3 - why"))))))
+
+(ert-deftest agent-repl-input-a-refusal-restore-reports-its-entries ()
+  "A refused prompt put back reports the composer's entries."
+  (agent-repl-test-input--with-question
+    ;; Arrange
+    (let (reported)
+      (cl-letf (((symbol-function 'agent-repl-prompt-entries-report-now)
+                 (lambda () (push (buffer-string) reported)))
+                ((symbol-function 'agent-repl--history-save) #'ignore))
+        ;; Act
+        (agent-repl--input-restore
+         "ws-q" (list :buffer buf :text "1.2 - hm" :point 9 :history nil :history-index nil))
+        ;; Assert
+        (should (equal reported '("1.2 - hm")))))))
+
 (ert-deftest agent-repl-input-a-restored-highlight-draft-keeps-an-older-identical-prompt ()
   "A draft already at the ring's head added no item, so no item is removed."
   (agent-repl-test-input--with-question

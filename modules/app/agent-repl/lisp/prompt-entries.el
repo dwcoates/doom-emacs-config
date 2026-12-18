@@ -313,6 +313,14 @@ new one is owed, and sent once that one is answered."
            (lambda () (when (buffer-live-p buf) (with-current-buffer buf (agent-repl-prompt-entries--report))))
            (lambda (done) (agent-repl-prompt-entries--send state done))))))))
 
+(defun agent-repl-prompt-entries-report-now ()
+  "Report the current composer's entries now, outside any command.
+Text the editor puts in a composer by itself (a restored draft, a refused
+prompt put back) runs under no command, so `post-command-hook' never reports
+it and the feed would keep showing the highlight of what the composer held
+before.  Called after each such restore."
+  (agent-repl-prompt-entries--report))
+
 (defun agent-repl-prompt-entries--send (state done)
   "Send STATE, (LABELS AT EDITS), as this composer's report; then call DONE.
 With no daemon-minted ref or no connection nothing is sent and nothing is
