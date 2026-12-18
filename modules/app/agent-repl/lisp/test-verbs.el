@@ -186,11 +186,7 @@ answers a bare success, which is what almost every verb's success is."
      (cl-letf* (((symbol-function 'agent-repl-rpc-list-merged-workspaces-sync)
                  (lambda (_conn _request &optional _timeout)
                    (cl-incf agent-repl-test-verbs--merged-pages-read)
-                   (list :arm :success
-                         :value (list :revision '(:revision 1)
-                                      :extent (list :arm :last
-                                                    :value (list :rows (agent-repl-test--merged-rows
-                                                                        agent-repl-test-verbs--merged)))))))
+                   (agent-repl-test--merged-answer 1 agent-repl-test-verbs--merged)))
                 ((symbol-function 'agent-repl-host-request-switch)
                  (lambda (target _trigger &rest _)
                    (setq agent-repl-test-verbs--switch-requests

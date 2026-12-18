@@ -6796,19 +6796,12 @@ restores them afterwards."
 
 ;;; The merged workspaces' links: their directories are on the merged pages
 
-(defun agent-repl-test--merged-page (dirs &optional more token)
+(defun agent-repl-test--merged-page (dirs)
   "Return a decoded ListMergedWorkspaces success whose rows live in DIRS.
-MORE non-nil makes it a page with more after it; TOKEN (default 3) is the
-merged set the page names."
-  (let ((rows (list :rows (mapcar (lambda (dir)
-                                    (list :row (list :workspace
-                                                     (list :workspace (list :id dir :dir dir)))))
-                                  dirs))))
-    (list :arm :success
-          :value (list :revision (list :revision (or token 3))
-                       :extent (if more
-                                   (list :arm :more :value (list :rows rows :omitted 1))
-                                 (list :arm :last :value (list :rows rows)))))))
+It is the last page, of merged set 3."
+  (agent-repl-test--merged-answer
+   3 (mapcar (lambda (dir) (list :workspace (list :workspace (list :id dir :dir dir))))
+             dirs)))
 
 (defmacro agent-repl-test--with-merged-pages (answers &rest body)
   "Run BODY with the async merged-page verb answering ANSWERS, page by call.

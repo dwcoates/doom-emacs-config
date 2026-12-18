@@ -5596,15 +5596,12 @@ The answer is an alist of (SYMBOL . CALLS), the functions still running."
 (defun agent-repl-test-roster--merged-answer (token ids &optional more)
   "Return a decoded ListMergedWorkspaces success at TOKEN holding IDS' rows.
 MORE non-nil makes it a `more' page, else the last."
-  (let ((rows (list :rows (mapcar (lambda (id)
-                                    (list :row (agent-repl-test-roster--row
-                                                id (concat "m-" id) :merged :finished t)))
-                                  ids))))
-    (list :arm :success
-          :value (list :revision (list :revision token)
-                       :extent (if more
-                                   (list :arm :more :value (list :rows rows :omitted 10))
-                                 (list :arm :last :value (list :rows rows)))))))
+  (agent-repl-test--merged-answer
+   token
+   (mapcar (lambda (id)
+             (agent-repl-test-roster--row id (concat "m-" id) :merged :finished t))
+           ids)
+   (and more 10)))
 
 (defmacro agent-repl-test-roster--with-pages (answers &rest body)
   "Run BODY with the sync merged-page verb answering ANSWERS, page by call.

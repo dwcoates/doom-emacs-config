@@ -1501,6 +1501,20 @@ A backlogged row is visible only while it is the selection
   "Return fixture ROWS as a decoded `RosterMergedRows'."
   (list :rows (mapcar (lambda (row) (list :row row)) rows)))
 
+(defun agent-repl-test--merged-answer (token rows &optional omitted)
+  "Return a decoded `ListMergedWorkspacesResponse' success holding fixture ROWS.
+TOKEN is the merged set it names.  OMITTED, when given, is how many merged
+workspaces follow ROWS, which makes it the `more' extent; nil makes it the
+last."
+  (list :arm :success
+        :value (list :revision (list :revision token)
+                     :extent (if omitted
+                                 (list :arm :more
+                                       :value (list :rows (agent-repl-test--merged-rows rows)
+                                                    :omitted omitted))
+                               (list :arm :last
+                                     :value (list :rows (agent-repl-test--merged-rows rows)))))))
+
 (defun agent-repl-test--finished-rows (rows)
   "Return fixture ROWS as a decoded `RosterFinishedRows'."
   (list :rows (mapcar (lambda (row) (list :row row)) rows)))

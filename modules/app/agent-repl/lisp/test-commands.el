@@ -675,14 +675,9 @@ a page: the rows of every page REQUEST\='s reach names from its page, a
          (end (if (eq (plist-get reach :arm) :pages)
                   (min (length sorted) (+ start (* 10 (plist-get reach :value))))
                 (length sorted)))
-         (wrapped (list :rows (mapcar (lambda (row) (list :row row))
-                                      (seq-subseq sorted start end)))))
-    (list :arm :success
-          :value (list :revision (list :revision 1)
-                       :extent (if (< end (length sorted))
-                                   (list :arm :more :value (list :rows wrapped
-                                                                 :omitted (- (length sorted) end)))
-                                 (list :arm :last :value (list :rows wrapped)))))))
+         (omitted (- (length sorted) end)))
+    (agent-repl-test--merged-answer 1 (seq-subseq sorted start end)
+                                    (and (> omitted 0) omitted))))
 
 (defmacro agent-repl-test-commands--with-merged-pages (merged &rest body)
   "Run BODY with the daemon answering MERGED, and no link to stand up.
