@@ -2329,6 +2329,7 @@ func TestCreateLeavesAClosedOwnerClosed(t *testing.T) {
 func fromOriginSpec(t *testing.T, f *fixture) CreateSpec {
 	t.Helper()
 	f.git.defaultBranch = "main"
+	f.git.defaultOrigin = "git@example.com:org/repo.git"
 	spec := standardSpec(t, f)
 	spec.FromOrigin, spec.Landing = true, &wsm.LandingChoice{}
 	return spec
@@ -2424,6 +2425,71 @@ func TestCreateFromOriginWhoseFetchFailsIsRefusedAndBuildsNothing(t *testing.T) 
 	}
 	if !logged {
 		t.Fatalf("records = %+v, want the refusal recorded with git's failure, the repository and what was fetched", f.log.logger.Records())
+	}
+}
+
+func TestCreateFromOriginInARepositoryWithNoOriginIsRefusedAsMissingAndBuildsNothing(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	spec := fromOriginSpec(t, f)
+	f.git.defaultOrigin = ""
+
+	// Act.
+	_, err := f.verbs.Create(context.Background(), spec)
+
+	// Assert.
+	refusal, ok := AsRefusal(err)
+	if !ok || refusal.Arm != ArmOriginRemoteMissing || refusal.Fields["repo_dir"] != spec.RepoDir || refusal.Fields["remote"] != "origin" {
+		t.Fatalf("Create = %v, want origin_remote_missing naming the repository and the remote", err)
+	}
+	if len(f.git.fetched) != 0 {
+		t.Fatalf("fetched %v, want no fetch of a remote that does not exist", f.git.fetched)
+	}
+	if len(f.git.created) != 0 || len(f.db.putJobs) != 0 {
+		t.Fatalf("worktrees %v, jobs %d: want nothing built or recorded", f.git.created, len(f.db.putJobs))
+	}
+	logged := false
+	for _, r := range f.log.logger.Records() {
+		logged = logged || (r.Context["arm"] == ArmOriginRemoteMissing && r.Context["arm_repo_dir"] == spec.RepoDir && r.Context["arm_remote"] == "origin")
+	}
+	if !logged {
+		t.Fatalf("records = %+v, want the refusal recorded with the repository and the remote", f.log.logger.Records())
+	}
+}
+
+func TestCreateFromOriginWhoseRemoteProbeFailsSurfacesTheFailureAndFetchesNothing(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	spec := fromOriginSpec(t, f)
+	f.git.originErr = errors.New("git remote get-url exploded")
+
+	// Act.
+	_, err := f.verbs.Create(context.Background(), spec)
+
+	// Assert.
+	if err == nil || !strings.Contains(err.Error(), "exploded") {
+		t.Fatalf("Create = %v, want the probe's failure", err)
+	}
+	if _, isRefusal := AsRefusal(err); isRefusal {
+		t.Fatalf("Create = %v, want a failure, not a refusal", err)
+	}
+	if len(f.git.fetched) != 0 || len(f.git.created) != 0 {
+		t.Fatalf("fetched %v, worktrees %v: want nothing", f.git.fetched, f.git.created)
+	}
+}
+
+func TestCreateFromOriginFetchRefusalMessageCarriesGitsWords(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	f.git.fetchErr = errors.New("fatal: could not read from remote")
+
+	// Act.
+	_, err := f.verbs.Create(context.Background(), fromOriginSpec(t, f))
+
+	// Assert.
+	refusal, ok := AsRefusal(err)
+	if !ok || !strings.Contains(refusal.Reason, "fatal: could not read from remote") {
+		t.Fatalf("Create = %v, want the refusal's reason to carry git's words", err)
 	}
 }
 

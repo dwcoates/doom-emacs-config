@@ -110,6 +110,7 @@ var createRefusalArms = map[string]bool{
 	ArmMergeQueueSpace:              true,
 	ArmUnknownLandingTarget:         true,
 	ArmUnknownRequester:             true,
+	ArmOriginRemoteMissing:          true,
 	ArmUnknownSourceBranch:          true,
 	ArmUnknownSubagent:              true,
 	ArmTranscriptMissing:            true,

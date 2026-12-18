@@ -630,6 +630,9 @@ message CreateWorkspaceError {
     // A primary create cut from origin (WorkspaceLandingTargetPrimary.from_origin)
     // could not fetch origin's primary branch. Nothing was created.
     CreateWorkspaceOriginFetchFailed origin_fetch_failed = 39;
+    // A primary create cut from origin names a remote the repository does not
+    // have, so there was nothing to fetch. Nothing was created.
+    CreateWorkspaceOriginRemoteMissing origin_remote_missing = 73;
     // This daemon is handing its workspaces to a successor and admits no new
     // create: a create admitted now could still be materializing when the
     // handover snapshots what it serves. Nothing was created; the same
@@ -981,7 +984,15 @@ message CreateWorkspaceNamingFailed {
   string answer = 4;
 }
 
-// Origin's primary branch could not be fetched.
+// The repository has no remote of the name the create is cut from.
+message CreateWorkspaceOriginRemoteMissing {
+  // The repository's directory, as the daemon resolved it.
+  string repo_dir = 1;
+  // The remote the create is cut from, which the repository does not have.
+  string remote = 2;
+}
+
+// Origin's primary branch could not be fetched although the remote exists.
 message CreateWorkspaceOriginFetchFailed {
   // The fetch's own failure, as git stated it.
   string detail = 1;

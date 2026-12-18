@@ -1719,6 +1719,7 @@ type CreateWorkspaceError struct {
 	//	*CreateWorkspaceError_TranscriptUnreadable
 	//	*CreateWorkspaceError_NotATranscript
 	//	*CreateWorkspaceError_OriginFetchFailed
+	//	*CreateWorkspaceError_OriginRemoteMissing
 	//	*CreateWorkspaceError_TransferringAway
 	//	*CreateWorkspaceError_StandingDown
 	//	*CreateWorkspaceError_ModelNotInCatalog
@@ -2022,6 +2023,15 @@ func (x *CreateWorkspaceError) GetOriginFetchFailed() *CreateWorkspaceOriginFetc
 	if x != nil {
 		if x, ok := x.Cause.(*CreateWorkspaceError_OriginFetchFailed); ok {
 			return x.OriginFetchFailed
+		}
+	}
+	return nil
+}
+
+func (x *CreateWorkspaceError) GetOriginRemoteMissing() *CreateWorkspaceOriginRemoteMissing {
+	if x != nil {
+		if x, ok := x.Cause.(*CreateWorkspaceError_OriginRemoteMissing); ok {
+			return x.OriginRemoteMissing
 		}
 	}
 	return nil
@@ -2337,6 +2347,12 @@ type CreateWorkspaceError_OriginFetchFailed struct {
 	OriginFetchFailed *CreateWorkspaceOriginFetchFailed `protobuf:"bytes,39,opt,name=origin_fetch_failed,json=originFetchFailed,proto3,oneof"`
 }
 
+type CreateWorkspaceError_OriginRemoteMissing struct {
+	// A primary create cut from origin names a remote the repository does not
+	// have, so there was nothing to fetch. Nothing was created.
+	OriginRemoteMissing *CreateWorkspaceOriginRemoteMissing `protobuf:"bytes,73,opt,name=origin_remote_missing,json=originRemoteMissing,proto3,oneof"`
+}
+
 type CreateWorkspaceError_TransferringAway struct {
 	// This daemon is handing its workspaces to a successor and admits no new
 	// create: a create admitted now could still be materializing when the
@@ -2484,6 +2500,8 @@ func (*CreateWorkspaceError_TranscriptUnreadable) isCreateWorkspaceError_Cause()
 func (*CreateWorkspaceError_NotATranscript) isCreateWorkspaceError_Cause() {}
 
 func (*CreateWorkspaceError_OriginFetchFailed) isCreateWorkspaceError_Cause() {}
+
+func (*CreateWorkspaceError_OriginRemoteMissing) isCreateWorkspaceError_Cause() {}
 
 func (*CreateWorkspaceError_TransferringAway) isCreateWorkspaceError_Cause() {}
 
@@ -4625,7 +4643,62 @@ func (x *CreateWorkspaceNamingFailed) GetAnswer() string {
 	return ""
 }
 
-// Origin's primary branch could not be fetched.
+// The repository has no remote of the name the create is cut from.
+type CreateWorkspaceOriginRemoteMissing struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The repository's directory, as the daemon resolved it.
+	RepoDir string `protobuf:"bytes,1,opt,name=repo_dir,json=repoDir,proto3" json:"repo_dir,omitempty"`
+	// The remote the create is cut from, which the repository does not have.
+	Remote        string `protobuf:"bytes,2,opt,name=remote,proto3" json:"remote,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateWorkspaceOriginRemoteMissing) Reset() {
+	*x = CreateWorkspaceOriginRemoteMissing{}
+	mi := &file_agentrepl_v1_endpoint_create_workspace_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateWorkspaceOriginRemoteMissing) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateWorkspaceOriginRemoteMissing) ProtoMessage() {}
+
+func (x *CreateWorkspaceOriginRemoteMissing) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_endpoint_create_workspace_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateWorkspaceOriginRemoteMissing.ProtoReflect.Descriptor instead.
+func (*CreateWorkspaceOriginRemoteMissing) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_endpoint_create_workspace_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *CreateWorkspaceOriginRemoteMissing) GetRepoDir() string {
+	if x != nil {
+		return x.RepoDir
+	}
+	return ""
+}
+
+func (x *CreateWorkspaceOriginRemoteMissing) GetRemote() string {
+	if x != nil {
+		return x.Remote
+	}
+	return ""
+}
+
+// Origin's primary branch could not be fetched although the remote exists.
 type CreateWorkspaceOriginFetchFailed struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The fetch's own failure, as git stated it.
@@ -4636,7 +4709,7 @@ type CreateWorkspaceOriginFetchFailed struct {
 
 func (x *CreateWorkspaceOriginFetchFailed) Reset() {
 	*x = CreateWorkspaceOriginFetchFailed{}
-	mi := &file_agentrepl_v1_endpoint_create_workspace_proto_msgTypes[63]
+	mi := &file_agentrepl_v1_endpoint_create_workspace_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4648,7 +4721,7 @@ func (x *CreateWorkspaceOriginFetchFailed) String() string {
 func (*CreateWorkspaceOriginFetchFailed) ProtoMessage() {}
 
 func (x *CreateWorkspaceOriginFetchFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_create_workspace_proto_msgTypes[63]
+	mi := &file_agentrepl_v1_endpoint_create_workspace_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4661,7 +4734,7 @@ func (x *CreateWorkspaceOriginFetchFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateWorkspaceOriginFetchFailed.ProtoReflect.Descriptor instead.
 func (*CreateWorkspaceOriginFetchFailed) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_create_workspace_proto_rawDescGZIP(), []int{63}
+	return file_agentrepl_v1_endpoint_create_workspace_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *CreateWorkspaceOriginFetchFailed) GetDetail() string {
@@ -4691,7 +4764,7 @@ type CreateWorkspaceCreationHookFailed struct {
 
 func (x *CreateWorkspaceCreationHookFailed) Reset() {
 	*x = CreateWorkspaceCreationHookFailed{}
-	mi := &file_agentrepl_v1_endpoint_create_workspace_proto_msgTypes[64]
+	mi := &file_agentrepl_v1_endpoint_create_workspace_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4703,7 +4776,7 @@ func (x *CreateWorkspaceCreationHookFailed) String() string {
 func (*CreateWorkspaceCreationHookFailed) ProtoMessage() {}
 
 func (x *CreateWorkspaceCreationHookFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_create_workspace_proto_msgTypes[64]
+	mi := &file_agentrepl_v1_endpoint_create_workspace_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4716,7 +4789,7 @@ func (x *CreateWorkspaceCreationHookFailed) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use CreateWorkspaceCreationHookFailed.ProtoReflect.Descriptor instead.
 func (*CreateWorkspaceCreationHookFailed) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_create_workspace_proto_rawDescGZIP(), []int{64}
+	return file_agentrepl_v1_endpoint_create_workspace_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *CreateWorkspaceCreationHookFailed) GetPath() string {
@@ -4869,7 +4942,7 @@ const file_agentrepl_v1_endpoint_create_workspace_proto_rawDesc = "" +
 	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\x12V\n" +
 	"\x11held_at_cold_gate\x18\x02 \x01(\v2+.agentrepl.v1.CreateWorkspaceHeldAtColdGateR\x0eheldAtColdGate\"F\n" +
 	"\x1dCreateWorkspaceHeldAtColdGate\x12%\n" +
-	"\x0econtext_tokens\x18\x01 \x01(\x04R\rcontextTokens\"\xf5(\n" +
+	"\x0econtext_tokens\x18\x01 \x01(\x04R\rcontextTokens\"\xdd)\n" +
 	"\x14CreateWorkspaceError\x12l\n" +
 	"\x17ungated_without_consent\x18\x01 \x01(\v22.agentrepl.v1.CreateWorkspaceUngatedWithoutConsentH\x00R\x15ungatedWithoutConsent\x12>\n" +
 	"\ano_slug\x18\x02 \x01(\v2#.agentrepl.v1.CreateWorkspaceNoSlugH\x00R\x06noSlug\x12P\n" +
@@ -4899,7 +4972,8 @@ const file_agentrepl_v1_endpoint_create_workspace_proto_rawDesc = "" +
 	"\x12transcript_missing\x18E \x01(\v2..agentrepl.v1.CreateWorkspaceTranscriptMissingH\x00R\x11transcriptMissing\x12h\n" +
 	"\x15transcript_unreadable\x18F \x01(\v21.agentrepl.v1.CreateWorkspaceTranscriptUnreadableH\x00R\x14transcriptUnreadable\x12W\n" +
 	"\x10not_a_transcript\x18G \x01(\v2+.agentrepl.v1.CreateWorkspaceNotATranscriptH\x00R\x0enotATranscript\x12`\n" +
-	"\x13origin_fetch_failed\x18' \x01(\v2..agentrepl.v1.CreateWorkspaceOriginFetchFailedH\x00R\x11originFetchFailed\x12\\\n" +
+	"\x13origin_fetch_failed\x18' \x01(\v2..agentrepl.v1.CreateWorkspaceOriginFetchFailedH\x00R\x11originFetchFailed\x12f\n" +
+	"\x15origin_remote_missing\x18I \x01(\v20.agentrepl.v1.CreateWorkspaceOriginRemoteMissingH\x00R\x13originRemoteMissing\x12\\\n" +
 	"\x11transferring_away\x18+ \x01(\v2-.agentrepl.v1.CreateWorkspaceTransferringAwayH\x00R\x10transferringAway\x12P\n" +
 	"\rstanding_down\x18, \x01(\v2).agentrepl.v1.CreateWorkspaceStandingDownH\x00R\fstandingDown\x12a\n" +
 	"\x14model_not_in_catalog\x181 \x01(\v2..agentrepl.v1.CreateWorkspaceModelNotInCatalogH\x00R\x11modelNotInCatalog\x12f\n" +
@@ -5014,7 +5088,10 @@ const file_agentrepl_v1_endpoint_create_workspace_proto_rawDesc = "" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12\x14\n" +
 	"\x05cause\x18\x02 \x01(\tR\x05cause\x12\x1a\n" +
 	"\battempts\x18\x03 \x01(\rR\battempts\x12\x16\n" +
-	"\x06answer\x18\x04 \x01(\tR\x06answer\":\n" +
+	"\x06answer\x18\x04 \x01(\tR\x06answer\"W\n" +
+	"\"CreateWorkspaceOriginRemoteMissing\x12\x19\n" +
+	"\brepo_dir\x18\x01 \x01(\tR\arepoDir\x12\x16\n" +
+	"\x06remote\x18\x02 \x01(\tR\x06remote\":\n" +
 	" CreateWorkspaceOriginFetchFailed\x12\x16\n" +
 	"\x06detail\x18\x01 \x01(\tR\x06detail\"j\n" +
 	"!CreateWorkspaceCreationHookFailed\x12\x12\n" +
@@ -5034,7 +5111,7 @@ func file_agentrepl_v1_endpoint_create_workspace_proto_rawDescGZIP() []byte {
 	return file_agentrepl_v1_endpoint_create_workspace_proto_rawDescData
 }
 
-var file_agentrepl_v1_endpoint_create_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
+var file_agentrepl_v1_endpoint_create_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 66)
 var file_agentrepl_v1_endpoint_create_workspace_proto_goTypes = []any{
 	(*CreateWorkspaceRequest)(nil),                      // 0: agentrepl.v1.CreateWorkspaceRequest
 	(*CreateWorkspacePlacement)(nil),                    // 1: agentrepl.v1.CreateWorkspacePlacement
@@ -5099,31 +5176,32 @@ var file_agentrepl_v1_endpoint_create_workspace_proto_goTypes = []any{
 	(*CreateWorkspaceSpawnFailed)(nil),                  // 60: agentrepl.v1.CreateWorkspaceSpawnFailed
 	(*CreateWorkspaceOneShotPolicyMissing)(nil),         // 61: agentrepl.v1.CreateWorkspaceOneShotPolicyMissing
 	(*CreateWorkspaceNamingFailed)(nil),                 // 62: agentrepl.v1.CreateWorkspaceNamingFailed
-	(*CreateWorkspaceOriginFetchFailed)(nil),            // 63: agentrepl.v1.CreateWorkspaceOriginFetchFailed
-	(*CreateWorkspaceCreationHookFailed)(nil),           // 64: agentrepl.v1.CreateWorkspaceCreationHookFailed
-	(*v1.RepositoryRef)(nil),                            // 65: workspace.v1.RepositoryRef
-	(*WorkspaceRequester)(nil),                          // 66: agentrepl.v1.WorkspaceRequester
-	(*WorkspaceContextOrigin)(nil),                      // 67: agentrepl.v1.WorkspaceContextOrigin
-	(*WorkspacePriority)(nil),                           // 68: agentrepl.v1.WorkspacePriority
-	(*SlackThreadMode)(nil),                             // 69: agentrepl.v1.SlackThreadMode
-	(*v11.UserSaid)(nil),                                // 70: conversation.v1.UserSaid
-	(*WorkspaceRelationship)(nil),                       // 71: agentrepl.v1.WorkspaceRelationship
-	(*WorkspaceLandingTarget)(nil),                      // 72: agentrepl.v1.WorkspaceLandingTarget
-	(*WorkspaceSourceBranch)(nil),                       // 73: agentrepl.v1.WorkspaceSourceBranch
-	(*MergeQueuePlacement)(nil),                         // 74: agentrepl.v1.MergeQueuePlacement
-	(*v1.WorkspaceRef)(nil),                             // 75: workspace.v1.WorkspaceRef
-	(*v12.Hook)(nil),                                    // 76: repoconfig.v1.Hook
-	(*WorkspaceParentNotOpen)(nil),                      // 77: agentrepl.v1.WorkspaceParentNotOpen
-	(*LifecycleConfigInvalid)(nil),                      // 78: agentrepl.v1.LifecycleConfigInvalid
-	(*v11.ModelOption)(nil),                             // 79: conversation.v1.ModelOption
+	(*CreateWorkspaceOriginRemoteMissing)(nil),          // 63: agentrepl.v1.CreateWorkspaceOriginRemoteMissing
+	(*CreateWorkspaceOriginFetchFailed)(nil),            // 64: agentrepl.v1.CreateWorkspaceOriginFetchFailed
+	(*CreateWorkspaceCreationHookFailed)(nil),           // 65: agentrepl.v1.CreateWorkspaceCreationHookFailed
+	(*v1.RepositoryRef)(nil),                            // 66: workspace.v1.RepositoryRef
+	(*WorkspaceRequester)(nil),                          // 67: agentrepl.v1.WorkspaceRequester
+	(*WorkspaceContextOrigin)(nil),                      // 68: agentrepl.v1.WorkspaceContextOrigin
+	(*WorkspacePriority)(nil),                           // 69: agentrepl.v1.WorkspacePriority
+	(*SlackThreadMode)(nil),                             // 70: agentrepl.v1.SlackThreadMode
+	(*v11.UserSaid)(nil),                                // 71: conversation.v1.UserSaid
+	(*WorkspaceRelationship)(nil),                       // 72: agentrepl.v1.WorkspaceRelationship
+	(*WorkspaceLandingTarget)(nil),                      // 73: agentrepl.v1.WorkspaceLandingTarget
+	(*WorkspaceSourceBranch)(nil),                       // 74: agentrepl.v1.WorkspaceSourceBranch
+	(*MergeQueuePlacement)(nil),                         // 75: agentrepl.v1.MergeQueuePlacement
+	(*v1.WorkspaceRef)(nil),                             // 76: workspace.v1.WorkspaceRef
+	(*v12.Hook)(nil),                                    // 77: repoconfig.v1.Hook
+	(*WorkspaceParentNotOpen)(nil),                      // 78: agentrepl.v1.WorkspaceParentNotOpen
+	(*LifecycleConfigInvalid)(nil),                      // 79: agentrepl.v1.LifecycleConfigInvalid
+	(*v11.ModelOption)(nil),                             // 80: conversation.v1.ModelOption
 }
 var file_agentrepl_v1_endpoint_create_workspace_proto_depIdxs = []int32{
-	65,  // 0: agentrepl.v1.CreateWorkspaceRequest.repository:type_name -> workspace.v1.RepositoryRef
+	66,  // 0: agentrepl.v1.CreateWorkspaceRequest.repository:type_name -> workspace.v1.RepositoryRef
 	7,   // 1: agentrepl.v1.CreateWorkspaceRequest.standard:type_name -> agentrepl.v1.CreateWorkspaceStandard
 	8,   // 2: agentrepl.v1.CreateWorkspaceRequest.one_shot:type_name -> agentrepl.v1.CreateWorkspaceOneShot
-	66,  // 3: agentrepl.v1.CreateWorkspaceRequest.requester:type_name -> agentrepl.v1.WorkspaceRequester
-	67,  // 4: agentrepl.v1.CreateWorkspaceRequest.context_origin:type_name -> agentrepl.v1.WorkspaceContextOrigin
-	68,  // 5: agentrepl.v1.CreateWorkspaceRequest.priority:type_name -> agentrepl.v1.WorkspacePriority
+	67,  // 3: agentrepl.v1.CreateWorkspaceRequest.requester:type_name -> agentrepl.v1.WorkspaceRequester
+	68,  // 4: agentrepl.v1.CreateWorkspaceRequest.context_origin:type_name -> agentrepl.v1.WorkspaceContextOrigin
+	69,  // 5: agentrepl.v1.CreateWorkspaceRequest.priority:type_name -> agentrepl.v1.WorkspacePriority
 	11,  // 6: agentrepl.v1.CreateWorkspaceRequest.allow_ungated:type_name -> agentrepl.v1.CreateWorkspaceUngatedConsent
 	6,   // 7: agentrepl.v1.CreateWorkspaceRequest.slack_origin:type_name -> agentrepl.v1.CreateWorkspaceSlackOrigin
 	3,   // 8: agentrepl.v1.CreateWorkspaceRequest.originator:type_name -> agentrepl.v1.WorkspaceOriginator
@@ -5131,24 +5209,24 @@ var file_agentrepl_v1_endpoint_create_workspace_proto_depIdxs = []int32{
 	2,   // 10: agentrepl.v1.CreateWorkspacePlacement.new_subsection:type_name -> agentrepl.v1.CreateWorkspaceNewSubsection
 	4,   // 11: agentrepl.v1.WorkspaceOriginator.emoji_ack:type_name -> agentrepl.v1.WorkspaceOriginatorEmojiAck
 	5,   // 12: agentrepl.v1.WorkspaceOriginator.user_or_workspace:type_name -> agentrepl.v1.WorkspaceOriginatorUserOrWorkspace
-	69,  // 13: agentrepl.v1.CreateWorkspaceSlackOrigin.subscribe:type_name -> agentrepl.v1.SlackThreadMode
-	70,  // 14: agentrepl.v1.CreateWorkspaceStandard.initial_prompt:type_name -> conversation.v1.UserSaid
-	71,  // 15: agentrepl.v1.CreateWorkspaceStandard.relationship:type_name -> agentrepl.v1.WorkspaceRelationship
-	72,  // 16: agentrepl.v1.CreateWorkspaceStandard.landing_target:type_name -> agentrepl.v1.WorkspaceLandingTarget
+	70,  // 13: agentrepl.v1.CreateWorkspaceSlackOrigin.subscribe:type_name -> agentrepl.v1.SlackThreadMode
+	71,  // 14: agentrepl.v1.CreateWorkspaceStandard.initial_prompt:type_name -> conversation.v1.UserSaid
+	72,  // 15: agentrepl.v1.CreateWorkspaceStandard.relationship:type_name -> agentrepl.v1.WorkspaceRelationship
+	73,  // 16: agentrepl.v1.CreateWorkspaceStandard.landing_target:type_name -> agentrepl.v1.WorkspaceLandingTarget
 	12,  // 17: agentrepl.v1.CreateWorkspaceStandard.deploy_hooks:type_name -> agentrepl.v1.CreateWorkspaceDeployHooks
-	73,  // 18: agentrepl.v1.CreateWorkspaceStandard.source_branch:type_name -> agentrepl.v1.WorkspaceSourceBranch
-	70,  // 19: agentrepl.v1.CreateWorkspaceOneShot.prompt:type_name -> conversation.v1.UserSaid
-	71,  // 20: agentrepl.v1.CreateWorkspaceOneShot.relationship:type_name -> agentrepl.v1.WorkspaceRelationship
-	72,  // 21: agentrepl.v1.CreateWorkspaceOneShot.landing_target:type_name -> agentrepl.v1.WorkspaceLandingTarget
+	74,  // 18: agentrepl.v1.CreateWorkspaceStandard.source_branch:type_name -> agentrepl.v1.WorkspaceSourceBranch
+	71,  // 19: agentrepl.v1.CreateWorkspaceOneShot.prompt:type_name -> conversation.v1.UserSaid
+	72,  // 20: agentrepl.v1.CreateWorkspaceOneShot.relationship:type_name -> agentrepl.v1.WorkspaceRelationship
+	73,  // 21: agentrepl.v1.CreateWorkspaceOneShot.landing_target:type_name -> agentrepl.v1.WorkspaceLandingTarget
 	10,  // 22: agentrepl.v1.CreateWorkspaceOneShot.context:type_name -> agentrepl.v1.CreateWorkspaceOneShotContext
-	74,  // 23: agentrepl.v1.CreateWorkspaceOneShot.finish_placement:type_name -> agentrepl.v1.MergeQueuePlacement
-	73,  // 24: agentrepl.v1.CreateWorkspaceOneShot.source_branch:type_name -> agentrepl.v1.WorkspaceSourceBranch
+	75,  // 23: agentrepl.v1.CreateWorkspaceOneShot.finish_placement:type_name -> agentrepl.v1.MergeQueuePlacement
+	74,  // 24: agentrepl.v1.CreateWorkspaceOneShot.source_branch:type_name -> agentrepl.v1.WorkspaceSourceBranch
 	9,   // 25: agentrepl.v1.CreateWorkspaceOneShot.close_after:type_name -> agentrepl.v1.CreateWorkspaceCloseAfter
 	12,  // 26: agentrepl.v1.CreateWorkspaceOneShot.deploy_hooks:type_name -> agentrepl.v1.CreateWorkspaceDeployHooks
-	75,  // 27: agentrepl.v1.CreateWorkspaceCloseAfter.workspace:type_name -> workspace.v1.WorkspaceRef
-	75,  // 28: agentrepl.v1.CreateWorkspaceOneShotContext.workspace:type_name -> workspace.v1.WorkspaceRef
-	76,  // 29: agentrepl.v1.CreateWorkspaceDeployHooks.pre_deploy:type_name -> repoconfig.v1.Hook
-	76,  // 30: agentrepl.v1.CreateWorkspaceDeployHooks.post_deploy:type_name -> repoconfig.v1.Hook
+	76,  // 27: agentrepl.v1.CreateWorkspaceCloseAfter.workspace:type_name -> workspace.v1.WorkspaceRef
+	76,  // 28: agentrepl.v1.CreateWorkspaceOneShotContext.workspace:type_name -> workspace.v1.WorkspaceRef
+	77,  // 29: agentrepl.v1.CreateWorkspaceDeployHooks.pre_deploy:type_name -> repoconfig.v1.Hook
+	77,  // 30: agentrepl.v1.CreateWorkspaceDeployHooks.post_deploy:type_name -> repoconfig.v1.Hook
 	19,  // 31: agentrepl.v1.CreateWorkspaceResponse.success:type_name -> agentrepl.v1.CreateWorkspaceSuccess
 	21,  // 32: agentrepl.v1.CreateWorkspaceResponse.error:type_name -> agentrepl.v1.CreateWorkspaceError
 	18,  // 33: agentrepl.v1.CreateWorkspaceResponse.accepted:type_name -> agentrepl.v1.CreateWorkspaceAccepted
@@ -5158,7 +5236,7 @@ var file_agentrepl_v1_endpoint_create_workspace_proto_depIdxs = []int32{
 	15,  // 37: agentrepl.v1.CreateWorkspaceWaitingForNetwork.create:type_name -> agentrepl.v1.PendingCreateRef
 	15,  // 38: agentrepl.v1.CreateWorkspaceJoined.create:type_name -> agentrepl.v1.PendingCreateRef
 	17,  // 39: agentrepl.v1.CreateWorkspaceAccepted.joined:type_name -> agentrepl.v1.CreateWorkspaceJoined
-	75,  // 40: agentrepl.v1.CreateWorkspaceSuccess.workspace:type_name -> workspace.v1.WorkspaceRef
+	76,  // 40: agentrepl.v1.CreateWorkspaceSuccess.workspace:type_name -> workspace.v1.WorkspaceRef
 	20,  // 41: agentrepl.v1.CreateWorkspaceSuccess.held_at_cold_gate:type_name -> agentrepl.v1.CreateWorkspaceHeldAtColdGate
 	34,  // 42: agentrepl.v1.CreateWorkspaceError.ungated_without_consent:type_name -> agentrepl.v1.CreateWorkspaceUngatedWithoutConsent
 	35,  // 43: agentrepl.v1.CreateWorkspaceError.no_slug:type_name -> agentrepl.v1.CreateWorkspaceNoSlug
@@ -5177,7 +5255,7 @@ var file_agentrepl_v1_endpoint_create_workspace_proto_depIdxs = []int32{
 	44,  // 56: agentrepl.v1.CreateWorkspaceError.name_branch_exists:type_name -> agentrepl.v1.CreateWorkspaceNameBranchExists
 	45,  // 57: agentrepl.v1.CreateWorkspaceError.invalid_name:type_name -> agentrepl.v1.CreateWorkspaceInvalidName
 	42,  // 58: agentrepl.v1.CreateWorkspaceError.unknown_context_workspace:type_name -> agentrepl.v1.CreateWorkspaceUnknownContextWorkspace
-	77,  // 59: agentrepl.v1.CreateWorkspaceError.parent_not_open:type_name -> agentrepl.v1.WorkspaceParentNotOpen
+	78,  // 59: agentrepl.v1.CreateWorkspaceError.parent_not_open:type_name -> agentrepl.v1.WorkspaceParentNotOpen
 	49,  // 60: agentrepl.v1.CreateWorkspaceError.unknown_owner:type_name -> agentrepl.v1.CreateWorkspaceUnknownOwner
 	50,  // 61: agentrepl.v1.CreateWorkspaceError.unknown_landing_target:type_name -> agentrepl.v1.CreateWorkspaceUnknownLandingTarget
 	58,  // 62: agentrepl.v1.CreateWorkspaceError.unknown_requester:type_name -> agentrepl.v1.CreateWorkspaceUnknownRequester
@@ -5187,42 +5265,43 @@ var file_agentrepl_v1_endpoint_create_workspace_proto_depIdxs = []int32{
 	54,  // 66: agentrepl.v1.CreateWorkspaceError.transcript_missing:type_name -> agentrepl.v1.CreateWorkspaceTranscriptMissing
 	55,  // 67: agentrepl.v1.CreateWorkspaceError.transcript_unreadable:type_name -> agentrepl.v1.CreateWorkspaceTranscriptUnreadable
 	56,  // 68: agentrepl.v1.CreateWorkspaceError.not_a_transcript:type_name -> agentrepl.v1.CreateWorkspaceNotATranscript
-	63,  // 69: agentrepl.v1.CreateWorkspaceError.origin_fetch_failed:type_name -> agentrepl.v1.CreateWorkspaceOriginFetchFailed
-	32,  // 70: agentrepl.v1.CreateWorkspaceError.transferring_away:type_name -> agentrepl.v1.CreateWorkspaceTransferringAway
-	33,  // 71: agentrepl.v1.CreateWorkspaceError.standing_down:type_name -> agentrepl.v1.CreateWorkspaceStandingDown
-	30,  // 72: agentrepl.v1.CreateWorkspaceError.model_not_in_catalog:type_name -> agentrepl.v1.CreateWorkspaceModelNotInCatalog
-	31,  // 73: agentrepl.v1.CreateWorkspaceError.model_catalog_unknown:type_name -> agentrepl.v1.CreateWorkspaceModelCatalogUnknown
-	78,  // 74: agentrepl.v1.CreateWorkspaceError.lifecycle_config_invalid:type_name -> agentrepl.v1.LifecycleConfigInvalid
-	64,  // 75: agentrepl.v1.CreateWorkspaceError.creation_hook_failed:type_name -> agentrepl.v1.CreateWorkspaceCreationHookFailed
-	23,  // 76: agentrepl.v1.CreateWorkspaceError.placement_on_child:type_name -> agentrepl.v1.CreateWorkspacePlacementOnChild
-	24,  // 77: agentrepl.v1.CreateWorkspaceError.placement_requires_workspace:type_name -> agentrepl.v1.CreateWorkspacePlacementRequiresWorkspace
-	25,  // 78: agentrepl.v1.CreateWorkspaceError.unknown_placement_subsection:type_name -> agentrepl.v1.CreateWorkspaceUnknownPlacementSubsection
-	26,  // 79: agentrepl.v1.CreateWorkspaceError.blank_placement_subsection_name:type_name -> agentrepl.v1.CreateWorkspaceBlankPlacementSubsectionName
-	27,  // 80: agentrepl.v1.CreateWorkspaceError.gather_unknown_workspace:type_name -> agentrepl.v1.CreateWorkspaceGatherUnknownWorkspace
-	28,  // 81: agentrepl.v1.CreateWorkspaceError.gather_not_gatherable:type_name -> agentrepl.v1.CreateWorkspaceGatherNotGatherable
-	29,  // 82: agentrepl.v1.CreateWorkspaceError.requested_by_merge_queue_lead:type_name -> agentrepl.v1.CreateWorkspaceRequestedByMergeQueueLead
-	22,  // 83: agentrepl.v1.CreateWorkspaceError.merge_queue_space:type_name -> agentrepl.v1.CreateWorkspaceMergeQueueSpace
-	75,  // 84: agentrepl.v1.CreateWorkspaceGatherNotGatherable.workspace:type_name -> workspace.v1.WorkspaceRef
-	75,  // 85: agentrepl.v1.CreateWorkspaceRequestedByMergeQueueLead.workspace:type_name -> workspace.v1.WorkspaceRef
-	79,  // 86: agentrepl.v1.CreateWorkspaceModelNotInCatalog.options:type_name -> conversation.v1.ModelOption
-	75,  // 87: agentrepl.v1.CreateWorkspaceUnknownForkSource.workspace:type_name -> workspace.v1.WorkspaceRef
-	75,  // 88: agentrepl.v1.CreateWorkspaceForkSourceHasNoConversation.workspace:type_name -> workspace.v1.WorkspaceRef
-	75,  // 89: agentrepl.v1.CreateWorkspaceForkSourceHasNoFinishedTurn.workspace:type_name -> workspace.v1.WorkspaceRef
-	75,  // 90: agentrepl.v1.CreateWorkspaceUnknownContextWorkspace.workspace:type_name -> workspace.v1.WorkspaceRef
-	75,  // 91: agentrepl.v1.CreateWorkspaceNameHeld.workspace:type_name -> workspace.v1.WorkspaceRef
-	75,  // 92: agentrepl.v1.CreateWorkspaceNameBranchExists.landed_workspace:type_name -> workspace.v1.WorkspaceRef
-	46,  // 93: agentrepl.v1.CreateWorkspaceInvalidName.slug:type_name -> agentrepl.v1.CreateWorkspaceInvalidNameSlug
-	47,  // 94: agentrepl.v1.CreateWorkspaceInvalidName.prefix:type_name -> agentrepl.v1.CreateWorkspaceInvalidNamePrefix
-	48,  // 95: agentrepl.v1.CreateWorkspaceInvalidName.reserved:type_name -> agentrepl.v1.CreateWorkspaceInvalidNameReserved
-	75,  // 96: agentrepl.v1.CreateWorkspaceUnknownOwner.owner:type_name -> workspace.v1.WorkspaceRef
-	75,  // 97: agentrepl.v1.CreateWorkspaceUnknownLandingTarget.workspace:type_name -> workspace.v1.WorkspaceRef
-	75,  // 98: agentrepl.v1.CreateWorkspaceUnknownCloseAfter.workspace:type_name -> workspace.v1.WorkspaceRef
-	75,  // 99: agentrepl.v1.CreateWorkspaceUnknownRequester.workspace:type_name -> workspace.v1.WorkspaceRef
-	100, // [100:100] is the sub-list for method output_type
-	100, // [100:100] is the sub-list for method input_type
-	100, // [100:100] is the sub-list for extension type_name
-	100, // [100:100] is the sub-list for extension extendee
-	0,   // [0:100] is the sub-list for field type_name
+	64,  // 69: agentrepl.v1.CreateWorkspaceError.origin_fetch_failed:type_name -> agentrepl.v1.CreateWorkspaceOriginFetchFailed
+	63,  // 70: agentrepl.v1.CreateWorkspaceError.origin_remote_missing:type_name -> agentrepl.v1.CreateWorkspaceOriginRemoteMissing
+	32,  // 71: agentrepl.v1.CreateWorkspaceError.transferring_away:type_name -> agentrepl.v1.CreateWorkspaceTransferringAway
+	33,  // 72: agentrepl.v1.CreateWorkspaceError.standing_down:type_name -> agentrepl.v1.CreateWorkspaceStandingDown
+	30,  // 73: agentrepl.v1.CreateWorkspaceError.model_not_in_catalog:type_name -> agentrepl.v1.CreateWorkspaceModelNotInCatalog
+	31,  // 74: agentrepl.v1.CreateWorkspaceError.model_catalog_unknown:type_name -> agentrepl.v1.CreateWorkspaceModelCatalogUnknown
+	79,  // 75: agentrepl.v1.CreateWorkspaceError.lifecycle_config_invalid:type_name -> agentrepl.v1.LifecycleConfigInvalid
+	65,  // 76: agentrepl.v1.CreateWorkspaceError.creation_hook_failed:type_name -> agentrepl.v1.CreateWorkspaceCreationHookFailed
+	23,  // 77: agentrepl.v1.CreateWorkspaceError.placement_on_child:type_name -> agentrepl.v1.CreateWorkspacePlacementOnChild
+	24,  // 78: agentrepl.v1.CreateWorkspaceError.placement_requires_workspace:type_name -> agentrepl.v1.CreateWorkspacePlacementRequiresWorkspace
+	25,  // 79: agentrepl.v1.CreateWorkspaceError.unknown_placement_subsection:type_name -> agentrepl.v1.CreateWorkspaceUnknownPlacementSubsection
+	26,  // 80: agentrepl.v1.CreateWorkspaceError.blank_placement_subsection_name:type_name -> agentrepl.v1.CreateWorkspaceBlankPlacementSubsectionName
+	27,  // 81: agentrepl.v1.CreateWorkspaceError.gather_unknown_workspace:type_name -> agentrepl.v1.CreateWorkspaceGatherUnknownWorkspace
+	28,  // 82: agentrepl.v1.CreateWorkspaceError.gather_not_gatherable:type_name -> agentrepl.v1.CreateWorkspaceGatherNotGatherable
+	29,  // 83: agentrepl.v1.CreateWorkspaceError.requested_by_merge_queue_lead:type_name -> agentrepl.v1.CreateWorkspaceRequestedByMergeQueueLead
+	22,  // 84: agentrepl.v1.CreateWorkspaceError.merge_queue_space:type_name -> agentrepl.v1.CreateWorkspaceMergeQueueSpace
+	76,  // 85: agentrepl.v1.CreateWorkspaceGatherNotGatherable.workspace:type_name -> workspace.v1.WorkspaceRef
+	76,  // 86: agentrepl.v1.CreateWorkspaceRequestedByMergeQueueLead.workspace:type_name -> workspace.v1.WorkspaceRef
+	80,  // 87: agentrepl.v1.CreateWorkspaceModelNotInCatalog.options:type_name -> conversation.v1.ModelOption
+	76,  // 88: agentrepl.v1.CreateWorkspaceUnknownForkSource.workspace:type_name -> workspace.v1.WorkspaceRef
+	76,  // 89: agentrepl.v1.CreateWorkspaceForkSourceHasNoConversation.workspace:type_name -> workspace.v1.WorkspaceRef
+	76,  // 90: agentrepl.v1.CreateWorkspaceForkSourceHasNoFinishedTurn.workspace:type_name -> workspace.v1.WorkspaceRef
+	76,  // 91: agentrepl.v1.CreateWorkspaceUnknownContextWorkspace.workspace:type_name -> workspace.v1.WorkspaceRef
+	76,  // 92: agentrepl.v1.CreateWorkspaceNameHeld.workspace:type_name -> workspace.v1.WorkspaceRef
+	76,  // 93: agentrepl.v1.CreateWorkspaceNameBranchExists.landed_workspace:type_name -> workspace.v1.WorkspaceRef
+	46,  // 94: agentrepl.v1.CreateWorkspaceInvalidName.slug:type_name -> agentrepl.v1.CreateWorkspaceInvalidNameSlug
+	47,  // 95: agentrepl.v1.CreateWorkspaceInvalidName.prefix:type_name -> agentrepl.v1.CreateWorkspaceInvalidNamePrefix
+	48,  // 96: agentrepl.v1.CreateWorkspaceInvalidName.reserved:type_name -> agentrepl.v1.CreateWorkspaceInvalidNameReserved
+	76,  // 97: agentrepl.v1.CreateWorkspaceUnknownOwner.owner:type_name -> workspace.v1.WorkspaceRef
+	76,  // 98: agentrepl.v1.CreateWorkspaceUnknownLandingTarget.workspace:type_name -> workspace.v1.WorkspaceRef
+	76,  // 99: agentrepl.v1.CreateWorkspaceUnknownCloseAfter.workspace:type_name -> workspace.v1.WorkspaceRef
+	76,  // 100: agentrepl.v1.CreateWorkspaceUnknownRequester.workspace:type_name -> workspace.v1.WorkspaceRef
+	101, // [101:101] is the sub-list for method output_type
+	101, // [101:101] is the sub-list for method input_type
+	101, // [101:101] is the sub-list for extension type_name
+	101, // [101:101] is the sub-list for extension extendee
+	0,   // [0:101] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_create_workspace_proto_init() }
@@ -5287,6 +5366,7 @@ func file_agentrepl_v1_endpoint_create_workspace_proto_init() {
 		(*CreateWorkspaceError_TranscriptUnreadable)(nil),
 		(*CreateWorkspaceError_NotATranscript)(nil),
 		(*CreateWorkspaceError_OriginFetchFailed)(nil),
+		(*CreateWorkspaceError_OriginRemoteMissing)(nil),
 		(*CreateWorkspaceError_TransferringAway)(nil),
 		(*CreateWorkspaceError_StandingDown)(nil),
 		(*CreateWorkspaceError_ModelNotInCatalog)(nil),
@@ -5313,7 +5393,7 @@ func file_agentrepl_v1_endpoint_create_workspace_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_endpoint_create_workspace_proto_rawDesc), len(file_agentrepl_v1_endpoint_create_workspace_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   65,
+			NumMessages:   66,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
