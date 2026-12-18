@@ -308,6 +308,22 @@ stubs every rung alike."
     ;; Assert
     (should-not hand-rolled)))
 
+(ert-deftest agent-repl-test-helpers-no-suite-hand-builds-a-merged-answer ()
+  "Every suite builds a ListMergedWorkspaces success through `agent-repl-test--merged-answer'."
+  ;; Arrange
+  (let ((dir agent-repl-test--module-dir)
+        (hand-built nil))
+    ;; Act
+    (dolist (file (directory-files dir t "\\`test-.*\\.el\\'"))
+      (unless (member (file-name-nondirectory file)
+                      '("test-helpers.el" "test-test-helpers.el" "test-rules-suites.el"))
+        (with-temp-buffer
+          (insert-file-contents file)
+          (when (re-search-forward ":extent (if\\|:extent (list :arm :\\(?:last\\|more\\)" nil t)
+            (push (file-name-nondirectory file) hand-built)))))
+    ;; Assert
+    (should-not hand-built)))
+
 (ert-deftest agent-repl-test-helpers-no-suite-hand-rolls-the-page-unloading-reporter ()
   "Every suite that answers a report three ways uses the one reporter."
   ;; Arrange

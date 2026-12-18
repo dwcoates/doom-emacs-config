@@ -25,7 +25,8 @@
 ;; - `agent-repl-roster-view', the streams ASSEMBLED into one plist, and
 ;;   `agent-repl-roster-update-functions', run after every accepted push;
 ;; - THE MERGED PAGES: a merged workspace is in no stream, so a reader that
-;;   needs one pages `ListMergedWorkspaces' (`agent-repl-roster-merged-entries-sync',
+;;   needs one asks `ListMergedWorkspaces' for every page in one request
+;;   (`agent-repl-roster-merged-entries-sync',
 ;;   `agent-repl-roster-merged-entries');
 ;; - TAB RECONCILIATION from the rows' `finished' flag: a row with
 ;;   `finished = false' has a tab, one with `finished = true' has none, and the
@@ -691,10 +692,12 @@ repository\" reader in Emacs shares.  Nil when WS is nil or no workspace
 ;; A MERGED WORKSPACE IS IN NO STREAM (`frontend.v1.RosterPush'): it is
 ;; finished, and the roster carries only the Recently Merged summary.  A
 ;; reader that needs merged workspaces -- the switcher, a name lookup, the
-;; log retention -- pages `ListMergedWorkspaces' across every repository,
-;; most recently merged first, ten to a page.  Every page states the merged
-;; set it was resolved from; a walk whose pages disagree was read across a
-;; change of the set, and is read again from its first page.
+;; log retention -- asks `ListMergedWorkspaces' across every repository,
+;; most recently merged first, for EVERY PAGE IT NEEDS IN ONE REQUEST (the
+;; request's reach).  The daemon answers the whole reach from one merged
+;; set, so no read can straddle a change of the set: a walk of one request
+;; per page could, and a bulk purge moving the set several times a second
+;; failed every walk that insisted on one set (2026-12-17).
 
 (define-error 'agent-repl-roster-merged-error
   "agent-repl: the merged workspaces could not be listed")
@@ -703,46 +706,45 @@ repository\" reader in Emacs shares.  Nil when WS is nil or no workspace
   "How many merged workspaces one `ListMergedWorkspaces' page holds.
 Fixed by the daemon (endpoint_list_merged_workspaces.proto).")
 
-(defconst agent-repl-roster-merged-walk-attempts 2
-  "How many times a merged walk is read from its first page.
-A second read is for a set that changed between two pages of the first;
-a set that changes under both is a failure, surfaced, never a mixed list.")
-
 (defconst agent-repl-roster--merged-scope
   '(:agent-repl-central "the merged workspaces span every repository")
   "The log scope of the merged pages\=' records.")
 
-(defun agent-repl-roster--merged-request (page)
-  "Return the `ListMergedWorkspacesRequest' for PAGE of every repository."
-  (list :repository nil :order '(:arm :most-recently-merged :value nil) :page page))
+(defun agent-repl-roster--merged-request (max-pages)
+  "Return the `ListMergedWorkspacesRequest' reaching MAX-PAGES of every repository.
+From page 0, MAX-PAGES pages, or every page to the last when MAX-PAGES is
+nil: one request, answered from one merged set."
+  (list :repository nil :order '(:arm :most-recently-merged :value nil) :page 0
+        :reach (if max-pages
+                   (list :arm :pages :value max-pages)
+                 '(:arm :to-last :value nil))))
 
-(defun agent-repl-roster--merged-fail (page fmt &rest args)
-  "Record the failure of merged PAGE at ERROR and signal it.
-FMT and ARGS say why.  The record names the page; the signal carries the
-same sentence, so a caller surfaces the very cause the log holds."
+(defun agent-repl-roster--merged-fail (fmt &rest args)
+  "Record the failure of the merged read at ERROR and signal it.
+FMT and ARGS say why.  The record names the page the read starts at, 0;
+the signal carries the same page and sentence, so a caller surfaces the
+very cause the log holds."
   (let ((cause (apply #'format fmt args)))
     (agent-repl--error agent-repl-roster--merged-scope
-                       "elisp.roster.merged-page-failed: page={page} cause={cause}" :page page :cause cause)
-    (signal 'agent-repl-roster-merged-error (list page cause))))
+                       "elisp.roster.merged-page-failed: page={page} cause={cause}" :page 0 :cause cause)
+    (signal 'agent-repl-roster-merged-error (list 0 cause))))
 
-(defun agent-repl-roster--merged-page (response page)
-  "Read RESPONSE, a decoded `ListMergedWorkspacesResponse' for PAGE.
-Answers `(TOKEN ROWS MORE)': TOKEN the merged set\='s revision, ROWS the
-page\='s `RosterRow's in order, MORE non-nil when pages follow.  The
-daemon\='s error arm is a failure (`agent-repl-roster--merged-fail'):
-`not_ready' is no empty list, and an empty list would claim no merges."
+(defun agent-repl-roster--merged-page (response)
+  "Read RESPONSE, a decoded `ListMergedWorkspacesResponse'.
+Answers `(TOKEN ROWS)': TOKEN the merged set\='s revision, ROWS every row
+the request reached, in order.  The daemon\='s error arm is a failure
+\(`agent-repl-roster--merged-fail'): `not_ready' is no empty list, and an
+empty list would claim no merges."
   (pcase response
     (`(:arm :success :value ,success)
-     (let* ((extent (plist-get success :extent))
-            (rows (mapcar (lambda (merged) (plist-get merged :row))
-                          (plist-get (plist-get (plist-get extent :value) :rows) :rows))))
+     (let ((extent (plist-get success :extent)))
        (list (plist-get (plist-get success :revision) :revision)
-             rows
-             (eq (plist-get extent :arm) :more))))
+             (mapcar (lambda (merged) (plist-get merged :row))
+                     (plist-get (plist-get (plist-get extent :value) :rows) :rows)))))
     (`(:arm :error :value ,error)
      (agent-repl-roster--merged-fail
-      page "error-arm %S" (plist-get (plist-get error :cause) :arm)))
-    (_ (agent-repl-roster--merged-fail page "unknown answer %S" response))))
+      "error-arm %S" (plist-get (plist-get error :cause) :arm)))
+    (_ (agent-repl-roster--merged-fail "unknown answer %S" response))))
 
 (defun agent-repl-roster--merged-ids-in-view ()
   "Return a hash of the ref ids the streams\=' walk holds, for the dedupe.
@@ -776,121 +778,60 @@ merged row as it treated a walked one."
                             :collapsed nil :tab nil)))
                   rows))))
 
-(defun agent-repl-roster--merged-walk-sync (conn max-pages)
-  "Read merged pages 0.. on CONN, at most MAX-PAGES (nil: until the last).
-Answers `(TOKEN ROWS AGREED)', AGREED nil when a page named another set
-than page 0\='s.  A transport failure or an undecodable answer is a
-failure (`agent-repl-roster--merged-fail')."
-  (let ((page 0) (token nil) (rows nil) (agreed t) (more t))
-    (while (and more agreed (or (null max-pages) (< page max-pages)))
-      (let* ((response
-              (condition-case err
-                  (agent-repl-rpc-list-merged-workspaces-sync
-                   conn (agent-repl-roster--merged-request page))
-                ((agent-repl-connect-error agent-repl-wire-error)
-                 (agent-repl-roster--merged-fail page "%s %S" (car err) (cdr err)))))
-             (read (agent-repl-roster--merged-page response page)))
-        (if (and token (not (equal token (nth 0 read))))
-            (setq agreed nil)
-          (setq token (nth 0 read)
-                rows (append rows (nth 1 read))
-                more (nth 2 read)
-                page (1+ page)))))
-    (list token rows agreed)))
+(defun agent-repl-roster--merged-listed (read max-pages)
+  "Return READ, `agent-repl-roster--merged-page''s answer, as walk entries.
+Records the listing, its MAX-PAGES and its set\='s token, at DEBUG."
+  (let ((entries (agent-repl-roster--merged-entries-of (nth 1 read))))
+    (agent-repl--log agent-repl-roster--merged-scope
+                     "elisp.roster.merged-listed: rows={rows} entries={entries} max-pages={max_pages} revision={revision}"
+                     :rows (length (nth 1 read)) :entries (length entries)
+                     :max_pages (prin1-to-string max-pages) :revision (nth 0 read))
+    entries))
 
 (defun agent-repl-roster-merged-entries-sync (conn &optional max-pages)
   "Return the merged workspaces as walk entries, most recently merged first.
-Pages `ListMergedWorkspaces' on CONN across every repository, at most
-MAX-PAGES pages (nil: every page until the last), BLOCKING the caller:
-for a command the user is waiting on.  A workspace the streams hold is
-left out (`agent-repl-roster--merged-entries-of').
+Asks `ListMergedWorkspaces' on CONN across every repository for MAX-PAGES
+pages (nil: every page), in one request answered from one merged set,
+BLOCKING the caller: for a command the user is waiting on.  A workspace
+the streams hold is left out (`agent-repl-roster--merged-entries-of').
 
-Every failure -- the transport, an undecodable answer, the daemon\='s
-error arm, or a set that changed under every read
-\(`agent-repl-roster-merged-walk-attempts') -- is recorded at ERROR and
-SIGNALLED as `agent-repl-roster-merged-error': a list nobody could read
-is never offered as the list."
-  (let ((attempt 0) (walked nil))
-    (while (and (< attempt agent-repl-roster-merged-walk-attempts)
-                (not (nth 2 walked)))
-      (setq attempt (1+ attempt)
-            walked (agent-repl-roster--merged-walk-sync conn max-pages))
-      (unless (nth 2 walked)
-        (agent-repl--info agent-repl-roster--merged-scope
-                          "elisp.roster.merged-set-moved: attempt={attempt}" :attempt attempt)))
-    (unless (nth 2 walked)
-      (agent-repl-roster--merged-fail
-       0 "the merged set changed under %d reads" attempt))
-    (let ((entries (agent-repl-roster--merged-entries-of (nth 1 walked))))
-      (agent-repl--log agent-repl-roster--merged-scope
-                       "elisp.roster.merged-listed: rows={rows} entries={entries} max-pages={max_pages} revision={revision}"
-                       :rows (length (nth 1 walked)) :entries (length entries)
-                       :max_pages (prin1-to-string max-pages) :revision (nth 0 walked))
-      entries)))
+Every failure -- the transport, an undecodable answer, or the daemon\='s
+error arm -- is recorded at ERROR and SIGNALLED as
+`agent-repl-roster-merged-error': a list nobody could read is never
+offered as the list."
+  (let ((response
+         (condition-case err
+             (agent-repl-rpc-list-merged-workspaces-sync
+              conn (agent-repl-roster--merged-request max-pages))
+           ((agent-repl-connect-error agent-repl-wire-error)
+            (agent-repl-roster--merged-fail "%s %S" (car err) (cdr err))))))
+    (agent-repl-roster--merged-listed (agent-repl-roster--merged-page response) max-pages)))
 
-(defun agent-repl-roster-merged-entries (conn on-entries on-failure &optional mixed)
-  "Page every merged workspace on CONN asynchronously, as walk entries.
+(defun agent-repl-roster-merged-entries (conn on-entries on-failure)
+  "Ask for every merged workspace on CONN asynchronously, as walk entries.
 ON-ENTRIES receives the entries `agent-repl-roster-merged-entries-sync'
-would answer; ON-FAILURE receives the failure\='s signal data
-\(`agent-repl-roster-merged-error''s `(PAGE CAUSE)'), which was recorded
-at ERROR first.  Exactly one of them is called.  Nothing blocks: for a
-reader running off a push, where a blocking walk would stall the editor.
-
-MIXED nil reads one set: a page naming another set than page 0\='s reads
-the walk again from page 0, and a set that moves under every read
-\(`agent-repl-roster-merged-walk-attempts') is a failure, never a mixed
-list.  MIXED non-nil reads on: each page is kept from the set the daemon
-held when it answered, so the entries may hold a row twice or miss one
-that moved between pages, and the token handed on is the last page\='s.
-For a reader whose work is idempotent per row and that reads again at
-the push naming the moved set, such as the log-link retention
-\(`agent-repl--retire-dangling-merged-log-links'): a bulk purge moves the
-set about once a second for minutes, and a walk that insists on one set
-fails on every push meanwhile (2026-12-14: 581 failures in five minutes)."
-  (let ((attempt 1))
-    (cl-labels
-        ((fail (page fmt &rest args)
-           (condition-case err
-               (apply #'agent-repl-roster--merged-fail page fmt args)
-             (agent-repl-roster-merged-error (funcall on-failure (cdr err)))))
-         (step (page token rows)
-           (agent-repl-rpc-list-merged-workspaces
-            conn (agent-repl-roster--merged-request page)
-            :on-response
-            (lambda (response)
-              (let ((read (condition-case err
-                              (agent-repl-roster--merged-page response page)
-                            (agent-repl-roster-merged-error
-                             (funcall on-failure (cdr err))
-                             nil))))
-                (when (and read mixed token (not (equal token (nth 0 read))))
-                  (agent-repl--info agent-repl-roster--merged-scope
-                                    "elisp.roster.merged-set-moved-read-on: page={page} from={from} to={to}"
-                                    :page page :from token :to (nth 0 read))
-                  (setq token (nth 0 read)))
-                (when read
-                  (cond
-                   ((and token (not (equal token (nth 0 read))))
-                    (if (< attempt agent-repl-roster-merged-walk-attempts)
-                        (progn
-                          (setq attempt (1+ attempt))
-                          (agent-repl--info agent-repl-roster--merged-scope
-                                            "elisp.roster.merged-set-moved: attempt={attempt}" :attempt (1- attempt))
-                          (step 0 nil nil))
-                      (fail 0 "the merged set changed under %d reads" attempt)))
-                   ((nth 2 read)
-                    (step (1+ page) (nth 0 read) (append rows (nth 1 read))))
-                   (t
-                    (let ((entries (agent-repl-roster--merged-entries-of
-                                    (append rows (nth 1 read)))))
-                      (agent-repl--log agent-repl-roster--merged-scope
-                                       "elisp.roster.merged-listed: rows={rows} entries={entries} max-pages=nil revision={revision}"
-                                       :rows (+ (length rows) (length (nth 1 read)))
-                                       :entries (length entries) :revision (nth 0 read))
-                      (funcall on-entries entries)))))))
-            :on-failure
-            (lambda (detail) (fail page "transport %S" detail)))))
-      (step 0 nil nil))))
+would answer for every page; ON-FAILURE receives the failure\='s signal
+data (`agent-repl-roster-merged-error''s `(PAGE CAUSE)'), which was
+recorded at ERROR first.  Exactly one of them is called.  Nothing blocks:
+for a reader running off a push, where a blocking read would stall the
+editor."
+  (cl-flet ((fail (fmt &rest args)
+              (condition-case err
+                  (apply #'agent-repl-roster--merged-fail fmt args)
+                (agent-repl-roster-merged-error (funcall on-failure (cdr err))))))
+    (agent-repl-rpc-list-merged-workspaces
+     conn (agent-repl-roster--merged-request nil)
+     :on-response
+     (lambda (response)
+       (let ((read (condition-case err
+                       (agent-repl-roster--merged-page response)
+                     (agent-repl-roster-merged-error
+                      (funcall on-failure (cdr err))
+                      nil))))
+         (when read
+           (funcall on-entries (agent-repl-roster--merged-listed read nil)))))
+     :on-failure
+     (lambda (detail) (fail "transport %S" detail)))))
 
 ;;;; ---- Invariants -------------------------------------------------------
 

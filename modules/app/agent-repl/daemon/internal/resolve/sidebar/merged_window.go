@@ -69,15 +69,22 @@ type MergedPageQuery struct {
 	Order MergedOrder
 	// Page is the 0-based page: places Page*MergedPageSize onward.
 	Page uint32
+	// Pages is how many pages from Page the answer holds, every row of them
+	// resolved from one merged set (agentrepl.v1.ListMergedWorkspacesReach):
+	// 0 is the one page Page names. ToLast reaches every page to the last,
+	// and Pages is then 0.
+	Pages  uint32
+	ToLast bool
 }
 
-// MergedPage is one page of merged rows and the merged set it was resolved
-// from.
+// MergedPage is one page of merged rows, or the pages the query reached, and
+// the merged set they were resolved from.
 type MergedPage struct {
 	// Revision is the merged set's token
 	// (frontend.v1.RosterMergedSection.merged_revision).
 	Revision uint64
-	// Rows are at most MergedPageSize rows, in the order asked for.
+	// Rows are at most MergedPageSize rows for each page reached, in the
+	// order asked for.
 	Rows []*frontendv1.RosterMergedRow
 	// More reports whether merged workspaces follow this page, and Omitted
 	// how many.
@@ -289,7 +296,7 @@ func (r *resolver) MergedPage(q MergedPageQuery) (MergedPage, error) {
 	if start >= len(merged) {
 		return out, nil
 	}
-	end := min(start+MergedPageSize, len(merged))
+	end := mergedReachEnd(q, start, len(merged))
 	rc := r.rowContext("")
 	numbers := r.mergedKeyNumbers(all)
 	for _, ws := range merged[start:end] {
@@ -300,6 +307,20 @@ func (r *resolver) MergedPage(q MergedPageQuery) (MergedPage, error) {
 		out.Omitted = uint32(len(merged) - end)
 	}
 	return out, nil
+}
+
+// mergedReachEnd answers where Q's answer ends in an order of COUNT merged
+// workspaces, its first row at START: one page, Q.Pages pages, or the last
+// row (Q.ToLast). Every page reached is answered under the one lock, from
+// one merged set, so a reader of many pages never reads two sets.
+func mergedReachEnd(q MergedPageQuery, start, count int) int {
+	if q.ToLast {
+		if q.Pages != 0 {
+			panic(fmt.Sprintf("sidebar: MergedPage was handed a reach of %d pages and to the last, which names two extents", q.Pages))
+		}
+		return count
+	}
+	return min(start+int(max(q.Pages, 1))*MergedPageSize, count)
 }
 
 // MergedRows implements Resolver: every merged workspace's row as a page

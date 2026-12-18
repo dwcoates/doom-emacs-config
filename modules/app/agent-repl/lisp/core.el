@@ -2355,7 +2355,7 @@ the daemon ages its own."
 (defvar agent-repl-roster--stream-conn)
 (declare-function agent-repl-roster-walk "roster")
 (declare-function agent-repl-roster-row-ref "roster")
-(declare-function agent-repl-roster-merged-entries "roster" (conn on-entries on-failure &optional mixed))
+(declare-function agent-repl-roster-merged-entries "roster" (conn on-entries on-failure))
 
 (defun agent-repl--roster-workspace-dirs ()
   "Return every workspace directory the last roster push names, FINISHED included.
@@ -2468,23 +2468,16 @@ re-points always names a target it just created.")
     (nreverse dirs)))
 
 (defun agent-repl--merged-workspace-dirs (conn on-dirs on-failure)
-  "Hand ON-DIRS every MERGED workspace's directory, paged on CONN.
-Every merged page is read, asynchronously
-\(`agent-repl-roster-merged-entries'), so no merged workspace\='s directory
-is dropped and no push waits on the pages.  ON-FAILURE receives the
-failure, which the roster recorded at ERROR first.
-
-THE PAGES ARE READ MIXED: a set that moves under the walk is read on,
-never failed.  Each directory is checked once per runtime whichever set
-named it, and a directory a move hid between two pages is named again by
-the push that publishes the moved set, which reads the pages again
-\(`agent-repl--retire-dangling-merged-log-links').  A walk that insisted
-on one set failed on every push of a bulk purge (2026-12-14)."
+  "Hand ON-DIRS every MERGED workspace's directory, read on CONN.
+Every merged page is read, in one asynchronous request answered from one
+merged set (`agent-repl-roster-merged-entries'), so no merged
+workspace\='s directory is dropped and no push waits on the pages.
+ON-FAILURE receives the failure, which the roster recorded at ERROR
+first."
   (agent-repl-roster-merged-entries
    conn
    (lambda (entries) (funcall on-dirs (agent-repl--entry-dirs entries)))
-   on-failure
-   t))
+   on-failure))
 
 (defvar agent-repl--merged-log-links-token nil
   "The merged set whose directories\=' links were last asked for, or nil.

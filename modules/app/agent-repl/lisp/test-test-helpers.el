@@ -45,6 +45,20 @@ clean; BODY runs after the load with the same bindings still active."
 
 ;;;; ---- Interactive load is inert ----
 
+(ert-deftest agent-repl-test-helpers-merged-answer-without-omitted-is-the-last ()
+  "A merged answer with nothing after its rows is the last extent, rows wrapped."
+  (should (equal (agent-repl-test--merged-answer 7 '((:id "a")))
+                 '(:arm :success
+                   :value (:revision (:revision 7)
+                           :extent (:arm :last :value (:rows (:rows ((:row (:id "a")))))))))))
+
+(ert-deftest agent-repl-test-helpers-merged-answer-with-omitted-is-more ()
+  "A merged answer with rows after it is the more extent, naming how many."
+  (should (equal (agent-repl-test--merged-answer 7 '((:id "a")) 4)
+                 '(:arm :success
+                   :value (:revision (:revision 7)
+                           :extent (:arm :more :value (:rows (:rows ((:row (:id "a")))) :omitted 4)))))))
+
 (ert-deftest agent-repl-test-helpers-interactive-load-skips-guard-install ()
   "Interactive load must not fset boundary wrappers to guards."
   ;; Arrange: plant a marker impl on one registered wrapper.

@@ -2533,8 +2533,8 @@ never an empty sidebar."
 ;;;; ---- ListMergedWorkspaces: the merged rows, ten to a page ----
 ;;
 ;; A MERGED WORKSPACE IS IN NO STREAM, so whoever reads one (the switcher,
-;; the name lookups, the log retention) pages it here
-;; (endpoint_list_merged_workspaces.proto).  The request is encoded whole or
+;; the name lookups, the log retention) reads it here, every page it needs
+;; reached by one request (endpoint_list_merged_workspaces.proto).  The request is encoded whole or
 ;; refused before anything is sent.
 
 (defun agent-repl-wire-encode-list-merged-workspaces-order (value)
@@ -2551,15 +2551,36 @@ or unknown order is refused: the daemon answers one as malformed."
           (list :most-recently-created 'mostRecentlyCreated
                 (lambda (v) (agent-repl-wire--encode-empty "ListMergedWorkspacesOrderCreated" v)))))))
 
+(defun agent-repl-wire-encode-list-merged-workspaces-reach (value)
+  "Encode VALUE, `(:arm ARM :value V)', as `ListMergedWorkspacesReach'.
+ARM `:pages' reaches V pages, a positive integer; ARM `:to-last', whose V
+is nil, reaches every page to the last.  An unset or unknown arm, and a
+reach of no pages, are refused: the daemon answers each as malformed."
+  (agent-repl-wire--encoded
+   "ListMergedWorkspacesReach"
+   (agent-repl-wire--encode-oneof
+    "ListMergedWorkspacesReach" 'reach value
+    (list (list :pages 'pages
+                (lambda (pages)
+                  (unless (and (natnump pages) (> pages 0))
+                    (agent-repl-wire--fail "ListMergedWorkspacesReach" 'pages
+                                           "expected a positive integer"))
+                  pages))
+          (list :to-last 'toLast
+                (lambda (v) (agent-repl-wire--encode-empty "ListMergedWorkspacesReachToLast" v)))))))
+
 (defun agent-repl-wire-encode-list-merged-workspaces-request (value)
   "Encode VALUE as `ListMergedWorkspacesRequest'.
-VALUE is `(:repository REF-or-nil :order ORDER :page N)': a nil REF asks
-for every repository's merged workspaces in one order, ORDER is
-`agent-repl-wire-encode-list-merged-workspaces-order''s, and N is the
-0-based page, a non-negative integer.  Page 0 is the proto3 default and
-rides the wire omitted, as protojson spells it."
+VALUE is `(:repository REF-or-nil :order ORDER :page N :reach REACH)': a
+nil REF asks for every repository's merged workspaces in one order, ORDER
+is `agent-repl-wire-encode-list-merged-workspaces-order''s, N is the
+0-based page, a non-negative integer, and REACH is
+`agent-repl-wire-encode-list-merged-workspaces-reach''s, or nil for the
+one page N names.  Page 0 is the proto3 default and rides the wire
+omitted, as protojson spells it."
   (let ((page (plist-get value :page))
-        (repository (plist-get value :repository)))
+        (repository (plist-get value :repository))
+        (reach (plist-get value :reach)))
     (unless (natnump page)
       (agent-repl-wire--fail "ListMergedWorkspacesRequest" 'page
                              "expected a non-negative integer"))
@@ -2571,7 +2592,9 @@ rides the wire omitted, as protojson spells it."
       (list (cons 'order (agent-repl-wire-encode-list-merged-workspaces-order
                           (plist-get value :order))))
       (unless (zerop page)
-        (list (cons 'page page)))))))
+        (list (cons 'page page)))
+      (when reach
+        (list (cons 'reach (agent-repl-wire-encode-list-merged-workspaces-reach reach))))))))
 
 (defun agent-repl-wire-decode-list-merged-workspaces-last (value)
   "Decode VALUE as `ListMergedWorkspacesSuccessLast', `(:rows ROWS)'.

@@ -102,6 +102,13 @@ func TestListMergedWorkspacesAsksTheSidebarWhatTheRequestNames(t *testing.T) {
 			Order: &agentreplv1.ListMergedWorkspacesOrder{Order: &agentreplv1.ListMergedWorkspacesOrder_MostRecentlyCreated{
 				MostRecentlyCreated: &agentreplv1.ListMergedWorkspacesOrderCreated{}}}},
 			want: sidebar.MergedPageQuery{Repository: &workspacev1.RepositoryRef{Id: "repo-1"}, Order: sidebar.MergedByCreation}},
+		{name: "a reach of pages", req: &agentreplv1.ListMergedWorkspacesRequest{Order: byMerge(), Page: 1,
+			Reach: &agentreplv1.ListMergedWorkspacesReach{Reach: &agentreplv1.ListMergedWorkspacesReach_Pages{Pages: 3}}},
+			want: sidebar.MergedPageQuery{Order: sidebar.MergedByMerge, Page: 1, Pages: 3}},
+		{name: "a reach to the last", req: &agentreplv1.ListMergedWorkspacesRequest{Order: byMerge(),
+			Reach: &agentreplv1.ListMergedWorkspacesReach{Reach: &agentreplv1.ListMergedWorkspacesReach_ToLast{
+				ToLast: &agentreplv1.ListMergedWorkspacesReachToLast{}}}},
+			want: sidebar.MergedPageQuery{Order: sidebar.MergedByMerge, ToLast: true}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -118,7 +125,8 @@ func TestListMergedWorkspacesAsksTheSidebarWhatTheRequestNames(t *testing.T) {
 				t.Fatalf("pages asked = %d, want 1", len(h.Sidebar.pages))
 			}
 			got := h.Sidebar.pages[0]
-			if got.Order != tt.want.Order || got.Page != tt.want.Page || !proto.Equal(got.Repository, tt.want.Repository) {
+			if got.Order != tt.want.Order || got.Page != tt.want.Page || got.Pages != tt.want.Pages ||
+				got.ToLast != tt.want.ToLast || !proto.Equal(got.Repository, tt.want.Repository) {
 				t.Fatalf("query = %+v, want %+v", got, tt.want)
 			}
 		})
@@ -187,6 +195,9 @@ func TestListMergedWorkspacesRefusesAMalformedRequest(t *testing.T) {
 		{name: "no order", req: &agentreplv1.ListMergedWorkspacesRequest{}},
 		{name: "an order that names no arm", req: &agentreplv1.ListMergedWorkspacesRequest{Order: &agentreplv1.ListMergedWorkspacesOrder{}}},
 		{name: "a repository ref naming nothing", req: &agentreplv1.ListMergedWorkspacesRequest{Repository: &workspacev1.RepositoryRef{}, Order: byMerge()}},
+		{name: "a reach that names no arm", req: &agentreplv1.ListMergedWorkspacesRequest{Order: byMerge(), Reach: &agentreplv1.ListMergedWorkspacesReach{}}},
+		{name: "a reach of zero pages", req: &agentreplv1.ListMergedWorkspacesRequest{Order: byMerge(),
+			Reach: &agentreplv1.ListMergedWorkspacesReach{Reach: &agentreplv1.ListMergedWorkspacesReach_Pages{Pages: 0}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

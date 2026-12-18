@@ -15,6 +15,13 @@
 // fetches again when the summary's token moves, so a page can never put a
 // workspace in the band that the workspaces stream still draws open, nor
 // leave out one it no longer does.
+//
+// A READER OF MANY PAGES ASKS FOR THEM IN ONE REQUEST (`reach`). Each answer
+// is resolved from the one set the daemon holds as it answers, so a walk of
+// one request per page reads every page from whichever set held at each, and
+// a set that moves between two of them (a bulk purge moves it several times a
+// second) leaves no two pages agreeing. One request reaching every page it
+// needs is answered whole from ONE set: its rows cannot straddle a move.
 
 syntax = "proto3";
 
@@ -38,7 +45,26 @@ message ListMergedWorkspacesRequest {
   // 10N through 10N+9 of the order. A page past the last is an answer, a
   // complete extent with no rows, never an error.
   uint32 page = 3;
+  // How many pages the answer holds, from `page` on, every row of them
+  // resolved from the ONE merged set `revision` names. UNSET = the one page
+  // `page` names: the sidebar's scroll. A reach that sets no arm, or reaches
+  // zero pages, is malformed (Connect InvalidArgument).
+  optional ListMergedWorkspacesReach reach = 4;
 }
+
+// How far one answer reaches. THE ARM IS THE EXTENT ASKED FOR.
+message ListMergedWorkspacesReach {
+  oneof reach {
+    // This many pages from `page` on, at least one: a reader that wants the
+    // most recent merges only (the editor's switcher, unexpanded).
+    uint32 pages = 1;
+    // Every page from `page` to the last: a reader that wants every merge
+    // (the editor's expanded switcher, its name lookups, its log retention).
+    ListMergedWorkspacesReachToLast to_last = 2;
+  }
+}
+// Every page to the last. DELIBERATELY EMPTY: the arm is the extent.
+message ListMergedWorkspacesReachToLast {}
 
 // The order merged workspaces are paged in. THE ARM IS THE ORDER. Both put
 // the newest first, ties kept in the registry's order so the order is
@@ -64,7 +90,8 @@ message ListMergedWorkspacesResponse {
   }
 }
 
-// One page of merged rows, and the set it was resolved from.
+// One page of merged rows, or the pages the request reached, and the set
+// they were resolved from.
 message ListMergedWorkspacesSuccess {
   // WHICH SET OF MERGED WORKSPACES the page was resolved from: equal to the
   // band summary's frontend.v1.RosterMergedSection.merged_revision when both
@@ -81,14 +108,16 @@ message ListMergedWorkspacesSuccess {
 // The last page: no merged workspace follows these. Its rows may be empty,
 // for a repository with no merges or a page past the end.
 message ListMergedWorkspacesSuccessLast {
-  // At most ten rows, in the order asked for, each as the band draws it.
+  // At most ten rows for each page the request reached, in the order asked
+  // for, each as the band draws it.
   frontend.v1.RosterMergedRows rows = 1;
 }
-// A full page of ten, with more after it.
+// Every page reached full, ten to a page, with more after the last of them.
 message ListMergedWorkspacesSuccessMore {
-  // Exactly ten rows, in the order asked for, each as the band draws it.
+  // Exactly ten rows for each page the request reached, in the order asked
+  // for, each as the band draws it.
   frontend.v1.RosterMergedRows rows = 1;
-  // How many merged workspaces follow this page in the order: what is left
+  // How many merged workspaces follow these rows in the order: what is left
   // to fetch, stated rather than derived from a total.
   uint32 omitted = 2;
 }

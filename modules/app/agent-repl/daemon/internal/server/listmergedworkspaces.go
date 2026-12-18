@@ -23,15 +23,16 @@ func (s *server) ListMergedWorkspaces(
 	req *connect.Request[agentreplv1.ListMergedWorkspacesRequest],
 ) (*connect.Response[agentreplv1.ListMergedWorkspacesResponse], error) {
 	const rpc = "ListMergedWorkspaces"
-	order, cerr := validateListMergedWorkspacesRequest(req.Msg)
+	query, cerr := validateListMergedWorkspacesRequest(req.Msg)
 	if cerr != nil {
 		return nil, cerr
 	}
 	ctx := dlog.Context{
 		"repository": req.Msg.GetRepository().GetId() + req.Msg.GetRepository().GetDir(),
-		"order":      order.String(), "page": req.Msg.GetPage(),
+		"order":      query.Order.String(), "page": req.Msg.GetPage(),
+		"pages": query.Pages, "to_last": query.ToLast,
 	}
-	page, err := s.deps.Sidebar.MergedPage(sidebar.MergedPageQuery{Repository: req.Msg.Repository, Order: order, Page: req.Msg.GetPage()})
+	page, err := s.deps.Sidebar.MergedPage(query)
 	var unknown *sidebar.UnknownRepositoryError
 	switch {
 	case errors.Is(err, sidebar.ErrMergedNotReady):
@@ -60,19 +61,34 @@ func (s *server) ListMergedWorkspaces(
 }
 
 // validateListMergedWorkspacesRequest is ListMergedWorkspacesRequest's base
-// function: it answers the order the request names.
-func validateListMergedWorkspacesRequest(req *agentreplv1.ListMergedWorkspacesRequest) (sidebar.MergedOrder, *connect.Error) {
+// function: it answers the query the request names, its order and its reach.
+func validateListMergedWorkspacesRequest(req *agentreplv1.ListMergedWorkspacesRequest) (sidebar.MergedPageQuery, *connect.Error) {
+	query := sidebar.MergedPageQuery{Repository: req.Repository, Page: req.GetPage()}
 	if req.Repository != nil {
 		if err := validateRepositoryRef("repository", req.GetRepository()); err != nil {
-			return 0, err
+			return sidebar.MergedPageQuery{}, err
 		}
 	}
 	switch req.GetOrder().GetOrder().(type) {
 	case *agentreplv1.ListMergedWorkspacesOrder_MostRecentlyMerged:
-		return sidebar.MergedByMerge, nil
+		query.Order = sidebar.MergedByMerge
 	case *agentreplv1.ListMergedWorkspacesOrder_MostRecentlyCreated:
-		return sidebar.MergedByCreation, nil
+		query.Order = sidebar.MergedByCreation
 	default:
-		return 0, invalid("order", "an order names its arm")
+		return sidebar.MergedPageQuery{}, invalid("order", "an order names its arm")
 	}
+	if req.Reach != nil {
+		switch reach := req.GetReach().GetReach().(type) {
+		case *agentreplv1.ListMergedWorkspacesReach_Pages:
+			if reach.Pages == 0 {
+				return sidebar.MergedPageQuery{}, invalid("reach.pages", "a reach of pages reaches at least one")
+			}
+			query.Pages = reach.Pages
+		case *agentreplv1.ListMergedWorkspacesReach_ToLast:
+			query.ToLast = true
+		default:
+			return sidebar.MergedPageQuery{}, invalid("reach", "a reach names its arm")
+		}
+	}
+	return query, nil
 }

@@ -659,44 +659,41 @@ SELECTED-MS is its last-selected instant, 100 when not given."
     (plist-put row :status '(:arm :merged :value nil))
     (plist-put row :when (list :arm :merged :value (list :at-ms at-ms)))))
 
-(defvar agent-repl-test-commands--pages-read nil
-  "The merged pages the switcher asked the daemon for, oldest first.")
+(defvar agent-repl-test-commands--reaches-read nil
+  "The reach of each merged request the switcher sent the daemon, oldest first.")
 
-(defun agent-repl-test-commands--merged-pages (merged)
-  "Return MERGED rows as the daemon pages them, ten to a page.
-Most recently merged first, as `ListMergedWorkspaces' orders them; every
-page but the last is a `more' page.  No merged row is one empty last page."
+(defun agent-repl-test-commands--merged-answer (merged request)
+  "Return the daemon\='s answer to merged REQUEST over MERGED rows.
+Most recently merged first, as `ListMergedWorkspaces' orders them, ten to
+a page: the rows of every page REQUEST\='s reach names from its page, a
+`more' answer when rows follow them and the last otherwise."
   (let* ((sorted (sort (copy-sequence merged)
                        (lambda (a b) (> (agent-repl-roster-row-merged-at a)
                                         (agent-repl-roster-row-merged-at b)))))
-         (pages (or (seq-partition sorted 10) (list nil))))
-    (seq-map-indexed
-     (lambda (rows i)
-       (let ((wrapped (list :rows (mapcar (lambda (row) (list :row row)) rows))))
-         (list :arm :success
-               :value (list :revision (list :revision 1)
-                            :extent (if (< (1+ i) (length pages))
-                                        (list :arm :more :value (list :rows wrapped :omitted 1))
-                                      (list :arm :last :value (list :rows wrapped)))))))
-     pages)))
+         (reach (plist-get request :reach))
+         (start (min (length sorted) (* 10 (plist-get request :page))))
+         (end (if (eq (plist-get reach :arm) :pages)
+                  (min (length sorted) (+ start (* 10 (plist-get reach :value))))
+                (length sorted)))
+         (omitted (- (length sorted) end)))
+    (agent-repl-test--merged-answer 1 (seq-subseq sorted start end)
+                                    (and (> omitted 0) omitted))))
 
 (defmacro agent-repl-test-commands--with-merged-pages (merged &rest body)
-  "Run BODY with the daemon paging MERGED, and no link to stand up.
-Each page asked for is recorded in `agent-repl-test-commands--pages-read',
-emptied first, which a test reading it binds around the run; a page past
-the last answers an empty last page."
+  "Run BODY with the daemon answering MERGED, and no link to stand up.
+Each request\='s reach is recorded in
+`agent-repl-test-commands--reaches-read', emptied first, which a test
+reading it binds around the run."
   (declare (indent 1))
-  `(let ((pages (agent-repl-test-commands--merged-pages ,merged)))
-     (setq agent-repl-test-commands--pages-read nil)
+  `(let ((merged ,merged))
+     (setq agent-repl-test-commands--reaches-read nil)
      (cl-letf (((symbol-function 'agent-repl-verbs--conn) (lambda (&optional _ws) 'conn))
                ((symbol-function 'agent-repl-rpc-list-merged-workspaces-sync)
                 (lambda (_conn request &optional _timeout)
-                  (let ((page (plist-get request :page)))
-                    (setq agent-repl-test-commands--pages-read
-                          (append agent-repl-test-commands--pages-read (list page)))
-                    (or (nth page pages)
-                        '(:arm :success :value (:revision (:revision 1)
-                                                :extent (:arm :last :value (:rows (:rows nil))))))))))
+                  (setq agent-repl-test-commands--reaches-read
+                        (append agent-repl-test-commands--reaches-read
+                                (list (plist-get request :reach))))
+                  (agent-repl-test-commands--merged-answer merged request))))
        ,@body)))
 
 (defun agent-repl-test-commands--history-ms (history ws)
@@ -3056,30 +3053,30 @@ MERGED are paged by the daemon (`agent-repl-test-commands--with-merged-pages')."
       (should (equal (last offered 2) '("m06" "repo"))))))
 
 (ert-deftest agent-repl-test-commands-switcher-reads-the-three-pages-of-the-recent-merges ()
-  "`SPC p p' reads just the pages holding the 25 most recently merged."
+  "`SPC p p' asks, in one request, for just the pages holding the 25 most recently merged."
   ;; Arrange
   (let ((merged (cl-loop for i from 1 to 45
                          collect (agent-repl-test-commands--merged-row
                                   (format "m%02d" i) (* 1000 i)))))
-    (let ((agent-repl-test-commands--pages-read nil))
+    (let ((agent-repl-test-commands--reaches-read nil))
       ;; Act
       (agent-repl-test-commands--offered-by #'agent-repl-switch-to-project nil nil merged)
       ;; Assert
-      (should (equal agent-repl-test-commands--pages-read '(0 1 2))))))
+      (should (equal agent-repl-test-commands--reaches-read '((:arm :pages :value 3)))))))
 
 (ert-deftest agent-repl-test-commands-switch-to-any-reads-every-merged-page ()
-  "`SPC p P' reads every merged page, until the daemon says it is the last."
+  "`SPC p P' asks, in one request, for every merged page to the last."
   ;; Arrange
   (let ((merged (cl-loop for i from 1 to 45
                          collect (agent-repl-test-commands--merged-row
                                   (format "m%02d" i) (* 1000 i)))))
-    (let* ((agent-repl-test-commands--pages-read nil)
+    (let* ((agent-repl-test-commands--reaches-read nil)
            ;; Act
            (offered (agent-repl-test-commands--offered-by
                      #'agent-repl-switch-to-any-workspace nil nil merged)))
       ;; Assert
-      (should (equal (list agent-repl-test-commands--pages-read (length offered))
-                     '((0 1 2 3 4) 46))))))
+      (should (equal (list agent-repl-test-commands--reaches-read (length offered))
+                     '(((:arm :to-last :value nil)) 46))))))
 
 (ert-deftest agent-repl-test-commands-switcher-marks-a-paged-workspace-merged ()
   "A paged merged workspace keeps the merged section, so its line says merged."
