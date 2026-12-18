@@ -265,7 +265,9 @@ func (r *resolver) openRow(node openNode, fold *Fold, numbers *tabNumberer, rc r
 	}
 	// THE CHILDREN FOLD COVERS EVERY CHILD, the own-repository ones and every
 	// repository block's rows alike (frontend.v1.RosterOpenRow.children_fold).
-	if len(node.children) > 0 || len(node.blocks) > 0 {
+	// A REPOSITORY'S FOLD IS STATED WHATEVER ITS MEMBERS, so an empty
+	// repository folds too: its fold is what lets its lead's page unload.
+	if len(node.children) > 0 || len(node.blocks) > 0 || (node.space != nil && node.space.kind == wsm.SpaceRepository) {
 		out.ChildrenFold = childrenFold(node.ws.ChildrenFolded)
 	}
 	kin := familyFold(node, own)
