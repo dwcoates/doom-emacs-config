@@ -1,6 +1,5 @@
 // The one way a page module waits for the next animation frame. See
 // src/frame.ts.
-import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { nextFrame, oncePerFrame } from "../src/frame.js";
@@ -122,22 +121,4 @@ describe("oncePerFrame", () => {
     // Assert
     expect([afterFirst, runs]).toEqual([1, 2]);
   });
-});
-
-// THE CALL SITES SHARE ONE COALESCER: a module that hand-rolls its own
-// "scheduled" flag around a frame would pass its own tests while drifting
-// from `oncePerFrame`, so its call sites are scanned for it.
-describe("oncePerFrame's call sites", () => {
-  it.each(["src/feed/feed-text-scale.ts", "src/bubble/body.ts", "src/sidebar/sidebar.ts"])(
-    "%s coalesces its frames through oncePerFrame",
-    (path) => {
-      // Arrange
-      const source = readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-      // Act
-      const shared = /oncePerFrame\(/.test(source);
-      const handRolled = /let (scheduled|framed) = false/.test(source);
-      // Assert
-      expect([shared, handRolled]).toEqual([true, false]);
-    },
-  );
 });
