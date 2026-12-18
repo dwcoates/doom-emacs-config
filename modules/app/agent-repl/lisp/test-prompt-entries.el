@@ -417,6 +417,16 @@ of every rung."
     ;; Assert
     (should (equal (mapcar (lambda (r) (plist-get r :edits)) sent) '(2 0)))))
 
+(ert-deftest agent-repl-test-prompt-entries-report-now-reports-outside-a-command ()
+  "Report-now sends the entries a restore inserted, with no command run."
+  (agent-repl-test-prompt-entries--reporting
+    ;; Arrange
+    (goto-char 25)
+    ;; Act
+    (agent-repl-prompt-entries-report-now)
+    ;; Assert
+    (should (equal (plist-get (car sent) :at-point) '(:arm :entry :value (:label "2.1"))))))
+
 (ert-deftest agent-repl-test-prompt-entries-report-with-point-on-no-entry-says-none ()
   "Point off every entry line is reported as no entry."
   (agent-repl-test-prompt-entries--reporting

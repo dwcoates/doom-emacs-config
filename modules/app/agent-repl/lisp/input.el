@@ -84,6 +84,7 @@
 (declare-function agent-repl-webhost-dismiss-overlays "webhost" (ws))
 (declare-function agent-repl-webhost-show-editor-notice "webhost" (ws text))
 (declare-function agent-repl-prompt-entries-opening "prompt-entries" (label))
+(declare-function agent-repl-prompt-entries-report-now "prompt-entries" ())
 (declare-function agent-repl--frontend-webview-buffer-name "frontend" (ws))
 (declare-function evil-normal-state "evil-states" (&optional arg))
 (declare-function evil-declare-abort-repeat "evil-common" (command))
@@ -654,6 +655,7 @@ Run once the composer's history is restored.  Returns `restored',
            (t
             (let ((agent-repl--history-navigating t))
               (insert unsent))
+            (agent-repl-prompt-entries-report-now)
             (agent-repl--info ws "elisp.input.restore-unsent ws={ws} outcome=restored input-len={input_len}"
                               :ws ws :input_len (length unsent))
             'restored)))))))
@@ -986,6 +988,7 @@ or nil when nothing was set aside or WS has no composer."
           (insert (plist-get draft :text))
           (dolist (win (get-buffer-window-list buf nil t))
             (set-window-point win (point-max)))
+          (agent-repl-prompt-entries-report-now)
           (let ((entry (plist-get draft :entry)))
             (when entry
               (setq agent-repl--input-history (delq entry agent-repl--input-history))
@@ -2101,7 +2104,8 @@ nothing to restore into."
               (text (plist-get snapshot :text)))
           (erase-buffer)
           (insert text)
-          (goto-char (min (plist-get snapshot :point) (point-max))))
+          (goto-char (min (plist-get snapshot :point) (point-max)))
+          (agent-repl-prompt-entries-report-now))
         (setq agent-repl--input-history (plist-get snapshot :history))
         (setq agent-repl--history-index (plist-get snapshot :history-index))
         (setq agent-repl--history-discard-entry (plist-get snapshot :discard-entry)))
