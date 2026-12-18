@@ -116,13 +116,15 @@ const (
 	// NeighborNext is the node a line opened below the entry answers: the
 	// node's next sibling, else its parent's next sibling, and so on up.
 	NeighborNext NeighborWay = iota
-	// NeighborPrevious is the node a line opened above the entry answers,
-	// and the node the entry answers once it steps back (C-i): the node's
-	// previous sibling, else its parent. The first root has none.
+	// NeighborPrevious is the node a line opened above the entry answers:
+	// the node's previous sibling, else its parent. The first root has none.
 	NeighborPrevious
-	// NeighborFollowing is the node the entry answers once it steps on (C-o):
+	// NeighborFollowing is the node the entry answers once it steps on (C-i):
 	// the node read after it, its first child, else what NeighborNext names.
 	NeighborFollowing
+	// NeighborEnclosing is the node the entry answers once it steps out (C-o):
+	// the node's parent, else its previous sibling. The first root has none.
+	NeighborEnclosing
 )
 
 func (w NeighborWay) String() string {
@@ -133,6 +135,8 @@ func (w NeighborWay) String() string {
 		return "previous"
 	case NeighborFollowing:
 		return "following"
+	case NeighborEnclosing:
+		return "enclosing"
 	}
 	panic(fmt.Sprintf("feed: NeighborWay %d names no way", int(w)))
 }
@@ -211,6 +215,14 @@ func treeNeighbor(tree *frontendv1.ProseTree, label string, way NeighborWay) (ne
 		}
 		if parent[at] >= 0 {
 			return nodes[parent[at]].GetLabel().GetText(), true, true
+		}
+		return "", true, false
+	case NeighborEnclosing:
+		if parent[at] >= 0 {
+			return nodes[parent[at]].GetLabel().GetText(), true, true
+		}
+		if k := position(at); k > 0 {
+			return nodes[children[parent[at]][k-1]].GetLabel().GetText(), true, true
 		}
 		return "", true, false
 	case NeighborNext:
