@@ -198,14 +198,13 @@ func TestPersistentWifiChipDrawsAnUnreachableServiceAsUnreadWithItsCause(t *test
 	}
 }
 
-func TestPersistentWifiChipNamesTheACHoldInItsTooltip(t *testing.T) {
+func TestPersistentWifiChipDrawsTheStoredChoiceWhileACHoldsTheModeOn(t *testing.T) {
 	cases := []struct {
 		name     string
 		storedOn bool
-		want     string
 	}{
-		{"stored on", true, "Closing laptop lid disables agents. Held on by AC power."},
-		{"stored off", false, "Closing laptop lid disables agents. Held on by AC power: your choice of off applies on battery."},
+		{"stored on", true},
+		{"stored off", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -217,11 +216,11 @@ func TestPersistentWifiChipNamesTheACHoldInItsTooltip(t *testing.T) {
 			chip := persistentWifiChip(state)
 
 			// Assert
-			if got := chip.GetTooltip().GetText(); got != tc.want {
-				t.Fatalf("tooltip = %q, want %q", got, tc.want)
+			if (chip.GetOn() != nil) != tc.storedOn || (chip.GetOff() != nil) == tc.storedOn {
+				t.Fatalf("chip mode on=%v off=%v, want on=%v", chip.GetOn() != nil, chip.GetOff() != nil, tc.storedOn)
 			}
-			if chip.GetOn() == nil {
-				t.Fatal("the chip's mode is not on while AC holds it")
+			if got := chip.GetTooltip().GetText(); got != persistentWifiTooltip {
+				t.Fatalf("tooltip = %q, want the plain one without the AC hold", got)
 			}
 		})
 	}

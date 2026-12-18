@@ -52,7 +52,15 @@ func persistentWifiChip(state *agentreplv1.PersistentWifiState) *frontendv1.Topb
 	default:
 		unread = append(unread, "Wi-Fi")
 	}
+	// AC POWER'S HOLD IS AN IMPLEMENTATION DETAIL THE CHIP HIDES (owner
+	// ruling, 2026-12-18): while AC power holds the host's mode on, the chip
+	// draws the user's own stored choice, which is what battery applies.
+	hold := state.GetAcHold()
 	switch {
+	case hold != nil && hold.GetStoredOn():
+		chip.Mode = &frontendv1.TopbarPersistentWifi_On{On: &frontendv1.TopbarPersistentWifiModeOn{}}
+	case hold != nil:
+		chip.Mode = &frontendv1.TopbarPersistentWifi_Off{Off: &frontendv1.TopbarPersistentWifiModeOff{}}
 	case state.GetOn() != nil:
 		chip.Mode = &frontendv1.TopbarPersistentWifi_On{On: &frontendv1.TopbarPersistentWifiModeOn{}}
 	case state.GetOff() != nil:
@@ -61,19 +69,6 @@ func persistentWifiChip(state *agentreplv1.PersistentWifiState) *frontendv1.Topb
 		unread = append(unread, "persistent wifi mode")
 	}
 	text := persistentWifiTooltip
-	if hold := state.GetAcHold(); hold != nil {
-		text += ". Held on by AC power"
-		if hold.GetStoredOn() {
-			text += "."
-		} else {
-			text += ": your choice of off applies on battery."
-		}
-		if lid := persistentWifiLid(chip, state); lid != "" {
-			text += " " + lid
-		}
-		chip.Tooltip = &frontendv1.TopbarPersistentWifiTooltip{Text: text}
-		return chip
-	}
 	if len(unread) > 0 {
 		subject := strings.Join(unread, " and ")
 		text += ". " + strings.ToUpper(subject[:1]) + subject[1:] + " could not be read."
