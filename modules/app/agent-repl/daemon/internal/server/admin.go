@@ -454,6 +454,16 @@ func clientRecord(clientKind string, record *agentreplv1.ClientLogRecord) dlog.C
 // forgotten scratch repo drew a ClientLog eighteen seconds later). So the
 // refusal is recorded at INFO — the record still names the workspace — and the
 // forwarder reads `ClientLogError.unknown_workspace` as its cue to stop.
+//
+// A RECORD IS FILED BY ITS WORKSPACE'S ID, WHATEVER DIRECTORY ITS REF ECHOES.
+// A rename moves an open workspace's directory under the same id, and the
+// records its page wrote before Emacs re-pointed it still echo the old one.
+// Refused as `workspace_ref_mismatch`, an arm ClientLogError does not carry,
+// each was lost behind an unlanded-arm WARN (2026-12-18 15:34Z: 272 records of
+// one renamed workspace's page in eleven minutes). The record changes no
+// workspace state and belongs to the workspace its id names, so it goes to
+// the sink the registry keys by that workspace's directory now, and the stale
+// echo is recorded at INFO beside it.
 func (s *server) subjectForClientLog(
 	ctx context.Context,
 	rpc string,
@@ -463,7 +473,7 @@ func (s *server) subjectForClientLog(
 	if err := validateWorkspaceRef("workspace", ref); err != nil {
 		return resolved{}, err, true
 	}
-	subject, r, err := s.resolveRegistered(ctx, rpc, ref)
+	subject, r, err := s.resolveRegistered(ctx, rpc, &workspacev1.WorkspaceRef{Id: ref.GetId()})
 	if err != nil {
 		return resolved{}, failResolution(s.log, rpc, err), true
 	}
@@ -472,6 +482,10 @@ func (s *server) subjectForClientLog(
 			r.Info = true
 		}
 		return resolved{}, s.refuse(s.log, rpc, resp, *r), true
+	}
+	if dir := ref.GetDir(); dir != "" && dir != subject.Record.Dir {
+		subject.Log.Info(rpc, "filed a record whose echoed ref names {echoed_dir}; the registry holds {registry_dir}",
+			dlog.Context{"echoed_dir": dir, "registry_dir": subject.Record.Dir})
 	}
 	return subject, nil, false
 }
