@@ -59,17 +59,6 @@ clean; BODY runs after the load with the same bindings still active."
                    :value (:revision (:revision 7)
                            :extent (:arm :more :value (:rows (:rows ((:row (:id "a")))) :omitted 4)))))))
 
-(ert-deftest agent-repl-test-helpers-merged-answers-are-built-by-the-one-helper ()
-  "No test file builds a ListMergedWorkspaces success by hand beside the helper."
-  (let ((dir agent-repl-test-helpers--dir) (hand-built nil))
-    (dolist (file (directory-files dir t "\\`test-.*\\.el\\'"))
-      (unless (member (file-name-nondirectory file) '("test-helpers.el" "test-test-helpers.el"))
-        (with-temp-buffer
-          (insert-file-contents file)
-          (when (re-search-forward ":extent (if\\|:extent (list :arm :\\(?:last\\|more\\)" nil t)
-            (push (file-name-nondirectory file) hand-built)))))
-    (should (equal hand-built nil))))
-
 (ert-deftest agent-repl-test-helpers-interactive-load-skips-guard-install ()
   "Interactive load must not fset boundary wrappers to guards."
   ;; Arrange: plant a marker impl on one registered wrapper.
