@@ -4703,6 +4703,58 @@ retry is scheduled: retrying flipped the webview between the daemons."
         ;; Assert
         (should (null agent-repl-host--reselect-on-reattach))))))
 
+(defun agent-repl-test-host--unknown-workspace-answer (forget)
+  "Send ws-1's page-state report, answered `unknown_workspace'.
+FORGET non-nil forgets ws-1 while the call is in flight, as the teardown
+a daemon drop causes does.  Answers t when ON-NOT-SENT was called."
+  (agent-repl-test-host--subscribe "ws-1")
+  (let ((not-sent nil))
+    (agent-repl-host--send-subject-verb
+     "ws-1" "page-state"
+     (lambda (_conn _request &rest keys)
+       (when forget (agent-repl-host-forget "ws-1"))
+       (funcall (plist-get keys :on-response)
+                '(:arm :error :value (:cause (:arm :unknown-workspace :value nil)))))
+     #'ignore (lambda () (setq not-sent t)))
+    not-sent))
+
+(ert-deftest agent-repl-test-host-unknown-workspace-after-forget-is-info ()
+  "A call the daemon answers `unknown_workspace' after WS was forgotten is news, not an error."
+  (agent-repl-test-host--with-harness
+    ;; Arrange / Act
+    (agent-repl-test-host--unknown-workspace-answer t)
+    ;; Assert
+    (should (agent-repl-test-host--logged-p :info "elisp.host.page-state-after-forget ws=ws-1"))
+    (should-not (agent-repl-test-host--logged-p :error "elisp.host.page-state-refused"))))
+
+(ert-deftest agent-repl-test-host-unknown-workspace-after-forget-still-ends-the-call ()
+  "The forgotten workspace's call still ends: ON-NOT-SENT runs, so a serial queue moves on."
+  (agent-repl-test-host--with-harness
+    ;; Arrange / Act
+    (let ((not-sent (agent-repl-test-host--unknown-workspace-answer t)))
+      ;; Assert
+      (should not-sent))))
+
+(ert-deftest agent-repl-test-host-unknown-workspace-while-held-is-an-error ()
+  "An `unknown_workspace' for a workspace this editor still holds is a refusal at ERROR."
+  (agent-repl-test-host--with-harness
+    ;; Arrange / Act
+    (agent-repl-test-host--unknown-workspace-answer nil)
+    ;; Assert
+    (should (agent-repl-test-host--logged-p :error "elisp.host.page-state-refused ws=ws-1"))
+    (should-not (agent-repl-test-host--logged-p :info "page-state-after-forget"))))
+
+(ert-deftest agent-repl-test-host-another-arm-after-forget-is-an-error ()
+  "Only `unknown_workspace' is the forget's news: another arm after a forget stays an error."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe "ws-1")
+    (agent-repl-host-forget "ws-1")
+    ;; Act
+    (agent-repl-host--on-refused "ws-1" "page-state" '(:cause (:arm :workspace-ref-mismatch :value nil)))
+    ;; Assert
+    (should (agent-repl-test-host--logged-p :error "elisp.host.page-state-refused ws=ws-1"))))
+
 (ert-deftest agent-repl-test-host-unknown-refusal-arm-is-an-error ()
   "An arm that is not a handover refusal is a contract breach."
   (agent-repl-test-host--with-harness
