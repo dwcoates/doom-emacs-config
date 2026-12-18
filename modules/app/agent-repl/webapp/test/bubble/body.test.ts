@@ -24,6 +24,8 @@ import {
   measureTreeWidth,
   treeMeasure,
   TREE_MEASURE_CLASS,
+  scaledPx,
+  type PieceWidths,
   observeContainingBlock,
   paintBody,
   paintGeneration,
@@ -41,7 +43,14 @@ import { drawBubble } from "../../src/bubble/draw.js";
 import { RESPONSE_RUN_CLASS } from "../../src/feed/response-run.js";
 import { EXPANDED_CLASS } from "../../src/expand.js";
 import { FITTING_TREE, WIDE_TREE, stagedCols, treeLineWidths, useTreeLayout } from "../tree-layout.js";
-import { FEED_TEXT_SCALE_PROPERTY, applyFeedTextScale } from "../../src/feed/feed-text-scale.js";
+import {
+  FEED_TEXT_SCALE_PROPERTY,
+  applyFeedTextScale,
+  pageFeedTextScale,
+  type LiveScale,
+} from "../../src/feed/feed-text-scale.js";
+import { fireIntersection } from "../intersection-observer.js";
+import { tearDownPage } from "../../src/page-teardown.js";
 import { captureLogRecords, forwardedRecord } from "../log-capture.js";
 import { fireResize } from "../resize-observer.js";
 import { plainProse, promptProse, servedProse, treeProse } from "../prose.js";
@@ -763,6 +772,260 @@ describe("a painted tree when the page lands a new feed text scale", () => {
     applyFeedTextScale(1.5);
     // Assert — the same node: nothing was redrawn.
     expect(slot.firstChild).toBe(painted);
+  });
+});
+
+/** The page's scale held for a pinch from 1, its frames run by hand (`frame`). */
+function pinchPage(): { hold: LiveScale; frame: () => void } {
+  const queued: FrameRequestCallback[] = [];
+  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => queued.push(fn));
+  const scale = pageFeedTextScale(document);
+  scale.setRange({ min: 0.5, max: 3 });
+  scale.apply(1);
+  const hold = scale.beginLive();
+  if (hold === null) throw new Error("pinchPage: the page's scale held no pinch");
+  return {
+    hold,
+    frame: () => {
+      for (const fn of queued.splice(0)) fn(0);
+    },
+  };
+}
+
+/** How many pieces a probe measured while FN ran. */
+function probedDuring(fn: () => void): number {
+  let probed = 0;
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- called bound below
+  const staged = Element.prototype.getBoundingClientRect;
+  const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    if (this.closest(`.${TREE_MEASURE_CLASS}`) !== null) probed += 1;
+    return staged.call(this);
+  });
+  try {
+    fn();
+  } finally {
+    spy.mockRestore();
+  }
+  return probed;
+}
+
+describe("the measure a tree wraps by, kept in a slot's piece widths", () => {
+  useTreeLayout();
+  let pinch: { hold: LiveScale; frame: () => void } | null = null;
+  afterEach(() => {
+    pinch?.hold.end();
+    pinch = null;
+    document.documentElement.style.removeProperty(FEED_TEXT_SCALE_PROPERTY);
+  });
+
+  it("keeps each probed width with the scale it was measured at", () => {
+    // Arrange
+    applyFeedTextScale(1.25);
+    const body = stageBody();
+    const known: PieceWidths = new Map();
+    // Act
+    treeMeasure(body, 742, 742, undefined, known).widths([{ kind: "text", html: "abcd" }]);
+    // Assert
+    expect([...known.values()]).toEqual([{ px: 32, scale: 1.25 }]);
+  });
+
+  it("answers a kept piece scaled to the live scale, probing nothing", () => {
+    // Arrange
+    const body = stageBody();
+    const known: PieceWidths = new Map([["text\u0000abcd", { px: 32, scale: 1 }]]);
+    pinch = pinchPage();
+    pinch.hold.draw(1.5);
+    pinch.frame();
+    let widths: number[] = [];
+    // Act
+    const probed = probedDuring(() => {
+      widths = treeMeasure(body, 742, 742, undefined, known).widths([{ kind: "text", html: "abcd" }]);
+    });
+    // Assert
+    expect([widths, probed]).toEqual([[48], 0]);
+  });
+
+  it("probes a piece it never kept at the live scale, and keeps it", () => {
+    // Arrange
+    const body = stageBody();
+    const known: PieceWidths = new Map();
+    pinch = pinchPage();
+    pinch.hold.draw(1.5);
+    pinch.frame();
+    const scales: string[] = [];
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called bound below
+    const staged = Element.prototype.getBoundingClientRect;
+    const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      scales.push(this.closest<HTMLElement>(`.${TREE_MEASURE_CLASS}`)?.style.getPropertyValue(FEED_TEXT_SCALE_PROPERTY) ?? "");
+      return staged.call(this);
+    });
+    // Act
+    treeMeasure(body, 742, 742, undefined, known).widths([{ kind: "text", html: "abcd" }]);
+    spy.mockRestore();
+    // Assert
+    expect([scales, [...known.values()]]).toEqual([["1.5"], [{ px: 32, scale: 1.5 }]]);
+  });
+
+  it("probes every piece when no slot keeps them, pinch or not", () => {
+    // Arrange
+    const body = stageBody();
+    pinch = pinchPage();
+    pinch.hold.draw(1.5);
+    pinch.frame();
+    // Act
+    const probed = probedDuring(() => {
+      treeMeasure(body, 742).widths([{ kind: "text", html: "abcd" }]);
+    });
+    // Assert
+    expect(probed).toBe(1);
+  });
+});
+
+describe("scaledPx", () => {
+  it.each([
+    { name: "grows a width with a larger scale", measured: { px: 32, scale: 1 }, scale: 1.5, want: 48 },
+    { name: "shrinks a width with a smaller scale", measured: { px: 48, scale: 1.5 }, scale: 1, want: 32 },
+    { name: "keeps a width at the scale it was measured at", measured: { px: 30, scale: 1.2 }, scale: 1.2, want: 30 },
+  ])("$name", ({ measured, scale, want }) => {
+    // Act
+    const px = scaledPx(measured, scale);
+    // Assert
+    expect(px).toBeCloseTo(want);
+  });
+});
+
+describe("a painted tree while a pinch draws the scale live", () => {
+  const staged = useTreeLayout();
+  let pinch: { hold: LiveScale; frame: () => void } | null = null;
+  afterEach(() => {
+    pinch?.hold.end();
+    pinch = null;
+    document.documentElement.style.removeProperty(FEED_TEXT_SCALE_PROPERTY);
+  });
+
+  /** A wide tree painted at scale 1, 8px a column, with its body, held for a pinch. */
+  function paintedWide(): { slot: HTMLElement; body: Element } {
+    const { bubble, slot } = slotted(WIDE_TREE);
+    mount(bubble);
+    const body = slot.closest(BUBBLE_BODY_TAG);
+    if (body === null) throw new Error("no body");
+    pinch = pinchPage();
+    return { slot, body };
+  }
+
+  /** The columns a line holds at 12px a column: the live scale 1.5 over 8px. */
+  const liveCols = (): number => stagedCols({ ...staged.layout, charPx: 12 });
+
+  it("re-wraps a tree in view to the live scale at each frame", () => {
+    // Arrange
+    const { slot, body } = paintedWide();
+    fireIntersection(body, true);
+    const before = treeLineWidths(slot).length;
+    // Act
+    pinch!.hold.draw(1.5);
+    pinch!.frame();
+    // Assert — more lines, none past the columns the budget holds at the live scale.
+    const after = treeLineWidths(slot);
+    expect([after.length > before, Math.max(...after) <= liveCols()]).toEqual([true, true]);
+  });
+
+  it("hangs a wrap line's pad as wide as its label draws at the live scale", () => {
+    // Arrange
+    const { slot, body } = paintedWide();
+    fireIntersection(body, true);
+    // Act
+    pinch!.hold.draw(1.5);
+    pinch!.frame();
+    // Assert — the root's label "1 " is two columns, 12px each live.
+    expect(slot.querySelector<HTMLElement>(".mp-label-pad")?.style.width).toBe("24px");
+  });
+
+  it("re-wraps at each frame without measuring a piece", () => {
+    // Arrange
+    const { body } = paintedWide();
+    fireIntersection(body, true);
+    // Act
+    const probed = probedDuring(() => {
+      pinch!.hold.draw(1.5);
+      pinch!.frame();
+    });
+    // Assert
+    expect(probed).toBe(0);
+  });
+
+  it("leaves a tree out of view as it was wrapped", () => {
+    // Arrange
+    const { slot } = paintedWide();
+    const painted = slot.innerHTML;
+    // Act
+    pinch!.hold.draw(1.5);
+    pinch!.frame();
+    // Assert
+    expect(slot.innerHTML).toBe(painted);
+  });
+
+  it("re-wraps a tree that comes into view mid-pinch", () => {
+    // Arrange
+    const { slot, body } = paintedWide();
+    pinch!.hold.draw(1.5);
+    pinch!.frame();
+    // Act
+    fireIntersection(body, true);
+    // Assert
+    expect(Math.max(...treeLineWidths(slot)) <= liveCols()).toBe(true);
+  });
+
+  it("leaves a tree that comes into view after the pinch as it was wrapped", () => {
+    // Arrange
+    const { slot, body } = paintedWide();
+    pinch!.hold.end();
+    pinch = null;
+    const painted = slot.innerHTML;
+    // Act
+    fireIntersection(body, true);
+    // Assert
+    expect(slot.innerHTML).toBe(painted);
+  });
+
+  it("re-wraps to the measured widths when the pinch ends", () => {
+    // Arrange — the page now draws 10px a column at the settled scale.
+    const { slot, body } = paintedWide();
+    fireIntersection(body, true);
+    pinch!.hold.draw(1.5);
+    pinch!.frame();
+    staged.layout.charPx = 10;
+    // Act
+    pinch!.hold.end();
+    pinch = null;
+    // Assert — fitted to 10px a column, wider lines than the live 12px allowed.
+    const after = treeLineWidths(slot);
+    expect([Math.max(...after) <= stagedCols(staged.layout), Math.max(...after) > liveCols()]).toEqual([true, true]);
+  });
+
+  it("refuses a page with no IntersectionObserver, recording it through the canonical logger", async () => {
+    // Arrange — a fresh page, so its view observer is made anew.
+    tearDownPage();
+    vi.stubGlobal("IntersectionObserver", undefined);
+    const capture = captureLogRecords();
+    const { bubble } = slotted(TREE);
+    const reported: unknown[] = [];
+    const onError = (event: ErrorEvent): void => {
+      event.preventDefault();
+      reported.push(event.error);
+    };
+    window.addEventListener("error", onError);
+    // Act
+    try {
+      mount(bubble);
+    } finally {
+      window.removeEventListener("error", onError);
+      vi.unstubAllGlobals();
+      tearDownPage();
+    }
+    // Assert
+    expect(reported).toHaveLength(1);
+    const record = await forwardedRecord(capture, BODY_INVARIANT);
+    expect(record.context).toMatchObject({ reason: "the page has no IntersectionObserver to see which trees are in view" });
   });
 });
 

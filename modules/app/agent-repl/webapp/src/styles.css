@@ -3024,6 +3024,13 @@ html[data-page-unshown] {
 html[data-feed-text-live] {
   transition: none;
 }
+/* A PINCH'S TREE LINES ARE FITTED FROM SCALED WIDTHS (bubble/body.ts
+   `treeMeasure`), which may draw a fraction of a pixel off the real ones, so
+   while the fingers move the browser never breaks a fitted line under its
+   rails; the pinch's end fits every line exactly again. */
+html[data-feed-text-live] :is(.mp-tree, .mp-prefix, .mp-content) {
+  white-space: pre;
+}
 /* THE PEER MESSAGE'S HEADER STRIP: the left arrow and the sender's name, the
    whole of its collapsed face (its cap is zero lines,
    src/feed/rows/peer-message.ts). One line, the name ellipsized, its right
