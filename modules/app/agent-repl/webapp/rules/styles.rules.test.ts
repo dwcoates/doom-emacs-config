@@ -1695,6 +1695,69 @@ describe("the feed text zoom scoping", () => {
 });
 
 /**
+ * THE SIDEBAR TEXT ZOOM SCOPING: the feed's twin for the rail. The rail's
+ * zoom rides `--sidebar-text-scale`, which multiplies into every ABSOLUTE
+ * font size of a rule all of whose selectors are the rail's (`#ws-sidebar`);
+ * an `em` size rides the rail's base and so scales with it. The rule a new
+ * rail font size breaks is the shape: an absolute size that does not multiply
+ * the scale would not zoom.
+ */
+const SIDEBAR_SCALE_VAR = "var(--sidebar-text-scale)";
+
+/** Whether every selector of RULE is the rail's. */
+function isRailRule(rule: { selectors: readonly string[] }): boolean {
+  return rule.selectors.length > 0 && rule.selectors.every((selector) => selector.includes("#ws-sidebar"));
+}
+
+describe("the sidebar text zoom scoping", () => {
+  it("defines the scale property once, at :root, with a unity default", () => {
+    // Arrange / Act
+    const root = rulesOf(stylesheet).find((rule) => rule.selectors.includes(":root"));
+
+    // Assert
+    expect(root?.declarations).toMatch(/--sidebar-text-scale\s*:\s*1\b/);
+  });
+
+  it("references the scale only inside the rail's font-size declarations", () => {
+    // Arrange / Act
+    const offenders: string[] = [];
+    for (const rule of rulesOf(stylesheet)) {
+      for (const decl of rule.declarations.split(";")) {
+        if (!decl.includes(SIDEBAR_SCALE_VAR)) continue;
+        if (!/^\s*font-size\s*:/.test(decl) || !isRailRule(rule)) offenders.push(`${rule.selectors.join(", ")} { ${decl.trim()} }`);
+      }
+    }
+
+    // Assert
+    expect(offenders).toEqual([]);
+  });
+
+  it("multiplies every absolute rail font size into the scale", () => {
+    // Arrange / Act
+    const unscaled: string[] = [];
+    for (const rule of rulesOf(stylesheet)) {
+      if (!isRailRule(rule)) continue;
+      for (const decl of rule.declarations.split(";")) {
+        const value = /^\s*font-size\s*:\s*(.+?)\s*$/.exec(decl)?.[1];
+        if (value === undefined || !/\d(rem|px)\b/.test(value)) continue;
+        if (!value.includes(SIDEBAR_SCALE_VAR)) unscaled.push(`${rule.selectors.join(", ")} { font-size: ${value} }`);
+      }
+    }
+
+    // Assert
+    expect(unscaled).toEqual([]);
+  });
+
+  it("scales the rail's base, which every em size rides", () => {
+    // Arrange / Act
+    const base = rulesOf(stylesheet).find((rule) => rule.selectors.length === 1 && rule.selectors[0] === "#ws-sidebar" && /font-size/.test(rule.declarations));
+
+    // Assert
+    expect(base?.declarations).toMatch(/font-size:\s*calc\(14px \* var\(--sidebar-text-scale\)\)/);
+  });
+});
+
+/**
  * THE CARD-LEVEL TOOL FOLD (owner ruling, 2026-09-15).
  *
  * A tool-call and a skill card are ONE click-to-expand unit: collapsed shows
@@ -5687,6 +5750,13 @@ describe("the dimmed prose of a thinking or interim bubble", () => {
     expect(got).not.toBe("bold");
   });
 
+  it("registers the sidebar text scale as a number the engine can glide", () => {
+    // Arrange / Act
+    const registration = /@property\s+--sidebar-text-scale\s*\{([^}]*)\}/.exec(stylesheet)?.[1] ?? "";
+    // Assert
+    expect([/syntax:\s*"<number>"/.test(registration), /inherits:\s*true/.test(registration), /initial-value:\s*1;/.test(registration)]).toEqual([true, true, true]);
+  });
+
   it("registers the feed text scale as a number the engine can glide", () => {
     // Arrange / Act
     const registration = /@property\s+--feed-text-scale\s*\{([^}]*)\}/.exec(stylesheet)?.[1] ?? "";
@@ -5695,9 +5765,11 @@ describe("the dimmed prose of a thinking or interim bubble", () => {
   });
 
   it.each([
-    ["glides the feed text scale on the root", ":root", /transition:\s*--feed-text-scale var\(--feed-text-zoom-ms\)/],
+    ["glides the feed text scale on the root", ":root", /transition:\s*--feed-text-scale var\(--text-zoom-ms\)/],
     ["takes it at once on a page the webhost is not showing", "html[data-page-unshown]", /transition:\s*none/],
     ["takes it at once while a trackpad pinch draws it live", "html[data-feed-text-live]", /transition:\s*none/],
+    ["glides the sidebar text scale on the root, over the feed's time and curve", ":root", /--sidebar-text-scale var\(--text-zoom-ms\) cubic-bezier\(0\.2, 0\.8, 0\.2, 1\)/],
+    ["takes the sidebar's at once while a trackpad pinch draws it live", "html[data-sidebar-text-live]", /transition:\s*none/],
   ])("%s", (_name, selector, pattern) => {
     // Arrange / Act
     const rule = rulesOf(stylesheet).find((r) => isOwnRule(r, selector) && /transition/.test(r.declarations))?.declarations ?? "";

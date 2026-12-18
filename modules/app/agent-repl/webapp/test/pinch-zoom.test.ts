@@ -2,7 +2,8 @@
 /**
  * pinch-zoom — the trackpad pinch zooms a surface's text, drawn live and set
  * once it ends, whether it arrives as WebKit's GestureEvents or as
- * ctrl+wheel. Driven over the feed's surface.
+ * ctrl+wheel. Driven over the feed's surface; the sidebar's is the same code
+ * (test/sidebar/pinch-zoom.test.ts pins that it is).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
