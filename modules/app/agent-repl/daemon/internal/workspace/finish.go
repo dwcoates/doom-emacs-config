@@ -397,13 +397,19 @@ func (v *verbs) interruptAheadOfFinish(ctx context.Context, log dlog.Logger, rec
 		return false, err
 	}
 	if !waits.None() {
-		if running, live := v.deps.Freeness(record.ID); live && running.Turn != nil {
-			log.Info(opFinish, "left the running turn alone: the finish waits on more than the turn, so an interrupt would only cut it short", dlog.Context{
-				"turn_id": string(*running.Turn), "waits_on": waitsOn(waits)})
-		}
+		v.spareTurn(log, record.ID, waits)
 		return false, nil
 	}
 	return v.interruptBeforeLeaving(ctx, log, record.ID, opFinish, "finish")
+}
+
+// spareTurn records that WS's running turn, if it has one, is left running
+// because the finish waits on WAITS besides it.
+func (v *verbs) spareTurn(log dlog.Logger, ws ids.WorkspaceID, waits FinishWaits) {
+	if running, live := v.deps.Freeness(ws); live && running.Turn != nil {
+		log.Info(opFinish, "left the running turn alone: the finish waits on more than the turn, so an interrupt would only cut it short", dlog.Context{
+			"turn_id": string(*running.Turn), "waits_on": waitsOn(waits)})
+	}
 }
 
 // interruptBeforeLeaving interrupts WS's running turn ahead of a finish or a
