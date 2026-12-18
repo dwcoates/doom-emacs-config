@@ -342,18 +342,34 @@ final class ScanWindowsTests: XCTestCase {
         ], notificationWindows: ["w1"]))
     }
 
-    func testABannerWindowLeftAfterItsNotificationIsEmptyWithItsLayout() {
+    func testAWindowOnScreenHoldingNoNotificationIsIdleWithItsLayout() {
         // Arrange: the window macOS 26.2 leaves for a moment after a Close
-        // (measured 2026-11-26): the banner's group without its subrole.
+        // (measured 2026-11-26), and at times opens so in place of the one it
+        // closed (seen 2026-12-18): the banner's group without its subrole.
         let windows = [(key: "w1", node: bannerWindow([FakeNode(role: "AXGroup")]))]
 
         // Act
         let result = scanWindows(windows)
 
         // Assert
-        XCTAssertEqual(result.scan.emptyWindows,
-                       ["w1": "AXWindow/AXSystemDialog(AXGroup/AXHostingView(AXGroup(AXScrollArea(AXGroup),AXGroup#widgets-overlay-view)))"])
-        XCTAssertTrue(result.scan.notificationWindows.isEmpty)
+        XCTAssertEqual(result.scan, ScreenScan(notifications: [], idleWindows: [
+            "w1": "AXWindow/AXSystemDialog(AXGroup/AXHostingView(AXGroup(AXScrollArea(AXGroup),AXGroup#widgets-overlay-view)))",
+        ]))
+    }
+
+    func testAWindowOnScreenHoldingSomethingElseIsEmptyNotIdle() {
+        // Arrange: the type-to-Siri field drawn in the on-screen window
+        // (seen 2026-12-03).
+        let siri = FakeNode(role: "AXGroup", subrole: "AXFloatingWindow", identifier: "SiriWindow", children: [
+            FakeNode(role: "AXList", identifier: "SiriView"),
+        ])
+        let windows = [(key: "w1", node: bannerWindow([siri]))]
+
+        // Act
+        let result = scanWindows(windows)
+
+        // Assert
+        XCTAssertEqual(result.scan, ScreenScan(notifications: [], emptyWindows: ["w1": layoutOutline(windows[0].node)]))
     }
 
     func testAStackedAlertsWindowWithItsAlertsGoneIsEmptyNotThePanel() {
@@ -365,6 +381,57 @@ final class ScanWindowsTests: XCTestCase {
 
         // Assert
         XCTAssertEqual(result.scan, ScreenScan(notifications: [], emptyWindows: ["w1": layoutOutline(windows[0].node)]))
+    }
+}
+
+final class IsIdleOnScreenTests: XCTestCase {
+    func testTheOnScreenWindowHoldingABareGroupIsIdle() {
+        XCTAssertTrue(isIdleOnScreen(bannerWindow([FakeNode(role: "AXGroup")])))
+    }
+
+    func testTheOnScreenWindowWithAnEmptyScrollAreaIsIdle() {
+        XCTAssertTrue(isIdleOnScreen(bannerWindow([])))
+    }
+
+    func testTheOverlaysOwnChildrenDoNotCount() {
+        // Arrange
+        let window = FakeNode(role: "AXWindow", subrole: "AXSystemDialog", children: [
+            FakeNode(role: "AXGroup", identifier: onScreenOverlayIdentifier, children: [FakeNode(role: "AXButton")]),
+        ])
+
+        // Act, Assert
+        XCTAssertTrue(isIdleOnScreen(window))
+    }
+
+    func testBareContainersWithoutTheOverlayAreNotIdle() {
+        let window = FakeNode(role: "AXWindow", subrole: "AXSystemDialog", children: [
+            FakeNode(role: "AXScrollArea", children: [FakeNode(role: "AXGroup")]),
+        ])
+        XCTAssertFalse(isIdleOnScreen(window))
+    }
+
+    func testAnElementThatIsNoContainerIsNotIdle() {
+        XCTAssertFalse(isIdleOnScreen(bannerWindow([FakeNode(role: "AXStaticText")])))
+    }
+
+    func testAContainerWithAnotherSubroleIsNotIdle() {
+        XCTAssertFalse(isIdleOnScreen(bannerWindow([FakeNode(role: "AXGroup", subrole: "AXSomethingNew")])))
+    }
+
+    func testAContainerWithAnIdentifierIsNotIdle() {
+        XCTAssertFalse(isIdleOnScreen(bannerWindow([FakeNode(role: "AXGroup", identifier: "A")])))
+    }
+
+    func testAContainerWithADescriptionIsNotIdle() {
+        XCTAssertFalse(isIdleOnScreen(bannerWindow([FakeNode(role: "AXGroup", nodeDescription: "Slack, a, b")])))
+    }
+
+    func testAContainerOfferingAnActionIsNotIdle() {
+        XCTAssertFalse(isIdleOnScreen(bannerWindow([FakeNode(role: "AXGroup", rawActionNames: [closeRaw])])))
+    }
+
+    func testAnElementWhoseRoleCannotBeReadIsNotIdle() {
+        XCTAssertFalse(isIdleOnScreen(bannerWindow([FakeNode(roleError: AXError.cannotComplete.rawValue)])))
     }
 }
 

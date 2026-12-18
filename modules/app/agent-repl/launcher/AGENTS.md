@@ -104,10 +104,12 @@ events notify, so Slack's per-channel settings hold.
   skipped.
 - Apple does not document that layout, so EVERY WAY IT CAN STOP MATCHING IS
   RECORDED at WARN or ERROR (`launcher.notification_closer`): a window holding
-  no notification the launcher recognizes (with its layout; a banner's window
-  left empty for a moment after its notification leaves is DEBUG, since the
-  same window held a notification, and one that closed before it was read is
-  DEBUG too), a window whose role Accessibility could not read (its layout
+  no notification the launcher recognizes (with its layout; a window on
+  screen holding no notification, the overlay beside nothing but bare
+  containers, is DEBUG, as macOS leaves a banner's window so for a moment
+  and at times opens one so; an empty window of any other layout is DEBUG
+  only when the same window held a notification, and one that closed before
+  it was read is DEBUG too), a window whose role Accessibility could not read (its layout
   carries the error the read answered, `?[AXError -25204]`; DEBUG when the
   window held a notification, as a banner's window torn down reads so), a
   notification naming no app, one
