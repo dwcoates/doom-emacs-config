@@ -5,11 +5,11 @@
 // mode (`o` below, `O` above), and fills the new line with the label the
 // daemon names, so the next entry answers the next node of the same tree. It
 // calls it too when the person presses `C-o` or `C-i` on an entry line, and
-// relabels that entry with the label the daemon names, its words kept: `C-o`
+// relabels that entry with the label the daemon names, its words kept: `C-i`
 // moves the entry one node on in reading order (`3.2 - ` becomes `3.2.1 - `,
-// or `3.3 - ` when 3.2 has no child), and `C-i` moves it back, to the node's
-// previous sibling (`3.2 - ` becomes `3.1 - `), else up to its parent
-// (`3.1 - ` becomes `3 - `), the way `O` opens a line.
+// or `3.3 - ` when 3.2 has no child), and `C-o` steps it out, to the node's
+// parent (`3.2 - ` becomes `3 - `), else back to its previous sibling (a root
+// `3 - ` becomes `2 - `).
 //
 // THE TREE IS THE RESPONSE THE ENTRY TARGETS, by the rule the composer's
 // entries are bound by (endpoint_report_composer_entries.proto): the selected
@@ -20,7 +20,9 @@
 //   - `previous`: the node's previous sibling; else its parent; the first
 //     root has none;
 //   - `following`: the node read after it: its first child; else what `next`
-//     names.
+//     names;
+//   - `enclosing`: the node's parent; else its previous sibling; the first
+//     root has none.
 // The answer is for the label the request names, so it holds for the line the
 // key was pressed on whatever the composer has reported since.
 
@@ -38,7 +40,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_find_entry_neighbor.proto.
  */
 export const file_agentrepl_v1_endpoint_find_entry_neighbor: GenFile = /*@__PURE__*/
-  fileDesc("Ci9hZ2VudHJlcGwvdjEvZW5kcG9pbnRfZmluZF9lbnRyeV9uZWlnaGJvci5wcm90bxIMYWdlbnRyZXBsLnYxIpEBChhGaW5kRW50cnlOZWlnaGJvclJlcXVlc3QSLQoJd29ya3NwYWNlGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhINCgVsYWJlbBgCIAEoCRI3CglkaXJlY3Rpb24YAyABKAsyJC5hZ2VudHJlcGwudjEuRW50cnlOZWlnaGJvckRpcmVjdGlvbiLlAQoWRW50cnlOZWlnaGJvckRpcmVjdGlvbhIvCgRuZXh0GAEgASgLMh8uYWdlbnRyZXBsLnYxLkVudHJ5TmVpZ2hib3JOZXh0SAASNwoIcHJldmlvdXMYAiABKAsyIy5hZ2VudHJlcGwudjEuRW50cnlOZWlnaGJvclByZXZpb3VzSAASOQoJZm9sbG93aW5nGAQgASgLMiQuYWdlbnRyZXBsLnYxLkVudHJ5TmVpZ2hib3JGb2xsb3dpbmdIAEIFCgN3YXlKBAgDEARKBAgFEAZSC2ZpcnN0X2NoaWxkUgZwYXJlbnQiEwoRRW50cnlOZWlnaGJvck5leHQiFwoVRW50cnlOZWlnaGJvclByZXZpb3VzIhgKFkVudHJ5TmVpZ2hib3JGb2xsb3dpbmcilwEKGUZpbmRFbnRyeU5laWdoYm9yUmVzcG9uc2USOQoHc3VjY2VzcxgBIAEoCzImLmFnZW50cmVwbC52MS5GaW5kRW50cnlOZWlnaGJvclN1Y2Nlc3NIABI1CgVlcnJvchgCIAEoCzIkLmFnZW50cmVwbC52MS5GaW5kRW50cnlOZWlnaGJvckVycm9ySABCCAoGcmVzdWx0IpIBChhGaW5kRW50cnlOZWlnaGJvclN1Y2Nlc3MSNQoFZm91bmQYASABKAsyJC5hZ2VudHJlcGwudjEuRmluZEVudHJ5TmVpZ2hib3JGb3VuZEgAEjMKBG5vbmUYAiABKAsyIy5hZ2VudHJlcGwudjEuRmluZEVudHJ5TmVpZ2hib3JOb25lSABCCgoIbmVpZ2hib3IiJwoWRmluZEVudHJ5TmVpZ2hib3JGb3VuZBINCgVsYWJlbBgBIAEoCSIXChVGaW5kRW50cnlOZWlnaGJvck5vbmUi3QIKFkZpbmRFbnRyeU5laWdoYm9yRXJyb3ISTAoRdW5rbm93bl93b3Jrc3BhY2UYASABKAsyLy5hZ2VudHJlcGwudjEuRmluZEVudHJ5TmVpZ2hib3JVbmtub3duV29ya3NwYWNlSAASVQoWd29ya3NwYWNlX3JlZl9taXNtYXRjaBgCIAEoCzIzLmFnZW50cmVwbC52MS5GaW5kRW50cnlOZWlnaGJvcldvcmtzcGFjZVJlZk1pc21hdGNoSAASTAoRdHJhbnNmZXJyaW5nX2F3YXkYAyABKAsyLy5hZ2VudHJlcGwudjEuRmluZEVudHJ5TmVpZ2hib3JUcmFuc2ZlcnJpbmdBd2F5SAASRwoPbm90X3lldF9hZG9wdGVkGAQgASgLMiwuYWdlbnRyZXBsLnYxLkZpbmRFbnRyeU5laWdoYm9yTm90WWV0QWRvcHRlZEgAQgcKBWNhdXNlIiMKIUZpbmRFbnRyeU5laWdoYm9yVW5rbm93bldvcmtzcGFjZSI9CiVGaW5kRW50cnlOZWlnaGJvcldvcmtzcGFjZVJlZk1pc21hdGNoEhQKDHJlZ2lzdHJ5X2RpchgBIAEoCSI0CiFGaW5kRW50cnlOZWlnaGJvclRyYW5zZmVycmluZ0F3YXkSDwoHYWRkcmVzcxgBIAEoCSJCCh5GaW5kRW50cnlOZWlnaGJvck5vdFlldEFkb3B0ZWQSFAoHYWRkcmVzcxgBIAEoCUgAiAEBQgoKCF9hZGRyZXNzQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_workspace_v1_workspace]);
+  fileDesc("Ci9hZ2VudHJlcGwvdjEvZW5kcG9pbnRfZmluZF9lbnRyeV9uZWlnaGJvci5wcm90bxIMYWdlbnRyZXBsLnYxIpEBChhGaW5kRW50cnlOZWlnaGJvclJlcXVlc3QSLQoJd29ya3NwYWNlGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhINCgVsYWJlbBgCIAEoCRI3CglkaXJlY3Rpb24YAyABKAsyJC5hZ2VudHJlcGwudjEuRW50cnlOZWlnaGJvckRpcmVjdGlvbiKgAgoWRW50cnlOZWlnaGJvckRpcmVjdGlvbhIvCgRuZXh0GAEgASgLMh8uYWdlbnRyZXBsLnYxLkVudHJ5TmVpZ2hib3JOZXh0SAASNwoIcHJldmlvdXMYAiABKAsyIy5hZ2VudHJlcGwudjEuRW50cnlOZWlnaGJvclByZXZpb3VzSAASOQoJZm9sbG93aW5nGAQgASgLMiQuYWdlbnRyZXBsLnYxLkVudHJ5TmVpZ2hib3JGb2xsb3dpbmdIABI5CgllbmNsb3NpbmcYBiABKAsyJC5hZ2VudHJlcGwudjEuRW50cnlOZWlnaGJvckVuY2xvc2luZ0gAQgUKA3dheUoECAMQBEoECAUQBlILZmlyc3RfY2hpbGRSBnBhcmVudCITChFFbnRyeU5laWdoYm9yTmV4dCIXChVFbnRyeU5laWdoYm9yUHJldmlvdXMiGAoWRW50cnlOZWlnaGJvckZvbGxvd2luZyIYChZFbnRyeU5laWdoYm9yRW5jbG9zaW5nIpcBChlGaW5kRW50cnlOZWlnaGJvclJlc3BvbnNlEjkKB3N1Y2Nlc3MYASABKAsyJi5hZ2VudHJlcGwudjEuRmluZEVudHJ5TmVpZ2hib3JTdWNjZXNzSAASNQoFZXJyb3IYAiABKAsyJC5hZ2VudHJlcGwudjEuRmluZEVudHJ5TmVpZ2hib3JFcnJvckgAQggKBnJlc3VsdCKSAQoYRmluZEVudHJ5TmVpZ2hib3JTdWNjZXNzEjUKBWZvdW5kGAEgASgLMiQuYWdlbnRyZXBsLnYxLkZpbmRFbnRyeU5laWdoYm9yRm91bmRIABIzCgRub25lGAIgASgLMiMuYWdlbnRyZXBsLnYxLkZpbmRFbnRyeU5laWdoYm9yTm9uZUgAQgoKCG5laWdoYm9yIicKFkZpbmRFbnRyeU5laWdoYm9yRm91bmQSDQoFbGFiZWwYASABKAkiFwoVRmluZEVudHJ5TmVpZ2hib3JOb25lIt0CChZGaW5kRW50cnlOZWlnaGJvckVycm9yEkwKEXVua25vd25fd29ya3NwYWNlGAEgASgLMi8uYWdlbnRyZXBsLnYxLkZpbmRFbnRyeU5laWdoYm9yVW5rbm93bldvcmtzcGFjZUgAElUKFndvcmtzcGFjZV9yZWZfbWlzbWF0Y2gYAiABKAsyMy5hZ2VudHJlcGwudjEuRmluZEVudHJ5TmVpZ2hib3JXb3Jrc3BhY2VSZWZNaXNtYXRjaEgAEkwKEXRyYW5zZmVycmluZ19hd2F5GAMgASgLMi8uYWdlbnRyZXBsLnYxLkZpbmRFbnRyeU5laWdoYm9yVHJhbnNmZXJyaW5nQXdheUgAEkcKD25vdF95ZXRfYWRvcHRlZBgEIAEoCzIsLmFnZW50cmVwbC52MS5GaW5kRW50cnlOZWlnaGJvck5vdFlldEFkb3B0ZWRIAEIHCgVjYXVzZSIjCiFGaW5kRW50cnlOZWlnaGJvclVua25vd25Xb3Jrc3BhY2UiPQolRmluZEVudHJ5TmVpZ2hib3JXb3Jrc3BhY2VSZWZNaXNtYXRjaBIUCgxyZWdpc3RyeV9kaXIYASABKAkiNAohRmluZEVudHJ5TmVpZ2hib3JUcmFuc2ZlcnJpbmdBd2F5Eg8KB2FkZHJlc3MYASABKAkiQgoeRmluZEVudHJ5TmVpZ2hib3JOb3RZZXRBZG9wdGVkEhQKB2FkZHJlc3MYASABKAlIAIgBAUIKCghfYWRkcmVzc0IqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_workspace_v1_workspace]);
 
 /**
  * @generated from message agentrepl.v1.FindEntryNeighborRequest
@@ -95,8 +97,7 @@ export type EntryNeighborDirection = Message<"agentrepl.v1.EntryNeighborDirectio
     case: "next";
   } | {
     /**
-     * The node a line opened above the entry line answers (`O`), and the
-     * node the entry answers instead once it steps back (`C-o`).
+     * The node a line opened above the entry line answers (`O`).
      *
      * @generated from field: agentrepl.v1.EntryNeighborPrevious previous = 2;
      */
@@ -110,6 +111,14 @@ export type EntryNeighborDirection = Message<"agentrepl.v1.EntryNeighborDirectio
      */
     value: EntryNeighborFollowing;
     case: "following";
+  } | {
+    /**
+     * The node the entry answers instead once it steps out (`C-o`).
+     *
+     * @generated from field: agentrepl.v1.EntryNeighborEnclosing enclosing = 6;
+     */
+    value: EntryNeighborEnclosing;
+    case: "enclosing";
   } | { case: undefined; value?: undefined };
 };
 
@@ -160,6 +169,19 @@ export const EntryNeighborFollowingSchema: GenMessage<EntryNeighborFollowing> = 
   messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 4);
 
 /**
+ * @generated from message agentrepl.v1.EntryNeighborEnclosing
+ */
+export type EntryNeighborEnclosing = Message<"agentrepl.v1.EntryNeighborEnclosing"> & {
+};
+
+/**
+ * Describes the message agentrepl.v1.EntryNeighborEnclosing.
+ * Use `create(EntryNeighborEnclosingSchema)` to create a new message.
+ */
+export const EntryNeighborEnclosingSchema: GenMessage<EntryNeighborEnclosing> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 5);
+
+/**
  * THE ARM IS THE OUTCOME.
  *
  * @generated from message agentrepl.v1.FindEntryNeighborResponse
@@ -188,7 +210,7 @@ export type FindEntryNeighborResponse = Message<"agentrepl.v1.FindEntryNeighborR
  * Use `create(FindEntryNeighborResponseSchema)` to create a new message.
  */
 export const FindEntryNeighborResponseSchema: GenMessage<FindEntryNeighborResponse> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 5);
+  messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 6);
 
 /**
  * What the new line answers. THE ARM IS THE ANSWER: no neighbor is an answer,
@@ -225,7 +247,7 @@ export type FindEntryNeighborSuccess = Message<"agentrepl.v1.FindEntryNeighborSu
  * Use `create(FindEntryNeighborSuccessSchema)` to create a new message.
  */
 export const FindEntryNeighborSuccessSchema: GenMessage<FindEntryNeighborSuccess> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 6);
+  messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 7);
 
 /**
  * @generated from message agentrepl.v1.FindEntryNeighborFound
@@ -244,7 +266,7 @@ export type FindEntryNeighborFound = Message<"agentrepl.v1.FindEntryNeighborFoun
  * Use `create(FindEntryNeighborFoundSchema)` to create a new message.
  */
 export const FindEntryNeighborFoundSchema: GenMessage<FindEntryNeighborFound> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 7);
+  messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 8);
 
 /**
  * @generated from message agentrepl.v1.FindEntryNeighborNone
@@ -257,7 +279,7 @@ export type FindEntryNeighborNone = Message<"agentrepl.v1.FindEntryNeighborNone"
  * Use `create(FindEntryNeighborNoneSchema)` to create a new message.
  */
 export const FindEntryNeighborNoneSchema: GenMessage<FindEntryNeighborNone> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 8);
+  messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 9);
 
 /**
  * @generated from message agentrepl.v1.FindEntryNeighborError
@@ -306,7 +328,7 @@ export type FindEntryNeighborError = Message<"agentrepl.v1.FindEntryNeighborErro
  * Use `create(FindEntryNeighborErrorSchema)` to create a new message.
  */
 export const FindEntryNeighborErrorSchema: GenMessage<FindEntryNeighborError> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 9);
+  messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 10);
 
 /**
  * The workspace id is not in the daemon's registry.
@@ -321,7 +343,7 @@ export type FindEntryNeighborUnknownWorkspace = Message<"agentrepl.v1.FindEntryN
  * Use `create(FindEntryNeighborUnknownWorkspaceSchema)` to create a new message.
  */
 export const FindEntryNeighborUnknownWorkspaceSchema: GenMessage<FindEntryNeighborUnknownWorkspace> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 10);
+  messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 11);
 
 /**
  * The echoed dir disagrees with the registry's dir for this id.
@@ -342,7 +364,7 @@ export type FindEntryNeighborWorkspaceRefMismatch = Message<"agentrepl.v1.FindEn
  * Use `create(FindEntryNeighborWorkspaceRefMismatchSchema)` to create a new message.
  */
 export const FindEntryNeighborWorkspaceRefMismatchSchema: GenMessage<FindEntryNeighborWorkspaceRefMismatch> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 11);
+  messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 12);
 
 /**
  * This daemon released the workspace to a successor.
@@ -363,7 +385,7 @@ export type FindEntryNeighborTransferringAway = Message<"agentrepl.v1.FindEntryN
  * Use `create(FindEntryNeighborTransferringAwaySchema)` to create a new message.
  */
 export const FindEntryNeighborTransferringAwaySchema: GenMessage<FindEntryNeighborTransferringAway> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 12);
+  messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 13);
 
 /**
  * A joining daemon has not finished adopting this workspace yet.
@@ -389,5 +411,5 @@ export type FindEntryNeighborNotYetAdopted = Message<"agentrepl.v1.FindEntryNeig
  * Use `create(FindEntryNeighborNotYetAdoptedSchema)` to create a new message.
  */
 export const FindEntryNeighborNotYetAdoptedSchema: GenMessage<FindEntryNeighborNotYetAdopted> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 13);
+  messageDesc(file_agentrepl_v1_endpoint_find_entry_neighbor, 14);
 

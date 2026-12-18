@@ -123,6 +123,10 @@ func TestEntryNeighborWalksTheTargetTree(t *testing.T) {
 		{name: "previous of a first child is its parent", label: "1.1", way: NeighborPrevious, want: "1", wantOK: true},
 		{name: "previous of a later root is the previous root", label: "2", way: NeighborPrevious, want: "1", wantOK: true},
 		{name: "previous of the first root is none", label: "1", way: NeighborPrevious},
+		{name: "enclosing a nested node is its parent even with a previous sibling", label: "1.2", way: NeighborEnclosing, want: "1", wantOK: true},
+		{name: "enclosing a first child is its parent", label: "1.1", way: NeighborEnclosing, want: "1", wantOK: true},
+		{name: "enclosing a later root is the previous root", label: "2", way: NeighborEnclosing, want: "1", wantOK: true},
+		{name: "enclosing the first root is none", label: "1", way: NeighborEnclosing},
 		{name: "following a root is its first child", label: "1", way: NeighborFollowing, want: "1.1", wantOK: true},
 		{name: "following a branch is its first child", label: "1.2", way: NeighborFollowing, want: "1.2.1", wantOK: true},
 		{name: "following a leaf is its next sibling", label: "1.1", way: NeighborFollowing, want: "1.2", wantOK: true},
@@ -258,6 +262,7 @@ func TestNeighborWayNamesEachWayAndRefusesAnyOther(t *testing.T) {
 		{NeighborNext, "next"},
 		{NeighborPrevious, "previous"},
 		{NeighborFollowing, "following"},
+		{NeighborEnclosing, "enclosing"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.want, func(t *testing.T) {

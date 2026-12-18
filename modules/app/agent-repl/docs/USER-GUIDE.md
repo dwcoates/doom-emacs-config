@@ -652,8 +652,8 @@ A line of your prompt that opens on a label of a response's tree and a dash (`3.
   |---|---|---|
   | `o` | normal | Opens a line below on the next node's label: the entry's next sibling, else its parent's next sibling, and so on up (`3.2 - ` opens `3.3 - `). |
   | `O` | normal | Opens a line above on the previous node's label: the entry's previous sibling, else its parent. |
-  | `C-o` | normal and insert | Relabels the entry to the node read after it: its first child, else its next sibling, else the next sibling of its nearest ancestor that has one. The words are kept. |
-  | `C-i` | normal and insert | Relabels the entry to the node before it: its previous sibling, else its parent. The words are kept. |
+  | `C-i` | normal and insert | Relabels the entry to the node read after it: its first child, else its next sibling, else the next sibling of its nearest ancestor that has one. The words are kept. |
+  | `C-o` | normal and insert | Steps the entry out: relabels it to its parent, else to its previous sibling (a root steps back to the previous root). The words are kept. |
   | `M-j` | insert | Opens a line above answering the entry's previous sibling (`3.3 - ` opens `3.2 - `). |
   | `M-k` | insert | Opens a line below answering the entry's next sibling (`3.3 - ` opens `3.4 - `). |
   | `C-SPC` | insert | On an empty entry, relabels it to its next sibling, else its parent's next sibling. On a filled one, opens a line below on that same node, so a last sibling opens its parent's next sibling rather than a sibling the tree lacks. |

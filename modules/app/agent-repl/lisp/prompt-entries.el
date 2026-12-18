@@ -374,7 +374,8 @@ command sends it again; DONE ends the report."
 
 (defun agent-repl-prompt-entries--neighbor (label way)
   "The label of LABEL's node WAY from it in its target tree, or nil.
-WAY is `:next', `:previous' or `:following' (EntryNeighborDirection).
+WAY is `:next', `:previous', `:following' or `:enclosing'
+(EntryNeighborDirection).
 Nil, with the reason logged, when the composer is not reporting, no ref or
 connection stands, the daemon refused, or it never answered."
   (let* ((ws (agent-repl-prompt-entries--ws))
@@ -523,10 +524,10 @@ The composer's `M-k' in insert mode on an entry line: `3.3 - ' opens
 ;; words kept.  `C-i' steps on, to the node read after it: its first child
 ;; (`3.2 - ' becomes `3.2.1 - '), else its next sibling (`3.3 - '), else the
 ;; next sibling of its nearest ancestor that has one (`4 - ').  `C-o' steps
-;; back, to its previous sibling (`3.2 - ' becomes `3.1 - '), else up to its
-;; parent (`3.1 - ' becomes `3 - '), so a root steps back to the previous
-;; root (`3 - ' becomes `2 - ').  The daemon finds the node
-;; (FindEntryNeighbor's `following' and `previous').  Off an entry line either
+;; out, to its parent (`3.2 - ' becomes `3 - '), else back to its previous
+;; sibling, so a root steps back to the previous root (`3 - ' becomes
+;; `2 - ').  The daemon finds the node
+;; (FindEntryNeighbor's `following' and `enclosing').  Off an entry line either
 ;; key is what it always was; `C-i' is Doom's GUI-only `[C-i]' event, so `TAB'
 ;; is never taken.
 
@@ -547,9 +548,9 @@ or before the label moves to the new label's end."
 
 (defun agent-repl-prompt-entries--step (way none)
   "Relabel point's entry to answer its node's neighbor WAY.
-WAY is `:following' or `:previous' (EntryNeighborDirection).  A node with
-no neighbor that way keeps its label, and the composer flashes NONE, a
-format of the label."
+WAY is `:following', `:enclosing' or `:previous' (EntryNeighborDirection).
+A node with no neighbor that way keeps its label, and the composer flashes
+NONE, a format of the label."
   (agent-repl-prompt-entries--on-entry
    "step" way
    (lambda (label) (agent-repl-prompt-entries--neighbor label way))
@@ -570,14 +571,13 @@ last node keeps its label, and the composer says so."
   (agent-repl-prompt-entries--step :following "%s is the last node to answer"))
 
 (defun agent-repl-prompt-entries-step-back ()
-  "Relabel point's entry to answer the node before its own, `C-i' undone.
-The composer's `C-o' on an entry line: `3.2 - ' becomes `3.1 - ', or
-`3 - ' when 3.2 is its parent's first child, its words kept, the node
-found in the tree the entry targets, as the neighbor lookup finds it.  A root
-steps back to the previous root (`3 - ' becomes `2 - ').  The first root keeps
-its label, and the composer says so."
+  "Relabel point's entry to answer its node's parent, `C-i' stepped out of.
+The composer's `C-o' on an entry line: `3.2 - ' becomes `3 - ', its words
+kept, the node found in the tree the entry targets.  A root has no parent, so
+it steps back to the previous root (`3 - ' becomes `2 - ').  The first root
+keeps its label, and the composer says so."
   (interactive)
-  (agent-repl-prompt-entries--step :previous "%s is the first node to answer"))
+  (agent-repl-prompt-entries--step :enclosing "%s is the first node to answer"))
 
 (defun agent-repl-prompt-entries--entry-empty-p ()
   "Non-nil when point's entry line holds only ` -' and blanks after its label."
@@ -689,8 +689,7 @@ buffer yet, `1 - ' is started at the bottom
   "Step an empty entry back to the node before it, else open that node above.
 The composer's `C-S-SPC' in insert mode on an entry line, `C-SPC' undone.
 The node before is the previous sibling in the tree the entry targets, else
-the parent (`1.2' gives `1.1', `1.1' gives `1'), as
-`agent-repl-prompt-entries-step-back' finds it.  An entry with nothing
+the parent (`1.2' gives `1.1', `1.1' gives `1').  An entry with nothing
 after its label is relabeled to it; a filled entry opens a line above
 answering it.  With no such node the composer says so."
   (interactive)
@@ -730,7 +729,7 @@ nil off an entry line, so the key lookup goes on to the next map."
   `(([C-i] . ,(agent-repl-prompt-entries--on-entry-binding #'agent-repl-prompt-entries-step-on))
     (,(kbd "C-o") . ,(agent-repl-prompt-entries--on-entry-binding #'agent-repl-prompt-entries-step-back)))
   "The composer's entry-only keys in command and insert mode, as (KEY . BINDING).
-`C-i' steps on and `C-o' steps back on an entry line, and both fall through
+`C-i' steps on and `C-o' steps out on an entry line, and both fall through
 elsewhere.  `[C-i]' is the event Doom decodes a GUI `C-i' into when a
 binding for it stands, so `TAB' keeps its own meaning.")
 

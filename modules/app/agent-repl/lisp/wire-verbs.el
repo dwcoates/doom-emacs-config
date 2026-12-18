@@ -5306,9 +5306,9 @@ The success is empty; the error is one of the four handover arms."
 (defun agent-repl-wire-encode-find-entry-neighbor-request (request)
   "Encode FindEntryNeighborRequest from plist REQUEST.
 \(:workspace REF :label LABEL :direction DIRECTION): DIRECTION (:arm :next)
-for the node below (`o'), (:arm :previous) for the node above (`O') or the node
-`C-o' steps back to, or (:arm :following) for the node read after it
-\(`C-i').  All three keys are required."
+for the node below (`o'), (:arm :previous) for the node above (`O'),
+\(:arm :following) for the node read after it (`C-i'), or (:arm :enclosing) for
+the node `C-o' steps out to.  All three keys are required."
   (let ((message "FindEntryNeighborRequest"))
     (list (cons 'workspace
                 (agent-repl-wire-encode-workspace-ref
@@ -5320,7 +5320,8 @@ for the node below (`o'), (:arm :previous) for the node above (`O') or the node
                        (agent-repl-wire-verbs--require message "direction" (plist-get request :direction))
                        (list (list :next 'next #'ignore)
                              (list :previous 'previous #'ignore)
-                             (list :following 'following #'ignore))))))))
+                             (list :following 'following #'ignore)
+                             (list :enclosing 'enclosing #'ignore))))))))
 
 (defun agent-repl-wire-decode-find-entry-neighbor-response (json)
   "Decode FindEntryNeighborResponse from JSON into (:arm ARM :value V).

@@ -735,8 +735,8 @@ is recorded on `flashed'."
     (should (equal (list (agent-repl-test-prompt-entries--line) (plist-get (car asked) :direction) (plist-get (car asked) :label))
                    '("1.2 - yes" (:arm :following) "1.1")))))
 
-(ert-deftest agent-repl-test-prompt-entries-C-o-relabels-the-entry-to-the-previous-node ()
-  "`C-o' on an entry relabels it to the node `C-o' steps back to, its words kept."
+(ert-deftest agent-repl-test-prompt-entries-C-o-relabels-the-entry-to-the-enclosing-node ()
+  "`C-o' on an entry relabels it to the node `C-o' steps out to, its words kept."
   (agent-repl-test-prompt-entries--stepping (agent-repl-test-prompt-entries--found "1")
     ;; Arrange
     (goto-char 10)
@@ -744,7 +744,7 @@ is recorded on `flashed'."
     (agent-repl-prompt-entries-step-back)
     ;; Assert
     (should (equal (list (agent-repl-test-prompt-entries--line) (plist-get (car asked) :direction) (plist-get (car asked) :label))
-                   '("1 - yes" (:arm :previous) "1.1")))))
+                   '("1 - yes" (:arm :enclosing) "1.1")))))
 
 (ert-deftest agent-repl-test-prompt-entries-C-i-keeps-point-after-the-label ()
   "Point after the label stays as far from the line's end; in the label it goes to the new label's end."
@@ -781,7 +781,7 @@ is recorded on `flashed'."
     ;; Assert
     (should (equal (list (agent-repl-test-prompt-entries--line) flashed)
                    '("1.1 - yes" (("ws-1" "1.1 is the first node to answer")))))
-    (should (cl-some (lambda (m) (string-match-p "step-none ws=ws-1 label=1.1 way=:previous" m)) logs))))
+    (should (cl-some (lambda (m) (string-match-p "step-none ws=ws-1 label=1.1 way=:enclosing" m)) logs))))
 
 (ert-deftest agent-repl-test-prompt-entries-a-step-is-recorded-at-info ()
   "A step leaves an INFO record naming the label, the way and the new label."
@@ -796,7 +796,7 @@ is recorded on `flashed'."
 (ert-deftest agent-repl-test-prompt-entries-a-step-off-an-entry-refuses-and-asks-nothing ()
   "Run off an entry line, either step is refused, recorded, and asks the daemon nothing."
   (dolist (case '((agent-repl-prompt-entries-step-on ":following")
-                  (agent-repl-prompt-entries-step-back ":previous")))
+                  (agent-repl-prompt-entries-step-back ":enclosing")))
     (agent-repl-test-prompt-entries--stepping (agent-repl-test-prompt-entries--found "1.1.1")
       ;; Arrange
       (goto-char 15)
