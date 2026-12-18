@@ -100,7 +100,7 @@ the thread 135ms then 416ms with about 25 pages open (2026-10-27). A page-wide
 change a page lands goes through `pageRestyleTurns` (src/host/restyle-turn.ts):
 the shown page lands it at once, a hidden page asks the webhost for a turn,
 and the webhost grants one page a turn at a time, a frame apart. The feed text
-scale (src/feed/feed-text-scale.ts) is the first user.
+scale (src/text-scale.ts, the feed's and the sidebar's zooms) is the first user.
 
 ## The seams
 

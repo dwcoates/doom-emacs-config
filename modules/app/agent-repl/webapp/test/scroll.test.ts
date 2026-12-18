@@ -3112,7 +3112,7 @@ describe("installIntentScroll", () => {
   });
 
   it("leaves a ctrl+wheel over a section to the pinch, scrolling nothing", () => {
-    // Arrange — a pinch that arrives as ctrl+wheel (feed/pinch-zoom.ts).
+    // Arrange — a pinch that arrives as ctrl+wheel (pinch-zoom.ts).
     const feed = makeFeed();
     const box = makeSection(feed);
     installIntentScroll(feed, noneOpen);

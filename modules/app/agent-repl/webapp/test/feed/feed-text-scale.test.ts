@@ -268,7 +268,7 @@ describe("feedTextScaleToMeasure", () => {
   });
 });
 
-// A TRACKPAD PINCH DRAWS THE SCALE LIVE (feed/pinch-zoom.ts): the page draws
+// A TRACKPAD PINCH DRAWS THE SCALE LIVE (pinch-zoom.ts): the page draws
 // the scale the fingers reach once a frame, clamped to the daemon's range,
 // without the glide, keeps a push that lands mid-pinch rather than drawing it,
 // and tells whatever drew to the scale once, when the pinch ends.

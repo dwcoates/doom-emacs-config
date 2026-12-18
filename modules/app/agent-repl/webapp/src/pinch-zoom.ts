@@ -1,13 +1,16 @@
 /**
- * pinch-zoom — THE TRACKPAD PINCH ZOOMS THE FEED TEXT, smoothly, on macOS and
- * Linux alike.
+ * pinch-zoom — THE TRACKPAD PINCH ZOOMS A SURFACE'S TEXT, smoothly, on macOS
+ * and Linux alike: THE ONE IMPLEMENTATION the feed (feed/pinch-zoom.ts) and
+ * the sidebar (sidebar/pinch-zoom.ts) share, so a pinch over either feels the
+ * same: the same per-frame drawing, the same step per wheel notch, the same
+ * end, the same clamp.
  *
- * The feed text zoom is the daemon's (feed-text-scale.ts): `C-+`/`C--` in
- * Emacs nudge it a step at a time. A pinch over the feed zooms the same scale,
- * continuously: the page draws the scale the fingers reach on its own
- * (`FeedTextScale.beginLive`, once a frame and without the glide), and when the
- * pinch ends it sets the scale it settled at (agentrepl.v1.SetFeedTextScale),
- * which the daemon clamps, persists and pushes to every other page.
+ * A surface's zoom is the daemon's (text-scale.ts). A pinch over the surface
+ * zooms it continuously: the page draws the scale the fingers reach on its own
+ * (`TextScale.beginLive`, once a frame and without the glide), and when the
+ * pinch ends it sets the scale it settled at (the surface's own set,
+ * agentrepl.v1.SetFeedTextScale or agentrepl.v1.SetSidebarTextScale), which
+ * the daemon clamps, persists and pushes to every other page.
  *
  * THE PINCH ARRIVES IN ONE OF TWO SHAPES, and both are taken:
  *
@@ -22,37 +25,32 @@
  *   `PINCH_WHEEL_STEP_CAP_PX` so it moves the scale a step, not a leap.
  *
  * Both are `preventDefault`ed, so the platform's own zoom (WebKitGTK's page
- * magnification, a browser's page zoom) never runs over the feed. A WebKit
+ * magnification, a browser's page zoom) never runs over the surface. A WebKit
  * that sends both shapes for one pinch is drawn once: a `ctrl`+wheel during a
  * gesture is taken by the gesture.
  *
- * THE VIEW STAYS WHERE THE READER IS. A zoom resizes every row, and the feed's
- * own scroll anchoring (scroll.ts `TailFollow`, the `prependCompensation`
- * cause) already holds the first row the reader sees at its place, or holds
- * the tail when the view stands there; the pinch moves nothing of its own.
+ * THE VIEW STAYS WHERE THE READER IS. A zoom resizes every row, and the
+ * surface's own scroll anchoring holds what the reader sees (the feed's
+ * scroll.ts `TailFollow`, the browser's own scroll anchoring in the sidebar);
+ * the pinch moves nothing of its own.
  *
  * A SET THAT FAILS draws the scale the daemon last pushed again
  * (`LiveScale.revert`), so the page never shows a scale the daemon does not
  * hold; the failure is recorded by `callUnary` and filed on the chip
  * (`reportedUnary`).
  */
-import { create } from "@bufbuild/protobuf";
-import {
-  SetFeedTextScaleRequestSchema,
-  SetFeedTextScaleResponseSchema,
-} from "../../../proto/gen/ts/agentrepl/v1/endpoint_set_feed_text_scale_pb";
-import { createLogger } from "../log.js";
-import { nextFrame } from "../frame.js";
-import { reportedUnary } from "../rpc/control-call.js";
-import type { AppContext } from "../rpc/context.js";
-import { wheelDeltaPx } from "../scroll.js";
-import { createWheelQuiet, type WheelQuietStats } from "../wheel-quiet.js";
-import { pageFeedTextScale, type FeedTextScale, type LiveScale } from "./feed-text-scale.js";
+import { createLogger } from "./log.js";
+import { nextFrame } from "./frame.js";
+import { wheelDeltaPx } from "./scroll.js";
+import { createWheelQuiet, type WheelQuietStats } from "./wheel-quiet.js";
+import type { LiveScale, TextScale, TextScaleSurfaceName } from "./text-scale.js";
 
-const log = createLogger("webapp.feed.pinch-zoom");
+const log = createLogger("webapp.pinch-zoom");
 
-/** The operation a pinch that set a new scale is recorded under. */
-export const PINCH_ZOOM_SET = "feed.pinch-zoom.set";
+/** The operation a pinch over SURFACE that set a new scale is recorded under. */
+export function pinchZoomSet(surface: TextScaleSurfaceName): string {
+  return `${surface}.pinch-zoom.set`;
+}
 
 /**
  * How far one `ctrl`+wheel event may move the scale, in its pixel delta: a
@@ -73,12 +71,14 @@ interface GestureEvent extends Event {
 /** What one pinch input is. */
 type PinchInput = "gesture" | "wheel";
 
-/** What the pinch needs: the box it is caught on, the page's scale, and the set. */
+/** What the pinch needs: its surface, the box it is caught on, the page's scale, and the set. */
 export interface PinchZoomEnv {
-  /** The feed's scroll box: a pinch anywhere over the feed. */
+  /** The surface the pinch zooms, as its log operations name it. */
+  readonly surface: TextScaleSurfaceName;
+  /** The surface's box: a pinch anywhere over it. */
   readonly box: HTMLElement;
-  /** The page's scale, which the pinch draws live. */
-  readonly scale: Pick<FeedTextScale, "beginLive">;
+  /** The page's scale for the surface, which the pinch draws live. */
+  readonly scale: Pick<TextScale, "beginLive">;
   /** Set the scale the pinch settled at; answers whether the daemon took it. */
   readonly set: (scale: number) => Promise<boolean>;
   /** The frame seam a test runs by hand. */
@@ -87,7 +87,7 @@ export interface PinchZoomEnv {
 
 /** Catch the pinch over ENV's box; answers the uninstall. */
 export function installPinchZoom(env: PinchZoomEnv): () => void {
-  const { box, scale, set } = env;
+  const { surface, box, scale, set } = env;
   let hold: LiveScale | null = null;
   let input: PinchInput | null = null;
   let events = 0;
@@ -107,16 +107,16 @@ export function installPinchZoom(env: PinchZoomEnv): () => void {
       ...(stats === null ? {} : { quiet_frames_waited: stats.framesWaited, longest_gap_frames: stats.longestGapFrames }),
     };
     if (settled === held.base) {
-      log.debug("a pinch ended where it began; nothing is set", { operation: "feed.pinch-zoom.unchanged", context });
+      log.debug("a pinch ended where it began; nothing is set", { operation: `${surface}.pinch-zoom.unchanged`, context });
       return;
     }
-    log.info("a pinch zoomed the feed text", { operation: PINCH_ZOOM_SET, context });
+    log.info("a pinch zoomed the {surface} text", { operation: pinchZoomSet(surface), context }, { surface });
     void set(settled).then((took) => {
       if (took) return;
-      log.info("the pinch's scale was not set; the feed draws the daemon's scale again", {
-        operation: "feed.pinch-zoom.reverted",
+      log.info("the pinch's scale was not set; the {surface} draws the daemon's scale again", {
+        operation: `${surface}.pinch-zoom.reverted`,
         context,
-      });
+      }, { surface });
       held.revert();
     });
   };
@@ -183,37 +183,16 @@ export function installPinchZoom(env: PinchZoomEnv): () => void {
     box.removeEventListener("gestureend", onGestureEnd);
     box.removeEventListener("wheel", onWheel);
     quiet.cancel();
-    // A feed going away mid-pinch sets nothing: the page draws the daemon's
-    // scale again, as it would after a set that failed.
+    // A surface going away mid-pinch sets nothing: the page draws the
+    // daemon's scale again, as it would after a set that failed.
     const held = hold;
     if (held === null) return;
     hold = null;
     input = null;
     held.revert();
-    log.info("the feed went away mid-pinch; its scale is not set", {
-      operation: "feed.pinch-zoom.abandoned",
+    log.info("the {surface} went away mid-pinch; its scale is not set", {
+      operation: `${surface}.pinch-zoom.abandoned`,
       context: { from: held.base, events },
-    });
+    }, { surface });
   };
-}
-
-/** Set the feed text zoom to SCALE; answers whether the daemon took it (`reportedUnary` files a failure). */
-export async function setFeedTextScale(ctx: AppContext, scale: number): Promise<boolean> {
-  const response = await reportedUnary(
-    ctx,
-    "zoom the feed text",
-    "SetFeedTextScale",
-    (client) => client.setFeedTextScale(create(SetFeedTextScaleRequestSchema, { scale })),
-    SetFeedTextScaleResponseSchema,
-  );
-  return response !== undefined;
-}
-
-/** Catch the pinch over the page's feed BOX, drawing the page's own scale and setting it through CTX. */
-export function installFeedPinchZoom(ctx: AppContext, box: HTMLElement): () => void {
-  return installPinchZoom({
-    box,
-    scale: pageFeedTextScale(box.ownerDocument),
-    set: (scale) => setFeedTextScale(ctx, scale),
-  });
 }

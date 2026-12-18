@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { webappRoot } from "./files-under.js";
 
 describe("oncePerFrame's call sites", () => {
-  it.each(["src/feed/feed-text-scale.ts", "src/bubble/body.ts", "src/sidebar/sidebar.ts"])(
+  it.each(["src/text-scale.ts", "src/bubble/body.ts", "src/sidebar/sidebar.ts"])(
     "%s coalesces its frames through oncePerFrame",
     (path) => {
       // Arrange

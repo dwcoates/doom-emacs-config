@@ -1,30 +1,19 @@
 // @vitest-environment jsdom
 /**
- * pinch-zoom — the trackpad pinch zooms the feed text, drawn live and set once
- * it ends, whether it arrives as WebKit's GestureEvents or as ctrl+wheel.
+ * pinch-zoom — the trackpad pinch zooms a surface's text, drawn live and set
+ * once it ends, whether it arrives as WebKit's GestureEvents or as
+ * ctrl+wheel. Driven over the feed's surface.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { create } from "@bufbuild/protobuf";
-import { Code, ConnectError } from "@connectrpc/connect";
-import { SetFeedTextScaleResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_set_feed_text_scale_pb";
-import { WorkspaceRefSchema } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
-import type { FailureKind } from "../../../proto/gen/ts/frontend/v1/failure_pb";
 import {
   FEED_TEXT_LIVE_ATTRIBUTE,
   FEED_TEXT_SCALE_PROPERTY,
   createFeedTextScale,
-} from "../../src/feed/feed-text-scale.js";
-import {
-  PINCH_WHEEL_STEP_CAP_PX,
-  PINCH_ZOOM_SET,
-  installPinchZoom,
-  setFeedTextScale,
-} from "../../src/feed/pinch-zoom.js";
-import { WHEEL_QUIET_FRAMES } from "../../src/wheel-quiet.js";
-import { frameQueue } from "../frame-queue.js";
-import { captureLogRecords, forwardedRecord } from "../log-capture.js";
-import { recordingFailures } from "../failure-sink.js";
-import { scriptedAppContext } from "../rpc/app-context.js";
+} from "../src/feed/feed-text-scale.js";
+import { PINCH_WHEEL_STEP_CAP_PX, installPinchZoom, pinchZoomSet } from "../src/pinch-zoom.js";
+import { WHEEL_QUIET_FRAMES } from "../src/wheel-quiet.js";
+import { frameQueue } from "./frame-queue.js";
+import { captureLogRecords, forwardedRecord } from "./log-capture.js";
 
 /** The frames the page's live scale is written at, apart from the wheel's quiet count. */
 let paint = frameQueue();
@@ -51,7 +40,7 @@ function arrange(took = true) {
   scale.setRange({ min: 0.5, max: 3 });
   const frames = frameQueue();
   const set = vi.fn(async (_scale: number) => took);
-  const uninstall = installPinchZoom({ box, scale, set, frame: frames.frame });
+  const uninstall = installPinchZoom({ surface: "feed", box, scale, set, frame: frames.frame });
   /** Dispatch a GestureEvent of TYPE carrying SCALE; answers it. */
   const gesture = (type: string, spread = 1): Event => {
     const e = new Event(type, { bubbles: true, cancelable: true });
@@ -168,7 +157,7 @@ describe("installPinchZoom: WebKit's GestureEvents", () => {
     // Act
     gesture("gestureend", 2);
     // Assert
-    const record = await forwardedRecord(capture, PINCH_ZOOM_SET);
+    const record = await forwardedRecord(capture, pinchZoomSet("feed"));
     expect([record.level.case, record.context?.input, record.context?.from, record.context?.to]).toEqual(["info", "gesture", 1, 2]);
   });
 
@@ -270,6 +259,37 @@ describe("installPinchZoom: ctrl+wheel", () => {
   });
 });
 
+describe("installPinchZoom: the surface it zooms", () => {
+  it("records a set pinch under the surface's own operation", async () => {
+    // Arrange
+    const capture = captureLogRecords("debug");
+    const box = document.createElement("div");
+    document.body.append(box);
+    const paint = frameQueue();
+    const scale = createFeedTextScale({
+      doc: document,
+      presence: { embedded: false, shown: () => true, onChange: () => () => undefined },
+      now: () => 0,
+      frame: paint.frame,
+    });
+    scale.apply(1);
+    scale.setRange({ min: 0.5, max: 3 });
+    installPinchZoom({ surface: "sidebar", box, scale, set: async () => true, frame: frameQueue().frame });
+    const fire = (type: string, spread: number): void => {
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(e, "scale", { value: spread });
+      box.dispatchEvent(e);
+    };
+    fire("gesturestart", 1);
+    fire("gesturechange", 1.2);
+    // Act
+    fire("gestureend", 1.2);
+    // Assert
+    const record = await forwardedRecord(capture, pinchZoomSet("sidebar"));
+    expect([record.level.case, record.context?.to]).toEqual(["info", 1.2]);
+  });
+});
+
 describe("installPinchZoom: what a pinch cannot do", () => {
   it("draws nothing while the page has no range yet", () => {
     // Arrange
@@ -284,7 +304,7 @@ describe("installPinchZoom: what a pinch cannot do", () => {
     });
     scale.apply(1);
     const set = vi.fn(async () => true);
-    installPinchZoom({ box, scale, set, frame: frameQueue().frame });
+    installPinchZoom({ surface: "feed", box, scale, set, frame: frameQueue().frame });
     const start = new Event("gesturestart", { cancelable: true });
     const change = new Event("gesturechange", { cancelable: true });
     Object.defineProperty(change, "scale", { value: 2 });
@@ -341,37 +361,5 @@ describe("installPinchZoom: what a pinch cannot do", () => {
     const e = wheel(-5);
     // Assert
     expect([e.defaultPrevented, drawn()]).toEqual([false, "1"]);
-  });
-});
-
-describe("setFeedTextScale", () => {
-  /** A page whose daemon answers SetFeedTextScale through ANSWER. */
-  function page(answer: () => unknown): { ctx: ReturnType<typeof scriptedAppContext>; reported: FailureKind[] } {
-    const sink = recordingFailures();
-    const ctx = scriptedAppContext(
-      { setFeedTextScale: () => answer() as never },
-      { workspace: create(WorkspaceRefSchema, { id: "ws-1", dir: "/w" }), failures: sink },
-    );
-    return { ctx, reported: sink.reports };
-  }
-
-  it("answers that the daemon took the scale", async () => {
-    // Arrange
-    const { ctx, reported } = page(() => create(SetFeedTextScaleResponseSchema, { scale: 1.5 }));
-    // Act
-    const took = await setFeedTextScale(ctx, 1.5);
-    // Assert
-    expect([took, reported]).toEqual([true, []]);
-  });
-
-  it("answers no and files the chip when the daemon cannot be reached", async () => {
-    // Arrange
-    const { ctx, reported } = page(() => {
-      throw new ConnectError("connection refused", Code.Unavailable);
-    });
-    // Act
-    const took = await setFeedTextScale(ctx, 1.5);
-    // Assert
-    expect([took, reported.length]).toEqual([false, 1]);
   });
 });
