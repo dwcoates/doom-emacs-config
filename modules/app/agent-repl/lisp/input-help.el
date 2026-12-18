@@ -153,12 +153,12 @@
      :group "Workspaces"
      :title "Creating workspaces"
      :bindings ((agent-repl-create-workspace "New workspace in doom, from a prompt.")
-                (agent-repl-create-workspace-explanation-engine "New workspace in explanation-engine, from a prompt.")
+                (agent-repl-create-workspace-mousecat "New workspace in mousecat, from a prompt.")
                 (agent-repl-create-workspace-in-repository "New workspace in a picked repository, from a prompt and a model.")
                 (agent-repl-create-oneshot "New one-shot workspace, from a commission.")
                 (agent-repl-create-oneshot-with-model "New one-shot workspace, from a commission and a model.")
                 (agent-repl-create-oneshot-for-current-workspace "New one-shot that fixes something wrong with this workspace.")
-                (agent-repl-create-explanation-engine-oneshot "New one-shot in the explanation-engine repository.")
+                (agent-repl-create-mousecat-oneshot "New one-shot in the mousecat repository.")
                 (agent-repl-create-explanation-engine-oneshot-with-model "New one-shot in the explanation-engine repository, with a model.")
                 (agent-repl-fork-workspace "Fork this conversation into a child workspace that merges back here.")
                 (agent-repl-fork-workspace-static "Fork into a named child workspace, with no prompt.")

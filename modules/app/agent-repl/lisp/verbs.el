@@ -2455,7 +2455,7 @@ is READ from the roster's repository space the current workspace's row
 sits in, and
 never picked.  The exceptions are the creations bound to FIXED
 repositories: `SPC TAB n\=' and `SPC TAB o\=' always land in doom\='s own
-repository, `SPC TAB N\=' and `SPC TAB O\=' in explanation-engine\='s, and
+repository, `SPC TAB N\=' and `SPC TAB O\=' in mousecat\='s, and
 `SPC TAB C-n\=' picks one by hand; `SPC TAB M-o\=' derives.
 
 COMMAND names the mode in the refusal, which is raised when the current
@@ -3010,7 +3010,7 @@ The repository is ALWAYS doom\='s own
 \(`agent-repl-verbs--agent-repl-repository\='), whichever workspace
 \(or none) this runs from, off its main branch; the daemon mints the
 name.  The only question is the prompt, which defaults to
-the composer\='s text.  `SPC TAB N\=' is the explanation-engine counterpart
+the composer\='s text.  `SPC TAB N\=' is the mousecat counterpart
 and `SPC TAB C-n\=' picks the repository and the model.
 
 It never makes a child: the child fork (`agent-repl-fork-workspace\=') is
@@ -3021,15 +3021,14 @@ THE NEW WORKSPACE IS NOT SELECTED: its tab arrives and the user stays put."
   (agent-repl-verbs--create-standard
    'agent-repl-create-workspace #'agent-repl-verbs--agent-repl-repository nil))
 
-(defun agent-repl-create-workspace-explanation-engine ()
-  "Create a workspace in explanation-engine from a prompt (`SPC TAB N\=').
+(defun agent-repl-create-workspace-mousecat ()
+  "Create a workspace in mousecat from a prompt (`SPC TAB N\=').
 Exactly `agent-repl-create-workspace\=', except the repository is always
-the explanation-engine checkout
-\(`agent-repl-verbs--explanation-engine-repository\=')."
+the mousecat checkout (`agent-repl-verbs--mousecat-repository\=')."
   (interactive)
   (agent-repl-verbs--create-standard
-   'agent-repl-create-workspace-explanation-engine
-   #'agent-repl-verbs--explanation-engine-repository nil))
+   'agent-repl-create-workspace-mousecat
+   #'agent-repl-verbs--mousecat-repository nil))
 
 (defun agent-repl-create-workspace-in-repository ()
   "Create a workspace in a picked repository with a prompt and model.
@@ -3268,7 +3267,7 @@ question opens with \"Model\", whatever the catalog holds."
 A one-shot asks for its commission and nothing else: the repository is
 ALWAYS agent-repl\='s own (`agent-repl-verbs--agent-repl-repository\='),
 whichever workspace (or none) this runs from, off its main branch, and the
-daemon mints the name.  `SPC TAB O\=' is the explanation-engine
+daemon mints the name.  `SPC TAB O\=' is the mousecat
 counterpart.  The commission prompt starts EMPTY.
 
 There is no finish to choose.  The repository states, in one plain-English
@@ -3313,13 +3312,13 @@ A prefix argument PICK-MODEL asks for the model."
   "Return the current workspace\='s repository, the one `SPC TAB M-o\=' is cut in."
   (agent-repl-verbs--dynamic-repository "a one-shot"))
 
-;; THE EXPLANATION-ENGINE ONE-SHOT (`SPC TAB O') is the one-shot whose
-;; repository is explanation-engine's: it is commissioned from any
-;; workspace, doom's included, and always lands in the explanation-engine
-;; checkout.  What it does on completion is still that repository's own policy
-;; (`docs/ONE-SHOT-POLICY.md'): its `.agent-repl/prompts/' at the main
-;; checkout states the completion directive and the after-merge
-;; `/create-or-update-pr --add-to-merge-queue'.  Emacs chooses no finish.
+;; THE MOUSECAT ONE-SHOT (`SPC TAB O') is the one-shot whose repository is
+;; mousecat's: it is commissioned from any workspace, doom's included, and
+;; always lands in the mousecat checkout.  What it does on completion is
+;; that repository's own policy.  Emacs chooses no finish.
+
+(defconst agent-repl-verbs--mousecat-directory "~/workspace/MouseCat"
+  "The mousecat checkout\='s main directory.")
 
 (defconst agent-repl-verbs--explanation-engine-basename "explanation-engine"
   "The explanation-engine checkout\='s directory name under `MULTI_REPO_ROOT\='.
@@ -3373,14 +3372,14 @@ that is missing configuration is told to the current workspace too."
                       "elisp.verbs.explanation-engine-repository-unresolved cause=chesscom-features-off")
     (agent-repl-verbs--report-unconfigured
      :chesscom-features "chesscom_features"
-     "creating a workspace or a one-shot in the explanation-engine checkout (SPC TAB N, SPC TAB O)")
+     "creating a workspace or a one-shot in the explanation-engine checkout (SPC TAB C-S-o)")
     (user-error "agent-repl: the Chess.com features are off, so there is no explanation-engine checkout to work in; set AGENT_REPL_CHESSCOM=on (see the Setup section of docs/USER-GUIDE.md)"))
   (let ((root agent-repl-daemon-multi-repo-root))
     (unless root
       (agent-repl--error agent-repl-verbs--create-log-scope
                          "elisp.verbs.explanation-engine-repository-unresolved cause=multi-repo-root-unset")
       (agent-repl-verbs--report-multi-repo-root-unset
-       "creating a workspace or a one-shot in the explanation-engine checkout (SPC TAB N, SPC TAB O)")
+       "creating a workspace or a one-shot in the explanation-engine checkout (SPC TAB C-S-o)")
       (user-error "agent-repl: MULTI_REPO_ROOT is unset, so the explanation-engine checkout has no known directory; see the Setup section of docs/USER-GUIDE.md"))
     (let ((main (agent-repl--path-canonical
                  (expand-file-name agent-repl-verbs--explanation-engine-basename root))))
@@ -3392,14 +3391,42 @@ that is missing configuration is told to the current workspace too."
             (user-error "agent-repl: the explanation-engine repository %s is not on the roster; register it with SPC TAB p"
                         main))))))
 
+(defun agent-repl-verbs--mousecat-repository ()
+  "Return the `RepositoryRef\=' of the mousecat checkout.
+The checkout is `agent-repl-verbs--mousecat-directory\=', matched against
+the roster\='s repository spaces by canonical directory.
+
+Refuses when the checkout is not on the roster -- registering it
+\(`SPC TAB p\=') is the user\='s act."
+  (let ((main (agent-repl--path-canonical
+               (expand-file-name agent-repl-verbs--mousecat-directory))))
+    (or (agent-repl-verbs--roster-repository-at main)
+        (progn
+          (agent-repl--warn agent-repl-verbs--create-log-scope
+                            "elisp.verbs.mousecat-repository-unregistered main={main}"
+                            :main main)
+          (user-error "agent-repl: the mousecat repository %s is not on the roster; register it with SPC TAB p"
+                      main)))))
+
+(defun agent-repl-create-mousecat-oneshot (&optional pick-model)
+  "Create a ONE-SHOT in the mousecat repository (`SPC TAB O\=').
+Exactly `agent-repl-create-oneshot\=', except the repository is always
+the mousecat checkout (`agent-repl-verbs--mousecat-repository\='),
+whichever workspace (or none) this runs from.  The repository\='s own
+policy finishes it.
+
+A prefix argument PICK-MODEL asks for the model."
+  (interactive "P")
+  (agent-repl-verbs--create-oneshot
+   'agent-repl-create-mousecat-oneshot pick-model nil
+   #'agent-repl-verbs--mousecat-repository))
+
 (defun agent-repl-create-explanation-engine-oneshot (&optional pick-model)
-  "Create a ONE-SHOT in the explanation-engine repository (`SPC TAB O\=').
+  "Create a ONE-SHOT in the explanation-engine repository.
 Exactly `agent-repl-create-oneshot\=', except the repository is always
 the explanation-engine checkout
 \(`agent-repl-verbs--explanation-engine-repository\='), whichever workspace
-\(or none) this runs from.  The repository\='s own policy finishes it:
-a one-shot merge, then `/create-or-update-pr --add-to-merge-queue\=' once
-the merge lands.
+\(or none) this runs from.  The repository\='s own policy finishes it.
 
 A prefix argument PICK-MODEL asks for the model."
   (interactive "P")
