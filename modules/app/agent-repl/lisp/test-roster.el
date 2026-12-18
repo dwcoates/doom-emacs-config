@@ -1661,6 +1661,71 @@ that follows must not care which of the two got there first."
       ;; Assert
       (should (equal (plist-get (agent-repl-host-ref "name") :dir) "/w/new")))))
 
+(ert-deftest agent-repl-test-roster-a-moved-row-re-points-its-page-at-the-new-ref ()
+  "A moved row's page follows it, once the host ref names the new directory."
+  ;; Arrange
+  (agent-repl-test-roster--with-editor
+    (let ((agent-repl-host--by-name (make-hash-table :test 'equal))
+          (followed nil))
+      (agent-repl-roster-apply
+       (agent-repl-test-roster--roster
+        :spaces (list (agent-repl-test-roster--space
+                         "repo" (list (agent-repl-test-roster--row "a" "name" :ready :dir "/w/old"))))))
+      (agent-repl-host--put "name" :ref (list :id "a" :dir "/w/old"))
+      ;; Act
+      (cl-letf (((symbol-function 'agent-repl--path-canonical) #'directory-file-name)
+                ((symbol-function 'agent-repl-frontend-follow-dir-move)
+                 (lambda (ws) (push (list ws (plist-get (agent-repl-host-ref ws) :dir)) followed))))
+        (agent-repl-roster-apply
+         (agent-repl-test-roster--roster
+          :spaces (list (agent-repl-test-roster--space
+                           "repo" (list (agent-repl-test-roster--row "a" "name" :ready :dir "/w/new")))))))
+      ;; Assert
+      (should (equal followed '(("name" "/w/new")))))))
+
+(ert-deftest agent-repl-test-roster-a-renamed-and-moved-row-re-points-its-page-under-the-new-name ()
+  "A renamed and moved row's page follows it under the name it settled on."
+  ;; Arrange
+  (agent-repl-test-roster--with-editor
+    (let ((agent-repl-host--by-name (make-hash-table :test 'equal))
+          (followed nil))
+      (agent-repl-roster-apply
+       (agent-repl-test-roster--roster
+        :spaces (list (agent-repl-test-roster--space
+                         "repo" (list (agent-repl-test-roster--row "a" "old-name" :ready :dir "/w/old-name"))))))
+      (agent-repl-host--put "old-name" :ref (list :id "a" :dir "/w/old-name"))
+      ;; Act
+      (cl-letf (((symbol-function 'agent-repl--path-canonical) #'directory-file-name)
+                ((symbol-function 'agent-repl-frontend-follow-dir-move)
+                 (lambda (ws) (push (list ws (plist-get (agent-repl-host-ref ws) :dir)) followed))))
+        (agent-repl-roster-apply
+         (agent-repl-test-roster--roster
+          :spaces (list (agent-repl-test-roster--space
+                           "repo" (list (agent-repl-test-roster--row "a" "new-name" :ready :dir "/w/new-name")))))))
+      ;; Assert
+      (should (equal followed '(("new-name" "/w/new-name")))))))
+
+(ert-deftest agent-repl-test-roster-an-unmoved-row-re-points-no-page ()
+  "A row whose directory is unchanged leaves its page where it is."
+  ;; Arrange
+  (agent-repl-test-roster--with-editor
+    (let ((agent-repl-host--by-name (make-hash-table :test 'equal))
+          (followed nil))
+      (agent-repl-roster-apply
+       (agent-repl-test-roster--roster
+        :spaces (list (agent-repl-test-roster--space
+                         "repo" (list (agent-repl-test-roster--row "a" "name" :ready :dir "/w/same"))))))
+      ;; Act
+      (cl-letf (((symbol-function 'agent-repl--path-canonical) #'directory-file-name)
+                ((symbol-function 'agent-repl-frontend-follow-dir-move)
+                 (lambda (ws) (push ws followed))))
+        (agent-repl-roster-apply
+         (agent-repl-test-roster--roster
+          :spaces (list (agent-repl-test-roster--space
+                           "repo" (list (agent-repl-test-roster--row "a" "name" :ready :dir "/w/same")))))))
+      ;; Assert
+      (should-not followed))))
+
 (ert-deftest agent-repl-test-roster-a-renamed-and-moved-row-moves-its-host-ref ()
   "A renamed and moved row's new name answers the ref at the new directory."
   ;; Arrange

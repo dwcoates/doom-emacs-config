@@ -105,6 +105,7 @@
 (declare-function agent-repl-host-rename "host" (old new))
 (declare-function agent-repl-host-take-ref "host" (ws ref))
 (declare-function agent-repl--frontend-rename-webview "frontend" (ws))
+(declare-function agent-repl-frontend-follow-dir-move "frontend" (ws))
 (declare-function agent-repl-host--apply-naming "host" (ws))
 (declare-function agent-repl-link-primary "daemon-link" ())
 (defvar agent-repl-host-reselect-pending)
@@ -1564,7 +1565,8 @@ and every other row is still opened and ordered."
   (puthash (plist-get want :id) t wanted-ids)
   (let* ((id (plist-get want :id))
          (name (plist-get want :name))
-         (existing (agent-repl--ws-by-ref-id id)))
+         (existing (agent-repl--ws-by-ref-id id))
+         (moved nil))
     (condition-case err
         (let ((settled
                (progn
@@ -1573,7 +1575,7 @@ and every other row is still opened and ordered."
               ;; rename moved: its tab, and every buffer working in it,
               ;; follow it before anything else reads its directory.
               (when (and existing (plist-get (plist-get want :ref) :dir))
-                (agent-repl--ws-move-dir existing (plist-get (plist-get want :ref) :dir)))
+                (setq moved (agent-repl--ws-move-dir existing (plist-get (plist-get want :ref) :dir))))
               (cond
                 ((null existing)
                  (agent-repl-roster--open-tab want decided))
@@ -1588,6 +1590,10 @@ and every other row is still opened and ordered."
           ;; and is stated on every reconcile (`agent-repl-roster-thread-p').
           (when settled
             (agent-repl--ws-put settled :thread (and (plist-get want :thread) t)))
+          ;; A MOVED ROW'S PAGE FOLLOWS ITS REF, once the arm above took the
+          ;; ref at the new directory: the page echoes the ref its URL names.
+          (when (and moved settled)
+            (agent-repl-frontend-follow-dir-move settled))
           settled)
       (error
        (agent-repl-roster--log-row-failure

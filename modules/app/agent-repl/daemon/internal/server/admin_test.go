@@ -973,6 +973,75 @@ func TestClientLogRecordsTheUnknownWorkspaceRefusalAtInfo(t *testing.T) {
 	}
 }
 
+// TestClientLogFilesARecordWhoseRefEchoesAMovedDirectory pins 2026-12-18's
+// finding: a page that still echoes the directory its renamed workspace moved
+// from has its record filed under the workspace's id, the stale echo recorded
+// at INFO, and no unlanded-arm WARN written.
+func TestClientLogFilesARecordWhoseRefEchoesAMovedDirectory(t *testing.T) {
+	// Arrange.
+	log := &recordingLogger{}
+	surfaces := &fakeSurfaces{global: log, workspace: log}
+	h := newHarness(t, func(deps *Deps) {
+		deps.Log = surfaces
+	})
+	stale := testWorkspaceDir + "-before-the-rename"
+
+	// Act.
+	resp, err := h.Client.ClientLog(context.Background(), connect.NewRequest(&agentreplv1.ClientLogRequest{
+		Source: &agentreplv1.ClientLogRequest_Workspace{Workspace: &workspacev1.WorkspaceRef{Id: string(testWorkspaceID), Dir: stale}},
+		Record: &agentreplv1.ClientLogRecord{
+			Site: "0123456789ab", Template: "a test record",
+			Level:     &agentreplv1.ClientLogRecord_Info{Info: &agentreplv1.ClientLogLevelInfo{}},
+			Operation: "webapp.render",
+			Message:   "a line written before the page was re-pointed",
+		},
+	}))
+
+	// Assert.
+	if err != nil || resp.Msg.GetSuccess() == nil {
+		t.Fatalf("ClientLog = %v, %v; want a success", resp, err)
+	}
+	if len(surfaces.clientRecords) != 1 || surfaces.clientRecords[0].Operation != "webapp.render" {
+		t.Fatalf("client records = %+v, want the forwarded one persisted", surfaces.clientRecords)
+	}
+	if warnings := log.at("WARN"); len(warnings) != 0 {
+		t.Fatalf("warnings = %v, want none", warnings)
+	}
+	var echo *logRecord
+	for i := range log.records() {
+		if log.records()[i].Context["echoed_dir"] == stale {
+			echo = &log.records()[i]
+			break
+		}
+	}
+	if echo == nil || echo.Level != "INFO" || echo.Context["registry_dir"] != testWorkspaceDir {
+		t.Fatalf("records = %v, want the stale echo at INFO naming the registry's directory", log.records())
+	}
+}
+
+// TestClientLogRecordsNoEchoForACurrentRef pins that a ref echoing the
+// registry's own directory files its record with nothing said about it.
+func TestClientLogRecordsNoEchoForACurrentRef(t *testing.T) {
+	// Arrange.
+	log := &recordingLogger{}
+	surfaces := &fakeSurfaces{global: log, workspace: log}
+	h := newHarness(t, func(deps *Deps) {
+		deps.Log = surfaces
+	})
+
+	// Act.
+	if err := clientLogOnce(h); err != nil {
+		t.Fatalf("ClientLog: %v", err)
+	}
+
+	// Assert.
+	for _, record := range log.records() {
+		if _, ok := record.Context["echoed_dir"]; ok {
+			t.Fatalf("records = %v, want no stale-echo record", log.records())
+		}
+	}
+}
+
 // A DIAGNOSTIC RECORD IS FILED BY WHICHEVER DAEMON IT REACHES. During a
 // handover a forwarder keeps dialing the incumbent until the successor
 // publishes its address, and can reach the successor before it has adopted;

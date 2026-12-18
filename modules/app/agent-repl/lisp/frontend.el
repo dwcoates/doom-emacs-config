@@ -1531,6 +1531,28 @@ nothing to reload, and its next open mounts fresh."
       (prog1 (agent-repl-webhost-reload-page ws)
         (agent-repl--info ws "elisp.frontend.reload-webview: reloaded ws={ws}" :ws ws))))))
 
+(defun agent-repl-frontend-follow-dir-move (ws)
+  "Re-point WS's held page at WS's URL now, after WS's directory moved.
+A rename moves an open workspace's worktree (agentrepl.v1.SetWorkspaceName),
+and the roster row that carries the new directory is what moves WS's ref
+\(`agent-repl-host-take-ref').  The page's URL names the directory, and the
+page echoes the ref it booted from on every call, so a page left at its
+boot URL is refused `workspace_ref_mismatch' until something else reloads
+it.  Regression, 2026-12-18 15:34Z: a renamed workspace's page kept the
+old directory for eleven minutes, and the daemon refused all 272 of its
+ClientLog records.
+
+EVERY HELD PAGE IS RE-POINTED, SHOWN OR NOT: a page held without a slot
+still makes calls, so this reads the webhost's hold rather than the slot
+`agent-repl-frontend-reload-webview' reads.  A page not held has nothing
+to re-point, and its next load reads the URL then.  Returns WS's page id
+when it re-pointed one, and nil otherwise."
+  (if (agent-repl-webhost-has-page-p ws)
+      (prog1 (agent-repl-webhost-reload-page ws)
+        (agent-repl--info ws "elisp.frontend.dir-move-followed: re-pointed ws={ws}" :ws ws))
+    (agent-repl--log ws "elisp.frontend.dir-move-followed: skipped ws={ws} reason=page-not-loaded" :ws ws)
+    nil))
+
 (defun agent-repl-frontend-reload-webapp (ws build)
   "React to WS's `reload_webapp', which names BUILD or nil.
 A deploy names the BUILD it brings, and tells every stale workspace in
