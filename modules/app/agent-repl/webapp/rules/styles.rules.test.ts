@@ -3680,7 +3680,7 @@ describe("the response bubble's fill", () => {
     const response = themeRgbOf(css, "--assistant");
 
     // Assert
-    expect(response).toEqual([0x17, 0x15, 0x14]);
+    expect(response).toEqual([0x18, 0x15, 0x12]);
   });
 
   it("is what a response bubble paints", () => {
@@ -3782,11 +3782,14 @@ describe("the held prompt's fill", () => {
     expect(got).toBe(want);
   });
 
-  it.each(THEME_BLOCKS)("is a neutral grey in the %s theme", (_theme, block) => {
+  // The dark theme's held prompt wears --user, which carries the same slight
+  // warmth as the grounds (owner ruling, 2026-12-19), so it may stray as far
+  // as a response bubble does; the light theme's stays a neutral grey.
+  it.each(THEME_BLOCKS)("is a near-neutral grey in the %s theme", (theme, block) => {
     // Arrange / Act
     const [r, g, b] = themeRgbOf(block(), "--held-prompt-bg");
     // Assert
-    expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThanOrEqual(4);
+    expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThanOrEqual(theme === "dark" ? 12 : 4);
   });
 
   it("leaves the held variant at the one bubble width every prompt takes", () => {

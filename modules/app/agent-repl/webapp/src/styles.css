@@ -558,11 +558,11 @@
        Each token takes the lightness of its Claude counterpart, named on it.
        design-dark-palette-tuner.html beside this module tunes the set. */
     /* The shared panel fill, Claude's code block. */
-    --panel-bg: #1c1c1c;
+    --panel-bg: #1f1c18;
     /* The tool card and --assistant: --panel-bg moved 60% of the way to --bg,
-       #1c1c1c toward #14110e, so a card still lifts off the feed (2026-10-28),
+       #1f1c18 toward #14110e, so a card still lifts off the feed (2026-10-28),
        a touch dimmer than the first 40% (2026-10-29). */
-    --tool-card-bg: #171514;
+    --tool-card-bg: #181512;
     /* Claude's sidebar: a step below the prompt bubble's #212121, still
        lighter than the feed (owner requests, 2026-10-28). */
     --sidebar-base: #1d1a16;
@@ -586,7 +586,7 @@
        "just slightly darker"): #086ed6 -> #0764c2. */
     /* The Claude desktop app's prompt bubble (owner request, 2026-10-28), a
        touch brighter (2026-10-29). */
-    --user: #292929;
+    --user: #2c2924;
     /* A held prompt wears the prompt's own fill (owner request, 2026-10-28):
        its glimmer, not its fill, tells it apart. */
     --held-prompt-bg: var(--user);
