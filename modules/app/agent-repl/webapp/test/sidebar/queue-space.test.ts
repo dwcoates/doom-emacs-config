@@ -23,6 +23,7 @@ import {
   type RosterOpenRowSpaceMergeQueue,
   type RosterRowQueue,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
+import { SelectInEditorResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_select_in_editor_pb";
 import { MERGE_GLYPH } from "../../src/merge-glyph.js";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import {
@@ -66,7 +67,7 @@ function header(run: MessageInitShape<typeof RosterOpenRowSpaceMergeQueueSchema>
     key: { repository: { id: "repo-1", dir: "/repos/repo-1" } },
     count: { members: 6 },
     run,
-    ...(lastMergeMs === undefined ? {} : { lastMerge: { mergedAtMs: lastMergeMs } }),
+    ...(lastMergeMs === undefined ? {} : { lastMerge: { mergedAtMs: lastMergeMs, workspace: { id: "w-merged" } } }),
   });
 }
 
@@ -93,6 +94,10 @@ function recording(): { calls: string[]; sc: ReturnType<typeof sidebarContext> }
       discardMerge: (request) => {
         calls.push(`discard ${request.workspace?.id ?? ""}`);
         return create(DiscardMergeResponseSchema, { result: { case: "success", value: {} } });
+      },
+      selectInEditor: (request) => {
+        calls.push(`select ${request.workspace?.id ?? ""}`);
+        return create(SelectInEditorResponseSchema, { result: { case: "success", value: { route: { case: "relayed", value: {} } } } });
       },
       updateMergeQueue: (request) => {
         calls.push(`queue ${request.action.case ?? ""}`);
@@ -336,6 +341,44 @@ describe("the merge queue's header", () => {
     // Assert
     expect(calls).toEqual(["queue pause"]);
   });
+  it("switches to the workspace whose merge landed on a click of the last merge's age", async () => {
+    // Arrange
+    const { calls, sc } = recording();
+    const box = document.createElement("div");
+    const label = document.createElement("span");
+    box.appendChild(label);
+    document.body.appendChild(box);
+    let headerClicks = 0;
+    box.addEventListener("click", () => headerClicks++);
+    decorateQueueHeader(box, label, header({ case: "running", value: {} }, 0n), sc, "h");
+
+    // Act
+    box.querySelector<HTMLElement>(`.${QUEUE_LAST_MERGE_CLASS}`)?.click();
+    await settle();
+
+    // Assert
+    expect([calls, headerClicks]).toEqual([["select w-merged"], 0]);
+  });
+
+  it("refuses a last merge that names no workspace", () => {
+    // Arrange
+    const box = document.createElement("div");
+    const label = document.createElement("span");
+    box.appendChild(label);
+    const u = create(RosterOpenRowSpaceMergeQueueSchema, {
+      key: { repository: { id: "repo-1", dir: "/repos/repo-1" } },
+      count: { members: 6 },
+      run: { case: "running", value: {} },
+      lastMerge: { mergedAtMs: 0n },
+    });
+
+    // Act
+    const draw = () => decorateQueueHeader(box, label, u, sidebarContext(), "h");
+
+    // Assert
+    expect(draw).toThrow();
+  });
+
   it("refuses a header that carries no count", () => {
     // Arrange
     const box = document.createElement("div");

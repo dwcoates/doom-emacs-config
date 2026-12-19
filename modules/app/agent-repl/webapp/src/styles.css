@@ -1158,7 +1158,7 @@ body {
 /* THE LAST MERGE'S AGE wears the header name's own ink, folded, empty, open or
    paused, in a regular weight and a smaller size than the name. */
 #ws-sidebar .sb-subsection-head > .sb-mq-last-merge {
-  margin-left: 0.5em; letter-spacing: normal; font-weight: 400; text-transform: none; font-size: 0.85em; white-space: nowrap;
+  margin-left: 0.5em; letter-spacing: normal; font-weight: 400; text-transform: none; font-size: 0.85em; white-space: nowrap; cursor: pointer;
   color: var(--repo-head-expanded);
 }
 #ws-sidebar .sb-subsection.folded > .sb-subsection-head > .sb-mq-last-merge,

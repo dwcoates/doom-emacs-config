@@ -42,7 +42,7 @@ import type { FeedId } from "../../../../proto/gen/ts/frontend/v1/feed_pb";
 import { armName } from "../renderers.js";
 import type { AppContext } from "../../rpc/context.js";
 import { childrenMatching } from "../../dom.js";
-import { noteSelectRoute } from "../../sidebar/row.js";
+import { noteSelectRoute } from "../../sidebar/select-workspace.js";
 import { buildSelectInEditorRequest, openWorkspaceRefusal } from "../../sidebar/verbs.js";
 
 const log = createLogger("webapp.feed.merge.jump");

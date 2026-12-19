@@ -50,8 +50,8 @@ import {
   rowInkToneOf,
   CURRENT_ATTRIBUTE,
   selectOrFold,
-  selectWorkspace,
 } from "./row.js";
+import { selectWorkspace } from "./select-workspace.js";
 import { SPACE_LEAD_ATTRIBUTE } from "./row-slots.js";
 import {
   drawCreateSubsectionControl,

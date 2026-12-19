@@ -89,6 +89,8 @@ type queueHeader struct {
 	escalated bool
 	// lastMerge is when the repository's last merge landed, nil while none did.
 	lastMerge *time.Time
+	// lastMergeWorkspace is the workspace whose merge that was.
+	lastMergeWorkspace ids.WorkspaceID
 }
 
 // queueSpace is every merge queue's space as one render draws it.
@@ -171,7 +173,7 @@ func (q queueSpace) stagesOf(ws wsm.Workspace) []*frontendv1.RosterRowDetailMerg
 // header states REPO's merge queue header (frontend.v1.RosterOpenRowSpaceMergeQueue)
 // for the queue's space NODE, folded or not: its run, its count, its
 // escalation and when the repository's last merge landed.
-func (q queueSpace) header(repo wsm.Repository, node openNode) *frontendv1.RosterOpenRowSpaceMergeQueue {
+func (q queueSpace) header(r *resolver, repo wsm.Repository, node openNode) *frontendv1.RosterOpenRowSpaceMergeQueue {
 	h := q.headers[repo.ID]
 	out := &frontendv1.RosterOpenRowSpaceMergeQueue{Key: repoKey(repo),
 		Count: &frontendv1.RosterOpenRowSpaceMergeQueueCount{Members: spaceMembers(node)}}
@@ -184,7 +186,7 @@ func (q queueSpace) header(repo wsm.Repository, node openNode) *frontendv1.Roste
 		out.Escalation = &frontendv1.RosterOpenRowSpaceMergeQueueEscalation{Release: &frontendv1.RosterOpenRowSpaceMergeQueueRelease{}}
 	}
 	if h.lastMerge != nil {
-		out.LastMerge = &frontendv1.RosterOpenRowSpaceMergeQueueLastMerge{MergedAtMs: h.lastMerge.UnixMilli()}
+		out.LastMerge = &frontendv1.RosterOpenRowSpaceMergeQueueLastMerge{MergedAtMs: h.lastMerge.UnixMilli(), Workspace: wsRef(r, h.lastMergeWorkspace)}
 	}
 	return out
 }
@@ -195,12 +197,14 @@ func (q queueSpace) header(repo wsm.Repository, node openNode) *frontendv1.Roste
 func (r *resolver) queueSpace(log dlog.Logger) queueSpace {
 	out := queueSpace{standings: map[ids.WorkspaceID]queueStanding{}, headers: map[ids.RepoID]queueHeader{}, leads: map[ids.RepoID]ids.WorkspaceID{}}
 	lastMerge := map[ids.RepoID]time.Time{}
+	lastMergeWorkspace := map[ids.RepoID]ids.WorkspaceID{}
 	for _, ws := range r.state.reg.Workspaces {
 		if ws.LeadsMergeQueue() {
 			out.leads[ws.Repo] = ws.ID
 		}
 		if ws.MergedAt != nil && ws.MergedAt.After(lastMerge[ws.Repo]) {
 			lastMerge[ws.Repo] = *ws.MergedAt
+			lastMergeWorkspace[ws.Repo] = ws.ID
 		}
 	}
 	for repo, q := range r.repoQueues(log) {
@@ -209,6 +213,7 @@ func (r *resolver) queueSpace(log dlog.Logger) queueSpace {
 		if at, ok := lastMerge[repo]; ok {
 			h := out.headers[repo]
 			h.lastMerge = &at
+			h.lastMergeWorkspace = lastMergeWorkspace[repo]
 			out.headers[repo] = h
 		}
 		head := queueHead(q)

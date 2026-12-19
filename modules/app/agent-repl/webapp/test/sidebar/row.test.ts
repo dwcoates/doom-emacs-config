@@ -46,7 +46,6 @@ import {
   paintRowDetail,
   toggleRowMenu,
   drawRosterFamily,
-  noteSelectRoute,
   DIVIDER_MAIN_WORKSPACE_ATTRIBUTE,
   REPOSITORY_BLOCK_ATTRIBUTE,
   REPOSITORY_BLOCK_CLASS,
@@ -63,6 +62,7 @@ import {
   selectOrFold,
   swallowMarkClick,
 } from "../../src/sidebar/row.js";
+import { noteSelectRoute } from "../../src/sidebar/select-workspace.js";
 import { REVEAL_MARGIN_PX } from "../../src/topbar/clamp.js";
 import { drawStatusMark } from "../../src/status-mark.js";
 import { contextFigureColor } from "../../src/topbar/context-chip.js";

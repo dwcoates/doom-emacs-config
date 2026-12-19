@@ -41,6 +41,7 @@ import { requeueMergeRefusal, updateMergeQueueRefusal } from "../rpc/merge-queue
 import { userRequester } from "../rpc/requester.js";
 import { msOf, requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
 import { sendHeld } from "./arrange.js";
+import { selectWorkspace } from "./select-workspace.js";
 import type { SidebarContext } from "./context.js";
 import { drawSpaceCount } from "./space-count.js";
 import { tickPaint } from "./tick-paint.js";
@@ -314,6 +315,14 @@ export function decorateQueueHeader(box: HTMLElement, label: HTMLElement, u: Ros
     const landedMs = msOf(u.lastMerge.mergedAtMs, `${path}.last_merge.merged_at_ms`);
     const age = document.createElement("span");
     age.className = QUEUE_LAST_MERGE_CLASS;
+    // A CLICK SWITCHES TO THE WORKSPACE WHOSE MERGE LANDED, and never reaches
+    // the header's own click (which folds the space).
+    const workspace = requireMessage(u.lastMerge.workspace, `${path}.last_merge.workspace`);
+    age.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      void selectWorkspace(age, sc, workspace);
+    });
     tickPaint(sc, (nowMs) => {
       age.textContent = lastMergeText(landedMs, nowMs);
     });

@@ -37,13 +37,13 @@ describe("the in-flight lockout", () => {
   });
 
   // THE MERGE QUEUE SELECTS THROUGH THE ROW'S SELECT (`selectWorkspace`), so
-  // the rail's one select is spelled once, in row.ts.
-  it("is spelled once in the sidebar, by the row", () => {
+  // the rail's one select is spelled once, in select-workspace.ts.
+  it("is spelled once in the sidebar, by the row's select", () => {
     const dir = join(__dirname, "..", "..", "src", "sidebar");
     const spelled = readdirSync(dir)
       .filter((file) => file.endsWith(".ts"))
       .filter((name) => /rpc: "Select(?:InEditor|Workspace)"/.test(codeOf(readFileSync(join(dir, name), "utf8"))));
-    expect(spelled).toEqual(["row.ts"]);
+    expect(spelled).toEqual(["select-workspace.ts"]);
   });
 });
 
@@ -76,7 +76,7 @@ describe("a page's selection", () => {
     );
     expect(callers.filter((name) => name !== "sidebar/verbs.ts").sort()).toEqual([
       "feed/merge/jump.ts",
-      "sidebar/row.ts",
+      "sidebar/select-workspace.ts",
       "sidebar/threads.ts",
     ]);
   });
