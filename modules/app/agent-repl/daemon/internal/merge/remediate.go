@@ -475,6 +475,9 @@ func (o *orchestrator) waitThenReturn(ctx context.Context, ws ids.WorkspaceID, r
 				withField(fields, "error", err.Error()))
 		default:
 			fields["close"] = closed.String()
+			if why == AsideForTests {
+				o.backToEnqueueModel(context.WithoutCancel(ctx), ws)
+			}
 		}
 	}
 	if err := o.returnRemediated(context.WithoutCancel(ctx), ws, repo); err != nil {

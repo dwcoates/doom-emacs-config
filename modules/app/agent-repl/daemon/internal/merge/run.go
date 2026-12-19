@@ -1155,7 +1155,17 @@ func (o *orchestrator) submitThen(ctx context.Context, ws ids.WorkspaceID, turn 
 // this is the one place a merge turn reaches the prompt queue, so no merge
 // turn meets a standing gate there. A refusal by the gate's name after it
 // was passed breaks that invariant, and is an ERROR that fails the turn.
+//
+// A TEST REPAIR'S TURN IS HANDED TO OPUS, COMPACTED THERE (intoRemediationModel):
+// this is the one place it reaches the prompt queue, so no test repair runs
+// on the queue's Sonnet. Whoever awaits the turn's end switches the session
+// back (backToEnqueueModel).
 func (o *orchestrator) handOff(ctx context.Context, ws ids.WorkspaceID, turn ids.TurnID, text string, origin conversationv1.PromptOrigin) error {
+	if origin == fixOrigin {
+		if err := o.intoRemediationModel(ctx, ws); err != nil {
+			return err
+		}
+	}
 	if err := o.passColdGate(ctx, ws, turn, origin); err != nil {
 		return err
 	}
