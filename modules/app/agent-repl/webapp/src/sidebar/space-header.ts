@@ -47,6 +47,7 @@ import {
   drawRosterOpenRowRepositoryBlock,
   drawRosterRowCurrent,
   paintCurrent,
+  rowInkToneOf,
   CURRENT_ATTRIBUTE,
   selectOrFold,
   selectWorkspace,
@@ -82,6 +83,25 @@ export const SPACE_RING_CLASS = "sb-space-ring";
 
 /** The attribute a header's icon names its space's kind on. */
 export const SPACE_ICON_ATTRIBUTE = "data-space-icon";
+
+/** The attribute a header's label names the status tone class of its lead's name ink on (`styles.css`). */
+export const HEADER_INK_ATTRIBUTE = "data-lead-ink";
+
+/**
+ * Ink LABEL, the name of a space's header, in the status tone its LEAD's row
+ * (at PATH) draws its own name in (owner request, 2026-12-19): working red,
+ * disconnected blue, an unviewed idle row's green, and so on. The tone stands
+ * on the header while the space is folded too, and a lead whose name draws
+ * the resting or viewed ink leaves the header's own ink. Answers whether it
+ * changed the label.
+ */
+function paintLeadInk(label: HTMLElement, lead: RosterOpenRow, path: string): boolean {
+  const tone = rowInkToneOf(requireMessage(lead.row, `${path}.row`), `${path}.row`);
+  if (label.getAttribute(HEADER_INK_ATTRIBUTE) === (tone ?? null)) return false;
+  if (tone === undefined) label.removeAttribute(HEADER_INK_ATTRIBUTE);
+  else label.setAttribute(HEADER_INK_ATTRIBUTE, tone);
+  return true;
+}
 
 /** One space as drawn: its box, its header (its lead's row), its header's label, and the rows list its members stand in. */
 export interface DrawnSpace {
@@ -191,6 +211,7 @@ function decorateHeader(
   const row = requireMessage(lead.row, `${path}.row`);
   const current = drawRosterRowCurrent(requireMessage(row.current, `${path}.row.current`), `${path}.row.current`);
   paintCurrent(head, drawnHighlight(sc, space.lead, current));
+  paintLeadInk(label, lead, path);
   if (headerTakesTab(lead, path)) head.prepend(drawTabNumberSlot());
   wireHeaderFold(box, head, lead, space, sc, path);
   // A CONTROL IN THE HEADER KEEPS ITS OWN CLICK: the "+" and the × stop
@@ -393,5 +414,6 @@ export function repaintSpaceHeader(element: HTMLElement, lead: RosterOpenRow, sp
     repainted += 1;
   }
   if (paintFoldHidesMark(element, lead.foldHides, `${path}.fold_hides`)) repainted += 1;
+  if (paintLeadInk(label, lead, path)) repainted += 1;
   return repainted;
 }

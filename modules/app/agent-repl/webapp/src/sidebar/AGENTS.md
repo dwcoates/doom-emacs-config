@@ -57,6 +57,11 @@ The settled rulings and their reasons are in
   selection (a space's header while its lead is the selection, or a parent
   workspace's row) asks for the other fold. A row leading nothing selects.
   The status mark is no control.
+- A SPACE'S HEADER NAME WEARS ITS LEAD'S STATUS INK (owner request,
+  2026-12-19; `space-header.ts` `paintLeadInk`): the tone class the lead
+  row's own name draws in (`row.ts` `rowInkToneOf`, from `name-tint.ts`), folded
+  or open, with no separate indicator. A lead whose name is resting or viewed
+  leaves the header's own ink.
 - A SHIFT-CLICK NARROWS THE NUMBER KEYS (B21, stage 8;
   `docs/protobuf-design/2026-12-05-narrowed-keys.md`): `selectOrFold` takes the
   modifier as an input, and a shift-click on a row or a header always selects,

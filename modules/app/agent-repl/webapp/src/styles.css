@@ -10657,3 +10657,16 @@ bubble-body.bubble-body { display: block; }
 #ws-sidebar.sidebar-popups .sb-menu {
   pointer-events: auto;
 }
+
+/* A SPACE'S HEADER NAME WEARS ITS LEAD'S STATUS INK (owner request,
+   2026-12-19): the tone class of the color the lead row's own name is drawn
+   in (src/sidebar/space-header.ts `paintLeadInk`), whether the space is
+   folded or open. A lead whose name is resting or viewed sets none, and the
+   header keeps its own ink. Last in the sheet so it outranks the folded and
+   empty greys of the same specificity. */
+#ws-sidebar :is(.repo, .sb-subsection) :is(.repo-head, .sb-subsection-head) > :is(.sb-label, .sb-subsection-label)[data-lead-ink="tone-blue"] { color: var(--init); }
+#ws-sidebar :is(.repo, .sb-subsection) :is(.repo-head, .sb-subsection-head) > :is(.sb-label, .sb-subsection-label)[data-lead-ink="tone-purple"] { color: var(--blocked); }
+#ws-sidebar :is(.repo, .sb-subsection) :is(.repo-head, .sb-subsection-head) > :is(.sb-label, .sb-subsection-label)[data-lead-ink="tone-red"] { color: var(--err); }
+#ws-sidebar :is(.repo, .sb-subsection) :is(.repo-head, .sb-subsection-head) > :is(.sb-label, .sb-subsection-label)[data-lead-ink="tone-turquoise"] { color: var(--turquoise); }
+#ws-sidebar :is(.repo, .sb-subsection) :is(.repo-head, .sb-subsection-head) > :is(.sb-label, .sb-subsection-label)[data-lead-ink="tone-yellow"] { color: var(--async); }
+#ws-sidebar :is(.repo, .sb-subsection) :is(.repo-head, .sb-subsection-head) > :is(.sb-label, .sb-subsection-label)[data-lead-ink="tone-green"] { color: var(--ok); }

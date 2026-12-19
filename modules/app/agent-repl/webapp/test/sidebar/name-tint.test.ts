@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { NAME_STEADY_CLASS, NAME_VIEWED_CLASS, applyNameTint, nameTint, type NameFacts, type NameTint } from "../../src/sidebar/name-tint.js";
+import { NAME_STEADY_CLASS, NAME_VIEWED_CLASS, applyNameTint, nameTint, tintToneClass, type NameFacts, type NameTint } from "../../src/sidebar/name-tint.js";
 
 /** An idle, unviewed, done row with no sync merge and no background. */
 const IDLE: NameFacts = {
@@ -71,5 +71,16 @@ describe("applyNameTint", () => {
 
     // Assert
     expect([[...label.classList], label.getAttribute("style")]).toEqual([want, null]);
+  });
+});
+
+describe("tintToneClass", () => {
+  it.each([
+    ["a steady tint holds the row's tone", { kind: "steady" } as NameTint, "tone-green"],
+    ["a toned tint names its own tone", { kind: "toned", tone: "tone-red" } as NameTint, "tone-red"],
+    ["a viewed tint has no tone", { kind: "viewed" } as NameTint, undefined],
+    ["a resting tint has no tone", { kind: "rest" } as NameTint, undefined],
+  ])("%s", (_name, tint, want) => {
+    expect(tintToneClass(tint, "tone-green")).toBe(want);
   });
 });
