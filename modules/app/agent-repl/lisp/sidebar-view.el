@@ -93,6 +93,7 @@ workspace's own.")
 
 (defvar agent-repl-fullscreen-mode)
 (declare-function agent-repl-window-sizes-get "window-sizes")
+(declare-function agent-repl-window-sizes-note "window-sizes" (kind win))
 ;; Defined in status.el, which reads it as it loads; this module, loaded
 ;; later, flips it (`agent-repl-toggle-fullscreen-mode').
 
@@ -363,16 +364,31 @@ else `agent-repl-sidebar-view-width-fraction'."
                      agent-repl-sidebar-view-width-fraction)
                  (frame-width frame)))))
 
+(defun agent-repl--sidebar-view-apply-width (win)
+  "Make WIN the width the user gave the sidebar, one for every workspace.
+A workspace's saved window configuration restores the width it was saved at,
+so each show puts the shared one back, as the composer's height is.  The
+resize is told to the size observer, which must not take it for the user's."
+  (let ((delta (- (agent-repl--sidebar-view-width (window-frame win))
+                  (window-total-width win))))
+    (unless (zerop delta)
+      (window-resize win delta t t)
+      (window-preserve-size win t t)
+      (agent-repl-window-sizes-note 'sidebar win)
+      (agent-repl--info agent-repl--sidebar-view-central "elisp.sidebar-view.width-applied window={window} delta={delta} width={width}" :window (prin1-to-string win) :delta delta :width (window-total-width win)))))
+
 (defun agent-repl-sidebar-view-show ()
   "Show the sidebar in its window at the frame's left edge.
 A left side window: the frame's whole height, one for every workspace,
 whose mode line is the composer's border run on under it
-\(`agent-repl--sidebar-view-draw-bottom-border').  Nothing is changed
-when it already stands.  Returns the window, or nil in fullscreen mode
+\(`agent-repl--sidebar-view-draw-bottom-border').  A standing one is
+only put back to the shared width.  Returns the window, or nil in fullscreen mode
 \(`agent-repl-fullscreen-mode'), which keeps it off the frame."
   (unless agent-repl-fullscreen-mode
     (agent-repl-sidebar-view-ensure)
-    (or (agent-repl-sidebar-view-window)
+    (or (when-let ((standing (agent-repl-sidebar-view-window)))
+          (agent-repl--sidebar-view-apply-width standing)
+          standing)
         (let* ((buf (agent-repl-sidebar-view-buffer))
                (width (agent-repl--sidebar-view-width (selected-frame)))
                (win (display-buffer-in-side-window
