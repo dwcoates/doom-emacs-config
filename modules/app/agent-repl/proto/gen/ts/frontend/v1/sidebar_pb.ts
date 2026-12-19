@@ -1990,7 +1990,7 @@ export type RosterOpenRowSpaceMergeQueueLastMerge = Message<"frontend.v1.RosterO
 
   /**
    * How many of the repository's merges landed today, on the daemon's local
-   * calendar day, counting the last one: drawn as "N today". At least 1.
+   * calendar day, counting the last one: drawn as "N today". 0 when the last merge landed before today.
    *
    * @generated from field: uint32 merges_today = 3;
    */

@@ -3644,7 +3644,7 @@ type RosterOpenRowSpaceMergeQueueLastMerge struct {
 	// names: a click on it switches to this workspace. Always set.
 	Workspace *v1.WorkspaceRef `protobuf:"bytes,2,opt,name=workspace,proto3" json:"workspace,omitempty"`
 	// How many of the repository's merges landed today, on the daemon's local
-	// calendar day, counting the last one: drawn as "N today". At least 1.
+	// calendar day, counting the last one: drawn as "N today". 0 when the last merge landed before today.
 	MergesToday   uint32 `protobuf:"varint,3,opt,name=merges_today,json=mergesToday,proto3" json:"merges_today,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
