@@ -22,7 +22,8 @@
 import { createControl } from "../control.js";
 import { createLogger } from "../log.js";
 import { boxedOverlay, overlayDismissal } from "../overlay/dismiss.js";
-import { BUBBLE_ROLE_ATTRIBUTE, BUBBLE_SELECTOR } from "./draw.js";
+import { INTERIM_RESPONSE_CLASS } from "../feed/cards/response.js";
+import { BUBBLE_ROLE_ATTRIBUTE, BUBBLE_SELECTOR, BUBBLE_VARIANT_ATTRIBUTE } from "./draw.js";
 
 const log = createLogger("webapp.bubble.overlay");
 
@@ -67,6 +68,11 @@ export function mountBubbleOverlay(doc: Document, feedScroll: HTMLElement): Bubb
     panel.className = BUBBLE_OVERLAY_PANEL_CLASS;
     panel.setAttribute("role", "dialog");
     panel.setAttribute(BUBBLE_ROLE_ATTRIBUTE, role);
+    // The marks the stylesheet reads to set the text as the bubble sets it: the thinking and interim
+    // working prose take the serif and the smaller size, and the panel sits outside `.bubble`.
+    const variant = bubble.getAttribute(BUBBLE_VARIANT_ATTRIBUTE);
+    if (variant !== null) panel.setAttribute(BUBBLE_VARIANT_ATTRIBUTE, variant);
+    if (bubble.classList.contains(INTERIM_RESPONSE_CLASS)) panel.classList.add(INTERIM_RESPONSE_CLASS);
     panel.append(body.cloneNode(true));
     const control = createControl();
     control.className = "expand-close";

@@ -49,6 +49,25 @@ describe("mountBubbleOverlay", () => {
     ]);
   });
 
+  it("carries the thinking variant onto the panel so the stylesheet sets its text as the bubble's", () => {
+    const b = bubble("response");
+    b.setAttribute("data-variant", "thinking");
+    dbl(b);
+    expect(host().querySelector(`.${BUBBLE_OVERLAY_PANEL_CLASS}`)?.getAttribute("data-variant")).toBe("thinking");
+  });
+
+  it("carries the interim-response class onto the panel", () => {
+    const b = bubble("response");
+    b.classList.add("interim-response");
+    dbl(b);
+    expect(host().querySelector(`.${BUBBLE_OVERLAY_PANEL_CLASS}`)?.classList.contains("interim-response")).toBe(true);
+  });
+
+  it("leaves a plain bubble's panel with no variant", () => {
+    dbl(bubble("response"));
+    expect(host().querySelector(`.${BUBBLE_OVERLAY_PANEL_CLASS}`)?.hasAttribute("data-variant")).toBe(false);
+  });
+
   it("marks the page's root with the bubble's role while open", () => {
     dbl(bubble("response"));
     expect(document.documentElement.getAttribute(BUBBLE_OVERLAY_ATTRIBUTE)).toBe("response");
