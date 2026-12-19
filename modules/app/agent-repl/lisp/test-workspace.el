@@ -4222,7 +4222,8 @@ failure is re-signalled rather than swallowed."
 (ert-deftest agent-repl-test-every-relayed-prompt-opens-through-the-helper ()
   "Every daemon-relayed prompt opens through `agent-repl--open-requested-prompt'.
 A handler that hand-rolls its timer and hold would drift from the shared one."
-  (dolist (spec '(("threads.el" . "agent-repl-thread-requested")))
+  (dolist (spec '(("threads.el" . "agent-repl-thread-requested")
+                  ("verbs.el" . "agent-repl-verbs-add-repository-requested")))
     (with-temp-buffer
       ;; Arrange
       (insert-file-contents (expand-file-name (car spec) agent-repl-test--module-dir))

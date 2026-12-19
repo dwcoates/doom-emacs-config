@@ -2093,6 +2093,18 @@ OpenTabs streams."
                   #'agent-repl-wire-decode-watch-daemon-response "{\"newThreadRequested\":{}}")
                  '(:arm :new-thread-requested :value nil))))
 
+(ert-deftest agent-repl-test-wire-host-add-repository-requested-push-decodes ()
+  "The sidebar's \"Add existing\" button reaches Emacs as its own empty push arm."
+  (should (equal (agent-repl-test-wire-host--decode
+                  #'agent-repl-wire-decode-watch-daemon-response "{\"addRepositoryRequested\":{}}")
+                 '(:arm :add-repository-requested :value nil))))
+
+(ert-deftest agent-repl-test-wire-host-add-repository-requested-refuses-a-field ()
+  "The push is deliberately empty: a field on it is a contract breach."
+  (should-error (agent-repl-test-wire-host--decode
+                 #'agent-repl-wire-decode-watch-daemon-response
+                 "{\"addRepositoryRequested\":{\"dir\":\"/x\"}}")))
+
 (ert-deftest agent-repl-test-wire-host-faults-standing-empty-is-none-standing ()
   "An empty standing set decodes to no faults: the last one closed."
   (should (equal (agent-repl-test-wire-host--decode

@@ -83,6 +83,7 @@
 (declare-function agent-repl-host-select-requested "host" (ref &optional narrow-keys))
 (declare-function agent-repl-host-evaluate "host" (conn request))
 (declare-function agent-repl-verbs-project-created "verbs" (ref))
+(declare-function agent-repl-verbs-add-repository-requested "verbs" ())
 (declare-function agent-repl-persistent-wifi-handle "persistent-wifi" (state))
 
 (declare-function agent-repl-connect-read-daemon-addr "connect" ())
@@ -983,6 +984,9 @@ non-nil says the daemon announced the ending first; the hooks read it as
       ;; The sidebar's new-thread button: open the new-thread prompt, OUT of
       ;; this process filter (threads.el).
       (:new-thread-requested (agent-repl-thread-requested))
+      ;; The sidebar's new-project popup's "Add existing" button: open the
+      ;; repository picker, OUT of this process filter (verbs.el).
+      (:add-repository-requested (agent-repl-verbs-add-repository-requested))
       ;; A banner click, a rail click and an agent's evaluation each name
       ;; their workspace, held by this editor or not, so they ride this
       ;; stream rather than the workspace's host stream (host.el).

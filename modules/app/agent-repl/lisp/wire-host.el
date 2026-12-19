@@ -944,6 +944,11 @@ carries no `:narrow-keys'."
       (when (agent-repl-wire--present-p object 'narrowKeys)
         (list :narrow-keys t))))))
 
+(defun agent-repl-wire-decode-daemon-add-repository-requested (value)
+  "Decode VALUE as the empty `DaemonAddRepositoryRequested'.
+The sidebar's \"Add existing\" button was clicked: open the repository picker."
+  (agent-repl-wire--decode-empty "DaemonAddRepositoryRequested" value))
+
 (defun agent-repl-wire-decode-daemon-project-created (value)
   "Decode VALUE as `DaemonProjectCreated', (:workspace REF).
 The sidebar's new-project form made a project; REF is its main worktree's
@@ -2701,6 +2706,8 @@ THE ARM IS THE FRAME; an unset one is a contract breach."
     (reloadWebhost :reload-webhost agent-repl-wire-decode-daemon-reload-webhost)
     (newThreadRequested :new-thread-requested
                         agent-repl-wire-decode-daemon-new-thread-requested)
+    (addRepositoryRequested :add-repository-requested
+                            agent-repl-wire-decode-daemon-add-repository-requested)
     (notificationClicked :notification-clicked
                          agent-repl-wire-decode-daemon-workspace-notification-clicked)
     (selectRequested :select-requested
