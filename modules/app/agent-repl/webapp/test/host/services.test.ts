@@ -344,3 +344,55 @@ describe("a dismiss key pressed in the webhost", () => {
     expect(closed()).toBe(true);
   });
 });
+
+describe("the webhost's topbar", () => {
+  /** A host whose held-back listener the test fires. */
+  function heldBackHost() {
+    const told = { heldBack: null as ((shown: { id: string; dir: string } | null) => void) | null, stopped: false };
+    const host = {
+      onShown: () => () => undefined,
+      onGateSlot: () => () => undefined,
+      onHeldBackShown: (listener: (shown: { id: string; dir: string } | null) => void) => {
+        told.heldBack = listener;
+        return () => {
+          told.stopped = true;
+        };
+      },
+    } as unknown as Host;
+    return { host, told };
+  }
+
+  it("is told each held-back page shown, and disposed with the services", () => {
+    // Arrange
+    const { host, told } = heldBackHost();
+    const seen: Array<string | null> = [];
+    let disposed = false;
+    const createTopbar: WebhostServicesDeps["createTopbar"] = () => ({
+      setShown: (shown) => void seen.push(shown?.id ?? null),
+      dispose: () => {
+        disposed = true;
+      },
+    });
+    start(host, { topbar: document.createElement("header"), login: document.createElement("div"), createTopbar });
+
+    // Act
+    told.heldBack?.({ id: "w1", dir: "/d1" });
+    told.heldBack?.(null);
+    stop?.dispose();
+    stop = null;
+
+    // Assert
+    expect([seen, disposed, told.stopped]).toEqual([["w1", null], true, true]);
+  });
+
+  it("draws no topbar without its elements", () => {
+    // Arrange
+    const { host, told } = heldBackHost();
+
+    // Act
+    start(host, {});
+
+    // Assert
+    expect(told.heldBack).toBeNull();
+  });
+});
