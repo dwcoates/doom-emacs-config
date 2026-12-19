@@ -122,6 +122,7 @@ import "agentrepl/v1/endpoint_report_page_drawn.proto";
 import "agentrepl/v1/endpoint_report_page_unloading.proto";
 import "agentrepl/v1/endpoint_report_page_state.proto";
 import "agentrepl/v1/endpoint_request_command_support.proto";
+import "agentrepl/v1/endpoint_request_add_repository.proto";
 import "agentrepl/v1/endpoint_request_new_thread.proto";
 import "agentrepl/v1/endpoint_restart_workspace.proto";
 import "agentrepl/v1/endpoint_retry_vendor_error.proto";
@@ -391,6 +392,10 @@ service AgentRepl {
   // first commit, and its repository registered with its main worktree open.
   // The sidebar's new-project form asks it. See endpoint_create_project.proto.
   rpc CreateProject(CreateProjectRequest) returns (CreateProjectResponse);
+  // The sidebar's new-project popup's "Add existing" button: ask Emacs to
+  // open its repository picker, whose pick arrives as RegisterRepository. See
+  // endpoint_request_add_repository.proto.
+  rpc RequestAddRepository(RequestAddRepositoryRequest) returns (RequestAddRepositoryResponse);
 
   // Open a registered workspace that is finished, checking its worktree out
   // again from its branch.

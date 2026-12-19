@@ -2149,3 +2149,23 @@ func slackSubscribeOf(origin *agentreplv1.CreateWorkspaceSlackOrigin) wsm.SlackT
 	}
 	return mode
 }
+
+// RequestAddRepository asks every connected Emacs to open its repository
+// picker: the sidebar's new-project popup's "Add existing" button, since the
+// webapp cannot pick a directory on disk. The pick arrives as
+// RegisterRepository.
+func (s *server) RequestAddRepository(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.RequestAddRepositoryRequest],
+) (*connect.Response[agentreplv1.RequestAddRepositoryResponse], error) {
+	const rpc = "RequestAddRepository"
+	resp := &agentreplv1.RequestAddRepositoryResponse{}
+	push := &agentreplv1.WatchDaemonResponse{Push: &agentreplv1.WatchDaemonResponse_AddRepositoryRequested{
+		AddRepositoryRequested: &agentreplv1.DaemonAddRepositoryRequested{},
+	}}
+	if reached, cerr := s.relayEditorPrompt(rpc, resp, push, "repository picker"); !reached {
+		return answer(resp, cerr)
+	}
+	resp.Result = &agentreplv1.RequestAddRepositoryResponse_Success{Success: &agentreplv1.RequestAddRepositorySuccess{}}
+	return connect.NewResponse(resp), nil
+}

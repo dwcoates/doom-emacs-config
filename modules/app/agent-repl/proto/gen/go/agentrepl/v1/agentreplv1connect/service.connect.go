@@ -146,6 +146,9 @@ const (
 	AgentReplForgetRepositoryProcedure = "/agentrepl.v1.AgentRepl/ForgetRepository"
 	// AgentReplCreateProjectProcedure is the fully-qualified name of the AgentRepl's CreateProject RPC.
 	AgentReplCreateProjectProcedure = "/agentrepl.v1.AgentRepl/CreateProject"
+	// AgentReplRequestAddRepositoryProcedure is the fully-qualified name of the AgentRepl's
+	// RequestAddRepository RPC.
+	AgentReplRequestAddRepositoryProcedure = "/agentrepl.v1.AgentRepl/RequestAddRepository"
 	// AgentReplOpenWorkspaceProcedure is the fully-qualified name of the AgentRepl's OpenWorkspace RPC.
 	AgentReplOpenWorkspaceProcedure = "/agentrepl.v1.AgentRepl/OpenWorkspace"
 	// AgentReplListWorkspaceTranscriptsProcedure is the fully-qualified name of the AgentRepl's
@@ -603,6 +606,7 @@ var (
 	agentReplRegisterRepositoryMethodDescriptor                 = agentReplServiceDescriptor.Methods().ByName("RegisterRepository")
 	agentReplForgetRepositoryMethodDescriptor                   = agentReplServiceDescriptor.Methods().ByName("ForgetRepository")
 	agentReplCreateProjectMethodDescriptor                      = agentReplServiceDescriptor.Methods().ByName("CreateProject")
+	agentReplRequestAddRepositoryMethodDescriptor               = agentReplServiceDescriptor.Methods().ByName("RequestAddRepository")
 	agentReplOpenWorkspaceMethodDescriptor                      = agentReplServiceDescriptor.Methods().ByName("OpenWorkspace")
 	agentReplListWorkspaceTranscriptsMethodDescriptor           = agentReplServiceDescriptor.Methods().ByName("ListWorkspaceTranscripts")
 	agentReplBindWorkspaceSessionMethodDescriptor               = agentReplServiceDescriptor.Methods().ByName("BindWorkspaceSession")
@@ -893,6 +897,10 @@ type AgentReplClient interface {
 	// first commit, and its repository registered with its main worktree open.
 	// The sidebar's new-project form asks it. See endpoint_create_project.proto.
 	CreateProject(context.Context, *connect.Request[v1.CreateProjectRequest]) (*connect.Response[v1.CreateProjectResponse], error)
+	// The sidebar's new-project popup's "Add existing" button: ask Emacs to
+	// open its repository picker, whose pick arrives as RegisterRepository. See
+	// endpoint_request_add_repository.proto.
+	RequestAddRepository(context.Context, *connect.Request[v1.RequestAddRepositoryRequest]) (*connect.Response[v1.RequestAddRepositoryResponse], error)
 	// Open a registered workspace that is finished, checking its worktree out
 	// again from its branch.
 	OpenWorkspace(context.Context, *connect.Request[v1.OpenWorkspaceRequest]) (*connect.Response[v1.OpenWorkspaceResponse], error)
@@ -1636,6 +1644,12 @@ func NewAgentReplClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			httpClient,
 			baseURL+AgentReplCreateProjectProcedure,
 			connect.WithSchema(agentReplCreateProjectMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
+		requestAddRepository: connect.NewClient[v1.RequestAddRepositoryRequest, v1.RequestAddRepositoryResponse](
+			httpClient,
+			baseURL+AgentReplRequestAddRepositoryProcedure,
+			connect.WithSchema(agentReplRequestAddRepositoryMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
 		openWorkspace: connect.NewClient[v1.OpenWorkspaceRequest, v1.OpenWorkspaceResponse](
@@ -2603,6 +2617,7 @@ type agentReplClient struct {
 	registerRepository                 *connect.Client[v1.RegisterRepositoryRequest, v1.RegisterRepositoryResponse]
 	forgetRepository                   *connect.Client[v1.ForgetRepositoryRequest, v1.ForgetRepositoryResponse]
 	createProject                      *connect.Client[v1.CreateProjectRequest, v1.CreateProjectResponse]
+	requestAddRepository               *connect.Client[v1.RequestAddRepositoryRequest, v1.RequestAddRepositoryResponse]
 	openWorkspace                      *connect.Client[v1.OpenWorkspaceRequest, v1.OpenWorkspaceResponse]
 	listWorkspaceTranscripts           *connect.Client[v1.ListWorkspaceTranscriptsRequest, v1.ListWorkspaceTranscriptsResponse]
 	bindWorkspaceSession               *connect.Client[v1.BindWorkspaceSessionRequest, v1.BindWorkspaceSessionResponse]
@@ -2943,6 +2958,11 @@ func (c *agentReplClient) ForgetRepository(ctx context.Context, req *connect.Req
 // CreateProject calls agentrepl.v1.AgentRepl.CreateProject.
 func (c *agentReplClient) CreateProject(ctx context.Context, req *connect.Request[v1.CreateProjectRequest]) (*connect.Response[v1.CreateProjectResponse], error) {
 	return c.createProject.CallUnary(ctx, req)
+}
+
+// RequestAddRepository calls agentrepl.v1.AgentRepl.RequestAddRepository.
+func (c *agentReplClient) RequestAddRepository(ctx context.Context, req *connect.Request[v1.RequestAddRepositoryRequest]) (*connect.Response[v1.RequestAddRepositoryResponse], error) {
+	return c.requestAddRepository.CallUnary(ctx, req)
 }
 
 // OpenWorkspace calls agentrepl.v1.AgentRepl.OpenWorkspace.
@@ -3834,6 +3854,10 @@ type AgentReplHandler interface {
 	// first commit, and its repository registered with its main worktree open.
 	// The sidebar's new-project form asks it. See endpoint_create_project.proto.
 	CreateProject(context.Context, *connect.Request[v1.CreateProjectRequest]) (*connect.Response[v1.CreateProjectResponse], error)
+	// The sidebar's new-project popup's "Add existing" button: ask Emacs to
+	// open its repository picker, whose pick arrives as RegisterRepository. See
+	// endpoint_request_add_repository.proto.
+	RequestAddRepository(context.Context, *connect.Request[v1.RequestAddRepositoryRequest]) (*connect.Response[v1.RequestAddRepositoryResponse], error)
 	// Open a registered workspace that is finished, checking its worktree out
 	// again from its branch.
 	OpenWorkspace(context.Context, *connect.Request[v1.OpenWorkspaceRequest]) (*connect.Response[v1.OpenWorkspaceResponse], error)
@@ -4573,6 +4597,12 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 		AgentReplCreateProjectProcedure,
 		svc.CreateProject,
 		connect.WithSchema(agentReplCreateProjectMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentReplRequestAddRepositoryHandler := connect.NewUnaryHandler(
+		AgentReplRequestAddRepositoryProcedure,
+		svc.RequestAddRepository,
+		connect.WithSchema(agentReplRequestAddRepositoryMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
 	agentReplOpenWorkspaceHandler := connect.NewUnaryHandler(
@@ -5575,6 +5605,8 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 			agentReplForgetRepositoryHandler.ServeHTTP(w, r)
 		case AgentReplCreateProjectProcedure:
 			agentReplCreateProjectHandler.ServeHTTP(w, r)
+		case AgentReplRequestAddRepositoryProcedure:
+			agentReplRequestAddRepositoryHandler.ServeHTTP(w, r)
 		case AgentReplOpenWorkspaceProcedure:
 			agentReplOpenWorkspaceHandler.ServeHTTP(w, r)
 		case AgentReplListWorkspaceTranscriptsProcedure:
@@ -6034,6 +6066,10 @@ func (UnimplementedAgentReplHandler) ForgetRepository(context.Context, *connect.
 
 func (UnimplementedAgentReplHandler) CreateProject(context.Context, *connect.Request[v1.CreateProjectRequest]) (*connect.Response[v1.CreateProjectResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.CreateProject is not implemented"))
+}
+
+func (UnimplementedAgentReplHandler) RequestAddRepository(context.Context, *connect.Request[v1.RequestAddRepositoryRequest]) (*connect.Response[v1.RequestAddRepositoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.RequestAddRepository is not implemented"))
 }
 
 func (UnimplementedAgentReplHandler) OpenWorkspace(context.Context, *connect.Request[v1.OpenWorkspaceRequest]) (*connect.Response[v1.OpenWorkspaceResponse], error) {

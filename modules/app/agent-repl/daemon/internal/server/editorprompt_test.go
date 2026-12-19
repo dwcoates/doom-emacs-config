@@ -33,6 +33,18 @@ var editorPromptVerbs = []struct {
 		},
 		pushed: func(m *agentreplv1.WatchDaemonResponse) bool { return m.GetNewThreadRequested() != nil },
 	},
+	{
+		rpc:    "RequestAddRepository",
+		prompt: "repository picker",
+		call: func(h *harness) (bool, bool, error) {
+			resp, err := h.Client.RequestAddRepository(context.Background(), connect.NewRequest(&agentreplv1.RequestAddRepositoryRequest{}))
+			if err != nil {
+				return false, false, err
+			}
+			return resp.Msg.GetError().GetNoEditor() != nil, resp.Msg.GetSuccess() != nil, nil
+		},
+		pushed: func(m *agentreplv1.WatchDaemonResponse) bool { return m.GetAddRepositoryRequested() != nil },
+	},
 }
 
 func TestEveryEditorPromptWithNoEditorIsRefusedThroughTheRelay(t *testing.T) {
@@ -89,5 +101,19 @@ func TestEveryEditorPromptReachesTheEmacsStreamThroughTheRelay(t *testing.T) {
 			}
 			t.Fatalf("the Emacs stream ended without the push: %v", emacs.Err())
 		})
+	}
+}
+
+func TestAnEditorPromptIsNeverPushedToAWebview(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	openDaemonWatch(t, h, webviewWatch(), "sync-webview")
+
+	// Act
+	resp, err := h.Client.RequestAddRepository(context.Background(), connect.NewRequest(&agentreplv1.RequestAddRepositoryRequest{}))
+
+	// Assert
+	if err != nil || resp.Msg.GetError().GetNoEditor() == nil {
+		t.Fatalf("resp = %v, err = %v, want no_editor: a webview opens no prompt", resp, err)
 	}
 }
