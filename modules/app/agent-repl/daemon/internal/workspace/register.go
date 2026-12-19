@@ -630,6 +630,26 @@ func (v *verbs) bringUpViewsAlone(ctx context.Context, log dlog.Logger, record w
 	return v.bringUpViews(ctx, log, record, standings)
 }
 
+// topbarName is the name the topbar draws for RECORD: a repository's lead and
+// its merge queue's lead are shown under wsm.LeadDisplayName, every other
+// workspace under its own name. The failure is recorded here, at ERROR.
+func (v *verbs) topbarName(ctx context.Context, log dlog.Logger, record wsm.Workspace) (string, error) {
+	if !record.LeadsRepository() && !record.LeadsMergeQueue() {
+		return record.Name, nil
+	}
+	repos, err := v.deps.DB.ListRepositories(ctx)
+	if err != nil {
+		log.Error(opRegister, "could not read the repositories for the lead's topbar name", dlog.WithCause(dlog.Context{"workspace": string(record.ID)}, err))
+		return "", fmt.Errorf("read the repositories for %q's topbar name: %w", record.ID, err)
+	}
+	repo, found := wsm.RepositoryWithID(repos, record.Repo)
+	if !found {
+		log.Error(opRegister, "the lead's repository is not registered, so its topbar name has no repository name", dlog.Context{"workspace": string(record.ID), "repo": string(record.Repo)})
+		return "", fmt.Errorf("workspace %q's repository %q is not registered", record.ID, record.Repo)
+	}
+	return wsm.LeadDisplayName(record, repo.Name), nil
+}
+
 // publishNaming installs the topbar's naming and account lines: both are
 // DAEMON facts (the registry's name and branch, the repo-under-root account
 // rule) and no vendor frame carries either, so nothing else can state them.
@@ -674,8 +694,12 @@ func (v *verbs) publishNaming(ctx context.Context, log dlog.Logger, record wsm.W
 			return err
 		}
 	}
+	title, err := v.topbarName(ctx, log, record)
+	if err != nil {
+		return err
+	}
 	v.deps.Topbar.SetNaming(record.ID, topbar.Naming{
-		Name:             record.Name,
+		Name:             title,
 		NamePrefix:       nameprefix.Of(record),
 		ConfigDir:        configDir,
 		RemoteControl:    remote.On,

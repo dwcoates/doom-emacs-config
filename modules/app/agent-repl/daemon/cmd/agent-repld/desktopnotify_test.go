@@ -68,7 +68,7 @@ func TestBannerWorkspacesNamesLeadsByTheirDisplayLabel(t *testing.T) {
 		want   string
 	}{
 		{"repository lead", wsm.Workspace{Name: "main (doom)", Dir: "/doom", Repo: "r1", Leads: wsm.SpaceRepository}, "Production Mediator (doom)"},
-		{"merge queue lead", wsm.Workspace{Name: "deploy-mediator", Dir: "/d", Repo: "r1", Leads: wsm.SpaceMergeQueue}, "Deploy Mediator (doom)"},
+		{"merge queue lead", wsm.Workspace{Name: "deploy-mediator", Dir: "/d", Repo: "r1", Leads: wsm.SpaceMergeQueue}, "Merge Queue (doom)"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
