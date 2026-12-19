@@ -335,9 +335,10 @@ func TestTheMergeQueueHeaderCarriesWhenTheLastMergeLanded(t *testing.T) {
 		name   string
 		merges map[ids.WorkspaceID]*time.Time
 		want   *int64
+		wantWS ids.WorkspaceID
 	}{
 		{name: "no merge ever landed", merges: nil, want: nil},
-		{name: "the newest merge of the repository", merges: map[ids.WorkspaceID]*time.Time{"w-testing": &older, "w-evicted": &newer}, want: ptr(newer.UnixMilli())},
+		{name: "the newest merge of the repository", merges: map[ids.WorkspaceID]*time.Time{"w-testing": &older, "w-evicted": &newer}, want: ptr(newer.UnixMilli()), wantWS: "w-evicted"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -359,6 +360,9 @@ func TestTheMergeQueueHeaderCarriesWhenTheLastMergeLanded(t *testing.T) {
 			}
 			if tt.want != nil && header.GetLastMerge().GetMergedAtMs() != *tt.want {
 				t.Fatalf("last merge = %v, want %d", header.GetLastMerge(), *tt.want)
+			}
+			if tt.want != nil && header.GetLastMerge().GetWorkspace().GetId() != string(tt.wantWS) {
+				t.Fatalf("last merge workspace = %v, want %s", header.GetLastMerge().GetWorkspace(), tt.wantWS)
 			}
 		})
 	}
