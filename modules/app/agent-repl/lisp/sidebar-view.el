@@ -77,7 +77,8 @@
   "Fraction of the frame's width the sidebar's window takes when it opens.
 A tenth wider than the fifth the sidebar took of the feed's window when it
 was drawn there.
-Dragging the window's divider resizes it for as long as it stands."
+Resizing the window, by its divider or a command, replaces this default
+with the size the user gave it (window-sizes.el), across restarts."
   :type 'number
   :group 'agent-repl-sidebar-view)
 
@@ -91,6 +92,7 @@ workspace's own.")
   "The log scope of a sidebar record.")
 
 (defvar agent-repl-fullscreen-mode)
+(declare-function agent-repl-window-sizes-get "window-sizes")
 ;; Defined in status.el, which reads it as it loads; this module, loaded
 ;; later, flips it (`agent-repl-toggle-fullscreen-mode').
 
@@ -353,9 +355,13 @@ CAUSE is \"window\" or \"composer\" (`agent-repl--webhost-tell-focus-moved')."
        t))
 
 (defun agent-repl--sidebar-view-width (frame)
-  "The sidebar's opening width on FRAME, in columns."
+  "The sidebar's opening width on FRAME, in columns.
+The fraction the user last resized it to (`agent-repl-window-sizes-get'),
+else `agent-repl-sidebar-view-width-fraction'."
   (max window-min-width
-       (round (* agent-repl-sidebar-view-width-fraction (frame-width frame)))))
+       (round (* (or (agent-repl-window-sizes-get 'sidebar)
+                     agent-repl-sidebar-view-width-fraction)
+                 (frame-width frame)))))
 
 (defun agent-repl-sidebar-view-show ()
   "Show the sidebar in its window at the frame's left edge.

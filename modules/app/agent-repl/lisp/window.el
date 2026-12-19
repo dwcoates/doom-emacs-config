@@ -64,6 +64,8 @@
 (defvar agent-repl--eager-open-in-progress)
 (defvar agent-repl-input-height-fraction)
 (defvar agent-repl-input-height-line-offset)
+(declare-function agent-repl-window-sizes-get "window-sizes")
+(declare-function agent-repl-window-sizes-note "window-sizes")
 (defvar agent-repl-input-max-height-factor)
 (defvar agent-repl-host-update-functions)
 
@@ -361,7 +363,9 @@ line, so every one of its lines is body.")
 (defconst agent-repl-window--input-height-parameter 'agent-repl-input-height
   "Frame parameter caching the composer height for a frame.
 Value is a cons (FRAME-TEXT-HEIGHT . LINES): the geometry the height was
-derived from, and the height itself.  A mismatch on the car re-derives.")
+derived from, and the height itself.  The geometry is (FRAME-HEIGHT . STORED),
+STORED the user's stored fraction (window-sizes.el) or nil.  A mismatch on the
+car re-derives.")
 
 (defun agent-repl-window--input-height (&optional frame ws)
   "Return the composer's fixed height in total lines for FRAME.
@@ -376,23 +380,26 @@ frame — including a remount, a layout repair, and a restored workspace
 `agent-repl-window--input-height-minimum'."
   (let* ((frame (or frame (selected-frame)))
          (log-ws (agent-repl--ws-log-scope (or ws (agent-repl--ws-current-name))))
-         (key (frame-height frame))
+         (stored (agent-repl-window-sizes-get 'input))
+         (key (cons (frame-height frame) stored))
          (cached (frame-parameter frame agent-repl-window--input-height-parameter)))
-    (if (and (consp cached) (eql (car cached) key) (integerp (cdr cached)))
+    (if (and (consp cached) (equal (car cached) key) (integerp (cdr cached)))
         (progn
           (agent-repl--log log-ws
                            "window--input-height: source=frame-cache frame={frame} frame-height={frame_height} lines={lines}"
-                           :frame (prin1-to-string frame) :frame_height key :lines (cdr cached))
+                           :frame (prin1-to-string frame) :frame_height (car key) :lines (cdr cached))
           (cdr cached))
       (let* ((base (window-total-height (frame-root-window frame)))
              (lines (max agent-repl-window--input-height-minimum
-                         (+ (round (* agent-repl-input-height-fraction base))
-                            agent-repl-input-height-line-offset))))
+                         (if stored
+                             (round (* stored base))
+                           (+ (round (* agent-repl-input-height-fraction base))
+                              agent-repl-input-height-line-offset)))))
         (set-frame-parameter frame agent-repl-window--input-height-parameter
                              (cons key lines))
         (agent-repl--log log-ws
                          "window--input-height: source=computed frame={frame} frame-height={frame_height} main-area-height={main_area_height} fraction={fraction} offset={offset} floor={floor} lines={lines}"
-                         :frame (prin1-to-string frame) :frame_height key :main_area_height base :fraction (prin1-to-string agent-repl-input-height-fraction)
+                         :frame (prin1-to-string frame) :frame_height (car key) :main_area_height base :fraction (prin1-to-string agent-repl-input-height-fraction)
                          :offset agent-repl-input-height-line-offset
                          :floor agent-repl-window--input-height-minimum :lines lines)
         lines))))
@@ -424,6 +431,7 @@ and never the request."
               ;; one, or the next rebalance would put the old one back.
               (when (window-preserved-size win)
                 (window-preserve-size win nil t))
+              (agent-repl-window-sizes-note 'input win)
               (agent-repl--log log-ws
                                "window--apply-height: outcome=resized window={window} from={from} to={to} actual={actual}"
                                :window (prin1-to-string win) :from actual :to lines :actual (window-total-height win)))
