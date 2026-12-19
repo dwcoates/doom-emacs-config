@@ -95,6 +95,7 @@
 (declare-function agent-repl-window--unharden "agent-repl-window" (win))
 (declare-function agent-repl-window--harden "agent-repl-window" (win &rest recipe))
 (declare-function agent-repl-window--input-height "agent-repl-window" (&optional frame ws))
+(declare-function agent-repl-window-sizes-note "window-sizes" (kind win))
 (declare-function agent-repl-window--input-target-height "agent-repl-window" (ws input-win))
 (declare-function agent-repl-window--apply-height "agent-repl-window" (win lines &optional ws))
 (declare-function agent-repl--panels-visible-p "agent-repl-panels" ())
@@ -1250,9 +1251,10 @@ panels — the extra-windows-on-first-switch bug."
         (setq actual-height (agent-repl-window--apply-height input-win target-height ws))
         (agent-repl-window--harden input-win
                                    :dedicate       t
-                                   :size-fix       'height
                                    :delete-protect t
                                    :preserve-size  'height)
+        ;; No size-fix: the user resizes the composer (window-sizes.el stores it).
+        (agent-repl-window-sizes-note 'input input-win)
         (select-window input-win)
         (agent-repl--log ws "display-webview: mounted webview-window={webview_window} input-window={input_window} input-height={input_height} target-height={target_height}"
                          :webview_window win :input_window input-win :input_height actual-height :target_height target-height))))
