@@ -221,6 +221,20 @@ func (o *orchestrator) remediationModelFailed(ctx context.Context, log dlog.Logg
 // merge that ends without landing restores the model it ran before anyway.
 func (o *orchestrator) backToEnqueueModel(ctx context.Context, ws ids.WorkspaceID) {
 	fields := dlog.Context{"workspace": string(ws), "switched_to": EnqueueModel}
+	// THE SWITCH BACK IS MADE ONCE PER REPAIR. A merge that stepped aside is
+	// switched back when its repair's turn ends, and its run, resuming the
+	// fixing step from the record once it heads the queue again, reaches this
+	// point a second time: the session already runs the queue's model, and a
+	// second switch would wake a session that has none standing.
+	session, found, err := o.deps.DB.Session(ctx, ws)
+	if err != nil {
+		o.log(ctx, ws).Error(opEnqueueCompaction, "could not read the session to switch back to the queue's model after its test repair", withField(fields, "error", err.Error()))
+		return
+	}
+	if found && session.Model == EnqueueModel {
+		o.log(ctx, ws).Debug(opEnqueueCompaction, "the workspace already runs the queue's model after its test repair; it is not switched again", fields)
+		return
+	}
 	if err := o.deps.ApplyModel(ctx, ws, EnqueueModel); err != nil {
 		o.log(ctx, ws).Error(opEnqueueCompaction, "could not switch the workspace back to the queue's model after its test repair", withField(fields, "error", err.Error()))
 		return

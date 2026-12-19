@@ -767,3 +767,20 @@ func TestAFailedSwitchBackToSonnetIsRecordedAndTheMergeGoesOn(t *testing.T) {
 		t.Fatalf("repair turns submitted = %d, want the repair done before the switch back", got)
 	}
 }
+
+func TestASwitchBackIsNotMadeAgainForASessionAlreadyOnSonnet(t *testing.T) {
+	// Arrange: the session already runs the queue's model, as a merge that
+	// stepped aside left it, and the run that resumes its fixing step switches
+	// back once more.
+	h := newHarness(t)
+	ws := ids.WorkspaceID("ws-1")
+	h.db.sessions[ws] = wsm.Session{Workspace: ws, Model: EnqueueModel}
+
+	// Act
+	h.o.backToEnqueueModel(context.Background(), ws)
+
+	// Assert
+	if len(h.modelSwitches) != 0 {
+		t.Fatalf("switches = %v, want none: the session already runs %s", h.modelSwitches, EnqueueModel)
+	}
+}
