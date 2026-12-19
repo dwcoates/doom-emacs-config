@@ -2116,15 +2116,15 @@ resume it refuses cold:
 - **A workspace in remote control has no gate at all** (owner ruling,
   2026-11-27, replacing the 2026-11-02 parked bridge). It holds the remote
   lifecycle (`internal/lifecycle/remote`), which has no park and no gate. Where
-  the ordinary lifecycle raises a gate, the remote one compacts by Haiku,
-  without asking: a start the shim refuses cold is retried at once with the
-  compaction as its remediation (`Fleet.compactInPlaceOfGate`), and a live
-  session whose cache lapsed has its shim replaced by one that resumes the
-  conversation compacted (`Fleet.CompactInSession`, asked by the keeper at the
-  instant the gate would have been raised). Never when a remote prompt
-  arrives: the vendor CLI runs a claude.ai prompt the moment it arrives.
-  Turning remote control on at a standing gate passes the gate by the same
-  compaction (`putRemoteControlInForce`).
+  the ordinary lifecycle raises a gate, the remote one PAYS THE COLD READ and
+  resumes with its whole conversation, never compacted automatically (owner
+  ruling, 2026-12-19, reversing the 2026-11-27 compaction): a start the shim
+  refuses cold is retried at once with the pay remediation
+  (`Fleet.payInPlaceOfGate`), and a live session whose cache lapsed is left
+  alone (`remote.Lifecycle.LeaveLapsed`, called by the keeper at the instant
+  the gate would have been raised), so the next claude.ai prompt pays the read.
+  Turning remote control on at a standing gate passes the gate with pay
+  (`putRemoteControlInForce`).
 
 ## The cold gate is raised the moment the cache lapses, not at the next prompt
 
@@ -2150,8 +2150,8 @@ prompt was sent. Now:
 - **The session is parked at the gate whether or not the user is looking**
   (`drain.Controller.ColdDown` with `atGate`), because the answer's resume
   refuses while a shim still runs the conversation. A workspace in remote
-  control is not gated at all: the keeper compacts it at that instant
-  (`remote.Lifecycle.CompactAtLapse`).
+  control is not gated at all: the keeper leaves its session as it is at that
+  instant (`remote.Lifecycle.LeaveLapsed`) and the next remote prompt pays the read.
 
 ## A prompt waits at the cold gate, and nothing that waits on a session is left unheld
 

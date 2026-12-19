@@ -146,8 +146,9 @@ workspace holds exactly the one its remote-control mode names:
   stand it back down.
 - **The remote lifecycle** (`daemon/internal/lifecycle/remote`) owns the
   keep-alives sent inside the live session, with no restore and no stand-down
-  around them, and the automatic compaction by Haiku that takes the place of a
-  cold gate. Its type has no park or gate method, and its package does not
+  around them. It never compacts and never gates: a workspace in remote control
+  pays the cold read and resumes with its whole conversation (owner ruling,
+  2026-12-19, reversing the 2026-11-27 compaction). Its type has no park or gate method, and its package does not
   import the packages that park or gate.
 - **The registry** (`daemon/internal/lifecycle`) decides each workspace's
   lifecycle from its standing in the store (`wsm.Standing`): live with remote
@@ -183,16 +184,15 @@ it again. See `shim-lifecycle.md`, "Keep-alives".
 
 At the instant an ordinary workspace's cold gate would be raised (the cache
 lapsed over a context above the cold threshold), a workspace in remote control
-is compacted by Haiku instead, without asking, even if nobody uses the
-workspace again. The compaction runs then, never when a remote prompt arrives,
-because the vendor CLI runs a claude.ai prompt the moment it arrives, before
-the daemon hears of it. A start the shim refuses cold is retried at once with
-the compaction as its remediation, and a live session whose cache lapsed has
-its shim replaced by one that resumes the conversation compacted, which puts
-the bridge back and keeps claude.ai's session. A session with a turn or live
-detached work is not compacted until the shim restates its cache. A compaction
-that fails is logged at ERROR by the remote lifecycle (`daemon.lifecycle.remote`)
-and asked again shortly.
+is left as it is: the vendor CLI keeps the live session, and the next claude.ai
+prompt pays the cold read the moment it arrives, keeping the whole conversation.
+Nothing is compacted automatically (owner ruling, 2026-12-19, reversing the
+2026-11-27 compaction). The remote lifecycle records the lapse at INFO
+(`daemon.lifecycle.remote`). A start the shim refuses cold is retried at once
+with the pay remediation, the one a cold gate's pay answer sends
+(`Fleet.payInPlaceOfGate`), and a remediated resume refused cold again is a
+failed start, logged at ERROR. Turning remote control on at a standing gate
+answers the gate with pay.
 
 ## Surfaces
 

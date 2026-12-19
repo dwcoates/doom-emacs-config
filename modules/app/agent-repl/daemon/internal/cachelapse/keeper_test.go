@@ -478,10 +478,6 @@ type harness struct {
 	raised       []ids.WorkspaceID
 	raiseOutcome bool
 	raiseErr     error
-	// compacted are the remote-control workspaces the keeper compacted in place
-	// of a gate, and compactErr is what the compaction fails with.
-	compacted  []ids.WorkspaceID
-	compactErr error
 	// coldDowns are the cold cache's parks asked for.
 	coldDowns []cycleCall
 	// cycleDones are the reports each keep-alive cycle stand-down in cycled
@@ -1758,7 +1754,7 @@ func (g harnessGates) RaiseProjectedGate(_ context.Context, life *ordinary.Lifec
 }
 
 // harnessRemote is the remote lifecycle's live session under test: it records
-// every compaction and answers what the harness scripts.
+// the keep-alives the harness's shim answers.
 type harnessRemote struct{ h *harness }
 
 // KeepAlive implements remote.Session over the harness's shim.
@@ -1768,12 +1764,6 @@ func (s harnessRemote) KeepAlive(ctx context.Context, ws ids.WorkspaceID) (*shim
 		return nil, ErrNoSession
 	}
 	return shim.Beat(ctx)
-}
-
-// CompactInSession implements remote.Session.
-func (s harnessRemote) CompactInSession(_ context.Context, ws ids.WorkspaceID, _ *conversationv1.SessionCold) error {
-	s.h.compacted = append(s.h.compacted, ws)
-	return s.h.compactErr
 }
 
 // testRegistry is a lifecycle registry over DB whose lifecycles do nothing.

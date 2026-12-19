@@ -545,11 +545,9 @@ func (k *Keeper) sendBeat(ctx context.Context, ws ids.WorkspaceID, now time.Time
 			return
 		}
 		if remoteLife, ok := life.(*remote.Lifecycle); ok {
-			// A SESSION IN REMOTE CONTROL IS NEVER PARKED: its lapse is compacted.
-			if err := remoteLife.CompactAtLapse(ctx, nil); err != nil {
-				// The remote lifecycle recorded the failure at ERROR as its owner.
-				k.beats[ws] = now.Add(BeatRetry)
-			}
+			// A SESSION IN REMOTE CONTROL IS NEVER PARKED OR COMPACTED: its
+			// lapse is left as it is, and the next remote prompt pays the read.
+			remoteLife.LeaveLapsed(nil)
 			return
 		}
 		k.parkCold(ws, now, "the shim judged the cache lapsed", false)

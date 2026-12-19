@@ -54,7 +54,7 @@ func TestRemoteLifecycleImportsNoParkOrGateMachinery(t *testing.T) {
 func TestRemoteLifecycleHasOnlyItsOwnMethods(t *testing.T) {
 	// Arrange
 	sourcescan.InPackage(t, remoteLifecycleDir)
-	want := []string{"CompactAtLapse", "KeepAlive", "Workspace"}
+	want := []string{"KeepAlive", "LeaveLapsed", "Workspace"}
 
 	// Act
 	var got []string

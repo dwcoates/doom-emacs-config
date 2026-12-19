@@ -234,8 +234,8 @@ type Deps struct {
 	// projected is raised through the ordinary lifecycle (its RaiseColdGate,
 	// workspace.Fleet.RaiseProjectedGate, which answers false when a turn runs,
 	// no session is held, or the projected read is the one the user already
-	// paid for); a workspace of the remote lifecycle is compacted instead and
-	// is never gated.
+	// paid for); a workspace of the remote lifecycle is left as it is and
+	// is never gated or compacted: its next remote prompt pays the cold read.
 	Lifecycles Lifecycles
 	// VisitDown asks for WS's session to be stood down, the settings pick
 	// that started it at SINCE having ended (drain.Controller.VisitDown).

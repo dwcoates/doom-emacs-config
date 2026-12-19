@@ -14,19 +14,12 @@ import (
 
 type fakeSession struct {
 	keepAliveErr error
-	compactErr   error
-	compacted    []*conversationv1.SessionCold
 	beats        int
 }
 
 func (s *fakeSession) KeepAlive(context.Context, ids.WorkspaceID) (*shimv1.SendKeepaliveSuccess, error) {
 	s.beats++
 	return &shimv1.SendKeepaliveSuccess{}, s.keepAliveErr
-}
-
-func (s *fakeSession) CompactInSession(_ context.Context, _ ids.WorkspaceID, cold *conversationv1.SessionCold) error {
-	s.compacted = append(s.compacted, cold)
-	return s.compactErr
 }
 
 func TestAKeepAliveIsSentInsideTheLiveSession(t *testing.T) {
@@ -61,7 +54,7 @@ func TestAFailedKeepAliveIsAnsweredAndRecordsNothingHere(t *testing.T) {
 	}
 }
 
-func TestACompactionAtALapseIsRecordedAtInfo(t *testing.T) {
+func TestALapseIsLeftAsItIsAndRecordedAtInfo(t *testing.T) {
 	// Arrange
 	session := &fakeSession{}
 	log := dlog.NewTestLogger()
@@ -69,68 +62,33 @@ func TestACompactionAtALapseIsRecordedAtInfo(t *testing.T) {
 	cold := &conversationv1.SessionCold{ContextTokens: 120_000}
 
 	// Act
-	err := life.CompactAtLapse(context.Background(), cold)
+	life.LeaveLapsed(cold)
 
 	// Assert
-	if err != nil || len(session.compacted) != 1 || session.compacted[0] != cold {
-		t.Fatalf("CompactAtLapse = %v, compacted %v; want the session compacted once", err, session.compacted)
-	}
-	record, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "info", Operation: op, Message: "compacted the session at its cache lapse, in place of a cold gate"})
+	record, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "info", Operation: op, Message: "the remote-control session's cache lapsed; the session is left as it is and the next remote prompt pays the cold read"})
 	if !ok || record.Context["workspace"] != "ws-1" || record.Context["context_tokens"] != uint64(120_000) {
-		t.Fatalf("records = %+v, want the compaction at info naming the workspace and the context", log.Records())
+		t.Fatalf("records = %+v, want the lapse at info naming the workspace and the context", log.Records())
+	}
+	if session.beats != 0 {
+		t.Fatalf("beats = %d, want the live session asked nothing", session.beats)
 	}
 }
 
-func TestACompactionAtALapseWithNoProjectedReadIsAllowed(t *testing.T) {
-	// Arrange
-	session := &fakeSession{}
-	life := New("ws-1", session, dlog.NewTestLogger())
-
-	// Act
-	err := life.CompactAtLapse(context.Background(), nil)
-
-	// Assert
-	if err != nil || len(session.compacted) != 1 {
-		t.Fatalf("CompactAtLapse = %v, compacted %v; want the session compacted for a beat judged lapsed", err, session.compacted)
-	}
-}
-
-func TestAFailedCompactionIsRecordedAtErrorWithItsCauseAndAnswered(t *testing.T) {
-	// Arrange
-	boom := errors.New("summarizer refused")
-	log := dlog.NewTestLogger()
-	life := New("ws-1", &fakeSession{compactErr: boom}, log)
-
-	// Act
-	err := life.CompactAtLapse(context.Background(), &conversationv1.SessionCold{ContextTokens: 5})
-
-	// Assert
-	if !errors.Is(err, boom) {
-		t.Fatalf("CompactAtLapse = %v, want the cause answered", err)
-	}
-	record, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: op, Message: "the automatic compaction at a cache lapse failed; the session keeps its lapsed context"})
-	if !ok || record.Context["cause"] != boom.Error() || record.Context["operation"] != "compact_at_lapse" {
-		t.Fatalf("records = %+v, want the failure at error with its cause", log.Records())
-	}
-}
-
-func TestACompactionOfABusySessionWaitsAndIsNoFailure(t *testing.T) {
+func TestALapseWithNoProjectedReadIsLeftAsItIs(t *testing.T) {
 	// Arrange
 	log := dlog.NewTestLogger()
-	life := New("ws-1", &fakeSession{compactErr: ErrBusy}, log)
+	life := New("ws-1", &fakeSession{}, log)
 
 	// Act
-	err := life.CompactAtLapse(context.Background(), &conversationv1.SessionCold{})
+	life.LeaveLapsed(nil)
 
 	// Assert
-	if err != nil {
-		t.Fatalf("CompactAtLapse = %v, want a busy session left as it is", err)
+	record, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "info", Operation: op})
+	if !ok || record.Context["context_tokens"] != uint64(0) {
+		t.Fatalf("records = %+v, want the lapse at info with no context", log.Records())
 	}
 	if _, failed := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error"}); failed {
-		t.Fatalf("records = %+v, want no error for a busy session", log.Records())
-	}
-	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "info", Operation: op, Message: "work runs on the session, so its compaction at the cache lapse waits; the shim states the cache again when the work ends"}); !ok {
-		t.Fatalf("records = %+v, want the wait at info", log.Records())
+		t.Fatalf("records = %+v, want no error for a lapse", log.Records())
 	}
 }
 

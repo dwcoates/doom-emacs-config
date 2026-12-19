@@ -338,12 +338,12 @@ type FleetDeps struct {
 	ColdGateRetired func(ws ids.WorkspaceID)
 	// AnswerColdGate answers WS's standing cold gate through the verb the
 	// editor's answer takes (agentrepl.v1.AnswerColdGate). A workspace turned
-	// to remote control while a gate stands has the gate answered by a
-	// compaction through it, since the remote lifecycle has no gate
+	// to remote control while a gate stands has the gate answered by pay
+	// through it, since the remote lifecycle has no gate
 	// (putRemoteControlInForce). Required.
 	AnswerColdGate func(ctx context.Context, ws ids.WorkspaceID, answer *agentreplv1.AnswerColdGateRequest) error
 	// Lifecycles decides each workspace's lifecycle: a cold refusal of a
-	// workspace in remote control is compacted instead of gated
+	// workspace in remote control pays the read instead of being gated
 	// (askToStartSession), and only the ordinary lifecycle stands a gate.
 	// Required.
 	Lifecycles Lifecycles
@@ -665,9 +665,9 @@ func NewFleet(deps FleetDeps) (*Fleet, error) {
 	case deps.Standing == nil:
 		return nil, fmt.Errorf("workspace: the session fleet needs the serving standing; a workspace this daemon does not serve is never brought up by it")
 	case deps.AnswerColdGate == nil:
-		return nil, fmt.Errorf("workspace: the session fleet needs the cold gate's answer; a workspace turned to remote control at a standing gate has it answered by a compaction through it")
+		return nil, fmt.Errorf("workspace: the session fleet needs the cold gate's answer; a workspace turned to remote control at a standing gate has it answered by pay through it")
 	case deps.Lifecycles == nil:
-		return nil, fmt.Errorf("workspace: the session fleet needs the lifecycle registry; a remote-control workspace's cold refusal is compacted, never gated, by its decision")
+		return nil, fmt.Errorf("workspace: the session fleet needs the lifecycle registry; a remote-control workspace's cold refusal pays the read, never gated, by its decision")
 	case deps.Network == nil:
 		return nil, fmt.Errorf("workspace: the session fleet needs the network state; a bridge the network refused is asked again at its restoration by it")
 	case deps.Windows == nil:
@@ -1553,9 +1553,9 @@ func (f *Fleet) start(ctx context.Context, ws ids.WorkspaceID, rebind bool) erro
 		return fmt.Errorf("start session for %q: %w", ws, err)
 	} else if isRemote {
 		// A WORKSPACE IN REMOTE CONTROL HAS NO COLD GATE (owner ruling,
-		// 2026-11-27): a gate an earlier build recorded for it is retired, and
-		// the start goes on, compacting the session if the shim refuses it cold.
-		if err := f.retireRecordedGate(ctx, ws, "a workspace in remote control has no cold gate; its start compacts a cold session"); err != nil {
+		// 2026-12-19): a gate an earlier build recorded for it is retired, and
+		// the start goes on, paying the read if the shim refuses it cold.
+		if err := f.retireRecordedGate(ctx, ws, "a workspace in remote control has no cold gate; its start pays a cold session's read"); err != nil {
 			return err
 		}
 	} else if raised, err := f.raiseRecordedGate(ctx, ws); err != nil || raised {
@@ -2013,8 +2013,8 @@ func (f *Fleet) resumeCold(ctx context.Context, ws ids.WorkspaceID, resume ColdR
 // resumeThrough re-opens WS's conversation on SESSION, a shim held with no
 // session, carrying RESUME's remediation, and completes the SAME bring-up the
 // cold start performs. It is the body both an answered cold gate (resumeCold)
-// and a remote-control session's automatic compaction (compactLiveSession)
-// run.
+// and (until 2026-12-19) a remote-control session's automatic compaction
+// ran.
 func (f *Fleet) resumeThrough(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, session *live, record wsm.Workspace, previous wsm.Session, resume ColdResume) error {
 	// THE PARK'S HOST IDENTITY IS KEPT. The remediated re-open resumes the same
 	// conversation the refused attempt named, so it is the same session and
@@ -3175,19 +3175,19 @@ func (f *Fleet) askToStartSession(ctx context.Context, log dlog.Logger, ws ids.W
 	if failure := response.GetFailure(); failure != nil {
 		if cold := failure.GetCold(); cold != nil {
 			// A WORKSPACE IN REMOTE CONTROL IS NEVER GATED (owner ruling,
-			// 2026-11-27): where an ordinary session's gate would stand, its
-			// resume is compacted by Haiku, without asking, on this very
-			// start. A remediated resume the shim refuses cold again has no
-			// gate to fall back on, and is a failed start.
+			// 2026-12-19): where an ordinary session's gate would stand, its
+			// resume pays the cold read, without asking, on this very start.
+			// A remediated resume the shim refuses cold again has no gate to
+			// fall back on, and is a failed start.
 			// THE MODE IS READ ON A CONTEXT THE CALLER CANNOT CANCEL: the
 			// shim's judgment is already given, and a caller that gave up on
 			// the start must not leave the gate unraised.
-			remoteLife, isRemote, err := f.deps.Lifecycles.Remote(context.WithoutCancel(ctx), ws)
+			_, isRemote, err := f.deps.Lifecycles.Remote(context.WithoutCancel(ctx), ws)
 			if err != nil {
 				return nil, fmt.Errorf("start session for %q: %w", ws, err)
 			}
 			if isRemote {
-				return f.compactInPlaceOfGate(ctx, log, ws, client, src, session, configDir, cold, remoteLife)
+				return f.payInPlaceOfGate(ctx, log, ws, client, src, session, configDir, cold)
 			}
 			// A READ THE USER ALREADY PAID FOR IS PAID, not asked about
 			// again: the refusal names the read a gate's pay answer recorded,

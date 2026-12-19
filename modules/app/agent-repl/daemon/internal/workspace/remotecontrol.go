@@ -147,9 +147,10 @@ func (f *Fleet) RestateRemoteControl(ctx context.Context, log dlog.Logger, ws id
 // strip.
 func (f *Fleet) putRemoteControlInForce(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, on bool, fields dlog.Context) error {
 	f.deps.Topbar.SetRemoteControl(ws, on)
-	// THE REMOTE LIFECYCLE HAS NO GATE (owner ruling, 2026-11-27): turned on
-	// while an ordinary workspace stands at its cold gate, the gate is passed
-	// by the compaction that stands in its place, which brings the session up
+	// THE REMOTE LIFECYCLE HAS NO GATE (owner ruling, 2026-11-27, and it pays
+	// where it once compacted, 2026-12-19): turned on while an ordinary
+	// workspace stands at its cold gate, the gate is passed by the pay answer
+	// that stands in its place, which brings the session up
 	// and puts the bridge in force (reapplyRemoteControl). An off at a gate
 	// leaves the gate to the user, and no live session is asked anything.
 	if _, gated := f.StandingColdGate(ws); gated {
@@ -157,11 +158,11 @@ func (f *Fleet) putRemoteControlInForce(ctx context.Context, log dlog.Logger, ws
 			log.Info(opRemoteControl, "the workspace is parked at its cold gate; the gate stands, and remote control off changes nothing of it", fields)
 			return nil
 		}
-		log.Info(opRemoteControl, "the workspace is parked at its cold gate; remote control on passes the gate by a Haiku compaction", fields)
+		log.Info(opRemoteControl, "the workspace is parked at its cold gate; remote control on passes the gate by paying the cold read", fields)
 		f.Detach(ws, func(ctx context.Context) {
-			answer := &agentreplv1.AnswerColdGateRequest{Choice: &agentreplv1.AnswerColdGateRequest_Compact{Compact: defaultSummarizerAnswer()}}
+			answer := &agentreplv1.AnswerColdGateRequest{Choice: &agentreplv1.AnswerColdGateRequest_Pay{Pay: &agentreplv1.AnswerColdGatePay{}}}
 			if err := f.deps.AnswerColdGate(ctx, ws, answer); err != nil {
-				log.Error(opRemoteControl, "the cold gate could not be passed by compaction for the workspace turned to remote control", dlog.WithCause(fields, err))
+				log.Error(opRemoteControl, "the cold gate could not be passed by pay for the workspace turned to remote control", dlog.WithCause(fields, err))
 			}
 		})
 		return nil
