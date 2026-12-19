@@ -86,6 +86,22 @@ export function nameTint(f: NameFacts): NameTint {
   return { kind: "steady" };
 }
 
+/**
+ * The tone class TINT inks a name in, or undefined for the resting and the
+ * viewed ink. ROW_TONE is the row's own class, which a `steady` tint holds.
+ */
+export function tintToneClass(tint: NameTint, rowTone: string): string | undefined {
+  switch (tint.kind) {
+    case "steady":
+      return rowTone;
+    case "toned":
+      return tint.tone;
+    case "viewed":
+    case "rest":
+      return undefined;
+  }
+}
+
 /** Draw TINT on the name LABEL. */
 export function applyNameTint(label: HTMLElement, tint: NameTint): void {
   switch (tint.kind) {

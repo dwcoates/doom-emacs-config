@@ -10,6 +10,7 @@ import {
   RosterOpenRowSpaceMergeQueuePausedSchema,
   RosterOpenRowTabSchema,
   RosterRepoDivergenceSchema,
+  RosterRowViewedSchema,
   type RosterOpenRow,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { MalformedView } from "../../src/rpc/malformed.js";
@@ -24,6 +25,7 @@ import {
   drawSpaceBlocks,
   drawSubsectionSpace,
   headerTakesTab,
+  HEADER_INK_ATTRIBUTE,
   repaintSpaceHeader,
   spaceHeadOf,
   spaceKindName,
@@ -612,5 +614,61 @@ describe("an empty merge queue's space", () => {
       drawn.head.querySelector(`.${QUEUE_LAST_MERGE_CLASS}`),
       drawn.body.children.length,
     ]).toEqual([true, wantPaused, "(0)", null, 0]);
+  });
+});
+
+describe("a header's name wears its lead's status ink", () => {
+  afterEach(() => document.body.replaceChildren());
+
+  /** LEAD's own row, set to STATUS with the viewed marker when VIEWED. */
+  const setLead = (lead: RosterOpenRow, status: string, viewed = false): void => {
+    const lead_row = lead.row;
+    if (lead_row === undefined) throw new Error("the fixture's lead has no row");
+    lead_row.status = { case: status as "done", value: {} } as never;
+    lead_row.viewed = viewed ? create(RosterRowViewedSchema, {}) : undefined;
+  };
+  const inkOf = (head: HTMLElement): string | null => head.firstElementChild?.nextElementSibling?.getAttribute(HEADER_INK_ATTRIBUTE) ?? head.querySelector(".sb-label, .sb-subsection-label")?.getAttribute(HEADER_INK_ATTRIBUTE) ?? null;
+
+  it.each([
+    ["a working lead inks a repository's name red", "thinking", false, "tone-red"],
+    ["an unviewed done lead inks a repository's name green", "done", false, "tone-green"],
+    ["a viewed done lead leaves a repository's own ink", "done", true, null],
+  ])("%s", (_name, status, viewed, want) => {
+    // Arrange
+    const { lead, space } = repository();
+    setLead(lead, status, viewed);
+    // Act
+    const drawn = drawRepositorySpace(lead, space, sidebarContext(), "R");
+    // Assert
+    expect(inkOf(drawn.head)).toBe(want);
+  });
+
+  it("inks a subsection's name too, whatever its fold", () => {
+    // Arrange
+    const { lead, space } = subsection("subsection");
+    setLead(lead, "thinking");
+    // Act
+    const drawn = drawSubsectionSpace(lead, space, sidebarContext(), "S");
+    // Assert
+    expect(inkOf(drawn.head)).toBe("tone-red");
+  });
+
+  it("repaints the ink in place when the lead's status changes", () => {
+    // Arrange
+    const { lead, space } = repository();
+    setLead(lead, "done");
+    const drawn = drawRepositorySpace(lead, space, sidebarContext(), "R");
+    setLead(lead, "thinking");
+    // Act
+    const repainted = repaintSpaceHeader(drawn.element, lead, space, sidebarContext(), "R");
+    // Assert
+    expect([inkOf(drawn.head), repainted]).toEqual(["tone-red", 1]);
+  });
+
+  it("repaints nothing when the lead's ink is unchanged", () => {
+    const { lead, space } = repository();
+    setLead(lead, "thinking");
+    const drawn = drawRepositorySpace(lead, space, sidebarContext(), "R");
+    expect(repaintSpaceHeader(drawn.element, lead, space, sidebarContext(), "R")).toBe(0);
   });
 });

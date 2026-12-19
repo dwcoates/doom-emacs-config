@@ -1710,8 +1710,8 @@ describe("a subsection's fold", () => {
   };
 
   /** Repository repo-1 with subsection sub-1 holding ws-1, collapsed when COLLAPSED, its lead the selection when CURRENT. */
-  const subsectionOf = (collapsed: boolean, current = false) =>
-    roster({ repos: [repoSection({ id: "repo-1", subsections: [{ id: "sub-1", rows: [row({ id: "ws-1" })], collapsed, current }] })] });
+  const subsectionOf = (collapsed: boolean, current = false, viewed = false) =>
+    roster({ repos: [repoSection({ id: "repo-1", subsections: [{ id: "sub-1", rows: [row({ id: "ws-1" })], collapsed, current, viewed }] })] });
 
   it.each([true, false])("draws the subsection folded as the daemon says (%s)", (collapsed) => {
     // Act
@@ -1795,8 +1795,8 @@ describe("a subsection's fold", () => {
     [false, "var(--repo-head-expanded)"],
     [true, "var(--repo-head-collapsed)"],
   ])("draws a subsection's name in the repository names' ink, collapsed=%s", (collapsed, want) => {
-    // Arrange
-    const drawn = drawWorkspaceRoster(subsectionOf(collapsed), sidebarContext());
+    // Arrange: a viewed lead, whose name wears no status ink
+    const drawn = drawWorkspaceRoster(subsectionOf(collapsed, false, true), sidebarContext());
 
     // Act / Assert
     inRail(drawn, (rail) => {
@@ -1894,7 +1894,7 @@ describe("a subsection whose workspaces work", () => {
     row({ id, status: { case: arm, value: {} } as Parameters<typeof row>[0]["status"], children });
   /** One repository holding subsection sub-1, folded when COLLAPSED, over ROWS. */
   const sectionOver = (rows: RosterRow[], collapsed = true) =>
-    roster({ repos: [repoSection({ id: "repo-1", subsections: [{ id: "sub-1", label: "later", rows, collapsed }] })] });
+    roster({ repos: [repoSection({ id: "repo-1", subsections: [{ id: "sub-1", label: "later", rows, collapsed, viewed: true }] })] });
   /** The subsection sub-1 as drawn in ROOT. */
   const subOf = (root: ParentNode) => root.querySelector("[data-subsection='sub-1'].sb-subsection") as HTMLElement;
   const labelOf = (root: ParentNode) => subOf(root).querySelector(".sb-subsection-label") as HTMLElement;

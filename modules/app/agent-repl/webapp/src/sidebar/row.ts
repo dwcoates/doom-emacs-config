@@ -90,7 +90,7 @@ import { nameArmOf, rosterRowMark, type RosterStatusCase, type RowMarkers } from
 import { drawStatusMark } from "../status-mark.js";
 import { drawRecencyGutterSlot } from "./recency-gutters.js";
 import { drawTabNumberSlot, fillNumberSlot, TAB_NUMBER_CLASS } from "./tab-numbers.js";
-import { applyNameTint, nameTint } from "./name-tint.js";
+import { applyNameTint, nameTint, tintToneClass, type NameFacts } from "./name-tint.js";
 import { markColdGatedName } from "./cold-gate-name.js";
 import { drawNameInk } from "./name-ink.js";
 import { drawNamePrefix } from "../name-prefix.js";
@@ -179,6 +179,60 @@ export function foldCoverOf(family: RowFamily, path: string): FoldCover {
 export { COVERED_ROW_CLASS, DRAWN_IF_COVERED_ATTRIBUTE, SURFACED_ROW_CLASS };
 
 /**
+ * The markers ROW (at PATH) carries, the facts `tones.rosterRowMark` draws its
+ * mark from. A ONE-SHOT DRAWN INSIDE ITS ONE-SHOTS SPACE draws its ordinary
+ * mark: the space's header alone draws the one-shot glyph (owner ruling B22).
+ */
+function rowMarkersOf(u: RosterRow, path: string): RowMarkers {
+  return {
+    oneShot: u.oneShot !== undefined && drawRosterRowOneShot(u.oneShot, `${path}.oneShot`) && u.oneShotsMember === undefined,
+    mergeTurn: u.mergeTurn !== undefined && drawRosterRowMergeTurn(u.mergeTurn, `${path}.mergeTurn`),
+    mergePaused: u.mergePaused !== undefined && drawRosterRowMergePaused(u.mergePaused, `${path}.mergePaused`),
+    // A standing in a GitHub merge queue is no member of a merge queue's space.
+    queueMember: u.queue === undefined ? undefined : queueMemberMarkOf(u.queue, `${path}.queue`),
+  };
+}
+
+/** The facts a row's name ink (`name-tint.ts`) is decided from: ONE statement for a row and for a space header drawn as its lead. */
+function nameFactsOf(f: {
+  status: RosterStatusCase;
+  markers: RowMarkers;
+  tone: string;
+  shown: string;
+  viewed: boolean;
+  unreadTurnEnd: string | undefined;
+}): NameFacts {
+  // AN ACTIVE QUEUE MEMBER'S NAME FOLLOWS ITS SESSION, as its dot does.
+  const arm = nameArmOf(f.status, f.markers);
+  return {
+    shown: f.shown,
+    arm,
+    tone: f.tone,
+    mergeTurn: f.markers.mergeTurn && arm === f.status,
+    viewed: f.viewed,
+    unreadTurnEnd: f.unreadTurnEnd,
+  };
+}
+
+/**
+ * The status tone class (`tone-red`, ...) the name of ROW (at PATH) is inked
+ * in, or undefined while its name draws the resting or the viewed ink. A
+ * SPACE'S HEADER DRAWS ITS LEAD'S ROW IN THIS INK (owner request, 2026-12-19,
+ * `space-header.ts`), so the lead's status reads on a folded container too.
+ */
+export function rowInkToneOf(u: RosterRow, path: string): string | undefined {
+  const status = requireCase(u.status, `${path}.status`);
+  const markers = rowMarkersOf(u, path);
+  const workspace = drawRosterRowWorkspace(requireMessage(u.workspace, `${path}.workspace`), `${path}.workspace`);
+  const mode = viewedMode(workspace.id, status.case, u.viewed !== undefined && drawRosterRowViewed(u.viewed, `${path}.viewed`));
+  const shown = requireCase(requireMessage(u.when, `${path}.when`).shown, `${path}.when.shown`);
+  const unreadTurnEnd =
+    u.idleAsyncUnread === undefined ? undefined : drawRosterRowIdleAsyncUnread(u.idleAsyncUnread, status.case, `${path}.idleAsyncUnread`);
+  const tone = rosterRowMark(status.case, markers).toneClass;
+  return tintToneClass(nameTint(nameFactsOf({ status: status.case, markers, tone, shown: shown.case, viewed: mode === "partial", unreadTurnEnd })), tone);
+}
+
+/**
  * One roster row, with KIN, its family in its list, nested under it.
  *
  * A ROW IS DRAWN FROM WHAT IT CARRIES, NEVER FROM WHERE IT SITS (owner rulings
@@ -239,15 +293,7 @@ export function drawRosterRow(
   // PRESENCE IS THE FACT: only a one-shot carries the mark, and its glyph
   // replaces the dot while the one-shot works, and a merge in flight running a turn draws the merge glyph in place
   // of the turn's mark (`tones.rosterRowMark`).
-  const markers: RowMarkers = {
-    // A ONE-SHOT DRAWN INSIDE ITS ONE-SHOTS SPACE draws its ordinary mark:
-    // the space's header alone draws the one-shot glyph (owner ruling B22).
-    oneShot: u.oneShot !== undefined && drawRosterRowOneShot(u.oneShot, `${path}.oneShot`) && u.oneShotsMember === undefined,
-    mergeTurn: u.mergeTurn !== undefined && drawRosterRowMergeTurn(u.mergeTurn, `${path}.mergeTurn`),
-    mergePaused: u.mergePaused !== undefined && drawRosterRowMergePaused(u.mergePaused, `${path}.mergePaused`),
-    // A standing in a GitHub merge queue is no member of a merge queue's space.
-    queueMember: u.queue === undefined ? undefined : queueMemberMarkOf(u.queue, `${path}.queue`),
-  };
+  const markers = rowMarkersOf(u, path);
 
   const mark = rosterRowMark(status.case, markers);
   const ws = document.createElement("div");
@@ -349,15 +395,9 @@ export function drawRosterRow(
   const shown = requireCase(requireMessage(u.when, `${path}.when`).shown, `${path}.when.shown`);
   applyNameTint(
     label,
-    nameTint({
-      shown: shown.case,
-      // AN ACTIVE QUEUE MEMBER'S NAME FOLLOWS ITS SESSION, as its dot does.
-      arm: nameArmOf(status.case, markers),
-      tone: mark.toneClass,
-      mergeTurn: markers.mergeTurn && nameArmOf(status.case, markers) === status.case,
-      viewed: mode === "partial",
-      unreadTurnEnd,
-    }),
+    nameTint(
+      nameFactsOf({ status: status.case, markers, tone: mark.toneClass, shown: shown.case, viewed: mode === "partial", unreadTurnEnd }),
+    ),
   );
   // THE LOOPS RUN ON THE COMPOSITOR (2026-11-16): the breath and the shimmer
   // move copies of the name (`name-ink.ts`), never its color or its mask.
