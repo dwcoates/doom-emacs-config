@@ -1,8 +1,10 @@
 package daemonrules
 
 import (
+	"fmt"
 	"go/ast"
 	"go/token"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -314,4 +316,37 @@ func TestEverySelectionInstallGoesThroughTheSharedFunctions(t *testing.T) {
 		}
 	}
 	t.Error("resolver.go is not among the package's production sources")
+}
+
+// TestEverySessionBroughtUpByItsIDGoesThroughLiveSession holds the sidebar
+// package's tests to the one helper that brings a workspace's session up by
+// its id (liveSession, in visibility_test.go): a test that wrote the
+// start-up by hand could drift from it.
+func TestEverySessionBroughtUpByItsIDGoesThroughLiveSession(t *testing.T) {
+	sourcescan.InPackage(t, internalResolveSidebarDir)
+	// Arrange
+	files, err := filepath.Glob("*_test.go")
+	if err != nil {
+		t.Fatalf("list the package's tests: %v", err)
+	}
+	shape := `VendorSessionId: "vendor-" + string(`
+
+	// Act
+	var sites []string
+	for _, f := range files {
+		body, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatalf("read %s: %v", f, err)
+		}
+		for i, line := range strings.Split(string(body), "\n") {
+			if strings.Contains(line, shape) {
+				sites = append(sites, fmt.Sprintf("%s:%d", f, i+1))
+			}
+		}
+	}
+
+	// Assert
+	if len(sites) != 1 || !strings.HasPrefix(sites[0], "visibility_test.go:") {
+		t.Fatalf("sessions brought up by their id at %v, want only liveSession's one site", sites)
+	}
 }

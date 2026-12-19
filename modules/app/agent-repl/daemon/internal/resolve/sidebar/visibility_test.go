@@ -1,12 +1,8 @@
 package sidebar_test
 
 import (
-	"fmt"
-	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -1274,33 +1270,5 @@ func TestLiveSessionBringsAWorkspaceToAnIdleProvenSession(t *testing.T) {
 	// Assert
 	if got := statusName(onlyRow(t, r)); got != "ready" {
 		t.Fatalf("status = %q, want ready: the link is connected and the session started", got)
-	}
-}
-
-func TestEverySessionBroughtUpByItsIDGoesThroughLiveSession(t *testing.T) {
-	// Arrange
-	files, err := filepath.Glob("*_test.go")
-	if err != nil {
-		t.Fatalf("list the package's tests: %v", err)
-	}
-	shape := `VendorSessionId: "vendor-" + string(`
-
-	// Act
-	var sites []string
-	for _, f := range files {
-		body, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatalf("read %s: %v", f, err)
-		}
-		for i, line := range strings.Split(string(body), "\n") {
-			if strings.Contains(line, shape) && !strings.Contains(line, "shape := ") {
-				sites = append(sites, fmt.Sprintf("%s:%d", f, i+1))
-			}
-		}
-	}
-
-	// Assert
-	if len(sites) != 1 || !strings.HasPrefix(sites[0], "visibility_test.go:") {
-		t.Fatalf("sessions brought up by their id at %v, want only liveSession's one site", sites)
 	}
 }
