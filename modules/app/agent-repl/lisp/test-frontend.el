@@ -2900,7 +2900,7 @@ Emacs build, so an adopted panel routes the reload keystroke to
               ;; Act
               (agent-repl--frontend-display-webview "ws1" buf)
               ;; Assert
-              (should (= (window-total-height (get-buffer-window input-buf))
+              (should (= (agent-repl-window--input-body-lines (get-buffer-window input-buf))
                          (agent-repl-window--input-height)))))
         (delete-other-windows)
         (kill-buffer buf)
