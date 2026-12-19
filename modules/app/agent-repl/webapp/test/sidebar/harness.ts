@@ -379,6 +379,8 @@ export interface TestSubsection {
   current?: boolean;
   /** Its lead takes a tab; untabbed unless said. */
   tabbed?: boolean;
+  /** Its lead carries the viewed marker, so its name wears no status ink; unviewed unless said. */
+  viewed?: boolean;
   /** Its header stands just before the row BEFORE names; after every row unless said. */
   before?: string;
   /** The daemon's fold indicator: how many workspaces the fold hides; none unless said. */
@@ -427,7 +429,7 @@ export function repoSection(init: {
   const members = (init.rows ?? []).map(openRow);
   for (const sub of init.subsections ?? []) {
     const header = spaceRow(
-      row({ id: sub.id, current: sub.current }),
+      row({ id: sub.id, current: sub.current, viewed: sub.viewed }),
       {
         name: sub.label ?? sub.id,
         kind: subsectionKind(sub.kind, sub.id, sub.members),
