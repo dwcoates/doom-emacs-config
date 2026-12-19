@@ -3680,7 +3680,7 @@ describe("the response bubble's fill", () => {
     const response = themeRgbOf(css, "--assistant");
 
     // Assert
-    expect(response).toEqual([0x16, 0x16, 0x16]);
+    expect(response).toEqual([0x17, 0x15, 0x14]);
   });
 
   it("is what a response bubble paints", () => {
@@ -4880,7 +4880,7 @@ describe("the tool card's command grey", () => {
   // color, and the help bar's buttons are filled a little darker than the
   // sidebar's selected row. Neither suite may read the other's file, so the
   // lisp suites pin both colors too.
-  it("defines the dark theme's sidebar base as the Settings page's ground, #1a1a1a", () => {
+  it("defines the dark theme's sidebar base as the Settings page's ground, #1d1a16", () => {
     // Arrange
     const block = darkThemeBlock();
 
@@ -4888,10 +4888,10 @@ describe("the tool card's command grey", () => {
     const got = rgbOf(block, "--sidebar-base");
 
     // Assert
-    expect(got).toEqual([0x1a, 0x1a, 0x1a]);
+    expect(got).toEqual([0x1d, 0x1a, 0x16]);
   });
 
-  it("fills the dark theme's selected sidebar row with #303030, 25% brighter than the 69% mix and lighter than a help button", () => {
+  it("fills the dark theme's selected sidebar row with #31302f, 25% brighter than the 69% mix and lighter than a help button", () => {
     // Arrange
     const block = darkThemeBlock();
     const card = rgbOf(block, "--card");
@@ -4905,7 +4905,7 @@ describe("the tool card's command grey", () => {
     expect(withoutBlockComments(stylesheet)).toContain(
       "--highlight-grey: color-mix(in srgb, white 4.4%, color-mix(in srgb, var(--card) 69%, var(--sidebar-base)));",
     );
-    expect(tint).toEqual([0x30, 0x30, 0x30]);
+    expect(tint).toEqual([0x31, 0x30, 0x2f]);
   });
 
   // The Settings page (lisp/settings.el, agent-repl-settings--colors) wears the
@@ -6097,7 +6097,7 @@ describe("washOf, a token's transparent wash", () => {
 describe("THEME_BLOCKS, the per-theme token table", () => {
   it.each([
     ["light", "#ffffff"],
-    ["dark", "#121212"],
+    ["dark", "#14110e"],
   ] as const)("hands the %s theme its own token block", (theme, bg) => {
     // Arrange
     const block = THEME_BLOCKS.find(([name]) => name === theme)?.[1];
