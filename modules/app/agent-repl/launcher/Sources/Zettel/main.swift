@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     var server: BannerServer!
     var screen: AccessibilityScreen!
     var closer: NotificationCloser!
+    var spaceTap: SpaceSwitchTap!
     /// The one-instance lock, held for the life of the process.
     var lock: Int32 = -1
 
@@ -116,6 +117,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
         log.info(Op.app, "the launcher serves banners on its held socket", ["holder": options.holder])
         startClosingNotifications()
+        startSwitchingSpaces()
+    }
+
+    /// Takes over Control-Left and Control-Right to switch Spaces instantly
+    /// (SpaceSwitch.swift). The tap needs the Accessibility permission, and
+    /// the gesture is known to work below macOS 27.
+    func startSwitchingSpaces() {
+        let major = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+        guard spaceSwitchSupported(majorVersion: major) else {
+            log.error(Op.app, "instant Space switching is not known to work on this macOS; Control-Left and Control-Right stay macOS's own", ["major_version": major])
+            return
+        }
+        let switcher = SpaceSwitcher(layout: CGSSpaceLayoutReader(), poster: CGEventSwipePoster(),
+                                     now: { ProcessInfo.processInfo.systemUptime },
+                                     schedule: { DispatchQueue.main.async(execute: $0) }, log: log)
+        spaceTap = SpaceSwitchTap(switcher: switcher, log: log)
+        do {
+            try spaceTap.start()
+        } catch {
+            log.error(Op.app, "instant Space switching is off: its event tap could not start", ["cause": "\(error)"])
+        }
     }
 
     /// Closes each Slack and Zettel notification after NotificationSeconds

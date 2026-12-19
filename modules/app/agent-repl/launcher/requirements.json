@@ -74,7 +74,7 @@
       "id": "launcher-accessibility-permission",
       "kind": "app_permission",
       "permission": "accessibility",
-      "why": "Zettel closes each Slack and Zettel notification after its time on screen (NotificationSeconds), which it reaches only through the Accessibility API",
+      "why": "Zettel closes each Slack and Zettel notification after its time on screen (NotificationSeconds), which it reaches only through the Accessibility API, and switches Spaces instantly on Control-Left and Control-Right, which needs the same permission for its keyboard event tap and the synthetic Dock swipe events it posts",
       "profile": "run",
       "platforms": [
         "darwin"
