@@ -30,7 +30,7 @@ WAIT for the owner's go-ahead before starting.
   deploy (`~/.config/doom/modules/app/agent-repl/daemon/bin/agent-repld
   deploy`, unforced) and restart Emacs (check for unsaved file buffers first;
   `emacsclient --eval '(kill-emacs)'`, then `open -a Emacs`; emacsclient is
-  `/Applications/Emacs.app/Contents/MacOS/bin/emacsclient`). Then read the
+  `/Applications/Zettel Emacs.app/Contents/MacOS/bin/emacsclient`). Then read the
   logs since the deploy (`bin/logs.sh --all --since 10m --level warn --tally
   --sample 2`) — the deploy must be clean.
 - Standing rules still apply: atomic commits, unit tests for every change and

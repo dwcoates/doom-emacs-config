@@ -88,7 +88,7 @@ Every skill agent-repl ships, and where agents can load it. A GLOBAL skill is li
 1. Get consent for changes outside the repository.
   - List every `missing` and `outdated` line from the step 0 report as a change install would make.
   - When the `emacs` line is missing or outdated, tell the user what install does on this platform:
-    - a. On macOS, install builds Emacs from source (a long build) and replaces /Applications/Emacs.app, moving the old app aside.
+    - a. On macOS, install builds Emacs from source (a long build) and replaces /Applications/Zettel Emacs.app in place (named "Zettel Emacs", bundle ID app.zettel.emacs, signed with the local identity so macOS permission grants persist). It removes only the dated Emacs-YYYYMMDD-HHMMSS.app backups of earlier installs and never any other Emacs; an old /Applications/Emacs.app is left alone and logged.
     - b. On Linux, install first installs the build dependencies through the distribution's package manager with sudo, then builds Emacs from source (a long build) into ~/.local, which needs ~/.local/bin on PATH ahead of any distribution Emacs.
   - Ask the user to approve installing them.
     - a. On approval, continue to step 2.

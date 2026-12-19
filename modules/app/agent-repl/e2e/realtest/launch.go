@@ -66,7 +66,7 @@ const (
 )
 
 // emacsBundle is the application bundle a realtest launches.
-const emacsBundle = "/Applications/Emacs.app"
+const emacsBundle = "/Applications/Zettel Emacs.app"
 
 // openBackgroundArgs is the argv `open` is invoked with, factored out so a test
 // can assert the flags without launching anything.

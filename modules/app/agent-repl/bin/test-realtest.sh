@@ -360,6 +360,7 @@ scratch_bin() {
     cp "$SCRIPT_UNDER_TEST" "$dir/realtest.sh"
     cp "$LIB_UNDER_TEST" "$dir/lib-realtest-backup.sh"
     cp "$THIS_DIR/lib-grep-in.sh" "$dir/lib-grep-in.sh"
+    mkdir -p "$dir/Zettel Emacs.app"
 
     cat > "$dir/readiness-report.sh" <<'STUB'
 #!/usr/bin/env bash
@@ -632,6 +633,7 @@ run_script() {
     STUB_KILL_MARKER="${STUB_KILL_MARKER:-$SCRATCH/killed}" \
     STUB_KILL_LOG="${STUB_KILL_LOG:-$SCRATCH/kill-log}" \
     STUB_ALIVE_FLAG="${STUB_ALIVE_FLAG:-$SCRATCH/alive}" \
+    AGENT_REPL_REALTEST_EMACS_APP="$dir/Zettel Emacs.app" \
     AGENT_REPL_REALTEST_EMACSCLIENT="$dir/emacsclient" \
     AGENT_REPL_REALTEST_KILL="$dir/kill" \
     AGENT_REPL_REALTEST_OPEN="$dir/open" \
@@ -2046,12 +2048,12 @@ test_clean_leftovers_refuses_to_also_run_a_realtest() {
 # guarded_emacs_line PID — an Emacs in the stub process table whose kernel
 # environment carries the vendor guard.
 guarded_emacs_line() {
-    printf '%s /Applications/Emacs.app/Contents/MacOS/Emacs AGENT_REPL_FORBID_VENDOR_CALLS=1\n' "$1"
+    printf '%s /Applications/Zettel Emacs.app/Contents/MacOS/Emacs AGENT_REPL_FORBID_VENDOR_CALLS=1\n' "$1"
 }
 
 # plain_emacs_line PID — an Emacs the owner started themselves.
 plain_emacs_line() {
-    printf '%s /Applications/Emacs.app/Contents/MacOS/Emacs\n' "$1"
+    printf '%s /Applications/Zettel Emacs.app/Contents/MacOS/Emacs\n' "$1"
 }
 
 test_a_guarded_editor_is_quit_at_the_end() {

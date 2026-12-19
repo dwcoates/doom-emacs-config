@@ -97,7 +97,7 @@ export AGENT_REPL_RUNTIME_LOGS="$TMP/logs"
 export AGENT_REPL_RUNTIME_AGENT_REPLD="$TMP/agent-repld"
 export AGENT_REPL_RUNTIME_EMACSCLIENT="$TMP/emacsclient"
 export AGENT_REPL_RUNTIME_OPEN="$TMP/open"
-export AGENT_REPL_RUNTIME_EMACS_APP="/Applications/Emacs.app"
+export AGENT_REPL_RUNTIME_EMACS_APP="/Applications/Zettel Emacs.app"
 export AGENT_REPL_RUNTIME_QUIT_WAIT=2
 export AGENT_REPL_RUNTIME_LAUNCH_ATTEMPTS=2
 export AGENT_REPL_RUNTIME_PGREP="$TMP/pgrep"
@@ -149,7 +149,7 @@ contract-check
 $RELOAD
 bounce
 emacsclient kill-emacs
-open -a /Applications/Emacs.app"
+open -a /Applications/Zettel Emacs.app"
 
 reset
 export STUB_RELOAD=failed
@@ -166,7 +166,7 @@ contract-check
 $RELOAD
 bounce
 emacsclient kill-emacs
-open -a /Applications/Emacs.app"
+open -a /Applications/Zettel Emacs.app"
 
 reset
 export STUB_RELOAD=other-root
@@ -176,7 +176,7 @@ contract-check
 $RELOAD
 bounce
 emacsclient kill-emacs
-open -a /Applications/Emacs.app"
+open -a /Applications/Zettel Emacs.app"
 
 reset
 export STUB_EXIT_contract_check=1
@@ -185,7 +185,7 @@ expect_transcript "a moved wire contract skips the early hot load and still boun
 contract-check
 bounce
 emacsclient kill-emacs
-open -a /Applications/Emacs.app"
+open -a /Applications/Zettel Emacs.app"
 
 reset
 export STUB_EXIT_contract_check=2
@@ -194,7 +194,7 @@ expect_transcript "an unknown contract is treated as moved" "byte-compile
 contract-check
 bounce
 emacsclient kill-emacs
-open -a /Applications/Emacs.app"
+open -a /Applications/Zettel Emacs.app"
 
 reset
 export STUB_UNSAVED="notes.org"
@@ -219,7 +219,7 @@ rm -f "$STATE/running"
 "$RUNTIME" bounce --hard >/dev/null 2>&1
 expect_transcript "with no Emacs running, a hard bounce only launches it" "byte-compile
 bounce
-open -a /Applications/Emacs.app"
+open -a /Applications/Zettel Emacs.app"
 
 reset
 export STUB_NEVER_EXITS=1
@@ -238,7 +238,7 @@ contract-check
 $RELOAD
 bounce
 emacsclient kill-emacs
-open -a /Applications/Emacs.app"
+open -a /Applications/Zettel Emacs.app"
 
 reset
 export STUB_EXIT_open=1
@@ -248,8 +248,8 @@ contract-check
 $RELOAD
 bounce
 emacsclient kill-emacs
-open -a /Applications/Emacs.app
-open -a /Applications/Emacs.app"
+open -a /Applications/Zettel Emacs.app
+open -a /Applications/Zettel Emacs.app"
 
 reset
 echo 2 >"$STATE/linger"
@@ -259,7 +259,7 @@ contract-check
 $RELOAD
 bounce
 emacsclient kill-emacs
-open -a /Applications/Emacs.app"
+open -a /Applications/Zettel Emacs.app"
 
 reset
 echo 99 >"$STATE/linger"

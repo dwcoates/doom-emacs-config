@@ -812,7 +812,13 @@ PINNED=cc023ace88da219c9e77740b9e180ea648fc4759
 # for macOS and Linux: its macOS app under the case's own Applications dir, its
 # Linux build installed under the case's home.
 source_emacs_entry() {
-  printf '%s' '{"id": "emacs", "kind": "emacs", "why": "w", "profile": "run", "platforms": ["darwin", "linux"], "command": "emacs", "min": "30.2", "features": ["xwidget-internal"], "revision": "'"$PINNED"'", "configuration_features": ["XWIDGETS", "NATIVE_COMP"], "install": {"source": {"repo": "https://example.test/fork/zettel-emacs.git", "darwin": {"configuration_features": ["NS"], "deps": {"brew": ["autoconf", "tree-sitter"]}, "configure": ["--with-xwidgets", "LIBS={brew:tree-sitter}/lib/x.a", "CPPFLAGS=-I{brew}/include"], "app": "'"$CASE"'/Applications/Emacs.app"}, "linux": {"configuration_features": ["GTK3"], "deps": {"apt": ["autoconf", "libgccjit-{gcc-major}-dev", "libgtk-3-dev"], "dnf": ["autoconf", "libgccjit-devel"]}, "configure": ["--with-x-toolkit=gtk3", "--prefix={home}/.local"]}}}}'
+  printf '%s' '{"id": "emacs", "kind": "emacs", "why": "w", "profile": "run", "platforms": ["darwin", "linux"], "command": "emacs", "min": "30.2", "features": ["xwidget-internal"], "revision": "'"$PINNED"'", "configuration_features": ["XWIDGETS", "NATIVE_COMP"], "install": {"source": {"repo": "https://example.test/fork/zettel-emacs.git", "darwin": {"configuration_features": ["NS"], "deps": {"brew": ["autoconf", "tree-sitter"]}, "configure": ["--with-xwidgets", "LIBS={brew:tree-sitter}/lib/x.a", "CPPFLAGS=-I{brew}/include"], "app": "'"$CASE"'/Applications/Zettel Emacs.app"}, "linux": {"configuration_features": ["GTK3"], "deps": {"apt": ["autoconf", "libgccjit-{gcc-major}-dev", "libgtk-3-dev"], "dnf": ["autoconf", "libgccjit-devel"]}, "configure": ["--with-x-toolkit=gtk3", "--prefix={home}/.local"]}}}}'
+}
+
+# source_manifest: the case's manifest holding the source emacs entry and the
+# local signing identity its macOS install signs the app with.
+source_manifest() {
+  manifest "[$(source_emacs_entry), {\"id\": \"local-signing\", \"kind\": \"signing_identity\", \"why\": \"w\", \"profile\": \"run\", \"name\": \"case signing\", \"platforms\": [\"darwin\"]}]"
 }
 
 # fake_source_build: git, make and the checkout's own autogen.sh and configure
@@ -837,7 +843,13 @@ if [ "$1" = install ] && [ -z "${STUB_MAKE_NO_APP:-}" ]; then
   mkdir -p nextstep/Emacs.app && echo new >nextstep/Emacs.app/marker
   cp .checked-out "$STUB_DIR/.emacs-revision"
 fi'
-  mkdir -p "$CASE/Applications/Emacs.app" && echo old >"$CASE/Applications/Emacs.app/marker"
+  # The signing identity's keychain and the tools that brand and sign the app:
+  # STUB_PLUTIL_EXIT and STUB_CODESIGN_EXIT fail them, STUB_NO_IDENTITY empties
+  # the keychain.
+  write_stub security '[ -n "${STUB_NO_IDENTITY:-}" ] || printf "  1) 0123456789ABCDEF0123456789ABCDEF01234567 \"case signing\"\n"'
+  write_stub plutil 'exit "${STUB_PLUTIL_EXIT:-0}"'
+  write_stub codesign 'exit "${STUB_CODESIGN_EXIT:-0}"'
+  mkdir -p "$CASE/Applications/Zettel Emacs.app" && echo old >"$CASE/Applications/Zettel Emacs.app/marker"
 }
 
 # no_backup: whether the case's Applications dir holds no moved-aside app.
@@ -870,7 +882,7 @@ test_an_emacs_configured_without_a_feature_is_outdated() {
 test_an_emacs_source_fix_names_the_build() {
   new_case; manifest "[$(source_emacs_entry)]"; fake_emacs 30.2 "" 636f166cfc86 "NS XWIDGETS NATIVE_COMP"
   run check
-  if has "Fix: build https://example.test/fork/zettel-emacs.git at the pinned revision and install it as $CASE/Applications/Emacs.app"; then pass "a source emacs's fix names the build"; else fail "source fix" "$OUT"; fi
+  if has "Fix: build https://example.test/fork/zettel-emacs.git at the pinned revision and install it as $CASE/Applications/Zettel Emacs.app"; then pass "a source emacs's fix names the build"; else fail "source fix" "$OUT"; fi
 }
 
 test_an_emacs_source_without_a_revision_is_refused() {
@@ -908,7 +920,7 @@ fake_linux_source_build() {
 }
 
 test_installing_a_linux_emacs_source_installs_deps_then_builds_into_the_prefix() {
-  new_case; manifest "[$(source_emacs_entry)]"; fake_emacs 30.2 "" 636f166cfc86 "GTK3 XWIDGETS NATIVE_COMP"; fake_linux_source_build
+  new_case; source_manifest; fake_emacs 30.2 "" 636f166cfc86 "GTK3 XWIDGETS NATIVE_COMP"; fake_linux_source_build
   PLATFORM=linux run install
   local src="$CASE/home/.cache/agent-repl/src/zettel-emacs" deps gccjit
   deps="$(grep -n "apt-get -o DPkg::Lock::Timeout=600 install -y autoconf libgtk-3-dev" "$CASE/transcript" | sed -n 1p | cut -d: -f1)"
@@ -916,14 +928,14 @@ test_installing_a_linux_emacs_source_installs_deps_then_builds_into_the_prefix()
   if [ "$RC" -eq 0 ] && ran "sudo -n apt-get update -q" && [ -n "$deps" ] && [ -n "$gccjit" ] && [ "$deps" -lt "$gccjit" ] \
      && ran "git -C $src checkout -q --force $PINNED" \
      && ran "configure --with-x-toolkit=gtk3 --prefix=$CASE/home/.local" && ran "make install" \
-     && ! ran "brew " && [ "$(cat "$CASE/Applications/Emacs.app/marker")" = old ] \
+     && ! ran "brew " && [ "$(cat "$CASE/Applications/Zettel Emacs.app/marker")" = old ] \
      && has "installed Emacs built from $PINNED into its configure prefix" && has "ok          emacs:"; then
     pass "installing a linux source emacs installs its deps (gccjit after gcc), then builds into the prefix"
   else fail "linux source install" "rc=$RC" "$OUT" "$(cat "$CASE/transcript")"; fi
 }
 
 test_a_linux_emacs_source_without_this_managers_deps_builds_nothing() {
-  new_case; manifest "[$(source_emacs_entry)]"; fake_emacs 30.2 "" 636f166cfc86 "GTK3 XWIDGETS NATIVE_COMP"; fake_linux_source_build
+  new_case; source_manifest; fake_emacs 30.2 "" 636f166cfc86 "GTK3 XWIDGETS NATIVE_COMP"; fake_linux_source_build
   EXTRA_ENV="AGENT_REPL_REQUIREMENTS_PACKAGE_MANAGER=pacman" PLATFORM=linux run install
   if [ "$RC" -eq 1 ] && has "ERROR: install: emacs: no pacman build dependencies are declared for it; add install.source.linux.deps.pacman to its manifest entry" \
      && ! ran "sudo" && ! ran "configure " && ! ran "make "; then
@@ -932,7 +944,7 @@ test_a_linux_emacs_source_without_this_managers_deps_builds_nothing() {
 }
 
 test_a_failed_linux_emacs_dependency_install_builds_nothing() {
-  new_case; manifest "[$(source_emacs_entry)]"; fake_emacs 30.2 "" 636f166cfc86 "GTK3 XWIDGETS NATIVE_COMP"; fake_linux_source_build
+  new_case; source_manifest; fake_emacs 30.2 "" 636f166cfc86 "GTK3 XWIDGETS NATIVE_COMP"; fake_linux_source_build
   EXTRA_ENV="STUB_SUDO_EXIT=1 AGENT_REPL_REQUIREMENTS_PACKAGE_MANAGER=dnf" PLATFORM=linux run install
   if [ "$RC" -eq 1 ] && has "ERROR: install: sudo dnf install -y autoconf libgccjit-devel failed" && ! ran "configure " && ! ran "make "; then
     pass "a failed linux dependency install builds nothing"
@@ -940,46 +952,122 @@ test_a_failed_linux_emacs_dependency_install_builds_nothing() {
 }
 
 test_installing_an_emacs_source_builds_and_replaces_the_app() {
-  new_case; manifest "[$(source_emacs_entry)]"; fake_emacs 30.2 "" 636f166cfc86 "NS XWIDGETS NATIVE_COMP"; fake_source_build
+  new_case; source_manifest; fake_emacs 30.2 "" 636f166cfc86 "NS XWIDGETS NATIVE_COMP"; fake_source_build
   : >"$CASE/stubs/.brew-has-autoconf"
   run install
-  local src="$CASE/home/.cache/agent-repl/src/zettel-emacs" backup
-  backup="$(ls -d "$CASE/Applications/Emacs-"*.app 2>/dev/null || true)"
+  local src="$CASE/home/.cache/agent-repl/src/zettel-emacs"
   if [ "$RC" -eq 0 ] && ran "brew install tree-sitter" && ! ran "brew install autoconf" \
      && ran "git -C $src fetch -q --depth 1 https://example.test/fork/zettel-emacs.git $PINNED" \
      && ran "git -C $src checkout -q --force $PINNED" && ran "autogen.sh " \
      && ran "configure --with-xwidgets LIBS=/brew/opt/tree-sitter/lib/x.a CPPFLAGS=-I/brew/include" \
-     && ran "make install" && [ "$(cat "$CASE/Applications/Emacs.app/marker")" = new ] \
-     && [ -n "$backup" ] && [ "$(cat "$backup/marker")" = old ] \
+     && ran "make install" && [ "$(cat "$CASE/Applications/Zettel Emacs.app/marker")" = new ] \
+     && no_backup && [ ! -e "$CASE/Applications/Zettel Emacs.app.new" ] \
      && has "restart Emacs to run it" && has "ok          emacs: $CASE/stubs/emacs Emacs 30.2 at $PINNED"; then
-    pass "installing a source emacs builds the pinned revision and moves the old app aside"
+    pass "installing a source emacs builds the pinned revision and replaces the app in place, leaving no backup"
   else fail "source install" "rc=$RC" "$OUT" "$(cat "$CASE/transcript")"; fi
 }
 
+test_installing_an_emacs_source_names_and_signs_the_app_as_zettel_emacs() {
+  new_case; source_manifest; fake_emacs 30.2 "" 636f166cfc86 "NS XWIDGETS NATIVE_COMP"; fake_source_build
+  run install
+  local plist="$CASE/Applications/Zettel Emacs.app.new/Contents/Info.plist" sign
+  sign="$(grep -n "codesign --force --deep --sign 0123456789ABCDEF0123456789ABCDEF01234567 $CASE/Applications/Zettel Emacs.app.new" "$CASE/transcript" | cut -d: -f1)"
+  if [ "$RC" -eq 0 ] && ran "plutil -replace CFBundleName -string Zettel Emacs $plist" \
+     && ran "plutil -replace CFBundleDisplayName -string Zettel Emacs $plist" \
+     && ran "plutil -replace CFBundleIdentifier -string app.zettel.emacs $plist" && [ -n "$sign" ]; then
+    pass "the built app is named Zettel Emacs, given app.zettel.emacs and signed with the local identity"
+  else fail "brand and sign" "rc=$RC" "$OUT" "$(cat "$CASE/transcript")"; fi
+}
+
+test_installing_an_emacs_source_prunes_only_the_dated_zettel_emacs_backups() {
+  new_case; source_manifest; fake_emacs 30.2 "" 636f166cfc86 "NS XWIDGETS NATIVE_COMP"; fake_source_build
+  local apps="$CASE/Applications" name kept="" gone=""
+  for name in Emacs-20261215-104543 Emacs-20261101-000001; do mkdir -p "$apps/$name.app"; done
+  for name in Emacs.app Emacs-29.3.app Emacs-30.2-noxwidgets.app Emacs-2026-05-21.app Emacs-20261215-10454.app Emacs-202612150-104543.app Emacs-20261215-104543.app.old Emacs-20261215-104543.txt Emacs-20261215-104543-x.app "Emacs-20261215-104543 copy.app" Other-20261215-104543.app; do mkdir -p "$apps/$name"; done
+  run install
+  for name in Emacs-20261215-104543.app Emacs-20261101-000001.app; do [ ! -e "$apps/$name" ] || gone="$gone $name"; done
+  for name in Emacs.app Emacs-29.3.app Emacs-30.2-noxwidgets.app Emacs-2026-05-21.app Emacs-20261215-10454.app Emacs-202612150-104543.app Emacs-20261215-104543.app.old Emacs-20261215-104543.txt Emacs-20261215-104543-x.app "Emacs-20261215-104543 copy.app" Other-20261215-104543.app; do [ -e "$apps/$name" ] || kept="$kept $name"; done
+  if [ "$RC" -eq 0 ] && [ -z "$gone" ] && [ -z "$kept" ] \
+     && has "removed the dated backup $apps/Emacs-20261215-104543.app" && has "removed the dated backup $apps/Emacs-20261101-000001.app" \
+     && ! has "removed the dated backup $apps/Emacs-29.3.app"; then
+    pass "install removes only Emacs-<8 digits>-<6 digits>.app backups and leaves every other Emacs"
+  else fail "prune rule" "rc=$RC still-there:$gone removed-wrongly:$kept" "$OUT"; fi
+}
+
+test_installing_an_emacs_source_leaves_and_logs_the_old_emacs_app() {
+  new_case; source_manifest; fake_emacs 30.2 "" 636f166cfc86 "NS XWIDGETS NATIVE_COMP"; fake_source_build
+  mkdir -p "$CASE/Applications/Emacs.app"; echo stock >"$CASE/Applications/Emacs.app/marker"
+  run install
+  if [ "$RC" -eq 0 ] && [ "$(cat "$CASE/Applications/Emacs.app/marker")" = stock ] \
+     && has "left $CASE/Applications/Emacs.app alone: it is not verifiably a previous zettel-emacs build"; then
+    pass "install leaves the old Emacs.app and says so"
+  else fail "old Emacs.app" "rc=$RC" "$OUT"; fi
+}
+
+test_a_dated_backup_that_cannot_be_removed_is_an_error_naming_it() {
+  new_case; source_manifest; fake_emacs 30.2 "" 636f166cfc86 "NS XWIDGETS NATIVE_COMP"; fake_source_build
+  local backup="$CASE/Applications/Emacs-20261215-104543.app"
+  mkdir -p "$backup/inner"; echo x >"$backup/inner/f"; chmod 555 "$backup/inner"
+  run install
+  chmod 755 "$backup/inner"
+  if [ "$RC" -eq 1 ] && has "ERROR: install: emacs: removing the dated backup $backup failed"; then
+    pass "a dated backup that cannot be removed is an error naming it"
+  else fail "prune failure" "rc=$RC" "$OUT"; fi
+}
+
+test_a_failed_emacs_app_rename_leaves_the_installed_app() {
+  new_case; source_manifest; fake_emacs 30.2 "" 636f166cfc86 "NS XWIDGETS NATIVE_COMP"; fake_source_build
+  EXTRA_ENV="STUB_PLUTIL_EXIT=1" run install
+  if [ "$RC" -eq 1 ] && has "ERROR: install: emacs: setting CFBundleName to Zettel Emacs in $CASE/Applications/Zettel Emacs.app.new/Contents/Info.plist failed" \
+     && [ "$(cat "$CASE/Applications/Zettel Emacs.app/marker")" = old ] && [ ! -e "$CASE/Applications/Zettel Emacs.app.new" ] && ! ran "codesign --force"; then
+    pass "a failed bundle rename leaves the installed app, removes the staged copy and signs nothing"
+  else fail "plutil failure" "rc=$RC" "$OUT"; fi
+}
+
+test_a_failed_emacs_app_signature_leaves_the_installed_app() {
+  new_case; source_manifest; fake_emacs 30.2 "" 636f166cfc86 "NS XWIDGETS NATIVE_COMP"; fake_source_build
+  mkdir -p "$CASE/Applications/Emacs-20261215-104543.app"
+  EXTRA_ENV="STUB_CODESIGN_EXIT=1" run install
+  if [ "$RC" -eq 1 ] && has "ERROR: install: emacs: signing $CASE/Applications/Zettel Emacs.app.new with the local identity failed" \
+     && [ "$(cat "$CASE/Applications/Zettel Emacs.app/marker")" = old ] && [ ! -e "$CASE/Applications/Zettel Emacs.app.new" ] \
+     && [ -d "$CASE/Applications/Emacs-20261215-104543.app" ]; then
+    pass "a failed signature leaves the installed app and the backups, and removes the staged copy"
+  else fail "codesign failure" "rc=$RC" "$OUT"; fi
+}
+
+test_an_emacs_install_without_a_signing_identity_signs_nothing() {
+  new_case; source_manifest; fake_emacs 30.2 "" 636f166cfc86 "NS XWIDGETS NATIVE_COMP"; fake_source_build
+  EXTRA_ENV="STUB_NO_IDENTITY=1" run install
+  if [ "$RC" -eq 1 ] && has "ERROR: install: emacs: no local signing identity to sign $CASE/Applications/Zettel Emacs.app.new with" \
+     && [ "$(cat "$CASE/Applications/Zettel Emacs.app/marker")" = old ] && [ ! -e "$CASE/Applications/Zettel Emacs.app.new" ] && ! ran "codesign --force"; then
+    pass "an install with no local signing identity signs nothing and leaves the installed app"
+  else fail "no identity" "rc=$RC" "$OUT"; fi
+}
+
 test_a_failed_emacs_source_configure_leaves_the_app() {
-  new_case; manifest "[$(source_emacs_entry)]"; fake_emacs 30.2 "" 636f166cfc86 "NS XWIDGETS NATIVE_COMP"; fake_source_build
+  new_case; source_manifest; fake_emacs 30.2 "" 636f166cfc86 "NS XWIDGETS NATIVE_COMP"; fake_source_build
   EXTRA_ENV="STUB_CONFIGURE_EXIT=1" run install
   if [ "$RC" -eq 1 ] && has "ERROR: install: emacs: configure in $CASE/home/.cache/agent-repl/src/zettel-emacs failed; config.log there says why" \
-     && ! ran "make " && [ "$(cat "$CASE/Applications/Emacs.app/marker")" = old ] && no_backup; then
+     && ! ran "make " && [ "$(cat "$CASE/Applications/Zettel Emacs.app/marker")" = old ] && no_backup; then
     pass "a failed configure stops the build and leaves the installed app"
   else fail "configure failure" "rc=$RC" "$OUT"; fi
 }
 
 test_a_source_build_that_makes_no_app_leaves_the_app() {
-  new_case; manifest "[$(source_emacs_entry)]"; fake_emacs 30.2 "" 636f166cfc86 "NS XWIDGETS NATIVE_COMP"; fake_source_build
+  new_case; source_manifest; fake_emacs 30.2 "" 636f166cfc86 "NS XWIDGETS NATIVE_COMP"; fake_source_build
   EXTRA_ENV="STUB_MAKE_NO_APP=1" run install
   if [ "$RC" -eq 1 ] && has "ERROR: install: emacs: the build made no $CASE/home/.cache/agent-repl/src/zettel-emacs/nextstep/Emacs.app" \
-     && [ "$(cat "$CASE/Applications/Emacs.app/marker")" = old ] && no_backup; then
+     && [ "$(cat "$CASE/Applications/Zettel Emacs.app/marker")" = old ] && no_backup; then
     pass "a build that makes no app leaves the installed app"
   else fail "no app" "rc=$RC" "$OUT"; fi
 }
 
 test_a_failed_emacs_source_fetch_stops_the_build() {
-  new_case; manifest "[$(source_emacs_entry)]"; fake_emacs 30.2 "" 636f166cfc86 "NS XWIDGETS NATIVE_COMP"; fake_source_build
+  new_case; source_manifest; fake_emacs 30.2 "" 636f166cfc86 "NS XWIDGETS NATIVE_COMP"; fake_source_build
   write_stub git '[ "$3" = fetch ] && exit 1; exit 0'
   run install
   if [ "$RC" -eq 1 ] && has "ERROR: install: emacs: fetching $PINNED from https://example.test/fork/zettel-emacs.git failed" \
-     && ! ran "make " && [ "$(cat "$CASE/Applications/Emacs.app/marker")" = old ] && no_backup; then
+     && ! ran "make " && [ "$(cat "$CASE/Applications/Zettel Emacs.app/marker")" = old ] && no_backup; then
     pass "a failed fetch stops the build and leaves the installed app"
   else fail "fetch failure" "rc=$RC" "$OUT"; fi
 }

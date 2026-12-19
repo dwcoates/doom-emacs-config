@@ -47,7 +47,13 @@ click selects. It is the SERVER of the posts and the reporter of the clicks.
   (`Focus.swift`), whose unrecognized layout is an ERROR, never a guess: either
   way the daemon rings no chime for it.
 - THE EMACS IT BRINGS FORWARD IS THE PINNED APP, never one found by bundle ID.
-  Every Emacs build is `org.gnu.Emacs`, and LaunchServices once answered a build
+  That app is the one canonical `/Applications/Zettel Emacs.app`: the installer
+  (`bin/requirements.sh`, `install_emacs_source`) replaces it in place, names it
+  "Zettel Emacs" with the bundle ID `app.zettel.emacs`, and signs it with the
+  local identity (`bin/lib-signing.sh`), so macOS permission grants (Screen
+  Recording, Accessibility) name one stable identity across rebuilds. It removes
+  only the dated `Emacs-<YYYYMMDD>-<HHMMSS>.app` backups an earlier installer
+  left, and never any other Emacs. Stock Emacs builds are `org.gnu.Emacs`, and LaunchServices once answered a build
   without xwidgets among eleven installed, so each click launched an Emacs that
   loaded agent-repl and could not host its gui (2026-12-15). `bin/build-launcher.sh`
   writes the `emacs` requirement's `install.source.darwin.app` into the bundle's

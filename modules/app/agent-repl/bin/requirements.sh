@@ -136,6 +136,8 @@
 set -euo pipefail
 
 THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+# shellcheck source=lib-signing.sh
+. "$THIS_DIR/lib-signing.sh"
 MODULE_DIR="${AGENT_REPL_REQUIREMENTS_ROOT:-$(cd "$THIS_DIR/.." && pwd -P)}"
 ROOT_MANIFEST="$MODULE_DIR/requirements.json"
 BUILD_FRONTEND="${AGENT_REPL_REQUIREMENTS_BUILD:-$MODULE_DIR/bin/build-frontend.sh}"
@@ -1759,14 +1761,53 @@ install_source_deps() {
   fi
 }
 
+# The canonical zettel-emacs app: the one identity every macOS permission
+# grant (Screen Recording, Accessibility) names, so a rebuild never changes it.
+ZETTEL_EMACS_NAME="Zettel Emacs"
+ZETTEL_EMACS_BUNDLE_ID="app.zettel.emacs"
+
+# prune_zettel_emacs_backups APPS_DIR: remove the dated backups an earlier
+# installer left beside the app, exactly APPS_DIR/Emacs-<8 digits>-<6 digits>.app.
+# Nothing else is ever removed: Emacs-29.3.app, Emacs-2026-05-21.app, a
+# Homebrew Emacs and the old APPS_DIR/Emacs.app all fail the pattern.
+prune_zettel_emacs_backups() {
+  local dir="$1" id="$2" entry name
+  for entry in "$dir"/Emacs-*.app; do
+    [ -e "$entry" ] || continue
+    name="$(basename "$entry")"
+    [[ "$name" =~ ^Emacs-[0-9]{8}-[0-9]{6}\.app$ ]] || continue
+    rm -rf "$entry" || { err "install: $id: removing the dated backup $entry failed"; return 1; }
+    say "install: $id: removed the dated backup $entry"
+  done
+}
+
+# brand_zettel_emacs_app APP ID: give the app its own name and bundle
+# identifier, then sign it with the local identity (bin/lib-signing.sh), so its
+# signature, hence its permission grants, is the same at every rebuild.
+brand_zettel_emacs_app() {
+  local app="$1" id="$2" key identity
+  for key in CFBundleName CFBundleDisplayName; do
+    plutil -replace "$key" -string "$ZETTEL_EMACS_NAME" "$app/Contents/Info.plist" \
+      || { err "install: $id: setting $key to $ZETTEL_EMACS_NAME in $app/Contents/Info.plist failed"; return 1; }
+  done
+  plutil -replace CFBundleIdentifier -string "$ZETTEL_EMACS_BUNDLE_ID" "$app/Contents/Info.plist" \
+    || { err "install: $id: setting CFBundleIdentifier to $ZETTEL_EMACS_BUNDLE_ID in $app/Contents/Info.plist failed"; return 1; }
+  identity="$(local_signing_identity "$MODULE_DIR")" \
+    || { err "install: $id: no local signing identity to sign $app with; install the local-signing requirement first"; return 1; }
+  codesign --force --deep --sign "$identity" "$app" \
+    || { err "install: $id: signing $app with the local identity failed"; return 1; }
+}
+
 # install_emacs_source ENTRY: build Emacs from the entry's source repository at
 # its pinned revision, with the platform block's dependencies and configure
 # arguments. Nothing installed is touched until the build has succeeded: on
-# macOS the app it makes replaces install.source.darwin.app, the app it
-# replaces moved aside, never deleted; on Linux `make install` installs into
+# macOS the app it makes is named and signed as the canonical Zettel Emacs, then
+# replaces install.source.darwin.app in place, and the dated backups of earlier
+# installs are pruned (the old Emacs.app, not verifiably ours, is left and
+# logged); on Linux `make install` installs into
 # the configure prefix only once `make` has built everything.
 install_emacs_source() {
-  local e="$1" id repo revision dir built backup jobs plat app
+  local e="$1" id repo revision dir built jobs plat app
   id="$(field "$e" .id)"
   plat="$(platform)"
   repo="$(field "$e" .install.source.repo)"
@@ -1796,13 +1837,16 @@ install_emacs_source() {
   fi
   built="$dir/nextstep/Emacs.app"
   [ -d "$built" ] || { err "install: $id: the build made no $built"; return 1; }
-  if [ -e "$app" ]; then
-    backup="${app%.app}-$(date +%Y%m%d-%H%M%S).app"
-    mv "$app" "$backup" || { err "install: $id: moving $app aside to $backup failed"; return 1; }
-    say "install: $id: moved the previous $app aside to $backup"
-  fi
+  rm -rf "$app.new"
   mkdir -p "$(dirname "$app")"
-  cp -R "$built" "$app" || { err "install: $id: copying $built to $app failed"; return 1; }
+  cp -R "$built" "$app.new" || { err "install: $id: copying $built to $app.new failed"; return 1; }
+  brand_zettel_emacs_app "$app.new" "$id" || { rm -rf "$app.new"; return 1; }
+  rm -rf "$app" || { err "install: $id: removing the previous $app failed"; return 1; }
+  mv "$app.new" "$app" || { err "install: $id: moving $app.new to $app failed"; return 1; }
+  prune_zettel_emacs_backups "$(dirname "$app")" "$id" || return 1
+  if [ -e "$(dirname "$app")/Emacs.app" ] && [ "$(dirname "$app")/Emacs.app" != "$app" ]; then
+    say "install: $id: left $(dirname "$app")/Emacs.app alone: it is not verifiably a previous zettel-emacs build"
+  fi
   say "install: $id: installed $app, built from $revision; restart Emacs to run it"
 }
 

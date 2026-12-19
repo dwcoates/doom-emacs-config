@@ -113,7 +113,7 @@ component the deploy has not yet put into service.
 The elisp reload is pushed to the Emacs that reported older elisp and is
 loaded there (the whole module set in `config.el` order, then the heartbeat
 assertion). Verify a new symbol is actually bound
-(`/Applications/Emacs.app/Contents/MacOS/bin/emacsclient -e '(bound-and-true-p <new-var>)'`)
+(`"/Applications/Zettel Emacs.app/Contents/MacOS/bin/emacsclient" -e '(bound-and-true-p <new-var>)'`)
 before believing any result.
 
 Then force page convergence when the deploy did not push a webapp reload (a
@@ -121,7 +121,7 @@ page whose build already matched is left alone). Clear the debounce stamp and
 sweep explicitly:
 
 ```sh
-/Applications/Emacs.app/Contents/MacOS/bin/emacsclient \
+"/Applications/Zettel Emacs.app/Contents/MacOS/bin/emacsclient" \
   -e '(progn (setq agent-repl--webview-recovery-last-sweep nil)
              (agent-repl--webview-recovery-sweep "<reason>"))'
 ```
@@ -151,7 +151,7 @@ Name the reason for what provoked it; it lands in the sweep's own records.
    serving), then the daemon, asked to exit and replaced:
 
    ```sh
-   /Applications/Emacs.app/Contents/MacOS/bin/emacsclient \
+   "/Applications/Zettel Emacs.app/Contents/MacOS/bin/emacsclient" \
      -e '(agent-repl-runtime-restart)'
    ```
 
@@ -386,7 +386,7 @@ them as written; this runbook adds only the verdict.
   DELETED, so a stale binding lingering is not proof of stale code.
 
 - **`emacsclient` is not on PATH.** Use
-  `/Applications/Emacs.app/Contents/MacOS/bin/emacsclient`, or
+  `/Applications/Zettel Emacs.app/Contents/MacOS/bin/emacsclient`, or
   `$AGENT_REPL_EMACSCLIENT`. A "command not found" here reads exactly like a
   dead Emacs if you are not watching for it.
 

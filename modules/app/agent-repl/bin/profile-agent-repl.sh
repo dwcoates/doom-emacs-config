@@ -46,7 +46,7 @@
 # Environment: AGENT_REPL_PROFILE_ROOT (root), AGENT_REPL_EMACS_SOCKET (an
 # emacsclient -s socket; default is Emacs's own default server),
 # AGENT_REPL_EMACSCLIENT (the emacsclient to use; default the one on PATH, else
-# the one inside /Applications/Emacs.app), AGENT_REPL_PROFILE_LOGS_SH (the log
+# the one inside /Applications/Zettel Emacs.app), AGENT_REPL_PROFILE_LOGS_SH (the log
 # reader; default bin/logs.sh, a seam for the harness),
 # AGENT_REPL_PROFILE_TOUR_MARGIN (seconds a tour may overrun twice its planned
 # length before it is cancelled; default 30) and AGENT_REPL_PROFILE_SETTLE
@@ -137,8 +137,8 @@ emacsclient_path() {
         printf '%s' "$AGENT_REPL_EMACSCLIENT"
     elif command -v emacsclient >/dev/null 2>&1; then
         command -v emacsclient
-    elif [ -x /Applications/Emacs.app/Contents/MacOS/bin/emacsclient ]; then
-        printf '/Applications/Emacs.app/Contents/MacOS/bin/emacsclient'
+    elif [ -x "/Applications/Zettel Emacs.app/Contents/MacOS/bin/emacsclient" ]; then
+        printf '/Applications/Zettel Emacs.app/Contents/MacOS/bin/emacsclient'
     fi
 }
 
@@ -147,7 +147,7 @@ eval_emacs() {
     local client args=()
     client="$(emacsclient_path)"
     [ -n "$client" ] || {
-        printf 'no emacsclient: not on PATH, not in /Applications/Emacs.app, and AGENT_REPL_EMACSCLIENT unset\n' >&2
+        printf 'no emacsclient: not on PATH, not in /Applications/Zettel Emacs.app, and AGENT_REPL_EMACSCLIENT unset\n' >&2
         return 1
     }
     [ -z "${AGENT_REPL_EMACS_SOCKET:-}" ] || args=(-s "$AGENT_REPL_EMACS_SOCKET")
@@ -235,7 +235,7 @@ sampler() {
                 else if (comm == "shim-store") name = "store"
                 else if (comm == "shim-claude-sidecar") name = "sidecar"
                 else if (comm == "node" && args ~ /main\.js --listen/) name = "shim"
-                else if (comm == "Emacs" || comm == "Emacs-arm64-11") name = "emacs"
+                else if (comm == "Emacs" || comm == "Emacs-arm64-11" || args ~ /\.app\/Contents\/MacOS\/Emacs( |$)/) name = "emacs"  # args, for an app whose path holds a space ("/Applications/Zettel Emacs.app/...")
                 else if (comm ~ /^com\.apple\.WebKit\./) name = "webkit:" substr(comm, length("com.apple.WebKit.") + 1)
                 if (name != "") printf "{\"t\":%d,\"pid\":%d,\"cpu_s\":%.2f,\"rss_kb\":%d,\"name\":\"%s\"}\n", t, $1, seconds($3), $2, name
             }' >>"$dir/samples.jsonl"
