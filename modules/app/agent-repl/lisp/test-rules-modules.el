@@ -516,4 +516,22 @@ A hand-rolled `let' of an ivy alist around a read would drift from it."
     ;; Act / Assert: the helper's own body is the one.
     (should (= (how-many (regexp-quote "mapconcat #'agent-repl-verbs--ref-label") (point-min) (point-max)) 1))))
 
+(ert-deftest agent-repl-test-every-relayed-prompt-opens-through-the-helper ()
+  "Every daemon-relayed prompt opens through `agent-repl--open-requested-prompt'.
+A handler that hand-rolls its timer and hold would drift from the shared one."
+  (dolist (spec '(("threads.el" . "agent-repl-thread-requested")
+                  ("verbs.el" . "agent-repl-verbs-add-repository-requested")))
+    (with-temp-buffer
+      ;; Arrange
+      (insert-file-contents (expand-file-name (car spec) agent-repl-test--module-dir))
+      (emacs-lisp-mode)
+      (goto-char (point-min))
+      (re-search-forward (concat "^(defun " (regexp-quote (cdr spec)) " "))
+      (beginning-of-defun)
+      ;; Act
+      (let ((body (buffer-substring (point) (progn (end-of-defun) (point)))))
+        ;; Assert
+        (should (string-match-p "(agent-repl--open-requested-prompt" body))
+        (should-not (string-match-p "(run-at-time" body))))))
+
 ;;; test-rules-modules.el ends here

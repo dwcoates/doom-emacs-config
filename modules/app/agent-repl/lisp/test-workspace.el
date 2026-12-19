@@ -4178,6 +4178,47 @@ failure is re-signalled rather than swallowed."
           (should (agent-repl-test-ws--logged-p
                    infos "elisp.workspace.background-build-dropped ws=target-ws reason=workspace-gone")))))))
 
+;;;; ---- agent-repl--open-requested-prompt ----
+
+(ert-deftest agent-repl-test-open-requested-prompt-runs-the-command-off-the-filter ()
+  "The command runs from a timer, never inside the process filter that relayed it."
+  (agent-repl-test--with-clean-state
+    ;; Arrange
+    (agent-repl-test-ws--with-hold nil
+      (let (ran)
+        (cl-letf (((symbol-function 'call-interactively) (lambda (command) (push command ran))))
+          ;; Act
+          (agent-repl--open-requested-prompt "ws" "picker" 'picker #'ignore)
+          ;; Assert
+          (should-not ran)
+          (funcall (car timers))
+          (should (equal ran '(ignore))))))))
+
+(ert-deftest agent-repl-test-open-requested-prompt-waits-for-a-minibuffer ()
+  "A prompt asked for while the user types is held until the minibuffer exits."
+  (agent-repl-test--with-clean-state
+    ;; Arrange
+    (agent-repl-test-ws--with-hold t
+      (let (ran)
+        (cl-letf (((symbol-function 'call-interactively) (lambda (command) (push command ran))))
+          ;; Act
+          (agent-repl--open-requested-prompt "ws" "picker" 'picker #'ignore)
+          (funcall (car timers))
+          ;; Assert
+          (should-not ran)
+          (should (equal (mapcar #'car agent-repl--minibuffer-held) '(picker))))))))
+
+(ert-deftest agent-repl-test-open-requested-prompt-records-the-request ()
+  "The request is recorded with its label and command, so the log shows the click."
+  (agent-repl-test--with-clean-state
+    ;; Arrange
+    (agent-repl-test-ws--with-hold nil
+      ;; Act
+      (agent-repl--open-requested-prompt "ws" "picker" 'picker #'ignore)
+      ;; Assert
+      (should (agent-repl-test-ws--logged-p
+               infos "elisp.workspace.prompt-requested label=picker command=ignore")))))
+
 ;;;; ---- agent-repl--call-in-background-workspace ----
 
 (ert-deftest agent-repl-test-call-in-background-switches-in-before-fn-runs ()

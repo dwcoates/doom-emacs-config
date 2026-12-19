@@ -5924,6 +5924,96 @@ A refusal the daemon adds later must reach the user the day it ships."
     ;; Assert.
     (should (equal prompted-default "/tmp/repo/a/"))))
 
+;;;; ---- agent-repl-add-existing-repository: the sidebar's "Add existing" ----
+
+(defvar agent-repl-test-verbs--directory-read nil
+  "The arguments `read-directory-name' was last called with.")
+
+(defmacro agent-repl-test-verbs--picking-directory (dir &rest body)
+  "Run BODY with `read-directory-name' answering DIR, its arguments kept.
+The arguments land in `agent-repl-test-verbs--directory-read'."
+  (declare (indent 1))
+  `(cl-letf (((symbol-function 'read-directory-name)
+              (lambda (&rest args) (setq agent-repl-test-verbs--directory-read args) ,dir)))
+     ,@body))
+
+(ert-deftest agent-repl-verbs-add-existing-repository-reads-an-existing-directory ()
+  "The picker completes over directories and accepts only one that exists."
+  ;; Arrange.
+  (agent-repl-test-verbs--with (agent-repl-test-verbs--register-repository-answer)
+    (agent-repl-test-verbs--picking-directory "/tmp/agent-repl-test/repo/"
+      ;; Act.
+      (call-interactively #'agent-repl-add-existing-repository)
+      ;; Assert.
+      (should (equal (car agent-repl-test-verbs--directory-read) "Add existing repository: "))
+      (should (eq (nth 3 agent-repl-test-verbs--directory-read) t)))))
+
+(ert-deftest agent-repl-verbs-add-existing-repository-sends-the-picked-directory ()
+  "The request carries the picked directory, expanded."
+  ;; Arrange.
+  (agent-repl-test-verbs--with (agent-repl-test-verbs--register-repository-answer)
+    (agent-repl-test-verbs--picking-directory "/tmp/agent-repl-test/repo/"
+      ;; Act.
+      (call-interactively #'agent-repl-add-existing-repository)
+      ;; Assert.
+      (should (equal (agent-repl-test-verbs--request :register-repository)
+                     (list :path "/tmp/agent-repl-test/repo/"))))))
+
+(ert-deftest agent-repl-verbs-add-existing-repository-switches-to-the-new-workspace-tab ()
+  "Adding an existing repository stands the user on its main worktree's tab."
+  ;; Arrange.
+  (agent-repl-test-verbs--with (agent-repl-test-verbs--register-repository-answer)
+    (agent-repl-test-verbs--picking-directory "/tmp/agent-repl-test/repo/"
+      ;; Act.
+      (call-interactively #'agent-repl-add-existing-repository)
+      (agent-repl-test-verbs--tab-arrives "ws-id-1" "repo-ws")
+      ;; Assert.
+      (should (equal agent-repl-test-verbs--tab-switched '("repo-ws"))))))
+
+(ert-deftest agent-repl-verbs-add-existing-repository-reports-a-refusal ()
+  "A refusal of the picked directory is reported as `SPC j .\=''s is."
+  ;; Arrange.
+  (agent-repl-test-verbs--with
+      (list (cons :register-repository
+                  (list :response
+                        (list :arm :error
+                              :value (list :cause (list :arm :unreadable-path
+                                                        :value nil))))))
+    (agent-repl-test-verbs--picking-directory "/tmp/absent/"
+      ;; Act.
+      (call-interactively #'agent-repl-add-existing-repository)
+      ;; Assert.
+      (should (agent-repl-test-verbs--messaged-p
+               "that path cannot be read: /tmp/absent/")))))
+
+(ert-deftest agent-repl-verbs-every-repository-picker-registers-through-one-send ()
+  "Both pickers hand their pick to `agent-repl-verbs--register-repository-path'.
+A picker sending RegisterRepository by a path of its own would drift from
+the landing and the reports the shared send makes."
+  ;; Arrange.
+  (let (sent)
+    (cl-letf (((symbol-function 'agent-repl-verbs--register-repository-path)
+               (lambda (path) (push path sent)))
+              ((symbol-function 'agent-repl-verbs--register-repository-read-path)
+               (lambda () "/tmp/repo/a.el")))
+      (agent-repl-test-verbs--picking-directory "/tmp/repo/"
+        ;; Act.
+        (call-interactively #'agent-repl-register-repository)
+        (call-interactively #'agent-repl-add-existing-repository)))
+    ;; Assert.
+    (should (equal sent '("/tmp/repo/" "/tmp/repo/a.el")))))
+
+(ert-deftest agent-repl-verbs-add-repository-requested-opens-the-picker ()
+  "The daemon's relay of the sidebar's button opens the repository picker."
+  ;; Arrange.
+  (let (asked)
+    (cl-letf (((symbol-function 'agent-repl--open-requested-prompt)
+               (lambda (_scope label key command) (setq asked (list label key command)))))
+      ;; Act.
+      (agent-repl-verbs-add-repository-requested))
+    ;; Assert.
+    (should (equal asked '("repository picker" add-repository agent-repl-add-existing-repository)))))
+
 ;;;; ---- agent-repl-verbs--send-op: the op dies with the rpc's own end ----
 
 (defmacro agent-repl-test-verbs--send-op-with (answer &rest body)

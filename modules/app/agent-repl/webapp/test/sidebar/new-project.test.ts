@@ -6,12 +6,15 @@ import {
   type CreateProjectError,
   type CreateProjectRequest,
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_create_project_pb";
+import { RequestAddRepositoryResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_request_add_repository_pb";
 import {
   buildCreateProjectRequest,
   createProjectRefusal,
   drawNewProjectControl,
   PROJECT_KIND_OPTIONS,
+  requestAddRepositoryRefusal,
 } from "../../src/sidebar/new-project.js";
+import { spyLog } from "../log-spy.js";
 import { appContext, sidebarContext } from "./harness.js";
 
 /** Every context a test opened a popup in, whose popups end with the test. */
@@ -35,13 +38,21 @@ function refused(cause: CreateProjectError["cause"]) {
  * The new-project "+" drawn in a container, over a daemon answering ANSWER to
  * CreateProject, recording every request; clicking it opens the popup.
  */
-function drawn(answer = create(CreateProjectResponseSchema, { result: { case: "success", value: {} } })) {
+function drawn(
+  answer = create(CreateProjectResponseSchema, { result: { case: "success", value: {} } }),
+  addAnswer = create(RequestAddRepositoryResponseSchema, { result: { case: "success", value: {} } }),
+) {
   const requests: CreateProjectRequest[] = [];
+  const addRequests: unknown[] = [];
   const sc = sidebarContext(
     appContext({
       createProject: (req) => {
         requests.push(req);
         return answer;
+      },
+      requestAddRepository: (req) => {
+        addRequests.push(req);
+        return addAnswer;
       },
     }),
   );
@@ -60,9 +71,10 @@ function drawn(answer = create(CreateProjectResponseSchema, { result: { case: "s
       input: popup.querySelector("[data-project-name]") as HTMLInputElement,
       submit: popup.querySelector("[data-project-submit]") as HTMLElement,
       option: (kind: string) => popup.querySelector(`[data-project-option='${kind}']`) as HTMLInputElement,
+      addExisting: popup.querySelector("[data-project-add-existing]") as HTMLElement,
     };
   };
-  return { sc, button, folded, requests, open };
+  return { sc, button, folded, requests, addRequests, open };
 }
 
 describe("the new-project control", () => {
@@ -149,6 +161,61 @@ describe("the new-project control", () => {
       true,
       createProjectRefusal(cause as never),
     ]);
+  });
+});
+
+describe("the new-project popup's Add existing button", () => {
+  it("is offered in the popup, labelled Add existing", () => {
+    const { open } = drawn();
+    const { addExisting } = open();
+    expect(addExisting?.textContent).toBe("Add existing");
+  });
+
+  it("asks the daemon for Emacs's repository picker, making no project", async () => {
+    const { open, requests, addRequests } = drawn();
+    const { input, addExisting } = open();
+    input.value = "typed-but-unused";
+    addExisting.click();
+    await settled();
+    expect([addRequests.length, requests.length]).toEqual([1, 0]);
+  });
+
+  it("closes once the daemon relayed the request", async () => {
+    const { sc, open } = drawn();
+    const { popup, addExisting } = open();
+    addExisting.click();
+    await settled();
+    expect(sc.arrange.layer.contains(popup)).toBe(false);
+  });
+
+  it("keeps the popup open and draws the noEditor refusal beside the button", async () => {
+    const cause = { case: "noEditor", value: {} } as const;
+    const { sc, open } = drawn(undefined, create(RequestAddRepositoryResponseSchema, { result: { case: "error", value: { cause } } }));
+    const { popup, addExisting } = open();
+    addExisting.click();
+    await settled();
+    expect([sc.arrange.layer.contains(popup), popup.querySelector(".refusal[data-arm='noEditor']")?.textContent]).toEqual([
+      true,
+      requestAddRepositoryRefusal(cause as never),
+    ]);
+  });
+
+  it("records the ask", async () => {
+    const info = spyLog("info");
+    const { open } = drawn();
+    open().addExisting.click();
+    await settled();
+    expect(info).toHaveBeenCalledWith("asking the editor for the repository picker", { operation: "sidebar.new-project.add-existing" });
+  });
+});
+
+describe("requestAddRepositoryRefusal", () => {
+  it("words the noEditor arm", () => {
+    expect(requestAddRepositoryRefusal({ case: "noEditor", value: {} } as never)).toBe("no Emacs is connected to pick the repository in");
+  });
+
+  it("refuses an arm it does not know", () => {
+    expect(() => requestAddRepositoryRefusal({ case: "someFutureArm", value: {} } as never)).toThrow();
   });
 });
 

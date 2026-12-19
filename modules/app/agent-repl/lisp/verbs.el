@@ -89,6 +89,7 @@
 (declare-function agent-repl--ws-by-ref-id "agent-repl-workspace" (id))
 (declare-function agent-repl--ws-switch "agent-repl-workspace" (ws &rest args))
 (declare-function agent-repl--when-minibuffer-free "agent-repl-workspace" (scope label key fn))
+(declare-function agent-repl--open-requested-prompt "agent-repl-workspace" (scope label key command))
 (declare-function agent-repl--pseudo-workspace-name-p "agent-repl-core" (ws))
 (declare-function agent-repl--log-note-workspace-departing "agent-repl-core" (ws))
 (declare-function agent-repl--log-forget-workspace-departure "agent-repl-core" (ws))
@@ -2584,8 +2585,32 @@ The ack still names both facts because the two halves are independently
 new: the repository may be already known while the workspace is freshly
 opened."
   (interactive)
-  (let ((path (agent-repl-verbs--register-repository-read-path))
-        (dispatched-at (agent-repl-host-editor-switch-count)))
+  (agent-repl-verbs--register-repository-path
+   (agent-repl-verbs--register-repository-read-path)))
+
+(defun agent-repl-add-existing-repository (dir)
+  "Register the existing repository DIR, picked as a directory.
+The new-project popup\='s \"Add existing\" button in the sidebar opens this
+picker (`agent-repl-verbs-add-repository-requested\='), since a page cannot
+pick a directory on disk.  DIR is read by `read-directory-name\=', so the
+pick completes through the same interface `SPC .\=' finds files with.  It
+registers exactly as `agent-repl-register-repository\=' does: the main
+worktree opens as a workspace and this editor stands on it."
+  (interactive (list (read-directory-name "Add existing repository: " nil nil t)))
+  (agent-repl-verbs--register-repository-path (expand-file-name dir)))
+
+(defun agent-repl-verbs-add-repository-requested ()
+  "Open the repository picker the daemon asked for (the sidebar\='s button)."
+  (agent-repl--open-requested-prompt
+   '(:agent-repl-central "a repository not yet registered has no workspace sink")
+   "repository picker" 'add-repository
+   #'agent-repl-add-existing-repository))
+
+(defun agent-repl-verbs--register-repository-path (path)
+  "Register the repository PATH is inside, and stand on its main worktree.
+The one RegisterRepository send every picker shares
+\(`agent-repl-register-repository\=', `agent-repl-add-existing-repository\=')."
+  (let ((dispatched-at (agent-repl-host-editor-switch-count)))
     ;; The gesture leaves a mark the instant it is made, exactly as every
     ;; other way of putting a workspace on the roster now does.
     (agent-repl-workspace-progress-report :register-repository :requested path)

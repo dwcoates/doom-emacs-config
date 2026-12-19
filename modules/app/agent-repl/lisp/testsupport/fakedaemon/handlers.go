@@ -764,6 +764,10 @@ func (s *fakeServer) CreateThread(ctx context.Context, req *connect.Request[v1.C
 	return handleUnary[v1.CreateThreadRequest, v1.CreateThreadResponse](ctx, s, "CreateThread", req.Msg)
 }
 
+func (s *fakeServer) RequestAddRepository(ctx context.Context, req *connect.Request[v1.RequestAddRepositoryRequest]) (*connect.Response[v1.RequestAddRepositoryResponse], error) {
+	return handleUnary[v1.RequestAddRepositoryRequest, v1.RequestAddRepositoryResponse](ctx, s, "RequestAddRepository", req.Msg)
+}
+
 func (s *fakeServer) RequestNewThread(ctx context.Context, req *connect.Request[v1.RequestNewThreadRequest]) (*connect.Response[v1.RequestNewThreadResponse], error) {
 	return handleUnary[v1.RequestNewThreadRequest, v1.RequestNewThreadResponse](ctx, s, "RequestNewThread", req.Msg)
 }

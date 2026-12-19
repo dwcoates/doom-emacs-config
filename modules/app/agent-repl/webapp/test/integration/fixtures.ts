@@ -2926,6 +2926,9 @@ export const WATCH_DAEMON_PUSHES = [
   // EMACS stream's alone (Emacs's composer is the chat's only input), skipped
   // as the same skew.
   "newThreadRequested",
+  // The sidebar's Add existing button asking for the repository picker: an
+  // EMACS stream's alone (Emacs reads the directory), skipped as the same skew.
+  "addRepositoryRequested",
   // A banner click, a rail click and an agent's evaluation, each naming its
   // workspace: an EMACS stream's alone (Emacs switches or evaluates, held
   // workspace or not), skipped by a page as the same skew.

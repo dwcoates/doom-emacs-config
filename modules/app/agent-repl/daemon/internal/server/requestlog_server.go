@@ -1276,6 +1276,13 @@ func (s *requestLoggingServer) CreateThread(
 	return serveUnary(s, ctx, "CreateThread", req, s.server.CreateThread)
 }
 
+func (s *requestLoggingServer) RequestAddRepository(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.RequestAddRepositoryRequest],
+) (*connect.Response[agentreplv1.RequestAddRepositoryResponse], error) {
+	return serveUnary(s, ctx, "RequestAddRepository", req, s.server.RequestAddRepository)
+}
+
 func (s *requestLoggingServer) RequestNewThread(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.RequestNewThreadRequest],

@@ -207,6 +207,12 @@ message WatchDaemonResponse {
     // state: never replayed to a late subscriber, because a landing belongs
     // to the moment the project was made.
     DaemonProjectCreated project_created = 17;
+    // THE SIDEBAR'S "ADD EXISTING" BUTTON WAS CLICKED (RequestAddRepository):
+    // open the repository picker, whose pick Emacs registers as
+    // RegisterRepository. Sent ONLY on an Emacs stream. An event, not state:
+    // never replayed to a late subscriber, because a click belongs to the
+    // moment it was made.
+    DaemonAddRepositoryRequested add_repository_requested = 18;
   }
 }
 
@@ -221,6 +227,10 @@ message DaemonProjectCreated {
   // The new repository's main-worktree workspace, which Emacs lands on.
   workspace.v1.WorkspaceRef workspace = 1;
 }
+
+// Open the repository picker (WatchDaemonResponse.add_repository_requested).
+// DELIBERATELY EMPTY: the click is the whole fact.
+message DaemonAddRepositoryRequested {}
 
 // A workspace's rail row was clicked (WatchDaemonResponse.select_requested).
 message DaemonWorkspaceSelectRequested {

@@ -1617,6 +1617,18 @@ as if it were understood."
       ;; Assert
       (should (= asked 1)))))
 
+(ert-deftest agent-repl-test-link-an-add-repository-request-opens-the-picker ()
+  "An `add_repository_requested' push asks verbs.el for the repository picker."
+  (agent-repl-test-link--with-harness
+    ;; Arrange
+    (let ((conn (agent-repl-test-link--connect "127.0.0.1:9001"))
+          (asked 0))
+      (cl-letf (((symbol-function 'agent-repl-verbs-add-repository-requested) (lambda () (cl-incf asked))))
+        ;; Act
+        (agent-repl-test-link--push conn (list :arm :add-repository-requested :value nil)))
+      ;; Assert
+      (should (= asked 1)))))
+
 ;;;; ---- The editor events that name their workspace ----
 
 (ert-deftest agent-repl-test-link-a-banner-click-reaches-the-host-with-its-ref ()

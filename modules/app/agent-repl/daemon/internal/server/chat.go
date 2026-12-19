@@ -120,11 +120,9 @@ func (s *server) RequestNewThread(
 	push := &agentreplv1.WatchDaemonResponse{Push: &agentreplv1.WatchDaemonResponse_NewThreadRequested{
 		NewThreadRequested: &agentreplv1.DaemonNewThreadRequested{},
 	}}
-	reached := s.pushToEditors(rpc, push, everyEditor, nil)
-	if reached == 0 {
-		return answer(resp, s.refuse(s.log, rpc, resp, s.fill(refusal{Arm: "no_editor", Reason: "no Emacs is connected to open the new-thread prompt"})))
+	if reached, cerr := s.relayEditorPrompt(rpc, resp, push, "new-thread prompt"); !reached {
+		return answer(resp, cerr)
 	}
-	s.log.Info(rpc, "asked the editors to open the new-thread prompt", dlog.Context{"editors": reached})
 	resp.Result = &agentreplv1.RequestNewThreadResponse_Success{Success: &agentreplv1.RequestNewThreadSuccess{}}
 	return connect.NewResponse(resp), nil
 }

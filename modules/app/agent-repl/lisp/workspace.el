@@ -1677,6 +1677,23 @@ state it acts on only needs to run once."
                       :label label :key (prin1-to-string key) :held (length agent-repl--minibuffer-held) :depth (minibuffer-depth))
     :held))
 
+(defun agent-repl--open-requested-prompt (scope label key command)
+  "Run COMMAND interactively: a page\='s button asked for its prompt.
+A page takes no typed input, so a button whose answer must be typed or
+picked (the new-thread prompt, the repository picker) is relayed by the
+daemon to Emacs, which opens COMMAND\='s prompt.  The relay arrives in the
+daemon link\='s process filter, so the prompt opens from a timer, and is
+held while another minibuffer is open (`agent-repl--when-minibuffer-free\=',
+which SCOPE, LABEL and KEY are handed to)."
+  (agent-repl--info scope "elisp.workspace.prompt-requested label={label} command={command}"
+                    :label label :command (symbol-name command))
+  (run-at-time
+   0 nil
+   (lambda ()
+     (agent-repl--when-minibuffer-free
+      scope label key
+      (lambda (_released) (call-interactively command))))))
+
 (defun agent-repl--minibuffer-release-arm ()
   "Schedule the release of the held frame work, on a minibuffer\='s exit.
 On `minibuffer-exit-hook', which runs while the exiting minibuffer is
