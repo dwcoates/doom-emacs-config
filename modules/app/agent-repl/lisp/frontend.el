@@ -383,12 +383,22 @@ page's web view is its own buffer's, so a slot is free to create."
 (defun agent-repl--frontend-slot-display (buf xw)
   "Make slot BUF display the xwidget XW; non-nil when that changed anything.
 A slot already displaying XW is left alone, so no window showing it
-redraws for nothing."
+redraws for nothing.
+
+A SLOT HANDED ANOTHER XWIDGET FITS IT TO EVERY WINDOW SHOWING THE SLOT
+\(`agent-repl--frontend-fit-webview-to-window').  A page keeps the size it
+had when it was last shown, and a switch swaps xwidgets inside the same
+slot buffer, which no window hook sees: after the user resized the sidebar
+or the composer (window-sizes.el), a switch drew the arriving page at its
+old size, leaving a blank strip beside and under it (owner report,
+2026-12-19)."
   (with-current-buffer buf
     (let ((spec (list 'xwidget :xwidget xw)))
       (unless (equal (get-text-property (point-min) 'display) spec)
         (let ((inhibit-read-only t))
           (put-text-property (point-min) (1+ (point-min)) 'display spec))
+        (dolist (window (get-buffer-window-list buf 'no-minibuf t))
+          (agent-repl--frontend-fit-webview-to-window window))
         t))))
 
 (defun agent-repl--frontend-widget-size (xw)

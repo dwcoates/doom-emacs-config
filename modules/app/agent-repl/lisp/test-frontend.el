@@ -1339,6 +1339,38 @@ The startup check's record is bound fresh, so BODY's writes to
             (should (equal (get-text-property (point-min) 'display) '(xwidget :xwidget xw-b)))))
       (kill-buffer buf))))
 
+(ert-deftest agent-repl-test-frontend-a-slot-handed-another-xwidget-fits-it-to-its-windows ()
+  "A slot handed another xwidget fits it to every window showing the slot."
+  ;; Arrange
+  (let ((buf (agent-repl--frontend-make-slot-buffer " *slot-test*" 'xw-a))
+        (fitted nil))
+    (unwind-protect
+        (cl-letf (((symbol-function 'get-buffer-window-list)
+                   (lambda (b &rest _) (and (eq b buf) '(win-1 win-2))))
+                  ((symbol-function 'agent-repl--frontend-fit-webview-to-window)
+                   (lambda (w) (push w fitted))))
+          ;; Act
+          (agent-repl--frontend-slot-display buf 'xw-b)
+          ;; Assert
+          (should (equal (nreverse fitted) '(win-1 win-2))))
+      (kill-buffer buf))))
+
+(ert-deftest agent-repl-test-frontend-a-slot-handed-its-own-xwidget-fits-nothing ()
+  "A slot already displaying the xwidget handed it resizes nothing."
+  ;; Arrange
+  (let ((buf (agent-repl--frontend-make-slot-buffer " *slot-test*" 'xw-a))
+        (fitted nil))
+    (unwind-protect
+        (cl-letf (((symbol-function 'get-buffer-window-list)
+                   (lambda (&rest _) '(win-1)))
+                  ((symbol-function 'agent-repl--frontend-fit-webview-to-window)
+                   (lambda (w) (push w fitted))))
+          ;; Act
+          (agent-repl--frontend-slot-display buf 'xw-a)
+          ;; Assert
+          (should-not fitted))
+      (kill-buffer buf))))
+
 (ert-deftest agent-repl-test-frontend-a-slot-handed-its-own-xwidget-changes-nothing ()
   "A slot already displaying the xwidget handed it answers nil."
   (let ((buf (agent-repl--frontend-make-slot-buffer " *slot-test*" 'xw-a)))
