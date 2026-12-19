@@ -382,8 +382,9 @@ resize is told to the size observer, which must not take it for the user's."
 A left side window: the frame's whole height, one for every workspace,
 whose mode line is the composer's border run on under it
 \(`agent-repl--sidebar-view-draw-bottom-border').  A standing one is
-only put back to the shared width.  Returns the window, or nil in fullscreen mode
-\(`agent-repl-fullscreen-mode'), which keeps it off the frame."
+only put back to the shared width.  Returns the window, or nil in
+fullscreen mode (`agent-repl-fullscreen-mode'), which keeps it off
+the frame."
   (unless agent-repl-fullscreen-mode
     (agent-repl-sidebar-view-ensure)
     (or (when-let ((standing (agent-repl-sidebar-view-window)))
