@@ -2162,13 +2162,13 @@ workspace from the working directory, so no source tag rides it."
 
 (ert-deftest agent-repl-input-background-is-the-webapp-composer-color ()
   "The composer's default background is the webapp's dark `--sidebar-ground'.
-That is the ground the sidebar, footer and composer share, #171717.
+That is the ground the sidebar, footer and composer share, #1a1713.
 The ert suite may not read webapp/src/styles.css, so the shared value is
 pinned on both sides: here, and in webapp/test/styles.test.ts."
   ;; Arrange / Act.
   (let ((background (eval (car (get 'agent-repl-input-background 'standard-value)))))
     ;; Assert.
-    (should (equal background "#171717"))))
+    (should (equal background "#1a1713"))))
 
 (ert-deftest agent-repl-input-mode-wraps-at-word-boundaries ()
   "The composer soft-wraps long lines at word boundaries."
