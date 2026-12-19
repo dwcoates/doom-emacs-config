@@ -20,14 +20,17 @@
 ;;;; ---- Tests: Input panel height ----
 
 (ert-deftest agent-repl-test-panels-input-height-fraction-default ()
-  "The composer defaults to 18.4% of the frame's main area, leaving the webview the rest."
-  (should (= (default-value 'agent-repl-input-height-fraction) 0.184)))
+  "The composer defaults to the owner's resized 0.105882 of the frame's main area."
+  (should (= (default-value 'agent-repl-input-height-fraction) 0.105882)))
 
 (ert-deftest agent-repl-test-panels-input-height-line-offset-default ()
-  "The composer defaults to five lines shorter than the fraction alone:
-one by the 2026-10-02 ruling, one for the mode line it no longer draws,
-one by the 2026-11-02 request, and two by the 2026-11-24 request."
-  (should (= (default-value 'agent-repl-input-height-line-offset) -5)))
+  "The composer's default fraction is already the owner's size, so no offset applies."
+  (should (= (default-value 'agent-repl-input-height-line-offset) 0)))
+
+(ert-deftest agent-repl-test-panels-sidebar-width-fraction-default ()
+  "The sidebar defaults to the owner's resized 0.177165 of the frame's width."
+  (require 'sidebar-view)
+  (should (= (default-value 'agent-repl-sidebar-view-width-fraction) 0.177165)))
 
 ;;;; ---- Tests: Panel visibility predicates ----
 

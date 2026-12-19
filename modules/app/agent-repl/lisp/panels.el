@@ -145,7 +145,7 @@ ladder unscreened from their own call sites."
        (not (agent-repl--ws-known-p ws))
        (not (agent-repl--preregistration-log-workspace-p ws))))
 
-(defcustom agent-repl-input-height-fraction 0.184
+(defcustom agent-repl-input-height-fraction 0.105882
   "Fraction of the frame's main area allocated to the input panel.
 
 Read ONCE PER FRAME GEOMETRY by `agent-repl-window--input-height', which
@@ -157,15 +157,12 @@ a remount."
   :type 'number
   :group 'agent-repl)
 
-(defcustom agent-repl-input-height-line-offset -5
+(defcustom agent-repl-input-height-line-offset 0
   "Lines added to the composer height `agent-repl-input-height-fraction' yields.
 Applied by `agent-repl-window--input-height' after the fraction is
-rounded to lines, so the default of -5 makes the composer exactly five
-lines shorter than the fraction alone on every frame size: one by the
-owner's ruling of 2026-10-02, one more for the mode line the composer
-no longer draws (owner ruling, 2026-10-31), one more by the owner's
-request of 2026-11-02, and two more by the owner's request of
-2026-11-24.  The minimum
+rounded to lines.  The default is 0: the default fraction is the size
+the owner had resized the composer to (owner ruling 2026-12-19), which
+already includes every earlier line the offset used to take off.  The minimum
 \(`agent-repl-window--input-height-minimum') still holds."
   :type 'integer
   :group 'agent-repl)
