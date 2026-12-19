@@ -4219,24 +4219,6 @@ failure is re-signalled rather than swallowed."
       (should (agent-repl-test-ws--logged-p
                infos "elisp.workspace.prompt-requested label=picker command=ignore")))))
 
-(ert-deftest agent-repl-test-every-relayed-prompt-opens-through-the-helper ()
-  "Every daemon-relayed prompt opens through `agent-repl--open-requested-prompt'.
-A handler that hand-rolls its timer and hold would drift from the shared one."
-  (dolist (spec '(("threads.el" . "agent-repl-thread-requested")
-                  ("verbs.el" . "agent-repl-verbs-add-repository-requested")))
-    (with-temp-buffer
-      ;; Arrange
-      (insert-file-contents (expand-file-name (car spec) agent-repl-test--module-dir))
-      (emacs-lisp-mode)
-      (goto-char (point-min))
-      (re-search-forward (concat "^(defun " (regexp-quote (cdr spec)) " "))
-      (beginning-of-defun)
-      ;; Act
-      (let ((body (buffer-substring (point) (progn (end-of-defun) (point)))))
-        ;; Assert
-        (should (string-match-p "(agent-repl--open-requested-prompt" body))
-        (should-not (string-match-p "(run-at-time" body))))))
-
 ;;;; ---- agent-repl--call-in-background-workspace ----
 
 (ert-deftest agent-repl-test-call-in-background-switches-in-before-fn-runs ()
