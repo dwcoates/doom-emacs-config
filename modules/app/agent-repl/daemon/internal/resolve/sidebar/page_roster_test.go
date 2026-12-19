@@ -7,14 +7,12 @@ import (
 	"testing"
 	"time"
 
-	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/resolve/footer"
 	"agent-repld/internal/resolve/sidebar"
-	"agent-repld/internal/shimclient"
 	"agent-repld/internal/wsm"
 )
 
@@ -72,10 +70,7 @@ func newFloorRig(t *testing.T, floor int, names []string, mark ...func(*wsm.Work
 	}
 	reg := registry(wss...)
 	r.SetRegistry(reg)
-	for _, ws := range reg.Workspaces {
-		r.OnLink(ws.ID, shimclient.LinkConnected)
-		r.OnSessionStarted(ws.ID, &conversationv1.SessionStarted{VendorSessionId: "vendor-" + string(ws.ID)})
-	}
+	liveRegistry(r, reg)
 	rig.sidebarResolver = sidebarResolver{Resolver: r, surfaces: surfaces}
 	return rig
 }

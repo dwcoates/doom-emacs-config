@@ -130,6 +130,18 @@ func TestVisibilityReasons(t *testing.T) {
 			inputs: []VisibilityInput{{ID: "a", UnfoldedLead: true, Selected: true}}, id: "a", want: ReasonSelected},
 		{name: "a lead that is not an unfolded one and takes no tab has not_open",
 			inputs: []VisibilityInput{{ID: "a"}}, id: "a", want: ReasonNotOpen},
+		{name: "a tabless lead whose result is read and asks nothing has not_open",
+			inputs: []VisibilityInput{{ID: "a", Lead: true, Working: true, Starting: true, TopPriority: true, AlwaysShown: true}}, id: "a", want: ReasonNotOpen},
+		{name: "a tabless lead whose result is unread has lead_awaits_user",
+			inputs: []VisibilityInput{{ID: "a", Lead: true, Unviewed: true}}, id: "a", want: ReasonLeadAwaitsUser},
+		{name: "a tabless lead whose ask waits on the user has lead_awaits_user",
+			inputs: []VisibilityInput{{ID: "a", Lead: true, Attention: true}}, id: "a", want: ReasonLeadAwaitsUser},
+		{name: "an unfolded lead that awaits the user keeps unfolded_lead",
+			inputs: []VisibilityInput{{ID: "a", Lead: true, UnfoldedLead: true, Unviewed: true}}, id: "a", want: ReasonUnfoldedLead},
+		{name: "a lead that awaits the user and is the selection has selected",
+			inputs: []VisibilityInput{{ID: "a", Lead: true, Unviewed: true, Selected: true}}, id: "a", want: ReasonSelected},
+		{name: "a workspace that is not open and no lead has not_open though its result is unread and it asks",
+			inputs: []VisibilityInput{{ID: "a", Unviewed: true, Attention: true}}, id: "a", want: ReasonNotOpen},
 		{name: "a covered parent visible only through its child has parent_of_visible",
 			inputs: []VisibilityInput{{ID: "p", Open: true, Covered: true}, {ID: "c", Parent: under("p"), Open: true, Covered: true, Working: true}}, id: "p", want: ReasonParentOfVisible},
 		{name: "a covered parent with its own reason keeps it",
@@ -162,6 +174,7 @@ func TestEveryReasonDecidesTheVisibilityTheDerivationAnswers(t *testing.T) {
 		{ID: "n"}, {ID: "cv", Open: true, Covered: true}, {ID: "u", Open: true},
 		{ID: "w", Open: true, Covered: true, Working: true}, {ID: "p", Open: true, Covered: true},
 		{ID: "c", Parent: under("p"), Open: true, Covered: true, Unviewed: true}, {ID: "s", Open: true, Selected: true},
+		{ID: "l", Lead: true, Unviewed: true},
 	}
 
 	// Act

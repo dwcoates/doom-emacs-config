@@ -56,20 +56,25 @@ func foldedOne() sidebar.Registry {
 	return withSpaceLeads(reg)
 }
 
+// liveSession brings WS to a proven, idle session: its link connected and its
+// session started.
+func liveSession(r sidebar.Resolver, ws ids.WorkspaceID) {
+	r.OnLink(ws, shimclient.LinkConnected)
+	r.OnSessionStarted(ws, &conversationv1.SessionStarted{VendorSessionId: "vendor-" + string(ws)})
+}
+
 // liveRegistry brings every workspace REG registers to a proven, idle session
-// (see live), so none is the not-yet-started one a fold leaves visible.
+// (liveSession), so none is the not-yet-started one a fold leaves visible.
 func liveRegistry(r sidebar.Resolver, reg sidebar.Registry) {
 	for _, ws := range reg.Workspaces {
-		r.OnLink(ws.ID, shimclient.LinkConnected)
-		r.OnSessionStarted(ws.ID, &conversationv1.SessionStarted{VendorSessionId: "vendor-" + string(ws.ID)})
+		liveSession(r, ws.ID)
 	}
 }
 
 // working brings WS to a running turn: its session is live and a prompt's
 // turn runs.
 func working(r sidebarResolver, ws ids.WorkspaceID) {
-	r.OnLink(ws, shimclient.LinkConnected)
-	r.OnSessionStarted(ws, &conversationv1.SessionStarted{VendorSessionId: "vendor-" + string(ws)})
+	liveSession(r, ws)
 	r.SetTurn(ws, &footer.TurnStarted{At: epoch, Act: footer.ActPrompt})
 	r.AckTurn(ws)
 }
@@ -1188,5 +1193,82 @@ func TestAFoldedRepositorysLeadsAreNotVisible(t *testing.T) {
 		if got := r.Visibility(id); got != wsm.NotVisible {
 			t.Fatalf("%s visibility = %v, want not_visible: a folded repository holds no lead's page", name, got)
 		}
+	}
+}
+
+// foldedLeadAwaiting is foldedOne with its repository's lead's record changed
+// by EDIT, and that lead's id.
+func foldedLeadAwaiting(edit func(*wsm.Workspace)) (sidebar.Registry, ids.WorkspaceID) {
+	reg := foldedOne()
+	lead := wsmtest.RepositoryLeadID(reg.Repositories[0].ID)
+	for i := range reg.Workspaces {
+		if reg.Workspaces[i].ID == lead {
+			edit(&reg.Workspaces[i])
+		}
+	}
+	return reg, lead
+}
+
+func TestAFoldedRepositorysLeadIsVisibleWhileItAwaitsTheUser(t *testing.T) {
+	asking := func(ws *wsm.Workspace) { ws.Attention = true }
+	tests := []struct {
+		name string
+		edit func(*wsm.Workspace)
+		act  func(t *testing.T, r sidebarResolver, lead ids.WorkspaceID)
+		want wsm.Visibility
+	}{
+		{name: "a lead whose turn ended with its result unread holds its page",
+			edit: func(*wsm.Workspace) {},
+			act:  func(_ *testing.T, r sidebarResolver, lead ids.WorkspaceID) { turnFinished(r, lead) },
+			want: wsm.UnselectedVisible},
+		{name: "a lead whose unread result the user then read holds none",
+			edit: func(*wsm.Workspace) {},
+			act: func(_ *testing.T, r sidebarResolver, lead ids.WorkspaceID) {
+				turnFinished(r, lead)
+				r.SetInteracted(lead, afterTurnEnd)
+			},
+			want: wsm.NotVisible},
+		{name: "a lead whose ask waits on the user holds its page",
+			edit: asking,
+			act:  func(_ *testing.T, r sidebarResolver, lead ids.WorkspaceID) { liveSession(r, lead) },
+			want: wsm.UnselectedVisible},
+		{name: "a lead whose ask waits at its cold gate holds none",
+			edit: asking,
+			act: func(t *testing.T, r sidebarResolver, lead ids.WorkspaceID) {
+				liveSession(r, lead)
+				footerOf(t, r).SetColdGate(lead, footer.ColdGate{Standing: true, Cost: footer.FiguredLine{Lead: "cold"}})
+				r.FooterStatusChanged(lead)
+			},
+			want: wsm.NotVisible},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			reg, lead := foldedLeadAwaiting(tt.edit)
+			r := arrange(t)
+			r.SetRegistry(reg)
+
+			// Act
+			tt.act(t, r, lead)
+
+			// Assert
+			if got := r.Visibility(lead); got != tt.want {
+				t.Fatalf("lead visibility = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLiveSessionBringsAWorkspaceToAnIdleProvenSession(t *testing.T) {
+	// Arrange
+	r := arrange(t)
+	r.SetRegistry(registry(workspace(string(theWS), "one")))
+
+	// Act
+	liveSession(r, theWS)
+
+	// Assert
+	if got := statusName(onlyRow(t, r)); got != "ready" {
+		t.Fatalf("status = %q, want ready: the link is connected and the session started", got)
 	}
 }

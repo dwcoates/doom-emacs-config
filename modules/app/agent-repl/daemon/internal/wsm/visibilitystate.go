@@ -114,6 +114,13 @@ type VisibilityInput struct {
 	// (Open is false), yet its page stays loaded while its repository is
 	// unfolded.
 	UnfoldedLead bool
+	// Lead reports whether it is a space's lead drawn as the space's header,
+	// which takes no tab (Open is false).
+	Lead bool
+	// Attention reports whether a host notification it raised (a question or
+	// a permission ask) still waits on the user: the roster's attention
+	// marker.
+	Attention bool
 }
 
 // VisibilityReason is WHY a workspace has its visibility: the one rule of
@@ -161,6 +168,12 @@ const (
 	// ReasonCoveredAlwaysShown is a covered standing lead or queue-bypass
 	// holder, which a fold never hides (Workspace.AlwaysShown).
 	ReasonCoveredAlwaysShown
+	// ReasonLeadAwaitsUser is a lead that takes no tab whose last result is
+	// unread or whose ask waits on the user: visible, though no rule above
+	// makes it so, because its desktop banner may be clicked any moment and
+	// a click must find its page already loaded. Its header draws no number
+	// either way, so only the allocations change.
+	ReasonLeadAwaitsUser
 	// ReasonParentOfVisible is a covered workspace none of whose own inputs
 	// keeps it visible, visible only because a workspace under it is (the
 	// selection included): the unbroken chain of rows above every visible one.
@@ -171,7 +184,7 @@ const (
 // that states a value for each (a gauge set to 0 for a reason none holds).
 var VisibilityReasonsAll = []VisibilityReason{
 	ReasonNotOpen, ReasonMergeWaiting, ReasonCoveredEvicted, ReasonCovered, ReasonSelected, ReasonUnfoldedLead, ReasonUncovered, ReasonCoveredWorking,
-	ReasonCoveredUnviewed, ReasonCoveredStarting, ReasonCoveredTopPriority, ReasonCoveredAlwaysShown, ReasonParentOfVisible,
+	ReasonCoveredUnviewed, ReasonCoveredStarting, ReasonCoveredTopPriority, ReasonCoveredAlwaysShown, ReasonLeadAwaitsUser, ReasonParentOfVisible,
 }
 
 // String names the reason as the metrics label it.
@@ -201,6 +214,8 @@ func (r VisibilityReason) String() string {
 		return "covered_top_priority"
 	case ReasonCoveredAlwaysShown:
 		return "covered_always_shown"
+	case ReasonLeadAwaitsUser:
+		return "lead_awaits_user"
 	case ReasonParentOfVisible:
 		return "parent_of_visible"
 	default:
@@ -216,7 +231,7 @@ func (r VisibilityReason) Visibility() Visibility {
 	case ReasonSelected:
 		return Selected
 	case ReasonUnfoldedLead, ReasonUncovered, ReasonCoveredWorking, ReasonCoveredUnviewed, ReasonCoveredStarting,
-		ReasonCoveredTopPriority, ReasonCoveredAlwaysShown, ReasonCoveredEvicted, ReasonParentOfVisible:
+		ReasonCoveredTopPriority, ReasonCoveredAlwaysShown, ReasonCoveredEvicted, ReasonLeadAwaitsUser, ReasonParentOfVisible:
 		return UnselectedVisible
 	default:
 		panic(fmt.Sprintf("wsm: visibility reason %d decides no visibility", int(r)))
@@ -229,6 +244,8 @@ func ownReason(in VisibilityInput) VisibilityReason {
 	switch {
 	case in.UnfoldedLead:
 		return ReasonUnfoldedLead
+	case in.Lead && (in.Unviewed || in.Attention):
+		return ReasonLeadAwaitsUser
 	case !in.Open:
 		return ReasonNotOpen
 	case in.Evicted && in.Covered:
@@ -269,6 +286,9 @@ func ownReason(in VisibilityInput) VisibilityReason {
 //     (AlwaysShown) is always visible, whatever covers it;
 //   - the lead of an unfolded repository's space or of its merge queue's space
 //     (UnfoldedLead) is visible though it takes no tab;
+//   - any other lead that takes no tab (Lead) is visible while its last
+//     result is unread (Unviewed) or its ask waits on the user (Attention),
+//     so the click on its desktop banner finds its page loaded;
 //   - the parent of a visible workspace is visible, recursively, so every
 //     visible workspace has an unbroken chain of rows above it;
 //   - the selection is Selected, whatever the rules above say.

@@ -121,6 +121,12 @@ The settled rulings and their reasons are in
   that no fold has rendered invisible as inactive; a backlogged, closed or
   merged workspace is never visible. The daemon states it on every row
   (`frontend.v1.RosterRowVisibility`, derived by `wsm.Visibilities`).
+- A space's lead, drawn as its header, takes no number, so its visibility
+  decides only its allocations. It is visible while it is the selection,
+  while it leads an unfolded repository's space or its merge queue's, and
+  while its last result is unread or its ask waits on the user
+  (`wsm.ReasonLeadAwaitsUser`), so a click on its desktop banner finds its
+  page loaded.
 - Visibility closely corresponds to whether a workspace's allocations are
   present: its page in the webapp, its shim, and Emacs's slot for it (its
   top bar, its composer, its perspective). The selection is the one
