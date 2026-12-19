@@ -411,10 +411,12 @@ func TestASubsectionsHeaderCountsItsHiddenWorkspaces(t *testing.T) {
 			members: func(f bool) []wsm.Workspace { return []wsm.Workspace{member("wa", f), member("wb", f)} },
 		},
 		{
-			name:    "a folded subsection counts every member its fold hides",
-			folded:  true,
-			members: func(f bool) []wsm.Workspace { return []wsm.Workspace{member("wa", f), member("wb", f), member("wc", f)} },
-			want:    3,
+			name:   "a folded subsection counts every member its fold hides",
+			folded: true,
+			members: func(f bool) []wsm.Workspace {
+				return []wsm.Workspace{member("wa", f), member("wb", f), member("wc", f)}
+			},
+			want: 3,
 		},
 		{
 			name:   "a folded subsection does not count the members it still draws",
