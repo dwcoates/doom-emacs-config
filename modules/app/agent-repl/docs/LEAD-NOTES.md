@@ -323,7 +323,7 @@ Its brief names this file, and it is the lead's to write.
   socket-holder-watcher`) and the landed build rolls out. A second record of
   this message after that roll-out is a new defect, not this one.
 - A gate whose Go ERT-driver tests all fail with `emacs: dlopen(...native-lisp/.../preloaded/*.eln ... no such file)`
-  ran while `/Applications/Emacs.app` was being replaced: on 2026-11-30T23:05Z the
+  ran while `/Applications/Zettel Emacs.app` was being replaced: on 2026-11-30T23:05Z the
   `webview-inspectable` workspace reinstalled Emacs from the pinned fork mid-gate,
   and every test that spawns the host Emacs read a half-copied bundle. It is not
   a defect of the branch under test; once the bundle is whole the same cases pass

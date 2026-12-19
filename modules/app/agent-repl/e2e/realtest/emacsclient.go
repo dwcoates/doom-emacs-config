@@ -30,7 +30,7 @@ import (
 // config gets nothing added to it, so the wrapper travels in the form itself.
 
 // EmacsBinDir is where Emacs.app keeps its command-line tools on macOS.
-const EmacsBinDir = "/Applications/Emacs.app/Contents/MacOS/bin"
+const EmacsBinDir = "/Applications/Zettel Emacs.app/Contents/MacOS/bin"
 
 // EmacsClientPath is the emacsclient a realtest uses. Explicitly the one inside
 // Emacs.app rather than whatever is on PATH: a Homebrew emacsclient of a

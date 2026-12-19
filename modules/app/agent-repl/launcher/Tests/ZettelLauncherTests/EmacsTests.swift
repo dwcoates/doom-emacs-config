@@ -6,10 +6,10 @@ import XCTest
 final class EmacsApplicationTests: XCTestCase {
     func testTheBundleNamesThePinnedApp() throws {
         // Act
-        let app = try emacsApplication(info: [emacsApplicationKey: "/Applications/Emacs.app"])
+        let app = try emacsApplication(info: [emacsApplicationKey: "/Applications/Zettel Emacs.app"])
 
         // Assert
-        XCTAssertEqual(app.path, "/Applications/Emacs.app")
+        XCTAssertEqual(app.path, "/Applications/Zettel Emacs.app")
     }
 
     func testABundleWithoutTheKeyIsRefused() {
@@ -54,7 +54,7 @@ final class EmacsApplicationTests: XCTestCase {
 final class EmacsForwarderTests: XCTestCase {
     struct OpenFailed: Error {}
 
-    let app = URL(fileURLWithPath: "/Applications/Emacs.app")
+    let app = URL(fileURLWithPath: "/Applications/Zettel Emacs.app")
 
     func forwarder(exists: Bool, failure: Error?, opened: @escaping (URL) -> Void, log: RecordingLogger) -> EmacsForwarder {
         EmacsForwarder(app: app, exists: { _ in exists }, open: { url, done in opened(url); done(failure) }, log: log)
@@ -72,7 +72,7 @@ final class EmacsForwarderTests: XCTestCase {
         // Assert
         XCTAssertEqual(opened, [app])
         let record = log.first(.debug, "brought Emacs forward")
-        XCTAssertEqual(record?.context["app"], "/Applications/Emacs.app")
+        XCTAssertEqual(record?.context["app"], "/Applications/Zettel Emacs.app")
         XCTAssertEqual(record?.context["reason"], "a banner was clicked")
     }
 
@@ -88,7 +88,7 @@ final class EmacsForwarderTests: XCTestCase {
         // Assert
         XCTAssertEqual(opened, [])
         let record = log.first(.error, "the pinned Emacs app is not installed; nothing was brought forward")
-        XCTAssertEqual(record?.context["app"], "/Applications/Emacs.app")
+        XCTAssertEqual(record?.context["app"], "/Applications/Zettel Emacs.app")
         XCTAssertEqual(record?.context["reason"], "Zettel was opened by hand")
         XCTAssertEqual(log.records.count, 1)
     }
@@ -103,7 +103,7 @@ final class EmacsForwarderTests: XCTestCase {
 
         // Assert
         let record = log.first(.error, "bringing Emacs forward failed")
-        XCTAssertEqual(record?.context["app"], "/Applications/Emacs.app")
+        XCTAssertEqual(record?.context["app"], "/Applications/Zettel Emacs.app")
         XCTAssertEqual(record?.context["cause"], "OpenFailed()")
         XCTAssertNil(log.first(.debug, "brought Emacs forward"))
     }

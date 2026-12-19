@@ -73,7 +73,7 @@ fresh_world() {
     : >"$W/root/armed/sidecar-303"
     printf '101 /x/agent-repld\n303 /bin/zsh\n' >"$W/ps-table"
     # pid, rss, cpu time, args: the columns the sampler asks ps for.
-    printf '  101  51200     0:01.50 /Users/someone/.config/doom/modules/app/agent-repl/daemon/bin/agent-repld --serve\n  404  20480     1:02.00 node /x/dist/main.js --listen /s.sock\n  505  10240     0:00.10 /bin/zsh -zsh\n  606  40960     3:00.00 /Applications/Emacs.app/Contents/MacOS/Emacs\n  707  81920     4:00.00 /System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent\n' >"$W/ps-all"
+    printf '  101  51200     0:01.50 /Users/someone/.config/doom/modules/app/agent-repl/daemon/bin/agent-repld --serve\n  404  20480     1:02.00 node /x/dist/main.js --listen /s.sock\n  505  10240     0:00.10 /bin/zsh -zsh\n  606  40960     3:00.00 /Applications/Zettel Emacs.app/Contents/MacOS/Emacs\n  707  81920     4:00.00 /System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent\n' >"$W/ps-all"
     : >"$W/log"
 }
 

@@ -143,7 +143,10 @@ MODULE_ROOT="$(cd "$THIS_DIR/.." && pwd)"
 readonly EXIT_DECLINED=77
 readonly EXIT_INCOMPLETE=78
 
-readonly EMACS_APP=/Applications/Emacs.app
+# The one canonical app (requirements.json's emacs install.source.darwin.app).
+# AGENT_REPL_REALTEST_EMACS_APP overrides it for bin/test-realtest.sh, which
+# must not depend on the host having the app installed.
+readonly EMACS_APP="${AGENT_REPL_REALTEST_EMACS_APP:-/Applications/Zettel Emacs.app}"
 
 # The emacsclient inside the bundle, explicitly rather than whatever is on PATH:
 # a Homebrew emacsclient of a different version can fail to speak to this

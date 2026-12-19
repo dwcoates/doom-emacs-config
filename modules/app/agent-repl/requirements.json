@@ -142,7 +142,7 @@
               "TREE_SITTER_CFLAGS=-I{brew:tree-sitter}/include",
               "TREE_SITTER_LIBS={brew:tree-sitter}/lib/libtree-sitter.a"
             ],
-            "app": "/Applications/Emacs.app"
+            "app": "/Applications/Zettel Emacs.app"
           },
           "linux": {
             "configuration_features": [

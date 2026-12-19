@@ -2662,7 +2662,7 @@ Read `*Messages*` from the GUI Emacs through its application binary and the
 server socket under `$TMPDIR/emacs501/`:
 
 ```sh
-/Applications/Emacs.app/Contents/MacOS/bin/emacsclient \
+"/Applications/Zettel Emacs.app/Contents/MacOS/bin/emacsclient" \
   --socket-name "${TMPDIR}emacs501/server" \
   --eval '(with-current-buffer "*Messages*" (buffer-substring-no-properties (point-min) (point-max)))'
 ```
