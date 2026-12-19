@@ -1483,6 +1483,44 @@ DRAWN, so a later tab started later.  Binds `switched' and `logged'."
     (should (member "elisp.commands.last-started-in-repository-none from=here candidates=1"
                     logged))))
 
+;;;; ---- The repository-lead jump ----
+
+(defmacro agent-repl-test-commands--with-repository-lead (shown lead &rest body)
+  "Run BODY standing on SHOWN, whose repository's lead is the ref LEAD (or nil).
+Binds `switched' to the (TARGET . TRIGGER) requested and `logged'."
+  (declare (indent 2))
+  `(let ((switched nil) (logged nil))
+     (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () ,shown))
+               ((symbol-function 'agent-repl--ws-log-name) (lambda (ws) ws))
+               ((symbol-function 'agent-repl--ws-get) (lambda (_ws _key) '(:id "me")))
+               ((symbol-function 'agent-repl-roster-ws-repository-lead) (lambda (_ws) ,lead))
+               ((symbol-function 'agent-repl--emit-info) (agent-repl-test--record-into logged))
+               ((symbol-function 'agent-repl-host-request-switch)
+                (lambda (ws trigger) (setq switched (cons ws trigger))))
+               ((symbol-function 'message) (lambda (&rest _) nil)))
+       ,@body)))
+
+(ert-deftest agent-repl-test-commands-repository-lead-requests-the-lead ()
+  "From a member, the lead's ref is requested and the jump is logged."
+  (agent-repl-test-commands--with-repository-lead "here" '(:id "lead")
+    (agent-repl-switch-to-repository-lead)
+    (should (equal switched '((:id "lead") . repository-lead)))
+    (should (member "elisp.commands.repository-lead from=here target=lead" logged))))
+
+(ert-deftest agent-repl-test-commands-repository-lead-on-the-lead-is-a-logged-no-op ()
+  "Standing on the lead requests nothing and says so in the log."
+  (agent-repl-test-commands--with-repository-lead "here" '(:id "me")
+    (agent-repl-switch-to-repository-lead)
+    (should-not switched)
+    (should (member "elisp.commands.repository-lead-here from=here" logged))))
+
+(ert-deftest agent-repl-test-commands-repository-lead-without-a-space-is-a-logged-no-op ()
+  "A workspace no space holds requests nothing and says so in the log."
+  (agent-repl-test-commands--with-repository-lead "here" nil
+    (agent-repl-switch-to-repository-lead)
+    (should-not switched)
+    (should (member "elisp.commands.repository-lead-none from=here" logged))))
+
 ;;;; ---- Navigation follows the DRAWN tab order ----
 
 ;; The bar is drawn from `agent-repl-roster-tab-order' (roster.el), so that

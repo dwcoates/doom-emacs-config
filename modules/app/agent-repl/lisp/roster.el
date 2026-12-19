@@ -688,6 +688,20 @@ repository\" reader in Emacs shares.  Nil when WS is nil or no workspace
   (let ((id (and ws (plist-get (agent-repl--ws-get ws :ref) :id))))
     (and id (agent-repl-roster-repository-of id))))
 
+(defun agent-repl-roster-ws-repository-lead (ws)
+  "Return the `WorkspaceRef' of the lead of the repository holding workspace WS, or nil.
+The lead is the open row leading that repository's space
+\(`agent-repl-roster-spaces'), the one `agent-repl-roster-repository-of'
+finds WS under.  Nil when WS is nil or no workspace, or when no space holds
+it yet."
+  (let ((id (and ws (plist-get (agent-repl--ws-get ws :ref) :id)))
+        (found nil))
+    (when id
+      (dolist (lead (agent-repl-roster-spaces))
+        (when (and (null found) (agent-repl-roster--space-holds-id-p lead id))
+          (setq found (agent-repl-roster-row-ref (plist-get lead :row))))))
+    found))
+
 ;;;; ---- The merged pages ------------------------------------------------
 ;;
 ;; A MERGED WORKSPACE IS IN NO STREAM (`frontend.v1.RosterPush'): it is

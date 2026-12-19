@@ -135,6 +135,7 @@
 (declare-function agent-repl-verbs--conn "agent-repl-verbs" (&optional ws))
 (defvar agent-repl-roster-merged-page-size)
 (declare-function agent-repl-roster-repository-of "agent-repl-roster" (id &optional roster))
+(declare-function agent-repl-roster-ws-repository-lead "agent-repl-roster" (ws))
 (declare-function agent-repl-roster-row-status "agent-repl-roster" (row))
 (declare-function agent-repl-roster-row-instant-ms "agent-repl-roster" (row field))
 (declare-function agent-repl-roster-row-merged-at "agent-repl-roster" (row))
@@ -1765,6 +1766,28 @@ candidates."
        (agent-repl-roster-last-started-name (agent-repl--same-repository-names shown names)))
      #'agent-repl-roster-last-turn-started-ms
      "last-started-in-repository" "No other workspace in this repository has started a turn")))
+
+(defun agent-repl-switch-to-repository-lead ()
+  "Switch to the lead workspace of the shown workspace's repository.
+Bound to `SPC TAB l'.  The lead is read off the roster's space
+decoration (`agent-repl-roster-ws-repository-lead'), and the switch is
+REQUESTED of the daemon, never made here.  Standing on the lead, or on a
+workspace no space holds, is a reported, logged no-op."
+  (interactive)
+  (let* ((shown (agent-repl--ws-current-name))
+         (log-ws (agent-repl--jump-log-ws shown))
+         (lead (agent-repl-roster-ws-repository-lead shown)))
+    (cond
+     ((null lead)
+      (agent-repl--info log-ws "elisp.commands.repository-lead-none from={from}" :from shown)
+      (message "[agent-repl] No repository lead to switch to"))
+     ((equal (plist-get lead :id) (plist-get (agent-repl--ws-get shown :ref) :id))
+      (agent-repl--info log-ws "elisp.commands.repository-lead-here from={from}" :from shown)
+      (message "[agent-repl] Already on the repository's lead"))
+     (t
+      (agent-repl--info log-ws "elisp.commands.repository-lead from={from} target={target}"
+                        :from shown :target (plist-get lead :id))
+      (agent-repl-host-request-switch lead 'repository-lead)))))
 
 (defun agent-repl--drawn-tab-names ()
   "Return the workspace names the tab bar DRAWS, in the order it draws them.
