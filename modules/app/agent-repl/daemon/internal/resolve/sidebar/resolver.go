@@ -148,6 +148,9 @@ type core struct {
 	pageClock    PageClock
 	pageWakeAt   time.Time
 	pageWakeStop func() bool
+	// pageFloor is how many pages the recent floor holds at least
+	// (WithPageRecentFloor); PageRecentFloor unless a test sets it.
+	pageFloor int
 
 	// quiet is the lid-closed quiet state's view gate (WithQuiet): while it
 	// stands, a change derives every row's facts but resolves and publishes
@@ -239,7 +242,7 @@ func newResolver(colors vocab.RenderColors, log dlog.Surfaces, footer FooterStat
 	}
 	c := &core{
 		colors: colors, log: log, footer: footer, state: newRosterState(),
-		now: time.Now,
+		now: time.Now, pageFloor: PageRecentFloor,
 	}
 	c.initQueue()
 	return c.commitView(), nil

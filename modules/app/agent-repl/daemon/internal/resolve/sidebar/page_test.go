@@ -1,9 +1,11 @@
 package sidebar
 
 import (
+	"maps"
 	"testing"
 	"time"
 
+	"agent-repld/internal/ids"
 	"agent-repld/internal/wsm"
 )
 
@@ -285,5 +287,127 @@ func TestPageLeaveGraceIsSixtySeconds(t *testing.T) {
 	// Act / Assert
 	if PageLeaveGrace != 60*time.Second {
 		t.Fatalf("PageLeaveGrace = %v, want 60s", PageLeaveGrace)
+	}
+}
+
+func TestRecentFloor(t *testing.T) {
+	now := time.UnixMilli(1_700_000_000_000)
+	ago := func(d time.Duration) time.Time { return now.Add(-d) }
+	three := []floorCandidate{
+		{id: "old", lastLoaded: ago(time.Hour)},
+		{id: "new", lastLoaded: ago(time.Second)},
+		{id: "mid", lastLoaded: ago(time.Minute)},
+	}
+	tests := []struct {
+		name       string
+		held       int
+		candidates []floorCandidate
+		floor      int
+		want       map[ids.WorkspaceID]bool
+	}{
+		{name: "room for every candidate holds them all", held: 0, candidates: three, floor: 5,
+			want: map[ids.WorkspaceID]bool{"old": true, "new": true, "mid": true}},
+		{name: "the room left is filled most recently loaded first", held: 1, candidates: three, floor: 3,
+			want: map[ids.WorkspaceID]bool{"new": true, "mid": true}},
+		{name: "pages the rules hold fill the floor, so none is held", held: 3, candidates: three, floor: 3,
+			want: map[ids.WorkspaceID]bool{}},
+		{name: "pages the rules hold past the floor leave no room", held: 4, candidates: three, floor: 3,
+			want: map[ids.WorkspaceID]bool{}},
+		{name: "a zero floor holds nothing", held: 0, candidates: three, floor: 0,
+			want: map[ids.WorkspaceID]bool{}},
+		{name: "no candidate holds nothing", held: 0, candidates: nil, floor: 3,
+			want: map[ids.WorkspaceID]bool{}},
+		{name: "an equal instant ranks by workspace ID", held: 0, floor: 1,
+			candidates: []floorCandidate{{id: "b", lastLoaded: now}, {id: "a", lastLoaded: now}},
+			want:       map[ids.WorkspaceID]bool{"a": true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			before := append([]floorCandidate(nil), tt.candidates...)
+
+			// Act
+			got := recentFloor(tt.held, tt.candidates, tt.floor)
+
+			// Assert
+			if len(got) != len(tt.want) || !maps.Equal(got, tt.want) {
+				t.Fatalf("recentFloor = %v, want %v", got, tt.want)
+			}
+			for i := range before {
+				if tt.candidates[i] != before[i] {
+					t.Fatalf("recentFloor reordered its caller's candidates: %v, was %v", tt.candidates, before)
+				}
+			}
+		})
+	}
+}
+
+func TestNoteRuleHeld(t *testing.T) {
+	now := time.UnixMilli(1_700_000_000_000)
+	at := func(d time.Duration) *time.Time { v := now.Add(d); return &v }
+	tests := []struct {
+		name   string
+		was    *time.Time
+		loaded bool
+		flips  time.Time
+		want   *time.Time
+	}{
+		{name: "a page held until a clock flips it is held through the flip",
+			loaded: true, flips: now.Add(time.Minute), want: at(time.Minute)},
+		{name: "a page held with no clock is held through now",
+			was: at(-time.Hour), loaded: true, want: at(0)},
+		{name: "a page let go keeps the instant it was last held",
+			was: at(-time.Hour), loaded: false, want: at(-time.Hour)},
+		{name: "a page let go before the deadline recorded is held through now",
+			was: at(time.Minute), loaded: false, want: at(0)},
+		{name: "a page no rule ever held stays unknown",
+			loaded: false, want: nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s := &wsState{pageRuleHeldThrough: tt.was}
+
+			// Act
+			noteRuleHeld(s, tt.loaded, tt.flips, now)
+
+			// Assert
+			got := s.pageRuleHeldThrough
+			if (got == nil) != (tt.want == nil) || (got != nil && !got.Equal(*tt.want)) {
+				t.Fatalf("pageRuleHeldThrough = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLastLoadedOf(t *testing.T) {
+	now := time.UnixMilli(1_700_000_000_000)
+	at := func(d time.Duration) *time.Time { v := now.Add(d); return &v }
+	tests := []struct {
+		name       string
+		held       *time.Time
+		interacted *time.Time
+		want       time.Time
+		wantKnown  bool
+	}{
+		{name: "a rule's hold alone is the instant", held: at(-time.Minute), want: now.Add(-time.Minute), wantKnown: true},
+		{name: "an interaction alone is the instant", interacted: at(-time.Hour), want: now.Add(-time.Hour), wantKnown: true},
+		{name: "the later of the two is the instant", held: at(-time.Hour), interacted: at(-time.Minute),
+			want: now.Add(-time.Minute), wantKnown: true},
+		{name: "neither known is unknown", wantKnown: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s := &wsState{pageRuleHeldThrough: tt.held}
+
+			// Act
+			got, known := lastLoadedOf(s, pageInputs{interactedAt: tt.interacted})
+
+			// Assert
+			if known != tt.wantKnown || !got.Equal(tt.want) {
+				t.Fatalf("lastLoadedOf = (%v, %v), want (%v, %v)", got, known, tt.want, tt.wantKnown)
+			}
+		})
 	}
 }

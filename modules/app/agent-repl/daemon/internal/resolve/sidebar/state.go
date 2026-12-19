@@ -136,6 +136,12 @@ type wsState struct {
 	awaySince        *time.Time
 	leftFirstViewed  bool
 	visitBeganViewed bool
+	// pageRuleHeldThrough is the latest instant a page rule (pageVerdict)
+	// held the workspace's page, as of the last render that derived it: the
+	// rule's own clock deadline while one runs, else that render's instant.
+	// Nil until a rule has held it. It ranks the page among the most recently
+	// loaded for the recent floor (page.go).
+	pageRuleHeldThrough *time.Time
 	// turnEndedAt is when this roster saw the workspace's last turn end
 	// (SetTurnEnded), nil until it has; the allocation's clocks measure from
 	// the later of it and the durable record's LastTurnEndedAt (lastTurnEnd).
