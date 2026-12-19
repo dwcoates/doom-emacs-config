@@ -39,7 +39,7 @@
 
 (declare-function agent-repl-host-request-switch "host" (target trigger &optional name narrow-keys))
 (declare-function agent-repl--global-state-file "core" (relative))
-(declare-function agent-repl--when-minibuffer-free "workspace" (scope label key fn))
+(declare-function agent-repl--open-requested-prompt "workspace" (scope label key command))
 (declare-function agent-repl-verbs--read-required-prompt "verbs" (prompt-text refusal &optional history-file))
 (declare-function agent-repl--send "input" (origin &optional prompt ws force-metaprompt))
 (declare-function agent-repl--sidebar-app-last-thread "commands" ())
@@ -112,13 +112,9 @@ frame follows once its workspace is open."
   "Open the new-thread prompt the daemon asked for (the sidebar's button).
 Called from the daemon link's process filter, so the prompt is opened from
 a timer, and held while another minibuffer is open."
-  (agent-repl--info agent-repl-threads--log-scope "elisp.threads.new-requested")
-  (run-at-time
-   0 nil
-   (lambda ()
-     (agent-repl--when-minibuffer-free
-      agent-repl-threads--log-scope "new-thread prompt" 'new-thread
-      (lambda (_released) (call-interactively #'agent-repl-thread-new))))))
+  (agent-repl--open-requested-prompt
+   agent-repl-threads--log-scope "new-thread prompt" 'new-thread
+   #'agent-repl-thread-new))
 
 ;;;; ---- A question to the last thread, in the background ----
 

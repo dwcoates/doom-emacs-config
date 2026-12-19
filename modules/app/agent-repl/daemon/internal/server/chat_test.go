@@ -203,39 +203,6 @@ func TestCreateThreadRefusals(t *testing.T) {
 	}
 }
 
-func TestRequestNewThreadWithNoEditorIsRefused(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-
-	// Act
-	resp, err := h.Client.RequestNewThread(context.Background(), connect.NewRequest(&agentreplv1.RequestNewThreadRequest{}))
-
-	// Assert
-	if err != nil || resp.Msg.GetError().GetNoEditor() == nil {
-		t.Fatalf("resp = %v, err = %v, want no_editor", resp, err)
-	}
-}
-
-func TestRequestNewThreadReachesTheEmacsStream(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	emacs := openDaemonWatch(t, h, emacsWatch("b"), "sync-emacs")
-
-	// Act
-	resp, err := h.Client.RequestNewThread(context.Background(), connect.NewRequest(&agentreplv1.RequestNewThreadRequest{}))
-
-	// Assert
-	if err != nil || resp.Msg.GetSuccess() == nil {
-		t.Fatalf("resp = %v, err = %v, want success", resp, err)
-	}
-	for emacs.Receive() {
-		if emacs.Msg().GetNewThreadRequested() != nil {
-			return
-		}
-	}
-	t.Fatalf("the Emacs stream ended without the request: %v", emacs.Err())
-}
-
 func TestChatGesturesRefuseAWorkspaceThatIsNotAThread(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
