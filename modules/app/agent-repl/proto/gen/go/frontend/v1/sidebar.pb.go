@@ -3274,12 +3274,13 @@ type RosterOpenRowSpaceSubsection struct {
 	// by agentrepl.v1.ArrangeSidebar (a rename, a move, a delete, a drop into
 	// it). It is the lead workspace's id.
 	Key *RosterSubsectionKey `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
-	// THE SPACE'S COUNT, drawn bare after the header's name ("Release notes 2"),
-	// folded or not: how many members the space holds, every row drawn
-	// directly in it, hidden by its fold or not. Always set by this build;
-	// UNSET from a daemon of the previous build, whose header the page draws
-	// with no count through a handover. Never read off the fold indicator
-	// (RosterOpenRow.fold_hides), which counts only what a fold hides.
+	// THE SPACE'S COUNT, drawn as "(N)" after the header's name ("Release
+	// notes (2)"), folded or not: how many workspaces under the space the
+	// sidebar does not draw (RosterOpenRowSpaceSubsectionCount.hidden). Always
+	// set by this build; UNSET from a daemon of the previous build, whose
+	// header the page draws with no count through a handover. It is no fold
+	// indicator (RosterOpenRow.fold_hides), which only a folded box carries and
+	// which strikes its name.
 	Count         *RosterOpenRowSpaceSubsectionCount `protobuf:"bytes,2,opt,name=count,proto3" json:"count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3329,12 +3330,16 @@ func (x *RosterOpenRowSpaceSubsection) GetCount() *RosterOpenRowSpaceSubsectionC
 	return nil
 }
 
-// How many members a subsection's space holds.
+// How many workspaces under a subsection's space are hidden.
 type RosterOpenRowSpaceSubsectionCount struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The members, every row drawn directly in the space. 0 for a subsection
-	// that holds none, which is still drawn.
-	Members       uint32 `protobuf:"varint,1,opt,name=members,proto3" json:"members,omitempty"`
+	// The workspaces under the space, at every depth (its members and every
+	// descendant of theirs), whose tab is folded (RosterOpenRowTabFolded): the
+	// ones no row of the sidebar draws, whether the space's own fold or a
+	// folded member's fold hides them. A workspace a covering fold still draws
+	// (RosterOpenRowFoldCoverSurfaced) is not counted. 0 while every workspace
+	// under the space is drawn, and the header then draws no "(N)".
+	Hidden        uint32 `protobuf:"varint,1,opt,name=hidden,proto3" json:"hidden,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3369,9 +3374,9 @@ func (*RosterOpenRowSpaceSubsectionCount) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{50}
 }
 
-func (x *RosterOpenRowSpaceSubsectionCount) GetMembers() uint32 {
+func (x *RosterOpenRowSpaceSubsectionCount) GetHidden() uint32 {
 	if x != nil {
-		return x.Members
+		return x.Hidden
 	}
 	return 0
 }
@@ -3382,11 +3387,11 @@ type RosterOpenRowSpaceOneShots struct {
 	// The space's stable identity, echoed back as agentrepl.v1.SubsectionRef as a
 	// subsection's is. It is the lead workspace's id.
 	Key *RosterSubsectionKey `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
-	// THE SPACE'S COUNT, drawn bare after the header's name ("One-shots 2"),
-	// folded or not: how many members the space holds, every row drawn
-	// directly in it, hidden by its fold or not. Always set by this build;
-	// UNSET from a daemon of the previous build, whose header the page draws
-	// with no count through a handover.
+	// THE SPACE'S COUNT, drawn as "(N)" after the header's name ("One-shots
+	// (2)"), folded or not: how many workspaces under the space the sidebar
+	// does not draw (RosterOpenRowSpaceOneShotsCount.hidden). Always set by
+	// this build; UNSET from a daemon of the previous build, whose header the
+	// page draws with no count through a handover.
 	Count         *RosterOpenRowSpaceOneShotsCount `protobuf:"bytes,2,opt,name=count,proto3" json:"count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3436,12 +3441,15 @@ func (x *RosterOpenRowSpaceOneShots) GetCount() *RosterOpenRowSpaceOneShotsCount
 	return nil
 }
 
-// How many members the one-shots space holds.
+// How many workspaces under the one-shots space are hidden.
 type RosterOpenRowSpaceOneShotsCount struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The members, every row drawn directly in the space. Never 0: the
-	// one-shots space is drawn only while it holds a member.
-	Members       uint32 `protobuf:"varint,1,opt,name=members,proto3" json:"members,omitempty"`
+	// The workspaces under the space, at every depth (its members and every
+	// descendant of theirs), whose tab is folded (RosterOpenRowTabFolded): the
+	// ones no row of the sidebar draws. A workspace a covering fold still draws
+	// (RosterOpenRowFoldCoverSurfaced) is not counted. 0 while every workspace
+	// under the space is drawn, and the header then draws no "(N)".
+	Hidden        uint32 `protobuf:"varint,1,opt,name=hidden,proto3" json:"hidden,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3476,9 +3484,9 @@ func (*RosterOpenRowSpaceOneShotsCount) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{52}
 }
 
-func (x *RosterOpenRowSpaceOneShotsCount) GetMembers() uint32 {
+func (x *RosterOpenRowSpaceOneShotsCount) GetHidden() uint32 {
 	if x != nil {
-		return x.Members
+		return x.Hidden
 	}
 	return 0
 }
@@ -3513,9 +3521,9 @@ type RosterOpenRowSpaceMergeQueue struct {
 	// release control, as an evicted member's row carries its re-enqueue
 	// control. UNSET while no escalation holds the queue.
 	Escalation *RosterOpenRowSpaceMergeQueueEscalation `protobuf:"bytes,5,opt,name=escalation,proto3,oneof" json:"escalation,omitempty"`
-	// THE SPACE'S COUNT, drawn bare after the header's name ("Merge queue 6"),
-	// folded or not: how many members the space holds, the lead's own
-	// workspaces and every merge standing on the queue alike. Always set.
+	// THE SPACE'S COUNT, drawn as "(N)" after the header's name ("Merge queue
+	// (6)"), folded or not: how many workspaces under the space the sidebar
+	// does not draw (RosterOpenRowSpaceMergeQueueCount.hidden). Always set.
 	Count *RosterOpenRowSpaceMergeQueueCount `protobuf:"bytes,6,opt,name=count,proto3" json:"count,omitempty"`
 	// WHEN THE REPOSITORY'S LAST MERGE LANDED, drawn after the header's name as
 	// "last merge D ago", folded or not, in the name's own ink in a smaller,
@@ -3683,12 +3691,17 @@ func (x *RosterOpenRowSpaceMergeQueueLastMerge) GetWorkspace() *v1.WorkspaceRef 
 	return nil
 }
 
-// How many members a merge queue's space holds.
+// How many workspaces under a merge queue's space are hidden.
 type RosterOpenRowSpaceMergeQueueCount struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The members, every row drawn directly in the space. 0 for an empty
-	// queue, whose header is drawn alone.
-	Members       uint32 `protobuf:"varint,1,opt,name=members,proto3" json:"members,omitempty"`
+	// The workspaces under the space, at every depth (the lead's own
+	// workspaces, every merge standing on the queue, and every descendant of
+	// theirs), whose tab is folded (RosterOpenRowTabFolded): the ones no row of
+	// the sidebar draws. A workspace a covering fold still draws
+	// (RosterOpenRowFoldCoverSurfaced) is not counted. 0 while every workspace
+	// under the space is drawn, an empty queue's included, and the header then
+	// draws no "(N)".
+	Hidden        uint32 `protobuf:"varint,1,opt,name=hidden,proto3" json:"hidden,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3723,9 +3736,9 @@ func (*RosterOpenRowSpaceMergeQueueCount) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{55}
 }
 
-func (x *RosterOpenRowSpaceMergeQueueCount) GetMembers() uint32 {
+func (x *RosterOpenRowSpaceMergeQueueCount) GetHidden() uint32 {
 	if x != nil {
-		return x.Members
+		return x.Hidden
 	}
 	return 0
 }
@@ -15598,14 +15611,14 @@ const file_frontend_v1_sidebar_proto_rawDesc = "" +
 	"divergence\"\x98\x01\n" +
 	"\x1cRosterOpenRowSpaceSubsection\x122\n" +
 	"\x03key\x18\x01 \x01(\v2 .frontend.v1.RosterSubsectionKeyR\x03key\x12D\n" +
-	"\x05count\x18\x02 \x01(\v2..frontend.v1.RosterOpenRowSpaceSubsectionCountR\x05count\"=\n" +
-	"!RosterOpenRowSpaceSubsectionCount\x12\x18\n" +
-	"\amembers\x18\x01 \x01(\rR\amembers\"\x94\x01\n" +
+	"\x05count\x18\x02 \x01(\v2..frontend.v1.RosterOpenRowSpaceSubsectionCountR\x05count\";\n" +
+	"!RosterOpenRowSpaceSubsectionCount\x12\x16\n" +
+	"\x06hidden\x18\x01 \x01(\rR\x06hidden\"\x94\x01\n" +
 	"\x1aRosterOpenRowSpaceOneShots\x122\n" +
 	"\x03key\x18\x01 \x01(\v2 .frontend.v1.RosterSubsectionKeyR\x03key\x12B\n" +
-	"\x05count\x18\x02 \x01(\v2,.frontend.v1.RosterOpenRowSpaceOneShotsCountR\x05count\";\n" +
-	"\x1fRosterOpenRowSpaceOneShotsCount\x12\x18\n" +
-	"\amembers\x18\x01 \x01(\rR\amembers\"\x93\x04\n" +
+	"\x05count\x18\x02 \x01(\v2,.frontend.v1.RosterOpenRowSpaceOneShotsCountR\x05count\"9\n" +
+	"\x1fRosterOpenRowSpaceOneShotsCount\x12\x16\n" +
+	"\x06hidden\x18\x01 \x01(\rR\x06hidden\"\x93\x04\n" +
 	"\x1cRosterOpenRowSpaceMergeQueue\x12,\n" +
 	"\x03key\x18\x01 \x01(\v2\x1a.frontend.v1.RosterRepoKeyR\x03key\x12L\n" +
 	"\arunning\x18\x02 \x01(\v20.frontend.v1.RosterOpenRowSpaceMergeQueueRunningH\x00R\arunning\x12I\n" +
@@ -15622,9 +15635,9 @@ const file_frontend_v1_sidebar_proto_rawDesc = "" +
 	"%RosterOpenRowSpaceMergeQueueLastMerge\x12 \n" +
 	"\fmerged_at_ms\x18\x01 \x01(\x03R\n" +
 	"mergedAtMs\x128\n" +
-	"\tworkspace\x18\x02 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\"=\n" +
-	"!RosterOpenRowSpaceMergeQueueCount\x12\x18\n" +
-	"\amembers\x18\x01 \x01(\rR\amembers\"t\n" +
+	"\tworkspace\x18\x02 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\";\n" +
+	"!RosterOpenRowSpaceMergeQueueCount\x12\x16\n" +
+	"\x06hidden\x18\x01 \x01(\rR\x06hidden\"t\n" +
 	"&RosterOpenRowSpaceMergeQueueEscalation\x12J\n" +
 	"\arelease\x18\x01 \x01(\v20.frontend.v1.RosterOpenRowSpaceMergeQueueReleaseR\arelease\"%\n" +
 	"#RosterOpenRowSpaceMergeQueueRelease\"\xc2\x02\n" +

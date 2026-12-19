@@ -385,20 +385,20 @@ export interface TestSubsection {
   before?: string;
   /** The daemon's fold indicator: how many workspaces the fold hides; none unless said. */
   foldHides?: number;
-  /** A subsection's or the one-shots' member count; none (a daemon of the previous build) unless said. */
-  members?: number;
+  /** A subsection's or the one-shots' count of hidden workspaces; none (a daemon of the previous build) unless said. */
+  hidden?: number;
 }
 
-/** The space kind a test subsection's KIND and ID make, counting MEMBERS when said. */
-function subsectionKind(kind: TestSubsection["kind"], id: string, members?: number): TestSpaceKind {
-  const count = members === undefined ? {} : { count: { members } };
+/** The space kind a test subsection's KIND and ID make, counting HIDDEN when said. */
+function subsectionKind(kind: TestSubsection["kind"], id: string, hidden?: number): TestSpaceKind {
+  const count = hidden === undefined ? {} : { count: { hidden } };
   switch (kind ?? "subsection") {
     case "subsection":
       return { case: "subsection", value: { key: { subsectionId: id }, ...count } };
     case "oneShots":
       return { case: "oneShots", value: { key: { subsectionId: id }, ...count } };
     case "mergeQueue":
-      return { case: "mergeQueue", value: { key: { repository: { id: "repo-1", dir: "/repos/repo-1" } }, count: { members: 1 }, run: { case: "running", value: {} } } };
+      return { case: "mergeQueue", value: { key: { repository: { id: "repo-1", dir: "/repos/repo-1" } }, count: { hidden: 1 }, run: { case: "running", value: {} } } };
   }
 }
 
@@ -432,7 +432,7 @@ export function repoSection(init: {
       row({ id: sub.id, current: sub.current, viewed: sub.viewed }),
       {
         name: sub.label ?? sub.id,
-        kind: subsectionKind(sub.kind, sub.id, sub.members),
+        kind: subsectionKind(sub.kind, sub.id, sub.hidden),
         collapsed: sub.collapsed,
         foldHides: sub.foldHides,
         tabbed: sub.tabbed,

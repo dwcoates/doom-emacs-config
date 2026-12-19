@@ -1549,3 +1549,27 @@ func TestOnQueueFilesEachPartWithItsQueuesHold(t *testing.T) {
 		})
 	}
 }
+
+func TestHiddenOfCountsTheRowsNoFoldSurfaces(t *testing.T) {
+	tests := []struct {
+		name  string
+		count *frontendv1.RosterOpenCount
+		want  uint32
+	}{
+		{name: "no rows hide none", count: &frontendv1.RosterOpenCount{}, want: 0},
+		{name: "every row drawn hides none", count: &frontendv1.RosterOpenCount{Workspaces: 3, Unfolded: 3}, want: 0},
+		{name: "some rows drawn hide the rest", count: &frontendv1.RosterOpenCount{Workspaces: 5, Unfolded: 2}, want: 3},
+		{name: "no row drawn hides every one", count: &frontendv1.RosterOpenCount{Workspaces: 4}, want: 4},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := sidebar.HiddenOf(tt.count)
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("HiddenOf(%s) = %d, want %d", countText(tt.count), got, tt.want)
+			}
+		})
+	}
+}
