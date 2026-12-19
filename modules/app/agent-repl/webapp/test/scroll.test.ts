@@ -46,7 +46,7 @@ import {
   observeScrollBox,
   holdViewOnClicks,
   clickOnSight,
-  SightingClick,
+  isSightingClick,
   scrollFloor,
   SCROLL_FLOOR_CLASS,
   SCROLL_FLOOR_HOST_CLASS,
@@ -5549,7 +5549,7 @@ describe("clickOnSight", () => {
     expect(heard).toEqual(["control:click", "outer:click"]);
   });
 
-  it("dispatches a SightingClick, the one shape holdViewOnClicks skips", () => {
+  it("dispatches a sighting click, the one shape holdViewOnClicks skips", () => {
     // Arrange
     const control = document.createElement("div");
     document.body.append(control);
@@ -5559,7 +5559,7 @@ describe("clickOnSight", () => {
     clickOnSight(control);
     // Assert
     expect(events).toHaveLength(1);
-    expect(events[0]).toBeInstanceOf(SightingClick);
+    expect(isSightingClick(events[0])).toBe(true);
     expect(events[0]?.cancelable).toBe(true);
   });
 

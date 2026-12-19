@@ -1733,15 +1733,22 @@ export function observeScrollBox(box: HTMLElement, tail: TailFollow): () => void
  * floor down to the tail, leaving a blank under the last row until the
  * reader's wheel ended the hold.
  */
-export class SightingClick extends MouseEvent {
-  constructor() {
-    super("click", { bubbles: true, cancelable: true, composed: true });
-  }
+const sightingClicks = new WeakSet<Event>();
+
+/** Whether EVENT is a click made on sight (`clickOnSight`), no reader's click. */
+export function isSightingClick(event: Event): boolean {
+  return sightingClicks.has(event);
 }
 
-/** Click EL on sight (`SightingClick`): every click handler runs, and the feed's view is not held. */
+/**
+ * Click EL on sight: every click handler runs, and the feed's view is not
+ * held. The event is recorded by identity, never by a class of its own, so
+ * this module loads where no `MouseEvent` exists.
+ */
 export function clickOnSight(el: Element): void {
-  el.dispatchEvent(new SightingClick());
+  const click = new MouseEvent("click", { bubbles: true, cancelable: true, composed: true });
+  sightingClicks.add(click);
+  el.dispatchEvent(click);
 }
 
 /**
@@ -1756,7 +1763,7 @@ export function clickOnSight(el: Element): void {
  */
 export function holdViewOnClicks(zone: HTMLElement, tail: TailFollow): () => void {
   const onClick = (event: MouseEvent): void => {
-    if (event instanceof SightingClick) return;
+    if (isSightingClick(event)) return;
     if (event.target instanceof Element) tail.readerClicked(event.target);
   };
   zone.addEventListener("click", onClick, { capture: true });

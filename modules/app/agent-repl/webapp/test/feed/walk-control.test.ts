@@ -14,7 +14,7 @@ import {
 } from "../../src/feed/walk-control.js";
 import { fireIntersection, intersectionObservers } from "../intersection-observer.js";
 import { captureLogRecords } from "../log-capture.js";
-import { SightingClick } from "../../src/scroll.js";
+import { isSightingClick } from "../../src/scroll.js";
 
 /** A control in the document, counting the clicks its listeners heard. */
 function mounted() {
@@ -139,7 +139,7 @@ describe("createWalkTrigger", () => {
 
     // Assert
     expect(events).toHaveLength(1);
-    expect(events[0]).toBeInstanceOf(SightingClick);
+    expect(isSightingClick(events[0])).toBe(true);
     trigger.dispose();
   });
 
