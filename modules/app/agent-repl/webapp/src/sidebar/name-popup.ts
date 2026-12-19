@@ -3,7 +3,9 @@
 // and rename, a workspace's rename and a new project all open it, so every
 // name the sidebar asks for is asked the same way. A popup may also ask one
 // choice beside the name (a new project's personal or work), drawn as radio
-// buttons on a row of their own under the text box and the button.
+// buttons on a row of their own under the text box and the button, and offer
+// one action instead of naming (a new project's "Add existing"), drawn as a
+// button on the last row.
 
 import { createControl } from "../control.js";
 import { windowOf } from "../dom.js";
@@ -31,6 +33,19 @@ export interface NamePopupChoice {
   value: string;
 }
 
+/** An action a popup offers INSTEAD of naming, which needs no name. */
+export interface NamePopupAction {
+  /** Names the action's button's data attribute, `data-<subject>-<key>`. */
+  key: string;
+  /** What the action's button is labelled. */
+  label: string;
+  /**
+   * Take the action, with CONTROL the element a refusal is drawn beside.
+   * Answers whether the daemon took it; a refusal keeps the popup open.
+   */
+  run: (control: HTMLElement) => Promise<boolean>;
+}
+
 /** What a name popup asks for and how it sends it. */
 export interface NamePopupSpec {
   /**
@@ -45,6 +60,8 @@ export interface NamePopupSpec {
   submitLabel: string;
   /** A choice asked beside the name; a popup without one asks the name alone. */
   choice?: NamePopupChoice;
+  /** An action offered instead of naming; a popup without one offers none. */
+  action?: NamePopupAction;
   /**
    * Send NAME, with CONTROL the element a refusal is drawn beside, and CHOICE
    * the chosen option's value when the popup asks a choice. Answers whether
@@ -86,6 +103,8 @@ export function openNamePopup(sc: SidebarContext, anchor: HTMLElement, spec: Nam
   const choice = spec.choice === undefined ? null : drawChoice(subject, spec.choice);
   popup.append(input, submit);
   if (choice !== null) popup.appendChild(choice.element);
+  const action = spec.action === undefined ? null : drawAction(subject, spec.action);
+  if (action !== null) popup.appendChild(action.row);
 
   const win = windowOf(anchor);
   const outside = (event: PointerEvent): void => {
@@ -120,6 +139,21 @@ export function openNamePopup(sc: SidebarContext, anchor: HTMLElement, spec: Nam
   };
   input.addEventListener("keydown", keys);
   choice?.element.addEventListener("keydown", keys);
+  if (action !== null && spec.action !== undefined) {
+    const taken = spec.action;
+    action.button.addEventListener("click", (event) => {
+      event.preventDefault();
+      log.info("taking a sidebar {subject} popup's {action}", { operation: `sidebar.${subject}.action` }, { subject, action: taken.key });
+      void taken.run(action.button).then((ok) => {
+        if (ok) close("the action was taken");
+      });
+    });
+    // Enter on the focused button clicks it; Escape closes from it as from
+    // the name.
+    action.button.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") close("Escape");
+    });
+  }
   win.document.addEventListener("pointerdown", outside, true);
   // Registered before it is drawn, so the popup it replaces is closed (and
   // stops listening) first.
@@ -166,4 +200,21 @@ function drawChoice(subject: string, choice: NamePopupChoice): { element: HTMLEl
     return checked.value;
   };
   return { element, chosen };
+}
+
+/** The class of a popup's action row. */
+export const NAME_POPUP_ACTION_CLASS = "sb-popup-action";
+
+/** A popup's ACTION as a row holding its button: the row, and the button. */
+function drawAction(subject: string, action: NamePopupAction): { row: HTMLElement; button: HTMLElement } {
+  const row = document.createElement("div");
+  row.className = NAME_POPUP_ACTION_CLASS;
+  const or = document.createElement("span");
+  or.textContent = "or";
+  const button = createControl();
+  button.className = "sb-form-go";
+  button.setAttribute(`data-${subject}-${action.key}`, "");
+  button.textContent = action.label;
+  row.append(or, button);
+  return { row, button };
 }

@@ -918,7 +918,7 @@ No way of creating a workspace switches you to it.
 A project agent-repl knows always has a workspace for its main worktree.
 
 - Adding a project by any means registers its main worktree as a workspace.
-  - This covers `SPC TAB p` on any of the project's worktrees, `SPC j .`, the sidebar's new-project "+", and creating a workspace in it.
+  - This covers `SPC TAB p` on any of the project's worktrees, `SPC j .`, the sidebar's new-project "+" and its "Add existing" button, and creating a workspace in it.
   - Adding a linked worktree registers the main worktree as well, closed rather than opened.
     - It is in the switcher (`SPC p p`) as a finished workspace, and opening it is an ordinary open.
   - Adding the main worktree itself opens it, as before.
@@ -1121,6 +1121,10 @@ The top bar's phone chip, on the left after the account and just left of the wif
   - When the project cannot be made, the box stays open and says why.
     - The name is not allowed, the directory already exists, `$MULTI_REPO_ROOT` is not set for a work project, or git failed.
     - Nothing is left behind: a directory made before the failure is removed.
+  - The box's "Add existing" button adds a repository already on disk instead.
+    - Emacs opens a directory picker, in the same completion interface `SPC .` finds files with.
+    - The picked repository is added as `SPC j .` adds one, and Emacs lands on its main worktree.
+    - With no Emacs connected, the box stays open and says so.
   - Escape, or a click outside the box, closes it.
 - **The "+" in a repository's header adds a subsection to it.**
   - A box asks for the subsection's name, and the subsection appears at the bottom of the repository.

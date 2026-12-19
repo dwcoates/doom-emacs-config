@@ -167,3 +167,79 @@ describe("openNamePopup with a choice", () => {
     expect(() => choosing("c")).toThrow(/none of its options/);
   });
 });
+
+describe("openNamePopup with an action", () => {
+  /** Open a popup offering an action answering ANSWER, recording every run and send. */
+  function acting(answer = true) {
+    const sc = sidebarContext();
+    contexts.push(sc);
+    const anchor = document.createElement("span");
+    document.body.appendChild(anchor);
+    const ran: HTMLElement[] = [];
+    const sent: string[] = [];
+    const popup = openNamePopup(sc, anchor, {
+      subject: "thing",
+      placeholder: "a name",
+      value: "",
+      submitLabel: "Make",
+      action: {
+        key: "other-way",
+        label: "Other way",
+        run: (control) => {
+          ran.push(control);
+          return Promise.resolve(answer);
+        },
+      },
+      send: (name) => {
+        sent.push(name);
+        return Promise.resolve(true);
+      },
+    });
+    const button = popup.querySelector("[data-thing-other-way]") as HTMLElement;
+    return { sc, popup, button, ran, sent };
+  }
+
+  it("draws the action's button on the last row, after an or", () => {
+    const { popup, button } = acting();
+    expect([
+      [...popup.children].map((child) => child.className),
+      popup.querySelector(".sb-popup-action")?.textContent,
+      button.className,
+    ]).toEqual([["sb-subsection-name", "sb-form-go", "sb-popup-action"], "orOther way", "sb-form-go"]);
+  });
+
+  it("runs the action with its button as the refusal's control, sending no name, and closes once taken", async () => {
+    const { sc, button, ran, sent } = acting();
+    button.click();
+    await settled();
+    expect([ran.length, ran[0] === button, sent, sc.arrange.layer.querySelector("[data-thing-popup]")]).toEqual([1, true, [], null]);
+  });
+
+  it("stays open when the action is refused", async () => {
+    const { sc, button, ran } = acting(false);
+    button.click();
+    await settled();
+    expect([ran.length, sc.arrange.layer.querySelector("[data-thing-popup]") !== null]).toEqual([1, true]);
+  });
+
+  it("closes on Escape pressed on the action's button", () => {
+    const { popup, button } = acting();
+    button.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(popup.isConnected).toBe(false);
+  });
+
+  it("records the action it takes under its subject", () => {
+    const info = spyLog("info");
+    const { button } = acting();
+    button.click();
+    expect(info).toHaveBeenCalledWith("taking a sidebar thing popup's other-way", {
+      operation: "sidebar.thing.action",
+      context: { action: "other-way", subject: "thing" },
+    });
+  });
+
+  it("draws no action row when it offers none", () => {
+    const { popup } = opened("workspace");
+    expect(popup.querySelector(".sb-popup-action")).toBeNull();
+  });
+});
