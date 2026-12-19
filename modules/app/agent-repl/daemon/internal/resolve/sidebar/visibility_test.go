@@ -1,8 +1,12 @@
 package sidebar_test
 
 import (
+	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -56,20 +60,25 @@ func foldedOne() sidebar.Registry {
 	return withSpaceLeads(reg)
 }
 
+// liveSession brings WS to a proven, idle session: its link connected and its
+// session started.
+func liveSession(r sidebar.Resolver, ws ids.WorkspaceID) {
+	r.OnLink(ws, shimclient.LinkConnected)
+	r.OnSessionStarted(ws, &conversationv1.SessionStarted{VendorSessionId: "vendor-" + string(ws)})
+}
+
 // liveRegistry brings every workspace REG registers to a proven, idle session
-// (see live), so none is the not-yet-started one a fold leaves visible.
+// (liveSession), so none is the not-yet-started one a fold leaves visible.
 func liveRegistry(r sidebar.Resolver, reg sidebar.Registry) {
 	for _, ws := range reg.Workspaces {
-		r.OnLink(ws.ID, shimclient.LinkConnected)
-		r.OnSessionStarted(ws.ID, &conversationv1.SessionStarted{VendorSessionId: "vendor-" + string(ws.ID)})
+		liveSession(r, ws.ID)
 	}
 }
 
 // working brings WS to a running turn: its session is live and a prompt's
 // turn runs.
 func working(r sidebarResolver, ws ids.WorkspaceID) {
-	r.OnLink(ws, shimclient.LinkConnected)
-	r.OnSessionStarted(ws, &conversationv1.SessionStarted{VendorSessionId: "vendor-" + string(ws)})
+	liveSession(r, ws)
 	r.SetTurn(ws, &footer.TurnStarted{At: epoch, Act: footer.ActPrompt})
 	r.AckTurn(ws)
 }
@@ -1204,12 +1213,6 @@ func foldedLeadAwaiting(edit func(*wsm.Workspace)) (sidebar.Registry, ids.Worksp
 	return reg, lead
 }
 
-// liveLead brings LEAD to a proven, idle session.
-func liveLead(r sidebarResolver, lead ids.WorkspaceID) {
-	r.OnLink(lead, shimclient.LinkConnected)
-	r.OnSessionStarted(lead, &conversationv1.SessionStarted{VendorSessionId: "vendor-" + string(lead)})
-}
-
 func TestAFoldedRepositorysLeadIsVisibleWhileItAwaitsTheUser(t *testing.T) {
 	asking := func(ws *wsm.Workspace) { ws.Attention = true }
 	tests := []struct {
@@ -1231,12 +1234,12 @@ func TestAFoldedRepositorysLeadIsVisibleWhileItAwaitsTheUser(t *testing.T) {
 			want: wsm.NotVisible},
 		{name: "a lead whose ask waits on the user holds its page",
 			edit: asking,
-			act:  func(_ *testing.T, r sidebarResolver, lead ids.WorkspaceID) { liveLead(r, lead) },
+			act:  func(_ *testing.T, r sidebarResolver, lead ids.WorkspaceID) { liveSession(r, lead) },
 			want: wsm.UnselectedVisible},
 		{name: "a lead whose ask waits at its cold gate holds none",
 			edit: asking,
 			act: func(t *testing.T, r sidebarResolver, lead ids.WorkspaceID) {
-				liveLead(r, lead)
+				liveSession(r, lead)
 				footerOf(t, r).SetColdGate(lead, footer.ColdGate{Standing: true, Cost: footer.FiguredLine{Lead: "cold"}})
 				r.FooterStatusChanged(lead)
 			},
@@ -1257,5 +1260,47 @@ func TestAFoldedRepositorysLeadIsVisibleWhileItAwaitsTheUser(t *testing.T) {
 				t.Fatalf("lead visibility = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestLiveSessionBringsAWorkspaceToAnIdleProvenSession(t *testing.T) {
+	// Arrange
+	r := arrange(t)
+	r.SetRegistry(registry(workspace(string(theWS), "one")))
+
+	// Act
+	liveSession(r, theWS)
+
+	// Assert
+	if got := statusName(onlyRow(t, r)); got != "ready" {
+		t.Fatalf("status = %q, want ready: the link is connected and the session started", got)
+	}
+}
+
+func TestEverySessionBroughtUpByItsIDGoesThroughLiveSession(t *testing.T) {
+	// Arrange
+	files, err := filepath.Glob("*_test.go")
+	if err != nil {
+		t.Fatalf("list the package's tests: %v", err)
+	}
+	shape := `VendorSessionId: "vendor-" + string(`
+
+	// Act
+	var sites []string
+	for _, f := range files {
+		body, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatalf("read %s: %v", f, err)
+		}
+		for i, line := range strings.Split(string(body), "\n") {
+			if strings.Contains(line, shape) && !strings.Contains(line, "shape := ") {
+				sites = append(sites, fmt.Sprintf("%s:%d", f, i+1))
+			}
+		}
+	}
+
+	// Assert
+	if len(sites) != 1 || !strings.HasPrefix(sites[0], "visibility_test.go:") {
+		t.Fatalf("sessions brought up by their id at %v, want only liveSession's one site", sites)
 	}
 }
