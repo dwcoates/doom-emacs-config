@@ -46,6 +46,7 @@
 ### Allowed with discretion
 
 - Git pushes are allowed when necessary and needed, but should not be done without a good reason.
+  - A push of master or a release tag to origin is never one of them: agent-repl's `AGENTS.md` section "A release is pushed only when the user asks for it" governs it.
   - e.g., to provoke CICD while iterating on Action workflows, or as part of PR creation process.
 - Adding to GH merge queue is allowed when appropriate.
 

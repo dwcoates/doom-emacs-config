@@ -1406,6 +1406,20 @@ lands is `/agent-repl-merge-queue`'s. This section is the code that holds it.
   `git config agentrepl.mergeQueueEnforce true` (off, the hook is a silent no-op).
   Until then the hand merges the next section describes still land.
 
+## A release is pushed only when the user asks for it (owner ruling, 2026-12-19)
+
+An agent never runs `bin/push-release.sh`, and never pushes master or a
+release tag (`release-<version>`) to origin, unless the user asked for that
+push in the current conversation. A request in an earlier conversation, a
+standing habit, and a landing that finished are none of them that ask.
+
+- The one automatic push is `.agent-repl/lifecycle.yaml`'s `queue_drained`
+  hook, which runs `bin/push-release.sh` when the merge queue drains. It is the
+  lifecycle's own step, not an agent's, so this rule does not govern it, and
+  the owner decides separately whether the hook stays.
+- This section is the one home of the rule. The metaprompt's git push rule and
+  the merge-queue skill point here and restate nothing.
+
 ## A request that fails before it is in line stands off its queue
 
 Code: `daemon/internal/merge/finish.go` (`withdrawUnqueued`),
