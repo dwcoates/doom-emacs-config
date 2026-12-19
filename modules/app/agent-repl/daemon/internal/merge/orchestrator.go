@@ -105,6 +105,9 @@ type orchestrator struct {
 	// Unpause, ResumeOwnPause), so a resume that first reads whose pause
 	// stands never resumes a pause written after its read.
 	pauseWrites sync.Mutex
+	// repoNames is each queue's repository name, for the metrics' repository
+	// label (repositoryname.go).
+	repoNames repositoryNames
 
 	mu sync.Mutex
 	// facts is every workspace's last published merge facts, which is what

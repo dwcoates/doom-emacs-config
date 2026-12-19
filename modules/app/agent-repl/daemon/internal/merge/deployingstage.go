@@ -56,11 +56,11 @@ type deployingSpan struct {
 
 // observeDeploying measures SPAN as the deploying step's, when the run stood
 // on it.
-func (o *orchestrator) observeDeploying(span deployingSpan) {
+func (o *orchestrator) observeDeploying(repository string, span deployingSpan) {
 	if span.began.IsZero() {
 		return
 	}
-	o.deps.Meter.ObserveMergeStep(string(footer.StepDeploying), span.left.Sub(span.began))
+	o.deps.Meter.ObserveMergeStep(repository, string(footer.StepDeploying), span.left.Sub(span.began))
 }
 
 // deployingExit is how a run's teardown settles its deploying step as the
@@ -115,7 +115,7 @@ func (e deployingExit) leave(ctx context.Context, r *run, cause string) error {
 	fields := dlog.Context{"workspace": string(r.ws), "repo": string(r.repo), "lease": string(r.lease.ID)}
 	if replaced != nil {
 		r.o.log(ctx, r.ws).Error("daemon.merge.deploying", "a landing tore down while an earlier landed merge still deploying held its queue's head; the hold was broken", withField(withField(fields, "replaced", string(replaced.Workspace)), "replaced_stage", replaced.Stage.String()))
-		r.o.closeDeploying(*replaced, DeployCheckSuperseded)
+		r.o.closeDeploying(ctx, *replaced, DeployCheckSuperseded)
 	}
 	r.o.log(ctx, r.ws).Info("daemon.merge.deploying", "the landed merge left its line drawn deploying until its deploy's check ends", withField(withField(fields, "timed", e.merge.Timed), "deploying_since", e.merge.DeployingSince.UTC().Format(time.RFC3339Nano)))
 	return nil
@@ -130,7 +130,7 @@ func (e deployingExit) settle(r *run, left error) {
 	if e.merge != nil && left == nil {
 		return
 	}
-	r.o.observeDeploying(e.span)
+	r.o.observeDeploying(r.repoName, e.span)
 }
 
 // deployingMerge is the run's landing as its queue's merge still deploying:
@@ -175,7 +175,7 @@ func (o *orchestrator) endDeployingMerge(ctx context.Context, repo wsm.RepoKey, 
 		return
 	}
 	if m != nil {
-		o.closeDeploying(*m, outcome)
+		o.closeDeploying(ctx, *m, outcome)
 	}
 }
 
@@ -189,7 +189,7 @@ func (o *orchestrator) endUncheckedDeploying(ctx context.Context, repo wsm.RepoK
 	if err != nil || m == nil {
 		return err
 	}
-	o.closeDeploying(*m, DeployCheckUnchecked)
+	o.closeDeploying(ctx, *m, DeployCheckUnchecked)
 	o.republishDeployCheck(ctx, repo)
 	o.kick(repo)
 	return nil
@@ -249,10 +249,10 @@ func (o *orchestrator) DeployUncheckedLandings(ctx context.Context) error {
 
 // closeDeploying measures M's deploying step, when its record is timed, to
 // now, its check having ended OUTCOME.
-func (o *orchestrator) closeDeploying(m wsm.DeployingMerge, outcome string) {
+func (o *orchestrator) closeDeploying(ctx context.Context, m wsm.DeployingMerge, outcome string) {
 	took := o.deps.Now().Sub(m.DeployingSince)
 	if m.Timed {
-		o.deps.Meter.ObserveMergeStep(string(footer.StepDeploying), took)
+		o.deps.Meter.ObserveMergeStep(o.repositoryName(ctx, m.Repo), string(footer.StepDeploying), took)
 	}
 	o.deps.Log.Global().Info("daemon.merge.deploying", "the landed merge's deploying stage ended with its deploy's check", dlog.Context{
 		"repo": string(m.Repo), "workspace": string(m.Workspace), "name": m.Name, "outcome": outcome, "timed": m.Timed, "seconds": took.Seconds()})

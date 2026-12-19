@@ -103,7 +103,7 @@ type merges struct {
 	steps, spans, deployChecks, chainRedeploys, chainSpans, rounds, roundCounts *prometheus.HistogramVec
 	heads                                                                       *prometheus.HistogramVec
 	remediations, remediationGates                                              *prometheus.HistogramVec
-	inARow                                                                      prometheus.Gauge
+	inARow                                                                      *prometheus.GaugeVec
 	changes                                                                     *prometheus.CounterVec
 	noticeSizes                                                                 *prometheus.HistogramVec
 	noticesSuppressed                                                           *prometheus.CounterVec
@@ -117,40 +117,40 @@ func newMerges() merges {
 	return merges{
 		steps: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: MergeStepName, Help: "How long a merge spent on a step before it left it, by step.", Buckets: mergeBuckets,
-		}, []string{"step"}),
+		}, []string{"repository", "step"}),
 		spans: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: MergeSpanName, Help: "A merge's pick, queued, running and total spans, by span and outcome.", Buckets: mergeBuckets,
-		}, []string{"span", "outcome"}),
+		}, []string{"repository", "span", "outcome"}),
 		deployChecks: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: DeployCheckSpanName, Help: "A deploy check's rollout, assessment and total spans, by span and how it ended.", Buckets: mergeBuckets,
-		}, powerlabels.WithNames("span", "outcome")),
+		}, powerlabels.WithNames("repository", "span", "outcome")),
 		remediations: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: RemediationSpanName, Help: "A deploy remediation, from its dispatch to the check that ended it, by how it ended.", Buckets: mergeBuckets,
-		}, powerlabels.WithNames("outcome")),
+		}, powerlabels.WithNames("repository", "outcome")),
 		remediationGates: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: RemediationGateRoundsName, Help: "Failed gates of a deploy remediation's finish before it landed or was given up, by which.", Buckets: roundCountBuckets,
-		}, powerlabels.WithNames("outcome")),
+		}, powerlabels.WithNames("repository", "outcome")),
 		chainRedeploys: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: DeployCheckChainRedeploysName, Help: "Remediations deployed in a row before the queue advanced, per chain, by how its last deploy check ended.", Buckets: roundCountBuckets,
-		}, powerlabels.WithNames("outcome")),
+		}, powerlabels.WithNames("repository", "outcome")),
 		chainSpans: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: DeployCheckChainSpanName, Help: "How long a chain of deploy checks held the queue, from its first deploy, by how its last ended.", Buckets: mergeBuckets,
-		}, powerlabels.WithNames("outcome")),
-		inARow: prometheus.NewGauge(prometheus.GaugeOpts{
-			Name: RemediationsInARowName, Help: "Remediations deployed in a row since the queue last advanced; 0 when no deploy check is owed.",
-		}),
+		}, powerlabels.WithNames("repository", "outcome")),
+		inARow: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: RemediationsInARowName, Help: "Remediations deployed in a row since the queue last advanced; 0 when no deploy check is owed, by repository.",
+		}, []string{"repository"}),
 		rounds: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: MergeRoundName, Help: "How long a round of a merge's tab took, by tab kind and ledger outcome.", Buckets: mergeBuckets,
-		}, []string{"round", "outcome"}),
+		}, []string{"repository", "round", "outcome"}),
 		roundCounts: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: MergeRoundsName, Help: "How many rounds of a repair tab kind a concluded merge took, by kind and how the merge ended.", Buckets: roundCountBuckets,
-		}, []string{"round", "outcome"}),
+		}, []string{"repository", "round", "outcome"}),
 		heads: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: MergeHeadName, Help: "Each stay of a merge at its queue's head, by how it left the head.", Buckets: mergeBuckets,
-		}, []string{"exit"}),
+		}, []string{"repository", "exit"}),
 		changes: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: QueueChangesName, Help: "Changes to a merge queue's line, by kind and, for a merge leaving, its cause.",
-		}, []string{"change", "cause"}),
+		}, []string{"repository", "change", "cause"}),
 		noticeSizes: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: NoticeSizeName, Help: "Each notice sent to a workspace, by type: its size in UTF-8 bytes.", Buckets: noticeSizeBuckets,
 		}, []string{"notice"}),
@@ -177,7 +177,7 @@ func newMerges() merges {
 		}, []string{"outcome"}),
 		raceFindings: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: RaceFindingsName, Help: "The merge queue's race findings: a test that failed in a merge gate and passed on the same inputs, by event: new, recurred, reopened.",
-		}, []string{"event"}),
+		}, []string{"repository", "event"}),
 		productionChildren: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: ProductionChildrenName, Help: "The repository lead's children, by event: dispatched, folded, landed, closed.",
 		}, []string{"event"}),
@@ -185,99 +185,99 @@ func newMerges() merges {
 }
 
 // ObserveMergeStep implements merge.Meter. The off surface records nothing.
-func (s *Surface) ObserveMergeStep(step string, took time.Duration) {
+func (s *Surface) ObserveMergeStep(repository, step string, took time.Duration) {
 	if s == nil {
 		return
 	}
-	s.merges.steps.WithLabelValues(step).Observe(took.Seconds())
+	s.merges.steps.WithLabelValues(repository, step).Observe(took.Seconds())
 }
 
 // ObserveMergeSpan implements merge.Meter. The off surface records nothing.
-func (s *Surface) ObserveMergeSpan(span, outcome string, took time.Duration) {
+func (s *Surface) ObserveMergeSpan(repository, span, outcome string, took time.Duration) {
 	if s == nil {
 		return
 	}
-	s.merges.spans.WithLabelValues(span, outcome).Observe(took.Seconds())
+	s.merges.spans.WithLabelValues(repository, span, outcome).Observe(took.Seconds())
 }
 
 // ObserveDeployCheckSpan implements merge.Meter. The off surface records
 // nothing.
-func (s *Surface) ObserveDeployCheckSpan(span, outcome string, took time.Duration) {
+func (s *Surface) ObserveDeployCheckSpan(repository, span, outcome string, took time.Duration) {
 	if s == nil {
 		return
 	}
-	s.merges.deployChecks.WithLabelValues(s.power.Read().Append(span, outcome)...).Observe(took.Seconds())
+	s.merges.deployChecks.WithLabelValues(s.power.Read().Append(repository, span, outcome)...).Observe(took.Seconds())
 }
 
 // ObserveDeployCheckChain implements merge.Meter. The off surface records
 // nothing.
-func (s *Surface) ObserveDeployCheckChain(outcome string, redeploys int, took time.Duration) {
+func (s *Surface) ObserveDeployCheckChain(repository, outcome string, redeploys int, took time.Duration) {
 	if s == nil {
 		return
 	}
 	power := s.power.Read()
-	s.merges.chainRedeploys.WithLabelValues(power.Append(outcome)...).Observe(float64(redeploys))
-	s.merges.chainSpans.WithLabelValues(power.Append(outcome)...).Observe(took.Seconds())
+	s.merges.chainRedeploys.WithLabelValues(power.Append(repository, outcome)...).Observe(float64(redeploys))
+	s.merges.chainSpans.WithLabelValues(power.Append(repository, outcome)...).Observe(took.Seconds())
 }
 
 // ObserveRemediation implements merge.Meter. The off surface records
 // nothing.
-func (s *Surface) ObserveRemediation(outcome string, took time.Duration) {
+func (s *Surface) ObserveRemediation(repository, outcome string, took time.Duration) {
 	if s == nil {
 		return
 	}
-	s.merges.remediations.WithLabelValues(s.power.Read().Append(outcome)...).Observe(took.Seconds())
+	s.merges.remediations.WithLabelValues(s.power.Read().Append(repository, outcome)...).Observe(took.Seconds())
 }
 
 // ObserveRemediationGateRounds implements merge.Meter. The off surface
 // records nothing.
-func (s *Surface) ObserveRemediationGateRounds(outcome string, n int) {
+func (s *Surface) ObserveRemediationGateRounds(repository, outcome string, n int) {
 	if s == nil {
 		return
 	}
-	s.merges.remediationGates.WithLabelValues(s.power.Read().Append(outcome)...).Observe(float64(n))
+	s.merges.remediationGates.WithLabelValues(s.power.Read().Append(repository, outcome)...).Observe(float64(n))
 }
 
 // SetRemediationsInARow implements merge.Meter. The off surface records
 // nothing.
-func (s *Surface) SetRemediationsInARow(n int) {
+func (s *Surface) SetRemediationsInARow(repository string, n int) {
 	if s == nil {
 		return
 	}
-	s.merges.inARow.Set(float64(n))
+	s.merges.inARow.WithLabelValues(repository).Set(float64(n))
 }
 
 // ObserveMergeRound implements merge.Meter. The off surface records nothing.
-func (s *Surface) ObserveMergeRound(kind, outcome string, took time.Duration) {
+func (s *Surface) ObserveMergeRound(repository, kind, outcome string, took time.Duration) {
 	if s == nil {
 		return
 	}
-	s.merges.rounds.WithLabelValues(kind, outcome).Observe(took.Seconds())
+	s.merges.rounds.WithLabelValues(repository, kind, outcome).Observe(took.Seconds())
 }
 
 // ObserveMergeRounds implements merge.Meter. The off surface records
 // nothing.
-func (s *Surface) ObserveMergeRounds(kind, outcome string, n int) {
+func (s *Surface) ObserveMergeRounds(repository, kind, outcome string, n int) {
 	if s == nil {
 		return
 	}
-	s.merges.roundCounts.WithLabelValues(kind, outcome).Observe(float64(n))
+	s.merges.roundCounts.WithLabelValues(repository, kind, outcome).Observe(float64(n))
 }
 
 // ObserveMergeHead implements merge.Meter. The off surface records nothing.
-func (s *Surface) ObserveMergeHead(exit string, took time.Duration) {
+func (s *Surface) ObserveMergeHead(repository, exit string, took time.Duration) {
 	if s == nil {
 		return
 	}
-	s.merges.heads.WithLabelValues(exit).Observe(took.Seconds())
+	s.merges.heads.WithLabelValues(repository, exit).Observe(took.Seconds())
 }
 
 // CountQueueChange implements merge.Meter. The off surface records nothing.
-func (s *Surface) CountQueueChange(change, cause string) {
+func (s *Surface) CountQueueChange(repository, change, cause string) {
 	if s == nil {
 		return
 	}
-	s.merges.changes.WithLabelValues(change, cause).Inc()
+	s.merges.changes.WithLabelValues(repository, change, cause).Inc()
 }
 
 // ObserveLeadTurnTokens implements merge.Meter. The off surface records
@@ -325,11 +325,11 @@ func (s *Surface) CountLeadRun(outcome string) {
 
 // CountRaceFinding implements merge.Meter: one race finding found, by
 // EVENT. The off surface records nothing.
-func (s *Surface) CountRaceFinding(event string) {
+func (s *Surface) CountRaceFinding(repository, event string) {
 	if s == nil {
 		return
 	}
-	s.merges.raceFindings.WithLabelValues(event).Inc()
+	s.merges.raceFindings.WithLabelValues(repository, event).Inc()
 }
 
 // ObserveProductionCheck implements merge.Meter: one production check

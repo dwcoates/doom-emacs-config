@@ -128,8 +128,8 @@ func TestARemediationFinishGatesLandsDirectlyAndDeploys(t *testing.T) {
 	if m := owedCheck(t, h); m == nil || !m.Dispatched {
 		t.Fatalf("check %+v, want the queue still held for the fix's deploy", m)
 	}
-	if !slices.Contains(h.meter.all(), "remediation_gates:"+RemediationGateLanded+":0") {
-		t.Fatalf("recorded %v, want the landing's gate rounds", h.meter.all())
+	if !slices.Contains(h.meter.recordedFor(string(theRepository)), "remediation_gates:"+RemediationGateLanded+":0") {
+		t.Fatalf("recorded %v, want the landing's gate rounds named for %s", h.meter.byRepository, theRepository)
 	}
 
 	// Act: the deploy that carries the fix commits and begins.

@@ -5555,6 +5555,9 @@ func (f *fakeDB) RequireNoOpenChildren(_ context.Context, ws ...ids.WorkspaceID)
 type fakeMeter struct {
 	mu  sync.Mutex
 	got []string
+	// byRepository is every entry of got that names a repository, as
+	// "<repository>/<entry>", in order.
+	byRepository []string
 	// chainTook is each recorded deploy check chain's duration, in order.
 	chainTook []time.Duration
 	// heads is each recorded stay at a queue's head, "<exit>", in order;
@@ -5644,66 +5647,86 @@ func (f *fakeChildren) Close(_ context.Context, ws ids.WorkspaceID) error {
 	return f.closeErr
 }
 
-func (f *fakeMeter) ObserveMergeStep(step string, took time.Duration) {
+func (f *fakeMeter) ObserveMergeStep(repository, step string, took time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.got = append(f.got, "step:"+step)
+	f.note(repository, "step:"+step)
 }
 
-func (f *fakeMeter) ObserveMergeSpan(span, outcome string, took time.Duration) {
+func (f *fakeMeter) ObserveMergeSpan(repository, span, outcome string, took time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.got = append(f.got, span+":"+outcome)
+	f.note(repository, span+":"+outcome)
 }
 
-func (f *fakeMeter) ObserveDeployCheckSpan(span, outcome string, took time.Duration) {
+func (f *fakeMeter) ObserveDeployCheckSpan(repository, span, outcome string, took time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.got = append(f.got, "deploy check:"+span+":"+outcome)
+	f.note(repository, "deploy check:"+span+":"+outcome)
 }
 
-func (f *fakeMeter) ObserveDeployCheckChain(outcome string, redeploys int, took time.Duration) {
+func (f *fakeMeter) ObserveDeployCheckChain(repository, outcome string, redeploys int, took time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.got = append(f.got, fmt.Sprintf("chain:%s:%d", outcome, redeploys))
+	f.note(repository, fmt.Sprintf("chain:%s:%d", outcome, redeploys))
 	f.chainTook = append(f.chainTook, took)
 }
 
-func (f *fakeMeter) ObserveRemediation(outcome string, took time.Duration) {
+func (f *fakeMeter) ObserveRemediation(repository, outcome string, took time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.got = append(f.got, "remediation:"+outcome)
+	f.note(repository, "remediation:"+outcome)
 }
 
-func (f *fakeMeter) ObserveRemediationGateRounds(outcome string, n int) {
+func (f *fakeMeter) ObserveRemediationGateRounds(repository, outcome string, n int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.got = append(f.got, fmt.Sprintf("remediation_gates:%s:%d", outcome, n))
+	f.note(repository, fmt.Sprintf("remediation_gates:%s:%d", outcome, n))
 }
 
-func (f *fakeMeter) SetRemediationsInARow(n int) {
+func (f *fakeMeter) SetRemediationsInARow(repository string, n int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.got = append(f.got, fmt.Sprintf("in_a_row:%d", n))
+	f.note(repository, fmt.Sprintf("in_a_row:%d", n))
 }
 
-func (f *fakeMeter) ObserveMergeRound(kind, outcome string, took time.Duration) {
+func (f *fakeMeter) ObserveMergeRound(repository, kind, outcome string, took time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.got = append(f.got, "round:"+kind+":"+outcome)
+	f.note(repository, "round:"+kind+":"+outcome)
 }
 
-func (f *fakeMeter) ObserveMergeRounds(kind, outcome string, n int) {
+func (f *fakeMeter) ObserveMergeRounds(repository, kind, outcome string, n int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.got = append(f.got, fmt.Sprintf("rounds:%s:%s:%d", kind, outcome, n))
+	f.note(repository, fmt.Sprintf("rounds:%s:%s:%d", kind, outcome, n))
 }
 
-func (f *fakeMeter) ObserveMergeHead(exit string, took time.Duration) {
+func (f *fakeMeter) ObserveMergeHead(repository, exit string, took time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.byRepository = append(f.byRepository, repository+"/head:"+exit)
 	f.heads = append(f.heads, exit)
 	f.headTook = append(f.headTook, took)
+}
+
+// note records ENTRY, which named REPOSITORY.
+func (f *fakeMeter) note(repository, entry string) {
+	f.got = append(f.got, entry)
+	f.byRepository = append(f.byRepository, repository+"/"+entry)
+}
+
+// recordedFor answers the entries named for repository, without its prefix.
+func (f *fakeMeter) recordedFor(repository string) []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []string
+	for _, e := range f.byRepository {
+		if rest, ok := strings.CutPrefix(e, repository+"/"); ok {
+			out = append(out, rest)
+		}
+	}
+	return out
 }
 
 // headStays answers every recorded stay at a queue's head, by exit, in order.
@@ -5713,10 +5736,10 @@ func (f *fakeMeter) headStays() ([]string, []time.Duration) {
 	return append([]string(nil), f.heads...), append([]time.Duration(nil), f.headTook...)
 }
 
-func (f *fakeMeter) CountQueueChange(change, cause string) {
+func (f *fakeMeter) CountQueueChange(repository, change, cause string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.got = append(f.got, "change:"+change+":"+cause)
+	f.note(repository, "change:"+change+":"+cause)
 }
 
 func (f *fakeMeter) ObserveLeadTurnTokens(phase, kind string, tokens uint64) {
@@ -5761,10 +5784,10 @@ func (f *fakeMeter) holdDurations() []time.Duration {
 	return append([]time.Duration(nil), f.holdTook...)
 }
 
-func (f *fakeMeter) CountRaceFinding(event string) {
+func (f *fakeMeter) CountRaceFinding(repository, event string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.got = append(f.got, "race_finding:"+event)
+	f.note(repository, "race_finding:"+event)
 }
 
 func (f *fakeMeter) CountLeadRun(outcome string) {
