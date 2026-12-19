@@ -76,10 +76,10 @@ describe("applyNameTint", () => {
 
 describe("tintToneClass", () => {
   it.each([
-    ["a steady tint holds the row's tone", { kind: "steady" } as NameTint, "tone-green"],
-    ["a toned tint names its own tone", { kind: "toned", tone: "tone-red" } as NameTint, "tone-red"],
-    ["a viewed tint has no tone", { kind: "viewed" } as NameTint, undefined],
-    ["a resting tint has no tone", { kind: "rest" } as NameTint, undefined],
+    ["a steady tint holds the row's tone", { kind: "steady" }, "tone-green"],
+    ["a toned tint names its own tone", { kind: "toned", tone: "tone-red" }, "tone-red"],
+    ["a viewed tint has no tone", { kind: "viewed" }, undefined],
+    ["a resting tint has no tone", { kind: "rest" }, undefined],
   ])("%s", (_name, tint, want) => {
     expect(tintToneClass(tint, "tone-green")).toBe(want);
   });
