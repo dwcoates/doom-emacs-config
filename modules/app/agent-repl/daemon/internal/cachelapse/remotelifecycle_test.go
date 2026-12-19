@@ -11,13 +11,13 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/lifecycle"
-	"agent-repld/internal/lifecycle/remote"
 	"agent-repld/internal/wsm"
 )
 
-// A WORKSPACE IN REMOTE CONTROL IS NEVER GATED, AND NEVER PARKED (owner ruling,
-// 2026-11-27): at the instant its gate would be raised its session is
-// compacted instead, and its keep-alives go out inside the live session.
+// A WORKSPACE IN REMOTE CONTROL IS NEVER GATED, NEVER PARKED AND NEVER
+// COMPACTED (owner ruling, 2026-12-19): at the instant its gate would be raised
+// its session is left as it is and the next remote prompt pays the cold read,
+// and its keep-alives go out inside the live session.
 
 func remoteProjected(t *testing.T) *harness {
 	t.Helper()
@@ -29,7 +29,9 @@ func remoteProjected(t *testing.T) *harness {
 	return h
 }
 
-func TestRaiseGateCompactsARemoteControlWorkspaceInPlaceOfAGate(t *testing.T) {
+const lapseLeftMessage = "the remote-control session's cache lapsed; the session is left as it is and the next remote prompt pays the cold read"
+
+func TestRaiseGateLeavesARemoteControlWorkspaceToPayItsColdRead(t *testing.T) {
 	// Arrange
 	h := remoteProjected(t)
 
@@ -40,52 +42,14 @@ func TestRaiseGateCompactsARemoteControlWorkspaceInPlaceOfAGate(t *testing.T) {
 	if len(h.raised) != 0 {
 		t.Fatalf("raised = %v, want no gate for a workspace in remote control", h.raised)
 	}
-	if len(h.compacted) != 1 || h.compacted[0] != theWorkspace {
-		t.Fatalf("compacted = %v, want the session compacted once", h.compacted)
-	}
 	if _, kept := h.db.projected[theWorkspace]; kept {
-		t.Fatalf("projection kept after the compaction, want it retired")
+		t.Fatalf("projection kept after the lapse, want it retired")
 	}
-	if !h.found(dlog.RecordQuery{Level: "info", Operation: "daemon.lifecycle.remote", Message: "compacted the session at its cache lapse, in place of a cold gate"}) {
-		t.Fatalf("no INFO record of the compaction: %v", h.log.Records())
+	if !h.found(dlog.RecordQuery{Level: "info", Operation: "daemon.lifecycle.remote", Message: lapseLeftMessage}) {
+		t.Fatalf("no INFO record of the lapse left as it is: %v", h.log.Records())
 	}
-}
-
-func TestRaiseGateThatFailsToCompactARemoteControlWorkspaceIsLoggedAndAskedAgainShortly(t *testing.T) {
-	// Arrange
-	h := remoteProjected(t)
-	h.compactErr = errors.New("summarizer refused")
-	now := h.clock.Now()
-
-	// Act
-	h.keeper.raiseGate(context.Background(), theWorkspace, now)
-
-	// Assert
-	if !h.found(dlog.RecordQuery{Level: "error", Operation: "daemon.lifecycle.remote", Message: "the automatic compaction at a cache lapse failed; the session keeps its lapsed context"}) {
-		t.Fatalf("no ERROR record of the failed compaction: %v", h.log.Records())
-	}
-	if !h.keeper.gateDue[theWorkspace].Equal(now.Add(BeatRetry)) {
-		t.Fatalf("armed %v, want a retry at %v", h.keeper.gateDue[theWorkspace], now.Add(BeatRetry))
-	}
-	if len(h.raised) != 0 {
-		t.Fatalf("raised = %v, want no gate beside a failed compaction", h.raised)
-	}
-}
-
-func TestRaiseGateWithABusyRemoteControlSessionWaitsForTheNextProjection(t *testing.T) {
-	// Arrange
-	h := remoteProjected(t)
-	h.compactErr = remote.ErrBusy
-
-	// Act
-	h.keeper.raiseGate(context.Background(), theWorkspace, h.clock.Now())
-
-	// Assert
-	if !h.found(dlog.RecordQuery{Level: "info", Operation: "daemon.lifecycle.remote", Message: "work runs on the session, so its compaction at the cache lapse waits; the shim states the cache again when the work ends"}) {
-		t.Fatalf("no INFO record of the deferred compaction: %v", h.log.Records())
-	}
-	if h.found(dlog.RecordQuery{Level: "error", Operation: "daemon.lifecycle.remote"}) {
-		t.Fatalf("a busy session was recorded as a failure: %v", h.log.Records())
+	if h.found(dlog.RecordQuery{Level: "error"}) {
+		t.Fatalf("an ERROR was recorded for a lapse left as it is: %v", h.log.Records())
 	}
 }
 
@@ -99,8 +63,8 @@ func TestRaiseGateOfAWorkspaceWhoseLifecycleCannotBeDecidedRaisesNothingAndRetri
 	h.keeper.raiseGate(context.Background(), theWorkspace, now)
 
 	// Assert
-	if len(h.raised) != 0 || len(h.compacted) != 0 {
-		t.Fatalf("raised %v, compacted %v; want neither on an undecided lifecycle", h.raised, h.compacted)
+	if len(h.raised) != 0 || h.found(dlog.RecordQuery{Operation: "daemon.lifecycle.remote", Message: lapseLeftMessage}) {
+		t.Fatalf("raised %v; want no gate and no lapse record on an undecided lifecycle", h.raised)
 	}
 	if !h.found(dlog.RecordQuery{Level: "error", Operation: lifecycle.OpRegistry, Message: "could not read the workspace's standing, so its lifecycle is not decided"}) {
 		t.Fatalf("the registry did not record the failure: %v", h.log.Records())
@@ -110,7 +74,7 @@ func TestRaiseGateOfAWorkspaceWhoseLifecycleCannotBeDecidedRaisesNothingAndRetri
 	}
 }
 
-func TestABeatJudgedLapsedInRemoteControlCompactsAndParksNothing(t *testing.T) {
+func TestABeatJudgedLapsedInRemoteControlLeavesTheSessionAndParksNothing(t *testing.T) {
 	// Arrange
 	h := dueHarness(t, skipped(&shimv1.SendKeepaliveSkipped{Reason: &shimv1.SendKeepaliveSkipped_CacheLapsed{CacheLapsed: &shimv1.SendKeepaliveSkippedCacheLapsed{LapsedAtMs: 1}}}))
 	h.db.remote = map[ids.WorkspaceID]bool{theWorkspace: true}
@@ -120,15 +84,15 @@ func TestABeatJudgedLapsedInRemoteControlCompactsAndParksNothing(t *testing.T) {
 	h.keeper.beatsDue(context.Background())
 
 	// Assert
-	if len(h.compacted) != 1 || h.compacted[0] != theWorkspace {
-		t.Fatalf("compacted = %v, want the lapsed session compacted once", h.compacted)
+	if !h.found(dlog.RecordQuery{Level: "info", Operation: "daemon.lifecycle.remote", Message: lapseLeftMessage}) {
+		t.Fatalf("no INFO record of the lapse left as it is: %v", h.log.Records())
 	}
 	if len(h.coldDowns) != 0 {
 		t.Fatalf("cold parks = %+v, want none for a workspace in remote control", h.coldDowns)
 	}
 }
 
-func TestABeatJudgedLapsedOutOfRemoteControlParksAndCompactsNothing(t *testing.T) {
+func TestABeatJudgedLapsedOutOfRemoteControlParksAndLeavesNothing(t *testing.T) {
 	// Arrange
 	h := dueHarness(t, skipped(&shimv1.SendKeepaliveSkipped{Reason: &shimv1.SendKeepaliveSkipped_CacheLapsed{CacheLapsed: &shimv1.SendKeepaliveSkippedCacheLapsed{LapsedAtMs: 1}}}))
 	h.keeper.beats[theWorkspace] = now
@@ -137,8 +101,8 @@ func TestABeatJudgedLapsedOutOfRemoteControlParksAndCompactsNothing(t *testing.T
 	h.keeper.beatsDue(context.Background())
 
 	// Assert
-	if len(h.compacted) != 0 || len(h.coldDowns) != 1 {
-		t.Fatalf("compacted %v, cold parks %+v; want the ordinary park alone", h.compacted, h.coldDowns)
+	if h.found(dlog.RecordQuery{Operation: "daemon.lifecycle.remote", Message: lapseLeftMessage}) || len(h.coldDowns) != 1 {
+		t.Fatalf("cold parks %+v; want the ordinary park alone", h.coldDowns)
 	}
 }
 

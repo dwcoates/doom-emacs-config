@@ -165,8 +165,9 @@ raised from the record with no shim, at every start, the boot's included. Only
 an answer spawns the shim its resume runs through. See `coldgaterecord.go`.
 
 A workspace whose remote control is on has no gate at all (owner ruling,
-2026-11-27, replacing the 2026-11-02 parked bridge): its lifecycle compacts the
-session by Haiku where an ordinary one is gated, so claude.ai always finds a
+2026-11-27, replacing the 2026-11-02 parked bridge): its lifecycle pays the
+cold read where an ordinary one is gated (owner ruling, 2026-12-19, reversing
+the compaction), keeping the whole conversation, so claude.ai always finds a
 live shim. See `remote-control.md`, "The two lifecycles".
 
 ## Keep-alives
@@ -194,7 +195,7 @@ timer of its own. The details live in `daemon/internal/cachelapse`:
   beat, sent inside its live session, but no beat is followed by a park, no
   settings visit, cold park or idle sweep stands it down, and it never needs
   the restore: claude.ai must always find the session served. A cache lapse
-  compacts it by Haiku in place of a cold gate. See `remote-control.md`, "The
+  leaves it as it is, and the next claude.ai prompt pays the cold read. See `remote-control.md`, "The
   two lifecycles".
 - **Cutoff.** Beats stop once the workspace has been idle for
   `drain.DefaultIdleCutoff` (24 hours, owner ruling 2026-10-28). The idle sweep

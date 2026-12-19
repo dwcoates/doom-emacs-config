@@ -5846,11 +5846,6 @@ func (fixtureRemoteSession) KeepAlive(context.Context, ids.WorkspaceID) (*shimv1
 	panic("workspace: a fleet test sent a keep-alive through the remote lifecycle")
 }
 
-// CompactInSession implements remote.Session.
-func (s fixtureRemoteSession) CompactInSession(ctx context.Context, ws ids.WorkspaceID, cold *conversationv1.SessionCold) error {
-	return s.f.fleet.CompactInSession(ctx, ws, cold)
-}
-
 func TestBusyJudgesTheWorkInFlightOnTheSession(t *testing.T) {
 	turn := ids.TurnID("turn-1")
 	tests := []struct {

@@ -134,21 +134,17 @@ func (k *Keeper) raiseGate(ctx context.Context, ws ids.WorkspaceID, now time.Tim
 		k.gateDue[ws] = now.Add(BeatRetry)
 		return
 	}
-	// A WORKSPACE IN REMOTE CONTROL IS NEVER GATED (owner ruling, 2026-11-27):
-	// where an ordinary session's gate would be raised, its session is
-	// compacted by Haiku, without asking, now and not when a remote prompt
-	// arrives (the vendor runs a claude.ai prompt the moment it arrives).
+	// A WORKSPACE IN REMOTE CONTROL IS NEVER GATED AND NEVER COMPACTED (owner
+	// ruling, 2026-12-19): its session is left as it is, and the next
+	// claude.ai prompt pays the cold read (the vendor runs it the moment it
+	// arrives).
 	var raised bool
 	switch life := life.(type) {
 	case *ordinary.Lifecycle:
 		raised, err = life.RaiseColdGate(ctx, projected.Cold)
 	case *remote.Lifecycle:
-		if err := life.CompactAtLapse(ctx, projected.Cold); err != nil {
-			// The remote lifecycle recorded the failure at ERROR as its owner.
-			k.gateDue[ws] = now.Add(BeatRetry)
-			return
-		}
-		k.retireGateProjection(ctx, log, ws, "the remote-control session was compacted in place of a gate")
+		life.LeaveLapsed(projected.Cold)
+		k.retireGateProjection(ctx, log, ws, "the remote-control session is left to pay its cold read, with no gate")
 		return
 	default:
 		panic(fmt.Sprintf("cachelapse: the lifecycle of %s is %T, which is neither the ordinary nor the remote one", ws, life))

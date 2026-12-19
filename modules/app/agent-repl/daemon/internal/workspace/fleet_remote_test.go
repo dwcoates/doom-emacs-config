@@ -11,19 +11,18 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
-	"agent-repld/internal/lifecycle/remote"
 	"agent-repld/internal/wsm"
 )
 
-// A WORKSPACE IN REMOTE CONTROL IS NEVER GATED (owner ruling, 2026-11-27): the
-// places the fleet stands a cold gate for an ordinary workspace compact the
-// remote-control one by Haiku instead.
+// A WORKSPACE IN REMOTE CONTROL IS NEVER GATED (owner ruling, 2026-11-27) AND
+// PAYS THE COLD READ (2026-12-19): the places the fleet stands a cold gate for
+// an ordinary workspace answer the remote-control one with pay instead.
 
 func inRemoteControl(f *fleetFixture, ws ids.WorkspaceID) {
 	f.db.setRemote(ws, wsm.RemoteControl{On: true})
 }
 
-func TestAColdRefusalOfAWorkspaceInRemoteControlIsCompactedInPlaceOfAGate(t *testing.T) {
+func TestAColdRefusalOfAWorkspaceInRemoteControlPaysInPlaceOfAGate(t *testing.T) {
 	// Arrange
 	f := newFleetFixture(t)
 	ws := resumable(f)
@@ -35,14 +34,14 @@ func TestAColdRefusalOfAWorkspaceInRemoteControlIsCompactedInPlaceOfAGate(t *tes
 
 	// Assert
 	if err != nil {
-		t.Fatalf("Start = %v, want the session up after the compaction", err)
+		t.Fatalf("Start = %v, want the session up after the paying resume", err)
 	}
 	if len(f.client.requests) != 2 {
-		t.Fatalf("starts = %d, want the refused resume and the compacting one", len(f.client.requests))
+		t.Fatalf("starts = %d, want the refused resume and the paying one", len(f.client.requests))
 	}
 	remediation := f.client.requests[1].GetResume().GetColdRemediation()
-	if remediation.GetCompact() == nil || remediation.GetCompact().GetModel().GetName() == "" {
-		t.Fatalf("second start's remediation = %v, want the default summarizer's compaction", remediation)
+	if remediation.GetPay() == nil || remediation.GetCompact() != nil {
+		t.Fatalf("second start's remediation = %v, want pay and never a compaction", remediation)
 	}
 	if _, standing := f.fleet.ColdGate(ws); standing {
 		t.Fatal("a cold gate stands for a workspace in remote control")
@@ -73,7 +72,7 @@ func TestAColdRefusalOfAnOrdinaryWorkspaceStillRaisesItsGate(t *testing.T) {
 	}
 }
 
-func TestACompactingResumeRefusedColdAgainIsAnErrorWithNoGate(t *testing.T) {
+func TestAPayingResumeRefusedColdAgainIsAnErrorWithNoGate(t *testing.T) {
 	// Arrange
 	f := newFleetFixture(t)
 	ws := resumable(f)
@@ -85,136 +84,18 @@ func TestACompactingResumeRefusedColdAgainIsAnErrorWithNoGate(t *testing.T) {
 
 	// Assert
 	if err == nil {
-		t.Fatal("Start = nil, want the refused compacting resume to fail the start")
+		t.Fatal("Start = nil, want the refused paying resume to fail the start")
 	}
 	if _, standing := f.fleet.ColdGate(ws); standing {
-		t.Fatal("a cold gate stands for a workspace in remote control after a failed compaction")
+		t.Fatal("a cold gate stands for a workspace in remote control after a failed paying resume")
 	}
 	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "error", Operation: opRemoteLifecycle,
-		Message: "the shim refused the remote-control workspace's compacting resume as cold again, and the remote lifecycle has no cold gate to stand"}); !ok {
+		Message: "the shim refused the remote-control workspace's paying resume as cold again, and the remote lifecycle has no cold gate to stand"}); !ok {
 		t.Fatalf("records = %+v, want the invariant violation recorded at error", f.log.logger.Records())
 	}
 }
 
-func TestACompactionInSessionAnswersBusyWhileATurnRuns(t *testing.T) {
-	// Arrange
-	f := newFleetFixture(t)
-	ws := resumable(f)
-	inRemoteControl(f, ws)
-	if err := f.fleet.Start(context.Background(), ws); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	turn := ids.TurnID("turn-1")
-	f.watcher.turn = &turn
-	spawned := len(f.supervisor.spawns)
-
-	// Act
-	err := f.fleet.CompactInSession(context.Background(), ws, projectedCold())
-
-	// Assert
-	if !errors.Is(err, remote.ErrBusy) {
-		t.Fatalf("CompactInSession = %v, want ErrBusy beside a turn in flight", err)
-	}
-	if len(f.supervisor.spawns) != spawned || !f.fleet.Live(ws) {
-		t.Fatalf("spawns %d (were %d), live %v; want the busy session left as it was", len(f.supervisor.spawns), spawned, f.fleet.Live(ws))
-	}
-}
-
-func TestACompactionInSessionAnswersBusyWhileTheVendorIsBusy(t *testing.T) {
-	// Arrange: no turn and no live work, but the vendor states itself busy,
-	// as the shim does while a vendor-error retry is owed.
-	f := newFleetFixture(t)
-	ws := resumable(f)
-	inRemoteControl(f, ws)
-	if err := f.fleet.Start(context.Background(), ws); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	f.watcher.vendorBusy = true
-	spawned := len(f.supervisor.spawns)
-
-	// Act
-	err := f.fleet.CompactInSession(context.Background(), ws, projectedCold())
-
-	// Assert
-	if !errors.Is(err, remote.ErrBusy) {
-		t.Fatalf("CompactInSession = %v, want ErrBusy beside a busy vendor", err)
-	}
-	if len(f.supervisor.spawns) != spawned || !f.fleet.Live(ws) {
-		t.Fatalf("spawns %d (were %d), live %v; want the busy session left as it was", len(f.supervisor.spawns), spawned, f.fleet.Live(ws))
-	}
-}
-
-func TestACompactionInSessionReplacesTheShimWithOneThatResumesCompacted(t *testing.T) {
-	// Arrange
-	f := newFleetFixture(t)
-	ws := resumable(f)
-	inRemoteControl(f, ws)
-	if err := f.fleet.Start(context.Background(), ws); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	starts := len(f.client.requests)
-
-	// Act
-	err := f.fleet.CompactInSession(context.Background(), ws, projectedCold())
-
-	// Assert
-	if err != nil {
-		t.Fatalf("CompactInSession = %v, want the session compacted", err)
-	}
-	if len(f.client.requests) != starts+1 {
-		t.Fatalf("starts = %d (were %d), want one compacting resume", len(f.client.requests), starts)
-	}
-	last := f.client.requests[len(f.client.requests)-1]
-	if last.GetResume().GetVendorSessionId() != "vendor-1" || last.GetResume().GetColdRemediation().GetCompact() == nil {
-		t.Fatalf("last start = %v, want a resume of vendor-1 carrying the compaction", last)
-	}
-	if !f.fleet.Live(ws) {
-		t.Fatal("the workspace holds no live session after its compaction")
-	}
-	if _, standing := f.fleet.ColdGate(ws); standing {
-		t.Fatal("a cold gate stands after an automatic compaction")
-	}
-	if term, ok := f.db.terminals[ws]; ok && term.Kind == wsm.TerminalParked {
-		t.Fatalf("terminal = %+v, want no park recorded for a workspace in remote control", term)
-	}
-}
-
-func TestACompactionInSessionOfAWorkspaceWithNoRecordedConversationDoesNothing(t *testing.T) {
-	// Arrange
-	f := newFleetFixture(t)
-	ws := f.workspace("w1")
-	inRemoteControl(f, ws.ID)
-
-	// Act
-	err := f.fleet.CompactInSession(context.Background(), ws.ID, projectedCold())
-
-	// Assert
-	if err != nil || len(f.client.requests) != 0 {
-		t.Fatalf("CompactInSession = %v after %d starts, want nothing done", err, len(f.client.requests))
-	}
-	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "info", Operation: opRemoteLifecycle,
-		Message: "the remote-control workspace has no recorded conversation to compact"}); !ok {
-		t.Fatalf("records = %+v, want the absence recorded", f.log.logger.Records())
-	}
-}
-
-func TestACompactionInSessionWhoseSessionReadFailsIsRefused(t *testing.T) {
-	// Arrange
-	f := newFleetFixture(t)
-	ws := resumable(f)
-	inRemoteControl(f, ws)
-	f.db.sessionErr = errFake
-
-	// Act
-	err := f.fleet.CompactInSession(context.Background(), ws, projectedCold())
-
-	// Assert
-	if err == nil {
-		t.Fatal("CompactInSession = nil, want the unreadable session surfaced")
-	}
-}
-
-func TestRemoteControlTurnedOnAtAStandingGatePassesTheGateByCompaction(t *testing.T) {
+func TestRemoteControlTurnedOnAtAStandingGatePassesTheGateByPay(t *testing.T) {
 	// Arrange
 	f := newFleetFixture(t)
 	ws := parkAtColdGate(t, f)
@@ -229,8 +110,8 @@ func TestRemoteControlTurnedOnAtAStandingGatePassesTheGateByCompaction(t *testin
 	}
 	select {
 	case answered := <-f.paid:
-		if answered.ws != ws || answered.answer.GetCompact() == nil {
-			t.Fatalf("answer = %+v, want a compact answer for %s", answered, ws)
+		if answered.ws != ws || answered.answer.GetPay() == nil {
+			t.Fatalf("answer = %+v, want a pay answer for %s", answered, ws)
 		}
 	default:
 		t.Fatal("the standing gate was not answered when remote control turned on")
@@ -249,7 +130,7 @@ func TestRemoteControlTurnedOnAtAStandingGateThatCannotBePassedIsLogged(t *testi
 
 	// Assert
 	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "error", Operation: opRemoteControl,
-		Message: "the cold gate could not be passed by compaction for the workspace turned to remote control"}); !ok {
+		Message: "the cold gate could not be passed by pay for the workspace turned to remote control"}); !ok {
 		t.Fatalf("records = %+v, want the failed pass recorded at error", f.log.logger.Records())
 	}
 }

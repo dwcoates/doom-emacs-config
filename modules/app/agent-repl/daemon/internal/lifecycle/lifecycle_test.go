@@ -36,10 +36,6 @@ func (noSession) KeepAlive(context.Context, ids.WorkspaceID) (*shimv1.SendKeepal
 	return nil, nil
 }
 
-func (noSession) CompactInSession(context.Context, ids.WorkspaceID, *conversationv1.SessionCold) error {
-	return nil
-}
-
 func newTestRegistry(standings *fakeStandings) (*Registry, *dlog.TestLogger) {
 	log := dlog.NewTestLogger()
 	return NewRegistry(standings,

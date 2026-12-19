@@ -977,11 +977,6 @@ func (noSession) KeepAlive(context.Context, ids.WorkspaceID) (*shimv1.SendKeepal
 	panic("drain: a test's remote lifecycle sent a keep-alive")
 }
 
-// CompactInSession implements remote.Session.
-func (noSession) CompactInSession(context.Context, ids.WorkspaceID, *conversationv1.SessionCold) error {
-	panic("drain: a test's remote lifecycle compacted a session")
-}
-
 // testLifecycles is the lifecycle registry over DB, the real in-memory store.
 func testLifecycles(db wsm.DB, log dlog.Logger) *lifecycle.Registry {
 	return lifecycle.NewRegistry(db,

@@ -28,8 +28,8 @@ import (
 // remediated resume runs through (ResumeCold).
 //
 // A WORKSPACE IN REMOTE CONTROL HAS NO GATE (owner ruling, 2026-11-27): its
-// lifecycle (lifecycle/remote) compacts the session where an ordinary one is
-// gated, so the gate machinery below only ever runs for an ordinary workspace.
+// lifecycle (lifecycle/remote) pays the cold read where an ordinary one is
+// gated (owner ruling, 2026-12-19), so the gate machinery below only ever runs for an ordinary workspace.
 //
 // THE RECORD IS RETIRED when no gate can stand any more: a session coming up
 // (sessionUp, which every answer's resume reaches, a clear's fresh
@@ -114,8 +114,7 @@ func (f *Fleet) retireRecordedGate(ctx context.Context, ws ids.WorkspaceID, why 
 
 // standDownForColdRead ends SESSION, already out of the fleet's map, because
 // its conversation's cache went cold: a gate standing, an answer re-opening
-// through a shim of its own, or a remote-control session compacted at its
-// lapse. It is a graceful teardown counted as the cold gate's stand-down, the
+// through a shim of its own, or a stand-down of a lapsed session. It is a graceful teardown counted as the cold gate's stand-down, the
 // one way every such stand-down is made; REASON attributes the kill, and CTX
 // is the caller's, whose bound reaches the kill.
 func (f *Fleet) standDownForColdRead(ctx context.Context, ws ids.WorkspaceID, session *live, reason string) error {

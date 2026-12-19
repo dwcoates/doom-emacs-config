@@ -3846,8 +3846,9 @@ WHOSE REMOTE CONTROL IS ON NEVER PARKS AND IS NEVER COLD GATED (owner ruling,
 park): claude.ai reaches it only through a live shim, so the daemon holds two
 session lifecycles, the ordinary one (`daemon/internal/lifecycle/ordinary`:
 park, cold gate, a parked shim's keep-alive restore) and the remote one
-(`daemon/internal/lifecycle/remote`: in-session keep-alives and an automatic
-Haiku compaction at the cache lapse, no park and no gate), and a workspace
+(`daemon/internal/lifecycle/remote`: in-session keep-alives, a cache lapse left to
+be paid by the next remote prompt, no park, no gate and no automatic
+compaction, owner ruling 2026-12-19), and a workspace
 holds exactly the one its remote-control mode names
 (`daemon/internal/lifecycle`, `docs/developer/remote-control.md`, "The two
 lifecycles"). The cost of one idle CLI process per remote-control workspace is

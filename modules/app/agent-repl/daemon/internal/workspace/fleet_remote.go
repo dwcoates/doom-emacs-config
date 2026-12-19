@@ -8,7 +8,6 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
-	"agent-repld/internal/lifecycle/remote"
 	"agent-repld/internal/shimclient"
 	"agent-repld/internal/wsm"
 )
@@ -17,96 +16,30 @@ import (
 // record under.
 const opRemoteLifecycle = "daemon.workspace.remote_lifecycle"
 
-// A WORKSPACE IN REMOTE CONTROL IS COMPACTED WHERE AN ORDINARY ONE IS GATED
-// (owner ruling, 2026-11-27). The remote lifecycle (lifecycle/remote) has no
-// gate and no park, so the two places the fleet would stand a cold gate are
-// answered here instead, by the compaction an agent's pass of a gate makes (the
-// default summarizer, Haiku, the whole context):
+// A WORKSPACE IN REMOTE CONTROL PAYS THE COLD READ WHERE AN ORDINARY ONE IS
+// GATED (owner ruling, 2026-12-19, reversing the compaction of 2026-11-27): it
+// resumes with its whole conversation and is never compacted automatically.
+// The remote lifecycle (lifecycle/remote) has no gate and no park, so:
 //
-//   - a start the shim refuses cold (askToStartSession): compactInPlaceOfGate
-//     retries the same start with the compaction as its remediation, on the
-//     same shim;
-//   - a live session whose cache lapsed (CompactInSession): the shim is
-//     replaced by one that resumes the conversation compacted, which puts the
-//     bridge back (reapplyRemoteControl) and so keeps claude.ai's session.
-//
-// Both run when the gate would have been raised, never when a remote prompt
-// arrives: the vendor CLI runs a claude.ai prompt the moment it arrives.
+//   - a start the shim refuses cold (askToStartSession): payInPlaceOfGate
+//     retries the same start with the pay remediation, on the same shim;
+//   - a live session whose cache lapsed is left as it is: the vendor CLI keeps
+//     it, and the next claude.ai prompt pays the read the moment it arrives.
 
-// autoCompactRemediation is the remediation of every automatic compaction.
-func autoCompactRemediation(log dlog.Logger) (*conversationv1.SessionColdRemediation, error) {
-	compact, _ := coldCompactMenu()
-	return compactRemediation(log, ServedColdGate{Compact: compact}, defaultSummarizerAnswer())
-}
-
-// compactInPlaceOfGate answers a cold refusal of the remote-control workspace
-// WS by starting again with the compaction as its remediation.
-func (f *Fleet) compactInPlaceOfGate(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, client shimclient.Client, src source, session wsm.Session, configDir string, cold *conversationv1.SessionCold, life *remote.Lifecycle) (*conversationv1.SessionStarted, error) {
+// payInPlaceOfGate answers a cold refusal of the remote-control workspace WS
+// by starting again with the pay remediation, the one a cold gate's pay answer
+// sends.
+func (f *Fleet) payInPlaceOfGate(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, client shimclient.Client, src source, session wsm.Session, configDir string, cold *conversationv1.SessionCold) (*conversationv1.SessionStarted, error) {
 	fields := dlog.Context{"vendor_session_id": src.VendorSessionID, "context_tokens": cold.GetContextTokens()}
 	if src.ColdRemediation != nil {
 		// A RESUME THAT ALREADY CARRIES A REMEDIATION WAS REFUSED COLD DESPITE
 		// IT, and the remote lifecycle has no gate to state again.
-		log.Error(opRemoteLifecycle, "the shim refused the remote-control workspace's compacting resume as cold again, and the remote lifecycle has no cold gate to stand", dlog.Merge(fields, dlog.Context{
+		log.Error(opRemoteLifecycle, "the shim refused the remote-control workspace's paying resume as cold again, and the remote lifecycle has no cold gate to stand", dlog.Merge(fields, dlog.Context{
 			"invariant_violation": "a remediated resume is never refused cold", "remediation": remediationName(src.ColdRemediation),
 		}))
-		return nil, fmt.Errorf("start session for %q: the shim refused the compacting resume as cold again", ws)
+		return nil, fmt.Errorf("start session for %q: the shim refused the paying resume as cold again", ws)
 	}
-	remediation, err := autoCompactRemediation(log)
-	if err != nil {
-		return nil, fmt.Errorf("start session for %q: %w", ws, err)
-	}
-	log.Info(opRemoteLifecycle, "the shim refused the remote-control workspace's resume cold; it has no gate, so the resume is compacted by Haiku instead", fields)
-	src.ColdRemediation = remediation
+	log.Info(opRemoteLifecycle, "the shim refused the remote-control workspace's resume cold; it has no gate, so the resume pays the cold read", fields)
+	src.ColdRemediation = payRemediation()
 	return f.askToStartSession(ctx, log, ws, client, src, session, configDir)
-}
-
-// CompactInSession implements remote.Session: it replaces the shim of the
-// remote-control workspace WS, whose cache lapsed, by one that resumes its
-// conversation compacted by Haiku. It answers remote.ErrBusy, doing nothing,
-// while the session is busy (Fleet.busy): a turn or live detached work runs on
-// it, or its vendor states itself busy, as it does while a vendor-error retry
-// is owed.
-func (f *Fleet) CompactInSession(ctx context.Context, ws ids.WorkspaceID, cold *conversationv1.SessionCold) error {
-	log := f.logFor(ctx, ws)
-	gate := f.startGate(ws)
-	gate.Lock()
-	defer gate.Unlock()
-	if f.busy(ws) {
-		return remote.ErrBusy
-	}
-	session, found, err := f.deps.DB.Session(ctx, ws)
-	if err != nil {
-		return fmt.Errorf("read the session record: %w", err)
-	}
-	if !found || session.VendorSessionID == "" {
-		log.Info(opRemoteLifecycle, "the remote-control workspace has no recorded conversation to compact", nil)
-		return nil
-	}
-	record, err := f.deps.DB.Workspace(ctx, ws)
-	if err != nil {
-		return fmt.Errorf("read the workspace: %w", err)
-	}
-	remediation, err := autoCompactRemediation(log)
-	if err != nil {
-		return err
-	}
-	f.mu.Lock()
-	entry, held := f.sessions[ws]
-	if held {
-		f.removeStoodDownLocked(ws)
-	}
-	f.mu.Unlock()
-	if !held {
-		log.Info(opRemoteLifecycle, "the remote-control workspace holds no shim; its next bring-up resumes the conversation and compacts it if it is cold", nil)
-		return nil
-	}
-	if err := f.standDownForColdRead(ctx, ws, entry, "the remote-control session's cache lapsed; its shim is replaced by one that resumes the conversation compacted"); err != nil {
-		return fmt.Errorf("stand the shim down for the compaction: %w", err)
-	}
-	src := source{VendorSessionID: session.VendorSessionID, ColdRemediation: remediation}.withRecord(record)
-	next, err := f.spawnAtGate(ctx, log, ws, record, session, src, "CompactAtLapse")
-	if err != nil {
-		return fmt.Errorf("bring up the shim that compacts the conversation: %w", err)
-	}
-	return f.resumeThrough(ctx, log, ws, next, record, session, ColdResume{VendorSessionID: session.VendorSessionID, Remediation: remediation})
 }

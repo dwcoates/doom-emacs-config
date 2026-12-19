@@ -4,7 +4,8 @@
 // ordinary lifecycle (lifecycle/ordinary) parks, raises the cold gate and
 // restores a parked shim for a keep-alive, and the remote lifecycle
 // (lifecycle/remote) keeps its shim live, sends its keep-alives inside the live
-// session and compacts at a cache lapse in place of a cold gate. A workspace
+// session and leaves a cache lapse to be paid by the next remote prompt (owner
+// ruling, 2026-12-19) in place of a cold gate. A workspace
 // holds exactly one at a time, chosen by its standing in the store
 // (wsm.Standing): live with remote control on is the remote lifecycle, and
 // live with it off or parked is the ordinary one. Turning remote control on

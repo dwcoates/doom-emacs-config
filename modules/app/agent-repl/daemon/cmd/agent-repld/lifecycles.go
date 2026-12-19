@@ -47,8 +47,3 @@ func (s lateRemoteSession) KeepAlive(ctx context.Context, ws ids.WorkspaceID) (*
 	}
 	return shim.Beat(ctx)
 }
-
-// CompactInSession implements remote.Session.
-func (s lateRemoteSession) CompactInSession(ctx context.Context, ws ids.WorkspaceID, cold *conversationv1.SessionCold) error {
-	return s.fleet().CompactInSession(ctx, ws, cold)
-}
