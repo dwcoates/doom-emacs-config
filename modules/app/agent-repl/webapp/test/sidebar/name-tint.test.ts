@@ -75,7 +75,7 @@ describe("applyNameTint", () => {
 });
 
 describe("tintToneClass", () => {
-  it.each([
+  it.each<[string, NameTint, string | undefined]>([
     ["a steady tint holds the row's tone", { kind: "steady" }, "tone-green"],
     ["a toned tint names its own tone", { kind: "toned", tone: "tone-red" }, "tone-red"],
     ["a viewed tint has no tone", { kind: "viewed" }, undefined],
