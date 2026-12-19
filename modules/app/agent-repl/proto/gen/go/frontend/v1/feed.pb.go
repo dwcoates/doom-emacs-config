@@ -1106,10 +1106,10 @@ type FeedRow struct {
 	// the row's own kind (the feed's upsert path), so every hoverable kind is
 	// stamped the same way and the client derives nothing per kind: it records
 	// the stamp on the row it draws and shows it while the row's card is
-	// hovered. SET on a prompt (user or agent), a response, a tool call, a
-	// skill, a hook, a permission, a question, a shell, a subagent (sync or
-	// detached), a merge, and a merge queue lead's fix gate. UNSET on every
-	// other kind, whose bubble shows nothing in the footer when hovered.
+	// hovered. SET on EVERY row but a removal (owner request, 2026-12-19): a
+	// kind with no clock of its own (a compaction separation, a thinking bubble
+	// that stated no usage, an artifact, a merge tab) states the instant its
+	// row was first drawn, so a hover on any feed item shows when it happened.
 	Hover *FeedHoverStamp `protobuf:"bytes,25,opt,name=hover,proto3,oneof" json:"hover,omitempty"`
 	// THE ROW AS PUBLISHED, IN ONE VALUE: the daemon's digest of every other
 	// field of this row, stated on every publication. Two publications of one
