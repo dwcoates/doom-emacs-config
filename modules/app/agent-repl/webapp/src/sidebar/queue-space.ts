@@ -41,7 +41,7 @@ import { requeueMergeRefusal, updateMergeQueueRefusal } from "../rpc/merge-queue
 import { userRequester } from "../rpc/requester.js";
 import { msOf, requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
 import { sendHeld } from "./arrange.js";
-import { selectWorkspace } from "./row.js";
+import { selectWorkspace } from "./select-workspace.js";
 import type { SidebarContext } from "./context.js";
 import { drawSpaceCount } from "./space-count.js";
 import { tickPaint } from "./tick-paint.js";
