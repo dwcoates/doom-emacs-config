@@ -1190,3 +1190,72 @@ func TestAFoldedRepositorysLeadsAreNotVisible(t *testing.T) {
 		}
 	}
 }
+
+// foldedLeadAwaiting is foldedOne with its repository's lead's record changed
+// by EDIT, and that lead's id.
+func foldedLeadAwaiting(edit func(*wsm.Workspace)) (sidebar.Registry, ids.WorkspaceID) {
+	reg := foldedOne()
+	lead := wsmtest.RepositoryLeadID(reg.Repositories[0].ID)
+	for i := range reg.Workspaces {
+		if reg.Workspaces[i].ID == lead {
+			edit(&reg.Workspaces[i])
+		}
+	}
+	return reg, lead
+}
+
+// liveLead brings LEAD to a proven, idle session.
+func liveLead(r sidebarResolver, lead ids.WorkspaceID) {
+	r.OnLink(lead, shimclient.LinkConnected)
+	r.OnSessionStarted(lead, &conversationv1.SessionStarted{VendorSessionId: "vendor-" + string(lead)})
+}
+
+func TestAFoldedRepositorysLeadIsVisibleWhileItAwaitsTheUser(t *testing.T) {
+	asking := func(ws *wsm.Workspace) { ws.Attention = true }
+	tests := []struct {
+		name string
+		edit func(*wsm.Workspace)
+		act  func(t *testing.T, r sidebarResolver, lead ids.WorkspaceID)
+		want wsm.Visibility
+	}{
+		{name: "a lead whose turn ended with its result unread holds its page",
+			edit: func(*wsm.Workspace) {},
+			act:  func(_ *testing.T, r sidebarResolver, lead ids.WorkspaceID) { turnFinished(r, lead) },
+			want: wsm.UnselectedVisible},
+		{name: "a lead whose unread result the user then read holds none",
+			edit: func(*wsm.Workspace) {},
+			act: func(_ *testing.T, r sidebarResolver, lead ids.WorkspaceID) {
+				turnFinished(r, lead)
+				r.SetInteracted(lead, afterTurnEnd)
+			},
+			want: wsm.NotVisible},
+		{name: "a lead whose ask waits on the user holds its page",
+			edit: asking,
+			act:  func(_ *testing.T, r sidebarResolver, lead ids.WorkspaceID) { liveLead(r, lead) },
+			want: wsm.UnselectedVisible},
+		{name: "a lead whose ask waits at its cold gate holds none",
+			edit: asking,
+			act: func(t *testing.T, r sidebarResolver, lead ids.WorkspaceID) {
+				liveLead(r, lead)
+				footerOf(t, r).SetColdGate(lead, footer.ColdGate{Standing: true, Cost: footer.FiguredLine{Lead: "cold"}})
+				r.FooterStatusChanged(lead)
+			},
+			want: wsm.NotVisible},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			reg, lead := foldedLeadAwaiting(tt.edit)
+			r := arrange(t)
+			r.SetRegistry(reg)
+
+			// Act
+			tt.act(t, r, lead)
+
+			// Assert
+			if got := r.Visibility(lead); got != tt.want {
+				t.Fatalf("lead visibility = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

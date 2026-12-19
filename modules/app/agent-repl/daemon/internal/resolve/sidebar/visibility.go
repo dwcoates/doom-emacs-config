@@ -160,16 +160,19 @@ func (r *resolver) resolveArms(rc rowContext) (arms, judged map[ids.WorkspaceID]
 // nesting, transparent ancestors and repository blocks included), and it is
 // covered when a fold above it covers it (walkOpen); a lead that takes no tab
 // (leadTakesTab) and every other workspace (backlogged, closed, a thread) is
-// not open, so it is visible only while it is the selection. The caller
+// not open, so it is visible only while it is the selection; a lead is also
+// visible while it awaits the user (wsm.ReasonLeadAwaitsUser). The caller
 // holds r.mu.
 func (r *resolver) visibilityInputs(spaces []openNode, rc rowContext, arms map[ids.WorkspaceID]string) []wsm.VisibilityInput {
 	inputs := make([]wsm.VisibilityInput, 0, len(r.state.reg.Workspaces))
 	seen := make(map[ids.WorkspaceID]bool, len(r.state.reg.Workspaces))
 	topPriority := make(map[ids.WorkspaceID]bool, len(r.state.reg.Workspaces))
 	alwaysShown := make(map[ids.WorkspaceID]bool, len(r.state.reg.Workspaces))
+	attention := make(map[ids.WorkspaceID]bool, len(r.state.reg.Workspaces))
 	for _, rec := range r.state.reg.Workspaces {
 		topPriority[rec.ID] = rec.TopPriority()
 		alwaysShown[rec.ID] = rec.AlwaysShown()
+		attention[rec.ID] = rec.Attention
 	}
 	input := func(id ids.WorkspaceID) wsm.VisibilityInput {
 		arm := arms[id]
@@ -192,6 +195,9 @@ func (r *resolver) visibilityInputs(spaces []openNode, rc rowContext, arms map[i
 			TopPriority:  topPriority[id],
 			AlwaysShown:  alwaysShown[id],
 			Selected:     rc.selected != nil && *rc.selected == id,
+			// The cold gate holds the session cold for an ask as for a
+			// result, for the reason `unviewed` states.
+			Attention: attention[id] && arm != coldGateArm,
 		}
 	}
 	var walk func(nodes []openNode, parent *ids.WorkspaceID, fold *Fold, repoUnfolded bool)
@@ -200,6 +206,7 @@ func (r *resolver) visibilityInputs(spaces []openNode, rc rowContext, arms map[i
 			own := headerFold(node, fold)
 			in := input(node.ws.ID)
 			in.Open, in.Covered, in.Parent = leadTakesTab(node), own != nil, parent
+			in.Lead = !in.Open
 			childrenRepoUnfolded := repoUnfolded
 			if node.space != nil && node.space.kind == wsm.SpaceRepository {
 				childrenRepoUnfolded = !node.ws.ChildrenFolded
@@ -330,6 +337,8 @@ func (r *resolver) recordVisibilityMoves(revision uint64, published bool) {
 			"top_priority":  m.in.TopPriority,
 			"always_shown":  m.in.AlwaysShown,
 			"selected":      m.in.Selected,
+			"lead":          m.in.Lead,
+			"attention":     m.in.Attention,
 			"published":     published,
 		}
 		if m.in.Parent != nil {
