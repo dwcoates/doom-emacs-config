@@ -16,6 +16,7 @@ import { DiscardMergeResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/e
 import { RequeueMergeResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_requeue_merge_pb";
 import { UpdateMergeQueueResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_merge_queue_pb";
 import {
+  RosterOpenRowSpaceMergeQueueCountSchema,
   RosterOpenRowSpaceMergeQueueSchema,
   RosterRowStatusMergingSchema,
   RosterRowDetailMergeStageSchema,
@@ -65,7 +66,7 @@ const github = () => standing({ case: "github", value: { place: { place: 3, tota
 function header(run: MessageInitShape<typeof RosterOpenRowSpaceMergeQueueSchema>["run"], lastMergeMs?: bigint): RosterOpenRowSpaceMergeQueue {
   return create(RosterOpenRowSpaceMergeQueueSchema, {
     key: { repository: { id: "repo-1", dir: "/repos/repo-1" } },
-    count: { members: 6 },
+    count: { hidden: 6 },
     run,
     ...(lastMergeMs === undefined ? {} : { lastMerge: { mergedAtMs: lastMergeMs, workspace: { id: "w-merged" } } }),
   });
@@ -270,6 +271,22 @@ describe("the merge queue's header", () => {
     ]).toEqual([["sb-mq-glyph", "sb-subsection-label", "sb-space-count"], "pause", [MERGE_GLYPH, "", "(6)", `last merge ${formatAge(sc.ctx.ticker.now() - 1_000)} ago`], false]);
   });
 
+  it("draws no count on a queue that hides nothing, its last merge right after its name", () => {
+    // Arrange
+    const box = document.createElement("div");
+    const label = document.createElement("span");
+    box.appendChild(label);
+    const sc = sidebarContext();
+    const u = header({ case: "running", value: {} }, 1_000n);
+    u.count = create(RosterOpenRowSpaceMergeQueueCountSchema, { hidden: 0 });
+
+    // Act
+    decorateQueueHeader(box, label, u, sc, "h");
+
+    // Assert
+    expect([...box.children].map((el) => el.textContent)).toEqual([MERGE_GLYPH, "", `last merge ${formatAge(sc.ctx.ticker.now() - 1_000)} ago`]);
+  });
+
   it("repaints the last merge's age on each tick and draws nothing when no merge landed", () => {
     // Arrange
     const ticker = fakeTicker(10_000);
@@ -311,7 +328,7 @@ describe("the merge queue's header", () => {
     document.body.appendChild(box);
     const u = create(RosterOpenRowSpaceMergeQueueSchema, {
       key: { repository: { id: "repo-1", dir: "/repos/repo-1" } },
-      count: { members: 6 },
+      count: { hidden: 6 },
       run: { case: "running", value: {} },
       ...(escalated ? { escalation: { release: {} } } : {}),
     });
@@ -367,7 +384,7 @@ describe("the merge queue's header", () => {
     box.appendChild(label);
     const u = create(RosterOpenRowSpaceMergeQueueSchema, {
       key: { repository: { id: "repo-1", dir: "/repos/repo-1" } },
-      count: { members: 6 },
+      count: { hidden: 6 },
       run: { case: "running", value: {} },
       lastMerge: { mergedAtMs: 0n },
     });
@@ -402,7 +419,7 @@ describe("the merge queue's header", () => {
     document.body.appendChild(box);
     const empty = create(RosterOpenRowSpaceMergeQueueSchema, {
       key: { repository: { id: "repo-1", dir: "/repos/repo-1" } },
-      count: { members: 0 },
+      count: { hidden: 0 },
       run: { case: "running", value: {} },
     });
     decorateQueueHeader(box, label, empty, sc, "h");
@@ -412,7 +429,7 @@ describe("the merge queue's header", () => {
     await settle();
 
     // Assert
-    expect([box.querySelector(".sb-space-count")?.textContent, calls]).toEqual(["(0)", ["queue pause"]]);
+    expect([box.querySelector(".sb-space-count"), calls]).toEqual([null, ["queue pause"]]);
   });
 });
 

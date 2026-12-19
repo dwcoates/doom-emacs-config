@@ -1559,7 +1559,7 @@ TAB is the tab's JSON member, untabbed by default."
   (should (equal (plist-get (agent-repl-test-wire-roster--decode
                              #'agent-repl-wire-decode-roster-open-row-space
                              (agent-repl-test-wire-roster--space
-                              ",\"subsection\":{\"key\":{\"subsectionId\":\"s1\"},\"count\":{\"members\":2}}"))
+                              ",\"subsection\":{\"key\":{\"subsectionId\":\"s1\"},\"count\":{\"hidden\":2}}"))
                             :kind)
                  '(:arm :subsection :value (:key (:subsection-id "s1"))))))
 
@@ -1568,7 +1568,7 @@ TAB is the tab's JSON member, untabbed by default."
   (should (equal (plist-get (agent-repl-test-wire-roster--decode
                              #'agent-repl-wire-decode-roster-open-row-space
                              (agent-repl-test-wire-roster--space
-                              ",\"oneShots\":{\"key\":{\"subsectionId\":\"o1\"},\"count\":{\"members\":1}}"))
+                              ",\"oneShots\":{\"key\":{\"subsectionId\":\"o1\"},\"count\":{\"hidden\":1}}"))
                             :kind)
                  '(:arm :one-shots :value (:key (:subsection-id "o1"))))))
 

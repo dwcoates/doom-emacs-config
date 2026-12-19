@@ -77,18 +77,18 @@ function repository(init: Parameters<typeof repoSection>[0] = { id: "repo-1" }):
 /** Subsection-kind KIND's header from a repository holding it, and its space as read. */
 function subsection(
   kind: "subsection" | "oneShots" | "mergeQueue",
-  init: { collapsed?: boolean; current?: boolean; rows?: ReturnType<typeof row>[]; foldHides?: number; tabbed?: boolean; members?: number } = {},
+  init: { collapsed?: boolean; current?: boolean; rows?: ReturnType<typeof row>[]; foldHides?: number; tabbed?: boolean; hidden?: number } = {},
 ): { lead: RosterOpenRow; space: Space } {
   const lead = repoSection({ id: "repo-1", subsections: [{ id: "s1", kind, ...init }] }).children[0];
   return { lead, space: spaceOf(lead, "S") as Space };
 }
 
-/** An empty merge queue's space, PAUSED or running: a header alone, counting 0. */
+/** An empty merge queue's space, PAUSED or running: a header alone, hiding none. */
 function emptyQueue(paused: boolean): { lead: RosterOpenRow; space: Space } {
   const lead = repoSection({ id: "repo-1", subsections: [{ id: "s1", kind: "mergeQueue" }] }).children[0];
   const kind = lead.space?.kind;
   if (kind?.case !== "mergeQueue") throw new Error("the fixture's space is no merge queue");
-  kind.value.count = create(RosterOpenRowSpaceMergeQueueCountSchema, { members: 0 });
+  kind.value.count = create(RosterOpenRowSpaceMergeQueueCountSchema, { hidden: 0 });
   if (paused) kind.value.run = { case: "paused", value: create(RosterOpenRowSpaceMergeQueuePausedSchema, {}) };
   return { lead, space: spaceOf(lead, "S") as Space };
 }
@@ -99,8 +99,8 @@ const parts = (head: HTMLElement): string[] => [...head.children].map((el) => el
 describe("spaceKindName", () => {
   it.each([
     [{ case: "repository" as const, repository: { id: "r" } as never, divergence: {} as never }, "repository"],
-    [{ case: "subsection" as const, id: "s", members: undefined }, "subsection"],
-    [{ case: "oneShots" as const, id: "o", members: undefined }, "one-shots"],
+    [{ case: "subsection" as const, id: "s", hidden: undefined }, "subsection"],
+    [{ case: "oneShots" as const, id: "o", hidden: undefined }, "one-shots"],
     [{ case: "mergeQueue" as const, header: {} as never }, "merge-queue"],
   ])("names %o", (kind, want) => {
     expect(spaceKindName(kind)).toBe(want);
@@ -277,15 +277,15 @@ describe("drawSubsectionSpace", () => {
     ["subsection", true, ["sb-subsection-label", SPACE_COUNT_CLASS, "sb-subsection-delete"]],
     ["oneShots", false, ["st st-glyph", "sb-subsection-label", SPACE_COUNT_CLASS]],
     ["oneShots", true, ["st st-glyph", "sb-subsection-label", SPACE_COUNT_CLASS]],
-  ] as const)("draws a %s space's member count after its name, folded %s", (kind, collapsed, want) => {
-    const { lead, space } = subsection(kind, { members: 2, collapsed, rows: [row({ id: "ws-1" })] });
+  ] as const)("draws a %s space's hidden count after its name, folded %s", (kind, collapsed, want) => {
+    const { lead, space } = subsection(kind, { hidden: 2, collapsed, rows: [row({ id: "ws-1" })] });
     const head = drawSubsectionSpace(lead, space, sidebarContext(), "S").head;
     expect([parts(head), head.querySelector(`.${SPACE_COUNT_CLASS}`)?.textContent]).toEqual([want, "(2)"]);
   });
 
-  it("draws a subsection's count of none as 0", () => {
-    const { lead, space } = subsection("subsection", { members: 0 });
-    expect(drawSubsectionSpace(lead, space, sidebarContext(), "S").head.querySelector(`.${SPACE_COUNT_CLASS}`)?.textContent).toBe("(0)");
+  it.each([["subsection"], ["oneShots"]] as const)("draws no count on a %s space that hides nothing", (kind) => {
+    const { lead, space } = subsection(kind, { hidden: 0, rows: [row({ id: "ws-1" })] });
+    expect(drawSubsectionSpace(lead, space, sidebarContext(), "S").head.querySelector(`.${SPACE_COUNT_CLASS}`)).toBeNull();
   });
 
   it.each([["subsection"], ["oneShots"]] as const)("draws no count on a %s space from a daemon of the previous build", (kind) => {
@@ -574,8 +574,9 @@ describe("the boxes a space is drawn in", () => {
     ["subsection", 2, "subsection", ["sb-subsection-label", SPACE_COUNT_CLASS], false],
     ["oneShots", 1, "one-shots", ["st st-glyph", "sb-subsection-label", SPACE_COUNT_CLASS], true],
     ["subsection", undefined, "subsection", ["sb-subsection-label"], false],
-  ] as const)("draws a %s's box counting %s members", (kind, members, name, want, ringed) => {
-    const drawn = drawSubsectionBox("notes", kind, members);
+    ["subsection", 0, "subsection", ["sb-subsection-label"], false],
+  ] as const)("draws a %s's box counting %s", (kind, count, name, want, ringed) => {
+    const drawn = drawSubsectionBox("notes", kind, count);
     expect([
       drawn.element.classList.contains("sb-subsection"),
       drawn.element.getAttribute("data-space-kind"),
@@ -588,7 +589,7 @@ describe("the boxes a space is drawn in", () => {
   it("is the box every Open space header is drawn in", () => {
     // The Open section's drawers build on these boxes, so a hand-built
     // header with other classes fails here.
-    const { lead, space } = subsection("oneShots", { members: 1 });
+    const { lead, space } = subsection("oneShots", { hidden: 1 });
     const open = drawSubsectionSpace(lead, space, sidebarContext(), "S");
     const box = drawSubsectionBox(space.name, "oneShots", 1);
     expect([open.element.className, parts(open.head).filter((c) => c !== "sb-num")]).toEqual([box.element.className, parts(box.head)]);
@@ -610,10 +611,10 @@ describe("an empty merge queue's space", () => {
     expect([
       drawn.element.classList.contains(SPACE_RING_CLASS),
       drawn.element.getAttribute(QUEUE_PAUSED_ATTRIBUTE),
-      drawn.head.querySelector(`.${SPACE_COUNT_CLASS}`)?.textContent,
+      drawn.head.querySelector(`.${SPACE_COUNT_CLASS}`),
       drawn.head.querySelector(`.${QUEUE_LAST_MERGE_CLASS}`),
       drawn.body.children.length,
-    ]).toEqual([true, wantPaused, "(0)", null, 0]);
+    ]).toEqual([true, wantPaused, null, null, 0]);
   });
 });
 

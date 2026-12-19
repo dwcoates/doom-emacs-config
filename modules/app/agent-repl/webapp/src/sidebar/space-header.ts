@@ -268,13 +268,13 @@ export function drawRepositoryBox(name: string): DrawnSpace {
  * THE BOX A SUBSECTION IS DRAWN IN, whichever list draws it: the Open
  * section's subsection-kind space, or the Backlog's subsection group
  * (`roster.ts`): `.sb-subsection` naming KIND, its header holding NAME as
- * its label, then its bare count of MEMBERS when one is known
+ * its label, then its COUNT when one is known and not 0
  * (`space-count.ts`), and an empty rows list. THE ONE-SHOTS SPACE IS RINGED,
  * AND ITS NAME LED BY THE ONE-SHOT MARK (owner ruling B22): a grey ring drawn
  * over the space, its header and its rows, which moves no row, and the glyph
  * a working one-shot's row draws.
  */
-export function drawSubsectionBox(name: string, kind: SpaceKind["case"], members: number | undefined): DrawnSpace {
+export function drawSubsectionBox(name: string, kind: SpaceKind["case"], count: number | undefined): DrawnSpace {
   const element = document.createElement("div");
   element.className = SUBSECTION_CLASS;
   element.setAttribute(SPACE_KIND_ATTRIBUTE, spaceKindName({ case: kind }));
@@ -284,7 +284,8 @@ export function drawSubsectionBox(name: string, kind: SpaceKind["case"], members
   label.className = SUBSECTION_LABEL_CLASS;
   label.textContent = name;
   head.appendChild(label);
-  if (members !== undefined) label.after(drawSpaceCount(members));
+  const drawnCount = count === undefined ? null : drawSpaceCount(count);
+  if (drawnCount !== null) label.after(drawnCount);
   if (kind === "oneShots") {
     element.classList.add(SPACE_RING_CLASS);
     const icon = drawOneShotIcon();
@@ -308,8 +309,8 @@ export function drawSubsectionBox(name: string, kind: SpaceKind["case"], members
 export function drawSubsectionSpace(lead: RosterOpenRow, space: Space, sc: SidebarContext, path: string): DrawnSpace {
   if (!isSubsectionKind(space.kind)) throw new Error(`invariant: ${path} is drawn as a subsection though it is a repository's space`);
   const kind = space.kind;
-  const members = kind.case === "subsection" || kind.case === "oneShots" ? kind.members : undefined;
-  const { element, head, label, body } = drawSubsectionBox(space.name, kind.case, members);
+  const hidden = kind.case === "subsection" || kind.case === "oneShots" ? kind.hidden : undefined;
+  const { element, head, label, body } = drawSubsectionBox(space.name, kind.case, hidden);
   if (kind.case === "subsection" || kind.case === "oneShots") {
     stampBucket(element, { case: "named", id: kind.id });
     stampBucket(body, { case: "named", id: kind.id });

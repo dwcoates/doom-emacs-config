@@ -306,11 +306,11 @@ export function decorateQueueHeader(box: HTMLElement, label: HTMLElement, u: Ros
     void switchQueue(glyph, sc, repository, queueSwitchOf(u, path));
   });
   label.before(glyph);
-  // THE SPACE'S COUNT stands bare after its name, folded or not, 0 for an
-  // empty queue.
-  const count = drawSpaceCount(requireMessage(u.count, `${path}.count`).members);
-  label.after(count);
-  let last: HTMLElement = count;
+  // THE SPACE'S COUNT of its hidden workspaces stands after its name, folded
+  // or not, and none while the queue hides nothing.
+  const count = drawSpaceCount(requireMessage(u.count, `${path}.count`).hidden);
+  if (count !== null) label.after(count);
+  let last: HTMLElement = count ?? label;
   if (u.lastMerge !== undefined) {
     const landedMs = msOf(u.lastMerge.mergedAtMs, `${path}.last_merge.merged_at_ms`);
     const age = document.createElement("span");

@@ -775,20 +775,25 @@ message RosterOpenRowSpaceSubsection {
   // by agentrepl.v1.ArrangeSidebar (a rename, a move, a delete, a drop into
   // it). It is the lead workspace's id.
   RosterSubsectionKey key = 1;
-  // THE SPACE'S COUNT, drawn bare after the header's name ("Release notes 2"),
-  // folded or not: how many members the space holds, every row drawn
-  // directly in it, hidden by its fold or not. Always set by this build;
-  // UNSET from a daemon of the previous build, whose header the page draws
-  // with no count through a handover. Never read off the fold indicator
-  // (RosterOpenRow.fold_hides), which counts only what a fold hides.
+  // THE SPACE'S COUNT, drawn as "(N)" after the header's name ("Release
+  // notes (2)"), folded or not: how many workspaces under the space the
+  // sidebar does not draw (RosterOpenRowSpaceSubsectionCount.hidden). Always
+  // set by this build; UNSET from a daemon of the previous build, whose
+  // header the page draws with no count through a handover. It is no fold
+  // indicator (RosterOpenRow.fold_hides), which only a folded box carries and
+  // which strikes its name.
   RosterOpenRowSpaceSubsectionCount count = 2;
 }
 
-// How many members a subsection's space holds.
+// How many workspaces under a subsection's space are hidden.
 message RosterOpenRowSpaceSubsectionCount {
-  // The members, every row drawn directly in the space. 0 for a subsection
-  // that holds none, which is still drawn.
-  uint32 members = 1;
+  // The workspaces under the space, at every depth (its members and every
+  // descendant of theirs), whose tab is folded (RosterOpenRowTabFolded): the
+  // ones no row of the sidebar draws, whether the space's own fold or a
+  // folded member's fold hides them. A workspace a covering fold still draws
+  // (RosterOpenRowFoldCoverSurfaced) is not counted. 0 while every workspace
+  // under the space is drawn, and the header then draws no "(N)".
+  uint32 hidden = 1;
 }
 
 // The one-shots space.
@@ -796,19 +801,22 @@ message RosterOpenRowSpaceOneShots {
   // The space's stable identity, echoed back as agentrepl.v1.SubsectionRef as a
   // subsection's is. It is the lead workspace's id.
   RosterSubsectionKey key = 1;
-  // THE SPACE'S COUNT, drawn bare after the header's name ("One-shots 2"),
-  // folded or not: how many members the space holds, every row drawn
-  // directly in it, hidden by its fold or not. Always set by this build;
-  // UNSET from a daemon of the previous build, whose header the page draws
-  // with no count through a handover.
+  // THE SPACE'S COUNT, drawn as "(N)" after the header's name ("One-shots
+  // (2)"), folded or not: how many workspaces under the space the sidebar
+  // does not draw (RosterOpenRowSpaceOneShotsCount.hidden). Always set by
+  // this build; UNSET from a daemon of the previous build, whose header the
+  // page draws with no count through a handover.
   RosterOpenRowSpaceOneShotsCount count = 2;
 }
 
-// How many members the one-shots space holds.
+// How many workspaces under the one-shots space are hidden.
 message RosterOpenRowSpaceOneShotsCount {
-  // The members, every row drawn directly in the space. Never 0: the
-  // one-shots space is drawn only while it holds a member.
-  uint32 members = 1;
+  // The workspaces under the space, at every depth (its members and every
+  // descendant of theirs), whose tab is folded (RosterOpenRowTabFolded): the
+  // ones no row of the sidebar draws. A workspace a covering fold still draws
+  // (RosterOpenRowFoldCoverSurfaced) is not counted. 0 while every workspace
+  // under the space is drawn, and the header then draws no "(N)".
+  uint32 hidden = 1;
 }
 
 // THE MERGE QUEUE'S SPACE: a subsection at the bottom of its repository,
@@ -846,9 +854,9 @@ message RosterOpenRowSpaceMergeQueue {
   // release control, as an evicted member's row carries its re-enqueue
   // control. UNSET while no escalation holds the queue.
   optional RosterOpenRowSpaceMergeQueueEscalation escalation = 5;
-  // THE SPACE'S COUNT, drawn bare after the header's name ("Merge queue 6"),
-  // folded or not: how many members the space holds, the lead's own
-  // workspaces and every merge standing on the queue alike. Always set.
+  // THE SPACE'S COUNT, drawn as "(N)" after the header's name ("Merge queue
+  // (6)"), folded or not: how many workspaces under the space the sidebar
+  // does not draw (RosterOpenRowSpaceMergeQueueCount.hidden). Always set.
   RosterOpenRowSpaceMergeQueueCount count = 6;
   // WHEN THE REPOSITORY'S LAST MERGE LANDED, drawn after the header's name as
   // "last merge D ago", folded or not, in the name's own ink in a smaller,
@@ -865,11 +873,16 @@ message RosterOpenRowSpaceMergeQueueLastMerge {
   workspace.v1.WorkspaceRef workspace = 2;
 }
 
-// How many members a merge queue's space holds.
+// How many workspaces under a merge queue's space are hidden.
 message RosterOpenRowSpaceMergeQueueCount {
-  // The members, every row drawn directly in the space. 0 for an empty
-  // queue, whose header is drawn alone.
-  uint32 members = 1;
+  // The workspaces under the space, at every depth (the lead's own
+  // workspaces, every merge standing on the queue, and every descendant of
+  // theirs), whose tab is folded (RosterOpenRowTabFolded): the ones no row of
+  // the sidebar draws. A workspace a covering fold still draws
+  // (RosterOpenRowFoldCoverSurfaced) is not counted. 0 while every workspace
+  // under the space is drawn, an empty queue's included, and the header then
+  // draws no "(N)".
+  uint32 hidden = 1;
 }
 
 // An escalated deploy check holding the queue.

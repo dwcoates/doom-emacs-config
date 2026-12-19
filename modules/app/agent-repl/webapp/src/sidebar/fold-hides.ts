@@ -4,7 +4,7 @@
  * its fold actually hides a workspace, and a folded workspace row draws "(N)"
  * beside its name then too, N being how many it hides at every depth. A
  * space's header draws no "(N)": a subsection's, the one-shots' and the merge
- * queue's draw their member count instead (`space-count.ts`), in the same "(N)" (`hidden-count.ts`), and a
+ * queue's draw their own count of hidden workspaces instead (`space-count.ts`), in the same "(N)" (`hidden-count.ts`), and a
  * repository's none. A fold that hides nothing (an empty box, or one whose
  * every workspace is drawn anyway) draws neither.
  *
@@ -27,7 +27,7 @@ export const FOLD_HIDES_CLASS = "sb-fold-hides";
 /**
  * A folded workspace row's "(N)": how many its fold hides. The stylesheet
  * shows it while its row is folded and hides a workspace. A space header's
- * member count is no such indicator, though it draws the same "(N)" (`hidden-count.ts`).
+ * count is no such indicator, though it draws the same "(N)" (`hidden-count.ts`).
  */
 export function drawFoldCount(n: number): HTMLElement {
   return drawHiddenCount(n, FOLD_HIDES_CLASS);

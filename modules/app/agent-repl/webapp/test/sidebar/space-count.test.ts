@@ -6,15 +6,19 @@ import { cascadedValue, inRail } from "../stylesheet.js";
 
 describe("drawSpaceCount", () => {
   it.each([
-    [0, "(0)"],
+    [1, "(1)"],
     [6, "(6)"],
-  ])("draws %i members in parentheses", (members, want) => {
-    const count = drawSpaceCount(members);
-    expect([count.className, count.textContent]).toEqual([SPACE_COUNT_CLASS, want]);
+  ])("draws %i workspaces in parentheses", (n, want) => {
+    const count = drawSpaceCount(n);
+    expect([count?.className, count?.textContent]).toEqual([SPACE_COUNT_CLASS, want]);
+  });
+
+  it("draws nothing for a space that hides no workspace", () => {
+    expect(drawSpaceCount(0)).toBeNull();
   });
 
   it("is no fold indicator", () => {
-    expect(drawSpaceCount(2).classList.contains(FOLD_HIDES_CLASS)).toBe(false);
+    expect(drawSpaceCount(2)?.classList.contains(FOLD_HIDES_CLASS)).toBe(false);
   });
 
   // The fold's show rule hid the count on an open header (stage 10 recheck, 0.652.1).
@@ -29,7 +33,7 @@ describe("drawSpaceCount", () => {
     if (hides) box.setAttribute("data-fold-hides", "");
     const head = document.createElement("div");
     head.className = "sb-subsection-head";
-    const count = drawSpaceCount(2);
+    const count = drawSpaceCount(2) as HTMLElement;
     head.append(count);
     box.append(head);
     expect(inRail(box, () => cascadedValue(count, "display"))).not.toBe("none");
@@ -38,7 +42,7 @@ describe("drawSpaceCount", () => {
   it("stands off a subsection header's name as a row's count does", () => {
     const head = document.createElement("div");
     head.className = "sb-subsection-head";
-    const count = drawSpaceCount(2);
+    const count = drawSpaceCount(2) as HTMLElement;
     head.append(count);
     expect(inRail(head, () => cascadedValue(count, "margin-left"))).toBe("0.3em");
   });

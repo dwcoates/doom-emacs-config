@@ -294,9 +294,9 @@ func TestTheMergeQueueHeader(t *testing.T) {
 		wantRun   string
 		wantCount uint32
 	}{
-		{name: "a running unfolded queue", wantRun: "running", wantCount: 6},
-		{name: "a folded queue", folded: true, wantRun: "running", wantCount: 6},
-		{name: "a paused queue says so", pause: &wsm.MergeQueuePause{Hard: true}, wantRun: "paused hard", wantCount: 6},
+		{name: "a running unfolded queue counts none hidden", wantRun: "running", wantCount: 0},
+		{name: "a folded queue counts only the members it hides, never the ones it still draws", folded: true, wantRun: "running", wantCount: 3},
+		{name: "a paused queue says so", pause: &wsm.MergeQueuePause{Hard: true}, wantRun: "paused hard", wantCount: 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -309,6 +309,7 @@ func TestTheMergeQueueHeader(t *testing.T) {
 				}
 			}
 			r.SetRegistry(f.reg)
+			liveRegistry(r, f.reg)
 			queueAll(r, tt.pause)
 
 			// Act
@@ -322,8 +323,8 @@ func TestTheMergeQueueHeader(t *testing.T) {
 					run += " hard"
 				}
 			}
-			if run != tt.wantRun || header.GetKey().GetRepository().GetId() != string(repo.ID) || header.GetCount().GetMembers() != tt.wantCount {
-				t.Fatalf("header = %v, want %s with %d members keyed by its repository", header, tt.wantRun, tt.wantCount)
+			if run != tt.wantRun || header.GetKey().GetRepository().GetId() != string(repo.ID) || header.GetCount().GetHidden() != tt.wantCount {
+				t.Fatalf("header = %v, want %s with %d hidden keyed by its repository", header, tt.wantRun, tt.wantCount)
 			}
 		})
 	}
@@ -426,7 +427,7 @@ func TestAnEmptyMergeQueueIsDrawnAsItsHeaderAlone(t *testing.T) {
 			if header.GetPaused() != nil {
 				run = "paused"
 			}
-			if len(row.GetChildren()) != 0 || run != tt.wantRun || header.GetCount() == nil || header.GetCount().GetMembers() != 0 {
+			if len(row.GetChildren()) != 0 || run != tt.wantRun || header.GetCount() == nil || header.GetCount().GetHidden() != 0 {
 				t.Fatalf("the queue's space = %v, want its %s header alone with a count of 0", row, tt.wantRun)
 			}
 		})

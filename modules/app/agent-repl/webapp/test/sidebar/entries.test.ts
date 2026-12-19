@@ -62,13 +62,13 @@ describe("spaceOf", () => {
     ["oneShots", "oneShots", undefined],
     ["subsection", "subsection", 3],
     ["oneShots", "oneShots", 1],
-  ] as const)("reads a %s space's key and its count of %s members", (kind, want, members) => {
+  ] as const)("reads a %s space's key and its count of %s hidden", (kind, want, hidden) => {
     // Arrange
-    const sub = repoSection({ id: "r", subsections: [{ id: "s1", kind, members }] }).children[0];
+    const sub = repoSection({ id: "r", subsections: [{ id: "s1", kind, hidden }] }).children[0];
     // Act
     const space = spaceOf(sub, "r");
     // Assert
-    expect(space?.kind).toEqual({ case: want, id: "s1", members });
+    expect(space?.kind).toEqual({ case: want, id: "s1", hidden });
   });
 
   it("reads the merge queue's space", () => {
@@ -112,8 +112,8 @@ describe("spaceOf", () => {
 describe("isSubsectionKind", () => {
   it.each([
     [{ case: "repository" as const, repository: { id: "r" } as never, divergence: {} as never }, false],
-    [{ case: "subsection" as const, id: "s", members: undefined }, true],
-    [{ case: "oneShots" as const, id: "o", members: undefined }, true],
+    [{ case: "subsection" as const, id: "s", hidden: undefined }, true],
+    [{ case: "oneShots" as const, id: "o", hidden: undefined }, true],
     [{ case: "mergeQueue" as const, header: {} as never }, true],
   ])("says whether %o is drawn as a subsection", (kind, want) => {
     expect(isSubsectionKind(kind)).toBe(want);

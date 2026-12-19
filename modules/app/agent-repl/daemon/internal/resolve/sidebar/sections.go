@@ -94,7 +94,7 @@ func openCount(rows []*frontendv1.RosterOpenRow) *frontendv1.RosterOpenCount {
 // fold above covers, for what a collapsed descendant's fold (a cold-gated
 // child's, say) hides under it.
 func foldHides(counted bool, count *frontendv1.RosterOpenCount) *frontendv1.RosterFoldHides {
-	hidden := count.GetWorkspaces() - count.GetUnfolded()
+	hidden := hiddenOf(count)
 	if !counted || hidden == 0 {
 		return nil
 	}
@@ -249,10 +249,7 @@ func onQueue(out map[ids.RepoID]repoQueue, repo ids.RepoID, q mergeQueue, add fu
 // children's. FOLD is the fold over the rows above NODE (walkOpen's).
 func (r *resolver) openRow(node openNode, fold *Fold, numbers *tabNumberer, rc rowContext, log dlog.Logger) *frontendv1.RosterOpenRow {
 	own := headerFold(node, fold)
-	out := &frontendv1.RosterOpenRow{
-		Row: r.row(node.ws, rc, log), RecencyGutter: r.recencyGutter(node.ws.ID),
-		Space: r.spaceHeader(node, rc.queue),
-	}
+	out := &frontendv1.RosterOpenRow{Row: r.row(node.ws, rc, log), RecencyGutter: r.recencyGutter(node.ws.ID)}
 	// A VISIBLE ROW'S TAB IS NUMBERED, whatever folds cover it, and one a fold
 	// covers is drawn inside the fold (wsm.Visibilities): the bar and the
 	// sidebar draw exactly the workspaces the editor holds. A lead that takes
@@ -289,7 +286,11 @@ func (r *resolver) openRow(node openNode, fold *Fold, numbers *tabNumberer, rc r
 	// own-repository children and every block's rows, at every depth
 	// (frontend.v1.RosterOpenRow.fold_hides): under its own fold, or, for an
 	// ordinary workspace no fold above covers, under a descendant's.
-	out.FoldHides = foldHides(node.ws.ChildrenFolded || (node.space == nil && own == nil), openCount(rosterwalk.OpenFamily(out)))
+	family := openCount(rosterwalk.OpenFamily(out))
+	out.FoldHides = foldHides(node.ws.ChildrenFolded || (node.space == nil && own == nil), family)
+	// THE SPACE'S HEADER counts what its family hides, so it is stated once
+	// the family is composed.
+	out.Space = r.spaceHeader(node, rc.queue, hiddenOf(family))
 	return out
 }
 
@@ -297,29 +298,26 @@ func (r *resolver) openRow(node openNode, fold *Fold, numbers *tabNumberer, rc r
 // nil for an ordinary workspace's row. A repository's header carries its key
 // and its divergence, a subsection's and the one-shots' their key, the lead's
 // id (frontend.v1.RosterOpenRowSpaceSubsection.key).
-func (r *resolver) spaceHeader(node openNode, queue queueSpace) *frontendv1.RosterOpenRowSpace {
+func (r *resolver) spaceHeader(node openNode, queue queueSpace, hidden uint32) *frontendv1.RosterOpenRowSpace {
 	if node.space == nil {
 		return nil
 	}
 	out := &frontendv1.RosterOpenRowSpace{Name: &frontendv1.RosterOpenRowSpaceName{Text: node.space.name}}
 	if node.space.kind == wsm.SpaceMergeQueue {
-		out.Kind = &frontendv1.RosterOpenRowSpace_MergeQueue{MergeQueue: queue.header(r, node.space.repo, node)}
+		out.Kind = &frontendv1.RosterOpenRowSpace_MergeQueue{MergeQueue: queue.header(r, node.space.repo, hidden)}
 		return out
 	}
-	return withSpaceKind(out, node, r.state.divergence[node.space.repo.ID])
+	return withSpaceKind(out, node, r.state.divergence[node.space.repo.ID], hidden)
 }
 
-// spaceMembers is how many members the space NODE leads holds: every row
-// drawn directly in it, its own repository's children and every repository
-// block's, folded or not. It is the one count every space header draws
-// (frontend.v1.RosterOpenRowSpaceSubsection.count, RosterOpenRowSpaceOneShots.count,
-// RosterOpenRowSpaceMergeQueue.count).
-func spaceMembers(node openNode) uint32 {
-	members := len(node.children)
-	for _, block := range node.blocks {
-		members += len(block.members)
-	}
-	return uint32(members)
+// hiddenOf is how many of the rows COUNT counts (openCount) are hidden, their
+// tab folded: the rows no fold surfaces, at every depth. It is THE ONE
+// subtraction of a hidden count, read by the fold indicator (foldHides) and
+// by every space header's count
+// (frontend.v1.RosterOpenRowSpaceSubsectionCount.hidden,
+// RosterOpenRowSpaceOneShotsCount.hidden, RosterOpenRowSpaceMergeQueueCount.hidden).
+func hiddenOf(count *frontendv1.RosterOpenCount) uint32 {
+	return count.GetWorkspaces() - count.GetUnfolded()
 }
 
 // mainWorkspace answers REPO's lead (wsm.Workspace.LeadsRepository) as the
@@ -393,11 +391,11 @@ func untabbed() *frontendv1.RosterOpenRowTab {
 
 // withSpaceKind sets OUT's kind arm from the space NODE leads: a repository's
 // carrying its key and MEASURE, its divergence, a subsection's and the
-// one-shots' the lead's id as their key and their count (spaceMembers).
+// one-shots' the lead's id as their key and HIDDEN as their count (hiddenOf).
 // Every kind a node is drawn as a header for (openTree) but the merge
 // queue's, whose header is its queue's (queueSpace.header), is an arm; any
 // other is a resolver defect, and panics.
-func withSpaceKind(out *frontendv1.RosterOpenRowSpace, node openNode, measure repodivergence.Measure) *frontendv1.RosterOpenRowSpace {
+func withSpaceKind(out *frontendv1.RosterOpenRowSpace, node openNode, measure repodivergence.Measure, hidden uint32) *frontendv1.RosterOpenRowSpace {
 	space, lead := node.space, node.ws.ID
 	switch space.kind {
 	case wsm.SpaceRepository:
@@ -406,11 +404,11 @@ func withSpaceKind(out *frontendv1.RosterOpenRowSpace, node openNode, measure re
 	case wsm.SpaceSubsection:
 		out.Kind = &frontendv1.RosterOpenRowSpace_Subsection{Subsection: &frontendv1.RosterOpenRowSpaceSubsection{
 			Key:   &frontendv1.RosterSubsectionKey{SubsectionId: string(lead)},
-			Count: &frontendv1.RosterOpenRowSpaceSubsectionCount{Members: spaceMembers(node)}}}
+			Count: &frontendv1.RosterOpenRowSpaceSubsectionCount{Hidden: hidden}}}
 	case wsm.SpaceOneShots:
 		out.Kind = &frontendv1.RosterOpenRowSpace_OneShots{OneShots: &frontendv1.RosterOpenRowSpaceOneShots{
 			Key:   &frontendv1.RosterSubsectionKey{SubsectionId: string(lead)},
-			Count: &frontendv1.RosterOpenRowSpaceOneShotsCount{Members: spaceMembers(node)}}}
+			Count: &frontendv1.RosterOpenRowSpaceOneShotsCount{Hidden: hidden}}}
 	default:
 		panic(fmt.Sprintf("sidebar: a header drawn for a space of kind %q", space.kind))
 	}

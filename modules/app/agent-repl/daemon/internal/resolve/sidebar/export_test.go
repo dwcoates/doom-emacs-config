@@ -96,3 +96,6 @@ func OnQueueFiles(repo ids.RepoID, pause *wsm.MergeQueuePause, entries []QueueEn
 	}
 	return out[repo].pause, out[repo].line
 }
+
+// HiddenOf exports hiddenOf, the one subtraction of a hidden count.
+var HiddenOf = hiddenOf

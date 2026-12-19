@@ -106,7 +106,7 @@ type foldTabsSpec struct {
 	alsoOpened func() []wsm.OpenedFold
 	// members are the workspaces whose tabs the fold hides, given every
 	// workspace as it stands (a subsection's membership reads none of them).
-	// The lead itself is never one (spaceMembers).
+	// The lead itself is never one.
 	members func(all []wsm.Workspace) wsm.FoldMembers
 	// lead is the workspace that leads the space: a collapse over the current
 	// workspace selects it (recordFold).
