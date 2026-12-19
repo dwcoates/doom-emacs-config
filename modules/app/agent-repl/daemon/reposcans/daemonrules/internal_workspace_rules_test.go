@@ -64,8 +64,8 @@ func TestEveryColdGateStandDownGoesThroughOneHelper(t *testing.T) {
 	if sites != 1 {
 		t.Fatalf("shimlife.StandDownColdGate is named at %d sites, want only standDownForColdRead's", sites)
 	}
-	if helpers != 3 {
-		t.Fatalf("standDownForColdRead is called at %d sites, want standDownAtGate, standDownRunningForAnswer and the remote-control compaction", helpers)
+	if helpers != 2 {
+		t.Fatalf("standDownForColdRead is called at %d sites, want standDownAtGate and standDownRunningForAnswer", helpers)
 	}
 }
 
