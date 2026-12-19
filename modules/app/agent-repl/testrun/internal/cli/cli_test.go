@@ -1104,6 +1104,37 @@ func TestARunToldNoMetricsTargetPushesNothing(t *testing.T) {
 	}
 }
 
+func TestARunsReportCarriesTheMergeEntryItsTargetNames(t *testing.T) {
+	tests := []struct {
+		name   string
+		target testtimes.Target
+		want   testtimes.Run
+	}{
+		{name: "a merge's gate names its entry", target: testtimes.Target{Root: "/m", Trigger: "merge_queue", Merge: "lease-1", Workspace: "ws-one", Gate: "main"},
+			want: testtimes.Run{Merge: "lease-1", Workspace: "ws-one", Gate: "main"}},
+		{name: "a run outside a gate names none", target: testtimes.Target{Root: "/m", Trigger: "merge_queue"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t, nil, nil)
+			calls := withTestTimes(&h, tt.target, nil)
+
+			// Act
+			h.run(t)
+
+			// Assert
+			if len(*calls) != 1 {
+				t.Fatalf("pushes = %d, want one", len(*calls))
+			}
+			run := (*calls)[0].report.Run
+			if run.Merge != tt.want.Merge || run.Workspace != tt.want.Workspace || run.Gate != tt.want.Gate {
+				t.Fatalf("run = %+v, want the identity %+v", run, tt.want)
+			}
+		})
+	}
+}
+
 func TestARunToldAMetricsTargetPushesEveryTestAndSuite(t *testing.T) {
 	// Arrange
 	h := newHarness(t, map[string]int{"ert": 1}, nil)

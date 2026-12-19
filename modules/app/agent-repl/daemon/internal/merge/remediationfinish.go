@@ -497,7 +497,7 @@ func (o *orchestrator) remediationGate(ctx context.Context, f wsm.RemediationFin
 	// THE ATTEMPT IS DRAWN IN THE MEDIATOR'S FEED AS IT RUNS (fixgate.go).
 	card := o.newFixGateRun(f, fields)
 	archive := card.log.path
-	argv = gateArgv(append([]string(nil), argv...), o.deps.TestMetricsRoot, card.log.events)
+	argv = gateArgv(append([]string(nil), argv...), o.deps.TestMetricsRoot, card.log.events, nil)
 	// THE RESULTS FILE'S DIRECTORY EXISTS BEFORE THE RUNNER OPENS IT: the
 	// remediation's archive is written only after its run.
 	if err := os.MkdirAll(filepath.Dir(card.log.events), 0o755); err != nil {

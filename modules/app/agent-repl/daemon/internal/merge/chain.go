@@ -582,7 +582,44 @@ func UngovernedTestArgv(argv []string) []string {
 const (
 	testMetricsRootEnv    = "AGENT_REPL_TEST_METRICS_ROOT"
 	testMetricsTriggerEnv = "AGENT_REPL_TEST_METRICS_TRIGGER"
+	// testMetricsMergeEnv, testMetricsWorkspaceEnv and testMetricsGateEnv name
+	// the merge entry a gate's run belongs to (testrun's testtimes.EnvMerge,
+	// EnvWorkspace and EnvGate): the run's series carry them as labels.
+	testMetricsMergeEnv     = "AGENT_REPL_TEST_METRICS_MERGE"
+	testMetricsWorkspaceEnv = "AGENT_REPL_TEST_METRICS_WORKSPACE"
+	testMetricsGateEnv      = "AGENT_REPL_TEST_METRICS_GATE"
 )
+
+// The kinds of gate run a merge has, which testrun labels its run series
+// with (gate): the rule suites run first as a run of their own, the main run
+// holds the rest of the selection (or all of it when no rule suite was
+// selected), and a rerun is any run after a fixing attempt repaired the
+// branch.
+const (
+	GateRules = "rules"
+	GateMain  = "main"
+	GateRerun = "rerun"
+)
+
+// gateIdentity is the merge entry a gate's run belongs to.
+type gateIdentity struct {
+	// Merge is the merge's lease ID and Workspace its workspace's name.
+	Merge, Workspace string
+	// Kind is GateRules, GateMain or GateRerun.
+	Kind string
+}
+
+// gateKind answers which kind of gate run is phase PHASE of PHASES after
+// ATTEMPT fixing attempts.
+func gateKind(phase, phases, attempt int) string {
+	switch {
+	case attempt > 0:
+		return GateRerun
+	case phases > 1 && phase == 0:
+		return GateRules
+	}
+	return GateMain
+}
 
 // testEventsFileEnv names the file a gate's test runner writes its typed
 // events to (bin/test-all.sh), each unit's per-test results under its inputs
@@ -596,11 +633,15 @@ const TriggerMergeQueue = "merge_queue"
 // gateArgv is the gate's command line: the script, told the niceness its
 // whole tree runs at (HeadNice), the file its runner writes its events to
 // (EVENTS), and, when the daemon records metrics under metricsRoot, where its
-// test runner pushes every test's time.
-func gateArgv(argv []string, metricsRoot, events string) []string {
+// test runner pushes every test's time and, for a merge's own gate (ID not
+// nil), which merge entry and which of its runs this is.
+func gateArgv(argv []string, metricsRoot, events string, id *gateIdentity) []string {
 	env := []string{"env", fmt.Sprintf("%s=%d", testNicenessEnv, HeadNice), testEventsFileEnv + "=" + events}
 	if metricsRoot != "" {
 		env = append(env, testMetricsRootEnv+"="+metricsRoot, testMetricsTriggerEnv+"="+TriggerMergeQueue)
+		if id != nil {
+			env = append(env, testMetricsMergeEnv+"="+id.Merge, testMetricsWorkspaceEnv+"="+id.Workspace, testMetricsGateEnv+"="+id.Kind)
+		}
 	}
 	return append(env, argv...)
 }

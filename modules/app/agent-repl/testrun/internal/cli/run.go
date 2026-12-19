@@ -535,7 +535,8 @@ func pushTimes(ctx context.Context, d Deps, results []run.Result, suiteResults [
 		return fmt.Errorf("measure how the CPU governor admitted the run's units: %w", err)
 	}
 	report.Decisions = decisions(admission.Decisions)
-	report.Run = &testtimes.Run{Seconds: rt.end.Sub(rt.start).Seconds(), PredictedSeconds: rt.predicted, Outcome: outcome, IdleCapacitySeconds: admission.IdleCapacity.Seconds()}
+	report.Run = &testtimes.Run{Seconds: rt.end.Sub(rt.start).Seconds(), PredictedSeconds: rt.predicted, Outcome: outcome, IdleCapacitySeconds: admission.IdleCapacity.Seconds(),
+		Merge: d.Metrics.Merge, Workspace: d.Metrics.Workspace, Gate: d.Metrics.Gate}
 	for _, v := range rt.verdicts {
 		report.SuiteUnits = append(report.SuiteUnits, testtimes.SuiteUnits{Suite: v.Suite.Name, Run: len(v.Units) - v.Reused(), Reused: v.Reused(), Batching: suiteBatching(d.Roster, v.Suite.Name)})
 	}

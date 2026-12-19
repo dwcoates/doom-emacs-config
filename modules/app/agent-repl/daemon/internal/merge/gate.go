@@ -95,7 +95,7 @@ func (r *run) gatePhases(ctx context.Context, round tabRound, tip, head string, 
 	}
 	phases := rulesFirst(selection, r.o.deps.RuleSuites())
 	r.mu.Lock()
-	first := r.prog.GatePhase
+	first, attempt := r.prog.GatePhase, r.prog.FixAttempt
 	r.mu.Unlock()
 	if first >= len(phases) {
 		panic(fmt.Sprintf("merge: the gate of %s resumes at phase %d of a selection of %d phases (%s)", r.ws, first, len(phases), selection.Reason))
@@ -109,7 +109,7 @@ func (r *run) gatePhases(ctx context.Context, round tabRound, tip, head string, 
 				return gateVerdict{}, err
 			}
 		}
-		if verdict, err = r.gate(ctx, round, phase); err != nil {
+		if verdict, err = r.gate(ctx, round, phase, gateKind(i, len(phases), attempt)); err != nil {
 			return gateVerdict{}, err
 		}
 		if verdict.broken != "" || !verdict.result.Passed {
@@ -159,11 +159,12 @@ func (r *run) newGateRun(round tabRound, begun time.Time, suites []string) *gate
 // holding its queue's testing slot -- the head, which the pump alone grants
 // (slot.go) -- runs one, and a gate of any other run is the defect
 // requireTestingSlot fails on.
-func (r *run) gate(ctx context.Context, round tabRound, selection SuiteSelection) (verdict gateVerdict, err error) {
+func (r *run) gate(ctx context.Context, round tabRound, selection SuiteSelection, kind string) (verdict gateVerdict, err error) {
 	const op = "daemon.merge.tests"
 	r.o.requireTestingSlot(ctx, r, round)
 	dir := r.subject.dir
 	g := r.newGateRun(round, r.o.deps.Now(), selection.Suites)
+	g.kind = kind
 	r.setStep(ctx, footer.StepTesting, nil)
 	// THE RUN IS A SUBTAB OF THE ONE TESTS TAB, which stands live again for it.
 	r.openTesting(round)
@@ -194,7 +195,7 @@ func (r *run) gate(ctx context.Context, round tabRound, selection SuiteSelection
 	}
 	// THE GATE'S TYPED RESULTS ARE WRITTEN BESIDE ITS LOG, and read once it
 	// ends for the queue's race findings (observeGateRaces).
-	argv = gateArgv(append([]string(nil), argv...), r.o.deps.TestMetricsRoot, g.log.events)
+	argv = gateArgv(append([]string(nil), argv...), r.o.deps.TestMetricsRoot, g.log.events, &gateIdentity{Merge: string(r.lease.ID), Workspace: name, Kind: kind})
 	// The FULL selection passes no narrowing: running everything is the
 	// script's own default, and a repository whose script knows no --suites
 	// flag is never handed one.
@@ -388,6 +389,8 @@ type gateRun struct {
 	log   testLog
 	// written reports that the log file exists, so the tab may link it.
 	written bool
+	// kind is the gate run's kind (GateRules, GateMain or GateRerun).
+	kind string
 
 	// begun is when the gate began; runnerSeen reports that the test
 	// runner's first line was recorded (guarded by mu).
