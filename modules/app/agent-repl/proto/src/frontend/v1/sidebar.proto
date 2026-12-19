@@ -1300,10 +1300,15 @@ message RosterRowReviving {}
 //     is starting, or it has priority P0.5 or P1) is `loaded`;
 //   - a workspace whose last result is unread is `loaded` for one hour after
 //     its turn ended;
-//   - any other is `loaded` for ten seconds after the user switched away from
-//     it, or for fifteen minutes when the visit being left is the one that
-//     first marked it viewed, and `unloaded` after.
+//   - any other is `loaded` for sixty seconds after the user switched away
+//     from it, or for fifteen minutes when the visit being left is the one
+//     that first marked it viewed, and `unloaded` after.
 // The daemon re-renders when a clock above runs out, so the arm flips on time.
+// THE RECENT FLOOR then keeps the ten most recently loaded pages (owner
+// request, 2026-12-19): while fewer than ten pages are `loaded` by the rules,
+// the pages they made `unloaded` stay `loaded`, most recently loaded first,
+// until ten are. It never holds a page for a workspace that is not visible or
+// stands at its cold gate.
 message RosterRowPage {
   // The verdict; exactly one arm is set, and an unset oneof is malformed.
   oneof page {

@@ -1,6 +1,8 @@
 package sidebar_test
 
 import (
+	"fmt"
+	"maps"
 	"sync"
 	"testing"
 	"time"
@@ -39,11 +41,21 @@ type pageRig struct {
 }
 
 // newPageRig is a roster of workspaces "a" and "b", both live and idle, on a
-// clock standing at epoch; MARK, when set, edits a's record first.
+// clock standing at epoch; MARK, when set, edits a's record first. Its recent
+// floor is zero, so the rules alone decide every verdict.
 func newPageRig(t *testing.T, mark ...func(*wsm.Workspace)) *pageRig {
+	t.Helper()
+	return newFloorRig(t, 0, []string{"a", "b"}, mark...)
+}
+
+// newFloorRig is a roster of workspaces NAMES, all live and idle, on a clock
+// standing at epoch, whose recent floor holds FLOOR pages; MARK, when set,
+// edits the first workspace's record first.
+func newFloorRig(t *testing.T, floor int, names []string, mark ...func(*wsm.Workspace)) *pageRig {
 	t.Helper()
 	rig := &pageRig{now: epoch}
 	r, surfaces := newResolver(t,
+		sidebar.WithPageRecentFloor(floor),
 		sidebar.WithClock(func() time.Time { rig.mu.Lock(); defer rig.mu.Unlock(); return rig.now }),
 		sidebar.WithPageClock(func(d time.Duration, fn func()) func() bool {
 			rig.mu.Lock()
@@ -51,11 +63,14 @@ func newPageRig(t *testing.T, mark ...func(*wsm.Workspace)) *pageRig {
 			rig.armed, rig.after = fn, d
 			return func() bool { rig.mu.Lock(); defer rig.mu.Unlock(); rig.armed = nil; return true }
 		}))
-	a := workspace("a", "a")
-	for _, m := range mark {
-		m(&a)
+	var wss []wsm.Workspace
+	for _, name := range names {
+		wss = append(wss, workspace(name, name))
 	}
-	reg := registry(a, workspace("b", "b"))
+	for _, m := range mark {
+		m(&wss[0])
+	}
+	reg := registry(wss...)
 	r.SetRegistry(reg)
 	for _, ws := range reg.Workspaces {
 		r.OnLink(ws.ID, shimclient.LinkConnected)
@@ -424,5 +439,153 @@ func TestOpeningAGatedWorkspacePublishesNoTransientArmOrPage(t *testing.T) {
 				t.Fatalf("page = %s, want unloaded through the open", got)
 			}
 		})
+	}
+}
+
+// visitInTurn selects each of NAMES in turn, then moves the clock past the
+// first-view grace, so every rule but the selection's has let its page go.
+func (rig *pageRig) visitInTurn(t *testing.T, names []string) {
+	t.Helper()
+	for _, name := range names {
+		rig.SetSelected(ids.WorkspaceID(name))
+		rig.advance(t, time.Second)
+	}
+	rig.advance(t, sidebar.PageFirstViewGrace)
+}
+
+// pagesOf reads the page verdict of every one of NAMES off the last roster.
+func (rig *pageRig) pagesOf(t *testing.T, names []string) map[string]string {
+	t.Helper()
+	out := make(map[string]string, len(names))
+	for _, name := range names {
+		out[name] = rig.pageOf(t, name)
+	}
+	return out
+}
+
+func TestTheRecentFloorHoldsTheTenMostRecentlyLoadedPages(t *testing.T) {
+	// Arrange: twelve workspaces, each visited once in order, on the
+	// production floor.
+	var names []string
+	for i := range sidebar.PageRecentFloor + 2 {
+		names = append(names, fmt.Sprintf("w%02d", i))
+	}
+	rig := newFloorRig(t, sidebar.PageRecentFloor, names)
+
+	// Act
+	rig.visitInTurn(t, names)
+
+	// Assert: the selection and the nine visited last hold their pages, and
+	// the two visited first let theirs go.
+	want := make(map[string]string, len(names))
+	for i, name := range names {
+		want[name] = "loaded"
+		if i < 2 {
+			want[name] = "unloaded"
+		}
+	}
+	if got := rig.pagesOf(t, names); !maps.Equal(got, want) {
+		t.Fatalf("pages = %v, want %v", got, want)
+	}
+}
+
+func TestTheRecentFloor(t *testing.T) {
+	tests := []struct {
+		name string
+		act  func(t *testing.T, rig *pageRig)
+		want map[string]string
+	}{
+		{name: "a page the rules let go stays while under the floor",
+			act:  func(t *testing.T, rig *pageRig) { rig.visitInTurn(t, []string{"a", "b"}) },
+			want: map[string]string{"a": "loaded", "b": "loaded", "c": "unloaded"}},
+		{name: "a newer page outranks the oldest once the floor is full",
+			act:  func(t *testing.T, rig *pageRig) { rig.visitInTurn(t, []string{"a", "b", "c"}) },
+			want: map[string]string{"a": "unloaded", "b": "loaded", "c": "loaded"}},
+		{name: "revisiting the oldest page ranks it most recent again",
+			act:  func(t *testing.T, rig *pageRig) { rig.visitInTurn(t, []string{"a", "b", "c", "a"}) },
+			want: map[string]string{"a": "loaded", "b": "unloaded", "c": "loaded"}},
+		{name: "a page never loaded is not held",
+			act:  func(t *testing.T, rig *pageRig) { rig.visitInTurn(t, []string{"a"}) },
+			want: map[string]string{"a": "loaded", "b": "unloaded", "c": "unloaded"}},
+		{name: "a page held by a rule counts toward the floor",
+			act: func(t *testing.T, rig *pageRig) {
+				rig.visitInTurn(t, []string{"a", "b"})
+				working(rig.sidebarResolver, "c")
+			},
+			want: map[string]string{"a": "unloaded", "b": "loaded", "c": "loaded"}},
+		{name: "a page whose rule held it longest ranks above one left later",
+			act: func(t *testing.T, rig *pageRig) {
+				// a's unread result is read on its visit, so leaving it keeps
+				// its page for the first-view grace, past b's leave grace.
+				turnFinished(rig.sidebarResolver, "a")
+				rig.SetSelected("a")
+				rig.SetInteracted("a", rig.now)
+				rig.SetSelected("b")
+				rig.advance(t, time.Second)
+				rig.SetSelected("c")
+				rig.advance(t, sidebar.PageFirstViewGrace)
+			},
+			want: map[string]string{"a": "loaded", "b": "unloaded", "c": "loaded"}},
+		{name: "a gate standing on a page the floor holds lets it go",
+			act: func(t *testing.T, rig *pageRig) {
+				rig.visitInTurn(t, []string{"a", "b"})
+				rig.gateStanding(t)
+			},
+			want: map[string]string{"a": "unloaded", "b": "loaded", "c": "unloaded"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			names := []string{"a", "b", "c"}
+			rig := newFloorRig(t, 2, names)
+
+			// Act
+			tt.act(t, rig)
+
+			// Assert
+			if got := rig.pagesOf(t, names); !maps.Equal(got, tt.want) {
+				t.Fatalf("pages = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestTheRecentFloorHoldsNoPageForAWorkspaceThatIsNotVisible(t *testing.T) {
+	// Arrange: a folded, read workspace the user interacted with.
+	reg := foldedOne()
+	at := epoch
+	reg.Workspaces[0].InteractedAt = &at
+	r := arrange(t)
+	r.SetRegistry(reg)
+	liveRegistry(r, reg)
+
+	// Act
+	row := onlyRow(t, r)
+
+	// Assert
+	if got := []string{visibilityName(row.GetVisibility()), pageName(row)}; got[0] != "not_visible" || got[1] != "unloaded" {
+		t.Fatalf("visibility, page = %v, want not_visible, unloaded", got)
+	}
+}
+
+func TestTheRecentFloorHoldsAPageTheUserInteractedWithBeforeAHandover(t *testing.T) {
+	// Arrange: a successor daemon's roster, whose rules saw no page held, and
+	// a's durable record names an interaction.
+	at := epoch.Add(-time.Hour)
+
+	// Act
+	rig := newFloorRig(t, 1, []string{"a", "b"}, func(ws *wsm.Workspace) { ws.InteractedAt = &at })
+
+	// Assert
+	if got := rig.pagesOf(t, []string{"a", "b"}); got["a"] != "loaded" || got["b"] != "unloaded" {
+		t.Fatalf("pages = %v, want a loaded and b unloaded", got)
+	}
+	if _, ok := dlog.FindRecord(rig.surfaces.Records(), dlog.RecordQuery{
+		Level: "info", Operation: "daemon.sidebar.page_verdict_changed",
+		Match: func(r dlog.Record) bool {
+			return r.Context["first_derived"] == true && r.Context["floor_held"] == true && fmt.Sprint(r.Context["loaded_floor"]) == "1"
+		},
+	}); !ok {
+		t.Fatal("no first_derived page_verdict_changed record naming the floor: the floor's held page named no rule")
 	}
 }

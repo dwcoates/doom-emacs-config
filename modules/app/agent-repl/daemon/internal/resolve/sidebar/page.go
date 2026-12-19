@@ -1,6 +1,8 @@
 package sidebar
 
 import (
+	"cmp"
+	"slices"
 	"time"
 
 	"agentrepl/logging/logsite"
@@ -22,6 +24,19 @@ import (
 // bound on an operation. The render that finds the earliest of them arms one
 // timer for it (armPageClock), whose firing re-renders, so a verdict flips on
 // time with no reader polling.
+//
+// THE RECENT FLOOR KEEPS THE TEN MOST RECENTLY LOADED PAGES (owner request,
+// 2026-12-19): the rules above unload pages to save memory, but a switch back
+// to a workspace used a moment ago should cost no reload. So no rule unloads
+// a page while fewer than PageRecentFloor pages are loaded: the floor holds
+// the pages the rules let go, most recently loaded first, until the count
+// reaches it (recentFloor). It never holds a page the rules may not: a
+// workspace that is not visible or stands at its cold gate is outside it.
+
+// PageRecentFloor is how many pages the editor holds at least before the
+// rules unload any: the floor's share of the compromise between switch
+// latency and the memory every loaded page costs.
+const PageRecentFloor = 10
 
 // PageUnreadHold is how long after its turn ended a workspace whose result is
 // unread keeps its page, or until its leave grace runs out when that is later.
@@ -211,21 +226,104 @@ func pageOf(loaded bool) *frontendv1.RosterRowPage {
 	return &frontendv1.RosterRowPage{Page: &frontendv1.RosterRowPage_Unloaded{Unloaded: &frontendv1.RosterRowPageUnloaded{}}}
 }
 
+// ruledPage is one workspace's page verdict as the rules derived it, before
+// the recent floor: its inputs, the verdict, and when a clock flips it.
+type ruledPage struct {
+	in     pageInputs
+	loaded bool
+	flips  time.Time
+}
+
+// floorCandidate is a workspace whose page the rules let go but the recent
+// floor may hold: visible, not at its cold gate, and loaded at lastLoaded.
+type floorCandidate struct {
+	id         ids.WorkspaceID
+	lastLoaded time.Time
+}
+
+// recentFloor answers which of CANDIDATES the recent floor holds, HELD pages
+// being held by the rules already: the most recently loaded first, until
+// FLOOR pages are held, an equal instant ranked by workspace ID so the
+// verdict is the same on every render.
+func recentFloor(held int, candidates []floorCandidate, floor int) map[ids.WorkspaceID]bool {
+	room := floor - held
+	if room <= 0 {
+		return nil
+	}
+	ranked := slices.Clone(candidates)
+	slices.SortFunc(ranked, func(a, b floorCandidate) int {
+		if c := b.lastLoaded.Compare(a.lastLoaded); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.id, b.id)
+	})
+	kept := make(map[ids.WorkspaceID]bool, min(room, len(ranked)))
+	for _, c := range ranked[:min(room, len(ranked))] {
+		kept[c.id] = true
+	}
+	return kept
+}
+
+// noteRuleHeld records on S, at NOW, what the rule verdict LOADED, flipping at
+// FLIPS, says of when its page was last loaded (wsState.pageRuleHeldThrough):
+// a held page through FLIPS, or NOW when no clock flips it; a page let go
+// before a deadline a past render recorded, through NOW.
+func noteRuleHeld(s *wsState, loaded bool, flips, now time.Time) {
+	switch {
+	case loaded && !flips.IsZero():
+		s.pageRuleHeldThrough = &flips
+	case loaded, s.pageRuleHeldThrough != nil && s.pageRuleHeldThrough.After(now):
+		s.pageRuleHeldThrough = &now
+	}
+}
+
+// lastLoadedOf answers when IN's workspace, whose facts are S, last had its
+// page loaded, as far as this daemon knows: the later of the last instant a
+// rule held it and the user's last interaction with it, which the durable
+// record carries across a handover. False when neither is known.
+func lastLoadedOf(s *wsState, in pageInputs) (time.Time, bool) {
+	at := laterOf(s.pageRuleHeldThrough, in.interactedAt)
+	if at == nil {
+		return time.Time{}, false
+	}
+	return *at, true
+}
+
 // resolvePages derives every registry workspace's page verdict for this
 // render from the visibility and the arms it already derived, keeps it for
 // the rows, and arms the clock for the earliest verdict a clock will flip.
+// The rules decide each verdict (pageVerdict), and the recent floor then
+// holds the most recently loaded pages they let go (recentFloor).
 // The caller holds r.mu.
 func (r *resolver) resolvePages(rc rowContext, arms map[ids.WorkspaceID]string) {
 	now := r.now()
-	pages := make(map[ids.WorkspaceID]bool, len(r.state.reg.Workspaces))
+	n := len(r.state.reg.Workspaces)
+	ruled := make(map[ids.WorkspaceID]ruledPage, n)
+	var candidates []floorCandidate
+	held := 0
 	var next time.Time
 	for _, rec := range r.state.reg.Workspaces {
 		in := r.pageInputsOf(rec, rc, arms[rec.ID])
 		loaded, flips := pageVerdict(in, now)
-		pages[rec.ID] = loaded
+		ruled[rec.ID] = ruledPage{in: in, loaded: loaded, flips: flips}
+		s := r.state.workspace(rec.ID)
+		noteRuleHeld(s, loaded, flips, now)
+		switch at, known := lastLoadedOf(s, in); {
+		case loaded:
+			held++
+		case in.visible && !in.coldGated && known:
+			candidates = append(candidates, floorCandidate{id: rec.ID, lastLoaded: at})
+		}
 		if !flips.IsZero() && (next.IsZero() || flips.Before(next)) {
 			next = flips
 		}
+	}
+	floored := recentFloor(held, candidates, r.pageFloor)
+	pages := make(map[ids.WorkspaceID]bool, n)
+	for _, rec := range r.state.reg.Workspaces {
+		rp := ruled[rec.ID]
+		in, loaded := rp.in, rp.loaded || floored[rec.ID]
+		pages[rec.ID] = loaded
 		// EVERY CHANGE OF A VERDICT IS RECORDED with the inputs that decided
 		// it, since the editor loads and unloads pages by it alone.
 		was, seen := r.state.page[rec.ID]
@@ -234,6 +332,7 @@ func (r *resolver) resolvePages(rc rowContext, arms map[ids.WorkspaceID]string) 
 				"loaded": loaded, "arm": arms[rec.ID], "visible": in.visible, "selected": in.selected,
 				"away_unloaded": in.awayUnloaded, "cold_gated": in.coldGated, "working": in.working, "unread": in.unread,
 				"left_first_viewed": in.leftFirstViewed, "first_derived": !seen,
+				"floor_held": floored[rec.ID], "loaded_floor": r.pageFloor,
 			}
 			if in.leftAt != nil {
 				ctx["left_at"] = in.leftAt.UTC()
@@ -241,8 +340,11 @@ func (r *resolver) resolvePages(rc rowContext, arms map[ids.WorkspaceID]string) 
 			if in.turnEndedAt != nil {
 				ctx["turn_ended_at"] = in.turnEndedAt.UTC()
 			}
-			if !flips.IsZero() {
-				ctx["flips_at"] = flips.UTC()
+			if !rp.flips.IsZero() {
+				ctx["flips_at"] = rp.flips.UTC()
+			}
+			if s := r.state.workspace(rec.ID); s.pageRuleHeldThrough != nil {
+				ctx["rule_held_through"] = s.pageRuleHeldThrough.UTC()
 			}
 			r.logFor(rec.ID).Info("daemon.sidebar.page_verdict_changed", "the roster derived a new page verdict for the workspace", ctx)
 		}
@@ -352,6 +454,12 @@ func (r *resolver) pageInputsOf(rec wsm.Workspace, rc rowContext, arm string) pa
 // its session's boot (startingArm) holds it from then on.
 func pageWorking(arm string, top bool) bool {
 	return workingArms[arm] || arm == startingArm || top
+}
+
+// WithPageRecentFloor sets how many pages the recent floor holds at least,
+// for a test of the rules beyond it (0) or of the floor itself.
+func WithPageRecentFloor(floor int) Option {
+	return func(r *resolver) { r.pageFloor = floor }
 }
 
 // PageClock arms a one-shot timer: FN runs once after D unless the returned

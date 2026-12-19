@@ -15,9 +15,11 @@
 ;; whether its page is held: the selection, a working workspace, an unread
 ;; result for an hour after its turn ended, and a workspace the user just
 ;; left for its grace (sixty seconds, or fifteen minutes when the visit first
-;; marked it viewed).  The daemon re-renders when one of those clocks runs
-;; out, so nothing here weighs a status or a clock: this file only loads a
-;; page the verdict holds and unloads one it lets go while it is not shown.
+;; marked it viewed), and past those the ten most recently loaded pages
+;; (the daemon's recent floor).  The daemon re-renders when one of those
+;; clocks runs out, so nothing here weighs a status or a clock: this file only
+;; loads a page the verdict holds and unloads one it lets go while it is not
+;; shown.
 ;;
 ;; A PAGE IS LOADED AT EXACTLY THREE MOMENTS, all through
 ;; `agent-repl-page-unload-load', the one caller of
