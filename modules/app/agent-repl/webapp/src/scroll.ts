@@ -1723,6 +1723,28 @@ export function observeScrollBox(box: HTMLElement, tail: TailFollow): () => void
 }
 
 /**
+ * A CLICK NO READER MADE: the page clicks a control because the control came
+ * into view (`feed/walk-control.ts`, the "load previous page" trigger). It
+ * runs every path a click runs, the control's refusal while disabled
+ * included, but it is no reader gesture, so it takes no click hold
+ * (`holdViewOnClicks`). Were it held, the switch that lands a short feed at
+ * its tail, whose top control is then in view, would hold the view and lay a
+ * scroll floor under it, and the older page's compensation would carry the
+ * floor down to the tail, leaving a blank under the last row until the
+ * reader's wheel ended the hold.
+ */
+export class SightingClick extends MouseEvent {
+  constructor() {
+    super("click", { bubbles: true, cancelable: true, composed: true });
+  }
+}
+
+/** Click EL on sight (`SightingClick`): every click handler runs, and the feed's view is not held. */
+export function clickOnSight(el: Element): void {
+  el.dispatchEvent(new SightingClick());
+}
+
+/**
  * THE ONE PLACE A CLICK HOLDS THE FEED'S VIEW (owner request, 2026-10-16):
  * every click inside ZONE -- the feed's own scroll box, or an element outside
  * it that draws part of the feed (the docked gate) -- takes the click hold
@@ -1734,6 +1756,7 @@ export function observeScrollBox(box: HTMLElement, tail: TailFollow): () => void
  */
 export function holdViewOnClicks(zone: HTMLElement, tail: TailFollow): () => void {
   const onClick = (event: MouseEvent): void => {
+    if (event instanceof SightingClick) return;
     if (event.target instanceof Element) tail.readerClicked(event.target);
   };
   zone.addEventListener("click", onClick, { capture: true });

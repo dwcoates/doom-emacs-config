@@ -45,6 +45,8 @@ import {
   type CenterTarget,
   observeScrollBox,
   holdViewOnClicks,
+  clickOnSight,
+  SightingClick,
   scrollFloor,
   SCROLL_FLOOR_CLASS,
   SCROLL_FLOOR_HOST_CLASS,
@@ -62,6 +64,7 @@ import { tailTriggers, type TailTriggers } from "./tail-triggers.js";
 import { fireResize } from "./resize-observer.js";
 import { expandedSectionAt, installClickExpand } from "../src/expand.js";
 import { frameQueue } from "./frame-queue.js";
+import { createControl } from "../src/control.js";
 import { boxRect } from "./dom-rect.js";
 
 /** An `ExpandedSectionAt` for a feed with no open section. */
@@ -4967,6 +4970,20 @@ describe("holdViewOnClicks", () => {
     expect(r.told).toEqual([option]);
   });
 
+  it("holds nothing on a click made on sight, which no reader made", () => {
+    // Arrange
+    const zone = document.createElement("div");
+    const control = document.createElement("div");
+    zone.append(control);
+    document.body.append(zone);
+    const r = recording();
+    holdViewOnClicks(zone, r.tail);
+    // Act
+    clickOnSight(control);
+    // Assert
+    expect(r.told).toEqual([]);
+  });
+
   it("holds nothing once uninstalled", () => {
     // Arrange
     const zone = document.createElement("div");
@@ -4993,6 +5010,22 @@ describe("holdViewOnClicks", () => {
     // Assert
     const record = await forwardedRecord(capture, "scroll.click-held");
     expect(record.context).toMatchObject({ by: "click" });
+    unobserve();
+  });
+
+  it("lays no scroll floor in the box for a click on sight, so a prepend leaves no blank under the tail", () => {
+    // Arrange
+    const box = document.createElement("div");
+    const control = document.createElement("div");
+    box.append(control);
+    document.body.append(box);
+    const tail = new TailFollow(box, () => null, null, scrollFloor(box));
+    const unobserve = observeScrollBox(box, tail);
+    const block = box.querySelector(`.${SCROLL_FLOOR_CLASS}`) as HTMLElement;
+    // Act
+    clickOnSight(control);
+    // Assert
+    expect(block.hidden).toBe(true);
     unobserve();
   });
 });
@@ -5493,5 +5526,53 @@ describe("createWalkHold", () => {
       held: false,
       context: { by: "dispose", wheels_absorbed: 0, frames_waited: 0, longest_gap_frames: 0 },
     });
+  });
+});
+
+describe("clickOnSight", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it("runs the element's click handlers with a click that bubbles", () => {
+    // Arrange
+    const outer = document.createElement("div");
+    const control = document.createElement("div");
+    outer.append(control);
+    document.body.append(outer);
+    const heard: string[] = [];
+    control.addEventListener("click", (e) => heard.push(`control:${e.type}`));
+    outer.addEventListener("click", (e) => heard.push(`outer:${e.type}`));
+    // Act
+    clickOnSight(control);
+    // Assert
+    expect(heard).toEqual(["control:click", "outer:click"]);
+  });
+
+  it("dispatches a SightingClick, the one shape holdViewOnClicks skips", () => {
+    // Arrange
+    const control = document.createElement("div");
+    document.body.append(control);
+    const events: Event[] = [];
+    control.addEventListener("click", (e) => events.push(e));
+    // Act
+    clickOnSight(control);
+    // Assert
+    expect(events).toHaveLength(1);
+    expect(events[0]).toBeInstanceOf(SightingClick);
+    expect(events[0]?.cancelable).toBe(true);
+  });
+
+  it("is refused by a disabled control exactly as a click is", () => {
+    // Arrange
+    const control = createControl();
+    document.body.append(control);
+    let ran = 0;
+    control.addEventListener("click", () => (ran += 1));
+    control.disabled = true;
+    // Act
+    clickOnSight(control);
+    // Assert
+    expect(ran).toBe(0);
   });
 });

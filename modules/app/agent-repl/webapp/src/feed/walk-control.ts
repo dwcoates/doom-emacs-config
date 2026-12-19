@@ -14,7 +14,8 @@
  *    view (`createWalkTrigger`): scrolling up to the top of what is loaded is
  *    the ask for more. The trigger CLICKS the control, so a sighting runs the
  *    one path a click runs, and a disabled control (a walk already out)
- *    refuses it exactly as it refuses a click.
+ *    refuses it exactly as it refuses a click. The click is a sighting
+ *    (`clickOnSight`), never the reader's, so it holds no view.
  *
  * ONE SIGHTING, ONE PAGE. The observer reports transitions, so a control that
  * stays in view after its page lands (the page was short) reports nothing new.
@@ -28,6 +29,7 @@
 import { createControl, type Control } from "../control.js";
 import { pageIntersectionObserver } from "../dom.js";
 import { createLogger } from "../log.js";
+import { clickOnSight } from "../scroll.js";
 
 const log = createLogger("webapp.feed.walk-control");
 
@@ -115,7 +117,7 @@ export function createWalkTrigger(
           operation: "feed.walk-trigger.sighted",
           context: { feed, outcome: control.disabled ? "walk already in flight" : "clicked" },
         });
-        control.click();
+        clickOnSight(control);
       }
     },
     { threshold: 0 },
