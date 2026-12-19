@@ -23,6 +23,9 @@ import type { Host } from "./host.js";
 import { createWebhostGate, type WebhostGate } from "./gate.js";
 import { createWebhostLoadButton, type WebhostLoadButton } from "./load-button.js";
 import { errorCause } from "../error-cause.js";
+import { overlayDismissal } from "../overlay/dismiss.js";
+import { sidebarPopupRelay } from "./sidebar-popup-relay.js";
+import type { PagePopupMessage, PopupTransport, SidebarPopupMessage } from "./sidebar-popups.js";
 
 const log = createLogger("webapp.host.services");
 
@@ -44,6 +47,8 @@ export interface WebhostServicesDeps extends WebhostDocumentDeps {
   load?: HTMLElement;
   /** Create the webhost's load button; the real one asks the daemon. */
   createLoadButton?: typeof createWebhostLoadButton;
+  /** The relay a dismiss key is handed to the shown page on; the daemon's own when absent. */
+  popupTransport?: PopupTransport<SidebarPopupMessage, PagePopupMessage>;
 }
 
 /**
@@ -116,7 +121,13 @@ export function startWebhostServices(
       loadEl === undefined ? null : (deps.createLoadButton ?? createWebhostLoadButton)({ el: loadEl, ctx });
     const stopHeldBack =
       loadButton === null ? () => undefined : host.onHeldBackShown((shown) => loadButton.setShown(shown));
+    // A DISMISS KEY IN THE WEBHOST closes the shown page's overlays too
+    // (overlay/dismiss.ts), relayed to the page as the sidebar's is.
+    const dismissRelay = deps.popupTransport ?? sidebarPopupRelay(ctx);
+    const stopDismissKey = overlayDismissal(doc).onDismissKey(() => dismissRelay.post({ kind: "dismissKey" }));
     stop = () => {
+      stopDismissKey();
+      dismissRelay.close();
       stopShown();
       stopSlots();
       stopHeldBack();
