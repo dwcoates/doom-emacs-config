@@ -91,6 +91,9 @@ type queueHeader struct {
 	lastMerge *time.Time
 	// lastMergeWorkspace is the workspace whose merge that was.
 	lastMergeWorkspace ids.WorkspaceID
+	// mergesToday is how many of the repository's merges landed today,
+	// counting the last one.
+	mergesToday uint32
 }
 
 // queueSpace is every merge queue's space as one render draws it.
@@ -187,7 +190,7 @@ func (q queueSpace) header(r *resolver, repo wsm.Repository, hidden uint32) *fro
 		out.Escalation = &frontendv1.RosterOpenRowSpaceMergeQueueEscalation{Release: &frontendv1.RosterOpenRowSpaceMergeQueueRelease{}}
 	}
 	if h.lastMerge != nil {
-		out.LastMerge = &frontendv1.RosterOpenRowSpaceMergeQueueLastMerge{MergedAtMs: h.lastMerge.UnixMilli(), Workspace: wsRef(r, h.lastMergeWorkspace)}
+		out.LastMerge = &frontendv1.RosterOpenRowSpaceMergeQueueLastMerge{MergedAtMs: h.lastMerge.UnixMilli(), Workspace: wsRef(r, h.lastMergeWorkspace), MergesToday: h.mergesToday}
 	}
 	return out
 }
@@ -199,6 +202,9 @@ func (r *resolver) queueSpace(log dlog.Logger) queueSpace {
 	out := queueSpace{standings: map[ids.WorkspaceID]queueStanding{}, headers: map[ids.RepoID]queueHeader{}, leads: map[ids.RepoID]ids.WorkspaceID{}}
 	lastMerge := map[ids.RepoID]time.Time{}
 	lastMergeWorkspace := map[ids.RepoID]ids.WorkspaceID{}
+	mergesToday := map[ids.RepoID]uint32{}
+	now := r.now()
+	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	for _, ws := range r.state.reg.Workspaces {
 		if ws.LeadsMergeQueue() {
 			out.leads[ws.Repo] = ws.ID
@@ -206,6 +212,9 @@ func (r *resolver) queueSpace(log dlog.Logger) queueSpace {
 		if ws.MergedAt != nil && ws.MergedAt.After(lastMerge[ws.Repo]) {
 			lastMerge[ws.Repo] = *ws.MergedAt
 			lastMergeWorkspace[ws.Repo] = ws.ID
+		}
+		if ws.MergedAt != nil && !ws.MergedAt.Before(dayStart) {
+			mergesToday[ws.Repo]++
 		}
 	}
 	for repo, q := range r.repoQueues(log) {
@@ -215,6 +224,7 @@ func (r *resolver) queueSpace(log dlog.Logger) queueSpace {
 			h := out.headers[repo]
 			h.lastMerge = &at
 			h.lastMergeWorkspace = lastMergeWorkspace[repo]
+			h.mergesToday = mergesToday[repo]
 			out.headers[repo] = h
 		}
 		head := queueHead(q)

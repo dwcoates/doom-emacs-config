@@ -68,7 +68,7 @@ function header(run: MessageInitShape<typeof RosterOpenRowSpaceMergeQueueSchema>
     key: { repository: { id: "repo-1", dir: "/repos/repo-1" } },
     count: { hidden: 6 },
     run,
-    ...(lastMergeMs === undefined ? {} : { lastMerge: { mergedAtMs: lastMergeMs, workspace: { id: "w-merged" } } }),
+    ...(lastMergeMs === undefined ? {} : { lastMerge: { mergedAtMs: lastMergeMs, workspace: { id: "w-merged" }, mergesToday: 3 } }),
   });
 }
 
@@ -268,7 +268,7 @@ describe("the merge queue's header", () => {
       box.getAttribute(QUEUE_PAUSED_ATTRIBUTE),
       [...box2.children].map((el) => el.textContent),
       box2.hasAttribute(QUEUE_PAUSED_ATTRIBUTE),
-    ]).toEqual([["sb-mq-glyph", "sb-subsection-label", "sb-space-count"], "pause", [MERGE_GLYPH, "", "(6)", `last merge ${formatAge(sc.ctx.ticker.now() - 1_000)} ago`], false]);
+    ]).toEqual([["sb-mq-glyph", "sb-subsection-label", "sb-space-count"], "pause", [MERGE_GLYPH, "", "(6)", `last merge ${formatAge(sc.ctx.ticker.now() - 1_000)} ago - 3 today`], false]);
   });
 
   it("draws no count on a queue that hides nothing, its last merge right after its name", () => {
@@ -306,14 +306,14 @@ describe("the merge queue's header", () => {
 
     // Assert
     expect([before, box.querySelector(`.${QUEUE_LAST_MERGE_CLASS}`)?.textContent, none.querySelector(`.${QUEUE_LAST_MERGE_CLASS}`)]).toEqual([
-      "last merge 10s ago",
-      "last merge 1m 10s ago",
+      "last merge 10s ago - 3 today",
+      "last merge 1m 10s ago - 3 today",
       null,
     ]);
   });
 
-  it("words a last merge's age as last merge D ago", () => {
-    expect(lastMergeText(0, 330_000)).toBe("last merge 5m 30s ago");
+  it("words a last merge's age and the day's count as last merge D ago - N today", () => {
+    expect(lastMergeText(0, 330_000, 7)).toBe("last merge 5m 30s ago - 7 today");
   });
 
   it.each([

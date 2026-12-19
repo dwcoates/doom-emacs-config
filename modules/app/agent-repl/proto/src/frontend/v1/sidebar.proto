@@ -859,8 +859,8 @@ message RosterOpenRowSpaceMergeQueue {
   // does not draw (RosterOpenRowSpaceMergeQueueCount.hidden). Always set.
   RosterOpenRowSpaceMergeQueueCount count = 6;
   // WHEN THE REPOSITORY'S LAST MERGE LANDED, drawn after the header's name as
-  // "last merge D ago", folded or not, in the name's own ink in a smaller,
-  // regular weight. UNSET while no merge of the repository ever landed.
+  // "last merge D ago - N today", folded or not, in the name's own ink in a
+  // smaller, regular weight. UNSET while no merge of the repository ever landed.
   optional RosterOpenRowSpaceMergeQueueLastMerge last_merge = 7;
 }
 
@@ -871,6 +871,9 @@ message RosterOpenRowSpaceMergeQueueLastMerge {
   // THE WORKSPACE WHOSE MERGE LANDED, the one the header's "last merge D ago"
   // names: a click on it switches to this workspace. Always set.
   workspace.v1.WorkspaceRef workspace = 2;
+  // How many of the repository's merges landed today, on the daemon's local
+  // calendar day, counting the last one: drawn as "N today". At least 1.
+  uint32 merges_today = 3;
 }
 
 // How many workspaces under a merge queue's space are hidden.
