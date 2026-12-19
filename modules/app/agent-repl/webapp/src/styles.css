@@ -63,7 +63,7 @@
      header), paints this token directly. Its own --topbar-bg (#ffffff light,
      #141414 dark, the 2026-10-27/28 "a touch above the feed" rulings) is
      retired, so the topbar can never drift from the sidebar. The
-     dark value resolves to #171717, which Emacs's input window and
+     dark value resolves to #1a1713, which Emacs's input window and
      minibuffer (agent-repl-input-background, lisp/input.el) wear too. */
   --sidebar-ground: color-mix(in srgb, var(--sidebar-base) 88%, #000000);
   /* The rail's dropdowns (the apps menu): a shade off the rail so the menu
@@ -534,10 +534,11 @@
        requests, 2026-10-28), sampled from two screenshots of it, then the
        feed a touch lighter and the sidebar a touch darker (owner request, the
        same day, then the sidebar a touch darker again): the feed #121212,
-       the sidebar #1a1a1a, a step below the
+       the sidebar #1a1a1a, then both warmed a touch (owner ruling,
+        2026-12-19: the feed #14110e, the sidebar #1d1a16), a step below the
        #212121 every prompt bubble wears. The topbar, the composer and the
        tool card each sit a touch above the feed, in that order. */
-    --bg: #121212;
+    --bg: #14110e;
     --fg: #f1efe9;
     --diff-add-bg: #12351f;
     --diff-del-bg: #3d1a1a;
@@ -552,7 +553,7 @@
        off the rail. */
     --card: #2c2c2c;
     /* THE DARK NEUTRALS FOLLOW THE CLAUDE DESKTOP APP'S DARK THEME (owner
-       ruling, 2026-10-17), sampled from a screenshot of it: near-pure gray
+       ruling, 2026-10-17), sampled from a screenshot of it: near-pure gray (warmed a touch by owner ruling 2026-12-19)
        grounds, with the warmth carried by the text at a yellow-leaning hue.
        Each token takes the lightness of its Claude counterpart, named on it.
        design-dark-palette-tuner.html beside this module tunes the set. */
@@ -564,7 +565,7 @@
     --tool-card-bg: #161616;
     /* Claude's sidebar: a step below the prompt bubble's #212121, still
        lighter than the feed (owner requests, 2026-10-28). */
-    --sidebar-base: #1a1a1a;
+    --sidebar-base: #1d1a16;
     /* A little lighter than the rail, and below --card's hover wash. */
     --sidebar-menu-bg: #262626;
     /* Deeper than the light theme's shadow: a faint drop shadow reads as

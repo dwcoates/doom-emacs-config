@@ -251,13 +251,13 @@ change of the ground takes effect."
   (set-default symbol value)
   (run-hooks 'agent-repl-input-background-painters))
 
-(defcustom agent-repl-input-background "#171717"
+(defcustom agent-repl-input-background "#1a1713"
   "The input buffer's background, a #rrggbb hex string.
 The webapp's dark `--sidebar-ground' (webapp/src/styles.css), the one
 ground the sidebar, the footer and the composer share: the input window
 is the host-native composer, so it wears that color too (owner request,
-2026-11-02).  The token is `color-mix(in srgb, #1a1a1a 88%, #000000)',
-which WebKit paints as #171717.
+2026-11-02).  The token is `color-mix(in srgb, #1d1a16 88%, #000000)',
+which WebKit paints as #1a1713 (warmed by owner ruling, 2026-12-19).
 Changed through Custom, every surface wearing it is repainted
 \=(`agent-repl--input-background-set').  The first definition paints
 nothing: each surface paints itself as it is made."

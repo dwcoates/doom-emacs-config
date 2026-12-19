@@ -4821,8 +4821,8 @@ describe("the tool card's command grey", () => {
   // Emacs's input window is the host-native composer, so its
   // `agent-repl-input-background' (lisp/input.el) wears the dark shared
   // ground. Neither suite may read the other's file, so lisp/test-input.el
-  // pins #171717 too.
-  it("defines the dark theme's shared ground as Emacs's input background, #171717", () => {
+  // pins #1a1713 too.
+  it("defines the dark theme's shared ground as Emacs's input background, #1a1713", () => {
     // Arrange
     const mix = /^color-mix\(in srgb,\s*var\(--sidebar-base\)\s*([\d.]+)%,\s*#([0-9a-fA-F]{6})\)$/.exec(
       themeValueOf(declarationsOf(":root") ?? "", "--sidebar-ground") ?? "",
@@ -4836,7 +4836,7 @@ describe("the tool card's command grey", () => {
     const got = srgbMix(base, other, share);
 
     // Assert
-    expect(got).toEqual([0x17, 0x17, 0x17]);
+    expect(got).toEqual([0x1a, 0x17, 0x13]);
   });
 
   // THE ONE SHARED GROUND (owner request, 2026-11-02): every visible surface of
