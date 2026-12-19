@@ -1396,7 +1396,8 @@ func (r *run) promptFixThen(ctx context.Context, attempt int, suites []string, a
 	if err != nil {
 		return nil, err
 	}
-	return r.fixSettled(ctx, round, n, attempt, suites, archive, tail, targetBranch, close, false)
+	out, err := r.fixSettled(ctx, round, n, attempt, suites, archive, tail, targetBranch, close, false)
+	return r.settledOnTheQueuesModel(ctx, out, err)
 }
 
 // fixBrief composes one fixing attempt's brief.
@@ -1594,7 +1595,20 @@ func (r *run) resumeFix(ctx context.Context, res *progressDoc, targetBranch stri
 		return nil, err
 	}
 	r.failedHead, r.failedArchive = res.FixFromHead, res.FailingArchive
-	return r.fixSettled(ctx, round, n, res.FixAttempt, res.FailingSuites, res.FailingArchive, res.FailingTail, targetBranch, close, true)
+	out, err := r.fixSettled(ctx, round, n, res.FixAttempt, res.FailingSuites, res.FailingArchive, res.FailingTail, targetBranch, close, true)
+	return r.settledOnTheQueuesModel(ctx, out, err)
+}
+
+// settledOnTheQueuesModel passes a fixing attempt's settled answer on after
+// switching the workspace back from the repair's model to the queue's, when
+// the attempt ended in an answer. An error answer (a cut, a stop) leaves the
+// session where it is: the merge repairs again, or resumes, on the repair's
+// model.
+func (r *run) settledOnTheQueuesModel(ctx context.Context, out *outcome, err error) (*outcome, error) {
+	if err == nil {
+		r.o.backToEnqueueModel(ctx, r.ws)
+	}
+	return out, err
 }
 
 // failedSuites names the suites a run failed, in the gate's order.

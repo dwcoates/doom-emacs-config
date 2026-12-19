@@ -632,3 +632,155 @@ func TestAnUnwithdrawableFailedRequestIsRecordedAndStaysRecorded(t *testing.T) {
 		t.Fatalf("handbacks = %d, want none while the request could not leave the queue", got)
 	}
 }
+
+// failsOnceThenLands arranges the harness's merge to fail its gate once and
+// pass it after a fixing attempt.
+func failsOnceThenLands(h *harness) {
+	landing(h, 1)
+	h.runner.runs = nil
+	h.gateFails("daemon")
+	h.gatePasses("daemon")
+}
+
+func TestATestRepairRunsOnOpusCompactedThereAndReturnsToSonnet(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	failsOnceThenLands(h)
+	var switchesAtCompaction []modelSwitch
+	var repairsAtCompaction int
+	h.duringQueueCompaction = func() {
+		h.mu.Lock()
+		switchesAtCompaction = slices.Clone(h.modelSwitches)
+		h.mu.Unlock()
+		repairsAtCompaction = h.queue.countOrigin(fixOrigin)
+	}
+
+	// Act
+	admitted(t, h)
+
+	// Assert
+	if want := []modelSwitch{{ws: theWorkspace, model: RemediationModel, applied: true}}; !slices.Equal(switchesAtCompaction, want) {
+		t.Fatalf("switches when the compaction ran = %v, want %v: Opus first", switchesAtCompaction, want)
+	}
+	if repairsAtCompaction != 0 {
+		t.Fatalf("repair turns submitted when the compaction ran = %d, want none yet", repairsAtCompaction)
+	}
+	if got := h.queue.countOrigin(fixOrigin); got != 1 {
+		t.Fatalf("repair turns submitted = %d, want 1", got)
+	}
+	want := []modelSwitch{
+		{ws: theWorkspace, model: RemediationModel, applied: true},
+		{ws: theWorkspace, model: EnqueueModel, applied: true},
+	}
+	if !slices.Equal(h.modelSwitches, want) {
+		t.Fatalf("model switches = %v, want Opus then back to Sonnet %v", h.modelSwitches, want)
+	}
+	if !slices.Equal(h.queueCompactions, []ids.WorkspaceID{theWorkspace}) {
+		t.Fatalf("compactions = %v, want one, of the repairing workspace", h.queueCompactions)
+	}
+}
+
+func TestAMergeWithNoTestFailureNeverSwitchesToOpus(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	landing(h, 1)
+
+	// Act
+	admitted(t, h)
+
+	// Assert
+	if len(h.modelSwitches) != 0 || len(h.queueCompactions) != 0 {
+		t.Fatalf("switches = %v, compactions = %v, want none without a test repair", h.modelSwitches, h.queueCompactions)
+	}
+}
+
+func TestATestRepairThatCannotReadyItsModelIsNeverHandedToTheWorkspace(t *testing.T) {
+	tests := []struct {
+		name    string
+		arrange func(h *harness)
+		message string
+	}{
+		{
+			name:    "the switch to Opus is refused",
+			arrange: func(h *harness) { h.modelSwitchErr = errors.New("not_in_catalog") },
+			message: "could not switch the workspace to the model that repairs its tests; the repair is not handed to it",
+		},
+		{
+			name:    "the brief is missing",
+			arrange: func(h *harness) { delete(h.briefs, BriefEnqueueCompaction) },
+			message: "could not compose the compaction's instructions before the test repair; the repair is not handed to the workspace",
+		},
+		{
+			name:    "the compaction cannot be run",
+			arrange: func(h *harness) { h.queueCompactionErr = errors.New("watcher closed") },
+			message: "the compaction before the test repair could not be run; the repair is not handed to the workspace",
+		},
+		{
+			name:    "the compaction ends uncompleted",
+			arrange: func(h *harness) { h.queueCompactionClose = wsm.CloseKilled },
+			message: "the compaction before the test repair did not complete; the repair is not handed to the workspace",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			failsOnceThenLands(h)
+			tt.arrange(h)
+
+			// Act
+			admitted(t, h)
+
+			// Assert
+			if got := h.queue.countOrigin(fixOrigin); got != 0 {
+				t.Fatalf("repair turns submitted = %d, want none", got)
+			}
+			recs := h.recordsFor("error", opEnqueueCompaction, tt.message)
+			if len(recs) != 1 || recs[0].Context["workspace"] != string(theWorkspace) || recs[0].Context["switched_to"] != RemediationModel {
+				t.Fatalf("records = %v, want one error naming the workspace and %s: %q", h.logs.Records(), RemediationModel, tt.message)
+			}
+		})
+	}
+}
+
+func TestAFailedSwitchBackToSonnetIsRecordedAndTheMergeGoesOn(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	failsOnceThenLands(h)
+	h.duringModelSwitch = func() {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if len(h.modelSwitches) == 1 {
+			h.modelSwitchErr = errors.New("not_in_catalog")
+		}
+	}
+
+	// Act
+	admitted(t, h)
+
+	// Assert
+	recs := h.recordsFor("error", opEnqueueCompaction, "could not switch the workspace back to the queue's model after its test repair")
+	if len(recs) != 1 || recs[0].Context["switched_to"] != EnqueueModel {
+		t.Fatalf("records = %v, want one error naming the switch to %s", h.logs.Records(), EnqueueModel)
+	}
+	if got := h.queue.countOrigin(fixOrigin); got != 1 {
+		t.Fatalf("repair turns submitted = %d, want the repair done before the switch back", got)
+	}
+}
+
+func TestASwitchBackIsNotMadeAgainForASessionAlreadyOnSonnet(t *testing.T) {
+	// Arrange: the session already runs the queue's model, as a merge that
+	// stepped aside left it, and the run that resumes its fixing step switches
+	// back once more.
+	h := newHarness(t)
+	ws := ids.WorkspaceID("ws-1")
+	h.db.sessions[ws] = wsm.Session{Workspace: ws, Model: EnqueueModel}
+
+	// Act
+	h.o.backToEnqueueModel(context.Background(), ws)
+
+	// Assert
+	if len(h.modelSwitches) != 0 {
+		t.Fatalf("switches = %v, want none: the session already runs %s", h.modelSwitches, EnqueueModel)
+	}
+}

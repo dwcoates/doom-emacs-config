@@ -108,6 +108,8 @@ func TestATargetThatMovedBeforeCommittingStartsTheMergeOver(t *testing.T) {
 	// Act.
 	s.finish(t)
 	s.awaitStartTurn(t, 2)
+	concludeRepairCompaction(s.f.shim, mainAgent)
+	s.awaitStartTurn(t, 3)
 	s.repo.CommitIn(s.repo.Dir, "main.txt", "moved while fixing\n")
 	s.script.SetExitCode(0)
 	s.script.SetStdout("daemon: starting\ndaemon: passed in 1s\n")

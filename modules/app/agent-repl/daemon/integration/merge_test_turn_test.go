@@ -192,6 +192,8 @@ func TestTwoMergesOfARepositoryAlternateTheTestTurnAndTheirGatesNeverOverlap(t *
 	// A fails: it steps aside to fix, and B takes the head and tests.
 	gate.release(1)
 	a.shim.ExpectStartTurn()
+	concludeRepairCompaction(a.shim, mainAgent)
+	a.shim.ExpectStartTurn()
 	remediateLog(a, "stepped aside")
 	gate.awaitStart(d, b.ws.GetDir())
 	// A's fix ends while B's tests run: A returns next after B, never
@@ -202,6 +204,8 @@ func TestTwoMergesOfARepositoryAlternateTheTestTurnAndTheirGatesNeverOverlap(t *
 	// B fails: it steps aside in turn, and A, next, takes the head, runs
 	// again and passes.
 	gate.release(1)
+	b.shim.ExpectStartTurn()
+	concludeRepairCompaction(b.shim, mainAgent)
 	b.shim.ExpectStartTurn()
 	remediateLog(b, "stepped aside")
 	gate.awaitStart(d, a.ws.GetDir())

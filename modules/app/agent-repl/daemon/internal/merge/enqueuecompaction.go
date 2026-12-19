@@ -37,6 +37,12 @@ import (
 // every prompt queued after it (workspace.verbs.RestoreModel), so the handback
 // runs on the model restored.
 //
+// A TEST REPAIR RUNS ON OPUS (owner ruling, 2026-12-19): the turn that repairs
+// failing tests is handed over only after the session switched to Opus and
+// was compacted there (intoRemediationModel), and the session returns to
+// Sonnet once the repair ended (backToEnqueueModel). A conflict repair stays
+// on Sonnet.
+//
 // A merge that lands directly (a deploy remediation's, FinishRemediation)
 // never passes through here: the merge queue lead keeps its own model.
 
@@ -49,6 +55,12 @@ const BriefEnqueueCompaction = "merge-enqueue-compaction"
 // in the queue. `sonnet` is the family alias the served catalog carries, so
 // it names the latest Sonnet without pinning a version.
 const EnqueueModel = "sonnet"
+
+// RemediationModel is the model a workspace's session runs on while it
+// repairs its merge's failing tests (owner ruling, 2026-12-19). `opus` is the
+// family alias the served catalog carries, so it names the latest Opus. A
+// conflict repair stays on EnqueueModel.
+const RemediationModel = "opus"
 
 const opEnqueueCompaction = "daemon.merge.enqueue_compaction"
 
@@ -155,4 +167,77 @@ func (o *orchestrator) restoreModel(ctx context.Context, ws ids.WorkspaceID) {
 		return
 	}
 	log.Info(opEnqueueCompaction, "switched the handed-back workspace back to the model it ran before its merge", fields)
+}
+
+// intoRemediationModel readies WS's session for a test-repair turn: it
+// switches to RemediationModel, answering once the session runs on it, then
+// compacts the conversation there, so the repair reads a context that Opus
+// itself summarized. The turn is never handed to the session unless both
+// succeed. A compaction that ended without completing is an error here: the
+// repair turn is the merge's own and has no outcome of its own to answer it
+// with. A repair delivered again after a restart switches and compacts again.
+// A failure is recorded here at ERROR, once, and answered.
+func (o *orchestrator) intoRemediationModel(ctx context.Context, ws ids.WorkspaceID) error {
+	log := o.log(ctx, ws)
+	fields := dlog.Context{"workspace": string(ws), "switched_to": RemediationModel}
+	if err := o.deps.ApplyModel(ctx, ws, RemediationModel); err != nil {
+		return o.remediationModelFailed(ctx, log, logsite.Msg("could not switch the workspace to the model that repairs its tests; the repair is not handed to it"), fields, err)
+	}
+	instructions, err := o.deps.Briefs(BriefEnqueueCompaction, nil)
+	if err != nil {
+		return o.remediationModelFailed(ctx, log, logsite.Msg("could not compose the compaction's instructions before the test repair; the repair is not handed to the workspace"), fields, err)
+	}
+	closed, err := o.deps.CompactForQueue(ctx, ws, instructions)
+	if err != nil {
+		return o.remediationModelFailed(ctx, log, logsite.Msg("the compaction before the test repair could not be run; the repair is not handed to the workspace"), fields, err)
+	}
+	if closed != wsm.CloseCompleted {
+		err := fmt.Errorf("merge: the compaction before the test repair of %s ended %s, not completed", ws, closed)
+		return o.remediationModelFailed(ctx, log, logsite.Msg("the compaction before the test repair did not complete; the repair is not handed to the workspace"), withField(fields, "close", closed.String()), err)
+	}
+	log.Info(opEnqueueCompaction, "switched the workspace to the model that repairs its tests and compacted it; its repair turn is handed over", fields)
+	return nil
+}
+
+// remediationModelFailed records ERR at ERROR under opEnqueueCompaction with
+// MESSAGE and FIELDS, unless CTX has ended (the request was withdrawn, whose
+// own record stands) or the workspace moved to the successor daemon, which
+// carries the repair on (bounce.ErrMovedAway, INFO), and answers it.
+func (o *orchestrator) remediationModelFailed(ctx context.Context, log dlog.Logger, message logsite.Message, fields dlog.Context, err error) error {
+	switch {
+	case ctx.Err() != nil:
+	case errors.Is(err, bounce.ErrMovedAway):
+		log.Info(opEnqueueCompaction, "the workspace moved to the successor daemon before its test repair; the successor carries the merge on", withField(fields, "cause", err.Error()))
+	default:
+		log.Log(dlog.LevelError, opEnqueueCompaction, message, withField(fields, "error", err.Error()))
+	}
+	return err
+}
+
+// backToEnqueueModel switches WS's session from RemediationModel back to
+// EnqueueModel once its test repair ended, so every keep-alive while its merge
+// waits again, and every turn the queue hands it, reads Sonnet. A failure is
+// recorded here at ERROR and the merge goes on: the repair is done, and a
+// merge that ends without landing restores the model it ran before anyway.
+func (o *orchestrator) backToEnqueueModel(ctx context.Context, ws ids.WorkspaceID) {
+	fields := dlog.Context{"workspace": string(ws), "switched_to": EnqueueModel}
+	// THE SWITCH BACK IS MADE ONCE PER REPAIR. A merge that stepped aside is
+	// switched back when its repair's turn ends, and its run, resuming the
+	// fixing step from the record once it heads the queue again, reaches this
+	// point a second time: the session already runs the queue's model, and a
+	// second switch would wake a session that has none standing.
+	session, found, err := o.deps.DB.Session(ctx, ws)
+	if err != nil {
+		o.log(ctx, ws).Error(opEnqueueCompaction, "could not read the session to switch back to the queue's model after its test repair", withField(fields, "error", err.Error()))
+		return
+	}
+	if found && session.Model == EnqueueModel {
+		o.log(ctx, ws).Debug(opEnqueueCompaction, "the workspace already runs the queue's model after its test repair; it is not switched again", fields)
+		return
+	}
+	if err := o.deps.ApplyModel(ctx, ws, EnqueueModel); err != nil {
+		o.log(ctx, ws).Error(opEnqueueCompaction, "could not switch the workspace back to the queue's model after its test repair", withField(fields, "error", err.Error()))
+		return
+	}
+	o.log(ctx, ws).Info(opEnqueueCompaction, "switched the workspace back to the queue's model after its test repair", fields)
 }

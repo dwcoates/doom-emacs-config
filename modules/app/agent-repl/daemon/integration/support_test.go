@@ -360,6 +360,19 @@ func pushConcludedTurn(shim *harness.ShimControl, agent, unit string) {
 	shim.PushAgentFrame(agent, successFrame(agent, activityID(unit)))
 }
 
+// concludeRepairCompaction ends the compaction a test repair opens with: a
+// repair runs on Opus, compacted there first (owner ruling, 2026-12-19), so the
+// session is handed that /compact turn before the repair turn. Its context cut
+// and its terminal are what end it, as for the enqueue compaction.
+func concludeRepairCompaction(shim *harness.ShimControl, agent string) {
+	shim.PushAgentFrame(agent, updateFrame(agent, &conversationv1.AgentUpdate{
+		Update: &conversationv1.AgentUpdate_ContextCut{ContextCut: &conversationv1.ContextCut{
+			Cut: &conversationv1.ContextCut_Compacted{Compacted: &conversationv1.ContextCompacted{}},
+		}},
+	}))
+	pushConcludedTurn(shim, agent, "repair-compacted")
+}
+
 // interruptedFrame is an agent's terminal interruption frame.
 func interruptedFrame(agent string) *conversationv1.AgentFrame {
 	return &conversationv1.AgentFrame{
