@@ -563,6 +563,11 @@ walked for KEY followed by its #\\='COMMAND."
   (should (eq (agent-repl-test-keybindings--leader-prefix-binding "TAB" "g")
               'agent-repl-switch-to-last-finished-workspace)))
 
+(ert-deftest agent-repl-test-keybindings-spc-tab-l-switches-to-the-repository-lead ()
+  "`SPC TAB l\=' jumps to the lead workspace of the shown workspace's repository."
+  (should (eq (agent-repl-test-keybindings--leader-prefix-binding "TAB" "l")
+              'agent-repl-switch-to-repository-lead)))
+
 (ert-deftest agent-repl-test-keybindings-doom-other-workspace-is-the-previous ()
   "Doom's `+workspace/other\=' (`SPC TAB `\=') agrees with `SPC TAB TAB\='."
   (should (eq (lookup-key agent-repl-workspace-numerals-mode-map [remap +workspace/other])

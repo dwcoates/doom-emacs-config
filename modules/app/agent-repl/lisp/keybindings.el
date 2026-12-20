@@ -172,6 +172,7 @@ the module."
        :desc "Open most recent workspace" "R" #'agent-repl-open-most-recent-workspace
        :desc "Switch to the previously selected workspace or thread" "TAB" #'agent-repl-switch-to-previous-workspace
        :desc "Switch to the workspace that most recently finished" "g" #'agent-repl-switch-to-last-finished-workspace
+       :desc "Switch to this repository's lead workspace" "l" #'agent-repl-switch-to-repository-lead
        :desc "Add project from directory" "p" #'agent-repl-add-project-workspace
        :desc "Move workspace onto tab (digit, 0 = 10)" "P" #'agent-repl-workspace-move
        ;; Chat threads (threads.el): never on the tab bar, so reached here.

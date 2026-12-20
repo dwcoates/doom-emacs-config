@@ -562,6 +562,35 @@ children, its rows that lead's children."
     (should (equal (agent-repl-roster-repository-of "lead-alpha" roster)
                    '(:id "repo-alpha" :dir "/r/alpha")))))
 
+(ert-deftest agent-repl-test-roster-ws-repository-lead-is-the-leads-ref-for-a-member ()
+  "A member's repository lead is the ref of its own space's lead, not another's."
+  ;; Arrange
+  (let ((agent-repl-roster-view
+         (agent-repl-test-roster--roster
+          :spaces (list (agent-repl-test-roster--space
+                         "alpha" (list (agent-repl-test-roster--row "a" "a-row" :ready)))
+                        (agent-repl-test-roster--space
+                         "beta" (list (agent-repl-test-roster--row "b" "b-row" :ready)))))))
+    (cl-letf (((symbol-function 'agent-repl--ws-get) (lambda (_ws _key) '(:id "b"))))
+      ;; Act / Assert
+      (should (equal (plist-get (agent-repl-roster-ws-repository-lead "b-row") :id)
+                     "lead-beta")))))
+
+(ert-deftest agent-repl-test-roster-ws-repository-lead-is-nil-for-no-workspace ()
+  "No workspace has no repository lead."
+  ;; Act / Assert
+  (should-not (agent-repl-roster-ws-repository-lead nil)))
+
+(ert-deftest agent-repl-test-roster-ws-repository-lead-is-nil-when-no-space-holds-it ()
+  "A workspace no space holds has no repository lead."
+  ;; Arrange
+  (let ((agent-repl-roster-view
+         (agent-repl-test-roster--roster
+          :spaces (list (agent-repl-test-roster--space "alpha" nil)))))
+    (cl-letf (((symbol-function 'agent-repl--ws-get) (lambda (_ws _key) '(:id "ghost"))))
+      ;; Act / Assert
+      (should-not (agent-repl-roster-ws-repository-lead "ghost-row")))))
+
 (ert-deftest agent-repl-test-roster-repository-of-answers-the-spaces-key ()
   "A workspace's repository is ITS SPACE'S OWN key, the imported join token."
   ;; Arrange
