@@ -261,6 +261,9 @@ type queue struct {
 	// its held act to be applied. It is how a test observes the wait without
 	// timing it; production leaves it nil.
 	onActAwait func()
+	// actApplyBound, when non-zero, replaces actApplyBound as the bound on an
+	// awaited act's wait. Only a test sets it, to make the bound fire.
+	actApplyBound time.Duration
 }
 
 // newQueue validates the dependencies and builds the queue. Every collaborator

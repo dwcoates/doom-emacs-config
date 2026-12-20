@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"time"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
@@ -105,16 +106,46 @@ func (q *queue) retireHolds(ctx context.Context, turns []ids.TurnID, why wsm.Tom
 	return nil
 }
 
+// actApplyBound bounds how long an awaited act's caller waits for the session
+// to apply it. THE MEASUREMENT (2026-12-20): an awaited act is applied once
+// the workspace's session serves, and the slowest part is a revived session's
+// start, `agentrepl_shim_start_seconds` over the 30 days to 2026-12-20: 7069
+// starts, p50 1.2s, p99 68s. An act that found a served session applied in
+// 22ms (the one held-then-applied pair the daemon logs kept). The bound is
+// 2.5 times the 68s p99, so a healthy revival never trips it and a wait that
+// can no longer end (2026-12-20: a merge's own act held by its own lease for
+// 4h17m) ends in under three minutes.
+const actApplyBound = 170 * time.Second
+
+// actApplyBoundBasis names what actApplyBound is derived from, for the error
+// a fired bound answers.
+const actApplyBoundBasis = "2.5 times the 68s p99 of a shim start"
+
 // awaitApplied waits on ANSWER, the wait registered for the held act TURN,
-// until the session applies it or its entry is retired, or until CTX ends,
-// which forgets the wait.
+// until the session applies it or its entry is retired, until CTX ends, which
+// forgets the wait, or until the queue's apply bound passes (actApplyBound),
+// which forgets the wait and fails the call at ERROR: the held entry is the
+// session's to apply or retire, but its caller never waits on it silently.
 func (q *queue) awaitApplied(ctx context.Context, turn ids.TurnID, answer <-chan error, log dlog.Logger) error {
 	log.Info(opAct, "the act is held; its caller waits for the session to apply it", dlog.Context{"held_turn": string(turn)})
 	if q.onActAwait != nil {
 		q.onActAwait()
 	}
+	bound := q.actApplyBound
+	if bound == 0 {
+		bound = actApplyBound
+	}
+	timer := time.NewTimer(bound)
+	defer timer.Stop()
 	select {
 	case err := <-answer:
+		return err
+	case <-timer.C:
+		q.actWaits.forget(turn)
+		err := fmt.Errorf("the held act %s was not applied within %s, the bound on how long an act takes to apply (%s)", turn, bound, actApplyBoundBasis)
+		log.Error(opAct, "the held act was not applied within its bound; its caller stops waiting", dlog.Context{
+			"held_turn": string(turn), "bound": bound.String(), "expected": "p99 68s of a shim start, 2026-12-20", "cause": err.Error(),
+		})
 		return err
 	case <-ctx.Done():
 		q.actWaits.forget(turn)

@@ -20,6 +20,9 @@ func TestExemptFromLeaseIsTheMergesOwnOrigins(t *testing.T) {
 		{"a merge brief under the merge", wsm.HolderMerge, conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_CONFLICT_REPAIR, true},
 		{"a displaced turn's resume under the merge", wsm.HolderMerge, conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_DISPLACED_TURN_RESUME, true},
 		{"a deploy stage's prompt hook under the merge", wsm.HolderMerge, conversationv1.PromptOrigin_PROMPT_ORIGIN_DEPLOY_HOOK, true},
+		{"the merge's own model switch under the merge", wsm.HolderMerge, conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_MODEL_SWITCH, true},
+		{"the merge's own enqueue compaction under the merge", wsm.HolderMerge, conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_ENQUEUE_COMPACTION, true},
+		{"a model switch under a restart", wsm.HolderRestart, conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_MODEL_SWITCH, false},
 		{"the user under the merge", wsm.HolderMerge, conversationv1.PromptOrigin_PROMPT_ORIGIN_USER_SENT, false},
 		{"a merge brief under a restart", wsm.HolderRestart, conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_CONFLICT_REPAIR, false},
 	}

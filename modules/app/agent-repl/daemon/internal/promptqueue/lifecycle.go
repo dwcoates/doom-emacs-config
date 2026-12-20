@@ -1,6 +1,7 @@
 package promptqueue
 
 import (
+	"agentrepl/logging/logsite"
 	"context"
 	"errors"
 	"fmt"
@@ -349,7 +350,7 @@ func (q *queue) popAndDeliver(ctx context.Context, d *delivery, log dlog.Logger)
 		if err != nil || !ok {
 			return delivered, err
 		}
-		next, found, withheld, err := q.nextDeliverable(ctx, d.ws, holding)
+		next, found, withheld, err := q.nextDeliverable(ctx, d.ws, holding, log)
 		if err != nil {
 			return delivered, err
 		}
@@ -394,6 +395,52 @@ func (q *queue) popAndDeliver(ctx context.Context, d *delivery, log dlog.Logger)
 	}
 }
 
+// logPopRefusal records WHY a pop refused to deliver (mayPop): at INFO when
+// entries stand held, because "the turn ended and my entry did not go" is
+// exactly the question it answers, and at DEBUG when nothing stands. It reads
+// the standing entries itself, so a failed read is recorded at ERROR and the
+// refusal is still recorded at INFO, the entries then unknown.
+func (q *queue) logPopRefusal(ctx context.Context, ws ids.WorkspaceID, log dlog.Logger, why logsite.Message, fields dlog.Context) {
+	standing, err := q.deps.DB.HeldPrompts(ctx, ws)
+	if err != nil {
+		log.Error(opTurnEnded, "could not read the held entries to record why a pop delivered nothing", dlog.Context{"cause": err.Error()})
+		log.Log(dlog.LevelInfo, opTurnEnded, why, fields)
+		return
+	}
+	waiting := 0
+	for _, h := range standing {
+		if h.Tombstone == nil {
+			waiting++
+		}
+	}
+	withCount := dlog.Context{"waiting": waiting}
+	for k, v := range fields {
+		withCount[k] = v
+	}
+	if waiting == 0 {
+		log.Log(dlog.LevelDebug, opTurnEnded, why, withCount)
+		return
+	}
+	log.Log(dlog.LevelInfo, opTurnEnded, why, withCount)
+}
+
+// logLeaseWithheld records at INFO that a standing holding lease withheld
+// LEASED, the entries a pop found and the lease does not exempt, so a hold
+// like a merge's own act kept behind its own lease leaves a record.
+func logLeaseWithheld(log dlog.Logger, holding *wsm.Lease, leased []wsm.HeldPrompt) {
+	if holding == nil || len(leased) == 0 {
+		return
+	}
+	turns := make([]string, 0, len(leased))
+	origins := make([]string, 0, len(leased))
+	for _, h := range leased {
+		turns = append(turns, string(h.Turn))
+		origins = append(origins, submissionOf(h).Origin.String())
+	}
+	log.Info(opTurnEnded, "a holding lease withholds every entry its holder does not exempt; nothing is delivered",
+		dlog.Context{"lease": string(holding.ID), "holder": holding.Holder.String(), "withheld_turns": turns, "withheld_origins": origins})
+}
+
 // mayPop reports whether the pop may deliver the next entry -- no bounce
 // drains the workspace, no session act runs, and no refusing lease owns the
 // session -- and answers the holding lease the entry is picked under, nil
@@ -402,7 +449,7 @@ func (q *queue) mayPop(ctx context.Context, ws ids.WorkspaceID, log dlog.Logger)
 	// A DRAINING WORKSPACE DISPATCHES NOTHING: its bounce is replacing the
 	// shim, and the bounce's own finish delivers what is held.
 	if q.isDraining(ws) {
-		log.Debug(opTurnEnded, "the workspace is draining for a bounce; the held prompts wait for the new shim", nil)
+		q.logPopRefusal(ctx, ws, log, logsite.Msg("the workspace is draining for a bounce; the held entries wait for the new shim"), nil)
 		return nil, false, nil
 	}
 	// A RUNNING SESSION ACT IS OVERTAKEN BY NOTHING. A turn end that drained a
@@ -449,7 +496,7 @@ func (q *queue) mayPop(ctx context.Context, ws ids.WorkspaceID, log dlog.Logger)
 		return nil, false, fmt.Errorf("read the lease for %q: %w", ws, err)
 	}
 	if held && lease.Policy == wsm.PolicyRefuse {
-		log.Debug(opTurnEnded, "a refusing lease stands; the held prompts wait for its release",
+		q.logPopRefusal(ctx, ws, log, logsite.Msg("a refusing lease stands; the held entries wait for its release"),
 			dlog.Context{"lease": string(lease.ID), "holder": lease.Holder.String()})
 		return nil, false, nil
 	}
@@ -468,18 +515,20 @@ func (q *queue) mayPop(ctx context.Context, ws ids.WorkspaceID, log dlog.Logger)
 // is taken; deciding from the lease itself (holding, nil when none holds)
 // leaves no instant between the two in which a turn end delivers an entry
 // into the session the lease holder is driving.
-func (q *queue) nextDeliverable(ctx context.Context, ws ids.WorkspaceID, holding *wsm.Lease) (wsm.HeldPrompt, bool, int, error) {
+func (q *queue) nextDeliverable(ctx context.Context, ws ids.WorkspaceID, holding *wsm.Lease, log dlog.Logger) (wsm.HeldPrompt, bool, int, error) {
 	standing, err := q.deps.DB.HeldPrompts(ctx, ws)
 	if err != nil {
 		return wsm.HeldPrompt{}, false, 0, fmt.Errorf("read the holds for %q: %w", ws, err)
 	}
 	free := make([]wsm.HeldPrompt, 0, len(standing))
 	withheld := 0
+	var leased []wsm.HeldPrompt
 	for _, h := range standing {
 		if h.Tombstone != nil || h.Hold != nil {
 			continue
 		}
 		if holding != nil && !exemptFromLease(*holding, submissionOf(h).Origin) {
+			leased = append(leased, h)
 			continue
 		}
 		// AN EDIT WITHHOLDS ITS PROMPT AND EVERYTHING AFTER IT, the semantic
@@ -492,6 +541,7 @@ func (q *queue) nextDeliverable(ctx context.Context, ws ids.WorkspaceID, holding
 		free = append(free, h)
 	}
 	if len(free) == 0 {
+		logLeaseWithheld(log, holding, leased)
 		return wsm.HeldPrompt{}, false, withheld, nil
 	}
 
