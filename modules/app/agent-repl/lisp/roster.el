@@ -689,7 +689,7 @@ repository\" reader in Emacs shares.  Nil when WS is nil or no workspace
     (and id (agent-repl-roster-repository-of id))))
 
 (defun agent-repl-roster-ws-repository-lead (ws)
-  "Return the `WorkspaceRef' of the lead of the repository holding workspace WS, or nil.
+  "Return the `WorkspaceRef' of the lead of WS's repository, or nil.
 The lead is the open row leading that repository's space
 \(`agent-repl-roster-spaces'), the one `agent-repl-roster-repository-of'
 finds WS under.  Nil when WS is nil or no workspace, or when no space holds

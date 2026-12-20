@@ -187,6 +187,12 @@ Each result is `(RELATIVE-FILE OWNER FORM)'."
      "tells the user SPC SPC from Chat found no workspace to go back to")
     ("commands.el" agent-repl--jump-to-ranked-workspace "[agent-repl] %s"
      "tells the user SPC TAB g or M-0 or M-s-0 or M-) found no other workspace to jump to, in the gesture's own words")
+    ("commands.el" agent-repl-switch-to-repository-lead
+     "[agent-repl] No repository lead to switch to"
+     "tells the user SPC TAB l found no repository space holding the shown workspace")
+    ("commands.el" agent-repl-switch-to-repository-lead
+     "[agent-repl] Already on the repository's lead"
+     "tells the user SPC TAB l was pressed on the repository's lead itself")
     ("commands.el" agent-repl--select-section-key
      "[agent-repl] No workspace %d in %s -- its last is %S"
      "explains why the number key pressed over a shown section did nothing")

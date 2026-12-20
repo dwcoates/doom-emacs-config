@@ -142,6 +142,7 @@
                 (agent-repl-switch-working-left "Go to the previous workspace that is working or was prompted in the last 15 minutes.")
                 (agent-repl-switch-working-right "Go to the next workspace that is working or was prompted in the last 15 minutes.")
                 (agent-repl-switch-to-previous-workspace "Switch to the workspace or chat thread selected before this one.")
+                (agent-repl-switch-to-repository-lead "Switch to the lead workspace of this workspace's repository.")
                 (agent-repl-switch-sidebar-app "Switch between the last workspace and the last chat thread; a new thread when none was viewed in the last hour.")
                 (agent-repl-switch-to-last-finished-workspace "Switch to the workspace that most recently finished its turn.")
                 (agent-repl-switch-to-last-started-workspace "Switch to the workspace that most recently started a turn.")
