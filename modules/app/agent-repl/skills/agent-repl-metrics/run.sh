@@ -403,9 +403,9 @@ case "${1:-}" in
   --merge-cost)
     window_of "${2:-}" 7
     sel='{merge!=""}'
-    runs="$(promql_data query "sum by (merge, workspace) (count_over_time(agentrepl_test_run_seconds$sel[$WINDOW]))")" || exit 2
-    wall="$(promql_data query "sum by (merge, workspace) (sum_over_time(agentrepl_test_run_seconds$sel[$WINDOW]))")" || exit 2
-    cpu="$(promql_data query "sum by (merge, workspace) (sum_over_time(agentrepl_test_run_cpu_seconds$sel[$WINDOW]))")" || exit 2
+    runs="$(promql_data query "sum by (merge, workspace) (count_over_time(agentrepl_test_run_seconds${sel}[$WINDOW]))")" || exit 2
+    wall="$(promql_data query "sum by (merge, workspace) (sum_over_time(agentrepl_test_run_seconds${sel}[$WINDOW]))")" || exit 2
+    cpu="$(promql_data query "sum by (merge, workspace) (sum_over_time(agentrepl_test_run_cpu_seconds${sel}[$WINDOW]))")" || exit 2
     lines="$(jq -rn --argjson r "$runs" --argjson w "$wall" --argjson c "$cpu" '
       def keyed($a): [$a[] | {key: "\(.metric.merge)\t\(.metric.workspace)", value: (.value[1] | tonumber)}] | from_entries;
       keyed($w) as $wall | keyed($c) as $cpu
