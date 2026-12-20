@@ -473,15 +473,21 @@ export class AutoCollapse {
 
   /**
    * Close every open section of every registered host that does not contain
-   * INSIDE (null: close them all), logging each at DEBUG with its trigger.
+   * INSIDE (null: close them all) and that KEEP does not hold open (default:
+   * none), logging each at DEBUG with its trigger.
    * Answers how many it closed.
    */
-  collapseOutside(trigger: CollapseTrigger, inside: Node | null): number {
+  collapseOutside(
+    trigger: CollapseTrigger,
+    inside: Node | null,
+    keep: (section: HTMLElement) => boolean = () => false,
+  ): number {
     let closed = 0;
     for (const [host, { afterToggle, owned }] of this.hosts) {
       for (const section of expandedSectionsOf(host)) {
         if (inside !== null && section.contains(inside)) continue;
         if (owned(section)) continue;
+        if (keep(section)) continue;
         log.debug("auto-collapsing an open {primary_class} on {trigger}", {
           operation: "expand.auto-collapse",
           context: { kind: primaryClass(section), role: roleOf(section) },

@@ -27,9 +27,10 @@
  * wholly outside the feed's scroll box. A row a page replace or a removal
  * DETACHED is no departure: its watch is dropped and nothing is collapsed.
  *
- * `clear` is for a collapse that already happened elsewhere (the reader
- * returning to the tail closes every expanded entry at once), so no entry is
- * ever collapsed twice.
+ * `clear` and `prune` are for a collapse that already happened elsewhere (the
+ * reader returning to the tail closes every entry out of view at once, and
+ * `prune` drops the watches of what it closed), so no entry is ever collapsed
+ * twice.
  */
 import { createLogger } from "../log.js";
 import { createLeftViewWatch } from "./left-view.js";
@@ -60,6 +61,8 @@ export interface OutOfViewCollapse {
   release(row: HTMLElement): void;
   /** Every tracked entry was collapsed elsewhere: drop every watch. */
   clear(): void;
+  /** Some entries were collapsed elsewhere: drop the watch of each no longer expanded. */
+  prune(): void;
   /** Tear the observer down when the feed disposes. */
   dispose(): void;
 }
@@ -68,7 +71,10 @@ export interface OutOfViewCollapse {
 export function createOutOfViewCollapse(box: HTMLElement): OutOfViewCollapse | null {
   const detector = createLeftViewWatch(box);
   if (detector === null) return null;
-  const tracked = new Map<HTMLElement, { cause: OutOfViewCause; unwatch: () => void }>();
+  const tracked = new Map<
+    HTMLElement,
+    { cause: OutOfViewCause; isExpanded: () => boolean; unwatch: () => void }
+  >();
 
   const drop = (row: HTMLElement): void => {
     tracked.get(row)?.unwatch();
@@ -85,6 +91,7 @@ export function createOutOfViewCollapse(box: HTMLElement): OutOfViewCollapse | n
       });
       tracked.set(entry.row, {
         cause: entry.cause,
+        isExpanded: () => entry.isExpanded(),
         unwatch: detector.watch(entry.row, {
           onDetached: () => {
             drop(entry.row);
@@ -122,6 +129,11 @@ export function createOutOfViewCollapse(box: HTMLElement): OutOfViewCollapse | n
     },
     clear: () => {
       for (const row of [...tracked.keys()]) drop(row);
+    },
+    prune: () => {
+      for (const [row, watched] of [...tracked]) {
+        if (!watched.isExpanded()) drop(row);
+      }
     },
     dispose: () => {
       tracked.clear();
