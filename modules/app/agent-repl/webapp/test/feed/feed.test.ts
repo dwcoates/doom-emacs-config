@@ -2002,6 +2002,31 @@ describe("mountFeed: returning to the tail closes every expanded entry", () => {
     t.feed.dispose();
   });
 
+  it("keeps open a card still in view when the reader returns to the tail", async () => {
+    // Arrange
+    const t = await awayFromTail();
+    t.card().click();
+    t.row("t1").getBoundingClientRect = domRect(280, 50);
+    // Act
+    t.backToTail();
+    // Assert
+    expect(t.card().classList.contains("expanded")).toBe(true);
+    t.feed.dispose();
+  });
+
+  it("keeps open a bubble still in view when the reader returns to the tail", async () => {
+    // Arrange
+    const t = await awayFromTail();
+    t.row("b1").querySelector<HTMLElement>(".bubble-head")?.click();
+    await settle();
+    t.row("b1").getBoundingClientRect = domRect(100, 50);
+    // Act
+    t.backToTail();
+    // Assert
+    expect(t.row("b1").getAttribute("data-expanded")).toBe("true");
+    t.feed.dispose();
+  });
+
   it("keeps a merge bubble the reader opened open when they return to the tail", async () => {
     // Arrange
     const t = await awayFromTail([

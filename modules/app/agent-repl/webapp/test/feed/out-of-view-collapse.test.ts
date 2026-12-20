@@ -172,6 +172,27 @@ describe("createOutOfViewCollapse", () => {
     expect(intersectionObservers().some((r) => r.targets.has(w.a.row) || r.targets.has(w.b.row))).toBe(false);
   });
 
+  it("drops on prune the watch of an entry collapsed elsewhere", () => {
+    // Arrange
+    const w = watching();
+    w.jumps.track(w.a);
+    w.a.open = false;
+    // Act
+    w.jumps.prune();
+    // Assert
+    expect(intersectionObservers().some((r) => r.targets.has(w.a.row))).toBe(false);
+  });
+
+  it("keeps on prune the watch of an entry still expanded", () => {
+    // Arrange
+    const w = watching();
+    w.jumps.track(w.a);
+    // Act
+    w.jumps.prune();
+    // Assert
+    expect(intersectionObservers().some((r) => r.targets.has(w.a.row))).toBe(true);
+  });
+
   it("observes nothing once disposed", () => {
     // Arrange
     const w = watching();

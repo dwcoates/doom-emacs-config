@@ -1111,6 +1111,21 @@ describe("AutoCollapse", () => {
     expect([closed, calls.filter(([, expanded]) => !expanded)]).toEqual([0, [[first, false]]]);
   });
 
+  it("keeps open a section KEEP holds in view, and closes the rest", () => {
+    // Arrange
+    const { first, second } = armed();
+    first.click();
+    second.click();
+    // Act
+    const closed = autoCollapseFor(document).collapseOutside("tailReached", null, (section) => section === second);
+    // Assert
+    expect([closed, first.classList.contains(EXPANDED_CLASS), second.classList.contains(EXPANDED_CLASS)]).toEqual([
+      1,
+      false,
+      true,
+    ]);
+  });
+
   it("keeps the section that contains INSIDE open", () => {
     // Arrange
     const { feed, first, second } = armed();

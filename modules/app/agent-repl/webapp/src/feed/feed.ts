@@ -1201,27 +1201,36 @@ export function mountFeed(
 
   /**
    * THE READER RETURNED TO THE TAIL (owner ruling, 2026-10-01): every expanded
-   * entry collapses, ONCE. The jump watches are dropped first, since what they
-   * would close is closed here; then every open capped section on the page
-   * (the auto-collapse owner's `tailReached`), then every open root bubble,
-   * whose collapse discards whatever was open inside it.
+   * entry collapses, ONCE, EXCEPT an entry any part of which is still in view
+   * (owner ruling, 2026-12-20): an entry closes only once it is wholly out of
+   * view, so scrolling to the bottom leaves the entries still showing open.
+   * Every open capped section on the page (the auto-collapse owner's
+   * `tailReached`) not showing is closed, then every open root bubble not
+   * showing, whose collapse discards whatever was open inside it. The watch
+   * of an entry closed here is dropped, and one still in view stands, to
+   * close its entry once it leaves the view.
    *
    * A MERGE BUBBLE IS EXEMPT (owner ruling, 2026-10-08): a merge bubble the
    * reader opened stays open until the reader closes it.
    */
   function collapseEveryExpandedEntry(): void {
-    outOfView?.clear();
+    // The entry is its feed row, whose edges the section or bubble hangs in.
+    const showing = (el: HTMLElement): boolean =>
+      anyPartInView(el.closest<HTMLElement>(FEED_ROW_SELECTOR) ?? el, scrollBox);
     const sections = autoCollapseFor(host.ownerDocument).collapseOutside(
       "tailReached",
       null,
+      showing,
     );
     let bubbles = 0;
     for (const bubble of root.bubbles()) {
       if (!bubble.isExpanded()) continue;
       if (isMergeBubble(bubble.element)) continue;
+      if (showing(bubble.element)) continue;
       bubble.collapse();
       bubbles += 1;
     }
+    outOfView?.prune();
     const record = {
       operation: "feed.tail-reached-collapse",
       context: { sections, bubbles },
@@ -1234,7 +1243,7 @@ export function mountFeed(
       return;
     }
     log.info(
-      "the reader returned to the tail; every expanded entry collapses",
+      "the reader returned to the tail; every expanded entry out of view collapses",
       record,
     );
   }
@@ -1430,4 +1439,16 @@ function shellHeadOf(row: FeedRow): FeedShell {
     );
   }
   return row.row.value;
+}
+
+/**
+ * Whether any part of EL lies inside BOX's visible rectangle: the one
+ * "in view" of left-view.ts, read off the live layout. No box (no scroll
+ * box to read) shows nothing.
+ */
+function anyPartInView(el: HTMLElement, box: HTMLElement | null): boolean {
+  if (box === null) return false;
+  const view = box.getBoundingClientRect();
+  const rect = el.getBoundingClientRect();
+  return rect.bottom > view.top && rect.top < view.bottom;
 }
