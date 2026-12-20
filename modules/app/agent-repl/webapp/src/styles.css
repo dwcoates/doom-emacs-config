@@ -10466,9 +10466,22 @@ bubble-body.bubble-body { display: block; }
   background: var(--assistant);
   color: var(--fg);
   box-shadow: 0 8px 32px rgb(0 0 0 / 0.45);
+  /* THE BUBBLE'S OWN TEXT (owner request, 2026-12-19): the panel sits outside
+     `.bubble`, so it takes the bubble's face, size and leading from the same
+     tokens, and the working prose's serif and smaller size below. */
+  --md-line-h: 1.5;
+  font-family: var(--bubble-font-family);
+  font-size: calc(var(--bubble-font-rem) * 1rem * var(--feed-text-scale));
+  line-height: var(--md-line-h);
 }
 .expand-pane[data-role="prompt"] {
   background: var(--user);
+  --md-line-h: var(--tree-line-h);
+}
+.expand-pane[data-variant="thinking"],
+.expand-pane.interim-response {
+  font-size: calc(var(--small-prose-font-rem) * 1rem * var(--feed-text-scale));
+  font-family: var(--serif-font-family);
 }
 .expand-pane .bubble-body {
   padding-right: 0;
