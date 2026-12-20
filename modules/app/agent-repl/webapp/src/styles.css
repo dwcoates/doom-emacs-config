@@ -10480,7 +10480,7 @@ bubble-body.bubble-body { display: block; }
 }
 .expand-pane[data-variant="thinking"],
 .expand-pane.interim-response {
-  --bubble-font-rem: var(--small-prose-font-rem);
+  font-size: calc(var(--small-prose-font-rem) * 1rem * var(--feed-text-scale));
   font-family: var(--serif-font-family);
 }
 .expand-pane .bubble-body {
