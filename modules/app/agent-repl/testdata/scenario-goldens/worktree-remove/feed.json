@@ -46,6 +46,12 @@
       }
     },
     {
+      "hover": {
+        "atMs": "1800000000011",
+        "label": {
+          "text": "Context change"
+        }
+      },
       "id": {
         "value": "${ROW_2}"
       },
@@ -70,6 +76,12 @@
       }
     },
     {
+      "hover": {
+        "atMs": "1800000000011",
+        "label": {
+          "text": "Context change"
+        }
+      },
       "id": {
         "value": "${ROW_3}"
       },

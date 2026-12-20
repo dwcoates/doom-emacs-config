@@ -59,6 +59,7 @@
         }
       },
       "hover": {
+        "atMs": "1800000000007",
         "label": {
           "text": "Tool call Bash"
         }
@@ -75,6 +76,7 @@
     },
     {
       "hover": {
+        "atMs": "${NOW}",
         "label": {
           "text": "Permission"
         }

@@ -107,6 +107,12 @@
           ]
         }
       },
+      "hover": {
+        "atMs": "1800000000008",
+        "label": {
+          "text": "Findings"
+        }
+      },
       "id": {
         "value": "${ROW_2}"
       },

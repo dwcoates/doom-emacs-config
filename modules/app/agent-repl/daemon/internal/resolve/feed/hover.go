@@ -35,23 +35,60 @@ const (
 	hoverFixGate    = "Testing the fix"
 	hoverTurnEnded  = "Turn ended"
 	hoverChild      = "Child"
+	hoverThinking   = "Thinking"
+)
+
+// The labels of the kinds that state no instant of their own, whose stamp
+// reads the instant their row was drawn (`withDrawnInstant`).
+const (
+	hoverSeparation     = "Context change"
+	hoverArtifact       = "Artifact"
+	hoverPlan           = "Plan"
+	hoverFindings       = "Findings"
+	hoverSubagentResult = "Subagent result"
+	hoverChessBoard     = "Chess board"
+	hoverHotReload      = "Hot reload"
+	hoverDetachedShell  = "Shell output"
+	hoverColdGate       = "Cold gate"
+	hoverMergeTab       = "Merge tab"
+	hoverCommandPanel   = "Command"
+	hoverCommandRefused = "Command refused"
+	hoverPeerMessage    = "Agent message"
+	hoverSubagentBadge  = "Subagent reported back"
+	hoverMergeBadge     = "Merge reported back"
 )
 
 // stampHover states ROW's hover stamp from the row itself and, for a prompt,
 // the instant F recorded for row ID, first recording the place of the entry S
-// is drawing when none is known yet. A kind with no hover line gets none.
+// is drawing when none is known yet. EVERY row kind but a removal and the
+// earlier-steps spinner is stamped (owner request, 2026-12-19), so a hover on
+// any feed item shows when it happened.
 func stampHover(s *wsState, f *feedState, id string, nowMs int64, row *frontendv1.FeedRow) {
-	if isPromptRow(row) {
+	if row.GetRemoved() == nil {
 		recordPromptSent(f, id, s.entryPlace.GetAtMs())
 		recordPromptDrawn(f, id, nowMs)
 	}
 	row.Hover = hoverOf(row, f.sentAtMs[id])
 }
 
-// hoverOf answers ROW's hover stamp, SENT being the instant its prompt was
-// sent (zero when none is known or the row is no prompt), or nil for a kind
-// that shows nothing when hovered.
+// hoverOf answers ROW's hover stamp, SENT being the instant its row was first
+// drawn (zero when none is known), or nil for a row that shows nothing when
+// hovered. A stamp that states no instant of its own, neither a start nor an
+// end, reads SENT, so a kind with no clock of its own (a compaction, a
+// thinking bubble) still shows when it happened.
 func hoverOf(row *frontendv1.FeedRow, sent int64) *frontendv1.FeedHoverStamp {
+	stamp := ownHoverOf(row, sent)
+	if stamp == nil {
+		stamp = unclockedHoverOf(row)
+	}
+	if stamp != nil && stamp.StartedAtMs == 0 && stamp.AtMs == 0 {
+		stamp.AtMs = sent
+	}
+	return stamp
+}
+
+// ownHoverOf answers the stamp of ROW's kinds that state their own instants.
+func ownHoverOf(row *frontendv1.FeedRow, sent int64) *frontendv1.FeedHoverStamp {
 	switch {
 	case isPromptRow(row):
 		return hoverStamp(hoverPrompt, 0, sent)
@@ -75,12 +112,62 @@ func hoverOf(row *frontendv1.FeedRow, sent int64) *frontendv1.FeedHoverStamp {
 	return nil
 }
 
+// unclockedHoverOf answers the label-only stamp of ROW's kinds that state no
+// instant of their own, or nil for a removal and the earlier-steps spinner,
+// which draw no bubble to hover.
+func unclockedHoverOf(row *frontendv1.FeedRow) *frontendv1.FeedHoverStamp {
+	switch {
+	case row.GetSeparation() != nil:
+		return hoverStamp(hoverSeparation, 0, 0)
+	case row.GetDetachedShell() != nil:
+		return hoverStamp(hoverDetachedShell, 0, 0)
+	case row.GetColdGate() != nil:
+		return hoverStamp(hoverColdGate, 0, 0)
+	case row.GetMergeTab() != nil:
+		return hoverStamp(hoverMergeTab, 0, 0)
+	case row.GetCommandPanel() != nil:
+		return hoverStamp(hoverCommandPanel, 0, 0)
+	case row.GetCommandRefused() != nil:
+		return hoverStamp(hoverCommandRefused, 0, 0)
+	case row.GetPeerMessage() != nil:
+		return hoverStamp(hoverPeerMessage, 0, 0)
+	case row.GetSubagentHandback() != nil:
+		return hoverStamp(hoverSubagentBadge, 0, 0)
+	case row.GetMergeHandback() != nil:
+		return hoverStamp(hoverMergeBadge, 0, 0)
+	case row.GetActivity() != nil:
+		return unclockedActivityHover(row.GetActivity())
+	}
+	return nil
+}
+
+// unclockedActivityHover answers the label-only stamp of one unit of a turn's
+// progress that states no instant of its own, or nil for a unit it does not
+// know.
+func unclockedActivityHover(act *frontendv1.FeedTurnActivity) *frontendv1.FeedHoverStamp {
+	switch {
+	case act.GetArtifact() != nil:
+		return hoverStamp(hoverArtifact, 0, 0)
+	case act.GetPlan() != nil:
+		return hoverStamp(hoverPlan, 0, 0)
+	case act.GetFindings() != nil:
+		return hoverStamp(hoverFindings, 0, 0)
+	case act.GetSubagentResult() != nil:
+		return hoverStamp(hoverSubagentResult, 0, 0)
+	case act.GetChessBoard() != nil:
+		return hoverStamp(hoverChessBoard, 0, 0)
+	case act.GetHotReload() != nil:
+		return hoverStamp(hoverHotReload, 0, 0)
+	}
+	return nil
+}
+
 // activityHover answers the hover stamp of one unit of a turn's progress, or
 // nil for a unit that shows nothing when hovered.
 func activityHover(act *frontendv1.FeedTurnActivity) *frontendv1.FeedHoverStamp {
 	switch {
 	case act.GetResponse() != nil:
-		return responseHover(act.GetResponse().GetUsage())
+		return responseHover(act.GetResponse().GetUsage(), act.GetResponse().GetThinking())
 	case act.GetSimpleToolCall() != nil:
 		call := act.GetSimpleToolCall()
 		return clockHover(named(hoverToolCall, call.GetName().GetText()), call.GetClock())
@@ -102,8 +189,12 @@ func activityHover(act *frontendv1.FeedTurnActivity) *frontendv1.FeedHoverStamp 
 // responseHover restates a response's usage stamp: its figure in its heat,
 // and the span the figure counts. A response that has stated no usage yet
 // shows its label alone.
-func responseHover(usage *frontendv1.FeedResponseUsageStamp) *frontendv1.FeedHoverStamp {
-	stamp := hoverStamp(hoverResponse, usage.GetStartedAtMs(), usage.GetAtMs())
+func responseHover(usage *frontendv1.FeedResponseUsageStamp, thinking bool) *frontendv1.FeedHoverStamp {
+	label := hoverResponse
+	if thinking {
+		label = hoverThinking
+	}
+	stamp := hoverStamp(label, usage.GetStartedAtMs(), usage.GetAtMs())
 	if usage != nil {
 		stamp.Tokens = &frontendv1.FeedHoverStampTokens{Text: usage.GetText(), Heat: usage.GetHeat()}
 	}

@@ -1,6 +1,12 @@
 {
   "rows": [
     {
+      "hover": {
+        "atMs": "1800000000003",
+        "label": {
+          "text": "Context change"
+        }
+      },
       "id": {
         "value": "${ROW_1}"
       },

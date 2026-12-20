@@ -215,23 +215,56 @@ func TestHoverOfStampsEveryHoverableKind(t *testing.T) {
 	}
 }
 
-func TestHoverOfStampsNothingOnAKindThatShowsNothing(t *testing.T) {
+func TestHoverOfStampsEveryUnclockedKindAtItsDrawnInstant(t *testing.T) {
 	tests := []struct {
-		name string
-		row  *frontendv1.FeedRow
+		name  string
+		row   *frontendv1.FeedRow
+		label string
 	}{
-		{name: "a separation", row: &frontendv1.FeedRow{Row: &frontendv1.FeedRow_Separation{Separation: &frontendv1.FeedSessionSeparation{}}}},
-		{name: "an artifact", row: activity(&frontendv1.FeedTurnActivity{Unit: &frontendv1.FeedTurnActivity_Artifact{Artifact: &frontendv1.FeedArtifact{}}})},
-		{name: "a merge tab", row: &frontendv1.FeedRow{Row: &frontendv1.FeedRow_MergeTab{MergeTab: &frontendv1.FeedMergeTab{}}}},
-		{name: "a removal", row: &frontendv1.FeedRow{Row: &frontendv1.FeedRow_Removed{Removed: &frontendv1.FeedRowRemoved{}}}},
+		{name: "a separation", row: &frontendv1.FeedRow{Row: &frontendv1.FeedRow_Separation{Separation: &frontendv1.FeedSessionSeparation{}}}, label: "Context change"},
+		{name: "an artifact", row: activity(&frontendv1.FeedTurnActivity{Unit: &frontendv1.FeedTurnActivity_Artifact{Artifact: &frontendv1.FeedArtifact{}}}), label: "Artifact"},
+		{name: "a plan", row: activity(&frontendv1.FeedTurnActivity{Unit: &frontendv1.FeedTurnActivity_Plan{Plan: &frontendv1.FeedPlan{}}}), label: "Plan"},
+		{name: "a hot reload", row: activity(&frontendv1.FeedTurnActivity{Unit: &frontendv1.FeedTurnActivity_HotReload{HotReload: &frontendv1.FeedHotReload{}}}), label: "Hot reload"},
+		{name: "a merge tab", row: &frontendv1.FeedRow{Row: &frontendv1.FeedRow_MergeTab{MergeTab: &frontendv1.FeedMergeTab{}}}, label: "Merge tab"},
+		{name: "a cold gate", row: &frontendv1.FeedRow{Row: &frontendv1.FeedRow_ColdGate{ColdGate: &frontendv1.FeedColdGate{}}}, label: "Cold gate"},
+		{name: "a peer message", row: &frontendv1.FeedRow{Row: &frontendv1.FeedRow_PeerMessage{PeerMessage: &frontendv1.FeedPeerMessage{}}}, label: "Agent message"},
+		{name: "a thinking bubble with no usage", row: activity(&frontendv1.FeedTurnActivity{Unit: &frontendv1.FeedTurnActivity_Response{Response: &frontendv1.FeedResponse{Thinking: true}}}), label: "Thinking"},
+		{name: "a response with no usage", row: activity(&frontendv1.FeedTurnActivity{Unit: &frontendv1.FeedTurnActivity_Response{Response: &frontendv1.FeedResponse{}}}), label: "Response"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			// Act, Assert.
-			if got := hoverOf(tc.row, 7_000); got != nil {
-				t.Fatalf("hover = %v, want none", got)
+			// Act.
+			got := hoverOf(tc.row, 7_000)
+
+			// Assert.
+			if got == nil {
+				t.Fatal("hover = none, want a stamp")
+			}
+			if got.GetLabel().GetText() != tc.label || got.AtMs != 7_000 || got.StartedAtMs != 0 {
+				t.Fatalf("hover = %v, want %q at 7000", got, tc.label)
 			}
 		})
+	}
+}
+
+func TestHoverOfStampsNothingOnARemoval(t *testing.T) {
+	// Act, Assert.
+	row := &frontendv1.FeedRow{Row: &frontendv1.FeedRow_Removed{Removed: &frontendv1.FeedRowRemoved{}}}
+	if got := hoverOf(row, 7_000); got != nil {
+		t.Fatalf("hover = %v, want none", got)
+	}
+}
+
+func TestAStampThatStatesItsOwnInstantKeepsItOverTheDrawnOne(t *testing.T) {
+	// Arrange.
+	row := &frontendv1.FeedRow{Row: &frontendv1.FeedRow_TurnEnded{TurnEnded: &frontendv1.FeedTurnEnded{EndedAtMs: 5_000}}}
+
+	// Act.
+	got := hoverOf(row, 7_000)
+
+	// Assert.
+	if got.AtMs != 5_000 {
+		t.Fatalf("at = %d, want 5000", got.AtMs)
 	}
 }
 

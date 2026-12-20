@@ -46,6 +46,12 @@
       }
     },
     {
+      "hover": {
+        "atMs": "${NOW}",
+        "label": {
+          "text": "Context change"
+        }
+      },
       "id": {
         "value": "${ROW_2}"
       },

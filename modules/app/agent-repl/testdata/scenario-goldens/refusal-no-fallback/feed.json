@@ -58,6 +58,7 @@
         }
       },
       "hover": {
+        "atMs": "${NOW}",
         "label": {
           "text": "Response"
         }
